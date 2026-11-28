@@ -3176,7 +3176,8 @@ none (ไม่มี model/workflow/route ใหม่ — PAY-26 เปลี�
      (c) Σ (ราคาต่อชิ้น × จำนวน) ทุกแถว = "รวมค่าสินค้า" ของ `CartTotals` หน้าเดียวกัน (ค่าดิบ ±0.01; ค่าที่แสดงหลังปัดดู Q-R51-3);
      (d) dropdown ตะกร้า (`nav-cart-dropdown`): แถวตามข้อ (a)(b) และบรรทัดยอด (`cart-subtotal-label`/`cart-subtotal`) = "รวมค่าสินค้า" จาก helper เดียวกัน (แทน `item_total` + "ยอดรวมสินค้า (รวม VAT)" ของกฎข้อ 81a;
          ไม่แสดงแถวอื่นของ `CartTotals` — default ของ Q-R51-1);
-     (e) testid ที่คงไว้: `product-row`, `product-title`, `product-variant`, `product-quantity`, `product-unit-price`, `product-unit-original-price`, `cart-item*`, `product-select-button`
+     (e) testid ที่คงไว้: `product-row`, `product-title`, `product-variant`, `product-quantity`, `product-unit-price`, `product-unit-original-price`, `cart-item*` (ยกเว้น `cart-item-quantity`), `product-select-button`;
+         dropdown ตะกร้า**ไม่มี**บรรทัด "จำนวน: n" (`cart-item-quantity` — ลบ) จำนวนอยู่ใน "฿x × n" ของแถวที่เดียว (owner 2026-11-29); `/cart` คงไม่มี "× n" ตามข้อ (a) (owner 2026-11-29)
 160. (SFUI-24c — ผลตามมาของกฎข้อ 158b) รายการ "โค้ดส่วนลดที่ใช้" (`checkout/components/discount-code` — ทั้ง `/cart` และ checkout) แสดงเฉพาะ promotion ที่เป็นโค้ดของลูกค้า (กฎข้อ 158b) — ไม่แสดง
      promotion อัตโนมัติ (เช่น `FLASH-SWEATER`); ชุดโค้ดที่ส่งให้ action (กฎข้อ 98b เดิม) ไม่รวมโค้ดอัตโนมัติ; ไม่มีโค้ดของลูกค้า → ไม่มีหัวข้อรายการ
 

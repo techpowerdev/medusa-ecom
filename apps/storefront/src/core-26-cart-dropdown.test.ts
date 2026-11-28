@@ -118,6 +118,9 @@ describe("CORE-26: dropdown ของตะกร้า (กฎข้อ 81)", (
     expect(item.querySelector('[data-testid="product-unit-price"]')!.getAttribute("data-value")).toBe("2360")
     expect(item.querySelector('[data-testid="product-unit-original-price"]')!.textContent).toContain("2,950")
     expect(item.querySelector('[data-testid="product-quantity"]')!.textContent).toBe("2")
+    // owner 2026-11-29 (กฎข้อ 159e): จำนวนแสดงที่เดียว — ไม่มีบรรทัด "จำนวน: n"
+    expect(item.querySelectorAll('[data-testid="cart-item-quantity"]')).toHaveLength(0)
+    expect(item.textContent).not.toContain("จำนวน:")
   })
 
   it("เปิดเองหลังจำนวนเปลี่ยน แล้ว mouse อยู่ใต้ panel → ยังปิดเองภายใน 5 วินาที", async () => {

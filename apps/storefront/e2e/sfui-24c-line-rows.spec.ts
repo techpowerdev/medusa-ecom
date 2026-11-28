@@ -225,6 +225,8 @@ test("AC-202, AC-203: แถวทุกหน้าแสดงราคาต�
         const dropdown = page.getByTestId("nav-cart-dropdown")
         await expect(dropdown).toBeVisible()
         const sum = await expectRows(dropdown, "cart-item", cart.items, c.code, true)
+        // owner 2026-11-29 (กฎข้อ 159e): จำนวนอยู่ใน "฿x × n" ที่เดียว ไม่มีบรรทัด "จำนวน: n"
+        await expect(dropdown.getByTestId("cart-item-quantity")).toHaveCount(0)
         await expectSumEqualsSubtotal(sum, dropdown.getByTestId("cart-subtotal"), `${c.name} dropdown`)
         await expect(dropdown.getByTestId("cart-subtotal-label")).toHaveText(/[฀-๿]/)
         await expect(dropdown.getByTestId("cart-subtotal-label")).not.toHaveText(/VAT/)

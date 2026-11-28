@@ -232,12 +232,7 @@ const CartDropdown = ({
                                 data-testid="cart-item-variant"
                                 data-value={item.variant}
                               />
-                              <span
-                                data-testid="cart-item-quantity"
-                                data-value={item.quantity}
-                              >
-                                จำนวน: {item.quantity}
-                              </span>
+                              {/* SFUI-24c (spec 01 กฎข้อ 159e — owner 2026-11-29): ไม่มีบรรทัด "จำนวน: n" — จำนวนอยู่ใน "฿x × n" ของแถว */}
                             </div>
                             <div className="flex justify-end">
                               <LineItemUnitPrice
