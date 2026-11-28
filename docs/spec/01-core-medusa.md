@@ -3126,7 +3126,7 @@ Out of scope: ลบ `OptionsPicker` (ดูรายการไม่ทำใ
 Status: accepted (owner 2026-11-29 — คำตัดสิน B1/B2 ด้านล่าง; ADR-035 accepted) · เลขกฎ/AC ต่อจาก CORE-100 (กฎข้อ 156, AC-197) · B3/B4 อยู่ใน spec 09 หัวข้อ "ส่วนเก็บตกทดสอบด้วยมือ (รอบ 51)"
 Goal (owner's words): "แก้ทั้งหมดก่อน release" — (B1) จ่ายพร้อมเพย์ล้ม 500 หลังเคยจ่ายบัตร; (B2) สรุปยอดทุกหน้าบวกไม่ลงตัว/ป้าย "รวม VAT แล้ว" ชวนงง/แถวสินค้าดูเหมือนลดซ้ำ
 Out of scope: ย้าย/รวม Stripe customer เดิมที่มี 2 ตัว (ADR-035 ข้อ 5); คำสั่งซื้อที่มีการรับคืน/ยกเลิกรับคืนแล้ว (`return_received`/`return_dismissed` — Medusa คิด totals ของ line จากจำนวนคงเหลือ
-`line-item/index.js:64–70` แต่แถวแสดงจำนวนที่สั่ง → เอกลักษณ์ของกฎข้อ 158d ไม่บังคับกับ order แบบนี้); ราคาบน PDP/การ์ดสินค้า (`calculated_price` ของ starter); หน้า group buy/pay (ไม่ใช้ `CartTotals`);
+`line-item/index.js:64–70` แต่แถวแสดงจำนวนที่สั่ง → เอกลักษณ์ของกฎข้อ 158d ไม่บังคับกับ order แบบนี้); ราคาบน PDP/การ์ดสินค้า (`calculated_price` ของ starter); ~~หน้า group buy/pay (ไม่ใช้ `CartTotals`)~~ (**ถอดในรอบ 51 ชุด B** — กฎข้อ 162, SFUI-24d);
 credit line/gift card (v1 ไม่มี — `gift_card_total` ของ `order-summary` เดิมถอดไปพร้อม component); เปลี่ยนกติกา "code ชนะ flash" (ADR-009 คงเดิม)
 
 ### What Medusa already gives us (รอบ 51)
@@ -3252,3 +3252,60 @@ builder รัน e2e **ทุก** spec ที่อ้าง testid ที่�
   (ข) แถวที่หารไม่ลงตัวแสดงยอดของแถวเพิ่มในวงเล็บ — กลับไปมียอดรวมต่อแถวบางกรณี (ขัดข้อ 3 ของคำตัดสิน); (ค) ปัดราคาต่อชิ้นก่อนแล้วรวม — สรุปบวกไม่ได้ `total` ของ Medusa ±สตางค์
 - คำตัดสินที่ planner ใช้ (ไม่ใช่คำถาม — แก้ได้ถ้า owner ไม่เห็นด้วย): group buy (`GB-*`) นับเป็นส่วนลดอัตโนมัติ (ขีดฆ่าในแถว ไม่อยู่ในบรรทัดส่วนลด); code ที่ไม่พบ promotion นับเป็นโค้ด;
   `/cart` ไม่มีข้อความ "× n" ซ้ำกับ select จำนวน; หลายโค้ดรวมบรรทัดเดียว "ส่วนลด (โค้ด A, B)"
+
+## Follow-up รอบ 51 ชุด B (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ทุกข้อก่อน release)
+Status: accepted (owner 2026-11-29) · ต่อจากกฎข้อ 160, AC-203 · ข้อค้นพบอื่นของชุด B: spec 03 (FS-27/28), 05 (AF-28), 06 (PAY-27), 08 (ADM-51), 09 (SFUI-25a/b) — ตารางรวมอยู่ใน ROADMAP รอบ 51
+Goal (owner's words): (#6) หัวข้อ "โค้ดส่วนลดที่ใช้:" ใหญ่เกิน; (#8) หน้าจ่าย order ซื้อกลุ่มแสดงแค่สินค้า × จำนวน และยอดชำระ ไม่มีส่วนลดกลุ่ม/ค่าส่ง
+Out of scope: ข้อความของหัวข้อ (คง "โค้ดส่วนลดที่ใช้:"), ขั้นตอนจ่ายเงินของหน้า order-pay (PAY-3b/6c คงเดิม), หน้ารายการกลุ่มในบัญชี (`account-group-orders`)
+
+### What Medusa already gives us (รอบ 51 ชุด B)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| totals/adjustment ของ draft order ซื้อกลุ่ม | `query.graph` entity `order` คำนวณ `total`/`tax_total`/`item_total` และคืน `items.adjustments`, `items.tax_lines`, `shipping_methods.*` (GB-8 route ใช้ `query.graph` อยู่แล้ว — `api/store/customers/me/group-buy/orders/[order_id]/route.ts`) | **ขยาย** — เพิ่ม field ใน `FIELDS` ของ route เดิม (กฎข้อ 162c) ไม่มี route ใหม่ |
+| สรุปยอด/แถวสินค้า | `CartTotals` + helper `price-breakdown` + แถวตามกฎข้อ 159 (SFUI-24a/24c) | ใช้ตามเดิม (ผู้ใช้เพิ่มอีกหนึ่งหน้า) |
+| หัวข้อย่อย | utility มาตรฐานของ Tailwind (spec 09 กฎ 22) | ใช้ตามเดิม |
+
+### Data model / Workflows / API routes
+none (GB-8 route เพิ่ม field ของ `query.graph` เดิม — response เพิ่ม key ตามกฎข้อ 162c; auth `authenticate("customer")` เดิม)
+
+### Business rules (รอบ 51 ชุด B)
+161. (SFUI-24d — #6) `checkout/components/discount-code` หัวข้อรายการโค้ด (`h2` ~`:188`, ข้อความเดิม "โค้ดส่วนลดที่ใช้:"): `font-semibold text-2xl mb-2` → `text-sm leading-6 font-semibold mb-2` (14px/24px/600) + `data-testid="discount-codes-heading"`;
+     แสดงตามเงื่อนไขของกฎข้อ 160 (ไม่มีโค้ดของลูกค้า → ไม่มีหัวข้อ)
+162. (SFUI-24d — #8; **ถอด "หน้า group buy/pay" ออกจาก Out of scope ของรอบ 51**) หน้าชำระเงินของ order ซื้อกลุ่ม (`order/components/order-pay/index.tsx` — `/account/orders/[id]/pay`):
+     (a) รายการ `title × quantity` → แถวตามกฎข้อ 159 (a)(b) (`product-row`, `product-title`, `product-unit-price`, `product-unit-original-price` เมื่อมีส่วนลดกลุ่ม, `product-quantity`) ด้วย component/helper เดิมของ 24c (ไม่เขียน formatter ใหม่);
+     (b) `order-pay-total` เดี่ยว → `CartTotals` (กฎข้อ 158) ของ order จาก GB-8: ส่วนลดกลุ่ม (`GB-*` = อัตโนมัติ กฎข้อ 158b) อยู่ที่ราคาขีดฆ่าในแถว ไม่อยู่บรรทัด "ส่วนลด"; มี "ค่าจัดส่ง" ของ shipping method ของ draft order;
+         ลบ testid `order-pay-total` — e2e ที่อ้าง (builder grep `order-pay-total`) อ่าน `cart-total` แทน;
+     (c) GB-8 route เพิ่ม field ที่ helper ต้องใช้ (ตาราง "What Medusa already gives us (รอบ 51)"): `items.{unit_price,compare_at_unit_price,is_tax_inclusive,tax_total}`, `items.tax_lines.rate`,
+         `items.adjustments.{code,promotion_id,amount,is_tax_inclusive}`, `shipping_methods.{name,amount,is_tax_inclusive,total,tax_total}`, `shipping_methods.tax_lines.rate`, `shipping_methods.adjustments.{code,amount}`, `promotions.{code,is_automatic}`
+         แล้ว map ลง response แบบ field เดิม (ไม่ส่ง object ของ Query ทั้งก้อน — ไม่มี PII/field อื่นเพิ่ม); type `GroupBuyOrder` (`lib/util/order-pay.ts`) ตาม;
+     (d) เอกลักษณ์กฎข้อ 158d ต้องจริงบน draft order — ไม่จริง (เช่น Query ไม่คำนวณ totals ของ draft) → หยุดรายงาน planner (ห้ามปรับสูตร)
+
+### Acceptance criteria (รอบ 51 ชุด B)
+- AC-204 (SFUI-24d, กฎข้อ 161) unit render `DiscountCode` ที่มีโค้ด `SAVE50`: `discount-codes-heading` ไม่มี class `text-2xl`; e2e `/th/cart` (1280 + 375) ที่ใส่โค้ดของ test:
+  `getComputedStyle` ของ `discount-codes-heading` font-size `14px`, font-weight `600` (**ล้มบน develop** — ไม่มี testid / 24px); `sfui-baseline.json` และ e2e ที่อ้าง `discount-row` ผ่าน
+- AC-205 (SFUI-24d, กฎข้อ 162) integration ของ GB-8 (ไฟล์เดิมที่ทดสอบ `group-buy/orders/:order_id` — builder grep) — **ล้มบน develop**: response ของ order ที่แปลงแล้วมี field ของกฎข้อ 162c ครบ และ key ของ `order` เท่าชุดที่กำหนด (ไม่มี key อื่น);
+  e2e (helper ของ spec 04 สร้างกลุ่มสำเร็จ → `/th/account/orders/<id>/pay`, 1280 + 375): `cart-totals` มี และ `cart-subtotal + cart-shipping − cart-discount + cart-taxes(0 ถ้าไม่มี) = cart-total` = `order.total` ของ GB-8 (±0.01);
+  `cart-discount` count 0; ทุก `product-row` มี `product-unit-original-price` > `product-unit-price` และ Σ (ราคาต่อชิ้น × จำนวน) = `cart-subtotal` (±0.01); `order-pay-total` count 0; ที่ 375 `scrollWidth ≤ 375`
+  (**ล้มบน develop** — ไม่มี `cart-totals`); e2e จ่ายเงินเดิมของหน้านี้ผ่าน
+
+### Non-functional (รอบ 51 ชุด B)
+ไม่มี request เพิ่ม (field เพิ่มใน request เดิมของ GB-8)
+
+### Test plan (รอบ 51 ชุด B)
+| ระดับ | AC |
+|---|---|
+| unit Vitest (render ของจริง) | AC-204 |
+| integration http (GB-8) | AC-205 |
+| e2e storefront (prod build) + qa | AC-204, AC-205 |
+
+qa: `/th/cart` + checkout ที่มีโค้ด (หัวข้อเล็กลง) และหน้าจ่ายของกลุ่มที่สำเร็จ (ขีดฆ่าในแถว, ค่าส่ง, ยอดบวกลงตัว) · evidence `docs/evidence/r51/SFUI-24d/`
+
+### Tasks (รอบ 51 ชุด B)
+| ID | Task | ไฟล์ที่แตะ (เจ้าของ) | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| SFUI-24d | (#6 + #8) หัวข้อโค้ดส่วนลด 14px + หน้าจ่าย order ซื้อกลุ่มใช้แถวกฎข้อ 159 + `CartTotals` + field ของ GB-8 (กฎข้อ 161–162) | `modules/checkout/components/discount-code/index.tsx` (หัวข้อ), `modules/order/components/order-pay/index.tsx`, `lib/util/order-pay.ts` (type), `apps/backend/src/api/store/customers/me/group-buy/orders/[order_id]/route.ts` + integration, unit/e2e ใน AC-204/205 | ~70 LOC + ~220 LOC test | AC-204, AC-205 | **SFUI-24c** (#643 — แก้ `discount-code` + แถว; ต่อจาก SFUI-24a) | ✓ | `discount-code` 24c → 24d; `sfui-baseline.json` (ตัวหลัง sync) |
+
+R51-close ครอบชุด B ด้วย (ติ๊ก AC ของ spec 01/03/05/06/08/09) · ไม่มี dependency ใหม่ในชุด B
+
+### Open questions (รอบ 51 ชุด B)
+none — คำถามของชุด B ตอบครบแล้ว 2026-11-29: spec 03 Q-R51-4 = (ก), Q-R51-5 = (ก); spec 06 Q-R51-6 = (ค); spec 09 Q-R51-7 = (ก) default (owner ไม่ค้าน)

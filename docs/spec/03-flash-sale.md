@@ -500,6 +500,83 @@ Status: draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ
 |----|------|------|------|----|---------|------|
 | FS-26 | e2e hygiene flash: `stripeRefunds`/`ok` ร่วม + catch ของ `createFlashCampaign` (กฎข้อ 31) | ไฟล์ในกฎข้อ 31, `e2e/support/*` | ~60 LOC (ส่วนใหญ่ย้าย) | AC-33 | PR เอกสารปิดรอบ 42 | — |
 
+## Follow-up รอบ 51 (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ก่อน release)
+Status: accepted (owner 2026-11-29 — Q-R51-4 = (ก), Q-R51-5 = (ก)) · ต่อจากกฎข้อ 31, AC-33
+Goal (owner's words): **bug เสียรายได้** — flash sale หมดเวลา (`ends_at` อดีต) ระหว่างที่ cart ถึงขั้นจ่ายแล้ว → complete ยังได้ส่วนลด; หน้า cart หลังหมดเวลายังแสดงส่วนลด/ป้าย `*-FLASH` ขณะ PDP แสดงราคาเต็ม
+Out of scope: ระยะผ่อนผันหลัง `ends_at` (Q-R51-4 ทาง (ข)); job เบื้องหลังที่ refresh cart (Q-R51-5 ทาง (ข)); หน้าที่เปิดค้างข้าม `ends_at` โดยไม่ reload (กฎข้อ 19 เดิม — ด่านจริงคือกฎข้อ 32);
+draft order/order edit ของ admin (กฎข้อ 6g เดิม)
+
+### What Medusa already gives us (รอบ 51)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| promotion ที่ "ใช้ได้ ณ ตอนนี้" | `listActivePromotions` ของ Promotion module (2.22.1 `promotion-module.js:43–74`): `status = active` และ campaign `starts_at ≤ now < ends_at` (หรือไม่มี campaign) | ใช้ตามเดิม — ด่านตอน complete เรียก method นี้ ไม่เทียบเวลาเอง (กฎข้อ 32) |
+| ถอด promotion ที่หมดอายุออกจาก cart | `computeActions` (`promotion-module.js:409–508`) ลบ adjustment เดิมทุกตัวแล้วใส่ใหม่เฉพาะ promotion ที่ active — ทำทุกครั้งที่ cart ถูกคำนวณใหม่ (`updateCartPromotionsWorkflow` ของ `POST /store/carts/:id/promotions`, `refreshCartItemsWorkflow` ของ add/update item และ `POST /store/carts/:id`) พร้อม refresh payment collection | ใช้ตามเดิม — storefront เรียก action เดิม `applyPromotions` (กฎข้อ 33) |
+| ด่านตอน complete | **ไม่มี** — `completeCartWorkflow` ใช้ adjustment ที่บันทึกไว้โดยไม่คำนวณใหม่ และ `registerUsage` ข้าม promotion ที่ไม่ active เงียบๆ (`promotion-module.js:140, 194–197`); docs ของ workflow ห้าม mutate cart ใน hook `validate` | **ขยาย** — check อ่านอย่างเดียวใน handler รวมเดิม `complete-cart-validate.ts` (กฎข้อ 8) |
+| คืนเงินเมื่อ complete ล้มหลังตัดเงิน | `compensatePaymentIfNeededStep` / เส้นทาง webhook (กฎข้อ 27, 29) | ใช้ตามเดิม |
+| `ends_at` ของ campaign ใน store cart | **ไม่มี** — `promotions.campaign.*` ไม่อยู่ใน allowed fields ของ store cart (`api/store/carts/query-config.js`) | ใช้ข้อมูล FS-4 ที่ storefront ดึงอยู่แล้ว (กฎข้อ 33b) |
+
+### Data model / Workflows / API routes
+none (check ใหม่ใน hook เดิม + code ใหม่ใน allow-list ของ PROMO-2)
+
+### Business rules (รอบ 51)
+32. (FS-27 — backend, เงิน; Q-R51-4 = (ก) owner 2026-11-29) handler รวม `completeCartWorkflow.hooks.validate` (กฎข้อ 8) เพิ่ม check **อ่านอย่างเดียว** `assertPromotionsActive` (ไฟล์ใหม่ `src/workflows/hooks/promotion-active.ts`)
+    ลำดับหลัง `assertNoGroupBuyCode` และก่อน `reserveFlashSaleForCart`:
+    (a) รวม `promotion_id` ของ adjustment ทุกตัวใน `items.adjustments` และ `shipping_methods.adjustments` ของ cart ใน hook (ทั้งอัตโนมัติและโค้ด — `completeCartFields` ของ core-flows มี `*.adjustments.*`); ไม่มี → ผ่านโดยไม่เรียก module;
+    (b) เรียก `listActivePromotions({ id: ids })` ของ Promotion module หนึ่งครั้ง — id ใดไม่อยู่ในผล (campaign หมดเวลา/ยังไม่เริ่ม, promotion ไม่ active, ถูกลบ) → throw `MedusaError(CONFLICT, "<ข้อความคงที่>", "PROMOTION_ENDED")`
+        และเพิ่ม `PROMOTION_ENDED` ใน `BUSINESS_CONFLICT_CODES` (`src/api/error-handler.ts` — กฎข้อ 13 → 409 `{ type: "conflict", code: "PROMOTION_ENDED", message }`);
+    (c) ไม่แก้ cart/adjustment ใน hook; throw ก่อนจอง FS-3 → ไม่มี reservation/usage ค้าง; ตัดเงินแล้ว → Medusa คืนเงินเต็มจำนวนตามเส้นทางเดิมของกฎข้อ 27/29;
+    (d) ข้ามเมื่อ `cart.completed_at` มีค่า (อยู่ใต้ early return เดิมของกฎข้อ 11)
+33. (FS-28 — storefront) (a) complete ได้ 409 `PROMOTION_ENDED` → ข้อความไทยเฉพาะ (map ใน `lib/util/checkout-error.ts` แบบ `FLASH_*` ของกฎข้อ 20c)
+        "โปรโมชันหรือแฟลชเซลสิ้นสุดแล้ว ระบบปรับราคาเป็นราคาปัจจุบัน กรุณาตรวจสอบยอดแล้วชำระเงินอีกครั้ง";
+        ทางที่ตัดเงินแล้ว (บัตรหลัง PI `succeeded`, พร้อมเพย์ทางสำรอง) → นับเป็น "รู้เหตุ" ของกฎข้อ 27 (`checkout-refunded-notice`) และของ spec 06 กฎข้อ 17 (`promptPayFinishAction` → `promptpay-go-to-cart` ไม่มีปุ่มเริ่มชำระใหม่);
+        หลังแสดงข้อความ เรียก action เดิม `applyPromotions(<โค้ดของลูกค้าที่อยู่ใน cart>)` 1 ครั้ง (Medusa คำนวณ promotion ใหม่ + refresh payment collection) แล้ว `router.refresh()` → ยอดในหน้าเป็นราคาปกติ;
+    (b) (Q-R51-5 = (ก) owner 2026-11-29) `/cart` และ checkout: line ที่มี adjustment ของ promotion อัตโนมัติ (`is_automatic`, code ไม่ขึ้นต้น `GB-`) แต่ variant ไม่มี flash offer ที่ยังไม่เลย `ends_at` (`flashOfferForVariant` = null)
+        ในข้อมูล FS-4 ที่ `getCartFlashChecks` ดึงอยู่แล้ว = "flash หมดเวลาค้างใน cart" → เรียก `applyPromotions` แบบข้อ (a) **ครั้งเดียวต่อ (cart id + ชุด promotion id ที่ค้าง)** จำใน `sessionStorage`
+        (Medusa ยังคง adjustment หลังคำนวณใหม่ = promotion อัตโนมัติที่ไม่ใช่ flash → ไม่ลองซ้ำ ไม่วน) แล้ว `router.refresh()` และแสดง `cart-flash-ended-notice` (`role="status"`)
+        "แฟลชเซลสิ้นสุดแล้ว ราคาในตะกร้าปรับเป็นราคาปกติ"; ตรวจเฉพาะตอนโหลดหน้า (ไม่ตั้ง timer ที่ `ends_at`);
+    (c) การตัดสิน "ค้าง" เป็น pure function ใน `lib/util/flash-sale.ts` (unit) ใช้ข้อมูลชุดเดียวกับ `cartFlashExceeded` — ไม่เพิ่ม request
+
+### Acceptance criteria (รอบ 51)
+- AC-34 (FS-27, กฎข้อ 32) integration http ใหม่ `integration-tests/http/fs-27-promotion-ended.spec.ts` (ลูกค้า login เจ้าของ cart, manual payment):
+  (a) Given cart มีสินค้า flash (adjustment อัตโนมัติ) พร้อมจ่าย When ตั้ง `ends_at` ของ campaign เป็นอดีต (Promotion module) แล้ว `POST /store/carts/:id/complete` Then 409 `code: "PROMOTION_ENDED"`
+      (**ล้มบน develop** — ได้ order ที่มีส่วนลด), ไม่มี order, `FlashSaleReservation` ของ cart = 0 และ `units_sold`/`FlashSaleUsage` ไม่เปลี่ยน;
+  (b) โค้ด (`is_automatic: false`) ที่ campaign หมดเวลาหลังใส่ → 409 เดียวกัน; promotion `status` เป็น `inactive` หลังใส่ → 409 เดียวกัน; (c) campaign ยังไม่หมด → ได้ order ตามเดิม (AC-2/AC-3 เดิมผ่าน);
+  (d) หลัง 409 เรียก `POST /store/carts/:id/promotions` ด้วยโค้ดเดิมของลูกค้า → adjustment ของ promotion ที่หมดหายไป, `total` = ราคาเต็ม และ complete ได้ order ราคาเต็ม;
+  (e) unit ของ `assertPromotionsActive`: ไม่มี adjustment → ไม่เรียก module; ทุก id active → ผ่าน
+- AC-35 (FS-28, กฎข้อ 33) unit Vitest: map `PROMOTION_ENDED` → ข้อความไทยของกฎ (ค่าที่คาดสร้างจาก constant จริง และไม่เท่าข้อความ fallback), `promptPayFinishAction` นับเป็นรู้เหตุ,
+  helper "ค้าง" (ไม่มี offer → ค้าง; มี offer → ไม่ค้าง; `GB-*` → ไม่ค้าง; ลองแล้ว → ไม่ลองซ้ำ);
+  e2e ใหม่ `e2e/fs-28-flash-ended.spec.ts` (1280 + 375, ลูกค้า login): Given cart มีสินค้า flash ที่ campaign เพิ่งหมด (ตั้ง `ends_at` อดีตผ่าน admin API) When เปิด `/th/cart`
+  Then ภายใน 10 วินาทีเห็น `cart-flash-ended-notice` (อักษรไทย), แถวไม่มีราคาขีดฆ่าของ flash และ `cart-total` = `total` ของ API ที่ไม่มี adjustment (**ล้มบน develop** — ยังเห็นส่วนลด);
+  reload → ไม่มี `POST .../promotions` เพิ่ม (นับ request); route mock complete ตอบ 409 `PROMOTION_ENDED` ในขั้น review → เห็นข้อความของกฎข้อ 33a แล้ว `cart-total` เป็นราคาปกติ;
+  e2e flash เดิม (`flash-sale-storefront`, `fs-21-customer-limit`, `fs-23-pdp-cart-aware-limit`) ผ่าน
+
+### Test plan (รอบ 51)
+| ระดับ | AC |
+|---|---|
+| integration http + unit (jest) | AC-34 |
+| unit Vitest + e2e (prod build) + qa | AC-35 |
+
+TDD: AC-34 (a) ล้มบน develop ก่อน · qa: สร้าง flash สั้นๆ → ใส่ตะกร้า → ไปขั้น review → รอหมดเวลา → (1) เปิด `/th/cart` เห็น notice และราคาปกติ
+(2) กดสั่งซื้อบน tab ที่ค้าง ได้ข้อความกฎข้อ 33a ไม่ได้ order ราคาลด · evidence `docs/evidence/r51/FS-28/`
+
+### Tasks (รอบ 51)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| FS-27 | (backend, เงิน) ด่าน `PROMOTION_ENDED` ตอน complete (กฎข้อ 32) | `src/workflows/hooks/promotion-active.ts` (ใหม่ + unit), `src/workflows/hooks/complete-cart-validate.ts` (เรียก check), `src/api/error-handler.ts` (allow-list), `integration-tests/http/fs-27-promotion-ended.spec.ts` (ใหม่) | ~40 LOC + ~200 LOC test | AC-34 | PR เอกสารชุด B (Q-R51-4 = ก ☑) | — | `complete-cart-validate.ts` (FS-27 เท่านั้นในรอบนี้) |
+| FS-28 | (storefront) ข้อความ + ให้ Medusa คำนวณ cart ใหม่เมื่อ `PROMOTION_ENDED`/flash ค้าง (กฎข้อ 33) | `lib/util/{checkout-error,promptpay-finish,flash-sale}.ts` (+ test), `lib/data/flash-sales.ts` (`getCartFlashChecks` คืนรายการค้าง), component ใหม่ `modules/cart/components/flash-ended-refresh`, ผู้ใช้ใน `modules/cart/templates/index.tsx` และ summary ของ checkout, e2e `fs-28-flash-ended.spec.ts` | ~90 LOC + ~250 LOC test | AC-35 | **FS-27** (code จริงสำหรับ e2e) (Q-R51-5 = ก ☑) | ✓ | `cart/templates/index.tsx` (24c แตะ `items.tsx` คนละไฟล์) |
+
+ลำดับ: FS-27 → FS-28 · ∥ งานอื่นของรอบ 51 · ตารางรวม: ROADMAP รอบ 51
+
+### Open questions (รอบ 51)
+- ~~**Q-R51-4**~~ **ตัดสินแล้ว (owner 2026-11-29) = (ก)** ปฏิเสธทุกกรณี → กฎข้อ 32 — คำถามเดิม: (FS-27 — เงิน) complete หลัง `ends_at` ของ cart ที่**ตัดเงินแล้วก่อนหมดเวลา** (เช่น จ่ายบัตร 23:59:58, complete 00:00:01):
+  (ก) **[แนะนำ — default]** ปฏิเสธทุกกรณี (`PROMOTION_ENDED`) → Medusa คืนเงินเต็มจำนวนอัตโนมัติ (เส้นทางเดิมของกฎข้อ 27) ลูกค้าสั่งใหม่ราคาปกติ — ใช้นิยาม active ของ Medusa ตรงตัว ไม่มีช่องโหว่;
+  (ข) ผ่อนผันเมื่อ PaymentIntent ถูกตัดเงินก่อน `ends_at` — Medusa ไม่เก็บเวลาตัดเงินใน cart ต้องอ่านข้อมูล Stripe ซึ่ง ADR-015 เลี่ยงไว้ (ต้อง ADR) + test race ~80 LOC (ผ่อนผันตามเวลาสร้าง session ไม่ได้ — session บัตรไม่หมดอายุ);
+  (ค) ไม่มีด่าน (คงพฤติกรรมเดิม — เสียรายได้)
+- ~~**Q-R51-5**~~ **ตัดสินแล้ว (owner 2026-11-29) = (ก)** storefront ให้ Medusa คำนวณใหม่ตอนโหลดหน้า → กฎข้อ 33b (เมื่อ cart นั้นแสดง QR พร้อมเพย์อยู่ การคำนวณใหม่ลบ session → PAY-27 กฎข้อ 29 ของ spec 06 สร้าง QR ใหม่ให้) — คำถามเดิม: (FS-28) หน้า cart/checkout ที่ยังแสดงส่วนลด flash หลังหมดเวลา:
+  (ก) **[แนะนำ — default]** storefront ตรวจตอนโหลดหน้าแล้วให้ Medusa คำนวณ promotion ใหม่ครั้งเดียว (กฎข้อ 33b) — ไม่มี infra/route ใหม่ ~50 LOC; หน้าที่เปิดค้างข้ามเวลาไม่อัปเดตเองจน reload/กดจ่าย (กฎข้อ 32 กันเงินแล้ว);
+  (ข) scheduled job ทุก 1 นาที หา cart ที่ยังไม่ complete ซึ่งมี adjustment ของ campaign ที่เพิ่งหมด แล้วรัน `refreshCartItemsWorkflow` — ครอบทุก client แต่เขียน cart เบื้องหลังและลบ payment session ระหว่างลูกค้ากำลังจ่าย (QR ที่สแกนอยู่ถูก cancel) + query ข้าม module ~120 LOC + integration;
+  (ค) กฎข้อ 32 อย่างเดียว — cart แสดงส่วนลดจนกดจ่ายแล้วได้ข้อความ (ไม่เสียเงิน แต่ลูกค้าเห็นราคาเปลี่ยนตอนจ่าย)
+
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน
 - ~~Q1~~ ตัดสินแล้ว (owner, 2026-10-25): flash promotion ที่ยังไม่ได้บันทึก flash config (FS-5) ไม่มี exclusivity rule

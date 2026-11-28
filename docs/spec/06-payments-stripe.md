@@ -622,6 +622,72 @@ Out of scope: จำเหตุของการคืนเงินข้า
   (ข) อ่านทีละหน้าจนครบหน้าต่าง 7 วัน — ไม่หลุดเลย แต่เหตุการณ์ใหญ่ส่งอีเมลหลายร้อยฉบับในรอบเดียว ~20 LOC;
   (ค) คงเดิม — ยอมรับตามที่เขียนใน runbook แล้ว
 
+## Follow-up รอบ 51 ชุด B (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ก่อน release)
+Status: accepted (owner 2026-11-29 — Q-R51-6 = (ค) สร้าง QR ใหม่อัตโนมัติ) · ต่อจากกฎข้อ 28, AC-38 (PAY-26 ของรอบ 51 อยู่ใน spec 01)
+Goal (owner's words): แสดง QR พร้อมเพย์อยู่แล้วกด "เพิ่มโค้ดส่วนลด" → session ถูกลบ QR หายเงียบ ไม่มีข้อความ (`payment-session-reset-notice` ไม่ขึ้น) — owner เลือกให้สร้าง QR ใหม่ของยอดใหม่ให้อัตโนมัติ
+Out of scope: สร้าง session บัตรใหม่อัตโนมัติ (บัตรใช้ notice ของกฎข้อ 29e); ยอด 0 (ร้านชำระยอด 0 ผ่าน Stripe ไม่ได้อยู่แล้ว — ใช้ notice ของข้อ e); ขั้น payment (`payment-session-reset-notice` ของกฎข้อ 16/18 คงเดิม);
+middleware guard ของ `POST /store/carts/:id` (แก้โค้ด/ตะกร้า) ที่ปฏิเสธเมื่อ PI ของ session ถูกตัดเงินแล้ว (ช่องเดิมก่อนรอบนี้ — ดูกฎข้อ 29c; เปิด task ได้ถ้า owner ต้องการ)
+
+### What Medusa already gives us (รอบ 51 ชุด B)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| session หลังยอด cart เปลี่ยน | แก้โค้ด (`applyPromotions` → `POST /store/carts/:id` → `updateCartWorkflow` → `refreshCartItemsWorkflow`) เรียก `refreshPaymentCollectionForCartWorkflow`: **ยอดเท่าเดิม → ไม่ลบ session**; ยอดเปลี่ยน → `deletePaymentSessionsWorkflow` + อัปเดต `amount` ของ collection เดิม (core-flows 2.22.1 `cart/workflows/refresh-payment-collection.js:88–116`) | ใช้ตามเดิม — storefront สร้าง session ใหม่บน collection เดิม (กฎข้อ 29) |
+| ยกเลิก PI เดิม | `deletePayment` ของ Stripe provider = `paymentIntents.cancel` ที่**ข้าม** error เมื่อ PI เป็น `canceled` หรือ `succeeded` (`@medusajs/payment-stripe` 2.22.1 `core/stripe-base.js:168–209`) → PI `requires_action` (QR ที่ยังไม่จ่าย) ถูก cancel จริงก่อน action ตอบ (สแกน QR เดิมหลังนั้นจ่ายไม่ได้); PI ที่จ่ายแล้ว (`succeeded`) **session ถูกลบแต่เงินยังอยู่** | ใช้ตามเดิม — storefront ตรวจสถานะ PI เดิมก่อนสร้างใหม่ (กฎข้อ 29c) |
+| สร้าง session/QR ใหม่ | `renewPromptPayQr` → `renewPromptPaySession` (สร้าง session บน collection เดิม; 409 `PAYMENT_ALREADY_COMPLETED` → `already-paid`) และ `openQr` (confirm PI ใหม่ แสดง QR, 10 นาทีนับจาก `created` ของ PI ใหม่ — Q3) ที่ทางหมดอายุของ PAY-2 ใช้อยู่ (`promptpay-payment/index.tsx:52–60, 175–218`) | ใช้ตามเดิม — ไม่มี action/route ใหม่ |
+| PI เดิมจ่ายแล้วแต่ session ถูกลบ | webhook ของ PI ที่ไม่มี session → `payment-webhook-orphan` alert ถึง ops (ADR-015 Q5) + refund ด้วย script (ADR-015 Q7) | ใช้ตามเดิม — หน้าร้านแสดง `PromptPayOrderDelayed` เดิม (ติดต่อร้าน) |
+
+### Business rules (รอบ 51 ชุด B)
+29. (PAY-27 — Q-R51-6 = (ค) owner 2026-11-29) ขั้น review เมื่อยอด cart เปลี่ยนระหว่างแสดง QR พร้อมเพย์ (เช่น ใส่/ลบโค้ด — ทุกสาเหตุที่ทำให้ Medusa ลบ session):
+    (a) **คง component ไว้**: `PaymentButton` (`checkout/components/payment-button/index.tsx`) จำ provider พร้อมเพย์ที่เห็นล่าสุดใน mount นี้ — cart ไม่มี session (และไม่ใช่ `refundedWithoutSession`) แต่ล่าสุดเป็นพร้อมเพย์ → render `PromptPayCheckout` ตัวเดิมต่อ
+        (state `qr`/`awaitingOrder`/`finishing` ไม่หาย) แทนแขนง default;
+    (b) **trigger**: `PromptPayCheckout` (`promptpay-payment/index.tsx`) เห็น session หายจาก props ขณะ `qr` แสดงอยู่ และไม่อยู่ใน `awaitingOrder`/`finishing`/`delayed`/`refunded` → ซ่อน QR เดิมทันที (ไม่ให้สแกน PI ที่ถูก cancel)
+        แล้วเริ่ม "renew จากยอดเปลี่ยน" หนึ่งครั้ง (guard ด้วย ref แบบ PAY-16 b — ระหว่างทำไม่เริ่มซ้ำ); ยอดเท่าเดิม Medusa ไม่ลบ session → ไม่มี trigger (QR เดิมแสดงต่อ ไม่มีข้อความ);
+    (c) **ตรวจ PI เดิมก่อน** (แบบ `expire()` เดิม): `stripe.retrievePaymentIntent(<client secret เดิมที่จำไว้>)` → `promptPayExpiryAction` = `keep-polling` (`succeeded`/`processing` — ลูกค้าจ่าย QR เดิมทันก่อนแก้โค้ด):
+        **ไม่สร้าง session ใหม่** (guard `guardPaidStripeSession` มองไม่เห็นแล้วเพราะ session ถูกลบ — สร้างใหม่ = ลูกค้าอาจจ่ายซ้ำ) แสดง `PromptPayOrderDelayed` เดิม (order ไม่มาเพราะ session ถูกลบ — webhook เป็น orphan ถึง ops ตาม ADR-015);
+        retrieve ล้ม (network) → ถือว่าไม่รู้ ไม่สร้างใหม่ แสดงปุ่ม `promptpay-retry-button` (ลูกค้ากดเองแล้วทำข้อนี้ซ้ำ);
+    (d) PI เดิมไม่ได้จ่าย (`canceled`/`requires_*`) → `renewPromptPayQr(cart, providerId)` → `renewed` → `router.refresh()` แล้วเมื่อ props มี session พร้อมเพย์ที่ client secret **ต่างจากเดิม** เรียก `showQr()` อัตโนมัติหนึ่งครั้งต่อ secret
+        → QR ใหม่ (countdown 10 นาทีของ PI ใหม่) พร้อม `promptpay-amount-changed` (`role="status"`, ไทย) "ยอดชำระเปลี่ยนเป็น ฿<cart.total ใหม่> คิวอาร์โค้ดเดิมใช้ไม่ได้แล้ว กรุณาสแกนคิวอาร์โค้ดใหม่" (หายเมื่อ QR ใหม่หมดอายุ/จ่ายแล้ว);
+        `already-paid` → `awaitOrder()` เดิม (PAY-6b); `error` → ข้อความเดิมของ `renewPromptPayQr` + `promptpay-retry-button`; refresh ไม่มาใน 10 วินาที → เลิกรอ แสดง `promptpay-retry-button` (แบบ PAY-16 c ไม่ค้าง skeleton);
+    (e) **ไม่ renew อัตโนมัติ** → แขนง default แสดง notice `review-payment-reset-notice` (`role="alert"`, ไทย "ยังไม่มีวิธีชำระเงินสำหรับยอดปัจจุบัน (ยอดอาจเปลี่ยนเพราะเพิ่มหรือลบโค้ดส่วนลด) กรุณาเลือกวิธีชำระเงินอีกครั้ง")
+        + ลิงก์ `review-payment-reselect` (`Button asChild` ไป `?step=payment` — spec 09 กฎ 60) แทนปุ่ม disabled เปล่า เมื่อ `!notReady` และ: session ที่หายเป็นบัตร/manual, ยังไม่เคยแสดง QR ใน mount นี้ (เช่น reload),
+        `cart.total` = 0, หรือ renew อัตโนมัติครบ 5 ครั้งใน mount เดียว (กันวนเมื่อยอดเปลี่ยนต่อเนื่อง); `notReady` → ปุ่ม disabled เดิม;
+    (f) **ใส่โค้ดติดกันหลายครั้ง**: action ของ `discount-code` ทำได้ทีละตัวอยู่แล้ว (CORE-40 กฎข้อ 98a); session ที่ renew ได้แล้วถูกลบอีกเพราะยอดเปลี่ยนอีก → trigger ข้อ (b) ใหม่ (นับรวมในเพดาน 5); `showQr` อัตโนมัติใช้ secret ล่าสุดเท่านั้น
+        (secret ที่ไม่อยู่ใน props แล้วห้าม confirm);
+    (g) **เปลี่ยนเป็นบัตร**: ลูกค้ากดแก้วิธีชำระ (`?step=payment`) → `PromptPayCheckout` unmount ยกเลิกการรอ refresh/`showQr` ที่ค้าง (ไม่ confirm PI หลัง unmount); session บัตรที่สร้างในขั้น payment ทำให้ Medusa ลบ session พร้อมเพย์ตามเดิม —
+        ถ้า renew ที่ส่งไปแล้วตอบช้ากว่าการเลือกบัตร ขั้น payment แสดงตาม cart จริง (กลไก `awaitingSessionFor`/notice ของ CORE-19e/PAY-16 เดิม) ลูกค้าเลือกบัตรซ้ำได้;
+    (h) ไม่แตะ `discount-code` และ action ของ cart; การ renew ใช้ action เดิม (`renewPromptPaySession`) ไม่มี route ใหม่; การ poll/`finish` ของ PAY-17 กฎข้อ 19b คงเดิม (trigger ข้อ b ไม่เกิดระหว่าง `finishing`)
+
+### Acceptance criteria (รอบ 51 ชุด B)
+- AC-39 (PAY-27, กฎข้อ 29) unit Vitest — helper pure ใน `lib/util/payment-session.ts` ตัดสิน "renew / แสดง delayed / notice" จาก (session หาย?, QR แสดงอยู่?, สถานะ PI เดิม, `cart.total`, จำนวนครั้งที่ renew, `finishing`/`awaitingOrder`) ครบทุกแขนงของข้อ (b)–(f);
+  render `PaymentButton` ของจริง: cart ไม่มี session ที่ไม่เคยเห็นพร้อมเพย์ → `review-payment-reset-notice` + `review-payment-reselect` (href มี `step=payment`) (**ล้มบน develop**); `notReady` → ไม่มี notice; คืนเงินแล้ว → `review-refunded-notice` เดิม;
+  e2e ใหม่ `e2e/pay-27-promptpay-amount-changed.spec.ts` (Stripe test mode, ลูกค้า login, 1280 + 375):
+  (a) พร้อมเพย์แสดง QR (helper ของ `core-19f`) จด PI เดิม → ใส่โค้ดของ test (fixed) → ภายใน 15 วินาทีเห็น `promptpay-panel` ใหม่ + `promptpay-amount-changed` (อักษรไทย มียอดใหม่) (**ล้มบน develop** — QR หาย ไม่มีข้อความ);
+      Stripe API: PI เดิม `canceled`, PI ใหม่ `amount` = `total` ใหม่ของ cart × 100 และ `requires_action`; จ่าย PI ใหม่ (confirm แบบ test) → ได้ order 1 รายการยอดใหม่;
+  (b) ใส่โค้ดแล้วลบโค้ดติดกัน → สุดท้ายมี QR เดียวของยอดล่าสุด, PI ที่ไม่ใช่ตัวล่าสุดทั้งหมด `canceled`, ไม่มี `confirmPayment` กับ secret ที่ไม่ใช่ตัวล่าสุด (นับ request `payment_intents/<id>/confirm`);
+  (c) PI เดิมจ่ายแล้วก่อนแก้โค้ด (confirm PI เดิมผ่าน Stripe API แล้วใส่โค้ด) → ไม่มี `POST .../payment-sessions` ใหม่ และเห็น `PromptPayOrderDelayed` (ไม่มี QR ใหม่);
+  (d) โค้ดที่ใช้ไม่ได้ (ยอดเท่าเดิม) → QR เดิม (PI เดิม) แสดงต่อ ไม่มี `promptpay-amount-changed`; (e) หลัง QR ใหม่ กดแก้วิธีชำระ เลือกบัตร → จ่ายบัตร `4242…` ได้ order (PI พร้อมเพย์ล่าสุด `canceled`);
+  (f) manual payment (CI ไม่ต้องใช้ Stripe) ขั้น review มี session → ใส่โค้ด → เห็น `review-payment-reset-notice` → `review-payment-reselect` → เลือกใหม่แล้วชำระได้;
+  e2e ขั้น review เดิม (`core-19f*`, `sfui-3d-payment`, `pay-14-stale-session`, `pay-15-promptpay-go-to-cart`, `pay-19-*`, `payments-promptpay-fallback-cap`) ผ่าน
+
+### Test plan (รอบ 51 ชุด B)
+| ระดับ | AC |
+|---|---|
+| unit Vitest (helper + render ของจริง) | AC-39 |
+| e2e (prod build; ส่วน Stripe ใน CI `storefront-e2e` หรือในเครื่องเมื่อมี key ตาม CLAUDE.md) + qa | AC-39 |
+
+TDD: e2e (a) และ render notice ล้มบน develop ก่อน · qa: QR พร้อมเพย์ → ใส่โค้ด → QR ใหม่ยอดใหม่ + ข้อความ → สแกนจ่ายได้; ใส่/ลบโค้ดติดกัน; เปลี่ยนเป็นบัตร · evidence `docs/evidence/r51/PAY-27/`
+
+### Tasks (รอบ 51 ชุด B)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| PAY-27 | ยอดเปลี่ยนระหว่างแสดง QR → ตรวจ PI เดิม แล้วสร้าง session + QR พร้อมเพย์ใหม่อัตโนมัติพร้อมข้อความ; กรณีอื่น notice + ลิงก์เลือกวิธีใหม่ (กฎข้อ 29) | `modules/checkout/components/payment-button/index.tsx`, `modules/checkout/components/promptpay-payment/index.tsx`, `lib/util/payment-session.ts` (+ test), e2e `pay-27-promptpay-amount-changed.spec.ts` (ใหม่) | ~100 LOC + ~300 LOC test | AC-39 | PR เอกสารชุด B | ✓ | ไม่แตะ `discount-code` (ไม่ชน SFUI-24c/24d — e2e ใช้แค่ testid ช่องใส่โค้ด `discount-input`/`discount-apply-button` ที่ 24c/24d ไม่เปลี่ยน); `promptpay-finish.ts` เป็นของ FS-28 (คนละไฟล์ — PAY-27 ไม่แตะ) |
+
+### Open questions (รอบ 51 ชุด B)
+- ~~**Q-R51-6**~~ **ตัดสินแล้ว (owner 2026-11-29) = (ค)** สร้าง session + QR พร้อมเพย์ใหม่อัตโนมัติเมื่อยอดเปลี่ยน (กฎข้อ 29) — คำถามเดิม: QR หายเมื่อใส่โค้ดระหว่างรอจ่าย:
+  (ก) notice + ลิงก์กลับไปเลือกวิธีชำระ (ยังใช้เป็นทางสำรองในกฎข้อ 29e); (ข) ปิดช่องโค้ดระหว่างมี session พร้อมเพย์ pending; (ค) (ก) + สร้าง session วิธีเดิมใหม่อัตโนมัติ (QR ใหม่ทันที)
+- คำตัดสินที่ planner ใช้ (ไม่ใช่คำถาม — แก้ได้ถ้า owner ไม่เห็นด้วย): บัตรไม่ renew อัตโนมัติ (ใช้ notice ข้อ e — ต้อง mount Elements ใหม่และลูกค้ากรอกบัตรใหม่อยู่แล้ว); เพดาน renew อัตโนมัติ 5 ครั้งต่อ mount;
+  PI เดิมที่จ่ายทันก่อนแก้โค้ดไม่สร้าง QR ใหม่ (ข้อ c) — ช่องนี้มีอยู่ก่อนรอบนี้ (Medusa ลบ session ของ PI ที่ `succeeded` ได้) ถ้า owner อยากปิดที่ต้นทางต้องมี middleware guard ของ `POST /store/carts/:id` แบบ ADR-015/ADR-025 (task แยก — เสนอหลัง v0.4.0)
+
 ## Open questions
 - ~~Q10~~ **ตัดสินแล้ว (owner 2026-11-21) = อนุมัติ ADR-025 ทางเลือก 2** → PAY-9 เริ่มได้หลัง GB-20; คำถามเดิม (รอบ 40): อนุมัติ ADR-025 (reset payment collection ของ cart ที่ถูกคืนเงิน)
   หรือให้ storefront สร้าง cart ใหม่ (ไม่ครอบ client อื่น)
