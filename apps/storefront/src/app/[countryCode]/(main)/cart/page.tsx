@@ -32,6 +32,7 @@ export default async function Cart(props: { searchParams: Promise<{ error?: stri
       flashExceeded={flash?.remaining}
       flashCustomerLimit={flash?.customerLimit}
       errorNotice={errorNotice}
+      flashMaybeEnded={flash?.maybeEnded}
     />
   )
 }

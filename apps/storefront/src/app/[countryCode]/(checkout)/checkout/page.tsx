@@ -39,16 +39,13 @@ export default async function Checkout(props: {
   }
 
   const customer = await retrieveCustomer()
+  const currentStep = typeof step === "string" ? step : undefined
 
   return (
     <div className="grid grid-cols-1 small:grid-cols-[1fr_416px] content-container gap-x-40 py-12">
-      <PaymentWrapper paymentSessions={cart.payment_collection?.payment_sessions}>
-        <CheckoutForm
-          cart={cart}
-          customer={customer}
-          countryCode={countryCode}
-          step={typeof step === "string" ? step : undefined}
-        />
+      {/* PAY-27 (spec 06 กฎข้อ 29a): ขั้น review คง Elements ของ session ล่าสุดเมื่อ Medusa ลบ session เพราะยอดเปลี่ยน */}
+      <PaymentWrapper paymentSessions={cart.payment_collection?.payment_sessions} retainOnEmpty={currentStep === "review"}>
+        <CheckoutForm cart={cart} customer={customer} countryCode={countryCode} step={currentStep} />
       </PaymentWrapper>
       <CheckoutSummary cart={cart} />
     </div>
