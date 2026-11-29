@@ -1,5 +1,7 @@
 "use client"
-import { RadioGroup } from "@headlessui/react"
+import { Button } from "@/components/button"
+import { RadioGroup } from "@/components/ui/radio-group"
+import { cn } from "@/lib/utils"
 import { isStripeLike, paymentInfoMap } from "@lib/constants"
 import { initiatePaymentSession, placeOrder } from "@lib/data/cart"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
@@ -8,22 +10,16 @@ import {
   type SessionResetNotice,
   isPromptPay,
   sessionResetShown,
+  sessionUnpaidUsable,
 } from "@lib/util/payment-session"
-import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { PlaceOrderNotice, usePlaceOrder } from "@modules/checkout/components/payment-button"
 import PaymentContainer, {
   StripePaymentContainer,
 } from "@modules/checkout/components/payment-container"
 import Divider from "@modules/common/components/divider"
-import {
-  Button,
-  Container,
-  Heading,
-  Text,
-  clx,
-} from "@modules/common/components/ui"
 import { HttpTypes } from "@medusajs/types"
+import { CircleCheck, CreditCard } from "lucide-react"
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
@@ -49,9 +45,8 @@ const Payment = ({
   /** CORE-35 (กฎข้อ 93): จาก checkout-form — deliveryStepDone กับรายการ option ที่กรองแล้ว */
   deliveryDone: boolean
 }) => {
-  const activeSession = cart.payment_collection?.payment_sessions?.find(
-    (paymentSession) => paymentSession.status === "pending"
-  )
+  // qa #652 U-2: `requires_more` ของพร้อมเพย์ = PI ที่ QR แสดงอยู่หลัง guard ของ PAY-28 (spec 06 กฎข้อ 30f) — ยังใช้ได้ (แบบ paymentStepDone)
+  const activeSession = cart.payment_collection?.payment_sessions?.find(sessionUnpaidUsable)
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -78,6 +73,8 @@ const Payment = ({
   const pathname = usePathname()
 
   const isOpen = searchParams.get("step") === "payment"
+  // PAY-27a (spec 06 กฎข้อ 29e): ออกจากขั้น payment แล้วเลิกรอ session (CORE-19b) — session ที่ Medusa ลบระหว่าง review ไม่ล็อกปุ่มเมื่อกลับมา
+  if (!isOpen && awaitingSessionFor !== null) setAwaitingSessionFor(null)
 
   // PAY-14 (spec 06 กฎข้อ 16): session ที่เลือกอยู่ชี้ PI ที่จบแล้ว (เช่น session ชั่วคราวระหว่าง compensation) → สร้าง session ใหม่
   // อัตโนมัติ 1 ครั้ง ให้ backend ตัดสินตามลำดับ middleware ของ ADR-025 (คืนครบ → reset แล้ว retry ใน initiatePaymentSession;
@@ -277,10 +274,9 @@ const Payment = ({
   return (
     <div className="bg-white">
       <div className="flex flex-row items-center justify-between mb-6">
-        <Heading
-          level="h2"
-          className={clx(
-            "flex flex-row text-3xl-regular gap-x-2 items-baseline",
+        <h2
+          className={cn(
+            "flex flex-row text-2xl font-semibold gap-x-2 items-baseline",
             {
               "opacity-50 pointer-events-none select-none":
                 !isOpen && !paymentReady,
@@ -289,33 +285,31 @@ const Payment = ({
           data-testid="payment-heading"
         >
           การชำระเงิน
-          {!isOpen && paymentReady && <CheckCircleSolid />}
-        </Heading>
+          {!isOpen && paymentReady && <CircleCheck className="size-4" />}
+        </h2>
         {!isOpen && paymentReady && (
-          <Text>
-            <button
-              onClick={handleEdit}
-              className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
-              data-testid="edit-payment-button"
-            >
+          <p className="text-sm leading-[1.4rem]">
+            {/* SFUI-23 (spec 09 กฎ 84): -mr-4 ให้ข้อความชิดขวาแถวหัวข้อ (padding/พื้นที่กดคงตาม default) */}
+            <Button variant="link" className="-mr-4" onClick={handleEdit} data-testid="edit-payment-button">
               แก้ไข
-            </button>
-          </Text>
+            </Button>
+          </p>
         )}
       </div>
       <div>
         <div className={isOpen ? "block" : "hidden"}>
           {!paidByGiftcard && availablePaymentMethods?.length && (
             <>
+              {/* SFUI-3d (spec 09 กฎ 4, 12): RadioGroup ของ shadcn — ลูกศรเปลี่ยนตัวเลือก; ไม่อยู่ใน <form> (ไม่โดน reset ของ form) */}
               <RadioGroup
                 value={selectedPaymentMethod}
-                onChange={(value: string) => setPaymentMethod(value)}
+                onValueChange={(value: string) => setPaymentMethod(value)}
                 disabled={awaitingPaidOrder || paidOrder.busy}
               >
                 {availablePaymentMethods.map((paymentMethod) => (
                   <div
                     key={paymentMethod.id}
-                    // PAY-14: คลิกตัวเลือกที่เลือกอยู่ไม่เรียก onChange ของ RadioGroup → สร้าง session ใหม่จากที่นี่
+                    // PAY-14: คลิกตัวเลือกที่เลือกอยู่ไม่เรียก onValueChange ของ RadioGroup (Radix เหมือน headless — pay-16-payment-container) → สร้าง session ใหม่จากที่นี่
                     onClick={
                       resetShown && paymentMethod.id === selectedPaymentMethod
                         ? () => renewSession(paymentMethod.id)
@@ -353,15 +347,15 @@ const Payment = ({
 
           {paidByGiftcard && (
             <div className="flex flex-col w-1/3">
-              <Text className="txt-medium-plus text-ui-fg-base mb-1">
+              <p className="text-sm leading-[1.4rem] font-medium text-foreground mb-1">
                 วิธีชำระเงิน
-              </Text>
-              <Text
-                className="txt-medium text-ui-fg-subtle"
+              </p>
+              <p
+                className="text-sm leading-[1.4rem] text-muted-foreground"
                 data-testid="payment-method-summary"
               >
                 บัตรของขวัญ
-              </Text>
+              </p>
             </div>
           )}
 
@@ -378,22 +372,23 @@ const Payment = ({
             data-testid="payment-session-pending-error"
           />
           {resetShown && (
-            <div role="alert" className="pt-2 flex items-center gap-x-3 text-small-regular" data-testid="payment-session-reset-notice">
-              <Text>{SESSION_RESET}</Text>
-              <button
+            <div role="alert" className="pt-2 flex items-center gap-x-3 text-xs leading-5 font-normal" data-testid="payment-session-reset-notice">
+              <p className="text-sm leading-[1.4rem]">{SESSION_RESET}</p>
+              <Button
+                variant="link"
                 onClick={() => renewSession(selectedPaymentMethod)}
                 disabled={isLoading}
-                className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
                 data-testid="payment-session-retry"
               >
                 ลองอีกครั้ง
-              </button>
+              </Button>
             </div>
           )}
           <PlaceOrderNotice shown={paidOrder.shown} errorTestId="payment-session-order-error" />
 
           <Button
-            size="large"
+            // SFUI-19a (spec 09 กฎ 61 — ADR-034 D2): size default 36px; การคลิกหลังกรอกบัตรไม่ตก iframe ของ Stripe พิสูจน์ด้วย
+            // elementFromPoint ใน sfui-3d-payment — ไม่แก้ด้วยความสูงปุ่ม
             className="mt-6"
             onClick={handleSubmit}
             isLoading={isLoading || sessionNotInCartYet}
@@ -414,45 +409,46 @@ const Payment = ({
             // CORE-89 (กฎข้อ 145): < 640px ซ้อนกันเต็มความกว้าง (w-1/3 คู่กันที่ 375px ตัดทีละคำ); ≥ 640px (`sm` ของ Tailwind — `small` ของ starter คือ 1024px) แถวเดียวเหมือนเดิม
             <div className="flex flex-col sm:flex-row items-start gap-y-4 sm:gap-x-1 w-full">
               <div className="flex flex-col w-full sm:w-1/3">
-                <Text className="txt-medium-plus text-ui-fg-base mb-1">
+                <p className="text-sm leading-[1.4rem] font-medium text-foreground mb-1">
                   วิธีชำระเงิน
-                </Text>
-                <Text
-                  className="txt-medium text-ui-fg-subtle"
+                </p>
+                <p
+                  className="text-sm leading-[1.4rem] text-muted-foreground"
                   data-testid="payment-method-summary"
                 >
                   {paymentInfoMap[activeSession?.provider_id]?.title ||
                     activeSession?.provider_id}
-                </Text>
+                </p>
               </div>
               <div className="flex flex-col w-full sm:w-1/3">
-                <Text className="txt-medium-plus text-ui-fg-base mb-1">
+                <p className="text-sm leading-[1.4rem] font-medium text-foreground mb-1">
                   รายละเอียดการชำระเงิน
-                </Text>
+                </p>
                 <div
-                  className="flex gap-2 txt-medium text-ui-fg-subtle items-center"
+                  className="flex gap-2 text-sm leading-[1.4rem] text-muted-foreground items-center"
                   data-testid="payment-details-summary"
                 >
-                  <Container className="flex items-center h-7 w-fit p-2 bg-ui-button-neutral-hover">
+                  {/* SFUI-6 (กฎ 19): เดิมเป็น <Container> ของ shim (clsx "bg-white rounded-lg p-4" + class ผู้เรียก) — ใน CSS ของ v3 บน develop .bg-white/.p-4 อยู่หลัง .p-2/.bg-ui-button-neutral-hover จึงชนะ → p-4 พื้นขาว */}
+                  <div className="rounded-lg bg-card p-4 flex items-center h-7 w-fit">
                     {paymentInfoMap[selectedPaymentMethod]?.icon || (
-                      <CreditCard />
+                      <CreditCard className="size-4" />
                     )}
-                  </Container>
-                  <Text>จะมีขั้นตอนเพิ่มเติมปรากฏขึ้น</Text>
+                  </div>
+                  <p className="text-sm leading-[1.4rem]">จะมีขั้นตอนเพิ่มเติมปรากฏขึ้น</p>
                 </div>
               </div>
             </div>
           ) : paidByGiftcard ? (
             <div className="flex flex-col w-1/3">
-              <Text className="txt-medium-plus text-ui-fg-base mb-1">
+              <p className="text-sm leading-[1.4rem] font-medium text-foreground mb-1">
                 วิธีชำระเงิน
-              </Text>
-              <Text
-                className="txt-medium text-ui-fg-subtle"
+              </p>
+              <p
+                className="text-sm leading-[1.4rem] text-muted-foreground"
                 data-testid="payment-method-summary"
               >
                 บัตรของขวัญ
-              </Text>
+              </p>
             </div>
           ) : null}
         </div>

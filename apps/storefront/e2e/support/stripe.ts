@@ -1,16 +1,15 @@
-import { APIRequestContext, BrowserContext, Frame, Page, expect } from "@playwright/test"
+import { APIRequestContext, BrowserContext, Frame, Locator, Page, expect } from "@playwright/test"
 
 import { BACKEND_URL } from "./fixtures"
 import { Customer, shippingOptionId } from "./medusa"
 import { addToCartFromPdp } from "./server-action"
-import { stripeE2eMode } from "./stripe-env"
+import { stripeApi, stripeEnvMode } from "./stripe-api"
 
-// PAY-2: อ่านผลจาก Stripe test mode ด้วย secret key จาก env (test key เท่านั้น) และพา checkout ไปถึงขั้น payment
+// PAY-2: อ่านผลจาก Stripe test mode (secret key จาก env ผ่าน stripeApi เท่านั้น — SEC-1) และพา checkout ไปถึงขั้น payment
 
-export const STRIPE_SECRET = process.env.STRIPE_API_KEY ?? ""
 export const STRIPE_PUBLISHABLE = process.env.NEXT_PUBLIC_STRIPE_KEY ?? ""
 // key ไม่ครบใน CI หรือผิดรูปแบบ → throw ตอนโหลด spec (fail ไม่ใช่ skip เงียบ) — ดู stripe-env.ts
-const mode = stripeE2eMode({ ci: !!process.env.CI, secret: STRIPE_SECRET, publishable: STRIPE_PUBLISHABLE })
+const mode = stripeEnvMode(STRIPE_PUBLISHABLE)
 export const HAS_STRIPE_SECRET = mode.secret
 export const HAS_STRIPE_UI = mode.ui
 
@@ -24,13 +23,10 @@ export type PaymentIntent = {
   next_action?: { promptpay_display_qr_code?: { data: string } } | null
 }
 
-export async function retrievePaymentIntent(request: APIRequestContext, id: string): Promise<PaymentIntent> {
+/** `_request` คงไว้ให้ผู้เรียกเดิม — Stripe เรียกผ่าน stripeApi (fetch) ไม่ผ่าน Playwright (SEC-1) */
+export async function retrievePaymentIntent(_request: APIRequestContext, id: string): Promise<PaymentIntent> {
   expect(HAS_STRIPE_SECRET, "ต้องใช้ Stripe test key (sk_test_) เท่านั้น").toBe(true)
-  const res = await request.get(`https://api.stripe.com/v1/payment_intents/${id}`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-  })
-  expect(res.status(), `retrieve PaymentIntent ${id}`).toBe(200)
-  return res.json()
+  return stripeApi<PaymentIntent>("GET", `/v1/payment_intents/${id}`)
 }
 
 /** สแกน QR ใน test mode: กด authorize แล้วรอจน PI succeeded ก่อนปิดหน้า (ปิดทันที = request ไป pm-hooks.stripe.com ถูกตัด — review #203 B1) */
@@ -111,9 +107,10 @@ export async function checkoutToPayment(
   await page.getByTestId("shipping-first-name-input").fill("Somchai")
   await page.getByTestId("shipping-last-name-input").fill("Jaidee")
   await page.getByTestId("shipping-address-input").fill("1 Sukhumvit Rd")
+  await page.getByTestId("shipping-address-2-input").fill("คลองเตยเหนือ")
   await page.getByTestId("shipping-postal-code-input").fill("10110")
   await page.getByTestId("shipping-city-input").fill("Bangkok")
-  await page.getByTestId("shipping-country-select").selectOption(cc)
+  await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
   await page.getByTestId("shipping-email-input").fill(customer.email)
   await page.getByTestId("submit-address-button").click()
 
@@ -163,9 +160,34 @@ export async function fillCard(page: Page, number: string) {
   }
 }
 
+/**
+ * SFUI-19a (spec 09 กฎ 61, ADR-034 D2): รอจนจุดกลางของปุ่มรับคลิกได้จริง — Playwright scroll แล้ว dispatch คลิกทันที
+ * ขณะ hit-test ของ iframe ข้าม origin (Stripe Elements) ยังเป็นตำแหน่งก่อน scroll ทำให้คลิกตกใน iframe (ผู้ใช้จริงเลื่อนเมาส์ภายหลังจึงไม่เกิด)
+ * → scroll ก่อน แล้วรอจน `elementFromPoint` ที่จุดกลางเป็นปุ่ม/ลูกของปุ่ม และกล่องของปุ่มนิ่ง 2 รอบติด (ไม่คลิกเอง —
+ * ผู้เรียกคลิกครั้งเดียวหลังจากนี้ ตาม CORE-19b AC-64 ที่ห้าม retry click)
+ */
+export async function waitUntilHittable(locator: Locator) {
+  await locator.scrollIntoViewIfNeeded()
+  let last = ""
+  await expect(async () => {
+    const box = await locator.boundingBox()
+    const key = JSON.stringify(box)
+    const hit = await locator.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return !!top && el.contains(top)
+    })
+    const stable = key === last
+    last = key
+    expect(hit && stable, "จุดกลางของปุ่มรับคลิกได้และกล่องนิ่ง").toBe(true)
+  }).toPass({ timeout: 10_000 })
+}
+
 /** กด "Continue to review" ครั้งเดียวแล้วรอขั้น review (CORE-19b, spec 01 AC-64: ไม่มีการกดซ้ำ) */
 export async function continueToReview(page: Page) {
-  await page.getByTestId("submit-payment-button").click()
+  const button = page.getByTestId("submit-payment-button")
+  await waitUntilHittable(button)
+  await button.click()
   await expect(page).toHaveURL(/[?&]step=review(&|$)/, { timeout: 10_000 })
   await expect(page.getByTestId("submit-order-button")).toBeVisible({ timeout: 10_000 })
 }

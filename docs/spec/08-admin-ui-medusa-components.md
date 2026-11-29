@@ -14,6 +14,7 @@ Goal (owner's words, 2026-10-28): "หลังบ้าน admin ทั้ง�
 อย่าสร้างซ้ำกับที่มีแล้ว ถ้าไม่มีที่ใช้ได้จริงๆค่อยสร้างเพิ่ม"
 Out of scope: เปลี่ยน backend/API, เปลี่ยนพฤติกรรมทางธุรกิจของหน้า admin, แปล admin เป็นไทย (admin คงอังกฤษตาม CLAUDE.md), เปลี่ยน `data-testid`/label ที่ e2e ใช้
 (ยกเว้นปุ่มต่อแถวที่ย้ายเข้า `ActionMenu`, ช่องวันเวลาที่เป็น `DatePicker` และปุ่มสร้างที่ย้ายเข้า `action` ของ `DataTable` — กฎ 7), หน้า admin ของ Medusa เอง (เราไม่ override), เวลาของ storefront (คงเวลาไทยตาม spec 01 กฎ 42)
+— หมายเหตุ 2026-11-26: การแปลหน้า admin ของเราเป็นไทยย้ายไป spec 10 (ADR-031 — accepted 2026-11-26) ภาษาอังกฤษเดิมเป็นค่า `en`; กฎ 12 เพิ่มการล็อก `lng=en` (spec 10 กฎ 12)
 
 ผลตรวจทีละไฟล์และเหตุผล: ADR-018 (accepted)
 
@@ -81,7 +82,8 @@ none (ใช้ admin route เดิมทั้งหมด; `GET /admin/evouc
     `usePrompt` ยืนยันเหมือนเดิม; ปุ่มระดับ section/หน้า (Create, Save, `evoucher-resend`, `gb-campaign-*`, `gb-group-succeed`/`-fail`, `gb-create-pool-group`) คงเป็น `Button` + testid
     ยกเว้นปุ่มสร้างของหน้า list ที่ย้ายเข้า `action` ของ `DataTable` ตามกฎ 18
 11. รายการที่เคยดึงแบบมีเพดาน (`partners` `limit: 100`, scope `limit: 200`) ต้องแบ่งหน้า/ค้นหาได้ ไม่ตัดข้อมูลเงียบ
-12. e2e admin ทุกไฟล์รันด้วย Playwright `locale: "en-US"` และ `timezoneId: "Asia/Bangkok"` (ผลของกฎ 5–6 ตายตัว)
+12. e2e admin ทุกไฟล์รันด้วย Playwright `locale: "en-US"` และ `timezoneId: "Asia/Bangkok"` (ผลของกฎ 5–6 ตายตัว) — (2026-11-26, spec 10 กฎ 12) และภาษาของ admin `lng=en`
+    ผ่าน `storageState` ของ `ADMIN_UI_OPTIONS` ยกเว้น e2e ภาษาไทยของ spec 10 ที่ใช้ `ADMIN_UI_OPTIONS_TH`
 
 ## Acceptance criteria (Given/When/Then, numbered AC-1..n)
 - AC-1 (ADM-1, กฎ 2–3) unit `src/admin/__tests__/deps.unit.spec.ts`: Given `require("@medusajs/dashboard/package.json")` When เทียบกับ `apps/backend/package.json` Then ทุกชื่อในกฎ 3
@@ -1343,6 +1345,29 @@ Status: draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ
   แต่ e2e ของ PAY-10 ต้องกด element ในหน้าของ Medusa เองที่ extension ใส่ testid ไม่ได้ (เช่นปุ่ม Cancel Return, ฟอร์ม Create Return ของ dashboard):
   (ก) **[Recommended]** ข้อยกเว้นที่ 4: element ที่ render โดยหน้า/route ของ `@medusajs/dashboard` (ไม่ใช่ `src/admin/` ของเรา) หาด้วย role + ชื่อภายใน container ที่แคบที่สุดที่หาได้ — บันทึกเป็นภาคผนวก ADR-018 และ session หลักแก้ประโยคข้อยกเว้นใน `CLAUDE.md` (ต้องให้ owner อนุมัติเพราะแตะ `CLAUDE.md`); ไม่มีโค้ดเปลี่ยน
   (ข) ไม่เพิ่มข้อยกเว้น — e2e ที่ต้องกดหน้า Medusa ใช้ API ของ Medusa ตั้งสถานะแทนการคลิก (ครอบ UI ของเราได้ แต่ไม่ครอบ "widget หายเองเมื่อแอดมินกดในหน้า Medusa" ของ AC-23)
+
+## Follow-up รอบ 51 ชุด B (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ก่อน release)
+Status: done (ปิดรอบ 51 2026-11-30 — ADM-51 #646) · accepted (owner 2026-11-29) · ต่อจากกฎ 54, AC-55 · ไม่มีคำถาม
+Goal (owner's words): sidebar ของ admin — icon "บัตรกำนัล" (`GiftCards`) สีส้มต่างจากตัวอื่น, "แอฟฟิลิเอต" icon ซ้ำกับ "โปรโมชั่น", "ซื้อกลุ่ม" ซ้ำกับ "ลูกค้า"
+Out of scope: ลำดับ/ตำแหน่งเมนู (Medusa จัดเอง), label ของเมนู (i18n ของรอบ 46 คงเดิม)
+
+### What Medusa already gives us (รอบ 51 ชุด B)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| icon ของเมนู route | `@medusajs/icons` 2.22.1 (ADR-018, AC-2) — `GiftCards` เป็น icon สีเต็ม (`fill: "#F97316"` ใน `dist/esm/gift cards.js`) ไม่ใช่ `currentColor`; เมนูหลักของ dashboard ใช้ `ReceiptPercent` (Promotions), `Users` (Customers) | ใช้ตามเดิม — เลือก icon โทนเดียวตัวอื่นจาก package เดิม (`Gift`, `Link`, `UserGroup` มีแค่ `clipPath` สีขาว) |
+
+### Business rules (รอบ 51 ชุด B)
+55. (ADM-51) `defineRouteConfig` ของ route เรา: `/evouchers` icon = `Gift`, `/affiliate` = `Link`, `/group-buying` = `UserGroup` (จาก `@medusajs/icons`); icon ของ route เราไม่ซ้ำกันเอง
+    และไม่ซ้ำ icon ของเมนูหลักของ `@medusajs/dashboard` 2.22.1 (builder อ่านรายการจาก source ของ dashboard — main layout — ใส่เป็น constant ใน test พร้อม comment อ้างไฟล์); ห้าม icon ที่มี `fill` สีคงที่นอก `clipPath` (เช่น `GiftCards`)
+
+### Acceptance criteria (รอบ 51 ชุด B)
+- ☑ AC-56 (ADM-51 #646, กฎ 55) static ใน `src/admin/__tests__/medusa-ui.unit.spec.ts`: icon ของ 3 route ตรงตามกฎ, ไม่ซ้ำกัน, ไม่อยู่ในรายการ icon ของเมนูหลัก (**ล้มบน develop** — `GiftCards`, `ReceiptPercent`, `Users`);
+  render แต่ละ icon (`renderToStaticMarkup`) ไม่มี `fill="#` นอก `clipPath`; AC-2 เดิมผ่าน; qa ภาพ sidebar ที่ 1280 ทั้ง `lng=en` และไทย
+
+### Tasks (รอบ 51 ชุด B)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| ADM-51 | ☑ #646 — icon sidebar `Gift`/`Link`/`UserGroup` (กฎ 55) | `src/admin/routes/{evouchers,affiliate,group-buying}/page.tsx`, `src/admin/__tests__/medusa-ui.unit.spec.ts` | ~6 LOC + ~40 LOC test | AC-56 | PR เอกสารชุด B | ✓ (ภาพ sidebar) | — |
 
 ## Open questions
 - ~~**Q12**~~ **ตัดสินแล้ว (owner 2026-11-19 ก่อน ADM-37 เริ่ม) = (ก)** คอลัมน์สุดท้ายเป็น auto — ทำแล้วใน ADM-37 #418 (กฎ 41c) — คำถามเดิม:

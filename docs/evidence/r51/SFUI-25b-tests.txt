@@ -1,0 +1,48 @@
+SFUI-25b — ผลทดสอบ (spec 09 กฎ 92–93, AC-82, AC-83) — 2026-11-29 บน branch feat/SFUI-25b-order-details-returns (ฐาน origin/develop 1af69cb6 — ไม่ stack บน SFUI-24d เพราะไฟล์ไม่ทับกัน)
+สภาพแวดล้อม: backend NODE_ENV=production build (.medusa/server) :9641 (build ของ SFUI-24d — ต่างจาก develop เฉพาะ field ของ GB-8), storefront next build/start ของ branch นี้ :8641, Postgres container medusa-ecom-postgres-1 DB medusa_sfui24d, Redis db 5
+
+== RED (ก่อนเขียนโค้ด) ==
+vitest src/sfui-25b-returns.test.ts บนโค้ด develop:
+     × ส่งแล้วได้ error → เลือกจำนวนใหม่ → return-error หาย; ส่งใหม่ได้ error ใหม่ → แสดงอีก 215ms
+     × error แบบติดต่อร้าน (return-contact-store) หายเมื่อเปลี่ยนจำนวนเช่นกัน 55ms
+     × reasons = [] → return-request-hint ไม่มีคำว่า เหตุผล; มี reason → ข้อความเดิม 29ms
+     × Σ return_requested_quantity = 3 → order-return-requested มีเลข 3 และอักษรไทย 73ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 1 to be +0 // Object.is equality
+AssertionError: expected 1 to be +0 // Object.is equality
+AssertionError: expected 'เลือกจำนวนสินค้าที่ต้องการคืนและเหตุผล' not to contain 'เหตุผล'
+AssertionError: expected '' to be 'มีคำขอคืนสินค้า 3 ชิ้น รอร้านตรวจสอบ' // Object.is equality
+      Tests  4 failed | 1 passed (5)
+e2e sfui-25b-manual-findings.spec.ts บน storefront build ที่ไม่มีการแก้ของ task นี้ (build ของ SFUI-24d = develop สำหรับหน้า order/returns):
+  1) [chromium] › e2e/sfui-25b-manual-findings.spec.ts:52:5 › AC-82, AC-83: หัว order details ไม่ตัดคำ, error ของฟอร์มขอคืนหายเมื่อเลือกจำนวน และหน้ารายละเอียดแสดงคำขอคืน › AC-82: หัวข้อ + ลิงก์กลับที่ 390 / 375 บรรทัดเดียวต่ออัน, 1280 แถวเดียว; ยังไม่มีคำขอ → ไม่มี order-return-requested 
+    Error: 390: หัวข้อบรรทัดเดียว
+    Expected: 1
+    Received: 2
+    test-results/sfui-25b-manual-findings-A-cc7e2-ละหน้ารายละเอียดแสดงคำขอคืน-chromium/test-failed-1.png
+
+== GREEN: vitest (ทั้งชุด storefront) ==
+ Test Files  143 passed (143)
+      Tests  2117 passed (2117)
+
+== GREEN: playwright --project=unit (test:e2e:unit) ==
+  276 passed (4.3s)
+
+== GREEN: e2e ใหม่ sfui-25b-manual-findings.spec.ts (prod build) ==
+  1 passed (1.1m)
+
+== e2e ทุก spec ที่อ้างหน้า order details / ฟอร์มขอคืน / testid ที่แตะ (19 spec, chromium, 2 workers) ==
+  4 failed
+    [chromium] › e2e/core-20d-return-window.spec.ts:283:5 › AC-102 (c, e): backend ตอบ 400 RETURN_WINDOW_EXPIRED → ข้อความไทยเฉพาะ code และฟอร์มคงจำนวน/เหตุผลที่เลือก 
+    [chromium] › e2e/core-23-profile-order.spec.ts:106:5 › AC-87: order ที่ไม่มีอยู่ และ order ของ customer อื่น ตอบ HTTP 404 
+    [chromium] › e2e/core-23-profile-order.spec.ts:128:5 › AC-88: token หายระหว่างบันทึกเบอร์ → ไม่มี error ดิบของ React และแสดงข้อความไทย 
+    [chromium] › e2e/core-55-return-receive.spec.ts:101:5 › AC-154: ลูกค้าขอคืนจากหน้าเว็บ → แอดมินกด Receive items ในหน้า order ได้ → return received และ stock +1 
+  60 passed (18.7m)
+รันซ้ำ 4 test ที่ล้ม (--workers=1) — เครื่องโหลดสูง (load avg 7–11):
+  1 failed
+    [chromium] › e2e/core-55-return-receive.spec.ts:101:5 › AC-154: ลูกค้าขอคืนจากหน้าเว็บ → แอดมินกด Receive items ในหน้า order ได้ → return received และ stock +1 
+  3 passed (43.0s)
+core-55 :101 (ล้มที่ขั้น admin dashboard POST /receive/confirm 400 — timing ของ drawer Medusa ตาม comment ใน spec) รันซ้ำ --repeat-each=2:
+  2 passed (29.5s)
+
+== lint / typecheck / build ==
+pnpm lint: 0 errors · pnpm typecheck: ผ่าน · pnpm --filter storefront build: สำเร็จ

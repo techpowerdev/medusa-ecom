@@ -34,7 +34,12 @@ import { getLocale } from "./locale-actions"
 import { createPaymentSession } from "./payment"
 import { medusaFetch } from "./medusa-fetch"
 import { loginPathForAddToCart } from "@lib/util/pending-add-to-cart"
-import { PAYMENT_COLLECTION_RESET, PromptPayPollState, promptPayPollState } from "@lib/util/payment-session"
+import {
+  PAYMENT_ALREADY_COMPLETED,
+  PAYMENT_COLLECTION_RESET,
+  PromptPayPollState,
+  promptPayPollState,
+} from "@lib/util/payment-session"
 
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
@@ -52,7 +57,9 @@ export async function retrieveCart(
 ) {
   const id = cartId || (await getCartId())
   fields ??=
-    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.requires_shipping, *promotions, +shipping_methods.name"
+    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.requires_shipping, *promotions, +shipping_methods.name" +
+    // SFUI-24a (spec 01 กฎข้อ 158f): ภาษีที่ต้องบวกเพิ่มของรายการที่ไม่รวม VAT (price-breakdown)
+    ", +items.tax_total, +shipping_methods.total, +shipping_methods.tax_total"
 
   if (!id) {
     return null
@@ -417,7 +424,11 @@ export async function getPromptPayState(
 }
 
 // CORE-4i (กฎข้อ 72): คืนผลแทนการ throw — 409 PROMOTION_NOT_COMBINABLE เป็น code ที่ UI แยกข้อความ
-export type ApplyPromotionsResult = ActionResult<"PROMOTION_NOT_COMBINABLE", { codes: string[] }>
+// PAY-28 (spec 06 กฎข้อ 30d): 409 PAYMENT_ALREADY_COMPLETED = ชำระแล้วรอ webhook แก้ตะกร้าไม่ได้ (ADR-036)
+export type ApplyPromotionsResult = ActionResult<
+  "PROMOTION_NOT_COMBINABLE" | typeof PAYMENT_ALREADY_COMPLETED,
+  { codes: string[] }
+>
 
 export async function applyPromotions(codes: string[]): Promise<ApplyPromotionsResult> {
   const headers = {
@@ -441,7 +452,7 @@ export async function applyPromotions(codes: string[]): Promise<ApplyPromotionsR
     // CORE-94 (กฎข้อ 150b): ส่ง header ที่อ่านแล้ว (ไม่อ่าน cookie ซ้ำ)
     cart = (await medusaFetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, { promo_codes: codes }, headers)).cart
   } catch (error) {
-    return actionFailure(error, ["PROMOTION_NOT_COMBINABLE"])
+    return actionFailure(error, ["PROMOTION_NOT_COMBINABLE", PAYMENT_ALREADY_COMPLETED])
   }
 
   const cartCacheTag = await getCacheTag("carts")
@@ -573,7 +584,7 @@ function addressFrom(formData: FormData, prefix: "shipping_address" | "billing_a
     first_name: text("first_name"),
     last_name: text("last_name"),
     address_1: text("address_1"),
-    address_2: "",
+    address_2: text("address_2"),
     company: text("company"),
     postal_code: text("postal_code"),
     city: text("city"),

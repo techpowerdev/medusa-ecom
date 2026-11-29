@@ -10,6 +10,7 @@ import {
 } from "@lib/util/digital-checkout"
 import { shippingOptionsForCart } from "@lib/util/shipping-options"
 import { HttpTypes } from "@medusajs/types"
+import FlashEndedRefresh from "@modules/cart/components/flash-ended-refresh"
 import Addresses from "@modules/checkout/components/addresses"
 import Payment from "@modules/checkout/components/payment"
 import Review from "@modules/checkout/components/review"
@@ -56,12 +57,13 @@ export default async function CheckoutForm({
   }
   const deliveryDone = deliveryStepDone(current, options)
   // FS-21 (spec 03 กฎข้อ 26b): เกินสิทธิ์ flash ต่อคน → disable ปุ่มสั่งซื้อก่อนตัดเงิน (ด่านจริงคือ hook ตอน complete)
-  const flashLimitExceeded =
-    step === "review" &&
-    Object.keys((await getCartFlashChecks(current)).customerLimit).length > 0
+  // FS-28 (กฎข้อ 33b): ข้อมูล FS-4 ชุดเดียวกันตัดสิน flash ที่อาจค้าง (ไม่เพิ่ม request)
+  const flash = step === "review" ? await getCartFlashChecks(current) : null
+  const flashLimitExceeded = Object.keys(flash?.customerLimit ?? {}).length > 0
 
   return (
     <div className="w-full grid grid-cols-1 gap-y-8">
+      {flash && <FlashEndedRefresh cartId={current.id} stale={flash.maybeEnded} promotions={current.promotions} />}
       <Addresses cart={current} customer={customer} />
 
       {/* EV-7c (spec 02 กฎข้อ 24a): cart digital-only ไม่มีขั้น delivery;

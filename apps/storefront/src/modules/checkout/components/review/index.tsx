@@ -1,12 +1,15 @@
 "use client"
 
 import { STORE_NAME } from "@lib/store-content"
+import { reviewNeedsPaymentStep } from "@lib/util/digital-checkout"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { Heading, Text, clx } from "@modules/common/components/ui"
+import { cn } from "@/lib/utils"
 
 import PaymentButton from "../payment-button"
-import { useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
+import { useEffect, useState } from "react"
 
 const Review = ({
   cart,
@@ -22,6 +25,22 @@ const Review = ({
   const searchParams = useSearchParams()
 
   const isOpen = searchParams.get("step") === "review"
+  const router = useRouter()
+  const pathname = usePathname()
+
+  // PAY-27 (spec 06 กฎข้อ 29a): จำ provider ของ session ล่าสุดที่เห็นระหว่างขั้น review เปิดต่อเนื่อง (ล้างเมื่อออกจาก review) —
+  // เก็บค่าจาก render ก่อนแบบที่ React แนะนำ ไม่มี state ถาวร/cookie
+  const providerId = cart.payment_collection?.payment_sessions?.[0]?.provider_id
+  const [lastProviderId, setLastProviderId] = useState(isOpen ? providerId : undefined)
+  const nextProviderId = isOpen ? (providerId ?? lastProviderId) : undefined
+  if (nextProviderId !== lastProviderId) setLastProviderId(nextProviderId)
+
+  // PAY-27 (กฎข้อ 29i, spec 01 กฎข้อ 127): review ที่ไม่มี session ที่ใช้ได้ → step=payment ฝั่ง client (ขั้นก่อนหน้าไม่ครบ server redirect เอง)
+  // ยกเว้น session หายหลังเคยเห็นระหว่าง review เปิด (notice ของกฎข้อ 29e) — อยู่ระดับบนสุด ไม่อยู่ใต้ previousStepsCompleted (AC-168 ไม่มี collection)
+  const needsPaymentStep = isOpen && reviewNeedsPaymentStep(cart, !!nextProviderId)
+  useEffect(() => {
+    if (needsPaymentStep) router.replace(`${pathname}?step=payment`, { scroll: false })
+  }, [needsPaymentStep, pathname, router])
 
   const paidByGiftcard = !!(
     (cart as unknown as Record<string, unknown>)?.gift_cards && ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])?.length > 0 && cart?.total === 0
@@ -35,10 +54,9 @@ const Review = ({
   return (
     <div className="bg-white">
       <div className="flex flex-row items-center justify-between mb-6">
-        <Heading
-          level="h2"
-          className={clx(
-            "flex flex-row text-3xl-regular gap-x-2 items-baseline",
+        <h2
+          className={cn(
+            "text-2xl font-semibold flex flex-row gap-x-2 items-baseline",
             {
               "opacity-50 pointer-events-none select-none": !isOpen,
             }
@@ -46,39 +64,44 @@ const Review = ({
           data-testid="review-heading"
         >
           ตรวจสอบคำสั่งซื้อ
-        </Heading>
+        </h2>
       </div>
       {isOpen && previousStepsCompleted && (
         <>
           <div className="flex items-start gap-x-1 w-full mb-6">
             <div className="w-full">
-              <Text
-                className="txt-medium-plus text-ui-fg-base mb-1"
+              <p
+                className="text-sm leading-[1.4rem] font-medium text-foreground mb-1"
                 data-testid="review-terms"
               >
                 เมื่อกดปุ่มยืนยันคำสั่งซื้อ คุณยืนยันว่าได้อ่าน เข้าใจ และยอมรับข้อกำหนดการใช้งาน
                 เงื่อนไขการขาย และนโยบายการคืนสินค้า รวมถึงรับทราบนโยบายความเป็นส่วนตัวของ{" "}
                 {STORE_NAME} แล้ว
-              </Text>
+              </p>
             </div>
           </div>
           {flashLimitExceeded && (
-            <Text
-              className="txt-medium text-ui-fg-error mb-4"
-              role="alert"
-              data-testid="review-flash-exceeds-customer-limit"
-            >
-              จำนวนสินค้าแฟลชเซลในตะกร้าเกินสิทธิ์ที่คุณซื้อได้{" "}
-              <LocalizedClientLink href="/cart" className="underline">
-                กรุณาแก้จำนวนในตะกร้า
-              </LocalizedClientLink>{" "}
-              ก่อนสั่งซื้อ
-            </Text>
+            // SFUI-21d (spec 09 กฎ 74 (a)): error ของขั้น review = Alert ผ่าน ErrorMessage (ระยะห่างภายนอกที่ wrapper)
+            <div className="mb-4">
+              <ErrorMessage
+                data-testid="review-flash-exceeds-customer-limit"
+                error={
+                  <span>
+                    จำนวนสินค้าแฟลชเซลในตะกร้าเกินสิทธิ์ที่คุณซื้อได้{" "}
+                    <LocalizedClientLink href="/cart" className="underline">
+                      กรุณาแก้จำนวนในตะกร้า
+                    </LocalizedClientLink>{" "}
+                    ก่อนสั่งซื้อ
+                  </span>
+                }
+              />
+            </div>
           )}
           <PaymentButton
             cart={cart}
             deliveryDone={deliveryDone}
             blocked={flashLimitExceeded}
+            lastProviderId={nextProviderId}
             data-testid="submit-order-button"
           />
         </>

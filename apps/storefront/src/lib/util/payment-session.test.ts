@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  PROMPTPAY_AUTO_RENEW_MAX,
   PROMPTPAY_FALLBACK_MAX_REQUESTS,
   PROMPTPAY_TIMEOUT_MS,
   promptPayFallbackAllowed,
@@ -9,8 +10,10 @@ import {
   intentIsTerminal,
   isPromptPay,
   paymentSessionData,
+  promptPayAmountChangedAction,
   promptPayDeadline,
   promptPayExpiryAction,
+  promptPayOldIntentAction,
   promptPayPollState,
   promptPayPollAction,
   promptPayQrImage,
@@ -156,6 +159,12 @@ describe("promptPaySession", () => {
   it("ใช้ session pending (ยังไม่ชำระ)", () => {
     const pending = { id: "a", status: "pending", provider_id: PP }
     expect(promptPaySession([{ id: "x", status: "canceled", provider_id: PP }, pending])).toBe(pending)
+  })
+
+  it("PAY-28: session requires_more (QR แสดงอยู่ + guard แก้ cart ที่ยอดไม่เปลี่ยน) ยังเป็น session ที่ยังไม่ชำระ", () => {
+    const qrShown = { id: "q", status: "requires_more", provider_id: PP }
+    expect(promptPaySession([qrShown])).toBe(qrShown)
+    expect(promptPaySession([{ id: "b", status: "authorized", provider_id: PP }, qrShown])).toBe(qrShown)
   })
 
   it("session authorized (guard authorize แล้วแต่ cart ยังไม่ complete) → ใช้ session นั้นเพื่อ complete cart ต่อ", () => {
@@ -371,5 +380,69 @@ describe("refundedWithoutSession", () => {
     expect(refundedWithoutSession({ completed_at: null, payment_collection: { captured_amount: 0, refunded_amount: 0 } })).toBe(false)
     expect(refundedWithoutSession({ completed_at: null, payment_collection: null })).toBe(false)
     expect(refundedWithoutSession(null)).toBe(false)
+  })
+})
+
+// PAY-27 (spec 06 กฎข้อ 29, AC-39): ยอดเปลี่ยนระหว่างแสดง QR → ตัดสิน renew / notice / ไม่ทำอะไร แล้วตรวจ PI เดิมก่อนสร้างใหม่
+describe("promptPayAmountChangedAction", () => {
+  const base = {
+    sessionGone: true,
+    qrShown: true,
+    awaitingOrder: false,
+    finishing: false,
+    delayed: false,
+    refunded: false,
+    total: 590,
+    renewCount: 0,
+    notReady: false,
+  }
+
+  it("(b) session หายขณะ QR แสดงอยู่ → renew", () => {
+    expect(promptPayAmountChangedAction(base)).toBe("renew")
+  })
+
+  // review #657 nit 1: ปุ่มยังไม่พร้อม (เช่น blocked ของ FS-21) → ไม่ renew อัตโนมัติ ให้ render ตัดสิน (ซ่อน QR ของ PI ที่ถูก cancel)
+  it("session หายขณะ QR แสดงอยู่แต่ยังไม่พร้อม (notReady) → notice", () => {
+    expect(promptPayAmountChangedAction({ ...base, notReady: true })).toBe("notice")
+    expect(promptPayAmountChangedAction({ ...base, notReady: true, sessionGone: false })).toBe("none")
+  })
+
+  it("(b) session ยังอยู่ (ยอดเท่าเดิม Medusa ไม่ลบ) → none", () => {
+    expect(promptPayAmountChangedAction({ ...base, sessionGone: false })).toBe("none")
+  })
+
+  it.each(["awaitingOrder", "finishing", "delayed", "refunded"] as const)(
+    "(b)(h) %s → none (ไม่ renew ระหว่างรอ order หรือเส้นทางคืนเงิน)",
+    (flag) => {
+      expect(promptPayAmountChangedAction({ ...base, [flag]: true })).toBe("none")
+      expect(promptPayAmountChangedAction({ ...base, qrShown: false, [flag]: true })).toBe("none")
+    }
+  )
+
+  it.each([
+    ["session พร้อมเพย์หายตอนยังไม่แสดง QR", { qrShown: false }],
+    ["cart.total = 0", { total: 0 }],
+    [`renew อัตโนมัติครบ ${PROMPTPAY_AUTO_RENEW_MAX} ครั้งแล้ว (f)`, { renewCount: PROMPTPAY_AUTO_RENEW_MAX }],
+  ])("(e) %s → notice", (_label, patch) => {
+    expect(promptPayAmountChangedAction({ ...base, ...patch })).toBe("notice")
+  })
+
+  it("(f) ครั้งที่ 5 ยัง renew ได้ (นับรวมเพดาน 5)", () => {
+    expect(PROMPTPAY_AUTO_RENEW_MAX).toBe(5)
+    expect(promptPayAmountChangedAction({ ...base, renewCount: PROMPTPAY_AUTO_RENEW_MAX - 1 })).toBe("renew")
+  })
+})
+
+describe("promptPayOldIntentAction (ด่านสำรองของกฎข้อ 29c)", () => {
+  it.each(["succeeded", "processing"])("PI เดิม %s → delayed (ไม่สร้าง session ใหม่ — ลูกค้าอาจจ่ายซ้ำ)", (status) => {
+    expect(promptPayOldIntentAction(status)).toBe("delayed")
+  })
+
+  it.each(["canceled", "requires_action", "requires_payment_method"])("(d) PI เดิม %s → renew", (status) => {
+    expect(promptPayOldIntentAction(status)).toBe("renew")
+  })
+
+  it("retrieve ล้ม (null) → retry ไม่สร้างใหม่", () => {
+    expect(promptPayOldIntentAction(null)).toBe("retry")
   })
 })

@@ -1,6 +1,7 @@
 // PAY-3b (spec 06 กฎข้อ 9): logic ล้วนของหน้า /account/orders/:id/pay — อ่านจาก response ของ GB-8 เท่านั้น ไม่มี I/O
 import { type PaymentSessionResult, paymentSessionResult } from "./action-result"
 import { PAYMENT_ALREADY_COMPLETED } from "./payment-session"
+import type { PricedLine, PricedPromotion, PricedShippingMethod } from "./price-breakdown"
 
 export type GroupBuyPaymentSession = {
   id: string
@@ -20,7 +21,17 @@ export type GroupBuyOrder = {
     currency_code: string
     total: number
     payment_status: string
-    items: { id: string; title: string; variant_title: string | null; quantity: number; total: number }[]
+    // SFUI-24d (spec 01 กฎข้อ 162c): field ของ price-breakdown — แถวกฎข้อ 159 + CartTotals
+    items: (PricedLine & {
+      id: string
+      title: string
+      variant_title: string | null
+      quantity: number
+      compare_at_unit_price: number | null
+      total: number
+    })[]
+    shipping_methods: (PricedShippingMethod & { name: string; total: number })[]
+    promotions: PricedPromotion[]
     payment_collections: {
       id: string
       amount: number

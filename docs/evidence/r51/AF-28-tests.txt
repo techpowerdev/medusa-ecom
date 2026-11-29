@@ -1,0 +1,95 @@
+AF-28 — spec 05 รอบ 51 กฎ 52, AC-61 (prod build: backend NODE_ENV=production จาก .medusa/server :9651, storefront next build/start :8651, ไม่ตั้ง NEXT_PUBLIC_BASE_URL แบบ CI)
+
+== RED static — playwright --project=unit e2e/af-28-base-url.unit.spec.ts (บน origin/develop 1af69cb6)
+  ✘  1 [unit] › e2e/af-28-base-url.unit.spec.ts:19:5 › Dockerfile: ตรวจ NEXT_PUBLIC_BASE_URL (ว่าง/ไม่ขึ้นต้น http(s)://) ก่อนบรรทัด build และตัวอย่าง docker build ส่ง arg นี้ (8ms)
+  ✘  2 [unit] › e2e/af-28-base-url.unit.spec.ts:34:5 › docker-compose.prod.yml: build arg NEXT_PUBLIC_BASE_URL = ${NEXT_PUBLIC_BASE_URL:-} ไม่มี localhost (7ms)
+  ✘  3 [unit] › e2e/af-28-base-url.unit.spec.ts:45:5 › production.md: หัวข้อ "Storefront build args" มี NEXT_PUBLIC_BASE_URL และ Go-live ข้อ 17 ทดสอบ /th/affiliate/profile (7ms)
+  ✘  4 [unit] › e2e/af-28-base-url.unit.spec.ts:58:5 › env.ts: fallback ของ getBaseURL ขึ้นต้น http:// และหน้า Profile ไม่ใช้ getBaseURL (5ms)
+    Error: RUN ที่ตรวจ NEXT_PUBLIC_BASE_URL
+    Error: expect(received).not.toContain(expected) // indexOf
+    Error: หัวข้อ "Storefront build args"
+    Error: expect(received).toMatch(expected)
+  4 failed
+
+== RED e2e — e2e/af-28-profile-link.spec.ts กับ storefront build ของ develop
+  ✘  1 [chromium] › e2e/af-28-profile-link.spec.ts:19:5 › AC-61: ลิงก์แนะนำใน Profile ขึ้นต้นด้วย origin ของหน้า + /<countryCode>/r/<code> และคัดลอกได้ค่าเดียวกัน (13.4s)
+    Error: expect(locator).toHaveText(expected) failed
+    Expected: "http://localhost:8651/th/r/e2e-af28-mx1ja8hy171051"
+    Received: "https://localhost:8000/r/e2e-af28-mx1ja8hy171051"
+    ../../../pw-out-AF-28/af-28-profile-link-AC-61-ล-c8a73-ode-และคัดลอกได้ค่าเดียวกัน-chromium/test-failed-1.png
+  1 failed
+
+== GREEN static
+  ✓  1 [unit] › e2e/af-28-base-url.unit.spec.ts:19:5 › Dockerfile: ตรวจ NEXT_PUBLIC_BASE_URL (ว่าง/ไม่ขึ้นต้น http(s)://) ก่อนบรรทัด build และตัวอย่าง docker build ส่ง arg นี้ (49ms)
+  ✓  2 [unit] › e2e/af-28-base-url.unit.spec.ts:34:5 › docker-compose.prod.yml: build arg NEXT_PUBLIC_BASE_URL = ${NEXT_PUBLIC_BASE_URL:-} ไม่มี localhost (3ms)
+  ✓  3 [unit] › e2e/af-28-base-url.unit.spec.ts:45:5 › production.md: หัวข้อ "Storefront build args" มี NEXT_PUBLIC_BASE_URL และ Go-live ข้อ 17 ทดสอบ /th/affiliate/profile (4ms)
+  ✓  4 [unit] › e2e/af-28-base-url.unit.spec.ts:58:5 › env.ts: fallback ของ getBaseURL ขึ้นต้น http:// และหน้า Profile ไม่ใช้ getBaseURL (24ms)
+  4 passed (1.7s)
+
+== GREEN e2e — spec ใหม่ + ทุก spec ที่อ้างหน้า portal/profile (affiliate-portal-pages แก้ค่าที่คาดเป็น /<CC>/r/<code>)
+  ✓   2 [chromium] › e2e/af-28-profile-link.spec.ts:19:5 › AC-61: ลิงก์แนะนำใน Profile ขึ้นต้นด้วย origin ของหน้า + /<countryCode>/r/<code> และคัดลอกได้ค่าเดียวกัน (9.7s)
+  ✓   4 [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย − (10.8s)
+  ✓   3 [chromium] › e2e/affiliate-header-overflow.spec.ts:34:9 › AC-51 ที่ 375×812 › AC-51: ชื่อละตินยาว 76 ตัว → ทุกหน้าของ portal ไม่ล้นที่ 375 (11.4s)
+  ✓   1 [chromium] › e2e/affiliate-portal-pages.spec.ts:68:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile (11.5s)
+  ✓   6 [chromium] › e2e/affiliate-profile-overflow.spec.ts:31:7 › AC-50 ที่ 375×812 › AC-50: อีเมลยาวไม่มีช่องว่าง → ไม่มี scroll แนวนอน และอีเมลอยู่ในจอครบ (4.6s)
+  ✓   8 [chromium] › e2e/affiliate-portal-pages.spec.ts:172:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้ (4.7s)
+  ✓   7 [chromium] › e2e/affiliate-header-overflow.spec.ts:34:9 › AC-51 ที่ 639×812 › AC-51: ชื่อละตินยาว 76 ตัว → ทุกหน้าของ portal ไม่ล้นที่ 639 (5.5s)
+  ✓   9 [chromium] › e2e/affiliate-profile-overflow.spec.ts:52:5 › AC-50: ที่ 1280 ป้ายอีเมล (<dt>) กับค่า (affiliate-profile-email) ยังอยู่แถวเดียวกัน (2.9s)
+  ✓   5 [chromium] › e2e/affiliate-portal.spec.ts:75:5 › AF-8a: login → แท็บได้ค่าคอมตอนนี้/เร็วๆ นี้ การ์ดเดียวต่อสินค้า และแชร์ลิงก์ (AC-9, AC-35) (8.3s)
+  ✓  10 [chromium] › e2e/affiliate-header-overflow.spec.ts:66:5 › AC-51: ที่ 1280 ชื่อสั้นอยู่แถวเดียวกับปุ่มออกจากระบบ (2.0s)
+  ✓  11 [chromium] › e2e/affiliate-portal.spec.ts:170:5 › AF-8a: สมัคร affiliate ผ่าน portal → สถานะรออนุมัติ ยังไม่เห็นสินค้า (974ms)
+  ✓  13 [chromium] › e2e/affiliate-portal.spec.ts:198:5 › AF-21: สมัครด้วยรหัสคำสงวน → ข้อความไทย แก้รหัสแล้วสมัครซ้ำด้วยอีเมลเดิมสำเร็จ (AC-53) (1.7s)
+  ✓  12 [chromium] › e2e/affiliate-header-overflow.spec.ts:113:9 › AC-52 ที่ 375×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 375 (2.3s)
+  ✓  14 [chromium] › e2e/affiliate-portal.spec.ts:227:5 › AF-8a: customer ที่ยังไม่สมัครแอฟฟิลิเอต login portal → ข้อความไทย ไม่ตั้ง session (review #135) (2.4s)
+  ✓  15 [chromium] › e2e/affiliate-header-overflow.spec.ts:113:9 › AC-52 ที่ 639×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 639 (3.5s)
+  ✓  16 [chromium] › e2e/affiliate-portal.spec.ts:250:5 › AF-8a: affiliate ที่ถูกระงับ → ข้อความระงับ ไม่เห็นสินค้า (Q6) (1.8s)
+  ✓  17 [chromium] › e2e/affiliate-header-overflow.spec.ts:147:7 › AC-52 ที่ 1280×800 › AC-52: ที่ 1280 ชื่อสั้นและรหัสสั้นอยู่แถวเดียวกับปุ่มออกจากระบบ (หน้าตาเดิม) (2.9s)
+  ✓  18 [chromium] › e2e/affiliate-portal.spec.ts:280:9 › AF-22 1280×800 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54) (2.6s)
+  ✓  19 [chromium] › e2e/affiliate-portal.spec.ts:310:9 › AF-22 1280×800 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54) (4.0s)
+  ✓  20 [chromium] › e2e/affiliate-portal.spec.ts:280:9 › AF-22 375×812 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54) (3.2s)
+  ✓  21 [chromium] › e2e/affiliate-portal.spec.ts:310:9 › AF-22 375×812 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54) (4.9s)
+  21 passed (43.6s)
+
+== docker build -f apps/storefront/Dockerfile . (ไม่ส่ง NEXT_PUBLIC_BASE_URL; build ในเครื่องเท่านั้น ไม่ tag/push)
+#14 10.52 NEXT_PUBLIC_BASE_URL ต้องเป็น URL ของหน้าร้านที่ขึ้นต้นด้วย http:// หรือ https:// (เช่น --build-arg NEXT_PUBLIC_BASE_URL=https://shop.example.com) — ได้: ''
+ERROR: failed to build: failed to solve: process "/bin/sh -c case \"$NEXT_PUBLIC_BASE_URL\" in       http://?*|https://?*) ;;       *) echo \"NEXT_PUBLIC_BASE_URL ต้องเป็น URL ของหน้าร้านที่ขึ้นต้นด้วย http:// หรือ https:// (เช่น --build-arg NEXT_PUBLIC_BASE_U
+exit=1
+
+== docker build ... --build-arg NEXT_PUBLIC_BASE_URL=shop.example.com (ไม่มี scheme)
+#14 8.765 NEXT_PUBLIC_BASE_URL ต้องเป็น URL ของหน้าร้านที่ขึ้นต้นด้วย http:// หรือ https:// (เช่น --build-arg NEXT_PUBLIC_BASE_URL=https://shop.example.com) — ได้: 'shop.example.com'
+exit=1
+
+== case เดียวกับ Dockerfile ใน sh: ค่า → ผล
+fail: []
+fail: [shop.example.com]
+fail: [http://]
+pass: https://shop.example.com
+pass: http://localhost:8651
+
+== docker compose -f docker-compose.prod.yml --profile storefront config (ไม่ตั้ง NEXT_PUBLIC_BASE_URL, var บังคับอื่นเป็นค่าหลอก): exit 0
+146:        NEXT_PUBLIC_BASE_URL: ""
+
+== backend ops-runbook.unit.spec.ts (อ่าน production.md)
+Tests:       34 passed, 34 total
+
+== backend suite ที่อ่าน docs/ops/production.md / docker-compose.prod.yml / tools (jest --runInBand)
+PASS src/__tests__/ci-workflow.unit.spec.ts (6.606 s)
+PASS src/__tests__/prod-guards.unit.spec.ts (26.022 s)
+PASS src/__tests__/load-run.unit.spec.ts (9.186 s)
+PASS src/__tests__/pg-pool-reset.unit.spec.ts (5.216 s)
+PASS src/__tests__/ops-runbook.unit.spec.ts
+PASS src/__tests__/backup-runbook.unit.spec.ts
+PASS src/__tests__/load-nightly.unit.spec.ts
+PASS src/__tests__/load-lock-timing.unit.spec.ts
+Tests:       204 passed, 204 total
+
+== backend test:unit ชุดเต็ม: ในเครื่องเริ่มแล้วหยุดที่ 40 suite ผ่าน / 0 ล้ม จาก 139 (load ~8–12 บน 8 core จาก agent อื่น suite ละ 40–70 วินาที)
+   โค้ด/test backend ของ branch นี้เหมือน develop ทุกไฟล์ ต่างกันแค่ docs/ops/production.md กับ docker-compose.prod.yml ซึ่ง suite ข้างบนครอบไว้แล้ว
+   ชุดเต็มบน tree เดียวกันของ wt-ADM-51 (base develop 1af69cb6) ได้ 2738 passed (139 suites) และ CI รันชุดเต็มให้อีกรอบ
+
+== storefront vitest
+ Test Files  142 passed (142)
+      Tests  2113 passed (2113)
+== storefront test:e2e:unit
+  280 passed (5.1s)
+== pnpm lint && pnpm typecheck: exit 0 · storefront build: exit 0

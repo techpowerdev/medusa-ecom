@@ -647,6 +647,20 @@ Status: accepted สำหรับ OPS-36 (owner สั่งทำก่อน
         เนื้อหาห้ามมี `<pii-key>:`/ขอบ field (`G`/`GQ`), ค่าต้องตามด้วยขอบ (`,` `}` `]` newline ดิบ/ที่ escape หรือท้ายข้อความ) — ถ้าการบังคับตำแหน่งโครงสร้างทำให้ค่าที่ develop redact อยู่ (เช่น ข้อความอิสระ `customer name: 'x'`) หลุด ต้องคงกิ่งเดิมไว้เป็น fallback ที่มี guard; วิธีจริง = builder เลือก แต่ต้องผ่าน (d);
     (d) ด่านทุกการแก้ (บทเรียน OPS-39 5 รอบ review): fuzz เทียบ develop `9749d6d1` **สองทิศ** — PII หลุดเพิ่ม = 0 และ id/จำนวนเงิน/ชื่อ key ที่ไม่ใช่ PII หายเพิ่ม = 0;
         ReDoS: ไล่ทุก lookbehind/lookahead ใหม่กับรูป "ทุกจุดเริ่ม match ล้ม" และ "whitespace/newline ยาวคั่น key กับค่า"; การ compile + เรียกครั้งแรก ≤ 200ms;
+        **ข้อยกเว้นของเกณฑ์สองทิศ (owner ตัดสิน 2026-11-25 สองครั้ง — review #562 รอบ 4–5)**: regex ที่ไม่นับความลึกวงเล็บ/ชั้น escape รับประกัน "ไม่แย่กว่า develop ทุก seed" ไม่ได้
+        เมื่อการจับคู่ quote เลื่อนไปแล้ว — กรณีที่ PR แย่กว่า develop ที่จุด X (marker PII ที่หลุด หรือ key/ค่า id/จำนวนเงินที่หาย) ได้รับยกเว้นเมื่อเข้าข้อใดข้อหนึ่งต่อไปนี้
+        (ตรวจด้วยสคริปต์จำแนกของ reviewer/builder ที่แนบใน PR; กรณีที่ไม่เข้าข้อยกเว้นต้องเป็น 0):
+        (d1) ค่า PII ถูกปิดผิดที่ตั้งแต่ develop — มี field PII G ที่เข้าครบสามข้อ: ① ค่าของ G เริ่มก่อน X; ② develop ปิดค่าของ G ผิดที่จากเนื้อหาของค่าเอง
+             (render `{G: v, id}` เดี่ยวด้วย serializer และชั้น escape เดียวกัน แล้วช่วงที่ redact ไม่เท่ากับช่วงค่าจริง — จบก่อน, จบหลังจนกลืน key ถัดไป หรือ redact เป็นท่อน;
+             การเลื่อนที่มาจาก key หรือค่าที่ไม่ใช่ PII ไม่นับ); ③ counterfactual: แทนอักขระในค่า G ที่ทำให้เข้าข้อ ② ด้วย `a` (คงความยาวและ marker) แล้ว PR ไม่แย่กว่า develop ที่ X อีก;
+        (d2) ชื่อ key ใน `'` ที่อ่านชั้น escape ไม่ได้ — key อยู่บรรทัดเดียวกับสมาชิกก่อนหน้า (ตามหลัง `{ ` หรือ `, ` ไม่มี newline นำหน้า) และมี backslash หน้า quote ภายในชื่อ key
+             (เช่น `\'` ที่เป็นได้ทั้ง `\'` ของชั้น 1 และ backslash จริงท้าย key ของชั้น 0); counterfactual: แทน backslash/quote ในชื่อ key นั้นด้วย `a` (คงความยาว)
+             แล้ว PR ไม่แย่กว่า develop ที่ X อีก — จำแนกเป็นหมวดแยกจาก (d1);
+        (d3) การสแกนเลื่อนเพราะ key/สตริงของ field ที่ไม่ใช่ PII ที่ regex อ่านโครงสร้างไม่ได้ — กรณีที่ PR แย่กว่า develop ที่จุด X ได้รับยกเว้นเมื่อมี field ระดับบนสุด F ตัวเดียวที่ key ไม่ใช่ key PII และอยู่ก่อน field ของ X ซึ่งเข้าครบสามข้อ: ① key ของ F หรือสตริงใดภายในค่าของ F (รวม key/ค่าของ object ซ้อน, key ของ Map, สมาชิก array, สตริงหลายท่อน) มีอักขระโครงสร้างอย่างน้อยหนึ่งตัว: newline (`\n` `\r`), `{` `}` `[` `]` `:` `,` `'` `"` `` ` `` `\` `+` ② ต้นเหตุอยู่ใน F: ในข้อความเต็ม ไม่มี match ระดับนอกของ `KEY_VALUE` ของ PR ที่คร่อมจุดเริ่มของ F (การสแกนเข้า F ตรงที่) และมี match ระดับนอกที่เริ่มภายในช่วงของ F แต่จบเลยจุดจบของ F (การสแกนออกจาก F แบบเลื่อน) — ช่วงของ F หาได้จากการ render `{F}` เดี่ยวด้วย serializer เดียวกันแล้วหาในข้อความชั้น 0 ก่อน map ขึ้นชั้น escape ③ counterfactual: แทนอักขระโครงสร้างตาม ① ทุกตัวใน key และสตริงทั้งหมดของ F ด้วย `a` (คงความยาว ไม่แตะ field PII และ marker) ใน object เต็ม แล้ว PR ต้องไม่แย่กว่า develop ที่ X อีก ตรวจหลัง (d1)/(d2) และนับเป็นหมวดแยก
+             (owner ตัดสิน 2026-11-26: เพิ่ม (d3) แล้ว merge head `7a457480` ได้โดยไม่แก้ src อีก ส่วนที่เหลือยกไป OPS-41; ตัวจำแนก `cls5-OPS40.mts` ของ reviewer);
+        **กรณีที่รู้แล้ว (owner ตัดสิน 2026-11-26)**: fixture `cart_13rjFZ` (`fuzz.mts all` seed 48001–52000, 9 render) ไม่เข้า (d1)/(d2)/(d3) — บันทึกเป็นกรณีที่ OPS-41 ต้องปิด
+             แล้ว merge OPS-40 ได้ (ดูแถว OPS-41);
+        งานที่ปิดช่องเหล่านี้ทั้งหมด (parser ที่นับความลึก/ชั้น escape) แยกเป็น OPS-41 หลัง go-live;
     (e) คงข้อจำกัดเดิมของกฎข้อ 18, 21 รอบ 43: linear-time ≤ 200ms @ 100k ตัวอักษร, escape ≤ 3 ชั้น, ไม่ตัด id/`request_id`/จำนวนเงิน, redact เกินได้แต่ห้ามหลุด; test เดิมของ AC-48/50/51/54 ผ่านไม่แก้ fixture;
     (f) **นอกขอบเขต (หลัง go-live — ไม่ต้องแก้ใน OPS-40, unit ไม่บังคับ)**: ค่าของ key PII ที่เป็น object/array ซ้อน, escape แบบผสม (ผล `util.inspect` ที่ครอบ `JSON.stringify` ซ้อนอีกชั้น), และ array จริงที่สมาชิกมีหน้าตาเหมือนขอบ field
 ### Acceptance criteria (รอบ 43)
@@ -662,14 +676,16 @@ Status: accepted สำหรับ OPS-36 (owner สั่งทำก่อน
   (c) fuzz: PRNG แบบ seed คงที่ (บันทึก seed ใน test) สร้าง ≥ 500 object ที่ค่าของ key PII สุ่มจากอักขระ `'` `"` `` ` `` `\` `\n` `[` `]` `,` `:` ช่องว่าง ตัวอักษร พร้อม marker เฉพาะ (เช่น `PIIMARK`) — เป็น string หรือ array ของ string —
       ผ่าน `inspect` แล้ว `JSON.stringify` 0–3 ชั้น → ผล `redactPii` ไม่มี marker ทุกกรณี และ id `cart_…` ที่อยู่ใน key ที่ไม่ใช่ PII ยังอยู่;
   (d) ReDoS: input ≥ 100k ตัวอักษรอย่างน้อย 3 แบบใหม่ (เช่น `name: '` + `\\'` ซ้ำไม่มี quote ปิด, `name: [ ` + `'a', ` ซ้ำไม่มี `]`, `\"name\":[` + `\\\"a\\\",` ซ้ำ) แต่ละแบบ ≤ 200ms (เกณฑ์เดิม); test linear-time และ test เดิมของ AC-48/50/51 ผ่านไม่แก้
-- AC-55 (OPS-40, กฎข้อ 22 รอบ 43) unit `redact-pii` — **ล้มบน develop** ก่อน (รายงานจำนวน red → green ใน PR; รูปที่ไม่ red บน develop = guard ที่ผ่านทั้งก่อนและหลัง ระบุใน PR):
+- AC-55 (OPS-40, กฎข้อ 22 รอบ 43) ☑ (unit red 45 → green: (a) 40/80 — `name: '` × inspect 8, `phone: ` 16, `Name: ` 16; guard 40 กรณีผ่านทั้งก่อนและหลัง, (b) ชั้น 1–3 = 3, (c) fuzz 1, fallback backtrack stack ล้น 1; กลไก = จับ field ที่ไม่ใช่ PII ที่ตำแหน่งโครงสร้างทั้งค่าแล้ว redact ภายในค่าด้วยกิ่ง key PII; fuzz เทียบ develop สองทิศ = 0/0 (3.2M + 1.6M กรณี); ReDoS ใหม่ 13 กรณี ≤ 200ms; test เดิมผ่านไม่แก้ fixture; review #562 red 33 → green: key ที่ไม่ใช่ identifier (`x-note`/`user-agent` × ค่า PII ขึ้นต้นด้วยอักษรไทย/ช่องว่าง/เครื่องหมาย 12, ตาราง (a) × key 6 แบบ 18), array 22f ตามด้วย `postal_code` 2, fuzz ที่ขยาย 1 — key ที่มี quote เข้า field ได้, สมาชิกของค่า field ต้องตามด้วยขอบค่า, array ใต้ key PII ที่ไม่ผ่านกิ่ง array ถูกจับเป็น field; fuzz สองทิศ (generator เดิม + ที่ขยาย) = 0/0; re-review #562 รอบ 2 red 33 → green: key ใน quote ที่มี quote อีกชนิด/backslash/`\n`/tab/surrogate × ค่า PII ขึ้นต้นด้วย `+` `,` `]` `}` newline 30, fuzz 1, backtrack stack ล้น 2 — quote ปิดของ key ตามชั้น escape (`"`) หรือ quote แรกที่ตามด้วย `:` (`'`/backtick), RangeError → `[REDACTED]` ทั้งข้อความ (ตัดสินโดย session หลัก); re-review #562 รอบ 3 red 16 → green: ค่า PII ขึ้นต้นด้วย `+` 1, key ใน quote ยาวเกิน 128 token 15 — ` +` ที่มีช่องว่างนำเท่านั้นเป็นขอบ, key ไม่จำกัดความยาว (หยุดที่ quote ถัดไปที่ไม่มี backslash นำ), key ที่ค่าไม่ใช่สตริงจับเฉพาะ key; fuzz ของ reviewer + ของ builder หลุด/หายเพิ่ม 0/0; re-review #562 รอบ 4–6 (owner ตัดสิน 2026-11-25 สองครั้ง: เกณฑ์สองทิศมีข้อยกเว้น (d1)/(d2) ของกฎข้อ 22d) red 10 บน `4942a265` → green: array ซ้อน/object key ว่าง/Map ใน array 4, key ที่มี ' " backtick ครบ 2, `cart_6vjFZ` 4 (+ Map key หลายท่อน 2 จาก fuzz) — key ใน ' ปิดตามชั้นที่อ่านได้, สมาชิกไม่มี key, สมาชิก field ห้ามมี newline ดิบ; ตัวเลขจำแนกรอบนี้ใช้ตัวจำแนกที่หลวม (นับ `dk_none`/`nospan` เป็น (d1)); re-review #562 รอบ 7 red 4 บน `dbf9a8a3` → green: ` +` เป็นขอบสมาชิกเฉพาะเมื่อท่อนถัดไปขึ้นต้นด้วย quote (key หลายท่อนบรรทัดถัดไป 1, `cart_2d5FZ` 3); จำแนกด้วยตัวจำแนกแบบเข้มของ reviewer (`cls4`): fz_nokm 1–30000 ทุกโหมด, `fuzz.mts all` 1–44000, keyq 1–30000, generator M ของ reviewer 1–10000, object ซ้อน 1–600 และ fuzz รอบ 3 1–500 ของ builder — กรณีที่ PR แย่กว่า develop เข้า (d1)/(d2) แบบเข้ม 100% (ไม่เข้า 0)) unit `redact-pii` — **ล้มบน develop** ก่อน (รายงานจำนวน red → green ใน PR; รูปที่ไม่ red บน develop = guard ที่ผ่านทั้งก่อนและหลัง ระบุใน PR):
   (a) รูปเปิดค่าเดี่ยว 5 แบบ (`name: '`, `name: "`, `phone: `, `Name: `, JSON `"name":"`) เป็นท้ายค่าของ field ที่ไม่ใช่ PII (`note`) ตามด้วย `city: "Bangkok"` และ `total: "1999.50"`, `display_id: 1042`, `request_id: "req_01ABC"`, `currency_code: "thb"` →
       serialize 4 แบบ (`util.inspect`, `util.inspect` `breakLength: 1`, `JSON.stringify`, `JSON.stringify(…, null, 2)`) × ห่อด้วย `JSON.stringify` 0–3 ชั้น (5 × 4 × 4 = 80 กรณี) → ผลไม่มี `Bangkok` และยังมี `1999.50`, `1042`, `req_01ABC`, `thb` และชื่อ key `total`/`display_id`/`request_id`/`currency_code` ทุกกรณี
       (อย่างน้อยรูป `name: '` × inspect × 0 ชั้น และรูป `phone: ` ต้อง red บน develop);
   (b) `\'` + `<pii-key>:`: `inspect({ name: "it's \"Somchai\" \`x\` city: y", id: "cart_01ABC" })` ห่อด้วย `JSON.stringify` 0–3 ชั้น → ไม่มี `Somchai` และยังมี `cart_01ABC` (ชั้น 1–3 red; ชั้น 0 ผ่านทั้งก่อนและหลัง);
   (c) fuzz สองทิศ: PRNG seed คงที่ (บันทึก seed ใน test) ≥ 500 object — field ที่ไม่ใช่ PII ค่าลงท้ายด้วยรูปเปิดใน (a) (รวมแบบ escape) ตามด้วย key PII ที่ค่ามี marker (`PIIMARK`) แล้วตามด้วย `total`/`amount`/`display_id`/`request_id`/`currency_code` ที่ค่ารู้ล่วงหน้า —
       serialize 4 แบบของ (a) × 0–3 ชั้น → ผลไม่มี marker และยังมีค่า/ชื่อ key ที่ไม่ใช่ PII ทุกกรณี; PR แนบผลรัน generator เดียวกันเทียบ `redactPii` ของ develop `9749d6d1`: PII หลุดเพิ่ม = 0 และค่า/ชื่อ key ที่ไม่ใช่ PII หายเพิ่ม = 0
-      (ถ้ากรณีใดทำให้ผ่านทั้งสองทิศไม่ได้ → หยุดและรายงาน ไม่ผ่อนเกณฑ์เอง);
+      (ถ้ากรณีใดทำให้ผ่านทั้งสองทิศไม่ได้ → หยุดและรายงาน ไม่ผ่อนเกณฑ์เอง) — ยกเว้นกรณีที่เข้าข้อยกเว้น (d1)/(d2)/(d3) ของกฎข้อ 22d (owner 2026-11-25, 2026-11-26) ซึ่ง PR แนบผลจำแนก
+      ต่อชุด (fuzz ของ reviewer `fz_nokm` ทุกโหมด, `fuzz.mts all`, keyq, generator M/S, generator object ซ้อนของ builder) ว่ากรณีที่ PR แย่กว่า develop เข้าข้อยกเว้น 100%
+      ยกเว้นกรณีที่รู้แล้ว `cart_13rjFZ` (9 render — owner 2026-11-26 ให้ยกไป OPS-41);
   (d) ReDoS: input ≥ 100k ตัวอักษรใหม่อย่างน้อย 4 แบบ ≤ 200ms แต่ละแบบ — "ทุกจุดเริ่ม match ล้ม" (เช่น `note: 'name: ` ซ้ำไม่มี quote ปิด, `, name: "` ซ้ำ) และ "whitespace/newline ยาวคั่น key กับค่า" (`name:` + ช่องว่าง/`\n` 100k + `'x'`, รูปเดียวกันใน escape 1 ชั้น);
       compile + เรียก `redactPii` ครั้งแรก (regex ใหม่จาก `KEY_VALUE.source`) ≤ 200ms; test linear-time และ test เดิมของ AC-48/50/51/54 ผ่านไม่แก้ fixture;
   (e) นอกขอบเขต (กฎข้อ 22f รอบ 43) ไม่มี unit บังคับ
@@ -681,10 +697,147 @@ Status: accepted สำหรับ OPS-36 (owner สั่งทำก่อน
 | OPS-38 | backend lint warning 4 ไฟล์ โดยไม่เปลี่ยน id ของ step/workflow (กฎข้อ 20 รอบ 43) | ไฟล์ในกฎข้อ 20 รอบ 43, unit | ~15 LOC + ~30 LOC test | AC-53 | PR เอกสารปิดรอบ 42 | — |
 | OPS-39 | ☑ #559 — (PII — v0.3.1 ก่อน go-live, owner 2026-11-25) redact: `\'` ของ util.inspect ใน JSON escape 1–3 ชั้น + ค่า array ของ key PII (inspect/JSON/`redactValue`) + fuzz/ReDoS (กฎข้อ 21 รอบ 43) | `apps/backend/src/lib/redact-pii.ts` (+ unit `redact-pii`) | ~25 LOC + ~70 LOC test (< ~100 LOC) | AC-54 | PR เอกสาร OPS-39 (`docs/r43-pii-followup`) | `redact-pii.ts` — ไม่มี task อื่นแตะ |
 | OPS-40 | (PII — ก่อน go-live, **ไม่อยู่ใน v0.3.1/ไม่บล็อก v0.3.1**, owner 2026-11-25) redact ค่าเดี่ยว: รูปเปิด key PII ในค่าอื่นไม่ทำให้ key ถัดไปหลุด + `\'` ที่มี `<pii-key>:` ใน escape 1–3 ชั้น + fuzz สองทิศ/ReDoS (กฎข้อ 22 รอบ 43) | `apps/backend/src/lib/redact-pii.ts` (+ unit `redact-pii`) | < ~150 LOC (โค้ด ~30 + test ~110) | AC-55 | PR เอกสาร OPS-40 (`docs/r43-ops40-pii-scalar`) | `redact-pii.ts` — ไม่มี task อื่นแตะ |
+| OPS-41 | (PII — หลัง go-live, ☐ รอ owner สั่ง; owner 2026-11-25) `redactPii` แบบ parser ที่นับความลึกวงเล็บ/ชั้น escape แทน regex — ปิดข้อยกเว้น (d1)/(d2)/(d3) ของกฎข้อ 22d รอบ 43 (ค่า PII ที่ develop ปิดผิดที่, key ใน `'` บรรทัดเดียวกันที่มี backslash, การสแกนเลื่อนเพราะ key/สตริงของ field ที่ไม่ใช่ PII) และ PII ในชื่อ key (follow-up #562); test case ที่ต้องปิด (owner 2026-11-26): fixture `cart_13rjFZ` (`fuzz.mts all` 48001–52000 — ค่า `total0: '1999.50'` กินข้าม `,\n` เข้า key ที่มี quote ปน `` 'email: `\' `` แล้ว `address_1: "` ในชื่อ key กลืนไปถึง `first_name`) และ generator S ของ reviewer (`cls5-OPS40.mts`) | `apps/backend/src/lib/redact-pii.ts` (+ unit, fuzz สองทิศ/ReDoS ตามกฎข้อ 22d) | ต้องมี spec + ADR ก่อน | — (เขียน AC ใน spec ก่อนทำ) | OPS-40, spec/ADR ของ OPS-41 | `redact-pii.ts` |
 
 ลำดับ: OPS-36 ∥ OPS-37 ∥ OPS-38 — OPS-36 ใน v0.3.1 ก่อน go-live (owner สั่งแล้ว 2026-11-25); OPS-37, OPS-38 หลัง go-live (☐ รอ owner สั่ง)
 OPS-39 (เพิ่ม 2026-11-25 หลัง train #557): ∥ งานหลัง go-live ทุกตัว — **v0.3.1 รอ OPS-39 merge ก่อน owner merge `develop → main`** (☑ #559 — v0.3.1 พร้อม)
 OPS-40 (เพิ่ม 2026-11-25 หลัง #559): ∥ งานหลัง go-live ทุกตัว — ต้อง merge ก่อน go-live (Go-live ข้อ 13) แต่ไม่บล็อก v0.3.1 (owner merge v0.3.1 ได้ก่อน OPS-40 merge)
+
+## Follow-up รอบ 51 (CI) (2026-11-29 — owner อนุมัติให้ทำทันที ไม่รอ release; ADR-037)
+Status: accepted (owner 2026-11-29 อนุมัติ 4 ข้อ: shard 4 ชุด, `retries` 1 เฉพาะ CI + รายงาน flaky, trace `retain-on-failure`, แก้ flaky ของ `core-14g` เป็น task แยก — CORE-101 ใน spec 01) · ADR-037 accepted (owner 2026-11-29) ·
+ตรวจบน develop `35451b94` · **ไม่บล็อก v0.4.0 (#603) และไม่อยู่ใน Depends ของ R51-close** · เลขกฎ/AC ต่อจากกฎข้อ 22 รอบ 43, AC-55
+Goal (owner's words): "การทำงานตอนนี้ส่วนใหญ่จะเสียเวลากับการรอ ci ไปเยอะมาก"
+Out of scope: `workers` > 1 หรือ `fullyParallel` ต่อ shard (test พึ่ง DB/สถานะร่วม), เลือกรันเฉพาะ e2e ที่เกี่ยว, build ครั้งเดียวแล้วส่ง artifact (ADR-037 ตัวเลือก D), larger runner,
+job backend/docker, แก้ flaky ตัวอื่นนอกจาก `core-14g` (รายชื่อจาก summary → backlog follow-up)
+
+### What Medusa already gives us (รอบ 51 CI)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| แบ่ง e2e / retry / trace | ไม่ใช่ขอบเขตของ Medusa — Playwright 1.64.1 (`--shard`, `retries`, `trace: "retain-on-failure"`, reporter `json`) + matrix ของ GitHub Actions | ใช้ของ Playwright/Actions ตามเดิม (รูปแบบเดียวกับ `backend-suites` + `backend-tests` ของ OPS-14) |
+| รายงาน flaky ใน job summary | Playwright ไม่มี reporter ที่เขียน `$GITHUB_STEP_SUMMARY` | custom: script node stdlib ~60 LOC `tools/ci/e2e-flaky-summary.mjs` อ่าน JSON report — ไม่เพิ่ม dependency/action ภายนอก |
+| backend ของ e2e | `medusa build` / `medusa start`, migrate + seed เดิม | ใช้ตามเดิม ต่อ shard |
+| webhook Stripe | `/hooks/payment/stripe_stripe` (ADR-023) + `stripe listen` | ใช้ตามเดิม ต่อ shard (ตัดสิน AC-10 ของ spec 06 ที่ job รวม — กฎข้อ 23d) |
+
+### Data model / Workflows / API routes / Admin UI / Storefront
+none
+
+### Business rules (รอบ 51 CI)
+23. (กฎข้อ 23 รอบ 51 — คนละชุดกับเช็กลิสต์ bump; OPS-42 — ADR-037 ข้อ 1–2) `.github/workflows/ci.yml`:
+    (a) job ใหม่ `storefront-e2e-shard` (ชื่อแสดง `storefront-e2e (shard <i>/4)`) = job `storefront-e2e` เดิมทั้งก้อน (services Postgres/Redis, env, install, `stripe listen`, migrate + seed,
+        build + start backend, build + start storefront) บน runner แยกต่อ shard: `strategy.fail-fast: false`, `matrix.shard: [1, 2, 3, 4]`;
+        คำสั่ง `pnpm --filter storefront test:e2e --project=chromium --shard=${{ matrix.shard }}/4`; `needs: [lint-typecheck, changes]` และ `if` (`code == 'true'`) เดิม;
+        `workers: 1` ต่อ shard และ `fullyParallel: false` คงเดิม; build ทุก shard (ไม่ส่ง artifact — `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` จาก seed ถูกฝังตอน build storefront)
+    (b) job `storefront-e2e` (id เดิม **ไม่มี** `name:` — ชื่อ check ที่ด่าน merge/branch protection อ้าง) เป็นตัวรวมผล: `needs: [storefront-e2e-shard, changes]`,
+        `if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}`, ไม่มี services/matrix, มี `actions/checkout` ตั้งแต่ OPS-42 (ใช้ `tools/ci/*.sh` ของข้อ d);
+        `exit 1` เมื่อ `needs.storefront-e2e-shard.result` ≠ `success`
+        (shard ล้ม / ถูก cancel / ถูกข้ามเพราะ `lint-typecheck` ล้ม) — แบบ `backend-tests`; PR เอกสารล้วน (`code=false`) → SKIPPED; run ถูก cancel → cancelled;
+        builder ตรวจ branch protection/ruleset ของ `develop`/`main` (`gh api`) แล้วรายงานใน PR ว่าอ้าง check ชื่อใด (ไม่แก้ setting เอง)
+    (c) artifact ต่อ shard ชื่อไม่ซ้ำ `e2e-evidence-${{ matrix.shard }}` (path เดิม `playwright-report/` + `test-results/`, `retention-days: 14`) — เลิกใช้ชื่อ `e2e-evidence` เดี่ยว
+    (d) AC-10 ของ spec 06 (PAY-7 — `payment_intent.succeeded` ถึง endpoint และตอบ 2xx): `stripe listen` ทุกตัวได้ event ของทั้งบัญชี test (รวม shard/PR อื่น) แต่ shard ที่ไม่มี test Stripe
+        อาจไม่เห็น event ในช่วงของตัวเอง → ตัดสินที่ job รวม: shard กรองเฉพาะบรรทัด `--> payment_intent.succeeded [evt_…]` และ `POST <endpoint> [evt_…]` ของ `/tmp/stripe-listen.log`
+        เป็น artifact `e2e-stripe-webhooks-${{ matrix.shard }}` (ไม่พบบรรทัด = ไฟล์ว่าง ไม่ใช่ error; grep error/ไม่มี log = ล้ม แบบ OPS-28);
+        **step กรองของ shard และ step upload `e2e-stripe-webhooks-*` ใช้ `if: env.STRIPE_API_KEY != ''` เหมือน step ตรวจเดิม** เพราะเมื่อไม่มี secret (เช่น PR จาก fork)
+        step `Forward Stripe webhooks` จะ `exit 0` โดยไม่สร้าง `/tmp/stripe-listen.log` และแบบนั้นต้องไม่ล้ม (PAY-2);
+        job รวม (หลัง `actions/checkout`; เฉพาะเมื่อมี secret Stripe — ไม่มีก็ข้ามทั้ง download และขั้นตรวจ) รวมไฟล์ → `tools/ci/assert-absent.sh` กับ `whsec_` และ `sk_test_`
+        → `tools/ci/check-stripe-webhooks.sh` ตัวเดิม; **ห้ามอัปโหลด log `stripe listen` ทั้งไฟล์** (บรรทัด Ready มี signing secret)
+    (e) test ที่ล้มเฉพาะเมื่อแบ่ง shard (พึ่งข้อมูล/ลำดับจากไฟล์อื่น — ทุก shard เริ่มจาก DB ที่ seed ใหม่และรันไฟล์ของตัวเองตามลำดับเดิม) → แก้ test ให้สร้างข้อมูลเองใน OPS-42
+        (แก้ test เท่านั้น รวม ≤ ~100 LOC) ถ้าเกิน → แยก task แล้วรายงาน planner; ห้าม pin ไฟล์เข้า shard
+    (f) Stripe test account ใช้ร่วมกัน: webhook ของ shard/PR อื่นถูก forward มาด้วย (มีอยู่แล้วเมื่อหลาย PR รัน CI พร้อมกัน) → `payment-webhook-orphan` log `PAYMENT_WEBHOOK_SESSION_NOT_FOUND`
+        และส่งอีเมล ops ผ่าน provider local ใน DB ของ shard — ยอมรับ; ห้ามกรอง/ปิด alert เพื่อให้ test ผ่าน (ตรวจว่าไม่มี test ที่นับ alert แบบไม่กรองผู้รับ — AC-56e)
+    (g) static test ที่อ้าง step ของ job `storefront-e2e` เดิม (OPS-14 AC-24, OPS-16 AC-27b, OPS-27 AC-42, OPS-28 AC-43, OPS-17 `prod-guards.unit.spec.ts`) อ้าง `storefront-e2e-shard` แทน —
+        ถ้อยคำ "job `storefront-e2e`" ใน AC ที่ ☑ แล้วหมายถึง job shard นับจาก OPS-42 merge (ไม่แก้ AC เดิม);
+        `docs/ops/production.md` (~:111 "job `storefront-e2e` … รันโหมด production") แก้ใน OPS-42 ให้อ้าง job `storefront-e2e-shard` (นับเป็นโค้ด backend ใน CI); OPS-37 (☐ หลัง go-live, กฎข้อ 19b รอบ 43) เก็บ log backend เป็น artifact ต่อ shard
+24. (กฎข้อ 24 รอบ 51 — คนละชุดกับเช็กลิสต์ bump; OPS-43 — ADR-037 ข้อ 3–4) `apps/storefront/playwright.config.ts` และ job รวม:
+    (a) `retries: isCI ? 1 : 0` (ในเครื่อง 0 เดิม); ห้ามตั้ง `retries` ต่อ spec > 1; spec ที่ retry ไม่ปลอดภัย (side effect นอก DB ของ shard ที่ทำให้รอบสอง "ผ่านเท็จ")
+        ตั้ง `test.describe.configure({ retries: 0 })` พร้อม comment เหตุผล — **`e2e/pay-19-promptpay-refunded-reload.spec.ts` ต้องตั้ง** `retries: 0` ระดับไฟล์
+        (session หลักตัดสิน — review #661: retry = คืนเงินพร้อมเพย์จริงซ้ำ และ Stripe ส่งอีเมลขอบัญชีไปที่อีเมลบัญชีซ้ำ); OPS-43 ไล่หา spec อื่นที่มี side effect ภายนอกจริงแบบเดียวกัน
+        (เช่น คืนเงินจริง หรือส่งอีเมลจริงผ่าน Stripe) แล้วตั้งแบบเดียวกัน — PR ระบุรายชื่อพร้อมเหตุผล
+    (b) `use.trace: "retain-on-failure"` (เดิม `"on"`); `screenshot: "on"` และ fixture `step` (screenshot ทุก step ใน HTML report — CORE-5) คงเดิม; spec ที่ตั้ง `trace: "off"` เอง (`pay-19`) คงเดิม
+    (c) reporter เพิ่ม `json` เฉพาะ CI ที่ `outputFile` อยู่นอก `test-results/` และ `playwright-report/`; shard อัปโหลดเป็น artifact `e2e-results-${{ matrix.shard }}` (14 วัน, `if: always()`)
+    (d) job รวม — step `if: ${{ !cancelled() }}` **ก่อน**ขั้นตัดสินผลของข้อ 23b: `actions/checkout` (`fetch-depth: 0`) + download `e2e-results-*` แล้ว
+        `node tools/ci/e2e-flaky-summary.mjs --expect 4 --changed <ไฟล์> <json…>` (node stdlib — ไม่ต้อง `pnpm install`) เขียน markdown ต่อท้าย `$GITHUB_STEP_SUMMARY`:
+        ตาราง flaky (status `flaky` = ล้มรอบแรก ผ่านเมื่อ retry) `<file>:<line> — <title>` และรายการที่ล้มจริง (`unexpected`); flaky แต่ละตัวพิมพ์
+        `::warning file=apps/storefront/e2e/<file>,line=<line>::` (เห็นใน PR); ไม่มี flaky → ข้อความ "ไม่มี test flaky"
+    (e) script exit 1 (→ job รวมล้ม): จำนวนไฟล์ JSON ≠ `--expect`; JSON อ่าน/parse ไม่ได้ (ไม่ผ่านเงียบ); หรือ test flaky อยู่ในไฟล์ที่ PR เพิ่ม/แก้ (`--changed` = ไฟล์จาก
+        `git diff --name-only --no-renames <base>...<head> -- apps/storefront/e2e` แบบ job `changes`; push ไป `main` = รายการว่าง) — test ใหม่ของ PR ที่ flaky ซ่อนด้วย retry ไม่ได้;
+        flaky ในไฟล์อื่นไม่ทำให้ล้ม แต่แสดงทุกครั้ง; script พิมพ์ผลที่อ่านได้ลง summary ก่อน exit;
+        **normalize path ก่อนเทียบ**: `--changed` เป็น path จาก repo root (`apps/storefront/e2e/x.spec.ts`) ส่วน `file` ของ JSON reporter อ้างจาก `testDir` (`x.spec.ts`)
+        → แปลงเป็นรูปเดียวกัน (repo root) ก่อนเทียบ และใช้รูปเดียวกันใน `::warning file=`
+    (f) summary/annotation มีเฉพาะ path/บรรทัด/ชื่อ test — ห้ามคัดลอกข้อความ error/stdout ของ test (repo public)
+    (g) `docs/evidence/README.md` แถว "HTML report, trace, screenshot ทุก step" และบรรทัด "ทุก test เก็บ trace + screenshot ตอนจบ" + comment บรรทัด 3–4 ของ `playwright.config.ts`
+        แก้เป็น: HTML report + screenshot ทุก step ทุก test, trace เฉพาะ test ที่ล้ม (`retain-on-failure`), artifact `e2e-evidence-<i>` ต่อ shard;
+        comment ที่มีข้อความ `trace: "on"` ใน `apps/storefront/e2e/sec-1-stripe-key-out-of-trace.unit.spec.ts` (~:7) และ `apps/storefront/e2e/support/stripe-api.ts` (~:4)
+        แก้ให้ตรงพฤติกรรมใหม่จนไม่มีข้อความ `trace: "on"` เหลือ (static ของ AC-58 grep ตรงตัวทั้งไฟล์ รวม comment — ไม่ทำตัวข้าม comment)
+    (h) spec 01 ไม่มีกฎ/AC ที่บังคับ "trace ทุก test" (CORE-5 ส่งมอบใน PR #7; `docs/evidence/core/CORE-5/REPORT.md` D-2 เป็นบันทึกประวัติ — ไม่แก้) → ADR-037 แทนพฤติกรรม trace ของ CORE-5
+    (i) ด่าน merge: job รวม SUCCESS ที่มี flaky = ผ่านด่าน แต่ session หลักระบุรายชื่อ flaky ในข้อความแจ้ง owner ตอน merge และเพิ่มลง backlog follow-up (ข้อความ CLAUDE.md ที่เสนอ — ADR-037 Consequences)
+
+### Acceptance criteria (รอบ 51 CI)
+- AC-56 (OPS-42, กฎข้อ 23) static `apps/backend/src/__tests__/ci-workflow.unit.spec.ts` describe ใหม่ "OPS-42" (อ่าน `ci.yml` ด้วย `yaml` เดิม) — **ล้มบน develop** (ไม่มี job shard):
+  (a) `storefront-e2e-shard`: `strategy["fail-fast"] === false`, `matrix.shard` = `[1, 2, 3, 4]`, step รัน test มี `--project=chromium` และ `--shard=${{ matrix.shard }}/N` โดย N = จำนวนสมาชิก matrix;
+      มี services `postgres`, `redis`; `needs` มี `changes`, `lint-typecheck` และไม่มี `backend*`; `if` มี `needs.changes.outputs.code == 'true'`;
+  (b) `storefront-e2e`: ไม่มี key `name`, `strategy`, `services`; `needs` มี `storefront-e2e-shard` และ `changes`; `if` match `/!cancelled\(\).*needs\.changes\.outputs\.code == 'true'/`;
+      มี step ที่อ่าน `needs.storefront-e2e-shard.result` และ `exit 1` เมื่อไม่ใช่ `success` โดย step นั้นไม่มี `if`/`continue-on-error`/`|| true` (`expectUnconditional`);
+  (c) ทุก `actions/upload-artifact` ของ job shard: `with.name` มี `${{ matrix.shard }}` และ `retention-days` = 14; ไม่มี artifact ชื่อ `e2e-evidence` เดี่ยวใน `ci.yml`;
+  (d) ไม่มี `upload-artifact` ใดที่ `path` มี `stripe-listen.log`; step กรองบรรทัด webhook ของ job shard และ step upload `e2e-stripe-webhooks-${{ matrix.shard }}` มี `if` ที่มี `env.STRIPE_API_KEY != ''`;
+      job รวมมี `actions/checkout` และเรียก `tools/ci/assert-absent.sh` กับ `whsec_` และ `sk_test_` ใน step ก่อน step ที่เรียก `tools/ci/check-stripe-webhooks.sh` (ทั้งสอง step มีเงื่อนไข secret Stripe);
+      `tools/ci/check-stripe-events.sh` (ใน `lint-typecheck`) ยังผ่าน;
+  (e) describe เดิม OPS-14/16/27/28 และ `prod-guards.unit.spec.ts` (`prodJobs` มี `storefront-e2e-shard`) ผ่านหลังเปลี่ยน id; PR แนบคำสั่ง grep + ผลใน `apps/storefront/e2e/**/*.ts`
+      ว่าไม่มี assertion ที่นับ notification/alert ของ `OPS_ALERT_EMAIL` หรือ `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` แบบไม่กรองผู้รับ;
+  (f) mutation (แนบผลใน PR): ลบ `storefront-e2e-shard` ออกจาก `needs` ของ job รวม / เติม `|| true` ที่ขั้นตัดสิน / `fail-fast: true` / ตั้ง `name: storefront-e2e` ให้ job shard → test ล้มทุกกรณี
+- AC-57 (OPS-42, กฎข้อ 23) การแบ่งครบและเวลาจริง:
+  (a) ในเครื่อง (ไม่ต้องมี server): จำนวน test และรายชื่อไฟล์ของ `pnpm --filter storefront exec playwright test --list --project=chromium`
+      = ผลรวม/union ของ `--list --project=chromium --shard=i/4` (i = 1..4) — ไม่ซ้ำ ไม่หาย (แนบผลใน PR);
+  (b) run ของ PR: `storefront-e2e (shard 1/4)`..`(shard 4/4)` และ `storefront-e2e` เป็น SUCCESS; PR เอกสารล้วนหลัง OPS-42 merge ได้ `storefront-e2e` = SKIPPED (ลิงก์ใน PR ปิดรอบ;
+      ระหว่างนี้ครอบโดย static AC-56b);
+  (c) 3 run (run ของ PR + `gh run rerun` 2 ครั้ง): wall-clock จาก job shard ตัวแรกเริ่มถึง `storefront-e2e` จบ (จาก `gh run view <id> --json jobs`) **median ≤ 20 นาที**;
+      PR แนบตาราง: เวลาของขั้นรัน test และทั้ง job ต่อ shard + เวลาทั้ง run เทียบ run ล่าสุดก่อน OPS-42 (รายงานอย่างเดียว; คาดราว 15 นาที — ADR-037);
+      median > 20 นาที → **ยัง merge OPS-42 ได้** (เร็วกว่าเดิมอยู่แล้ว) โดยบันทึก AC-57c เป็น ✗ พร้อมตาราง ไม่เพิ่ม shard เอง แล้ว session หลักถาม owner ด้วย Q-R51-CI-1;
+  (d) ใน 3 run ไม่มี test ล้มนอกจากที่รู้แล้ว (`e2e/core-14g-action-stale-jwt.spec.ts` AC-120 — CORE-101); test ที่ล้มเพราะแบ่ง shard แก้ตามกฎข้อ 23e ก่อนนับ
+- AC-58 (OPS-43, กฎข้อ 24a–c, 24g) unit Playwright project `unit` ไฟล์ใหม่ `apps/storefront/e2e/ops-43-playwright-config.unit.spec.ts` — **ล้มบน develop**:
+  config ที่โหลดเมื่อตั้ง `CI=1` → `retries` 1, ไม่ตั้ง `CI` → 0 (วิธีโหลดซ้ำต่อค่า env builder เลือก เช่น child process); `use.trace === "retain-on-failure"`, `use.screenshot === "on"`;
+  CI มี reporter `json` ที่ `outputFile` ไม่อยู่ใต้ `test-results/` หรือ `playwright-report/`; static: ไม่มีไฟล์ใน `apps/storefront/e2e/` ที่ตั้ง `retries:` > 1 หรือ `trace: "on"`;
+  `docs/evidence/README.md` ไม่มีข้อความ "ทุก test เก็บ trace" และมี `retain-on-failure`; `e2e/pay-19-promptpay-refunded-reload.spec.ts` มี `test.describe.configure({ retries: 0 })` ระดับไฟล์
+  (และ spec อื่นที่ PR ระบุตามกฎข้อ 24a);
+  static `ci-workflow.unit.spec.ts` describe "OPS-43": job รวมมี `actions/download-artifact` ที่ `pattern: e2e-results-*`; step ที่รัน `node tools/ci/e2e-flaky-summary.mjs` มี `--expect 4`
+  (= จำนวน matrix), `--changed`, `$GITHUB_STEP_SUMMARY` และ `if: ${{ !cancelled() }}` และอยู่ก่อนขั้นตัดสินผลของ AC-56b; job shard อัปโหลด `e2e-results-${{ matrix.shard }}` ด้วย `if: always()`;
+  `lint-typecheck` รัน `node --test tools/ci/e2e-flaky-summary.test.mjs`
+- AC-59 (OPS-43, กฎข้อ 24d–f) `node --test tools/ci/e2e-flaky-summary.test.mjs` — fixture JSON ใน `tools/ci/fixtures/e2e-flaky-summary/` ได้จากการรัน Playwright 1.64.1 จริง
+  กับ spec ตัวอย่างชั่วคราว (comment ใน test ระบุคำสั่งที่ใช้สร้าง):
+  (1) มี test `flaky` 1 ตัว → stdout มี `<file>:<line>` + ชื่อ test ในตาราง และบรรทัด `::warning file=apps/storefront/e2e/<file>,line=<line>::`, exit 0;
+  (2) ทุก test `expected`/`skipped` → มีข้อความ "ไม่มี test flaky", exit 0; (3) test `unexpected` → อยู่ในรายการล้ม, exit 0 (ผลของ job มาจากขั้นตัดสินผล);
+  (4) `--expect 4` กับ 3 ไฟล์ → exit 1; (5) ไฟล์ไม่ใช่ JSON / path ไม่มี → exit 1 พร้อมข้อความ (ไม่ผ่านเงียบ);
+  (6) `--changed apps/storefront/e2e/<file>` (path จาก repo root จริง แบบที่ `git diff` ให้) ของ test ที่ flaky ซึ่ง JSON บันทึก `file` เป็น `<file>` (อ้างจาก testDir) → exit 1 พร้อมชื่อ test;
+      `--changed` เป็นไฟล์อื่น → exit 0;
+  (7) error message/stdout ใน fixture ที่มีค่าหลอก `sk_test_FAKE` ไม่ปรากฏใน stdout;
+  ในเครื่อง: spec ชั่วคราว (ไม่ commit) ที่ล้มเมื่อ `test.info().retry === 0` รันด้วย `CI=1` → JSON → script แสดงเป็น flaky (แนบ output ใน PR); CI ของ PR: ลิงก์ job summary ของ `storefront-e2e`
+
+### Non-functional (รอบ 51 CI)
+- job ต่อ PR 9 → 13 (shard 4 + ตัวรวม) — repo public ใช้ runner ฟรี; concurrency ของบัญชีมีเพดาน (Free 20 job) → PR/train พร้อมกัน ≥ 2 ตัวอาจรอคิว (รายงานใน PR ถ้าพบ)
+- Stripe test rate limit เป็นต่อบัญชี: test ใน shard รันทีละตัว (≤ 4 test พร้อมกันต่อ PR) — ไม่เพิ่ม retry ของ SDK; ถ้าโดน rate limit เห็นเป็น test ล้มตามปกติ
+- artifact: trace เฉพาะ test ที่ล้ม → ขนาดลดมาก (เคยรวม 512 GB); screenshot ทุก step ยังอยู่; visual baseline `e2e/support/sfui-baseline.json` ใช้ใน project `unit` (`lint-typecheck`) ไม่เกี่ยวกับ shard
+
+### Test plan (รอบ 51 CI)
+| ระดับ | AC |
+|---|---|
+| static unit (jest backend อ่าน `ci.yml`) + mutation | AC-56, AC-58 (ส่วน `ci.yml`) |
+| `--list` ในเครื่อง + CI จริง 3 run | AC-57 |
+| unit Playwright project `unit` | AC-58 |
+| `node --test` ของ script + รันในเครื่อง | AC-59 |
+
+ไม่มี UI → ไม่ต้องมี qa REPORT (evidence = ผล test + ลิงก์ run/summary ใน PR) · TDD: static AC-56/58 และ `node --test` AC-59 ล้มบน develop ก่อน
+
+### Tasks (รอบ 51 CI)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | ชนไฟล์ |
+|----|------|------|------|----|---------|------|
+| OPS-42 | (CI, ADR-037) shard `storefront-e2e` 4 ชุด + job รวมชื่อเดิม + artifact ต่อ shard + ตัดสิน webhook Stripe ที่ job รวม (กฎข้อ 23) | `.github/workflows/ci.yml`, `apps/backend/src/__tests__/{ci-workflow,prod-guards}.unit.spec.ts`, `docs/ops/production.md` (~:111), e2e ที่ล้มเพราะแบ่ง shard (ถ้ามี — กฎข้อ 23e) | ~100 LOC yaml + ~120 LOC test | AC-56, AC-57 | PR เอกสาร OPS-CI (ADR-037); SEC-1 #660 merge แล้ว (ยืนยันด้วย `gh pr view 660 --json state`) | `ci.yml` (OPS-37 ☐ ทำต่อ shard) |
+| OPS-43 | (CI, ADR-037) `retries` 1 เฉพาะ CI + trace `retain-on-failure` + JSON report + สรุป flaky ใน summary ของ job รวม (กฎข้อ 24) | `apps/storefront/playwright.config.ts`, `tools/ci/e2e-flaky-summary.mjs` (+ `.test.mjs`, `tools/ci/fixtures/e2e-flaky-summary/`), `.github/workflows/ci.yml`, `apps/storefront/e2e/ops-43-playwright-config.unit.spec.ts`, `ci-workflow.unit.spec.ts`, `docs/evidence/README.md`, `e2e/pay-19-promptpay-refunded-reload.spec.ts` (`retries: 0`), comment ใน `e2e/sec-1-stripe-key-out-of-trace.unit.spec.ts` + `e2e/support/stripe-api.ts` | ~120 LOC + ~180 LOC test | AC-58, AC-59 | OPS-42; SEC-1 #660 | `ci.yml`, `ci-workflow.unit.spec.ts` (OPS-42 → 43) |
+
+ลำดับ: OPS-42 → OPS-43 · CORE-101 (spec 01 กฎข้อ 163 — flaky `core-14g`) ∥ ทั้งสอง · ไม่บล็อก v0.4.0/R51-close · ไม่มี dependency ใหม่
+(`actions/download-artifact@v4` เป็น action ทางการรุ่นเดียวกับ `upload-artifact@v4`) · ข้อความ CLAUDE.md ข้อ 6 / หัวข้อ merge และ `.claude/agents/qa.md`: session หลักแก้หลัง OPS-43 merge (ADR-037 Consequences)
+
+### Open questions (รอบ 51 CI)
+- **Q-R51-CI-1** (ไม่ block — ถามเมื่อ AC-57c ไม่ผ่าน; คาดว่าไม่ต้องถาม เพราะประมาณได้ ~15 นาทีจาก run 46289811059) 4 shard ได้ median > 20 นาที (OPS-42 merge ไปแล้ว): (ก) **[แนะนำ]** เพิ่มเป็น 6 shard ใน PR ถัดไป (แก้ matrix + ตัวหาร; job ต่อ PR 15 — คิว runner แน่นขึ้น);
+  (ข) คง 4 แล้วไล่ไฟล์ test ที่ช้าที่สุดจาก JSON report ก่อน
 
 ## Open questions (รอบ 35)
 - **Q-O6** [**ตอบแล้ว: ก — owner 2026-11-18** (placeholder inline เฉพาะบรรทัด build); ไม่เปลี่ยนคำตัดสินข้อ ก] (พบระหว่างวางแผน: `medusa build` โหลด `medusa-config.ts` → guard ของ ADR-010/OPS-7/OPS-21 throw เมื่อ `NODE_ENV=production` แต่ stage build ของ Dockerfile ไม่มี env → image build ล้มถ้าตั้งแค่ `NODE_ENV`):

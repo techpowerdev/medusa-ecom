@@ -9,6 +9,7 @@ import {
   releaseFlashSaleForCart,
   reserveFlashSaleForCart,
 } from "./flash-sale-reservation"
+import { type PromotionActiveCartLike, assertPromotionsActive } from "./promotion-active"
 import { STEP_AFTER_VALIDATE_FAILED, warnIfCompletionFailedAfterPayment } from "./paid-completion-failure"
 
 type ValidateCompensation = { reservation?: FlashSaleReservationRef; cart_id: string; payment_session_ids: string[] }
@@ -35,6 +36,8 @@ completeCartWorkflow.hooks.validate<ValidateCompensation | undefined>(
       await assertCompletionCombinable(container, cart as CartLike)
       // 1b. GB-3 (owner 2026-10-26): cart ที่มี GB-* complete ไม่ได้ — หลัง 1 เพื่อให้ GB-* + code อื่น ยังได้ PROMOTION_NOT_COMBINABLE
       assertNoGroupBuyCode(cart as CartLike)
+      // 1c. FS-27 (กฎข้อ 32): adjustment ของ promotion ที่ไม่ active แล้ว → PROMOTION_ENDED — อ่านอย่างเดียว ก่อนจอง FS-3
+      await assertPromotionsActive(container, cart as PromotionActiveCartLike)
 
       // 2. FS-3: per-customer limit + total cap ภายใต้ lock, transaction เดียว
       const reservation = await reserveFlashSaleForCart(container, cart as FlashSaleCartLike)

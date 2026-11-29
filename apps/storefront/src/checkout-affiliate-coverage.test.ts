@@ -20,6 +20,9 @@ const GROUP_BUY_DIR = path.join(MODULES_DIR, "group-buy/components")
 const POLL_ALLOW_LIST: Record<string, string> = {
   "promptpay-payment/index.tsx#PromptPayCheckout.expire":
     "QR หมดเวลาแล้ว อ่านสถานะ PI เพื่อตัดสินว่าจะ poll ต่อหรือสร้าง session ใหม่เท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ",
+  // PAY-27 (spec 06 กฎข้อ 29c)
+  "promptpay-payment/index.tsx#PromptPayCheckout.renewFromAmountChange":
+    "ยอดเปลี่ยนจน session ถูกลบ อ่านสถานะ PI เดิมเพื่อตัดสินว่าจะสร้าง session ใหม่หรือรอ order เท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ; QR ใหม่เปิดผ่าน showQr (sync ก่อน กฎ 31b)",
   // PAY-14 (spec 06 กฎข้อ 16 d)
   "payment-container/index.tsx#StripeCardFields":
     "ก่อน mount Payment Element อ่านสถานะ PI ของ session ที่เลือกเพื่อตัดสินว่าห้าม mount (PI จบแล้ว) เท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ; การชำระจริงเริ่มที่ confirmPayment ใน syncAffiliateBefore (กฎ 31a)",

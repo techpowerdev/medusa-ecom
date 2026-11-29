@@ -1,0 +1,137 @@
+PAY-27b — ยอดเปลี่ยนระหว่างแสดง QR พร้อมเพย์ → ตรวจ PI เดิมแล้วสร้าง session + QR ใหม่อัตโนมัติ (spec 06 กฎข้อ 29a–d, f–h; AC-39 ส่วน 27b)
+รันในเครื่อง 2026-11-29 (Node 24.12.0, Postgres container medusa-ecom-postgres-1 DB medusa_pay27, Redis db 7,
+backend :9621 prod build (develop 35451b94), storefront :8621 prod build, Stripe test mode + stripe listen ชุด events เดียวกับ CI)
+
+== RED (ก่อนเขียนโค้ด — บน branch ของ 27a) ==
+storefront vitest  src/lib/util/payment-session.test.ts + src/pay-27-review-payment-reset.test.ts + src/checkout-affiliate-coverage.test.ts
+     × (b) session หายขณะ QR แสดงอยู่ → renew 3ms
+     × (b) session ยังอยู่ (ยอดเท่าเดิม Medusa ไม่ลบ) → none 0ms
+     × (b)(h) awaitingOrder → none (ไม่ renew ระหว่างรอ order หรือเส้นทางคืนเงิน) 2ms
+     × (b)(h) finishing → none (ไม่ renew ระหว่างรอ order หรือเส้นทางคืนเงิน) 0ms
+     × (b)(h) delayed → none (ไม่ renew ระหว่างรอ order หรือเส้นทางคืนเงิน) 0ms
+     × (b)(h) refunded → none (ไม่ renew ระหว่างรอ order หรือเส้นทางคืนเงิน) 0ms
+     × (e) session พร้อมเพย์หายตอนยังไม่แสดง QR → notice 0ms
+     × (e) cart.total = 0 → notice 0ms
+     × (e) renew อัตโนมัติครบ undefined ครั้งแล้ว (f) → notice 0ms
+     × (f) ครั้งที่ 5 ยัง renew ได้ (นับรวมเพดาน 5) 1ms
+     × PI เดิม succeeded → delayed (ไม่สร้าง session ใหม่ — ลูกค้าอาจจ่ายซ้ำ) 0ms
+     × PI เดิม processing → delayed (ไม่สร้าง session ใหม่ — ลูกค้าอาจจ่ายซ้ำ) 0ms
+     × (d) PI เดิม canceled → renew 0ms
+     × (d) PI เดิม requires_action → renew 0ms
+     × (d) PI เดิม requires_payment_method → renew 0ms
+     × retrieve ล้ม (null) → retry ไม่สร้างใหม่ 0ms
+     × allow-list ไม่มีแถวค้าง และทุกแถวมีเหตุผล 27ms
+     × session พร้อมเพย์แล้ว [] → ไม่ replace, Elements ไม่ unmount และ (27b) render PromptPayCheckout ตัวเดิมต่อ 4ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 18 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  3 failed (3)
+      Tests  18 failed | 89 passed (107)
+  (helper ยังไม่มี: TypeError is not a function; พร้อมเพย์ → [] ได้ reset notice ของ 27a แทน PromptPayCheckout ตัวเดิม;
+   allow-list ค้าง: promptpay-payment/index.tsx#PromptPayCheckout.renewFromAmountChange)
+e2e (prod build ของ develop 35451b94)  e2e/pay-27-promptpay-amount-changed.spec.ts
+  x (a) 1280px / 375px: promptpay-amount-changed element(s) not found (QR หายเงียบ — server redirect ไป step=payment)
+  x (h) บัตร: review-payment-reset-notice element(s) not found (ไป step=payment ไม่มี notice)
+
+== GREEN ==
+storefront vitest (ทั้งชุด)
+ Test Files  147 passed (147)
+      Tests  2176 passed (2176)
+  test ของ PAY-27b:
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollState > cart ที่ completed แล้ว = paid 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollState > session ถูกยกเลิกหรือ error = failed 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollState > ยังไม่ชำระ = pending 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayQrImage > อ่าน URL รูป QR จาก next_action ของ PaymentIntent ที่ requires_action 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayQrImage > ไม่มี QR (ยังไม่ confirm หรือสถานะอื่น) = null 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayExpiryAction > PaymentIntent succeeded/processing → poll ต่อจน webhook complete cart 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayExpiryAction > ยังไม่ชำระหรืออ่านสถานะไม่ได้ → ยกเลิก session แล้วให้ลองใหม่ 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayDeadline > = created + 10 นาที (ms) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayRenewalOutcome > 409 + code PAYMENT_ALREADY_COMPLETED → already-paid (poll ต่อ + complete cart ทางสำรอง) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayRenewalOutcome > error อื่น → error (พฤติกรรมเดิม: แสดงหมดอายุ + ข้อความ error) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPaySession > ใช้ session pending (ยังไม่ชำระ) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPaySession > PAY-28: session requires_more (QR แสดงอยู่ + guard แก้ cart ที่ยอดไม่เปลี่ยน) ยังเป็น session ที่ยังไม่ชำระ 51ms
+    ✓ src/lib/util/payment-session.test.ts > promptPaySession > session authorized (guard authorize แล้วแต่ cart ยังไม่ complete) → ใช้ session นั้นเพื่อ complete cart ต่อ 3ms
+    ✓ src/lib/util/payment-session.test.ts > promptPaySession > ไม่ใช้ session ของ provider อื่น (เช่นบัตรที่ authorized) — review #98 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPaySession > ไม่มี session ที่ใช้ได้ → undefined 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollAction > cart complete แล้ว → complete (ได้ order เดิมแล้ว redirect) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollAction > ยัง pending: โหมดทางสำรอง → ลอง complete ซ้ำ; ปกติ → รอ webhook 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollAction > session ล้ม → fail 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollState — เงินถูกคืน (PAY-6c) > captured แล้วถูก refund เต็มยอด และ cart ยังไม่ complete = refunded 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollState — เงินถูกคืน (PAY-6c) > cart complete แล้วมาก่อนเสมอ = paid 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollState — เงินถูกคืน (PAY-6c) > ยังไม่ refund / refund ไม่ครบยอดที่ capture (เช่นชำระรอบใหม่หลังคืนเงิน) / ไม่มี capture = ไม่ใช่ refunded 4ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollAction — เงินถูกคืน (PAY-6c) > โหมดทางสำรอง + refunded → refunded (หยุด complete cart และให้เริ่มชำระใหม่) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayPollAction — เงินถูกคืน (PAY-6c) > ไม่ใช่โหมดทางสำรอง (เช่นกำลังแสดง QR รอบใหม่หลังคืนเงิน) → รอ webhook ต่อ 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayFallbackAllowed (เพดานทางสำรอง) > เพดานคือ 10 request 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayFallbackAllowed (เพดานทางสำรอง) > ใช้ไป 0..9 ครั้ง → ยิงได้อีก; ครบ 10 → หยุด 1ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayFallbackAllowed (เพดานทางสำรอง) > poll ได้เมื่อยังเหลืออย่างน้อย 2 slot (poll + complete) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayFallbackAllowed (เพดานทางสำรอง) > complete ล้มตลอด → ยิงรวมไม่เกิน 10 1ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayFallbackAllowed (เพดานทางสำรอง) > poll ครั้งไหนก็ตามที่เห็น paid (รวมครั้งสุดท้ายก่อนเพดาน) → ยัง complete ได้ ไม่ค้างที่ delayed ทั้งที่มี order 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (b) session หายขณะ QR แสดงอยู่ → renew 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (b) session ยังอยู่ (ยอดเท่าเดิม Medusa ไม่ลบ) → none 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (b)(h) awaitingOrder → none (ไม่ renew ระหว่างรอ order หรือเส้นทางคืนเงิน) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (b)(h) finishing → none (ไม่ renew ระหว่างรอ order หรือเส้นทางคืนเงิน) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (b)(h) delayed → none (ไม่ renew ระหว่างรอ order หรือเส้นทางคืนเงิน) 4ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (b)(h) refunded → none (ไม่ renew ระหว่างรอ order หรือเส้นทางคืนเงิน) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (e) session พร้อมเพย์หายตอนยังไม่แสดง QR → notice 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (e) cart.total = 0 → notice 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (e) renew อัตโนมัติครบ 5 ครั้งแล้ว (f) → notice 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayAmountChangedAction > (f) ครั้งที่ 5 ยัง renew ได้ (นับรวมเพดาน 5) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayOldIntentAction (ด่านสำรองของกฎข้อ 29c) > PI เดิม succeeded → delayed (ไม่สร้าง session ใหม่ — ลูกค้าอาจจ่ายซ้ำ) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayOldIntentAction (ด่านสำรองของกฎข้อ 29c) > PI เดิม processing → delayed (ไม่สร้าง session ใหม่ — ลูกค้าอาจจ่ายซ้ำ) 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayOldIntentAction (ด่านสำรองของกฎข้อ 29c) > (d) PI เดิม canceled → renew 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayOldIntentAction (ด่านสำรองของกฎข้อ 29c) > (d) PI เดิม requires_action → renew 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayOldIntentAction (ด่านสำรองของกฎข้อ 29c) > (d) PI เดิม requires_payment_method → renew 0ms
+    ✓ src/lib/util/payment-session.test.ts > promptPayOldIntentAction (ด่านสำรองของกฎข้อ 29c) > retrieve ล้ม (null) → retry ไม่สร้างใหม่ 0ms
+    ✓ src/checkout-affiliate-coverage.test.ts > ทุกจุดเริ่มชำระผ่าน syncAffiliateBefore (AF-3c, กฎ 31, AC-37) > allow-list ไม่มีแถวค้าง และทุกแถวมีเหตุผล 116ms
+    ✓ src/checkout-affiliate-coverage.test.ts > ทุกจุดเริ่มชำระผ่าน syncAffiliateBefore (AF-3c, กฎ 31, AC-37) > positive control (fixture) — กรณีไม่ครอบต้องถูกจับ > 31: retrievePaymentIntent นอก sync และไม่อยู่ใน allow-list → ล้ม 0ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > session manual แล้ว rerender ด้วย payment_sessions: [] → reset notice + ลิงก์ step=payment, ไม่ router.replace 1134ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > render แรกด้วย payment_sessions: [] (ไม่เคยเห็น session ที่ใช้ได้) → router.replace ไป step=payment 1 ครั้ง ไม่มี notice 10ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > render แรกด้วย ไม่มี collection (ไม่เคยเห็น session ที่ใช้ได้) → router.replace ไป step=payment 1 ครั้ง ไม่มี notice 8ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > render แรกด้วย session canceled (ไม่เคยเห็น session ที่ใช้ได้) → router.replace ไป step=payment 1 ครั้ง ไม่มี notice 24ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > session requires_more → ไม่ replace 15ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > gift card ยอด 0 → ไม่ replace 8ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > notReady (delivery ยังไม่เสร็จ) แล้ว session หาย → ไม่มี notice (ปุ่ม disabled เดิม) 12ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > คืนเงินครบไม่มี session → review-refunded-notice เดิม ไม่ replace ไม่มี reset notice 31ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > ออกจาก step=review แล้วกลับมาด้วย [] → ลืม session ที่เคยเห็น → replace (กฎข้อ 29a ล้างเมื่อ step ไม่ใช่ review) 14ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > session บัตร pending แล้ว [] → reset notice, ไม่ replace, Elements ไม่ unmount 9ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > session พร้อมเพย์แล้ว [] → ไม่ replace, Elements ไม่ unmount และ (27b) render PromptPayCheckout ตัวเดิมต่อ 6ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > (27b) คืนเงินครบไม่มี session หลังเคยเห็นพร้อมเพย์ → review-refunded-notice (ไม่ render PromptPayCheckout ต่อ) 8ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > step=payment + [] → wrapper เป็น <div> (ไม่คง secret ของ PI ที่ถูก cancel) 19ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > step=review + session ใหม่ → Elements ได้ session ใหม่ 14ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > กลับจาก step=payment มา review ด้วย [] → ไม่คง secret เก่าที่จำไว้ก่อนออกจาก review 11ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > ไม่มี step (หน้าจ่าย order — ไม่ส่ง retainOnEmpty) + [] → <div> (พฤติกรรมเดิม) 3ms
+
+e2e (prod build ของ branch นี้ — รวม 27a, --workers=1, E2E_SAVE_EVIDENCE=1)
+  e2e/pay-27-promptpay-amount-changed.spec.ts  9 passed: (a) 1280, (a) 375, (b), (c), (d), (e), (f), (g), (h)
+  e2e/core-69-review-without-payment.spec.ts 3 passed (AC-168 ไม่แก้ค่าที่คาด)
+  e2e/core-19f-switch-payment-method.spec.ts, e2e/core-19b-continue-to-review.spec.ts (2), e2e/pay-14-stale-session.spec.ts (6),
+  e2e/pay-15-promptpay-go-to-cart.spec.ts, e2e/pay-28-cart-edit-paid-guard.spec.ts (2), e2e/payments-promptpay-fallback-cap.spec.ts (2),
+  e2e/payments.spec.ts (6), e2e/sfui-3d-payment.spec.ts — passed
+  e2e/pay-19-promptpay-refunded-reload.spec.ts AC-32 skipped (ต้องใช้ E2E_PROMPTPAY_REFUND_EMAIL — CI รัน)
+  รอบแรก 31 passed, 2 failed, 1 skipped — ล้มจากสภาพแวดล้อม แล้วรันซ้ำผ่าน 4/4:
+    core-19b AC-64 (manual) รอบ 1: `POST /store/payment-collections` ครั้งแรกหลังเปิด server ใช้ 13 วินาที (log backend) > timeout 10 วินาทีของ test
+    payments-promptpay-fallback-cap "เงินถูกคืนระหว่างทางสำรอง": read ETIMEDOUT ที่ api.stripe.com (helper retrievePaymentIntent)
+  regression ชุดเต็มของหน้า checkout/cart/พร้อมเพย์ (99 ไฟล์) รันบน build ของ FS-28 ซึ่งรวม 27a + 27b — ดู FS-28-tests.txt
+
+lint: 0 error (warning ชุดเดียวกับ develop — เทียบ file+rule); typecheck: ผ่าน
+
+== แก้ตาม review #657 (2026-11-29, Node 24.12.0; DB medusa_pay27fix, Redis db 8, backend :9631 / storefront :8631 prod build, Stripe test mode) ==
+nit 1: `promptPayAmountChangedAction` รับ `notReady` → "notice" (ซ่อน QR ของ PI ที่ถูก cancel แต่ไม่ตรวจ PI/ไม่สร้าง session ใหม่);
+  session ใหม่มาขณะ notReady → ไม่เปิด QR อัตโนมัติ
+nit 2: แขนง notice แสดง ErrorMessage คู่กัน (renew ของ expire() ล้มแล้วข้อความไม่หาย)
+nit 3/4: นับ renewCount หลังเช็ก provider ของ session เดิม; เช็ก mounted ก่อน openQr ใน showQr
+RED (src/pay-27b-promptpay-guards.test.ts — render PromptPayPaymentButton ของจริง ก่อนแก้ src):
+     × QR แสดงอยู่แล้ว session หายขณะยังไม่พร้อม (notReady) → ซ่อน QR เดิม ไม่ตรวจ PI/ไม่สร้าง session ใหม่ 193ms
+     × renew แล้ว session ใหม่มาถึงขณะยังไม่พร้อม (notReady) → ไม่เปิด QR อัตโนมัติ 12ms
+     × renew ของ expire() ล้มแล้ว session หาย → notice เลือกวิธีใหม่ คู่กับข้อความ error (ไม่หาย) 4ms
+     × unmount ระหว่าง showQr ที่รอ syncAffiliateBefore → ไม่เรียก openQr (ไม่ confirm PI) — กฎข้อ 29g 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+AssertionError: expected "vi.fn()" to be called 1 times, but got 2 times
+TypeError: .toMatch() expects to receive a string, but got undefined
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+TypeError: Cannot read properties of undefined (reading 'catch')
+      Tests  4 failed (4)
+
+GREEN: storefront vitest ทั้งชุด 148 ไฟล์ / 2184 test ผ่าน; lint 0 error; typecheck ผ่าน
+e2e (prod build ของ branch นี้): pay-27-promptpay-amount-changed, fs-21-customer-limit, payments-promptpay-already-paid,
+  pay-15-promptpay-go-to-cart — 15 passed
+  regression ชุดเต็ม (98 ไฟล์) รันบน build ของ FS-28 ที่รวมการแก้นี้ — ดู FS-28-tests.txt

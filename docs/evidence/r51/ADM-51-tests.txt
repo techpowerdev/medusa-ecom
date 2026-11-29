@@ -1,0 +1,72 @@
+ADM-51 — spec 08 รอบ 51 ชุด B กฎ 55, AC-56 (icon sidebar ของ route เรา)
+icon เมนูหลัก (constant ใน test): @medusajs/dashboard 2.22.1 src/components/layout/main-layout/main-layout.tsx (useCoreRoutes) = ShoppingCart, Tag, Buildings, Users, ReceiptPercent, CurrencyDollar
+
+== RED (บน origin/develop 1af69cb6 + test ใหม่) — jest src/admin/__tests__/medusa-ui.unit.spec.ts -t 'AC-56|AC-2'
+    ✓ พบ route ที่ต้องตรวจ (1 ms)
+    ✓ affiliate มี icon ที่ import จาก @medusajs/icons
+    ✓ evouchers มี icon ที่ import จาก @medusajs/icons
+    ✓ group-buying มี icon ที่ import จาก @medusajs/icons
+    ✓ route ใน ICON_PENDING ยังไม่มี icon: (ใส่แล้วต้องลบออกจากรายการ)
+    ✕ evouchers = Gift, affiliate = Link, group-buying = UserGroup (2 ms)
+    ✓ icon ของ route เราไม่ซ้ำกันเอง
+    ✕ icon ของ route เราไม่ซ้ำ icon ของเมนูหลักของ dashboard (1 ms)
+    ✓ affiliate: icon (ReceiptPercent) ไม่มี fill สีคงที่นอก clipPath (27 ms)
+    ✕ evouchers: icon (GiftCards) ไม่มี fill สีคงที่นอก clipPath (1 ms)
+    ✓ group-buying: icon (Users) ไม่มี fill สีคงที่นอก clipPath
+    - Expected  - 3
+    + Received  + 3
+    -   "affiliate": "Link",
+    -   "evouchers": "Gift",
+    -   "group-buying": "UserGroup",
+    +   "affiliate": "ReceiptPercent",
+    +   "evouchers": "GiftCards",
+    +   "group-buying": "Users",
+    - Expected  -  1
+    + Received  + 10
+    - Array []
+    + Array [
+    +   Array [
+    +     "affiliate",
+    +     "ReceiptPercent",
+    +   ],
+    +   Array [
+    +     "group-buying",
+    +     "Users",
+    +   ],
+    + ]
+    Expected pattern: not /fill="#/
+Tests:       3 failed, 219 skipped, 46 passed, 268 total
+    (Received ของ GiftCards: <path fill="#F97316" …> นอก clipPath)
+
+== GREEN — test เดียวกันหลังเปลี่ยนเป็น Gift / Link / UserGroup
+    ✓ พบ route ที่ต้องตรวจ (1 ms)
+    ✓ affiliate มี icon ที่ import จาก @medusajs/icons
+    ✓ evouchers มี icon ที่ import จาก @medusajs/icons
+    ✓ group-buying มี icon ที่ import จาก @medusajs/icons
+    ✓ route ใน ICON_PENDING ยังไม่มี icon: (ใส่แล้วต้องลบออกจากรายการ) (1 ms)
+    ✓ evouchers = Gift, affiliate = Link, group-buying = UserGroup
+    ✓ icon ของ route เราไม่ซ้ำกันเอง
+    ✓ icon ของ route เราไม่ซ้ำ icon ของเมนูหลักของ dashboard
+    ✓ affiliate: icon (Link) ไม่มี fill สีคงที่นอก clipPath (25 ms)
+    ✓ evouchers: icon (Gift) ไม่มี fill สีคงที่นอก clipPath
+    ✓ group-buying: icon (UserGroup) ไม่มี fill สีคงที่นอก clipPath
+    ✓ route affiliate อยู่ในชุดที่ตรวจ icon ของ AC-2
+Tests:       219 skipped, 49 passed, 268 total
+
+== backend test:unit ทั้งชุด
+Test Suites: 139 passed, 139 total
+Tests:       2738 passed, 2738 total
+
+== pnpm lint && pnpm typecheck: exit 0
+== NODE_ENV=production pnpm --filter backend build: exit 0
+
+== e2e admin ที่อ้างเมนู sidebar (lng=th และ lng=en) — backend prod :9651 จาก .medusa/server
+  ✓  3 [chromium] › e2e/admin-i18n-common.spec.ts:63:7 › lng=th › AC-8: prompt ออกจากฟอร์มเป็นไทย (key ของ Medusa + ecom-common) และเมนู Settings ของ Medusa เป็นไทย (5.7s)
+  ✓  4 [chromium] › e2e/admin-i18n-affiliate.spec.ts:93:7 › lng=th › AC-11: เมนู/แท็บ/heading/error ฟอร์มโปรแกรม/menuitem Approve เป็นค่า th ของ ecom-affiliate (6.7s)
+  ✓  5 [chromium] › e2e/admin-i18n-common.spec.ts:87:7 › lng=en › AC-8: prompt ออกจากฟอร์มเป็นอังกฤษเดิม (ค่า en) ไม่มีอักษรไทย (3.7s)
+  ✓  6 [chromium] › e2e/admin-i18n-affiliate.spec.ts:107:7 › lng=en › AC-11: element เดียวกันเป็นค่า en (ข้อความเดิม) ไม่มีอักษรไทย (8.4s)
+  ✓  1 [chromium] › e2e/admin-i18n-group-buy.spec.ts:176:7 › lng=th › AC-9: group buy + flash sale เป็นไทย (ค่า th ของ ecom-group-buy) (15.9s)
+  ✓  7 [chromium] › e2e/admin-i18n-group-buy.spec.ts:184:7 › lng=en › AC-9: group buy + flash sale เป็นอังกฤษเดิม ไม่มีอักษรไทย (9.1s)
+  ✓  2 [chromium] › e2e/admin-i18n-evoucher.spec.ts:102:7 › lng=th › AC-10: เมนู/breadcrumb/ตาราง e-voucher, หน้า pool และ widget variant/order เป็นค่า th (29.5s)
+  ✓  8 [chromium] › e2e/admin-i18n-evoucher.spec.ts:112:7 › lng=en › AC-10: element เดียวกันเป็นค่า en (ข้อความเดิม) ไม่มีอักษรไทย (26.2s)
+  8 passed (1.0m)

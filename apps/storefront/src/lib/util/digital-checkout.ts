@@ -1,6 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 
-import { refundedWithoutSession } from "./payment-session"
+import { refundedWithoutSession, sessionUnpaidUsable } from "./payment-session"
 import { selectedShippingOptionId } from "./shipping-options"
 
 // EV-7c (spec 02 กฎข้อ 24): cart ที่ทุก line requires_shipping=false (e-voucher) ข้ามขั้น delivery
@@ -55,8 +55,9 @@ type ReviewCart = CheckoutCart &
 export function paymentStepDone(cart: ReviewCart) {
   const giftCards = (cart as { gift_cards?: unknown[] }).gift_cards
   if ((giftCards?.length ?? 0) > 0 && cart.total === 0) return true
+  // PAY-28 (ADR-036): `requires_more` ของพร้อมเพย์ = guard แก้ cart บันทึก status ของ PI ที่รอ action (QR แสดงอยู่) แล้วยอดไม่เปลี่ยน — ยังใช้ได้
   return (cart.payment_collection?.payment_sessions ?? []).some(
-    (session) => session.status === "pending" || session.status === "authorized"
+    (session) => sessionUnpaidUsable(session) || session.status === "authorized"
   )
 }
 
@@ -64,8 +65,8 @@ export function paymentStepDone(cart: ReviewCart) {
  * CORE-45 (spec 01 กฎข้อ 103): step ใน URL ที่ใช้ไม่ได้ → คืน step ปลายทาง (= `checkoutStep(cart, options)`) ไม่งั้น `null`
  * - ไม่มี step / ไม่ใช่ address|delivery|payment|review แบบตรงตัว → ขั้นแรกที่ยังไม่เสร็จ
  * - address → ไม่ redirect เสมอ; delivery → redirect เมื่อยังไม่มีที่อยู่ หรือ cart digital-only (ไม่มีขั้น delivery)
- * - payment/review → กฎข้อ 99 (ขั้นก่อนหน้ายังไม่เสร็จ); review ที่ยังไม่มี payment session ที่ใช้ได้ → payment (กฎข้อ 127)
- *   ยกเว้น collection คืนเงินครบและไม่มี session → คงขั้น review (PAY-19, spec 06 กฎข้อ 21)
+ * - payment/review → กฎข้อ 99 (ขั้นก่อนหน้ายังไม่เสร็จ); review ที่ไม่มี payment session ที่ใช้ได้ไม่ redirect ฝั่ง server —
+ *   PAY-27 (spec 06 กฎข้อ 29i): `Review` ตัดสินกฎข้อ 127 เองด้วย `reviewNeedsPaymentStep`
  * ปลายทาง address/delivery(มีที่อยู่)/payment(พร้อมจ่าย) ไม่เข้าเงื่อนไขซ้ำ จึงไม่วน
  */
 export function checkoutRedirectStep(
@@ -80,13 +81,21 @@ export function checkoutRedirectStep(
     case "delivery":
       return first === "address" || isDigitalOnlyCart(cart) ? first : null
     case "payment":
-      return first === "payment" ? null : first
     case "review":
-      // PAY-19 (spec 06 กฎข้อ 21 — มาก่อนกฎข้อ 127 เฉพาะกรณีนี้): คืนเงินครบ + ไม่มี session → คงขั้น review ให้เห็น notice คืนเงิน
-      return first === "payment" && (paymentStepDone(cart) || refundedWithoutSession(cart)) ? null : first
+      return first === "payment" ? null : first
     default:
       return first
   }
+}
+
+/**
+ * PAY-27 (spec 06 กฎข้อ 29i, spec 01 กฎข้อ 127 แก้ 2026-11-29): ขั้น review ที่ขั้นก่อนหน้าเสร็จแล้วต้องไป `step=payment` ไหม (ฝั่ง client)
+ * — ไม่มี session ที่ใช้ได้ → ไป ยกเว้น คืนเงินครบไม่มี session (PAY-19 กฎข้อ 21e) และ `payment_sessions` ว่างหลังเคยเห็น session
+ * ระหว่างที่ขั้น review เปิด (Medusa ลบเพราะยอดเปลี่ยน → notice ของกฎข้อ 29e; session `canceled` ที่ยังอยู่ไม่นับ)
+ */
+export function reviewNeedsPaymentStep(cart: ReviewCart, seenSessionInReview: boolean) {
+  if (paymentStepDone(cart) || refundedWithoutSession(cart)) return false
+  return !(seenSessionInReview && !cart.payment_collection?.payment_sessions?.length)
 }
 
 /**

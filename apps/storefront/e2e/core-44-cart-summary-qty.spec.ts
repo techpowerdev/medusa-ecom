@@ -5,6 +5,7 @@ import { Page } from "@playwright/test"
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { isServerAction } from "./support/server-action"
+import { chooseOption, expectSelected } from "./support/select"
 import {
   STOREFRONT_COUNTRY as CC,
   Customer,
@@ -17,7 +18,7 @@ import {
 } from "./support/medusa"
 
 // CORE-44 (spec 01 กฎข้อ 102, AC-138): (a) ที่ ≥ 1024 คอลัมน์สรุปของ /cart ไม่ล้นเมื่อมีโค้ดส่วนลด (กว้าง 360 เท่าเดิม)
-// และ product-price ไม่ถูกคอลัมน์สรุปทับ; (b) product-select-button แสดงจำนวนจริงของ line (99) และแก้ลดได้
+// และราคาในแถวไม่ถูกคอลัมน์สรุปทับ (SFUI-24c กฎข้อ 159a: product-unit-price อยู่ตำแหน่งเดิมของราคารวม); (b) product-select-button แสดงจำนวนจริงของ line (99) และแก้ลดได้
 test.use({ evidenceTarget: { feature: "core", taskId: "CORE-44" } })
 
 const VIEWPORTS = [
@@ -36,14 +37,14 @@ const isUpdateToTwoBody = (body: string) => {
   }
 }
 
-/** ตำแหน่งของ cart-summary-column + ทุก product-price (จุดกลางไม่ถูกตัด/ทับ = elementFromPoint อยู่ใน product-price) */
+/** ตำแหน่งของ cart-summary-column + ทุก product-unit-price (จุดกลางไม่ถูกตัด/ทับ = elementFromPoint อยู่ใน product-unit-price) */
 async function measure(page: Page) {
   return page.evaluate(() => {
     const summary = document
       .querySelector('[data-testid="cart-summary-column"]')
       ?.getBoundingClientRect()
     const prices = Array.from(
-      document.querySelectorAll<HTMLElement>('[data-testid="product-price"]')
+      document.querySelectorAll<HTMLElement>('[data-testid="product-unit-price"]')
     ).map((el) => {
       const r = el.getBoundingClientRect()
       const hit = document.elementFromPoint(
@@ -126,29 +127,24 @@ test("AC-138: /cart ที่ 1024/1280 คอลัมน์สรุปไม�
       { variant: first, quantity: 99 },
     ])
     await step(
-      "product-select-button แสดง 99 และ selectOption(2) → cart ใน backend มีจำนวน 2",
+      "product-select-button แสดง 99 และเลือก 2 → cart ใน backend มีจำนวน 2",
       async () => {
         await page.setViewportSize(VIEWPORTS[0])
         await page.goto(`/${CC}/cart`)
         const select = page.getByTestId("product-select-button")
-        await expect(select).toHaveValue("99")
-        expect(await select.inputValue()).toBe("99")
-        // review #287: ก่อน hydrate เสร็จ selectOption เปลี่ยนแค่ DOM (onChange ยังไม่ผูก → ไม่มี action) — เลือกซ้ำจนกว่า
-        // server action ของ updateLineItem({ quantity: 2 }) ตอบจริง (เลือก 2 ซ้ำ = idempotent) แล้วจึงตรวจ Store API
-        await expect(async () => {
-          const updated = page.waitForResponse(
-            (res) => isServerAction(res.request(), isUpdateToTwoBody),
-            { timeout: 5_000 }
-          )
-          await select.selectOption("2")
-          expect((await updated).status(), "server action ของ updateLineItem").toBe(200)
-        }).toPass()
+        await expectSelected(select, "99")
+        expect(await select.getAttribute("data-value")).toBe("99")
+        // SFUI-17 (spec 09 กฎ 48): chooseOption เปิด trigger ซ้ำจน hydrate แล้วคลิก item ครั้งเดียว — ไม่ต้องเลือกซ้ำ
+        // รอ server action ของ updateLineItem({ quantity: 2 }) ตอบจริงแล้วจึงตรวจ Store API (ค่าบน trigger ตรวจหลัง refresh ด้านล่าง)
+        const updated = page.waitForResponse((res) => isServerAction(res.request(), isUpdateToTwoBody))
+        await chooseOption(select, "2", { waitValue: false })
+        expect((await updated).status(), "server action ของ updateLineItem").toBe(200)
         await expect
           .poll(() => lineQuantity(customer, cartId), {
             message: "จำนวนของ line ตาม Store API",
           })
           .toBe(2)
-        await expect(select).toHaveValue("2")
+        await expectSelected(select, "2")
       }
     )
   } finally {
@@ -164,14 +160,14 @@ test("AC-138: /cart ที่ 1024/1280 คอลัมน์สรุปไม�
     name: string
   ) {
     await step(
-      `${viewport.width} ${name}: หน้าไม่ล้น, cart-summary-column กว้าง 360 อยู่ในจอ และไม่ทับ product-price`,
+      `${viewport.width} ${name}: หน้าไม่ล้น, cart-summary-column กว้าง 360 อยู่ในจอ และไม่ทับ product-unit-price`,
       async () => {
         await page.setViewportSize(viewport)
         await page.goto(`/${CC}/cart`)
         await expect(page.getByTestId("product-row")).toHaveCount(lineCount)
-        await expect(
-          page.getByTestId("product-original-price").first()
-        ).toBeVisible()
+        // โค้ดส่วนลดไม่ลดราคาในแถว (กฎข้อ 159b) — ไม่มีราคาขีดฆ่า ไม่มียอดรวมต่อแถว
+        await expect(page.getByTestId("product-unit-price").first()).toBeVisible()
+        await expect(page.getByTestId("product-price")).toHaveCount(0)
         await expect(page.getByTestId("cart-summary-column")).toBeVisible()
         const m = await measure(page)
         expect(m.scrollWidth).toBeLessThanOrEqual(viewport.width)
@@ -181,7 +177,7 @@ test("AC-138: /cart ที่ 1024/1280 คอลัมน์สรุปไม�
         expect(m.prices.length).toBe(lineCount)
         for (const p of m.prices) {
           expect(p.right).toBeLessThanOrEqual(m.summary!.left)
-          expect(p.hitInside, "จุดกลางของ product-price ไม่ถูกตัด/ทับ").toBe(
+          expect(p.hitInside, "จุดกลางของ product-unit-price ไม่ถูกตัด/ทับ").toBe(
             true
           )
         }

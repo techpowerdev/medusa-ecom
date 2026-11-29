@@ -1,0 +1,56 @@
+# FS-27 (spec 03 กฎข้อ 32, AC-34) — ผลทดสอบในเครื่อง 2026-11-29 (node v24.12.0, DB_TEMP_NAME=medusa_test_fs27, ไม่มี Redis)
+
+## RED (develop 1af69cb6 + test ใหม่ ยังไม่มี promotion-active.ts)
+### integration: fs-27-promotion-ended.spec.ts — complete ได้ order ที่มีส่วนลด (discount_total 118) แทน 409
+FAIL integration-tests/http/fs-27-promotion-ended.spec.ts (38.5 s)
+    ✕ (a) flash (อัตโนมัติ) ที่ campaign หมดเวลาหลังใส่ตะกร้า → 409 PROMOTION_ENDED ไม่มี order/reservation/usage (4718 ms)
+    ✕ (b) โค้ด (is_automatic: false) ที่ campaign หมดเวลาหลังใส่ → 409 PROMOTION_ENDED (3393 ms)
+    ✕ (b) promotion ถูกตั้ง status เป็น inactive หลังใส่ → 409 PROMOTION_ENDED (3218 ms)
+    ✓ (c) campaign ยังไม่หมด → ได้ order ที่มีส่วนลดตามเดิม และจอง flash ตามเดิม (1926 ms)
+    ✕ (d) หลัง 409 คำนวณ promotion ใหม่ด้วยโค้ดเดิม → adjustment ที่หมดหายไป ยอดเต็ม และ complete ได้ order ราคาเต็ม (2605 ms)
+  ●  › (a) flash (อัตโนมัติ) ที่ campaign หมดเวลาหลังใส่ตะกร้า → 409 PROMOTION_ENDED ไม่มี order/reservation/usage
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -   5
+    + Received  + 535
+
+      Object {
+    -   "code": "PROMOTION_ENDED",
+    -   "message": StringMatching /\S/,
+    -   "ok": false,
+    -   "status": 409,
+    -   "type": "conflict",
+    +   "ok": true,
+    +   "order": Object {
+    +     "created_at": "2026-11-29T07:05:39.271Z",
+    +     "credit_line_subtotal": 0,
+    ...
+Tests:       4 failed, 1 passed, 5 total
+### unit: promotion-active.unit.spec.ts — Cannot find module '../promotion-active' (ยังไม่มี implementation)
+
+## GREEN
+### integration (รันทีละไฟล์)
+    ✓ (a) flash (อัตโนมัติ) ที่ campaign หมดเวลาหลังใส่ตะกร้า → 409 PROMOTION_ENDED ไม่มี order/reservation/usage (2766 ms)
+    ✓ (b) โค้ด (is_automatic: false) ที่ campaign หมดเวลาหลังใส่ → 409 PROMOTION_ENDED (2279 ms)
+    ✓ (b) promotion ถูกตั้ง status เป็น inactive หลังใส่ → 409 PROMOTION_ENDED (1687 ms)
+    ✓ (c) campaign ยังไม่หมด → ได้ order ที่มีส่วนลดตามเดิม และจอง flash ตามเดิม (1706 ms)
+    ✓ (d) หลัง 409 คำนวณ promotion ใหม่ด้วยโค้ดเดิม → adjustment ที่หมดหายไป ยอดเต็ม และ complete ได้ order ราคาเต็ม (2168 ms)
+Tests:       5 passed, 5 total
+- flash-sale-limits.spec.ts: Tests: 11 passed, 11 total
+- flash-sale-release.spec.ts: Tests: 11 passed, 11 total
+- complete-after-payment-log.spec.ts: Tests: 5 passed, 5 total
+- promotion-exclusivity.spec.ts: Tests: 20 passed, 20 total  (รอบแรกล้มที่ beforeAll timeout 120s ตอน migrate ขณะเครื่องโหลด unit พร้อมกัน — รันซ้ำเดี่ยวผ่าน)
+- group-buy-join.spec.ts: Tests: 40 passed, 40 total
+
+### unit (backend test:unit ชุดเต็ม)
+PASS src/workflows/hooks/__tests__/promotion-active.unit.spec.ts (16.505 s)
+PASS src/workflows/hooks/__tests__/complete-cart-validate-timing.unit.spec.ts (45.362 s)
+PASS src/api/__tests__/error-handler.unit.spec.ts (52.718 s)
+Test Suites: 140 passed, 140 total
+Tests:       2737 passed, 2737 total
+
+### build / lint / typecheck
+- pnpm --filter backend build: Backend build completed successfully; Frontend build completed successfully
+- pnpm lint: 0 errors (warning เดิมของ storefront)
+- pnpm typecheck: ผ่าน

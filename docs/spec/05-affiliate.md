@@ -666,6 +666,49 @@ Status: done (☑ AF-27 #528 — ปิดรอบ 42 2026-11-24) · ไม่�
 |----|------|------|------|----|---------|------|
 | AF-27 | ☑ #528 — ลบโหมด grouped ของ `summarizeCommissionEntries` (กฎ 51) | `src/modules/affiliate/service.ts`, สอง route ข้างบน, test | ~−20 LOC | AC-60 | PR เอกสารปิดรอบ 41 | — |
 
+## Follow-up รอบ 51 (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ก่อน release)
+Status: done (ปิดรอบ 51 2026-11-30 — AF-28 #650) · accepted (owner 2026-11-29) · ต่อจากกฎ 51, AC-60 · ไม่มีคำถาม
+Goal (owner's words): ลิงก์แนะนำในหน้า Profile ของ portal (`/th/affiliate/profile`) เป็น `https://localhost:8000/r/<code>` เมื่อไม่ได้ตั้ง `NEXT_PUBLIC_BASE_URL` และตัวแปรนี้ไม่อยู่ในเอกสาร prod —
+แก้เอกสาร + กันลืมตั้ง + ลิงก์ Profile ให้เหมือนปุ่มแชร์ของการ์ดสินค้าใน portal (ซึ่งได้ URL ถูก)
+Out of scope: `share_url` ของ backend (กฎ 50 คงเดิม); แก้ `getSiteOrigin`/canonical (ข้อมูลเดิม); บังคับ `NEXT_PUBLIC_DEFAULT_REGION` (เอกสารเท่านั้น)
+
+### What Medusa already gives us (รอบ 51)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| URL ของหน้าร้านใน browser | ไม่ใช่ของ Medusa — `ShareLinkButton` ของเรา (`new URL(url, window.location.origin)`) ที่การ์ด Products ใช้กับ `share_url` แบบ relative | ใช้ตามเดิม (กฎ 52a) |
+| country ของลิงก์ | route `/[countryCode]/r/[code]` + รูป path ของ `share_url` (กฎ 50) | ใช้ตามเดิม |
+| ค่าที่ฝังตอน build | `NEXT_PUBLIC_*` ของ Next.js (ฝังใน bundle ตอน `next build`) — Dockerfile รับเป็น build arg | **ขยาย** — ขั้นตรวจใน Dockerfile (กฎ 52c) |
+
+### Business rules (รอบ 51)
+52. (AF-28) (a) Profile (`app/[countryCode]/(main)/affiliate/profile/page.tsx`): ลิงก์เริ่มต้น = path `` `/${countryCode}/r/${code}` `` (รูปเดียวกับ `share_url` ของกฎ 50 ไม่มี `to`);
+        ตั้ง `NEXT_PUBLIC_BASE_URL` → ต่อหน้า path ด้วยค่านั้น (ตัด `/` ท้าย); ไม่ตั้ง → แปลงเป็น absolute ใน browser ด้วย `window.location.origin` (แบบ `ShareLinkButton`) — ข้อความ `affiliate-default-link` = ค่าที่คัดลอกเสมอ; เลิกใช้ `getBaseURL()` ในหน้านี้;
+    (b) `lib/util/env.ts` fallback `https://localhost:8000` → `http://localhost:8000` (ตรงกับ `.env.example` — dev ไม่มี TLS);
+    (c) กันลืมตั้งใน prod: `apps/storefront/Dockerfile` ขั้น build ล้ม (exit ≠ 0 พร้อมข้อความที่มีชื่อ `NEXT_PUBLIC_BASE_URL`) เมื่อค่าว่างหรือไม่ขึ้นต้นด้วย `http://`/`https://` — ตรวจก่อน `pnpm --filter @dtc/storefront build`; ตัวอย่าง `docker build` ใน comment บรรทัดต้นไฟล์ (~`:3`) เพิ่ม `--build-arg NEXT_PUBLIC_BASE_URL=https://…` ให้รันผ่านได้ (review #644 nit 3);
+        `docker-compose.prod.yml` เปลี่ยน build arg เป็น `${NEXT_PUBLIC_BASE_URL:-}` (เลิก default `http://localhost:8000` → ไม่ตั้ง = build ล้มตามข้อนี้) — **ไม่ใช้** `${VAR:?}` เพราะ compose ล้มทั้งไฟล์แม้ไม่เปิด profile `storefront`
+        (job `docker-worker-mode` ของ CI ใช้ไฟล์นี้); `pnpm --filter storefront build` ในเครื่อง/CI ไม่ถูกบังคับ (ไม่แตะ `next.config.js`/`check-env-variables.js`);
+    (d) `docs/ops/production.md` เพิ่มหัวข้อ "Storefront build args": ตาราง `NEXT_PUBLIC_*` ทุกตัวของ Dockerfile (ค่า prod + ผลถ้าผิด — `NEXT_PUBLIC_BASE_URL` = โดเมนจริงของหน้าร้านแบบ `https://` ใช้กับลิงก์แนะนำ/metadata;
+        `NEXT_PUBLIC_DEFAULT_REGION` = `th`; ฝังตอน build → เปลี่ยนค่าต้อง build image ใหม่) และ Go-live checklist ข้อ 17 "build image storefront ด้วย `NEXT_PUBLIC_BASE_URL` = โดเมนจริง แล้วเปิด `/th/affiliate/profile`
+        ของ affiliate ทดสอบ ลิงก์ขึ้นต้นด้วยโดเมนนั้น"; R51-close แก้ ROADMAP "ข้อ 1–16" → "ข้อ 1–17"
+
+### Acceptance criteria (รอบ 51)
+- ☑ AC-61 (AF-28 #650, กฎ 52) e2e (`e2e/af-28-profile-link.spec.ts` ใหม่ หรือต่อ `affiliate-portal-pages.spec.ts`; CI ไม่ตั้ง `NEXT_PUBLIC_BASE_URL`): ข้อความ `affiliate-default-link` = `` `${new URL(page.url()).origin}/th/r/${code}` ``
+  (**ล้มบน develop** — `https://localhost:8000/r/<code>`); คลิก `affiliate-default-link-copy` → ค่าที่คัดลอกเท่าข้อความ; e2e ที่อ้าง `affiliate-default-link` เดิมผ่าน (แก้ค่าที่คาดตามกฎ);
+  static `e2e/af-28-base-url.unit.spec.ts`: `Dockerfile` มีขั้นตรวจ `NEXT_PUBLIC_BASE_URL` **ก่อน** บรรทัด build, `docker-compose.prod.yml` ไม่มี `localhost` ในค่าของตัวแปรนี้,
+  `production.md` มีหัวข้อ "Storefront build args" ที่มี `NEXT_PUBLIC_BASE_URL` และ Go-live ข้อ 17, `env.ts` fallback ขึ้นต้น `http://` (**ล้มบน develop**);
+  PR แนบผล `docker build -f apps/storefront/Dockerfile .` ไม่ส่ง arg → exit ≠ 0 และข้อความมีชื่อตัวแปร; `src/__tests__/ops-runbook.unit.spec.ts` (backend — อ่าน `production.md`) ผ่าน
+
+### Test plan (รอบ 51)
+| ระดับ | AC |
+|---|---|
+| static (Playwright unit) + e2e (prod build) + qa | AC-61 |
+
+qa: portal ที่ 1280/390 — ลิงก์แนะนำขึ้นต้นด้วย origin ของหน้า มี `/th/r/`; คัดลอกแล้วเปิดได้ · evidence `docs/evidence/r51/AF-28/` · `docs/ops/**` นับเป็นโค้ด backend → CI รันครบ
+
+### Tasks (รอบ 51)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| AF-28 | ☑ #650 — ลิงก์ Profile แบบเดียวกับ `share_url` + fallback `http` + Dockerfile ล้มเมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL` + เอกสาร prod/go-live ข้อ 17 (กฎ 52) | `app/[countryCode]/(main)/affiliate/profile/page.tsx` (+ client component แสดงลิงก์ถ้าจำเป็น), `src/lib/util/env.ts`, `apps/storefront/Dockerfile`, `docker-compose.prod.yml`, `docs/ops/production.md`, e2e/static ใน AC-61 | ~30 LOC + ~100 LOC test + เอกสาร | AC-61 | PR เอกสารชุด B | ✓ | `production.md` (ไม่มี task อื่นในรอบ 51) |
+
 ## Open questions (รอบ 32 — 2026-11-17)
 - ~~**Q21**~~ ✅ **owner ตอบ ก 2026-11-17** → `hold_days` และ `attribution_window_days` ≤ 36500 รวมใน GB-17 (spec 04 กฎข้อ 40 (ข), AC-60 (c)); คำถามเดิม:
   (planner รอบ 32 พบระหว่างตรวจ GB-17 — spec 04 กฎข้อ 40; ตรวจ develop `a9fec926`) `hold_days` ที่ผ่าน validator (`apps/backend/src/api/admin/affiliate/validators.ts:31` `.int().min(0)`) แต่ใหญ่เกินประมาณ 99,979,000 วัน ((8.64e15 − เวลาปัจจุบัน ~1.79e12 ms) ÷ 86,400,000)
