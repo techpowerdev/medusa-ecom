@@ -251,10 +251,10 @@ jobs:
       # ใช้ image เดียวกับขั้นก่อน (build cache) แต่ compose project/port แยก (ops8test, 9108)
       - run: tools/ops/smoke-redis-outage.sh
 
-  # OPS-42 (spec 07 กฎข้อ 23, ADR-037): e2e แบ่ง 4 shard — แต่ละ shard มี Postgres/Redis/backend/storefront/stripe listen ของตัวเอง
+  # OPS-42 (spec 07 กฎข้อ 23, ADR-037; Q-R51-CI-1): e2e แบ่ง 6 shard — แต่ละ shard มี Postgres/Redis/backend/storefront/stripe listen ของตัวเอง
   # และ build เอง (publishable key จาก seed ฝังตอน build storefront) ผลรวมตัดสินที่ job `storefront-e2e` ด้านล่าง
   storefront-e2e-shard:
-    name: storefront-e2e (shard ${{ matrix.shard }}/4)
+    name: storefront-e2e (shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     # OPS-14: รันขนานกับ backend tests — job นี้ build/migrate/seed backend เองบน DB ของตัวเอง ไม่ใช้ artifact
     # หรือสถานะจาก backend-tests; ถูกข้ามเมื่อ code=false (PR เอกสารล้วน) หรือ lint-typecheck ล้ม
@@ -264,8 +264,8 @@ jobs:
       # ไม่ cancel shard อื่นเมื่อ shard หนึ่งล้ม — เห็น failure ครบในรอบเดียว
       fail-fast: false
       matrix:
-        # เปลี่ยนจำนวน shard ต้องแก้ตัวหารใน --shard และ name ด้วย (ci-workflow.unit.spec.ts ตรวจ)
-        shard: [1, 2, 3, 4]
+        # เปลี่ยนจำนวน shard ต้องแก้ตัวหารใน --shard, name, --expect และ -ne ของ job รวมด้วย (ci-workflow.unit.spec.ts ตรวจ)
+        shard: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: postgres:16
@@ -384,7 +384,7 @@ jobs:
           echo "NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$(pnpm --filter backend --silent print-publishable-key)" >> "$GITHUB_ENV"
       - run: pnpm --filter storefront build && (pnpm --filter storefront start &) && npx wait-on http://localhost:8000
       # project "unit" (กฎ evidence) ไม่ต้องใช้ server — แยกไปเปิดใน CI ตาม backlog (มี *-tests.txt เดิมผิด convention)
-      - run: pnpm --filter storefront test:e2e --project=chromium --shard=${{ matrix.shard }}/4
+      - run: pnpm --filter storefront test:e2e --project=chromium --shard=${{ matrix.shard }}/6
       # AC-10 (PAY-7, ADR-023) ตัดสินที่ job รวม (OPS-42 กฎข้อ 23d): shard ที่ไม่มี test Stripe อาจไม่เห็น event ในช่วงของตัวเอง
       # ส่งต่อเฉพาะบรรทัด forward/response ของ event — ห้ามอัปโหลด log ทั้งไฟล์ (บรรทัด Ready มี signing secret)
       # ไม่พบบรรทัด (grep exit 1) = ไฟล์ว่าง ไม่ใช่ error; ไม่มี log / อ่านไม่ได้ (exit ≥ 2) = ล้ม (OPS-28)
@@ -446,7 +446,7 @@ jobs:
         with:
           fetch-depth: 0
       # OPS-43 (spec 07 กฎข้อ 24d–f): สรุป test flaky/ล้มจริงลง job summary ก่อนขั้นตัดสินผล (รันแม้ shard ล้ม)
-      # exit 1 เมื่อ JSON ไม่ครบ 4 ไฟล์/อ่านไม่ได้ หรือ test flaky อยู่ในไฟล์ e2e ที่ PR เพิ่ม/แก้ (push ไป main = รายการว่าง)
+      # exit 1 เมื่อ JSON ไม่ครบ 6 ไฟล์ (= จำนวน shard)/อ่านไม่ได้ หรือ test flaky อยู่ในไฟล์ e2e ที่ PR เพิ่ม/แก้ (push ไป main = รายการว่าง)
       - uses: actions/download-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -464,7 +464,7 @@ jobs:
           if [ "$EVENT_NAME" = "pull_request" ]; then
             changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" -- apps/storefront/e2e)
           fi
-          node tools/ci/e2e-flaky-summary.mjs --expect 4 --changed "$changed" --summary "$GITHUB_STEP_SUMMARY" e2e-results/*/results.json
+          node tools/ci/e2e-flaky-summary.mjs --expect 6 --changed "$changed" --summary "$GITHUB_STEP_SUMMARY" e2e-results/*/results.json
       - env:
           RESULT: ${{ needs.storefront-e2e-shard.result }}
         run: |
@@ -482,8 +482,8 @@ jobs:
         if: env.HAS_STRIPE_SECRET == 'true'
         run: |
           n=$(find stripe-webhooks -name 'shard-*.log' | wc -l)
-          if [ "$n" -ne 4 ]; then
-            echo "::error::ได้ไฟล์ webhook จาก shard $n ไฟล์ ไม่ใช่ 4 (OPS-42)"
+          if [ "$n" -ne 6 ]; then
+            echo "::error::ได้ไฟล์ webhook จาก shard $n ไฟล์ ไม่ใช่ 6 (OPS-42)"
             exit 1
           fi
           cat stripe-webhooks/shard-*.log > "$RUNNER_TEMP/stripe-webhooks.log"

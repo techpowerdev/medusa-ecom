@@ -97,3 +97,16 @@ $ ... --changed apps/storefront/e2e/ops-43-sample.spec.ts ...   # exit 1 (+ บ�
 - ไล่หา: grep -rn "E2E_PROMPTPAY_REFUND_EMAIL" apps/storefront/e2e → pay-19 ไฟล์เดียว; spec คืนเงินจริงอื่น (payments-refund, fs-24, fs-28, pay-9 ฯลฯ) ใช้ลูกค้าอีเมลสุ่มที่ test สร้าง
   → Stripe test mode ไม่ส่งอีเมลให้อีเมลที่ไม่ใช่ของบัญชี และ retry สร้าง cart/PI ใหม่ใน DB ของ shard (ไม่ "ผ่านเท็จ") — ไม่ตั้งเพิ่ม
 - spec พร้อมเพย์ที่มีคำ refund อื่น (pay-11, pay-15, payments-promptpay-fallback-cap, payments-order-pay, sfui-19) ใช้ route mock ไม่คืนเงินจริง
+
+## Q-R51-CI-1 (owner 2026-11-30): เพิ่มเป็น 6 shard
+static ci-workflow.unit.spec.ts: แก้ test ก่อน (matrix [1..6], name ".../N", -ne ของขั้นรวมไฟล์ webhook = จำนวน matrix) → red บน ci.yml 4 shard:
+  ✕ (a) storefront-e2e-shard: matrix shard [1..6], fail-fast false, --shard=${{ matrix.shard }}/N และ name .../N (N = จำนวน shard)
+  Tests:       1 failed, 46 passed, 47 total
+แก้ ci.yml (matrix 1..6, name/--shard ตัวหาร 6, --expect 6, -ne 6) → green:
+  Tests:       47 passed, 47 total
+(e2e-flaky-summary.mjs ไม่ hardcode จำนวน — รับจาก --expect ของ workflow ซึ่ง static test ตรวจว่า = จำนวน matrix)
+
+--list ในเครื่อง (ไม่ต้องมี server):
+$ playwright test --list --project=chromium              → Total: 650 tests in 212 files
+$ playwright test --list --project=chromium --shard=i/6   → 110/27, 104/36, 108/45, 108/26, 113/31, 107/47 (test/ไฟล์)
+union ของ 6 shard (sort) = รายการทั้งหมด 650 บรรทัด ตรงกันทุกบรรทัด (diff ว่าง), ซ้ำ 0; ไฟล์รวม 27+36+45+26+31+47 = 212

@@ -446,7 +446,7 @@ describe("OPS-30 docker-worker-mode ตรวจ access log ของ server", (
   })
 })
 
-// OPS-42 (spec 07 กฎข้อ 23, AC-56; ADR-037 ข้อ 1–2): e2e ของ storefront แบ่ง 4 shard (stack ของตัวเองต่อ runner)
+// OPS-42 (spec 07 กฎข้อ 23, AC-56; ADR-037 ข้อ 1–2): e2e ของ storefront แบ่ง 6 shard (stack ของตัวเองต่อ runner)
 // `storefront-e2e` (id เดิม = ชื่อ check ของด่าน merge) เป็นตัวรวมผลแบบ backend-tests และตัดสิน webhook Stripe (spec 06 AC-10)
 describe("OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม", () => {
   type FullJob = Job & {
@@ -470,11 +470,13 @@ describe("OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม", () =
     return !!name && /secrets\.STRIPE_TEST_API_KEY/.test(aggJob?.env?.[name] ?? "")
   }
 
-  it("(a) storefront-e2e-shard: matrix shard [1,2,3,4], fail-fast false, --shard=${{ matrix.shard }}/N (N = จำนวน shard)", () => {
+  it("(a) storefront-e2e-shard: matrix shard [1..6], fail-fast false, --shard=${{ matrix.shard }}/N และ name .../N (N = จำนวน shard)", () => {
     expect(shardJob).toBeDefined()
     expect(shardJob?.strategy?.["fail-fast"]).toBe(false)
     const shards = shardJob?.strategy?.matrix?.shard ?? []
-    expect(shards).toEqual([1, 2, 3, 4])
+    // Q-R51-CI-1 (owner 2026-11-30): 4 → 6 shard
+    expect(shards).toEqual([1, 2, 3, 4, 5, 6])
+    expect(shardJob?.name).toBe(`storefront-e2e (shard \${{ matrix.shard }}/${shards.length})`)
     const test = shardSteps.find((s) => /pnpm --filter storefront test:e2e\b/.test(s.run ?? ""))
     expect(test?.run).toMatch(/--project=chromium/)
     const n = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/.exec(test?.run ?? "")?.[1]
@@ -551,6 +553,9 @@ describe("OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม", () =
     for (const i of [whsec, sk, check]) expect({ i, ok: ifStripeSecret(aggSteps[i]) }).toEqual({ i, ok: true })
     const download = aggSteps.find((s) => /^actions\/download-artifact@/.test(s.uses ?? "") && /e2e-stripe-webhooks-/.test(s.with?.pattern ?? ""))
     expect(ifStripeSecret(download)).toBe(true)
+    // ขั้นรวมไฟล์ webhook ต้องนับครบเท่าจำนวน shard
+    const combine = aggSteps.find((s) => /shard-\*\.log/.test(s.run ?? "") && /wc -l/.test(s.run ?? ""))
+    expect(Number(/-ne (\d+)/.exec(combine?.run ?? "")?.[1])).toBe(shardJob?.strategy?.matrix?.shard?.length)
     // job shard ไม่ตัดสิน webhook เอง (shard ที่ไม่มี test Stripe อาจไม่เห็น event ในช่วงของตัวเอง)
     expect(shardSteps.filter((s) => /check-stripe-webhooks\.sh/.test(s.run ?? ""))).toEqual([])
   })

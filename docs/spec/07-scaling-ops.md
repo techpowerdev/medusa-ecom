@@ -723,9 +723,9 @@ none
 
 ### Business rules (รอบ 51 CI)
 23. (กฎข้อ 23 รอบ 51 — คนละชุดกับเช็กลิสต์ bump; OPS-42 — ADR-037 ข้อ 1–2) `.github/workflows/ci.yml`:
-    (a) job ใหม่ `storefront-e2e-shard` (ชื่อแสดง `storefront-e2e (shard <i>/4)`) = job `storefront-e2e` เดิมทั้งก้อน (services Postgres/Redis, env, install, `stripe listen`, migrate + seed,
-        build + start backend, build + start storefront) บน runner แยกต่อ shard: `strategy.fail-fast: false`, `matrix.shard: [1, 2, 3, 4]`;
-        คำสั่ง `pnpm --filter storefront test:e2e --project=chromium --shard=${{ matrix.shard }}/4`; `needs: [lint-typecheck, changes]` และ `if` (`code == 'true'`) เดิม;
+    (a) job ใหม่ `storefront-e2e-shard` (ชื่อแสดง `storefront-e2e (shard <i>/6)` — เดิม 4; owner ตัดสิน Q-R51-CI-1 (2026-11-30): 6 shard) = job `storefront-e2e` เดิมทั้งก้อน (services Postgres/Redis, env, install, `stripe listen`, migrate + seed,
+        build + start backend, build + start storefront) บน runner แยกต่อ shard: `strategy.fail-fast: false`, `matrix.shard: [1, 2, 3, 4, 5, 6]`;
+        คำสั่ง `pnpm --filter storefront test:e2e --project=chromium --shard=${{ matrix.shard }}/6`; `needs: [lint-typecheck, changes]` และ `if` (`code == 'true'`) เดิม;
         `workers: 1` ต่อ shard และ `fullyParallel: false` คงเดิม; build ทุก shard (ไม่ส่ง artifact — `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` จาก seed ถูกฝังตอน build storefront)
     (b) job `storefront-e2e` (id เดิม **ไม่มี** `name:` — ชื่อ check ที่ด่าน merge/branch protection อ้าง) เป็นตัวรวมผล: `needs: [storefront-e2e-shard, changes]`,
         `if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}`, ไม่มี services/matrix, มี `actions/checkout` ตั้งแต่ OPS-42 (ใช้ `tools/ci/*.sh` ของข้อ d);
@@ -755,7 +755,7 @@ none
     (b) `use.trace: "retain-on-failure"` (เดิม `"on"`); `screenshot: "on"` และ fixture `step` (screenshot ทุก step ใน HTML report — CORE-5) คงเดิม; spec ที่ตั้ง `trace: "off"` เอง (`pay-19`) คงเดิม
     (c) reporter เพิ่ม `json` เฉพาะ CI ที่ `outputFile` อยู่นอก `test-results/` และ `playwright-report/`; shard อัปโหลดเป็น artifact `e2e-results-${{ matrix.shard }}` (14 วัน, `if: always()`)
     (d) job รวม — step `if: ${{ !cancelled() }}` **ก่อน**ขั้นตัดสินผลของข้อ 23b: `actions/checkout` (`fetch-depth: 0`) + download `e2e-results-*` แล้ว
-        `node tools/ci/e2e-flaky-summary.mjs --expect 4 --changed <ไฟล์> <json…>` (node stdlib — ไม่ต้อง `pnpm install`) เขียน markdown ต่อท้าย `$GITHUB_STEP_SUMMARY`:
+        `node tools/ci/e2e-flaky-summary.mjs --expect 6 --changed <ไฟล์> <json…>` (= จำนวน shard) (node stdlib — ไม่ต้อง `pnpm install`) เขียน markdown ต่อท้าย `$GITHUB_STEP_SUMMARY`:
         ตาราง flaky (status `flaky` = ล้มรอบแรก ผ่านเมื่อ retry) `<file>:<line> — <title>` และรายการที่ล้มจริง (`unexpected`); flaky แต่ละตัวพิมพ์
         `::warning file=apps/storefront/e2e/<file>,line=<line>::` (เห็นใน PR); ไม่มี flaky → ข้อความ "ไม่มี test flaky"
     (e) script exit 1 (→ job รวมล้ม): จำนวนไฟล์ JSON ≠ `--expect`; JSON อ่าน/parse ไม่ได้ (ไม่ผ่านเงียบ); หรือ test flaky อยู่ในไฟล์ที่ PR เพิ่ม/แก้ (`--changed` = ไฟล์จาก
@@ -773,13 +773,13 @@ none
 
 ### Acceptance criteria (รอบ 51 CI)
 - AC-56 (OPS-42, กฎข้อ 23) ☑ (static red 14 → green: describe OPS-42 ใหม่ 7 จาก 9 (อีก 2 ข้อกันถอยหลัง — ไม่มี upload `stripe-listen.log`, `check-stripe-events.sh` ผ่าน — ผ่านทั้งก่อนและหลัง) + OPS-14/16/27/28/`prod-guards` ที่ย้ายไป `storefront-e2e-shard` 7 — ล้มเพราะไม่มี job shard; (b) รันเนื้อขั้นตัดสินจริง success → 0, failure/cancelled/skipped/ว่าง → 1; (e) grep ไม่พบ assertion ที่นับ alert แบบไม่กรองผู้รับ; (f) mutation 4 แบบล้มทุกกรณี — `docs/evidence/ops/OPS-42-tests.txt`) static `apps/backend/src/__tests__/ci-workflow.unit.spec.ts` describe ใหม่ "OPS-42" (อ่าน `ci.yml` ด้วย `yaml` เดิม) — **ล้มบน develop** (ไม่มี job shard):
-  (a) `storefront-e2e-shard`: `strategy["fail-fast"] === false`, `matrix.shard` = `[1, 2, 3, 4]`, step รัน test มี `--project=chromium` และ `--shard=${{ matrix.shard }}/N` โดย N = จำนวนสมาชิก matrix;
+  (a) `storefront-e2e-shard`: `strategy["fail-fast"] === false`, `matrix.shard` = `[1, 2, 3, 4, 5, 6]` (Q-R51-CI-1; เดิม `[1, 2, 3, 4]`), `name` = `storefront-e2e (shard ${{ matrix.shard }}/N)`, step รัน test มี `--project=chromium` และ `--shard=${{ matrix.shard }}/N` โดย N = จำนวนสมาชิก matrix;
       มี services `postgres`, `redis`; `needs` มี `changes`, `lint-typecheck` และไม่มี `backend*`; `if` มี `needs.changes.outputs.code == 'true'`;
   (b) `storefront-e2e`: ไม่มี key `name`, `strategy`, `services`; `needs` มี `storefront-e2e-shard` และ `changes`; `if` match `/!cancelled\(\).*needs\.changes\.outputs\.code == 'true'/`;
       มี step ที่อ่าน `needs.storefront-e2e-shard.result` และ `exit 1` เมื่อไม่ใช่ `success` โดย step นั้นไม่มี `if`/`continue-on-error`/`|| true` (`expectUnconditional`);
   (c) ทุก `actions/upload-artifact` ของ job shard: `with.name` มี `${{ matrix.shard }}` และ `retention-days` = 14; ไม่มี artifact ชื่อ `e2e-evidence` เดี่ยวใน `ci.yml`;
   (d) ไม่มี `upload-artifact` ใดที่ `path` มี `stripe-listen.log`; step กรองบรรทัด webhook ของ job shard และ step upload `e2e-stripe-webhooks-${{ matrix.shard }}` มี `if` ที่มี `env.STRIPE_API_KEY != ''`;
-      job รวมมี `actions/checkout` และเรียก `tools/ci/assert-absent.sh` กับ `whsec_` และ `sk_test_` ใน step ก่อน step ที่เรียก `tools/ci/check-stripe-webhooks.sh` (ทั้งสอง step มีเงื่อนไข secret Stripe);
+      job รวมนับไฟล์ webhook ครบ N (= จำนวน matrix) และมี `actions/checkout` และเรียก `tools/ci/assert-absent.sh` กับ `whsec_` และ `sk_test_` ใน step ก่อน step ที่เรียก `tools/ci/check-stripe-webhooks.sh` (ทั้งสอง step มีเงื่อนไข secret Stripe);
       `tools/ci/check-stripe-events.sh` (ใน `lint-typecheck`) ยังผ่าน;
   (e) describe เดิม OPS-14/16/27/28 และ `prod-guards.unit.spec.ts` (`prodJobs` มี `storefront-e2e-shard`) ผ่านหลังเปลี่ยน id; PR แนบคำสั่ง grep + ผลใน `apps/storefront/e2e/**/*.ts`
       ว่าไม่มี assertion ที่นับ notification/alert ของ `OPS_ALERT_EMAIL` หรือ `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` แบบไม่กรองผู้รับ;
@@ -798,8 +798,8 @@ none
   CI มี reporter `json` ที่ `outputFile` ไม่อยู่ใต้ `test-results/` หรือ `playwright-report/`; static: ไม่มีไฟล์ใน `apps/storefront/e2e/` ที่ตั้ง `retries:` > 1 หรือ `trace: "on"`;
   `docs/evidence/README.md` ไม่มีข้อความ "ทุก test เก็บ trace" และมี `retain-on-failure`; `e2e/pay-19-promptpay-refunded-reload.spec.ts` มี `test.describe.configure({ retries: 0 })` ระดับไฟล์
   (และ spec อื่นที่ PR ระบุตามกฎข้อ 24a);
-  static `ci-workflow.unit.spec.ts` describe "OPS-43": job รวมมี `actions/download-artifact` ที่ `pattern: e2e-results-*`; step ที่รัน `node tools/ci/e2e-flaky-summary.mjs` มี `--expect 4`
-  (= จำนวน matrix), `--changed`, `$GITHUB_STEP_SUMMARY` และ `if: ${{ !cancelled() }}` และอยู่ก่อนขั้นตัดสินผลของ AC-56b; job shard อัปโหลด `e2e-results-${{ matrix.shard }}` ด้วย `if: always()`;
+  static `ci-workflow.unit.spec.ts` describe "OPS-43": job รวมมี `actions/download-artifact` ที่ `pattern: e2e-results-*`; step ที่รัน `node tools/ci/e2e-flaky-summary.mjs` มี `--expect 6`
+  (= จำนวน matrix; เดิม 4), `--changed`, `$GITHUB_STEP_SUMMARY` และ `if: ${{ !cancelled() }}` และอยู่ก่อนขั้นตัดสินผลของ AC-56b; job shard อัปโหลด `e2e-results-${{ matrix.shard }}` ด้วย `if: always()`;
   `lint-typecheck` รัน `node --test tools/ci/e2e-flaky-summary.test.mjs`
 - AC-59 (OPS-43, กฎข้อ 24d–f) ☑ (red 8 → green; fixture จาก Playwright 1.64.1 จริง (path ของเครื่องแทนด้วย path ของ runner); รันในเครื่องด้วย `CI=1` ได้ flaky 1 + trace เฉพาะ attempt ที่ล้ม — `docs/evidence/ops/OPS-43-tests.txt`; ลิงก์ job summary ใน PR) `node --test tools/ci/e2e-flaky-summary.test.mjs` — fixture JSON ใน `tools/ci/fixtures/e2e-flaky-summary/` ได้จากการรัน Playwright 1.64.1 จริง
   กับ spec ตัวอย่างชั่วคราว (comment ใน test ระบุคำสั่งที่ใช้สร้าง):
@@ -812,8 +812,8 @@ none
   ในเครื่อง: spec ชั่วคราว (ไม่ commit) ที่ล้มเมื่อ `test.info().retry === 0` รันด้วย `CI=1` → JSON → script แสดงเป็น flaky (แนบ output ใน PR); CI ของ PR: ลิงก์ job summary ของ `storefront-e2e`
 
 ### Non-functional (รอบ 51 CI)
-- job ต่อ PR 9 → 13 (shard 4 + ตัวรวม) — repo public ใช้ runner ฟรี; concurrency ของบัญชีมีเพดาน (Free 20 job) → PR/train พร้อมกัน ≥ 2 ตัวอาจรอคิว (รายงานใน PR ถ้าพบ)
-- Stripe test rate limit เป็นต่อบัญชี: test ใน shard รันทีละตัว (≤ 4 test พร้อมกันต่อ PR) — ไม่เพิ่ม retry ของ SDK; ถ้าโดน rate limit เห็นเป็น test ล้มตามปกติ
+- job ต่อ PR 9 → 15 (shard 6 + ตัวรวม — Q-R51-CI-1; เดิม 13 เมื่อ 4 shard) — repo public ใช้ runner ฟรี; concurrency ของบัญชีมีเพดาน (Free 20 job) → PR/train พร้อมกัน ≥ 2 ตัวอาจรอคิว (รายงานใน PR ถ้าพบ)
+- Stripe test rate limit เป็นต่อบัญชี: test ใน shard รันทีละตัว (≤ 6 test พร้อมกันต่อ PR) — ไม่เพิ่ม retry ของ SDK; ถ้าโดน rate limit เห็นเป็น test ล้มตามปกติ
 - artifact: trace เฉพาะ test ที่ล้ม → ขนาดลดมาก (เคยรวม 512 GB); screenshot ทุก step ยังอยู่; visual baseline `e2e/support/sfui-baseline.json` ใช้ใน project `unit` (`lint-typecheck`) ไม่เกี่ยวกับ shard
 
 ### Test plan (รอบ 51 CI)
@@ -836,7 +836,7 @@ none
 (`actions/download-artifact@v4` เป็น action ทางการรุ่นเดียวกับ `upload-artifact@v4`) · ข้อความ CLAUDE.md ข้อ 6 / หัวข้อ merge และ `.claude/agents/qa.md`: session หลักแก้หลัง OPS-43 merge (ADR-037 Consequences)
 
 ### Open questions (รอบ 51 CI)
-- **Q-R51-CI-1** (ไม่ block — ถามเมื่อ AC-57c ไม่ผ่าน; คาดว่าไม่ต้องถาม เพราะประมาณได้ ~15 นาทีจาก run 46289811059) 4 shard ได้ median > 20 นาที (OPS-42 merge ไปแล้ว): (ก) **[แนะนำ]** เพิ่มเป็น 6 shard ใน PR ถัดไป (แก้ matrix + ตัวหาร; job ต่อ PR 15 — คิว runner แน่นขึ้น);
+- **Q-R51-CI-1** [**ตอบแล้ว: ก — owner 2026-11-30** เพิ่มเป็น 6 shard (ทำใน PR ของ OPS-43 #665)] (ไม่ block — ถามเมื่อ AC-57c ไม่ผ่าน; คาดว่าไม่ต้องถาม เพราะประมาณได้ ~15 นาทีจาก run 46289811059) 4 shard ได้ median > 20 นาที (OPS-42 merge ไปแล้ว): (ก) **[แนะนำ]** เพิ่มเป็น 6 shard ใน PR ถัดไป (แก้ matrix + ตัวหาร; job ต่อ PR 15 — คิว runner แน่นขึ้น);
   (ข) คง 4 แล้วไล่ไฟล์ test ที่ช้าที่สุดจาก JSON report ก่อน
 
 ## Open questions (รอบ 35)
