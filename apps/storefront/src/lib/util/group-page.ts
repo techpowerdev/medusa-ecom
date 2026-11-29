@@ -2,7 +2,7 @@
 import { HttpTypes } from "@medusajs/types"
 
 import { convertToLocale } from "./money"
-import { MAX_LINE_ITEM_QUANTITY, clampLineItemQuantity } from "./pending-add-to-cart"
+import { MAX_LINE_ITEM_QUANTITY, PDP_QUANTITY_OPTIONS, clampLineItemQuantity } from "./pending-add-to-cart"
 
 type TargetType = "orders" | "units" | "people"
 
@@ -110,6 +110,16 @@ export const removeFromSelection = (list: GroupSelectionItem[], variantId: strin
 
 /** จำนวนชิ้นรวมทุก variant (`max_units_per_person` นับรวม — Q20ค) */
 export const selectionUnits = (list: GroupSelectionItem[]) => list.reduce((sum, i) => sum + i.quantity, 0)
+
+/**
+ * SFUI-25a (spec 09 กฎ 90): ตัวเลือก `group-quantity` = 1..min(ค่าสูงสุดของ PDP_QUANTITY_OPTIONS, max_units_per_person − ที่เลือกแล้ว)
+ * ไม่มี limit → ตัวเลือกของ PDP เดิม; เหลือ 0 → [] (ช่องจำนวน + ปุ่มเพิ่ม disabled)
+ */
+export function groupQuantityOptions(maxUnitsPerPerson: number | null, units: number): number[] {
+  if (!maxUnitsPerPerson) return PDP_QUANTITY_OPTIONS
+  const remaining = Math.max(0, maxUnitsPerPerson - units)
+  return PDP_QUANTITY_OPTIONS.filter((q) => q <= remaining)
+}
 
 /** GB-12 (กฎข้อ 32b): ชื่อสินค้า + variant และราคาต่อชิ้นใน region (ก่อนส่วนลดกลุ่ม) ของแถวในรายการ — จาก product ที่หน้าโหลดแล้ว */
 export function selectionVariantInfo(product: HttpTypes.StoreProduct, variantId: string) {

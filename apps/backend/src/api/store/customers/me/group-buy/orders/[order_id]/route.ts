@@ -27,6 +27,25 @@ const FIELDS = [
   "order.items.quantity",
   "order.items.unit_price",
   "order.items.total",
+  // SFUI-24d (spec 01 กฎข้อ 162c): field ที่ price-breakdown ของ storefront ใช้ (CartTotals + แถวกฎข้อ 159)
+  "order.items.compare_at_unit_price",
+  "order.items.is_tax_inclusive",
+  "order.items.tax_total",
+  "order.items.tax_lines.rate",
+  "order.items.adjustments.code",
+  "order.items.adjustments.promotion_id",
+  "order.items.adjustments.amount",
+  "order.items.adjustments.is_tax_inclusive",
+  "order.shipping_methods.name",
+  "order.shipping_methods.amount",
+  "order.shipping_methods.is_tax_inclusive",
+  "order.shipping_methods.total",
+  "order.shipping_methods.tax_total",
+  "order.shipping_methods.tax_lines.rate",
+  "order.shipping_methods.adjustments.code",
+  "order.shipping_methods.adjustments.amount",
+  "order.promotions.code",
+  "order.promotions.is_automatic",
   "order.payment_collections.id",
   "order.payment_collections.amount",
   "order.payment_collections.status",
@@ -53,6 +72,8 @@ type Collection = {
   status: string
   payment_sessions?: (Session | null)[]
 }
+type TaxLine = { rate: unknown }
+type Adjustment = { code: string | null; promotion_id?: string | null; amount: unknown; is_tax_inclusive?: boolean }
 type Item = {
   id: string
   title: string
@@ -60,8 +81,26 @@ type Item = {
   thumbnail: string | null
   quantity: unknown
   unit_price: unknown
+  compare_at_unit_price: unknown
+  is_tax_inclusive: boolean
   total: unknown
+  tax_total: unknown
+  tax_lines?: (TaxLine | null)[]
+  adjustments?: (Adjustment | null)[]
 }
+type ShippingMethod = {
+  name: string
+  amount: unknown
+  is_tax_inclusive: boolean
+  total: unknown
+  tax_total: unknown
+  tax_lines?: (TaxLine | null)[]
+  adjustments?: (Adjustment | null)[]
+}
+type Promotion = { code: string | null; is_automatic: boolean }
+
+const present = <T>(rows: (T | null)[] | undefined): T[] => (rows ?? []).filter((r): r is T => !!r)
+const rates = (lines: (TaxLine | null)[] | undefined) => present(lines).map((l) => ({ rate: l.rate }))
 type Row = {
   id: string
   status: string
@@ -70,6 +109,8 @@ type Row = {
   order?:
     | (Record<string, unknown> & {
         items?: (Item | null)[]
+        shipping_methods?: (ShippingMethod | null)[]
+        promotions?: (Promotion | null)[]
         payment_collections?: (Collection | null)[]
       })
     | null
@@ -124,8 +165,28 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
           thumbnail: i.thumbnail,
           quantity: i.quantity,
           unit_price: i.unit_price,
+          compare_at_unit_price: i.compare_at_unit_price,
+          is_tax_inclusive: i.is_tax_inclusive,
           total: i.total,
+          tax_total: i.tax_total,
+          tax_lines: rates(i.tax_lines),
+          adjustments: present(i.adjustments).map((a) => ({
+            code: a.code,
+            promotion_id: a.promotion_id,
+            amount: a.amount,
+            is_tax_inclusive: a.is_tax_inclusive,
+          })),
         })),
+      shipping_methods: present(order.shipping_methods).map((m) => ({
+        name: m.name,
+        amount: m.amount,
+        is_tax_inclusive: m.is_tax_inclusive,
+        total: m.total,
+        tax_total: m.tax_total,
+        tax_lines: rates(m.tax_lines),
+        adjustments: present(m.adjustments).map((a) => ({ code: a.code, amount: a.amount })),
+      })),
+      promotions: present(order.promotions).map((p) => ({ code: p.code, is_automatic: p.is_automatic })),
       payment_collections: collections.map((c) => ({
         id: c.id,
         amount: c.amount,

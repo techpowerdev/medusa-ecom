@@ -30,7 +30,7 @@ const run = (handler: (...args: any[]) => unknown, error: unknown): Sent => {
 const medusa = medusaErrorHandler()
 
 describe("businessErrorHandler", () => {
-  it("covers our 409 codes (spec 03 PROMOTION_NOT_COMBINABLE, FLASH_*; spec 02 void + reserved + resend lock; spec 04 GB_*; spec 06 PAY-6 + PAY-9; spec 05 AF-15)", () => {
+  it("covers our 409 codes (spec 03 PROMOTION_NOT_COMBINABLE, FLASH_*, PROMOTION_ENDED; spec 02 void + reserved + resend lock; spec 04 GB_*; spec 06 PAY-6 + PAY-9; spec 05 AF-15)", () => {
     expect([...BUSINESS_CONFLICT_CODES].sort()).toEqual(
       [
         "EVOUCHER_CODE_NOT_AVAILABLE",
@@ -41,6 +41,7 @@ describe("businessErrorHandler", () => {
         "PAYMENT_ALREADY_COMPLETED",
         "PAYMENT_COLLECTION_RESET",
         "PROMOTION_NOT_COMBINABLE",
+        "PROMOTION_ENDED", // FS-27 (spec 03 กฎข้อ 32)
         "GB_ALREADY_IN_OTHER_GROUP",
         "GB_GROUP_FULL",
         "GB_MAX_TOTAL_ORDERS_REACHED",

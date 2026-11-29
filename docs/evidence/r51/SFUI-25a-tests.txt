@@ -1,0 +1,63 @@
+SFUI-25a — ผลทดสอบ (spec 09 กฎ 88–91, AC-78–81) — 2026-11-29 บน branch feat/SFUI-25a-ui-fixes (ฐาน origin/develop 1af69cb6 — ไม่ stack บน SFUI-24d/25b เพราะไฟล์ไม่ทับกัน)
+สภาพแวดล้อม: backend NODE_ENV=production build (.medusa/server) :9641 (build ของ SFUI-24d — ต่างจาก develop เฉพาะ field ของ GB-8), storefront next build/start ของ branch นี้ :8641, Postgres container medusa-ecom-postgres-1 DB medusa_sfui24d, Redis db 5, Stripe test
+
+== RED (ก่อนเขียนโค้ด) ==
+vitest src/lib/util/group-page.test.ts (groupQuantityOptions ยังไม่มี):
+     × limit null → 1..10 3ms
+     × limit 2 เลือกแล้ว 0 → [1, 2] 0ms
+     × limit 2 เลือกแล้ว 1 → [1] 0ms
+     × limit 2 เลือกแล้ว 2 → [] 0ms
+     × limit 2 เลือกเกินแล้ว 3 → [] 0ms
+     × limit 15 → 1..10 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  6 failed | 21 passed (27)
+e2e sfui-25a-manual-findings.spec.ts บน storefront build ที่ไม่มีการแก้ของ task นี้ (build ของ SFUI-24d):
+  1) [chromium] › e2e/sfui-25a-manual-findings.spec.ts:33:5 › AC-78: /th/account กล่องมีคำถาม? ชิดซ้ายแนวเนื้อหาที่ 390/375; 1280 คงแถวเดิม 
+    Error: 390: account-help ↔ เนื้อหา
+    Expected: <= 1
+    Received:    74.015625
+  2) [chromium] › e2e/sfui-25a-manual-findings.spec.ts:57:5 › AC-79: Enter ใน search drawer → /th/search?q= และ drawer ปิด; คำว่าง → ไม่ไปไหน 
+    Error: expect(page).toHaveURL(expected) failed
+    Expected pattern: /\/th\/search\?q=%E0%B9%80%E0%B8%AA%E0%B8%B7%E0%B9%89%E0%B8%AD$/
+    Received string:  "http://localhost:8641/th/store"
+  3) [chromium] › e2e/sfui-25a-manual-findings.spec.ts:78:5 › AC-80: /th/g/<token> ของแคมเปญ max_units_per_person=2 → ตัวเลือกจำนวน 2 ตัว และเพิ่มครบ 2 ชิ้นแล้วปุ่มเพิ่ม disabled 
+    Error: expect(locator).toHaveCount(expected) failed
+    Expected: 2
+    Received: 10
+  4) [chromium] › e2e/sfui-25a-manual-findings.spec.ts:106:5 › AC-81: portal affiliate ที่ 390/375 ปุ่มออกจากระบบตรงขอบชื่อ และเมนู 5 รายการบรรทัดเดียว; 1280 หัวแถวเดียว 
+    Error: 390: ข้อความออกจากระบบ ↔ ชื่อ
+    Expected: <= 1
+    Received:    16
+  4 failed
+
+== GREEN: vitest (ทั้งชุด storefront) ==
+ Test Files  142 passed (142)
+      Tests  2118 passed (2118)
+
+== GREEN: playwright --project=unit (test:e2e:unit) ==
+  276 passed (2.5s)
+
+== GREEN: e2e ใหม่ sfui-25a-manual-findings.spec.ts (prod build) ==
+  4 passed (18.5s)
+
+== e2e ทุก spec ที่อ้าง /account, search drawer, /g, portal affiliate (30 spec, chromium, 2 workers) ==
+  6 failed
+    [chromium] › e2e/core-50-nav-narrow.spec.ts:171:7 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 1280×800: ชื่อร้านกึ่งกลาง nav-account-link แสดง ตำแหน่ง/ขนาดเท่า develop 
+    [chromium] › e2e/group-buy-join.spec.ts:185:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › รายการรวมเกิน max_units_per_person → group-units-limit และไม่มี cart ใหม่ 
+    [chromium] › e2e/sfui-12c-feature-forms.spec.ts:239:7 › group buy join › AC-34 (12c, กฎ 31a): option ของ select ใน group join เท่าเดิม — quantity/address ไม่มี option ว่าง, วิธีจัดส่งมีตัวเดียว 
+    [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn 
+    [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn 
+    [chromium] › e2e/sfui-3b-sheet.spec.ts:138:7 › viewport 390×844 › AC-10: mobile-actions-modal เป็น Sheet ชื่อไทย, Escape ปิดแล้ว focus กลับ mobile-actions-button; แถบ mobile-actions ยัง opacity 1 
+  108 passed (8.3m)
+- group-buy-join :185 และ sfui-12c :239 ล็อกพฤติกรรมเดิม (dropdown 1..10 แม้มี max_units_per_person) — ปรับตามกฎ 90:
+  group-buy-join: เพิ่ม L 1 ชิ้นจาก dropdown แล้วพิมพ์ 2 ในช่องตัวเลขต่อแถวเพื่อเกินสิทธิ์ (กฎ 90: ช่องต่อแถวยังพิมพ์เกินได้ ข้อความเดิมเตือน); sfui-12c: ตัวเลือก = groupQuantityOptions(5, 0)
+รันซ้ำ (--workers=1) core-50, group-buy-join, sfui-12c, sfui-19 :144, sfui-3b (ทั้งไฟล์ยกเว้น sfui-19):
+  1 failed
+    [chromium] › e2e/core-50-nav-narrow.spec.ts:171:7 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 1280×800: ชื่อร้านกึ่งกลาง nav-account-link แสดง ตำแหน่ง/ขนาดเท่า develop 
+  21 passed (3.0m)
+core-50 :171 (1280 — ความกว้าง nav-menu-button ต่างจาก DESKTOP_BASELINE 1.27px) ล้มเหมือนกันบน storefront build ของ SFUI-25b (ไม่แตะ nav/search) → ค่าฐานผูกกับ font rendering ของ CI ไม่ใช่ผลของ PR นี้:
+    Received:    1.265625
+  1 failed
+
+== lint / typecheck / build ==
+pnpm lint: 0 errors · pnpm typecheck: ผ่าน · pnpm --filter storefront build: สำเร็จ

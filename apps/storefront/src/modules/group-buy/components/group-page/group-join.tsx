@@ -9,13 +9,13 @@ import { addressLines } from "@lib/util/address-lines"
 import { loginPathForReturn } from "@lib/util/login-return"
 import {
   addToSelection,
+  groupQuantityOptions,
   removeFromSelection,
   selectionUnits,
   setSelectionQuantity,
   type GroupSelectionItem,
 } from "@lib/util/group-page"
 import { convertToLocale } from "@lib/util/money"
-import { PDP_QUANTITY_OPTIONS } from "@lib/util/pending-add-to-cart"
 import { findVariantByOptions } from "@lib/util/product-variant-options"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -67,6 +67,10 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
   const variant = findVariantByOptions(product.variants, options)
   const units = selectionUnits(selection)
   const overLimit = !!maxUnitsPerPerson && units > maxUnitsPerPerson
+  // SFUI-25a (spec 09 กฎ 90): ตัวเลือกตามจำนวนที่ยังเลือกได้; ค่าที่เลือกเกินเพดานใหม่ → แสดง/เพิ่มเท่าเพดาน
+  const quantityOptions = groupQuantityOptions(maxUnitsPerPerson, units)
+  const noRoom = quantityOptions.length === 0
+  const shownQuantity = noRoom ? quantity : Math.min(quantity, quantityOptions[quantityOptions.length - 1])
   const variantTitle = (id: string) => product.variants?.find((v) => v.id === id)?.title ?? id
   const noShipping = !!prepared && prepared.shipping_options.length === 0
   const shippingLabel = (o: GroupCart["shipping_options"][number]) =>
@@ -158,12 +162,12 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
           <FieldLabel htmlFor={`${id}-quantity`} data-testid="group-quantity-label">
             จำนวน
           </FieldLabel>
-          <Select value={String(quantity)} onValueChange={(v) => setQuantity(Number(v))}>
-            <SelectTrigger id={`${id}-quantity`} data-testid="group-quantity" data-value={String(quantity)}>
-              <SelectValue>{quantity}</SelectValue>
+          <Select value={String(shownQuantity)} onValueChange={(v) => setQuantity(Number(v))} disabled={noRoom}>
+            <SelectTrigger id={`${id}-quantity`} data-testid="group-quantity" data-value={String(shownQuantity)}>
+              <SelectValue>{shownQuantity}</SelectValue>
             </SelectTrigger>
             <SelectContent data-testid="group-quantity-options">
-              {PDP_QUANTITY_OPTIONS.map((q) => (
+              {quantityOptions.map((q) => (
                 <SelectItem key={q} value={String(q)} data-testid="group-quantity-option" data-value={String(q)}>
                   {q}
                 </SelectItem>
@@ -173,8 +177,8 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
         </Field>
         <Button
           variant="outline"
-          disabled={!variant || busy}
-          onClick={() => variant && updateSelection(addToSelection(selection, variant.id, quantity))}
+          disabled={!variant || busy || noRoom}
+          onClick={() => variant && updateSelection(addToSelection(selection, variant.id, shownQuantity))}
           data-testid="group-add-variant"
         >
           เพิ่มในรายการ

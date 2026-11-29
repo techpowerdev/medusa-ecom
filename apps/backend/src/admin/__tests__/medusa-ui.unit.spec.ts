@@ -44,6 +44,50 @@ describe("route config icon (spec 08 AC-2)", () => {
   })
 })
 
+// spec 08 กฎ 55 / AC-56 (ADM-51): icon sidebar ของ route เราต้องไม่ซ้ำกันเอง ไม่ซ้ำเมนูหลัก และเป็นโทนเดียว (currentColor)
+// icon ของเมนูหลัก — อ่านจาก @medusajs/dashboard 2.22.1 src/components/layout/main-layout/main-layout.tsx
+// (useCoreRoutes: Orders, Products, Inventory, Customers, Promotions, Price Lists)
+const CORE_MENU_ICONS = ["ShoppingCart", "Tag", "Buildings", "Users", "ReceiptPercent", "CurrencyDollar"]
+const EXPECTED_ROUTE_ICONS: Record<string, string> = {
+  evouchers: "Gift",
+  affiliate: "Link",
+  "group-buying": "UserGroup",
+}
+const routeIcon = (src: string) =>
+  src.slice(src.indexOf("defineRouteConfig(")).match(/\bicon:\s*([A-Za-z0-9_]+)/)?.[1]
+
+describe("icon sidebar ของ route เรา (spec 08 AC-56, กฎ 55)", () => {
+  const icons = routePages.map((r) => [r.name, routeIcon(r.src)] as const)
+
+  it("evouchers = Gift, affiliate = Link, group-buying = UserGroup", () => {
+    const actual = Object.fromEntries(
+      icons.filter(([name]) => name in EXPECTED_ROUTE_ICONS)
+    )
+    expect(actual).toEqual(EXPECTED_ROUTE_ICONS)
+  })
+
+  it("icon ของ route เราไม่ซ้ำกันเอง", () => {
+    const names = icons.map(([, icon]) => icon)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  it("icon ของ route เราไม่ซ้ำ icon ของเมนูหลักของ dashboard", () => {
+    expect(icons.filter(([, icon]) => CORE_MENU_ICONS.includes(icon!))).toEqual([])
+  })
+
+  it.each(icons)("%s: icon (%s) ไม่มี fill สีคงที่นอก clipPath", (_name, icon) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const React = require("react")
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { renderToStaticMarkup } = require("react-dom/server")
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Icon = require("@medusajs/icons")[icon!]
+    expect(Icon).toBeDefined()
+    const markup: string = renderToStaticMarkup(React.createElement(Icon))
+    expect(markup.replace(/<clipPath[\s\S]*?<\/clipPath>/g, "")).not.toMatch(/fill="#/)
+  })
+})
+
 // ไฟล์ .ts/.tsx ทั้งหมดใน src/admin (ยกเว้น test) เป็น path สัมพัทธ์ เช่น "widgets/order-evouchers.tsx"
 const adminFiles: string[] = (readdirSync(ADMIN_DIR, { recursive: true }) as string[])
   .map((f) => f.split("\\").join("/"))

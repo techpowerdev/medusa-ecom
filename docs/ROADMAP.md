@@ -47,15 +47,15 @@
 | SFUI-24a | 01 | (B2) `CartTotals` ตัวเดียวทุกหน้า (รวม order details) ป้ายใหม่ บวกลงตัว ภาษีเฉพาะที่ต้องบวกเพิ่ม | PR เอกสารรอบ 51 | ✓ | ☑ #642 |
 | SFUI-24c | 01 | (B2) แถว = ราคาต่อชิ้น × จำนวน, ขีดฆ่าเฉพาะลดอัตโนมัติ/sale, รายการโค้ดเฉพาะของลูกค้า | SFUI-24a | ✓ | ☑ #643 |
 | SFUI-24b | 09 | (B3 + B4) กล่องทักทายที่อยู่ไม่เยื้อง + ตัวกรองไม่มี "Default option" | PR เอกสารรอบ 51 | ✓ | ☑ #641 |
-| FS-27 | 03 | (ชุด B #1 เงิน) complete ปฏิเสธ `PROMOTION_ENDED` เมื่อ promotion/campaign ไม่ active (Q-R51-4 = ก) | PR เอกสารชุด B | — | ☐ |
+| FS-27 | 03 | (ชุด B #1 เงิน) complete ปฏิเสธ `PROMOTION_ENDED` เมื่อ promotion/campaign ไม่ active (Q-R51-4 = ก) | PR เอกสารชุด B | — |☑ #647 |
 | FS-28 | 03 | (ชุด B #1) ข้อความไทย + ให้ Medusa คำนวณ cart ใหม่เมื่อ flash หมด (Q-R51-5 = ก) | FS-27, PAY-28, PAY-27 | ✓ | ☐ |
-| AF-28 | 05 | (ชุด B #2) ลิงก์ Profile แบบ `share_url`, Dockerfile ล้มเมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL`, production.md + go-live ข้อ 17 | PR เอกสารชุด B | ✓ | ☐ |
+| AF-28 | 05 | (ชุด B #2) ลิงก์ Profile แบบ `share_url`, Dockerfile ล้มเมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL`, production.md + go-live ข้อ 17 | PR เอกสารชุด B | ✓ |☑ #650 |
 | PAY-27 | 06 | (ชุด B #3) ยอดเปลี่ยนระหว่างแสดง QR → สร้าง QR พร้อมเพย์ใหม่อัตโนมัติ + ข้อความ (Q-R51-6 = ค); บัตร/อื่นๆ → notice + ลิงก์ | PAY-28 | ✓ | ☐ |
-| PAY-28 | 06 | (ชุด B เงิน, ADR-036) guard แก้ cart เมื่อ PI ชำระแล้ว → 409 ไม่ลบ session (กัน orphan ของ FS-28/PAY-27) | PR เอกสารชุด B | ✓ | ☐ |
-| SFUI-25a | 09 | (ชุด B #4, 11, 12, 14) กล่องมีคำถาม, Enter ค้นหา, จำนวน /g ตาม limit, หัว/เมนู portal ที่ 390 | PR เอกสารชุด B | ✓ | ☐ |
-| SFUI-25b | 09 | (ชุด B #5, 7) หัว order details ไม่ตัดคำ, ฟอร์มคืนสินค้า, แสดงคำขอคืน (Q-R51-7 = ก) | SFUI-24a | ✓ | ☐ |
-| SFUI-24d | 01 | (ชุด B #6, 8) หัวข้อโค้ดส่วนลด 14px + หน้าจ่าย order ซื้อกลุ่มใช้แถว/`CartTotals` | SFUI-24c (#643) | ✓ | ☐ |
-| ADM-51 | 08 | (ชุด B #9) icon sidebar `Gift`/`Link`/`UserGroup` — ไม่ซ้ำเมนู Medusa ไม่ใช่สีเต็ม | PR เอกสารชุด B | ✓ | ☐ |
+| PAY-28 | 06 | (ชุด B เงิน, ADR-036) guard แก้ cart เมื่อ PI ชำระแล้ว → 409 ไม่ลบ session (กัน orphan ของ FS-28/PAY-27) | PR เอกสารชุด B | ✓ |☑ #652 |
+| SFUI-25a | 09 | (ชุด B #4, 11, 12, 14) กล่องมีคำถาม, Enter ค้นหา, จำนวน /g ตาม limit, หัว/เมนู portal ที่ 390 | PR เอกสารชุด B | ✓ |☑ #651 |
+| SFUI-25b | 09 | (ชุด B #5, 7) หัว order details ไม่ตัดคำ, ฟอร์มคืนสินค้า, แสดงคำขอคืน (Q-R51-7 = ก) | SFUI-24a | ✓ |☑ #649 |
+| SFUI-24d | 01 | (ชุด B #6, 8) หัวข้อโค้ดส่วนลด 14px + หน้าจ่าย order ซื้อกลุ่มใช้แถว/`CartTotals` | SFUI-24c (#643) | ✓ |☑ #648 |
+| ADM-51 | 08 | (ชุด B #9) icon sidebar `Gift`/`Link`/`UserGroup` — ไม่ซ้ำเมนู Medusa ไม่ใช่สีเต็ม | PR เอกสารชุด B | ✓ |☑ #646 |
 | R51-close | 01, 03, 05, 06, 08, 09 | ปิดรอบ: ติ๊ก AC, ย้ายตารางรอบ 44–51 ไป history, go-live ข้อ 1–17, อัปเดต body #603 | ทุกตัวข้างบน | — | ☐ |
 
 - ลำดับ: PAY-26 ∥ 24a ∥ 24b → 24c (หลัง 24a) → ปิดรอบ · merge: PAY-26 → 24a → 24c → 24b · ทุก task ผ่าน qa (`docs/evidence/r51/<TASK>/`)

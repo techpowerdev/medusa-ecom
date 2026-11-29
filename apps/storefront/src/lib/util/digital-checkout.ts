@@ -55,8 +55,9 @@ type ReviewCart = CheckoutCart &
 export function paymentStepDone(cart: ReviewCart) {
   const giftCards = (cart as { gift_cards?: unknown[] }).gift_cards
   if ((giftCards?.length ?? 0) > 0 && cart.total === 0) return true
+  // PAY-28 (ADR-036): `requires_more` = guard แก้ cart บันทึก status ของ PI ที่รอ action (QR แสดงอยู่) แล้วยอดไม่เปลี่ยน — ยังใช้ได้
   return (cart.payment_collection?.payment_sessions ?? []).some(
-    (session) => session.status === "pending" || session.status === "authorized"
+    (session) => session.status === "pending" || session.status === "requires_more" || session.status === "authorized"
   )
 }
 

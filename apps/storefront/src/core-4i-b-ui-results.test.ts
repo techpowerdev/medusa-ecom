@@ -231,6 +231,8 @@ describe("หน้า /account/orders/:id/pay (OrderPay) อ่านผลข�
       total: 100,
       payment_status,
       items: [],
+      shipping_methods: [],
+      promotions: [],
       payment_collections: [
         {
           id: "pay_col_1",

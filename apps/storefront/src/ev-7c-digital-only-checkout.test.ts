@@ -258,6 +258,8 @@ describe("checkoutRedirectStep(step, cart, options) — step ที่ใช้�
     "มีที่อยู่ + Standard + session pending": withSession("มีที่อยู่ + Standard"),
     "มีที่อยู่ + Standard + session authorized": withSession("มีที่อยู่ + Standard", "authorized"),
     "มีที่อยู่ + Standard + session canceled": withSession("มีที่อยู่ + Standard", "canceled"),
+    // PAY-28 (ADR-036): guard แก้ cart บันทึก status ของ PI ที่ QR แสดงอยู่ (requires_action) → `requires_more` เมื่อยอดไม่เปลี่ยน
+    "มีที่อยู่ + Standard + session requires_more": withSession("มีที่อยู่ + Standard", "requires_more"),
     "digital-only มีที่อยู่ + session pending": withSession("digital-only มีที่อยู่"),
     "ไม่มีที่อยู่ + session pending": withSession("ไม่มีที่อยู่"),
   }
@@ -278,6 +280,7 @@ describe("checkoutRedirectStep(step, cart, options) — step ที่ใช้�
   it.each([
     ["มีที่อยู่ + Standard + session pending", filtered],
     ["มีที่อยู่ + Standard + session authorized", filtered],
+    ["มีที่อยู่ + Standard + session requires_more", filtered],
     ["digital-only มีที่อยู่ + session pending", []],
   ] as const)("review + %s → ไม่ redirect", (name, options) => {
     expect(checkoutRedirectStep("review", reviewFixtures[name], [...options])).toBeNull()

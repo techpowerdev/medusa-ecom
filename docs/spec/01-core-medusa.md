@@ -3287,9 +3287,9 @@ none (GB-8 route เพิ่ม field ของ `query.graph` เดิม — 
      (d) เอกลักษณ์กฎข้อ 158d ต้องจริงบน draft order — ไม่จริง (เช่น Query ไม่คำนวณ totals ของ draft) → หยุดรายงาน planner (ห้ามปรับสูตร)
 
 ### Acceptance criteria (รอบ 51 ชุด B)
-- AC-204 (SFUI-24d, กฎข้อ 161) unit render `DiscountCode` ที่มีโค้ด `SAVE50`: `discount-codes-heading` ไม่มี class `text-2xl`; e2e `/th/cart` (1280 + 375) ที่ใส่โค้ดของ test:
+- AC-204 (SFUI-24d, กฎข้อ 161) ☑ SFUI-24d — unit render `DiscountCode` ที่มีโค้ด `SAVE50`: `discount-codes-heading` ไม่มี class `text-2xl`; e2e `/th/cart` (1280 + 375) ที่ใส่โค้ดของ test:
   `getComputedStyle` ของ `discount-codes-heading` font-size `14px`, font-weight `600` (**ล้มบน develop** — ไม่มี testid / 24px); `sfui-baseline.json` และ e2e ที่อ้าง `discount-row` ผ่าน
-- AC-205 (SFUI-24d, กฎข้อ 162) integration ของ GB-8 (ไฟล์เดิมที่ทดสอบ `group-buy/orders/:order_id` — builder grep) — **ล้มบน develop**: response ของ order ที่แปลงแล้วมี field ของกฎข้อ 162c ครบ และ key ของ `order` เท่าชุดที่กำหนด (ไม่มี key อื่น);
+- AC-205 (SFUI-24d, กฎข้อ 162) ☑ SFUI-24d — integration ของ GB-8 (ไฟล์เดิมที่ทดสอบ `group-buy/orders/:order_id` — builder grep) — **ล้มบน develop**: response ของ order ที่แปลงแล้วมี field ของกฎข้อ 162c ครบ และ key ของ `order` เท่าชุดที่กำหนด (ไม่มี key อื่น);
   e2e (helper ของ spec 04 สร้างกลุ่มสำเร็จ → `/th/account/orders/<id>/pay`, 1280 + 375): `cart-totals` มี และ `cart-subtotal + cart-shipping − cart-discount + cart-taxes(0 ถ้าไม่มี) = cart-total` = `order.total` ของ GB-8 (±0.01);
   `cart-discount` count 0; ทุก `product-row` มี `product-unit-original-price` > `product-unit-price` และ Σ (ราคาต่อชิ้น × จำนวน) = `cart-subtotal` (±0.01); `order-pay-total` count 0; ที่ 375 `scrollWidth ≤ 375`
   (**ล้มบน develop** — ไม่มี `cart-totals`); e2e จ่ายเงินเดิมของหน้านี้ผ่าน
@@ -3309,7 +3309,7 @@ qa: `/th/cart` + checkout ที่มีโค้ด (หัวข้อเล�
 ### Tasks (รอบ 51 ชุด B)
 | ID | Task | ไฟล์ที่แตะ (เจ้าของ) | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| SFUI-24d | (#6 + #8) หัวข้อโค้ดส่วนลด 14px + หน้าจ่าย order ซื้อกลุ่มใช้แถวกฎข้อ 159 + `CartTotals` + field ของ GB-8 (กฎข้อ 161–162) | `modules/checkout/components/discount-code/index.tsx` (หัวข้อ), `modules/order/components/order-pay/index.tsx`, `lib/util/order-pay.ts` (type), `apps/backend/src/api/store/customers/me/group-buy/orders/[order_id]/route.ts` + integration, unit/e2e ใน AC-204/205 | ~70 LOC + ~220 LOC test | AC-204, AC-205 | **SFUI-24c** (#643 — แก้ `discount-code` + แถว; ต่อจาก SFUI-24a) | ✓ | `discount-code` 24c → 24d; `sfui-baseline.json` (ตัวหลัง sync) |
+| SFUI-24d | ☑ #648 — (#6 + #8) หัวข้อโค้ดส่วนลด 14px + หน้าจ่าย order ซื้อกลุ่มใช้แถวกฎข้อ 159 + `CartTotals` + field ของ GB-8 (กฎข้อ 161–162) | `modules/checkout/components/discount-code/index.tsx` (หัวข้อ), `modules/order/components/order-pay/index.tsx`, `lib/util/order-pay.ts` (type), `apps/backend/src/api/store/customers/me/group-buy/orders/[order_id]/route.ts` + integration, unit/e2e ใน AC-204/205 | ~70 LOC + ~220 LOC test | AC-204, AC-205 | **SFUI-24c** (#643 — แก้ `discount-code` + แถว; ต่อจาก SFUI-24a) | ✓ | `discount-code` 24c → 24d; `sfui-baseline.json` (ตัวหลัง sync) |
 
 R51-close ครอบชุด B ด้วย (ติ๊ก AC ของ spec 01/03/05/06/08/09) · ไม่มี dependency ใหม่ในชุด B
 

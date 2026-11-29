@@ -33,16 +33,23 @@ function ReturnItemFields({
   line,
   reasons,
   values,
+  onEdit,
 }: {
   line: ReturnableLine
   reasons: Props["reasons"]
   values: Record<string, string>
+  /** SFUI-25b (กฎ 93a): ลูกค้าเปลี่ยนค่า — ไม่นับ onValueChange ที่ค่าเท่าเดิม (form reset ของ React 19 ตั้งกลับเป็นค่าที่ส่งไป) */
+  onEdit: () => void
 }) {
   const id = useId()
   const quantityName = `quantity:${line.id}`
   const reasonName = `reason:${line.id}`
   const [quantity, setQuantity] = useState(values[quantityName] ?? "0")
   const [reason, setReason] = useState(values[reasonName] ?? "")
+  const change = (current: string, set: (v: string) => void) => (next: string) => {
+    if (next !== current) onEdit()
+    set(next)
+  }
 
   return (
     <>
@@ -51,7 +58,7 @@ function ReturnItemFields({
         <FieldLabel htmlFor={`${id}-quantity`} data-testid="return-item-quantity-label">
           จำนวนที่คืน
         </FieldLabel>
-        <Select name={quantityName} defaultValue={values[quantityName] ?? "0"} onValueChange={setQuantity}>
+        <Select name={quantityName} defaultValue={values[quantityName] ?? "0"} onValueChange={change(quantity, setQuantity)}>
           <SelectTrigger id={`${id}-quantity`} data-testid="return-item-quantity" data-value={quantity}>
             {/* ค่าเริ่ม "0" จึงไม่แสดง placeholder จริง — คงข้อความเดิมไว้ตามกฎ 41 */}
             <SelectValue placeholder="จำนวน">{quantity}</SelectValue>
@@ -70,7 +77,7 @@ function ReturnItemFields({
           <FieldLabel htmlFor={`${id}-reason`} data-testid="return-item-reason-label">
             เหตุผล
           </FieldLabel>
-          <Select name={reasonName} defaultValue={values[reasonName] ?? ""} onValueChange={setReason}>
+          <Select name={reasonName} defaultValue={values[reasonName] ?? ""} onValueChange={change(reason, setReason)}>
             <SelectTrigger id={`${id}-reason`} data-testid="return-item-reason" data-value={reason} className="w-full">
               <SelectValue placeholder="เลือกเหตุผล">{reasons.find((r) => r.id === reason)?.label}</SelectValue>
             </SelectTrigger>
@@ -95,6 +102,9 @@ const ReturnRequestForm = ({ orderId, displayId, lines, reasons }: Props) => {
   // CORE-20d (กฎข้อ 66e): ส่งล้มแล้วคงจำนวน/เหตุผลที่เลือก — React 19 reset ฟอร์มกลับเป็น defaultValue หลัง action และ <select>
   // ไม่อัปเดต defaultValue หลัง mount จึง remount ฟอร์มด้วย key จากค่าที่ action คืนมา (ค่าเดิมซ้ำ = reset กลับค่าเดิม)
   const values = state.values ?? {}
+  // SFUI-25b (กฎ 93a): error ผูกกับ object `state` ที่แสดง — แก้ช่องใดหลังได้ error → ซ่อน; ส่งใหม่ได้ state ใหม่ → แสดงอีก
+  const [editedState, setEditedState] = useState<ReturnRequestState | null>(null)
+  const showError = editedState !== state
 
   return (
     <div className="flex flex-col gap-y-6" data-testid="return-request-container">
@@ -124,7 +134,8 @@ const ReturnRequestForm = ({ orderId, displayId, lines, reasons }: Props) => {
         <form key={JSON.stringify(values)} action={formAction} className="flex flex-col gap-y-4">
           <input type="hidden" name="order_id" value={orderId} />
           <p className="text-sm leading-[1.4rem] text-muted-foreground" data-testid="return-request-hint">
-            เลือกจำนวนสินค้าที่ต้องการคืนและเหตุผล
+            {/* SFUI-25b (กฎ 93b, Q-R51-7 = ก): ไม่มี return reason → ไม่มีช่องเหตุผล จึงไม่พูดถึง */}
+            {reasons.length ? "เลือกจำนวนสินค้าที่ต้องการคืนและเหตุผล" : "เลือกจำนวนสินค้าที่ต้องการคืน"}
           </p>
           <ul className="flex flex-col gap-y-4">
             {lines.map((line) => (
@@ -142,12 +153,12 @@ const ReturnRequestForm = ({ orderId, displayId, lines, reasons }: Props) => {
                     <p className="text-sm leading-[1.4rem] text-muted-foreground">{line.variantTitle}</p>
                   )}
                 </div>
-                <ReturnItemFields line={line} reasons={reasons} values={values} />
+                <ReturnItemFields line={line} reasons={reasons} values={values} onEdit={() => setEditedState(state)} />
               </li>
             ))}
           </ul>
           {/* SFUI-21d (spec 09 กฎ 74 (a)): error ของฟอร์มขอคืน = Alert ผ่าน ErrorMessage */}
-          {state.contactStore ? (
+          {!showError ? null : state.contactStore ? (
             // CORE-71 (กฎข้อ 129): location ไม่มีของ — ลองใหม่ไม่ช่วย ให้ติดต่อร้าน (ลิงก์อยู่ใน AlertDescription)
             <ErrorMessage
               data-testid="return-contact-store"

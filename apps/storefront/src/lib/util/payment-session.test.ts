@@ -158,6 +158,12 @@ describe("promptPaySession", () => {
     expect(promptPaySession([{ id: "x", status: "canceled", provider_id: PP }, pending])).toBe(pending)
   })
 
+  it("PAY-28: session requires_more (QR แสดงอยู่ + guard แก้ cart ที่ยอดไม่เปลี่ยน) ยังเป็น session ที่ยังไม่ชำระ", () => {
+    const qrShown = { id: "q", status: "requires_more", provider_id: PP }
+    expect(promptPaySession([qrShown])).toBe(qrShown)
+    expect(promptPaySession([{ id: "b", status: "authorized", provider_id: PP }, qrShown])).toBe(qrShown)
+  })
+
   it("session authorized (guard authorize แล้วแต่ cart ยังไม่ complete) → ใช้ session นั้นเพื่อ complete cart ต่อ", () => {
     const authorized = { id: "b", status: "authorized", provider_id: PP }
     expect(promptPaySession([authorized])).toBe(authorized)

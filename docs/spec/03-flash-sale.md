@@ -543,7 +543,7 @@ none (check ใหม่ใน hook เดิม + code ใหม่ใน allow
     (c) การตัดสิน "อาจค้าง" และ "หายไปหลังคำนวณ" เป็น pure function ใน `lib/util/flash-sale.ts` (unit) ใช้ข้อมูลชุดเดียวกับ `cartFlashExceeded` — ไม่เพิ่ม request
 
 ### Acceptance criteria (รอบ 51)
-- AC-34 (FS-27, กฎข้อ 32) integration http ใหม่ `integration-tests/http/fs-27-promotion-ended.spec.ts` (ลูกค้า login เจ้าของ cart, manual payment):
+- ☑ AC-34 (FS-27, กฎข้อ 32) integration http ใหม่ `integration-tests/http/fs-27-promotion-ended.spec.ts` (ลูกค้า login เจ้าของ cart, manual payment):
   (a) Given cart มีสินค้า flash (adjustment อัตโนมัติ) พร้อมจ่าย When ตั้ง `ends_at` ของ campaign เป็นอดีต (Promotion module) แล้ว `POST /store/carts/:id/complete` Then 409 `code: "PROMOTION_ENDED"`
       (**ล้มบน develop** — ได้ order ที่มีส่วนลด), ไม่มี order, `FlashSaleReservation` ของ cart = 0 และ `units_sold`/`FlashSaleUsage` ไม่เปลี่ยน;
   (b) โค้ด (`is_automatic: false`) ที่ campaign หมดเวลาหลังใส่ → 409 เดียวกัน; promotion `status` เป็น `inactive` หลังใส่ → 409 เดียวกัน; (c) campaign ยังไม่หมด → ได้ order ตามเดิม (AC-2/AC-3 เดิมผ่าน);
@@ -573,7 +573,7 @@ TDD: AC-34 (a) ล้มบน develop ก่อน · qa: สร้าง flash
 ### Tasks (รอบ 51)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| FS-27 | (backend, เงิน) ด่าน `PROMOTION_ENDED` ตอน complete (กฎข้อ 32) | `src/workflows/hooks/promotion-active.ts` (ใหม่ + unit), `src/workflows/hooks/complete-cart-validate.ts` (เรียก check), `src/api/error-handler.ts` (allow-list), `integration-tests/http/fs-27-promotion-ended.spec.ts` (ใหม่) | ~40 LOC + ~200 LOC test | AC-34 | PR เอกสารชุด B (Q-R51-4 = ก ☑) | — | `complete-cart-validate.ts` (FS-27 เท่านั้นในรอบนี้) |
+| FS-27 | ☑ #647 — (backend, เงิน) ด่าน `PROMOTION_ENDED` ตอน complete (กฎข้อ 32) | `src/workflows/hooks/promotion-active.ts` (ใหม่ + unit), `src/workflows/hooks/complete-cart-validate.ts` (เรียก check), `src/api/error-handler.ts` (allow-list), `integration-tests/http/fs-27-promotion-ended.spec.ts` (ใหม่) | ~40 LOC + ~200 LOC test | AC-34 | PR เอกสารชุด B (Q-R51-4 = ก ☑) | — | `complete-cart-validate.ts` (FS-27 เท่านั้นในรอบนี้) |
 | FS-28 | (storefront) ข้อความ + ให้ Medusa คำนวณ cart ใหม่เมื่อ `PROMOTION_ENDED`/flash ค้าง (กฎข้อ 33) | `lib/util/{checkout-error,promptpay-finish,flash-sale}.ts` (+ test), `lib/data/flash-sales.ts` (`getCartFlashChecks` คืนรายการอาจค้าง), component ใหม่ `modules/cart/components/flash-ended-refresh`, ผู้ใช้ใน `modules/cart/templates/index.tsx` และ summary ของ checkout, `modules/checkout/components/payment-button/index.tsx` (แขนง manual ของกฎข้อ 33a เท่านั้น), e2e `fs-28-flash-ended.spec.ts` | ~100 LOC + ~300 LOC test | AC-35 | **FS-27** (code จริง), **PAY-28** (guard — e2e (d) และ 409 ของข้อ 33b), **PAY-27** (ไฟล์ร่วม — ตัวหลัง sync) (Q-R51-5 = ก ☑) | ✓ | `payment-button/index.tsx` + `checkout-error.ts` ร่วมกับ PAY-27/PAY-28 (spec 06) — merge PAY-28 → PAY-27 → FS-28 (ข้อความ 33a ต้องอยู่รอดเมื่อ PAY-27 แทนแขนง manual ด้วย notice 29e); `cart/templates/index.tsx` (24c แตะ `items.tsx` คนละไฟล์) |
 
 ลำดับ: FS-27 ∥ PAY-28 → PAY-27 → FS-28 (FS-28 sync ไฟล์ร่วมหลัง PAY-27) · ตารางรวม: ROADMAP รอบ 51

@@ -1,7 +1,12 @@
 import path from "path"
 import { medusaIntegrationTestRunner, TestEventUtils } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/utils"
-import { convertDraftOrderWorkflow, createCartWorkflow, markPaymentCollectionAsPaid } from "@medusajs/medusa/core-flows"
+import {
+  addShippingMethodToCartWorkflow,
+  convertDraftOrderWorkflow,
+  createCartWorkflow,
+  markPaymentCollectionAsPaid,
+} from "@medusajs/medusa/core-flows"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import {
@@ -60,6 +65,7 @@ medusaIntegrationTestRunner({
     let b: { headers: Record<string, string> }
     let aId: string
     let groupId: string
+    let joinToken: string
     let m1: Member
     let m2: Member
     let m3: Member
@@ -118,6 +124,7 @@ medusaIntegrationTestRunner({
         input: { campaign_id: campaign.id, kind: "pool" },
       })
       groupId = group.id
+      joinToken = group.join_token
 
       const join = async (customerId: string): Promise<Member> => {
         const { result: cart } = await createCartWorkflow(container).run({
@@ -322,6 +329,124 @@ medusaIntegrationTestRunner({
         expect(order.payment_collections[0].id).toEqual(collectionId)
         expect(MathBN.eq(order.payment_collections[0].amount, plain(db.payment_collections[0].amount))).toBe(true)
         expect(order.payment_collections[0].payment_sessions).toEqual([])
+      })
+
+      // SFUI-24d (spec 01 กฎข้อ 162c, AC-205): field ที่ price-breakdown ของ storefront ใช้ (CartTotals + แถวกฎข้อ 159)
+      // map แบบ allow-list — key ของ order/รายการ/ค่าส่ง/promotion เท่าชุดที่กำหนด (ไม่ส่ง object ของ Query ทั้งก้อน)
+      it("AC-205: order has the price-breakdown fields of rule 162c and exactly the allowed keys", async () => {
+        const container = getContainer()
+        const query = container.resolve(ContainerRegistrationKeys.QUERY)
+        const [{ data: regions }, { data: products }, { data: options }] = await Promise.all([
+          query.graph({ entity: "region", fields: ["id"] }),
+          query.graph({ entity: "product", fields: ["variants.id"], filters: { handle: "t-shirt" } }),
+          query.graph({ entity: "shipping_option", fields: ["id"], filters: { name: "Standard" } }),
+        ])
+        // ลูกค้าที่ join ด้วย cart ที่มีที่อยู่ + ค่าส่ง (แบบหน้า /g) qty 2 → draft order มี shipping method
+        const { result: cart } = await createCartWorkflow(container).run({
+          input: {
+            region_id: regions[0].id,
+            customer_id: aId,
+            shipping_address: {
+              first_name: "Somchai",
+              last_name: "Jaidee",
+              address_1: "1 Sukhumvit",
+              city: "Bangkok",
+              postal_code: "10110",
+              country_code: "th",
+            },
+            items: [{ variant_id: products[0].variants[0].id, quantity: 2 }],
+          },
+        })
+        await addShippingMethodToCartWorkflow(container).run({
+          input: { cart_id: cart.id, options: [{ id: options[0].id }] },
+        })
+        const { result: joined } = await joinGroupWorkflow(container).run({
+          input: { join_token: joinToken, cart_id: cart.id, customer_id: aId },
+        })
+        await succeed()
+
+        const res = await get(one(joined.order_id))
+        expect(res.status).toEqual(200)
+        const order = res.data.order
+        expect(Object.keys(order).sort()).toEqual(
+          [
+            "id",
+            "display_id",
+            "status",
+            "is_draft_order",
+            "currency_code",
+            "total",
+            "subtotal",
+            "discount_total",
+            "tax_total",
+            "payment_status",
+            "items",
+            "shipping_methods",
+            "promotions",
+            "payment_collections",
+          ].sort(),
+        )
+
+        expect(order.items).toHaveLength(1)
+        const item = order.items[0]
+        expect(Object.keys(item).sort()).toEqual(
+          [
+            "id",
+            "title",
+            "variant_title",
+            "thumbnail",
+            "quantity",
+            "unit_price",
+            "compare_at_unit_price",
+            "is_tax_inclusive",
+            "total",
+            "tax_total",
+            "tax_lines",
+            "adjustments",
+          ].sort(),
+        )
+        for (const line of item.tax_lines) expect(Object.keys(line)).toEqual(["rate"])
+        expect(item.adjustments.length).toBeGreaterThan(0)
+        for (const adj of item.adjustments) {
+          expect(Object.keys(adj).sort()).toEqual(["amount", "code", "is_tax_inclusive", "promotion_id"])
+        }
+        const gb = item.adjustments.find((adj: any) => adj.code?.startsWith("GB-"))
+        // adjustment GB-* ของกลุ่ม
+        expect(gb).toBeTruthy()
+        expect(MathBN.gt(gb.amount, 0)).toBe(true)
+
+        expect(order.shipping_methods).toHaveLength(1)
+        const method = order.shipping_methods[0]
+        expect(Object.keys(method).sort()).toEqual(
+          ["name", "amount", "is_tax_inclusive", "total", "tax_total", "tax_lines", "adjustments"].sort(),
+        )
+        for (const line of method.tax_lines) expect(Object.keys(line)).toEqual(["rate"])
+        for (const adj of method.adjustments) expect(Object.keys(adj).sort()).toEqual(["amount", "code"])
+
+        expect(order.promotions.length).toBeGreaterThan(0)
+        for (const p of order.promotions) expect(Object.keys(p).sort()).toEqual(["code", "is_automatic"])
+        expect(order.promotions.map((p: any) => p.code)).toContain(gb.code)
+
+        // กฎข้อ 162d (เอกลักษณ์ 158d บน draft order — ร้านรวม VAT): Σ (unit_price × qty − adjustment) + ค่าส่ง (− adjustment) = total
+        const lines = order.items.reduce(
+          (sum: any, i: any) =>
+            MathBN.add(
+              sum,
+              MathBN.sub(
+                MathBN.mult(i.unit_price, i.quantity),
+                i.adjustments.reduce((s: any, a: any) => MathBN.add(s, a.amount), 0),
+              ),
+            ),
+          0,
+        )
+        const shipping = order.shipping_methods.reduce(
+          (sum: any, m: any) =>
+            MathBN.add(sum, MathBN.sub(m.amount, m.adjustments.reduce((s: any, a: any) => MathBN.add(s, a.amount), 0))),
+          0,
+        )
+        // ค่าส่งของ draft order
+        expect(MathBN.gt(shipping, 0)).toBe(true)
+        expect(MathBN.lte(MathBN.abs(MathBN.sub(MathBN.add(lines, shipping), order.total)), 0.01)).toBe(true)
       })
 
       it("AC-39: another customer's order, unknown order and a non group-buy order → 404 not_found", async () => {
