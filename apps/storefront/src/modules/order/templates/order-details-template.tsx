@@ -22,13 +22,14 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
 }) => {
   return (
     <div className="flex flex-col justify-center gap-y-4">
-      <div className="flex gap-2 justify-between items-center">
+      {/* SFUI-25b (spec 09 กฎ 92): < small หัวข้อและลิงก์คนละบรรทัด แต่ละอันบรรทัดเดียว; ≥ small แถวเดียวเดิม */}
+      <div className="flex flex-col items-start gap-2 small:flex-row small:items-center small:justify-between">
         <h1 className="text-3xl font-semibold tracking-tight" data-testid="order-details-heading">
           รายละเอียดคำสั่งซื้อ
         </h1>
         <LocalizedClientLink
           href="/account/orders"
-          className="flex gap-2 items-center text-muted-foreground hover:text-foreground"
+          className="flex gap-2 items-center whitespace-nowrap text-muted-foreground hover:text-foreground"
           data-testid="back-to-overview-button"
         >
           <X className="size-[15px]" /> กลับไปหน้าคำสั่งซื้อ
