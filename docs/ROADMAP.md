@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-11-29 (รอบ 51 เปิด — แก้ข้อค้นพบจากทดสอบด้วยมือ 4 task; v0.4.0 #603 พักจนรอบ 51 merge ครบ) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-11-29 (รอบ 51 — 4 task เดิม + ชุด B จาก qa exploratory 9 task; v0.4.0 #603 พักจนรอบ 51 merge ครบ) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -10,10 +10,10 @@
   รอบ 43 ส่วน v0.3.1 (OPS-36 #554, PAY-23 #555, PAY-24 #556, OPS-39 #559) เป็น 🚀 · OPS-40 (PII ค่าเดี่ยวจาก review #559) ☑ #562 (merge 2026-11-26 — ข้อยกเว้น d1/d2/d3 ของกฎ 22d + กรณีรู้แล้ว `cart_13rjFZ` → OPS-41), **ไม่อยู่ใน v0.3.1**
 - **ยังไม่ release หลัง v0.3.1**: OPS-40 + รอบ 44 (SFUI, 16 task) + รอบ 45 (7 task) + รอบ 46 (admin ไทย, 5 task) + รอบ 47 (#600–#602) + รอบ 48 (ฟอร์ม, 6 task #604–#610)
   + SFUI-14 #612 + รอบ 49 (select/ที่อยู่ไทย, 9 task #614–#622) + รอบ 50 (14 task #625–#638) อยู่ใน `develop` เท่านั้น · owner **ยังไม่ go-live** (release `develop → main` เป็นของ owner)
-- **รอบปัจจุบัน**: **รอบ 51** (แก้ข้อค้นพบจากทดสอบด้วยมือบน `615b9cde` — spec 01/09, ADR-035 accepted) ☐ 4 task + ปิดรอบ ·
+- **รอบปัจจุบัน**: **รอบ 51** (แก้ข้อค้นพบจากทดสอบด้วยมือบน `615b9cde` — spec 01/09 + ชุด B ใน spec 01/03/05/06/08/09, ADR-035/036 accepted) 4 task + ชุด B 9 task + ปิดรอบ ·
   **release v0.4.0 (#603) พักจนรอบ 51 merge ครบ** (owner 2026-11-29) · รอบ 50 ☑ merge ครบ 2026-11-28 (#625…#638) · รอบ 43 "หลัง go-live" (14 task) รอ owner สั่ง
 - **รอ owner ตัดสิน**: Q-R49-5/6 + `disabled={updating}` ของจำนวนในตะกร้า (รอบ 49) + เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
-- **ขั้นต่อไป**: merge PR เอกสารรอบ 51 → PAY-26 ∥ SFUI-24a ∥ SFUI-24b → SFUI-24c → ปิดรอบ → owner merge/tag v0.4.0 (#603) → go-live (checklist ข้อ 1–16) → **v1.0.0**
+- **ขั้นต่อไป**: งานรอบ 51 เดิม (PAY-26 ∥ 24a ∥ 24b → 24c) ∥ merge PR เอกสารชุด B → ชุด B 9 task (ตารางรอบ 51) → ปิดรอบ → owner merge/tag v0.4.0 (#603) → go-live (checklist ข้อ 1–16) → **v1.0.0**
 
 ### Release
 
@@ -47,11 +47,23 @@
 | SFUI-24a | 01 | (B2) `CartTotals` ตัวเดียวทุกหน้า (รวม order details) ป้ายใหม่ บวกลงตัว ภาษีเฉพาะที่ต้องบวกเพิ่ม | PR เอกสารรอบ 51 | ✓ | ☑ #642 |
 | SFUI-24c | 01 | (B2) แถว = ราคาต่อชิ้น × จำนวน, ขีดฆ่าเฉพาะลดอัตโนมัติ/sale, รายการโค้ดเฉพาะของลูกค้า | SFUI-24a | ✓ | ☑ #643 |
 | SFUI-24b | 09 | (B3 + B4) กล่องทักทายที่อยู่ไม่เยื้อง + ตัวกรองไม่มี "Default option" | PR เอกสารรอบ 51 | ✓ | ☑ #641 |
-| R51-close | 01, 09 | ปิดรอบ: ติ๊ก AC, ย้ายตารางรอบ 44–51 ไป history, อัปเดต body #603 | ทุกตัวข้างบน | — | ☐ |
+| FS-27 | 03 | (ชุด B #1 เงิน) complete ปฏิเสธ `PROMOTION_ENDED` เมื่อ promotion/campaign ไม่ active (Q-R51-4 = ก) | PR เอกสารชุด B | — | ☐ |
+| FS-28 | 03 | (ชุด B #1) ข้อความไทย + ให้ Medusa คำนวณ cart ใหม่เมื่อ flash หมด (Q-R51-5 = ก) | FS-27, PAY-28, PAY-27 | ✓ | ☐ |
+| AF-28 | 05 | (ชุด B #2) ลิงก์ Profile แบบ `share_url`, Dockerfile ล้มเมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL`, production.md + go-live ข้อ 17 | PR เอกสารชุด B | ✓ | ☐ |
+| PAY-27 | 06 | (ชุด B #3) ยอดเปลี่ยนระหว่างแสดง QR → สร้าง QR พร้อมเพย์ใหม่อัตโนมัติ + ข้อความ (Q-R51-6 = ค); บัตร/อื่นๆ → notice + ลิงก์ | PAY-28 | ✓ | ☐ |
+| PAY-28 | 06 | (ชุด B เงิน, ADR-036) guard แก้ cart เมื่อ PI ชำระแล้ว → 409 ไม่ลบ session (กัน orphan ของ FS-28/PAY-27) | PR เอกสารชุด B | ✓ | ☐ |
+| SFUI-25a | 09 | (ชุด B #4, 11, 12, 14) กล่องมีคำถาม, Enter ค้นหา, จำนวน /g ตาม limit, หัว/เมนู portal ที่ 390 | PR เอกสารชุด B | ✓ | ☐ |
+| SFUI-25b | 09 | (ชุด B #5, 7) หัว order details ไม่ตัดคำ, ฟอร์มคืนสินค้า, แสดงคำขอคืน (Q-R51-7 = ก) | SFUI-24a | ✓ | ☐ |
+| SFUI-24d | 01 | (ชุด B #6, 8) หัวข้อโค้ดส่วนลด 14px + หน้าจ่าย order ซื้อกลุ่มใช้แถว/`CartTotals` | SFUI-24c (#643) | ✓ | ☐ |
+| ADM-51 | 08 | (ชุด B #9) icon sidebar `Gift`/`Link`/`UserGroup` — ไม่ซ้ำเมนู Medusa ไม่ใช่สีเต็ม | PR เอกสารชุด B | ✓ | ☐ |
+| R51-close | 01, 03, 05, 06, 08, 09 | ปิดรอบ: ติ๊ก AC, ย้ายตารางรอบ 44–51 ไป history, go-live ข้อ 1–17, อัปเดต body #603 | ทุกตัวข้างบน | — | ☐ |
 
 - ลำดับ: PAY-26 ∥ 24a ∥ 24b → 24c (หลัง 24a) → ปิดรอบ · merge: PAY-26 → 24a → 24c → 24b · ทุก task ผ่าน qa (`docs/evidence/r51/<TASK>/`)
 - dependency ใหม่: `@medusajs/payment-stripe` 2.22.1 (PAY-26 — ADR-035 ข้อ 4) · ไฟล์ร่วม: e2e totals/แถว + `sfui-baseline.json` 24a → 24c
 - ขั้น 0 (ขนาน): qa ลอง flow ที่ยังไม่ทดสอบ (ซื้อกลุ่ม, บัตรกำนัล, ค้นหา, affiliate, admin, พร้อมเพย์ลูกค้าใหม่, คืนสินค้า) — เจอเพิ่มรวมรอบนี้
+- **ชุด B** (qa exploratory 2026-11-29 — owner สั่งแก้ก่อน v0.4.0): PAY-28 → PAY-27 → FS-28 (FS-28 รอ FS-27 ด้วย) · 24c → 24d · 24a → 25b · FS-27, PAY-28, AF-28, 25a, ADM-51 ∥ ทุกตัว
+- ไฟล์ร่วมชุด B: `payment-button/index.tsx` PAY-27 → FS-28 · `checkout-error.ts` PAY-28 → FS-28 · `discount-code` 24c → 24d (PAY-27/28 ไม่แตะ) · `order-details-template.tsx` 24a → 25b · `sfui-baseline.json` ตัวหลัง sync · ไม่มี dependency ใหม่
+- backlog (owner 2026-11-29 ไม่ทำรอบนี้): ข้อ 10 "no limit" ของ dashboard · ข้อ 13 Next prefetch 404
 - หลัง merge: restart server ทดสอบของ owner (backend ด้วย) → ลอง flow ซ้ำ → อัปเดต #603 → owner merge/tag v0.4.0
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
@@ -284,10 +296,15 @@ ADR-030 accepted 2026-11-26 · **stack** (owner อนุญาต 2026-11-26 �
 
 - **v0.4.0**: #603 **พักจนรอบ 51 merge ครบ** (owner 2026-11-29) → แล้ว owner merge `develop → main` + tag `v0.4.0`
 
-- **รอบ 51** — ✅ owner ตอบครบ (ก) 2026-11-29 (รายละเอียด spec 01 "Open questions (รอบ 51)"):
+- **รอบ 51** — Q-R51-1..3 ✅ owner ตอบ (ก) 2026-11-29 (spec 01 "Open questions (รอบ 51)"); ชุด B Q-R51-4..7 ✅ ตอบครบ 2026-11-29:
   - Q-R51-1 ✅ owner ตอบ (ก) 2026-11-29: dropdown ตะกร้าแสดงแค่ "รวมค่าสินค้า"
   - Q-R51-2 ✅ owner ตอบ (ก) 2026-11-29: ตัวอย่าง "flash + โค้ด" เกิดไม่ได้ (ADR-009 code ชนะ flash) → คง ADR-009, qa ใช้ sale + โค้ดแทน
   - Q-R51-3 ✅ owner ตอบ (ก) 2026-11-29: ราคาต่อชิ้นที่หารไม่ลงตัว: ยอมรับต่างจาก "รวมค่าสินค้า" ≤ 0.005 × จำนวน
+  - Q-R51-4 ✅ owner ตอบ (ก) 2026-11-29: complete หลัง `ends_at` ที่ตัดเงินแล้ว → ปฏิเสธ + คืนเงินอัตโนมัติ (FS-27, spec 03)
+  - Q-R51-5 ✅ owner ตอบ (ก) 2026-11-29: cart ที่ flash หมด → storefront ให้ Medusa คำนวณใหม่ตอนโหลดหน้า (FS-28, spec 03)
+  - Q-R51-6 ✅ owner ตอบ (ค) 2026-11-29: ยอดเปลี่ยนระหว่างแสดง QR → สร้าง QR พร้อมเพย์ใหม่อัตโนมัติ (PAY-27, spec 06 กฎข้อ 29)
+  - Q-R51-7 ✅ (ก) default — owner ไม่ค้าน 2026-11-29: ไม่ seed return reason ซ่อนคำ "เหตุผล" (SFUI-25b, spec 09)
+  - SFUI-24c (owner 2026-11-29): dropdown ตะกร้าตัดบรรทัด "จำนวน: n" (คง "฿x × n"), /cart ไม่มี "× n" — builder ของ 24c แก้กฎ 159e ใน #643
 
 - **รอบ 50**: ไม่มีคำถามค้าง — ADR-034 accepted · ~~Q-R50-1~~ = ทำ (Choice Card, SFUI-21c) · ~~Q-R50-2~~ = `Alert` เฉพาะ error ระดับฟอร์ม/การกระทำ (SFUI-21d, 21e) · SFUI-20b ~450 LOC owner รับ (2026-11-28) ·
   SFUI-23 ใช้ default ของ planner (ไม่ block): ลิงก์ popup ส่งฟรี `ghost` + `secondary`, แนวข้อความด้วย margin ติดลบ, ประโยคลิงก์สลับไม่มี "." (spec 09 Open questions รอบ 50)
@@ -335,6 +352,7 @@ ADR-030 accepted 2026-11-26 · **stack** (owner อนุญาต 2026-11-26 �
 | 14 | วัด p95 `POST /store/search` กับ catalog จริง (> ~10k สินค้าหรือ p95 > 300ms → ADR) | CORE-75 |
 | 15 | endpoint live สมัคร `refund.updated`/`refund.failed` + ทดสอบบัตร `4000 0000 0000 5126` ว่า alert ถึง ops | PAY-21, ADR-029 |
 | 16 | บัญชี Stripe live ยื่น account application ให้เสร็จ (refund พร้อมเพย์ต้องส่งอีเมลขอบัญชีถึงลูกค้า) | PAY-19 (Q-P14/15), ปิดรอบ 42 |
+| 17 | (เมื่อ AF-28 merge) build image storefront ด้วย `NEXT_PUBLIC_BASE_URL` = โดเมนจริง https + ลิงก์ Profile affiliate ขึ้นต้นด้วยโดเมนนั้น | AF-28 |
 
 เพิ่มเติม (ไม่ใช่ task): ข้อ 5–6 ตามคำถามด้านบน · smoke test บน production (`check:go-live` + `tools/ops/smoke-*.sh`) ·
 ตั้ง `OPS_ALERT_EMAIL`, `EVOUCHER_ADMIN_EMAIL`, `RESEND_API_KEY` · วัด OPS-26 ซ้ำบน staging (ต้องมี ADR-027 ก่อน)
@@ -364,7 +382,7 @@ ADR-030 accepted 2026-11-26 · **stack** (owner อนุญาต 2026-11-26 �
 | รอบ 48 ฟอร์ม storefront แบบ shadcn | 09 | ☑ | 6 ☑ (#605–#610; เอกสาร #604) | ADR-032 accepted 2026-11-27; stack; ยังไม่ release (#603) |
 | รอบ 49 select Radix + ที่อยู่ไทย | 09 | ☑ | 9 ☑ (#614–#622) + SFUI-14 ☑ #612 | ADR-033 accepted 2026-11-28; stack; ยังไม่ release (#603) |
 | รอบ 50 consistency + ที่อยู่ | 09 | ☑ | 14 ☑ (#625…#638) | ADR-034 accepted 2026-11-28; stack; merge ครบ 2026-11-28 |
-| รอบ 51 ทดสอบด้วยมือก่อน v0.4.0 | 01, 09 | ☐ | 4 ☐ + ปิดรอบ | ADR-035 accepted 2026-11-29; #603 พักจนรอบนี้ merge |
+| รอบ 51 ทดสอบด้วยมือก่อน v0.4.0 | 01, 03, 05, 06, 08, 09 | ☐ | 4 + ชุด B 9 + ปิดรอบ | ADR-035/036 accepted 2026-11-29; ชุด B จาก qa exploratory; #603 พักจนรอบนี้ merge |
 | รอบ 43 | 01, 03, 04, 06–08 | ◐ | 4 🚀 + 1 ☑ + 14 ☐ | 4 🚀 (3 train #557 + OPS-39 #559) ใน v0.3.1; OPS-40 ☑ #562 ก่อน go-live (ไม่อยู่ใน v0.3.1); 14 ตัวหลัง go-live (รวม OPS-41) |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
