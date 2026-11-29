@@ -3309,7 +3309,7 @@ qa: `/th/cart` + checkout ที่มีโค้ด (หัวข้อเล�
 ### Tasks (รอบ 51 ชุด B)
 | ID | Task | ไฟล์ที่แตะ (เจ้าของ) | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| SFUI-24d | ☑ — (#6 + #8) หัวข้อโค้ดส่วนลด 14px + หน้าจ่าย order ซื้อกลุ่มใช้แถวกฎข้อ 159 + `CartTotals` + field ของ GB-8 (กฎข้อ 161–162) | `modules/checkout/components/discount-code/index.tsx` (หัวข้อ), `modules/order/components/order-pay/index.tsx`, `lib/util/order-pay.ts` (type), `apps/backend/src/api/store/customers/me/group-buy/orders/[order_id]/route.ts` + integration, unit/e2e ใน AC-204/205 | ~70 LOC + ~220 LOC test | AC-204, AC-205 | **SFUI-24c** (#643 — แก้ `discount-code` + แถว; ต่อจาก SFUI-24a) | ✓ | `discount-code` 24c → 24d; `sfui-baseline.json` (ตัวหลัง sync) |
+| SFUI-24d | ☑ #648 — (#6 + #8) หัวข้อโค้ดส่วนลด 14px + หน้าจ่าย order ซื้อกลุ่มใช้แถวกฎข้อ 159 + `CartTotals` + field ของ GB-8 (กฎข้อ 161–162) | `modules/checkout/components/discount-code/index.tsx` (หัวข้อ), `modules/order/components/order-pay/index.tsx`, `lib/util/order-pay.ts` (type), `apps/backend/src/api/store/customers/me/group-buy/orders/[order_id]/route.ts` + integration, unit/e2e ใน AC-204/205 | ~70 LOC + ~220 LOC test | AC-204, AC-205 | **SFUI-24c** (#643 — แก้ `discount-code` + แถว; ต่อจาก SFUI-24a) | ✓ | `discount-code` 24c → 24d; `sfui-baseline.json` (ตัวหลัง sync) |
 
 R51-close ครอบชุด B ด้วย (ติ๊ก AC ของ spec 01/03/05/06/08/09) · ไม่มี dependency ใหม่ในชุด B
 
