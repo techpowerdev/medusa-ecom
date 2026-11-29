@@ -1,7 +1,7 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { useDate } from "@medusajs/dashboard/hooks"
 import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
-import { ReceiptPercent } from "@medusajs/icons"
+import { Link } from "@medusajs/icons"
 import { Badge, createDataTableColumnHelper, Tabs } from "@medusajs/ui"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -126,7 +126,7 @@ const AffiliatePage = () => {
 export const config = defineRouteConfig({
   label: "nav.label",
   translationNs: "ecom-affiliate",
-  icon: ReceiptPercent,
+  icon: Link,
 })
 
 export default AffiliatePage

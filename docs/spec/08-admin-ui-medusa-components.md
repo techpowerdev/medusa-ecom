@@ -1361,13 +1361,13 @@ Out of scope: ลำดับ/ตำแหน่งเมนู (Medusa จั�
     และไม่ซ้ำ icon ของเมนูหลักของ `@medusajs/dashboard` 2.22.1 (builder อ่านรายการจาก source ของ dashboard — main layout — ใส่เป็น constant ใน test พร้อม comment อ้างไฟล์); ห้าม icon ที่มี `fill` สีคงที่นอก `clipPath` (เช่น `GiftCards`)
 
 ### Acceptance criteria (รอบ 51 ชุด B)
-- AC-56 (ADM-51, กฎ 55) static ใน `src/admin/__tests__/medusa-ui.unit.spec.ts`: icon ของ 3 route ตรงตามกฎ, ไม่ซ้ำกัน, ไม่อยู่ในรายการ icon ของเมนูหลัก (**ล้มบน develop** — `GiftCards`, `ReceiptPercent`, `Users`);
+- ☑ AC-56 (ADM-51, กฎ 55) static ใน `src/admin/__tests__/medusa-ui.unit.spec.ts`: icon ของ 3 route ตรงตามกฎ, ไม่ซ้ำกัน, ไม่อยู่ในรายการ icon ของเมนูหลัก (**ล้มบน develop** — `GiftCards`, `ReceiptPercent`, `Users`);
   render แต่ละ icon (`renderToStaticMarkup`) ไม่มี `fill="#` นอก `clipPath`; AC-2 เดิมผ่าน; qa ภาพ sidebar ที่ 1280 ทั้ง `lng=en` และไทย
 
 ### Tasks (รอบ 51 ชุด B)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| ADM-51 | icon sidebar `Gift`/`Link`/`UserGroup` (กฎ 55) | `src/admin/routes/{evouchers,affiliate,group-buying}/page.tsx`, `src/admin/__tests__/medusa-ui.unit.spec.ts` | ~6 LOC + ~40 LOC test | AC-56 | PR เอกสารชุด B | ✓ (ภาพ sidebar) | — |
+| ADM-51 | ☑ icon sidebar `Gift`/`Link`/`UserGroup` (กฎ 55) | `src/admin/routes/{evouchers,affiliate,group-buying}/page.tsx`, `src/admin/__tests__/medusa-ui.unit.spec.ts` | ~6 LOC + ~40 LOC test | AC-56 | PR เอกสารชุด B | ✓ (ภาพ sidebar) | — |
 
 ## Open questions
 - ~~**Q12**~~ **ตัดสินแล้ว (owner 2026-11-19 ก่อน ADM-37 เริ่ม) = (ก)** คอลัมน์สุดท้ายเป็น auto — ทำแล้วใน ADM-37 #418 (กฎ 41c) — คำถามเดิม:
