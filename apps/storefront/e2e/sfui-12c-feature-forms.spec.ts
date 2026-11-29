@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test"
 
-import { PDP_QUANTITY_OPTIONS } from "../src/lib/util/pending-add-to-cart"
+import { groupQuantityOptions } from "../src/lib/util/group-page"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { addAddresses, poolGroup } from "./support/group-buy"
 import {
@@ -244,7 +244,8 @@ test.describe("group buy join", () => {
     test.setTimeout(180_000)
     const { ctx, addresses } = await groupShopper(request, page, baseURL!)
     await page.goto(`/${CC}/g/${ctx.token}`)
-    expect((await selectOptions(page.getByTestId("group-quantity"))).options).toEqual(PDP_QUANTITY_OPTIONS.map((q): Option => [String(q), String(q), false]))
+    // SFUI-25a (spec 09 กฎ 90): แคมเปญ max_units_per_person 5 → ตัวเลือก 1..5 (เดิม 1..10 ของ PDP)
+    expect((await selectOptions(page.getByTestId("group-quantity"))).options).toEqual(groupQuantityOptions(5, 0).map((q): Option => [String(q), String(q), false]))
     // ข้อความ = addressLabel ของ group-join.tsx (ชื่อ นามสกุล ที่อยู่ เมือง รหัสไปรษณีย์) — เทียบแบบไม่ขึ้นกับลำดับของ API
     const expected = addresses
       .map((a): Option => [a.id!, [a.first_name, a.last_name, a.address_1, a.city, a.postal_code].filter(Boolean).join(" "), false])
