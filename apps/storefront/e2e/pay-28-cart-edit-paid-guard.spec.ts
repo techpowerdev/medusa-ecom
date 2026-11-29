@@ -7,6 +7,7 @@ import { isCartIdActionBody, isServerAction } from "./support/server-action"
 import {
   CARD_PROVIDER,
   HAS_STRIPE_UI,
+  PROMPTPAY_PROVIDER,
   cartIdOf,
   cartPaymentState,
   checkoutToPayment,
@@ -131,4 +132,37 @@ test("AC-40: จ่ายบัตรแล้วรอ webhook → ใส่โ
     const res = await request.delete(`${BACKEND_URL}/admin/promotions/${promo.promotionId}`, { headers: admin })
     expect(res.ok(), `ลบ promotion ของ test: ${res.status()}`).toBe(true)
   }
+})
+
+// guard เรียก authorizePaymentSession กับ PI ที่ QR แสดงอยู่ (requires_action) → payment module บันทึก session เป็น `requires_more`
+// แล้วตอบ NOT_ALLOWED; โค้ดใช้ไม่ได้ (ยอดไม่เปลี่ยน) → session เดิมอยู่ต่อ — หน้าต้องคงขั้น review และ QR เดิม (ไม่เด้งไปขั้น payment)
+test("PI ยังไม่จ่าย + โค้ดใช้ไม่ได้ระหว่างแสดง QR พร้อมเพย์ → คงขั้น review และ QR เดิม", async ({ page, context, request, baseURL }) => {
+  test.setTimeout(180_000)
+  const customer = await createCustomer(request, pk)
+  await signInAs(context, baseURL!, customer)
+  await checkoutToPayment(page, context, request, pk, customer, CC, "t-shirt")
+  const cartId = await cartIdOf(context)
+  await page.getByTestId(`payment-option-${PROMPTPAY_PROVIDER}`).click()
+  await continueToReview(page)
+  await page.getByTestId("submit-order-button").click()
+  await expect(page.getByTestId("promptpay-qr")).toBeVisible({ timeout: 30_000 })
+  const intentId = await sessionIntentId(request, pk, customer, cartId, PROMPTPAY_PROVIDER)
+  const image = await page.getByTestId("promptpay-qr").getAttribute("src")
+
+  const applied = page.waitForResponse((r) => isServerAction(r.request(), (body) => body.includes("PAY28NOPE")))
+  await page.getByTestId("add-discount-button").click()
+  await page.getByTestId("discount-input").fill(`PAY28NOPE${Date.now()}`)
+  await page.getByTestId("discount-apply-button").click()
+  await applied
+  await expect(page.getByTestId("promotion-error")).toBeVisible()
+  await expect(page).toHaveURL(/[?&]step=review(&|$)/)
+  await expect(page.getByTestId("promptpay-qr")).toHaveAttribute("src", image!)
+  const session = (await cartPaymentState(request, pk, customer, cartId)).sessions.find((s) => s.data?.id === intentId)
+  expect(session?.status).toBe("requires_more")
+  expect((await retrievePaymentIntent(request, intentId)).status).toBe("requires_action")
+  // render ใหม่ของหน้า (reload) ตัดสินขั้นจาก session `requires_more` — ต้องคงขั้น review แล้วเปิด QR เดิมได้
+  await page.reload()
+  await expect(page).toHaveURL(/[?&]step=review(&|$)/)
+  await page.getByTestId("submit-order-button").click()
+  await expect(page.getByTestId("promptpay-qr")).toHaveAttribute("src", image!, { timeout: 30_000 })
 })
