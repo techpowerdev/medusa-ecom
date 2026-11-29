@@ -110,3 +110,26 @@ static ci-workflow.unit.spec.ts: แก้ test ก่อน (matrix [1..6], nam
 $ playwright test --list --project=chromium              → Total: 650 tests in 212 files
 $ playwright test --list --project=chromium --shard=i/6   → 110/27, 104/36, 108/45, 108/26, 113/31, 107/47 (test/ไฟล์)
 union ของ 6 shard (sort) = รายการทั้งหมด 650 บรรทัด ตรงกันทุกบรรทัด (diff ว่าง), ซ้ำ 0; ไฟล์รวม 27+36+45+26+31+47 = 212
+
+## AC-57c (6 shard) — CI จริง 3 run ของ #665 (head 6b6fb632): run 46309055176 attempt 1 + `gh run rerun` 2 ครั้ง (attempt 2, 3)
+wall-clock = job shard ตัวแรกเริ่ม → `storefront-e2e` (job รวม) จบ; คำนวณจาก `gh api .../actions/runs/46309055176/attempts/<n>/jobs`
+เวลาต่อ shard = ทั้ง job / ขั้นรัน test (นาที)
+
+| shard | attempt 1 | attempt 2 | attempt 3 |
+|---|---|---|---|
+| 1/6 (110 test) | 8.4 / 5.9 | 9.5 / 6.7 | 8.6 / 6.1 |
+| 2/6 (108 test) | 9.5 / 6.8 | 10.0 / 7.0 | 7.7 / 5.5 |
+| 3/6 (111 test) | 6.5 / 4.4 | 8.8 / 6.0 | 8.8 / 6.0 |
+| 4/6 (109 test) | 12.8 / 10.0 | 12.9 / 10.1 | 11.7 / 9.0 |
+| 5/6 (105 test) | 14.5 / 12.3 | 16.2 / 13.6 | 17.2 / 14.5 |
+| 6/6 (107 test) | 12.1 / 8.9 | 9.4 / 7.1 | 10.7 / 8.0 |
+| **wall-clock** | **14.7** | **16.4** | **17.5** |
+
+median = **16.4 นาที ≤ 20 → AC-57c ☑** (4 shard: 20.9/22.8/23.9 median 22.8; ก่อน OPS-42: 48.4 — OPS-42-tests.txt)
+ทุก job ของทั้ง 3 attempt SUCCESS (ไม่มี job ที่ไม่ใช่ success/skipped); "ล้มจริง (0)" ทุก attempt (650 test = 110+108+111+109+105+107)
+job summary ของ `storefront-e2e`:
+- attempt 1, 2: "ไม่มี test flaky"
+- attempt 3: flaky 2 ตัว (ล้มรอบแรก ผ่านเมื่อ retry — ไม่อยู่ในไฟล์ที่ PR แก้ จึงไม่ทำให้ job ล้ม):
+  - `apps/storefront/e2e/core-14g-action-stale-jwt.spec.ts:102` AC-120 (shard 2/6) — flaky ที่รู้แล้ว (CORE-101)
+  - `apps/storefront/e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 Enter ใน search drawer (shard 6/6) — **ใหม่** ยังไม่มี task (เสนอเพิ่มลง backlog follow-up)
+คอขวดย้ายจาก shard 3 (4 shard) ไป shard 5 (6 shard) — แบ่งตามจำนวน test ไม่ใช่เวลา: shard 5 test 12.3–14.5 นาที ขณะ shard อื่น 4.4–10.1
