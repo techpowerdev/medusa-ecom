@@ -169,3 +169,27 @@ e2e (prod build ของ branch นี้ — ก่อน commit U-2 ซึ่
   e2e/thai-ui-checkout.spec.ts: 1 passed
 
 lint: 0 error (warning ชุดเดียวกับ develop — เทียบ file+rule); typecheck: ผ่าน
+
+== แก้ตาม review #656 (2026-11-29, Node 24.12.0; DB medusa_pay27fix, Redis db 8, backend :9631 / storefront :8631 prod build, Stripe test mode + stripe listen ชุด events ของ CI) ==
+nit 1: `requires_more` นับเป็น session ที่ใช้ได้เฉพาะพร้อมเพย์ (`sessionUnpaidUsable` ใน payment-session.ts ใช้ที่ paymentStepDone, ขั้น payment)
+  และ PaymentButton ไม่ render ปุ่มบัตรเมื่อ session บัตรเป็น `requires_more` → กรณีขั้น review ที่ throw "Could not find Elements context" ปิดด้วยการแก้เดียวกัน
+nit 2: pay-27-payment-step-unlock render RadioGroup + PaymentContainer ของจริง ตรวจ aria-checked
+RED (ก่อนแก้ src — test ใหม่ 3 ตัว):
+     × session บัตร requires_more → ขั้น payment ไม่เสร็จ → ไป payment 3ms
+     × session บัตร requires_more → ไม่ throw, ไม่ render ปุ่มบัตร, router.replace ไป step=payment 6ms
+     × session บัตร requires_more → ขั้น payment ไม่เลือกบัตรไว้ ไม่มี skeleton ค้าง 10ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > session บัตร requires_more → ขั้น payment ไม่เสร็จ → ไป payment
+AssertionError: expected true to be false // Object.is equality
+ FAIL  src/pay-27-payment-step-unlock.test.ts > PAY-27a: ขั้น payment หลัง session หายระหว่าง review > session บัตร requires_more → ขั้น payment ไม่เลือกบัตรไว้ ไม่มี skeleton ค้าง
+AssertionError: expected 'true' to be 'false' // Object.is equality
+ FAIL  src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > session บัตร requires_more → ไม่ throw, ไม่ render ปุ่มบัตร, router.replace ไป step=payment
+Error: Could not find Elements context
+     28|     if (!useContext(InElements)) throw new Error("Could not find Eleme…
+      Tests  3 failed | 100 passed (103)
+
+GREEN: storefront vitest ทั้งชุด 147 ไฟล์ / 2162 test ผ่าน; lint 0 error; typecheck ผ่าน
+e2e (prod build ของ branch นี้): pay-27-promptpay-amount-changed, core-69-review-without-payment, pay-28-cart-edit-paid-guard,
+  core-19f-switch-payment-method, payments — 14 test: 13 passed, 1 failed รอบแรก (payments AC-3: Payment Element ของ Stripe ไม่ขึ้นใน 30 วินาที
+  ต่อจาก 3DS AC-2) → รัน payments.spec.ts ซ้ำ 6 passed
+  regression ชุดเต็ม (98 ไฟล์) รันบน build ของ FS-28 ที่รวมการแก้นี้ — ดู FS-28-tests.txt
