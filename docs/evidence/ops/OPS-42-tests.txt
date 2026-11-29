@@ -86,3 +86,22 @@ apps/storefront/e2e/core-store.spec.ts:145:            `${BACKEND_URL}/admin/not
 --shard=4/4: Total: 172 tests in 63 files
 union ของรายการ test 4 shard (sort) == รายการทั้งหมด: ใช่ (650 บรรทัด, ไม่ซ้ำ 650)
 ไฟล์ที่อยู่มากกว่า 1 shard: 0; union ไฟล์ == ไฟล์ทั้งหมด: ใช่ (44+64+41+63 = 212)
+
+## AC-57b–d — CI จริง (ตารางเดียวกับ comment ใน PR #663)
+run `46297250196` (PR #663 head `8aaf0bf5`; attempt 1 = run ของ PR, 2–3 = `gh run rerun`) — นาที (job = เริ่ม→จบของ job, test = ขั้น `test:e2e --shard`)
+
+| | attempt 1 | attempt 2 | attempt 3 | ก่อน OPS-42 (run 46289811059) |
+|---|---|---|---|---|
+| shard 1/4 job / test | 12.6 / 9.7 | 14.2 / 11.2 | 11.5 / 8.7 | — |
+| shard 2/4 job / test | 14.1 / 10.8 | 11.1 / 8.3 | 13.6 / 10.5 | — |
+| shard 3/4 job / test | 20.7 / 17.9 | 22.6 / 19.6 | 23.6 / 20.5 | — |
+| shard 4/4 job / test | 14.2 / 11.8 | 15.9 / 13.0 | 15.2 / 12.2 | — |
+| `storefront-e2e` (job รวม) | 0.1 | 0.2 | 0.2 | 48.4 (job เดียว, test 44.8) |
+| **wall-clock shard แรกเริ่ม → `storefront-e2e` จบ** | **20.9** | **22.8** | **23.9** | 48.4 |
+| ทั้ง run (job แรกเริ่ม → job สุดท้ายจบ) | 23.1 | 24.4 | 26.1 | 50.5 |
+| ผล | ทุก job SUCCESS | ทุก job SUCCESS | ทุก job SUCCESS | SUCCESS |
+
+- **median wall-clock = 22.8 นาที > 20 → AC-57c ✗** (เร็วขึ้นจาก 48.4 ≈ 2.1 เท่า) — คอขวดคือ shard 3 (test 17.9–20.5 นาที) ขณะ shard อื่น 8.3–13.0 นาที
+- ผลรวมเวลา test ต่อไฟล์จาก log ของ attempt 2 (list reporter): shard 1 10.7 / shard 2 6.8 / **shard 3 16.6** / shard 4 12.5 นาที; ไฟล์ที่หนักใน shard 3: `payments-order-pay.spec.ts` 3.7, `pay-27-promptpay-amount-changed.spec.ts` 1.6, `evoucher-admin-pool-page.spec.ts` 1.3, `group-buy-admin-form.spec.ts` 1.0 นาที — Playwright แบ่งตามจำนวน test ไม่ใช่เวลา (161/161/156/172 test)
+- AC-57d: 3 run ไม่มี test ล้มเลย (รวม `core-14g` AC-120); ไม่พบ test ที่ล้มเพราะแบ่ง shard (กฎข้อ 23e ไม่ต้องแก้)
+- AC-10 (spec 06) ที่ job รวม: `OK ไม่พบ "whsec_"`, `OK ไม่พบ "sk_test_"`, `ok: payment_intent.succeeded (evt_…) → …/hooks/payment/stripe_stripe ตอบ 2xx`

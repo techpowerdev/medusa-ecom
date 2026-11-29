@@ -787,12 +787,12 @@ none
 - AC-57 (OPS-42, กฎข้อ 23) การแบ่งครบและเวลาจริง:
   (a) ☑ (650 test / 212 ไฟล์ = 161+161+156+172 test, 44+64+41+63 ไฟล์ ไม่ซ้ำไม่หาย บน develop `eebc0497` — `docs/evidence/ops/OPS-42-tests.txt`) ในเครื่อง (ไม่ต้องมี server): จำนวน test และรายชื่อไฟล์ของ `pnpm --filter storefront exec playwright test --list --project=chromium`
       = ผลรวม/union ของ `--list --project=chromium --shard=i/4` (i = 1..4) — ไม่ซ้ำ ไม่หาย (แนบผลใน PR);
-  (b) run ของ PR: `storefront-e2e (shard 1/4)`..`(shard 4/4)` และ `storefront-e2e` เป็น SUCCESS; PR เอกสารล้วนหลัง OPS-42 merge ได้ `storefront-e2e` = SKIPPED (ลิงก์ใน PR ปิดรอบ;
+  (b) ☑ (run 46297250196 ของ #663 ทั้ง 3 attempt: shard 1–4 + `storefront-e2e` SUCCESS) run ของ PR: `storefront-e2e (shard 1/4)`..`(shard 4/4)` และ `storefront-e2e` เป็น SUCCESS; PR เอกสารล้วนหลัง OPS-42 merge ได้ `storefront-e2e` = SKIPPED (ลิงก์ใน PR ปิดรอบ;
       ระหว่างนี้ครอบโดย static AC-56b);
-  (c) 3 run (run ของ PR + `gh run rerun` 2 ครั้ง): wall-clock จาก job shard ตัวแรกเริ่มถึง `storefront-e2e` จบ (จาก `gh run view <id> --json jobs`) **median ≤ 20 นาที**;
+  (c) ✗ (median 22.8 นาที — 20.9/22.8/23.9 เทียบ 48.4 เดิม; คอขวด shard 3 test 17.9–20.5 นาที ขณะ shard อื่น 8.3–13.0 — ตารางใน `docs/evidence/ops/OPS-42-tests.txt` และ comment ใน #663; รอ owner ตอบ Q-R51-CI-1) 3 run (run ของ PR + `gh run rerun` 2 ครั้ง): wall-clock จาก job shard ตัวแรกเริ่มถึง `storefront-e2e` จบ (จาก `gh run view <id> --json jobs`) **median ≤ 20 นาที**;
       PR แนบตาราง: เวลาของขั้นรัน test และทั้ง job ต่อ shard + เวลาทั้ง run เทียบ run ล่าสุดก่อน OPS-42 (รายงานอย่างเดียว; คาดราว 15 นาที — ADR-037);
       median > 20 นาที → **ยัง merge OPS-42 ได้** (เร็วกว่าเดิมอยู่แล้ว) โดยบันทึก AC-57c เป็น ✗ พร้อมตาราง ไม่เพิ่ม shard เอง แล้ว session หลักถาม owner ด้วย Q-R51-CI-1;
-  (d) ใน 3 run ไม่มี test ล้มนอกจากที่รู้แล้ว (`e2e/core-14g-action-stale-jwt.spec.ts` AC-120 — CORE-101); test ที่ล้มเพราะแบ่ง shard แก้ตามกฎข้อ 23e ก่อนนับ
+  (d) ☑ (3 run ไม่มี test ล้มเลย รวม `core-14g`; ไม่มี test ที่ต้องแก้ตามกฎข้อ 23e) ใน 3 run ไม่มี test ล้มนอกจากที่รู้แล้ว (`e2e/core-14g-action-stale-jwt.spec.ts` AC-120 — CORE-101); test ที่ล้มเพราะแบ่ง shard แก้ตามกฎข้อ 23e ก่อนนับ
 - AC-58 (OPS-43, กฎข้อ 24a–c, 24g) ☑ (unit Playwright red 6 → green, static describe OPS-43 red 5 → green; spec ที่ตั้ง `retries: 0` = `pay-19` ไฟล์เดียว — ไล่หาแล้วไม่มี spec อื่นที่ส่งอีเมลจริง/คืนเงินให้อีเมลบัญชี — `docs/evidence/ops/OPS-43-tests.txt`) unit Playwright project `unit` ไฟล์ใหม่ `apps/storefront/e2e/ops-43-playwright-config.unit.spec.ts` — **ล้มบน develop**:
   config ที่โหลดเมื่อตั้ง `CI=1` → `retries` 1, ไม่ตั้ง `CI` → 0 (วิธีโหลดซ้ำต่อค่า env builder เลือก เช่น child process); `use.trace === "retain-on-failure"`, `use.screenshot === "on"`;
   CI มี reporter `json` ที่ `outputFile` ไม่อยู่ใต้ `test-results/` หรือ `playwright-report/`; static: ไม่มีไฟล์ใน `apps/storefront/e2e/` ที่ตั้ง `retries:` > 1 หรือ `trace: "on"`;
