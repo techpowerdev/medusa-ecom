@@ -1,7 +1,7 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { DataTable, LayoutComposer } from "@medusajs/dashboard/components"
 import { useDate } from "@medusajs/dashboard/hooks"
-import { Users } from "@medusajs/icons"
+import { UserGroup } from "@medusajs/icons"
 import { Badge, createDataTableColumnHelper, Text } from "@medusajs/ui"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useEffect, useMemo, useState } from "react"
@@ -162,7 +162,7 @@ const GroupBuyingPage = () => {
 export const config = defineRouteConfig({
   label: "nav.groupBuying",
   translationNs: "ecom-group-buy",
-  icon: Users,
+  icon: UserGroup,
 })
 
 // ADM-6: createRouteMap ของ dashboard สร้าง route "group-buying" เป็นพ่อของ ":id" → breadcrumb "Group buying › <ชื่อแคมเปญ>"

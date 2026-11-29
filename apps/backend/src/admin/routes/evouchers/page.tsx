@@ -1,6 +1,6 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { LayoutComposer } from "@medusajs/dashboard/components"
-import { GiftCards } from "@medusajs/icons"
+import { Gift } from "@medusajs/icons"
 import { Container } from "../../components/common/container"
 import { PartnersSection } from "../../components/evoucher/partners-section"
 import { PoolsTable } from "../../components/evoucher/pools-table"
@@ -37,7 +37,7 @@ const EvouchersPage = () => {
 export const config = defineRouteConfig({
   label: "nav.evouchers",
   translationNs: "ecom-evoucher",
-  icon: GiftCards,
+  icon: Gift,
 })
 
 // ADM-11 (spec 08 กฎ 14): breadcrumb ระดับแรกของหน้า pool = "E-vouchers" (ลิงก์ไป /evouchers) — spec 10 กฎ 4b: helper t ตอนรัน
