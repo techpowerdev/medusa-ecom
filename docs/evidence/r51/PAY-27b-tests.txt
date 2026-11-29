@@ -112,3 +112,26 @@ e2e (prod build ของ branch นี้ — รวม 27a, --workers=1, E2E_S
   regression ชุดเต็มของหน้า checkout/cart/พร้อมเพย์ (99 ไฟล์) รันบน build ของ FS-28 ซึ่งรวม 27a + 27b — ดู FS-28-tests.txt
 
 lint: 0 error (warning ชุดเดียวกับ develop — เทียบ file+rule); typecheck: ผ่าน
+
+== แก้ตาม review #657 (2026-11-29, Node 24.12.0; DB medusa_pay27fix, Redis db 8, backend :9631 / storefront :8631 prod build, Stripe test mode) ==
+nit 1: `promptPayAmountChangedAction` รับ `notReady` → "notice" (ซ่อน QR ของ PI ที่ถูก cancel แต่ไม่ตรวจ PI/ไม่สร้าง session ใหม่);
+  session ใหม่มาขณะ notReady → ไม่เปิด QR อัตโนมัติ
+nit 2: แขนง notice แสดง ErrorMessage คู่กัน (renew ของ expire() ล้มแล้วข้อความไม่หาย)
+nit 3/4: นับ renewCount หลังเช็ก provider ของ session เดิม; เช็ก mounted ก่อน openQr ใน showQr
+RED (src/pay-27b-promptpay-guards.test.ts — render PromptPayPaymentButton ของจริง ก่อนแก้ src):
+     × QR แสดงอยู่แล้ว session หายขณะยังไม่พร้อม (notReady) → ซ่อน QR เดิม ไม่ตรวจ PI/ไม่สร้าง session ใหม่ 193ms
+     × renew แล้ว session ใหม่มาถึงขณะยังไม่พร้อม (notReady) → ไม่เปิด QR อัตโนมัติ 12ms
+     × renew ของ expire() ล้มแล้ว session หาย → notice เลือกวิธีใหม่ คู่กับข้อความ error (ไม่หาย) 4ms
+     × unmount ระหว่าง showQr ที่รอ syncAffiliateBefore → ไม่เรียก openQr (ไม่ confirm PI) — กฎข้อ 29g 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+AssertionError: expected "vi.fn()" to be called 1 times, but got 2 times
+TypeError: .toMatch() expects to receive a string, but got undefined
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+TypeError: Cannot read properties of undefined (reading 'catch')
+      Tests  4 failed (4)
+
+GREEN: storefront vitest ทั้งชุด 148 ไฟล์ / 2184 test ผ่าน; lint 0 error; typecheck ผ่าน
+e2e (prod build ของ branch นี้): pay-27-promptpay-amount-changed, fs-21-customer-limit, payments-promptpay-already-paid,
+  pay-15-promptpay-go-to-cart — 15 passed
+  regression ชุดเต็ม (98 ไฟล์) รันบน build ของ FS-28 ที่รวมการแก้นี้ — ดู FS-28-tests.txt
