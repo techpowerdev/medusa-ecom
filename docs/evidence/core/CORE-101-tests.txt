@@ -39,6 +39,7 @@
 - spec ใหม่ + throttle 20, `--repeat-each=20`:               20 passed (3.9m)
 - `pnpm --filter storefront exec playwright test e2e/core-14g-action-stale-jwt.spec.ts --project=chromium --repeat-each=30 --workers=1`
                                                              30 passed (2.1m)
+- หลัง merge origin/develop (750b0698) + build storefront ใหม่, `--repeat-each=20`:   20 passed (1.4m)
 
 ## อื่นๆ
 - `pnpm lint && pnpm typecheck` ผ่าน
