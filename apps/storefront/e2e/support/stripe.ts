@@ -3,14 +3,13 @@ import { APIRequestContext, BrowserContext, Frame, Locator, Page, expect } from 
 import { BACKEND_URL } from "./fixtures"
 import { Customer, shippingOptionId } from "./medusa"
 import { addToCartFromPdp } from "./server-action"
-import { stripeE2eMode } from "./stripe-env"
+import { stripeApi, stripeEnvMode } from "./stripe-api"
 
-// PAY-2: อ่านผลจาก Stripe test mode ด้วย secret key จาก env (test key เท่านั้น) และพา checkout ไปถึงขั้น payment
+// PAY-2: อ่านผลจาก Stripe test mode (secret key จาก env ผ่าน stripeApi เท่านั้น — SEC-1) และพา checkout ไปถึงขั้น payment
 
-export const STRIPE_SECRET = process.env.STRIPE_API_KEY ?? ""
 export const STRIPE_PUBLISHABLE = process.env.NEXT_PUBLIC_STRIPE_KEY ?? ""
 // key ไม่ครบใน CI หรือผิดรูปแบบ → throw ตอนโหลด spec (fail ไม่ใช่ skip เงียบ) — ดู stripe-env.ts
-const mode = stripeE2eMode({ ci: !!process.env.CI, secret: STRIPE_SECRET, publishable: STRIPE_PUBLISHABLE })
+const mode = stripeEnvMode(STRIPE_PUBLISHABLE)
 export const HAS_STRIPE_SECRET = mode.secret
 export const HAS_STRIPE_UI = mode.ui
 
@@ -24,13 +23,10 @@ export type PaymentIntent = {
   next_action?: { promptpay_display_qr_code?: { data: string } } | null
 }
 
-export async function retrievePaymentIntent(request: APIRequestContext, id: string): Promise<PaymentIntent> {
+/** `_request` คงไว้ให้ผู้เรียกเดิม — Stripe เรียกผ่าน stripeApi (fetch) ไม่ผ่าน Playwright (SEC-1) */
+export async function retrievePaymentIntent(_request: APIRequestContext, id: string): Promise<PaymentIntent> {
   expect(HAS_STRIPE_SECRET, "ต้องใช้ Stripe test key (sk_test_) เท่านั้น").toBe(true)
-  const res = await request.get(`https://api.stripe.com/v1/payment_intents/${id}`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-  })
-  expect(res.status(), `retrieve PaymentIntent ${id}`).toBe(200)
-  return res.json()
+  return stripeApi<PaymentIntent>("GET", `/v1/payment_intents/${id}`)
 }
 
 /** สแกน QR ใน test mode: กด authorize แล้วรอจน PI succeeded ก่อนปิดหน้า (ปิดทันที = request ไป pm-hooks.stripe.com ถูกตัด — review #203 B1) */

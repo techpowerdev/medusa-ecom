@@ -2,7 +2,8 @@ import { APIRequestContext } from "@playwright/test"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Customer, Headers, adminHeaders, createCustomer, publishableKey, variantOf } from "./support/medusa"
-import { HAS_STRIPE_SECRET, PROMPTPAY_PROVIDER, STRIPE_SECRET, retrievePaymentIntent } from "./support/stripe"
+import { HAS_STRIPE_SECRET, PROMPTPAY_PROVIDER, retrievePaymentIntent } from "./support/stripe"
+import { stripeApi } from "./support/stripe-api"
 
 // PAY-5: spec 06 กฎข้อ 7 / AC-11 — race ระหว่าง QR PromptPay หมดอายุกับการชำระสำเร็จ (Stripe test mode จริง + webhook)
 // PAY-5 พบกรณี (b) — Medusa 2.22.1 ลบ session ได้แม้ PI `succeeded` → ADR-015 (A + D)
@@ -61,16 +62,12 @@ function newPromptPaySession(request: APIRequestContext, headers: Headers, colle
 }
 
 /** confirm PI ฝั่ง server (test mode) ให้เป็น requires_action พร้อม QR — แทน confirmPromptPayPayment ของ Stripe.js */
-async function confirmPromptPay(request: APIRequestContext, intentId: string, email: string) {
-  const res = await request.post(`https://api.stripe.com/v1/payment_intents/${intentId}/confirm`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-    form: {
-      "payment_method_data[type]": "promptpay",
-      "payment_method_data[billing_details][email]": email,
-    },
+function confirmPromptPay(intentId: string, email: string) {
+  type Confirmed = { status: string; next_action: { promptpay_display_qr_code: { data: string } } }
+  return stripeApi<Confirmed>("POST", `/v1/payment_intents/${intentId}/confirm`, {
+    "payment_method_data[type]": "promptpay",
+    "payment_method_data[billing_details][email]": email,
   })
-  expect(res.status(), `confirm PaymentIntent ${intentId}`).toBe(200)
-  return res.json()
 }
 
 /** payment_status ของ order ที่ payment อ้าง PI นี้ ("no-order" = เงินถูกตัดแต่ไม่มี order) */
@@ -105,7 +102,7 @@ test("AC-11: ชำระ PromptPay สำเร็จแล้วทันท�
 
   await step("Given cart ที่มี session PromptPay และ PI อยู่ requires_action", async () => {
     ctx = await storeCartWithPromptPay(request, pk, customer)
-    const intent = await confirmPromptPay(request, ctx.intentId, customer.email)
+    const intent = await confirmPromptPay(ctx.intentId, customer.email)
     expect(intent.status).toBe("requires_action")
     await page.goto(intent.next_action.promptpay_display_qr_code.data)
   })

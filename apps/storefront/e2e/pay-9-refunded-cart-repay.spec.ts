@@ -15,13 +15,13 @@ import {
 import {
   CARD_PROVIDER,
   HAS_STRIPE_UI,
-  STRIPE_SECRET,
   cartIdOf,
   cartPaymentState,
   continueToReview,
   fillCard,
   sessionIntentId,
 } from "./support/stripe"
+import { stripeApi } from "./support/stripe-api"
 import { WorkflowExecution, cartCompletionSettled } from "./support/cart-completion"
 import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
 
@@ -37,12 +37,8 @@ let pk: string
 let variantId: string
 let campaignId: string
 
-async function stripeRefunds(request: APIRequestContext, intentId: string): Promise<{ status: string }[]> {
-  const res = await request.get(`https://api.stripe.com/v1/refunds?payment_intent=${intentId}`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-  })
-  expect(res.status(), `list refunds of ${intentId}`).toBe(200)
-  return (await res.json()).data
+async function stripeRefunds(intentId: string): Promise<{ status: string }[]> {
+  return (await stripeApi<{ data: { status: string }[] }>("GET", `/v1/refunds?payment_intent=${intentId}`)).data
 }
 
 /** flash config ของแคมเปญ: สิทธิ์ต่อคน `perCustomerLimit` ชิ้น (total_cap 50) */
@@ -124,7 +120,7 @@ test("AC-22c: ใช้สิทธิ์ flash จาก cart อื่นร�
 
   await step("Medusa คืนเงินอัตโนมัติเต็มจำนวน (compensatePaymentIfNeededStep)", async () => {
     await expect
-      .poll(async () => (await stripeRefunds(request, firstIntent)).map((r) => r.status), { timeout: 60_000 })
+      .poll(async () => (await stripeRefunds(firstIntent)).map((r) => r.status), { timeout: 60_000 })
       .toEqual(["succeeded"])
     // Stripe/Medusa มี refund ก่อน compensation ของ Medusa จบ: ยัง recreate session ด้วย PI เดิม 2 รอบ (แถว pending ชั่วคราว)
     // ถ้าไปหน้า payment ช่วงนั้น checkout เลือก session ชั่วคราวไว้ (CI run 44896944640/44902940179/44907726201)

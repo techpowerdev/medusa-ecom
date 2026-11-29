@@ -4,13 +4,13 @@ import {
   CARD_PROVIDER,
   HAS_STRIPE_UI,
   PROMPTPAY_PROVIDER,
-  STRIPE_SECRET,
   cartIdOf,
   checkoutToPayment,
   continueToReview,
   retrievePaymentIntent,
   sessionIntentId,
 } from "./support/stripe"
+import { stripeApi } from "./support/stripe-api"
 
 // PAY-26 (spec 01 กฎข้อ 157, AC-199, ADR-035): ลูกค้าที่สร้าง session บัตรแล้วเพิ่มที่อยู่ในบัญชี ยังเลือกพร้อมเพย์ได้ (เดิม 500 —
 // idempotency key ของ Stripe customer ซ้ำข้าม provider, medusajs/medusa#12526) และบัตร/พร้อมเพย์ใช้ Stripe customer ตัวเดียว
@@ -69,11 +69,10 @@ test("AC-199: บัตร → เพิ่มที่อยู่ในบั�
   })
 
   await step("And Stripe มี customer ของอีเมลนี้ 1 ตัว และ PaymentIntent ทั้งสองวิธีชี้ customer นั้น", async () => {
-    const res = await request.get(`https://api.stripe.com/v1/customers?email=${encodeURIComponent(customer.email)}`, {
-      headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-    })
-    expect(res.status(), "list Stripe customers").toBe(200)
-    const { data } = await res.json()
+    const { data } = await stripeApi<{ data: { id: string }[] }>(
+      "GET",
+      `/v1/customers?email=${encodeURIComponent(customer.email)}`
+    )
     expect(data, "Stripe customers ของอีเมลนี้").toHaveLength(1)
     const promptpayIntent = await sessionIntentId(request, pk, customer, cartId, PROMPTPAY_PROVIDER)
     const [card, promptpay] = await Promise.all([

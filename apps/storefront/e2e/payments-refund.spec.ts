@@ -10,7 +10,8 @@ import {
   publishableKey,
   variantOf,
 } from "./support/medusa"
-import { CARD_PROVIDER, HAS_STRIPE_SECRET, STRIPE_SECRET } from "./support/stripe"
+import { CARD_PROVIDER, HAS_STRIPE_SECRET } from "./support/stripe"
+import { stripeApi } from "./support/stripe-api"
 
 // PAY-4: spec 06 AC-6 — admin refund ฿100 บน order ที่ captured (บัตร, Stripe test mode)
 // refund ผ่านฟอร์มของ Medusa admin (POST /admin/payments/:id/refund → refundPaymentWorkflow) ไม่มีโค้ด refund ของเรา
@@ -69,12 +70,10 @@ async function placeCardOrder(request: APIRequestContext, pk: string, customer: 
   const intentId: string = withSession.payment_sessions[0].data.id
   expect(intentId).toMatch(/^pi_/)
 
-  const confirm = await request.post(`https://api.stripe.com/v1/payment_intents/${intentId}/confirm`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-    form: { payment_method: "pm_card_visa" },
+  const confirm = await stripeApi<{ status: string }>("POST", `/v1/payment_intents/${intentId}/confirm`, {
+    payment_method: "pm_card_visa",
   })
-  expect(confirm.status(), `confirm PaymentIntent: ${await confirm.text()}`).toBe(200)
-  expect((await confirm.json()).status).toBe("succeeded")
+  expect(confirm.status).toBe("succeeded")
 
   const done = await storeCall(request, store, `/store/carts/${cart.id}/complete`, {})
   expect(done.type, JSON.stringify(done)).toBe("order")
@@ -99,12 +98,8 @@ async function adminOrder(request: APIRequestContext, admin: Headers, orderId: s
 
 type StripeRefund = { amount: number; currency: string; status: string }
 
-async function stripeRefunds(request: APIRequestContext, intentId: string): Promise<StripeRefund[]> {
-  const res = await request.get(`https://api.stripe.com/v1/refunds?payment_intent=${intentId}`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-  })
-  expect(res.status(), "list Stripe refunds").toBe(200)
-  return (await res.json()).data
+async function stripeRefunds(intentId: string): Promise<StripeRefund[]> {
+  return (await stripeApi<{ data: StripeRefund[] }>("GET", `/v1/refunds?payment_intent=${intentId}`)).data
 }
 
 test("AC-6: admin refund ฿100 บน order บัตรที่ captured → Stripe refund 10000 สตางค์, order แสดงสถานะ refund (partially_refunded) และมี credit line ฿100", async ({
@@ -167,7 +162,7 @@ test("AC-6: admin refund ฿100 บน order บัตรที่ captured → 
   })
 
   await step("Stripe: มี refund 10000 สตางค์ (THB) สถานะ succeeded บน PaymentIntent ของ order", async () => {
-    const refunds = await stripeRefunds(request, paid.intentId)
+    const refunds = await stripeRefunds(paid.intentId)
     expect(refunds).toHaveLength(1)
     expect(refunds[0]).toMatchObject({ amount: REFUND_THB * 100, currency: "thb", status: "succeeded" })
   })
