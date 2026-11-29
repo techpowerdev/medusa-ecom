@@ -58,6 +58,9 @@
 | ADM-51 | 08 | (ชุด B #9) icon sidebar `Gift`/`Link`/`UserGroup` — ไม่ซ้ำเมนู Medusa ไม่ใช่สีเต็ม | PR เอกสารชุด B | ✓ |☑ #646 |
 | SEC-1 | — | (ปิดรอบ, owner อนุมัติ 2026-11-29) Stripe secret key ไม่ลง trace/call log ของ e2e — เรียก Stripe ผ่าน `stripeApi` (Node `fetch`) ใน `e2e/support/stripe-api.ts` ที่เดียว + unit guard | — | — | ☐ |
 | R51-close | 01, 03, 05, 06, 08, 09 | ปิดรอบ: ติ๊ก AC, ย้ายตารางรอบ 44–51 ไป history, go-live ข้อ 1–17, อัปเดต body #603 | ทุกตัวข้างบน | — | ☐ |
+| OPS-42 | 07 | (CI, ADR-037) shard `storefront-e2e` 4 ชุด + job รวมชื่อเดิม + ตรวจ webhook Stripe ที่ job รวม | PR เอกสาร OPS-CI | — | ☐ |
+| OPS-43 | 07 | (CI, ADR-037) `retries` 1 เฉพาะ CI + trace `retain-on-failure` + รายชื่อ flaky ใน job summary | OPS-42 | — | ☐ |
+| CORE-101 | 01 | (CI) หาสาเหตุ/แก้ flaky `core-14g` AC-120 (cookie cart หายหลัง action) ไม่พึ่ง retry | PR เอกสาร OPS-CI | — | ☐ |
 
 - ลำดับ: PAY-26 ∥ 24a ∥ 24b → 24c (หลัง 24a) → ปิดรอบ · merge: PAY-26 → 24a → 24c → 24b · ทุก task ผ่าน qa (`docs/evidence/r51/<TASK>/`)
 - dependency ใหม่: `@medusajs/payment-stripe` 2.22.1 (PAY-26 — ADR-035 ข้อ 4) · ไฟล์ร่วม: e2e totals/แถว + `sfui-baseline.json` 24a → 24c
@@ -67,6 +70,8 @@
 - PAY-27 (2026-11-29): redirect review→payment (กฎ 127) ย้ายไป client; #652 เพิ่ม `requires_more` (กฎ 30f) · `digital-checkout.ts`/`payment-session.ts` PAY-28 → PAY-27
 - backlog (owner 2026-11-29 ไม่ทำรอบนี้): ข้อ 10 "no limit" ของ dashboard · ข้อ 13 Next prefetch 404
 - หลัง merge: restart server ทดสอบของ owner (backend ด้วย) → ลอง flow ซ้ำ → อัปเดต #603 → owner merge/tag v0.4.0
+- **CI** (owner 2026-11-29 — ทำทันที ไม่รอ release; ADR-037 accepted): OPS-42 → OPS-43 · CORE-101 ∥ · ไม่อยู่ใน Depends ของ R51-close ไม่บล็อก #603 ·
+  `ci.yml` OPS-42 → OPS-43 (→ OPS-37) · CLAUDE.md ข้อ 6/หัวข้อ merge: session หลักแก้หลัง OPS-43 merge (ADR-037)
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -297,6 +302,7 @@ ADR-030 accepted 2026-11-26 · **stack** (owner อนุญาต 2026-11-26 �
 ## คำถามที่รอ owner
 
 - **v0.4.0**: #603 **พักจนรอบ 51 merge ครบ** (owner 2026-11-29) → แล้ว owner merge `develop → main` + tag `v0.4.0`
+- **ADR-037** (CI e2e shard/retry/trace) ✅ accepted owner 2026-11-29 · Q-R51-CI-1 (ไม่ block): ถ้า 4 shard ได้ median > 20 นาที → 6 shard (แนะนำ) หรือไล่ test ที่ช้า (spec 07)
 
 - **รอบ 51** — Q-R51-1..3 ✅ owner ตอบ (ก) 2026-11-29 (spec 01 "Open questions (รอบ 51)"); ชุด B Q-R51-4..7 ✅ ตอบครบ 2026-11-29:
   - Q-R51-1 ✅ owner ตอบ (ก) 2026-11-29: dropdown ตะกร้าแสดงแค่ "รวมค่าสินค้า"
