@@ -63,6 +63,7 @@
 - ขั้น 0 (ขนาน): qa ลอง flow ที่ยังไม่ทดสอบ (ซื้อกลุ่ม, บัตรกำนัล, ค้นหา, affiliate, admin, พร้อมเพย์ลูกค้าใหม่, คืนสินค้า) — เจอเพิ่มรวมรอบนี้
 - **ชุด B** (qa exploratory 2026-11-29 — owner สั่งแก้ก่อน v0.4.0): PAY-28 → PAY-27 → FS-28 (FS-28 รอ FS-27 ด้วย) · 24c → 24d · 24a → 25b · FS-27, PAY-28, AF-28, 25a, ADM-51 ∥ ทุกตัว
 - ไฟล์ร่วมชุด B: `payment-button/index.tsx` PAY-27 → FS-28 · `checkout-error.ts` PAY-28 → FS-28 · `discount-code` 24c → 24d (PAY-27/28 ไม่แตะ) · `order-details-template.tsx` 24a → 25b · `sfui-baseline.json` ตัวหลัง sync · ไม่มี dependency ใหม่
+- PAY-27 (2026-11-29): redirect review→payment (กฎ 127) ย้ายไป client; #652 เพิ่ม `requires_more` (กฎ 30f) · `digital-checkout.ts`/`payment-session.ts` PAY-28 → PAY-27
 - backlog (owner 2026-11-29 ไม่ทำรอบนี้): ข้อ 10 "no limit" ของ dashboard · ข้อ 13 Next prefetch 404
 - หลัง merge: restart server ทดสอบของ owner (backend ด้วย) → ลอง flow ซ้ำ → อัปเดต #603 → owner merge/tag v0.4.0
 
