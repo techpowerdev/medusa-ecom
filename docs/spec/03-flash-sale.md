@@ -501,7 +501,7 @@ Status: draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ
 | FS-26 | e2e hygiene flash: `stripeRefunds`/`ok` ร่วม + catch ของ `createFlashCampaign` (กฎข้อ 31) | ไฟล์ในกฎข้อ 31, `e2e/support/*` | ~60 LOC (ส่วนใหญ่ย้าย) | AC-33 | PR เอกสารปิดรอบ 42 | — |
 
 ## Follow-up รอบ 51 (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ก่อน release)
-Status: accepted (owner 2026-11-29 — Q-R51-4 = (ก), Q-R51-5 = (ก)) · ต่อจากกฎข้อ 31, AC-33
+Status: done (ปิดรอบ 51 2026-11-30 — FS-27 #647, FS-28 #658) · accepted (owner 2026-11-29 — Q-R51-4 = (ก), Q-R51-5 = (ก)) · ต่อจากกฎข้อ 31, AC-33
 Goal (owner's words): **bug เสียรายได้** — flash sale หมดเวลา (`ends_at` อดีต) ระหว่างที่ cart ถึงขั้นจ่ายแล้ว → complete ยังได้ส่วนลด; หน้า cart หลังหมดเวลายังแสดงส่วนลด/ป้าย `*-FLASH` ขณะ PDP แสดงราคาเต็ม
 Out of scope: ระยะผ่อนผันหลัง `ends_at` (Q-R51-4 ทาง (ข)); job เบื้องหลังที่ refresh cart (Q-R51-5 ทาง (ข)); หน้าที่เปิดค้างข้าม `ends_at` โดยไม่ reload (กฎข้อ 19 เดิม — ด่านจริงคือกฎข้อ 32);
 draft order/order edit ของ admin (กฎข้อ 6g เดิม)
@@ -531,31 +531,32 @@ none (check ใหม่ใน hook เดิม + code ใหม่ใน allow
         **ทางที่ตัดเงินแล้ว** (บัตรหลัง PI `succeeded`, พร้อมเพย์ทางสำรอง) → นับเป็น "รู้เหตุ" ของกฎข้อ 27 (`checkout-refunded-notice`) และของ spec 06 กฎข้อ 17 (`promptPayFinishAction` → `promptpay-go-to-cart` ไม่มีปุ่มเริ่มชำระใหม่)
         และ**ไม่เรียก** `applyPromotions` — Medusa ยังไม่คืนเงิน (คืนในเส้นทาง webhook ที่หน่วง ~5 วินาที ต้องใช้ session เดิม) การคำนวณ cart ใหม่เกิดเมื่อลูกค้าเปิด `/cart` ตามข้อ (b)
         ซึ่ง guard PAY-28 (spec 06 กฎข้อ 30) ตอบ 409 `PAYMENT_ALREADY_COMPLETED` จนกว่า Medusa คืนเงินครบ;
-        **ทางที่ยังไม่ตัดเงิน** (manual payment) → เรียก action เดิม `applyPromotions(<โค้ดของลูกค้าที่อยู่ใน cart>)` 1 ครั้งหลังแสดงข้อความ (จุดเรียก: แขนง `ManualTestPaymentButton` ของ `checkout/components/payment-button/index.tsx`) แล้ว `router.refresh()` → ยอดในหน้าเป็นราคาปกติ
+        **ทางที่ยังไม่ตัดเงิน** (manual payment) → เรียก action เดิม `applyPromotions(<โค้ดของลูกค้าที่อยู่ใน cart>)` (จุดเรียก: แขนง `ManualTestPaymentButton` ของ `checkout/components/payment-button/index.tsx`; ปุ่มยืนยัน disabled จนคำนวณเสร็จ) สำเร็จ → แสดงข้อความแล้ว `router.refresh()` → ยอดในหน้าเป็นราคาปกติ (สำเร็จแล้วไม่เรียกซ้ำต่อ mount);
+        ล้ม → ข้อความ "โปรโมชันหรือแฟลชเซลสิ้นสุดแล้ว แต่ระบบปรับราคาไม่สำเร็จ กรุณากดยืนยันคำสั่งซื้ออีกครั้ง" (`unauthorized` → ข้อความเข้าสู่ระบบใหม่) และกดยืนยันครั้งถัดไปคำนวณใหม่อีกครั้ง (review #658)
         (หลัง PAY-27: Medusa ลบ session manual เพราะยอดเปลี่ยน → แขนง manual ถูกแทนด้วย `review-payment-reset-notice` ของ spec 06 กฎข้อ 29e ไม่ redirect —
         ข้อความของข้อนี้ต้องเก็บใน state ที่อยู่รอดการเปลี่ยนแขนง (เช่น ของ `PaymentButton` ไม่ใช่ของ `ManualTestPaymentButton`) แล้วแสดงคู่กับ notice);
     (b) (Q-R51-5 = (ก) owner 2026-11-29) `/cart` และ checkout: line ที่มี adjustment ของ promotion อัตโนมัติ (`is_automatic`, code ไม่ขึ้นต้น `GB-`) แต่ variant ไม่มี flash offer ที่ยังไม่เลย `ends_at` (`flashOfferForVariant` = null)
         ในข้อมูล FS-4 ที่ `getCartFlashChecks` ดึงอยู่แล้ว = "อาจค้าง" (**ข้อมูล FS-4 เป็น null — request ล้ม → ข้ามการตัดสิน ไม่เรียก ไม่แสดง**) → เรียก `applyPromotions` แบบข้อ (a)
-        **ครั้งเดียวต่อ (cart id + ชุด promotion id ที่อาจค้าง)** จำใน `sessionStorage` แล้ว `router.refresh()`;
+        **ครั้งเดียวต่อ (cart id + ชุด promotion id ที่อาจค้าง)** จำใน `sessionStorage` **เมื่อ action สำเร็จ** แล้ว `router.refresh()`;
         แสดง `cart-flash-ended-notice` (`role="status"`) "แฟลชเซลสิ้นสุดแล้ว ราคาในตะกร้าปรับเป็นราคาปกติ" **เฉพาะเมื่อ promotion id ที่อาจค้างหายไปจาก cart หลังคำนวณใหม่** (เทียบ adjustment ก่อน/หลังจาก cart ที่ action คืน) —
         ยังอยู่ = promotion อัตโนมัติที่ไม่ใช่ flash (FS-4 คืนเฉพาะแคมเปญ flash ที่ active จึงแยกจาก "flash หมด" ไม่ได้ก่อนคำนวณ) → ไม่แสดง ไม่ลองซ้ำ;
-        action ได้ 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28 — ยังมีการชำระค้าง) → ไม่จำว่าลองแล้ว ไม่แสดง notice (โหลดหน้าครั้งถัดไปลองใหม่); ตรวจเฉพาะตอนโหลดหน้า (ไม่ตั้ง timer ที่ `ends_at`);
+        action ล้มทุกแบบ — 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28 — ยังมีการชำระค้าง), 409 lock ของ Medusa ที่ไม่มี code (webhook คืนเงินถือ lock ของ cart — CI #659), 5xx/network — → ไม่จำว่าลองแล้ว ไม่แสดง notice (โหลดหน้าครั้งถัดไปลองใหม่ ครั้งเดียวต่อการโหลดหน้า); ตรวจเฉพาะตอนโหลดหน้า (ไม่ตั้ง timer ที่ `ends_at`);
     (c) การตัดสิน "อาจค้าง" และ "หายไปหลังคำนวณ" เป็น pure function ใน `lib/util/flash-sale.ts` (unit) ใช้ข้อมูลชุดเดียวกับ `cartFlashExceeded` — ไม่เพิ่ม request
 
 ### Acceptance criteria (รอบ 51)
-- ☑ AC-34 (FS-27, กฎข้อ 32) integration http ใหม่ `integration-tests/http/fs-27-promotion-ended.spec.ts` (ลูกค้า login เจ้าของ cart, manual payment):
+- ☑ AC-34 (FS-27 #647, กฎข้อ 32) integration http ใหม่ `integration-tests/http/fs-27-promotion-ended.spec.ts` (ลูกค้า login เจ้าของ cart, manual payment):
   (a) Given cart มีสินค้า flash (adjustment อัตโนมัติ) พร้อมจ่าย When ตั้ง `ends_at` ของ campaign เป็นอดีต (Promotion module) แล้ว `POST /store/carts/:id/complete` Then 409 `code: "PROMOTION_ENDED"`
       (**ล้มบน develop** — ได้ order ที่มีส่วนลด), ไม่มี order, `FlashSaleReservation` ของ cart = 0 และ `units_sold`/`FlashSaleUsage` ไม่เปลี่ยน;
   (b) โค้ด (`is_automatic: false`) ที่ campaign หมดเวลาหลังใส่ → 409 เดียวกัน; promotion `status` เป็น `inactive` หลังใส่ → 409 เดียวกัน; (c) campaign ยังไม่หมด → ได้ order ตามเดิม (AC-2/AC-3 เดิมผ่าน);
   (d) หลัง 409 เรียก `POST /store/carts/:id/promotions` ด้วยโค้ดเดิมของลูกค้า → adjustment ของ promotion ที่หมดหายไป, `total` = ราคาเต็ม และ complete ได้ order ราคาเต็ม;
   (e) unit ของ `assertPromotionsActive`: ไม่มี adjustment → ไม่เรียก module; ทุก id active → ผ่าน
-- AC-35 (FS-28, กฎข้อ 33) unit Vitest: map `PROMOTION_ENDED` → ข้อความไทยของกฎ (ค่าที่คาดสร้างจาก constant จริง และไม่เท่าข้อความ fallback), `promptPayFinishAction` นับเป็นรู้เหตุ,
+- ☑ AC-35 (FS-28 #658, กฎข้อ 33) unit Vitest: map `PROMOTION_ENDED` → ข้อความไทยของกฎ (ค่าที่คาดสร้างจาก constant จริง และไม่เท่าข้อความ fallback), `promptPayFinishAction` นับเป็นรู้เหตุ,
   helper "อาจค้าง" (ไม่มี offer → อาจค้าง; มี offer → ไม่; `GB-*` → ไม่; ข้อมูล FS-4 = null → ไม่ตัดสิน; ลองแล้ว → ไม่ลองซ้ำ) และ "หายไปหลังคำนวณ"
-  (promotion อัตโนมัติที่ไม่ใช่ flash ยังอยู่หลังคำนวณ → ไม่มี notice; 409 `PAYMENT_ALREADY_COMPLETED` → ไม่จำว่าลองแล้ว ไม่มี notice);
+  (promotion อัตโนมัติที่ไม่ใช่ flash ยังอยู่หลังคำนวณ → ไม่มี notice; ล้มทุกแบบ (409 `PAYMENT_ALREADY_COMPLETED`, 409 lock, `failed`) → ไม่จำว่าลองแล้ว ไม่มี notice);
   e2e ใหม่ `e2e/fs-28-flash-ended.spec.ts` (1280 + 375, ลูกค้า login): (a) Given cart มีสินค้า flash ที่ campaign เพิ่งหมด (ตั้ง `ends_at` อดีตผ่าน admin API) When เปิด `/th/cart`
   Then ภายใน 10 วินาทีเห็น `cart-flash-ended-notice` (อักษรไทย), แถวไม่มีราคาขีดฆ่าของ flash และ `cart-total` = `total` ของ API ที่ไม่มี adjustment (**ล้มบน develop** — ยังเห็นส่วนลด);
   reload → ไม่มี `POST /store/carts/:id` เพิ่ม (นับ request); (b) cart ที่มี promotion อัตโนมัติที่ไม่ใช่ flash (ไม่มี `FlashSaleConfig`) → ไม่มี `cart-flash-ended-notice` และยิงคำนวณใหม่ไม่เกิน 1 ครั้งตลอดการ reload 3 ครั้ง;
-  (c) manual payment: route mock complete ตอบ 409 `PROMOTION_ENDED` ในขั้น review → เห็นข้อความของกฎข้อ 33a แล้ว `cart-total` เป็นราคาปกติ และเห็น `review-payment-reset-notice` (URL ยัง `step=review`) โดยข้อความของกฎข้อ 33a ยังแสดงอยู่;
+  (c) manual payment: ขั้น review โหลดแล้วตั้ง `ends_at` ของ campaign เป็นอดีต แล้วกดยืนยัน → complete จริงของ backend (FS-27) ตอบ 409 `PROMOTION_ENDED` (ไม่ใช้ route mock — `placeOrder` เป็น server action ที่ยิงจากฝั่ง Next) → เห็นข้อความของกฎข้อ 33a แล้ว `cart-total` เป็นราคาปกติ และเห็น `review-payment-reset-notice` (URL ยัง `step=review`) โดยข้อความของกฎข้อ 33a ยังแสดงอยู่;
   (d) **บัตร Stripe test จริง (แบบ AC-31)**: ขั้น review จ่ายบัตร `4242…` โดยหน่วง request complete ของ storefront (route) จนตั้ง `ends_at` ของ campaign เป็นอดีตแล้วปล่อย → เห็น `checkout-refunded-notice`;
       ลูกค้าคลิกไปตะกร้าทันที (ภายใน 5 วินาที — ก่อน webhook) → `/th/cart` ไม่ทำให้ session ถูกลบ; ภายใน 30 วินาที `GET /admin/payments/:id` มี refund เต็มจำนวน, ไม่มี order,
       log backend ไม่มี `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` (ไม่มี orphan) และหลังคืนเงินแล้ว reload `/th/cart` ได้ราคาปกติ (**ล้มบน develop + ไม่มี PAY-28** — orphan);
@@ -574,7 +575,7 @@ TDD: AC-34 (a) ล้มบน develop ก่อน · qa: สร้าง flash
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
 | FS-27 | ☑ #647 — (backend, เงิน) ด่าน `PROMOTION_ENDED` ตอน complete (กฎข้อ 32) | `src/workflows/hooks/promotion-active.ts` (ใหม่ + unit), `src/workflows/hooks/complete-cart-validate.ts` (เรียก check), `src/api/error-handler.ts` (allow-list), `integration-tests/http/fs-27-promotion-ended.spec.ts` (ใหม่) | ~40 LOC + ~200 LOC test | AC-34 | PR เอกสารชุด B (Q-R51-4 = ก ☑) | — | `complete-cart-validate.ts` (FS-27 เท่านั้นในรอบนี้) |
-| FS-28 | (storefront) ข้อความ + ให้ Medusa คำนวณ cart ใหม่เมื่อ `PROMOTION_ENDED`/flash ค้าง (กฎข้อ 33) | `lib/util/{checkout-error,promptpay-finish,flash-sale}.ts` (+ test), `lib/data/flash-sales.ts` (`getCartFlashChecks` คืนรายการอาจค้าง), component ใหม่ `modules/cart/components/flash-ended-refresh`, ผู้ใช้ใน `modules/cart/templates/index.tsx` และ summary ของ checkout, `modules/checkout/components/payment-button/index.tsx` (แขนง manual ของกฎข้อ 33a เท่านั้น), e2e `fs-28-flash-ended.spec.ts` | ~100 LOC + ~300 LOC test | AC-35 | **FS-27** (code จริง), **PAY-28** (guard — e2e (d) และ 409 ของข้อ 33b), **PAY-27** (ไฟล์ร่วม — ตัวหลัง sync) (Q-R51-5 = ก ☑) | ✓ | `payment-button/index.tsx` + `checkout-error.ts` ร่วมกับ PAY-27/PAY-28 (spec 06) — merge PAY-28 → PAY-27 → FS-28 (ข้อความ 33a ต้องอยู่รอดเมื่อ PAY-27 แทนแขนง manual ด้วย notice 29e); `cart/templates/index.tsx` (24c แตะ `items.tsx` คนละไฟล์) |
+| FS-28 | ☑ #658 — (storefront) ข้อความ + ให้ Medusa คำนวณ cart ใหม่เมื่อ `PROMOTION_ENDED`/flash ค้าง (กฎข้อ 33) | `lib/util/{checkout-error,promptpay-finish,flash-sale}.ts` (+ test), `lib/data/flash-sales.ts` (`getCartFlashChecks` คืนรายการอาจค้าง), component ใหม่ `modules/cart/components/flash-ended-refresh`, ผู้ใช้ใน `modules/cart/templates/index.tsx` และ `modules/checkout/templates/checkout-form/index.tsx` (ขั้น review — ใช้ข้อมูล FS-4 ชุดเดียวกับ FS-21), `modules/checkout/components/payment-button/index.tsx` (แขนง manual ของกฎข้อ 33a เท่านั้น), e2e `fs-28-flash-ended.spec.ts` | ~100 LOC + ~300 LOC test | AC-35 | **FS-27** (code จริง), **PAY-28** (guard — e2e (d) และ 409 ของข้อ 33b), **PAY-27** (ไฟล์ร่วม — ตัวหลัง sync) (Q-R51-5 = ก ☑) | ✓ | `payment-button/index.tsx` + `checkout-error.ts` ร่วมกับ PAY-27/PAY-28 (spec 06) — merge PAY-28 → PAY-27 → FS-28 (ข้อความ 33a ต้องอยู่รอดเมื่อ PAY-27 แทนแขนง manual ด้วย notice 29e); `cart/templates/index.tsx` (24c แตะ `items.tsx` คนละไฟล์) |
 
 ลำดับ: FS-27 ∥ PAY-28 → PAY-27 → FS-28 (FS-28 sync ไฟล์ร่วมหลัง PAY-27) · ตารางรวม: ROADMAP รอบ 51
 

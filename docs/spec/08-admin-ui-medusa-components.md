@@ -1347,7 +1347,7 @@ Status: draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ
   (ข) ไม่เพิ่มข้อยกเว้น — e2e ที่ต้องกดหน้า Medusa ใช้ API ของ Medusa ตั้งสถานะแทนการคลิก (ครอบ UI ของเราได้ แต่ไม่ครอบ "widget หายเองเมื่อแอดมินกดในหน้า Medusa" ของ AC-23)
 
 ## Follow-up รอบ 51 ชุด B (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ก่อน release)
-Status: accepted (owner 2026-11-29) · ต่อจากกฎ 54, AC-55 · ไม่มีคำถาม
+Status: done (ปิดรอบ 51 2026-11-30 — ADM-51 #646) · accepted (owner 2026-11-29) · ต่อจากกฎ 54, AC-55 · ไม่มีคำถาม
 Goal (owner's words): sidebar ของ admin — icon "บัตรกำนัล" (`GiftCards`) สีส้มต่างจากตัวอื่น, "แอฟฟิลิเอต" icon ซ้ำกับ "โปรโมชั่น", "ซื้อกลุ่ม" ซ้ำกับ "ลูกค้า"
 Out of scope: ลำดับ/ตำแหน่งเมนู (Medusa จัดเอง), label ของเมนู (i18n ของรอบ 46 คงเดิม)
 
@@ -1361,7 +1361,7 @@ Out of scope: ลำดับ/ตำแหน่งเมนู (Medusa จั�
     และไม่ซ้ำ icon ของเมนูหลักของ `@medusajs/dashboard` 2.22.1 (builder อ่านรายการจาก source ของ dashboard — main layout — ใส่เป็น constant ใน test พร้อม comment อ้างไฟล์); ห้าม icon ที่มี `fill` สีคงที่นอก `clipPath` (เช่น `GiftCards`)
 
 ### Acceptance criteria (รอบ 51 ชุด B)
-- ☑ AC-56 (ADM-51, กฎ 55) static ใน `src/admin/__tests__/medusa-ui.unit.spec.ts`: icon ของ 3 route ตรงตามกฎ, ไม่ซ้ำกัน, ไม่อยู่ในรายการ icon ของเมนูหลัก (**ล้มบน develop** — `GiftCards`, `ReceiptPercent`, `Users`);
+- ☑ AC-56 (ADM-51 #646, กฎ 55) static ใน `src/admin/__tests__/medusa-ui.unit.spec.ts`: icon ของ 3 route ตรงตามกฎ, ไม่ซ้ำกัน, ไม่อยู่ในรายการ icon ของเมนูหลัก (**ล้มบน develop** — `GiftCards`, `ReceiptPercent`, `Users`);
   render แต่ละ icon (`renderToStaticMarkup`) ไม่มี `fill="#` นอก `clipPath`; AC-2 เดิมผ่าน; qa ภาพ sidebar ที่ 1280 ทั้ง `lng=en` และไทย
 
 ### Tasks (รอบ 51 ชุด B)

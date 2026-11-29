@@ -1,10 +1,17 @@
 "use client"
 
 import { isManual, isStripeLike } from "@lib/constants"
-import { placeOrder } from "@lib/data/cart"
+import { applyPromotions, placeOrder } from "@lib/data/cart"
+import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { syncAffiliateBefore } from "@lib/util/checkout-affiliate"
 import { unauthorizedLoginPath } from "@lib/util/login-notice"
-import { REVIEW_REFUNDED_NOTICE } from "@lib/util/checkout-error"
+import {
+  PROMOTION_ENDED,
+  PROMOTION_ENDED_MESSAGE,
+  PROMOTION_ENDED_RECALC_FAILED_MESSAGE,
+  REVIEW_REFUNDED_NOTICE,
+} from "@lib/util/checkout-error"
+import { isCustomerCode } from "@lib/util/price-breakdown"
 import {
   PROMPTPAY_FALLBACK_MAX_REQUESTS,
   PROMPTPAY_POLL_MS,
@@ -27,12 +34,13 @@ import ErrorMessage from "../error-message"
 import PromptPayPaymentButton from "../promptpay-payment"
 import PromptPayOrderDelayed from "../promptpay-payment/order-delayed"
 import RefundedGoToCart from "../refunded-go-to-cart"
+import ReviewPaymentResetNotice from "./reset-notice"
 
 /**
  * CORE-4i-b (กฎข้อ 72) / CORE-76 (กฎข้อ 134 a2): ผลของ placeOrder — สำเร็จ = redirect ของ Next (ไม่มีผล) → null,
  * action ที่ reject เอง (request ของ action ล้ม) → `failed`
  */
-export const completeOrder = async (order: ReturnType<typeof placeOrder>): Promise<PlaceOrderOutcome | null> =>
+export const completeOrder = async (order: Promise<PlaceOrderOutcome | undefined>): Promise<PlaceOrderOutcome | null> =>
   (await order.catch((): PlaceOrderOutcome => ({ kind: "failed" }))) ?? null
 
 type Shown = CheckoutNotice | { kind: "delayed" }
@@ -44,7 +52,7 @@ type Shown = CheckoutNotice | { kind: "delayed" }
  * `paid` = ตัดเงินแล้วก่อน complete (บัตรหลัง PaymentIntent succeeded/requires_capture — FS-22);
  * `order(retry)` = เรียก placeOrder ของปุ่ม (retry = รอบอ่านซ้ำของ processing)
  */
-export const usePlaceOrder = (paid: boolean, order: (retry: boolean) => ReturnType<typeof placeOrder>) => {
+export const usePlaceOrder = (paid: boolean, order: (retry: boolean) => Promise<PlaceOrderOutcome | undefined>) => {
   const router = useRouter()
   const { countryCode } = useParams()
   const [shown, setShown] = useState<Shown | null>(null)
@@ -108,6 +116,8 @@ type PaymentButtonProps = {
   deliveryDone: boolean
   /** FS-21 (spec 03 กฎข้อ 26b): เกินสิทธิ์ flash ต่อคน → disable เหมือนยังไม่พร้อม */
   blocked?: boolean
+  /** PAY-27 (spec 06 กฎข้อ 29a): provider ของ session ล่าสุดที่ `Review` เห็นระหว่างขั้น review เปิดต่อเนื่อง (จำที่ `Review` ที่เดียว) */
+  lastProviderId?: string
   "data-testid": string
 }
 
@@ -115,6 +125,7 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   cart,
   deliveryDone,
   blocked = false,
+  lastProviderId,
   "data-testid": dataTestId,
 }) => {
   const notReady =
@@ -126,6 +137,23 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     !deliveryDone
 
   const paymentSession = cart.payment_collection?.payment_sessions?.[0]
+  const router = useRouter()
+  // FS-28 (spec 03 กฎข้อ 33a): manual complete ได้ PROMOTION_ENDED → ข้อความอยู่ที่นี่ (รอดการเปลี่ยนแขนงเป็น notice ของ spec 06 กฎข้อ 29e
+  // เมื่อ Medusa ลบ session เพราะยอดเปลี่ยน) แล้วให้ Medusa คำนวณ cart ใหม่ด้วยโค้ดของลูกค้า 1 ครั้งต่อ mount
+  // review #658: ข้อความตามผลจริงของการคำนวณใหม่ — ล้ม → ข้อความปรับราคาไม่สำเร็จ และให้คำนวณใหม่อีกเมื่อกดยืนยันครั้งถัดไป
+  const [promotionEnded, setPromotionEnded] = useState<string | null>(null)
+  const recalculated = useRef(false)
+  const onPromotionEnded = async () => {
+    if (recalculated.current) return setPromotionEnded(PROMOTION_ENDED_MESSAGE)
+    const codes = (cart.promotions ?? []).flatMap((p) => (p.code && isCustomerCode(p.code, cart.promotions) ? [p.code] : []))
+    const result = await settleAction(applyPromotions(codes))
+    if ("error" in result) {
+      return setPromotionEnded(actionErrorMessage(result.error, PROMOTION_ENDED_RECALC_FAILED_MESSAGE))
+    }
+    recalculated.current = true
+    setPromotionEnded(PROMOTION_ENDED_MESSAGE)
+    router.refresh()
+  }
 
   // PAY-19 (spec 06 กฎข้อ 21 — Q-P13 = ก): Medusa คืนเงินแล้วไม่มี session เหลือ (reload/Back/หลัง router.refresh ของ PAY-11/15)
   // → ข้อความคืนเงิน + ลิงก์ตะกร้าแทนปุ่ม disabled; ขั้น payment ยังเลือกวิธีชำระใหม่ได้ (PAY-9 สร้าง collection ใหม่)
@@ -135,33 +163,53 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     )
   }
 
-  switch (true) {
-    case isStripeLike(paymentSession?.provider_id):
-      return (
-        <StripePaymentButton
-          notReady={notReady}
-          cart={cart}
-          data-testid={dataTestId}
-        />
-      )
-    case isPromptPay(paymentSession?.provider_id):
-      return (
-        <PromptPayPaymentButton
-          notReady={notReady}
-          cart={cart}
-          data-testid={dataTestId}
-        />
-      )
-    case isManual(paymentSession?.provider_id):
-      return (
-        <ManualTestPaymentButton
-          cart={cart}
-          notReady={notReady}
-          data-testid={dataTestId}
-        />
-      )
-    default:
-      return <Button disabled>กรุณาเลือกวิธีชำระเงิน</Button>
+  return (
+    <>
+      {/* SFUI-21d (spec 09 กฎ 74 a): error ของขั้น review = Alert ผ่าน ErrorMessage ระยะห่างภายนอกที่ wrapper */}
+      {promotionEnded && (
+        <div className="mb-4">
+          <ErrorMessage error={promotionEnded} data-testid="checkout-promotion-ended" />
+        </div>
+      )}
+      {paymentBranch()}
+    </>
+  )
+
+  function paymentBranch() {
+    switch (true) {
+      // review #656: บัตร `requires_more` (PI ค้าง 3DS) ไม่มี Elements (PaymentWrapper) — useStripe นอก <Elements> throw; Review พาไป step=payment
+      case isStripeLike(paymentSession?.provider_id) && paymentSession?.status !== "requires_more":
+        return (
+          <StripePaymentButton
+            notReady={notReady}
+            cart={cart}
+            data-testid={dataTestId}
+          />
+        )
+      // PAY-27 (กฎข้อ 29a): session พร้อมเพย์ถูกลบเพราะยอดเปลี่ยน → render PromptPayCheckout ตัวเดิมต่อ ให้มันสร้าง QR ใหม่เอง (ข้อ b–d)
+      case isPromptPay(paymentSession?.provider_id ?? lastProviderId):
+        return (
+          <PromptPayPaymentButton
+            notReady={notReady}
+            cart={cart}
+            data-testid={dataTestId}
+          />
+        )
+      case isManual(paymentSession?.provider_id):
+        return (
+          <ManualTestPaymentButton
+            cart={cart}
+            notReady={notReady}
+            onPromotionEnded={onPromotionEnded}
+            data-testid={dataTestId}
+          />
+        )
+      // PAY-27 (กฎข้อ 29e): session หายระหว่างขั้น review (Medusa ลบเพราะยอดเปลี่ยน) → notice + ลิงก์เลือกวิธีใหม่; ยังไม่พร้อม → ปุ่ม disabled เดิม
+      case !notReady && !!lastProviderId && !paymentSession:
+        return <ReviewPaymentResetNotice />
+      default:
+        return <Button disabled>กรุณาเลือกวิธีชำระเงิน</Button>
+    }
   }
 }
 
@@ -275,9 +323,13 @@ const StripePaymentButton = ({
 const ManualTestPaymentButton = ({
   cart,
   notReady,
+  onPromotionEnded,
 }: {
   cart: HttpTypes.StoreCart
   notReady: boolean
+  /** FS-28 (spec 03 กฎข้อ 33a): ผล PROMOTION_ENDED ให้ `PaymentButton` แสดงและคำนวณ cart ใหม่ (ไม่แสดงซ้ำใน error ของปุ่มนี้) */
+  onPromotionEnded: () => Promise<void>
+  "data-testid"?: string
 }) => {
   const [submitting, setSubmitting] = useState(false)
   // EV-7c (กฎข้อ 24c): หน้า confirmed ใช้ country ของ URL ปัจจุบัน
@@ -285,8 +337,16 @@ const ManualTestPaymentButton = ({
   // AF-3b (กฎ 23): ส่ง metadata ของ cart ที่อ่านไว้ → placeOrder sync cookie `aff` ก่อน complete;
   // รอบอ่านซ้ำของ processing ไม่ sync อีก (sync แล้วตอนกดครั้งแรก — cart อาจ complete แล้ว)
   const placeManual = (retry: boolean) => placeOrder(cart.id, retry ? undefined : (cart.metadata ?? null), countryCode as string)
+  // FS-28 (กฎข้อ 33a): PROMOTION_ENDED → ให้ PaymentButton แสดงข้อความและคำนวณ cart ใหม่ — ปุ่มนี้ไม่มีผลให้แสดง
+  const placeWatched = (retry: boolean) =>
+    placeManual(retry).then(async (outcome) => {
+      if (outcome?.kind !== "refunded" || outcome.code !== PROMOTION_ENDED) return outcome
+      // review #658: รอคำนวณ cart ใหม่ก่อนปลดปุ่ม (submitting) — กันกดซ้ำระหว่าง applyPromotions
+      await onPromotionEnded()
+      return undefined
+    })
   // manual payment ไม่มีการตัดเงิน → refunded แสดงข้อความของ code / สต็อกไม่พอ (CORE-76 กฎข้อ 134a)
-  const { shown, start, busy } = usePlaceOrder(false, placeManual)
+  const { shown, start, busy } = usePlaceOrder(false, placeWatched)
 
   const onPaymentCompleted = async () => {
     await start()
