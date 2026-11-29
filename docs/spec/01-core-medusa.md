@@ -3315,3 +3315,56 @@ R51-close ครอบชุด B ด้วย (ติ๊ก AC ของ spec 0
 
 ### Open questions (รอบ 51 ชุด B)
 none — คำถามของชุด B ตอบครบแล้ว 2026-11-29: spec 03 Q-R51-4 = (ก), Q-R51-5 = (ก); spec 06 Q-R51-6 = (ค); spec 09 Q-R51-7 = (ก) default (owner ไม่ค้าน)
+
+## Follow-up รอบ 51 CI (2026-11-29 — flaky `core-14g` AC-120; ADR-037)
+Status: accepted (owner 2026-11-29: หาสาเหตุและแก้ ไม่พึ่ง retry) · ต่อจากกฎข้อ 162, AC-205 · งาน CI (shard/retry/trace) อยู่ใน spec 07 "Follow-up รอบ 51 (CI)" · ไม่บล็อก v0.4.0/R51-close
+Goal (owner's words): flaky ที่รู้แล้ว `e2e/core-14g-action-stale-jwt.spec.ts:102` (AC-120) — "ใส่เป็น task แยกให้หาสาเหตุ/แก้ (ไม่ใช่แค่พึ่ง retry)"
+Out of scope: เปลี่ยนกติกา AC-43 (GET ที่ไม่มี JWT ล้าง cookie cart) หรือกฎข้อ 84 (เว้น server action) โดยไม่ผ่าน owner; flaky ตัวอื่น
+
+### What Medusa already gives us (รอบ 51 CI)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| cart/auth ของ server action | `lib/data/cart.ts` ของ Medusa Next.js Starter + middleware ของเรา (`lib/util/stale-cart-cookie.ts` — CORE-14/14g) | ไม่เปลี่ยน (เว้นกฎข้อ 163c ซึ่งต้องหยุดรายงานก่อน) |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (รอบ 51 CI)
+163. (CORE-101 — CI ของ #651 และ #660: `core-14g-action-stale-jwt.spec.ts:102` AC-120 ล้มที่ "browser ยังมี cookie cart ตัวเดิม" (`:96–99`) Expected `cart_…` Received `undefined`
+     = cookie ถูกลบ ไม่ใช่ค่าอื่น):
+     (a) สอบสวนก่อนแก้: builder อ่าน log ของ job ที่ล้ม (`gh run view <run> --log-failed`) และ trace ใน artifact `e2e-evidence` ของ run นั้น (trace `"on"` ก่อน OPS-43;
+         artifact หมดอายุ 14 วันหลัง run — อ่านก่อน) แล้วระบุ: ขั้น (1)–(4) ที่ล้ม และ request ที่ตอบ `Set-Cookie: _medusa_cart_id=` แบบ `Max-Age=0` ก่อน assertion
+         (method, path, header `next-action`/`next-router-prefetch`/`rsc`, เวลาเทียบกับ response ของ action);
+         สมมติฐาน (ยังไม่ยืนยัน): **H1** GET ที่ไม่ใช่ action (prefetch ของลิงก์ที่ render หลังข้อความ error หรือเมื่อ viewport เปลี่ยน) เกิดหลังลบ JWT → middleware ล้าง cookie ตาม AC-43
+         (ถูกตาม spec — แบบ qa D-1 เดิมที่แก้ด้วย `networkidle` ก่อนลบ JWT `:130–132` แต่ไม่ครอบ request ที่เกิดหลัง action);
+         **H2** app เรียก `router.refresh()`/RSC GET เองหลัง action คืน `unauthorized` → การใช้งานจริงก็เสีย cookie (action ถัดไปไม่มี cart id = ผิดเจตนากฎข้อ 84); **H3** อื่นตามหลักฐาน
+     (b) H1 → แก้ที่ test: ระหว่างขั้น (1)–(4) กัน GET ที่เป็นการคาดเดา (header `next-router-prefetch`) ไม่ให้ถึง middleware (เช่น `page.route` abort เฉพาะ request ที่มี header นั้น
+         แล้ว `unroute` ก่อนขั้น reload) หรือ assert cookie ทันทีหลัง response ของ action ก่อน request อื่น — คง assertion เดิมทุกตัว (cookie ใน request ของ action, response ไม่ล้าง cookie,
+         ข้อความ, แถวสินค้า, cart ใน backend ไม่เปลี่ยน, reload แล้ว cookie ถูกล้าง) และ comment อ้างกฎข้อนี้; ไม่เพิ่ม `waitForTimeout`/timeout
+     (c) H2 (หรือ H3 ที่เป็น product) → **หยุดและรายงาน planner/owner** (แก้ product แตะกฎข้อ 84/AC-43) ห้ามแก้ test ให้ผ่าน
+     (d) ทำซ้ำไม่ได้และหลักฐานหมดอายุ → ไม่แก้ตามการเดา รายงานพร้อมผลที่รัน (แบบ spec 08 กฎ 32d)
+
+### Acceptance criteria (รอบ 51 CI)
+- AC-206 (CORE-101, กฎข้อ 163) (a) PR และ `docs/evidence/core/CORE-101-tests.txt` มี run id ที่อ่าน, ขั้นที่ล้ม, request ที่ล้าง cookie พร้อม header และข้อสรุป H — ไม่มีข้อนี้ = ไม่ผ่าน;
+  (b) diff ของ spec: จำนวน `expect(` ใน `expectSignInAgain` และขั้น reload ไม่ลด, ไม่มี `waitForTimeout`, ไม่เปลี่ยน timeout ใดๆ;
+  (c) ในเครื่อง (prod build) `pnpm --filter storefront exec playwright test e2e/core-14g-action-stale-jwt.spec.ts --repeat-each=20` ผ่าน 20/20 — ถ้าทำให้ล้มได้ก่อนแก้ (เช่น `--repeat-each` ขณะเครื่องโหลดสูง) แนบผล red;
+  (d) CI ของ PR เขียว; ส่วน "ไม่อยู่ในรายการ flaky ของ summary `storefront-e2e`" ให้ตรวจใน **PR ที่ merge หลังสุด**ระหว่าง CORE-101 กับ OPS-43
+      (CORE-101 merge ทีหลัง → ตรวจใน CI ของ CORE-101 เอง; OPS-43 merge ทีหลัง → ตรวจใน CI ของ OPS-43 แล้วติ๊กข้อนี้) — ถ้าทั้งคู่ merge ก่อนมีหลักฐาน PR ปิดรอบตรวจและติ๊กแทน;
+      CORE-101 merge ได้เมื่อ (a)–(c) และครึ่งแรกของ (d) ผ่าน
+
+### Test plan (รอบ 51 CI)
+| ระดับ | AC |
+|---|---|
+| วิเคราะห์ log/trace + e2e `--repeat-each=20` + CI | AC-206 |
+
+แก้ test เท่านั้น → ไม่ต้องมี qa REPORT (ถ้าเข้ากฎข้อ 163c → task ใหม่ที่มี qa)
+
+### Tasks (รอบ 51 CI)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| CORE-101 | (CI) หาสาเหตุ/แก้ flaky `core-14g` AC-120 — cookie cart หายหลัง action (กฎข้อ 163) | `apps/storefront/e2e/core-14g-action-stale-jwt.spec.ts`, `docs/evidence/core/CORE-101-tests.txt` | ~20 LOC test | AC-206 | PR เอกสาร OPS-CI (ADR-037) | — (test เท่านั้น) | — |
+
+ลำดับ: CORE-101 ∥ OPS-42 ∥ OPS-43 (spec 07) — อ่าน artifact ของ #651/#660 ก่อนหมดอายุ
+
+### Open questions (รอบ 51 CI)
+none
