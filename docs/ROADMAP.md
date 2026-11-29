@@ -102,25 +102,64 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 **รอบ 51** (review/qa ของ #640–#660):
 - (ตรวจ browser หลัง restart 2026-11-30) JWT เดิมใช้ไม่ได้หลัง restart backend (401) แต่หัวเว็บยังแสดง "ตะกร้า (3)" และหน้าบัญชีแสดงชื่อ ขณะที่ `/cart` ว่าง — storefront ควรล้าง session/พาไป login เมื่อ customer API ตอบ 401 (login ใหม่แล้วปกติ)
+- เกณฑ์คัด: ทุกข้อที่ review/qa ของ #640–#660 ขอให้ตามต่อ/บันทึก (follow-up, backlog, task, "บันทึกไว้", "ควร…") และยังจริงบน develop `eebc0497` ·
+  **ไม่รวม**: nit ที่ reviewer เขียนว่าไม่ต้องทำโดยไม่ขอให้บันทึก (#641 nit 1–2, #646 nit 1, #647 nit 1, #648 nit 3/5, #656 nit 4, re-review r51e #657 nit 1 `renewCount++`),
+  ข้อที่แก้แล้วใน PR ถัดมา (qa PAY-28 U-2 → #656; #656 nit 1–3, #657 nit 1–5, #658 nit 1–4 → re-review r51e/qa) และด่าน merge
 - เงิน/ชำระเงิน
-  - (qa FS-28) หลัง `checkout-refunded-notice` ปุ่มยืนยันยังกดได้ และสรุปยังแสดงราคา flash จนกว่า webhook มา (กดซ้ำไม่เกิด order/คืนเงินซ้ำ)
-  - (qa FS-28) replay webhook หลังคืนเงินแล้วเกิด alert `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` เตือนผิด (session ถูก reset หลังคืนเงิน — ADR-015 D)
-  - (qa U-1) หลังจ่ายแล้วแก้จำนวน/จัดส่ง/ที่อยู่ ได้ข้อความ fallback "ลองใหม่" (ไม่ใช่ข้อความของ spec 06 กฎข้อ 30d — action ที่ทิ้ง code)
-  - (nit 4 #652) `getOrSetCart` ได้ 409 ของ guard PAY-28 เมื่อเปลี่ยน region — ไม่มีการจัดการ/ข้อความเฉพาะ
-  - PI ของ session หาย (`resource_missing`) → guard fail closed ทำให้ cart แก้ไม่ได้ถาวร → เขียน runbook ใน `docs/ops/production.md`
-  - (review PAY-27b nit) `renewCount` (เพดาน 5) ไม่มี test · session ใหม่ที่มาระหว่าง `notReady` ไม่แสดงข้อความยอดใหม่
-  - (review FS-27 nit, #647) import `PROMOTION_ENDED` จาก hooks · comment อ้าง ADR เรื่องการ bump
-  - (review FS-28 nit) e2e นับ request ด้วย counter `[[]]` ที่หลวม · poll ซ้อน
-- storefront/test
-  - testid ของชื่อสินค้าในแถว order item: `product-name` vs `product-title` (spec 01 กฎข้อ 159e) ไม่ตรงกัน
-  - GB-8 (`group-buy/orders/:order_id`) ไม่คืน `requires_shipping`
-  - `sfui-12c` ใช้ helper ตัวที่ทดสอบเป็นค่าที่คาด · guard ของ return-form ไม่มี test
-  - (review ADM-51 nit, #646) icon `Link` ชื่อซ้ำ · test ตรวจสีคงที่แค่ `fill="#` ไม่ครอบ `fill` แบบ `rgb(` และ `stroke`
+  - (qa FS-28) หลัง `checkout-refunded-notice` ปุ่มยืนยันยังกดได้ และ summary ยังแสดงราคา flash จนกว่า webhook จะมา (กดซ้ำไม่เกิด order/คืนเงินซ้ำ)
+  - (qa FS-28) replay webhook `payment_intent.succeeded` หลังคืนเงินแล้ว เกิด alert `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` เตือนผิด (session ถูก reset หลังคืนเงิน — ADR-015 D)
+  - (qa PAY-28 U-1) หลังจ่ายแล้ว แก้จำนวน/วิธีจัดส่ง/ที่อยู่ ได้ข้อความ fallback "…กรุณาลองใหม่อีกครั้ง" ตามที่กฎข้อ 30d ยอมรับไว้ (action ที่ใช้ `sdk` ไม่เก็บ code)
+    แต่ผู้ใช้จะลองซ้ำทั้งที่จะล้มจนได้ order — qa เสนอให้ข้อความกฎข้อ 30d ขึ้นทุก action แก้ตะกร้า
+  - (review #652 nit 1) session บัตรที่ถูกปฏิเสธ (`requires_payment_method` + `last_payment_error`) แล้วแก้ cart โดยยอดไม่เปลี่ยน ถูกบันทึกเป็น `error`
+    → `paymentStepDone` false → redirect ไปขั้น payment (degrade นุ่มนวล เลือกวิธีใหม่ได้)
+  - (review #652 nit 2) `guardCart` query cart พร้อม `RESET_COLLECTION_FIELDS` แล้ว `assertCollectionNotPaid` query collection ซ้ำ = 2 query ต่อการแก้ cart (refactor ส่ง sessions ต่อได้)
+  - (review #652 nit 3) fail closed กับ PI ที่ Stripe หาไม่เจอ (`resource_missing` เช่นเปลี่ยนบัญชี/key) ทำให้ cart แก้ไม่ได้ถาวร → runbook ใน `docs/ops/production.md`
+  - (review #652 nit 4; re-review: ยอมรับได้ → backlog) `getOrSetCart` (`lib/data/cart.ts:117`) เรียก `sdk.store.cart.update(region_id)` โดยไม่ catch — ช่วงรอ webhook ได้ 409 ขึ้นไปที่ addToCart
+  - (review #644 รอบ 2 nit 2) guard PAY-28 บน `POST /store/carts/:id` บล็อกการอัปเดตที่ไม่เปลี่ยนยอดด้วย (เช่น `metadata` ของ affiliate sync — `syncCartAffiliateToken` กลืน error)
+    ช่วงที่จ่ายแล้วแต่ webhook ยังไม่ประมวลผล (ปลอดภัยฝั่งเงิน)
+  - (review #647 nit 2) หน้าต่างระดับ ms ระหว่าง `listActivePromotions` กับ lock ของ `reserveFlashSaleForCart` ที่ campaign หมดได้ — ยอมรับได้ (ไม่มีระยะผ่อนผัน) บันทึกไว้
+  - (review #647 nit 3) type `ActivePromotionLister` แคบ → typecheck ไม่จับเมื่อ Medusa เปลี่ยน/ลบ method ตอน bump — เขียนใน comment ของ type หรือ checklist ของ ADR bump ว่าต้องรัน integration `fs-27`
+  - (review #647 nit 4) AC-34 (d) ตรวจ `discount_total = 0` และ `order.total = cart.total` แต่ไม่ได้เทียบกับราคาเต็มของ variant + ค่าส่งโดยตรง
+  - (review #640 nit 1) `shared-customer.ts:3-6` hardcode suffix `_stripe` ของ id ใน config — เปลี่ยน `id` ใน `medusa-config.ts` แล้ว reuse หยุดแบบเงียบ
+    (ได้ 2 customer ไม่ 500) ควรใส่ comment ชี้ `medusa-config.ts` (integration AC-198 จับได้อยู่แล้ว)
+  - (review #640 nit 2) `shared-customer.ts:29-31` branch `context.account_holder` เข้าไม่ถึงผ่าน Payment module 2.22.1 (`payment-module.js:691` คืนค่าก่อน) — ระบุใน comment
+  - (review #640 nit 3 — "ไม่ต้องแก้ แค่บันทึกไว้") `data` ที่ reuse เป็น snapshot ของ Stripe customer ตอนสร้าง holder แรก ไม่ update ไป Stripe (เหมือน upstream)
+  - (review #640 nit 5) ยังมีเศษ `pp_stripe-ideal_stripe`/`pp_stripe-bancontact_stripe` ใน `apps/storefront/src/lib/constants.tsx:28,32` — reviewer: ควรมี follow-up task
+  - (qa PAY-26 O-1) ยิงสร้าง session ของ provider เดียวกันพร้อมกันได้ 400 จาก unique `(provider_id, external_id)` ของ account holder — ของ Medusa 2.22.1 เหมือนบน develop;
+    storefront ไม่เกิดเพราะ server action ทำงานตามคิว
+  - (re-review r51e #657 nit 2) session ใหม่มาถึงขณะ `notReady` ลูกค้าต้องกดชำระเอง และไม่เห็นข้อความยอดใหม่ (`amountChanged`) — ไม่ขัดกฎ 29d/f (บันทึกเพื่อปรับ UX)
+- storefront/UI
+  - (qa SFUI-24a ข้อ 1) อีเมลยาวไม่มีช่องว่างในหน้าสั่งซื้อสำเร็จ ส่วน "การจัดส่ง" ล้นทับคอลัมน์ "วิธีจัดส่ง" ที่ 390 (ภาพ 03 ใน `docs/evidence/r51/SFUI-24a/`)
+  - (qa SFUI-24a ข้อ 2) "ค่าจัดส่ง ฿0" ใน `/cart` และขั้นที่อยู่ ก่อนเลือกวิธีจัดส่ง (กฎ 115c เดิม) อาจเข้าใจว่าส่งฟรี
+  - (qa SFUI-24a ข้อ 3) order ซื้อกลุ่มที่ยังไม่จ่าย (draft) เปิดหน้ารายละเอียดคำสั่งซื้อได้ 404 — ดูยอดได้ในหน้าจ่าย
+  - (qa SFUI-24a ข้อ 4) โค้ดส่วนลดค่าส่งใส่ใน `/cart` ก่อนเลือกวิธีจัดส่งไม่ได้ — พฤติกรรมของ Medusa
+  - (qa SFUI-24b) chip ของ deep link `?product[refinementList][option_values][0]=Default option:Default option value` ยังแสดง "Default option: Default option value"
+    — ต้องมีกฎ/task ใหม่ (`current-refinements.tsx` `refinementLabel`)
+  - (review #648 nit 1) testid ชื่อสินค้า: `order/components/item` (order-completed/details) ยังใช้ `product-name` ขัดรายการ testid ในกฎ 159e (`product-title`)
+    — planner ตัดสินเปลี่ยน testid (grep e2e ที่อ้าง `product-name`) หรือแก้ 159e
+  - (review #648 nit 2) `order-pay/index.tsx:233`: GB-8 ไม่คืน `items.requires_shipping` → `isDigitalOnlyCart` false เสมอ (กลุ่มของสินค้า digital ในอนาคตจะแสดง "ค่าจัดส่ง ฿0")
+  - (review #642 nit 1 / #643 nit 2) `price-breakdown.ts:60-64` ถ้าผู้เรียกไม่ส่ง `promotions` ทุก adjustment นับเป็นโค้ด (flash ขึ้นบรรทัดส่วนลด) — เพิ่ม comment หรือ test
+  - (review #643 nit 1) `line-item-unit-price/index.tsx` `percentage_diff` หารด้วย `reference` — ได้ NaN เมื่อ `reference` = 0 (ตอนนี้ไม่แสดงเพราะใช้แค่ `style="tight"`)
+- test hygiene
+  - (review #642 nit 2 — มอบ R51-close; PR ปิดรอบเป็นเอกสารล้วนจึงบันทึกเป็น backlog) comment `e2e/sfui-baseline.unit.spec.ts:16` "ไม่แก้ไฟล์ baseline"
+    ไม่ตรงของจริงแล้ว (#642/#643 แก้ `sfui-baseline.json` ตามที่ AC-202 อนุญาต)
+  - (review #651 nit 1) `e2e/sfui-12c-feature-forms.spec.ts:248` ใช้ `groupQuantityOptions(5, 0)` (โค้ดที่กำลังทดสอบ) เป็นค่าที่คาด — ควรใช้ค่าตรงตัว `[1, 2, 3, 4, 5]`
+  - (review #651 nit 2) AC-78 ที่ 1280 ตรวจแค่ตำแหน่งสัมพัทธ์ ไม่ได้เทียบ bounding box กับค่าฐานที่วัดจาก develop ตามถ้อยคำ AC
+  - (review #649 nit 1) guard `if (next !== current) onEdit()` ของ `return-request-form` ไม่มี test ที่ล้มเมื่อเอาออก — เพิ่ม e2e ส่งซ้ำด้วยค่าเดิม หรือแก้ comment ใน `sfui-25b-returns.test.ts`
+  - (review #648 nit 4) e2e AC-205 จับคู่ `rows.nth(i)` กับ `order.items[i]` ตาม index — ถ้ามีหลาย item ควรจับคู่ตาม title
+  - (review #650 nit 1) `e2e/af-28-profile-link.spec.ts` `test.skip(!!process.env.NEXT_PUBLIC_BASE_URL)` อ่าน env ของ Playwright ไม่ใช่ค่าที่ฝังตอน build
+    — ควรเขียน comment ว่าใช้ได้เพราะ CI build กับรันด้วย env เดียวกัน
+  - (review #658 nit 5 / re-review FS-28 nit 2) `e2e/fs-28-flash-ended.spec.ts:62` นับ server action ใดก็ได้ที่ body เป็น `[[]]` · `:283` `expect.poll` ซ้อน (ใช้ได้ตอนนี้)
+  - (review #646 nit 2) test fill ตรวจแค่ `fill="#` ไม่ครอบ `fill="rgb(`/`stroke="#` · `require` ใน `it.each` เปลี่ยนเป็น import บนไฟล์ได้ (ไม่ต้อง eslint-disable 3 บรรทัด)
+  - (review #646 nit 3) `CORE_MENU_ICONS` เป็น constant — ตอน bump `@medusajs/*` ต้องอ่าน `main-layout.tsx` ของ dashboard ใหม่ (comment ระบุไว้แล้ว)
 - ops/เอกสาร
-  - `production.md`: canonical/sitemap ใช้ `NEXT_PUBLIC_BASE_URL` เฉพาะเมื่อตั้ง (ยังไม่เขียน) · Dockerfile ยอม `http://localhost` (กฎ 52c ตรวจแค่ขึ้นต้น http(s))
+  - (review #650 nit 3) `production.md` แถว `NEXT_PUBLIC_BASE_URL`: canonical/JSON-LD/robots/sitemap ใช้ค่านี้เมื่อตั้งเท่านั้น (ไม่ตั้ง → `getSiteOrigin` ใช้ host header)
+  - (review #650 nit 2, qa AF-28) Dockerfile ยังรับ `http://localhost:8000` (กฎ 52c ตรวจแค่ขึ้นต้น http(s)) — ถ้าจะกันให้เสนอเป็นกฎใหม่
+  - (re-review #639 nit) spec 06 บรรทัด PAY-26 แทรกก่อน "ลำดับ: ทั้งสี่ตัวขนานกันได้" ของรอบ 43 — อาจเข้าใจว่า PAY-26 เป็นหนึ่งใน "สี่ตัว"
 - security (เสนอ task แยก SEC-2 — รอ owner)
-  - `SEED_ADMIN_PASSWORD`/`E2E_ADMIN_PASSWORD` ลง trace ผ่าน `e2e/support/medusa.ts:21` และ `e2e/support/admin.ts:108` (ADR-037 trace `retain-on-failure` ลดผลแล้ว)
-  - guard (unit) ของ SEC-1 หลบได้ด้วยชื่อ env แบบ template
+  - (review #660 followup) `e2e/support/medusa.ts:21` (`request.post`) และ `e2e/support/admin.ts:108` (`page.fill`) ส่ง `SEED_ADMIN_PASSWORD` ลง trace — ใน CI สุ่มใหม่ทุก run + `::add-mask::`
+    จึงไม่ block แต่รหัสถาวรผ่าน `E2E_ADMIN_PASSWORD` (ในเครื่อง/staging) จะติดไปด้วย (ADR-037 trace `retain-on-failure` ลดผลแล้ว)
+  - (re-review #660 nit; reviewer: ตั้งใจหลบ ไม่ block — คงไว้ตามที่ session หลักสั่ง) guard `sec-1-stripe-key-out-of-trace.unit.spec.ts:30` จับชื่อ env ที่ประกอบด้วย template ไม่ได้
 - owner 2026-11-29 ไม่ทำรอบนี้: ข้อ 10 "no limit" ของ dashboard · ข้อ 13 Next prefetch 404
 
 **รอบ 48** (คัดจากตารางรอบ 48 เดิม):
