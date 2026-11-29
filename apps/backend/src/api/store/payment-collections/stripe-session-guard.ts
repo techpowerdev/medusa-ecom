@@ -1,5 +1,5 @@
 import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import type { ILockingModule, IPaymentModuleService, RemoteQueryFunction } from "@medusajs/framework/types"
+import type { ILockingModule, IPaymentModuleService, MedusaContainer, RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { PAYMENT_ALREADY_COMPLETED } from "./errors"
 
@@ -43,8 +43,12 @@ async function assertNotPaid(payment: IPaymentModuleService, session: ExistingSe
   throw alreadyCompleted()
 }
 
-export async function guardPaidStripeSession(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
-  const query = req.scope.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
+/**
+ * PAY-28 (spec 06 กฎข้อ 30b, ADR-036): ตรรกะตรวจตัวเดียวของ route สร้าง session (PAY-6) และ route แก้ cart —
+ * ไม่มี session Stripe ที่มี PI → คืนทันทีโดยไม่เรียก provider; นอกนั้นตรวจทุก session ใต้ lock (ชำระแล้ว → 409, error อื่น → throw)
+ */
+export async function assertCollectionNotPaid(scope: MedusaContainer, collectionId: string): Promise<void> {
+  const query = scope.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "payment_collection",
     fields: [
@@ -56,18 +60,18 @@ export async function guardPaidStripeSession(req: MedusaRequest, _res: MedusaRes
       "payment_sessions.authorized_at",
       "payment_sessions.payment.id",
     ],
-    filters: { id: req.params.id },
+    filters: { id: collectionId },
   })
   const collection = data[0]
   const sessions = ((collection?.payment_sessions ?? []) as ExistingSession[]).filter(isStripeSessionWithIntent)
   if (!sessions.length) {
-    return next()
+    return
   }
 
   // key เดียวกับ processPaymentWorkflow (cart_id); collection ของ order ไม่มี cart → payment_collection_id (ภาคผนวก ADR-015)
   const lockKey: string = collection.cart?.id ?? collection.id
-  const payment = req.scope.resolve<IPaymentModuleService>(Modules.PAYMENT)
-  const locking = req.scope.resolve<ILockingModule>(Modules.LOCKING)
+  const payment = scope.resolve<IPaymentModuleService>(Modules.PAYMENT)
+  const locking = scope.resolve<ILockingModule>(Modules.LOCKING)
   await locking.execute(
     lockKey,
     async () => {
@@ -77,5 +81,9 @@ export async function guardPaidStripeSession(req: MedusaRequest, _res: MedusaRes
     },
     { timeout: LOCK_TIMEOUT_SECONDS }
   )
+}
+
+export async function guardPaidStripeSession(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  await assertCollectionNotPaid(req.scope, req.params.id)
   next()
 }
