@@ -1,0 +1,63 @@
+PAY-28 — guard แก้ cart เมื่อ PI ของ session Stripe ชำระแล้ว (spec 06 กฎข้อ 30, AC-40, ADR-036)
+รันในเครื่อง 2026-11-29 (Node 22.23.3, Postgres container medusa-ecom-postgres-1, Redis db 7, backend :9621 prod build, storefront :8621 prod build, Stripe test mode + stripe listen)
+
+== RED (ก่อนเขียนโค้ด) ==
+backend unit  src/api/store/carts/__tests__/paid-session-guard.unit.spec.ts
+  Cannot find module '../paid-session-guard' (ยังไม่มีไฟล์)
+integration   integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts (โค้ด develop)
+  Tests: 12 failed, 7 passed, 19 total
+  (a) ทั้ง 8 route ได้ 200 + cart แทน 409 PAYMENT_ALREADY_COMPLETED; (b) provider error ได้ 200 (ไม่ fail closed); (c) ได้ 400 invalid_data แทน 409
+storefront    src/pay-28-cart-edit-paid.test.ts
+  Tests: 2 failed — applyPromotions คืน "failed", actionErrorMessage คืน fallback "ใช้โค้ดส่วนลดไม่สำเร็จ ..."
+storefront    src/lib/util/payment-session.test.ts — promptPaySession ไม่เลือก session `requires_more` (1 failed)
+storefront    src/ev-7c-digital-only-checkout.test.ts — review + session `requires_more` → redirect payment (1 failed)
+e2e           e2e/pay-28-cart-edit-paid-guard.spec.ts (backend ที่ไม่ลงทะเบียน guard)
+  AC-40: promotion-error not found — โค้ดถูกใส่ทับ cart ที่ PI ชำระแล้ว (Medusa ลบ session → webhook หา session ไม่เจอ)
+  (หมายเหตุ: นับ PAYMENT_WEBHOOK_SESSION_NOT_FOUND ใน log ของ backend แยกรายเทสต์ไม่ได้ — `stripe listen` ส่ง event ของทั้งบัญชี
+   Stripe test ที่ builder อื่นใช้ร่วม (พบ PI ของ run อื่นใน log ของเรา) จึงตรวจ orphan จาก "session ของ PI ยังอยู่" ใน e2e แทน)
+  QR + โค้ดใช้ไม่ได้ + reload: Received "/th/checkout?step=payment" (session requires_more ถูกตัดสินว่าไม่มี session)
+
+== GREEN ==
+backend unit (ทั้งชุด TEST_TYPE=unit --runInBand)
+  Test Suites: 140 passed, 140 total
+  Tests:       2743 passed, 2743 total
+  รวม paid-session-guard.unit.spec.ts (10) + stripe-session-guard.unit.spec.ts (13 เดิม ไม่แก้ค่าที่คาด)
+integration (รันทีละไฟล์)
+  pay-28-cart-edit-paid-guard.spec.ts   Tests: 20 passed, 20 total
+    ✓ (a) POST /store/carts/:id → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) POST /store/carts/:id/line-items → 409 ...
+    ✓ (a) POST /store/carts/:id/line-items/:line_id → 409 ...
+    ✓ (a) DELETE /store/carts/:id/line-items/:line_id → 409 ...
+    ✓ (a) POST /store/carts/:id/promotions → 409 ...
+    ✓ (a) DELETE /store/carts/:id/promotions → 409 ...
+    ✓ (a) POST /store/carts/:id/shipping-methods → 409 ...
+    ✓ (a) POST /store/carts/:id/customer → 409 ...
+    ✓ (a) PI processing → Stripe refuses the cancel and the session stays (ADR-015 known case)
+    ✓ (a) session already authorized → 409 without asking the provider
+    ✓ (b) PI requires_action → 200 and Medusa deletes the session (total changed)
+    ✓ (b) PI canceled → 200 and Medusa deletes the session (total changed)
+    ✓ (b) PI requires_action and the total does not change → 200, the session stays with status requires_more
+    ✓ (b) no payment session → 200 without asking the provider
+    ✓ (b) a manual session (pp_system_default) → 200 without asking the provider
+    ✓ (b) fully refunded collection (ADR-025) → 200
+    ✓ (b) provider error → not 2xx and the session stays (fail closed)
+    ✓ (b) GET /store/carts/:id does not pass through the guard
+    ✓ (b) POST /store/carts/:id/taxes does not pass through the guard
+    ✓ (c) after the 409 the captured webhook completes the cart: one order, payment_status captured, one payment
+  payment-session-guard.spec.ts (PAY-6)       Tests: 14 passed, 14 total
+  payment-collection-reset.spec.ts (PAY-9)    Tests: 9 passed, 9 total
+storefront vitest (ทั้งชุด)
+  Test Files  143 passed (143)
+  Tests       2116 passed (2116)
+e2e (Stripe test mode จริง, prod build)
+  pay-28-cart-edit-paid-guard.spec.ts
+    ✓ AC-40: จ่ายบัตรแล้วรอ webhook → ใส่โค้ดได้ข้อความไทย 30d, ได้ order ยอดเดิม 1 รายการ payment captured 1 รายการ
+      ไม่ orphan: session ที่ data.id = PI ของเทสต์ยังอยู่ และ GET /admin/payments?payment_session_id=<session> มี payment 1 รายการ capture 1 ครั้ง
+    ✓ PI ยังไม่จ่าย + โค้ดใช้ไม่ได้ระหว่างแสดง QR พร้อมเพย์ → คงขั้น review และ QR เดิม
+  spec ที่อ้างหน้า checkout/review/discount-code/payment (ผ่านทั้งหมดเมื่อรันทีละ worker):
+    core-14g, core-40, core-4g, core-4j, flash-sale-storefront, pay-14, pay-11, payments-promptpay-already-paid,
+    payments-promptpay-fallback-cap, payments-order-pay, payments-promptpay-race, sfui-12b, sfui-21d, pay-9-refunded-cart-repay,
+    core-19f, sfui-3d-payment, fs-22, fs-24, payments, core-95, pay-19-*, core-69, core-41, core-52
+    (รอบแรก --workers=2 ขณะเครื่อง load ~14 มี timeout 5 spec — A/B core-40 กับ backend ที่ไม่มี guard บน load เดียวกันผ่าน และรันซ้ำ
+     --workers=1 ผ่านทั้งหมด; benchmark POST /store/carts/:id ไม่มี collection: ไม่มี guard 342–602 ms, มี guard 203–615 ms)
+lint/typecheck: pnpm lint (0 errors), pnpm typecheck ผ่าน; backend build (NODE_ENV=production) ผ่าน
