@@ -30,3 +30,4 @@ CI: report/trace ฉบับเต็มอยู่ใน CI artifact `e2e-evi
 
 ## Screenshots
 01-review-reset-notice-card-1280.png · 02-review-reset-notice-promptpay-before-qr-1280.png · 03-u2-promptpay-still-selected-1280.png · 04-u2-promptpay-still-selected-390.png
+ภาพใน `docs/evidence/r51/PAY-27/` เป็นของ builder (#656/#657 — commit มากับ #657): `01-review-payment-reset-notice.png` = e2e (f)/(h) ของ 27a, `02-promptpay-amount-changed-{1280,375}.png` = e2e (a) ของ 27b

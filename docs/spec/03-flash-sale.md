@@ -501,7 +501,7 @@ Status: draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ
 | FS-26 | e2e hygiene flash: `stripeRefunds`/`ok` ร่วม + catch ของ `createFlashCampaign` (กฎข้อ 31) | ไฟล์ในกฎข้อ 31, `e2e/support/*` | ~60 LOC (ส่วนใหญ่ย้าย) | AC-33 | PR เอกสารปิดรอบ 42 | — |
 
 ## Follow-up รอบ 51 (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ก่อน release)
-Status: accepted (owner 2026-11-29 — Q-R51-4 = (ก), Q-R51-5 = (ก)) · ต่อจากกฎข้อ 31, AC-33
+Status: done (ปิดรอบ 51 2026-11-30 — FS-27 #647, FS-28 #658) · accepted (owner 2026-11-29 — Q-R51-4 = (ก), Q-R51-5 = (ก)) · ต่อจากกฎข้อ 31, AC-33
 Goal (owner's words): **bug เสียรายได้** — flash sale หมดเวลา (`ends_at` อดีต) ระหว่างที่ cart ถึงขั้นจ่ายแล้ว → complete ยังได้ส่วนลด; หน้า cart หลังหมดเวลายังแสดงส่วนลด/ป้าย `*-FLASH` ขณะ PDP แสดงราคาเต็ม
 Out of scope: ระยะผ่อนผันหลัง `ends_at` (Q-R51-4 ทาง (ข)); job เบื้องหลังที่ refresh cart (Q-R51-5 ทาง (ข)); หน้าที่เปิดค้างข้าม `ends_at` โดยไม่ reload (กฎข้อ 19 เดิม — ด่านจริงคือกฎข้อ 32);
 draft order/order edit ของ admin (กฎข้อ 6g เดิม)
@@ -544,13 +544,13 @@ none (check ใหม่ใน hook เดิม + code ใหม่ใน allow
     (c) การตัดสิน "อาจค้าง" และ "หายไปหลังคำนวณ" เป็น pure function ใน `lib/util/flash-sale.ts` (unit) ใช้ข้อมูลชุดเดียวกับ `cartFlashExceeded` — ไม่เพิ่ม request
 
 ### Acceptance criteria (รอบ 51)
-- ☑ AC-34 (FS-27, กฎข้อ 32) integration http ใหม่ `integration-tests/http/fs-27-promotion-ended.spec.ts` (ลูกค้า login เจ้าของ cart, manual payment):
+- ☑ AC-34 (FS-27 #647, กฎข้อ 32) integration http ใหม่ `integration-tests/http/fs-27-promotion-ended.spec.ts` (ลูกค้า login เจ้าของ cart, manual payment):
   (a) Given cart มีสินค้า flash (adjustment อัตโนมัติ) พร้อมจ่าย When ตั้ง `ends_at` ของ campaign เป็นอดีต (Promotion module) แล้ว `POST /store/carts/:id/complete` Then 409 `code: "PROMOTION_ENDED"`
       (**ล้มบน develop** — ได้ order ที่มีส่วนลด), ไม่มี order, `FlashSaleReservation` ของ cart = 0 และ `units_sold`/`FlashSaleUsage` ไม่เปลี่ยน;
   (b) โค้ด (`is_automatic: false`) ที่ campaign หมดเวลาหลังใส่ → 409 เดียวกัน; promotion `status` เป็น `inactive` หลังใส่ → 409 เดียวกัน; (c) campaign ยังไม่หมด → ได้ order ตามเดิม (AC-2/AC-3 เดิมผ่าน);
   (d) หลัง 409 เรียก `POST /store/carts/:id/promotions` ด้วยโค้ดเดิมของลูกค้า → adjustment ของ promotion ที่หมดหายไป, `total` = ราคาเต็ม และ complete ได้ order ราคาเต็ม;
   (e) unit ของ `assertPromotionsActive`: ไม่มี adjustment → ไม่เรียก module; ทุก id active → ผ่าน
-- ☑ AC-35 (FS-28, กฎข้อ 33) unit Vitest: map `PROMOTION_ENDED` → ข้อความไทยของกฎ (ค่าที่คาดสร้างจาก constant จริง และไม่เท่าข้อความ fallback), `promptPayFinishAction` นับเป็นรู้เหตุ,
+- ☑ AC-35 (FS-28 #658, กฎข้อ 33) unit Vitest: map `PROMOTION_ENDED` → ข้อความไทยของกฎ (ค่าที่คาดสร้างจาก constant จริง และไม่เท่าข้อความ fallback), `promptPayFinishAction` นับเป็นรู้เหตุ,
   helper "อาจค้าง" (ไม่มี offer → อาจค้าง; มี offer → ไม่; `GB-*` → ไม่; ข้อมูล FS-4 = null → ไม่ตัดสิน; ลองแล้ว → ไม่ลองซ้ำ) และ "หายไปหลังคำนวณ"
   (promotion อัตโนมัติที่ไม่ใช่ flash ยังอยู่หลังคำนวณ → ไม่มี notice; ล้มทุกแบบ (409 `PAYMENT_ALREADY_COMPLETED`, 409 lock, `failed`) → ไม่จำว่าลองแล้ว ไม่มี notice);
   e2e ใหม่ `e2e/fs-28-flash-ended.spec.ts` (1280 + 375, ลูกค้า login): (a) Given cart มีสินค้า flash ที่ campaign เพิ่งหมด (ตั้ง `ends_at` อดีตผ่าน admin API) When เปิด `/th/cart`
