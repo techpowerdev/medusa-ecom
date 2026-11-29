@@ -22,14 +22,18 @@ const stripeSession = (overrides: Partial<Session> = {}): Session => ({
   ...overrides,
 })
 
-function setup(sessions: Session[], opts: { cartId?: string | null; authorize?: () => Promise<unknown> } = {}) {
+function setup(sessions: Session[], opts: { cartId?: string | null; authorize?: () => Promise<unknown>; storedStatus?: string } = {}) {
   const collection = {
     id: "pay_col_1",
     cart: opts.cartId === null ? null : { id: opts.cartId ?? "cart_1" },
     payment_sessions: sessions,
   }
   const query = { graph: jest.fn(async () => ({ data: [collection] })) }
-  const payment = { authorizePaymentSession: jest.fn(opts.authorize ?? (async () => ({ id: "pay_1" }))) }
+  const payment = {
+    authorizePaymentSession: jest.fn(opts.authorize ?? (async () => ({ id: "pay_1" }))),
+    // payment module บันทึก `data` (PI) ที่ provider คืนก่อน throw NOT_ALLOWED
+    retrievePaymentSession: jest.fn(async (id: string) => ({ id, data: { id: "pi_1", status: opts.storedStatus ?? "requires_action" } })),
+  }
   const locking = { execute: jest.fn(async (_key: string, job: () => Promise<unknown>) => job()) }
   const services: Record<string, unknown> = {
     [ContainerRegistrationKeys.QUERY]: query,
@@ -79,6 +83,20 @@ describe("guardPaidStripeSession (AC-13)", () => {
 
     await run()
     expect(next).toHaveBeenCalledWith()
+  })
+
+  it("(a) NOT_ALLOWED but the stored PI status is processing (non-async method) → 409 without another provider call", async () => {
+    const { run, next, payment } = setup([stripeSession()], {
+      authorize: async () => {
+        throw notAllowed()
+      },
+      storedStatus: "processing",
+    })
+
+    await expect(run()).rejects.toMatchObject({ code: PAYMENT_ALREADY_COMPLETED })
+    expect(payment.authorizePaymentSession).toHaveBeenCalledTimes(1)
+    expect(payment.retrievePaymentSession).toHaveBeenCalledWith("payses_1", { select: ["data"] })
+    expect(next).not.toHaveBeenCalled()
   })
 
   it("(d) fails closed on any other error (e.g. Stripe unavailable)", async () => {

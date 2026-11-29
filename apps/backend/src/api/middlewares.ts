@@ -1,4 +1,4 @@
-import { authenticate, configureStoreSearch, defineMiddlewares } from '@medusajs/framework/http'
+import { authenticate, configureStoreSearch, defineMiddlewares, type MiddlewareRoute } from '@medusajs/framework/http'
 import { affiliatePortalMiddlewares } from './affiliate/middlewares'
 import { adminAffiliateMiddlewares } from './admin/affiliate/middlewares'
 import { adminEvoucherMiddlewares } from './admin/evoucher/middlewares'
@@ -16,6 +16,7 @@ import { guardPaidStripeSession } from './store/payment-collections/stripe-sessi
 import { guardGroupBuyPaymentWindow } from './store/payment-collections/group-buy-payment-guard'
 import { resetRefundedCartPaymentCollection } from './store/payment-collections/refunded-collection-reset'
 import { checkoutPhaseTiming } from './store/carts/checkout-phase-timing'
+import { guardPaidStripeSessionOfCart, guardPaidStripeSessionOfJoinCart } from './store/carts/paid-session-guard'
 import { normalizeEmailMiddlewares } from './normalize-email'
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
@@ -70,6 +71,24 @@ export default defineMiddlewares({
       method: ['POST'],
       matcher: '/store/payment-collections/:id/payment-sessions',
       middlewares: [guardGroupBuyPaymentWindow, resetRefundedCartPaymentCollection, guardPaidStripeSession],
+    },
+    // PAY-28 (spec 06 กฎข้อ 30a, ADR-036): route แก้ cart ที่ refresh payment collection (Medusa 2.22.1) — ระบุ method จึงรันหลัง
+    // auth + ownership แบบ PAY-6; ไม่ครอบ GET, /complete, /taxes, POST /store/carts
+    ...(
+      [
+        [['POST'], '/store/carts/:id'],
+        [['POST'], '/store/carts/:id/line-items'],
+        [['POST', 'DELETE'], '/store/carts/:id/line-items/:line_id'],
+        [['POST', 'DELETE'], '/store/carts/:id/promotions'],
+        [['POST'], '/store/carts/:id/shipping-methods'],
+        [['POST'], '/store/carts/:id/customer'],
+      ] as const
+    ).map(([method, matcher]): MiddlewareRoute => ({ method: [...method], matcher, middlewares: [guardPaidStripeSessionOfCart] })),
+    // route ของเราที่แก้ cart เดิม: joinGroupWorkflow ใส่ promotion ของกลุ่มใน cart ของ body
+    {
+      method: ['POST'],
+      matcher: '/store/group-buy/groups/:token/join',
+      middlewares: [guardPaidStripeSessionOfJoinCart],
     },
     // OPS-20a (spec 07 AC-31): เวลาเข้า/finish ของ complete (log debug เฉพาะ load run) — หลัง auth + ownership แบบเดียวกับ PAY-6
     {
