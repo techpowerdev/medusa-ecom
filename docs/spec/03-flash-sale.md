@@ -537,7 +537,7 @@ none (check ใหม่ใน hook เดิม + code ใหม่ใน allow
         ข้อความของข้อนี้ต้องเก็บใน state ที่อยู่รอดการเปลี่ยนแขนง (เช่น ของ `PaymentButton` ไม่ใช่ของ `ManualTestPaymentButton`) แล้วแสดงคู่กับ notice);
     (b) (Q-R51-5 = (ก) owner 2026-11-29) `/cart` และ checkout: line ที่มี adjustment ของ promotion อัตโนมัติ (`is_automatic`, code ไม่ขึ้นต้น `GB-`) แต่ variant ไม่มี flash offer ที่ยังไม่เลย `ends_at` (`flashOfferForVariant` = null)
         ในข้อมูล FS-4 ที่ `getCartFlashChecks` ดึงอยู่แล้ว = "อาจค้าง" (**ข้อมูล FS-4 เป็น null — request ล้ม → ข้ามการตัดสิน ไม่เรียก ไม่แสดง**) → เรียก `applyPromotions` แบบข้อ (a)
-        **ครั้งเดียวต่อ (cart id + ชุด promotion id ที่อาจค้าง)** จำใน `sessionStorage` แล้ว `router.refresh()`;
+        **ครั้งเดียวต่อ (cart id + ชุด promotion id ที่อาจค้าง)** จำใน `sessionStorage` **เมื่อ action สำเร็จ** แล้ว `router.refresh()`;
         แสดง `cart-flash-ended-notice` (`role="status"`) "แฟลชเซลสิ้นสุดแล้ว ราคาในตะกร้าปรับเป็นราคาปกติ" **เฉพาะเมื่อ promotion id ที่อาจค้างหายไปจาก cart หลังคำนวณใหม่** (เทียบ adjustment ก่อน/หลังจาก cart ที่ action คืน) —
         ยังอยู่ = promotion อัตโนมัติที่ไม่ใช่ flash (FS-4 คืนเฉพาะแคมเปญ flash ที่ active จึงแยกจาก "flash หมด" ไม่ได้ก่อนคำนวณ) → ไม่แสดง ไม่ลองซ้ำ;
         action ล้มทุกแบบ — 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28 — ยังมีการชำระค้าง), 409 lock ของ Medusa ที่ไม่มี code (webhook คืนเงินถือ lock ของ cart — CI #659), 5xx/network — → ไม่จำว่าลองแล้ว ไม่แสดง notice (โหลดหน้าครั้งถัดไปลองใหม่ ครั้งเดียวต่อการโหลดหน้า); ตรวจเฉพาะตอนโหลดหน้า (ไม่ตั้ง timer ที่ `ends_at`);
