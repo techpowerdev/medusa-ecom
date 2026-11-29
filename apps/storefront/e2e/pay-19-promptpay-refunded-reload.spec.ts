@@ -28,6 +28,8 @@ import { expectThai } from "./support/thai-text"
 // → ลูกค้าของ test ใช้อีเมลจาก secret `E2E_PROMPTPAY_REFUND_EMAIL` (ไม่ตั้ง = skip); repo public: ไม่ log อีเมล,
 // ปิด trace (DOM/network มีอีเมล) และซ่อนกล่องข้อมูลติดต่อใน screenshot
 test.use({ evidenceTarget: { feature: "payments", taskId: "PAY-19" }, trace: "off" })
+// OPS-43 (spec 07 กฎข้อ 24a — review #661): ไม่ retry ใน CI — รอบสองจะคืนเงินพร้อมเพย์จริงซ้ำและ Stripe ส่งอีเมลขอบัญชีไปที่อีเมลบัญชีอีกฉบับ
+test.describe.configure({ retries: 0 })
 
 const REFUND_EMAIL = process.env.E2E_PROMPTPAY_REFUND_EMAIL ?? ""
 const NEED_EMAIL = "ต้องตั้ง E2E_PROMPTPAY_REFUND_EMAIL (อีเมลของบัญชี Stripe test — refund พร้อมเพย์ส่งอีเมลขอบัญชีรับเงินคืน)"

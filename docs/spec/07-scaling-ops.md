@@ -793,7 +793,7 @@ none
       PR แนบตาราง: เวลาของขั้นรัน test และทั้ง job ต่อ shard + เวลาทั้ง run เทียบ run ล่าสุดก่อน OPS-42 (รายงานอย่างเดียว; คาดราว 15 นาที — ADR-037);
       median > 20 นาที → **ยัง merge OPS-42 ได้** (เร็วกว่าเดิมอยู่แล้ว) โดยบันทึก AC-57c เป็น ✗ พร้อมตาราง ไม่เพิ่ม shard เอง แล้ว session หลักถาม owner ด้วย Q-R51-CI-1;
   (d) ใน 3 run ไม่มี test ล้มนอกจากที่รู้แล้ว (`e2e/core-14g-action-stale-jwt.spec.ts` AC-120 — CORE-101); test ที่ล้มเพราะแบ่ง shard แก้ตามกฎข้อ 23e ก่อนนับ
-- AC-58 (OPS-43, กฎข้อ 24a–c, 24g) unit Playwright project `unit` ไฟล์ใหม่ `apps/storefront/e2e/ops-43-playwright-config.unit.spec.ts` — **ล้มบน develop**:
+- AC-58 (OPS-43, กฎข้อ 24a–c, 24g) ☑ (unit Playwright red 6 → green, static describe OPS-43 red 5 → green; spec ที่ตั้ง `retries: 0` = `pay-19` ไฟล์เดียว — ไล่หาแล้วไม่มี spec อื่นที่ส่งอีเมลจริง/คืนเงินให้อีเมลบัญชี — `docs/evidence/ops/OPS-43-tests.txt`) unit Playwright project `unit` ไฟล์ใหม่ `apps/storefront/e2e/ops-43-playwright-config.unit.spec.ts` — **ล้มบน develop**:
   config ที่โหลดเมื่อตั้ง `CI=1` → `retries` 1, ไม่ตั้ง `CI` → 0 (วิธีโหลดซ้ำต่อค่า env builder เลือก เช่น child process); `use.trace === "retain-on-failure"`, `use.screenshot === "on"`;
   CI มี reporter `json` ที่ `outputFile` ไม่อยู่ใต้ `test-results/` หรือ `playwright-report/`; static: ไม่มีไฟล์ใน `apps/storefront/e2e/` ที่ตั้ง `retries:` > 1 หรือ `trace: "on"`;
   `docs/evidence/README.md` ไม่มีข้อความ "ทุก test เก็บ trace" และมี `retain-on-failure`; `e2e/pay-19-promptpay-refunded-reload.spec.ts` มี `test.describe.configure({ retries: 0 })` ระดับไฟล์
@@ -801,7 +801,7 @@ none
   static `ci-workflow.unit.spec.ts` describe "OPS-43": job รวมมี `actions/download-artifact` ที่ `pattern: e2e-results-*`; step ที่รัน `node tools/ci/e2e-flaky-summary.mjs` มี `--expect 4`
   (= จำนวน matrix), `--changed`, `$GITHUB_STEP_SUMMARY` และ `if: ${{ !cancelled() }}` และอยู่ก่อนขั้นตัดสินผลของ AC-56b; job shard อัปโหลด `e2e-results-${{ matrix.shard }}` ด้วย `if: always()`;
   `lint-typecheck` รัน `node --test tools/ci/e2e-flaky-summary.test.mjs`
-- AC-59 (OPS-43, กฎข้อ 24d–f) `node --test tools/ci/e2e-flaky-summary.test.mjs` — fixture JSON ใน `tools/ci/fixtures/e2e-flaky-summary/` ได้จากการรัน Playwright 1.64.1 จริง
+- AC-59 (OPS-43, กฎข้อ 24d–f) ☑ (red 8 → green; fixture จาก Playwright 1.64.1 จริง (path ของเครื่องแทนด้วย path ของ runner); รันในเครื่องด้วย `CI=1` ได้ flaky 1 + trace เฉพาะ attempt ที่ล้ม — `docs/evidence/ops/OPS-43-tests.txt`; ลิงก์ job summary ใน PR) `node --test tools/ci/e2e-flaky-summary.test.mjs` — fixture JSON ใน `tools/ci/fixtures/e2e-flaky-summary/` ได้จากการรัน Playwright 1.64.1 จริง
   กับ spec ตัวอย่างชั่วคราว (comment ใน test ระบุคำสั่งที่ใช้สร้าง):
   (1) มี test `flaky` 1 ตัว → stdout มี `<file>:<line>` + ชื่อ test ในตาราง และบรรทัด `::warning file=apps/storefront/e2e/<file>,line=<line>::`, exit 0;
   (2) ทุก test `expected`/`skipped` → มีข้อความ "ไม่มี test flaky", exit 0; (3) test `unexpected` → อยู่ในรายการล้ม, exit 0 (ผลของ job มาจากขั้นตัดสินผล);

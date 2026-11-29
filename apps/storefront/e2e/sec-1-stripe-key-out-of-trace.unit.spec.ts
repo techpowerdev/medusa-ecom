@@ -4,7 +4,7 @@ import path from "node:path"
 
 import { stripeApi } from "./support/stripe-api"
 
-// SEC-1: playwright.config.ts ตั้ง trace: "on" และ CI อัปโหลด trace เป็น artifact (repo public) — request/page/context ของ
+// SEC-1: playwright.config.ts เก็บ trace ของ test ที่ล้ม (retain-on-failure — ADR-037) และ CI อัปโหลด trace เป็น artifact (repo public) — request/page/context ของ
 // Playwright บันทึก header ลง trace/call log → Stripe secret key ต้องไม่ผ่าน Playwright เลย ทุก call ไป Stripe ใช้ `stripeApi`
 // (Node global fetch) ใน e2e/support/stripe-api.ts ที่เดียว และ error ของ helper มีแค่ method/path/status/body
 const E2E = __dirname

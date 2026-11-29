@@ -60,6 +60,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # OPS-43 (AC-59): script สรุป flaky ของ job storefront-e2e กับ fixture JSON จริงของ Playwright (node stdlib)
+      - run: node --test tools/ci/e2e-flaky-summary.test.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
@@ -420,6 +422,14 @@ jobs:
             apps/storefront/playwright-report/
             apps/storefront/test-results/
           retention-days: 14
+      # OPS-43: JSON report (playwright.config.ts — CI เท่านั้น) ให้ job รวมสรุป flaky
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results-${{ matrix.shard }}
+          path: apps/storefront/e2e-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # OPS-42: ชื่อเดิม `storefront-e2e` (ไม่ตั้ง name: — ชื่อ check ของด่าน merge) เป็นตัวรวมผลของทุก shard แบบ backend-tests
   # !cancelled(): ไม่ถูกข้ามเงียบเมื่อ shard ล้ม/ถูกข้ามเพราะ lint-typecheck ล้ม (→ FAILURE); code=false → SKIPPED
@@ -431,7 +441,30 @@ jobs:
       # true/false เท่านั้น (ไม่ส่งค่า secret เข้า job นี้) — ไม่มี secret (เช่น PR จาก fork) = ข้ามการตรวจ webhook (PAY-2)
       HAS_STRIPE_SECRET: ${{ secrets.STRIPE_TEST_API_KEY != '' }}
     steps:
+      # fetch-depth 0: ขั้นสรุป flaky ใช้ git diff ระหว่าง base...head ของ PR (แบบ job changes)
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # OPS-43 (spec 07 กฎข้อ 24d–f): สรุป test flaky/ล้มจริงลง job summary ก่อนขั้นตัดสินผล (รันแม้ shard ล้ม)
+      # exit 1 เมื่อ JSON ไม่ครบ 4 ไฟล์/อ่านไม่ได้ หรือ test flaky อยู่ในไฟล์ e2e ที่ PR เพิ่ม/แก้ (push ไป main = รายการว่าง)
+      - uses: actions/download-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          pattern: e2e-results-*
+          path: e2e-results/
+      - name: สรุป test flaky ของ e2e (OPS-43)
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" -- apps/storefront/e2e)
+          fi
+          node tools/ci/e2e-flaky-summary.mjs --expect 4 --changed "$changed" --summary "$GITHUB_STEP_SUMMARY" e2e-results/*/results.json
       - env:
           RESULT: ${{ needs.storefront-e2e-shard.result }}
         run: |

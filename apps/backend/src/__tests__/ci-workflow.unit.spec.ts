@@ -559,3 +559,50 @@ describe("OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม", () =
     expect(spawnSync(path.join(REPO_DIR, "tools/ci/check-stripe-events.sh"), { cwd: REPO_DIR }).status).toBe(0)
   })
 })
+
+// OPS-43 (spec 07 กฎข้อ 24c–e, AC-58; ADR-037 ข้อ 3): shard ส่ง JSON report → job รวมสรุป flaky ลง job summary ก่อนขั้นตัดสินผล
+describe("OPS-43 ci.yml สรุป test flaky ใน job storefront-e2e", () => {
+  const shardSteps = stepsOf("storefront-e2e-shard")
+  const aggSteps = stepsOf("storefront-e2e")
+  const shards = (jobs["storefront-e2e-shard"] as { strategy?: { matrix?: { shard?: number[] } } } | undefined)?.strategy?.matrix?.shard ?? []
+  const summaryIdx = aggSteps.findIndex((s) => /node tools\/ci\/e2e-flaky-summary\.mjs\b/.test(s.run ?? ""))
+  const summary = aggSteps[summaryIdx]
+  const decisionIdx = aggSteps.findIndex((s) => /needs\.storefront-e2e-shard\.result/.test(JSON.stringify(s.env ?? {})))
+
+  it("shard อัปโหลด e2e-results-${{ matrix.shard }} ด้วย if: always() เก็บ 14 วัน", () => {
+    const up = shardSteps.find((s) => /^actions\/upload-artifact@/.test(s.uses ?? "") && s.with?.name === "e2e-results-${{ matrix.shard }}")
+    expect(up).toBeDefined()
+    expect(up?.if).toBe("always()")
+    expect(String(up?.with?.["retention-days"])).toBe("14")
+  })
+
+  it("job รวม: checkout แบบ fetch-depth 0 และ download-artifact pattern e2e-results-* (if !cancelled()) ก่อนขั้นสรุป", () => {
+    const checkout = aggSteps.findIndex((s) => /^actions\/checkout@/.test(s.uses ?? ""))
+    expect(String(aggSteps[checkout]?.with?.["fetch-depth"])).toBe("0")
+    const download = aggSteps.findIndex((s) => /^actions\/download-artifact@/.test(s.uses ?? "") && s.with?.pattern === "e2e-results-*")
+    expect(download).toBeGreaterThan(checkout)
+    expect(aggSteps[download]?.if).toBe("${{ !cancelled() }}")
+    expect(summaryIdx).toBeGreaterThan(download)
+  })
+
+  it("ขั้นสรุป: --expect = จำนวน shard, --changed, $GITHUB_STEP_SUMMARY, if !cancelled() และอยู่ก่อนขั้นตัดสินผล", () => {
+    expect(summary).toBeDefined()
+    expect(Number(/--expect (\d+)/.exec(summary?.run ?? "")?.[1])).toBe(shards.length)
+    expect(summary?.run).toMatch(/--changed\b/)
+    expect(summary?.run).toContain("$GITHUB_STEP_SUMMARY")
+    expect(summary?.if).toBe("${{ !cancelled() }}")
+    expect(summary?.run).not.toMatch(/\|\|\s*true/)
+    expect(summary).not.toHaveProperty("continue-on-error")
+    expect(decisionIdx).toBeGreaterThan(summaryIdx)
+  })
+
+  it("ขั้นสรุป: --changed มาจาก git diff --name-only --no-renames <base>...<head> -- apps/storefront/e2e (push = รายการว่าง)", () => {
+    expect(summary?.run).toMatch(/git diff --name-only --no-renames "\$BASE_SHA\.\.\.\$HEAD_SHA" -- apps\/storefront\/e2e/)
+    expect(summary?.env?.BASE_SHA).toBe("${{ github.event.pull_request.base.sha }}")
+    expect(summary?.env?.HEAD_SHA).toBe("${{ github.event.pull_request.head.sha }}")
+  })
+
+  it("lint-typecheck รัน node --test tools/ci/e2e-flaky-summary.test.mjs", () => {
+    expectUnconditional(stepsOf("lint-typecheck")[runIndex(stepsOf("lint-typecheck"), "node --test tools/ci/e2e-flaky-summary.test.mjs")])
+  })
+})
