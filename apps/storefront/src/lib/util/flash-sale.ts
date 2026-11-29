@@ -1,4 +1,6 @@
 // FS-6 (spec 03 กฎข้อ 4, AC-4, AC-8 g, AC-13 e): logic ของ UI flash sale — pure
+import { PAYMENT_ALREADY_COMPLETED } from "./payment-session"
+
 // ข้อมูลมาจาก `GET /store/flash-sales/active` (FS-4/FS-7); ราคาคำนวณโดย Promotion module ของ Medusa ไม่คำนวณเอง (กฎข้อ 2)
 
 export type FlashSale = {
@@ -147,6 +149,51 @@ export function cartFlashExceeded(
     }
   }
   return exceeded
+}
+
+type CartPromotionLike = { id: string; code?: string | null; is_automatic?: boolean | null }
+export type StaleFlashPromotion = { id: string; code: string }
+
+/**
+ * FS-28 (spec 03 กฎข้อ 33b/c): promotion อัตโนมัติ (ไม่ใช่ `GB-`) ที่ line ได้ส่วนลด แต่ variant ไม่มี flash offer ที่ยังไม่เลย `ends_at`
+ * ในข้อมูล FS-4 ชุดเดียวกับ `cartFlashExceeded` = "อาจค้าง" (แยก flash หมดออกจาก promotion อัตโนมัติอื่นไม่ได้ก่อนคำนวณใหม่)
+ * ข้อมูล FS-4 = null (request ล้ม) → null (ไม่ตัดสิน); เรียงตาม id ให้ key ของ sessionStorage คงที่
+ */
+export function flashMaybeEnded(
+  items: CartLineLike[],
+  promotions: CartPromotionLike[] | null | undefined,
+  data: ActiveFlashSales | null,
+  now: number
+): StaleFlashPromotion[] | null {
+  if (!data) return null
+  const automatic = new Map(
+    (promotions ?? []).flatMap((p) => (p.is_automatic && p.code && !p.code.startsWith("GB-") ? [[p.id, p.code] as const] : []))
+  )
+  const stale = new Map<string, string>()
+  for (const item of items) {
+    if (flashOfferForVariant(data, item.variant_id ?? undefined, now)) continue
+    for (const { promotion_id } of item.adjustments ?? []) {
+      const code = promotion_id ? automatic.get(promotion_id) : undefined
+      if (code) stale.set(promotion_id!, code)
+    }
+  }
+  return [...stale].map(([id, code]) => ({ id, code })).sort((a, b) => a.id.localeCompare(b.id))
+}
+
+/** FS-28 (กฎข้อ 33b): code ที่อาจค้างหายไปจาก cart ที่ action คืนหลังคำนวณใหม่ (ยังอยู่ = promotion อัตโนมัติที่ไม่ใช่ flash) */
+export const flashEndedAfterRefresh = (staleCodes: string[], codesAfter: string[]) =>
+  staleCodes.some((code) => !codesAfter.includes(code))
+
+/**
+ * FS-28 (กฎข้อ 33b): ผลของ `applyPromotions` ที่คำนวณ cart ใหม่ — 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28 ยังมีการชำระค้าง) → ไม่จำว่าลองแล้ว
+ * (โหลดหน้าครั้งถัดไปลองใหม่) ไม่มี notice; ล้มแบบอื่น → จำ ไม่มี notice; สำเร็จ → จำ + notice เมื่อ code ที่อาจค้างหายไป
+ */
+export function flashRefreshOutcome(
+  result: { ok: true; codes: string[] } | { error: string },
+  staleCodes: string[]
+): { remember: boolean; notice: boolean } {
+  if ("error" in result) return { remember: result.error !== PAYMENT_ALREADY_COMPLETED, notice: false }
+  return { remember: true, notice: flashEndedAfterRefresh(staleCodes, result.codes) }
 }
 
 /** FS-13: รวมผลของ `GET /store/flash-sales/active` ที่แบ่งยิงตามเพดาน variant ต่อ request; ทุกชุดล้ม → null */

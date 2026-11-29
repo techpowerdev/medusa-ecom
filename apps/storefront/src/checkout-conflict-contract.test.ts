@@ -22,17 +22,20 @@ const conflicts = (file: string, names: Map<string, string>) =>
   )
 
 // path ของ throw ใน completeCartWorkflow.hooks.validate (complete-cart-validate.ts):
-// PROMO-1 assertCompletionCombinable → promotion-exclusivity.ts, FS-3 reserveFlashSaleForCart → flash_sale/service.ts
+// PROMO-1 assertCompletionCombinable → promotion-exclusivity.ts, FS-3 reserveFlashSaleForCart → flash_sale/service.ts,
+// FS-27 assertPromotionsActive → promotion-active.ts (FS-28 spec 03 กฎข้อ 33a)
 const backendCompleteConflicts = () => [
   ...conflicts("modules/flash_sale/service.ts", constants("modules/flash_sale/errors.ts")),
   ...conflicts("workflows/hooks/promotion-exclusivity.ts", constants("lib/promotion-exclusivity.ts")),
+  ...conflicts("workflows/hooks/promotion-active.ts", constants("workflows/hooks/promotion-active.ts")),
 ]
 
-describe("contract: 409 ของ POST /store/carts/:id/complete (FS-3, PROMO-1)", () => {
-  it("อ่านคู่ code/message จาก backend ได้ครบ 3 code", () => {
+describe("contract: 409 ของ POST /store/carts/:id/complete (FS-3, PROMO-1, FS-27)", () => {
+  it("อ่านคู่ code/message จาก backend ได้ครบ 4 code", () => {
     expect(backendCompleteConflicts().map((e) => e.code).sort()).toEqual([
       "FLASH_LIMIT_EXCEEDED",
       "FLASH_SOLD_OUT",
+      "PROMOTION_ENDED",
       "PROMOTION_NOT_COMBINABLE",
     ])
   })

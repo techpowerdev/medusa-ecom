@@ -11,7 +11,9 @@ import {
 import {
   type ActiveFlashSales,
   type FlashSale,
+  type StaleFlashPromotion,
   cartFlashExceeded,
+  flashMaybeEnded,
   mergeActiveFlashSales,
 } from "@lib/util/flash-sale"
 import { HttpTypes } from "@medusajs/types"
@@ -128,6 +130,8 @@ export type CartFlashChecks = {
   remaining: Record<string, number>
   /** FS-21 (กฎข้อ 26b): line id → remaining_for_customer ของ line ที่รวมกันเกินสิทธิ์ต่อคน */
   customerLimit: Record<string, number>
+  /** FS-28 (spec 03 กฎข้อ 33b): promotion อัตโนมัติที่ flash อาจหมดแล้ว — null = ข้อมูล FS-4 ล้ม (ไม่ตัดสิน) */
+  maybeEnded: StaleFlashPromotion[] | null
 }
 
 /**
@@ -138,13 +142,15 @@ export async function getCartFlashChecks(cart: HttpTypes.StoreCart): Promise<Car
   const items = cart.items ?? []
   const variantIds = items.flatMap((i) => (i.variant_id ? [i.variant_id] : []))
   if (!cart.region_id || !variantIds.length) {
-    return { remaining: {}, customerLimit: {} }
+    return { remaining: {}, customerLimit: {}, maybeEnded: null }
   }
   const data = await getActiveFlashSales(cart.region_id, variantIds)
   const allowances = await getFlashAllowances(cart.region_id, flashCampaignVariantIds(data))
+  const now = Date.now()
   return {
-    remaining: cartFlashExceeded(items, cart.promotions, data, Date.now()),
+    remaining: cartFlashExceeded(items, cart.promotions, data, now),
     customerLimit: cartCustomerLimitExceeded(items, cart.promotions, allowances),
+    maybeEnded: flashMaybeEnded(items, cart.promotions, data, now),
   }
 }
 
