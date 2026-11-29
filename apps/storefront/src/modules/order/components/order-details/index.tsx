@@ -30,6 +30,11 @@ const STATUS_LABELS: Record<string, string> = {
 const formatStatus = (status: string) => STATUS_LABELS[status] ?? status
 
 const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
+  // SFUI-25b (spec 09 กฎ 93c): คำขอคืนที่รอร้านตรวจสอบ — default field ของ store order (`items.detail`) ไม่มี request เพิ่ม
+  const returnRequested = (order.items ?? []).reduce(
+    (sum, item) => sum + Number(item.detail?.return_requested_quantity ?? 0),
+    0
+  )
   return (
     <div>
       <p className="text-sm leading-[1.4rem]">
@@ -71,6 +76,11 @@ const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
           </>
         )}
       </div>
+      {showStatus && returnRequested > 0 && (
+        <p className="text-sm leading-[1.4rem] mt-2 text-foreground" data-testid="order-return-requested">
+          มีคำขอคืนสินค้า {returnRequested} ชิ้น รอร้านตรวจสอบ
+        </p>
+      )}
     </div>
   )
 }
