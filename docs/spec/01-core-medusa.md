@@ -2783,6 +2783,10 @@ Out of scope: หน้า order ใน admin แสดงราคารวม 
      หน้า overview ของ account คง 5 ล่าสุด + ลิงก์ "ดูทั้งหมด"; รายการ group buy (GB-8) คงเดิม
 127. (CORE-69) `?step=review` (หรือ step ใดที่ข้อมูลก่อนหน้ายังไม่ครบ) เมื่อ cart ยังไม่มี payment session ที่ใช้ได้ → redirect ไป `step=payment` (ขั้นแรกที่ยังไม่เสร็จ — ขยายกฎของ CORE-45 ให้ครอบขั้นชำระเงิน) ไม่ค้างหน้า review ที่ไม่มีปุ่ม
      — **ข้อยกเว้น** (PAY-19 D-2, session หลักตัดสิน 2026-11-24): ขั้นก่อนหน้าเสร็จแล้วและ `refundedWithoutSession(cart)` เป็นจริง → คงขั้น review เพื่อแสดง notice คืนเงิน — spec 06 กฎข้อ 21(e) มาก่อนกฎข้อนี้เฉพาะกรณีนั้น
+     — **แก้ 2026-11-29 (PAY-27, spec 06 กฎข้อ 29i)**: การตัดสิน review→payment ของกฎนี้ทำฝั่ง client ใน `Review` (`router.replace`) ไม่ใช่ `checkout-form` (server) —
+       server action ที่ revalidate ทำให้ server render หน้า review ใหม่ใน response ของ action และ server แยก "session เพิ่งถูกลบเพราะยอดเปลี่ยน" ออกจาก "ไม่เคยมี session" ไม่ได้;
+       session ที่ใช้ได้ = `pending`/`requires_more` (spec 06 กฎข้อ 30f)/`authorized` หรือ gift card ยอด 0;
+       **ข้อยกเว้นที่ 2**: `payment_sessions` ว่างหลังเคยเห็น session ระหว่างที่ขั้น review เปิดต่อเนื่อง → คงขั้น review (spec 06 กฎข้อ 29a/e); ขั้นก่อนหน้า (address/delivery) ไม่ครบยัง redirect ฝั่ง server ตามกฎข้อ 99/103
 128. (CORE-70 — owner "ผลตรงกัน + `/store` รับ `?q=`") (a) drawer, หน้า `/<cc>/search?q=` และ `/<cc>/store?q=` ใช้ `POST /store/search` เดียวกัน (adapter/`searchClient` เดิม) ด้วยพารามิเตอร์เดียวกัน → ผลชุดเดียวกัน;
      builder หาสาเหตุที่ drawer ค้น "shirt" ไม่เจอ (เช่น `match_strategy`, field ที่ index, การตัดคำ) แล้วแก้ที่ config ของ index/adapter ไม่ใช่ทำ fallback ไป `GET /store/products?q`;
      (b) `/store?q=<คำ>` ตั้งคำค้นเริ่มต้นของ InstantSearch (map `q` ↔ `product[query]` ใน `stateMapping`) และ URL ของ `/store` หลังพิมพ์ใช้ `q`; (c) หน้า `/search` คง SEO ปัจจุบัน (`robots: noindex`)
@@ -2802,6 +2806,7 @@ Out of scope: หน้า order ใน admin แสดงราคารวม 
 ### Acceptance criteria (รอบ 40)
 - ☑ AC-167 (CORE-68, กฎข้อ 126) e2e: ลูกค้าที่มี 12 order → หน้า 1 มี 10 แถว, `orders-pagination` ไปหน้า 2 ได้ 2 แถว (order เก่าสุดอยู่หน้า 2) — ล้มบน develop (ไม่มีหน้า 2); unit ของการคำนวณ offset/page
 - ☑ AC-168 (CORE-69, กฎข้อ 127) e2e: cart ที่มีที่อยู่ + วิธีส่งแต่ไม่มี payment session เปิด `/th/checkout?step=review` → URL เป็น `step=payment` ภายใน 5 วินาที และเห็นตัวเลือกการชำระเงิน (ล้มบน develop)
+  — (PAY-27 2026-11-29) redirect ย้ายไปฝั่ง client: `e2e/core-69-review-without-payment.spec.ts` ต้องผ่านโดยไม่แก้ค่าที่คาด (รวม 5 วินาที); unit ของ `checkoutRedirectStep` ย้ายไปตาม AC-39 ของ spec 06
 - ☑ AC-169 (CORE-70, กฎข้อ 128) e2e (สินค้า tag ตัวอักษร 2 ชิ้นชื่อมีคำเดียวกัน + 1 ชิ้นไม่มี): คำค้นเดียวกันได้ชุด product handle เดียวกันจาก drawer, `/th/search?q=`, `/th/store?q=` (เทียบ set);
   seed "shirt" ใน drawer ได้ ≥ 1 ผล (ล้มบน develop); เปิด `/th/store?q=<คำ>` → ช่องค้นหามีคำนั้นและผลถูกกรอง (ล้มบน develop)
 - ☑ AC-170 (CORE-71, กฎข้อ 129) e2e route mock + unit: error stock location ของการคืน → เห็น `return-contact-store` (อักษรไทย + ลิงก์ `/contact`) ไม่เห็นข้อความ "ลองใหม่"; error อื่น → ข้อความเดิม
