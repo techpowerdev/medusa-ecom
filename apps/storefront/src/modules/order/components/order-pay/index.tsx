@@ -6,7 +6,6 @@ import { retrieveGroupBuyOrder } from "@lib/data/group-buy"
 import { startPaymentSession } from "@lib/data/payment"
 import { settleAction } from "@lib/util/action-result"
 import { SIGN_IN_AGAIN_MESSAGE } from "@lib/util/error-message"
-import { convertToLocale } from "@lib/util/money"
 import {
   GroupBuyOrder,
   GroupBuyPaymentSession,
@@ -22,6 +21,8 @@ import {
 import { PROMPTPAY_POLL_MS, promptPayFallbackAllowed } from "@lib/util/payment-session"
 import { HttpTypes } from "@medusajs/types"
 import ErrorMessage from "@modules/checkout/components/error-message"
+import CartTotals from "@modules/common/components/cart-totals"
+import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import PaymentContainer, { StripePaymentContainer } from "@modules/checkout/components/payment-container"
 import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
 import { StripeContext } from "@modules/checkout/components/payment-wrapper/stripe-wrapper"
@@ -201,16 +202,35 @@ export default function OrderPay({ initial, email, redirect, serverNow }: Props)
       <h1 className="text-3xl font-semibold tracking-tight">
         ชำระเงินคำสั่งซื้อ #{data.order.display_id}
       </h1>
-      <div className="flex flex-col gap-y-1">
+      {/* SFUI-24d (spec 01 กฎข้อ 162a–b): แถวตามกฎข้อ 159 (ส่วนลดกลุ่ม GB-* = อัตโนมัติ → ราคาขีดฆ่าในแถว) + CartTotals ของ draft order */}
+      <div className="flex flex-col">
         {data.order.items.map((item) => (
-          <p key={item.id} className="text-sm leading-[1.4rem] text-muted-foreground">
-            {item.title} × {item.quantity}
-          </p>
+          <div
+            key={item.id}
+            className="flex items-start justify-between gap-x-4 border-b border-gray-200 py-3"
+            data-testid="product-row"
+          >
+            <div className="min-w-0">
+              <p className="text-sm leading-[1.4rem] font-medium text-foreground" data-testid="product-title">
+                {item.title}
+              </p>
+              {item.variant_title && (
+                <p className="text-sm leading-[1.4rem] text-muted-foreground" data-testid="product-variant">
+                  {item.variant_title}
+                </p>
+              )}
+            </div>
+            <LineItemUnitPrice
+              item={item}
+              promotions={data.order.promotions}
+              style="tight"
+              currencyCode={data.order.currency_code}
+              showQuantity
+            />
+          </div>
         ))}
-        <p className="text-sm leading-[1.4rem] font-medium text-foreground" data-testid="order-pay-total">
-          ยอดชำระ {convertToLocale({ amount: data.order.total, currency_code: data.order.currency_code })}
-        </p>
       </div>
+      <CartTotals totals={data.order} />
       {view === "paid" ? (
         <p className="text-sm leading-[1.4rem] font-medium text-foreground" data-testid="order-pay-paid">
           ชำระเงินเรียบร้อยแล้ว ขอบคุณที่ร่วมซื้อกลุ่มกับเรา

@@ -43,6 +43,8 @@ const data = ({
     total: 100,
     payment_status,
     items: [],
+    shipping_methods: [],
+    promotions: [],
     payment_collections: collections
       ? [
           {
