@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { REVIEW_REFUNDED_NOTICE } from "@lib/util/checkout-error"
 
-// PAY-27a (spec 06 กฎข้อ 29a/e/i/j, AC-39 ส่วน 27a): render `Review` + `PaymentButton` (+ `PaymentWrapper`) ของจริง —
+// PAY-27a/27b (spec 06 กฎข้อ 29a/e/i/j, AC-39 ส่วน 27a + ค่าที่คาดของพร้อมเพย์ใน 27b): render `Review` + `PaymentButton` (+ `PaymentWrapper`) ของจริง —
 // session หายระหว่างขั้น review (Medusa ลบเพราะยอดเปลี่ยน) → notice + ลิงก์เลือกวิธีใหม่ ไม่ redirect; ไม่เคยเห็น session → client ไป step=payment
 const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }
 const search = { value: "step=review" }
@@ -33,8 +33,15 @@ vi.mock("@stripe/react-stripe-js", () => ({
   useStripe: () => null,
   useElements: () => null,
 }))
+// PromptPayCheckout ที่นับ mount — 27b: session หายแล้วต้องเป็นตัวเดิม (state qr/awaitingOrder/finishing ไม่หาย)
+const promptpay = { mounts: 0 }
 vi.mock("@modules/checkout/components/promptpay-payment", () => ({
-  default: () => createElement("span", { "data-testid": "promptpay-checkout" }),
+  default: function PromptPayCheckoutMock() {
+    useEffect(() => {
+      promptpay.mounts++
+    }, [])
+    return createElement("span", { "data-testid": "promptpay-checkout" })
+  },
 }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -71,6 +78,7 @@ beforeEach(() => {
   search.value = "step=review"
   elements.mounts = 0
   elements.unmounts = 0
+  promptpay.mounts = 0
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -187,14 +195,26 @@ describe("PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a
     expect(elementsSecret()).toBe(session(CARD).data.client_secret)
   })
 
-  it("session พร้อมเพย์แล้ว [] → ไม่ replace, Elements ไม่ unmount และ (27a) เห็น reset notice", async () => {
+  it("session พร้อมเพย์แล้ว [] → ไม่ replace, Elements ไม่ unmount และ (27b) render PromptPayCheckout ตัวเดิมต่อ", async () => {
     const render = await setup(true)
     await render(cartWith([session(PROMPTPAY)]))
+    expect(promptpay.mounts).toBe(1)
     await render(cartWith([]))
 
     expect(router.replace).not.toHaveBeenCalled()
     expect(elements.unmounts).toBe(0)
-    expectResetNotice()
+    expect(byTestId("promptpay-checkout")).not.toBeNull()
+    expect(promptpay.mounts).toBe(1)
+    expect(byTestId("review-payment-reset-notice")).toBeNull()
+  })
+
+  it("(27b) คืนเงินครบไม่มี session หลังเคยเห็นพร้อมเพย์ → review-refunded-notice (ไม่ render PromptPayCheckout ต่อ)", async () => {
+    const render = await setup(true)
+    await render(cartWith([session(PROMPTPAY)]))
+    await render(cartWith([], { payment_collection: { captured_amount: 590, refunded_amount: 590, payment_sessions: [] } }))
+
+    expect(byTestId("review-refunded-notice")).not.toBeNull()
+    expect(byTestId("promptpay-checkout")).toBeNull()
   })
 
   it("step=payment + [] → wrapper เป็น <div> (ไม่คง secret ของ PI ที่ถูก cancel)", async () => {

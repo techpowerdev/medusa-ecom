@@ -50,6 +50,42 @@ export function promptPayExpiryAction(intentStatus: string | undefined): "keep-p
   return intentStatus === "succeeded" || intentStatus === "processing" ? "keep-polling" : "reset"
 }
 
+/** PAY-27 (spec 06 กฎข้อ 29e/f): สร้าง QR ใหม่อัตโนมัติจากยอดเปลี่ยนได้ไม่เกินเท่านี้ต่อ mount (กันวนเมื่อยอดเปลี่ยนต่อเนื่อง) */
+export const PROMPTPAY_AUTO_RENEW_MAX = 5
+
+export type PromptPayAmountChange = {
+  /** props ไม่มี session พร้อมเพย์แล้ว (Medusa ลบเพราะยอด cart เปลี่ยน) */
+  sessionGone: boolean
+  /** QR แสดงอยู่ตอน session หาย */
+  qrShown: boolean
+  awaitingOrder: boolean
+  finishing: boolean
+  delayed: boolean
+  /** ผลคืนเงินของ finish/poll (รวม PROMOTION_ENDED ของกฎข้อ 17) — เงินอยู่ในเส้นทางคืนเงิน ไม่ renew */
+  refunded: boolean
+  total: number
+  renewCount: number
+}
+
+/**
+ * PAY-27 (กฎข้อ 29b/e/f): session หายระหว่างขั้น review → `renew` (QR แสดงอยู่ — ตรวจ PI เดิมแล้วสร้าง QR ใหม่);
+ * ไม่ renew อัตโนมัติ (ยังไม่แสดง QR, ยอด 0, ครบเพดาน) → `notice` ให้เลือกวิธีชำระใหม่; session ยังอยู่หรือรอ order/คืนเงิน → `none`
+ */
+export function promptPayAmountChangedAction(s: PromptPayAmountChange): "none" | "renew" | "notice" {
+  if (!s.sessionGone || s.awaitingOrder || s.finishing || s.delayed || s.refunded) return "none"
+  if (!s.qrShown || s.total <= 0 || s.renewCount >= PROMPTPAY_AUTO_RENEW_MAX) return "notice"
+  return "renew"
+}
+
+/**
+ * PAY-27 (กฎข้อ 29c ด่านสำรอง/d): สถานะ PI เดิมก่อนสร้าง session ใหม่ — จ่ายแล้ว/กำลังจ่าย → `delayed` (ไม่สร้างใหม่ ลูกค้าอาจจ่ายซ้ำ),
+ * retrieve ล้ม (`null`) → `retry` (ไม่รู้สถานะ ไม่สร้างใหม่), นอกนั้น → `renew`
+ */
+export function promptPayOldIntentAction(status: string | null): "delayed" | "retry" | "renew" {
+  if (status === null) return "retry"
+  return promptPayExpiryAction(status) === "keep-polling" ? "delayed" : "renew"
+}
+
 export const secondsLeft =(deadlineMs: number, nowMs: number) =>
   Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000))
 

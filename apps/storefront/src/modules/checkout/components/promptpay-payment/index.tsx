@@ -7,6 +7,7 @@ import {
 } from "@lib/data/cart"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { syncAffiliateBefore } from "@lib/util/checkout-affiliate"
+import { convertToLocale } from "@lib/util/money"
 import {
   PROMPTPAY_REFUNDED_UNKNOWN,
   PromptPayRefunded,
@@ -16,9 +17,11 @@ import {
 import {
   PAYMENT_ALREADY_COMPLETED,
   PROMPTPAY_POLL_MS,
+  promptPayAmountChangedAction,
   promptPayFallbackAllowed,
   promptPayFallbackCanPoll,
   promptPayExpiryAction,
+  promptPayOldIntentAction,
   promptPayPollAction,
   promptPaySession,
   secondsLeft,
@@ -29,6 +32,7 @@ import { useStripe } from "@stripe/react-stripe-js"
 import { useParams, useRouter } from "next/navigation"
 import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import ErrorMessage from "../error-message"
+import ReviewPaymentResetNotice from "../payment-button/reset-notice"
 import RefundedGoToCart from "../refunded-go-to-cart"
 import { openQr } from "./open-qr"
 import PromptPayOrderDelayed from "./order-delayed"
@@ -103,6 +107,16 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
   const completeFallback = useRef(false)
   // PAY-6c: จำนวน request (complete cart + poll) ของทางสำรองนับจากได้ 409 — เพดาน PROMPTPAY_FALLBACK_MAX_REQUESTS
   const fallbackUsed = useRef(0)
+  // PAY-27 (กฎข้อ 29): ยอดเปลี่ยนระหว่างแสดง QR → Medusa ลบ session → ตรวจ PI เดิมแล้วสร้าง session + QR ใหม่อัตโนมัติ
+  // checking = ตรวจ PI เดิม/สร้าง session, waiting = รอ props มี session ใหม่ (10 วินาที), retry = ให้ลูกค้ากดลองเอง
+  const [renew, setRenew] = useState<"checking" | "waiting" | "retry" | null>(null)
+  const [amountChanged, setAmountChanged] = useState(false)
+  const renewCount = useRef(0)
+  // session ล่าสุดที่เห็นใน props (client secret ของ PI เดิมที่ต้องตรวจก่อนสร้างใหม่ — ข้อ c)
+  const previous = useRef<{ secret?: string; providerId?: string }>({})
+  const renewedFrom = useRef<string | undefined>(undefined)
+  const autoShown = useRef<string | null>(null)
+  const mounted = useRef(true)
 
   const session = promptPaySession(cart.payment_collection?.payment_sessions)
   const clientSecret = session?.data?.client_secret as string | undefined
@@ -174,6 +188,7 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
 
   const expire = useCallback(async () => {
     setQr(null)
+    setAmountChanged(false)
     // review PR #48: เช็กสถานะ PI ก่อน — ถ้าชำระแล้วห้ามลบ session (เงินถูกตัดแต่ไม่มี order)
     const current = stripe && clientSecret ? await stripe.retrievePaymentIntent(clientSecret) : null
     if (promptPayExpiryAction(current?.paymentIntent?.status) === "keep-polling") {
@@ -215,6 +230,96 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
     if (step.kind === "error") return setError(step.message)
     setNow(Date.now())
     setQr({ image: step.image, deadline: step.deadline })
+  }
+
+  // กฎข้อ 29g: unmount (เช่น กดแก้วิธีชำระ) → ไม่ทำต่อหลัง await (ไม่สร้าง session/ไม่ confirm PI)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (session && clientSecret) previous.current = { secret: clientSecret, providerId: session.provider_id }
+  }, [session, clientSecret])
+
+  // กฎข้อ 29c–d: ตรวจ PI เดิม (ด่านสำรองของ TOCTOU) → จ่ายแล้ว = รอ order แบบติดต่อร้าน; ไม่รู้ = ให้ลองเอง; ไม่ได้จ่าย = สร้าง session ใหม่
+  const renewFromAmountChange = useCallback(async () => {
+    const { secret, providerId } = previous.current
+    if (!providerId) return
+    renewedFrom.current = secret
+    setQr(null)
+    setAmountChanged(false)
+    setError(null)
+    setRenew("checking")
+    const current = stripe && secret ? await stripe.retrievePaymentIntent(secret).catch(() => null) : null
+    const action = promptPayOldIntentAction(current?.paymentIntent?.status ?? null)
+    if (!mounted.current) return
+    if (action === "delayed") {
+      setRenew(null)
+      return setDelayed(true)
+    }
+    if (action === "retry") return setRenew("retry")
+    const renewed = await renewPromptPayQr(cart, providerId)
+    if (!mounted.current) return
+    if (renewed.status === "already-paid") {
+      setRenew(null)
+      return awaitOrder()
+    }
+    if (renewed.status === "error") {
+      setError(renewed.message)
+      return setRenew("retry")
+    }
+    setRenew("waiting")
+    router.refresh()
+  }, [stripe, cart, router, awaitOrder])
+
+  // กฎข้อ 29b/e/f: session หายจาก props → ซ่อน QR เดิม (PI ถูก cancel แล้ว) แล้ว renew หนึ่งครั้ง หรือให้ notice ของ render ตัดสิน
+  useEffect(() => {
+    if (renew || submitting) return
+    const action = promptPayAmountChangedAction({
+      sessionGone: !session,
+      qrShown: !!qr,
+      awaitingOrder,
+      finishing: finishing.current,
+      delayed,
+      refunded: !!refunded,
+      total: cart.total ?? 0,
+      renewCount: renewCount.current,
+    })
+    if (action === "none") return
+    setQr(null)
+    if (action === "renew") {
+      renewCount.current++
+      renewFromAmountChange()
+    }
+  }, [session, qr, renew, submitting, awaitingOrder, delayed, refunded, cart.total, renewFromAmountChange])
+
+  // กฎข้อ 29d/f: props มี session ใหม่ (secret ต่างจากเดิม) → เปิด QR อัตโนมัติหนึ่งครั้งต่อ secret (secret ล่าสุดของ props เท่านั้น);
+  // ไม่มาใน 10 วินาที → ให้ลองเอง (ไม่ค้าง skeleton แบบ PAY-16 c)
+  useEffect(() => {
+    if (renew !== "waiting") return
+    if (clientSecret && clientSecret !== renewedFrom.current && autoShown.current !== clientSecret) {
+      autoShown.current = clientSecret
+      setRenew(null)
+      setAmountChanged(true)
+      showQr()
+      return
+    }
+    const timer = setTimeout(() => setRenew("retry"), 10_000)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showQr ของ render นี้ใช้ secret ล่าสุดของ props
+  }, [renew, clientSecret])
+
+  const retryRenew = () => {
+    if (clientSecret && clientSecret !== renewedFrom.current) {
+      autoShown.current = clientSecret
+      setRenew(null)
+      setAmountChanged(true)
+      return showQr()
+    }
+    renewFromAmountChange()
   }
 
   // นับถอยหลัง → ครบ 10 นาทีตัดสินจากสถานะ PI
@@ -276,10 +381,37 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
   if (qr) {
     return (
       <div className="flex flex-col items-start gap-y-3" data-testid="promptpay-panel">
+        {amountChanged && (
+          <p role="status" className="text-sm leading-[1.4rem] font-medium text-foreground" data-testid="promptpay-amount-changed">
+            ยอดชำระเปลี่ยนเป็น {convertToLocale({ amount: cart.total ?? 0, currency_code: cart.currency_code })}{" "}
+            คิวอาร์โค้ดเดิมใช้ไม่ได้แล้ว กรุณาสแกนคิวอาร์โค้ดใหม่
+          </p>
+        )}
         <PromptPayQr image={qr.image} deadline={qr.deadline} now={now} />
         <ErrorMessage error={error} data-testid="promptpay-payment-error-message" />
       </div>
     )
+  }
+
+  if (renew) {
+    return (
+      <>
+        <Button
+          disabled={renew !== "retry"}
+          isLoading={renew !== "retry"}
+          onClick={retryRenew}
+          data-testid={renew === "retry" ? "promptpay-retry-button" : dataTestId}
+        >
+          ลองอีกครั้ง
+        </Button>
+        <ErrorMessage error={error} data-testid="promptpay-payment-error-message" />
+      </>
+    )
+  }
+
+  // กฎข้อ 29e: session หายแต่ไม่ renew อัตโนมัติ (ยังไม่แสดง QR, ยอด 0, ครบเพดาน) → notice + ลิงก์เลือกวิธีชำระใหม่
+  if (!session && !notReady && !refunded && !submitting) {
+    return <ReviewPaymentResetNotice />
   }
 
   const refundedNotice = refunded && (

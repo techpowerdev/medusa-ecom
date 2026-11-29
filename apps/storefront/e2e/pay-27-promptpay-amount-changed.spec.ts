@@ -1,5 +1,7 @@
-import { APIRequestContext, BrowserContext, Page } from "@playwright/test"
+import { APIRequestContext, BrowserContext, Page, Route } from "@playwright/test"
 
+import { CART_EDIT_PAID_MESSAGE } from "../src/lib/util/checkout-error"
+import { convertToLocale } from "../src/lib/util/money"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   STOREFRONT_COUNTRY as CC,
@@ -12,15 +14,27 @@ import {
   publishableKey,
   signInAs,
 } from "./support/medusa"
-import { isServerAction } from "./support/server-action"
-import { CARD_PROVIDER, continueToReview, fillCard } from "./support/stripe"
+import { isCartIdActionBody, isServerAction } from "./support/server-action"
+import {
+  CARD_PROVIDER,
+  HAS_STRIPE_UI,
+  PROMPTPAY_PROVIDER,
+  authorizePromptPay,
+  cartPaymentState,
+  continueToReview,
+  fillCard,
+  retrievePaymentIntent,
+  sessionIntentId,
+} from "./support/stripe"
 import { THAI } from "./support/thai-text"
 
 // PAY-27 (spec 06 กฎข้อ 29, AC-39 e2e — owner Q-R51-6 = ค): ยอด cart เปลี่ยนระหว่างขั้น review (ใส่/ลบโค้ด) → Medusa ลบ session
 // 27a (กฎข้อ 29a/e/i): ไม่ redirect ฝั่ง server, session ที่หายได้ notice `review-payment-reset-notice` + ลิงก์เลือกวิธีใหม่ — (f)(g)
-// (h) บัตร Stripe อยู่ใน PR ของ 27b (ขนาด diff ของ 27a — ตามที่ session หลักสั่ง)
+// 27b (กฎข้อ 29b–d, f–h): พร้อมเพย์ที่แสดง QR อยู่ → ตรวจ PI เดิมแล้วสร้าง session + QR ใหม่อัตโนมัติพร้อม `promptpay-amount-changed` — (a)–(e);
+// (h) บัตร Stripe ย้ายมาจาก 27a (ขนาด diff); (c) ใช้ guard ของ PAY-28 (409 PAYMENT_ALREADY_COMPLETED)
 test.use({ evidenceTarget: { feature: "r51", taskId: "PAY-27" } })
 
+const NEED_UI = "ต้องตั้ง STRIPE_API_KEY (sk_test_) + NEXT_PUBLIC_STRIPE_KEY (pk_test_) ของบัญชี Stripe เดียวกัน"
 const MANUAL = "pp_system_default"
 const STEP_PAYMENT = /[?&]step=payment(&|$)/
 const STEP_REVIEW = /[?&]step=review(&|$)/
@@ -56,7 +70,7 @@ test.afterAll(async ({ request }) => {
 
 type Ctx = { customer: Customer; store: Headers; cartId: string }
 
-/** ลูกค้าใหม่ + cart พร้อมจ่าย → เลือก `provider` ที่ขั้น payment (บัตร: กรอก 4242) แล้วไปขั้น review */
+/** ลูกค้าใหม่ + cart พร้อมจ่าย → เลือก `provider` ที่ขั้น payment (บัตร: กรอก 4242) แล้วไปขั้น review (พร้อมเพย์: กดจนเห็น QR) */
 async function atReview(page: Page, context: BrowserContext, request: APIRequestContext, baseURL: string, provider: string): Promise<Ctx> {
   const customer = await createCustomer(request, pk)
   const store = { authorization: `Bearer ${customer.token}`, "x-publishable-api-key": pk }
@@ -65,6 +79,10 @@ async function atReview(page: Page, context: BrowserContext, request: APIRequest
   await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL }])
   await page.goto(`/${CC}/checkout?step=payment`)
   await choosePayment(page, provider)
+  if (provider === PROMPTPAY_PROVIDER) {
+    await page.getByTestId("submit-order-button").click()
+    await expect(page.getByTestId("promptpay-qr")).toBeVisible({ timeout: 30_000 })
+  }
   return { customer, store, cartId }
 }
 
@@ -90,6 +108,32 @@ async function applyCode(page: Page, code = promo.code) {
   await page.getByTestId("discount-input").fill(code)
   await page.getByTestId("discount-apply-button").click()
   await done
+}
+
+/** ลบโค้ดเดียวที่มี: `applyPromotions([])` → body `[[]]` */
+async function removeCode(page: Page) {
+  const done = page.waitForResponse((r) => isServerAction(r.request(), (body) => body === "[[]]"))
+  await page.getByTestId("remove-discount-button").click()
+  await done
+}
+
+/** QR ใหม่ของ session ใหม่ (PI ต่างจาก `previous`) พร้อมข้อความยอดใหม่ — คืน id ของ PI ใหม่ */
+async function expectRenewedQr(page: Page, request: APIRequestContext, c: Ctx, previous: string): Promise<string> {
+  const changed = page.getByTestId("promptpay-amount-changed")
+  await expect(changed).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId("promptpay-panel")).toBeVisible()
+  await expect(page.getByTestId("promptpay-qr")).toBeVisible()
+  const total = await cartTotal(request, c)
+  await expect(changed).toHaveText(THAI)
+  await expect(changed).toContainText(convertToLocale({ amount: total, currency_code: "thb" }))
+  await expect(changed).toHaveAttribute("role", "status")
+  const intentId = await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)
+  expect(intentId).not.toBe(previous)
+  const intent = (await retrievePaymentIntent(request, intentId)) as unknown as { status: string; amount: number }
+  expect(intent.status).toBe("requires_action")
+  expect(intent.amount).toBe(Math.round(total * 100))
+  expect((await retrievePaymentIntent(request, previous)).status).toBe("canceled")
+  return intentId
 }
 
 async function expectResetNotice(page: Page) {
@@ -155,4 +199,158 @@ test("(g) manual: ใส่โค้ดแล้ว URL ยัง step=review �
   await expect(page).toHaveURL(STEP_PAYMENT, { timeout: 5_000 })
   await expect(page.getByTestId("review-payment-reset-notice")).toHaveCount(0)
   await expect(page.locator('[data-testid^="payment-option-"]').first()).toBeVisible()
+})
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 375, height: 812 },
+]) {
+  test(`(a) ${viewport.width}px: ใส่โค้ดระหว่างแสดง QR → QR ใหม่ยอดใหม่ + promptpay-amount-changed → จ่ายได้ order ยอดใหม่`, async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+    evidence,
+  }) => {
+    test.skip(!HAS_STRIPE_UI, NEED_UI)
+    test.setTimeout(240_000)
+    await page.setViewportSize(viewport)
+    const c = await atReview(page, context, request, baseURL!, PROMPTPAY_PROVIDER)
+    const first = await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)
+
+    let renewed = ""
+    await step("ใส่โค้ด fixed → ภายใน 15 วินาทีเห็น QR ใหม่ของ PI ใหม่ (ยอดใหม่ × 100) และ PI เดิม canceled", async () => {
+      await applyCode(page)
+      renewed = await expectRenewedQr(page, request, c, first)
+      await evidence(`02-promptpay-amount-changed-${viewport.width}`)
+    })
+
+    await step("จ่าย PI ใหม่ (test mode) → หน้า confirmed และ order 1 รายการยอดใหม่", async () => {
+      const total = await cartTotal(request, c)
+      await authorizePromptPay(context, request, renewed)
+      await expect(page).toHaveURL(/\/order\/[^/]+\/confirmed/, { timeout: 60_000 })
+      const orders = await storeOrders(request, c)
+      expect(orders).toHaveLength(1)
+      expect(orders[0].total).toBe(total)
+    })
+  })
+}
+
+test("(b) ใส่โค้ดแล้วลบโค้ดติดกัน → QR เดียวของยอดล่าสุด, PI ก่อนหน้า canceled, ไม่ confirm secret เก่า", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.skip(!HAS_STRIPE_UI, NEED_UI)
+  test.setTimeout(240_000)
+  const confirms: string[] = []
+  page.on("request", (r) => {
+    const id = r.url().match(/api\.stripe\.com\/v1\/payment_intents\/(pi_[^/]+)\/confirm/)?.[1]
+    if (id && r.method() === "POST") confirms.push(id)
+  })
+  const c = await atReview(page, context, request, baseURL!, PROMPTPAY_PROVIDER)
+  const first = await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)
+
+  await applyCode(page)
+  const second = await expectRenewedQr(page, request, c, first)
+  await removeCode(page)
+  const third = await expectRenewedQr(page, request, c, second)
+
+  expect((await retrievePaymentIntent(request, first)).status).toBe("canceled")
+  const { sessions } = await cartPaymentState(request, pk, c.customer, c.cartId)
+  expect(sessions.map((s) => s.data?.id)).toEqual([third])
+  await expect(page.getByTestId("promptpay-qr")).toHaveCount(1)
+  // confirm ทีละ PI ตามลำดับที่เป็นตัวล่าสุด — ไม่มี confirm กับ secret ที่ไม่อยู่ใน props แล้ว
+  expect(confirms).toEqual([first, second, third])
+})
+
+test("(c) จ่าย QR เดิมแล้วก่อนใส่โค้ด → 409 ข้อความกฎข้อ 30d, ไม่สร้าง session ใหม่, ภายใน 30 วินาทีได้ order ยอดเดิม", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.skip(!HAS_STRIPE_UI, NEED_UI)
+  test.setTimeout(240_000)
+  const c = await atReview(page, context, request, baseURL!, PROMPTPAY_PROVIDER)
+  const intentId = await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)
+  const total = await cartTotal(request, c)
+  // poll/placeOrder ของหน้า (ระบุ cart ด้วย id อย่างเดียว) ไม่ให้พาไปหน้า confirmed ก่อนตรวจข้อความ — webhook ยัง complete cart เอง
+  await page.route("**/*", (route: Route) =>
+    isServerAction(route.request(), (body) => isCartIdActionBody(body, c.cartId)) ? route.abort() : route.fallback()
+  )
+  await authorizePromptPay(context, request, intentId)
+  await applyCode(page)
+  const error = page.getByTestId("promotion-error")
+  await expect(error).toHaveText(CART_EDIT_PAID_MESSAGE)
+  await expect(error).toHaveText(THAI)
+  await expect(page.getByTestId("promptpay-amount-changed")).toHaveCount(0)
+
+  await expect.poll(async () => (await storeOrders(request, c)).length, { timeout: 30_000 }).toBe(1)
+  const [order] = await storeOrders(request, c)
+  expect(order.total).toBe(total)
+  // `POST /store/carts/:id` และ `POST .../payment-sessions` ยิงจาก server action ฝั่ง Next (browser ไม่เห็น) — ยืนยันจาก cart:
+  // ข้อความ 30d มาจาก code PAYMENT_ALREADY_COMPLETED และมี session เดียวของ PI เดิม (ไม่ถูกลบ ไม่มี session ใหม่)
+  const { sessions } = await cartPaymentState(request, pk, c.customer, c.cartId)
+  expect(sessions.map((s) => s.data?.id)).toEqual([intentId])
+})
+
+test("(d) โค้ดที่ใช้ไม่ได้ (ยอดเท่าเดิม) → QR เดิม (PI เดิม) แสดงต่อ ไม่มี promptpay-amount-changed", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.skip(!HAS_STRIPE_UI, NEED_UI)
+  test.setTimeout(180_000)
+  const c = await atReview(page, context, request, baseURL!, PROMPTPAY_PROVIDER)
+  const intentId = await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)
+  const image = await page.getByTestId("promptpay-qr").getAttribute("src")
+
+  await applyCode(page, `PAY27NOPE${Date.now()}`)
+  await expect(page.getByTestId("promotion-error")).toBeVisible()
+  await expect(page.getByTestId("promptpay-qr")).toHaveAttribute("src", image!)
+  await expect(page.getByTestId("promptpay-amount-changed")).toHaveCount(0)
+  await expect(page).toHaveURL(STEP_REVIEW)
+  expect((await retrievePaymentIntent(request, intentId)).status).toBe("requires_action")
+  expect(await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)).toBe(intentId)
+})
+
+test("(e) หลัง QR ใหม่ กดแก้วิธีชำระ เลือกบัตร 4242 → ได้ order และ PI พร้อมเพย์ล่าสุด canceled", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.skip(!HAS_STRIPE_UI, NEED_UI)
+  test.setTimeout(240_000)
+  const c = await atReview(page, context, request, baseURL!, PROMPTPAY_PROVIDER)
+  const first = await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)
+  await applyCode(page)
+  const renewed = await expectRenewedQr(page, request, c, first)
+
+  await page.getByTestId("edit-payment-button").click()
+  await expect(page).toHaveURL(STEP_PAYMENT, { timeout: 10_000 })
+  await choosePayment(page, CARD_PROVIDER)
+  await page.getByTestId("submit-order-button").click()
+  await expect(page).toHaveURL(/\/order\/[^/]+\/confirmed/, { timeout: 60_000 })
+  expect(await storeOrders(request, c)).toHaveLength(1)
+  expect((await retrievePaymentIntent(request, renewed)).status).toBe("canceled")
+})
+
+test("(h) บัตร: ขั้น review มี session บัตร (ยังไม่ confirm) → ใส่โค้ด → notice ไม่ redirect → เลือกบัตรใหม่ 4242 → order ยอดใหม่", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.skip(!HAS_STRIPE_UI, NEED_UI)
+  test.setTimeout(240_000)
+  const c = await atReview(page, context, request, baseURL!, CARD_PROVIDER)
+  await applyCode(page)
+
+  await expectResetNotice(page)
+  await reselectAndPay(page, request, c, CARD_PROVIDER)
 })

@@ -148,7 +148,8 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
           data-testid={dataTestId}
         />
       )
-    case isPromptPay(paymentSession?.provider_id):
+    // PAY-27 (กฎข้อ 29a): session พร้อมเพย์ถูกลบเพราะยอดเปลี่ยน → render PromptPayCheckout ตัวเดิมต่อ ให้มันสร้าง QR ใหม่เอง (ข้อ b–d)
+    case isPromptPay(paymentSession?.provider_id ?? lastProviderId):
       return (
         <PromptPayPaymentButton
           notReady={notReady}
