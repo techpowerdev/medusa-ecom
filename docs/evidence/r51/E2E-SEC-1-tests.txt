@@ -1,0 +1,84 @@
+E2E-SEC-1 — Stripe secret key ไม่ลง trace/call log ของ e2e (รอบ 51 ปิดรอบ)
+base: origin/develop 35451b94 · Node 22.23.3 · Playwright 1.64.1
+
+== RED: unit (ก่อนแก้ — support/stripe-api.ts เป็น stub ที่ throw "not implemented", call site เดิม) ==
+pnpm --filter storefront exec playwright test --project=unit e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts
+  ✘  1 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:22:5 › ไม่มีไฟล์ใน e2e/** (ยกเว้น helper) อ่าน Stripe secret หรือเรียก api.stripe.com เอง (45ms)
+  ✘  2 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:33:5 › helper เรียก Stripe ด้วย fetch ของ Node ไม่ใช้ request/page/context ของ Playwright (7ms)
+  ✘  3 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:62:7 › stripeApi › ส่ง key ทาง header ไป api.stripe.com และ form แบบ urlencoded แล้วคืน JSON (1ms)
+  ✘  4 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:77:7 › stripeApi › status ไม่ใช่ 2xx → Error มี method/path/status/body แต่ไม่มี key (รวมที่ Stripe echo กลับมา) (5ms)
+  ✓  5 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:91:7 › stripeApi › key ไม่ใช่ sk_test_ → ไม่เรียก Stripe และ error ไม่มีค่า key (3ms)
+    - Expected  -  1
+    + Received  + 14
+    - Array []
+    + Array [
+    +   "fs-22-refunded-notice.spec.ts",
+    +   "pay-14-stale-session.spec.ts",
+    +   "pay-19-promptpay-refunded-reload.spec.ts",
+    +   "pay-26-shared-stripe-customer.spec.ts",
+    +   "pay-9-refunded-cart-repay.spec.ts",
+    +   "payments-promptpay-race.spec.ts",
+    +   "payments-refund.spec.ts",
+    +   "payments.spec.ts",
+    +   "sfui-21c-choice-card.spec.ts",
+    +   "sfui-3d-payment.spec.ts",
+    +   "support/promptpay-race.ts",
+    +   "support/stripe.ts",
+    + ]
+  4 failed
+  1 passed (1.2s)
+(test แรกล้มเพราะพบ 12 ไฟล์ — ในชุดนี้ payments.spec/sfui-21c/sfui-3d ติดเพราะ regex จับ HAS_STRIPE_SECRET จึงแก้เป็น \bSTRIPE_SECRET\b;
+ ไฟล์ที่ส่ง key ผ่าน Playwright จริง = support/stripe.ts, support/promptpay-race.ts, payments-promptpay-race, pay-9, pay-19, fs-22,
+ payments-refund, pay-26, pay-14)
+
+== GREEN: unit (หลังแก้) ==
+  ✓  2 [unit] › e2e/fs-25-flash-e2e-hygiene.unit.spec.ts:23:5 › AC-32: สามไฟล์ไม่สร้างสินค้า/แคมเปญ/โปรโมชัน flash เอง แต่ import จาก support/flash-sale (8ms)
+  ✓  3 [unit] › e2e/fs-25-flash-e2e-hygiene.unit.spec.ts:33:5 › AC-32: export ของ support/flash-sale ทุกตัวมีผู้ใช้จริง ≥ 2 ไฟล์ (2ms)
+  ✓  1 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:22:5 › ไม่มีไฟล์ใน e2e/** (ยกเว้น helper) อ่าน Stripe secret หรือเรียก api.stripe.com เอง (21ms)
+  ✓  4 [unit] › e2e/fs-25-flash-e2e-hygiene.unit.spec.ts:42:5 › AC-32: e2e ของ FS-23 เปิด PDP ด้วย ?v_id= ทุกครั้ง (ไม่สมมติว่า variant แรกถูกเลือก) (1ms)
+  ✓  5 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:33:5 › helper เรียก Stripe ด้วย fetch ของ Node ไม่ใช้ request/page/context ของ Playwright (3ms)
+  ✓  6 [unit] › e2e/fs-25-flash-e2e-hygiene.unit.spec.ts:48:5 › AC-32: จำนวน expect ของแต่ละ test และแต่ละไฟล์ไม่ลด (2ms)
+  ✓  7 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:63:7 › stripeApi › ส่ง key ทาง header ไป api.stripe.com และ form แบบ urlencoded แล้วคืน JSON (12ms)
+  ✓  8 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:78:7 › stripeApi › status ไม่ใช่ 2xx → Error มี method/path/status/body แต่ไม่มี key (รวมที่ Stripe echo กลับมา) (2ms)
+  ✓  9 [unit] › e2e/e2e-sec-1-stripe-key-out-of-trace.unit.spec.ts:92:7 › stripeApi › key ไม่ใช่ sk_test_ → ไม่เรียก Stripe และ error ไม่มีค่า key (0ms)
+  9 passed (407ms)
+project unit ทั้งชุด: 285 passed
+pnpm lint && pnpm typecheck: ผ่าน (0 error; warning เดิมของ storefront ไม่เพิ่ม — eslint --max-warnings 0 e2e ผ่าน)
+
+== e2e chromium ในเครื่อง กับ Stripe test mode จริง + stripe listen (backend :9641 build production, storefront :8641) ==
+  ✓   1 [chromium] › e2e/fs-22-refunded-notice.spec.ts:68:5 › AC-29 (a): ชิ้นสุดท้ายถูกซื้อไประหว่างอยู่ขั้น review → จ่ายด้วยบัตร → checkout-refunded-notice และ Stripe คืนเงินจริง (25.6s)
+  ✓   2 [chromium] › e2e/fs-22-refunded-notice.spec.ts:102:5 › AC-29 (b): total_cap ของ flash ครบระหว่างอยู่ขั้น review → จ่ายด้วยบัตร → checkout-refunded-notice (12.3s)
+  ✓   3 [chromium] › e2e/pay-11-promptpay-refund-reason.spec.ts:20:7 › PromptPay ทางสำรองบอกเหตุคืนเงิน (AC-24) › placeOrder ได้ 409 FLASH_SOLD_OUT → promptpay-refunded ภายใน 5 วินาที และหยุด poll (27.8s)
+  ✓   4 [chromium] › e2e/pay-11-promptpay-refund-reason.spec.ts:63:7 › PromptPay ทางสำรองบอกเหตุคืนเงิน (AC-24) › placeOrder ได้ 409 CART_COMPLETION_IN_PROGRESS → ยัง poll และไม่แสดง promptpay-refunded (27.9s)
+  ✓   5 [chromium] › e2e/pay-14-stale-session.spec.ts:93:5 › AC-27 a/b/c: session ชี้ PI ที่จบแล้ว → สร้าง session ใหม่อัตโนมัติ ไม่ confirm PI เดิม แล้วจ่ายได้ order captured (14.5s)
+  ✓   6 [chromium] › e2e/pay-14-stale-session.spec.ts:142:5 › AC-27 a: สร้างอัตโนมัติล้ม 1 ครั้ง → notice ไทย แล้วคลิกตัวเลือกบัตรที่เลือกอยู่ → ได้ session ใหม่ (14.8s)
+  ✓   7 [chromium] › e2e/pay-14-stale-session.spec.ts:211:7 › PAY-16 (AC-29) › AC-29 a: notice แล้วเลือก manual → notice และปุ่มลองอีกครั้งหาย ไม่สร้าง session ของบัตรเพิ่ม (22.4s)
+  ✓   8 [chromium] › e2e/pay-14-stale-session.spec.ts:240:7 › PAY-16 (AC-29) › AC-29 b: dblclick ปุ่มลองอีกครั้ง → สร้าง session 1 ครั้ง แล้วได้ PI ใหม่ (10.9s)
+  ✓   9 [chromium] › e2e/pay-14-stale-session.spec.ts:258:7 › PAY-16 (AC-29) › AC-29 c: สร้าง session ใหม่ 'สำเร็จ' แต่ cart ไม่ได้ session ใหม่ → ภายใน 12 วินาทีเห็น notice ไม่เห็น skeleton แล้วกดลองอีกครั้งได้ (23.8s)
+  ✓  10 [chromium] › e2e/pay-14-stale-session.spec.ts:298:7 › PAY-16 (AC-29) › AC-29 d: PAYMENT_ALREADY_COMPLETED → ระหว่างรอ order radio วิธีชำระ disabled (10.8s)
+  ✓  11 [chromium] › e2e/pay-15-promptpay-go-to-cart.spec.ts:21:7 › PromptPay refunded ที่รู้เหตุ → ไปที่ตะกร้า (AC-28) › placeOrder ได้ 409 FLASH_SOLD_OUT → promptpay-go-to-cart แทน promptpay-retry-button แล้วคลิกไป /th/cart (32.6s)
+  ✓  12 [chromium] › e2e/pay-26-shared-stripe-customer.spec.ts:19:5 › AC-199: บัตร → เพิ่มที่อยู่ในบัญชี → พร้อมเพย์แสดง QR และ Stripe มี customer ตัวเดียว (13.9s)
+  ✓  13 [chromium] › e2e/pay-9-refunded-cart-repay.spec.ts:70:5 › AC-22c: ใช้สิทธิ์ flash จาก cart อื่นระหว่างอยู่หน้า review → จ่ายด้วยบัตรแล้วถูกคืนเงิน → จ่ายใหม่ใน cart เดิม → order captured มี payment collection ชุดเดียว (27.2s)
+  ✓  14 [chromium] › e2e/payments-promptpay-already-paid.spec.ts:38:7 › PromptPay ชำระแล้วตอน QR หมดอายุ (AC-12, AC-12b) › 409 → รอสร้าง order → complete cart ทางสำรอง (webhook ไม่มา) → หน้า order confirmed (21.3s)
+  ✓  15 [chromium] › e2e/payments-promptpay-already-paid.spec.ts:69:7 › PromptPay ชำระแล้วตอน QR หมดอายุ (AC-12, AC-12b) › complete cart ล้ม → ยังรอสร้าง order และ poll ต่อ → ลองใหม่สำเร็จ (28.5s)
+  ✓  16 [chromium] › e2e/payments-promptpay-fallback-cap.spec.ts:47:7 › PromptPay ทางสำรองมีเพดาน + เงินถูกคืน (AC-17) › complete cart ล้มทุกครั้ง → ยิงรวม ≤ 10 แล้วแสดง promptpay-order-delayed และหยุดยิง (34.0s)
+  ✓  17 [chromium] › e2e/payments-promptpay-fallback-cap.spec.ts:90:7 › PromptPay ทางสำรองมีเพดาน + เงินถูกคืน (AC-17) › เงินถูกคืนระหว่างทางสำรอง → แสดง promptpay-refunded และปุ่มเริ่มชำระใหม่ (28.3s)
+  ✓  18 [chromium] › e2e/payments-promptpay-race.spec.ts:91:5 › AC-11: ชำระ PromptPay สำเร็จแล้วทันทีสร้าง session ใหม่ (หมดอายุ) → ยังได้ order captured ที่อ้าง PI นั้น (14.1s)
+  ✓  19 [chromium] › e2e/payments-refund.spec.ts:105:5 › AC-6: admin refund ฿100 บน order บัตรที่ captured → Stripe refund 10000 สตางค์, order แสดงสถานะ refund (partially_refunded) และมี credit line ฿100 (8.6s)
+  ✓  20 [chromium] › e2e/payments.spec.ts:49:5 › AC-9: session บัตรจาก checkout → PaymentIntent มี payment_method_types ['card']; PromptPay → ['promptpay'] (8.6s)
+  ✓  21 [chromium] › e2e/payments.spec.ts:91:7 › บัตร (Stripe Elements) › AC-1: บัตร 4242 → order สำเร็จ payment_status=captured (10.3s)
+  ✓  22 [chromium] › e2e/payments.spec.ts:109:7 › บัตร (Stripe Elements) › AC-2: บัตร 3DS (4000 0027 6000 3184) → 3DS modal → สำเร็จ (20.5s)
+  ✓  23 [chromium] › e2e/payments.spec.ts:136:7 › บัตร (Stripe Elements) › AC-3: บัตรถูกปฏิเสธ (4000 0000 0000 0002) → แสดง error, ไม่สร้าง order, cart ยังอยู่ (9.6s)
+  ✓  24 [chromium] › e2e/payments.spec.ts:169:7 › PromptPay (QR + polling) › AC-4: แสดง QR → authorize test payment → webhook → order captured (24.8s)
+  ✓  25 [chromium] › e2e/payments.spec.ts:226:7 › PromptPay (QR + polling) › AC-5: ไม่ชำระภายใน 10 นาที → session ถูกยกเลิก, cart ยังใช้งานได้ (14.9s)
+  -  26 [chromium] › e2e/pay-19-promptpay-refunded-reload.spec.ts:116:5 › AC-32: PromptPay ถูกคืนเงินจริง → ขั้น review แสดง notice + ลิงก์ตะกร้าหลัง refresh, reload และ Back; เลือกวิธีชำระใหม่แล้วจ่ายได้
+  1 skipped
+  25 passed (8.3m)
+(pay-19 skip โดยตั้งใจ — ต้องใช้ secret E2E_PROMPTPAY_REFUND_EMAIL ของ CI)
+
+== ตรวจ trace.zip (unzip ใน scratchpad, grep -c เท่านั้น ไม่พิมพ์ค่า) ==
+develop (support/stripe.ts + pay-26 เดิม), pay-26 1 test: จำนวนครั้งที่พบ STRIPE_API_KEY ตรงตัวใน trace = 9   ← RED
+branch นี้, 25 trace ของ 12 ไฟล์ข้างบน:          จำนวนครั้งที่พบ STRIPE_API_KEY ตรงตัวใน trace = 0   ← GREEN
+  key 12 ตัวท้ายตรงตัว = 0, รูปแบบ sk_test_ + ≥20 ตัวอักษร = 0, whsec_ = 0, test-results/ = 0
+  (คำว่า "sk_test_" ที่เหลือใน trace คือข้อความ skip/expect ในซอร์ส เช่น "ต้องตั้ง STRIPE_API_KEY (sk_test_)" ไม่ใช่ค่า key)
+ลบ trace/test-results ทิ้งหลังตรวจแล้ว

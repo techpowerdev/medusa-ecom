@@ -14,13 +14,13 @@ import {
 import { isCartIdActionBody } from "./server-action"
 import {
   PROMPTPAY_PROVIDER,
-  STRIPE_SECRET,
   cartIdOf,
   checkoutToPayment,
   continueToReview,
   retrievePaymentIntent,
   sessionIntentId,
 } from "./stripe"
+import { stripeApi } from "./stripe-api"
 
 // PAY-6b (ย้ายมาจาก payments-promptpay-already-paid.spec.ts ใน PAY-6c เพื่อใช้ร่วมกัน): QR หมดอายุแต่ลูกค้าชำระไปแล้ว (race)
 // โดย webhook "ไม่มา" — ดูคำอธิบายใน payments-promptpay-already-paid.spec.ts
@@ -30,13 +30,11 @@ const PRODUCT = "t-shirt"
 export type Ctx = { admin: Headers; pk: string; customer: Customer; cartId: string; intentId: string; seen: Set<string> }
 
 /** ลบ metadata.session_id ของ PI (test mode) — webhook ของ PI นี้ผูกกับ session ไม่ได้ = จำลอง "webhook ไม่มา" */
-async function detachWebhook(request: APIRequestContext, intentId: string) {
-  const res = await request.post(`https://api.stripe.com/v1/payment_intents/${intentId}`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-    form: { "metadata[session_id]": "" },
+async function detachWebhook(intentId: string) {
+  const intent = await stripeApi<{ metadata?: { session_id?: string } }>("POST", `/v1/payment_intents/${intentId}`, {
+    "metadata[session_id]": "",
   })
-  expect(res.status(), `update PaymentIntent ${intentId}`).toBe(200)
-  expect((await res.json()).metadata?.session_id).toBeUndefined()
+  expect(intent.metadata?.session_id).toBeUndefined()
 }
 
 /** จด test id ที่เคยแสดง (exposeFunction อยู่รอดข้าม navigation ไปหน้า confirmed) */
@@ -89,7 +87,7 @@ export async function paidWhileQrShown(
   await page.getByTestId("submit-order-button").click()
   await expect(page.getByTestId("promptpay-qr")).toBeVisible({ timeout: 30_000 })
   const intentId = await sessionIntentId(request, pk, customer, cartId, PROMPTPAY_PROVIDER)
-  await detachWebhook(request, intentId)
+  await detachWebhook(intentId)
 
   await page.route(new RegExp(`api\\.stripe\\.com/v1/payment_intents/${intentId}\\?`), async (route) => {
     const res = await route.fetch()

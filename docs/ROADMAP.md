@@ -56,6 +56,7 @@
 | SFUI-25b | 09 | (ชุด B #5, 7) หัว order details ไม่ตัดคำ, ฟอร์มคืนสินค้า, แสดงคำขอคืน (Q-R51-7 = ก) | SFUI-24a | ✓ |☑ #649 |
 | SFUI-24d | 01 | (ชุด B #6, 8) หัวข้อโค้ดส่วนลด 14px + หน้าจ่าย order ซื้อกลุ่มใช้แถว/`CartTotals` | SFUI-24c (#643) | ✓ |☑ #648 |
 | ADM-51 | 08 | (ชุด B #9) icon sidebar `Gift`/`Link`/`UserGroup` — ไม่ซ้ำเมนู Medusa ไม่ใช่สีเต็ม | PR เอกสารชุด B | ✓ |☑ #646 |
+| E2E-SEC-1 | — | (ปิดรอบ, owner อนุมัติ 2026-11-29) Stripe secret key ไม่ลง trace/call log ของ e2e — เรียก Stripe ผ่าน `stripeApi` (Node `fetch`) ใน `e2e/support/stripe-api.ts` ที่เดียว + unit guard | — | — | ☐ |
 | R51-close | 01, 03, 05, 06, 08, 09 | ปิดรอบ: ติ๊ก AC, ย้ายตารางรอบ 44–51 ไป history, go-live ข้อ 1–17, อัปเดต body #603 | ทุกตัวข้างบน | — | ☐ |
 
 - ลำดับ: PAY-26 ∥ 24a ∥ 24b → 24c (หลัง 24a) → ปิดรอบ · merge: PAY-26 → 24a → 24c → 24b · ทุก task ผ่าน qa (`docs/evidence/r51/<TASK>/`)
