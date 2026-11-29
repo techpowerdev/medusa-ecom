@@ -1,0 +1,171 @@
+PAY-27a — ขั้น review ไม่ redirect เมื่อ session ถูกลบเพราะยอดเปลี่ยน + notice เลือกวิธีชำระใหม่ (spec 06 กฎข้อ 29a/e/i/j, AC-39 ส่วน 27a; spec 01 กฎข้อ 127)
+รันในเครื่อง 2026-11-29 (Node 24.12.0, Postgres container medusa-ecom-postgres-1 DB medusa_pay27, Redis db 7,
+backend :9621 prod build (develop 35451b94), storefront :8621 prod build, Stripe test mode + stripe listen ชุด events เดียวกับ CI)
+
+== RED (ก่อนเขียนโค้ด) ==
+storefront vitest  src/pay-27-review-payment-reset.test.ts + src/ev-7c-digital-only-checkout.test.ts (โค้ด develop)
+     × payment/review + มีที่อยู่ + Standard → ผลเดียวกับกฎข้อ 99 (AC-135) 3ms
+     × payment/review + digital-only มีที่อยู่ → ผลเดียวกับกฎข้อ 99 (AC-135) 0ms
+     × review + มีที่อยู่ + Standard แต่ไม่มี payment session → server ไม่ redirect, client ไป payment (กฎข้อ 127, 29i) 0ms
+     × review + digital-only มีที่อยู่ แต่ไม่มี payment session → server ไม่ redirect, client ไป payment (กฎข้อ 127, 29i) 0ms
+     × review + มี payment_collection แต่ session ถูกยกเลิก (ไม่ใช่ pending/authorized) → server null, client ไป payment 0ms
+     × review + collection คืนไม่ครบ / ยังไม่ capture + ไม่มี session → server null, client ไป payment (กฎข้อ 127) 0ms
+     × session pending = ใช้ได้ → ไม่ไป payment 0ms
+     × session requires_more = ใช้ได้ → ไม่ไป payment 0ms
+     × session authorized = ใช้ได้ → ไม่ไป payment 0ms
+     × session canceled อย่างเดียว → ไป payment 0ms
+     × session error อย่างเดียว → ไป payment 0ms
+     × ไม่มี collection / session ว่าง และไม่เคยเห็น session → ไป payment (AC-168) 0ms
+     × session ว่างหลังเคยเห็น session ระหว่าง review เปิด → คง review (ข้อยกเว้นที่ 2 — notice ของกฎข้อ 29e) 0ms
+     × gift card จนยอด 0 → ไม่ไป payment 0ms
+     × คืนเงินครบ + ไม่มี session (PAY-19 กฎข้อ 21e) → ไม่ไป payment 0ms
+     × PAY-27 (กฎข้อ 29i): review + cart ไม่มี session แต่ขั้นก่อนหน้าเสร็จ → server ไม่ redirect และไม่อ่าน cart เพิ่ม 2ms
+     × session manual แล้ว rerender ด้วย payment_sessions: [] → reset notice + ลิงก์ step=payment, ไม่ router.replace 167ms
+     × render แรกด้วย payment_sessions: [] (ไม่เคยเห็น session ที่ใช้ได้) → router.replace ไป step=payment 1 ครั้ง ไม่มี notice 2ms
+     × render แรกด้วย ไม่มี collection (ไม่เคยเห็น session ที่ใช้ได้) → router.replace ไป step=payment 1 ครั้ง ไม่มี notice 2ms
+     × render แรกด้วย session canceled (ไม่เคยเห็น session ที่ใช้ได้) → router.replace ไป step=payment 1 ครั้ง ไม่มี notice 2ms
+     × ออกจาก step=review แล้วกลับมาด้วย [] → ลืม session ที่เคยเห็น → replace (กฎข้อ 29a ล้างเมื่อ step ไม่ใช่ review) 2ms
+     × session บัตร pending แล้ว [] → reset notice, ไม่ replace, Elements ไม่ unmount 2ms
+     × session พร้อมเพย์แล้ว [] → ไม่ replace, Elements ไม่ unmount และ (27a) เห็น reset notice 2ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 23 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  23 failed | 75 passed (98)
+  (manual → [] : ไม่มี review-payment-reset-notice "expected undefined to be 'alert'"; render แรก [] : router.replace ไม่ถูกเรียก (server redirect เดิม);
+   บัตร/พร้อมเพย์ → [] : ไม่มี notice; checkoutRedirectStep("review") ยังคืน "payment"; reviewNeedsPaymentStep ยังไม่มี)
+storefront vitest  src/pay-27-payment-step-unlock.test.ts (ก่อนแก้ payment/index.tsx)
+  × manual → review → session ถูกลบ → กลับ step=payment: ปุ่มไปขั้นตรวจสอบไม่ล็อกรอ session ของรอบก่อน
+    AssertionError: expected 'กำลังดำเนินการ...' not to contain 'กำลังดำเนินการ'
+  × U-2: session พร้อมเพย์ requires_more → ขั้น review มีปุ่มแก้ไข และกลับขั้น payment แล้วพร้อมเพย์ถูกเลือกไว้
+    AssertionError: expected null not to be null (ไม่มี edit-payment-button)
+e2e (prod build ของ develop 35451b94)  e2e/pay-27-promptpay-amount-changed.spec.ts
+  x (f) manual ใส่โค้ด → review-payment-reset-notice: element(s) not found (redirect ไป step=payment)
+  x (g) URL ยัง step=review 5 วินาที: URL เปลี่ยนเป็น step=payment หลัง action ตอบ (server redirect)
+  x (h) บัตร ใส่โค้ด → notice: element(s) not found
+  3 failed
+
+== GREEN ==
+storefront vitest (ทั้งชุด)
+ Test Files  147 passed (147)
+      Tests  2159 passed (2159)
+  test ของ PAY-27a:
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > payment/review + ไม่มีที่อยู่ → ผลเดียวกับกฎข้อ 99 (AC-135) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > payment/review + มีที่อยู่ ไม่มี method → ผลเดียวกับกฎข้อ 99 (AC-135) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > payment/review + มีที่อยู่ + method ค้าง → ผลเดียวกับกฎข้อ 99 (AC-135) 1ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > payment/review + มีที่อยู่ + Standard → ผลเดียวกับกฎข้อ 99 (AC-135) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > payment/review + digital-only ไม่มีที่อยู่ → ผลเดียวกับกฎข้อ 99 (AC-135) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > payment/review + digital-only มีที่อยู่ → ผลเดียวกับกฎข้อ 99 (AC-135) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > payment/review + มีที่อยู่ + method ค้าง → delivery (AC-129) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + มีที่อยู่ + Standard แต่ไม่มี payment session → server ไม่ redirect, client ไป payment (กฎข้อ 127, 29i) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + digital-only มีที่อยู่ แต่ไม่มี payment session → server ไม่ redirect, client ไป payment (กฎข้อ 127, 29i) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + มี payment_collection แต่ session ถูกยกเลิก (ไม่ใช่ pending/authorized) → server null, client ไป payment 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + มีที่อยู่ + Standard + session pending → ไม่ redirect 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + มีที่อยู่ + Standard + session authorized → ไม่ redirect 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + มีที่อยู่ + Standard + session requires_more → ไม่ redirect 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + digital-only มีที่อยู่ + session pending → ไม่ redirect 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + ไม่มีที่อยู่ แม้มี session → address (ขั้นก่อนหน้ามาก่อน) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + gift card จนยอดเป็น 0 (ไม่มี session) → ไม่ redirect (เงื่อนไขเดียวกับ Review ของ starter) 3ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + collection คืนเงินครบ + ไม่มี session → ไม่ redirect (PAY-19) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + collection คืนไม่ครบ / ยังไม่ capture + ไม่มี session → server null, client ไป payment (กฎข้อ 127) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > review + collection คืนเงินครบ แต่ยังไม่มีที่อยู่ → address (ขั้นก่อนหน้ามาก่อน) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > payment + ไม่มี session → ไม่ redirect (ขั้นที่ต้องเลือกวิธีชำระ) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectStep(step, cart, options) — step ที่ใช้ไม่ได้ (กฎข้อ 103) > ทุก fixture (รวม session) × ทุก step: ปลายทางของ redirect ไม่ redirect ซ้ำ (ไม่วน) 2ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > session pending = ใช้ได้ → ไม่ไป payment 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > session requires_more = ใช้ได้ → ไม่ไป payment 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > session authorized = ใช้ได้ → ไม่ไป payment 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > session canceled อย่างเดียว → ไป payment 1ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > session error อย่างเดียว → ไป payment 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > ไม่มี collection / session ว่าง และไม่เคยเห็น session → ไป payment (AC-168) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > session ว่างหลังเคยเห็น session ระหว่าง review เปิด → คง review (ข้อยกเว้นที่ 2 — notice ของกฎข้อ 29e) 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > gift card จนยอด 0 → ไม่ไป payment 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client > คืนเงินครบ + ไม่มี session (PAY-19 กฎข้อ 21e) → ไม่ไป payment 0ms
+    ✓ src/ev-7c-digital-only-checkout.test.ts > checkoutRedirectWithLatest(step, cart, optionsFor, loadLatest) — ตัดสิน redirect ด้วย cart ล่าสุด (D-1) > PAY-27 (กฎข้อ 29i): review + cart ไม่มี session แต่ขั้นก่อนหน้าเสร็จ → server ไม่ redirect และไม่อ่าน cart เพิ่ม 1ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > session manual แล้ว rerender ด้วย payment_sessions: [] → reset notice + ลิงก์ step=payment, ไม่ router.replace 979ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > render แรกด้วย payment_sessions: [] (ไม่เคยเห็น session ที่ใช้ได้) → router.replace ไป step=payment 1 ครั้ง ไม่มี notice 27ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > render แรกด้วย ไม่มี collection (ไม่เคยเห็น session ที่ใช้ได้) → router.replace ไป step=payment 1 ครั้ง ไม่มี notice 16ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > render แรกด้วย session canceled (ไม่เคยเห็น session ที่ใช้ได้) → router.replace ไป step=payment 1 ครั้ง ไม่มี notice 24ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > session requires_more → ไม่ replace 24ms
+    ✓ src/pay-27-payment-step-unlock.test.ts > PAY-27a: ขั้น payment หลัง session หายระหว่าง review > manual → review → session ถูกลบ → กลับ step=payment: ปุ่มไปขั้นตรวจสอบไม่ล็อกรอ session ของรอบก่อน 1195ms
+    ✓ src/pay-27-payment-step-unlock.test.ts > PAY-27a: ขั้น payment หลัง session หายระหว่าง review > U-2: session พร้อมเพย์ requires_more → ขั้น review มีปุ่มแก้ไข และกลับขั้น payment แล้วพร้อมเพย์ถูกเลือกไว้ 18ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > gift card ยอด 0 → ไม่ replace 17ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > notReady (delivery ยังไม่เสร็จ) แล้ว session หาย → ไม่มี notice (ปุ่ม disabled เดิม) 22ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > คืนเงินครบไม่มี session → review-refunded-notice เดิม ไม่ replace ไม่มี reset notice 29ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: Review + PaymentButton (AC-39 27a) > ออกจาก step=review แล้วกลับมาด้วย [] → ลืม session ที่เคยเห็น → replace (กฎข้อ 29a ล้างเมื่อ step ไม่ใช่ review) 23ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > session บัตร pending แล้ว [] → reset notice, ไม่ replace, Elements ไม่ unmount 19ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > session พร้อมเพย์แล้ว [] → ไม่ replace, Elements ไม่ unmount และ (27a) เห็น reset notice 18ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > step=payment + [] → wrapper เป็น <div> (ไม่คง secret ของ PI ที่ถูก cancel) 29ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > step=review + session ใหม่ → Elements ได้ session ใหม่ 15ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > กลับจาก step=payment มา review ด้วย [] → ไม่คง secret เก่าที่จำไว้ก่อนออกจาก review 11ms
+    ✓ src/pay-27-review-payment-reset.test.ts > PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a) > ไม่มี step (หน้าจ่าย order — ไม่ส่ง retainOnEmpty) + [] → <div> (พฤติกรรมเดิม) 4ms
+
+e2e (prod build ของ branch นี้ — ก่อน commit U-2 ซึ่งแก้ payment/index.tsx 1 บรรทัด; U-2 ผ่าน e2e ชุดเดียวกันบน build ของ 27b/FS-28 ที่รวม 27a)
+  e2e/pay-27-promptpay-amount-changed.spec.ts (f)(g) ✓, (h) ✓ ก่อนย้ายไป PR ของ 27b; e2e/core-69-review-without-payment.spec.ts 3 ✓ (AC-168 ไม่แก้ค่าที่คาด)
+  spec ที่อ้างหน้า checkout/review/payment/cart/พร้อมเพย์ทั้งหมด (67 ไฟล์, --workers=1): 201 passed, 1 skipped
+  skipped = pay-19-promptpay-refunded-reload AC-32 (ต้องใช้ E2E_PROMPTPAY_REFUND_EMAIL — CI รัน)
+  e2e/affiliate-last-click.spec.ts: 1 passed
+  e2e/core-14-buy-login.spec.ts: 3 passed
+  e2e/core-19b-continue-to-review.spec.ts: 2 passed
+  e2e/core-19f-switch-payment-method.spec.ts: 1 passed
+  e2e/core-32-shipping-profile-filter.spec.ts: 4 passed
+  e2e/core-38-mobile-layout.spec.ts: 5 passed
+  e2e/core-40-discount-action-race.spec.ts: 1 passed
+  e2e/core-41-checkout-first-step.spec.ts: 7 passed
+  e2e/core-47-cart-375-long-title.spec.ts: 1 passed
+  e2e/core-4e-checkout-polish.spec.ts: 1 passed
+  e2e/core-4g-checkout-polish.spec.ts: 1 passed
+  e2e/core-4j-checkout-discount-address.spec.ts: 1 passed
+  e2e/core-52-checkout-guards.spec.ts: 14 passed
+  e2e/core-57-cart-totals.spec.ts: 1 passed
+  e2e/core-60-cart-subtotal-label.spec.ts: 2 passed
+  e2e/core-66-checkout-preview-unit-price.spec.ts: 1 passed
+  e2e/core-67-sale-price-strikethrough.spec.ts: 1 passed
+  e2e/core-69-review-without-payment.spec.ts: 3 passed
+  e2e/core-76-place-order-outcome.spec.ts: 4 passed
+  e2e/core-89-payment-summary-mobile.spec.ts: 3 passed
+  e2e/core-95-payment-received-notice.spec.ts: 5 passed
+  e2e/core-store.spec.ts: 3 passed
+  e2e/ev-7c-digital-only-checkout.spec.ts: 2 passed
+  e2e/ev-7d-digital-only-totals.spec.ts: 2 passed
+  e2e/flash-sale-fs15.spec.ts: 4 passed
+  e2e/fs-21-customer-limit.spec.ts: 3 passed
+  e2e/fs-22-refunded-notice.spec.ts: 2 passed
+  e2e/fs-24-card-race-refund.spec.ts: 1 passed
+  e2e/group-buy-account-orders.spec.ts: 6 passed
+  e2e/pay-11-promptpay-refund-reason.spec.ts: 2 passed
+  e2e/pay-12-cart-error-notice.spec.ts: 2 passed
+  e2e/pay-14-stale-session.spec.ts: 6 passed
+  e2e/pay-15-promptpay-go-to-cart.spec.ts: 1 passed
+  e2e/pay-17-stripe-error-thai.spec.ts: 1 passed
+  e2e/pay-26-shared-stripe-customer.spec.ts: 1 passed
+  e2e/pay-27-promptpay-amount-changed.spec.ts: 3 passed
+  e2e/pay-28-cart-edit-paid-guard.spec.ts: 2 passed
+  e2e/pay-9-refunded-cart-repay.spec.ts: 1 passed
+  e2e/payments-order-pay.spec.ts: 21 passed
+  e2e/payments-promptpay-already-paid.spec.ts: 2 passed
+  e2e/payments-promptpay-fallback-cap.spec.ts: 2 passed
+  e2e/payments-promptpay-race.spec.ts: 1 passed
+  e2e/payments.spec.ts: 6 passed
+  e2e/sfui-11-form-field.spec.ts: 2 passed
+  e2e/sfui-11b-field-errors.spec.ts: 3 passed
+  e2e/sfui-12b-checkout-forms.spec.ts: 3 passed
+  e2e/sfui-16-select.spec.ts: 7 passed
+  e2e/sfui-18-thai-address.spec.ts: 6 passed
+  e2e/sfui-19-button-size.spec.ts: 5 passed
+  e2e/sfui-20-address.spec.ts: 5 passed
+  e2e/sfui-21-forms.spec.ts: 2 passed
+  e2e/sfui-21c-choice-card.spec.ts: 2 passed
+  e2e/sfui-21d-alert.spec.ts: 6 passed
+  e2e/sfui-23-followups.spec.ts: 5 passed
+  e2e/sfui-24a-cart-totals.spec.ts: 1 passed
+  e2e/sfui-24b-manual-findings.spec.ts: 2 passed
+  e2e/sfui-24c-line-rows.spec.ts: 2 passed
+  e2e/sfui-3c-select.spec.ts: 4 passed
+  e2e/sfui-3d-payment.spec.ts: 1 passed
+  e2e/sfui-3e-shipping.spec.ts: 1 passed
+  e2e/sfui-5c-checkout-heading.spec.ts: 2 passed
+  e2e/sfui-9c-font.spec.ts: 1 passed
+  e2e/sfui-9d-font.spec.ts: 1 passed
+  e2e/sfui-mobile-390.spec.ts: 1 passed
+  e2e/smoke.spec.ts: 2 passed
+  e2e/thai-ui-checkout.spec.ts: 1 passed
+
+lint: 0 error (warning ชุดเดียวกับ develop — เทียบ file+rule); typecheck: ผ่าน
