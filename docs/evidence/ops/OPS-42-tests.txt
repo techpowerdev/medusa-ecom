@@ -78,11 +78,11 @@ apps/storefront/e2e/evoucher-admin-resend.spec.ts:17:    `/admin/notifications?c
 apps/storefront/e2e/core-store.spec.ts:145:            `${BACKEND_URL}/admin/notifications?to=${encodeURIComponent(customer.email)}&channel=email&fields=template`,
 (ทั้งสองจุดกรองด้วย to=<อีเมลลูกค้าที่ test สร้างเอง>)
 
-## AC-57a playwright --list --project=chromium (ไม่ต้องมี server)
-ทั้งหมด: Total: 636 tests in 210 files
---shard=1/4: Total: 154 tests in 42 files
---shard=2/4: Total: 154 tests in 63 files
---shard=3/4: Total: 178 tests in 44 files
---shard=4/4: Total: 150 tests in 61 files
-union ของรายการ test 4 shard (sort) == รายการทั้งหมด: ใช่ (636 บรรทัด, ไม่ซ้ำ 636)
-ไฟล์ที่อยู่มากกว่า 1 shard: 0; union ไฟล์ == ไฟล์ทั้งหมด: ใช่
+## AC-57a playwright --list --project=chromium (ไม่ต้องมี server) — บน tree หลัง merge origin/develop eebc0497
+ทั้งหมด: Total: 650 tests in 212 files
+--shard=1/4: Total: 161 tests in 44 files
+--shard=2/4: Total: 161 tests in 64 files
+--shard=3/4: Total: 156 tests in 41 files
+--shard=4/4: Total: 172 tests in 63 files
+union ของรายการ test 4 shard (sort) == รายการทั้งหมด: ใช่ (650 บรรทัด, ไม่ซ้ำ 650)
+ไฟล์ที่อยู่มากกว่า 1 shard: 0; union ไฟล์ == ไฟล์ทั้งหมด: ใช่ (44+64+41+63 = 212)
