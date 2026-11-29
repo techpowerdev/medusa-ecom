@@ -5,7 +5,8 @@ Status: accepted (owner 2026-11-26: ADR-030 accepted, Q1 = ยอมรับ, Q
 · SFUI-1a..7 ☑ (#565–#581); รอบ 45 เก็บกวาด (SFUI-8, 9a–9e, 10) ดูหัวข้อ "ส่วนเก็บกวาดหลัง SFUI-7" (owner 2026-11-26 "เก็บต่อเลย");
 รอบ 48 ฟอร์ม (SFUI-11a..13, ADR-032 accepted 2026-11-27) ☑ (#605–#610; เอกสาร #604) ดูหัวข้อ "ส่วนฟอร์ม (รอบ 48)";
 รอบ 49 select เป็น Radix + ช่องตำบล/ที่อยู่ไทย (SFUI-15..18c, ADR-033 accepted 2026-11-28) ☑ (#614–#622) + SFUI-14 ☑ #612 ดูหัวข้อ "ส่วน select + ที่อยู่ไทย (รอบ 49)";
-รอบ 50 ปุ่มขนาดเดียว/ซ่อนประเทศ/จังหวัดบังคับ/consistency (SFUI-19a..22, ADR-034 accepted 2026-11-28) ☑ (#625…#637) + SFUI-23 เก็บตกจาก qa ☐ ดูหัวข้อ "ส่วน consistency + ที่อยู่ (รอบ 50)"
+รอบ 50 ปุ่มขนาดเดียว/ซ่อนประเทศ/จังหวัดบังคับ/consistency (SFUI-19a..22, ADR-034 accepted 2026-11-28) ☑ (#625…#637) + SFUI-23 เก็บตกจาก qa ☑ #638 ดูหัวข้อ "ส่วน consistency + ที่อยู่ (รอบ 50)";
+รอบ 51 เก็บตกทดสอบด้วยมือ (SFUI-24b ☑ #641; ชุด B SFUI-25a ☑ #651, SFUI-25b ☑ #649 — SFUI-24a/24c/24d อยู่ใน spec 01) ดูหัวข้อ "ส่วนเก็บตกทดสอบด้วยมือ (รอบ 51)"
 Goal (owner's words, 2026-11-26): เปลี่ยน storefront (`apps/storefront`) จาก UI ของ Medusa เป็น shadcn/ui (Radix) — แทนทั้ง 4 ชั้น (shim `common/components/ui`,
 `@medusajs/ui-preset` + `thai-ui-preset.js` + class `txt-*`/`h*-webs`, `@medusajs/icons` → `lucide-react`, `@headlessui/react` → Radix ผ่าน shadcn) และถอด `tailwindcss-radix`;
 อัป Tailwind v3 → v4 ก่อนแล้วใช้ shadcn CLI รุ่นล่าสุด; ยอมให้หน้าตาเปลี่ยนเป็นสไตล์ shadcn แต่ยังใช้สี brand ตาม ADR-008
@@ -1170,7 +1171,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   "ควรพิจารณา" 3–5 ของ REPORT SFUI-22 ไม่อยู่ใน SFUI-23 (ข้อ 3–4 อยู่ในตาราง "ไม่รวม" แล้ว; ข้อ 5 นอกขอบเขตกฎ 77)
 
 ## ส่วนเก็บตกทดสอบด้วยมือ (รอบ 51 — owner 2026-11-29, ก่อน release v0.4.0)
-Status: accepted (owner 2026-11-29 "แก้ทั้งหมดก่อน release") · ที่มา: ทดสอบด้วยมือบน `615b9cde` — B3, B4 (B1/B2 อยู่ใน spec 01 หัวข้อ "Follow-up รอบ 51", ADR-035) · กฎ 86–87, AC-76–77, task SFUI-24b
+Status: done (ปิดรอบ 51 2026-11-30 — SFUI-24b #641) · accepted (owner 2026-11-29 "แก้ทั้งหมดก่อน release") · ที่มา: ทดสอบด้วยมือบน `615b9cde` — B3, B4 (B1/B2 อยู่ใน spec 01 หัวข้อ "Follow-up รอบ 51", ADR-035) · กฎ 86–87, AC-76–77, task SFUI-24b
 Out of scope: ตัวเลือก "Default option" บน PDP (option select ของ starter — ไม่ได้รายงาน), สร้าง option ใหม่ให้สินค้าที่ไม่มี option, index ค้นหาฝั่ง backend (ไม่ re-index)
 
 ### What Medusa already gives us
@@ -1210,7 +1211,7 @@ Out of scope: ตัวเลือก "Default option" บน PDP (option selec
 none (คำถาม Q-R51-1..3 ของ B2 อยู่ใน spec 01)
 
 ### ชุด B — qa exploratory 2026-11-29 (owner สั่งแก้ก่อน v0.4.0)
-Status: accepted (owner 2026-11-29) · กฎ 88–93, AC-78–83, task SFUI-25a/25b · ข้อ #6/#8 อยู่ใน spec 01 (SFUI-24d) · ตารางรวม ROADMAP รอบ 51
+Status: done (ปิดรอบ 51 2026-11-30 — SFUI-25a #651, SFUI-25b #649) · accepted (owner 2026-11-29) · กฎ 88–93, AC-78–83, task SFUI-25a/25b · ข้อ #6/#8 อยู่ใน spec 01 (SFUI-24d) · ตารางรวม ROADMAP รอบ 51
 Goal (owner's words): (#4) กล่อง "มีคำถาม?" ใน /account เยื้องขวาที่ 390; (#5) หน้ารายละเอียดคำสั่งซื้อที่ 390 หัวข้อตัดกลางคำ และลิงก์กลับ 2 บรรทัด;
 (#7) ฟอร์มคืนสินค้า error ค้างหลังเลือกจำนวน, คำแนะนำพูดถึง "เหตุผล" ที่ไม่มีช่อง, หน้ารายละเอียดไม่บอกว่ามีคำขอคืน; (#11) หน้า /g ที่ `max_units_per_person=2` ให้เลือก 1–10;
 (#12) search drawer กด Enter ไม่มีอะไรเกิด; (#14) portal affiliate ที่ 390 ปุ่ม "ออกจากระบบ" เยื้อง และเมนู "โปรไฟล์" ตกบรรทัด
@@ -1243,17 +1244,17 @@ Out of scope: ข้อ 10 ("no limit" ของ dashboard) และข้อ 1
         builder ยืนยันใน e2e ว่า `POST /store/returns` ของ Medusa ทำให้ค่านี้ > 0 — ไม่ใช่ → หยุดรายงาน planner (ห้ามเพิ่ม route)
 
 #### Acceptance criteria (ต่อจาก AC-77)
-- AC-78 (SFUI-25a, กฎ 88) ☑ SFUI-25a — e2e ใหม่ `e2e/sfui-25a-manual-findings.spec.ts` (390×844 + 375×812 + 1280×800, ลูกค้า login): ที่ 390/375 left ของ `account-help` = left ของ `account-help-link` = left ของ `account-nav`/เนื้อหาแรกของ `account-page` (±1px)
+- AC-78 (SFUI-25a, กฎ 88) ☑ #651 — e2e ใหม่ `e2e/sfui-25a-manual-findings.spec.ts` (390×844 + 375×812 + 1280×800, ลูกค้า login): ที่ 390/375 left ของ `account-help` = left ของ `account-help-link` = left ของ `account-nav`/เนื้อหาแรกของ `account-page` (±1px)
   (**ล้มบน develop** ที่ 390 — ชิดขวา); ที่ 1280 bounding box ของทั้งสองเท่า develop (±1px)
-- AC-79 (SFUI-25a, กฎ 89) ☑ SFUI-25a — e2e: เปิด drawer (`nav-search-button`) พิมพ์ "เสื้อ" แล้ว Enter → URL = `/th/search?q=` + คำที่ encode, `search-page-title` มีคำค้น และ drawer ปิด (**ล้มบน develop** — URL ไม่เปลี่ยน);
+- AC-79 (SFUI-25a, กฎ 89) ☑ #651 — e2e: เปิด drawer (`nav-search-button`) พิมพ์ "เสื้อ" แล้ว Enter → URL = `/th/search?q=` + คำที่ encode, `search-page-title` มีคำค้น และ drawer ปิด (**ล้มบน develop** — URL ไม่เปลี่ยน);
   ช่องว่าง Enter → URL ไม่เปลี่ยน drawer ยังเปิด; e2e เดิม `core-15b-search-drawer-error`, `core-19a-nav-cart-search`, `core-70-unified-search`, `sfui-3b-sheet` ผ่าน
-- AC-80 (SFUI-25a, กฎ 90) ☑ SFUI-25a — unit helper: limit null → [1..10]; limit 2 เลือกแล้ว 0 → [1, 2]; เลือกแล้ว 2 → []; limit 15 → [1..10]; e2e `/th/g/<token>` ของแคมเปญ `max_units_per_person=2`:
+- AC-80 (SFUI-25a, กฎ 90) ☑ #651 — unit helper: limit null → [1..10]; limit 2 เลือกแล้ว 0 → [1, 2]; เลือกแล้ว 2 → []; limit 15 → [1..10]; e2e `/th/g/<token>` ของแคมเปญ `max_units_per_person=2`:
   `group-quantity-option` count 2 (**ล้มบน develop** — 10); เพิ่ม 2 ชิ้นในรายการ → `group-add-variant` disabled; e2e `group-buy-join`, `sfui-16-select` ผ่าน
-- AC-81 (SFUI-25a, กฎ 91) ☑ SFUI-25a — e2e portal (affiliate login) 390/375: left ของข้อความใน `affiliate-logout` (`Range`) = left ของ `affiliate-header-name` ±1px (**ล้มบน develop** — +16px);
+- AC-81 (SFUI-25a, กฎ 91) ☑ #651 — e2e portal (affiliate login) 390/375: left ของข้อความใน `affiliate-logout` (`Range`) = left ของ `affiliate-header-name` ±1px (**ล้มบน develop** — +16px);
   `top` ของ `affiliate-nav-*` ทั้ง 5 เท่ากัน ±1px (**ล้มบน develop** — "โปรไฟล์" ตกบรรทัด); `document.documentElement.scrollWidth ≤ innerWidth`; ที่ 1280 `affiliate-logout` อยู่ขวาของ `affiliate-header-name` แถวเดียว;
   e2e `affiliate-header-overflow`, `affiliate-portal-pages`, `sfui-19-button-size` ผ่าน (AC-56/59 ของรอบ 50 — margin ไม่อยู่ในเกณฑ์ "เท่ากัน")
-- AC-82 (SFUI-25b, กฎ 92) ☑ SFUI-25b — e2e order details 390/375: ข้อความของ `order-details-heading` และของ `back-to-overview-button` แต่ละตัว `Range.getClientRects()` บรรทัดเดียว (**ล้มบน develop**); ที่ 1280 ทั้งสอง `top` อยู่แถวเดียว (กึ่งกลางต่างกัน ≤ 4px)
-- AC-83 (SFUI-25b, กฎ 93) ☑ SFUI-25b — unit render ฟอร์มของจริง: state มี error → เลือกจำนวนใหม่ → `return-error` count 0 (**ล้มบน develop**); `reasons` = [] → `return-request-hint` ไม่มีคำ "เหตุผล";
+- AC-82 (SFUI-25b, กฎ 92) ☑ #649 — e2e order details 390/375: ข้อความของ `order-details-heading` และของ `back-to-overview-button` แต่ละตัว `Range.getClientRects()` บรรทัดเดียว (**ล้มบน develop**); ที่ 1280 ทั้งสอง `top` อยู่แถวเดียว (กึ่งกลางต่างกัน ≤ 4px)
+- AC-83 (SFUI-25b, กฎ 93) ☑ #649 — unit render ฟอร์มของจริง: state มี error → เลือกจำนวนใหม่ → `return-error` count 0 (**ล้มบน develop**); `reasons` = [] → `return-request-hint` ไม่มีคำ "เหตุผล";
   e2e (order ที่ fulfill แล้ว, ลูกค้าเจ้าของ): ส่งโดยไม่เลือก → error → เลือกจำนวน 1 → error หาย → ส่งสำเร็จ → หน้ารายละเอียดมี `order-return-requested` ที่มีเลข 1 และอักษรไทย (**ล้มบน develop**);
   order ที่ไม่มีคำขอ → count 0; e2e เดิม `core-20d-return-window`, `core-71-return-contact-store`, `sfui-12c-feature-forms`, `sfui-16-select` ผ่าน
 

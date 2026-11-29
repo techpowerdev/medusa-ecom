@@ -667,7 +667,7 @@ Status: done (☑ AF-27 #528 — ปิดรอบ 42 2026-11-24) · ไม่�
 | AF-27 | ☑ #528 — ลบโหมด grouped ของ `summarizeCommissionEntries` (กฎ 51) | `src/modules/affiliate/service.ts`, สอง route ข้างบน, test | ~−20 LOC | AC-60 | PR เอกสารปิดรอบ 41 | — |
 
 ## Follow-up รอบ 51 (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ก่อน release)
-Status: accepted (owner 2026-11-29) · ต่อจากกฎ 51, AC-60 · ไม่มีคำถาม
+Status: done (ปิดรอบ 51 2026-11-30 — AF-28 #650) · accepted (owner 2026-11-29) · ต่อจากกฎ 51, AC-60 · ไม่มีคำถาม
 Goal (owner's words): ลิงก์แนะนำในหน้า Profile ของ portal (`/th/affiliate/profile`) เป็น `https://localhost:8000/r/<code>` เมื่อไม่ได้ตั้ง `NEXT_PUBLIC_BASE_URL` และตัวแปรนี้ไม่อยู่ในเอกสาร prod —
 แก้เอกสาร + กันลืมตั้ง + ลิงก์ Profile ให้เหมือนปุ่มแชร์ของการ์ดสินค้าใน portal (ซึ่งได้ URL ถูก)
 Out of scope: `share_url` ของ backend (กฎ 50 คงเดิม); แก้ `getSiteOrigin`/canonical (ข้อมูลเดิม); บังคับ `NEXT_PUBLIC_DEFAULT_REGION` (เอกสารเท่านั้น)
@@ -691,7 +691,7 @@ Out of scope: `share_url` ของ backend (กฎ 50 คงเดิม); แ�
         ของ affiliate ทดสอบ ลิงก์ขึ้นต้นด้วยโดเมนนั้น"; R51-close แก้ ROADMAP "ข้อ 1–16" → "ข้อ 1–17"
 
 ### Acceptance criteria (รอบ 51)
-- ☑ AC-61 (AF-28, กฎ 52) e2e (`e2e/af-28-profile-link.spec.ts` ใหม่ หรือต่อ `affiliate-portal-pages.spec.ts`; CI ไม่ตั้ง `NEXT_PUBLIC_BASE_URL`): ข้อความ `affiliate-default-link` = `` `${new URL(page.url()).origin}/th/r/${code}` ``
+- ☑ AC-61 (AF-28 #650, กฎ 52) e2e (`e2e/af-28-profile-link.spec.ts` ใหม่ หรือต่อ `affiliate-portal-pages.spec.ts`; CI ไม่ตั้ง `NEXT_PUBLIC_BASE_URL`): ข้อความ `affiliate-default-link` = `` `${new URL(page.url()).origin}/th/r/${code}` ``
   (**ล้มบน develop** — `https://localhost:8000/r/<code>`); คลิก `affiliate-default-link-copy` → ค่าที่คัดลอกเท่าข้อความ; e2e ที่อ้าง `affiliate-default-link` เดิมผ่าน (แก้ค่าที่คาดตามกฎ);
   static `e2e/af-28-base-url.unit.spec.ts`: `Dockerfile` มีขั้นตรวจ `NEXT_PUBLIC_BASE_URL` **ก่อน** บรรทัด build, `docker-compose.prod.yml` ไม่มี `localhost` ในค่าของตัวแปรนี้,
   `production.md` มีหัวข้อ "Storefront build args" ที่มี `NEXT_PUBLIC_BASE_URL` และ Go-live ข้อ 17, `env.ts` fallback ขึ้นต้น `http://` (**ล้มบน develop**);

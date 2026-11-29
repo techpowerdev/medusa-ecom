@@ -23,3 +23,4 @@ build: @ baddc557 (มี #657 head 47cb2506 รวมอยู่) — สภ�
 
 ## Screenshots
 01-promptpay-renewed-qr-1280.png · 02-promptpay-renewed-qr-390.png · 03-renew-cap-notice-1280.png (QR เป็นของ Stripe test mode และ PI ถูก cancel แล้ว)
+ภาพใน `docs/evidence/r51/PAY-27/` เป็นของ builder (#656/#657 — commit มากับ #657): `01-review-payment-reset-notice.png` = e2e (f)/(h) ของ 27a, `02-promptpay-amount-changed-{1280,375}.png` = e2e (a) ของ 27b
