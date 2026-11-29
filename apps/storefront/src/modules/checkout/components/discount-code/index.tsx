@@ -188,7 +188,8 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
         {promotions.length > 0 && (
           <div className="w-full flex items-center">
             <div className="flex flex-col w-full">
-              <h2 className="font-semibold text-2xl mb-2">
+              {/* SFUI-24d (spec 01 กฎข้อ 161): หัวข้อย่อย 14px/24px/600 (เดิม text-2xl) */}
+              <h2 className="text-sm leading-6 font-semibold mb-2" data-testid="discount-codes-heading">
                 โค้ดส่วนลดที่ใช้:
               </h2>
 

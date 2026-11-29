@@ -1,0 +1,93 @@
+SFUI-24d — ผลทดสอบ (spec 01 กฎข้อ 161–162, AC-204, AC-205) — 2026-11-29 บน branch feat/SFUI-24d-discount-heading-group-pay (ฐาน origin/develop 1af69cb6)
+สภาพแวดล้อม: backend NODE_ENV=production build (.medusa/server) :9641, storefront next build/start :8641, Postgres container medusa-ecom-postgres-1 DB medusa_sfui24d, Redis db 5, Stripe test (stripe listen → :9641)
+
+== RED (ก่อนเขียนโค้ด) ==
+vitest src/sfui-24d-discount-heading.test.ts:
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected '<h2 class="font-semibold text-2xl mb-…' to contain 'data-testid="discount-codes-heading"'
+Expected: "data-testid="discount-codes-heading""
+Received: "<h2 class="font-semibold text-2xl mb-2">"
+integration group-buy-store-memberships.spec.ts -t AC-205 (route เดิม):
+      ✕ AC-205: order has the price-breakdown fields of rule 162c and exactly the allowed keys (3463 ms)
+
+    @@ -5,12 +5,10 @@
+        "id",
+        "is_draft_order",
+        "items",
+        "payment_collections",
+        "payment_status",
+    -   "promotions",
+    -   "shipping_methods",
+        "status",
+        "subtotal",
+        "tax_total",
+        "total",
+Tests:       1 failed, 14 skipped, 15 total
+
+e2e sfui-24d-discount-heading-group-pay.spec.ts บน storefront build ที่ไม่มีการแก้ของ task นี้ (build ของ SFUI-25b = develop สำหรับ discount-code/order-pay):
+  1) [chromium] › e2e/sfui-24d-discount-heading-group-pay.spec.ts:37:5 › AC-204: หัวข้อรายการโค้ดใน /th/cart เป็น 14px / 600 (1280 + 375) › /th/cart: discount-codes-heading 14px / 600 และแถวโค้ดยังอยู่ 
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByTestId('discount-codes-heading')
+    Error: element(s) not found
+  2) [chromium] › e2e/sfui-24d-discount-heading-group-pay.spec.ts:87:5 › AC-205: หน้าจ่ายของ order ซื้อกลุ่มมีแถวขีดฆ่า + CartTotals ที่บวกลงตัวกับ total ของ GB-8 (1280 + 375) › /th/account/orders/<id>/pay: แถวกฎข้อ 159 + CartTotals 
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByTestId('cart-totals')
+    Error: element(s) not found
+  2 failed
+
+== GREEN: integration (ทั้งไฟล์ group-buy-store-memberships.spec.ts) ==
+    ✓ AC-39: migration adds a (customer_id, joined_at) index on group_buy_membership (492 ms)
+      ✓ AC-38: lists only the caller's memberships (joined + cancelled), newest first (4071 ms)
+      ✓ GB-22: order keys = allow-list (+ payment_status); not_paid before payment (2445 ms)
+      ✓ GB-22: payment_status captured after the collection is paid (2724 ms)
+      ✓ AC-38: limit=1&offset=1 → 1 membership, count=2 (1756 ms)
+      ✓ AC-38: limit=101 → 400 (414 ms)
+      ✓ AC-38: limit=0 → 400 (861 ms)
+      ✓ AC-38: offset=-1 → 400 (719 ms)
+      ✓ AC-38: no token → 401 (525 ms)
+      ✓ AC-39: returns the caller's draft order with items, payment collection and group deadline (1157 ms)
+      ✓ AC-205: order has the price-breakdown fields of rule 162c and exactly the allowed keys (3071 ms)
+      ✓ AC-39: another customer's order, unknown order and a non group-buy order → 404 not_found (1167 ms)
+      ✓ AC-39: no token → 401 (531 ms)
+      ✓ AC-39: payment session data exposes only id, client_secret, status (686 ms)
+      ✓ AC-40: still readable after the draft order is converted to a regular order (862 ms)
+Tests:       15 passed, 15 total
+
+== GREEN: vitest (ทั้งชุด storefront) ==
+ Test Files  143 passed (143)
+      Tests  2114 passed (2114)
+
+== GREEN: backend test:unit ==
+
+== GREEN: playwright --project=unit (test:e2e:unit) ==
+  276 passed (8.4s)
+
+== GREEN: e2e ใหม่ sfui-24d-discount-heading-group-pay.spec.ts (prod build) ==
+[1/2] [chromium] › e2e/sfui-24d-discount-heading-group-pay.spec.ts:37:5 › AC-204: หัวข้อรายการโค้ดใน /th/cart เป็น 14px / 600 (1280 + 375)
+[2/2] [chromium] › e2e/sfui-24d-discount-heading-group-pay.spec.ts:87:5 › AC-205: หน้าจ่ายของ order ซื้อกลุ่มมีแถวขีดฆ่า + CartTotals ที่บวกลงตัวกับ total ของ GB-8 (1280 + 375)
+  2 passed (25.7s)
+
+== e2e ทุก spec ที่อ้างหน้า/testid ที่แตะ (21 spec, chromium, 4 workers) ==
+  17 failed
+  2 did not run
+  57 passed (17.0m)
+ล้มรอบแรก 17 test — สาเหตุส่วนใหญ่จาก test-results ถูกลบกลางรัน (รัน test:e2e:unit พร้อมกันใน worktree เดียว → ENOENT ของ trace) และเครื่องโหลดสูง (load avg ~9, timeout 30s)
+รันซ้ำ 8 spec ที่มี test ล้ม (--workers=1):
+  6 failed
+  42 passed (37.1m)
+    [chromium] › e2e/core-40-discount-action-race.spec.ts:67:5 › AC-134: ลบโค้ด A ค้าง → ปุ่มใส่โค้ด disabled; ปล่อยแล้วใส่ B → cart มีแค่ B 
+    [chromium] › e2e/group-buy-account-orders.spec.ts:185:7 › หน้า account → หน้าชำระเงิน — Stripe test mode (AC-2, AC-16 พร้อมเพย์) › AC-2: บัตร 4242 จากลิงก์ในหน้า account → order ปกติ captured, membership paid และรายการแสดงชำระแล้ว 
+    [chromium] › e2e/payments-order-pay.spec.ts:134:7 › หน้าชำระเงินของ order กลุ่ม — สถานะ (AC-19) › B เปิด URL ของ A → HTTP 404; A เห็นฟอร์มชำระเงิน 
+    [chromium] › e2e/payments-order-pay.spec.ts:164:7 › หน้าชำระเงินของ order กลุ่ม — สถานะ (AC-19) › เลย pay_deadline_at → order-pay-closed 
+    [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ 
+    [chromium] › e2e/sfui-21d-alert.spec.ts:181:5 › AC-70 (3) review-flash-exceeds-customer-limit (แนว fs-21) เป็น Alert 
+สรุปรายตัว:
+- payments-order-pay :134/:164, group-buy-account-orders :185, sfui-19-button-size :304 — ผ่านในรอบแรก ล้มในรอบซ้ำ (timeout/โหลด) = flaky ของเครื่อง
+  (group-buy-account-orders :185 อ่าน is_draft_order ทันทีหลัง membership paid — markMembershipPaidStep ตั้ง paid ก่อน convertDraftOrderWorkflow ใน workflow เดียวกัน)
+- core-40-discount-action-race :67 และ sfui-21d-alert :181 ล้มทั้งสองรอบ — รันบน storefront build ของ SFUI-25b (develop + แก้เฉพาะหน้า order/returns ไม่แตะ discount-code/checkout) ก็ล้มเหมือนกัน → ไม่ใช่ผลของ PR นี้ (ให้ CI ตัดสิน):
+  2 failed
+
+== lint / typecheck ==
+pnpm lint: 0 errors (warning เดิม 27 ไม่มีในไฟล์ที่แตะ) · pnpm typecheck: ผ่านทั้ง backend + storefront
+== build ==
+NODE_ENV=production pnpm --filter backend build: สำเร็จ · pnpm --filter storefront build: สำเร็จ

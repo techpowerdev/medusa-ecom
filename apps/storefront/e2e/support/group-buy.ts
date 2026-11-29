@@ -6,6 +6,7 @@ import {
   Headers,
   STOREFRONT_COUNTRY,
   adminHeaders,
+  cartReadyForPayment,
   createCustomer,
   publishableKey,
   variantIdsByOption,
@@ -35,7 +36,13 @@ export type GroupBuyOrderCtx = {
  * ลูกค้าใหม่ join กลุ่ม (membership `joined`); `succeed` → admin succeed กลุ่ม (GB-4 สร้าง payment collection, `awaiting_payment`)
  * `handle` = สินค้าของแคมเปญ (ค่าเริ่มต้น t-shirt ของ seed)
  */
-export async function groupBuyOrder(request: APIRequestContext, succeed: boolean, handle = "t-shirt"): Promise<GroupBuyOrderCtx> {
+export async function groupBuyOrder(
+  request: APIRequestContext,
+  succeed: boolean,
+  handle = "t-shirt",
+  // SFUI-24d: `shipping` → cart มีที่อยู่ + ค่าส่ง "Standard" (แบบหน้า /g) — draft order มี shipping method; `quantity` ของ cart
+  { shipping = false, quantity = 1 }: { shipping?: boolean; quantity?: number } = {}
+): Promise<GroupBuyOrderCtx> {
   const admin = await adminHeaders(request)
   const pk = await publishableKey(request, admin)
   const { productId, variantId } = await variantOf(request, pk, handle)
@@ -71,17 +78,11 @@ export async function groupBuyOrder(request: APIRequestContext, succeed: boolean
 
   const customer = await createCustomer(request, pk)
   const headers = { authorization: `Bearer ${customer.token}`, "x-publishable-api-key": pk }
-  const { regions } = await ok(await request.get(`${BACKEND_URL}/store/regions`, { headers }), "regions")
-  const region = regions.find((r: { countries: { iso_2: string }[] }) => r.countries.some((c) => c.iso_2 === STOREFRONT_COUNTRY))
-  const { cart } = await ok(
-    await request.post(`${BACKEND_URL}/store/carts`, {
-      headers,
-      data: { region_id: region.id, items: [{ variant_id: variantId, quantity: 1 }] },
-    }),
-    "create cart"
-  )
+  const cartId = shipping
+    ? await cartReadyForPayment(request, pk, customer, { variant: variantId, quantity })
+    : await bareCart(request, headers, variantId, quantity)
   const { membership } = await ok(
-    await request.post(`${BACKEND_URL}/store/group-buy/groups/${group.join_token}/join`, { headers, data: { cart_id: cart.id } }),
+    await request.post(`${BACKEND_URL}/store/group-buy/groups/${group.join_token}/join`, { headers, data: { cart_id: cartId } }),
     "join",
     201
   )
@@ -89,6 +90,20 @@ export async function groupBuyOrder(request: APIRequestContext, succeed: boolean
     await ok(await request.post(`${base}/groups/${group.id}/succeed`, { headers: admin }), "succeed")
   }
   return { admin, pk, customer, groupId: group.id, membershipId: membership.id, orderId: membership.order_id }
+}
+
+/** cart ที่มีแต่สินค้า (ไม่มีที่อยู่/ค่าส่ง) */
+async function bareCart(request: APIRequestContext, headers: Headers, variantId: string, quantity: number): Promise<string> {
+  const { regions } = await ok(await request.get(`${BACKEND_URL}/store/regions`, { headers }), "regions")
+  const region = regions.find((r: { countries: { iso_2: string }[] }) => r.countries.some((c) => c.iso_2 === STOREFRONT_COUNTRY))
+  const { cart } = await ok(
+    await request.post(`${BACKEND_URL}/store/carts`, {
+      headers,
+      data: { region_id: region.id, items: [{ variant_id: variantId, quantity }] },
+    }),
+    "create cart"
+  )
+  return cart.id
 }
 
 /** ลูกค้าออกจากกลุ่ม → membership `cancelled` */
