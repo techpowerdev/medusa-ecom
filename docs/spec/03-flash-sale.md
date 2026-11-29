@@ -540,7 +540,7 @@ none (check ใหม่ใน hook เดิม + code ใหม่ใน allow
         **ครั้งเดียวต่อ (cart id + ชุด promotion id ที่อาจค้าง)** จำใน `sessionStorage` แล้ว `router.refresh()`;
         แสดง `cart-flash-ended-notice` (`role="status"`) "แฟลชเซลสิ้นสุดแล้ว ราคาในตะกร้าปรับเป็นราคาปกติ" **เฉพาะเมื่อ promotion id ที่อาจค้างหายไปจาก cart หลังคำนวณใหม่** (เทียบ adjustment ก่อน/หลังจาก cart ที่ action คืน) —
         ยังอยู่ = promotion อัตโนมัติที่ไม่ใช่ flash (FS-4 คืนเฉพาะแคมเปญ flash ที่ active จึงแยกจาก "flash หมด" ไม่ได้ก่อนคำนวณ) → ไม่แสดง ไม่ลองซ้ำ;
-        action ได้ 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28 — ยังมีการชำระค้าง) → ไม่จำว่าลองแล้ว ไม่แสดง notice (โหลดหน้าครั้งถัดไปลองใหม่); ตรวจเฉพาะตอนโหลดหน้า (ไม่ตั้ง timer ที่ `ends_at`);
+        action ล้มทุกแบบ — 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28 — ยังมีการชำระค้าง), 409 lock ของ Medusa ที่ไม่มี code (webhook คืนเงินถือ lock ของ cart — CI #659), 5xx/network — → ไม่จำว่าลองแล้ว ไม่แสดง notice (โหลดหน้าครั้งถัดไปลองใหม่ ครั้งเดียวต่อการโหลดหน้า); ตรวจเฉพาะตอนโหลดหน้า (ไม่ตั้ง timer ที่ `ends_at`);
     (c) การตัดสิน "อาจค้าง" และ "หายไปหลังคำนวณ" เป็น pure function ใน `lib/util/flash-sale.ts` (unit) ใช้ข้อมูลชุดเดียวกับ `cartFlashExceeded` — ไม่เพิ่ม request
 
 ### Acceptance criteria (รอบ 51)
@@ -552,7 +552,7 @@ none (check ใหม่ใน hook เดิม + code ใหม่ใน allow
   (e) unit ของ `assertPromotionsActive`: ไม่มี adjustment → ไม่เรียก module; ทุก id active → ผ่าน
 - ☑ AC-35 (FS-28, กฎข้อ 33) unit Vitest: map `PROMOTION_ENDED` → ข้อความไทยของกฎ (ค่าที่คาดสร้างจาก constant จริง และไม่เท่าข้อความ fallback), `promptPayFinishAction` นับเป็นรู้เหตุ,
   helper "อาจค้าง" (ไม่มี offer → อาจค้าง; มี offer → ไม่; `GB-*` → ไม่; ข้อมูล FS-4 = null → ไม่ตัดสิน; ลองแล้ว → ไม่ลองซ้ำ) และ "หายไปหลังคำนวณ"
-  (promotion อัตโนมัติที่ไม่ใช่ flash ยังอยู่หลังคำนวณ → ไม่มี notice; 409 `PAYMENT_ALREADY_COMPLETED` → ไม่จำว่าลองแล้ว ไม่มี notice);
+  (promotion อัตโนมัติที่ไม่ใช่ flash ยังอยู่หลังคำนวณ → ไม่มี notice; ล้มทุกแบบ (409 `PAYMENT_ALREADY_COMPLETED`, 409 lock, `failed`) → ไม่จำว่าลองแล้ว ไม่มี notice);
   e2e ใหม่ `e2e/fs-28-flash-ended.spec.ts` (1280 + 375, ลูกค้า login): (a) Given cart มีสินค้า flash ที่ campaign เพิ่งหมด (ตั้ง `ends_at` อดีตผ่าน admin API) When เปิด `/th/cart`
   Then ภายใน 10 วินาทีเห็น `cart-flash-ended-notice` (อักษรไทย), แถวไม่มีราคาขีดฆ่าของ flash และ `cart-total` = `total` ของ API ที่ไม่มี adjustment (**ล้มบน develop** — ยังเห็นส่วนลด);
   reload → ไม่มี `POST /store/carts/:id` เพิ่ม (นับ request); (b) cart ที่มี promotion อัตโนมัติที่ไม่ใช่ flash (ไม่มี `FlashSaleConfig`) → ไม่มี `cart-flash-ended-notice` และยิงคำนวณใหม่ไม่เกิน 1 ครั้งตลอดการ reload 3 ครั้ง;

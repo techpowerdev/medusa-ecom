@@ -193,3 +193,26 @@ e2e regression ชุดเต็มของ stack (27a + 27b + FS-28 พร้
   2 ที่ล้ม: sfui-9b-font AC-21 (page.goto PDP เกิน 30 วินาที) และ sfui-mobile-390 AC-17 (timeout 3 นาทีระหว่างไล่หน้า) — ไม่เกี่ยวกับ diff
     → รันสองไฟล์ซ้ำบน build เดียวกัน: 4 passed
   fs-28-flash-ended (a)(b)(c)(d), pay-27-promptpay-amount-changed, payments, fs-21/22/24 ผ่านในรอบแรก
+
+== CI #659 (run 46270135195): (d) "หลังคืนเงิน reload /th/cart → ราคาปกติ" ล้ม cart-total ฿810 (2026-11-29) ==
+สาเหตุ (จาก log ของ backend ในเครื่อง — prod build, Stripe test จริง):
+  - ผู้ลบ adjustment คือหน้า /cart เอง (FlashEndedRefresh → applyPromotions → POST /store/carts/:id 200) ไม่ใช่ flow คืนเงิน
+    (webhook คืนเงินผ่าน compensatePaymentIfNeededStep ไม่คำนวณ promotion ใหม่ และสร้าง session ใหม่ล้ม)
+  - bug จริง: ขณะ webhook คืนเงินถือ lock ของ cart, POST /store/carts/:id ตอบ 409 "Failed to acquire lock" (ไม่มี code) → "failed"
+    → flashRefreshOutcome จำใน sessionStorage → reload ทุกครั้งต่อจากนั้นไม่คำนวณใหม่ ลูกค้าเห็นราคา flash ค้างหลังได้เงินคืน (ใน tab นั้น)
+    พบใน log: "Failed to acquire lock for key cart_…" → POST 409 → reload ทุก ~9 วินาทีนาน 60 วินาทีไม่มี POST อีก
+  - test ก็มี race ด้วย: poll จบด้วย API อย่างเดียว ขณะที่ reload ถัดไปตัด action ของหน้าก่อนหน้า (หน้าสุดท้ายถูก render ก่อนคำนวณ)
+แก้: flashRefreshOutcome จำเฉพาะเมื่อสำเร็จ — ล้มทุกแบบ (409 PAYMENT_ALREADY_COMPLETED, 409 lock, failed, unauthorized) ไม่จำ
+  (โหลดหน้าครั้งถัดไปลองใหม่ ครั้งเดียวต่อ mount ตาม started ref) + spec 03 กฎข้อ 33b/AC-35 unit
+  e2e (d): ทุกรอบ reload แล้วรอผลของ action ของหน้านั้น (key ใน sessionStorage = สำเร็จ) ก่อนอ่าน แล้วตัดสินจาก API + cart-total ในรอบเดียวกัน
+  e2e (b): รอ key ก่อน reload (เดิม reload ตัด action ก่อนจำได้)
+RED (unit ก่อนแก้ flash-sale.ts):
+     × ผลของ action: ok → จำว่าลองแล้ว + notice เมื่อหาย; ล้มทุกแบบ (409 PAYMENT_ALREADY_COMPLETED, lock, 5xx/network) → ไม่จำ ไม่มี notice 5ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected { remember: true, notice: false } to deeply equal { remember: false, notice: false }
+      Tests  1 failed | 13 passed (14)
+
+GREEN: storefront vitest ทั้งชุด 149 ไฟล์ / 2201 test ผ่าน; lint 0 error; typecheck ผ่าน
+e2e (prod build ของ branch นี้, Stripe test จริง + stripe listen): fs-28-flash-ended (d) --repeat-each=8: 8 passed;
+  fs-28-flash-ended.spec.ts ทั้งไฟล์ --repeat-each=2: 10 passed
+  (ก่อนแก้ flash-sale.ts ด้วย test (d) ที่รอผลของหน้า: 5 ใน 8 รอบล้ม "ยังมี adjustment" — ตรงกับ 409 lock ใน log)

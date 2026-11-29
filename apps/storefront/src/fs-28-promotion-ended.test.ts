@@ -121,11 +121,14 @@ describe("FS-28 (กฎข้อ 33b/c): flash ที่อาจค้างใ
     expect(flashEndedAfterRefresh([other.code], [other.code, customer.code])).toBe(false)
   })
 
-  it("ผลของ action: ok → จำว่าลองแล้ว + notice เมื่อหาย; 409 PAYMENT_ALREADY_COMPLETED → ไม่จำ ไม่มี notice; ล้มอื่น → จำ ไม่มี notice", () => {
+  // CI #659 (e2e d): ระหว่าง webhook คืนเงิน Medusa ถือ lock ของ cart → POST /store/carts/:id ตอบ 409 "Failed to acquire lock" (ไม่มี code)
+  // = "failed" ถ้าจำไว้ reload หลังคืนเงินจะไม่คำนวณใหม่อีก ลูกค้าเห็นราคา flash ค้าง → จำเฉพาะเมื่อสำเร็จ (ล้มทุกแบบ = โหลดหน้าครั้งถัดไปลองใหม่)
+  it("ผลของ action: ok → จำว่าลองแล้ว + notice เมื่อหาย; ล้มทุกแบบ (409 PAYMENT_ALREADY_COMPLETED, lock, 5xx/network) → ไม่จำ ไม่มี notice", () => {
     expect(flashRefreshOutcome({ ok: true, codes: [] }, [flash.code])).toEqual({ remember: true, notice: true })
     expect(flashRefreshOutcome({ ok: true, codes: [other.code] }, [other.code])).toEqual({ remember: true, notice: false })
     expect(flashRefreshOutcome({ error: "PAYMENT_ALREADY_COMPLETED" }, [flash.code])).toEqual({ remember: false, notice: false })
-    expect(flashRefreshOutcome({ error: "failed" }, [flash.code])).toEqual({ remember: true, notice: false })
+    expect(flashRefreshOutcome({ error: "failed" }, [flash.code])).toEqual({ remember: false, notice: false })
+    expect(flashRefreshOutcome({ error: "unauthorized" }, [flash.code])).toEqual({ remember: false, notice: false })
   })
 })
 
