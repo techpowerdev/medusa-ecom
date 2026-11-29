@@ -10,6 +10,7 @@ import {
   type SessionResetNotice,
   isPromptPay,
   sessionResetShown,
+  sessionUnpaidUsable,
 } from "@lib/util/payment-session"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { PlaceOrderNotice, usePlaceOrder } from "@modules/checkout/components/payment-button"
@@ -44,10 +45,8 @@ const Payment = ({
   /** CORE-35 (กฎข้อ 93): จาก checkout-form — deliveryStepDone กับรายการ option ที่กรองแล้ว */
   deliveryDone: boolean
 }) => {
-  // qa #652 U-2: `requires_more` = PI ที่ QR แสดงอยู่หลัง guard ของ PAY-28 (spec 06 กฎข้อ 30f) — ยังเป็น session ที่ใช้ได้ (แบบ paymentStepDone)
-  const activeSession = cart.payment_collection?.payment_sessions?.find(
-    (paymentSession) => paymentSession.status === "pending" || paymentSession.status === "requires_more"
-  )
+  // qa #652 U-2: `requires_more` ของพร้อมเพย์ = PI ที่ QR แสดงอยู่หลัง guard ของ PAY-28 (spec 06 กฎข้อ 30f) — ยังใช้ได้ (แบบ paymentStepDone)
+  const activeSession = cart.payment_collection?.payment_sessions?.find(sessionUnpaidUsable)
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
