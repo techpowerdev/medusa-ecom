@@ -155,16 +155,16 @@ test("AC-40: nav ของ portal → Programs, Earnings (reversed แยกต�
     await evidence("03-payouts")
   })
 
-  await step("Profile: ลิงก์เริ่มต้น /r/<code> คัดลอกได้ และสถานะข้อมูลรับเงินเป็นไทย", async () => {
+  await step("Profile: ลิงก์เริ่มต้น /<CC>/r/<code> คัดลอกได้ และสถานะข้อมูลรับเงินเป็นไทย", async () => {
     await page.getByTestId("affiliate-nav-profile").click()
     await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate/profile`))
-    await expect(page.getByTestId("affiliate-default-link")).toHaveText(new RegExp(`/r/${ann.code}$`))
+    await expect(page.getByTestId("affiliate-default-link")).toHaveText(new RegExp(`/${CC}/r/${ann.code}$`))
     await expectThai(page, ["affiliate-payout-info-status"])
     await expect(page.getByTestId("affiliate-profile-page")).toContainText(ann.email)
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
     await page.getByTestId("affiliate-default-link-copy").click()
     await expect(page.getByTestId("affiliate-default-link-status")).toHaveText(THAI)
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/r/${ann.code}$`))
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/${CC}/r/${ann.code}$`))
     await evidence("04-profile")
   })
 })

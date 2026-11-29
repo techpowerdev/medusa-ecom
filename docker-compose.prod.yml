@@ -6,7 +6,7 @@
 #   export RESEND_API_KEY=... RESEND_FROM_EMAIL=... AFFILIATE_TOKEN_SECRET=... STOREFRONT_URL=https://...  # OPS-7
 #   export EVOUCHER_ENCRYPTION_KEY=...                             # OPS-21: hex 64 ตัว `openssl rand -hex 32`
 #   docker compose -f docker-compose.prod.yml up -d --build --wait
-#   docker compose -f docker-compose.prod.yml --profile storefront up -d   # ต้องมี publishable key (CORE-2)
+#   docker compose -f docker-compose.prod.yml --profile storefront up -d   # ต้องมี publishable key (CORE-2) + NEXT_PUBLIC_BASE_URL (AF-28)
 #
 # prod จริง: Postgres/Redis เป็น managed service (ตั้ง DATABASE_URL/REDIS_URL), server ≥ 2 replicas
 # หลัง load balancer, worker 1 ตัว (scale ตามต้องการ)
@@ -138,7 +138,8 @@ services:
         NEXT_PUBLIC_MEDUSA_BACKEND_URL: ${NEXT_PUBLIC_MEDUSA_BACKEND_URL:-http://localhost:9000}
         # จำเป็น — check-env-variables.js ของ starter ทำให้ build ล้มถ้าว่าง
         NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:-}
-        NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL:-http://localhost:8000}
+        # AF-28: ไม่มีค่าเริ่มต้น — ไม่ตั้ง = Dockerfile ล้มตอน build (ไม่ใช้รูป `:?` เพราะ compose จะล้มทั้งไฟล์แม้ไม่เปิด profile storefront)
+        NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL:-}
         NEXT_PUBLIC_DEFAULT_REGION: ${NEXT_PUBLIC_DEFAULT_REGION:-dk}
         NEXT_PUBLIC_STRIPE_KEY: ${NEXT_PUBLIC_STRIPE_KEY:-}
     restart: unless-stopped

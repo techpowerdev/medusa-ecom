@@ -691,7 +691,7 @@ Out of scope: `share_url` ของ backend (กฎ 50 คงเดิม); แ�
         ของ affiliate ทดสอบ ลิงก์ขึ้นต้นด้วยโดเมนนั้น"; R51-close แก้ ROADMAP "ข้อ 1–16" → "ข้อ 1–17"
 
 ### Acceptance criteria (รอบ 51)
-- AC-61 (AF-28, กฎ 52) e2e (`e2e/af-28-profile-link.spec.ts` ใหม่ หรือต่อ `affiliate-portal-pages.spec.ts`; CI ไม่ตั้ง `NEXT_PUBLIC_BASE_URL`): ข้อความ `affiliate-default-link` = `` `${new URL(page.url()).origin}/th/r/${code}` ``
+- ☑ AC-61 (AF-28, กฎ 52) e2e (`e2e/af-28-profile-link.spec.ts` ใหม่ หรือต่อ `affiliate-portal-pages.spec.ts`; CI ไม่ตั้ง `NEXT_PUBLIC_BASE_URL`): ข้อความ `affiliate-default-link` = `` `${new URL(page.url()).origin}/th/r/${code}` ``
   (**ล้มบน develop** — `https://localhost:8000/r/<code>`); คลิก `affiliate-default-link-copy` → ค่าที่คัดลอกเท่าข้อความ; e2e ที่อ้าง `affiliate-default-link` เดิมผ่าน (แก้ค่าที่คาดตามกฎ);
   static `e2e/af-28-base-url.unit.spec.ts`: `Dockerfile` มีขั้นตรวจ `NEXT_PUBLIC_BASE_URL` **ก่อน** บรรทัด build, `docker-compose.prod.yml` ไม่มี `localhost` ในค่าของตัวแปรนี้,
   `production.md` มีหัวข้อ "Storefront build args" ที่มี `NEXT_PUBLIC_BASE_URL` และ Go-live ข้อ 17, `env.ts` fallback ขึ้นต้น `http://` (**ล้มบน develop**);
@@ -707,7 +707,7 @@ qa: portal ที่ 1280/390 — ลิงก์แนะนำขึ้นต�
 ### Tasks (รอบ 51)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| AF-28 | ลิงก์ Profile แบบเดียวกับ `share_url` + fallback `http` + Dockerfile ล้มเมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL` + เอกสาร prod/go-live ข้อ 17 (กฎ 52) | `app/[countryCode]/(main)/affiliate/profile/page.tsx` (+ client component แสดงลิงก์ถ้าจำเป็น), `src/lib/util/env.ts`, `apps/storefront/Dockerfile`, `docker-compose.prod.yml`, `docs/ops/production.md`, e2e/static ใน AC-61 | ~30 LOC + ~100 LOC test + เอกสาร | AC-61 | PR เอกสารชุด B | ✓ | `production.md` (ไม่มี task อื่นในรอบ 51) |
+| AF-28 | ☑ ลิงก์ Profile แบบเดียวกับ `share_url` + fallback `http` + Dockerfile ล้มเมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL` + เอกสาร prod/go-live ข้อ 17 (กฎ 52) | `app/[countryCode]/(main)/affiliate/profile/page.tsx` (+ client component แสดงลิงก์ถ้าจำเป็น), `src/lib/util/env.ts`, `apps/storefront/Dockerfile`, `docker-compose.prod.yml`, `docs/ops/production.md`, e2e/static ใน AC-61 | ~30 LOC + ~100 LOC test + เอกสาร | AC-61 | PR เอกสารชุด B | ✓ | `production.md` (ไม่มี task อื่นในรอบ 51) |
 
 ## Open questions (รอบ 32 — 2026-11-17)
 - ~~**Q21**~~ ✅ **owner ตอบ ก 2026-11-17** → `hold_days` และ `attribution_window_days` ≤ 36500 รวมใน GB-17 (spec 04 กฎข้อ 40 (ข), AC-60 (c)); คำถามเดิม:
