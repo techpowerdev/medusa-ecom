@@ -1,5 +1,4 @@
 // FS-6 (spec 03 กฎข้อ 4, AC-4, AC-8 g, AC-13 e): logic ของ UI flash sale — pure
-import { PAYMENT_ALREADY_COMPLETED } from "./payment-session"
 
 // ข้อมูลมาจาก `GET /store/flash-sales/active` (FS-4/FS-7); ราคาคำนวณโดย Promotion module ของ Medusa ไม่คำนวณเอง (กฎข้อ 2)
 
@@ -185,14 +184,15 @@ export const flashEndedAfterRefresh = (staleCodes: string[], codesAfter: string[
   staleCodes.some((code) => !codesAfter.includes(code))
 
 /**
- * FS-28 (กฎข้อ 33b): ผลของ `applyPromotions` ที่คำนวณ cart ใหม่ — 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28 ยังมีการชำระค้าง) → ไม่จำว่าลองแล้ว
- * (โหลดหน้าครั้งถัดไปลองใหม่) ไม่มี notice; ล้มแบบอื่น → จำ ไม่มี notice; สำเร็จ → จำ + notice เมื่อ code ที่อาจค้างหายไป
+ * FS-28 (กฎข้อ 33b): ผลของ `applyPromotions` ที่คำนวณ cart ใหม่ — ล้มทุกแบบ → ไม่จำว่าลองแล้ว (โหลดหน้าครั้งถัดไปลองใหม่ — ครั้งเดียวต่อ mount
+ * ตาม `started` ของผู้เรียก) ไม่มี notice: 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28 ยังมีการชำระค้าง) และ 409 lock ของ Medusa ที่ไม่มี code
+ * (webhook คืนเงินถือ lock ของ cart — CI #659) ต่างเป็นสภาพชั่วคราว; สำเร็จ → จำ + notice เมื่อ code ที่อาจค้างหายไป
  */
 export function flashRefreshOutcome(
   result: { ok: true; codes: string[] } | { error: string },
   staleCodes: string[]
 ): { remember: boolean; notice: boolean } {
-  if ("error" in result) return { remember: result.error !== PAYMENT_ALREADY_COMPLETED, notice: false }
+  if ("error" in result) return { remember: false, notice: false }
   return { remember: true, notice: flashEndedAfterRefresh(staleCodes, result.codes) }
 }
 
