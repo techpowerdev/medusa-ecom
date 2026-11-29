@@ -13,7 +13,8 @@ import {
   publishableKey,
 } from "./support/medusa"
 import { Ctx, paidWhileQrShown } from "./support/promptpay-race"
-import { HAS_STRIPE_UI, PROMPTPAY_PROVIDER, STRIPE_SECRET, continueToReview } from "./support/stripe"
+import { HAS_STRIPE_UI, PROMPTPAY_PROVIDER, continueToReview } from "./support/stripe"
+import { stripeApi } from "./support/stripe-api"
 import { WorkflowExecution, cartCompletionSettled } from "./support/cart-completion"
 import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
 import { expectThai } from "./support/thai-text"
@@ -97,12 +98,9 @@ async function refundEmailCustomer(request: APIRequestContext, pk: string): Prom
 }
 
 /** สถานะ refund ฝั่ง Stripe ของ PaymentIntent (key ของ CI แบบ pay-9) — คืนเฉพาะ status ไม่คืน next_action ที่มีอีเมล */
-async function stripeRefundStatuses(request: APIRequestContext, intentId: string): Promise<string[]> {
-  const res = await request.get(`https://api.stripe.com/v1/refunds?payment_intent=${intentId}`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-  })
-  expect(res.status(), `list refunds of ${intentId}`).toBe(200)
-  return ((await res.json()).data as { status: string }[]).map((r) => r.status)
+async function stripeRefundStatuses(intentId: string): Promise<string[]> {
+  const { data } = await stripeApi<{ data: { status: string }[] }>("GET", `/v1/refunds?payment_intent=${intentId}`)
+  return data.map((r) => r.status)
 }
 
 /** notice คืนเงินของขั้น review: เห็นข้อความไทย + ลิงก์ไป /th/cart และไม่มีปุ่มจ่าย/เริ่มชำระใหม่ */
@@ -157,7 +155,7 @@ test("AC-32: PromptPay ถูกคืนเงินจริง → ขั้�
       ).workflow_executions
     await expect.poll(async () => cartCompletionSettled(await executions(), ctx.cartId), { timeout: 90_000 }).toBe(true)
     // Q-P15: Stripe สร้าง refund ได้ (พร้อมเพย์ = requires_action รอลูกค้ากรอกบัญชีจากอีเมล) — Medusa นับว่าคืนแล้วทันทีที่สร้างสำเร็จ
-    const statuses = await stripeRefundStatuses(request, ctx.intentId)
+    const statuses = await stripeRefundStatuses(ctx.intentId)
     expect(statuses, "refund ของ PaymentIntent ฝั่ง Stripe").toHaveLength(1)
     expect(["requires_action", "pending", "succeeded"]).toContain(statuses[0])
     const state = await collectionOf(request, ctx)

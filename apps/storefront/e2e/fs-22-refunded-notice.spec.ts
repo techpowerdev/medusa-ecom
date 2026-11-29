@@ -14,7 +14,8 @@ import {
   publishableKey,
   signInAs,
 } from "./support/medusa"
-import { CARD_PROVIDER, HAS_STRIPE_UI, STRIPE_SECRET, continueToReview, fillCard, sessionIntentId } from "./support/stripe"
+import { CARD_PROVIDER, HAS_STRIPE_UI, continueToReview, fillCard, sessionIntentId } from "./support/stripe"
+import { stripeApi } from "./support/stripe-api"
 
 // FS-22 (spec 03 กฎข้อ 27, AC-29): ลูกค้าอยู่ขั้น review ด้วยบัตรแล้วของหมดระหว่างนั้น (ลูกค้าอื่นซื้อไปก่อนผ่าน API)
 // → กดสั่ง → Stripe ตัดเงิน → complete ล้ม → `checkout-refunded-notice` ภาษาไทยมีคำว่า "คืนเงิน" ไม่มี "ลองใหม่"
@@ -29,12 +30,9 @@ const THAI = /[฀-๿]/
 let admin: Headers
 let pk: string
 
-async function stripeRefunds(request: APIRequestContext, intentId: string): Promise<string[]> {
-  const res = await request.get(`https://api.stripe.com/v1/refunds?payment_intent=${intentId}`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-  })
-  expect(res.status(), `list refunds of ${intentId}`).toBe(200)
-  return (await res.json()).data.map((r: { status: string }) => r.status)
+async function stripeRefunds(intentId: string): Promise<string[]> {
+  const { data } = await stripeApi<{ data: { status: string }[] }>("GET", `/v1/refunds?payment_intent=${intentId}`)
+  return data.map((r) => r.status)
 }
 
 /** cart 1 ชิ้นของ `variant` ไปถึงขั้น review ด้วยบัตร 4242 คืน PaymentIntent id */
@@ -97,7 +95,7 @@ test("AC-29 (a): ชิ้นสุดท้ายถูกซื้อไปร
   })
 
   await step("Medusa คืนเงินเต็มจำนวนจริง (ข้อความไม่หลอก)", async () => {
-    await expect.poll(() => stripeRefunds(request, intent), { timeout: 60_000 }).toEqual(["succeeded"])
+    await expect.poll(() => stripeRefunds(intent), { timeout: 60_000 }).toEqual(["succeeded"])
   })
 })
 

@@ -14,7 +14,6 @@ import {
 import {
   CARD_PROVIDER,
   HAS_STRIPE_UI,
-  STRIPE_SECRET,
   cartIdOf,
   cartPaymentState,
   continueToReview,
@@ -22,6 +21,7 @@ import {
   retrievePaymentIntent,
   sessionIntentId,
 } from "./support/stripe"
+import { stripeApi } from "./support/stripe-api"
 import { isCartIdActionBody } from "./support/server-action"
 import { THAI, latinWordsOutsideAllowList } from "./support/thai-text"
 
@@ -38,11 +38,8 @@ test.beforeAll(async ({ request }) => {
   pk = await publishableKey(request, await adminHeaders(request))
 })
 
-async function cancelIntent(request: APIRequestContext, id: string) {
-  const res = await request.post(`https://api.stripe.com/v1/payment_intents/${id}/cancel`, {
-    headers: { authorization: `Bearer ${STRIPE_SECRET}` },
-  })
-  expect(res.status(), `cancel PaymentIntent ${id}`).toBe(200)
+async function cancelIntent(id: string) {
+  await stripeApi("POST", `/v1/payment_intents/${id}/cancel`)
 }
 
 /** cart ที่ session บัตรชี้ PI ที่ถูกยกเลิกแล้ว — คืน PI เดิม */
@@ -63,7 +60,7 @@ async function cartWithStaleCardSession(
   // train #483 (run 44993099572): หน้าแรกยังตรวจ PI นี้อยู่ (props ได้ session หลัง backend) — ถ้ายกเลิกก่อนหน้านั้นตรวจเสร็จ
   // หน้าแรกจะสร้าง session ใหม่เองโดยไม่ผ่าน route mock แล้วหน้าที่เปิดใหม่ได้ PI ที่ยังใช้ได้ → ปิดหน้าก่อนยกเลิก PI
   await page.goto("about:blank")
-  await cancelIntent(request, staleIntent)
+  await cancelIntent(staleIntent)
   expect((await retrievePaymentIntent(request, staleIntent)).status).toBe("canceled")
   // cart ยังชี้ PI ที่ยกเลิกแล้ว (ไม่มีหน้าใดสร้าง session ใหม่ระหว่างทาง)
   expect(await hasNewIntent(request, customer, cartId, staleIntent)()).toBe(false)
