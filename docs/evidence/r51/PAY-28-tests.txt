@@ -32,7 +32,7 @@ integration (รันทีละไฟล์)
     ✓ (a) DELETE /store/carts/:id/promotions → 409 ...
     ✓ (a) POST /store/carts/:id/shipping-methods → 409 ...
     ✓ (a) POST /store/carts/:id/customer → 409 ...
-    ✓ (a) PI processing → Stripe refuses the cancel and the session stays (ADR-015 known case)
+    ✓ (a) PI processing → 409 and neither the session nor the collection amount changes
     ✓ (a) session already authorized → 409 without asking the provider
     ✓ (b) PI requires_action → 200 and Medusa deletes the session (total changed)
     ✓ (b) PI canceled → 200 and Medusa deletes the session (total changed)
@@ -61,3 +61,13 @@ e2e (Stripe test mode จริง, prod build)
     (รอบแรก --workers=2 ขณะเครื่อง load ~14 มี timeout 5 spec — A/B core-40 กับ backend ที่ไม่มี guard บน load เดียวกันผ่าน และรันซ้ำ
      --workers=1 ผ่านทั้งหมด; benchmark POST /store/carts/:id ไม่มี collection: ไม่มี guard 342–602 ms, มี guard 203–615 ms)
 lint/typecheck: pnpm lint (0 errors), pnpm typecheck ผ่าน; backend build (NODE_ENV=production) ผ่าน
+
+== แก้ตาม review #652 (blocker 1: AC-40 (a) PI processing → 409) ==
+RED (ก่อนแก้ assertNotPaid)
+  unit stripe-session-guard.unit.spec.ts "(a) NOT_ALLOWED but the stored PI status is processing" — 1 failed (next() ถูกเรียก)
+  integration pay-28 "(a) PI processing → 409 and neither the session nor the collection amount changes" — ได้ 200 + cart (amount ของ collection ถูกอัปเดต)
+GREEN (assertNotPaid อ่าน payment_session.data.status ที่ payment module บันทึกก่อน throw NOT_ALLOWED; processing → 409)
+  unit stripe-session-guard + paid-session-guard: 50 passed (รวม test ใหม่ processing)
+  backend unit ทั้งชุด: Test Suites 140 passed / Tests 2744 passed
+  integration (ทีละไฟล์): pay-28-cart-edit-paid-guard 20 passed, payment-session-guard (PAY-6) 14 passed, payment-collection-reset (PAY-9) 9 passed
+  e2e: ไม่ได้รันซ้ำ — แก้เฉพาะ backend (ทาง NOT_ALLOWED + data.status processing) ไม่แตะหน้า; ผล e2e ชุดก่อนหน้ายังใช้ได้ ชุดเต็มรอ CI
