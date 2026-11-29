@@ -44,8 +44,9 @@ const Payment = ({
   /** CORE-35 (กฎข้อ 93): จาก checkout-form — deliveryStepDone กับรายการ option ที่กรองแล้ว */
   deliveryDone: boolean
 }) => {
+  // qa #652 U-2: `requires_more` = PI ที่ QR แสดงอยู่หลัง guard ของ PAY-28 (spec 06 กฎข้อ 30f) — ยังเป็น session ที่ใช้ได้ (แบบ paymentStepDone)
   const activeSession = cart.payment_collection?.payment_sessions?.find(
-    (paymentSession) => paymentSession.status === "pending"
+    (paymentSession) => paymentSession.status === "pending" || paymentSession.status === "requires_more"
   )
 
   const [isLoading, setIsLoading] = useState(false)
@@ -73,6 +74,8 @@ const Payment = ({
   const pathname = usePathname()
 
   const isOpen = searchParams.get("step") === "payment"
+  // PAY-27a (spec 06 กฎข้อ 29e): ออกจากขั้น payment แล้วเลิกรอ session (CORE-19b) — session ที่ Medusa ลบระหว่าง review ไม่ล็อกปุ่มเมื่อกลับมา
+  if (!isOpen && awaitingSessionFor !== null) setAwaitingSessionFor(null)
 
   // PAY-14 (spec 06 กฎข้อ 16): session ที่เลือกอยู่ชี้ PI ที่จบแล้ว (เช่น session ชั่วคราวระหว่าง compensation) → สร้าง session ใหม่
   // อัตโนมัติ 1 ครั้ง ให้ backend ตัดสินตามลำดับ middleware ของ ADR-025 (คืนครบ → reset แล้ว retry ใน initiatePaymentSession;

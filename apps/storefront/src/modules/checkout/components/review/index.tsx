@@ -1,13 +1,15 @@
 "use client"
 
 import { STORE_NAME } from "@lib/store-content"
+import { reviewNeedsPaymentStep } from "@lib/util/digital-checkout"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { cn } from "@/lib/utils"
 
 import PaymentButton from "../payment-button"
-import { useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
+import { useEffect, useState } from "react"
 
 const Review = ({
   cart,
@@ -23,6 +25,22 @@ const Review = ({
   const searchParams = useSearchParams()
 
   const isOpen = searchParams.get("step") === "review"
+  const router = useRouter()
+  const pathname = usePathname()
+
+  // PAY-27 (spec 06 กฎข้อ 29a): จำ provider ของ session ล่าสุดที่เห็นระหว่างขั้น review เปิดต่อเนื่อง (ล้างเมื่อออกจาก review) —
+  // เก็บค่าจาก render ก่อนแบบที่ React แนะนำ ไม่มี state ถาวร/cookie
+  const providerId = cart.payment_collection?.payment_sessions?.[0]?.provider_id
+  const [lastProviderId, setLastProviderId] = useState(isOpen ? providerId : undefined)
+  const nextProviderId = isOpen ? (providerId ?? lastProviderId) : undefined
+  if (nextProviderId !== lastProviderId) setLastProviderId(nextProviderId)
+
+  // PAY-27 (กฎข้อ 29i, spec 01 กฎข้อ 127): review ที่ไม่มี session ที่ใช้ได้ → step=payment ฝั่ง client (ขั้นก่อนหน้าไม่ครบ server redirect เอง)
+  // ยกเว้น session หายหลังเคยเห็นระหว่าง review เปิด (notice ของกฎข้อ 29e) — อยู่ระดับบนสุด ไม่อยู่ใต้ previousStepsCompleted (AC-168 ไม่มี collection)
+  const needsPaymentStep = isOpen && reviewNeedsPaymentStep(cart, !!nextProviderId)
+  useEffect(() => {
+    if (needsPaymentStep) router.replace(`${pathname}?step=payment`, { scroll: false })
+  }, [needsPaymentStep, pathname, router])
 
   const paidByGiftcard = !!(
     (cart as unknown as Record<string, unknown>)?.gift_cards && ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])?.length > 0 && cart?.total === 0
@@ -83,6 +101,7 @@ const Review = ({
             cart={cart}
             deliveryDone={deliveryDone}
             blocked={flashLimitExceeded}
+            lastProviderId={nextProviderId}
             data-testid="submit-order-button"
           />
         </>

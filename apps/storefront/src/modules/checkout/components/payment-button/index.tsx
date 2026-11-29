@@ -27,6 +27,7 @@ import ErrorMessage from "../error-message"
 import PromptPayPaymentButton from "../promptpay-payment"
 import PromptPayOrderDelayed from "../promptpay-payment/order-delayed"
 import RefundedGoToCart from "../refunded-go-to-cart"
+import ReviewPaymentResetNotice from "./reset-notice"
 
 /**
  * CORE-4i-b (กฎข้อ 72) / CORE-76 (กฎข้อ 134 a2): ผลของ placeOrder — สำเร็จ = redirect ของ Next (ไม่มีผล) → null,
@@ -108,6 +109,8 @@ type PaymentButtonProps = {
   deliveryDone: boolean
   /** FS-21 (spec 03 กฎข้อ 26b): เกินสิทธิ์ flash ต่อคน → disable เหมือนยังไม่พร้อม */
   blocked?: boolean
+  /** PAY-27 (spec 06 กฎข้อ 29a): provider ของ session ล่าสุดที่ `Review` เห็นระหว่างขั้น review เปิดต่อเนื่อง (จำที่ `Review` ที่เดียว) */
+  lastProviderId?: string
   "data-testid": string
 }
 
@@ -115,6 +118,7 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   cart,
   deliveryDone,
   blocked = false,
+  lastProviderId,
   "data-testid": dataTestId,
 }) => {
   const notReady =
@@ -160,6 +164,9 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
           data-testid={dataTestId}
         />
       )
+    // PAY-27 (กฎข้อ 29e): session หายระหว่างขั้น review (Medusa ลบเพราะยอดเปลี่ยน) → notice + ลิงก์เลือกวิธีใหม่; ยังไม่พร้อม → ปุ่ม disabled เดิม
+    case !notReady && !!lastProviderId && !paymentSession:
+      return <ReviewPaymentResetNotice />
     default:
       return <Button disabled>กรุณาเลือกวิธีชำระเงิน</Button>
   }
