@@ -2,7 +2,7 @@
 
 import { Search as SearchIcon } from "lucide-react"
 import Link from "next/link"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { SearchClient } from "instantsearch.js"
 import {
@@ -24,6 +24,8 @@ const DEBOUNCE_MS = 250
 
 const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
   const timer = useRef<number | undefined>(undefined)
+  const router = useRouter()
+  const { countryCode } = useParams<{ countryCode: string }>()
 
   const queryHook = useCallback(
     (nextQuery: string, search: (value: string) => void) => {
@@ -56,10 +58,23 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
 
   return (
     <>
-      <div className="flex items-center gap-x-3 border-b px-4">
+      {/* SFUI-25a (spec 09 กฎ 89): Enter → หน้าค้นหาเต็ม /<cc>/search?q= แล้วปิด drawer; คำว่าง → ไม่ไปไหน (action = ทางเดิมเมื่อไม่มี JS) */}
+      <form
+        role="search"
+        action={`/${countryCode}/search`}
+        onSubmit={(event) => {
+          event.preventDefault()
+          const q = inputValue.trim()
+          if (!q) return
+          router.push(`/${countryCode}/search?q=${encodeURIComponent(q)}`)
+          onNavigate()
+        }}
+        className="flex items-center gap-x-3 border-b px-4"
+      >
         <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
         <input
           type="search"
+          name="q"
           value={inputValue}
           onChange={(event) => {
             setInputValue(event.target.value)
@@ -71,7 +86,7 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
           className="text-sm leading-[1.4rem] w-full bg-transparent py-4 text-foreground outline-hidden placeholder:text-muted-foreground"
           data-testid="search-input"
         />
-      </div>
+      </form>
 
       <div className="flex-1 overflow-y-auto">
         {!hasInput ? (

@@ -18,7 +18,8 @@ export default function PortalNav({ countryCode }: { countryCode: string }) {
   const base = `/${countryCode}/affiliate`
 
   return (
-    <nav className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border" aria-label="เมนูแอฟฟิลิเอต">
+    // SFUI-25a (spec 09 กฎ 91b): 5 รายการบรรทัดเดียวที่ 375/390 — เลื่อนแนวนอนในแถบแทนการตกบรรทัด
+    <nav className="flex flex-nowrap gap-x-4 sm:gap-x-6 overflow-x-auto border-b border-border" aria-label="เมนูแอฟฟิลิเอต">
       {ITEMS.map((item) => {
         const href = `${base}${item.path}`
         const current = pathname === href
@@ -27,7 +28,7 @@ export default function PortalNav({ countryCode }: { countryCode: string }) {
             key={item.testId}
             href={href}
             aria-current={current ? "page" : undefined}
-            className={cn("pb-2", current && "border-b-2 border-foreground font-semibold")}
+            className={cn("pb-2 whitespace-nowrap", current && "border-b-2 border-foreground font-semibold")}
             data-testid={item.testId}
           >
             {item.label}

@@ -21,7 +21,8 @@ const AccountLayout: React.FC<AccountLayoutProps> = ({
           <div>{customer && <AccountNav customer={customer} />}</div>
           <div className="flex-1">{children}</div>
         </div>
-        <div className="flex flex-col small:flex-row items-end justify-between small:border-t border-gray-200 py-12 gap-8">
+        {/* SFUI-25a (spec 09 กฎ 88): < small ชิดซ้ายแนวเดียวกับเนื้อหา; ≥ small คงเดิม */}
+        <div className="flex flex-col small:flex-row items-start small:items-end justify-between small:border-t border-gray-200 py-12 gap-8">
           <div data-testid="account-help">
             <h3 className="text-2xl leading-[36px] font-semibold mb-4">มีคำถาม?</h3>
             <span className="text-sm leading-[1.4rem]">

@@ -4,6 +4,7 @@ import {
   addToSelection,
   groupDiscountValue,
   groupJoinable,
+  groupQuantityOptions,
   groupNotStarted,
   groupProgress,
   groupSharePath,
@@ -194,5 +195,20 @@ describe("selectionVariantInfo", () => {
 
   it("ไม่พบ variant → ชื่อสินค้าตามด้วย id", () => {
     expect(selectionVariantInfo(product, "v_x")).toEqual({ title: "เสื้อยืด — v_x", amount: null, price: null })
+  })
+})
+
+// SFUI-25a (spec 09 กฎ 90, AC-80): ตัวเลือกจำนวนของ /g ตาม max_units_per_person − จำนวนที่เลือกแล้ว (เพดาน 1..10 ของ PDP)
+describe("groupQuantityOptions", () => {
+  const TEN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  it.each([
+    ["limit null → 1..10", null, 0, TEN],
+    ["limit 2 เลือกแล้ว 0 → [1, 2]", 2, 0, [1, 2]],
+    ["limit 2 เลือกแล้ว 1 → [1]", 2, 1, [1]],
+    ["limit 2 เลือกแล้ว 2 → []", 2, 2, []],
+    ["limit 2 เลือกเกินแล้ว 3 → []", 2, 3, []],
+    ["limit 15 → 1..10", 15, 0, TEN],
+  ])("%s", (_, limit, units, expected) => {
+    expect(groupQuantityOptions(limit, units)).toEqual(expected)
   })
 })

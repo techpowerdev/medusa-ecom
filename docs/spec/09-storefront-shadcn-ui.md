@@ -1243,13 +1243,13 @@ Out of scope: ข้อ 10 ("no limit" ของ dashboard) และข้อ 1
         builder ยืนยันใน e2e ว่า `POST /store/returns` ของ Medusa ทำให้ค่านี้ > 0 — ไม่ใช่ → หยุดรายงาน planner (ห้ามเพิ่ม route)
 
 #### Acceptance criteria (ต่อจาก AC-77)
-- AC-78 (SFUI-25a, กฎ 88) e2e ใหม่ `e2e/sfui-25a-manual-findings.spec.ts` (390×844 + 375×812 + 1280×800, ลูกค้า login): ที่ 390/375 left ของ `account-help` = left ของ `account-help-link` = left ของ `account-nav`/เนื้อหาแรกของ `account-page` (±1px)
+- AC-78 (SFUI-25a, กฎ 88) ☑ SFUI-25a — e2e ใหม่ `e2e/sfui-25a-manual-findings.spec.ts` (390×844 + 375×812 + 1280×800, ลูกค้า login): ที่ 390/375 left ของ `account-help` = left ของ `account-help-link` = left ของ `account-nav`/เนื้อหาแรกของ `account-page` (±1px)
   (**ล้มบน develop** ที่ 390 — ชิดขวา); ที่ 1280 bounding box ของทั้งสองเท่า develop (±1px)
-- AC-79 (SFUI-25a, กฎ 89) e2e: เปิด drawer (`nav-search-button`) พิมพ์ "เสื้อ" แล้ว Enter → URL = `/th/search?q=` + คำที่ encode, `search-page-title` มีคำค้น และ drawer ปิด (**ล้มบน develop** — URL ไม่เปลี่ยน);
+- AC-79 (SFUI-25a, กฎ 89) ☑ SFUI-25a — e2e: เปิด drawer (`nav-search-button`) พิมพ์ "เสื้อ" แล้ว Enter → URL = `/th/search?q=` + คำที่ encode, `search-page-title` มีคำค้น และ drawer ปิด (**ล้มบน develop** — URL ไม่เปลี่ยน);
   ช่องว่าง Enter → URL ไม่เปลี่ยน drawer ยังเปิด; e2e เดิม `core-15b-search-drawer-error`, `core-19a-nav-cart-search`, `core-70-unified-search`, `sfui-3b-sheet` ผ่าน
-- AC-80 (SFUI-25a, กฎ 90) unit helper: limit null → [1..10]; limit 2 เลือกแล้ว 0 → [1, 2]; เลือกแล้ว 2 → []; limit 15 → [1..10]; e2e `/th/g/<token>` ของแคมเปญ `max_units_per_person=2`:
+- AC-80 (SFUI-25a, กฎ 90) ☑ SFUI-25a — unit helper: limit null → [1..10]; limit 2 เลือกแล้ว 0 → [1, 2]; เลือกแล้ว 2 → []; limit 15 → [1..10]; e2e `/th/g/<token>` ของแคมเปญ `max_units_per_person=2`:
   `group-quantity-option` count 2 (**ล้มบน develop** — 10); เพิ่ม 2 ชิ้นในรายการ → `group-add-variant` disabled; e2e `group-buy-join`, `sfui-16-select` ผ่าน
-- AC-81 (SFUI-25a, กฎ 91) e2e portal (affiliate login) 390/375: left ของข้อความใน `affiliate-logout` (`Range`) = left ของ `affiliate-header-name` ±1px (**ล้มบน develop** — +16px);
+- AC-81 (SFUI-25a, กฎ 91) ☑ SFUI-25a — e2e portal (affiliate login) 390/375: left ของข้อความใน `affiliate-logout` (`Range`) = left ของ `affiliate-header-name` ±1px (**ล้มบน develop** — +16px);
   `top` ของ `affiliate-nav-*` ทั้ง 5 เท่ากัน ±1px (**ล้มบน develop** — "โปรไฟล์" ตกบรรทัด); `document.documentElement.scrollWidth ≤ innerWidth`; ที่ 1280 `affiliate-logout` อยู่ขวาของ `affiliate-header-name` แถวเดียว;
   e2e `affiliate-header-overflow`, `affiliate-portal-pages`, `sfui-19-button-size` ผ่าน (AC-56/59 ของรอบ 50 — margin ไม่อยู่ในเกณฑ์ "เท่ากัน")
 - AC-82 (SFUI-25b, กฎ 92) e2e order details 390/375: ข้อความของ `order-details-heading` และของ `back-to-overview-button` แต่ละตัว `Range.getClientRects()` บรรทัดเดียว (**ล้มบน develop**); ที่ 1280 ทั้งสอง `top` อยู่แถวเดียว (กึ่งกลางต่างกัน ≤ 4px)
@@ -1268,7 +1268,7 @@ qa บน prod build ที่ 390 + 1280: /account, drawer ค้นหา + En
 #### Tasks (ชุด B)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-25a | (#4, #11, #12, #14) กล่องมีคำถาม, Enter ในค้นหา, จำนวน /g ตาม limit, หัว/เมนู portal ที่ < sm (กฎ 88–91) | `modules/account/templates/account-layout.tsx`, `modules/layout/components/search/index.tsx`, `modules/group-buy/components/group-page/group-join.tsx` + helper ใน `lib/util/` (+ unit), `app/[countryCode]/(main)/affiliate/layout.tsx`, `modules/affiliate/components/portal-nav/index.tsx`, `e2e/sfui-25a-manual-findings.spec.ts` (ใหม่) | ~60 LOC + ~250 LOC test | AC-78–81 | PR เอกสารชุด B | ✓ |
+| SFUI-25a | ☑ — (#4, #11, #12, #14) กล่องมีคำถาม, Enter ในค้นหา, จำนวน /g ตาม limit, หัว/เมนู portal ที่ < sm (กฎ 88–91) | `modules/account/templates/account-layout.tsx`, `modules/layout/components/search/index.tsx`, `modules/group-buy/components/group-page/group-join.tsx` + helper ใน `lib/util/` (+ unit), `app/[countryCode]/(main)/affiliate/layout.tsx`, `modules/affiliate/components/portal-nav/index.tsx`, `e2e/sfui-25a-manual-findings.spec.ts` (ใหม่) | ~60 LOC + ~250 LOC test | AC-78–81 | PR เอกสารชุด B | ✓ |
 | SFUI-25b | (#5, #7) หัว order details ไม่ตัดคำ + ฟอร์มคืนสินค้า + แสดงคำขอคืน (กฎ 92–93) | `modules/order/templates/order-details-template.tsx`, `modules/order/components/order-details/index.tsx`, `modules/returns/components/return-request-form/index.tsx`, unit + `e2e/sfui-25b-manual-findings.spec.ts` (ใหม่) | ~50 LOC + ~200 LOC test | AC-82, AC-83 | **SFUI-24a** (แก้ `order-details-template.tsx`) | ✓ |
 
 ลำดับ: SFUI-25a ∥ ทุกตัว · SFUI-25b หลัง SFUI-24a · ไฟล์ร่วม: `e2e/support/sfui-baseline.json` (ถ้าข้อความ hint อยู่ในนั้น — ตัวหลัง sync) · ไม่มี dependency ใหม่ · admin/backend ไม่กระทบ
