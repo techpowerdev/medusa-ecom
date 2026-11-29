@@ -23,8 +23,8 @@ Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29
 |---|---|---|
 | A. คงเดิม | ไม่มีงาน | 45–55 นาทีต่อ PR |
 | B. `workers` > 1 / `fullyParallel` บน backend ตัวเดียว | job เดียว ไม่เพิ่ม runner | test พึ่ง DB และสถานะร่วม (แคมเปญ flash อัตโนมัติ, stock ของสินค้า seed, ตั้งค่า admin) และเคยล้มเมื่อโหลดสูง (spec 01 รอบ 33 ที่ 4 workers) — ต้องไล่ตรวจ 208 ไฟล์ และ CPU ของ runner เดียวใช้ร่วมกับ backend/Next |
-| **C. `--shard=i/4` ใน matrix โดยแต่ละ shard มี stack ของตัวเองบน runner แยก + job รวมที่ใช้ชื่อเดิม (เลือก)** | แยกกันจริง (DB ต่อ shard ทำให้ข้อมูลไม่ปนข้ามไฟล์น้อยลงกว่าเดิม), ใช้ของที่ Playwright/Actions มีอยู่แล้ว, เป็นรูปแบบเดียวกับ `backend-suites` | setup (~8–10 นาที: install, build backend/storefront, migrate/seed) ซ้ำ 4 ครั้ง, job ต่อ PR เพิ่มจาก 9 เป็น 13, test ที่พึ่งไฟล์ก่อนหน้าจะโผล่ออกมา |
-| D. C + build backend/storefront ครั้งเดียวแล้วส่งเป็น artifact | ลด runner-minute | storefront build ฝัง `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` ที่ได้จาก seed ของ DB แต่ละ shard จึงใช้ร่วมกันไม่ได้ถ้า key ไม่คงที่, ต้องมี job build ต่อหน้าแบบลำดับ (wall-clock แทบไม่ลด), repo public ไม่เสีย runner-minute — ทบทวนอีกทีถ้าคิว runner กลายเป็นคอขวด |
+| **C. `--shard=i/4` ใน matrix โดยแต่ละ shard มี stack ของตัวเองบน runner แยก + job รวมที่ใช้ชื่อเดิม (เลือก)** | แยกกันจริง (DB ต่อ shard ทำให้ข้อมูลไม่ปนข้ามไฟล์น้อยลงกว่าเดิม), ใช้ของที่ Playwright/Actions มีอยู่แล้ว, เป็นรูปแบบเดียวกับ `backend-suites` | setup (~2.5 นาทีต่อ job ใน run 46289811059: install, build backend/storefront, migrate/seed) ซ้ำ 4 ครั้ง, job ต่อ PR เพิ่มจาก 9 เป็น 13, test ที่พึ่งไฟล์ก่อนหน้าจะโผล่ออกมา |
+| D. C + build backend/storefront ครั้งเดียวแล้วส่งเป็น artifact | ลด runner-minute | storefront build ฝัง `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` ที่ได้จาก seed ของ DB แต่ละ shard จึงใช้ร่วมกันไม่ได้ถ้า key ไม่คงที่, ต้องมี job build ต่อหน้าแบบลำดับ ขณะที่ setup ทั้งก้อนใช้แค่ ~2.5 นาที (run 46289811059) จึงแทบไม่ได้อะไร หรืออาจช้าลงเพราะต้องโอน artifact, repo public ไม่เสีย runner-minute — ทบทวนอีกทีถ้าคิว runner กลายเป็นคอขวด |
 | E. รันเฉพาะ e2e ที่เกี่ยวกับไฟล์ที่เปลี่ยน | เร็วที่สุด | ขัดบทเรียน CORE-85 (ต้องรันทุก spec ที่อ้างหน้านั้น), ต้องมี mapping ที่ดูแลยาก, พลาด regression ข้ามหน้า |
 | F. larger runner | ไม่ต้องแก้ test | เสียเงิน (repo public ใช้ runner ฟรี) และ backend ยังเป็นตัวเดียว |
 
@@ -69,10 +69,13 @@ Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29
   - run ถูก cancel → `CANCELLED`
   - `SUCCESS` อาจมี flaky อยู่ข้างใน → session หลักต้องอ่าน job summary ก่อน merge และแจ้งรายชื่อ flaky ให้ owner
 - check ใหม่ 4 ตัว `storefront-e2e (shard i/4)` ต้องเป็น SUCCESS ตามกฎ "ทุก job" ด้วย (ถ้าตัวรวม SUCCESS ตัว shard ก็ SUCCESS อยู่แล้ว)
-- ตัวเลขเวลา: setup ~8–10 นาที + test ~40–47 นาที ÷ 4 ≈ 20–23 นาที ขึ้นกับว่าไฟล์กระจายสม่ำเสมอแค่ไหน — AC-57 วัด median ของ 3 run (เป้า ≤ 20 นาที; ไม่ถึงให้ owner ตัดสินผ่าน Q-R51-CI-1)
+- ตัวเลขเวลา (run 46289811059, `storefront-e2e` success 2026-11-29): setup ~2.5 นาที + test 44m48s + upload ~1 นาที → แบ่ง 4 shard ≈ 2.5 + 45/4 + 1 ≈ **15 นาที**
+  (ขึ้นกับว่าไฟล์กระจายสม่ำเสมอแค่ไหน — `--list` แบ่งได้ 154/154/178/150 test) — AC-57c วัด median ของ 3 run เทียบเป้า ≤ 20 นาที; ไม่ถึงก็ยัง merge OPS-42 ได้ แล้วให้ owner ตัดสินผ่าน Q-R51-CI-1
 - test ที่พึ่งข้อมูลหรือลำดับจากไฟล์อื่นจะล้มเมื่อแบ่ง shard → แก้ test (spec 07 กฎข้อ 23e) โดยไม่ pin ไฟล์ให้ shard
 - retry รันซ้ำบน DB ที่มีข้อมูลจากรอบแรก: test ที่ใช้ id คงที่จะล้มซ้ำ (ซึ่งเห็นเป็น failure ตามปกติ) ส่วน "ผ่านเท็จ" จากข้อมูลของรอบแรกจะอยู่ในรายการ flaky เสมอ
-  (attempt แรกล้มแล้ว) จึงไม่ถูกซ่อน · helper `createCustomer` สร้างอีเมลไม่ซ้ำต่อ attempt · `pay-19` จัดการลูกค้าอีเมลซ้ำ (login) อยู่แล้ว
+  (attempt แรกล้มแล้ว) จึงไม่ถูกซ่อน · helper `createCustomer` สร้างอีเมลไม่ซ้ำต่อ attempt
+  · **`pay-19` ตั้ง `retries: 0` ระดับไฟล์** (session หลักตัดสิน — review #661): ถ้า retry จะคืนเงินพร้อมเพย์จริงซ้ำ และ Stripe จะส่งอีเมลขอบัญชีไปที่อีเมลบัญชีอีกฉบับ ซึ่งเป็น side effect ภายนอกจริง
+    ส่วน spec อื่นที่มี side effect ภายนอกแบบเดียวกัน OPS-43 ต้องไล่หาและตั้งแบบเดียวกัน (spec 07 กฎข้อ 24a)
 - Stripe test account ใช้ร่วมกัน:
   - webhook จาก shard/PR อื่นทำให้ `payment-webhook-orphan` log `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` และส่งอีเมล ops ผ่าน provider local ใน DB ของ shard
     (มีอยู่แล้ว ตอนนี้มากขึ้นราว 4 เท่า) — ไม่มี e2e ที่นับ alert แบบไม่กรองผู้รับ (assertion ของ notification กรองด้วย `to=` ของลูกค้าที่สร้างเอง) และห้ามกรอง alert ทิ้งเพื่อให้ test ผ่าน

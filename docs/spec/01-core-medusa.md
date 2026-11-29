@@ -3348,7 +3348,9 @@ none
 - AC-206 (CORE-101, กฎข้อ 163) (a) PR และ `docs/evidence/core/CORE-101-tests.txt` มี run id ที่อ่าน, ขั้นที่ล้ม, request ที่ล้าง cookie พร้อม header และข้อสรุป H — ไม่มีข้อนี้ = ไม่ผ่าน;
   (b) diff ของ spec: จำนวน `expect(` ใน `expectSignInAgain` และขั้น reload ไม่ลด, ไม่มี `waitForTimeout`, ไม่เปลี่ยน timeout ใดๆ;
   (c) ในเครื่อง (prod build) `pnpm --filter storefront exec playwright test e2e/core-14g-action-stale-jwt.spec.ts --repeat-each=20` ผ่าน 20/20 — ถ้าทำให้ล้มได้ก่อนแก้ (เช่น `--repeat-each` ขณะเครื่องโหลดสูง) แนบผล red;
-  (d) CI ของ PR เขียว และเมื่อ OPS-43 merge แล้ว test นี้ไม่อยู่ในรายการ flaky ของ summary `storefront-e2e`
+  (d) CI ของ PR เขียว; ส่วน "ไม่อยู่ในรายการ flaky ของ summary `storefront-e2e`" ให้ตรวจใน **PR ที่ merge หลังสุด**ระหว่าง CORE-101 กับ OPS-43
+      (CORE-101 merge ทีหลัง → ตรวจใน CI ของ CORE-101 เอง; OPS-43 merge ทีหลัง → ตรวจใน CI ของ OPS-43 แล้วติ๊กข้อนี้) — ถ้าทั้งคู่ merge ก่อนมีหลักฐาน PR ปิดรอบตรวจและติ๊กแทน;
+      CORE-101 merge ได้เมื่อ (a)–(c) และครึ่งแรกของ (d) ผ่าน
 
 ### Test plan (รอบ 51 CI)
 | ระดับ | AC |
