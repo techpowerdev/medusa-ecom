@@ -1,6 +1,6 @@
 import { stripeE2eMode } from "./stripe-env"
 
-// E2E-SEC-1: ที่เดียวที่อ่าน Stripe secret key (test mode) ของ e2e และเรียก Stripe API — ใช้ Node global fetch
+// SEC-1: ที่เดียวที่อ่าน Stripe secret key (test mode) ของ e2e และเรียก Stripe API — ใช้ Node global fetch
 // ไม่ใช้ request/page/context ของ Playwright เพราะ trace (`trace: "on"`, CI อัปโหลดเป็น artifact ของ repo public)
 // และ call log ตอน error บันทึก header ทั้งหมด รวม `authorization: Bearer sk_test_…`
 const secretKey = () => process.env.STRIPE_API_KEY ?? ""
@@ -23,8 +23,13 @@ export async function stripeApi<T = unknown>(
   if (!key.startsWith("sk_test_")) {
     throw new Error(`Stripe ${method} ${path}: ต้องตั้ง STRIPE_API_KEY เป็น Stripe test key (sk_test_) เท่านั้น`)
   }
+  if (method === "GET" && form) {
+    throw new Error(`Stripe ${method} ${path}: GET ส่ง form ไม่ได้ — ใส่พารามิเตอร์ใน query ของ path`)
+  }
   const res = await fetch(`https://api.stripe.com${path}`, {
     method,
+    // Node fetch ไม่มี timeout เอง (ต่างจาก request ของ Playwright) — Stripe ค้างให้ล้มเร็วพร้อม method/path
+    signal: AbortSignal.timeout(30_000),
     headers: {
       authorization: `Bearer ${key}`,
       ...(form ? { "content-type": "application/x-www-form-urlencoded" } : {}),

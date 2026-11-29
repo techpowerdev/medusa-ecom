@@ -5,7 +5,7 @@ import { Customer, shippingOptionId } from "./medusa"
 import { addToCartFromPdp } from "./server-action"
 import { stripeApi, stripeEnvMode } from "./stripe-api"
 
-// PAY-2: อ่านผลจาก Stripe test mode (secret key จาก env ผ่าน stripeApi เท่านั้น — E2E-SEC-1) และพา checkout ไปถึงขั้น payment
+// PAY-2: อ่านผลจาก Stripe test mode (secret key จาก env ผ่าน stripeApi เท่านั้น — SEC-1) และพา checkout ไปถึงขั้น payment
 
 export const STRIPE_PUBLISHABLE = process.env.NEXT_PUBLIC_STRIPE_KEY ?? ""
 // key ไม่ครบใน CI หรือผิดรูปแบบ → throw ตอนโหลด spec (fail ไม่ใช่ skip เงียบ) — ดู stripe-env.ts
@@ -23,7 +23,7 @@ export type PaymentIntent = {
   next_action?: { promptpay_display_qr_code?: { data: string } } | null
 }
 
-/** `_request` คงไว้ให้ผู้เรียกเดิม — Stripe เรียกผ่าน stripeApi (fetch) ไม่ผ่าน Playwright (E2E-SEC-1) */
+/** `_request` คงไว้ให้ผู้เรียกเดิม — Stripe เรียกผ่าน stripeApi (fetch) ไม่ผ่าน Playwright (SEC-1) */
 export async function retrievePaymentIntent(_request: APIRequestContext, id: string): Promise<PaymentIntent> {
   expect(HAS_STRIPE_SECRET, "ต้องใช้ Stripe test key (sk_test_) เท่านั้น").toBe(true)
   return stripeApi<PaymentIntent>("GET", `/v1/payment_intents/${id}`)

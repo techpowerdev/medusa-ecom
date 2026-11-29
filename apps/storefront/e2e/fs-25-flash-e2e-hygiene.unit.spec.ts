@@ -11,7 +11,7 @@ const USERS = ["fs-22-refunded-notice.spec.ts", "pay-9-refunded-cart-repay.spec.
 const FS23 = "fs-23-pdp-cart-aware-limit.spec.ts"
 
 /** จำนวน `expect(`/`expect.` ก่อน FS-25 (develop 59c6af18): ทั้งไฟล์ และต่อ test ตามลำดับในไฟล์
- * E2E-SEC-1: fs-22/pay-9 ไฟล์ละ −1 — `expect(res.status()).toBe(200)` ของ Stripe refunds ย้ายเข้า `stripeApi` (throw เมื่อไม่ใช่ 2xx) */
+ * SEC-1: fs-22/pay-9 ไฟล์ละ −1 — `expect(res.status()).toBe(200)` ของ Stripe refunds ย้ายเข้า `stripeApi` (throw เมื่อไม่ใช่ 2xx) */
 const BASELINE: Record<string, { file: number; tests: number[] }> = {
   "fs-22-refunded-notice.spec.ts": { file: 9, tests: [1, 0] },
   "pay-9-refunded-cart-repay.spec.ts": { file: 19, tests: [19] },

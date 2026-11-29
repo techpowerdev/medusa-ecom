@@ -4,12 +4,14 @@ import path from "node:path"
 
 import { stripeApi } from "./support/stripe-api"
 
-// E2E-SEC-1: playwright.config.ts ตั้ง trace: "on" และ CI อัปโหลด trace เป็น artifact (repo public) — request/page/context ของ
+// SEC-1: playwright.config.ts ตั้ง trace: "on" และ CI อัปโหลด trace เป็น artifact (repo public) — request/page/context ของ
 // Playwright บันทึก header ลง trace/call log → Stripe secret key ต้องไม่ผ่าน Playwright เลย ทุก call ไป Stripe ใช้ `stripeApi`
 // (Node global fetch) ใน e2e/support/stripe-api.ts ที่เดียว และ error ของ helper มีแค่ method/path/status/body
 const E2E = __dirname
 const HELPER = path.join("support", "stripe-api.ts")
 const SELF = path.basename(__filename)
+// stripe-env.ts ตรวจรูปแบบ key ที่ผู้เรียกส่งมา (ไม่อ่าน env/ไม่เรียก Stripe) — ใช้ชื่อ env เป็นข้อความ error ได้
+const VALIDATOR = path.join("support", "stripe-env.ts")
 
 function e2eSources(dir = E2E): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -19,15 +21,55 @@ function e2eSources(dir = E2E): string[] {
   })
 }
 
+/** source นี้อ่าน Stripe secret / เรียก Stripe API เอง (นอก helper) หรือไม่ */
+function leaksStripeSecret(source: string): boolean {
+  if (/\bSTRIPE_SECRET\b|process\.env\.STRIPE_API_KEY|api\.stripe\.com|Bearer \$\{STRIPE|STRIPE_WEBHOOK_SECRET|whsec_/.test(source)) {
+    return true
+  }
+  // ชื่อ env ของ secret ในฐานะ key (bracket access, env("..."), property, destructure) — ข้อความ skip ที่มีคำนี้กลางประโยคไม่นับ
+  if (/["'`]STRIPE(?:_TEST)?_API_KEY["'`]|\.STRIPE(?:_TEST)?_API_KEY\b|[{,]\s*STRIPE(?:_TEST)?_API_KEY\s*[:,}]/.test(source)) {
+    return true
+  }
+  // host ที่ต่อ string/template/join เอง: ตัด quote, +, ช่องว่าง และ ${...} แล้วหา "api" ติดกับ "stripe"
+  // (regex ของ page.route เช่น /api\.stripe\.com/ มี backslash คั่น = request ของ browser ด้วย publishable key ไม่นับ)
+  const joined = source.replace(/\$\{[^}]*\}|["'`+\s]/g, "")
+  return /api[^\w\\]{1,3}stripe/.test(joined)
+}
+
 test("ไม่มีไฟล์ใน e2e/** (ยกเว้น helper) อ่าน Stripe secret หรือเรียก api.stripe.com เอง", () => {
   const offenders = e2eSources()
     .filter((file) => file !== HELPER && file !== SELF)
-    .filter((file) =>
-      /\bSTRIPE_SECRET\b|process\.env\.STRIPE_API_KEY|api\.stripe\.com|Bearer \$\{STRIPE|STRIPE_WEBHOOK_SECRET|whsec_/.test(
-        fs.readFileSync(path.join(E2E, file), "utf8")
-      )
-    )
+    .filter((file) => file !== VALIDATOR || /process\.env|fetch\(|request\./.test(fs.readFileSync(path.join(E2E, file), "utf8")))
+    .filter((file) => leaksStripeSecret(fs.readFileSync(path.join(E2E, file), "utf8")))
   expect(offenders).toEqual([])
+})
+
+test("guard จับวิธีหลบ: env แบบ bracket/destructure/accessor และ host ที่ต่อ string เอง", () => {
+  const evasions = [
+    'const key = process.env["STRIPE_API_KEY"]',
+    "const key = process.env['STRIPE_TEST_API_KEY']",
+    'const key = env("STRIPE_API_KEY")',
+    "const { STRIPE_API_KEY: key } = process.env",
+    'await request.get("https://api." + "stripe.com/v1/refunds")',
+    "await request.get(`https://api.${host}stripe.com/v1/refunds`)",
+    'await request.get(["https://api", "stripe", "com"].join("."))',
+  ]
+  for (const source of evasions) expect(leaksStripeSecret(source), source).toBe(true)
+  // ข้อความ skip, route ของ browser (publishable key) และ iframe ของ Stripe.js ไม่ใช่การรั่ว
+  const allowed = [
+    'test.skip(!HAS_STRIPE_SECRET, "ต้องตั้ง STRIPE_API_KEY (sk_test_)")',
+    'test.skip(!HAS_STRIPE_UI, "ต้องตั้ง NEXT_PUBLIC_STRIPE_KEY (pk_test_) คู่กับ STRIPE_API_KEY — Stripe Elements")',
+    "await page.route(/api\\.stripe\\.com\\/v1\\/payment_intents\\/[^/]+\\/confirm/, handler)",
+    'frame.url().startsWith("https://js.stripe.com/")',
+  ]
+  for (const source of allowed) expect(leaksStripeSecret(source), source).toBe(false)
+})
+
+test("helper export แค่ stripeApi กับ stripeEnvMode (ไม่มี export ที่คืน key)", () => {
+  const source = fs.readFileSync(path.join(E2E, HELPER), "utf8")
+  const names = Array.from(source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|var|class)\s+(\w+)/gm), (m) => m[1])
+  expect(names.sort()).toEqual(["stripeApi", "stripeEnvMode"])
+  expect(source).not.toMatch(/^export\s+(?:\{|\*|default\b|type\b|interface\b)/m)
 })
 
 test("helper เรียก Stripe ด้วย fetch ของ Node ไม่ใช้ request/page/context ของ Playwright", () => {
@@ -87,6 +129,20 @@ test.describe("stripeApi", () => {
     expect(message).not.toMatch(/sk_(test|live)_[A-Za-z0-9]/)
     expect(message.toLowerCase()).not.toContain("authorization")
     expect(message).not.toContain("Bearer")
+  })
+
+  test("ส่ง AbortSignal (timeout) ให้ fetch — Stripe ค้างไม่รอจนหมดเวลาของ test", async () => {
+    stubFetch(200, {})
+    await stripeApi("GET", "/v1/payment_intents/pi_1")
+    expect(calls[0].init.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  test("GET พร้อม form → throw ชัดเจนโดยไม่เรียก Stripe", async () => {
+    stubFetch(200, {})
+    const error = await stripeApi("GET", "/v1/payment_intents/pi_1", { expand: "x" }).catch((e: unknown) => e)
+    expect((error as Error).message).toContain("GET /v1/payment_intents/pi_1")
+    expect((error as Error).message).toContain("form")
+    expect(calls).toHaveLength(0)
   })
 
   test("key ไม่ใช่ sk_test_ → ไม่เรียก Stripe และ error ไม่มีค่า key", async () => {
