@@ -19,20 +19,33 @@ vi.mock("@lib/data/cart", () => ({ placeOrder: vi.fn() }))
 vi.mock("@stripe/stripe-js", () => ({ loadStripe: () => Promise.resolve(null) }))
 
 // Elements ที่นับ mount/unmount — unmount = React mount children (Review) ใหม่ สิ่งที่ Review จำไว้หาย
+// useStripe/useElements นอก <Elements> throw แบบ `parseElementsContext` ของ @stripe/react-stripe-js จริง (review #656 nit 1)
 const elements = { mounts: 0, unmounts: 0 }
-vi.mock("@stripe/react-stripe-js", () => ({
-  Elements: ({ children, options }: { children: ReactNode; options: { clientSecret?: string } }) => {
-    useEffect(() => {
-      elements.mounts++
-      return () => {
-        elements.unmounts++
-      }
-    }, [])
-    return createElement("div", { "data-testid": "elements", "data-secret": options.clientSecret }, children)
-  },
-  useStripe: () => null,
-  useElements: () => null,
-}))
+vi.mock("@stripe/react-stripe-js", async () => {
+  const { createContext, useContext } = await import("react")
+  const InElements = createContext(false)
+  const useInElements = () => {
+    if (!useContext(InElements)) throw new Error("Could not find Elements context")
+    return null
+  }
+  return {
+    Elements: ({ children, options }: { children: ReactNode; options: { clientSecret?: string } }) => {
+      useEffect(() => {
+        elements.mounts++
+        return () => {
+          elements.unmounts++
+        }
+      }, [])
+      return createElement(
+        InElements.Provider,
+        { value: true },
+        createElement("div", { "data-testid": "elements", "data-secret": options.clientSecret }, children)
+      )
+    },
+    useStripe: useInElements,
+    useElements: useInElements,
+  }
+})
 vi.mock("@modules/checkout/components/promptpay-payment", () => ({
   default: () => createElement("span", { "data-testid": "promptpay-checkout" }),
 }))
@@ -195,6 +208,17 @@ describe("PAY-27a: PaymentWrapper ครอบ Review + PaymentButton (AC-39 27a
     expect(router.replace).not.toHaveBeenCalled()
     expect(elements.unmounts).toBe(0)
     expectResetNotice()
+  })
+
+  // review #656 nit 1: PI บัตรค้าง 3DS (`requires_action`) แล้ว guard ของ PAY-28 บันทึก `requires_more` — wrapper ไม่ให้ Elements กับ
+  // session นี้ → ขั้น review ต้องไม่ render ปุ่มบัตร (useStripe นอก <Elements> throw) และพาไป step=payment ให้เลือกใหม่
+  it("session บัตร requires_more → ไม่ throw, ไม่ render ปุ่มบัตร, router.replace ไป step=payment", async () => {
+    const render = await setup(true)
+    await render(cartWith([session(CARD, "requires_more")]))
+
+    expect(byTestId("elements")).toBeNull()
+    expect(router.replace).toHaveBeenCalledTimes(1)
+    expect(router.replace.mock.calls[0][0]).toContain("step=payment")
   })
 
   it("step=payment + [] → wrapper เป็น <div> (ไม่คง secret ของ PI ที่ถูก cancel)", async () => {

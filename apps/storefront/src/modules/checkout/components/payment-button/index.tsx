@@ -140,7 +140,8 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   }
 
   switch (true) {
-    case isStripeLike(paymentSession?.provider_id):
+    // review #656: บัตร `requires_more` (PI ค้าง 3DS) ไม่มี Elements (PaymentWrapper) — useStripe นอก <Elements> throw; Review พาไป step=payment
+    case isStripeLike(paymentSession?.provider_id) && paymentSession?.status !== "requires_more":
       return (
         <StripePaymentButton
           notReady={notReady}
