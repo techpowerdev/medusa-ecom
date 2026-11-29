@@ -128,7 +128,9 @@ export function promptPaySession<T extends { status: string; provider_id: string
 ): T | undefined {
   // review #98: เฉพาะ session ของ PromptPay — ไม่ไป complete cart ด้วย payment ของ provider อื่น
   const own = sessions?.filter((s) => isPromptPay(s.provider_id))
-  return own?.find((s) => s.status === "pending") ?? own?.find((s) => s.status === "authorized")
+  // PAY-28 (ADR-036): guard แก้ cart เรียก authorizePaymentSession กับ PI ที่ยังไม่จ่าย → payment module บันทึก status ของ PI
+  // (QR แสดงอยู่ = requires_action → `requires_more`) แล้วตอบ NOT_ALLOWED; ยอดไม่เปลี่ยน = session เดิมอยู่ต่อ ยังเป็น session ที่ยังไม่ชำระ
+  return own?.find((s) => s.status === "pending" || s.status === "requires_more") ?? own?.find((s) => s.status === "authorized")
 }
 
 /**

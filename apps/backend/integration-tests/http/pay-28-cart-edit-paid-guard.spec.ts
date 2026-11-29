@@ -207,6 +207,21 @@ medusaIntegrationTestRunner({
       expect(await sessionIds(c.collectionId)).toEqual([])
     })
 
+    // ผลข้างเคียงของ authorizePaymentSession (payment module 2.22.1 บันทึก status ก่อน throw NOT_ALLOWED — ไม่มี transaction):
+    // QR พร้อมเพย์ที่แสดงอยู่ (PI requires_action) + แก้ cart โดยยอดไม่เปลี่ยน → session เดิมอยู่ต่อแต่ status เป็น requires_more
+    it("(b) PI requires_action and the total does not change → 200, the session stays with status requires_more", async () => {
+      const c = await cart()
+      piStatus = "requires_action"
+
+      expect((await settle(routes[0][1](c))).status).toEqual(200)
+      const { data } = await query().graph({
+        entity: "payment_session",
+        fields: ["id", "status"],
+        filters: { id: c.session.id },
+      })
+      expect(data).toEqual([{ id: c.session.id, status: "requires_more" }])
+    })
+
     it.each([
       ["no payment session", null],
       ["a manual session (pp_system_default)", "pp_system_default"],
