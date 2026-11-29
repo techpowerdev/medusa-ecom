@@ -3128,7 +3128,7 @@ Out of scope: ลบ `OptionsPicker` (ดูรายการไม่ทำใ
   (ข) ไม่นับ `cancelled` — ต้องเพิ่ม filter ใน GB-8 หรือฝั่ง storefront ~15 LOC + test และ overview จะต่างจากหน้า orders
 
 ## Follow-up รอบ 51 (2026-11-29 — ทดสอบด้วยมือบน `615b9cde` ก่อน release v0.4.0; owner สั่งแก้ทั้งหมดก่อน release — #603 พักจนรอบนี้ merge)
-Status: accepted (owner 2026-11-29 — คำตัดสิน B1/B2 ด้านล่าง; ADR-035 accepted) · เลขกฎ/AC ต่อจาก CORE-100 (กฎข้อ 156, AC-197) · B3/B4 อยู่ใน spec 09 หัวข้อ "ส่วนเก็บตกทดสอบด้วยมือ (รอบ 51)"
+Status: done (ปิดรอบ 51 2026-11-30 — PAY-26 #640, SFUI-24a #642, SFUI-24c #643, SFUI-24b #641) · accepted (owner 2026-11-29 — คำตัดสิน B1/B2 ด้านล่าง; ADR-035 accepted) · เลขกฎ/AC ต่อจาก CORE-100 (กฎข้อ 156, AC-197) · B3/B4 อยู่ใน spec 09 หัวข้อ "ส่วนเก็บตกทดสอบด้วยมือ (รอบ 51)"
 Goal (owner's words): "แก้ทั้งหมดก่อน release" — (B1) จ่ายพร้อมเพย์ล้ม 500 หลังเคยจ่ายบัตร; (B2) สรุปยอดทุกหน้าบวกไม่ลงตัว/ป้าย "รวม VAT แล้ว" ชวนงง/แถวสินค้าดูเหมือนลดซ้ำ
 Out of scope: ย้าย/รวม Stripe customer เดิมที่มี 2 ตัว (ADR-035 ข้อ 5); คำสั่งซื้อที่มีการรับคืน/ยกเลิกรับคืนแล้ว (`return_received`/`return_dismissed` — Medusa คิด totals ของ line จากจำนวนคงเหลือ
 `line-item/index.js:64–70` แต่แถวแสดงจำนวนที่สั่ง → เอกลักษณ์ของกฎข้อ 158d ไม่บังคับกับ order แบบนี้); ราคาบน PDP/การ์ดสินค้า (`calculated_price` ของ starter); ~~หน้า group buy/pay (ไม่ใช้ `CartTotals`)~~ (**ถอดในรอบ 51 ชุด B** — กฎข้อ 162, SFUI-24d);
@@ -3187,13 +3187,13 @@ none (ไม่มี model/workflow/route ใหม่ — PAY-26 เปลี�
      promotion อัตโนมัติ (เช่น `FLASH-SWEATER`); ชุดโค้ดที่ส่งให้ action (กฎข้อ 98b เดิม) ไม่รวมโค้ดอัตโนมัติ; ไม่มีโค้ดของลูกค้า → ไม่มีหัวข้อรายการ
 
 ### Acceptance criteria (รอบ 51)
-- ☑ AC-198 (PAY-26, กฎข้อ 157) integration ใหม่ `integration-tests/http/pay-26-shared-stripe-customer.spec.ts` (แบบ `payment-collection-reset.spec.ts`: `_makeRequest` ยิงจริง → throw) —
+- ☑ AC-198 (PAY-26 #640, กฎข้อ 157) integration ใหม่ `integration-tests/http/pay-26-shared-stripe-customer.spec.ts` (แบบ `payment-collection-reset.spec.ts`: `_makeRequest` ยิงจริง → throw) —
   mock `Stripe.resources.Customers.prototype.create` **บังคับกติกา idempotency ของ Stripe**: key เดิม + params เดิม → คืน customer เดิม; key เดิม + params ต่าง → throw error แบบ Stripe (`StripeIdempotencyError`);
   (a) Given ลูกค้าไม่มีที่อยู่ สร้าง payment session `pp_stripe_stripe` (200) When เพิ่มที่อยู่ (`POST /store/customers/me/addresses`) แล้วสร้าง session `pp_stripe-promptpay_stripe` ของ cart เดียวกัน Then 200
       (**ล้มบน develop** — 500), `Customers.create` ถูกเรียก 1 ครั้ง, account holder 2 แถวของลูกค้า `external_id` เท่ากัน และ `PaymentIntents.create` ของ session พร้อมเพย์ได้ `customer` = id นั้น;
   (b) ทิศกลับ (พร้อมเพย์ก่อน → เพิ่มที่อยู่ → บัตร) ผลเดียวกัน; (c) ลูกค้าใหม่ที่ยังไม่มี holder: `idempotencyKey` ของ `Customers.create` = `` `${customer.id}:stripe` `` หรือ `` `${customer.id}:stripe-promptpay` `` ตาม provider;
   (d) provider id ของ session = `pp_stripe_stripe`/`pp_stripe-promptpay_stripe` และ webhook test เดิม (`/hooks/payment/stripe_stripe`) ผ่านโดยไม่แก้; unit ของ pure function เลือก holder (holder ของอีก provider ไม่มี `data.id` → ไม่ reuse)
-- ☑ AC-199 (PAY-26, กฎข้อ 157) e2e Stripe test จริง ใหม่ `apps/storefront/e2e/pay-26-shared-stripe-customer.spec.ts` (`evidenceTarget` PAY-26): ลูกค้าใหม่ที่ไม่มีที่อยู่ → checkout เลือกบัตร (session ถูกสร้าง) →
+- ☑ AC-199 (PAY-26 #640, กฎข้อ 157) e2e Stripe test จริง ใหม่ `apps/storefront/e2e/pay-26-shared-stripe-customer.spec.ts` (`evidenceTarget` PAY-26): ลูกค้าใหม่ที่ไม่มีที่อยู่ → checkout เลือกบัตร (session ถูกสร้าง) →
   เพิ่มที่อยู่ในบัญชี → กลับ checkout เลือกพร้อมเพย์ Then QR แสดง (helper ของ `core-19f`); Stripe API (`customers.list({ email })`) มี customer **1** ตัว; e2e บัตร/3DS/พร้อมเพย์เดิม (`core-19f*`, `sfui-3d-payment`, spec ใน CI `storefront-e2e`) ผ่าน
 - AC-200 (SFUI-24a, กฎข้อ 158b–e) ☑ #642 — unit Vitest `src/lib/util/price-breakdown.test.ts` — **ล้มบน develop** (ไม่มีไฟล์); fixture คำนวณตามสูตร Medusa ในกฎข้อ 158c (ระบุที่มาใน comment) และทุกเคส assert เอกลักษณ์ 158d (±0.01):
   (1) รวม VAT ล้วน + flash 30%: เสื้อสเวตเตอร์ `unit_price` 990 qty 1 adjustment อัตโนมัติ 297 (inclusive) + ค่าส่ง 10 → รวมค่าสินค้า 693, ค่าจัดส่ง 10, ส่วนลด 0, ภาษี 0, total 703;
@@ -3241,7 +3241,7 @@ builder รัน e2e **ทุก** spec ที่อ้าง testid ที่�
 | PAY-26 | ☑ #640 — (B1, ADR-035) provider subclass บัตร + พร้อมเพย์ reuse Stripe customer, key ต่อ provider (กฎข้อ 157) | `apps/backend/src/modules/stripe-shared-customer/*` (ใหม่ + unit), `apps/backend/medusa-config.ts` (provider Stripe), `apps/backend/package.json` + `pnpm-lock.yaml`, `integration-tests/http/pay-26-shared-stripe-customer.spec.ts` (ใหม่), `apps/storefront/e2e/pay-26-shared-stripe-customer.spec.ts` (ใหม่) | ~40 LOC + ~250 LOC test | AC-198, AC-199 | PR เอกสารรอบ 51 | ✓ (flow จ่ายเงิน) | — (backend ล้วน + e2e ใหม่) |
 | SFUI-24a | ☑ #642 — (B2) helper `price-breakdown` + `CartTotals` ป้ายใหม่ทุกหน้า + order details ใช้ `CartTotals` (ลบ `order-summary`) + fields (กฎข้อ 158) | `src/lib/util/price-breakdown.ts` (ใหม่ + test), `modules/common/components/cart-totals`, `modules/order/templates/order-details-template.tsx`, `modules/order/components/order-summary` (ลบ), `lib/data/{cart,orders}.ts` (fields), test/e2e ใน AC-200/201 | ~120 LOC + ~300 LOC test | AC-200, AC-201 | PR เอกสารรอบ 51 | ✓ | `cart-totals`, `cart.ts`/`orders.ts` (24a เท่านั้น) |
 | SFUI-24c | ☑ #643 — (B2) แถวสินค้า: ราคาต่อชิ้น × จำนวน, ขีดฆ่าเฉพาะลดอัตโนมัติ/sale, ลบคอลัมน์รวม, dropdown ยอด = รวมค่าสินค้า, "โค้ดส่วนลดที่ใช้" เฉพาะโค้ดลูกค้า (กฎข้อ 159–160) | `modules/cart/components/item`, `modules/cart/templates/items.tsx` (หัวตาราง), `modules/order/components/item`, `modules/layout/components/cart-dropdown`, `modules/common/components/line-item-unit-price`, `line-item-price` (ลบ), `lib/util/line-item-compare-at.ts` (ลบถ้าไม่มีผู้ใช้), `checkout/components/discount-code`, test/e2e ใน AC-202/203 | ~80 LOC + ~250 LOC test | AC-202, AC-203 | **SFUI-24a** (helper + `cart-subtotal` ใหม่) | ✓ | e2e/`sfui-baseline.json` ที่ 24a แตะ → 24c sync หลัง 24a |
-| SFUI-24b | (spec 09 B3 + B4) กล่องทักทายที่อยู่ไม่เยื้อง + ตัวกรองไม่มี "Default option" (spec 09 กฎ 86–87) | ดู spec 09 Tasks รอบ 51 | ~30 LOC + ~80 LOC test | spec 09 AC-76, AC-77 | PR เอกสารรอบ 51 | ✓ | — |
+| SFUI-24b | ☑ #641 — (spec 09 B3 + B4) กล่องทักทายที่อยู่ไม่เยื้อง + ตัวกรองไม่มี "Default option" (spec 09 กฎ 86–87) | ดู spec 09 Tasks รอบ 51 | ~30 LOC + ~80 LOC test | spec 09 AC-76, AC-77 | PR เอกสารรอบ 51 | ✓ | — |
 | R51-close | ปิดรอบ: ติ๊ก AC/task, ROADMAP + ย้ายตารางรอบ 44–51 ไป `history.md`, อัปเดต body #603 (session หลัก) | `docs/spec/{01,09}`, `docs/ROADMAP.md`, `docs/roadmap/history.md` | เอกสาร | — | ทุก task ข้างบน | — | — |
 
 ลำดับ: PAY-26 ∥ SFUI-24a ∥ SFUI-24b → SFUI-24c (หลัง 24a) → R51-close · stack ได้แบบรอบ 44–50 (24c แตกจาก branch ของ 24a) หรือทีละ PR · merge: PAY-26 → 24a → 24c → 24b (ตัวหลัง sync `origin/develop`) ·
@@ -3260,7 +3260,7 @@ builder รัน e2e **ทุก** spec ที่อ้าง testid ที่�
   `/cart` ไม่มีข้อความ "× n" ซ้ำกับ select จำนวน; หลายโค้ดรวมบรรทัดเดียว "ส่วนลด (โค้ด A, B)"
 
 ## Follow-up รอบ 51 ชุด B (2026-11-29 — qa exploratory ก่อน v0.4.0; owner สั่งแก้ทุกข้อก่อน release)
-Status: accepted (owner 2026-11-29) · ต่อจากกฎข้อ 160, AC-203 · ข้อค้นพบอื่นของชุด B: spec 03 (FS-27/28), 05 (AF-28), 06 (PAY-27, PAY-28 — ADR-036), 08 (ADM-51), 09 (SFUI-25a/b) — ตารางรวมอยู่ใน ROADMAP รอบ 51
+Status: done (ปิดรอบ 51 2026-11-30 — SFUI-24d #648) · accepted (owner 2026-11-29) · ต่อจากกฎข้อ 160, AC-203 · ข้อค้นพบอื่นของชุด B: spec 03 (FS-27/28), 05 (AF-28), 06 (PAY-27, PAY-28 — ADR-036), 08 (ADM-51), 09 (SFUI-25a/b) — ตารางรวมอยู่ใน ROADMAP รอบ 51
 Goal (owner's words): (#6) หัวข้อ "โค้ดส่วนลดที่ใช้:" ใหญ่เกิน; (#8) หน้าจ่าย order ซื้อกลุ่มแสดงแค่สินค้า × จำนวน และยอดชำระ ไม่มีส่วนลดกลุ่ม/ค่าส่ง
 Out of scope: ข้อความของหัวข้อ (คง "โค้ดส่วนลดที่ใช้:"), ขั้นตอนจ่ายเงินของหน้า order-pay (PAY-3b/6c คงเดิม), หน้ารายการกลุ่มในบัญชี (`account-group-orders`)
 
@@ -3287,9 +3287,9 @@ none (GB-8 route เพิ่ม field ของ `query.graph` เดิม — 
      (d) เอกลักษณ์กฎข้อ 158d ต้องจริงบน draft order — ไม่จริง (เช่น Query ไม่คำนวณ totals ของ draft) → หยุดรายงาน planner (ห้ามปรับสูตร)
 
 ### Acceptance criteria (รอบ 51 ชุด B)
-- AC-204 (SFUI-24d, กฎข้อ 161) ☑ SFUI-24d — unit render `DiscountCode` ที่มีโค้ด `SAVE50`: `discount-codes-heading` ไม่มี class `text-2xl`; e2e `/th/cart` (1280 + 375) ที่ใส่โค้ดของ test:
+- AC-204 (SFUI-24d, กฎข้อ 161) ☑ #648 — unit render `DiscountCode` ที่มีโค้ด `SAVE50`: `discount-codes-heading` ไม่มี class `text-2xl`; e2e `/th/cart` (1280 + 375) ที่ใส่โค้ดของ test:
   `getComputedStyle` ของ `discount-codes-heading` font-size `14px`, font-weight `600` (**ล้มบน develop** — ไม่มี testid / 24px); `sfui-baseline.json` และ e2e ที่อ้าง `discount-row` ผ่าน
-- AC-205 (SFUI-24d, กฎข้อ 162) ☑ SFUI-24d — integration ของ GB-8 (ไฟล์เดิมที่ทดสอบ `group-buy/orders/:order_id` — builder grep) — **ล้มบน develop**: response ของ order ที่แปลงแล้วมี field ของกฎข้อ 162c ครบ และ key ของ `order` เท่าชุดที่กำหนด (ไม่มี key อื่น);
+- AC-205 (SFUI-24d, กฎข้อ 162) ☑ #648 — integration ของ GB-8 (ไฟล์เดิมที่ทดสอบ `group-buy/orders/:order_id` — builder grep) — **ล้มบน develop**: response ของ order ที่แปลงแล้วมี field ของกฎข้อ 162c ครบ และ key ของ `order` เท่าชุดที่กำหนด (ไม่มี key อื่น);
   e2e (helper ของ spec 04 สร้างกลุ่มสำเร็จ → `/th/account/orders/<id>/pay`, 1280 + 375): `cart-totals` มี และ `cart-subtotal + cart-shipping − cart-discount + cart-taxes(0 ถ้าไม่มี) = cart-total` = `order.total` ของ GB-8 (±0.01);
   `cart-discount` count 0; ทุก `product-row` มี `product-unit-original-price` > `product-unit-price` และ Σ (ราคาต่อชิ้น × จำนวน) = `cart-subtotal` (±0.01); `order-pay-total` count 0; ที่ 375 `scrollWidth ≤ 375`
   (**ล้มบน develop** — ไม่มี `cart-totals`); e2e จ่ายเงินเดิมของหน้านี้ผ่าน
