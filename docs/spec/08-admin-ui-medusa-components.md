@@ -1367,7 +1367,7 @@ Out of scope: ลำดับ/ตำแหน่งเมนู (Medusa จั�
 ### Tasks (รอบ 51 ชุด B)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| ADM-51 | ☑ icon sidebar `Gift`/`Link`/`UserGroup` (กฎ 55) | `src/admin/routes/{evouchers,affiliate,group-buying}/page.tsx`, `src/admin/__tests__/medusa-ui.unit.spec.ts` | ~6 LOC + ~40 LOC test | AC-56 | PR เอกสารชุด B | ✓ (ภาพ sidebar) | — |
+| ADM-51 | ☑ #646 — icon sidebar `Gift`/`Link`/`UserGroup` (กฎ 55) | `src/admin/routes/{evouchers,affiliate,group-buying}/page.tsx`, `src/admin/__tests__/medusa-ui.unit.spec.ts` | ~6 LOC + ~40 LOC test | AC-56 | PR เอกสารชุด B | ✓ (ภาพ sidebar) | — |
 
 ## Open questions
 - ~~**Q12**~~ **ตัดสินแล้ว (owner 2026-11-19 ก่อน ADM-37 เริ่ม) = (ก)** คอลัมน์สุดท้ายเป็น auto — ทำแล้วใน ADM-37 #418 (กฎ 41c) — คำถามเดิม:
