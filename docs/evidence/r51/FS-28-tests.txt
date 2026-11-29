@@ -171,3 +171,25 @@ e2e regression ชุดเต็มของ stack (27a + 27b + FS-28 — prod 
   e2e/thai-ui-checkout.spec.ts: 1 passed
 
 lint: 0 error (warning ชุดเดียวกับ develop — เทียบ file+rule); typecheck: ผ่าน
+
+== แก้ตาม review #658 (2026-11-29, Node 24.12.0; DB medusa_pay27fix, Redis db 8, backend :9631 / storefront :8631 prod build, Stripe test mode + stripe listen ชุด events ของ CI) ==
+nit 1: ManualTestPaymentButton await onPromotionEnded → ปุ่มยืนยัน disabled ระหว่าง applyPromotions; ล้ม → PROMOTION_ENDED_RECALC_FAILED_MESSAGE
+  (unauthorized → ข้อความเข้าสู่ระบบใหม่) ไม่ refresh และกดยืนยันครั้งถัดไปคำนวณใหม่อีกครั้ง
+nit 2: FlashEndedRefresh ห่อ sessionStorage get/set ด้วย try/catch (started ref = ครั้งเดียวต่อ mount)
+nit 3: spec 03 — AC-35 (c) ใช้ 409 จริงของ backend, แถว FS-28 ระบุ checkout-form ขั้น review, กฎข้อ 33a เพิ่มกรณีคำนวณใหม่ล้ม
+RED (src/fs-28-promotion-ended.test.ts ก่อนแก้ src — test ใหม่ 3 ตัว):
+     × ระหว่างคำนวณ cart ใหม่หลัง PROMOTION_ENDED → ปุ่มยืนยัน disabled กดซ้ำไม่ complete ซ้ำ 5ms
+     × applyPromotions ล้ม → ข้อความว่าปรับราคาไม่สำเร็จ (ไม่ใช่ข้อความปรับแล้ว) และกดยืนยันอีกครั้งแล้วคำนวณใหม่อีกครั้ง 2ms
+     × getItem/setItem throw → ไม่ throw, applyPromotions 1 ครั้งต่อ mount, ยังแสดง notice เมื่อ flash หาย 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected false to be true // Object.is equality
+AssertionError: expected 'โปรโมชันหรือแฟลชเซลสิ้นสุดแล้ว ระบบปร…' to be undefined // Object.is equality
+SecurityError: denied
+      Tests  3 failed | 11 passed (14)
+
+GREEN: storefront vitest ทั้งชุด 149 ไฟล์ / 2201 test ผ่าน; lint 0 error; typecheck ผ่าน
+e2e regression ชุดเต็มของ stack (27a + 27b + FS-28 พร้อมการแก้ตาม review — prod build ของ branch นี้, --workers=1):
+  98 ไฟล์ชุดเดียวกับด้านบน: 296 passed, 2 failed รอบแรก (36.4 นาที)
+  2 ที่ล้ม: sfui-9b-font AC-21 (page.goto PDP เกิน 30 วินาที) และ sfui-mobile-390 AC-17 (timeout 3 นาทีระหว่างไล่หน้า) — ไม่เกี่ยวกับ diff
+    → รันสองไฟล์ซ้ำบน build เดียวกัน: 4 passed
+  fs-28-flash-ended (a)(b)(c)(d), pay-27-promptpay-amount-changed, payments, fs-21/22/24 ผ่านในรอบแรก
