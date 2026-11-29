@@ -1,4 +1,4 @@
-import type { APIRequestContext, BrowserContext, Locator, Page } from "@playwright/test"
+import type { APIRequestContext, BrowserContext, Locator, Page, Route } from "@playwright/test"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
@@ -130,6 +130,12 @@ test("AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ย�
     // รอ link prefetch (GET `?_rsc=` + `next-router-prefetch`) จบก่อน — ถ้าลบ JWT ระหว่าง prefetch ยังวิ่ง
     // middleware จะล้าง `_medusa_cart_id` ใน GET นั้นตาม AC-43 (ถูกตาม spec) ทำให้ test flaky (qa D-1)
     await page.waitForLoadState("networkidle")
+    // CORE-101 (spec 01 กฎข้อ 163b, H1): `networkidle` คืนทันทีถ้าเคยถึงแล้ว — เครื่องช้า (CI) prefetch ของลิงก์เริ่มหลังจุดนั้น
+    // แล้ววิ่งหลังลบ JWT → middleware ล้าง cookie cart ตาม AC-43 กลางขั้น (1)–(4) จึงตัด GET ที่เป็นการคาดเดา (header
+    // `next-router-prefetch`) ระหว่างขั้น (1)–(4) เท่านั้น — request อื่น (action, RSC GET ที่ app ยิงเอง) ยังถึง middleware ตามเดิม
+    const abortPrefetch = (route: Route) =>
+      route.request().headers()["next-router-prefetch"] !== undefined ? route.abort() : route.fallback()
+    await page.route("**/*", abortPrefetch)
     // ลบ JWT โดยไม่ reload (คง `_medusa_cart_id`)
     await context.clearCookies({ name: "_medusa_jwt" })
 
@@ -182,6 +188,7 @@ test("AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ย�
 
     // AC-120 ขั้นสุดท้าย: เปิดหน้าใหม่ (GET) ยังล้าง cookie cart ตาม AC-43 — ข้ามเฉพาะ request ของ server action
     await step("reload /th/cart → cookie cart ถูกล้าง หน้าเป็นตาม AC-43", async () => {
+      await page.unroute("**/*", abortPrefetch)
       const res = await page.reload()
       expect(res!.status()).toBeLessThan(500)
       await expect(page.getByTestId("empty-cart-message")).toBeVisible()
