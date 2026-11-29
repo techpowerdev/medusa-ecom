@@ -223,6 +223,8 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
 
     // AF-3b (กฎ 23): order สร้างโดย webhook หลังสแกน → sync cookie `aff` ก่อนทั้ง QR เดิม (requires_action) และการ confirm ใหม่ใน openQr
     const current = await syncAffiliateBefore(cart, () => stripe.retrievePaymentIntent(clientSecret))
+    // กฎข้อ 29g (review #657): unmount ระหว่างรอ (เช่น กดแก้วิธีชำระ) → ไม่ confirm PI ต่อ
+    if (!mounted.current) return
     const step = await openQr(stripe, clientSecret, cart.email ?? "", current.paymentIntent)
     setSubmitting(false)
     if (step.kind === "paid") return setAwaitingOrder(true)
@@ -287,19 +289,23 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
       refunded: !!refunded,
       total: cart.total ?? 0,
       renewCount: renewCount.current,
+      notReady,
     })
     if (action === "none") return
     setQr(null)
-    if (action === "renew") {
+    // review #657: นับเพดานเฉพาะเมื่อ renew ได้จริง (มี provider ของ session เดิม) — ลองเองของลูกค้า (retryRenew) ไม่นับ
+    if (action === "renew" && previous.current.providerId) {
       renewCount.current++
       renewFromAmountChange()
     }
-  }, [session, qr, renew, submitting, awaitingOrder, delayed, refunded, cart.total, renewFromAmountChange])
+  }, [session, qr, renew, submitting, awaitingOrder, delayed, refunded, cart.total, notReady, renewFromAmountChange])
 
   // กฎข้อ 29d/f: props มี session ใหม่ (secret ต่างจากเดิม) → เปิด QR อัตโนมัติหนึ่งครั้งต่อ secret (secret ล่าสุดของ props เท่านั้น);
   // ไม่มาใน 10 วินาที → ให้ลองเอง (ไม่ค้าง skeleton แบบ PAY-16 c)
   useEffect(() => {
     if (renew !== "waiting") return
+    // review #657: session ใหม่มาแต่ปุ่มยังไม่พร้อม → ไม่เปิด QR อัตโนมัติ ลูกค้ากดชำระเองเมื่อพร้อม (ปุ่มเดิม disabled จนกว่าจะพร้อม)
+    if (notReady && clientSecret && clientSecret !== renewedFrom.current) return setRenew(null)
     if (clientSecret && clientSecret !== renewedFrom.current && autoShown.current !== clientSecret) {
       autoShown.current = clientSecret
       setRenew(null)
@@ -310,7 +316,7 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
     const timer = setTimeout(() => setRenew("retry"), 10_000)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- showQr ของ render นี้ใช้ secret ล่าสุดของ props
-  }, [renew, clientSecret])
+  }, [renew, clientSecret, notReady])
 
   const retryRenew = () => {
     if (clientSecret && clientSecret !== renewedFrom.current) {
@@ -410,8 +416,14 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
   }
 
   // กฎข้อ 29e: session หายแต่ไม่ renew อัตโนมัติ (ยังไม่แสดง QR, ยอด 0, ครบเพดาน) → notice + ลิงก์เลือกวิธีชำระใหม่
+  // review #657: renew ของ expire() ล้ม → แสดงข้อความ error คู่กับ notice (ไม่หาย)
   if (!session && !notReady && !refunded && !submitting) {
-    return <ReviewPaymentResetNotice />
+    return (
+      <>
+        <ReviewPaymentResetNotice />
+        <ErrorMessage error={error} data-testid="promptpay-payment-error-message" />
+      </>
+    )
   }
 
   const refundedNotice = refunded && (

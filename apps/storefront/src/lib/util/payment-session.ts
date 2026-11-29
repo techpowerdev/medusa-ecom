@@ -12,6 +12,13 @@ export const PROMPTPAY_POLL_MS = 3_000
 export const isPromptPay = (providerId?: string) => providerId === PROMPTPAY_PROVIDER
 
 /**
+ * session ที่ยังไม่ชำระและใช้ต่อได้: `pending` หรือ `requires_more` ของพร้อมเพย์ (PAY-28/ADR-036 — QR แสดงอยู่แล้ว guard แก้ cart
+ * ยอดไม่เปลี่ยน; spec 06 กฎข้อ 30f) — `requires_more` ของบัตร (PI ค้าง 3DS) ไม่นับ: PaymentWrapper ไม่ให้ Elements (review #656)
+ */
+export const sessionUnpaidUsable = (session: { status: string; provider_id?: string }) =>
+  session.status === "pending" || (session.status === "requires_more" && isPromptPay(session.provider_id))
+
+/**
  * `data` ที่ส่งตอนสร้าง payment session — Stripe provider ของ Medusa อ่าน `data.payment_method_types`
  * (กฎข้อ 5): provider บัตรต้องเป็น card เท่านั้น; PromptPay provider กำหนด ["promptpay"] เอง
  */
@@ -65,6 +72,8 @@ export type PromptPayAmountChange = {
   refunded: boolean
   total: number
   renewCount: number
+  /** ปุ่มชำระยังไม่พร้อม (ที่อยู่/จัดส่งไม่ครบ หรือ blocked ของ FS-21) — ไม่ renew/เปิด QR อัตโนมัติ (review #657) */
+  notReady: boolean
 }
 
 /**
@@ -73,7 +82,7 @@ export type PromptPayAmountChange = {
  */
 export function promptPayAmountChangedAction(s: PromptPayAmountChange): "none" | "renew" | "notice" {
   if (!s.sessionGone || s.awaitingOrder || s.finishing || s.delayed || s.refunded) return "none"
-  if (!s.qrShown || s.total <= 0 || s.renewCount >= PROMPTPAY_AUTO_RENEW_MAX) return "notice"
+  if (s.notReady || !s.qrShown || s.total <= 0 || s.renewCount >= PROMPTPAY_AUTO_RENEW_MAX) return "notice"
   return "renew"
 }
 

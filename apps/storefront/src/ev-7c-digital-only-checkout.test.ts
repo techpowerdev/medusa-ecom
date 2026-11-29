@@ -7,6 +7,7 @@ import {
   checkoutStep,
   deliveryStepDone,
   isDigitalOnlyCart,
+  paymentStepDone,
   reviewNeedsPaymentStep,
 } from "@lib/util/digital-checkout"
 
@@ -251,16 +252,16 @@ describe("checkoutRedirectStep(step, cart, options) — step ที่ใช้�
   })
 
   // CORE-69 (spec 01 กฎข้อ 127, AC-168): review ต้องมี payment session ที่ใช้ได้ ไม่งั้นไป payment (ขั้นแรกที่ยังไม่เสร็จ)
-  const sessionOf = (status: string) => ({ payment_collection: { payment_sessions: [{ id: "ps_1", status }] } })
-  const withSession = (name: string, status = "pending") =>
-    ({ ...fixtures[name], ...sessionOf(status) }) as unknown as HttpTypes.StoreCart
+  const sessionOf = (status: string, provider_id?: string) => ({ payment_collection: { payment_sessions: [{ id: "ps_1", status, provider_id }] } })
+  const withSession = (name: string, status = "pending", provider_id?: string) =>
+    ({ ...fixtures[name], ...sessionOf(status, provider_id) }) as unknown as HttpTypes.StoreCart
   const reviewFixtures: Record<string, HttpTypes.StoreCart> = {
     ...fixtures,
     "มีที่อยู่ + Standard + session pending": withSession("มีที่อยู่ + Standard"),
     "มีที่อยู่ + Standard + session authorized": withSession("มีที่อยู่ + Standard", "authorized"),
     "มีที่อยู่ + Standard + session canceled": withSession("มีที่อยู่ + Standard", "canceled"),
     // PAY-28 (ADR-036): guard แก้ cart บันทึก status ของ PI ที่ QR แสดงอยู่ (requires_action) → `requires_more` เมื่อยอดไม่เปลี่ยน
-    "มีที่อยู่ + Standard + session requires_more": withSession("มีที่อยู่ + Standard", "requires_more"),
+    "มีที่อยู่ + Standard + session requires_more": withSession("มีที่อยู่ + Standard", "requires_more", "pp_stripe-promptpay_stripe"),
     "digital-only มีที่อยู่ + session pending": withSession("digital-only มีที่อยู่"),
     "ไม่มีที่อยู่ + session pending": withSession("ไม่มีที่อยู่"),
   }
@@ -353,10 +354,24 @@ describe("checkoutRedirectStep(step, cart, options) — step ที่ใช้�
 // PAY-27 (spec 06 กฎข้อ 29i, spec 01 กฎข้อ 127 แก้ 2026-11-29, AC-39 27a): การตัดสิน review→payment ฝั่ง client ใน `Review`
 describe("reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client", () => {
   const sessions = (...statuses: string[]) =>
-    ({ payment_collection: { payment_sessions: statuses.map((status, i) => ({ id: `ps_${i}`, status })) } }) as unknown as HttpTypes.StoreCart
+    ({
+      payment_collection: {
+        payment_sessions: statuses.map((status, i) => ({ id: `ps_${i}`, status, provider_id: "pp_stripe-promptpay_stripe" })),
+      },
+    }) as unknown as HttpTypes.StoreCart
 
   it.each(["pending", "requires_more", "authorized"])("session %s = ใช้ได้ → ไม่ไป payment", (status) => {
     expect(reviewNeedsPaymentStep(sessions(status), false)).toBe(false)
+  })
+
+  // review #656 nit 1: `requires_more` ใช้ได้เฉพาะพร้อมเพย์ (กฎข้อ 30f) — PaymentWrapper ไม่ให้ Elements กับ session บัตรสถานะนี้
+  // (PI ค้าง 3DS) → ไม่นับว่าขั้น payment เสร็จ ให้ลูกค้าเลือกบัตรใหม่ (ไม่งั้นขั้น review render ปุ่มบัตรนอก <Elements>)
+  it("session บัตร requires_more → ขั้น payment ไม่เสร็จ → ไป payment", () => {
+    const card = {
+      payment_collection: { payment_sessions: [{ id: "ps_c", status: "requires_more", provider_id: "pp_stripe_stripe" }] },
+    } as unknown as HttpTypes.StoreCart
+    expect(paymentStepDone(card)).toBe(false)
+    expect(reviewNeedsPaymentStep(card, true)).toBe(true)
   })
 
   it.each(["canceled", "error"])("session %s อย่างเดียว → ไป payment", (status) => {

@@ -21,17 +21,7 @@ vi.mock("@lib/data/cart", () => ({
   initiatePaymentSession: (...a: unknown[]) => initiatePaymentSession(...a),
   placeOrder: vi.fn(),
 }))
-vi.mock("@modules/checkout/components/payment-container", () => ({ default: () => null, StripePaymentContainer: () => null }))
-vi.mock("@/components/ui/radio-group", async () => {
-  const { createElement: h } = await import("react")
-  return {
-    RadioGroup: ({ children, value, onValueChange }: { children: unknown; value: string; onValueChange: (v: string) => void }) =>
-      h("div", { "data-testid": "radio-group", "data-value": value }, [
-        h("div", { key: "c" }, children as never),
-        h("button", { key: "m", "data-testid": "pick-manual", onClick: () => onValueChange(MANUAL) }),
-      ]),
-  }
-})
+// review #656 nit 2 (บทเรียน PAY-16 #541): RadioGroup + PaymentContainer ของจริง — ตรวจ `aria-checked` ของ Radix ไม่ mock ทั้งก้อน
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -47,6 +37,7 @@ const manualSession = { id: "ps_1", provider_id: MANUAL, status: "pending", data
 let container: HTMLDivElement
 let root: Root
 const byTestId = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+const checked = (providerId: string) => byTestId(`payment-option-${providerId}`)?.getAttribute("aria-checked")
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -71,7 +62,8 @@ describe("PAY-27a: ขั้น payment หลัง session หายระห�
     }
     initiatePaymentSession.mockResolvedValue({ ok: true })
     await render([])
-    await act(async () => byTestId("pick-manual")!.click())
+    await act(async () => byTestId(`payment-option-${MANUAL}`)!.click())
+    expect(checked(MANUAL)).toBe("true")
     await act(async () => byTestId("submit-payment-button")!.click())
     // cart ใน props ได้ session manual → ไปขั้น review (CORE-19f)
     await render([manualSession])
@@ -106,6 +98,27 @@ describe("PAY-27a: ขั้น payment หลัง session หายระห�
     expect(byTestId("edit-payment-button")).not.toBeNull()
     search.value = "step=payment"
     await render()
-    expect(byTestId("radio-group")?.getAttribute("data-value")).toBe(PROMPTPAY)
+    expect(checked(PROMPTPAY)).toBe("true")
+    expect(checked(MANUAL)).toBe("false")
+  })
+
+  // review #656 nit 1: `requires_more` ใช้ได้เฉพาะพร้อมเพย์ (กฎข้อ 30f) — session บัตรสถานะนี้ (PI ค้าง 3DS) ไม่มี Elements
+  // ถ้าเลือกบัตรไว้ให้ ช่องบัตรเป็น skeleton ค้างและกด Continue ไม่ได้ → ไม่เลือกไว้ ลูกค้าเลือกบัตรใหม่ได้ทันที (แบบ develop)
+  it("session บัตร requires_more → ขั้น payment ไม่เลือกบัตรไว้ ไม่มี skeleton ค้าง", async () => {
+    const CARD = "pp_stripe_stripe"
+    const { default: Payment } = await import("@modules/checkout/components/payment")
+    const session = { id: "ps_c", provider_id: CARD, status: "requires_more", data: { client_secret: "pi_2_secret_y" } }
+    await act(async () => {
+      root.render(
+        createElement(Payment, {
+          cart: cartWith([session]),
+          availablePaymentMethods: [{ id: MANUAL }, { id: CARD }],
+          deliveryDone: true,
+        })
+      )
+    })
+
+    expect(checked(CARD)).toBe("false")
+    expect(byTestId("skeleton-card-details")).toBeNull()
   })
 })

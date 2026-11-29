@@ -394,10 +394,17 @@ describe("promptPayAmountChangedAction", () => {
     refunded: false,
     total: 590,
     renewCount: 0,
+    notReady: false,
   }
 
   it("(b) session หายขณะ QR แสดงอยู่ → renew", () => {
     expect(promptPayAmountChangedAction(base)).toBe("renew")
+  })
+
+  // review #657 nit 1: ปุ่มยังไม่พร้อม (เช่น blocked ของ FS-21) → ไม่ renew อัตโนมัติ ให้ render ตัดสิน (ซ่อน QR ของ PI ที่ถูก cancel)
+  it("session หายขณะ QR แสดงอยู่แต่ยังไม่พร้อม (notReady) → notice", () => {
+    expect(promptPayAmountChangedAction({ ...base, notReady: true })).toBe("notice")
+    expect(promptPayAmountChangedAction({ ...base, notReady: true, sessionGone: false })).toBe("none")
   })
 
   it("(b) session ยังอยู่ (ยอดเท่าเดิม Medusa ไม่ลบ) → none", () => {
