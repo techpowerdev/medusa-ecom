@@ -72,6 +72,8 @@ export type PromptPayAmountChange = {
   refunded: boolean
   total: number
   renewCount: number
+  /** ปุ่มชำระยังไม่พร้อม (ที่อยู่/จัดส่งไม่ครบ หรือ blocked ของ FS-21) — ไม่ renew/เปิด QR อัตโนมัติ (review #657) */
+  notReady: boolean
 }
 
 /**
@@ -80,7 +82,7 @@ export type PromptPayAmountChange = {
  */
 export function promptPayAmountChangedAction(s: PromptPayAmountChange): "none" | "renew" | "notice" {
   if (!s.sessionGone || s.awaitingOrder || s.finishing || s.delayed || s.refunded) return "none"
-  if (!s.qrShown || s.total <= 0 || s.renewCount >= PROMPTPAY_AUTO_RENEW_MAX) return "notice"
+  if (s.notReady || !s.qrShown || s.total <= 0 || s.renewCount >= PROMPTPAY_AUTO_RENEW_MAX) return "notice"
   return "renew"
 }
 
