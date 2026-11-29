@@ -138,6 +138,18 @@ endpoint สมัคร event ตามรายการด้านล่า�
 รายการนี้ต้องเท่ากับ `events=` ของขั้น `stripe listen` ใน `.github/workflows/ci.yml` (ตรวจใน job `lint-typecheck` ด้วย
 `tools/ci/check-stripe-events.sh`, OPS-10) — bump `@medusajs/*` ให้ตรวจ `getWebhookActionAndData` ใหม่แล้วแก้ทั้งสองที่
 
+## Storefront build args
+`NEXT_PUBLIC_*` ถูกฝังลง bundle ตอน `next build` (ภายใน `docker build`) → ส่งเป็น `--build-arg` (compose: `build.args` ของ service `storefront` อ่านจาก env ของ shell)
+และ**เปลี่ยนค่าต้อง build image storefront ใหม่** (ตั้ง env ตอนรัน container ไม่มีผล) — ไม่มีตัวใดเป็น secret
+
+| build arg | ค่า prod | ผลถ้าไม่ตั้ง/ผิด |
+|---|---|---|
+| `NEXT_PUBLIC_BASE_URL` | โดเมนจริงของหน้าร้านแบบ `https://` (เช่น `https://shop.example.com` ไม่มี `/` ท้าย) | ลิงก์แนะนำในหน้า Profile ของ affiliate (`/th/affiliate/profile`), `metadataBase`, canonical, JSON-LD, `robots.txt`, `sitemap.xml` ใช้ค่านี้ — **ไม่ตั้งหรือไม่ขึ้นต้นด้วย `http://`/`https://` → `docker build` ล้ม** (AF-28; compose ไม่มีค่าเริ่มต้นแล้ว) |
+| `NEXT_PUBLIC_MEDUSA_BACKEND_URL` | URL ของ API ที่ทั้ง container และ browser เข้าถึงได้ (โดเมนจริงของ API แบบ `https://`) | ค่าเริ่มต้น `http://localhost:9000` → SSR/browser เรียก API ไม่ถึง หน้าร้านโหลด region ไม่ได้ |
+| `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` | publishable key จาก admin (Settings → Publishable API Keys) | ว่าง → `check-env-variables.js` ทำให้ build ล้ม; key ผิด → store API ตอบ 400 |
+| `NEXT_PUBLIC_DEFAULT_REGION` | `th` | ค่าเริ่มต้น `dk` (ร้านไม่มี region นี้) → middleware และ URL หลักของ SEO ใช้ country แรกที่ API คืนแทน — ร้านเพิ่ม region เมื่อไรอาจเปลี่ยน country เริ่มต้นเอง |
+| `NEXT_PUBLIC_STRIPE_KEY` | publishable key **live** (`pk_live_…`) ของบัญชีเดียวกับ `STRIPE_API_KEY` | ว่าง → หน้าชำระเงินแสดง error แทนฟอร์มบัตร/พร้อมเพย์; คนละบัญชี/mode กับ backend → จ่ายเงินไม่ผ่าน |
+
 ## Go-live checklist
 ทำครบทุกข้อก่อนเปิดร้านจริง และรันข้อ 4 ซ้ำหลังแก้ตั้งค่า payment ใน admin ทุกครั้ง (D1 ไม่กัน admin เปิด manual payment เองภายหลัง)
 1. env ของ server และ worker ครบตามหัวข้อ "Prod guards" และ `docs/spec/07-scaling-ops.md` ข้อ 9 (`TZ=UTC`, `EVOUCHER_ENCRYPTION_KEY`, `EVOUCHER_ADMIN_EMAIL`, `OPS_ALERT_EMAIL` ฯลฯ — `docker-compose.prod.yml` ส่งให้ทั้ง migrate/server/worker)
@@ -197,6 +209,8 @@ endpoint สมัคร event ตามรายการด้านล่า�
     refund ของพร้อมเพย์เป็น `requires_action`: Stripe ส่งอีเมลขอเลขบัญชีรับเงินคืนถึงลูกค้า ซึ่งบัญชีที่ยังไม่เสร็จส่งได้เฉพาะอีเมลของบัญชีเอง
     (หลักฐาน 2026-11-24 บนบัญชี test ของ CI: อีเมลลูกค้าอื่นได้ error `Cannot send email…` → Medusa กลืน error ไม่มี refund — spec 06 Q-P14/Q-P15, ADR-029)
     ตรวจหลังอนุมัติ: refund พร้อมเพย์ 1 รายการไปยังอีเมลที่ไม่ใช่อีเมลบัญชี → refund เป็น `requires_action` (ไม่ error) และ job `refund-failure-scan` ไม่แจ้ง `REFUND_FAILED`
+17. build image storefront ด้วย `NEXT_PUBLIC_BASE_URL` = โดเมนจริงของหน้าร้าน (หัวข้อ "Storefront build args", AF-28) แล้วเปิด `/th/affiliate/profile`
+    ด้วยบัญชี affiliate ทดสอบ → ลิงก์แนะนำเริ่มต้นต้องขึ้นต้นด้วยโดเมนนั้นตามด้วย `/th/r/<code>` และเปิดลิงก์ที่คัดลอกได้
 
 ## หลัง go-live
 - widget `order-refund-blocked` (PAY-10) ขึ้นบนสุดของหน้า order ผ่าน system default layout ของ zone `order.details` (migration script
