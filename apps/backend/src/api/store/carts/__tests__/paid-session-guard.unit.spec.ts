@@ -31,7 +31,10 @@ function setup(
       ? { data: [{ id: "cart_1", customer_id: opts.customerId ?? "cus_1", payment_collection: collection }] }
       : { data: collection ? [collection] : [] }
   )
-  const payment = { authorizePaymentSession: jest.fn(opts.authorize ?? (async () => ({ id: "pay_1" }))) }
+  const payment = {
+    authorizePaymentSession: jest.fn(opts.authorize ?? (async () => ({ id: "pay_1" }))),
+    retrievePaymentSession: jest.fn(async (id: string) => ({ id, data: { id: "pi_1", status: "requires_action" } })),
+  }
   const locking = { execute: jest.fn(async (_key: string, job: () => Promise<unknown>) => job()) }
   const services: Record<string, unknown> = {
     [ContainerRegistrationKeys.QUERY]: { graph },

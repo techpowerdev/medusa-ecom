@@ -36,9 +36,15 @@ async function assertNotPaid(payment: IPaymentModuleService, session: ExistingSe
     await payment.authorizePaymentSession(session.id, {})
   } catch (error) {
     if ((error as MedusaError)?.type === MedusaError.Types.NOT_ALLOWED) {
-      return // PI ยังไม่ชำระ / ถูกยกเลิก → สร้าง session ใหม่ตามปกติ
+      // payment module 2.22.1 บันทึก `data` (PI ที่ provider อ่านมา) ก่อน throw — PI `processing` ของ method ที่ไม่ได้ตั้งเป็น async
+      // (ไม่มี `asyncPaymentMethodTypes`) ได้ `pending` แทน `pending_authorization` → อ่านสถานะที่บันทึกแล้วถือว่ากำลังชำระ (ADR-015 A)
+      const { data } = await payment.retrievePaymentSession(session.id, { select: ["data"] })
+      if (data?.status !== "processing") {
+        return // PI ยังไม่ชำระ / ถูกยกเลิก → ให้ route ของ Medusa ทำต่อตามปกติ
+      }
+    } else {
+      throw error // fail closed: ไม่รู้สถานะ PI → ไม่ลบ session
     }
-    throw error // fail closed: ไม่รู้สถานะ PI → ไม่ลบ session
   }
   throw alreadyCompleted()
 }

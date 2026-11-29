@@ -175,17 +175,20 @@ medusaIntegrationTestRunner({
       expect(PaymentIntents.cancel).not.toHaveBeenCalled()
     })
 
-    // spec ระบุ 409 แต่ medusa-config ไม่ตั้ง `asyncPaymentMethodTypes` → provider คืน `pending` (ไม่ใช่ `pending_authorization`)
-    // → guard ผ่าน (ADR-015 ข้อ "processing ของ method ที่ไม่ได้ตั้งเป็น async") และ Stripe ไม่ยอม cancel PI ที่ processing → session ยังอยู่
-    it("(a) PI processing → Stripe refuses the cancel and the session stays (ADR-015 known case)", async () => {
+    // medusa-config ไม่ตั้ง `asyncPaymentMethodTypes` → provider คืน `pending` แล้ว module throw NOT_ALLOWED แต่บันทึก `data` (PI) ก่อน
+    // → guard อ่าน `data.status` = processing แล้วตอบ 409 (ADR-015 A) ก่อน Medusa อัปเดต amount ของ collection / ลบ session
+    it("(a) PI processing → 409 and neither the session nor the collection amount changes", async () => {
       const c = await cart()
+      const amountOf = async () =>
+        (await query().graph({ entity: "payment_collection", fields: ["amount"], filters: { id: c.collectionId } })).data[0].amount
+      const before = await amountOf()
       piStatus = "processing"
-      jest.spyOn(PaymentIntents, "cancel").mockImplementation(async () => {
-        throw new Error("You cannot cancel this PaymentIntent because it has a status of processing.")
-      })
 
-      await settle(addItem(c))
+      expectConflict(await settle(addItem(c)))
       expect(await sessionIds(c.collectionId)).toEqual([c.session.id])
+      expect(await amountOf()).toEqual(before)
+      expect(PaymentIntents.cancel).not.toHaveBeenCalled()
+      expect(retrieve).toHaveBeenCalledTimes(1)
     })
 
     it("(a) session already authorized → 409 without asking the provider", async () => {
