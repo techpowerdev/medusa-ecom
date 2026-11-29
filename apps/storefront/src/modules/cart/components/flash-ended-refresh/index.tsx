@@ -10,6 +10,22 @@ import { useEffect, useRef, useState } from "react"
 
 export const FLASH_ENDED_NOTICE = "แฟลชเซลสิ้นสุดแล้ว ราคาในตะกร้าปรับเป็นราคาปกติ"
 
+// review #658: sessionStorage throw ได้ (browser ปิด storage) → ถือว่ายังไม่เคยลอง/จำไม่ได้ — `started` ref จำกัดเหลือครั้งเดียวต่อ mount
+const tried = (key: string) => {
+  try {
+    return !!window.sessionStorage.getItem(key)
+  } catch {
+    return false
+  }
+}
+const remember = (key: string) => {
+  try {
+    window.sessionStorage.setItem(key, "1")
+  } catch {
+    // จำไม่ได้ — ลองใหม่เมื่อ mount ครั้งถัดไป
+  }
+}
+
 /**
  * FS-28 (spec 03 กฎข้อ 33b — Q-R51-5 = ก): ตอนโหลดหน้า cart/checkout ที่มี flash "อาจค้าง" → ให้ Medusa คำนวณ promotion ใหม่ด้วย action เดิม
  * `applyPromotions(<โค้ดของลูกค้า>)` ครั้งเดียวต่อ (cart id + ชุด promotion id) จำใน sessionStorage แล้ว `router.refresh()`;
@@ -33,11 +49,11 @@ const FlashEndedRefresh = ({
   const staleCodes = (stale ?? []).map((p) => p.code)
 
   useEffect(() => {
-    if (!key || started.current === key || window.sessionStorage.getItem(key)) return
+    if (!key || started.current === key || tried(key)) return
     started.current = key
     settleAction(applyPromotions(codes)).then((result) => {
       const outcome = flashRefreshOutcome(result, staleCodes)
-      if (outcome.remember) window.sessionStorage.setItem(key, "1")
+      if (outcome.remember) remember(key)
       if (outcome.notice) setEnded(true)
       router.refresh()
     })

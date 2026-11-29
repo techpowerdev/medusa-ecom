@@ -2,10 +2,15 @@
 
 import { isManual, isStripeLike } from "@lib/constants"
 import { applyPromotions, placeOrder } from "@lib/data/cart"
-import { settleAction } from "@lib/util/action-result"
+import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { syncAffiliateBefore } from "@lib/util/checkout-affiliate"
 import { unauthorizedLoginPath } from "@lib/util/login-notice"
-import { PROMOTION_ENDED, PROMOTION_ENDED_MESSAGE, REVIEW_REFUNDED_NOTICE } from "@lib/util/checkout-error"
+import {
+  PROMOTION_ENDED,
+  PROMOTION_ENDED_MESSAGE,
+  PROMOTION_ENDED_RECALC_FAILED_MESSAGE,
+  REVIEW_REFUNDED_NOTICE,
+} from "@lib/util/checkout-error"
 import { isCustomerCode } from "@lib/util/price-breakdown"
 import {
   PROMPTPAY_FALLBACK_MAX_REQUESTS,
@@ -135,14 +140,18 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   const router = useRouter()
   // FS-28 (spec 03 กฎข้อ 33a): manual complete ได้ PROMOTION_ENDED → ข้อความอยู่ที่นี่ (รอดการเปลี่ยนแขนงเป็น notice ของ spec 06 กฎข้อ 29e
   // เมื่อ Medusa ลบ session เพราะยอดเปลี่ยน) แล้วให้ Medusa คำนวณ cart ใหม่ด้วยโค้ดของลูกค้า 1 ครั้งต่อ mount
-  const [promotionEnded, setPromotionEnded] = useState(false)
+  // review #658: ข้อความตามผลจริงของการคำนวณใหม่ — ล้ม → ข้อความปรับราคาไม่สำเร็จ และให้คำนวณใหม่อีกเมื่อกดยืนยันครั้งถัดไป
+  const [promotionEnded, setPromotionEnded] = useState<string | null>(null)
   const recalculated = useRef(false)
   const onPromotionEnded = async () => {
-    setPromotionEnded(true)
-    if (recalculated.current) return
-    recalculated.current = true
+    if (recalculated.current) return setPromotionEnded(PROMOTION_ENDED_MESSAGE)
     const codes = (cart.promotions ?? []).flatMap((p) => (p.code && isCustomerCode(p.code, cart.promotions) ? [p.code] : []))
-    await settleAction(applyPromotions(codes))
+    const result = await settleAction(applyPromotions(codes))
+    if ("error" in result) {
+      return setPromotionEnded(actionErrorMessage(result.error, PROMOTION_ENDED_RECALC_FAILED_MESSAGE))
+    }
+    recalculated.current = true
+    setPromotionEnded(PROMOTION_ENDED_MESSAGE)
     router.refresh()
   }
 
@@ -159,7 +168,7 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
       {/* SFUI-21d (spec 09 กฎ 74 a): error ของขั้น review = Alert ผ่าน ErrorMessage ระยะห่างภายนอกที่ wrapper */}
       {promotionEnded && (
         <div className="mb-4">
-          <ErrorMessage error={PROMOTION_ENDED_MESSAGE} data-testid="checkout-promotion-ended" />
+          <ErrorMessage error={promotionEnded} data-testid="checkout-promotion-ended" />
         </div>
       )}
       {paymentBranch()}
@@ -319,7 +328,7 @@ const ManualTestPaymentButton = ({
   cart: HttpTypes.StoreCart
   notReady: boolean
   /** FS-28 (spec 03 กฎข้อ 33a): ผล PROMOTION_ENDED ให้ `PaymentButton` แสดงและคำนวณ cart ใหม่ (ไม่แสดงซ้ำใน error ของปุ่มนี้) */
-  onPromotionEnded: () => void
+  onPromotionEnded: () => Promise<void>
   "data-testid"?: string
 }) => {
   const [submitting, setSubmitting] = useState(false)
@@ -330,9 +339,10 @@ const ManualTestPaymentButton = ({
   const placeManual = (retry: boolean) => placeOrder(cart.id, retry ? undefined : (cart.metadata ?? null), countryCode as string)
   // FS-28 (กฎข้อ 33a): PROMOTION_ENDED → ให้ PaymentButton แสดงข้อความและคำนวณ cart ใหม่ — ปุ่มนี้ไม่มีผลให้แสดง
   const placeWatched = (retry: boolean) =>
-    placeManual(retry).then((outcome) => {
+    placeManual(retry).then(async (outcome) => {
       if (outcome?.kind !== "refunded" || outcome.code !== PROMOTION_ENDED) return outcome
-      onPromotionEnded()
+      // review #658: รอคำนวณ cart ใหม่ก่อนปลดปุ่ม (submitting) — กันกดซ้ำระหว่าง applyPromotions
+      await onPromotionEnded()
       return undefined
     })
   // manual payment ไม่มีการตัดเงิน → refunded แสดงข้อความของ code / สต็อกไม่พอ (CORE-76 กฎข้อ 134a)

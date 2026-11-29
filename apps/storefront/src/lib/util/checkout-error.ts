@@ -4,6 +4,9 @@ import { PAYMENT_ALREADY_COMPLETED } from "./payment-session"
 export const PROMOTION_ENDED = "PROMOTION_ENDED"
 export const PROMOTION_ENDED_MESSAGE =
   "โปรโมชันหรือแฟลชเซลสิ้นสุดแล้ว ระบบปรับราคาเป็นราคาปัจจุบัน กรุณาตรวจสอบยอดแล้วชำระเงินอีกครั้ง"
+// review #658: คำนวณ cart ใหม่ (applyPromotions) ล้ม → ไม่อ้างว่าปรับราคาแล้ว; กดยืนยันอีกครั้ง = complete ได้ PROMOTION_ENDED แล้วคำนวณใหม่อีกครั้ง
+export const PROMOTION_ENDED_RECALC_FAILED_MESSAGE =
+  "โปรโมชันหรือแฟลชเซลสิ้นสุดแล้ว แต่ระบบปรับราคาไม่สำเร็จ กรุณากดยืนยันคำสั่งซื้ออีกครั้ง"
 
 // FS-15 (spec 03 กฎข้อ 20c, AC-22): 409 ของ `POST /store/carts/:id/complete` → ข้อความไทยเฉพาะของแต่ละ code ในขั้น review
 // CORE-82 (spec 01 กฎข้อ 140, ADR-028): ตัดสินจาก `code` ของ `MedusaApiError` (`medusaFetch`) เท่านั้น — ไม่เทียบข้อความของ backend

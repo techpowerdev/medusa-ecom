@@ -3,7 +3,12 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { PROMOTION_ENDED, PROMOTION_ENDED_MESSAGE, checkoutConflictMessage } from "@lib/util/checkout-error"
+import {
+  PROMOTION_ENDED,
+  PROMOTION_ENDED_MESSAGE,
+  PROMOTION_ENDED_RECALC_FAILED_MESSAGE,
+  checkoutConflictMessage,
+} from "@lib/util/checkout-error"
 import { flashEndedAfterRefresh, flashMaybeEnded, flashRefreshOutcome, type ActiveFlashSales } from "@lib/util/flash-sale"
 import { checkoutNotice, placeOrderOutcome } from "@lib/util/place-order-outcome"
 import { promptPayFinishAction } from "@lib/util/promptpay-finish"
@@ -183,5 +188,95 @@ describe("FS-28 (กฎข้อ 33a): แขนง manual ของขั้น
     expect(byTestId("checkout-promotion-ended")?.textContent).toBe(PROMOTION_ENDED_MESSAGE)
     expect(byTestId("review-payment-reset-notice")).not.toBeNull()
     expect(applyPromotions).toHaveBeenCalledTimes(1)
+  })
+
+  const renderManual = async () => {
+    const { default: PaymentButton } = await import("@modules/checkout/components/payment-button")
+    await act(async () => {
+      root.render(
+        createElement(PaymentButton, {
+          cart: cart([manual]) as never,
+          deliveryDone: true,
+          lastProviderId: "pp_system_default",
+          "data-testid": "submit-order-button",
+        })
+      )
+    })
+  }
+
+  // review #658 nit 1: กันกดซ้ำ — ปุ่มยืนยัน disabled จน applyPromotions (คำนวณ cart ใหม่) เสร็จ
+  it("ระหว่างคำนวณ cart ใหม่หลัง PROMOTION_ENDED → ปุ่มยืนยัน disabled กดซ้ำไม่ complete ซ้ำ", async () => {
+    placeOrder.mockResolvedValue({ kind: "refunded", code: PROMOTION_ENDED })
+    let finish: (v: unknown) => void = () => {}
+    applyPromotions.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    await renderManual()
+    await act(async () => byTestId("submit-order-button")!.click())
+
+    expect((byTestId("submit-order-button") as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => byTestId("submit-order-button")!.click())
+    expect(placeOrder).toHaveBeenCalledTimes(1)
+
+    await act(async () => finish({ ok: true, codes: ["SAVE50"] }))
+    expect((byTestId("submit-order-button") as HTMLButtonElement).disabled).toBe(false)
+    expect(byTestId("checkout-promotion-ended")?.textContent).toBe(PROMOTION_ENDED_MESSAGE)
+  })
+
+  // review #658 nit 1: คำนวณใหม่ล้ม → ไม่อ้างว่า "ปรับราคาแล้ว" และกดยืนยันอีกครั้งได้ (คำนวณใหม่อีกครั้ง)
+  it("applyPromotions ล้ม → ข้อความว่าปรับราคาไม่สำเร็จ (ไม่ใช่ข้อความปรับแล้ว) และกดยืนยันอีกครั้งแล้วคำนวณใหม่อีกครั้ง", async () => {
+    placeOrder.mockResolvedValue({ kind: "refunded", code: PROMOTION_ENDED })
+    applyPromotions.mockResolvedValueOnce({ error: "failed" })
+    await renderManual()
+    await act(async () => byTestId("submit-order-button")!.click())
+
+    const notice = byTestId("checkout-promotion-ended")?.textContent
+    expect(notice).toBe(PROMOTION_ENDED_RECALC_FAILED_MESSAGE)
+    expect(notice).toMatch(THAI)
+    expect(notice).not.toBe(PROMOTION_ENDED_MESSAGE)
+    expect(router.refresh).not.toHaveBeenCalled()
+
+    applyPromotions.mockResolvedValueOnce({ ok: true, codes: ["SAVE50"] })
+    await act(async () => byTestId("submit-order-button")!.click())
+    expect(applyPromotions).toHaveBeenCalledTimes(2)
+    expect(byTestId("checkout-promotion-ended")?.textContent).toBe(PROMOTION_ENDED_MESSAGE)
+    expect(router.refresh).toHaveBeenCalled()
+  })
+})
+
+// review #658 nit 2: sessionStorage อาจ throw (browser ปิด storage) → ไม่พังหน้า cart ยังคำนวณใหม่ได้ครั้งเดียวต่อ mount
+describe("FS-28 (กฎข้อ 33b): FlashEndedRefresh เมื่อ sessionStorage ใช้ไม่ได้", () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    container = document.createElement("div")
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+    vi.restoreAllMocks()
+  })
+
+  it("getItem/setItem throw → ไม่ throw, applyPromotions 1 ครั้งต่อ mount, ยังแสดง notice เมื่อ flash หาย", async () => {
+    const denied = () => {
+      throw new DOMException("denied", "SecurityError")
+    }
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied)
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied)
+    applyPromotions.mockResolvedValue({ ok: true, codes: [] })
+    const { default: FlashEndedRefresh } = await import("@modules/cart/components/flash-ended-refresh")
+    const props = {
+      cartId: "cart_1",
+      stale: [{ id: "promo_flash", code: "FS28-FLASH-1" }],
+      promotions: [{ id: "promo_flash", code: "FS28-FLASH-1", is_automatic: true }] as never,
+    }
+    await act(async () => root.render(createElement(FlashEndedRefresh, props)))
+    await act(async () => root.render(createElement(FlashEndedRefresh, { ...props })))
+
+    expect(applyPromotions).toHaveBeenCalledTimes(1)
+    expect(router.refresh).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-testid="cart-flash-ended-notice"]')).not.toBeNull()
   })
 })
