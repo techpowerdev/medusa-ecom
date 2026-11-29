@@ -7,6 +7,8 @@ import {
   checkoutStep,
   deliveryStepDone,
   isDigitalOnlyCart,
+  paymentStepDone,
+  reviewNeedsPaymentStep,
 } from "@lib/util/digital-checkout"
 
 // EV-7c (spec 02 กฎข้อ 24, AC-3 ส่วน storefront, AC-37): checkout ของ cart ที่ทุก line requires_shipping=false
@@ -240,8 +242,8 @@ describe("checkoutRedirectStep(step, cart, options) — step ที่ใช้�
     const first = checkoutStep(cart, options)
     const expected = first === "payment" ? null : first
     expect(checkoutRedirectStep("payment", cart, options)).toBe(expected)
-    // CORE-69 (กฎข้อ 127): fixture เหล่านี้ไม่มี payment session → review ที่ผ่านขั้น delivery แล้วไป payment
-    expect(checkoutRedirectStep("review", cart, options)).toBe(expected ?? "payment")
+    // PAY-27 (spec 06 กฎข้อ 29i): review→payment ของกฎข้อ 127 ตัดสินฝั่ง client (`reviewNeedsPaymentStep`) — server คืนผลของกฎข้อ 99 เท่านั้น
+    expect(checkoutRedirectStep("review", cart, options)).toBe(expected)
   })
 
   it("payment/review + มีที่อยู่ + method ค้าง → delivery (AC-129)", () => {
@@ -250,16 +252,16 @@ describe("checkoutRedirectStep(step, cart, options) — step ที่ใช้�
   })
 
   // CORE-69 (spec 01 กฎข้อ 127, AC-168): review ต้องมี payment session ที่ใช้ได้ ไม่งั้นไป payment (ขั้นแรกที่ยังไม่เสร็จ)
-  const sessionOf = (status: string) => ({ payment_collection: { payment_sessions: [{ id: "ps_1", status }] } })
-  const withSession = (name: string, status = "pending") =>
-    ({ ...fixtures[name], ...sessionOf(status) }) as unknown as HttpTypes.StoreCart
+  const sessionOf = (status: string, provider_id?: string) => ({ payment_collection: { payment_sessions: [{ id: "ps_1", status, provider_id }] } })
+  const withSession = (name: string, status = "pending", provider_id?: string) =>
+    ({ ...fixtures[name], ...sessionOf(status, provider_id) }) as unknown as HttpTypes.StoreCart
   const reviewFixtures: Record<string, HttpTypes.StoreCart> = {
     ...fixtures,
     "มีที่อยู่ + Standard + session pending": withSession("มีที่อยู่ + Standard"),
     "มีที่อยู่ + Standard + session authorized": withSession("มีที่อยู่ + Standard", "authorized"),
     "มีที่อยู่ + Standard + session canceled": withSession("มีที่อยู่ + Standard", "canceled"),
     // PAY-28 (ADR-036): guard แก้ cart บันทึก status ของ PI ที่ QR แสดงอยู่ (requires_action) → `requires_more` เมื่อยอดไม่เปลี่ยน
-    "มีที่อยู่ + Standard + session requires_more": withSession("มีที่อยู่ + Standard", "requires_more"),
+    "มีที่อยู่ + Standard + session requires_more": withSession("มีที่อยู่ + Standard", "requires_more", "pp_stripe-promptpay_stripe"),
     "digital-only มีที่อยู่ + session pending": withSession("digital-only มีที่อยู่"),
     "ไม่มีที่อยู่ + session pending": withSession("ไม่มีที่อยู่"),
   }
@@ -267,14 +269,17 @@ describe("checkoutRedirectStep(step, cart, options) — step ที่ใช้�
   it.each([
     ["มีที่อยู่ + Standard", filtered],
     ["digital-only มีที่อยู่", []],
-  ] as const)("review + %s แต่ไม่มี payment session → payment (กฎข้อ 127)", (name, options) => {
-    expect(checkoutRedirectStep("review", fixtures[name], [...options])).toBe("payment")
+  ] as const)("review + %s แต่ไม่มี payment session → server ไม่ redirect, client ไป payment (กฎข้อ 127, 29i)", (name, options) => {
+    expect(checkoutRedirectStep("review", fixtures[name], [...options])).toBeNull()
+    expect(reviewNeedsPaymentStep(fixtures[name], false)).toBe(true)
   })
 
-  it("review + มี payment_collection แต่ session ถูกยกเลิก (ไม่ใช่ pending/authorized) → payment", () => {
-    expect(checkoutRedirectStep("review", reviewFixtures["มีที่อยู่ + Standard + session canceled"], filtered)).toBe(
-      "payment"
-    )
+  it("review + มี payment_collection แต่ session ถูกยกเลิก (ไม่ใช่ pending/authorized) → server null, client ไป payment", () => {
+    const cart = reviewFixtures["มีที่อยู่ + Standard + session canceled"]
+    expect(checkoutRedirectStep("review", cart, filtered)).toBeNull()
+    expect(reviewNeedsPaymentStep(cart, false)).toBe(true)
+    // session ไม่ว่าง (canceled) ไม่ใช่ "session หายระหว่าง review" → ยังไป payment แม้เคยเห็น session
+    expect(reviewNeedsPaymentStep(cart, true)).toBe(true)
   })
 
   it.each([
@@ -307,9 +312,11 @@ describe("checkoutRedirectStep(step, cart, options) — step ที่ใช้�
     expect(checkoutRedirectStep("review", refundedCollection(810, 810), filtered)).toBeNull()
   })
 
-  it("review + collection คืนไม่ครบ / ยังไม่ capture + ไม่มี session → payment (กฎข้อ 127 เดิม)", () => {
-    expect(checkoutRedirectStep("review", refundedCollection(810, 0), filtered)).toBe("payment")
-    expect(checkoutRedirectStep("review", refundedCollection(0, 0), filtered)).toBe("payment")
+  it("review + collection คืนไม่ครบ / ยังไม่ capture + ไม่มี session → server null, client ไป payment (กฎข้อ 127)", () => {
+    expect(checkoutRedirectStep("review", refundedCollection(810, 0), filtered)).toBeNull()
+    expect(checkoutRedirectStep("review", refundedCollection(0, 0), filtered)).toBeNull()
+    expect(reviewNeedsPaymentStep(refundedCollection(810, 0), false)).toBe(true)
+    expect(reviewNeedsPaymentStep(refundedCollection(0, 0), false)).toBe(true)
   })
 
   it("review + collection คืนเงินครบ แต่ยังไม่มีที่อยู่ → address (ขั้นก่อนหน้ามาก่อน)", () => {
@@ -341,6 +348,53 @@ describe("checkoutRedirectStep(step, cart, options) — step ที่ใช้�
         }
       }
     }
+  })
+})
+
+// PAY-27 (spec 06 กฎข้อ 29i, spec 01 กฎข้อ 127 แก้ 2026-11-29, AC-39 27a): การตัดสิน review→payment ฝั่ง client ใน `Review`
+describe("reviewNeedsPaymentStep(cart, seenSessionInReview) — กฎข้อ 127 ฝั่ง client", () => {
+  const sessions = (...statuses: string[]) =>
+    ({
+      payment_collection: {
+        payment_sessions: statuses.map((status, i) => ({ id: `ps_${i}`, status, provider_id: "pp_stripe-promptpay_stripe" })),
+      },
+    }) as unknown as HttpTypes.StoreCart
+
+  it.each(["pending", "requires_more", "authorized"])("session %s = ใช้ได้ → ไม่ไป payment", (status) => {
+    expect(reviewNeedsPaymentStep(sessions(status), false)).toBe(false)
+  })
+
+  // review #656 nit 1: `requires_more` ใช้ได้เฉพาะพร้อมเพย์ (กฎข้อ 30f) — PaymentWrapper ไม่ให้ Elements กับ session บัตรสถานะนี้
+  // (PI ค้าง 3DS) → ไม่นับว่าขั้น payment เสร็จ ให้ลูกค้าเลือกบัตรใหม่ (ไม่งั้นขั้น review render ปุ่มบัตรนอก <Elements>)
+  it("session บัตร requires_more → ขั้น payment ไม่เสร็จ → ไป payment", () => {
+    const card = {
+      payment_collection: { payment_sessions: [{ id: "ps_c", status: "requires_more", provider_id: "pp_stripe_stripe" }] },
+    } as unknown as HttpTypes.StoreCart
+    expect(paymentStepDone(card)).toBe(false)
+    expect(reviewNeedsPaymentStep(card, true)).toBe(true)
+  })
+
+  it.each(["canceled", "error"])("session %s อย่างเดียว → ไป payment", (status) => {
+    expect(reviewNeedsPaymentStep(sessions(status), false)).toBe(true)
+  })
+
+  it("ไม่มี collection / session ว่าง และไม่เคยเห็น session → ไป payment (AC-168)", () => {
+    expect(reviewNeedsPaymentStep({} as HttpTypes.StoreCart, false)).toBe(true)
+    expect(reviewNeedsPaymentStep(sessions(), false)).toBe(true)
+  })
+
+  it("session ว่างหลังเคยเห็น session ระหว่าง review เปิด → คง review (ข้อยกเว้นที่ 2 — notice ของกฎข้อ 29e)", () => {
+    expect(reviewNeedsPaymentStep(sessions(), true)).toBe(false)
+    expect(reviewNeedsPaymentStep({} as HttpTypes.StoreCart, true)).toBe(false)
+  })
+
+  it("gift card จนยอด 0 → ไม่ไป payment", () => {
+    expect(reviewNeedsPaymentStep({ gift_cards: [{ id: "gc_1" }], total: 0 } as unknown as HttpTypes.StoreCart, false)).toBe(false)
+  })
+
+  it("คืนเงินครบ + ไม่มี session (PAY-19 กฎข้อ 21e) → ไม่ไป payment", () => {
+    const refunded = { payment_collection: { captured_amount: 810, refunded_amount: 810, payment_sessions: [] } }
+    expect(reviewNeedsPaymentStep(refunded as unknown as HttpTypes.StoreCart, false)).toBe(false)
   })
 })
 
@@ -387,15 +441,11 @@ describe("checkoutRedirectWithLatest(step, cart, optionsFor, loadLatest) — ต
     expect(result).toEqual({ redirectStep: "address", cart: stale, options: [standard] })
   })
 
-  it("CORE-69: review + cart ใน cache ยังไม่มี session แต่ cart ล่าสุดมีแล้ว → ไม่ redirect และใช้ cart ล่าสุด", async () => {
-    const paid = {
-      ...ready,
-      payment_collection: { payment_sessions: [{ id: "ps_1", status: "pending" }] },
-    } as unknown as HttpTypes.StoreCart
-    const loadLatest = vi.fn().mockResolvedValue(paid)
+  it("PAY-27 (กฎข้อ 29i): review + cart ไม่มี session แต่ขั้นก่อนหน้าเสร็จ → server ไม่ redirect และไม่อ่าน cart เพิ่ม", async () => {
+    const loadLatest = vi.fn()
     const result = await checkoutRedirectWithLatest("review", ready, optionsFor, loadLatest)
-    expect(result).toEqual({ redirectStep: null, cart: paid, options: [standard] })
-    expect(loadLatest).toHaveBeenCalledTimes(1)
+    expect(result).toEqual({ redirectStep: null, cart: ready, options: [standard] })
+    expect(loadLatest).not.toHaveBeenCalled()
   })
 })
 

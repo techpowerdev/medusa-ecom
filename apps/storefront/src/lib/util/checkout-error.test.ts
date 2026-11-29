@@ -11,10 +11,11 @@ const apiError = (message: string, code: string | null = null, status = 409) =>
 const THAI = /[฀-๿]/
 
 describe("checkoutConflictMessage", () => {
-  it("map ครบ 3 code: FLASH_SOLD_OUT, FLASH_LIMIT_EXCEEDED, PROMOTION_NOT_COMBINABLE", () => {
+  it("map ครบ 4 code: FLASH_SOLD_OUT, FLASH_LIMIT_EXCEEDED, PROMOTION_NOT_COMBINABLE, PROMOTION_ENDED (FS-28)", () => {
     expect(CHECKOUT_CONFLICTS.map((c) => c.code).sort()).toEqual([
       "FLASH_LIMIT_EXCEEDED",
       "FLASH_SOLD_OUT",
+      "PROMOTION_ENDED",
       "PROMOTION_NOT_COMBINABLE",
     ])
   })
