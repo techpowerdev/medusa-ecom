@@ -65,8 +65,9 @@ describe("OPS-14 ci.yml", () => {
     matrixRuns(jobs[id]).some((r) => /test:integration:http --shard=/.test(r))
   )
 
-  it("storefront-e2e ไม่รอ job ของ backend tests (รันขนาน)", () => {
-    const needs = needsOf(jobs["storefront-e2e"])
+  // OPS-42: job ที่รัน e2e จริงคือ storefront-e2e-shard (storefront-e2e เป็นตัวรวมผล)
+  it("storefront-e2e-shard ไม่รอ job ของ backend tests (รันขนาน)", () => {
+    const needs = needsOf(jobs["storefront-e2e-shard"])
     expect(needs).toEqual(expect.arrayContaining(["changes", "lint-typecheck"]))
     expect(needs.filter((n) => /^backend/.test(n))).toEqual([])
   })
@@ -166,7 +167,7 @@ describe("OPS-16 ci.yml ตรวจ Stripe events ตัวจริง", () =>
 // OPS-16 (AC-27b): storefront-e2e cache browser ของ Playwright (key มีเวอร์ชัน @playwright/test จาก lockfile)
 // cache hit → ติดตั้งเฉพาะ system deps ไม่ดาวน์โหลด browser ซ้ำ
 describe("OPS-16 ci.yml cache browser ของ Playwright", () => {
-  const steps = stepsOf("storefront-e2e")
+  const steps = stepsOf("storefront-e2e-shard")
   const cacheIdx = steps.findIndex((s) => /^actions\/cache@/.test(s.uses ?? ""))
   const cache = steps[cacheIdx]
   const versionStepId = /steps\.([\w-]+)\.outputs\.version/.exec(cache?.with?.key ?? "")?.[1]
@@ -262,10 +263,11 @@ describe("OPS-27 build backend ด้วย NODE_ENV=production", () => {
     expect(stages.runtime.join("\n")).not.toContain(PLACEHOLDER)
   })
 
-  it("ci.yml storefront-e2e: build backend ด้วย NODE_ENV=production เฉพาะบรรทัดนั้น (job env ไม่มี NODE_ENV) แล้วตรวจ bundle ก่อน medusa start", () => {
-    const job = jobs["storefront-e2e"] as Job & { env?: Record<string, string> }
+  it("ci.yml storefront-e2e-shard: build backend ด้วย NODE_ENV=production เฉพาะบรรทัดนั้น (job env ไม่มี NODE_ENV) แล้วตรวจ bundle ก่อน medusa start", () => {
+    const job = jobs["storefront-e2e-shard"] as Job & { env?: Record<string, string> }
+    expect(job).toBeDefined()
     expect(job.env ?? {}).not.toHaveProperty("NODE_ENV")
-    const step = stepsOf("storefront-e2e").find((s) => /pnpm --filter backend build/.test(s.run ?? ""))
+    const step = stepsOf("storefront-e2e-shard").find((s) => /pnpm --filter backend build/.test(s.run ?? ""))
     const lines = (step?.run ?? "").split("\n").map((l) => l.trim())
     const build = lines.findIndex((l) => /pnpm --filter backend build/.test(l))
     expect(lines[build]).toMatch(/^NODE_ENV=production pnpm --filter backend build/)
@@ -315,8 +317,8 @@ describe("OPS-28 ขั้นตรวจใน ci.yml ล้มเมื่อ 
     expectUnconditional(step)
   })
 
-  it("storefront-e2e: เรียก assert-absent.sh กับ Development Mode หลังบรรทัด build และก่อน medusa start", () => {
-    const step = stepsOf("storefront-e2e").find((s) => /pnpm --filter backend build/.test(s.run ?? ""))
+  it("storefront-e2e-shard: เรียก assert-absent.sh กับ Development Mode หลังบรรทัด build และก่อน medusa start", () => {
+    const step = stepsOf("storefront-e2e-shard").find((s) => /pnpm --filter backend build/.test(s.run ?? ""))
     const lines = (step?.run ?? "").split("\n")
     const build = lines.findIndex((l) => /pnpm --filter backend build/.test(l))
     const check = lines.findIndex((l) => callsAssertAbsent(l, "Development Mode"))
@@ -441,5 +443,119 @@ describe("OPS-30 docker-worker-mode ตรวจ access log ของ server", (
     expect(run).toMatch(/-ge 2/)
     expect(run).toMatch(/exit 1/)
     expect(run).toMatch(/trap [^\n]*down -v/)
+  })
+})
+
+// OPS-42 (spec 07 กฎข้อ 23, AC-56; ADR-037 ข้อ 1–2): e2e ของ storefront แบ่ง 4 shard (stack ของตัวเองต่อ runner)
+// `storefront-e2e` (id เดิม = ชื่อ check ของด่าน merge) เป็นตัวรวมผลแบบ backend-tests และตัดสิน webhook Stripe (spec 06 AC-10)
+describe("OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม", () => {
+  type FullJob = Job & {
+    name?: string
+    services?: Record<string, unknown>
+    env?: Record<string, string>
+    strategy?: { "fail-fast"?: boolean; matrix?: { shard?: number[] } }
+  }
+  const shardJob = jobs["storefront-e2e-shard"] as FullJob | undefined
+  const aggJob = jobs["storefront-e2e"] as FullJob | undefined
+  const shardSteps = stepsOf("storefront-e2e-shard")
+  const aggSteps = stepsOf("storefront-e2e")
+  const uploads = (steps: Step[]) => steps.filter((s) => /^actions\/upload-artifact@/.test(s.uses ?? ""))
+  const allSteps = Object.values(jobs).flatMap((j) => j.steps ?? [])
+  const decisionIdx = aggSteps.findIndex((s) => /needs\.storefront-e2e-shard\.result/.test(`${s.run ?? ""}${JSON.stringify(s.env ?? {})}`))
+  const callsAssertAbsent = (s: Step, text: string) =>
+    (s.run ?? "").split("\n").some((l) => /tools\/ci\/assert-absent\.sh\b/.test(l) && l.includes(text))
+  /** เงื่อนไข `if` ของ step อ้าง env ของ job รวมที่มาจาก secret Stripe */
+  const ifStripeSecret = (s: Step | undefined) => {
+    const name = /env\.(\w+)/.exec(String(s?.if ?? ""))?.[1]
+    return !!name && /secrets\.STRIPE_TEST_API_KEY/.test(aggJob?.env?.[name] ?? "")
+  }
+
+  it("(a) storefront-e2e-shard: matrix shard [1,2,3,4], fail-fast false, --shard=${{ matrix.shard }}/N (N = จำนวน shard)", () => {
+    expect(shardJob).toBeDefined()
+    expect(shardJob?.strategy?.["fail-fast"]).toBe(false)
+    const shards = shardJob?.strategy?.matrix?.shard ?? []
+    expect(shards).toEqual([1, 2, 3, 4])
+    const test = shardSteps.find((s) => /pnpm --filter storefront test:e2e\b/.test(s.run ?? ""))
+    expect(test?.run).toMatch(/--project=chromium/)
+    const n = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/.exec(test?.run ?? "")?.[1]
+    expect(Number(n)).toBe(shards.length)
+    expectUnconditional(test)
+  })
+
+  it("(a) storefront-e2e-shard: services postgres/redis, needs changes + lint-typecheck (ไม่รอ backend*), if code == 'true'", () => {
+    expect(Object.keys(shardJob?.services ?? {})).toEqual(expect.arrayContaining(["postgres", "redis"]))
+    const needs = needsOf(shardJob ?? {})
+    expect(needs).toEqual(expect.arrayContaining(["changes", "lint-typecheck"]))
+    expect(needs.filter((n) => /^backend/.test(n))).toEqual([])
+    expect(shardJob?.if).toMatch(/needs\.changes\.outputs\.code == 'true'/)
+    expect(shardJob?.name).not.toBe("storefront-e2e")
+  })
+
+  it("(b) storefront-e2e: ไม่มี name/strategy/services; needs shard + changes; if !cancelled() && code == 'true'", () => {
+    expect(aggJob).toBeDefined()
+    for (const key of ["name", "strategy", "services"]) expect(aggJob).not.toHaveProperty(key)
+    expect(needsOf(aggJob ?? {})).toEqual(expect.arrayContaining(["storefront-e2e-shard", "changes"]))
+    expect(aggJob?.if).toMatch(/!cancelled\(\).*needs\.changes\.outputs\.code == 'true'/)
+  })
+
+  it("(b) storefront-e2e: ขั้นตัดสินอ่าน needs.storefront-e2e-shard.result แล้ว exit 1 เมื่อไม่ใช่ success (ไม่มีทางกลืนผล)", () => {
+    expect(decisionIdx).toBeGreaterThanOrEqual(0)
+    const step = aggSteps[decisionIdx]
+    expectUnconditional(step)
+    expect(step.run).toMatch(/exit 1/)
+    // รันเนื้อ step จริง: success → 0; ผลอื่นทุกแบบ → ล้ม (shard ล้ม/cancel/ถูกข้ามเพราะ lint-typecheck ล้ม)
+    const envName = Object.entries(step.env ?? {}).find(([, v]) => /needs\.storefront-e2e-shard\.result/.test(v))?.[0]
+    expect(envName).toBeDefined()
+    const run = (result: string) =>
+      spawnSync("bash", ["-e", "-c", step.run ?? "exit 1"], { env: { ...process.env, [envName ?? ""]: result } }).status
+    expect(run("success")).toBe(0)
+    for (const r of ["failure", "cancelled", "skipped", ""]) expect({ r, status: run(r) }).toEqual({ r, status: 1 })
+  })
+
+  it("(c) artifact ของ job shard ชื่อมี ${{ matrix.shard }} และเก็บ 14 วัน; ไม่มี artifact ชื่อ e2e-evidence เดี่ยว", () => {
+    const up = uploads(shardSteps)
+    expect(up.map((s) => s.with?.name)).toEqual(expect.arrayContaining(["e2e-evidence-${{ matrix.shard }}"]))
+    for (const s of up) {
+      expect(s.with?.name).toContain("${{ matrix.shard }}")
+      expect(String(s.with?.["retention-days"])).toBe("14")
+    }
+    expect(uploads(allSteps).filter((s) => s.with?.name === "e2e-evidence")).toEqual([])
+  })
+
+  it("(d) ไม่มี upload-artifact ที่ path มี stripe-listen.log (บรรทัด Ready มี signing secret)", () => {
+    expect(uploads(allSteps).length).toBeGreaterThan(0)
+    expect(uploads(allSteps).filter((s) => /stripe-listen\.log/.test(s.with?.path ?? ""))).toEqual([])
+  })
+
+  it("(d) shard: step กรองบรรทัด webhook และ upload e2e-stripe-webhooks-${{ matrix.shard }} มีเงื่อนไข env.STRIPE_API_KEY != ''", () => {
+    // step ที่อ่าน /tmp/stripe-listen.log แล้วเขียนลงโฟลเดอร์ที่อัปโหลด (ไม่ใช่ step เปิด stripe listen)
+    const filter = shardSteps.find((s) => /grep\b[^\n]*payment_intent\\?\.succeeded/.test(s.run ?? "") && /stripe-listen\.log/.test(s.run ?? ""))
+    const upload = uploads(shardSteps).find((s) => s.with?.name === "e2e-stripe-webhooks-${{ matrix.shard }}")
+    for (const s of [filter, upload]) {
+      expect(s).toBeDefined()
+      expect(String(s?.if)).toContain("env.STRIPE_API_KEY != ''")
+    }
+    // ไม่ใช้ `if grep` / `|| true` — grep error (ไม่มี log) ต้องล้ม (OPS-28)
+    expect(filter?.run).not.toMatch(/\|\|\s*true/)
+  })
+
+  it("(d) job รวม: checkout + assert-absent.sh (whsec_, sk_test_) ก่อน check-stripe-webhooks.sh โดยทั้งสองมีเงื่อนไข secret Stripe", () => {
+    const checkout = aggSteps.findIndex((s) => /^actions\/checkout@/.test(s.uses ?? ""))
+    const whsec = aggSteps.findIndex((s) => callsAssertAbsent(s, "whsec_"))
+    const sk = aggSteps.findIndex((s) => callsAssertAbsent(s, "sk_test_"))
+    const check = aggSteps.findIndex((s) => /tools\/ci\/check-stripe-webhooks\.sh\b/.test(s.run ?? ""))
+    expect(checkout).toBeGreaterThanOrEqual(0)
+    expect(whsec).toBeGreaterThan(checkout)
+    expect(sk).toBeGreaterThan(checkout)
+    expect(check).toBeGreaterThan(Math.max(whsec, sk))
+    for (const i of [whsec, sk, check]) expect({ i, ok: ifStripeSecret(aggSteps[i]) }).toEqual({ i, ok: true })
+    const download = aggSteps.find((s) => /^actions\/download-artifact@/.test(s.uses ?? "") && /e2e-stripe-webhooks-/.test(s.with?.pattern ?? ""))
+    expect(ifStripeSecret(download)).toBe(true)
+    // job shard ไม่ตัดสิน webhook เอง (shard ที่ไม่มี test Stripe อาจไม่เห็น event ในช่วงของตัวเอง)
+    expect(shardSteps.filter((s) => /check-stripe-webhooks\.sh/.test(s.run ?? ""))).toEqual([])
+  })
+
+  it("(d) tools/ci/check-stripe-events.sh (events= ของ stripe listen × docs/ops/production.md) ยังผ่าน", () => {
+    expect(spawnSync(path.join(REPO_DIR, "tools/ci/check-stripe-events.sh"), { cwd: REPO_DIR }).status).toBe(0)
   })
 })

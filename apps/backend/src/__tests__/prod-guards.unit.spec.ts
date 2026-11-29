@@ -308,7 +308,7 @@ describe("AC-13 / AC-17 ci.yml และ .env.example", () => {
   const prodJobs = Object.keys(jobs).filter((name) => /medusa start|tools\/ops\/smoke-/.test(jobs[name].body))
 
   it("finds the production-mode jobs", () => {
-    expect(prodJobs).toEqual(expect.arrayContaining(["storefront-e2e", "docker-worker-mode"]))
+    expect(prodJobs).toEqual(expect.arrayContaining(["storefront-e2e-shard", "docker-worker-mode"]))
   })
 
   it.each(["AFFILIATE_TOKEN_SECRET", "STOREFRONT_URL", "EVOUCHER_ENCRYPTION_KEY"])("every production-mode job sets %s", (key) => {

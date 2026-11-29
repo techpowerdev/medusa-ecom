@@ -772,7 +772,7 @@ none
     (i) ด่าน merge: job รวม SUCCESS ที่มี flaky = ผ่านด่าน แต่ session หลักระบุรายชื่อ flaky ในข้อความแจ้ง owner ตอน merge และเพิ่มลง backlog follow-up (ข้อความ CLAUDE.md ที่เสนอ — ADR-037 Consequences)
 
 ### Acceptance criteria (รอบ 51 CI)
-- AC-56 (OPS-42, กฎข้อ 23) static `apps/backend/src/__tests__/ci-workflow.unit.spec.ts` describe ใหม่ "OPS-42" (อ่าน `ci.yml` ด้วย `yaml` เดิม) — **ล้มบน develop** (ไม่มี job shard):
+- AC-56 (OPS-42, กฎข้อ 23) ☑ (static red 14 → green: describe OPS-42 ใหม่ 7 จาก 9 (อีก 2 ข้อกันถอยหลัง — ไม่มี upload `stripe-listen.log`, `check-stripe-events.sh` ผ่าน — ผ่านทั้งก่อนและหลัง) + OPS-14/16/27/28/`prod-guards` ที่ย้ายไป `storefront-e2e-shard` 7 — ล้มเพราะไม่มี job shard; (b) รันเนื้อขั้นตัดสินจริง success → 0, failure/cancelled/skipped/ว่าง → 1; (e) grep ไม่พบ assertion ที่นับ alert แบบไม่กรองผู้รับ; (f) mutation 4 แบบล้มทุกกรณี — `docs/evidence/ops/OPS-42-tests.txt`) static `apps/backend/src/__tests__/ci-workflow.unit.spec.ts` describe ใหม่ "OPS-42" (อ่าน `ci.yml` ด้วย `yaml` เดิม) — **ล้มบน develop** (ไม่มี job shard):
   (a) `storefront-e2e-shard`: `strategy["fail-fast"] === false`, `matrix.shard` = `[1, 2, 3, 4]`, step รัน test มี `--project=chromium` และ `--shard=${{ matrix.shard }}/N` โดย N = จำนวนสมาชิก matrix;
       มี services `postgres`, `redis`; `needs` มี `changes`, `lint-typecheck` และไม่มี `backend*`; `if` มี `needs.changes.outputs.code == 'true'`;
   (b) `storefront-e2e`: ไม่มี key `name`, `strategy`, `services`; `needs` มี `storefront-e2e-shard` และ `changes`; `if` match `/!cancelled\(\).*needs\.changes\.outputs\.code == 'true'/`;
@@ -785,7 +785,7 @@ none
       ว่าไม่มี assertion ที่นับ notification/alert ของ `OPS_ALERT_EMAIL` หรือ `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` แบบไม่กรองผู้รับ;
   (f) mutation (แนบผลใน PR): ลบ `storefront-e2e-shard` ออกจาก `needs` ของ job รวม / เติม `|| true` ที่ขั้นตัดสิน / `fail-fast: true` / ตั้ง `name: storefront-e2e` ให้ job shard → test ล้มทุกกรณี
 - AC-57 (OPS-42, กฎข้อ 23) การแบ่งครบและเวลาจริง:
-  (a) ในเครื่อง (ไม่ต้องมี server): จำนวน test และรายชื่อไฟล์ของ `pnpm --filter storefront exec playwright test --list --project=chromium`
+  (a) ☑ (636 test / 210 ไฟล์ = 154+154+178+150 test, 42+63+44+61 ไฟล์ ไม่ซ้ำไม่หาย — `docs/evidence/ops/OPS-42-tests.txt`) ในเครื่อง (ไม่ต้องมี server): จำนวน test และรายชื่อไฟล์ของ `pnpm --filter storefront exec playwright test --list --project=chromium`
       = ผลรวม/union ของ `--list --project=chromium --shard=i/4` (i = 1..4) — ไม่ซ้ำ ไม่หาย (แนบผลใน PR);
   (b) run ของ PR: `storefront-e2e (shard 1/4)`..`(shard 4/4)` และ `storefront-e2e` เป็น SUCCESS; PR เอกสารล้วนหลัง OPS-42 merge ได้ `storefront-e2e` = SKIPPED (ลิงก์ใน PR ปิดรอบ;
       ระหว่างนี้ครอบโดย static AC-56b);

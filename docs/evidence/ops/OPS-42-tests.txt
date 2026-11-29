@@ -1,0 +1,88 @@
+# OPS-42 — CI e2e แบ่ง 4 shard + job รวม storefront-e2e (spec 07 กฎข้อ 23, AC-56, AC-57; ADR-037)
+# คำสั่ง: cd apps/backend && TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest src/__tests__/ci-workflow.unit.spec.ts src/__tests__/prod-guards.unit.spec.ts
+
+## RED (test ใหม่ + test เดิมที่ย้ายไป storefront-e2e-shard บน ci.yml ของ develop dc0a7d83) — 14 ล้ม
+  ● AC-13 / AC-17 ci.yml และ .env.example › finds the production-mode jobs
+  ● OPS-14 ci.yml › storefront-e2e-shard ไม่รอ job ของ backend tests (รันขนาน)
+  ● OPS-16 ci.yml cache browser ของ Playwright › cache miss → install --with-deps; cache hit → install-deps เท่านั้น (หลัง restore cache)
+  ● OPS-16 ci.yml cache browser ของ Playwright › cache โฟลเดอร์ ms-playwright ด้วย key ที่มีเวอร์ชันจาก step ที่อ่าน pnpm-lock.yaml
+  ● OPS-16 ci.yml cache browser ของ Playwright › step อ่านเวอร์ชันได้ค่าเดียวกับ @playwright/test ของ storefront
+  ● OPS-27 build backend ด้วย NODE_ENV=production › ci.yml storefront-e2e-shard: build backend ด้วย NODE_ENV=production เฉพาะบรรทัดนั้น (job env ไม่มี NODE_ENV) แล้วตรวจ bundle ก่อน medusa start
+  ● OPS-28 ขั้นตรวจใน ci.yml ล้มเมื่อ grep error (fail-closed) › storefront-e2e-shard: เรียก assert-absent.sh กับ Development Mode หลังบรรทัด build และก่อน medusa start
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (a) storefront-e2e-shard: matrix shard [1,2,3,4], fail-fast false, --shard=${{ matrix.shard }}/N (N = จำนวน shard)
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (a) storefront-e2e-shard: services postgres/redis, needs changes + lint-typecheck (ไม่รอ backend*), if code == 'true'
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (b) storefront-e2e: ขั้นตัดสินอ่าน needs.storefront-e2e-shard.result แล้ว exit 1 เมื่อไม่ใช่ success (ไม่มีทางกลืนผล)
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (b) storefront-e2e: ไม่มี name/strategy/services; needs shard + changes; if !cancelled() && code == 'true'
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (c) artifact ของ job shard ชื่อมี ${{ matrix.shard }} และเก็บ 14 วัน; ไม่มี artifact ชื่อ e2e-evidence เดี่ยว
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (d) job รวม: checkout + assert-absent.sh (whsec_, sk_test_) ก่อน check-stripe-webhooks.sh โดยทั้งสองมีเงื่อนไข secret Stripe
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (d) shard: step กรองบรรทัด webhook และ upload e2e-stripe-webhooks-${{ matrix.shard }} มีเงื่อนไข env.STRIPE_API_KEY != ''
+Tests:       14 failed, 100 passed, 114 total
+
+## GREEN
+PASS src/__tests__/ci-workflow.unit.spec.ts (14.266 s)
+    ✓ storefront-e2e-shard ไม่รอ job ของ backend tests (รันขนาน) (6 ms)
+    ✓ cache โฟลเดอร์ ms-playwright ด้วย key ที่มีเวอร์ชันจาก step ที่อ่าน pnpm-lock.yaml (10 ms)
+    ✓ cache miss → install --with-deps; cache hit → install-deps เท่านั้น (หลัง restore cache) (3 ms)
+    ✓ ci.yml storefront-e2e-shard: build backend ด้วย NODE_ENV=production เฉพาะบรรทัดนั้น (job env ไม่มี NODE_ENV) แล้วตรวจ bundle ก่อน medusa start (1 ms)
+    ✓ storefront-e2e-shard: เรียก assert-absent.sh กับ Development Mode หลังบรรทัด build และก่อน medusa start (3 ms)
+    ✓ (a) storefront-e2e-shard: matrix shard [1,2,3,4], fail-fast false, --shard=${{ matrix.shard }}/N (N = จำนวน shard) (8 ms)
+    ✓ (a) storefront-e2e-shard: services postgres/redis, needs changes + lint-typecheck (ไม่รอ backend*), if code == 'true' (8 ms)
+    ✓ (b) storefront-e2e: ไม่มี name/strategy/services; needs shard + changes; if !cancelled() && code == 'true' (3 ms)
+    ✓ (b) storefront-e2e: ขั้นตัดสินอ่าน needs.storefront-e2e-shard.result แล้ว exit 1 เมื่อไม่ใช่ success (ไม่มีทางกลืนผล) (96 ms)
+    ✓ (c) artifact ของ job shard ชื่อมี ${{ matrix.shard }} และเก็บ 14 วัน; ไม่มี artifact ชื่อ e2e-evidence เดี่ยว (4 ms)
+    ✓ (d) ไม่มี upload-artifact ที่ path มี stripe-listen.log (บรรทัด Ready มี signing secret) (1 ms)
+    ✓ (d) shard: step กรองบรรทัด webhook และ upload e2e-stripe-webhooks-${{ matrix.shard }} มีเงื่อนไข env.STRIPE_API_KEY != '' (4 ms)
+    ✓ (d) job รวม: checkout + assert-absent.sh (whsec_, sk_test_) ก่อน check-stripe-webhooks.sh โดยทั้งสองมีเงื่อนไข secret Stripe (32 ms)
+    ✓ (d) tools/ci/check-stripe-events.sh (events= ของ stripe listen × docs/ops/production.md) ยังผ่าน (119 ms)
+PASS src/__tests__/prod-guards.unit.spec.ts (31.564 s)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="" throws with the variable name (512 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="abc" throws with the variable name (546 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz" throws with the variable name (488 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="ababababababababababababababababababababababababababababababab" throws with the variable name (716 ms)
+    ✓ (b) ALLOW_TEST_PROVIDERS=true does not disable the key guard (543 ms)
+    ✓ (b) production with a valid 64 hex key does not throw (676 ms)
+    ✓ (c) production without EVOUCHER_ADMIN_EMAIL does not throw and returns one warning naming it
+    ✓ (c) production without OPS_ALERT_EMAIL does not throw and returns one warning naming it (1 ms)
+    ✓ (c) production without either email returns one warning per variable
+    ✓ (d) development without the three variables does not throw (703 ms)
+    ✓ (a) x-backend-env passes EVOUCHER_ENCRYPTION_KEY from the shell
+    ✓ (a) x-backend-env passes EVOUCHER_ADMIN_EMAIL from the shell (1 ms)
+    ✓ (a) x-backend-env passes OPS_ALERT_EMAIL from the shell
+    ✓ (a) TZ is the constant UTC
+    ✓ (a) service migrate receives all four
+    ✓ (a) service server receives all four
+    ✓ (a) service worker receives all four
+    ✓ finds the production-mode jobs (1 ms)
+Tests:       114 passed, 114 total
+
+## AC-56f mutation (ci.yml ที่แก้แล้ว + mutation ทีละแบบ → ci-workflow.unit.spec.ts)
+== mutation: needs (ลบ storefront-e2e-shard ออกจาก needs ของ job รวม)
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (b) storefront-e2e: ไม่มี name/strategy/services; needs shard + changes; if !cancelled() && code == 'true'
+Tests:       1 failed, 41 passed, 42 total
+== mutation: or-true (เติม `|| true` ที่ขั้นตัดสินของ storefront-e2e)
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (b) storefront-e2e: ขั้นตัดสินอ่าน needs.storefront-e2e-shard.result แล้ว exit 1 เมื่อไม่ใช่ success (ไม่มีทางกลืนผล)
+Tests:       1 failed, 41 passed, 42 total
+== mutation: fail-fast (fail-fast: true)
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (a) storefront-e2e-shard: matrix shard [1,2,3,4], fail-fast false, --shard=${{ matrix.shard }}/N (N = จำนวน shard)
+Tests:       1 failed, 41 passed, 42 total
+== mutation: name (ตั้ง name: storefront-e2e ให้ job shard)
+  ● OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม › (a) storefront-e2e-shard: services postgres/redis, needs changes + lint-typecheck (ไม่รอ backend*), if code == 'true'
+Tests:       1 failed, 41 passed, 42 total
+
+## AC-56e grep assertion ที่นับ alert แบบไม่กรองผู้รับ
+$ grep -rnE "OPS_ALERT_EMAIL|PAYMENT_WEBHOOK_SESSION_NOT_FOUND" apps/storefront/e2e --include="*.ts"
+apps/storefront/e2e/pay-28-cart-edit-paid-guard.spec.ts:24:// log ของ backend (ไม่มี PAYMENT_WEBHOOK_SESSION_NOT_FOUND) ตรวจนอก test — e2e ยืนยันผลเดียวกันจาก order + payment captured
+(comment เท่านั้น ไม่ใช่ assertion)
+$ grep -rn "/admin/notifications" apps/storefront/e2e --include="*.ts"
+apps/storefront/e2e/evoucher-admin-resend.spec.ts:17:    `/admin/notifications?channel=email&to=${encodeURIComponent(to)}&limit=50`
+apps/storefront/e2e/core-store.spec.ts:145:            `${BACKEND_URL}/admin/notifications?to=${encodeURIComponent(customer.email)}&channel=email&fields=template`,
+(ทั้งสองจุดกรองด้วย to=<อีเมลลูกค้าที่ test สร้างเอง>)
+
+## AC-57a playwright --list --project=chromium (ไม่ต้องมี server)
+ทั้งหมด: Total: 636 tests in 210 files
+--shard=1/4: Total: 154 tests in 42 files
+--shard=2/4: Total: 154 tests in 63 files
+--shard=3/4: Total: 178 tests in 44 files
+--shard=4/4: Total: 150 tests in 61 files
+union ของรายการ test 4 shard (sort) == รายการทั้งหมด: ใช่ (636 บรรทัด, ไม่ซ้ำ 636)
+ไฟล์ที่อยู่มากกว่า 1 shard: 0; union ไฟล์ == ไฟล์ทั้งหมด: ใช่
