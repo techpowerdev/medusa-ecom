@@ -22,6 +22,7 @@ export default async function Cart(props: { searchParams: Promise<{ error?: stri
   })
 
   // FS-35 (spec 03 กฎข้อ 40b): allocation ของ cart (ขอเฉพาะเมื่อมี line ที่อาจได้ส่วนลด flash) — `stale` → คำนวณใหม่ครั้งเดียว
+  // FS-34 (กฎข้อ 39): request เดียวกันให้แถวแยก "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" (ล้ม → แถวแบบเดิม)
   const [customer, flash, allocation] = await Promise.all([
     retrieveCustomer(),
     cart ? getCartFlashChecks(cart) : null,
@@ -32,8 +33,6 @@ export default async function Cart(props: { searchParams: Promise<{ error?: stri
     <CartTemplate
       cart={cart}
       customer={customer}
-      flashExceeded={flash?.remaining}
-      flashCustomerLimit={flash?.customerLimit}
       errorNotice={errorNotice}
       flashMaybeEnded={flash?.maybeEnded}
       flashAllocation={allocation}

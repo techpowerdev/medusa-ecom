@@ -1,5 +1,5 @@
 import { retrieveCart } from "@lib/data/cart"
-import { getCartFlashAllocations, getCartFlashChecks } from "@lib/data/flash-sales"
+import { getCartFlashChecks } from "@lib/data/flash-sales"
 import { listCartShippingMethods } from "@lib/data/fulfillment"
 import { listCartPaymentMethods } from "@lib/data/payment"
 import {
@@ -8,7 +8,7 @@ import {
   isDigitalOnlyCart,
   safeCountryCode,
 } from "@lib/util/digital-checkout"
-import { mayHaveFlashAllocation } from "@lib/util/flash-sale"
+import { CartFlashAllocations } from "@lib/util/flash-sale"
 import { shippingOptionsForCart } from "@lib/util/shipping-options"
 import { HttpTypes } from "@medusajs/types"
 import FlashEndedRefresh from "@modules/cart/components/flash-ended-refresh"
@@ -23,11 +23,14 @@ export default async function CheckoutForm({
   customer,
   countryCode,
   step,
+  allocation,
 }: {
   cart: HttpTypes.StoreCart | null
   customer: HttpTypes.StoreCustomer | null
   countryCode: string
   step?: string
+  /** FS-34/FS-35 (spec 03 กฎข้อ 39, 40b): allocation ที่หน้า checkout ขอครั้งเดียว (ใช้ร่วมกับ preview) */
+  allocation?: CartFlashAllocations | null
 }) {
   if (!cart) {
     return null
@@ -57,17 +60,9 @@ export default async function CheckoutForm({
     redirect(`${cc ? `/${cc}` : ""}/checkout?step=${redirectStep}`)
   }
   const deliveryDone = deliveryStepDone(current, options)
-  // FS-21 (spec 03 กฎข้อ 26b): เกินสิทธิ์ flash ต่อคน → disable ปุ่มสั่งซื้อก่อนตัดเงิน (ด่านจริงคือ hook ตอน complete)
-  // FS-28 (กฎข้อ 33b): ข้อมูล FS-4 ชุดเดียวกันตัดสิน flash ที่อาจค้าง (ไม่เพิ่ม request)
-  // FS-35 (กฎข้อ 40b): allocation `stale` → คำนวณใหม่ครั้งเดียวด้วยกลไกเดียวกัน (ขอเฉพาะ cart ที่อาจมี line flash)
-  const [flash, allocation] =
-    step === "review"
-      ? await Promise.all([
-          getCartFlashChecks(current),
-          mayHaveFlashAllocation(current.items ?? [], current.promotions) ? getCartFlashAllocations(current.id) : null,
-        ])
-      : [null, null]
-  const flashLimitExceeded = Object.keys(flash?.customerLimit ?? {}).length > 0
+  // FS-28 (กฎข้อ 33b): ข้อมูล FS-4 ตัดสิน flash ที่อาจค้าง; FS-35 (กฎข้อ 40b): allocation `stale` → คำนวณใหม่ครั้งเดียวด้วยกลไกเดียวกัน
+  // FS-34 (กฎข้อ 39d): ไม่มีด่านเกินสิทธิ์ flash ต่อคนแล้ว — ส่วนเกินคิดราคาปกติโดย backend (กฎข้อ 35)
+  const flash = step === "review" ? await getCartFlashChecks(current) : null
 
   return (
     <div className="w-full grid grid-cols-1 gap-y-8">
@@ -93,11 +88,7 @@ export default async function CheckoutForm({
         deliveryDone={deliveryDone}
       />
 
-      <Review
-        cart={current}
-        deliveryDone={deliveryDone}
-        flashLimitExceeded={flashLimitExceeded}
-      />
+      <Review cart={current} deliveryDone={deliveryDone} />
     </div>
   )
 }

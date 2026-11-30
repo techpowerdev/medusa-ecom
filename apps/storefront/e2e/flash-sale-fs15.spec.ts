@@ -16,7 +16,7 @@ import {
 
 // FS-15 (spec 03 กฎข้อ 20, AC-21, AC-22): จำนวนที่เกินโควตา flash
 // - PDP: เลือกจำนวน > remaining_units → flash-qty-exceeds-remaining + add-product-button disabled
-// - cart: line ที่ได้ราคา flash และจำนวน > remaining_units → cart-flash-exceeds-remaining
+// - cart (FS-34 แทน): line ที่จำนวน > remaining_units → แถวแยก "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" ไม่มีคำเตือน
 // - review: complete ล้ม 409 FLASH_SOLD_OUT → ข้อความไทยเฉพาะของ code (ไม่ใช่ข้อความอังกฤษของ backend)
 // สร้างสินค้า/แคมเปญเฉพาะของ test นี้และปิดแคมเปญเมื่อจบ; หา element ด้วย data-testid เท่านั้น (ADR-014)
 test.use({ evidenceTarget: { feature: "flash-sale", taskId: "FS-15" } })
@@ -163,7 +163,8 @@ test("AC-21: show_remaining=false (remaining_units=null) เลือก 3 → �
   }
 })
 
-test("AC-21: cart มี line ของสินค้า flash qty 3 ขณะ remaining_units=2 → cart-flash-exceeds-remaining", async ({
+// FS-34 (spec 03 กฎข้อ 39, AC-41 แทน AC-21 ส่วน cart): เกินโควตาไม่เตือนแล้ว — หน่วยที่เกินคิดราคาปกติ แถวแยกสองบรรทัด
+test("AC-41 แทน AC-21 (cart): line flash qty 3 ขณะ remaining_units=2 → ไม่มี cart-flash-exceeds-remaining แถวแยก flash × 2 / ปกติ × 1", async ({
   page,
   context,
   request,
@@ -176,20 +177,22 @@ test("AC-21: cart มี line ของสินค้า flash qty 3 ขณะ 
   const cartId = await cartReadyForPayment(request, pk, customer, { variant: variantId, quantity: 3 })
   await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL! }])
 
-  await step("/th/cart: line นั้นมีคำเตือนภาษาไทย และยังแก้จำนวนได้", async () => {
+  await step("/th/cart: ไม่มีคำเตือน แถวแยกตามหน่วยที่เหลือ และยังแก้จำนวนได้", async () => {
     await page.goto(`/${CC}/cart`)
     const row = page.getByTestId("product-row")
     await expect(row).toHaveCount(1)
-    const warning = row.getByTestId("cart-flash-exceeds-remaining")
-    await expect(warning).toBeVisible()
-    await expect(warning).toHaveText(THAI)
+    await expect(row.getByTestId("product-unit-price-flash")).toHaveAttribute("data-quantity", "2")
+    await expect(row.getByTestId("product-unit-price-regular")).toHaveAttribute("data-quantity", "1")
+    await expect(row.getByTestId("product-unit-price-regular")).toHaveText(THAI)
+    await expect(page.getByTestId("cart-flash-exceeds-remaining")).toHaveCount(0)
     await expect(row.getByTestId("product-select-button")).toBeEnabled()
-    await evidence("02-cart-flash-exceeds-remaining")
+    await evidence("02-cart-flash-split-remaining")
   })
 
-  await step("ลดจำนวนเป็น 2 → คำเตือนหายไป", async () => {
+  await step("ลดจำนวนเป็น 2 → ได้ราคาแฟลชเซลครบทุกชิ้น (แถวแบบเดิม)", async () => {
     await chooseOption(page.getByTestId("product-select-button"), "2")
-    await expect(page.getByTestId("cart-flash-exceeds-remaining")).toHaveCount(0)
+    await expect(page.getByTestId("product-row").getByTestId("product-unit-price")).toBeVisible()
+    await expect(page.getByTestId("product-row").getByTestId("product-unit-price-flash")).toHaveCount(0)
   })
 })
 

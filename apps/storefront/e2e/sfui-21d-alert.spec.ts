@@ -4,7 +4,7 @@ import { MISSING_ADDRESS_MESSAGE } from "../src/lib/util/address-required"
 import { INSUFFICIENT_INVENTORY_MESSAGE } from "../src/lib/util/insufficient-inventory"
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { expect, test } from "./support/fixtures"
-import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
+import { createFlashProduct } from "./support/flash-sale"
 import {
   STOREFRONT_COUNTRY as CC,
   adminHeaders,
@@ -21,8 +21,6 @@ import { THAI } from "./support/thai-text"
 // (ผ่าน ErrorMessage — testid อยู่บน root `[data-slot="alert"]`, role="alert"); error ในแถว (inline) = `FieldError` (`[data-slot="field-error"]`
 // 14px สี destructive ไม่มีกรอบ) — trigger error จริงทุกจุด ข้อความไทยตามเดิม
 test.use({ evidenceTarget: { feature: "storefront-consistency", taskId: "SFUI-21d" } })
-
-const MANUAL = "pp_system_default"
 
 async function expectAlert(el: Locator, text?: string) {
   await expect(el).toBeVisible()
@@ -178,29 +176,7 @@ test("AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ 
   await expectAlert(page.getByTestId("add-variant-error"))
 })
 
-test("AC-70 (3) review-flash-exceeds-customer-limit (แนว fs-21) เป็น Alert", async ({ page, context, request, baseURL }) => {
-  test.setTimeout(150_000)
-  const admin = await adminHeaders(request)
-  const pk = await publishableKey(request, admin)
-  const { productId, variantId } = await createFlashProduct(request, admin, "SFUI21D", 100)
-  let campaignId: string | undefined
-  try {
-    campaignId = await createFlashCampaign(request, admin, "SFUI21D", productId, { per_customer_limit: 1, show_remaining: false })
-    const customer = await createCustomer(request, pk)
-    await signInAs(context, baseURL!, customer)
-    const cartId = await cartReadyForPayment(request, pk, customer, { variant: variantId, quantity: 2 })
-    await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL! }])
-    await page.goto(`/${CC}/checkout?step=payment`)
-    await page.getByTestId(`payment-option-${MANUAL}`).click()
-    await expect(page.getByTestId("submit-payment-button")).toBeEnabled()
-    await page.getByTestId("submit-payment-button").click()
-    await expect(page).toHaveURL(/step=review/)
-    await expectAlert(page.getByTestId("review-flash-exceeds-customer-limit"))
-  } finally {
-    if (campaignId) await endFlashCampaign(request, admin, campaignId)
-    await deleteAllThenExpectOk(request, admin, [`/admin/products/${productId}`])
-  }
-})
+// AC-70 (3) review-flash-exceeds-customer-limit: element ถูกลบใน FS-34 (spec 03 กฎข้อ 39d — เกินสิทธิ์คิดราคาปกติ ไม่มีคำเตือน/ด่านในขั้น review)
 
 test("AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว", async ({
   page,

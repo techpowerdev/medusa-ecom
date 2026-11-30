@@ -1,7 +1,7 @@
 import { APIResponse, Page } from "@playwright/test"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
-import { chooseOption, selectOptions } from "./support/select"
+import { selectOptions } from "./support/select"
 import {
   STOREFRONT_COUNTRY as CC,
   Headers,
@@ -16,8 +16,7 @@ import {
 // FS-21 (spec 03 กฎข้อ 26, AC-28): จำกัดจำนวนตามสิทธิ์ flash ต่อคนที่เหลือ + เตือนก่อนจ่าย (ลูกค้า login เจ้าของ cart)
 // (a) limit 1 ยังไม่เคยซื้อ → PDP เลือกได้สูงสุด 1 + flash-customer-limit
 // (b) ซื้อครบแล้ว → add-product-button disabled + flash-customer-limit-reached
-// (c) cart มี line flash qty 2 → cart-flash-exceeds-customer-limit และขั้น review ปุ่ม submit-order-button disabled
-//     ไม่มี POST /store/carts/*/complete; แก้จำนวนเป็น 1 → ปุ่มกดได้
+// (c) (FS-34 — AC-41 c แทน) cart มี line flash qty 2 → แถวแยก flash × 1 / ปกติ × 1 ไม่มีคำเตือน และขั้น review ปุ่มกดได้
 // สร้างสินค้า/แคมเปญเฉพาะของ test นี้และปิดแคมเปญเมื่อจบ; หา element ด้วย data-testid เท่านั้น (ADR-014)
 test.use({ evidenceTarget: { feature: "flash-sale", taskId: "FS-21" } })
 test.describe.configure({ mode: "serial" })
@@ -166,7 +165,8 @@ test("AC-28 (b): ซื้อครบสิทธิ์แล้ว → add-pro
   })
 })
 
-test("AC-28 (c): cart มี line flash qty 2 ขณะ limit 1 → เตือนใน cart และ review ไม่ให้สั่งซื้อจนแก้จำนวน", async ({
+// FS-34 (spec 03 กฎข้อ 39, AC-41 c แทน AC-28 c): เกินสิทธิ์ไม่เตือน/ไม่ปิดปุ่มแล้ว — ส่วนเกินคิดราคาปกติ แถวแยกสองบรรทัด
+test("AC-41 (c) แทน AC-28 (c): cart มี line flash qty 2 ขณะ limit 1 → แถวแยก flash × 1 / ปกติ × 1 ไม่มีคำเตือน และ review สั่งซื้อได้", async ({
   page,
   context,
   request,
@@ -179,35 +179,19 @@ test("AC-28 (c): cart มี line flash qty 2 ขณะ limit 1 → เตือ
   const cartId = await cartReadyForPayment(request, pk, customer, { variant: variantId, quantity: 2 })
   await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL! }])
 
-  const completes: string[] = []
-  page.on("request", (r) => {
-    if (r.method() === "POST" && /\/store\/carts\/[^/]+\/complete/.test(r.url())) completes.push(r.url())
-  })
-
-  await step("/th/cart: line มี cart-flash-exceeds-customer-limit ภาษาไทยบอกจำนวนที่ซื้อได้", async () => {
+  await step("/th/cart: ไม่มี cart-flash-exceeds-customer-limit; แถวมีบรรทัดราคาแฟลชเซล × 1 และราคาปกติ × 1", async () => {
     await page.goto(`/${CC}/cart`)
-    const warning = page.getByTestId("product-row").getByTestId("cart-flash-exceeds-customer-limit")
-    await expect(warning).toBeVisible()
-    await expect(warning).toHaveText(THAI)
-    await expect(warning).toContainText("1")
-    await evidence("03-cart-exceeds-customer-limit")
-  })
-
-  await step("ขั้น review: submit-order-button disabled และไม่มี request complete", async () => {
-    await toReview(page)
-    await expect(page.getByTestId("review-flash-exceeds-customer-limit")).toHaveText(THAI)
-    await expect(page.getByTestId("submit-order-button")).toBeDisabled()
-    await evidence("04-review-submit-disabled")
-    expect(completes).toEqual([])
-  })
-
-  await step("แก้จำนวนเป็น 1 ในตะกร้า → คำเตือนหาย และขั้น review ปุ่มกดได้", async () => {
-    await page.goto(`/${CC}/cart`)
-    await chooseOption(page.getByTestId("product-select-button"), "1")
+    const row = page.getByTestId("product-row")
+    await expect(row.getByTestId("product-unit-price-flash")).toHaveAttribute("data-quantity", "1")
+    await expect(row.getByTestId("product-unit-price-regular")).toHaveAttribute("data-quantity", "1")
+    await expect(row.getByTestId("product-unit-price-flash")).toHaveText(THAI)
     await expect(page.getByTestId("cart-flash-exceeds-customer-limit")).toHaveCount(0)
+    await evidence("03-cart-split-row")
+  })
+
+  await step("ขั้น review: ไม่มี review-flash-exceeds-customer-limit และ submit-order-button กดได้", async () => {
     await toReview(page)
     await expect(page.getByTestId("review-flash-exceeds-customer-limit")).toHaveCount(0)
     await expect(page.getByTestId("submit-order-button")).toBeEnabled()
-    expect(completes).toEqual([])
   })
 })

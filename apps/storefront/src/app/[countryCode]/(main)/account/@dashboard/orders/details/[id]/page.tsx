@@ -1,5 +1,8 @@
+import { getOrderFlashAllocations } from "@lib/data/flash-sales"
 import { retrieveOrder } from "@lib/data/orders"
 import { retrieveReturnWindowDays } from "@lib/data/returns"
+import { flashUnitsByLine, mayHaveFlashAllocation } from "@lib/util/flash-sale"
+import { PricedPromotion } from "@lib/util/price-breakdown"
 import { canRequestReturn } from "@lib/util/return-request"
 import OrderDetailsTemplate from "@modules/order/templates/order-details-template"
 import { Metadata } from "next"
@@ -32,7 +35,12 @@ export default async function OrderDetailPage(props: Props) {
   }
 
   // CORE-20: ปุ่มขอคืนสินค้าเฉพาะ order ที่ส่งแล้วและยังอยู่ใน return_window_days ของ region ของ order
-  const canReturn = canRequestReturn(order, await retrieveReturnWindowDays(order.region_id))
+  // FS-34 (spec 03 กฎข้อ 39): แถวแยกราคา flash/ปกติ — ขอ allocation เฉพาะ order ที่อาจมี line flash (ล้ม → แถวแบบเดิม)
+  const [returnWindowDays, allocation] = await Promise.all([
+    retrieveReturnWindowDays(order.region_id),
+    mayHaveFlashAllocation(order.items ?? [], (order as { promotions?: PricedPromotion[] | null }).promotions) ? getOrderFlashAllocations(order.id) : null,
+  ])
+  const canReturn = canRequestReturn(order, returnWindowDays)
 
-  return <OrderDetailsTemplate order={order} canReturn={canReturn} />
+  return <OrderDetailsTemplate order={order} canReturn={canReturn} flashUnits={flashUnitsByLine(allocation)} />
 }

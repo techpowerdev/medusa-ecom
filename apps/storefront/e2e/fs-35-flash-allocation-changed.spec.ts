@@ -22,7 +22,7 @@ import { continueToReview } from "./support/stripe"
 import { THAI } from "./support/thai-text"
 
 // FS-35 (spec 03 กฎข้อ 40, AC-42 e2e): สิทธิ์ flash ลดลงหลัง cart คำนวณราคาแล้ว (ลูกค้าคนเดิม complete cart อื่นผ่าน API — แบบสองแท็บ)
-// (a) manual: complete ได้ 409 FLASH_LIMIT_EXCEEDED จริงจาก backend → ข้อความใหม่ + Medusa คำนวณ cart ใหม่ → ส่วนลดเฉพาะหน่วยที่เหลือ
+// (a) manual: complete ได้ 409 FLASH_LIMIT_EXCEEDED จริงจาก backend → ข้อความใหม่ + Medusa คำนวณ cart ใหม่ → ส่วนลดเฉพาะหน่วยที่เหลือ → สั่งซ้ำได้ order
 // (b) allocation `stale` → เปิด /th/cart คำนวณใหม่ครั้งเดียว + `cart-flash-allocation-changed-notice`; reload ไม่คำนวณซ้ำ
 // backend จริงทั้งหมด (ไม่ route mock complete); สินค้า/แคมเปญเฉพาะของแต่ละ test ปิดแคมเปญเมื่อจบ; หา element ด้วย data-testid (ADR-014)
 test.use({ evidenceTarget: { feature: "r52", taskId: "FS-35" } })
@@ -79,7 +79,7 @@ const countRecalculations = (page: Page) => {
 const recalculatedInTab = (page: Page, cartId: string) =>
   page.evaluate((id) => Object.keys(window.sessionStorage).some((k) => k.startsWith(`fs35-flash-allocation:${id}:`)), cartId)
 
-test("(a) manual: สิทธิ์ลดหลังโหลดขั้น review → กดยืนยัน → ข้อความ FLASH_LIMIT_EXCEEDED ใหม่, cart-total = ยอดที่ลดเฉพาะหน่วยที่เหลือ", async ({
+test("(a) manual: สิทธิ์ลดหลังโหลดขั้น review → กดยืนยัน → ข้อความ FLASH_LIMIT_EXCEEDED ใหม่, cart-total = ยอดที่ลดเฉพาะหน่วยที่เหลือ, สั่งอีกครั้งได้ order", async ({
   page,
   context,
   request,
@@ -125,8 +125,16 @@ test("(a) manual: สิทธิ์ลดหลังโหลดขั้น r
       await evidence("01-review-flash-limit-recalculated")
     })
 
-    // ขั้น "สั่งอีกครั้งได้ order" ของ AC-42 (a): ด่าน FS-21 (กฎข้อ 26b) ยังปิด submit-order-button เมื่อจำนวน (2) เกินสิทธิ์ที่เหลือ (1)
-    // จน FS-34 ลบด่านนั้น (spec 03 ลำดับรอบ 52: "ระหว่าง FS-31 → FS-34 storefront ยังกันเกินสิทธิ์แบบเดิม") — FS-34 เพิ่มขั้นนี้ในไฟล์เดียวกัน
+    // FS-34 (กฎข้อ 39d): ไม่มีด่านเกินสิทธิ์ของกฎข้อ 26b แล้ว → จำนวน (2) เกินสิทธิ์ที่เหลือ (1) ก็ยืนยันได้ (ส่วนเกินคิดราคาปกติ)
+    await step("เลือก manual ใหม่ (Medusa ลบ session เพราะยอดเปลี่ยน) แล้วยืนยันอีกครั้ง → หน้า order confirmed", async () => {
+      await page.goto(`/${CC}/checkout?step=payment`)
+      await page.getByTestId(`payment-option-${MANUAL}`).click()
+      await continueToReview(page)
+      await page.getByTestId("submit-order-button").click()
+      await expect(page.getByTestId("order-complete-container")).toBeVisible({ timeout: 30_000 })
+      const { orders } = await ok(await request.get(`${BACKEND_URL}/store/orders?fields=id`, { headers: ctx.store }), "orders")
+      expect(orders).toHaveLength(2)
+    })
   } finally {
     await endFlashCampaign(request, admin, campaignId)
   }

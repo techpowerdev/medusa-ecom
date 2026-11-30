@@ -8,7 +8,9 @@ import {
 } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { retrieveCart } from "@lib/data/cart"
+import { getCartFlashAllocations } from "@lib/data/flash-sales"
 import { CART_UPDATED_EVENT } from "@lib/util/cart-events"
+import { flashUnitsByLine, mayHaveFlashAllocation } from "@lib/util/flash-sale"
 import { convertToLocale } from "@lib/util/money"
 import { priceBreakdown } from "@lib/util/price-breakdown"
 import { HttpTypes } from "@medusajs/types"
@@ -47,6 +49,27 @@ const CartDropdown = ({
 
   const open = () => setCartDropdownOpen(true)
   const close = () => setCartDropdownOpen(false)
+
+  // FS-34 (spec 03 กฎข้อ 39c2 — owner 2026-11-30): แถวแยกราคา flash/ปกติเหมือนหน้าอื่น — ขอ allocation ครั้งเดียวต่อการเปิด
+  // เฉพาะ cart ที่มี line ได้ส่วนลดอัตโนมัติ (ไม่มี → ไม่ยิง request); ระหว่างรอ/ล้ม → แถวแบบกฎข้อ 159d เดิม (ไม่ค้าง ไม่บล็อก)
+  const [flashUnits, setFlashUnits] = useState<Record<string, number>>({})
+  const allocationCartId =
+    cartDropdownOpen && cartState && mayHaveFlashAllocation(cartState.items ?? [], cartState.promotions)
+      ? cartState.id
+      : null
+  useEffect(() => {
+    if (!allocationCartId) return
+    let active = true
+    getCartFlashAllocations(allocationCartId)
+      .catch(() => null)
+      .then((allocation) => {
+        if (active) setFlashUnits(flashUnitsByLine(allocation))
+      })
+    return () => {
+      active = false
+      setFlashUnits({})
+    }
+  }, [allocationCartId])
 
   const totalItems = countItems(cartState)
 
@@ -241,6 +264,7 @@ const CartDropdown = ({
                                 style="tight"
                                 currencyCode={cartState.currency_code}
                                 showQuantity
+                                flashUnits={flashUnits[item.id]}
                               />
                             </div>
                           </div>

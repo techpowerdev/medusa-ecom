@@ -10,9 +10,11 @@ import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
 
 type ItemsTemplateProps = {
   cart: HttpTypes.StoreCart
+  /** FS-34 (spec 03 กฎข้อ 39): line id → หน่วยราคา flash */
+  flashUnits?: Record<string, number>
 }
 
-const ItemsPreviewTemplate = ({ cart }: ItemsTemplateProps) => {
+const ItemsPreviewTemplate = ({ cart, flashUnits }: ItemsTemplateProps) => {
   const items = cart.items
   const hasOverflow = items && items.length > 4
 
@@ -38,6 +40,7 @@ const ItemsPreviewTemplate = ({ cart }: ItemsTemplateProps) => {
                       type="preview"
                       currencyCode={cart.currency_code}
                       promotions={cart.promotions}
+                      flashUnits={flashUnits?.[item.id]}
                     />
                   )
                 })

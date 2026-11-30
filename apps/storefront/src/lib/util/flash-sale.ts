@@ -119,35 +119,7 @@ type CartLineLike = {
   id: string
   variant_id?: string | null
   quantity: number
-  adjustments?: { promotion_id?: string | null }[] | null
-}
-
-/**
- * FS-15 (กฎข้อ 20b): line ใน cart ที่ได้ส่วนลด flash และ `quantity > remaining_units` → { line id: remaining_units }
- * "ได้ส่วนลด flash" = variant อยู่ในแคมเปญ และ line มี adjustment ของ promotion อัตโนมัติ — store API ของ cart ไม่ให้อ่าน
- * campaign ของ adjustment; ส่วนลดจาก code (`is_automatic=false`) ไม่นับ เพราะ code ชนะ flash (ADR-009)
- */
-export function cartFlashExceeded(
-  items: CartLineLike[],
-  promotions: { id: string; is_automatic?: boolean | null }[] | null | undefined,
-  data: ActiveFlashSales | null,
-  now: number
-): Record<string, number> {
-  const automatic = new Set(
-    (promotions ?? []).filter((p) => p.is_automatic).map((p) => p.id)
-  )
-  const exceeded: Record<string, number> = {}
-  for (const item of items) {
-    const remaining = flashOfferForVariant(data, item.variant_id ?? undefined, now)
-      ?.sale.remaining_units
-    const discounted = (item.adjustments ?? []).some(
-      (a) => !!a.promotion_id && automatic.has(a.promotion_id)
-    )
-    if (remaining != null && discounted && item.quantity > remaining) {
-      exceeded[item.id] = remaining
-    }
-  }
-  return exceeded
+  adjustments?: { promotion_id?: string | null; code?: string | null }[] | null
 }
 
 type CartPromotionLike = { id: string; code?: string | null; is_automatic?: boolean | null }
@@ -155,7 +127,7 @@ export type StaleFlashPromotion = { id: string; code: string }
 
 /**
  * FS-28 (spec 03 กฎข้อ 33b/c): promotion อัตโนมัติ (ไม่ใช่ `GB-`) ที่ line ได้ส่วนลด แต่ variant ไม่มี flash offer ที่ยังไม่เลย `ends_at`
- * ในข้อมูล FS-4 ชุดเดียวกับ `cartFlashExceeded` = "อาจค้าง" (แยก flash หมดออกจาก promotion อัตโนมัติอื่นไม่ได้ก่อนคำนวณใหม่)
+ * ในข้อมูล FS-4 = "อาจค้าง" (แยก flash หมดออกจาก promotion อัตโนมัติอื่นไม่ได้ก่อนคำนวณใหม่)
  * ข้อมูล FS-4 = null (request ล้ม) → null (ไม่ตัดสิน); เรียงตาม id ให้ key ของ sessionStorage คงที่
  */
 export function flashMaybeEnded(
@@ -213,12 +185,28 @@ export type CartFlashAllocations = { lines: FlashAllocationLine[]; stale: boolea
  */
 export function mayHaveFlashAllocation(
   items: CartLineLike[],
-  promotions: CartPromotionLike[] | null | undefined
+  promotions: { id?: string; code?: string | null; is_automatic?: boolean | null }[] | null | undefined
 ): boolean {
+  // FS-34: order ของ store API อาจไม่มี `promotions.id` (ขอ `code`/`is_automatic` — spec 01 กฎข้อ 158f) → จับคู่ด้วย id หรือ code
   const automatic = new Set(
-    (promotions ?? []).flatMap((p) => (p.is_automatic && !p.code?.startsWith("GB-") ? [p.id] : []))
+    (promotions ?? []).flatMap((p) =>
+      p.is_automatic && !p.code?.startsWith("GB-") ? [p.id, p.code].filter((v): v is string => !!v) : []
+    )
   )
-  return items.some((i) => (i.adjustments ?? []).some((a) => !!a.promotion_id && automatic.has(a.promotion_id)))
+  return items.some((i) =>
+    (i.adjustments ?? []).some(
+      (a) => (!!a.promotion_id && automatic.has(a.promotion_id)) || (!!a.code && automatic.has(a.code))
+    )
+  )
+}
+
+/** FS-34 (กฎข้อ 39): line id → หน่วยราคา flash; line หลายแคมเปญ → ค่าต่ำสุด (backend บันทึก k เดียวกันทุกแคมเปญ — กฎข้อ 34c) */
+export function flashUnitsByLine(allocation: CartFlashAllocations | null | undefined): Record<string, number> {
+  const units: Record<string, number> = {}
+  for (const line of allocation?.lines ?? []) {
+    units[line.line_item_id] = Math.min(units[line.line_item_id] ?? Infinity, line.flash_units)
+  }
+  return units
 }
 
 /** FS-35 (กฎข้อ 40b): notice เมื่อ allocation หลังคำนวณใหม่ต่างจากก่อน (`cart-flash-allocation-changed-notice`) */

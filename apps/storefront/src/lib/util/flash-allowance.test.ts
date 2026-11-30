@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import {
   type FlashAllowance,
-  cartCustomerLimitExceeded,
   flashCampaignVariantIds,
   pdpCustomerLimit,
   pdpQuantityOptions,
@@ -166,53 +165,4 @@ describe("pdpQuantityOptions", () => {
   })
 })
 
-describe("cartCustomerLimitExceeded (กฎข้อ 26b)", () => {
-  const promotions = [
-    { id: "promo_flash", is_automatic: true },
-    { id: "promo_code", is_automatic: false },
-  ]
-  const line = (id: string, variant_id: string, quantity: number, promotion_id = "promo_flash") => ({
-    id,
-    variant_id,
-    quantity,
-    adjustments: [{ promotion_id }],
-  })
-
-  it("line flash qty 2 ขณะเหลือสิทธิ์ 1 → { line: 1 }", () => {
-    expect(
-      cartCustomerLimitExceeded([line("li_1", "var_1", 2)], promotions, [
-        allowance({ per_customer_limit: 1, remaining_for_customer: 1 }),
-      ])
-    ).toEqual({ li_1: 1 })
-  })
-
-  it("ไม่เกิน → {}", () => {
-    expect(cartCustomerLimitExceeded([line("li_1", "var_1", 2)], promotions, [allowance()])).toEqual({})
-  })
-
-  it("รวมจำนวนของ line อื่นในแคมเปญเดียวกัน → เตือนทุก line ของแคมเปญนั้น", () => {
-    const allowances = [allowance(), allowance({ variant_id: "var_2" })]
-    expect(
-      cartCustomerLimitExceeded([line("li_1", "var_1", 2), line("li_2", "var_2", 1)], promotions, allowances)
-    ).toEqual({ li_1: 2, li_2: 2 })
-  })
-
-  it("line ที่ไม่ได้ส่วนลด flash (code ชนะ / ไม่มี adjustment) ไม่นับ", () => {
-    expect(
-      cartCustomerLimitExceeded(
-        [line("li_1", "var_1", 3, "promo_code"), { id: "li_2", variant_id: "var_1", quantity: 3, adjustments: [] }],
-        promotions,
-        [allowance()]
-      )
-    ).toEqual({})
-  })
-
-  it("ไม่จำกัดต่อคน / variant ไม่มี allowance → {}", () => {
-    expect(
-      cartCustomerLimitExceeded([line("li_1", "var_1", 9)], promotions, [
-        allowance({ per_customer_limit: null, remaining_for_customer: null }),
-      ])
-    ).toEqual({})
-    expect(cartCustomerLimitExceeded([line("li_1", "var_9", 9)], promotions, [allowance()])).toEqual({})
-  })
-})
+// FS-34 (spec 03 กฎข้อ 39d): cartCustomerLimitExceeded (กฎข้อ 26b) ถูกลบ — เกินสิทธิ์คิดราคาปกติ ไม่เตือนในตะกร้า/ขั้น review แล้ว

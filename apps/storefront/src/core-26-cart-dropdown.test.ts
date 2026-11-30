@@ -12,6 +12,8 @@ const SOURCE = path.resolve(__dirname, "modules/layout/components/cart-dropdown/
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/th/products/t-shirt" }))
 vi.mock("@lib/data/cart", () => ({ retrieveCart: vi.fn(), deleteLineItem: vi.fn() }))
+// FS-34 (spec 03 กฎข้อ 39c2): dropdown ขอ allocation ของ cart ที่มี line flash เมื่อเปิด (server action) — ไม่มีข้อมูล = แถวแบบเดิม
+vi.mock("@lib/data/flash-sales", () => ({ getCartFlashAllocations: vi.fn().mockResolvedValue(null) }))
 vi.mock("@modules/products/components/thumbnail", () => ({ default: () => null }))
 vi.mock("@modules/common/components/localized-client-link", () => ({
   default: ({ children, href: _href, passHref: _p, ...rest }: Record<string, unknown>) =>

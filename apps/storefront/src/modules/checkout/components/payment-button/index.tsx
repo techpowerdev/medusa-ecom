@@ -109,8 +109,6 @@ type PaymentButtonProps = {
   cart: HttpTypes.StoreCart
   /** CORE-35 (กฎข้อ 93): จาก checkout-form — deliveryStepDone กับรายการ option ที่กรองแล้ว */
   deliveryDone: boolean
-  /** FS-21 (spec 03 กฎข้อ 26b): เกินสิทธิ์ flash ต่อคน → disable เหมือนยังไม่พร้อม */
-  blocked?: boolean
   /** PAY-27 (spec 06 กฎข้อ 29a): provider ของ session ล่าสุดที่ `Review` เห็นระหว่างขั้น review เปิดต่อเนื่อง (จำที่ `Review` ที่เดียว) */
   lastProviderId?: string
   "data-testid": string
@@ -119,12 +117,10 @@ type PaymentButtonProps = {
 const PaymentButton: React.FC<PaymentButtonProps> = ({
   cart,
   deliveryDone,
-  blocked = false,
   lastProviderId,
   "data-testid": dataTestId,
 }) => {
   const notReady =
-    blocked ||
     !cart ||
     !cart.shipping_address ||
     !cart.billing_address ||
