@@ -1,0 +1,41 @@
+# OPS-46 (spec 07 AC-66) ผล test ของ describe "OPS-46" ใน ops-runbook.unit.spec.ts — 2026-11-30T17:20Z, Node v22.23.3
+
+## Red: docs/ops/production.md ของ develop (f691d839)
+    ✕ มีหัวข้อ "อัปเกรด/ย้อนกลับ Medusa" (1 ms)
+    ✕ หัวข้อมีคำว่า snapshot (1 ms)
+    ✕ หัวข้อมีคำว่า BullMQ
+    ✕ หัวข้อมีคำว่า ทุก instance พร้อมกัน
+    ✕ หัวข้อมีคำว่า ห้าม downgrade (1 ms)
+    ✕ หัวข้อมีคำว่า FLUSHALL
+    ✕ หัวข้อมีคำว่า login ใหม่
+    ✕ หัวข้อมีคำว่า rediss://
+    ✕ ย้อนกลับขั้น BullMQ ทำตามลำดับ หยุดทุก instance → restore snapshot → ล้าง Redis → deploy image เดิม
+    ✕ อ้างหัวข้อ backup เดิมใน database.md และบอกว่า jobId ที่มี : ถูกเก็บเป็น |
+    ✕ หัวข้อ Redis modules บอกให้ Redis ที่ใช้ TLS ใช้ rediss:// ใน REDIS_URL (กฎข้อ 27c)
+    ✕ ขาไป: หยุดทุก instance (รวม storefront) → snapshot → deploy
+    ✕ ขาไป: ตรวจ scheduler ใน Redis หลังบูตครบทุก scheduled job ของเรา และถ้าไม่ผ่านให้ FLUSHALL (1 ms)
+    ✕ หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"
+Tests:       14 failed, 34 skipped, 48 total
+
+## Red (review #684): 3 test ใหม่บน production.md ของ commit 6e1cff93 (ขาไปยังไม่มีขั้นตรวจ)
+    ✕ ขาไป: หยุดทุก instance (รวม storefront) → snapshot → deploy (1 ms)
+    ✕ ขาไป: ตรวจ scheduler ใน Redis หลังบูตครบทุก scheduled job ของเรา และถ้าไม่ผ่านให้ FLUSHALL (1 ms)
+    ✕ หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"
+Tests:       3 failed, 34 skipped, 11 passed, 48 total
+
+## Green
+    ✓ มีหัวข้อ "อัปเกรด/ย้อนกลับ Medusa" (1 ms)
+    ✓ หัวข้อมีคำว่า snapshot
+    ✓ หัวข้อมีคำว่า BullMQ
+    ✓ หัวข้อมีคำว่า ทุก instance พร้อมกัน
+    ✓ หัวข้อมีคำว่า ห้าม downgrade
+    ✓ หัวข้อมีคำว่า FLUSHALL
+    ✓ หัวข้อมีคำว่า login ใหม่
+    ✓ หัวข้อมีคำว่า rediss://
+    ✓ ย้อนกลับขั้น BullMQ ทำตามลำดับ หยุดทุก instance → restore snapshot → ล้าง Redis → deploy image เดิม (1 ms)
+    ✓ อ้างหัวข้อ backup เดิมใน database.md และบอกว่า jobId ที่มี : ถูกเก็บเป็น |
+    ✓ หัวข้อ Redis modules บอกให้ Redis ที่ใช้ TLS ใช้ rediss:// ใน REDIS_URL (กฎข้อ 27c)
+    ✓ ขาไป: หยุดทุก instance (รวม storefront) → snapshot → deploy (1 ms)
+    ✓ ขาไป: ตรวจ scheduler ใน Redis หลังบูตครบทุก scheduled job ของเรา และถ้าไม่ผ่านให้ FLUSHALL
+    ✓ หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"
+Tests:       34 skipped, 14 passed, 48 total
