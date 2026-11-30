@@ -1,4 +1,5 @@
 import { readFileSync } from "fs"
+import { createRequire } from "module"
 import path from "path"
 
 // PAY-6b: spec 06 AC-16 (ADR-015 D) — runbook "เงินถูกตัดแต่ไม่มี order" และ env OPS_ALERT_EMAIL
@@ -268,7 +269,6 @@ describe("AC-33f runbook คืนเงินล้ม/ค้าง (ADR-029)",
   it("ระบุทางของ order (Refund ใน admin), ยอดคงเหลือ, log ของ Medusa และข้อจำกัดของการเดายอด (review #549)", () => {
     for (const word of [
       "GET /admin/payments/",
-      "Error was thrown trying to cancel payment",
       "Refund ใน admin",
       "incident",
       "order transaction",
@@ -276,6 +276,23 @@ describe("AC-33f runbook คืนเงินล้ม/ค้าง (ADR-029)",
     ]) {
       expect(body).toContain(word)
     }
+  })
+
+  // OPS-44 (spec 07 กฎข้อ 26b, เช็กลิสต์ bump ข้อ 19): ข้อความ log ของ `refundPaymentsStep` ที่ runbook อ้าง = ของ core-flows ที่ติดตั้ง
+  // (2.22.1 "…trying to cancel payment…" → 2.22.7 "…trying to refund payment…")
+  it("อ้างข้อความ log ของ refundPaymentsStep ตรงกับ @medusajs/core-flows ที่ติดตั้ง และไม่เหลือข้อความของเวอร์ชันเก่า", () => {
+    const coreFlows = createRequire(require.resolve("@medusajs/medusa/package.json")).resolve("@medusajs/core-flows")
+    const step = readFileSync(path.join(path.dirname(coreFlows), "payment/steps/refund-payments.js"), "utf8")
+    const message = step.match(/logger\.error\(`(Error was thrown trying to [a-z ]+?) - /)?.[1]
+    expect(message).toBe("Error was thrown trying to refund payment")
+    expect(body).toContain(message)
+    expect(body).not.toContain("Error was thrown trying to cancel payment")
+  })
+
+  // OPS-44 (spec 07 กฎข้อ 26c, Medusa 2.22.7 #17748): refund ที่ provider ปฏิเสธไม่เพิ่ม order transaction แล้ว
+  it("ไม่บอกว่า Medusa เพิ่ม order transaction แม้ refund ล้ม (แก้แล้วใน 2.22.7 #17748)", () => {
+    expect(body).not.toContain("**แม้ refund ล้ม**")
+    expect(body).toContain("#17748")
   })
 })
 

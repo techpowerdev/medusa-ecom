@@ -52,6 +52,17 @@ export function buildJsonLogger(env: Env, stream?: Writable, argv: string[] = pr
 
   // Reporter เลือกทาง spinner จาก NODE_ENV ตอนที่ CLI require ครั้งแรก (`medusa start` ที่ไม่ตั้ง NODE_ENV = dev แล้วค่อยตั้ง
   // production ก่อนโหลด config) จึงต้องส่ง ora ตัวเดียวกับ logger default เสมอ — resolve จาก @medusajs/cli ไม่เพิ่ม dependency
-  const ora = createRequire(require.resolve("@medusajs/cli/package.json"))("ora")
-  return new Reporter({ logger: instance, activityLogger: ora }) as unknown as Logger
+  return new Reporter({ logger: instance, activityLogger: loadOra() }) as unknown as Logger
+}
+
+/**
+ * OPS-44: ตั้งแต่ @medusajs/cli 2.22.7 `ora` เป็น ESM-only — โหลดแบบเดียวกับ `loadOra` ของ `@medusajs/cli/dist/reporter`
+ * (`require("ora").default`; jest โหลด ESM จาก node_modules ไม่ได้ → `undefined` ซึ่ง Reporter ข้าม spinner ให้เอง)
+ */
+function loadOra() {
+  try {
+    return createRequire(require.resolve("@medusajs/cli/package.json"))("ora").default
+  } catch {
+    return undefined
+  }
 }

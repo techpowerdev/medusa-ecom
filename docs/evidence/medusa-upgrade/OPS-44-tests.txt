@@ -1,0 +1,165 @@
+# OPS-44 — bump @medusajs/* 2.22.1 → 2.22.7 (spec 07 รอบ 53, ADR-039 ขั้น A)
+# เครื่อง: Node v22.23.3, pnpm 12.15.0 — 2026-12-01
+
+## RED (ก่อน bump, package.json/lockfile ของ develop f691d839) — AC-60 medusa-pins.unit.spec.ts
+    ✓ package.json มี @medusajs/* อย่างน้อยหนึ่งตัว (1 ms)
+    ✓ apps/backend/package.json มี @medusajs/* อย่างน้อยหนึ่งตัว
+    ✓ apps/storefront/package.json มี @medusajs/* อย่างน้อยหนึ่งตัว (1 ms)
+    ✕ package.json: @medusajs/* ทุกตัวเป็น 2.22.7 แบบ exact (1 ms)
+    ✕ apps/backend/package.json: @medusajs/* ทุกตัวเป็น 2.22.7 แบบ exact (1 ms)
+    ✕ apps/storefront/package.json: @medusajs/* ทุกตัวเป็น 2.22.7 แบบ exact
+    ✕ @medusajs/medusa ที่ติดตั้งจริงเป็นเวอร์ชันเป้าหมาย (1 ms)
+    ✕ @medusajs/dashboard ที่ติดตั้งจริงเป็นเวอร์ชันเป้าหมาย (deps.unit.spec.ts เทียบกับตัวนี้) (1 ms)
+    Expected: "2.22.7"
+    Received: "2.22.1"
+    Expected: "2.22.7"
+    Received: "2.22.1"
+Tests:       5 failed, 3 passed, 8 total
+
+## RED หลัง bump ก่อนแก้โค้ด (สาเหตุจากเวอร์ชันใหม่)
+- medusa-config.translation.unit.spec.ts (ใหม่): 4 failed / 4 — มี entry/flag/env ของ translation อยู่ + โหลด config ไม่ได้ ('Must use import to load ES Module: …/ora@9.4.1/…' จาก json-logger.ts:55)
+- json-logger.unit.spec.ts: 10 failed / 12 — ora ของ @medusajs/cli 2.22.7 เป็น ESM-only (^9.4.1; 2.22.1 = ^5.4.1)
+- ops-runbook.unit.spec.ts: 2 failed / 36 — runbook ยังอ้าง 'Error was thrown trying to cancel payment' และ 'order transaction **แม้ refund ล้ม**'
+
+## GREEN — unit ที่ task นี้แตะ
+PASS src/__tests__/medusa-pins.unit.spec.ts
+    ✓ package.json มี @medusajs/* อย่างน้อยหนึ่งตัว (2 ms)
+    ✓ apps/backend/package.json มี @medusajs/* อย่างน้อยหนึ่งตัว
+    ✓ apps/storefront/package.json มี @medusajs/* อย่างน้อยหนึ่งตัว
+    ✓ package.json: @medusajs/* ทุกตัวเป็น 2.22.7 แบบ exact (1 ms)
+    ✓ apps/backend/package.json: @medusajs/* ทุกตัวเป็น 2.22.7 แบบ exact
+    ✓ apps/storefront/package.json: @medusajs/* ทุกตัวเป็น 2.22.7 แบบ exact
+    ✓ @medusajs/medusa ที่ติดตั้งจริงเป็นเวอร์ชันเป้าหมาย (1 ms)
+    ✓ @medusajs/dashboard ที่ติดตั้งจริงเป็นเวอร์ชันเป้าหมาย (deps.unit.spec.ts เทียบกับตัวนี้) (1 ms)
+PASS src/__tests__/medusa-config.translation.unit.spec.ts
+    ✓ Translation module ถูกลงทะเบียน (ค่าเริ่มต้นของ defineConfig) และไม่ถูกปิด (894 ms)
+    ✓ ไม่ตั้ง featureFlags.translation (flag ถูกลบตั้งแต่ 2.22.7) (255 ms)
+    ✓ medusa-config.ts ไม่ใส่ entry ของ Translation module ซ้ำกับค่าเริ่มต้น
+    ✓ integration-tests/setup.js ไม่ตั้ง MEDUSA_FF_TRANSLATION
+PASS src/admin/__tests__/deps.unit.spec.ts
+    ✓ @medusajs/ui ตรงกับ dependency ของ @medusajs/dashboard แบบ exact (2 ms)
+    ✓ @medusajs/icons ตรงกับ dependency ของ @medusajs/dashboard แบบ exact
+    ✓ react-hook-form ตรงกับ dependency ของ @medusajs/dashboard แบบ exact (1 ms)
+    ✓ @hookform/resolvers ตรงกับ dependency ของ @medusajs/dashboard แบบ exact
+    ✓ zod ตรงกับ dependency ของ @medusajs/dashboard แบบ exact
+    ✓ @tanstack/react-query ตรงกับ dependency ของ @medusajs/dashboard แบบ exact
+    ✓ react-router-dom ตรงกับ dependency ของ @medusajs/dashboard แบบ exact
+    ✓ react-i18next อยู่ใน dependencies และตรงกับ @medusajs/dashboard แบบ exact (2 ms)
+    ✓ i18next อยู่ใน devDependencies (ไม่อยู่ใน dependencies) และตรงกับ @medusajs/dashboard แบบ exact (1 ms)
+    ✓ jest โหลด @medusajs/dashboard/lib ได้ (กฎ 2) (1151 ms)
+PASS src/lib/__tests__/json-logger.unit.spec.ts
+    ✓ log ของ event bus worker บน process worker มี level error และ worker_mode: worker (15 ms)
+    ✓ ทุก level มี worker_mode ตาม env (server) (1 ms)
+    ✓ ไม่ตั้ง MEDUSA_WORKER_MODE → worker_mode: shared (ค่า default ของ workerMode ใน medusa-config) (1 ms)
+    ✓ AC-46a คำสั่ง db:migrate → worker_mode: migrate แม้ MEDUSA_WORKER_MODE=server (1 ms)
+    ✓ AC-46a คำสั่ง db:migrate:search → worker_mode: migrate แม้ MEDUSA_WORKER_MODE=server
+    ✓ AC-46a คำสั่ง db:migrate:scripts → worker_mode: migrate แม้ MEDUSA_WORKER_MODE=server (1 ms)
+    ✓ AC-46a คำสั่ง db:sync-links → worker_mode: migrate แม้ MEDUSA_WORKER_MODE=server
+    ✓ AC-46a `medusa start` ยังได้ worker_mode ตาม env (1 ms)
+    ✓ development → undefined (ใช้ logger ของ Medusa ตามเดิม: format CLI + spinner)
+    ✓ ora ที่ resolve จาก @medusajs/cli โหลดได้นอก jest และ `.default` เป็น function (ทาง activityLogger) (69 ms)
+    ✓ reporter ถูก require ตอน NODE_ENV ว่าง (IS_DEV) แล้ว config เห็น production → activity/progress/success/failure ไม่ throw (18 ms)
+    ✓ NODE_ENV ที่ไม่ใช่ development → มี logger (737 ms)
+    ✓ development → ไม่ตั้ง logger (Medusa ใช้ค่า default) (255 ms)
+Tests:       35 passed, 35 total
+PASS src/__tests__/ops-runbook.unit.spec.ts
+    ✓ มีหัวข้อ "คืนเงินล้ม/ค้าง (ADR-029)" (1 ms)
+    ✓ อ้าง code ของ alert, script refund-orphan-payment และให้ตรวจ Stripe Dashboard ก่อนคืนซ้ำ (1 ms)
+    ✓ ระบุทางของ order (Refund ใน admin), ยอดคงเหลือ, log ของ Medusa และข้อจำกัดของการเดายอด (review #549) (1 ms)
+    ✓ อ้างข้อความ log ของ refundPaymentsStep ตรงกับ @medusajs/core-flows ที่ติดตั้ง และไม่เหลือข้อความของเวอร์ชันเก่า (2 ms)
+    ✓ ไม่บอกว่า Medusa เพิ่ม order transaction แม้ refund ล้ม (แก้แล้วใน 2.22.7 #17748)
+    ✓ ระบุว่า job ตรวจ 200 แถวที่ใหม่ที่สุด และแถวเก่าที่หลุดต้องตรวจด้วยมือ
+    ✓ refund.updated อยู่ในหัวข้อ Stripe webhooks และ events= ของ ci.yml
+    ✓ refund.failed อยู่ในหัวข้อ Stripe webhooks และ events= ของ ci.yml
+    ✓ หัวข้อ Stripe webhooks บอกว่า Medusa คืน not_supported และ subscriber stripe-refund-webhook จัดการ
+    ✓ runbook มี STRIPE_REFUND_FAILED และ checklist ให้ทดสอบด้วยบัตร 4000 0000 0000 5126
+    ✓ source ของ subscriber ไม่ import stripe (อ่าน body ที่ provider ตรวจ signature แล้ว) (1 ms)
+Tests:       25 skipped, 11 passed, 36 total
+
+## GREEN — backend test:unit ชุดเต็ม
+Test Suites: 144 passed, 144 total
+Tests:       2820 passed, 2820 total
+(รอบแรก pg-pool-reset.unit.spec.ts:71 ล้ม 1 ครั้งด้วย timing ใต้โหลด — รันแยก 3 ครั้งผ่าน 8/8 ทุกครั้ง; ไม่เกี่ยวกับ bump)
+
+## GREEN — storefront test:unit (vitest)
+ Test Files  154 passed (154)
+      Tests  2263 passed (2263)
+
+## GREEN — integration (รันในเครื่องทีละไฟล์, --listTests = 1)
+### PASS integration-tests/http/refund-failure-scan.spec.ts (14.398 s)
+      ✓ job config: name, every 15 minutes (845 ms)
+      ✓ (a) provider throws → refundPaymentsWorkflow swallows it (2.22.1–2.22.7) and leaves a soft-deleted failed refund row (697 ms)
+      ✓ (a) failed refund → one REFUND_FAILED email + error log; running again sends and logs nothing more (459 ms)
+      ✓ (b) refund failed then succeeded later (provider back to normal) → no alert (491 ms)
+      ✓ (c) pending refund row: +30 minutes → nothing; +61 minutes → one REFUND_STUCK (471 ms)
+      ✓ (c) failed refund older than 7 days from now → nothing (355 ms)
+      ✓ (d) OPS_ALERT_EMAIL not set → no notification + warn (error log still written) (392 ms)
+      ✓ (d) the email provider fails once → retried next run with exactly one success email, then never again (review #550) (363 ms)
+      ✓ (PAY-23, AC-36) admin cancels an order and the refund fails → REFUND_FAILED alert carries that order's id (505 ms)
+      ✓ (OPS-44, #17748) refund rejected by the provider adds no order transaction; a later successful refund adds exactly one (365 ms)
+      ✓ (PAY-23, AC-36) more than 200 rows → newest first: the newest of 201 is checked, warn REFUND_SCAN_TRUNCATED (1339 ms)
+      ✓ (d) notification provider throws on the first of two rows → job does not throw, logs error, second row is still sent (338 ms)
+Tests:       12 passed, 12 total
+### PASS integration-tests/http/complete-after-payment-log.spec.ts (17.668 s)
+    ✓ flash เกินสิทธิ์หลัง capture → warn 1 บรรทัด (cart_id, payment_session_id, code) ก่อน log ของ Medusa และคืนเงิน 1 รายการ (2517 ms)
+    ✓ step หลัง hook validate ล้มหลัง capture → warn 1 บรรทัด และคืนเงิน 1 รายการ (1609 ms)
+    ✓ PAY-9 hotfix: ระหว่าง compensation execution ของ complete-cart ยังไม่จบแม้ refund ถูกบันทึกแล้ว; จบแล้วไม่มี session ที่อ้าง PI เดิม (1934 ms)
+    ✓ AC-48b logger ของ prod ไม่มีชื่อ/อีเมล/เบอร์/ที่อยู่ของลูกค้า แต่ยังมี CART_COMPLETION_FAILED_AFTER_PAYMENT พร้อม cart_id (1871 ms)
+    ✓ complete ล้มก่อนมีการชำระ (ยังไม่ capture) → ไม่มี warn นี้ (1821 ms)
+Tests:       5 passed, 5 total
+### PASS integration-tests/http/fs-31-flash-split-pricing.spec.ts (31.532 s)
+    ✓ (a) limit 2 already used → a new cart has no flash adjustment, full price, completes without booking (2184 ms)
+    ✓ (b) limit 2 used 1 → qty 3 gets the discount of 1 unit; complete books 1 unit (2821 ms)
+    ✓ (c) total_cap=3, units_sold=2 → qty 2 discounted for 1 unit; cap full → a new cart is full price and completes (2607 ms)
+    ✓ (d) max_quantity=1, limit 2, qty 3 → 1 unit discounted, completes, usage 1 (1758 ms)
+    ✓ (e) A qty 1 added first + B qty 2 in one campaign, limit 2 → A 1, B 1; B discounted like a 1-unit reference (1879 ms)
+    ✓ (f) a code wins over flash: no flash adjustment and no allocation; removing the code brings them back (1424 ms)
+    ✓ (d2) a non-flash line discounted by another automatic promotion keeps the same adjustment (2439 ms)
+    ✓ (g) race on the limit → FLASH_LIMIT_EXCEEDED; recomputing gives 1 discounted unit and completes (2672 ms)
+    ✓ (g) race on the cap → FLASH_SOLD_OUT; recomputing gives the regular price and completes (2598 ms)
+    ✓ (h) quantity update and line removal follow the allocation; a failure after the hook restores the previous set (1662 ms)
+    ✓ (i) cancelling the order of (b) returns only the flash-priced unit (1799 ms)
+Tests:       11 passed, 11 total
+### PASS integration-tests/http/evoucher-orphan-shipping.spec.ts (27.668 s)
+    ✓ ลบสินค้าจัดส่ง เหลือ voucher → ไม่มี method, shipping_total 0, total 500 และ order ไม่มีค่าส่ง (2546 ms)
+    ✓ cart ที่มี payment collection ก่อนลบ → amount 500 และ session เดิมถูกล้าง (2553 ms)
+    ✓ cart voucher ล้วนที่มี method digital-delivery → แก้จำนวน line แล้วยังมี method นั้น 1 ตัว (2249 ms)
+    ✓ cart ผสมที่ method Standard → ลบเฉพาะ voucher แล้ว method ยังอยู่ และ total ลดเฉพาะราคา voucher (2234 ms)
+    ✓ cart voucher ล้วน POST shipping-methods ด้วย Standard → 200 และ method อยู่ใน cart (1724 ms)
+    ✓ cart voucher ล้วนที่มี Standard เมื่อแก้จำนวน line → Standard ถูกลบ, shipping_total 0 (2194 ms)
+    ✓ cart voucher ล้วนที่มี Standard เมื่อเพิ่ม voucher → Standard ถูกลบ, shipping_total 0 (2185 ms)
+    ✓ cart voucher ล้วนที่มี Standard เมื่อแก้ cart (email) → Standard ถูกลบ, shipping_total 0 (2595 ms)
+    ✓ cart ที่มีแต่สินค้าจัดส่ง ลบ line สุดท้าย → method ไม่ถูกแตะ (2447 ms)
+Tests:       9 passed, 9 total
+### PASS integration-tests/http/affiliate-auth.spec.ts (14.001 s)
+      ✓ registers an affiliate as pending without creating a customer (681 ms)
+      ✓ logs in at /auth/affiliate/emailpass and reads /affiliate/me (648 ms)
+      ✓ returns has_payout_info for payout_info {"bank_name": "x"} as true without payout_info (AC-39) (342 ms)
+      ✓ returns has_payout_info for payout_info null as false without payout_info (AC-39) (329 ms)
+      ✓ returns has_payout_info for payout_info {} as false without payout_info (AC-39) (316 ms)
+      ✓ rejects registering twice with the same auth identity (300 ms)
+      ✓ rejects a duplicate affiliate code (342 ms)
+      ✓ rejects a reserved affiliate code and accepts a similar non-reserved code (AC-53) (264 ms)
+      ✓ rejects an email field in the register body and creates no affiliate (AC-15) (247 ms)
+      ✓ requires authentication to register an affiliate (173 ms)
+      ✓ returns 401 on /affiliate/me without a token (161 ms)
+      ✓ returns 401 on /affiliate/me for a customer token (313 ms)
+      ✓ does not let a customer token register as an affiliate (447 ms)
+Tests:       13 passed, 13 total
+### PASS integration-tests/http/store-locales.spec.ts (9.256 s)
+    ✓ GET /store/locales returns th-TH and en-US on a freshly seeded DB (403 ms)
+    ✓ adds missing locales on a DB seeded before CORE-7 (region Thailand exists) (439 ms)
+    ✓ keeps locales added by admin and does not duplicate on re-run (599 ms)
+    ✓ serves Thai source content by default and English from the Translation module via x-medusa-locale (407 ms)
+Tests:       4 passed, 4 total
+
+## lint / typecheck
+pnpm lint: exit 0 — apps/backend lint: ✖ 4 problems (0 errors, 4 warnings)
+pnpm typecheck: exit 0 (backend + admin tsconfig + storefront)
+
+## build + boot (NODE_ENV=production build; `medusa start` จาก .medusa/server โดยไม่ตั้ง NODE_ENV, Redis db 10, DB medusa_ops44)
+build: Backend build completed + Frontend build completed (exit 0)
+db:migrate: MODULE: translation (Translation module ค่าเริ่มต้นของ defineConfig) — ไม่มี warn เรื่อง module ซ้ำ/flag
+boot log: 33 บรรทัด, level warn/error = 0, MEDUSA_FF_TRANSLATION = 0 (2.22.1 log 'Using flag MEDUSA_FF_TRANSLATION' — docs/evidence/ops/OPS-3-tests.txt:50)
+✔ Server is ready on port: 9657 – 1919ms
+GET /health → 200; header ใหม่ (#17763): X-Content-Type-Options: nosniff, X-Frame-Options: SAMEORIGIN, Content-Security-Policy: frame-ancestors 'self'; GET /app → 200

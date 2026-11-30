@@ -66,3 +66,10 @@ spec 06 กฎข้อ 4/7D/13/17/21 และหัวข้อ "Follow-up ร
 - **upstream**: ไม่เปิด issue (owner Q-P20 2026-11-24) — บันทึกปัญหาของ Medusa ไว้ใน ADR นี้: `refundPaymentsStep` กลืน error และ `refundPaymentsWorkflow` เพิ่ม order transaction ของ refund ที่ล้ม
 - **go-live**: PAY-20/PAY-21 อยู่ใน v0.3.1 (ก่อน go-live); endpoint ของ live mode ต้องสมัคร `refund.updated` + `refund.failed` และตั้ง `OPS_ALERT_EMAIL` (go-live checklist ข้อใหม่ที่ PAY-21 เพิ่ม)
 - การย้อนกลับ: ลบ job/subscriber และ event ใน Dashboard — ไม่มี migration
+
+## ภาคผนวก 2026-12-01 — Medusa 2.22.7 (OPS-44, ADR-039 Consequences)
+บริบทข้อ 1 ส่วน "`refundPaymentsWorkflow` เพิ่ม order transaction ของ refund แม้ refund ล้ม" ไม่จริงแล้วตั้งแต่ 2.22.7 (#17748): workflow กรอง
+`orderTransactionData` เฉพาะ payment ที่ `refundPaymentsStep` คืนผลสำเร็จ (`@medusajs/core-flows/dist/payment/workflows/refund-payments.js` — `refundedIds`)
+ยืนยันด้วย integration `refund-failure-scan.spec.ts` "(OPS-44, #17748)" (refund ที่ provider ปฏิเสธ → ไม่มี transaction `refund`; refund ที่สำเร็จ → 1 รายการ)
+ส่วนที่เหลือของบริบทยังจริง: `refundPaymentsStep` ยังกลืน error (ข้อความ log เปลี่ยนเป็น `Error was thrown trying to refund payment - …`) และแถว `failed` ยัง soft-delete
+— การตัดสินใจของ ADR นี้ (job + subscriber) ไม่เปลี่ยน; runbook ข้อ 5 ของ `REFUND_FAILED` แก้ตามแล้ว

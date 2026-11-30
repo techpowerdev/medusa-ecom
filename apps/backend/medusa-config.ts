@@ -89,13 +89,9 @@ module.exports = defineConfig({
         ],
       },
     },
-    // CORE-7 (ADR-008): เนื้อหาสินค้าหลายภาษา — experimental ต้องเปิดคู่กับ featureFlags.translation
-    { resolve: '@medusajs/medusa/translation' },
+    // CORE-7 (ADR-008): Translation module (เนื้อหาหลายภาษา) เป็นค่าเริ่มต้นของ defineConfig ตั้งแต่ 2.22.7 — ไม่ต้องใส่ entry/flag (OPS-44)
     ...buildInfraModules(process.env, redisUrl),
   ],
-  featureFlags: {
-    translation: true,
-  },
   // OPS-3 (spec 07 AC-18): log JSON มี field worker_mode สำหรับ alert ของ worker (src/lib/json-logger.ts)
   logger: buildJsonLogger(process.env),
 })

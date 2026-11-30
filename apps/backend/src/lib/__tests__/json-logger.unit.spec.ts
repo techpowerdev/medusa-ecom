@@ -1,3 +1,4 @@
+import { execFileSync } from "child_process"
 import { Writable } from "stream"
 import { buildJsonLogger } from "../json-logger"
 
@@ -93,6 +94,18 @@ describe("buildJsonLogger (OPS-3, AC-18)", () => {
   it("development → undefined (ใช้ logger ของ Medusa ตามเดิม: format CLI + spinner)", () => {
     expect(buildJsonLogger({ NODE_ENV: "development", MEDUSA_WORKER_MODE: "worker" })).toBeUndefined()
     expect(buildJsonLogger({})).toBeUndefined()
+  })
+
+  // OPS-44 (เช็กลิสต์ bump ข้อ 5): ตั้งแต่ @medusajs/cli 2.22.7 `ora` เป็น ESM-only (^9) — Reporter ของ Medusa ใช้
+  // `require("ora").default` และยอมให้เป็น undefined ใน jest; นอก jest (Node 22 require ESM ได้) ต้องได้ function
+  it("ora ที่ resolve จาก @medusajs/cli โหลดได้นอก jest และ `.default` เป็น function (ทาง activityLogger)", () => {
+    const script = [
+      "const { createRequire } = require('module')",
+      "const ora = createRequire(require.resolve('@medusajs/cli/package.json'))('ora')",
+      "process.stdout.write(typeof ora.default)",
+    ].join(";")
+    const out = execFileSync(process.execPath, ["-e", script], { cwd: __dirname }).toString()
+    expect(out).toBe("function")
   })
 })
 

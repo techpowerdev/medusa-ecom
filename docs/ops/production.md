@@ -353,25 +353,27 @@ Medusa 2.22.1 `compensatePaymentIfNeededStep` คืนเงินเต็ม�
 ตอน bump `@medusajs/*` ตรวจว่าสอง log นี้ยังเกิด (spec 07 checklist bump ข้อ 11; integration `complete-after-payment-log.spec.ts`) แล้วปรับหัวข้อนี้
 
 ## คืนเงินล้ม/ค้าง (ADR-029)
-ที่มา: Medusa 2.22.1 `refundPaymentsWorkflow` (ทางคืนเงินของ complete cart ล้มหลังตัดเงิน, admin ยกเลิก order, GB-21, script `refund-orphan-payment`)
-**กลืน error** ของ provider — เขียนแค่ log `Error was thrown trying to cancel payment - <payment_id> - …` ไม่มี event; Payment module เก็บแถว refund
+ที่มา: Medusa `refundPaymentsWorkflow` (ทางคืนเงินของ complete cart ล้มหลังตัดเงิน, admin ยกเลิก order, GB-21, script `refund-orphan-payment`)
+**กลืน error** ของ provider — เขียนแค่ log `Error was thrown trying to refund payment - <payment_id> - …` (ข้อความของ 2.22.7; 2.22.1 ใช้ "…cancel payment…"
+— ขึ้นต้นเหมือนบรรทัดของหัวข้อ OPS-32 ข้างบน จึงตัดสินจาก `refunds` ของ payment เสมอ ไม่ใช่จากข้อความ) ไม่มี event; Payment module เก็บแถว refund
 `failed` (soft-delete) หรือ `pending` (ระหว่างรอ provider) ไว้ job `refund-failure-scan` (worker, ทุก 15 นาที, `apps/backend/src/jobs/refund-failure-scan.ts`)
 ตรวจแถวย้อนหลัง 7 วัน แล้วเขียน log error ขึ้นต้นด้วย code (มี `refund_id`, `payment_id`, `amount`, `currency_code`, `provider_id`, `cart_id`/`order_id`, `note`)
 และส่งอีเมล template `refund-failed` หา `OPS_ALERT_EMAIL` ครั้งเดียวต่อแถว refund (ไม่ตั้ง env → log error ซ้ำทุกรอบจนพ้น 7 วัน + warn)
 เกิน 200 แถวต่อรอบ → warn `REFUND_SCAN_TRUNCATED`: job ตรวจเฉพาะ 200 แถวที่ใหม่ที่สุด (เรียง `created_at` ใหม่ก่อน — spec 06 กฎข้อ 26c) refund ที่เพิ่งล้มจึงถูกแจ้งภายในรอบเสมอ
 แถวที่เก่ากว่านั้นไม่ถูกตรวจในรอบนั้น (ปกติถูกแจ้งไปแล้วในรอบก่อน แต่ถ้าล้มพร้อมกันเกิน 200 แถวใน 15 นาที แถวเก่าของชุดนั้นมีแค่ warn)
-— ตรวจ refund ที่ล้ม/ค้างด้วยมือ (`GET /admin/payments/<payment_id>` ของ payment ที่มี log `Error was thrown trying to cancel payment`)
+— ตรวจ refund ที่ล้ม/ค้างด้วยมือ (`GET /admin/payments/<payment_id>` ของ payment ที่มี log `Error was thrown trying to refund payment`)
 อีเมลที่ส่งล้ม (Resend ล่ม/429) ถูกส่งใหม่รอบถัดไปจนสำเร็จหนึ่งฉบับ (แถว notification ที่ล้มถูก soft-delete ก่อนส่งใหม่)
 
 ### `REFUND_FAILED` — provider ปฏิเสธ refund และ payment ยังมียอดที่ไม่ถูกคืน
-1. `GET /admin/payments/<payment_id>` → ดู `captures`/`refunds` ว่ายอดคงเหลือ (captured − refunded) ยังเท่าไร และหา log `Error was thrown trying to cancel payment`
+1. `GET /admin/payments/<payment_id>` → ดู `captures`/`refunds` ว่ายอดคงเหลือ (captured − refunded) ยังเท่าไร และหา log `Error was thrown trying to refund payment`
    ของ payment นั้นเพื่อดูสาเหตุจาก provider
 2. collection **ไม่ผูก order** (`cart_id` ใน alert, `order_id` ว่าง) → script `refund-orphan-payment` ตามหัวข้อ "เงินถูกตัดแต่ไม่มี order (ADR-015)"
    (`medusa exec ./src/scripts/refund-orphan-payment.ts <payment_id>`)
 3. collection **ผูก order** → Refund ใน admin ที่หน้า order (ยอดที่เหลือ)
 4. Stripe ปฏิเสธซ้ำ (เช่นพร้อมเพย์ "Cannot send email" — Stripe ส่งอีเมลขอเลขบัญชีลูกค้าไม่ได้) → คืนนอก Stripe (โอนเงิน) แล้ว note ใน order (ถ้ามี)
    และบันทึก incident (payment, จำนวนเงิน, วิธีคืน, ผู้ทำ)
-5. order ที่ยกเลิกแล้ว refund ล้ม: Medusa เพิ่ม order transaction ของ refund **แม้ refund ล้ม** → ยอด refund ใน order ไม่ตรงเงินจริง — note ไว้ใน order และ incident
+5. order ที่ยกเลิกแล้ว refund ล้ม: ตั้งแต่ Medusa 2.22.7 (#17748) refund ที่ล้มไม่เพิ่ม order transaction แล้ว (2.22.1 เพิ่มให้จนยอดใน order ไม่ตรงเงินจริง)
+   — order ที่ refund ล้มก่อน bump ยังมี transaction เกินอยู่ ให้ note ไว้ใน order และ incident
 
 ### `REFUND_STUCK` — แถว refund `pending` ไม่ขยับเกิน 60 นาที (process ตายระหว่างรอ provider = ไม่รู้ผล)
 **ตรวจ refund ของ PI ใน Stripe Dashboard ก่อน**คืนซ้ำ (กันคืนสองครั้ง): มี refund ของยอดนี้แล้ว → ไม่ต้องคืนเพิ่ม note + incident; ไม่มี → ทำตาม `REFUND_FAILED` ข้อ 2–4
