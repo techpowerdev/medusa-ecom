@@ -40,16 +40,22 @@ export async function reserveFlashSaleForCart(
     fields: ["id", "campaign_id"],
     filters: { id: promotionIds },
   })
+  // FS-30 (กฎข้อ 36): นับหน่วยราคา flash จาก allocation ที่ hook setPromotionContext บันทึก (ไม่ตรง → quantity เต็ม)
+  const flashSale: FlashSaleModuleService = container.resolve(FLASH_SALE_MODULE)
+  const allocations = await flashSale.listFlashSaleCartAllocations(
+    { cart_id: cart.id },
+    { select: ["line_item_id", "campaign_id", "quantity", "units"] }
+  )
   const units = campaignUnitsInCart(
     items,
-    Object.fromEntries(promotions.map((p) => [p.id, p.campaign_id]))
+    Object.fromEntries(promotions.map((p) => [p.id, p.campaign_id])),
+    allocations
   )
   if (!units.length) {
     return
   }
 
   // campaign ที่ไม่มี FlashSaleConfig ไม่ใช่ flash sale → ไม่ตรวจไม่จอง (กฎข้อ 9)
-  const flashSale: FlashSaleModuleService = container.resolve(FLASH_SALE_MODULE)
   const configs = await flashSale.listFlashSaleConfigs(
     { campaign_id: units.map((u) => u.campaign_id) },
     { select: ["campaign_id"] }

@@ -178,7 +178,37 @@ medusaIntegrationTestRunner({
       const { result: session } = await createPaymentSessionsWorkflow(container).run({
         input: { payment_collection_id: collection.id, provider_id: providerId },
       })
-      return { cartId: cart.id, collectionId: collection.id, session }
+      return { cartId: cart.id, collectionId: collection.id, session, customerId: customer.customerId }
+    }
+
+    // FS-31 (spec 03 รอบ 52, AC-38 g/j): ส่วนที่เกินสิทธิ์คิดราคาปกติแล้ว — FLASH_LIMIT_EXCEEDED เกิดเฉพาะ race:
+    // หลัง cart คำนวณราคา flash ไว้ ลูกค้าคนเดิม complete cart อื่น (flash 1 หน่วย) จนสิทธิ์ (limit 1) หมด
+    async function useAllowanceInAnotherCart(customerId: string) {
+      const { result: cart } = await createCartWorkflow(container).run({
+        input: {
+          region_id: regionId,
+          customer_id: customerId,
+          shipping_address: {
+            first_name: "Test",
+            last_name: "Buyer",
+            address_1: "1 Test Rd",
+            city: "Bangkok",
+            postal_code: "10110",
+            country_code: "th",
+          },
+          items: [{ variant_id: variantId, quantity: 1 }],
+        },
+      })
+      await addShippingMethodToCartWorkflow(container).run({
+        input: { cart_id: cart.id, options: [{ id: shippingOptionId }] },
+      })
+      const { result: collection } = await createPaymentCollectionForCartWorkflow(container).run({
+        input: { cart_id: cart.id },
+      })
+      await createPaymentSessionsWorkflow(container).run({
+        input: { payment_collection_id: collection.id, provider_id: "pp_system_default" },
+      })
+      await completeCartWorkflow(container).run({ input: { id: cart.id } })
     }
 
     // webhook payment_intent.succeeded (Stripe ตัดเงินแล้ว) → authorize + capture แล้ว complete cart
@@ -202,7 +232,8 @@ medusaIntegrationTestRunner({
 
     it("flash เกินสิทธิ์หลัง capture → warn 1 บรรทัด (cart_id, payment_session_id, code) ก่อน log ของ Medusa และคืนเงิน 1 รายการ", async () => {
       await flashLimitOne()
-      const { cartId, collectionId, session } = await readyCart(2, "pp_stripe_stripe")
+      const { cartId, collectionId, session, customerId } = await readyCart(2, "pp_stripe_stripe")
+      await useAllowanceInAnotherCart(customerId)
 
       await captured(session)
 
@@ -245,7 +276,8 @@ medusaIntegrationTestRunner({
     // execution ของ complete-cart (store: true) เป็นสถานะจบหลัง compensation ทั้งหมด (รวม recreate รอบสองของ deletePaymentSessionsStep)
     it("PAY-9 hotfix: ระหว่าง compensation execution ของ complete-cart ยังไม่จบแม้ refund ถูกบันทึกแล้ว; จบแล้วไม่มี session ที่อ้าง PI เดิม", async () => {
       await flashLimitOne()
-      const { cartId, collectionId, session } = await readyCart(2, "pp_stripe_stripe")
+      const { cartId, collectionId, session, customerId } = await readyCart(2, "pp_stripe_stripe")
+      await useAllowanceInAnotherCart(customerId)
       const firstIntent = (session.data as { id: string }).id
       const admin = await createAdminUser(container, `pay9-hotfix-${seq}@example.com`)
       const startedAt = new Date(Date.now() - 60_000).toISOString()
@@ -363,7 +395,8 @@ medusaIntegrationTestRunner({
         },
       }))
       await flashLimitOne()
-      const { cartId, session } = await readyCart(2, "pp_stripe_stripe", tag)
+      const { cartId, session, customerId } = await readyCart(2, "pp_stripe_stripe", tag)
+      await useAllowanceInAnotherCart(customerId)
 
       await captured(session)
 
@@ -386,7 +419,8 @@ medusaIntegrationTestRunner({
 
     it("complete ล้มก่อนมีการชำระ (ยังไม่ capture) → ไม่มี warn นี้", async () => {
       await flashLimitOne()
-      const { cartId } = await readyCart(2, "pp_system_default")
+      const { cartId, customerId } = await readyCart(2, "pp_system_default")
+      await useAllowanceInAnotherCart(customerId)
 
       const { errors } = await completeCartWorkflow(container).run({ input: { id: cartId }, throwOnError: false })
 

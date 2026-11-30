@@ -33,3 +33,15 @@ export const StoreGetFlashSaleAllowanceParams = z.object({
     ),
 })
 export type StoreGetFlashSaleAllowanceParams = z.infer<typeof StoreGetFlashSaleAllowanceParams>
+
+// GET /store/customers/me/flash-sales/allocations (FS-32, spec 03 กฎข้อ 37) — ต้องมี cart_id หรือ order_id อย่างใดอย่างหนึ่ง
+export const StoreGetFlashSaleAllocationsParams = z
+  .object({
+    cart_id: z.string().min(1).optional(),
+    order_id: z.string().min(1).optional(),
+  })
+  .refine((q) => !!q.cart_id !== !!q.order_id, {
+    message: "Exactly one of cart_id or order_id is required",
+    path: ["cart_id"],
+  })
+export type StoreGetFlashSaleAllocationsParams = z.infer<typeof StoreGetFlashSaleAllocationsParams>

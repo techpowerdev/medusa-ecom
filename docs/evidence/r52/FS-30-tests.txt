@@ -1,0 +1,69 @@
+# FS-30 — evidence ของ test (spec 03 รอบ 52 กฎข้อ 36, AC-37)
+# base: feat/FS-29-flash-cart-allocation (stack บน origin/develop e8f34f54) · Medusa 2.22.1 · Node v24.12.0
+
+## Red — hook reserveFlashSaleForCart ของ develop (ยังนับ quantity เต็ม)
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-30-reserve-allocation.spec.ts
+    ✕ (AC-37) qty 3, limit 2, allocation units 1 → order; reservation 1, usage 1, units_sold +1 (1312 ms)
+    ✓ no allocation → counts the full quantity 3 (FLASH_LIMIT_EXCEEDED) (1342 ms)
+    ✓ allocation.quantity ≠ line quantity → counts the full quantity (FLASH_LIMIT_EXCEEDED) (1067 ms)
+    ✓ an allocation of a line without the flash adjustment is not counted (1343 ms)
+Tests:       1 failed, 3 passed, 4 total
+  ●  › (AC-37) qty 3, limit 2, allocation units 1 → order; reservation 1, usage 1, units_sold +1
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 5
+
+      Object {
+    -   "ok": true,
+    -   "orderId": Any<String>,
+    +   "code": "FLASH_LIMIT_EXCEEDED",
+    +   "message": "Flash sale limit per customer exceeded",
+    +   "ok": false,
+    +   "status": 409,
+
+unit (โค้ด develop): campaignUnitsInCart with allocations — 3 failed (นับ quantity เต็มเสมอ)
+
+## Green
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-30-reserve-allocation.spec.ts
+    ✓ (AC-37) qty 3, limit 2, allocation units 1 → order; reservation 1, usage 1, units_sold +1 (1236 ms)
+    ✓ no allocation → counts the full quantity 3 (FLASH_LIMIT_EXCEEDED) (1007 ms)
+    ✓ allocation.quantity ≠ line quantity → counts the full quantity (FLASH_LIMIT_EXCEEDED) (874 ms)
+    ✓ an allocation of a line without the flash adjustment is not counted (884 ms)
+Tests:       4 passed, 4 total
+
+$ TEST_TYPE=integration:http jest integration-tests/http/flash-sale-limits.spec.ts (AC-2 c, AC-7, AC-9, AC-10 เดิม — ไม่แก้)
+    ✓ cart line gets the flash adjustment from the campaign promotion (1472 ms)
+    ✓ AC-3 total_cap=10 and 10 units sold → the 11th checkout fails FLASH_SOLD_OUT (4071 ms)
+    ✓ AC-9 a failure after the hook reserved → usage, units_sold and the reservation are rolled back (1358 ms)
+    ✓ AC-10 completing an already completed cart returns the same order without booking again (902 ms)
+    ✓ AC-11 (b) units_sold=10 with total_cap lowered to 5 → a 1-unit checkout fails FLASH_SOLD_OUT (848 ms)
+    ✓ a cart without flash sale config (plain campaign) completes without booking (931 ms)
+      ✓ (c) a new customer completing 2 units succeeds; usage and units_sold are booked immediately (1813 ms)
+      ✓ (a) a customer who already bought 2 units cannot complete 1 more (FLASH_LIMIT_EXCEEDED) (2097 ms)
+      ✓ (b) counts the full line quantity (3) even when the promotion discounts max_quantity=1 (986 ms)
+      ✓ (a) 50 concurrent checkouts of different customers under total_cap=20 → exactly 20 succeed (12739 ms)
+      ✓ (b) one customer, 2 carts × 2 units, per_customer_limit=2, completed concurrently → 1 succeeds (1502 ms)
+Tests:       11 passed, 11 total
+
+$ TEST_TYPE=unit jest src/lib/__tests__/flash-sale-units.unit.spec.ts
+    ✓ returns nothing for a cart without adjustments (1 ms)
+    ✓ counts the full line quantity, not the discounted max_quantity
+    ✓ sums lines per campaign and sorts by campaign_id
+    ✓ counts a line once per campaign even with several adjustments of that campaign
+    ✓ ignores adjustments of promotions outside any known campaign and null entries
+    ✓ accepts BigNumber-like quantities
+    ✓ counts allocation units when the line still has the campaign adjustment and the quantity matches (1 ms)
+    ✓ falls back to the full quantity when there is no matching allocation or its quantity differs
+    ✓ ignores allocations of lines without an adjustment of that campaign
+    ✓ a line in two campaigns uses the allocation of each campaign
+    ✓ namespaces the lock per (campaign_id, customer_id)
+Tests:       11 passed, 11 total
+
+$ pnpm --filter backend test:unit
+Test Suites: 142 passed, 142 total
+Tests:       2788 passed, 2788 total
+(mock ของ flash module ใน src/workflows/hooks/__tests__/flash-sale-lock-timing.unit.spec.ts เพิ่ม listFlashSaleCartAllocations — hook อ่าน allocation แล้ว)
+
+$ pnpm lint (backend) → 0 errors · pnpm typecheck → ผ่าน

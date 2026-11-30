@@ -9,6 +9,7 @@ import {
 import type { Context } from "@medusajs/framework/types"
 import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/knex"
 import { FLASH_LIMIT_EXCEEDED, FLASH_SOLD_OUT } from "./errors"
+import FlashSaleCartAllocation from "./models/flash-sale-cart-allocation"
 import FlashSaleConfig from "./models/flash-sale-config"
 import FlashSaleReservation from "./models/flash-sale-reservation"
 import FlashSaleUsage from "./models/flash-sale-usage"
@@ -17,6 +18,15 @@ export type ReserveForCartInput = {
   cart_id: string
   customer_id: string
   campaigns: { campaign_id: string; units: number }[]
+}
+
+/** FS-29: แถว allocation ของ cart (ไม่มี id/cart_id — `replaceCartAllocations` ผูก cart ให้) */
+export type CartAllocationRow = {
+  line_item_id: string
+  variant_id: string | null
+  campaign_id: string
+  quantity: number
+  units: number
 }
 
 export type ReleasedReservation = { id: string; campaign_id: string; customer_id: string; units: number }
@@ -39,6 +49,7 @@ class FlashSaleModuleService extends MedusaService({
   FlashSaleConfig,
   FlashSaleUsage,
   FlashSaleReservation,
+  FlashSaleCartAllocation,
 }) {
   /**
    * FS-3: จองสิทธิ์ flash ของ cart ทุก campaign ใน transaction เดียว (spec 03 "Workflows / hooks" ข้อ 3)
@@ -202,6 +213,66 @@ class FlashSaleModuleService extends MedusaService({
     for (const row of byCampaign(rows)) {
       await this.adjustCounters_(manager, row, 1)
     }
+  }
+
+  /**
+   * FS-29 (spec 03 รอบ 52 "Workflows / hooks"): แทนชุด allocation ทั้งหมดของ cart ด้วย `rows` ใน transaction เดียว
+   * (ลบชุดเดิมแล้ว insert ชุดใหม่) คืนชุดเดิม — เป็น input ของ compensation (`restoreCartAllocations`)
+   * แถวใดผิด check/unique → rollback ทั้งชุด ชุดเดิมคงอยู่
+   */
+  @InjectManager()
+  async replaceCartAllocations(
+    cartId: string,
+    rows: CartAllocationRow[],
+    @MedusaContext() sharedContext: Context<SqlEntityManager> = {}
+  ): Promise<CartAllocationRow[]> {
+    return await this.replaceCartAllocations_(cartId, rows, sharedContext)
+  }
+
+  /** compensation: คืนชุด allocation ที่ `replaceCartAllocations` คืนมา — idempotent (เรียกซ้ำได้ผลเดิม) */
+  @InjectManager()
+  async restoreCartAllocations(
+    cartId: string,
+    rows: CartAllocationRow[],
+    @MedusaContext() sharedContext: Context<SqlEntityManager> = {}
+  ): Promise<void> {
+    await this.replaceCartAllocations_(cartId, rows, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async replaceCartAllocations_(
+    cartId: string,
+    rows: CartAllocationRow[],
+    @MedusaContext() sharedContext: Context<SqlEntityManager> = {}
+  ): Promise<CartAllocationRow[]> {
+    const manager = sharedContext.transactionManager!
+    const previous = await manager.execute<CartAllocationRow[]>(
+      `DELETE FROM flash_sale_cart_allocation WHERE cart_id = ? AND deleted_at IS NULL
+       RETURNING line_item_id, variant_id, campaign_id, quantity, units`,
+      [cartId]
+    )
+    if (rows.length) {
+      await manager.execute(
+        `INSERT INTO flash_sale_cart_allocation (id, cart_id, line_item_id, variant_id, campaign_id, quantity, units)
+         VALUES ${rows.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ")}`,
+        rows.flatMap((r) => [
+          generateEntityId(undefined, "fsalloc"),
+          cartId,
+          r.line_item_id,
+          r.variant_id ?? null,
+          r.campaign_id,
+          r.quantity,
+          r.units,
+        ])
+      )
+    }
+    return previous.map((r) => ({
+      line_item_id: r.line_item_id,
+      variant_id: r.variant_id ?? null,
+      campaign_id: r.campaign_id,
+      quantity: Number(r.quantity),
+      units: Number(r.units),
+    }))
   }
 
   /** ปรับ usage ของลูกค้า + units_sold ของ campaign ตาม units ของ reservation (sign = +1 จอง, -1 คืน) */

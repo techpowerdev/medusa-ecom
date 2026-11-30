@@ -13,9 +13,11 @@ import {
   resolvePromoCodes,
 } from "../../lib/promotion-exclusivity"
 import { GB_CART_NOT_COMPLETABLE } from "../../modules/group_buy/errors"
+import type { CartAllocationRow } from "../../modules/flash_sale/service"
+import { type FlashCartLike, flashEligibleItemsContext, restoreFlashAllocations } from "./flash-sale-allocation"
 
 // PROMO-1 (spec 03 กฎข้อ 6, spec 04 กฎข้อ 7, ADR-009)
-// hook เหล่านี้ไม่เขียนข้อมูล (เติม context / ปฏิเสธเท่านั้น) จึงไม่มี compensation
+// validate ไม่เขียนข้อมูล (ปฏิเสธเท่านั้น) จึงไม่มี compensation; setPromotionContext บันทึก allocation ของ FS-31 → มี compensation
 
 type WithAdjustments = { adjustments?: ({ code?: string | null } | null)[] | null } | null
 export type CartLike = {
@@ -63,7 +65,11 @@ const notCombinable = () =>
     PROMOTION_NOT_COMBINABLE
   )
 
+type PromotionContextCompensation = { cart_id: string; previous: CartAllocationRow[] }
+
 // ชุด code ผลลัพธ์มี code (is_automatic=false) → "true" ให้ Medusa ข้าม exclusive automatic promotion เอง
+// FS-31 (spec 03 กฎข้อ 35): หลังตัดสิน exclusivity → มุมมองหน่วยที่มีสิทธิ์ flash (`items`) + บันทึก allocation
+// compensation: step หลัง hook ล้ม → คืนชุด allocation เดิมของ cart
 updateCartPromotionsWorkflow.hooks.setPromotionContext(
   async ({ cart, action, promo_codes }, { container }) => {
     const resulting = resolvePromoCodes({
@@ -72,7 +78,22 @@ updateCartPromotionsWorkflow.hooks.setPromotionContext(
       action: action as PromoCodeAction,
     })
     const codes = await manualCodes(container, resulting)
-    return new StepResponse(exclusivityPromotionContext(codes.length > 0))
+    const exclusivity = exclusivityPromotionContext(codes.length > 0)
+    const { items, previous } = await flashEligibleItemsContext(container, {
+      cart: cart as unknown as FlashCartLike,
+      codes: resulting,
+      context: exclusivity,
+    })
+    return new StepResponse<Record<string, unknown>, PromotionContextCompensation>(
+      items ? { ...exclusivity, items } : exclusivity,
+      { cart_id: cart.id, previous }
+    )
+  },
+  async (data: PromotionContextCompensation | undefined, { container }) => {
+    if (!data) {
+      return
+    }
+    await restoreFlashAllocations(container, data)
   }
 )
 
