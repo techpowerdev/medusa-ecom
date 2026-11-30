@@ -55,6 +55,20 @@ medusaIntegrationTestRunner({
         // success แล้ว → key เดิมเป็น duplicate ไม่ส่งอีก
         await expect(sendOpsAlert(container, ALERT, env)).resolves.toBe("duplicate")
         expect(send).toHaveBeenCalledTimes(2)
+
+        // review #687 / spec 07 เช็กลิสต์ bump ข้อ 20 (OPS-47): ไม่ผ่านด่าน duplicate ของ sendOpsAlert — Notification module เอง
+        // ยังข้ามแถว `success` ของ key เดิม (ไม่เรียก provider ซ้ำ ไม่สร้างแถวใหม่)
+        await container.resolve(Modules.NOTIFICATION).createNotifications({
+          to: OPS_EMAIL,
+          channel: "email",
+          template: ALERT.template,
+          data: { code: ALERT.code, ...ALERT.data },
+          idempotency_key: KEY,
+          resource_type: ALERT.resource_type,
+          resource_id: ALERT.resource_id,
+        })
+        expect(send).toHaveBeenCalledTimes(2)
+        expect(await rowsOfKey(container)).toEqual([expect.objectContaining({ id: failed.id, status: "success" })])
       })
     })
   },
