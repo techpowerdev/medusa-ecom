@@ -322,3 +322,38 @@ describe("AC-34d Stripe refund webhook (ADR-029 ข)", () => {
     expect(source).not.toMatch(/from\s+["']stripe["']|require\(\s*["']stripe["']\s*\)/)
   })
 })
+
+// OPS-46: spec 07 AC-66 (กฎข้อ 29, 27c — ADR-039 ข้อ 5) runbook อัปเกรด/ย้อนกลับ Medusa ข้าม BullMQ major + `rediss://`
+describe("OPS-46 runbook อัปเกรด/ย้อนกลับ Medusa (AC-66)", () => {
+  const doc = readFileSync(path.join(repoRoot, "docs/ops/production.md"), "utf8")
+  const body = section(doc, "อัปเกรด/ย้อนกลับ Medusa")
+  const redis = section(doc, "Redis modules") ?? ""
+
+  it('มีหัวข้อ "อัปเกรด/ย้อนกลับ Medusa"', () => {
+    expect(body).not.toBeNull()
+  })
+
+  it.each(["snapshot", "BullMQ", "ทุก instance พร้อมกัน", "ห้าม downgrade", "FLUSHALL", "login ใหม่", "rediss://"])(
+    "หัวข้อมีคำว่า %s",
+    (word) => {
+      expect(body ?? "").toContain(word)
+    }
+  )
+
+  it("ย้อนกลับขั้น BullMQ ทำตามลำดับ หยุดทุก instance → restore snapshot → ล้าง Redis → deploy image เดิม", () => {
+    // รายการย่อย "- ย้อนกลับ" ของขั้น BullMQ major จนถึงรายการถัดไปที่ระดับเดียวกัน
+    const text = (body ?? "").split(/^- ย้อนกลับ$/m)[1]?.split(/^- /m)[0] ?? ""
+    const steps = ["ทุก instance พร้อมกัน", "restore snapshot", "FLUSHALL", "deploy image เดิม"].map((s) => text.indexOf(s))
+    expect(steps.every((i) => i >= 0)).toBe(true)
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps)
+  })
+
+  it("อ้างหัวข้อ backup เดิมใน database.md และบอกว่า jobId ที่มี : ถูกเก็บเป็น |", () => {
+    expect(body ?? "").toContain("Backup และ restore ของ Postgres")
+    expect(body ?? "").toMatch(/`:`[^\n]*`\|`/)
+  })
+
+  it("หัวข้อ Redis modules บอกให้ Redis ที่ใช้ TLS ใช้ rediss:// ใน REDIS_URL (กฎข้อ 27c)", () => {
+    expect(redis).toMatch(/TLS[^\n]*`rediss:\/\/`[^\n]*`REDIS_URL`/)
+  })
+})

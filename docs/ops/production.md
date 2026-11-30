@@ -14,6 +14,11 @@
 | Locking | `@medusajs/medusa/locking` + provider `@medusajs/medusa/locking-redis` (default) | `redisUrl` |
 | Session store | `projectConfig.redisUrl` | — |
 
+- Redis ที่ใช้ TLS ต้องใช้ `rediss://` ใน `REDIS_URL` (ทุก module ข้างบนและ session store เปิด TLS จาก scheme ของ URL)
+  ตั้งแต่ 2.23 session store เป็น node-redis + `connect-redis` 11 (`createClient({ ...redisOptions, url: redisUrl })` ใน
+  `@medusajs/framework` `http/express-loader.ts`) จึงใส่ `url` ใน `projectConfig.redisOptions` ไม่ได้แล้ว (ถูก `redisUrl` ทับ — เราไม่ตั้ง `redisOptions`)
+  prefix ของ key ยังเป็น `sess:` เหมือน 2.22 session เดิมจึงยังใช้ได้หลังอัปเกรด
+
 - `medusa develop` (development) และ jest/medusa-test-utils (test) ใช้ module in-memory ของ Medusa เสมอ
   แม้ `.env` จะมี `REDIS_URL` — dev หลายเครื่อง/หลาย worktree จึงไม่แย่ง queue เดียวกันใน Redis
 - production ที่ `MEDUSA_WORKER_MODE=server|worker` แต่ไม่มี `REDIS_URL` → config throw ตอนบูต
@@ -229,6 +234,40 @@ endpoint สมัคร event ตามรายการด้านล่า�
 3. ตรวจว่า index มี field ใหม่แล้ว: `POST /store/search` (query ว่าง) คืน hit ที่มี field นั้น (เช่น `min_price_thb`)
 4. จึงปล่อย storefront (compose prod: storefront รอ server `service_healthy` — แต่ healthy ไม่ได้แปลว่า reindex เสร็จ จึงต้องทำข้อ 3)
 ปล่อย storefront ก่อนข้อ 3 → หน้า `/store` query field ที่ยังไม่มีใน index
+
+## อัปเกรด/ย้อนกลับ Medusa
+ใช้ทุกครั้งที่ bump `@medusajs/*` (ADR-039 ข้อ 5, spec 07 กฎข้อ 29) ต่อจากหัวข้อ "ลำดับ release"
+
+**ก่อน migrate ทุกครั้ง** ถ่าย snapshot DB ก่อน `medusa db:migrate` ตาม `docs/ops/database.md` หัวข้อ "Backup และ restore ของ Postgres"
+(managed Postgres: snapshot ของ provider; compose: `pg_dump` ตามหัวข้อย่อย "Backup รายวัน") แล้วจดชื่อไฟล์/เวลาไว้ — migration ของ Medusa
+ไม่มี down ที่รองรับ การย้อนกลับจึงต้องใช้ snapshot นี้ และข้อมูลหลังเวลา snapshot ต้องตามแก้ตาม `database.md` หัวข้อย่อย "Restore" ข้อ 8
+
+**bump ที่ BullMQ ไม่เปลี่ยน major** (เช่น 2.22.1 → 2.22.7 ยังเป็น bullmq 5.13.0): deploy ตามหัวข้อ "ลำดับ release" ได้ตามปกติ
+ย้อนกลับ = revert merge commit ใน develop เป็น PR, deploy image เดิม และ restore snapshot ถ้า migration ใหม่ทำให้ image เดิมใช้ไม่ได้ — Redis ไม่ต้องทำอะไร
+
+**bump ที่ BullMQ เปลี่ยน major** (2.22.x → 2.23: bullmq 5.13.0 → 6.7.6, ioredis 5 → 6) — เหตุผล:
+BullMQ 6 ไม่รองรับ repeatable job แบบเก่า (ใช้ Job Scheduler แทน — migration guide v5→v6 ของ BullMQ) Medusa 2.23 ลบของเก่าแล้วสร้าง scheduler ใหม่ตอนบูต
+และ `jobId` ที่มี `:` จะถูกเก็บเป็น `|` (BullMQ 6 ไม่รับ `:` ใน custom id — `workflow-orchestrator-storage.ts` `getJobId` และ `event-bus-redis.ts`)
+ส่วน bullmq 5.13 ไม่รู้จัก Job Scheduler และหา job ด้วย id `:` เท่านั้น ถ้ารุ่นเก่ากับรุ่นใหม่รันพร้อมกันหรือย้อนกลับไปทับ Redis เดิม
+schedule/retry/timeout ของ workflow จะซ้ำหรือหาย
+- ขาไป
+  1. ถ่าย snapshot DB (ข้างบน)
+  2. หยุด server และ worker **ทุก instance พร้อมกัน** — ห้าม rolling deploy: compose `docker compose -f docker-compose.prod.yml stop server worker`
+  3. deploy image ใหม่ทั้ง server และ worker พร้อมกัน: compose `docker compose -f docker-compose.prod.yml up -d --wait server worker`
+     (service `migrate` รันก่อน) แล้วทำ "ลำดับ release" ข้อ 3–4
+  4. ไม่ต้องล้าง Redis ในขาไป: 2.23.1 ลบ repeatable job แบบเก่าเองตอนบูต (`removeAllRepeatableJobs` อ่าน key จาก Redis ตรง) และยังหา job ที่ค้างด้วย id `:` ได้ (`getLegacyJobId`)
+- **ห้าม downgrade** (deploy image เดิมทับ Redis เดิม) หลังรุ่นใหม่เริ่มทำงานแล้ว — ต้องย้อนกลับตามลำดับนี้เท่านั้น
+- ย้อนกลับ
+  1. หยุด server และ worker **ทุก instance พร้อมกัน** (คำสั่งเดียวกับขาไปข้อ 2)
+  2. restore snapshot ที่ถ่ายก่อน migrate ตาม `database.md` หัวข้อย่อย "Restore" ข้อ 2–4
+  3. ล้าง Redis ทั้ง instance: compose `docker compose -f docker-compose.prod.yml exec -T redis redis-cli FLUSHALL`
+     (managed Redis: flush ผ่าน console ของ provider) — queue, schedule, lock, cache และ session หายหมด ลูกค้าและแอดมินต้อง **login ใหม่**
+     และ event/job ที่ยังไม่ประมวลผลหาย (ตามแก้ตาม `database.md` หัวข้อย่อย "Restore" ข้อ 8)
+  4. deploy image เดิม (tag release ก่อนขั้น 2.23) ทั้ง server และ worker แล้วทำ "ลำดับ release" ข้อ 3–4 และ revert merge commit ใน develop เป็น PR
+- dev/server ทดสอบ: หลัง pull ขั้น 2.23 ให้หยุด backend และ worker → ล้าง Redis (`docker compose exec -T redis redis-cli FLUSHALL`) → start backend และ worker ใหม่
+  (มีผลเฉพาะที่รันแบบ production ซึ่งใช้ Redis — `medusa develop` และ jest ใช้ module in-memory ตามหัวข้อ "Redis modules")
+- ค้น job ใน BullMQ ด้วยมือ (เช่น `redis-cli`): ตั้งแต่ 2.23 `jobId` ที่มี `:` ถูกเก็บเป็น `|` เช่น `retry:<workflow>:<transaction>:…` → `retry|<workflow>|<transaction>|…`
+- Redis ที่ใช้ TLS: `REDIS_URL` ต้องเป็น `rediss://` (หัวข้อ "Redis modules")
 
 ## เงินถูกตัดแต่ไม่มี order (ADR-015)
 ที่มา: Medusa 2.22.1 ลบ payment session ได้แม้ PaymentIntent (PI) `succeeded` แล้ว (ADR-015, spec 06 กฎข้อ 7) guard บน
