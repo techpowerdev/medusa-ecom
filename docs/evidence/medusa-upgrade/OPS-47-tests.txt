@@ -157,3 +157,11 @@ Tests:       2863 passed, 2863 total
   mutation "/store/x/:id?" → ล้มทั้ง static และของจริง; "/store/[x]" → ล้มที่ของจริง (static ไม่จับ)
 - shipping-profile contract: ล้มพร้อมข้อความชี้เช็กลิสต์ bump ข้อ 23 (mutation ยืนยัน)
 - unit backend: Tests: 2870 passed, 2870 total; typecheck ผ่าน; lint 0 errors (4 warnings เดิมที่มีบน develop 2.22.7 แล้ว)
+
+## D1 จาก qa #688 — ปุ่ม "Choose File" ของ Import CSV (Tailwind 4 preflight reset ::file-selector-button)
+- @medusajs/dashboard 2.23.1 ไม่ export component อัปโหลดไฟล์ (components.d.ts) และ @medusajs/ui ไม่มี → ใช้ variant file: ของ Tailwind 4
+- baseline: computed style จาก admin CSS ที่ build จาก develop 8c8441fe = 2px outset rgb(0,0,0), bg rgb(239,239,239), padding 1px 6px, color rgb(0,0,0), height 26px
+- RED (e2e evoucher-admin-pool-page "OPS-47 D1" บน prod build ก่อนแก้): 0px solid rgb(82,82,91), bg rgba(0,0,0,0), padding 0px 0px
+- หลังแก้: computed style เท่า develop ทุกค่า (border/bg/padding/color/font/height 26px)
+- e2e บน prod build: evoucher-admin-*.spec.ts ทั้ง 8 ไฟล์ + admin-create-double-submit.spec.ts — 56 passed
+- unit backend Tests: 2870 passed, 2870 total; typecheck/lint ผ่าน
