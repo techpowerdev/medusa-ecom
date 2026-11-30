@@ -97,10 +97,10 @@ Link: `flash_sale_config ↔ promotion_campaign`
 
 ## Business rules
 1. flash sale 1 รายการ = Medusa Campaign 1 รายการที่มี automatic promotion ≥1 ช่วงเวลาเป็นของ campaign
-2. Medusa เป็นผู้ใช้ส่วนลดที่ระดับ cart; โค้ดของเราไม่คำนวณจำนวนส่วนลดเองเด็ดขาด
-3. per-customer limit นับหน่วยที่ **complete cart สำเร็จแล้ว** (จองตอน complete ไม่ใช่ที่อยู่ใน cart) ลบด้วยหน่วยที่
+2. Medusa เป็นผู้ใช้ส่วนลดที่ระดับ cart; โค้ดของเราไม่คำนวณจำนวนส่วนลดเองเด็ดขาด (รอบ 52, ADR-038: เราส่ง "มุมมองหน่วยที่มีสิทธิ์" — ฐาน `subtotal ÷ quantity × k` — เข้า context ให้ Medusa คำนวณ; จำนวนเงินส่วนลดยังมาจาก Medusa และห้ามแก้ `amount` ของ adjustment เอง — กฎข้อ 35)
+3. (รอบ 52: นับเฉพาะหน่วยที่ได้ราคา flash — กฎข้อ 34, 36) per-customer limit นับหน่วยที่ **complete cart สำเร็จแล้ว** (จองตอน complete ไม่ใช่ที่อยู่ใน cart) ลบด้วยหน่วยที่
    คืนแล้ว (กฎข้อ 10) โดย key เป็น `customer_id` (ต้องล็อกอินทั่วทั้งร้าน, spec 01)
-4. ตัวนับที่แสดงบน storefront คือตัวนับเดียวกับที่ FS-3 ใช้ตัดสิน "ขายได้ N พอดี": storefront แสดง "สินค้าหมด"
+4. **(รอบ 52 — ADR-038: ข้อความ/ผลของ `sold_out` บน storefront แทนด้วยกฎข้อ 38 เมื่อ FS-33 merge — แสดง "สิทธิ์ราคาพิเศษหมดแล้ว" และยังซื้อราคาปกติได้; ตัวนับ/`sold_out`/`remaining_units` ของ API คงเดิม)** ตัวนับที่แสดงบน storefront คือตัวนับเดียวกับที่ FS-3 ใช้ตัดสิน "ขายได้ N พอดี": storefront แสดง "สินค้าหมด"
    (`data-testid="flash-sold-out"`) เมื่อ `sold_out=true` (`units_sold >= total_cap`) และแสดง "เหลือ N ชิ้น" (`flash-remaining`) จาก
    `remaining_units` (FS-7) — ข้อความไทยตรงในโค้ด (ADR-014) ห้ามใช้ campaign budget
    `usage` เพื่อแสดงผล เพราะนับต่อ order ไม่ใช่ต่อหน่วย; campaign budget เป็นเพียง backstop (ถ้าหมดก่อน Medusa หยุดใช้
@@ -138,7 +138,7 @@ Link: `flash_sale_config ↔ promotion_campaign`
    handler ไว้ไฟล์เดียว แต่ละ task ส่งมอบ check เป็น function ที่ export แล้วให้ handler รวมเรียกตามลำดับ
    `completeCartWorkflow.hooks.validate` → `src/workflows/hooks/complete-cart-validate.ts`: PROMO-1 ก่อน แล้ว FS-3
    (check ที่อ่านอย่างเดียวมาก่อน check ที่เขียนข้อมูล; check ใหม่ในอนาคตเพิ่มในไฟล์นี้)
-9. **units ที่นับ** ต่อ campaign = ผลรวม `quantity` **เต็ม** ของทุก cart line ที่มี adjustment จาก promotion ของ
+9. **(รอบ 52 — ADR-038: แทนด้วยกฎข้อ 34 + 36 เมื่อ FS-30/FS-31 merge — นับเฉพาะหน่วยที่ได้ราคา flash ไม่ใช่ quantity เต็ม)** **units ที่นับ** ต่อ campaign = ผลรวม `quantity` **เต็ม** ของทุก cart line ที่มี adjustment จาก promotion ของ
    campaign นั้น (ไม่ใช่ `min(quantity, max_quantity)`) ใช้ทั้ง per-customer limit และ total cap; campaign ที่ไม่มี
    `FlashSaleConfig` ไม่ใช่ flash sale → ไม่ตรวจไม่จอง; มี config → จองเสมอ (`units_sold` นับแม้ `total_cap` เป็น null)
    และตรวจเฉพาะ limit ที่ตั้งค่าไว้
@@ -148,7 +148,7 @@ Link: `flash_sale_config ↔ promotion_campaign`
     เทียบด้วย `MathBN`/BigNumber (ห้ามใช้ number) — ไม่สนว่า refund มาจาก cancel, return หรือ refund ด้วยมือ;
     refund รวมยังไม่ถึง capture รวม → ไม่คืน; return ที่ไม่มี refund → ไม่คืน
 11. hook validate ข้ามทุก check เมื่อ `cart.completed_at` มีค่า (การ retry complete คืน order เดิม ไม่จองซ้ำ)
-12. ไม่มี DB check `units_sold <= total_cap` — ใช้ `WHERE` แบบมีเงื่อนไขตอนจองแทน เพื่อให้ FS-5 ลด `total_cap`
+12. (รอบ 52: "ทุก complete ถัดไปล้ม" → เฉพาะ cart ที่คำนวณราคา flash ไว้ก่อน cap เต็ม; cart ที่คำนวณหลังได้ราคาปกติและ complete ได้ — กฎข้อ 35, 36) ไม่มี DB check `units_sold <= total_cap` — ใช้ `WHERE` แบบมีเงื่อนไขตอนจองแทน เพื่อให้ FS-5 ลด `total_cap`
     ต่ำกว่า `units_sold` ได้; เมื่อ `units_sold >= total_cap` ทุก complete ถัดไปที่มี units > 0 ล้มด้วย `FLASH_SOLD_OUT`
 13. (PROMO-2) code ธุรกิจของเรา (`PROMOTION_NOT_COMBINABLE`, `FLASH_*`, และ code `GB_*` ของ spec 04) ต้องถึง client ในรูปแบบเดียว
     ทุก route (ทั้ง route ของ Medusa และของเรา): **HTTP 409 body `{ type: "conflict", code: "<CODE ของเรา>", message }`** — code
@@ -181,7 +181,7 @@ Link: `flash_sale_config ↔ promotion_campaign`
     Medusa สร้างตอนคำนวณ promotion ของ cart (builder อ่าน core-flows 2.22.1 ว่า cart ส่ง field ใดของ item เช่น `product.id` แบบซ้อน) — promotion ที่มีผลกับสินค้าใน cart ต้อง
     มี `flash_price` ใน preview และ promotion ที่ไม่มีผลใน cart ต้องไม่มี (ปัจจุบัน preview ส่ง `product_id` แบน ทำให้ rule `items.product.id` กับ preview ไม่ตรงกัน); ข้อจำกัดของ
     กฎข้อ 14 ยังคงเดิม
-18. (FS-13, รอบ 9 — qa FS-6 #115) storefront: เมื่อ `sold_out=true` ปุ่มเพิ่มลง cart ของสินค้านั้นบน PDP (`add-product-button`) ถูก disable และแสดง `flash-sold-out`
+18. (รอบ 52: ส่วน disable ปุ่มแทนด้วยกฎข้อ 38a) (FS-13, รอบ 9 — qa FS-6 #115) storefront: เมื่อ `sold_out=true` ปุ่มเพิ่มลง cart ของสินค้านั้นบน PDP (`add-product-button`) ถูก disable และแสดง `flash-sold-out`
     (ไม่ให้ลูกค้าไปล้ม `FLASH_SOLD_OUT` ตอน checkout); การ์ดสินค้าใน PLP และแถบล่างของ PDP บนมือถือแสดงราคา flash เหมือน PDP
 19. (FS-14, รอบ 10 — FS-13 #129 ส่งมอบเฉพาะ collection/category + PDP) การ์ดสินค้าบนหน้า `/store`, ผลค้นหา (`/search`) และ rail สินค้าของหน้าแรกแสดงราคา flash แบบเดียวกับการ์ดของ
     FS-13 (test id `flash-price`/`flash-original-price` เดิม) — (แก้ถ้อยคำรอบ 11 ตามที่ FS-14 #148 พบ) แหล่งข้อมูลของแต่ละหน้าต่างกัน: **`/store`** อ่านจาก search index
@@ -191,7 +191,7 @@ Link: `flash_sale_config ↔ promotion_campaign`
     (เลี่ยงลำดับ release ของ spec 01 กฎข้อ 15); การ์ดที่ยังไม่ได้ข้อมูล flash แสดงราคาปกติ (ไม่ค้าง skeleton)
     — หน้าแรกแสดงข้อมูลใหม่ได้จริงต้องมี FS-17 (กฎข้อ 22) ด้วย; หน้าที่เปิดค้างไว้ไม่อัปเดตราคาเองเมื่อแคมเปญหมดเวลา (qa #148 O-1) — ยอมรับใน v1: reload แล้วถูกต้อง
     และราคาที่ใช้จริงคือราคาใน cart (ไม่มี task)
-20. (FS-15, รอบ 10 — qa FS-6 O-1 #115 / CORE-24 #134) จำนวนที่เกินโควตา flash:
+20. (รอบ 52: (a) แทนด้วยกฎข้อ 38c, (b) แทนด้วยกฎข้อ 39, (c) ข้อความของ `FLASH_*` แทนด้วยกฎข้อ 40a) (FS-15, รอบ 10 — qa FS-6 O-1 #115 / CORE-24 #134) จำนวนที่เกินโควตา flash:
     (a) PDP: เมื่อแคมเปญของ variant มี `remaining_units` (ไม่ใช่ null) และจำนวนที่เลือกใน `product-quantity-select` (CORE-24) > `remaining_units` → แสดง
     `flash-qty-exceeds-remaining` (ข้อความไทยบอกจำนวนที่เหลือ) และ disable `add-product-button` จนกว่าจะลดจำนวน (units นับเต็มจำนวนตามกฎข้อ 9 → เกินแล้ว complete ล้มแน่นอน);
     `remaining_units = null` → ไม่เตือน (ไม่รู้ยอด)
@@ -201,7 +201,7 @@ Link: `flash_sale_config ↔ promotion_campaign`
     ด้วยข้อความคงที่ของ backend พร้อม contract test ที่อ่าน source backend (แบบเดียวกับ spec 01 กฎข้อ 66c)
 21. (FS-16, รอบ 10 — qa FS-13 #129 O-A/O-B/O-C) (a) PDP ของสินค้าที่ยังโหลดข้อมูล flash ไม่เสร็จ: `add-product-button` อยู่ในสถานะรอ (`disabled` + `aria-busy="true"`) จน request
     flash ตอบ (สำเร็จหรือ error — error แล้วปุ่มกลับมากดได้, ไม่ค้าง) (b) เมื่อ variant ที่เลือกมีราคา flash ราคาบน `product-price` (ด้านบนของ PDP) แสดงราคาเดิมแบบขีดฆ่า
-    (`text-decoration: line-through`) — ไม่แสดงราคาเต็มแบบปกติคู่กับกล่อง flash (c) การ์ด PLP/`/store` ของสินค้าที่แคมเปญ `sold_out=true` แสดงป้าย `flash-card-sold-out`
+    (`text-decoration: line-through`) — ไม่แสดงราคาเต็มแบบปกติคู่กับกล่อง flash (c) (รอบ 52: ข้อความ → กฎข้อ 38d) การ์ด PLP/`/store` ของสินค้าที่แคมเปญ `sold_out=true` แสดงป้าย `flash-card-sold-out`
     (ข้อความไทย) และราคาปกติ
 22. (FS-17, รอบ 11 — เงื่อนไขของ review #148, ยืนยันโดย QA #148) cache ของข้อมูลแคตตาล็อกใน storefront: `listCollections`, `getCollectionByHandle`, `listProducts`
     (รวม `listProductsWithSort` ที่เรียกต่อ) ใน `lib/data/{collections,products}.ts` และ `listVariantIdsByProduct` ของ FS-14 ใช้ `cache: "force-cache"` + tag จาก cookie
@@ -221,14 +221,14 @@ Link: `flash_sale_config ↔ promotion_campaign`
 ## Acceptance criteria
 - AC-1 เมื่อมีแคมเปญที่ทำงานอยู่ (−20% สำหรับ collection X, automatic) และลูกค้าเพิ่มสินค้า X
   ลง cart แสดงยอดรวมหลังส่วนลด; หลัง `ends_at` cart ใหม่แสดงราคาเต็ม ✓ FS-6 (e2e)
-- AC-2 ให้ `per_customer_limit=2`
+- AC-2 **(รอบ 52: (a)(b) แทนด้วย AC-38 a/d/g เมื่อ FS-31 merge; (c) คงเดิม)** ให้ `per_customer_limit=2`
   (a) ลูกค้าที่ complete cart สำเร็จไปแล้ว 2 หน่วย (usage = 2) complete cart ที่มีเพิ่มอีก 1 หน่วย → ล้มเหลว
   `FLASH_LIMIT_EXCEEDED`, usage ยังเป็น 2, `units_sold` ไม่เปลี่ยน, ไม่มี order ใหม่
   (b) ลูกค้าใหม่ complete cart ที่มี line flash `quantity=3` (promotion `max_quantity=1`) → ล้มเหลว
   `FLASH_LIMIT_EXCEEDED` (นับ 3 ไม่ใช่ 1, กฎข้อ 9)
   (c) ลูกค้าใหม่ complete cart 2 หน่วย → สำเร็จ และทันทีหลัง response usage = 2, `units_sold` เพิ่ม 2
   (ไม่ต้องรอ `order.placed`)
-- AC-3 เมื่อ `total_cap=10` และ complete สำเร็จครบ 10 หน่วยแล้ว (`units_sold=10`) checkout ครั้งที่ 11 → ล้มเหลว
+- AC-3 **(รอบ 52: แทนด้วย AC-38 c/g — cart ที่คำนวณหลัง cap เต็มได้ราคาปกติและ complete ได้)** เมื่อ `total_cap=10` และ complete สำเร็จครบ 10 หน่วยแล้ว (`units_sold=10`) checkout ครั้งที่ 11 → ล้มเหลว
   `FLASH_SOLD_OUT`, `units_sold` ยังเป็น 10, usage ของลูกค้าคนนั้นไม่เปลี่ยน
 - AC-4 `GET /store/flash-sales/active` คืนข้อมูล countdown และ `flash_price` สำหรับ variant
   ในแคมเปญ; PDP แสดง countdown และราคาขีดฆ่า (screenshot) ✓ FS-4 (API), FS-6 (PDP e2e)
@@ -256,7 +256,7 @@ Link: `flash_sale_config ↔ promotion_campaign`
 - AC-10 (retry) เรียก complete ซ้ำกับ cart ที่ complete สำเร็จแล้ว → ได้ order เดิม, usage และ `units_sold` ไม่เปลี่ยน
 - AC-11 (ลด cap, กฎข้อ 12)
   (a) `POST /admin/flash-sales/:campaign_id/config` ตั้ง `total_cap=5` ขณะ `units_sold=10` → 200, `units_sold` ยังเป็น 10 ✓ FS-5 (#38)
-  (b) config ที่มี `units_sold=10`, `total_cap=5` (ตั้งตรงผ่าน module ใน test) → complete cart ที่มี flash 1 หน่วย
+  (b) (รอบ 52: เฉพาะ cart ที่คำนวณราคา flash ไว้ก่อนตั้งค่า — AC-38 g) config ที่มี `units_sold=10`, `total_cap=5` (ตั้งตรงผ่าน module ใน test) → complete cart ที่มี flash 1 หน่วย
   ล้มเหลว `FLASH_SOLD_OUT`
 - AC-12 (PROMO-2, error code ถึง client) error handler ของ Medusa เขียนทับ `code`/`message` ของ `MedusaError.Types.CONFLICT` เป็น
   `invalid_state_error` + ข้อความกลาง ทำให้ client ไม่เห็น code ของเรา
@@ -275,7 +275,7 @@ Link: `flash_sale_config ↔ promotion_campaign`
   (b) `units_sold=10` → `remaining_units=0`, `sold_out=true` (ตรงกับ AC-3: checkout ถัดไปล้ม `FLASH_SOLD_OUT`)
   (c) `units_sold=10`, `total_cap=5` (AC-11) → `remaining_units=0`, `sold_out=true`
   (d) `show_remaining=false`, `units_sold=10` → `remaining_units=null`, `sold_out=true`; `total_cap=null` → `remaining_units=null`, `sold_out=false`
-  (e) storefront: PDP ของสินค้าในแคมเปญที่ `sold_out=true` มี `flash-sold-out` ที่มองเห็นได้และมีอักษรไทย (screenshot, FS-6) ✓ FS-6
+  (e) (รอบ 52: ข้อความใหม่และปุ่มกดได้ — AC-40 b) storefront: PDP ของสินค้าในแคมเปญที่ `sold_out=true` มี `flash-sold-out` ที่มองเห็นได้และมีอักษรไทย (screenshot, FS-6) ✓ FS-6
 - AC-14 (FS-8) ทำให้การคืนค่าครั้งแรกของ `order.canceled` ล้ม (test inject error ครั้งเดียว) → ภายในรอบ retry/job ถัดไป usage และ
   `units_sold` ถูกคืนครบครั้งเดียว และ reservation มี `released_at`
 - ~~AC-15~~ (FS-9) ยกเลิก — owner ตัดสินไม่ทำ FS-9 (2026-10-27); ไม่มี test
@@ -288,18 +288,18 @@ Link: `flash_sale_config ↔ promotion_campaign`
 - ~~AC-18~~ (FS-12) **ยกเลิกรอบ 10** — ปิดตามผล QA #115 (กฎข้อ 17) ไม่มี test ใหม่; ข้อความเดิม: (FS-12, กฎข้อ 17) Given แคมเปญ flash ที่มี automatic promotion P1 (target rule attribute `items.product.id` in [X]) และ P2 (rule attribute ที่ไม่ตรงกับ context ของ cart
   เช่น `items.product_id` in [Y]) When `GET /store/flash-sales/active` และเพิ่ม X, Y ลง cart ของลูกค้า Then สำหรับแต่ละสินค้า "มี `flash_price` ใน preview" ⇔ "line ใน cart มี
   adjustment ของ promotion นั้น" และ `flash_price` ของ X เท่ากับราคาต่อหน่วยหลังส่วนลดของ line X ใน cart (promotion แบบ percentage) (integration http)
-- AC-19 (FS-13, กฎข้อ 18) Given สินค้าในแคมเปญที่ `sold_out=true` When เปิด PDP Then `add-product-button` เป็น `disabled` และเห็น `flash-sold-out`; Given แคมเปญที่ไม่ sold out
+- AC-19 (FS-13, กฎข้อ 18) **(รอบ 52: ส่วน `disabled` แทนด้วย AC-40 b)** Given สินค้าในแคมเปญที่ `sold_out=true` When เปิด PDP Then `add-product-button` เป็น `disabled` และเห็น `flash-sold-out`; Given แคมเปญที่ไม่ sold out
   When เปิด PLP (desktop) และ PDP ที่ viewport 375×812 Then การ์ดสินค้าและแถบล่างของ PDP แสดงราคา flash (test id ราคา flash เดียวกับ PDP ของ FS-6) (e2e, screenshot ≤ 2)
 - AC-20 (FS-14, กฎข้อ 19) Given แคมเปญ flash active ของสินค้า X (ไม่ sold out) และสินค้า Y นอกแคมเปญ When e2e เปิด `/th/store`, `/th/search?q=<ชื่อ X>` และหน้าแรก Then การ์ดของ X
   มี `flash-price` และ `flash-original-price` ทุกหน้า, การ์ดของ Y ไม่มี; unit ของ data function ที่หา variant id ของ `/store` (mock SDK) ยืนยันว่าเรียก `GET /store/products` **1 ครั้ง**ต่อชุด hit ของหน้า (24 hit → 1 ครั้ง);
   diff ของ PR ไม่แตะ `apps/backend/src/search/` (grep) (e2e + unit Vitest)
-- AC-21 (FS-15, กฎข้อ 20a/b) Given แคมเปญ `total_cap=3`, `show_remaining=true`, `units_sold=1` (`remaining_units=2`) When เลือกจำนวน 3 บน PDP Then เห็น `flash-qty-exceeds-remaining`
+- AC-21 (FS-15, กฎข้อ 20a/b) **(รอบ 52: แทนด้วย AC-40 c และ AC-41)** Given แคมเปญ `total_cap=3`, `show_remaining=true`, `units_sold=1` (`remaining_units=2`) When เลือกจำนวน 3 บน PDP Then เห็น `flash-qty-exceeds-remaining`
   มีอักษรไทย และ `add-product-button` disabled; เลือก 2 → ไม่มีคำเตือนและกดได้; Given `show_remaining=false` เลือก 3 Then ไม่มีคำเตือน; Given cart มี line ของ X qty 3 ขณะ
   `remaining_units=2` When เปิด `/th/cart` Then line นั้นมี `cart-flash-exceeds-remaining` (e2e)
-- AC-22 (FS-15, กฎข้อ 20c) Given cart ที่ complete แล้วได้ 409 `FLASH_SOLD_OUT` (ตั้ง `units_sold = total_cap` ระหว่าง checkout) When กดสั่งซื้อในขั้น review Then error ที่แสดงมีอักษรไทย,
+- AC-22 (FS-15, กฎข้อ 20c) **(รอบ 52: ข้อความ → AC-42; ยังต้องต่างกันระหว่างสอง code)** Given cart ที่ complete แล้วได้ 409 `FLASH_SOLD_OUT` (ตั้ง `units_sold = total_cap` ระหว่าง checkout) When กดสั่งซื้อในขั้น review Then error ที่แสดงมีอักษรไทย,
   ไม่มีข้อความอังกฤษของ backend และต่างจากข้อความของ `FLASH_LIMIT_EXCEEDED` (unit Vitest ของ mapping ทั้ง 3 code + e2e 1 กรณี `FLASH_SOLD_OUT`); ถ้า map ด้วยข้อความ: contract test
   ที่อ่าน source ของ backend ล้มเมื่อข้อความ backend เปลี่ยน (positive control ใน evidence)
-- AC-23 (FS-16, กฎข้อ 21) Given PDP ของสินค้า X ในแคมเปญ sold out และ route ของ flash ถูกหน่วง 3 วินาที (route mock) When เปิดหน้า Then ระหว่างรอ `add-product-button` มี `aria-busy="true"`
+- AC-23 (FS-16, กฎข้อ 21) **(รอบ 52: "หลังตอบ disabled ด้วยเหตุ sold out" → หลังตอบกดได้ — AC-40 b)** Given PDP ของสินค้า X ในแคมเปญ sold out และ route ของ flash ถูกหน่วง 3 วินาที (route mock) When เปิดหน้า Then ระหว่างรอ `add-product-button` มี `aria-busy="true"`
   และ disabled, หลังตอบ disabled ด้วยเหตุ sold out; Given route ของ flash ตอบ 500 Then ปุ่มกลับมากดได้ภายใน 5 วินาที; Given แคมเปญไม่ sold out Then computed `text-decoration-line`
   ของราคาใน `product-price` มี `line-through`; Given แคมเปญ sold out When เปิด collection ของ X Then การ์ดของ X มี `flash-card-sold-out` มีอักษรไทย (e2e, screenshot ≤ 2)
 - AC-24 (FS-17, กฎข้อ 22) unit (Vitest, mock `sdk.client.fetch`, ไม่มี cookie `_medusa_cache_id`): `listCollections`, `getCollectionByHandle`, `listProducts`, `listVariantIdsByProduct`
@@ -396,14 +396,14 @@ PROMO-2 ∥ FS-2/FS-4/FS-5/FS-7 (แตะ hook ไฟล์เดียวก�
     `remaining_for_customer = max(0, per_customer_limit − used_units)` (null เมื่อไม่จำกัด) โดย `used_units` = `FlashSaleUsage.units` ของ (campaign, customer) หรือ 0 คำนวณใน pure helper `src/modules/flash_sale/utils/allowance.ts` (route ใช้ที่เดียว);
     variant ↔ campaign ให้ Promotion module ตัดสินผ่าน `listActiveFlashSalesStep` + `previewFlashPricesStep` ของ FS-4 (ไม่ประเมิน target rule เอง, ADR-003) จึงต้องมี `region_id`;
     ไม่เพิ่ม query ใน hook ตอน complete — SQL atomic ใน `reserveForCart` ยังเป็นด่านจริง; ไม่ login → 401 (session หลักตัดสิน 2026-11-21)
-26. (FS-21 — storefront) (a) PDP: ลูกค้าที่ login และ variant มี `remaining_for_customer` ไม่ null → ตัวเลือกจำนวนสูงสุด = `min(remaining_for_customer, remaining_units ถ้ามี)`; ถ้า = 0 ปุ่มเพิ่มตะกร้า disabled
+26. **(รอบ 52 — ADR-038, owner 2026-11-30: (a) "จำนวนสูงสุด" และ "= 0 → disabled" แทนด้วยกฎข้อ 38; (b) แทนด้วยกฎข้อ 39 — ไม่ disable ปุ่มสั่งซื้อ ไม่เตือนเกินสิทธิ์ ส่วนเกินคิดราคาปกติ; มีผลจน FS-34/FS-33 merge)** (FS-21 — storefront) (a) PDP: ลูกค้าที่ login และ variant มี `remaining_for_customer` ไม่ null → ตัวเลือกจำนวนสูงสุด = `min(remaining_for_customer, remaining_units ถ้ามี)`; ถ้า = 0 ปุ่มเพิ่มตะกร้า disabled
     พร้อม `flash-customer-limit-reached` "คุณใช้สิทธิ์ราคา flash ครบแล้ว"; ข้อความ `flash-customer-limit` "จำกัด N ชิ้นต่อคน (เหลือสิทธิ์ M ชิ้น)" แสดงเสมอเมื่อจำกัด;
     (b) cart + ขั้น review ของ checkout: line flash ที่ `quantity > remaining_for_customer` (รวมจำนวนของ line อื่นในแคมเปญเดียวกัน) แสดง `cart-flash-exceeds-customer-limit` ข้อความไทยบอกจำนวนที่ซื้อได้
     และปุ่ม "สั่งซื้อ" ในขั้น review **disabled** จนกว่าจะแก้จำนวน (กันก่อนตัดเงิน — ยังไม่ใช่ด่านจริง ด่านจริงคือ hook ตอน complete ตามกฎข้อ 2); ยังไม่ login → ไม่เรียก route และไม่เตือน
     (FS-21 builder) ข้อความใช้คำว่า "แฟลชเซล" แทน "flash" (lint ห้ามอักษรละตินใน UI — CORE-4b1); ขั้น review แสดง `review-flash-exceeds-customer-limit` พร้อมลิงก์ไปตะกร้า;
     PDP ดึงแคมเปญ + สิทธิ์ใน server action เดียว (`getProductFlash`) สถานะรอของปุ่ม (FS-16) จึงผูกกับ request เดียวเหมือนเดิม; ข้อจำกัดที่ยอมรับ: แคมเปญที่มีแต่ promotion order-level
     ไม่อยู่ในผลของ FS-4 จึงไม่เตือน (hook ตอน complete ยังนับ); ไม่ login ไม่แสดง limit ต่อคน เพราะ FS-4 ไม่คืน `per_customer_limit`
-27. (FS-22 — storefront, ครอบ e-voucher ของ spec 02 ด้วย) complete cart ล้มหลังชำระด้วยบัตร/พร้อมเพย์ ด้วยเหตุโควตา/สต็อกหมด (`FLASH_LIMIT_EXCEEDED`, `FLASH_SOLD_OUT`, สต็อก inventory ไม่พอของ Medusa —
+27. (รอบ 52: `FLASH_*` เกิดเฉพาะเมื่อสิทธิ์ลดลงหลังคำนวณราคา cart — กฎข้อ 36; notice คงเดิม แต่ประโยคท้ายกรณี `FLASH_*` → กฎข้อ 40c และ `/cart` ให้ Medusa คำนวณใหม่ตามกฎข้อ 40b) (FS-22 — storefront, ครอบ e-voucher ของ spec 02 ด้วย) complete cart ล้มหลังชำระด้วยบัตร/พร้อมเพย์ ด้วยเหตุโควตา/สต็อกหมด (`FLASH_LIMIT_EXCEEDED`, `FLASH_SOLD_OUT`, สต็อก inventory ไม่พอของ Medusa —
     builder ระบุ `type`/`code` จริงของ 2.22.1; ถ้าต้องเทียบข้อความให้เพิ่มในเช็กลิสต์ bump ของ spec 07) → error ใน helper เดียวของ CORE-4i แสดง `checkout-refunded-notice` ข้อความไทย
     "สินค้า/สิทธิ์ราคาพิเศษหมดระหว่างชำระเงิน ระบบคืนเงินเต็มจำนวนให้อัตโนมัติแล้ว (เข้าบัญชีตามรอบของธนาคาร) กรุณาปรับตะกร้าแล้วสั่งใหม่" แทน "ลองใหม่"
     (ไม่ตรวจสถานะ refund จริง — Medusa refund เสมอเมื่อ capture แล้ว; เคสที่ยังไม่ capture ข้อความยังถูกเพราะไม่มีการตัดเงิน — ใช้ถ้อยคำ "หากมีการตัดเงิน" ถ้า builder ยืนยันว่าแยกไม่ได้)
@@ -418,7 +418,7 @@ PROMO-2 ∥ FS-2/FS-4/FS-5/FS-7 (แตะ hook ไฟล์เดียวก�
 ### Acceptance criteria (รอบ 40)
 - ☑ AC-27 (FS-20, กฎข้อ 25) integration http — **ล้มบน develop** ก่อน (404): แคมเปญ `per_customer_limit=2` ลูกค้าซื้อไปแล้ว 1 ชิ้น → `remaining_for_customer=1`, `used_units=1`; ลูกค้าอื่น → 2;
   ไม่มี limit → `null`; variant นอกแคมเปญไม่อยู่ใน response; ไม่มี token → 401; ไม่มี `region_id` / ไม่มี `variant_ids` / เกิน 24 → 400; หลัง cancel order ที่คืนโควตา (FS-2) → กลับเป็น 2
-- ☑ AC-28 (FS-21, กฎข้อ 26) e2e (ลูกค้า login เจ้าของ cart) — **ล้มบน develop** ก่อน: (a) limit 1 ยังไม่เคยซื้อ → PDP เลือกจำนวนได้สูงสุด 1 และเห็น `flash-customer-limit`;
+- ☑ AC-28 (FS-21, กฎข้อ 26) **(รอบ 52: (b) แทนด้วย AC-40 a, (c) แทนด้วย AC-41 c)** e2e (ลูกค้า login เจ้าของ cart) — **ล้มบน develop** ก่อน: (a) limit 1 ยังไม่เคยซื้อ → PDP เลือกจำนวนได้สูงสุด 1 และเห็น `flash-customer-limit`;
   (b) ซื้อครบแล้ว → `add-product-button` disabled + `flash-customer-limit-reached`; (c) cart มี line flash qty 2 (เพิ่มก่อนแคมเปญเริ่ม/ผ่าน API) → `/th/cart` มี `cart-flash-exceeds-customer-limit`
   และขั้น review ปุ่ม `submit-order-button` disabled ไม่มี request `POST /store/carts/*/complete`; แก้จำนวนเป็น 1 → ปุ่มกดได้; หาด้วย `data-testid` + ตรวจอักษรไทย
 - ☑ AC-29 (FS-22, กฎข้อ 27) e2e route mock + unit Vitest: complete ตอบ 409 `FLASH_LIMIT_EXCEEDED` / `FLASH_SOLD_OUT` / error สต็อกไม่พอ → เห็น `checkout-refunded-notice` (อักษรไทย มีคำว่า "คืนเงิน") ไม่เห็นข้อความ "ลองใหม่";
@@ -451,7 +451,7 @@ PROMO-2 ∥ FS-2/FS-4/FS-5/FS-7 (แตะ hook ไฟล์เดียวก�
 ### Business rules (รอบ 41)
 28. (FS-23) (a) `GET /store/flash-sales/active` คืน `per_customer_limit: number | null` ต่อแคมเปญ (ค่าของแคมเปญ ไม่ใช่ข้อมูลลูกค้า — route ยังสาธารณะตามเดิม, cache เดิม);
     (b) PDP ลูกค้าที่ไม่ login และแคมเปญจำกัด → `flash-customer-limit` "จำกัด N ชิ้นต่อคน" (ไม่มีส่วน "เหลือสิทธิ์"); ไม่เรียก route ของ FS-20;
-    (c) PDP ลูกค้าที่ login: สิทธิ์ที่แสดง/จำนวนสูงสุด = `max(0, remaining_for_customer − จำนวนรวมของ line ในตะกร้าที่ variant อยู่ในแคมเปญเดียวกัน)` (แคมเปญของ line จาก `campaign_id` ใน response ของ FS-20 — ส่ง variant ของ line ในตะกร้าไปใน `variant_ids` ด้วย แบ่งชุดตาม FS-21);
+    (c) (รอบ 52: "จำนวนสูงสุด" และ "= 0 → disabled" แทนด้วยกฎข้อ 38 — สูตรสิทธิ์ที่เหลือคงใช้เป็นค่า S) PDP ลูกค้าที่ login: สิทธิ์ที่แสดง/จำนวนสูงสุด = `max(0, remaining_for_customer − จำนวนรวมของ line ในตะกร้าที่ variant อยู่ในแคมเปญเดียวกัน)` (แคมเปญของ line จาก `campaign_id` ใน response ของ FS-20 — ส่ง variant ของ line ในตะกร้าไปใน `variant_ids` ด้วย แบ่งชุดตาม FS-21);
         = 0 → ปุ่มเพิ่มตะกร้า disabled + `flash-customer-limit-reached` ข้อความไทยบอกว่าสิทธิ์ที่เหลืออยู่ในตะกร้าแล้ว; ข้อความ `flash-customer-limit` แสดงจำนวนที่หักแล้ว; การคำนวณเป็น pure helper (unit)
     (FS-23 builder) นับทุก line ในตะกร้าที่ allowance บอกว่า variant อยู่ในแคมเปญเดียวกัน (ไม่ดูว่า line ได้ adjustment flash หรือไม่ — ตามถ้อยคำกฎ);
     PDP ดึงข้อมูลใหม่เมื่อตะกร้าเปลี่ยน (`CART_UPDATED_EVENT` หลังเพิ่มลงตะกร้า) โดยไม่กลับไปสถานะรอของ FS-16; `flash-customer-limit-reached` ใช้ข้อความ "อยู่ในตะกร้าแล้ว"
@@ -462,7 +462,7 @@ PROMO-2 ∥ FS-2/FS-4/FS-5/FS-7 (แตะ hook ไฟล์เดียวก�
     test ของกฎข้อ 27 ส่วนทางบัตรต้องเป็น race จริงกับ Stripe test mode (แทน route mock — route mock คงไว้เฉพาะ unit/กรณีที่จำลองไม่ได้)
 
 ### Acceptance criteria (รอบ 41)
-- ☑ AC-30 (FS-23, กฎข้อ 28) integration + unit + e2e — **ล้มบน develop** ก่อน: (a) integration: `GET /store/flash-sales/active` มี `per_customer_limit` = ค่าที่ตั้ง (null เมื่อไม่จำกัด) ไม่ต้องมี token;
+- ☑ AC-30 (FS-23, กฎข้อ 28) **(รอบ 52: (c) "ตะกร้ามี 2 → disabled" แทนด้วย AC-40 a)** integration + unit + e2e — **ล้มบน develop** ก่อน: (a) integration: `GET /store/flash-sales/active` มี `per_customer_limit` = ค่าที่ตั้ง (null เมื่อไม่จำกัด) ไม่ต้องมี token;
   (b) e2e ไม่ login: PDP ของแคมเปญ limit 2 เห็น `flash-customer-limit` มีเลข 2 และอักษรไทย; (c) e2e login limit 2 ไม่เคยซื้อ มีของในตะกร้า 1 ชิ้น → PDP เลือกได้สูงสุด 1; ตะกร้ามี 2 → ปุ่มเพิ่มตะกร้า disabled + `flash-customer-limit-reached`;
   (d) unit helper ครอบ: ไม่มีของในตะกร้า, ของในตะกร้าคนละแคมเปญ (ไม่หัก), หลาย variant ในแคมเปญเดียว, ผลไม่ติดลบ
 - ☑ AC-31 (FS-24, กฎข้อ 29 — แทนส่วน e2e route mock ทางบัตรของ AC-29) e2e Stripe test mode (แบบ AC-22c ของ spec 06): สองลูกค้าแย่ง flash ชิ้นสุดท้าย (cap 1) ด้วยบัตร `4242…` —
@@ -588,6 +588,180 @@ TDD: AC-34 (a) ล้มบน develop ก่อน · qa: สร้าง flash
   (ก) **[แนะนำ — default]** storefront ตรวจตอนโหลดหน้าแล้วให้ Medusa คำนวณ promotion ใหม่ครั้งเดียว (กฎข้อ 33b) — ไม่มี infra/route ใหม่ ~50 LOC; หน้าที่เปิดค้างข้ามเวลาไม่อัปเดตเองจน reload/กดจ่าย (กฎข้อ 32 กันเงินแล้ว);
   (ข) scheduled job ทุก 1 นาที หา cart ที่ยังไม่ complete ซึ่งมี adjustment ของ campaign ที่เพิ่งหมด แล้วรัน `refreshCartItemsWorkflow` — ครอบทุก client แต่เขียน cart เบื้องหลังและลบ payment session ระหว่างลูกค้ากำลังจ่าย (QR ที่สแกนอยู่ถูก cancel) + query ข้าม module ~120 LOC + integration;
   (ค) กฎข้อ 32 อย่างเดียว — cart แสดงส่วนลดจนกดจ่ายแล้วได้ข้อความ (ไม่เสียเงิน แต่ลูกค้าเห็นราคาเปลี่ยนตอนจ่าย)
+
+## Follow-up รอบ 52 (2026-11-30 — hotfix v0.4.1: ใช้สิทธิ์ครบ/สิทธิ์ไม่พอ/cap ครบ → ส่วนที่เกินคิดราคาปกติ)
+Status: draft (รอ owner accept ADR-038 + ตอบ Q-R52-1..4) · ต่อจากกฎข้อ 33, AC-35 · ADR-038 (proposed)
+Goal (owner's words): "ตอนนี้ไม่สามารถซื้อสินค้าได้อีกเลย กรณีที่สินค้านั้นอยู่ใน flashsale และลูกค้าคนนั้นซื้อครบสิทธิ์ไปแล้ว จริงๆควรซื้ออีกได้ แต่แค่ไม่ได้ราคา flashsale เฉยๆ"
+คำตัดสิน owner 2026-11-30: (1) ใช้สิทธิ์ครบ → ซื้อได้ราคาปกติ ไม่ปิดปุ่ม (2) สิทธิ์เหลือไม่พอ (เหลือ 1 สั่ง 3) → 1 ชิ้นราคา flash + 2 ชิ้นราคาปกติ แถวสินค้าบอกชัดว่ากี่ชิ้นได้ราคาพิเศษ
+(3) total cap ครบ → ซื้อราคาปกติได้ ป้าย "สิทธิ์ราคาพิเศษหมดแล้ว" ถ้าสต็อก inventory ยังมี (4) ออกเป็น hotfix v0.4.1
+Out of scope: แตก line เป็นสองแถว (ADR-038 ทาง B); จองสิทธิ์ก่อนจ่าย (owner ไม่ทำ reservation — รอบ 40); dropdown ตะกร้า (`nav-cart-dropdown`) คงราคาต่อชิ้นเฉลี่ยของ spec 01 กฎข้อ 159d (ไม่เพิ่ม request);
+draft order/order edit ของ admin (กฎข้อ 6g เดิม); แก้ยอด order ย้อนหลังเมื่อคืนสินค้าบางส่วน (กฎข้อ 10 เดิม — คืนสิทธิ์เฉพาะ cancel/refund เต็มจำนวน)
+
+### What Medusa already gives us (รอบ 52)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| คำนวณเงินส่วนลด flash ของ line | `computeActions` ของ Promotion module — allocation `each` ฐาน = `subtotal ÷ quantity × max_quantity` (`@medusajs/utils/dist/totals/promotion/index.js:117–129`) | ใช้ตามเดิม — Medusa คำนวณบน "มุมมองหน่วยที่มีสิทธิ์" (กฎข้อ 35) |
+| จำกัดหน่วยที่ลด**ต่อลูกค้า** | **ไม่มี** — `max_quantity`/allocation `once` เป็นค่าของ promotion (`compute-actions/line-items.js:38, 65–79`); budget `use_by_attribute` นับ 1 ต่อ order และข้ามทั้ง promotion (`usage.js:22–42`, `promotion-module.js:243–261, 519–545`) | **ขยาย** — ADR-038 ทาง A |
+| เปลี่ยน context ก่อนคำนวณ promotion | hook `setPromotionContext` ของ `updateCartPromotionsWorkflow` "merged on top of the cart context, allowing you to override existing context" (`update-cart-promotions.js:37, 76–93`; `get-actions-to-compute-from-promotions.js:28–32`) — ทำงานทั้ง add/update/delete line, `POST /store/carts/:id`, `…/promotions` (`refresh-cart-items.js:166–173`, `create-carts.js:216`) | **ขยาย** — handler เดียวของ PROMO-1 (กฎข้อ 8) |
+| ข้าม item ที่ไม่มีสิทธิ์ | item `subtotal ≤ 0` ถูกข้าม (`line-items.js:119–136`) | ใช้ตามเดิม (k = 0) |
+| line ไหนได้ flash (target rule) | `computeActions` (อ่านอย่างเดียว ไม่เขียนข้อมูล) | ใช้ตามเดิม — dry run ครั้งแรกใน hook ไม่ประเมิน rule เอง (ADR-003) |
+| เก็บจำนวนหน่วยที่ได้ส่วนลดต่อ line | **ไม่มี** — action มีแค่ `item_id`, `amount`, `code`, `is_tax_inclusive` (`line-items.js:97–104`); metadata ของ cart/line แก้ได้จาก store API | **custom** — model `FlashSaleCartAllocation` (ADR-038 ทาง S1) |
+| race ตอน complete | complete ใช้ adjustment ที่บันทึกไว้ไม่คำนวณใหม่ (`complete-cart.js:342–345`); คืนเงินเมื่อ complete ล้มหลังตัดเงิน (กฎข้อ 27/29) | ใช้ตามเดิม — ปฏิเสธด้วย code เดิม (ADR-038 R1) |
+| คำนวณ cart ใหม่จาก storefront | action `applyPromotions` (FS-28, กฎข้อ 33) + guard PAY-28 | ใช้ตามเดิม (กฎข้อ 40) |
+| order item ↔ cart item | order item ถูกสร้างใหม่จาก cart item คง `variant_id` (`complete-cart.js:385–397`) + link `order.cart` | ใช้ตามเดิม (กฎข้อ 37 จับคู่ด้วย `variant_id`) |
+
+### Data model (รอบ 52)
+```
+FlashSaleCartAllocation   (ใหม่ใน FS-29 — เขียนโดย hook ของกฎข้อ 35 เท่านั้น)
+  id, cart_id, line_item_id, variant_id, campaign_id, quantity: int (quantity ของ line ตอนจัดสรร), units: int (หน่วยราคา flash, 0..quantity)
+  // unique (cart_id, line_item_id, campaign_id); index (cart_id); check units >= 0 AND units <= quantity
+```
+ไม่มี link ใหม่; `FlashSaleReservation`/`FlashSaleUsage`/`FlashSaleConfig` ไม่เปลี่ยน
+
+### Workflows / hooks (รอบ 52)
+- `updateCartPromotionsWorkflow.hooks.setPromotionContext` — handler เดิมของ PROMO-1 (`src/workflows/hooks/promotion-exclusivity.ts`) เรียก helper ใหม่ `flashEligibleItemsContext` (`src/workflows/hooks/flash-sale-allocation.ts`) หลังตัดสิน exclusivity
+  แล้วคืน `{ ...exclusivity, items? }` (กฎข้อ 35) — **compensation**: คืนชุด allocation เดิมของ cart (ผลของ `replaceCartAllocations`) เมื่อ step หลัง hook ใน workflow ล้ม
+- `completeCartWorkflow.hooks.validate` — `reserveFlashSaleForCart` อ่าน units จาก allocation (กฎข้อ 36) — compensation เดิมของ FS-3 ไม่เปลี่ยน
+- service ของ module `flash_sale` เพิ่ม `replaceCartAllocations(cart_id, rows)` (transaction เดียว: ลบชุดเดิมของ cart แล้ว insert ชุดใหม่ คืนชุดเดิม), `restoreCartAllocations(cart_id, rows)` (idempotent),
+  ใช้ `listFlashSaleCartAllocations` ที่ `MedusaService` สร้างให้ (key `FlashSaleCartAllocation` ตรงชื่อ model + test `query.graph`)
+
+### API routes (รอบ 52)
+- Store (ใหม่, อ่านอย่างเดียว, ใต้ `/store/customers/me/*` ซึ่ง Medusa ใส่ `authenticate("customer")` ให้): `GET /store/customers/me/flash-sales/allocations?cart_id=<id>` หรือ `?order_id=<id>` (กฎข้อ 37)
+
+### Business rules (รอบ 52)
+34. (FS-29 — ADR-038; **แทนกฎข้อ 9** ส่วน "units = quantity เต็ม" และขยายกฎข้อ 3) **หน่วยราคา flash** (`units` ของ allocation) ของ line ที่เป็นสมาชิกของ flash campaign C (มี `FlashSaleConfig`):
+    (a) สิทธิ์ที่เหลือ R(C, ลูกค้า) = min(`per_customer_limit` − `FlashSaleUsage.units` เมื่อมี limit, `total_cap` − `units_sold` เมื่อมี cap) ตัดที่ 0; ไม่มีทั้งสอง → ไม่จำกัด (R = ∞)
+        — ค่า "ใช้ไปแล้ว" ใช้ `customerAllowance` เดิม (`src/modules/flash_sale/utils/allowance.ts`) ไม่เขียนสูตรซ้ำ;
+    (b) แจก R ให้ line ของ C ตามลำดับ `created_at` ของ line (เก่าก่อน; เท่ากัน → `id`) — Q-R52-1: ต่อ line `k = min(quantity, max_quantity ของ flash promotion ที่ลด line นั้น (ถ้าตั้ง), R ที่เหลือ)` แล้ว R −= k;
+    (c) line ที่ได้ adjustment จาก flash campaign มากกว่าหนึ่ง → `k` = ค่าต่ำสุดของทุก campaign และบันทึก/นับในทุก campaign (กรณีหายาก — ไม่ให้ร้านเสียเงิน);
+    (d) pure helper `allocateFlashUnits` ใน `src/lib/flash-sale-allocation.ts` (unit) — รับ line (id, created_at, quantity, campaign ids, max_quantity), R ต่อ campaign; ไม่รู้จักเงิน
+35. (FS-31 — ADR-038 ทาง A) handler `setPromotionContext` (กฎข้อ 8 — handler เดียว):
+    (a) exclusivity เป็น `"true"` (ชุดโค้ดผลลัพธ์มีโค้ด — กฎข้อ 6b) หรือ cart ไม่มี customer หรือไม่มี line หรือระบบไม่มี `FlashSaleConfig` เลย (query เบา) →
+        ไม่ dry run, ลบ allocation ของ cart (`replaceCartAllocations(cart_id, [])`) แล้วคืน context exclusivity อย่างเดียว (พฤติกรรมเดิม);
+    (b) นอกนั้น: เรียก `computeActions(<ชุดโค้ดผลลัพธ์>, { ...cart, ...exclusivity })` ของ Promotion module **หนึ่งครั้งแบบอ่านอย่างเดียว** → line สมาชิก = `item_id` ของ action `addItemAdjustment`
+        ที่ `code` เป็น promotion ของ campaign ที่มี `FlashSaleConfig` (หา `campaign_id`, `application_method.max_quantity` ด้วย `query.graph` ของ promotion ตาม code); อ่าน config + usage ของลูกค้า แล้ว `allocateFlashUnits` (กฎข้อ 34);
+    (c) line สมาชิกที่ `k < min(quantity, max_quantity)` → ใส่ใน `items` ที่คืน: spread item เดิมทั้งก้อน (คง `id`, `adjustments`, `product`, `variant_id`, `is_discountable`, …) แต่
+        `quantity = k`, `subtotal = MathBN.mult(MathBN.div(subtotal, quantity), k)`, `original_total = MathBN.mult(MathBN.div(original_total, quantity), k)` (k = 0 → ทั้งสองเป็น 0 — Medusa ข้าม item);
+        line อื่นส่งค่าเดิม; ไม่มี line ที่ต้องปรับ → ไม่คืน `items` (context เดิมของ Medusa) — **ห้าม**แก้ `amount` ของ action/adjustment เอง (ADR-038 Decision ข้อ 2);
+    (d) บันทึก allocation ของทุก line สมาชิก (`units = k`, `quantity` = quantity ของ line) ด้วย `replaceCartAllocations` ใน handler เดียวกัน คืน compensation input = ชุดเดิม;
+    (e) ข้อจำกัดที่ยอมรับ (Q-R52-3): automatic promotion ที่ไม่ใช่ flash ซึ่ง target line เดียวกับ flash ถูกคำนวณบนมุมมองเดียวกัน; flash promotion แบบ allocation `once`/`across`/target `order` อาจนับหน่วยมากกว่าที่ Medusa ลดจริง
+        (ทิศที่ร้านไม่เสียเงิน — กฎข้อ 14 กำหนด target `items` อยู่แล้ว); บันทึกใน JSDoc ของ helper และเพิ่ม 3 ข้อของ ADR-038 Consequences บรรทัดสุดท้ายในเช็กลิสต์ bump ของ spec 07
+36. (FS-30 — **แทนกฎข้อ 9** ส่วนการจองตอน complete; กฎข้อ 3, 12 ปรับตาม) `reserveFlashSaleForCart` นับ units ต่อ campaign = Σ `units` ของ allocation (cart นี้) ของ line ที่**ยังมี adjustment** จาก promotion ของ campaign นั้น
+    **และ** `allocation.quantity = quantity` ของ line; line ที่มี adjustment flash แต่ไม่มี allocation ที่ตรง (cart ก่อน deploy / quantity เปลี่ยนนอกเส้นทาง refresh) → นับ quantity เต็มแบบเดิม (ADR-038 Decision ข้อ 5);
+    SQL atomic ของ `reserveForCart`, lock, compensation, การข้ามเมื่อ `completed_at` ไม่เปลี่ยน — `FLASH_LIMIT_EXCEEDED`/`FLASH_SOLD_OUT` จึงเกิดเฉพาะเมื่อสิทธิ์/cap **ลดลงหลังคำนวณราคา cart** (race — ADR-038 R1):
+    ไม่จองบางส่วน ไม่แก้ cart ใน hook; reservation.units = หน่วยราคา flash → การคืนสิทธิ์ของกฎข้อ 10 (FS-2) คืนเฉพาะหน่วยราคา flash โดยไม่ต้องแก้ FS-2
+37. (FS-32) `GET /store/customers/me/flash-sales/allocations` — query ต้องมี `cart_id` **หรือ** `order_id` อย่างใดอย่างหนึ่ง (ไม่มี/ทั้งคู่ → 400); ไม่ใช่ของลูกค้าที่ login (cart/order `customer_id` ไม่ตรง) หรือไม่พบ → 404;
+    `Cache-Control: private, no-store`; → 200 `{ lines: [{ line_item_id, variant_id, campaign_id, quantity, flash_units }], stale: boolean }`:
+    (a) `cart_id`: เฉพาะ allocation ของ line ที่ยังอยู่ใน cart และ quantity ตรง (line หลาย campaign → แถวละ campaign); `stale` = มี campaign ที่ Σ `flash_units` > R ปัจจุบัน (กฎข้อ 34a) — เฉพาะทิศ "ส่วนลดเกินสิทธิ์" (complete จะล้ม);
+    (b) `order_id`: หา cart ผ่าน link `order.cart` แล้ว map allocation เข้า order item ด้วย `variant_id` (`line_item_id` = id ของ order item; variant ที่มีหลาย order item → ไม่คืนแถวนั้น); `stale = false`;
+    (c) อ่านอย่างเดียว ไม่เรียก `computeActions`; pure function ของ `stale` อยู่ใน `src/lib/flash-sale-allocation.ts` (unit)
+38. (FS-33 — storefront PDP/การ์ด; **แทนกฎข้อ 18, 20a, 21c (ข้อความ), 26a (จำนวนสูงสุด + disabled), 28c (disabled)**) ให้ S = สิทธิ์ราคา flash ที่เหลือที่ PDP รู้ (login: ค่าของกฎข้อ 28c ที่หักของในตะกร้าแล้ว รวม min กับ `remaining_units` ถ้ามี;
+    ไม่ login: `remaining_units` หรือไม่จำกัดเมื่อ null; `sold_out=true` → S = 0) และ n = จำนวนที่เลือก:
+    (a) `add-product-button` และ `mobile-cart-button` **ไม่ disabled เพราะสิทธิ์ flash/cap** (คง disabled จากสต็อก inventory, variant ไม่ครบ, สถานะรอของกฎข้อ 21a/24a); จำนวนสูงสุดของ `product-quantity-select` ไม่ถูกจำกัดด้วย S (คงเพดานเดิมของ spec 01/09);
+    (b) S = 0: ไม่แสดง `flash-price`/`flash-original-price`, `product-price` ไม่ขีดฆ่า (Q-R52-2) และแสดง — `sold_out` → `flash-sold-out` "สิทธิ์ราคาพิเศษหมดแล้ว สั่งซื้อได้ในราคาปกติ";
+        login ใช้สิทธิ์ครบจาก order → `flash-customer-limit-reached` "คุณใช้สิทธิ์ราคาแฟลชเซลครบแล้ว สั่งซื้อได้ในราคาปกติ"; ครบเพราะของในตะกร้า → `flash-customer-limit-reached` "สิทธิ์ราคาแฟลชเซลของคุณอยู่ในตะกร้าแล้ว ชิ้นที่เพิ่มคิดราคาปกติ";
+    (c) 0 < S < n → `flash-qty-split` (`FieldError` ตามกฎของ SFUI-21e) "ราคาแฟลชเซล S ชิ้น อีก n−S ชิ้นคิดราคาปกติ" แทน `flash-qty-exceeds-remaining` (ลบ testid เดิม); n ≤ S → ไม่แสดง;
+    (d) การ์ด PLP/`/store`/ค้นหา/หน้าแรกของแคมเปญ `sold_out=true` → `flash-card-sold-out` "สิทธิ์ราคาพิเศษหมดแล้ว" + ราคาปกติ (ตำแหน่ง/testid เดิม);
+    (e) ไม่ login ยังเห็นราคา flash + `flash-customer-limit` "จำกัด N ชิ้นต่อคน" ตามกฎข้อ 28b เดิม (ส่วนเกินคิดราคาปกติเมื่อเข้าตะกร้า);
+    (f) ข้อความทั้งหมดเป็น constant ที่ export จาก component/`lib/util/flash-sale.ts` (test สร้างค่าที่คาดจาก constant — ไม่ match ข้อความเอง) และไม่มีอักษรละติน (CORE-4b1)
+39. (FS-34 — storefront แถวสินค้า; **แทนกฎข้อ 20b, 26b** และเพิ่มกรณีแยกให้ spec 01 กฎข้อ 159a) แถวสินค้าใน `/cart`, preview ของ checkout, order-completed และ `/account/orders/details/[id]`
+    อ่าน allocation จาก route ของกฎข้อ 37 (หนึ่ง request ต่อหน้า; ล้ม/ไม่มีแถว → แสดงแบบกฎข้อ 159 เดิม ไม่ค้าง ไม่บล็อก):
+    (a) line ที่ `0 < flash_units = k < quantity = n` → แทน "฿<ราคาต่อชิ้น> × n" ของกฎข้อ 159a ด้วยสองบรรทัดย่อยในแถวเดียว:
+        `product-unit-price-flash` "฿F × k" ป้าย "ราคาแฟลชเซล" พร้อม `product-unit-original-price` (อ้างอิงตามกฎข้อ 159b) บนบรรทัดนี้เท่านั้น และ `product-unit-price-regular` "฿P × (n−k)" ป้าย "ราคาปกติ";
+        P = ราคาต่อชิ้นก่อนส่วนลดอัตโนมัติบนฐานรายการ (`unit_price` แปลงฐานตามกฎข้อ 158c), L = ยอดของ line (กฎข้อ 158c), F = (L − P × (n−k)) ÷ k → Σ สองบรรทัด = L (กฎข้อ 159c ยังจริง ±0.01);
+        `/cart` (`type="full"`) จำนวนยังเป็น select เดิม — สองบรรทัดย่อยแสดง "× k" / "× (n−k)" ได้ (ข้อยกเว้นของ "ไม่มี × n ซ้ำ" ในกฎข้อ 159a เฉพาะแถวที่แยก);
+    (b) `flash_units = quantity` หรือไม่มี allocation → แบบกฎข้อ 159 เดิม; `flash_units = 0` → ไม่มี adjustment flash อยู่แล้ว (ราคาปกติ);
+    (c) helper pure `splitLinePrice` ใน `src/lib/util/price-breakdown.ts` (+ `.test.ts`, `Number` เพื่อแสดงผลตามกฎข้อ 158e);
+    (d) ลบ `cart-flash-exceeds-customer-limit`, `cart-flash-exceeds-remaining` (`modules/cart/components/flash-exceeds-remaining`), `review-flash-exceeds-customer-limit` และการ disable `submit-order-button` เพราะเกินสิทธิ์ (กฎข้อ 26b) —
+        ส่วนเกินคิดราคาปกติแล้วโดย backend (กฎข้อ 35); `cartFlashExceeded` ลบเมื่อไม่มีผู้ใช้
+40. (FS-35 — storefront race; ต่อกฎข้อ 20c, 27, 33)
+    (a) complete ได้ 409 `FLASH_LIMIT_EXCEEDED` / `FLASH_SOLD_OUT` → ข้อความไทยใหม่ใน `lib/util/checkout-error.ts` (ยังต่างกันระหว่างสอง code — AC-22):
+        `FLASH_LIMIT_EXCEEDED` "สิทธิ์ราคาแฟลชเซลของคุณถูกใช้กับคำสั่งซื้ออื่นแล้ว ระบบปรับราคาส่วนที่เกินเป็นราคาปกติ กรุณาตรวจสอบยอดแล้วยืนยันอีกครั้ง",
+        `FLASH_SOLD_OUT` "สิทธิ์ราคาแฟลชเซลหมดระหว่างสั่งซื้อ ระบบปรับราคาส่วนที่เกินเป็นราคาปกติ กรุณาตรวจสอบยอดแล้วยืนยันอีกครั้ง";
+        ทางที่ยังไม่ตัดเงิน (manual) → ทำแบบ `PROMOTION_ENDED` ของกฎข้อ 33a ทุกประการ (`applyPromotions(<โค้ดของลูกค้า>)` แล้ว `router.refresh()`, ข้อความอยู่รอดการเปลี่ยนแขนง, ล้ม → ข้อความ "…ปรับราคาไม่สำเร็จ กรุณากดยืนยันคำสั่งซื้ออีกครั้ง");
+        ทางที่ตัดเงินแล้ว → `checkout-refunded-notice` ของกฎข้อ 27 และไม่เรียก `applyPromotions` (เหตุผลเดียวกับกฎข้อ 33a);
+    (b) `/cart` และ checkout: response ของกฎข้อ 37 `stale=true` → เรียก `applyPromotions` แบบกฎข้อ 33b (ครั้งเดียวต่อ cart id + ลายเซ็นของ allocation จำใน `sessionStorage` เมื่อสำเร็จ; ล้มทุกแบบรวม 409 `PAYMENT_ALREADY_COMPLETED` → ไม่จำ ไม่แสดง)
+        แล้ว `router.refresh()` และแสดง `cart-flash-allocation-changed-notice` (`role="status"`) "สิทธิ์ราคาแฟลชเซลของคุณเปลี่ยน ราคาในตะกร้าปรับตามสิทธิ์ที่เหลือแล้ว" **เฉพาะเมื่อ** allocation หลังคำนวณต่างจากก่อน; ใช้ component ของ FS-28 (`flash-ended-refresh`) ไม่สร้างกลไกใหม่;
+    (c) กฎข้อ 27: ประโยคท้าย "กรุณาปรับตะกร้าแล้วสั่งใหม่" ของ `checkout-refunded-notice` เมื่อเหตุคือ `FLASH_*` → "ราคาในตะกร้าจะปรับตามสิทธิ์ที่เหลือ กรุณาตรวจสอบยอดแล้วสั่งใหม่" (เหตุสต็อกไม่พอ/e-voucher คงประโยคเดิม);
+    (d) pure function ของ "ลายเซ็น allocation" และ "allocation เปลี่ยนหลังคำนวณ" ใน `lib/util/flash-sale.ts` (unit)
+
+### Acceptance criteria (รอบ 52)
+- AC-36 (FS-29, กฎข้อ 34) unit `allocateFlashUnits` — **ล้มบน develop** (ไม่มีไฟล์): limit 2 used 2 → k = 0; limit 2 used 1 qty 3 → k = 1; cap เหลือ 1 + limit เหลือ 2 → k = 1; ไม่จำกัด → k = quantity;
+  `max_quantity` 1 qty 3 R 2 → k = 1 และ R ที่เหลือ 1 ไปให้ line ถัดไป; สอง line ในแคมเปญเดียวเรียงตาม `created_at` (เท่ากันเรียง id); line สองแคมเปญ → min; ผลไม่ติดลบ;
+  integration (modules) `replaceCartAllocations` แทนชุดเดิมทั้งหมดใน transaction เดียวและคืนชุดเดิม, `restoreCartAllocations` idempotent, check `units ≤ quantity` ปฏิเสธ; `query.graph` entity `flash_sale_cart_allocation` อ่านได้
+- AC-37 (FS-30, กฎข้อ 36) integration http ใหม่ `integration-tests/http/fs-30-reserve-allocation.spec.ts` (ลูกค้า login เจ้าของ cart, manual payment): cart flash qty 3, `per_customer_limit=2` พร้อม allocation units 1
+  (สร้างตรงผ่าน module) → complete ได้ order, reservation units = 1, usage = 1, `units_sold` +1 (**ล้มบน develop** — `FLASH_LIMIT_EXCEEDED` เพราะนับ 3); ไม่มี allocation → นับ 3 ตามเดิม (`FLASH_LIMIT_EXCEEDED`);
+  allocation.quantity ≠ quantity ของ line → นับเต็ม; allocation ของ line ที่ไม่มี adjustment flash ไม่ถูกนับ; AC-2 (c), AC-7, AC-9, AC-10 เดิมผ่าน; unit `campaignUnitsInCart` ครอบสามกรณี
+- AC-38 (FS-31, กฎข้อ 35, 36, 10) integration http ใหม่ `integration-tests/http/fs-31-flash-split-pricing.spec.ts` (ลูกค้า login เจ้าของ cart; promotion −20% `each`; ค่าที่คาดของ adjustment มาจาก **cart ของลูกค้าที่มีสิทธิ์เต็ม qty k ของ variant เดียวกัน** ที่ Medusa คำนวณ ไม่คำนวณใน test):
+  (a) limit 2 ใช้ครบ 2 → cart ใหม่ qty 1 ไม่มี adjustment flash, `total` = ราคาเต็ม, complete ได้ order, usage 2, `units_sold` ไม่เปลี่ยน, ไม่มี reservation (**ล้มบน develop** — ได้ส่วนลดแล้ว `FLASH_LIMIT_EXCEEDED`);
+  (b) limit 2 ใช้ 1 → qty 3: adjustment flash ของ line = adjustment ของ cart อ้างอิง qty 1, allocation units 1; complete → reservation units 1, usage 2, `units_sold` +1;
+  (c) `total_cap=3`, `units_sold=2` → qty 2 ได้ส่วนลด 1 หน่วย; cap ครบ (`units_sold=3`) → cart ใหม่ไม่มี adjustment flash และ complete ได้ order ราคาเต็ม, `units_sold` = 3 (แทน AC-3/AC-11 b เดิม);
+  (d) `max_quantity=1`, limit 2, qty 3 → ได้ส่วนลด 1 หน่วย, complete ได้ order, usage 1 (แทน AC-2 b เดิม);
+  (e) variant A qty 1 (เพิ่มก่อน) + variant B qty 2 ในแคมเปญเดียว limit 2 → allocation A 1, B 1; adjustment ของ B = อ้างอิง qty 1;
+  (f) ใส่โค้ด `SAVE10` → ไม่มี adjustment flash และไม่มี allocation ของ cart (AC-8 เดิมผ่าน); ลบโค้ด → allocation กลับมา;
+  (g) race: cart X คำนวณราคา flash 2 หน่วย (limit 2) แล้ว cart Y ของลูกค้าคนเดิม complete 1 หน่วย → complete X ได้ 409 `FLASH_LIMIT_EXCEEDED`, ไม่มี order, usage 1;
+      `POST /store/carts/X/promotions` (ชุดโค้ดเดิม) → allocation 1 และ complete ได้ order ที่ส่วนลด 1 หน่วย usage 2; แบบเดียวกันกับ cap → `FLASH_SOLD_OUT` แล้วคำนวณใหม่ได้ราคาปกติ;
+  (h) แก้ quantity (`POST /store/carts/:id/line-items/:line_id`) → allocation ตาม quantity ใหม่; ลบ line → ไม่มี allocation ของ line นั้น; step หลัง hook ใน `updateCartPromotionsWorkflow` ล้ม (test inject) → allocation กลับเป็นชุดเดิม;
+  (i) order จาก (b) ถูกยกเลิก (`order.canceled`) → usage −1, `units_sold` −1 (คืนเฉพาะหน่วยราคา flash — กฎข้อ 10);
+  (j) test เดิมที่แก้ให้ตรงกฎใหม่ใน PR เดียวกัน: `flash-sale-limits.spec.ts` AC-2 (a)/(b), AC-3, AC-11 (b) (แบบ race ของ (g) หรือแบบ (a)/(c)/(d)) และ `complete-after-payment-log.spec.ts`
+      "flash เกินสิทธิ์หลัง capture" (ใช้ race ของ (g) — ยังได้ `code=FLASH_LIMIT_EXCEEDED` + คืนเงิน 1 รายการ); AC-7 (a)(b), AC-9, AC-10, AC-34 เดิมผ่านไม่แก้
+- AC-39 (FS-32, กฎข้อ 37) integration http ใหม่ `integration-tests/http/fs-32-allocations.spec.ts` — **ล้มบน develop** (404): cart ของ (AC-38 b) → `lines` 1 แถว `flash_units` 1 `quantity` 3, `stale=false`;
+  ลูกค้าอื่น complete จนสิทธิ์ลด → `stale=true`; order → `line_item_id` เป็น id ของ order item; cart/order ของลูกค้าอื่น → 404; ไม่มี token → 401; ไม่มีทั้งสอง param / มีทั้งคู่ → 400; header `Cache-Control` มี `no-store`
+- AC-40 (FS-33, กฎข้อ 38) unit Vitest (ค่า S, เลือกข้อความ — สร้างค่าที่คาดจาก constant) + e2e ใหม่ `e2e/fs-33-pdp-regular-price.spec.ts` (1280 + 375) — **ล้มบน develop**:
+  (a) login ใช้สิทธิ์ครบ → `add-product-button` และ `mobile-cart-button` กดได้, `flash-customer-limit-reached` มีอักษรไทย, ไม่มี `flash-price`, computed `text-decoration-line` ของ `product-price` ไม่มี `line-through`;
+      กดเพิ่ม → ตะกร้ามี line ราคาปกติ (`cart-total` = ราคาเต็มจาก API); ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว";
+  (b) แคมเปญ `sold_out=true` + สต็อกมี → `flash-sold-out` อักษรไทย ปุ่มกดได้ (แทน AC-19 และ AC-23 ส่วน "หลังตอบ disabled"), การ์ด collection มี `flash-card-sold-out` อักษรไทย;
+  (c) S = 1 เลือก 3 → `flash-qty-split` เป็น `FieldError` มีเลข 1 และ 2 และปุ่มกดได้ (แทน AC-21 ส่วน PDP); เลือก 1 → ไม่มี `flash-qty-split`;
+  (d) ไม่ login → เห็น `flash-price` และ `flash-customer-limit` ตามเดิม; ไม่มี testid `flash-qty-exceeds-remaining` ในโค้ด (grep)
+- AC-41 (FS-34, กฎข้อ 39) unit Vitest `splitLinePrice` (fixture ตามสูตร Medusa ของกฎข้อ 158c: −20% unit 1,000 qty 3 k 1 → F 800, P 1,000, Σ = L; tax-inclusive; fixed; k = n → ไม่แยก) + unit render ของแถวจริง
+  (`cart/components/item` full + preview, `order/components/item`) + e2e ใหม่ `e2e/fs-34-split-rows.spec.ts` (1280 + 375, ลูกค้า login, ข้อมูลจริงจาก backend ของ AC-38 b) — **ล้มบน develop**:
+  (a) `/th/cart` และ preview ขั้น review: แถวมี `product-unit-price-flash` (× 1) และ `product-unit-price-regular` (× 2) อักษรไทย, Σ ราคาต่อชิ้น × จำนวน = `data-value` ของ `cart-subtotal` (±0.01), `product-unit-original-price` อยู่ในบรรทัด flash เท่านั้น;
+  (b) order-completed และ `/th/account/orders/details/<id>` แสดงสองบรรทัดเดียวกัน; (c) ไม่มี `cart-flash-exceeds-customer-limit`/`review-flash-exceeds-customer-limit` และ `submit-order-button` กดได้เมื่อจำนวนเกินสิทธิ์ (แทน AC-28 c);
+  (d) route allocation ตอบ 500 (route mock) → แถวแบบกฎข้อ 159 เดิม ไม่ค้าง; e2e ของ SFUI-24c (`sfui-24c-line-rows`) และ AC-200/AC-202 ของ spec 01 ผ่าน
+- AC-42 (FS-35, กฎข้อ 40) unit Vitest: map สอง code → ข้อความใหม่ (สร้างจาก constant, ต่างกัน, ไม่เท่า fallback), แขนง manual เรียก `applyPromotions` สำหรับ `FLASH_*` และ `PROMOTION_ENDED`, ทางตัดเงินแล้วไม่เรียก,
+  ลายเซ็น/allocation เปลี่ยน (เปลี่ยน → notice; ไม่เปลี่ยน → ไม่; ล้มทุกแบบ → ไม่จำ ไม่ notice); e2e ใหม่ `e2e/fs-35-flash-allocation-changed.spec.ts` (ลูกค้า login, manual payment, backend จริง — ไม่ route mock complete):
+  (a) ขั้น review โหลดแล้ว ลูกค้าคนเดิม complete cart อื่นผ่าน API จนสิทธิ์ลด → กดยืนยัน → ข้อความของ `FLASH_LIMIT_EXCEEDED` แล้ว `cart-total` = ราคาที่มีส่วนลดเฉพาะหน่วยที่เหลือ (= `total` ของ API) และกดยืนยันอีกครั้งได้ order;
+  (b) cart ที่ allocation `stale` → เปิด `/th/cart` ภายใน 10 วินาทีเห็น `cart-flash-allocation-changed-notice` และ reload ไม่มี `POST /store/carts/:id/promotions` เพิ่ม;
+  e2e เดิมที่ trigger `FLASH_*` ด้วย race หลังโหลดขั้น review (`fs-22-refunded-notice`, `fs-24-card-race-refund`, `pay-9-refunded-cart-repay`, `pay-11-promptpay-refund-reason`, `pay-15-promptpay-go-to-cart`, `pay-19-promptpay-refunded-reload`, `flash-sale-fs15` AC-22) ผ่านโดยไม่เปลี่ยนสิ่งที่ตรวจ
+
+### Test plan (รอบ 52)
+| ระดับ | AC |
+|---|---|
+| unit jest + integration modules | AC-36 |
+| integration http + unit jest | AC-37, AC-38, AC-39 |
+| unit Vitest + e2e (prod build) + qa | AC-40, AC-41, AC-42 |
+
+TDD: AC-37, AC-38 (a), AC-39, AC-40, AC-41 ล้มบน develop ก่อน · qa (หลัง FS-33 merge — ทั้ง flow): แคมเปญ limit 1 → ซื้อ 1 → ซื้ออีก 3 ได้ราคาปกติ; limit 2 ซื้อ 1 แล้วสั่ง 3 → แถว 1 ราคาแฟลชเซล + 2 ราคาปกติ
+ทั้ง cart/checkout/order; cap ครบ → ป้ายใหม่และซื้อได้; ไม่ login เห็นราคา flash · evidence `docs/evidence/r52/<TASK>/`
+
+### Tasks (รอบ 52)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| FS-29 | (backend) model `FlashSaleCartAllocation` + migration + service replace/restore + pure `allocateFlashUnits` (กฎข้อ 34) — ยังไม่เปลี่ยนพฤติกรรม | `apps/backend/src/modules/flash_sale/models/flash-sale-cart-allocation.ts` (ใหม่), `service.ts`, `migrations/` (`db:generate`), `src/lib/flash-sale-allocation.ts` (+ `__tests__`), `src/modules/flash_sale/__tests__/cart-allocation.spec.ts` (ใหม่) | ~150 + ~200 test | AC-36 | PR เอกสารรอบ 52 (ADR-038 accepted, Q-R52-1) | — | `service.ts` (FS-29 เท่านั้น) |
+| FS-30 | (backend, เงิน) complete จองตาม allocation + fallback quantity เต็ม (กฎข้อ 36) | `src/lib/flash-sale-units.ts` (+ unit), `src/workflows/hooks/flash-sale-reservation.ts`, `integration-tests/http/fs-30-reserve-allocation.spec.ts` (ใหม่) | ~50 + ~180 test | AC-37 | FS-29 | — | — |
+| FS-31 | (backend, เงิน) `setPromotionContext`: dry run + มุมมองหน่วยที่มีสิทธิ์ + บันทึก allocation (กฎข้อ 35) + แก้ test เดิมตาม AC-38 j + เช็กลิสต์ bump spec 07 | `src/workflows/hooks/flash-sale-allocation.ts` (ใหม่ + unit), `src/workflows/hooks/promotion-exclusivity.ts` (handler เดียวเรียก helper), `integration-tests/http/fs-31-flash-split-pricing.spec.ts` (ใหม่), `integration-tests/http/flash-sale-limits.spec.ts`, `integration-tests/http/complete-after-payment-log.spec.ts`, `docs/spec/07-scaling-ops.md` (เช็กลิสต์ bump 3 ข้อ) | ~150 + ~350 test | AC-38 | FS-30 | — | `promotion-exclusivity.ts` (FS-31 เท่านั้น) |
+| FS-32 | (backend) route allocation ของ cart/order + `stale` (กฎข้อ 37) | `src/api/store/customers/me/flash-sales/allocations/route.ts` (ใหม่), `src/api/store/flash-sales/{validators,middlewares}.ts`, `src/lib/flash-sale-allocation.ts` (pure `stale` + unit), `integration-tests/http/fs-32-allocations.spec.ts` (ใหม่) | ~100 + ~180 test | AC-39 | FS-29 (∥ FS-30, FS-31) | — | `src/lib/flash-sale-allocation.ts` กับ FS-31 (คนละฟังก์ชัน — ตัวหลัง sync) |
+| FS-35 | (storefront) `FLASH_*` ตอน complete → ข้อความใหม่ + ให้ Medusa คำนวณใหม่ทาง manual; `stale` → คำนวณใหม่ครั้งเดียว (กฎข้อ 40) | `lib/util/checkout-error.ts` (+ test), `lib/util/flash-sale.ts` (+ test), `lib/data/flash-sales.ts` (`getCartFlashAllocations`), `modules/checkout/components/payment-button/index.tsx` (แขนง manual ของกฎข้อ 33a), `modules/cart/components/flash-ended-refresh`, `modules/cart/templates/index.tsx`, `modules/checkout/templates/checkout-form/index.tsx`, helper ข้อความของ FS-22 (กฎข้อ 40c), `src/{checkout-conflict-contract,place-order-conflict,fs-22-refunded-notice}.test.ts` (ข้อความใหม่), e2e ใหม่ `e2e/fs-35-flash-allocation-changed.spec.ts`; รัน e2e เดิมใน AC-42 ทุกตัว | ~120 + ~250 test | AC-42 | FS-31, FS-32 | ✓ | `lib/data/flash-sales.ts`, `lib/util/flash-sale.ts`, `checkout-form/index.tsx` ร่วม FS-34/FS-33 → merge FS-35 → FS-34 → FS-33 |
+| FS-34 | (storefront) แถวแยก "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" ใน cart/checkout/order + ลบเตือน/ปิดปุ่มเกินสิทธิ์ (กฎข้อ 39) | `lib/util/price-breakdown.ts` (+ test `splitLinePrice`), `modules/cart/components/item/index.tsx`, `modules/order/components/item/index.tsx` + template ของ order-completed/order details (ส่ง allocation), `modules/cart/components/flash-exceeds-remaining` (ลบ), `modules/checkout/components/review/index.tsx`, `app/[countryCode]/(main)/cart/page.tsx`, `src/core-52-checkout-guards.test.ts`; e2e แก้: `fs-21-customer-limit` (c), `flash-sale-fs15` (AC-21 ส่วน cart), `sfui-21d-alert` (AC-70 (3)), `sfui-21e-action-errors` (ส่วนแถวตะกร้า), `pay-9-refunded-cart-repay` (บรรทัด `review-flash-exceeds-customer-limit`), `sfui-21-consistency.unit` (map testid), `support/sfui-baseline.json`; e2e ใหม่ `e2e/fs-34-split-rows.spec.ts` | ~200 + ~300 test | AC-41 | FS-35 | ✓ | ดูแถว FS-35; `sfui-baseline.json`/`sfui-21-consistency.unit` ร่วม FS-33 (FS-34 ก่อน) |
+| FS-33 | (storefront) PDP/การ์ด: ไม่ปิดปุ่มเพราะสิทธิ์/cap, ข้อความใหม่, `flash-qty-split` (กฎข้อ 38) | `modules/products/components/flash-sale/{index,customer-limit,qty-exceeds-remaining}.tsx`, `product-actions/index.tsx`, `product-actions/mobile-actions.tsx`, การ์ดที่แสดง `flash-card-sold-out`, `lib/util/flash-sale.ts` (+ test — `flashQtyExceeded` → ค่า S/split); e2e แก้: `fs-21-customer-limit` (a)(b), `fs-23-pdp-cart-aware-limit` (c), `flash-sale-fs13` (AC-19), `flash-sale-fs15` (AC-21 ส่วน PDP), `flash-sale-fs16` (AC-23 sold out), `flash-sale-storefront` (AC-13 e), `sfui-21e-action-errors` (AC-71 (2) ส่วน PDP), `sfui-21-consistency.unit`, `support/sfui-baseline.json`; e2e ใหม่ `e2e/fs-33-pdp-regular-price.spec.ts` | ~150 + ~300 test | AC-40 | FS-34 | ✓ | ดูแถว FS-34 |
+| R52-close | ปิดรอบ: ติ๊ก AC/แถว, ROADMAP, body release v0.4.1 | `docs/spec/03-flash-sale.md`, `docs/ROADMAP.md` | เอกสาร | — | ทุกตัวข้างบน | — | — |
+
+ลำดับ: FS-29 → (FS-30 → FS-31) ∥ FS-32 → FS-35 → FS-34 → FS-33 → R52-close · เหตุที่ storefront เรียง 35 → 34 → 33: develop ต้องใช้งานได้ทุกจุดที่ merge —
+FS-33 เปิดให้เพิ่มเกินสิทธิ์จาก PDP จึงต้องมาหลัง FS-34 ที่เลิกปิดปุ่มสั่งซื้อในขั้น review และหลัง FS-35 ที่รับ race ได้; ระหว่าง FS-31 → FS-34 storefront ยังกันเกินสิทธิ์แบบเดิม (ไม่ผิดยอด) ·
+integration ในเครื่องรันทีละไฟล์ (FS-30/31/32) · ตารางรวม: ROADMAP รอบ 52
+
+### Open questions (รอบ 52)
+- **ADR-038** (proposed) — owner accept ทางเลือก A/R1/S1 และการขยายความกฎข้อ 2/ADR-003 (เราส่งฐานหน่วยที่มีสิทธิ์ `subtotal ÷ quantity × k` ให้ Medusa — จำนวนเงินส่วนลดยังมาจาก Medusa) — **บล็อก FS-29**
+- **Q-R52-1** (เงิน — บล็อก FS-29) ตะกร้ามีหลายสินค้าในแคมเปญเดียวแต่สิทธิ์ไม่พอทุกชิ้น ให้ราคาแฟลชเซลกับชิ้นไหนก่อน:
+  (ก) **[แนะนำ — default]** สินค้าที่เพิ่มลงตะกร้าก่อน — คาดเดาได้ แถวเดิมไม่เปลี่ยนราคาเมื่อเพิ่มสินค้าอื่น;
+  (ข) ราคาสูงสุดก่อน — ลูกค้าได้ส่วนลดมากสุด แต่แถวเดิมอาจเสียราคาพิเศษเมื่อเพิ่มของแพงกว่า;
+  (ค) ราคาต่ำสุดก่อน (แบบ allocation `once` ของ Medusa) — ร้านเสียส่วนลดน้อยสุด
+- **Q-R52-2** (บล็อก FS-33) PDP เมื่อสิทธิ์ของลูกค้า = 0 หรือสิทธิ์ราคาพิเศษหมด: (ก) **[แนะนำ — default]** แสดงราคาปกติ (ไม่มีราคา flash/ราคาขีดฆ่า) + ข้อความของกฎข้อ 38b — ตรงกับราคาที่จะจ่ายจริง;
+  (ข) ยังแสดงราคา flash + ราคาขีดฆ่าพร้อมข้อความ "คุณได้ราคาปกติ" — เห็นว่ามีโปรแต่เสี่ยงสับสนว่าจะได้ราคาไหน
+- **Q-R52-3** (ไม่บล็อก) ข้อจำกัดของกฎข้อ 35e — automatic promotion อื่นที่ไม่ใช่ flash ซึ่งลดสินค้าเดียวกับ flash จะลดตามจำนวนชิ้นที่มีสิทธิ์ flash: (ก) **[แนะนำ — default]** ยอมรับ + บันทึกใน runbook
+  (ตอนนี้ไม่มี promotion แบบนี้ และ code ชนะ flash ตาม ADR-009 อยู่แล้ว); (ข) เพิ่มคำเตือนใน widget "Flash sale options" เมื่อพบ automatic promotion อื่นที่ target ซ้อน (~80 LOC admin + test)
+- **Q-R52-4** (release) v0.4.1 ออกจาก `develop` ตามขั้นตอนเดิม: (ก) **[แนะนำ — default]** รอ #603 (v0.4.0) merge/tag ก่อน แล้ว PR `develop → main` v0.4.1 = รอบ 52 + งานที่ merge เข้า develop ระหว่างนั้น (เช่น OPS-42/43, CORE-101);
+  (ข) ถ้า #603 ยังไม่ merge เมื่อรอบ 52 ครบ → รวมรอบ 52 เข้า v0.4.0 ไม่มี v0.4.1
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน

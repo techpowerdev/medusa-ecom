@@ -3172,7 +3172,7 @@ none (ไม่มี model/workflow/route ใหม่ — PAY-26 เปลี�
          ปัด 2 ตำแหน่งครั้งเดียวตอนแสดง ไม่ส่งตัวเลขกลับ backend (แบบ helper ของ CORE-67); กฎ "ห้ามคำนวณยอดเอง" ของข้อ 81/115/120 ยกเว้นเฉพาะการแยกอัตโนมัติ/โค้ด/ภาษีข้างบน;
      (f) `retrieveCart` เพิ่ม `+items.tax_total,+shipping_methods.total,+shipping_methods.tax_total` (และ field ในตาราง "What Medusa already gives us" ที่ payload ไม่มี); `retrieveOrder` เพิ่ม `+promotions.code,+promotions.is_automatic`
          (+ field ของ shipping method ถ้าไม่มา) — builder ยืนยันใน e2e จาก API จริง ไม่ hardcode
-159. (SFUI-24c — B2 แถวสินค้า; owner 2026-11-29; **แทนกฎข้อ 123, 124, 125b–d และราคารวมของแถวในกฎข้อ 81a/105a**) แถวสินค้าใน `/cart`, preview ของ checkout, dropdown ตะกร้า, order-completed และ account order details:
+159. (รอบ 52: line ที่ได้ราคาแฟลชเซลบางชิ้น → สองบรรทัดย่อยตาม spec 03 กฎข้อ 39 — Σ ยังเท่ากับข้อ (c)) (SFUI-24c — B2 แถวสินค้า; owner 2026-11-29; **แทนกฎข้อ 123, 124, 125b–d และราคารวมของแถวในกฎข้อ 81a/105a**) แถวสินค้าใน `/cart`, preview ของ checkout, dropdown ตะกร้า, order-completed และ account order details:
      (a) **ไม่มียอดรวมต่อแถว** — ไม่ render `product-price`/`product-original-price` ในแถว (ลบ `common/components/line-item-price` เมื่อไม่มีผู้ใช้; `product-price` ของ PDP/การ์ดสินค้าเป็นคนละ component ไม่เปลี่ยน);
          แสดงราคาต่อชิ้น `product-unit-price` = ยอดของ line (กฎข้อ 158c) ÷ `quantity` และจำนวน `product-quantity` ในรูป "฿<ราคาต่อชิ้น> × <จำนวน>" ทุก qty (เลิกซ่อนเมื่อ qty 1);
          `/cart` (`type="full"`) จำนวนคือ select เดิม (`product-select-button`) — ไม่มีข้อความ "× n" ซ้ำ; ลบคอลัมน์ "รวม" ของตาราง; < small (กฎข้อ 105) ราคาต่อชิ้นอยู่ตำแหน่งเดิมของราคารวม;
