@@ -43,5 +43,34 @@ medusaIntegrationTestRunner({
         }),
       ])
     })
+
+    // FS-29 (AC-36): key `FlashSaleCartAllocation` ของ MedusaService ตรงชื่อ model → Query อ่าน entity ได้
+    it("resolves flash_sale_cart_allocation via query.graph", async () => {
+      const container = getContainer()
+      const flashSaleModule: FlashSaleModuleService = container.resolve(FLASH_SALE_MODULE)
+      const query = container.resolve(ContainerRegistrationKeys.QUERY)
+
+      await flashSaleModule.replaceCartAllocations("cart_fs29", [
+        { line_item_id: "item_fs29", variant_id: "variant_fs29", campaign_id: "camp_fs29", quantity: 3, units: 1 },
+      ])
+
+      const { data } = await query.graph({
+        entity: "flash_sale_cart_allocation",
+        fields: ["id", "cart_id", "line_item_id", "variant_id", "campaign_id", "quantity", "units"],
+        filters: { cart_id: "cart_fs29" },
+      })
+
+      expect(data).toEqual([
+        {
+          id: expect.stringMatching(/^fsalloc_/),
+          cart_id: "cart_fs29",
+          line_item_id: "item_fs29",
+          variant_id: "variant_fs29",
+          campaign_id: "camp_fs29",
+          quantity: 3,
+          units: 1,
+        },
+      ])
+    })
   },
 })

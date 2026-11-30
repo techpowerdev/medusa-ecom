@@ -1,0 +1,57 @@
+# FS-29 — evidence ของ test (spec 03 รอบ 52 กฎข้อ 34, AC-36)
+# base: origin/develop e8f34f54 · Medusa 2.22.1 · Node v24.12.0
+
+## Red (บน develop): ไฟล์ src/lib/flash-sale-allocation.ts และ model flash-sale-cart-allocation ยังไม่มี
+unit: Cannot find module '../flash-sale-allocation' (jest-resolve _throwModNotFoundError) — Test Suites: 1 failed
+module: Cannot find module '../models/flash-sale-cart-allocation'
+
+## Green
+$ TEST_TYPE=unit jest src/lib/__tests__/flash-sale-allocation.unit.spec.ts
+PASS src/lib/__tests__/flash-sale-allocation.unit.spec.ts
+    ✓ limit 2 used 2 → 0
+    ✓ limit 2 used 1 → 1; no usage row → limit
+    ✓ cap left 1 + limit left 2 → 1
+    ✓ no limit and no cap → null (unlimited)
+    ✓ never negative (cap lowered below units_sold, usage above limit)
+    ✓ remaining 0 → k = 0 (1 ms)
+    ✓ remaining 1 qty 3 → k = 1
+    ✓ unlimited (null) → k = quantity
+    ✓ a campaign missing from the remaining map is unlimited
+    ✓ max_quantity 1 qty 3 R 2 → k = 1 and the leftover 1 goes to the next line
+    ✓ lines of one campaign are served by created_at (oldest first), ties by id (1 ms)
+    ✓ keeps the input order in the result
+    ✓ a line in two campaigns gets the minimum and is deducted from both (1 ms)
+    ✓ never returns negative units (negative remaining, zero quantity)
+    ✓ accepts BigNumber-like quantities
+Tests:       15 passed, 15 total
+
+$ TEST_TYPE=integration:modules jest src/modules/flash_sale/__tests__/cart-allocation.spec.ts
+PASS src/modules/flash_sale/__tests__/cart-allocation.spec.ts
+      ✓ inserts the rows of a cart and returns the previous set (empty at first) (258 ms)
+      ✓ replaces the whole set of the cart and returns the old rows; other carts untouched (85 ms)
+      ✓ an empty set clears the cart (90 ms)
+      ✓ rejects units > quantity and keeps the previous set (single transaction) (154 ms)
+      ✓ rejects negative units (140 ms)
+      ✓ rejects a duplicate (cart, line, campaign) but allows one line in two campaigns (142 ms)
+      ✓ puts back the previous set and is idempotent (144 ms)
+      ✓ restoring an empty previous set clears the cart (147 ms)
+Tests:       8 passed, 8 total
+
+$ TEST_TYPE=integration:http jest integration-tests/http/flash-sale-module.spec.ts (query.graph flash_sale_cart_allocation)
+PASS integration-tests/http/flash-sale-module.spec.ts (8.729 s)
+    ✓ resolves flash_sale_config together with its Medusa campaign via query.graph (695 ms)
+    ✓ resolves flash_sale_cart_allocation via query.graph (710 ms)
+Tests:       2 passed, 2 total
+
+$ TEST_TYPE=integration:modules jest src/modules/flash_sale (ไฟล์เดิมของ module — ไม่เปลี่ยนพฤติกรรม)
+PASS src/modules/flash_sale/__tests__/reservation.spec.ts
+PASS src/modules/flash_sale/__tests__/release.spec.ts
+PASS src/modules/flash_sale/__tests__/service.spec.ts
+PASS src/modules/flash_sale/__tests__/cart-allocation.spec.ts
+Tests:       41 passed, 41 total
+
+$ pnpm --filter backend test:unit
+Test Suites: 142 passed, 142 total
+Tests:       2784 passed, 2784 total
+
+$ pnpm lint (backend) → 0 errors (4 warnings เดิมของ develop) · pnpm typecheck → ผ่าน
