@@ -6,13 +6,14 @@
 
 ## สรุปสถานะ (อ่านตรงนี้ก่อน)
 
-- **release ล่าสุด**: v0.3.1 (2026-11-25, #561 `88bb0b63`, tag `v0.3.1`) — รอบ 42 (21 task) + รอบ 43 ส่วน v0.3.1 (OPS-36, PAY-23, PAY-24, OPS-39) เป็น 🚀
-- **ยังไม่ release (→ v0.4.0 #603)**: OPS-40 #562 + รอบ 44–51 (#565…#661) อยู่ใน `develop` เท่านั้น — ตาราง task: history หัวข้อ "รอบ 44–51" ·
+- **release ล่าสุด**: v0.4.0 (2026-11-30, #603 `e28133a7`, tag `v0.4.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.0)) — OPS-40 + รอบ 44–51 เป็น 🚀 (ตาราง: history หัวข้อ "รอบ 44–51")
+- **ยังไม่ release (→ v0.4.1)**: งาน CI ADR-037 (OPS-42/43 + CORE-101, train #666) + เอกสารรอบ 52/53 ·
   owner **ยังไม่ go-live** (release `develop → main` เป็นของ owner)
-- **รอบปัจจุบัน**: รอบ 51 ปิดแล้ว 2026-11-30 (13 task + SEC-1 ☑ — PR นี้ปิดรอบ) · งาน CI ADR-037 (OPS-42 → OPS-43 ∥ CORE-101) กำลังทำ **ไม่บล็อก v0.4.0** ·
+- **รอบ 52 (hotfix v0.4.1, ADR-038 accepted 2026-11-30)**: flash ใช้สิทธิ์ครบ/สิทธิ์ไม่พอ/cap ครบ → ส่วนที่เกินคิดราคาปกติ (spec 03 รอบ 52, ADR-038 accepted owner 2026-11-30, Q-R52-1..4 = ก) — 7 task + ปิดรอบ · เริ่ม FS-29
+- **รอบปัจจุบัน**: รอบ 51 ปิดแล้ว 2026-11-30 (13 task + SEC-1 ☑ — PR นี้ปิดรอบ) · งาน CI ADR-037 (OPS-42/43 6 shard + CORE-101) ☑ train #666 — median e2e 16.4 นาที ·
   รอบ 43 "หลัง go-live" (14 task) รอ owner สั่ง
-- **รอ owner ตัดสิน**: v0.4.0 (#603) · Q-R49-5/6 + `disabled={updating}` (รอบ 49) · Q-R51-CI-1 (ไม่ block) · เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
-- **ขั้นต่อไป**: (server ทดสอบของ owner restart บน `eebc0497` และตรวจบน browser แล้ว 2026-11-30) → owner merge `develop → main` + tag `v0.4.0` (#603) ∥ CI OPS-42 → OPS-43, CORE-101 →
+- **รอ owner ตัดสิน**: Q-R49-5/6 + `disabled={updating}` (รอบ 49) · เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
+- **ขั้นต่อไป**: (server ทดสอบของ owner restart บน `eebc0497` และตรวจบน browser แล้ว 2026-11-30) → รอบ 52 (FS-29 → … → v0.4.1) → รอบ 53 ขั้น A (v0.4.2) → ขั้น B →
   go-live (checklist ข้อ 1–17) → **v1.0.0**
 
 ### Release
@@ -23,8 +24,10 @@
 | v0.2.0 | 🚀 | 2026-11-19 | #423 (`e274d387`), tag `v0.2.0` | task ใน milestone/Admin UI ที่ merge หลัง v0.1.0 ถึงรอบ 39 |
 | v0.3.0 | 🚀 | 2026-11-24 | #521 (`47c3e545`), tag `v0.3.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.3.0) | แก้จากการทดสอบ manual (รอบ 40 = 32 task) + รอบ 41 (36 task; PAY-13 ✕) |
 | v0.3.1 | 🚀 | 2026-11-25 | #561 (`88bb0b63`), tag `v0.3.1` | รอบ 42 (21 task 🚀 — history หัวข้อ "รอบ 42 — ผลจริง") + 4 task ก่อน go-live ของรอบ 43 (3 🚀 train #557 + OPS-39 🚀 #559; Q-R43-ฉ = ก แก้เพิ่ม + OPS-39 owner 2026-11-25) |
-| (ยังไม่ release → v0.4.0) | ☐ รอ owner merge/tag (รอบ 51 merge ครบ 2026-11-30) | — | #603 | OPS-40 #562 + รอบ 44 (#565–#581) + รอบ 45 (#583–#590) + รอบ 46 (#593–#599) + รอบ 47–48 (#600–#610) + SFUI-14 #612 + รอบ 49 (#614–#622) + รอบ 50 (#625–#638) + รอบ 51 (#639–#661) |
+| v0.4.0 | 🚀 | 2026-11-30 | #603 (`e28133a7`), tag `v0.4.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.0) | OPS-40 #562 + รอบ 44 (#565–#581) + รอบ 45 (#583–#590) + รอบ 46 (#593–#599) + รอบ 47–48 (#600–#610) + SFUI-14 #612 + รอบ 49 (#614–#622) + รอบ 50 (#625–#638) + รอบ 51 (#639–#661) |
+| v0.4.1 (hotfix) | ☐ รอบ 52 (ADR-038 accepted 2026-11-30) | — | — | flash: ส่วนที่เกินสิทธิ์/cap คิดราคาปกติ แบ่งราคาในแถวเดียว (ADR-038) — หลัง v0.4.0 (Q-R52-4) |
 | go-live | ☐ owner ยังไม่ go-live | — | — | หลัง v0.4.0 (รวม OPS-40 #562) + Go-live checklist ข้อ 1–17 |
+| (รอบ 53 อัปเดต Medusa) | ☐ หลัง v0.4.1 | — | — | ขั้น A 2.22.7 (OPS-44/45/46) → ขั้น B 2.23.1 (OPS-47); release ต่อขั้นตาม Q-R53-1 (ADR-039) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
 | หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 14 task (รวม OPS-41) |
 
@@ -41,9 +44,9 @@
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
-| OPS-42 | 07 | (CI, ADR-037) shard `storefront-e2e` 4 ชุด + job รวมชื่อเดิม + ตรวจ webhook Stripe ที่ job รวม | PR เอกสาร OPS-CI | — | ☐ |
-| OPS-43 | 07 | (CI, ADR-037) `retries` 1 เฉพาะ CI + trace `retain-on-failure` + รายชื่อ flaky ใน job summary | OPS-42 | — | ☐ |
-| CORE-101 | 01 | (CI) หาสาเหตุ/แก้ flaky `core-14g` AC-120 (cookie cart หายหลัง action) ไม่พึ่ง retry | PR เอกสาร OPS-CI | — | ☐ |
+| OPS-42 | 07 | (CI, ADR-037) shard `storefront-e2e` (6 ชุด — Q-R51-CI-1) + job รวมชื่อเดิม + ตรวจ webhook Stripe ที่ job รวม | PR เอกสาร OPS-CI | — | ☑ #666 |
+| OPS-43 | 07 | (CI, ADR-037) `retries` 1 เฉพาะ CI + trace `retain-on-failure` + รายชื่อ flaky ใน job summary | OPS-42 | — | ☑ #666 |
+| CORE-101 | 01 | (CI) หาสาเหตุ/แก้ flaky `core-14g` AC-120 (cookie cart หายหลัง action) ไม่พึ่ง retry | PR เอกสาร OPS-CI | — | ☑ #666 |
 
 - ลำดับ: OPS-42 → OPS-43 · CORE-101 ∥ · `ci.yml` OPS-42 → OPS-43 (→ OPS-37) · CLAUDE.md ข้อ 6/หัวข้อ merge: session หลักแก้หลัง OPS-43 merge (ADR-037)
 - AC-206 (d) ของ CORE-101 ตรวจใน PR ที่ merge หลังสุดระหว่าง CORE-101 กับ OPS-43 (spec 01 กฎข้อ 163) · ตารางรอบ 51 ฉบับเต็ม: history หัวข้อ "รอบ 44–51"
@@ -99,6 +102,14 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
 ที่มาอยู่ใน history หัวข้อ "รอบ 44–51" และ `docs/evidence/r51/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30) ไม่มีโค้ดใน PR ปิดรอบ
+
+**รอบ 52 (review #667)**: ตาราง `FlashSaleCartAllocation` ไม่มีการล้างแถวของ cart ที่ถูกทิ้ง (job ล้างตามอายุ) · dropdown ตะกร้ายิง route allocation ทุกครั้งที่เปิด (เฉพาะ cart ที่มี flash — ยอมรับ) ·
+(qa รอบ 52 O-1 — มีก่อนรอบ 52) ชื่อสินค้ายาวไม่มีช่องว่างใน `items-table` ของ checkout ที่ 375/390 ดันคอลัมน์ราคาออกนอกจอ ·
+(คำถาม owner) ป้าย `flash-card-sold-out` บนการ์ดสินค้ายังสีแดง (`text-destructive`) ขณะที่ `flash-sold-out` ของ PDP เป็นสี muted แล้ว (FS-37 กฎข้อ 42d) — ให้เหมือน PDP หรือไม่ ·
+(FS-40) checkout ขอ allocation ทุก step (preview แสดงทุก step — ลดไม่ได้โดยไม่ cache ราคา; ยอมรับ ไม่ทำ) ·
+(review #681) `hasActiveFlashCampaign` ยังอ่าน `listFlashSaleConfigs({})` ทุกแถว (โตตามจำนวนแคมเปญ flash) — ทางเลือก: `listActivePromotions({ is_automatic: true, campaign: { id: { $ne: null } } })` แล้ว config `take: 1`
+
+**งาน CI รอบ 51 (#663/#665/#666)**: flaky ใหม่ `e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 (Enter ใน search drawer) ล้มครั้งแรกแล้วผ่านตอน retry ใน attempt 3 ของ run 46309055176 — ตั้ง task แก้ (ไม่ rerun เงียบ — ADR-037) · nit: JSON report ต่อ shard 17–30 MB (ตัด `attachments[].body` ก่อนอัปโหลด) · `--changed` ของ flaky summary นับเฉพาะ `apps/storefront/e2e/**`
 
 **รอบ 51** (review/qa ของ #640–#660):
 - (ตรวจ browser หลัง restart 2026-11-30) JWT เดิมใช้ไม่ได้หลัง restart backend (401) แต่หัวเว็บยังแสดง "ตะกร้า (3)" และหน้าบัญชีแสดงชื่อ ขณะที่ `/cart` ว่าง — storefront ควรล้าง session/พาไป login เมื่อ customer API ตอบ 401 (login ใหม่แล้วปกติ)
@@ -186,10 +197,59 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - `autoComplete` ของ city ไม่ตรงกัน (บัญชี `locality` vs checkout `address-level2`); `profile-billing-address` city/postal_code ไม่มี `autoComplete`
   - Radix Select: `Escape` แล้ว `Enter` ภายใน ~120ms เลือก item ระหว่าง animation ปิด (default ของ shadcn — qa รอบ 49)
 
+## รอบ 52 — hotfix v0.4.1: flash ใช้สิทธิ์ครบ/สิทธิ์ไม่พอ/cap ครบ → ส่วนที่เกินคิดราคาปกติ (spec 03 "Follow-up รอบ 52", ADR-038 accepted)
+
+ที่มา: owner 2026-11-30 "ลูกค้าซื้อครบสิทธิ์แล้วซื้ออีกไม่ได้เลย ควรซื้อได้แค่ไม่ได้ราคา flash" · กฎข้อ 34–40, AC-36–42 · ADR-038 accepted + Q-R52-1..4 = ก (owner 2026-11-30) → เริ่ม FS-29
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| FS-29 | 03 | model `FlashSaleCartAllocation` + pure `allocateFlashUnits` (ยังไม่เปลี่ยนพฤติกรรม) | PR เอกสารรอบ 52 (ADR-038, Q-R52-1) | — | ☑ #668 (train #672) |
+| FS-30 | 03 | (เงิน) complete จองตามหน่วยราคา flash ของ allocation + fallback เต็มจำนวน | FS-29 | — | ☑ #670 (train #672) |
+| FS-31 | 03 | (เงิน) `setPromotionContext` ให้ Medusa ลดเฉพาะหน่วยที่มีสิทธิ์ + บันทึก allocation + แก้ test เดิม | FS-30 | — | ☑ #671 (train #672) |
+| FS-36 | 03 | handler `setPromotionContext` ไม่ dry run/ไม่เขียน allocation เมื่อไม่มี flash campaign ที่ active (review #671 nit 2, กฎข้อ 41) | FS-31 | — | ☑ #673 |
+| FS-39 | 03 | nit backend จาก review รอบ 52 (units 0, `created_at` NaN, `MathBN` ตรง, order กรอง `cart.items.id`, `listActivePromotions` จำกัด — กฎข้อ 44) | FS-29..FS-36 | — | ☑ |
+| FS-32 | 03 | route `GET /store/customers/me/flash-sales/allocations` (cart/order) + `stale` | FS-29 ∥ FS-30/31 | — | ☑ #669 (train #672) |
+| FS-35 | 03 | `FLASH_*` ตอน complete → ข้อความใหม่ + คำนวณใหม่ทาง manual; `stale` → คำนวณใหม่ครั้งเดียว | FS-31, FS-32 | ✓ | ☑ #674 |
+| FS-34 | 03 | แถว "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" ใน cart/checkout/order + เลิกปิดปุ่มสั่งซื้อเมื่อเกินสิทธิ์ | FS-35 | ✓ | ☑ #675 |
+| FS-33 | 03 | PDP/การ์ดไม่ปิดปุ่มเพราะสิทธิ์/cap, "สิทธิ์ราคาพิเศษหมดแล้ว", `flash-qty-split` (Q-R52-2) | FS-34 | ✓ | ☑ #676 |
+| FS-37 | 03 | ข้อความ "ราคาปกติ" เฉพาะเมื่อสต็อกยังมี + notice พร้อมเพย์ `FLASH_*` + ป้ายแถวแยกไม่ตัดบรรทัด + สี muted (กฎข้อ 42, review/qa รอบ 52) | FS-33 | ✓ | ☑ #678 (train #680) |
+| FS-38 | 03 | `/cart` หลัง race ทางบัตร: retry การคำนวณใหม่เมื่อผลชั่วคราวจนได้ราคาใหม่ + notice (กฎข้อ 43, qa FS-35 O-1) | FS-37 (stack) | ✓ | ☑ #679 (train #680) |
+| FS-40 | 03 | nit storefront/เอกสารจาก review/qa รอบ 52 (`FLASH_*` คำนวณใหม่ทุกครั้ง, ยกเลิก loop retry, alias, collection ของ e2e FS-13, ถ้อยคำ/เลขบรรทัดใน spec — กฎข้อ 45) | FS-33..FS-38 (∥ FS-39) | ✓ | ☑ |
+| R52-close | 03 | ปิดรอบ: ติ๊ก AC, ROADMAP, body release v0.4.1 | ทุกตัวข้างบน | — | ☐ |
+
+- ลำดับ: 29 → (30 → 31) ∥ 32 → 35 → 34 → 33 → ปิดรอบ · storefront เรียง 35 → 34 → 33 ให้ develop ใช้ได้ทุกจุดที่ merge (เหตุผลใน spec 03)
+- ไฟล์ร่วม: `lib/data/flash-sales.ts`, `lib/util/flash-sale.ts`, `checkout-form/index.tsx`, `sfui-baseline.json`, `sfui-21-consistency.unit` 35 → 34 → 33 · `src/lib/flash-sale-allocation.ts` 31 ↔ 32
+- e2e/integration เดิมที่ต้องแก้ระบุในแถว task ของ spec 03 (AC-38 j, FS-33/34/35) · ไม่มี dependency/infra ใหม่ · qa ทั้ง flow หลัง FS-33 (`docs/evidence/r52/`)
+- release: ~~Q-R52-4~~ = ก — v0.4.0 release แล้ว 2026-11-30 → v0.4.1 ออกจาก `develop` หลังรอบ 52 ครบ
+
+## รอบ 53 — อัปเดต Medusa 2.22.1 → 2.22.7 → 2.23.1 (spec 07 "รอบ 53", ADR-039 accepted)
+
+ที่มา: owner อนุมัติเมื่อ 2026-11-30 ให้ทำสองขั้นหลัง hotfix v0.4.1 (รอบ 52) · กฎ/AC/เช็กลิสต์ bump ข้อ 19–24 อยู่ใน spec 07 · เริ่มได้เมื่อ owner ยอมรับ ADR-039
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| OPS-44 | 07 | (ขั้น A) bump `@medusajs/*` 2.22.7 + dependency ของ admin ตาม dashboard + แก้ตามกฎ 26 + เช็กลิสต์ bump ทุกข้อ ณ ตอน bump (รวมข้อที่ FS-31 เพิ่มตาม ADR-038) | v0.4.1 release, PR เอกสารรอบ 53 | ✓ | ☐ |
+| OPS-45 | 07 | ถอด soft-delete แถว `failure` ใน `ops-alert.ts` (Notification retry ด้วย id เดิมตั้งแต่ 2.22.7) | OPS-44, Q-R53-2 | — | ☐ |
+| OPS-46 | 07 | runbook อัปเกรด/ย้อนกลับข้าม BullMQ 6 + `rediss://` ใน `production.md` | PR เอกสารรอบ 53 | — | ☐ |
+| OPS-47 | 07 | (ขั้น B) bump 2.23.1 + React 19/Vite 8/Query/i18next + Express 5 + guard `/taxes` | OPS-44 (+ Q-R53-1), OPS-46 | ✓ | ☐ |
+
+- ลำดับ: OPS-44 ∥ OPS-46 → OPS-45 ∥ OPS-47 · PR bump ทำขั้นละก้อนเดียว เพราะ lockfile และ `@medusajs/*` ต้องเปลี่ยนพร้อมกัน (ADR-039 ข้อ 2)
+- ผ่านเมื่อ: CI ทุก job เขียว + load-nightly dispatch + qa flow เงิน/แคมเปญ/admin ทุกหน้า (`docs/evidence/medusa-upgrade/<TASK>/`)
+- ไฟล์ร่วม: `production.md` OPS-44 → OPS-46 → OPS-47 (OPS-42 :111) · lockfile OPS-44 → OPS-47 · `middlewares.ts` OPS-47
+- ย้อนกลับขั้น B: หยุดทุก instance → restore snapshot → ล้าง Redis (BullMQ 6 downgrade ไม่ได้) · server ทดสอบของ owner ต้องล้าง Redis หลัง merge
+- หลัง OPS-45/47: session หลักแก้บทเรียน CLAUDE.md ที่อ้าง 2.22.1 (Notification, log ของ `refundPaymentsStep`, pin)
+
 ## คำถามที่รอ owner
 
+- **รอบ 52** ✅ ตอบครบ owner 2026-11-30 (ADR-038 accepted, Q-R52-1..4 = ก) — เดิม: **รอบ 52** (spec 03 "Open questions (รอบ 52)"): ADR-038 accept (บล็อก FS-29) · Q-R52-1 ลำดับชิ้นที่ได้ราคาแฟลชเซล — แนะนำ (ก) เพิ่มลงตะกร้าก่อน (บล็อก FS-29) ·
+  Q-R52-2 PDP สิทธิ์ = 0 แสดงราคาปกติ — แนะนำ (ก) (บล็อก FS-33) · Q-R52-3 ข้อจำกัด promotion อัตโนมัติที่ซ้อน — แนะนำ (ก) ยอมรับ · Q-R52-4 release — แนะนำ (ก) v0.4.1 หลัง #603
 - **v0.4.0**: รอบ 51 merge ครบ 2026-11-30 → owner merge `develop → main` + tag `v0.4.0` (#603 — body ฉบับปิดรอบ 51 session หลักอัปเดต) · งาน CI ADR-037 ไม่บล็อก
-- **ADR-037** (CI e2e shard/retry/trace) ✅ accepted owner 2026-11-29 · Q-R51-CI-1 (ไม่ block): ถ้า 4 shard ได้ median > 20 นาที → 6 shard (แนะนำ) หรือไล่ test ที่ช้า (spec 07)
+- **ADR-037** (CI e2e shard/retry/trace) ✅ accepted owner 2026-11-29 · ~~Q-R51-CI-1~~ = 6 shard (owner 2026-11-30) → median 16.4 นาที (AC-57c ☑)
+- **รอบ 53** (ADR-039 accepted owner 2026-11-30; spec 07 "Open questions (รอบ 53)"):
+  - ✅ = (ก) owner 2026-11-30 — Q-R53-1 (ก่อน OPS-47) release ขั้น A เป็น v0.4.2 ก่อนขั้น B — แนะนำ (ก) release แยก ให้ `main` มีจุดย้อนกลับที่ยังเป็น BullMQ 5
+  - ✅ = (ก) owner 2026-11-30 — Q-R53-2 (ไม่ block) ถอด soft-delete ใน `ops-alert.ts` (OPS-45) — แนะนำ (ก) ถอด (Medusa 2.22.7 retry แถว failure ด้วย id เดิม)
+  - Q-R53-3 (ถามเมื่อเกิด) convert ซื้อกลุ่มหลัง campaign `GB-*` หมดเวลาล้มบน 2.23.1 → แนะนำ (ก) เลื่อนขั้น B + ภาคผนวก ADR-011/026
+
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 44–51 (Q-R51-1..7, SFUI-24c, Q-R50-1/2, ADR-030–034 ฯลฯ): history หัวข้อ "รอบ 44–51"
 
 - **รอบ 49**: ADR-033 accepted, ~~Q-R49-1~~ = ก, ~~Q-R49-2~~ = ข, ~~Q-R49-3~~ = stack ได้, ~~Q-R49-4~~ = บังคับ (owner 2026-11-28) · ยังเปิด (ไม่ block รอบ 49):
@@ -254,7 +314,9 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | รอบ 49 select Radix + ที่อยู่ไทย | 09 | ☑ | 9 ☑ (#614–#622) + SFUI-14 ☑ #612 | ADR-033 accepted 2026-11-28; stack; ยังไม่ release (#603) |
 | รอบ 50 consistency + ที่อยู่ | 09 | ☑ | 14 ☑ (#625…#638) | ADR-034 accepted 2026-11-28; stack; merge ครบ 2026-11-28 |
 | รอบ 51 ทดสอบด้วยมือก่อน v0.4.0 | 01, 03, 05, 06, 08, 09 | ☑ | 13 ☑ + SEC-1 ☑ (#640–#660; เอกสาร #639, #644, #654, #661) + ปิดรอบ | ADR-035/036/037 accepted 2026-11-29; ปิดรอบ 2026-11-30; งาน CI OPS-42/43, CORE-101 แยก (ไม่บล็อก) |
+| รอบ 52 hotfix v0.4.1 flash ราคาปกติส่วนเกิน | 03 | ☐ | 7 + ปิดรอบ | ADR-038 accepted; Q-R52-1..4 |
 | รอบ 43 | 01, 03, 04, 06–08 | ◐ | 4 🚀 + 1 ☑ + 14 ☐ | 4 🚀 (3 train #557 + OPS-39 #559) ใน v0.3.1; OPS-40 ☑ #562 ก่อน go-live (ไม่อยู่ใน v0.3.1); 14 ตัวหลัง go-live (รวม OPS-41) |
+| รอบ 53 อัปเดต Medusa | 07 | ☐ | 4 ☐ | ADR-039 accepted; ขั้น A 2.22.7 → ขั้น B 2.23.1; หลัง v0.4.1 |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 

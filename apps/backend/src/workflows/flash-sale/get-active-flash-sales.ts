@@ -74,7 +74,7 @@ type ListActiveFlashSalesOutput = {
 }
 
 // `listActivePromotions` (status active + ช่วงเวลา campaign) มีใน service 2.22.1 แต่ไม่อยู่ใน interface
-type PromotionServiceWithActive = IPromotionModuleService & {
+export type PromotionServiceWithActive = IPromotionModuleService & {
   listActivePromotions(
     filters: FilterablePromotionProps,
     config: FindConfig<PromotionDTO>

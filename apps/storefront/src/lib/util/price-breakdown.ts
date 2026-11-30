@@ -97,6 +97,31 @@ export function lineUnitPrice(item: PricedLine, promotions: PricedPromotion[] | 
   return quantity ? lineAmount(item, promotions) / quantity : 0
 }
 
+export type SplitLinePrice = {
+  flash: { unit: number; quantity: number }
+  regular: { unit: number; quantity: number }
+}
+
+/**
+ * FS-34 (spec 03 กฎข้อ 39a–c): line ที่ได้ราคา flash `0 < k < n` ชิ้น (`flashUnits` จาก allocation — กฎข้อ 37) → สองบรรทัดย่อย
+ * P = `unit_price` (ฐานของ line ก่อนส่วนลดอัตโนมัติ — กฎข้อ 158c), L = `lineAmount`, F = (L − P × (n−k)) ÷ k → Σ สองบรรทัด = L;
+ * `k` ไม่อยู่ในช่วง (รวม k = n, 0, ไม่มี allocation) → null = แถวแบบกฎข้อ 159 เดิม · Number เพื่อแสดงผลเท่านั้น (กฎข้อ 158e)
+ */
+export function splitLinePrice(
+  item: PricedLine,
+  promotions: PricedPromotion[] | null | undefined,
+  flashUnits: number | null | undefined
+): SplitLinePrice | null {
+  const n = num(item.quantity)
+  const k = num(flashUnits)
+  if (!(k > 0 && k < n)) return null
+  const regular = num(item.unit_price)
+  return {
+    flash: { unit: (lineAmount(item, promotions) - regular * (n - k)) / k, quantity: k },
+    regular: { unit: regular, quantity: n - k },
+  }
+}
+
 /** SFUI-24c (กฎข้อ 159b): ราคาอ้างอิงก่อนลด = compare_at_unit_price ของ price list แบบ sale ถ้าสูงกว่า unit_price ไม่งั้น unit_price */
 export function lineReferenceUnitPrice(item: PricedLine & { compare_at_unit_price?: Amount }) {
   const unit = num(item.unit_price)

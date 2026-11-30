@@ -1,6 +1,7 @@
 import { APIResponse, Page, Route } from "@playwright/test"
 
 import { deleteAllThenExpectOk, expectNoneLeft } from "./support/cleanup"
+import { FLASH_CARD_SOLD_OUT_TEXT } from "../src/lib/util/flash-sale"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { gate, sleep } from "./support/gate"
 import {
@@ -177,7 +178,8 @@ test("AC-23: route ของ flash ตอบ 500 → ปุ่มกลับม
   })
 })
 
-test("AC-23: แคมเปญ sold out + route ของ flash หน่วง 3 วินาที → ปุ่มรอ แล้ว disabled ด้วยเหตุ sold out", async ({
+// FS-33 (spec 03 กฎข้อ 38a — AC-40 b แทน AC-23 ส่วน "หลังตอบ disabled ด้วยเหตุ sold out"): หลังตอบปุ่มกดได้ (ราคาปกติ)
+test("AC-23 + AC-40 (b): แคมเปญ sold out + route ของ flash หน่วง 3 วินาที → ปุ่มรอ แล้วกดได้ (ราคาปกติ) พร้อม flash-sold-out", async ({
   page,
   request,
   step,
@@ -205,11 +207,11 @@ test("AC-23: แคมเปญ sold out + route ของ flash หน่วง
     checked.open()
   })
 
-  await step("หลังตอบ: flash-sold-out แสดง ปุ่มยัง disabled และไม่อยู่ในสถานะรอแล้ว", async () => {
+  await step("หลังตอบ: flash-sold-out แสดง ปุ่มกดได้ และไม่อยู่ในสถานะรอแล้ว", async () => {
     await expect(page.getByTestId("flash-sold-out")).toBeVisible({ timeout: 10_000 })
     const button = page.getByTestId("add-product-button")
     await expect(button).not.toHaveAttribute("aria-busy", "true")
-    await expect(button).toBeDisabled()
+    await expect(button).toBeEnabled()
     await expect(page.getByTestId("product-price")).not.toHaveCSS("text-decoration-line", "line-through")
   })
 
@@ -218,6 +220,7 @@ test("AC-23: แคมเปญ sold out + route ของ flash หน่วง
     const card = page.getByTestId("product-wrapper")
     await expect(card).toHaveCount(1)
     await expect(card.getByTestId("flash-card-sold-out")).toHaveText(THAI)
+    await expect(card.getByTestId("flash-card-sold-out")).toHaveText(FLASH_CARD_SOLD_OUT_TEXT)
     await expect(card.getByTestId("price")).toHaveText("฿1,000")
     await expect(card.getByTestId("flash-price")).toHaveCount(0)
     await evidence("02-collection-card-sold-out")

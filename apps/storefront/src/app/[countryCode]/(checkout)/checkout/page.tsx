@@ -1,6 +1,8 @@
 import { retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
+import { getCartFlashAllocations } from "@lib/data/flash-sales"
 import { findOrderIdByCart } from "@lib/data/orders"
+import { flashUnitsByLine, mayHaveFlashAllocation } from "@lib/util/flash-sale"
 import { CART_ID_RE } from "@lib/util/login-return"
 import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
 import CheckoutForm from "@modules/checkout/templates/checkout-form"
@@ -38,16 +40,21 @@ export default async function Checkout(props: {
     redirect(`/${countryCode}/cart`)
   }
 
-  const customer = await retrieveCustomer()
+  // FS-34 (spec 03 กฎข้อ 39): allocation ครั้งเดียวต่อหน้า — แถวแยกของ preview + FS-35 (กฎข้อ 40b) `stale` ในขั้น review
+  // ขอเฉพาะ cart ที่อาจมี line flash; ล้ม → null (แถวแบบเดิม ไม่บล็อก)
+  const [customer, allocation] = await Promise.all([
+    retrieveCustomer(),
+    mayHaveFlashAllocation(cart.items ?? [], cart.promotions) ? getCartFlashAllocations(cart.id) : null,
+  ])
   const currentStep = typeof step === "string" ? step : undefined
 
   return (
     <div className="grid grid-cols-1 small:grid-cols-[1fr_416px] content-container gap-x-40 py-12">
       {/* PAY-27 (spec 06 กฎข้อ 29a): ขั้น review คง Elements ของ session ล่าสุดเมื่อ Medusa ลบ session เพราะยอดเปลี่ยน */}
       <PaymentWrapper paymentSessions={cart.payment_collection?.payment_sessions} retainOnEmpty={currentStep === "review"}>
-        <CheckoutForm cart={cart} customer={customer} countryCode={countryCode} step={currentStep} />
+        <CheckoutForm cart={cart} customer={customer} countryCode={countryCode} step={currentStep} allocation={allocation} />
       </PaymentWrapper>
-      <CheckoutSummary cart={cart} />
+      <CheckoutSummary cart={cart} flashUnits={flashUnitsByLine(allocation)} />
     </div>
   )
 }

@@ -5,14 +5,13 @@ import { CATALOG_REVALIDATE_SECONDS } from "@lib/util/catalog-cache"
 import {
   type FlashAllowance,
   type FlashCartLine,
-  cartCustomerLimitExceeded,
   flashCampaignVariantIds,
 } from "@lib/util/flash-allowance"
 import {
   type ActiveFlashSales,
+  type CartFlashAllocations,
   type FlashSale,
   type StaleFlashPromotion,
-  cartFlashExceeded,
   flashMaybeEnded,
   mergeActiveFlashSales,
 } from "@lib/util/flash-sale"
@@ -126,32 +125,51 @@ async function customerCartLines(): Promise<FlashCartLine[]> {
 }
 
 export type CartFlashChecks = {
-  /** FS-15 (กฎข้อ 20b): line id → remaining_units ของ line ที่จำนวนเกินโควตาแคมเปญ */
-  remaining: Record<string, number>
-  /** FS-21 (กฎข้อ 26b): line id → remaining_for_customer ของ line ที่รวมกันเกินสิทธิ์ต่อคน */
-  customerLimit: Record<string, number>
   /** FS-28 (spec 03 กฎข้อ 33b): promotion อัตโนมัติที่ flash อาจหมดแล้ว — null = ข้อมูล FS-4 ล้ม (ไม่ตัดสิน) */
   maybeEnded: StaleFlashPromotion[] | null
 }
 
 /**
- * FS-15 + FS-21: คำเตือน flash ของ cart — `GET /store/flash-sales/active` ครั้งเดียว แล้วถามสิทธิ์ต่อคนเฉพาะ variant ในแคมเปญ
- * ไม่มี line ในแคมเปญ หรือ request ล้ม → {} (ไม่เตือน)
+ * FS-28: ข้อมูล flash ของ cart — `GET /store/flash-sales/active` ครั้งเดียว; ไม่มี line หรือ request ล้ม → `maybeEnded: null`
+ * FS-34 (spec 03 กฎข้อ 39d): ไม่มีคำเตือนเกินโควตา/สิทธิ์ต่อคนของกฎข้อ 20b, 26b แล้ว (ส่วนเกินคิดราคาปกติ — กฎข้อ 35)
  */
 export async function getCartFlashChecks(cart: HttpTypes.StoreCart): Promise<CartFlashChecks> {
   const items = cart.items ?? []
   const variantIds = items.flatMap((i) => (i.variant_id ? [i.variant_id] : []))
   if (!cart.region_id || !variantIds.length) {
-    return { remaining: {}, customerLimit: {}, maybeEnded: null }
+    return { maybeEnded: null }
   }
   const data = await getActiveFlashSales(cart.region_id, variantIds)
-  const allowances = await getFlashAllowances(cart.region_id, flashCampaignVariantIds(data))
-  const now = Date.now()
-  return {
-    remaining: cartFlashExceeded(items, cart.promotions, data, now),
-    customerLimit: cartCustomerLimitExceeded(items, cart.promotions, allowances),
-    maybeEnded: flashMaybeEnded(items, cart.promotions, data, now),
+  return { maybeEnded: flashMaybeEnded(items, cart.promotions, data, Date.now()) }
+}
+
+/**
+ * FS-35 (spec 03 กฎข้อ 40b) / FS-32 (กฎข้อ 37): หน่วยราคา flash ต่อ line ของ cart ของลูกค้าที่ login + `stale`
+ * (`GET /store/customers/me/flash-sales/allocations?cart_id=`, no-store) — ไม่ login หรือ request ล้ม → null (ไม่ตัดสิน ไม่บล็อกหน้า)
+ */
+export async function getCartFlashAllocations(cartId: string): Promise<CartFlashAllocations | null> {
+  return fetchFlashAllocations({ cart_id: cartId })
+}
+
+/** FS-34 (spec 03 กฎข้อ 39): allocation ของ order (`?order_id=` — `line_item_id` = id ของ order item); ไม่ login/ล้ม → null */
+export async function getOrderFlashAllocations(orderId: string): Promise<CartFlashAllocations | null> {
+  return fetchFlashAllocations({ order_id: orderId })
+}
+
+async function fetchFlashAllocations(query: { cart_id: string } | { order_id: string }) {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) {
+    return null
   }
+  return sdk.client
+    .fetch<CartFlashAllocations>("/store/customers/me/flash-sales/allocations", {
+      method: "GET",
+      query,
+      headers,
+      cache: "no-store",
+    })
+    .then((r) => ({ lines: r.lines ?? [], stale: !!r.stale }))
+    .catch(() => null)
 }
 
 /**

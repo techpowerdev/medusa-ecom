@@ -1,6 +1,6 @@
 import { APIRequestContext, Page } from "@playwright/test"
 
-import { REFUNDED_NOTICE } from "../src/lib/util/checkout-error"
+import { FLASH_REFUNDED_NOTICE } from "../src/lib/util/checkout-error"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
 import {
@@ -118,7 +118,8 @@ test("AC-31: สองลูกค้าแย่ง flash ชิ้นสุด
 
     await step("ผู้แพ้: checkout-refunded-notice ภาษาไทย ไม่มีข้อความให้ลองใหม่ และยังอยู่หน้า checkout", async () => {
       const notice = loser.page.getByTestId("checkout-refunded-notice")
-      await expect(notice).toHaveText(REFUNDED_NOTICE)
+      // FS-35 (spec 03 กฎข้อ 40c): เหตุ FLASH_SOLD_OUT → ประโยคท้ายว่าราคาจะปรับตามสิทธิ์ที่เหลือ
+      await expect(notice).toHaveText(FLASH_REFUNDED_NOTICE)
       await expect(notice).toHaveText(THAI)
       await expect(notice).toContainText("คืนเงิน")
       await expect(notice).not.toContainText("ลองใหม่")

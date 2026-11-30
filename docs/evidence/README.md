@@ -27,7 +27,8 @@ docs/evidence/
 | สิ่งที่เก็บ | ที่อยู่ | อายุ |
 |-----------|--------|------|
 | REPORT.md + screenshot สำคัญ ≤ 5 รูป | `docs/evidence/<feature>/<TASK-ID>/` (git) | ถาวร |
-| HTML report, trace, screenshot ทุก step | `apps/storefront/playwright-report/`, `apps/storefront/test-results/` → CI artifact `e2e-evidence` | 14 วัน |
+| HTML report + screenshot ทุก step ทุก test, trace เฉพาะ test ที่ล้ม (`retain-on-failure` — ADR-037; รวมรอบแรกของ test ที่ flaky) | `apps/storefront/playwright-report/`, `apps/storefront/test-results/` → CI artifact `e2e-evidence-<i>` ต่อ shard | 14 วัน |
+| JSON report (สรุป flaky ใน job summary ของ `storefront-e2e`) | `apps/storefront/e2e-results/` → CI artifact `e2e-results-<i>` ต่อ shard | 14 วัน |
 
 ## การเขียน e2e
 - import `test`, `expect` จาก `apps/storefront/e2e/support/fixtures.ts` (ไม่ใช่จาก `@playwright/test` โดยตรง)
@@ -41,7 +42,7 @@ docs/evidence/
 - CORE-5c (spec 01 กฎข้อ 67): `evidence()` เขียนได้เฉพาะ `docs/evidence/<feature>/<TASK-ID>/` ของ `evidenceTarget` ใน spec นั้น;
   spec ที่ไม่ตั้ง `evidenceTarget` ไม่เขียนไฟล์ (แนบใน report อย่างเดียว ไม่ throw); screenshot ของ `step()` แนบใน report เท่านั้น
   ไม่เคยลง `docs/evidence/` จึงไม่กินงบ 5 รูป
-- ทุก test เก็บ trace + screenshot ตอนจบ (`playwright.config.ts`) viewport 1280×720
+- ทุก test เก็บ screenshot ตอนจบ, trace เฉพาะ test ที่ล้ม (`retain-on-failure` — ต้องการ trace ของ test ที่ผ่านให้รันในเครื่องด้วย `--trace on`) (`playwright.config.ts`) viewport 1280×720; CI retry test ที่ล้ม 1 ครั้ง (ADR-037)
 
 ## คำสั่ง
 ```bash

@@ -8,8 +8,10 @@ import {
   type CardFlash,
   type FlashOffer,
   type FlashVariantPrice,
+  FLASH_CARD_SOLD_OUT_TEXT,
   cardFlashPrices,
   countdownLabel,
+  flashNoRightsText,
   flashOfferForVariant,
 } from "@lib/util/flash-sale"
 import { convertToLocale } from "@lib/util/money"
@@ -184,7 +186,7 @@ export function CardFlashView({
           className="rounded-rounded bg-muted px-2 py-0.5 text-xs leading-5 font-normal text-destructive"
           data-testid="flash-card-sold-out"
         >
-          แฟลชเซลหมดแล้ว
+          {FLASH_CARD_SOLD_OUT_TEXT}
         </span>
         {fallback}
       </>
@@ -226,7 +228,20 @@ export function FlashPrice({
  * + "สินค้าหมด"/"เหลือ N ชิ้น" บน PDP — ข้อมูลจาก `useFlashOffer`
  * ราคามาจาก Promotion module ของ Medusa (FS-4) ยอดจริงคือยอดใน cart (กฎข้อ 14)
  */
-export default function FlashSale({ offer, now }: FlashOfferState) {
+export default function FlashSale({
+  offer,
+  now,
+  regularPrice = false,
+  soldOut = false,
+  inStock = true,
+}: FlashOfferState & {
+  /** review #676: `remaining_units = 0` แม้ `sold_out=false` ก็นับเป็นสิทธิ์ราคาพิเศษหมด (เหตุ sold_out ของ `pdpFlashRights`) */
+  soldOut?: boolean
+  /** FS-33 (spec 03 กฎข้อ 38b — Q-R52-2 = ก): S = 0 (สิทธิ์ของลูกค้าหมด) → ไม่แสดงราคา flash/ราคาขีดฆ่า (ราคาที่จ่ายจริงคือราคาปกติ) */
+  regularPrice?: boolean
+  /** FS-37 (กฎข้อ 42a): สถานะสต็อกของ variant ที่เลือก — หมด → `flash-sold-out` ไม่บอกว่าซื้อราคาปกติได้ */
+  inStock?: boolean
+}) {
   if (!offer) {
     return null
   }
@@ -251,14 +266,15 @@ export default function FlashSale({ offer, now }: FlashOfferState) {
           สิ้นสุดใน <span className="tabular-nums">{countdown}</span>
         </p>
       )}
-      {sale.sold_out ? (
+      {sale.sold_out || soldOut ? (
+        // FS-37 (กฎข้อ 42d): ป้ายสถานะ (ยังซื้อได้ราคาปกติ) สี muted ไม่ใช่สี error
         <p
-          className="text-sm leading-6 font-semibold text-destructive"
+          className="text-sm leading-6 font-semibold text-muted-foreground"
           data-testid="flash-sold-out"
         >
-          สินค้าหมด
+          {flashNoRightsText("sold_out", inStock)}
         </p>
-      ) : (
+      ) : regularPrice ? null : (
         <>
           <p>
             <FlashPrice

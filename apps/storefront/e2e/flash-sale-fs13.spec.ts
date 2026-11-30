@@ -1,5 +1,6 @@
 import { APIResponse, APIRequestContext } from "@playwright/test"
 
+import { FLASH_SOLD_OUT_TEXT } from "../src/lib/util/flash-sale"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   STOREFRONT_COUNTRY as CC,
@@ -11,8 +12,8 @@ import {
 } from "./support/medusa"
 
 // FS-13 (spec 03 กฎข้อ 18, AC-19): ราคา flash บนการ์ด PLP (หน้า collection) และแถบล่างของ PDP บนมือถือ (375×812);
-// แคมเปญ sold out → ปุ่ม add-product-button disabled + flash-sold-out
-// สร้างสินค้า/collection/แคมเปญเฉพาะของ test นี้ (target rule เฉพาะสินค้านี้) และปิดแคมเปญเมื่อจบ
+// แคมเปญ sold out → (FS-33 — AC-40 b) ปุ่ม add-product-button กดได้ (ราคาปกติ) + flash-sold-out
+// สร้างสินค้า/collection/แคมเปญเฉพาะของ test นี้ (target rule เฉพาะสินค้านี้) และปิดแคมเปญ + ลบ collection เมื่อจบ
 // หา element ด้วย data-testid เท่านั้น (ADR-014)
 test.use({ evidenceTarget: { feature: "flash-sale", taskId: "FS-13" } })
 test.describe.configure({ mode: "serial" })
@@ -29,6 +30,7 @@ let admin: Headers
 let pk: string
 let handle: string
 let collectionHandle: string
+let collectionId: string | undefined
 let variantId: string
 let campaignId: string
 
@@ -53,6 +55,7 @@ test.beforeAll(async ({ request }) => {
 
   collectionHandle = `e2e-fs13-${run}`
   const { collection } = await post("/admin/collections", { title: `FS-13 ${run}`, handle: collectionHandle })
+  collectionId = collection.id
 
   handle = `e2e-fs13-${run}`
   const { product } = await post("/admin/products?fields=id,*variants,*variants.inventory_items", {
@@ -116,6 +119,16 @@ test.afterAll(async ({ request }) => {
       "end campaign"
     )
   }
+  // FS-40 (qa รอบ 52): ลบ collection "FS-13 <run>" ที่ test สร้าง — ไม่ค้างเป็น rail/เมนู collection ของ DB ที่ใช้รันซ้ำ
+  if (collectionId) {
+    await ok(await request.delete(`${BACKEND_URL}/admin/collections/${collectionId}`, { headers: admin }), "delete collection")
+    // Medusa ลบแบบ soft delete (GET ตาม id ยังตอบ 200) — รายการของ admin ไม่มีแล้ว
+    const { collections } = await ok(
+      await request.get(`${BACKEND_URL}/admin/collections?id=${collectionId}`, { headers: admin }),
+      "list collection"
+    )
+    expect(collections, "collection ถูกลบแล้ว").toHaveLength(0)
+  }
 })
 
 test("AC-19: การ์ดสินค้าบน PLP (desktop) แสดงราคา flash + ราคาขีดฆ่า", async ({ page, step, evidence }) => {
@@ -146,7 +159,8 @@ test("AC-19: PDP ที่ 375×812 แถบล่างแสดงราค�
   })
 })
 
-test("AC-19: แคมเปญ sold out → add-product-button disabled และเห็น flash-sold-out", async ({
+// FS-33 (spec 03 กฎข้อ 38a, b — AC-40 b แทน AC-19 ส่วน disabled): cap ครบ + สต็อกมี → ซื้อได้ราคาปกติ
+test("AC-40 (b) แทน AC-19: แคมเปญ sold out → add-product-button กดได้ (ราคาปกติ) และเห็น flash-sold-out", async ({
   page,
   request,
   step,
@@ -155,11 +169,12 @@ test("AC-19: แคมเปญ sold out → add-product-button disabled แล�
     await placeOrder(request, pk, await createCustomer(request, pk), { variant: variantId })
   })
 
-  await step("PDP: flash-sold-out มองเห็นได้ ปุ่มเพิ่มลงตะกร้า disabled และไม่มีราคา flash", async () => {
+  await step("PDP: flash-sold-out มองเห็นได้ ปุ่มเพิ่มลงตะกร้ากดได้ (สต็อกมี) และไม่มีราคา flash", async () => {
     await page.goto(`/${CC}/products/${handle}`)
     await expect(page.getByTestId("flash-sold-out")).toBeVisible()
-    await expect(page.getByTestId("add-product-button")).toBeDisabled()
-    await expect(page.getByTestId("product-availability")).toHaveText("สินค้าหมด")
+    await expect(page.getByTestId("flash-sold-out")).toHaveText(FLASH_SOLD_OUT_TEXT)
+    await expect(page.getByTestId("add-product-button")).toBeEnabled()
+    await expect(page.getByTestId("product-availability")).toHaveText("มีสินค้า")
     await expect(page.getByTestId("flash-price")).toHaveCount(0)
   })
 

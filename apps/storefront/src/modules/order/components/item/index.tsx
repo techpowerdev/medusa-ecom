@@ -11,9 +11,11 @@ type ItemProps = {
   currencyCode: string
   /** SFUI-24c (กฎข้อ 159): promotions ของ order — ราคาต่อชิ้นหักเฉพาะส่วนลดอัตโนมัติ */
   promotions?: PricedPromotion[] | null
+  /** FS-34 (spec 03 กฎข้อ 39): หน่วยราคา flash ของ order item จาก allocation (`order_id`) */
+  flashUnits?: number
 }
 
-const Item = ({ item, currencyCode, promotions }: ItemProps) => {
+const Item = ({ item, currencyCode, promotions, flashUnits }: ItemProps) => {
   return (
     <TableRow className="w-full" data-testid="product-row">
       <TableCell className="p-4 pl-0! w-24 whitespace-normal">
@@ -40,6 +42,7 @@ const Item = ({ item, currencyCode, promotions }: ItemProps) => {
           style="tight"
           currencyCode={currencyCode}
           showQuantity
+          flashUnits={flashUnits}
         />
       </TableCell>
     </TableRow>

@@ -8,10 +8,13 @@ import { HttpTypes } from "@medusajs/types"
 
 type OrderCompletedTemplateProps = {
   order: HttpTypes.StoreOrder
+  /** FS-34 (spec 03 กฎข้อ 39): order item id → หน่วยราคา flash */
+  flashUnits?: Record<string, number>
 }
 
 export default async function OrderCompletedTemplate({
   order,
+  flashUnits,
 }: OrderCompletedTemplateProps) {
   return (
     <div className="py-6 min-h-[calc(100vh-64px)]">
@@ -34,7 +37,7 @@ export default async function OrderCompletedTemplate({
           >
             สรุปรายการ
           </h2>
-          <Items order={order} />
+          <Items order={order} flashUnits={flashUnits} />
           <CartTotals totals={order} />
           <ShippingDetails order={order} />
           <PaymentDetails order={order} />

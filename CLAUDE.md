@@ -58,7 +58,7 @@ storefront จาก **Medusa Next.js Starter** เราขยายควา�
    `affiliate` แยกต่างหาก (`authenticate("affiliate", ...)`); affiliate ไม่ใช่ customer reviewer จะ block ทุก write route ที่ไม่มีการ authenticate
 6. **ไม่มี evidence เท่ากับไม่เคยเกิดขึ้น** ทุก PR ต้องลิงก์ไปยัง spec และแสดงผลลัพธ์ของ test QA จัดทำเนื้อหา
    `docs/evidence/<feature>/<task-id>/REPORT.md` (session หลักเป็นผู้ commit ลง branch ของ PR — ดูบทเรียนด้านล่าง) (ตาราง AC + screenshot สำคัญ ≤ 5 รูป, PNG ≤ 300KB);
-   Playwright report และ trace ฉบับเต็มเก็บเป็น CI artifact (14 วัน) ไม่เก็บใน git
+   Playwright HTML report (screenshot ทุก step) และ trace เฉพาะ test ที่ล้ม (`retain-on-failure` — ADR-037) เก็บเป็น CI artifact ต่อ shard `e2e-evidence-<i>` (14 วัน) ไม่เก็บใน git
 
 ## Medusa agent skills (ติดตั้งครั้งเดียวต่อเครื่อง)
 skill ทางการของ Medusa ติดตั้งเป็น Claude Code plugin จาก marketplace `medusa`:
@@ -131,6 +131,9 @@ pnpm --filter storefront build && pnpm --filter storefront start
   ถ้า job ค้างสถานะ pending/in_progress ทั้งที่ conclusion เป็น success ให้ยืนยันด้วย `gh run view <run> --json status,conclusion` ว่า run เป็น
   `completed`/`success` ก่อน merge (รอบ 42 #551 job `changes` ค้างแบบนี้)
 - `gh pr checks <n> --watch` อาจจบก่อนทุก job เสร็จ → ตรวจซ้ำจนไม่มี IN_PROGRESS/QUEUED/conclusion ว่าง ก่อนถือว่าเขียว
+- `storefront-e2e` เป็น job รวมของ 6 shard (`storefront-e2e (shard i/6)` — ADR-037, ชื่อ check เดิม) และ CI retry test ที่ล้ม 1 ครั้ง: ก่อน merge อ่าน job summary ของ
+  `storefront-e2e` — flaky ในไฟล์ `apps/storefront/e2e/**` ที่ PR แตะทำให้ job ล้มเอง (แก้แค่ `e2e/support/*` หรือโค้ดหน้าแล้ว flaky จะไม่ล้ม — อ่าน summary เอง) ส่วน flaky อื่นให้ระบุในข้อความแจ้ง owner
+  ตอน merge และเพิ่มลง backlog follow-up/ตั้ง task ห้ามถือว่าผ่านโดยไม่บันทึก และห้าม rerun ซ้ำเงียบๆ
 - merge ทีละตัว: ก่อน merge แต่ละ PR ต้อง merge `origin/develop` เข้า branch ของ PR (sync) แล้วรอ CI ของ PR นั้นเขียว
   — CI ไม่รันบน push ไป `develop` แล้ว (ทดสอบ tree เดียวกับ PR ที่ sync แล้วซ้ำ) ด่าน "develop เขียว" จึงคือ PR ที่ sync
   กับ develop ล่าสุดและ CI เขียว; ถ้าสิ่งที่ develop เปลี่ยนนับจาก merge-base เป็นเอกสารล้วนตามนิยามของ

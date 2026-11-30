@@ -1,0 +1,67 @@
+FS-34 — แถวแยก "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" ใน cart/checkout/dropdown/order + ลบเตือน/ด่านเกินสิทธิ์ (spec 03 กฎข้อ 39, AC-41)
+รันในเครื่อง 2026-11-30 (Node 22.23.3, Postgres container medusa-ecom-postgres-1 DB medusa_fs35, Redis db 14,
+backend :9653 NODE_ENV=production build (develop fdb12383), storefront :8653 prod build ของ branch นี้ (stack บน FS-35),
+Stripe test mode + stripe listen ชุด events เดียวกับ CI)
+
+== RED (ก่อนเขียนโค้ด — base FS-35) ==
+storefront vitest  src/fs-34-split-rows.test.ts
+  Test Files  1 failed (1)
+       Tests  11 failed | 6 passed (17)
+  (ไม่มี splitLinePrice/flashUnitsByLine; แถวไม่มี product-unit-price-flash/-regular; component flash-exceeds-remaining,
+   review-flash-exceeds-customer-limit และ cartFlashExceeded ยังอยู่; dropdown ไม่ขอ allocation)
+  6 ข้อที่ผ่านบน base = "ไม่มี allocation → แถวแบบเดิม" ×3, /cart ไม่มีคำเตือนเมื่อไม่ส่ง prop, route ล้ม/ไม่มี flash ไม่ขอ allocation (พฤติกรรมเดิมที่ต้องคง)
+RED e2e บน develop fdb12383 (storefront prod build ของ develop, backend เดียวกัน) e2e/fs-34-split-rows.spec.ts
+  ✘   9 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 1280px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์ (7.6s)
+  ✘  10 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 375px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์ (7.6s)
+  ✘  11 [chromium] › e2e/fs-34-split-rows.spec.ts:152:5 › (e)(d) dropdown ตะกร้า: แถวแยก Σ = cart-subtotal ของ dropdown; route allocation ตอบ 500 → แถวแบบเดิมไม่ค้าง (7.6s)
+  ✓  12 [chromium] › e2e/fs-34-split-rows.spec.ts:190:5 › (e) dropdown ตะกร้าของ cart ที่ไม่มี flash → ไม่มี request ไป route allocation (2.6s)
+  3 ล้ม: ไม่มี product-unit-price-flash (แถวแบบเดิม); ข้อที่ผ่าน = "cart ไม่มี flash → ไม่มี request ไป route allocation" (develop ไม่ยิงอยู่แล้ว)
+
+== GREEN ==
+storefront vitest (ไฟล์ที่เกี่ยวข้อง)
+ Test Files  8 passed (8)
+      Tests  131 passed (131)
+storefront vitest (ทั้งชุด)
+ Test Files  151 passed (151)
+      Tests  2223 passed (2223)
+playwright --project=unit (sfui-baseline, sfui-21-consistency, fs-25 hygiene, evidence-budget)
+  295 passed (4.4s)
+pnpm --filter storefront lint → 0 errors (27 warning เดิมของ develop); typecheck → ผ่าน
+
+e2e (prod build, workers=1)
+  ✓   1 [chromium] › e2e/core-26-cart-dropdown-total.spec.ts:150:5 › AC-117: dropdown แสดง item_total หลังส่วนลด flash = Σ ราคาต่อชิ้น × จำนวน และแถว cart-totals รวมได้ยอดสุทธิ (2.3s)
+  ✓   2 [chromium] › e2e/core-26-cart-dropdown-total.spec.ts:207:5 › AC-117: กดเพิ่มบน PDP แล้ว mouse ค้างใต้ panel → dropdown หายภายใน 6 วินาที กดซ้ำด้วย click() ได้ และชี้ nav-cart-link ยังเปิดค้าง (19.3s)
+  ✓   3 [chromium] › e2e/core-65-order-item-unit-price.spec.ts:67:5 › AC-164/AC-202 (d): แถวสินค้าของ order — ราคาต่อชิ้น × จำนวนทุก qty ไม่มียอดรวมต่อแถว ที่ 1280 และ 375 (9.1s)
+  ✓   4 [chromium] › e2e/core-66-checkout-preview-unit-price.spec.ts:69:5 › AC-165/AC-202 (d): preview ของ checkout — ราคาต่อชิ้น × จำนวนทุก qty ไม่มียอดรวมต่อแถว ที่ 1280 และ 375; /cart ไม่มี × n (6.9s)
+  ✓   5 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:51:7 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (a) ระหว่างโหลด cart → hover ไม่มีข้อความตะกร้าว่าง (1.5s)
+  ✓   6 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:67:7 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (a) อ่าน cart ล้ม → hover ไม่มีข้อความตะกร้าว่าง (1.1s)
+  ✓   7 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:81:7 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (a) ตะกร้าว่างจริง → hover มีข้อความตะกร้าว่าง (528ms)
+  ✓   8 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:91:9 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (b) หน้า dynamic ที่ server ส่ง cart → CartDropdown อ่าน cart 0 ครั้งตอน mount (3.0s)
+  ✓   9 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:91:9 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (b) หน้า dynamic ที่ server ส่งว่าไม่มี cart → CartDropdown อ่าน cart 0 ครั้งตอน mount (1.2s)
+  ✓  10 [chromium] › e2e/flash-sale-fs15.spec.ts:123:5 › AC-21: PDP เลือกจำนวน 3 ขณะ remaining_units=2 → เตือน + ปุ่ม disabled; เลือก 2 → กดได้ (1.1s)
+  ✓  11 [chromium] › e2e/flash-sale-fs15.spec.ts:150:5 › AC-21: show_remaining=false (remaining_units=null) เลือก 3 → ไม่เตือน (673ms)
+  ✓  12 [chromium] › e2e/flash-sale-fs15.spec.ts:167:5 › AC-41 แทน AC-21 (cart): line flash qty 3 ขณะ remaining_units=2 → ไม่มี cart-flash-exceeds-remaining แถวแยก flash × 2 / ปกติ × 1 (2.1s)
+  ✓  13 [chromium] › e2e/flash-sale-fs15.spec.ts:199:5 › AC-22: complete ล้ม 409 FLASH_SOLD_OUT ระหว่าง checkout → ข้อความไทยของ code ในขั้น review (4.3s)
+  ✓  14 [chromium] › e2e/fs-21-customer-limit.spec.ts:122:5 › AC-28 (a): limit 1 ยังไม่เคยซื้อ → PDP เลือกจำนวนได้สูงสุด 1 และเห็น flash-customer-limit (786ms)
+  ✓  15 [chromium] › e2e/fs-21-customer-limit.spec.ts:145:5 › AC-28 (b): ซื้อครบสิทธิ์แล้ว → add-product-button disabled + flash-customer-limit-reached (1.6s)
+  ✓  16 [chromium] › e2e/fs-21-customer-limit.spec.ts:169:5 › AC-41 (c) แทน AC-28 (c): cart มี line flash qty 2 ขณะ limit 1 → แถวแยก flash × 1 / ปกติ × 1 ไม่มีคำเตือน และ review สั่งซื้อได้ (2.7s)
+  ✓  17 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 1280px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์ (5.6s)
+  ✓  18 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 375px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์ (6.3s)
+  ✓  19 [chromium] › e2e/fs-34-split-rows.spec.ts:152:5 › (e)(d) dropdown ตะกร้า: แถวแยก Σ = cart-subtotal ของ dropdown; route allocation ตอบ 500 → แถวแบบเดิมไม่ค้าง (2.7s)
+  ✓  20 [chromium] › e2e/fs-34-split-rows.spec.ts:190:5 › (e) dropdown ตะกร้าของ cart ที่ไม่มี flash → ไม่มี request ไป route allocation (2.0s)
+  ✓  21 [chromium] › e2e/fs-35-flash-allocation-changed.spec.ts:82:5 › (a) manual: สิทธิ์ลดหลังโหลดขั้น review → กดยืนยัน → ข้อความ FLASH_LIMIT_EXCEEDED ใหม่, cart-total = ยอดที่ลดเฉพาะหน่วยที่เหลือ, สั่งอีกครั้งได้ order (6.0s)
+  ✓  22 [chromium] › e2e/fs-35-flash-allocation-changed.spec.ts:143:5 › (b) allocation stale → /th/cart ภายใน 10 วินาทีเห็น cart-flash-allocation-changed-notice; reload ไม่คำนวณซ้ำ (2.8s)
+  ✓  23 [chromium] › e2e/pay-9-refunded-cart-repay.spec.ts:70:5 › AC-22c: ใช้สิทธิ์ flash จาก cart อื่นระหว่างอยู่หน้า review → จ่ายด้วยบัตรแล้วถูกคืนเงิน → จ่ายใหม่ใน cart เดิม → order captured มี payment collection ชุดเดียว (20.
+  ✓  24 [chromium] › e2e/sfui-21d-alert.spec.ts:55:5 › AC-70 (3) login/register: login-error-message และ register-email-exists เป็น Alert (869ms)
+  ✓  25 [chromium] › e2e/sfui-21d-alert.spec.ts:78:5 › AC-70 (3) checkout: address-error-message (จังหวัดช่องว่างล้วน) และ promotion-error (aria-describedby) เป็น Alert (4.6s)
+  ✓  26 [chromium] › e2e/sfui-21d-alert.spec.ts:127:5 › AC-70 (3) บัญชี: address-error ใน modal และ error-message ของ account-info เป็น Alert (1.9s)
+  ✓  27 [chromium] › e2e/sfui-21d-alert.spec.ts:173:5 › AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ — แนว core-14d) เป็น Alert (269ms)
+  ✓  28 [chromium] › e2e/sfui-21d-alert.spec.ts:181:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว (2.1s)
+  ✓  29 [chromium] › e2e/sfui-21e-action-errors.spec.ts:43:5 › AC-71 (2): PDP เลือกจำนวนเกิน stock แล้วกดเพิ่ม (แนว core-24 qa D-1) → add-to-cart-error เป็น Alert (2.4s)
+  ✓  30 [chromium] › e2e/sfui-21e-action-errors.spec.ts:123:5 › AC-71 (2): POST สร้างทีมตอบ 400 (แนว group-buy-home-campaigns AC-48) → group-create-team-error เป็น Alert (4.6s)
+  ✓  31 [chromium] › e2e/sfui-21e-action-errors.spec.ts:155:5 › AC-71 (2): /cart?error=refunded → cart-error-notice เป็น Alert variant default สีเท่าข้อความปกติของหน้า (1.6s)
+  ✓  32 [chromium] › e2e/sfui-21e-action-errors.spec.ts:176:5 › AC-71 (2) 390: PDP flash เลือกเกิน remaining (แนว flash-sale-fs15) → flash-qty-exceeds-remaining เป็น FieldError; PDP และแถวตะกร้าไม่ล้นแนวนอน (3.4s)
+  ✓  33 [chromium] › e2e/sfui-24c-line-rows.spec.ts:140:5 › AC-202, AC-203: แถวทุกหน้าแสดงราคาต่อชิ้น × จำนวน ขีดฆ่าเฉพาะลดอัตโนมัติ/sale และรายการโค้ดไม่มี promotion อัตโนมัติ (1280 + 375) (10.4s)
+  ✓  34 [chromium] › e2e/sfui-24c-line-rows.spec.ts:272:7 › AC-202 (e): order ของซื้อกลุ่ม — Stripe test mode › order ซื้อกลุ่มที่จ่ายแล้ว (draft แปลงแล้ว) ในรายละเอียดคำสั่งซื้อ: แถวมีราคาขีดฆ่า และไม่มีแถวส่วนลด (GB = อัตโนมัติ)
+  ✓  35 [chromium] › e2e/thai-ui-checkout.spec.ts:22:5 › AC-48 (4d), AC-75: checkout ทุกขั้นเป็นภาษาไทย (5.7s)
+  35 passed (2.6m)

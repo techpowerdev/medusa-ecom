@@ -20,7 +20,7 @@ import { THAI } from "./support/thai-text"
 
 // SFUI-21e (spec 09 กฎ 74, AC-71 (2) — นอก checkout): error ของการกระทำ = Alert destructive ผ่าน ErrorMessage
 // (`add-to-cart-error`, `group-create-team-error`), `cart-error-notice` = Alert variant default (สีข้อความปกติ),
-// ข้อความผูกตัวเลือก/แถว = FieldError (`flash-qty-exceeds-remaining`, `cart-flash-exceeds-remaining`) — trigger จริงทุกจุด
+// ข้อความผูกตัวเลือก/แถว = FieldError (`flash-qty-split` แทน `flash-qty-exceeds-remaining` ใน FS-33; `cart-flash-exceeds-remaining` ถูกลบใน FS-34) — trigger จริงทุกจุด
 test.use({ evidenceTarget: { feature: "storefront-consistency", taskId: "SFUI-21e" } })
 
 async function expectAlert(el: Locator) {
@@ -173,7 +173,7 @@ test("AC-71 (2): /cart?error=refunded → cart-error-notice เป็น Alert v
   expect(color, "สีของ cart-error-notice = สีข้อความปกติของหน้า (ไม่ใช่ destructive)").toBe(body)
 })
 
-test("AC-71 (2) 390: PDP flash เลือกเกิน remaining (แนว flash-sale-fs15) → flash-qty-exceeds-remaining เป็น FieldError; PDP และแถวตะกร้าไม่ล้นแนวนอน", async ({
+test("AC-71 (2) 390: PDP flash เลือกเกิน remaining (แนว flash-sale-fs15) → flash-qty-split เป็น FieldError (FS-33); PDP และแถวตะกร้าไม่ล้นแนวนอน", async ({
   page,
   context,
   request,
@@ -193,24 +193,28 @@ test("AC-71 (2) 390: PDP flash เลือกเกิน remaining (แนว 
     const customer = await createCustomer(request, pk)
     await signInAs(context, baseURL!, customer)
 
-    await step("PDP เลือก 3 (เหลือ 2) → flash-qty-exceeds-remaining เป็น FieldError, หน้าไม่ล้น", async () => {
+    // FS-33 (spec 03 กฎข้อ 38c): flash-qty-split แทน flash-qty-exceeds-remaining — ยังเป็น FieldError แต่ปุ่มกดได้ (ส่วนเกินราคาปกติ)
+    await step("PDP เลือก 3 (เหลือ 2) → flash-qty-split เป็น FieldError, ปุ่มกดได้, หน้าไม่ล้น", async () => {
       await page.goto(`/${CC}/products/${product.handle}`)
       await expect(page.getByTestId("flash-remaining")).toContainText("2")
       await chooseOption(page.getByTestId("product-quantity-select"), "3")
-      await expectFieldError(page.getByTestId("flash-qty-exceeds-remaining"))
-      await expect(page.getByTestId("add-product-button")).toBeDisabled()
+      await expectFieldError(page.getByTestId("flash-qty-split"))
+      await expect(page.getByTestId("add-product-button")).toBeEnabled()
       await noHorizontalOverflow(page)
       await evidence("02-pdp-flash-field-error-390")
     })
 
-    await step("ตะกร้ามี line flash จำนวน 3 → cart-flash-exceeds-remaining เป็น FieldError, แถวไม่ล้น", async () => {
+    // FS-34 (spec 03 กฎข้อ 39d): cart-flash-exceeds-remaining ถูกลบ — หน่วยที่เกินคิดราคาปกติ แถวแยกสองบรรทัดแทนคำเตือน
+    await step("ตะกร้ามี line flash จำนวน 3 (เหลือ 2) → ไม่มีคำเตือน แถวแยกสองบรรทัดอยู่ในแถว ไม่ล้น", async () => {
       const cartId = await cartReadyForPayment(request, pk, customer, { variant: variantId, quantity: 3 })
       await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL! }])
       await page.goto(`/${CC}/cart`)
       const row = page.getByTestId("product-row")
-      await expectFieldError(row.getByTestId("cart-flash-exceeds-remaining"))
-      const [rowBox, warnBox] = [await row.boundingBox(), await row.getByTestId("cart-flash-exceeds-remaining").boundingBox()]
-      expect(warnBox!.x + warnBox!.width, "คำเตือนอยู่ในแถว").toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 0.5)
+      await expect(row.getByTestId("cart-flash-exceeds-remaining")).toHaveCount(0)
+      const regular = row.getByTestId("product-unit-price-regular")
+      await expect(regular).toBeVisible()
+      const [rowBox, priceBox] = [await row.boundingBox(), await regular.boundingBox()]
+      expect(priceBox!.x + priceBox!.width, "บรรทัดราคาปกติอยู่ในแถว").toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 0.5)
       await noHorizontalOverflow(page)
     })
   } finally {

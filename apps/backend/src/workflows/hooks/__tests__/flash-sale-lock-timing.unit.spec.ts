@@ -25,6 +25,8 @@ describe("reserveFlashSaleForCart lock timing (OPS-18)", () => {
     }
     const flashSale = {
       listFlashSaleConfigs: async () => [{ campaign_id: "camp_1" }],
+      // FS-30: hook อ่าน allocation ของ cart (ไม่มี → นับ quantity เต็ม)
+      listFlashSaleCartAllocations: async () => [],
       reserveForCart: async () => {
         now += 250 // ถือ lock 250ms
         return reserve()

@@ -1,5 +1,5 @@
 import { MiddlewareRoute, validateAndTransformQuery } from "@medusajs/framework/http"
-import { StoreGetFlashSaleAllowanceParams } from "../../flash-sales/validators"
+import { StoreGetFlashSaleAllocationsParams, StoreGetFlashSaleAllowanceParams } from "../../flash-sales/validators"
 
 // route ของเราใต้ `/store/customers/me/*` — auth ของ customer มาจาก middleware `/store/customers/me*` ของ Medusa
 export const storeCustomerMeMiddlewares: MiddlewareRoute[] = [
@@ -8,5 +8,11 @@ export const storeCustomerMeMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/store/customers/me/flash-sales/allowance",
     middlewares: [validateAndTransformQuery(StoreGetFlashSaleAllowanceParams, {})],
+  },
+  // FS-32 (spec 03 กฎข้อ 37): 401/400 ทดสอบใน AC-39
+  {
+    method: ["GET"],
+    matcher: "/store/customers/me/flash-sales/allocations",
+    middlewares: [validateAndTransformQuery(StoreGetFlashSaleAllocationsParams, {})],
   },
 ]

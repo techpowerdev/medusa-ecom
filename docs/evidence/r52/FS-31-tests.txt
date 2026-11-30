@@ -1,0 +1,106 @@
+# FS-31 — evidence ของ test (spec 03 รอบ 52 กฎข้อ 35, 36, 10, AC-38)
+# base: feat/FS-30-reserve-by-allocation (stack บน FS-29, origin/develop e8f34f54) · Medusa 2.22.1 · Node v24.12.0
+
+## Red — handler setPromotionContext ของ develop (ไม่มีมุมมองหน่วยที่มีสิทธิ์/allocation)
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-31-flash-split-pricing.spec.ts
+    ✕ (a) limit 2 already used → a new cart has no flash adjustment, full price, completes without booking (1791 ms)
+    ✕ (b) limit 2 used 1 → qty 3 gets the discount of 1 unit; complete books 1 unit (2262 ms)
+    ✕ (c) total_cap=3, units_sold=2 → qty 2 discounted for 1 unit; cap full → a new cart is full price and completes (1301 ms)
+    ✕ (d) max_quantity=1, limit 2, qty 3 → 1 unit discounted, completes, usage 1 (1476 ms)
+    ✕ (e) A qty 1 added first + B qty 2 in one campaign, limit 2 → A 1, B 1; B discounted like a 1-unit reference (1609 ms)
+    ✕ (f) a code wins over flash: no flash adjustment and no allocation; removing the code brings them back (1157 ms)
+    ✕ (d2) a non-flash line discounted by another automatic promotion keeps the same adjustment (2398 ms)
+    ✕ (g) race on the limit → FLASH_LIMIT_EXCEEDED; recomputing gives 1 discounted unit and completes (1655 ms)
+    ✕ (g) race on the cap → FLASH_SOLD_OUT; recomputing gives the regular price and completes (2009 ms)
+    ✕ (h) quantity update and line removal follow the allocation; a failure after the hook restores the previous set (936 ms)
+    ✕ (i) cancelling the order of (b) returns only the flash-priced unit (1577 ms)
+Tests:       11 failed, 11 total
+  ●  › (a) limit 2 already used → a new cart has no flash adjustment, full price, completes without booking
+
+    expect(received).toBeNull()
+
+    Received: [110.2803738317757]
+
+      282 |       const line = await lineOf(cartId, variantA)
+      283 |
+unit src/workflows/hooks/__tests__/flash-sale-allocation.unit.spec.ts: Cannot find module '../flash-sale-allocation'
+
+## Green
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-31-flash-split-pricing.spec.ts
+    ✓ (a) limit 2 already used → a new cart has no flash adjustment, full price, completes without booking (2179 ms)
+    ✓ (b) limit 2 used 1 → qty 3 gets the discount of 1 unit; complete books 1 unit (2817 ms)
+    ✓ (c) total_cap=3, units_sold=2 → qty 2 discounted for 1 unit; cap full → a new cart is full price and completes (2627 ms)
+    ✓ (d) max_quantity=1, limit 2, qty 3 → 1 unit discounted, completes, usage 1 (1875 ms)
+    ✓ (e) A qty 1 added first + B qty 2 in one campaign, limit 2 → A 1, B 1; B discounted like a 1-unit reference (2026 ms)
+    ✓ (f) a code wins over flash: no flash adjustment and no allocation; removing the code brings them back (1441 ms)
+    ✓ (d2) a non-flash line discounted by another automatic promotion keeps the same adjustment (2444 ms)
+    ✓ (g) race on the limit → FLASH_LIMIT_EXCEEDED; recomputing gives 1 discounted unit and completes (2929 ms)
+    ✓ (g) race on the cap → FLASH_SOLD_OUT; recomputing gives the regular price and completes (2220 ms)
+    ✓ (h) quantity update and line removal follow the allocation; a failure after the hook restores the previous set (1788 ms)
+    ✓ (i) cancelling the order of (b) returns only the flash-priced unit (1628 ms)
+Tests:       11 passed, 11 total
+
+## mutation: ปิด compensation (restoreFlashAllocations ไม่ทำอะไร) → (h) ล้ม (allocation ไม่กลับเป็นชุดเดิม)
+    ✕ (h) quantity update and line removal follow the allocation; a failure after the hook restores the previous set (1564 ms)
+Tests:       1 failed, 10 skipped, 11 total
+
+## (j) test เดิมที่แก้ตามกฎใหม่ — ก่อนแก้ (โค้ด FS-31) → หลังแก้
+$ jest integration-tests/http/flash-sale-limits.spec.ts (ก่อนแก้)
+    ✕ AC-3 total_cap=10 and 10 units sold → the 11th checkout fails FLASH_SOLD_OUT (3754 ms)
+    ✕ AC-11 (b) units_sold=10 with total_cap lowered to 5 → a 1-unit checkout fails FLASH_SOLD_OUT (885 ms)
+      ✕ (a) a customer who already bought 2 units cannot complete 1 more (FLASH_LIMIT_EXCEEDED) (1361 ms)
+      ✕ (b) counts the full line quantity (3) even when the promotion discounts max_quantity=1 (847 ms)
+Tests:       4 failed, 7 passed, 11 total
+$ jest integration-tests/http/flash-sale-limits.spec.ts (หลังแก้ — AC-2 a/b, AC-3 ตามกฎข้อ 35; AC-11 b แบบ race; AC-7, AC-9, AC-10 ไม่แก้)
+    ✓ cart line gets the flash adjustment from the campaign promotion (1104 ms)
+    ✓ AC-3 total_cap=10 and 10 units sold → the 11th checkout is at the regular price and completes (4301 ms)
+    ✓ AC-9 a failure after the hook reserved → usage, units_sold and the reservation are rolled back (1394 ms)
+    ✓ AC-10 completing an already completed cart returns the same order without booking again (1137 ms)
+    ✓ AC-11 (b) units_sold=10 with total_cap lowered to 5 after the cart was priced → a 1-unit checkout fails FLASH_SOLD_OUT (1103 ms)
+    ✓ a cart without flash sale config (plain campaign) completes without booking (1026 ms)
+      ✓ (c) a new customer completing 2 units succeeds; usage and units_sold are booked immediately (1169 ms)
+      ✓ (a) a customer who already bought 2 units buys 1 more at the regular price (no flash adjustment, no booking) (1410 ms)
+      ✓ (b) qty 3 with max_quantity=1 books only the 1 discounted unit (1066 ms)
+      ✓ (a) 50 concurrent checkouts of different customers under total_cap=20 → exactly 20 succeed (16011 ms)
+      ✓ (b) one customer, 2 carts × 2 units, per_customer_limit=2, completed concurrently → 1 succeeds (1448 ms)
+Tests:       11 passed, 11 total
+$ jest integration-tests/http/complete-after-payment-log.spec.ts (ก่อนแก้)
+    ✕ flash เกินสิทธิ์หลัง capture → warn 1 บรรทัด (cart_id, payment_session_id, code) ก่อน log ของ Medusa และคืนเงิน 1 รายการ (1360 ms)
+    ✕ PAY-9 hotfix: ระหว่าง compensation execution ของ complete-cart ยังไม่จบแม้ refund ถูกบันทึกแล้ว; จบแล้วไม่มี session ที่อ้าง PI เดิม (240247 ms)
+    ✕ AC-48b logger ของ prod ไม่มีชื่อ/อีเมล/เบอร์/ที่อยู่ของลูกค้า แต่ยังมี CART_COMPLETION_FAILED_AFTER_PAYMENT พร้อม cart_id (1107 ms)
+    ✕ complete ล้มก่อนมีการชำระ (ยังไม่ capture) → ไม่มี warn นี้ (838 ms)
+Tests:       4 failed, 1 passed, 5 total
+$ jest integration-tests/http/complete-after-payment-log.spec.ts (หลังแก้ — race แบบ (g): ลูกค้าคนเดิม complete cart อื่นหลังคำนวณราคา)
+    ✓ flash เกินสิทธิ์หลัง capture → warn 1 บรรทัด (cart_id, payment_session_id, code) ก่อน log ของ Medusa และคืนเงิน 1 รายการ (1910 ms)
+    ✓ step หลัง hook validate ล้มหลัง capture → warn 1 บรรทัด และคืนเงิน 1 รายการ (1194 ms)
+    ✓ PAY-9 hotfix: ระหว่าง compensation execution ของ complete-cart ยังไม่จบแม้ refund ถูกบันทึกแล้ว; จบแล้วไม่มี session ที่อ้าง PI เดิม (1616 ms)
+    ✓ AC-48b logger ของ prod ไม่มีชื่อ/อีเมล/เบอร์/ที่อยู่ของลูกค้า แต่ยังมี CART_COMPLETION_FAILED_AFTER_PAYMENT พร้อม cart_id (1482 ms)
+    ✓ complete ล้มก่อนมีการชำระ (ยังไม่ capture) → ไม่มี warn นี้ (1580 ms)
+Tests:       5 passed, 5 total
+
+## regression (ไม่แก้): ทีละไฟล์
+== promotion-exclusivity Tests:       20 passed, 20 total
+== fs-27-promotion-ended Tests:       5 passed, 5 total
+== flash-sale-release Tests:       11 passed, 11 total
+== fs-30-reserve-allocation Tests:       4 passed, 4 total
+== group-buy-join Tests:       40 passed, 40 total
+== flash-sale-active Tests:       13 passed, 13 total
+
+$ TEST_TYPE=unit jest src/workflows/hooks/__tests__/flash-sale-allocation.unit.spec.ts
+    ✓ no line needs a view → undefined (Medusa keeps its own context)
+    ✓ k < quantity → quantity k and per-unit subtotal/original_total × k, everything else kept (1 ms)
+    ✓ uses exact decimal math (no float drift) and BigNumber-like inputs
+    ✓ k = 0 → subtotal and original_total 0 (Medusa skips the item)
+    ✓ k = max_quantity < quantity → no view (Medusa already discounts max_quantity units)
+    ✓ returns every line (hook items replace the whole context items) — non-member lines unchanged (1 ms)
+    ✓ a code on the cart (exclusivity true) → no dry run, allocations cleared, no items
+    ✓ no customer / no items / no FlashSaleConfig at all → no dry run, allocations cleared
+    ✓ dry run once with the merged context; records allocations of flash members only; returns the view (1 ms)
+    ✓ full allowance → allocations recorded but no items override
+Tests:       10 passed, 10 total
+
+$ pnpm --filter backend test:unit
+Test Suites: 143 passed, 143 total
+Tests:       2798 passed, 2798 total
+
+$ pnpm lint (backend) → 0 errors (4 warnings เดิมของ develop) · pnpm typecheck → ผ่าน

@@ -13,15 +13,11 @@ import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
 
 type ItemsTemplateProps = {
   cart?: HttpTypes.StoreCart
-  flashExceeded?: Record<string, number>
-  flashCustomerLimit?: Record<string, number>
+  /** FS-34 (spec 03 กฎข้อ 39): line id → หน่วยราคา flash */
+  flashUnits?: Record<string, number>
 }
 
-const ItemsTemplate = ({
-  cart,
-  flashExceeded,
-  flashCustomerLimit,
-}: ItemsTemplateProps) => {
+const ItemsTemplate = ({ cart, flashUnits }: ItemsTemplateProps) => {
   const items = cart?.items
   return (
     <div>
@@ -70,8 +66,7 @@ const ItemsTemplate = ({
                       item={item}
                       currencyCode={cart?.currency_code}
                       promotions={cart?.promotions}
-                      flashRemaining={flashExceeded?.[item.id]}
-                      flashCustomerRemaining={flashCustomerLimit?.[item.id]}
+                      flashUnits={flashUnits?.[item.id]}
                     />
                   )
                 })

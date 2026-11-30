@@ -1,0 +1,60 @@
+# FS-37 (spec 03 กฎข้อ 42, AC-44) — ผล test ในเครื่อง 2026-11-30
+# prod build (next build/start :8653) + backend medusa build/start :9653 (DB medusa_fs37, Redis db 14), Stripe test mode + stripe listen
+
+## RED — e2e/fs-37-flash-text-fixes.spec.ts บนโค้ด develop (f9e37ddc; ใส่เฉพาะ pure helper flashNoRightsText ที่ test import — component ยังเป็นของ develop)
+### รอบ 1 (ทั้งไฟล์)
+  ✘  1 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:74:5 › (a) สต็อกหมด + cap ครบ → flash-sold-out ไม่มี 'สั่งซื้อได้ในราคาปกติ' คู่กับสินค้าหมด (7.3s)
+  ✘  2 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:93:5 › (a) สต็อกหมด + ใช้สิทธิ์ครบ → flash-customer-limit-reached ไม่มีคำว่าราคาปกติ (6.6s)
+  ✘  3 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:110:5 › (d) สต็อกมี: flash-sold-out และ flash-customer-limit-reached เป็นสี muted ไม่ใช่ destructive (ข้อความเดิม) (3.0s)
+  ✓  4 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:162:5 › (c) 1280: dropdown ตะกร้า — ป้ายของแถวแยกไม่ตัดบรรทัด (2.1s)
+  ✓  5 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:181:7 › (c) 390px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน (2.2s)
+  ✓  6 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:181:7 › (c) 375px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน (2.0s)
+    Error: expect(locator).toHaveText(expected) failed
+    Expected: "สิทธิ์ราคาพิเศษหมดแล้ว"
+    Received: "สิทธิ์ราคาพิเศษหมดแล้ว สั่งซื้อได้ในราคาปกติ"
+    Error: expect(locator).toHaveText(expected) failed
+    Expected: "คุณใช้สิทธิ์ราคาแฟลชเซลครบแล้ว"
+    Received: "คุณใช้สิทธิ์ราคาแฟลชเซลครบแล้ว สั่งซื้อได้ในราคาปกติ"
+### รอบ 2 (เฉพาะ (c) หลังแก้วิธีวัด — ดูหมายเหตุ)
+  ✘  1 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:170:5 › (c) 1280: dropdown ตะกร้า — ป้ายของแถวแยกไม่ตัดบรรทัด (2.7s)
+  ✘  2 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 390px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน (2.2s)
+  ✘  3 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 375px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน (2.6s)
+    Error: dropdown 1280: ป้ายของ product-unit-price-flash ไม่ตัดบรรทัด (Range)
+    Expected: 1
+    Received: 2
+    Error: order details 390: ป้ายของ product-unit-price-flash ไม่ตัดบรรทัด (Range)
+    Expected: 1
+    Received: 2
+    Error: order details 375: ป้ายของ product-unit-price-flash ไม่ตัดบรรทัด (Range)
+    Expected: 1
+    Received: 2
+  3 failed
+# หมายเหตุ: รอบแรกของ (c) วัดด้วย element.getClientRects() แล้วผ่านทั้งที่ภาพตัดบรรทัด (span เป็น flex item → กล่องเดียว) จึงเปลี่ยนเป็น Range ของข้อความ + ความสูง ≤ line-height → ล้มตามด้านบน
+
+## GREEN — e2e/fs-37-flash-text-fixes.spec.ts
+  ✓  1 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:74:5 › (a) สต็อกหมด + cap ครบ → flash-sold-out ไม่มี 'สั่งซื้อได้ในราคาปกติ' คู่กับสินค้าหมด (2.1s)
+  ✓  2 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:93:5 › (a) สต็อกหมด + ใช้สิทธิ์ครบ → flash-customer-limit-reached ไม่มีคำว่าราคาปกติ (1.7s)
+  ✓  3 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:110:5 › (d) สต็อกมี: flash-sold-out และ flash-customer-limit-reached เป็นสี muted ไม่ใช่ destructive (ข้อความเดิม) (3.0s)
+  ✓  4 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:170:5 › (c) 1280: dropdown ตะกร้า — ป้ายของแถวแยกไม่ตัดบรรทัด (2.2s)
+  ✓  5 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 390px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน (2.1s)
+  ✓  6 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 375px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน (2.1s)
+  6 passed (13.8s)
+
+## unit Vitest (fs-37 + promptpay-finish)
+ Test Files  2 passed (2)
+      Tests  38 passed (38)
+## unit Vitest ทั้งชุด storefront
+ Test Files  153 passed (153)
+      Tests  2246 passed (2246)
+## Playwright project unit (รวม sfui-21-consistency)
+  295 passed (2.5s)
+
+## regression e2e — spec ที่อ้าง PDP flash / แถวตะกร้า-คำสั่งซื้อ (product-unit-price*, nav-cart-dropdown) / notice พร้อมเพย์ (40 ไฟล์ + fs-37; ไม่รวม admin UI — backend ปิด admin)
+  1 failed
+  1 skipped
+  4 did not run
+  119 passed (4.7m)
+# ล้ม 1: sfui-21d-alert AC-70 (3) checkout (0ms) — error 'route.fetch: Test ended' จาก route ของ support/promptpay-race.ts ที่ test พร้อมเพย์ก่อนหน้าใน worker เดียวกันทิ้งไว้ (4 worker ในเครื่อง; CI ใช้ 1 worker) — 4 test ที่เหลือของไฟล์ไม่ได้รัน
+# รันซ้ำ sfui-21d-alert + pay-11 (--workers=1):
+  7 passed
+# skipped 1: pay-19-promptpay-refunded-reload (ต้องใช้ secret E2E_PROMPTPAY_REFUND_EMAIL ของ CI)

@@ -4,7 +4,14 @@ import CartTotals from "@modules/common/components/cart-totals"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
 
-const CheckoutSummary = ({ cart }: { cart: HttpTypes.StoreCart }) => {
+const CheckoutSummary = ({
+  cart,
+  flashUnits,
+}: {
+  cart: HttpTypes.StoreCart
+  /** FS-34 (spec 03 กฎข้อ 39): line id → หน่วยราคา flash */
+  flashUnits?: Record<string, number>
+}) => {
   return (
     <div className="sticky top-0 flex flex-col-reverse small:flex-col gap-y-8 py-8 small:py-0 ">
       <div className="w-full bg-white flex flex-col">
@@ -17,7 +24,7 @@ const CheckoutSummary = ({ cart }: { cart: HttpTypes.StoreCart }) => {
         </h2>
         <Divider className="my-6" />
         <CartTotals totals={cart} />
-        <ItemsPreviewTemplate cart={cart} />
+        <ItemsPreviewTemplate cart={cart} flashUnits={flashUnits} />
         <div className="my-6">
           <DiscountCode cart={cart} />
         </div>

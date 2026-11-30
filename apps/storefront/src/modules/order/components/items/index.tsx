@@ -10,9 +10,11 @@ import SkeletonLineItem from "@modules/skeletons/components/skeleton-line-item"
 type ItemsProps = {
   /** SFUI-24c: `promotions` (retrieveOrder ขอ code/is_automatic — กฎข้อ 158f) ไม่อยู่ใน type ของ StoreOrder */
   order: HttpTypes.StoreOrder & { promotions?: PricedPromotion[] | null }
+  /** FS-34 (spec 03 กฎข้อ 39): order item id → หน่วยราคา flash */
+  flashUnits?: Record<string, number>
 }
 
-const Items = ({ order }: ItemsProps) => {
+const Items = ({ order, flashUnits }: ItemsProps) => {
   const items = order.items
 
   return (
@@ -32,6 +34,7 @@ const Items = ({ order }: ItemsProps) => {
                       item={item}
                       currencyCode={order.currency_code}
                       promotions={order.promotions}
+                      flashUnits={flashUnits?.[item.id]}
                     />
                   )
                 })
