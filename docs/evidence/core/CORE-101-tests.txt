@@ -1,0 +1,47 @@
+# CORE-101 — สอบสวนและแก้ flaky core-14g AC-120 (spec 01 กฎข้อ 163, AC-206), Node v24.12.0, 2026-11-30
+งาน test-only: apps/storefront/e2e/core-14g-action-stale-jwt.spec.ts
+
+## (a) หลักฐานจาก CI
+- run ที่อ่าน: 46280296674 (PR #660) attempt 1, job storefront-e2e (141401252310) — `gh run view --log-failed` + trace
+  ของ test นี้ใน artifact `e2e-evidence` (15319084843) อ่านเฉพาะ trace/screenshot ของ test นี้ แล้วลบทิ้ง (ไม่คัดลอก log/trace)
+- ขั้นที่ล้ม: (2) ลบโค้ดส่วนลด → promotion-error ที่ `expectSignInAgain` :96–99 "browser ยังมี cookie cart ตัวเดิม"
+  Expected `cart_…` Received `undefined` (ขั้น (1) ผ่าน; assertion action ส่ง cookie / action ไม่ล้าง cookie / ข้อความ / แถวสินค้าของขั้น (2) ผ่าน)
+- ลำดับใน trace (เวลา UTC 2026-11-29, เฉพาะ request ของหน้า ไม่รวม static):
+    15:58:22.025  GET  /th/cart                                  (มี JWT)  → goto
+    15:58:22.303–.369  GET prefetch 18 ตัว (`next-router-prefetch: 1`, `rsc: 1`, มี JWT)
+                  — ชุดที่สอง (`_rsc=GppPZ8bed…`) ยังไม่มี /th/collections/featured
+    (networkidle ผ่าน → clearCookies `_medusa_jwt` ที่ monotonic 435829 ms)
+    15:58:23.725  POST /th/cart  `next-action`  (ไม่มี JWT, มี cart)  ขั้น (1) — ไม่มี Set-Cookie cart
+    15:58:23.936  POST /th/cart  `next-action`  (ไม่มี JWT, มี cart)  ขั้น (2) — ไม่มี Set-Cookie cart
+    15:58:23.947  GET  /th/collections/featured?_rsc=GppPZ8bed…  header `next-router-prefetch: 1`, `rsc: 1`, ไม่มี `next-action`
+                  (ไม่มี JWT, มี cart) → 200 `Set-Cookie: _medusa_cart_id=; Path=/; Max-Age=0`   ← request ที่ล้าง cookie
+    (monotonic 436377 ms) Get cookies → ไม่มี `_medusa_cart_id` → assertion :96–99 ล้ม
+- ข้อสรุป: **H1** — prefetch ของลิงก์ (GET ที่เป็นการคาดเดา header `next-router-prefetch`) ที่ยังค้างในคิว prefetch ของ Next
+  ถูกส่งหลังลบ JWT (11 ms หลัง request ของ action ขั้น (2)) → middleware ล้าง cookie ตาม AC-43 (ถูกตาม spec)
+  ไม่ใช่ H2: ไม่มี RSC GET ที่ app ยิงเอง (router.refresh/navigation = `rsc: 1` ไม่มี `next-router-prefetch`) ใน trace
+  `waitForLoadState("networkidle")` (:132) คืนทันทีเมื่อหน้าเคยถึง networkidle แล้ว จึงไม่ครอบ prefetch ที่เริ่มทีหลัง
+
+## (b) สิ่งที่เปลี่ยน (test เท่านั้น)
+- ก่อนลบ JWT: `page.route("**/*", abortPrefetch)` — abort เฉพาะ request ที่มี header `next-router-prefetch` ที่เหลือ `route.fallback()`
+  (action และ GET อื่นยังถึง middleware → ถ้าเป็น H2 test ยังล้ม)
+- ต้นขั้น reload: `page.unroute("**/*", abortPrefetch)` ก่อน `page.reload()` — ขั้น reload ตรวจ AC-43 ตามเดิม
+- คง assertion ทุกตัว: `expect(` ใน `expectSignInAgain` 5 → 5, ขั้น reload 4 → 4; ไม่มี `waitForTimeout`; ไม่เปลี่ยน timeout ใดๆ
+- comment อ้างกฎข้อ 163b
+
+## (c) ในเครื่อง — prod build (`next build` + `next start` :8671, backend `medusa start` :9671, DB medusa_core101, Redis db 11)
+### red ก่อนแก้ (จำลองเครื่องช้าด้วย CDP `Emulation.setCPUThrottlingRate` rate 20 ในสำเนาชั่วคราวของ spec — ไม่ commit)
+- สำเนาที่ log request: 3/3 ล้ม "action ส่ง cookie cart" — `networkidle` ใช้ 0–2 ms (เคยถึงแล้ว) แล้ว
+  GET /th/checkout?_rsc=… `next-router-prefetch: 1` ตอบ `Set-Cookie: _medusa_cart_id=; Path=/; Max-Age=0` ~65 ms หลังลบ JWT (กลไกเดียวกับ CI)
+- spec เดิม (develop) + throttle 20, `--repeat-each=10`:   1 failed, 9 passed (1.6m)   Error: action ส่ง cookie cart
+- spec เดิม ไม่ throttle, `--repeat-each=20`:               20 passed (2.4m)  (ทำให้ล้มโดยไม่ throttle ไม่ได้ในเครื่อง)
+### green หลังแก้
+- spec ใหม่ + throttle 20, `--repeat-each=5`:                5 passed (43.2s)
+- spec ใหม่ + throttle 20, `--repeat-each=20`:               20 passed (3.9m)
+- `pnpm --filter storefront exec playwright test e2e/core-14g-action-stale-jwt.spec.ts --project=chromium --repeat-each=30 --workers=1`
+                                                             30 passed (2.1m)
+- หลัง merge origin/develop (750b0698) + build storefront ใหม่, `--repeat-each=20`:   20 passed (1.4m)
+
+## อื่นๆ
+- `pnpm lint && pnpm typecheck` ผ่าน
+- spec อื่นที่อ้าง helper/หน้าเดียวกัน: ไม่แตะ helper ร่วมหรือโค้ดหน้า — แก้เฉพาะไฟล์ spec นี้
+- AC-206 (d) ครึ่งหลัง (ไม่อยู่ในรายการ flaky ของ summary `storefront-e2e`) ตรวจใน PR ที่ merge หลังสุดระหว่าง CORE-101 กับ OPS-43
