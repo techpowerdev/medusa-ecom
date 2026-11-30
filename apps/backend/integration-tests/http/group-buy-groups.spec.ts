@@ -353,6 +353,30 @@ medusaIntegrationTestRunner({
         expect((await graphCampaign(campaign.id)).template.status).toEqual("draft")
       })
 
+      // OPS-44 (spec 07 กฎข้อ 26a0): 2.22.7 ปฏิเสธ max_quantity null ของ each/once (#17514) — ต้นแบบใหม่สร้างแบบนั้นไม่ได้แล้ว
+      // แต่ต้นแบบที่สร้างบน 2.22.1 ด้วย max_quantity null ยังอยู่ใน DB (จำลองด้วย SQL) → สร้างกลุ่มได้ และ GB-<token> ได้ 1 (= ค่าที่ Medusa คิดแทน null)
+      it("2.22.7 rejects a new template with max_quantity null; a template row left null from 2.22.1 still clones (max_quantity 1)", async () => {
+        const container = getContainer()
+        const nullTemplate = campaignInput()
+        nullTemplate.application_method = { ...nullTemplate.application_method, max_quantity: null }
+        const { errors } = await createGroupBuyCampaignWorkflow(container).run({ input: nullTemplate, throwOnError: false })
+        expect(errors[0]?.error?.message).toContain("max_quantity is required")
+
+        const campaign = await createCampaign()
+        const { template } = await graphCampaign(campaign.id)
+        await container
+          .resolve(ContainerRegistrationKeys.PG_CONNECTION)
+          .raw("update promotion_application_method set max_quantity = null where promotion_id = ?", [
+            template.id,
+          ])
+        expect((await graphCampaign(campaign.id)).template.application_method.max_quantity).toBeNull()
+
+        const { result } = await runCreateGroup({ campaign_id: campaign.id, kind: "pool" })
+
+        const { promotion } = await graphGroup(result.id)
+        expect(promotion.application_method).toEqual(expect.objectContaining({ allocation: "each", max_quantity: 1 }))
+      })
+
       it("GB-<token> on a cart with X and Y → −30% adjustment on line X only", async () => {
         const container = getContainer()
         // GB-2c: ค่าเริ่มต้นเปลี่ยนเป็น true — test นี้ตรวจกรณี false (control ของ AC-20c อยู่ด้านล่าง)

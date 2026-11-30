@@ -37,6 +37,14 @@ const cloneRules = (rules: TemplateRule[]): CreatePromotionRuleDTO[] =>
     values: values.map((v) => v.value),
   }))
 
+// OPS-44 (spec 07 กฎข้อ 26a0): Medusa 2.22.7 (#17514) ปฏิเสธ max_quantity null ของ allocation each/once แต่ต้นแบบที่สร้างบน 2.22.1
+// อาจเป็น null — Medusa คิดส่วนลดของ null เป็น 1 ชิ้น (`@medusajs/utils` totals/promotion: `max_quantity ?? 1`) จึง clone เป็น 1
+// ให้ยอดเท่าเดิม; across ต้องเป็น null (Medusa ห้ามตั้ง) จึงคงค่าเดิม
+const cloneMaxQuantity = (
+  allocation: TemplatePromotion["application_method"]["allocation"],
+  maxQuantity: number | null
+): number | null => (maxQuantity === null && (allocation === "each" || allocation === "once") ? 1 : maxQuantity)
+
 // ADR-011 ข้อ 2: clone ต้นแบบเป็น GB-<token> — ระบุ status "active" เสมอ (ค่าเริ่มต้นของ Medusa คือ draft)
 // ต้นแบบสร้างเป็น type standard เสมอ (GB-2a) จึงไม่มี buy_rules ให้คัดลอก
 // GB-26 (กฎข้อ 51b, ADR-026 ภาคผนวก): campaignId มาจาก link group_buy_campaign.campaign (source of truth) ไม่ใช่ template.campaign_id
@@ -60,7 +68,7 @@ export function buildGroupPromotionInput(
       ...(allocation ? { allocation } : {}),
       value: Number(value),
       ...(currency_code ? { currency_code } : {}),
-      max_quantity,
+      max_quantity: cloneMaxQuantity(allocation, max_quantity),
       target_rules: cloneRules(target_rules ?? []),
     },
     rules: cloneRules(template.rules ?? []),
