@@ -232,7 +232,10 @@ export default function FlashSale({
   offer,
   now,
   regularPrice = false,
+  soldOut = false,
 }: FlashOfferState & {
+  /** review #676: `remaining_units = 0` แม้ `sold_out=false` ก็นับเป็นสิทธิ์ราคาพิเศษหมด (เหตุ sold_out ของ `pdpFlashRights`) */
+  soldOut?: boolean
   /** FS-33 (spec 03 กฎข้อ 38b — Q-R52-2 = ก): S = 0 (สิทธิ์ของลูกค้าหมด) → ไม่แสดงราคา flash/ราคาขีดฆ่า (ราคาที่จ่ายจริงคือราคาปกติ) */
   regularPrice?: boolean
 }) {
@@ -260,7 +263,7 @@ export default function FlashSale({
           สิ้นสุดใน <span className="tabular-nums">{countdown}</span>
         </p>
       )}
-      {sale.sold_out ? (
+      {sale.sold_out || soldOut ? (
         <p
           className="text-sm leading-6 font-semibold text-destructive"
           data-testid="flash-sold-out"

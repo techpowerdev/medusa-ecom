@@ -28,6 +28,8 @@ export type PdpCustomerLimit = {
   remaining: number | null
   max: number | null
   in_cart: number
+  /** review #676: สิทธิ์ที่เหลือก่อนหักของในตะกร้า (`remaining_for_customer`) — 0 = ใช้ครบจาก order (กฎข้อ 38b); null = ไม่รู้ */
+  before_cart: number | null
 }
 
 export type FlashCartLine = { variant_id?: string | null; quantity: number }
@@ -50,7 +52,7 @@ export function pdpCustomerLimit(
   const a = allowances.find((x) => x.variant_id === variantId)
   if (!a) {
     const limit = offer.sale.per_customer_limit
-    return limit == null ? null : { limit, remaining: null, max: null, in_cart: 0 }
+    return limit == null ? null : { limit, remaining: null, max: null, in_cart: 0, before_cart: null }
   }
   if (a.remaining_for_customer == null || a.per_customer_limit == null) {
     return null
@@ -65,5 +67,6 @@ export function pdpCustomerLimit(
     remaining,
     max: Math.min(remaining, offer.sale.remaining_units ?? Infinity),
     in_cart,
+    before_cart: a.remaining_for_customer,
   }
 }

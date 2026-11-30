@@ -106,7 +106,7 @@ export const FLASH_LIMIT_IN_CART_TEXT = "สิทธิ์ราคาแฟล
 export const FLASH_CARD_SOLD_OUT_TEXT = "สิทธิ์ราคาพิเศษหมดแล้ว"
 
 /** สิทธิ์ต่อคนของ PDP (รูปเดียวกับ `PdpCustomerLimit` ของ flash-allowance — ไม่ import กลับเพื่อไม่ให้วนกัน) */
-type CustomerLimitLike = { remaining: number | null; max: number | null; in_cart: number }
+type CustomerLimitLike = { remaining: number | null; max: number | null; in_cart: number; before_cart: number | null }
 
 /**
  * FS-33 (spec 03 กฎข้อ 38): S = สิทธิ์ราคา flash ที่เหลือที่ PDP รู้ — `sold_out` → 0; login → `max` ของกฎข้อ 28c
@@ -121,7 +121,8 @@ export function pdpFlashRights(
   if (offer.sale.sold_out) return { units: 0, reason: "sold_out" }
   const units = customerLimit?.max ?? offer.sale.remaining_units
   if (units !== 0) return { units, reason: null }
-  if (customerLimit?.remaining === 0) return { units, reason: customerLimit.in_cart > 0 ? "in_cart" : "used" }
+  // review #676: used ตัดสินจากสิทธิ์ก่อนหักตะกร้า — ใช้ครบจาก order แล้วเพิ่มชิ้นราคาปกติลงตะกร้าก็ยังเป็น used
+  if (customerLimit?.remaining === 0) return { units, reason: customerLimit.before_cart === 0 ? "used" : "in_cart" }
   return { units, reason: "sold_out" }
 }
 

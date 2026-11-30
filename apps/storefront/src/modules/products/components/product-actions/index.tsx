@@ -234,7 +234,7 @@ export default function ProductActions({
             struck={!!flash.offer && !regularPrice}
           />
 
-          <FlashSale {...flash} regularPrice={regularPrice} />
+          <FlashSale {...flash} regularPrice={regularPrice} soldOut={rights?.reason === "sold_out"} />
 
           {/* SFUI-16d (spec 09 กฎ 40b, 45, 47; ADR-033): Field + Select ของ shadcn ตามตัวอย่าง docs — label เหนือ trigger (vertical),
               controlled ด้วย qty; ไม่มี name (no-JS ส่งจำนวน 1 เสมอ — กฎ 47a) */}
@@ -281,7 +281,7 @@ export default function ProductActions({
           </Field>
 
           <FlashQtySplit split={qtySplit} />
-          <FlashCustomerLimit limit={customerLimit} />
+          <FlashCustomerLimit limit={customerLimit} reason={rights?.reason} />
 
           {selectedVariant && isValidVariant && (
             <p

@@ -59,6 +59,7 @@ const limit = (remaining: number | null, in_cart = 0, remaining_units: number | 
   remaining,
   max: remaining == null ? null : Math.min(remaining, remaining_units ?? Infinity),
   in_cart,
+  before_cart: remaining == null ? null : remaining + in_cart,
 })
 
 describe("pdpFlashRights — ค่า S และเหตุ (กฎข้อ 38)", () => {
@@ -70,6 +71,24 @@ describe("pdpFlashRights — ค่า S และเหตุ (กฎข้อ 
   it("login ใช้สิทธิ์ครบจาก order → 0 เหตุ used; ครบเพราะของในตะกร้า → 0 เหตุ in_cart", () => {
     expect(pdpFlashRights(offer(), limit(0))).toEqual({ units: 0, reason: "used" })
     expect(pdpFlashRights(offer(), limit(0, 2))).toEqual({ units: 0, reason: "in_cart" })
+  })
+
+  // review #676 blocker: ใช้สิทธิ์ครบจาก order แล้วเพิ่มสินค้าราคาปกติลงตะกร้า → เหตุยังเป็น used (ตัดสินจากสิทธิ์ก่อนหักตะกร้า)
+  it("สิทธิ์ก่อนหักตะกร้า = 0 และตะกร้ามีของราคาปกติ → เหตุ used ไม่ใช่ in_cart", () => {
+    const used = { limit: 1, remaining: 0, max: 0, in_cart: 1, before_cart: 0 }
+    expect(pdpFlashRights(offer(), used)).toEqual({ units: 0, reason: "used" })
+  })
+
+  it("pdpCustomerLimit คืนสิทธิ์ก่อนหักตะกร้า (before_cart)", async () => {
+    const { pdpCustomerLimit } = await import("@lib/util/flash-allowance")
+    const a = { variant_id: "variant_1", campaign_id: "camp_1", per_customer_limit: 1, used_units: 1, remaining_for_customer: 0 }
+    expect(pdpCustomerLimit(offer({ per_customer_limit: 1 }), [a], "variant_1", [{ variant_id: "variant_1", quantity: 1 }])).toEqual({
+      limit: 1,
+      remaining: 0,
+      max: 0,
+      in_cart: 1,
+      before_cart: 0,
+    })
   })
 
   it("ไม่ login: remaining_units หรือไม่จำกัด (null); sold_out → 0 เหตุ sold_out", () => {
@@ -202,6 +221,22 @@ describe("ProductActions (กฎข้อ 38a, b, e)", () => {
     expectBuyable()
     expectRegularPrice()
     expect(q("flash-customer-limit-reached")!.textContent).toBe(FLASH_LIMIT_IN_CART_TEXT)
+  })
+
+  it("(a) ใช้สิทธิ์ครบจาก order แล้วตะกร้ามีชิ้นราคาปกติ → ข้อความยังเป็น used (ไม่ใช่ 'อยู่ในตะกร้าแล้ว')", async () => {
+    getProductFlash.mockResolvedValue(flashResult({ per_customer_limit: 2 }, [allowance(0)], [{ variant_id: "variant_1", quantity: 1 }]))
+    await render()
+    expectBuyable()
+    expectRegularPrice()
+    expect(q("flash-customer-limit-reached")!.textContent).toBe(FLASH_LIMIT_USED_TEXT)
+  })
+
+  it("nit review #676: remaining_units = 0 แต่ sold_out=false → flash-sold-out ข้อความของกฎข้อ 38b (ไม่ซ่อนราคาเงียบ)", async () => {
+    getProductFlash.mockResolvedValue(flashResult({ sold_out: false, remaining_units: 0, show_remaining: true }))
+    await render()
+    expectBuyable()
+    expectRegularPrice()
+    expect(q("flash-sold-out")!.textContent).toBe(FLASH_SOLD_OUT_TEXT)
   })
 
   it("(b) แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่, ปุ่มกดได้, ราคาปกติ", async () => {

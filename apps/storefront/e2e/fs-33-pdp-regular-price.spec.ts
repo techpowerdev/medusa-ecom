@@ -133,6 +133,17 @@ for (const viewport of VIEWPORTS) {
         await page.goto(`/${CC}/cart`)
         await expect(page.getByTestId("cart-total")).toHaveText(convertToLocale({ amount: cart.total, currency_code: "thb" }))
       })
+
+      // review #676: ใช้สิทธิ์ครบจาก order แล้วตะกร้ามีชิ้นราคาปกติ → PDP ยังเป็นข้อความ "ใช้สิทธิ์ครบแล้ว" ไม่ใช่ "อยู่ในตะกร้าแล้ว"
+      await step("กลับมา PDP (ตะกร้ามีชิ้นราคาปกติ 1) → ข้อความยังเป็นใช้สิทธิ์ครบ ราคาปกติ ปุ่มกดได้", async () => {
+        await page.goto(`/${CC}/products/${p.handle}`)
+        await expect(page.getByTestId("add-product-button")).not.toHaveAttribute("aria-busy", "true")
+        const reached = page.getByTestId("flash-customer-limit-reached")
+        await expect(reached).toHaveText(FLASH_LIMIT_USED_TEXT)
+        await expect(reached).not.toHaveText(FLASH_LIMIT_IN_CART_TEXT)
+        await expectRegularPrice(page)
+        await expectButtonsEnabled(page, viewport.width)
+      })
     } finally {
       await endFlashCampaign(request, admin, p.campaignId)
     }

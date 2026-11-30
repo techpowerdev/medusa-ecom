@@ -9,8 +9,11 @@ import { FLASH_LIMIT_IN_CART_TEXT, FLASH_LIMIT_USED_TEXT } from "@lib/util/flash
  */
 export default function FlashCustomerLimit({
   limit,
+  reason,
 }: {
   limit: PdpCustomerLimit | null
+  /** review #676: เหตุของ S = 0 จาก `pdpFlashRights` (ตัดสินที่เดียว) — used/in_cart เท่านั้นที่แสดงข้อความของบรรทัดนี้ */
+  reason?: "sold_out" | "used" | "in_cart" | null
 }) {
   if (!limit) {
     return null
@@ -21,10 +24,10 @@ export default function FlashCustomerLimit({
         จำกัด {limit.limit} ชิ้นต่อคน
         {limit.remaining != null && ` (เหลือสิทธิ์ ${limit.remaining} ชิ้น)`}
       </p>
-      {limit.remaining === 0 && (
+      {(reason === "used" || reason === "in_cart") && (
         // SFUI-21e (spec 09 กฎ 74 (b)): ข้อความผูกตัวเลือกจำนวน = FieldError (inline)
         <FieldError data-testid="flash-customer-limit-reached">
-          {limit.in_cart > 0 ? FLASH_LIMIT_IN_CART_TEXT : FLASH_LIMIT_USED_TEXT}
+          {reason === "in_cart" ? FLASH_LIMIT_IN_CART_TEXT : FLASH_LIMIT_USED_TEXT}
         </FieldError>
       )}
     </>

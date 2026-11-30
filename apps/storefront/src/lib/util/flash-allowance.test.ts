@@ -68,6 +68,7 @@ describe("pdpCustomerLimit (กฎข้อ 26a)", () => {
       remaining: 1,
       max: 1,
       in_cart: 0,
+      before_cart: 1,
     })
   })
 
@@ -79,7 +80,7 @@ describe("pdpCustomerLimit (กฎข้อ 26a)", () => {
   it("ใช้สิทธิ์ครบแล้ว → max 0", () => {
     expect(
       pdpCustomerLimit(offer(), [allowance({ per_customer_limit: 1, used_units: 1, remaining_for_customer: 0 })], "var_1")
-    ).toEqual({ limit: 1, remaining: 0, max: 0, in_cart: 0 })
+    ).toEqual({ limit: 1, remaining: 0, max: 0, in_cart: 0, before_cart: 0 })
   })
 
   it("ไม่จำกัดต่อคน / ไม่มี allowance ของ variant / ไม่มี offer → null", () => {
@@ -97,6 +98,7 @@ describe("pdpCustomerLimit (กฎข้อ 26a)", () => {
       remaining: null,
       max: null,
       in_cart: 0,
+      before_cart: null,
     })
     expect(pdpCustomerLimit(offer({ per_customer_limit: null }), [], "var_1")).toBeNull()
   })
@@ -112,13 +114,13 @@ describe("pdpCustomerLimit + ของในตะกร้า (กฎข้อ 
   const line = (variant_id: string | null, quantity: number) => ({ variant_id, quantity })
 
   it("ไม่มีของในตะกร้า → ไม่หัก", () => {
-    expect(pdpCustomerLimit(offer(), allowances, "var_1", [])).toEqual({ limit: 2, remaining: 2, max: 2, in_cart: 0 })
+    expect(pdpCustomerLimit(offer(), allowances, "var_1", [])).toEqual({ limit: 2, remaining: 2, max: 2, in_cart: 0, before_cart: 2 })
   })
 
   it("ของในตะกร้าคนละแคมเปญ / ไม่อยู่ในแคมเปญ → ไม่หัก", () => {
     expect(
       pdpCustomerLimit(offer(), allowances, "var_1", [line("var_other", 3), line("var_plain", 4), line(null, 1)])
-    ).toEqual({ limit: 2, remaining: 2, max: 2, in_cart: 0 })
+    ).toEqual({ limit: 2, remaining: 2, max: 2, in_cart: 0, before_cart: 2 })
   })
 
   it("หลาย variant ในแคมเปญเดียว (รวม variant ที่เลือกเอง) → หักผลรวม", () => {
@@ -127,19 +129,21 @@ describe("pdpCustomerLimit + ของในตะกร้า (กฎข้อ 
       remaining: 1,
       max: 1,
       in_cart: 1,
+      before_cart: 2,
     })
     expect(pdpCustomerLimit(offer(), allowances, "var_1", [line("var_1", 1), line("var_2", 1)])).toEqual({
       limit: 2,
       remaining: 0,
       max: 0,
       in_cart: 2,
+      before_cart: 2,
     })
   })
 
   it("ผลไม่ติดลบเมื่อของในตะกร้าเกินสิทธิ์ที่เหลือ", () => {
     expect(
       pdpCustomerLimit(offer(), [allowance({ used_units: 1, remaining_for_customer: 1 })], "var_1", [line("var_1", 3)])
-    ).toEqual({ limit: 2, remaining: 0, max: 0, in_cart: 3 })
+    ).toEqual({ limit: 2, remaining: 0, max: 0, in_cart: 3, before_cart: 1 })
   })
 
   it("ยังเคารพ remaining_units ของแคมเปญหลังหัก", () => {

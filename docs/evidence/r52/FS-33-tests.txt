@@ -87,3 +87,18 @@ e-rows.spec.ts e2e/sfui-24d-discount-heading-group-pay.spec.ts e2e/sfui-3b-sheet
   1 skipped
   231 passed (21.1m)
   skip 1 = pay-19-promptpay-refunded-reload (ไม่มี E2E_PROMPTPAY_REFUND_EMAIL ในเครื่อง) → รอ CI
+
+== แก้ตาม review #676 (blocker: ข้อความ "อยู่ในตะกร้าแล้ว" หลังใช้สิทธิ์ครบจาก order แล้วเพิ่มชิ้นราคาปกติ; nit: remaining_units 0 แต่ sold_out=false) ==
+รันในเครื่อง 2026-11-30 DB medusa_fs35b, Redis db 14, backend :9653 / storefront :8653 prod build
+RED (ก่อนแก้)
+  vitest src/fs-33-pdp-regular-price.test.ts: 4 failed | 13 passed (17)
+    × สิทธิ์ก่อนหักตะกร้า = 0 และตะกร้ามีของราคาปกติ → เหตุ used ไม่ใช่ in_cart
+    × pdpCustomerLimit คืนสิทธิ์ก่อนหักตะกร้า (before_cart)
+    × (a) ใช้สิทธิ์ครบจาก order แล้วตะกร้ามีชิ้นราคาปกติ → ข้อความยังเป็น used
+    × nit: remaining_units = 0 แต่ sold_out=false → flash-sold-out ข้อความของกฎข้อ 38b
+  e2e fs-33 (a) 1280 + 375 บน build ของ FS-33 ก่อนแก้: 2 failed
+    Expected: "คุณใช้สิทธิ์ราคาแฟลชเซลครบแล้ว สั่งซื้อได้ในราคาปกติ"
+    Received: "สิทธิ์ราคาแฟลชเซลของคุณอยู่ในตะกร้าแล้ว ชิ้นที่เพิ่มคิดราคาปกติ"
+GREEN
+  vitest fs-33: 17 passed; ทั้งชุด 2234 passed; playwright --project=unit 295 passed; lint 0 error; typecheck ผ่าน
+  e2e: ทุก spec ที่อ้าง PDP/การ์ด flash (28 ไฟล์ รวม fs-33) →  94 passed (9.4m)
