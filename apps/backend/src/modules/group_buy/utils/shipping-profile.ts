@@ -15,7 +15,8 @@ export type ShippingOptionProfile = { id: string; shipping_profile_id?: string |
 export const SHIPPING_PROFILE_NOT_COVERED_MESSAGE = `${GB_SHIPPING_PROFILE_NOT_COVERED}: the cart's shipping methods don't cover the shipping profiles of its items`
 
 /**
- * spec 04 กฎข้อ 35: กฎเทียบเดียวกับ `validateShippingStep` ของ Medusa 2.22.1 — profile ของทุก line ที่ `requires_shipping`
+ * spec 04 กฎข้อ 35: กฎเทียบเดียวกับ `validateShippingStep` ของ Medusa (ตรวจกับ 2.23.1 — contract ใน `shipping-profile.unit.spec.ts`;
+ * 2.23.1 #17936 ตั้ง `requires_shipping` ของ line เมื่อสินค้าผูก profile) — profile ของทุก line ที่ `requires_shipping`
  * ต้องอยู่ในชุด profile ของ option ของ shipping method; line ที่สินค้าไม่มี profile ถือว่าไม่ครอบ (`available` ไม่มีค่าว่าง)
  * ต่างจาก Medusa: cart ที่ไม่มี shipping method เลยไม่ตรวจ (กฎข้อ 35c, Q22)
  */

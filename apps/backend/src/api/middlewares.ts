@@ -72,8 +72,8 @@ export default defineMiddlewares({
       matcher: '/store/payment-collections/:id/payment-sessions',
       middlewares: [guardGroupBuyPaymentWindow, resetRefundedCartPaymentCollection, guardPaidStripeSession],
     },
-    // PAY-28 (spec 06 กฎข้อ 30a, ADR-036): route แก้ cart ที่ refresh payment collection (Medusa 2.22.1) — ระบุ method จึงรันหลัง
-    // auth + ownership แบบ PAY-6; ไม่ครอบ GET, /complete, /taxes, POST /store/carts
+    // PAY-28 (spec 06 กฎข้อ 30a, ADR-036): route แก้ cart ที่ refresh payment collection (Medusa 2.22.1 + `/taxes` ตั้งแต่ 2.23.0 —
+    // OPS-47) — ระบุ method จึงรันหลัง auth + ownership แบบ PAY-6; ไม่ครอบ GET, /complete, POST /store/carts
     ...(
       [
         [['POST'], '/store/carts/:id'],
@@ -82,6 +82,7 @@ export default defineMiddlewares({
         [['POST', 'DELETE'], '/store/carts/:id/promotions'],
         [['POST'], '/store/carts/:id/shipping-methods'],
         [['POST'], '/store/carts/:id/customer'],
+        [['POST'], '/store/carts/:id/taxes'],
       ] as const
     ).map(([method, matcher]): MiddlewareRoute => ({ method: [...method], matcher, middlewares: [guardPaidStripeSessionOfCart] })),
     // route ของเราที่แก้ cart เดิม: joinGroupWorkflow ใส่ promotion ของกลุ่มใน cart ของ body

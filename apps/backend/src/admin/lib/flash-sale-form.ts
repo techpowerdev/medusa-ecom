@@ -1,7 +1,7 @@
 import { castNumber, optionalInt } from "@medusajs/dashboard/lib"
 import { z } from "zod"
 import { t } from "../i18n/t"
-import { fieldErrorMap, isBlank } from "./form-validation"
+import { fieldErrorMap, isBlank, withFieldMessage } from "./form-validation"
 
 // ADM-3 (spec 08 AC-6, กฎ 8): ฟอร์มใน drawer ของ widget "Flash sale options" (FS-5, spec 03)
 
@@ -9,7 +9,7 @@ import { fieldErrorMap, isBlank } from "./form-validation"
 export const positiveIntMessage = () => t("ecom-group-buy", "flashSale.errors.positiveInt")
 
 // ว่าง = ไม่จำกัด (null); optionalInt อย่างเดียวรับ "0" และไม่แปลง "" เป็น null จึงต่อด้วย refine + transform
-export const optionalPositiveInt = optionalInt
+export const optionalPositiveInt = withFieldMessage(optionalInt)
   .refine((value) => isBlank(value) || castNumber(value) >= 1, { error: positiveIntMessage })
   .transform((value) => (isBlank(value) ? null : castNumber(value)))
 

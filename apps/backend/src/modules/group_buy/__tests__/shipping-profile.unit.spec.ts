@@ -1,3 +1,6 @@
+import { readFileSync } from "fs"
+import { createRequire } from "module"
+import { dirname, join } from "path"
 import { MedusaError } from "@medusajs/framework/utils"
 import { GB_SHIPPING_PROFILE_NOT_COVERED } from "../errors"
 import { assertShippingProfilesCovered, type ShippingCart } from "../utils/shipping-profile"
@@ -60,5 +63,38 @@ describe("assertShippingProfilesCovered", () => {
   it("ทุก line ไม่ต้องจัดส่ง → ผ่านไม่ว่าวิธีส่งใด", () => {
     expect(run({ items: [line("sp_phys", false)], shipping_methods: methods("so_dig") })).not.toThrow()
     expect(run({ items: [line(undefined, false)], shipping_methods: methods("so_dig") })).not.toThrow()
+  })
+})
+
+// spec 07 AC-71 (OPS-47, กฎข้อ 27l, เช็กลิสต์ bump ข้อ 23): contract กับ source ของ Medusa ที่ติดตั้ง —
+// `validateShippingStep` (core-flows `cart/steps/validate-shipping.js`) ยังกรอง line ด้วย `requires_shipping` และเทียบ profile ของสินค้า
+// กับ profile ของ option ของ method; 2.23.1 (#17936) ย้ายเงื่อนไข "ผูก shipping profile" ไปตอนสร้าง line
+// (`cart/utils/prepare-line-item-data.js`: `requires_shipping` = มี profile หรือ inventory ต้องจัดส่ง) — util ของเราจึงยังกรองด้วย `requires_shipping`
+describe("contract กับ validateShippingStep ของ Medusa ที่ติดตั้ง (spec 07 AC-71)", () => {
+  const coreFlowsDist = dirname(createRequire(require.resolve("@medusajs/medusa/core-flows")).resolve("@medusajs/core-flows"))
+  const source = (file: string) => readFileSync(join(coreFlowsDist, file), "utf8")
+  // review #688: ล้ม = source ของ Medusa เปลี่ยน → ทบทวนตามเช็กลิสต์ bump ข้อ 23 ไม่ใช่แก้ string ให้ผ่าน
+  const expectContract = (file: string, needle: string) => {
+    if (!source(file).includes(needle)) {
+      throw new Error(
+        `core-flows ${file} ไม่มี "${needle}" แล้ว — ทบทวน src/modules/group_buy/utils/shipping-profile.ts ` +
+          `ตามเช็กลิสต์ bump ข้อ 23 (spec 07) และ spec 04 กฎข้อ 35 ก่อนแก้ test นี้`
+      )
+    }
+  }
+
+  it("validateShippingStep กรองด้วย requires_shipping และเทียบ profile ของสินค้ากับ option ของ method", () => {
+    for (const needle of [
+      "cart.items?.filter((item) => item.requires_shipping)",
+      "item.variant.product?.shipping_profile?.id",
+      "optionProfileMap.get(method.shipping_option_id)",
+      "!availableShippingPorfiles.includes(profile)", // สะกดตาม source ของ Medusa
+    ]) {
+      expectContract("cart/steps/validate-shipping.js", needle)
+    }
+  })
+
+  it("requires_shipping ของ line = มี shipping profile หรือ inventory ต้องจัดส่ง (#17936)", () => {
+    expectContract("cart/utils/prepare-line-item-data.js", "hasShippingProfile || someInventoryRequiresShipping")
   })
 })

@@ -65,7 +65,7 @@ SMOKE_PROJECT=medusa-ops8 SMOKE_DATABASE_URL="postgres://medusa:medusa@host.dock
 - `SMOKE_PROJECT` ห้ามขึ้นต้นด้วย `medusa-ecom` (script ปฏิเสธ) เพราะ cleanup รัน `down -v` ซึ่งจะลบ volume ของ dev
 - `KEEP_UP=1` เก็บ container ไว้ดูหลังรัน; รันซ้ำบน container เดิมได้เพราะ script นับ log เป็นส่วนต่าง
   เก็บกวาดเองด้วย `docker compose -p <project> -f docker-compose.prod.yml down -v` (ทั้ง `smoke-redis-outage.sh` และ `smoke-worker-mode.sh`)
-ผลบน Medusa 2.22.1 / bullmq 5.13.0: ผ่านโดยไม่ต้องตั้ง `redisOptions`/`workerOptions` เพิ่ม — Redis ที่ถูก pause ยังรับ TCP
+ผลบน Medusa 2.23.1 / bullmq 6.7.6 / ioredis 6.1.0 (OPS-47; เดิมตรวจบน 2.22.1 / bullmq 5.13.0): ผ่านโดยไม่ต้องตั้ง `redisOptions`/`workerOptions` เพิ่ม — Redis ที่ถูก pause ยังรับ TCP
 handshake (kernel ตอบแทน) คำสั่งจึงแค่ค้างแล้วทำงานต่อหลัง unpause ไม่เกิด `ETIMEDOUT`
 (ผลทดลองทั้งหมด: `docs/evidence/ops/OPS-8-tests.txt`)
 
@@ -257,6 +257,23 @@ WHERE m.allocation IN ('each', 'once') AND m.max_quantity IS NULL
 - `once` + `null`: Medusa คิดโควตาเป็น 0 = **ไม่ลดเลย** (`remainingQuota = maxQuantity ?? 0`) จึงไม่มีค่าที่เท่าเดิม → owner ตัดสินว่าจะตั้งจำนวนชิ้นเอง
   (`UPDATE … SET max_quantity = <จำนวนที่ owner กำหนด> WHERE promotion_id = <id>`) หรือปิด promotion นั้น — ต้นแบบ `GBT-*` แบบนี้สร้างกลุ่มไม่ได้
   (`createGroupWorkflow` ตอบ error ให้ตั้ง `max_quantity`) จนกว่าจะตั้งค่า
+
+**ข้อมูลที่ migrate ตอนขึ้น 2.23.x (OPS-47, ภาคผนวก ADR-009)** Promotion module 2.23 ไม่ตัด rule `ne` ที่ attribute ไม่อยู่ใน context →
+rule exclusivity ของ flash เปลี่ยนจาก `exclusivity.code_applied ne "true"` เป็น `eq "false"` migration script
+`src/migration-scripts/exclusivity-rule-eq-false.ts` แปลงให้เองตอน `medusa db:migrate` (service `migrate` ของ compose) — ไม่ต้องรันมือ,
+รันครั้งเดียวต่อ DB (Medusa บันทึกใน `script_migrations`) และรันซ้ำได้ ตรวจหลัง migrate (ต้องได้ `eq`/`false` ทุกแถว):
+```sql
+SELECT r.id, r.operator, v.value
+FROM promotion_rule r
+JOIN promotion_rule_value v ON v.promotion_rule_id = r.id
+WHERE r.attribute = 'exclusivity.code_applied' AND r.deleted_at IS NULL AND v.deleted_at IS NULL;
+SELECT script_name, finished_at FROM script_migrations WHERE script_name LIKE '%exclusivity-rule-eq-false%';
+```
+พบ `ne`/`true` → ยังไม่ได้รัน migrate ของ image ใหม่ (flash จะซ้อนกับ code ใน draft order/order edit) — รัน `medusa db:migrate` อีกครั้ง
+ย้อนกลับไป image ก่อน OPS-47: restore snapshot ตามขั้น "ย้อนกลับ" ด้านล่างได้ rule เดิม `ne "true"` คืนมาจาก snapshot (ไม่ต้องแปลงเอง)
+ถ้ายังมี rule `eq "false"` ค้างอยู่กับโค้ดเก่า (เช่น promotion ที่สร้างหลัง snapshot): cart ยังได้/ไม่ได้ flash ถูกต้อง (2.22.x ประเมิน `eq` กับ
+context `"true"`/`"false"` ได้ปกติ) แต่ widget ของ FS-5 ในโค้ดเก่ารู้จักแค่ `ne "true"` จะเตือนว่าขาด rule และการบันทึก config จะเพิ่ม rule
+`ne "true"` ซ้อนอีกตัว — ลบ rule `eq "false"` ของ promotion นั้นด้วย SQL/admin API ก่อนบันทึก config บนโค้ดเก่า
 
 **bump ที่ BullMQ ไม่เปลี่ยน major** (เช่น 2.22.1 → 2.22.7 ยังเป็น bullmq 5.13.0): deploy ตามหัวข้อ "ลำดับ release" ได้ตามปกติ
 ย้อนกลับ = revert merge commit ใน develop เป็น PR, deploy image เดิม และ restore snapshot ถ้า migration ใหม่ทำให้ image เดิมใช้ไม่ได้ — Redis ไม่ต้องทำอะไร

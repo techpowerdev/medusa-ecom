@@ -1,7 +1,7 @@
 import { castNumber, optionalFloat, optionalInt } from "@medusajs/dashboard/lib"
 import { z } from "zod"
 import { t } from "../i18n/t"
-import { fieldErrorMap, isBlank } from "./form-validation"
+import { fieldErrorMap, isBlank, withFieldMessage } from "./form-validation"
 
 // ADM-3 (spec 08 AC-6, กฎ 8): ฟอร์ม Create pool บน widget "Voucher pool" ของหน้า variant (EV-6, spec 02)
 
@@ -12,12 +12,12 @@ export const poolFormSchema = z.object({
   partner_id: z.string().min(1, { error: () => t("ecom-evoucher", "pool.errors.partner") }),
   name: z.string().trim().min(1, { error: () => t("ecom-evoucher", "form.errors.nameRequired") }),
   how_to_use: z.string().trim().min(1, { error: () => t("ecom-evoucher", "pool.errors.howToUse") }),
-  face_value: optionalFloat.transform((value) => (isBlank(value) ? null : castNumber(value))),
+  face_value: withFieldMessage(optionalFloat).transform((value) => (isBlank(value) ? null : castNumber(value))),
   validity_note: z
     .string()
     .trim()
     .transform((value) => value || null),
-  low_stock_threshold: optionalInt.transform((value) =>
+  low_stock_threshold: withFieldMessage(optionalInt).transform((value) =>
     isBlank(value) ? DEFAULT_LOW_STOCK_THRESHOLD : castNumber(value)
   ),
 })

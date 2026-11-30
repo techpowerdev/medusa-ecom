@@ -18,7 +18,7 @@
 | Admin CRUD UI | หน้า Promotions/Campaigns ใน admin | ใช้ตามที่มี + widget |
 | ราคาขีดฆ่าบน storefront | Starter แสดง `original_price` เทียบ `calculated_price` เฉพาะกรณี price list | **ช่องว่าง** → store API คืน promotion preview |
 | Exclusivity ระหว่าง promotion | ไม่มี native (ตรวจ source 2.22.1) | **ขยาย** → hook `setPromotionContext` + `validate` ของ `updateCartPromotionsWorkflow`, `validate` ของ `completeCartWorkflow` (ADR-009) |
-| ข้าม promotion ตามเงื่อนไขของ cart | Promotion rules (operator `ne`) ประเมินกับ promotion context | ใช้ตามที่มี — rule `exclusivity.code_applied ne "true"` |
+| ข้าม promotion ตามเงื่อนไขของ cart | Promotion rules ประเมินกับ promotion context | ใช้ตามที่มี — rule `exclusivity.code_applied eq "false"` (เดิม `ne "true"` — ภาคผนวก ADR-009 2026-12-01, OPS-47) |
 | กัน race ข้าม cart ของลูกค้าคนเดียว | Locking module (Redis ใน prod, spec 07) | ใช้ตามที่มี — lock ต่อ `(campaign_id, customer_id)` ใน hook |
 | ขยาย `completeCartWorkflow` พร้อม compensation | workflow hook `validate` (handler + compensate) | ขยาย — **hook หนึ่งตัวมี handler ได้ตัวเดียว** (กฎข้อ 8) |
 | order ↔ cart | link `order.cart` ของ Medusa | ใช้ตามที่มี — FS-2 หา reservation จาก `cart_id` ของ order |
@@ -109,7 +109,9 @@ Link: `flash_sale_config ↔ promotion_campaign`
    (ADR-018, 2026-10-28); จัดเก็บเป็น UTC
 6. **Exclusivity** (เจ้าของระบบ, ADR-009): ส่วนลด flash ไม่ซ้อนกับ promotion code ใดๆ — **code ชนะ**
    (a) exclusive automatic promotion = `is_automatic=true` และมี rule
-   `{ attribute: "exclusivity.code_applied", operator: "ne", values: ["true"] }` (ไม่พึ่ง module `flash_sale`)
+   `{ attribute: "exclusivity.code_applied", operator: "eq", values: ["false"] }` (ไม่พึ่ง module `flash_sale`)
+   — เดิม `ne "true"`; Medusa 2.23 ไม่ตัด rule `ne` ที่ attribute ไม่อยู่ใน context จึงเปลี่ยน (ภาคผนวก ADR-009 owner 2026-12-01, OPS-47)
+   `isExclusiveAutomatic` รู้จักรูปเดิมระหว่าง migrate; migration script `exclusivity-rule-eq-false` แปลง rule เดิมตอน `db:migrate`
    (b) hook `setPromotionContext` ของ `updateCartPromotionsWorkflow` ตั้ง `exclusivity.code_applied` เป็น `"true"`
    เมื่อชุด code ผลลัพธ์ (ตาม `action` add/remove/replace) มี promotion ที่ `is_automatic=false` อย่างน้อยหนึ่งตัว
    (รวม `GB-*`) มิฉะนั้น `"false"` — ตั้งค่าเสมอ; Medusa จึงข้ามส่วนลด flash เอง ทั้งตอน apply code,
@@ -123,9 +125,12 @@ Link: `flash_sale_config ↔ promotion_campaign`
    `isExclusiveAutomatic(promotion)` (pure, unit test), hook ทั้งสามข้างบน, integration test AC-8 (API)
    ผู้ใช้: FS-5 (ใส่ rule ให้ flash promotion), FS-6 (ข้อความบน storefront), GB-3 (join)
    (g) known limitation: flow ที่ค้นหา automatic promotion เองนอก `updateCartPromotionsWorkflow`
-   (admin draft order `computeDraftOrderAdjustmentsWorkflow`, price preview ของ FS-4) จะไม่ได้ F ถ้าไม่ส่ง
-   context `exclusivity.code_applied` (prefilter ตัด F ทิ้ง) — FS-4 ต้องส่ง `"false"` เอง; order edit
-   (`computeAdjustmentsForPreviewWorkflow`) ส่ง code จาก `order.promotions` ตรงจึงยังได้ F
+   (admin draft order `computeDraftOrderAdjustmentsWorkflow`/`refreshDraftOrderAdjustmentsWorkflow`, price preview ของ FS-4) จะไม่ได้ F
+   ถ้าไม่ส่ง context `exclusivity.code_applied` (rule `eq "false"` ไม่ผ่าน) — FS-4 ต้องส่ง `"false"` เอง; order edit/exchange
+   (`computeAdjustmentsForPreviewWorkflow`) มี handler ของ hook `setPromotionContext` (OPS-47, owner 2026-12-01 ข้อ a): `"false"` เฉพาะเมื่อ
+   `order.promotions` มี exclusive automatic อยู่แล้ว ไม่งั้น `"true"` → order ที่ได้ F ยังได้ F, order ที่มี code หรือมีแค่ automatic อื่นไม่ได้ F (เท่า 2.22.7)
+   ยกเว้น order ที่มี flash A แล้วเพิ่มสินค้าของ flash B ได้ flash B (owner ยอมรับ) และ order edit ไม่บังคับ per_customer_limit (เท่า 2.22.7)
+   — ตารางผลวัดในภาคผนวก ADR-009 ข้อ 3, คำเตือนแอดมินใน `docs/guides/admin-promotions.md`
 7. ทุก automatic promotion ของ flash campaign ต้องมี exclusivity rule; การบันทึก config ใน FS-5 ใส่ให้อัตโนมัติ
    (idempotent: step ของเราเรียก `addPromotionRules` ของ Promotion module ทีละ promotion ที่ยังไม่มี rule, compensation เรียก
    `removePromotionRules` กับ rule ที่เพิ่งเพิ่ม — Medusa 2.22.1 ไม่มี `addPromotionRulesWorkflow`; core-flows มี

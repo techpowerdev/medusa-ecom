@@ -971,6 +971,14 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
         - e-voucher ไม่มี shipping profile (`workflows/evoucher/evoucher-pool.ts:50–51`) จึงไม่โดน
         - k6 `tools/load/flash-sale.js:67` ใส่ method อยู่แล้ว
         - integration/e2e ที่ complete โดยไม่ใส่ method จะล้ม ให้แก้ test โดยใส่ method ห้ามปิดการตรวจ
+    (m) **(พบใน CI #688 — owner 2026-12-01 ตัดสินข้อ ก, ภาคผนวก ADR-009)** prefilter ของ Promotion module 2.23.1
+        (`build-promotion-rule-query-filter-from-context.js:102–121`) ไม่ตัด rule `ne` ที่ attribute ไม่อยู่ใน context → flash (rule เดิม
+        `exclusivity.code_applied ne "true"`) ซ้อนกับ code ใน draft order (`joinGroupWorkflow`, draft order ของ admin) และ order edit/exchange
+        - rule เป็น `eq "false"` (`exclusiveAutomaticRule`), `isExclusiveAutomatic` รู้จักทั้งสองรูประหว่าง migrate
+        - handler `computeAdjustmentsForPreviewWorkflow.hooks.setPromotionContext`: `"false"` เฉพาะเมื่อ `order.promotions` มี exclusive automatic
+          (owner 2026-12-01 ข้อ a) — order edit เท่า baseline ที่วัดบน 2.22.7 ทุกเคส ยกเว้น flash A + สินค้าของ flash B (ได้ flash B — ภาคผนวก ADR-009 ข้อ 3)
+        - migration script `src/migration-scripts/exclusivity-rule-eq-false.ts` แปลง rule เดิมตอน `db:migrate` (รันซ้ำได้) + runbook `production.md`
+        - test: `group-buy-join.spec.ts` AC-14 (ไม่แก้ค่าที่คาด), `ops-47-exclusivity-orders.spec.ts` (ใหม่ — ล้มบน rule เดิม)
 28. (ทุกขั้น — ADR-039 ข้อ 6) **workaround ที่ต้องตรวจตอน bump** (ข้อเท็จจริงจาก source ของ tag `v2.23.1`; ขั้น A ตรวจกับ 2.22.7 ที่ติดตั้ง)
     | workaround | ที่ | สถานะใน upstream | ผล |
     |---|---|---|---|
@@ -1006,6 +1014,9 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
 26. (FS-31) `computeActions` ของ Promotion module ยังข้าม item ที่ `subtotal ≤ 0` (`@medusajs/promotion` `utils/compute-actions/line-items.js` — `getValidItemsForPromotion` และลูปคำนวณ) — line ที่สิทธิ์ flash = 0 ส่งฐาน 0
 27. (FS-31) ฐานของ allocation `each` ยังเป็น `subtotal ÷ quantity` (และ `original_total ÷ quantity` เมื่อ tax-inclusive) × `max_quantity` (`@medusajs/utils` `totals/promotion/index.js` — `calculateAdjustmentAmountFromPromotion`)
     ตรวจทั้งสามข้อด้วย source ใน `node_modules` + integration `integration-tests/http/fs-31-flash-split-pricing.spec.ts` ผ่าน (adjustment ของ line qty n ที่ได้สิทธิ์ k = adjustment ของ cart อ้างอิง qty k)
+28. (OPS-47 — ภาคผนวก ADR-009) prefilter ของ Promotion module (`@medusajs/promotion` `utils/compute-actions/build-promotion-rule-query-filter-from-context.js`)
+    ยังตัด promotion ที่มี rule operator `eq` อ้าง attribute ที่ไม่อยู่ใน context — rule exclusivity `eq "false"` พึ่งข้อนี้
+    (`ops-47-exclusivity-orders.spec.ts` ผ่าน) และ workflow ที่คำนวณ promotion ของ order (draft order, `computeAdjustmentsForPreviewWorkflow`) ยังมี hook/ชื่อเดิม
 
 ### Acceptance criteria (รอบ 53)
 - AC-60 (OPS-44, กฎข้อ 25a/c) ☑ (red 5/8 บน develop → green 8/8 + `deps.unit.spec.ts` ผ่าน — `docs/evidence/medusa-upgrade/OPS-44-tests.txt`) static unit ไฟล์ใหม่ `apps/backend/src/__tests__/medusa-pins.unit.spec.ts` — **ล้มบน develop** (ตอนนี้เป็น 2.22.1)
@@ -1038,11 +1049,11 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
 
   **ล้มบน develop ที่มี OPS-44** เพราะโค้ดเดิม soft-delete ทำให้มี 2 แถว ส่วน unit `ops-alert.unit.spec.ts:56` และ `ops-alert-senders.unit.spec.ts:5` แก้ตาม และ `ops-alert.ts` ไม่เรียก `softDeleteNotifications`
 - AC-66 (OPS-46, กฎข้อ 29) unit `src/__tests__/ops-runbook.unit.spec.ts` describe ใหม่ "OPS-46" — **ล้มบน develop**: หัวข้อ "อัปเกรด/ย้อนกลับ Medusa" มีคำว่า `snapshot`, `BullMQ`, "ทุก instance พร้อมกัน", "ห้าม downgrade", ขั้นล้าง Redis, "login ใหม่" และ `rediss://` (กฎข้อ 27c) — **☑** OPS-46 #684: หัวข้อ "อัปเกรด/ย้อนกลับ Medusa" + บรรทัด `rediss://` ในหัวข้อ "Redis modules" ของ `docs/ops/production.md`
-- AC-67 (OPS-47, กฎข้อ 25b) `medusa-pins.unit.spec.ts` ได้ `TARGET = "2.23.1"` (ล้มก่อน bump) เพิ่ม assertion ว่า `react`/`react-dom` ของ backend เป็น exact และตรงกับ peer ขั้นต่ำของ `@medusajs/ui` ที่ติดตั้ง ส่วน `deps.unit.spec.ts` ผ่าน
-- AC-68 (OPS-47, กฎข้อ 27a) `express5-matchers.unit.spec.ts` ผ่าน และ mutation (เพิ่ม matcher `"/store/x/:id?"` ชั่วคราวใน test fixture) ทำให้ล้ม ส่วน `medusa start` บูตได้ (job `docker-worker-mode`)
-- AC-69 (OPS-47, กฎข้อ 27j) `pay-28-cart-edit-paid-guard.spec.ts`: `POST /store/carts/:id/taxes` บน cart ที่ PI ชำระแล้ว → 409 `PAYMENT_ALREADY_COMPLETED` และ session/PI เดิมยังอยู่ ถ้าไม่มี guard ใหม่ test นี้ต้อง**ล้มบน 2.23.1** (session ถูก refresh)
-- AC-70 (OPS-47, กฎข้อ 27f–h) `pnpm --filter backend typecheck` ผ่าน, unit ผ่าน (`i18n-setup.ts` ใช้ `initAsync`) และ static Tailwind 4 ผ่าน ส่วน mutation (ใส่ `outline-none` ใน fixture) ต้องล้ม `pnpm --filter backend build` ด้วย `NODE_ENV=production` ผ่าน
-- AC-71 (OPS-47, กฎข้อ 27k–l) integration ซื้อกลุ่มที่ convert หลัง campaign `GB-<token>` หมดเวลา → order สถานะปกติ และ membership เป็น `paid` (หรือหยุดและรายงานตามกฎข้อ 27k)
+- AC-67 (OPS-47, กฎข้อ 25b) ☑ (red 7/10 บน 2.22.7 → green 10/10 + `deps.unit.spec.ts` 10/10; `@medusajs/ui` ที่ dashboard 2.23.1 ระบุคือ 4.3.1 ไม่ใช่ 4.3.0; `@types/react`/`@types/react-dom` ของ backend = 19.0.5 ไม่ใช่ 19.3.0 เพราะ override ใน `pnpm-workspace.yaml` ทั้ง workspace (assertion manifest = ที่ติดตั้ง — review #688) — `docs/evidence/medusa-upgrade/OPS-47-tests.txt`) `medusa-pins.unit.spec.ts` ได้ `TARGET = "2.23.1"` (ล้มก่อน bump) เพิ่ม assertion ว่า `react`/`react-dom` ของ backend เป็น exact และตรงกับ peer ขั้นต่ำของ `@medusajs/ui` ที่ติดตั้ง ส่วน `deps.unit.spec.ts` ผ่าน
+- AC-68 (OPS-47, กฎข้อ 27a) ☑ (9/9; mutation `"/store/x/:id?"` → ล้ม; `medusa start` 2.23.1 บูตในเครื่อง + `smoke-worker-mode.sh` — `docs/evidence/medusa-upgrade/OPS-47-tests.txt`) `express5-matchers.unit.spec.ts` ผ่าน และ mutation (เพิ่ม matcher `"/store/x/:id?"` ชั่วคราวใน test fixture) ทำให้ล้ม ส่วน `medusa start` บูตได้ (job `docker-worker-mode`)
+- AC-69 (OPS-47, กฎข้อ 27j) ☑ (red บน 2.23.1 ไม่มี guard: `/taxes` ตอบ 200 → green 20/20 — `docs/evidence/medusa-upgrade/OPS-47-tests.txt`) `pay-28-cart-edit-paid-guard.spec.ts`: `POST /store/carts/:id/taxes` บน cart ที่ PI ชำระแล้ว → 409 `PAYMENT_ALREADY_COMPLETED` และ session/PI เดิมยังอยู่ ถ้าไม่มี guard ใหม่ test นี้ต้อง**ล้มบน 2.23.1** (session ถูก refresh)
+- AC-70 (OPS-47, กฎข้อ 27f–h) ☑ (typecheck + unit 145 suites ผ่าน, mutation `outline-none` → ล้ม, build production ผ่าน; i18next 27 ทำให้ข้อความของ `optionalInt`/`optionalFloat` เป็น `""` → `withFieldMessage` คงข้อความต่อช่อง — `docs/evidence/medusa-upgrade/OPS-47-tests.txt`) `pnpm --filter backend typecheck` ผ่าน, unit ผ่าน (`i18n-setup.ts` ใช้ `initAsync`) และ static Tailwind 4 ผ่าน ส่วน mutation (ใส่ `outline-none` ใน fixture) ต้องล้ม `pnpm --filter backend build` ด้วย `NODE_ENV=production` ผ่าน
+- AC-71 (OPS-47, กฎข้อ 27k–l) ☑ (`group-buy-payment.spec.ts` "AC-71" ผ่าน — `convertDraftOrderWorkflow` ไม่เรียก `registerUsage`; contract `validateShippingStep` ใน `shipping-profile.unit.spec.ts` — `docs/evidence/medusa-upgrade/OPS-47-tests.txt`) integration ซื้อกลุ่มที่ convert หลัง campaign `GB-<token>` หมดเวลา → order สถานะปกติ และ membership เป็น `paid` (หรือหยุดและรายงานตามกฎข้อ 27k)
   unit ของ `shipping-profile.ts` ครอบเงื่อนไขของ `validateShippingStep` 2.23.1 (มี path:line ของ source ใน PR)
 - AC-72 (OPS-47) เหมือน AC-61 และเพิ่มผล `tools/ops/smoke-redis-outage.sh` + `tools/ops/smoke-worker-mode.sh` ที่ผ่านบน 2.23.1 (log ใน PR) ส่วน `docs/ops/production.md:63` แก้แล้ว (กฎข้อ 27d)
 - AC-73 (OPS-47) qa ตาม AC-63 (a)–(i) ทั้งหมดบน 2.23.1 → `docs/evidence/medusa-upgrade/OPS-47/REPORT.md` เพิ่มเติม: login admin/ลูกค้าบน compose prod (session store ใหม่) และ screenshot หน้า admin custom ≥ 2 หน้าเทียบก่อน/หลัง (Tailwind 4) ไม่มีส่วนที่หาย/ซ้อน

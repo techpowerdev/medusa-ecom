@@ -20,27 +20,38 @@ export type PromotionLike = {
   rules?: PromotionRuleLike[] | null
 }
 
-/** rule ที่ทำให้ automatic promotion เป็น "exclusive" — Medusa จะข้ามมันเมื่อ cart มี code */
+/**
+ * rule ที่ทำให้ automatic promotion เป็น "exclusive" — ใช้ได้เฉพาะเมื่อ context บอกว่าไม่มี code (`"false"`)
+ * ภาคผนวก ADR-009 (owner 2026-12-01, OPS-47): เดิม `ne "true"` แต่ Medusa 2.23 ไม่ตัด rule `ne` ที่ attribute ไม่อยู่ใน
+ * context แล้ว (`@medusajs/promotion` `build-promotion-rule-query-filter-from-context.js`) → `eq "false"` ให้ flow ที่ไม่มี
+ * context (draft order ฯลฯ) ตัด flash ทิ้งเหมือน 2.22.7; rule เดิมแปลงด้วย `src/migration-scripts/exclusivity-rule-eq-false.ts`
+ */
 export function exclusiveAutomaticRule() {
   return {
     attribute: EXCLUSIVITY_CODE_APPLIED_ATTRIBUTE,
-    operator: "ne" as const,
-    values: ["true"],
+    operator: "eq" as const,
+    values: ["false"],
   }
 }
 
 const ruleValue = (v: RuleValueLike) => (typeof v === "string" ? v : v?.value)
 
+/** rule exclusivity แบบใหม่ (`eq "false"`) หรือแบบเดิม (`ne "true"` — ก่อน migration) */
+export function isExclusivityRule(rule: PromotionRuleLike, form: "current" | "legacy" | "any" = "any"): boolean {
+  if (rule?.attribute !== EXCLUSIVITY_CODE_APPLIED_ATTRIBUTE) {
+    return false
+  }
+  const has = (value: string) => (rule.values ?? []).some((v) => ruleValue(v) === value)
+  const current = rule.operator === "eq" && has("false")
+  const legacy = rule.operator === "ne" && has("true")
+  return form === "current" ? current : form === "legacy" ? legacy : current || legacy
+}
+
 export function isExclusiveAutomatic(promotion: PromotionLike): boolean {
   if (promotion.is_automatic !== true) {
     return false
   }
-  return (promotion.rules ?? []).some(
-    (rule) =>
-      rule?.attribute === EXCLUSIVITY_CODE_APPLIED_ATTRIBUTE &&
-      rule.operator === "ne" &&
-      (rule.values ?? []).some((v) => ruleValue(v) === "true")
-  )
+  return (promotion.rules ?? []).some((rule) => isExclusivityRule(rule))
 }
 
 export function isGroupBuyCode(code: string): boolean {

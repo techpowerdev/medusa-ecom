@@ -19,8 +19,8 @@
     "test:e2e:unit": "playwright test --project=unit"
   },
   "dependencies": {
-    "@medusajs/instantsearch-adapter": "2.22.7",
-    "@medusajs/js-sdk": "2.22.7",
+    "@medusajs/instantsearch-adapter": "2.23.1",
+    "@medusajs/js-sdk": "2.23.1",
     "@stripe/react-stripe-js": "^5.3.0",
     "@stripe/stripe-js": "^8.2.0",
     "class-variance-authority": "0.7.1",
@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.17.5",
-    "@medusajs/types": "2.22.7",
+    "@medusajs/types": "2.23.1",
     "@playwright/test": "1.64.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/lodash": "^4.14.195",
