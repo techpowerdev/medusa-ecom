@@ -1,0 +1,104 @@
+FS-33 — PDP/การ์ด: ไม่ปิดปุ่มเพราะสิทธิ์/cap flash, ข้อความใหม่, flash-qty-split (spec 03 กฎข้อ 38, AC-40)
+รันในเครื่อง 2026-11-30 (Node 22.23.3, Postgres container medusa-ecom-postgres-1 DB medusa_fs35, Redis db 14,
+backend :9653 NODE_ENV=production build (develop fdb12383), storefront :8653 prod build ของ branch นี้ (stack บน FS-34 → FS-35),
+Stripe test mode + stripe listen ชุด events เดียวกับ CI)
+
+== RED (ก่อนเขียนโค้ด — base FS-34) ==
+storefront vitest  src/fs-33-pdp-regular-price.test.ts
+  Test Files  1 failed (1)  — โหลดไฟล์ไม่ได้: ไม่มี export pdpFlashRights/flashQtySplit/FLASH_*_TEXT และไม่มี component qty-split
+RED e2e บน develop fdb12383 (storefront prod build ของ develop, backend เดียวกัน; spec ใหม่ทั้งสามของ stack)
+  ✘   1 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 1280px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม (7.3s)
+  ✘   2 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:141:7 › (a) 1280px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว" (6.5s)
+  ✘   3 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:163:7 › (b) 1280px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection มี flash-card-sold-out (6.8s)
+  ✘   4 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:205:7 › (c)(d) 1280px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit (2.5m)
+  ✘   5 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 375px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม (6.9s)
+  ✘   6 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:141:7 › (a) 375px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว" (6.6s)
+  ✘   7 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:163:7 › (b) 375px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection มี flash-card-sold-out (6.9s)
+  ✘   8 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:205:7 › (c)(d) 375px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit (2.5m)
+  ✘   9 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 1280px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์ (7.6s)
+  ✘  10 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 375px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์ (7.6s)
+  ✘  11 [chromium] › e2e/fs-34-split-rows.spec.ts:152:5 › (e)(d) dropdown ตะกร้า: แถวแยก Σ = cart-subtotal ของ dropdown; route allocation ตอบ 500 → แถวแบบเดิมไม่ค้าง (7.6s)
+  ✓  12 [chromium] › e2e/fs-34-split-rows.spec.ts:190:5 › (e) dropdown ตะกร้าของ cart ที่ไม่มี flash → ไม่มี request ไป route allocation (2.6s)
+  ✘  13 [chromium] › e2e/fs-35-flash-allocation-changed.spec.ts:82:5 › (a) manual: สิทธิ์ลดหลังโหลดขั้น review → กดยืนยัน → ข้อความ FLASH_LIMIT_EXCEEDED ใหม่, cart-total = ยอดที่ลดเฉพาะหน่วยที่เหลือ, 
+  ✘  14 [chromium] › e2e/fs-35-flash-allocation-changed.spec.ts:143:5 › (b) allocation stale → /th/cart ภายใน 10 วินาทีเห็น cart-flash-allocation-changed-notice; reload ไม่คำนวณซ้ำ (12.6s)
+  13 failed / 1 passed — ข้อที่ผ่านบน develop = "(e) cart ไม่มี flash → ไม่มี request ไป route allocation" (ข้อห้ามที่ develop ไม่ทำอยู่แล้ว)
+  fs-33: ข้อความเดิม (ปุ่ม disabled/"สินค้าหมด"/"แฟลชเซลหมดแล้ว", ไม่มี flash-qty-split); fs-34: ไม่มี product-unit-price-flash;
+  fs-35: ข้อความ FLASH_LIMIT_EXCEEDED เดิม + ไม่มี cart-flash-allocation-changed-notice
+
+== GREEN ==
+storefront vitest (ไฟล์ที่เกี่ยวข้อง)
+ Test Files  6 passed (6)
+      Tests  58 passed (58)
+storefront vitest (ทั้งชุด)
+ Test Files  152 passed (152)
+      Tests  2230 passed (2230)
+playwright --project=unit (sfui-baseline, sfui-21-consistency, fs-25 hygiene, evidence-budget)
+  295 passed (3.0s)
+pnpm --filter storefront lint → 0 errors (27 warning เดิมของ develop); typecheck → ผ่าน
+
+e2e (prod build ของ stack บนสุด = branch นี้, workers=1)
+-- รอบ focused (หลังแก้ helper เลื่อนจอของแถบล่างมือถือ: fs-33 รันซ้ำ 8/8 ผ่าน)
+  ✓   1 [chromium] › e2e/flash-sale-fs13.spec.ts:122:5 › AC-19: การ์ดสินค้าบน PLP (desktop) แสดงราคา flash + ราคาขีดฆ่า (550ms)
+  ✓   2 [chromium] › e2e/flash-sale-fs13.spec.ts:134:5 › AC-19: PDP ที่ 375×812 แถบล่างแสดงราคา flash (1.7s)
+  ✓   3 [chromium] › e2e/flash-sale-fs13.spec.ts:151:5 › AC-40 (b) แทน AC-19: แคมเปญ sold out → add-product-button กดได้ (ราคาปกติ) และเห็น flash-sold-out (3.4s)
+  ✓   4 [chromium] › e2e/flash-sale-fs14.spec.ts:165:5 › AC-20: /store (search hit) การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (788ms)
+  ✓   5 [chromium] › e2e/flash-sale-fs14.spec.ts:188:5 › AC-20: /search?q=<ชื่อ X> การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (437ms)
+  ✓   6 [chromium] › e2e/flash-sale-fs14.spec.ts:203:5 › AC-20: 375×812 ราคา flash อยู่ในกรอบการ์ดบน /store, /search และ PLP (1.2s)
+  ✓   7 [chromium] › e2e/flash-sale-fs14.spec.ts:251:5 › AC-20: rail หน้าแรก การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (41.0s)
+  ✓   8 [chromium] › e2e/flash-sale-fs14.spec.ts:285:5 › AC-25: /store ค้นใหม่ → ข้อมูล flash ยิงด้วย variant ของผลค้นล่าสุดเท่านั้น 1 ครั้ง (4.4s)
+  ✓   9 [chromium] › e2e/flash-sale-fs15.spec.ts:125:5 › AC-40 (c) แทน AC-21 (PDP): เลือกจำนวน 3 ขณะ remaining_units=2 → flash-qty-split ปุ่มกดได้; เลือก 2 → ไม่มี split (1.3s)
+  ✓  10 [chromium] › e2e/flash-sale-fs15.spec.ts:152:5 › AC-21: show_remaining=false (remaining_units=null) เลือก 3 → ไม่เตือน (753ms)
+  ✓  11 [chromium] › e2e/flash-sale-fs15.spec.ts:169:5 › AC-41 แทน AC-21 (cart): line flash qty 3 ขณะ remaining_units=2 → ไม่มี cart-flash-exceeds-remaining แถวแยก flash × 2 / ปกติ × 1 (2.3s)
+  ✓  12 [chromium] › e2e/flash-sale-fs15.spec.ts:201:5 › AC-22: complete ล้ม 409 FLASH_SOLD_OUT ระหว่าง checkout → ข้อความไทยของ code ในขั้น review (4.5s)
+  ✓  13 [chromium] › e2e/flash-sale-fs16.spec.ts:144:5 › AC-23: แคมเปญไม่ sold out → product-price ขีดฆ่า (text-decoration-line: line-through) (690ms)
+  ✓  14 [chromium] › e2e/flash-sale-fs16.spec.ts:159:5 › AC-23: route ของ flash ตอบ 500 → ปุ่มกลับมากดได้ภายใน 5 วินาที (2.1s)
+  ✓  15 [chromium] › e2e/flash-sale-fs16.spec.ts:182:5 › AC-23 + AC-40 (b): แคมเปญ sold out + route ของ flash หน่วง 3 วินาที → ปุ่มรอ แล้วกดได้ (ราคาปกติ) พร้อม flash-sold-out (5.3s)
+  ✓  16 [chromium] › e2e/flash-sale-fs19.spec.ts:129:5 › AC-26: route ของ flash หน่วง 3 วินาที → mobile-cart-button รอ (aria-busy + disabled) แล้วกดได้หลังตอบ (3.9s)
+  ✓  17 [chromium] › e2e/flash-sale-fs19.spec.ts:171:5 › AC-26: route ของ flash ตอบ 500 → mobile-cart-button กดได้ภายใน 5 วินาที (1.6s)
+  ✓  18 [chromium] › e2e/flash-sale-fs19.spec.ts:194:5 › AC-26: เลื่อนให้ปุ่มหลักอยู่กลางจอแบบไม่ smooth → แถบล่างซ่อนภายใน 100ms และไม่มี frame ที่จางทับปุ่มหลัก (1.7s)
+  ✓  19 [chromium] › e2e/flash-sale-storefront.spec.ts:184:5 › AC-4, AC-13: PDP แสดง banner, countdown, ราคา flash + ราคาขีดฆ่า, เหลือ N ชิ้น และหายเมื่อเลย ends_at (T−1min / T+1min) (551ms)
+  ✓  20 [chromium] › e2e/flash-sale-storefront.spec.ts:213:5 › AC-1, AC-8 (g): cart ได้ส่วนลด flash; ใส่ code แล้วแสดงข้อความว่าใช้ร่วมกันไม่ได้ (1.1s)
+  ✓  21 [chromium] › e2e/flash-sale-storefront.spec.ts:248:5 › AC-13 (e): units_sold ถึง total_cap → PDP แสดง 'สินค้าหมด' (1.5s)
+  ✓  22 [chromium] › e2e/flash-sale-storefront.spec.ts:291:5 › AC-1: หลัง ends_at cart ใหม่แสดงราคาเต็ม (916ms)
+  ✓  23 [chromium] › e2e/fs-21-customer-limit.spec.ts:125:5 › AC-28 (a) + AC-40 (c): limit 1 ยังไม่เคยซื้อ → เห็น flash-customer-limit, ตัวเลือกจำนวนครบ, เลือก 2 → flash-qty-split และปุ่มกดได้ (1.1s)
+  ✓  24 [chromium] › e2e/fs-21-customer-limit.spec.ts:155:5 › AC-40 (a) แทน AC-28 (b): ซื้อครบสิทธิ์แล้ว → add-product-button กดได้ + flash-customer-limit-reached ราคาปกติ (1.6s)
+  ✓  25 [chromium] › e2e/fs-21-customer-limit.spec.ts:181:5 › AC-41 (c) แทน AC-28 (c): cart มี line flash qty 2 ขณะ limit 1 → แถวแยก flash × 1 / ปกติ × 1 ไม่มีคำเตือน และ review สั่งซื้อได้ (2.4s)
+  ✓  26 [chromium] › e2e/fs-23-pdp-cart-aware-limit.spec.ts:115:5 › AC-30 (b): ไม่ login → PDP เห็น flash-customer-limit มีเลข 2 และอักษรไทย (377ms)
+  ✓  27 [chromium] › e2e/fs-23-pdp-cart-aware-limit.spec.ts:129:5 › AC-30 (c) + AC-40 (a): login limit 2 มีของในตะกร้า 1 ชิ้น → สิทธิ์ที่เหลือหักตะกร้า; ตะกร้ามี 2 → ปุ่มกดได้ + flash-customer-limit-r
+  ✓  36 [chromium] › e2e/sfui-21e-action-errors.spec.ts:43:5 › AC-71 (2): PDP เลือกจำนวนเกิน stock แล้วกดเพิ่ม (แนว core-24 qa D-1) → add-to-cart-error เป็น Alert (2.6s)
+  ✓  37 [chromium] › e2e/sfui-21e-action-errors.spec.ts:123:5 › AC-71 (2): POST สร้างทีมตอบ 400 (แนว group-buy-home-campaigns AC-48) → group-create-team-error เป็น Alert (3.8s)
+  ✓  38 [chromium] › e2e/sfui-21e-action-errors.spec.ts:155:5 › AC-71 (2): /cart?error=refunded → cart-error-notice เป็น Alert variant default สีเท่าข้อความปกติของหน้า (1.3s)
+  ✓  39 [chromium] › e2e/sfui-21e-action-errors.spec.ts:176:5 › AC-71 (2) 390: PDP flash เลือกเกิน remaining (แนว flash-sale-fs15) → flash-qty-split เป็น FieldError (FS-33); PDP และแถวตะกร้าไม่ล้นแนวน
+  spec อื่นในรอบ focused 31 test ผ่านทั้งหมด; fs-33 รอบแรกล้ม 1 ข้อ ((c)(d) 375 — แถบล่างมือถือไม่ขึ้นหลังปิด Select) → แก้ helper ใน test แล้วรันซ้ำ fs-33 8/8 ผ่าน
+-- รอบกว้าง: ทุก spec ที่อ้างหน้า/testid ที่ stack แตะ (PDP, การ์ด, /cart, checkout, dropdown, order)       73 ไฟล์
+e2e/affiliate-last-click.spec.ts e2e/core-14b-add-variant.spec.ts e2e/core-19a-nav-cart-search.spec.ts e2e/core-19b-continue-to-review.spec.ts e2e/core-19c-delete-button-error.spec.ts e2e/core-20-retu
+rn-request.spec.ts e2e/core-20c-return-window.spec.ts e2e/core-22-account-fixes.spec.ts e2e/core-23-profile-order.spec.ts e2e/core-24-pdp-quantity.spec.ts e2e/core-25-pdp-option-reset.spec.ts e2e/core
+-26-cart-dropdown-total.spec.ts e2e/core-27-add-to-cart-guard.spec.ts e2e/core-29-restore-cart.spec.ts e2e/core-32-shipping-profile-filter.spec.ts e2e/core-41-checkout-first-step.spec.ts e2e/core-42-c
+art-voucher-layout.spec.ts e2e/core-44-cart-summary-qty.spec.ts e2e/core-47-cart-375-long-title.spec.ts e2e/core-52-checkout-guards.spec.ts e2e/core-65-order-item-unit-price.spec.ts e2e/core-66-checko
+ut-preview-unit-price.spec.ts e2e/core-67-sale-price-strikethrough.spec.ts e2e/core-69-review-without-payment.spec.ts e2e/core-76-place-order-outcome.spec.ts e2e/core-89-payment-summary-mobile.spec.ts
+ e2e/core-91-cart-dropdown-known.spec.ts e2e/core-95-payment-received-notice.spec.ts e2e/core-store.spec.ts e2e/ev-7c-digital-only-checkout.spec.ts e2e/ev-7d-digital-only-totals.spec.ts e2e/flash-sale
+-fs13.spec.ts e2e/flash-sale-fs14.spec.ts e2e/flash-sale-fs15.spec.ts e2e/flash-sale-fs16.spec.ts e2e/flash-sale-fs19.spec.ts e2e/flash-sale-storefront.spec.ts e2e/fs-21-customer-limit.spec.ts e2e/fs-
+22-refunded-notice.spec.ts e2e/fs-23-pdp-cart-aware-limit.spec.ts e2e/fs-24-card-race-refund.spec.ts e2e/fs-28-flash-ended.spec.ts e2e/fs-33-pdp-regular-price.spec.ts e2e/fs-34-split-rows.spec.ts e2e/
+fs-35-flash-allocation-changed.spec.ts e2e/pay-11-promptpay-refund-reason.spec.ts e2e/pay-14-stale-session.spec.ts e2e/pay-17-stripe-error-thai.spec.ts e2e/pay-19-promptpay-refunded-reload.spec.ts e2e
+/pay-26-shared-stripe-customer.spec.ts e2e/pay-27-promptpay-amount-changed.spec.ts e2e/pay-28-cart-edit-paid-guard.spec.ts e2e/pay-9-refunded-cart-repay.spec.ts e2e/payments.spec.ts e2e/sfui-16-select
+.spec.ts e2e/sfui-19-button-size.spec.ts e2e/sfui-2-brand.spec.ts e2e/sfui-21-forms.spec.ts e2e/sfui-21d-alert.spec.ts e2e/sfui-21e-action-errors.spec.ts e2e/sfui-23-followups.spec.ts e2e/sfui-24c-lin
+e-rows.spec.ts e2e/sfui-24d-discount-heading-group-pay.spec.ts e2e/sfui-3b-sheet.spec.ts e2e/sfui-3c-select.spec.ts e2e/sfui-5d-account-order.spec.ts e2e/sfui-8-floating-label.spec.ts e2e/sfui-9a-font
+.spec.ts e2e/sfui-9b-font.spec.ts e2e/sfui-9d-font.spec.ts e2e/store-content.spec.ts e2e/thai-ui-checkout.spec.ts e2e/thai-ui-pages.spec.ts 
+  1 skipped
+  231 passed (21.1m)
+  skip 1 = pay-19-promptpay-refunded-reload (ไม่มี E2E_PROMPTPAY_REFUND_EMAIL ในเครื่อง) → รอ CI
+
+== แก้ตาม review #676 (blocker: ข้อความ "อยู่ในตะกร้าแล้ว" หลังใช้สิทธิ์ครบจาก order แล้วเพิ่มชิ้นราคาปกติ; nit: remaining_units 0 แต่ sold_out=false) ==
+รันในเครื่อง 2026-11-30 DB medusa_fs35b, Redis db 14, backend :9653 / storefront :8653 prod build
+RED (ก่อนแก้)
+  vitest src/fs-33-pdp-regular-price.test.ts: 4 failed | 13 passed (17)
+    × สิทธิ์ก่อนหักตะกร้า = 0 และตะกร้ามีของราคาปกติ → เหตุ used ไม่ใช่ in_cart
+    × pdpCustomerLimit คืนสิทธิ์ก่อนหักตะกร้า (before_cart)
+    × (a) ใช้สิทธิ์ครบจาก order แล้วตะกร้ามีชิ้นราคาปกติ → ข้อความยังเป็น used
+    × nit: remaining_units = 0 แต่ sold_out=false → flash-sold-out ข้อความของกฎข้อ 38b
+  e2e fs-33 (a) 1280 + 375 บน build ของ FS-33 ก่อนแก้: 2 failed
+    Expected: "คุณใช้สิทธิ์ราคาแฟลชเซลครบแล้ว สั่งซื้อได้ในราคาปกติ"
+    Received: "สิทธิ์ราคาแฟลชเซลของคุณอยู่ในตะกร้าแล้ว ชิ้นที่เพิ่มคิดราคาปกติ"
+GREEN
+  vitest fs-33: 17 passed; ทั้งชุด 2234 passed; playwright --project=unit 295 passed; lint 0 error; typecheck ผ่าน
+  e2e: ทุก spec ที่อ้าง PDP/การ์ด flash (28 ไฟล์ รวม fs-33) →  94 passed (9.4m)

@@ -99,55 +99,46 @@ export function cardFlashPrices(
   return prices
 }
 
+// FS-33 (spec 03 กฎข้อ 38b, d, f): ข้อความเมื่อ PDP/การ์ดไม่มีสิทธิ์ราคาแฟลชเซลเหลือ — ยังซื้อได้ในราคาปกติ
+export const FLASH_SOLD_OUT_TEXT = "สิทธิ์ราคาพิเศษหมดแล้ว สั่งซื้อได้ในราคาปกติ"
+export const FLASH_LIMIT_USED_TEXT = "คุณใช้สิทธิ์ราคาแฟลชเซลครบแล้ว สั่งซื้อได้ในราคาปกติ"
+export const FLASH_LIMIT_IN_CART_TEXT = "สิทธิ์ราคาแฟลชเซลของคุณอยู่ในตะกร้าแล้ว ชิ้นที่เพิ่มคิดราคาปกติ"
+export const FLASH_CARD_SOLD_OUT_TEXT = "สิทธิ์ราคาพิเศษหมดแล้ว"
+
+/** สิทธิ์ต่อคนของ PDP (รูปเดียวกับ `PdpCustomerLimit` ของ flash-allowance — ไม่ import กลับเพื่อไม่ให้วนกัน) */
+type CustomerLimitLike = { remaining: number | null; max: number | null; in_cart: number; before_cart: number | null }
+
 /**
- * FS-15 (กฎข้อ 20a): จำนวนที่เลือกบน PDP เกินโควตาที่เหลือของแคมเปญ → คืน `remaining_units` (ไว้แสดงในข้อความ), ไม่เกิน → null
- * units นับเต็มจำนวน (กฎข้อ 9) จึงเกินแล้ว complete ล้มแน่นอน; `remaining_units = null` (ไม่รู้ยอด) และแคมเปญ sold out
- * (FS-13 แสดง `flash-sold-out` และ disable ปุ่มอยู่แล้ว) → null
+ * FS-33 (spec 03 กฎข้อ 38): S = สิทธิ์ราคา flash ที่เหลือที่ PDP รู้ — `sold_out` → 0; login → `max` ของกฎข้อ 28c
+ * (สิทธิ์ที่เหลือหักของในตะกร้าแล้ว min กับ `remaining_units`); ไม่ login/ไม่จำกัดต่อคน → `remaining_units` หรือ null (ไม่จำกัด)
+ * `reason` ของ S = 0: `sold_out` / `in_cart` (ครบเพราะของในตะกร้า) / `used` (ใช้ครบจาก order) — ไม่มี offer → null
  */
-export function flashQtyExceeded(
+export function pdpFlashRights(
   offer: FlashOffer | null,
-  quantity: number
-): number | null {
-  const remaining = offer?.sale.remaining_units
-  if (remaining == null || offer!.sale.sold_out) {
-    return null
-  }
-  return quantity > remaining ? remaining : null
+  customerLimit: CustomerLimitLike | null
+): { units: number | null; reason: "sold_out" | "used" | "in_cart" | null } | null {
+  if (!offer) return null
+  if (offer.sale.sold_out) return { units: 0, reason: "sold_out" }
+  const units = customerLimit?.max ?? offer.sale.remaining_units
+  if (units !== 0) return { units, reason: null }
+  // review #676: used ตัดสินจากสิทธิ์ก่อนหักตะกร้า — ใช้ครบจาก order แล้วเพิ่มชิ้นราคาปกติลงตะกร้าก็ยังเป็น used
+  if (customerLimit?.remaining === 0) return { units, reason: customerLimit.before_cart === 0 ? "used" : "in_cart" }
+  return { units, reason: "sold_out" }
 }
+
+/** FS-33 (กฎข้อ 38c): 0 < S < n → จำนวนที่ได้ราคา flash และที่คิดราคาปกติ; นอกนั้น → null (ไม่แสดง `flash-qty-split`) */
+export function flashQtySplit(units: number | null | undefined, quantity: number): { flash: number; regular: number } | null {
+  return units != null && units > 0 && units < quantity ? { flash: units, regular: quantity - units } : null
+}
+
+export const flashQtySplitText = ({ flash, regular }: { flash: number; regular: number }) =>
+  `ราคาแฟลชเซล ${flash} ชิ้น อีก ${regular} ชิ้นคิดราคาปกติ`
 
 type CartLineLike = {
   id: string
   variant_id?: string | null
   quantity: number
-  adjustments?: { promotion_id?: string | null }[] | null
-}
-
-/**
- * FS-15 (กฎข้อ 20b): line ใน cart ที่ได้ส่วนลด flash และ `quantity > remaining_units` → { line id: remaining_units }
- * "ได้ส่วนลด flash" = variant อยู่ในแคมเปญ และ line มี adjustment ของ promotion อัตโนมัติ — store API ของ cart ไม่ให้อ่าน
- * campaign ของ adjustment; ส่วนลดจาก code (`is_automatic=false`) ไม่นับ เพราะ code ชนะ flash (ADR-009)
- */
-export function cartFlashExceeded(
-  items: CartLineLike[],
-  promotions: { id: string; is_automatic?: boolean | null }[] | null | undefined,
-  data: ActiveFlashSales | null,
-  now: number
-): Record<string, number> {
-  const automatic = new Set(
-    (promotions ?? []).filter((p) => p.is_automatic).map((p) => p.id)
-  )
-  const exceeded: Record<string, number> = {}
-  for (const item of items) {
-    const remaining = flashOfferForVariant(data, item.variant_id ?? undefined, now)
-      ?.sale.remaining_units
-    const discounted = (item.adjustments ?? []).some(
-      (a) => !!a.promotion_id && automatic.has(a.promotion_id)
-    )
-    if (remaining != null && discounted && item.quantity > remaining) {
-      exceeded[item.id] = remaining
-    }
-  }
-  return exceeded
+  adjustments?: { promotion_id?: string | null; code?: string | null }[] | null
 }
 
 type CartPromotionLike = { id: string; code?: string | null; is_automatic?: boolean | null }
@@ -155,7 +146,7 @@ export type StaleFlashPromotion = { id: string; code: string }
 
 /**
  * FS-28 (spec 03 กฎข้อ 33b/c): promotion อัตโนมัติ (ไม่ใช่ `GB-`) ที่ line ได้ส่วนลด แต่ variant ไม่มี flash offer ที่ยังไม่เลย `ends_at`
- * ในข้อมูล FS-4 ชุดเดียวกับ `cartFlashExceeded` = "อาจค้าง" (แยก flash หมดออกจาก promotion อัตโนมัติอื่นไม่ได้ก่อนคำนวณใหม่)
+ * ในข้อมูล FS-4 = "อาจค้าง" (แยก flash หมดออกจาก promotion อัตโนมัติอื่นไม่ได้ก่อนคำนวณใหม่)
  * ข้อมูล FS-4 = null (request ล้ม) → null (ไม่ตัดสิน); เรียงตาม id ให้ key ของ sessionStorage คงที่
  */
 export function flashMaybeEnded(
@@ -194,6 +185,70 @@ export function flashRefreshOutcome(
 ): { remember: boolean; notice: boolean } {
   if ("error" in result) return { remember: false, notice: false }
   return { remember: true, notice: flashEndedAfterRefresh(staleCodes, result.codes) }
+}
+
+/** FS-32 (spec 03 กฎข้อ 37): แถวของ `GET /store/customers/me/flash-sales/allocations` — หน่วยราคา flash ต่อ line ต่อแคมเปญ */
+export type FlashAllocationLine = {
+  line_item_id: string
+  variant_id: string | null
+  campaign_id: string
+  quantity: number
+  flash_units: number
+}
+/** `stale` = Σ flash_units ของแคมเปญเกินสิทธิ์ที่เหลือปัจจุบัน (complete จะล้ม FLASH_*) */
+export type CartFlashAllocations = { lines: FlashAllocationLine[]; stale: boolean }
+
+/**
+ * FS-35 (กฎข้อ 40b): cart อาจมี allocation เมื่อมี line ที่ได้ส่วนลดจาก promotion อัตโนมัติที่ไม่ใช่ `GB-`
+ * (store API ไม่บอก campaign ของ adjustment — แบบ `flashMaybeEnded`); ไม่มี → ไม่ยิง request ไป route ของกฎข้อ 37
+ */
+export function mayHaveFlashAllocation(
+  items: CartLineLike[],
+  promotions: { id?: string; code?: string | null; is_automatic?: boolean | null }[] | null | undefined
+): boolean {
+  // FS-34: order ของ store API อาจไม่มี `promotions.id` (ขอ `code`/`is_automatic` — spec 01 กฎข้อ 158f) → จับคู่ด้วย id หรือ code
+  const automatic = new Set(
+    (promotions ?? []).flatMap((p) =>
+      p.is_automatic && !p.code?.startsWith("GB-") ? [p.id, p.code].filter((v): v is string => !!v) : []
+    )
+  )
+  return items.some((i) =>
+    (i.adjustments ?? []).some(
+      (a) => (!!a.promotion_id && automatic.has(a.promotion_id)) || (!!a.code && automatic.has(a.code))
+    )
+  )
+}
+
+/** FS-34 (กฎข้อ 39): line id → หน่วยราคา flash; line หลายแคมเปญ → ค่าต่ำสุด (backend บันทึก k เดียวกันทุกแคมเปญ — กฎข้อ 34c) */
+export function flashUnitsByLine(allocation: CartFlashAllocations | null | undefined): Record<string, number> {
+  const units: Record<string, number> = {}
+  for (const line of allocation?.lines ?? []) {
+    units[line.line_item_id] = Math.min(units[line.line_item_id] ?? Infinity, line.flash_units)
+  }
+  return units
+}
+
+/** FS-35 (กฎข้อ 40b): notice เมื่อ allocation หลังคำนวณใหม่ต่างจากก่อน (`cart-flash-allocation-changed-notice`) */
+export const FLASH_ALLOCATION_CHANGED_NOTICE = "สิทธิ์ราคาแฟลชเซลของคุณเปลี่ยน ราคาในตะกร้าปรับตามสิทธิ์ที่เหลือแล้ว"
+
+/** FS-35 (กฎข้อ 40d): ลายเซ็นของ allocation (ไม่ขึ้นกับลำดับแถว) — key ของ sessionStorage และใช้เทียบก่อน/หลังคำนวณใหม่ */
+export const flashAllocationSignature = (lines: FlashAllocationLine[]) =>
+  lines
+    .map((l) => `${l.line_item_id}:${l.campaign_id}:${l.quantity}:${l.flash_units}`)
+    .sort()
+    .join(",")
+
+/**
+ * FS-35 (กฎข้อ 40b/d): ผลของ `applyPromotions` เมื่อ allocation `stale` — ล้มทุกแบบ (รวม 409 `PAYMENT_ALREADY_COMPLETED`) → ไม่จำ ไม่ notice
+ * (เหตุผลเดียวกับ `flashRefreshOutcome`); สำเร็จ → จำ + notice เฉพาะเมื่อ allocation ที่อ่านหลังคำนวณต่างจากก่อน (อ่านล้ม = null → ไม่ notice)
+ */
+export function flashAllocationRefreshOutcome(
+  result: { ok: true } | { error: string },
+  before: string,
+  after: CartFlashAllocations | null
+): { remember: boolean; notice: boolean } {
+  if ("error" in result) return { remember: false, notice: false }
+  return { remember: true, notice: !!after && flashAllocationSignature(after.lines) !== before }
 }
 
 /** FS-13: รวมผลของ `GET /store/flash-sales/active` ที่แบ่งยิงตามเพดาน variant ต่อ request; ทุกชุดล้ม → null */

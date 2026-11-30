@@ -35,10 +35,9 @@ type MobileActionsProps = {
   isAdding?: boolean
   show: boolean
   optionsDisabled: boolean
-  /** FS-13 (กฎข้อ 18): ราคา flash ของ variant ที่เลือก — แสดงแทนราคาปกติเมื่อแคมเปญยังไม่ sold out */
+  /** FS-13 (กฎข้อ 18): ราคา flash ของ variant ที่เลือก — แสดงแทนราคาปกติเมื่อแคมเปญยังไม่ sold out
+   *  FS-33 (spec 03 กฎข้อ 38b): ผู้เรียกส่ง null เมื่อลูกค้าไม่มีสิทธิ์ราคา flash เหลือ (แสดงราคาปกติ) */
   flashOffer?: FlashOffer | null
-  /** FS-15 (กฎข้อ 20a): จำนวนที่เลือกเกิน remaining_units ของแคมเปญ flash — disable ปุ่มเหมือนฟอร์มหลัก */
-  qtyExceeded?: boolean
   /** qa #134 D-1: ข้อความเมื่อเพิ่มลง cart ไม่สำเร็จ (handler เดียวกับฟอร์มหลัก) */
   error?: string | null
   /** FS-19 (กฎข้อ 24a): ข้อมูล flash ยังไม่ตอบ — ปุ่มรอแบบเดียวกับ `add-product-button` (กฎข้อ 21a) */
@@ -57,7 +56,6 @@ const MobileActions: React.FC<MobileActionsProps> = ({
   show,
   optionsDisabled,
   flashOffer,
-  qtyExceeded,
   error,
   flashLoading,
 }) => {
@@ -155,7 +153,6 @@ const MobileActions: React.FC<MobileActionsProps> = ({
                   // = `!!disabled || isAdding` ของ ProductActions
                   optionsDisabled ||
                   !!isAdding ||
-                  !!qtyExceeded ||
                   !!flashLoading
                 }
                 aria-busy={flashLoading}

@@ -277,7 +277,6 @@ const ALERT_21D: [string, string[]][] = [
   ["return-error", ["returns/components/return-request-form/index.tsx"]],
   ["return-contact-store", ["returns/components/return-request-form/index.tsx"]],
   ["group-join-error", ["group-buy/components/group-page/group-join.tsx"]],
-  ["review-flash-exceeds-customer-limit", ["checkout/components/review/index.tsx"]],
   ["add-variant-error", ["account/components/add-variant-error/index.tsx"]],
 ]
 /** แบบ (b) ของ 21d: testid อยู่บน `<FieldError` */
@@ -350,10 +349,8 @@ const ALERT_21E: [string, string][] = [
 ]
 /** แบบ (b) ของ 21e: testid → ไฟล์ (บน `<FieldError`) */
 const INLINE_21E: [string, string][] = [
-  ["flash-qty-exceeds-remaining", "products/components/flash-sale/qty-exceeds-remaining.tsx"],
+  ["flash-qty-split", "products/components/flash-sale/qty-split.tsx"],
   ["flash-customer-limit-reached", "products/components/flash-sale/customer-limit.tsx"],
-  ["cart-flash-exceeds-remaining", "cart/components/flash-exceeds-remaining/index.tsx"],
-  ["cart-flash-exceeds-customer-limit", "cart/components/flash-exceeds-remaining/index.tsx"],
   ["group-leave-error", "group-buy/components/account-group-orders/leave-button.tsx"],
 ]
 /** แถว "ไม่รวม" ของตารางกฎ 74c ที่มี `text-destructive` ได้ (ข้อความแทนเนื้อหา/ป้ายสถานะ) */

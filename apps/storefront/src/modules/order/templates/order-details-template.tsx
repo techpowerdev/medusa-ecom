@@ -14,11 +14,14 @@ import React from "react"
 type OrderDetailsTemplateProps = {
   order: HttpTypes.StoreOrder
   canReturn?: boolean
+  /** FS-34 (spec 03 กฎข้อ 39): order item id → หน่วยราคา flash */
+  flashUnits?: Record<string, number>
 }
 
 const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
   order,
   canReturn = false,
+  flashUnits,
 }) => {
   return (
     <div className="flex flex-col justify-center gap-y-4">
@@ -40,7 +43,7 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({
         data-testid="order-details-container"
       >
         <OrderDetails order={order} showStatus />
-        <Items order={order} />
+        <Items order={order} flashUnits={flashUnits} />
         {canReturn && (
           // SFUI-19b (spec 09 กฎ 60): ลิงก์ navigation หน้าตาปุ่ม = Button asChild ครอบลิงก์ (focus ที่ <a> ตัวเดียว)
           <Button asChild variant="outline" className="self-start">

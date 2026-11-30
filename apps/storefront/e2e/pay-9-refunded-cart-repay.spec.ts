@@ -97,6 +97,7 @@ test("AC-22c: ใช้สิทธิ์ flash จาก cart อื่นร�
     firstSessionId = firstSession!.id
     await fillCard(page, "4242424242424242")
     await continueToReview(page)
+    // FS-34 (spec 03 กฎข้อ 39d): ด่าน/คำเตือนเกินสิทธิ์ของขั้น review ถูกลบแล้ว — ยืนยันว่าไม่มี element นี้
     await expect(page.getByTestId("review-flash-exceeds-customer-limit")).toHaveCount(0)
     await expect(page.getByTestId("submit-order-button")).toBeEnabled()
   })

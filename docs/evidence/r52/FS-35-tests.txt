@@ -1,0 +1,58 @@
+FS-35 — FLASH_* ตอน complete → ข้อความใหม่ + ให้ Medusa คำนวณ cart ใหม่ทาง manual; allocation stale → คำนวณใหม่ครั้งเดียว (spec 03 กฎข้อ 40, AC-42)
+รันในเครื่อง 2026-11-30 (Node 22.23.3, Postgres container medusa-ecom-postgres-1 DB medusa_fs35, Redis db 14,
+backend :9653 NODE_ENV=production build (develop fdb12383 — มี FS-29/30/31/32 #672), storefront :8653 prod build ของ branch นี้,
+Stripe test mode + stripe listen ชุด events เดียวกับ CI)
+
+== RED (ก่อนเขียนโค้ด — base develop fdb12383) ==
+storefront vitest  src/fs-35-flash-allocation-race.test.ts
+  Test Files  1 failed (1)
+       Tests  15 failed | 2 passed (17)
+  (ไม่มี FLASH_LIMIT_EXCEEDED_MESSAGE/FLASH_SOLD_OUT_MESSAGE/FLASH_REFUNDED_NOTICE/recalculatedConflict, ไม่มี helper allocation;
+   แขนง manual ของ FLASH_* ไม่เรียก applyPromotions; FlashEndedRefresh ไม่รู้จัก allocation stale)
+  2 ข้อที่ผ่านบน develop = "บัตร (ตัดเงินแล้ว) ไม่เรียก applyPromotions" (พฤติกรรมเดิมที่ต้องคงไว้)
+RED e2e บน develop fdb12383 (storefront prod build ของ develop, backend เดียวกัน) e2e/fs-35-flash-allocation-changed.spec.ts
+  ✘  13 [chromium] › e2e/fs-35-flash-allocation-changed.spec.ts:82:5 › (a) manual: สิทธิ์ลดหลังโหลดขั้น review → กดยืนยัน → ข้อความ FLASH_LIMIT_EXCEEDED ใหม่, cart-total = ยอดที่ลดเฉพาะหน่วยที่เหลือ, 
+  ✘  14 [chromium] › e2e/fs-35-flash-allocation-changed.spec.ts:143:5 › (b) allocation stale → /th/cart ภายใน 10 วินาทีเห็น cart-flash-allocation-changed-notice; reload ไม่คำนวณซ้ำ (12.6s)
+  (a) ข้อความ FLASH_LIMIT_EXCEEDED เดิม (ไม่เท่า constant ใหม่) (b) ไม่มี cart-flash-allocation-changed-notice
+
+== GREEN ==
+storefront vitest (ไฟล์ที่เกี่ยวข้อง: fs-35, fs-22, fs-28, place-order-outcome, checkout-conflict-contract, place-order-conflict, checkout-error)
+  Test Files  7 passed (7)
+       Tests  96 passed (96)
+storefront vitest (ทั้งชุด)
+  Test Files  150 passed (150)
+       Tests  2218 passed (2218)
+playwright --project=unit (รวม sfui-baseline, sfui-21-consistency, evidence-budget)
+  295 passed
+pnpm --filter storefront lint → 0 errors (warning เดิมของ develop เท่านั้น ไม่มีในไฟล์ที่แตะ); typecheck → ผ่าน
+
+e2e (prod build, workers=1)
+  ✓   1 [chromium] › e2e/core-76-place-order-outcome.spec.ts:122:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a) manual: ชิ้นสุดท้ายถูกซื้อไประหว่างอยู่ขั้น review → ข้อความให้ลดจำนวน ไม่มีคำ คืนเงิน (5.3s)
+  ✓   2 [chromium] › e2e/core-76-place-order-outcome.spec.ts:148:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a2) 409 กำลัง complete อยู่ แล้ว order มีอยู่ → หน้า order confirmed ภายใน 10 วินาที (7.6s)
+  ✓   3 [chromium] › e2e/core-76-place-order-outcome.spec.ts:173:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a2) 409 กำลัง complete อยู่ และยังไม่มี order → checkout-processing-notice ไม่ใช่ notice คืนเงิน (7.6s)
+  ✓   4 [chromium] › e2e/core-76-place-order-outcome.spec.ts:197:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a2) 401 (session หมดอายุ) → หน้า login ไม่เห็น notice คืนเงิน (4.0s)
+  ✓   5 [chromium] › e2e/flash-sale-fs15.spec.ts:123:5 › AC-21: PDP เลือกจำนวน 3 ขณะ remaining_units=2 → เตือน + ปุ่ม disabled; เลือก 2 → กดได้ (1.4s)
+  ✓   6 [chromium] › e2e/flash-sale-fs15.spec.ts:150:5 › AC-21: show_remaining=false (remaining_units=null) เลือก 3 → ไม่เตือน (849ms)
+  ✓   7 [chromium] › e2e/flash-sale-fs15.spec.ts:166:5 › AC-21: cart มี line ของสินค้า flash qty 3 ขณะ remaining_units=2 → cart-flash-exceeds-remaining (2.7s)
+  ✓   8 [chromium] › e2e/flash-sale-fs15.spec.ts:196:5 › AC-22: complete ล้ม 409 FLASH_SOLD_OUT ระหว่าง checkout → ข้อความไทยของ code ในขั้น review (6.7s)
+  ✓   9 [chromium] › e2e/fs-22-refunded-notice.spec.ts:69:5 › AC-29 (a): ชิ้นสุดท้ายถูกซื้อไประหว่างอยู่ขั้น review → จ่ายด้วยบัตร → checkout-refunded-notice และ Stripe คืนเงินจริง (16.2s)
+  ✓  10 [chromium] › e2e/fs-22-refunded-notice.spec.ts:103:5 › AC-29 (b): total_cap ของ flash ครบระหว่างอยู่ขั้น review → จ่ายด้วยบัตร → checkout-refunded-notice (9.6s)
+  ✓  11 [chromium] › e2e/fs-24-card-race-refund.spec.ts:85:5 › AC-31: สองลูกค้าแย่ง flash ชิ้นสุดท้าย (cap 1) ด้วยบัตร 4242 → ผู้ชนะได้ order, ผู้แพ้เห็น checkout-refunded-notice และได้ refund เต็มจำนวนภายใน 30 วินาที (19.0s)
+  ✓  12 [chromium] › e2e/fs-28-flash-ended.spec.ts:78:7 › (a) 1280px: flash หมดแล้ว เปิด /th/cart → cart-flash-ended-notice, ไม่มีราคาขีดฆ่า, cart-total = ราคาเต็ม; reload ไม่คำนวณซ้ำ (2.9s)
+  ✓  13 [chromium] › e2e/fs-28-flash-ended.spec.ts:78:7 › (a) 375px: flash หมดแล้ว เปิด /th/cart → cart-flash-ended-notice, ไม่มีราคาขีดฆ่า, cart-total = ราคาเต็ม; reload ไม่คำนวณซ้ำ (3.2s)
+  ✓  14 [chromium] › e2e/fs-28-flash-ended.spec.ts:115:5 › (b) promotion อัตโนมัติที่ไม่ใช่ flash → ไม่มี cart-flash-ended-notice และคำนวณใหม่ไม่เกิน 1 ครั้งตลอดการ reload 3 ครั้ง (4.0s)
+  ✓  15 [chromium] › e2e/fs-28-flash-ended.spec.ts:169:5 › (c) manual: flash หมดระหว่างขั้น review → complete ได้ PROMOTION_ENDED → ข้อความกฎข้อ 33a, cart-total ราคาปกติ, review-payment-reset-notice (4.3s)
+  ✓  16 [chromium] › e2e/fs-28-flash-ended.spec.ts:218:5 › (d) บัตร 4242: flash หมดระหว่าง complete → checkout-refunded-notice → ไปตะกร้าทันที (ก่อน webhook) → refund เต็มจำนวนใน 30 วินาที ไม่มี order → ราคาปกติ (16.0s)
+  ✓  17 [chromium] › e2e/fs-35-flash-allocation-changed.spec.ts:82:5 › (a) manual: สิทธิ์ลดหลังโหลดขั้น review → กดยืนยัน → ข้อความ FLASH_LIMIT_EXCEEDED ใหม่, cart-total = ยอดที่ลดเฉพาะหน่วยที่เหลือ (6.3s)
+  ✓  18 [chromium] › e2e/fs-35-flash-allocation-changed.spec.ts:135:5 › (b) allocation stale → /th/cart ภายใน 10 วินาทีเห็น cart-flash-allocation-changed-notice; reload ไม่คำนวณซ้ำ (3.8s)
+  ✓  19 [chromium] › e2e/pay-11-promptpay-refund-reason.spec.ts:20:7 › PromptPay ทางสำรองบอกเหตุคืนเงิน (AC-24) › placeOrder ได้ 409 FLASH_SOLD_OUT → promptpay-refunded ภายใน 5 วินาที และหยุด poll (22.5s)
+  ✓  20 [chromium] › e2e/pay-11-promptpay-refund-reason.spec.ts:63:7 › PromptPay ทางสำรองบอกเหตุคืนเงิน (AC-24) › placeOrder ได้ 409 CART_COMPLETION_IN_PROGRESS → ยัง poll และไม่แสดง promptpay-refunded (22.2s)
+  ✓  21 [chromium] › e2e/pay-15-promptpay-go-to-cart.spec.ts:21:7 › PromptPay refunded ที่รู้เหตุ → ไปที่ตะกร้า (AC-28) › placeOrder ได้ 409 FLASH_SOLD_OUT → promptpay-go-to-cart แทน promptpay-retry-button แล้วคลิกไป /th/cart (28.
+  ✓  22 [chromium] › e2e/pay-9-refunded-cart-repay.spec.ts:70:5 › AC-22c: ใช้สิทธิ์ flash จาก cart อื่นระหว่างอยู่หน้า review → จ่ายด้วยบัตรแล้วถูกคืนเงิน → จ่ายใหม่ใน cart เดิม → order captured มี payment collection ชุดเดียว (23.
+  -  23 [chromium] › e2e/pay-19-promptpay-refunded-reload.spec.ts:118:5 › AC-32: PromptPay ถูกคืนเงินจริง → ขั้น review แสดง notice + ลิงก์ตะกร้าหลัง refresh, reload และ Back; เลือกวิธีชำระใหม่แล้วจ่ายได้
+  1 skipped
+  22 passed (3.7m)
+  pay-19-promptpay-refunded-reload skip ในเครื่อง (ไม่มี E2E_PROMPTPAY_REFUND_EMAIL) → รอ CI
+
+หมายเหตุ AC-42 (a): ขั้น "กดยืนยันอีกครั้งได้ order" ยังทำไม่ได้ในสถานะ FS-35 เพราะด่าน FS-21 (กฎข้อ 26b) ปิด submit-order-button
+เมื่อจำนวนเกินสิทธิ์ที่เหลือ — FS-34 ลบด่านนั้นและเพิ่มขั้นนี้ใน e2e/fs-35-flash-allocation-changed.spec.ts

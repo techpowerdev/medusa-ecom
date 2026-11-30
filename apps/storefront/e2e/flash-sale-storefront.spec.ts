@@ -1,5 +1,6 @@
 import { APIRequestContext, APIResponse, BrowserContext, Page } from "@playwright/test"
 
+import { FLASH_SOLD_OUT_TEXT } from "../src/lib/util/flash-sale"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   STOREFRONT_COUNTRY as CC,
@@ -244,7 +245,7 @@ test("AC-1, AC-8 (g): cart ได้ส่วนลด flash; ใส่ code แ
   })
 })
 
-test("AC-13 (e): units_sold ถึง total_cap → PDP แสดง 'สินค้าหมด'", async ({ page, request, step, evidence }) => {
+test("AC-13 (e) + AC-40 (b): units_sold ถึง total_cap → PDP แสดง flash-sold-out (ซื้อได้ราคาปกติ)", async ({ page, request, step, evidence }) => {
   await step("ลด total_cap เป็น 1 แล้ว complete cart flash 1 ชิ้น (units_sold = 1)", async () => {
     await setConfig(request, { total_cap: 1 })
     const customer = await createCustomer(request, pk)
@@ -275,9 +276,12 @@ test("AC-13 (e): units_sold ถึง total_cap → PDP แสดง 'สิน�
     expect(completed.type, JSON.stringify(completed)).toBe("order")
   })
 
-  await step("PDP: flash-sold-out มองเห็นได้และเป็นภาษาไทย ไม่มีราคา flash", async () => {
+  // FS-33 (spec 03 กฎข้อ 38b — AC-13 e ข้อความใหม่ + ปุ่มกดได้ตาม AC-40 b)
+  await step("PDP: flash-sold-out มองเห็นได้และเป็นภาษาไทย (สิทธิ์ราคาพิเศษหมด ซื้อได้ราคาปกติ) ไม่มีราคา flash ปุ่มกดได้", async () => {
     await page.goto(`/${CC}/products/${handle}`)
     await expectThai(page, ["flash-sold-out"])
+    await expect(page.getByTestId("flash-sold-out")).toHaveText(FLASH_SOLD_OUT_TEXT)
+    await expect(page.getByTestId("add-product-button")).toBeEnabled()
     await expect(page.getByTestId("flash-price")).toHaveCount(0)
     await expect(page.getByTestId("flash-remaining")).toHaveCount(0)
     await evidence("05-pdp-flash-sold-out")

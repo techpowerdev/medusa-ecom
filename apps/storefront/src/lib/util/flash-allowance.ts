@@ -28,6 +28,8 @@ export type PdpCustomerLimit = {
   remaining: number | null
   max: number | null
   in_cart: number
+  /** review #676: สิทธิ์ที่เหลือก่อนหักของในตะกร้า (`remaining_for_customer`) — 0 = ใช้ครบจาก order (กฎข้อ 38b); null = ไม่รู้ */
+  before_cart: number | null
 }
 
 export type FlashCartLine = { variant_id?: string | null; quantity: number }
@@ -50,7 +52,7 @@ export function pdpCustomerLimit(
   const a = allowances.find((x) => x.variant_id === variantId)
   if (!a) {
     const limit = offer.sale.per_customer_limit
-    return limit == null ? null : { limit, remaining: null, max: null, in_cart: 0 }
+    return limit == null ? null : { limit, remaining: null, max: null, in_cart: 0, before_cart: null }
   }
   if (a.remaining_for_customer == null || a.per_customer_limit == null) {
     return null
@@ -65,60 +67,6 @@ export function pdpCustomerLimit(
     remaining,
     max: Math.min(remaining, offer.sale.remaining_units ?? Infinity),
     in_cart,
+    before_cart: a.remaining_for_customer,
   }
-}
-
-/** ตัวเลือกจำนวนบน PDP ไม่เกิน `max`; max 0 → [1] (ผู้เรียก disable ปุ่มเพิ่มลงตะกร้า) */
-export function pdpQuantityOptions(options: number[], max: number | null): number[] {
-  if (max == null) {
-    return options
-  }
-  const allowed = options.filter((q) => q <= max)
-  return allowed.length ? allowed : options.slice(0, 1)
-}
-
-type CartLineLike = {
-  id: string
-  variant_id?: string | null
-  quantity: number
-  adjustments?: { promotion_id?: string | null }[] | null
-}
-
-/**
- * กฎข้อ 26b: line ที่ได้ส่วนลด flash (adjustment ของ promotion อัตโนมัติ — เกณฑ์เดียวกับ FS-15) และผลรวมจำนวนของทุก line
- * ในแคมเปญเดียวกันเกิน `remaining_for_customer` → { line id: remaining_for_customer } (เตือนทุก line ของแคมเปญนั้น)
- */
-export function cartCustomerLimitExceeded(
-  items: CartLineLike[],
-  promotions: { id: string; is_automatic?: boolean | null }[] | null | undefined,
-  allowances: FlashAllowance[]
-): Record<string, number> {
-  const automatic = new Set((promotions ?? []).filter((p) => p.is_automatic).map((p) => p.id))
-  const byCampaign = new Map<string, { remaining: number; units: number; lines: string[] }>()
-
-  for (const item of items) {
-    const a = allowances.find((x) => x.variant_id === item.variant_id)
-    const discounted = (item.adjustments ?? []).some(
-      (adj) => !!adj.promotion_id && automatic.has(adj.promotion_id)
-    )
-    if (a?.remaining_for_customer == null || !discounted) {
-      continue
-    }
-    const group = byCampaign.get(a.campaign_id) ?? {
-      remaining: a.remaining_for_customer,
-      units: 0,
-      lines: [],
-    }
-    group.units += item.quantity
-    group.lines.push(item.id)
-    byCampaign.set(a.campaign_id, group)
-  }
-
-  const exceeded: Record<string, number> = {}
-  for (const { remaining, units, lines } of Array.from(byCampaign.values())) {
-    if (units > remaining) {
-      lines.forEach((id) => (exceeded[id] = remaining))
-    }
-  }
-  return exceeded
 }

@@ -5,28 +5,26 @@ import SignInPrompt from "../components/sign-in-prompt"
 import FlashCodeNotice from "../components/flash-code-notice"
 import CartErrorNotice from "../components/cart-error-notice"
 import FlashEndedRefresh from "../components/flash-ended-refresh"
-import { StaleFlashPromotion } from "@lib/util/flash-sale"
+import { CartFlashAllocations, StaleFlashPromotion, flashUnitsByLine } from "@lib/util/flash-sale"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
 
 const CartTemplate = ({
   cart,
   customer,
-  flashExceeded,
-  flashCustomerLimit,
   errorNotice,
   flashMaybeEnded,
+  flashAllocation,
 }: {
   cart: HttpTypes.StoreCart | null
   customer: HttpTypes.StoreCustomer | null
-  /** FS-15 (กฎข้อ 20b): line id → remaining_units ของ line ที่จำนวนเกินโควตา flash */
-  flashExceeded?: Record<string, number>
-  /** FS-21 (กฎข้อ 26b): line id → สิทธิ์ flash ที่เหลือของลูกค้า เมื่อจำนวนรวมในแคมเปญเกิน */
-  flashCustomerLimit?: Record<string, number>
   /** PAY-12 (spec 06 กฎข้อ 14): ข้อความไทยจาก `cartErrorNotice` — null = ไม่แสดง */
   errorNotice?: string | null
   /** FS-28 (spec 03 กฎข้อ 33b): promotion อัตโนมัติที่ flash อาจหมดแล้ว → ให้ Medusa คำนวณ cart ใหม่ตอนโหลดหน้า */
   flashMaybeEnded?: StaleFlashPromotion[] | null
+  /** FS-35 (กฎข้อ 40b): allocation ของ cart (route กฎข้อ 37) — `stale` → ให้ Medusa คำนวณ cart ใหม่ครั้งเดียว;
+   *  FS-34 (กฎข้อ 39): หน่วยราคา flash ต่อ line ของแถวแยก (แทนคำเตือนเกินโควตา/สิทธิ์ของกฎข้อ 20b, 26b) */
+  flashAllocation?: CartFlashAllocations | null
 }) => {
   return (
     <div className="py-12">
@@ -38,7 +36,14 @@ const CartTemplate = ({
           />
         )}
         {/* CORE-44 (กฎข้อ 102a): คอลัมน์ซ้ายหดได้ (minmax(0,1fr)) และช่วง small–ก่อน large ระยะห่างเล็กลง — คอลัมน์สรุปไม่ล้นที่ 1024 เมื่อมีส่วนลด */}
-        {!!cart?.items?.length && <FlashEndedRefresh cartId={cart.id} stale={flashMaybeEnded} promotions={cart.promotions} />}
+        {!!cart?.items?.length && (
+          <FlashEndedRefresh
+            cartId={cart.id}
+            stale={flashMaybeEnded}
+            promotions={cart.promotions}
+            allocation={flashAllocation}
+          />
+        )}
         {cart?.items?.length ? (
           <div className="grid grid-cols-1 small:grid-cols-[minmax(0,1fr)_360px] gap-x-10 large:gap-x-40">
             <div className="flex flex-col bg-white py-6 gap-y-6">
@@ -48,11 +53,7 @@ const CartTemplate = ({
                   <Divider />
                 </>
               )}
-              <ItemsTemplate
-                cart={cart}
-                flashExceeded={flashExceeded}
-                flashCustomerLimit={flashCustomerLimit}
-              />
+              <ItemsTemplate cart={cart} flashUnits={flashUnitsByLine(flashAllocation)} />
             </div>
             <div className="relative" data-testid="cart-summary-column">
               <div className="flex flex-col gap-y-8 sticky top-12">

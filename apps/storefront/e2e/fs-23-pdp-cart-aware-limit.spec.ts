@@ -1,6 +1,8 @@
 import { APIResponse } from "@playwright/test"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { FLASH_LIMIT_IN_CART_TEXT } from "../src/lib/util/flash-sale"
+import { PDP_QUANTITY_OPTIONS } from "../src/lib/util/pending-add-to-cart"
 import { selectOptions } from "./support/select"
 import {
   STOREFRONT_COUNTRY as CC,
@@ -14,8 +16,8 @@ import {
 
 // FS-23 (spec 03 กฎข้อ 28, AC-30 b/c): PDP หักจำนวนในตะกร้าก่อนแสดงสิทธิ์ที่เหลือ + คนไม่ login เห็นจำกัดต่อคน
 // (b) ไม่ login: แคมเปญ limit 2 → flash-customer-limit มีเลข 2 และอักษรไทย (ไม่มีส่วนสิทธิ์ที่เหลือ/ข้อความครบสิทธิ์)
-// (c) login limit 2 ไม่เคยซื้อ: ตะกร้ามี 1 ชิ้น (อีก variant ในแคมเปญเดียวกัน) → PDP เลือกได้สูงสุด 1;
-//     เพิ่มอีก 1 ชิ้นจาก PDP (ตะกร้ามี 2) → add-product-button disabled + flash-customer-limit-reached (ทั้งทันทีและหลังโหลดหน้าใหม่)
+// (c) login limit 2 ไม่เคยซื้อ: ตะกร้ามี 1 ชิ้น (อีก variant ในแคมเปญเดียวกัน) → สิทธิ์ที่เหลือ 1 (FS-33: ตัวเลือกจำนวนไม่ถูกจำกัด);
+//     เพิ่มอีก 1 ชิ้นจาก PDP (ตะกร้ามี 2) → (FS-33 — AC-40 a) ปุ่มกดได้ + flash-customer-limit-reached "อยู่ในตะกร้าแล้ว" (ทั้งทันทีและหลังโหลดหน้าใหม่)
 // สร้างสินค้า/แคมเปญเฉพาะของ test นี้และปิดแคมเปญเมื่อจบ; หา element ด้วย data-testid เท่านั้น (ADR-014)
 test.use({ evidenceTarget: { feature: "flash-sale", taskId: "FS-23" } })
 test.describe.configure({ mode: "serial" })
@@ -123,7 +125,8 @@ test("AC-30 (b): ไม่ login → PDP เห็น flash-customer-limit ม�
   })
 })
 
-test("AC-30 (c): login limit 2 มีของในตะกร้า 1 ชิ้น → PDP เลือกได้สูงสุด 1; ตะกร้ามี 2 → ปุ่ม disabled + flash-customer-limit-reached", async ({
+// FS-33 (spec 03 กฎข้อ 38a, b — AC-40 a แทน AC-30 c ส่วน "จำนวนสูงสุด"/"disabled"): ตะกร้ามีครบสิทธิ์ → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว"
+test("AC-30 (c) + AC-40 (a): login limit 2 มีของในตะกร้า 1 ชิ้น → สิทธิ์ที่เหลือหักตะกร้า; ตะกร้ามี 2 → ปุ่มกดได้ + flash-customer-limit-reached ราคาปกติ", async ({
   page,
   context,
   request,
@@ -137,31 +140,32 @@ test("AC-30 (c): login limit 2 มีของในตะกร้า 1 ชิ�
   const cartId = await cartReadyForPayment(request, pk, customer, { variant: variantL, quantity: 1 })
   await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL! }])
 
-  await step("PDP: ตัวเลือกจำนวนมีแค่ 1 และสิทธิ์ที่เหลือหักของในตะกร้าแล้ว", async () => {
+  await step("PDP: สิทธิ์ที่เหลือหักของในตะกร้าแล้ว และตัวเลือกจำนวนไม่ถูกจำกัดด้วยสิทธิ์", async () => {
     await page.goto(`/${CC}/products/${handle}?v_id=${variantM}`)
     const limit = page.getByTestId("flash-customer-limit")
     await expect(limit).toHaveText(THAI)
     await expect(limit).toContainText("2")
     await expect(limit).toContainText("1")
-    expect((await selectOptions(page.getByTestId("product-quantity-select"))).options).toHaveLength(1)
+    expect((await selectOptions(page.getByTestId("product-quantity-select"))).options).toHaveLength(PDP_QUANTITY_OPTIONS.length)
     await expect(page.getByTestId("flash-customer-limit-reached")).toHaveCount(0)
     await expect(page.getByTestId("add-product-button")).toBeEnabled()
     await evidence("02-pdp-limit-minus-cart")
   })
 
-  await step("เพิ่มอีก 1 ชิ้น (ตะกร้ามี 2) → ปุ่ม disabled + flash-customer-limit-reached ภาษาไทย", async () => {
+  await step("เพิ่มอีก 1 ชิ้น (ตะกร้ามี 2) → ปุ่มกดได้ + flash-customer-limit-reached ข้อความ 'อยู่ในตะกร้าแล้ว' ไม่มีราคา flash", async () => {
     await page.getByTestId("add-product-button").click()
     const reached = page.getByTestId("flash-customer-limit-reached")
     await expect(reached).toBeVisible()
-    await expect(reached).toHaveText(THAI)
+    await expect(reached).toHaveText(FLASH_LIMIT_IN_CART_TEXT)
     await expect(page.getByTestId("flash-customer-limit")).toContainText("0")
-    await expect(page.getByTestId("add-product-button")).toBeDisabled()
+    await expect(page.getByTestId("add-product-button")).toBeEnabled()
     await evidence("03-pdp-limit-in-cart")
   })
 
-  await step("โหลดหน้าใหม่ → ยังคง disabled + flash-customer-limit-reached", async () => {
+  await step("โหลดหน้าใหม่ → ยังกดได้ + flash-customer-limit-reached และไม่มีราคา flash", async () => {
     await page.reload()
     await expect(page.getByTestId("flash-customer-limit-reached")).toBeVisible()
-    await expect(page.getByTestId("add-product-button")).toBeDisabled()
+    await expect(page.getByTestId("add-product-button")).toBeEnabled()
+    await expect(page.getByTestId("flash-price")).toHaveCount(0)
   })
 })

@@ -19,9 +19,6 @@ import {
 } from "@lib/util/insufficient-inventory"
 import { PricedPromotion } from "@lib/util/price-breakdown"
 import { HttpTypes } from "@medusajs/types"
-import CartFlashExceedsRemaining, {
-  CartFlashExceedsCustomerLimit,
-} from "@modules/cart/components/flash-exceeds-remaining"
 import DeleteButton from "@modules/common/components/delete-button"
 import LineItemOptions from "@modules/common/components/line-item-options"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
@@ -52,10 +49,8 @@ type ItemProps = {
   currencyCode: string
   /** SFUI-24c (กฎข้อ 159): promotions ของ cart — ราคาต่อชิ้นหักเฉพาะส่วนลดอัตโนมัติ */
   promotions?: PricedPromotion[] | null
-  /** FS-15 (กฎข้อ 20b): remaining_units เมื่อจำนวนของ line นี้เกินโควตา flash */
-  flashRemaining?: number
-  /** FS-21 (กฎข้อ 26b): สิทธิ์ flash ที่เหลือของลูกค้า เมื่อจำนวนรวมในแคมเปญเกิน */
-  flashCustomerRemaining?: number
+  /** FS-34 (spec 03 กฎข้อ 39): หน่วยราคา flash ของ line จาก allocation (แทนคำเตือนเกินโควตา/สิทธิ์ของกฎข้อ 20b, 26b) */
+  flashUnits?: number
 }
 
 const Item = ({
@@ -63,8 +58,7 @@ const Item = ({
   type = "full",
   currencyCode,
   promotions,
-  flashRemaining,
-  flashCustomerRemaining,
+  flashUnits,
 }: ItemProps) => {
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -177,8 +171,6 @@ const Item = ({
           </div>
           {/* SFUI-21d (spec 09 กฎ 74 (b)): error ในเซลล์ของแถว = FieldError (inline) */}
           {error && <FieldError data-testid="product-error-message">{error}</FieldError>}
-          <CartFlashExceedsRemaining remaining={flashRemaining} />
-          <CartFlashExceedsCustomerLimit remaining={flashCustomerRemaining} />
         </TableCell>
       )}
 
@@ -195,6 +187,7 @@ const Item = ({
           style="tight"
           currencyCode={currencyCode}
           showQuantity={type === "preview"}
+          flashUnits={flashUnits}
         />
       </TableCell>
     </TableRow>

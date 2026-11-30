@@ -27,10 +27,10 @@ import { useParams, usePathname } from "next/navigation"
 import { FormEvent, useEffect, useId, useMemo, useRef, useState } from "react"
 import ProductPrice from "../product-price"
 import FlashSale, { useFlashOffer } from "../flash-sale"
-import FlashQtyExceedsRemaining from "../flash-sale/qty-exceeds-remaining"
+import FlashQtySplit from "../flash-sale/qty-split"
 import FlashCustomerLimit from "../flash-sale/customer-limit"
-import { flashQtyExceeded } from "@lib/util/flash-sale"
-import { pdpCustomerLimit, pdpQuantityOptions } from "@lib/util/flash-allowance"
+import { flashQtySplit, pdpFlashRights } from "@lib/util/flash-sale"
+import { pdpCustomerLimit } from "@lib/util/flash-allowance"
 import MobileActions from "./mobile-actions"
 import { useRouter } from "next/navigation"
 
@@ -133,24 +133,22 @@ export default function ProductActions({
     region,
     isValidVariant ? selectedVariant : undefined
   )
-  // FS-13 (กฎข้อ 18): แคมเปญ flash ขายครบ cap แล้ว → checkout จะล้ม FLASH_SOLD_OUT จึงไม่ให้เพิ่มลง cart
-  const canBuy = inStock && !flash.offer?.sale.sold_out
-  // FS-21 (กฎข้อ 26a): สิทธิ์ต่อคนจำกัด → ตัวเลือกจำนวนไม่เกิน min(สิทธิ์ที่เหลือ, remaining_units); ใช้ครบแล้ว → ปุ่ม disabled
-  // FS-23 (กฎข้อ 28c): สิทธิ์ที่เหลือหักจำนวนในตะกร้าของแคมเปญเดียวกันแล้ว
+  // FS-33 (spec 03 กฎข้อ 38a): สิทธิ์/cap ของ flash ไม่ปิดปุ่มและไม่จำกัดตัวเลือกจำนวน — ส่วนที่เกินคิดราคาปกติ (กฎข้อ 35)
+  // ปุ่ม disabled เฉพาะสต็อก inventory/variant ไม่ครบ/สถานะรอข้อมูล flash (กฎข้อ 21a)
+  const canBuy = inStock
+  // FS-23 (กฎข้อ 28c): สิทธิ์ต่อคนที่เหลือหักจำนวนในตะกร้าของแคมเปญเดียวกันแล้ว → ค่า S ของกฎข้อ 38
   const customerLimit = pdpCustomerLimit(
     flash.offer,
     flash.allowances,
     isValidVariant ? selectedVariant?.id : undefined,
     flash.cartLines
   )
-  const quantityOptions = pdpQuantityOptions(
-    PDP_QUANTITY_OPTIONS,
-    customerLimit?.max ?? null
-  )
-  const qty = Math.min(quantity, quantityOptions[quantityOptions.length - 1])
-  const limitReached = customerLimit?.max === 0
-  // FS-15 (กฎข้อ 20a): จำนวนเกิน remaining_units ของแคมเปญ → complete ล้มแน่นอน จึงไม่ให้เพิ่มจนกว่าจะลดจำนวน
-  const flashRemaining = flashQtyExceeded(flash.offer, qty)
+  const quantityOptions = PDP_QUANTITY_OPTIONS
+  const qty = quantity
+  const rights = pdpFlashRights(flash.offer, customerLimit)
+  // กฎข้อ 38b (Q-R52-2 = ก): S = 0 → ราคาปกติ ไม่มีราคา flash/ขีดฆ่า; กฎข้อ 38c: 0 < S < n → flash-qty-split
+  const regularPrice = rights?.units === 0
+  const qtySplit = flashQtySplit(rights?.units, qty)
 
   const actionsRef = useRef<HTMLDivElement>(null)
 
@@ -233,10 +231,10 @@ export default function ProductActions({
           <ProductPrice
             product={product}
             variant={selectedVariant}
-            struck={!!flash.offer && !flash.offer.sale.sold_out}
+            struck={!!flash.offer && !regularPrice}
           />
 
-          <FlashSale {...flash} />
+          <FlashSale {...flash} regularPrice={regularPrice} soldOut={rights?.reason === "sold_out"} />
 
           {/* SFUI-16d (spec 09 กฎ 40b, 45, 47; ADR-033): Field + Select ของ shadcn ตามตัวอย่าง docs — label เหนือ trigger (vertical),
               controlled ด้วย qty; ไม่มี name (no-JS ส่งจำนวน 1 เสมอ — กฎ 47a) */}
@@ -282,8 +280,8 @@ export default function ProductActions({
             </Select>
           </Field>
 
-          <FlashQtyExceedsRemaining remaining={flashRemaining} />
-          <FlashCustomerLimit limit={customerLimit} />
+          <FlashQtySplit split={qtySplit} />
+          <FlashCustomerLimit limit={customerLimit} reason={rights?.reason} />
 
           {selectedVariant && isValidVariant && (
             <p
@@ -302,8 +300,6 @@ export default function ProductActions({
               !!disabled ||
               isAdding ||
               !isValidVariant ||
-              flashRemaining != null ||
-              limitReached ||
               flash.loading
             }
             // FS-16 (กฎข้อ 21a): รอข้อมูล flash (sold_out/remaining) ก่อนให้กด
@@ -328,8 +324,7 @@ export default function ProductActions({
           updateOptions={setOptionValue}
           inStock={canBuy}
           isValidVariant={!!isValidVariant}
-          qtyExceeded={flashRemaining != null || limitReached}
-          flashOffer={flash.offer}
+          flashOffer={regularPrice ? null : flash.offer}
           flashLoading={flash.loading}
           handleAddToCart={handleAddToCart}
           isAdding={isAdding}

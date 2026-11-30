@@ -1,6 +1,6 @@
 import { APIRequestContext, Page } from "@playwright/test"
 
-import { REFUNDED_NOTICE } from "../src/lib/util/checkout-error"
+import { FLASH_REFUNDED_NOTICE, REFUNDED_NOTICE } from "../src/lib/util/checkout-error"
 import { expect, test } from "./support/fixtures"
 import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
 import {
@@ -46,11 +46,12 @@ async function reviewWithCard(page: Page, request: APIRequestContext, customer: 
   return intent
 }
 
-async function expectRefundedNotice(page: Page) {
+/** FS-35 (spec 03 กฎข้อ 40c): เหตุ FLASH_* → FLASH_REFUNDED_NOTICE; สต็อกไม่พอ → REFUNDED_NOTICE */
+async function expectRefundedNotice(page: Page, expected: string) {
   await page.getByTestId("submit-order-button").click()
   const notice = page.getByTestId("checkout-refunded-notice")
   await expect(notice).toBeVisible({ timeout: 60_000 })
-  await expect(notice).toHaveText(REFUNDED_NOTICE)
+  await expect(notice).toHaveText(expected)
   await expect(notice).toHaveText(THAI)
   await expect(notice).toContainText("คืนเงิน")
   await expect(notice).not.toContainText("ลองใหม่")
@@ -90,7 +91,7 @@ test("AC-29 (a): ชิ้นสุดท้ายถูกซื้อไปร
   })
 
   await step("กดสั่งซื้อ → checkout-refunded-notice ไม่มีข้อความให้ลองใหม่", async () => {
-    await expectRefundedNotice(page)
+    await expectRefundedNotice(page, REFUNDED_NOTICE)
     await evidence("01-refunded-notice-out-of-stock")
   })
 
@@ -124,7 +125,7 @@ test("AC-29 (b): total_cap ของ flash ครบระหว่างอย�
     })
 
     await step("กดสั่งซื้อ → checkout-refunded-notice (FLASH_SOLD_OUT)", async () => {
-      await expectRefundedNotice(page)
+      await expectRefundedNotice(page, FLASH_REFUNDED_NOTICE)
     })
   } finally {
     await endFlashCampaign(request, admin, campaignId)

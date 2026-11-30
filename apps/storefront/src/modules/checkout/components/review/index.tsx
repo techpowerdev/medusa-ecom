@@ -2,8 +2,6 @@
 
 import { STORE_NAME } from "@lib/store-content"
 import { reviewNeedsPaymentStep } from "@lib/util/digital-checkout"
-import ErrorMessage from "@modules/checkout/components/error-message"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { cn } from "@/lib/utils"
 
 import PaymentButton from "../payment-button"
@@ -14,13 +12,10 @@ import { useEffect, useState } from "react"
 const Review = ({
   cart,
   deliveryDone,
-  flashLimitExceeded = false,
 }: {
   cart: HttpTypes.StoreCart
   /** CORE-35 (กฎข้อ 93): จาก checkout-form — deliveryStepDone กับรายการ option ที่กรองแล้ว */
   deliveryDone: boolean
-  /** FS-21 (spec 03 กฎข้อ 26b): จำนวน flash เกินสิทธิ์ต่อคนที่เหลือ → ปุ่มสั่งซื้อ disabled จนกว่าจะแก้ในตะกร้า */
-  flashLimitExceeded?: boolean
 }) => {
   const searchParams = useSearchParams()
 
@@ -80,27 +75,10 @@ const Review = ({
               </p>
             </div>
           </div>
-          {flashLimitExceeded && (
-            // SFUI-21d (spec 09 กฎ 74 (a)): error ของขั้น review = Alert ผ่าน ErrorMessage (ระยะห่างภายนอกที่ wrapper)
-            <div className="mb-4">
-              <ErrorMessage
-                data-testid="review-flash-exceeds-customer-limit"
-                error={
-                  <span>
-                    จำนวนสินค้าแฟลชเซลในตะกร้าเกินสิทธิ์ที่คุณซื้อได้{" "}
-                    <LocalizedClientLink href="/cart" className="underline">
-                      กรุณาแก้จำนวนในตะกร้า
-                    </LocalizedClientLink>{" "}
-                    ก่อนสั่งซื้อ
-                  </span>
-                }
-              />
-            </div>
-          )}
+          {/* FS-34 (spec 03 กฎข้อ 39d): ไม่มีคำเตือน/ด่านเกินสิทธิ์ flash — ส่วนเกินคิดราคาปกติโดย backend */}
           <PaymentButton
             cart={cart}
             deliveryDone={deliveryDone}
-            blocked={flashLimitExceeded}
             lastProviderId={nextProviderId}
             data-testid="submit-order-button"
           />

@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   type FlashAllowance,
-  cartCustomerLimitExceeded,
   flashCampaignVariantIds,
   pdpCustomerLimit,
-  pdpQuantityOptions,
 } from "./flash-allowance"
 import type { ActiveFlashSales, FlashOffer, FlashSale } from "./flash-sale"
 
@@ -70,6 +68,7 @@ describe("pdpCustomerLimit (กฎข้อ 26a)", () => {
       remaining: 1,
       max: 1,
       in_cart: 0,
+      before_cart: 1,
     })
   })
 
@@ -81,7 +80,7 @@ describe("pdpCustomerLimit (กฎข้อ 26a)", () => {
   it("ใช้สิทธิ์ครบแล้ว → max 0", () => {
     expect(
       pdpCustomerLimit(offer(), [allowance({ per_customer_limit: 1, used_units: 1, remaining_for_customer: 0 })], "var_1")
-    ).toEqual({ limit: 1, remaining: 0, max: 0, in_cart: 0 })
+    ).toEqual({ limit: 1, remaining: 0, max: 0, in_cart: 0, before_cart: 0 })
   })
 
   it("ไม่จำกัดต่อคน / ไม่มี allowance ของ variant / ไม่มี offer → null", () => {
@@ -99,6 +98,7 @@ describe("pdpCustomerLimit (กฎข้อ 26a)", () => {
       remaining: null,
       max: null,
       in_cart: 0,
+      before_cart: null,
     })
     expect(pdpCustomerLimit(offer({ per_customer_limit: null }), [], "var_1")).toBeNull()
   })
@@ -114,13 +114,13 @@ describe("pdpCustomerLimit + ของในตะกร้า (กฎข้อ 
   const line = (variant_id: string | null, quantity: number) => ({ variant_id, quantity })
 
   it("ไม่มีของในตะกร้า → ไม่หัก", () => {
-    expect(pdpCustomerLimit(offer(), allowances, "var_1", [])).toEqual({ limit: 2, remaining: 2, max: 2, in_cart: 0 })
+    expect(pdpCustomerLimit(offer(), allowances, "var_1", [])).toEqual({ limit: 2, remaining: 2, max: 2, in_cart: 0, before_cart: 2 })
   })
 
   it("ของในตะกร้าคนละแคมเปญ / ไม่อยู่ในแคมเปญ → ไม่หัก", () => {
     expect(
       pdpCustomerLimit(offer(), allowances, "var_1", [line("var_other", 3), line("var_plain", 4), line(null, 1)])
-    ).toEqual({ limit: 2, remaining: 2, max: 2, in_cart: 0 })
+    ).toEqual({ limit: 2, remaining: 2, max: 2, in_cart: 0, before_cart: 2 })
   })
 
   it("หลาย variant ในแคมเปญเดียว (รวม variant ที่เลือกเอง) → หักผลรวม", () => {
@@ -129,19 +129,21 @@ describe("pdpCustomerLimit + ของในตะกร้า (กฎข้อ 
       remaining: 1,
       max: 1,
       in_cart: 1,
+      before_cart: 2,
     })
     expect(pdpCustomerLimit(offer(), allowances, "var_1", [line("var_1", 1), line("var_2", 1)])).toEqual({
       limit: 2,
       remaining: 0,
       max: 0,
       in_cart: 2,
+      before_cart: 2,
     })
   })
 
   it("ผลไม่ติดลบเมื่อของในตะกร้าเกินสิทธิ์ที่เหลือ", () => {
     expect(
       pdpCustomerLimit(offer(), [allowance({ used_units: 1, remaining_for_customer: 1 })], "var_1", [line("var_1", 3)])
-    ).toEqual({ limit: 2, remaining: 0, max: 0, in_cart: 3 })
+    ).toEqual({ limit: 2, remaining: 0, max: 0, in_cart: 3, before_cart: 1 })
   })
 
   it("ยังเคารพ remaining_units ของแคมเปญหลังหัก", () => {
@@ -153,66 +155,6 @@ describe("pdpCustomerLimit + ของในตะกร้า (กฎข้อ 
   })
 })
 
-describe("pdpQuantityOptions", () => {
-  const base = [1, 2, 3, 4, 5]
-  it("ตัดตัวเลือกที่เกิน max", () => {
-    expect(pdpQuantityOptions(base, 2)).toEqual([1, 2])
-  })
-  it("max 0 → [1] (ปุ่มถูก disable แยก)", () => {
-    expect(pdpQuantityOptions(base, 0)).toEqual([1])
-  })
-  it("ไม่จำกัด → เท่าเดิม", () => {
-    expect(pdpQuantityOptions(base, null)).toBe(base)
-  })
-})
+// FS-33 (spec 03 กฎข้อ 38a): pdpQuantityOptions ถูกลบ — ตัวเลือกจำนวนบน PDP ไม่ถูกจำกัดด้วยสิทธิ์ flash แล้ว
 
-describe("cartCustomerLimitExceeded (กฎข้อ 26b)", () => {
-  const promotions = [
-    { id: "promo_flash", is_automatic: true },
-    { id: "promo_code", is_automatic: false },
-  ]
-  const line = (id: string, variant_id: string, quantity: number, promotion_id = "promo_flash") => ({
-    id,
-    variant_id,
-    quantity,
-    adjustments: [{ promotion_id }],
-  })
-
-  it("line flash qty 2 ขณะเหลือสิทธิ์ 1 → { line: 1 }", () => {
-    expect(
-      cartCustomerLimitExceeded([line("li_1", "var_1", 2)], promotions, [
-        allowance({ per_customer_limit: 1, remaining_for_customer: 1 }),
-      ])
-    ).toEqual({ li_1: 1 })
-  })
-
-  it("ไม่เกิน → {}", () => {
-    expect(cartCustomerLimitExceeded([line("li_1", "var_1", 2)], promotions, [allowance()])).toEqual({})
-  })
-
-  it("รวมจำนวนของ line อื่นในแคมเปญเดียวกัน → เตือนทุก line ของแคมเปญนั้น", () => {
-    const allowances = [allowance(), allowance({ variant_id: "var_2" })]
-    expect(
-      cartCustomerLimitExceeded([line("li_1", "var_1", 2), line("li_2", "var_2", 1)], promotions, allowances)
-    ).toEqual({ li_1: 2, li_2: 2 })
-  })
-
-  it("line ที่ไม่ได้ส่วนลด flash (code ชนะ / ไม่มี adjustment) ไม่นับ", () => {
-    expect(
-      cartCustomerLimitExceeded(
-        [line("li_1", "var_1", 3, "promo_code"), { id: "li_2", variant_id: "var_1", quantity: 3, adjustments: [] }],
-        promotions,
-        [allowance()]
-      )
-    ).toEqual({})
-  })
-
-  it("ไม่จำกัดต่อคน / variant ไม่มี allowance → {}", () => {
-    expect(
-      cartCustomerLimitExceeded([line("li_1", "var_1", 9)], promotions, [
-        allowance({ per_customer_limit: null, remaining_for_customer: null }),
-      ])
-    ).toEqual({})
-    expect(cartCustomerLimitExceeded([line("li_1", "var_9", 9)], promotions, [allowance()])).toEqual({})
-  })
-})
+// FS-34 (spec 03 กฎข้อ 39d): cartCustomerLimitExceeded (กฎข้อ 26b) ถูกลบ — เกินสิทธิ์คิดราคาปกติ ไม่เตือนในตะกร้า/ขั้น review แล้ว
