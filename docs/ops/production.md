@@ -242,6 +242,22 @@ endpoint สมัคร event ตามรายการด้านล่า�
 (managed Postgres: snapshot ของ provider; compose: `pg_dump` ตามหัวข้อย่อย "Backup รายวัน") แล้วจดชื่อไฟล์/เวลาไว้ — migration ของ Medusa
 ไม่มี down ที่รองรับ การย้อนกลับจึงต้องใช้ snapshot นี้ และข้อมูลหลังเวลา snapshot ต้องตามแก้ตาม `database.md` หัวข้อย่อย "Restore" ข้อ 8
 
+**ก่อน deploy 2.22.7 ขึ้นไปครั้งแรก (จาก ≤ 2.22.6)** Medusa 2.22.7 (#17514) ปฏิเสธ `max_quantity` ว่างของ promotion ที่ allocation `each`/`once`
+(2.22.1 รับ `null` ได้) — promotion เดิมแบบนั้นยังใช้ได้ แต่**แก้ใน admin/API ไม่ได้**จนกว่าจะตั้งค่า ตรวจบน DB production ก่อน deploy:
+```sql
+SELECT p.id, p.code, m.allocation
+FROM promotion p
+JOIN promotion_application_method m ON m.promotion_id = p.id
+WHERE m.allocation IN ('each', 'once') AND m.max_quantity IS NULL
+  AND p.deleted_at IS NULL AND m.deleted_at IS NULL;
+```
+ว่าง → deploy ได้; มีแถว → แยกตามคอลัมน์ `allocation` (หลังถ่าย snapshot; `GB-*` แก้ใน admin ไม่ได้เพราะ guard ของ GB-25 จึงใช้ SQL) แล้วรัน SELECT ซ้ำให้ว่าง
+- `each` + `null`: Medusa คิดส่วนลดเป็น 1 ชิ้นต่อ line (`max_quantity ?? 1`) → ตั้งเท่าพฤติกรรมเดิม `UPDATE promotion_application_method SET max_quantity = 1 WHERE allocation = 'each' AND promotion_id IN (<id ที่พบ>);`
+  (ถ้าตั้งใจให้ลดมากกว่า 1 ชิ้น ให้ owner กำหนดตัวเลขแทน 1) — ต้นแบบซื้อกลุ่ม `GBT-*` ที่ยังว่าง `createGroupWorkflow` clone เป็น 1 ให้เอง (OPS-44)
+- `once` + `null`: Medusa คิดโควตาเป็น 0 = **ไม่ลดเลย** (`remainingQuota = maxQuantity ?? 0`) จึงไม่มีค่าที่เท่าเดิม → owner ตัดสินว่าจะตั้งจำนวนชิ้นเอง
+  (`UPDATE … SET max_quantity = <จำนวนที่ owner กำหนด> WHERE promotion_id = <id>`) หรือปิด promotion นั้น — ต้นแบบ `GBT-*` แบบนี้สร้างกลุ่มไม่ได้
+  (`createGroupWorkflow` ตอบ error ให้ตั้ง `max_quantity`) จนกว่าจะตั้งค่า
+
 **bump ที่ BullMQ ไม่เปลี่ยน major** (เช่น 2.22.1 → 2.22.7 ยังเป็น bullmq 5.13.0): deploy ตามหัวข้อ "ลำดับ release" ได้ตามปกติ
 ย้อนกลับ = revert merge commit ใน develop เป็น PR, deploy image เดิม และ restore snapshot ถ้า migration ใหม่ทำให้ image เดิมใช้ไม่ได้ — Redis ไม่ต้องทำอะไร
 
@@ -409,25 +425,27 @@ Medusa 2.22.1 `compensatePaymentIfNeededStep` คืนเงินเต็ม�
 ตอน bump `@medusajs/*` ตรวจว่าสอง log นี้ยังเกิด (spec 07 checklist bump ข้อ 11; integration `complete-after-payment-log.spec.ts`) แล้วปรับหัวข้อนี้
 
 ## คืนเงินล้ม/ค้าง (ADR-029)
-ที่มา: Medusa 2.22.1 `refundPaymentsWorkflow` (ทางคืนเงินของ complete cart ล้มหลังตัดเงิน, admin ยกเลิก order, GB-21, script `refund-orphan-payment`)
-**กลืน error** ของ provider — เขียนแค่ log `Error was thrown trying to cancel payment - <payment_id> - …` ไม่มี event; Payment module เก็บแถว refund
+ที่มา: Medusa `refundPaymentsWorkflow` (ทางคืนเงินของ complete cart ล้มหลังตัดเงิน, admin ยกเลิก order, GB-21, script `refund-orphan-payment`)
+**กลืน error** ของ provider — เขียนแค่ log `Error was thrown trying to refund payment - <payment_id> - …` (ข้อความของ 2.22.7; 2.22.1 ใช้ "…cancel payment…"
+— ขึ้นต้นเหมือนบรรทัดของหัวข้อ OPS-32 ข้างบน จึงตัดสินจาก `refunds` ของ payment เสมอ ไม่ใช่จากข้อความ) ไม่มี event; Payment module เก็บแถว refund
 `failed` (soft-delete) หรือ `pending` (ระหว่างรอ provider) ไว้ job `refund-failure-scan` (worker, ทุก 15 นาที, `apps/backend/src/jobs/refund-failure-scan.ts`)
 ตรวจแถวย้อนหลัง 7 วัน แล้วเขียน log error ขึ้นต้นด้วย code (มี `refund_id`, `payment_id`, `amount`, `currency_code`, `provider_id`, `cart_id`/`order_id`, `note`)
 และส่งอีเมล template `refund-failed` หา `OPS_ALERT_EMAIL` ครั้งเดียวต่อแถว refund (ไม่ตั้ง env → log error ซ้ำทุกรอบจนพ้น 7 วัน + warn)
 เกิน 200 แถวต่อรอบ → warn `REFUND_SCAN_TRUNCATED`: job ตรวจเฉพาะ 200 แถวที่ใหม่ที่สุด (เรียง `created_at` ใหม่ก่อน — spec 06 กฎข้อ 26c) refund ที่เพิ่งล้มจึงถูกแจ้งภายในรอบเสมอ
 แถวที่เก่ากว่านั้นไม่ถูกตรวจในรอบนั้น (ปกติถูกแจ้งไปแล้วในรอบก่อน แต่ถ้าล้มพร้อมกันเกิน 200 แถวใน 15 นาที แถวเก่าของชุดนั้นมีแค่ warn)
-— ตรวจ refund ที่ล้ม/ค้างด้วยมือ (`GET /admin/payments/<payment_id>` ของ payment ที่มี log `Error was thrown trying to cancel payment`)
+— ตรวจ refund ที่ล้ม/ค้างด้วยมือ (`GET /admin/payments/<payment_id>` ของ payment ที่มี log `Error was thrown trying to refund payment`)
 อีเมลที่ส่งล้ม (Resend ล่ม/429) ถูกส่งใหม่รอบถัดไปจนสำเร็จหนึ่งฉบับ (แถว notification ที่ล้มถูก soft-delete ก่อนส่งใหม่)
 
 ### `REFUND_FAILED` — provider ปฏิเสธ refund และ payment ยังมียอดที่ไม่ถูกคืน
-1. `GET /admin/payments/<payment_id>` → ดู `captures`/`refunds` ว่ายอดคงเหลือ (captured − refunded) ยังเท่าไร และหา log `Error was thrown trying to cancel payment`
+1. `GET /admin/payments/<payment_id>` → ดู `captures`/`refunds` ว่ายอดคงเหลือ (captured − refunded) ยังเท่าไร และหา log `Error was thrown trying to refund payment`
    ของ payment นั้นเพื่อดูสาเหตุจาก provider
 2. collection **ไม่ผูก order** (`cart_id` ใน alert, `order_id` ว่าง) → script `refund-orphan-payment` ตามหัวข้อ "เงินถูกตัดแต่ไม่มี order (ADR-015)"
    (`medusa exec ./src/scripts/refund-orphan-payment.ts <payment_id>`)
 3. collection **ผูก order** → Refund ใน admin ที่หน้า order (ยอดที่เหลือ)
 4. Stripe ปฏิเสธซ้ำ (เช่นพร้อมเพย์ "Cannot send email" — Stripe ส่งอีเมลขอเลขบัญชีลูกค้าไม่ได้) → คืนนอก Stripe (โอนเงิน) แล้ว note ใน order (ถ้ามี)
    และบันทึก incident (payment, จำนวนเงิน, วิธีคืน, ผู้ทำ)
-5. order ที่ยกเลิกแล้ว refund ล้ม: Medusa เพิ่ม order transaction ของ refund **แม้ refund ล้ม** → ยอด refund ใน order ไม่ตรงเงินจริง — note ไว้ใน order และ incident
+5. order ที่ยกเลิกแล้ว refund ล้ม: ตั้งแต่ Medusa 2.22.7 (#17748) refund ที่ล้มไม่เพิ่ม order transaction แล้ว (2.22.1 เพิ่มให้จนยอดใน order ไม่ตรงเงินจริง)
+   — order ที่ refund ล้มก่อน bump ยังมี transaction เกินอยู่ ให้ note ไว้ใน order และ incident
 
 ### `REFUND_STUCK` — แถว refund `pending` ไม่ขยับเกิน 60 นาที (process ตายระหว่างรอ provider = ไม่รู้ผล)
 **ตรวจ refund ของ PI ใน Stripe Dashboard ก่อน**คืนซ้ำ (กันคืนสองครั้ง): มี refund ของยอดนี้แล้ว → ไม่ต้องคืนเพิ่ม note + incident; ไม่มี → ทำตาม `REFUND_FAILED` ข้อ 2–4

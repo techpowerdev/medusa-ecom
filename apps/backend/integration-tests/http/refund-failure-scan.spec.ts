@@ -87,7 +87,7 @@ medusaIntegrationTestRunner({
         expect(config).toEqual(expect.objectContaining({ name: "refund-failure-scan", schedule: "*/15 * * * *" }))
       })
 
-      it("(a) provider throws → refundPaymentsWorkflow swallows it (2.22.1) and leaves a soft-deleted failed refund row", async () => {
+      it("(a) provider throws → refundPaymentsWorkflow swallows it (2.22.1–2.22.7) and leaves a soft-deleted failed refund row", async () => {
         const container = getContainer()
         const { paymentId } = await capturedCartPayment(container)
 
@@ -243,6 +243,43 @@ medusaIntegrationTestRunner({
           expect.objectContaining({ code: "REFUND_FAILED", payment_id: authorized!.id, order_id: order.id, cart_id: null })
         )
         expect(String(alertLogs("REFUND_FAILED")[0]?.[0])).toContain(`order_id=${order.id}`)
+      })
+
+      // OPS-44 (spec 07 กฎข้อ 26c, Medusa 2.22.7 #17748): refund ที่ provider ปฏิเสธไม่เพิ่ม order transaction แล้ว
+      // (2.22.1 เพิ่มแม้ refund ล้ม — ADR-029 บริบทข้อ 1/ภาคผนวก) ส่วน refund ที่สำเร็จยังเพิ่ม 1 รายการ (ตัวควบคุม)
+      it("(OPS-44, #17748) refund rejected by the provider adds no order transaction; a later successful refund adds exactly one", async () => {
+        const container = getContainer()
+        const payment = container.resolve(Modules.PAYMENT)
+        const orderModule = container.resolve(Modules.ORDER)
+        const [collection] = await payment.createPaymentCollections([{ currency_code: "thb", amount: 400 }])
+        const order = await orderModule.createOrders({ currency_code: "thb", email: "a@x.test", items: [] })
+        await container.resolve(ContainerRegistrationKeys.LINK).create({
+          [Modules.ORDER]: { order_id: order.id },
+          [Modules.PAYMENT]: { payment_collection_id: collection.id },
+        })
+        const session = await payment.createPaymentSession(collection.id, {
+          provider_id: PROVIDER,
+          currency_code: "thb",
+          amount: 400,
+          data: {},
+        })
+        const authorized = await payment.authorizePaymentSession(session.id, {})
+        await payment.capturePayment({ payment_id: authorized!.id })
+        const refundTransactions = async () =>
+          (await orderModule.listOrderTransactions({ order_id: order.id })).filter((t) => t.reference === "refund")
+
+        await failedRefund(container, authorized!.id, 400)
+
+        expect(await payment.listRefunds({ payment_id: authorized!.id }, { withDeleted: true })).toEqual([
+          expect.objectContaining({ status: "failed" }),
+        ])
+        expect(await refundTransactions()).toEqual([])
+
+        await refundPaymentsWorkflow(container).run({ input: [{ payment_id: authorized!.id, amount: 400 }] })
+
+        const transactions = await refundTransactions()
+        expect(transactions).toHaveLength(1)
+        expect(transactions[0]).toEqual(expect.objectContaining({ reference_id: authorized!.id, amount: -400 }))
       })
 
       it("(PAY-23, AC-36) more than 200 rows → newest first: the newest of 201 is checked, warn REFUND_SCAN_TRUNCATED", async () => {

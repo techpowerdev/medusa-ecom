@@ -1008,7 +1008,7 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
     ตรวจทั้งสามข้อด้วย source ใน `node_modules` + integration `integration-tests/http/fs-31-flash-split-pricing.spec.ts` ผ่าน (adjustment ของ line qty n ที่ได้สิทธิ์ k = adjustment ของ cart อ้างอิง qty k)
 
 ### Acceptance criteria (รอบ 53)
-- AC-60 (OPS-44, กฎข้อ 25a/c) static unit ไฟล์ใหม่ `apps/backend/src/__tests__/medusa-pins.unit.spec.ts` — **ล้มบน develop** (ตอนนี้เป็น 2.22.1)
+- AC-60 (OPS-44, กฎข้อ 25a/c) ☑ (red 5/8 บน develop → green 8/8 + `deps.unit.spec.ts` ผ่าน — `docs/evidence/medusa-upgrade/OPS-44-tests.txt`) static unit ไฟล์ใหม่ `apps/backend/src/__tests__/medusa-pins.unit.spec.ts` — **ล้มบน develop** (ตอนนี้เป็น 2.22.1)
   - อ่าน `package.json` ของ root, `apps/backend` และ `apps/storefront`
   - ทุก key ที่ขึ้นต้นด้วย `@medusajs/` ยกเว้น `@medusajs/ui` และ `@medusajs/instantsearch-adapter` (ที่ PR ระบุเหตุผลตามกฎข้อ 25c) มีค่า exact เดียวกันคือ `TARGET = "2.22.7"` ไม่มี `^`/`~`
   - `require("@medusajs/medusa/package.json").version === TARGET`
@@ -1029,7 +1029,7 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
   - (g) affiliate: ลิงก์ `/store/affiliate/r/:code` → order → entry ใน admin → portal login
   - (h) admin: หน้า custom ทุกหน้า (group buy, flash sale, e-voucher, affiliate) และ widget (order e-voucher, variant pool, flash options, refund-blocked) ทั้ง `lng=en` และ `th`
   - (i) console ของ admin ไม่มี error CSP/headers (กฎข้อ 26g)
-- AC-64 (OPS-44, กฎข้อ 26a–c) ผลของข้อ a–c อยู่ใน PR (ลบ หรือคง entry/flag ของ translation พร้อม log บูต; runbook/unit ของข้อความ log ตรงกับเวอร์ชันที่ติดตั้ง; `refund-failure-scan.spec.ts` ผ่าน + assertion ใหม่ของ #17748)
+- AC-64 (OPS-44, กฎข้อ 26a–c) ☑ (ลบ entry/flag/env ของ translation — flag ถูกลบใน 2.22.7; runbook/unit อ้าง "…trying to refund payment…" ตาม core-flows ที่ติดตั้ง; `refund-failure-scan.spec.ts` 12/12 รวมเคส #17748) ผลของข้อ a–c อยู่ใน PR (ลบ หรือคง entry/flag ของ translation พร้อม log บูต; runbook/unit ของข้อความ log ตรงกับเวอร์ชันที่ติดตั้ง; `refund-failure-scan.spec.ts` ผ่าน + assertion ใหม่ของ #17748)
   `pnpm --filter backend test:unit` ผ่าน
 - AC-65 (OPS-45, กฎข้อ 28 แถว soft-delete) integration ใหม่ `integration-tests/http/ops-alert-retry.spec.ts`
   - provider ล้มครั้งแรก (แถว `failure`) แล้วเรียก `sendOpsAlert` ด้วย key เดิม → provider ถูกเรียกอีกครั้ง

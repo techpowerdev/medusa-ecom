@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "fs"
+import { createRequire } from "module"
 import path from "path"
 
 // PAY-6b: spec 06 AC-16 (ADR-015 D) — runbook "เงินถูกตัดแต่ไม่มี order" และ env OPS_ALERT_EMAIL
@@ -268,7 +269,6 @@ describe("AC-33f runbook คืนเงินล้ม/ค้าง (ADR-029)",
   it("ระบุทางของ order (Refund ใน admin), ยอดคงเหลือ, log ของ Medusa และข้อจำกัดของการเดายอด (review #549)", () => {
     for (const word of [
       "GET /admin/payments/",
-      "Error was thrown trying to cancel payment",
       "Refund ใน admin",
       "incident",
       "order transaction",
@@ -276,6 +276,23 @@ describe("AC-33f runbook คืนเงินล้ม/ค้าง (ADR-029)",
     ]) {
       expect(body).toContain(word)
     }
+  })
+
+  // OPS-44 (spec 07 กฎข้อ 26b, เช็กลิสต์ bump ข้อ 19): ข้อความ log ของ `refundPaymentsStep` ที่ runbook อ้าง = ของ core-flows ที่ติดตั้ง
+  // (2.22.1 "…trying to cancel payment…" → 2.22.7 "…trying to refund payment…")
+  it("อ้างข้อความ log ของ refundPaymentsStep ตรงกับ @medusajs/core-flows ที่ติดตั้ง และไม่เหลือข้อความของเวอร์ชันเก่า", () => {
+    const coreFlows = createRequire(require.resolve("@medusajs/medusa/package.json")).resolve("@medusajs/core-flows")
+    const step = readFileSync(path.join(path.dirname(coreFlows), "payment/steps/refund-payments.js"), "utf8")
+    const message = step.match(/logger\.error\(`(Error was thrown trying to [a-z ]+?) - /)?.[1]
+    expect(message).toBe("Error was thrown trying to refund payment")
+    expect(body).toContain(message)
+    expect(body).not.toContain("Error was thrown trying to cancel payment")
+  })
+
+  // OPS-44 (spec 07 กฎข้อ 26c, Medusa 2.22.7 #17748): refund ที่ provider ปฏิเสธไม่เพิ่ม order transaction แล้ว
+  it("ไม่บอกว่า Medusa เพิ่ม order transaction แม้ refund ล้ม (แก้แล้วใน 2.22.7 #17748)", () => {
+    expect(body).not.toContain("**แม้ refund ล้ม**")
+    expect(body).toContain("#17748")
   })
 })
 
@@ -385,6 +402,27 @@ describe("OPS-46 runbook อัปเกรด/ย้อนกลับ Medusa (
     expect(forward).toContain("Legacy repeatable job metadata")
     expect(forward).toContain("upsertJobScheduler")
     expect(forward).toContain("FLUSHALL")
+  })
+
+  // OPS-44 (spec 07 กฎข้อ 26a0, review #685): 2.22.7 (#17514) ปฏิเสธ max_quantity null ของ each/once — ตรวจ promotion เดิมก่อน deploy
+  it("ก่อน deploy 2.22.7+: มี SQL หา promotion each/once ที่ max_quantity null (ไม่นับแถวที่ลบ) และวิธีแก้", () => {
+    const text = body ?? ""
+    expect(text).toContain("#17514")
+    const sql = text.match(/```sql\n([\s\S]*?)```/)?.[1] ?? ""
+    expect(sql).toContain("promotion_application_method")
+    expect(sql).toMatch(/allocation IN \('each', 'once'\)/)
+    expect(sql).toContain("max_quantity IS NULL")
+    expect(sql).toContain("p.deleted_at IS NULL")
+    expect(sql).toContain("m.deleted_at IS NULL")
+    // review #685: แยกกรณีตาม allocation — SQL แสดง allocation; each = 1 เท่าเดิม (เฉพาะ each); once เดิมไม่ลดเลย → owner ตัดสิน
+    expect(sql).toMatch(/SELECT[^\n]*m\.allocation/)
+    const each = text.split("\n").find((line) => line.includes("SET max_quantity = 1")) ?? ""
+    expect(each).toContain("allocation = 'each'")
+    const once = text.split("\n").filter((line) => line.includes("`once`") && line.includes("null"))
+    expect(once.join("\n")).toContain("ไม่ลดเลย")
+    expect(text).toMatch(/`once`[^\n]*owner/)
+    expect(once.join("\n")).not.toContain("เท่าพฤติกรรมเดิม")
+    expect(text).not.toContain("Medusa คิด `null` เป็น 1 ชิ้น) แต่")
   })
 
   it('หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"', () => {
