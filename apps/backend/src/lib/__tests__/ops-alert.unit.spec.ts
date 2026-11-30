@@ -1,3 +1,5 @@
+import { readFileSync } from "fs"
+import path from "path"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { sendOpsAlert } from "../ops-alert"
 
@@ -53,20 +55,19 @@ describe("sendOpsAlert", () => {
     expect(notification.createNotifications).not.toHaveBeenCalled()
   })
 
-  it("a previous failed notification of the key → soft-deleted before alerting again (review #550: Medusa 2.22.1 cannot retry it in place)", async () => {
+  // OPS-45 (spec 07 กฎข้อ 28, ADR-039): Notification module 2.22.7 (#16951) retry แถว `failure` ด้วย id เดิมเอง — ไม่ soft-delete
+  it("a previous failed notification of the key → sent again through createNotifications without soft-deleting it (OPS-45)", async () => {
     notification.listNotifications.mockResolvedValue([{ id: "noti_1", status: "failure" }])
 
     await expect(sendOpsAlert(container, alert, { OPS_ALERT_EMAIL: "ops@x.test" })).resolves.toBe("sent")
-    expect(notification.softDeleteNotifications).toHaveBeenCalledWith(["noti_1"])
-    expect(notification.softDeleteNotifications.mock.invocationCallOrder[0]).toBeLessThan(
-      notification.createNotifications.mock.invocationCallOrder[0]
-    )
+    expect(notification.softDeleteNotifications).not.toHaveBeenCalled()
     expect(notification.createNotifications).toHaveBeenCalledTimes(1)
+    expect(notification.createNotifications).toHaveBeenCalledWith(expect.objectContaining({ idempotency_key: "refund-alert:ref_1" }))
   })
 
-  it("no previous failure → nothing is soft-deleted", async () => {
-    await sendOpsAlert(container, alert, { OPS_ALERT_EMAIL: "ops@x.test" })
-    expect(notification.softDeleteNotifications).not.toHaveBeenCalled()
+  it("source does not call softDeleteNotifications (OPS-45)", () => {
+    const source = readFileSync(path.resolve(__dirname, "../ops-alert.ts"), "utf8")
+    expect(source).not.toMatch(/softDeleteNotifications/)
   })
 
   it.each([{}, { OPS_ALERT_EMAIL: "   " }])("OPS_ALERT_EMAIL not set (%p) → error log + warn, no send", async (env) => {
