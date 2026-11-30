@@ -1,4 +1,4 @@
-import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/utils"
+import { BigNumber, ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { FLASH_SALE_MODULE } from "../../../modules/flash_sale"
 import { type FlashCartLike, eligibleItemsView, flashEligibleItemsContext } from "../flash-sale-allocation"
@@ -47,6 +47,18 @@ describe("eligibleItemsView", () => {
     )!
     expect(MathBN.convert(view[0].subtotal as number).toString()).toBe(MathBN.mult(MathBN.div(100.1, 3), 2).toString())
     expect(MathBN.eq(view[0].original_total as number, 200.2)).toBe(true)
+  })
+
+  // FS-39 (review #671 nit 1): BigNumber/raw ส่งเข้า MathBN ตรงๆ ไม่ผ่าน `.numeric` (JS number)
+  it("passes BigNumber and raw values to MathBN as is (no JS number precision loss)", () => {
+    const precise = "1000000000000000.01"
+    const [view] = eligibleItemsView(
+      [item({ quantity: 2, subtotal: new BigNumber(precise), original_total: { value: precise, precision: 20 } })],
+      [{ line_item_id: "item_a", units: 1, max_quantity: null }]
+    )!
+    const expected = MathBN.div(precise, 2).toString()
+    expect(MathBN.convert(view.subtotal as number).toString()).toBe(expected)
+    expect(MathBN.convert(view.original_total as number).toString()).toBe(expected)
   })
 
   it("k = 0 → subtotal and original_total 0 (Medusa skips the item)", () => {
@@ -103,12 +115,12 @@ describe("flashEligibleItemsContext", () => {
     previous = [{ line_item_id: "old", variant_id: null, campaign_id: "camp_flash", quantity: 1, units: 1 }],
     active = [{ id: "promo_flash", campaign_id: "camp_flash" }, { id: "promo_auto", campaign_id: null }],
   }: { configs?: unknown[]; usages?: unknown[]; previous?: unknown[]; active?: unknown[] } = {}) {
-    const calls = { computeActions: [] as unknown[][], replace: [] as unknown[][] }
+    const calls = { computeActions: [] as unknown[][], replace: [] as unknown[][], listActive: [] as unknown[][] }
     const flashSale = {
       listFlashSaleConfigs: async (filters: { campaign_id?: string[] }) =>
         filters.campaign_id
           ? configs.filter((c) => filters.campaign_id!.includes((c as { campaign_id: string }).campaign_id))
-          : configs.slice(0, 1),
+          : configs,
       listFlashSaleUsages: async () => usages,
       // FS-36: allocation ที่ cart ถืออยู่ (ชุดเดียวกับที่ replace จะคืน)
       listFlashSaleCartAllocations: async () => previous.slice(0, 1),
@@ -118,7 +130,12 @@ describe("flashEligibleItemsContext", () => {
       },
     }
     const promotion = {
-      listActivePromotions: async () => active,
+      // FS-39: กรองตาม `campaign.id` (array = IN) แบบที่ Promotion module ทำฝั่ง DB
+      listActivePromotions: async (...args: unknown[]) => {
+        calls.listActive.push(args)
+        const ids = (args[0] as { campaign?: { id?: string[] } }).campaign?.id
+        return (active as { campaign_id: string | null }[]).filter((p) => !ids || (p.campaign_id && ids.includes(p.campaign_id)))
+      },
       computeActions: async (...args: unknown[]) => {
         calls.computeActions.push(args)
         return [
@@ -172,6 +189,24 @@ describe("flashEligibleItemsContext", () => {
       expect(calls.computeActions).toHaveLength(0)
       expect(calls.replace).toEqual([["cart_1", []]])
     }
+  })
+
+  // FS-39 (review #673 nit 1): ไม่ดึง automatic promotion ทั้งหมด — กรอง campaign ที่มี config ฝั่ง DB และ take 1
+  it("asks the Promotion module for one active automatic promotion of a flash-configured campaign only", async () => {
+    const { container, calls } = setup({
+      configs: [
+        { campaign_id: "camp_flash", per_customer_limit: 2, total_cap: null, units_sold: 0 },
+        { campaign_id: "camp_old", per_customer_limit: 1, total_cap: null, units_sold: 0 },
+      ],
+    })
+    await flashEligibleItemsContext(container, { cart, codes: ["FLASH"], context: exclusivity })
+    expect(calls.listActive).toEqual([
+      [
+        { is_automatic: true, campaign: { id: ["camp_flash", "camp_old"] } },
+        expect.objectContaining({ take: 1 }),
+      ],
+    ])
+    expect(calls.computeActions).toHaveLength(1)
   })
 
   it("FS-36 (กฎข้อ 41c): skip path with no allocation held → no replace (no DELETE/INSERT), previous empty", async () => {

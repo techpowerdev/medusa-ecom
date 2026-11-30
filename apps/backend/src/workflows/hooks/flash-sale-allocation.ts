@@ -1,4 +1,4 @@
-import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/utils"
+import { BigNumber, ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/utils"
 import type { BigNumberInput, MedusaContainer } from "@medusajs/framework/types"
 import type { PromotionServiceWithActive } from "../flash-sale/get-active-flash-sales"
 import { allocateFlashUnits, campaignRemaining } from "../../lib/flash-sale-allocation"
@@ -36,7 +36,16 @@ export type ItemUnits = { line_item_id: string; units: number; max_quantity: num
 const num = (v: Amount) =>
   typeof v === "object" && v !== null && "numeric" in v ? Number(v.numeric ?? 0) : Number(v ?? 0)
 
-const big = (v: Amount) => (typeof v === "object" && v !== null && "numeric" in v ? (v.numeric ?? 0) : (v ?? 0))
+/** ค่าสำหรับ `MathBN`: BigNumber / raw (`{ value }`) ส่งตรง (ไม่ผ่าน JS number — FS-39); object ที่มีแค่ `numeric` → numeric */
+const big = (v: Amount): BigNumberInput => {
+  if (v === null || v === undefined) {
+    return 0
+  }
+  if (typeof v === "object" && !(v instanceof BigNumber) && !("value" in v) && "numeric" in v) {
+    return v.numeric ?? 0
+  }
+  return v as BigNumberInput
+}
 
 /**
  * กฎข้อ 35c/d2 (pure): line ที่ `k < min(quantity, max_quantity)` → item เดิมทั้งก้อน (คง id, adjustments, product, …) แต่ `quantity = k`
@@ -61,8 +70,8 @@ export function eligibleItemsView<T extends ContextItem>(items: T[], allocations
     return {
       ...item,
       quantity: k,
-      subtotal: MathBN.mult(MathBN.div(big(item.subtotal) as BigNumberInput, quantity), k),
-      original_total: MathBN.mult(MathBN.div(big(item.original_total) as BigNumberInput, quantity), k),
+      subtotal: MathBN.mult(MathBN.div(big(item.subtotal), quantity), k),
+      original_total: MathBN.mult(MathBN.div(big(item.original_total), quantity), k),
     }
   })
   return changed ? view : undefined
@@ -77,15 +86,21 @@ export const flashDryRun = {
 /**
  * FS-36 (กฎข้อ 41a): มี automatic promotion ที่ active ณ ตอนนี้ (status + ช่วงเวลา campaign — `listActivePromotions` ตัวเดียวกับที่
  * `computeActions` ใช้) ซึ่ง campaign มี `FlashSaleConfig` — ไม่ใช่ "ระบบเคยมี config"
+ * FS-39 (review #673 nit 1): อ่าน campaign ที่มี config ก่อน แล้วให้ Promotion module กรอง `campaign.id` ฝั่ง DB + `take: 1`
+ * (ไม่ดึง automatic promotion ทั้งหมด) — กรองผ่าน `campaign` ไม่ใช่ `campaign_id` เพราะ `listActivePromotions` กระจาย filter เข้าแขนง
+ * `campaign_id: null` ด้วย (`campaign_id` จะทับ null แล้วข้ามเงื่อนไขช่วงเวลาของ campaign) ผลตัดสินเท่าเดิม
  */
 async function hasActiveFlashCampaign(promotionModule: PromotionServiceWithActive, flashSale: FlashSaleModuleService) {
-  const promotions = await promotionModule.listActivePromotions({ is_automatic: true }, { select: ["id", "campaign_id"] })
-  const campaignIds = [...new Set(promotions.map((p) => p.campaign_id).filter((c): c is string => !!c))]
+  const configs = await flashSale.listFlashSaleConfigs({}, { select: ["campaign_id"] })
+  const campaignIds = [...new Set(configs.map((c) => c.campaign_id).filter((c): c is string => !!c))]
   if (!campaignIds.length) {
     return false
   }
-  const [config] = await flashSale.listFlashSaleConfigs({ campaign_id: campaignIds }, { take: 1, select: ["id"] })
-  return !!config
+  const [promotion] = await promotionModule.listActivePromotions(
+    { is_automatic: true, campaign: { id: campaignIds } },
+    { take: 1, select: ["id"] }
+  )
+  return !!promotion
 }
 
 type PromotionLike = { code?: string | null; campaign_id?: string | null; application_method?: { max_quantity?: number | null } | null }

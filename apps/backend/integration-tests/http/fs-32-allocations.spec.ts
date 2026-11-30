@@ -194,6 +194,20 @@ medusaIntegrationTestRunner({
       })
     })
 
+    // FS-39 (review #669 nit): allocation ค้างของ line ที่ไม่อยู่ใน cart แล้ว (variant + quantity ตรงกับ order item) ไม่ถูก map เข้า order
+    it("order: an allocation of a line no longer in the cart is not mapped even if variant and quantity match", async () => {
+      const campaignId = await setupFlashSale({})
+      const customer = await createCustomer()
+      const cartId = await createReadyCart(customer.id, 3)
+      await flashSale.replaceCartAllocations(cartId, [
+        { line_item_id: "cali_gone", variant_id: variantId, campaign_id: campaignId, quantity: 3, units: 1 },
+      ])
+      const { result: order } = await completeCartWorkflow(container).run({ input: { id: cartId } })
+
+      const res = await get(`?order_id=${order.id}`, customer.headers)
+      expect(res).toEqual(expect.objectContaining({ status: 200, data: { lines: [], stale: false } }))
+    })
+
     it("a cart/order of another customer or an unknown id → 404", async () => {
       const campaignId = await setupFlashSale({})
       const owner = await createCustomer()

@@ -50,7 +50,11 @@ export type LineAllocation = {
   campaign_ids: string[]
 }
 
-const time = (v: AllocatableLine["created_at"]) => (v ? new Date(v).getTime() : 0)
+/** ไม่มีค่า / parse ไม่ได้ → 0 (comparator ไม่ได้ NaN จึง transitive — FS-39) */
+const time = (v: AllocatableLine["created_at"]) => {
+  const t = v ? new Date(v).getTime() : 0
+  return Number.isNaN(t) ? 0 : t
+}
 
 /**
  * กฎข้อ 34b–c: แจก R ให้ line ตามลำดับ `created_at` (เก่าก่อน; เท่ากัน → `id`) — Q-R52-1 (ก)
