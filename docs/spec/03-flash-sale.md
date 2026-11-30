@@ -644,6 +644,8 @@ FlashSaleCartAllocation   (ใหม่ใน FS-29 — เขียนโดย
         `quantity = k`, `subtotal = MathBN.mult(MathBN.div(subtotal, quantity), k)`, `original_total = MathBN.mult(MathBN.div(original_total, quantity), k)` (k = 0 → ทั้งสองเป็น 0 — Medusa ข้าม item);
         line อื่นส่งค่าเดิม; ไม่มี line ที่ต้องปรับ → ไม่คืน `items` (context เดิมของ Medusa) — **ห้าม**แก้ `amount` ของ action/adjustment เอง (ADR-038 Decision ข้อ 2);
     (d) บันทึก allocation ของทุก line สมาชิก (`units = k`, `quantity` = quantity ของ line) ด้วย `replaceCartAllocations` ใน handler เดียวกัน คืน compensation input = ชุดเดิม;
+    (d2) (review #667) `items` ที่ hook คืนแทน `items` ของ context ทั้งชุด (merge แบบ shallow — `get-actions-to-compute-from-promotions.js:28–31`) → ต้องคืน**ทุก** line เสมอเมื่อคืน `items`;
+        integration ของ AC-38 ต้องมีเคส cart ที่มี line flash เกินสิทธิ์ + line ที่ไม่ใช่ flash ซึ่งได้ส่วนลดจาก promotion อื่น → line หลังได้ adjustment เท่าเดิม;
     (e) ข้อจำกัดที่ยอมรับ (Q-R52-3): automatic promotion ที่ไม่ใช่ flash ซึ่ง target line เดียวกับ flash ถูกคำนวณบนมุมมองเดียวกัน; flash promotion แบบ allocation `once`/`across`/target `order` อาจนับหน่วยมากกว่าที่ Medusa ลดจริง
         (ทิศที่ร้านไม่เสียเงิน — กฎข้อ 14 กำหนด target `items` อยู่แล้ว); บันทึกใน JSDoc ของ helper และเพิ่ม 3 ข้อของ ADR-038 Consequences บรรทัดสุดท้ายในเช็กลิสต์ bump ของ spec 07
 36. (FS-30 — **แทนกฎข้อ 9** ส่วนการจองตอน complete; กฎข้อ 3, 12 ปรับตาม) `reserveFlashSaleForCart` นับ units ต่อ campaign = Σ `units` ของ allocation (cart นี้) ของ line ที่**ยังมี adjustment** จาก promotion ของ campaign นั้น
@@ -755,7 +757,7 @@ FS-33 เปิดให้เพิ่มเกินสิทธิ์จา�
 integration ในเครื่องรันทีละไฟล์ (FS-30/31/32) · ตารางรวม: ROADMAP รอบ 52
 
 ### Open questions (รอบ 52)
-- ✅ ตอบแล้ว owner 2026-11-30: accepted — **ADR-038** (proposed) — owner accept ทางเลือก A/R1/S1 และการขยายความกฎข้อ 2/ADR-003 (เราส่งฐานหน่วยที่มีสิทธิ์ `subtotal ÷ quantity × k` ให้ Medusa — จำนวนเงินส่วนลดยังมาจาก Medusa) — **บล็อก FS-29**
+- ✅ ADR-038 **accepted** owner 2026-11-30 (เดิม: proposed, บล็อก FS-29 — ไม่บล็อกแล้ว) — owner accept ทางเลือก A/R1/S1 และการขยายความกฎข้อ 2/ADR-003 (เราส่งฐานหน่วยที่มีสิทธิ์ `subtotal ÷ quantity × k` ให้ Medusa — จำนวนเงินส่วนลดยังมาจาก Medusa) — **บล็อก FS-29**
 - ✅ ตอบแล้ว owner 2026-11-30 = (ก) — **Q-R52-1** (เงิน — บล็อก FS-29) ตะกร้ามีหลายสินค้าในแคมเปญเดียวแต่สิทธิ์ไม่พอทุกชิ้น ให้ราคาแฟลชเซลกับชิ้นไหนก่อน:
   (ก) **[แนะนำ — default]** สินค้าที่เพิ่มลงตะกร้าก่อน — คาดเดาได้ แถวเดิมไม่เปลี่ยนราคาเมื่อเพิ่มสินค้าอื่น;
   (ข) ราคาสูงสุดก่อน — ลูกค้าได้ส่วนลดมากสุด แต่แถวเดิมอาจเสียราคาพิเศษเมื่อเพิ่มของแพงกว่า;

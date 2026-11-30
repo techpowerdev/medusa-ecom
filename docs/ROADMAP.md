@@ -9,7 +9,7 @@
 - **release ล่าสุด**: v0.4.0 (2026-11-30, #603 `e28133a7`, tag `v0.4.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.0)) — OPS-40 + รอบ 44–51 เป็น 🚀 (ตาราง: history หัวข้อ "รอบ 44–51")
 - **ยังไม่ release (→ v0.4.1)**: งาน CI ADR-037 (OPS-42/43 + CORE-101, train #666) + เอกสารรอบ 52/53 ·
   owner **ยังไม่ go-live** (release `develop → main` เป็นของ owner)
-- **รอบ 52 (hotfix v0.4.1, เสนอ 2026-11-30)**: flash ใช้สิทธิ์ครบ/สิทธิ์ไม่พอ/cap ครบ → ส่วนที่เกินคิดราคาปกติ (spec 03 รอบ 52, ADR-038 accepted owner 2026-11-30, Q-R52-1..4 = ก) — 7 task + ปิดรอบ · เริ่ม FS-29
+- **รอบ 52 (hotfix v0.4.1, ADR-038 accepted 2026-11-30)**: flash ใช้สิทธิ์ครบ/สิทธิ์ไม่พอ/cap ครบ → ส่วนที่เกินคิดราคาปกติ (spec 03 รอบ 52, ADR-038 accepted owner 2026-11-30, Q-R52-1..4 = ก) — 7 task + ปิดรอบ · เริ่ม FS-29
 - **รอบปัจจุบัน**: รอบ 51 ปิดแล้ว 2026-11-30 (13 task + SEC-1 ☑ — PR นี้ปิดรอบ) · งาน CI ADR-037 (OPS-42/43 6 shard + CORE-101) ☑ train #666 — median e2e 16.4 นาที ·
   รอบ 43 "หลัง go-live" (14 task) รอ owner สั่ง
 - **รอ owner ตัดสิน**: Q-R49-5/6 + `disabled={updating}` (รอบ 49) · เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -102,6 +102,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
 ที่มาอยู่ใน history หัวข้อ "รอบ 44–51" และ `docs/evidence/r51/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30) ไม่มีโค้ดใน PR ปิดรอบ
+
+**รอบ 52 (review #667)**: ตาราง `FlashSaleCartAllocation` ไม่มีการล้างแถวของ cart ที่ถูกทิ้ง (job ล้างตามอายุ) · dropdown ตะกร้ายิง route allocation ทุกครั้งที่เปิด (เฉพาะ cart ที่มี flash — ยอมรับ)
 
 **งาน CI รอบ 51 (#663/#665/#666)**: flaky ใหม่ `e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 (Enter ใน search drawer) ล้มครั้งแรกแล้วผ่านตอน retry ใน attempt 3 ของ run 46309055176 — ตั้ง task แก้ (ไม่ rerun เงียบ — ADR-037) · nit: JSON report ต่อ shard 17–30 MB (ตัด `attachments[].body` ก่อนอัปโหลด) · `--changed` ของ flaky summary นับเฉพาะ `apps/storefront/e2e/**`
 
@@ -217,7 +219,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
-| OPS-44 | 07 | (ขั้น A) bump `@medusajs/*` 2.22.7 + dependency ของ admin ตาม dashboard + แก้ตามกฎ 26 + เช็กลิสต์ 1–24 | v0.4.1 release, PR เอกสารรอบ 53 | ✓ | ☐ |
+| OPS-44 | 07 | (ขั้น A) bump `@medusajs/*` 2.22.7 + dependency ของ admin ตาม dashboard + แก้ตามกฎ 26 + เช็กลิสต์ bump ทุกข้อ ณ ตอน bump (รวมข้อที่ FS-31 เพิ่มตาม ADR-038) | v0.4.1 release, PR เอกสารรอบ 53 | ✓ | ☐ |
 | OPS-45 | 07 | ถอด soft-delete แถว `failure` ใน `ops-alert.ts` (Notification retry ด้วย id เดิมตั้งแต่ 2.22.7) | OPS-44, Q-R53-2 | — | ☐ |
 | OPS-46 | 07 | runbook อัปเกรด/ย้อนกลับข้าม BullMQ 6 + `rediss://` ใน `production.md` | PR เอกสารรอบ 53 | — | ☐ |
 | OPS-47 | 07 | (ขั้น B) bump 2.23.1 + React 19/Vite 8/Query/i18next + Express 5 + guard `/taxes` | OPS-44 (+ Q-R53-1), OPS-46 | ✓ | ☐ |

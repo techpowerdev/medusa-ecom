@@ -59,11 +59,11 @@ Status: accepted (owner 2026-11-30 — Q-R53-1 = ก release ขั้น A เ�
    - v0.4.1 (hotfix รอบ 52) ต้อง release ก่อน
    - จากนั้น OPS-44 ∥ OPS-46
    - แล้วจึง OPS-45 ∥ OPS-47
-   - ขั้น B เริ่มเมื่อ OPS-44 merge แล้ว และ release ขั้น A แยกก่อนตาม Q-R53-1 (แนะนำ)
+   - ขั้น B เริ่มเมื่อ OPS-44 merge แล้ว และ release ขั้น A (v0.4.2) แยกก่อนตาม Q-R53-1 = ก (owner 2026-11-30)
 4. **เกณฑ์ผ่านต่อขั้น** (AC-61–63, AC-72–73)
    - CI ทุก job เป็น `SUCCESS` บน PR ที่ sync กับ develop ล่าสุด: lint-typecheck, backend-tests ครบทุก suite, storefront-e2e ทุก shard, docker-worker-mode
    - `load-nightly` แบบ `workflow_dispatch` บน branch ผ่าน gate ความถูกต้อง (AC-2/AC-3)
-   - เช็กลิสต์ bump ข้อ 1–24 ติ๊กครบใน PR body พร้อมหลักฐาน
+   - เช็กลิสต์ bump ทุกข้อ ณ ตอน bump (รวมข้อที่ FS-31 เพิ่มตาม ADR-038) ติ๊กครบใน PR body พร้อมหลักฐาน
    - qa บน build แบบ production ทำ flow ต่อไปนี้: จ่ายด้วยบัตร, พร้อมเพย์, คืนเงิน (admin และคืนอัตโนมัติ), flash sale, ซื้อกลุ่ม (join → จ่าย → order), e-voucher (ซื้อ → ได้ code → ส่งซ้ำ), affiliate (ลิงก์ → order → commission → portal), และหน้า admin custom ทุกหน้า/widget ทั้งภาษา en และ th
    - ขั้น B ต้องผ่าน `tools/ops/smoke-redis-outage.sh` และ `smoke-worker-mode.sh` ด้วย
 5. **การย้อนกลับ (rollback)**
