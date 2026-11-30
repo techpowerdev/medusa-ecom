@@ -32,7 +32,7 @@ export async function sendOpsAlert(
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const notification = container.resolve(Modules.NOTIFICATION)
 
-  // idempotency_key เป็น column ของ notification (unique) แต่ FilterableNotificationProps ของ 2.22.1 ไม่ประกาศ
+  // idempotency_key เป็น column ของ notification (unique) แต่ FilterableNotificationProps ยังไม่ประกาศ (ตรวจแล้วถึง 2.23.1)
   const existing = await notification.listNotifications(
     { idempotency_key: alert.idempotency_key } as unknown as FilterableNotificationProps,
     { select: ["id", "status"] }

@@ -22,7 +22,7 @@ storefront จาก **Medusa Next.js Starter** เราขยายควา�
    https://medusajs.com/integrations (ต้องรองรับ Medusa v2 เวอร์ชันที่ pin และเพิ่ม dependency ผ่าน spec/ADR) หาก Medusa มีให้แล้ว → ใช้/ขยายต่อ หากคิดว่าของ Medusa
    ไม่เพียงพอ → เขียน ADR ใน `docs/decisions/` ก่อน และต้องได้รับการอนุมัติ
    **หน้า admin (`src/admin/`) — ใช้ของ Medusa ตามลำดับนี้ก่อนเขียนเอง** (อ้างอิง https://docs.medusajs.com/resources/admin-components)
-   1) `@medusajs/dashboard` (export ตั้งแต่ v2.21.0; เรา pin 2.22.1): `@medusajs/dashboard/components` (เช่น `ActionMenu`,
+   1) `@medusajs/dashboard` (export ตั้งแต่ v2.21.0; เรา pin 2.23.1 — OPS-47): `@medusajs/dashboard/components` (เช่น `ActionMenu`,
       `SectionRow`, `JsonViewSection`, `DisplayId`, empty states, `Listicle`, `Thumbnail`, `Form`, `KeyboundForm`, `Combobox`,
       `CountrySelect`, `RouteDrawer`, `RouteFocusModal`, `StackedDrawer`, `StackedFocusModal`, `ConfigurableDataTable`,
       `DataGrid`, `LayoutComposer`), `@medusajs/dashboard/hooks` (hook ของ resource Medusa + query key factory,
@@ -201,10 +201,12 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - Next 16 ส่ง server action ทีละตัวตามคิว — e2e ที่จำลอง race ระหว่าง action สองตัว (เช่น poll กับ placeOrder) ต้องจำลองลำดับคิวที่เกิดได้จริง
   (PAY-17 #540) และ route mock ที่ส่ง server action ต่อไป backend ยังมีผลข้างเคียงจริง (เช่น `authorizePaymentSession` เปลี่ยน session เป็น
   canceled ก่อน throw — PAY-16 #541) ถ้าไม่ต้องการให้ตอบจาก browser แทน
-- Medusa 2.22.1: `refundPaymentsStep` กลืน error ของ provider (log อย่างเดียว) — คืนเงินล้มจะเงียบ (ADR-029: job `refund-failure-scan` + webhook
-  `refund.failed`); Notification module เมื่อเจอแถวเดิมของ `idempotency_key` ที่เป็น `failure`
-  จะส่งไป provider จริงด้วย id ใหม่แต่ไม่สร้างแถว (update หาไม่เจอ → แถวค้าง `failure`) → ทุกครั้งที่เรียกส่งอีเมลจริงซ้ำ — แจ้ง ops ผ่าน `sendOpsAlert`
-  (soft-delete แถว `failure` ก่อนส่ง) เท่านั้น
+- Medusa 2.22.1–2.23.1: `refundPaymentsStep` กลืน error ของ provider (log อย่างเดียว — ข้อความ log ตั้งแต่ 2.22.7 คือ "…trying to refund payment…")
+  — คืนเงินล้มจะเงียบ (ADR-029: job `refund-failure-scan` + webhook `refund.failed`); แจ้ง ops ผ่าน `sendOpsAlert` เท่านั้น
+  (ตั้งแต่ 2.22.7 Notification module retry แถว `failure` ของ `idempotency_key` เดิมด้วย id เดิม — OPS-45 ถอด soft-delete แล้ว; key ของ alert ต้องผูกกับเหตุการณ์)
+- promotion rule ที่อ้าง attribute ที่ flow นั้นไม่ส่งใน context: ตั้งแต่ 2.23.1 **ไม่ตัด** rule operator `ne` (ถือว่าผ่าน) ต่างจาก ≤ 2.23.0 ที่ตัดทุก operator
+  → rule ที่ต้อง "ไม่ผ่านเมื่อไม่มี context" ใช้ `eq` (ADR-009 ภาคผนวก: `exclusivity.code_applied eq "false"`, OPS-47 #688); ตอน bump Medusa
+  ให้ไล่ flow ที่คำนวณ promotion นอก cart (draft order, order edit/exchange/claim) เทียบ baseline เวอร์ชันเดิมด้วย integration
 - คืนเงิน PromptPay ของ Stripe เป็น async (`requires_action` — Stripe อีเมลลูกค้าขอเลขบัญชี) และ Medusa นับ refunded ทันที; บัญชี Stripe test
   ส่งอีเมลได้เฉพาะอีเมลบัญชี → e2e ที่คืนเงินพร้อมเพย์จริงใช้อีเมลลูกค้าจาก secret `E2E_PROMPTPAY_REFUND_EMAIL` (repo public — ห้ามอีเมลนี้
   ลงโค้ด/log/evidence, ปิด trace ของ spec นั้น และเปิดดู PNG ก่อน commit)
