@@ -686,7 +686,7 @@ spec 06 AC-28 (วงเล็บ "ล้มบน develop"), spec 07 เช็�
 - (review #534) spec 04 AC-75 ผล red/green ยาวแทรกหน้า AC — คงไว้ (เป็นหลักฐาน)
 - บทเรียนกระบวนการ (เช่น `test:integration:http -- <path>` ไม่กรองไฟล์, mock RadioGroup ทั้งก้อน, คิว server action ของ Next 16, retry แถว failure ของ Notification module) → session หลักนำไป `CLAUDE.md` (ไม่ใช่ task)
 
-## รอบ 44–51 (ย้ายจาก ROADMAP ตอนปิดรอบ 51, 2026-11-30 → release v0.4.0 #603)
+## รอบ 44–51 (ย้ายจาก ROADMAP ตอนปิดรอบ 51, 2026-11-30 → 🚀 release v0.4.0 #603 `e28133a7` 2026-11-30 — ☑ ในหัวข้อนี้ทั้งหมด = 🚀 v0.4.0)
 
 ย้ายจาก `docs/ROADMAP.md` (develop `eebc0497`) — คัดลอกตรงทุกตัวอักษร (ลดระดับหัวข้อ `##` → `###` เท่านั้น) · สัญลักษณ์ ณ วันย้าย: ทุก task ☑ (ยังไม่ release — v0.4.0 #603 รอ owner) ·
 แถว R51-close = PR ปิดรอบนี้ · OPS-42/43 และ CORE-101 (งาน CI ADR-037) ยังทำอยู่ — สถานะปัจจุบันดู ROADMAP หัวข้อ "งาน CI ต่อจากรอบ 51" ·

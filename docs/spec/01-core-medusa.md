@@ -3172,7 +3172,7 @@ none (ไม่มี model/workflow/route ใหม่ — PAY-26 เปลี�
          ปัด 2 ตำแหน่งครั้งเดียวตอนแสดง ไม่ส่งตัวเลขกลับ backend (แบบ helper ของ CORE-67); กฎ "ห้ามคำนวณยอดเอง" ของข้อ 81/115/120 ยกเว้นเฉพาะการแยกอัตโนมัติ/โค้ด/ภาษีข้างบน;
      (f) `retrieveCart` เพิ่ม `+items.tax_total,+shipping_methods.total,+shipping_methods.tax_total` (และ field ในตาราง "What Medusa already gives us" ที่ payload ไม่มี); `retrieveOrder` เพิ่ม `+promotions.code,+promotions.is_automatic`
          (+ field ของ shipping method ถ้าไม่มา) — builder ยืนยันใน e2e จาก API จริง ไม่ hardcode
-159. (SFUI-24c — B2 แถวสินค้า; owner 2026-11-29; **แทนกฎข้อ 123, 124, 125b–d และราคารวมของแถวในกฎข้อ 81a/105a**) แถวสินค้าใน `/cart`, preview ของ checkout, dropdown ตะกร้า, order-completed และ account order details:
+159. (รอบ 52: line ที่ได้ราคาแฟลชเซลบางชิ้น → สองบรรทัดย่อยตาม spec 03 กฎข้อ 39 — Σ ยังเท่ากับข้อ (c)) (SFUI-24c — B2 แถวสินค้า; owner 2026-11-29; **แทนกฎข้อ 123, 124, 125b–d และราคารวมของแถวในกฎข้อ 81a/105a**) แถวสินค้าใน `/cart`, preview ของ checkout, dropdown ตะกร้า, order-completed และ account order details:
      (a) **ไม่มียอดรวมต่อแถว** — ไม่ render `product-price`/`product-original-price` ในแถว (ลบ `common/components/line-item-price` เมื่อไม่มีผู้ใช้; `product-price` ของ PDP/การ์ดสินค้าเป็นคนละ component ไม่เปลี่ยน);
          แสดงราคาต่อชิ้น `product-unit-price` = ยอดของ line (กฎข้อ 158c) ÷ `quantity` และจำนวน `product-quantity` ในรูป "฿<ราคาต่อชิ้น> × <จำนวน>" ทุก qty (เลิกซ่อนเมื่อ qty 1);
          `/cart` (`type="full"`) จำนวนคือ select เดิม (`product-select-button`) — ไม่มีข้อความ "× n" ซ้ำ; ลบคอลัมน์ "รวม" ของตาราง; < small (กฎข้อ 105) ราคาต่อชิ้นอยู่ตำแหน่งเดิมของราคารวม;
@@ -3345,7 +3345,7 @@ none
      (d) ทำซ้ำไม่ได้และหลักฐานหมดอายุ → ไม่แก้ตามการเดา รายงานพร้อมผลที่รัน (แบบ spec 08 กฎ 32d)
 
 ### Acceptance criteria (รอบ 51 CI)
-- AC-206 (CORE-101, กฎข้อ 163) (a) PR และ `docs/evidence/core/CORE-101-tests.txt` มี run id ที่อ่าน, ขั้นที่ล้ม, request ที่ล้าง cookie พร้อม header และข้อสรุป H — ไม่มีข้อนี้ = ไม่ผ่าน;
+- ☑ AC-206 (CORE-101, กฎข้อ 163 — (d) ตรวจแล้วใน train #666 ที่รวม OPS-43: run 46335871067 summary `storefront-e2e` "ไม่มี test flaky" ล้มจริง 0) (a) PR และ `docs/evidence/core/CORE-101-tests.txt` มี run id ที่อ่าน, ขั้นที่ล้ม, request ที่ล้าง cookie พร้อม header และข้อสรุป H — ไม่มีข้อนี้ = ไม่ผ่าน;
   (b) diff ของ spec: จำนวน `expect(` ใน `expectSignInAgain` และขั้น reload ไม่ลด, ไม่มี `waitForTimeout`, ไม่เปลี่ยน timeout ใดๆ;
   (c) ในเครื่อง (prod build) `pnpm --filter storefront exec playwright test e2e/core-14g-action-stale-jwt.spec.ts --repeat-each=20` ผ่าน 20/20 — ถ้าทำให้ล้มได้ก่อนแก้ (เช่น `--repeat-each` ขณะเครื่องโหลดสูง) แนบผล red;
   (d) CI ของ PR เขียว; ส่วน "ไม่อยู่ในรายการ flaky ของ summary `storefront-e2e`" ให้ตรวจใน **PR ที่ merge หลังสุด**ระหว่าง CORE-101 กับ OPS-43
@@ -3362,7 +3362,7 @@ none
 ### Tasks (รอบ 51 CI)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| CORE-101 | (CI) หาสาเหตุ/แก้ flaky `core-14g` AC-120 — cookie cart หายหลัง action (กฎข้อ 163) | `apps/storefront/e2e/core-14g-action-stale-jwt.spec.ts`, `docs/evidence/core/CORE-101-tests.txt` | ~20 LOC test | AC-206 | PR เอกสาร OPS-CI (ADR-037) | — (test เท่านั้น) | — |
+| CORE-101 | ☑ #666 (train) — (CI) หาสาเหตุ/แก้ flaky `core-14g` AC-120 — cookie cart หายหลัง action (กฎข้อ 163) | `apps/storefront/e2e/core-14g-action-stale-jwt.spec.ts`, `docs/evidence/core/CORE-101-tests.txt` | ~20 LOC test | AC-206 | PR เอกสาร OPS-CI (ADR-037) | — (test เท่านั้น) | — |
 
 ลำดับ: CORE-101 ∥ OPS-42 ∥ OPS-43 (spec 07) — อ่าน artifact ของ #651/#660 ก่อนหมดอายุ
 

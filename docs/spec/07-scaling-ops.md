@@ -829,8 +829,8 @@ none
 ### Tasks (รอบ 51 CI)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | ชนไฟล์ |
 |----|------|------|------|----|---------|------|
-| OPS-42 | (CI, ADR-037) shard `storefront-e2e` 4 ชุด + job รวมชื่อเดิม + artifact ต่อ shard + ตัดสิน webhook Stripe ที่ job รวม (กฎข้อ 23) | `.github/workflows/ci.yml`, `apps/backend/src/__tests__/{ci-workflow,prod-guards}.unit.spec.ts`, `docs/ops/production.md` (~:111), e2e ที่ล้มเพราะแบ่ง shard (ถ้ามี — กฎข้อ 23e) | ~100 LOC yaml + ~120 LOC test | AC-56, AC-57 | PR เอกสาร OPS-CI (ADR-037); SEC-1 #660 merge แล้ว (ยืนยันด้วย `gh pr view 660 --json state`) | `ci.yml` (OPS-37 ☐ ทำต่อ shard) |
-| OPS-43 | (CI, ADR-037) `retries` 1 เฉพาะ CI + trace `retain-on-failure` + JSON report + สรุป flaky ใน summary ของ job รวม (กฎข้อ 24) | `apps/storefront/playwright.config.ts`, `tools/ci/e2e-flaky-summary.mjs` (+ `.test.mjs`, `tools/ci/fixtures/e2e-flaky-summary/`), `.github/workflows/ci.yml`, `apps/storefront/e2e/ops-43-playwright-config.unit.spec.ts`, `ci-workflow.unit.spec.ts`, `docs/evidence/README.md`, `e2e/pay-19-promptpay-refunded-reload.spec.ts` (`retries: 0`), comment ใน `e2e/sec-1-stripe-key-out-of-trace.unit.spec.ts` + `e2e/support/stripe-api.ts` | ~120 LOC + ~180 LOC test | AC-58, AC-59 | OPS-42; SEC-1 #660 | `ci.yml`, `ci-workflow.unit.spec.ts` (OPS-42 → 43) |
+| OPS-42 | ☑ #666 (train) — (CI, ADR-037) shard `storefront-e2e` 6 ชุด (Q-R51-CI-1) + job รวมชื่อเดิม + artifact ต่อ shard + ตัดสิน webhook Stripe ที่ job รวม (กฎข้อ 23) | `.github/workflows/ci.yml`, `apps/backend/src/__tests__/{ci-workflow,prod-guards}.unit.spec.ts`, `docs/ops/production.md` (~:111), e2e ที่ล้มเพราะแบ่ง shard (ถ้ามี — กฎข้อ 23e) | ~100 LOC yaml + ~120 LOC test | AC-56, AC-57 | PR เอกสาร OPS-CI (ADR-037); SEC-1 #660 merge แล้ว (ยืนยันด้วย `gh pr view 660 --json state`) | `ci.yml` (OPS-37 ☐ ทำต่อ shard) |
+| OPS-43 | ☑ #666 (train) — (CI, ADR-037) `retries` 1 เฉพาะ CI + trace `retain-on-failure` + JSON report + สรุป flaky ใน summary ของ job รวม (กฎข้อ 24) | `apps/storefront/playwright.config.ts`, `tools/ci/e2e-flaky-summary.mjs` (+ `.test.mjs`, `tools/ci/fixtures/e2e-flaky-summary/`), `.github/workflows/ci.yml`, `apps/storefront/e2e/ops-43-playwright-config.unit.spec.ts`, `ci-workflow.unit.spec.ts`, `docs/evidence/README.md`, `e2e/pay-19-promptpay-refunded-reload.spec.ts` (`retries: 0`), comment ใน `e2e/sec-1-stripe-key-out-of-trace.unit.spec.ts` + `e2e/support/stripe-api.ts` | ~120 LOC + ~180 LOC test | AC-58, AC-59 | OPS-42; SEC-1 #660 | `ci.yml`, `ci-workflow.unit.spec.ts` (OPS-42 → 43) |
 
 ลำดับ: OPS-42 → OPS-43 · CORE-101 (spec 01 กฎข้อ 163 — flaky `core-14g`) ∥ ทั้งสอง · ไม่บล็อก v0.4.0/R51-close · ไม่มี dependency ใหม่
 (`actions/download-artifact@v4` เป็น action ทางการรุ่นเดียวกับ `upload-artifact@v4`) · ข้อความ CLAUDE.md ข้อ 6 / หัวข้อ merge และ `.claude/agents/qa.md`: session หลักแก้หลัง OPS-43 merge (ADR-037 Consequences)
@@ -838,6 +838,255 @@ none
 ### Open questions (รอบ 51 CI)
 - **Q-R51-CI-1** [**ตอบแล้ว: ก — owner 2026-11-30** เพิ่มเป็น 6 shard (ทำใน PR ของ OPS-43 #665)] (ไม่ block — ถามเมื่อ AC-57c ไม่ผ่าน; คาดว่าไม่ต้องถาม เพราะประมาณได้ ~15 นาทีจาก run 46289811059) 4 shard ได้ median > 20 นาที (OPS-42 merge ไปแล้ว): (ก) **[แนะนำ]** เพิ่มเป็น 6 shard ใน PR ถัดไป (แก้ matrix + ตัวหาร; job ต่อ PR 15 — คิว runner แน่นขึ้น);
   (ข) คง 4 แล้วไล่ไฟล์ test ที่ช้าที่สุดจาก JSON report ก่อน
+
+## รอบ 53 — อัปเดต Medusa (2.22.1 → 2.22.7 → 2.23.1) (2026-11-30 — ADR-039 accepted)
+Status: accepted (owner อนุมัติแนวทางสองขั้นเมื่อ 2026-11-30 โดยให้ทำหลัง hotfix v0.4.1 ของรอบ 52; ADR-039 accepted owner 2026-11-30) · ตรวจบน develop `eebc0497` และ source ของ tag `v2.23.1` ·
+เลขกฎ/AC ต่อจากกฎข้อ 24 และ AC-59 ของรอบ 51 CI · เลขเช็กลิสต์ bump ต่อจากข้อ 18
+Goal (owner's words): อัปเดต Medusa จาก 2.22.1 เป็นสองขั้น — ขั้น A 2.22.1 → 2.22.7 (patch), ขั้น B → 2.23.x (ล่าสุด 2.23.1)
+Out of scope:
+- ใช้ฟีเจอร์ใหม่ของ 2.22.2–2.23.1 (Audit/RBAC, Adyen, `authCallbackValidated`, S3 presigned size, promotion events)
+- เปิด OpenTelemetry/`registerOtel`
+- bump React/Next ของ storefront
+- เปลี่ยน image ของ Postgres/Redis/Node
+- ไล่แก้ comment "2.22.1" ที่ยังจริงในเชิงประวัติ
+- ถอด workaround ที่ source ใหม่ยังไม่แก้ (กฎข้อ 28)
+
+### What Medusa already gives us (รอบ 53)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ขั้นตอนอัปเกรด | release notes ของ GitHub (docs v2 ยังไม่มี upgrade guide — https://docs.medusajs.com/learn/update) | use as-is: map ทุก breaking change ในกฎข้อ 26–27 |
+| ชุด dependency ของ admin | `@medusajs/dashboard/package.json` + guard `src/admin/__tests__/deps.unit.spec.ts` (spec 08 AC-1) | use as-is: pin ตามที่ guard บอก |
+| Redis session / BullMQ 6 / ioredis 6 | Medusa สร้าง client เองจาก `redisUrl` | use as-is: เราไม่ตั้ง `redisOptions`/`workerOptions`/`jobId`/priority เอง (`medusa-config.ts:24–38`, `src/lib/infra-modules.ts:38–74`; ADR-012 ภาคผนวก) |
+| matcher ของ Express 5 | Medusa แปลง `*` เปล่าเป็น `{*splat}` และรับ `RegExp` | use as-is + static guard ของเรา (กฎข้อ 27a) |
+| retry อีเมลแถว `failure` | Notification 2.22.7 (#16951) retry ด้วย id เดิม | ใช้ของ Medusa → ถอด workaround (OPS-45) |
+| refund ที่ provider ล้ม | `refundPaymentsStep` 2.23.1 ยังกลืน error; Payment module ยัง soft-delete แถว `failed` | คง ADR-029 (job + subscriber) |
+| Stripe customer เดียว | `createAccountHolder` 2.23.1 ยังใช้ `idempotency_key = customer.id` ทุก provider | คง ADR-035 (subclass) |
+| `code`/`type` ของ error ฝั่ง storefront | `FetchError` ของ js-sdk 2.23.1 ยังทิ้ง | คง ADR-028 (`medusaFetch`) |
+
+### Data model / Workflows / API routes / Admin UI / Storefront
+none (ไม่มีของใหม่) แก้แค่โค้ดเดิมให้ผ่านบนเวอร์ชันใหม่ และเพิ่ม `POST /store/carts/:id/taxes` เข้ารายการ guard เดิมของ PAY-28 (กฎข้อ 27j)
+
+### Business rules (รอบ 53)
+25. (OPS-44, OPS-47 — ADR-039 ข้อ 1) **เวอร์ชัน** pin exact ทั้งหมด
+    (a) **ขั้น A**: `@medusajs/*` ทุกตัวเป็น `2.22.7`
+        - root `@medusajs/eslint-plugin`
+        - `apps/backend/package.json:31–41,53`
+        - `apps/storefront/package.json:22,23,43`
+
+        ห้ามใช้ 2.22.5 (deprecated) dependency ร่วมของ admin ตาม `deps.unit.spec.ts` คือค่าใน `@medusajs/dashboard@2.22.7/package.json` (`@medusajs/ui`, `@medusajs/icons`, `react-hook-form`, `@hookform/resolvers`, `zod`, `@tanstack/react-query`, `react-router-dom`, `react-i18next`, devDependency `i18next`) และ `vite` (devDependency) ต้อง ≥ เวอร์ชันที่ dashboard ใช้ (release notes ระบุ 7.3.7)
+    (b) **ขั้น B**: `@medusajs/*` ทุกตัวเป็น `2.23.1` และชุดเดียวกันใน PR เดียว
+        - `@medusajs/ui` 4.3.0
+        - `react`/`react-dom` 19.3.1 และ `@types/react`/`@types/react-dom` 19.3.0 (devDependencies ของ backend `:59,60,64,65` เปลี่ยนจาก `^` เป็น exact เพราะ peer `^19.3.1` ของ `@medusajs/medusa`/`ui`/`draft-order` "ไม่รองรับช่วงกว้าง")
+        - `vite` 8.3.8
+        - `@tanstack/react-query` 5.107.1, `react-i18next` 18.0.1, `i18next` 27.1.1, `react-router-dom` 7.18.5, `zod` 4.6.7
+        - `react-hook-form`/`@hookform/resolvers` ตาม dashboard
+
+        ถ้าตัวเลขเหล่านี้ (มาจาก release notes) ไม่ตรงกับ `package.json` ของ 2.23.1 ที่ติดตั้งจริง ให้ยึดของที่ติดตั้ง แล้วบันทึกไว้ใน PR body
+    (c) `@medusajs/instantsearch-adapter` ใช้เวอร์ชันเดียวกับ `@medusajs/*` ถ้าเวอร์ชันนั้นไม่ได้ publish ให้ใช้เวอร์ชันล่าสุดที่ ≤ เป้าหมาย แล้วบันทึกผล `npm view @medusajs/instantsearch-adapter versions`
+        storefront คง React 19.0.5 / Next 16.3.8
+    (d) `minimumReleaseAge` ของ pnpm 12: ทุก package ที่เวอร์ชันเปลี่ยนใน lockfile diff (รวม transitive) ต้อง publish มาแล้ว ≥ 24 ชม. ก่อน push
+        ตรวจด้วย `npm view <pkg>@<ver> time` สำหรับ direct dependency ที่เปลี่ยน และดูว่า `pnpm install --frozen-lockfile` ผ่านในเครื่องที่ล้าง store แล้ว
+        ห้าม commit `minimumReleaseAgeExclude` (CLAUDE.md)
+        ณ 2026-11-30: 2.22.7 ออก 13 พ.ย., 2.23.0 ออก 20 พ.ย., 2.23.1 ออก 26 พ.ย. (ผ่านเกณฑ์แล้ว)
+26. (OPS-44 — ขั้น A) สิ่งที่ต้องแก้หรือตรวจ ทุกข้อต้องมี test ที่ล้มเมื่อพฤติกรรมไม่เป็นตามที่คาด
+    (a0) **promotion `each`/`once` ต้องมี `max_quantity` (2.22.2 #17514 "reject null max_quantity for each and once allocations" — review #667)**: grep การสร้าง promotion ใน seed,
+        `integration-tests/**`, `apps/storefront/e2e/**` (support/fixtures) และ widget/route admin ของเรา (flash, ซื้อกลุ่ม `GB-*`, e-voucher) ที่ใช้ allocation `each`/`once` โดยไม่ตั้ง `max_quantity` → แก้ให้ตั้งค่า
+        แล้วยืนยันว่า flash ของ ADR-038 (ฐาน `subtotal ÷ quantity × max_quantity`) ยังได้ยอดเดิม; promotion เดิมใน DB production ที่ไม่มี `max_quantity` ให้ runbook ระบุวิธีตรวจก่อน deploy
+    (a) **Translation module stable (2.22.7)**: ถ้า 2.22.7 ติดตั้ง Translation module เป็นค่าเริ่มต้น (บูตแล้วมี warning ว่า module ซ้ำ หรือ flag `translation` ไม่มีผลแล้ว) ให้ลบสิ่งต่อไปนี้
+        - entry `{ resolve: '@medusajs/medusa/translation' }` (`medusa-config.ts:92–93`)
+        - `featureFlags.translation` (`:96–98`)
+        - `MEDUSA_FF_TRANSLATION` (`integration-tests/setup.js:9–12`)
+        - แก้ `src/__tests__/medusa-config.translation.unit.spec.ts`
+
+        integration ของ CORE-7 (เนื้อหาหลายภาษา) ต้องผ่านเหมือนเดิม ถ้ายังต้องใช้ entry/flag ให้คงไว้ แล้วใส่ log บูตเป็นหลักฐานใน PR
+    (b) **ข้อความ log ของ `refundPaymentsStep`**: 2.23.1 log ว่า `Error was thrown trying to refund payment - <payment_id> - …` (2.22.1 ใช้ "…cancel payment…")
+        ถ้าเวอร์ชันที่ติดตั้งเปลี่ยนแล้ว ให้แก้ runbook `docs/ops/production.md:357,363,367` และ `src/__tests__/ops-runbook.unit.spec.ts:271` ให้ตรงกับเวอร์ชันนั้น
+        และตรวจว่า `integration-tests/http/complete-after-payment-log.spec.ts:222` (findIndex "…refund payment") ยังชี้บรรทัดที่ตั้งใจ ไม่ใช่บรรทัดของ `refundPaymentsStep`
+    (c) **refund (#17748, #17489)**: characterization `integration-tests/http/refund-failure-scan.spec.ts:90–96` (refund ที่ provider ปฏิเสธ → แถว `failed` ถูก soft-delete) ต้องผ่าน ซึ่ง job `refund-failure-scan` พึ่งพฤติกรรมนี้
+        เพิ่ม assertion ว่า refund ที่ provider ปฏิเสธจาก `refundPaymentsWorkflow` ไม่สร้าง order transaction แล้ว เมื่อยืนยันได้ ให้ใส่ภาคผนวก ADR-029 บริบทข้อ 1 (ADR-039 Consequences)
+    (d) **`MathBN`/`BigNumber` throw เมื่อ input ผิด (2.22.2)**: grep `MathBN.` และ `new BigNumber(` ใน `apps/backend/src` ทุกจุดที่ input อาจเป็น `null`/`undefined`/`""` ต้องมี guard ก่อนเรียก (backend-tests ชุดเต็มคือหลักฐาน)
+    (e) **`path-to-regexp` v9 (2.22.4)**: matcher ที่ไม่ใช่ `:param` ล้วนต้องยัง match ตามเดิม (integration เดิมเป็นหลักฐาน)
+        - `/store/carts*`, `/store/payment-collections*` (`src/api/middlewares.ts:58,62` — CORE-6 AC-6)
+        - `/store/products*` (`store/evouchers/middlewares.ts:19` — EV-7a)
+        - `/store/shipping-options*` (`store/ownership/middlewares.ts:86`)
+        - `/admin/promotions/:id/*` (`admin/promotions/group-buy-lock.ts:170` — GB-25 AC-73)
+        - `AFFILIATE_PORTAL_MATCHER` (`affiliate/middlewares.ts:25`)
+    (f) **`auth_context` ของ route `/auth` (2.22.7 เปลี่ยน, 2.23.0 ย้อนคืน)**: flow สมัคร affiliate (`/auth/affiliate/emailpass/register` → `POST /affiliate/register`), สมัคร/login ลูกค้า และ CORE-14g (JWT ค้าง) ต้องผ่านทั้งสองขั้น
+    (g) **security headers (#17763)**: admin บน build แบบ production ต้องโหลดได้ (ไม่มี error CSP ใน console) และ storefront ต้องเรียก API ได้ (qa AC-63)
+    (h) **query `fields` ที่มีจุด (2.22.5/6)**: storefront ไม่ได้ 400 จาก `fields` ที่ส่งอยู่ (e2e ชุดเต็ม)
+27. (OPS-47 — ขั้น B) สิ่งที่ต้องแก้หรือตรวจ
+    (a) **Express 5 matcher**: string matcher ของเราใช้แค่ `:param` และ `*` ท้าย path ส่วน `AFFILIATE_PORTAL_MATCHER` เป็น `RegExp` ซึ่งรองรับ
+        เพิ่ม static unit `src/api/__tests__/express5-matchers.unit.spec.ts` ที่อ่าน `matcher` ทุกตัวจาก `defineMiddlewares` (`src/api/middlewares.ts` ส่งออก `routes`)
+        - string ต้องไม่มี `?`, `(`, `)`, `+`
+        - `*` อยู่ได้เฉพาะท้าย string
+        - `RegExp` ผ่าน
+
+        ข้อนี้กันรูปแบบที่ Express 5 throw ตอนบูต บูต `medusa start` ผ่านคือหลักฐานชั้นที่สอง ห้ามใช้ `req.params[0]` (grep ว่าง ณ `eebc0497`)
+    (b) **`req.body` เป็น `undefined` เมื่อไม่มี body parser**: ผู้อ่าน `req.body` ของเรากัน `undefined` ไว้แล้ว
+        - `store/ownership/middlewares.ts:45`
+        - `store/ownership/return-window.ts:68`
+        - `store/ownership/return-shipping-option.ts:36`
+        - `store/ownership/return-overrides.ts:27` (`isObject`)
+        - `normalize-email.ts:23` (`normalizeFields` เช็ก object)
+        - `store/carts/paid-session-guard.ts:40`
+        - `admin/promotions/group-buy-lock.ts:125`
+        - `affiliate/middlewares.ts:31`
+
+        code ใหม่ต้องกันแบบเดียวกัน integration ที่ผ่าน GET/DELETE ของ route ใต้ ownership middleware ต้องผ่าน
+    (c) **session store เป็น node-redis/`connect-redis` 11**: เราไม่ตั้ง `projectConfig.redisOptions` จึงไม่ต้องแปลง option
+        เพิ่มบรรทัดใน `docs/ops/production.md` หัวข้อ "Redis modules" (ตาราง `:15`) ว่า Redis ที่ใช้ TLS ต้องใช้ `rediss://` ใน `REDIS_URL` (ใส่ `url` ใน `redisOptions` ไม่ได้แล้ว) และ session เดิมยังใช้ได้
+        login admin/ลูกค้าบน compose prod (job `docker-worker-mode`) ต้องผ่าน
+    (d) **BullMQ 6 / ioredis 6**: ไม่มี `workerOptions`/`jobId` ที่มี `:`/priority ที่ hard-code/`debounce` ในโค้ดเรา (grep ว่าง)
+        รัน `tools/ops/smoke-redis-outage.sh` และ `tools/ops/smoke-worker-mode.sh` บนเวอร์ชันใหม่ แล้วแก้ข้อความ `docs/ops/production.md:63` ("ผลบน Medusa 2.22.1 / bullmq 5.13.0") ให้เป็นเวอร์ชันใหม่
+        RESP3 ค่าเริ่มต้นใช้กับ Redis 7 ได้ ไม่ตั้ง `protocol` เอง ส่วนการ deploy พร้อมกันและการ downgrade ไม่ได้อยู่ใน runbook (OPS-46)
+    (e) **OpenTelemetry SDK 3**: `instrumentation.ts` ไม่ import OTel (OPS-20b) จึงไม่ต้องแก้ ตรวจด้วย `src/__tests__/instrumentation.unit.spec.ts` ว่ายังผ่าน
+    (f) **React 19 / TanStack Table v9 ใน admin**
+        - `useRef` ทุกจุดมี argument แล้ว (grep `useRef<…>()` ว่าง)
+        - `ElementRef` → `ComponentRef` (`src/admin/components/common/number-input.tsx:2,15`)
+        - generic ของ `AffiliateListTable`/`useAffiliateList` (`src/admin/components/affiliate/list-table.tsx:21,73,83,93`) ต้องผ่าน constraint `DataTableRowData` ของ `@medusajs/ui` 4.3.0
+        - ไม่มี `createColumnHelper`/`ColumnDef`/`getToggleSelectedHandler` ของ `@tanstack/react-table` (grep ว่าง)
+
+        `pnpm --filter backend typecheck` (รวม `-p src/admin/tsconfig.json`) ต้องผ่าน ถ้า unit ของ jest import `DataTable` แล้วล้มเพราะ `@tanstack` เป็น ESM-only ให้เพิ่ม `transformIgnorePatterns` ใน `jest.config.js` ตาม release notes
+    (g) **i18next 27 / react-i18next 18**
+        - `src/admin/__tests__/i18n-setup.ts:14` `initImmediate: false` → `initAsync: false` (เปลี่ยนชื่อตั้งแต่ i18next 24)
+        - comment `:2–3` และ unit ที่พึ่งผล "Invalid input" ของ `optionalInt`/`optionalFloat` ของ `@medusajs/dashboard/lib`: ตอนนี้ `t()` บน instance ที่ยังไม่ init คืน `""` แทน `undefined` จึงต้องตรวจว่า unit ยังได้ข้อความเดิม ถ้าไม่ ให้แก้ assertion ให้ตรงกับผลจริงของ dashboard 2.23.1 โดยไม่ init instance กลาง (spec 10 กฎ 16 ยังมีผล)
+        - คำแปลที่ค่าว่างจะ fallback เป็นอังกฤษ จึงต้องมีการตรวจว่า `src/admin/i18n/json/th/*.json` ไม่มีค่าว่าง (ถ้า guard parity เดิมยังไม่ตรวจ ให้เพิ่ม)
+        - `src/admin/i18n/t.ts` ใช้ `getI18n()` อยู่แล้ว
+    (h) **TanStack Query 5.107 / Tailwind 4 ใน admin**
+        - callback ของ mutation ของเราใช้ ≤ 2 argument จึงไม่ต้องแก้
+        - เพิ่ม static unit (ใน `src/admin/__tests__/medusa-ui.unit.spec.ts` หรือไฟล์ใหม่): `src/admin/**/*.tsx` (ไม่รวม `__tests__`) ต้องไม่มี utility ที่ Tailwind 4 เปลี่ยนชื่อหรือความหมาย เป็นคำเดี่ยวใน string ของ class: `outline-none`, `rounded`, `shadow`, `shadow-sm`, `blur`, `ring`, `flex-shrink-*`, `flex-grow-*`, `bg-opacity-*`, `text-opacity-*`, `overflow-ellipsis`, `decoration-slice`, `decoration-clone` (ณ `eebc0497` พบแค่ `rounded-lg` ซึ่งไม่เปลี่ยน)
+        - admin ไม่มี `postcss.config.*` และ `medusa-config.ts` ไม่ตั้ง `admin.vite` จึงไม่ต้องแก้เรื่อง Vite 8
+    (i) **eslint-plugin 2.23.1**: `pnpm lint` ผ่านโดยไม่เพิ่ม `eslint-disable` ใหม่ ยกเว้นที่ PR อธิบาย
+    (j) **คำนวณภาษีใหม่แล้ว refresh payment collection (2.23.0)**: `POST /store/carts/:id/taxes` กลายเป็น route ที่ลบ/สร้าง payment session ได้ จึงต้องทำดังนี้
+        - เพิ่ม `[['POST'], '/store/carts/:id/taxes']` ในรายการ PAY-28 (`src/api/middlewares.ts:77–86`) และแก้ comment `:75–76`
+        - ย้ายแถว `POST /store/carts/:id/taxes` ใน `integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts:261` จากรายการที่ไม่ครอบไปเป็นรายการที่ครอบ (`:137` จาก 8 คู่เป็น 9 คู่)
+        - builder ของ OPS-47 แก้รายการ route ในกฎข้อ 30a ของ spec 06 ใน PR เดียวกัน (เพิ่ม `/taxes`, แก้ข้อความ "ไม่ครอบ `/taxes`")
+        - คำนวณภาษีของ cart ที่ complete แล้วตอนนี้ตอบ error ตรวจว่า `store-ownership.spec.ts:151,193` ยังผ่าน (cart ยังไม่ complete)
+    (k) **`registerUsage` ของ promotion ที่ไม่ active throw `NOT_ALLOWED` "Promotion <code> is not active." (2.23.0)**
+        - ด่าน FS-27 (`workflows/hooks/promotion-active.ts`) ยังทำงานก่อนใน `completeCartWorkflow.hooks.validate` จึงคง `PROMOTION_ENDED` ไว้ (`fs-27-promotion-ended.spec.ts` ผ่าน)
+        - **ต้องเพิ่ม integration**: ซื้อกลุ่มที่จ่ายหลัง campaign ของ `GB-<token>` หมดเวลาแล้ว (`workflows/group-buy/membership-payment.ts:114` `convertDraftOrderWorkflow.runAsStep`) → ได้ order ปกติ
+          ถ้าล้ม builder ต้องหยุดและรายงาน (ADR-039 Consequences) แล้วถาม owner ด้วย Q-R53-3 ห้าม merge ขั้น B
+    (l) **shipping method บังคับ (#17936, 2.23.1)**: complete cart ต้องมี shipping method สำหรับ line ที่ variant ผูก shipping profile
+        - กฎเทียบใน `src/modules/group_buy/utils/shipping-profile.ts:18` (spec 04 กฎข้อ 35 ที่ "เทียบเดียวกับ `validateShippingStep`") ต้องตรงกับ `validateShippingStep` ของ 2.23.1 ถ้าเงื่อนไขเปลี่ยนจาก `requires_shipping` ไปเป็น "ผูก profile" ให้แก้ตาม แล้วเพิ่ม unit
+        - e-voucher ไม่มี shipping profile (`workflows/evoucher/evoucher-pool.ts:50–51`) จึงไม่โดน
+        - k6 `tools/load/flash-sale.js:67` ใส่ method อยู่แล้ว
+        - integration/e2e ที่ complete โดยไม่ใส่ method จะล้ม ให้แก้ test โดยใส่ method ห้ามปิดการตรวจ
+28. (ทุกขั้น — ADR-039 ข้อ 6) **workaround ที่ต้องตรวจตอน bump** (ข้อเท็จจริงจาก source ของ tag `v2.23.1`; ขั้น A ตรวจกับ 2.22.7 ที่ติดตั้ง)
+    | workaround | ที่ | สถานะใน upstream | ผล |
+    |---|---|---|---|
+    | ADR-035 Stripe customer เดียว (#12526) | `src/modules/stripe-shared-customer/service.ts:4` (deep import `@medusajs/payment-stripe/dist/services`), `shared-customer.ts:21` | ยัง `idempotency_key = customer.id` ทุก provider; 2.22.3 bump Stripe SDK เป็น 23.1.0 | **คง** — ตรวจว่า path ของ deep import และ signature ของ `createAccountHolder` ยังเหมือนเดิม และ integration/e2e ของ PAY-26 ผ่าน |
+    | ADR-029 คืนเงินล้มไม่เงียบ | `src/jobs/refund-failure-scan.ts:8`, `src/subscribers/stripe-refund-webhook.ts:15` | `refundPaymentsStep` ยังกลืน error (ข้อความ log เปลี่ยน — กฎข้อ 26b); แถว `failed` ยัง soft-delete; Stripe provider ยังไม่จัดการ webhook `refund.*` | **คง** |
+    | soft-delete แถว `failure` ก่อนส่ง alert | `src/lib/ops-alert.ts:57–62` | 2.22.7 #16951: แถว `failure` ถูก retry ด้วย id เดิม แถว `success`/`pending` ถูกข้าม (แถวที่ retry ไม่อยู่ในค่าที่คืน) | **ถอด** ใน OPS-45 |
+    | PAY-6 กัน session ที่จ่ายแล้วถูกแทน (ADR-015) | `src/api/store/payment-collections/stripe-session-guard.ts:6` | 2.22.2 "ไม่แทน session เมื่อมี payment active" | **คง** เพราะ storefront พึ่ง 409 + code ของเรา และ characterization เดิมต้องผ่าน ถ้า Medusa ตอบก่อน guard ให้หยุดและรายงาน |
+    | PAY-28 guard แก้ cart ที่จ่ายแล้ว (ADR-036) | `src/api/middlewares.ts:75–86` | 2.23.0 `/taxes` refresh collection | **ขยาย** (กฎข้อ 27j) |
+    | PAY-8 B-1 (refund ก่อนสร้าง credit line) | `src/api/admin/payments/middlewares.ts:11` | ไม่พบใน release notes | **คง** — เช็กลิสต์ข้อ 12 |
+    | PAY-9 / ADR-025 reset collection หลังคืนเงิน | `integration-tests/http/payment-collection-reset.spec.ts:256,282` | ไม่พบการแก้ #17948 | **คง** — เช็กลิสต์ข้อ 14 |
+    | EV-15 / ADR-021 ลบ shipping method ค้าง | `src/workflows/hooks/refresh-cart-orphan-shipping.ts:5` | ไม่พบ | **คง** — `evoucher-orphan-shipping.spec.ts` ผ่าน |
+    | `createHook` มี handler เดียว | `src/workflows/hooks/complete-cart-validate.ts:20` | ไม่พบการเปลี่ยน (#17994 แก้แค่ lint) | **คงกฎ** — hook ที่ใช้ (`createCartWorkflow`/`completeCartWorkflow`/`updateCartPromotionsWorkflow`/`refreshCartItemsWorkflow.beforeRefreshingPaymentCollection`) ยังมีชื่อและ input เดิม (เช็กลิสต์ข้อ 3) |
+    | CORE-76 ข้อความ 409 "Cart is already being completed…" (lock ของ complete) | `src/api/store/carts/errors.ts:2` | ไม่พบ | **คง** — เช็กลิสต์ข้อ 17 |
+    | FS-27 `PROMOTION_ENDED` | `src/workflows/hooks/promotion-active.ts:8` (`listActivePromotions` นอก interface) | `registerUsage` throw แล้ว (กฎข้อ 27k) | **คง** — ด่านของเราทำงานก่อน และมี code ที่ storefront ใช้ |
+    | ADR-028 `medusaFetch` | `apps/storefront/src/lib/data/medusa-fetch.ts:10` | `FetchError` ยังทิ้ง `code`/`type` | **คง** — เช็กลิสต์ข้อ 16 |
+    | ADR-012 worker ต่อ Redis ครั้งแรกไม่ได้ | `docs/ops/production.md:67` | 2.22.7 #17553 catch การต่อที่ล้มใน loader | **คง** alert AC-18 (ยังไม่มีหลักฐานว่าหายถาวร) |
+29. (OPS-46 — ADR-039 ข้อ 5) runbook `docs/ops/production.md` หัวข้อใหม่ "อัปเกรด/ย้อนกลับ Medusa" ต้องมีเนื้อหาดังนี้
+    (a) ก่อน migrate ต้องถ่าย snapshot DB (อ้างหัวข้อ backup เดิม)
+    (b) ขั้นที่ BullMQ เปลี่ยน major (2.23): หยุด server และ worker **ทุก instance พร้อมกัน** ห้าม rolling ห้าม downgrade หลังรุ่นใหม่เริ่ม
+    (c) ย้อนกลับ: หยุดทุก instance → restore snapshot → ล้าง Redis ทั้ง instance (queue/schedule/lock/cache/session หายหมด ผู้ใช้ต้อง login ใหม่) → deploy image เดิม
+    (d) dev/server ทดสอบ: หลัง pull ขั้น B ให้ล้าง Redis แล้ว restart backend และ worker
+    (e) `jobId` ที่มี `:` จะถูกเก็บเป็น `|` (สำหรับคนที่ค้น BullMQ ด้วยมือ)
+
+### Checklist ตอน bump `@medusajs/*` — เพิ่ม (รอบ 53)
+(ต่อจากข้อ 1–18 ใช้ทุก bump ต่อจากนี้ ไม่ใช่แค่รอบนี้)
+19. ข้อความ log ของ `refundPaymentsStep` (core-flows `payment/steps/refund-payments`) ตรงกับ runbook `production.md` หัวข้อ "คืนเงินล้ม/ค้าง (ADR-029)" และ `ops-runbook.unit.spec.ts` (กฎข้อ 26b)
+20. Notification module ยัง retry แถว `failure` ด้วย id เดิม และข้ามแถว `success`/`pending` (integration ของ OPS-45 AC-65) ถ้าพฤติกรรมเปลี่ยน ให้ทบทวน `lib/ops-alert.ts`
+21. `registerUsage` และ `listActivePromotions` (นอก interface) ยังเหมือนเดิม และ flow ซื้อกลุ่มที่ convert หลัง campaign หมดเวลาผ่าน (กฎข้อ 27k)
+22. รายการ route ของ store ที่ refresh payment collection ของ cart ตรงกับรายการ guard ของ PAY-28 (`src/api/middlewares.ts`) ให้ค้น `refreshPaymentCollectionForCartWorkflow` ใน `@medusajs/core-flows` และ `dist/api/store/carts/**`
+23. เงื่อนไขของ `validateShippingStep` ตรงกับ `src/modules/group_buy/utils/shipping-profile.ts` (กฎข้อ 27l)
+24. static `express5-matchers.unit.spec.ts` ผ่าน และ `deps.unit.spec.ts` ผ่าน (dependency ของ admin ตรงกับ dashboard) ส่วน peer React ของ `@medusajs/medusa`/`ui`/`draft-order` ตรงกับที่ pin (`pnpm install` ไม่มี warning เรื่อง peer ของ `@medusajs/*`)
+
+### Acceptance criteria (รอบ 53)
+- AC-60 (OPS-44, กฎข้อ 25a/c) static unit ไฟล์ใหม่ `apps/backend/src/__tests__/medusa-pins.unit.spec.ts` — **ล้มบน develop** (ตอนนี้เป็น 2.22.1)
+  - อ่าน `package.json` ของ root, `apps/backend` และ `apps/storefront`
+  - ทุก key ที่ขึ้นต้นด้วย `@medusajs/` ยกเว้น `@medusajs/ui` และ `@medusajs/instantsearch-adapter` (ที่ PR ระบุเหตุผลตามกฎข้อ 25c) มีค่า exact เดียวกันคือ `TARGET = "2.22.7"` ไม่มี `^`/`~`
+  - `require("@medusajs/medusa/package.json").version === TARGET`
+  - `deps.unit.spec.ts` ผ่าน
+- AC-61 (OPS-44) CI ทุก job เป็น `SUCCESS` บน PR ที่ sync กับ develop ล่าสุด
+  - jobs: `lint-typecheck`, `backend-tests` (ทุก suite), `storefront-e2e` (ทุก shard ถ้า OPS-42 merge แล้ว), `docker-worker-mode`
+  - `load-nightly.yml` แบบ `workflow_dispatch` บน branch ผ่าน gate AC-2/AC-3
+  - PR body มีลิงก์ run ทั้งสอง
+- AC-62 (OPS-44) PR body ติ๊กเช็กลิสต์ bump ทุกข้อ ณ ตอน bump (รวมข้อที่ FS-31 เพิ่มตาม ADR-038) ครบ ทุกข้อมีหลักฐาน (ชื่อ test ที่ผ่าน, ผล grep หรือ path:line ของ source ใน `node_modules`) ข้อที่ไม่เกี่ยวให้เขียนว่า "ไม่เกี่ยว" พร้อมเหตุผล เช่นข้อ 1 ui-preset
+  ข้อที่ใช้กับขั้น B เท่านั้น (22–24 ส่วน Express) ให้ระบุว่า "ตรวจใน OPS-47"
+- AC-63 (OPS-44) qa บน build แบบ production (`NODE_ENV=production` build + start, Stripe test mode, `stripe listen` ชุด event ของ CI) เขียน `docs/evidence/medusa-upgrade/OPS-44/REPORT.md` (ตาราง flow ผ่าน/ไม่ผ่าน + screenshot ≤ 5 รูป) ไม่มี defect ใหม่เมื่อเทียบกับ develop ก่อน bump
+  - (a) จ่ายด้วยบัตร
+  - (b) พร้อมเพย์ (QR → webhook → order)
+  - (c) คืนเงิน: admin คืนบางส่วน/เต็มจำนวน + คืนอัตโนมัติจาก flash เกินสิทธิ์ (PAY-11)
+  - (d) flash sale (ราคา, limit, หมดเวลา `PROMOTION_ENDED`)
+  - (e) ซื้อกลุ่ม: สร้าง → join → จ่าย → order
+  - (f) e-voucher: ซื้อ → ได้ code ในบัญชี → admin ส่งซ้ำ
+  - (g) affiliate: ลิงก์ `/store/affiliate/r/:code` → order → entry ใน admin → portal login
+  - (h) admin: หน้า custom ทุกหน้า (group buy, flash sale, e-voucher, affiliate) และ widget (order e-voucher, variant pool, flash options, refund-blocked) ทั้ง `lng=en` และ `th`
+  - (i) console ของ admin ไม่มี error CSP/headers (กฎข้อ 26g)
+- AC-64 (OPS-44, กฎข้อ 26a–c) ผลของข้อ a–c อยู่ใน PR (ลบ หรือคง entry/flag ของ translation พร้อม log บูต; runbook/unit ของข้อความ log ตรงกับเวอร์ชันที่ติดตั้ง; `refund-failure-scan.spec.ts` ผ่าน + assertion ใหม่ของ #17748)
+  `pnpm --filter backend test:unit` ผ่าน
+- AC-65 (OPS-45, กฎข้อ 28 แถว soft-delete) integration ใหม่ `integration-tests/http/ops-alert-retry.spec.ts`
+  - provider ล้มครั้งแรก (แถว `failure`) แล้วเรียก `sendOpsAlert` ด้วย key เดิม → provider ถูกเรียกอีกครั้ง
+  - DB มีแถวของ key นี้ **1 แถว** สถานะ `success` และ id เดิม
+  - ไม่มีแถว soft-deleted ของ key นี้ (query `withDeleted`)
+
+  **ล้มบน develop ที่มี OPS-44** เพราะโค้ดเดิม soft-delete ทำให้มี 2 แถว ส่วน unit `ops-alert.unit.spec.ts:56` และ `ops-alert-senders.unit.spec.ts:5` แก้ตาม และ `ops-alert.ts` ไม่เรียก `softDeleteNotifications`
+- AC-66 (OPS-46, กฎข้อ 29) unit `src/__tests__/ops-runbook.unit.spec.ts` describe ใหม่ "OPS-46" — **ล้มบน develop**: หัวข้อ "อัปเกรด/ย้อนกลับ Medusa" มีคำว่า `snapshot`, `BullMQ`, "ทุก instance พร้อมกัน", "ห้าม downgrade", ขั้นล้าง Redis, "login ใหม่" และ `rediss://` (กฎข้อ 27c)
+- AC-67 (OPS-47, กฎข้อ 25b) `medusa-pins.unit.spec.ts` ได้ `TARGET = "2.23.1"` (ล้มก่อน bump) เพิ่ม assertion ว่า `react`/`react-dom` ของ backend เป็น exact และตรงกับ peer ขั้นต่ำของ `@medusajs/ui` ที่ติดตั้ง ส่วน `deps.unit.spec.ts` ผ่าน
+- AC-68 (OPS-47, กฎข้อ 27a) `express5-matchers.unit.spec.ts` ผ่าน และ mutation (เพิ่ม matcher `"/store/x/:id?"` ชั่วคราวใน test fixture) ทำให้ล้ม ส่วน `medusa start` บูตได้ (job `docker-worker-mode`)
+- AC-69 (OPS-47, กฎข้อ 27j) `pay-28-cart-edit-paid-guard.spec.ts`: `POST /store/carts/:id/taxes` บน cart ที่ PI ชำระแล้ว → 409 `PAYMENT_ALREADY_COMPLETED` และ session/PI เดิมยังอยู่ ถ้าไม่มี guard ใหม่ test นี้ต้อง**ล้มบน 2.23.1** (session ถูก refresh)
+- AC-70 (OPS-47, กฎข้อ 27f–h) `pnpm --filter backend typecheck` ผ่าน, unit ผ่าน (`i18n-setup.ts` ใช้ `initAsync`) และ static Tailwind 4 ผ่าน ส่วน mutation (ใส่ `outline-none` ใน fixture) ต้องล้ม `pnpm --filter backend build` ด้วย `NODE_ENV=production` ผ่าน
+- AC-71 (OPS-47, กฎข้อ 27k–l) integration ซื้อกลุ่มที่ convert หลัง campaign `GB-<token>` หมดเวลา → order สถานะปกติ และ membership เป็น `paid` (หรือหยุดและรายงานตามกฎข้อ 27k)
+  unit ของ `shipping-profile.ts` ครอบเงื่อนไขของ `validateShippingStep` 2.23.1 (มี path:line ของ source ใน PR)
+- AC-72 (OPS-47) เหมือน AC-61 และเพิ่มผล `tools/ops/smoke-redis-outage.sh` + `tools/ops/smoke-worker-mode.sh` ที่ผ่านบน 2.23.1 (log ใน PR) ส่วน `docs/ops/production.md:63` แก้แล้ว (กฎข้อ 27d)
+- AC-73 (OPS-47) qa ตาม AC-63 (a)–(i) ทั้งหมดบน 2.23.1 → `docs/evidence/medusa-upgrade/OPS-47/REPORT.md` เพิ่มเติม: login admin/ลูกค้าบน compose prod (session store ใหม่) และ screenshot หน้า admin custom ≥ 2 หน้าเทียบก่อน/หลัง (Tailwind 4) ไม่มีส่วนที่หาย/ซ้อน
+
+### Non-functional (รอบ 53)
+- ไม่มี infra/dependency ใหม่ มีแต่การเปลี่ยนเวอร์ชัน (ADR-039 ข้อ 7)
+- idempotency/concurrency ของ flow เงินพิสูจน์ด้วย test เดิม (integration ที่ยิงพร้อมกันของ PAY-9, FS, GB) ห้ามแก้ test ให้หลวมลงเพื่อให้ผ่าน
+- ถ้า test เดิมล้มเพราะพฤติกรรมของ Medusa เปลี่ยน ให้แก้เป็น characterization ใหม่พร้อม path:line ของ source และเหตุผลใน PR ห้ามลบ test
+- observability: format log JSON + redact (เช็กลิสต์ข้อ 5, 15) ต้องเหมือนเดิม (`json-logger.unit.spec.ts`, AC-48b)
+
+### Test plan (รอบ 53)
+| AC | unit | integration | e2e / อื่น |
+|---|---|---|---|
+| AC-60, AC-67 | `medusa-pins.unit.spec.ts`, `deps.unit.spec.ts` | — | — |
+| AC-61, AC-72 | ชุดเต็ม | ชุดเต็ม (CI) | e2e ชุดเต็ม (CI), load-nightly dispatch, smoke scripts |
+| AC-62 | — | — | PR body |
+| AC-63, AC-73 | — | — | qa (Playwright MCP + e2e เดิม) |
+| AC-64 | `medusa-config.translation`, `ops-runbook` | `refund-failure-scan.spec.ts`, CORE-7 | — |
+| AC-65 | `ops-alert*.unit.spec.ts` | `ops-alert-retry.spec.ts` (ใหม่) | — |
+| AC-66 | `ops-runbook.unit.spec.ts` | — | — |
+| AC-68 | `express5-matchers.unit.spec.ts` | — | `docker-worker-mode` |
+| AC-69 | — | `pay-28-cart-edit-paid-guard.spec.ts` | — |
+| AC-70 | static Tailwind, `i18n*.unit.spec.ts` | — | typecheck + build |
+| AC-71 | `shipping-profile` | ซื้อกลุ่ม convert หลัง campaign หมดเวลา | — |
+
+builder รันในเครื่องเฉพาะ test ที่แก้ + unit + build ส่วนชุดเต็มให้ CI รัน (CLAUDE.md) integration ในเครื่องรันทีละไฟล์
+
+### Tasks (รอบ 53)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | ชนไฟล์ |
+|----|------|------|------|----|---------|------|
+| OPS-44 | (ขั้น A, ADR-039) bump `@medusajs/*` → 2.22.7 + dependency ของ admin ตาม dashboard + แก้ตามกฎข้อ 26 + เช็กลิสต์ bump ทุกข้อ ณ ตอน bump (รวมข้อที่ FS-31 เพิ่มตาม ADR-038) + qa | `package.json` ×3, `pnpm-lock.yaml`, `apps/backend/medusa-config.ts`, `integration-tests/setup.js`, `src/__tests__/{medusa-pins,medusa-config.translation,ops-runbook}.unit.spec.ts`, `integration-tests/http/refund-failure-scan.spec.ts`, `docs/ops/production.md` (:357–367), `docs/decisions/ADR-029-…md` (ภาคผนวก), จุดที่ `MathBN` ล้ม (ถ้ามี) | lockfile + ~150 LOC (ก้อนเดียว — ADR-039 ข้อ 2) | AC-60–AC-64 | **v0.4.1 release แล้ว** (รอบ 52 — ยืนยันด้วย `gh release view v0.4.1`), PR เอกสารรอบ 53 (ADR-039 accepted) | lockfile/`package.json` (PR อื่นที่แก้ dependency sync หลัง merge), `production.md` (OPS-42 :111, OPS-46 หัวข้อใหม่ — คนละหัวข้อ), `medusa-config.ts` (เก็บทั้งสองฝั่ง) |
+| OPS-45 | ถอด soft-delete แถว `failure` ใน `sendOpsAlert` (Notification retry ด้วย id เดิมตั้งแต่ 2.22.7 — กฎข้อ 28) | `apps/backend/src/lib/ops-alert.ts`, `src/lib/__tests__/ops-alert{,-senders}.unit.spec.ts`, `integration-tests/http/ops-alert-retry.spec.ts` (ใหม่) | ~20 LOC + ~90 LOC test | AC-65 | OPS-44; Q-R53-2 = ถอด | `ops-alert.ts` (ไม่มี task อื่นแตะ) |
+| OPS-46 | runbook อัปเกรด/ย้อนกลับ Medusa ข้าม BullMQ major + `rediss://` (กฎข้อ 29, 27c) | `docs/ops/production.md` (หัวข้อใหม่ + ตาราง Redis `:15`), `src/__tests__/ops-runbook.unit.spec.ts` | ~40 บรรทัดเอกสาร + ~40 LOC test | AC-66 | PR เอกสารรอบ 53 | `production.md`, `ops-runbook.unit.spec.ts` (OPS-44 → OPS-46 ตัวหลัง sync) |
+| OPS-47 | (ขั้น B, ADR-039) bump → 2.23.1 + React 19/Vite 8/TanStack Query/i18next/zod/router ตาม dashboard + Express 5 + แก้ตามกฎข้อ 27 + เช็กลิสต์ bump ทุกข้อ ณ ตอน bump (รวมข้อที่ FS-31 เพิ่มตาม ADR-038) + qa | `package.json` ×3, `pnpm-lock.yaml`, `src/api/middlewares.ts` (:75–86), `src/api/__tests__/express5-matchers.unit.spec.ts` (ใหม่), `src/admin/__tests__/{i18n-setup.ts,medusa-ui.unit.spec.ts}`, `src/admin/components/common/number-input.tsx`, `src/admin/components/affiliate/list-table.tsx`, `src/modules/group_buy/utils/shipping-profile.ts`, `integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts`, integration ซื้อกลุ่ม (AC-71), `jest.config.js` (ถ้าต้อง), `docs/ops/production.md` (:63), `docs/spec/06-payments-stripe.md` (กฎ 30a — 1 บรรทัด), e2e/integration ที่ complete โดยไม่มี method (ถ้ามี) | lockfile + ~300–500 LOC (ก้อนเดียว — ADR-039 ข้อ 2 / ตัวเลือก D) | AC-67–AC-73 | OPS-44 ☑ (+ release ขั้น A ตาม Q-R53-1), OPS-46 ☑ | lockfile/`package.json`, `middlewares.ts` (เก็บทั้งสองฝั่ง แล้วรัน unit + build + typecheck), `production.md`, spec 06 กฎ 30a |
+
+ลำดับ: OPS-44 ∥ OPS-46 → OPS-45 ∥ OPS-47 · OPS-44 และ OPS-47 มี UI จึงต้องผ่าน qa (REPORT) ส่วน OPS-45/46 ไม่มี UI (evidence = ผล test ใน PR) · OPS-42/43/CORE-101 (รอบ 51 CI) ไม่อยู่ใน Depends แต่ถ้า merge ก่อน ให้ AC-61/72 อ้าง job shard
+หลัง OPS-45 และ OPS-47 merge แล้ว session หลักแก้บทเรียนใน CLAUDE.md ที่อ้างพฤติกรรมของ 2.22.1 (ADR-039 Consequences)
+
+### Open questions (รอบ 53)
+- ✅ ตอบแล้ว owner 2026-11-30 = (ก) — **Q-R53-1** (ต้องตอบก่อนเริ่ม OPS-47) release ขั้น A ก่อนไหม
+  - (ก) **[แนะนำ]** release ขั้น A (OPS-44 + OPS-45 + OPS-46) เป็น v0.4.2 ก่อน แล้วจึง merge ขั้น B (→ v0.5.0) เหตุผล: `main` ได้จุดย้อนกลับที่ยังใช้ BullMQ 5 และถ้าขั้น B พบ regression หลังจากนั้นก็เทียบกับ release ได้ ผลกระทบ: เพิ่ม release 1 ครั้ง (owner merge/tag)
+  - (ข) merge ทั้งสองขั้นเข้า develop แล้ว release ครั้งเดียว ข้อดีคืองาน release น้อยกว่า ข้อเสียคือย้อนกลับไปจุดกลาง (2.22.7) ได้จาก commit ใน develop เท่านั้น
+- ✅ ตอบแล้ว owner 2026-11-30 = (ก) — **Q-R53-2** (ไม่ block OPS-44) ถอด soft-delete ใน `ops-alert.ts` (OPS-45)
+  - (ก) **[แนะนำ]** ถอด เพราะ Medusa 2.22.7 ทำให้แล้ว ลดโค้ดที่เรียก method นอก interface (`as unknown as`) และ integration ใหม่กันพฤติกรรมไว้ทุก bump (เช็กลิสต์ข้อ 20)
+  - (ข) คงไว้ ไม่มีงาน แต่มีโค้ดที่ไม่จำเป็นและบทเรียนใน CLAUDE.md จะไม่ตรงกับพฤติกรรมจริง
+- **Q-R53-3** (ถามเมื่อเกิดเท่านั้น — กฎข้อ 27k) ถ้า convert ของซื้อกลุ่มหลัง campaign `GB-<token>` หมดเวลาล้มบน 2.23.1 (ตัดเงินแล้วแต่ไม่ได้ order)
+  - (ก) **[แนะนำ]** เลื่อนการ merge ขั้น B แล้ว planner เขียนภาคผนวก ADR-011/026 ให้ campaign ของกลุ่มไม่หมดก่อนช่วงชำระจบ (workflow ของเราตั้ง `ends_at` ตอนกลุ่มสำเร็จ)
+  - (ข) คงขั้น A ไว้จนกว่า upstream แก้
 
 ## Open questions (รอบ 35)
 - **Q-O6** [**ตอบแล้ว: ก — owner 2026-11-18** (placeholder inline เฉพาะบรรทัด build); ไม่เปลี่ยนคำตัดสินข้อ ก] (พบระหว่างวางแผน: `medusa build` โหลด `medusa-config.ts` → guard ของ ADR-010/OPS-7/OPS-21 throw เมื่อ `NODE_ENV=production` แต่ stage build ของ Dockerfile ไม่มี env → image build ล้มถ้าตั้งแค่ `NODE_ENV`):
