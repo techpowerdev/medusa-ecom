@@ -1,4 +1,4 @@
-import { allocateFlashUnits, campaignRemaining } from "../flash-sale-allocation"
+import { allocateFlashUnits, allocationStale, campaignRemaining } from "../flash-sale-allocation"
 
 // FS-29 (spec 03 กฎข้อ 34, AC-36): แจกหน่วยราคา flash ให้ line ตามสิทธิ์ที่เหลือ — pure ไม่รู้จักเงิน
 describe("campaignRemaining", () => {
@@ -127,5 +127,29 @@ describe("allocateFlashUnits", () => {
     expect(
       unitsOf(allocateFlashUnits([line({ quantity: { numeric: 3 } })], { camp_a: 2 }))
     ).toEqual({ item_a: 2 })
+  })
+})
+
+// FS-32 (spec 03 กฎข้อ 37a/c): stale = มี campaign ที่ Σ flash_units > สิทธิ์ที่เหลือปัจจุบัน (ทิศ "ส่วนลดเกินสิทธิ์" เท่านั้น)
+describe("allocationStale", () => {
+  const line = (campaign_id: string, flash_units: number) => ({ campaign_id, flash_units })
+
+  it("no lines → false", () => {
+    expect(allocationStale([], { camp_a: 0 })).toBe(false)
+  })
+
+  it("sum within the remaining allowance → false (equal is not stale)", () => {
+    expect(allocationStale([line("camp_a", 1), line("camp_a", 1)], { camp_a: 2 })).toBe(false)
+  })
+
+  it("sum above the remaining allowance of any campaign → true", () => {
+    expect(allocationStale([line("camp_a", 1), line("camp_b", 2)], { camp_a: 5, camp_b: 1 })).toBe(true)
+    expect(allocationStale([line("camp_a", 1)], { camp_a: 0 })).toBe(true)
+  })
+
+  it("allowance grew (flash units below remaining) is not stale; unlimited (null/missing) never stale", () => {
+    expect(allocationStale([line("camp_a", 0)], { camp_a: 3 })).toBe(false)
+    expect(allocationStale([line("camp_a", 9)], { camp_a: null })).toBe(false)
+    expect(allocationStale([line("camp_b", 9)], {})).toBe(false)
   })
 })

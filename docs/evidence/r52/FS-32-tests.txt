@@ -1,0 +1,52 @@
+# FS-32 — evidence ของ test (spec 03 รอบ 52 กฎข้อ 37, AC-39)
+# base: feat/FS-29-flash-cart-allocation (บน origin/develop e8f34f54) · Medusa 2.22.1 · Node v24.12.0
+
+## Red (ยังไม่มี route) — GET /store/customers/me/flash-sales/allocations ตอบ 404
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-32-allocations.spec.ts
+    ✕ cart (AC-38 b shape): one row flash_units 1 quantity 3, stale=false; no-store; another customer completing makes it stale (4000 ms)
+    ✕ cart: rows of removed lines or a changed quantity are not returned (6338 ms)
+    ✕ order: line_item_id is the order item id; stale=false (4877 ms)
+    ✓ a cart/order of another customer or an unknown id → 404 (9502 ms)
+    ✕ no token → 401; neither or both params → 400 (1995 ms)
+Tests:       4 failed, 1 passed, 5 total
+    Expected: 200
+    Received: 404
+
+unit allocationStale (ยังไม่มีฟังก์ชัน): TypeError allocationStale is not a function — 4 failed
+
+## Green
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-32-allocations.spec.ts
+    ✓ cart (AC-38 b shape): one row flash_units 1 quantity 3, stale=false; no-store; another customer completing makes it stale (2807 ms)
+    ✓ cart: rows of removed lines or a changed quantity are not returned (1628 ms)
+    ✓ order: line_item_id is the order item id; stale=false (1483 ms)
+    ✓ a cart/order of another customer or an unknown id → 404 (1426 ms)
+    ✓ no token → 401; neither or both params → 400 (331 ms)
+Tests:       5 passed, 5 total
+
+$ TEST_TYPE=unit jest src/lib/__tests__/flash-sale-allocation.unit.spec.ts
+    ✓ limit 2 used 2 → 0 (1 ms)
+    ✓ limit 2 used 1 → 1; no usage row → limit
+    ✓ cap left 1 + limit left 2 → 1
+    ✓ no limit and no cap → null (unlimited)
+    ✓ never negative (cap lowered below units_sold, usage above limit)
+    ✓ remaining 0 → k = 0 (4 ms)
+    ✓ remaining 1 qty 3 → k = 1
+    ✓ unlimited (null) → k = quantity
+    ✓ a campaign missing from the remaining map is unlimited
+    ✓ max_quantity 1 qty 3 R 2 → k = 1 and the leftover 1 goes to the next line
+    ✓ lines of one campaign are served by created_at (oldest first), ties by id
+    ✓ keeps the input order in the result
+    ✓ a line in two campaigns gets the minimum and is deducted from both
+    ✓ never returns negative units (negative remaining, zero quantity)
+    ✓ accepts BigNumber-like quantities (1 ms)
+    ✓ no lines → false
+    ✓ sum within the remaining allowance → false (equal is not stale)
+    ✓ sum above the remaining allowance of any campaign → true
+    ✓ allowance grew (flash units below remaining) is not stale; unlimited (null/missing) never stale
+Tests:       19 passed, 19 total
+
+$ pnpm --filter backend test:unit
+Test Suites: 142 passed, 142 total
+Tests:       2788 passed, 2788 total
+
+$ pnpm lint (backend) → 0 errors (4 warnings เดิมของ develop) · pnpm typecheck → ผ่าน

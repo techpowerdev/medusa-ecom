@@ -100,3 +100,21 @@ export function allocateFlashUnits(
     campaign_ids: line.campaign_ids,
   }))
 }
+
+/**
+ * FS-32 (spec 03 กฎข้อ 37a/c): allocation ของ cart "stale" เมื่อมี campaign ที่ Σ `flash_units` > สิทธิ์ที่เหลือปัจจุบัน
+ * (`campaignRemaining`) — เฉพาะทิศ "ส่วนลดเกินสิทธิ์" ที่ complete จะล้ม; ไม่จำกัด (null/ไม่มี key) ไม่ stale
+ */
+export function allocationStale(
+  lines: { campaign_id: string; flash_units: number }[],
+  remaining: Record<string, number | null | undefined>
+): boolean {
+  const sum = new Map<string, number>()
+  for (const line of lines) {
+    sum.set(line.campaign_id, (sum.get(line.campaign_id) ?? 0) + line.flash_units)
+  }
+  return [...sum.entries()].some(([campaign, units]) => {
+    const r = remaining[campaign]
+    return r !== null && r !== undefined && units > r
+  })
+}
