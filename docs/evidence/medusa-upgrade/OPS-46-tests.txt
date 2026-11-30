@@ -1,6 +1,6 @@
-# OPS-46 (spec 07 AC-66) ผล test — 2026-11-30T17:09Z, Node v22.23.3, base origin/develop f691d839
+# OPS-46 (spec 07 AC-66) ผล test ของ describe "OPS-46" ใน ops-runbook.unit.spec.ts — 2026-11-30T17:20Z, Node v22.23.3
 
-## Red: ops-runbook.unit.spec.ts -t OPS-46 บน docs/ops/production.md ของ develop
+## Red: docs/ops/production.md ของ develop (f691d839)
     ✕ มีหัวข้อ "อัปเกรด/ย้อนกลับ Medusa" (1 ms)
     ✕ หัวข้อมีคำว่า snapshot (1 ms)
     ✕ หัวข้อมีคำว่า BullMQ
@@ -9,218 +9,33 @@
     ✕ หัวข้อมีคำว่า FLUSHALL
     ✕ หัวข้อมีคำว่า login ใหม่
     ✕ หัวข้อมีคำว่า rediss://
-    ✕ ย้อนกลับขั้น BullMQ ทำตามลำดับ หยุดทุก instance → restore snapshot → ล้าง Redis → deploy image เดิม (1 ms)
+    ✕ ย้อนกลับขั้น BullMQ ทำตามลำดับ หยุดทุก instance → restore snapshot → ล้าง Redis → deploy image เดิม
     ✕ อ้างหัวข้อ backup เดิมใน database.md และบอกว่า jobId ที่มี : ถูกเก็บเป็น |
-    ✕ หัวข้อ Redis modules บอกให้ Redis ที่ใช้ TLS ใช้ rediss:// ใน REDIS_URL (กฎข้อ 27c) (1 ms)
-Tests:       11 failed, 34 skipped, 45 total
+    ✕ หัวข้อ Redis modules บอกให้ Redis ที่ใช้ TLS ใช้ rediss:// ใน REDIS_URL (กฎข้อ 27c)
+    ✕ ขาไป: หยุดทุก instance (รวม storefront) → snapshot → deploy
+    ✕ ขาไป: ตรวจ scheduler ใน Redis หลังบูตครบทุก scheduled job ของเรา และถ้าไม่ผ่านให้ FLUSHALL (1 ms)
+    ✕ หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"
+Tests:       14 failed, 34 skipped, 48 total
 
-## Green: unit ทุกไฟล์ที่อ่าน docs/ops/production.md
-PASS src/__tests__/ci-workflow.unit.spec.ts
-  OPS-14 ci.yml
-    ✓ storefront-e2e-shard ไม่รอ job ของ backend tests (รันขนาน) (2 ms)
-    ✓ integration:http แบ่ง shard ใน matrix และ shard รวมกันครบทุกไฟล์ไม่ซ้ำ (1788 ms)
-    ✓ ยังรัน test:unit และ test:integration:modules ใน CI (1 ms)
-    ✓ job backend-tests เป็นตัวรวมผลที่รอทุก shard และ fail เมื่อ shard ไม่ success
-  OPS-15 ci.yml นับ log connection ของ knex
-    ✓ ขั้นรัน test เขียน log ลงไฟล์ (shell: bash = -eo pipefail คง exit code ของ jest)
-    ✓ มีขั้นนับที่รันแม้ test ล้ม และ exit 1 เมื่อจำนวน > 0
-    ✓ สตริงที่นับไม่อยู่ในโค้ดส่วนอื่น (ไม่แก้ด้วยการกรอง/ปิด log) (57 ms)
-  OPS-12 ci.yml รัน smoke-redis-outage.sh
-    ✓ มีขั้นรัน tools/ops/smoke-redis-outage.sh หลัง tools/ops/smoke-worker-mode.sh
-    ✓ ขั้น smoke-redis-outage ไม่ถูกข้ามหรือกลืนผล (ไม่มี if, continue-on-error หรือ || true)
-  OPS-16 ci.yml ตรวจ Stripe events ตัวจริง
-    ✓ มีขั้นรัน tools/ci/check-stripe-events.sh (ไม่มี argument = docs/ops/production.md × ci.yml)
-  OPS-16 ci.yml cache browser ของ Playwright
-    ✓ cache โฟลเดอร์ ms-playwright ด้วย key ที่มีเวอร์ชันจาก step ที่อ่าน pnpm-lock.yaml
-    ✓ step อ่านเวอร์ชันได้ค่าเดียวกับ @playwright/test ของ storefront (12 ms)
-    ✓ cache miss → install --with-deps; cache hit → install-deps เท่านั้น (หลัง restore cache) (1 ms)
-  OPS-27 build backend ด้วย NODE_ENV=production
-    ✓ Dockerfile stage build: บรรทัด RUN ที่ build backend ตั้ง NODE_ENV=production inline ก่อน pnpm
-    ✓ Dockerfile: pnpm install และ deploy --prod ไม่ได้รับ NODE_ENV; stage base/build ไม่มี ENV/ARG NODE_ENV
-    ✓ Dockerfile: placeholder ของ guard อยู่ในบรรทัด build (ข้อความมีคำ placeholder) และไม่มีตัวแปรปิด guard ของ provider ทดสอบ (1 ms)
-    ✓ Dockerfile stage runtime: ENV NODE_ENV=production และไม่มีคำ placeholder
-    ✓ ci.yml storefront-e2e-shard: build backend ด้วย NODE_ENV=production เฉพาะบรรทัดนั้น (job env ไม่มี NODE_ENV) แล้วตรวจ bundle ก่อน medusa start
-    ✓ ci.yml docker-worker-mode: ตรวจ image ว่า admin ไม่มี Development Mode และไม่มีคำ placeholder (หลัง build image)
-    ✓ CLAUDE.md: คำสั่ง prod-like build ด้วย NODE_ENV=production (1 ms)
-  OPS-28 ขั้นตรวจใน ci.yml ล้มเมื่อ grep error (fail-closed)
-    ✓ ไม่มี run ใดในทุก job ที่ใช้รูป `if grep` / `if ! grep`
-    ✓ docker-worker-mode: step ตรวจ image mount tools/ci แบบ read-only แล้วเรียก assert-absent.sh กับ Development Mode และคำ placeholder
-    ✓ storefront-e2e-shard: เรียก assert-absent.sh กับ Development Mode หลังบรรทัด build และก่อน medusa start (1 ms)
-    ✓ OPS-15: ขั้นนับไม่ใช้ `|| true` และตรวจว่ามีไฟล์ $TEST_LOG ก่อนนับ
-    ✓ lint-typecheck: รัน tools/ci/assert-absent.test.sh
-    ✓ OPS-15: เนื้อ step ล้มเมื่อ grep คืน rc ≥ 2 หรือไม่มี log; log ว่างผ่าน; พบข้อความล้ม (14 ms)
-  OPS-29 image ไม่มีไฟล์ test ที่ compile แล้ว
-    ✓ .dockerignore ตัด __tests__ ใต้ apps/backend/src และ apps/backend/integration-tests ออกจาก build context
-    ✓ tsconfig.json ของ backend: exclude ไม่มี __tests__/spec (typecheck ยังตรวจไฟล์ test)
-    ✓ docker-worker-mode: step ตรวจ image ตรวจ __tests__/*.spec.js ใน /app (ยกเว้น node_modules) และยืนยันว่า /app/src/api, /app/src/modules มีอยู่ (1 ms)
-  OPS-30 docker-worker-mode ตรวจ access log ของ server
-    ✓ มี step หลัง smoke-worker-mode.sh ที่รันทุกครั้ง (ไม่มี if/continue-on-error/|| true)
-    ✓ ใช้ LOG_LEVEL ค่าเริ่มต้นของ docker-compose.prod.yml (unset และไม่ตั้งค่าเองที่ step/job)
-    ✓ ยิง GET /admin/users/me ไม่มี token ต้องได้ 401 และไม่ใช้ /health
-    ✓ หาบรรทัด access log ที่มี request_id, path และ status 401 แบบ fail-closed (grep error = ล้ม) แล้ว down -v
-  OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม
-    ✓ (a) storefront-e2e-shard: matrix shard [1..6], fail-fast false, --shard=${{ matrix.shard }}/N และ name .../N (N = จำนวน shard) (1 ms)
-    ✓ (a) storefront-e2e-shard: services postgres/redis, needs changes + lint-typecheck (ไม่รอ backend*), if code == 'true'
-    ✓ (b) storefront-e2e: ไม่มี name/strategy/services; needs shard + changes; if !cancelled() && code == 'true'
-    ✓ (b) storefront-e2e: ขั้นตัดสินอ่าน needs.storefront-e2e-shard.result แล้ว exit 1 เมื่อไม่ใช่ success (ไม่มีทางกลืนผล) (9 ms)
-    ✓ (c) artifact ของ job shard ชื่อมี ${{ matrix.shard }} และเก็บ 14 วัน; ไม่มี artifact ชื่อ e2e-evidence เดี่ยว
-    ✓ (d) ไม่มี upload-artifact ที่ path มี stripe-listen.log (บรรทัด Ready มี signing secret)
-    ✓ (d) shard: step กรองบรรทัด webhook และ upload e2e-stripe-webhooks-${{ matrix.shard }} มีเงื่อนไข env.STRIPE_API_KEY != '' (1 ms)
-    ✓ (d) job รวม: checkout + assert-absent.sh (whsec_, sk_test_) ก่อน check-stripe-webhooks.sh โดยทั้งสองมีเงื่อนไข secret Stripe
-    ✓ (d) tools/ci/check-stripe-events.sh (events= ของ stripe listen × docs/ops/production.md) ยังผ่าน (371 ms)
-  OPS-43 ci.yml สรุป test flaky ใน job storefront-e2e
-    ✓ shard อัปโหลด e2e-results-${{ matrix.shard }} ด้วย if: always() เก็บ 14 วัน
-    ✓ job รวม: checkout แบบ fetch-depth 0 และ download-artifact pattern e2e-results-* (if !cancelled()) ก่อนขั้นสรุป
-    ✓ ขั้นสรุป: --expect = จำนวน shard, --changed, $GITHUB_STEP_SUMMARY, if !cancelled() และอยู่ก่อนขั้นตัดสินผล (1 ms)
-    ✓ ขั้นสรุป: --changed มาจาก git diff --name-only --no-renames <base>...<head> -- apps/storefront/e2e (push = รายการว่าง)
-    ✓ lint-typecheck รัน node --test tools/ci/e2e-flaky-summary.test.mjs
-PASS src/__tests__/prod-guards.unit.spec.ts (8.73 s)
-  AC-9 buildNotificationProviders ใน production (ADR-010)
-    ✓ throws naming RESEND_API_KEY when missing (2 ms)
-    ✓ throws naming RESEND_FROM_EMAIL when missing (1 ms)
-    ✓ throws naming RESEND_API_KEY, RESEND_FROM_EMAIL when missing
-    ✓ ALLOW_TEST_PROVIDERS=true keeps the local provider for email
-    ✓ other values of ALLOW_TEST_PROVIDERS do not disable the guard (1 ms)
-    ✓ outside production keeps the local fallback
-    ✓ production with both values uses Resend
-  AC-10 payment providers ที่ seed เปิดให้ region Thailand
-    ✓ production without ALLOW_TEST_PROVIDERS → Stripe only
-    ✓ production with ALLOW_TEST_PROVIDERS=true and non-production → includes pp_system_default
-  AC-13 / AC-17 boot guards ใน medusa-config
-    ✓ boots in production when everything is set (381 ms)
-    ✓ AC-13 production without AFFILIATE_TOKEN_SECRET throws with the variable name (301 ms)
-    ✓ AC-17 production with STOREFRONT_URL="" throws with the variable name (240 ms)
-    ✓ AC-17 production with STOREFRONT_URL="shop.example.com" throws with the variable name (242 ms)
-    ✓ AC-17 production with STOREFRONT_URL="ftp://shop.example.com" throws with the variable name (235 ms)
-    ✓ AC-17 production with STOREFRONT_URL="https://" throws with the variable name (240 ms)
-    ✓ AC-17 production with STOREFRONT_URL="http://exa mple.com" throws with the variable name (256 ms)
-    ✓ ALLOW_TEST_PROVIDERS does not disable the AFFILIATE_TOKEN_SECRET / STOREFRONT_URL guards (528 ms)
-    ✓ outside production warns once per missing variable at boot (267 ms)
-    ✓ AC-46a loading the config again with the inherited env (forked migrate child) does not repeat warnings (857 ms)
-    ✓ AC-46a guards still throw in a forked child even after the parent warned (639 ms)
-    ✓ outside production with both set does not warn (286 ms)
-    ✓ AC-20 production with ALLOW_TEST_PROVIDERS=true still boots and warns exactly once (282 ms)
-    ✓ AC-20 production without the variable does not warn about ALLOW_TEST_PROVIDERS (339 ms)
-    ✓ AC-20 production with an empty value does not warn about ALLOW_TEST_PROVIDERS (295 ms)
-    ✓ AC-20 development with ALLOW_TEST_PROVIDERS=true does not warn about ALLOW_TEST_PROVIDERS (293 ms)
-  AC-36 EVOUCHER_ENCRYPTION_KEY / อีเมลแจ้งเตือนตอนบูต (OPS-21)
-    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="" throws with the variable name (307 ms)
-    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="abc" throws with the variable name (294 ms)
-    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz" throws with the variable name (288 ms)
-    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="ababababababababababababababababababababababababababababababab" throws with the variable name (442 ms)
-    ✓ (b) ALLOW_TEST_PROVIDERS=true does not disable the key guard (311 ms)
-    ✓ (b) production with a valid 64 hex key does not throw (321 ms)
-    ✓ (c) production without EVOUCHER_ADMIN_EMAIL does not throw and returns one warning naming it (1 ms)
-    ✓ (c) production without OPS_ALERT_EMAIL does not throw and returns one warning naming it
-    ✓ (c) production without either email returns one warning per variable
-    ✓ (d) development without the three variables does not throw (387 ms)
-  AC-36 docker-compose.prod.yml ส่ง env ของ e-voucher เข้า backend (OPS-21)
-    ✓ (a) x-backend-env passes EVOUCHER_ENCRYPTION_KEY from the shell
-    ✓ (a) x-backend-env passes EVOUCHER_ADMIN_EMAIL from the shell
-    ✓ (a) x-backend-env passes OPS_ALERT_EMAIL from the shell
-    ✓ (a) TZ is the constant UTC
-    ✓ (a) service migrate receives all four
-    ✓ (a) service server receives all four
-    ✓ (a) service worker receives all four
-  AC-39 อีเมลแจ้งเตือนที่เป็นช่องว่างล้วน + comment export ต้น docker-compose.prod.yml (OPS-24)
-    ✓ production with EVOUCHER_ADMIN_EMAIL of spaces only does not throw and returns one warning naming it
-    ✓ production with OPS_ALERT_EMAIL of spaces only does not throw and returns one warning naming it
-    ✓ production with a real EVOUCHER_ADMIN_EMAIL does not warn about it (1 ms)
-    ✓ production with a real OPS_ALERT_EMAIL does not warn about it
-    ✓ the leading `export` comment lines of docker-compose.prod.yml include EVOUCHER_ENCRYPTION_KEY=
-  AC-13 / AC-17 ci.yml และ .env.example
-    ✓ finds the production-mode jobs
-    ✓ every production-mode job sets AFFILIATE_TOKEN_SECRET
-    ✓ every production-mode job sets STOREFRONT_URL (1 ms)
-    ✓ every production-mode job sets EVOUCHER_ENCRYPTION_KEY
-    ✓ every production-mode job sets ALLOW_TEST_PROVIDERS=true (ADR-010 ข้อ 4)
-    ✓ STOREFRONT_URL in CI is an http(s) URL
-    ✓ AC-36 (e) EVOUCHER_ENCRYPTION_KEY in CI passes parseEncryptionKey
-    ✓ AC-36 (e) tools/ops/smoke-worker-mode.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET (1 ms)
-    ✓ AC-36 (e) tools/ops/smoke-redis-outage.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET
-    ✓ AC-36 (e) tools/load/run.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET (2 ms)
-    ✓ apps/backend/.env.example has a STOREFRONT_URL= line
-  AC-11 Go-live checklist ใน docs/ops/production.md
-    ✓ AC-36 (f) หัวข้อ Prod guards และ Go-live checklist ระบุ EVOUCHER_ENCRYPTION_KEY (1 ms)
-    ✓ มีหัวข้อและอ้างคำสั่ง check:go-live
-    ✓ AC-21 มีข้อ Q-F1: ค่าส่ง Standard / Standard return ยังเป็น placeholder shipping_rate
-    ✓ AC-21 ข้อที่พูดถึงค่าว่างของ ALLOW_TEST_PROVIDERS ระบุว่าไม่ตั้งกับตั้งเป็นค่าว่างนับเหมือนกัน
-    ✓ AC-25 ทุกบรรทัดที่พูดถึง ALLOW_TEST_PROVIDERS ใช้ถ้อยคำเดียวกับข้อ 3 (ไม่ตั้ง / ตั้งเป็นค่าว่าง)
-    ✓ AC-25 ข้อ Q-F1 บอกตำแหน่งแก้ shipping_rate และราคา shipping option ใน admin
-    ✓ AC-21 check:go-live นับ ALLOW_TEST_PROVIDERS ที่ไม่ตั้งกับค่าว่างเหมือนกัน แต่ค่าอื่นทุกค่าไม่ผ่าน (1 ms)
-    ✓ AC-48d check:go-live ล้มเมื่อ datctype ของ DB ปัจจุบันเป็น C พร้อมเหตุผล
-    ✓ AC-48d check:go-live ล้มเมื่อ datctype ของ DB ปัจจุบันเป็น POSIX พร้อมเหตุผล
-    ✓ AC-48d datctype en_US.utf8 ผ่าน
-    ✓ AC-48d datctype th_TH.UTF-8 ผ่าน
-    ✓ AC-48d datctype C.UTF-8 ผ่าน
-    ✓ AC-48d ข้อ 10 ของ Go-live checklist บอกว่า check:go-live ตรวจ datctype ให้อัตโนมัติ
-    ✓ package.json ของ backend มี script check:go-live ที่รันผ่าน medusa exec
-PASS src/__tests__/backup-runbook.unit.spec.ts
-  AC-4 runbook backup/restore
-    ✓ มีหัวข้อ "## Backup และ restore ของ Postgres" ใน docs/ops/database.md (1 ms)
-    ✓ ใช้ pg_dump/pg_restore ผ่าน service ที่มีอยู่จริงใน docker-compose.prod.yml (13 ms)
-    ✓ ระบุสิ่งที่ต้องคงไว้นอก DB และสิ่งที่ไม่ backup (1 ms)
-    ✓ มีบันทึกการซ้อม restore ที่อ้าง evidence ที่มีอยู่จริง
-    ✓ go-live checklist ใน docs/ops/production.md อ้าง runbook นี้
-PASS src/__tests__/ops-runbook.unit.spec.ts
-  AC-16 runbook ใน docs/ops/production.md
-    ✓ มีหัวข้อ "เงินถูกตัดแต่ไม่มี order (ADR-015)"
-    ✓ อ้าง alert และ code ของ guard (1 ms)
-    ✓ ระบุขั้นตอน: ค้น PI ใน Stripe dashboard, ยืนยันไม่มี order, refund เต็มจำนวน, แจ้งลูกค้า, บันทึก incident
-    ✓ มีกรณีไม่มี alert: ให้ลูกค้าเปิดหน้า checkout อีกครั้ง (storefront เรียก complete ตาม AC-12b)
-    ✓ กรณีไม่มี alert ที่ refund ใน Stripe: ปิดทางที่ cart จะถูก complete ทีหลัง (review #97) (1 ms)
-    ✓ กรณีมี alert: ตรวจ Refunds ของ PI ก่อน และถ้าพบ payment ใน Medusa ให้ใช้ script ห้ามใช้ dashboard (review #97 r3)
-    ✓ AC-16b กรณีไม่มี alert: ตรวจก่อน refund แล้ว refund ผ่าน script refund-orphan-payment ไม่ใช่ Stripe dashboard (ADR-015 ภาคผนวก 2) (4 ms)
-    ✓ มีหัวข้อย่อยกรณี guard fail closed ถาวร (retrieve PI ไม่ได้)
-    ✓ ไม่แนะนำแก้ DB ด้วย SQL ตรง (1 ms)
-    ✓ กรณี group buy: alert GROUP_BUY_PAID_WITHOUT_ORDER ทั้งสองสาเหตุ และขั้นตอนที่ admin ทำได้
-    ✓ กรณี group buy: ขั้นตรวจ draft/membership มาก่อนขั้น refund และมี URL /app/orders/
-    ✓ กรณี group buy: อธิบายผล refunded/refund_failed ของการคืนเงินอัตโนมัติ และให้ตรวจ GET /admin/payments
-    ✓ กรณี group buy: refund ผ่าน admin ตอบ error → ตรวจยอดคืนใน payment/Stripe ก่อนคืนซ้ำ (1 ms)
-    ✓ หัวข้อ group buy ตัดถึงหัวข้อถัดไป: ขั้นตรวจที่อยู่นอกหัวข้อไม่นับ (fixture) และหัวข้อจริงไม่มีหัวข้ออื่นปน
-  AC-16 apps/backend/.env.example
-    ✓ มีบรรทัด OPS_ALERT_EMAIL=
-  AC-18 หัวข้อ Alerts ใน docs/ops/production.md
-    ✓ มีหัวข้อ "Alerts"
-    ✓ มีกฎที่ match สตริง `Error running event bus worker` กรองด้วย level error และ worker_mode worker
-    ✓ ระบุขั้นตอนตอบสนอง: restart worker
-  AC-45b access log และ HTTPS ใน docs/ops/production.md
-    ✓ หัวข้อ Alerts: access log ต้องใช้ LOG_LEVEL=http (ค่าเริ่มต้นของ compose) และเตือนว่า info ไม่มี access log (1 ms)
-    ✓ หัวข้อ Go-live checklist: admin/API ผ่าน HTTPS หรือ proxy ที่ส่ง X-Forwarded-Proto: https และ http://localhost ตรงไป :9000 login ไม่ได้
-  AC-47 runbook log ที่ดูเหมือนคืนเงินล้มแต่สำเร็จ
-    ✓ มีหัวข้อ "log ที่ดูเหมือนคืนเงินล้มแต่สำเร็จ (OPS-32)"
-    ✓ ระบุ warn ของเรา และสองข้อความของ Medusa
-    ✓ วิธีตรวจ: refunds ของ GET /admin/payments/:id และ PI ใน Stripe dashboard; ห้าม refund ซ้ำด้วยมือ
-  AC-50 runbook redact และหลัง go-live
-    ✓ Go-live ข้อ 13 (redact): access log ของ Medusa ไม่ผ่าน redact, มี path/query และ q ของหน้าค้นหา, log shipper ใช้นโยบาย PII เดียวกัน
-    ✓ มีหัวข้อ "หลัง go-live" ที่บอกวิธี reset layout หน้า order (widget order-refund-blocked) (1 ms)
-  AC-33f runbook คืนเงินล้ม/ค้าง (ADR-029)
-    ✓ มีหัวข้อ "คืนเงินล้ม/ค้าง (ADR-029)"
-    ✓ อ้าง code ของ alert, script refund-orphan-payment และให้ตรวจ Stripe Dashboard ก่อนคืนซ้ำ
-    ✓ ระบุทางของ order (Refund ใน admin), ยอดคงเหลือ, log ของ Medusa และข้อจำกัดของการเดายอด (review #549)
-  AC-36 runbook REFUND_SCAN_TRUNCATED เรียงใหม่ก่อน (ADR-029)
-    ✓ ระบุว่า job ตรวจ 200 แถวที่ใหม่ที่สุด และแถวเก่าที่หลุดต้องตรวจด้วยมือ
-  AC-34d Stripe refund webhook (ADR-029 ข)
-    ✓ refund.updated อยู่ในหัวข้อ Stripe webhooks และ events= ของ ci.yml
-    ✓ refund.failed อยู่ในหัวข้อ Stripe webhooks และ events= ของ ci.yml
-    ✓ หัวข้อ Stripe webhooks บอกว่า Medusa คืน not_supported และ subscriber stripe-refund-webhook จัดการ
-    ✓ runbook มี STRIPE_REFUND_FAILED และ checklist ให้ทดสอบด้วยบัตร 4000 0000 0000 5126 (1 ms)
-    ✓ source ของ subscriber ไม่ import stripe (อ่าน body ที่ provider ตรวจ signature แล้ว)
-  OPS-46 runbook อัปเกรด/ย้อนกลับ Medusa (AC-66)
-    ✓ มีหัวข้อ "อัปเกรด/ย้อนกลับ Medusa"
+## Red (review #684): 3 test ใหม่บน production.md ของ commit 6e1cff93 (ขาไปยังไม่มีขั้นตรวจ)
+    ✕ ขาไป: หยุดทุก instance (รวม storefront) → snapshot → deploy (1 ms)
+    ✕ ขาไป: ตรวจ scheduler ใน Redis หลังบูตครบทุก scheduled job ของเรา และถ้าไม่ผ่านให้ FLUSHALL (1 ms)
+    ✕ หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"
+Tests:       3 failed, 34 skipped, 11 passed, 48 total
+
+## Green
+    ✓ มีหัวข้อ "อัปเกรด/ย้อนกลับ Medusa" (1 ms)
     ✓ หัวข้อมีคำว่า snapshot
     ✓ หัวข้อมีคำว่า BullMQ
     ✓ หัวข้อมีคำว่า ทุก instance พร้อมกัน
     ✓ หัวข้อมีคำว่า ห้าม downgrade
-    ✓ หัวข้อมีคำว่า FLUSHALL (1 ms)
+    ✓ หัวข้อมีคำว่า FLUSHALL
     ✓ หัวข้อมีคำว่า login ใหม่
     ✓ หัวข้อมีคำว่า rediss://
-    ✓ ย้อนกลับขั้น BullMQ ทำตามลำดับ หยุดทุก instance → restore snapshot → ล้าง Redis → deploy image เดิม
+    ✓ ย้อนกลับขั้น BullMQ ทำตามลำดับ หยุดทุก instance → restore snapshot → ล้าง Redis → deploy image เดิม (1 ms)
     ✓ อ้างหัวข้อ backup เดิมใน database.md และบอกว่า jobId ที่มี : ถูกเก็บเป็น |
     ✓ หัวข้อ Redis modules บอกให้ Redis ที่ใช้ TLS ใช้ rediss:// ใน REDIS_URL (กฎข้อ 27c)
-Test Suites: 4 passed, 4 total
-Tests:       169 passed, 169 total
-
-## lint/typecheck (apps/backend)
-medusa lint: exit 0 (0 errors, 4 warnings เดิมของ develop)
-tsc --noEmit + tsc -p src/admin/tsconfig.json: exit 0
+    ✓ ขาไป: หยุดทุก instance (รวม storefront) → snapshot → deploy (1 ms)
+    ✓ ขาไป: ตรวจ scheduler ใน Redis หลังบูตครบทุก scheduled job ของเรา และถ้าไม่ผ่านให้ FLUSHALL
+    ✓ หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"
+Tests:       34 skipped, 14 passed, 48 total

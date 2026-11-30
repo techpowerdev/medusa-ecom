@@ -1,4 +1,4 @@
-import { readFileSync } from "fs"
+import { readdirSync, readFileSync } from "fs"
 import path from "path"
 
 // PAY-6b: spec 06 AC-16 (ADR-015 D) — runbook "เงินถูกตัดแต่ไม่มี order" และ env OPS_ALERT_EMAIL
@@ -355,5 +355,40 @@ describe("OPS-46 runbook อัปเกรด/ย้อนกลับ Medusa (
 
   it("หัวข้อ Redis modules บอกให้ Redis ที่ใช้ TLS ใช้ rediss:// ใน REDIS_URL (กฎข้อ 27c)", () => {
     expect(redis).toMatch(/TLS[^\n]*`rediss:\/\/`[^\n]*`REDIS_URL`/)
+  })
+
+  // review #684: ขาไปไม่ล้าง Redis แต่ต้องตรวจว่า scheduler ถูกย้ายครบหลังบูต
+  const forward = (body ?? "").split(/^- ขาไป$/m)[1]?.split(/^- /m)[0] ?? ""
+  const jobsDir = path.resolve(__dirname, "../jobs")
+  const jobNames = readdirSync(jobsDir)
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => readFileSync(path.join(jobsDir, f), "utf8").match(/^\s*name:\s*"([^"]+)"/m)?.[1])
+    .filter((n): n is string => Boolean(n))
+
+  it("ขาไป: หยุดทุก instance (รวม storefront) → snapshot → deploy", () => {
+    const steps = ["ทุก instance พร้อมกัน", "snapshot", "up -d --wait server worker"].map((s) => forward.indexOf(s))
+    expect(steps.every((i) => i >= 0)).toBe(true)
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps)
+    expect(forward).toContain("--profile storefront stop storefront server worker")
+  })
+
+  it("ขาไป: ตรวจ scheduler ใน Redis หลังบูตครบทุก scheduled job ของเรา และถ้าไม่ผ่านให้ FLUSHALL", () => {
+    expect(jobNames.length).toBeGreaterThanOrEqual(4)
+    expect(forward).toContain("ZRANGE bull:medusa-workflows-jobs:repeat 0 -1")
+    for (const name of jobNames) {
+      expect(forward).toContain(`schedule_job-${name}`)
+    }
+    expect(forward).toContain("HGET bull:medusa-workflows-jobs:repeat:schedule_job-group-buy-deadline ic")
+    expect(forward).toContain("ZRANGE bull:workflows-cleaner:repeat 0 -1")
+    expect(forward).toContain("clear-expired-executions")
+    expect(forward).toContain("ZRANGE bull:medusa-workflows:repeat 0 -1")
+    expect(forward).toContain("Legacy repeatable job metadata")
+    expect(forward).toContain("upsertJobScheduler")
+    expect(forward).toContain("FLUSHALL")
+  })
+
+  it('หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"', () => {
+    const verify = section(doc, "ตรวจสอบ") ?? ""
+    expect(verify).toMatch(/ops-runbook\.unit\.spec\.ts[^\n]*อัปเกรด\/ย้อนกลับ Medusa/)
   })
 })
