@@ -1,6 +1,7 @@
 import { APIResponse, APIRequestContext } from "@playwright/test"
 
 import { CHECKOUT_CONFLICTS } from "../src/lib/util/checkout-error"
+import { flashQtySplitText } from "../src/lib/util/flash-sale"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { chooseOption } from "./support/select"
 import {
@@ -15,7 +16,7 @@ import {
 } from "./support/medusa"
 
 // FS-15 (spec 03 กฎข้อ 20, AC-21, AC-22): จำนวนที่เกินโควตา flash
-// - PDP: เลือกจำนวน > remaining_units → flash-qty-exceeds-remaining + add-product-button disabled
+// - PDP (FS-33 แทน): เลือกจำนวน > remaining_units → flash-qty-split ปุ่มกดได้ (ส่วนเกินคิดราคาปกติ)
 // - cart (FS-34 แทน): line ที่จำนวน > remaining_units → แถวแยก "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" ไม่มีคำเตือน
 // - review: complete ล้ม 409 FLASH_SOLD_OUT → ข้อความไทยเฉพาะของ code (ไม่ใช่ข้อความอังกฤษของ backend)
 // สร้างสินค้า/แคมเปญเฉพาะของ test นี้และปิดแคมเปญเมื่อจบ; หา element ด้วย data-testid เท่านั้น (ADR-014)
@@ -120,7 +121,8 @@ test.afterAll(async ({ request }) => {
   }
 })
 
-test("AC-21: PDP เลือกจำนวน 3 ขณะ remaining_units=2 → เตือน + ปุ่ม disabled; เลือก 2 → กดได้", async ({
+// FS-33 (spec 03 กฎข้อ 38c — AC-40 c แทน AC-21 ส่วน PDP): เกินโควตาที่เหลือ → flash-qty-split บอกส่วนที่คิดราคาปกติ ปุ่มกดได้
+test("AC-40 (c) แทน AC-21 (PDP): เลือกจำนวน 3 ขณะ remaining_units=2 → flash-qty-split ปุ่มกดได้; เลือก 2 → ไม่มี split", async ({
   page,
   step,
   evidence,
@@ -130,19 +132,19 @@ test("AC-21: PDP เลือกจำนวน 3 ขณะ remaining_units=2 �
   const select = page.getByTestId("product-quantity-select")
   const button = page.getByTestId("add-product-button")
 
-  await step("เลือก 3 → flash-qty-exceeds-remaining มีอักษรไทย และ add-product-button disabled", async () => {
+  await step("เลือก 3 → flash-qty-split (ราคาแฟลชเซล 2 ชิ้น อีก 1 ชิ้นราคาปกติ) และ add-product-button กดได้", async () => {
     await chooseOption(select, "3")
-    const warning = page.getByTestId("flash-qty-exceeds-remaining")
-    await expect(warning).toBeVisible()
-    await expect(warning).toHaveText(THAI)
-    await expect(warning).toContainText("2")
-    await expect(button).toBeDisabled()
-    await evidence("01-pdp-qty-exceeds-remaining")
+    const split = page.getByTestId("flash-qty-split")
+    await expect(split).toBeVisible()
+    await expect(split).toHaveText(THAI)
+    await expect(split).toHaveText(flashQtySplitText({ flash: 2, regular: 1 }))
+    await expect(button).toBeEnabled()
+    await evidence("01-pdp-qty-split")
   })
 
-  await step("เลือก 2 → ไม่มีคำเตือน และปุ่มกดได้", async () => {
+  await step("เลือก 2 → ไม่มี flash-qty-split และปุ่มกดได้", async () => {
     await chooseOption(select, "2")
-    await expect(page.getByTestId("flash-qty-exceeds-remaining")).toHaveCount(0)
+    await expect(page.getByTestId("flash-qty-split")).toHaveCount(0)
     await expect(button).toBeEnabled()
   })
 })
@@ -150,13 +152,13 @@ test("AC-21: PDP เลือกจำนวน 3 ขณะ remaining_units=2 �
 test("AC-21: show_remaining=false (remaining_units=null) เลือก 3 → ไม่เตือน", async ({ page, request, step }) => {
   await setConfig(request, { total_cap: 3, show_countdown: true, show_remaining: false })
   try {
-    await step("PDP เลือก 3 → ไม่มี flash-qty-exceeds-remaining และปุ่มกดได้", async () => {
+    await step("PDP เลือก 3 → ไม่มี flash-qty-split (ไม่รู้ยอดที่เหลือ = ไม่จำกัด) และปุ่มกดได้", async () => {
       await page.goto(`/${CC}/products/${handle}`)
       await expect(page.getByTestId("flash-price")).toBeVisible()
       await expect(page.getByTestId("flash-remaining")).toHaveCount(0)
       await chooseOption(page.getByTestId("product-quantity-select"), "3")
       await expect(page.getByTestId("add-product-button")).toBeEnabled()
-      await expect(page.getByTestId("flash-qty-exceeds-remaining")).toHaveCount(0)
+      await expect(page.getByTestId("flash-qty-split")).toHaveCount(0)
     })
   } finally {
     await setConfig(request, { total_cap: 3, show_countdown: true, show_remaining: true })

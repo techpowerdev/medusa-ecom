@@ -6,7 +6,6 @@ import {
   cardFlashOffer,
   cardFlashPrices,
   countdownLabel,
-  flashQtyExceeded,
   flashOfferForVariant,
   hasFlashCodeConflict,
   mergeActiveFlashSales,
@@ -247,26 +246,6 @@ describe("cardFlashPrices (FS-14)", () => {
   })
 })
 
-describe("flashQtyExceeded (FS-15 กฎข้อ 20a)", () => {
-  const offer = (s: FlashSale) => flashOfferForVariant(active(s), "var_1", NOW)
-
-  it("จำนวน > remaining_units → คืนจำนวนที่เหลือ; เท่ากับหรือน้อยกว่า → null", () => {
-    const o = offer(sale({ remaining_units: 2 }))
-    expect(flashQtyExceeded(o, 3)).toBe(2)
-    expect(flashQtyExceeded(o, 2)).toBeNull()
-    expect(flashQtyExceeded(o, 1)).toBeNull()
-  })
-
-  it("remaining_units = null (show_remaining=false หรือไม่มี total_cap) → ไม่เตือน", () => {
-    expect(flashQtyExceeded(offer(sale({ remaining_units: null })), 10)).toBeNull()
-  })
-
-  it("ไม่มี offer หรือแคมเปญ sold out (FS-13 แสดง flash-sold-out แทน) → null", () => {
-    expect(flashQtyExceeded(null, 10)).toBeNull()
-    expect(
-      flashQtyExceeded(offer(sale({ sold_out: true, remaining_units: 0 })), 1)
-    ).toBeNull()
-  })
-})
+// FS-33 (spec 03 กฎข้อ 38c): flashQtyExceeded ถูกแทนด้วย pdpFlashRights + flashQtySplit (src/fs-33-pdp-regular-price.test.ts)
 
 // FS-34 (spec 03 กฎข้อ 39d): cartFlashExceeded ถูกลบ — ไม่มีคำเตือนเกินโควตาในแถวตะกร้าแล้ว (แถวแยกราคาแทน — src/fs-34-split-rows.test.ts)

@@ -67,12 +67,3 @@ export function pdpCustomerLimit(
     in_cart,
   }
 }
-
-/** ตัวเลือกจำนวนบน PDP ไม่เกิน `max`; max 0 → [1] (ผู้เรียก disable ปุ่มเพิ่มลงตะกร้า) */
-export function pdpQuantityOptions(options: number[], max: number | null): number[] {
-  if (max == null) {
-    return options
-  }
-  const allowed = options.filter((q) => q <= max)
-  return allowed.length ? allowed : options.slice(0, 1)
-}

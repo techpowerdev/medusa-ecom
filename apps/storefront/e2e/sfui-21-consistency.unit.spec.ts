@@ -349,7 +349,7 @@ const ALERT_21E: [string, string][] = [
 ]
 /** แบบ (b) ของ 21e: testid → ไฟล์ (บน `<FieldError`) */
 const INLINE_21E: [string, string][] = [
-  ["flash-qty-exceeds-remaining", "products/components/flash-sale/qty-exceeds-remaining.tsx"],
+  ["flash-qty-split", "products/components/flash-sale/qty-split.tsx"],
   ["flash-customer-limit-reached", "products/components/flash-sale/customer-limit.tsx"],
   ["group-leave-error", "group-buy/components/account-group-orders/leave-button.tsx"],
 ]

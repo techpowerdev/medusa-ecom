@@ -4,7 +4,6 @@ import {
   type FlashAllowance,
   flashCampaignVariantIds,
   pdpCustomerLimit,
-  pdpQuantityOptions,
 } from "./flash-allowance"
 import type { ActiveFlashSales, FlashOffer, FlashSale } from "./flash-sale"
 
@@ -152,17 +151,6 @@ describe("pdpCustomerLimit + ของในตะกร้า (กฎข้อ 
   })
 })
 
-describe("pdpQuantityOptions", () => {
-  const base = [1, 2, 3, 4, 5]
-  it("ตัดตัวเลือกที่เกิน max", () => {
-    expect(pdpQuantityOptions(base, 2)).toEqual([1, 2])
-  })
-  it("max 0 → [1] (ปุ่มถูก disable แยก)", () => {
-    expect(pdpQuantityOptions(base, 0)).toEqual([1])
-  })
-  it("ไม่จำกัด → เท่าเดิม", () => {
-    expect(pdpQuantityOptions(base, null)).toBe(base)
-  })
-})
+// FS-33 (spec 03 กฎข้อ 38a): pdpQuantityOptions ถูกลบ — ตัวเลือกจำนวนบน PDP ไม่ถูกจำกัดด้วยสิทธิ์ flash แล้ว
 
 // FS-34 (spec 03 กฎข้อ 39d): cartCustomerLimitExceeded (กฎข้อ 26b) ถูกลบ — เกินสิทธิ์คิดราคาปกติ ไม่เตือนในตะกร้า/ขั้น review แล้ว

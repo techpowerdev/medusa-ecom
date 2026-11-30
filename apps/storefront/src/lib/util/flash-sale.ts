@@ -99,21 +99,39 @@ export function cardFlashPrices(
   return prices
 }
 
+// FS-33 (spec 03 กฎข้อ 38b, d, f): ข้อความเมื่อ PDP/การ์ดไม่มีสิทธิ์ราคาแฟลชเซลเหลือ — ยังซื้อได้ในราคาปกติ
+export const FLASH_SOLD_OUT_TEXT = "สิทธิ์ราคาพิเศษหมดแล้ว สั่งซื้อได้ในราคาปกติ"
+export const FLASH_LIMIT_USED_TEXT = "คุณใช้สิทธิ์ราคาแฟลชเซลครบแล้ว สั่งซื้อได้ในราคาปกติ"
+export const FLASH_LIMIT_IN_CART_TEXT = "สิทธิ์ราคาแฟลชเซลของคุณอยู่ในตะกร้าแล้ว ชิ้นที่เพิ่มคิดราคาปกติ"
+export const FLASH_CARD_SOLD_OUT_TEXT = "สิทธิ์ราคาพิเศษหมดแล้ว"
+
+/** สิทธิ์ต่อคนของ PDP (รูปเดียวกับ `PdpCustomerLimit` ของ flash-allowance — ไม่ import กลับเพื่อไม่ให้วนกัน) */
+type CustomerLimitLike = { remaining: number | null; max: number | null; in_cart: number }
+
 /**
- * FS-15 (กฎข้อ 20a): จำนวนที่เลือกบน PDP เกินโควตาที่เหลือของแคมเปญ → คืน `remaining_units` (ไว้แสดงในข้อความ), ไม่เกิน → null
- * units นับเต็มจำนวน (กฎข้อ 9) จึงเกินแล้ว complete ล้มแน่นอน; `remaining_units = null` (ไม่รู้ยอด) และแคมเปญ sold out
- * (FS-13 แสดง `flash-sold-out` และ disable ปุ่มอยู่แล้ว) → null
+ * FS-33 (spec 03 กฎข้อ 38): S = สิทธิ์ราคา flash ที่เหลือที่ PDP รู้ — `sold_out` → 0; login → `max` ของกฎข้อ 28c
+ * (สิทธิ์ที่เหลือหักของในตะกร้าแล้ว min กับ `remaining_units`); ไม่ login/ไม่จำกัดต่อคน → `remaining_units` หรือ null (ไม่จำกัด)
+ * `reason` ของ S = 0: `sold_out` / `in_cart` (ครบเพราะของในตะกร้า) / `used` (ใช้ครบจาก order) — ไม่มี offer → null
  */
-export function flashQtyExceeded(
+export function pdpFlashRights(
   offer: FlashOffer | null,
-  quantity: number
-): number | null {
-  const remaining = offer?.sale.remaining_units
-  if (remaining == null || offer!.sale.sold_out) {
-    return null
-  }
-  return quantity > remaining ? remaining : null
+  customerLimit: CustomerLimitLike | null
+): { units: number | null; reason: "sold_out" | "used" | "in_cart" | null } | null {
+  if (!offer) return null
+  if (offer.sale.sold_out) return { units: 0, reason: "sold_out" }
+  const units = customerLimit?.max ?? offer.sale.remaining_units
+  if (units !== 0) return { units, reason: null }
+  if (customerLimit?.remaining === 0) return { units, reason: customerLimit.in_cart > 0 ? "in_cart" : "used" }
+  return { units, reason: "sold_out" }
 }
+
+/** FS-33 (กฎข้อ 38c): 0 < S < n → จำนวนที่ได้ราคา flash และที่คิดราคาปกติ; นอกนั้น → null (ไม่แสดง `flash-qty-split`) */
+export function flashQtySplit(units: number | null | undefined, quantity: number): { flash: number; regular: number } | null {
+  return units != null && units > 0 && units < quantity ? { flash: units, regular: quantity - units } : null
+}
+
+export const flashQtySplitText = ({ flash, regular }: { flash: number; regular: number }) =>
+  `ราคาแฟลชเซล ${flash} ชิ้น อีก ${regular} ชิ้นคิดราคาปกติ`
 
 type CartLineLike = {
   id: string
