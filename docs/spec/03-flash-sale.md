@@ -846,12 +846,13 @@ review (ข้อความ "สั่งซื้อได้ในราค�
 45. (FS-40 — **แทนกฎข้อ 40a** ส่วน "ครั้งเดียวต่อ mount" (owner อนุมัติ 2026-11-30); ต่อกฎข้อ 43)
     (a) กฎข้อ 40a: แขนง manual ที่ได้ `FLASH_*` **คำนวณใหม่ทุกครั้งที่เกิด** (race รอบสองใน mount เดียวกันลดสิทธิ์ได้อีก — เดิมครั้งเดียวต่อ code ต่อ mount
         ทำให้ยอดค้างที่ราคาเดิมและกดยืนยันล้มซ้ำจน reload); การคำนวณเกิดจากการกดยืนยันของลูกค้าเท่านั้นจึงไม่วน loop; `PROMOTION_ENDED` คงครั้งเดียวต่อ mount ตามกฎข้อ 33a (promotion หายแล้ว ไม่เกิดซ้ำ);
-    (b) กฎข้อ 43: `flash-ended-refresh` ยกเลิก loop เมื่อ unmount **หรือ** key (`endedKey`/`allocationKey`) เปลี่ยนจนเริ่ม loop ใหม่ — รวมช่วงที่ `applyPromotions` ครั้งสุดท้ายยังรอผล
+    (b) กฎข้อ 43: `flash-ended-refresh` ยกเลิก loop เมื่อ unmount **หรือ** key (`endedKey`/`allocationKey`) เปลี่ยนหรือหมด (null — เช่นแก้จำนวนจน allocation ไม่ stale; qa #682 D-1) ไม่ว่าจะเริ่ม loop ใหม่หรือไม่
+        (StrictMode เรียก effect ซ้ำด้วย key เดิม → ไม่ยกเลิก) — รวมช่วงที่ `applyPromotions` ครั้งสุดท้ายยังรอผล
         และช่วงที่รอ route allocation หลังคำนวณสำเร็จ (ไม่อ่าน allocation ไม่จำ ไม่ notice ไม่ `router.refresh()` ต่อจาก loop ที่ถูกยกเลิก)
 
 - ☑ AC-47 (FS-40, กฎข้อ 45) unit Vitest — **ล้มบน develop** ก่อน: `src/fs-35-flash-allocation-race.test.ts` (a) `FLASH_*` สองครั้งใน mount เดียว → `applyPromotions` 2 ครั้ง + refresh 2 ครั้ง,
   `PROMOTION_ENDED` สองครั้ง → 1 ครั้ง (ผ่านบน develop — ล็อกพฤติกรรมเดิม); `src/fs-38-cart-reprice-retry.test.ts` (b) unmount ระหว่างที่ `applyPromotions` รอ → ไม่อ่าน allocation/ไม่จำ/ไม่ refresh,
-  unmount ระหว่างรอ `getCartFlashAllocations` → ไม่จำ/ไม่ refresh (review #682), allocation key เปลี่ยนระหว่างรอ retry → `applyPromotions` ไม่ถูกเรียกจาก loop เดิม และ refresh 1 ครั้ง; e2e `flash-sale-fs13` ลบ collection "FS-13 <run>" ใน `afterAll` (Medusa soft delete — `GET /admin/collections?id=` ไม่มีแล้ว);
+  unmount ระหว่างรอ `getCartFlashAllocations` → ไม่จำ/ไม่ refresh (review #682), allocation key เปลี่ยนหรือเป็น null ระหว่างรอ retry → `applyPromotions` ไม่ถูกเรียกจาก loop เดิม และ refresh 1 ครั้ง; e2e `flash-sale-fs13` ลบ collection "FS-13 <run>" ใน `afterAll` (Medusa soft delete — `GET /admin/collections?id=` ไม่มีแล้ว);
   e2e เดิมที่อ้างหน้า PDP/cart/checkout ของ flash ผ่าน (รายการใน `docs/evidence/r52/FS-40-tests.txt`)
 
 ## คำถามที่ยังเปิดอยู่

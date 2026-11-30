@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react"
+import { StrictMode, act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -196,6 +196,44 @@ describe("FlashEndedRefresh: allocation stale + คำนวณใหม่ไ�
     expect(applyPromotions).toHaveBeenCalledTimes(2)
     await advance(30_000)
     expect(applyPromotions).toHaveBeenCalledTimes(2)
+    expect(router.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  // FS-40 (qa #682 D-1): key หมด (allocation ไม่ stale แล้ว เช่นแก้จำนวนใน cart) ระหว่างรอ retry → loop เดิมหยุด
+  it("allocation key กลายเป็น null ระหว่างรอ retry → loop เดิมหยุด ไม่จำ key เก่า ไม่ notice ไม่ refresh", async () => {
+    applyPromotions.mockResolvedValueOnce(PAC).mockResolvedValue(OK)
+    getCartFlashAllocations.mockResolvedValue(changed)
+    await render()
+    expect(applyPromotions).toHaveBeenCalledTimes(1)
+    await render({ stale: false, lines: stale.lines })
+    await advance(30_000)
+    expect(applyPromotions).toHaveBeenCalledTimes(1)
+    expect(remembered()).toBe(false)
+    expect(container.querySelector(NOTICE)).toBeNull()
+    expect(router.refresh).not.toHaveBeenCalled()
+  })
+
+  // StrictMode เรียก effect ซ้ำด้วย key เดิม → ต้องไม่ยกเลิก loop ของตัวเอง
+  it("StrictMode: effect ซ้ำด้วย key เดิมไม่ยกเลิก loop — retry จนสำเร็จ + notice", async () => {
+    applyPromotions.mockResolvedValueOnce(PAC).mockResolvedValue(OK)
+    getCartFlashAllocations.mockResolvedValue(changed)
+    const { default: FlashEndedRefresh } = await import("@modules/cart/components/flash-ended-refresh")
+    await act(async () =>
+      root.render(
+        createElement(StrictMode, null,
+          createElement(FlashEndedRefresh, {
+            cartId: "cart_1",
+            stale: [],
+            promotions: [{ id: "promo_flash", code: "FS38-FLASH-1", is_automatic: true }] as never,
+            allocation: stale,
+          })
+        )
+      )
+    )
+    expect(applyPromotions).toHaveBeenCalledTimes(1)
+    await advance(1000)
+    expect(applyPromotions).toHaveBeenCalledTimes(2)
+    expect(container.querySelector(NOTICE)!.textContent).toBe(FLASH_ALLOCATION_CHANGED_NOTICE)
     expect(router.refresh).toHaveBeenCalledTimes(1)
   })
 

@@ -81,9 +81,12 @@ const FlashEndedRefresh = ({
   useEffect(() => {
     const due = [endedKey, allocationKey].filter((k): k is string => !!k && !tried(k))
     const run = due.join("|")
-    if (!due.length || started.current === run) return
+    // StrictMode เรียก effect ซ้ำด้วย key เดิม → run เท่าเดิม ไม่ยกเลิก loop ของตัวเอง
+    if (started.current === run) return
+    // qa #682 D-1: key เปลี่ยนหรือหมด (due ว่าง) → loop เดิมหยุดเสมอ ก่อนตัดสินว่าจะเริ่ม loop ใหม่หรือไม่
     started.current = run
     const mine = ++generation.current
+    if (!due.length) return
     const cancelled = () => !alive.current || generation.current !== mine
     retryTransientRefresh(() => settleAction(applyPromotions(codes)), { cancelled }).then(async (result) => {
       // review #679 nit 1: unmount/key ใหม่ระหว่างที่ applyPromotions ครั้งสุดท้ายยังรอ → ไม่ทำต่อ
