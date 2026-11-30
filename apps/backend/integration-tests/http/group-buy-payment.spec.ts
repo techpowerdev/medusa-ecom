@@ -345,6 +345,29 @@ medusaIntegrationTestRunner({
       expect((await membershipOf(member.membership_id)).status).toEqual("paid")
     })
 
+    // spec 07 AC-71 (OPS-47, กฎข้อ 27k): 2.23.0 ให้ `registerUsage` throw เมื่อ promotion ไม่ active — ช่วงชำระของกลุ่มเลย ends_at
+    // ของ campaign (ที่ `GB-<token>` อยู่) ได้ จึงต้องได้ order ปกติ (convertDraftOrderWorkflow ไม่ register usage — core-flows 2.23.1)
+    it("AC-71: paid after the campaign of GB-<token> ended → normal order and membership paid", async () => {
+      const { group, joined } = await succeededGroup(1)
+      const [member] = joined
+      const promotions = getContainer().resolve(Modules.PROMOTION)
+      const [promotion] = await promotions.listPromotions({ code: `GB-${group.join_token}` }, { relations: ["campaign"] })
+      await promotions.updateCampaigns({ id: promotion.campaign!.id, ends_at: new Date(Date.now() - 60 * 1000) })
+      // listActivePromotions อยู่นอก interface (เช็กลิสต์ bump ข้อ 1/21) — ยืนยันว่า promotion หมดเวลาจริงก่อนจ่าย
+      const active = await (
+        promotions as unknown as { listActivePromotions: (f: object) => Promise<unknown[]> }
+      ).listActivePromotions({ code: promotion.code })
+      expect(active).toEqual([])
+
+      await pay(member)
+
+      const after = await orderOf(member.order_id)
+      expect(after.is_draft_order).toBe(false)
+      expect(after.status).toEqual("pending")
+      expect(after.payment_status).toEqual("captured")
+      expect((await membershipOf(member.membership_id)).status).toEqual("paid")
+    })
+
     it("payment.captured twice is idempotent: membership stays paid and the order is converted once", async () => {
       const { joined } = await succeededGroup(1)
       const [member] = joined

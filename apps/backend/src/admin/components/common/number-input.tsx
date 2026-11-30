@@ -1,5 +1,5 @@
 import { Input } from "@medusajs/ui"
-import { type ChangeEvent, type ComponentPropsWithoutRef, type ElementRef, forwardRef } from "react"
+import { type ChangeEvent, type ComponentPropsWithoutRef, type ComponentRef, forwardRef } from "react"
 import { BAD_NUMBER_INPUT, numberInputValue } from "../../lib/form-validation"
 
 type NumberInputProps = Omit<ComponentPropsWithoutRef<typeof Input>, "type" | "value" | "onChange"> & {
@@ -12,7 +12,7 @@ type NumberInputProps = Omit<ComponentPropsWithoutRef<typeof Input>, "type" | "v
  * — ค่าที่ browser ถือว่าไม่ใช่ตัวเลข (`validity.badInput`) ส่งเป็น `BAD_NUMBER_INPUT` แทน `""` เพื่อให้ schema แสดง error ใต้ช่อง
  * ไม่ถือเป็น "ว่าง"; @medusajs/ui `Input` และ `optionalInt`/`optionalFloat` ของ dashboard ไม่ดู `badInput`
  */
-export const NumberInput = forwardRef<ElementRef<typeof Input>, NumberInputProps>(
+export const NumberInput = forwardRef<ComponentRef<typeof Input>, NumberInputProps>(
   ({ value, onChange, ...props }, ref) => {
     // React ไม่ยิง onChange เมื่อ value ยังเป็น "" (พิมพ์ "e" ในช่องว่าง) — onInput ยิงทุก input event จึงใช้ handler เดียวกัน
     const handle = (e: ChangeEvent<HTMLInputElement>) => onChange(numberInputValue(e.currentTarget))

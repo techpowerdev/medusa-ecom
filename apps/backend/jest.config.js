@@ -15,6 +15,9 @@ module.exports = {
   testEnvironment: "node",
   moduleFileExtensions: ["js", "ts", "json"],
   modulePathIgnorePatterns: ["dist/", "<rootDir>/.medusa/"],
+  // OPS-47 (spec 07 กฎข้อ 27f): @tanstack/react-table 9 (ผ่าน DataTable ของ @medusajs/ui 4.3) เป็น ESM-only → ให้ swc แปลง
+  // `@tanstack/*` ด้วย (รูปแบบครอบ path `.pnpm/@tanstack+<pkg>@…` ของ pnpm) ส่วน node_modules อื่นยังไม่แปลงเหมือนเดิม
+  transformIgnorePatterns: ["/node_modules/(?!\\.pnpm/@tanstack\\+|@tanstack/)"],
   setupFiles: ["./integration-tests/setup.js"],
 };
 

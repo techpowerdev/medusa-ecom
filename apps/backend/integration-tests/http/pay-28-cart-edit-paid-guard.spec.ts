@@ -134,7 +134,7 @@ medusaIntegrationTestRunner({
     }
 
     type Ctx = Awaited<ReturnType<typeof cart>>
-    // spec 06 กฎข้อ 30a — 8 คู่ method/path ของ Medusa 2.22.1 ที่ refresh payment collection
+    // spec 06 กฎข้อ 30a — 9 คู่ method/path ที่ refresh payment collection (8 คู่ของ Medusa 2.22.1 + `/taxes` ตั้งแต่ 2.23.0 — OPS-47 AC-69)
     const routes: [string, (c: Ctx) => Promise<any>][] = [
       ["POST /store/carts/:id", (c) => api.post(`/store/carts/${c.cartId}`, { metadata: { pay28: "1" } }, owner)],
       [
@@ -156,6 +156,7 @@ medusaIntegrationTestRunner({
         (c) => api.post(`/store/carts/${c.cartId}/shipping-methods`, { option_id: c.optionId }, owner),
       ],
       ["POST /store/carts/:id/customer", (c) => api.post(`/store/carts/${c.cartId}/customer`, {}, owner)],
+      ["POST /store/carts/:id/taxes", (c) => api.post(`/store/carts/${c.cartId}/taxes`, {}, owner)],
     ]
     const addItem = routes[1][1]
 
@@ -256,9 +257,9 @@ medusaIntegrationTestRunner({
       expect(await sessionIds(c.collectionId)).toEqual([c.session.id])
     })
 
+    // `/taxes` ย้ายไปอยู่ใน `routes` (OPS-47 — 2.23.0 refresh payment collection หลังคำนวณภาษี)
     it.each([
       ["GET /store/carts/:id", (c: Ctx) => api.get(`/store/carts/${c.cartId}`, owner)],
-      ["POST /store/carts/:id/taxes", (c: Ctx) => api.post(`/store/carts/${c.cartId}/taxes`, {}, owner)],
     ])("(b) %s does not pass through the guard", async (_label, send) => {
       const c = await cart()
       piStatus = "succeeded"

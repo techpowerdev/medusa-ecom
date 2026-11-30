@@ -1263,3 +1263,61 @@ describe("FocusModal คืน focus ให้ปุ่มที่เปิด�
     }
   })
 })
+
+// spec 07 AC-70 (OPS-47, กฎข้อ 27h — ADR-039 ขั้น B): admin 2.23 ใช้ Tailwind 4 ซึ่งเปลี่ยนชื่อ/ความหมายของ utility เหล่านี้
+// (คำเดี่ยวใน string ของ class) — ห้ามใช้ใน src/admin/**/*.tsx ส่วน `rounded-lg` ฯลฯ ไม่เปลี่ยน
+const TAILWIND4_CHANGED_EXACT = [
+  "outline-none",
+  "rounded",
+  "shadow",
+  "shadow-sm",
+  "blur",
+  "ring",
+  "flex-shrink",
+  "flex-grow",
+  "overflow-ellipsis",
+  "decoration-slice",
+  "decoration-clone",
+]
+const TAILWIND4_CHANGED_PREFIX = ["flex-shrink-", "flex-grow-", "bg-opacity-", "text-opacity-"]
+// ช่องสำหรับ mutation check (AC-70): ใส่ `'className="outline-none"'` ชั่วคราวแล้ว test "ไฟล์ .tsx…" ต้องล้ม
+const TAILWIND4_FIXTURE: string[] = []
+
+function tailwind4Changed(src: string): string[] {
+  const strings = [...src.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? m[3])
+  return strings
+    .flatMap((s) => s.split(/\s+/))
+    .map((token) => token.replace(/^!/, "").split(":").pop()!.replace(/^!/, ""))
+    .filter((c) => TAILWIND4_CHANGED_EXACT.includes(c) || TAILWIND4_CHANGED_PREFIX.some((p) => c.startsWith(p)))
+}
+
+describe("utility ที่ Tailwind 4 เปลี่ยน (spec 07 AC-70, กฎข้อ 27h)", () => {
+  it.each([
+    ['<div className="outline-none" />', ["outline-none"]],
+    ['<div className="hover:shadow-sm rounded" />', ["shadow-sm", "rounded"]],
+    ["clx('flex-shrink-0', `bg-opacity-50`)", ["flex-shrink-0", "bg-opacity-50"]],
+    ['<div className="rounded-lg shadow-elevation-card-rest ring-0 shrink-0" />', []],
+  ] as const)("ตัวตรวจ: %s", (src, expected) => {
+    expect(tailwind4Changed(src)).toEqual(expected)
+  })
+
+  it("ไฟล์ .tsx ของ src/admin (ไม่รวม __tests__) ไม่ใช้ utility ที่ Tailwind 4 เปลี่ยน", () => {
+    const tsx = adminFiles.filter((f) => f.endsWith(".tsx"))
+    expect(tsx.length).toBeGreaterThan(10)
+    const found = [...tsx.map((f) => [f, read(f)] as const), ...TAILWIND4_FIXTURE.map((s, i) => [`fixture-${i}`, s] as const)]
+      .map(([f, src]) => [f, tailwind4Changed(src)] as const)
+      .filter(([, classes]) => classes.length > 0)
+    expect(found).toEqual([])
+  })
+})
+
+// spec 07 กฎข้อ 27f (OPS-47): React 19 / TanStack Table v9 ใน admin
+describe("API ที่ React 19 / TanStack Table v9 เลิกใช้ (spec 07 กฎข้อ 27f)", () => {
+  it.each([
+    ["ElementRef (ใช้ ComponentRef)", /\bElementRef\b/],
+    ["useRef ที่ไม่มี argument", /\buseRef(?:<[^>]*>)?\(\s*\)/],
+    ["createColumnHelper/ColumnDef/getToggleSelectedHandler ของ @tanstack/react-table", /\bcreateColumnHelper\b|(?<!DataTable)\bColumnDef\b|\bgetToggleSelectedHandler\b/],
+  ])("ไม่มี %s", (_name, pattern) => {
+    expect(adminFiles.filter((f) => pattern.test(read(f)))).toEqual([])
+  })
+})

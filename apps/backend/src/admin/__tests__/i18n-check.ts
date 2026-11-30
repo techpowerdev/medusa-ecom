@@ -27,7 +27,7 @@ const vars = (value: string) => [...new Set([...value.matchAll(/{{\s*([\w.]+)\s*
 
 /**
  * ปัญหา parity ของ namespace หนึ่ง (ว่าง = ผ่าน): key ที่มีฝั่งเดียว (หลัง normalize plural), ชุด `{{var}}` ต่อ key ไม่เท่ากัน,
- * ค่า `th` ที่ไม่มีอักษรไทย (ยกเว้น key ใน `latinKeys` — ชื่อเฉพาะ/หน่วย)
+ * ค่า `th` ที่ว่าง และค่า `th` ที่ไม่มีอักษรไทย (ยกเว้น key ใน `latinKeys` — ชื่อเฉพาะ/หน่วย)
  */
 export const parityIssues = (en: Json, th: Json, latinKeys: string[] = []): string[] => {
   const enFlat = flatten(en)
@@ -49,7 +49,9 @@ export const parityIssues = (en: Json, th: Json, latinKeys: string[] = []): stri
     if (!(key in enKeys)) issues.push(`ไม่มีใน en: ${key}`)
   }
   for (const [key, value] of Object.entries(thFlat)) {
-    if (!THAI.test(value) && !latinKeys.includes(baseKey(key))) issues.push(`th ไม่มีอักษรไทย: ${key}`)
+    // spec 07 กฎข้อ 27g: i18next 27 fallback ค่าว่างเป็นอังกฤษ — ห้ามค่าว่างแม้ key อยู่ใน latinKeys
+    if (!value.trim()) issues.push(`th ค่าว่าง: ${key}`)
+    else if (!THAI.test(value) && !latinKeys.includes(baseKey(key))) issues.push(`th ไม่มีอักษรไทย: ${key}`)
   }
   return issues
 }
