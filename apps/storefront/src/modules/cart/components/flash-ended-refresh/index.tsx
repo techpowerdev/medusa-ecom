@@ -42,6 +42,7 @@ const remember = (key: string) => {
  * FS-35 (กฎข้อ 40b): allocation `stale` (สิทธิ์ลดหลังคำนวณราคา) → กลไกเดียวกันครั้งเดียวต่อ (cart id + ลายเซ็น allocation);
  * notice เฉพาะเมื่อ allocation ที่อ่านหลังคำนวณต่างจากก่อน — ทั้งสองเหตุพร้อมกันเรียก `applyPromotions` ครั้งเดียว
  * FS-38 (กฎข้อ 43): ผลล้มชั่วคราว (409 `PAYMENT_ALREADY_COMPLETED` หลัง race ทางบัตร, lock) → ลองใหม่ตาม backoff จำกัด ก่อนตัดสินแบบเดิม
+ * FS-40 (กฎข้อ 45b): หยุดเมื่อ unmount หรือ key เปลี่ยน (loop ใหม่แทน) — รวมช่วงที่ applyPromotions ยังรอผล
  */
 const FlashEndedRefresh = ({
   cartId,
@@ -60,6 +61,8 @@ const FlashEndedRefresh = ({
   const [ended, setEnded] = useState(false)
   const [changed, setChanged] = useState(false)
   const started = useRef<string | null>(null)
+  // FS-40 (review #679 nit 2): รุ่นของ loop — key เปลี่ยนระหว่าง retry → loop เดิมหยุด (ไม่ลองซ้ำ ไม่ทำต่อหลังได้ผล)
+  const generation = useRef(0)
   // FS-38: หยุดลองใหม่เมื่อ unmount — ไม่ใช้ cleanup ของ effect หลัก: StrictMode เรียก cleanup แล้ว setup ซ้ำ ซึ่ง `started` กันไม่ให้เริ่มรอบใหม่
   // จึงจะยกเลิกรอบแรกโดยไม่มีรอบแทน
   const alive = useRef(true)
@@ -80,8 +83,11 @@ const FlashEndedRefresh = ({
     const run = due.join("|")
     if (!due.length || started.current === run) return
     started.current = run
-    retryTransientRefresh(() => settleAction(applyPromotions(codes)), { cancelled: () => !alive.current }).then(async (result) => {
-      if (!result) return
+    const mine = ++generation.current
+    const cancelled = () => !alive.current || generation.current !== mine
+    retryTransientRefresh(() => settleAction(applyPromotions(codes)), { cancelled }).then(async (result) => {
+      // review #679 nit 1: unmount/key ใหม่ระหว่างที่ applyPromotions ครั้งสุดท้ายยังรอ → ไม่ทำต่อ
+      if (!result || cancelled()) return
       if (endedKey && due.includes(endedKey)) {
         const outcome = flashRefreshOutcome(result, staleCodes)
         if (outcome.remember) remember(endedKey)

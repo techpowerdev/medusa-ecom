@@ -91,7 +91,7 @@ describe("FlashEndedRefresh: allocation stale + คำนวณใหม่ไ�
     lines: [{ line_item_id: "l1", variant_id: "v1", campaign_id: "camp_1", quantity: 2, flash_units: 2 }],
   }
   const changed: CartFlashAllocations = { stale: false, lines: [{ ...stale.lines[0], flash_units: 1 }] }
-  const render = async () => {
+  const render = async (allocation: CartFlashAllocations = stale) => {
     const { default: FlashEndedRefresh } = await import("@modules/cart/components/flash-ended-refresh")
     await act(async () =>
       root.render(
@@ -99,7 +99,7 @@ describe("FlashEndedRefresh: allocation stale + คำนวณใหม่ไ�
           cartId: "cart_1",
           stale: [],
           promotions: [{ id: "promo_flash", code: "FS38-FLASH-1", is_automatic: true }] as never,
-          allocation: stale,
+          allocation,
         })
       )
     )
@@ -154,6 +154,35 @@ describe("FlashEndedRefresh: allocation stale + คำนวณใหม่ไ�
     expect(router.refresh).toHaveBeenCalledTimes(1)
     await advance(60_000)
     expect(applyPromotions).toHaveBeenCalledTimes(1 + FLASH_REFRESH_RETRY_DELAYS_MS.length)
+  })
+
+  // FS-40 (review #679 nit 1): unmount ระหว่างที่ applyPromotions ครั้งสุดท้ายยังรออยู่ → ไม่อ่าน allocation ไม่จำ ไม่ refresh
+  it("unmount ระหว่างที่ applyPromotions ยังรอผล → ไม่ทำต่อหลังได้ผล", async () => {
+    let resolve!: (v: typeof OK) => void
+    applyPromotions.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    getCartFlashAllocations.mockResolvedValue(changed)
+    await render()
+    expect(applyPromotions).toHaveBeenCalledTimes(1)
+    act(() => root.unmount())
+    await act(async () => resolve(OK))
+    await advance(30_000)
+    expect(getCartFlashAllocations).not.toHaveBeenCalled()
+    expect(remembered()).toBe(false)
+    expect(router.refresh).not.toHaveBeenCalled()
+    root = createRoot(container)
+  })
+
+  // FS-40 (review #679 nit 2): key เปลี่ยนระหว่าง retry → loop เดิมถูกยกเลิก เหลือ loop ของ key ใหม่ตัวเดียว
+  it("allocation key เปลี่ยนระหว่างรอ retry → loop เดิมหยุด ไม่ลองซ้ำ ไม่ refresh ซ้อน", async () => {
+    applyPromotions.mockResolvedValueOnce(PAC).mockResolvedValue(OK)
+    getCartFlashAllocations.mockResolvedValue(changed)
+    await render()
+    expect(applyPromotions).toHaveBeenCalledTimes(1)
+    await render({ stale: true, lines: [{ ...stale.lines[0], quantity: 3 }] })
+    expect(applyPromotions).toHaveBeenCalledTimes(2)
+    await advance(30_000)
+    expect(applyPromotions).toHaveBeenCalledTimes(2)
+    expect(router.refresh).toHaveBeenCalledTimes(1)
   })
 
   it("unmount ระหว่างรอ → ไม่เรียก applyPromotions ต่อ", async () => {
