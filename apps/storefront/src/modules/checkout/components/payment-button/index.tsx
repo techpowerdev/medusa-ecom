@@ -130,15 +130,16 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   const paymentSession = cart.payment_collection?.payment_sessions?.[0]
   const router = useRouter()
   // FS-28 (spec 03 กฎข้อ 33a): manual complete ได้ PROMOTION_ENDED → ข้อความอยู่ที่นี่ (รอดการเปลี่ยนแขนงเป็น notice ของ spec 06 กฎข้อ 29e
-  // เมื่อ Medusa ลบ session เพราะยอดเปลี่ยน) แล้วให้ Medusa คำนวณ cart ใหม่ด้วยโค้ดของลูกค้า 1 ครั้งต่อ mount
+  // เมื่อ Medusa ลบ session เพราะยอดเปลี่ยน) แล้วให้ Medusa คำนวณ cart ใหม่ด้วยโค้ดของลูกค้า 1 ครั้งต่อ mount (PROMOTION_ENDED)
   // review #658: ข้อความตามผลจริงของการคำนวณใหม่ — ล้ม → ข้อความปรับราคาไม่สำเร็จ และให้คำนวณใหม่อีกเมื่อกดยืนยันครั้งถัดไป
-  // FS-35 (กฎข้อ 40a): FLASH_* ทำแบบเดียวกันทุกประการ (`recalculatedConflict`) ครั้งเดียวต่อ code ต่อ mount; testid คงของเดิมแต่ละ code
+  // FS-35 (กฎข้อ 40a): FLASH_* ทำแบบเดียวกัน (`recalculatedConflict`) แต่คำนวณใหม่ทุกครั้งที่เกิด (FS-40 กฎข้อ 45a); testid คงของเดิมแต่ละ code
   // (PROMOTION_ENDED → checkout-promotion-ended, FLASH_* → manual-payment-error-message ของ AC-22) — กดยืนยันใหม่ล้างข้อความ (ไม่ซ้อนกับ error ของปุ่ม)
   const [recalculatedNotice, setRecalculatedNotice] = useState<{ code: string; text: string } | null>(null)
   const recalculated = useRef(new Set<string>())
   const onRecalculate = async (code: string) => {
     const conflict = recalculatedConflict(code)!
-    if (recalculated.current.has(code)) return setRecalculatedNotice({ code, text: conflict.text })
+    // FS-40 (กฎข้อ 45a, review #674): FLASH_* คำนวณใหม่ทุกครั้ง (race รอบสองลดสิทธิ์ได้อีก); PROMOTION_ENDED ครั้งเดียวต่อ mount
+    if (code === PROMOTION_ENDED && recalculated.current.has(code)) return setRecalculatedNotice({ code, text: conflict.text })
     const codes = (cart.promotions ?? []).flatMap((p) => (p.code && isCustomerCode(p.code, cart.promotions) ? [p.code] : []))
     const result = await settleAction(applyPromotions(codes))
     if ("error" in result) {

@@ -655,7 +655,8 @@ FlashSaleCartAllocation   (ใหม่ใน FS-29 — เขียนโดย
 37. (FS-32) `GET /store/customers/me/flash-sales/allocations` — query ต้องมี `cart_id` **หรือ** `order_id` อย่างใดอย่างหนึ่ง (ไม่มี/ทั้งคู่ → 400); ไม่ใช่ของลูกค้าที่ login (cart/order `customer_id` ไม่ตรง) หรือไม่พบ → 404;
     `Cache-Control: private, no-store`; → 200 `{ lines: [{ line_item_id, variant_id, campaign_id, quantity, flash_units }], stale: boolean }`:
     (a) `cart_id`: เฉพาะ allocation ของ line ที่ยังอยู่ใน cart และ quantity ตรง (line หลาย campaign → แถวละ campaign); `stale` = มี campaign ที่ Σ `flash_units` > R ปัจจุบัน (กฎข้อ 34a) — เฉพาะทิศ "ส่วนลดเกินสิทธิ์" (complete จะล้ม);
-    (b) `order_id`: หา cart ผ่าน link `order.cart` แล้ว map allocation เข้า order item ด้วย `variant_id` (`line_item_id` = id ของ order item; variant ที่มีหลาย order item → ไม่คืนแถวนั้น); `stale = false`;
+    (b) `order_id`: หา cart ผ่าน link `order.cart` แล้ว map allocation เข้า order item ด้วย `variant_id` (`line_item_id` = id ของ order item; variant ที่มีหลาย order item → ไม่คืนแถวนั้น;
+        `allocation.quantity` ≠ quantity ของ order item → ไม่คืนแถวนั้น — เงื่อนไขเดียวกับข้อ (a) และกฎข้อ 36: quantity ไม่ตรง → complete นับ quantity เต็ม `flash_units` จึงไม่ใช่ข้อมูลจริงของ order — review #669); `stale = false`;
     (c) อ่านอย่างเดียว ไม่เรียก `computeActions`; pure function ของ `stale` อยู่ใน `src/lib/flash-sale-allocation.ts` (unit)
 38. (FS-33 — storefront PDP/การ์ด; **แทนกฎข้อ 18, 20a, 21c (ข้อความ), 26a (จำนวนสูงสุด + disabled), 28c (disabled)**) ให้ S = สิทธิ์ราคา flash ที่เหลือที่ PDP รู้ (login: ค่าของกฎข้อ 28c ที่หักของในตะกร้าแล้ว รวม min กับ `remaining_units` ถ้ามี;
     ไม่ login: `remaining_units` หรือไม่จำกัดเมื่อ null; `sold_out=true` → S = 0) และ n = จำนวนที่เลือก:
@@ -682,7 +683,8 @@ FlashSaleCartAllocation   (ใหม่ใน FS-29 — เขียนโดย
     (a) complete ได้ 409 `FLASH_LIMIT_EXCEEDED` / `FLASH_SOLD_OUT` → ข้อความไทยใหม่ใน `lib/util/checkout-error.ts` (ยังต่างกันระหว่างสอง code — AC-22):
         `FLASH_LIMIT_EXCEEDED` "สิทธิ์ราคาแฟลชเซลของคุณถูกใช้กับคำสั่งซื้ออื่นแล้ว ระบบปรับราคาส่วนที่เกินเป็นราคาปกติ กรุณาตรวจสอบยอดแล้วยืนยันอีกครั้ง",
         `FLASH_SOLD_OUT` "สิทธิ์ราคาแฟลชเซลหมดระหว่างสั่งซื้อ ระบบปรับราคาส่วนที่เกินเป็นราคาปกติ กรุณาตรวจสอบยอดแล้วยืนยันอีกครั้ง";
-        ทางที่ยังไม่ตัดเงิน (manual) → ทำแบบ `PROMOTION_ENDED` ของกฎข้อ 33a ทุกประการ (`applyPromotions(<โค้ดของลูกค้า>)` แล้ว `router.refresh()`, ข้อความอยู่รอดการเปลี่ยนแขนง, ล้ม → ข้อความ "…ปรับราคาไม่สำเร็จ กรุณากดยืนยันคำสั่งซื้ออีกครั้ง");
+        ทางที่ยังไม่ตัดเงิน (manual) → ทำแบบ `PROMOTION_ENDED` ของกฎข้อ 33a ยกเว้นข้อ "สำเร็จแล้วไม่เรียกซ้ำต่อ mount" — `FLASH_*` คำนวณใหม่ทุกครั้งที่เกิด (กฎข้อ 45a, owner อนุมัติ 2026-11-30)
+        (`applyPromotions(<โค้ดของลูกค้า>)` แล้ว `router.refresh()`, ข้อความอยู่รอดการเปลี่ยนแขนง, ล้ม → ข้อความ "…ปรับราคาไม่สำเร็จ กรุณากดยืนยันคำสั่งซื้ออีกครั้ง");
         ทางที่ตัดเงินแล้ว → `checkout-refunded-notice` ของกฎข้อ 27 และไม่เรียก `applyPromotions` (เหตุผลเดียวกับกฎข้อ 33a);
     (b) `/cart` และ checkout: response ของกฎข้อ 37 `stale=true` → เรียก `applyPromotions` แบบกฎข้อ 33b (ครั้งเดียวต่อ cart id + ลายเซ็นของ allocation จำใน `sessionStorage` เมื่อสำเร็จ; ล้มทุกแบบรวม 409 `PAYMENT_ALREADY_COMPLETED` → ไม่จำ ไม่แสดง)
         แล้ว `router.refresh()` และแสดง `cart-flash-allocation-changed-notice` (`role="status"`) "สิทธิ์ราคาแฟลชเซลของคุณเปลี่ยน ราคาในตะกร้าปรับตามสิทธิ์ที่เหลือแล้ว" **เฉพาะเมื่อ** allocation หลังคำนวณต่างจากก่อน; ใช้ component ของ FS-28 (`flash-ended-refresh`) ไม่สร้างกลไกใหม่;
@@ -754,6 +756,7 @@ TDD: AC-37, AC-38 (a), AC-39, AC-40, AC-41 ล้มบน develop ก่อน 
 | FS-33 | ☑ — (storefront) PDP/การ์ด: ไม่ปิดปุ่มเพราะสิทธิ์/cap, ข้อความใหม่, `flash-qty-split` (กฎข้อ 38) | `modules/products/components/flash-sale/{index,customer-limit,qty-exceeds-remaining}.tsx`, `product-actions/index.tsx`, `product-actions/mobile-actions.tsx`, การ์ดที่แสดง `flash-card-sold-out`, `lib/util/flash-sale.ts` (+ test — `flashQtyExceeded` → ค่า S/split); e2e แก้: `fs-21-customer-limit` (a)(b), `fs-23-pdp-cart-aware-limit` (c), `flash-sale-fs13` (AC-19), `flash-sale-fs15` (AC-21 ส่วน PDP), `flash-sale-fs16` (AC-23 sold out), `flash-sale-storefront` (AC-13 e), `sfui-21e-action-errors` (AC-71 (2) ส่วน PDP), `sfui-21-consistency.unit`, `support/sfui-baseline.json`; e2e ใหม่ `e2e/fs-33-pdp-regular-price.spec.ts` | ~150 + ~300 test | AC-40 | FS-34 | ✓ | ดูแถว FS-34 |
 | FS-37 | ☑ — (storefront) ข้อความ "ราคาปกติ" เฉพาะเมื่อสต็อกยังมี, notice พร้อมเพย์ `FLASH_*` ใช้ประโยคท้ายเดียวกับบัตร, ป้ายแถวแยกไม่ตัดบรรทัด, ข้อความสถานะ PDP สี muted (กฎข้อ 42) | `lib/util/flash-sale.ts`, `lib/util/checkout-error.ts`, `lib/util/promptpay-finish.ts` (+ test), `modules/products/components/flash-sale/{index,customer-limit}.tsx`, `product-actions/index.tsx`, `modules/common/components/line-item-unit-price`, `e2e/sfui-21-consistency.unit.spec.ts`, `e2e/pay-11-promptpay-refund-reason.spec.ts`; ใหม่ `src/fs-37-flash-text-fixes.test.ts`, `e2e/fs-37-flash-text-fixes.spec.ts` | ~40 + ~380 test | AC-44 | FS-33 ☑ | ✓ | `lib/util/flash-sale.ts` กับ FS-38 (stack) |
 | FS-38 | ☑ — (storefront) `/cart` หลัง race ทางบัตร: คำนวณใหม่ได้ผลชั่วคราว → retry แบบจำกัดจนได้ราคาใหม่ + notice (กฎข้อ 43, qa FS-35 O-1) | `lib/util/flash-sale.ts` (+ unit), `modules/cart/components/flash-ended-refresh`, e2e ใหม่ `e2e/fs-38-cart-reprice-retry.spec.ts` | ~50 + ~250 test | AC-45 | FS-37 (stack) | ✓ | ดูแถว FS-37 |
+| FS-40 | ☑ — (storefront + เอกสาร) nit จาก review/qa รอบ 52: `FLASH_*` คำนวณใหม่ทุกครั้ง, `flash-ended-refresh` ยกเลิก loop เมื่อ unmount/key เปลี่ยน, ลบ alias `quantityOptions`/`qty`, e2e FS-13 ลบ collection, ถ้อยคำกฎข้อ 37b, เลขบรรทัด spec 09, backlog ROADMAP (กฎข้อ 45) | `modules/checkout/components/payment-button/index.tsx`, `modules/cart/components/flash-ended-refresh/index.tsx`, `modules/products/components/product-actions/index.tsx`, `src/fs-35-flash-allocation-race.test.ts`, `src/fs-38-cart-reprice-retry.test.ts`, `e2e/flash-sale-fs13.spec.ts`, `docs/spec/{03,09}`, `docs/ROADMAP.md` | ~30 + ~80 test | AC-47 | FS-33..FS-38 ☑ (∥ FS-39) | ✓ | — |
 | R52-close | ปิดรอบ: ติ๊ก AC/แถว, ROADMAP, body release v0.4.1 | `docs/spec/03-flash-sale.md`, `docs/ROADMAP.md` | เอกสาร | — | ทุกตัวข้างบน | — | — |
 
 ลำดับ: FS-29 → (FS-30 → FS-31) ∥ FS-32 → FS-35 → FS-34 → FS-33 → R52-close · เหตุที่ storefront เรียง 35 → 34 → 33: develop ต้องใช้งานได้ทุกจุดที่ merge —
@@ -761,7 +764,7 @@ FS-33 เปิดให้เพิ่มเกินสิทธิ์จา�
 integration ในเครื่องรันทีละไฟล์ (FS-30/31/32) · ตารางรวม: ROADMAP รอบ 52
 
 ### Open questions (รอบ 52)
-- ✅ ADR-038 **accepted** owner 2026-11-30 (เดิม: proposed, บล็อก FS-29 — ไม่บล็อกแล้ว) — owner accept ทางเลือก A/R1/S1 และการขยายความกฎข้อ 2/ADR-003 (เราส่งฐานหน่วยที่มีสิทธิ์ `subtotal ÷ quantity × k` ให้ Medusa — จำนวนเงินส่วนลดยังมาจาก Medusa) — **บล็อก FS-29**
+- ✅ ADR-038 **accepted** owner 2026-11-30 (เดิม: proposed, บล็อก FS-29 — ไม่บล็อกแล้ว) — owner accept ทางเลือก A/R1/S1 และการขยายความกฎข้อ 2/ADR-003 (เราส่งฐานหน่วยที่มีสิทธิ์ `subtotal ÷ quantity × k` ให้ Medusa — จำนวนเงินส่วนลดยังมาจาก Medusa)
 - ✅ ตอบแล้ว owner 2026-11-30 = (ก) — **Q-R52-1** (เงิน — บล็อก FS-29) ตะกร้ามีหลายสินค้าในแคมเปญเดียวแต่สิทธิ์ไม่พอทุกชิ้น ให้ราคาแฟลชเซลกับชิ้นไหนก่อน:
   (ก) **[แนะนำ — default]** สินค้าที่เพิ่มลงตะกร้าก่อน — คาดเดาได้ แถวเดิมไม่เปลี่ยนราคาเมื่อเพิ่มสินค้าอื่น;
   (ข) ราคาสูงสุดก่อน — ลูกค้าได้ส่วนลดมากสุด แต่แถวเดิมอาจเสียราคาพิเศษเมื่อเพิ่มของแพงกว่า;
@@ -853,6 +856,22 @@ review (ข้อความ "สั่งซื้อได้ในราค�
 - ☑ AC-45 (FS-38, กฎข้อ 43) unit Vitest (นโยบาย retry: ชั่วคราว → ลองใหม่ตามลำดับ delay แล้วสำเร็จ; ไม่ชั่วคราว → หยุดทันที; ล้มครบทุกครั้ง → หยุด ไม่จำ ไม่ notice; unmount → ไม่เรียกต่อ)
   + e2e race ทางบัตรใหม่ `e2e/fs-38-cart-reprice-retry.spec.ts` (Stripe test จริง แบบ `fs-35`/`fs-24`): หลัง `checkout-refunded-notice` เปิด `/th/cart` ทันที → ภายใน 15 วินาทีแถวแสดง
   `product-unit-price-flash` × 1 / `product-unit-price-regular` × 1 และ `cart-total` = `total` ของ API โดยไม่ reload — **ล้มบน develop**
+
+
+### Follow-up รอบ 52: FS-40 — nit storefront/เอกสารจาก review/qa รอบ 52 (ปิดรอบ; builder เขียน spec ส่วนนี้)
+ที่มา: review #674 (FS-35 nit 1), #676 (FS-33 alias), #678 (FS-37 nit 1), #679 (FS-38 nit 1–2), #669 (ถ้อยคำกฎข้อ 37b), qa รอบ 52 (collection ของ e2e ค้าง)
+
+45. (FS-40 — **แทนกฎข้อ 40a** ส่วน "ครั้งเดียวต่อ mount" (owner อนุมัติ 2026-11-30); ต่อกฎข้อ 43)
+    (a) กฎข้อ 40a: แขนง manual ที่ได้ `FLASH_*` **คำนวณใหม่ทุกครั้งที่เกิด** (race รอบสองใน mount เดียวกันลดสิทธิ์ได้อีก — เดิมครั้งเดียวต่อ code ต่อ mount
+        ทำให้ยอดค้างที่ราคาเดิมและกดยืนยันล้มซ้ำจน reload); การคำนวณเกิดจากการกดยืนยันของลูกค้าเท่านั้นจึงไม่วน loop; `PROMOTION_ENDED` คงครั้งเดียวต่อ mount ตามกฎข้อ 33a (promotion หายแล้ว ไม่เกิดซ้ำ);
+    (b) กฎข้อ 43: `flash-ended-refresh` ยกเลิก loop เมื่อ unmount **หรือ** key (`endedKey`/`allocationKey`) เปลี่ยนหรือหมด (null — เช่นแก้จำนวนจน allocation ไม่ stale; qa #682 D-1) ไม่ว่าจะเริ่ม loop ใหม่หรือไม่
+        (StrictMode เรียก effect ซ้ำด้วย key เดิม → ไม่ยกเลิก) — รวมช่วงที่ `applyPromotions` ครั้งสุดท้ายยังรอผล
+        และช่วงที่รอ route allocation หลังคำนวณสำเร็จ (ไม่อ่าน allocation ไม่จำ ไม่ notice ไม่ `router.refresh()` ต่อจาก loop ที่ถูกยกเลิก)
+
+- ☑ AC-47 (FS-40, กฎข้อ 45) unit Vitest — **ล้มบน develop** ก่อน: `src/fs-35-flash-allocation-race.test.ts` (a) `FLASH_*` สองครั้งใน mount เดียว → `applyPromotions` 2 ครั้ง + refresh 2 ครั้ง,
+  `PROMOTION_ENDED` สองครั้ง → 1 ครั้ง (ผ่านบน develop — ล็อกพฤติกรรมเดิม); `src/fs-38-cart-reprice-retry.test.ts` (b) unmount ระหว่างที่ `applyPromotions` รอ → ไม่อ่าน allocation/ไม่จำ/ไม่ refresh,
+  unmount ระหว่างรอ `getCartFlashAllocations` → ไม่จำ/ไม่ refresh (review #682), allocation key เปลี่ยนหรือเป็น null ระหว่างรอ retry → `applyPromotions` ไม่ถูกเรียกจาก loop เดิม และ refresh 1 ครั้ง; e2e `flash-sale-fs13` ลบ collection "FS-13 <run>" ใน `afterAll` (Medusa soft delete — `GET /admin/collections?id=` ไม่มีแล้ว);
+  e2e เดิมที่อ้างหน้า PDP/cart/checkout ของ flash ผ่าน (รายการใน `docs/evidence/r52/FS-40-tests.txt`)
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน

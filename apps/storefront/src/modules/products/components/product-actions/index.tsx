@@ -143,12 +143,10 @@ export default function ProductActions({
     isValidVariant ? selectedVariant?.id : undefined,
     flash.cartLines
   )
-  const quantityOptions = PDP_QUANTITY_OPTIONS
-  const qty = quantity
   const rights = pdpFlashRights(flash.offer, customerLimit)
   // กฎข้อ 38b (Q-R52-2 = ก): S = 0 → ราคาปกติ ไม่มีราคา flash/ขีดฆ่า; กฎข้อ 38c: 0 < S < n → flash-qty-split
   const regularPrice = rights?.units === 0
-  const qtySplit = flashQtySplit(rights?.units, qty)
+  const qtySplit = flashQtySplit(rights?.units, quantity)
 
   const actionsRef = useRef<HTMLDivElement>(null)
 
@@ -168,7 +166,7 @@ export default function ProductActions({
     try {
       await addToCart({
         variantId: selectedVariant.id,
-        quantity: qty,
+        quantity,
         countryCode,
       })
       notifyCartUpdated()
@@ -237,7 +235,7 @@ export default function ProductActions({
           <FlashSale {...flash} regularPrice={regularPrice} soldOut={rights?.reason === "sold_out"} inStock={canBuy} />
 
           {/* SFUI-16d (spec 09 กฎ 40b, 45, 47; ADR-033): Field + Select ของ shadcn ตามตัวอย่าง docs — label เหนือ trigger (vertical),
-              controlled ด้วย qty; ไม่มี name (no-JS ส่งจำนวน 1 เสมอ — กฎ 47a) */}
+              controlled ด้วย quantity; ไม่มี name (no-JS ส่งจำนวน 1 เสมอ — กฎ 47a) */}
           <Field>
             <FieldLabel
               htmlFor={quantityId}
@@ -246,7 +244,7 @@ export default function ProductActions({
               จำนวน
             </FieldLabel>
             <Select
-              value={String(qty)}
+              value={String(quantity)}
               onValueChange={(value) =>
                 setQuantity(clampLineItemQuantity(value))
               }
@@ -261,12 +259,12 @@ export default function ProductActions({
               <SelectTrigger
                 id={quantityId}
                 data-testid="product-quantity-select"
-                data-value={String(qty)}
+                data-value={String(quantity)}
               >
-                <SelectValue>{qty}</SelectValue>
+                <SelectValue>{quantity}</SelectValue>
               </SelectTrigger>
               <SelectContent data-testid="product-quantity-select-options">
-                {quantityOptions.map((q) => (
+                {PDP_QUANTITY_OPTIONS.map((q) => (
                   <SelectItem
                     key={q}
                     value={String(q)}

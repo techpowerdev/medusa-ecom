@@ -219,6 +219,29 @@ describe("FS-35 (กฎข้อ 40a): ขั้น review", () => {
     }
   )
 
+  // FS-40 (review #674 nit 1): race รอบสองใน mount เดียวกันหลังคำนวณใหม่สำเร็จ → FLASH_* คำนวณใหม่อีกครั้ง (สิทธิ์ลดได้อีก);
+  // PROMOTION_ENDED คงครั้งเดียวต่อ mount (promotion หายแล้วไม่เกิดซ้ำ — กฎข้อ 33a)
+  it.each(FLASH_CODES)("manual: %s ซ้ำหลังคำนวณใหม่สำเร็จแล้ว → คำนวณใหม่อีกครั้ง + refresh", async (code) => {
+    placeOrder.mockResolvedValue({ kind: "refunded", code })
+    applyPromotions.mockResolvedValue({ ok: true, codes: ["SAVE50"] })
+    await render([manual])
+    await act(async () => byTestId("submit-order-button")!.click())
+    await act(async () => byTestId("submit-order-button")!.click())
+    expect(applyPromotions).toHaveBeenCalledTimes(2)
+    expect(router.refresh).toHaveBeenCalledTimes(2)
+    expect(byTestId("manual-payment-error-message")?.textContent).toBe(checkoutConflictMessage({ code }))
+  })
+
+  it("manual: PROMOTION_ENDED ซ้ำหลังคำนวณใหม่สำเร็จแล้ว → ไม่คำนวณซ้ำ (ครั้งเดียวต่อ mount เดิม)", async () => {
+    placeOrder.mockResolvedValue({ kind: "refunded", code: PROMOTION_ENDED })
+    applyPromotions.mockResolvedValue({ ok: true, codes: ["SAVE50"] })
+    await render([manual])
+    await act(async () => byTestId("submit-order-button")!.click())
+    await act(async () => byTestId("submit-order-button")!.click())
+    expect(applyPromotions).toHaveBeenCalledTimes(1)
+    expect(byTestId("checkout-promotion-ended")?.textContent).toBe(PROMOTION_ENDED_MESSAGE)
+  })
+
   it("manual: PROMOTION_ENDED ยังคำนวณใหม่และใช้ checkout-promotion-ended เดิม", async () => {
     placeOrder.mockResolvedValue({ kind: "refunded", code: PROMOTION_ENDED })
     applyPromotions.mockResolvedValue({ ok: true, codes: ["SAVE50"] })
