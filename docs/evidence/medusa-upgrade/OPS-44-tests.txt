@@ -163,3 +163,23 @@ db:migrate: MODULE: translation (Translation module ค่าเริ่มต�
 boot log: 33 บรรทัด, level warn/error = 0, MEDUSA_FF_TRANSLATION = 0 (2.22.1 log 'Using flag MEDUSA_FF_TRANSLATION' — docs/evidence/ops/OPS-3-tests.txt:50)
 ✔ Server is ready on port: 9657 – 1919ms
 GET /health → 200; header ใหม่ (#17763): X-Content-Type-Options: nosniff, X-Frame-Options: SAMEORIGIN, Content-Security-Policy: frame-ancestors 'self'; GET /app → 200
+
+## แก้ตาม review #685 (2026-12-01)
+### RED → GREEN: ต้นแบบซื้อกลุ่ม max_quantity null (กฎข้อ 26a0)
+unit group-promotion.unit.spec.ts ก่อนแก้: 2 failed / 9 (each/once + null → ต้องได้ 1) → หลังแก้ 9/9
+integration group-buy-groups.spec.ts เคสใหม่ก่อนแก้:
+      ✕ 2.22.7 rejects a new template with max_quantity null; a template row left null from 2.22.1 still clones (max_quantity 1) (935 ms)
+    application_method.max_quantity is required when application_method.allocation is 'each OR once'
+หลังแก้ (ทั้งไฟล์):
+Tests:       19 passed, 19 total
+### RED → GREEN: runbook SQL (ops-runbook.unit.spec.ts) ก่อนแก้ 1 failed / 51 → 51/51
+### RED → GREEN: loadOra (json-logger.unit.spec.ts) ก่อน export 1 failed / 14 → 14/14; mutation ลบ .default → ล้ม 1
+### integration เพิ่ม (กฎข้อ 28)
+PASS integration-tests/http/pay-26-shared-stripe-customer.spec.ts (13.944 s)
+Tests:       2 passed, 2 total
+PASS integration-tests/http/payment-session-guard.spec.ts (23.857 s)
+Tests:       14 passed, 14 total
+### หลัง merge develop (d3674480)
+Test Suites: 144 passed, 144 total
+Tests:       2839 passed, 2839 total
+pnpm lint exit 0 (apps/backend lint: ✖ 4 problems (0 errors, 4 warnings)); pnpm typecheck exit 0; NODE_ENV=production backend build exit 0
