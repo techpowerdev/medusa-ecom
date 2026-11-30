@@ -11,7 +11,7 @@ e2e ทั้งชุดในเครื่อง (1 worker): 670 test — �
 
 | Flow (AC-63 a–i + AC-73) | ผล | หลักฐาน |
 |------|----|---------|
-| 0. login admin/ลูกค้าบน compose prod (session store node-redis + connect-redis 11) | ผ่าน | admin login ผ่าน UI `/app/login` → `POST /auth/session` 200 + `connect.sid` → `/admin/users/me` 200, แท็บใหม่ `/app/customers` ยัง login อยู่, console error 0; มี key `sess:*` ใน Redis ของ project; **restart container server แล้ว cookie เดิมยังได้ 200** (session อยู่ใน Redis); logout → 401; ลูกค้า: register 200 → login 200 (รหัสผิด 401) → `/auth/session` 200 → `/store/customers/me` ด้วย cookie อย่างเดียว 200 → logout → 401 — `01-compose-admin-login.png` |
+| 0. login admin/ลูกค้าบน compose prod (session store node-redis + connect-redis 11) | ผ่าน | admin login ผ่าน UI `/app/login` → `POST /auth/session` 200 + `connect.sid` → `/admin/users/me` 200, แท็บใหม่ `/app/customers` ยัง login อยู่, console error 0; มี key `sess:*` ใน Redis ของ project; **restart container server แล้ว cookie เดิมยังได้ 200** (session อยู่ใน Redis); logout → 401; ลูกค้า: register 200 → login 200 (รหัสผิด 401) → `/auth/session` 200 → `/store/customers/me` ด้วย cookie อย่างเดียว 200 → logout → 401 (ภาพ `01-compose-admin-login.png` ถูกแทนด้วยภาพ recheck เพราะงบ 5 รูป) |
 | 1. ลูกค้าสมัคร/login/logout + JWT ค้าง CORE-14g (f) | ผ่าน | core-14g, core-4f, core-4h, core-73, core-14-buy-login, core-30, core-90, thai-ui-account ผ่านครบ |
 | 2. สมัคร affiliate (`/auth/affiliate/emailpass/register` → `POST /affiliate/register`) + portal login (g) | ผ่าน | affiliate-portal, affiliate-portal-pages/polish, affiliate-tracking, affiliate-last-click ผ่านครบ |
 | 3. บัตร 4242 → order (a); พร้อมเพย์ QR → webhook → order (b) | ผ่าน | payments, payments-order-pay, payments-promptpay-*, pay-14/15/17/26/27 ผ่านครบ |
@@ -21,7 +21,7 @@ e2e ทั้งชุดในเครื่อง (1 worker): 670 test — �
 | 7. admin คืนเงินบัตร บางส่วน/เต็มจำนวน (c) | ผ่าน | payments-refund, pay-9, pay-10 (widget refund-blocked), pay-11 ผ่านครบ |
 | 8. หน้า admin custom + widget ทั้ง `lng=en`/`th` (h) | ผ่าน | admin-i18n-{common,affiliate,group-buy,evoucher}, group-buy-admin-*, affiliate-admin-*, evoucher-admin-*, flash-sale-admin-* ผ่านครบ; qa เปิด 10 หน้า × 2 ภาษา (campaign + flash widget, group-buying + detail, affiliate programs/affiliates, evouchers, pool, variant + pool widget, orders, promotions): th มีอักษรไทยทุกหน้า |
 | 9. เทียบก่อน/หลัง (Tailwind 4) ≥ 2 หน้า ไม่มีส่วนหาย/ซ้อน (AC-73) | ผ่าน (D1 แก้แล้ว) | flash widget, group buy detail, affiliate, pool, variant pool widget มี layout เท่ากับ develop — `02-before-after-flash-widget.png`, `04-before-after-group-buying-th.png`; ส่วน pool ปุ่มเลือกไฟล์เปลี่ยน (D1, ภาพก่อนแก้) — `03-before-after-evoucher-pool-th.png` |
-| 10. ช่องตัวเลขใส่ค่าผิด → ข้อความ error ไม่ว่าง (`withFieldMessage`, i18next 27) | ผ่าน | flash: Total cap `1.5`/`-3`/`0`, Per-customer `2.5` → "Must be a whole number greater than 0" / "ต้องเป็นจำนวนเต็มมากกว่า 0"; pool: Face value `-5` → "Must be a number of 0 or more" / "ต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป", Low-stock `1.5`/`-1` → "Must be a whole number of 0 or more" / "ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป" (ข้อความเดียวกับ develop); admin-form-pilot AC-16 (`e`, `1e`) ผ่าน — `05-flash-number-error-th.png` |
+| 10. ช่องตัวเลขใส่ค่าผิด → ข้อความ error ไม่ว่าง (`withFieldMessage`, i18next 27) | ผ่าน | flash: Total cap `1.5`/`-3`/`0`, Per-customer `2.5` → "Must be a whole number greater than 0" / "ต้องเป็นจำนวนเต็มมากกว่า 0"; pool: Face value `-5` → "Must be a number of 0 or more" / "ต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป", Low-stock `1.5`/`-1` → "Must be a whole number of 0 or more" / "ต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป" (ข้อความเดียวกับ develop); admin-form-pilot AC-16 (`e`, `1e`) ผ่าน (ภาพ `05-flash-number-error-th.png` ถูกแทนด้วยภาพ recheck เพราะงบ 5 รูป) |
 | 11. console ของ admin ไม่มี error CSP/headers (i) | ผ่าน | 20 หน้า (10 × en/th): console error 0, `securitypolicyviolation` 0, HTTP ≥ 400 0; header `content-security-policy: frame-ancestors 'self'`, `x-frame-options: SAMEORIGIN`, `x-content-type-options: nosniff` |
 | 12. storefront ไม่ได้ 400 จาก `fields` (26h) | ผ่าน | backend http log ทั้งรอบ 52,566 request ในนั้น 4,458 มี `fields=` — มี 400 รายการเดียว คือ request ที่ qa ยิงเองผิด route (`/admin/products/variants?…fields=product_id`) ไม่ใช่ storefront; 400 อื่น 29 รายการเป็นเคสที่ test ตั้งใจ (เกิน limit, complete ล้ม, ข้อมูลผิด) |
 | 13. เนื้อหาหลายภาษา CORE-7 | ผ่าน | `/store/locales` = th-TH, en-US; `POST /admin/translations/batch` 200; `x-medusa-locale: en-US` (และ `?locale=en-US`) ได้ชื่ออังกฤษ, th-TH/ค่าเริ่มต้นได้ชื่อไทย; PDP storefront แสดงชื่อไทย (ลบคำแปลทดสอบออกแล้ว) |
@@ -50,3 +50,37 @@ e2e ทั้งชุดในเครื่อง (1 worker): 670 test — �
 - `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` / `authorize payment session` error ใน log มาจาก event ของบัญชี Stripe test ที่ใช้ร่วมกับ stack อื่น (`stripe listen` ได้ event ทั้งบัญชี) เหมือน OPS-44
 
 ไม่ได้ทดสอบ: storefront ใน compose (profile `storefront` — storefront ใช้ JWT ไม่ใช้ session store; ทดสอบ storefront บน `next build`/`start` แทน); คืนเงินพร้อมเพย์จริง (pay-19 รอ CI)
+
+## Recheck ed691eef — flash/code exclusivity (ภาคผนวก ADR-009)
+
+สภาพแวดล้อม: backend `NODE_ENV=production pnpm --filter backend build` → `NODE_ENV=production medusa start` (.medusa/server, shared + Redis), storefront `next build`/`start`, Stripe **test mode** + `stripe listen --events <ชุดเดียวกับ CI>` → `/hooks/payment/stripe_stripe`; DB/Redis db ของ qa แยก
+DB เดิม: seed + สร้างแคมเปญ flash ผ่าน admin API (`/admin/campaigns`, `/admin/promotions`, `/admin/flash-sales/:id/config` — endpoint ที่ widget ใช้) บน develop `8c8441fe` (2.22.7) แล้วสลับไป PR โดยใช้ DB เดิม; โปรโมชัน `SAVE10` = code ลด 10% ต่อ item; flash = −20% `per_customer_limit=2`
+ตรวจ adjustment สองทาง: admin API ที่ไม่เลือก `version` (`*items.adjustments`) และ SQL `order_line_item_adjustment` **ทุก version รวมแถวที่ถูกลบ**
+
+| ข้อ | ผล | หลักฐาน |
+|-----|----|---------|
+| 1a. migration บน DB เดิม | ผ่าน | ก่อน: rule `exclusivity.code_applied` `ne`/`true` (2.22.7) → `medusa db:migrate` จาก build log `Converted 1 exclusivity rule(s) from 'ne "true"' to 'eq "false"'` → SQL ได้ `eq`/`false`, ค่าใน `promotion_rule_value` 1 แถว ไม่มีแถวค้าง, มี `exclusivity-rule-eq-false.js` ใน `script_migrations` |
+| 1b. รันซ้ำ (idempotent) | ผ่าน | `db:migrate` ครั้งที่ 2 ไม่รัน script ซ้ำ และ `medusa exec` script ตรงๆ อีกครั้งไม่แปลงอะไร → ผล SQL เหมือนเดิมทุกตัวอักษร |
+| 2a. cart: สินค้า flash ไม่มี code | ผ่าน | adjustment = flash เท่านั้น, ยอดรวม ฿810 ตรงกับ UI |
+| 2b. ใส่ SAVE10 ผ่าน UI | ผ่าน | flash หายไป เหลือ `SAVE10` อย่างเดียว ยอดรวม ฿910 + ข้อความแจ้ง — `06-recheck-cart-save10-no-flash.png` |
+| 2c. ลบ code | ผ่าน | flash กลับมา ยอดรวม ฿810 |
+| 2d. เกินสิทธิ์ (qty 3, limit 2) | ผ่าน | แถวแยก flash × 2 / ปกติ × 1, ยอดรวม ฿2,610 |
+| 2e. จ่ายบัตร 4242 → order | ผ่าน | order `captured`, adjustment ทั้ง API และ SQL ทุก version = flash เท่านั้น |
+| 3. ซื้อกลุ่ม: cart ที่มี flash → join | ผ่าน | order = `GB-*` เท่านั้น, SQL ทุก version **ไม่มี `FLASH-*` ใน version ใดเลย**, ยอดรวม ฿910 |
+| 4. draft order ของ admin: code + สินค้า flash | ผ่าน | `promo_codes: [SAVE10]` → `SAVE10` เท่านั้น ยอดรวม ฿900 ตรงทั้ง API, SQL และหน้า admin — `07-recheck-admin-draft-save10.png`; เพิ่ม SAVE10 ภายหลังผ่าน `/edit/promotions` → `/edit/confirm` ได้ผลเท่ากัน |
+| 5a. order edit ของ order flash ไม่มี code | ผ่าน (ที่ ed691eef; 2b789ba8 ตามคำตัดสิน owner (a) ยืนยันด้วย integration `ops-47-exclusivity-orders.spec.ts` 8/8 — ดูตารางผลวัดเทียบ 2.22.7 ใน ADR-009 ภาคผนวกข้อ 3) | เพิ่ม flash 1 ชิ้น + เปลี่ยนจำนวน (carry over) → ทุก item ได้ flash ต่อ |
+| 5b. order edit ของ order ที่มี SAVE10 | ผ่าน | ได้ `SAVE10` เท่านั้น ไม่มี flash |
+| 6. regression e2e (path เต็ม, 1 worker) | ผ่าน 71/71 | fs-33/34/35, flash-sale-*, group-buy-join, group-buy-home-campaigns, fs-21/23/28, core-26/40/4j/64/67, sfui-24a/24c/24d |
+
+## Negative / edge case (recheck)
+| เคส | ผล |
+|-----|----|
+| ใส่ SAVE10 ซ้ำ | 200, cart มี `SAVE10` ตัวเดียว |
+| webhook replay `payment_intent.succeeded` ซ้ำ 2 ครั้ง | 200/200, order เดียว capture เดียว |
+| แคมเปญหมดอายุ | cart ใหม่ไม่มี adjustment; preview ของ order edit ไม่มี flash |
+| ลูกค้าพิมพ์ code ของ flash เองในช่องโค้ด | ได้แค่ flash เท่าเดิม ไม่ซ้อน |
+| rule `ne "true"` ที่สร้าง**หลัง** migrate | GB join ได้ `FLASH-*` ค้างที่ version 1 (กลไกเดียวกับที่ CI ล้ม) ส่วน rule `eq "false"` ไม่มี → ยืนยันว่าการแก้ได้ผลและ migration script จำเป็น |
+
+## ข้อสังเกต
+- order edit ของ order flash ให้ flash ครบทุกชิ้นที่เพิ่ม แม้รวมแล้วเกิน `per_customer_limit` (การจำกัดสิทธิ์อยู่ที่ cart) — builder วัดบน 2.22.7 แล้วได้ผลเท่ากัน (เคส 6 ใน ADR-009 ภาคผนวกข้อ 3)
+- `db:migrate` แจ้ง script ของ core รอรัน 3 ตัว (rbac) แต่ไม่รัน — พฤติกรรมของ Medusa ไม่เกี่ยวกับ PR
