@@ -172,6 +172,20 @@ describe("FlashEndedRefresh: allocation stale + คำนวณใหม่ไ�
     root = createRoot(container)
   })
 
+  // FS-40 (review #682 nit 1): unmount ระหว่างรอ route allocation หลังคำนวณใหม่สำเร็จ → ไม่จำ ไม่ notice ไม่ refresh
+  it("unmount ระหว่างที่ getCartFlashAllocations ยังรอผล → ไม่ทำต่อหลังได้ผล", async () => {
+    let resolve!: (v: CartFlashAllocations) => void
+    applyPromotions.mockResolvedValue(OK)
+    getCartFlashAllocations.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    await render()
+    expect(getCartFlashAllocations).toHaveBeenCalledTimes(1)
+    act(() => root.unmount())
+    await act(async () => resolve(changed))
+    expect(remembered()).toBe(false)
+    expect(router.refresh).not.toHaveBeenCalled()
+    root = createRoot(container)
+  })
+
   // FS-40 (review #679 nit 2): key เปลี่ยนระหว่าง retry → loop เดิมถูกยกเลิก เหลือ loop ของ key ใหม่ตัวเดียว
   it("allocation key เปลี่ยนระหว่างรอ retry → loop เดิมหยุด ไม่ลองซ้ำ ไม่ refresh ซ้อน", async () => {
     applyPromotions.mockResolvedValueOnce(PAC).mockResolvedValue(OK)

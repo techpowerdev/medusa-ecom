@@ -54,3 +54,8 @@ rerun flash-sale-fs13:
   DB: product_collection 'FS-13%' 2 แถว deleted_at ไม่ว่าง 2 แถว
 rerun sfui-16-select:
   7 passed (50.3s)
+
+== แก้ตาม review #682 (2026-11-30) ==
+RED: vitest src/fs-38-cart-reprice-retry.test.ts — × unmount ระหว่างที่ getCartFlashAllocations ยังรอผล → remembered() true (คาด false): 1 failed | 11 passed (12)
+GREEN: fs-38 + fs-35 32 passed; vitest ทั้งหมด 2261 passed (154 files); pnpm lint exit 0; pnpm typecheck exit 0
+e2e (prod build, stack ของ branch นี้): fs-28, fs-35, fs-38, fs-22 — 10 passed

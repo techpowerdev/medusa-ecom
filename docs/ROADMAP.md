@@ -106,7 +106,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 **รอบ 52 (review #667)**: ตาราง `FlashSaleCartAllocation` ไม่มีการล้างแถวของ cart ที่ถูกทิ้ง (job ล้างตามอายุ) · dropdown ตะกร้ายิง route allocation ทุกครั้งที่เปิด (เฉพาะ cart ที่มี flash — ยอมรับ) ·
 (qa รอบ 52 O-1 — มีก่อนรอบ 52) ชื่อสินค้ายาวไม่มีช่องว่างใน `items-table` ของ checkout ที่ 375/390 ดันคอลัมน์ราคาออกนอกจอ ·
 (คำถาม owner) ป้าย `flash-card-sold-out` บนการ์ดสินค้ายังสีแดง (`text-destructive`) ขณะที่ `flash-sold-out` ของ PDP เป็นสี muted แล้ว (FS-37 กฎข้อ 42d) — ให้เหมือน PDP หรือไม่ ·
-(FS-40) checkout ขอ allocation ทุก step (preview แสดงทุก step — ลดไม่ได้โดยไม่ cache ราคา; ยอมรับ ไม่ทำ)
+(FS-40) checkout ขอ allocation ทุก step (preview แสดงทุก step — ลดไม่ได้โดยไม่ cache ราคา; ยอมรับ ไม่ทำ) ·
+(review #681) `hasActiveFlashCampaign` ยังอ่าน `listFlashSaleConfigs({})` ทุกแถว (โตตามจำนวนแคมเปญ flash) — ทางเลือก: `listActivePromotions({ is_automatic: true, campaign: { id: { $ne: null } } })` แล้ว config `take: 1`
 
 **งาน CI รอบ 51 (#663/#665/#666)**: flaky ใหม่ `e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 (Enter ใน search drawer) ล้มครั้งแรกแล้วผ่านตอน retry ใน attempt 3 ของ run 46309055176 — ตั้ง task แก้ (ไม่ rerun เงียบ — ADR-037) · nit: JSON report ต่อ shard 17–30 MB (ตัด `attachments[].body` ก่อนอัปโหลด) · `--changed` ของ flaky summary นับเฉพาะ `apps/storefront/e2e/**`
 
@@ -210,8 +211,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | FS-35 | 03 | `FLASH_*` ตอน complete → ข้อความใหม่ + คำนวณใหม่ทาง manual; `stale` → คำนวณใหม่ครั้งเดียว | FS-31, FS-32 | ✓ | ☑ #674 |
 | FS-34 | 03 | แถว "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" ใน cart/checkout/order + เลิกปิดปุ่มสั่งซื้อเมื่อเกินสิทธิ์ | FS-35 | ✓ | ☑ #675 |
 | FS-33 | 03 | PDP/การ์ดไม่ปิดปุ่มเพราะสิทธิ์/cap, "สิทธิ์ราคาพิเศษหมดแล้ว", `flash-qty-split` (Q-R52-2) | FS-34 | ✓ | ☑ #676 |
-| FS-37 | 03 | ข้อความ "ราคาปกติ" เฉพาะเมื่อสต็อกยังมี + notice พร้อมเพย์ `FLASH_*` + ป้ายแถวแยกไม่ตัดบรรทัด + สี muted (กฎข้อ 42, review/qa รอบ 52) | FS-33 | ✓ | ◐ |
-| FS-38 | 03 | `/cart` หลัง race ทางบัตร: retry การคำนวณใหม่เมื่อผลชั่วคราวจนได้ราคาใหม่ + notice (กฎข้อ 43, qa FS-35 O-1) | FS-37 (stack) | ✓ | ◐ |
+| FS-37 | 03 | ข้อความ "ราคาปกติ" เฉพาะเมื่อสต็อกยังมี + notice พร้อมเพย์ `FLASH_*` + ป้ายแถวแยกไม่ตัดบรรทัด + สี muted (กฎข้อ 42, review/qa รอบ 52) | FS-33 | ✓ | ☑ #678 (train #680) |
+| FS-38 | 03 | `/cart` หลัง race ทางบัตร: retry การคำนวณใหม่เมื่อผลชั่วคราวจนได้ราคาใหม่ + notice (กฎข้อ 43, qa FS-35 O-1) | FS-37 (stack) | ✓ | ☑ #679 (train #680) |
 | FS-40 | 03 | nit storefront/เอกสารจาก review/qa รอบ 52 (`FLASH_*` คำนวณใหม่ทุกครั้ง, ยกเลิก loop retry, alias, collection ของ e2e FS-13, ถ้อยคำ/เลขบรรทัดใน spec — กฎข้อ 45) | FS-33..FS-38 (∥ FS-39) | ✓ | ☑ |
 | R52-close | 03 | ปิดรอบ: ติ๊ก AC, ROADMAP, body release v0.4.1 | ทุกตัวข้างบน | — | ☐ |
 

@@ -95,6 +95,8 @@ const FlashEndedRefresh = ({
       }
       if (allocationKey && due.includes(allocationKey)) {
         const after = "error" in result ? null : await getCartFlashAllocations(cartId).catch(() => null)
+        // review #682 nit 1: unmount/key ใหม่ระหว่างรอ route allocation → ไม่ทำต่อ
+        if (cancelled()) return
         const outcome = flashAllocationRefreshOutcome(result, signature, after)
         if (outcome.remember) remember(allocationKey)
         if (outcome.notice) setChanged(true)

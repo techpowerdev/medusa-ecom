@@ -130,7 +130,7 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   const paymentSession = cart.payment_collection?.payment_sessions?.[0]
   const router = useRouter()
   // FS-28 (spec 03 กฎข้อ 33a): manual complete ได้ PROMOTION_ENDED → ข้อความอยู่ที่นี่ (รอดการเปลี่ยนแขนงเป็น notice ของ spec 06 กฎข้อ 29e
-  // เมื่อ Medusa ลบ session เพราะยอดเปลี่ยน) แล้วให้ Medusa คำนวณ cart ใหม่ด้วยโค้ดของลูกค้า 1 ครั้งต่อ mount
+  // เมื่อ Medusa ลบ session เพราะยอดเปลี่ยน) แล้วให้ Medusa คำนวณ cart ใหม่ด้วยโค้ดของลูกค้า 1 ครั้งต่อ mount (PROMOTION_ENDED)
   // review #658: ข้อความตามผลจริงของการคำนวณใหม่ — ล้ม → ข้อความปรับราคาไม่สำเร็จ และให้คำนวณใหม่อีกเมื่อกดยืนยันครั้งถัดไป
   // FS-35 (กฎข้อ 40a): FLASH_* ทำแบบเดียวกัน (`recalculatedConflict`) แต่คำนวณใหม่ทุกครั้งที่เกิด (FS-40 กฎข้อ 45a); testid คงของเดิมแต่ละ code
   // (PROMOTION_ENDED → checkout-promotion-ended, FLASH_* → manual-payment-error-message ของ AC-22) — กดยืนยันใหม่ล้างข้อความ (ไม่ซ้อนกับ error ของปุ่ม)
