@@ -1,0 +1,60 @@
+FS-39 — nit backend รอบ 52 (spec 03 กฎข้อ 44, AC-46) — ผลรันในเครื่อง 2026-11-30 (Node 22, base origin/develop edb38ea6)
+
+== RED (test ใหม่บนโค้ด develop) ==
+unit jest: flash-sale-units / lib flash-sale-allocation / hooks flash-sale-allocation
+  ● eligibleItemsView › passes BigNumber and raw values to MathBN as is (no JS number precision loss)   Expected "500000000000000.005" Received "500000000000000"
+  ● flashEligibleItemsContext › asks the Promotion module for one active automatic promotion of a flash-configured campaign only
+  ● allocateFlashUnits › an unparsable created_at sorts like a missing one (0), not by id
+  ● campaignUnitsInCart with allocations › a matching allocation with units 0 while the line still has the adjustment counts the full quantity
+  Tests: 4 failed, 41 passed, 45 total
+integration http fs-32-allocations.spec.ts:
+    ✓ cart (AC-38 b shape): one row flash_units 1 quantity 3, stale=false; no-store; another customer completing makes it stale
+    ✓ cart: rows of removed lines or a changed quantity are not returned
+    ✓ order: line_item_id is the order item id; stale=false
+    ✕ order: an allocation of a line no longer in the cart is not mapped even if variant and quantity match
+    ✓ a cart/order of another customer or an unknown id → 404
+    ✓ no token → 401; neither or both params → 400
+Tests:       1 failed, 5 passed, 6 total
+
+== GREEN ==
+integration http (ทีละไฟล์, --listTests = 1 ไฟล์):
+-- fs32-green
+    ✓ cart (AC-38 b shape): one row flash_units 1 quantity 3, stale=false; no-store; another customer completing makes it stale
+    ✓ cart: rows of removed lines or a changed quantity are not returned
+    ✓ order: line_item_id is the order item id; stale=false
+    ✓ order: an allocation of a line no longer in the cart is not mapped even if variant and quantity match
+    ✓ a cart/order of another customer or an unknown id → 404
+    ✓ no token → 401; neither or both params → 400
+Tests:       6 passed, 6 total
+-- fs-36-skip-flash-dry-run
+    ✓ (a) only an ended flash campaign has a config → refresh does no dry run and writes no allocation
+    ✓ (b) an active flash campaign but no campaign line in the cart → no allocation written
+    ✓ (c) an active flash campaign with a campaign line → dry run and allocation as in FS-31
+    ✓ (d) the campaign ends while the cart holds an allocation → the next refresh clears it once; complete books nothing
+Tests:       4 passed, 4 total
+-- fs-30-reserve-allocation
+    ✓ (AC-37) qty 3, limit 2, allocation units 1 → order; reservation 1, usage 1, units_sold +1
+    ✓ no allocation → counts the full quantity 3 (FLASH_LIMIT_EXCEEDED)
+    ✓ allocation.quantity ≠ line quantity → counts the full quantity (FLASH_LIMIT_EXCEEDED)
+    ✓ an allocation of a line without the flash adjustment is not counted
+Tests:       4 passed, 4 total
+-- fs-31-flash-split-pricing
+    ✓ (a) limit 2 already used → a new cart has no flash adjustment, full price, completes without booking
+    ✓ (b) limit 2 used 1 → qty 3 gets the discount of 1 unit; complete books 1 unit
+    ✓ (c) total_cap=3, units_sold=2 → qty 2 discounted for 1 unit; cap full → a new cart is full price and completes
+    ✓ (d) max_quantity=1, limit 2, qty 3 → 1 unit discounted, completes, usage 1
+    ✓ (e) A qty 1 added first + B qty 2 in one campaign, limit 2 → A 1, B 1; B discounted like a 1-unit reference
+    ✓ (f) a code wins over flash: no flash adjustment and no allocation; removing the code brings them back
+    ✓ (d2) a non-flash line discounted by another automatic promotion keeps the same adjustment
+    ✓ (g) race on the limit → FLASH_LIMIT_EXCEEDED; recomputing gives 1 discounted unit and completes
+    ✓ (g) race on the cap → FLASH_SOLD_OUT; recomputing gives the regular price and completes
+    ✓ (h) quantity update and line removal follow the allocation; a failure after the hook restores the previous set
+    ✓ (i) cancelling the order of (b) returns only the flash-priced unit
+Tests:       11 passed, 11 total
+
+pnpm --filter backend test:unit:
+Test Suites: 143 passed, 143 total
+Tests:       2807 passed, 2807 total
+pnpm lint: exit 0 (0 error)
+pnpm typecheck: exit 0
+pnpm --filter backend build: exit 0

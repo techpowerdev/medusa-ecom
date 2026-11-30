@@ -94,6 +94,18 @@ describe("allocateFlashUnits", () => {
     ).toEqual({ item_y: 2, item_z: 0 })
   })
 
+  // FS-39 (review #668/#671): created_at ที่ parse ไม่ได้ถือเป็น 0 แบบเดียวกับไม่มีค่า — comparator ไม่ได้ NaN (ลำดับ transitive)
+  it("an unparsable created_at sorts like a missing one (0), not by id", () => {
+    expect(
+      unitsOf(
+        allocateFlashUnits(
+          [line({ id: "item_z", created_at: "not-a-date" }), line({ id: "item_a", created_at: t0 })],
+          { camp_a: 1 }
+        )
+      )
+    ).toEqual({ item_z: 1, item_a: 0 })
+  })
+
   it("keeps the input order in the result", () => {
     const result = allocateFlashUnits(
       [line({ id: "item_b", created_at: t1 }), line({ id: "item_a", created_at: t0 })],

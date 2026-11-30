@@ -20,7 +20,8 @@ const notFound = () => new MedusaError(MedusaError.Types.NOT_FOUND, "Cart or ord
  * FS-32 (spec 03 กฎข้อ 37, AC-39): หน่วยราคา flash ต่อ line ของ cart/order ของลูกค้าผู้เรียก (FS-34 แสดงสองบรรทัดย่อย)
  * - อ่านอย่างเดียว ไม่เรียก `computeActions`; auth ของ customer มาจาก middleware `/store/customers/me*` ของ Medusa
  * - `cart_id`: เฉพาะ allocation ของ line ที่ยังอยู่ใน cart และ quantity ตรง; `stale` = Σ flash_units ของ campaign > สิทธิ์ที่เหลือปัจจุบัน
- * - `order_id`: cart ผ่าน link `order.cart` แล้ว map เข้า order item ด้วย `variant_id` (variant ที่มีหลาย order item → ไม่คืนแถวนั้น); `stale=false`
+ * - `order_id`: cart ผ่าน link `order.cart` แล้ว map allocation ของ line ที่ยังอยู่ใน cart เข้า order item ด้วย `variant_id`
+ *   (variant ที่มีหลาย order item หรือ quantity ไม่ตรง → ไม่คืนแถวนั้น); `stale=false`
  */
 export async function GET(
   req: AuthenticatedMedusaRequest<unknown, StoreGetFlashSaleAllocationsParams>,
@@ -71,11 +72,15 @@ export async function GET(
   } else {
     const { data } = await query.graph({
       entity: "order",
-      fields: ["id", "customer_id", "items.id", "items.variant_id", "items.quantity", "cart.id"],
+      fields: ["id", "customer_id", "items.id", "items.variant_id", "items.quantity", "cart.id", "cart.items.id"],
       filters: { id: order_id },
     })
     const order = data[0] as
-      | { customer_id?: string | null; items?: (Item | null)[] | null; cart?: { id: string } | null }
+      | {
+          customer_id?: string | null
+          items?: (Item | null)[] | null
+          cart?: { id: string; items?: ({ id: string } | null)[] | null } | null
+        }
       | undefined
     if (!order || order.customer_id !== customerId) {
       throw notFound()
@@ -87,9 +92,11 @@ export async function GET(
       }
     }
     const allocations = order.cart?.id ? await flashSale.listFlashSaleCartAllocations({ cart_id: order.cart.id }) : []
+    // FS-39 (review #669): เฉพาะ allocation ของ line ที่ยังอยู่ใน cart — แถวค้างของ line ที่ถูกลบไม่ถูก map แม้ variant/quantity ตรง
+    const cartLineIds = new Set((order.cart?.items ?? []).flatMap((i) => (i ? [i.id] : [])))
     lines = allocations.flatMap((a) => {
       const items = a.variant_id ? itemsOfVariant.get(a.variant_id) : undefined
-      if (items?.length !== 1 || Number(items[0].quantity) !== a.quantity) {
+      if (!cartLineIds.has(a.line_item_id) || items?.length !== 1 || Number(items[0].quantity) !== a.quantity) {
         return []
       }
       return [
