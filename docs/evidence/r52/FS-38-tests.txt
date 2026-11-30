@@ -1,0 +1,46 @@
+# FS-38 (spec 03 กฎข้อ 43, AC-45) — ผล test ในเครื่อง 2026-11-30 (stack บน FS-37)
+# prod build (next build/start :8653) + backend medusa build/start :9653 (DB medusa_fs37, Redis db 14), Stripe test mode จริง + stripe listen → :9653/hooks/payment/stripe_stripe
+
+## RED — e2e/fs-38-cart-reprice-retry.spec.ts บน build ของ FS-37 (= ฐานของ FS-38 ยังไม่มี retry)
+  ✘  1 [chromium] › e2e/fs-38-cart-reprice-retry.spec.ts:50:5 › AC-45: หลัง race ทางบัตร (FLASH_LIMIT_EXCEEDED + คืนเงิน) เปิด /th/cart ทันที → ภายใน 15 วินาทีแถว × 1 / × 1 และยอด = API โดยไม่ reload (24.2s)
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "1"
+    Error: element(s) not found
+  1 failed
+# /th/cart ค้างราคาเดิม ฿800 × 2 (ยอด ฿1,610) — backend log มี 409 PAYMENT_ALREADY_COMPLETED ของ POST /store/carts/:id ช่วงนั้น (ทำซ้ำ qa FS-35 O-1)
+
+## GREEN — e2e/fs-38-cart-reprice-retry.spec.ts
+  ✓  1 [chromium] › e2e/fs-38-cart-reprice-retry.spec.ts:50:5 › AC-45: หลัง race ทางบัตร (FLASH_LIMIT_EXCEEDED + คืนเงิน) เปิด /th/cart ทันที → ภายใน 15 วินาทีแถว × 1 / × 1 และยอด = API โดยไม่ reload (15.7s)
+  1 passed (16.3s)
+## ความเสถียร (--repeat-each=3 --workers=1)
+  ✓  1 [chromium] › e2e/fs-38-cart-reprice-retry.spec.ts:50:5 › AC-45: หลัง race ทางบัตร (FLASH_LIMIT_EXCEEDED + คืนเงิน) เปิด /th/cart ทันที → ภายใน 15 วินาทีแถว × 1 / × 1 และยอด = API โดยไม่ reload (15.1s)
+  ✓  2 [chromium] › e2e/fs-38-cart-reprice-retry.spec.ts:50:5 › AC-45: หลัง race ทางบัตร (FLASH_LIMIT_EXCEEDED + คืนเงิน) เปิด /th/cart ทันที → ภายใน 15 วินาทีแถว × 1 / × 1 และยอด = API โดยไม่ reload (18.7s)
+  ✓  3 [chromium] › e2e/fs-38-cart-reprice-retry.spec.ts:50:5 › AC-45: หลัง race ทางบัตร (FLASH_LIMIT_EXCEEDED + คืนเงิน) เปิด /th/cart ทันที → ภายใน 15 วินาทีแถว × 1 / × 1 และยอด = API โดยไม่ reload (15.2s)
+  3 passed (50.3s)
+# จำนวน 409 PAYMENT_ALREADY_COMPLETED ใน backend log เพิ่มจาก 9 → 21 ระหว่าง 3 รอบ = retry เกิดจริงแล้วสำเร็จ
+
+## unit Vitest (fs-38 + fs-35 + fs-28 — component เดียวกัน)
+ Test Files  3 passed (3)
+      Tests  40 passed (40)
+## unit Vitest ทั้งชุด storefront
+ Test Files  154 passed (154)
+      Tests  2255 passed (2255)
+## Playwright project unit
+  295 passed (2.4s)
+
+## regression e2e — 53 spec ที่อ้าง /cart, checkout, PDP flash, แถวแยก, notice พร้อมเพย์ + fs-37 + fs-38 (4 worker)
+### รอบ 1
+  2 failed
+  1 skipped
+  159 passed (5.8m)
+### รอบ 2
+  10 failed
+  1 skipped
+  1 did not run
+  150 passed (5.5m)
+# ที่ล้มทั้งหมดคือ assert scrollWidth ที่ 375/390 (ได้ 387/399) รวมหน้าแรกของ group-buy-home-campaigns ที่ไม่เกี่ยวกับโค้ดนี้
+# สาเหตุ: footer แสดง collection 'FS-13 <เลข>' ที่ flash-sale-fs13 สร้างแล้วไม่ลบ สะสมใน DB ของเครื่องจากหลายรอบ (+ data cache ของ footer) → ลิงก์ล้น right=387
+# (ตรวจด้วย getBoundingClientRect ของ leaf element ทุกตัวบน /th/store ที่ 375); ป้ายแถวแยก nowrap กว้างกว่าบรรทัดราคา ~1px เท่านั้น
+### รันกลุ่มที่ล้มซ้ำแบบ CI (--workers=1, หลังลบ collection ค้างใน DB ของเครื่อง)
+  29 passed (3.3m)
+# skipped 1: pay-19-promptpay-refunded-reload (ต้องใช้ secret E2E_PROMPTPAY_REFUND_EMAIL ของ CI)

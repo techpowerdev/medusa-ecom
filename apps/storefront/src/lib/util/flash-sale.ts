@@ -2,6 +2,8 @@
 
 // ข้อมูลมาจาก `GET /store/flash-sales/active` (FS-4/FS-7); ราคาคำนวณโดย Promotion module ของ Medusa ไม่คำนวณเอง (กฎข้อ 2)
 
+import { PAYMENT_ALREADY_COMPLETED } from "./payment-session"
+
 export type FlashSale = {
   id: string
   name: string
@@ -196,6 +198,38 @@ export function flashRefreshOutcome(
 ): { remember: boolean; notice: boolean } {
   if ("error" in result) return { remember: false, notice: false }
   return { remember: true, notice: flashEndedAfterRefresh(staleCodes, result.codes) }
+}
+
+/** FS-38 (spec 03 กฎข้อ 43): backoff ของการคำนวณใหม่เมื่อผลล้มชั่วคราว — สูงสุด 5 ครั้งหลังครั้งแรก รวมรอ ≤ 14 วินาที */
+export const FLASH_REFRESH_RETRY_DELAYS_MS = [1000, 2000, 3000, 4000, 4000]
+
+/**
+ * FS-38 (กฎข้อ 43): ผลล้มชั่วคราวของ `applyPromotions` — 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28: การชำระยังค้างจน compensation/webhook คืนเงินจบ)
+ * และ `failed` (รวม 409 lock ของ Medusa ที่ไม่มี code ตอน webhook คืนเงินถือ lock — CI #659); `unauthorized`/code อื่นไม่ลองใหม่
+ */
+export const isTransientRefreshError = (result: { ok: true } | { error: string }) =>
+  "error" in result && (result.error === PAYMENT_ALREADY_COMPLETED || result.error === "failed")
+
+/**
+ * FS-38 (กฎข้อ 43): เรียก `run` แล้วลองใหม่ตาม `delays` เฉพาะผลล้มชั่วคราว; คืนผลสุดท้าย (สำเร็จ/ล้มไม่ชั่วคราว/ล้มครบทุกครั้ง)
+ * หรือ null เมื่อ `cancelled()` หลังรอ (หน้า unmount) — รอด้วย timer ฝั่ง client จึงไม่กันคิว server action อื่นของหน้า
+ */
+export async function retryTransientRefresh<R extends { ok: true } | { error: string }>(
+  run: () => Promise<R>,
+  {
+    delays = FLASH_REFRESH_RETRY_DELAYS_MS,
+    wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+    cancelled = () => false,
+  }: { delays?: number[]; wait?: (ms: number) => Promise<void>; cancelled?: () => boolean } = {}
+): Promise<R | null> {
+  let result = await run()
+  for (const ms of delays) {
+    if (!isTransientRefreshError(result)) return result
+    await wait(ms)
+    if (cancelled()) return null
+    result = await run()
+  }
+  return result
 }
 
 /** FS-32 (spec 03 กฎข้อ 37): แถวของ `GET /store/customers/me/flash-sales/allocations` — หน่วยราคา flash ต่อ line ต่อแคมเปญ */
