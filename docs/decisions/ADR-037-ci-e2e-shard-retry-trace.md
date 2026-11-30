@@ -1,6 +1,6 @@
 # ADR-037 CI e2e: แบ่ง shard, retry 1 ครั้งพร้อมรายงาน flaky, trace เฉพาะ test ที่ล้ม
 
-Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29 — "ทำทั้งหมดตามที่คุณเสนอได้เลย")
+Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29 — "ทำทั้งหมดตามที่คุณเสนอได้เลย") · **หมายเหตุ: owner ตัดสิน Q-R51-CI-1 (2026-11-30): 6 shard** (4 shard ได้ median 22.8 นาที เกินเป้า 20 — AC-57c; แก้ใน OPS-43 #665)
 วันที่: 2026-11-30 · spec: `docs/spec/07-scaling-ops.md` "Follow-up รอบ 51 (CI)" (OPS-42, OPS-43), `docs/spec/01-core-medusa.md` "Follow-up รอบ 51 CI" (CORE-101)
 ตรวจบน develop `35451b94`
 
@@ -45,8 +45,8 @@ Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29
 | `"on-first-retry"` | ไม่มี trace ของรอบแรกที่ล้ม ซึ่งเป็นรอบที่ต้องใช้วิเคราะห์ flaky |
 
 ## Decision
-1. **shard 4 ชุด (OPS-42)**: job `storefront-e2e-shard` (matrix `shard: [1,2,3,4]`, `fail-fast: false`) คือ job `storefront-e2e` เดิมทั้งก้อน
-   (services, env, `stripe listen`, migrate/seed, build/start backend + storefront) และรัน `--shard=${{ matrix.shard }}/4` ส่วน `workers: 1` กับ
+1. **shard 6 ชุด (OPS-42 เริ่มที่ 4; เพิ่มเป็น 6 ตาม Q-R51-CI-1 ใน OPS-43)**: job `storefront-e2e-shard` (matrix `shard: [1,2,3,4,5,6]`, `fail-fast: false`) คือ job `storefront-e2e` เดิมทั้งก้อน
+   (services, env, `stripe listen`, migrate/seed, build/start backend + storefront) และรัน `--shard=${{ matrix.shard }}/6` ส่วน `workers: 1` กับ
    `fullyParallel: false` ของแต่ละ shard คงเดิม · job **`storefront-e2e`** (id เดิม ไม่ตั้ง `name:`) เป็นตัวรวมผล
    `if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}` และ `exit 1` เมื่อ `needs.storefront-e2e-shard.result != 'success'` แบบเดียวกับ `backend-tests`
    · artifact ตั้งชื่อต่อ shard (`e2e-evidence-<i>`) · build ทุก shard (ไม่ใช้ตัวเลือก D)
@@ -68,7 +68,7 @@ Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29
   - `lint-typecheck` ล้มจน shard ถูกข้าม → `FAILURE` (เดิมคือ `SKIPPED` — แบบเดียวกับ `backend-tests`)
   - run ถูก cancel → `CANCELLED`
   - `SUCCESS` อาจมี flaky อยู่ข้างใน → session หลักต้องอ่าน job summary ก่อน merge และแจ้งรายชื่อ flaky ให้ owner
-- check ใหม่ 4 ตัว `storefront-e2e (shard i/4)` ต้องเป็น SUCCESS ตามกฎ "ทุก job" ด้วย (ถ้าตัวรวม SUCCESS ตัว shard ก็ SUCCESS อยู่แล้ว)
+- check ใหม่ 6 ตัว `storefront-e2e (shard i/6)` ต้องเป็น SUCCESS ตามกฎ "ทุก job" ด้วย (ถ้าตัวรวม SUCCESS ตัว shard ก็ SUCCESS อยู่แล้ว)
 - ตัวเลขเวลา (run 46289811059, `storefront-e2e` success 2026-11-29): setup ~2.5 นาที + test 44m48s + upload ~1 นาที → แบ่ง 4 shard ≈ 2.5 + 45/4 + 1 ≈ **15 นาที**
   (ขึ้นกับว่าไฟล์กระจายสม่ำเสมอแค่ไหน — `--list` แบ่งได้ 154/154/178/150 test) — AC-57c วัด median ของ 3 run เทียบเป้า ≤ 20 นาที; ไม่ถึงก็ยัง merge OPS-42 ได้ แล้วให้ owner ตัดสินผ่าน Q-R51-CI-1
 - test ที่พึ่งข้อมูลหรือลำดับจากไฟล์อื่นจะล้มเมื่อแบ่ง shard → แก้ test (spec 07 กฎข้อ 23e) โดยไม่ pin ไฟล์ให้ shard
@@ -82,13 +82,13 @@ Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29
   - `E2E_PROMPTPAY_REFUND_EMAIL` มีผู้ใช้ไฟล์เดียว (`pay-19`) จึงอยู่ shard เดียวต่อ run และ DB ของ shard แยกกัน · rate limit ของ Stripe test เป็นต่อบัญชี แต่ test ในแต่ละ shard รันทีละตัว
     (≤ 4 test พร้อมกันต่อ PR) จึงไม่เพิ่ม retry ของ SDK — ถ้าโดน rate limit จะเห็นเป็น test ล้ม
 - visual baseline `e2e/support/sfui-baseline.json` ใช้ใน project `unit` (`lint-typecheck`) จึงไม่เกี่ยวกับ shard
-- job ต่อ PR 9 → 13: concurrency ของบัญชี (Free 20 job) อาจทำให้ PR/train ที่รันพร้อมกัน ≥ 2 ตัวต้องรอคิว
+- job ต่อ PR 9 → 15 (6 shard + ตัวรวม; 13 เมื่อ 4 shard): concurrency ของบัญชี (Free 20 job) อาจทำให้ PR/train ที่รันพร้อมกัน ≥ 2 ตัวต้องรอคิว
 - artifact เล็กลงมาก (trace เฉพาะ test ที่ล้ม) และโอกาสที่ข้อมูลลับหลุดเข้า trace ของ test ที่ผ่านหมดไป · qa ที่อยากได้ trace ของ test ที่ผ่านให้รันในเครื่องด้วย `--trace on`
 - OPS-37 (☐ หลัง go-live) ที่เก็บ log backend เป็น artifact ต้องทำต่อ shard
 - **เอกสารที่ต้องแก้หลัง merge** (session หลักแก้ CLAUDE.md/`.claude/agents/qa.md` เอง — planner ไม่แตะ):
   - CLAUDE.md ข้อ 6: "Playwright report และ trace ฉบับเต็มเก็บเป็น CI artifact (14 วัน) ไม่เก็บใน git" →
     "Playwright HTML report (screenshot ทุก step) และ trace เฉพาะ test ที่ล้ม (`retain-on-failure` — ADR-037) เก็บเป็น CI artifact ต่อ shard `e2e-evidence-<i>` (14 วัน) ไม่เก็บใน git" (หลัง OPS-43)
-  - CLAUDE.md "การ merge และ CI" เพิ่ม: "`storefront-e2e` เป็น job รวมของ 4 shard (ADR-037 — ชื่อ check เดิม) และ CI retry test ที่ล้ม 1 ครั้ง: ก่อน merge อ่าน job summary ของ
+  - CLAUDE.md "การ merge และ CI" เพิ่ม: "`storefront-e2e` เป็น job รวมของ 6 shard (ADR-037 — ชื่อ check เดิม) และ CI retry test ที่ล้ม 1 ครั้ง: ก่อน merge อ่าน job summary ของ
     `storefront-e2e` — flaky ในไฟล์ e2e ที่ PR แตะทำให้ job ล้มเอง ส่วน flaky อื่นให้ระบุในข้อความแจ้ง owner ตอน merge และเพิ่มลง backlog follow-up ห้ามถือว่าผ่านโดยไม่บันทึก" (หลัง OPS-43)
   - `.claude/agents/qa.md` บรรทัด "ลิงก์ CI artifact สำหรับ report/trace ฉบับเต็ม" → "ลิงก์ CI artifact `e2e-evidence-<i>` (report ทุก test, trace เฉพาะ test ที่ล้ม — ถ้าต้องการ trace ของ test ที่ผ่านให้รันในเครื่องด้วย `--trace on`)"
   - `docs/evidence/README.md` + comment ของ `playwright.config.ts` — แก้ใน OPS-43 (spec 07 กฎข้อ 24g)

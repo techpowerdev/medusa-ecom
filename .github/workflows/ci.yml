@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   # จัดกลุ่มไฟล์ที่ PR เปลี่ยน (กติกาอยู่ใน tools/ci/classify-changes.sh):
-  # - code=false (เฉพาะ docs/** และ *.md ทุกที่) → ข้าม backend-suites/backend-tests, docker-worker-mode, storefront-e2e
-  # - backend=false (โค้ดอยู่ใน apps/storefront/** เท่านั้น) → ข้าม backend-suites/backend-tests, docker-worker-mode แต่ยังรัน storefront-e2e
+  # - code=false (เฉพาะ docs/** และ *.md ทุกที่) → ข้าม backend-suites/backend-tests, docker-worker-mode, storefront-e2e-shard/storefront-e2e
+  # - backend=false (โค้ดอยู่ใน apps/storefront/** เท่านั้น) → ข้าม backend-suites/backend-tests, docker-worker-mode แต่ยังรัน storefront-e2e-shard/storefront-e2e
   # lint-typecheck รันเสมอ (มี test:e2e:unit ตรวจ evidence); push ไป main → ทั้งสองเป็น true เสมอ (รันครบ)
   changes:
     runs-on: ubuntu-latest
@@ -60,6 +60,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # OPS-43 (AC-59): script สรุป flaky ของ job storefront-e2e กับ fixture JSON จริงของ Playwright (node stdlib)
+      - run: node --test tools/ci/e2e-flaky-summary.test.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
@@ -249,12 +251,21 @@ jobs:
       # ใช้ image เดียวกับขั้นก่อน (build cache) แต่ compose project/port แยก (ops8test, 9108)
       - run: tools/ops/smoke-redis-outage.sh
 
-  storefront-e2e:
+  # OPS-42 (spec 07 กฎข้อ 23, ADR-037; Q-R51-CI-1): e2e แบ่ง 6 shard — แต่ละ shard มี Postgres/Redis/backend/storefront/stripe listen ของตัวเอง
+  # และ build เอง (publishable key จาก seed ฝังตอน build storefront) ผลรวมตัดสินที่ job `storefront-e2e` ด้านล่าง
+  storefront-e2e-shard:
+    name: storefront-e2e (shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     # OPS-14: รันขนานกับ backend tests — job นี้ build/migrate/seed backend เองบน DB ของตัวเอง ไม่ใช้ artifact
     # หรือสถานะจาก backend-tests; ถูกข้ามเมื่อ code=false (PR เอกสารล้วน) หรือ lint-typecheck ล้ม
     needs: [lint-typecheck, changes]
     if: needs.changes.outputs.code == 'true'
+    strategy:
+      # ไม่ cancel shard อื่นเมื่อ shard หนึ่งล้ม — เห็น failure ครบในรอบเดียว
+      fail-fast: false
+      matrix:
+        # เปลี่ยนจำนวน shard ต้องแก้ตัวหารใน --shard, name, --expect และ -ne ของ job รวมด้วย (ci-workflow.unit.spec.ts ตรวจ)
+        shard: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: postgres:16
@@ -373,11 +384,30 @@ jobs:
           echo "NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$(pnpm --filter backend --silent print-publishable-key)" >> "$GITHUB_ENV"
       - run: pnpm --filter storefront build && (pnpm --filter storefront start &) && npx wait-on http://localhost:8000
       # project "unit" (กฎ evidence) ไม่ต้องใช้ server — แยกไปเปิดใน CI ตาม backlog (มี *-tests.txt เดิมผิด convention)
-      - run: pnpm --filter storefront test:e2e --project=chromium
-      # AC-10 (PAY-7, ADR-023): payment_intent.succeeded (จาก AC-1/AC-4) ต้องถึง /hooks/payment/stripe_stripe และ backend ตอบ 2xx
-      - name: Stripe webhooks reached the endpoint
+      - run: pnpm --filter storefront test:e2e --project=chromium --shard=${{ matrix.shard }}/6
+      # AC-10 (PAY-7, ADR-023) ตัดสินที่ job รวม (OPS-42 กฎข้อ 23d): shard ที่ไม่มี test Stripe อาจไม่เห็น event ในช่วงของตัวเอง
+      # ส่งต่อเฉพาะบรรทัด forward/response ของ event — ห้ามอัปโหลด log ทั้งไฟล์ (บรรทัด Ready มี signing secret)
+      # ไม่พบบรรทัด (grep exit 1) = ไฟล์ว่าง ไม่ใช่ error; ไม่มี log / อ่านไม่ได้ (exit ≥ 2) = ล้ม (OPS-28)
+      - name: Filter Stripe webhook lines for storefront-e2e
         if: env.STRIPE_API_KEY != ''
-        run: tools/ci/check-stripe-webhooks.sh /tmp/stripe-listen.log http://localhost:9000/hooks/payment/stripe_stripe
+        run: |
+          mkdir -p stripe-webhooks
+          rc=0
+          grep -E -e '--> payment_intent\.succeeded \[evt_[A-Za-z0-9]+\]' \
+            -e 'POST http://localhost:9000/hooks/payment/stripe_stripe \[evt_[A-Za-z0-9]+\]' \
+            /tmp/stripe-listen.log > "stripe-webhooks/shard-${{ matrix.shard }}.log" || rc=$?
+          if [ "$rc" -ge 2 ]; then
+            echo "::error::อ่าน /tmp/stripe-listen.log ไม่ได้ (grep exit $rc) — ตรวจ webhook ไม่ได้ (OPS-42)"
+            exit 1
+          fi
+          echo "บรรทัด webhook: $(wc -l < "stripe-webhooks/shard-${{ matrix.shard }}.log")"
+      - uses: actions/upload-artifact@v4
+        if: env.STRIPE_API_KEY != ''
+        with:
+          name: e2e-stripe-webhooks-${{ matrix.shard }}
+          path: stripe-webhooks/
+          if-no-files-found: error
+          retention-days: 14
       - if: failure()
         run: |
           tail -n 200 /tmp/backend.log 2>/dev/null || echo "(ไม่มี /tmp/backend.log — backend ยังไม่ได้เริ่ม)"
@@ -387,8 +417,78 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-evidence
+          name: e2e-evidence-${{ matrix.shard }}
           path: |
             apps/storefront/playwright-report/
             apps/storefront/test-results/
           retention-days: 14
+      # OPS-43: JSON report (playwright.config.ts — CI เท่านั้น) ให้ job รวมสรุป flaky
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results-${{ matrix.shard }}
+          path: apps/storefront/e2e-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # OPS-42: ชื่อเดิม `storefront-e2e` (ไม่ตั้ง name: — ชื่อ check ของด่าน merge) เป็นตัวรวมผลของทุก shard แบบ backend-tests
+  # !cancelled(): ไม่ถูกข้ามเงียบเมื่อ shard ล้ม/ถูกข้ามเพราะ lint-typecheck ล้ม (→ FAILURE); code=false → SKIPPED
+  storefront-e2e:
+    runs-on: ubuntu-latest
+    needs: [storefront-e2e-shard, changes]
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}
+    env:
+      # true/false เท่านั้น (ไม่ส่งค่า secret เข้า job นี้) — ไม่มี secret (เช่น PR จาก fork) = ข้ามการตรวจ webhook (PAY-2)
+      HAS_STRIPE_SECRET: ${{ secrets.STRIPE_TEST_API_KEY != '' }}
+    steps:
+      # fetch-depth 0: ขั้นสรุป flaky ใช้ git diff ระหว่าง base...head ของ PR (แบบ job changes)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # OPS-43 (spec 07 กฎข้อ 24d–f): สรุป test flaky/ล้มจริงลง job summary ก่อนขั้นตัดสินผล (รันแม้ shard ล้ม)
+      # exit 1 เมื่อ JSON ไม่ครบ 6 ไฟล์ (= จำนวน shard)/อ่านไม่ได้ หรือ test flaky อยู่ในไฟล์ e2e ที่ PR เพิ่ม/แก้ (push ไป main = รายการว่าง)
+      - uses: actions/download-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          pattern: e2e-results-*
+          path: e2e-results/
+      - name: สรุป test flaky ของ e2e (OPS-43)
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" -- apps/storefront/e2e)
+          fi
+          node tools/ci/e2e-flaky-summary.mjs --expect 6 --changed "$changed" --summary "$GITHUB_STEP_SUMMARY" e2e-results/*/results.json
+      - env:
+          RESULT: ${{ needs.storefront-e2e-shard.result }}
+        run: |
+          echo "storefront-e2e-shard: $RESULT"
+          [ "$RESULT" = "success" ] || exit 1
+      # AC-10 (PAY-7, ADR-023): payment_intent.succeeded (จาก AC-1/AC-4) ต้องถึง /hooks/payment/stripe_stripe และ backend ตอบ 2xx
+      # รวมบรรทัดที่ทุก shard กรองไว้ (stripe listen ทุกตัวได้ event ของทั้งบัญชี test)
+      - uses: actions/download-artifact@v4
+        if: env.HAS_STRIPE_SECRET == 'true'
+        with:
+          pattern: e2e-stripe-webhooks-*
+          path: stripe-webhooks/
+          merge-multiple: true
+      - name: Combine Stripe webhook lines (ต้องไม่มี secret)
+        if: env.HAS_STRIPE_SECRET == 'true'
+        run: |
+          n=$(find stripe-webhooks -name 'shard-*.log' | wc -l)
+          if [ "$n" -ne 6 ]; then
+            echo "::error::ได้ไฟล์ webhook จาก shard $n ไฟล์ ไม่ใช่ 6 (OPS-42)"
+            exit 1
+          fi
+          cat stripe-webhooks/shard-*.log > "$RUNNER_TEMP/stripe-webhooks.log"
+          tools/ci/assert-absent.sh "whsec_" stripe-webhooks "$RUNNER_TEMP/stripe-webhooks.log"
+          tools/ci/assert-absent.sh "sk_test_" stripe-webhooks "$RUNNER_TEMP/stripe-webhooks.log"
+      - name: Stripe webhooks reached the endpoint
+        if: env.HAS_STRIPE_SECRET == 'true'
+        run: tools/ci/check-stripe-webhooks.sh "$RUNNER_TEMP/stripe-webhooks.log" http://localhost:9000/hooks/payment/stripe_stripe
