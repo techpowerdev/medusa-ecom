@@ -10,6 +10,7 @@ import {
 } from "@lib/util/flash-allowance"
 import {
   type ActiveFlashSales,
+  type CartFlashAllocations,
   type FlashSale,
   type StaleFlashPromotion,
   cartFlashExceeded,
@@ -152,6 +153,26 @@ export async function getCartFlashChecks(cart: HttpTypes.StoreCart): Promise<Car
     customerLimit: cartCustomerLimitExceeded(items, cart.promotions, allowances),
     maybeEnded: flashMaybeEnded(items, cart.promotions, data, now),
   }
+}
+
+/**
+ * FS-35 (spec 03 กฎข้อ 40b) / FS-32 (กฎข้อ 37): หน่วยราคา flash ต่อ line ของ cart ของลูกค้าที่ login + `stale`
+ * (`GET /store/customers/me/flash-sales/allocations?cart_id=`, no-store) — ไม่ login หรือ request ล้ม → null (ไม่ตัดสิน ไม่บล็อกหน้า)
+ */
+export async function getCartFlashAllocations(cartId: string): Promise<CartFlashAllocations | null> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) {
+    return null
+  }
+  return sdk.client
+    .fetch<CartFlashAllocations>("/store/customers/me/flash-sales/allocations", {
+      method: "GET",
+      query: { cart_id: cartId },
+      headers,
+      cache: "no-store",
+    })
+    .then((r) => ({ lines: r.lines ?? [], stale: !!r.stale }))
+    .catch(() => null)
 }
 
 /**

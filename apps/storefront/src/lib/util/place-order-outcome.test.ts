@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { CHECKOUT_CONFLICTS, OUT_OF_STOCK, REFUNDED_NOTICE } from "./checkout-error"
+import { CHECKOUT_CONFLICTS, FLASH_REFUNDED_NOTICE, OUT_OF_STOCK, REFUNDED_NOTICE } from "./checkout-error"
 import { INSUFFICIENT_INVENTORY_MESSAGE } from "./insufficient-inventory"
 import { MedusaApiError } from "./medusa-api-error"
 import {
@@ -68,8 +68,13 @@ describe("placeOrderOutcome", () => {
 })
 
 describe("checkoutNotice(outcome, paid)", () => {
-  it.each(["FLASH_SOLD_OUT", "FLASH_LIMIT_EXCEEDED", OUT_OF_STOCK])("ตัดเงินแล้ว + %s → refunded REFUNDED_NOTICE", (code) => {
-    expect(checkoutNotice({ kind: "refunded", code }, true)).toEqual({ kind: "refunded", text: REFUNDED_NOTICE })
+  it("ตัดเงินแล้ว + OUT_OF_STOCK → refunded REFUNDED_NOTICE", () => {
+    expect(checkoutNotice({ kind: "refunded", code: OUT_OF_STOCK }, true)).toEqual({ kind: "refunded", text: REFUNDED_NOTICE })
+  })
+
+  // FS-35 (spec 03 กฎข้อ 40c): เหตุ FLASH_* → ประโยคท้าย "ราคาในตะกร้าจะปรับตามสิทธิ์ที่เหลือ…" แทน "กรุณาปรับตะกร้าแล้วสั่งใหม่"
+  it.each(["FLASH_SOLD_OUT", "FLASH_LIMIT_EXCEEDED"])("ตัดเงินแล้ว + %s → refunded FLASH_REFUNDED_NOTICE", (code) => {
+    expect(checkoutNotice({ kind: "refunded", code }, true)).toEqual({ kind: "refunded", text: FLASH_REFUNDED_NOTICE })
   })
 
   it("ตัดเงินแล้ว + PROMOTION_NOT_COMBINABLE → ข้อความคืนเงินของโปรโมชัน (ไม่ใช่ สินค้า/สิทธิ์ราคาพิเศษหมด)", () => {

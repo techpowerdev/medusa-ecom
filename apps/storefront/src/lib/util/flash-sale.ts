@@ -196,6 +196,54 @@ export function flashRefreshOutcome(
   return { remember: true, notice: flashEndedAfterRefresh(staleCodes, result.codes) }
 }
 
+/** FS-32 (spec 03 กฎข้อ 37): แถวของ `GET /store/customers/me/flash-sales/allocations` — หน่วยราคา flash ต่อ line ต่อแคมเปญ */
+export type FlashAllocationLine = {
+  line_item_id: string
+  variant_id: string | null
+  campaign_id: string
+  quantity: number
+  flash_units: number
+}
+/** `stale` = Σ flash_units ของแคมเปญเกินสิทธิ์ที่เหลือปัจจุบัน (complete จะล้ม FLASH_*) */
+export type CartFlashAllocations = { lines: FlashAllocationLine[]; stale: boolean }
+
+/**
+ * FS-35 (กฎข้อ 40b): cart อาจมี allocation เมื่อมี line ที่ได้ส่วนลดจาก promotion อัตโนมัติที่ไม่ใช่ `GB-`
+ * (store API ไม่บอก campaign ของ adjustment — แบบ `flashMaybeEnded`); ไม่มี → ไม่ยิง request ไป route ของกฎข้อ 37
+ */
+export function mayHaveFlashAllocation(
+  items: CartLineLike[],
+  promotions: CartPromotionLike[] | null | undefined
+): boolean {
+  const automatic = new Set(
+    (promotions ?? []).flatMap((p) => (p.is_automatic && !p.code?.startsWith("GB-") ? [p.id] : []))
+  )
+  return items.some((i) => (i.adjustments ?? []).some((a) => !!a.promotion_id && automatic.has(a.promotion_id)))
+}
+
+/** FS-35 (กฎข้อ 40b): notice เมื่อ allocation หลังคำนวณใหม่ต่างจากก่อน (`cart-flash-allocation-changed-notice`) */
+export const FLASH_ALLOCATION_CHANGED_NOTICE = "สิทธิ์ราคาแฟลชเซลของคุณเปลี่ยน ราคาในตะกร้าปรับตามสิทธิ์ที่เหลือแล้ว"
+
+/** FS-35 (กฎข้อ 40d): ลายเซ็นของ allocation (ไม่ขึ้นกับลำดับแถว) — key ของ sessionStorage และใช้เทียบก่อน/หลังคำนวณใหม่ */
+export const flashAllocationSignature = (lines: FlashAllocationLine[]) =>
+  lines
+    .map((l) => `${l.line_item_id}:${l.campaign_id}:${l.quantity}:${l.flash_units}`)
+    .sort()
+    .join(",")
+
+/**
+ * FS-35 (กฎข้อ 40b/d): ผลของ `applyPromotions` เมื่อ allocation `stale` — ล้มทุกแบบ (รวม 409 `PAYMENT_ALREADY_COMPLETED`) → ไม่จำ ไม่ notice
+ * (เหตุผลเดียวกับ `flashRefreshOutcome`); สำเร็จ → จำ + notice เฉพาะเมื่อ allocation ที่อ่านหลังคำนวณต่างจากก่อน (อ่านล้ม = null → ไม่ notice)
+ */
+export function flashAllocationRefreshOutcome(
+  result: { ok: true } | { error: string },
+  before: string,
+  after: CartFlashAllocations | null
+): { remember: boolean; notice: boolean } {
+  if ("error" in result) return { remember: false, notice: false }
+  return { remember: true, notice: !!after && flashAllocationSignature(after.lines) !== before }
+}
+
 /** FS-13: รวมผลของ `GET /store/flash-sales/active` ที่แบ่งยิงตามเพดาน variant ต่อ request; ทุกชุดล้ม → null */
 export function mergeActiveFlashSales(
   parts: (ActiveFlashSales | null)[]

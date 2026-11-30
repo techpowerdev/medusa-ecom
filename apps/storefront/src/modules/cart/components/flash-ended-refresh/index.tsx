@@ -1,8 +1,16 @@
 "use client"
 
 import { applyPromotions } from "@lib/data/cart"
+import { getCartFlashAllocations } from "@lib/data/flash-sales"
 import { settleAction } from "@lib/util/action-result"
-import { type StaleFlashPromotion, flashRefreshOutcome } from "@lib/util/flash-sale"
+import {
+  type CartFlashAllocations,
+  FLASH_ALLOCATION_CHANGED_NOTICE,
+  type StaleFlashPromotion,
+  flashAllocationRefreshOutcome,
+  flashAllocationSignature,
+  flashRefreshOutcome,
+} from "@lib/util/flash-sale"
 import { isCustomerCode } from "@lib/util/price-breakdown"
 import { HttpTypes } from "@medusajs/types"
 import { useRouter } from "next/navigation"
@@ -30,41 +38,68 @@ const remember = (key: string) => {
  * FS-28 (spec 03 กฎข้อ 33b — Q-R51-5 = ก): ตอนโหลดหน้า cart/checkout ที่มี flash "อาจค้าง" → ให้ Medusa คำนวณ promotion ใหม่ด้วย action เดิม
  * `applyPromotions(<โค้ดของลูกค้า>)` ครั้งเดียวต่อ (cart id + ชุด promotion id) จำใน sessionStorage แล้ว `router.refresh()`;
  * notice เฉพาะเมื่อ promotion ที่อาจค้างหายไปจริง (ไม่ตั้ง timer ที่ `ends_at`)
+ * FS-35 (กฎข้อ 40b): allocation `stale` (สิทธิ์ลดหลังคำนวณราคา) → กลไกเดียวกันครั้งเดียวต่อ (cart id + ลายเซ็น allocation);
+ * notice เฉพาะเมื่อ allocation ที่อ่านหลังคำนวณต่างจากก่อน — ทั้งสองเหตุพร้อมกันเรียก `applyPromotions` ครั้งเดียว
  */
 const FlashEndedRefresh = ({
   cartId,
   stale,
   promotions,
+  allocation,
 }: {
   cartId: string
   /** null = ข้อมูล FS-4 ล้ม → ไม่ตัดสิน */
   stale: StaleFlashPromotion[] | null | undefined
   promotions: HttpTypes.StoreCart["promotions"]
+  /** FS-35: ผลของ route กฎข้อ 37 — null/undefined = ไม่ได้ขอหรือล้ม → ไม่ตัดสิน */
+  allocation?: CartFlashAllocations | null
 }) => {
   const router = useRouter()
   const [ended, setEnded] = useState(false)
+  const [changed, setChanged] = useState(false)
   const started = useRef<string | null>(null)
-  const key = stale?.length ? `fs28-flash-refresh:${cartId}:${stale.map((p) => p.id).join(",")}` : null
+  const endedKey = stale?.length ? `fs28-flash-refresh:${cartId}:${stale.map((p) => p.id).join(",")}` : null
+  const signature = allocation ? flashAllocationSignature(allocation.lines) : ""
+  const allocationKey = allocation?.stale ? `fs35-flash-allocation:${cartId}:${signature}` : null
   const codes = (promotions ?? []).flatMap((p) => (p.code && isCustomerCode(p.code, promotions) ? [p.code] : []))
   const staleCodes = (stale ?? []).map((p) => p.code)
 
   useEffect(() => {
-    if (!key || started.current === key || tried(key)) return
-    started.current = key
-    settleAction(applyPromotions(codes)).then((result) => {
-      const outcome = flashRefreshOutcome(result, staleCodes)
-      if (outcome.remember) remember(key)
-      if (outcome.notice) setEnded(true)
+    const due = [endedKey, allocationKey].filter((k): k is string => !!k && !tried(k))
+    const run = due.join("|")
+    if (!due.length || started.current === run) return
+    started.current = run
+    settleAction(applyPromotions(codes)).then(async (result) => {
+      if (endedKey && due.includes(endedKey)) {
+        const outcome = flashRefreshOutcome(result, staleCodes)
+        if (outcome.remember) remember(endedKey)
+        if (outcome.notice) setEnded(true)
+      }
+      if (allocationKey && due.includes(allocationKey)) {
+        const after = "error" in result ? null : await getCartFlashAllocations(cartId).catch(() => null)
+        const outcome = flashAllocationRefreshOutcome(result, signature, after)
+        if (outcome.remember) remember(allocationKey)
+        if (outcome.notice) setChanged(true)
+      }
       router.refresh()
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- ตัดสินจาก key (cart + ชุด promotion) เท่านั้น
-  }, [key])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ตัดสินจาก key (cart + ชุด promotion / ลายเซ็น allocation) เท่านั้น
+  }, [endedKey, allocationKey])
 
-  if (!ended) return null
+  if (!ended && !changed) return null
   return (
-    <p role="status" className="text-sm leading-[1.4rem] text-foreground mb-4" data-testid="cart-flash-ended-notice">
-      {FLASH_ENDED_NOTICE}
-    </p>
+    <>
+      {ended && (
+        <p role="status" className="text-sm leading-[1.4rem] text-foreground mb-4" data-testid="cart-flash-ended-notice">
+          {FLASH_ENDED_NOTICE}
+        </p>
+      )}
+      {changed && (
+        <p role="status" className="text-sm leading-[1.4rem] text-foreground mb-4" data-testid="cart-flash-allocation-changed-notice">
+          {FLASH_ALLOCATION_CHANGED_NOTICE}
+        </p>
+      )}
+    </>
   )
 }
 

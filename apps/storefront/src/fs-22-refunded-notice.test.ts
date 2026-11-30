@@ -4,7 +4,7 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { CHECKOUT_CONFLICTS, OUT_OF_STOCK, REFUNDED_NOTICE } from "@lib/util/checkout-error"
+import { CHECKOUT_CONFLICTS, FLASH_REFUNDED_NOTICE, OUT_OF_STOCK, REFUNDED_NOTICE } from "@lib/util/checkout-error"
 import { isOutOfStockAtCompletion } from "@lib/util/insufficient-inventory"
 import { MedusaApiError } from "@lib/util/medusa-api-error"
 import { PROMOTION_REFUNDED_NOTICE } from "@lib/util/place-order-outcome"
@@ -20,8 +20,15 @@ const NOT_ENOUGH = "Not enough stock available for item iitem_01ABC at location 
 const placeOrder = vi.fn()
 const confirmPayment = vi.fn()
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ countryCode: "th" }), useRouter: () => ({ push: vi.fn() }) }))
-vi.mock("@lib/data/cart", () => ({ placeOrder: (...a: unknown[]) => placeOrder(...a) }))
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ countryCode: "th" }),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}))
+const applyPromotions = vi.fn()
+vi.mock("@lib/data/cart", () => ({
+  placeOrder: (...a: unknown[]) => placeOrder(...a),
+  applyPromotions: (...a: unknown[]) => applyPromotions(...a),
+}))
 vi.mock("@lib/util/checkout-affiliate", () => ({
   syncAffiliateBefore: (_cart: unknown, step: () => Promise<unknown>) => step(),
 }))
@@ -109,12 +116,17 @@ describe("ปุ่มยืนยันคำสั่งซื้อในข�
     container.remove()
   })
 
-  it.each(["FLASH_LIMIT_EXCEEDED", "FLASH_SOLD_OUT", OUT_OF_STOCK])(
+  // FS-35 (spec 03 กฎข้อ 40c): เหตุ FLASH_* ใช้ FLASH_REFUNDED_NOTICE (ราคาจะปรับตามสิทธิ์ที่เหลือ); สต็อกไม่พอคง REFUNDED_NOTICE
+  it.each([
+    ["FLASH_LIMIT_EXCEEDED", FLASH_REFUNDED_NOTICE],
+    ["FLASH_SOLD_OUT", FLASH_REFUNDED_NOTICE],
+    [OUT_OF_STOCK, REFUNDED_NOTICE],
+  ])(
     "บัตร: complete ล้ม %s → checkout-refunded-notice ไม่มี error ลองใหม่",
-    async (code) => {
+    async (code, notice) => {
       placeOrder.mockResolvedValueOnce({ kind: "refunded", code })
       await renderAndSubmit("pp_stripe_stripe")
-      expect(byTestId("checkout-refunded-notice")?.textContent).toBe(REFUNDED_NOTICE)
+      expect(byTestId("checkout-refunded-notice")?.textContent).toBe(notice)
       expect(byTestId("stripe-payment-error-message")).toBeNull()
       expect(container.textContent).not.toContain("ลองใหม่")
     }
@@ -135,8 +147,9 @@ describe("ปุ่มยืนยันคำสั่งซื้อในข�
     expect(byTestId("stripe-payment-error-message")?.textContent).toMatch(THAI)
   })
 
-  it("manual: FLASH_SOLD_OUT → ข้อความเดิมของ code ไม่มี notice (ไม่มีการตัดเงิน)", async () => {
+  it("manual: FLASH_SOLD_OUT → ข้อความของ code ไม่มี notice (ไม่มีการตัดเงิน)", async () => {
     placeOrder.mockResolvedValueOnce({ kind: "refunded", code: "FLASH_SOLD_OUT" })
+    applyPromotions.mockResolvedValueOnce({ ok: true, codes: [] })
     await renderAndSubmit("pp_system_default")
     expect(byTestId("checkout-refunded-notice")).toBeNull()
     expect(byTestId("manual-payment-error-message")?.textContent).toBe(text("FLASH_SOLD_OUT"))

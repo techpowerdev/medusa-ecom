@@ -1,5 +1,5 @@
 import { retrieveCart } from "@lib/data/cart"
-import { getCartFlashChecks } from "@lib/data/flash-sales"
+import { getCartFlashAllocations, getCartFlashChecks } from "@lib/data/flash-sales"
 import { listCartShippingMethods } from "@lib/data/fulfillment"
 import { listCartPaymentMethods } from "@lib/data/payment"
 import {
@@ -8,6 +8,7 @@ import {
   isDigitalOnlyCart,
   safeCountryCode,
 } from "@lib/util/digital-checkout"
+import { mayHaveFlashAllocation } from "@lib/util/flash-sale"
 import { shippingOptionsForCart } from "@lib/util/shipping-options"
 import { HttpTypes } from "@medusajs/types"
 import FlashEndedRefresh from "@modules/cart/components/flash-ended-refresh"
@@ -58,12 +59,26 @@ export default async function CheckoutForm({
   const deliveryDone = deliveryStepDone(current, options)
   // FS-21 (spec 03 กฎข้อ 26b): เกินสิทธิ์ flash ต่อคน → disable ปุ่มสั่งซื้อก่อนตัดเงิน (ด่านจริงคือ hook ตอน complete)
   // FS-28 (กฎข้อ 33b): ข้อมูล FS-4 ชุดเดียวกันตัดสิน flash ที่อาจค้าง (ไม่เพิ่ม request)
-  const flash = step === "review" ? await getCartFlashChecks(current) : null
+  // FS-35 (กฎข้อ 40b): allocation `stale` → คำนวณใหม่ครั้งเดียวด้วยกลไกเดียวกัน (ขอเฉพาะ cart ที่อาจมี line flash)
+  const [flash, allocation] =
+    step === "review"
+      ? await Promise.all([
+          getCartFlashChecks(current),
+          mayHaveFlashAllocation(current.items ?? [], current.promotions) ? getCartFlashAllocations(current.id) : null,
+        ])
+      : [null, null]
   const flashLimitExceeded = Object.keys(flash?.customerLimit ?? {}).length > 0
 
   return (
     <div className="w-full grid grid-cols-1 gap-y-8">
-      {flash && <FlashEndedRefresh cartId={current.id} stale={flash.maybeEnded} promotions={current.promotions} />}
+      {flash && (
+        <FlashEndedRefresh
+          cartId={current.id}
+          stale={flash.maybeEnded}
+          promotions={current.promotions}
+          allocation={allocation}
+        />
+      )}
       <Addresses cart={current} customer={customer} />
 
       {/* EV-7c (spec 02 กฎข้อ 24a): cart digital-only ไม่มีขั้น delivery;

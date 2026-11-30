@@ -1,7 +1,8 @@
 import { retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
-import { getCartFlashChecks } from "@lib/data/flash-sales"
+import { getCartFlashAllocations, getCartFlashChecks } from "@lib/data/flash-sales"
 import { cartErrorNotice } from "@lib/util/cart-error"
+import { mayHaveFlashAllocation } from "@lib/util/flash-sale"
 import CartTemplate from "@modules/cart/templates"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -20,9 +21,11 @@ export default async function Cart(props: { searchParams: Promise<{ error?: stri
     return notFound()
   })
 
-  const [customer, flash] = await Promise.all([
+  // FS-35 (spec 03 กฎข้อ 40b): allocation ของ cart (ขอเฉพาะเมื่อมี line ที่อาจได้ส่วนลด flash) — `stale` → คำนวณใหม่ครั้งเดียว
+  const [customer, flash, allocation] = await Promise.all([
     retrieveCustomer(),
     cart ? getCartFlashChecks(cart) : null,
+    cart && mayHaveFlashAllocation(cart.items ?? [], cart.promotions) ? getCartFlashAllocations(cart.id) : null,
   ])
 
   return (
@@ -33,6 +36,7 @@ export default async function Cart(props: { searchParams: Promise<{ error?: stri
       flashCustomerLimit={flash?.customerLimit}
       errorNotice={errorNotice}
       flashMaybeEnded={flash?.maybeEnded}
+      flashAllocation={allocation}
     />
   )
 }

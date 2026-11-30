@@ -1,4 +1,10 @@
-import { OUT_OF_STOCK, REFUNDED_NOTICE, checkoutConflictCode, checkoutConflictMessage } from "./checkout-error"
+import {
+  FLASH_REFUNDED_NOTICE,
+  OUT_OF_STOCK,
+  REFUNDED_NOTICE,
+  checkoutConflictCode,
+  checkoutConflictMessage,
+} from "./checkout-error"
 import { INSUFFICIENT_INVENTORY_MESSAGE, isOutOfStockAtCompletion } from "./insufficient-inventory"
 
 // CORE-76 (spec 01 กฎข้อ 134 a2 — session หลักตัดสิน 2026-11-21 ตามรายงาน builder CORE-76): backend ตอบ 409 code นี้แทนข้อความกลาง
@@ -37,6 +43,13 @@ export const PROCESSING_NOTICE = "กำลังดำเนินการค�
 export const PROMOTION_REFUNDED_NOTICE =
   "โปรโมชันที่ใช้ไม่สามารถใช้ร่วมกันได้ ระบบคืนเงินเต็มจำนวนให้อัตโนมัติแล้ว (เข้าบัญชีตามรอบของธนาคาร) กรุณาปรับโค้ดส่วนลดแล้วสั่งใหม่"
 
+// FS-35 (spec 03 กฎข้อ 40c): เหตุ FLASH_* → ราคาจะปรับตามสิทธิ์ที่เหลือ; อื่นๆ (สต็อกไม่พอ, PROMOTION_ENDED) → REFUNDED_NOTICE
+const REFUNDED_TEXT: Record<string, string> = {
+  PROMOTION_NOT_COMBINABLE: PROMOTION_REFUNDED_NOTICE,
+  FLASH_LIMIT_EXCEEDED: FLASH_REFUNDED_NOTICE,
+  FLASH_SOLD_OUT: FLASH_REFUNDED_NOTICE,
+}
+
 const FAILED_TEXT = "ยืนยันคำสั่งซื้อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
 
 /** สิ่งที่ขั้น review แสดง — notice คืนเงินเป็น state ของตัวเอง ไม่ใช่ข้อความ error */
@@ -55,7 +68,7 @@ export const checkoutNotice = (
   if (paid) {
     return {
       kind: "refunded",
-      text: outcome.code === "PROMOTION_NOT_COMBINABLE" ? PROMOTION_REFUNDED_NOTICE : REFUNDED_NOTICE,
+      text: REFUNDED_TEXT[outcome.code] ?? REFUNDED_NOTICE,
     }
   }
   if (outcome.code === OUT_OF_STOCK) return { kind: "error", text: INSUFFICIENT_INVENTORY_MESSAGE }

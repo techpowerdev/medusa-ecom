@@ -28,6 +28,8 @@ vi.mock("@lib/data/cart", () => ({
   placeOrder: (...a: unknown[]) => placeOrder(...a),
   applyPromotions: (...a: unknown[]) => applyPromotions(...a),
 }))
+// FS-35: FlashEndedRefresh อ่าน allocation หลังคำนวณใหม่ (server action) — test นี้ไม่มี allocation
+vi.mock("@lib/data/flash-sales", () => ({ getCartFlashAllocations: vi.fn().mockResolvedValue(null) }))
 vi.mock("@stripe/react-stripe-js", () => ({ useStripe: () => null, useElements: () => null }))
 vi.mock("@modules/checkout/components/promptpay-payment", () => ({ default: () => null }))
 
