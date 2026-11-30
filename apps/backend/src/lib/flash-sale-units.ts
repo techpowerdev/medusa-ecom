@@ -19,7 +19,8 @@ const toNumber = (q: QuantityLike) =>
 /**
  * units ต่อ campaign ของ line ที่มี adjustment จาก promotion ของ campaign (line เดียวนับครั้งเดียวต่อ campaign):
  * - มี allocation ของ (line, campaign) และ `allocation.quantity` = quantity ของ line → นับ `allocation.units` (หน่วยราคา flash — กฎข้อ 36)
- * - ไม่มี allocation ที่ตรง (cart ก่อน deploy / quantity เปลี่ยนนอกเส้นทาง refresh) → นับ quantity เต็มแบบเดิม (ADR-038 Decision ข้อ 5)
+ * - ไม่มี allocation ที่ตรง (cart ก่อน deploy / quantity เปลี่ยนนอกเส้นทาง refresh / units = 0 ทั้งที่ยังมี adjustment) → นับ quantity เต็มแบบเดิม
+ *   (ADR-038 Decision ข้อ 5)
  * allocation ของ line ที่ไม่มี adjustment ของ campaign นั้นไม่ถูกนับ; ผลไม่รวม campaign ที่ได้ 0; เรียงตาม `campaign_id`
  */
 export function campaignUnitsInCart(
@@ -39,7 +40,9 @@ export function campaignUnitsInCart(
     const quantity = toNumber(line?.quantity)
     for (const campaign of campaigns) {
       const allocation = line?.id ? allocationOf.get(`${line.id}|${campaign}`) : undefined
-      const n = allocation && Number(allocation.quantity) === quantity ? Number(allocation.units) : quantity
+      // units = 0 ทั้งที่ line ยังมี adjustment ของ campaign = ไม่ตรงกับ invariant ของ hook (k = 0 → Medusa ไม่ลด) → quantity เต็ม (FS-39)
+      const matched = allocation && Number(allocation.quantity) === quantity && Number(allocation.units) > 0
+      const n = matched ? Number(allocation.units) : quantity
       units.set(campaign, (units.get(campaign) ?? 0) + n)
     }
   }

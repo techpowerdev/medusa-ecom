@@ -110,7 +110,22 @@ describe("campaignUnitsInCart with allocations", () => {
           alloc({ line_item_id: "item_3", campaign_id: "camp_b", quantity: 4, units: 0 }),
         ]
       )
-    ).toEqual([{ campaign_id: "camp_a", units: 5 }])
+      // FS-39: item_3 ยังมี adjustment ของ camp_b แต่ units 0 → quantity เต็ม (เดิมนับ 0)
+    ).toEqual([
+      { campaign_id: "camp_a", units: 5 },
+      { campaign_id: "camp_b", units: 4 },
+    ])
+  })
+
+  // FS-39 (review #670 nit 1, ADR-038 Decision ข้อ 5): line ยังมี adjustment flash แต่ allocation units = 0 = ข้อมูลไม่ตรงกัน → quantity เต็ม
+  it("a matching allocation with units 0 while the line still has the adjustment counts the full quantity", () => {
+    expect(
+      campaignUnitsInCart(
+        [{ id: "item_1", quantity: 3, adjustments: [{ promotion_id: "promo_a" }] }],
+        campaignOf,
+        [alloc({ units: 0 })]
+      )
+    ).toEqual([{ campaign_id: "camp_a", units: 3 }])
   })
 
   it("ignores allocations of lines without an adjustment of that campaign", () => {
