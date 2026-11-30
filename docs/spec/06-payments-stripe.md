@@ -716,7 +716,7 @@ guard ของ route admin/draft order (ไม่มีผู้ใช้หน
 - ☑ AC-40 (PAY-28 #652, กฎข้อ 30) integration http ใหม่ `integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts` (mock provider/Stripe แบบ integration ของ PAY-6; ลูกค้าเจ้าของ cart):
   (a) cart มี session Stripe ที่ PI `succeeded` → ทุก route ในกฎข้อ 30a ได้ 409 `code: "PAYMENT_ALREADY_COMPLETED"` และ session เดิมยังอยู่ (**ล้มบน develop** — 200 + session ถูกลบ); PI `processing` และ session ที่มี `authorized_at` → 409 เดียวกัน;
   (b) PI `requires_action`/`canceled` → 200 และ Medusa ลบ session ตามเดิม (ยอดเปลี่ยน); cart ไม่มี session Stripe / session manual → 200 โดยไม่เรียก `authorizePaymentSession`; collection ที่คืนเงินครบแล้ว → 200;
-      provider error อื่น → ไม่ใช่ 2xx และ session ยังอยู่; `GET /store/carts/:id`, `POST /store/carts/:id/taxes` ไม่ผ่าน guard;
+      provider error อื่น → ไม่ใช่ 2xx และ session ยังอยู่; `GET /store/carts/:id` ไม่ผ่าน guard (`POST /store/carts/:id/taxes` ผ่าน guard ตั้งแต่ Medusa 2.23.0 — อยู่ใน (a) ตามกฎข้อ 30a, OPS-47 spec 07 AC-69);
   (c) หลัง 409 ของ (a) รัน `processPaymentWorkflow` ด้วย action `captured` ของ session นั้น → order `payment_status=captured` payment เดียว (ADR-015 เส้นทางเดิม); cart ที่ promotion หมดเวลา (เมื่อ FS-27 merge แล้ว) → ไม่มี order และ refund เต็มจำนวน
       (ถ้า PAY-28 merge ก่อน FS-27 ให้ FS-28 รับ (c) ส่วน `PROMOTION_ENDED` ไปใน AC-35 (d));
   (d) unit: ฟังก์ชันร่วมถูกเรียกจากทั้ง `guardPaidStripeSession` และ `guardPaidStripeSessionOfCart` (static: ไม่มีตรรกะ `authorizePaymentSession` ซ้ำสองไฟล์); unit ของ storefront: `applyPromotions` คืน `PAYMENT_ALREADY_COMPLETED` และ `actionErrorMessage` ได้ข้อความกฎข้อ 30d (ไม่เท่า fallback);

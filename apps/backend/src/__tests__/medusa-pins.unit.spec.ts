@@ -61,4 +61,10 @@ describe("pin เวอร์ชัน @medusajs/* (spec 07 AC-60)", () => {
     expect(peer).toMatch(/^\^\d+\.\d+\.\d+$/)
     expect(pinned).toBe(peer.slice(1))
   })
+
+  // review #688: `pnpm-workspace.yaml` override `@types/react*` ทั้ง workspace — ตัวเลขใน manifest ต้องเท่าของที่ติดตั้งจริง (กฎข้อ 25b)
+  it.each(["@types/react", "@types/react-dom"])("backend: %s ใน manifest เท่ากับเวอร์ชันที่ติดตั้ง", (name) => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, "apps/backend/package.json"), "utf8")) as Manifest
+    expect(pkg.devDependencies?.[name]).toBe((require(`${name}/package.json`) as { version: string }).version)
+  })
 })

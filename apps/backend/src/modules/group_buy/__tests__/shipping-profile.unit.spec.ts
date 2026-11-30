@@ -73,17 +73,28 @@ describe("assertShippingProfilesCovered", () => {
 describe("contract กับ validateShippingStep ของ Medusa ที่ติดตั้ง (spec 07 AC-71)", () => {
   const coreFlowsDist = dirname(createRequire(require.resolve("@medusajs/medusa/core-flows")).resolve("@medusajs/core-flows"))
   const source = (file: string) => readFileSync(join(coreFlowsDist, file), "utf8")
+  // review #688: ล้ม = source ของ Medusa เปลี่ยน → ทบทวนตามเช็กลิสต์ bump ข้อ 23 ไม่ใช่แก้ string ให้ผ่าน
+  const expectContract = (file: string, needle: string) => {
+    if (!source(file).includes(needle)) {
+      throw new Error(
+        `core-flows ${file} ไม่มี "${needle}" แล้ว — ทบทวน src/modules/group_buy/utils/shipping-profile.ts ` +
+          `ตามเช็กลิสต์ bump ข้อ 23 (spec 07) และ spec 04 กฎข้อ 35 ก่อนแก้ test นี้`
+      )
+    }
+  }
 
   it("validateShippingStep กรองด้วย requires_shipping และเทียบ profile ของสินค้ากับ option ของ method", () => {
-    const step = source("cart/steps/validate-shipping.js")
-    expect(step).toContain("cart.items?.filter((item) => item.requires_shipping)")
-    expect(step).toContain("item.variant.product?.shipping_profile?.id")
-    expect(step).toContain("optionProfileMap.get(method.shipping_option_id)")
-    expect(step).toContain("!availableShippingPorfiles.includes(profile)")
+    for (const needle of [
+      "cart.items?.filter((item) => item.requires_shipping)",
+      "item.variant.product?.shipping_profile?.id",
+      "optionProfileMap.get(method.shipping_option_id)",
+      "!availableShippingPorfiles.includes(profile)", // สะกดตาม source ของ Medusa
+    ]) {
+      expectContract("cart/steps/validate-shipping.js", needle)
+    }
   })
 
   it("requires_shipping ของ line = มี shipping profile หรือ inventory ต้องจัดส่ง (#17936)", () => {
-    const prepare = source("cart/utils/prepare-line-item-data.js")
-    expect(prepare).toContain("hasShippingProfile || someInventoryRequiresShipping")
+    expectContract("cart/utils/prepare-line-item-data.js", "hasShippingProfile || someInventoryRequiresShipping")
   })
 })

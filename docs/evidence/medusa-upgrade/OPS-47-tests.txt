@@ -149,3 +149,11 @@ docker build (store ว่าง) pnpm install --frozen-lockfile: Lockfile passe
 ## unit backend ก่อน push
 Test Suites: 145 passed, 145 total
 Tests:       2863 passed, 2863 total
+
+## แก้ตาม review #688
+- `@types/react`/`@types/react-dom` ของ backend 19.3.0 → 19.0.5 (override ใน pnpm-workspace.yaml; lockfile ไม่เปลี่ยน — specifier ของ importer เป็น 19.0.5 อยู่แล้ว)
+  medusa-pins assertion ใหม่ "manifest = ที่ติดตั้ง": 19.3.0 → ล้ม (Expected "19.0.5" Received "19.3.0"), 19.0.5 → 12/12
+- express5-matchers: ตรวจ pathToRegexp(toExpressPath(m)) ของ framework 2.23.1 (path-to-regexp 9.0.0) ด้วย — 14/14
+  mutation "/store/x/:id?" → ล้มทั้ง static และของจริง; "/store/[x]" → ล้มที่ของจริง (static ไม่จับ)
+- shipping-profile contract: ล้มพร้อมข้อความชี้เช็กลิสต์ bump ข้อ 23 (mutation ยืนยัน)
+- unit backend: Tests: 2870 passed, 2870 total; typecheck ผ่าน; lint 0 errors (4 warnings เดิมที่มีบน develop 2.22.7 แล้ว)

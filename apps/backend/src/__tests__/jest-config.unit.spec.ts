@@ -90,13 +90,14 @@ describe("test:unit โหลด @tanstack ESM-only ได้ (spec 07 กฎข
     expect(scripts["test:unit"]).not.toMatch(/experimental-vm-modules/)
   })
 
-  it("transformIgnorePatterns ยกเว้น @tanstack (รวม path .pnpm) แต่ยังไม่แปลง node_modules อื่น", () => {
+  it("transformIgnorePatterns ยกเว้น @tanstack และ path-to-regexp (รวม path .pnpm) แต่ยังไม่แปลง node_modules อื่น", () => {
     const patterns = (require("../../jest.config.js") as { transformIgnorePatterns: string[] }).transformIgnorePatterns.map(
       (p) => new RegExp(p)
     )
     const ignored = (file: string) => patterns.some((p) => p.test(file))
     expect(ignored("/r/node_modules/.pnpm/@tanstack+react-table@9.3.1_x/node_modules/@tanstack/react-table/dist/index.js")).toBe(false)
     expect(ignored("/r/node_modules/@tanstack/table-core/dist/index.js")).toBe(false)
+    expect(ignored("/r/node_modules/.pnpm/path-to-regexp@9.0.0/node_modules/path-to-regexp/dist/index.js")).toBe(false)
     expect(ignored("/r/node_modules/.pnpm/react@19.3.1/node_modules/react/index.js")).toBe(true)
   })
 })
