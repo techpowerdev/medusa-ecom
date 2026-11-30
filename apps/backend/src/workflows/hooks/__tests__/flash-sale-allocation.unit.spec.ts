@@ -101,7 +101,8 @@ describe("flashEligibleItemsContext", () => {
     configs = [{ campaign_id: "camp_flash", per_customer_limit: 2, total_cap: null, units_sold: 0 }],
     usages = [{ campaign_id: "camp_flash", customer_id: "cus_1", units: 1 }],
     previous = [{ line_item_id: "old", variant_id: null, campaign_id: "camp_flash", quantity: 1, units: 1 }],
-  }: { configs?: unknown[]; usages?: unknown[]; previous?: unknown[] } = {}) {
+    active = [{ id: "promo_flash", campaign_id: "camp_flash" }, { id: "promo_auto", campaign_id: null }],
+  }: { configs?: unknown[]; usages?: unknown[]; previous?: unknown[]; active?: unknown[] } = {}) {
     const calls = { computeActions: [] as unknown[][], replace: [] as unknown[][] }
     const flashSale = {
       listFlashSaleConfigs: async (filters: { campaign_id?: string[] }) =>
@@ -109,12 +110,15 @@ describe("flashEligibleItemsContext", () => {
           ? configs.filter((c) => filters.campaign_id!.includes((c as { campaign_id: string }).campaign_id))
           : configs.slice(0, 1),
       listFlashSaleUsages: async () => usages,
+      // FS-36: allocation ที่ cart ถืออยู่ (ชุดเดียวกับที่ replace จะคืน)
+      listFlashSaleCartAllocations: async () => previous.slice(0, 1),
       replaceCartAllocations: async (...args: unknown[]) => {
         calls.replace.push(args)
         return previous
       },
     }
     const promotion = {
+      listActivePromotions: async () => active,
       computeActions: async (...args: unknown[]) => {
         calls.computeActions.push(args)
         return [
@@ -153,17 +157,30 @@ describe("flashEligibleItemsContext", () => {
     expect(calls.replace).toEqual([["cart_1", []]])
   })
 
-  it("no customer / no items / no FlashSaleConfig at all → no dry run, allocations cleared", async () => {
-    const cases: [FlashCartLike, unknown[] | undefined][] = [
-      [{ ...cart, customer_id: null, customer: null }, undefined],
-      [{ ...cart, items: [] }, undefined],
-      [cart, []],
+  it("no customer / no items / no active flash campaign → no dry run, allocations cleared", async () => {
+    const cases: [FlashCartLike, Parameters<typeof setup>[0]][] = [
+      [{ ...cart, customer_id: null, customer: null }, {}],
+      [{ ...cart, items: [] }, {}],
+      // FS-36 (กฎข้อ 41a): มี config แต่ campaign ไม่ active / campaign active ที่ไม่มี config
+      [cart, { active: [] }],
+      [cart, { active: [{ id: "promo_auto", campaign_id: null }] }],
+      [cart, { configs: [] }],
     ]
-    for (const [c, configs] of cases) {
-      const { container, calls } = setup(configs ? { configs } : {})
+    for (const [c, options] of cases) {
+      const { container, calls } = setup(options)
       expect((await flashEligibleItemsContext(container, { cart: c, codes: [], context: exclusivity })).items).toBeUndefined()
       expect(calls.computeActions).toHaveLength(0)
       expect(calls.replace).toEqual([["cart_1", []]])
+    }
+  })
+
+  it("FS-36 (กฎข้อ 41c): skip path with no allocation held → no replace (no DELETE/INSERT), previous empty", async () => {
+    for (const options of [{ active: [] }, {}]) {
+      const { container, calls } = setup({ ...options, previous: [] })
+      const context = "active" in options ? exclusivity : { exclusivity: { code_applied: "true" } }
+      expect(await flashEligibleItemsContext(container, { cart, codes: [], context })).toEqual({ items: undefined, previous: [] })
+      expect(calls.computeActions).toHaveLength(0)
+      expect(calls.replace).toHaveLength(0)
     }
   })
 
