@@ -377,6 +377,28 @@ medusaIntegrationTestRunner({
         expect(promotion.application_method).toEqual(expect.objectContaining({ allocation: "each", max_quantity: 1 }))
       })
 
+      // review #685: once + null บน 2.22.1 = ไม่ลดเลย (`remainingQuota = maxQuantity ?? 0`) — ไม่เดาค่าแทน ให้ error ชัดและไม่สร้าง GB-<token>
+      it("a once template row left null from 2.22.1 → createGroup fails asking for max_quantity and creates no GB- promotion", async () => {
+        const container = getContainer()
+        const once = campaignInput()
+        once.application_method = { ...once.application_method, allocation: "once" }
+        const { result: campaign } = await createGroupBuyCampaignWorkflow(container).run({ input: once })
+        await setGroupBuyCampaignStatusWorkflow(container).run({ input: { id: campaign.id, status: "active" } })
+        const { campaign: medusaCampaign, template } = await graphCampaign(campaign.id)
+        await container
+          .resolve(ContainerRegistrationKeys.PG_CONNECTION)
+          .raw("update promotion_application_method set max_quantity = null where promotion_id = ?", [template.id])
+
+        const { errors } = await createGroupWorkflow(container).run({
+          input: { campaign_id: campaign.id, kind: "pool" },
+          throwOnError: false,
+        })
+
+        expect(errors[0]?.error?.message).toContain(`${template.code}`)
+        expect(errors[0]?.error?.message).toContain("max_quantity")
+        expect((await promotionsInCampaign(medusaCampaign.id)).map((p) => p.code)).toEqual([template.code])
+      })
+
       it("GB-<token> on a cart with X and Y → −30% adjustment on line X only", async () => {
         const container = getContainer()
         // GB-2c: ค่าเริ่มต้นเปลี่ยนเป็น true — test นี้ตรวจกรณี false (control ของ AC-20c อยู่ด้านล่าง)

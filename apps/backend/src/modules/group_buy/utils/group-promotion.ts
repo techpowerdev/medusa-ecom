@@ -1,3 +1,4 @@
+import { MedusaError } from "@medusajs/framework/utils"
 import type { CreatePromotionDTO, CreatePromotionRuleDTO } from "@medusajs/framework/types"
 import { randomCode } from "./template-code"
 
@@ -37,13 +38,28 @@ const cloneRules = (rules: TemplateRule[]): CreatePromotionRuleDTO[] =>
     values: values.map((v) => v.value),
   }))
 
-// OPS-44 (spec 07 กฎข้อ 26a0): Medusa 2.22.7 (#17514) ปฏิเสธ max_quantity null ของ allocation each/once แต่ต้นแบบที่สร้างบน 2.22.1
-// อาจเป็น null — Medusa คิดส่วนลดของ null เป็น 1 ชิ้น (`@medusajs/utils` totals/promotion: `max_quantity ?? 1`) จึง clone เป็น 1
-// ให้ยอดเท่าเดิม; across ต้องเป็น null (Medusa ห้ามตั้ง) จึงคงค่าเดิม
-const cloneMaxQuantity = (
-  allocation: TemplatePromotion["application_method"]["allocation"],
-  maxQuantity: number | null
-): number | null => (maxQuantity === null && (allocation === "each" || allocation === "once") ? 1 : maxQuantity)
+// OPS-44 (spec 07 กฎข้อ 26a0, review #685): Medusa 2.22.7 (#17514) ปฏิเสธ max_quantity null ของ allocation each/once
+// แต่ต้นแบบที่สร้างบน 2.22.1 อาจเป็น null
+// - each: Medusa คิด null เป็น 1 ชิ้น (`@medusajs/utils` totals/promotion `max_quantity ?? 1`) → clone เป็น 1 ยอดเท่าเดิม
+// - once: Medusa คิด null เป็นโควตา 0 = ไม่ลดเลย (`@medusajs/promotion` compute-actions/line-items `remainingQuota = maxQuantity ?? 0`)
+//   ไม่มีค่าที่เท่าเดิม → error ให้แอดมินตั้ง max_quantity ของต้นแบบเอง (ไม่เปลี่ยนยอดส่วนลดเงียบๆ)
+// - across: ต้องเป็น null (Medusa ห้ามตั้ง) จึงคงค่าเดิม
+const cloneMaxQuantity = (template: TemplatePromotion): number | null => {
+  const { allocation, max_quantity } = template.application_method
+  if (max_quantity !== null) {
+    return max_quantity
+  }
+  if (allocation === "each") {
+    return 1
+  }
+  if (allocation === "once") {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `Group buy template ${template.code} uses allocation "once" without max_quantity — set max_quantity on the template promotion before creating groups`
+    )
+  }
+  return max_quantity
+}
 
 // ADR-011 ข้อ 2: clone ต้นแบบเป็น GB-<token> — ระบุ status "active" เสมอ (ค่าเริ่มต้นของ Medusa คือ draft)
 // ต้นแบบสร้างเป็น type standard เสมอ (GB-2a) จึงไม่มี buy_rules ให้คัดลอก
@@ -53,7 +69,7 @@ export function buildGroupPromotionInput(
   token: string,
   campaignId: string
 ): CreatePromotionDTO {
-  const { type, target_type, allocation, value, currency_code, max_quantity, target_rules } =
+  const { type, target_type, allocation, value, currency_code, target_rules } =
     template.application_method
   return {
     code: GROUP_CODE_PREFIX + token,
@@ -68,7 +84,7 @@ export function buildGroupPromotionInput(
       ...(allocation ? { allocation } : {}),
       value: Number(value),
       ...(currency_code ? { currency_code } : {}),
-      max_quantity: cloneMaxQuantity(allocation, max_quantity),
+      max_quantity: cloneMaxQuantity(template),
       target_rules: cloneRules(target_rules ?? []),
     },
     rules: cloneRules(template.rules ?? []),

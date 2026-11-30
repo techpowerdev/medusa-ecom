@@ -414,7 +414,15 @@ describe("OPS-46 runbook อัปเกรด/ย้อนกลับ Medusa (
     expect(sql).toContain("max_quantity IS NULL")
     expect(sql).toContain("p.deleted_at IS NULL")
     expect(sql).toContain("m.deleted_at IS NULL")
-    expect(text).toMatch(/SET max_quantity = 1/)
+    // review #685: แยกกรณีตาม allocation — SQL แสดง allocation; each = 1 เท่าเดิม (เฉพาะ each); once เดิมไม่ลดเลย → owner ตัดสิน
+    expect(sql).toMatch(/SELECT[^\n]*m\.allocation/)
+    const each = text.split("\n").find((line) => line.includes("SET max_quantity = 1")) ?? ""
+    expect(each).toContain("allocation = 'each'")
+    const once = text.split("\n").filter((line) => line.includes("`once`") && line.includes("null"))
+    expect(once.join("\n")).toContain("ไม่ลดเลย")
+    expect(text).toMatch(/`once`[^\n]*owner/)
+    expect(once.join("\n")).not.toContain("เท่าพฤติกรรมเดิม")
+    expect(text).not.toContain("Medusa คิด `null` เป็น 1 ชิ้น) แต่")
   })
 
   it('หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"', () => {

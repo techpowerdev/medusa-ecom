@@ -183,3 +183,15 @@ Tests:       14 passed, 14 total
 Test Suites: 144 passed, 144 total
 Tests:       2839 passed, 2839 total
 pnpm lint exit 0 (apps/backend lint: ✖ 4 problems (0 errors, 4 warnings)); pnpm typecheck exit 0; NODE_ENV=production backend build exit 0
+
+## แก้ตาม re-review #685 (once + max_quantity null)
+source: @medusajs/promotion@2.22.7 dist/utils/compute-actions/line-items.js:39 `remainingQuota = maxQuantity ?? 0`, :56-58 break เมื่อ ≤ 0 → once + null ไม่ลดเลย; each ใช้ `max_quantity ?? 1` (utils totals/promotion :25,:119)
+unit group-promotion.unit.spec.ts ก่อนแก้: 1 failed / 10 (once + null ต้อง throw) → 10/10
+integration group-buy-groups.spec.ts เคส once ก่อนแก้:
+      ✕ a once template row left null from 2.22.1 → createGroup fails asking for max_quantity and creates no GB- promotion (540 ms)
+หลังแก้ (ทั้งไฟล์):
+Tests:       20 passed, 20 total
+ops-runbook.unit.spec.ts (แยก each/once) ก่อนแก้ 1 failed / 51 → 51/51
+Test Suites: 144 passed, 144 total
+Tests:       2840 passed, 2840 total
+pnpm lint exit 0 (apps/backend lint: ✖ 4 problems (0 errors, 4 warnings)); pnpm typecheck exit 0

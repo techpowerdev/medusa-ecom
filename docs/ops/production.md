@@ -243,8 +243,7 @@ endpoint สมัคร event ตามรายการด้านล่า�
 ไม่มี down ที่รองรับ การย้อนกลับจึงต้องใช้ snapshot นี้ และข้อมูลหลังเวลา snapshot ต้องตามแก้ตาม `database.md` หัวข้อย่อย "Restore" ข้อ 8
 
 **ก่อน deploy 2.22.7 ขึ้นไปครั้งแรก (จาก ≤ 2.22.6)** Medusa 2.22.7 (#17514) ปฏิเสธ `max_quantity` ว่างของ promotion ที่ allocation `each`/`once`
-(2.22.1 รับ `null` ได้) — promotion เดิมแบบนั้นยังคิดส่วนลดได้ (Medusa คิด `null` เป็น 1 ชิ้น) แต่**แก้ใน admin/API ไม่ได้**จนกว่าจะตั้งค่า
-(ต้นแบบซื้อกลุ่ม `GBT-*` ที่ว่าง: `createGroupWorkflow` clone เป็น 1 ให้เอง — OPS-44) ตรวจบน DB production ก่อน deploy:
+(2.22.1 รับ `null` ได้) — promotion เดิมแบบนั้นยังใช้ได้ แต่**แก้ใน admin/API ไม่ได้**จนกว่าจะตั้งค่า ตรวจบน DB production ก่อน deploy:
 ```sql
 SELECT p.id, p.code, m.allocation
 FROM promotion p
@@ -252,8 +251,12 @@ JOIN promotion_application_method m ON m.promotion_id = p.id
 WHERE m.allocation IN ('each', 'once') AND m.max_quantity IS NULL
   AND p.deleted_at IS NULL AND m.deleted_at IS NULL;
 ```
-ว่าง → deploy ได้; มีแถว → หลังถ่าย snapshot ตั้งค่าเท่าพฤติกรรมเดิม `UPDATE promotion_application_method SET max_quantity = 1 WHERE promotion_id IN (<id ที่พบ>);`
-(ถ้าตั้งใจให้ลดมากกว่า 1 ชิ้น ให้ owner กำหนดตัวเลขก่อน — `GB-*` แก้ใน admin ไม่ได้เพราะ guard ของ GB-25 จึงใช้ SQL นี้) แล้วรัน SELECT ซ้ำให้ว่าง
+ว่าง → deploy ได้; มีแถว → แยกตามคอลัมน์ `allocation` (หลังถ่าย snapshot; `GB-*` แก้ใน admin ไม่ได้เพราะ guard ของ GB-25 จึงใช้ SQL) แล้วรัน SELECT ซ้ำให้ว่าง
+- `each` + `null`: Medusa คิดส่วนลดเป็น 1 ชิ้นต่อ line (`max_quantity ?? 1`) → ตั้งเท่าพฤติกรรมเดิม `UPDATE promotion_application_method SET max_quantity = 1 WHERE allocation = 'each' AND promotion_id IN (<id ที่พบ>);`
+  (ถ้าตั้งใจให้ลดมากกว่า 1 ชิ้น ให้ owner กำหนดตัวเลขแทน 1) — ต้นแบบซื้อกลุ่ม `GBT-*` ที่ยังว่าง `createGroupWorkflow` clone เป็น 1 ให้เอง (OPS-44)
+- `once` + `null`: Medusa คิดโควตาเป็น 0 = **ไม่ลดเลย** (`remainingQuota = maxQuantity ?? 0`) จึงไม่มีค่าที่เท่าเดิม → owner ตัดสินว่าจะตั้งจำนวนชิ้นเอง
+  (`UPDATE … SET max_quantity = <จำนวนที่ owner กำหนด> WHERE promotion_id = <id>`) หรือปิด promotion นั้น — ต้นแบบ `GBT-*` แบบนี้สร้างกลุ่มไม่ได้
+  (`createGroupWorkflow` ตอบ error ให้ตั้ง `max_quantity`) จนกว่าจะตั้งค่า
 
 **bump ที่ BullMQ ไม่เปลี่ยน major** (เช่น 2.22.1 → 2.22.7 ยังเป็น bullmq 5.13.0): deploy ตามหัวข้อ "ลำดับ release" ได้ตามปกติ
 ย้อนกลับ = revert merge commit ใน develop เป็น PR, deploy image เดิม และ restore snapshot ถ้า migration ใหม่ทำให้ image เดิมใช้ไม่ได้ — Redis ไม่ต้องทำอะไร
