@@ -103,6 +103,9 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ที่มาอยู่ใน history หัวข้อ "รอบ 44–51" และ `docs/evidence/r51/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30) ไม่มีโค้ดใน PR ปิดรอบ
 
+**รอบ 53 (OPS-47 #688, owner 2026-12-01)**: order edit ให้ flash แยกแคมเปญเท่า 2.22.7 (ต้อง ADR) — ตอนนี้ order ที่มี flash A แล้วเพิ่มสินค้าของ flash B
+ใน order edit (carry over promotions) ได้ flash B (ภาคผนวก ADR-009 ข้อ 3; context `exclusivity.code_applied` ค่าเดียวแยก flash เดิมกับ flash แคมเปญอื่นไม่ได้)
+
 **รอบ 52 (review #667)**: ตาราง `FlashSaleCartAllocation` ไม่มีการล้างแถวของ cart ที่ถูกทิ้ง (job ล้างตามอายุ) · dropdown ตะกร้ายิง route allocation ทุกครั้งที่เปิด (เฉพาะ cart ที่มี flash — ยอมรับ) ·
 (qa รอบ 52 O-1 — มีก่อนรอบ 52) ชื่อสินค้ายาวไม่มีช่องว่างใน `items-table` ของ checkout ที่ 375/390 ดันคอลัมน์ราคาออกนอกจอ ·
 (คำถาม owner) ป้าย `flash-card-sold-out` บนการ์ดสินค้ายังสีแดง (`text-destructive`) ขณะที่ `flash-sold-out` ของ PDP เป็นสี muted แล้ว (FS-37 กฎข้อ 42d) — ให้เหมือน PDP หรือไม่ ·

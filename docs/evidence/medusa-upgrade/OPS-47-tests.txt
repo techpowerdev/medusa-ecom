@@ -200,3 +200,25 @@ GREEN:
   unit backend: Tests: 2878 passed, 2878 total; typecheck ผ่าน; lint 0 errors (4 warnings เดิม)
   db:migrate บน DB ใหม่: "Running migration script …/exclusivity-rule-eq-false" + บันทึกใน script_migrations; SQL ใน runbook รันได้
   e2e prod build (fs-33/34/35 + flash-sale-* 11 ไฟล์): 38 passed
+
+## re-review #688 — order edit เทียบ baseline 2.22.7 (owner 2026-12-01 ข้อ a)
+วัดด้วย integration เดียวกันบน develop 8c8441fe (2.22.7) กับ 2.23.1: order จริงจาก cart → order edit + carry_over_promotions + เพิ่ม item → preview
+FA=flash เสื้อ S, FB=flash เสื้อ M (แคมเปญอื่น), FC=flash เสื้อ L + FlashSaleConfig per_customer_limit 2, N=automatic ไม่มี rule (sweatshirt)
+| เคส | 2.22.7 | ed691eef | (a) commit นี้ | (b) ไม่มี handler |
+| 1 SAVE10 + tS | S:[SAVE10] S:[SAVE10] | เท่า | เท่า | เท่า |
+| 2 FA + tS | S:[FA] S:[FA] | เท่า | เท่า | S:[] S:[] |
+| 3 N + tS | sw:[N] S:[] | S:[FA] | เท่า | เท่า |
+| 4 FA + tM | S:[FA] M:[] | M:[FB] | M:[FB] (owner ยอมรับ) | S:[] M:[] |
+| 5 FA + swM | S:[FA] sw:[N] | เท่า | เท่า | S:[] |
+| 6 FC qty2 (limit 2) + tL x2 | FC ทุกชิ้น (4 หน่วย) | เท่า | เท่า | — |
+RED บน ed691eef: Tests:       1 failed, 7 passed, 8 total — เคส 3 ได้ OPS47-FA
+GREEN:
+  promotion-exclusivity: Tests:       20 passed, 20 total
+  group-buy-join: Tests:       40 passed, 40 total
+  fs-31-flash-split-pricing: Tests:       11 passed, 11 total
+  fs-36-skip-flash-dry-run: Tests:       4 passed, 4 total
+  flash-sale-active: Tests:       13 passed, 13 total
+  flash-sale-admin-config: Tests:       10 passed, 10 total
+  admin-refund-guard: Tests:       4 passed, 4 total
+  ops-47-exclusivity-orders: Tests:       8 passed, 8 total
+  unit backend: Tests: 2878 passed, 2878 total; typecheck ผ่าน; lint 0 errors; core-64 guide unit ผ่าน

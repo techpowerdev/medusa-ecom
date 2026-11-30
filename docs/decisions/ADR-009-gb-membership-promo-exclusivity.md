@@ -109,9 +109,23 @@ CI #688 `group-buy-join.spec.ts` AC-14) และ `computeAdjustmentsForPreviewW
    ใช้ได้เฉพาะเมื่อ context บอกว่า "ไม่มี code"; ไม่มี context = ตัดทิ้งเหมือน 2.22.7 ทุก flow (operator ไม่ใช่ `ne`)
 2. hook `setPromotionContext` ของ `updateCartPromotionsWorkflow` ยังตั้ง `"true"`/`"false"` **เสมอ** (ข้อ 3 เดิม) — cart ที่ไม่มี code
    ได้ flash ตามเดิม (`refreshCartPromotionAdjustmentsWorkflow` ถูกเรียกจาก `updateCartPromotionsWorkflow` เท่านั้นพร้อม context ของ hook)
-3. เพิ่ม handler `computeAdjustmentsForPreviewWorkflow.hooks.setPromotionContext` ตั้งค่าตาม code ของ `order.promotions` (มี code ที่
-   `is_automatic=false` → `"true"` ไม่งั้น `"false"`) — order edit/exchange ที่ carry over promotion ได้ผลเท่า 2.22.7 (order ที่ได้ flash
-   และไม่มี code ยังได้ flash ต่อ — spec 03 กฎข้อ 6g; order ที่มี code ไม่ได้ flash)
+3. เพิ่ม handler `computeAdjustmentsForPreviewWorkflow.hooks.setPromotionContext` (order edit/exchange ที่ carry over promotion — ส่ง code ของ
+   `order.promotions` ตรง และค้นหา automatic เพิ่ม): ตั้ง `"false"` **เฉพาะเมื่อ `order.promotions` มี exclusive automatic อยู่แล้ว** ไม่งั้น `"true"`
+   (owner 2026-12-01 ข้อ a, หลัง re-review #688 ที่วัด baseline จริง) ผลวัดบน develop 8c8441fe (2.22.7) เทียบ 2.23.1:
+
+   | เคส (order edit + เพิ่ม item) | 2.22.7 | 2.23.1 + handler นี้ |
+   |---|---|---|
+   | 1 order ใช้ code + เพิ่มสินค้า flash | ไม่ได้ flash | เท่า |
+   | 2 order flash A (ไม่มี code) + เพิ่มสินค้า flash A | flash A ทั้งสองชิ้น | เท่า |
+   | 3 order มีแค่ automatic ที่ไม่ใช่ flash + เพิ่มสินค้า flash | ไม่ได้ flash | เท่า |
+   | 4 order flash A + เพิ่มสินค้าของ flash B (แคมเปญอื่น) | ไม่ได้ flash B | **ได้ flash B** — owner ยอมรับ |
+   | 5 order flash A + เพิ่มสินค้าของ automatic ที่ไม่ใช่ flash | ได้ทั้งคู่ | เท่า |
+   | 6 order flash ครบ `per_customer_limit` + เพิ่มสินค้าเดิม | ได้ flash ทุกชิ้น (ไม่บังคับ limit) | เท่า |
+
+   เคส 4 ต่างเพราะ context ค่าเดียวต่อการคำนวณแยก "flash ที่ order มีอยู่แล้ว" (ส่งเป็น code) กับ "flash แคมเปญอื่น" (ค้นหาอัตโนมัติ) ไม่ได้;
+   ทางเลือกที่เอา handler ออกทำให้เคส 2, 4, 5 เสีย flash ของชิ้นเดิม (ยอดลูกค้าสูงขึ้น) จึงไม่เลือก — ทำให้เท่าทุกเคสต้องมีกลไกใหม่ (ADR แยก, backlog ใน ROADMAP)
+   เคส 6: order edit ไม่ผ่าน allocation ของ FS-31 (hook อยู่ที่ cart) และ workflow ตั้ง `skip_usage_limit_checks` — เท่า 2.22.7 แต่แอดมินต้องตรวจยอด
+   (คำเตือนใน `docs/guides/admin-promotions.md`)
 4. draft order (`refresh-`/`compute-draft-order-adjustments`) ไม่ส่ง context → ไม่ได้ flash เหมือน 2.22.7 (FS-4 price preview ส่ง `"false"` เองตามเดิม)
 5. `isExclusiveAutomatic` รู้จักทั้ง `eq "false"` และ `ne "true"` (เดิม) ระหว่าง migrate; migration script
    `src/migration-scripts/exclusivity-rule-eq-false.ts` แปลง rule เดิมตอน `medusa db:migrate` (รันครั้งเดียวตามกลไก migration script ของ
@@ -119,10 +133,13 @@ CI #688 `group-buy-join.spec.ts` AC-14) และ `computeAdjustmentsForPreviewW
 
 **ผลที่ตามมา**
 + draft order/order edit/exchange ไม่ได้ราคา flash ซ้อนกับ code เหมือนเดิม และไม่พึ่งพฤติกรรม prefilter ของ `ne` อีก
-+ test: `ops-47-exclusivity-orders.spec.ts` (draft order ของ admin, order edit ที่มี/ไม่มี code, migration) และ `group-buy-join.spec.ts` AC-14
++ test: `ops-47-exclusivity-orders.spec.ts` (draft order ของ admin, order edit เคส 1–6 ตามตารางข้อ 3 — เคส 4/6 เป็น characterization, migration)
+  และ `group-buy-join.spec.ts` AC-14
+− order edit ที่ carry over promotion ของ order ที่มี flash แล้วเพิ่มสินค้าของ flash แคมเปญอื่นได้ราคา flash นั้น (ต่างจาก 2.22.7 — owner ยอมรับ 2026-12-01)
+  และไม่บังคับ per_customer_limit/total_cap (เท่า 2.22.7) — แอดมินตรวจยอดใน preview ก่อนยืนยัน
 − rule ที่สร้างผ่าน admin API เองต้องใช้ `eq "false"` (FS-5 ใส่ให้อัตโนมัติ) — rule `ne "true"` ที่เพิ่มหลัง migrate ยังนับเป็น exclusive ใน
   `isExclusiveAutomatic` (widget FS-5 ไม่เตือน) แต่จะซ้อนใน flow ที่ไม่มี context ได้ จนกว่ารัน migration script ซ้ำ
-− ย้อนกลับไป image ก่อน OPS-47 (2.22.x): rule `eq "false"` ยังทำงานบน 2.22.x (operator ปกติ) จึงไม่ต้องแปลงกลับ — ส่วน downgrade ข้าม
-  BullMQ ทำตาม runbook เดิม
+− ย้อนกลับไป image ก่อน OPS-47 (2.22.x): restore snapshot ได้ rule เดิมคืน; rule `eq "false"` ที่ค้างอยู่ทำงานกับ cart บน 2.22.x ได้ แต่ FS-5 ของโค้ดเก่า
+  ไม่รู้จัก (เตือน/เพิ่ม rule `ne` ซ้อน) — runbook `production.md` ระบุวิธีจัดการ; downgrade ข้าม BullMQ ทำตาม runbook เดิม
 − เช็กลิสต์ bump (spec 07) ต้องตรวจพฤติกรรม prefilter ของ Promotion module ทุกครั้ง
 

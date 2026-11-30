@@ -127,8 +127,10 @@ Link: `flash_sale_config ↔ promotion_campaign`
    (g) known limitation: flow ที่ค้นหา automatic promotion เองนอก `updateCartPromotionsWorkflow`
    (admin draft order `computeDraftOrderAdjustmentsWorkflow`/`refreshDraftOrderAdjustmentsWorkflow`, price preview ของ FS-4) จะไม่ได้ F
    ถ้าไม่ส่ง context `exclusivity.code_applied` (rule `eq "false"` ไม่ผ่าน) — FS-4 ต้องส่ง `"false"` เอง; order edit/exchange
-   (`computeAdjustmentsForPreviewWorkflow`) มี handler ของ hook `setPromotionContext` ตั้งค่าตาม code ของ `order.promotions`
-   (OPS-47) → order ที่ได้ F และไม่มี code ยังได้ F, order ที่มี code ไม่ได้ F (เท่า 2.22.7)
+   (`computeAdjustmentsForPreviewWorkflow`) มี handler ของ hook `setPromotionContext` (OPS-47, owner 2026-12-01 ข้อ a): `"false"` เฉพาะเมื่อ
+   `order.promotions` มี exclusive automatic อยู่แล้ว ไม่งั้น `"true"` → order ที่ได้ F ยังได้ F, order ที่มี code หรือมีแค่ automatic อื่นไม่ได้ F (เท่า 2.22.7)
+   ยกเว้น order ที่มี flash A แล้วเพิ่มสินค้าของ flash B ได้ flash B (owner ยอมรับ) และ order edit ไม่บังคับ per_customer_limit (เท่า 2.22.7)
+   — ตารางผลวัดในภาคผนวก ADR-009 ข้อ 3, คำเตือนแอดมินใน `docs/guides/admin-promotions.md`
 7. ทุก automatic promotion ของ flash campaign ต้องมี exclusivity rule; การบันทึก config ใน FS-5 ใส่ให้อัตโนมัติ
    (idempotent: step ของเราเรียก `addPromotionRules` ของ Promotion module ทีละ promotion ที่ยังไม่มี rule, compensation เรียก
    `removePromotionRules` กับ rule ที่เพิ่งเพิ่ม — Medusa 2.22.1 ไม่มี `addPromotionRulesWorkflow`; core-flows มี

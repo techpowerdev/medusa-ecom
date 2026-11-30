@@ -975,7 +975,8 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
         (`build-promotion-rule-query-filter-from-context.js:102–121`) ไม่ตัด rule `ne` ที่ attribute ไม่อยู่ใน context → flash (rule เดิม
         `exclusivity.code_applied ne "true"`) ซ้อนกับ code ใน draft order (`joinGroupWorkflow`, draft order ของ admin) และ order edit/exchange
         - rule เป็น `eq "false"` (`exclusiveAutomaticRule`), `isExclusiveAutomatic` รู้จักทั้งสองรูประหว่าง migrate
-        - handler `computeAdjustmentsForPreviewWorkflow.hooks.setPromotionContext` ตั้งค่าตาม code ของ `order.promotions` (order edit ได้ผลเท่า 2.22.7)
+        - handler `computeAdjustmentsForPreviewWorkflow.hooks.setPromotionContext`: `"false"` เฉพาะเมื่อ `order.promotions` มี exclusive automatic
+          (owner 2026-12-01 ข้อ a) — order edit เท่า baseline ที่วัดบน 2.22.7 ทุกเคส ยกเว้น flash A + สินค้าของ flash B (ได้ flash B — ภาคผนวก ADR-009 ข้อ 3)
         - migration script `src/migration-scripts/exclusivity-rule-eq-false.ts` แปลง rule เดิมตอน `db:migrate` (รันซ้ำได้) + runbook `production.md`
         - test: `group-buy-join.spec.ts` AC-14 (ไม่แก้ค่าที่คาด), `ops-47-exclusivity-orders.spec.ts` (ใหม่ — ล้มบน rule เดิม)
 28. (ทุกขั้น — ADR-039 ข้อ 6) **workaround ที่ต้องตรวจตอน bump** (ข้อเท็จจริงจาก source ของ tag `v2.23.1`; ขั้น A ตรวจกับ 2.22.7 ที่ติดตั้ง)

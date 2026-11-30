@@ -270,8 +270,10 @@ WHERE r.attribute = 'exclusivity.code_applied' AND r.deleted_at IS NULL AND v.de
 SELECT script_name, finished_at FROM script_migrations WHERE script_name LIKE '%exclusivity-rule-eq-false%';
 ```
 พบ `ne`/`true` → ยังไม่ได้รัน migrate ของ image ใหม่ (flash จะซ้อนกับ code ใน draft order/order edit) — รัน `medusa db:migrate` อีกครั้ง
-ย้อนกลับไป image ก่อน OPS-47: rule `eq "false"` ทำงานบน 2.22.x เหมือนกัน (cart ยังได้ flash เมื่อไม่มี code) จึงไม่ต้องแปลงกลับ
-และ restore snapshot ตามขั้นย้อนกลับด้านล่างก็ได้ rule เดิมคืนมาเอง
+ย้อนกลับไป image ก่อน OPS-47: restore snapshot ตามขั้น "ย้อนกลับ" ด้านล่างได้ rule เดิม `ne "true"` คืนมาจาก snapshot (ไม่ต้องแปลงเอง)
+ถ้ายังมี rule `eq "false"` ค้างอยู่กับโค้ดเก่า (เช่น promotion ที่สร้างหลัง snapshot): cart ยังได้/ไม่ได้ flash ถูกต้อง (2.22.x ประเมิน `eq` กับ
+context `"true"`/`"false"` ได้ปกติ) แต่ widget ของ FS-5 ในโค้ดเก่ารู้จักแค่ `ne "true"` จะเตือนว่าขาด rule และการบันทึก config จะเพิ่ม rule
+`ne "true"` ซ้อนอีกตัว — ลบ rule `eq "false"` ของ promotion นั้นด้วย SQL/admin API ก่อนบันทึก config บนโค้ดเก่า
 
 **bump ที่ BullMQ ไม่เปลี่ยน major** (เช่น 2.22.1 → 2.22.7 ยังเป็น bullmq 5.13.0): deploy ตามหัวข้อ "ลำดับ release" ได้ตามปกติ
 ย้อนกลับ = revert merge commit ใน develop เป็น PR, deploy image เดิม และ restore snapshot ถ้า migration ใหม่ทำให้ image เดิมใช้ไม่ได้ — Redis ไม่ต้องทำอะไร
