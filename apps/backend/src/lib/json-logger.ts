@@ -59,9 +59,9 @@ export function buildJsonLogger(env: Env, stream?: Writable, argv: string[] = pr
  * OPS-44: ตั้งแต่ @medusajs/cli 2.22.7 `ora` เป็น ESM-only — โหลดแบบเดียวกับ `loadOra` ของ `@medusajs/cli/dist/reporter`
  * (`require("ora").default`; jest โหลด ESM จาก node_modules ไม่ได้ → `undefined` ซึ่ง Reporter ข้าม spinner ให้เอง)
  */
-function loadOra() {
+export function loadOra(load: (id: string) => unknown = createRequire(require.resolve("@medusajs/cli/package.json"))) {
   try {
-    return createRequire(require.resolve("@medusajs/cli/package.json"))("ora").default
+    return (load("ora") as { default?: unknown }).default
   } catch {
     return undefined
   }

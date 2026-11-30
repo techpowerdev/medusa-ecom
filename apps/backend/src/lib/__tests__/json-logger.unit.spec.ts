@@ -1,6 +1,6 @@
 import { execFileSync } from "child_process"
 import { Writable } from "stream"
-import { buildJsonLogger } from "../json-logger"
+import { buildJsonLogger, loadOra } from "../json-logger"
 
 // OPS-3 (spec 07 AC-18, ADR-012 ภาคผนวก): log JSON ของ backend มี field `worker_mode` จาก env MEDUSA_WORKER_MODE
 // เพื่อให้กฎ alert `Error running event bus worker` กรองเฉพาะ process worker ได้
@@ -106,6 +106,17 @@ describe("buildJsonLogger (OPS-3, AC-18)", () => {
     ].join(";")
     const out = execFileSync(process.execPath, ["-e", script], { cwd: __dirname }).toString()
     expect(out).toBe("function")
+  })
+
+  // review #685 nit 1: ตรวจโค้ดของเรา (ไม่ใช่ package) — ต้องหยิบ `.default` ของ module ESM ที่ require ได้ และคืน undefined เมื่อโหลดไม่ได้
+  it("loadOra คืน `.default` ของ ora ที่โหลดได้ และ undefined เมื่อ require ล้ม (jest)", () => {
+    const spinner = () => undefined
+    expect(loadOra(() => ({ default: spinner }))).toBe(spinner)
+    expect(
+      loadOra(() => {
+        throw new Error("Must use import to load ES Module")
+      })
+    ).toBeUndefined()
   })
 })
 
