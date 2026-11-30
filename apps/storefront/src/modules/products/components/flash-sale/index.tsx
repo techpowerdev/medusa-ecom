@@ -9,9 +9,9 @@ import {
   type FlashOffer,
   type FlashVariantPrice,
   FLASH_CARD_SOLD_OUT_TEXT,
-  FLASH_SOLD_OUT_TEXT,
   cardFlashPrices,
   countdownLabel,
+  flashNoRightsText,
   flashOfferForVariant,
 } from "@lib/util/flash-sale"
 import { convertToLocale } from "@lib/util/money"
@@ -233,11 +233,14 @@ export default function FlashSale({
   now,
   regularPrice = false,
   soldOut = false,
+  inStock = true,
 }: FlashOfferState & {
   /** review #676: `remaining_units = 0` แม้ `sold_out=false` ก็นับเป็นสิทธิ์ราคาพิเศษหมด (เหตุ sold_out ของ `pdpFlashRights`) */
   soldOut?: boolean
   /** FS-33 (spec 03 กฎข้อ 38b — Q-R52-2 = ก): S = 0 (สิทธิ์ของลูกค้าหมด) → ไม่แสดงราคา flash/ราคาขีดฆ่า (ราคาที่จ่ายจริงคือราคาปกติ) */
   regularPrice?: boolean
+  /** FS-37 (กฎข้อ 42a): สถานะสต็อกของ variant ที่เลือก — หมด → `flash-sold-out` ไม่บอกว่าซื้อราคาปกติได้ */
+  inStock?: boolean
 }) {
   if (!offer) {
     return null
@@ -264,11 +267,12 @@ export default function FlashSale({
         </p>
       )}
       {sale.sold_out || soldOut ? (
+        // FS-37 (กฎข้อ 42d): ป้ายสถานะ (ยังซื้อได้ราคาปกติ) สี muted ไม่ใช่สี error
         <p
-          className="text-sm leading-6 font-semibold text-destructive"
+          className="text-sm leading-6 font-semibold text-muted-foreground"
           data-testid="flash-sold-out"
         >
-          {FLASH_SOLD_OUT_TEXT}
+          {flashNoRightsText("sold_out", inStock)}
         </p>
       ) : regularPrice ? null : (
         <>

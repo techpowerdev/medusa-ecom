@@ -100,10 +100,21 @@ export function cardFlashPrices(
 }
 
 // FS-33 (spec 03 กฎข้อ 38b, d, f): ข้อความเมื่อ PDP/การ์ดไม่มีสิทธิ์ราคาแฟลชเซลเหลือ — ยังซื้อได้ในราคาปกติ
-export const FLASH_SOLD_OUT_TEXT = "สิทธิ์ราคาพิเศษหมดแล้ว สั่งซื้อได้ในราคาปกติ"
-export const FLASH_LIMIT_USED_TEXT = "คุณใช้สิทธิ์ราคาแฟลชเซลครบแล้ว สั่งซื้อได้ในราคาปกติ"
-export const FLASH_LIMIT_IN_CART_TEXT = "สิทธิ์ราคาแฟลชเซลของคุณอยู่ในตะกร้าแล้ว ชิ้นที่เพิ่มคิดราคาปกติ"
+// FS-37 (กฎข้อ 42a): ส่วนท้าย "…ราคาปกติ" แสดงเฉพาะเมื่อ variant ยังซื้อได้ (`flashNoRightsText`) — ส่วนแรกเป็น constant เดียวกัน
 export const FLASH_CARD_SOLD_OUT_TEXT = "สิทธิ์ราคาพิเศษหมดแล้ว"
+const FLASH_LIMIT_USED = "คุณใช้สิทธิ์ราคาแฟลชเซลครบแล้ว"
+const FLASH_LIMIT_IN_CART = "สิทธิ์ราคาแฟลชเซลของคุณอยู่ในตะกร้าแล้ว"
+const REGULAR_PRICE_SUFFIX = "สั่งซื้อได้ในราคาปกติ"
+export const FLASH_SOLD_OUT_TEXT = `${FLASH_CARD_SOLD_OUT_TEXT} ${REGULAR_PRICE_SUFFIX}`
+export const FLASH_LIMIT_USED_TEXT = `${FLASH_LIMIT_USED} ${REGULAR_PRICE_SUFFIX}`
+export const FLASH_LIMIT_IN_CART_TEXT = `${FLASH_LIMIT_IN_CART} ชิ้นที่เพิ่มคิดราคาปกติ`
+
+/** FS-37 (กฎข้อ 42a): ข้อความของเหตุ S = 0 — `inStock` = สถานะสต็อกเดียวกับปุ่มเพิ่มลงตะกร้า (`isVariantInStock`); สต็อกหมด → ไม่บอกว่าซื้อราคาปกติได้ */
+export function flashNoRightsText(reason: "sold_out" | "used" | "in_cart", inStock: boolean): string {
+  if (reason === "sold_out") return inStock ? FLASH_SOLD_OUT_TEXT : FLASH_CARD_SOLD_OUT_TEXT
+  if (reason === "used") return inStock ? FLASH_LIMIT_USED_TEXT : FLASH_LIMIT_USED
+  return inStock ? FLASH_LIMIT_IN_CART_TEXT : FLASH_LIMIT_IN_CART
+}
 
 /** สิทธิ์ต่อคนของ PDP (รูปเดียวกับ `PdpCustomerLimit` ของ flash-allowance — ไม่ import กลับเพื่อไม่ให้วนกัน) */
 type CustomerLimitLike = { remaining: number | null; max: number | null; in_cart: number; before_cart: number | null }

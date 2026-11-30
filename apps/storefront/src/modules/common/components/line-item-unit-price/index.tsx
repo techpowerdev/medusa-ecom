@@ -51,7 +51,8 @@ const LineItemUnitPrice = ({
           data-value={split.flash.unit}
           data-quantity={split.flash.quantity}
         >
-          <span className="text-xs leading-5">{FLASH_PRICE_LABEL}</span>
+          {/* FS-37 (กฎข้อ 42c): ป้ายไม่ตัดกลางคำ ("ราคาแฟลช / เซล") ในคอลัมน์ราคาที่แคบ */}
+          <span className="text-xs leading-5 whitespace-nowrap">{FLASH_PRICE_LABEL}</span>
           {reference - split.flash.unit > 0.005 && (
             <span className="line-through" data-testid="product-unit-original-price" data-value={reference}>
               {money(reference)}
@@ -68,7 +69,7 @@ const LineItemUnitPrice = ({
           data-value={split.regular.unit}
           data-quantity={split.regular.quantity}
         >
-          <span className="text-xs leading-5">{REGULAR_PRICE_LABEL}</span>
+          <span className="text-xs leading-5 whitespace-nowrap">{REGULAR_PRICE_LABEL}</span>
           <span className="text-sm leading-6 font-normal whitespace-nowrap">
             {money(split.regular.unit)}
             {` × ${split.regular.quantity}`}
