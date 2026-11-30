@@ -1,7 +1,7 @@
 import { stripeE2eMode } from "./stripe-env"
 
 // SEC-1: ที่เดียวที่อ่าน Stripe secret key (test mode) ของ e2e และเรียก Stripe API — ใช้ Node global fetch
-// ไม่ใช้ request/page/context ของ Playwright เพราะ trace (`trace: "on"`, CI อัปโหลดเป็น artifact ของ repo public)
+// ไม่ใช้ request/page/context ของ Playwright เพราะ trace (`retain-on-failure` — test ที่ล้ม/flaky, CI อัปโหลดเป็น artifact ของ repo public)
 // และ call log ตอน error บันทึก header ทั้งหมด รวม `authorization: Bearer sk_test_…`
 const secretKey = () => process.env.STRIPE_API_KEY ?? ""
 
