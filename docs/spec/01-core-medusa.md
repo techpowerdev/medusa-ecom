@@ -3345,7 +3345,7 @@ none
      (d) ทำซ้ำไม่ได้และหลักฐานหมดอายุ → ไม่แก้ตามการเดา รายงานพร้อมผลที่รัน (แบบ spec 08 กฎ 32d)
 
 ### Acceptance criteria (รอบ 51 CI)
-- AC-206 (CORE-101, กฎข้อ 163) (a) PR และ `docs/evidence/core/CORE-101-tests.txt` มี run id ที่อ่าน, ขั้นที่ล้ม, request ที่ล้าง cookie พร้อม header และข้อสรุป H — ไม่มีข้อนี้ = ไม่ผ่าน;
+- ☑ AC-206 (CORE-101, กฎข้อ 163 — (d) ตรวจแล้วใน train #666 ที่รวม OPS-43: run 46335871067 summary `storefront-e2e` "ไม่มี test flaky" ล้มจริง 0) (a) PR และ `docs/evidence/core/CORE-101-tests.txt` มี run id ที่อ่าน, ขั้นที่ล้ม, request ที่ล้าง cookie พร้อม header และข้อสรุป H — ไม่มีข้อนี้ = ไม่ผ่าน;
   (b) diff ของ spec: จำนวน `expect(` ใน `expectSignInAgain` และขั้น reload ไม่ลด, ไม่มี `waitForTimeout`, ไม่เปลี่ยน timeout ใดๆ;
   (c) ในเครื่อง (prod build) `pnpm --filter storefront exec playwright test e2e/core-14g-action-stale-jwt.spec.ts --repeat-each=20` ผ่าน 20/20 — ถ้าทำให้ล้มได้ก่อนแก้ (เช่น `--repeat-each` ขณะเครื่องโหลดสูง) แนบผล red;
   (d) CI ของ PR เขียว; ส่วน "ไม่อยู่ในรายการ flaky ของ summary `storefront-e2e`" ให้ตรวจใน **PR ที่ merge หลังสุด**ระหว่าง CORE-101 กับ OPS-43
@@ -3362,7 +3362,7 @@ none
 ### Tasks (รอบ 51 CI)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| CORE-101 | (CI) หาสาเหตุ/แก้ flaky `core-14g` AC-120 — cookie cart หายหลัง action (กฎข้อ 163) | `apps/storefront/e2e/core-14g-action-stale-jwt.spec.ts`, `docs/evidence/core/CORE-101-tests.txt` | ~20 LOC test | AC-206 | PR เอกสาร OPS-CI (ADR-037) | — (test เท่านั้น) | — |
+| CORE-101 | ☑ #666 (train) — (CI) หาสาเหตุ/แก้ flaky `core-14g` AC-120 — cookie cart หายหลัง action (กฎข้อ 163) | `apps/storefront/e2e/core-14g-action-stale-jwt.spec.ts`, `docs/evidence/core/CORE-101-tests.txt` | ~20 LOC test | AC-206 | PR เอกสาร OPS-CI (ADR-037) | — (test เท่านั้น) | — |
 
 ลำดับ: CORE-101 ∥ OPS-42 ∥ OPS-43 (spec 07) — อ่าน artifact ของ #651/#660 ก่อนหมดอายุ
 

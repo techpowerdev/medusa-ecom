@@ -1,6 +1,6 @@
 # ADR-038 Flash sale: สิทธิ์ไม่พอ → ส่วนที่เกินคิดราคาปกติ (แบ่งราคาในแถวเดียว) ด้วย "มุมมองหน่วยที่มีสิทธิ์" ใน `setPromotionContext`
 
-Status: proposed (รอ owner accept — รอบ 52, hotfix v0.4.1)
+Status: accepted (owner 2026-11-30 — ยอมรับทาง A/R1/S1 และการแสดงสองบรรทัดย่อย "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" ในแถวเดียว; Q-R52-1 = ก, Q-R52-2 = ก, Q-R52-3 = ก, Q-R52-4 = ก — v0.4.0 release แล้ว 2026-11-30)
 วันที่: 2026-11-30 · spec: `docs/spec/03-flash-sale.md` หัวข้อ "Follow-up รอบ 52" (กฎข้อ 34–40, AC-36–AC-42, FS-29–FS-35)
 ตรวจบน develop `eebc0497` · Medusa `2.22.1` (source ใน `node_modules`)
 เกี่ยวข้อง: ADR-003 (flash sale บน Promotion module — **ขยายความ** ข้อ "โค้ดของเราไม่คำนวณจำนวนส่วนลดเอง" ดูหัวข้อ Decision ข้อ 2), ADR-009 (code ชนะ flash — คงเดิม)

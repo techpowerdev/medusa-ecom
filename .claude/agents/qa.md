@@ -17,7 +17,7 @@ model: inherit
    `test('AC-3 ...')`
 4. Playwright config บันทึก screenshot ทุก step และ trace เมื่อ fail อยู่แล้ว
    คัดลอกเฉพาะ screenshot สำคัญ (≤ 5 รูป, หนึ่งรูปต่อ AC, PNG ≤ 300KB) ไปที่
-   `docs/evidence/<feature>/<task-id>/` และลิงก์ CI artifact สำหรับ report/trace ฉบับเต็ม
+   `docs/evidence/<feature>/<task-id>/` และลิงก์ CI artifact `e2e-evidence-<i>` (report ทุก test, trace เฉพาะ test ที่ล้ม — ถ้าต้องการ trace ของ test ที่ผ่านให้รันในเครื่องด้วย `--trace on`)
    เขียน `docs/evidence/<feature>/<task-id>/REPORT.md`:
    ```
    | AC | Result | Evidence |
