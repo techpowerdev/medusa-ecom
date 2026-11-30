@@ -1,0 +1,105 @@
+# FS-36 — evidence ของ test (spec 03 รอบ 52 กฎข้อ 41, AC-43; review #671 nit 2)
+# base: origin/develop fdb12383 · Medusa 2.22.1 · Node v24.12.0 · รันในเครื่องทีละไฟล์ (DB medusa_int_fs36)
+
+## Red — logic ของ develop (มีแค่ seam flashDryRun เพื่อนับ dry run)
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-36-skip-flash-dry-run.spec.ts
+    ✕ (a) only an ended flash campaign has a config → refresh does no dry run and writes no allocation (1077 ms)
+    ✕ (b) an active flash campaign but no campaign line in the cart → no allocation written (1055 ms)
+    ✓ (c) an active flash campaign with a campaign line → dry run and allocation as in FS-31 (944 ms)
+    ✕ (d) the campaign ends while the cart holds an allocation → the next refresh clears it once; complete books nothing (912 ms)
+Tests:       3 failed, 1 passed, 4 total
+  (c) ผ่านบน develop โดยตั้งใจ — เป็น regression ของพฤติกรรม FS-31
+●  › (a) only an ended flash campaign has a config → refresh does no dry run and writes no allocation
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1
+
+      171 |       await addLine(cart, variantB)
+●  › (b) an active flash campaign but no campaign line in the cart → no allocation written
+
+    expect(jest.fn()).not.toHaveBeenCalled()
+
+    Expected number of calls: 0
+    Received number of calls: 1
+
+    1: "cart_01M8N9B5TVB5FXJ1RC9HNNR6CY", [], {"__type": "MedusaContext", "cancelingFromParentStep": undefined, "eventGroupId": "01M8N9B62FZ4XH0TXHK2BF6KJ8", "idempotencyKey": "update-cart-promotions:update-cart-promotions-as-step-refresh-cart-items-as-step-auto-01M8N9B62FK11MFSY54E3P19BA:release-lock-step:invoke", "isCancelling": false, "parentStepIdempotencyKey": "refresh-cart-items:refresh-cart-items-as-step-auto-01M8N9B62FK11MFSY54E3P19BA:update-cart-promotions-as-step:invoke", "preventReleaseEvents": true, "runId": "01M8N9B62GDSZ1RTGX52B5K6K6", "transactionId": "update-cart-promotions-as-step-refresh-cart-items-as-step-auto-01M8N9B62FK11MFSY54E3P19BA"}
+●  › (d) the campaign ends while the cart holds an allocation → the next refresh clears it once; complete books nothing
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 0
+    Received: 1
+
+      214 |       const spies = watch()
+
+## Green
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-36-skip-flash-dry-run.spec.ts
+    ✓ (a) only an ended flash campaign has a config → refresh does no dry run and writes no allocation (1225 ms)
+    ✓ (b) an active flash campaign but no campaign line in the cart → no allocation written (1257 ms)
+    ✓ (c) an active flash campaign with a campaign line → dry run and allocation as in FS-31 (979 ms)
+    ✓ (d) the campaign ends while the cart holds an allocation → the next refresh clears it once; complete books nothing (1566 ms)
+Tests:       4 passed, 4 total
+
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-31-flash-split-pricing.spec.ts
+    ✓ (a) limit 2 already used → a new cart has no flash adjustment, full price, completes without booking (2265 ms)
+    ✓ (b) limit 2 used 1 → qty 3 gets the discount of 1 unit; complete books 1 unit (3526 ms)
+    ✓ (c) total_cap=3, units_sold=2 → qty 2 discounted for 1 unit; cap full → a new cart is full price and completes (3052 ms)
+    ✓ (d) max_quantity=1, limit 2, qty 3 → 1 unit discounted, completes, usage 1 (1450 ms)
+    ✓ (e) A qty 1 added first + B qty 2 in one campaign, limit 2 → A 1, B 1; B discounted like a 1-unit reference (1591 ms)
+    ✓ (f) a code wins over flash: no flash adjustment and no allocation; removing the code brings them back (950 ms)
+    ✓ (d2) a non-flash line discounted by another automatic promotion keeps the same adjustment (1855 ms)
+    ✓ (g) race on the limit → FLASH_LIMIT_EXCEEDED; recomputing gives 1 discounted unit and completes (3021 ms)
+    ✓ (g) race on the cap → FLASH_SOLD_OUT; recomputing gives the regular price and completes (1987 ms)
+    ✓ (h) quantity update and line removal follow the allocation; a failure after the hook restores the previous set (1262 ms)
+    ✓ (i) cancelling the order of (b) returns only the flash-priced unit (1465 ms)
+Tests:       11 passed, 11 total
+
+$ TEST_TYPE=integration:http jest integration-tests/http/fs-30-reserve-allocation.spec.ts
+    ✓ (AC-37) qty 3, limit 2, allocation units 1 → order; reservation 1, usage 1, units_sold +1 (1180 ms)
+    ✓ no allocation → counts the full quantity 3 (FLASH_LIMIT_EXCEEDED) (1065 ms)
+    ✓ allocation.quantity ≠ line quantity → counts the full quantity (FLASH_LIMIT_EXCEEDED) (938 ms)
+    ✓ an allocation of a line without the flash adjustment is not counted (1041 ms)
+Tests:       4 passed, 4 total
+
+$ TEST_TYPE=integration:http jest integration-tests/http/flash-sale-limits.spec.ts
+    ✓ cart line gets the flash adjustment from the campaign promotion (1052 ms)
+    ✓ AC-3 total_cap=10 and 10 units sold → the 11th checkout is at the regular price and completes (4682 ms)
+    ✓ AC-9 a failure after the hook reserved → usage, units_sold and the reservation are rolled back (2749 ms)
+    ✓ AC-10 completing an already completed cart returns the same order without booking again (1221 ms)
+    ✓ AC-11 (b) units_sold=10 with total_cap lowered to 5 after the cart was priced → a 1-unit checkout fails FLASH_SOLD_OUT (1185 ms)
+    ✓ a cart without flash sale config (plain campaign) completes without booking (965 ms)
+      ✓ (c) a new customer completing 2 units succeeds; usage and units_sold are booked immediately (1415 ms)
+      ✓ (a) a customer who already bought 2 units buys 1 more at the regular price (no flash adjustment, no booking) (1644 ms)
+      ✓ (b) qty 3 with max_quantity=1 books only the 1 discounted unit (1031 ms)
+      ✓ (a) 50 concurrent checkouts of different customers under total_cap=20 → exactly 20 succeed (18512 ms)
+      ✓ (b) one customer, 2 carts × 2 units, per_customer_limit=2, completed concurrently → 1 succeeds (2320 ms)
+Tests:       11 passed, 11 total
+
+$ TEST_TYPE=integration:http jest integration-tests/http/complete-after-payment-log.spec.ts
+    ✓ flash เกินสิทธิ์หลัง capture → warn 1 บรรทัด (cart_id, payment_session_id, code) ก่อน log ของ Medusa และคืนเงิน 1 รายการ (3281 ms)
+    ✓ step หลัง hook validate ล้มหลัง capture → warn 1 บรรทัด และคืนเงิน 1 รายการ (1934 ms)
+    ✓ PAY-9 hotfix: ระหว่าง compensation execution ของ complete-cart ยังไม่จบแม้ refund ถูกบันทึกแล้ว; จบแล้วไม่มี session ที่อ้าง PI เดิม (2317 ms)
+    ✓ AC-48b logger ของ prod ไม่มีชื่อ/อีเมล/เบอร์/ที่อยู่ของลูกค้า แต่ยังมี CART_COMPLETION_FAILED_AFTER_PAYMENT พร้อม cart_id (3366 ms)
+    ✓ complete ล้มก่อนมีการชำระ (ยังไม่ capture) → ไม่มี warn นี้ (3627 ms)
+Tests:       5 passed, 5 total
+
+## AC-43 (e) — median เวลา POST /store/carts/:id/line-items (20 ครั้ง หลัง warm-up 3 ครั้ง, in-process ของ medusaIntegrationTestRunner, เครื่อง dev ที่มี agent อื่นรันร่วม)
+# spec วัดชั่วคราว (ไม่ commit): ตั้งค่าแบบ AC-43 (a)/(b) แล้วจับเวลา api.post ด้วย process.hrtime; before = flash-sale-allocation.ts ของ origin/develop, after = branch; สลับ before/after 3 รอบ
+a-ended-campaign: before median ms [290.3, 268, 274.8] (median 274.8) · after [332.1, 245.7, 252.3] (median 252.3)
+b-active-no-member: before median ms [302.7, 318.1, 244.7] (median 302.7) · after [268.2, 317, 268.3] (median 268.3)
+สรุป: (a) ~275 → ~252 ms (−8%) · (b) ~303 → ~268 ms — ความต่างอยู่ในระดับเดียวกับสัญญาณรบกวนของเครื่อง (min/max 170–1070 ms);
+ผลที่วัดได้แน่นอนคือจำนวนงานต่อ refresh จาก spy ของ AC-43: (a) dry run computeActions 1 → 0, replaceCartAllocations (DELETE … RETURNING) 1 → 0
+แลกกับ query เบา (develop: listFlashSaleConfigs take 1 → branch: listActivePromotions select id/campaign_id + listFlashSaleConfigs take 1 + SELECT allocation take 1); (b) dry run คงเดิม 1 ครั้ง (กฎข้อ 41b), DELETE 1 → 0
+
+## unit / build / typecheck / lint
+unit (red บน logic ของ develop) src/workflows/hooks/__tests__/flash-sale-allocation.unit.spec.ts:
+    ✕ no customer / no items / no active flash campaign → no dry run, allocations cleared (1 ms)
+    ✕ FS-36 (กฎข้อ 41c): skip path with no allocation held → no replace (no DELETE/INSERT), previous empty (2 ms)
+Tests:       2 failed, 9 passed, 11 total
+$ pnpm --filter backend test:unit
+Test Suites: 143 passed, 143 total
+Tests:       2803 passed, 2803 total
+$ pnpm --filter backend build → Backend/Frontend build completed successfully
+$ pnpm --filter backend typecheck → ผ่าน · $ pnpm --filter backend lint → 0 errors (4 warnings เดิมของ group-buy ไม่เกี่ยวกับ FS-36)

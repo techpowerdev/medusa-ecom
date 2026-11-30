@@ -1,5 +1,6 @@
 import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/utils"
 import type { BigNumberInput, MedusaContainer } from "@medusajs/framework/types"
+import type { PromotionServiceWithActive } from "../flash-sale/get-active-flash-sales"
 import { allocateFlashUnits, campaignRemaining } from "../../lib/flash-sale-allocation"
 import { FLASH_SALE_MODULE } from "../../modules/flash_sale"
 import type FlashSaleModuleService from "../../modules/flash_sale/service"
@@ -67,11 +68,31 @@ export function eligibleItemsView<T extends ContextItem>(items: T[], allocations
   return changed ? view : undefined
 }
 
+/** FS-36: dry run ของ handler (กฎข้อ 35b) — เป็น object เพื่อให้ integration test นับจำนวนครั้งได้ (AC-43) */
+export const flashDryRun = {
+  computeActions: (promotionModule: PromotionServiceWithActive, codes: string[], context: unknown) =>
+    promotionModule.computeActions(codes, context as never),
+}
+
+/**
+ * FS-36 (กฎข้อ 41a): มี automatic promotion ที่ active ณ ตอนนี้ (status + ช่วงเวลา campaign — `listActivePromotions` ตัวเดียวกับที่
+ * `computeActions` ใช้) ซึ่ง campaign มี `FlashSaleConfig` — ไม่ใช่ "ระบบเคยมี config"
+ */
+async function hasActiveFlashCampaign(promotionModule: PromotionServiceWithActive, flashSale: FlashSaleModuleService) {
+  const promotions = await promotionModule.listActivePromotions({ is_automatic: true }, { select: ["id", "campaign_id"] })
+  const campaignIds = [...new Set(promotions.map((p) => p.campaign_id).filter((c): c is string => !!c))]
+  if (!campaignIds.length) {
+    return false
+  }
+  const [config] = await flashSale.listFlashSaleConfigs({ campaign_id: campaignIds }, { take: 1, select: ["id"] })
+  return !!config
+}
+
 type PromotionLike = { code?: string | null; campaign_id?: string | null; application_method?: { max_quantity?: number | null } | null }
 
 /**
  * กฎข้อ 35a–d: คืน `items` (มุมมอง) หรือ undefined และชุด allocation เดิมของ cart (input ของ compensation)
- * ทุกทางบันทึก allocation ของ cart ใหม่ด้วย `replaceCartAllocations` (ทางข้าม → ชุดว่าง)
+ * ทางสมาชิกบันทึก allocation ใหม่ด้วย `replaceCartAllocations`; ทางข้ามล้างเฉพาะเมื่อมีแถวค้าง (FS-36 กฎข้อ 41c)
  *
  * ข้อจำกัดที่ยอมรับ (Q-R52-3 = ก, กฎข้อ 35e):
  * - automatic promotion ที่ไม่ใช่ flash ซึ่ง target line เดียวกับ flash ถูกคำนวณบนมุมมองเดียวกัน (ลดตามจำนวนชิ้นที่มีสิทธิ์ flash)
@@ -87,20 +108,23 @@ export async function flashEligibleItemsContext(
   const flashSale: FlashSaleModuleService = container.resolve(FLASH_SALE_MODULE)
   const items = (cart.items ?? []).filter((i): i is ContextItem => !!i)
   const customerId = cart.customer?.id ?? cart.customer_id
-  const clear = async () => ({ items: undefined, previous: await flashSale.replaceCartAllocations(cart.id, []) })
+  // FS-36 (กฎข้อ 41c): ล้างเฉพาะเมื่อ cart มี allocation ค้าง — ไม่มี → ไม่ DELETE/INSERT
+  const clear = async () => {
+    const [held] = await flashSale.listFlashSaleCartAllocations({ cart_id: cart.id }, { take: 1, select: ["id"] })
+    return { items: undefined, previous: held ? await flashSale.replaceCartAllocations(cart.id, []) : [] }
+  }
 
-  // (a) โค้ดชนะ flash (ADR-009) / ไม่มีลูกค้า / ไม่มี line / ระบบไม่มี flash sale เลย → ไม่ dry run
+  // (a) โค้ดชนะ flash (ADR-009) / ไม่มีลูกค้า / ไม่มี line / ไม่มี flash campaign ที่ active (FS-36) → ไม่ dry run
   if (context.exclusivity.code_applied === "true" || !customerId || !items.length) {
     return clear()
   }
-  const [anyConfig] = await flashSale.listFlashSaleConfigs({}, { take: 1, select: ["id"] })
-  if (!anyConfig) {
+  const promotionModule = container.resolve<PromotionServiceWithActive>(Modules.PROMOTION)
+  if (!(await hasActiveFlashCampaign(promotionModule, flashSale))) {
     return clear()
   }
 
   // (b) dry run ครั้งเดียวแบบอ่านอย่างเดียว — line สมาชิก = item ของ addItemAdjustment จาก promotion ของ flash campaign
-  const promotionModule = container.resolve(Modules.PROMOTION)
-  const actions = (await promotionModule.computeActions(codes, { ...cart, ...context } as never)) as {
+  const actions = (await flashDryRun.computeActions(promotionModule, codes, { ...cart, ...context })) as {
     action: string
     item_id?: string
     code?: string
