@@ -350,7 +350,7 @@ const ALERT_21E: [string, string][] = [
 /** แบบ (b) ของ 21e: testid → ไฟล์ (บน `<FieldError`) */
 const INLINE_21E: [string, string][] = [
   ["flash-qty-split", "products/components/flash-sale/qty-split.tsx"],
-  ["flash-customer-limit-reached", "products/components/flash-sale/customer-limit.tsx"],
+  // FS-37 (spec 03 กฎข้อ 42d): flash-customer-limit-reached ออกจากแบบ (b) — ข้อความสถานะสี muted (ยังซื้อได้ราคาปกติ) ไม่ใช่ error
   ["group-leave-error", "group-buy/components/account-group-orders/leave-button.tsx"],
 ]
 /** แถว "ไม่รวม" ของตารางกฎ 74c ที่มี `text-destructive` ได้ (ข้อความแทนเนื้อหา/ป้ายสถานะ) */
@@ -361,7 +361,7 @@ const DESTRUCTIVE_EXCLUDED = new Set([
   "group-orders-error",
   "affiliate-portal-error",
   "verify-account-error",
-  "flash-sold-out",
+  // FS-37 (spec 03 กฎข้อ 42d): flash-sold-out ไม่ใช้ text-destructive แล้ว (สี muted) — เอาออกจากข้อยกเว้นเพื่อกันกลับเป็นสีแดง
   "flash-card-sold-out",
 ])
 

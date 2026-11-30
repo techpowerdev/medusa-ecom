@@ -1,3 +1,4 @@
+import { PROMPTPAY_FLASH_REFUNDED_NOTICE, PROMPTPAY_REFUNDED_NOTICE } from "../src/lib/util/promptpay-finish"
 import { expect, test } from "./support/fixtures"
 import { Ctx, Mocked, mockPlaceOrder, paidWhileQrShown } from "./support/promptpay-race"
 import { HAS_STRIPE_UI } from "./support/stripe"
@@ -43,6 +44,9 @@ test.describe("PromptPay ทางสำรองบอกเหตุคืน�
       const refunded = page.getByTestId("promptpay-refunded")
       await expect(refunded).toBeVisible({ timeout: 5_000 })
       await expect(refunded).toContainText("คืนเงิน")
+      // FS-37 (spec 03 กฎข้อ 42b): FLASH_* → ประโยคท้ายเดียวกับบัตร ไม่ใช่ข้อความ "ปรับตะกร้า" ของสต็อกไม่พอ
+      await expect(refunded).toContainText(PROMPTPAY_FLASH_REFUNDED_NOTICE)
+      await expect(refunded).not.toContainText(PROMPTPAY_REFUNDED_NOTICE)
       await expectThai(page, ["promptpay-refunded"])
       await expect(page.getByTestId("promptpay-awaiting-order")).toHaveCount(0)
       await evidence("01-promptpay-refunded-flash-sold-out")

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { CHECKOUT_CONFLICTS, OUT_OF_STOCK, REFUNDED_NOTICE } from "./checkout-error"
 import { CART_COMPLETION_IN_PROGRESS, PROMOTION_REFUNDED_NOTICE, placeOrderOutcome } from "./place-order-outcome"
 import {
+  PROMPTPAY_FLASH_REFUNDED_NOTICE,
   PROMPTPAY_PROMOTION_REFUNDED_NOTICE,
   PROMPTPAY_REFUNDED_NOTICE,
   PROMPTPAY_REFUNDED_UNKNOWN,
@@ -19,9 +20,10 @@ const conflict = (code: string) => {
 }
 
 describe("promptPayFinishAction", () => {
-  it.each(["FLASH_SOLD_OUT", "FLASH_LIMIT_EXCEEDED"])("409 %s → refunded พร้อมข้อความคืนเงินของกฎข้อ 27", (code) => {
+  // FS-37 (spec 03 กฎข้อ 42b): FLASH_* → ประโยคท้ายของกฎข้อ 40c แบบบัตร (ไม่บอกให้ปรับตะกร้า)
+  it.each(["FLASH_SOLD_OUT", "FLASH_LIMIT_EXCEEDED"])("409 %s → refunded พร้อมข้อความคืนเงินของกฎข้อ 27/40c", (code) => {
     const action = promptPayFinishAction(placeOrderOutcome(conflict(code)))
-    expect(action).toEqual({ kind: "refunded", text: PROMPTPAY_REFUNDED_NOTICE, goToCart: true })
+    expect(action).toEqual({ kind: "refunded", text: PROMPTPAY_FLASH_REFUNDED_NOTICE, goToCart: true })
   })
 
   it("สต็อกไม่พอตอน complete (OUT_OF_STOCK) → refunded ข้อความกฎข้อ 27", () => {
@@ -82,6 +84,7 @@ describe("promptPayFinishAction", () => {
   // ข้อความพร้อมเพย์บอกให้ตรวจอีเมล ไม่บอกว่าเงินเข้าบัญชีตามรอบธนาคารแล้ว (ข้อความของบัตร REFUNDED_NOTICE คงเดิม)
   it.each([
     ["PROMPTPAY_REFUNDED_NOTICE", PROMPTPAY_REFUNDED_NOTICE],
+    ["PROMPTPAY_FLASH_REFUNDED_NOTICE", PROMPTPAY_FLASH_REFUNDED_NOTICE],
     ["PROMPTPAY_PROMOTION_REFUNDED_NOTICE", PROMPTPAY_PROMOTION_REFUNDED_NOTICE],
     ["PROMPTPAY_REFUNDED_UNKNOWN", PROMPTPAY_REFUNDED_UNKNOWN.text],
   ])("%s: ไทย บอกให้ตรวจอีเมลเพื่อกรอกบัญชีรับเงินคืน ไม่มีคำละติน และไม่อ้างรอบธนาคาร", (_name, text) => {

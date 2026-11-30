@@ -10,6 +10,7 @@ import {
   flashAllocationRefreshOutcome,
   flashAllocationSignature,
   flashRefreshOutcome,
+  retryTransientRefresh,
 } from "@lib/util/flash-sale"
 import { isCustomerCode } from "@lib/util/price-breakdown"
 import { HttpTypes } from "@medusajs/types"
@@ -40,6 +41,7 @@ const remember = (key: string) => {
  * notice เฉพาะเมื่อ promotion ที่อาจค้างหายไปจริง (ไม่ตั้ง timer ที่ `ends_at`)
  * FS-35 (กฎข้อ 40b): allocation `stale` (สิทธิ์ลดหลังคำนวณราคา) → กลไกเดียวกันครั้งเดียวต่อ (cart id + ลายเซ็น allocation);
  * notice เฉพาะเมื่อ allocation ที่อ่านหลังคำนวณต่างจากก่อน — ทั้งสองเหตุพร้อมกันเรียก `applyPromotions` ครั้งเดียว
+ * FS-38 (กฎข้อ 43): ผลล้มชั่วคราว (409 `PAYMENT_ALREADY_COMPLETED` หลัง race ทางบัตร, lock) → ลองใหม่ตาม backoff จำกัด ก่อนตัดสินแบบเดิม
  */
 const FlashEndedRefresh = ({
   cartId,
@@ -58,6 +60,15 @@ const FlashEndedRefresh = ({
   const [ended, setEnded] = useState(false)
   const [changed, setChanged] = useState(false)
   const started = useRef<string | null>(null)
+  // FS-38: หยุดลองใหม่เมื่อ unmount — ไม่ใช้ cleanup ของ effect หลัก: StrictMode เรียก cleanup แล้ว setup ซ้ำ ซึ่ง `started` กันไม่ให้เริ่มรอบใหม่
+  // จึงจะยกเลิกรอบแรกโดยไม่มีรอบแทน
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
   const endedKey = stale?.length ? `fs28-flash-refresh:${cartId}:${stale.map((p) => p.id).join(",")}` : null
   const signature = allocation ? flashAllocationSignature(allocation.lines) : ""
   const allocationKey = allocation?.stale ? `fs35-flash-allocation:${cartId}:${signature}` : null
@@ -69,7 +80,8 @@ const FlashEndedRefresh = ({
     const run = due.join("|")
     if (!due.length || started.current === run) return
     started.current = run
-    settleAction(applyPromotions(codes)).then(async (result) => {
+    retryTransientRefresh(() => settleAction(applyPromotions(codes)), { cancelled: () => !alive.current }).then(async (result) => {
+      if (!result) return
       if (endedKey && due.includes(endedKey)) {
         const outcome = flashRefreshOutcome(result, staleCodes)
         if (outcome.remember) remember(endedKey)

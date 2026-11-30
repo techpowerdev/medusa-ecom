@@ -1,3 +1,4 @@
+import { FLASH_REFUNDED_NOTICE, FLASH_REFUND_RECALC_TAIL } from "./checkout-error"
 import { PlaceOrderOutcome, checkoutNotice } from "./place-order-outcome"
 
 /**
@@ -16,8 +17,11 @@ export type PromptPayFinishAction = ({ kind: "refunded" } & PromptPayRefunded) |
 const PROMPTPAY_REFUND_EMAIL =
   "เราเริ่มคืนเงินเต็มจำนวนแล้ว ผู้ให้บริการชำระเงินจะส่งอีเมลถึงอีเมลที่ใช้สั่งซื้อเพื่อให้คุณกรอกบัญชีรับเงินคืน กรุณาตรวจอีเมล"
 
-/** เหตุสินค้า/สิทธิ์ราคาพิเศษหมดหรือสต็อกไม่พอ (คู่กับ REFUNDED_NOTICE ของบัตร) */
+/** เหตุสต็อกไม่พอ/e-voucher (คู่กับ REFUNDED_NOTICE ของบัตร) */
 export const PROMPTPAY_REFUNDED_NOTICE = `สินค้า/สิทธิ์ราคาพิเศษหมดระหว่างชำระเงิน ${PROMPTPAY_REFUND_EMAIL} แล้วปรับตะกร้าก่อนสั่งใหม่`
+
+/** FS-37 (spec 03 กฎข้อ 42b): เหตุ FLASH_* → ประโยคท้ายเดียวกับบัตร (FLASH_REFUNDED_NOTICE — กฎข้อ 40c) */
+export const PROMPTPAY_FLASH_REFUNDED_NOTICE = `สินค้า/สิทธิ์ราคาพิเศษหมดระหว่างชำระเงิน ${PROMPTPAY_REFUND_EMAIL} ${FLASH_REFUND_RECALC_TAIL}`
 
 /** เหตุโปรโมชันใช้ร่วมกันไม่ได้ (คู่กับ PROMOTION_REFUNDED_NOTICE ของบัตร) */
 export const PROMPTPAY_PROMOTION_REFUNDED_NOTICE = `โปรโมชันที่ใช้ไม่สามารถใช้ร่วมกันได้ ${PROMPTPAY_REFUND_EMAIL} แล้วปรับโค้ดส่วนลดก่อนสั่งใหม่`
@@ -37,7 +41,12 @@ export const promptPayFinishAction = (outcome: PlaceOrderOutcome | null | undefi
   if (outcome?.kind === "refunded") {
     const notice = checkoutNotice(outcome, true)
     if (notice.kind === "refunded") {
-      const text = outcome.code === "PROMOTION_NOT_COMBINABLE" ? PROMPTPAY_PROMOTION_REFUNDED_NOTICE : PROMPTPAY_REFUNDED_NOTICE
+      const text =
+        outcome.code === "PROMOTION_NOT_COMBINABLE"
+          ? PROMPTPAY_PROMOTION_REFUNDED_NOTICE
+          : notice.text === FLASH_REFUNDED_NOTICE // เหตุเดียวกับที่บัตรใช้ประโยคท้ายของกฎข้อ 40c (map เดียวใน place-order-outcome)
+            ? PROMPTPAY_FLASH_REFUNDED_NOTICE
+            : PROMPTPAY_REFUNDED_NOTICE
       return { kind: "refunded", text, goToCart: true }
     }
   }
