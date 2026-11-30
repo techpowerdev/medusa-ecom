@@ -204,7 +204,7 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - Medusa 2.22.1–2.23.1: `refundPaymentsStep` กลืน error ของ provider (log อย่างเดียว — ข้อความ log ตั้งแต่ 2.22.7 คือ "…trying to refund payment…")
   — คืนเงินล้มจะเงียบ (ADR-029: job `refund-failure-scan` + webhook `refund.failed`); แจ้ง ops ผ่าน `sendOpsAlert` เท่านั้น
   (ตั้งแต่ 2.22.7 Notification module retry แถว `failure` ของ `idempotency_key` เดิมด้วย id เดิม — OPS-45 ถอด soft-delete แล้ว; key ของ alert ต้องผูกกับเหตุการณ์)
-- promotion rule ที่อ้าง attribute ที่ flow นั้นไม่ส่งใน context: 2.23.x **ไม่ตัด** rule operator `ne` (ถือว่าผ่าน) ต่างจาก 2.22.x ที่ตัดทุก operator
+- promotion rule ที่อ้าง attribute ที่ flow นั้นไม่ส่งใน context: ตั้งแต่ 2.23.1 **ไม่ตัด** rule operator `ne` (ถือว่าผ่าน) ต่างจาก ≤ 2.23.0 ที่ตัดทุก operator
   → rule ที่ต้อง "ไม่ผ่านเมื่อไม่มี context" ใช้ `eq` (ADR-009 ภาคผนวก: `exclusivity.code_applied eq "false"`, OPS-47 #688); ตอน bump Medusa
   ให้ไล่ flow ที่คำนวณ promotion นอก cart (draft order, order edit/exchange/claim) เทียบ baseline เวอร์ชันเดิมด้วย integration
 - คืนเงิน PromptPay ของ Stripe เป็น async (`requires_action` — Stripe อีเมลลูกค้าขอเลขบัญชี) และ Medusa นับ refunded ทันที; บัญชี Stripe test

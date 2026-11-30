@@ -1014,7 +1014,7 @@ backlog ของรอบ 52–53 ที่ยังไม่มี task อย
 - ผ่านเมื่อ: CI ทุก job เขียว + load-nightly dispatch (run 46482102269 OPS-44, run 46532301101 OPS-47) + qa flow เงิน/แคมเปญ/admin ทุกหน้า (`docs/evidence/medusa-upgrade/<TASK>/`)
 - ไฟล์ร่วม: `production.md` OPS-44 → OPS-46 → OPS-47 (OPS-42 :111) · lockfile OPS-44 → OPS-47 · `middlewares.ts` OPS-47
 - ย้อนกลับขั้น B: หยุดทุก instance → restore snapshot → ล้าง Redis (BullMQ 6 downgrade ไม่ได้) · server ทดสอบของ owner ต้องล้าง Redis หลัง merge
-- หลัง OPS-45/47: session หลักแก้บทเรียน CLAUDE.md ที่อ้าง 2.22.1 (Notification, log ของ `refundPaymentsStep`, pin) — ทำแล้วนอก PR ปิดรอบ
+- หลัง OPS-45/47: session หลักแก้บทเรียน CLAUDE.md ที่อ้าง 2.22.1 (Notification, log ของ `refundPaymentsStep`, pin) — ทำใน PR ปิดรอบ 52–53 (#689)
 
 ### คำถาม/คำตัดสิน owner รอบ 52–53 (จาก "คำถามที่รอ owner" เดิมของ ROADMAP)
 

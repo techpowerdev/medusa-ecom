@@ -766,7 +766,7 @@ TDD: AC-37, AC-38 (a), AC-39, AC-40, AC-41 ล้มบน develop ก่อน 
 
 ลำดับ: FS-29 → (FS-30 → FS-31) ∥ FS-32 → FS-35 → FS-34 → FS-33 → R52-close · เหตุที่ storefront เรียง 35 → 34 → 33: develop ต้องใช้งานได้ทุกจุดที่ merge —
 FS-33 เปิดให้เพิ่มเกินสิทธิ์จาก PDP จึงต้องมาหลัง FS-34 ที่เลิกปิดปุ่มสั่งซื้อในขั้น review และหลัง FS-35 ที่รับ race ได้; ระหว่าง FS-31 → FS-34 storefront ยังกันเกินสิทธิ์แบบเดิม (ไม่ผิดยอด) ·
-integration ในเครื่องรันทีละไฟล์ (FS-30/31/32) · ตารางรวม: ROADMAP รอบ 52
+integration ในเครื่องรันทีละไฟล์ (FS-30/31/32) · ตารางรวม: `docs/roadmap/history.md` หัวข้อ "รอบ 52–53"
 
 ### Open questions (รอบ 52)
 - ✅ ADR-038 **accepted** owner 2026-11-30 (เดิม: proposed, บล็อก FS-29 — ไม่บล็อกแล้ว) — owner accept ทางเลือก A/R1/S1 และการขยายความกฎข้อ 2/ADR-003 (เราส่งฐานหน่วยที่มีสิทธิ์ `subtotal ÷ quantity × k` ให้ Medusa — จำนวนเงินส่วนลดยังมาจาก Medusa)
