@@ -1,6 +1,6 @@
 # ADR-009 GB membership หลายออเดอร์ต่อคน และ promotion exclusivity ผ่าน promotion context rule
 
-สถานะ: accepted (เจ้าของโปรเจกต์, 2026-10-25)
+สถานะ: accepted (เจ้าของโปรเจกต์, 2026-10-25) · ภาคผนวก 2026-12-01: rule exclusivity เป็น `eq "false"` (owner — OPS-47)
 เกี่ยวข้อง: spec 04 (GB-1, GB-3), spec 03 (PROMO-1, FS-5, FS-6), ADR-003, ADR-004
 ขยายความจาก ADR-003 ข้อ "กฎการซ้อน/exclusivity เป็นของ Medusa": Medusa ยังเป็นผู้ตัดสินว่าจะใช้ promotion ไหน
 แต่เราป้อน context เพิ่มหนึ่ง attribute ให้ (ไม่ได้คำนวณส่วนลดเอง) — ไม่ขัด ADR-003
@@ -92,3 +92,37 @@ D. ระบุ flash ด้วย link ไป module `flash_sale` — ผูก
 − rule attribute ที่ไม่อยู่ในรายการของ admin UI ต้องเพิ่มผ่าน admin API/workflow (`addPromotionRulesWorkflow`)
   ไม่ใช่ฟอร์ม promotion ของ Medusa
 − พฤติกรรม spec 03 AC-8 เปลี่ยนจาก "ปฏิเสธ code เมื่อมี flash" เป็น "code ชนะ flash หลุด" เพื่อให้ผลลัพธ์ไม่ขึ้นกับลำดับการกระทำ
+
+## ภาคผนวก 2026-12-01 — rule exclusivity เป็น `eq "false"` (OPS-47, Medusa 2.23.1)
+ผู้ตัดสิน: owner 2026-12-01 (ทางเลือก ก) · เขียนโดย builder OPS-47 ใน PR #688 · spec: 03 กฎข้อ 6a/6g, 07 (OPS-47)
+
+**บริบท** — ข้อ 1 ของการตัดสินใจเรื่องที่ 2 ใช้ rule `exclusivity.code_applied ne "true"` โดยอาศัยพฤติกรรม prefilter ของ
+Promotion module ≤ 2.22.7: promotion ที่มี rule อ้าง attribute ที่ไม่มีใน context ถูกตัดทิ้ง**ทุก operator** flow ที่ไม่ส่ง
+context ของเรา (draft order, order edit/exchange) จึงไม่ได้ flash เว้นแต่ส่ง code ของ flash ตรง
+Medusa 2.23.1 (`@medusajs/promotion` `dist/utils/compute-actions/build-promotion-rule-query-filter-from-context.js:102–121`)
+ตัดเฉพาะ rule ที่ operator **ไม่ใช่** `ne` → rule `ne "true"` ที่ไม่มี attribute ใน context ผ่าน → flash ซ้อนกับ code ใน
+`createOrderWorkflow`/`refreshDraftOrderAdjustmentsWorkflow` (draft order ของ admin, draft order ของ `joinGroupWorkflow` —
+CI #688 `group-buy-join.spec.ts` AC-14) และ `computeAdjustmentsForPreviewWorkflow` (order edit/exchange) = ส่วนลดเกินที่ไม่ตั้งใจ
+
+**การตัดสินใจ** (แทนข้อ 1 ของเรื่องที่ 2; ข้ออื่นคงเดิม)
+1. `exclusiveAutomaticRule()` → `{ attribute: "exclusivity.code_applied", operator: "eq", values: ["false"] }` — exclusive automatic
+   ใช้ได้เฉพาะเมื่อ context บอกว่า "ไม่มี code"; ไม่มี context = ตัดทิ้งเหมือน 2.22.7 ทุก flow (operator ไม่ใช่ `ne`)
+2. hook `setPromotionContext` ของ `updateCartPromotionsWorkflow` ยังตั้ง `"true"`/`"false"` **เสมอ** (ข้อ 3 เดิม) — cart ที่ไม่มี code
+   ได้ flash ตามเดิม (`refreshCartPromotionAdjustmentsWorkflow` ถูกเรียกจาก `updateCartPromotionsWorkflow` เท่านั้นพร้อม context ของ hook)
+3. เพิ่ม handler `computeAdjustmentsForPreviewWorkflow.hooks.setPromotionContext` ตั้งค่าตาม code ของ `order.promotions` (มี code ที่
+   `is_automatic=false` → `"true"` ไม่งั้น `"false"`) — order edit/exchange ที่ carry over promotion ได้ผลเท่า 2.22.7 (order ที่ได้ flash
+   และไม่มี code ยังได้ flash ต่อ — spec 03 กฎข้อ 6g; order ที่มี code ไม่ได้ flash)
+4. draft order (`refresh-`/`compute-draft-order-adjustments`) ไม่ส่ง context → ไม่ได้ flash เหมือน 2.22.7 (FS-4 price preview ส่ง `"false"` เองตามเดิม)
+5. `isExclusiveAutomatic` รู้จักทั้ง `eq "false"` และ `ne "true"` (เดิม) ระหว่าง migrate; migration script
+   `src/migration-scripts/exclusivity-rule-eq-false.ts` แปลง rule เดิมตอน `medusa db:migrate` (รันครั้งเดียวตามกลไก migration script ของ
+   Medusa และรันซ้ำได้) — runbook `docs/ops/production.md` หัวข้อ "อัปเกรด/ย้อนกลับ Medusa"
+
+**ผลที่ตามมา**
++ draft order/order edit/exchange ไม่ได้ราคา flash ซ้อนกับ code เหมือนเดิม และไม่พึ่งพฤติกรรม prefilter ของ `ne` อีก
++ test: `ops-47-exclusivity-orders.spec.ts` (draft order ของ admin, order edit ที่มี/ไม่มี code, migration) และ `group-buy-join.spec.ts` AC-14
+− rule ที่สร้างผ่าน admin API เองต้องใช้ `eq "false"` (FS-5 ใส่ให้อัตโนมัติ) — rule `ne "true"` ที่เพิ่มหลัง migrate ยังนับเป็น exclusive ใน
+  `isExclusiveAutomatic` (widget FS-5 ไม่เตือน) แต่จะซ้อนใน flow ที่ไม่มี context ได้ จนกว่ารัน migration script ซ้ำ
+− ย้อนกลับไป image ก่อน OPS-47 (2.22.x): rule `eq "false"` ยังทำงานบน 2.22.x (operator ปกติ) จึงไม่ต้องแปลงกลับ — ส่วน downgrade ข้าม
+  BullMQ ทำตาม runbook เดิม
+− เช็กลิสต์ bump (spec 07) ต้องตรวจพฤติกรรม prefilter ของ Promotion module ทุกครั้ง
+

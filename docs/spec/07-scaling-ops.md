@@ -971,6 +971,13 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
         - e-voucher ไม่มี shipping profile (`workflows/evoucher/evoucher-pool.ts:50–51`) จึงไม่โดน
         - k6 `tools/load/flash-sale.js:67` ใส่ method อยู่แล้ว
         - integration/e2e ที่ complete โดยไม่ใส่ method จะล้ม ให้แก้ test โดยใส่ method ห้ามปิดการตรวจ
+    (m) **(พบใน CI #688 — owner 2026-12-01 ตัดสินข้อ ก, ภาคผนวก ADR-009)** prefilter ของ Promotion module 2.23.1
+        (`build-promotion-rule-query-filter-from-context.js:102–121`) ไม่ตัด rule `ne` ที่ attribute ไม่อยู่ใน context → flash (rule เดิม
+        `exclusivity.code_applied ne "true"`) ซ้อนกับ code ใน draft order (`joinGroupWorkflow`, draft order ของ admin) และ order edit/exchange
+        - rule เป็น `eq "false"` (`exclusiveAutomaticRule`), `isExclusiveAutomatic` รู้จักทั้งสองรูประหว่าง migrate
+        - handler `computeAdjustmentsForPreviewWorkflow.hooks.setPromotionContext` ตั้งค่าตาม code ของ `order.promotions` (order edit ได้ผลเท่า 2.22.7)
+        - migration script `src/migration-scripts/exclusivity-rule-eq-false.ts` แปลง rule เดิมตอน `db:migrate` (รันซ้ำได้) + runbook `production.md`
+        - test: `group-buy-join.spec.ts` AC-14 (ไม่แก้ค่าที่คาด), `ops-47-exclusivity-orders.spec.ts` (ใหม่ — ล้มบน rule เดิม)
 28. (ทุกขั้น — ADR-039 ข้อ 6) **workaround ที่ต้องตรวจตอน bump** (ข้อเท็จจริงจาก source ของ tag `v2.23.1`; ขั้น A ตรวจกับ 2.22.7 ที่ติดตั้ง)
     | workaround | ที่ | สถานะใน upstream | ผล |
     |---|---|---|---|
@@ -1006,6 +1013,9 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
 26. (FS-31) `computeActions` ของ Promotion module ยังข้าม item ที่ `subtotal ≤ 0` (`@medusajs/promotion` `utils/compute-actions/line-items.js` — `getValidItemsForPromotion` และลูปคำนวณ) — line ที่สิทธิ์ flash = 0 ส่งฐาน 0
 27. (FS-31) ฐานของ allocation `each` ยังเป็น `subtotal ÷ quantity` (และ `original_total ÷ quantity` เมื่อ tax-inclusive) × `max_quantity` (`@medusajs/utils` `totals/promotion/index.js` — `calculateAdjustmentAmountFromPromotion`)
     ตรวจทั้งสามข้อด้วย source ใน `node_modules` + integration `integration-tests/http/fs-31-flash-split-pricing.spec.ts` ผ่าน (adjustment ของ line qty n ที่ได้สิทธิ์ k = adjustment ของ cart อ้างอิง qty k)
+28. (OPS-47 — ภาคผนวก ADR-009) prefilter ของ Promotion module (`@medusajs/promotion` `utils/compute-actions/build-promotion-rule-query-filter-from-context.js`)
+    ยังตัด promotion ที่มี rule operator `eq` อ้าง attribute ที่ไม่อยู่ใน context — rule exclusivity `eq "false"` พึ่งข้อนี้
+    (`ops-47-exclusivity-orders.spec.ts` ผ่าน) และ workflow ที่คำนวณ promotion ของ order (draft order, `computeAdjustmentsForPreviewWorkflow`) ยังมี hook/ชื่อเดิม
 
 ### Acceptance criteria (รอบ 53)
 - AC-60 (OPS-44, กฎข้อ 25a/c) ☑ (red 5/8 บน develop → green 8/8 + `deps.unit.spec.ts` ผ่าน — `docs/evidence/medusa-upgrade/OPS-44-tests.txt`) static unit ไฟล์ใหม่ `apps/backend/src/__tests__/medusa-pins.unit.spec.ts` — **ล้มบน develop** (ตอนนี้เป็น 2.22.1)

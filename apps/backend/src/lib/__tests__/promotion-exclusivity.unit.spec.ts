@@ -21,23 +21,31 @@ describe("promotion exclusivity helpers", () => {
   })
 
   describe("exclusiveAutomaticRule", () => {
-    it("returns the 'ne true' rule on the exclusivity attribute", () => {
+    // ภาคผนวก ADR-009 (owner 2026-12-01, OPS-47): Medusa 2.23 ไม่ตัด rule `ne` ที่ attribute ไม่อยู่ใน context แล้ว
+    // → ใช้ `eq "false"` ให้ flow ที่ไม่มี context (draft order ฯลฯ) ตัด flash ทิ้งเหมือน 2.22.7
+    it("returns the 'eq false' rule on the exclusivity attribute", () => {
       expect(exclusiveAutomaticRule()).toEqual({
         attribute: "exclusivity.code_applied",
-        operator: "ne",
-        values: ["true"],
+        operator: "eq",
+        values: ["false"],
       })
     })
 
     it("returns a fresh object each call", () => {
       const rule = exclusiveAutomaticRule()
       rule.values.push("x")
-      expect(exclusiveAutomaticRule().values).toEqual(["true"])
+      expect(exclusiveAutomaticRule().values).toEqual(["false"])
     })
   })
 
   describe("isExclusiveAutomatic", () => {
     const ruleFromQuery = {
+      attribute: "exclusivity.code_applied",
+      operator: "eq",
+      values: [{ value: "false" }],
+    }
+    // rule เดิมก่อน migration `exclusivity-rule-eq-false` — ยังนับเป็น exclusive ระหว่าง migrate
+    const legacyRuleFromQuery = {
       attribute: "exclusivity.code_applied",
       operator: "ne",
       values: [{ value: "true" }],
@@ -45,6 +53,10 @@ describe("promotion exclusivity helpers", () => {
 
     it("is true for an automatic promotion with the rule (query shape)", () => {
       expect(isExclusiveAutomatic({ is_automatic: true, rules: [ruleFromQuery] })).toBe(true)
+    })
+
+    it("is true for the legacy 'ne true' rule (before the data migration)", () => {
+      expect(isExclusiveAutomatic({ is_automatic: true, rules: [legacyRuleFromQuery] })).toBe(true)
     })
 
     it("is true for an automatic promotion with the rule (helper shape)", () => {
@@ -73,13 +85,16 @@ describe("promotion exclusivity helpers", () => {
 
     it("is false when the rule uses another operator or value", () => {
       expect(
-        isExclusiveAutomatic({ is_automatic: true, rules: [{ ...ruleFromQuery, operator: "eq" }] })
+        isExclusiveAutomatic({ is_automatic: true, rules: [{ ...ruleFromQuery, operator: "ne" }] })
       ).toBe(false)
       expect(
         isExclusiveAutomatic({
           is_automatic: true,
-          rules: [{ ...ruleFromQuery, values: [{ value: "false" }] }],
+          rules: [{ ...ruleFromQuery, values: [{ value: "true" }] }],
         })
+      ).toBe(false)
+      expect(
+        isExclusiveAutomatic({ is_automatic: true, rules: [{ ...legacyRuleFromQuery, operator: "eq" }] })
       ).toBe(false)
     })
   })

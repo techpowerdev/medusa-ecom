@@ -1,4 +1,4 @@
-import { updateCartPromotionsWorkflow } from "@medusajs/medusa/core-flows"
+import { computeAdjustmentsForPreviewWorkflow, updateCartPromotionsWorkflow } from "@medusajs/medusa/core-flows"
 import { StepResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
@@ -96,6 +96,15 @@ updateCartPromotionsWorkflow.hooks.setPromotionContext(
     await restoreFlashAllocations(container, data)
   }
 )
+
+// ภาคผนวก ADR-009 (owner 2026-12-01, OPS-47): rule เป็น `eq "false"` → flow ที่ไม่ส่ง context ตัด flash ทิ้ง
+// order edit/exchange ที่ carry over promotion (`computeAdjustmentsForPreviewWorkflow`) ส่ง code จาก `order.promotions` ตรง —
+// บน 2.22.7 order ที่ได้ flash (ไม่มี code) ยังได้ flash ต่อ (spec 03 กฎข้อ 6g) จึงตั้ง context ตาม code ของ order ให้ผลเท่าเดิม
+// (order ที่มี code → "true" ไม่ได้ flash) ไม่เขียนข้อมูลจึงไม่มี compensation
+computeAdjustmentsForPreviewWorkflow.hooks.setPromotionContext(async ({ order }, { container }) => {
+  const codes = present(((order as CartLike).promotions ?? []).map((p) => p?.code))
+  return new StepResponse(exclusivityPromotionContext((await manualCodes(container, codes)).length > 0))
+})
 
 // `GB-*` ห้ามอยู่กับ code อื่น — ไม่ปฏิเสธ flash + code (code ชนะผ่าน context ข้างบน)
 updateCartPromotionsWorkflow.hooks.validate(async ({ input, cart }, { container }) => {

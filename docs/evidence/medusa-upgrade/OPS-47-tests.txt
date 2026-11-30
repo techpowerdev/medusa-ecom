@@ -165,3 +165,38 @@ Tests:       2863 passed, 2863 total
 - หลังแก้: computed style เท่า develop ทุกค่า (border/bg/padding/color/font/height 26px)
 - e2e บน prod build: evoucher-admin-*.spec.ts ทั้ง 8 ไฟล์ + admin-create-double-submit.spec.ts — 56 passed
 - unit backend Tests: 2870 passed, 2870 total; typecheck/lint ผ่าน
+
+## regression จาก CI #688 — flash ซ้อนกับ code ใน draft order/order edit (owner 2026-12-01 ข้อ ก, ภาคผนวก ADR-009)
+root cause: @medusajs/promotion 2.23.1 build-promotion-rule-query-filter-from-context.js:102-121 ตัดเฉพาะ rule ที่ operator ≠ ne
+→ rule exclusivity.code_applied ne "true" ผ่านใน flow ที่ไม่มี context (createOrderWorkflow/refreshDraftOrderAdjustments, computeAdjustmentsForPreview)
+RED บน 60850e56:
+      ✕ AC-14: SAVE10 on the cart → 409; SAVE10 after joining → 409; flash cart joins with GB- only (2520 ms)
+Tests:       1 failed, 39 skipped, 40 total
+  ops-47-exclusivity-orders (rule ne เดิม): Tests:       2 failed, 2 skipped, 4 total — draft order/order edit ที่มี code ได้ OPS47-FLASH
+  ops-47-exclusivity-orders (eq false ก่อนเพิ่ม hook order edit + migration): Tests:       2 failed, 2 passed, 4 total — order edit ที่ได้ flash (ไม่มี code) เสีย flash, migration ไม่แปลง
+  unit promotion-exclusivity (rule ใหม่): 4 failed ก่อนแก้
+  ops-runbook OPS-47: 6 failed ก่อนเขียน runbook
+GREEN:
+  flash-sale-active.spec.ts: Tests:       13 passed, 13 total
+  flash-sale-admin-config.spec.ts: Tests:       10 passed, 10 total
+  fs-27-promotion-ended.spec.ts: Tests:       5 passed, 5 total
+  fs-31-flash-split-pricing.spec.ts: Tests:       11 passed, 11 total
+  fs-36-skip-flash-dry-run.spec.ts: Tests:       4 passed, 4 total
+  group-buy-campaigns.spec.ts: Tests:       54 passed, 54 total
+  group-buy-draft-order-summary.spec.ts: Tests:       1 passed, 1 total
+  group-buy-groups.spec.ts: Tests:       20 passed, 20 total
+  group-buy-join.spec.ts: Tests:       40 passed, 40 total
+  group-buy-links.spec.ts: Tests:       3 passed, 3 total
+  group-buy-memberships.spec.ts: Tests:       9 passed, 9 total
+  group-buy-outcome.spec.ts: Tests:       11 passed, 11 total
+  group-buy-payment-check.spec.ts: Tests:       7 passed, 7 total
+  group-buy-payment-closed.spec.ts: Tests:       8 passed, 8 total
+  group-buy-payment.spec.ts: Tests:       16 passed, 16 total
+  group-buy-promotion-lock.spec.ts: Tests:       30 passed, 30 total
+  group-buy-public.spec.ts: Tests:       2 passed, 2 total
+  group-buy-store-memberships.spec.ts: Tests:       15 passed, 15 total
+  ops-47-exclusivity-orders.spec.ts: Tests:       4 passed, 4 total (รันซ้ำ 2 รอบหลังแก้ลำดับ createPromotions ของ test)
+  promotion-exclusivity.spec.ts: Tests:       20 passed, 20 total
+  unit backend: Tests: 2878 passed, 2878 total; typecheck ผ่าน; lint 0 errors (4 warnings เดิม)
+  db:migrate บน DB ใหม่: "Running migration script …/exclusivity-rule-eq-false" + บันทึกใน script_migrations; SQL ใน runbook รันได้
+  e2e prod build (fs-33/34/35 + flash-sale-* 11 ไฟล์): 38 passed

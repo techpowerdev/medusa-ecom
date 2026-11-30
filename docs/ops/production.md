@@ -258,6 +258,21 @@ WHERE m.allocation IN ('each', 'once') AND m.max_quantity IS NULL
   (`UPDATE … SET max_quantity = <จำนวนที่ owner กำหนด> WHERE promotion_id = <id>`) หรือปิด promotion นั้น — ต้นแบบ `GBT-*` แบบนี้สร้างกลุ่มไม่ได้
   (`createGroupWorkflow` ตอบ error ให้ตั้ง `max_quantity`) จนกว่าจะตั้งค่า
 
+**ข้อมูลที่ migrate ตอนขึ้น 2.23.x (OPS-47, ภาคผนวก ADR-009)** Promotion module 2.23 ไม่ตัด rule `ne` ที่ attribute ไม่อยู่ใน context →
+rule exclusivity ของ flash เปลี่ยนจาก `exclusivity.code_applied ne "true"` เป็น `eq "false"` migration script
+`src/migration-scripts/exclusivity-rule-eq-false.ts` แปลงให้เองตอน `medusa db:migrate` (service `migrate` ของ compose) — ไม่ต้องรันมือ,
+รันครั้งเดียวต่อ DB (Medusa บันทึกใน `script_migrations`) และรันซ้ำได้ ตรวจหลัง migrate (ต้องได้ `eq`/`false` ทุกแถว):
+```sql
+SELECT r.id, r.operator, v.value
+FROM promotion_rule r
+JOIN promotion_rule_value v ON v.promotion_rule_id = r.id
+WHERE r.attribute = 'exclusivity.code_applied' AND r.deleted_at IS NULL AND v.deleted_at IS NULL;
+SELECT script_name, finished_at FROM script_migrations WHERE script_name LIKE '%exclusivity-rule-eq-false%';
+```
+พบ `ne`/`true` → ยังไม่ได้รัน migrate ของ image ใหม่ (flash จะซ้อนกับ code ใน draft order/order edit) — รัน `medusa db:migrate` อีกครั้ง
+ย้อนกลับไป image ก่อน OPS-47: rule `eq "false"` ทำงานบน 2.22.x เหมือนกัน (cart ยังได้ flash เมื่อไม่มี code) จึงไม่ต้องแปลงกลับ
+และ restore snapshot ตามขั้นย้อนกลับด้านล่างก็ได้ rule เดิมคืนมาเอง
+
 **bump ที่ BullMQ ไม่เปลี่ยน major** (เช่น 2.22.1 → 2.22.7 ยังเป็น bullmq 5.13.0): deploy ตามหัวข้อ "ลำดับ release" ได้ตามปกติ
 ย้อนกลับ = revert merge commit ใน develop เป็น PR, deploy image เดิม และ restore snapshot ถ้า migration ใหม่ทำให้ image เดิมใช้ไม่ได้ — Redis ไม่ต้องทำอะไร
 
