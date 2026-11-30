@@ -1002,6 +1002,10 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
 22. รายการ route ของ store ที่ refresh payment collection ของ cart ตรงกับรายการ guard ของ PAY-28 (`src/api/middlewares.ts`) ให้ค้น `refreshPaymentCollectionForCartWorkflow` ใน `@medusajs/core-flows` และ `dist/api/store/carts/**`
 23. เงื่อนไขของ `validateShippingStep` ตรงกับ `src/modules/group_buy/utils/shipping-profile.ts` (กฎข้อ 27l)
 24. static `express5-matchers.unit.spec.ts` ผ่าน และ `deps.unit.spec.ts` ผ่าน (dependency ของ admin ตรงกับ dashboard) ส่วน peer React ของ `@medusajs/medusa`/`ui`/`draft-order` ตรงกับที่ pin (`pnpm install` ไม่มี warning เรื่อง peer ของ `@medusajs/*`)
+25. (FS-31 — spec 03 กฎข้อ 35e, ADR-038 Consequences) hook `setPromotionContext` ของ `updateCartPromotionsWorkflow` ยัง merge ผลกับ context แบบ **shallow** (`{ ...computeActionContext, ...result }` ใน core-flows `cart/steps/get-actions-to-compute-from-promotions`) — `items` ที่ hook คืนแทน items ทั้งชุด (`src/workflows/hooks/flash-sale-allocation.ts` คืนทุก line)
+26. (FS-31) `computeActions` ของ Promotion module ยังข้าม item ที่ `subtotal ≤ 0` (`@medusajs/promotion` `utils/compute-actions/line-items.js` — `getValidItemsForPromotion` และลูปคำนวณ) — line ที่สิทธิ์ flash = 0 ส่งฐาน 0
+27. (FS-31) ฐานของ allocation `each` ยังเป็น `subtotal ÷ quantity` (และ `original_total ÷ quantity` เมื่อ tax-inclusive) × `max_quantity` (`@medusajs/utils` `totals/promotion/index.js` — `calculateAdjustmentAmountFromPromotion`)
+    ตรวจทั้งสามข้อด้วย source ใน `node_modules` + integration `integration-tests/http/fs-31-flash-split-pricing.spec.ts` ผ่าน (adjustment ของ line qty n ที่ได้สิทธิ์ k = adjustment ของ cart อ้างอิง qty k)
 
 ### Acceptance criteria (รอบ 53)
 - AC-60 (OPS-44, กฎข้อ 25a/c) static unit ไฟล์ใหม่ `apps/backend/src/__tests__/medusa-pins.unit.spec.ts` — **ล้มบน develop** (ตอนนี้เป็น 2.22.1)

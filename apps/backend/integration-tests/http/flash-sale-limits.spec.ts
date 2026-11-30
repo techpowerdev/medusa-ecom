@@ -20,6 +20,7 @@ jest.setTimeout(300 * 1000)
 
 // FS-3: spec 03 AC-2, AC-3, AC-7, AC-9, AC-10, AC-11 (b)
 // จองสิทธิ์ flash ตอน complete cart (hook validate ของ completeCartWorkflow) ภายใต้ lock ต่อ (campaign, customer)
+// FS-31 (รอบ 52, AC-38 j): ส่วนที่เกินสิทธิ์คิดราคาปกติ — AC-2 (a)(b), AC-3 ตามกฎข้อ 35; AC-11 (b) ใช้ race (cart คำนวณราคาไว้ก่อนตั้งค่า)
 
 // AC-9: ทำให้ step หลัง hook validate ล้ม เฉพาะ cart ที่ test กำหนด
 // hook orderCreated (หลัง authorize payment) มีจริงใน 2.22.1 แต่ถูก @ignore จาก type และไม่มีผู้ใช้อื่นในแอป
@@ -213,6 +214,11 @@ medusaIntegrationTestRunner({
       return (data[0] as { order?: { id: string } | null }).order?.id ?? null
     }
 
+    const flashAdjustmentsOf = async (cartId: string) => {
+      const { data } = await api.get(`/store/carts/${cartId}?fields=*items.adjustments`, headersOfCart.get(cartId))
+      return (data.cart.items as { adjustments?: unknown[] }[]).flatMap((i) => i.adjustments ?? [])
+    }
+
     it("cart line gets the flash adjustment from the campaign promotion", async () => {
       await setupFlashSale({})
       const customer = await createCustomer()
@@ -237,32 +243,33 @@ medusaIntegrationTestRunner({
         ])
       })
 
-      it("(a) a customer who already bought 2 units cannot complete 1 more (FLASH_LIMIT_EXCEEDED)", async () => {
+      it("(a) a customer who already bought 2 units buys 1 more at the regular price (no flash adjustment, no booking)", async () => {
         const campaignId = await setupFlashSale({ per_customer_limit: 2 })
         const customer = await createCustomer()
         expect((await complete(await createReadyCart(customer, 2))).ok).toBe(true)
 
         const cartId = await createReadyCart(customer, 1)
+        expect(await flashAdjustmentsOf(cartId)).toEqual([])
         const result = await complete(cartId)
 
-        expect(result).toEqual(conflict(FLASH_LIMIT_EXCEEDED))
+        expect(result.ok).toBe(true)
         expect(await state(campaignId, [customer])).toEqual({ units_sold: 2, usage_total: 2, usage: [2] })
-        expect(await orderOfCart(cartId)).toBeNull()
+        expect(await flashSale.listFlashSaleReservations({ cart_id: cartId })).toEqual([])
       })
 
-      it("(b) counts the full line quantity (3) even when the promotion discounts max_quantity=1", async () => {
+      it("(b) qty 3 with max_quantity=1 books only the 1 discounted unit", async () => {
         const campaignId = await setupFlashSale({ per_customer_limit: 2, max_quantity: 1 })
         const customer = await createCustomer()
         const cartId = await createReadyCart(customer, 3)
 
         const result = await complete(cartId)
 
-        expect(result).toEqual(conflict(FLASH_LIMIT_EXCEEDED))
-        expect(await state(campaignId, [customer])).toEqual({ units_sold: 0, usage_total: 0, usage: [0] })
+        expect(result.ok).toBe(true)
+        expect(await state(campaignId, [customer])).toEqual({ units_sold: 1, usage_total: 1, usage: [1] })
       })
     })
 
-    it("AC-3 total_cap=10 and 10 units sold → the 11th checkout fails FLASH_SOLD_OUT", async () => {
+    it("AC-3 total_cap=10 and 10 units sold → the 11th checkout is at the regular price and completes", async () => {
       const campaignId = await setupFlashSale({ total_cap: 10 })
       for (let i = 0; i < 5; i++) {
         expect((await complete(await createReadyCart(await createCustomer(), 2))).ok).toBe(true)
@@ -271,9 +278,10 @@ medusaIntegrationTestRunner({
 
       const customer = await createCustomer()
       const cartId = await createReadyCart(customer, 1)
+      expect(await flashAdjustmentsOf(cartId)).toEqual([])
       const result = await complete(cartId)
 
-      expect(result).toEqual(conflict(FLASH_SOLD_OUT))
+      expect(result.ok).toBe(true)
       expect(await state(campaignId, [customer])).toEqual({ units_sold: 10, usage_total: 10, usage: [0] })
     })
 
@@ -341,11 +349,15 @@ medusaIntegrationTestRunner({
       expect(await flashSale.listFlashSaleReservations({ cart_id: cartId })).toHaveLength(1)
     })
 
-    it("AC-11 (b) units_sold=10 with total_cap lowered to 5 → a 1-unit checkout fails FLASH_SOLD_OUT", async () => {
-      const campaignId = await setupFlashSale({ total_cap: 5, units_sold: 10 })
+    it("AC-11 (b) units_sold=10 with total_cap lowered to 5 after the cart was priced → a 1-unit checkout fails FLASH_SOLD_OUT", async () => {
+      const campaignId = await setupFlashSale({})
       const customer = await createCustomer()
+      const cartId = await createReadyCart(customer, 1)
+      expect(await flashAdjustmentsOf(cartId)).toHaveLength(1)
+      const [config] = await flashSale.listFlashSaleConfigs({ campaign_id: campaignId })
+      await flashSale.updateFlashSaleConfigs({ id: config.id, total_cap: 5, units_sold: 10 })
 
-      const result = await complete(await createReadyCart(customer, 1))
+      const result = await complete(cartId)
 
       expect(result).toEqual(conflict(FLASH_SOLD_OUT))
       expect(await state(campaignId, [customer])).toEqual({ units_sold: 10, usage_total: 0, usage: [0] })
