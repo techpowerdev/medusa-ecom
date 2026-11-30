@@ -1,0 +1,41 @@
+# OPS-45 (spec 07 AC-65) ผล test — 2026-11-30T18:49Z, Node v22.23.3, Medusa 2.22.7 (develop 6fb6b7e1)
+
+## Red: integration/http/ops-alert-retry.spec.ts บน ops-alert.ts ของ develop (ยัง soft-delete)
+      ✕ provider fails once → the next call with the same key resends and leaves one success row with the same id (448 ms)
+    Expected length: 1
+    Received length: 2
+    Received array:  [{"deleted_at": 2026-11-30T18:45:06.999Z, "id": "noti_01M8PWCSS55K4QEJWFV2NGB3BT", "status": "failure"}, {"deleted_at": null, "id": "noti_01M8PWCSSTGMSEJPNA616HMX1J", "status": "success"}]
+Tests:       1 failed, 1 total
+
+## Red: unit ops-alert.unit.spec.ts บน ops-alert.ts ของ develop
+  ● sendOpsAlert › a previous failed notification of the key → sent again through createNotifications without soft-deleting it (OPS-45)
+  ● sendOpsAlert › source does not call softDeleteNotifications (OPS-45)
+Tests:       2 failed, 13 passed, 15 total
+
+## Green: integration (ทีละไฟล์ — --listTests ได้ 1 ไฟล์)
+### ops-alert-retry.spec.ts
+      ✓ provider fails once → the next call with the same key resends and leaves one success row with the same id (483 ms)
+Tests:       1 passed, 1 total
+### refund-failure-scan.spec.ts (ผู้ใช้ sendOpsAlert + เคส retry อีเมล review #550)
+      ✓ job config: name, every 15 minutes (361 ms)
+      ✓ (a) provider throws → refundPaymentsWorkflow swallows it (2.22.1–2.22.7) and leaves a soft-deleted failed refund row (526 ms)
+      ✓ (a) failed refund → one REFUND_FAILED email + error log; running again sends and logs nothing more (397 ms)
+      ✓ (b) refund failed then succeeded later (provider back to normal) → no alert (292 ms)
+      ✓ (c) pending refund row: +30 minutes → nothing; +61 minutes → one REFUND_STUCK (278 ms)
+      ✓ (c) failed refund older than 7 days from now → nothing (243 ms)
+      ✓ (d) OPS_ALERT_EMAIL not set → no notification + warn (error log still written) (267 ms)
+      ✓ (d) the email provider fails once → retried next run with exactly one success email, then never again (review #550) (284 ms)
+      ✓ (PAY-23, AC-36) admin cancels an order and the refund fails → REFUND_FAILED alert carries that order's id (451 ms)
+      ✓ (OPS-44, #17748) refund rejected by the provider adds no order transaction; a later successful refund adds exactly one (326 ms)
+      ✓ (PAY-23, AC-36) more than 200 rows → newest first: the newest of 201 is checked, warn REFUND_SCAN_TRUNCATED (1505 ms)
+      ✓ (d) notification provider throws on the first of two rows → job does not throw, logs error, second row is still sent (388 ms)
+Tests:       12 passed, 12 total
+
+## Green: unit ops-alert*.unit.spec.ts
+Tests:       15 passed, 15 total
+
+## pnpm --filter backend test:unit
+Test Suites: 144 passed, 144 total
+Tests:       2840 passed, 2840 total
+
+## pnpm lint && pnpm typecheck: exit 0 (backend 0 error; storefront 0 error)
