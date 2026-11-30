@@ -14,6 +14,11 @@
 | Locking | `@medusajs/medusa/locking` + provider `@medusajs/medusa/locking-redis` (default) | `redisUrl` |
 | Session store | `projectConfig.redisUrl` | — |
 
+- Redis ที่ใช้ TLS ต้องใช้ `rediss://` ใน `REDIS_URL` (ทุก module ข้างบนและ session store เปิด TLS จาก scheme ของ URL)
+  ตั้งแต่ 2.23.x session store เป็น node-redis + `connect-redis` 11 (`createClient({ ...redisOptions, url: redisUrl })` ใน
+  `@medusajs/framework` `http/express-loader.ts`) จึงใส่ `url` ใน `projectConfig.redisOptions` ไม่ได้แล้ว (ถูก `redisUrl` ทับ — เราไม่ตั้ง `redisOptions`)
+  prefix ของ key ยังเป็น `sess:` เหมือน 2.22 session เดิมจึงยังใช้ได้หลังอัปเกรด
+
 - `medusa develop` (development) และ jest/medusa-test-utils (test) ใช้ module in-memory ของ Medusa เสมอ
   แม้ `.env` จะมี `REDIS_URL` — dev หลายเครื่อง/หลาย worktree จึงไม่แย่ง queue เดียวกันใน Redis
 - production ที่ `MEDUSA_WORKER_MODE=server|worker` แต่ไม่มี `REDIS_URL` → config throw ตอนบูต
@@ -230,6 +235,73 @@ endpoint สมัคร event ตามรายการด้านล่า�
 4. จึงปล่อย storefront (compose prod: storefront รอ server `service_healthy` — แต่ healthy ไม่ได้แปลว่า reindex เสร็จ จึงต้องทำข้อ 3)
 ปล่อย storefront ก่อนข้อ 3 → หน้า `/store` query field ที่ยังไม่มีใน index
 
+## อัปเกรด/ย้อนกลับ Medusa
+ใช้ทุกครั้งที่ bump `@medusajs/*` (ADR-039 ข้อ 5, spec 07 กฎข้อ 29) ต่อจากหัวข้อ "ลำดับ release"
+
+**ก่อน migrate ทุกครั้ง** ถ่าย snapshot DB ก่อน `medusa db:migrate` ตาม `docs/ops/database.md` หัวข้อ "Backup และ restore ของ Postgres"
+(managed Postgres: snapshot ของ provider; compose: `pg_dump` ตามหัวข้อย่อย "Backup รายวัน") แล้วจดชื่อไฟล์/เวลาไว้ — migration ของ Medusa
+ไม่มี down ที่รองรับ การย้อนกลับจึงต้องใช้ snapshot นี้ และข้อมูลหลังเวลา snapshot ต้องตามแก้ตาม `database.md` หัวข้อย่อย "Restore" ข้อ 8
+
+**ก่อน deploy 2.22.7 ขึ้นไปครั้งแรก (จาก ≤ 2.22.6)** Medusa 2.22.7 (#17514) ปฏิเสธ `max_quantity` ว่างของ promotion ที่ allocation `each`/`once`
+(2.22.1 รับ `null` ได้) — promotion เดิมแบบนั้นยังใช้ได้ แต่**แก้ใน admin/API ไม่ได้**จนกว่าจะตั้งค่า ตรวจบน DB production ก่อน deploy:
+```sql
+SELECT p.id, p.code, m.allocation
+FROM promotion p
+JOIN promotion_application_method m ON m.promotion_id = p.id
+WHERE m.allocation IN ('each', 'once') AND m.max_quantity IS NULL
+  AND p.deleted_at IS NULL AND m.deleted_at IS NULL;
+```
+ว่าง → deploy ได้; มีแถว → แยกตามคอลัมน์ `allocation` (หลังถ่าย snapshot; `GB-*` แก้ใน admin ไม่ได้เพราะ guard ของ GB-25 จึงใช้ SQL) แล้วรัน SELECT ซ้ำให้ว่าง
+- `each` + `null`: Medusa คิดส่วนลดเป็น 1 ชิ้นต่อ line (`max_quantity ?? 1`) → ตั้งเท่าพฤติกรรมเดิม `UPDATE promotion_application_method SET max_quantity = 1 WHERE allocation = 'each' AND promotion_id IN (<id ที่พบ>);`
+  (ถ้าตั้งใจให้ลดมากกว่า 1 ชิ้น ให้ owner กำหนดตัวเลขแทน 1) — ต้นแบบซื้อกลุ่ม `GBT-*` ที่ยังว่าง `createGroupWorkflow` clone เป็น 1 ให้เอง (OPS-44)
+- `once` + `null`: Medusa คิดโควตาเป็น 0 = **ไม่ลดเลย** (`remainingQuota = maxQuantity ?? 0`) จึงไม่มีค่าที่เท่าเดิม → owner ตัดสินว่าจะตั้งจำนวนชิ้นเอง
+  (`UPDATE … SET max_quantity = <จำนวนที่ owner กำหนด> WHERE promotion_id = <id>`) หรือปิด promotion นั้น — ต้นแบบ `GBT-*` แบบนี้สร้างกลุ่มไม่ได้
+  (`createGroupWorkflow` ตอบ error ให้ตั้ง `max_quantity`) จนกว่าจะตั้งค่า
+
+**bump ที่ BullMQ ไม่เปลี่ยน major** (เช่น 2.22.1 → 2.22.7 ยังเป็น bullmq 5.13.0): deploy ตามหัวข้อ "ลำดับ release" ได้ตามปกติ
+ย้อนกลับ = revert merge commit ใน develop เป็น PR, deploy image เดิม และ restore snapshot ถ้า migration ใหม่ทำให้ image เดิมใช้ไม่ได้ — Redis ไม่ต้องทำอะไร
+
+**bump ที่ BullMQ เปลี่ยน major** (2.22.x → 2.23.x: bullmq 5.13.0 → 6.7.6, ioredis 5 → 6) — เหตุผล:
+BullMQ 6 ไม่รองรับ repeatable job แบบเก่า (ใช้ Job Scheduler แทน — migration guide v5→v6 ของ BullMQ) Medusa 2.23.x ย้ายของเดิมเองตอนบูต (กลไกอยู่ในขาไปข้อ 4)
+และ `jobId` ที่มี `:` จะถูกเก็บเป็น `|` (BullMQ 6 ไม่รับ `:` ใน custom id — `workflow-orchestrator-storage.ts` `getJobId` และ `event-bus-redis.ts`)
+ส่วน bullmq 5.13 ไม่รู้จัก Job Scheduler และหา job ด้วย id `:` เท่านั้น ถ้ารุ่นเก่ากับรุ่นใหม่รันพร้อมกันหรือย้อนกลับไปทับ Redis เดิม
+schedule/retry/timeout ของ workflow จะซ้ำหรือหาย
+- ขาไป
+  1. หยุด server และ worker **ทุก instance พร้อมกัน** — ห้าม rolling deploy: compose `docker compose -f docker-compose.prod.yml --profile storefront stop storefront server worker`
+     (หยุด storefront ด้วยแบบ `database.md` "Restore" ข้อ 1 — ถ้าเปิด storefront ไว้ ลูกค้าจะเจอ error ตลอด downtime)
+  2. ถ่าย snapshot DB (ข้างบน) หลังหยุดแล้ว จึงไม่มี order/payment ที่เข้ามาหลัง snapshot
+  3. deploy image ใหม่ทั้ง server และ worker พร้อมกัน: compose `docker compose -f docker-compose.prod.yml up -d --wait server worker`
+     (service `migrate` รันก่อน) แล้วทำ "ลำดับ release" ข้อ 3–4 ก่อนเปิด storefront
+  4. ไม่ล้าง Redis ในขาไป (ล้างแล้ว retry/timeout ของ workflow ที่ค้าง, event ที่ยังไม่ประมวลผล เช่นอีเมล order และ session ของทุกคนหาย) แต่**ต้องตรวจหลังบูต**
+     เพราะ CI เริ่มจาก Redis ว่างเสมอ จึงไม่เคยทดสอบการย้ายข้อมูลเดิม — กลไกของ 2.23.x (`workflow-orchestrator-storage.ts`):
+     - queue `medusa-workflows`: `removeAllRepeatableJobs` ลบ repeatable ทั้งหมดตอนบูต; queue `workflows-cleaner`: ลบทั้งหมดยกเว้น `clear-expired-executions` แล้ว `upsertJobScheduler` ตัวนั้นใหม่
+     - queue `medusa-workflows-jobs` (scheduled job ใน `src/jobs/` ทั้ง 4 ตัว) ไม่ถูกล้าง แต่ถูกย้ายแบบทับที่: `schedule()` เรียก `upsertJobScheduler("schedule_job-<name>")`
+       ด้วย id เดียวกับ key repeatable ที่ 2.22.x เขียนไว้ และ `addJobScheduler-11.lua` ของ BullMQ 6.7.6 ลบ delayed job `repeat:<id>:<millis>` ตัวเก่าแล้วเขียน hash ใหม่ (มี field `ic`)
+     - job ที่ค้างด้วย id `:` ยังหาเจอผ่าน `getLegacyJobId`
+
+     ตรวจด้วย `redis-cli` (compose: `docker compose -f docker-compose.prod.yml exec -T redis redis-cli …`; prefix เริ่มต้น `bull` — เราไม่ตั้ง prefix)
+     - `ZRANGE bull:medusa-workflows-jobs:repeat 0 -1` = `schedule_job-affiliate-maturity`, `schedule_job-evoucher-daily`, `schedule_job-group-buy-deadline`,
+       `schedule_job-refund-failure-scan` ครบ 4 ตัวและไม่มีอย่างอื่น
+     - `HGET bull:medusa-workflows-jobs:repeat:schedule_job-group-buy-deadline ic` ไม่ว่าง (BullMQ 6 เขียน `ic` เฉพาะ Job Scheduler)
+     - `ZRANGE bull:workflows-cleaner:repeat 0 -1` = `clear-expired-executions` ตัวเดียว
+     - `ZRANGE bull:medusa-workflows:repeat 0 -1` ว่าง
+     - log ของ worker ไม่มี `Legacy repeatable job metadata`
+
+     ข้อใดไม่ผ่าน → หยุด server และ worker ทุก instance → `redis-cli FLUSHALL` → `docker compose -f docker-compose.prod.yml up -d --wait server worker`
+     (scheduled job ลงทะเบียนใหม่เองตอนบูต; ผู้ใช้ต้อง login ใหม่ และ retry/event ที่ค้างหาย — ตามแก้ตาม `database.md` "Restore" ข้อ 8) แล้วตรวจซ้ำ
+- **ห้าม downgrade** (deploy image เดิมทับ Redis เดิม) หลังรุ่นใหม่เริ่มทำงานแล้ว — ต้องย้อนกลับตามลำดับนี้เท่านั้น
+- ย้อนกลับ
+  1. หยุด server และ worker **ทุก instance พร้อมกัน** (คำสั่งเดียวกับขาไปข้อ 1)
+  2. restore snapshot ที่ถ่ายก่อน migrate (ขาไปข้อ 2) ตาม `database.md` หัวข้อย่อย "Restore" ข้อ 2–4
+  3. ล้าง Redis ทั้ง instance: compose `docker compose -f docker-compose.prod.yml exec -T redis redis-cli FLUSHALL`
+     (managed Redis: flush ผ่าน console ของ provider) — queue, schedule, lock, cache และ session หายหมด ลูกค้าและแอดมินต้อง **login ใหม่**
+     และ event/job ที่ยังไม่ประมวลผลหาย (ตามแก้ตาม `database.md` หัวข้อย่อย "Restore" ข้อ 8)
+  4. deploy image เดิม (tag release ก่อนขั้น 2.23.x) ทั้ง server และ worker แล้วทำ "ลำดับ release" ข้อ 3–4 และ revert merge commit ใน develop เป็น PR
+- dev/server ทดสอบ: หลัง pull ขั้น 2.23.x ให้หยุด backend และ worker → ล้าง Redis (`docker compose exec -T redis redis-cli FLUSHALL`) → start backend และ worker ใหม่
+  (มีผลเฉพาะที่รันแบบ production ซึ่งใช้ Redis — `medusa develop` และ jest ใช้ module in-memory ตามหัวข้อ "Redis modules")
+- ค้น job ใน BullMQ ด้วยมือ (เช่น `redis-cli`): ตั้งแต่ 2.23.x `jobId` ที่มี `:` ถูกเก็บเป็น `|` เช่น `retry:<workflow>:<transaction>:…` → `retry|<workflow>|<transaction>|…`
+- Redis ที่ใช้ TLS: `REDIS_URL` ต้องเป็น `rediss://` (หัวข้อ "Redis modules")
+
 ## เงินถูกตัดแต่ไม่มี order (ADR-015)
 ที่มา: Medusa 2.22.1 ลบ payment session ได้แม้ PaymentIntent (PI) `succeeded` แล้ว (ADR-015, spec 06 กฎข้อ 7) guard บน
 `POST /store/payment-collections/:id/payment-sessions` ตอบ 409 `PAYMENT_ALREADY_COMPLETED` แทนการลบ แต่ยังเหลือ race สั้นๆ ที่ owner ยอมรับ
@@ -353,25 +425,27 @@ Medusa 2.22.1 `compensatePaymentIfNeededStep` คืนเงินเต็ม�
 ตอน bump `@medusajs/*` ตรวจว่าสอง log นี้ยังเกิด (spec 07 checklist bump ข้อ 11; integration `complete-after-payment-log.spec.ts`) แล้วปรับหัวข้อนี้
 
 ## คืนเงินล้ม/ค้าง (ADR-029)
-ที่มา: Medusa 2.22.1 `refundPaymentsWorkflow` (ทางคืนเงินของ complete cart ล้มหลังตัดเงิน, admin ยกเลิก order, GB-21, script `refund-orphan-payment`)
-**กลืน error** ของ provider — เขียนแค่ log `Error was thrown trying to cancel payment - <payment_id> - …` ไม่มี event; Payment module เก็บแถว refund
+ที่มา: Medusa `refundPaymentsWorkflow` (ทางคืนเงินของ complete cart ล้มหลังตัดเงิน, admin ยกเลิก order, GB-21, script `refund-orphan-payment`)
+**กลืน error** ของ provider — เขียนแค่ log `Error was thrown trying to refund payment - <payment_id> - …` (ข้อความของ 2.22.7; 2.22.1 ใช้ "…cancel payment…"
+— ขึ้นต้นเหมือนบรรทัดของหัวข้อ OPS-32 ข้างบน จึงตัดสินจาก `refunds` ของ payment เสมอ ไม่ใช่จากข้อความ) ไม่มี event; Payment module เก็บแถว refund
 `failed` (soft-delete) หรือ `pending` (ระหว่างรอ provider) ไว้ job `refund-failure-scan` (worker, ทุก 15 นาที, `apps/backend/src/jobs/refund-failure-scan.ts`)
 ตรวจแถวย้อนหลัง 7 วัน แล้วเขียน log error ขึ้นต้นด้วย code (มี `refund_id`, `payment_id`, `amount`, `currency_code`, `provider_id`, `cart_id`/`order_id`, `note`)
 และส่งอีเมล template `refund-failed` หา `OPS_ALERT_EMAIL` ครั้งเดียวต่อแถว refund (ไม่ตั้ง env → log error ซ้ำทุกรอบจนพ้น 7 วัน + warn)
 เกิน 200 แถวต่อรอบ → warn `REFUND_SCAN_TRUNCATED`: job ตรวจเฉพาะ 200 แถวที่ใหม่ที่สุด (เรียง `created_at` ใหม่ก่อน — spec 06 กฎข้อ 26c) refund ที่เพิ่งล้มจึงถูกแจ้งภายในรอบเสมอ
 แถวที่เก่ากว่านั้นไม่ถูกตรวจในรอบนั้น (ปกติถูกแจ้งไปแล้วในรอบก่อน แต่ถ้าล้มพร้อมกันเกิน 200 แถวใน 15 นาที แถวเก่าของชุดนั้นมีแค่ warn)
-— ตรวจ refund ที่ล้ม/ค้างด้วยมือ (`GET /admin/payments/<payment_id>` ของ payment ที่มี log `Error was thrown trying to cancel payment`)
+— ตรวจ refund ที่ล้ม/ค้างด้วยมือ (`GET /admin/payments/<payment_id>` ของ payment ที่มี log `Error was thrown trying to refund payment`)
 อีเมลที่ส่งล้ม (Resend ล่ม/429) ถูกส่งใหม่รอบถัดไปจนสำเร็จหนึ่งฉบับ (แถว notification ที่ล้มถูก soft-delete ก่อนส่งใหม่)
 
 ### `REFUND_FAILED` — provider ปฏิเสธ refund และ payment ยังมียอดที่ไม่ถูกคืน
-1. `GET /admin/payments/<payment_id>` → ดู `captures`/`refunds` ว่ายอดคงเหลือ (captured − refunded) ยังเท่าไร และหา log `Error was thrown trying to cancel payment`
+1. `GET /admin/payments/<payment_id>` → ดู `captures`/`refunds` ว่ายอดคงเหลือ (captured − refunded) ยังเท่าไร และหา log `Error was thrown trying to refund payment`
    ของ payment นั้นเพื่อดูสาเหตุจาก provider
 2. collection **ไม่ผูก order** (`cart_id` ใน alert, `order_id` ว่าง) → script `refund-orphan-payment` ตามหัวข้อ "เงินถูกตัดแต่ไม่มี order (ADR-015)"
    (`medusa exec ./src/scripts/refund-orphan-payment.ts <payment_id>`)
 3. collection **ผูก order** → Refund ใน admin ที่หน้า order (ยอดที่เหลือ)
 4. Stripe ปฏิเสธซ้ำ (เช่นพร้อมเพย์ "Cannot send email" — Stripe ส่งอีเมลขอเลขบัญชีลูกค้าไม่ได้) → คืนนอก Stripe (โอนเงิน) แล้ว note ใน order (ถ้ามี)
    และบันทึก incident (payment, จำนวนเงิน, วิธีคืน, ผู้ทำ)
-5. order ที่ยกเลิกแล้ว refund ล้ม: Medusa เพิ่ม order transaction ของ refund **แม้ refund ล้ม** → ยอด refund ใน order ไม่ตรงเงินจริง — note ไว้ใน order และ incident
+5. order ที่ยกเลิกแล้ว refund ล้ม: ตั้งแต่ Medusa 2.22.7 (#17748) refund ที่ล้มไม่เพิ่ม order transaction แล้ว (2.22.1 เพิ่มให้จนยอดใน order ไม่ตรงเงินจริง)
+   — order ที่ refund ล้มก่อน bump ยังมี transaction เกินอยู่ ให้ note ไว้ใน order และ incident
 
 ### `REFUND_STUCK` — แถว refund `pending` ไม่ขยับเกิน 60 นาที (process ตายระหว่างรอ provider = ไม่รู้ผล)
 **ตรวจ refund ของ PI ใน Stripe Dashboard ก่อน**คืนซ้ำ (กันคืนสองครั้ง): มี refund ของยอดนี้แล้ว → ไม่ต้องคืนเพิ่ม note + incident; ไม่มี → ทำตาม `REFUND_FAILED` ข้อ 2–4
@@ -396,7 +470,7 @@ Medusa **ยังแสดงว่าคืนแล้ว** (บันทึ�
 
 ## ตรวจสอบ
 - `pnpm --filter backend test:unit` — `src/__tests__/medusa-config.infra.unit.spec.ts`
-- `pnpm --filter backend test:unit` — `src/__tests__/ops-runbook.unit.spec.ts` (หัวข้อ ADR-015, `OPS_ALERT_EMAIL`, Alerts, redact/access log, หลัง go-live และคืนเงินล้ม/ค้าง ADR-029)
+- `pnpm --filter backend test:unit` — `src/__tests__/ops-runbook.unit.spec.ts` (หัวข้อ ADR-015, `OPS_ALERT_EMAIL`, Alerts, redact/access log, หลัง go-live, คืนเงินล้ม/ค้าง ADR-029 และอัปเกรด/ย้อนกลับ Medusa)
 - `pnpm --filter backend test:unit` — `src/lib/__tests__/json-logger.unit.spec.ts` (`worker_mode` ใน log JSON)
 - `pnpm --filter backend test:unit` — `src/__tests__/prod-guards.unit.spec.ts` (OPS-7 guards, env ใน `ci.yml`, หัวข้อ Go-live checklist)
 - `pnpm --filter backend test:unit` — `src/__tests__/backup-runbook.unit.spec.ts` (runbook backup/restore ใน `docs/ops/database.md`, OPS-5)

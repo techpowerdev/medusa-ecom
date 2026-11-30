@@ -250,6 +250,10 @@ medusaIntegrationTestRunner({
       expect(payments[0].refunds).toEqual([expect.objectContaining({ note: "Refunded due to cart completion failure" })])
 
       // log หลอกของ Medusa 2.22.1 ยังเกิดหลังบรรทัดของเรา (ที่ runbook อ้าง) — ถ้า bump แล้วหายไปให้ทบทวน runbook
+      // OPS-44 (spec 07 กฎข้อ 26b): ตั้งแต่ 2.22.7 `refundPaymentsStep` ก็ log "…trying to refund payment…" เมื่อคืนเงินล้ม — ที่นี่คืนสำเร็จ
+      // (refunds 1 รายการข้างบน) จึงต้องมีบรรทัดเดียวและเป็นของ compensatePaymentIfNeededStep (recreate session) ไม่ใช่ของ refundPaymentsStep
+      const refundErrors = error.mock.calls.filter((c) => String(c[0]).includes("Error was thrown trying to refund payment"))
+      expect(refundErrors).toHaveLength(1)
       const refundError = error.mock.calls.findIndex((c) => String(c[0]).includes("Error was thrown trying to refund payment"))
       expect(refundError).toBeGreaterThan(-1)
       const markerOrder = warn.mock.invocationCallOrder[warn.mock.calls.findIndex((c) => String(c[0]) === lines[0])]

@@ -1,3 +1,4 @@
+import { MedusaError } from "@medusajs/framework/utils"
 import {
   buildGroupPromotionInput,
   generateJoinToken,
@@ -61,7 +62,7 @@ describe("buildGroupPromotionInput", () => {
           type: "fixed",
           value: 100,
           currency_code: "thb",
-          max_quantity: null,
+          max_quantity: 2,
           target_rules: [],
         },
         rules: [],
@@ -75,11 +76,60 @@ describe("buildGroupPromotionInput", () => {
       allocation: "each",
       value: 100,
       currency_code: "thb",
-      max_quantity: null,
+      max_quantity: 2,
       target_rules: [],
     })
     expect(fixed.rules).toEqual([])
     expect(fixed.is_tax_inclusive).toBe(false)
+  })
+
+  // OPS-44 (spec 07 กฎข้อ 26a0, review #685): Medusa 2.22.7 (#17514) ปฏิเสธ max_quantity null ของ each/once แต่ต้นแบบที่สร้างบน 2.22.1
+  // อาจเป็น null (validator ของเรา/Medusa รับ nullish และ 2.22.1 ตรวจแค่ isDefined)
+  // each: Medusa คิด null เป็น 1 ชิ้น (`@medusajs/utils` totals/promotion `max_quantity ?? 1`) → clone เป็น 1 ยอดเท่าเดิม
+  it("allocation each + template max_quantity null → clones max_quantity 1", () => {
+    const input = buildGroupPromotionInput(
+      { ...template, application_method: { ...template.application_method, allocation: "each", max_quantity: null } },
+      "T",
+      "camp_1"
+    )
+    expect(input.application_method.max_quantity).toEqual(1)
+  })
+
+  // once: Medusa คิด null เป็นโควตา 0 = ไม่ลดเลย (`@medusajs/promotion` compute-actions/line-items `remainingQuota = maxQuantity ?? 0`)
+  // → ไม่มีค่าที่ "เท่าเดิม" ให้ clone จึงต้อง error ให้แอดมินตั้ง max_quantity ของต้นแบบเอง
+  it("allocation once + template max_quantity null → throws invalid_data asking to set max_quantity on the template", () => {
+    let error: unknown
+    try {
+      buildGroupPromotionInput(
+        { ...template, application_method: { ...template.application_method, allocation: "once", max_quantity: null } },
+        "T",
+        "camp_1"
+      )
+    } catch (e) {
+      error = e
+    }
+    expect(error).toBeInstanceOf(MedusaError)
+    expect(error).toMatchObject({ type: MedusaError.Types.INVALID_DATA })
+    expect((error as Error).message).toContain(template.code)
+    expect((error as Error).message).toContain("max_quantity")
+  })
+
+  it("allocation once + template max_quantity set → clones it as is", () => {
+    const input = buildGroupPromotionInput(
+      { ...template, application_method: { ...template.application_method, allocation: "once", max_quantity: 3 } },
+      "T",
+      "camp_1"
+    )
+    expect(input.application_method.max_quantity).toEqual(3)
+  })
+
+  it("allocation across + template max_quantity null → keeps null (Medusa ห้ามตั้ง max_quantity กับ across)", () => {
+    const input = buildGroupPromotionInput(
+      { ...template, application_method: { ...template.application_method, allocation: "across", max_quantity: null } },
+      "T",
+      "camp_1"
+    )
+    expect(input.application_method.max_quantity).toBeNull()
   })
 
   // GB-26 (spec 04 กฎข้อ 51b, AC-69b, ADR-026 ภาคผนวก): link group_buy_campaign.campaign เป็น source of truth

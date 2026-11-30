@@ -1,5 +1,6 @@
+import { execFileSync } from "child_process"
 import { Writable } from "stream"
-import { buildJsonLogger } from "../json-logger"
+import { buildJsonLogger, loadOra } from "../json-logger"
 
 // OPS-3 (spec 07 AC-18, ADR-012 ภาคผนวก): log JSON ของ backend มี field `worker_mode` จาก env MEDUSA_WORKER_MODE
 // เพื่อให้กฎ alert `Error running event bus worker` กรองเฉพาะ process worker ได้
@@ -93,6 +94,29 @@ describe("buildJsonLogger (OPS-3, AC-18)", () => {
   it("development → undefined (ใช้ logger ของ Medusa ตามเดิม: format CLI + spinner)", () => {
     expect(buildJsonLogger({ NODE_ENV: "development", MEDUSA_WORKER_MODE: "worker" })).toBeUndefined()
     expect(buildJsonLogger({})).toBeUndefined()
+  })
+
+  // OPS-44 (เช็กลิสต์ bump ข้อ 5): ตั้งแต่ @medusajs/cli 2.22.7 `ora` เป็น ESM-only (^9) — Reporter ของ Medusa ใช้
+  // `require("ora").default` และยอมให้เป็น undefined ใน jest; นอก jest (Node 22 require ESM ได้) ต้องได้ function
+  it("ora ที่ resolve จาก @medusajs/cli โหลดได้นอก jest และ `.default` เป็น function (ทาง activityLogger)", () => {
+    const script = [
+      "const { createRequire } = require('module')",
+      "const ora = createRequire(require.resolve('@medusajs/cli/package.json'))('ora')",
+      "process.stdout.write(typeof ora.default)",
+    ].join(";")
+    const out = execFileSync(process.execPath, ["-e", script], { cwd: __dirname }).toString()
+    expect(out).toBe("function")
+  })
+
+  // review #685 nit 1: ตรวจโค้ดของเรา (ไม่ใช่ package) — ต้องหยิบ `.default` ของ module ESM ที่ require ได้ และคืน undefined เมื่อโหลดไม่ได้
+  it("loadOra คืน `.default` ของ ora ที่โหลดได้ และ undefined เมื่อ require ล้ม (jest)", () => {
+    const spinner = () => undefined
+    expect(loadOra(() => ({ default: spinner }))).toBe(spinner)
+    expect(
+      loadOra(() => {
+        throw new Error("Must use import to load ES Module")
+      })
+    ).toBeUndefined()
   })
 })
 
