@@ -11,8 +11,8 @@ const SignInPrompt = () => {
         </p>
       </div>
       <div>
-        {/* CORE-103 (spec 01 กฎข้อ 165a): login แล้วกลับ /cart */}
-        <AccountLink className={buttonVariants({ variant: "outline" })} data-testid="sign-in-button">
+        {/* CORE-103 (spec 01 กฎข้อ 165a): login แล้วกลับ /cart; CORE-99 (กฎข้อ 155e): testid ไม่ซ้ำกับ submit ของ login */}
+        <AccountLink className={buttonVariants({ variant: "outline" })} data-testid="cart-sign-in-link">
           เข้าสู่ระบบ
         </AccountLink>
       </div>
