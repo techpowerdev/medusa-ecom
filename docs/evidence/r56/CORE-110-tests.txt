@@ -54,3 +54,18 @@ CORE-110 — overview บัญชี: listOrders/GB-8 ล้ม → overview-or
 รันซ้ำ core-92-overview-pagination + sfui-9d-font:
   3 passed (8.3s)
 project unit: e2e/sfui-baseline.unit.spec.ts 6 passed, evidence-budget 1 passed
+
+== แก้ตาม CI #722 (lint-typecheck): e2e/sfui-21-consistency.unit.spec.ts AC-71 (1) ==
+สาเหตุ: รอบแรกรันเฉพาะ test:e2e:unit evidence-budget + sfui-baseline ไม่ใช่ทั้งชุด project unit จึงไม่เห็น AC-71 (1)
+  (overview-orders-error มี text-destructive + testid นอกแถว ไม่รวม ของกฎ 74c spec 09)
+แก้: เพิ่ม overview-orders-error ใน DESTRUCTIVE_EXCLUDED + แถวในตารางกฎ 74c (ไม่รวม) — คง style เดียวกับ group-orders-error ตาม AC-242
+หลัง merge origin/develop 9bf71287:
+pnpm --filter storefront test:e2e:unit (ทั้งชุด, --project=unit):
+  326 passed (11.7s)
+vitest overview (core-110 + core-98 + core-92):
+ Test Files  3 passed (3)
+      Tests  20 passed (20)
+vitest ทั้งชุด:
+ Test Files  174 passed (174)
+      Tests  2453 passed (2453)
+pnpm lint: 0 errors (warning เดิม backend 4, storefront 29) · pnpm typecheck: ผ่าน
