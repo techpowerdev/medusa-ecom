@@ -4,7 +4,11 @@ import FeaturedProducts from "@modules/home/components/featured-products"
 import HomeCampaigns from "@modules/home/components/campaigns"
 import Hero from "@modules/home/components/hero"
 import { listCollections } from "@lib/data/collections"
-import { listActiveFlashCampaigns } from "@lib/data/flash-sales"
+import {
+  listActiveFlashCampaigns,
+  listFlashCampaignProductIds,
+} from "@lib/data/flash-sales"
+import { FLASH_CAMPAIGN_CARD_LIMIT } from "@lib/util/flash-sale"
 import { listActiveGroupBuyCampaigns } from "@lib/data/group-buy"
 import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions, listRegionsUncached } from "@lib/data/regions"
@@ -58,8 +62,25 @@ export default async function Home(props: {
     listActiveFlashCampaigns(),
     listActiveGroupBuyCampaigns(),
   ])
+  // FS-44 (spec 03 กฎข้อ 49a): สินค้า ≤ 4 ชิ้นต่อแคมเปญ flash (พร้อมกัน; ล้ม → 0 ชิ้น) — รายละเอียดรวมกับ group buy ใน listProducts ครั้งเดียว
+  const flashProducts = Object.fromEntries(
+    await Promise.all(
+      flashSales.map(
+        async (sale) =>
+          [
+            sale.id,
+            await listFlashCampaignProductIds(sale.id, {
+              limit: FLASH_CAMPAIGN_CARD_LIMIT,
+            }),
+          ] as const
+      )
+    )
+  )
   const productIds = Array.from(
-    new Set(groupCampaigns.flatMap((c) => (c.product_id ? [c.product_id] : [])))
+    new Set([
+      ...groupCampaigns.flatMap((c) => (c.product_id ? [c.product_id] : [])),
+      ...Object.values(flashProducts).flatMap((r) => r.product_ids),
+    ])
   )
   const campaignProducts = productIds.length
     ? await listProducts({
@@ -111,6 +132,8 @@ export default async function Home(props: {
         flashSales={flashSales}
         groupCampaigns={groupCampaigns}
         products={campaignProducts}
+        flashProducts={flashProducts}
+        regionId={region.id}
         countryCode={countryCode}
         // เวลาที่ render (หน้า static/ISR) ใช้เริ่มนับถอยหลัง — client เดินต่อจากเวลาจริง
         // eslint-disable-next-line react-hooks/purity
