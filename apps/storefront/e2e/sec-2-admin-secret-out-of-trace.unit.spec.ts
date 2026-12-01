@@ -180,7 +180,7 @@ test.describe("AC-211 helper admin-auth", () => {
     expect(JSON.parse(String(calls[0].init.body))).toEqual({ email: EMAIL, password: PASSWORD })
   })
 
-  test("adminSessionCookie POST /auth/session ด้วย Bearer และคืน cookie session ตาม Set-Cookie", async () => {
+  test("adminSessionCookie POST /auth/session ด้วย Bearer และคืน cookie ตาม Set-Cookie ตัวเดียว (ไม่ hard-code ชื่อ)", async () => {
     const expires = new Date(Date.UTC(2030, 0, 2, 3, 4, 5))
     stubFetch(
       { status: 200, body: { token: TOKEN } },
@@ -188,7 +188,7 @@ test.describe("AC-211 helper admin-auth", () => {
         status: 200,
         body: { user: {} },
         headers: [
-          ["set-cookie", `connect.sid=s%3Aabc.def; Path=/; Expires=${expires.toUTCString()}; HttpOnly; Secure; SameSite=Lax`],
+          ["set-cookie", `sec2a.sid=s%3Aabc.def; Path=/; Expires=${expires.toUTCString()}; HttpOnly; Secure; SameSite=Lax`],
         ],
       }
     )
@@ -198,7 +198,7 @@ test.describe("AC-211 helper admin-auth", () => {
     expect(calls[1].init.method).toBe("POST")
     expect(new Headers(calls[1].init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`)
     expect(cookie).toEqual({
-      name: "connect.sid",
+      name: "sec2a.sid",
       value: "s%3Aabc.def",
       path: "/",
       expires: expires.getTime() / 1000,
@@ -209,31 +209,28 @@ test.describe("AC-211 helper admin-auth", () => {
   })
 
   test("Set-Cookie ไม่มี attribute → httpOnly/secure false, ไม่มี sameSite/expires", async () => {
-    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", "connect.sid=v1"]] })
-    expect(await adminSessionCookie()).toEqual({ name: "connect.sid", value: "v1", httpOnly: false, secure: false })
+    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", "other=v1"]] })
+    expect(await adminSessionCookie()).toEqual({ name: "other", value: "v1", httpOnly: false, secure: false })
   })
 
-  test("มีหลาย Set-Cookie → เลือก cookie session ของ Medusa (connect.sid) ไม่ใช่ตัวแรก", async () => {
+  test("มี Set-Cookie มากกว่าหนึ่งตัว → Error บอกจำนวนและชื่อ ไม่มีค่า (ไม่เลือกเงียบๆ)", async () => {
     stubFetch(
       { status: 200, body: { token: TOKEN } },
-      { status: 200, body: {}, headers: [["set-cookie", "lng=en; Path=/"], ["set-cookie", "connect.sid=s%3Asess; Path=/; HttpOnly"]] }
+      { status: 200, body: {}, headers: [["set-cookie", `lng=${TOKEN}; Path=/`], ["set-cookie", `sec2a.sid=${TOKEN}; HttpOnly`]] }
     )
-    expect(await adminSessionCookie()).toMatchObject({ name: "connect.sid", value: "s%3Asess", httpOnly: true })
-  })
-
-  test("ไม่มี cookie session ใน Set-Cookie → Error บอกชื่อ cookie ที่ได้ ไม่มีค่า", async () => {
-    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", `lng=${TOKEN}`]] })
     const message = ((await adminSessionCookie().catch((e: unknown) => e)) as Error).message
     expect(message).toContain("POST /auth/session")
-    expect(message).toContain("connect.sid")
+    expect(message).toContain("2")
     expect(message).toContain("lng")
+    expect(message).toContain("sec2a.sid")
     expect(message).not.toContain(TOKEN)
   })
 
-  test("/auth/session ไม่ตอบ Set-Cookie → Error บอก path ไม่มี token", async () => {
+  test("/auth/session ไม่ตอบ Set-Cookie → Error บอก path และจำนวน 0 ไม่มี token", async () => {
     stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {} })
     const message = ((await adminSessionCookie().catch((e: unknown) => e)) as Error).message
     expect(message).toContain("POST /auth/session")
+    expect(message).toContain("0")
     expect(message).not.toContain(TOKEN)
   })
 
@@ -289,7 +286,7 @@ test.describe("AC-211 helper admin-auth", () => {
   })
 
   test("ทุก call ส่ง AbortSignal (timeout)", async () => {
-    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", "connect.sid=b"]] })
+    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", "a=b"]] })
     await adminSessionCookie()
     expect(calls).toHaveLength(2)
     for (const call of calls) expect(call.init.signal).toBeInstanceOf(AbortSignal)

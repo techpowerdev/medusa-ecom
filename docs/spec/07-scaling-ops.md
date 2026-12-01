@@ -1158,7 +1158,7 @@ none (แก้เฉพาะ e2e support, script CI และ `ci.yml`)
     (g) e2e `e2e/sec-2-admin-auth.spec.ts` ตั้ง `test.use({ trace: "on" })` (ให้มี trace ให้สแกนแม้ผ่าน — คนละเรื่องกับ ADR-037 ที่ใช้กับ test ทั่วไป) เรียก `loginAdmin` และ `adminHeaders`
 
 ### Acceptance criteria (รอบ 55)
-- AC-210 (SEC-2a, กฎข้อ 30a–d) ☑ SEC-2a (`docs/evidence/r55/SEC-2a-tests.txt` — red บน develop 13 ล้ม/green 21 ผ่าน) static guard `sec-2-admin-secret-out-of-trace.unit.spec.ts` ผ่าน และ**ล้มบน develop** (`support/medusa.ts`, `support/admin.ts` อ่าน env; `loginAdmin` มี `.fill(`) — ผล red ใน PR;
+- AC-210 (SEC-2a, กฎข้อ 30a–d) ☑ SEC-2a (`docs/evidence/r55/SEC-2a-tests.txt` — red บน develop 13 ล้ม/green 20 ผ่าน) static guard `sec-2-admin-secret-out-of-trace.unit.spec.ts` ผ่าน และ**ล้มบน develop** (`support/medusa.ts`, `support/admin.ts` อ่าน env; `loginAdmin` มี `.fill(`) — ผล red ใน PR;
   test ย่อย "จับวิธีหลบ": `process.env["E2E_ADMIN_PASSWORD"]`, `process.env['SEED_ADMIN_PASSWORD']`, `env("E2E_ADMIN_PASSWORD", "SEED_ADMIN_PASSWORD")`, `const { SEED_ADMIN_PASSWORD: p } = process.env` → จับได้;
   `test.skip(!x, "ต้องตั้ง E2E_ADMIN_PASSWORD")` → ไม่จับ; mutation `loginAdmin` ใส่ `page.keyboard.type(x)` หรือ `page.evaluate` → ล้ม; ลบ `trace: "off"` ใน pay-19 → ล้ม
 - AC-211 (SEC-2a, กฎข้อ 30a) ☑ SEC-2a (`docs/evidence/r55/SEC-2a-tests.txt`) unit ของ helper ในไฟล์เดียวกับ guard `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (กฎข้อ 30d1; stub `globalThis.fetch`, ค่าปลอมประกอบตอนรัน): `adminToken` POST ไป `/auth/user/emailpass` ด้วย JSON email/password แล้วคืน token;

@@ -5,9 +5,6 @@ import { BACKEND_URL } from "./fixtures"
 // HTML report (`Fill "<ค่า>"`) ซึ่ง CI อัปโหลดเป็น artifact ของ repo public
 
 const TIMEOUT_MS = 30_000
-// ชื่อ cookie session ของ Medusa: `sessionOptions?.name ?? "connect.sid"` (`@medusajs/framework` http/express-loader) —
-// medusa-config.ts ไม่ตั้ง sessionOptions.name
-const SESSION_COOKIE = "connect.sid"
 
 const env = (key: string, fallback: string) => {
   const value = process.env[key] || process.env[fallback]
@@ -96,7 +93,7 @@ function parseSetCookie(header: string): SessionCookie {
 }
 
 /**
- * cookie session ของ dashboard: `POST /auth/session` ด้วย Bearer (แบบที่ js-sdk ของ dashboard ทำหลัง login) — คืน cookie `connect.sid` ที่มีค่า/attribute
+ * cookie session ของ dashboard: `POST /auth/session` ด้วย Bearer (แบบที่ js-sdk ของ dashboard ทำหลัง login) — คืนชื่อ/ค่า/attribute
  * ตามที่ backend ตอบ; ส่ง `x-forwarded-proto: https` แบบ `ADMIN_UI_OPTIONS` เพราะ `medusa start` (production) ตั้ง cookie เป็น Secure
  * และเชื่อ proxy — ไม่งั้น express-session ไม่ส่ง Set-Cookie บน http
  */
@@ -107,11 +104,11 @@ export async function adminSessionCookie(): Promise<SessionCookie> {
     { headers: { authorization: `Bearer ${token}`, "x-forwarded-proto": "https" } },
     [token]
   )
+  // กฎข้อ 30a: ไม่ hard-code ชื่อ cookie — backend ต้องตอบ Set-Cookie ตัวเดียว (cookie session) ไม่งั้นล้มพร้อมจำนวน/ชื่อ (ไม่มีค่า)
   const cookies = res.headers.getSetCookie().map(parseSetCookie)
-  const session = cookies.find((cookie) => cookie.name === SESSION_COOKIE)
-  if (!session) {
-    const names = cookies.map((cookie) => cookie.name).join(", ") || "ไม่มี"
-    throw new Error(`admin auth POST /auth/session: ไม่มี Set-Cookie ${SESSION_COOKIE} (ได้: ${names})`)
+  if (cookies.length !== 1) {
+    const names = cookies.map((cookie) => cookie.name).join(", ")
+    throw new Error(`admin auth POST /auth/session: ต้องได้ Set-Cookie 1 ตัว ได้ ${cookies.length} ตัว${names ? ` (${names})` : ""}`)
   }
-  return session
+  return cookies[0]
 }
