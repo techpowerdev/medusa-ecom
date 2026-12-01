@@ -40,6 +40,17 @@
 - **Flash sale** (ADR-003): promotion ของ flash sale สร้างในหน้า Promotions นี้เช่นกัน — ถ้าเป็นแบบจำนวนเงินต้องเปิดสวิตช์ตามขั้นตอนข้างบน
 - **Group buy**: ระบบสร้าง promotion ให้เองและตั้ง Tax Inclusive = True อัตโนมัติ (spec 04 กฎข้อ 12) — ไม่ต้องทำอะไร
 
+## Flash sale: ตั้งสินค้าเป้าหมายด้วย "in"/"eq" เท่านั้น ถ้าต้องการให้การ์ดหน้าแรกแสดงสินค้า
+(FS-42, ADR-041 — spec 03 กฎข้อ 48) การ์ดแคมเปญ flash บนหน้าแรกและหน้า "ดูทั้งหมด" หาสินค้าของแคมเปญจากเงื่อนไขสินค้าเป้าหมาย (target rules)
+ของ promotion ที่เป็นส่วนลดสินค้า (Amount/Percentage off product):
+- ใช้ได้: operator **in** หรือ **eq** กับ Product, Product category, Product collection, Product type, Product tag
+  (รวม `items.product_id`/`items.variant_id` ที่สร้างผ่าน API)
+- **ระวัง operator "ne" (Not in)** หรือ operator อื่น: ส่วนลดในตะกร้ายังทำงานตามปกติ แต่ระบบหาสินค้าของ promotion นั้นไม่ได้ →
+  การ์ดบนหน้าแรกไม่มีแถวสินค้า และหน้า "ดูทั้งหมด" ไม่แสดงสินค้าจาก promotion นั้น (backend บันทึก warning พร้อม id ของ promotion)
+  — ถ้าต้องการ "ทุกอย่างยกเว้น X" ให้ระบุสินค้า/หมวด/คอลเลกชันที่ลดแทน
+- promotion ที่ไม่ตั้ง target rule เลย = ลดทุกสินค้า → การ์ดแสดงสินค้าทั้งร้าน (ใหม่ก่อน)
+- แก้ promotion แล้ว การ์ดหน้าแรก/หน้า "ดูทั้งหมด" อาจแสดงชุดเดิมได้ไม่เกินประมาณ 90 วินาที (cache แคตตาล็อก — ADR-017)
+
 ## แก้ไข order (Edit order) ที่มีส่วนลด flash sale — ตรวจยอดก่อนยืนยัน
 (OPS-47, ภาคผนวก ADR-009 ข้อ 3 — owner 2026-12-01) เมื่อแก้ไข order แล้วเปิด **carry over promotions** (คำนวณ promotion ของ order ใหม่):
 - order ที่ได้ราคา flash อยู่แล้ว แล้ว**เพิ่มสินค้าของแคมเปญ flash อื่น** → สินค้าที่เพิ่มจะได้ราคา flash ของแคมเปญนั้นด้วย (ต่างจากระบบก่อน Medusa 2.23)
