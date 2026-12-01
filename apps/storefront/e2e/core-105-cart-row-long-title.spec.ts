@@ -129,3 +129,44 @@ test("AC-235: ชื่อคำเดียวยาวใน items-table ข�
     await deleteAllThenExpectOk(request, admin, [productId && `/admin/products/${productId}`])
   }
 })
+
+// CORE-105 (กฎข้อ 166b, qa #725 D-1): เลือกจำนวนด้วยคีย์บอร์ดใน /cart → trigger disabled ระหว่างอัปเดต แล้ว focus กลับ trigger (เท่า develop)
+test("AC-236 (คีย์บอร์ด): Enter → ArrowDown → Enter แล้ว focus กลับ product-select-button หลังอัปเดตเสร็จ", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+}) => {
+  test.setTimeout(120_000)
+  const pk = await publishableKey(request, await adminHeaders(request))
+  const customer = await createCustomer(request, pk)
+  const cartId = await cartReadyForPayment(request, pk, customer)
+  await signInAs(context, baseURL!, customer)
+  await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL! }])
+
+  await step("เลือกจำนวน 2 ด้วยคีย์บอร์ด → ค่าเป็น 2, enable แล้ว, focus อยู่ที่ trigger", async () => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto(`/${CC}/cart`)
+    const trigger = page.getByTestId("cart-container").getByTestId("product-select-button")
+    await expect(trigger).toHaveAttribute("data-value", "1")
+    // ก่อน hydrate Enter ไม่เปิดเมนู — กดซ้ำจนเปิด (เปิดแล้วไม่กด Enter ซ้ำ: Enter บน item = เลือกค่า — แบบ openWithEnter ของ sfui-16)
+    await expect(async () => {
+      if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+        await trigger.focus()
+        await page.keyboard.press("Enter")
+      }
+      await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 1_000 })
+    }).toPass()
+    const option = (value: string) =>
+      page.getByTestId("product-select-button-options").locator(`[data-testid="product-select-button-option"][data-value="${value}"]`)
+    // Radix ย้าย focus ใน setTimeout — รอ focus ถึง item ก่อนกดคีย์ถัดไป
+    await expect(option("1")).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    await expect(option("2")).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(trigger).toHaveAttribute("data-value", "2", { timeout: 30_000 })
+    await expect(trigger).toBeEnabled()
+    await expect(trigger).toBeFocused()
+  })
+})

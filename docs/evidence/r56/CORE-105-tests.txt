@@ -36,3 +36,21 @@ $ npx playwright test --project=chromium --workers=2 e2e/{core-105,core-47,core-
 ## หลัง merge origin/develop (train #718 — PAY-30 แตะ cart.ts + e2e ใหม่ที่ใช้ product-select-button)
 $ npx playwright test --project=chromium --workers=2 e2e/{core-105,pay-30-cart-edit-paid-message,sfui-16-select,core-44,core-48,sfui-3c-select,core-72}*.spec.ts
 20 passed (1.6m)
+
+## แก้ qa #725 D-1 — focus กลับ product-select-button หลังอัปเดตเสร็จ (เลือกด้วยคีย์บอร์ด)
+### Red (ก่อนแก้ — commit 5db22514)
+- unit: src/core-105-qty-select-disabled.test.ts "เลือกด้วยคีย์บอร์ด → หลังอัปเดตเสร็จ focus กลับ trigger" → 1 failed / 6 (activeElement ≠ trigger)
+$ npx playwright test --project=chromium e2e/core-105-cart-row-long-title.spec.ts -g "คีย์บอร์ด"
+Error: expect(locator).toBeFocused() failed
+Expected: focused
+Received: inactive
+1 failed
+### Green
+$ npx vitest run src/core-105-qty-select-disabled.test.ts → Tests 6 passed (6) (รวม "ย้าย focus ไปที่อื่นระหว่างรอ → ไม่ดึง focus กลับ")
+$ npx vitest run (ทั้งชุด storefront)
+ Test Files  172 passed (172)
+      Tests  2435 passed (2435)
+$ pnpm lint && pnpm typecheck → 0 error (exit 0)
+$ npx playwright test --project=chromium --workers=2 e2e/{core-105-cart-row-long-title,sfui-16-select,core-48-cart-insufficient-stock,core-44-cart-summary-qty,sfui-3c-select}.spec.ts
+16 passed (55.3s)
+$ pnpm --filter storefront test:e2e:unit evidence-budget → 1 passed

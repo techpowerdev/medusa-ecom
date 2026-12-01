@@ -129,4 +129,27 @@ describe("Select จำนวน disabled ระหว่างอัปเด�
     expect(trigger().disabled).toBe(false)
     expect(document.querySelector('[data-testid="product-error-message"]')).not.toBeNull()
   })
+
+  // qa #725 D-1: Radix คืน focus ให้ trigger ตอนเมนูปิด แต่ trigger disabled อยู่ → focus หลุดไป body
+  it("เลือกด้วยคีย์บอร์ด → หลังอัปเดตเสร็จ focus กลับ trigger (a11y เท่า develop)", async () => {
+    const call = pending()
+    updateLineItem.mockReturnValueOnce(call.promise)
+    trigger().focus()
+    await choose("2")
+    await act(async () => call.resolve({ ok: true }))
+    expect(trigger().disabled).toBe(false)
+    expect(document.activeElement).toBe(trigger())
+  })
+
+  it("ผู้ใช้ย้าย focus ไปที่อื่นระหว่างรอ → ไม่ดึง focus กลับ", async () => {
+    const other = document.createElement("button")
+    document.body.appendChild(other)
+    const call = pending()
+    updateLineItem.mockReturnValueOnce(call.promise)
+    trigger().focus()
+    await choose("2")
+    other.focus()
+    await act(async () => call.resolve({ ok: true }))
+    expect(document.activeElement).toBe(other)
+  })
 })

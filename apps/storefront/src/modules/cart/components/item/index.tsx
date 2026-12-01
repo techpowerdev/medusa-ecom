@@ -25,7 +25,7 @@ import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Spinner from "@modules/common/icons/spinner"
 import Thumbnail from "@modules/products/components/thumbnail"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 export const UPDATE_QUANTITY_FAILED = "แก้ไขจำนวนสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
 
@@ -62,6 +62,7 @@ const Item = ({
 }: ItemProps) => {
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   const changeQuantity = async (quantity: number) => {
     setError(null)
@@ -70,6 +71,17 @@ const Item = ({
     setError(await changeLineQuantity(item.id, quantity))
     setUpdating(false)
   }
+
+  // CORE-105 (qa #725 D-1): Radix คืน focus ให้ trigger ตอนเมนูปิด แต่ตอนนั้น trigger disabled อยู่ → focus หลุดไป body
+  // หลังอัปเดตเสร็จ (trigger enable แล้ว) คืน focus ให้ trigger เฉพาะเมื่อ focus ยังไม่ได้อยู่ที่อื่น — ไม่ดึง focus จากที่ผู้ใช้ย้ายไป
+  const wasUpdating = useRef(false)
+  useEffect(() => {
+    if (wasUpdating.current && !updating) {
+      const active = document.activeElement
+      if (!active || active === document.body) triggerRef.current?.focus()
+    }
+    wasUpdating.current = updating
+  }, [updating])
 
   // CORE-47 (กฎข้อ 105): /cart < small แต่ละ line เป็นการ์ด — render ครั้งเดียว `tr` เป็น grid 3 คอลัมน์ (รูป | ชื่อ/จำนวน | ราคา)
   // แล้ว `td` เป็น block: รูป row-span 2 ซ้าย, ชื่อ + ตัวเลือก col-span 2 ใช้ความกว้างที่เหลือ, บรรทัดล่าง = ปุ่มลบ/จำนวน + ราคาชิดขวา
@@ -151,6 +163,7 @@ const Item = ({
               onValueChange={(value) => changeQuantity(parseInt(value))}
             >
               <SelectTrigger
+                ref={triggerRef}
                 aria-label="จำนวน"
                 data-testid="product-select-button"
                 data-value={String(item.quantity)}
