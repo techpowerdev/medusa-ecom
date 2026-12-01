@@ -2,7 +2,13 @@ import { sdk } from "@lib/config"
 import { placeOrder, PlaceOrderResult } from "@lib/data/cart"
 import { setCartCookie } from "@lib/data/active-cart"
 import { getAuthHeaders } from "@lib/data/cookies"
+import { expireSession } from "@lib/data/session"
 import { safeCountryCode } from "@lib/util/digital-checkout"
+import {
+  LOGIN_NOTICE_PARAM,
+  PAYMENT_RECEIVED,
+  withSessionExpiredNotice,
+} from "@lib/util/login-notice"
 import { checkoutReviewPath, loginPathForReturn } from "@lib/util/login-return"
 import { HttpTypes } from "@medusajs/types"
 import { unstable_rethrow } from "next/navigation"
@@ -18,7 +24,8 @@ export async function GET(req: NextRequest) {
   const paymentIntentClientSecret = searchParams.get(
     "payment_intent_client_secret"
   )
-  const redirectStatus = searchParams.get("redirect_status")
+  // PAY-22 (spec 06 กฎข้อ 25a): เทียบแบบไม่สนตัวพิมพ์ (`FAILED` = `failed`)
+  const redirectStatus = searchParams.get("redirect_status")?.toLowerCase()
 
   // Without a country code the middleware resolves the customer's region and
   // prefixes it; either way every redirect below stays on this origin.
@@ -32,15 +39,31 @@ export async function GET(req: NextRequest) {
   const signIn = () =>
     NextResponse.redirect(`${origin}${countryCode ? loginPathForReturn(countryCode, review()) : "/account"}`)
 
+  // PAY-22 (spec 06 กฎข้อ 25b–d): อ่าน cart ได้ 401/403 — succeeded = จ่ายแล้ว → notice payment_received (CORE-95; login แล้วไปหน้า orders);
+  // failed → login กลับขั้น payment; อื่นๆ → ขั้น review ตามเดิม; 401 (ไม่ใช่ 403) ล้าง JWT (CORE-102 กฎข้อ 164a) และต่อ notice=session_expired
+  // ยกเว้น payment_received ที่คงตัวเดียว (กฎข้อ 164g)
+  const sessionLost = async (expired: boolean) => {
+    if (expired) {
+      await expireSession()
+    }
+    if (redirectStatus === "succeeded") {
+      return NextResponse.redirect(`${origin}${prefix}/account?${LOGIN_NOTICE_PARAM}=${PAYMENT_RECEIVED}`)
+    }
+    const returnTo = redirectStatus === "failed" ? `${prefix}/checkout?step=payment` : review()
+    const login = countryCode ? loginPathForReturn(countryCode, returnTo) : "/account"
+    return NextResponse.redirect(`${origin}${expired ? withSessionExpiredNotice(login) : login}`)
+  }
+
   if (!cartId || !paymentIntent || !paymentIntentClientSecret) {
     return rejected()
   }
 
+  const authHeaders = await getAuthHeaders()
   const read = await sdk.client
     .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, {
       method: "GET",
       query: { fields: "payment_collection.payment_sessions.data" },
-      headers: { ...(await getAuthHeaders()) },
+      headers: authHeaders,
       cache: "no-store",
     })
     .then(
@@ -49,7 +72,8 @@ export async function GET(req: NextRequest) {
     )
 
   if (read.status === 401 || read.status === 403) {
-    return signIn()
+    // ไม่มี JWT เลย (401 เพราะยังไม่ login) ไม่ใช่ session หมดอายุ — กฎข้อ 164 นับเฉพาะ cookie ที่มีแต่ใช้ไม่ได้
+    return sessionLost(read.status === 401 && "authorization" in authHeaders)
   }
   // session หลักตัดสิน (#481): 5xx/network = ไม่รู้ผลการชำระ → ไม่บอกว่าล้ม; ขั้น review ทำ placeOrder/poll ต่อ (PAY-6b)
   // payment_failed เหลือเฉพาะที่รู้แน่ว่าไม่ได้จ่าย/ข้อมูลไม่ตรง (ไม่มี param, ไม่มี session/secret ไม่ตรง, 4xx อื่น, redirect_status=failed)
