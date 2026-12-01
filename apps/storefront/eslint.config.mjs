@@ -56,6 +56,8 @@ const THAI_UI_FILES = [
   "src/modules/group-buy/**",
   // GB-7a1 (หน้ากลุ่ม /<cc>/g/<token>)
   "src/app/[[]countryCode]/(main)/g/**",
+  // FS-43 (หน้า "ดูทั้งหมด" ของแคมเปญ flash; template อยู่ใต้ glob store ของ 4b2 แล้ว)
+  "src/app/[[]countryCode]/(main)/flash-sales/**",
 ]
 
 export default defineConfig([

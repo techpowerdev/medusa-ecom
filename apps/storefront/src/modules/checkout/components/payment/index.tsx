@@ -20,6 +20,7 @@ import {
 import PaymentContainer, {
   StripePaymentContainer,
 } from "@modules/checkout/components/payment-container"
+import { PaymentChoiceContext } from "@modules/checkout/components/payment-wrapper/payment-choice"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
 import { CircleCheck, CreditCard } from "lucide-react"
@@ -29,7 +30,7 @@ import {
   useRouter,
   useSearchParams,
 } from "next/navigation"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useContext, useEffect, useRef, useState } from "react"
 
 const SESSION_FAILED = "ตั้งค่าการชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
 const SESSION_RESET = "กรุณาเลือกวิธีชำระเงินอีกครั้ง"
@@ -66,8 +67,11 @@ const Payment = ({
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paymentComplete, setPaymentComplete] = useState(false)
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
-    activeSession?.provider_id ?? ""
+  // CORE-112 (กฎข้อ 173b): session บัตรใหม่ (secret ใหม่) ทำให้ Elements mount ขั้นนี้ใหม่ — ถ้าเริ่มจาก activeSession อย่างเดียว
+  // ตัวเลือกที่ลูกค้าเปลี่ยนหลังเลิกรอ refresh จะเด้งกลับวิธีเดิม จึงเริ่มจากวิธีที่ลูกค้าเลือกล่าสุดเมื่อมี session (ไม่มี session = เดิม)
+  const choice = useContext(PaymentChoiceContext)
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(() =>
+    activeSession ? choice?.get() ?? activeSession.provider_id : ""
   )
   // CORE-19b (AC-64): server action สร้าง session คืนผลก่อน router นำ cart ใหม่มาใส่ props — ช่วงนั้นปุ่ม
   // Continue จะเห็น cart เก่า (ยังไม่มี session) แล้วสร้างซ้ำ (PI แรกถูก cancel) และค้างที่ขั้น payment
@@ -100,6 +104,8 @@ const Payment = ({
   )
   const autoRenewed = useRef(false)
   const renewing = useRef(false)
+  // CORE-112 (กฎข้อ 173a): radio disabled ตั้งแต่ renew เริ่มจนได้ผล (ref ด้านบนกันเรียกซ้อน — ไม่ render)
+  const [renewInFlight, setRenewInFlight] = useState(false)
   // session ที่จบแล้วตอนสร้างใหม่สำเร็จ — cart ใน props ยังชี้ secret นี้ = RSC refresh ยังไม่มา (ไม่ค้าง skeleton ถาวร)
   const [renewedFrom, setRenewedFrom] = useState<SessionResetNotice | null>(
     null
@@ -125,6 +131,7 @@ const Payment = ({
   const renewSession = async (method: string) => {
     if (renewing.current) return
     renewing.current = true
+    setRenewInFlight(true)
     const stale = { method, secret: activeSecret }
     setSessionReset(null)
     setError(null)
@@ -134,6 +141,7 @@ const Payment = ({
     )
     setIsLoading(false)
     renewing.current = false
+    setRenewInFlight(false)
     if ("ok" in result) {
       setRenewedFrom(stale)
       router.refresh()
@@ -179,6 +187,7 @@ const Payment = ({
     // CORE-96 (กฎข้อ 152c — spec 06 กฎข้อ 18): เลิกรอ refresh ของ session ที่สร้างใหม่ (ไม่ refresh ซ้ำ/ไม่ขึ้น notice ของวิธีเดิม)
     setRenewedFrom(null)
     setSelectedPaymentMethod(method)
+    choice?.set(method)
     setAwaitingSessionFor(null)
     setSessionPendingError(false)
     continueWhenSessionArrives.current = false
@@ -340,7 +349,13 @@ const Payment = ({
               <RadioGroup
                 value={selectedPaymentMethod}
                 onValueChange={(value: string) => setPaymentMethod(value)}
-                disabled={awaitingPaidOrder || paidOrder.busy}
+                // CORE-112 (กฎข้อ 173a): + ระหว่าง renew และรอ refresh ของ session ใหม่ (เพดาน 10 วินาที — กฎข้อ 18c)
+                disabled={
+                  awaitingPaidOrder ||
+                  paidOrder.busy ||
+                  renewInFlight ||
+                  renewNotInCartYet
+                }
               >
                 {availablePaymentMethods.map((paymentMethod) => (
                   <div

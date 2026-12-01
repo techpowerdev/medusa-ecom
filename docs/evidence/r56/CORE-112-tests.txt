@@ -1,0 +1,29 @@
+# CORE-112 (spec 01 กฎข้อ 173, AC-244) — ผล test (2026-12-02, builder)
+
+## 1. Red: unit ใหม่บนโค้ดของ develop 469f84d7 (payment/index.tsx + payment-wrapper/index.tsx ของ develop)
+cmd: pnpm --filter storefront exec vitest run src/core-112-payment-radio-renew.test.ts
+     × (a) ระหว่าง renewSession รอผล → radio ทุกตัว disabled 202ms
+     × (a) ผล ok แต่ cart ยังไม่ refresh → ยัง disabled; cart ได้ session ใหม่ → ใช้ได้ 39ms
+     × (a/b) refresh ไม่มาครบ 10 วินาที → radio ใช้ได้ (notice ของกฎข้อ 18c) 35ms
+     × (b) เลิกรอแล้วเลือก manual → refresh ที่มาช้ามี session บัตรใหม่ → ยังเลือก manual ไม่ขึ้น notice ของบัตร 53ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected false to be true // Object.is equality
+AssertionError: expected false to be true // Object.is equality
+AssertionError: expected false to be true // Object.is equality
+AssertionError: expected 'false' to be 'true' // Object.is equality
+      Tests  4 failed (4)
+
+(b) บน develop ล้มที่ aria-checked ของ manual หลัง rerender ด้วย session บัตรใหม่ = เด้งกลับไปบัตร
+probe: ตรึง key ของ Elements (paymentSessions คงที่) แล้ว (b) ผ่านบน develop → สาเหตุคือ remount จาก Elements key = client secret (CORE-19f กฎข้อ 75c)
+
+## 2. Green: unit ทั้งชุดของ storefront
+cmd: pnpm --filter storefront test:unit
+ Test Files  166 passed (166)
+      Tests  2379 passed (2379)
+
+## 3. lint/typecheck
+pnpm --filter storefront lint → 0 errors (warning เดิม); pnpm --filter storefront typecheck → ผ่าน
+
+## 4. e2e (prod build ในเครื่อง, Stripe test mode + stripe listen, backend :9340, storefront :8340)
+cmd: playwright test --project=chromium e2e/core-19f-switch-payment-method.spec.ts e2e/pay-14-stale-session.spec.ts e2e/core-89-payment-summary-mobile.spec.ts e2e/sfui-3d-payment.spec.ts e2e/core-19b-continue-to-review.spec.ts e2e/pay-27-promptpay-amount-changed.spec.ts e2e/core-69-review-without-payment.spec.ts e2e/payments.spec.ts e2e/payments-order-pay.spec.ts e2e/sfui-21c-choice-card.spec.ts e2e/thai-ui-checkout.spec.ts
+59 passed (4.9m)
