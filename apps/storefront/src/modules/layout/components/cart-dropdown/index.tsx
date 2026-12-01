@@ -164,6 +164,14 @@ const CartDropdown = ({
     }
   }, [pathname, loadFailed])
 
+  // qa #703 (กฎข้อ 153b): จำนวนที่ลดเป็น 0 เพราะล้าง client cart เก่า (server ส่ง null เช่นหลัง logout) ไม่ใช่การแก้ cart
+  // → ตั้งจำนวนอ้างอิงก่อน effect เปิดแผงด้านล่าง (effect รันตามลำดับที่ประกาศ) แผงจึงไม่เปิดเอง
+  useEffect(() => {
+    if (serverCart === null) {
+      itemRef.current = 0
+    }
+  }, [serverCart])
+
   // open cart dropdown when modifying the cart items, but only if we're not on the cart page
   useEffect(() => {
     if (itemRef.current !== totalItems && !pathname.includes("/cart")) {

@@ -5,6 +5,7 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { CART_UPDATED_EVENT } from "@lib/util/cart-events"
 import { navCartState } from "@lib/util/nav-cart-state"
 
 // CORE-97 (spec 01 กฎข้อ 153, AC-194): ตะกร้าใน nav — (b) server ส่ง null หลัง logout → ป้ายไม่ค้าง client cart เก่า;
@@ -93,6 +94,8 @@ describe("CORE-97 (b)(c): CartDropdown", () => {
     await render({ cart: null })
     expect(label()).toBe("ตะกร้า (0)")
     expect(retrieveCart).toHaveBeenCalledTimes(1)
+    // qa #703: จำนวน 1 → 0 จากการล้าง (ไม่ใช่ลูกค้าแก้ cart) → แผงไม่เปิดเอง
+    expect(byTestId("nav-cart-dropdown")).toBeNull()
   })
 
   it("(b) หน้า static ตรงไป logout (undefined → null) → ป้าย (0)", async () => {
@@ -101,6 +104,19 @@ describe("CORE-97 (b)(c): CartDropdown", () => {
     expect(label()).toBe("ตะกร้า (1)")
     await render({ cart: null })
     expect(label()).toBe("ตะกร้า (0)")
+    expect(byTestId("nav-cart-dropdown")).toBeNull()
+  })
+
+  it("พฤติกรรมเดิม: server ไม่มี cart แล้วลูกค้าเพิ่มของ (event) → แผงเปิดเอง", async () => {
+    nav.pathname = "/th/store"
+    retrieveCart.mockResolvedValue(cart(1))
+    await render({ cart: null })
+    expect(byTestId("nav-cart-dropdown")).toBeNull()
+    await act(async () => {
+      window.dispatchEvent(new Event(CART_UPDATED_EVENT))
+    })
+    expect(label()).toBe("ตะกร้า (1)")
+    expect(byTestId("nav-cart-dropdown")).not.toBeNull()
   })
 
   it("(c) อ่านไม่ได้ (undefined) → ป้ายไม่มีตัวเลข ไม่ busy และ dropdown แสดง nav-cart-dropdown-error", async () => {

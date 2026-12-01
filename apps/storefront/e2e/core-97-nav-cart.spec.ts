@@ -71,6 +71,11 @@ test.describe("AC-194: ตะกร้าใน nav (กฎข้อ 153)", () =
     await page.getByTestId("logout-button").filter({ visible: true }).click()
     await expect(page.getByTestId("login-page")).toBeVisible()
     await expect(link).toHaveText("ตะกร้า (0)")
+    // qa #703: จำนวน 1 → 0 จากการ logout ไม่ใช่การแก้ cart → แผงต้องไม่เปิดเอง (เดิมเปิด "ตะกร้าของคุณยังว่างอยู่" ~5 วินาที)
+    // รอ 2 frame หลังป้ายเป็น (0) ให้ effect ของ commit นั้น (ที่เคยเปิดแผง) รันและ render ครบก่อนตรวจ — ไม่ผ่านเพราะตรวจเร็วกว่า effect
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await expect(page.getByTestId("nav-cart-dropdown")).toHaveCount(0)
     await evidence("02-after-logout")
+    await expect(page.getByTestId("nav-cart-dropdown")).toHaveCount(0)
   })
 })
