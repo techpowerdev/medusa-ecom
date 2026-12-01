@@ -37,7 +37,7 @@ const INVENTORY = [
   "promptpay-go-to-cart",
   "review-refunded-go-to-cart",
   "checkout-button",
-  "sign-in-button",
+  "cart-sign-in-link", // ข้อ 6 = ลิงก์ใน cart/components/sign-in-prompt (เดิม testid `sign-in-button` — CORE-99 กฎข้อ 155e)
   "add-product-button",
   "mobile-cart-button",
   "cancel-button",
