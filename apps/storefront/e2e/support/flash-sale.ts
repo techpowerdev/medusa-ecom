@@ -48,8 +48,11 @@ export async function createFlashProduct(request: APIRequestContext, admin: Head
   return { productId: product.id as string, variantId: product.variants[0].id as string }
 }
 
+export type FlashTargetRule = { attribute: string; operator: "in" | "eq" | "ne"; values: string[] }
+
 /**
  * แคมเปญ flash ที่เริ่มแล้ว (จบอีก 1 ชั่วโมง) + โปรโมชันอัตโนมัติลด 20% ของ `productId` + flash config `config`
+ * FS-43: `targetRules` แทน rule `items.product.id in [productId]` (เช่น ครอบทั้ง collection หรือ rule `ne`)
  * คืน campaign id — ผู้เรียกปิดด้วย `endFlashCampaign` เมื่อจบ; ถ้าสร้างโปรโมชัน/config ล้ม ปิดแคมเปญให้ก่อนโยน error ต่อ
  */
 export async function createFlashCampaign(
@@ -57,7 +60,8 @@ export async function createFlashCampaign(
   admin: Headers,
   tag: string,
   productId: string,
-  config: Record<string, unknown>
+  config: Record<string, unknown>,
+  targetRules: FlashTargetRule[] = [{ attribute: "items.product.id", operator: "in", values: [productId] }]
 ): Promise<string> {
   const run = `${Date.now()}`
   const { campaign } = await ok(
@@ -87,7 +91,7 @@ export async function createFlashCampaign(
             target_type: "items",
             allocation: "across",
             value: 20,
-            target_rules: [{ attribute: "items.product.id", operator: "in", values: [productId] }],
+            target_rules: targetRules,
           },
         },
       }),

@@ -1,0 +1,46 @@
+# FS-43 — ผล test (spec 03 กฎข้อ 50–52, AC-218, AC-219, AC-223) — 2026-12-02 ในเครื่อง (backend :9420 prod build, storefront :8420 next build+start)
+
+## Red — build ที่ยังไม่มีหน้า /<cc>/flash-sales/<id>
+$ pnpm exec playwright test e2e/fs-43-flash-campaign-page.spec.ts --project=chromium --grep "AC-219 a" --retries=0
+    Error: HTTP 200
+    Expected: 200
+    Received: 404
+    test-results/fs-43-flash-campaign-page--ab116-noindex-ไม่มี-products-list-chromium/test-failed-1.png
+  1 failed
+
+## Green — AC-218, AC-219
+$ pnpm exec playwright test e2e/fs-43-flash-campaign-page.spec.ts --project=chromium --retries=0
+  ✓  1 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:110:5 › AC-218: หน้า ดูทั้งหมด ของแคมเปญ F — หัวหน้า, 12 การ์ดต่อหน้า, หน้า 2 มี 2 การ์ด, ราคา flash, ไม่มีสินค้านอก F (43.5s)
+  ✓  2 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:138:5 › AC-219 a: แคมเปญที่ไม่มี/หมดเวลา → แคมเปญนี้สิ้นสุดแล้ว + ลิงก์ร้านค้า + noindex ไม่มี products-list (416ms)
+  ✓  3 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:157:5 › AC-219 b: แคมเปญ active ที่ rule ne (0 ชิ้น) → flash-campaign-page-empty ไม่แสดงสินค้าทั้งร้าน (173ms)
+  ✓  4 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:181:5 › AC-219 c: แคมเปญ total_cap 1 ขายครบ → flash-campaign-page-sold-out สี muted + การ์ดมี flash-card-sold-out (1.1m)
+  4 passed (1.9m)
+
+## AC-223 — e2e เดิมที่อ้างหน้าแรก/การ์ดแคมเปญ/การ์ดสินค้า flash
+$ pnpm exec playwright test e2e/group-buy-home-campaigns.spec.ts e2e/fs-41-card-sold-out-muted.spec.ts e2e/flash-sale-fs14.spec.ts --project=chromium --retries=0
+  ✓   2 [chromium] › e2e/flash-sale-fs14.spec.ts:165:5 › AC-20: /store (search hit) การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (1.3s)
+  ✓   4 [chromium] › e2e/flash-sale-fs14.spec.ts:188:5 › AC-20: /search?q=<ชื่อ X> การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (350ms)
+  ✓   1 [chromium] › e2e/fs-41-card-sold-out-muted.spec.ts:38:5 › แคมเปญ sold_out → การ์ด collection: flash-card-sold-out สี muted ไม่ใช่ destructive (ข้อความเดิม) (3.0s)
+  ✓   5 [chromium] › e2e/flash-sale-fs14.spec.ts:203:5 › AC-20: 375×812 ราคา flash อยู่ในกรอบการ์ดบน /store, /search และ PLP (995ms)
+  ✓   6 [chromium] › e2e/flash-sale-fs14.spec.ts:251:5 › AC-20: rail หน้าแรก การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (1.0m)
+  ✓   3 [chromium] › e2e/group-buy-home-campaigns.spec.ts:176:5 › AC-48: การ์ด group buy 2 แบบ + การ์ด flash บนหน้าแรก ข้อความไทย (1.1m)
+  ✓   8 [chromium] › e2e/group-buy-home-campaigns.spec.ts:210:5 › AC-48: login แล้ว dblclick สร้างทีม → POST ครั้งเดียว ไปหน้าทีมใหม่ที่มีลิงก์แชร์ ไม่ join อัตโนมัติ (731ms)
+  ✓   9 [chromium] › e2e/group-buy-home-campaigns.spec.ts:238:5 › AC-48: ยังไม่ login กดสร้างทีม → หน้า login และไม่สร้างทีม (316ms)
+  ✓  10 [chromium] › e2e/group-buy-home-campaigns.spec.ts:248:5 › 375px: การ์ดแคมเปญไม่ทำให้หน้าเลื่อนแนวนอน (2.0s)
+  ✓  11 [chromium] › e2e/group-buy-home-campaigns.spec.ts:258:5 › AC-48: POST สร้างทีมตอบ 400 (ต้นแบบถูกแก้เป็น 2 สินค้า) → group-create-team-error ไทย ไม่เปลี่ยนหน้า (838ms)
+  ✓   7 [chromium] › e2e/flash-sale-fs14.spec.ts:285:5 › AC-25: /store ค้นใหม่ → ข้อมูล flash ยิงด้วย variant ของผลค้นล่าสุดเท่านั้น 1 ครั้ง (4.6s)
+  11 passed (1.2m)
+
+## static (รวม sfui-* ที่ตรวจรายการ testid/สี, fs-25 hygiene ของ helper flash)
+$ pnpm --filter storefront test:e2e:unit
+  326 passed (10.0s)
+
+## Vitest
+$ pnpm --filter storefront test:unit
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 2372 passed (2375)
+3 ไฟล์ที่ล้มคือ timeout 5s ตอนเครื่อง load ~20 (core-102, core-73, ev-7c — ไม่เกี่ยวกับ FS-43) รันซ้ำเฉพาะ 3 ไฟล์:
+Test Files  3 passed (3) / Tests  126 passed (126)
+
+## lint + typecheck
+$ pnpm lint && pnpm typecheck  → exit 0 ทั้งคู่
