@@ -105,8 +105,9 @@ function withCurrentPath(request: NextRequest) {
  * Middleware: เลือก region จาก URL และล้าง cookie cart ที่ค้าง (CORE-14) — onboarding ของ starter ถูกลบแล้ว (CORE-18)
  */
 export async function middleware(request: NextRequest) {
+  // CORE-103 (กฎข้อ 165a — review #692 nit 1): ทุกสาขาที่ส่ง request ต่อเขียนทับ `x-storefront-path` ด้วย path จริง
   if (request.nextUrl.pathname.includes(".")) {
-    return NextResponse.next()
+    return NextResponse.next({ request: { headers: withCurrentPath(request) } })
   }
 
   const cacheIdCookie = request.cookies.get("_medusa_cache_id")
@@ -125,7 +126,9 @@ export async function middleware(request: NextRequest) {
   if (urlHasCountry || request.nextUrl.pathname === "/") {
     const response = urlHasCountry
       ? NextResponse.next({ request: { headers: withCurrentPath(request) } })
-      : NextResponse.rewrite(new URL(`/${country}`, request.url))
+      : NextResponse.rewrite(new URL(`/${country}`, request.url), {
+          request: { headers: withCurrentPath(request) },
+        })
     if (!cacheIdCookie) {
       response.cookies.set("_medusa_cache_id", cacheId, {
         maxAge: 60 * 60 * 24,

@@ -1545,7 +1545,7 @@ none
     — **(รอบ 19) ปิดโดยไม่แก้โค้ด**: qa #267 ยืนยันว่าภาพ qa-04 ของ #258 เป็นภาพที่ถ่ายกลาง transition 300ms ของ label (หลัง transition จบ label ไม่ทับค่า — ผ่าน AC-132 ส่วน label
       ที่ 375/639/640/1280 บนฟอร์ม register, login และที่อยู่ checkout) ดู `docs/evidence/core/CORE-38/REPORT.md` Observation 1; #267 แก้เฉพาะข้อ (a) (+ D-1 ข้อความยาวไม่มีช่องว่าง)
 97. (CORE-39 — nit review #258; ไม่เปลี่ยนพฤติกรรมของ path ที่ถูกต้อง) (a) `GROUP_PAGE_RE` ใน `lib/util/login-return.ts` จำกัดความยาว token `{1,64}`;
-    (b) comment ใน `continueAfterAuth` (`lib/data/customer.ts`) บอกลำดับเมื่อฟอร์มมีทั้ง `return_to` และ `add_variant` (`return_to` ที่ผ่าน allow-list มาก่อน — `add_variant` ถูกข้าม) ตามโค้ดจริงตอนแก้;
+    (b) comment ใน `continueAfterAuth` (`lib/data/customer.ts`) บอกลำดับเมื่อฟอร์มมีทั้ง `return_to` และ `add_variant` ~~(`return_to` ที่ผ่าน allow-list มาก่อน — `add_variant` ถูกข้าม)~~ ตามโค้ดจริงตอนแก้ — **แทนโดยกฎข้อ 165d (CORE-103)**: `add_variant` มาก่อน `return_to`;
     (c) unit ถาวรใน `login-return.test.ts` ของเคสที่ qa #258 ลองมือ: `/\evil`, `/%2F%2Fevil`, `/th/g/abc\n`, token ยาว 65 ตัว → `null`; token ยาว 64 ตัว → คืนค่า
 
 ### Acceptance criteria (follow-up รอบ 18)
@@ -2872,7 +2872,8 @@ Out of scope: flaky `nav-cart-link` 2 ตัวที่ 375px (แยกเป�
          storefront ตัดสินจาก code — `FetchError` ของ js-sdk 2.22.1 ไม่เก็บ code จึงจับคู่ code **หรือ**ข้อความคงที่ของ backend แบบ `CHECKOUT_CONFLICTS` (contract test storefront↔backend) จนกว่า CORE-82 (ADR-028) ย้ายไปอ่าน code;
          → อ่าน cart/order ใหม่: มี order → ไปหน้า order confirmed, ยังไม่มี → ข้อความ `checkout-processing-notice` "กำลังดำเนินการคำสั่งซื้อ กรุณารอสักครู่" แล้วอ่านซ้ำตามกลไก poll เดิมของ PAY-6b
          (เรียก complete ซ้ำทุก `PROMPTPAY_POLL_MS` — cart ที่ complete แล้วได้ order เดิม; รวมไม่เกิน `PROMPTPAY_FALLBACK_MAX_REQUESTS` ครั้ง แล้วทางบัตร → `promptpay-order-delayed` (ติดต่อร้าน), manual → ข้อความ fallback เดิม) (ไม่ใช่ notice คืนเงิน);
-         `unauthorized` = 401 **และ 403** (คงพฤติกรรมเดิมของ `actionFailure` (session หลักตัดสิน 2026-11-21 ตามรายงาน builder CORE-76)) → พาไปหน้า login `/<cc>/account` **ไม่มี `return_to`** (`readReturnTo` ไม่รับ path ของ checkout — ข้อจำกัดที่ยอมรับ (session หลักตัดสิน 2026-11-21 ตามรายงาน builder CORE-76)) (ไม่ใช่ notice คืนเงิน);
+         `unauthorized` = 401 **และ 403** (คงพฤติกรรมเดิมของ `actionFailure` (session หลักตัดสิน 2026-11-21 ตามรายงาน builder CORE-76)) → พาไปหน้า login `/<cc>/account` ~~**ไม่มี `return_to`** (`readReturnTo` ไม่รับ path ของ checkout — ข้อจำกัดที่ยอมรับ (session หลักตัดสิน 2026-11-21 ตามรายงาน builder CORE-76))~~
+         **แทนโดยกฎข้อ 165a (CORE-103)**: ยังไม่จ่าย → พร้อม `return_to=/<cc>/checkout?step=review` (ไม่ใช่ notice คืนเงิน);
          ปุ่ม manual ใช้การจัดผลชุดเดียวกัน (refunded แสดงตามข้อ a เพราะไม่ได้ตัดเงิน);
          error อื่น / network / 5xx / timeout → พฤติกรรมเดิม; PAY-11 และ PAY-12 ใช้ helper เดียวกันนี้ (spec 06 กฎข้อ 13–14);
      (b) คืนสินค้าได้ 400 ข้อความ `RETURN_NO_LOCATION_MESSAGE` ("Return shipping option has no stock location" — `apps/backend/src/api/store/ownership/return-location.ts`) → แสดง `return-contact-store` แบบกฎข้อ 129
@@ -3031,7 +3032,7 @@ Out of scope: เปลี่ยน URL ของ `/store` เป็น `?page=`
 - ☑ AC-191 (CORE-94, กฎข้อ 150) `prettier --check` ของสองไฟล์ผ่าน; unit `search-client.test.ts` มีคำทั้งสามใน `it.each`; unit ของ `cart.ts` นับการเรียก `getAuthHeaders`/cookie ต่อ action = 1;
   mutation ของ (c) และ (d) (แนบใน PR): เอา metadata ออกจากทางครั้งแรก → coverage test ล้ม; เพิ่ม `/x/.test(err.message)` ในไฟล์ storefront → `core-84` ล้ม
 - ☑ AC-192 (CORE-95, กฎข้อ 151) unit Vitest + e2e route mock — **ล้มบน develop** ก่อน: (a) ทางบัตร PI `succeeded` (Stripe test mode หรือ mock แบบ AC-175) + complete ตอบ 401 → URL `/th/account?notice=payment_received`
-  และเห็น `login-payment-received-notice` อักษรไทย; (b) login แล้ว URL เป็น `/th/account/orders`; (c) `/th/account?notice=<script>` และ `?notice=x` → ไม่มี notice; (d) manual + 401 → `/th/account` ไม่มี `notice` (regression CORE-76);
+  และเห็น `login-payment-received-notice` อักษรไทย; (b) login แล้ว URL เป็น `/th/account/orders`; (c) `/th/account?notice=<script>` และ `?notice=x` → ไม่มี notice; (d) manual + 401 → ~~`/th/account`~~ ไม่มี `notice` (regression CORE-76) — **แทนโดยกฎข้อ 165a (CORE-103)**: URL เป็น `/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dreview` (ยังไม่มี `notice`);
   unit: helper เลือกปลายทางตาม (ทางชำระ, kind) ครบตาราง
   (ผ่าน: red บน develop `b9421ecf` unit 4/30 ล้ม (บัตร + unauthorized ได้ `/th/account`, ไม่มี notice/hidden input, login ไม่ไป orders) + `core-76` แถวบัตร + e2e (a)(b) ล้ม
   → green unit `src/core-95-payment-received-notice.test.ts` 30/30 (ตาราง {บัตร, manual} × {unauthorized, failed, processing, refunded} บน `PaymentButton` จริง)
@@ -3457,7 +3458,7 @@ none — ข้อเสนอ task ต่อ (owner ตัดสิน): ใช
 (review #691 nit 3) `addToCart`: error ที่ไม่ใช่ 401 ของ `getOrSetCart` throw ดิบ (ไม่ผ่าน `medusaError`) เหมือน develop — ยังไม่แก้
 
 ## Follow-up รอบ 54 — CORE-103 (2026-12-01 — login แล้วกลับหน้าเดิม; owner สั่ง)
-Status: accepted (owner 2026-12-01) · ต่อจากกฎข้อ 164 (CORE-102), AC-207 · **ขยาย** `return_to` ของ CORE-14 (กฎข้อ 25), CORE-30 (กฎข้อ 87), CORE-39 (กฎข้อ 97), PAY-12 และ CORE-102 (กฎข้อ 164d/f/g)
+Status: accepted (owner 2026-12-01 — เป้าหมาย/ข้อยกเว้นหน้า auth/ความปลอดภัย/`payment_received` ชนะ ตามคำสั่ง; **ลำดับ `add_variant` ชนะ `return_to` (165d) และปลายทาง `/cart` ของเพิ่มลงตะกร้า (165a) เป็นทางที่ builder เลือกเพื่อคงกฎข้อ 26/AC-6 — owner ยังไม่ได้ตัดสิน แจ้งตอน merge**, review #692) · ต่อจากกฎข้อ 164 (CORE-102), AC-207 · **ขยาย** `return_to` ของ CORE-14 (กฎข้อ 25), CORE-30 (กฎข้อ 87), CORE-39 (กฎข้อ 97), PAY-12 และ CORE-102 (กฎข้อ 164d/f/g)
 Goal (owner's words): "อยากให้ login เสร็จกลับมาหน้าเดิมก่อนหน้าได้ ยกเว้นกรณีหน้าที่เกี่ยวกับ auth เช่น login, register และอื่นๆถ้ามี"
 Out of scope: portal ของ affiliate (`/<cc>/affiliate/*` — actor `affiliate`, login ของตัวเองใน `lib/data/affiliate-portal.ts`, ไม่ใช้ `return_to`/`readReturnTo` ร่วมกับลูกค้า → ไม่แตะ);
 PromptPay ที่จ่ายแล้วแต่ session หมดระหว่าง poll (`promptpay-payment` → `/<cc>/account` เฉยๆ ตามเดิม — เป็นเรื่อง "จ่ายแล้ว" แบบกฎข้อ 151 ไม่ใช่การกลับหน้าเดิม); ไม่แตะ backend
@@ -3475,16 +3476,16 @@ PromptPay ที่จ่ายแล้วแต่ session หมดระห�
      (a) ทุกทางที่พาไปหน้า login พก `return_to` = path + query ของหน้านั้น: ลิงก์ "บัญชี" ใน nav (`nav-account-link`) และเมนูข้าง (`account-link`) และปุ่มเข้าสู่ระบบในตะกร้า
          (`sign-in-button`) ผ่าน `AccountLink` (`modules/common/components/account-link` — `accountHrefFor`; อยู่ใน Suspense ของ `useSearchParams`, fallback = `/account` เฉยๆ);
          gate ของ `/account` เมื่อ token ค้าง (กฎข้อ 164b/g) — หน้าย่อยของบัญชี, `/cart`, `/checkout` ที่ไม่ได้รับ searchParams ใช้ header `x-storefront-path` ที่ middleware ใส่ให้
-         (path + query ไม่รวม `_rsc`; ค่าจาก client ถูกเขียนทับ) ใน `redirectIfStaleSession` เมื่อ query ยังไม่มี `return_to`; หน้ากลุ่ม (`group-join-button`) ใช้ URL ปัจจุบัน
+         (path + query ไม่รวม `_rsc`; ค่าจาก client ถูกเขียนทับในทุกสาขาที่ส่ง request ต่อ — หน้าที่มี country, path ที่มี `.`, rewrite `/` — review #692) ใน `redirectIfStaleSession` เมื่อ query ยังไม่มี `return_to`; หน้ากลุ่ม (`group-join-button`) ใช้ URL ปัจจุบัน
          (ไม่ผ่าน → path ของหน้ากลุ่มตามกฎข้อ 87); ปุ่มสั่งซื้อที่ได้ `unauthorized` และ**ยังไม่จ่าย** → `return_to=/<cc>/checkout?step=review` (แทน `/<cc>/account` เฉยๆ ของกฎข้อ 134 a2/AC-192 d);
          เพิ่มลงตะกร้า (`add_variant` — CORE-6/14b) **ไม่**พก `return_to` (ปลายทางคือ `/cart` ตามกฎข้อ 26 — ดูลำดับข้อ d)
      (b) **ข้อยกเว้น** — `AUTH_RETURN_EXCLUDED` (`lib/util/login-return.ts` ที่เดียว; path หลัง `/<cc>`): `/account` (หน้า login เอง — ตรงตัวเท่านั้น หน้าย่อยกลับได้),
          `/account/register`, `/account/login`, `/account/logout`, `/account/reset-password`, `/account/forgot-password` (สมัคร/รีเซ็ตยังสลับในหน้า login ไม่มีหน้าของตัวเอง — กันไว้ล่วงหน้า),
          `/verify-account`, `/affiliate` (portal ของ actor อื่น) — สองตัวหลังรวมหน้าย่อย; route นอก `/<cc>` (`/api/session-expired`, `/api/payment-return`) ไม่ผ่านรูปแบบในข้อ c
          → ไม่ใช้เป็น `return_to` และ login แล้วอยู่ `/<cc>/account` (dashboard) ตามเดิม
-     (c) ความปลอดภัย — `safeReturnTo` (ตัวตรวจเดียว; `readReturnTo` และ `safeLoginQuery` เรียกตัวนี้): `/<cc>` หรือ `/<cc>/…` (cc = `[a-z]{2}`) + query ของ host เดิม หรือ `/buy/…` (กฎข้อ 25)
+     (c) ความปลอดภัย — `safeReturnTo` (ตัวตรวจเดียว; `readReturnTo` และ `safeLoginQuery` เรียกตัวนี้): `/<cc>` หรือ `/<cc>/…` (cc = `[a-z]{2}`) + query ของ host เดิม หรือ `/buy/…` (กฎข้อ 25 — query ของ `/buy/` ผ่านกฎ query เดียวกัน, review #692)
          ยาว ≤ `RETURN_TO_MAX_LENGTH` = 512; ไม่รับ `//` ที่ใดก็ตาม, `\`, scheme/host, ช่องว่าง/อักขระควบคุม, `#`, segment ว่าง/`.`/`..`, `%2F`/`%5C`/`%2E`,
-         ชื่อ query ที่มี `secret`/`password`/`token` (เช่น `payment_intent_client_secret` — PAY-12 D-1), หน้ากลุ่มที่ token ผิดรูป (กฎข้อ 97 คงเดิม) และข้อ b — ไม่ผ่าน → ไม่มี `return_to`
+         ชื่อ query ที่มี `secret`/`password`/`token` (`%2F`/`%5C`/`%2E` ตรวจทั้งค่ารวม query — คำค้นที่มีอักขระเหล่านี้ไม่ได้ `return_to`: เข้มเกินแต่ปลอดภัย ตั้งใจคงไว้, review #692) (เช่น `payment_intent_client_secret` — PAY-12 D-1), หน้ากลุ่มที่ token ผิดรูป (กฎข้อ 97 คงเดิม) และข้อ b — ไม่ผ่าน → ไม่มี `return_to`
      (d) **ลำดับปลายทางหลัง login/สมัครสำเร็จ** (`continueAfterAuth`): (1) `notice=payment_received` → `/<cc>/account/orders` (กฎข้อ 151c) (2) `add_variant` ที่ผ่าน `readPendingAddToCart`
          → เพิ่มลง cart แล้วไป `/<cc>/cart` (CORE-6/14b/14d) (3) `return_to` ที่ผ่านข้อ c → `/buy/…` สร้าง cart แล้วไป checkout (กฎข้อ 25) อื่นๆ redirect กลับ (4) อยู่ `/<cc>/account`;
          **แทน**ลำดับเดิมที่ `return_to` มาก่อน `add_variant` (กฎข้อ 97b) และก่อน notice (กฎข้อ 151) — เดิมสองค่านี้ไม่มาด้วยกันในทางปกติ แต่ `return_to` ตอนนี้รับเกือบทุกหน้า;

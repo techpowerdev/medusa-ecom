@@ -62,3 +62,16 @@ core-30 "หน้าแรก — สร้างทีม": ล้มในร
   → /store, /search ไม่มี products-list/search ผล: core-19a AC-63, core-92, sfui-19 (2), sfui-19c (3), sfui-21-heading (2 — หน้า search), sfui-24b, sfui-25a, sfui-6, store-content, thai-ui-pages (2), fs-33 (การ์ด collection)
 - core-50 1280: เทียบ baseline Linux — ไฟล์ test ระบุเองว่า macOS กว้างต่าง ~1.3px (ได้ 1.27px)
 - pay-10 (widget ของ admin Medusa) — ไม่เกี่ยวกับ storefront ที่แก้; ให้ CI ตัดสิน
+
+## แก้ตาม review #692 (nit 1, 4) — red บนหัว 4bb25386 → green
+### src/core-103-middleware-path.test.ts (middleware ของ 4bb25386)
+     × path ที่มี '.' และ rewrite '/' → เขียนทับด้วย path จริง (ไม่ใช้ค่าของ client) 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 1 passed (2)
+### src/lib/util/login-return.test.ts เคส /buy/ query (login-return.ts ของ 4bb25386)
+     × /buy/… ตรวจ query ด้วยกฎเดียวกัน (review #692 nit 4) 6ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 18 passed (19)
+### green
+unit ทั้งชุด storefront: 157 files / 2313 passed; lint + typecheck ผ่าน
+e2e (prod build) core-103 + core-102 + core-14-buy-login: 26 passed

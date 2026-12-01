@@ -45,21 +45,28 @@ const DOT_SEGMENT_RE = /\/\.{1,2}(\/|$)/
 // query ที่ชื่อบอกว่าเป็นความลับ (เช่น `payment_intent_client_secret` — PAY-12 D-1) ไม่ส่งต่อใน URL ของหน้า login
 const SECRET_QUERY_KEY_RE = /secret|password|token/i
 
+const QUERY_RE = /^(\?[^#\\\s\x00-\x1f\x7f]*)?$/
+/** query (รวม `?`) ไม่มี `#`/`\`/ช่องว่าง/อักขระควบคุม และไม่มีชื่อ param ที่เป็นความลับ */
+const isSafeQuery = (query: string) =>
+  QUERY_RE.test(query) && ![...new URLSearchParams(query.slice(1)).keys()].some((key) => SECRET_QUERY_KEY_RE.test(key))
+
 const isAuthPath = (rest: string) =>
   AUTH_RETURN_EXCLUDED.some((p) => rest === p || (p !== "/account" && rest.startsWith(`${p}/`)))
 
 /**
  * CORE-103 (กฎข้อ 165b–c): path ภายในร้านที่ใช้เป็น `return_to` ได้ — `/<cc>` หรือ `/<cc>/…` (+ query) ของ host เดิม ≤ `RETURN_TO_MAX_LENGTH`;
  * ไม่รับ `//`, `\`, scheme/host, ช่องว่าง/อักขระควบคุม, `#`, segment `.`/`..`, `%2F`/`%5C`/`%2E`, query ที่เป็นความลับ, หน้า auth
- * และหน้ากลุ่มที่ token ผิดรูป (CORE-39); `/buy/…` (CORE-14) รับตามเดิม — คืนค่าเดิม หรือ null
+ * และหน้ากลุ่มที่ token ผิดรูป (CORE-39); `/buy/…` (CORE-14) รับ path ตามเดิม + query ตามกฎเดียวกัน — คืนค่าเดิม หรือ null
+ * `%2F`/`%5C`/`%2E` ตรวจทั้งค่ารวม query (ค้นหาที่มีอักขระเหล่านี้ไม่ได้ `return_to` — เข้มเกินแต่ปลอดภัย, review #692 nit 5)
  */
 export const safeReturnTo = (value: string | null | undefined): string | null => {
   if (!value || value.length > RETURN_TO_MAX_LENGTH || value.includes("//")) {
     return null
   }
   const pathname = value.split("?")[0]
+  // review #692 nit 4: `/buy/…` ตรวจ query ด้วยกฎเดียวกับหน้าในร้าน (กฎข้อ 165c)
   if (BUY_PATH_RE.test(pathname) && !pathname.includes("..")) {
-    return value
+    return isSafeQuery(value.slice(pathname.length)) ? value : null
   }
   const match = STORE_PATH_RE.exec(value)
   if (!match || ENCODED_SEPARATOR_RE.test(value) || DOT_SEGMENT_RE.test(match[2])) {
@@ -68,8 +75,7 @@ export const safeReturnTo = (value: string | null | undefined): string | null =>
   if (/^\/[a-z]{2}\/g(\/|$)/.test(pathname) && !GROUP_PAGE_RE.test(pathname)) {
     return null
   }
-  const query = new URLSearchParams(match[3]?.slice(1) ?? "")
-  if ([...query.keys()].some((key) => SECRET_QUERY_KEY_RE.test(key)) || isAuthPath(match[2])) {
+  if (!isSafeQuery(match[3] ?? "") || isAuthPath(match[2])) {
     return null
   }
   return value

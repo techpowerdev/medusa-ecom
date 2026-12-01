@@ -202,6 +202,13 @@ describe("safeReturnTo (CORE-103)", () => {
     }
   })
 
+  it("/buy/… ตรวจ query ด้วยกฎเดียวกัน (review #692 nit 4)", () => {
+    expect(safeReturnTo("/buy/v1:1?context/address_country=th")).toBe("/buy/v1:1?context/address_country=th")
+    for (const value of ["/buy/a?client_secret=s", "/buy/a?password=x", "/buy/a?x=1#y", "/buy/a?x=a b", "/buy/a?x=\\y", "/buy/a?x=1\n"]) {
+      expect(safeReturnTo(value), JSON.stringify(value)).toBeNull()
+    }
+  })
+
   it("จำกัดความยาว RETURN_TO_MAX_LENGTH ตัวอักษร", () => {
     const at = `/th/products/${"a".repeat(RETURN_TO_MAX_LENGTH - "/th/products/".length)}`
     expect(safeReturnTo(at)).toBe(at)
