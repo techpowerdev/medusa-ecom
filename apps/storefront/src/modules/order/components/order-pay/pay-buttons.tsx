@@ -19,6 +19,9 @@ export const OrderCardButton = ({ ready, onPaid }: { ready: boolean; onPaid: () 
   const elements = useElements()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // PAY-31 (กฎข้อ 33a): หลัง confirm ล้ม Stripe ส่ง change complete:false จนลูกค้าแก้ช่อง → ปุ่มกดซ้ำได้ทันทีเหมือน checkout
+  // (ค่า reset เมื่อเปลี่ยนวิธีชำระ เพราะผู้เรียก unmount ปุ่มนี้)
+  const [failed, setFailed] = useState(false)
 
   const pay = async () => {
     if (!stripe || !elements) return
@@ -35,6 +38,7 @@ export const OrderCardButton = ({ ready, onPaid }: { ready: boolean; onPaid: () 
     if (status === "requires_capture") return onPaid()
     // PAY-25 (กฎข้อ 28): ไม่แสดง `error.message` ของ Stripe ตรง
     setError(result.error ? stripeErrorMessage(result.error) : "ชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
+    setFailed(true)
     setSubmitting(false)
   }
 
@@ -43,7 +47,7 @@ export const OrderCardButton = ({ ready, onPaid }: { ready: boolean; onPaid: () 
       <Button
         onClick={pay}
         isLoading={submitting}
-        disabled={!ready || !stripe || !elements}
+        disabled={(!ready && !failed) || !stripe || !elements}
         data-testid="order-pay-card-button"
       >
         ชำระเงิน
