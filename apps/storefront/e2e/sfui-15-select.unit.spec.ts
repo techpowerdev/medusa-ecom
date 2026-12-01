@@ -9,7 +9,7 @@ import { STOREFRONT, readSource } from "./support/sfui-source"
 // ประกอบตามตัวอย่าง docs ตรงที่ใช้ — ไม่มี component กลางใหม่; ผล `pnpm dlx shadcn@4.23.1 add <name> --dry-run --diff` ("No changes.") แนบใน PR
 // (test นี้ offline — ความตรงกับ registry ตรวจด้วย hash ของ AC-19 ใน `sfui-7-ui-pristine.unit.spec.ts`)
 
-/** ไฟล์ที่ไม่ใช่ test ใน `src/components/**` และ `src/modules/common/components/**` ณ develop `6257d781` (ก่อนรอบ 49) — ลบได้ เพิ่มไม่ได้ */
+/** ไฟล์ที่ไม่ใช่ test ใน `src/components/**` และ `src/modules/common/components/**` ณ develop `6257d781` (ก่อนรอบ 49) — ลบได้ เพิ่มได้เฉพาะข้อยกเว้นที่ระบุเหตุผลท้ายรายการ */
 const KNOWN_COMPONENT_FILES = [
   "src/components/button.tsx",
   "src/components/sheet.tsx",
@@ -33,6 +33,9 @@ const KNOWN_COMPONENT_FILES = [
     "option-dot",
     "share-link-button",
   ].map((name) => `src/modules/common/components/${name}/index.tsx`),
+  // ข้อยกเว้นที่เพิ่มหลัง 6257d781 (ระบุทีละไฟล์พร้อมเหตุผล — guard ยังกัน component กลางของ select ตามเดิม):
+  // CORE-103 (spec 01 กฎข้อ 165a): ลิงก์ไปหน้าบัญชีที่พก return_to — ไม่ใช่ select; ใช้จริง 3 ที่ (nav, เมนูข้าง, ปุ่มเข้าสู่ระบบในตะกร้า)
+  "src/modules/common/components/account-link/index.tsx",
 ]
 
 function filesUnder(dir: string): string[] {
