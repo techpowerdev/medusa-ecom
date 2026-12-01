@@ -86,12 +86,7 @@ describe("overview ของบัญชี (กฎข้อ 148a/148b)", () => 
     expect(count(html, "overview-orders-view-all")).toBe(0)
   })
 
-  it("GB-8 อ่านล้ม (null) → คงพฤติกรรมเดิม แสดง no-orders-message", async () => {
-    listOrders.mockResolvedValue({ orders: [], count: 0 })
-    listGroupBuyMemberships.mockResolvedValue(null)
-    const html = await renderOverview()
-    expect(count(html, "no-orders-message")).toBe(1)
-  })
+  // CORE-98 (กฎข้อ 154a) แทนพฤติกรรมเดิม: GB-8 อ่านล้ม → ไม่แสดง no-orders-message (test อยู่ใน core-98-overview-toggle.test.ts)
 
   it("overview เรียก GB-8 ด้วย limit 1 (ต้องรู้แค่ว่ามี membership หรือไม่)", async () => {
     listOrders.mockResolvedValue({ orders: [], count: 0 })

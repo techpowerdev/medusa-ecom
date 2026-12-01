@@ -30,6 +30,8 @@ docs/evidence/
 | HTML report + screenshot ทุก step ทุก test, trace เฉพาะ test ที่ล้ม (`retain-on-failure` — ADR-037; รวมรอบแรกของ test ที่ flaky) | `apps/storefront/playwright-report/`, `apps/storefront/test-results/` → CI artifact `e2e-evidence-<i>` ต่อ shard | 14 วัน |
 | JSON report (สรุป flaky ใน job summary ของ `storefront-e2e`) | `apps/storefront/e2e-results/` → CI artifact `e2e-results-<i>` ต่อ shard | 14 วัน |
 
+artifact ของ shard (`e2e-evidence-<i>`, `e2e-results-<i>`, `e2e-stripe-webhooks-<i>`) อัปโหลดเฉพาะเมื่อ step `secret-scan` (`tools/ci/e2e-secret-scan.mjs`) ไม่พบค่า secret — ADR-040 (SEC-2b)
+
 ## การเขียน e2e
 - import `test`, `expect` จาก `apps/storefront/e2e/support/fixtures.ts` (ไม่ใช่จาก `@playwright/test` โดยตรง)
 - ตั้งปลายทาง: `test.use({ evidenceTarget: { feature: "core", taskId: "CORE-5" } })`

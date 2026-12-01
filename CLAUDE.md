@@ -58,7 +58,7 @@ storefront จาก **Medusa Next.js Starter** เราขยายควา�
    `affiliate` แยกต่างหาก (`authenticate("affiliate", ...)`); affiliate ไม่ใช่ customer reviewer จะ block ทุก write route ที่ไม่มีการ authenticate
 6. **ไม่มี evidence เท่ากับไม่เคยเกิดขึ้น** ทุก PR ต้องลิงก์ไปยัง spec และแสดงผลลัพธ์ของ test QA จัดทำเนื้อหา
    `docs/evidence/<feature>/<task-id>/REPORT.md` (session หลักเป็นผู้ commit ลง branch ของ PR — ดูบทเรียนด้านล่าง) (ตาราง AC + screenshot สำคัญ ≤ 5 รูป, PNG ≤ 300KB);
-   Playwright HTML report (screenshot ทุก step) และ trace เฉพาะ test ที่ล้ม (`retain-on-failure` — ADR-037) เก็บเป็น CI artifact ต่อ shard `e2e-evidence-<i>` (14 วัน) ไม่เก็บใน git
+   Playwright HTML report (screenshot ทุก step) และ trace เฉพาะ test ที่ล้ม (`retain-on-failure` — ADR-037) เก็บเป็น CI artifact ต่อ shard `e2e-evidence-<i>` (14 วัน) **เฉพาะเมื่อสแกน secret ผ่าน** (step `secret-scan` — ADR-040, SEC-2b) ไม่เก็บใน git
 
 ## Medusa agent skills (ติดตั้งครั้งเดียวต่อเครื่อง)
 skill ทางการของ Medusa ติดตั้งเป็น Claude Code plugin จาก marketplace `medusa`:
@@ -210,6 +210,9 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - คืนเงิน PromptPay ของ Stripe เป็น async (`requires_action` — Stripe อีเมลลูกค้าขอเลขบัญชี) และ Medusa นับ refunded ทันที; บัญชี Stripe test
   ส่งอีเมลได้เฉพาะอีเมลบัญชี → e2e ที่คืนเงินพร้อมเพย์จริงใช้อีเมลลูกค้าจาก secret `E2E_PROMPTPAY_REFUND_EMAIL` (repo public — ห้ามอีเมลนี้
   ลงโค้ด/log/evidence, ปิด trace ของ spec นั้น และเปิดดู PNG ก่อน commit)
+- ข้อความของ `expect(x, msg)` และ title ของ step เป็นชื่อ step ใน Playwright HTML report ที่สร้างทุก run แม้ test ผ่าน/trace ปิด (และอัปโหลดเมื่อสแกนผ่าน) → ห้ามใส่ body ของ response,
+  อีเมลลูกค้าจาก secret หรือรหัส (ใส่ได้เฉพาะเมื่อ assertion ล้ม); admin login ใน e2e ใช้ `loginAdmin`/`adminHeaders` (cookie ผ่าน Node `fetch` — ADR-040) ห้าม `fill` รหัส;
+  spec ที่เปิด `trace: "on"` ต้องไม่ดึงข้อมูลลูกค้า (เช่น abort admin API ที่ไม่ใช้) — รอบ 55 SEC-2 scanner เจอทั้งสองแบบ (กฎ 30d4 spec 07)
 - งานย้าย/เปลี่ยน class ของ UI (เช่น SFUI): ค่าที่ต้องคงคือ **computed style ที่ browser render จริงบน develop** (font-size, line-height,
   font-weight, padding, สีพื้น, radius, ความสูงปุ่ม ฯลฯ) ไม่ใช่ค่าที่อ่านจากชื่อ class — ชื่อหลอกได้เพราะลำดับใน CSS/`@layer`, `clsx` ที่ไม่ merge
   และ `cn`/tailwind-merge ที่ตัด class (เคยพลาด: Heading `text-3xl-regular` จริง 24px ไม่ใช่ 32px, `Container` พื้นขาวทับ `bg-gray-50`, ปุ่ม `large`

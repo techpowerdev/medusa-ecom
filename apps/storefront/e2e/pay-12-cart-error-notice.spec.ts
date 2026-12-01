@@ -75,9 +75,11 @@ test("AC-25: cart-error-notice ภาษาไทยต่อค่า error แ
   })
 })
 
-// review/qa #481 D-1: session หมดอายุระหว่าง 3DS แล้วกลับมาที่ /api/payment-return (succeeded) → หน้า login (ไม่ใช่ payment_failed)
+// review/qa #481 D-1: session หมดอายุระหว่าง 3DS แล้วกลับมาที่ /api/payment-return → หน้า login (ไม่ใช่ payment_failed)
 // และ client_secret ไม่หลุดไปใน URL/HTML ของหน้า login; login แล้วกลับขั้น review ของ cart เดิมเพื่อจบ flow
 // D-2: cart ถูก complete ไปแล้วก่อน login (เช่น webhook) → login แล้วได้หน้า order confirmed ของ order นั้น ไม่ใช่ 404
+// PAY-22 (spec 06 กฎข้อ 25c/d): ขั้น review ใช้กับสถานะที่ยังไม่รู้ผล (`processing`) — `succeeded` ได้ notice payment_received แล้วไปหน้า orders;
+// JWT เสีย (401) → cookie ถูกล้างและหน้า login มี notice=session_expired (ยกเว้น payment_received)
 test("AC-25 (D-1, D-2): session หมดอายุ → login โดยไม่มี client_secret แล้วจบ flow", async ({
   page,
   context,
@@ -90,7 +92,7 @@ test("AC-25 (D-1, D-2): session หมดอายุ → login โดยไม�
   const admin = await adminHeaders(request)
   const pk = await publishableKey(request, admin)
 
-  const run = async (mode: "no-jwt" | "bad-jwt", completed: boolean) => {
+  const run = async (mode: "no-jwt" | "bad-jwt", completed: boolean, redirectStatus = "processing") => {
     const customer = await createCustomer(request, pk)
     const cartId = await cartReadyForPayment(request, pk, customer)
     // แบบที่ storefront ทำจริง (CORE-29 setCartCookie → customer.metadata.active_cart_id)
@@ -114,7 +116,7 @@ test("AC-25 (D-1, D-2): session หมดอายุ → login โดยไม�
         country_code: CC,
         payment_intent: "pi_pay12_expired",
         payment_intent_client_secret: SECRET,
-        redirect_status: "succeeded",
+        redirect_status: redirectStatus,
       })}`
     )
 
@@ -123,7 +125,13 @@ test("AC-25 (D-1, D-2): session หมดอายุ → login โดยไม�
     expect(page.url()).not.toContain(SECRET)
     expect(decodeURIComponent(page.url())).not.toContain("payment_intent_client_secret")
     expect(url.pathname).toBe(`/${CC}/account`)
-    expect(url.searchParams.get("return_to")).toBe(`/${CC}/checkout?step=review&cart_id=${cartId}`)
+    const paid = redirectStatus === "succeeded"
+    expect(url.searchParams.get("return_to")).toBe(paid ? null : `/${CC}/checkout?step=review&cart_id=${cartId}`)
+    expect(url.searchParams.get("notice")).toBe(paid ? "payment_received" : mode === "bad-jwt" ? "session_expired" : null)
+    await expect(page.getByTestId(paid ? "login-payment-received-notice" : "login-session-expired-notice")).toHaveCount(
+      paid || mode === "bad-jwt" ? 1 : 0
+    )
+    expect((await context.cookies()).some((c) => c.name === "_medusa_jwt")).toBe(false)
     const html = await page.content()
     expect(html).not.toContain(SECRET)
     expect(html).not.toContain("payment_intent_client_secret")
@@ -131,7 +139,9 @@ test("AC-25 (D-1, D-2): session หมดอายุ → login โดยไม�
     await page.getByTestId("email-input").fill(customer.email)
     await page.getByTestId("password-input").fill(customer.password)
     await page.getByTestId("sign-in-button").click()
-    if (order) {
+    if (paid) {
+      await expect(page).toHaveURL((u) => u.pathname === `/${CC}/account/orders`, { timeout: 30_000 })
+    } else if (order) {
       await expect(page).toHaveURL((u) => u.pathname === `/${CC}/order/${order.id}/confirmed`)
       await expect(page.getByTestId("order-complete-container")).toBeVisible()
     } else {
@@ -146,4 +156,7 @@ test("AC-25 (D-1, D-2): session หมดอายุ → login โดยไม�
   await step("(b) jwt เสีย → login → ขั้น review ของ cart เดิม", () => run("bad-jwt", false))
   await step("(c) D-2 ไม่มี jwt + cart complete แล้ว → login → หน้า order confirmed", () => run("no-jwt", true))
   await step("(d) D-2 jwt เสีย + cart complete แล้ว → login → หน้า order confirmed", () => run("bad-jwt", true))
+  await step("(e) PAY-22 jwt เสีย + succeeded → notice payment_received → login → หน้า orders", () =>
+    run("bad-jwt", false, "succeeded")
+  )
 })

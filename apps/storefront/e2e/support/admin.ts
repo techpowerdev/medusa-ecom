@@ -2,6 +2,7 @@ import { APIRequestContext, Locator, Page } from "@playwright/test"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 
+import { adminSessionCookie } from "./admin-auth"
 import { BACKEND_URL, expect } from "./fixtures"
 import type { Headers } from "./medusa"
 import { REPO_ROOT } from "./paths"
@@ -96,19 +97,18 @@ export function pickLabel(en: Flat, target: Flat, text: string) {
   return values[0]
 }
 
-const env = (key: string, fallback: string) => {
-  const value = process.env[key] ?? process.env[fallback]
-  if (!value) throw new Error(`ต้องตั้ง env ${key} หรือ ${fallback} สำหรับ e2e`)
-  return value
-}
-
-/** ล็อกอิน admin UI ด้วย credential จาก env (ค่าเดียวกับที่ seed สร้าง admin) */
+/**
+ * ล็อกอิน admin UI โดยไม่กรอกฟอร์ม (SEC-2a — spec 07 กฎข้อ 30c, ADR-040): cookie session จาก `adminSessionCookie()` (Node fetch)
+ * ใส่ให้ origin ของ backend แล้วเปิด `/app` — รหัสไม่ผ่าน API ของ Playwright จึงไม่ลง trace/HTML report
+ */
 export async function loginAdmin(page: Page) {
-  await page.goto(ADMIN_LOGIN_URL)
-  await page.locator('input[name="email"]').fill(env("E2E_ADMIN_EMAIL", "SEED_ADMIN_EMAIL"))
-  await page.locator('input[name="password"]').fill(env("E2E_ADMIN_PASSWORD", "SEED_ADMIN_PASSWORD"))
-  await page.locator('button[type="submit"]').click()
-  await page.waitForURL((url) => !url.pathname.startsWith("/app/login"))
+  const { path: cookiePath, ...cookie } = await adminSessionCookie()
+  await page.context().addCookies([{ ...cookie, url: new URL(cookiePath ?? "/", BACKEND_URL).href }])
+  // dashboard เช็ก session ด้วย GET /admin/users/me ก่อน render — 200 = cookie ใช้ได้ (ไม่งั้นพาไป /app/login)
+  const me = page.waitForResponse((res) => new URL(res.url()).pathname === "/admin/users/me")
+  await page.goto(`${BACKEND_URL}/app`)
+  expect((await me).status(), "admin session (GET /admin/users/me)").toBe(200)
+  await page.waitForURL((url) => url.pathname.startsWith("/app") && !url.pathname.startsWith("/app/login"))
   await expect(page.locator('input[name="email"]')).toHaveCount(0)
 }
 

@@ -13,26 +13,40 @@ import {
   sessionUnpaidUsable,
 } from "@lib/util/payment-session"
 import ErrorMessage from "@modules/checkout/components/error-message"
-import { PlaceOrderNotice, usePlaceOrder } from "@modules/checkout/components/payment-button"
+import {
+  PlaceOrderNotice,
+  usePlaceOrder,
+} from "@modules/checkout/components/payment-button"
 import PaymentContainer, {
   StripePaymentContainer,
 } from "@modules/checkout/components/payment-container"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
 import { CircleCheck, CreditCard } from "lucide-react"
-import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation"
+import {
+  useParams,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 const SESSION_FAILED = "ตั้งค่าการชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
 const SESSION_RESET = "กรุณาเลือกวิธีชำระเงินอีกครั้ง"
+// CORE-96 (กฎข้อ 152a–b): กล่อง "วิธีชำระเงิน" ของสรุปและทางบัตรของขวัญ — < 640px เต็มความกว้าง, ≥ 640px กว้างตามข้อความ
+const SUMMARY_METHOD_COLUMN = "flex flex-col w-full sm:w-auto"
 
 /** CORE-4i-b (กฎข้อ 72): สร้าง session แล้วคืนข้อความไทยเมื่อล้ม (`unauthorized` → SIGN_IN_AGAIN_MESSAGE), สำเร็จ → null */
 export const paymentSessionError = async (
   cart: HttpTypes.StoreCart,
   providerId: string
 ): Promise<string | null> => {
-  const result = await settleAction(initiatePaymentSession(cart, { provider_id: providerId }))
-  return "error" in result ? actionErrorMessage(result.error, SESSION_FAILED) : null
+  const result = await settleAction(
+    initiatePaymentSession(cart, { provider_id: providerId })
+  )
+  return "error" in result
+    ? actionErrorMessage(result.error, SESSION_FAILED)
+    : null
 }
 
 const Payment = ({
@@ -46,7 +60,8 @@ const Payment = ({
   deliveryDone: boolean
 }) => {
   // qa #652 U-2: `requires_more` ของพร้อมเพย์ = PI ที่ QR แสดงอยู่หลัง guard ของ PAY-28 (spec 06 กฎข้อ 30f) — ยังใช้ได้ (แบบ paymentStepDone)
-  const activeSession = cart.payment_collection?.payment_sessions?.find(sessionUnpaidUsable)
+  const activeSession =
+    cart.payment_collection?.payment_sessions?.find(sessionUnpaidUsable)
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -80,16 +95,26 @@ const Payment = ({
   // อัตโนมัติ 1 ครั้ง ให้ backend ตัดสินตามลำดับ middleware ของ ADR-025 (คืนครบ → reset แล้ว retry ใน initiatePaymentSession;
   // จ่ายแล้วยังไม่คืน → PAYMENT_ALREADY_COMPLETED → complete cart แบบรอ order ของ ADR-015 ไม่สร้าง PI ใหม่)
   // PAY-16 (กฎข้อ 18 a): notice ผูกกับวิธีและ client secret ตอนขึ้น — เปลี่ยนวิธีหรือ session ใหม่มาแล้วจึงหายเอง
-  const [sessionReset, setSessionReset] = useState<SessionResetNotice | null>(null)
+  const [sessionReset, setSessionReset] = useState<SessionResetNotice | null>(
+    null
+  )
   const autoRenewed = useRef(false)
   const renewing = useRef(false)
   // session ที่จบแล้วตอนสร้างใหม่สำเร็จ — cart ใน props ยังชี้ secret นี้ = RSC refresh ยังไม่มา (ไม่ค้าง skeleton ถาวร)
-  const [renewedFrom, setRenewedFrom] = useState<SessionResetNotice | null>(null)
-  const activeSecret = (activeSession?.data?.client_secret as string | undefined) ?? null
+  const [renewedFrom, setRenewedFrom] = useState<SessionResetNotice | null>(
+    null
+  )
+  const activeSecret =
+    (activeSession?.data?.client_secret as string | undefined) ?? null
   // cart ที่ refresh มาไม่มี session pending (null) ก็ยังไม่ใช่ session ใหม่ — นับว่ายังรอ (review #541)
   const renewNotInCartYet =
-    renewedFrom !== null && (activeSecret === null || activeSecret === renewedFrom.secret)
-  const resetShown = sessionResetShown(sessionReset, selectedPaymentMethod, activeSecret)
+    renewedFrom !== null &&
+    (activeSecret === null || activeSecret === renewedFrom.secret)
+  const resetShown = sessionResetShown(
+    sessionReset,
+    selectedPaymentMethod,
+    activeSecret
+  )
   // PAY-16 (กฎข้อ 18 d): ระหว่างรอ order ของ PAYMENT_ALREADY_COMPLETED (ADR-015) ห้ามเปลี่ยนวิธีชำระ — รวม `delayed` (paidOrder.busy)
   // โดยตั้งใจ: ชำระแล้วแต่ยังไม่มี order → เปลี่ยนวิธีก็ได้ PAYMENT_ALREADY_COMPLETED อีก ลูกค้าต้องติดต่อร้านตาม notice
   const [awaitingPaidOrder, setAwaitingPaidOrder] = useState(false)
@@ -104,7 +129,9 @@ const Payment = ({
     setSessionReset(null)
     setError(null)
     setIsLoading(true)
-    const result = await settleAction(initiatePaymentSession(cart, { provider_id: method }))
+    const result = await settleAction(
+      initiatePaymentSession(cart, { provider_id: method })
+    )
     setIsLoading(false)
     renewing.current = false
     if ("ok" in result) {
@@ -149,6 +176,8 @@ const Payment = ({
   const setPaymentMethod = async (method: string) => {
     setError(null)
     setSessionReset(null)
+    // CORE-96 (กฎข้อ 152c — spec 06 กฎข้อ 18): เลิกรอ refresh ของ session ที่สร้างใหม่ (ไม่ refresh ซ้ำ/ไม่ขึ้น notice ของวิธีเดิม)
+    setRenewedFrom(null)
     setSelectedPaymentMethod(method)
     setAwaitingSessionFor(null)
     setSessionPendingError(false)
@@ -169,11 +198,13 @@ const Payment = ({
   }
 
   const paidByGiftcard = !!(
-    (cart as unknown as Record<string, unknown>)?.gift_cards && ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])?.length > 0 && cart?.total === 0
+    (cart as unknown as Record<string, unknown>)?.gift_cards &&
+    ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])
+      ?.length > 0 &&
+    cart?.total === 0
   )
 
-  const paymentReady =
-    (activeSession && deliveryDone) || paidByGiftcard
+  const paymentReady = (activeSession && deliveryDone) || paidByGiftcard
 
   const createQueryString = useCallback(
     (name: string, value: string) => {
@@ -290,7 +321,12 @@ const Payment = ({
         {!isOpen && paymentReady && (
           <p className="text-sm leading-[1.4rem]">
             {/* SFUI-23 (spec 09 กฎ 84): -mr-4 ให้ข้อความชิดขวาแถวหัวข้อ (padding/พื้นที่กดคงตาม default) */}
-            <Button variant="link" className="-mr-4" onClick={handleEdit} data-testid="edit-payment-button">
+            <Button
+              variant="link"
+              className="-mr-4"
+              onClick={handleEdit}
+              data-testid="edit-payment-button"
+            >
               แก้ไข
             </Button>
           </p>
@@ -325,7 +361,9 @@ const Payment = ({
                         setPaymentComplete={setPaymentComplete}
                         clientSecret={
                           activeSession?.provider_id === paymentMethod.id
-                            ? (activeSession.data?.client_secret as string | undefined)
+                            ? (activeSession.data?.client_secret as
+                                | string
+                                | undefined)
                             : undefined
                         }
                         onStaleSession={onStaleSession}
@@ -346,7 +384,7 @@ const Payment = ({
           )}
 
           {paidByGiftcard && (
-            <div className="flex flex-col w-1/3">
+            <div className={SUMMARY_METHOD_COLUMN}>
               <p className="text-sm leading-[1.4rem] font-medium text-foreground mb-1">
                 วิธีชำระเงิน
               </p>
@@ -372,7 +410,11 @@ const Payment = ({
             data-testid="payment-session-pending-error"
           />
           {resetShown && (
-            <div role="alert" className="pt-2 flex items-center gap-x-3 text-xs leading-5 font-normal" data-testid="payment-session-reset-notice">
+            <div
+              role="alert"
+              className="pt-2 flex items-center gap-x-3 text-xs leading-5 font-normal"
+              data-testid="payment-session-reset-notice"
+            >
               <p className="text-sm leading-[1.4rem]">{SESSION_RESET}</p>
               <Button
                 variant="link"
@@ -384,7 +426,10 @@ const Payment = ({
               </Button>
             </div>
           )}
-          <PlaceOrderNotice shown={paidOrder.shown} errorTestId="payment-session-order-error" />
+          <PlaceOrderNotice
+            shown={paidOrder.shown}
+            errorTestId="payment-session-order-error"
+          />
 
           <Button
             // SFUI-19a (spec 09 กฎ 61 — ADR-034 D2): size default 36px; การคลิกหลังกรอกบัตรไม่ตก iframe ของ Stripe พิสูจน์ด้วย
@@ -406,9 +451,11 @@ const Payment = ({
 
         <div className={isOpen ? "hidden" : "block"}>
           {cart && paymentReady && activeSession ? (
-            // CORE-89 (กฎข้อ 145): < 640px ซ้อนกันเต็มความกว้าง (w-1/3 คู่กันที่ 375px ตัดทีละคำ); ≥ 640px (`sm` ของ Tailwind — `small` ของ starter คือ 1024px) แถวเดียวเหมือนเดิม
-            <div className="flex flex-col sm:flex-row items-start gap-y-4 sm:gap-x-1 w-full">
-              <div className="flex flex-col w-full sm:w-1/3">
+            // CORE-89 (กฎข้อ 145): < 640px ซ้อนกันเต็มความกว้าง; ≥ 640px (`sm` ของ Tailwind — `small` ของ starter คือ 1024px) แถวเดียว
+            // CORE-96 (กฎข้อ 152a): คอลัมน์ไม่ fix 1/3 (เดิมเหลือ ~133px ที่ 1024 ตัดทีละคำ) — วิธีชำระกว้างตามข้อความ, รายละเอียดกินที่เหลือ
+            // อย่างน้อย 240px; แถวไม่พอ → รายละเอียดขึ้นแถวใหม่ (flex-wrap) แทนการบีบ
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-start gap-y-4 sm:gap-x-8 w-full">
+              <div className={SUMMARY_METHOD_COLUMN}>
                 <p className="text-sm leading-[1.4rem] font-medium text-foreground mb-1">
                   วิธีชำระเงิน
                 </p>
@@ -420,7 +467,7 @@ const Payment = ({
                     activeSession?.provider_id}
                 </p>
               </div>
-              <div className="flex flex-col w-full sm:w-1/3">
+              <div className="flex flex-col w-full sm:w-auto sm:flex-[1_1_240px]">
                 <p className="text-sm leading-[1.4rem] font-medium text-foreground mb-1">
                   รายละเอียดการชำระเงิน
                 </p>
@@ -434,12 +481,14 @@ const Payment = ({
                       <CreditCard className="size-4" />
                     )}
                   </div>
-                  <p className="text-sm leading-[1.4rem]">จะมีขั้นตอนเพิ่มเติมปรากฏขึ้น</p>
+                  <p className="text-sm leading-[1.4rem]">
+                    จะมีขั้นตอนเพิ่มเติมปรากฏขึ้น
+                  </p>
                 </div>
               </div>
             </div>
           ) : paidByGiftcard ? (
-            <div className="flex flex-col w-1/3">
+            <div className={SUMMARY_METHOD_COLUMN}>
               <p className="text-sm leading-[1.4rem] font-medium text-foreground mb-1">
                 วิธีชำระเงิน
               </p>

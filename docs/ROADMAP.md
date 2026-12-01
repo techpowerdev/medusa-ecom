@@ -1,19 +1,20 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-01 (ปิดรอบ 54 — v0.5.0 release แล้ว ตารางรอบ 54 ย้ายไป history) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-12-02 (ปิดรอบ 55 "ก่อนเปิดร้าน" — 7 task ☑ ยังไม่ release, ตารางรอบ 55 ย้ายไป history) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
 ## สรุปสถานะ (อ่านตรงนี้ก่อน)
 
-- **release ล่าสุด**: v0.5.0 (2026-12-01, #693 `a80b4cf6`, tag `v0.5.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.0)) — ขั้น B รอบ 53
-  (OPS-45, OPS-47 Medusa 2.23.1) + รอบ 54 (FS-41, CORE-102, CORE-103) · ก่อนหน้า v0.4.2 (#686), v0.4.1 (#683) (ตาราง: history หัวข้อ "รอบ 52–53", "รอบ 54")
-- **ยังไม่ release (→ release ถัดไป)**: CORE-104 #694 (เพิ่มลงตะกร้าหลัง login กลับหน้าที่กด) · owner **ยังไม่ go-live**
-- **รอบปัจจุบัน**: รอบ 54 ปิดแล้ว 2026-12-01 (4 task: 3 🚀 v0.5.0 + CORE-104 ☑) · ยังไม่มีรอบ 55 ·
-  รอบ 43 "หลัง go-live" (14 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: release CORE-104 (เสนอ v0.5.1 เมื่อพร้อม) · Q-R49-5/6 + `disabled={updating}` (รอบ 49) ·
-  เรื่องก่อน go-live (SEC-2, Stripe live, ค่าส่ง, staging)
-- **ขั้นต่อไป**: deploy production ของ v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
+- **release ล่าสุด**: v0.5.1 (2026-12-01, #696 `c7fd49b0`, tag `v0.5.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.1)) — รอบ 54: CORE-104 #694
+  (เพิ่มลงตะกร้าหลัง login กลับหน้าที่กด) + เอกสาร #695 · ก่อนหน้า v0.5.0 (#693 — ขั้น B รอบ 53 OPS-45, OPS-47 Medusa 2.23.1 + รอบ 54 FS-41, CORE-102, CORE-103),
+  v0.4.2 (#686), v0.4.1 (#683) (ตาราง: history หัวข้อ "รอบ 52–53", "รอบ 54")
+- **ยังไม่ release (→ release ถัดไป)**: รอบ 55 ทั้ง 7 task — SEC-2a #699, SEC-2b #705, PAY-22 #702, PAY-25 #701, CORE-96 #700, CORE-97 #703, CORE-98 #698 (เสนอ v0.5.2) · owner **ยังไม่ go-live**
+- **รอบปัจจุบัน**: รอบ 55 "ก่อนเปิดร้าน" ปิดแล้ว 2026-12-02 (7 task ☑ — history หัวข้อ "รอบ 55") · ยังไม่มีรอบ 56 ·
+  รอบ 43 "หลัง go-live" (เหลือ 9 task) และ backlog ด้านล่างรอ owner สั่ง
+- **รอ owner ตัดสิน**: release รอบ 55 (เสนอ v0.5.2 — owner merge `develop → main`) · Q-R49-5/6 + `disabled={updating}` (รอบ 49) ·
+  เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
+- **ขั้นต่อไป**: deploy production ของ v0.5.1 (รวม v0.5.0) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
   go-live (checklist ข้อ 1–17) → **v1.0.0** · งานถัดไปเลือกจาก backlog / รอบ 43 ตามที่ owner สั่ง
 
 ### Release
@@ -28,10 +29,11 @@
 | v0.4.1 (hotfix) | 🚀 | 2026-12-01 | #683 (`80ddd368`), tag `v0.4.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.1) | รอบ 52 FS-29..FS-40 (#668–#682; train #672/#677/#680 — flash ส่วนเกินสิทธิ์/cap คิดราคาปกติ, ADR-038) + CI ADR-037 (#664–#666) + เอกสาร #667 |
 | v0.4.2 | 🚀 | 2026-12-01 | #686 (`73c714c0`), tag `v0.4.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.2) | รอบ 53 ขั้น A: OPS-44 #685 (Medusa 2.22.7) + OPS-46 #684 (runbook อัปเกรด/ย้อนกลับ) — Q-R53-1 = ก |
 | v0.5.0 | 🚀 | 2026-12-01 | #693 (`a80b4cf6`), tag `v0.5.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.0) | รอบ 53 ขั้น B: OPS-45 #687 (ถอด soft-delete ops-alert) + OPS-47 #688 (Medusa 2.23.1 + React 19/Express 5 + ภาคผนวก ADR-009) + เอกสาร #689 + รอบ 54: FS-41 #690, CORE-102 #691, CORE-103 #692 — owner สั่ง session หลัก merge + tag |
-| ยังไม่ release | ☑ ใน develop (`06d35cdd`) | — | — | รอบ 54: CORE-104 #694 |
+| v0.5.1 | 🚀 | 2026-12-01 | #696 (`c7fd49b0`), tag `v0.5.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.1) | รอบ 54: CORE-104 #694 (เพิ่มลงตะกร้าหลัง login กลับหน้าที่กด) + เอกสาร #695 — owner สั่ง session หลัก merge + tag |
+| ยังไม่ release | ☑ ใน develop (`ab0914ed`) | — | — | รอบ 55: CORE-98 #698, SEC-2a #699, CORE-96 #700, PAY-25 #701, PAY-22 #702 (train #704), CORE-97 #703, SEC-2b #705 + เอกสาร #697 — เสนอ v0.5.2 |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
-| หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 14 task (รวม OPS-41) |
+| หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 9 task (รวม OPS-41; 5 ตัวย้ายไปรอบ 55) |
 
 ป้าย release ในหัวข้อ M3–M7 ของ history (v0.3.0 … v1.0.0 🎯) เป็นแผนเดิมก่อนรวม release — ไม่ผูกกับเลข release จริงในตารางนี้
 
@@ -40,7 +42,7 @@
 ☐ ยังไม่ทำ · ◐ อยู่ใน PR · ☑ merge เข้า develop แล้ว · 🚀 release แล้ว · ✕ ปิด (owner ไม่ทำ / ไม่ต้องทำ) · ⏸ เลื่อนหลัง v1.0 · ∥ ทำขนานได้
 
 - `docs/spec/*.md` คง ☑ = merge เข้า develop แล้ว **ไม่ sync ☑→🚀** — ROADMAP เป็นที่เดียวที่บอกสถานะ release (owner 2026-11-12)
-- task ที่ merge หลัง v0.5.0 ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
+- task ที่ merge หลัง v0.5.1 ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -66,19 +68,14 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ไม่อยู่ใน v0.3.1 (release ไปก่อนแล้ว) — release ใน v0.4.0 (#603) · ต้อง merge ก่อน go-live (ข้อ 13) · ∥ งานหลัง go-live ทุกตัว · `redact-pii.ts` ไม่มี task อื่นแตะ
 
-### หลัง go-live (☐ รอ owner สั่ง)
+### หลัง go-live (☐ รอ owner สั่ง — CORE-96/97/98, PAY-22, PAY-25 ย้ายไปรอบ 55)
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
-| CORE-96 | 01 | สรุปขั้น payment ไม่ตัดคำทุกความกว้าง + บัตรของขวัญ + `renewedFrom` | — | ✓ | ☐ |
-| CORE-97 | 01 | nav ตะกร้า: ลิงก์ไม่ซ้อนปุ่ม, ป้ายไม่ค้างหลัง logout, backend ล่มไม่บอก (0) — ⚠️ ชน SFUI-3c (`cart-dropdown` → Radix `Popover`); ตัวที่ merge ทีหลังต้องเขียน static check ของ AC-194 ใหม่ให้อ้าง `PopoverAnchor` แทน `PopoverButton` (SFUI-3c ครอบลิงก์ `nav-cart-link` ด้วย `PopoverAnchor` — spec 09 กฎ 4b) | — | ✓ | ☐ |
-| CORE-98 | 01 | overview GB-8 ล้ม/`<ul>` ว่าง + a11y `SearchPagination` + จำนวน toggle ลดราคา | — | ✓ | ☐ |
 | CORE-99 | 01 | a11y ลิงก์/ปุ่ม: static ครอบทุกรูป, ~~"." ปุ่มสลับ~~ (→ SFUI-23), testid `cart-sign-in-link` | — | ✓ | ☐ |
 | CORE-100 | 01 | hygiene storefront: purity 3 ไฟล์, coverage/`COMPARE`, e2e chip, unit กฎ 151e | — | — | ☐ |
 | FS-26 | 03 | e2e hygiene flash: `stripeRefunds`/`ok` ร่วม + catch ของ helper | — | — | ☐ |
 | GB-33 | 04 | test hygiene: filter ของ AC-69b, เกณฑ์เวลาผูก `LOCK_TIMEOUT`, comment | — | — | ☐ |
-| PAY-22 | 06 | `/api/payment-return`: `FAILED`, failed+401 → `step=payment`, notice เมื่อ `succeeded` (Q-P21 = ก) | — | — | ☐ |
-| PAY-25 | 06 | ข้อความไทยของ error Stripe ตอนเปิด QR + หน้าจ่าย order | — | ✓ | ☐ |
 | OPS-37 | 07 | runbook หลัง go-live (คำสั่ง DELETE) + log backend เต็มเป็น artifact CI | — | — | ☐ |
 | OPS-38 | 07 | backend lint warning 4 ไฟล์ (ไม่เปลี่ยน id ของ step/workflow) | — | — | ☐ |
 | ADM-49 | 08 | focus หลัง Mark as paid → แถวถัดไป/ปุ่ม Create payout | — | ✓ | ☐ |
@@ -86,13 +83,30 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | OPS-41 | 07 | (PII) `redactPii` แบบ parser นับความลึกวงเล็บ/ชั้น escape แทน regex — ปิดข้อยกเว้น d1/d2/d3 ของกฎ 22d + กรณีรู้แล้ว `cart_13rjFZ` (owner 2026-11-26; fixture ที่ `docs/spec/fixtures/OPS-41/`) | OPS-40 🚀 #562, spec/ADR ของ OPS-41 | — | ☐ |
 
 - **ไฟล์ร่วม** (ตัวที่ merge ทีหลัง sync): `docs/ops/production.md` PAY-23 → OPS-37 · `components/common/*` ADM-49 ↔ ADM-50 ·
-  static ของ CORE-99 พบจุดใน nav → ให้ CORE-97 แก้ · `ci.yml` OPS-37 เท่านั้น · `cart.ts` CORE-97 เท่านั้น
+  static ของ CORE-99 พบจุดใน nav → CORE-99 แก้เอง (CORE-97 ☑ #703 แล้ว) · `ci.yml` OPS-37 (SEC-2b ☑ #705 แล้ว — อ่าน `ci.yml` ปัจจุบัน)
 - integration หนัก: GB-33 — จำกัดพร้อมกันตามเครื่อง
 - ไม่ทำ/backlog ของรอบนี้ (พร้อมเหตุผล): history หัวข้อ "รอบ 42 — ผลจริง"
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
-ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54" และ `docs/evidence/{r51,r52,r54,core,medusa-upgrade}/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53 และรอบ 54 (2026-12-01) ไม่มีโค้ดใน PR ปิดรอบ
+ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55" และ `docs/evidence/{r51,r52,r54,r55,core,payments,medusa-upgrade}/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01) และรอบ 55 (2026-12-02) ไม่มีโค้ดใน PR ปิดรอบ
+
+**ปิดรอบ 55 (review/qa/CI #698–#705 — ยังไม่มี task, owner ตัดสิน)**:
+- storefront (CORE-96/97/98, PAY-22/25)
+  - (CORE-98) overview: GB-8 ล้ม + ไม่มี order → ใต้ "คำสั่งซื้อล่าสุด" ว่าง; `listOrders` ล้มแต่ GB-8 = 0 → ยังแสดง "ยังไม่มีคำสั่งซื้อ" (ปัญหาแบบกฎข้อ 154a อีกฝั่ง)
+  - (CORE-96) race: `RadioGroup` ขั้น payment ไม่ disable ระหว่าง `renewSession` รอผล → `renewedFrom` กลับมา; qa O-1: RSC refresh ช้า ≥ 12 วิ แล้วเลือก manual → radio เด้งเป็นบัตร;
+    O-2: สรุป "ข้อมูลติดต่อ" ที่ 1024 ตัดอีเมลยาวกลางคำ
+  - `placeOrder` ได้ `unauthorized` หลังอ่าน cart สำเร็จ → ไม่มี notice/ไม่ล้าง JWT (นอกกฎข้อ 25)
+  - (PAY-25) `stripe-error.ts` `validation_error` คืนข้อความบัตรก่อน fallback พร้อมเพย์; `promptpay-payment/index.tsx:366` ข้อความซ้ำ `PROMPTPAY_CONFIRM_FAILED`;
+    qa: หน้าจ่าย order หลังบัตร decline ปุ่มบัตร disabled จนแก้เลขบัตร (ต่างจาก checkout)
+  - (CORE-97 review #703 nit) `cart-dropdown` อ่านหลัง `CART_UPDATED_EVENT` ได้ `undefined` ป้ายคงจำนวนเดิม (ไม่มี unit); `load()` ไม่กัน promise ค้างหลัง logout; `cart.ts` cast → overload;
+    comment ที่ `cart-dropdown/index.tsx:99` ยังเขียนแค่ "5xx/network" ไม่มี 401 (กฎข้อ 153c — review #706)
+- e2e/CI (SEC-2b)
+  - scanner ไม่ครอบรูป base64/UTF-16/อีเมลต่างตัวพิมพ์; `EVOUCHER_ENCRYPTION_KEY` ยังไม่อยู่ใน `--secret-env`
+  - `ok()` ใน `e2e/support/group-buy.ts` ใส่ body ใน expect message ทุกครั้ง (นอก `PAY19_CHAIN` — ขัดบทเรียนใหม่ใน CLAUDE.md)
+  - guard `PAY19_CHAIN` เขียนรายชื่อไฟล์มือ / ตรวจทีละบรรทัด / marker quote เดี่ยว; title ของ `test.step` ยังไม่มี guard (กฎข้อ 30d4)
+  - (review #699 nit 6) `loginAdmin` (`support/admin.ts:108`) รอ response `/admin/users/me` ตัวแรก — ถ้า dashboard เลิกเรียก route นี้ test ค้างจน timeout
+  - flaky `e2e/group-buy-join.spec.ts:207` (`pickStandard` เมื่อรัน 3 worker) · flaky CI #698 `e2e/sfui-24c-line-rows.spec.ts:140` (retry ผ่าน; PR ไม่แตะ — ซ้ำกับรอบ 54)
 
 **ปิดรอบ 54 (review/qa #690–#694 — ยังไม่มี task, owner ตัดสิน)**:
 - login/session (CORE-102/103/104)
@@ -189,7 +203,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - (review #650 nit 3) `production.md` แถว `NEXT_PUBLIC_BASE_URL`: canonical/JSON-LD/robots/sitemap ใช้ค่านี้เมื่อตั้งเท่านั้น (ไม่ตั้ง → `getSiteOrigin` ใช้ host header)
   - (review #650 nit 2, qa AF-28) Dockerfile ยังรับ `http://localhost:8000` (กฎ 52c ตรวจแค่ขึ้นต้น http(s)) — ถ้าจะกันให้เสนอเป็นกฎใหม่
   - (re-review #639 nit) spec 06 บรรทัด PAY-26 แทรกก่อน "ลำดับ: ทั้งสี่ตัวขนานกันได้" ของรอบ 43 — อาจเข้าใจว่า PAY-26 เป็นหนึ่งใน "สี่ตัว"
-- security (เสนอ task แยก SEC-2 — รอ owner)
+- security (ข้อแรก → **SEC-2 รอบ 55**, spec 07 กฎข้อ 30)
   - (review #660 followup) `e2e/support/medusa.ts:21` (`request.post`) และ `e2e/support/admin.ts:108` (`page.fill`) ส่ง `SEED_ADMIN_PASSWORD` ลง trace — ใน CI สุ่มใหม่ทุก run + `::add-mask::`
     จึงไม่ block แต่รหัสถาวรผ่าน `E2E_ADMIN_PASSWORD` (ในเครื่อง/staging) จะติดไปด้วย (ADR-037 trace `retain-on-failure` ลดผลแล้ว)
   - (re-review #660 nit; reviewer: ตั้งใจหลบ ไม่ block — คงไว้ตามที่ session หลักสั่ง) guard `sec-1-stripe-key-out-of-trace.unit.spec.ts:30` จับชื่อ env ที่ประกอบด้วย template ไม่ได้
@@ -221,7 +235,9 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## คำถามที่รอ owner
 
-- **release ถัดไป**: CORE-104 #694 อยู่ใน develop — เสนอ v0.5.1 เมื่อ owner พร้อม (v0.5.0 🚀 2026-12-01 — deploy ตาม runbook "อัปเกรด/ย้อนกลับ Medusa")
+- **release ถัดไป**: รอบ 55 ทั้ง 7 task (#698–#705) อยู่ใน develop `ab0914ed` — เสนอ v0.5.2 เมื่อ owner พร้อม (owner merge `develop → main`)
+- คำถาม/คำตัดสินที่ตอบแล้วของรอบ 55 (Q-R55-1/2 = ก, PAY-22 กฎข้อ 25d, ลบ artifact e2e ก่อนมี scanner 640 ตัว + ไม่ rotate `SEED_ADMIN_PASSWORD`): history หัวข้อ "รอบ 55"
+- release v0.5.1 🚀 2026-12-01 (#696 — CORE-104 #694 + เอกสาร #695; deploy ตาม runbook "อัปเกรด/ย้อนกลับ Medusa" เมื่อมาจาก < v0.5.0)
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 54 (สี FS-41, CORE-102/103, CORE-104 "ให้ยึดหลักหน้าก่อนหน้า" + 3 ข้อยกเว้น, release v0.5.0): history หัวข้อ "รอบ 54"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 52–53 (Q-R52-1..4, Q-R51-CI-1, Q-R53-1..3, OPS-47 ข้อ ก/(a)): history หัวข้อ "รอบ 52–53"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 44–51 (Q-R51-1..7, SFUI-24c, Q-R50-1/2, ADR-030–034 ฯลฯ): history หัวข้อ "รอบ 44–51"
@@ -290,7 +306,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | รอบ 51 ทดสอบด้วยมือก่อน v0.4.0 | 01, 03, 05, 06, 08, 09 | 🚀 | 13 🚀 + SEC-1 🚀 (#640–#660; เอกสาร #639, #644, #654, #661) | ADR-035/036/037 accepted 2026-11-29; v0.4.0; งาน CI OPS-42/43 + CORE-101 🚀 v0.4.1 (#666) |
 | รอบ 52 hotfix flash ราคาปกติส่วนเกิน | 03 | 🚀 | 12 🚀 (#668–#682) + ปิดรอบ | ADR-038 accepted; v0.4.1 (#683) |
 | รอบ 53 อัปเดต Medusa | 07 | ☑ (บางส่วน 🚀) | 2 🚀 + 2 ☑ | ADR-039 accepted; OPS-44/46 🚀 v0.4.2 (#686); OPS-45 #687, OPS-47 #688 (2.23.1) ☑ ยังไม่ release |
-| รอบ 43 | 01, 03, 04, 06–08 | ◐ | 5 🚀 + 14 ☐ | 4 🚀 ใน v0.3.1 (3 train #557 + OPS-39 #559); OPS-40 🚀 #562 ใน v0.4.0; 14 ตัวหลัง go-live (รวม OPS-41) |
+| รอบ 43 | 01, 03, 04, 06–08 | ◐ | 5 🚀 + 9 ☐ | 4 🚀 ใน v0.3.1 (3 train #557 + OPS-39 #559); OPS-40 🚀 #562 ใน v0.4.0; 9 ตัวหลัง go-live (รวม OPS-41); 5 ตัวย้ายไปรอบ 55 |
+| รอบ 55 ก่อนเปิดร้าน | 01, 06, 07 | ☐ | 7 ☐ | SEC-2a/2b (ADR-040 accepted 2026-12-01) + 5 task จากรอบ 43 |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 
@@ -319,6 +336,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | "รอบ 44" … "รอบ 51" (ตาราง task, ไฟล์ร่วม, merge จริง, คำถาม/คำตัดสิน owner ที่ตอบแล้ว) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 44–51" |
 | "งาน CI ต่อจากรอบ 51", "รอบ 52 — hotfix v0.4.1 …", "รอบ 53 — อัปเดต Medusa …" (ตาราง task, release v0.4.1/v0.4.2, คำตัดสิน owner) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 52–53" |
 | "รอบ 54" (FS-41, CORE-102/103/104, คำตัดสิน owner, release v0.5.0) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 54" |
+| "รอบ 55 — ก่อนเปิดร้าน" (SEC-2a/2b, PAY-22/25, CORE-96/97/98, คำตัดสิน owner, release v0.5.1) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 55 — ก่อนเปิดร้าน" |
 | "Backlog follow-up" / "หัวข้อ Backlog" | [`followups-archive.md`](roadmap/followups-archive.md) |
 | "follow-up ที่รอ planner รอบถัดไป (ปิดรอบ 30/31–39)" | [`followups-archive.md`](roadmap/followups-archive.md) ชื่อหัวข้อเดิม |
 

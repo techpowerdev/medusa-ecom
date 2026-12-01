@@ -8,8 +8,11 @@ import { HttpTypes } from "@medusajs/types"
 type OverviewProps = {
   customer: HttpTypes.StoreCustomer | null
   orders: HttpTypes.StoreOrder[] | null
-  /** CORE-78 (กฎข้อ 136b): มี membership แบบกลุ่ม ≥ 1 → แสดง "ดูทั้งหมด" แม้ไม่มี order ปกติ */
-  hasGroupOrders?: boolean
+  /**
+   * CORE-78 (กฎข้อ 136b): มี membership แบบกลุ่ม ≥ 1 → แสดง "ดูทั้งหมด" แม้ไม่มี order ปกติ
+   * CORE-98 (กฎข้อ 154a): `null` = อ่าน GB-8 ล้ม (ไม่รู้) → ไม่บอกว่า "ยังไม่มีคำสั่งซื้อ" แบบหน้า orders (spec 04 กฎข้อ 32e1)
+   */
+  hasGroupOrders?: boolean | null
 }
 
 const Overview = ({ customer, orders, hasGroupOrders = false }: OverviewProps) => {
@@ -83,12 +86,13 @@ const Overview = ({ customer, orders, hasGroupOrders = false }: OverviewProps) =
                   </LocalizedClientLink>
                 )}
               </div>
-              <ul
-                className="flex flex-col gap-y-4"
-                data-testid="orders-wrapper"
-              >
-                {orders && orders.length > 0 ? (
-                  orders.map((order) => {
+              {/* CORE-98 (กฎข้อ 154b): render `<ul>` เฉพาะเมื่อมี order — ไม่มี `<ul>` ว่าง และข้อความว่างไม่เป็นลูกของ `<ul>` */}
+              {orders && orders.length > 0 ? (
+                <ul
+                  className="flex flex-col gap-y-4"
+                  data-testid="orders-wrapper"
+                >
+                  {orders.map((order) => {
                     return (
                       <li
                         key={order.id}
@@ -138,14 +142,15 @@ const Overview = ({ customer, orders, hasGroupOrders = false }: OverviewProps) =
                         </LocalizedClientLink>
                       </li>
                     )
-                  })
-                ) : (
-                  // CORE-92 (กฎข้อ 148a): มีแต่ membership แบบกลุ่ม → ไม่บอกว่า "ยังไม่มีคำสั่งซื้อ" (มีลิงก์ "ดูทั้งหมด" แทน)
-                  !hasGroupOrders && (
-                    <span data-testid="no-orders-message">ยังไม่มีคำสั่งซื้อ</span>
-                  )
-                )}
-              </ul>
+                  })}
+                </ul>
+              ) : (
+                // CORE-92 (กฎข้อ 148a): มีแต่ membership แบบกลุ่ม → ไม่บอกว่า "ยังไม่มีคำสั่งซื้อ" (มีลิงก์ "ดูทั้งหมด" แทน)
+                // CORE-98 (กฎข้อ 154a): GB-8 อ่านล้ม (`null`) → ไม่บอกเช่นกัน
+                hasGroupOrders === false && (
+                  <span data-testid="no-orders-message">ยังไม่มีคำสั่งซื้อ</span>
+                )
+              )}
             </div>
           </div>
         </div>

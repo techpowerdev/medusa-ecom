@@ -11,6 +11,7 @@ import { retrieveCart } from "@lib/data/cart"
 import { getCartFlashAllocations } from "@lib/data/flash-sales"
 import { CART_UPDATED_EVENT } from "@lib/util/cart-events"
 import { flashUnitsByLine, mayHaveFlashAllocation } from "@lib/util/flash-sale"
+import { navCartState } from "@lib/util/nav-cart-state"
 import { convertToLocale } from "@lib/util/money"
 import { priceBreakdown } from "@lib/util/price-breakdown"
 import { HttpTypes } from "@medusajs/types"
@@ -35,8 +36,17 @@ const CartDropdown = ({
   const [clientCart, setClientCart] = useState<
     HttpTypes.StoreCart | null | undefined
   >(undefined)
+  // CORE-97 (กฎข้อ 153b): server เปลี่ยนเป็น "ไม่มี cart" (`null` — เช่นหลัง logout) → client cart ที่อ่านก่อนหน้านั้นเก่าแล้ว ล้างทิ้ง
+  // (ปรับ state ตอน render เมื่อ prop เปลี่ยน — ไม่ใช่ effect จึงไม่มีจังหวะที่ป้ายแสดงค่าเก่า)
+  const [lastServerCart, setLastServerCart] = useState(serverCart)
+  if (lastServerCart !== serverCart) {
+    setLastServerCart(serverCart)
+    if (serverCart === null) {
+      setClientCart(undefined)
+    }
+  }
   // CORE-91 (กฎข้อ 147b): `serverCart` = `undefined` คือหน้า static (server ไม่รู้) ส่วน `null` = server รู้ว่าไม่มี cart
-  const cartState = clientCart === undefined ? serverCart : serverCart ?? clientCart
+  const cartState = navCartState(serverCart, clientCart)
   // CORE-77 (กฎข้อ 135): อ่านล้ม → เลิก busy (ป้าย "ตะกร้า" ไม่มีตัวเลข) แล้วอ่านใหม่ 1 ครั้งเมื่อ pathname เปลี่ยน
   const [loadFailed, setLoadFailed] = useState(false)
   const retryLoad = useRef<(() => void) | null>(null)
@@ -86,9 +96,14 @@ const CartDropdown = ({
     const serverKnows = serverCart === null
     let isInitialLoad = !serverKnows
     // `fresh`: this runs right after a cart mutation, before Next has applied its cache revalidation.
+    // CORE-97 (กฎข้อ 153c): `distinguishUnreadable` — อ่านไม่ได้ (5xx/network) ได้ `undefined` = ล้มแบบกฎข้อ 135 ไม่ใช่ "ไม่มี cart" (0)
     const load = () =>
-      retrieveCart(undefined, undefined, { fresh: true })
+      retrieveCart(undefined, undefined, { fresh: true, distinguishUnreadable: true })
         .then((cart) => {
+          if (cart === undefined) {
+            setLoadFailed(true)
+            return
+          }
           if (isInitialLoad) {
             // Don't auto-open the dropdown for items that were already in the cart.
             itemRef.current = countItems(cart)
@@ -148,6 +163,14 @@ const CartDropdown = ({
       retryLoad.current?.()
     }
   }, [pathname, loadFailed])
+
+  // qa #703 (กฎข้อ 153b): จำนวนที่ลดเป็น 0 เพราะล้าง client cart เก่า (server ส่ง null เช่นหลัง logout) ไม่ใช่การแก้ cart
+  // → ตั้งจำนวนอ้างอิงก่อน effect เปิดแผงด้านล่าง (effect รันตามลำดับที่ประกาศ) แผงจึงไม่เปิดเอง
+  useEffect(() => {
+    if (serverCart === null) {
+      itemRef.current = 0
+    }
+  }, [serverCart])
 
   // open cart dropdown when modifying the cart items, but only if we're not on the cart page
   useEffect(() => {

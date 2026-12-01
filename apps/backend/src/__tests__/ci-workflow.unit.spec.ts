@@ -574,10 +574,11 @@ describe("OPS-43 ci.yml สรุป test flaky ใน job storefront-e2e", () =
   const summary = aggSteps[summaryIdx]
   const decisionIdx = aggSteps.findIndex((s) => /needs\.storefront-e2e-shard\.result/.test(JSON.stringify(s.env ?? {})))
 
-  it("shard อัปโหลด e2e-results-${{ matrix.shard }} ด้วย if: always() เก็บ 14 วัน", () => {
+  it("shard อัปโหลด e2e-results-${{ matrix.shard }} ด้วย always() (+ สแกน secret ผ่าน — ADR-040) เก็บ 14 วัน", () => {
     const up = shardSteps.find((s) => /^actions\/upload-artifact@/.test(s.uses ?? "") && s.with?.name === "e2e-results-${{ matrix.shard }}")
     expect(up).toBeDefined()
-    expect(up?.if).toBe("always()")
+    // ADR-040: pin ค่าตรง (รูป ${{ }} ก็ได้) — ห้ามต่อท้ายเงื่อนไขอื่นที่ทำให้อัปโหลดแม้สแกนไม่ผ่าน
+    expect(String(up?.if).replace(/^\$\{\{\s*(.*?)\s*\}\}$/, "$1")).toBe("always() && steps.secret-scan.outcome == 'success'")
     expect(String(up?.with?.["retention-days"])).toBe("14")
   })
 
@@ -609,5 +610,108 @@ describe("OPS-43 ci.yml สรุป test flaky ใน job storefront-e2e", () =
 
   it("lint-typecheck รัน node --test tools/ci/e2e-flaky-summary.test.mjs", () => {
     expectUnconditional(stepsOf("lint-typecheck")[runIndex(stepsOf("lint-typecheck"), "node --test tools/ci/e2e-flaky-summary.test.mjs")])
+  })
+})
+
+// SEC-2b (spec 07 กฎข้อ 30f, AC-213; ADR-040 แก้ ADR-037 บางส่วน): job shard สแกน secret ใน artifact หลังรัน test และหลังกรอง
+// บรรทัด webhook (ผู้สร้าง stripe-webhooks/) ก่อนอัปโหลดทุกตัว — พบ secret = ไม่อัปโหลด
+describe("SEC-2 ci.yml สแกน secret ใน artifact ของ e2e ก่อนอัปโหลด", () => {
+  const SCAN_DIRS = ["apps/storefront/playwright-report", "apps/storefront/test-results", "apps/storefront/e2e-results", "stripe-webhooks"]
+  const SECRET_ENVS = ["SEED_ADMIN_PASSWORD", "STRIPE_API_KEY", "STRIPE_WEBHOOK_SECRET", "E2E_PROMPTPAY_REFUND_EMAIL"]
+  const GATED_UPLOADS = ["e2e-evidence-${{ matrix.shard }}", "e2e-results-${{ matrix.shard }}", "e2e-stripe-webhooks-${{ matrix.shard }}"]
+  const SCAN_OK = "steps.secret-scan.outcome == 'success'"
+  const TEST_CMD = "node --test tools/ci/e2e-secret-scan.test.mjs"
+
+  /** ข้อที่ผิดกฎข้อ 30f ของ ci.yml ที่ parse แล้ว ([] = ผ่าน) — ใช้ทั้งกับไฟล์จริงและ mutation */
+  function violations(all: Record<string, Job>): string[] {
+    const out: string[] = []
+    const steps = all["storefront-e2e-shard"]?.steps ?? []
+    const isUpload = (s: Step) => /^actions\/upload-artifact@/.test(s.uses ?? "")
+    const testIdx = steps.findIndex((s) => /pnpm --filter storefront test:e2e\b.*--shard=/.test(s.run ?? ""))
+    const filterIdx = steps.findIndex(
+      (s) => s.name === "Filter Stripe webhook lines for storefront-e2e" && /mkdir -p stripe-webhooks\b/.test(s.run ?? ""),
+    )
+    const scanIdx = steps.findIndex((s) => s.id === "secret-scan")
+    const scan = steps[scanIdx]
+    if (testIdx < 0) out.push("ไม่พบ step test:e2e --shard")
+    if (filterIdx < 0) out.push("ไม่พบ step Filter Stripe webhook lines")
+    if (!scan) return [...out, "ไม่พบ step id secret-scan"]
+    if (scanIdx < testIdx) out.push("secret-scan อยู่ก่อน test:e2e")
+    if (scanIdx < filterIdx) out.push("secret-scan อยู่ก่อน Filter Stripe webhook lines")
+    steps.forEach((s, i) => isUpload(s) && i < scanIdx && out.push(`upload ${s.with?.name} อยู่ก่อน secret-scan`))
+    if (scan.if !== "${{ !cancelled() }}") out.push("secret-scan ไม่ใช่ if: ${{ !cancelled() }}")
+    if ("continue-on-error" in scan || /\|\|\s*(true|:)|\bexit\s+0\b|\bset\s+\+e\b/.test(scan.run ?? "")) out.push("secret-scan กลืนผล")
+    const cmd = (scan.run ?? "").replace(/\\\n/g, " ")
+    if (!/(^|\s)node tools\/ci\/e2e-secret-scan\.mjs\s/.test(cmd)) out.push("secret-scan ไม่รัน tools/ci/e2e-secret-scan.mjs")
+    const tokens = cmd.split(/\s+/)
+    for (const d of SCAN_DIRS) if (!tokens.some((t) => t.replace(/\/$/, "") === d)) out.push(`secret-scan ไม่สแกน ${d}`)
+    const envs = [...cmd.matchAll(/--secret-env\s+(\w+)/g)].map((m) => m[1])
+    for (const e of SECRET_ENVS) if (!envs.includes(e)) out.push(`secret-scan ไม่มี --secret-env ${e}`)
+    for (const name of GATED_UPLOADS) {
+      const up = steps.find((s) => isUpload(s) && s.with?.name === name)
+      const cond = String(up?.if ?? "")
+      if (!up) out.push(`ไม่พบ upload ${name}`)
+      else if (!cond.includes(SCAN_OK)) out.push(`upload ${name} ไม่มีเงื่อนไข ${SCAN_OK}`)
+      else if (/\|\|/.test(cond)) out.push(`upload ${name} มี || ในเงื่อนไข`)
+    }
+    // เงื่อนไขเดิมคงไว้ร่วม (ADR-037: evidence/results อัปโหลดแม้ test ล้ม; webhook เฉพาะเมื่อมี secret Stripe)
+    const ifOf = (name: string) => String(steps.find((s) => isUpload(s) && s.with?.name === name)?.if ?? "")
+    for (const name of GATED_UPLOADS.slice(0, 2)) if (!/\balways\(\)/.test(ifOf(name))) out.push(`upload ${name} ไม่มี always()`)
+    if (!ifOf(GATED_UPLOADS[2]).includes("env.STRIPE_API_KEY != ''")) out.push("upload webhook ไม่มี env.STRIPE_API_KEY != ''")
+    const lint = all["lint-typecheck"]?.steps ?? []
+    const lintStep = lint.find((s) => s.run?.trim() === TEST_CMD)
+    if (!lintStep || "if" in lintStep || "continue-on-error" in lintStep) out.push(`lint-typecheck ไม่รัน ${TEST_CMD} แบบไม่มีเงื่อนไข`)
+    return out
+  }
+
+  /** สำเนาของ jobs ที่แก้ step ของ job shard แล้ว */
+  function mutate(fn: (steps: Step[]) => void): Record<string, Job> {
+    const copy = JSON.parse(JSON.stringify(jobs)) as Record<string, Job>
+    fn(copy["storefront-e2e-shard"].steps ?? [])
+    return copy
+  }
+  const move = (steps: Step[], from: number, to: number) => steps.splice(to, 0, ...steps.splice(from, 1))
+  const scanIdxOf = (steps: Step[]) => steps.findIndex((s) => s.id === "secret-scan")
+
+  it("ci.yml จริงผ่านทุกข้อ: หลัง test + Filter Stripe webhook lines, ก่อน upload ทุกตัว, !cancelled(), dir 4 + env 4, upload 3 ตัวรอสแกนผ่าน, lint-typecheck รัน node --test", () => {
+    expect(violations(jobs)).toEqual([])
+  })
+
+  it.each(GATED_UPLOADS)("mutation: ลบเงื่อนไขสแกนของ upload %s → ล้ม", (name) => {
+    const m = mutate((steps) => {
+      const up = steps.find((s) => s.with?.name === name)
+      if (up) up.if = String(up.if).replace(SCAN_OK, "true")
+    })
+    expect(violations(m)).toEqual(expect.arrayContaining([`upload ${name} ไม่มีเงื่อนไข ${SCAN_OK}`]))
+  })
+
+  it("mutation: ย้าย step สแกนไปหลัง upload ทุกตัว → ล้ม", () => {
+    const m = mutate((steps) => move(steps, scanIdxOf(steps), steps.length - 1))
+    expect(violations(m).filter((v) => /อยู่ก่อน secret-scan$/.test(v)).length).toBeGreaterThanOrEqual(3)
+  })
+
+  it("mutation: ย้าย step สแกนไปก่อน Filter Stripe webhook lines → ล้ม", () => {
+    const m = mutate((steps) => {
+      const filter = steps.findIndex((s) => s.name === "Filter Stripe webhook lines for storefront-e2e")
+      move(steps, scanIdxOf(steps), filter)
+    })
+    expect(violations(m)).toEqual(expect.arrayContaining(["secret-scan อยู่ก่อน Filter Stripe webhook lines"]))
+  })
+
+  it.each([
+    ["; exit 0 ต่อท้าย", (run: string) => `${run.trimEnd()}; exit 0\n`],
+    ["exit 0 บรรทัดท้าย", (run: string) => `${run}exit 0\n`],
+    ["set +e ขึ้นต้น", (run: string) => `set +e\n${run}`],
+    ["|| true ต่อท้าย", (run: string) => `${run.trimEnd()} || true\n`],
+  ])("mutation: step สแกนกลืนผลด้วย %s → ล้ม", (_label, edit) => {
+    const m = mutate((steps) => void (steps[scanIdxOf(steps)].run = edit(steps[scanIdxOf(steps)].run ?? "")))
+    expect(violations(m)).toEqual(expect.arrayContaining(["secret-scan กลืนผล"]))
+  })
+
+  it("mutation: ตัด dir / --secret-env / if ของ step สแกน → ล้ม", () => {
+    const drop = (re: RegExp) => mutate((steps) => void (steps[scanIdxOf(steps)].run = steps[scanIdxOf(steps)].run?.replace(re, "")))
+    expect(violations(drop(/apps\/storefront\/e2e-results\/?/))).toEqual(["secret-scan ไม่สแกน apps/storefront/e2e-results"])
+    expect(violations(drop(/--secret-env\s+STRIPE_WEBHOOK_SECRET/))).toEqual(["secret-scan ไม่มี --secret-env STRIPE_WEBHOOK_SECRET"])
+    expect(violations(mutate((steps) => void delete steps[scanIdxOf(steps)].if))).toEqual(["secret-scan ไม่ใช่ if: ${{ !cancelled() }}"])
   })
 })

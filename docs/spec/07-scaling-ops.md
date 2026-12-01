@@ -1103,6 +1103,110 @@ builder รันในเครื่องเฉพาะ test ที่แก
   - (ก) **[แนะนำ]** เลื่อนการ merge ขั้น B แล้ว planner เขียนภาคผนวก ADR-011/026 ให้ campaign ของกลุ่มไม่หมดก่อนช่วงชำระจบ (workflow ของเราตั้ง `ends_at` ตอนกลุ่มสำเร็จ)
   - (ข) คงขั้น A ไว้จนกว่า upstream แก้
 
+## รอบ 55 — SEC-2 รหัส admin ไม่ลง artifact ของ e2e (2026-12-01 — owner สั่งรอบ "ก่อนเปิดร้าน")
+Status: accepted (owner 2026-12-01 — ADR-040 accepted, Q-R55-1 = ก, Q-R55-2 = ก) · ตรวจบน develop `790c93bd`, Playwright 1.64.1 · เลขกฎต่อจากกฎข้อ 29 (รอบ 53)
+Goal (owner's words): รหัส admin `SEED_ADMIN_PASSWORD`/`E2E_ADMIN_PASSWORD` ต้องไม่ลง Playwright trace/HTML report/log (repo public; trace เป็น CI artifact แบบ retain-on-failure — ADR-037)
+Out of scope: JWT/cookie session ของ admin และ customer ใน header ของ trace (มีอายุ — owner ยืนยัน Q-R55-2 = ก 2026-12-01); รหัส customer ของ e2e (สุ่มต่อ run `crypto.randomBytes` ใน `support/medusa.ts:49` หรือ hash ใน pay-19 — ใช้ได้กับ DB ของ test เท่านั้น);
+publishable key (`NEXT_PUBLIC_*` — public โดยออกแบบ); `DATABASE_URL` (ใช้ใน `pg` ของ Node ไม่ผ่าน Playwright); log ของ backend (`/tmp/backend.log` — redact ของ OPS-33..40)
+
+### ผลไล่หาจุดที่ e2e ส่ง secret (develop `790c93bd`)
+| secret (env) | จุดที่ส่ง | ลงที่ไหน | SEC-2 |
+|---|---|---|---|
+| `E2E_ADMIN_PASSWORD`/`SEED_ADMIN_PASSWORD` | `e2e/support/medusa.ts:21–25` `request.post` (`adminHeaders`) | trace (HAR `postData` ของ `APIRequestContext`) | แก้ — กฎข้อ 30b |
+| เดียวกัน | `e2e/support/admin.ts:108–109` `locator.fill` (`loginAdmin`) | **HTML report ทุก run** (ชื่อ step `Fill "<ค่า>"` — metainfo `Frame.fill`) + trace (params, DOM snapshot) | แก้ — กฎข้อ 30c |
+| `STRIPE_API_KEY` | `e2e/support/stripe-api.ts` (Node `fetch` — SEC-1 #660) | ไม่ลง | สแกนซ้ำ (กฎข้อ 30e) |
+| `STRIPE_WEBHOOK_SECRET` | ไม่ใช้ใน e2e (backend + `stripe listen` เท่านั้น) | ไม่ลง | สแกนซ้ำ |
+| `E2E_PROMPTPAY_REFUND_EMAIL` | `e2e/pay-19-promptpay-refunded-reload.spec.ts` อ่าน env ที่ ~`:34` แล้วใช้ใน `refundEmailCustomer` ~`:84–89` → `request.post` register/login (~`:89`, ~`:97`) (`trace: "off"` ที่ `:30`); ไม่กรอกในฟอร์ม (`paidWhileQrShown` ทาง `variant` — `support/promptpay-race.ts:77–80`) | ไม่ลง (trace ปิด, title ของ `request` มีแค่ method/url) | ล็อกด้วย static (กฎข้อ 30d4) + สแกน |
+| JWT admin/customer, cookie session | header `authorization` ของ `request.*`, `addCookies` | trace | ไม่ทำ (Q-R55-2 = ก owner 2026-12-01) |
+
+### What Medusa already gives us (รอบ 55)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| token ของ admin | `POST /auth/user/emailpass` (emailpass provider) | use as-is — เรียกจาก Node `fetch` |
+| session ของ dashboard | `POST /auth/session` (Bearer → cookie session) ที่ js-sdk ของ dashboard ใช้เอง (`@medusajs/js-sdk@2.23.1` `dist/esm/auth/index.js` ~:600–603 ใน `setToken_` — ส่วน ~:466 คือ `DELETE` ของ `logout`) | use as-is — ใส่ cookie ให้ browser แทนกรอกฟอร์ม |
+| ซ่อนค่าใน trace/report | Playwright ไม่มี mask ของค่าใน `fill`/`request` (ตรวจ source 1.64.1) | custom: ไม่ส่ง secret เข้า Playwright + script สแกน (ADR-040) |
+
+### Data model / Workflows / API routes / Admin UI / Storefront
+none (แก้เฉพาะ e2e support, script CI และ `ci.yml`)
+
+### Business rules (รอบ 55)
+30. (SEC-2 — ADR-040) credential admin ของ e2e ไม่ผ่าน API ของ Playwright และ artifact ของ e2e ถูกสแกนก่อนอัปโหลด
+    (a) `apps/storefront/e2e/support/admin-auth.ts` (ใหม่) เป็นไฟล์เดียวที่อ่าน `E2E_ADMIN_EMAIL`/`SEED_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD`/`SEED_ADMIN_PASSWORD`;
+        เรียก backend ด้วย `fetch` ของ Node (ไม่ import `@playwright/test`, ไม่ใช้ `request`/`page`/`context`) แบบ `stripe-api.ts` ของ SEC-1:
+        - `adminToken()` → `token` ของ `POST /auth/user/emailpass`
+        - `adminSessionCookie()` → `POST /auth/session` ด้วย `authorization: Bearer <token>` แล้วคืน cookie จาก `Set-Cookie` (ชื่อ ค่า และ attribute `path`/`httpOnly`/`secure`/`sameSite`/`expires` ตามที่ backend ตอบ — ไม่ hard-code ชื่อ cookie)
+        - ไม่ 2xx → `Error` ที่มี method, path, status และ body ที่แทนค่ารหัส/token ด้วย `[REDACTED]` — ไม่มี header, `Bearer` หรือค่า secret; env ขาด → ข้อความบอกชื่อ env (ไม่มีค่า)
+        - ส่ง `AbortSignal` (timeout) ทุกครั้ง; export เฉพาะ `adminToken`, `adminSessionCookie`
+    (b) `adminHeaders(request)` (`support/medusa.ts`) คง signature เดิม (ผู้เรียกไม่ต้องแก้) แต่ได้ token จาก `adminToken()` — ไม่มี `request.post` ไป `/auth/user/emailpass`
+    (c) `loginAdmin(page)` (`support/admin.ts`) ไม่กรอกฟอร์ม: `page.context().addCookies([<cookie จาก adminSessionCookie() + url ของ backend>])` → `page.goto` หน้า `/app` → assert เดิม (URL ไม่ขึ้นต้น `/app/login`, ไม่มี `input[name="email"]`);
+        ไม่มี `fill`/`type`/`pressSequentially`/`keyboard.*`/`evaluate`/`setExtraHTTPHeaders`/`setHTTPCredentials` ที่รับค่ารหัส — e2e ที่ต้องทดสอบฟอร์ม login ของ dashboard เอง (ถ้าพบ) ให้รายงานใน PR ไม่ใช้ `E2E_ADMIN_PASSWORD`
+    (d) static guard `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (project `unit` — รันใน `lint-typecheck`):
+        (1) ไม่มีไฟล์ใน `e2e/**` นอกจาก helper (และตัว guard ซึ่งรวม unit ของ helper ตาม AC-211 ที่ตั้ง/ลบ `process.env.E2E_ADMIN_*` — ต้องอยู่ในไฟล์เดียวกัน `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` ไม่แยกไฟล์) อ่าน env ของ (a) ไม่ว่ารูป `process.env.X`, `process.env["X"]`, `env("X", …)`, destructure `{ X: … } = process.env`, หรือชื่อ env เป็นสตริงในฐานะ key (ข้อความ skip ที่มีคำนี้กลางประโยคไม่นับ — แบบ SEC-1);
+        (2) helper มี `await fetch(` และไม่มี `@playwright/test`/`APIRequestContext`/`request.(get|post|fetch)(`; export ตรงตาม (a);
+        (3) body ของ `loginAdmin` ไม่มีรูปใน (c);
+        (4) `E2E_PROMPTPAY_REFUND_EMAIL` ถูกอ่านเฉพาะใน `pay-19-promptpay-refunded-reload.spec.ts` และไฟล์นั้นยังมี `trace: "off"`;
+            และ (SEC-2b, CI #705) HTML report เก็บชื่อ step ทุก run แม้ test ผ่าน/trace ปิด — guard (+ mutation) ตรวจเฉพาะไฟล์ที่ pay-19 ส่ง customer ผ่าน
+            (`PAY19_CHAIN`: pay-19 + `support/{promptpay-race,stripe,medusa,flash-sale,cart-completion}.ts`) ทีละบรรทัดว่า:
+            (i) ข้อความ `expect(x, msg)` ไม่มี body ของ response (`await res.text()`) หรือ `JSON.stringify(...)` **แบบไม่มีเงื่อนไข** — ใส่ได้เฉพาะเมื่อ assertion ล้ม
+                (เช่น `ok()`/`completeCart` ใส่ body เมื่อ status/ค่าไม่ตรงเท่านั้น);
+            (ii) ไม่มี `fill`/`type`/`pressSequentially` หรือ `console.*` ที่ส่งอีเมล;
+            title ของ `test.step` ห้ามมี body/อีเมล/ค่า secret เช่นกัน แต่เป็นกติกาที่**ยังไม่มี guard** (ตรวจใน review)
+    (e) `tools/ci/e2e-secret-scan.mjs` (node stdlib — ไม่มี dependency ใหม่) `node tools/ci/e2e-secret-scan.mjs --secret-env <NAME> … <dir> …`:
+        - ค่าของแต่ละ env ที่ว่างหรือสั้นกว่า 8 ตัวอักษร → ข้ามพร้อมบอกชื่อ env (ไม่ล้ม); dir ที่ไม่มี → บอกแล้วข้าม
+        - หาแบบ byte ในทุกไฟล์ใต้ dir ทั้งรูปดิบ, รูป JSON-escape (`JSON.stringify(v).slice(1, -1)`) และ `encodeURIComponent(v)`
+        - แตก `.zip` (trace) ทุก entry (stored/deflate — `zlib.inflateRawSync` + central directory หรือ `unzip` ของ runner — builder เลือก แล้ว test ด้วย fixture) และ zip base64 ใน `<template id="playwrightReportBase64">` ของ `index.html` (HTML report 1.64.1 — `playwright/lib/runner/index.js` ~:3882) รวม zip ซ้อนใน zip
+        - พบ → exit 1 พร้อมบรรทัด `::error::` ที่มี**ชื่อ env + path (+ ชื่อ entry)** เท่านั้น — ห้ามพิมพ์ค่าหรือส่วนของค่า; แตก zip ไม่ได้ → exit 1 (ไม่ผ่านเงียบ); ไม่พบ → exit 0 พร้อมจำนวนไฟล์/entry ที่สแกน
+    (f) `.github/workflows/ci.yml` job shard ของ `storefront-e2e`: step `id: secret-scan` `if: ${{ !cancelled() }}` อยู่หลัง step รัน Playwright **และหลัง step "Filter Stripe webhook lines for storefront-e2e"** (`ci.yml` ~:391 — ผู้สร้าง `stripe-webhooks/`; ถ้าสแกนก่อน dir นี้ยังไม่มีแล้วถูกข้ามเงียบตามข้อ (e)) และก่อน upload ทุกตัว สแกน
+        `apps/storefront/playwright-report`, `apps/storefront/test-results`, `apps/storefront/e2e-results`, `stripe-webhooks` ด้วย `--secret-env` อย่างน้อย `SEED_ADMIN_PASSWORD`, `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET`, `E2E_PROMPTPAY_REFUND_EMAIL`;
+        upload `e2e-evidence-<i>`, `e2e-results-<i>`, `e2e-stripe-webhooks-<i>` มีเงื่อนไขให้รันเฉพาะเมื่อ `steps.secret-scan.outcome == 'success'` (คงเงื่อนไขเดิม `always()`/`STRIPE_API_KEY != ''` ไว้ร่วม);
+        `lint-typecheck` รัน `node --test tools/ci/e2e-secret-scan.test.mjs`
+        — ผลตามมา: shard ที่พบ secret ไม่มี `e2e-results-<i>` → job รวมล้มจาก `--expect 6` ของ OPS-43 (ถูกต้อง: ห้ามผ่าน)
+    (g) e2e `e2e/sec-2-admin-auth.spec.ts` ตั้ง `test.use({ trace: "on" })` (ให้มี trace ให้สแกนแม้ผ่าน — คนละเรื่องกับ ADR-037 ที่ใช้กับ test ทั่วไป) เรียก `loginAdmin` และ `adminHeaders`
+
+### Acceptance criteria (รอบ 55)
+- AC-210 (SEC-2a, กฎข้อ 30a–d) ☑ SEC-2a (`docs/evidence/r55/SEC-2a-tests.txt` — red บน develop 13 ล้ม/green 20 ผ่าน) static guard `sec-2-admin-secret-out-of-trace.unit.spec.ts` ผ่าน และ**ล้มบน develop** (`support/medusa.ts`, `support/admin.ts` อ่าน env; `loginAdmin` มี `.fill(`) — ผล red ใน PR;
+  test ย่อย "จับวิธีหลบ": `process.env["E2E_ADMIN_PASSWORD"]`, `process.env['SEED_ADMIN_PASSWORD']`, `env("E2E_ADMIN_PASSWORD", "SEED_ADMIN_PASSWORD")`, `const { SEED_ADMIN_PASSWORD: p } = process.env` → จับได้;
+  `test.skip(!x, "ต้องตั้ง E2E_ADMIN_PASSWORD")` → ไม่จับ; mutation `loginAdmin` ใส่ `page.keyboard.type(x)` หรือ `page.evaluate` → ล้ม; ลบ `trace: "off"` ใน pay-19 → ล้ม
+- AC-211 (SEC-2a, กฎข้อ 30a) ☑ SEC-2a (`docs/evidence/r55/SEC-2a-tests.txt`) unit ของ helper ในไฟล์เดียวกับ guard `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (กฎข้อ 30d1; stub `globalThis.fetch`, ค่าปลอมประกอบตอนรัน): `adminToken` POST ไป `/auth/user/emailpass` ด้วย JSON email/password แล้วคืน token;
+  `adminSessionCookie` POST `/auth/session` ด้วย `Bearer <token>` และคืน cookie ที่ชื่อ/ค่า/attribute ตรงกับ `Set-Cookie` ของ stub (รวม `secure`/`httpOnly`/`sameSite`);
+  stub ตอบ 401 ที่ body echo รหัสและ token → `Error` มี `POST /auth/user/emailpass` + `401` แต่ไม่มีรหัส, token, `Bearer`, `authorization`; ทุก call มี `signal` เป็น `AbortSignal`; ไม่ตั้ง env → ข้อความมีชื่อ env ไม่มีค่า
+- AC-212 (SEC-2b, กฎข้อ 30e) ☑ SEC-2b (`docs/evidence/r55/SEC-2b-tests.txt` — node --test 8/8; artifact จริงในเครื่อง: หลัง SEC-2a exit 0, helper ก่อน SEC-2a exit 1 พบ 34 จุด) `node --test tools/ci/e2e-secret-scan.test.mjs` (fixture สร้างตอนรันใน tmp — ค่าปลอมประกอบตอนรัน ไม่ commit fixture ที่มีค่า):
+  (1) ไฟล์ข้อความมีค่าดิบ → exit 1, stdout มีชื่อ env + path และ**ไม่มีค่า**; (2) ค่าอยู่ใน entry deflate ของ zip → exit 1 + ชื่อ entry; (3) ค่าอยู่ใน zip ซ้อนใน base64 ของ `<template id="playwrightReportBase64">` → exit 1;
+  (4) รูป JSON-escape (ค่ามี `"` และ `\`) และ `encodeURIComponent` → exit 1; (5) dir สะอาด → exit 0 พร้อมจำนวนที่สแกน; (6) env ว่าง/สั้นกว่า 8 → ข้าม exit 0; (7) zip เสีย → exit 1;
+  (8) ในเครื่อง: รัน e2e จริงชุดเล็ก (`sec-2-admin-auth.spec.ts`) แล้วสแกน `test-results` + `playwright-report` ได้ exit 0 และ HTML report/trace จริงของ develop (ก่อน SEC-2a — `loginAdmin` แบบ `fill`) ได้ exit 1 (output ใน PR — ไม่มีค่า)
+- AC-213 (SEC-2b, กฎข้อ 30f) ☑ SEC-2b (`docs/evidence/r55/SEC-2b-tests.txt` — mutation อยู่ใน describe "SEC-2" เอง) static `apps/backend/src/__tests__/ci-workflow.unit.spec.ts` describe "SEC-2": step `secret-scan` อยู่หลัง step `test:e2e … --shard` และหลัง step "Filter Stripe webhook lines for storefront-e2e" (ที่สร้าง `stripe-webhooks/`) และก่อน `upload-artifact` ทุกตัวของ job shard, มี `if: ${{ !cancelled() }}`, dir ครบ 4 และ `--secret-env` ครบ 4 ชื่อ;
+  upload 3 ตัวมีเงื่อนไข `steps.secret-scan.outcome == 'success'`; `lint-typecheck` รัน `node --test tools/ci/e2e-secret-scan.test.mjs`; mutation (ลบเงื่อนไขของ upload ตัวใดตัวหนึ่ง / ย้าย step สแกนไปหลัง upload / ย้าย step สแกนไปก่อน step Filter Stripe webhook lines) → ล้ม (แนบใน PR)
+- AC-214 (SEC-2a + SEC-2b, กฎข้อ 30c, g) ☑ SEC-2a #699 (ส่วน e2e) + SEC-2b #705 (ส่วน CI — [run 46695833072](https://github.com/techpowerdev/medusa-ecom/actions/runs/46695833072): step `secret-scan` `success` ทุก 6 shard, 4/4 env "ไม่พบ secret", shard 6 สแกน `trace.zip` ของ `sec-2-admin-auth` 37 entry) e2e `sec-2-admin-auth.spec.ts`: หลัง `loginAdmin` URL อยู่ใต้ `/app` ไม่ใช่ `/app/login` และไม่มี `input[name="email"]`; `adminHeaders` → `GET /admin/users/me` 200;
+  CI ของ PR SEC-2b: step `secret-scan` ทุก shard เป็น `success` และ log ของ shard ที่มี spec นี้แสดงว่าสแกน trace ของ spec นี้ (ลิงก์ run ใน PR); e2e admin ทุก spec ที่เรียก `loginAdmin`/`adminHeaders` ผ่านใน CI
+
+### Non-functional (รอบ 55)
+- เวลา: สแกน artifact ต่อ shard ควร < 30 วินาที (รายงานเวลาจริงใน PR); ไม่มี infra/dependency ใหม่
+- `loginAdmin` เร็วขึ้น (ไม่ render หน้า login) — cookie session มีอายุตาม default ของ Medusa (ไม่ตั้งใน `medusa-config.ts`)
+- ความเสี่ยง: attribute `secure` ของ cookie บน `http://localhost` — Chromium ถือ localhost เป็น secure context; ถ้า `addCookies` ไม่รับ ให้ builder รายงานพร้อมทางแก้ (ห้ามปิด `secure` ฝั่ง backend)
+
+### Test plan (รอบ 55)
+| ระดับ | AC |
+|---|---|
+| unit Playwright project `unit` (static + helper) + mutation | AC-210, AC-211 |
+| `node --test` ของ script + รันในเครื่องกับ artifact จริง | AC-212 |
+| static jest backend อ่าน `ci.yml` + mutation | AC-213 |
+| e2e (chromium) + CI จริง | AC-214 |
+
+ไม่มี UI ของร้าน → ไม่ต้องมี qa REPORT (evidence = ผล test + ลิงก์ run ใน PR) · TDD: AC-210/211 ล้มบน develop ก่อน, AC-212/213 ล้มก่อนมี script/step
+
+### Tasks (รอบ 55)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | ชนไฟล์ |
+|----|------|------|------|----|---------|------|
+| SEC-2a | ☑ (#699; AC-214 ส่วน e2e ผ่านในเครื่อง — ส่วน CI ปิดที่ SEC-2b) — (e2e) credential admin ผ่าน Node `fetch` + `loginAdmin` ด้วย cookie session + static guard + e2e trace on (กฎข้อ 30a–d, g) | `apps/storefront/e2e/support/{admin-auth.ts (ใหม่),medusa.ts,admin.ts}`, `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (ใหม่), `e2e/sec-2-admin-auth.spec.ts` (ใหม่) | ~70 LOC + ~200 LOC test | AC-210, AC-211, AC-214 (ส่วน e2e) | PR เอกสารรอบ 55 | `support/medusa.ts`, `support/admin.ts` (ไม่มี task รอบ 55 อื่นแก้ — ใช้อย่างเดียว) |
+| SEC-2b | ☑ (#705; AC-214 ส่วน CI ยืนยันใน [run 46695833072](https://github.com/techpowerdev/medusa-ecom/actions/runs/46695833072)) — (CI) สแกน secret ใน artifact e2e ทุก shard + ไม่อัปโหลดเมื่อพบ (กฎข้อ 30e–f) | `tools/ci/e2e-secret-scan.mjs` (+ `.test.mjs`), `.github/workflows/ci.yml` (job shard + `lint-typecheck`), `apps/backend/src/__tests__/ci-workflow.unit.spec.ts`, `docs/evidence/README.md` (1 บรรทัด: artifact อัปโหลดเมื่อสแกนผ่าน) | ~130 LOC + ~180 LOC test + yaml | AC-212, AC-213, AC-214 (ส่วน CI) | SEC-2a ☑ (ไม่งั้นสแกนเจอรหัสใน HTML report ของทุก run) | `ci.yml`, `ci-workflow.unit.spec.ts` (OPS-37 รอบ 43 ☐ — ตัวหลัง sync) |
+
+ลำดับ: SEC-2a → SEC-2b · ∥ งานอื่นของรอบ 55 ทุกตัว · หลัง SEC-2b merge session หลักแก้ CLAUDE.md ข้อ 6 (artifact อัปโหลดเมื่อสแกนผ่าน — ADR-040 Consequences) — ทำแล้วใน PR ปิดรอบ 55
+
+### Open questions (รอบ 55)
+- ~~**Q-R55-1**~~ **ตัดสินแล้ว (owner 2026-12-01) = (ก)** → ADR-040 accepted — คำถามเดิม: (block SEC-2a) ยอมรับ ADR-040 ไหม: (ก) **[แนะนำ]** ตัวเลือก 1A + สแกนและไม่อัปโหลดเมื่อพบ (แก้ ADR-037 ที่อัปโหลดเสมอ); (ข) 1A + สแกนแต่ยังอัปโหลด (job แดงอย่างเดียว); (ค) 1B ห้ามรหัสถาวร (รหัสยังลง report แต่ใช้ไม่ได้หลัง run)
+- ~~**Q-R55-2**~~ **ตัดสินแล้ว (owner 2026-12-01) = (ก) ไม่ทำ** → อยู่ใน Out of scope ที่ owner ยืนยัน — คำถามเดิม: (ไม่ block) JWT/cookie session ของ admin/customer ใน header ของ trace: (ก) **[แนะนำ]** ไม่ทำ — มีอายุ, backend ของ CI ใหม่ทุก run, trace เก็บเฉพาะ test ที่ล้ม; (ข) ครอบด้วย — `afterAll` ยิง `DELETE /auth/session` + เพิ่มสแกนรูป `Bearer eyJ` (test ส่วนใหญ่ใช้ `request` พร้อม token — งานใหญ่กว่ามาก)
+- **artifact e2e ที่อัปโหลดก่อนมี scanner** (owner 2026-12-01): ลบทั้งหมด (640 ตัว — ลบแล้ว) **ไม่ rotate** `SEED_ADMIN_PASSWORD`
+
 ## Open questions (รอบ 35)
 - **Q-O6** [**ตอบแล้ว: ก — owner 2026-11-18** (placeholder inline เฉพาะบรรทัด build); ไม่เปลี่ยนคำตัดสินข้อ ก] (พบระหว่างวางแผน: `medusa build` โหลด `medusa-config.ts` → guard ของ ADR-010/OPS-7/OPS-21 throw เมื่อ `NODE_ENV=production` แต่ stage build ของ Dockerfile ไม่มี env → image build ล้มถ้าตั้งแค่ `NODE_ENV`):
   (ก) **[แนะนำ]** placeholder inline เฉพาะบรรทัด build ของ Dockerfile (กฎ b; ไม่มี `ALLOW_TEST_PROVIDERS`) — ไม่แตะโค้ด app/guard/ADR; ผลกระทบ: guard env ตัวใหม่ในอนาคตต้องเพิ่ม placeholder ที่ Dockerfile ด้วย (ลืม → job `docker-worker-mode` แดงทันที ไม่หลุดเงียบ), บรรทัด build ยาวขึ้น ~5 ตัวแปร

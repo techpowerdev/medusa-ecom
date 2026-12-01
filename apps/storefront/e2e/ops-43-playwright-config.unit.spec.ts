@@ -11,6 +11,8 @@ const REPO = path.resolve(STOREFRONT, "../..")
 const SELF = path.basename(__filename)
 // spec ที่ retry แล้วเกิด side effect นอก DB ของ shard ซ้ำ (spec 07 กฎข้อ 24a) — ต้องตั้ง retries: 0 ระดับไฟล์
 const NO_RETRY_SPECS = ["pay-19-promptpay-refunded-reload.spec.ts"]
+// SEC-2a (spec 07 กฎข้อ 30g, ADR-040): spec นี้ตั้ง trace "on" ให้มี trace ให้สแกน secret แม้ test ผ่าน — ข้อยกเว้นเดียวของ ADR-037
+const TRACE_ON_SPECS = ["sec-2-admin-auth.spec.ts"]
 
 type Loaded = {
   retries: number
@@ -69,14 +71,14 @@ test.describe("OPS-43 playwright.config.ts", () => {
     expect(loadConfig(false).reporter.filter(([name]) => name === "json")).toEqual([])
   })
 
-  test("ไม่มีไฟล์ใน e2e/ ที่ตั้ง retries > 1 หรือ trace: \"on\" (รวม comment)", () => {
+  test("ไม่มีไฟล์ใน e2e/ ที่ตั้ง retries > 1 หรือ trace: \"on\" (รวม comment — ยกเว้น SEC-2a)", () => {
     const offenders: string[] = []
     for (const file of filesUnder(E2E)) {
       if (path.basename(file) === SELF) continue
       const text = fs.readFileSync(file, "utf8")
       const rel = path.relative(E2E, file)
       for (const m of text.matchAll(/retries\s*:\s*(\d+)/g)) if (Number(m[1]) > 1) offenders.push(`${rel}: ${m[0]}`)
-      if (/trace\s*:\s*["'`]on["'`]/.test(text)) offenders.push(`${rel}: trace on`)
+      if (/trace\s*:\s*["'`]on["'`]/.test(text) && !TRACE_ON_SPECS.includes(rel)) offenders.push(`${rel}: trace on`)
     }
     expect(offenders).toEqual([])
   })

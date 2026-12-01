@@ -25,6 +25,7 @@ follow-up เก่า (Backlog follow-up + ปิดรอบ 30/31–39) อ�
 16. รอบ 44–51 (ย้ายจาก ROADMAP ตอนปิดรอบ 51, 2026-11-30) — บันทึกปิดรอบ 51, ตารางรอบ 51 → 44 พร้อม PR, ไฟล์ร่วม, backlog เดิม, คำถาม/คำตัดสิน owner
 17. รอบ 52–53 (ย้ายจาก ROADMAP ตอนปิดรอบ 53, 2026-12-01) — release v0.4.1/v0.4.2, งาน CI ADR-037, ตารางรอบ 52 (flash ราคาปกติส่วนเกิน) และรอบ 53 (Medusa 2.22.7 → 2.23.1), คำตัดสิน owner
 18. รอบ 54 (ย้ายจาก ROADMAP ตอนปิดรอบ 54, 2026-12-01) — release v0.5.0, ตาราง FS-41/CORE-102/CORE-103/CORE-104, คำตัดสิน owner
+19. รอบ 55 — ก่อนเปิดร้าน (ย้ายจาก ROADMAP ตอนปิดรอบ 55, 2026-12-02) — ตาราง SEC-2a/2b, PAY-22, PAY-25, CORE-96/97/98, สิ่งที่ scanner พบ, คำตัดสิน owner
 
 ## บันทึกสถานะและประวัติรายรอบ (เดิมอยู่หัวไฟล์ ROADMAP)
 
@@ -1048,3 +1049,41 @@ backlog ของรอบ 52–53 ที่ยังไม่มี task อย
 - release v0.5.0: owner สั่งให้ session หลัก merge + tag ("merge + tag และ release ให้หน่อย") — CI ของ push ไป `main` (`a80b4cf6`, run 46607677751) เขียวครบ 15 job (check ของ PR #693 16 ตัวรวม `release-source-check`)
 - server ทดสอบของ owner อัปเกรดเป็น 2.23.1 ตาม runbook แล้ว (ก่อน release — session หลักทำตามที่ owner อนุมัติ "ตามที่คุณเสนอได้เลย"; ไม่มี evidence ใน repo)
 
+## รอบ 55 — ก่อนเปิดร้าน (ย้ายจาก ROADMAP ตอนปิดรอบ 55, 2026-12-02)
+
+ตรวจกับ develop `790c93bd` · Depends "—" = เฉพาะ PR เอกสารรอบ 55 · ทุกตัว ∥ เว้น SEC-2b หลัง SEC-2a · เลข AC ของ SEC-2 = AC-210–214 (spec 07)
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| SEC-2a | 07 | (secret) admin login ใน e2e ผ่าน Node `fetch` + cookie session (ไม่ `fill` รหัส) + static guard + e2e trace on | — | — | ☑ #699 |
+| SEC-2b | 07 | (secret) สแกน secret ใน artifact e2e ทุก shard + ไม่อัปโหลดเมื่อพบ | SEC-2a | — | ☑ #705 |
+| PAY-22 | 06 | `/api/payment-return`: `FAILED`, failed+401 → `step=payment`, notice เมื่อ `succeeded`, 401 ล้าง JWT (กฎ 25d) | — | — | ☑ #702 |
+| PAY-25 | 06 | ข้อความไทยของ error Stripe ตอนเปิด QR + หน้าจ่าย order | — | ✓ | ☑ #701 |
+| CORE-96 | 01 | สรุปขั้น payment ไม่ตัดคำทุกความกว้าง + บัตรของขวัญ + `renewedFrom` | — | ✓ | ☑ #700 |
+| CORE-97 | 01 | nav ตะกร้า: ป้ายไม่ค้างหลัง logout, backend ล่มไม่บอก (0), ล็อก Tab 1 ครั้ง (ลิงก์อยู่ใน `PopoverAnchor` แล้ว — SFUI-3c) | — | ✓ | ☑ #703 |
+| CORE-98 | 01 | overview GB-8 ล้ม/`<ul>` ว่าง + focus หลังเปลี่ยนหน้า `SearchPagination` + จำนวน toggle ลดราคา | — | ✓ | ☑ #698 |
+
+- **ไฟล์ร่วม**: `lib/data/cart.ts` CORE-97 เท่านั้น · static AC-194 อ้าง `PopoverAnchor` (ไม่ใช่ `PopoverButton`) · `e2e/support/{medusa,admin}.ts` SEC-2a เท่านั้น
+  (task อื่นเรียกใช้ได้ ไม่แก้) · `ci.yml` + `ci-workflow.unit.spec.ts` SEC-2b เท่านั้น · `payment/index.tsx` CORE-96 เท่านั้น ·
+  `lib/util/login-notice.ts`/`lib/data/session.ts` PAY-22 ใช้อย่างเดียว
+- e2e ที่ต้องรันก่อน push (CLAUDE.md): CORE-97 ทุก spec ที่อ้าง `nav-cart-*`; CORE-98 spec ของ `/account` + `/store`; SEC-2a ทุก spec ที่เรียก `loginAdmin`/`adminHeaders` ให้ CI รัน
+- ไม่มี integration หนัก · ADR-040 accepted (แก้ ADR-037 ข้อ "อัปโหลด artifact เสมอ")
+- คำตัดสิน owner 2026-12-01: ~~Q-R55-1~~ = ก (ADR-040 accepted — SEC-2a ไม่ถูก block แล้ว) · ~~Q-R55-2~~ = ก (ไม่ครอบ JWT/cookie session ใน trace — นอกขอบเขตที่ owner ยืนยัน) ·
+  PAY-22 กฎข้อ 25d (401 → `expireSession` + `notice=session_expired` แบบ CORE-102) owner ยืนยันให้ทำ · release v0.5.1 (#696)
+
+สถานะ ณ วันปิดรอบ: ทั้ง 7 task ☑ (ยังไม่ release — เสนอ v0.5.2) · PR: เอกสารเปิดรอบ #697 · CORE-98 #698 · train #704 (SEC-2a #699, CORE-96 #700, PAY-25 #701, PAY-22 #702) ·
+CORE-97 #703 · SEC-2b #705 (develop `ab0914ed`) · evidence: `docs/evidence/{r55,core,payments}/` · backlog ของรอบ 55 อยู่ใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0"
+
+- AC-214 ส่วน CI ยืนยันใน CI ของ #705 [run 46695833072](https://github.com/techpowerdev/medusa-ecom/actions/runs/46695833072): step `secret-scan` `success` ทุก 6 shard
+  ด้วย 4/4 env "ไม่พบ secret" และ shard 6 มีบรรทัด `สแกน zip apps/storefront/test-results/sec-2-admin-auth-…/trace.zip: 37 entry`
+- สิ่งที่ scanner พบระหว่างทำ SEC-2b (แก้ใน #705 ก่อน merge):
+  1. trace "on" ของ `sec-2-admin-auth` เก็บรายการ order ของหน้าแรก dashboard ที่มีอีเมลลูกค้า (ของ spec อื่นใน DB เดียวกัน) → spec abort admin API ทุกตัวยกเว้น `/admin/users/me` (`page.route`) และ assert ว่ามีแค่ตัวนี้
+  2. HTML report ของทุก run มีอีเมล `E2E_PROMPTPAY_REFUND_EMAIL` ใน title ของ step — ข้อความ `expect(x, msg)` ของ `ok()`/`completeCart` ใส่ body ของ response/JSON ของ order เสมอ →
+     ใส่ body เฉพาะเมื่อล้ม + static guard กฎข้อ 30d4 (ไฟล์ที่ pay-19 ส่ง customer ผ่าน) + mutation; CLAUDE.md เพิ่มบทเรียนใน PR ปิดรอบ 55
+
+### คำตัดสิน owner รอบ 55 (2026-12-01)
+- ~~Q-R55-1~~ = ก (ADR-040 accepted — สแกนและไม่อัปโหลดเมื่อพบ แก้ ADR-037 ข้อ "อัปโหลด artifact เสมอ")
+- ~~Q-R55-2~~ = ก (ไม่ครอบ JWT/cookie session ใน trace — Out of scope)
+- PAY-22 กฎข้อ 25d (401 → `expireSession` + `notice=session_expired` แบบ CORE-102) ให้ทำ
+- artifact e2e ที่อัปโหลดก่อนมี scanner: **ลบทั้งหมด (640 ตัว — ลบแล้ว)** และ **ไม่ rotate** `SEED_ADMIN_PASSWORD`
+- release v0.5.1 (#696 `c7fd49b0`, tag `v0.5.1`) ก่อนเริ่มรอบ — session หลัก merge + tag ตามที่ owner สั่ง

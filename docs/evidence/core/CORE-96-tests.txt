@@ -1,0 +1,51 @@
+# CORE-96 (spec 01 กฎข้อ 152, AC-193) — ผล test ในเครื่อง 2026-12-01 บน origin/develop dcffb69a
+# stack: backend `medusa develop` :9240 (DB medusa_core96), storefront `next build && next start` :8240, Stripe test mode + stripe listen ของตัวเอง
+
+## RED (โค้ดของ develop)
+### unit src/core-96-payment-summary.test.ts
+ FAIL (c) สร้าง session ใหม่สำเร็จแล้วสลับเป็น manual ระหว่างรอ refresh → router.refresh ไม่เกิน 1 ครั้ง
+   AssertionError: expected 2 to be less than or equal to 1
+ FAIL (a)(b) ไม่มี w-1/3 ที่ไม่มี prefix breakpoint
+   expected [ 'w-1/3', 'w-1/3', 'w-1/3' ] to deeply equal []
+ FAIL (a) ไม่มีคอลัมน์ fix 1/3 ที่ breakpoint ใด
+   received [ "sm:w-1/3", "sm:w-1/3" ]
+ FAIL (d) ผ่าน prettier --check — expected false to be true
+      Tests  4 failed (4)
+(prettier --check src/modules/checkout/components/payment/index.tsx → "Code style issues found")
+
+### e2e e2e/core-89-payment-summary-mobile.spec.ts (build จาก src ของ develop)
+  ✓ AC-186 375 / 640 / 1280 (เดิม)
+  ✘ AC-193 (640):  payment-details-summary width 197.3px (ต้อง ≥ 240)
+  ✘ AC-193 (700):  217.3px
+  ✘ AC-193 (1024): 133.3px
+  ✘ AC-193 (1280): 218.7px
+  4 failed, 3 passed
+
+## GREEN (หลังแก้)
+### unit
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+### storefront test:unit ทั้งชุด (vitest run)
+ Test Files  160 passed (160)
+      Tests  2330 passed (2330)
+### storefront test:e2e:unit (playwright --project=unit)
+  295 passed
+### e2e e2e/core-89-payment-summary-mobile.spec.ts
+  ✓   4 [chromium] › e2e/core-89-payment-summary-mobile.spec.ts:62:7 › 375×812 › AC-186: payment-details-summary อยู่ใต้ payment-method-summary และกว้าง ≥ 300px 
+  ✓   5 [chromium] › e2e/core-89-payment-summary-mobile.spec.ts:80:7 › AC-186 (640): สองกล่องสรุปการชำระเงินอยู่แถวเดียวกันเหมือนเดิม 
+  ✓   7 [chromium] › e2e/core-89-payment-summary-mobile.spec.ts:80:7 › AC-186 (1280): สองกล่องสรุปการชำระเงินอยู่แถวเดียวกันเหมือนเดิม 
+  ✓   9 [chromium] › e2e/core-89-payment-summary-mobile.spec.ts:104:9 › CORE-96 › AC-193 (640): payment-details-summary กว้าง ≥ 240px และข้อความในกล่องไม่เกิน 2 บรรทัด 
+  ✓  12 [chromium] › e2e/core-89-payment-summary-mobile.spec.ts:104:9 › CORE-96 › AC-193 (700): payment-details-summary กว้าง ≥ 240px และข้อความในกล่องไม่เกิน 2 บรรทัด 
+  ✓  17 [chromium] › e2e/core-89-payment-summary-mobile.spec.ts:104:9 › CORE-96 › AC-193 (1024): payment-details-summary กว้าง ≥ 240px และข้อความในกล่องไม่เกิน 2 บรรทัด 
+  ✓  19 [chromium] › e2e/core-89-payment-summary-mobile.spec.ts:104:9 › CORE-96 › AC-193 (1280): payment-details-summary กว้าง ≥ 240px และข้อความในกล่องไม่เกิน 2 บรรทัด 
+
+### e2e ทุก spec ที่อ้าง testid ของขั้น payment (grep payment-method-summary|payment-details-summary|edit-payment-button|payment-heading|submit-payment-button|payment-session-*)
+affiliate-last-click core-19b-continue-to-review core-4e-checkout-polish core-19f-switch-payment-method core-store ev-7d-digital-only-totals pay-14-stale-session core-69-review-without-payment core-89-payment-summary-mobile flash-sale-fs15 core-32-shipping-profile-filter fs-21-customer-limit core-41-checkout-first-step sfui-3d-payment core-76-place-order-outcome thai-ui-checkout ev-7c-digital-only-checkout pay-27-promptpay-amount-changed sfui-19-button-size sfui-23-followups sfui-3e-shipping (.spec.ts)
+รอบ 1: 65 passed, 7 failed — สาเหตุ: รัน playwright --project=unit พร้อมกันใน storefront เดียวกัน ล้าง test-results/ กลางทาง (ENOENT ของ trace) + timeout
+รอบ 2 (7 ไฟล์ที่ล้ม): 25 passed, 2 failed — pay-27 (b)(c) ConnectTimeoutError ไป api.stripe.com (เครือข่าย)
+รอบ 3 pay-27-promptpay-amount-changed.spec.ts: 9 passed
+
+### lint/typecheck (storefront)
+eslint (ไฟล์ที่แตะ): 0 errors (1 warning react-hooks/set-state-in-effect ที่ useEffect setError(null) — มีอยู่แล้วบน develop)
+tsc --noEmit: ผ่าน
+prettier --check src/modules/checkout/components/payment/index.tsx: ผ่าน

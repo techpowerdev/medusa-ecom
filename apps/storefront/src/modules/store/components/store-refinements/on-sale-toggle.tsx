@@ -35,8 +35,11 @@ const OnSaleToggle = ({ currencyCode }: { currencyCode: string }) => {
       />
       <FieldLabel htmlFor={id}>
         เฉพาะสินค้าลดราคา
-        {typeof value.count === "number" && (
-          <span className="text-muted-foreground">({value.count})</span>
+        {/* CORE-98 (spec 01 กฎข้อ 154d): จำนวนของสถานะเปิดเสมอ — `value.count` ของ connector คือจำนวนของสถานะถัดไป (ตอนเปิดอยู่ = จำนวนเมื่อปิด = ทุกชิ้น) */}
+        {typeof value.onFacetValue.count === "number" && (
+          <span className="text-muted-foreground">
+            ({value.onFacetValue.count})
+          </span>
         )}
       </FieldLabel>
     </Field>
