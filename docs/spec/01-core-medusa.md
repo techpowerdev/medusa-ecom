@@ -3435,7 +3435,7 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
 ### Tasks (รอบ 54)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| CORE-102 | ◐ (PR นี้ — PR ที่ merge/PR ปิดรอบติ๊ก ☑) — (storefront) JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม notice ทั้ง `/account` และเพิ่มลงตะกร้า (กฎข้อ 164) | `lib/data/session.ts` ใหม่, `app/api/session-expired/route.ts` ใหม่, `lib/util/login-notice.ts`, `lib/data/{cart,customer}.ts`, `app/[countryCode]/(main)/account/layout.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, `modules/account/templates/login-template.tsx`, unit + e2e ใหม่, `e2e/core-29-restore-cart.spec.ts` (กฎข้อ 164e), `src/cart-add-route.test.ts` (mock) | ~160 + ~400 test | AC-207 | — | ✓ | `lib/data/cart.ts` (CORE-97 รอบ 43 — ตัวที่ merge ทีหลัง sync) |
+| CORE-102 | ◐ #691 (PR ที่ merge/PR ปิดรอบติ๊ก ☑) — (storefront) JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม notice ทั้ง `/account` และเพิ่มลงตะกร้า (กฎข้อ 164) | `lib/data/session.ts` ใหม่, `app/api/session-expired/route.ts` ใหม่, `lib/util/login-notice.ts`, `lib/data/{cart,customer}.ts`, `app/[countryCode]/(main)/account/layout.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, `modules/account/templates/login-template.tsx`, unit + e2e ใหม่, `e2e/core-29-restore-cart.spec.ts` (กฎข้อ 164e), `src/cart-add-route.test.ts` (mock) | ~160 + ~400 test | AC-207 | — | ✓ | `lib/data/cart.ts` (CORE-97 รอบ 43 — ตัวที่ merge ทีหลัง sync) |
 
 ### Open questions (รอบ 54)
 none — ข้อเสนอ task ต่อ (owner ตัดสิน): ใช้ `redirectIfSessionExpired` กับ action อื่นที่ตอนนี้คืน `unauthorized` (cart/checkout/กลุ่ม) เพื่อให้ทุก flow ล้าง cookie เหมือนกัน
