@@ -112,6 +112,9 @@ const Item = ({
         className={cn("whitespace-normal p-4 text-left px-2 small:px-4", {
           "max-small:block max-small:col-span-2 max-small:min-w-0 max-small:break-words":
             card,
+          // CORE-105 (กฎข้อ 166a): preview (items-table ของ checkout) — ชื่อคำเดียวยาวตัดในเซลล์ทุกความกว้าง
+          // (`anywhere` ลด min-content ของเซลล์ ตารางจึงไม่ดันคอลัมน์ราคาออกนอกจอ; `break-words` ไม่ลด min-content)
+          "min-w-0 [overflow-wrap:anywhere]": type === "preview",
         })}
       >
         <p
@@ -141,7 +144,9 @@ const Item = ({
             {/* SFUI-16c (spec 09 กฎ 40b, 45; ADR-033): Select ของ shadcn ประกอบตามตัวอย่าง docs — ไม่มี label ที่มองเห็น → ไม่มี Field,
                 aria-label ไทย; controlled ด้วย item.quantity (server action ปฏิเสธ → ค่าคงเดิม) และ Radix เรียก onValueChange เฉพาะเมื่อค่าเปลี่ยน
                 CORE-44 (กฎข้อ 102b): 1..10 + จำนวนจริงเมื่อ > 10 — stock ตรวจโดย Medusa ตอนแก้จำนวน */}
+            {/* CORE-105 (กฎข้อ 166b): disabled ระหว่างอัปเดต (เลือกจนได้ผลของ action) — กันเลือกซ้อนระหว่างรอ; spinner คงเดิม */}
             <Select
+              disabled={updating}
               value={String(item.quantity)}
               onValueChange={(value) => changeQuantity(parseInt(value))}
             >
