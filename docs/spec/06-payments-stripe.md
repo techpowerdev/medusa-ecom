@@ -604,10 +604,10 @@ Out of scope: จำเหตุของการคืนเงินข้า
 ### Tasks (รอบ 43)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | ชนไฟล์ |
 |----|------|------|------|----|---------|------|
-| PAY-22 | (รอบ 55) `/api/payment-return`: ตัวพิมพ์ของ `redirect_status`, failed + 401 → `step=payment`, notice `payment_received` เมื่อ `succeeded` (กฎข้อ 25), 401 ล้าง JWT (กฎข้อ 25d) | `app/api/payment-return/route.ts` (+ test), `lib/util/login-notice.ts`, `lib/data/session.ts` (ใช้ `expireSession` — ไม่แก้) | ~20 LOC + ~80 LOC test | AC-35 | PR เอกสารรอบ 55 (Q-P21 = ก ☑) | — |
+| PAY-22 | ☑ #702 — (รอบ 55) `/api/payment-return`: ตัวพิมพ์ของ `redirect_status`, failed + 401 → `step=payment`, notice `payment_received` เมื่อ `succeeded` (กฎข้อ 25), 401 ล้าง JWT (กฎข้อ 25d) | `app/api/payment-return/route.ts` (+ test), `lib/util/login-notice.ts`, `lib/data/session.ts` (ใช้ `expireSession` — ไม่แก้) | ~20 LOC + ~80 LOC test | AC-35 | PR เอกสารรอบ 55 (Q-P21 = ก ☑) | — |
 | PAY-23 | ☑ #555 — (v0.3.1 ก่อน go-live; เงิน) alert คืนเงิน: `source`, prefix ของ log, เรียงใหม่ก่อน, test `order_id` (กฎข้อ 26) | `src/subscribers/stripe-refund-webhook.ts`, `src/jobs/refund-failure-scan.ts`, `docs/ops/production.md`, test | ~15 LOC + ~80 LOC test | AC-36 | PR เอกสารปิดรอบ 42 (Q-P23 = ก ☑) | `production.md` (OPS-37 — ตัวหลัง sync) |
 | PAY-24 | ☑ #556 — (v0.3.1 ก่อน go-live; เงิน) ย้ายผู้ส่ง `OPS_ALERT_EMAIL` 3 ที่มาใช้ `sendOpsAlert` (กฎข้อ 27) | ไฟล์ในกฎข้อ 27, test | ~−30 LOC + ~80 LOC test | AC-37 | PR เอกสารปิดรอบ 42 | `membership-payment.ts` (GB-33 แตะเฉพาะ test — ไม่ชน) |
-| PAY-25 | (รอบ 55) ข้อความไทยของ error Stripe ตอนเปิด QR และหน้าจ่าย order (กฎข้อ 28); qa | ไฟล์ในกฎข้อ 28 (+ test) | ~10 LOC + ~60 LOC test | AC-38 | PR เอกสารรอบ 55 | — |
+| PAY-25 | ☑ #701 — (รอบ 55) ข้อความไทยของ error Stripe ตอนเปิด QR และหน้าจ่าย order (กฎข้อ 28); qa | ไฟล์ในกฎข้อ 28 (+ test) | ~10 LOC + ~60 LOC test | AC-38 | PR เอกสารรอบ 55 | — |
 
 - **PAY-26 (รอบ 51)** — Stripe customer เดียวต่อลูกค้าข้าม provider (แก้พร้อมเพย์ 500 หลังจ่ายบัตร) — กฎ/AC อยู่ใน spec 01 กฎข้อ 157, AC-198–199 และ ADR-035
 
