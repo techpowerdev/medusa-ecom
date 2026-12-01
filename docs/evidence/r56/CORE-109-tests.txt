@@ -1,0 +1,62 @@
+CORE-109 (spec 01 กฎข้อ 170, AC-241) — ผล test ในเครื่อง 2026-12-02 (prod build: backend medusa start + next start)
+base: origin/develop 469f84d7
+
+== Red: e2e/core-109-flash-label-one-line.spec.ts บนโค้ด develop (ยังไม่แก้) ==
+  ✘  1 [chromium] › e2e/core-109-flash-label-one-line.spec.ts:49:5 › แคมเปญ sold_out → การ์ด collection ที่ 375×812 และ 390×844: flash-card-sold-out บรรทัดเดียว ไม่ล้นการ์ด สี/ข้อความเดิม (6.7s)
+    Error: 375px: flash-card-sold-out บรรทัดเดียว
+    Expected: <= 25
+    Received:    44
+  1 failed
+
+== Green: e2e/core-109-flash-label-one-line.spec.ts หลังแก้ ==
+  ✓  1 [chromium] › e2e/core-109-flash-label-one-line.spec.ts:49:5 › แคมเปญ sold_out → การ์ด collection ที่ 375×812 และ 390×844: flash-card-sold-out บรรทัดเดียว ไม่ล้นการ์ด สี/ข้อความเดิม (27.8s)
+  1 passed (34.0s)
+
+== Regression: e2e ที่อ้าง flash-card-sold-out / product-wrapper (grep apps/storefront/e2e) ==
+  ✓   2 [chromium] › e2e/core-15-store-search-error.spec.ts:11:5 › AC-54, AC-55: /store/search ตอบ 500 → หยุดยิงซ้ำ แสดง products-error ไทย และกลับมาปกติเมื่อ search ใช้ได้ (11.6s)
+  ✓   3 [chromium] › e2e/flash-sale-fs13.spec.ts:134:5 › AC-19: การ์ดสินค้าบน PLP (desktop) แสดงราคา flash + ราคาขีดฆ่า (4.3s)
+  ✓   5 [chromium] › e2e/core-15-store-search-error.spec.ts:62:7 › AC-69: browser locale en-US › ป้ายช่วงราคาใต้ slider แสดง ฿ ไม่มี THB ทั้งก่อนและหลังลาก (3.9s)
+  ✓   4 [chromium] › e2e/flash-sale-fs14.spec.ts:165:5 › AC-20: /store (search hit) การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (9.8s)
+  ✓   6 [chromium] › e2e/flash-sale-fs13.spec.ts:146:5 › AC-19: PDP ที่ 375×812 แถบล่างแสดงราคา flash (8.7s)
+  ✓   8 [chromium] › e2e/flash-sale-fs14.spec.ts:188:5 › AC-20: /search?q=<ชื่อ X> การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (3.0s)
+  ✓   7 [chromium] › e2e/flash-sale-fs16.spec.ts:144:5 › AC-23: แคมเปญไม่ sold out → product-price ขีดฆ่า (text-decoration-line: line-through) (5.9s)
+  ✓  10 [chromium] › e2e/flash-sale-fs14.spec.ts:203:5 › AC-20: 375×812 ราคา flash อยู่ในกรอบการ์ดบน /store, /search และ PLP (11.5s)
+  ✓  11 [chromium] › e2e/flash-sale-fs16.spec.ts:159:5 › AC-23: route ของ flash ตอบ 500 → ปุ่มกลับมากดได้ภายใน 5 วินาที (2.6s)
+  ✓   1 [chromium] › e2e/core-109-flash-label-one-line.spec.ts:49:5 › แคมเปญ sold_out → การ์ด collection ที่ 375×812 และ 390×844: flash-card-sold-out บรรทัดเดียว ไม่ล้นการ์ด สี/ข้อความเดิม (46.8s)
+  ✘   9 [chromium] › e2e/flash-sale-fs13.spec.ts:163:5 › AC-40 (b) แทน AC-19: แคมเปญ sold out → add-product-button กดได้ (ราคาปกติ) และเห็น flash-sold-out (30.2s)
+  ✓  12 [chromium] › e2e/flash-sale-fs14.spec.ts:251:5 › AC-20: rail หน้าแรก การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (37.8s)
+  ✘  13 [chromium] › e2e/flash-sale-fs16.spec.ts:182:5 › AC-23 + AC-40 (b): แคมเปญ sold out + route ของ flash หน่วง 3 วินาที → ปุ่มรอ แล้วกดได้ (ราคาปกติ) พร้อม flash-sold-out (31.3s)
+  ✓  17 [chromium] › e2e/sfui-5b-catalog.spec.ts:17:5 › AC-15: หน้าแรก, store, PDP และหน้าค้นหาคงขนาดตัวอักษร/ระยะบรรทัดเดิมหลังย้ายไป shadcn (10.5s)
+  ✓  16 [chromium] › e2e/flash-sale-fs14.spec.ts:285:5 › AC-25: /store ค้นใหม่ → ข้อมูล flash ยิงด้วย variant ของผลค้นล่าสุดเท่านั้น 1 ครั้ง (7.9s)
+  ✓  18 [chromium] › e2e/sfui-6-parity.spec.ts:28:5 › AC-16 (กฎ 19): thumbnail และ image gallery พื้นขาว padding 16px เท่า develop (3.5s)
+  ✓  19 [chromium] › e2e/store-thb-price.spec.ts:9:5 › AC-28: การ์ดสินค้าทุกใบบน /th/store แสดงราคาเป็น ฿ (4.3s)
+  ✓  15 [chromium] › e2e/fs-41-card-sold-out-muted.spec.ts:38:5 › แคมเปญ sold_out → การ์ด collection: flash-card-sold-out สี muted ไม่ใช่ destructive (ข้อความเดิม) (48.9s)
+  ✓  14 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 1280px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม (59.4s)
+  ✓  20 [chromium] › e2e/sfui-6-parity.spec.ts:49:5 › AC-16 (กฎ 19): ตารางตะกร้า — เซลล์ตัดบรรทัดได้ (white-space normal) และหัวตารางสูง 48px เท่า develop (18.7s)
+  ✓  22 [chromium] › e2e/sfui-6-parity.spec.ts:92:5 › AC-16 (กฎ 21): ชื่อบนการ์ดที่อยู่ (address-name) 24px/32px/600 เท่า develop (3.2s)
+  ✓  21 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 1280px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว" (16.2s)
+  ✓  23 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 1280px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection มี flash-card-sold-out (19.7s)
+  ✓  24 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 1280px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit (14.5s)
+  ✓  25 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 375px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม (30.5s)
+  ✓  26 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 375px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว" (11.6s)
+  ✓  27 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 375px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection มี flash-card-sold-out (9.5s)
+  ✓  28 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 375px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit (4.6s)
+  2 failed
+  26 passed (3.7m)
+หมายเหตุ: 2 test ที่ล้มข้างบนเป็นหน้า PDP (flash-sold-out ไม่ใช่การ์ด) ล้มด้วย timeout 30s ระหว่างรันขนานหลาย worker ในเครื่อง — รันซ้ำแบบ --workers=1:
+  ✓  1 [chromium] › e2e/flash-sale-fs13.spec.ts:134:5 › AC-19: การ์ดสินค้าบน PLP (desktop) แสดงราคา flash + ราคาขีดฆ่า (1.9s)
+  ✓  2 [chromium] › e2e/flash-sale-fs13.spec.ts:146:5 › AC-19: PDP ที่ 375×812 แถบล่างแสดงราคา flash (1.9s)
+  ✓  3 [chromium] › e2e/flash-sale-fs13.spec.ts:163:5 › AC-40 (b) แทน AC-19: แคมเปญ sold out → add-product-button กดได้ (ราคาปกติ) และเห็น flash-sold-out (11.4s)
+  ✓  4 [chromium] › e2e/flash-sale-fs16.spec.ts:144:5 › AC-23: แคมเปญไม่ sold out → product-price ขีดฆ่า (text-decoration-line: line-through) (2.4s)
+  ✓  5 [chromium] › e2e/flash-sale-fs16.spec.ts:159:5 › AC-23: route ของ flash ตอบ 500 → ปุ่มกลับมากดได้ภายใน 5 วินาที (1.9s)
+  ✓  6 [chromium] › e2e/flash-sale-fs16.spec.ts:182:5 › AC-23 + AC-40 (b): แคมเปญ sold out + route ของ flash หน่วง 3 วินาที → ปุ่มรอ แล้วกดได้ (ราคาปกติ) พร้อม flash-sold-out (13.3s)
+  6 passed (42.2s)
+
+== pnpm --filter storefront test:e2e:unit (รวม sfui-21-consistency.unit.spec.ts, evidence-budget) ==
+  318 passed (16.4s)
+
+== pnpm --filter storefront test:unit (Vitest) ==
+ Test Files  165 passed (165)
+      Tests  2372 passed (2372)
+
+== pnpm lint && pnpm typecheck == exit 0

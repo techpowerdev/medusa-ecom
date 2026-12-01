@@ -52,7 +52,7 @@ export default async function ProductPreview({
           >
             {product.title}
           </p>
-          <div className="flex items-center gap-x-2">
+          <div className="flex flex-wrap items-center gap-x-2">
             {flashPrice ? (
               <CardFlashView
                 flash={flashPrice}
