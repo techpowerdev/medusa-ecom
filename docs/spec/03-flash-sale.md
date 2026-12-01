@@ -941,7 +941,7 @@ none
         promotion แบบ `order`/`shipping_methods`/`buyget` ไม่ให้สินค้า
     (b) แปลง target rule (pure function `flashTargetProductFilter(promotion)` ใน `src/lib/flash-sale-products.ts`): operator `in` หรือ `eq` ของ
         `items.product.id`/`items.product_id` → `id`, `items.variant_id` → `variants.id`, `items.product.collection_id` → `collection_id`,
-        `items.product.categories.id` → `categories.id`, `items.product.tags.id` → `tags.id`, `items.product.type_id` → `type_id`
+        `items.product.categories.id` → `categories.id`, `items.product.tags.id` → `tags.id`, `items.product.type_id` → `type_id` (ชื่อแบบ dot ในที่นี้เป็นสัญกรณ์ — ตัวกรองจริงของ `query.graph` เป็น nested object เช่น `{ categories: { id: [...] } }`, unit assert ตามรูป nested; ใส่ `status: "published"` ใน filter ด้วยเพื่อให้เพดาน 1000 แถวนับเฉพาะ published)
         — ค่าในหนึ่ง rule = OR, หลาย rule = AND; ไม่มี target rule = ทุกสินค้า
     (c) rule ที่ attribute หรือ operator นอก (b) (เช่น `ne`, `gt`) → promotion นั้น "แปลงไม่ได้" ไม่ให้สินค้า และ `logger.warn` หนึ่งบรรทัดต่อ request ที่มีเฉพาะ id ของ promotion
         (ADR-041 Consequences) — ไม่ error
@@ -975,7 +975,7 @@ none
     (e) `metadata.title` = `<ชื่อแคมเปญ> | <STORE_NAME>`; ไม่เพิ่มใน sitemap; เพิ่ม path `src/app/[[]countryCode]/(main)/flash-sales/**` ใน `THAI_UI_FILES` ของ ESLint
 51. (FS-43, FS-44) ความสด: `listFlashCampaignProductIds` ใน `lib/data/flash-sales.ts` ใช้ `next.revalidate = CATALOG_REVALIDATE_SECONDS` (ADR-017, กฎข้อ 22) — แถวสินค้าบนการ์ด/หน้า
     "ดูทั้งหมด" อาจค้าง ≤ 90 วินาทีหลังแก้ promotion (ยอมรับเหมือน `sold_out` ของการ์ด — spec 04 กฎข้อ 29a); ราคา flash บนการ์ดอ่านสด (no-store) ตามเดิม
-52. (FS-44 + FS-43 — Q-R56-3 = ก owner 2026-12-02; ต่อกฎข้อ 38d, 46) ป้ายระดับแคมเปญเมื่อ `sold_out=true` บนการ์ดหน้าแรก (`flash-campaign-sold-out`) และหัวหน้า "ดูทั้งหมด"
+52. (FS-44 + FS-43 — Q-R56-3 = ก owner 2026-12-02; ต่อกฎข้อ 38d, 46) ป้ายระดับแคมเปญเมื่อ `sold_out=true` บนการ์ดหน้าแรก (`flash-campaign-sold-out` — testid ใหม่ FS-44 เพิ่ม; บน develop ป้ายเป็น `<p>` ไม่มี testid ใน `flash-campaign-card.tsx`) และหัวหน้า "ดูทั้งหมด"
     (`flash-campaign-page-sold-out`) = `FLASH_CARD_SOLD_OUT_TEXT` ("สิทธิ์ราคาพิเศษหมดแล้ว") สี `text-muted-foreground` — แทน "สินค้าหมดแล้ว" สี `text-destructive` เดิมของการ์ด
     (สินค้ายังซื้อได้ราคาปกติ); "เหลือ N ชิ้น" คงเดิม
 
@@ -1013,7 +1013,7 @@ none
   (b) `showFlashViewAll(count)` = `count > FLASH_CAMPAIGN_CARD_LIMIT` (4 → false, 5 → true, 0 → false)
   (c) `orderByIds(products, ids)` เรียงตาม ids และตัดสินค้าที่ `listProducts` ไม่คืน
 - ☐ AC-223 (FS-43, FS-44 — ไม่ถอยหลัง) e2e เดิมที่อ้างหน้าแรก/การ์ดแคมเปญ/การ์ดสินค้า flash ผ่าน: `e2e/group-buy-home-campaigns.spec.ts` (AC-48 ของ spec 04),
-  `e2e/fs-41-card-sold-out-muted.spec.ts`, e2e rail หน้าแรกของ FS-14/FS-17 และ static `sfui-*` ที่ตรวจรายการ testid/สี (รายการไฟล์ใน `docs/evidence/r56/<TASK>-tests.txt`)
+  `e2e/fs-41-card-sold-out-muted.spec.ts`, `e2e/flash-sale-fs14.spec.ts` (rail หน้าแรก — FS-17 ไม่มีไฟล์ของตัวเอง) และ static `sfui-*` ที่ตรวจรายการ testid/สี (รายการไฟล์ใน `docs/evidence/r56/<TASK>-tests.txt`)
 
 ### Non-functional (รอบ 56)
 - route อ่านอย่างเดียว ไม่มี lock/idempotency; ภาระ = 1 `listActivePromotions` + config + `query.graph` ≤ 1000 แถวต่อ promotion — หน้าแรกเรียก ≤ 1 ครั้งต่อแคมเปญต่อ 60 วินาทีต่อประเทศ (ISR)

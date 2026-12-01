@@ -3645,7 +3645,7 @@ none (storefront เท่านั้น)
   unit Vitest helper ของการจำ: เกิน 30 นาที/สินค้าอื่น/variant อื่น/ค่าเกินช่วง → ไม่ใช้, อ่านแล้วลบ, `sessionStorage` throw → 1; e2e `core-24-pdp-quantity`, `sfui-16-select` ผ่าน
 - AC-244 (CORE-112, กฎข้อ 173) unit Vitest render ขั้น payment ของจริง (`RadioGroup` ของ shadcn จริง — ไม่ mock; mock `initiatePaymentSession` เป็น promise ที่ควบคุมได้, fake timers):
   ระหว่าง `renewSession` รอผล → radio ทุกตัว `disabled`/`data-disabled` (**ล้มบน develop**); ผล ok + cart ยังไม่ refresh → ยัง disabled; rerender ด้วย session ใหม่ → ใช้ได้; ครบ 10 วินาทีไม่มา → ใช้ได้;
-  เลือก manual หลังเลิกรอ แล้ว rerender ด้วย cart ที่มี session บัตรใหม่ → `aria-checked` อยู่ที่ manual (builder แนบผลบน develop ใน PR); e2e `core-19f*`, `pay-14-stale-session`, `pay-16*`, `core-89-payment-summary-mobile`, `sfui-3d-payment` ผ่าน
+  เลือก manual หลังเลิกรอ แล้ว rerender ด้วย cart ที่มี session บัตรใหม่ → `aria-checked` อยู่ที่ manual (builder แนบผลบน develop ใน PR); e2e `core-19f*`, `pay-14-stale-session`, unit Vitest `src/pay-16-*.test.ts`, `core-89-payment-summary-mobile`, `sfui-3d-payment` ผ่าน
 - AC-245 (CORE-113, กฎข้อ 174) unit Vitest render `CartButton` (mock `headers` มี host, cookie cart, `retrieveCart`): เรียก `retrieveCart` ด้วย `{ fresh: true }` (**ล้มบน develop**); `retrieveCart` คืน `null` (401/อ่านไม่ได้) → `CartDropdown` ได้ `cart` = `undefined`;
   e2e `core-97-nav-cart`, `core-72-cart-count-no-flash`, `core-91-cart-dropdown-known`, `core-77-cart-label-error`, `core-19a-nav-cart-search` ผ่าน (ฉากจริง "token เดิมถูกปฏิเสธหลัง restart backend" ทำซ้ำใน e2e ไม่ได้ — ใช้ unit + qa ด้วยมือบน prod build: เปลี่ยน JWT secret ของ backend แล้ว restart)
 
