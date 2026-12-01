@@ -231,3 +231,17 @@ ok 11 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช�
 ข้าม E2E_PROMPTPAY_REFUND_EMAIL: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
 ข้าม stripe-webhooks: ไม่มี dir นี้
 สแกน 93 ไฟล์, 609 entry ใน zip ด้วย 2/4 env — ไม่พบ secret
+
+## แก้ CI #705 (run 46661776854 shard 6): trace ของ sec-2-admin-auth เก็บ response ของ admin API ที่มีอีเมลลูกค้า pay-19
+### จำลองในเครื่อง: spec ชั่วคราว (ไม่ commit) createCustomer + placeOrder ด้วยอีเมลปลอม (สุ่มต่อ run) แล้วตั้ง E2E_PROMPTPAY_REFUND_EMAIL=<อีเมลปลอม>
+### RED — spec เดิม (1 passed) แล้วสแกน playwright-report + test-results → exit 1:
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+::error::พบค่าของ E2E_PROMPTPAY_REFUND_EMAIL ใน apps/storefront/playwright-report/data/d897003e2fb86a7a3ca6c29afc870a77f04d2e33.zip > resources/4a91f097d3968ec2945ad217e975beba24f6356f.json
+::error::พบค่าของ E2E_PROMPTPAY_REFUND_EMAIL ใน apps/storefront/test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip > resources/4a91f097d3968ec2945ad217e975beba24f6356f.json
+สแกน 26 ไฟล์, 104 entry ใน zip ด้วย 3/4 env — พบ secret 2 จุด (ห้ามอัปโหลด artifact)
+### GREEN — spec ให้ browser ถึง admin API ได้เฉพาะ /admin/users/me (page.route abort ตัวอื่น) + assert ว่า response ของ /admin/* มีแค่ /admin/users/me → 1 passed; สแกน → exit 0:
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+สแกน 26 ไฟล์, 66 entry ใน zip ด้วย 3/4 env — ไม่พบ secret
+สแกน zip apps/storefront/test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip: 32 entry
+### mutation: ลบ page.route → spec ล้มที่ assert response ของ admin API (ได้ /admin/stores, /admin/notifications, /admin/feature-flags ฯลฯ เพิ่ม) — 1 failed
+### static guard project unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts: 20 passed · pnpm lint && pnpm typecheck: exit 0
