@@ -3543,4 +3543,4 @@ none — ทางที่เลือกเองและแจ้ง owner �
   `src/core-103-login-return-to.test.ts` ข้อ (2) ปรับตามกฎใหม่
 
 ### Open questions (CORE-104)
-none — ทางที่เลือกเองและแจ้ง owner ใน PR: ฟอร์ม no-JS คงไป `/cart` (หน้าสินค้า static แจ้งผลบนหน้าเดิมไม่ได้หากไม่มี JS); ปุ่ม `add-variant-confirm` ของลูกค้าที่ login อยู่แล้ว (กฎข้อ 58a) คงไป `/cart`
+none — owner ยืนยัน 2026-12-01 ("ตามที่แนะนำ") ทั้ง 3 ข้อที่ builder เลือกเอง: (1) ฟอร์ม no-JS คงไป `/cart` (หน้าสินค้า static แจ้งผลบนหน้าเดิมไม่ได้หากไม่มี JS); (2) ปุ่ม `add-variant-confirm` ของลูกค้าที่ login อยู่แล้ว (กฎข้อ 58a) คงไป `/cart`; (3) `cart-added-notice` ไม่มีปุ่มปิดและไม่หายเอง — หายเมื่อเปลี่ยนหน้า

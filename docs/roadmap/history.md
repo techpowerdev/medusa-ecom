@@ -24,6 +24,7 @@ follow-up เก่า (Backlog follow-up + ปิดรอบ 30/31–39) อ�
 15. รอบ 42 — ผลจริง (ย้ายจาก ROADMAP ตอนปิดรอบ 42, 2026-11-24) — ตาราง 21 task พร้อม PR, merge train, คำตัดสิน owner, ไม่ทำของรอบ 43
 16. รอบ 44–51 (ย้ายจาก ROADMAP ตอนปิดรอบ 51, 2026-11-30) — บันทึกปิดรอบ 51, ตารางรอบ 51 → 44 พร้อม PR, ไฟล์ร่วม, backlog เดิม, คำถาม/คำตัดสิน owner
 17. รอบ 52–53 (ย้ายจาก ROADMAP ตอนปิดรอบ 53, 2026-12-01) — release v0.4.1/v0.4.2, งาน CI ADR-037, ตารางรอบ 52 (flash ราคาปกติส่วนเกิน) และรอบ 53 (Medusa 2.22.7 → 2.23.1), คำตัดสิน owner
+18. รอบ 54 (ย้ายจาก ROADMAP ตอนปิดรอบ 54, 2026-12-01) — release v0.5.0, ตาราง FS-41/CORE-102/CORE-103/CORE-104, คำตัดสิน owner
 
 ## บันทึกสถานะและประวัติรายรอบ (เดิมอยู่หัวไฟล์ ROADMAP)
 
@@ -1024,3 +1025,26 @@ backlog ของรอบ 52–53 ที่ยังไม่มี task อย
 - **ADR-037** ✅ accepted owner 2026-11-29 · ~~Q-R51-CI-1~~ = 6 shard (owner 2026-11-30) → median 16.4 นาที (AC-57c ☑)
 - **รอบ 53** (ADR-039 accepted owner 2026-11-30): ~~Q-R53-1~~ = (ก) release ขั้น A เป็น v0.4.2 ก่อนขั้น B · ~~Q-R53-2~~ = (ก) ถอด soft-delete (OPS-45) ·
   Q-R53-3 (ถามเมื่อเกิด) ไม่เกิด — AC-71 ผ่านบน 2.23.1 · OPS-47 owner 2026-12-01: ข้อ ก (แก้ flash ซ้อน code ใน draft order/order edit ด้วยภาคผนวก ADR-009) และ (a) (order edit ให้ flash แคมเปญอื่นได้ — ยอมรับ ต่างจาก 2.22.7 เคส 4)
+
+## รอบ 54 (ย้ายจาก ROADMAP ตอนปิดรอบ 54, 2026-12-01)
+
+ที่มา: คำถาม owner ใน backlog รอบ 52 — ป้าย `flash-card-sold-out` บนการ์ดสินค้า → owner ตัดสิน 2026-12-01 ให้สี muted เหมือน PDP (FS-37 กฎข้อ 42d) · เลขกฎ/AC ในหัวข้อ "Follow-up รอบ 54" ของ spec 03
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| FS-41 | 03 | ป้าย `flash-card-sold-out` บนการ์ดสินค้าสี `text-muted-foreground` เหมือน PDP (กฎข้อ 46, AC-48) | FS-37 ☑ #678 | ✓ | 🚀 #690 |
+| CORE-102 | 01 | JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" ทั้ง `/account` และเพิ่มลงตะกร้า (กฎข้อ 164, AC-207 — หัวข้อ "Follow-up รอบ 54" ของ spec 01; อาการบน server ทดสอบ Medusa 2.23.1) | — | ✓ | 🚀 #691 |
+| CORE-103 | 01 | login/สมัครสำเร็จกลับหน้าเดิม (`return_to` = path + query ทุกหน้าในร้าน ยกเว้นหน้า auth `AUTH_RETURN_EXCLUDED`; ลำดับ payment_received → add_variant → return_to — กฎข้อ 165, AC-208) | CORE-102 ☑ #691 | ✓ | 🚀 #692 |
+| CORE-104 | 01 | เพิ่มลงตะกร้าหลัง login แล้วกลับหน้าที่กด (`return_to` + `cart-added-notice`; ไม่มี return_to ที่ปลอดภัย/no-JS → `/cart`) — owner 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า" (กฎข้อ 165a/d/f, AC-209) | CORE-103 ☑ #692 | ✓ | ☑ #694 |
+
+สถานะ ณ วันปิดรอบ: FS-41/CORE-102/CORE-103 🚀 v0.5.0 (#693) · CORE-104 ☑ (release ถัดไป) · backlog ของรอบ 54 อยู่ใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0"
+
+### คำตัดสิน owner รอบ 54 (2026-12-01)
+- FS-41: ป้ายหมดบนการ์ดสี muted เหมือน PDP ("ตามที่คุณเสนอได้เลย")
+- CORE-102: "เปิด task เรื่องหน้าร้านเงียบเมื่อ login"
+- CORE-103: "อยากให้ login เสร็จกลับมาหน้าเดิมก่อนหน้าได้ ยกเว้นกรณีหน้าที่เกี่ยวกับ auth เช่น login, register และอื่นๆถ้ามี"
+- CORE-104: เพิ่มลงตะกร้าหลัง login → "ให้ยึดหลักหน้าก่อนหน้า"; ยืนยัน ("ตามที่แนะนำ") 3 ข้อยกเว้น: no-JS คงไป `/cart`, `add-variant-confirm` (กฎข้อ 58a) คงไป `/cart`,
+  `cart-added-notice` ไม่มีปุ่มปิด/ไม่หายเอง (หายเมื่อเปลี่ยนหน้า) — dropdown ตะกร้าที่เปิดเอง 5 วินาที (qa O-4) เสนอ owner ว่าแก้ได้ owner ไม่ขอเปลี่ยน จึงคงไว้
+- release v0.5.0: owner สั่งให้ session หลัก merge + tag ("merge + tag และ release ให้หน่อย") — CI ของ push ไป `main` (`a80b4cf6`, run 46607677751) เขียวครบ 15 job (check ของ PR #693 16 ตัวรวม `release-source-check`)
+- server ทดสอบของ owner อัปเกรดเป็น 2.23.1 ตาม runbook แล้ว (ก่อน release — session หลักทำตามที่ owner อนุมัติ "ตามที่คุณเสนอได้เลย"; ไม่มี evidence ใน repo)
+
