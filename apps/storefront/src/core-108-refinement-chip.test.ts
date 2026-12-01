@@ -13,7 +13,8 @@ const THAI = /[฀-๿]/
 
 const optionRefinement = (value: string) => ({
   attribute: "option_values",
-  type: "disjunctive" as const,
+  // refinementList ของ option ตั้ง operator "and" (conjunctive) → InstantSearch ให้ type "facet"
+  type: "facet" as const,
   value,
   label: value,
 })

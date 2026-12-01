@@ -42,7 +42,7 @@ $ pnpm --filter storefront test:e2e:unit → 326 passed
 $ pnpm lint && pnpm typecheck → ผ่าน (0 errors)
 
 ## e2e (prod build ในเครื่อง, chromium)
-$ npx playwright test e2e/core-108-pagination-chip.spec.ts --repeat-each=5 --retries=0 → 15 passed
+$ npx playwright test e2e/core-108-pagination-chip.spec.ts --repeat-each=5 --retries=0 → 15 passed (รอบแรก ก่อนแก้ตาม review #724)
 $ npx playwright test <spec ที่อ้างหน้า/testid ที่แก้> --project=chromium
   ✓   2 [chromium] › e2e/core-108-pagination-chip.spec.ts:45:5 › AC-239: deep link Default option:Default option value → chip ข้อความไทย ไม่มี Default option และกดลบได้ (624ms)
   ✓   5 [chromium] › e2e/core-108-pagination-chip.spec.ts:78:5 › AC-240: /store ctrl/cmd-click ลิงก์หน้า 2 → เปิดหน้าใหม่ที่หน้า 2 และหน้าเดิมยังอยู่หน้า 1 (508ms)
@@ -74,3 +74,12 @@ $ npx playwright test <spec ที่อ้างหน้า/testid ที่�
   ✓  29 [chromium] › e2e/sfui-9e-font.spec.ts:89:5 › AC-21: หน้าบัตรกำนัล (ยังไม่มีรายการ) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม (474ms)
   ✓  19 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:194:7 › แบ่งหน้า (กฎ 66) › /account/orders: orders-pagination เป็น pagination ของ shadcn, กดหน้า 2 → ?page=2 (44.4s)
   29 passed (1.2m)
+
+## แก้ตาม review #724 (blocker 1)
+AC-239 e2e: รอ search แรก (waitForResponse) แล้วกด chip ครั้งเดียว (ไม่มี loop กดซ้ำ) → chip หาย, URL ไม่มี option_values,
+รอเกิน writeDelay 400ms (1 วินาที) แล้ว chip ยังไม่กลับมาและ URL ยังไม่มี option_values
+$ npx playwright test e2e/core-108-pagination-chip.spec.ts --project=chromium --retries=0 --repeat-each=10 → 30 passed (27.5s)
+$ npx playwright test e2e/core-108-pagination-chip.spec.ts --project=chromium --retries=0 --repeat-each=20 -g "AC-239" → 20 passed (24.8s)
+probe ชั่วคราว (ไม่ commit): กด chip ทันทีหลังเห็น โดยไม่รอ search แรก --repeat-each=30 --workers=6 → 30 passed;
+search แรกหน่วง 2.5 วินาทีแล้วกด chip ระหว่างค้าง (รอ 4 วินาทีหลังกด) --repeat-each=5 → 5 passed
+$ npx vitest run src/core-108-refinement-chip.test.ts → 3 passed (fixture type "facet" ตาม operator "and")

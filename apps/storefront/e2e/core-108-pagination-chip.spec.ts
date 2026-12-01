@@ -58,7 +58,10 @@ test("AC-239: deep link Default option:Default option value → chip ข้อ�
     const query = new URLSearchParams({
       "product[refinementList][option_values][0]": DEFAULT_FACET,
     })
+    // สัญญาณแน่นอน: search แรก (ผ่าน route mock) ตอบกลับแล้ว ก่อนดู/กด chip
+    const firstSearch = page.waitForResponse((r) => r.url().includes("/store/search") && r.ok())
     await page.goto(`/${CC}/store?${query.toString()}`)
+    await firstSearch
     await expect(chip).toHaveCount(1)
     await expect(chip).toHaveText(DEFAULT_OPTION_CHIP_LABEL)
     await expect(chip).toHaveText(THAI)
@@ -66,12 +69,14 @@ test("AC-239: deep link Default option:Default option value → chip ข้อ�
     await evidence("01-default-option-chip")
   })
 
-  await step("กด chip → chip หาย", async () => {
-    // chip อาจ render ก่อน hydrate เสร็จ (คลิกแรกไม่มี handler) → กดซ้ำจนหาย
-    await expect(async () => {
-      if (await chip.count()) await chip.click({ timeout: 2_000 })
-      await expect(chip).toHaveCount(0, { timeout: 2_000 })
-    }).toPass({ timeout: 15_000 })
+  await step("กด chip ครั้งเดียว → chip หาย, URL ไม่มี option_values และไม่กลับมาหลัง URL อัปเดต", async () => {
+    await chip.click()
+    await expect(chip).toHaveCount(0)
+    // routing ของ InstantSearch เขียน URL หลัง writeDelay (400ms)
+    await expect(page).not.toHaveURL(/option_values/)
+    await page.waitForTimeout(1_000)
+    await expect(chip).toHaveCount(0)
+    expect(page.url()).not.toMatch(/option_values/)
   })
 })
 
