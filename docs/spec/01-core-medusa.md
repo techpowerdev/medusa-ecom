@@ -3646,7 +3646,7 @@ none (storefront เท่านั้น)
 - AC-244 (CORE-112, กฎข้อ 173) unit Vitest render ขั้น payment ของจริง (`RadioGroup` ของ shadcn จริง — ไม่ mock; mock `initiatePaymentSession` เป็น promise ที่ควบคุมได้, fake timers):
   ระหว่าง `renewSession` รอผล → radio ทุกตัว `disabled`/`data-disabled` (**ล้มบน develop**); ผล ok + cart ยังไม่ refresh → ยัง disabled; rerender ด้วย session ใหม่ → ใช้ได้; ครบ 10 วินาทีไม่มา → ใช้ได้;
   เลือก manual หลังเลิกรอ แล้ว rerender ด้วย cart ที่มี session บัตรใหม่ → `aria-checked` อยู่ที่ manual (builder แนบผลบน develop ใน PR); e2e `core-19f*`, `pay-14-stale-session`, unit Vitest `src/pay-16-*.test.ts`, `core-89-payment-summary-mobile`, `sfui-3d-payment` ผ่าน
-- AC-245 (CORE-113, กฎข้อ 174) unit Vitest render `CartButton` (mock `headers` มี host, cookie cart, `retrieveCart`): เรียก `retrieveCart` ด้วย `{ fresh: true }` (**ล้มบน develop**); `retrieveCart` คืน `null` (401/อ่านไม่ได้) → `CartDropdown` ได้ `cart` = `undefined`;
+- ☑ AC-245 (CORE-113, กฎข้อ 174) unit Vitest render `CartButton` (mock `headers` มี host, cookie cart, `retrieveCart`): เรียก `retrieveCart` ด้วย `{ fresh: true }` (**ล้มบน develop**); `retrieveCart` คืน `null` (401/อ่านไม่ได้) → `CartDropdown` ได้ `cart` = `undefined`;
   e2e `core-97-nav-cart`, `core-72-cart-count-no-flash`, `core-91-cart-dropdown-known`, `core-77-cart-label-error`, `core-19a-nav-cart-search` ผ่าน (ฉากจริง "token เดิมถูกปฏิเสธหลัง restart backend" ทำซ้ำใน e2e ไม่ได้ — ใช้ unit + qa ด้วยมือบน prod build: เปลี่ยน JWT secret ของ backend แล้ว restart)
 
 ### Non-functional (รอบ 56)
@@ -3665,7 +3665,7 @@ TDD: ทุกข้อที่เขียน "ล้มบน develop" เข
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
 | CORE-112 | (กลุ่ม 1 ข้อ 5) radio ขั้น payment disabled ระหว่าง renew/รอ refresh + ไม่เด้งกลับ (กฎข้อ 173) | `modules/checkout/components/payment/index.tsx`, unit ใหม่ | ~20 LOC + ~150 test | AC-244 | PR เอกสารรอบ 56 | ✓ | `payment/index.tsx` (PAY-29 ไม่แตะ — ถ้า `usePlaceOrder` เปลี่ยน signature ตัวหลัง sync) |
-| CORE-113 | (กลุ่ม 1 ข้อ 6) nav หน้า dynamic อ่าน cart สด (กฎข้อ 174) | `modules/layout/components/cart-button/index.tsx`, unit | ~3 LOC + ~60 test | AC-245 | PR เอกสารรอบ 56 | ✓ (qa ด้วยมือ restart backend) | — |
+| CORE-113 | ☑ — (กลุ่ม 1 ข้อ 6) nav หน้า dynamic อ่าน cart สด (กฎข้อ 174) | `modules/layout/components/cart-button/index.tsx`, unit | ~3 LOC + ~60 test | AC-245 | PR เอกสารรอบ 56 | ✓ (qa ด้วยมือ restart backend) | — |
 | CORE-105 | (ข้อ 7, 16) แถวสินค้า: ชื่อยาวใน preview ไม่ดันราคา + Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166) | `modules/cart/components/item/index.tsx`, unit + e2e ใหม่ | ~10 LOC + ~180 test | AC-235, AC-236 | PR เอกสารรอบ 56 | ✓ | — |
 | CORE-106 | (ข้อ 15) "ค่าจัดส่ง: คำนวณในขั้นถัดไป" ก่อนเลือกวิธีจัดส่ง (กฎข้อ 167) | `modules/common/components/cart-totals/index.tsx`, `modules/cart/templates/summary.tsx`, `modules/checkout/templates/checkout-summary/index.tsx`, unit (`src/sfui-24a-cart-totals.test.ts` เพิ่มเคส) + e2e ใหม่ | ~25 LOC + ~150 test | AC-237 | PR เอกสารรอบ 56 | ✓ | — |
 | CORE-107 | (ข้อ 8) อีเมลยาวไม่ล้น/ไม่ตัดกลางโดเมน (กฎข้อ 168) | `modules/order/components/{shipping-details,order-details}/index.tsx`, `modules/checkout/components/addresses/index.tsx`, component อีเมลใหม่ใน `modules/common/components/`, e2e ใหม่ | ~45 LOC + ~150 test | AC-238 | PR เอกสารรอบ 56 | ✓ | — |
