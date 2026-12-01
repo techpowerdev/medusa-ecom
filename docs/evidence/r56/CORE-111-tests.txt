@@ -89,3 +89,11 @@ exit 0 (0 errors; warning 2 ตัวใน product-actions/index.tsx เป็�
   ✓  63 [chromium] › e2e/sfui-9b-font.spec.ts:95:5 › AC-21: PDP ของสินค้า flash — banner 14px/24px/600, ราคา flash 24px/36px/600, นับถอยหลังและจำนวนคงเหลือ 12px/20px/400 
   ✓  64 [chromium] › e2e/sfui-9b-font.spec.ts:130:7 › viewport 390×844 › AC-21: แถบปุ่มมือถือ (mobile-actions) 16px/24px/400 
   64 passed (3.2m)
+
+== หลัง merge origin/develop c6fd510f: Vitest ทั้งชุด + lint/typecheck ==
+ Test Files  172 passed (172)
+      Tests  2447 passed (2447)
+lint + typecheck: exit 0
+
+== e2e หลัง merge develop (chromium, prod build): core-104, core-24-pdp-quantity, sfui-16-select ==
+  13 passed (1.3m)
