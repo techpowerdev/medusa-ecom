@@ -1,0 +1,93 @@
+# CORE-102 — JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม notice (spec 01 กฎข้อ 164, AC-207)
+base: origin/develop 2c8521b1 · เครื่อง builder (macOS) · prod build: backend NODE_ENV=production medusa build/start :9664, storefront next build/start :8664
+DB medusa_core102 (container medusa-ecom-postgres-1), Redis db 12
+skill building-storefronts/storefront-best-practices เรียกไม่ได้ใน session นี้ → ตรวจ API จาก source: next 16.3.8
+(incremental-cache generateCacheKey รวม headers; web/adapter.js ตัด FLIGHT_HEADERS ออกจาก request ของ middleware;
+router-reducer/fetch-server-response.js: response ที่ไม่ใช่ RSC → doMpaNavigation), @medusajs/js-sdk 2.23.1 FetchError.status
+
+## Red (ก่อนแก้ — พฤติกรรมของ develop 2c8521b1 + เฉพาะค่าคงที่ใน login-notice.ts, prod build)
+e2e/core-102-stale-jwt-401.spec.ts — 3 failed:
+- AC-207 (ก) /th/account: หน้า login ขึ้นแต่ไม่มี `login-session-expired-notice` (element not found) — cookie ไม่ถูกล้าง
+- AC-207 (ข) PDP กดเพิ่มลงตะกร้า: URL ค้าง `/th/products/t-shirt?v_id=…` (ไม่ไปหน้า login — server action throw `Unauthorized`)
+- AC-207 (ค) no-JS: ค้างที่ `/th/cart/add` (400) ไม่ไปหน้า login
+unit src/core-102-session-expired.test.ts: Failed to resolve import "./app/api/session-expired/route"
+
+## ทางที่ลองแล้วไม่ใช้ (e2e/debug บน prod build)
+- layout redirect() → route handler ที่ตอบ 303 (ทุก request): เปิดจาก nav-account-link (client navigation) ได้ URL ถูกแต่หน้าว่าง
+- layout redirect() → /<cc>/account?notice=… แล้ว middleware ล้าง JWT: client router ดึง RSC ซ้ำ ~675 ครั้งใน 4 วินาที (redirect กลับ layout เดิม)
+- middleware ตรวจทุก navigation ของ /account: Next ตัด header next-router-prefetch ออก → prefetch ของลิงก์บัญชีบน PDP ล้าง cookie เงียบๆ
+  แล้วเพิ่มลงตะกร้าไปหน้า login โดยไม่มี notice (AC-207 ข ล้ม) + ยิง backend ทุก prefetch
+- layout redirect() → path เสมือน /<cc>/session-expired ที่ middleware 307: ไม่วนแต่หน้าว่างแบบข้อแรก
+→ ใช้: route handler ตอบ request rsc:1 ด้วย 200 text/plain (router ทำ document navigation) แล้ว document request ค่อยยืนยัน/ล้าง/303
+
+## Green — unit (Vitest)
+ ✓ src/cart-add-route.test.ts > POST /[countryCode]/cart/add เมื่อเพิ่มสินค้าไม่สำเร็จ (qa D-1) > variant ไม่มีอยู่ (400) → 400 ข้อความไทย ไม่ส่งข้อความดิบของ backend
+ ✓ src/cart-add-route.test.ts > POST /[countryCode]/cart/add เมื่อเพิ่มสินค้าไม่สำเร็จ (qa D-1) > error อื่น → 400 ข้อความไทย ไม่ส่งข้อความดิบของ backend
+ ✓ src/cart-add-route.test.ts > POST /[countryCode]/cart/add เมื่อเพิ่มสำเร็จ (AF-3b) > ส่ง metadata ของ cart จากผลการเพิ่มสินค้าให้ sync cookie aff
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > ข้อความเป็นไทย ไม่ซ้ำกับข้อความ fallback เดิม
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > withSessionExpiredNotice ต่อ notice ท้าย path ทั้งแบบมี/ไม่มี query
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > sessionExpiredRoutePath ส่งรหัสประเทศเป็น query
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > isSessionExpiredError: 401 ของ SDK และ medusaFetch เท่านั้น
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > notice session_expired อยู่ใน allow-list แต่ไม่ทำให้ login ไปหน้า orders (เฉพาะ payment_received)
+ ✓ src/core-102-session-expired.test.ts > addToCart (PDP — server action) > สร้าง cart ได้ 401 → ล้าง JWT + revalidate customers แล้ว redirect หน้า login พร้อม variant และ notice
+ ✓ src/core-102-session-expired.test.ts > addToCart (PDP — server action) > เพิ่ม line ได้ 401 (cart เดิมจาก cache) → ทางเดียวกัน
+ ✓ src/core-102-session-expired.test.ts > addToCart (PDP — server action) > error อื่น (500) → ไม่ล้าง JWT ไม่ redirect (คงพฤติกรรมเดิม)
+ ✓ src/core-102-session-expired.test.ts > POST /[countryCode]/cart/add (no-JS) > 401 → ล้าง JWT แล้ว 303 ไปหน้า login พร้อม variant และ notice
+ ✓ src/core-102-session-expired.test.ts > retrieveAccountCustomer (gate ของ /account) > อ่านสด (no-store) — 401 → redirect route ล้าง session
+ ✓ src/core-102-session-expired.test.ts > retrieveAccountCustomer (gate ของ /account) > สำเร็จ → customer; error อื่น → null (แสดงหน้า login ตามเดิม); ไม่มี JWT → null ไม่ยิง backend
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > request ของ client router (rsc: 1) → 200 ไม่ใช่ RSC (ให้ router ทำ document navigation) ไม่ยิง backend ไม่ล้าง
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > backend ยืนยัน 401 → ล้าง JWT + revalidate customers แล้ว 303 ไป /th/account?notice=session_expired
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > token ยังใช้ได้ (ลิงก์ที่ถูกส่งมาเอง) หรือ 5xx → ไม่ล้าง ไม่มี notice; ไม่มี JWT → ไม่ยิง backend
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > รหัสประเทศผิดรูป → path ไม่มีประเทศ (ให้ middleware เลือก — ไม่ redirect ออกนอกร้าน)
+ ✓ src/core-102-session-expired.test.ts > LoginTemplate > notice=session_expired → แสดง SESSION_EXPIRED_NOTICE และฟอร์ม login ไม่ส่ง notice ต่อ (ไม่ไปหน้า orders)
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+ทั้งชุด storefront: npx vitest run → Test Files 155 passed (155), Tests 2281 passed (2281)
+Playwright project unit (กฎ evidence/hygiene รวม evidence-budget): 295 passed
+
+## Green — e2e (prod build, chromium)
+e2e/core-102-stale-jwt-401.spec.ts --repeat-each=3 → 12 passed (4 test × 3: account เปิดตรง, account จาก nav-account-link, PDP JS, PDP no-JS)
+
+## Regression บน build สุดท้าย — spec ที่อ้างหน้า account/login/auth/เพิ่มลงตะกร้า (path เต็ม, workers=2): 89 test ใน 33 ไฟล์ → 86 passed, 3 failed
+e2e/{core-14g-action-stale-jwt, core-4e-checkout-polish, core-4f-auth-errors, core-4g-checkout-polish, core-4h-auth-reason, core-4j-checkout-discount-address,
+  core-73-register-existing-email, core-14-buy-login, thai-ui-account, core-95-payment-received-notice, core-30-login-return, core-79-login-link-mobile,
+  core-22-account-fixes, core-23-profile-order, core-23b-account-progress, core-23c-account-forms, core-102-stale-jwt-401, core-14b-add-variant,
+  core-14c-login-foreign-cart, core-14d-cart-after-login, core-14f-pending-card, core-24-pdp-quantity, core-25-pdp-option-reset, core-26-cart-dropdown-total,
+  core-27-add-to-cart-guard, core-29-restore-cart, core-19a-nav-cart-search, core-store, thai-ui-pages, thai-ui-cart-order, sfui-21e-action-errors,
+  core-68-orders-pagination, core-20-return-request}.spec.ts
+- ล้ม 3 (สภาพแวดล้อมในเครื่อง ไม่เกี่ยวกับ PR): core-19a AC-63 (search drawer), thai-ui-pages AC-48 store + /search — backend log
+  'Search index "product" has no active version yet. It has to be migrated and seeded first.' (/th/store ไม่มี products-list) — ให้ CI ตัดสิน
+- core-29-restore-cart.spec.ts AC-122 ขั้น "cookie cart D ตอน login": ล้มก่อนปรับ (Expected cart D, Received cart ของ active_cart_id) เพราะ test เดิมใช้
+  JWT ค้าง "stale-token" (backend ตอบ 401) ให้ middleware ไม่ล้าง cookie cart — CORE-102 ล้าง JWT นั้นตามกฎข้อ 164b → ปรับ precondition ตามกฎข้อ 164e
+  (ตั้ง cookie D หลังหน้า login โหลด + ตัด prefetch แบบ CORE-101) assertion เดิม → ผ่าน (--repeat-each=3: 9 passed และในชุด regression)
+affiliate portal: ไม่รัน — actor affiliate ใช้ cookie/โค้ดของตัวเอง (lib/data/affiliate-portal.ts) ไม่ใช้ไฟล์ที่ PR นี้แก้
+
+## lint / typecheck
+pnpm lint → 0 errors (warning เดิม backend 4 / storefront 27 ไม่มีจากไฟล์ของ PR นี้) · pnpm --filter backend typecheck → 0 · pnpm --filter storefront typecheck → 0
+
+## แก้ตาม review #691 (REQUEST CHANGES) — build ใหม่บน head d80bab79
+- B1: `retrieveAccountCustomer` ใช้ `ACCOUNT_CUSTOMER_FIELDS` (id,first_name,last_name,email) แทน `*orders`; route ตรวจซ้ำด้วย field ชุดเดียวกัน
+- nit 1: route ตอบ `rsc: 1` ด้วย 200 `text/html` + ทุก response `Cache-Control: no-store`, `Vary: rsc`; comment ระบุ `fetch-server-response.js`/`doMpaNavigation`
+- nit 2: route ตรวจซ้ำแล้วไม่ใช่ 401 → cookie `_medusa_session_check` (30 วินาที) → gate ไม่ redirect ซ้ำ
+- nit 3 (`cart.ts` non-401 ของ getOrSetCart ไม่ผ่าน medusaError): ไม่แก้ — open question (เหมือน develop)
+red: vitest core-102-session-expired → 6 failed (B1 fields, marker gate, text/html, no-store/vary, marker route + 1 ตามกัน) ก่อนแก้
+green: vitest core-102-session-expired + cart-add-route → 23 passed · tsc --noEmit (storefront) 0
+e2e (prod build :8664/:9664): core-102-stale-jwt-401 --repeat-each=3 → 12 passed (รวมเปิดจาก nav-account-link — document navigation ยังทำงานกับ text/html)
+regression: core-14g-action-stale-jwt, core-19a-nav-cart-search, core-50-nav-narrow, core-79-login-link-mobile, thai-ui-account, core-29-restore-cart,
+  core-95-payment-received-notice → 25 passed, 1 failed = core-50-nav-narrow.spec.ts:171 (รู้แล้วใน backlog ROADMAP: ล้มบน macOS font rendering 1.27px — CI ผ่าน)
+
+## qa #691 O1/O2 (บน b26a4783)
+red (b26a4783, prod build) e2e core-102-stale-jwt-401.spec.ts — 4 failed / 4 passed:
+- (ง) /th/cart: URL ค้าง /th/cart (ตะกร้าว่างเงียบ) · (ง) /th/checkout: status 404
+- (จ) /th/account?notice=payment_received → ได้ ?notice=session_expired (notice เดิมหาย)
+- (ฉ) หน้ากลุ่ม join → /th/account?notice=session_expired (return_to หาย)
+แก้: `redirectIfStaleSession` (lib/data/session.ts) เรียกจาก /cart (มี cookie cart แต่อ่าน cart ไม่ได้), /checkout (ไม่มี cart), slot @login (แทน redirect ใน layout —
+  layout ไม่ได้รับ searchParams) + `safeLoginQuery` allow-list เดิม (return_to ผ่าน readReturnTo, add_variant/add_quantity, notice=payment_received) กรองทั้งตอนส่งและที่ route;
+  payment_received มีอยู่แล้ว → คงตัวนั้น ไม่เติม session_expired (กฎข้อ 151c)
+green (prod build :8664/:9664):
+- e2e core-102-stale-jwt-401.spec.ts --repeat-each=2 → 16 passed (8 test รวม (ง) cart, (ง) checkout, (จ) payment_received, (ฉ) group join)
+- regression 85 passed / 22 ไฟล์: core-14g-action-stale-jwt, core-29-restore-cart, thai-ui-account, core-95-payment-received-notice, core-30-login-return,
+  group-buy-join, group-buy-not-started, group-buy-group-page, core-14-buy-login, core-14b-add-variant, core-14d-cart-after-login, core-52-checkout-guards,
+  core-41-checkout-first-step, thai-ui-cart-order, thai-ui-checkout, core-4f-auth-errors, core-4h-auth-reason, core-73-register-existing-email,
+  core-22-account-fixes, core-23-profile-order, core-68-orders-pagination, core-19a-nav-cart-search
+- pay-12-cart-error-notice + pay-18-cart-error-notice-clear → 3 passed

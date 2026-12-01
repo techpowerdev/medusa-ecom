@@ -5,7 +5,9 @@ import { useSearchParams } from "next/navigation"
 
 import {
   LOGIN_NOTICE_PARAM,
+  PAYMENT_RECEIVED,
   PAYMENT_RECEIVED_NOTICE,
+  SESSION_EXPIRED_NOTICE,
   readLoginNotice,
 } from "@lib/util/login-notice"
 
@@ -35,16 +37,24 @@ const LoginTemplate = () => {
         <p
           role="status"
           className="max-w-sm w-full mb-6 text-center text-sm leading-6 font-normal text-foreground bg-muted border border-border rounded-rounded p-4"
-          data-testid="login-payment-received-notice"
+          // CORE-102 (กฎข้อ 164c): session หมดอายุ — กล่องเดียวกัน testid/ข้อความของตัวเอง
+          data-testid={
+            notice === PAYMENT_RECEIVED
+              ? "login-payment-received-notice"
+              : "login-session-expired-notice"
+          }
         >
-          {PAYMENT_RECEIVED_NOTICE}
+          {notice === PAYMENT_RECEIVED
+            ? PAYMENT_RECEIVED_NOTICE
+            : SESSION_EXPIRED_NOTICE}
         </p>
       )}
       {currentView === "sign-in" ? (
         <Login
           setCurrentView={showView}
           defaultEmail={loginEmail}
-          notice={notice}
+          // ส่งต่อเฉพาะ payment_received (เลือกปลายทางหลัง login — กฎข้อ 151c); session_expired ไม่เปลี่ยนปลายทาง
+          notice={notice === PAYMENT_RECEIVED ? notice : null}
         />
       ) : (
         <Register setCurrentView={showView} />

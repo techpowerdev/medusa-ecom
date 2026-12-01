@@ -35,7 +35,7 @@ import {
   readPendingAddToCart,
 } from "@lib/util/pending-add-to-cart"
 import { isBuyReturnPath, readReturnTo } from "@lib/util/login-return"
-import { loginNoticeRedirect } from "@lib/util/login-notice"
+import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect } from "@lib/util/login-notice"
 import { buyFromPermalink } from "@lib/util/server-cart"
 import { restoreActiveCart } from "./active-cart"
 import { medusaFetch } from "./medusa-fetch"
@@ -111,6 +111,27 @@ export const retrieveCustomer =
       .then(({ customer }) => customer)
       .catch(() => null)
   }
+
+/**
+ * CORE-102 (spec 01 กฎข้อ 164b): gate ของ layout `/account` — อ่านสด (`no-store`) เพราะ `retrieveCustomer` ใช้ `force-cache` ต่อ token
+ * (key ของ fetch cache รวม header authorization) จึงแสดง customer เดิมแม้ token ใช้ไม่ได้แล้ว; อ่านเฉพาะ `ACCOUNT_CUSTOMER_FIELDS`;
+ * error ใดๆ (รวม 401) → null = layout แสดง slot login ซึ่งเรียก `redirectIfStaleSession` พร้อม query ของหน้า (layout ไม่ได้รับ searchParams — qa #691 O2)
+ */
+export const retrieveAccountCustomer = async (): Promise<HttpTypes.StoreCustomer | null> => {
+  const headers = await getAuthHeaders()
+
+  if (!("authorization" in headers)) return null
+
+  return sdk.client
+    .fetch<{ customer: HttpTypes.StoreCustomer }>(`/store/customers/me`, {
+      method: "GET",
+      query: { fields: ACCOUNT_CUSTOMER_FIELDS },
+      headers,
+      cache: "no-store",
+    })
+    .then(({ customer }) => customer)
+    .catch(() => null)
+}
 
 // CORE-23 (spec 01 กฎข้อ 52): server action ที่ throw ข้าม boundary กลายเป็น "Minified React error #441" ใน prod
 // (ข้อความจริงถูกตัดทิ้ง) → คืนผลเป็นข้อความไทยแทนการ throw; 401/403 (token หมดอายุ/ถูกลบ) → friendlyErrorMessage ให้เข้าสู่ระบบใหม่

@@ -26,6 +26,8 @@ vi.mock("@lib/data/cookies", () => ({
 vi.mock("@lib/data/regions", () => ({ getRegion: vi.fn().mockResolvedValue({ id: "reg_1" }) }))
 vi.mock("@lib/util/server-cart", () => ({ activateCart: vi.fn() }))
 vi.mock("@lib/util/site", () => ({ getRequestOrigin: () => "http://localhost:8000" }))
+// CORE-102: 401 → expireSession (server-only) — ครอบใน core-102-session-expired.test.ts
+vi.mock("@lib/data/session", () => ({ expireSession: vi.fn() }))
 
 const post = async () => {
   const { POST } = await import("./app/[countryCode]/(main)/cart/add/route")

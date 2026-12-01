@@ -1,5 +1,6 @@
 import { retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
+import { redirectIfStaleSession } from "@lib/data/session"
 import { getCartFlashAllocations } from "@lib/data/flash-sales"
 import { findOrderIdByCart } from "@lib/data/orders"
 import { flashUnitsByLine, mayHaveFlashAllocation } from "@lib/util/flash-sale"
@@ -32,6 +33,8 @@ export default async function Checkout(props: {
   }
 
   if (!cart) {
+    // CORE-102 (spec 01 กฎข้อ 164f — qa #691 O1): JWT ใช้ไม่ได้ (401) → หน้า login พร้อม notice แทน 404
+    await redirectIfStaleSession(countryCode)
     return notFound()
   }
 
