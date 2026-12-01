@@ -3480,7 +3480,7 @@ Out of scope: portal ของ affiliate (`/<cc>/affiliate/*` — actor `affilia
 ### Business rules (CORE-103)
 165. (CORE-103) login (และสมัครที่ login ให้ — `signup` ใช้ `continueAfterAuth` เดียวกัน) สำเร็จ → กลับหน้าที่ลูกค้าอยู่ก่อนไปหน้า login:
      (a) ทุกทางที่พาไปหน้า login พก `return_to` = path + query ของหน้านั้น: ลิงก์ "บัญชี" ใน nav (`nav-account-link`) และเมนูข้าง (`account-link`) และปุ่มเข้าสู่ระบบในตะกร้า
-         (`sign-in-button`) ผ่าน `AccountLink` (`modules/common/components/account-link` — `accountHrefFor`; อยู่ใน Suspense ของ `useSearchParams`, fallback = `/account` เฉยๆ);
+         (`cart-sign-in-link` — เดิม `sign-in-button`, เปลี่ยนโดย CORE-99 #708) ผ่าน `AccountLink` (`modules/common/components/account-link` — `accountHrefFor`; อยู่ใน Suspense ของ `useSearchParams`, fallback = `/account` เฉยๆ);
          gate ของ `/account` เมื่อ token ค้าง (กฎข้อ 164b/g) — หน้าย่อยของบัญชี, `/cart`, `/checkout` ที่ไม่ได้รับ searchParams ใช้ header `x-storefront-path` ที่ middleware ใส่ให้
          (path + query ไม่รวม `_rsc`; ค่าจาก client ถูกเขียนทับในทุกสาขาที่ส่ง request ต่อ — หน้าที่มี country, path ที่มี `.`, rewrite `/` — review #692) ใน `redirectIfStaleSession` เมื่อ query ยังไม่มี `return_to`; หน้ากลุ่ม (`group-join-button`) ใช้ URL ปัจจุบัน
          (ไม่ผ่าน → path ของหน้ากลุ่มตามกฎข้อ 87); ปุ่มสั่งซื้อที่ได้ `unauthorized` และ**ยังไม่จ่าย** → `return_to=/<cc>/checkout?step=review` (แทน `/<cc>/account` เฉยๆ ของกฎข้อ 134 a2/AC-192 d);

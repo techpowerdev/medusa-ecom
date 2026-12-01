@@ -67,10 +67,10 @@ CORE-99 = spec 01 กฎข้อ 155 (AC-196 — ย้ายจากรอบ
 | CORE-110 | 01 | overview: `listOrders`/GB-8 ล้ม → ข้อความ error ไม่ใช่ "ยังไม่มีคำสั่งซื้อ"/ว่าง | เอกสาร R56 | ✓ | ☐ |
 | GB-34 | 04 | หน้ารายละเอียด draft order กลุ่ม → redirect หน้าจ่ายเงินของ order | เอกสาร R56 | ✓ | ☐ |
 | CORE-111 | 01 | จำนวนบน PDP คงค่าหลัง login แล้วกลับหน้าสินค้า | เอกสาร R56 | ✓ | ☐ |
-| CORE-99 | 01 | a11y ลิงก์/ปุ่ม: static ครอบทุกรูป, ~~"." ปุ่มสลับ~~ (→ SFUI-23), testid `cart-sign-in-link` (owner สั่ง 2026-12-02 — ย้ายจากรอบ 43) | — | ✓ | ☐ (builder กำลังทำ) |
+| CORE-99 | 01 | a11y ลิงก์/ปุ่ม: static ครอบทุกรูป, ~~"." ปุ่มสลับ~~ (→ SFUI-23), testid `cart-sign-in-link` (owner สั่ง 2026-12-02 — ย้ายจากรอบ 43) | — | ✓ | ◐ #708 |
 
 - **ลำดับ** (owner 2026-12-02 — ขนาน): กลุ่มชำระเงิน PAY-29, PAY-30, PAY-31, CORE-112, CORE-113 นำ · FS-42 → FS-43 ∥ FS-44 (build) ขนานไป (merge FS-43 ก่อน FS-44) ·
-  ที่เหลือ (CORE-105..111, GB-34) ตามมา · CORE-99 กำลังทำ
+  ที่เหลือ (CORE-105..111, GB-34) ตามมา · CORE-99 ◐ #708
 - **ไฟล์ร่วม** (ตัวที่ merge ทีหลัง sync): `lib/data/cart.ts` PAY-29 ↔ PAY-30 · `promptpay-payment/index.tsx` PAY-29 ↔ PAY-31 · `lib/data/flash-sales.ts` FS-43 ↔ FS-44 ·
   `flash-sale/index.tsx` (`CardFlashView`)/`product-preview` CORE-109 ↔ FS-43/FS-44 (CORE-109 ทำได้ทันที — FS-43/FS-44 ที่ชนไฟล์ sync ตามหลัง) ·
   `checkout/components/payment/index.tsx` CORE-112 (ถ้า PAY-29 เปลี่ยน signature `usePlaceOrder` CORE-112 sync) · static ของ CORE-99 พบจุดใน nav → CORE-99 แก้เอง (CORE-97 ☑ #703)
@@ -341,7 +341,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | รอบ 50 consistency + ที่อยู่ | 09 | 🚀 | 14 🚀 (#625…#638) | ADR-034 accepted 2026-11-28; v0.4.0 |
 | รอบ 51 ทดสอบด้วยมือก่อน v0.4.0 | 01, 03, 05, 06, 08, 09 | 🚀 | 13 🚀 + SEC-1 🚀 (#640–#660; เอกสาร #639, #644, #654, #661) | ADR-035/036/037 accepted 2026-11-29; v0.4.0; งาน CI OPS-42/43 + CORE-101 🚀 v0.4.1 (#666) |
 | รอบ 52 hotfix flash ราคาปกติส่วนเกิน | 03 | 🚀 | 12 🚀 (#668–#682) + ปิดรอบ | ADR-038 accepted; v0.4.1 (#683) |
-| รอบ 53 อัปเดต Medusa | 07 | ☑ (บางส่วน 🚀) | 2 🚀 + 2 ☑ | ADR-039 accepted; OPS-44/46 🚀 v0.4.2 (#686); OPS-45 #687, OPS-47 #688 (2.23.1) ☑ ยังไม่ release |
+| รอบ 53 อัปเดต Medusa | 07 | 🚀 | 4 🚀 | ADR-039 accepted; OPS-44/46 🚀 v0.4.2 (#686); OPS-45 #687, OPS-47 #688 (2.23.1) 🚀 v0.5.0 (#693) |
 | รอบ 43 | 01, 03, 04, 06–08 | ◐ | 5 🚀 + 8 ☐ | 4 🚀 ใน v0.3.1 (3 train #557 + OPS-39 #559); OPS-40 🚀 #562 ใน v0.4.0; 8 ตัวหลัง go-live (รวม OPS-41); 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56 |
 | รอบ 55 ก่อนเปิดร้าน | 01, 06, 07 | 🚀 | 7 🚀 (#698–#705; เอกสาร #697, #706) | SEC-2a/2b (ADR-040 accepted 2026-12-01) + 5 task จากรอบ 43; v0.5.2 (#707) |
 | รอบ 56 การ์ด flash + บั๊ก UX ลูกค้า | 01, 03, 04, 06 | ☐ | 17 ☐ | ADR-041 accepted 2026-12-02; FS-42–44 + 13 task UX + CORE-99 (ย้ายจากรอบ 43) |
