@@ -12,6 +12,7 @@ import {
   actionFailure,
   paymentSessionResult,
 } from "@lib/util/action-result"
+import { checkoutConflictCode } from "@lib/util/checkout-error"
 import { INSUFFICIENT_INVENTORY, isInsufficientInventory } from "@lib/util/insufficient-inventory"
 import { isUncodedMedusaError } from "@lib/util/medusa-api-error"
 import { PlaceOrderOutcome, placeOrderOutcome } from "@lib/util/place-order-outcome"
@@ -231,7 +232,7 @@ export async function updateLineItem({
 }: {
   lineId: string
   quantity: number
-}): Promise<ActionResult<typeof INSUFFICIENT_INVENTORY>> {
+}): Promise<ActionResult<typeof INSUFFICIENT_INVENTORY | typeof PAYMENT_ALREADY_COMPLETED>> {
   const headers = {
     ...(await getAuthHeaders()),
   }
@@ -255,7 +256,8 @@ export async function updateLineItem({
     if (isInsufficientInventory(error)) {
       return { error: INSUFFICIENT_INVENTORY }
     }
-    return actionFailure(error)
+    // PAY-30 (spec 06 กฎข้อ 32a): 409 PAYMENT_ALREADY_COMPLETED (guard PAY-28) → ข้อความของกฎข้อ 30d
+    return actionFailure(error, [PAYMENT_ALREADY_COMPLETED])
   }
 
   const cartCacheTag = await getCacheTag("carts")
@@ -269,7 +271,8 @@ export async function updateLineItem({
 
 // CORE-19d (spec 01 กฎข้อ 68): คืนผลแทนการ throw — Next ใน production ซ่อน error ที่ throw จาก server action
 // client จึงแยก 401/403 (`FetchError.status`) ไม่ได้ถ้า throw
-export type DeleteLineItemResult = ActionResult
+// PAY-30 (spec 06 กฎข้อ 32a): 409 PAYMENT_ALREADY_COMPLETED (guard PAY-28) → ข้อความของกฎข้อ 30d
+export type DeleteLineItemResult = ActionResult<typeof PAYMENT_ALREADY_COMPLETED>
 
 export async function deleteLineItem(lineId: string): Promise<DeleteLineItemResult> {
   if (!lineId) {
@@ -292,9 +295,10 @@ export async function deleteLineItem(lineId: string): Promise<DeleteLineItemResu
   }
 
   try {
-    await sdk.store.cart.deleteLineItem(cartId, lineId, {}, headers)
+    // PAY-30 (กฎข้อ 32a, ADR-028): medusaFetch แบบ DELETE ให้ code ของ 409 ที่ SDK ทิ้ง
+    await medusaFetch(`/store/carts/${cartId}/line-items/${lineId}`, undefined, headers, { method: "DELETE" })
   } catch (error) {
-    return actionFailure(error)
+    return actionFailure(error, [PAYMENT_ALREADY_COMPLETED])
   }
 
   const cartCacheTag = await getCacheTag("carts")
@@ -313,15 +317,16 @@ export async function setShippingMethod({
 }: {
   cartId: string
   shippingMethodId: string
-}): Promise<ActionResult> {
+}): Promise<ActionResult<typeof PAYMENT_ALREADY_COMPLETED>> {
   const headers = {
     ...(await getAuthHeaders()),
   }
 
   try {
-    await sdk.store.cart.addShippingMethod(cartId, { option_id: shippingMethodId }, {}, headers)
+    // PAY-30 (spec 06 กฎข้อ 32a, ADR-028): medusaFetch ให้ code ของ 409 PAYMENT_ALREADY_COMPLETED ที่ SDK ทิ้ง
+    await medusaFetch(`/store/carts/${cartId}/shipping-methods`, { option_id: shippingMethodId }, headers)
   } catch (error) {
-    return actionFailure(error)
+    return actionFailure(error, [PAYMENT_ALREADY_COMPLETED])
   }
 
   const cartCacheTag = await getCacheTag("carts")
@@ -544,6 +549,8 @@ export async function submitPromotionForm(
   }
 }
 
+const ADDRESS_SAVE_FAILED = "บันทึกที่อยู่ไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง"
+
 // TODO: Pass a POJO instead of a form entity here
 export async function setAddresses(currentState: unknown, formData: FormData) {
   if (!formData) {
@@ -581,15 +588,28 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
       return MISSING_ADDRESS_MESSAGE
     }
 
-    await updateCart({
-      email: formData.get("email"),
-      shipping_address: shippingAddress ?? billingAddress,
-      billing_address: billingAddress,
-    } as HttpTypes.StoreUpdateCart)
+    // PAY-30 (spec 06 กฎข้อ 32a, ADR-028): medusaFetch แทน updateCart (SDK) เพื่อได้ code ของ 409 PAYMENT_ALREADY_COMPLETED
+    await medusaFetch(
+      `/store/carts/${cartId}`,
+      {
+        email: formData.get("email"),
+        shipping_address: shippingAddress ?? billingAddress,
+        billing_address: billingAddress,
+      },
+      await getAuthHeaders()
+    )
   } catch (e: unknown) {
+    // PAY-30 (กฎข้อ 32a): ชำระแล้วรอ webhook → ข้อความของกฎข้อ 30d (ผ่าน actionErrorMessage) เฉพาะ code นี้
+    if (checkoutConflictCode(e) === PAYMENT_ALREADY_COMPLETED) {
+      return actionErrorMessage(PAYMENT_ALREADY_COMPLETED, ADDRESS_SAVE_FAILED)
+    }
     // CORE-4e (กฎข้อ 55): message ของ Medusa เป็นอังกฤษ — แสดงข้อความไทย
-    return friendlyErrorMessage(e, "บันทึกที่อยู่ไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง")
+    return friendlyErrorMessage(e, ADDRESS_SAVE_FAILED)
   }
+
+  // updateCart เดิม: revalidate cart + fulfillment หลังบันทึกที่อยู่
+  revalidateTag(await getCacheTag("carts"), { expire: 0 })
+  revalidateTag(await getCacheTag("fulfillment"), { expire: 0 })
 
   // EV-7d (กฎข้อ 28c): country จาก URL ผ่าน safeCountryCode; ใช้ไม่ได้ → path ภายในร้าน ให้ middleware เลือกประเทศ (กัน open redirect)
   const countryCode = safeCountryCode(formData.get("checkout_country_code"))

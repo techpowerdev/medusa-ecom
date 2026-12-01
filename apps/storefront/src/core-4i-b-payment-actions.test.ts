@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 // — 401 → "unauthorized", 409 PAYMENT_ALREADY_COMPLETED → code นั้น, non-2xx อื่น/network → "failed" (spec 06 กฎข้อ 9 d/d2)
 const fetchSdk = vi.fn()
 const complete = vi.fn()
-const addShippingMethod = vi.fn()
 const getCartId = vi.fn()
 const revalidateTag = vi.fn()
 
@@ -18,7 +17,6 @@ vi.mock("@lib/config", () => ({
     store: {
       cart: {
         complete: (...a: unknown[]) => complete(...a),
-        addShippingMethod: (...a: unknown[]) => addShippingMethod(...a),
       },
     },
   },
@@ -313,22 +311,24 @@ describe("placeOrder คืน { kind } แทนการ throw", () => {
   })
 })
 
+// PAY-30 (spec 06 กฎข้อ 32a): setShippingMethod ยิงผ่าน medusaFetch (fetch ตรง) แทน SDK — 409 PAYMENT_ALREADY_COMPLETED → code นั้น
 describe("setShippingMethod คืนผลแทนการ throw", () => {
   const choose = async () =>
     (await import("@lib/data/cart")).setShippingMethod({ cartId: "cart_1", shippingMethodId: "so_1" })
 
   it("สำเร็จ → { ok: true } และ revalidate", async () => {
-    addShippingMethod.mockResolvedValueOnce({ cart: {} })
+    respond(200, { cart: {} })
     await expect(choose()).resolves.toEqual({ ok: true })
     expect(revalidateTag).toHaveBeenCalledWith("carts-t", { expire: 0 })
   })
 
   it.each([
-    ["FetchError 401", new FetchError("Unauthorized", "Unauthorized", 401), "unauthorized"],
-    ["FetchError 500", new FetchError("x", "Internal Server Error", 500), "failed"],
-    ["network", new TypeError("fetch failed"), "failed"],
-  ])("%s → { error: %s }", async (_label, error, expected) => {
-    addShippingMethod.mockRejectedValueOnce(error)
+    ["401", () => respond(401, { type: "unauthorized", message: "Unauthorized" }), "unauthorized"],
+    ["500", () => respond(500, { type: "unknown_error" }), "failed"],
+    ["409 PAYMENT_ALREADY_COMPLETED", () => respond(409, { type: "conflict", code: "PAYMENT_ALREADY_COMPLETED" }), "PAYMENT_ALREADY_COMPLETED"],
+    ["network", () => vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed"))), "failed"],
+  ])("%s → { error: %s }", async (_label, arrange, expected) => {
+    arrange()
     await expect(choose()).resolves.toEqual({ error: expected })
   })
 })
