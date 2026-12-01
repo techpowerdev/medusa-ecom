@@ -1,11 +1,8 @@
-import crypto from "node:crypto"
-
 import type { BrowserContext, Page } from "@playwright/test"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   STOREFRONT_COUNTRY as CC,
-  type Customer,
   adminHeaders,
   createCustomer,
   publishableKey,
@@ -14,6 +11,7 @@ import {
 import { GENERIC_ERROR_MESSAGE, SIGN_IN_AGAIN_MESSAGE } from "../src/lib/util/error-message"
 import { PAYMENT_RECEIVED_NOTICE, SESSION_EXPIRED_NOTICE } from "../src/lib/util/login-notice"
 import { poolGroup } from "./support/group-buy"
+import { jwtCookie, staleSession } from "./support/session"
 
 // CORE-102: spec 01 AC-207 (กฎข้อ 164) — cookie `_medusa_jwt` ยังอยู่แต่ backend ตอบ 401 (หมดอายุ/เปลี่ยน secret/ถูกเพิกถอน)
 // จำลองด้วย token ที่ payload เหมือนของจริงแต่เซ็นด้วย secret อื่น → ทุก customer route ของ backend ตอบ 401
@@ -22,28 +20,6 @@ import { poolGroup } from "./support/group-buy"
 test.use({ evidenceTarget: { feature: "core", taskId: "CORE-102" } })
 
 const PRODUCT = "t-shirt"
-
-/** JWT ที่ payload เหมือน token จริงของลูกค้า แต่เซ็นด้วย secret สุ่ม (= secret ถูกเปลี่ยน/token ใช้ไม่ได้) */
-const forgeToken = (token: string) => {
-  const [header, payload] = token.split(".")
-  const signature = crypto
-    .createHmac("sha256", crypto.randomBytes(32).toString("hex"))
-    .update(`${header}.${payload}`)
-    .digest("base64url")
-  return `${header}.${payload}.${signature}`
-}
-
-async function staleSession(context: BrowserContext, baseURL: string, customer: Customer) {
-  const token = forgeToken(customer.token)
-  const res = await context.request.get(`${BACKEND_URL}/store/customers/me`, {
-    headers: { authorization: `Bearer ${token}`, "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? "" },
-  })
-  expect(res.status(), "backend ปฏิเสธ token ที่เซ็นด้วย secret อื่น").toBe(401)
-  await context.addCookies([{ name: "_medusa_jwt", value: token, url: baseURL }])
-}
-
-const jwtCookie = async (context: BrowserContext) =>
-  (await context.cookies()).find((c) => c.name === "_medusa_jwt")?.value
 
 /** หน้า login + notice ที่มาจากค่าคงที่ในโค้ด (ไม่ใช่ข้อความ fallback) + cookie ถูกล้าง */
 async function expectSessionExpiredLogin(page: Page) {

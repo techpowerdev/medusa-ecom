@@ -1,9 +1,8 @@
-import crypto from "node:crypto"
+import type { Page } from "@playwright/test"
 
-import type { BrowserContext, Page } from "@playwright/test"
-
-import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { expect, test } from "./support/fixtures"
 import { poolGroup } from "./support/group-buy"
+import { staleSession } from "./support/session"
 import { STOREFRONT_COUNTRY as CC, type Customer, adminHeaders, createCustomer, publishableKey } from "./support/medusa"
 
 // CORE-103: spec 01 AC-208 (กฎข้อ 165) — ทุกทางที่พาลูกค้าไปหน้า login พก `return_to` = path + query ของหน้าที่อยู่
@@ -53,21 +52,6 @@ for (const [name, from, settled] of [
     await navLoginReturns(page, customer, from, settled)
     if (name === "PDP") await evidence("01-pdp-after-login")
   })
-}
-
-/** token ที่ payload เหมือนจริงแต่เซ็นด้วย secret อื่น — backend ตอบ 401 (แบบเดียวกับ CORE-102) */
-async function staleSession(context: BrowserContext, baseURL: string, customer: Customer) {
-  const [header, payload] = customer.token.split(".")
-  const signature = crypto
-    .createHmac("sha256", crypto.randomBytes(32).toString("hex"))
-    .update(`${header}.${payload}`)
-    .digest("base64url")
-  const token = `${header}.${payload}.${signature}`
-  const res = await context.request.get(`${BACKEND_URL}/store/customers/me`, {
-    headers: { authorization: `Bearer ${token}`, "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ?? "" },
-  })
-  expect(res.status(), "backend ปฏิเสธ token ที่เซ็นด้วย secret อื่น").toBe(401)
-  await context.addCookies([{ name: "_medusa_jwt", value: token, url: baseURL }])
 }
 
 test("AC-208 (ข): หน้าบัญชีย่อย + token ค้าง (401) → login พร้อม return_to ของหน้าย่อย → กลับหน้าย่อย", async ({

@@ -1,6 +1,8 @@
 import type { Stripe } from "@stripe/stripe-js"
 import { describe, expect, it, vi } from "vitest"
 
+import { STRIPE_CARD_INVALID } from "@lib/util/stripe-error"
+
 import { PROMPTPAY_CONFIRM_FAILED, openQr } from "./open-qr"
 
 // PAY-3b2: ขั้นเปิด QR พร้อมเพย์ที่ใช้ร่วมระหว่าง checkout และหน้าชำระเงินของ order (spec 06 กฎข้อ 9c)
@@ -56,6 +58,14 @@ describe("openQr", () => {
     expect(step).toEqual({ kind: "error", message: PROMPTPAY_CONFIRM_FAILED })
     expect(PROMPTPAY_CONFIRM_FAILED).toMatch(/[฀-๿]/)
     expect(PROMPTPAY_CONFIRM_FAILED).toMatch(/พร้อมเพย์/)
+  })
+
+  // PAY-31 (กฎข้อ 33b, AC-233): validation_error ของพร้อมเพย์ไม่ใช่ข้อความ "ข้อมูลบัตรไม่ถูกต้อง"
+  it("confirm ได้ validation_error → PROMPTPAY_CONFIRM_FAILED ไม่ใช่ข้อความของบัตร", async () => {
+    const { stripe } = stripeWith({ error: { type: "validation_error" } })
+    const step = await openQr(stripe, "cs", "a@b.c", undefined)
+    expect(step).toEqual({ kind: "error", message: PROMPTPAY_CONFIRM_FAILED })
+    expect(step.kind === "error" && step.message).not.toBe(STRIPE_CARD_INVALID)
   })
 
   it("confirm แล้วไม่มีรูป QR → error ภาษาไทย", async () => {

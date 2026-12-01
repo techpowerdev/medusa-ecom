@@ -1,0 +1,37 @@
+# PAY-31 — ผล test (รันในเครื่อง 2026-12-02, Node 22.23.4, Postgres 16 docker compose DB medusa_pay31, Redis db 6)
+# backend :9330 (NODE_ENV=production medusa build + start จาก .medusa/server), storefront :8330 (next build + start), Stripe test mode + stripe listen ของตัวเอง
+
+## Red — unit (ก่อนแก้โค้ด): 4 ล้มด้วยสาเหตุที่ถูกต้อง
+  × stripe-error.test: validation_error พร้อมเพย์ ได้ STRIPE_CARD_INVALID แทน PROMPTPAY_CONFIRM_FAILED
+  × open-qr.test: confirm ได้ validation_error → ได้ข้อความบัตร
+  × pay-31-order-pay-retry.test: หลัง card_error แล้ว ready=false → ปุ่ม disabled (expected true to be false)
+  × pay-31-order-pay-retry.test: literal ข้อความพร้อมเพย์ล้มพบ 2 ไฟล์ (open-qr.ts + promptpay-payment/index.tsx)
+  Tests  4 failed | 28 passed (32)
+
+## Red — e2e บน build ที่ pay-buttons.tsx เป็นของ develop
+  ✘  1 [chromium] › e2e/pay-31-order-pay-decline.spec.ts:17:7 › หน้าชำระเงินของ order กลุ่ม — ลองใหม่หลังบัตรถูกปฏิเสธ (AC-233) › บัตร 4000…0002 → order-pay-card-error ไทย → ปุ่มกดได้ภายใน 2 วินาทีโดยไม่แตะช่องบัตร → แก้
+    Error: expect(locator).toBeEnabled() failed
+    Expected: enabled
+    Received: disabled
+  1 failed
+
+## Green — unit (vitest)
+ Test Files  5 passed (5)
+      Tests  72 passed (72)
+  ชุดเต็ม storefront: Test Files 166 passed (166), Tests 2377 passed (2377)
+
+## Green — e2e pay-31-order-pay-decline.spec.ts
+  ✓  1 [chromium] › e2e/pay-31-order-pay-decline.spec.ts:17:7 › หน้าชำระเงินของ order กลุ่ม — ลองใหม่หลังบัตรถูกปฏิเสธ (AC-233) › บัตร 4000…0002 → order-pay-card-error ไทย → ปุ่มกดได้ภายใน 2 วินาทีโดยไม่แตะช่องบัตร → แก้
+  1 passed (18.9s)
+
+## Regression — e2e ทุก spec ที่อ้าง order-pay-* / promptpay-* (15 ไฟล์)
+  1 failed
+  1 skipped
+  61 passed (6.7m)
+  ล้ม 1: payments-order-pay.spec.ts:134 'Response has been disposed' ที่ e2e/support/promptpay-race.ts:182 (route handler ของ spec อื่นค้างข้าม test เมื่อรันหลายไฟล์ใน worker เดียว — ไม่เกี่ยวกับ PAY-31)
+  skip 1: pay-19-promptpay-refunded-reload.spec.ts:118 (skip ตามเงื่อนไขใน spec)
+  รันซ้ำเดี่ยว payments-order-pay.spec.ts:
+  21 passed (4.1m)
+
+## lint / typecheck
+  pnpm lint: 0 errors (warnings เดิม) · pnpm typecheck: ผ่าน (backend + storefront)
