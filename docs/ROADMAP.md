@@ -11,8 +11,9 @@
   ก่อนหน้า v0.5.1 (#696 — CORE-104), v0.5.0 (#693 — ขั้น B รอบ 53 OPS-45, OPS-47 Medusa 2.23.1 + รอบ 54 FS-41, CORE-102, CORE-103) (ตาราง: history หัวข้อ "รอบ 52–53", "รอบ 54", "รอบ 55")
 - **ยังไม่ release (→ release ถัดไป)**: ไม่มี (develop = v0.5.2) · owner **ยังไม่ go-live**
 - **รอบปัจจุบัน**: รอบ 56 "การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า" (owner สั่ง 2026-12-02) — 17 task: FS-42–44 (spec 03, ADR-041) + บั๊ก UX 13 task
-  (PAY-29..31, CORE-105..113, GB-34) + CORE-99 (ย้ายจากรอบ 43) · รอบ 55 ปิดแล้ว (history "รอบ 55") · รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging) · (Q-R56-1..3, Q-R49-5/6 ตัดสินแล้ว 2026-12-02 — ดู "คำถามที่รอ owner")
+  (PAY-29..31, CORE-105..113, GB-34) + CORE-99 (ย้ายจากรอบ 43) · ถัดไป รอบ 57 ฟอร์ม RHF + error รายช่อง (spec 09) + affiliate `product_ids` (spec 05) — 15 task,
+  ADR-043/044 accepted 2026-12-02; เริ่มหลังรอบ 56 กลุ่มชำระเงิน (affiliate ขนานได้) · รอบ 55 ปิดแล้ว (history "รอบ 55") · รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
+- **รอ owner ตัดสิน**: เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging) · (Q-R56-1..3, Q-R57-1..5/Q-R57-A1 ตัดสินแล้ว 2026-12-02 — ดู "คำถามที่รอ owner")
 - **ขั้นต่อไป**: deploy production ของ v0.5.2 (รวม v0.5.0–v0.5.1) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
   go-live (checklist ข้อ 1–17) → **v1.0.0** · งานถัดไปเลือกจาก backlog / รอบ 43 ตามที่ owner สั่ง
 
@@ -76,6 +77,35 @@ CORE-99 = spec 01 กฎข้อ 155 (AC-196 — ย้ายจากรอบ
   `checkout/components/payment/index.tsx` CORE-112 (ถ้า PAY-29 เปลี่ยน signature `usePlaceOrder` CORE-112 sync) · static ของ CORE-99 พบจุดใน nav → CORE-99 แก้เอง (CORE-97 ☑ #703)
 - FS-43/FS-44 รัน e2e หน้าแรก/การ์ดสินค้าเดิมก่อน push (AC-223) · e2e Stripe (CI `storefront-e2e`; ในเครื่องเมื่อมี key): PAY-29, PAY-30, PAY-31 · integration หนัก: FS-42 (1 ไฟล์)
 - ปิดโดยไม่มี task: backlog รอบ 51 "JWT ใช้ไม่ได้หลัง restart" ส่วน `/account` แสดงชื่อ, `/cart` ว่าง, เพิ่มลงตะกร้าเงียบ → CORE-102 ☑ #691 (AC-207); เหลือเฉพาะ nav หน้า dynamic = CORE-113
+
+## รอบ 57 — ฟอร์ม react-hook-form + error รายช่อง, affiliate เลือกรายสินค้า (owner 2026-12-02)
+
+ที่มา: Q4 รอบ 48 + Q-R49-5/6 (spec 09 กฎ 94–107, AC-260–272 + AC-279, ADR-043) · backlog affiliate `product_ids` owner 2026-11-27 (spec 05 กฎ 53–55, AC-273–278, ADR-044) ·
+Depends "เอกสาร" = PR เอกสารรอบ 57
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| SFUI-26a | 09 | ฐาน: dependency 3 ตัว, `lib/forms`, `useActionForm`, `PasswordInput`/`RequiredMark` | เอกสาร | — | ☐ |
+| SFUI-26b | 09 | login + สมัคร (no-JS คงได้) | 26a, CORE-99 | ✓ | ☐ |
+| SFUI-26c | 09 | profile ชื่อ/เบอร์/รหัสผ่าน | 26a | ✓ | ☐ |
+| SFUI-26d | 09 | ที่อยู่ในบัญชี (เพิ่ม/แก้) + schema ที่อยู่ | 26a | ✓ | ☐ |
+| SFUI-26e | 09 | ที่อยู่ใบเสร็จในโปรไฟล์ | 26d | ✓ | ☐ |
+| SFUI-26f | 09 | checkout ที่อยู่ทั้งฟอร์ม + `same_as_billing` | 26d, PAY-29, PAY-30, CORE-106, CORE-107 | ✓ | ☐ |
+| SFUI-26g | 09 | โค้ดส่วนลด (error ใต้ช่อง) | 26a, PAY-29, PAY-30, CORE-106 | ✓ | ☐ |
+| SFUI-26h | 09 | ฟอร์มคืนสินค้า | 26a | ✓ | ☐ |
+| SFUI-26i | 09 | affiliate login/สมัคร | 26a | ✓ | ☐ |
+| SFUI-26j | 09 | spinner ของ shadcn | เอกสาร, CORE-105, CORE-106, PAY-30, CORE-112 | ✓ | ☐ |
+| SFUI-26l | 09 | ชุดช่องเข้าร่วมกลุ่ม (`group-join`) → RHF (owner Q-R57-5) | 26a (+ sync GB-34 ถ้าแตะไฟล์) | ✓ | ☐ |
+| SFUI-26k | 09 | ปิดงาน: ลบ component ร่วมเดิม + guard | 26b–26j, 26l | — | ☐ |
+| AF-29 | 05 | backend `scope.product_ids` + validation (ไม่จำกัดจำนวน — query เป็นชุด) | เอกสาร | — | ☐ |
+| AF-30 | 05 | ย้าย product picker เป็น common | เอกสาร | ✓ | ☐ |
+| AF-31 | 05 | ฟอร์มโปรแกรมเลือก/ลบสินค้า (รายการที่เลือกแบ่งหน้า) | AF-29, AF-30 | ✓ | ☐ |
+
+- ∥: 26b/26c/26d/26g/26h/26i/26j/26l หลัง 26a · 26e ∥ 26f หลัง 26d · AF-29 ∥ AF-30 ∥ ทุก SFUI-26x และรอบ 56
+- ไฟล์ร่วม (ตัวหลัง sync): `lib/data/customer.ts` 26b → 26c → 26d · `lib/data/cart.ts` 26f ↔ 26g ↔ PAY-29/PAY-30 · `e2e/sfui-26-forms.unit.spec.ts` 26a → 26j/26l ·
+  `account/components/{login,register}` 26b ↔ CORE-99 · `src/api/admin/affiliate/middlewares.ts` AF-29 (ต้องตั้ง `bodyParser.sizeLimit` — ไม่ชนรอบ 56) · CORE-108/109 ไม่ชนไฟล์กับรอบ 57 (26j sync ถ้าตัวนั้นเพิ่ม spinner)
+- 26l รัน e2e group buy เดิมทั้งชุดก่อน push (spec 09 AC-279 (3)) · AF-29 integration หนัก (สินค้า 1,100 ตัว) — จำกัดพร้อมกันตามเครื่อง
+- stack ได้ (owner Q-R57-4 — session หลักตัดสิน) · ไม่ต้องพัก release ระหว่างรอบ (DOM ช่องเท่าเดิม)
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -243,8 +273,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 - owner 2026-11-29 ไม่ทำรอบนี้: ข้อ 10 "no limit" ของ dashboard · ข้อ 13 Next prefetch 404
 
 **รอบ 48** (คัดจากตารางรอบ 48 เดิม):
-- **backlog หลัง v0.4.0** (owner ตัดสิน — ยังไม่มี task/AC): ~~การ์ด flash sale แสดงสินค้า~~ → รอบ 56 FS-42–44 · affiliate `product_ids` → รอบ 57 ·
-  error จาก server ราย field (Q4 รอบ 48 — server action คืน `fieldErrors`) → รอบ 57 (คู่กับ Q-R49-5/6 — owner 2026-12-02; spec 09/05 + ADR-043 กำลังเขียน)
+- **backlog หลัง v0.4.0** (owner ตัดสิน — ยังไม่มี task/AC): ~~การ์ด flash sale แสดงสินค้า~~ → รอบ 56 FS-42–44 · ~~affiliate `product_ids`~~ → รอบ 57 AF-29–31 (ADR-044) ·
+  ~~error จาก server ราย field (Q4 รอบ 48 — server action คืน `fieldErrors`)~~ → รอบ 57 SFUI-26a..26l (คู่กับ Q-R49-5/6 — ADR-043)
 - followup เล็กจาก review (ยังไม่มี task): `tsconfig` `downlevelIteration` → `target` ES2017 เมื่อขึ้น TS 6 · ลบ `common/icons/{eye,eye-off}.tsx` ·
   nit focus/`form.reset` ของ 11b · comment บรรทัด ~251 ของ `e2e/sfui-13-form-guard.unit.spec.ts`
 
@@ -268,6 +298,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## คำถามที่รอ owner
 
+- **รอบ 57**: ไม่มีคำถามค้าง — คำตัดสิน owner 2026-12-02: ADR-043 accepted (D1–D6 = ก; Q-R57-2 = `Controller` + `Field`; Q-R57-3 = คงกล่อง `register-email-exists` + ผูกช่อง;
+  Q-R57-4 = stack ได้; Q-R57-5 = ย้าย `group-join` ด้วย → SFUI-26l) · ADR-044 accepted (Q-R57-A1 — **ไม่จำกัดจำนวนสินค้า**)
 - **รอบ 56**: ไม่มีคำถามค้าง — คำตัดสิน owner 2026-12-02: ~~Q-R56-1~~ = ก (ADR-041 accepted — ทาง A + หน้า "ดูทั้งหมด" (i)) · ~~Q-R56-2~~ = ก (ใหม่ก่อน `created_at`) ·
   ~~Q-R56-3~~ = ก (ป้าย sold out ระดับแคมเปญ "สิทธิ์ราคาพิเศษหมดแล้ว" สี muted) — spec 03 "Open questions (รอบ 56)" · บั๊ก UX: ข้อ 12 draft order กลุ่ม → หน้าจ่ายเงิน (GB-34),
   ข้อ 15 "คำนวณในขั้นถัดไป" (CORE-106), ข้อ 16 Select จำนวน disabled ระหว่างอัปเดต (CORE-105) · CORE-109 แยกเป็น task เอง · CORE-99 สั่งทำ (ย้ายจากรอบ 43)
@@ -279,8 +311,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 44–51 (Q-R51-1..7, SFUI-24c, Q-R50-1/2, ADR-030–034 ฯลฯ): history หัวข้อ "รอบ 44–51"
 
 - **รอบ 49**: ADR-033 accepted, ~~Q-R49-1~~ = ก, ~~Q-R49-2~~ = ข, ~~Q-R49-3~~ = stack ได้, ~~Q-R49-4~~ = บังคับ (owner 2026-11-28) · ตัดสินแล้วทั้งหมด (owner 2026-12-02):
-  - ~~Q-R49-5 ย้าย component ร่วมของรอบ 48 (`Input`, `Checkbox`, spinner) ไปประกอบตามตัวอย่าง docs ของ shadcn ไหม~~ **ตัดสินแล้ว (owner 2026-12-02) = ทำคู่กับ error รายช่อง ในรอบ 57**
-  - ~~Q-R49-6 ใช้ `form` ของ shadcn (react-hook-form + zod — dependency ใหม่ 3 ตัว) ไหม~~ **ตัดสินแล้ว (owner 2026-12-02) = ทำคู่กับ error รายช่อง ในรอบ 57** (spec 09/05 + ADR-043 — planner รอบ 57)
+  - ~~Q-R49-5 ย้าย component ร่วมของรอบ 48 (`Input`, `Checkbox`, spinner) ไปประกอบตามตัวอย่าง docs ของ shadcn ไหม~~ **ตัดสินแล้ว (owner 2026-12-02) = ทำคู่กับ error รายช่อง ในรอบ 57** → SFUI-26a..26l (ADR-043 D6)
+  - ~~Q-R49-6 ใช้ `form` ของ shadcn (react-hook-form + zod — dependency ใหม่ 3 ตัว) ไหม~~ **ตัดสินแล้ว (owner 2026-12-02) = ทำคู่กับ error รายช่อง ในรอบ 57** → SFUI-26a..26l (ADR-043 D1/D2 — `Controller` + `Field`)
   - ~~ข้อเสนอจาก review: Select จำนวนในตะกร้า `disabled={updating}` ระหว่างอัปเดต~~ **owner ตัดสิน 2026-12-02 = ทำ** → CORE-105 (รอบ 56)
 
 - **รอบ 43**: ไม่มีคำถามค้าง — คำตัดสิน owner 2026-11-25:
@@ -345,6 +377,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | รอบ 43 | 01, 03, 04, 06–08 | ◐ | 5 🚀 + 8 ☐ | 4 🚀 ใน v0.3.1 (3 train #557 + OPS-39 #559); OPS-40 🚀 #562 ใน v0.4.0; 8 ตัวหลัง go-live (รวม OPS-41); 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56 |
 | รอบ 55 ก่อนเปิดร้าน | 01, 06, 07 | 🚀 | 7 🚀 (#698–#705; เอกสาร #697, #706) | SEC-2a/2b (ADR-040 accepted 2026-12-01) + 5 task จากรอบ 43; v0.5.2 (#707) |
 | รอบ 56 การ์ด flash + บั๊ก UX ลูกค้า | 01, 03, 04, 06 | ☐ | 17 ☐ | ADR-041 accepted 2026-12-02; FS-42–44 + 13 task UX + CORE-99 (ย้ายจากรอบ 43) |
+| รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | ☐ | 15 ☐ | ADR-043/044 accepted 2026-12-02 |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 
