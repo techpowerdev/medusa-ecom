@@ -92,18 +92,18 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
-ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54" และ `docs/evidence/{r51,r52,r54,core,medusa-upgrade}/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30) และรอบ 52–53 (2026-12-01) ไม่มีโค้ดใน PR ปิดรอบ
+ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54" และ `docs/evidence/{r51,r52,r54,core,medusa-upgrade}/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53 และรอบ 54 (2026-12-01) ไม่มีโค้ดใน PR ปิดรอบ
 
 **ปิดรอบ 54 (review/qa #690–#694 — ยังไม่มี task, owner ตัดสิน)**:
 - login/session (CORE-102/103/104)
   - (CORE-102 nit) `lib/data/cookies.ts:25` hard-code ชื่อ cookie; marker cookie `_medusa_session_check` ไม่ตั้ง `secure`
   - (CORE-102 qa O3) `getRequestOrigin` ใช้ `X-Forwarded-Host` เมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL` (มีก่อน PR — prod บังคับตั้ง); (O4) หน้า `/<cc>/g/<token>` ใช้สถานะ login จาก cache — กด "เพิ่มที่อยู่" แล้วไม่มี `return_to` (`docs/evidence/core/CORE-102/REPORT.md`)
-  - (CORE-103 O1) `return_to` ที่เข้ารหัสซ้อน (`%252F`) → 404; (O2) query ที่มี `%2F` ไม่ถูกจำเป็น `return_to`
+  - (CORE-103 O1) `return_to` ที่เข้ารหัสซ้อน (`%252F`) → 404; (O2) `return_to` ที่ query มี `%2F` ถูกปฏิเสธทั้งค่า → ไป `/<cc>/account` แทนหน้าเดิม
   - PromptPay จ่ายแล้วแต่ session หมดอายุพอดี → ควรได้ `notice=payment_received` หลัง login
   - (CORE-104 review nit 2 / qa O-2) `URLSearchParams` เข้ารหัส query ใหม่ (`~` → `%7E`) — URL ความหมายเดิมแต่ไม่ตรงตัวระดับ byte
   - (CORE-104 review nit 3) ลิงก์ที่มี `?notice=cart_added` แสดง "เพิ่มสินค้าลงตะกร้าแล้ว" ได้ทั้งที่ไม่ได้เพิ่ม (ข้อความคงที่ ไม่สะท้อนค่า)
   - (CORE-104 review nit 5 / qa O-1) `return_to` นอก layout `(main)` (เช่น checkout ที่ใส่ URL เอง) → `notice=cart_added` ค้างใน URL
-  - (CORE-104 qa O-4) desktop: `nav-cart-dropdown` เปิดเอง 5 วินาทีหลังกลับหน้าสินค้า บัง notice/ตัวเลือกไซซ์ชั่วคราว (owner 2026-12-01 คงไว้ — เหมือนกดเพิ่มขณะ login อยู่);
+  - (CORE-104 qa O-4) desktop: `nav-cart-dropdown` เปิดเอง 5 วินาทีหลังกลับหน้าสินค้า บัง notice/ตัวเลือกไซซ์ชั่วคราว (เสนอ owner 2026-12-01 ว่าแก้ได้ — owner ไม่ขอเปลี่ยน จึงคงไว้; เหมือนกดเพิ่มขณะ login อยู่);
     (O-5) จำนวนที่เลือกบน PDP กลับเป็น 1 (จำนวนใน cart ถูก)
 - storefront/e2e
   - (FS-41) ป้าย `flash-card-sold-out` ขึ้น 2 บรรทัดบนมือถือ
@@ -318,6 +318,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | "รอบ 42 → release v0.3.1 (รอบปัจจุบัน)" (ตาราง 21 task, merge train, คำตัดสิน) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 42 — ผลจริง" |
 | "รอบ 44" … "รอบ 51" (ตาราง task, ไฟล์ร่วม, merge จริง, คำถาม/คำตัดสิน owner ที่ตอบแล้ว) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 44–51" |
 | "งาน CI ต่อจากรอบ 51", "รอบ 52 — hotfix v0.4.1 …", "รอบ 53 — อัปเดต Medusa …" (ตาราง task, release v0.4.1/v0.4.2, คำตัดสิน owner) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 52–53" |
+| "รอบ 54" (FS-41, CORE-102/103/104, คำตัดสิน owner, release v0.5.0) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 54" |
 | "Backlog follow-up" / "หัวข้อ Backlog" | [`followups-archive.md`](roadmap/followups-archive.md) |
 | "follow-up ที่รอ planner รอบถัดไป (ปิดรอบ 30/31–39)" | [`followups-archive.md`](roadmap/followups-archive.md) ชื่อหัวข้อเดิม |
 

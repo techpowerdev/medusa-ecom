@@ -1044,7 +1044,7 @@ backlog ของรอบ 52–53 ที่ยังไม่มี task อย
 - CORE-102: "เปิด task เรื่องหน้าร้านเงียบเมื่อ login"
 - CORE-103: "อยากให้ login เสร็จกลับมาหน้าเดิมก่อนหน้าได้ ยกเว้นกรณีหน้าที่เกี่ยวกับ auth เช่น login, register และอื่นๆถ้ามี"
 - CORE-104: เพิ่มลงตะกร้าหลัง login → "ให้ยึดหลักหน้าก่อนหน้า"; ยืนยัน ("ตามที่แนะนำ") 3 ข้อยกเว้น: no-JS คงไป `/cart`, `add-variant-confirm` (กฎข้อ 58a) คงไป `/cart`,
-  `cart-added-notice` ไม่มีปุ่มปิด/ไม่หายเอง (หายเมื่อเปลี่ยนหน้า) และคง dropdown ตะกร้าเปิดเองตามเดิม
-- release v0.5.0: owner สั่งให้ session หลัก merge + tag ("merge + tag และ release ให้หน่อย") — CI ของ `main` (`a80b4cf6`) เขียว 16 job
-- server ทดสอบของ owner อัปเกรดเป็น 2.23.1 ตาม runbook แล้ว (ก่อน release)
+  `cart-added-notice` ไม่มีปุ่มปิด/ไม่หายเอง (หายเมื่อเปลี่ยนหน้า) — dropdown ตะกร้าที่เปิดเอง 5 วินาที (qa O-4) เสนอ owner ว่าแก้ได้ owner ไม่ขอเปลี่ยน จึงคงไว้
+- release v0.5.0: owner สั่งให้ session หลัก merge + tag ("merge + tag และ release ให้หน่อย") — CI ของ push ไป `main` (`a80b4cf6`, run 46607677751) เขียวครบ 15 job (check ของ PR #693 16 ตัวรวม `release-source-check`)
+- server ทดสอบของ owner อัปเกรดเป็น 2.23.1 ตาม runbook แล้ว (ก่อน release — session หลักทำตามที่ owner อนุมัติ "ตามที่คุณเสนอได้เลย"; ไม่มี evidence ใน repo)
 
