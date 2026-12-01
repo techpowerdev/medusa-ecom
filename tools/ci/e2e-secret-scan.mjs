@@ -12,7 +12,7 @@ import zlib from "node:zlib"
 const MIN_LENGTH = 8
 const REPORT_PREFIX = Buffer.from('<template id="playwrightReportBase64">data:application/zip;base64,')
 const REPORT_END = Buffer.from("</template>")
-const REPORT_MARK = Buffer.from("playwrightReportBase64")
+const REPORT_MARK = Buffer.from('<template id="playwrightReportBase64"')
 const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04])
 const EMPTY_ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x05, 0x06])
 
@@ -68,9 +68,11 @@ function scanBuffer(buf, label) {
     }
   }
   if (isZip(label, buf)) scanZip(buf, label)
+  // HTML report: เฉพาะไฟล์ .html — คำ playwrightReportBase64 ใน JSON/ข้อความ/JS (เช่นชื่อ test ของ SEC-2) สแกนแบบข้อความปกติแล้วข้างบน
+  if (!/\.html?$/i.test(label)) return
   const start = buf.indexOf(REPORT_PREFIX)
-  // มีคำ playwrightReportBase64 แต่ไม่มี prefix ที่รู้จัก (รูปแบบ report เปลี่ยน) → สแกนไม่ครบ ห้ามผ่านเงียบ
-  if (start < 0 && buf.includes(REPORT_MARK)) throw new Error(`${label}: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,`)
+  // มี element template แต่ไม่มี prefix ที่รู้จัก (รูปแบบ report เปลี่ยน) → สแกนไม่ครบ ห้ามผ่านเงียบ
+  if (start < 0 && buf.includes(REPORT_MARK)) throw new Error(`${label}: พบ <template id="playwrightReportBase64" แต่ไม่ใช่รูป data:application/zip;base64,`)
   if (start >= 0) {
     const from = start + REPORT_PREFIX.length
     const end = buf.indexOf(REPORT_END, from)

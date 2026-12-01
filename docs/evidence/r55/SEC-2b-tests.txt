@@ -183,3 +183,51 @@ ok 10 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช�
 ### GREEN jest ci-workflow.unit.spec.ts
 Tests:       58 passed, 58 total
 ### pnpm lint && pnpm typecheck: exit 0
+
+## แก้ CI #705 (run 46657012041): fail-closed เฉพาะไฟล์ .html ที่มี <template id="playwrightReportBase64" แต่ไม่มี prefix zip base64
+### RED node --test (script ก่อนแก้)
+ok 1 - (1) ไฟล์ข้อความมีค่าดิบ → exit 1, ::error:: มีชื่อ env + path และไม่มีค่า
+ok 2 - (2) ค่าอยู่ใน entry deflate ของ zip (trace) → exit 1 + ชื่อ entry
+ok 3 - (3) ค่าอยู่ใน zip ซ้อนใน base64 ของ <template id="playwrightReportBase64"> → exit 1
+ok 4 - (4) รูป JSON-escape (ค่ามี " และ \\) และ encodeURIComponent → exit 1 ทั้งสองรูป
+ok 5 - (5) dir สะอาด (ไฟล์, zip, HTML report) → exit 0 พร้อมจำนวนไฟล์/entry ที่สแกน
+ok 6 - (6) env ว่าง/ไม่ตั้ง/สั้นกว่า 8 → ข้ามพร้อมชื่อ env, exit 0; dir ที่ไม่มี → บอกแล้วข้าม
+ok 7 - (7) zip เสีย (.zip ที่ไม่ใช่ zip, central directory ชี้ผิด, deflate พัง, base64 ใน HTML ไม่ใช่ zip) → exit 1 ไม่ผ่านเงียบ
+not ok 8 - (7c) คำ playwrightReportBase64 ใน JSON/ข้อความ/entry ของ zip หรือใน JS ของ HTML (ไม่มี element template) → สแกนแบบข้อความปกติ exit 0 (CI \#705)
+ok 9 - (7b) symlink (upload-artifact ตาม link แล้วอัปโหลดเนื้อหา) → exit 1 ไม่ข้ามเงียบ
+ok 10 - (9) ค่าอยู่ในชื่อไฟล์/dir บนดิสก์ หรือชื่อ entry ใน zip → exit 1 โดย output ไม่มีชื่อนั้น (แค่ชื่อ env + path ของ dir/zip ที่มี)
+ok 11 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช้ผิด) ไม่ใช่ผ่าน
+# pass 10
+# fail 1
+### GREEN node --test
+ok 1 - (1) ไฟล์ข้อความมีค่าดิบ → exit 1, ::error:: มีชื่อ env + path และไม่มีค่า
+ok 2 - (2) ค่าอยู่ใน entry deflate ของ zip (trace) → exit 1 + ชื่อ entry
+ok 3 - (3) ค่าอยู่ใน zip ซ้อนใน base64 ของ <template id="playwrightReportBase64"> → exit 1
+ok 4 - (4) รูป JSON-escape (ค่ามี " และ \\) และ encodeURIComponent → exit 1 ทั้งสองรูป
+ok 5 - (5) dir สะอาด (ไฟล์, zip, HTML report) → exit 0 พร้อมจำนวนไฟล์/entry ที่สแกน
+ok 6 - (6) env ว่าง/ไม่ตั้ง/สั้นกว่า 8 → ข้ามพร้อมชื่อ env, exit 0; dir ที่ไม่มี → บอกแล้วข้าม
+ok 7 - (7) zip เสีย (.zip ที่ไม่ใช่ zip, central directory ชี้ผิด, deflate พัง, base64 ใน HTML ไม่ใช่ zip) → exit 1 ไม่ผ่านเงียบ
+ok 8 - (7c) คำ playwrightReportBase64 ใน JSON/ข้อความ/entry ของ zip หรือใน JS ของ HTML (ไม่มี element template) → สแกนแบบข้อความปกติ exit 0 (CI \#705)
+ok 9 - (7b) symlink (upload-artifact ตาม link แล้วอัปโหลดเนื้อหา) → exit 1 ไม่ข้ามเงียบ
+ok 10 - (9) ค่าอยู่ในชื่อไฟล์/dir บนดิสก์ หรือชื่อ entry ใน zip → exit 1 โดย output ไม่มีชื่อนั้น (แค่ชื่อ env + path ของ dir/zip ที่มี)
+ok 11 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช้ผิด) ไม่ใช่ผ่าน
+# tests 11
+# pass 11
+# fail 0
+### GREEN jest ci-workflow.unit.spec.ts: Tests: 58 passed, 58 total · pnpm lint && pnpm typecheck: exit 0
+### artifact จริงในเครื่อง: CI=1 playwright test --project=chromium --project=unit --trace on sec-2-admin-auth + sec-2-admin-secret-out-of-trace.unit + admin-dialog-title
+### + spec ชั่วคราว (ไม่ commit) ที่ชื่อ/stdout มีคำ playwrightReportBase64 และ element template → 26 passed; results.json มีคำนี้ 2 ครั้ง
+### script ก่อนแก้ (สาเหตุเดียวกับ CI — พบ secret 0 จุดแต่ exit 1):
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+ข้าม E2E_PROMPTPAY_REFUND_EMAIL: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): apps/storefront/playwright-report/data/456c4b4276c5b95ba866d84fcaccd8ee8d8c6c84.zip > src/c21f7976a20aa1fe26208aebe0380f5fc4ccd499.ts: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,
+::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): apps/storefront/playwright-report/index.html > playwrightReportBase64 > 750c09a1985bccca4cbe.json: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,
+::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): apps/storefront/test-results/tmp-sec-2b-marker-ข้อความ--27da9-rightReportBase64-ใน-report-chromium/trace.zip > src/c21f7976a20aa1fe26208aebe0380f5fc4ccd499.ts: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,
+::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): apps/storefront/e2e-results/results.json: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,
+ข้าม stripe-webhooks: ไม่มี dir นี้
+สแกน 93 ไฟล์, 606 entry ใน zip ด้วย 2/4 env — พบ secret 0 จุด, สแกนไม่ครบ (ห้ามอัปโหลด artifact)
+### script หลังแก้ (playwright-report + test-results + e2e-results + stripe-webhooks) → exit 0:
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+ข้าม E2E_PROMPTPAY_REFUND_EMAIL: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+ข้าม stripe-webhooks: ไม่มี dir นี้
+สแกน 93 ไฟล์, 609 entry ใน zip ด้วย 2/4 env — ไม่พบ secret

@@ -208,6 +208,21 @@ test("(7) zip เสีย (.zip ที่ไม่ใช่ zip, central direct
   }
 })
 
+test("(7c) คำ playwrightReportBase64 ใน JSON/ข้อความ/entry ของ zip หรือใน JS ของ HTML (ไม่มี element template) → สแกนแบบข้อความปกติ exit 0 (CI #705)", () => {
+  const secret = fakeSecret()
+  const d = tmp()
+  // ชื่อ/ข้อความของ test SEC-2 ลง report.json และ results.json ได้ — รวมรูป element ทั้งก้อนในสตริง JSON
+  const text = JSON.stringify({ title: 'สแกน zip ใน <template id="playwrightReportBase64"> ของ playwrightReportBase64', prefix: "data:application/zip;charset=x;base64," })
+  put(d, "e2e-results/results.json", text)
+  put(d, "notes.txt", "playwrightReportBase64")
+  put(d, "playwright-report/data/trace.zip", zip([{ name: "report.json", data: text }]))
+  put(d, "app/index.html", '<script>document.getElementById("playwrightReportBase64")</script>')
+  put(d, "playwright-report/index.html", reportHtml(zip([{ name: "report.json", data: text }])))
+  const r = scan(["--secret-env", ENV, d], { [ENV]: secret })
+  assert.equal(r.status, 0, r.out)
+  assert.doesNotMatch(r.out, /::error::/)
+})
+
 test("(7b) symlink (upload-artifact ตาม link แล้วอัปโหลดเนื้อหา) → exit 1 ไม่ข้ามเงียบ", () => {
   const secret = fakeSecret()
   const d = tmp()
