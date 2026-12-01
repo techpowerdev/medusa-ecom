@@ -1,9 +1,10 @@
 "use client"
 
 import { GroupBuyPaymentSession } from "@lib/util/order-pay"
+import { stripeErrorMessage } from "@lib/util/stripe-error"
 import { PROMPTPAY_POLL_MS, promptPayExpiryAction, secondsLeft } from "@lib/util/payment-session"
 import ErrorMessage from "@modules/checkout/components/error-message"
-import { openQr } from "@modules/checkout/components/promptpay-payment/open-qr"
+import { PROMPTPAY_CONFIRM_FAILED, openQr } from "@modules/checkout/components/promptpay-payment/open-qr"
 import PromptPayQr from "@modules/checkout/components/promptpay-payment/qr-panel"
 import { Button } from "@/components/button"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
@@ -32,7 +33,8 @@ export const OrderCardButton = ({ ready, onPaid }: { ready: boolean; onPaid: () 
     const status = result.paymentIntent?.status ?? result.error?.payment_intent?.status
     if (status && promptPayExpiryAction(status) === "keep-polling") return onPaid()
     if (status === "requires_capture") return onPaid()
-    setError(result.error?.message ?? "ชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
+    // PAY-25 (กฎข้อ 28): ไม่แสดง `error.message` ของ Stripe ตรง
+    setError(result.error ? stripeErrorMessage(result.error) : "ชำระเงินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
     setSubmitting(false)
   }
 
@@ -86,7 +88,7 @@ export const OrderPromptPayButton = ({ session, email, renew, onPaid, poll }: Pr
     const step = await stripe
       .retrievePaymentIntent(clientSecret)
       .then((current) => openQr(stripe, clientSecret, email, current.paymentIntent))
-      .catch(() => ({ kind: "error" as const, message: "ชำระด้วยพร้อมเพย์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" }))
+      .catch(() => ({ kind: "error" as const, message: PROMPTPAY_CONFIRM_FAILED }))
       .finally(() => setSubmitting(false))
     if (step.kind === "paid") return onPaid()
     if (step.kind === "expired") return expire()

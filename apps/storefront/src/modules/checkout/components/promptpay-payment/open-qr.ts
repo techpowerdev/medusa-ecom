@@ -1,5 +1,9 @@
 import { promptPayDeadline, promptPayExpiryAction, promptPayQrImage } from "@lib/util/payment-session"
+import { stripeErrorMessage } from "@lib/util/stripe-error"
 import type { PaymentIntent, Stripe } from "@stripe/stripe-js"
+
+// PAY-25 (spec 06 กฎข้อ 28): error ของ `confirmPromptPayPayment` → ข้อความไทย ไม่แสดง `error.message` ของ Stripe ตรง
+export const PROMPTPAY_CONFIRM_FAILED = "ชำระด้วยพร้อมเพย์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
 
 export type PromptPayQrStep =
   | { kind: "paid" }
@@ -28,7 +32,7 @@ export async function openQr(
       { handleActions: false }
     )
     if (confirmed.error) {
-      return { kind: "error", message: confirmed.error.message ?? "ชำระด้วยพร้อมเพย์ไม่สำเร็จ" }
+      return { kind: "error", message: stripeErrorMessage(confirmed.error, PROMPTPAY_CONFIRM_FAILED) }
     }
     intent = confirmed.paymentIntent
   }
