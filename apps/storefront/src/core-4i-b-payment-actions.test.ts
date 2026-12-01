@@ -30,6 +30,7 @@ vi.mock("@lib/data/cookies", () => ({
   getCartId: () => getCartId(),
   removeCartId: vi.fn(),
   setCartId: vi.fn(),
+  removeAuthToken: vi.fn(),
 }))
 vi.mock("@lib/data/regions", () => ({ getRegion: vi.fn() }))
 vi.mock("@lib/data/locale-actions", () => ({ getLocale: vi.fn() }))
@@ -285,7 +286,9 @@ describe("placeOrder คืน { kind } แทนการ throw", () => {
       () => respond(409, { type: "conflict", message: "This flash sale is sold out" }),
       { kind: "failed" },
     ],
-    ["401", () => respond(401, { type: "unauthorized", message: "Unauthorized" }), { kind: "unauthorized" }],
+    // PAY-29 (spec 06 กฎข้อ 31a): 401 ล้าง JWT แล้วบอกผู้เรียกว่า expired
+    ["401", () => respond(401, { type: "unauthorized", message: "Unauthorized" }), { kind: "unauthorized", expired: true }],
+    ["403", () => respond(403, { type: "not_allowed", message: "Forbidden" }), { kind: "unauthorized" }],
     ["400 อื่น", () => respond(400, { type: "invalid_data", message: "Payment sessions are required" }), { kind: "failed" }],
     ["network", () => vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed"))), { kind: "failed" }],
   ])("%s → %o", async (_label, arrange, expected) => {

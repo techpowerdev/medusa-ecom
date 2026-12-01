@@ -33,8 +33,9 @@ import { syncCartAffiliateToken } from "./affiliate"
 import { getLocale } from "./locale-actions"
 import { createPaymentSession } from "./payment"
 import { medusaFetch } from "./medusa-fetch"
-import { redirectIfSessionExpired } from "./session"
+import { expireSession, redirectIfSessionExpired } from "./session"
 import { loginPathForAddToCart } from "@lib/util/pending-add-to-cart"
+import { isSessionExpiredError } from "@lib/util/login-notice"
 import {
   PAYMENT_ALREADY_COMPLETED,
   PAYMENT_COLLECTION_RESET,
@@ -432,6 +433,7 @@ export async function getPromptPayState(
     ...(await getAuthHeaders()),
   }
 
+  let expired = false
   const cart = await sdk.client
     .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}`, {
       method: "GET",
@@ -441,8 +443,16 @@ export async function getPromptPayState(
       cache: "no-store",
     })
     .then(({ cart }) => cart)
-    .catch(() => null)
+    .catch((error) => {
+      expired = isSessionExpiredError(error)
+      return null
+    })
 
+  // PAY-29 (กฎข้อ 31d): 401 = session หมด → ล้าง JWT (spec 01 กฎข้อ 164a) ให้ client ตัดสินจากสถานะ PI; error อื่น → pending เดิม
+  if (expired) {
+    await expireSession()
+    return "unauthorized"
+  }
   return promptPayPollState(cart)
 }
 
@@ -675,6 +685,12 @@ export async function placeOrder(
     // FS-15/FS-22 (spec 03 กฎข้อ 20c, 27) / CORE-4i-b (กฎข้อ 72) / CORE-76 (กฎข้อ 134 a2): kind ตาม allow-list — UI แสดงจาก kind
     const outcome = placeOrderOutcome(error)
     if (outcome.kind === "failed") console.error(error)
+    // PAY-29 (กฎข้อ 31a): 401 = session หมด → ล้าง JWT (spec 01 กฎข้อ 164a; 403 ไม่ล้าง — กฎข้อ 25d) ไม่ redirect ใน action:
+    // ผู้เรียกฝั่ง client ตัดสินปลายทางจาก `paid`
+    if (outcome.kind === "unauthorized" && isSessionExpiredError(error)) {
+      await expireSession()
+      return { kind: "unauthorized", expired: true }
+    }
     return outcome
   }
   revalidateTag(await getCacheTag("carts"), { expire: 0 })

@@ -7,6 +7,7 @@ import {
 } from "@lib/data/cart"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { syncAffiliateBefore } from "@lib/util/checkout-affiliate"
+import { unauthorizedLoginPath, withSessionExpiredNotice } from "@lib/util/login-notice"
 import { convertToLocale } from "@lib/util/money"
 import {
   PROMPTPAY_REFUNDED_UNKNOWN,
@@ -117,6 +118,8 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
   const renewedFrom = useRef<string | undefined>(undefined)
   const autoShown = useRef<string | null>(null)
   const mounted = useRef(true)
+  // PAY-29 (กฎข้อ 31d): poll ได้ 401 แล้ว — หยุด poll และตรวจ PI ครั้งเดียวต่อ mount
+  const sessionLost = useRef(false)
 
   const session = promptPaySession(cart.payment_collection?.payment_sessions)
   const clientSecret = session?.data?.client_secret as string | undefined
@@ -172,7 +175,8 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
       finishing.current = false
     }
     if (action.kind === "refunded") return stopRefunded(action)
-    if (action.kind === "unauthorized") return router.push(`/${countryCode}/account`)
+    // PAY-29 (กฎข้อ 31c): finish เกิดเฉพาะเมื่อจ่ายแล้ว/รอ order → login พร้อม notice=payment_received
+    if (action.kind === "unauthorized") return router.push(unauthorizedLoginPath(countryCode as string, true))
     // เช่นรอ lock ของ completeCartWorkflow ไม่ทัน (CART_COMPLETION_IN_PROGRESS) — poll รอบถัดไปจะลองใหม่ (order มีอยู่แล้ว)
     setError("ได้รับชำระเงินแล้ว ระบบกำลังสร้างคำสั่งซื้อของคุณ กรุณารอสักครู่…")
   }, [cart.id, countryCode, takeFallbackSlot, stopRefunded, router])
@@ -185,6 +189,17 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
     setAwaitingOrder(true)
     finish()
   }, [finish])
+
+  // PAY-29 (กฎข้อ 31d): session หมดระหว่าง poll (JWT ล้างแล้ว) → ตรวจ PI เดิมแบบ expire(): จ่ายแล้ว → payment_received;
+  // ไม่จ่าย/อ่านไม่ได้ → session_expired + return_to ขั้น review (QR เดิมถูกทิ้ง ขั้น review ใช้ session เดิมของ cart ต่อได้)
+  const leaveExpiredSession = useCallback(async () => {
+    if (sessionLost.current) return
+    sessionLost.current = true
+    const current = stripe && clientSecret ? await stripe.retrievePaymentIntent(clientSecret).catch(() => null) : null
+    const paid = promptPayExpiryAction(current?.paymentIntent?.status) === "keep-polling"
+    const login = unauthorizedLoginPath(countryCode as string, paid)
+    router.push(paid ? login : withSessionExpiredNotice(login))
+  }, [stripe, clientSecret, countryCode, router])
 
   const expire = useCallback(async () => {
     setQr(null)
@@ -346,12 +361,20 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
   useEffect(() => {
     if (!polling) return
     const timer = setInterval(async () => {
+      if (sessionLost.current) {
+        clearInterval(timer)
+        return
+      }
       if (!takeFallbackSlot("poll")) {
         clearInterval(timer)
         return
       }
       // อ่านสถานะล้ม (network) = ยังไม่รู้ → ถือเป็น pending แล้วรอบถัดไปลองใหม่
       const state = await getPromptPayState(cart.id).catch(() => "pending" as const)
+      if (state === "unauthorized") {
+        clearInterval(timer)
+        return leaveExpiredSession()
+      }
       // PAY-17 (กฎข้อ 19b): finish() กำลังรอ placeOrder → refunded ของ poll ไม่ตัดสิน ให้ผลของ placeOrder ตัดสิน
       const action = promptPayPollWhileFinishing(promptPayPollAction(state, completeFallback.current), finishing.current)
       if (action === "complete") {
@@ -367,7 +390,7 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
       }
     }, PROMPTPAY_POLL_MS)
     return () => clearInterval(timer)
-  }, [polling, cart.id, finish, takeFallbackSlot, stopRefunded])
+  }, [polling, cart.id, finish, takeFallbackSlot, stopRefunded, leaveExpiredSession])
 
   if (delayed) {
     return <PromptPayOrderDelayed />
