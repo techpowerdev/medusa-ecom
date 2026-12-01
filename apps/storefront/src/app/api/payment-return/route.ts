@@ -7,6 +7,7 @@ import { safeCountryCode } from "@lib/util/digital-checkout"
 import {
   LOGIN_NOTICE_PARAM,
   PAYMENT_RECEIVED,
+  unauthorizedLoginPath,
   withSessionExpiredNotice,
 } from "@lib/util/login-notice"
 import { checkoutReviewPath, loginPathForReturn } from "@lib/util/login-return"
@@ -47,7 +48,10 @@ export async function GET(req: NextRequest) {
       await expireSession()
     }
     if (redirectStatus === "succeeded") {
-      return NextResponse.redirect(`${origin}${prefix}/account?${LOGIN_NOTICE_PARAM}=${PAYMENT_RECEIVED}`)
+      const paid = countryCode
+        ? unauthorizedLoginPath(countryCode, true)
+        : `/account?${LOGIN_NOTICE_PARAM}=${PAYMENT_RECEIVED}`
+      return NextResponse.redirect(`${origin}${paid}`)
     }
     const returnTo = redirectStatus === "failed" ? `${prefix}/checkout?step=payment` : review()
     const login = countryCode ? loginPathForReturn(countryCode, returnTo) : "/account"
