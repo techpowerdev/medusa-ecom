@@ -64,3 +64,14 @@ affiliate portal: ไม่รัน — actor affiliate ใช้ cookie/โค
 
 ## lint / typecheck
 pnpm lint → 0 errors (warning เดิม backend 4 / storefront 27 ไม่มีจากไฟล์ของ PR นี้) · pnpm --filter backend typecheck → 0 · pnpm --filter storefront typecheck → 0
+
+## แก้ตาม review #691 (REQUEST CHANGES) — build ใหม่บน head d80bab79
+- B1: `retrieveAccountCustomer` ใช้ `ACCOUNT_CUSTOMER_FIELDS` (id,first_name,last_name,email) แทน `*orders`; route ตรวจซ้ำด้วย field ชุดเดียวกัน
+- nit 1: route ตอบ `rsc: 1` ด้วย 200 `text/html` + ทุก response `Cache-Control: no-store`, `Vary: rsc`; comment ระบุ `fetch-server-response.js`/`doMpaNavigation`
+- nit 2: route ตรวจซ้ำแล้วไม่ใช่ 401 → cookie `_medusa_session_check` (30 วินาที) → gate ไม่ redirect ซ้ำ
+- nit 3 (`cart.ts` non-401 ของ getOrSetCart ไม่ผ่าน medusaError): ไม่แก้ — open question (เหมือน develop)
+red: vitest core-102-session-expired → 6 failed (B1 fields, marker gate, text/html, no-store/vary, marker route + 1 ตามกัน) ก่อนแก้
+green: vitest core-102-session-expired + cart-add-route → 23 passed · tsc --noEmit (storefront) 0
+e2e (prod build :8664/:9664): core-102-stale-jwt-401 --repeat-each=3 → 12 passed (รวมเปิดจาก nav-account-link — document navigation ยังทำงานกับ text/html)
+regression: core-14g-action-stale-jwt, core-19a-nav-cart-search, core-50-nav-narrow, core-79-login-link-mobile, thai-ui-account, core-29-restore-cart,
+  core-95-payment-received-notice → 25 passed, 1 failed = core-50-nav-narrow.spec.ts:171 (รู้แล้วใน backlog ROADMAP: ล้มบน macOS font rendering 1.27px — CI ผ่าน)

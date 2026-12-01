@@ -12,6 +12,12 @@ export const SESSION_EXPIRED = "session_expired"
 export const SESSION_EXPIRED_NOTICE = "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่"
 // route handler ที่ล้าง cookie ให้ server component (ตั้ง cookie ระหว่าง render ไม่ได้) — `app/api/session-expired/route.ts`
 export const SESSION_EXPIRED_ROUTE = "/api/session-expired"
+// review #691 B1: gate ของ `/account` อ่านสดทุก request → เฉพาะ field ที่ layout ใช้ (`AccountNav` ใช้ `first_name`) ไม่ join orders
+// (หน้า overview/orders ดึง order แบบแบ่งหน้าเอง — CORE-68) — route ตรวจซ้ำด้วย field ชุดเดียวกัน
+export const ACCOUNT_CUSTOMER_FIELDS = "id,first_name,last_name,email"
+// review #691 nit 2: route ตรวจซ้ำแล้วไม่ใช่ 401 (backend ตอบไม่สม่ำเสมอ) → cookie อายุสั้นนี้บอก gate ไม่ให้ redirect ซ้ำ (กันวน)
+// ใช้ cookie แทน query เพราะ layout ไม่ได้รับ searchParams
+export const SESSION_CHECK_COOKIE = "_medusa_session_check"
 
 const COUNTRY_CODE_RE = /^[a-z]{2}$/
 

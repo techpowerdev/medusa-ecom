@@ -19,6 +19,7 @@ import {
   getCacheTag,
   getCartId,
   getPendingCustomer,
+  hasSessionCheckMarker,
   removeAuthToken,
   removeCartId,
   removePendingCustomer,
@@ -36,6 +37,7 @@ import {
 } from "@lib/util/pending-add-to-cart"
 import { isBuyReturnPath, readReturnTo } from "@lib/util/login-return"
 import {
+  ACCOUNT_CUSTOMER_FIELDS,
   isSessionExpiredError,
   loginNoticeRedirect,
   sessionExpiredRoutePath,
@@ -132,7 +134,7 @@ export const retrieveAccountCustomer = async (
   const customer = await sdk.client
     .fetch<{ customer: HttpTypes.StoreCustomer }>(`/store/customers/me`, {
       method: "GET",
-      query: { fields: "*orders" },
+      query: { fields: ACCOUNT_CUSTOMER_FIELDS },
       headers,
       cache: "no-store",
     })
@@ -142,7 +144,8 @@ export const retrieveAccountCustomer = async (
       return null
     })
 
-  if (expired) {
+  // review #691 nit 2: route ตรวจซ้ำแล้วไม่ยืนยัน 401 (marker) → ไม่ redirect ซ้ำ แสดงหน้า login ตามเดิม (ไม่วน)
+  if (expired && !(await hasSessionCheckMarker())) {
     redirect(sessionExpiredRoutePath(countryCode))
   }
   return customer

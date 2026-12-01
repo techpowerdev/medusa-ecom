@@ -15,6 +15,8 @@ import {
   isSessionExpiredError,
   loginNoticeRedirect,
   readLoginNotice,
+  ACCOUNT_CUSTOMER_FIELDS,
+  SESSION_CHECK_COOKIE,
   sessionExpiredRoutePath,
   withSessionExpiredNotice,
 } from "@lib/util/login-notice"
@@ -25,7 +27,7 @@ const search = vi.hoisted(() => ({ current: new URLSearchParams() }))
 const redirect = vi.fn((url: string) => {
   throw new Error(`REDIRECT ${url}`)
 })
-const cookieJar = vi.hoisted(() => ({ jwt: "Bearer stale" as string | null }))
+const cookieJar = vi.hoisted(() => ({ jwt: "Bearer stale" as string | null, checked: false }))
 const removeAuthToken = vi.fn(async () => {
   cookieJar.jwt = null
 })
@@ -63,6 +65,7 @@ vi.mock("@lib/config", () => ({
 }))
 vi.mock("@lib/data/cookies", () => ({
   getAuthHeaders: async () => (cookieJar.jwt ? { authorization: cookieJar.jwt } : {}),
+  hasSessionCheckMarker: async () => cookieJar.checked,
   getCacheOptions: vi.fn().mockResolvedValue({}),
   getCacheTag: vi.fn(async (tag: string) => `${tag}-cache`),
   getCartId: vi.fn(async () => (retrieveCart.cart ? retrieveCart.cart.id : undefined)),
@@ -86,6 +89,7 @@ const ADD_LOGIN_PATH = "/th/account?add_variant=variant_1&notice=session_expired
 beforeEach(() => {
   vi.clearAllMocks()
   cookieJar.jwt = "Bearer stale"
+  cookieJar.checked = false
   retrieveCart.cart = null
   search.current = new URLSearchParams()
   vi.spyOn(console, "error").mockImplementation(() => {})
@@ -184,6 +188,20 @@ describe("retrieveAccountCustomer (gate ของ /account)", () => {
     )
   })
 
+  it("review #691 B1: อ่านเฉพาะ field ที่ layout ใช้ — ไม่ join `*orders` (ทุก request ของ /account/** แบบ no-store)", async () => {
+    sdkFetch.mockResolvedValueOnce({ customer: { id: "cus_1" } })
+    await retrieve()
+    const fields = String(sdkFetch.mock.calls[0][1].query.fields)
+    expect(fields).toBe(ACCOUNT_CUSTOMER_FIELDS)
+    expect(fields).not.toContain("orders")
+  })
+
+  it("review #691 nit 2: มี marker จาก route (ตรวจซ้ำแล้วไม่ใช่ 401) แต่ยังได้ 401 → ไม่ redirect ซ้ำ (กันวน) คืน null", async () => {
+    cookieJar.checked = true
+    await expect(retrieve()).resolves.toBeNull()
+    expect(redirect).not.toHaveBeenCalled()
+  })
+
   it("สำเร็จ → customer; error อื่น → null (แสดงหน้า login ตามเดิม); ไม่มี JWT → null ไม่ยิง backend", async () => {
     sdkFetch.mockResolvedValueOnce({ customer: { id: "cus_1" } })
     await expect(retrieve()).resolves.toEqual({ id: "cus_1" })
@@ -203,12 +221,34 @@ describe("GET /api/session-expired", () => {
     return GET(new NextRequest(url, { headers }))
   }
 
-  it("request ของ client router (rsc: 1) → 200 ไม่ใช่ RSC (ให้ router ทำ document navigation) ไม่ยิง backend ไม่ล้าง", async () => {
+  const noStore = (res: Response) => {
+    expect(res.headers.get("cache-control")).toBe("no-store")
+    expect(res.headers.get("vary")).toBe("rsc")
+  }
+
+  it("request ของ client router (rsc: 1) → 200 text/html (ไม่ใช่ RSC และไม่ใช่ text/plain ที่ output export นับเป็น flight) ไม่ยิง backend ไม่ล้าง", async () => {
     const res = await get(undefined, { rsc: "1" })
     expect(res.status).toBe(200)
-    expect(res.headers.get("content-type")).toBe("text/plain")
+    expect(res.headers.get("content-type")).toBe("text/html")
+    noStore(res)
     expect(sdkFetch).not.toHaveBeenCalled()
     expect(removeAuthToken).not.toHaveBeenCalled()
+  })
+
+  it("redirect ทุกแบบ no-store + Vary: rsc (proxy/CDN ไม่เอา 200 ว่างของ rsc ไปตอบ document)", async () => {
+    noStore(await get())
+    cookieJar.jwt = null
+    noStore(await get())
+  })
+
+  it("review #691 nit 2: ตรวจซ้ำแล้วไม่ใช่ 401 → ตั้ง marker อายุสั้นให้ layout ไม่ redirect ซ้ำ; 401 → ไม่ตั้ง", async () => {
+    const marker = (res: Response) => (res.headers.get("set-cookie") ?? "").includes(`${SESSION_CHECK_COOKIE}=1`)
+    expect(marker(await get())).toBe(false)
+    cookieJar.jwt = "Bearer stale" // removeAuthToken (mock) ล้างไปแล้วในรอบ 401
+    sdkFetch.mockRejectedValueOnce(new FetchError("x", "Server Error", 500))
+    expect(marker(await get())).toBe(true)
+    sdkFetch.mockResolvedValueOnce({ customer: { id: "cus_1" } })
+    expect(marker(await get())).toBe(true)
   })
 
   it("backend ยืนยัน 401 → ล้าง JWT + revalidate customers แล้ว 303 ไป /th/account?notice=session_expired", async () => {

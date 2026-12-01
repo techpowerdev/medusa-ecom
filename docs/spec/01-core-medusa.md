@@ -3401,10 +3401,10 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
      (a) server action / route handler: ล้าง `_medusa_jwt` + revalidate tag `customers` ผ่าน `expireSession` (`lib/data/session.ts` — จุดร่วมจุดเดียว) แล้ว redirect หน้า login ของ flow นั้นพร้อม
          `notice=session_expired` — ไม่ throw ไม่เงียบ; 403 และ error อื่นคงพฤติกรรมเดิม; cookie cart ไม่ล้างเอง (middleware ล้างตาม AC-43 ใน GET ถัดไป และ CORE-29 กู้ตะกร้าหลัง login)
          — เพิ่มลงตะกร้า: `addToCart` (PDP ปุ่มหลักและ mobile ใช้ action เดียวกัน) และ no-JS `/<cc>/cart/add` (303) ใช้ `loginPathForAddToCart` เดิม → login แล้วเพิ่ม variant ที่ค้างตาม CORE-6/14b
-     (b) `/account` (layout `app/[countryCode]/(main)/account/layout.tsx`) อ่าน customer สด (`cache: "no-store"` — `retrieveAccountCustomer`) ทุก request: 401 → redirect
+     (b) `/account` (layout `app/[countryCode]/(main)/account/layout.tsx`) อ่าน customer สด (`cache: "no-store"` — `retrieveAccountCustomer`; เฉพาะ field ที่ layout ใช้ `ACCOUNT_CUSTOMER_FIELDS` = `id,first_name,last_name,email` ไม่ join orders — review #691) ทุก request: 401 → redirect
          `GET /api/session-expired?country_code=<cc>` ซึ่ง**ยืนยันกับ backend อีกครั้ง** (token ยังใช้ได้ → 303 `/<cc>/account` ไม่ล้าง — ลิงก์ที่ถูกส่งมาเองทำให้ลูกค้าหลุดไม่ได้) แล้วล้างตาม (a)
-         และ 303 ไป `/<cc>/account?notice=session_expired`; รหัสประเทศผิดรูป → `/account` (middleware เลือก); ไม่มี JWT → `/<cc>/account`; error อื่น (5xx/network) → แสดงหน้า login ตามเดิม (ไม่ redirect)
-         — request ของ client router (header `rsc: 1` — เปิด `/account` จากลิงก์) route ตอบ 200 `text/plain` (ไม่ยิง backend ไม่ล้าง) ให้ router ของ Next ทำ document navigation มาที่ route นี้ใหม่:
+         และ 303 ไป `/<cc>/account?notice=session_expired`; รหัสประเทศผิดรูป → `/account` (middleware เลือก); ไม่มี JWT → `/<cc>/account`; error อื่น (5xx/network) → แสดงหน้า login ตามเดิม (ไม่ redirect); route ตรวจซ้ำแล้ว**ไม่ใช่** 401 (backend ตอบไม่สม่ำเสมอ) → ตั้ง cookie `_medusa_session_check` อายุ 30 วินาที และ gate ที่เห็น marker นี้ไม่ redirect ซ้ำ (แสดงหน้า login ตามเดิม — กันวน; ใช้ cookie เพราะ layout ไม่ได้รับ searchParams — review #691)
+         — request ของ client router (header `rsc: 1` — เปิด `/account` จากลิงก์) route ตอบ 200 `text/html` ว่าง (ไม่ยิง backend ไม่ล้าง; ไม่ใช้ `text/plain` ซึ่ง Next นับเป็น flight เมื่อ `output: "export"`; ทุก response ของ route `Cache-Control: no-store` + `Vary: rsc`; ตรวจ `next/dist/client/components/router-reducer/fetch-server-response.js` ทุกครั้งที่ bump Next) ให้ router ของ Next ทำ document navigation มาที่ route นี้ใหม่:
          redirect ต่อเป็น HTTP จาก RSC request ที่ layout `redirect()` (303 จาก route หรือ 307 จาก middleware) ทำให้หน้าว่าง และ redirect กลับมา layout `/account` เองทำให้ router ดึงซ้ำไม่จบ (ทดลองแล้วทั้งสามแบบ);
          ไม่ตรวจใน middleware เพราะ Next ตัด header `rsc`/`next-router-prefetch` ออกจาก request ของ middleware → แยก prefetch ไม่ได้ (ยิง backend ทุก prefetch ของลิงก์บัญชีและล้าง cookie เงียบๆ โดยไม่มี notice)
      (c) หน้า login แสดง `SESSION_EXPIRED_NOTICE` = "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" ใน `login-session-expired-notice` (กล่องเดียวกับ CORE-95 `role="status"`); notice นี้**ไม่**ถูกส่งเข้า action login
@@ -3420,7 +3420,7 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
   (ข) PDP (JS) กด `add-product-button` → `…/account?add_variant=<variant>&notice=session_expired` + เงื่อนไขหน้า login/notice/cookie เดียวกับ (ก); login ใหม่ → `/<cc>/cart` มี `product-row` 1 แถว;
   (ค) ปิด JS → เหมือนส่วนแรกของ (ข) (route `/cart/add`);
   ทั้งสามข้อต้อง fail บน develop (ผล red ใน `docs/evidence/core/CORE-102-tests.txt`); unit `src/core-102-session-expired.test.ts` ครอบ: 500 ไม่ล้าง/ไม่ redirect, 401 ตอนสร้าง cart และตอนเพิ่ม line,
-  route ยืนยันกับ backend (token ยังใช้ได้/5xx ไม่ล้าง), request `rsc: 1` ได้ 200 `text/plain` โดยไม่ล้าง, ประเทศผิดรูป, gate ของ `/account` ใช้ `no-store`, notice ไม่ถูกส่งเข้า action login
+  route ยืนยันกับ backend (token ยังใช้ได้/5xx ไม่ล้าง), request `rsc: 1` ได้ 200 `text/html` โดยไม่ล้าง, `no-store` + `Vary: rsc`, gate ไม่ query `*orders`, marker กันวน (ด้านล่าง), ประเทศผิดรูป, gate ของ `/account` ใช้ `no-store`, notice ไม่ถูกส่งเข้า action login
   และ `payment_received` ยังไปหน้า orders
 
 ### Non-functional (รอบ 54)
