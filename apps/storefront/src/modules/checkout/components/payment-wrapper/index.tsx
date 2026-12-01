@@ -2,6 +2,7 @@
 
 import { loadStripe } from "@stripe/stripe-js"
 import React, { useState } from "react"
+import { PaymentChoiceContext, createPaymentChoice } from "./payment-choice"
 import StripeWrapper from "./stripe-wrapper"
 import { HttpTypes } from "@medusajs/types"
 import { isStripeLike } from "@lib/constants"
@@ -31,6 +32,8 @@ const stripePromise = stripeKey
   : null
 
 const PaymentWrapper: React.FC<PaymentWrapperProps> = ({ paymentSessions, retainOnEmpty = false, children }) => {
+  // CORE-112 (spec 01 กฎข้อ 173b): ถือวิธีที่ลูกค้าเลือกไว้เหนือ Elements (key ตาม client secret) — ดู payment-choice.ts
+  const [choice] = useState(createPaymentChoice)
   // CORE-52 (review #353): พร้อมเพย์ที่ guard/webhook authorize แล้ว (PAY-6b) ยังอยู่ใน Elements เดิม — หน้า checkout อ่าน cart
   // แบบ fresh (กฎข้อ 110a) ถ้าสลับเป็น `<div>` React จะ mount children ใหม่ state คืนเงิน/รอ order ของ promptpay-payment หาย
   const current =
@@ -52,17 +55,23 @@ const PaymentWrapper: React.FC<PaymentWrapperProps> = ({ paymentSessions, retain
     stripePromise
   ) {
     return (
-      <StripeWrapper
-        paymentSession={paymentSession}
-        stripeKey={stripeKey}
-        stripePromise={stripePromise}
-      >
-        {children}
-      </StripeWrapper>
+      <PaymentChoiceContext.Provider value={choice}>
+        <StripeWrapper
+          paymentSession={paymentSession}
+          stripeKey={stripeKey}
+          stripePromise={stripePromise}
+        >
+          {children}
+        </StripeWrapper>
+      </PaymentChoiceContext.Provider>
     )
   }
 
-  return <div>{children}</div>
+  return (
+    <PaymentChoiceContext.Provider value={choice}>
+      <div>{children}</div>
+    </PaymentChoiceContext.Provider>
+  )
 }
 
 export default PaymentWrapper
