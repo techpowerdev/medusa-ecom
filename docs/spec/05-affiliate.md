@@ -10,7 +10,7 @@
 รอบ 27 2026-11-10: AF-21 (qa AF-M-02), กฎ 45, AC-53; ปิดรอบ 27 2026-11-10: AF-21 ☑ #334, qa #334 → AF-22 (กฎ 46, AC-54);
 รอบ 28 2026-11-10: AF-22 ☑ #340; AF-M-03 → แก้กฎ 13 + AC-15 ตามพฤติกรรมจริง (owner) ไม่มี task โค้ด;
 รอบ 30 2026-11-13: nit review #347 → AF-23 (test-only, กฎ 47, AC-55); follow-up ของ admin affiliate (#360–#362) อยู่ใน ADM-24/25/26 ของ spec 08;
-ปิดรอบ 30/31 2026-11-14: AF-23 ☑ #368 (owner สั่งทำ 2026-11-13); ADM-24 ☑ #375, ADM-25 ☑ #381, ADM-26 ☑ #379 ของ spec 08)
+ปิดรอบ 30/31 2026-11-14: AF-23 ☑ #368 (owner สั่งทำ 2026-11-13); ADM-24 ☑ #375, ADM-25 ☑ #381, ADM-26 ☑ #379 ของ spec 08; รอบ 57 2026-12-02: `scope.product_ids` (owner 2026-11-27 — ครอบ variant ใหม่อัตโนมัติ) + product picker ใน admin → AF-29..31, กฎ 53–55, AC-273–278, ADR-044 (accepted 2026-12-02 — ไม่จำกัดจำนวนสินค้า))
 เป้าหมาย (เจ้าของ): โปรแกรม affiliate ที่เปิดค่าคอมมิชชันเป็น **ช่วงเวลา** (แบบแคมเปญ
 เหมือน affiliate "ปักหมุดสินค้า" ของ TikTok/Shopee) ไม่ใช่เปิดถาวร ร้านค้าเดียว ไม่ใช่ marketplace
 การตัดสินใจ: custom module `affiliate` (ADR-005, accepted 2026-10-25) การระบุที่มา (attribution) ผ่านลิงก์ติดตาม → cookie →
@@ -50,7 +50,7 @@ AffiliateProgram          // a commission window [starts_at, ends_at)
   status: "draft"|"published"|"ended",   // published = visible to affiliates; "active" / "upcoming" are derived from the window
   announce_text?: text,                       // shown on the portal before start ("coming soon")
   commission_type: "percentage" (v1; fixed types deferred), commission_value,
-  scope: { all: bool, variant_ids?: [], collection_ids?: [], category_ids?: [] },
+  scope: { all: bool, variant_ids?: [], product_ids?: [] /* รอบ 57 AF-29 — กฎ 53 */, collection_ids?: [], category_ids?: [] },
   attribution_window_days: int (default 7), cap_per_order?: bigNumber (major units),
   hold_days: int (default 14)
 
@@ -173,7 +173,7 @@ Payout
     เพราะ Postgres ถือว่า `line_item_id` NULL ไม่ซ้ำกัน) การสร้าง attribution + entries ต้องอยู่ใน workflow เดียว
     มี compensation ลบ attribution/entries ของรอบที่ล้มเหลว (เป็นข้อยกเว้นหนึ่งของกฎ 5 — ยังไม่ commit; อีกข้อคือกฎ 21)
 16. ขอบเขต (scope) = union ของ `variant_ids` ∪ `collection_ids` ∪ `category_ids`; `all = true` คลุมทุกสินค้า
-    การนับ category ลูก ดู Q2; AF-3 (คำนวณ) และ AF-7 (`/affiliate/products`) ต้องใช้กฎเดียวกัน
+    การนับ category ลูก ดู Q2; AF-3 (คำนวณ) และ AF-7 (`/affiliate/products`) ต้องใช้กฎเดียวกัน — (รอบ 57, AF-29) union เพิ่ม `product_ids` ตามกฎ 53
 17. Portal ใน storefront เรียก `/affiliate/*` จาก **server side ของ Next** (server component/route handler
     เก็บ token ใน httpOnly cookie) จึงไม่ต้องตั้ง CORS ให้ `/affiliate/*`; ถ้าภายหลังต้องเรียกจาก browser ตรง → ADR ก่อน
 18. ทุก route ใต้ `/affiliate/*` ต้องผ่าน `authenticate("affiliate", ["session","bearer"])` ยกเว้น `/affiliate/register`
@@ -271,7 +271,7 @@ Payout
     commission_value (%), attribution_window_days (ค่าเริ่มต้น 7), hold_days (14), cap_per_order (ว่างได้), announce_text, status; scope = สวิตช์ `all` **หรือ** เลือก collection/category
     หลายตัวจาก admin API ของ Medusa (`GET /admin/collections`, `GET /admin/product-categories`); `variant_ids` แก้ใน UI ไม่ได้ใน v1 (owner Q16: แก้ผ่าน API) — แสดงจำนวน และ
     ฟอร์มส่ง `scope` ทั้งก้อนโดยคง `variant_ids` เดิมเสมอ (`updateAffiliatePrograms` แทนที่ JSON `scope` ทั้งก้อน) **รวมกรณีสลับเป็น `all`** (`all: true` คลุมทุกสินค้าอยู่แล้ว
-    `variant_ids` ที่คงไว้ไม่เปลี่ยนผล และกลับมาใช้ได้เมื่อปิด `all`) — admin ล้าง `variant_ids` ได้ทาง API เท่านั้น;
+    `variant_ids` ที่คงไว้ไม่เปลี่ยนผล และกลับมาใช้ได้เมื่อปิด `all`) — admin ล้าง `variant_ids` ได้ทาง API เท่านั้น; (รอบ 57, AF-31) เลือกสินค้ารายตัว (`product_ids`) ใน UI ได้ตามกฎ 55 — `variant_ids` ยังเป็นตาม Q16;
     ตัวเลือก status แสดงเฉพาะที่กฎ 20 อนุญาตจากสถานะปัจจุบัน; ฟอร์มตรวจ `ends_at > starts_at` ก่อนส่ง; menuitem "Delete" ของ `affiliate-program-row-actions` (ยืนยันด้วย `usePrompt`) มีเฉพาะแถว `draft`
     (b) **Affiliates** (AF-12b): ปุ่มตามสถานะ — `pending` → `affiliate-approve` (status `active`); `active` → `affiliate-suspend` (ยืนยันด้วย `usePrompt`); `suspended` → `affiliate-reactivate`;
     `affiliate-payout-info-edit` เปิด drawer ฟอร์มข้อมูลรับเงิน `bank_name`, `account_name`, `account_number` (owner Q18 2026-10-27: 3 ช่องนี้เท่านั้นใน v1; เก็บเป็น `payout_info` JSON;
@@ -709,6 +709,118 @@ qa: portal ที่ 1280/390 — ลิงก์แนะนำขึ้นต�
 |----|------|------|------|----|---------|------|------|
 | AF-28 | ☑ #650 — ลิงก์ Profile แบบเดียวกับ `share_url` + fallback `http` + Dockerfile ล้มเมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL` + เอกสาร prod/go-live ข้อ 17 (กฎ 52) | `app/[countryCode]/(main)/affiliate/profile/page.tsx` (+ client component แสดงลิงก์ถ้าจำเป็น), `src/lib/util/env.ts`, `apps/storefront/Dockerfile`, `docker-compose.prod.yml`, `docs/ops/production.md`, e2e/static ใน AC-61 | ~30 LOC + ~100 LOC test + เอกสาร | AC-61 | PR เอกสารชุด B | ✓ | `production.md` (ไม่มี task อื่นในรอบ 51) |
 
+## Follow-up รอบ 57 (2026-12-02 — owner: โปรแกรมเลือกรายสินค้าได้ ด้วย `product_ids`)
+Status: accepted (owner 2026-12-02 — ADR-044 accepted: D1 = ก (2026-11-27), D2 = ก **ไม่จำกัดจำนวนสินค้า**, D3 = ก, D4 = ก) · ต่อจากกฎ 52, AC-61 (เลข AC ของรอบนี้อยู่ในช่วงกลางของโปรเจกต์ AC-273+)
+Goal (owner's words, 2026-11-27): "affiliate program เลือกเฉพาะบางสินค้าได้" — ใช้ `product_ids` (ไม่แปลงเป็น `variant_ids`) ให้ variant ใหม่ของสินค้าเข้าโปรแกรมอัตโนมัติ;
+backend คำนวณ eligible + validation; ฟอร์ม admin ใช้ product picker ของ GB (ย้ายเป็น common เมื่อมีผู้ใช้ที่ 2) แสดง/ลบสินค้าที่เลือกได้
+Out of scope: แก้ `variant_ids` ใน UI (Q16 คงเดิม) · แปลง `variant_ids` เดิม · validate `collection_ids`/`category_ids` (พฤติกรรมเดิม) · คิด entry เดิมใหม่เมื่อแก้ scope (กฎ 5) · storefront/portal UI (การ์ดใช้ API เดิม)
+
+### What Medusa already gives us (รอบ 57)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ตรวจว่าสินค้ามีอยู่ | Query (`query.graph` entity `product`, filter `id`) | ใช้ตามเดิม ใน step อ่านอย่างเดียวของ workflow โปรแกรม (กฎ 54b) |
+| `product_id` ของ line item | Order line item (`items.product_id` — `attribute-order.ts` query อยู่แล้ว) | ใช้ตามเดิม |
+| สินค้าในขอบเขตของ portal | Product filter `id` ใน `$or` ของ Query | **ขยาย** `productFiltersForScope` (กฎ 53) |
+| ดึงรายการสินค้าใน admin | `useProducts` ของ `@medusajs/dashboard/hooks` (query key ของ Medusa) | ใช้ตามเดิม (picker เดิมของ GB-6b2) |
+| ตาราง/เลือกแถว/ค้นหา/แบ่งหน้า | `DataTable` + `useDataTable` + `createDataTableColumnHelper` ของ `@medusajs/ui` | ใช้ตามเดิม |
+| รูปย่อ + ชื่อสินค้า / สถานะสินค้า | `ProductCell` (`{ product: Pick<AdminProduct, "thumbnail" \| "title"> }`) และ `ProductStatusCell` (`{ status }`) ของ `@medusajs/dashboard/components` (2.23.1 `dist/components.d.ts`) | **ใช้** — แถวที่เลือก + คอลัมน์ชื่อ/สถานะของตารางเลือก (ไม่ประกอบ `Thumbnail` + ชื่อเอง) |
+| ปุ่มลบในรายการที่เลือก | `IconButton` ของ `@medusajs/ui` + icon `XMark` ของ `@medusajs/icons` | ใช้ตามเดิม |
+| product picker สำเร็จรูป | ไม่มี — dashboard 2.23.1 ไม่ export `ProductTable`/picker (`dist/components.d.ts` — มีแค่ cell `ProductCell`/`ProductStatusCell` ข้างบน); `Combobox` multiple มี แต่ปิดอยู่แสดงแค่จำนวน (ADR-044 D3) | **ย้าย** picker ของ GB เป็น `components/common/product-picker.tsx` + โหมด multiple |
+| ข้อความ admin | i18n ของ Medusa admin (`useTranslation`, `src/admin/i18n/json/{en,th}` — ADR-031) | ใช้ตามเดิม (namespace `ecom-common`, `ecom-affiliate`) |
+| plugin จาก medusajs.com/integrations | ไม่มี affiliate ที่ตรงกับ model ของเรา (custom module เดิม — ADR เดิมของ spec 05) | — |
+
+Data model: `scope.product_ids?: string[]` ใน JSON เดิม — ไม่มี migration · Workflows: `create-affiliate-program`/`update-affiliate-program` เพิ่ม step `validate-affiliate-scope-products`
+(อ่านอย่างเดียว ไม่มี compensation) ก่อน step สร้าง/แก้ · API: `POST /admin/affiliate/programs(/:id)` รับ `scope.product_ids` (กฎ 54); response คืน `scope` ทั้งก้อนตามเดิม ·
+Storefront: none (portal ใช้ `/affiliate/products` เดิม)
+
+### Business rules (รอบ 57)
+53. (AF-29 — ADR-044 D1) `scope.product_ids`: line item อยู่ในขอบเขตเมื่อ `scope.all` **หรือ** `variant_id ∈ variant_ids` **หรือ** `product_id ∈ product_ids` **หรือ** collection/category ตรงตามเดิม (กฎ 16);
+    ใช้ฟังก์ชันเดียว `isLineItemInScope` ทั้งการคิดค่าคอม (attribution — `CommissionLineItem` เพิ่ม `product_id`) และ `/affiliate/products` (`variantsInScope` ส่ง `product.id`;
+    `productFiltersForScope` เพิ่ม `{ id: product_ids }` ใน `$or`) — variant ที่สร้างหลังบันทึกโปรแกรมอยู่ในขอบเขตทันที (ไม่ต้องแก้โปรแกรม); กฎ 29 (การ์ด/อัตรา/`rate_varies`) ใช้ตามเดิม
+    **จำนวนมาก (ไม่มีเพดาน — owner 2026-12-02)**: (a) `isLineItemInScope` ตรวจ `product_ids`/`variant_ids` ด้วย `Set` ที่สร้างครั้งเดียวต่อโปรแกรมต่อการคำนวณ (ไม่ `Array.includes` ต่อ line);
+    (b) `/affiliate/products`: `product_ids` > 1,000 → query สินค้าของ `product_ids` แยกเป็นชุดละ ≤ 1,000 id แล้ว union (dedupe ตาม product id) กับผลของ key อื่น — ไม่ใส่ id เกิน 1,000 ตัวใน filter เดียว
+54. (AF-29 — ADR-044 D2) validation ของ `scope.product_ids` ใน `POST /admin/affiliate/programs` และ `POST /admin/affiliate/programs/:id`:
+    (a) validator: array ของ string ไม่ว่าง, ไม่ซ้ำ, **ไม่จำกัดจำนวน** — ว่าง/ซ้ำ → 400 `invalid_data` (validator เป็น `.strict()` ตามเดิม);
+        body ขนาดใหญ่: สอง route นี้รับ body ที่มี 10,000 id ได้ — **ต้องตั้ง** `bodyParser: { sizeLimit }` ที่ entry `POST` ของสอง route นี้ใน `src/api/admin/affiliate/middlewares.ts` (entry เดิม — ไม่ใช่ `src/api/middlewares.ts`;
+        `MiddlewareRoute.bodyParser.sizeLimit` มีใน `@medusajs/framework@2.23.1`) เพราะค่าเริ่มต้นของ body-parser 100kb ไม่พอ (10,000 id ≈ 340 KB) — ตั้ง ≥ 1 MB และบันทึกค่าใน PR;
+    (b) step `validate-affiliate-scope-products` (อ่านอย่างเดียว ไม่มี compensation; อยู่ก่อน `create-affiliate-program`/`update-affiliate-program`): ตรวจเฉพาะ id **ที่เพิ่มใหม่**
+        (สร้าง = ทุกตัว; แก้ = ตัวที่ไม่อยู่ใน `scope.product_ids` ที่เก็บไว้) ด้วย `query.graph({ entity: "product", fields: ["id"], filters: { id: chunk } })` **ชุดละ ≤ 1,000 id** วนจนครบ
+        — id ที่ไม่พบ (รวมที่ soft-delete) → `MedusaError.INVALID_DATA` ข้อความ `Unknown product ids: <20 ตัวแรก>` (+ ` and N more` ถ้าเกิน) → 400 และ**ไม่สร้าง/ไม่แก้**โปรแกรม;
+    (c) สินค้าที่ถูกลบหลังบันทึก: id คงอยู่ใน `scope` ไม่ error (ไม่ match line item/สินค้าใด) และ update ที่ส่ง id เดิมนั้นกลับมา**ผ่าน** (ตาม (b) ตรวจเฉพาะ id ใหม่)
+55. (AF-30, AF-31 — ADR-044 D3/D4, ADR-018, ADR-031) admin:
+    (a) (AF-30) ย้าย `src/admin/components/group-buy/product-picker.tsx` → `src/admin/components/common/product-picker.tsx`: prop `mode: "single" | "multiple"`, `value: string[]`, `onChange(ids: string[])`, `error?`, `errorTestId?` (ค่าเริ่มต้น `<testid>-error`), `data-testid` (บน wrapper; ลูก `<testid>-count`);
+        คอลัมน์ชื่อของตารางเลือก = `ProductCell`, คอลัมน์สถานะ = `ProductStatusCell` ของ `@medusajs/dashboard/components` (แทน text/`productStatus.*` เดิม — testid เท่าเดิม; e2e GB ล้มเพราะสองคอลัมน์นี้ → หยุดแจ้ง planner);
+        ข้อความย้ายจาก `ecom-group-buy` (`picker.*`) ไป `ecom-common` `productPicker.*` — ค่า `en` เท่าเดิมทุกตัวอักษร, `th` เท่าเดิม; `productStatus.*` ลบเมื่อไม่มีผู้ใช้; GB ส่ง `mode="single"`, `data-testid="gb-product-picker"`, `errorTestId="gb-product-required-error"` — DOM/testid ของ GB เท่าเดิม e2e ของ GB ผ่านโดยไม่แก้;
+    (b) (AF-31) โหมด `multiple`: ติ๊กหลายแถวข้ามหน้า/การค้นหา (state = `value` ของฟอร์ม) และช่อง "เลือกทั้งหน้า" ของ `DataTable` (หน้าละ 20); **ไม่จำกัดจำนวน**;
+        `<testid>-count` แสดงจำนวนที่เลือก (`N selected`); ใต้ตารางมีรายการ "Selected products" (`<testid>-selected`) **แบ่งหน้าฝั่ง client หน้าละ 10** (ปุ่ม Prev/Next ของ `DataTable.Pagination` หรือ `@medusajs/ui`)
+        แถวละสินค้า (`<testid>-selected-row` + `data-product-id`) = `ProductCell` ของ `@medusajs/dashboard/components` (รูปย่อ + ชื่อ — ไม่ประกอบ `Thumbnail` + ชื่อเอง) + `IconButton` ลบ (`<testid>-remove`, ชื่อที่เข้าถึงได้ `Remove <title>` จาก i18n);
+        ไม่แสดงสถานะในแถวที่เลือก (ถ้าจะแสดงภายหลังใช้ `ProductStatusCell`);
+        ชื่อ/รูปดึง**เฉพาะ id ของหน้าที่แสดง** ด้วย `useProducts({ id: pageIds, fields: "id,title,thumbnail", limit: pageIds.length })` (query string ≤ 10 id เสมอ);
+        id ที่ไม่พบ (สินค้าถูกลบ — ไม่มีข้อมูลให้ `ProductCell`) = แถวเดียวกัน (`<testid>-selected-row` + `data-product-id` = id นั้น) ที่แทน `ProductCell` ด้วย `Text` ของ `@medusajs/ui` (`size="small"`, สี `text-ui-fg-subtle`)
+        ข้อความ `productPicker.deleted` = en `Deleted product` / th `สินค้าถูกลบแล้ว` ต่อด้วย id เต็มในวงเล็บ (เช่น `Deleted product (prod_01J…)`) + `IconButton` ลบตัวเดียวกัน (`<testid>-remove`, ชื่อที่เข้าถึงได้ `Remove Deleted product`);
+        ลบแล้วแถวในตารางเลือกไม่ถูกติ๊ก;
+    (c) (AF-31) ฟอร์มโปรแกรม: เมื่อปิด `all` แสดง picker `data-testid="affiliate-program-product-picker"` ต่อจาก collection/category; ค่าเริ่มต้น = `scope.product_ids` ของโปรแกรม (ไม่ตัด id ที่ถูกลบเอง — กฎ 54c ให้บันทึกผ่าน);
+        ส่ง `scope` ทั้งก้อน: `{ all: false, collection_ids, category_ids, product_ids, variant_ids? }` — `variant_ids` เดิมคงเสมอ (Q16, กฎ 37a);
+        สลับเป็น `all` → คง `product_ids` ไว้ในฟอร์มแต่ไม่ส่ง (เหมือน collection/category เดิม); error "ไม่มีขอบเขต" นับ `product_ids` ด้วย และข้อความ `programForm.errors.scope`
+        = en `Select at least one collection, category or product` / th `เลือกคอลเลกชัน หมวดหมู่ หรือสินค้าอย่างน้อยหนึ่งรายการ`; label `programForm.fields.product_ids` = `Products`/`สินค้า`;
+        กันกดซ้ำ/`useSingleFlight` และ `ActionMenu` ตามกฎ 37 เดิม
+
+### Acceptance criteria (รอบ 57)
+- AC-273 (AF-29, กฎ 53) unit `src/modules/affiliate/utils/__tests__/{commission,portal,attribution}.unit.spec.ts` (เพิ่ม): `isLineItemInScope({ product_ids: ["prod_a"] }, { product_id: "prod_a", variant_id: "variant_new" })` = true,
+  `product_id: "prod_b"` = false, `product_ids: []` ไม่คลุมอะไร; `productFiltersForScope({ product_ids: ["prod_a"] })` = `{ status: "published", $or: [{ id: ["prod_a"] }] }` และรวมกับ key อื่นเป็น union;
+  `variantsInScope({ product_ids: ["prod_a"] }, product prod_a ที่มี 2 variant)` คืนทั้ง 2 variant;
+  จำนวนมาก (กฎ 53a — ตรวจโครงสร้าง ไม่ใช้เกณฑ์เวลาเพราะ `Array.includes` ก็ผ่าน): spy `Set` constructor (หรือ helper `scopeLookup` ที่ export) → `calculateCommission` ของโปรแกรมที่ `product_ids` 50,000 ตัว
+  กับ order 100 line สร้าง lookup ของโปรแกรมนั้น **1 ครั้ง** (ไม่ใช่ต่อ line) และผลถูกต้อง; `assignAttribution` (`utils/attribution.ts`) ก็สร้าง 1 ครั้งต่อโปรแกรมเช่นกัน; static: `utils/{commission,attribution,portal}.ts` ไม่มี `product_ids.includes`/`variant_ids.includes`;
+  helper แบ่งชุด (`chunk(ids, 1000)`) ของ 2,500 id ได้ 3 ชุด (1,000/1,000/500) — ใช้ร่วมใน validation และ portal
+- AC-274 (AF-29, กฎ 54) integration http ใหม่ `integration-tests/http/affiliate-program-product-ids.spec.ts`: (1) สร้างโปรแกรม `scope: { product_ids: [P] }` → 200 และ `GET /admin/affiliate/programs/:id` คืน `scope.product_ids = [P]`;
+  (2) `product_ids: [P, "prod_missing"]` → 400 `invalid_data` ข้อความมี `prod_missing` และ `GET /admin/affiliate/programs` จำนวนไม่เพิ่ม; (3) update ที่เพิ่ม id ที่ไม่มี → 400 และ `scope` เดิมไม่เปลี่ยน;
+  (4) id ซ้ำ / `""` → 400 `invalid_data`; (5) soft-delete P แล้ว**สร้างใหม่**ด้วย `[P]` → 400 แต่ **update** โปรแกรมเดิมที่มี P อยู่แล้วโดยส่ง `[P, Q]` (Q มีจริง) → 200 (กฎ 54c);
+  (6) **จำนวนมาก**: สร้างสินค้า 1,100 ตัว (batch ใน `beforeEach`) แล้วสร้างโปรแกรมด้วย `product_ids` ทั้ง 1,100 → 200 และ `GET` คืนครบ 1,100;
+      1,100 ตัวจริง + 1 id ที่ไม่มี (อยู่ในชุดที่สอง) → 400 ข้อความมี id นั้น (พิสูจน์ว่าตรวจครบทุกชุด); body 10,000 id (สุ่ม — ไม่มีจริง) → 400 `invalid_data` "Unknown product ids" (ไม่ใช่ 413)
+      และข้อความมี ` and 9980 more`
+- AC-275 (AF-29, กฎ 53) integration http (ไฟล์เดียวกัน): Given โปรแกรม published active `scope: { product_ids: [P] }` แล้ว**เพิ่ม variant V2 ให้ P หลังสร้างโปรแกรม** When order (ผ่าน affiliate token ตาม helper เดิมของ AF-3) มี line ของ V2 และ line ของสินค้า Q
+  Then มี `CommissionEntry` ของ line V2 (`amount` ตามกฎ 3/11 ด้วย `MathBN`) และไม่มีของ line Q; `GET /affiliate/products?status=active` มีการ์ดของ P ที่ variant รวม V2 และไม่มี Q;
+  **จำนวนมาก** (สินค้า 1,100 ตัวชุดเดียวกับ AC-274 (6)): โปรแกรม published active `product_ids` 1,100 → `GET /affiliate/products?status=active` `count` = 1,100 และสินค้าตัวที่ 1,050 (ชุดที่สอง) อยู่ในผลเมื่อไล่ทุกหน้า (กฎ 53b)
+- AC-276 (AF-30, กฎ 55a) static `src/admin/__tests__/medusa-ui.unit.spec.ts` (แก้ path ของ picker): `components/common/product-picker.tsx` ใช้ `useProducts` ของ dashboard ไม่เรียก `sdk.admin.product.list`,
+  ไม่มีไฟล์ `components/group-buy/product-picker.tsx`; unit i18n parity เดิม (`en`/`th` key ตรงกัน) ผ่าน และค่า `en` ของ `ecom-common.productPicker.*` เท่าค่าเดิมของ `ecom-group-buy.picker.*`;
+  e2e เดิมผ่านโดยไม่แก้: `group-buy-admin-form.spec.ts`, `admin-create-double-submit.spec.ts`, `admin-i18n-group-buy.spec.ts`
+- AC-277 (AF-31, กฎ 55b–c) e2e ใหม่ `e2e/af-31-program-products.spec.ts` (admin `lng=en`, `timezoneId: "Asia/Bangkok"`, `loginAdmin`; สินค้า P1, P2 ที่ชื่อมี token สุ่ม):
+  (1) "Create program" → ปิด `affiliate-program-scope-all` → ใน `affiliate-program-product-picker` ค้นหา (`getByRole("searchbox")`) แล้วติ๊ก P1, ค้นหาใหม่แล้วติ๊ก P2 → `affiliate-program-product-picker-selected-row` = 2 แถว ชื่อ P1, P2;
+  (2) กด `affiliate-program-product-picker-remove` ในแถว P2 → เหลือ 1 แถว และ checkbox ของ P2 ในตารางไม่ถูกติ๊ก; (3) Save → request `POST /admin/affiliate/programs` body `scope.product_ids` = `[P1.id]` และไม่มี key `variant_ids`;
+  (4) เปิดแก้ (menuitem "Edit") → แถวที่เลือกแสดงชื่อ P1 (ดึงชื่อเอง ไม่อยู่ในหน้าแรกของตารางก็ได้ — สร้างสินค้าเพิ่ม ≥ 6 ตัวให้ P1 อยู่หน้า 2) → Save → `GET` ได้ `product_ids = [P1.id]` และ `variant_ids` ที่ตั้งผ่าน API ใน setup ไม่เปลี่ยน;
+  (5) ปิด `all` โดยไม่เลือกอะไร → Save → `affiliate-program-error-collection_ids` = `Select at least one collection, category or product` และไม่มี POST;
+  (6) dblclick Save = 1 POST (กฎ 37); (7) ลบ P1 (admin API) แล้วเปิดแก้ → แถว `Deleted product` + ปุ่มลบ, Save สำเร็จ (200 — กฎ 54c);
+  (8) **จำนวนมาก**: setup สร้างสินค้า 120 ตัว (batch API) + โปรแกรมที่ `product_ids` ทั้ง 120 ผ่าน API → เปิดแก้ → `affiliate-program-product-picker-count` = `120 selected`,
+      `-selected-row` = 10 แถวต่อหน้า, ไปหน้าสุดท้าย (หน้า 12) เห็นสินค้าตัวที่ 120; ทุก request `GET /admin/products` ที่ picker ยิงมี `id` ≤ 20 ตัวใน query (นับจาก `page.on("request")`);
+      ลบ 1 แถว + "เลือกทั้งหน้า" ในตารางหน้าที่มีสินค้าใหม่ 20 ตัว → Save → body `scope.product_ids` 139 ตัว และ `GET` คืน 139
+- AC-278 (AF-31, กฎ 55c, ADR-031) แก้ e2e เดิมได้เฉพาะ `admin-program-form-errors.spec.ts:41` (ข้อความ error ของ scope) — reviewer ตรวจ `git diff --stat -- apps/storefront/e2e`;
+  `th`: ข้อความใหม่ทุก key อยู่ใน `src/admin/i18n/json/th/*.json` และผ่าน test parity; e2e affiliate admin เดิม (`affiliate-admin-programs`, `affiliate-admin-forms`, `admin-i18n-*`) ผ่าน
+
+### Test plan (รอบ 57)
+| ระดับ | AC |
+|---|---|
+| unit (backend jest) | AC-273, AC-276 (static/i18n) |
+| integration http (ทีละไฟล์ในเครื่อง) | AC-274, AC-275 |
+| e2e admin (Playwright) + qa | AC-276 (ชุดเดิม GB), AC-277, AC-278 |
+qa (AF-31): ฟอร์มโปรแกรม 1280 — เลือก/ลบสินค้า, เลือกทั้งหน้า, รายการที่เลือก > 100 แบ่งหน้า, เปิดแก้แสดงชื่อ, `th` แสดงไทย; ≤ 5 รูป `docs/evidence/affiliate/AF-31/`
+
+### Non-functional (รอบ 57)
+- scale (ไม่มีเพดาน — owner 2026-12-02): query สินค้าเป็นชุดละ ≤ 1,000 id ทั้ง validation และ portal (กฎ 53b, 54b); คิดค่าคอมด้วย `Set` (กฎ 53a); admin ดึงชื่อเฉพาะหน้าที่แสดง (กฎ 55b);
+  body สูงสุดที่ทดสอบ 10,000 id (AC-274 (6)) — เกินจากนี้ไม่ได้ทดสอบ; ถ้าวัดแล้ว attribution/portal ช้าเกิน p95 300 ms (spec 07) ที่สินค้าหลักหมื่น → ADR แยก (ตาราง link แทน JSON)
+- idempotency/concurrency: ไม่เปลี่ยน (create/update โปรแกรมเดิม); validation อ่านอย่างเดียว
+
+### Tasks (รอบ 57)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| AF-29 | backend `scope.product_ids` — คำนวณ eligible (กฎ 53) + validation (กฎ 54) ไม่จำกัดจำนวน (query เป็นชุด, `Set`, body limit) | `src/modules/affiliate/utils/{commission,portal,attribution}.ts` (+ unit — `attribution.ts:78` เรียก `isLineItemInScope` ต่อ line × program), `src/workflows/affiliate/{affiliate-program,attribute-order}.ts`, `src/api/admin/affiliate/validators.ts`, `src/api/affiliate/products/route.ts` (query เป็นชุด), `src/api/admin/affiliate/middlewares.ts` (**ต้องตั้ง** `bodyParser.sizeLimit` ที่ entry `POST` สอง route — กฎ 54a), integration ใหม่ AC-274/275 | ~180 LOC + ~300 LOC test | AC-273–AC-275 | PR เอกสารรอบ 57 | — | ไม่มี (∥ งานรอบ 56/57 ทุกตัว) |
+| AF-30 | ย้าย product picker เป็น common (กฎ 55a) — ไม่เปลี่ยนพฤติกรรม GB | `src/admin/components/common/product-picker.tsx` (ใหม่ — ย้าย), `components/group-buy/{product-picker.tsx (ลบ),create-campaign.tsx}`, `src/admin/i18n/json/{en,th}/{ecom-common,ecom-group-buy}.json`, `src/admin/__tests__/medusa-ui.unit.spec.ts` | ~150 LOC | AC-276 | PR เอกสารรอบ 57 | ✓ (GB ไม่เปลี่ยน — qa สั้น) | `ecom-group-buy.json` (ถ้ารอบ 56 แตะ GB admin — ตัวหลัง sync) |
+| AF-31 | ฟอร์มโปรแกรมเลือกสินค้า (กฎ 55b–c) — ไม่จำกัดจำนวน, รายการที่เลือกแบ่งหน้า | `common/product-picker.tsx` (โหมด multiple + เลือกทั้งหน้า + รายการที่เลือกแบ่งหน้า), `components/affiliate/program-form.tsx`, `lib/affiliate.ts` (type), `lib/affiliate-program-form.ts` (+ unit), i18n `ecom-affiliate`/`ecom-common` (en/th), e2e ใหม่ AC-277 + แก้ AC-278 | ~350 LOC + ~250 LOC test (เกิน ~450 LOC โค้ด หยุดแจ้ง planner — แยกรายการที่เลือกเป็น task) | AC-277, AC-278 | AF-29, AF-30 | ✓ | — |
+
+ลำดับ: AF-29 ∥ AF-30 → AF-31 · ขนานกับ SFUI-26x ทุกตัว (คนละ app/ไฟล์) และกับรอบ 56 ได้ (ไม่รอกลุ่มชำระเงิน) · integration ของ AF-29 หนัก — จำกัดพร้อมกันตามเครื่อง
+
+### Open questions (รอบ 57)
+ไม่มีคำถามค้าง — ~~Q-R57-A1~~ (owner 2026-12-02): รับ ADR-044 D2–D4 **ยกเว้นเพดาน 100 สินค้า → ไม่จำกัดจำนวน** (กฎ 53a–b, 54, 55b; AC-273–AC-277 กรณีจำนวนมาก)
+
 ## Open questions (รอบ 32 — 2026-11-17)
 - ~~**Q21**~~ ✅ **owner ตอบ ก 2026-11-17** → `hold_days` และ `attribution_window_days` ≤ 36500 รวมใน GB-17 (spec 04 กฎข้อ 40 (ข), AC-60 (c)); คำถามเดิม:
   (planner รอบ 32 พบระหว่างตรวจ GB-17 — spec 04 กฎข้อ 40; ตรวจ develop `a9fec926`) `hold_days` ที่ผ่าน validator (`apps/backend/src/api/admin/affiliate/validators.ts:31` `.int().min(0)`) แต่ใหญ่เกินประมาณ 99,979,000 วัน ((8.64e15 − เวลาปัจจุบัน ~1.79e12 ms) ÷ 86,400,000)
@@ -740,6 +852,7 @@ qa: portal ที่ 1280/390 — ลิงก์แนะนำขึ้นต�
 - ~~Q16~~ ตัดสินแล้ว (owner 2026-10-27): **(ก)** คงตามข้อเสนอ — `variant_ids` แก้ผ่าน API ใน v1 (กฎ 37a); คำถามเดิม: scope แบบ `variant_ids` แก้ใน admin UI ไม่ได้ใน v1 (คงค่าเดิม; ตั้งผ่าน API ได้) เพราะ product picker ของ GB-6b2 เลือกระดับ product ไม่ใช่ variant — ทางเลือก:
   (ก) **[แนะนำ]** คงไว้แบบนี้ใน v1: แคมเปญส่วนใหญ่ใช้ collection/category หรือทั้งร้าน และไม่เพิ่ม component; (ข) task เพิ่ม: picker ระดับ product แล้วแปลงเป็น variant ทั้งหมดของ product
   (ใช้ picker ของ GB-6b2 ซ้ำ — การใช้งานที่สองจึงย้ายเป็น component กลางได้) ~200 LOC
+  · (รอบ 57, owner 2026-11-27) เลือกรายสินค้าใน UI ด้วย `product_ids` แทน (ทางเลือก ข เดิมแปลงเป็น variant — ไม่ใช้) → กฎ 53–55, ADR-044; `variant_ids` ยังแก้ผ่าน API เท่านั้น
 - ~~Q17~~ ตัดสินแล้ว (owner 2026-10-27): **(ก)** ทำใน v1 → AF-14 (กฎ 38, AC-45); คำถามเดิม (รอบ 11, จาก qa #138): Ledger/Payouts ของ admin แสดงแค่ `affiliate_id` เพราะ API ของ AF-5 ไม่ส่งชื่อ/อีเมล และ model ไม่มี relation — ทางเลือก: (ก) **[แนะนำ]** task backend เล็ก (AF-14):
   `GET /admin/affiliate/affiliates` รับ filter `id[]` แล้ว UI ดึงชื่อของ id ในหน้าปัจจุบันครั้งเดียวต่อหน้า (ไม่แก้ model); (ข) คง `affiliate_id` ใน v1 — admin กรองด้วย affiliate ได้อยู่แล้ว;
   (ค) เพิ่ม relation `belongsTo` ใน model + migration (ใหญ่กว่า ไม่จำเป็น)
