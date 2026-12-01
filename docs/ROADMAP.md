@@ -1,20 +1,19 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-01 (ปิดรอบ 52–53 — v0.4.1 + v0.4.2 release แล้ว ตารางรอบ 52–53 + งาน CI ADR-037 ย้ายไป history) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-12-01 (ปิดรอบ 54 — v0.5.0 release แล้ว ตารางรอบ 54 ย้ายไป history) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
 ## สรุปสถานะ (อ่านตรงนี้ก่อน)
 
-- **release ล่าสุด**: v0.4.2 (2026-12-01, #686 `73c714c0`, tag `v0.4.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.2)) — ขั้น A รอบ 53:
-  OPS-44 (Medusa 2.22.7) + OPS-46 · ก่อนหน้า v0.4.1 (2026-12-01, #683) = รอบ 52 + งาน CI ADR-037 (ตาราง: history หัวข้อ "รอบ 52–53")
-- **ยังไม่ release (→ release ถัดไป)**: OPS-45 #687 + OPS-47 #688 (Medusa 2.23.1 + React 19/Express 5 + ภาคผนวก ADR-009) ·
-  owner **ยังไม่ go-live** (release `develop → main` เป็นของ owner)
-- **รอบปัจจุบัน**: รอบ 52–53 ปิดแล้ว 2026-12-01 (รอบ 52 12 task 🚀 v0.4.1 · รอบ 53 4 task: 2 🚀 v0.4.2 + 2 ☑) · รอบ 54: FS-41, CORE-102, CORE-103, CORE-104 (หัวข้อ "รอบ 54" ด้านล่าง) ·
+- **release ล่าสุด**: v0.5.0 (2026-12-01, #693 `a80b4cf6`, tag `v0.5.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.0)) — ขั้น B รอบ 53
+  (OPS-45, OPS-47 Medusa 2.23.1) + รอบ 54 (FS-41, CORE-102, CORE-103) · ก่อนหน้า v0.4.2 (#686), v0.4.1 (#683) (ตาราง: history หัวข้อ "รอบ 52–53", "รอบ 54")
+- **ยังไม่ release (→ release ถัดไป)**: CORE-104 #694 (เพิ่มลงตะกร้าหลัง login กลับหน้าที่กด) · owner **ยังไม่ go-live**
+- **รอบปัจจุบัน**: รอบ 54 ปิดแล้ว 2026-12-01 (4 task: 3 🚀 v0.5.0 + CORE-104 ☑) · ยังไม่มีรอบ 55 ·
   รอบ 43 "หลัง go-live" (14 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: release OPS-45/47 (ขั้น B — Q-R53-1 เสนอ v0.5.0) · Q-R49-5/6 + `disabled={updating}` (รอบ 49) ·
-  เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
-- **ขั้นต่อไป**: server ทดสอบของ owner ล้าง Redis + restart บน develop ล่าสุด (BullMQ 6 — runbook "อัปเกรด/ย้อนกลับ Medusa") → owner release OPS-45/47 →
+- **รอ owner ตัดสิน**: release CORE-104 (เสนอ v0.5.1 เมื่อพร้อม) · Q-R49-5/6 + `disabled={updating}` (รอบ 49) ·
+  เรื่องก่อน go-live (SEC-2, Stripe live, ค่าส่ง, staging)
+- **ขั้นต่อไป**: deploy production ของ v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
   go-live (checklist ข้อ 1–17) → **v1.0.0** · งานถัดไปเลือกจาก backlog / รอบ 43 ตามที่ owner สั่ง
 
 ### Release
@@ -28,7 +27,8 @@
 | v0.4.0 | 🚀 | 2026-11-30 | #603 (`e28133a7`), tag `v0.4.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.0) | OPS-40 #562 + รอบ 44 (#565–#581) + รอบ 45 (#583–#590) + รอบ 46 (#593–#599) + รอบ 47–48 (#600–#610) + SFUI-14 #612 + รอบ 49 (#614–#622) + รอบ 50 (#625–#638) + รอบ 51 (#639–#661) |
 | v0.4.1 (hotfix) | 🚀 | 2026-12-01 | #683 (`80ddd368`), tag `v0.4.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.1) | รอบ 52 FS-29..FS-40 (#668–#682; train #672/#677/#680 — flash ส่วนเกินสิทธิ์/cap คิดราคาปกติ, ADR-038) + CI ADR-037 (#664–#666) + เอกสาร #667 |
 | v0.4.2 | 🚀 | 2026-12-01 | #686 (`73c714c0`), tag `v0.4.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.2) | รอบ 53 ขั้น A: OPS-44 #685 (Medusa 2.22.7) + OPS-46 #684 (runbook อัปเกรด/ย้อนกลับ) — Q-R53-1 = ก |
-| ยังไม่ release | ☑ ใน develop (`51a03939`) | — | — | รอบ 53: OPS-45 #687 (ถอด soft-delete ops-alert) + OPS-47 #688 (ขั้น B Medusa 2.23.1 + React 19/Express 5 + ภาคผนวก ADR-009) — Q-R53-1 เสนอ v0.5.0 |
+| v0.5.0 | 🚀 | 2026-12-01 | #693 (`a80b4cf6`), tag `v0.5.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.0) | รอบ 53 ขั้น B: OPS-45 #687 (ถอด soft-delete ops-alert) + OPS-47 #688 (Medusa 2.23.1 + React 19/Express 5 + ภาคผนวก ADR-009) + เอกสาร #689 + รอบ 54: FS-41 #690, CORE-102 #691, CORE-103 #692 — owner สั่ง session หลัก merge + tag |
+| ยังไม่ release | ☑ ใน develop (`06d35cdd`) | — | — | รอบ 54: CORE-104 #694 |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
 | หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 14 task (รวม OPS-41) |
@@ -40,18 +40,7 @@
 ☐ ยังไม่ทำ · ◐ อยู่ใน PR · ☑ merge เข้า develop แล้ว · 🚀 release แล้ว · ✕ ปิด (owner ไม่ทำ / ไม่ต้องทำ) · ⏸ เลื่อนหลัง v1.0 · ∥ ทำขนานได้
 
 - `docs/spec/*.md` คง ☑ = merge เข้า develop แล้ว **ไม่ sync ☑→🚀** — ROADMAP เป็นที่เดียวที่บอกสถานะ release (owner 2026-11-12)
-- task ที่ merge หลัง v0.4.2 ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
-
-## รอบ 54 (owner สั่ง 2026-12-01)
-
-ที่มา: คำถาม owner ใน backlog รอบ 52 — ป้าย `flash-card-sold-out` บนการ์ดสินค้า → owner ตัดสิน 2026-12-01 ให้สี muted เหมือน PDP (FS-37 กฎข้อ 42d) · เลขกฎ/AC ในหัวข้อ "Follow-up รอบ 54" ของ spec 03
-
-| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
-|---|---|---|---|---|---|
-| FS-41 | 03 | ป้าย `flash-card-sold-out` บนการ์ดสินค้าสี `text-muted-foreground` เหมือน PDP (กฎข้อ 46, AC-48) | FS-37 ☑ #678 | ✓ | ☑ #690 |
-| CORE-102 | 01 | JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" ทั้ง `/account` และเพิ่มลงตะกร้า (กฎข้อ 164, AC-207 — หัวข้อ "Follow-up รอบ 54" ของ spec 01; อาการบน server ทดสอบ Medusa 2.23.1) | — | ✓ | ☑ #691 |
-| CORE-103 | 01 | login/สมัครสำเร็จกลับหน้าเดิม (`return_to` = path + query ทุกหน้าในร้าน ยกเว้นหน้า auth `AUTH_RETURN_EXCLUDED`; ลำดับ payment_received → add_variant → return_to — กฎข้อ 165, AC-208) | CORE-102 ☑ #691 | ✓ | ☑ #692 |
-| CORE-104 | 01 | เพิ่มลงตะกร้าหลัง login แล้วกลับหน้าที่กด (`return_to` + `cart-added-notice`; ไม่มี return_to ที่ปลอดภัย/no-JS → `/cart`) — owner 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า" (กฎข้อ 165a/d/f, AC-209) | CORE-103 ☑ #692 | ✓ | ◐ #694 |
+- task ที่ merge หลัง v0.5.0 ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -103,7 +92,22 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
-ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53" และ `docs/evidence/{r51,r52,medusa-upgrade}/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30) และรอบ 52–53 (2026-12-01) ไม่มีโค้ดใน PR ปิดรอบ
+ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54" และ `docs/evidence/{r51,r52,r54,core,medusa-upgrade}/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30) และรอบ 52–53 (2026-12-01) ไม่มีโค้ดใน PR ปิดรอบ
+
+**ปิดรอบ 54 (review/qa #690–#694 — ยังไม่มี task, owner ตัดสิน)**:
+- login/session (CORE-102/103/104)
+  - (CORE-102 nit) `lib/data/cookies.ts:25` hard-code ชื่อ cookie; marker cookie `_medusa_session_check` ไม่ตั้ง `secure`
+  - (CORE-102 qa O3) `getRequestOrigin` ใช้ `X-Forwarded-Host` เมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL` (มีก่อน PR — prod บังคับตั้ง); (O4) หน้า `/<cc>/g/<token>` ใช้สถานะ login จาก cache — กด "เพิ่มที่อยู่" แล้วไม่มี `return_to` (`docs/evidence/core/CORE-102/REPORT.md`)
+  - (CORE-103 O1) `return_to` ที่เข้ารหัสซ้อน (`%252F`) → 404; (O2) query ที่มี `%2F` ไม่ถูกจำเป็น `return_to`
+  - PromptPay จ่ายแล้วแต่ session หมดอายุพอดี → ควรได้ `notice=payment_received` หลัง login
+  - (CORE-104 review nit 2 / qa O-2) `URLSearchParams` เข้ารหัส query ใหม่ (`~` → `%7E`) — URL ความหมายเดิมแต่ไม่ตรงตัวระดับ byte
+  - (CORE-104 review nit 3) ลิงก์ที่มี `?notice=cart_added` แสดง "เพิ่มสินค้าลงตะกร้าแล้ว" ได้ทั้งที่ไม่ได้เพิ่ม (ข้อความคงที่ ไม่สะท้อนค่า)
+  - (CORE-104 review nit 5 / qa O-1) `return_to` นอก layout `(main)` (เช่น checkout ที่ใส่ URL เอง) → `notice=cart_added` ค้างใน URL
+  - (CORE-104 qa O-4) desktop: `nav-cart-dropdown` เปิดเอง 5 วินาทีหลังกลับหน้าสินค้า บัง notice/ตัวเลือกไซซ์ชั่วคราว (owner 2026-12-01 คงไว้ — เหมือนกดเพิ่มขณะ login อยู่);
+    (O-5) จำนวนที่เลือกบน PDP กลับเป็น 1 (จำนวนใน cart ถูก)
+- storefront/e2e
+  - (FS-41) ป้าย `flash-card-sold-out` ขึ้น 2 บรรทัดบนมือถือ
+  - flaky CI #694: `e2e/sfui-24c-line-rows.spec.ts:140` (AC-202/203, 1280 + 375) ล้มรอบแรก ผ่านเมื่อ retry — ไม่ใช่ไฟล์ที่ PR แตะ
 
 **รอบ 53 (OPS-47 #688, owner 2026-12-01)**: order edit ให้ flash แยกแคมเปญเท่า 2.22.7 (ต้อง ADR) — ตอนนี้ order ที่มี flash A แล้วเพิ่มสินค้าของ flash B
 ใน order edit (carry over promotions) ได้ flash B (ภาคผนวก ADR-009 ข้อ 3; context `exclusivity.code_applied` ค่าเดียวแยก flash เดิมกับ flash แคมเปญอื่นไม่ได้)
@@ -217,8 +221,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## คำถามที่รอ owner
 
-- **release ถัดไป**: OPS-45 #687 + OPS-47 #688 (ขั้น B Medusa 2.23.1) อยู่ใน develop — owner merge `develop → main` + tag เมื่อพร้อม (Q-R53-1 เสนอ v0.5.0);
-  ก่อน deploy ทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance, downgrade ไม่ได้)
+- **release ถัดไป**: CORE-104 #694 อยู่ใน develop — เสนอ v0.5.1 เมื่อ owner พร้อม (v0.5.0 🚀 2026-12-01 — deploy ตาม runbook "อัปเกรด/ย้อนกลับ Medusa")
+- คำถาม/คำตัดสินที่ตอบแล้วของรอบ 54 (สี FS-41, CORE-102/103, CORE-104 "ให้ยึดหลักหน้าก่อนหน้า" + 3 ข้อยกเว้น, release v0.5.0): history หัวข้อ "รอบ 54"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 52–53 (Q-R52-1..4, Q-R51-CI-1, Q-R53-1..3, OPS-47 ข้อ ก/(a)): history หัวข้อ "รอบ 52–53"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 44–51 (Q-R51-1..7, SFUI-24c, Q-R50-1/2, ADR-030–034 ฯลฯ): history หัวข้อ "รอบ 44–51"
 
