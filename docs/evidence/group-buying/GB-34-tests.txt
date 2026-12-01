@@ -1,0 +1,21 @@
+GB-34 (spec 04 กฎข้อ 60, AC-234) — ผลทดสอบในเครื่อง 2026-12-02 (base origin/develop d1ca5824)
+
+== Red (ก่อนแก้ page) ==
+unit: vitest run src/gb-34-draft-order-details-redirect.test.ts → 3 failed | 4 passed (7)
+  (b) redirect ×2: expected REDIRECT /th/account/orders/order_draft/pay but got NOT_FOUND
+  (c) generateMetadata: promise rejected NOT_FOUND instead of resolving
+e2e (prod build, page.tsx ของ develop): e2e/gb-34-draft-order-details-redirect.spec.ts → 1 failed | 1 passed
+  เจ้าของ: 'ไม่ใช่ 404' Expected < 400, Received 404
+
+== Green ==
+unit: vitest run src/gb-34-draft-order-details-redirect.test.ts
+      Tests  7 passed (7)
+unit ทั้งชุด storefront: Test Files 167 passed (167), Tests 2380 passed (2380)
+e2e unit project (playwright --project=unit): 326 passed
+e2e prod build (chromium, backend :9520 + storefront :8520, Stripe test mode + stripe listen):
+  e2e/gb-34-draft-order-details-redirect.spec.ts 2 passed
+  regression — gb-34 + ทุก spec ที่อ้าง /account/orders/details/ (grep) + group-buy-account-orders: 25 ไฟล์ 86 test
+    รอบแรก 81 passed / 5 failed — สาเหตุ: รัน playwright --project=unit พร้อมกันในโฟลเดอร์เดียว ล้าง test-results/ กลางทาง (ENOENT trace) และ 1 timeout
+    รันซ้ำ 4 ไฟล์ที่ล้ม (group-buy-account-orders, fs-37-flash-text-fixes, sfui-12c-feature-forms, sfui-16-select): 24 passed
+  ไฟล์ regression: e2e/core-20-return-request.spec.ts e2e/core-20c-return-window.spec.ts e2e/core-20d-return-window.spec.ts e2e/core-22-account-fixes.spec.ts e2e/core-23-profile-order.spec.ts e2e/core-52-checkout-guards.spec.ts e2e/core-55-return-receive.spec.ts e2e/core-65-order-item-unit-price.spec.ts e2e/core-71-return-contact-store.spec.ts e2e/fs-34-split-rows.spec.ts e2e/fs-37-flash-text-fixes.spec.ts e2e/gb-34-draft-order-details-redirect.spec.ts e2e/group-buy-account-orders.spec.ts e2e/sfui-12c-feature-forms.spec.ts e2e/sfui-16-select.spec.ts e2e/sfui-18-thai-address.spec.ts e2e/sfui-19-button-size.spec.ts e2e/sfui-20-address.spec.ts e2e/sfui-21-heading.spec.ts e2e/sfui-24a-cart-totals.spec.ts e2e/sfui-24c-line-rows.spec.ts e2e/sfui-25b-manual-findings.spec.ts e2e/sfui-5d-account-order.spec.ts e2e/sfui-9d-font.spec.ts e2e/thai-ui-cart-order.spec.ts 
+pnpm lint: 0 errors (warning เดิมของไฟล์อื่น); pnpm typecheck: ผ่าน
