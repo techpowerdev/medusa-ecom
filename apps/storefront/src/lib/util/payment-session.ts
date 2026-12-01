@@ -125,7 +125,8 @@ export function promptPayQrImage(intent: IntentWithNextAction | undefined): stri
   return qr?.image_url_svg ?? qr?.image_url_png ?? null
 }
 
-export type PromptPayPollState = "paid" | "refunded" | "failed" | "pending"
+// PAY-29 (กฎข้อ 31d): `unauthorized` = `getPromptPayState` ได้ 401 (ล้าง JWT แล้ว) — `promptPayPollState` ไม่คืนค่านี้
+export type PromptPayPollState = "paid" | "refunded" | "failed" | "pending" | "unauthorized"
 
 /**
  * webhook เป็น source of truth (กฎข้อ 3): cart ถูก complete โดย webhook = ชำระแล้ว
@@ -184,7 +185,7 @@ export function promptPaySession<T extends { status: string; provider_id: string
  * PAY-6c: เงินถูกคืนระหว่างทางสำรอง → refunded (หยุดและให้เริ่มชำระใหม่) — นอกโหมดทางสำรองไม่ใช้สัญญาณนี้ (QR รอบใหม่หลังคืนเงิน)
  */
 export function promptPayPollAction(
-  state: PromptPayPollState,
+  state: Exclude<PromptPayPollState, "unauthorized">,
   completeFallback: boolean
 ): "complete" | "refunded" | "fail" | "wait" {
   if (state === "failed") return "fail"

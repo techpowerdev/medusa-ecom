@@ -1,0 +1,44 @@
+CORE-113 (spec 01 กฎข้อ 174, AC-245) — ผล test ในเครื่อง 2026-12-02 (Node 22.23.4, prod build storefront + medusa start)
+
+== Red: src/core-113-nav-cart-fresh.test.ts บนโค้ด develop 469f84d7 (ก่อนแก้) ==
+  - `__dirname` (vitest.config.mts:11:25). Use `import.meta.dirname` instead
+ ❯ src/core-113-nav-cart-fresh.test.ts (4 tests | 1 failed) 381ms
+     × เรียก retrieveCart ด้วย { fresh: true } (ไม่ใช้ data cache ที่ key ผูกกับ token) 358ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/core-113-nav-cart-fresh.test.ts > CORE-113: CartButton หน้า dynamic อ่าน cart สด (กฎข้อ 174) > เรียก retrieveCart ด้วย { fresh: true } (ไม่ใช้ data cache ที่ key ผูกกับ token)
+-     "fresh": true,
+ ❯ src/core-113-nav-cart-fresh.test.ts:44:26
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+
+== Green: Vitest ของ nav (core-113, core-91, core-97 x2, core-77) ==
+ Test Files  5 passed (5)
+      Tests  37 passed (37)
+
+== Green: Vitest ทั้งชุด storefront ==
+ Test Files  166 passed (166)
+      Tests  2376 passed (2376)
+
+== pnpm lint && pnpm typecheck ==
+lint: exit 0 (0 errors; warning เดิม 29 ไม่มีของไฟล์ที่แตะ) · typecheck: exit 0
+
+== e2e (chromium, prod build) 5 spec ตาม AC-245 ==
+  20 passed (1.3m)
+
+== e2e เดิมอื่นที่อ้าง nav-cart/cart-dropdown (12 spec — รายการเดียวกับแถว CORE-97) + static 2 ไฟล์ ==
+  chromium: 41 passed, 3 failed (รอบแรก — stack ไม่มี stripe listen)
+  unit (static): 39 passed (2.9s)
+  ล้ม 3 ตัว (ไม่เกี่ยวกับ CORE-113):
+  - sfui-24c-line-rows:272 (Stripe GB จ่ายบัตร → order-pay-paid) — รอบแรกไม่ได้รัน stripe listen (ไม่มี webhook)
+    → รันซ้ำบน stack ใหม่ที่มี stripe listen + STRIPE_WEBHOOK_SECRET: core-29 + sfui-24c = 5 passed (31.7s)
+  - core-29-restore-cart:142 รอ "(1)" บน PDP เกิน 5 วินาที ระหว่าง 4 worker — PDP เป็นหน้า static (CartButton ไม่เรียก retrieveCart ฝั่ง server
+    ทั้งก่อน/หลังแก้) → รันซ้ำผ่าน และ --repeat-each=3 = 9 passed (21.3s)
+  - core-50-nav-narrow:171 (1280) 'nav-menu-button width' 1.27px > 1px — ปัญหาเดิมของเครื่องนี้ (font macOS ต่าง baseline ของ CI)
+    บันทึกไว้แล้วใน docs/evidence/core/CORE-97-tests.txt ว่าล้มเหมือนกันบน develop; ปุ่ม "เมนู" ไม่ได้แตะ
+(chromium: core-104, core-19c, core-26, core-29, fs-34, core-50, fs-37, sfui-19, sfui-3c, sfui-9a, sfui-24c, thai-ui-shell; unit: core-46-e2e-hygiene, sfui-21-consistency)
+
+== ทดสอบมือ (ฉากจริงทำเป็น e2e ไม่ได้ — AC-245) ==
+1) customer login + cart 2 ชิ้น → /th/store: nav-cart-link = "ตะกร้า (2)"
+2) restart backend ด้วย JWT_SECRET ค่าใหม่ (storefront ไม่ restart — data cache ของ Next ยังอยู่) → เปิด /th/store ด้วย cookie เดิม
+   ผล: nav-cart-link = "ตะกร้า" (สถานะอ่านไม่ได้ของกฎข้อ 135/153c — ไม่แสดง (2) เก่า) ✓
+   (ยืนยันบน prod build อีกครั้งโดย qa)

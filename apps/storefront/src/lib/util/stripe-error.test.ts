@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import { PROMPTPAY_CONFIRM_FAILED } from "@modules/checkout/components/promptpay-payment/open-qr"
+
 import { STRIPE_CARD_DECLINED, STRIPE_CARD_INVALID, STRIPE_PAYMENT_FAILED, stripeErrorMessage } from "./stripe-error"
 
 // PAY-17 (spec 06 กฎข้อ 19a, AC-30a): error ของ stripe.confirmPayment ขั้น review → ข้อความไทยตาม type/code
@@ -50,6 +52,15 @@ describe("stripeErrorMessage", () => {
   it("fallback แทน STRIPE_PAYMENT_FAILED เฉพาะ error ที่ไม่ใช่ของบัตร", () => {
     expect(stripeErrorMessage({ type: "api_error", message: "x" }, "ชำระด้วยพร้อมเพย์ไม่สำเร็จ")).toBe("ชำระด้วยพร้อมเพย์ไม่สำเร็จ")
     expect(stripeErrorMessage({ type: "card_error", code: "card_declined" }, "ชำระด้วยพร้อมเพย์ไม่สำเร็จ")).toBe(STRIPE_CARD_DECLINED)
+  })
+
+  // PAY-31 (กฎข้อ 33b, AC-233): validation_error เป็นข้อความของบัตรเฉพาะบัตร — พร้อมเพย์ได้ข้อความของพร้อมเพย์
+  it("validation_error: บัตร (default/\"card\") → STRIPE_CARD_INVALID, พร้อมเพย์ → PROMPTPAY_CONFIRM_FAILED", () => {
+    const error = { type: "validation_error", message: "Invalid value." }
+    expect(stripeErrorMessage(error)).toBe(STRIPE_CARD_INVALID)
+    expect(stripeErrorMessage(error, STRIPE_PAYMENT_FAILED, { method: "card" })).toBe(STRIPE_CARD_INVALID)
+    expect(stripeErrorMessage(error, PROMPTPAY_CONFIRM_FAILED, { method: "promptpay" })).toBe(PROMPTPAY_CONFIRM_FAILED)
+    expect(stripeErrorMessage(error, PROMPTPAY_CONFIRM_FAILED, { method: "promptpay" })).not.toBe(STRIPE_CARD_INVALID)
   })
 
   it("ข้อความทุกแบบเป็นอักษรไทย ไม่มีอักษรอังกฤษ และไม่ซ้ำกัน", () => {
