@@ -1,0 +1,59 @@
+# PAY-22 — evidence ของ test (spec 06 กฎข้อ 25, AC-35)
+# commit ฐาน: develop dcffb69a
+
+## Red (บน develop ก่อนแก้ route): npx vitest run src/pay-22-payment-return.test.ts
+     × 401 × redirect_status=failed → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment&notice=session_expired 10ms
+     × 401 × redirect_status=FAILED → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment&notice=session_expired 1ms
+     × 401 × redirect_status=succeeded → http://shop.test/th/account?notice=payment_received 1ms
+     × 401 × redirect_status=(ไม่มีค่า) → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dreview%26cart_id%3Dcart_pay&notice=session_expired 0ms
+     × 403 × redirect_status=failed → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment 1ms
+     × 403 × redirect_status=FAILED → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment 0ms
+     × 403 × redirect_status=succeeded → http://shop.test/th/account?notice=payment_received 0ms
+     × succeeded + 401 → login แล้วไป /th/account/orders (helper ของ CORE-95) 1ms
+     × ไม่มี country_code + 401 → /account (middleware เลือกประเทศ) พร้อม notice 0ms
+     × FAILED + อ่าน cart 5xx → step=payment (ไม่ใช่ review) และไม่ล้าง session 0ms
+     × FAILED + session ตรง → ขั้น payment ไม่ complete cart 1ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  11 failed | 1 passed (12)
+
+## Green: npx vitest run src/pay-22-payment-return.test.ts src/core-29-active-cart.test.ts
+ Test Files  2 passed (2)
+      Tests  56 passed (56)
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > 401 × redirect_status=failed → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment&notice=session_expired 7ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > 401 × redirect_status=FAILED → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment&notice=session_expired 1ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > 401 × redirect_status=succeeded → http://shop.test/th/account?notice=payment_received 0ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > 401 × redirect_status=(ไม่มีค่า) → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dreview%26cart_id%3Dcart_pay&notice=session_expired 0ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > 403 × redirect_status=failed → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment 0ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > 403 × redirect_status=FAILED → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment 0ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > 403 × redirect_status=succeeded → http://shop.test/th/account?notice=payment_received 0ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > 403 × redirect_status=(ไม่มีค่า) → http://shop.test/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dreview%26cart_id%3Dcart_pay 0ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > succeeded + 401 → login แล้วไป /th/account/orders (helper ของ CORE-95) 1ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > ไม่มี JWT + 401 → หน้า login ตามเดิม ไม่ล้าง/ไม่มี notice session_expired 0ms
+ ✓ src/pay-22-payment-return.test.ts > อ่าน cart ได้ 401/403 (กฎข้อ 25b–d) > ไม่มี country_code + 401 → /account (middleware เลือกประเทศ) พร้อม notice 0ms
+ ✓ src/pay-22-payment-return.test.ts > ตัวพิมพ์ของ redirect_status (กฎข้อ 25a) > FAILED + อ่าน cart 5xx → step=payment (ไม่ใช่ review) และไม่ล้าง session 0ms
+ ✓ src/pay-22-payment-return.test.ts > ตัวพิมพ์ของ redirect_status (กฎข้อ 25a) > FAILED + session ตรง → ขั้น payment ไม่ complete cart 0ms
+
+## unit ทั้งหมดของ storefront: pnpm --filter storefront test:unit
+ Test Files  160 passed (160)
+      Tests  2339 passed (2339)
+
+## e2e (prod build, backend :9220 / storefront :8220 + stripe listen): pay-12-cart-error-notice, pay-18-cart-error-notice-clear, core-95-payment-received-notice, core-102-stale-jwt-401
+  ✓   3 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:58:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง
+  ✓   5 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:89:5 › AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บัญชีใน nav (client navigation) → หน้า login พร้อม notice, cookie ถูกล้าง
+  ✓   4 [chromium] › e2e/pay-12-cart-error-notice.spec.ts:21:5 › AC-25: cart-error-notice ภาษาไทยต่อค่า error และไม่แสดงเมื่อค่าไม่รู้จัก
+  ✓   2 [chromium] › e2e/pay-18-cart-error-notice-clear.spec.ts:18:5 › AC-31: แก้จำนวนสำเร็จ → cart-error-notice หายและ URL ไม่มี error
+  ✓   6 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:110:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า
+  ✓   8 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:155:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง
+  ✓   9 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:200:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+  ✓  10 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:200:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+  ✓   1 [chromium] › e2e/core-95-payment-received-notice.spec.ts:28:5 › (a) บัตร PI succeeded แล้ว session หมด → login พร้อม notice แล้วไปหน้า orders
+  ✓  11 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:219:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c)
+  ✓  12 [chromium] › e2e/core-95-payment-received-notice.spec.ts:61:5 › (a)(b) notice=payment_received → notice ไทย แล้ว login ไป /th/account/orders
+  ✓  14 [chromium] › e2e/core-95-payment-received-notice.spec.ts:79:7 › (c) notice=<script>alert(1)</script> → ไม่มี notice ไม่ render ค่าจาก URL
+  ✓  15 [chromium] › e2e/core-95-payment-received-notice.spec.ts:79:7 › (c) notice=x → ไม่มี notice ไม่ render ค่าจาก URL
+  ✓  16 [chromium] › e2e/core-95-payment-received-notice.spec.ts:94:5 › login ปกติ (ไม่มี notice) → คงอยู่หน้า /th/account (ไม่ไปหน้า orders)
+  ✓  13 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:245:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม
+  ✓   7 [chromium] › e2e/pay-12-cart-error-notice.spec.ts:83:5 › AC-25 (D-1, D-2): session หมดอายุ → login โดยไม่มี client_secret แล้วจบ flow
+  16 passed
+
+## pnpm lint && pnpm typecheck: ผ่าน (0 error; warning เดิมไม่อยู่ในไฟล์ที่แก้)
