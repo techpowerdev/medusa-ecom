@@ -8,6 +8,7 @@ import {
   PaginationItem,
   PaginationLink,
 } from "@/components/ui/pagination"
+import { isPlainLeftClick } from "@lib/util/plain-click"
 
 export function Pagination({
   page,
@@ -46,6 +47,10 @@ export function Pagination({
         // CORE-78 (spec 01 กฎข้อ 136c): ป้ายสำหรับ screen reader เป็นภาษาไทย + บอกหน้าปัจจุบัน
         aria-label={`หน้า ${p}`}
         onClick={(event) => {
+          // CORE-108 (spec 01 กฎข้อ 169b): ctrl/cmd/shift/alt-click หรือปุ่มกลาง → ปล่อยให้ browser เปิด href ในแท็บใหม่
+          if (!isPlainLeftClick(event)) {
+            return
+          }
           event.preventDefault()
           router.push(pageHref(p))
         }}

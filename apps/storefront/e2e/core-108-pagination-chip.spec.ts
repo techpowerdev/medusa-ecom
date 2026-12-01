@@ -1,0 +1,158 @@
+import { createVoucher, placeCapturedOrder, waitDelivered } from "./support/evoucher"
+import { expect, test } from "./support/fixtures"
+import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey, signInAs } from "./support/medusa"
+import { mockFourSearchPages } from "./support/search-mock"
+import { THAI } from "./support/thai-text"
+
+// CORE-108 (spec 01 กฎข้อ 169, AC-239/AC-240):
+// (a) chip ของ deep link `Default option:Default option value` แสดงข้อความไทย `DEFAULT_OPTION_CHIP_LABEL` และยังลบได้
+// (b) ctrl/cmd-click เลขหน้าของ /store เปิดแท็บใหม่ (ไม่ preventDefault) หน้าเดิมคงหน้า 1
+// (c) /account/vouchers ใช้ `Pagination` ของ shadcn คง testid/href เดิม
+// ลิงก์เลขหน้า (ไม่มี testid ต่อลิงก์) หาด้วย role + ชื่อภายใน `product-pagination` แบบ AC-177
+test.use({
+  evidenceTarget: { feature: "r56", taskId: "CORE-108" },
+  viewport: { width: 1280, height: 800 },
+})
+
+// ค่าเดียวกับ `DEFAULT_OPTION_CHIP_LABEL` ใน `current-refinements.tsx` (unit `core-108-refinement-chip.test.ts` ผูกค่าคงที่)
+const DEFAULT_OPTION_CHIP_LABEL = "สินค้าที่ไม่มีตัวเลือก"
+const SEARCH_ROUTE = "**/store/search**"
+const DEFAULT_FACET = "Default option:Default option value"
+
+type Facet = { type: string; values?: { value: string; count: number }[] }
+type SearchResult = { hits: unknown[]; metadata: unknown; facets?: Record<string, Facet> }
+
+/** route mock แบบ AC-77 (spec 09): เติมคู่ default ลงใน facet `option_values` ของผลจริงจาก backend */
+const addDefaultFacet = (body: unknown): unknown => {
+  if (Array.isArray(body)) return body.map(addDefaultFacet)
+  if (body && typeof body === "object") {
+    const obj = body as Record<string, unknown>
+    if ("hits" in obj && "metadata" in obj) {
+      const result = obj as SearchResult
+      const options = result.facets?.option_values
+      if (!options || options.type !== "value") return result
+      const values = [
+        ...(options.values ?? []).filter((v) => v.value !== DEFAULT_FACET),
+        { value: DEFAULT_FACET, count: 1 },
+      ]
+      return { ...result, facets: { ...result.facets, option_values: { ...options, values } } }
+    }
+    return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, addDefaultFacet(v)]))
+  }
+  return body
+}
+
+test("AC-239: deep link Default option:Default option value → chip ข้อความไทย ไม่มี Default option และกดลบได้", async ({
+  page,
+  step,
+  evidence,
+}) => {
+  await page.route(SEARCH_ROUTE, async (route) => {
+    const response = await route.fetch()
+    if (!response.ok()) return route.fulfill({ response })
+    return route.fulfill({ response, json: addDefaultFacet(await response.json()) })
+  })
+  const chip = page.getByTestId("remove-refinement")
+
+  await step("เปิด /th/store พร้อม refinementList option_values = คู่ default", async () => {
+    const query = new URLSearchParams({
+      "product[refinementList][option_values][0]": DEFAULT_FACET,
+    })
+    await page.goto(`/${CC}/store?${query.toString()}`)
+    await expect(chip).toHaveCount(1)
+    await expect(chip).toHaveText(DEFAULT_OPTION_CHIP_LABEL)
+    await expect(chip).toHaveText(THAI)
+    await expect(chip).not.toContainText("Default option")
+    await evidence("01-default-option-chip")
+  })
+
+  await step("กด chip → chip หาย", async () => {
+    // chip อาจ render ก่อน hydrate เสร็จ (คลิกแรกไม่มี handler) → กดซ้ำจนหาย
+    await expect(async () => {
+      if (await chip.count()) await chip.click({ timeout: 2_000 })
+      await expect(chip).toHaveCount(0, { timeout: 2_000 })
+    }).toPass({ timeout: 15_000 })
+  })
+})
+
+test("AC-240: /store ctrl/cmd-click ลิงก์หน้า 2 → เปิดหน้าใหม่ที่หน้า 2 และหน้าเดิมยังอยู่หน้า 1", async ({
+  page,
+  context,
+  step,
+}) => {
+  await mockFourSearchPages(page)
+  const pagination = page.getByTestId("product-pagination")
+
+  await step("หน้า 1 ของ /store มีแบ่งหน้า", async () => {
+    await page.goto(`/${CC}/store`)
+    await expect(pagination).toBeVisible()
+    await expect(pagination.getByRole("link", { name: "หน้า 1", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
+  })
+
+  await step("ctrl/cmd-click หน้า 2 → หน้าใหม่มีพารามิเตอร์หน้า 2, หน้าเดิมยังหน้า 1", async () => {
+    const urlBefore = page.url()
+    const [popup] = await Promise.all([
+      context.waitForEvent("page"),
+      pagination.getByRole("link", { name: "หน้า 2", exact: true }).click({ modifiers: ["ControlOrMeta"] }),
+    ])
+    // แท็บใหม่เริ่มที่ about:blank แล้วนำทางไป href ของลิงก์
+    await popup.waitForURL(/page(%5D|\])=2/)
+    await popup.close()
+    expect(page.url()).toBe(urlBefore)
+    await expect(pagination.getByRole("link", { name: "หน้า 1", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
+    await expect(pagination.locator('[aria-current="page"]')).toHaveCount(1)
+  })
+})
+
+test("AC-240: /account/vouchers (> 20 ใบ) แบ่งหน้าด้วย Pagination ของ shadcn คง testid/href และข้อความไทย", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+  evidence,
+}) => {
+  test.setTimeout(180_000)
+  const admin = await adminHeaders(request)
+  const pk = await publishableKey(request, admin)
+  const voucher = await createVoucher(request, admin, 25)
+  const customer = await createCustomer(request, pk)
+  const order = await placeCapturedOrder(request, admin, pk, customer, voucher.variantId, 25)
+  await waitDelivered(request, admin, order, 25)
+  const vouchersUrl = `/${CC}/account/vouchers`
+  const nav = page.getByTestId("vouchers-pagination")
+  const next = page.getByTestId("vouchers-next")
+
+  await step("หน้า 1: nav data-slot=pagination, vouchers-next เป็น PaginationLink ไม่มี underline ข้อความไทย", async () => {
+    await signInAs(context, baseURL!, customer)
+    await page.goto(vouchersUrl)
+    await expect(nav).toHaveAttribute("data-slot", "pagination")
+    await expect(next).toHaveAttribute("data-slot", "pagination-link")
+    await expect(next).toHaveAttribute("href", "?page=2")
+    await expect(next).not.toHaveClass(/(^|\s)underline(\s|$)/)
+    await expect(next).toHaveText(THAI)
+    await expect(next.locator("svg")).toHaveCount(1)
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(/หน้า 1/)
+    await expect(page.getByTestId("vouchers-prev")).toHaveCount(0)
+    await nav.scrollIntoViewIfNeeded()
+    await evidence("02-vouchers-pagination-page-1")
+  })
+
+  await step("กด vouchers-next → ?page=2 มี vouchers-prev แบบเดียวกัน", async () => {
+    await next.click()
+    await expect(page).toHaveURL(new RegExp(`${vouchersUrl}\\?page=2$`))
+    const prev = page.getByTestId("vouchers-prev")
+    await expect(prev).toHaveAttribute("data-slot", "pagination-link")
+    await expect(prev).toHaveAttribute("href", "?page=1")
+    await expect(prev).not.toHaveClass(/(^|\s)underline(\s|$)/)
+    await expect(prev).toHaveText(THAI)
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(/หน้า 2/)
+    await expect(next).toHaveCount(0)
+  })
+})

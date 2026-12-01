@@ -11,6 +11,13 @@ import {
   LABELS_ATTRIBUTE,
   OPTION_VALUES_ATTRIBUTE,
 } from "./attributes"
+import {
+  MEDUSA_DEFAULT_OPTION_TITLE,
+  MEDUSA_DEFAULT_OPTION_VALUE,
+} from "./option-refinements"
+
+// CORE-108 (spec 01 กฎข้อ 169a): chip ของคู่ option ค่าเริ่มต้นของ Medusa (เข้ามาได้ทาง deep link เท่านั้น — ตัวกรองซ่อนคู่นี้)
+export const DEFAULT_OPTION_CHIP_LABEL = "สินค้าที่ไม่มีตัวเลือก"
 
 type Refinement = ReturnType<
   typeof useCurrentRefinements
@@ -21,17 +28,26 @@ type Refinement = ReturnType<
  * value, which is the option's `Size:M` form for options and a bare `true` for
  * the on-sale toggle — neither says what it filters on out of context.
  */
-function refinementLabel(refinement: Refinement, currencyCode: string) {
+export function refinementLabel(
+  refinement: Refinement,
+  currencyCode: string
+) {
   const { attribute, label, value, operator } = refinement
 
   if (attribute === OPTION_VALUES_ATTRIBUTE) {
     const separator = String(value).indexOf(":")
 
-    return separator < 1
-      ? label
-      : `${String(value).slice(0, separator)}: ${String(value).slice(
-          separator + 1
-        )}`
+    if (separator < 1) {
+      return label
+    }
+
+    const title = String(value).slice(0, separator)
+    const optionValue = String(value).slice(separator + 1)
+
+    return title === MEDUSA_DEFAULT_OPTION_TITLE &&
+      optionValue === MEDUSA_DEFAULT_OPTION_VALUE
+      ? DEFAULT_OPTION_CHIP_LABEL
+      : `${title}: ${optionValue}`
   }
 
   if (attribute === priceAttribute("on_sale", currencyCode)) {
