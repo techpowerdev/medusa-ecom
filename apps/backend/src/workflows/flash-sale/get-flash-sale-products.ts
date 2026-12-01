@@ -34,10 +34,12 @@ export const resolveFlashSaleProductIdsStep = createStep(
       new MedusaError(MedusaError.Types.NOT_FOUND, `Flash sale with id: ${campaign_id} was not found`)
 
     // (1) นิยาม "flash ที่ active" เดียวกับ listActiveFlashSalesStep: automatic promotion ที่ active (ช่วงเวลา campaign) + FlashSaleConfig
+    // กรองผ่าน `campaign` ไม่ใช่ `campaign_id` (แบบ hooks/flash-sale-allocation.ts): `listActivePromotions` กระจาย filter เข้าแขนง
+    // `campaign_id: null` ด้วย — `campaign_id` จะทับ null แล้วข้ามเงื่อนไขช่วงเวลาของ campaign (แคมเปญหมดเวลาจะไม่ได้ 404)
     const promotionModule = container.resolve<PromotionServiceWithActive>(Modules.PROMOTION)
     const promotions = (
       await promotionModule.listActivePromotions(
-        { is_automatic: true },
+        { is_automatic: true, campaign: { id: [campaign_id] } },
         {
           relations: [
             "campaign",
@@ -60,7 +62,7 @@ export const resolveFlashSaleProductIdsStep = createStep(
     // (2) แปลง rule — นับเฉพาะ standard + items (ชุดเดียวกับที่ preview คิดราคา, กฎข้อ 48a)
     const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
     const query = container.resolve(ContainerRegistrationKeys.QUERY)
-    const filters: Record<string, unknown>[] = []
+    const filters: { promotionId: string; filter: Record<string, unknown> }[] = []
     const unconvertible: string[] = []
     for (const promotion of promotions as FlashPromotionLike[]) {
       if (promotion.type !== "standard" || promotion.application_method?.target_type !== "items") {
@@ -68,7 +70,7 @@ export const resolveFlashSaleProductIdsStep = createStep(
       }
       const filter = flashTargetProductFilter(promotion)
       if (filter) {
-        filters.push(filter)
+        filters.push({ promotionId: promotion.id, filter })
       } else {
         unconvertible.push(promotion.id)
       }
@@ -78,11 +80,12 @@ export const resolveFlashSaleProductIdsStep = createStep(
     }
 
     // (3) query.graph ครั้งเดียวต่อ promotion (กฎข้อ 48e) — status published อยู่ในตัวกรองให้เพดานนับเฉพาะ published
+    // sales channel เป็น link ข้าม module จึงกรองในโค้ดหลังอ่าน ≤ MAX_PRODUCTS_PER_PROMOTION แถว — เพดานนับสินค้านอก channel ของ key ด้วย
     const channels = new Set(sales_channel_ids)
     const products = new Map<string, number>()
     const overCap: string[] = []
     await Promise.all(
-      filters.map(async (filter, i) => {
+      filters.map(async ({ promotionId, filter }) => {
         const { data, metadata } = await query.graph({
           entity: "product",
           fields: ["id", "created_at", "status", "sales_channels.id"],
@@ -90,7 +93,7 @@ export const resolveFlashSaleProductIdsStep = createStep(
           pagination: { skip: 0, take: MAX_PRODUCTS_PER_PROMOTION, order: { created_at: "DESC" } },
         })
         if ((metadata?.count ?? 0) > MAX_PRODUCTS_PER_PROMOTION) {
-          overCap.push(String(i))
+          overCap.push(promotionId)
         }
         for (const row of data as unknown as ProductRow[]) {
           if ((row.sales_channels ?? []).some((sc) => !!sc && channels.has(sc.id))) {
@@ -101,7 +104,7 @@ export const resolveFlashSaleProductIdsStep = createStep(
     )
     if (overCap.length) {
       logger.warn(
-        `flash-sale products: campaign ${campaign_id} has promotions matching more than ${MAX_PRODUCTS_PER_PROMOTION} products — counted the first ${MAX_PRODUCTS_PER_PROMOTION} each`
+        `flash-sale products: promotions ${overCap.join(",")} match more than ${MAX_PRODUCTS_PER_PROMOTION} products — counted the first ${MAX_PRODUCTS_PER_PROMOTION} each`
       )
     }
 

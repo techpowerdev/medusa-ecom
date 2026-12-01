@@ -33,24 +33,25 @@ $ TEST_TYPE=unit jest src/lib/__tests__/flash-sale-products.unit.spec.ts
 Test Suites: 1 passed, 1 total
 Tests:       23 passed, 23 total
 
-$ TEST_TYPE=integration:http jest --forceExit integration-tests/http/fs-42-flash-sale-products.spec.ts
+$ TEST_TYPE=integration:http jest --forceExit integration-tests/http/fs-42-flash-sale-products.spec.ts (หลังแก้ตาม review #712 + sync develop 2a33c6d0)
     AC-216 route GET /store/flash-sales/:campaign_id/products
-      ✓ (a)(e) pages published in-channel products of the campaign newest first, publicly with only the publishable key (9368 ms)
-      ✓ defaults to limit 12 / offset 0 (6333 ms)
-      ✓ (b) unions products of every convertible promotion of the campaign without duplicates (4057 ms)
-      ✓ (c) still answers 200 with the same products when the campaign is sold out (5672 ms)
-      ✓ (d) 404 not_found for unknown, ended and config-less campaigns; 400 for out-of-range limit/offset (5525 ms)
+      ✓ (a)(e) pages published in-channel products of the campaign newest first, publicly with only the publishable key (2636 ms)
+      ✓ defaults to limit 12 / offset 0 (3302 ms)
+      ✓ (b) unions products of every convertible promotion of the campaign without duplicates (1914 ms)
+      ✓ (b) ANDs two rules on the same key of one promotion ($and in query.graph — not last-rule-wins) (2159 ms)
+      ✓ (c) still answers 200 with the same products when the campaign is sold out (1483 ms)
+      ✓ (d) 404 not_found for unknown, ended and config-less campaigns; 400 for out-of-range limit/offset (1727 ms)
     AC-217 product_ids match Medusa's flash preview for every attribute
-      ✓ items.product.id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2426 ms)
-      ✓ items.product_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2611 ms)
-      ✓ items.variant_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (1485 ms)
-      ✓ items.product.collection_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (1800 ms)
-      ✓ items.product.categories.id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2760 ms)
-      ✓ items.product.tags.id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2068 ms)
-      ✓ items.product.type_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2716 ms)
-      ✓ a promotion with an `ne` rule is not convertible: 200 empty list + one logger.warn with the promotion id (1466 ms)
+      ✓ items.product.id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (1788 ms)
+      ✓ items.product_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (1171 ms)
+      ✓ items.variant_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (1022 ms)
+      ✓ items.product.collection_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (1978 ms)
+      ✓ items.product.categories.id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (626 ms)
+      ✓ items.product.tags.id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (652 ms)
+      ✓ items.product.type_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (1050 ms)
+      ✓ a promotion with an `ne` rule is not convertible: 200 empty list + one logger.warn with the promotion id (1143 ms)
 Test Suites: 1 passed, 1 total
-Tests:       13 passed, 13 total
+Tests:       14 passed, 14 total
 
 $ pnpm --filter backend test:unit
 Test Suites: 1 failed, 145 passed, 146 total

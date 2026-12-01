@@ -215,6 +215,20 @@ medusaIntegrationTestRunner({
         expect(res.data.product_ids).toEqual(expect.arrayContaining(inC))
       })
 
+      it("(b) ANDs two rules on the same key of one promotion ($and in query.graph — not last-rule-wins)", async () => {
+        const extra = (await createProduct()).id
+        await createPromotion(campaignId, [
+          { attribute: "items.product.id", operator: "in", values: [outsideC] },
+          { attribute: "items.product_id", operator: "in", values: [outsideC, extra] },
+        ])
+
+        const res = await get(`/store/flash-sales/${campaignId}/products?limit=100`)
+        expect(res.status).toBe(200)
+        expect(res.data.count).toBe(7)
+        expect(res.data.product_ids).toContain(outsideC)
+        expect(res.data.product_ids).not.toContain(extra)
+      })
+
       it("(c) still answers 200 with the same products when the campaign is sold out", async () => {
         const flashSale: FlashSaleModuleService = container.resolve(FLASH_SALE_MODULE)
         const [config] = await flashSale.listFlashSaleConfigs({ campaign_id: campaignId }, { select: ["id"] })
