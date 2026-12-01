@@ -18,6 +18,16 @@ export const getAuthHeaders = async (): Promise<
   }
 }
 
+// CORE-102 (review #691 nit 2): marker ที่ `app/api/session-expired/route.ts` ตั้งเมื่อตรวจซ้ำแล้ว token ไม่ใช่ 401
+export const hasSessionCheckMarker = async (): Promise<boolean> => {
+  try {
+    const cookies = await nextCookies()
+    return cookies.has("_medusa_session_check")
+  } catch {
+    return false
+  }
+}
+
 export const getCacheTag = async (tag: string): Promise<string> => {
   try {
     const cookies = await nextCookies()

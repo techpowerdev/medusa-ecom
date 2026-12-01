@@ -1,4 +1,5 @@
 import { HttpTypes } from "@medusajs/types"
+import { CURRENT_PATH_HEADER } from "@lib/util/login-return"
 import { clearStaleCartCookie } from "@lib/util/stale-cart-cookie"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -86,11 +87,27 @@ async function getCountryCode(
 }
 
 /**
+ * CORE-103 (spec 01 กฎข้อ 165a): path + query ของหน้า (ไม่รวม `_rsc` ของ client router) ให้ server component ที่ไม่ได้รับ searchParams
+ * ใส่เป็น `return_to` ตอนพาไปหน้า login (ค่าจาก client ถูกเขียนทับเสมอ และผู้ใช้ตรวจด้วย `safeReturnTo` อีกชั้น)
+ */
+function withCurrentPath(request: NextRequest) {
+  const headers = new Headers(request.headers)
+  const search = new URLSearchParams(request.nextUrl.search)
+  search.delete("_rsc")
+  headers.set(
+    CURRENT_PATH_HEADER,
+    `${request.nextUrl.pathname}${search.size ? `?${search}` : ""}`
+  )
+  return headers
+}
+
+/**
  * Middleware: เลือก region จาก URL และล้าง cookie cart ที่ค้าง (CORE-14) — onboarding ของ starter ถูกลบแล้ว (CORE-18)
  */
 export async function middleware(request: NextRequest) {
+  // CORE-103 (กฎข้อ 165a — review #692 nit 1): ทุกสาขาที่ส่ง request ต่อเขียนทับ `x-storefront-path` ด้วย path จริง
   if (request.nextUrl.pathname.includes(".")) {
-    return NextResponse.next()
+    return NextResponse.next({ request: { headers: withCurrentPath(request) } })
   }
 
   const cacheIdCookie = request.cookies.get("_medusa_cache_id")
@@ -108,8 +125,10 @@ export async function middleware(request: NextRequest) {
   // crawlers get the storefront content directly from the root URL.
   if (urlHasCountry || request.nextUrl.pathname === "/") {
     const response = urlHasCountry
-      ? NextResponse.next()
-      : NextResponse.rewrite(new URL(`/${country}`, request.url))
+      ? NextResponse.next({ request: { headers: withCurrentPath(request) } })
+      : NextResponse.rewrite(new URL(`/${country}`, request.url), {
+          request: { headers: withCurrentPath(request) },
+        })
     if (!cacheIdCookie) {
       response.cookies.set("_medusa_cache_id", cacheId, {
         maxAge: 60 * 60 * 24,

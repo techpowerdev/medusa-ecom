@@ -79,3 +79,25 @@ describe("integration test ใช้ worker เดียวที่ถูก re
     }
   )
 })
+
+// OPS-47 (spec 07 กฎข้อ 27f): DataTable ของ @medusajs/ui 4.3 import @tanstack/react-table 9 (ESM-only, "type": "module")
+// ภายใต้ --experimental-vm-modules jest ถือไฟล์นั้นเป็น ESM แล้ว require() ไม่ได้ ("Must use import to load ES Module")
+// ก่อนถึง transformIgnorePatterns — unit (ที่โหลด @medusajs/dashboard/lib) จึงรันแบบ CJS และให้ swc แปลง @tanstack
+describe("test:unit โหลด @tanstack ESM-only ได้ (spec 07 กฎข้อ 27f)", () => {
+  const scripts = (require("../../package.json") as { scripts: Record<string, string> }).scripts
+
+  it("test:unit ไม่ตั้ง --experimental-vm-modules", () => {
+    expect(scripts["test:unit"]).not.toMatch(/experimental-vm-modules/)
+  })
+
+  it("transformIgnorePatterns ยกเว้น @tanstack และ path-to-regexp (รวม path .pnpm) แต่ยังไม่แปลง node_modules อื่น", () => {
+    const patterns = (require("../../jest.config.js") as { transformIgnorePatterns: string[] }).transformIgnorePatterns.map(
+      (p) => new RegExp(p)
+    )
+    const ignored = (file: string) => patterns.some((p) => p.test(file))
+    expect(ignored("/r/node_modules/.pnpm/@tanstack+react-table@9.3.1_x/node_modules/@tanstack/react-table/dist/index.js")).toBe(false)
+    expect(ignored("/r/node_modules/@tanstack/table-core/dist/index.js")).toBe(false)
+    expect(ignored("/r/node_modules/.pnpm/path-to-regexp@9.0.0/node_modules/path-to-regexp/dist/index.js")).toBe(false)
+    expect(ignored("/r/node_modules/.pnpm/react@19.3.1/node_modules/react/index.js")).toBe(true)
+  })
+})

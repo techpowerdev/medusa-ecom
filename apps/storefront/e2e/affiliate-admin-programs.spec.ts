@@ -113,6 +113,8 @@ test("AC-42: สร้างด้วย dblclick ยิง POST ครั้ง
     await expect(options).toHaveText(["published", "ended"])
     await evidence("03-published-status-options")
     await page.keyboard.press("Escape")
+    // OPS-47: admin 2.23 (React 19 / radix-ui 1.8) — Escape ตัวที่สองที่มาก่อน listbox ปิดเสร็จไม่ถึง Drawer → รอ listbox ปิดก่อน (ไม่รอเวลา)
+    await expect(options).toHaveCount(0)
     await page.keyboard.press("Escape")
     await expect(save).toBeHidden()
   })

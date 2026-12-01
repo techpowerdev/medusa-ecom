@@ -100,6 +100,8 @@ describe("parity en/th (AC-2, กฎ 5)", () => {
     expect(parityIssues(en, { ...th, a: { b: "ออก", c: "{{m}} รายการ" } })).toEqual(["{{var}} ไม่ตรง: a.c"])
     expect(parityIssues(en, { ...th, a: { b: "Leave", c: "{{n}} รายการ" } })).toEqual(["th ไม่มีอักษรไทย: a.b"])
     expect(parityIssues(en, { ...th, a: { b: "Leave", c: "{{n}} รายการ" } }, ["a.b"])).toEqual([])
+    // spec 07 กฎข้อ 27g (OPS-47): i18next 27 fallback ค่าว่างเป็นอังกฤษ → ค่าว่างล้มแม้ key อยู่ใน latinKeys
+    expect(parityIssues(en, { ...th, a: { b: " ", c: "{{n}} รายการ" } }, ["a.b"])).toEqual(["th ค่าว่าง: a.b"])
   })
 })
 
@@ -177,13 +179,14 @@ describe("t ตอนรัน + instance แยก (AC-4, กฎ 4, 8, 11, 16)"
     expect(map({ path: ["starts_at"] })).toMatch(THAI)
   })
 
-  it("(b) instance กลางของ i18next ไม่ถูก init — optionalInt ของ dashboard ยังได้ Invalid input", async () => {
+  // spec 07 กฎข้อ 27g (OPS-47): i18next 27 คืน "" (เดิม undefined → zod "Invalid input") — ข้อความต่อช่องมาจาก withFieldMessage + fieldErrorMap
+  it("(b) instance กลางของ i18next ไม่ถูก init — optionalInt ของ dashboard ได้ข้อความว่าง", async () => {
     expect(i18next.isInitialized).toBeFalsy()
     expect(getI18n()).not.toBe(i18next)
     const { optionalInt } = await import("@medusajs/dashboard/lib")
     const parsed = optionalInt.safeParse("1.5")
     expect(parsed.success).toBe(false)
-    expect(parsed.error?.issues[0].message).toBe("Invalid input")
+    expect(parsed.error?.issues[0].message).toBe("")
   })
 
   it("(c) require ทุก lib/*.ts (ยกเว้น client.ts) และ i18n/t.ts ก่อน init ไม่ throw", () => {

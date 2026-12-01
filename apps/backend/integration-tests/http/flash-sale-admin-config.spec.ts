@@ -123,11 +123,12 @@ medusaIntegrationTestRunner({
         { id: promo["FS5-AUTO-MISSING"] },
         { relations: ["rules", "rules.values"] }
       )
+      // ภาคผนวก ADR-009 (OPS-47): rule ใหม่เป็น `eq "false"`
       expect(added.rules).toEqual([
         expect.objectContaining({
           attribute: EXCLUSIVITY_CODE_APPLIED_ATTRIBUTE,
-          operator: "ne",
-          values: [expect.objectContaining({ value: "true" })],
+          operator: "eq",
+          values: [expect.objectContaining({ value: "false" })],
         }),
       ])
     })

@@ -211,7 +211,8 @@ medusaIntegrationTestRunner({
       })
     })
 
-    it("accepts the exclusivity rule (custom attribute, operator ne) via admin API", async () => {
+    // ภาคผนวก ADR-009 (owner 2026-12-01, OPS-47): rule เป็น `eq "false"` (เดิม `ne "true"`)
+    it("accepts the exclusivity rule (custom attribute, operator eq false) via admin API", async () => {
       const { data } = await api.get(
         `/admin/promotions/${promotionIds[F_CODE]}?fields=id,is_automatic,*rules,*rules.values`,
         adminHeaders
@@ -220,8 +221,8 @@ medusaIntegrationTestRunner({
       expect(data.promotion.rules).toEqual([
         expect.objectContaining({
           attribute: EXCLUSIVITY_CODE_APPLIED_ATTRIBUTE,
-          operator: "ne",
-          values: [expect.objectContaining({ value: "true" })],
+          operator: "eq",
+          values: [expect.objectContaining({ value: "false" })],
         }),
       ])
     })

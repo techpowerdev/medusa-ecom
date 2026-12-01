@@ -46,9 +46,12 @@ export const ImportCodes = ({ poolId }: { poolId: string }) => {
         <input
           ref={inputRef}
           type="file"
+          data-testid="evoucher-import-file"
           accept=".csv,text/csv"
           aria-label={t("import.fileLabel")}
-          className="txt-compact-small text-ui-fg-subtle"
+          // OPS-47 D1: preflight ของ Tailwind 4 (admin 2.23) reset `::file-selector-button` → คืนหน้าตาปุ่มเท่ากับ develop
+          // (ค่าเริ่มต้นของ browser ที่ Tailwind 3 ไม่ reset — วัด computed style จาก admin CSS ของ 8c8441fe)
+          className="txt-compact-small text-ui-fg-subtle file:[border:2px_outset_rgb(0,0,0)] file:bg-[rgb(239,239,239)] file:px-1.5 file:py-px file:text-black"
           onChange={(e) => {
             importOnce.release()
             setFile(e.target.files?.[0] ?? null)

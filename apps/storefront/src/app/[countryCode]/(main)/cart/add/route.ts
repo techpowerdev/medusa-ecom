@@ -10,6 +10,8 @@ import { HttpTypes } from "@medusajs/types"
 import { activateCart } from "@lib/util/server-cart"
 import { getRequestOrigin } from "@lib/util/site"
 import { friendlyErrorMessage } from "@lib/util/error-message"
+import { expireSession } from "@lib/data/session"
+import { isSessionExpiredError, withSessionExpiredNotice } from "@lib/util/login-notice"
 import { isEqual } from "lodash"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -90,12 +92,15 @@ export async function POST(
   }
 
   // CORE-6: ไม่มี guest — ยังไม่ล็อกอินให้ไปหน้า login พร้อม variant ที่ค้างไว้
+  const loginPath = loginPathForAddToCart(countryCode, variantId, quantity)
   const headers = await getAuthHeaders()
   if (!("authorization" in headers)) {
-    return NextResponse.redirect(
-      `${getRequestOrigin(request)}${loginPathForAddToCart(countryCode, variantId, quantity)}`,
-      303
-    )
+    return NextResponse.redirect(`${getRequestOrigin(request)}${loginPath}`, 303)
+  }
+  // CORE-102 (spec 01 กฎข้อ 164a): JWT ใช้ไม่ได้ (401) → ล้าง JWT แล้วไปหน้า login เดิมพร้อม notice — ไม่ลอง cart ใหม่
+  const sessionExpired = async () => {
+    await expireSession()
+    return NextResponse.redirect(`${getRequestOrigin(request)}${withSessionExpiredNotice(loginPath)}`, 303)
   }
 
   const existingCartId = await getCartId()
@@ -109,6 +114,9 @@ export async function POST(
       headers
     )
   } catch (error) {
+    if (isSessionExpiredError(error)) {
+      return sessionExpired()
+    }
     if (!existingCartId) {
       console.error(error)
       return new NextResponse(friendlyErrorMessage(error, ADD_FAILED), {
@@ -125,6 +133,9 @@ export async function POST(
         headers
       )
     } catch (retryError) {
+      if (isSessionExpiredError(retryError)) {
+        return sessionExpired()
+      }
       console.error(retryError)
       return new NextResponse(friendlyErrorMessage(retryError, ADD_FAILED), {
         status: 400,

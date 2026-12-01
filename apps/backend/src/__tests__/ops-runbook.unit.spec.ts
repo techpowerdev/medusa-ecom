@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "fs"
+import { existsSync, readdirSync, readFileSync } from "fs"
 import { createRequire } from "module"
 import path from "path"
 
@@ -428,5 +428,25 @@ describe("OPS-46 runbook อัปเกรด/ย้อนกลับ Medusa (
   it('หัวข้อ "ตรวจสอบ" ระบุว่า ops-runbook.unit.spec.ts ครอบคลุม "อัปเกรด/ย้อนกลับ Medusa"', () => {
     const verify = section(doc, "ตรวจสอบ") ?? ""
     expect(verify).toMatch(/ops-runbook\.unit\.spec\.ts[^\n]*อัปเกรด\/ย้อนกลับ Medusa/)
+  })
+})
+
+// OPS-47 (ภาคผนวก ADR-009, owner 2026-12-01): runbook ระบุ migration ของ rule exclusivity + SQL ตรวจ + ผลต่อการย้อนกลับ
+describe("OPS-47 runbook migration rule exclusivity", () => {
+  const body = section(readFileSync(path.join(repoRoot, "docs/ops/production.md"), "utf8"), "อัปเกรด/ย้อนกลับ Medusa") ?? ""
+
+  it.each([
+    "exclusivity-rule-eq-false",
+    "db:migrate",
+    "script_migrations",
+    "exclusivity.code_applied",
+    'eq "false"',
+    "ย้อนกลับไป image ก่อน OPS-47",
+  ])("หัวข้อมี %s", (word) => {
+    expect(body).toContain(word)
+  })
+
+  it("migration script ที่ runbook อ้างมีอยู่จริง", () => {
+    expect(existsSync(path.join(repoRoot, "apps/backend/src/migration-scripts/exclusivity-rule-eq-false.ts"))).toBe(true)
   })
 })

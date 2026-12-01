@@ -485,3 +485,33 @@ test.describe("ADM-25: refetch ของ Codes ล้มขณะมีข้อ
     await evidence("01-codes-refetch-fail-keeps-rows")
   })
 })
+
+// OPS-47 D1 (qa #688): admin 2.23 ใช้ Tailwind 4 — preflight reset `::file-selector-button` (ไม่มีกรอบ/พื้น) ปุ่ม "Choose File" ของ Import CSV
+// ต้องยังเป็นปุ่มเท่ากับ develop ก่อน bump: computed style ที่วัดจาก admin CSS ของ develop 8c8441fe (Tailwind 3 = ค่าเริ่มต้นของ Chromium)
+test.describe("OPS-47 D1: ปุ่มเลือกไฟล์ของ Import CSV", () => {
+  test("::file-selector-button มีกรอบ/พื้น/padding เท่ากับ develop (2px outset, rgb(239,239,239), 1px 6px)", async ({ page, request }) => {
+    test.setTimeout(120_000)
+    const admin = await adminHeaders(request)
+    const { variantId } = await createVoucher(request, admin, 1)
+    const { pools } = await call(request, admin, `/admin/evoucher/pools?variant_id=${variantId}&limit=1&offset=0`)
+    await loginAdmin(page)
+    await page.goto(`${BACKEND_URL}/app/evouchers/pools/${pools[0].id}`)
+    const file = page.getByTestId("evoucher-import-file")
+    await expect(file).toBeVisible()
+    const style = await file.evaluate((el) => {
+      const s = getComputedStyle(el, "::file-selector-button")
+      return {
+        border: `${s.borderTopWidth} ${s.borderTopStyle} ${s.borderTopColor}`,
+        background: s.backgroundColor,
+        padding: `${s.paddingTop} ${s.paddingLeft}`,
+        color: s.color,
+      }
+    })
+    expect(style).toEqual({
+      border: "2px outset rgb(0, 0, 0)",
+      background: "rgb(239, 239, 239)",
+      padding: "1px 6px",
+      color: "rgb(0, 0, 0)",
+    })
+  })
+})

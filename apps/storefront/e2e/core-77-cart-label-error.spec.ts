@@ -79,7 +79,8 @@ test('AC-176: อ่าน cart ของ nav ล้ม (500) → "ตะกร�
     failing = false
     reads = 0
     await page.getByTestId("nav-account-link").click()
-    await expect(page).toHaveURL(new RegExp(`/${CC}/account$`))
+    // CORE-103 (spec 01 กฎข้อ 165a): ลิงก์บัญชีพก return_to ของหน้าที่อยู่ — ตรวจ path
+    await expect(page).toHaveURL((url) => url.pathname === `/${CC}/account`)
     await expect(link).toHaveText(`ตะกร้า (${QUANTITY})`)
     await expect(link).not.toHaveAttribute("aria-busy")
     expect(reads, "จำนวน request อ่าน cart ของ nav ต่อการเปลี่ยนหน้า").toBeLessThanOrEqual(2)

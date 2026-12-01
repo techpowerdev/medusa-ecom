@@ -228,13 +228,21 @@ test("AC-122: browser มี cookie cart D ของ A อยู่แล้ว�
   const cartD = await createCart(request, pk, headersA)
   await setMetadata(request, headersA, { active_cart_id: cartOther })
 
-  await step("JWT ค้าง (ใช้ไม่ได้) + cookie cart D → login ผ่านฟอร์ม → cookie ยังเป็น D", async () => {
-    // มี jwt → middleware ของ AC-43 ไม่ล้าง cookie cart ตอนเปิดหน้า login
-    await context.addCookies([
-      { name: "_medusa_jwt", value: "stale-token", url: baseURL! },
-      { name: "_medusa_cart_id", value: cartD, url: baseURL! },
-    ])
-    await loginViaForm(page, a)
+  await step("cookie cart D ตอนส่งฟอร์ม login → cookie ยังเป็น D", async () => {
+    // เดิมใช้ JWT ค้าง (ใช้ไม่ได้) ให้ middleware ของ AC-43 ไม่ล้าง cookie cart ตอนเปิดหน้า login — CORE-102 (กฎข้อ 164b) ล้าง JWT
+    // ที่ backend ตอบ 401 แล้ว จึงตั้ง cookie D หลังหน้า login โหลด: request ของ server action ไม่ถูกล้าง cookie cart (กฎข้อ 84)
+    // ส่วน GET prefetch ของลิงก์ (ไม่มี JWT) ถูกล้างตาม AC-43 — ตัดเฉพาะ request ที่มี `next-router-prefetch` แบบ CORE-101 (กฎข้อ 163b)
+    await page.route("**/*", (route) =>
+      route.request().headers()["next-router-prefetch"] !== undefined ? route.abort() : route.fallback()
+    )
+    await page.goto(`/${CC}/account`)
+    await expect(page.getByTestId("login-page")).toBeVisible()
+    await context.addCookies([{ name: "_medusa_cart_id", value: cartD, url: baseURL! }])
+    await page.getByTestId("email-input").fill(a.email)
+    await page.getByTestId("password-input").fill(a.password)
+    await page.getByTestId("sign-in-button").click()
+    await expect(page.getByTestId("customer-email")).toHaveText(a.email)
+    await expect(page.getByTestId("login-error-message")).toHaveCount(0)
     expect(await cartCookie(context)).toBe(cartD)
   })
 })

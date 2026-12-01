@@ -2,7 +2,7 @@ import { readFileSync } from "fs"
 import path from "path"
 
 // PAY-24 (spec 06 กฎข้อ 27, AC-37 static): ผู้ส่งอีเมลหา OPS_ALERT_EMAIL เดิม 3 ที่ใช้ sendOpsAlert
-// (helper soft-delete แถว `failure` ก่อนส่งใหม่ — Notification module 2.22.1 ส่งซ้ำแถว failure ไม่หยุด)
+// (helper ส่งซ้ำแถว `failure` ผ่าน createNotifications — Notification module 2.22.7 retry ด้วย id เดิม; OPS-45 ถอด soft-delete)
 const SENDERS = [
   "src/subscribers/payment-webhook-orphan.ts",
   "src/subscribers/group-buy-payment-captured.ts",

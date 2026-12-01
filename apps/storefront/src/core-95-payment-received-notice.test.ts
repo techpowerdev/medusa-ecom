@@ -67,11 +67,13 @@ const THAI = /[฀-๿]/
 const CARD = "pp_stripe_stripe"
 const MANUAL = "pp_system_default"
 const NOTICE_PATH = "/th/account?notice=payment_received"
+const REVIEW_LOGIN_PATH = "/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dreview"
 
 describe("helper (CORE-95)", () => {
-  it("unauthorizedLoginPath: ตัดเงินแล้ว → notice=payment_received; ยังไม่ตัดเงิน → /<cc>/account เปล่า", () => {
+  // CORE-103 (กฎข้อ 165a): ยังไม่ตัดเงิน → return_to ขั้น review (เดิม /<cc>/account เปล่า)
+  it("unauthorizedLoginPath: ตัดเงินแล้ว → notice=payment_received; ยังไม่ตัดเงิน → return_to ขั้น review", () => {
     expect(unauthorizedLoginPath("th", true)).toBe(NOTICE_PATH)
-    expect(unauthorizedLoginPath("th", false)).toBe("/th/account")
+    expect(unauthorizedLoginPath("th", false)).toBe(REVIEW_LOGIN_PATH)
   })
 
   it("ข้อความ notice เป็นไทยตาม owner", () => {
@@ -149,7 +151,7 @@ describe("ปุ่มยืนยันคำสั่งซื้อ: ปล�
   const KINDS = [{ kind: "unauthorized" }, { kind: "failed" }, { kind: "processing" }, { kind: "refunded", code: "FLASH_SOLD_OUT" }]
   const TABLE: [string, { kind: string }, string | null][] = [
     ...KINDS.map((o): [string, { kind: string }, string | null] => [CARD, o, o.kind === "unauthorized" ? NOTICE_PATH : null]),
-    ...KINDS.map((o): [string, { kind: string }, string | null] => [MANUAL, o, o.kind === "unauthorized" ? "/th/account" : null]),
+    ...KINDS.map((o): [string, { kind: string }, string | null] => [MANUAL, o, o.kind === "unauthorized" ? REVIEW_LOGIN_PATH : null]),
   ]
 
   it.each(TABLE)("%s + %j → %j", async (provider, outcome, expected) => {

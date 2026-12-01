@@ -1,4 +1,4 @@
-import { updateCartPromotionsWorkflow } from "@medusajs/medusa/core-flows"
+import { computeAdjustmentsForPreviewWorkflow, updateCartPromotionsWorkflow } from "@medusajs/medusa/core-flows"
 import { StepResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
@@ -9,6 +9,7 @@ import {
   exclusivityPromotionContext,
   hasCompletionConflict,
   introducesGroupBuyConflict,
+  isExclusiveAutomatic,
   isGroupBuyCode,
   resolvePromoCodes,
 } from "../../lib/promotion-exclusivity"
@@ -96,6 +97,24 @@ updateCartPromotionsWorkflow.hooks.setPromotionContext(
     await restoreFlashAllocations(container, data)
   }
 )
+
+// ภาคผนวก ADR-009 ข้อ 3 (owner 2026-12-01 ข้อ a, OPS-47): rule เป็น `eq "false"` → flow ที่ไม่ส่ง context ตัด flash ทิ้ง
+// order edit/exchange ที่ carry over promotion (`computeAdjustmentsForPreviewWorkflow`) ส่ง code จาก `order.promotions` ตรง
+// บน 2.22.7 flash ที่ order มีอยู่แล้วยังได้ต่อ ส่วน flash ที่ค้นหาอัตโนมัติไม่ได้ → `"false"` เฉพาะเมื่อ order มี exclusive automatic อยู่แล้ว
+// ไม่งั้น `"true"` — ผลเท่า 2.22.7 ทุกเคสที่วัด ยกเว้น order ที่มี flash A แล้วเพิ่มสินค้าของ flash B (ได้ flash B — owner ยอมรับ;
+// context เดียวแยก flash เดิมกับ flash แคมเปญอื่นไม่ได้) ไม่บังคับ per_customer_limit เหมือน 2.22.7 (allocation ของ FS-31 อยู่ที่ cart)
+// — `ops-47-exclusivity-orders.spec.ts`; ไม่เขียนข้อมูลจึงไม่มี compensation
+computeAdjustmentsForPreviewWorkflow.hooks.setPromotionContext(async ({ order }, { container }) => {
+  const codes = present(((order as CartLike).promotions ?? []).map((p) => p?.code))
+  const promotions = await listPromotions(container, codes, [
+    "code",
+    "is_automatic",
+    "rules.attribute",
+    "rules.operator",
+    "rules.values.value",
+  ])
+  return new StepResponse(exclusivityPromotionContext(!promotions.some(isExclusiveAutomatic)))
+})
 
 // `GB-*` ห้ามอยู่กับ code อื่น — ไม่ปฏิเสธ flash + code (code ชนะผ่าน context ข้างบน)
 updateCartPromotionsWorkflow.hooks.validate(async ({ input, cart }, { container }) => {

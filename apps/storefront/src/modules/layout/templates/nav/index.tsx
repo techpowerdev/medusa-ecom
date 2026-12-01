@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { listRegions } from "@lib/data/regions"
 import { STORE_NAME } from "@lib/util/site"
 import { StoreRegion } from "@medusajs/types"
+import AccountLink from "@modules/common/components/account-link"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CartButton from "@modules/layout/components/cart-button"
 import Search from "@modules/layout/components/search"
@@ -36,13 +37,10 @@ export default async function Nav() {
           <div className="flex items-center gap-x-3 small:gap-x-6 h-full flex-1 basis-0 justify-end">
             <Search />
             <div className="hidden small:flex items-center gap-x-6 h-full">
-              <LocalizedClientLink
-                className="hover:text-foreground"
-                href="/account"
-                data-testid="nav-account-link"
-              >
+              {/* CORE-103 (spec 01 กฎข้อ 165a): พก return_to ของหน้าปัจจุบัน — login แล้วกลับหน้าเดิม */}
+              <AccountLink className="hover:text-foreground" data-testid="nav-account-link">
                 บัญชี
-              </LocalizedClientLink>
+              </AccountLink>
             </div>
             <Suspense
               fallback={

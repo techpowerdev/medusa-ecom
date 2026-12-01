@@ -676,8 +676,8 @@ guard ของ route admin/draft order (ไม่มีผู้ใช้หน
         **27b** = ส่วนของข้อ a ที่ render `PromptPayCheckout` ตัวเดิมต่อ + ข้อ b–d, f–h (renew อัตโนมัติ) — พร้อมเพย์เปลี่ยนจาก notice เป็น QR ใหม่
 30. (PAY-28 — owner 2026-11-29 จาก review #644; **ADR-036** ขยาย ADR-015 A ไปที่ route แก้ cart) guard "PI ชำระแล้ว ห้ามแก้ cart" ก่อน route ของ Medusa ที่ refresh payment collection:
     (a) middleware ใหม่ `guardPaidStripeSessionOfCart` (`src/api/store/carts/paid-session-guard.ts`) ลงทะเบียนใน `src/api/middlewares.ts` (ระบุ method — หลัง auth + ownership แบบ PAY-6) บน `POST /store/carts/:id`, `POST /store/carts/:id/line-items`,
-        `POST`/`DELETE /store/carts/:id/line-items/:line_id`, `POST`/`DELETE /store/carts/:id/promotions`, `POST /store/carts/:id/shipping-methods`, `POST /store/carts/:id/customer` (ตาราง "What Medusa" ข้างบน);
-        ไม่ครอบ `GET`, `/complete`, `/taxes`, `POST /store/carts`; route ของเราใต้ `src/api/store/**` ที่รัน workflow เหล่านี้กับ cart เดิม — builder grep แล้วเพิ่ม (ไม่พบ → ระบุใน PR);
+        `POST`/`DELETE /store/carts/:id/line-items/:line_id`, `POST`/`DELETE /store/carts/:id/promotions`, `POST /store/carts/:id/shipping-methods`, `POST /store/carts/:id/customer` (ตาราง "What Medusa" ข้างบน), `POST /store/carts/:id/taxes` (Medusa 2.23.0 refresh payment collection หลังคำนวณภาษี — OPS-47, spec 07 กฎข้อ 27j);
+        ไม่ครอบ `GET`, `/complete`, `POST /store/carts`; route ของเราใต้ `src/api/store/**` ที่รัน workflow เหล่านี้กับ cart เดิม — builder grep แล้วเพิ่ม (ไม่พบ → ระบุใน PR);
     (b) ตรรกะตรวจ**ตัวเดียว**กับ `guardPaidStripeSession`: แยกเป็นฟังก์ชันร่วม (เช่น `assertCollectionNotPaid(scope, collectionId)` ใน `stripe-session-guard.ts`) ให้สอง middleware เรียก — ไม่ copy;
         cart ไม่มี collection หรือไม่มี session Stripe ที่มี `data.id` → `next()` โดยไม่เรียก provider; collection ที่คืนเงินครบแล้ว (เกณฑ์เดียวกับ `resetRefundedCartPaymentCollection` ของ ADR-025) → `next()`;
         นอกนั้นตรวจทุก session ใต้ lock `cart_id` ตามตารางของ ADR-015 A (มี `authorized_at`/payment, PI `succeeded`/`requires_capture`/`processing` → 409 `PAYMENT_ALREADY_COMPLETED`; `NOT_ALLOWED` → `next()`; error อื่น → fail closed);
@@ -716,7 +716,7 @@ guard ของ route admin/draft order (ไม่มีผู้ใช้หน
 - ☑ AC-40 (PAY-28 #652, กฎข้อ 30) integration http ใหม่ `integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts` (mock provider/Stripe แบบ integration ของ PAY-6; ลูกค้าเจ้าของ cart):
   (a) cart มี session Stripe ที่ PI `succeeded` → ทุก route ในกฎข้อ 30a ได้ 409 `code: "PAYMENT_ALREADY_COMPLETED"` และ session เดิมยังอยู่ (**ล้มบน develop** — 200 + session ถูกลบ); PI `processing` และ session ที่มี `authorized_at` → 409 เดียวกัน;
   (b) PI `requires_action`/`canceled` → 200 และ Medusa ลบ session ตามเดิม (ยอดเปลี่ยน); cart ไม่มี session Stripe / session manual → 200 โดยไม่เรียก `authorizePaymentSession`; collection ที่คืนเงินครบแล้ว → 200;
-      provider error อื่น → ไม่ใช่ 2xx และ session ยังอยู่; `GET /store/carts/:id`, `POST /store/carts/:id/taxes` ไม่ผ่าน guard;
+      provider error อื่น → ไม่ใช่ 2xx และ session ยังอยู่; `GET /store/carts/:id` ไม่ผ่าน guard (`POST /store/carts/:id/taxes` ผ่าน guard ตั้งแต่ Medusa 2.23.0 — อยู่ใน (a) ตามกฎข้อ 30a, OPS-47 spec 07 AC-69);
   (c) หลัง 409 ของ (a) รัน `processPaymentWorkflow` ด้วย action `captured` ของ session นั้น → order `payment_status=captured` payment เดียว (ADR-015 เส้นทางเดิม); cart ที่ promotion หมดเวลา (เมื่อ FS-27 merge แล้ว) → ไม่มี order และ refund เต็มจำนวน
       (ถ้า PAY-28 merge ก่อน FS-27 ให้ FS-28 รับ (c) ส่วน `PROMOTION_ENDED` ไปใน AC-35 (d));
   (d) unit: ฟังก์ชันร่วมถูกเรียกจากทั้ง `guardPaidStripeSession` และ `guardPaidStripeSessionOfCart` (static: ไม่มีตรรกะ `authorizePaymentSession` ซ้ำสองไฟล์); unit ของ storefront: `applyPromotions` คืน `PAYMENT_ALREADY_COMPLETED` และ `actionErrorMessage` ได้ข้อความกฎข้อ 30d (ไม่เท่า fallback);

@@ -279,7 +279,8 @@ Links: `group_buy_group ↔ promotion`, `group_buy_campaign ↔ promotion_campai
    ของ `updateCartPromotionsWorkflow` ปฏิเสธด้วย `PROMOTION_NOT_COMBINABLE`; `joinGroupWorkflow` ขั้น 1 ตรวจซ้ำก่อน
    ใส่ code (409 `PROMOTION_NOT_COMBINABLE`)
    (b) flash + group buy ห้ามซ้อน: `GB-*` เป็น code จึงทำให้ hook `setPromotionContext` ตั้ง
-   `exclusivity.code_applied="true"` → ส่วนลด flash หลุด ส่วนลด GB ชนะ (สอดคล้อง spec 03 กฎข้อ 6)
+   `exclusivity.code_applied="true"` → ส่วนลด flash หลุด ส่วนลด GB ชนะ (สอดคล้อง spec 03 กฎข้อ 6); draft order ที่ `createOrderWorkflow`
+   สร้างไม่มี context นี้ → rule `eq "false"` ไม่ผ่าน ไม่ได้ flash (ภาคผนวก ADR-009 2026-12-01, OPS-47 — `group-buy-join.spec.ts` AC-14)
    (c) automatic promotion ที่ไม่มี exclusivity rule ยังซ้อนกับ `GB-*` ได้ตามปกติของ Medusa
    (d) ด่านสำรองตอน complete cart ตาม spec 03 กฎข้อ 6
 8. กลุ่มสำเร็จได้มากที่สุดครั้งเดียว; ขั้นตอน succeed/fail/cancel ต้อง idempotent และรันซ้ำได้

@@ -45,7 +45,9 @@ const medusaErrorHandler = errorHandler()
 export const businessErrorHandler: MedusaErrorHandlerFunction = (error, req, res, next) => {
   const code = codeOf(error)
   if (typeof code !== "string" || !BUSINESS_CONFLICT_CODES.has(code)) {
-    return medusaErrorHandler(error, req, res, next)
+    // OPS-47: ErrorRequestHandler ของ Express 5 คืน `unknown` — เรียกแล้วจบ (ไม่คืนค่า) ให้ตรง MedusaErrorHandlerFunction
+    medusaErrorHandler(error, req, res, next)
+    return
   }
 
   req.scope?.resolve(ContainerRegistrationKeys.LOGGER).info(`${code}: ${error.message}`)
