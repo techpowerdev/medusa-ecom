@@ -23,6 +23,9 @@ const POLL_ALLOW_LIST: Record<string, string> = {
   // PAY-27 (spec 06 กฎข้อ 29c)
   "promptpay-payment/index.tsx#PromptPayCheckout.renewFromAmountChange":
     "ยอดเปลี่ยนจน session ถูกลบ อ่านสถานะ PI เดิมเพื่อตัดสินว่าจะสร้าง session ใหม่หรือรอ order เท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ; QR ใหม่เปิดผ่าน showQr (sync ก่อน กฎ 31b)",
+  // PAY-29 (spec 06 กฎข้อ 31d)
+  "promptpay-payment/index.tsx#PromptPayCheckout.leaveExpiredSession":
+    "poll ได้ 401 (session หมด) อ่านสถานะ PI เพื่อเลือก notice ของหน้า login เท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ",
   // PAY-14 (spec 06 กฎข้อ 16 d)
   "payment-container/index.tsx#StripeCardFields":
     "ก่อน mount Payment Element อ่านสถานะ PI ของ session ที่เลือกเพื่อตัดสินว่าห้าม mount (PI จบแล้ว) เท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ; การชำระจริงเริ่มที่ confirmPayment ใน syncAffiliateBefore (กฎ 31a)",

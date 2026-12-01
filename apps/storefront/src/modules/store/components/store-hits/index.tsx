@@ -100,7 +100,7 @@ const StoreHits = ({ hitsPerPage, currencyCode, regionId }: StoreHitsProps) => {
                       >
                         {hit.title}
                       </p>
-                      <div className="flex items-center gap-x-2">
+                      <div className="flex flex-wrap items-center gap-x-2">
                         <CardFlashView
                           flash={flashPrices[hit.objectID]}
                           fallback={

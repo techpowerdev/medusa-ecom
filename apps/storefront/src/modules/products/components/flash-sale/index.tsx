@@ -182,8 +182,9 @@ export function CardFlashView({
   if ("sold_out" in flash) {
     return (
       <>
+        {/* CORE-109 (กฎข้อ 170): ป้ายไม่หักบรรทัด — กล่องราคาของการ์ด flex-wrap ให้ราคาขึ้นบรรทัดใหม่แทน */}
         <span
-          className="rounded-rounded bg-muted px-2 py-0.5 text-xs leading-5 font-normal text-muted-foreground"
+          className="whitespace-nowrap rounded-rounded bg-muted px-2 py-0.5 text-xs leading-5 font-normal text-muted-foreground"
           data-testid="flash-card-sold-out"
         >
           {FLASH_CARD_SOLD_OUT_TEXT}
