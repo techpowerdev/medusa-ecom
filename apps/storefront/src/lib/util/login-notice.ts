@@ -35,12 +35,12 @@ export const CART_ADDED_NOTICE = "เพิ่มสินค้าลงตะ�
 
 /** ต่อ (หรือแทน) `notice=cart_added` ท้าย `return_to` ที่ผ่าน safeReturnTo แล้ว — คง query อื่นตามลำดับเดิม */
 export const withCartAddedNotice = (returnTo: string) => {
-  const [path, query = ""] = returnTo.split("?")
-  const params = new URLSearchParams(query)
+  const i = returnTo.indexOf("?")
+  const path = i === -1 ? returnTo : returnTo.slice(0, i)
+  const params = new URLSearchParams(i === -1 ? "" : returnTo.slice(i + 1))
   params.set(LOGIN_NOTICE_PARAM, CART_ADDED)
   return `${path}?${params}`
 }
-
 
 export type LoginNotice = typeof PAYMENT_RECEIVED | typeof SESSION_EXPIRED
 

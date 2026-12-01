@@ -61,6 +61,8 @@ describe("helper", () => {
     expect(withCartAddedNotice("/th/products/t-shirt")).toBe(`/th/products/t-shirt?notice=${CART_ADDED}`)
     expect(withCartAddedNotice(PDP)).toBe(`${PDP}&notice=${CART_ADDED}`)
     expect(withCartAddedNotice("/th/store?notice=x&page=2")).toBe(`/th/store?notice=${CART_ADDED}&page=2`)
+    // `?` ซ้อนใน query (review #694 nit 1) — ต้องไม่ตัดส่วนหลัง `?` ตัวที่สอง
+    expect(withCartAddedNotice("/th/store?q=a?b")).toBe(`/th/store?q=a%3Fb&notice=${CART_ADDED}`)
   })
 
   it("loginPathForAddToCart พก return_to ที่ผ่าน safeReturnTo เท่านั้น", () => {
