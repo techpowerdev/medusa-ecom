@@ -109,10 +109,17 @@ const storeHeaders = (pk: string, customer: Customer): Headers => ({
   "x-publishable-api-key": pk,
 })
 
+/**
+ * SEC-2 (spec 07 กฎข้อ 30d4, CI #705): ข้อความของ `expect(x, "<ข้อความ>")` เป็นชื่อ step ใน HTML report ทุก run (ผ่านก็เก็บ) —
+ * body ของ response (มีอีเมลของ cart/customer เช่นอีเมลคืนเงินพร้อมเพย์ของ pay-19) ใส่เฉพาะเมื่อ status ไม่ตรง
+ */
+const statusDetail = async (res: APIResponse, what: string, status = 200) =>
+  res.status() === status ? what : `${what}: ${await res.text()}`
+
 /** status 200 แล้วคืน body (CORE-67: export ให้ spec ใช้ร่วม — เดิมซ้ำใน core-65/66) */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- payload ของ store API ใน e2e
 export const ok = async (res: APIResponse, what: string): Promise<any> => {
-  expect(res.status(), `${what}: ${await res.text()}`).toBe(200)
+  expect(res.status(), await statusDetail(res, what)).toBe(200)
   return res.json()
 }
 
@@ -224,7 +231,8 @@ export async function completeCart(
     await request.post(`${BACKEND_URL}/store/carts/${cartId}/complete`, { headers }),
     "complete cart"
   )
-  expect(completed.type, JSON.stringify(completed)).toBe("order")
+  // ข้อความ = ชื่อ step ของ report (กฎข้อ 30d4) — body ของ cart (มีอีเมล) เฉพาะเมื่อไม่ได้ order
+  expect(completed.type, completed.type === "order" ? "complete cart คืน order" : `complete cart: ${JSON.stringify(completed)}`).toBe("order")
   return { id: completed.order.id, displayId: completed.order.display_id }
 }
 
@@ -241,11 +249,11 @@ export async function fulfillAndShip(request: APIRequestContext, admin: Headers,
     headers: admin,
     data: { items },
   })
-  expect(fulfilled.status(), await fulfilled.text()).toBe(200)
+  expect(fulfilled.status(), await statusDetail(fulfilled, "fulfillment")).toBe(200)
   const fulfillmentId = (await fulfilled.json()).order.fulfillments[0].id
   const shipped = await request.post(`${BACKEND_URL}/admin/orders/${orderId}/fulfillments/${fulfillmentId}/shipments`, {
     headers: admin,
     data: { items },
   })
-  expect(shipped.status(), await shipped.text()).toBe(200)
+  expect(shipped.status(), await statusDetail(shipped, "shipment")).toBe(200)
 }

@@ -111,7 +111,8 @@ export async function checkoutToPayment(
   await page.getByTestId("shipping-postal-code-input").fill("10110")
   await page.getByTestId("shipping-city-input").fill("Bangkok")
   await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
-  await page.getByTestId("shipping-email-input").fill(customer.email)
+  // ฟอร์มเติมอีเมลของ customer ที่ล็อกอินให้เอง (CORE-52) — ไม่ fill: ชื่อ step `Fill "<อีเมล>"` ลง HTML report (กฎข้อ 30d4, CI #705)
+  await expect(page.getByTestId("shipping-email-input")).toHaveValue(customer.email)
   await page.getByTestId("submit-address-button").click()
 
   const standardId = await shippingOptionId(request, context, pk, customer, "Standard")

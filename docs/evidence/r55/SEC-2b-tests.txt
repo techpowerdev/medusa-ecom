@@ -1,0 +1,279 @@
+# SEC-2b — ผล test (spec 07 กฎข้อ 30e–f, AC-212/213/214; ADR-040)
+# Node 22.23.4, Playwright 1.64.1, base develop a62a4825 — ไม่มีค่า secret ในไฟล์นี้ (path ของเครื่องตัดเหลือ path สัมพัทธ์)
+
+## RED: node --test tools/ci/e2e-secret-scan.test.mjs (ก่อนมี script)
+      "Error: Cannot find module 'tools/ci/e2e-secret-scan.mjs'\n" +
+    Error: Cannot find module 'tools/ci/e2e-secret-scan.mjs'
+# fail 8
+# pass 0
+# tests 8
+not ok 1 - (1) ไฟล์ข้อความมีค่าดิบ → exit 1, ::error:: มีชื่อ env + path และไม่มีค่า
+not ok 2 - (2) ค่าอยู่ใน entry deflate ของ zip (trace) → exit 1 + ชื่อ entry
+not ok 3 - (3) ค่าอยู่ใน zip ซ้อนใน base64 ของ <template id="playwrightReportBase64"> → exit 1
+not ok 4 - (4) รูป JSON-escape (ค่ามี " และ \\) และ encodeURIComponent → exit 1 ทั้งสองรูป
+not ok 5 - (5) dir สะอาด (ไฟล์, zip, HTML report) → exit 0 พร้อมจำนวนไฟล์/entry ที่สแกน
+not ok 6 - (6) env ว่าง/ไม่ตั้ง/สั้นกว่า 8 → ข้ามพร้อมชื่อ env, exit 0; dir ที่ไม่มี → บอกแล้วข้าม
+not ok 7 - (7) zip เสีย (.zip ที่ไม่ใช่ zip, central directory ชี้ผิด, deflate พัง, base64 ใน HTML ไม่ใช่ zip) → exit 1 ไม่ผ่านเงียบ
+
+## RED: jest ci-workflow.unit.spec.ts -t 'SEC-2|OPS-43' (ก่อนแก้ ci.yml)
+    ✕ shard อัปโหลด e2e-results-${{ matrix.shard }} ด้วย always() (+ สแกน secret ผ่าน — ADR-040) เก็บ 14 วัน (2 ms)
+    ✓ job รวม: checkout แบบ fetch-depth 0 และ download-artifact pattern e2e-results-* (if !cancelled()) ก่อนขั้นสรุป
+    ✓ ขั้นสรุป: --expect = จำนวน shard, --changed, $GITHUB_STEP_SUMMARY, if !cancelled() และอยู่ก่อนขั้นตัดสินผล (1 ms)
+    ✓ ขั้นสรุป: --changed มาจาก git diff --name-only --no-renames <base>...<head> -- apps/storefront/e2e (push = รายการว่าง)
+    ✓ lint-typecheck รัน node --test tools/ci/e2e-flaky-summary.test.mjs
+    ✕ ci.yml จริงผ่านทุกข้อ: หลัง test + Filter Stripe webhook lines, ก่อน upload ทุกตัว, !cancelled(), dir 4 + env 4, upload 3 ตัวรอสแกนผ่าน, lint-typecheck รัน node --test (2 ms)
+    ✕ mutation: ลบเงื่อนไขสแกนของ upload e2e-evidence-${{ matrix.shard }} → ล้ม
+    ✕ mutation: ลบเงื่อนไขสแกนของ upload e2e-results-${{ matrix.shard }} → ล้ม
+    ✕ mutation: ลบเงื่อนไขสแกนของ upload e2e-stripe-webhooks-${{ matrix.shard }} → ล้ม
+    ✕ mutation: ย้าย step สแกนไปหลัง upload ทุกตัว → ล้ม
+    ✕ mutation: ย้าย step สแกนไปก่อน Filter Stripe webhook lines → ล้ม
+    ✕ mutation: ตัด dir / --secret-env / if ของ step สแกน → ล้ม
+    Expected pattern: /^(\$\{\{ )?always\(\) && /
+    Received string:  "always()"
+    - Expected  - 1
+    + Received  + 3
+    - Array []
+    + Array [
+    +   "ไม่พบ step id secret-scan",
+    + ]
+    Expected: ArrayContaining ["upload e2e-evidence-${{ matrix.shard }} ไม่มีเงื่อนไข steps.secret-scan.outcome == 'success'"]
+    Received: ["ไม่พบ step id secret-scan"]
+    Expected: ArrayContaining ["upload e2e-results-${{ matrix.shard }} ไม่มีเงื่อนไข steps.secret-scan.outcome == 'success'"]
+    Received: ["ไม่พบ step id secret-scan"]
+    Expected: ArrayContaining ["upload e2e-stripe-webhooks-${{ matrix.shard }} ไม่มีเงื่อนไข steps.secret-scan.outcome == 'success'"]
+    Received: ["ไม่พบ step id secret-scan"]
+    Expected: >= 3
+    Received:    0
+    Expected: ArrayContaining ["secret-scan อยู่ก่อน Filter Stripe webhook lines"]
+    Received: ["ไม่พบ step id secret-scan"]
+Tests:       8 failed, 42 skipped, 4 passed, 54 total
+
+## GREEN: node --test tools/ci/e2e-secret-scan.test.mjs
+ok 1 - (1) ไฟล์ข้อความมีค่าดิบ → exit 1, ::error:: มีชื่อ env + path และไม่มีค่า
+ok 2 - (2) ค่าอยู่ใน entry deflate ของ zip (trace) → exit 1 + ชื่อ entry
+ok 3 - (3) ค่าอยู่ใน zip ซ้อนใน base64 ของ <template id="playwrightReportBase64"> → exit 1
+ok 4 - (4) รูป JSON-escape (ค่ามี " และ \\) และ encodeURIComponent → exit 1 ทั้งสองรูป
+ok 5 - (5) dir สะอาด (ไฟล์, zip, HTML report) → exit 0 พร้อมจำนวนไฟล์/entry ที่สแกน
+ok 6 - (6) env ว่าง/ไม่ตั้ง/สั้นกว่า 8 → ข้ามพร้อมชื่อ env, exit 0; dir ที่ไม่มี → บอกแล้วข้าม
+ok 7 - (7) zip เสีย (.zip ที่ไม่ใช่ zip, central directory ชี้ผิด, deflate พัง, base64 ใน HTML ไม่ใช่ zip) → exit 1 ไม่ผ่านเงียบ
+ok 8 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช้ผิด) ไม่ใช่ผ่าน
+# tests 8
+# pass 8
+# fail 0
+
+## GREEN: jest apps/backend/src/__tests__/ci-workflow.unit.spec.ts (รวม mutation ของ AC-213)
+  OPS-43 ci.yml สรุป test flaky ใน job storefront-e2e
+    ✓ shard อัปโหลด e2e-results-${{ matrix.shard }} ด้วย always() (+ สแกน secret ผ่าน — ADR-040) เก็บ 14 วัน (1 ms)
+    ✓ job รวม: checkout แบบ fetch-depth 0 และ download-artifact pattern e2e-results-* (if !cancelled()) ก่อนขั้นสรุป
+  SEC-2 ci.yml สแกน secret ใน artifact ของ e2e ก่อนอัปโหลด
+    ✓ ci.yml จริงผ่านทุกข้อ: หลัง test + Filter Stripe webhook lines, ก่อน upload ทุกตัว, !cancelled(), dir 4 + env 4, upload 3 ตัวรอสแกนผ่าน, lint-typecheck รัน node --test (1 ms)
+    ✓ mutation: ลบเงื่อนไขสแกนของ upload e2e-evidence-${{ matrix.shard }} → ล้ม
+    ✓ mutation: ลบเงื่อนไขสแกนของ upload e2e-results-${{ matrix.shard }} → ล้ม
+    ✓ mutation: ลบเงื่อนไขสแกนของ upload e2e-stripe-webhooks-${{ matrix.shard }} → ล้ม (1 ms)
+    ✓ mutation: ย้าย step สแกนไปหลัง upload ทุกตัว → ล้ม
+    ✓ mutation: ย้าย step สแกนไปก่อน Filter Stripe webhook lines → ล้ม
+    ✓ mutation: ตัด dir / --secret-env / if ของ step สแกน → ล้ม
+Tests:       54 passed, 54 total
+
+## AC-213 mutation ของไฟล์ ci.yml จริง (แก้แล้วรัน test "ci.yml จริงผ่านทุกข้อ" → ล้ม แล้วคืนไฟล์)
+### mutation 1: ลบ '&& steps.secret-scan.outcome == ...' ของ upload e2e-evidence
+    +   "upload e2e-evidence-${{ matrix.shard }} ไม่มีเงื่อนไข steps.secret-scan.outcome == 'success'",
+Tests:       1 failed, 53 skipped, 54 total
+### mutation 2: ย้าย step secret-scan ไปท้าย job (หลัง upload ทุกตัว)
+    +   "upload e2e-stripe-webhooks-${{ matrix.shard }} อยู่ก่อน secret-scan",
+    +   "upload e2e-evidence-${{ matrix.shard }} อยู่ก่อน secret-scan",
+    +   "upload e2e-results-${{ matrix.shard }} อยู่ก่อน secret-scan",
+Tests:       1 failed, 53 skipped, 54 total
+### mutation 3: ย้าย step secret-scan ไปก่อน 'Filter Stripe webhook lines for storefront-e2e'
+    +   "secret-scan อยู่ก่อน Filter Stripe webhook lines",
+Tests:       1 failed, 53 skipped, 54 total
+
+## GREEN: pnpm --filter backend test:unit
+Test Suites: 145 passed, 145 total
+Tests:       2885 passed, 2885 total
+## pnpm lint && pnpm typecheck: exit 0
+
+## AC-212 (8) artifact จริงในเครื่อง (backend :9270 build production, storefront :8270)
+### หลัง SEC-2a: playwright test --project=chromium --trace on e2e/sec-2-admin-auth.spec.ts e2e/admin-dialog-title.spec.ts → 5 passed
+### สแกน apps/storefront/{playwright-report,test-results,e2e-results} + stripe-webhooks → exit 0
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+ข้าม E2E_PROMPTPAY_REFUND_EMAIL: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+สแกน zip apps/storefront/playwright-report/data/443c71355b7f27d06427d0e18111629cdcff8045.zip: 53 entry
+สแกน zip apps/storefront/playwright-report/data/46d965f5254bc7a9859fff93ba53ba2845632927.zip: 55 entry
+สแกน zip apps/storefront/playwright-report/data/4a96b5893200da4c35d4d18d2c9ab7542a6487be.zip: 53 entry
+สแกน zip apps/storefront/playwright-report/data/94c9f2a7cb416252c7387c1343d097cf0ffe3e93.zip: 47 entry
+สแกน zip apps/storefront/playwright-report/data/e80bebceb1fb49cd0eefbd5e6993bb4513024dff.zip: 54 entry
+สแกน zip apps/storefront/test-results/admin-dialog-title-AC-36-ฟ-03827-ี-console-error-DialogTitle-chromium/trace.zip: 47 entry
+สแกน zip apps/storefront/test-results/admin-dialog-title-AC-36-ฟ-5634d-ี-console-error-DialogTitle-chromium/trace.zip: 54 entry
+สแกน zip apps/storefront/test-results/admin-dialog-title-AC-36-ฟ-6b5ac-ี-console-error-DialogTitle-chromium/trace.zip: 55 entry
+สแกน zip apps/storefront/test-results/admin-dialog-title-AC-36-ฟ-d994b-ี-console-error-DialogTitle-chromium/trace.zip: 53 entry
+สแกน zip apps/storefront/test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip: 53 entry
+ข้าม apps/storefront/e2e-results: ไม่มี dir นี้
+ข้าม stripe-webhooks: ไม่มี dir นี้
+สแกน 49 ไฟล์, 527 entry ใน zip ด้วย 2/4 env — ไม่พบ secret
+(เวลา: 0.09 วินาที)
+
+### ก่อน SEC-2a (support/admin.ts + medusa.ts จาก e12fb891 = develop ก่อน train #704 — loginAdmin แบบ fill) spec ชุดเดียวกัน → สแกน → exit 1
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+ข้าม E2E_PROMPTPAY_REFUND_EMAIL: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/01307170d2fd20382fa9179102bb9fd3933153e7.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/01307170d2fd20382fa9179102bb9fd3933153e7.zip > 2-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/01307170d2fd20382fa9179102bb9fd3933153e7.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/01307170d2fd20382fa9179102bb9fd3933153e7.zip > 0-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/776dd0d8576eae8575ec205817466e4189de955b.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/776dd0d8576eae8575ec205817466e4189de955b.zip > 1-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/776dd0d8576eae8575ec205817466e4189de955b.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/954da1faf276c07222ac2f056f186e003c1236aa.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/954da1faf276c07222ac2f056f186e003c1236aa.zip > 1-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/954da1faf276c07222ac2f056f186e003c1236aa.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/a9d425cc24e6a09bce6aac4a128f76f2819baed9.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/a9d425cc24e6a09bce6aac4a128f76f2819baed9.zip > 1-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/a9d425cc24e6a09bce6aac4a128f76f2819baed9.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/d8ca171acc33c20401b31bfc62e74517bd8eb9c4.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/d8ca171acc33c20401b31bfc62e74517bd8eb9c4.zip > 1-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/data/d8ca171acc33c20401b31bfc62e74517bd8eb9c4.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/index.html > playwrightReportBase64 > 21d07682305dd99f5e2e.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน playwright-report/index.html > playwrightReportBase64 > 999d9b7a45eea14e4950.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-03827-ี-console-error-DialogTitle-chromium/trace.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-03827-ี-console-error-DialogTitle-chromium/trace.zip > 1-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-03827-ี-console-error-DialogTitle-chromium/trace.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-5634d-ี-console-error-DialogTitle-chromium/trace.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-5634d-ี-console-error-DialogTitle-chromium/trace.zip > 1-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-5634d-ี-console-error-DialogTitle-chromium/trace.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-6b5ac-ี-console-error-DialogTitle-chromium/trace.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-6b5ac-ี-console-error-DialogTitle-chromium/trace.zip > 1-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-6b5ac-ี-console-error-DialogTitle-chromium/trace.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-d994b-ี-console-error-DialogTitle-chromium/trace.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-d994b-ี-console-error-DialogTitle-chromium/trace.zip > 1-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/admin-dialog-title-AC-36-ฟ-d994b-ี-console-error-DialogTitle-chromium/trace.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip > test.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip > 2-trace.trace
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip > resources/57bb4bccdb48cfa9acee08cb3203738a9cd889cb.json
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip > 0-trace.trace
+สแกน 50 ไฟล์, 627 entry ใน zip ด้วย 2/4 env — พบ secret 34 จุด (ห้ามอัปโหลด artifact)
+
+### ฉีดรหัส admin ปลอม (ประกอบตอนรัน) ลง zip ในสำเนา artifact หลัง SEC-2a → exit 1
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+ข้าม E2E_PROMPTPAY_REFUND_EMAIL: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/injected-trace.zip
+::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/injected-trace.zip > resources-injected.json
+สแกน 50 ไฟล์, 524 entry ใน zip ด้วย 2/4 env — พบ secret 2 จุด (ห้ามอัปโหลด artifact)
+
+## แก้ตาม review #705 (fail-closed เมื่อหา report base64 ไม่เจอ/เจอ symlink, สแกนชื่อไฟล์/entry, pin เงื่อนไข upload, จับ exit 0/set +e)
+### RED node --test (ก่อนแก้ script): not ok (7) [prefix ;charset=x;base64,], (7b) symlink, (9) ชื่อไฟล์/dir/entry — pass 7 fail 3
+### RED jest (checker เดิม /\|\|\s*true/):
+    ✕ mutation: step สแกนกลืนผลด้วย ; exit 0 ต่อท้าย → ล้ม
+    ✕ mutation: step สแกนกลืนผลด้วย exit 0 บรรทัดท้าย → ล้ม
+    ✕ mutation: step สแกนกลืนผลด้วย set +e ขึ้นต้น → ล้ม
+Tests:       3 failed, 55 passed, 58 total
+### GREEN node --test
+ok 1 - (1) ไฟล์ข้อความมีค่าดิบ → exit 1, ::error:: มีชื่อ env + path และไม่มีค่า
+ok 2 - (2) ค่าอยู่ใน entry deflate ของ zip (trace) → exit 1 + ชื่อ entry
+ok 3 - (3) ค่าอยู่ใน zip ซ้อนใน base64 ของ <template id="playwrightReportBase64"> → exit 1
+ok 4 - (4) รูป JSON-escape (ค่ามี " และ \\) และ encodeURIComponent → exit 1 ทั้งสองรูป
+ok 5 - (5) dir สะอาด (ไฟล์, zip, HTML report) → exit 0 พร้อมจำนวนไฟล์/entry ที่สแกน
+ok 6 - (6) env ว่าง/ไม่ตั้ง/สั้นกว่า 8 → ข้ามพร้อมชื่อ env, exit 0; dir ที่ไม่มี → บอกแล้วข้าม
+ok 7 - (7) zip เสีย (.zip ที่ไม่ใช่ zip, central directory ชี้ผิด, deflate พัง, base64 ใน HTML ไม่ใช่ zip) → exit 1 ไม่ผ่านเงียบ
+ok 8 - (7b) symlink (upload-artifact ตาม link แล้วอัปโหลดเนื้อหา) → exit 1 ไม่ข้ามเงียบ
+ok 9 - (9) ค่าอยู่ในชื่อไฟล์/dir บนดิสก์ หรือชื่อ entry ใน zip → exit 1 โดย output ไม่มีชื่อนั้น (แค่ชื่อ env + path ของ dir/zip ที่มี)
+ok 10 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช้ผิด) ไม่ใช่ผ่าน
+# tests 10
+# pass 10
+# fail 0
+### GREEN jest ci-workflow.unit.spec.ts
+Tests:       58 passed, 58 total
+### pnpm lint && pnpm typecheck: exit 0
+
+## แก้ CI #705 (run 46657012041): fail-closed เฉพาะไฟล์ .html ที่มี <template id="playwrightReportBase64" แต่ไม่มี prefix zip base64
+### RED node --test (script ก่อนแก้)
+ok 1 - (1) ไฟล์ข้อความมีค่าดิบ → exit 1, ::error:: มีชื่อ env + path และไม่มีค่า
+ok 2 - (2) ค่าอยู่ใน entry deflate ของ zip (trace) → exit 1 + ชื่อ entry
+ok 3 - (3) ค่าอยู่ใน zip ซ้อนใน base64 ของ <template id="playwrightReportBase64"> → exit 1
+ok 4 - (4) รูป JSON-escape (ค่ามี " และ \\) และ encodeURIComponent → exit 1 ทั้งสองรูป
+ok 5 - (5) dir สะอาด (ไฟล์, zip, HTML report) → exit 0 พร้อมจำนวนไฟล์/entry ที่สแกน
+ok 6 - (6) env ว่าง/ไม่ตั้ง/สั้นกว่า 8 → ข้ามพร้อมชื่อ env, exit 0; dir ที่ไม่มี → บอกแล้วข้าม
+ok 7 - (7) zip เสีย (.zip ที่ไม่ใช่ zip, central directory ชี้ผิด, deflate พัง, base64 ใน HTML ไม่ใช่ zip) → exit 1 ไม่ผ่านเงียบ
+not ok 8 - (7c) คำ playwrightReportBase64 ใน JSON/ข้อความ/entry ของ zip หรือใน JS ของ HTML (ไม่มี element template) → สแกนแบบข้อความปกติ exit 0 (CI \#705)
+ok 9 - (7b) symlink (upload-artifact ตาม link แล้วอัปโหลดเนื้อหา) → exit 1 ไม่ข้ามเงียบ
+ok 10 - (9) ค่าอยู่ในชื่อไฟล์/dir บนดิสก์ หรือชื่อ entry ใน zip → exit 1 โดย output ไม่มีชื่อนั้น (แค่ชื่อ env + path ของ dir/zip ที่มี)
+ok 11 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช้ผิด) ไม่ใช่ผ่าน
+# pass 10
+# fail 1
+### GREEN node --test
+ok 1 - (1) ไฟล์ข้อความมีค่าดิบ → exit 1, ::error:: มีชื่อ env + path และไม่มีค่า
+ok 2 - (2) ค่าอยู่ใน entry deflate ของ zip (trace) → exit 1 + ชื่อ entry
+ok 3 - (3) ค่าอยู่ใน zip ซ้อนใน base64 ของ <template id="playwrightReportBase64"> → exit 1
+ok 4 - (4) รูป JSON-escape (ค่ามี " และ \\) และ encodeURIComponent → exit 1 ทั้งสองรูป
+ok 5 - (5) dir สะอาด (ไฟล์, zip, HTML report) → exit 0 พร้อมจำนวนไฟล์/entry ที่สแกน
+ok 6 - (6) env ว่าง/ไม่ตั้ง/สั้นกว่า 8 → ข้ามพร้อมชื่อ env, exit 0; dir ที่ไม่มี → บอกแล้วข้าม
+ok 7 - (7) zip เสีย (.zip ที่ไม่ใช่ zip, central directory ชี้ผิด, deflate พัง, base64 ใน HTML ไม่ใช่ zip) → exit 1 ไม่ผ่านเงียบ
+ok 8 - (7c) คำ playwrightReportBase64 ใน JSON/ข้อความ/entry ของ zip หรือใน JS ของ HTML (ไม่มี element template) → สแกนแบบข้อความปกติ exit 0 (CI \#705)
+ok 9 - (7b) symlink (upload-artifact ตาม link แล้วอัปโหลดเนื้อหา) → exit 1 ไม่ข้ามเงียบ
+ok 10 - (9) ค่าอยู่ในชื่อไฟล์/dir บนดิสก์ หรือชื่อ entry ใน zip → exit 1 โดย output ไม่มีชื่อนั้น (แค่ชื่อ env + path ของ dir/zip ที่มี)
+ok 11 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช้ผิด) ไม่ใช่ผ่าน
+# tests 11
+# pass 11
+# fail 0
+### GREEN jest ci-workflow.unit.spec.ts: Tests: 58 passed, 58 total · pnpm lint && pnpm typecheck: exit 0
+### artifact จริงในเครื่อง: CI=1 playwright test --project=chromium --project=unit --trace on sec-2-admin-auth + sec-2-admin-secret-out-of-trace.unit + admin-dialog-title
+### + spec ชั่วคราว (ไม่ commit) ที่ชื่อ/stdout มีคำ playwrightReportBase64 และ element template → 26 passed; results.json มีคำนี้ 2 ครั้ง
+### script ก่อนแก้ (สาเหตุเดียวกับ CI — พบ secret 0 จุดแต่ exit 1):
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+ข้าม E2E_PROMPTPAY_REFUND_EMAIL: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): apps/storefront/playwright-report/data/456c4b4276c5b95ba866d84fcaccd8ee8d8c6c84.zip > src/c21f7976a20aa1fe26208aebe0380f5fc4ccd499.ts: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,
+::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): apps/storefront/playwright-report/index.html > playwrightReportBase64 > 750c09a1985bccca4cbe.json: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,
+::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): apps/storefront/test-results/tmp-sec-2b-marker-ข้อความ--27da9-rightReportBase64-ใน-report-chromium/trace.zip > src/c21f7976a20aa1fe26208aebe0380f5fc4ccd499.ts: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,
+::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): apps/storefront/e2e-results/results.json: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,
+ข้าม stripe-webhooks: ไม่มี dir นี้
+สแกน 93 ไฟล์, 606 entry ใน zip ด้วย 2/4 env — พบ secret 0 จุด, สแกนไม่ครบ (ห้ามอัปโหลด artifact)
+### script หลังแก้ (playwright-report + test-results + e2e-results + stripe-webhooks) → exit 0:
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+ข้าม E2E_PROMPTPAY_REFUND_EMAIL: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+ข้าม stripe-webhooks: ไม่มี dir นี้
+สแกน 93 ไฟล์, 609 entry ใน zip ด้วย 2/4 env — ไม่พบ secret
+
+## แก้ CI #705 (run 46661776854 shard 6): trace ของ sec-2-admin-auth เก็บ response ของ admin API ที่มีอีเมลลูกค้า pay-19
+### จำลองในเครื่อง: spec ชั่วคราว (ไม่ commit) createCustomer + placeOrder ด้วยอีเมลปลอม (สุ่มต่อ run) แล้วตั้ง E2E_PROMPTPAY_REFUND_EMAIL=<อีเมลปลอม>
+### RED — spec เดิม (1 passed) แล้วสแกน playwright-report + test-results → exit 1:
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+::error::พบค่าของ E2E_PROMPTPAY_REFUND_EMAIL ใน apps/storefront/playwright-report/data/d897003e2fb86a7a3ca6c29afc870a77f04d2e33.zip > resources/4a91f097d3968ec2945ad217e975beba24f6356f.json
+::error::พบค่าของ E2E_PROMPTPAY_REFUND_EMAIL ใน apps/storefront/test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip > resources/4a91f097d3968ec2945ad217e975beba24f6356f.json
+สแกน 26 ไฟล์, 104 entry ใน zip ด้วย 3/4 env — พบ secret 2 จุด (ห้ามอัปโหลด artifact)
+### GREEN — spec ให้ browser ถึง admin API ได้เฉพาะ /admin/users/me (page.route abort ตัวอื่น) + assert ว่า response ของ /admin/* มีแค่ /admin/users/me → 1 passed; สแกน → exit 0:
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+สแกน 26 ไฟล์, 66 entry ใน zip ด้วย 3/4 env — ไม่พบ secret
+สแกน zip apps/storefront/test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip: 32 entry
+### mutation: ลบ page.route → spec ล้มที่ assert response ของ admin API (ได้ /admin/stores, /admin/notifications, /admin/feature-flags ฯลฯ เพิ่ม) — 1 failed
+### static guard project unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts: 20 passed · pnpm lint && pnpm typecheck: exit 0
+
+## แก้ CI #705 (run 46666685145 shard 6): อีเมลคืนเงินพร้อมเพย์ลง HTML report (entry adc53eea000d6d2f8a4c.json = JSON ของ pay-19-promptpay-refunded-reload.spec.ts)
+### ต้นเหตุ (จำลองในเครื่องด้วยอีเมลปลอม — entry id เดียวกับ CI): ชื่อ step ของ expect ใน HTML report (เก็บทุก run แม้ trace ปิด)
+### - support/medusa.ts ok(): expect(res.status(), `${what}: ${await res.text()}`) — body ของ cart/order/workflow execution มี email ของ cart
+###   ที่ $.tests[0].results[0].steps[..].steps[..].title เช่น "create cart: {...email...}", "update cart", "retrieve cart", "admin workflow executions"
+### - support/medusa.ts completeCart: expect(completed.type, JSON.stringify(completed)) (order มี email)
+### - (รูปเดียวกัน ไม่อยู่ในเส้นทาง pay-19) fulfillAndShip: expect(status, await res.text()); support/stripe.ts checkoutToPayment: fill(customer.email)
+### แก้: ใส่ body เฉพาะเมื่อ status/ค่าไม่ตรง (statusDetail); checkoutToPayment ไม่ fill อีเมล — ฟอร์มเติมอีเมลของ customer ที่ล็อกอินเอง (CORE-52) → toHaveValue
+### static guard (กฎข้อ 30d4): ไฟล์ในเส้นทาง pay-19 ห้าม fill/type อีเมล, console อีเมล, body/JSON.stringify ในข้อความ expect แบบไม่มีเงื่อนไข
+### RED guard (ก่อนแก้ helper):
+  ✘   8 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:144:7 › AC-210 static guard › ไฟล์ที่ pay-19 ส่ง customer ผ่าน ไม่ fill/type อีเมล หรือพิมพ์อีเมลลง console (ชื่อ step/stdout ของ HTML report) (3ms)
+    + Received  + 7
+    + Array [
+    +   "support/stripe.ts:114",
+    +   "support/medusa.ts:115",
+    +   "support/medusa.ts:227",
+    +   "support/medusa.ts:244",
+    +   "support/medusa.ts:250",
+    + ]
+  1 failed
+  21 passed (839ms)
+### GREEN guard: project unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts 22 passed (รวม mutation 6 รูป + 3 รูปที่ต้องไม่จับ)
+### RED — pay-19 ก่อนแก้ (CI=1, E2E_PROMPTPAY_REFUND_EMAIL=<อีเมลปลอม>) แล้วสแกน → exit 1:
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+::error::พบค่าของ E2E_PROMPTPAY_REFUND_EMAIL ใน apps/storefront/playwright-report/index.html > playwrightReportBase64 > adc53eea000d6d2f8a4c.json
+สแกน 8 ไฟล์, 2 entry ใน zip ด้วย 3/4 env — พบ secret 1 จุด (ห้ามอัปโหลด artifact)
+### GREEN — pay-19 หลังแก้ (stripe listen + STRIPE_WEBHOOK_SECRET ครบ 4/4 env) แล้วสแกน → exit 0:
+สแกน 8 ไฟล์, 2 entry ใน zip ด้วย 4/4 env — ไม่พบ secret
+### หมายเหตุ: pay-19 ในเครื่องล้มที่ขั้น refund ทั้งก่อนและหลังแก้ — Stripe test ส่งอีเมลขอบัญชีคืนเงินไปอีเมลปลอมไม่ได้ ("Cannot send email")
+###   ตามที่ CLAUDE.md ระบุ (ต้องใช้อีเมลบัญชี) ขั้นหลังจากนั้นใช้ ok() ตัวเดียวกันที่แก้แล้ว
+### spec อื่นที่ใช้ checkoutToPayment: core-19f-switch-payment-method, pay-15-promptpay-go-to-cart, payments, payments-promptpay-already-paid → 10 passed
+### pnpm lint && pnpm typecheck: exit 0

@@ -115,6 +115,56 @@ test.describe("AC-210 static guard", () => {
     expect(promptpayOffenders(files)).toEqual([])
   })
 
+  /**
+   * กฎข้อ 30d4 (CI #705): HTML report เก็บชื่อ step ทุก run แม้ trace ปิด — ข้อความของ `expect(x, "<ข้อความ>")` เป็นชื่อ step
+   * (ต้นเหตุจริง: `ok()` ใส่ body ของ response ที่มีอีเมลของ cart ทุกครั้ง), `Fill "<ค่า>"` และ stdout → ไฟล์ที่ pay-19 ส่ง customer
+   * (อีเมลคืนเงิน) ผ่าน ห้ามใส่ body ของ response/JSON.stringify ในข้อความ expect แบบไม่มีเงื่อนไข, ส่งอีเมลเข้า fill/type หรือพิมพ์ลง console
+   */
+  const PAY19_CHAIN = [
+    PAY19,
+    ...["promptpay-race.ts", "stripe.ts", "medusa.ts", "flash-sale.ts", "cart-completion.ts"].map((f) => path.join("support", f)),
+  ]
+  const EMAIL_TO_REPORT = new RegExp(
+    [
+      /\.(?:fill|type|pressSequentially)\([^)\n]*email/.source,
+      /console\.\w+\([^)\n]*email/.source,
+      // expect(x, `...${await res.text()}`) / expect(x, await res.text()) / expect(x, JSON.stringify(body))
+      /expect(?:\.soft)?\([^,\n]*,\s*(?:`[^`\n]*\$\{\s*await [\w.]+\.text\(\)|await [\w.]+\.text\(\)|JSON\.stringify\()/.source,
+    ].join("|"),
+    "i"
+  )
+  const emailReportOffenders = (files: { file: string; source: string }[]) =>
+    files.flatMap(({ file, source }) =>
+      source
+        .split("\n")
+        .map((line, i) => (EMAIL_TO_REPORT.test(line) ? `${file}:${i + 1}` : ""))
+        .filter(Boolean)
+    )
+
+  test("ไฟล์ที่ pay-19 ส่ง customer ผ่าน ไม่ fill/type อีเมล หรือพิมพ์อีเมลลง console (ชื่อ step/stdout ของ HTML report)", () => {
+    expect(emailReportOffenders(PAY19_CHAIN.map((file) => ({ file, source: read(file) })))).toEqual([])
+  })
+
+  test("mutation: body ใน expect / fill(customer.email) / type(email) / console.log(ctx.customer.email) → guard จับ", () => {
+    for (const line of [
+      "  expect(res.status(), `${what}: ${await res.text()}`).toBe(200)",
+      "  expect(fulfilled.status(), await fulfilled.text()).toBe(200)",
+      '  expect(completed.type, JSON.stringify(completed)).toBe("order")',
+      '  await page.getByTestId("shipping-email-input").fill(customer.email)',
+      "  await input.type(REFUND_EMAIL)",
+      "  console.log(ctx.customer.email)",
+    ]) {
+      expect(emailReportOffenders([{ file: "x.ts", source: line }]), line).toEqual(["x.ts:1"])
+    }
+    for (const line of [
+      '  await page.getByTestId("shipping-email-input").fill("")',
+      "  expect(res.status(), what).toBe(200)",
+      "  const detail = res.status() === 200 ? what : `${what}: ${await res.text()}`",
+    ]) {
+      expect(emailReportOffenders([{ file: "x.ts", source: line }]), line).toEqual([])
+    }
+  })
+
   test("mutation: ลบ trace: \"off\" ใน pay-19 หรืออ่านอีเมลในไฟล์อื่น → guard จับ", () => {
     const source = read(PAY19)
     expect(promptpayOffenders([{ file: PAY19, source: source.replace(/,?\s*trace:\s*"off"/, "") }])).toHaveLength(1)

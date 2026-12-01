@@ -62,6 +62,8 @@ jobs:
           cache: pnpm
       # OPS-43 (AC-59): script สรุป flaky ของ job storefront-e2e กับ fixture JSON จริงของ Playwright (node stdlib)
       - run: node --test tools/ci/e2e-flaky-summary.test.mjs
+      # SEC-2b (spec 07 AC-212): script สแกน secret ใน artifact e2e (node stdlib — fixture สร้างใน tmp ตอนรัน)
+      - run: node --test tools/ci/e2e-secret-scan.test.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
@@ -401,8 +403,20 @@ jobs:
             exit 1
           fi
           echo "บรรทัด webhook: $(wc -l < "stripe-webhooks/shard-${{ matrix.shard }}.log")"
+      # SEC-2b (spec 07 กฎข้อ 30e–f, ADR-040 — แก้ ADR-037 ที่อัปโหลดเสมอ): สแกนค่า secret จริงใน artifact ทุกตัวก่อนอัปโหลด
+      # พบ หรือแตก zip ไม่ได้ = step ล้มและ upload ทั้ง 3 ตัวด้านล่างไม่รัน (job รวมล้มจาก --expect ของ OPS-43); ผลมีแค่ชื่อ env + path
+      # ต้องอยู่หลัง "Filter Stripe webhook lines" (ผู้สร้าง stripe-webhooks/ — ก่อนนั้น dir ยังไม่มีแล้วถูกข้าม) และก่อน upload ทุกตัว
+      # secret ใหม่ที่ e2e ใช้ต้องเพิ่ม --secret-env ที่นี่ (ADR-040 Consequences)
+      - name: Scan e2e artifacts for secrets
+        id: secret-scan
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/ci/e2e-secret-scan.mjs \
+            --secret-env SEED_ADMIN_PASSWORD --secret-env STRIPE_API_KEY \
+            --secret-env STRIPE_WEBHOOK_SECRET --secret-env E2E_PROMPTPAY_REFUND_EMAIL \
+            apps/storefront/playwright-report apps/storefront/test-results apps/storefront/e2e-results stripe-webhooks
       - uses: actions/upload-artifact@v4
-        if: env.STRIPE_API_KEY != ''
+        if: env.STRIPE_API_KEY != '' && steps.secret-scan.outcome == 'success'
         with:
           name: e2e-stripe-webhooks-${{ matrix.shard }}
           path: stripe-webhooks/
@@ -415,7 +429,7 @@ jobs:
           grep -n -E "trying to|[Rr]efund" /tmp/backend.log 2>/dev/null | tail -n 100 || true
           tail -n 50 /tmp/stripe-listen.log 2>/dev/null || true
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.secret-scan.outcome == 'success'
         with:
           name: e2e-evidence-${{ matrix.shard }}
           path: |
@@ -424,7 +438,7 @@ jobs:
           retention-days: 14
       # OPS-43: JSON report (playwright.config.ts — CI เท่านั้น) ให้ job รวมสรุป flaky
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.secret-scan.outcome == 'success'
         with:
           name: e2e-results-${{ matrix.shard }}
           path: apps/storefront/e2e-results/
