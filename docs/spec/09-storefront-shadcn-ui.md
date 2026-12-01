@@ -6,7 +6,8 @@ Status: accepted (owner 2026-11-26: ADR-030 accepted, Q1 = ยอมรับ, Q
 รอบ 48 ฟอร์ม (SFUI-11a..13, ADR-032 accepted 2026-11-27) ☑ (#605–#610; เอกสาร #604) ดูหัวข้อ "ส่วนฟอร์ม (รอบ 48)";
 รอบ 49 select เป็น Radix + ช่องตำบล/ที่อยู่ไทย (SFUI-15..18c, ADR-033 accepted 2026-11-28) ☑ (#614–#622) + SFUI-14 ☑ #612 ดูหัวข้อ "ส่วน select + ที่อยู่ไทย (รอบ 49)";
 รอบ 50 ปุ่มขนาดเดียว/ซ่อนประเทศ/จังหวัดบังคับ/consistency (SFUI-19a..22, ADR-034 accepted 2026-11-28) ☑ (#625…#637) + SFUI-23 เก็บตกจาก qa ☑ #638 ดูหัวข้อ "ส่วน consistency + ที่อยู่ (รอบ 50)";
-รอบ 51 เก็บตกทดสอบด้วยมือ (SFUI-24b ☑ #641; ชุด B SFUI-25a ☑ #651, SFUI-25b ☑ #649 — SFUI-24a/24c/24d อยู่ใน spec 01) ดูหัวข้อ "ส่วนเก็บตกทดสอบด้วยมือ (รอบ 51)"
+รอบ 51 เก็บตกทดสอบด้วยมือ (SFUI-24b ☑ #641; ชุด B SFUI-25a ☑ #651, SFUI-25b ☑ #649 — SFUI-24a/24c/24d อยู่ใน spec 01) ดูหัวข้อ "ส่วนเก็บตกทดสอบด้วยมือ (รอบ 51)";
+รอบ 57 ฟอร์ม react-hook-form + zod ตามคู่มือ shadcn + error ราย field จาก server (SFUI-26a..26l, ADR-043 accepted 2026-12-02) ดูหัวข้อ "ส่วนฟอร์ม react-hook-form + error ราย field (รอบ 57)"
 Goal (owner's words, 2026-11-26): เปลี่ยน storefront (`apps/storefront`) จาก UI ของ Medusa เป็น shadcn/ui (Radix) — แทนทั้ง 4 ชั้น (shim `common/components/ui`,
 `@medusajs/ui-preset` + `thai-ui-preset.js` + class `txt-*`/`h*-webs`, `@medusajs/icons` → `lucide-react`, `@headlessui/react` → Radix ผ่าน shadcn) และถอด `tailwindcss-radix`;
 อัป Tailwind v3 → v4 ก่อนแล้วใช้ shadcn CLI รุ่นล่าสุด; ยอมให้หน้าตาเปลี่ยนเป็นสไตล์ shadcn แต่ยังใช้สี brand ตาม ADR-008
@@ -755,7 +756,7 @@ builder รัน e2e **ทุก** spec ที่อ้างหน้าที
 - ~~Q-R49-3~~ = stack ได้ (owner 2026-11-28)
 - ~~Q-R49-4~~ = บังคับกรอก (owner 2026-11-28 — ตามข้อเสนอ; กฎ 55) · ข้อสังเกต: ที่อยู่ในบัญชีที่ลูกค้าเคยกรอก "อาคาร ห้อง ฯลฯ" ไว้ใน `address_2` จะแสดงในช่องตำบล (ลูกค้าแก้เอง — ไม่ย้ายข้อมูล)
 - ~~ADR-033 D1–D7~~ = accepted (owner 2026-11-28): D1 = ใช้ component ของ shadcn จาก CLI + ประกอบตามตัวอย่าง docs (ไม่มี `SelectField`), D2–D5/D7 = ก, D6 = ข
-- **Q-R49-5 (ทบทวนรอบ 48 — ไม่แก้ในรอบนี้)**: component ร่วมของรอบ 48 ที่ "ประกอบเอง" ทั้งที่ shadcn มีตัวอย่าง/ชิ้นส่วนให้ — ควรย้ายไปประกอบตามตัวอย่าง docs ตรงที่ผู้เรียกไหม?
+- ~~Q-R49-5~~ **owner 2026-12-02: ทำ** (รอบ 57 — ADR-043 D6, SFUI-26a..26l) (ทบทวนรอบ 48 — ไม่แก้ในรอบนี้): component ร่วมของรอบ 48 ที่ "ประกอบเอง" ทั้งที่ shadcn มีตัวอย่าง/ชิ้นส่วนให้ — ควรย้ายไปประกอบตามตัวอย่าง docs ตรงที่ผู้เรียกไหม?
   ข้อสังเกตของ planner (ตรวจ registry 4.23.1 + โค้ดที่ `58e2436a`):
   (a) `common/components/input` (`Input` ที่มี label/`*`/`useId`/error/ปุ่มรหัสผ่าน) — ชิ้นส่วนเป็นของ shadcn ครบ (`field`, `input`, `input-group`) แต่ห่อเป็น component กลางของเรา ผู้เรียก ~45 ช่อง;
       สิ่งที่ shadcn **ไม่มี** จริงคือ `*` (กฎ 30), error ไทยจาก validation native (`useFieldError`) และ `useId`/`aria-describedby` อัตโนมัติ
@@ -764,7 +765,7 @@ builder รัน e2e **ทุก** spec ที่อ้างหน้าที
   (d) `useFieldError` — shadcn ไม่มี validation นอก `form` (react-hook-form) → จำเป็นถ้าไม่ใช้ `form`
   (e) นอกฟอร์ม: registry มี `spinner` แต่ `Button` wrapper (`isLoading`) และ `cart/components/item` ใช้ icon หมุนของเรา (`common/icons/spinner`/`LoaderCircle`)
   **เสนอ**: ไม่ย้ายตอนนี้ (ก่อน v0.4.0) — ถ้า owner ต้องการ ให้เป็น backlog หลัง v0.4.0: (a) แตก `Input` ออกเป็นการประกอบตาม docs ทีละฟอร์ม + คง `useFieldError` เป็น hook, (e) ใช้ `spinner` ของ shadcn
-- **Q-R49-6 (`form` ของ shadcn)**: registry มี `form` (react-hook-form + `@hookform/resolvers` + `zod` — dependency ใหม่ 3 ตัว, state/validation ฟอร์มย้ายไป client แทน server action + `useActionState`)
+- ~~Q-R49-6~~ **owner 2026-12-02: ใช้** react-hook-form + zod (รอบ 57 — ADR-043 D1/D2, Q-R57-2) (`form` ของ shadcn): registry มี `form` (react-hook-form + `@hookform/resolvers` + `zod` — dependency ใหม่ 3 ตัว, state/validation ฟอร์มย้ายไป client แทน server action + `useActionState`)
   ถ้าใช้จะแทน `useFieldError` ได้ แต่ต้องเขียนฟอร์มทุกตัวใหม่และ e2e การคงค่าหลัง error (CORE-4f/4h/20d/23c/52) เสี่ยง — **ไม่เลือกในรอบนี้** (ADR-032 D1 ค เดิม); **เสนอ คงไม่ใช้** · ถาม owner ว่ายืนยันไหม
 - ข้อเสนอของ planner ที่ owner แย้งได้ (ไม่ใช่คำถามบังคับ): label `บ้านเลขที่ หมู่ ซอย ถนน` + placeholder ตัวอย่าง, ป้าย `เขต/อำเภอ` คงข้อความเดิม, คู่ช่องใหม่ (กฎ 54), บริษัทอยู่ก่อนบ้านเลขที่,
   รูปแบบสรุปที่อยู่บรรทัดเดียวตามลำดับไทย (กฎ 57), ตัด option `-` ของประเทศในที่อยู่ใบเสร็จ (กฎ 41)
@@ -1279,11 +1280,235 @@ qa บน prod build ที่ 390 + 1280: /account, drawer ค้นหา + En
   (ก) **[แนะนำ — default]** ไม่ seed — คำแนะนำไม่พูดถึงเหตุผลเมื่อไม่มี (กฎ 93b); admin สร้างเองได้ที่ Settings → Return Reasons ของ Medusa แล้วช่องขึ้นเอง;
   (ข) seed return reason ไทย 3–4 รายการ (เช่น "สินค้าชำรุด", "ได้รับสินค้าผิด", "ไม่ตรงตามคำอธิบาย", "เปลี่ยนใจ") ด้วย `createReturnReasonsWorkflow` ของ Medusa (idempotent ตาม `value`) ~30 LOC + test ของ seed — ช่องขึ้นทุกร้าน (ไม่บังคับเลือก)
 
+## ส่วนฟอร์ม react-hook-form + error ราย field (รอบ 57 — owner 2026-12-02)
+Status: accepted (owner 2026-12-02 — ADR-043 accepted D1–D6 = ก; Q-R57-1 = รับ, Q-R57-2 = ก, Q-R57-3 = คงกล่อง + ผูกช่อง, Q-R57-4 = stack ได้ (session หลักตัดสิน), Q-R57-5 = ย้าย `group-join` ด้วย → SFUI-26l)
+Goal (owner's words, 2026-12-02): "error จาก server รายช่อง" — server action ของฟอร์ม storefront คืน `fieldErrors` แล้วแสดงใต้ช่องที่ผิดแทนข้อความรวม ทำคู่กับ
+Q-R49-5 (ย้าย component ร่วมของรอบ 48 — `Input`, `Checkbox`, spinner — ไปประกอบตามตัวอย่าง docs ของ shadcn) และ Q-R49-6 (ใช้ form ของ shadcn: react-hook-form + zod)
+Out of scope: `apps/backend/**` · หน้าตาช่องกรอก (คงตามรอบ 48–50 — กฎ 27–31, 34–35, 37, 40–55, 58–85) · ข้อความ error ที่มีอยู่ (ข้อความเดิมทุกตัว — ย้ายตำแหน่งได้ตามกฎ 102/107 เท่านั้น) ·
+flow/เงื่อนไขปุ่มของการเข้าร่วมกลุ่ม (กฎ 107 — เปลี่ยนแค่การถือค่า/แสดง error) · ฟอร์มที่ไม่มีช่องกรอก (`add-variant-error`, logout ของ affiliate, ฟอร์ม PDP — กฎ 47) · ช่องค้นหา/ตัวกรอง (allow-list กฎ 26) · Stripe Elements · ทำให้ฟอร์มที่ต้องมี JS อยู่แล้วใช้ได้แบบไม่มี JS
+ที่ตั้ง: ส่วนของ spec 09 (ชั้นฟอร์ม storefront บน shadcn — ต่อจากรอบ 48/49) · การตัดสินใจและทางเลือก: ADR-043
+
+### What Medusa already gives us
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ส่งฟอร์มไป Medusa | Starter: server action (`src/lib/data/*`) + `useActionState` | **ใช้ตามเดิม** — เพิ่ม `fieldErrors` ใน state (กฎ 98) |
+| validation ของ storefront | ไม่มี (Store API ตอบ error ภาษาอังกฤษระดับ request; starter ใช้ attribute native) | **custom**: schema zod ต่อฟอร์ม ใช้ทั้ง client/server (กฎ 96) |
+| state ฟอร์มฝั่ง client + แสดง error ใต้ช่อง | ไม่มี — shadcn: คู่มือ React Hook Form (`Controller` + `Field*` ที่ add แล้ว) + `zodResolver` | **ใช้ตามคู่มือ** shadcn (ADR-043 D2 ก) — dependency ใหม่ `react-hook-form`, `@hookform/resolvers`, `zod` (กฎ 95) |
+| ผูก RHF กับ `useActionState`/server action | ไม่มี (คู่มือ useActionState ของ shadcn "Coming Soon"; `<Form>` ของ RHF ส่งไป URL ไม่ใช่ server action) | **custom เล็ก** hook `useActionForm` (กฎ 100) |
+| ป้าย `*`, ช่องรหัสผ่านพร้อมปุ่มแสดง | shadcn ไม่มีป้าย `*`; `input-group` มี (ประกอบเอง) | **custom เล็ก** `RequiredMark`, `PasswordInput` ประกอบจาก `ui/input-group` (กฎ 104) |
+| icon กำลังโหลด | shadcn `spinner` (registry 4.23.1 — ไม่มี dependency ใหม่) | **add** ผ่าน CLI แล้วใช้แทน `LoaderCircle animate-spin`/`common/icons/spinner` (กฎ 105) |
+| plugin จาก medusajs.com/integrations | ไม่มีสำหรับฟอร์ม storefront | — |
+
+Data model / Workflows / API routes: none · Admin UI: none · Storefront pages: ไม่มีหน้าใหม่ — ฟอร์มในตาราง inventory (กฎ 94) เปลี่ยนการทำงานภายใน หน้าตาเดิม
+
+### Business rules (ต่อจากกฎ 93; ADR-043)
+94. **inventory (ณ `97211f94`)** — ฟอร์มในขอบเขต, server action, ส่งได้แบบไม่มี JS (PE), error ที่ระบุช่องได้ (→ ใต้ช่อง) / ที่ไม่ผูกช่อง (→ ระดับฟอร์ม testid เดิม), task เจ้าของ
+    (ไฟล์ใต้ `src/modules/`; "ช่องบังคับ" = control ที่มี `required` ตามตาราง inventory รอบ 48 + ตำบล/จังหวัดรอบ 49–50):
+
+    | Task | ฟอร์ม | server action | PE | → ใต้ช่อง (key ของ `fieldErrors`) | → ระดับฟอร์ม (testid เดิม) |
+    |---|---|---|---|---|---|
+    | 26b | `account/components/login` | `login` | ✓ | `email` (ว่าง/รูปแบบ), `password` (ว่าง) | `login-error-message` (รหัสผ่าน/อีเมลไม่ถูก — ไม่ระบุช่อง, ล้มอื่น), `login-verification-message` |
+    | 26b | `account/components/register` | `signup` | ✓ | `first_name`, `last_name`, `email`, `password` (ว่างหลังตัดช่องว่าง/รูปแบบ) | `register-error`; อีเมลมีบัญชีแล้ว = `register-email-exists` + ผูกช่อง `email` (กฎ 102c) |
+    | 26c | `account/components/profile-name` | ใหม่ `updateCustomerName` (`lib/data/customer.ts`) | — | `first_name`, `last_name` | `error-message` (`account-info`) |
+    | 26c | `account/components/profile-phone` | ใหม่ `updateCustomerPhone` | — | — (ไม่บังคับ) | `error-message` |
+    | 26c | `account/components/profile-password` | ไม่มี (TODO ของ starter — คงไม่ทำงาน) | — | client เท่านั้น: 3 ช่องบังคับ | — |
+    | 26d | `account/components/address-card/{add-address,edit-address-modal}` | `addCustomerAddress`, `updateCustomerAddress` | — | ช่องบังคับของที่อยู่ (`REQUIRED_ADDRESS_FIELDS`) | `address-error` |
+    | 26e | `account/components/profile-billing-address` | `addCustomerAddress`, `updateCustomerAddress` | — | ช่องบังคับของที่อยู่ | `error-message` |
+    | 26f | `checkout/components/addresses` + `shipping-address` + `billing_address` (+ ฟอร์ม digital-only อีเมล) | `setAddresses` | ✓ | `shipping_address.<f>`, `billing_address.<f>` (ช่องบังคับ), `email` (ว่าง/รูปแบบ) | `address-error-message` (ไม่มี cart, cart เปลี่ยน, ล้มจาก API) |
+    | 26g | `checkout/components/discount-code` | `submitPromotionForm` → `applyPromotions` | — | `code` — ทุกข้อความที่เดิมแสดงใน `promotion-error` (ช่องไม่บังคับตามเดิม: schema ไม่มีกฎ — ค่าว่างได้ผลจาก server แบบเดิม) | — |
+    | 26h | `returns/components/return-request-form` | `requestReturn` | ✓ | — (ไม่มี error ของช่องเดียว) | `return-error` (ไม่เลือกสักชิ้น — client และ server), `return-contact-store` |
+    | 26i | `affiliate/components/auth-forms` (login) | `affiliateLogin` | — | `email`, `password` (ว่าง/รูปแบบ) | `affiliate-login-error` |
+    | 26i | `affiliate/components/auth-forms` (สมัคร) | `affiliateRegister` | — | `name`, `code` (ว่าง/`pattern`/รหัสสงวน `AFFILIATE_RESERVED_CODE`), `email`, `password` | `affiliate-register-error` (อีเมลมีบัญชี, รหัสอาจถูกใช้ — ไม่รู้ว่าช่องไหน, ล้มอื่น) |
+    | 26l | `group-buy/components/group-page/group-join.tsx` (ชุดช่องเข้าร่วมกลุ่ม → `<form>`) | `prepareGroupCart`, `joinGroupBuy` (รับ object ไม่ใช่ FormData — ไม่แก้ signature) | — | `selection` (`GB_UNITS_LIMIT_EXCEEDED`, `GB_ITEMS_NOT_ELIGIBLE`), `selection.<i>.quantity`, `address_id`, `shipping_option_id` (`GB_SHIPPING_PROFILE_NOT_COVERED`) — กฎ 107 | `group-join-error` (code อื่นทุกตัว: กลุ่มเต็ม, ปิดรับ, อยู่กลุ่มอื่น, unauthorized, failed ฯลฯ) |
+
+95. (26a, 26j — ADR-043 D1/D6) dependency: `apps/storefront/package.json` เพิ่ม `react-hook-form` `7.92.0`, `@hookform/resolvers` `6.0.0`, `zod` `4.6.7` (ตรงตัว ไม่มี `^` — เท่ากับ `apps/backend`) +
+    lockfile — **เฉพาะ SFUI-26a** (ข้อยกเว้นของกฎ 3 "ห้ามแก้ `package.json`"); component ใหม่ใน `ui/` = `spinner` เท่านั้น (`pnpm dlx shadcn@4.23.1 add spinner` ใน 26j + hash ใน `e2e/support/shadcn-ui.json`);
+    **ไม่ add `form`** (ADR-043 D2 ก — ไม่มี `src/components/ui/form.tsx`); `react-hook-form`/`zod` import ได้เฉพาะ `src/lib/forms/**`, `src/lib/hooks/use-action-form.ts` และไฟล์ฟอร์มในตารางกฎ 94
+96. (26a + ทุก task ฟอร์ม) schema: ฟอร์มละหนึ่ง schema zod ที่ `src/lib/forms/<ฟอร์ม>.ts` (ไม่ใช่ไฟล์ `"use server"`) — **ตัวเดียวกัน** ใช้ (a) client: `zodResolver(schema)` ใน `useActionForm`;
+    (b) server action: `schema.safeParse(formDataToObject(formData))` **ก่อน**เรียก Medusa ทุกครั้ง — ไม่ผ่าน → คืน state พร้อม `fieldErrors` และไม่เรียก Medusa/ไม่ redirect;
+    (c) กฎของ schema = attribute เดิมของช่อง (`required`, `type="email"`, `pattern` + `title`) + ช่องบังคับที่เป็นข้อความถูกตัดด้วย `trimInvisible` ก่อนตรวจ (กฎเดียวกับ server เดิม CORE-52/63 — ไม่มีกฎใหม่ที่ server ไม่มี);
+    ช่องไม่บังคับไม่มีกฎ; `formDataToObject` แปลง key ที่มี `.` เป็น object ซ้อน (`shipping_address.first_name` → `{ shipping_address: { first_name } }`) และเก็บ key อื่นตรงตัว
+97. (26a) ข้อความ error = ข้อความชุดเดียวกับกฎ 32b จาก `src/lib/util/field-validation.ts` (export helper ที่ `fieldErrorMessage` ใช้ — e2e เดิม import `fieldErrorMessage` จึงคงไว้):
+    ว่าง → `กรุณากรอก<label>` (input) / `กรุณาเลือก<label>` (select); รูปแบบอีเมล/`pattern` ผิด → ค่า `title` ของช่อง; `<label>` = ข้อความ label ของช่อง (ไม่มี `*`) — schema ระบุ label ไทยของแต่ละช่องตรงกับ label ใน UI
+98. (ทุก task ฟอร์ม — ADR-043 D3) `fieldErrors`: state ของ action **เพิ่ม** key `fieldErrors?: Record<string, string>` (key เดิมทุกตัวคงไว้ — `state`, `reason`, `email`, `fields`, `values`, `success`, `contactStore` ฯลฯ
+    ยังใช้เป็นค่าเริ่มต้นของช่องเมื่อ server render ผลแบบไม่มี JS); key = `name` ของ control ใน `FormData` (เช่น `shipping_address.address_2`, `quantity:<item_id>`), ค่า = ข้อความแรกของช่องนั้น;
+    `setAddresses` เปลี่ยนผลจาก `string` เป็น `{ error: string | null; fieldErrors?: Record<string, string> }` (ผู้เรียกเดียว `checkout/components/addresses`)
+99. (ทุก task ฟอร์ม — ADR-043 D2 ก) ช่องประกอบตามคู่มือ React Hook Form ของ shadcn **ที่ผู้เรียก**: `Controller` → `Field data-invalid={fieldState.invalid}` → `FieldLabel htmlFor={id}` (+ `RequiredMark` เมื่อบังคับ)
+    → control (`Input`/`PasswordInput`/`SelectTrigger`/`Checkbox` จาก `@/components/ui/*` หรือ `common/components/password-input`) ที่มี `{...field}`, `id`, `aria-invalid={fieldState.invalid}`,
+    `aria-describedby` = id ของ `FieldError` เมื่อมี error (+ id ของ `FieldDescription` ถ้ามี) → `FieldError id data-testid="<t>-error"` แสดง `fieldState.error.message`;
+    คงทุกอย่างของรอบ 48–50: testid `<t>`/`<t>-label`/`<t>-error`/`<t>-toggle`, `name`/`type`/`required`/`pattern`/`title`/`autoComplete`/`placeholder` เดิม (กฎ 31, 33),
+    layout/grid กฎ 37 และกฎ 54, `Select` กฎ 40–47 (`SelectTrigger` ลูกตรงของ `Select`, `name` บน `Select`), ห้ามส่ง className ที่เปลี่ยนสไตล์ default (กฎ 28) —
+    **DOM/computed style ของช่องเท่ากับก่อนย้าย** (e2e รอบ 48–50 ผ่านโดยไม่แก้ ยกเว้นรายการใน AC-269)
+100. (26a — ADR-043 D4) `useActionForm({ schema, action, initialState, defaultValues, progressive })` ที่ `src/lib/hooks/use-action-form.ts` คืน `form` (RHF), `state`, `isPending`, `formProps`:
+     (a) `onSubmit` → `handleSubmit` ของ RHF (`preventDefault` เสมอ) → ผ่าน schema → `startTransition(() => action(new FormData(<form>)))` — FormData จาก DOM (รวม hidden input เดิม);
+         ไม่ผ่าน → ไม่เรียก action, focus ช่องแรกที่ผิดตามลำดับ DOM; (b) `mode: "onSubmit"`, `reValidateMode: "onChange"` — แก้ค่าจนผ่าน → error ของช่องนั้นหาย (กฎ 32d เดิม);
+     (c) `state.fieldErrors` → `useForm({ errors })` (object คงที่ต่อ state) แล้ว focus ช่องแรกที่ผิดตามลำดับ DOM; ส่งใหม่ล้าง error จาก server รอบก่อน;
+     (d) กันกดซ้ำ: ระหว่าง action ทำงาน (`isPending` หรือ submit ที่ยังไม่เริ่ม transition) submit ซ้ำไม่เรียก action — dblclick = 1 action (แทน `useSubmitOnce`, CORE-4h);
+     (e) React ไม่ reset ฟอร์ม (submit ผ่าน `preventDefault`) → ค่าที่กรอกคงอยู่หลัง error โดยไม่ต้องมี `submitWithoutReset`/`keepFormValues`/`defaultValue` จาก state (มีผลเมื่อมี JS);
+     (f) `formProps.noValidate` = `true` หลัง hydrate เท่านั้น
+101. (26b, 26f, 26h — progressive enhancement, ADR-043 D4 ก 2–3) ฟอร์มที่ PE = ✓ ในกฎ 94 คง `action={formAction}` บน `<form>`: HTML ที่ server render **ไม่มี** `novalidate` (ไม่มี JS → bubble native ตามกฎ 32f);
+     ส่งแบบไม่มี JS แล้ว server คืน `fieldErrors` → HTML ของผลมี `<t>-error` ข้อความตาม `fieldErrors`, control `aria-invalid="true"` และค่าที่กรอกยังอยู่ (จาก key เดิมของ state — กฎ 98);
+     ฟอร์มที่ PE = — คงต้องมี JS ตามเดิม (ไม่เพิ่ม `action`)
+102. (ทุก task ฟอร์ม — ADR-043 D3 ก) ตำแหน่งของ error:
+     (a) error ใน "→ ใต้ช่อง" ของกฎ 94 แสดงใต้ช่องนั้นเท่านั้น — element ระดับฟอร์มของฟอร์มนั้น**ไม่แสดง** (เช่นที่อยู่ที่มีช่องว่างล้วนไม่มี `MISSING_ADDRESS_MESSAGE` ใน `address-error`/`address-error-message`/`error-message` แล้ว);
+     (b) error ใน "→ ระดับฟอร์ม" แสดงที่เดิม testid เดิม ข้อความเดิม (กฎ 32e) และไม่มีช่องใด `aria-invalid`;
+     (c) อีเมลที่มีบัญชีแล้วตอนสมัคร: คง `register-email-exists` (ข้อความ + ปุ่ม `register-login-link` — CORE-73/79) และ `email-input` มี `aria-invalid="true"` + `aria-describedby` ที่อ้าง id ของ `register-email-exists`; ไม่มี `email-input-error`;
+     (d) โค้ดส่วนลด: `promotion-error` (testid/ข้อความเดิม) เป็น `FieldError` ของช่อง `discount-input` (ใน `[data-slot="field"]` เดียวกัน) — แทนท่อน "คงเป็นระดับฟอร์ม" ของกฎ 32d/32e และ inventory รอบ 48 แถว `discount-code`;
+     (e) ไม่เลือกสินค้าที่คืนสักชิ้น: client ตรวจด้วย schema (refine) แล้วแสดงใน `return-error` ข้อความเดียวกับ server (`กรุณาเลือกจำนวนสินค้าที่ต้องการคืนอย่างน้อย 1 ชิ้น`) โดยไม่เรียก action
+103. (26f — Q-R49-5 (c)) `same_as_billing`: ประกอบ `Field orientation="horizontal"` → `Checkbox` (`name="same_as_billing"`, `checked`/`onCheckedChange` ผ่าน `Controller`, testid `billing-address-checkbox`) → `FieldLabel` ตามตัวอย่าง docs;
+     ค่าใน `FormData` = `on` เมื่อติ๊ก/ไม่มี key เมื่อไม่ติ๊ก (กฎ 20 เดิม, `cart.ts` อ่าน `=== "on"`); ค่าคงเดิมหลัง action คืน error (ไม่มี reset — กฎ 100e) — เลิก `onClick` + `defaultChecked`
+104. (26a) ของที่สร้างเอง (ADR-043 D2 ก — shadcn ไม่มี): (a) `src/modules/common/components/required-mark/index.tsx` — `<span aria-hidden="true" className="text-destructive">*</span>` (กฎ 30);
+     (b) `src/modules/common/components/password-input/index.tsx` — `InputGroup` + `InputGroupInput` + `InputGroupAddon align="inline-end"` + `InputGroupButton` (กฎ 34 ทุกข้อ: ชื่อไทยตามสถานะ, `aria-pressed`, testid `<t>-toggle`; forward `ref`/props ของ `field`);
+     (c) ไม่มี component อื่นที่ห่อ `Field`/`Input` (guard AC-271)
+105. (26j — Q-R49-5 (e)) spinner: `Spinner` ของ `ui/spinner` แทน `LoaderCircle` + `animate-spin` และ `common/icons/spinner` ทุกจุดใน `src/` (ลบ `common/icons/spinner.tsx`); ส่ง `aria-label` ไทย `กำลังโหลด`
+     (ค่าเริ่มต้นของ CLI เป็น `Loading` — ห้ามเหลือ); `Button` wrapper (`src/components/button.tsx`) `isLoading` = `<Spinner data-icon="inline-start" />` + ข้อความ `กำลังดำเนินการ...` เดิม + `disabled` (กฎ 20 เดิม + ตัวอย่าง docs);
+     ขนาด/ตำแหน่ง icon ของจุดเดิมคงไว้ด้วย className ที่ส่งให้ `Spinner` (เช่น `size-4`) — ปุ่ม 36px ตามกฎ 59–61
+106. **ประกาศการแทนถ้อยคำ (มีผลเมื่อ task ที่ระบุ merge; ไม่แก้ไฟล์ spec 01/05 ในรอบนี้ — ข้อนี้มีผลเหนือถ้อยคำเดิม)**:
+     - spec 09 กฎ 28 ท่อน "component กลาง" และ ADR-032 D1, AC-26 (a)(e), AC-27, AC-31 → แทนด้วยกฎ 99/104 (26k แก้ test static/unit ที่อ้าง `common/components/{input,checkbox}`)
+     - spec 09 กฎ 32a (ท่อน "ช่องว่างล้วนยังผ่าน client แล้ว server ตอบ error"), 32b (ท่อน `invalid` → `preventDefault`), 32c (focus โดย event `invalid`), 32e (เฉพาะ error ใน "→ ใต้ช่อง" ของกฎ 94) → กฎ 96–102;
+       32f (ไม่มี JS → bubble native) **ยังมีผล**
+     - spec 09 กฎ 20 ย่อหน้า `Checkbox` (`onClick` + `defaultChecked`) → กฎ 103; กฎ 26/AC-35 guard → AC-271 (allow-list ของกฎ 26 คงเดิม ยกเว้นแถว `group-join.tsx` ที่ลบ)
+     - spec 01 กฎข้อ 110b + AC-147 (CORE-52) และกฎข้อ 121b (CORE-63) ท่อน "ช่องว่างล้วนผ่าน `required` ของ browser → server ตอบข้อความรวม" → client และ server ตอบใต้ช่อง (กฎ 96c, 102a);
+       spec 01 กฎข้อ 61/62 (CORE-23b/4f คงค่าหลัง error) — เจตนาเดิมมีผล กลไกเป็นกฎ 100e
+     - spec 05 กฎ 46 (AF-22 `submitWithoutReset` คงค่าที่กรอก) — เจตนาเดิมมีผล กลไกเป็นกฎ 100e
+     - spec 09 กฎ 26 แถว `group-join.tsx` (`group-selection-quantity` อยู่ใน allow-list) → ลบแถวนี้ (26l — ช่องนี้อยู่ใน `Controller` ตามกฎ 107)
+107. (26l — owner Q-R57-5) ชุดช่องเข้าร่วมกลุ่ม `group-join.tsx`:
+     (a) ห่อชุดช่องด้วย `<form noValidate onSubmit={form.handleSubmit(join)}>` ที่ใช้ `useForm` + `zodResolver` ตรง (ไม่ใช้ `useActionForm` — action รับ object, ไม่มี PE — ต้องมี JS ตามเดิม);
+         schema `src/lib/forms/group-join.ts`: `selection` (array ≥ 1 รายการ, ผลรวมจำนวน ≤ เพดานต่อคนของแคมเปญ — ข้อความเดิมของ `group-units-limit`), `selection.<i>.quantity` (จำนวนเต็ม 1..เพดานเดิมของช่อง),
+         `address_id` (`กรุณาเลือกที่อยู่จัดส่ง`), `shipping_option_id` (`กรุณาเลือกวิธีจัดส่ง`) — ข้อความว่างตามกฎ 97 จาก label เดิม (`ที่อยู่จัดส่ง`, `วิธีจัดส่ง`);
+         ช่องตัวเลือก variant + `group-quantity` (ก่อนกด `group-add-variant`) เป็นค่าใน RHF แต่ไม่ต้องผ่าน schema ตอน join
+     (b) ทุกช่อง (`group-quantity`, `group-selection-quantity` ต่อแถว, `group-address-select`, `group-shipping-option`) ประกอบตามกฎ 99 (`Controller` + `Field` + `FieldError` testid `<t>-error`;
+         `group-selection-quantity` ต่อแถวมี label ซ่อน `sr-only` "จำนวน <ชื่อสินค้า>" ถ้าเดิมไม่มี label — ชื่อที่เข้าถึงได้ไม่ว่าง); `group-units-limit` = `FieldError` ของ `selection` (testid/ข้อความเดิม, ใต้ `group-selection`)
+     (c) server error: `joinGroupBuy`/`prepareGroupCart` คืน code → map ตามแถว 26l ของกฎ 94 ด้วย `form.setError(<field>, { type: "server", message: groupJoinErrorMessage(code) })`
+         (ข้อความเดิมของ `group-join-error.ts`) + focus ช่องนั้น; code อื่นแสดงที่ `group-join-error` ตามเดิม; เปลี่ยนค่าช่องแล้ว error จาก server ของช่องนั้นหาย
+     (d) **คง flow เดิม**: ลำดับ (เลือกสินค้า → ที่อยู่ → `group-shipping-load` → วิธีจัดส่ง → `group-join-button`), เงื่อนไข `disabled` ของทุกปุ่ม, การ sync cookie `aff` ก่อน join (spec 05 กฎ 31),
+         ข้อความ/testid ทุกตัวเดิม, ปุ่ม login เมื่อยังไม่ login (`addresses === null`); กันกดซ้ำ — `group-join-button`/`group-shipping-load` dblclick = 1 action
+
+### Acceptance criteria (เลขช่วง AC-260+ ของรอบ 57; รอบ 56 ใช้ถึง AC-245)
+- AC-260 (SFUI-26a, กฎ 95) static ใหม่ `e2e/sfui-26-forms.unit.spec.ts`: `apps/storefront/package.json` มี `react-hook-form` = `"7.92.0"`, `@hookform/resolvers` = `"6.0.0"`, `zod` = `"4.6.7"` (ไม่มี `^`/`~`)
+  และเท่ากับ `apps/backend/package.json`; ไม่มีไฟล์ `src/components/ui/form.tsx`; ไฟล์ใน `src/**` (ไม่ใช่ test) ที่ import `react-hook-form`/`zod`/`@hookform/resolvers` อยู่ใน `src/lib/forms/**`,
+  `src/lib/hooks/use-action-form.ts` หรือไฟล์ฟอร์มในตารางกฎ 94 เท่านั้น
+- AC-261 (SFUI-26a, กฎ 96–98) unit ใหม่ `src/lib/forms/form-data.test.ts`: `formDataToObject` ของ FormData `{ "shipping_address.first_name": "ก", same_as_billing: "on", "quantity:item_1": "2" }`
+  → `{ shipping_address: { first_name: "ก" }, same_as_billing: "on", "quantity:item_1": "2" }`; `toFieldErrors(zodError)` คืน key แบบจุด (`shipping_address.first_name`) ข้อความแรกต่อช่อง;
+  `toRhfErrors` แปลงเป็น object ซ้อนที่ RHF ใช้ (`errors.shipping_address.first_name.message`); schema ตัวอย่างใน test: ช่องบังคับที่เป็น `"  ​ "` ล้ม `กรุณากรอก<label>`,
+  ข้อความทุกตัวผ่าน regex ไทย `/[฀-๿]/` ไม่มี `*` และ**เท่ากับ** `fieldErrorMessage(...)` ของกิ่งเดียวกัน (valueMissing input/select, typeMismatch มี `title`, patternMismatch มี `title`)
+- AC-262 (SFUI-26a, กฎ 100, 104) unit ใหม่ `src/lib/hooks/use-action-form.test.tsx` (render component ทดสอบจริงด้วย `Controller` + `Field` + `Input` ของ `ui/` และ `PasswordInput` — ไม่ mock RHF/primitive):
+  (1) submit ช่องบังคับว่าง → action ไม่ถูกเรียก, `<t>-error` = `กรุณากรอก<label>`, control `aria-invalid="true"` และ `aria-describedby` อ้าง id ของ `<t>-error`, `document.activeElement` = ช่องแรกที่ผิด;
+  (2) กรอกครบ → action ถูกเรียก 1 ครั้งด้วย FormData ที่มีทุก `name` รวม `<input type="hidden">`; dblclick/submit สองครั้งติดระหว่าง pending → 1 ครั้ง;
+  (3) action คืน `{ fieldErrors: { email: "ข้อความ" } }` → `email-error` = "ข้อความ", focus `email`; พิมพ์ค่าที่ผ่าน schema → `email-error` หาย และไม่มี `aria-invalid`;
+  (4) หลัง mount `<form>` มี `noValidate`; `renderToString` ของ component เดียวกันไม่มี `novalidate`;
+  (5) `PasswordInput`: ปุ่ม `<t>-toggle` ชื่อไทยตามสถานะ, กดแล้ว `type="text"` + `aria-pressed="true"`; `RequiredMark` อยู่ใน label ด้วย `aria-hidden="true"` และชื่อที่เข้าถึงได้ของช่องไม่มี `*`
+- AC-263 (SFUI-26b–26i, 26l, กฎ 99) e2e ของรอบ 48–50 ที่ตรวจหน้าตา/การผูกช่องผ่าน**โดยไม่แก้**: `sfui-11-form-field.spec.ts`, `sfui-11b-field-errors.spec.ts` (ข้อความคาดคำนวณจาก `fieldErrorMessage` + label ใน DOM),
+  `sfui-12a-account-forms.spec.ts`, `sfui-12b-checkout-forms.spec.ts`, `sfui-12c-feature-forms.spec.ts`, `sfui-14-autofill-border.spec.ts`, `sfui-16-select.spec.ts` (ส่วนคืนสินค้า), `sfui-18-thai-address.spec.ts` ส่วน AC-51/52,
+  `sfui-21-forms.spec.ts`, `core-4g-checkout-polish.spec.ts`, `core-38-mobile-layout.spec.ts` — task ใดทำให้ spec ในรายการนี้ล้มต้องแก้โค้ด ไม่แก้ test (นอกจากรายการ AC-269)
+- AC-264 (SFUI-26b, กฎ 94, 96, 101, 102c) e2e ใหม่ `e2e/sfui-26b-auth-field-errors.spec.ts`:
+  (1) Given ฟอร์มสมัคร (JS) When กรอก `first-name-input` = `"   "` ช่องอื่นถูกต้องแล้วกด submit Then `first-name-input-error` = `fieldErrorMessage` ของช่องนั้น (`กรุณากรอกชื่อ`), ไม่มี request ที่มี header `next-action` และ `register-error` = 0;
+  (2) Given `javaScriptEnabled: false` When ส่งฟอร์มสมัครแบบเดียวกัน Then หน้าใหม่แสดง `first-name-input-error` ข้อความเดียวกัน, `first-name-input` `aria-invalid="true"`, `email-input` มีค่าที่กรอก
+      และไม่มี customer อีเมลนั้น (`GET /admin/customers?q=` ผ่าน `adminHeaders`); `<form>` ใน HTML ไม่มี attribute `novalidate`;
+  (3) Given อีเมลที่มีบัญชีแล้ว When สมัคร Then `register-email-exists` มองเห็น (ข้อความเดิม), `email-input` `aria-invalid="true"` และ `aria-describedby` มี id ของ `register-email-exists`, `email-input-error` = 0;
+  (4) e2e เดิมผ่านโดยไม่แก้: `core-4f-auth-errors`, `core-4h-auth-reason`, `core-73-register-existing-email`, `core-79-login-link-mobile`, `core-14d-cart-after-login` (AC-92 ปิด JS), `core-102-stale-jwt-401`
+- AC-265 (SFUI-26c/26d/26e, กฎ 94, 96, 102a) e2e ใหม่ `e2e/sfui-26-account-field-errors.spec.ts` (login แล้ว; เปิด `edit-panel`/`Dialog` ก่อน):
+  ทุกฟอร์มของ 26c (ชื่อ), 26d (`add-address`, `edit-address-modal`), 26e (`profile-billing-address`) — When ช่องบังคับหนึ่งช่องต่อฟอร์ม (ชื่อ, `address-2-input`, `billing-province-input`) = `"  "` แล้วบันทึก
+  Then `<t>-error` = `fieldErrorMessage` ของช่องนั้น, ไม่มี request `next-action`, `address-error`/`error-message` = 0, ค่าที่อยู่เดิมใน `GET /store/customers/me` ไม่เปลี่ยน;
+  unit (vitest, mock `sdk`) ใหม่ `src/lib/data/customer-field-errors.test.ts`: `addCustomerAddress`/`updateCustomerAddress`/`updateCustomerName` กับ FormData ที่ช่องบังคับเป็นช่องว่างล้วน
+  → `{ success: false, fieldErrors: { <name>: "กรุณากรอก<label>" } }` และ `sdk.store.customer.*` ไม่ถูกเรียก; e2e เดิม `core-23c-account-forms`, `core-63-address-invisible` (ส่วนที่ไม่อยู่ใน AC-269) ผ่าน
+- AC-266 (SFUI-26f, กฎ 94, 96, 98, 101–103) e2e ใหม่ `e2e/sfui-26f-checkout-field-errors.spec.ts` (ลูกค้า login + cart):
+  (1) `step=address` When `shipping-address-2-input` (ตำบล/แขวง) = `"  "` และ `shipping-email-input` = `"abc"` ช่องอื่นถูกต้อง แล้วกด `submit-address-button`
+      Then error ใต้สองช่องนั้นตามกฎ 97, `address-error-message` = 0, URL ยังเป็น `step=address`, ไม่มี request `next-action`;
+  (2) ติ๊ก `billing-address-checkbox` ออก → ช่อง billing ว่างแล้วส่ง → error ใต้ช่องบังคับของ billing; เลือกที่อยู่ที่บันทึกไว้ (`shipping-address-select`) → error ของช่องที่ถูกเติมหาย (กฎ 100b);
+  (3) server: unit ใหม่ `src/lib/data/set-addresses-field-errors.test.ts` (mock `sdk`/cookies) — FormData ที่ `shipping_address.address_2` = `" ​"` → `{ error: null, fieldErrors: { "shipping_address.address_2": "กรุณากรอก<label>" } }` และไม่เรียก `updateCart`;
+  (4) `billing-address-checkbox` ติ๊กอยู่ → error จาก API (route ตอบ 500) → ยังติ๊กอยู่และค่าที่กรอกทุกช่องคงเดิม;
+  (5) e2e เดิมผ่าน: `core-52-checkout-guards` (ส่วนที่ไม่อยู่ใน AC-269), `core-4j-checkout-discount-address`, `core-4e-checkout-polish`, `pay-28-cart-edit-paid-guard`, ทุก spec ที่ grep พบ `submit-address-button`
+- AC-267 (SFUI-26g, กฎ 102d) e2e ใหม่ `e2e/sfui-26g-discount-field-error.spec.ts`: Given checkout ที่กด `add-discount-button` When ใส่โค้ดที่ไม่มีอยู่แล้วกด `discount-apply-button`
+  Then `promotion-error` มองเห็น ข้อความเท่ากับบน develop (ข้อความจาก `actionErrorMessage` — คำนวณจากโค้ด ไม่ hard-code และไม่เท่ากับข้อความ fallback ถ้า server ให้ข้อความเฉพาะ),
+  `promotion-error` อยู่ภายใน `[data-slot="field"]` ตัวเดียวกับ `discount-input`, `discount-input` `aria-invalid="true"` + `aria-describedby` มี id ของ `promotion-error`;
+  When แก้ค่าช่อง Then `aria-invalid` หาย; ช่องไม่มี `required` (เดิม) และไม่มี `discount-input-error`; e2e เดิม `core-40-discount-action-race`, `core-4e-checkout-polish`, `core-4i*`, `pay-28-cart-edit-paid-guard` ผ่านโดยไม่แก้
+- AC-268 (SFUI-26h/26i, กฎ 94, 102e) e2e ใหม่ `e2e/sfui-26-feature-field-errors.spec.ts`:
+  (1) คืนสินค้า: ทุกแถวจำนวน 0 แล้วส่ง → `return-error` = `กรุณาเลือกจำนวนสินค้าที่ต้องการคืนอย่างน้อย 1 ชิ้น`, ไม่มี request `next-action`; ปิด JS ส่งแบบเดียวกัน → หน้าใหม่แสดง `return-error` ข้อความเดียวกัน;
+  (2) affiliate สมัคร: `affiliate-register-code` = รหัสสงวน (ค่าจาก `AFFILIATE_RESERVED_CODES` ของโค้ด) → `affiliate-register-code-error` = `AFFILIATE_RESERVED_CODE_MESSAGE`, `affiliate-register-error` = 0;
+      `affiliate-register-name` = `"  "` → `affiliate-register-name-error` = `กรุณากรอก<label>` ไม่มี request `next-action`; affiliate login ว่าง → error ใต้สองช่อง;
+  (3) e2e เดิมผ่าน: `core-20d-return-window`, `core-71-return-contact-store`, `sfui-25b-manual-findings`, `affiliate-portal*.spec.ts` (ส่วนที่ไม่อยู่ใน AC-269)
+- AC-269 (ทุก task รอบ 57) e2e/static เดิมแก้ได้**เฉพาะรายการนี้** (เหตุ: ข้อความรวม → ใต้ช่อง หรือ guard ของ component ที่ลบ) พร้อมเหตุผลใน PR — reviewer: `git diff origin/develop --stat -- apps/storefront/e2e`
+  มีเฉพาะไฟล์ใหม่ของ task + ไฟล์ในรายการที่เป็นของ task: 26d/26e/26f — `sfui-18-thai-address.spec.ts` (ส่วน AC-53), `sfui-20-address.spec.ts`, `sfui-21d-alert.spec.ts` (ขั้นที่ยึด `MISSING_ADDRESS_MESSAGE`),
+  `core-52-checkout-guards.spec.ts` (ขั้นช่องว่างล้วน), `core-63-address-invisible.spec.ts`; 26i — `affiliate-portal.spec.ts` (รหัสสงวน); 26k — `sfui-11-form-field.unit.spec.ts` (AC-26 (a)(e)),
+  `sfui-13-form-guard.unit.spec.ts` (AC-35 → AC-271), `support/sfui-baseline.json` (ลบ `MISSING_ADDRESS_MESSAGE` เมื่อไม่มีใน `src/`); พบ spec อื่นที่ต้องแก้ → หยุดแจ้ง planner
+- AC-270 (SFUI-26j, กฎ 105) unit `src/components/button.test.tsx` (เพิ่ม): `isLoading` → มี `[role="status"]` ที่ `aria-label="กำลังโหลด"` อยู่ก่อนข้อความ `กำลังดำเนินการ...` และปุ่ม `disabled`;
+  static ใน `e2e/sfui-26-forms.unit.spec.ts`: ไม่มีไฟล์ใน `src/**` (ไม่ใช่ test/`ui/`) ที่มี `LoaderCircle` คู่กับ `animate-spin` หรือ import `common/icons/spinner`, ไม่มีข้อความ `"Loading"` ใน JSX นอก `ui/`;
+  `src/components/ui/spinner.tsx` อยู่ใน `shadcn-ui.json` (AC-19); e2e เดิมที่อ้างปุ่ม loading (`core-4h`, `core-40`) ผ่าน
+- AC-271 (SFUI-26k, กฎ 99, 104, 106) static (แทน AC-35 ใน `sfui-13-form-guard.unit.spec.ts`): (a) ไม่มี `src/modules/common/components/{input,checkbox}/`, `src/lib/util/submit-without-reset.ts`,
+  `src/lib/hooks/use-submit-once.tsx` และไม่มีไฟล์ import path เหล่านี้; (b) ทุกไฟล์ฟอร์มในตารางกฎ 94 import `useActionForm` (ยกเว้น `profile-password` และ `group-join.tsx` ที่ใช้ `useForm` ตรง — กฎ 107a) และ `Controller`;
+  (c) ทุก JSX `<input`/`<select`/`<textarea`/`<Input`/`<InputGroupInput`/`<PasswordInput`/`<SelectTrigger`/`<Checkbox` ใน `src/modules/**`, `src/app/**` อยู่ใน `render` ของ `Controller`
+      หรือตรงคู่ "ไฟล์ + element" ใน allow-list กฎ 26 (คงค่าคงที่เดิมของ test **ลบแถว `group-join.tsx`** — กฎ 106) หรือ `type="hidden"`;
+  (d) ไม่มีไฟล์ใน `src/modules/**` ที่ export component ซึ่ง render `Field` และรับ prop `label` (กฎ 104c); (e) static AC-37 ข้อ 3 (breakpoint) คงตรวจตามเดิม
+- AC-272 (ทุก task รอบ 57) reviewer: `git diff origin/develop --stat -- apps/backend` ว่าง; `package.json`/lockfile เปลี่ยนเฉพาะใน 26a; ไฟล์ใน `src/components/ui/` เปลี่ยนเฉพาะ `spinner.tsx` ใหม่ใน 26j
+  (`--dry-run --diff` ได้ "No changes." ทุกตัว — บันทึกใน PR); AC-5 (baseline testid/ข้อความไทย), AC-17 (390px), AC-19 ผ่าน; e2e storefront ทั้งชุดผ่านใน CI;
+  PR 26b และ 26k แนบขนาด First Load JS ของ `/[countryCode]/account` และ `/[countryCode]/checkout` จาก `next build` ก่อน/หลัง
+- AC-279 (SFUI-26l, กฎ 107) (1) unit ใหม่ `src/modules/group-buy/components/group-page/group-join.test.tsx` (render จริง ไม่ mock RHF/Select; mock `prepareGroupCart`/`joinGroupBuy`):
+  `joinGroupBuy` คืน `{ error: "GB_UNITS_LIMIT_EXCEEDED" }` → `group-units-limit` = ข้อความของ code นั้น และ `group-join-error` = 0; `GB_SHIPPING_PROFILE_NOT_COVERED` → `group-shipping-option-error` = ข้อความของ code,
+  `group-shipping-option` `aria-invalid="true"` + `aria-describedby` มี id ของ error, เลือกวิธีจัดส่งอื่น → error หาย; `GB_GROUP_FULL` → `group-join-error` ข้อความเดิม ไม่มีช่องใด `aria-invalid`;
+  แก้ `group-selection-quantity` เป็น `0` → `group-selection-quantity-error` ไม่ว่างและ `joinGroupBuy` ไม่ถูกเรียก; dblclick `group-join-button` → `joinGroupBuy` 1 ครั้ง;
+  (2) static (ใน `sfui-26-forms.unit.spec.ts`): `group-join.tsx` มี `<form` และ import `Controller`, `useForm`; ทุก control ในไฟล์อยู่ใน `render` ของ `Controller`; ยังเรียก `syncAffiliateBefore`/การ sync เดิมก่อน `joinGroupBuy` (spec 05 กฎ 31 static เดิมผ่าน);
+  (3) e2e group buy เดิมผ่าน**โดยไม่แก้** (รันซ้ำทุกตัวก่อน push): `group-buy-join.spec.ts`, `group-buy-group-page.spec.ts`, `group-buy-ui-polish.spec.ts`, `group-buy-not-started.spec.ts`,
+      `group-buy-home-campaigns.spec.ts`, `core-30-login-return.spec.ts`, `core-32-shipping-profile-filter.spec.ts`, `core-102-stale-jwt-401.spec.ts`, `core-103-login-return-to.spec.ts`,
+      `sfui-5e-features.spec.ts`, `sfui-8-floating-label.spec.ts` (ขั้น group buy), `sfui-9e-font.spec.ts`, `sfui-12c-feature-forms.spec.ts`, `sfui-16-select.spec.ts` (ส่วน 16a), `sfui-18-thai-address.spec.ts`,
+      `sfui-19-button-size.spec.ts`, `sfui-21e-action-errors.spec.ts`, `sfui-25a-manual-findings.spec.ts`, `sfui-21-consistency.unit.spec.ts` (ทุกไฟล์ที่ grep พบ testid `group-*` ของไฟล์นี้ ณ `97211f94`);
+      แก้ได้เฉพาะ `sfui-13-form-guard.unit.spec.ts` แถว allow-list ของ `group-join.tsx` (ใน 26k ตาม AC-271)
+
+### Non-functional
+- concurrency: กันกดซ้ำตามกฎ 100d (dblclick = 1 action) — ไม่เพิ่มกลไก backend; server action ตรวจ schema ก่อนเรียก Medusa (ไม่มี request ที่รู้ว่าจะล้ม)
+- ขนาด bundle: บันทึกก่อน/หลัง (AC-272) — ไม่ตั้งเพดาน (dependency ที่ owner เลือก); ถ้าโตเกิน 50 KB gzip ต่อหน้า ให้ builder แจ้ง planner (พิจารณา `zod/mini`)
+- observability: none (ไม่ log ค่าในฟอร์ม — ข้อมูลลูกค้า)
+
+### Test plan
+| ชนิด | AC |
+|---|---|
+| static (`test:e2e:unit`) | AC-260, AC-270 (static), AC-271, AC-279 (2) (+ AC-5, AC-19, AC-37 static เดิม) |
+| unit (Vitest + jsdom) | AC-261, AC-262, AC-265 (action), AC-266 (3), AC-270 (button), AC-279 (1) |
+| e2e (Playwright) | AC-263 (ชุดเดิม), AC-264, AC-265, AC-266, AC-267, AC-268, AC-279 (3) |
+| reviewer | AC-269, AC-272 |
+qa (ทุก task ที่มี UI): ฟอร์มของ task ที่ 1280/390 — error ใต้ช่องจาก client และจาก server (ช่องว่างล้วน), ระดับฟอร์มยังขึ้นกรณีไม่ผูกช่อง, ค่าคงหลัง error; ≤ 5 รูป `docs/evidence/storefront-forms-r57/<task>/`;
+builder รัน e2e **ทุก** spec ที่อ้างหน้าที่แตะ (grep path/testid ใน `apps/storefront/e2e/`) ก่อน push
+
+### Tasks (รอบ 57)
+เจ้าของไฟล์: task เดียวต่อไฟล์ ยกเว้นไฟล์ร่วม (ตัวที่ merge ทีหลัง sync `origin/develop`): `src/lib/data/customer.ts` (26b → 26c → 26d; 26e ไม่แตะ — ใช้ action ของ 26d),
+`src/lib/util/field-validation.ts` (26a เท่านั้น), `e2e/sfui-26-forms.unit.spec.ts` (26a สร้าง → 26j, 26l เพิ่ม), `sfui-13-form-guard.unit.spec.ts` (26k เท่านั้น),
+`lib/data/cart.ts` (26f ↔ 26g + PAY-29/PAY-30 ของรอบ 56) ·
+LOC ไม่นับไฟล์ที่ CLI สร้าง, lockfile และ `shadcn-ui.json` · ทุก task: e2e ของรอบ 48–50 ผ่านโดยไม่แก้ (AC-263) ยกเว้น AC-269
+
+| Task | งาน — ไฟล์ที่เป็นเจ้าของ | AC | Depends | ∥ | UI/qa | LOC |
+|---|---|---|---|---|---|---|
+| SFUI-26a | ฐาน (กฎ 95–98, 100, 104): `package.json` + lockfile (3 ตัว), ใหม่ `src/lib/forms/form-data.{ts,test.ts}` (`formDataToObject`, `toFieldErrors`, `toRhfErrors`), `src/lib/util/field-validation.ts` (export helper ข้อความ), ใหม่ `src/lib/hooks/use-action-form.{ts,test.tsx}`, ใหม่ `common/components/{required-mark,password-input}/index.tsx`, ใหม่ `e2e/sfui-26-forms.unit.spec.ts` (AC-260) — ไม่แตะหน้า | AC-260–AC-262, AC-272 | PR เอกสารรอบ 57 (ADR-043 accepted) | — | — | ~350 |
+| SFUI-26b | login + สมัคร: `account/components/{login,register}/index.tsx`, ใหม่ `src/lib/forms/auth.ts`, `lib/data/customer.ts` (`login`/`signup` ตรวจ schema + `fieldErrors`); e2e ใหม่ AC-264 | AC-263, AC-264, AC-272 | SFUI-26a | ∥ 26c, 26d, 26g, 26h, 26i, 26j | ✓ | ~350 |
+| SFUI-26c | profile: `account/components/{profile-name,profile-phone,profile-password}/index.tsx`, ใหม่ `src/lib/forms/profile.ts`, `lib/data/customer.ts` (ใหม่ `updateCustomerName`/`updateCustomerPhone` — ย้าย logic จาก component), unit ส่วน name ของ AC-265 | AC-263, AC-265 | SFUI-26a (+ sync 26b ถ้า merge ก่อน — `customer.ts`) | ∥ | ✓ | ~300 |
+| SFUI-26d | ที่อยู่ในบัญชี: `account/components/address-card/{add-address,edit-address-modal}.tsx` (+ spinner ของไฟล์นี้ตามกฎ 105), ใหม่ `src/lib/forms/address.ts` (schema ที่อยู่ + prefix สำหรับ checkout), `lib/data/customer.ts` (`addCustomerAddress`/`updateCustomerAddress` → `fieldErrors`), `lib/util/address-required.ts` (ถ้ามีผู้ใช้เหลือ), unit ส่วนที่อยู่ของ AC-265, e2e AC-265 (ส่วน 26d) + แก้ตาม AC-269 | AC-263, AC-265, AC-269 | SFUI-26a | ∥ | ✓ | ~400 |
+| SFUI-26e | ที่อยู่ใบเสร็จในโปรไฟล์: `account/components/profile-billing-address/index.tsx`; e2e AC-265 (ส่วน 26e) | AC-263, AC-265 | SFUI-26d | ∥ 26f | ✓ | ~200 |
+| SFUI-26f | checkout ที่อยู่ทั้งฟอร์ม: `checkout/components/{addresses,shipping-address,billing_address}/index.tsx` (+ spinner ของ `addresses`), `lib/data/cart.ts` (`setAddresses` → `{ error, fieldErrors }`, ลบ `keepFormValues`), `same_as_billing` ตามกฎ 103; unit + e2e AC-266 + แก้ตาม AC-269 | AC-263, AC-266, AC-269 | SFUI-26d (`lib/forms/address.ts`) + รอบ 56: **PAY-29, PAY-30** (`lib/data/cart.ts` — `setAddresses`/action แก้ตะกร้า), **CORE-106** (ค่าจัดส่งในขั้นที่อยู่/สรุป), **CORE-107** (สรุปข้อมูลติดต่อของ checkout — ถ้าแตะ `addresses`) | ∥ 26e | ✓ | ~500 (เกิน ~600 หยุดแจ้ง planner) |
+| SFUI-26g | โค้ดส่วนลด: `checkout/components/discount-code/index.tsx` (กฎ 102d), ใหม่ `src/lib/forms/discount.ts`, `lib/data/cart.ts` เฉพาะ `submitPromotionForm` (ถ้าต้องคืน `fieldErrors`); e2e AC-267 | AC-263, AC-267 | SFUI-26a + รอบ 56: **PAY-29, PAY-30** (`lib/data/cart.ts`), **CORE-106** (cart totals ข้าง `discount-code`) (+ sync 26f — `cart.ts`) | ∥ | ✓ | ~150 |
+| SFUI-26h | คืนสินค้า: `returns/components/return-request-form/index.tsx` (Select ใน `Controller` — กฎ 40b), ใหม่ `src/lib/forms/return-request.ts`, `lib/data/returns.ts` (`requestReturn` ใช้ schema เดียวกัน); e2e AC-268 (1) | AC-263, AC-268 | SFUI-26a | ∥ | ✓ | ~250 |
+| SFUI-26i | affiliate: `affiliate/components/auth-forms/index.tsx`, ใหม่ `src/lib/forms/affiliate.ts`, `lib/data/affiliate-portal.ts` (`fieldErrors` + รหัสสงวน → `code`); e2e AC-268 (2) + แก้ตาม AC-269 | AC-263, AC-268, AC-269 | SFUI-26a | ∥ | ✓ | ~250 |
+| SFUI-26j | spinner (กฎ 105): `pnpm dlx shadcn@4.23.1 add spinner`, `shadcn-ui.json`, `src/components/button.tsx` + test, ผู้ใช้ `LoaderCircle animate-spin`/`common/icons/spinner` ที่ไม่ใช่ไฟล์ของ 26d/26f (`cart/components/item`, `common/components/delete-button`, `checkout/components/shipping`, `account/components/account-nav`), ลบ `common/icons/spinner.tsx` เมื่อไม่มีผู้ใช้; static AC-270 | AC-270, AC-272 | PR เอกสารรอบ 57 + รอบ 56: **CORE-105** (`cart/components/item` — Select จำนวน/spinner), **CORE-106** (`checkout/components/shipping`), **PAY-30** (action แก้ตะกร้า — `delete-button`/`item`/`shipping`), **CORE-112** (`checkout/components/payment`) · CORE-108 (pagination/vouchers), CORE-109 (flash-card) ไม่มี spinner ณ `97211f94` — ถ้า PR ของสองตัวนี้เพิ่ม `LoaderCircle animate-spin` 26j sync แล้วแทนด้วย (static AC-270 จับ) | ∥ ทุกตัว | ✓ | ~150 |
+| SFUI-26l | ชุดช่องเข้าร่วมกลุ่ม (กฎ 107, owner Q-R57-5): `group-buy/components/group-page/group-join.tsx` (→ `<form>` + `useForm` + `Controller`), ใหม่ `src/lib/forms/group-join.ts`, unit ใหม่ `group-join.test.tsx`, static AC-279 (2) ใน `sfui-26-forms.unit.spec.ts`; ไม่แก้ `lib/data/group-join.ts`/`lib/util/group-join-error.ts` (ใช้ map เดิม) | AC-263, AC-279 | SFUI-26a (+ sync GB-34 ของรอบ 56 ถ้าแตะ `group-join.tsx`) | ∥ 26b–26j | ✓ | ~300 |
+| SFUI-26k | ปิดงาน (กฎ 104c, 106): ลบ `common/components/{input,checkbox}/` (+ test), `lib/util/submit-without-reset.ts`, `lib/hooks/use-submit-once.tsx`, `lib/util/address-required.ts` ส่วน `MISSING_ADDRESS_MESSAGE` ถ้าไม่มีผู้ใช้; แก้ static ตาม AC-269 (26k) + AC-271 (ลบแถว allow-list `group-join.tsx`); ติ๊ก AC/Status; `CLAUDE.md` หัวข้อ Stack เพิ่ม "ฟอร์ม storefront: react-hook-form + zod ตามคู่มือ shadcn (ADR-043)" (owner อนุมัติใน review) | AC-269, AC-271, AC-272 | SFUI-26b..26j และ **SFUI-26l** ทั้งหมด | — | — | ~250 |
+
+ลำดับ: 26a → (26b ∥ 26c ∥ 26d ∥ 26g ∥ 26h ∥ 26i ∥ 26j ∥ 26l) → 26e/26f (หลัง 26d) → 26k · merge จริงทีละตัว (sync `origin/develop` + CI เขียวก่อนแต่ละตัว)
+- stack ได้ (owner Q-R57-4 — session หลักตัดสินตามแนวทางเดิม): 26a แตกจาก branch เอกสาร, task กลางแตกจาก 26a, 26e/26f จาก 26d, 26k จาก branch ที่รวมทุกตัว
+- รอบ 57 เริ่มหลังรอบ 56 กลุ่มชำระเงิน (PAY-29, PAY-30, PAY-31, CORE-112, CORE-113): Depends รอบ 56 ระบุ id ต่อ task ในตาราง (26f, 26g, 26j, 26l) — ตัวอื่นของรอบ 57 ไม่ชนไฟล์กับรอบ 56
+- ระหว่างรอบหน้าตาไม่ผสม (กฎ 99 DOM เท่าเดิม) → ไม่ต้องพัก release
+- ถ้า `pnpm dlx shadcn@4.23.1 add spinner` ต้องการ dependency ใหม่หรือแก้ไฟล์อื่นใน `ui/` → หยุดแจ้ง planner; `pnpm install` ใน CI ล้มเพราะ `minimumReleaseAge` → ตรวจ `npm view <pkg>@<ver> time` (เวอร์ชันนี้อยู่ใน lockfile ของ admin แล้ว)
+
+### Open questions (รอบ 57)
+ไม่มีคำถามค้าง — คำตัดสิน owner 2026-12-02:
+- ~~Q-R57-1~~ = รับ ADR-043 D1–D6 (ก ทุกข้อ) → accepted
+- ~~Q-R57-2~~ = ก `Controller` + `Field` ตามคู่มือปัจจุบัน (ไม่ add `form.tsx`)
+- ~~Q-R57-3~~ = คงกล่อง `register-email-exists` + ผูกช่องอีเมล `aria-invalid`/`aria-describedby` (กฎ 102c)
+- ~~Q-R57-4~~ = stack ได้ (session หลักตัดสินตามแนวทางเดิมของโปรเจกต์)
+- ~~Q-R57-5~~ = **ย้าย `group-join` ด้วยให้ครบทุกจุด** (ข้อเสนอเดิมของ planner คือไม่ย้าย) → กฎ 107, AC-279, SFUI-26l
+
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),
   D4 = ก, D5 = ก; ความสูงช่อง 36px ตาม default ของ shadcn; เพิ่มกติกาการจัดวาง (กฎ 37, AC-37) — breakpoint ตาม class มาตรฐานของ Tailwind: คู่ช่องตั้งแต่ `md:` (owner 2026-11-27)
 - ~~Q3~~ ตัดสินแล้ว (owner 2026-11-27): ตามข้อเสนอ — ช่องค้นหา/ตัวกรอง/ตัวเลือกและจำนวนบน PDP/จำนวนในตะกร้า/ช่องจำนวนต่อแถวของ group buy ไม่อยู่ในขอบเขต (allow-list กฎ 26)
-- ~~Q4~~ ตัดสินแล้ว (owner 2026-11-27): error จาก server ราย field **ไม่ทำรอบนี้** — backlog หลัง v0.4.0 (server action คืน `fieldErrors`)
+- ~~Q4~~ ตัดสินแล้ว (owner 2026-11-27): error จาก server ราย field **ไม่ทำรอบนี้** — backlog หลัง v0.4.0 · **owner 2026-12-02 สั่งทำในรอบ 57** คู่กับ Q-R49-5/6 → หัวข้อ "ส่วนฟอร์ม react-hook-form + error ราย field (รอบ 57)", ADR-043
 - ~~Q5~~ ตัดสินแล้ว (owner 2026-11-27): ทำแบบ stack แบบรอบ 44–45 ได้
 - ~~Q1~~ ตัดสินแล้ว (owner 2026-11-26): **ยอมรับ** browser ขั้นต่ำของ Tailwind v4 (Safari 16.4+, Chrome 111+, Firefox 128+)
 - ~~Q2~~ ตัดสินแล้ว (owner 2026-11-26): **งด release `develop → main`** ระหว่าง SFUI-2 merge จนถึง SFUI-6 merge (ยกเว้น hotfix); ทำงานแบบ stack ได้ (ดูหัวข้อ Tasks)
