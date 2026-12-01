@@ -1104,9 +1104,9 @@ builder รันในเครื่องเฉพาะ test ที่แก
   - (ข) คงขั้น A ไว้จนกว่า upstream แก้
 
 ## รอบ 55 — SEC-2 รหัส admin ไม่ลง artifact ของ e2e (2026-12-01 — owner สั่งรอบ "ก่อนเปิดร้าน")
-Status: draft (รอ ADR-040 accepted) · ตรวจบน develop `790c93bd`, Playwright 1.64.1 · เลขกฎต่อจากกฎข้อ 29 (รอบ 53)
+Status: accepted (owner 2026-12-01 — ADR-040 accepted, Q-R55-1 = ก, Q-R55-2 = ก) · ตรวจบน develop `790c93bd`, Playwright 1.64.1 · เลขกฎต่อจากกฎข้อ 29 (รอบ 53)
 Goal (owner's words): รหัส admin `SEED_ADMIN_PASSWORD`/`E2E_ADMIN_PASSWORD` ต้องไม่ลง Playwright trace/HTML report/log (repo public; trace เป็น CI artifact แบบ retain-on-failure — ADR-037)
-Out of scope: JWT/cookie session ของ admin และ customer ใน header ของ trace (มีอายุ — Q-R55-2); รหัส customer ของ e2e (สุ่มต่อ run `crypto.randomBytes` ใน `support/medusa.ts:49` หรือ hash ใน pay-19 — ใช้ได้กับ DB ของ test เท่านั้น);
+Out of scope: JWT/cookie session ของ admin และ customer ใน header ของ trace (มีอายุ — owner ยืนยัน Q-R55-2 = ก 2026-12-01); รหัส customer ของ e2e (สุ่มต่อ run `crypto.randomBytes` ใน `support/medusa.ts:49` หรือ hash ใน pay-19 — ใช้ได้กับ DB ของ test เท่านั้น);
 publishable key (`NEXT_PUBLIC_*` — public โดยออกแบบ); `DATABASE_URL` (ใช้ใน `pg` ของ Node ไม่ผ่าน Playwright); log ของ backend (`/tmp/backend.log` — redact ของ OPS-33..40)
 
 ### ผลไล่หาจุดที่ e2e ส่ง secret (develop `790c93bd`)
@@ -1117,7 +1117,7 @@ publishable key (`NEXT_PUBLIC_*` — public โดยออกแบบ); `DATAB
 | `STRIPE_API_KEY` | `e2e/support/stripe-api.ts` (Node `fetch` — SEC-1 #660) | ไม่ลง | สแกนซ้ำ (กฎข้อ 30e) |
 | `STRIPE_WEBHOOK_SECRET` | ไม่ใช้ใน e2e (backend + `stripe listen` เท่านั้น) | ไม่ลง | สแกนซ้ำ |
 | `E2E_PROMPTPAY_REFUND_EMAIL` | `e2e/pay-19-promptpay-refunded-reload.spec.ts:34` → `request.post` (`trace: "off"` ที่ `:30`); ไม่กรอกในฟอร์ม (`paidWhileQrShown` ทาง `variant` — `support/promptpay-race.ts:77–80`) | ไม่ลง (trace ปิด, title ของ `request` มีแค่ method/url) | ล็อกด้วย static (กฎข้อ 30d4) + สแกน |
-| JWT admin/customer, cookie session | header `authorization` ของ `request.*`, `addCookies` | trace | ไม่ทำ (Q-R55-2) |
+| JWT admin/customer, cookie session | header `authorization` ของ `request.*`, `addCookies` | trace | ไม่ทำ (Q-R55-2 = ก owner 2026-12-01) |
 
 ### What Medusa already gives us (รอบ 55)
 | Need | Medusa provides | Use as-is / extend / custom |
@@ -1191,14 +1191,14 @@ none (แก้เฉพาะ e2e support, script CI และ `ci.yml`)
 ### Tasks (รอบ 55)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | ชนไฟล์ |
 |----|------|------|------|----|---------|------|
-| SEC-2a | (e2e) credential admin ผ่าน Node `fetch` + `loginAdmin` ด้วย cookie session + static guard + e2e trace on (กฎข้อ 30a–d, g) | `apps/storefront/e2e/support/{admin-auth.ts (ใหม่),medusa.ts,admin.ts}`, `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (ใหม่), `e2e/sec-2-admin-auth.spec.ts` (ใหม่) | ~70 LOC + ~200 LOC test | AC-210, AC-211, AC-214 (ส่วน e2e) | PR เอกสารรอบ 55; ADR-040 accepted | `support/medusa.ts`, `support/admin.ts` (ไม่มี task รอบ 55 อื่นแก้ — ใช้อย่างเดียว) |
+| SEC-2a | (e2e) credential admin ผ่าน Node `fetch` + `loginAdmin` ด้วย cookie session + static guard + e2e trace on (กฎข้อ 30a–d, g) | `apps/storefront/e2e/support/{admin-auth.ts (ใหม่),medusa.ts,admin.ts}`, `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (ใหม่), `e2e/sec-2-admin-auth.spec.ts` (ใหม่) | ~70 LOC + ~200 LOC test | AC-210, AC-211, AC-214 (ส่วน e2e) | PR เอกสารรอบ 55 | `support/medusa.ts`, `support/admin.ts` (ไม่มี task รอบ 55 อื่นแก้ — ใช้อย่างเดียว) |
 | SEC-2b | (CI) สแกน secret ใน artifact e2e ทุก shard + ไม่อัปโหลดเมื่อพบ (กฎข้อ 30e–f) | `tools/ci/e2e-secret-scan.mjs` (+ `.test.mjs`), `.github/workflows/ci.yml` (job shard + `lint-typecheck`), `apps/backend/src/__tests__/ci-workflow.unit.spec.ts`, `docs/evidence/README.md` (1 บรรทัด: artifact อัปโหลดเมื่อสแกนผ่าน) | ~130 LOC + ~180 LOC test + yaml | AC-212, AC-213, AC-214 (ส่วน CI) | SEC-2a ☑ (ไม่งั้นสแกนเจอรหัสใน HTML report ของทุก run) | `ci.yml`, `ci-workflow.unit.spec.ts` (OPS-37 รอบ 43 ☐ — ตัวหลัง sync) |
 
 ลำดับ: SEC-2a → SEC-2b · ∥ งานอื่นของรอบ 55 ทุกตัว · หลัง SEC-2b merge session หลักแก้ CLAUDE.md ข้อ 6 (artifact อัปโหลดเมื่อสแกนผ่าน — ADR-040 Consequences)
 
 ### Open questions (รอบ 55)
-- **Q-R55-1** (block SEC-2a) ยอมรับ ADR-040 ไหม: (ก) **[แนะนำ]** ตัวเลือก 1A + สแกนและไม่อัปโหลดเมื่อพบ (แก้ ADR-037 ที่อัปโหลดเสมอ); (ข) 1A + สแกนแต่ยังอัปโหลด (job แดงอย่างเดียว); (ค) 1B ห้ามรหัสถาวร (รหัสยังลง report แต่ใช้ไม่ได้หลัง run)
-- **Q-R55-2** (ไม่ block) JWT/cookie session ของ admin/customer ใน header ของ trace: (ก) **[แนะนำ]** ไม่ทำ — มีอายุ, backend ของ CI ใหม่ทุก run, trace เก็บเฉพาะ test ที่ล้ม; (ข) ครอบด้วย — `afterAll` ยิง `DELETE /auth/session` + เพิ่มสแกนรูป `Bearer eyJ` (test ส่วนใหญ่ใช้ `request` พร้อม token — งานใหญ่กว่ามาก)
+- ~~**Q-R55-1**~~ **ตัดสินแล้ว (owner 2026-12-01) = (ก)** → ADR-040 accepted — คำถามเดิม: (block SEC-2a) ยอมรับ ADR-040 ไหม: (ก) **[แนะนำ]** ตัวเลือก 1A + สแกนและไม่อัปโหลดเมื่อพบ (แก้ ADR-037 ที่อัปโหลดเสมอ); (ข) 1A + สแกนแต่ยังอัปโหลด (job แดงอย่างเดียว); (ค) 1B ห้ามรหัสถาวร (รหัสยังลง report แต่ใช้ไม่ได้หลัง run)
+- ~~**Q-R55-2**~~ **ตัดสินแล้ว (owner 2026-12-01) = (ก) ไม่ทำ** → อยู่ใน Out of scope ที่ owner ยืนยัน — คำถามเดิม: (ไม่ block) JWT/cookie session ของ admin/customer ใน header ของ trace: (ก) **[แนะนำ]** ไม่ทำ — มีอายุ, backend ของ CI ใหม่ทุก run, trace เก็บเฉพาะ test ที่ล้ม; (ข) ครอบด้วย — `afterAll` ยิง `DELETE /auth/session` + เพิ่มสแกนรูป `Bearer eyJ` (test ส่วนใหญ่ใช้ `request` พร้อม token — งานใหญ่กว่ามาก)
 
 ## Open questions (รอบ 35)
 - **Q-O6** [**ตอบแล้ว: ก — owner 2026-11-18** (placeholder inline เฉพาะบรรทัด build); ไม่เปลี่ยนคำตัดสินข้อ ก] (พบระหว่างวางแผน: `medusa build` โหลด `medusa-config.ts` → guard ของ ADR-010/OPS-7/OPS-21 throw เมื่อ `NODE_ENV=production` แต่ stage build ของ Dockerfile ไม่มี env → image build ล้มถ้าตั้งแค่ `NODE_ENV`):

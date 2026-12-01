@@ -564,7 +564,7 @@ Out of scope: แก้สถานะเงินใน Medusa อัตโน�
 - ~~**Q-P20**~~ **ตัดสินแล้ว (owner 2026-11-24) = ไม่เปิด issue upstream** — บันทึกไว้ใน ADR-029 อย่างเดียว (PAY-20 ไม่ต้องร่าง issue) — คำถามเดิม: เปิด issue ที่ Medusa เรื่อง `refundPaymentsStep` กลืน error ของ provider และ `refundPaymentsWorkflow` เพิ่ม order transaction ของ refund ที่ล้ม
 
 ## Follow-up รอบ 43 (เสนอ — ปิดรอบ 42 2026-11-24; ☐ รอ owner สั่งทำ)
-Status: accepted สำหรับ PAY-23, PAY-24 (owner สั่งทำก่อน go-live — Q-R43-ฉ = ก (owner 2026-11-25) แก้เพิ่ม: 3 task รวมใน v0.3.1) · PAY-22, PAY-25 accepted (owner สั่งเข้ารอบ 55 "ก่อนเปิดร้าน" 2026-12-01 — ตรวจซ้ำบน develop `790c93bd`; กฎข้อ 25 เพิ่มข้อ d ให้สอดคล้อง spec 01 กฎข้อ 164a ของ CORE-102) · ที่มา: review/qa/builder #532, #540, #541, #546, #548, #550, #551 ที่ยังเป็นจริงบน develop `599009b6`
+Status: accepted สำหรับ PAY-23, PAY-24 (owner สั่งทำก่อน go-live — Q-R43-ฉ = ก (owner 2026-11-25) แก้เพิ่ม: 3 task รวมใน v0.3.1) · PAY-22, PAY-25 accepted (owner สั่งเข้ารอบ 55 "ก่อนเปิดร้าน" 2026-12-01 — ตรวจซ้ำบน develop `790c93bd`; กฎข้อ 25 เพิ่มข้อ d ให้สอดคล้อง spec 01 กฎข้อ 164a ของ CORE-102 — owner ยืนยันให้ทำ 2026-12-01) · ที่มา: review/qa/builder #532, #540, #541, #546, #548, #550, #551 ที่ยังเป็นจริงบน develop `599009b6`
 Out of scope: จำเหตุของการคืนเงินข้าม reload (Q-P22 = คงไว้), สกุลเงินอื่นนอก THB (PAY-21 ใช้ `decimal_digits` ของ ISO — ตัวคูณของ Stripe ต่างใน ISK/HUF; ทบทวนเมื่อเปิดสกุลเงินอื่น)
 ### What Medusa already gives us (รอบ 43)
 | Need | Medusa provides | Use as-is / extend / custom |
@@ -577,7 +577,7 @@ Out of scope: จำเหตุของการคืนเงินข้า
     (a) เทียบ `redirect_status` แบบไม่สนตัวพิมพ์ (`FAILED` = `failed`) ทั้งแขนง 5xx (~`:60`) และแขนงหลังตรวจ session (~`:82`);
     (b) อ่าน cart ได้ 401/403 และ `redirect_status=failed` → หน้า login ที่ `return_to` = `/<cc>/checkout?step=payment` (เดิม `signIn` ~`:32–33` กลับ `checkoutReviewPath` = `step=review`; ใช้ `loginPathForReturn` ของ `lib/util/login-return.ts` — CORE-103);
     (c) 401/403 และ `redirect_status=succeeded` → `/<cc>/account?notice=payment_received` ผ่าน `unauthorizedLoginPath(cc, true)` ของ CORE-95 (`lib/util/login-notice.ts` ~`:62`) แล้ว login ไป `/<cc>/account/orders` (spec 01 กฎข้อ 151c); สถานะอื่นคงเดิม;
-    (d) (รอบ 55 — ตาม spec 01 กฎข้อ 164a ที่ยอมรับแล้ว) **401** (ไม่ใช่ 403) ล้าง `_medusa_jwt` ด้วย `expireSession` (`lib/data/session.ts`) และหน้า login ของ (b)/สถานะอื่นต่อ `notice=session_expired` (`withSessionExpiredNotice`) — ยกเว้น (c) ที่คง `payment_received` ตัวเดียว (กฎข้อ 164g); 403 คงไม่ล้าง
+    (d) (รอบ 55 — ตาม spec 01 กฎข้อ 164a ที่ยอมรับแล้ว; owner ยืนยันให้ทำ 2026-12-01) **401** (ไม่ใช่ 403) ล้าง `_medusa_jwt` ด้วย `expireSession` (`lib/data/session.ts`) และหน้า login ของ (b)/สถานะอื่นต่อ `notice=session_expired` (`withSessionExpiredNotice`) — ยกเว้น (c) ที่คง `payment_received` ตัวเดียว (กฎข้อ 164g); 403 คงไม่ล้าง
 26. (PAY-23 — review #550, #551; ข้อ c ตาม Q-P23 = ก owner 2026-11-25 — แทนคำว่า "เรียงเก่าก่อน" ของกฎข้อ 22a) alert ของการคืนเงิน:
     (a) `stripe-refund-webhook` ส่ง `source: "stripe"` ใน data ของ template `refund-failed` (ADR-029; job ของ PAY-20 ส่ง `"medusa"`);
     (b) log error เมื่อ lock/ส่งล้มใน subscriber ไม่ขึ้นต้นด้วย `STRIPE_REFUND_FAILED` (code สงวนให้ alert จริง) — ขึ้นต้น `stripe-refund-webhook: alert failed`;

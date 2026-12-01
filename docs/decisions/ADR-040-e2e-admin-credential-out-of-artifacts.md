@@ -1,6 +1,6 @@
 # ADR-040 รหัส admin ของ e2e ไม่ลง artifact ของ Playwright (trace / HTML report) + สแกน secret ก่อนอัปโหลด
 
-Status: proposed (รอ owner — SEC-2 รอบ 55)
+Status: accepted (owner 2026-12-01 — Q-R55-1 = ก; SEC-2 รอบ 55)
 วันที่: 2026-12-01 · spec: `docs/spec/07-scaling-ops.md` หัวข้อ "รอบ 55 — SEC-2" (กฎข้อ 30, AC-210–AC-214)
 ตรวจบน develop `790c93bd`, Playwright 1.64.1 (`node_modules/.pnpm/playwright-core@1.64.1`, `playwright@1.64.1`)
 
@@ -36,7 +36,7 @@ Status: proposed (รอ owner — SEC-2 รอบ 55)
 1. ตัวเลือก 1A: `e2e/support/admin-auth.ts` (ใหม่) เป็นที่เดียวที่อ่าน `E2E_ADMIN_*`/`SEED_ADMIN_*` และเรียก backend ด้วย Node `fetch`; `adminHeaders` ได้ token จาก helper; `loginAdmin` ใส่ cookie session จาก helper แล้วเปิด `/app` (spec 07 กฎข้อ 30a–c)
 2. ตัวเลือก 2 แบบที่เลือก: static guard (กฎข้อ 30d) + `tools/ci/e2e-secret-scan.mjs` ในทุก shard ของ `storefront-e2e` หลังรัน test; พบค่า → step ล้ม และ**ไม่อัปโหลด** `e2e-evidence-<i>`/`e2e-results-<i>` ของ shard นั้น (กฎข้อ 30e–f)
    — **แก้ ADR-037 บางส่วน**: artifact ของ shard ไม่ได้อัปโหลด "เสมอ" อีกต่อไป (อัปโหลดเมื่อสแกนผ่าน; test ล้มแต่สแกนผ่าน → ยังอัปโหลดตามเดิม)
-3. JWT / cookie session ของ admin และ customer ที่ยังอยู่ใน trace: **ไม่อยู่ใน scope** ของ ADR นี้ (มีอายุ; backend ของ CI สร้างใหม่ทุก run) — owner ตัดสินใน Q-R55-2 ถ้าต้องการครอบ
+3. JWT / cookie session ของ admin และ customer ที่ยังอยู่ใน trace: **ไม่อยู่ใน scope** ของ ADR นี้ (มีอายุ; backend ของ CI สร้างใหม่ทุก run) — owner ยืนยันแล้ว (Q-R55-2 = ก owner 2026-12-01: ไม่ครอบ)
 
 ## Consequences
 - รหัส admin ไม่ลง trace/HTML report/JSON report ทั้งใน CI และในเครื่อง; artifact ของ CI มีการตรวจค่า secret จริงทุก run
