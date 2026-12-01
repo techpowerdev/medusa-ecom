@@ -13,7 +13,7 @@ Status: accepted (owner 2026-12-01 — Q-R55-1 = ก; SEC-2 รอบ 55)
      trace ก็มี params ของ action และ DOM snapshot ด้วย ส่วน JSON reporter เก็บเฉพาะ `test.step` (~:4371) จึงไม่มี
 - Playwright ไม่มี option ปิดบังค่าใน `fill`/`type`/`APIRequestContext` (ไม่มี mask ของ secret ใน trace/report) — ทุกค่าที่ส่งเข้า API ของ Playwright ถือว่าลง artifact
 - SEC-1 (#660) แก้ Stripe secret ด้วยวิธี "ไม่ผ่าน Playwright เลย" (`e2e/support/stripe-api.ts` ใช้ Node `fetch` + unit guard `sec-1-stripe-key-out-of-trace.unit.spec.ts`)
-- admin dashboard ของ Medusa ใช้ auth แบบ session: js-sdk เรียก `POST /auth/session` ด้วย Bearer หลัง login (`@medusajs/js-sdk@2.23.1` `dist/esm/auth/index.js` ~:466–467, ~:600–601) → cookie session ของ backend ใช้เปิด `/app` ได้โดยไม่ต้องกรอกฟอร์ม
+- admin dashboard ของ Medusa ใช้ auth แบบ session: js-sdk เรียก `POST /auth/session` ด้วย Bearer หลัง login (`@medusajs/js-sdk@2.23.1` `dist/esm/auth/index.js` ~:600–603 ใน `setToken_` — `POST` พร้อม `Authorization: Bearer`; ส่วน ~:466 คือ `DELETE` ของ `logout`) → cookie session ของ backend ใช้เปิด `/app` ได้โดยไม่ต้องกรอกฟอร์ม
 
 ## Options
 

@@ -1,6 +1,7 @@
 # ADR-037 CI e2e: แบ่ง shard, retry 1 ครั้งพร้อมรายงาน flaky, trace เฉพาะ test ที่ล้ม
 
 Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29 — "ทำทั้งหมดตามที่คุณเสนอได้เลย") · **หมายเหตุ: owner ตัดสิน Q-R51-CI-1 (2026-11-30): 6 shard** (4 shard ได้ median 22.8 นาที เกินเป้า 20 — AC-57c; แก้ใน OPS-43 #665)
+— **แก้บางส่วน (amended) โดย [ADR-040](ADR-040-e2e-admin-credential-out-of-artifacts.md) (owner, 2026-12-01)**: อัปโหลด artifact e2e (`e2e-evidence-<i>`) เมื่อสแกน secret ผ่านเท่านั้น (เดิมอัปโหลดเสมอ) — ข้ออื่นคงเดิม
 วันที่: 2026-11-30 · spec: `docs/spec/07-scaling-ops.md` "Follow-up รอบ 51 (CI)" (OPS-42, OPS-43), `docs/spec/01-core-medusa.md` "Follow-up รอบ 51 CI" (CORE-101)
 ตรวจบน develop `35451b94`
 
