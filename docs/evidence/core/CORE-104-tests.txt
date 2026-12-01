@@ -1,0 +1,43 @@
+# CORE-104 — เพิ่มลงตะกร้าหลัง login แล้วกลับหน้าที่กด (spec 01 กฎข้อ 165a/d/f แก้ใหม่, AC-209 — owner 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า")
+# เครื่อง: macOS, prod build (next build + next start :8104), backend medusa start :9104 (DB medusa_core104, Redis db 14), Node 22
+
+## RED — unit บน develop 45d1a451 (ก่อนแก้โค้ด)
+### src/core-104-add-to-cart-return.test.ts + src/core-102-session-expired.test.ts (describe CORE-104)
+     × ข้อความแจ้งเป็นไทย และ withCartAddedNotice ต่อ/แทน notice โดยคง query อื่น
+     × loginPathForAddToCart พก return_to ที่ผ่าน safeReturnTo เท่านั้น
+     × มี return_to ที่ปลอดภัย → เพิ่มลง cart แล้วกลับหน้านั้น (+ query เดิม) พร้อม notice=cart_added
+       (got 'REDIRECT /th/cart')
+     × ยังไม่ login → หน้า login พร้อม add_variant + return_to
+     × JWT ใช้ไม่ได้ (401) → หน้า login พร้อม return_to + notice=session_expired
+      Tests  5 failed | 33 passed (38)
+### modules/layout/components/cart-added-notice/index.test.tsx — ล้มเพราะยังไม่มี component (import ไม่ได้);
+    ต่อมา assertion `notifyCartUpdated` ล้มก่อนเพิ่ม (expected 1 times, got 0) — พบจาก screenshot ที่ nav ค้าง "ตะกร้า (0)" หลังกลับ PDP
+
+## RED — e2e/core-104-add-to-cart-return.spec.ts บน build ของ develop 45d1a451 (:8114)
+  ✘  AC-209 (ก): guest เพิ่มลงตะกร้าบน PDP (+ query) → login → กลับ PDP เดิมตรงตัว ...
+    Received: "http://localhost:8114/th/account?add_variant=variant_…&add_quantity=2"   (ไม่มี return_to)
+  ✓  AC-209 (ข) / (ค) — guard (พฤติกรรมเดิมที่ต้องคง)
+  1 failed, 2 passed
+
+## GREEN — unit ทั้งชุด storefront (vitest)
+ Test Files  159 passed (159)
+      Tests  2326 passed (2326)
+(ปรับตามกฎใหม่: src/core-103-login-return-to.test.ts ข้อ (2) add_variant + return_to → กลับหน้าที่กด + notice=cart_added)
+
+## GREEN — e2e (prod build :8104) — spec ใหม่ + ทุก spec ที่อ้าง add_variant / เพิ่มลงตะกร้า / login return_to / Alert ของหน้า login
+e2e/core-104-add-to-cart-return.spec.ts 
+e2e/core-store.spec.ts (AC-6 ปรับ: กลับ PDP + cart-added-notice → ลิงก์ไป /cart มีสินค้า)
+e2e/core-102-stale-jwt-401.spec.ts (AC-207 ข ปรับ: login URL มี return_to ของ PDP, login → กลับ PDP)
+e2e/core-14b-add-variant.spec.ts (no-JS คง /cart)
+e2e/core-14d-cart-after-login.spec.ts 
+e2e/core-14f-pending-card.spec.ts 
+e2e/core-24-pdp-quantity.spec.ts 
+e2e/sfui-21d-alert.spec.ts 
+e2e/core-103-login-return-to.spec.ts 
+รวม 49 passed, 0 failed (รอบแรก 46 test ของ 8 spec เดิม + 3 ของ spec ใหม่; หลังเพิ่ม notifyCartUpdated รัน core-104/core-store/core-102 ซ้ำบน build ใหม่ 14 passed)
+
+## lint / typecheck / e2e:unit / build
+pnpm lint          → 0 errors (warning เดิมของ backend/storefront)
+pnpm typecheck     → ผ่าน
+pnpm --filter storefront test:e2e:unit → 295 passed (รวม guard KNOWN_COMPONENT_FILES — component ใหม่อยู่ใน modules/layout ไม่ใช่ common/components)
+pnpm --filter storefront build → ผ่าน

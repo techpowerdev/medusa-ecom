@@ -163,6 +163,32 @@ describe("addToCart (PDP — server action)", () => {
   })
 })
 
+// CORE-104 (spec 01 กฎข้อ 165a แก้ใหม่): ปุ่มเพิ่มลงตะกร้า (JS) ส่ง path + query ของหน้าที่กดเป็น returnTo → หน้า login พก return_to
+describe("addToCart พก return_to ของหน้าที่กด (CORE-104)", () => {
+  const PDP = "/th/products/t-shirt?v_id=variant_1"
+  const add = async (returnTo: string) =>
+    (await import("@lib/data/cart")).addToCart({ variantId: "variant_1", quantity: 1, countryCode: "th", returnTo })
+
+  it("ยังไม่ login → หน้า login พร้อม add_variant + return_to", async () => {
+    cookieJar.jwt = null
+    await expect(add(PDP)).rejects.toThrow(
+      `REDIRECT /th/account?${new URLSearchParams({ add_variant: "variant_1", return_to: PDP })}`
+    )
+  })
+
+  it("JWT ใช้ไม่ได้ (401) → หน้า login พร้อม return_to + notice=session_expired", async () => {
+    cartCreate.mockRejectedValue(unauthorized())
+    await expect(add(PDP)).rejects.toThrow(
+      `REDIRECT /th/account?${new URLSearchParams({ add_variant: "variant_1", return_to: PDP })}&notice=session_expired`
+    )
+  })
+
+  it("returnTo ไม่ปลอดภัย → ไม่พก return_to", async () => {
+    cookieJar.jwt = null
+    await expect(add("//evil.example/th")).rejects.toThrow(/^REDIRECT \/th\/account\?add_variant=variant_1$/)
+  })
+})
+
 describe("POST /[countryCode]/cart/add (no-JS)", () => {
   const post = async () => {
     const { POST } = await import("./app/[countryCode]/(main)/cart/add/route")

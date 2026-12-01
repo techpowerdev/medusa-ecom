@@ -28,6 +28,20 @@ export const SESSION_CHECK_COOKIE = "_medusa_session_check"
 
 const COUNTRY_CODE_RE = /^[a-z]{2}$/
 
+// CORE-104 (spec 01 กฎข้อ 165d — owner 2026-12-01): login แล้วเพิ่มสินค้าที่ค้างไว้ลง cart สำเร็จ → กลับหน้าที่กด (`return_to`)
+// พร้อม `notice=cart_added` ให้ `CartAddedNotice` (layout ของร้าน) แจ้ง — allow-list ค่าเดียว ไม่ render ค่าจาก URL; คนละชุดกับ notice ของหน้า login
+export const CART_ADDED = "cart_added"
+export const CART_ADDED_NOTICE = "เพิ่มสินค้าลงตะกร้าแล้ว"
+
+/** ต่อ (หรือแทน) `notice=cart_added` ท้าย `return_to` ที่ผ่าน safeReturnTo แล้ว — คง query อื่นตามลำดับเดิม */
+export const withCartAddedNotice = (returnTo: string) => {
+  const [path, query = ""] = returnTo.split("?")
+  const params = new URLSearchParams(query)
+  params.set(LOGIN_NOTICE_PARAM, CART_ADDED)
+  return `${path}?${params}`
+}
+
+
 export type LoginNotice = typeof PAYMENT_RECEIVED | typeof SESSION_EXPIRED
 
 export const readLoginNotice = (value: unknown): LoginNotice | null =>
