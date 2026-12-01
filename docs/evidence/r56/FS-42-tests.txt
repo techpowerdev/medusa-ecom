@@ -1,0 +1,62 @@
+# FS-42 — ผล test (spec 03 กฎข้อ 47–48, AC-215–217) วันที่ 2026-12-02, Node 22.23.4, Medusa 2.23.1
+
+## Red (ก่อนเขียน route/mapper)
+- unit: src/lib/__tests__/flash-sale-products.unit.spec.ts → Cannot find module '../flash-sale-products' (ล้มทั้งไฟล์)
+- integration: 13 failed / 13 (route ยังไม่มี → 404 ที่ไม่ใช่ not_found ของ Medusa)
+
+## Green
+$ TEST_TYPE=unit jest src/lib/__tests__/flash-sale-products.unit.spec.ts
+  flashTargetProductFilter
+    ✓ maps items.product.id with operator `in` (values = OR) (2 ms)
+    ✓ maps items.product_id with operator `in` (values = OR) (1 ms)
+    ✓ maps items.variant_id with operator `in` (values = OR) (1 ms)
+    ✓ maps items.product.collection_id with operator `in` (values = OR)
+    ✓ maps items.product.categories.id with operator `in` (values = OR) (1 ms)
+    ✓ maps items.product.tags.id with operator `in` (values = OR)
+    ✓ maps items.product.type_id with operator `in` (values = OR)
+    ✓ maps items.product.id with operator `eq` (1 ms)
+    ✓ maps items.product_id with operator `eq`
+    ✓ maps items.variant_id with operator `eq`
+    ✓ maps items.product.collection_id with operator `eq` (1 ms)
+    ✓ maps items.product.categories.id with operator `eq`
+    ✓ maps items.product.tags.id with operator `eq`
+    ✓ maps items.product.type_id with operator `eq`
+    ✓ ANDs two rules on different keys
+    ✓ ANDs two rules that map to the same key with $and (no overwrite)
+    ✓ returns {} (every product) when there is no target rule
+    ✓ returns null (not convertible) for ne (1 ms)
+    ✓ returns null (not convertible) for gt
+    ✓ returns null (not convertible) for unknown attribute items.quantity
+    ✓ returns null (not convertible) for empty values
+    ✓ returns null when any one rule is not convertible (no partial filter)
+    ✓ returns null for target_type "order" and type "buyget"
+Test Suites: 1 passed, 1 total
+Tests:       23 passed, 23 total
+
+$ TEST_TYPE=integration:http jest --forceExit integration-tests/http/fs-42-flash-sale-products.spec.ts
+    AC-216 route GET /store/flash-sales/:campaign_id/products
+      ✓ (a)(e) pages published in-channel products of the campaign newest first, publicly with only the publishable key (9368 ms)
+      ✓ defaults to limit 12 / offset 0 (6333 ms)
+      ✓ (b) unions products of every convertible promotion of the campaign without duplicates (4057 ms)
+      ✓ (c) still answers 200 with the same products when the campaign is sold out (5672 ms)
+      ✓ (d) 404 not_found for unknown, ended and config-less campaigns; 400 for out-of-range limit/offset (5525 ms)
+    AC-217 product_ids match Medusa's flash preview for every attribute
+      ✓ items.product.id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2426 ms)
+      ✓ items.product_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2611 ms)
+      ✓ items.variant_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (1485 ms)
+      ✓ items.product.collection_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (1800 ms)
+      ✓ items.product.categories.id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2760 ms)
+      ✓ items.product.tags.id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2068 ms)
+      ✓ items.product.type_id: X in product_ids ⇔ preview gives a flash price for X; Y in neither (2716 ms)
+      ✓ a promotion with an `ne` rule is not convertible: 200 empty list + one logger.warn with the promotion id (1466 ms)
+Test Suites: 1 passed, 1 total
+Tests:       13 passed, 13 total
+
+$ pnpm --filter backend test:unit
+Test Suites: 1 failed, 145 passed, 146 total
+Tests:       3 failed, 2909 passed, 2912 total
+หมายเหตุ: 3 test ที่ล้มคือ timing (< 200ms) ใน src/lib/__tests__/redact-pii.unit.spec.ts ขณะเครื่อง load ~23 — รันไฟล์เดียวซ้ำ 514/514 ผ่าน (ไม่เกี่ยวกับ FS-42)
+
+$ pnpm --filter backend lint → 0 errors (4 warnings เดิมใน json-logger/evoucher/group-buy — ไม่ใช่ไฟล์ของ FS-42)
+$ pnpm --filter backend typecheck → ผ่าน
+$ pnpm --filter backend build → Backend/Frontend build completed successfully
