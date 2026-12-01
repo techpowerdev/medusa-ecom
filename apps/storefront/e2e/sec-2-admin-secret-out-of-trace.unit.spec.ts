@@ -37,7 +37,7 @@ function loginAdminBody(source: string): string {
 
 /** กฎข้อ 30c: วิธีที่ส่งค่าเข้า browser/Playwright ได้ — ห้ามมีใน loginAdmin */
 const LOGIN_FORBIDDEN =
-  /\.fill\(|\.type\(|pressSequentially\(|keyboard\.|\.evaluate(?:Handle)?\(|setExtraHTTPHeaders\(|setHTTPCredentials\(|httpCredentials/
+  /\.fill\(|\.type\(|pressSequentially\(|keyboard\.|\.evaluate(?:Handle)?\(|setExtraHTTPHeaders\(|setHTTPCredentials\(|httpCredentials|addInitScript\(|expose(?:Function|Binding)\(|\.route(?:FromHAR)?\(|dispatchEvent\(/
 
 test.describe("AC-210 static guard", () => {
   test("ไม่มีไฟล์ใน e2e/** (ยกเว้น helper) อ่าน env credential ของ admin", () => {
@@ -82,11 +82,23 @@ test.describe("AC-210 static guard", () => {
   test("mutation: loginAdmin ที่ใช้ keyboard.type / evaluate / fill → guard จับ", () => {
     const source = read(path.join("support", "admin.ts"))
     const body = loginAdminBody(source)
-    const mutants = ["  await page.keyboard.type(x)", "  await page.evaluate((v) => v, x)", '  await page.locator("input").fill(x)']
+    const mutants = [
+      "  await page.keyboard.type(x)",
+      "  await page.evaluate((v) => v, x)",
+      '  await page.locator("input").fill(x)',
+      "  await page.addInitScript((v) => v, x)",
+      '  await page.exposeFunction("pw", () => x)',
+      '  await page.context().exposeBinding("pw", () => x)',
+      '  await page.route("**/auth/**", (r) => r.continue({ postData: x }))',
+      '  await page.routeFromHAR("login.har")',
+      '  await page.locator("input").dispatchEvent("input", { data: x })',
+    ]
     for (const line of mutants) {
       const mutated = source.replace(body, `${body}\n${line}`)
       expect(loginAdminBody(mutated), line).toMatch(LOGIN_FORBIDDEN)
     }
+    // body ปัจจุบันไม่มีรูปที่ห้าม (mutation ข้างบนไม่ได้ผ่านเพราะ body เดิม match อยู่แล้ว)
+    expect(body).not.toMatch(LOGIN_FORBIDDEN)
   })
 
   /** กฎข้อ 30d4: อีเมลคืนเงินพร้อมเพย์อ่านใน pay-19 ที่เดียว และไฟล์นั้นปิด trace */
@@ -168,7 +180,7 @@ test.describe("AC-211 helper admin-auth", () => {
     expect(JSON.parse(String(calls[0].init.body))).toEqual({ email: EMAIL, password: PASSWORD })
   })
 
-  test("adminSessionCookie POST /auth/session ด้วย Bearer และคืน cookie ตาม Set-Cookie (ไม่ hard-code ชื่อ)", async () => {
+  test("adminSessionCookie POST /auth/session ด้วย Bearer และคืน cookie session ตาม Set-Cookie", async () => {
     const expires = new Date(Date.UTC(2030, 0, 2, 3, 4, 5))
     stubFetch(
       { status: 200, body: { token: TOKEN } },
@@ -176,7 +188,7 @@ test.describe("AC-211 helper admin-auth", () => {
         status: 200,
         body: { user: {} },
         headers: [
-          ["set-cookie", `sec2a.sid=s%3Aabc.def; Path=/; Expires=${expires.toUTCString()}; HttpOnly; Secure; SameSite=Lax`],
+          ["set-cookie", `connect.sid=s%3Aabc.def; Path=/; Expires=${expires.toUTCString()}; HttpOnly; Secure; SameSite=Lax`],
         ],
       }
     )
@@ -186,7 +198,7 @@ test.describe("AC-211 helper admin-auth", () => {
     expect(calls[1].init.method).toBe("POST")
     expect(new Headers(calls[1].init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`)
     expect(cookie).toEqual({
-      name: "sec2a.sid",
+      name: "connect.sid",
       value: "s%3Aabc.def",
       path: "/",
       expires: expires.getTime() / 1000,
@@ -197,8 +209,25 @@ test.describe("AC-211 helper admin-auth", () => {
   })
 
   test("Set-Cookie ไม่มี attribute → httpOnly/secure false, ไม่มี sameSite/expires", async () => {
-    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", "other=v1"]] })
-    expect(await adminSessionCookie()).toEqual({ name: "other", value: "v1", httpOnly: false, secure: false })
+    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", "connect.sid=v1"]] })
+    expect(await adminSessionCookie()).toEqual({ name: "connect.sid", value: "v1", httpOnly: false, secure: false })
+  })
+
+  test("มีหลาย Set-Cookie → เลือก cookie session ของ Medusa (connect.sid) ไม่ใช่ตัวแรก", async () => {
+    stubFetch(
+      { status: 200, body: { token: TOKEN } },
+      { status: 200, body: {}, headers: [["set-cookie", "lng=en; Path=/"], ["set-cookie", "connect.sid=s%3Asess; Path=/; HttpOnly"]] }
+    )
+    expect(await adminSessionCookie()).toMatchObject({ name: "connect.sid", value: "s%3Asess", httpOnly: true })
+  })
+
+  test("ไม่มี cookie session ใน Set-Cookie → Error บอกชื่อ cookie ที่ได้ ไม่มีค่า", async () => {
+    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", `lng=${TOKEN}`]] })
+    const message = ((await adminSessionCookie().catch((e: unknown) => e)) as Error).message
+    expect(message).toContain("POST /auth/session")
+    expect(message).toContain("connect.sid")
+    expect(message).toContain("lng")
+    expect(message).not.toContain(TOKEN)
   })
 
   test("/auth/session ไม่ตอบ Set-Cookie → Error บอก path ไม่มี token", async () => {
@@ -222,6 +251,34 @@ test.describe("AC-211 helper admin-auth", () => {
     expect(message.toLowerCase()).not.toContain("authorization")
   })
 
+  test("401 ที่ echo รหัสรูป JSON-escape และ encodeURIComponent → Error ไม่มีรูปใดของรหัส", async () => {
+    // รหัสที่มี " \\ และอักขระที่ต้อง encode — สามรูปต่างกันจริง
+    process.env.E2E_ADMIN_PASSWORD = ['SEC2a"q', "b\\s", "sp ace/&?", String(Date.now())].join("-")
+    const pw = process.env.E2E_ADMIN_PASSWORD
+    const jsonForm = JSON.stringify(pw).slice(1, -1)
+    const uriForm = encodeURIComponent(pw)
+    expect(new Set([pw, jsonForm, uriForm]).size).toBe(3)
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      return new Response(`{"message":"bad ${jsonForm}","q":"${uriForm}"}`, { status: 401 })
+    }) as typeof fetch
+    const message = ((await adminToken().catch((e: unknown) => e)) as Error).message
+    expect(message).toContain("401")
+    for (const form of [pw, jsonForm, uriForm]) expect(message).not.toContain(form)
+  })
+
+  test("body ของ 2xx parse JSON ไม่ได้ → Error (ไม่ใช่ SyntaxError ดิบ) ที่ redact แล้ว", async () => {
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init })
+      return new Response(`not-json ${PASSWORD}`, { status: 200 })
+    }) as typeof fetch
+    const error = (await adminToken().catch((e: unknown) => e)) as Error
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(SyntaxError)
+    expect(error.message).toContain("POST /auth/user/emailpass")
+    expect(error.message).not.toContain(PASSWORD)
+  })
+
   test("/auth/session ตอบ 401 ที่ echo token → Error ไม่มี token", async () => {
     stubFetch({ status: 200, body: { token: TOKEN } }, { status: 401, body: { message: `Bearer ${TOKEN}` } })
     const message = ((await adminSessionCookie().catch((e: unknown) => e)) as Error).message
@@ -232,7 +289,7 @@ test.describe("AC-211 helper admin-auth", () => {
   })
 
   test("ทุก call ส่ง AbortSignal (timeout)", async () => {
-    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", "a=b"]] })
+    stubFetch({ status: 200, body: { token: TOKEN } }, { status: 200, body: {}, headers: [["set-cookie", "connect.sid=b"]] })
     await adminSessionCookie()
     expect(calls).toHaveLength(2)
     for (const call of calls) expect(call.init.signal).toBeInstanceOf(AbortSignal)

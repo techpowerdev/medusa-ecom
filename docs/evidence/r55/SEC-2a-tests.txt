@@ -57,3 +57,10 @@ e2e/core-55-return-receive.spec.ts, affiliate-admin-row-actions → 4 passed
 
 ## lint / typecheck
 pnpm lint → 0 errors · pnpm typecheck → ผ่าน
+
+## แก้ตาม review #699
+RED (test ใหม่ก่อนแก้ helper): 4 failed — หลาย Set-Cookie เลือกตัวแรก, ไม่มี connect.sid ไม่ error, redact รูป JSON-escape/encodeURIComponent, SyntaxError ดิบ
+$ npx playwright test --project=unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts e2e/ops-43-playwright-config.unit.spec.ts e2e/sec-1-stripe-key-out-of-trace.unit.spec.ts
+  36 passed (sec-2: 21)
+$ npx playwright test --project=unit   → 317 passed
+lint storefront 0 errors · typecheck ผ่าน
