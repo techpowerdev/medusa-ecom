@@ -245,3 +245,35 @@ ok 11 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช�
 สแกน zip apps/storefront/test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/trace.zip: 32 entry
 ### mutation: ลบ page.route → spec ล้มที่ assert response ของ admin API (ได้ /admin/stores, /admin/notifications, /admin/feature-flags ฯลฯ เพิ่ม) — 1 failed
 ### static guard project unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts: 20 passed · pnpm lint && pnpm typecheck: exit 0
+
+## แก้ CI #705 (run 46666685145 shard 6): อีเมลคืนเงินพร้อมเพย์ลง HTML report (entry adc53eea000d6d2f8a4c.json = JSON ของ pay-19-promptpay-refunded-reload.spec.ts)
+### ต้นเหตุ (จำลองในเครื่องด้วยอีเมลปลอม — entry id เดียวกับ CI): ชื่อ step ของ expect ใน HTML report (เก็บทุก run แม้ trace ปิด)
+### - support/medusa.ts ok(): expect(res.status(), `${what}: ${await res.text()}`) — body ของ cart/order/workflow execution มี email ของ cart
+###   ที่ $.tests[0].results[0].steps[..].steps[..].title เช่น "create cart: {...email...}", "update cart", "retrieve cart", "admin workflow executions"
+### - support/medusa.ts completeCart: expect(completed.type, JSON.stringify(completed)) (order มี email)
+### - (รูปเดียวกัน ไม่อยู่ในเส้นทาง pay-19) fulfillAndShip: expect(status, await res.text()); support/stripe.ts checkoutToPayment: fill(customer.email)
+### แก้: ใส่ body เฉพาะเมื่อ status/ค่าไม่ตรง (statusDetail); checkoutToPayment ไม่ fill อีเมล — ฟอร์มเติมอีเมลของ customer ที่ล็อกอินเอง (CORE-52) → toHaveValue
+### static guard (กฎข้อ 30d4): ไฟล์ในเส้นทาง pay-19 ห้าม fill/type อีเมล, console อีเมล, body/JSON.stringify ในข้อความ expect แบบไม่มีเงื่อนไข
+### RED guard (ก่อนแก้ helper):
+  ✘   8 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:144:7 › AC-210 static guard › ไฟล์ที่ pay-19 ส่ง customer ผ่าน ไม่ fill/type อีเมล หรือพิมพ์อีเมลลง console (ชื่อ step/stdout ของ HTML report) (3ms)
+    + Received  + 7
+    + Array [
+    +   "support/stripe.ts:114",
+    +   "support/medusa.ts:115",
+    +   "support/medusa.ts:227",
+    +   "support/medusa.ts:244",
+    +   "support/medusa.ts:250",
+    + ]
+  1 failed
+  21 passed (839ms)
+### GREEN guard: project unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts 22 passed (รวม mutation 6 รูป + 3 รูปที่ต้องไม่จับ)
+### RED — pay-19 ก่อนแก้ (CI=1, E2E_PROMPTPAY_REFUND_EMAIL=<อีเมลปลอม>) แล้วสแกน → exit 1:
+ข้าม STRIPE_WEBHOOK_SECRET: ไม่ได้ตั้งค่า ว่าง หรือสั้นกว่า 8 ตัวอักษร
+::error::พบค่าของ E2E_PROMPTPAY_REFUND_EMAIL ใน apps/storefront/playwright-report/index.html > playwrightReportBase64 > adc53eea000d6d2f8a4c.json
+สแกน 8 ไฟล์, 2 entry ใน zip ด้วย 3/4 env — พบ secret 1 จุด (ห้ามอัปโหลด artifact)
+### GREEN — pay-19 หลังแก้ (stripe listen + STRIPE_WEBHOOK_SECRET ครบ 4/4 env) แล้วสแกน → exit 0:
+สแกน 8 ไฟล์, 2 entry ใน zip ด้วย 4/4 env — ไม่พบ secret
+### หมายเหตุ: pay-19 ในเครื่องล้มที่ขั้น refund ทั้งก่อนและหลังแก้ — Stripe test ส่งอีเมลขอบัญชีคืนเงินไปอีเมลปลอมไม่ได้ ("Cannot send email")
+###   ตามที่ CLAUDE.md ระบุ (ต้องใช้อีเมลบัญชี) ขั้นหลังจากนั้นใช้ ok() ตัวเดียวกันที่แก้แล้ว
+### spec อื่นที่ใช้ checkoutToPayment: core-19f-switch-payment-method, pay-15-promptpay-go-to-cart, payments, payments-promptpay-already-paid → 10 passed
+### pnpm lint && pnpm typecheck: exit 0
