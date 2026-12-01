@@ -101,6 +101,9 @@ export function cardFlashPrices(
   return prices
 }
 
+/** ข้อความ banner เมื่อแคมเปญไม่ได้ตั้ง `banner_text` — การ์ดหน้าแรก (GB-7c/FS-44) และหัวหน้า "ดูทั้งหมด" (FS-43) */
+export const FLASH_CAMPAIGN_BANNER_DEFAULT = "ราคาพิเศษช่วงเวลาจำกัด"
+
 /** FS-44 (spec 03 กฎข้อ 49b, d): จำนวนสินค้าสูงสุดบนการ์ดแคมเปญหน้าแรก — มากกว่านี้มีลิงก์ "ดูทั้งหมด" */
 export const FLASH_CAMPAIGN_CARD_LIMIT = 4
 

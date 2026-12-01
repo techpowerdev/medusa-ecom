@@ -2,7 +2,7 @@ import { APIRequestContext, Locator, Page } from "@playwright/test"
 
 import { FLASH_CARD_SOLD_OUT_TEXT } from "../src/lib/util/flash-sale"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
-import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
+import { type FlashTargetRule, createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
 import {
   STOREFRONT_COUNTRY as CC,
   Headers,
@@ -22,7 +22,6 @@ test.use({ evidenceTarget: { feature: "r56", taskId: "FS-44" } })
 test.describe.configure({ mode: "serial" })
 
 const FRESH_WITHIN_MS = 90_000
-const HOUR = 60 * 60_000
 
 let admin: Headers
 let pk: string
@@ -31,44 +30,11 @@ const campaigns: string[] = []
 const ids = { f1: "", f2: "", f3: "" }
 const handles: Record<string, string> = {}
 
-/** แคมเปญ flash ที่เริ่มแล้ว + promotion อัตโนมัติลด 20% ตาม `targetRules` + config (นับถอยหลัง) */
-async function flashCampaign(request: APIRequestContext, tag: string, targetRules: Record<string, unknown>[]) {
-  const run = `${Date.now()}`
-  const { campaign } = await ok(
-    await request.post(`${BACKEND_URL}/admin/campaigns`, {
-      headers: admin,
-      data: {
-        name: `${tag} ${run}`,
-        campaign_identifier: `${tag.toLowerCase()}-${run}`,
-        starts_at: new Date(Date.now() - HOUR).toISOString(),
-        ends_at: new Date(Date.now() + HOUR).toISOString(),
-      },
-    }),
-    "campaign"
-  )
-  campaigns.push(campaign.id)
-  await ok(
-    await request.post(`${BACKEND_URL}/admin/promotions`, {
-      headers: admin,
-      data: {
-        code: `${tag}-FLASH-${run}`,
-        type: "standard",
-        status: "active",
-        is_automatic: true,
-        campaign_id: campaign.id,
-        application_method: { type: "percentage", target_type: "items", allocation: "across", value: 20, target_rules: targetRules },
-      },
-    }),
-    "promotion"
-  )
-  await ok(
-    await request.post(`${BACKEND_URL}/admin/flash-sales/${campaign.id}/config`, {
-      headers: admin,
-      data: { show_countdown: true, show_remaining: false },
-    }),
-    "flash config"
-  )
-  return campaign.id as string
+/** แคมเปญ flash (helper ของ FS-43 — ลด 20% ตาม `targetRules`) แสดงนับถอยหลัง; ปิดใน afterAll */
+async function flashCampaign(request: APIRequestContext, tag: string, productId: string, targetRules: FlashTargetRule[]) {
+  const id = await createFlashCampaign(request, admin, tag, productId, { show_countdown: true, show_remaining: false }, targetRules)
+  campaigns.push(id)
+  return id
 }
 
 /** สินค้า flash ใหม่ที่มีรูป (ใช้ thumbnail ของสินค้า seed) — คืน product id */
@@ -118,10 +84,10 @@ test.beforeAll(async ({ request }) => {
   for (let i = 1; i <= 5; i++) f1Products.push(await productWithImage(request, `FS44A${i}`, seed.thumbnail))
   const f2Product = await productWithImage(request, "FS44B", seed.thumbnail)
   const { productId: f3Product } = await createFlashProduct(request, admin, "FS44C", 100)
-  ids.f1 = await flashCampaign(request, "FS44-F1", [{ attribute: "items.product.id", operator: "in", values: f1Products }])
-  ids.f2 = await flashCampaign(request, "FS44-F2", [{ attribute: "items.product.id", operator: "in", values: [f2Product] }])
+  ids.f1 = await flashCampaign(request, "FS44-F1", f1Products[0], [{ attribute: "items.product.id", operator: "in", values: f1Products }])
+  ids.f2 = await flashCampaign(request, "FS44-F2", f2Product, [{ attribute: "items.product.id", operator: "in", values: [f2Product] }])
   // F3: rule `ne` แปลงไม่ได้ → route คืน 0 ชิ้น (กฎข้อ 48c) — คู่กับ rule `in` สินค้าของ test เอง ไม่ให้ Medusa ลดราคาทุกสินค้าใน DB ที่ suite อื่นใช้ร่วม
-  ids.f3 = await flashCampaign(request, "FS44-F3", [
+  ids.f3 = await flashCampaign(request, "FS44-F3", f3Product, [
     { attribute: "items.product.id", operator: "in", values: [f3Product] },
     { attribute: "items.product.collection_id", operator: "ne", values: [`pcol_fs44_none_${Date.now()}`] },
   ])

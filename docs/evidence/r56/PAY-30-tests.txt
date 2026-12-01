@@ -1,0 +1,41 @@
+PAY-30 — ข้อความ "ชำระแล้ว แก้ตะกร้าไม่ได้" ทุก action แก้ตะกร้า (spec 06 กฎข้อ 32, AC-232)
+รันในเครื่อง 2026-12-02 (Node 22.23.4, Postgres container medusa-ecom-postgres-1 DB medusa_pay30, Redis db 5,
+backend :9320 prod build, storefront :8320 prod build, Stripe test mode + stripe listen ของตัวเอง)
+
+== RED (โค้ด develop 469f84d7 + test ใหม่) ==
+storefront  npx vitest run src/pay-30-cart-edit-paid-message.test.ts src/core-82-medusa-fetch.test.ts
+  Tests: 9 failed | 40 passed (49)
+  × medusaFetch method DELETE (2 กรณี) — expected 'POST' to be 'DELETE'
+  × updateLineItem / deleteLineItem / setShippingMethod 409 PAYMENT_ALREADY_COMPLETED — expected { error: 'failed' }
+  × setAddresses 409 — ได้ "บันทึกที่อยู่ไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง" (fallback)
+  × changeLineQuantity 409 — ได้ "แก้ไขจำนวนสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" (fallback)
+  × DeleteButton (render จริง) 409 — cart-item-remove-error ได้ "ลบสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+  × ขั้น delivery (render Shipping จริง) 409 — delivery-option-error-message ได้ "เลือกวิธีจัดส่งไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+
+== GREEN ==
+storefront unit ทั้งชุด (npx vitest run)
+  Test Files  166 passed (166)
+  Tests  2400 passed (2400)
+  (รอบก่อนหน้าหนึ่งรอบ core-91-cart-dropdown-known.test.ts ล้ม 6 test ระหว่างรันทั้งชุด — รันเดี่ยวผ่าน 10/10 และรันชุดเต็มซ้ำผ่าน; ไม่เกี่ยวกับไฟล์ที่แตะ)
+storefront unit ที่เกี่ยวข้อง (14 ไฟล์: pay-30, core-82, delete-line-item, core-4i-b-payment-actions, core-52-checkout-guards,
+  core-63-address-invisible, ev-7c, ev-7d, pay-28, core-4i-cart-actions, core-4i-ui-results, core-4i-b-ui-results, delete-button, sfui-3e-shipping-radio)
+  Test Files  14 passed (14)
+  Tests  337 passed (337)
+playwright project unit (pnpm --filter storefront test:e2e:unit)
+  318 passed
+pnpm lint      0 errors (warning เดิมของ repo — ไม่มี warning ใหม่ในไฟล์ที่แตะ)
+pnpm typecheck ผ่าน (backend + storefront)
+build          NODE_ENV=production backend build ผ่าน; storefront build ผ่าน
+
+== e2e (Stripe test mode จริง) ==
+npx playwright test --project=chromium e2e/pay-30-cart-edit-paid-message.spec.ts e2e/pay-28-cart-edit-paid-guard.spec.ts \
+  e2e/core-19c-delete-button-error.spec.ts e2e/sfui-21e-action-errors.spec.ts
+  12 passed (1.2m)
+  ✓ pay-30 AC-232: จ่ายบัตรแล้วรอ webhook → แท็บตะกร้าแก้จำนวนได้ข้อความไทย 30d, ได้ order ยอดเดิม 1 รายการ (27.7s)
+  ✓ pay-28 AC-40 (2 test), core-19c (5 test), sfui-21e-action-errors (4 test)
+e2e ทุก spec ที่อ้างหน้า/testid ที่เกี่ยวข้อง (grep product-select-button|product-delete-button|product-error-message|cart-item-remove|
+  delivery-option|address-error-message|PAYMENT_ALREADY_COMPLETED|CART_EDIT_PAID ใน e2e/*.spec.ts) อีก 35 ไฟล์ --workers=3
+  109 passed, 1 skipped, 1 failed + 20 did not run (payments-order-pay.spec.ts — route callback ของ payments-promptpay-race
+  ค้างข้าม test ใน worker เดียวกันตอนรันขนาน: "route.fetch: Test ended" ที่ support/promptpay-race.ts:178 ลงที่ test ถัดไป (0ms))
+rerun สองไฟล์นั้นแบบ --workers=1: e2e/payments-order-pay.spec.ts e2e/payments-promptpay-race.spec.ts
+  22 passed (4.1m)

@@ -20,7 +20,8 @@ export const CART_COMPLETION_IN_PROGRESS = "CART_COMPLETION_IN_PROGRESS"
 export type PlaceOrderOutcome =
   | { kind: "refunded"; code: string }
   | { kind: "processing" }
-  | { kind: "unauthorized" }
+  // PAY-29 (spec 06 กฎข้อ 31a): `expired` = `placeOrder` ได้ 401 แล้วล้าง JWT (403 ไม่มี)
+  | { kind: "unauthorized"; expired?: true }
   | { kind: "failed" }
 
 /** allow-list: error ของ `POST /store/carts/:id/complete` → kind; error อื่น (4xx อื่น, 5xx, network) → `failed` */

@@ -1192,7 +1192,7 @@ none
     (d) country ใน path ใช้ `countryCode` ของ params (หน้าใต้ `/<cc>` เท่านั้น — ไม่รับ path จากข้อมูล)
 
 ### Acceptance criteria (รอบ 56)
-- AC-234 (GB-34, กฎข้อ 60) unit Vitest render page (mock `retrieveOrder`/`retrieveGroupBuyOrder`): order ปกติ → template เดิม และไม่เรียก `retrieveGroupBuyOrder`; `retrieveOrder` null + GB-8 คืน draft → `redirect("/th/account/orders/<id>/pay")` (**ล้มบน develop** — notFound);
+- AC-234 (GB-34, กฎข้อ 60) ☑ (unit red 3 เคส (redirect ×2 ได้ NOT_FOUND, metadata reject) → green 7/7; e2e บน page ของ develop เจ้าของได้ 404 → green 2/2; regression 25 ไฟล์ที่อ้าง `/account/orders/details/` ผ่าน — `docs/evidence/group-buying/GB-34-tests.txt`) unit Vitest render page (mock `retrieveOrder`/`retrieveGroupBuyOrder`): order ปกติ → template เดิม และไม่เรียก `retrieveGroupBuyOrder`; `retrieveOrder` null + GB-8 คืน draft → `redirect("/th/account/orders/<id>/pay")` (**ล้มบน develop** — notFound);
   GB-8 null หรือ throw → `notFound()`; `generateMetadata` ของ id ที่ไม่พบไม่ throw notFound;
   e2e `e2e/gb-34-draft-order-details-redirect.spec.ts` (prod build; helper ของ spec 04 สร้างกลุ่มที่ครบเป้าแล้วรอชำระ แบบ `group-buy-account-orders.spec.ts`): ลูกค้าเจ้าของเปิด `/th/account/orders/details/<draft order id>`
   → URL `/th/account/orders/<id>/pay`, status < 400, เห็นหน้าจ่าย (testid หลักของ `OrderPay` เช่น `order-pay-card-button`/ตัวเลือกวิธีชำระ) (**ล้มบน develop** — 404); ลูกค้าอีกคนเปิด URL เดียวกัน → 404 (ไม่ redirect)
@@ -1207,7 +1207,7 @@ none
 ### Tasks (รอบ 56)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| GB-34 | (storefront) หน้ารายละเอียดของ draft order กลุ่ม → redirect หน้าจ่ายเงินของ order (กฎข้อ 60) | `app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx`, unit + e2e ใหม่ | ~20 LOC + ~120 test | AC-234 | PR เอกสารรอบ 56 | ✓ | — (∥ ทุก task รอบ 56) |
+| GB-34 | ☑ — (storefront) หน้ารายละเอียดของ draft order กลุ่ม → redirect หน้าจ่ายเงินของ order (กฎข้อ 60) | `app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx`, unit + e2e ใหม่ | ~20 LOC + ~120 test | AC-234 | PR เอกสารรอบ 56 | ✓ | — (∥ ทุก task รอบ 56) |
 
 ### Open questions (รอบ 56)
 none

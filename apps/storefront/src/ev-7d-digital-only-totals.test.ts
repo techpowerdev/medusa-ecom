@@ -34,7 +34,10 @@ vi.mock("@lib/data/cookies", () => ({
   setCartId: vi.fn(),
 }))
 // CORE-82 (กฎข้อ 140, ADR-028): mutation ที่ตัดสินจาก code เรียก Store API ผ่าน medusaFetch (path, body)
-vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: (...a: unknown[]) => complete(...a) }))
+// PAY-30 (spec 06 กฎข้อ 32a): setAddresses บันทึกที่อยู่ผ่าน medusaFetch (`/store/carts/:id`) — แยกจาก complete ด้วย path
+vi.mock("@lib/data/medusa-fetch", () => ({
+  medusaFetch: (path: string, ...a: unknown[]) => (path.endsWith("/complete") ? complete : update)(path, ...a),
+}))
 vi.mock("@lib/data/regions", () => ({ getRegion: vi.fn() }))
 vi.mock("@lib/data/locale-actions", () => ({ getLocale: vi.fn().mockResolvedValue(null) }))
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))

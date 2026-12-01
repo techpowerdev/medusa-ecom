@@ -1,5 +1,10 @@
 import { cn } from "@/lib/utils"
-import { FLASH_CARD_SOLD_OUT_TEXT, type FlashSale, showFlashViewAll } from "@lib/util/flash-sale"
+import {
+  FLASH_CAMPAIGN_BANNER_DEFAULT,
+  FLASH_CARD_SOLD_OUT_TEXT,
+  type FlashSale,
+  showFlashViewAll,
+} from "@lib/util/flash-sale"
 import { HttpTypes } from "@medusajs/types"
 import Countdown from "@modules/common/components/countdown"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -28,7 +33,7 @@ export default function FlashCampaignCard({ sale, now, products = [], count = 0 
     >
       <span className="text-xs leading-5 font-normal text-primary">แฟลชเซล</span>
       <h3 className="text-sm leading-6 font-semibold break-words">{sale.name}</h3>
-      <p className="text-xs leading-5 font-normal break-words">{sale.banner_text || "ราคาพิเศษช่วงเวลาจำกัด"}</p>
+      <p className="text-xs leading-5 font-normal break-words">{sale.banner_text || FLASH_CAMPAIGN_BANNER_DEFAULT}</p>
       {sale.show_countdown && (
         <Countdown endsAt={sale.ends_at} now={now} testId="flash-campaign-countdown" expiredLabel="หมดเวลาแล้ว" />
       )}

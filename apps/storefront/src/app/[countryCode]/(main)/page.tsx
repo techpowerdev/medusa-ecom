@@ -69,9 +69,10 @@ export default async function Home(props: {
         async (sale) =>
           [
             sale.id,
-            await listFlashCampaignProductIds(sale.id, {
+            // 404 (null) หรือล้ม → 0 ชิ้น การ์ดเหมือนเดิม (กฎข้อ 49e)
+            (await listFlashCampaignProductIds(sale.id, {
               limit: FLASH_CAMPAIGN_CARD_LIMIT,
-            }),
+            })) ?? { product_ids: [], count: 0 },
           ] as const
       )
     )
