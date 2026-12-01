@@ -1158,10 +1158,10 @@ none (แก้เฉพาะ e2e support, script CI และ `ci.yml`)
     (g) e2e `e2e/sec-2-admin-auth.spec.ts` ตั้ง `test.use({ trace: "on" })` (ให้มี trace ให้สแกนแม้ผ่าน — คนละเรื่องกับ ADR-037 ที่ใช้กับ test ทั่วไป) เรียก `loginAdmin` และ `adminHeaders`
 
 ### Acceptance criteria (รอบ 55)
-- AC-210 (SEC-2a, กฎข้อ 30a–d) static guard `sec-2-admin-secret-out-of-trace.unit.spec.ts` ผ่าน และ**ล้มบน develop** (`support/medusa.ts`, `support/admin.ts` อ่าน env; `loginAdmin` มี `.fill(`) — ผล red ใน PR;
+- AC-210 (SEC-2a, กฎข้อ 30a–d) ☑ SEC-2a (`docs/evidence/r55/SEC-2a-tests.txt` — red บน develop 13 ล้ม/green 20 ผ่าน) static guard `sec-2-admin-secret-out-of-trace.unit.spec.ts` ผ่าน และ**ล้มบน develop** (`support/medusa.ts`, `support/admin.ts` อ่าน env; `loginAdmin` มี `.fill(`) — ผล red ใน PR;
   test ย่อย "จับวิธีหลบ": `process.env["E2E_ADMIN_PASSWORD"]`, `process.env['SEED_ADMIN_PASSWORD']`, `env("E2E_ADMIN_PASSWORD", "SEED_ADMIN_PASSWORD")`, `const { SEED_ADMIN_PASSWORD: p } = process.env` → จับได้;
   `test.skip(!x, "ต้องตั้ง E2E_ADMIN_PASSWORD")` → ไม่จับ; mutation `loginAdmin` ใส่ `page.keyboard.type(x)` หรือ `page.evaluate` → ล้ม; ลบ `trace: "off"` ใน pay-19 → ล้ม
-- AC-211 (SEC-2a, กฎข้อ 30a) unit ของ helper ในไฟล์เดียวกับ guard `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (กฎข้อ 30d1; stub `globalThis.fetch`, ค่าปลอมประกอบตอนรัน): `adminToken` POST ไป `/auth/user/emailpass` ด้วย JSON email/password แล้วคืน token;
+- AC-211 (SEC-2a, กฎข้อ 30a) ☑ SEC-2a (`docs/evidence/r55/SEC-2a-tests.txt`) unit ของ helper ในไฟล์เดียวกับ guard `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (กฎข้อ 30d1; stub `globalThis.fetch`, ค่าปลอมประกอบตอนรัน): `adminToken` POST ไป `/auth/user/emailpass` ด้วย JSON email/password แล้วคืน token;
   `adminSessionCookie` POST `/auth/session` ด้วย `Bearer <token>` และคืน cookie ที่ชื่อ/ค่า/attribute ตรงกับ `Set-Cookie` ของ stub (รวม `secure`/`httpOnly`/`sameSite`);
   stub ตอบ 401 ที่ body echo รหัสและ token → `Error` มี `POST /auth/user/emailpass` + `401` แต่ไม่มีรหัส, token, `Bearer`, `authorization`; ทุก call มี `signal` เป็น `AbortSignal`; ไม่ตั้ง env → ข้อความมีชื่อ env ไม่มีค่า
 - AC-212 (SEC-2b, กฎข้อ 30e) `node --test tools/ci/e2e-secret-scan.test.mjs` (fixture สร้างตอนรันใน tmp — ค่าปลอมประกอบตอนรัน ไม่ commit fixture ที่มีค่า):
@@ -1191,7 +1191,7 @@ none (แก้เฉพาะ e2e support, script CI และ `ci.yml`)
 ### Tasks (รอบ 55)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | ชนไฟล์ |
 |----|------|------|------|----|---------|------|
-| SEC-2a | (e2e) credential admin ผ่าน Node `fetch` + `loginAdmin` ด้วย cookie session + static guard + e2e trace on (กฎข้อ 30a–d, g) | `apps/storefront/e2e/support/{admin-auth.ts (ใหม่),medusa.ts,admin.ts}`, `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (ใหม่), `e2e/sec-2-admin-auth.spec.ts` (ใหม่) | ~70 LOC + ~200 LOC test | AC-210, AC-211, AC-214 (ส่วน e2e) | PR เอกสารรอบ 55 | `support/medusa.ts`, `support/admin.ts` (ไม่มี task รอบ 55 อื่นแก้ — ใช้อย่างเดียว) |
+| SEC-2a | ☑ (PR SEC-2a; AC-214 ส่วน e2e ผ่านในเครื่อง — ส่วน CI ปิดที่ SEC-2b) — (e2e) credential admin ผ่าน Node `fetch` + `loginAdmin` ด้วย cookie session + static guard + e2e trace on (กฎข้อ 30a–d, g) | `apps/storefront/e2e/support/{admin-auth.ts (ใหม่),medusa.ts,admin.ts}`, `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` (ใหม่), `e2e/sec-2-admin-auth.spec.ts` (ใหม่) | ~70 LOC + ~200 LOC test | AC-210, AC-211, AC-214 (ส่วน e2e) | PR เอกสารรอบ 55 | `support/medusa.ts`, `support/admin.ts` (ไม่มี task รอบ 55 อื่นแก้ — ใช้อย่างเดียว) |
 | SEC-2b | (CI) สแกน secret ใน artifact e2e ทุก shard + ไม่อัปโหลดเมื่อพบ (กฎข้อ 30e–f) | `tools/ci/e2e-secret-scan.mjs` (+ `.test.mjs`), `.github/workflows/ci.yml` (job shard + `lint-typecheck`), `apps/backend/src/__tests__/ci-workflow.unit.spec.ts`, `docs/evidence/README.md` (1 บรรทัด: artifact อัปโหลดเมื่อสแกนผ่าน) | ~130 LOC + ~180 LOC test + yaml | AC-212, AC-213, AC-214 (ส่วน CI) | SEC-2a ☑ (ไม่งั้นสแกนเจอรหัสใน HTML report ของทุก run) | `ci.yml`, `ci-workflow.unit.spec.ts` (OPS-37 รอบ 43 ☐ — ตัวหลัง sync) |
 
 ลำดับ: SEC-2a → SEC-2b · ∥ งานอื่นของรอบ 55 ทุกตัว · หลัง SEC-2b merge session หลักแก้ CLAUDE.md ข้อ 6 (artifact อัปโหลดเมื่อสแกนผ่าน — ADR-040 Consequences)
