@@ -1,0 +1,59 @@
+# SEC-2a — ผลทดสอบ (spec 07 รอบ 55 กฎข้อ 30a–d, g; AC-210, AC-211, AC-214 ส่วน e2e)
+
+## RED บน develop dcffb69a (มี guard + stub helper ที่ throw; support/medusa.ts, support/admin.ts ยังเป็นของเดิม)
+$ npx playwright test --project=unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts
+  1) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:43:7 › AC-210 static guard › ไม่มีไฟล์ใน e2e/** (ยกเว้น helper) อ่าน env credential ของ admin 
+  2) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:62:7 › AC-210 static guard › helper เรียก backend ด้วย fetch ของ Node และ export แค่ adminToken กับ adminSessionCookie 
+  3) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:71:7 › AC-210 static guard › adminHeaders ไม่ login เองผ่าน request ของ Playwright 
+  4) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:75:7 › AC-210 static guard › loginAdmin ไม่กรอกฟอร์ม/ไม่ส่งค่าเข้า browser — ใช้ cookie จาก adminSessionCookie 
+  5) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:151:7 › AC-211 helper admin-auth › adminToken POST /auth/user/emailpass ด้วย JSON email/password แล้วคืน token 
+  6) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:161:7 › AC-211 helper admin-auth › ใช้ SEED_ADMIN_* เมื่อไม่ตั้ง E2E_ADMIN_* 
+  7) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:171:7 › AC-211 helper admin-auth › adminSessionCookie POST /auth/session ด้วย Bearer และคืน cookie ตาม Set-Cookie (ไม่ hard-code ชื่อ) 
+  8) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:199:7 › AC-211 helper admin-auth › Set-Cookie ไม่มี attribute → httpOnly/secure false, ไม่มี sameSite/expires 
+  9) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:204:7 › AC-211 helper admin-auth › /auth/session ไม่ตอบ Set-Cookie → Error บอก path ไม่มี token 
+  10) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:211:7 › AC-211 helper admin-auth › ตอบ 401 ที่ echo รหัส/token → Error มี method/path/status แต่ไม่มีรหัส, token, Bearer, authorization 
+  11) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:225:7 › AC-211 helper admin-auth › /auth/session ตอบ 401 ที่ echo token → Error ไม่มี token 
+  12) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:234:7 › AC-211 helper admin-auth › ทุก call ส่ง AbortSignal (timeout) 
+  13) [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:241:7 › AC-211 helper admin-auth › ไม่ตั้ง env → ข้อความมีชื่อ env ไม่มีค่า และไม่เรียก backend 
+  13 failed
+  4 passed (3.8s)
+    - Expected  - 1
+    + Received  + 4
+    - Array []
+    + Array [
+    +   "support/admin.ts",
+    +   "support/medusa.ts",
+    + ]
+
+## GREEN
+$ npx playwright test --project=unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts
+  ✓   1 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:43:7 › AC-210 static guard › ไม่มีไฟล์ใน e2e/** (ยกเว้น helper) อ่าน env credential ของ admin (47ms)
+  ✓   2 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:50:7 › AC-210 static guard › guard จับวิธีหลบ: bracket/env()/destructure — ข้อความ skip ไม่นับ (2ms)
+  ✓   3 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:62:7 › AC-210 static guard › helper เรียก backend ด้วย fetch ของ Node และ export แค่ adminToken กับ adminSessionCookie (1ms)
+  ✓   4 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:71:7 › AC-210 static guard › adminHeaders ไม่ login เองผ่าน request ของ Playwright (0ms)
+  ✓   5 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:75:7 › AC-210 static guard › loginAdmin ไม่กรอกฟอร์ม/ไม่ส่งค่าเข้า browser — ใช้ cookie จาก adminSessionCookie (1ms)
+  ✓   6 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:82:7 › AC-210 static guard › mutation: loginAdmin ที่ใช้ keyboard.type / evaluate / fill → guard จับ (0ms)
+  ✓   7 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:98:7 › AC-210 static guard › E2E_PROMPTPAY_REFUND_EMAIL อ่านเฉพาะใน pay-19 และ pay-19 ยังปิด trace (14ms)
+  ✓   8 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:106:7 › AC-210 static guard › mutation: ลบ trace: "off" ใน pay-19 หรืออ่านอีเมลในไฟล์อื่น → guard จับ (0ms)
+  ✓   9 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:151:7 › AC-211 helper admin-auth › adminToken POST /auth/user/emailpass ด้วย JSON email/password แล้วคืน token (3ms)
+  ✓  10 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:161:7 › AC-211 helper admin-auth › ใช้ SEED_ADMIN_* เมื่อไม่ตั้ง E2E_ADMIN_* (0ms)
+  ✓  11 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:171:7 › AC-211 helper admin-auth › adminSessionCookie POST /auth/session ด้วย Bearer และคืน cookie ตาม Set-Cookie (ไม่ hard-code ชื่อ) (1ms)
+  ✓  12 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:199:7 › AC-211 helper admin-auth › Set-Cookie ไม่มี attribute → httpOnly/secure false, ไม่มี sameSite/expires (4ms)
+  ✓  13 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:204:7 › AC-211 helper admin-auth › /auth/session ไม่ตอบ Set-Cookie → Error บอก path ไม่มี token (6ms)
+  ✓  14 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:211:7 › AC-211 helper admin-auth › ตอบ 401 ที่ echo รหัส/token → Error มี method/path/status แต่ไม่มีรหัส, token, Bearer, authorization (2ms)
+  ✓  15 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:225:7 › AC-211 helper admin-auth › /auth/session ตอบ 401 ที่ echo token → Error ไม่มี token (1ms)
+  ✓  16 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:234:7 › AC-211 helper admin-auth › ทุก call ส่ง AbortSignal (timeout) (1ms)
+  ✓  17 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:241:7 › AC-211 helper admin-auth › ไม่ตั้ง env → ข้อความมีชื่อ env ไม่มีค่า และไม่เรียก backend (0ms)
+  17 passed (459ms)
+
+$ npx playwright test --project=unit   (ทั้ง project รวม ops-43 guard ที่ยกเว้น sec-2-admin-auth.spec.ts)
+  313 passed (3.6s)
+
+## e2e ในเครื่อง (medusa start production build :9210, storefront :8210, chromium)
+e2e/sec-2-admin-auth.spec.ts, admin-dialog-title, admin-i18n-common, group-buy-admin-form, smoke → 18 passed
+e2e/core-55-return-receive.spec.ts, affiliate-admin-row-actions → 4 passed
+ตรวจ artifact ของ sec-2-admin-auth (trace on): trace.zip ที่แตกแล้ว + zip base64 ใน playwright-report/index.html
+  ไฟล์ที่มีรหัส admin: 0 · step "Fill \"" ใน report: 0
+
+## lint / typecheck
+pnpm lint → 0 errors · pnpm typecheck → ผ่าน

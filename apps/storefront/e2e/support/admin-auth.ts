@@ -1,0 +1,99 @@
+import { BACKEND_URL } from "./fixtures"
+
+// SEC-2a (spec 07 กฎข้อ 30a, ADR-040): ที่เดียวที่อ่าน credential admin ของ e2e และ login กับ backend — ใช้ Node global fetch
+// ไม่ใช้ request/page/context ของ Playwright เพราะค่าที่ส่งเข้า API ของ Playwright ลง trace (HAR postData) และชื่อ step ของ
+// HTML report (`Fill "<ค่า>"`) ซึ่ง CI อัปโหลดเป็น artifact ของ repo public
+
+const TIMEOUT_MS = 30_000
+
+const env = (key: string, fallback: string) => {
+  const value = process.env[key] || process.env[fallback]
+  if (!value) throw new Error(`ต้องตั้ง env ${key} หรือ ${fallback} สำหรับ e2e`)
+  return value
+}
+
+/** ตัดค่า secret และ header auth ออกจากข้อความ error (backend อาจ echo ค่ากลับใน body) */
+const redact = (text: string, secrets: string[]) =>
+  secrets
+    .filter(Boolean)
+    .reduce((acc, secret) => acc.split(secret).join("[REDACTED]"), text)
+    .replace(/bearer\s+\S+/gi, "[REDACTED]")
+    .replace(/authorization/gi, "[REDACTED]")
+
+async function post(path: string, init: { headers: Record<string, string>; body?: string }, secrets: string[]) {
+  const res = await fetch(`${BACKEND_URL}${path}`, {
+    method: "POST",
+    // Node fetch ไม่มี timeout เอง — backend ค้างให้ล้มเร็วพร้อม method/path
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    headers: init.headers,
+    body: init.body,
+  })
+  if (!res.ok) {
+    throw new Error(redact(`admin auth POST ${path} → ${res.status} ${await res.text()}`, secrets))
+  }
+  return res
+}
+
+/** JWT ของ admin จาก `POST /auth/user/emailpass` (emailpass provider ของ Medusa) */
+export async function adminToken(): Promise<string> {
+  const email = env("E2E_ADMIN_EMAIL", "SEED_ADMIN_EMAIL")
+  const password = env("E2E_ADMIN_PASSWORD", "SEED_ADMIN_PASSWORD")
+  const res = await post(
+    "/auth/user/emailpass",
+    { headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password }) },
+    [password]
+  )
+  return ((await res.json()) as { token: string }).token
+}
+
+type SessionCookie = {
+  name: string
+  value: string
+  path?: string
+  expires?: number
+  httpOnly: boolean
+  secure: boolean
+  sameSite?: "Strict" | "Lax" | "None"
+}
+
+/** แปลง `Set-Cookie` หนึ่งค่าเป็น cookie แบบที่ `BrowserContext.addCookies` รับ (expires เป็นวินาที unix) */
+function parseSetCookie(header: string): SessionCookie {
+  const [pair, ...attrs] = header.split(";").map((part) => part.trim())
+  const eq = pair.indexOf("=")
+  const cookie: SessionCookie = { name: pair.slice(0, eq), value: pair.slice(eq + 1), httpOnly: false, secure: false }
+  let maxAge: number | undefined
+  for (const attr of attrs) {
+    const [rawKey, ...rest] = attr.split("=")
+    const key = rawKey.toLowerCase()
+    const value = rest.join("=")
+    if (key === "path") cookie.path = value
+    else if (key === "expires") cookie.expires = Date.parse(value) / 1000
+    else if (key === "max-age") maxAge = Number(value)
+    else if (key === "httponly") cookie.httpOnly = true
+    else if (key === "secure") cookie.secure = true
+    else if (key === "samesite") {
+      const same = value.toLowerCase()
+      cookie.sameSite = same === "strict" ? "Strict" : same === "none" ? "None" : "Lax"
+    }
+  }
+  // RFC 6265: Max-Age มาก่อน Expires
+  if (maxAge !== undefined) cookie.expires = Math.floor(Date.now() / 1000) + maxAge
+  return cookie
+}
+
+/**
+ * cookie session ของ dashboard: `POST /auth/session` ด้วย Bearer (แบบที่ js-sdk ของ dashboard ทำหลัง login) — คืนชื่อ/ค่า/attribute
+ * ตามที่ backend ตอบ; ส่ง `x-forwarded-proto: https` แบบ `ADMIN_UI_OPTIONS` เพราะ `medusa start` (production) ตั้ง cookie เป็น Secure
+ * และเชื่อ proxy — ไม่งั้น express-session ไม่ส่ง Set-Cookie บน http
+ */
+export async function adminSessionCookie(): Promise<SessionCookie> {
+  const token = await adminToken()
+  const res = await post(
+    "/auth/session",
+    { headers: { authorization: `Bearer ${token}`, "x-forwarded-proto": "https" } },
+    [token]
+  )
+  const [header] = res.headers.getSetCookie()
+  if (!header) throw new Error("admin auth POST /auth/session: backend ไม่ตอบ Set-Cookie")
+  return parseSetCookie(header)
+}
