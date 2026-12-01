@@ -64,6 +64,8 @@
 - AC-6 เมื่อ guest กด "Add to cart" จะถูกส่งไปหน้า login; `POST /store/carts`
   และ `POST /store/carts/:id/line-items` โดยไม่มี customer session จะได้ 401 หลังล็อกอิน
   สินค้าจะถูกเพิ่มลง cart
+  (หมายเหตุ CORE-104 — กฎข้อ 165d แก้ใหม่, AC-209: หลังล็อกอินกลับหน้าที่กด "Add to cart" (โหมด JS) พร้อม `cart-added-notice`;
+  ไม่มี `return_to` ที่ปลอดภัยหรือฟอร์ม no-JS → `/cart` ตามเดิม)
 - AC-5 `GET /health` ตอบ 200; แอปบูตได้ทั้งใน mode `server` และ `worker` แยกกัน
 (label อังกฤษในเครื่องหมายคำพูดใน spec นี้ เช่น "Add to cart", "My orders" = ชื่อเรียก element; ข้อความจริงเป็นภาษาไทยและ test หาด้วย
 test id ตามตารางใน ADR-014)
@@ -821,6 +823,7 @@ none
     (b) request `GET` ของ `/account?add_variant=` (page render ของหน้า account/การ์ดยืนยัน) **ไม่แก้ cart** — กันลิงก์ `<a>`/`<img>` จากเว็บอื่นเพิ่มของลง cart ของลูกค้าที่ล็อกอินอยู่
     (CSRF ผ่าน GET) และการกด Back แล้วเพิ่มซ้ำ; ขอบเขตเฉพาะ path นี้ — **ไม่**ครอบ `/buy/[items]` (cart permalink ที่ `GET` สร้าง cart ตาม Q-F2/AC-41 ที่อนุมัติแล้ว คงเดิม)
     (c) ลูกค้าที่**ยังไม่ล็อกอิน** → login ผ่านฟอร์ม (`POST`) แล้วเพิ่มลง cart อัตโนมัติและ redirect `/cart` เหมือนเดิม (CORE-14b, กฎข้อ 26/57) — การเพิ่มเกิดใน `POST` ของ login
+        (CORE-104 — กฎข้อ 165d แก้ใหม่: มี `return_to` ที่ปลอดภัย → กลับหน้านั้นพร้อม `notice=cart_added` แทน `/cart`; ปุ่ม `add-variant-confirm` ของข้อ a คงไป `/cart`)
     (d) variant ขายไม่ได้ (ไม่มีอยู่/ไม่อยู่ใน sales channel/ไม่มี stock) → แสดง `add-variant-error` และ**ไม่มี**ปุ่ม `add-variant-confirm` (กฎข้อ 26)
 59. (CORE-24, #113) PDP มีตัวเลือกจำนวน (`product-quantity-select`, 1..10 ค่าเริ่มต้น 1) ทั้งโหมด JS และฟอร์ม no-JS (แทน `<input type="hidden" name="quantity" value="1">`)
     — จำนวนที่เลือกถูกส่งต่อข้าม login ตาม CORE-14b
@@ -3452,13 +3455,15 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
 |----|------|------|------|----|---------|------|------|
 | CORE-102 | ☑ #691 — (storefront) JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม notice ทั้ง `/account` และเพิ่มลงตะกร้า (กฎข้อ 164) | `lib/data/session.ts` ใหม่, `app/api/session-expired/route.ts` ใหม่, `lib/util/login-notice.ts`, `lib/data/{cart,customer}.ts`, `app/[countryCode]/(main)/account/layout.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, `app/[countryCode]/(main)/{cart/page.tsx,account/@login/page.tsx}`, `app/[countryCode]/(checkout)/checkout/page.tsx`, `lib/data/cookies.ts`, `modules/account/templates/login-template.tsx`, unit + e2e ใหม่, `e2e/core-29-restore-cart.spec.ts` (กฎข้อ 164e), `src/cart-add-route.test.ts` (mock), `src/core-52-checkout-guards.test.ts` (params) | ~160 + ~400 test | AC-207 | — | ✓ | `lib/data/cart.ts` (CORE-97 รอบ 43 — ตัวที่ merge ทีหลัง sync) |
 | CORE-103 | ☑ #692 — (storefront) login/สมัครสำเร็จกลับหน้าเดิม — `return_to` = path + query ของทุกหน้าในร้าน ยกเว้นหน้า auth (กฎข้อ 165) | `lib/util/login-return.ts` (+ test), `lib/util/login-notice.ts`, `lib/data/{customer,session}.ts`, `middleware.ts`, `modules/common/components/account-link` ใหม่, `modules/layout/{templates/nav,components/side-menu}`, `modules/cart/components/sign-in-prompt`, `modules/account/components/pending-add-to-cart-fields`, `modules/group-buy/components/group-page/group-join.tsx`, `modules/checkout/components/payment-button` (comment), unit + e2e ใหม่, e2e `core-102`/`core-76` + unit `core-76`/`core-95`/`core-102`/side-menu (ผลตามกฎข้อ 165e) | ~200 + ~350 test | AC-208 | CORE-102 ☑ #691 | ✓ | `lib/util/login-return.ts`, `lib/data/session.ts` |
+| CORE-104 | ☑ #694 — (storefront) เพิ่มลงตะกร้าหลัง login แล้วกลับหน้าที่กด + `cart-added-notice` (owner 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า" — กฎข้อ 165a/d/f แก้ใหม่) | `lib/util/{login-notice,pending-add-to-cart}.ts`, `lib/data/{cart,customer}.ts`, `modules/products/components/product-actions`, `modules/layout/components/cart-added-notice` ใหม่ (+ test), `app/[countryCode]/(main)/layout.tsx`, unit ใหม่ + `core-102`/`core-103`, e2e ใหม่ + `core-store`/`core-102` | ~80 + ~300 test | AC-209 | CORE-103 ☑ #692 | ✓ | `lib/data/customer.ts` |
 
 ### Open questions (รอบ 54)
 none — ข้อเสนอ task ต่อ (owner ตัดสิน): ใช้ `redirectIfSessionExpired` กับ server action อื่นที่ตอนนี้คืน `unauthorized` (ในหน้า cart/checkout/กลุ่ม) เพื่อให้ทุก flow ล้าง cookie เหมือนกัน;
 (review #691 nit 3) `addToCart`: error ที่ไม่ใช่ 401 ของ `getOrSetCart` throw ดิบ (ไม่ผ่าน `medusaError`) เหมือน develop — ยังไม่แก้
 
 ## Follow-up รอบ 54 — CORE-103 (2026-12-01 — login แล้วกลับหน้าเดิม; owner สั่ง)
-Status: accepted (owner 2026-12-01 — เป้าหมาย/ข้อยกเว้นหน้า auth/ความปลอดภัย/`payment_received` ชนะ ตามคำสั่ง; **ลำดับ `add_variant` ชนะ `return_to` (165d) และปลายทาง `/cart` ของเพิ่มลงตะกร้า (165a) เป็นทางที่ builder เลือกเพื่อคงกฎข้อ 26/AC-6 — owner ยังไม่ได้ตัดสิน แจ้งตอน merge**, review #692) · ต่อจากกฎข้อ 164 (CORE-102), AC-207 · **ขยาย** `return_to` ของ CORE-14 (กฎข้อ 25), CORE-30 (กฎข้อ 87), CORE-39 (กฎข้อ 97), PAY-12 และ CORE-102 (กฎข้อ 164d/f/g)
+Status: accepted (owner 2026-12-01 — เป้าหมาย/ข้อยกเว้นหน้า auth/ความปลอดภัย/`payment_received` ชนะ ตามคำสั่ง; ~~**ลำดับ `add_variant` ชนะ `return_to` (165d) และปลายทาง `/cart` ของเพิ่มลงตะกร้า (165a) เป็นทางที่ builder เลือกเพื่อคงกฎข้อ 26/AC-6 — owner ยังไม่ได้ตัดสิน แจ้งตอน merge**~~
+**owner ตัดสินแล้ว 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า"** — เพิ่มลงตะกร้าก่อนแล้วกลับหน้าที่กด (แทนปลายทาง `/cart`) — **แทนโดย CORE-104** (กฎข้อ 165a/d/f, AC-209), review #692) · ต่อจากกฎข้อ 164 (CORE-102), AC-207 · **ขยาย** `return_to` ของ CORE-14 (กฎข้อ 25), CORE-30 (กฎข้อ 87), CORE-39 (กฎข้อ 97), PAY-12 และ CORE-102 (กฎข้อ 164d/f/g)
 Goal (owner's words): "อยากให้ login เสร็จกลับมาหน้าเดิมก่อนหน้าได้ ยกเว้นกรณีหน้าที่เกี่ยวกับ auth เช่น login, register และอื่นๆถ้ามี"
 Out of scope: portal ของ affiliate (`/<cc>/affiliate/*` — actor `affiliate`, login ของตัวเองใน `lib/data/affiliate-portal.ts`, ไม่ใช้ `return_to`/`readReturnTo` ร่วมกับลูกค้า → ไม่แตะ);
 PromptPay ที่จ่ายแล้วแต่ session หมดระหว่าง poll (`promptpay-payment` → `/<cc>/account` เฉยๆ ตามเดิม — เป็นเรื่อง "จ่ายแล้ว" แบบกฎข้อ 151 ไม่ใช่การกลับหน้าเดิม); ไม่แตะ backend
@@ -3478,7 +3483,10 @@ PromptPay ที่จ่ายแล้วแต่ session หมดระห�
          gate ของ `/account` เมื่อ token ค้าง (กฎข้อ 164b/g) — หน้าย่อยของบัญชี, `/cart`, `/checkout` ที่ไม่ได้รับ searchParams ใช้ header `x-storefront-path` ที่ middleware ใส่ให้
          (path + query ไม่รวม `_rsc`; ค่าจาก client ถูกเขียนทับในทุกสาขาที่ส่ง request ต่อ — หน้าที่มี country, path ที่มี `.`, rewrite `/` — review #692) ใน `redirectIfStaleSession` เมื่อ query ยังไม่มี `return_to`; หน้ากลุ่ม (`group-join-button`) ใช้ URL ปัจจุบัน
          (ไม่ผ่าน → path ของหน้ากลุ่มตามกฎข้อ 87); ปุ่มสั่งซื้อที่ได้ `unauthorized` และ**ยังไม่จ่าย** → `return_to=/<cc>/checkout?step=review` (แทน `/<cc>/account` เฉยๆ ของกฎข้อ 134 a2/AC-192 d);
-         เพิ่มลงตะกร้า (`add_variant` — CORE-6/14b) **ไม่**พก `return_to` (ปลายทางคือ `/cart` ตามกฎข้อ 26 — ดูลำดับข้อ d)
+         ~~เพิ่มลงตะกร้า (`add_variant` — CORE-6/14b) **ไม่**พก `return_to` (ปลายทางคือ `/cart` ตามกฎข้อ 26 — ดูลำดับข้อ d)~~
+         **แทนโดย CORE-104**: ปุ่มเพิ่มลงตะกร้า (`add-product-button`/ปุ่มบนจอเล็กของ `ProductActions` — ปุ่มเดียวในร้านที่เรียก `addToCart`; หน้ากลุ่มใช้ `group-join-button` ข้างบน)
+         ส่ง path + query ของหน้าที่กด (`window.location` ตอนกด — รวม `v_id`) เป็น `addToCart({ returnTo })` → `loginPathForAddToCart` พก `return_to` เมื่อผ่านข้อ c (ทั้งยังไม่ login และ JWT ใช้ไม่ได้ของกฎข้อ 164a);
+         ฟอร์ม no-JS (`/<cc>/cart/add`) **ไม่**พก (หน้าสินค้าเป็น static ไม่มี JS แจ้งผลบนหน้าเดิมไม่ได้ → `/cart` ตามกฎข้อ 26)
      (b) **ข้อยกเว้น** — `AUTH_RETURN_EXCLUDED` (`lib/util/login-return.ts` ที่เดียว; path หลัง `/<cc>`): `/account` (หน้า login เอง — ตรงตัวเท่านั้น หน้าย่อยกลับได้),
          `/account/register`, `/account/login`, `/account/logout`, `/account/reset-password`, `/account/forgot-password` (สมัคร/รีเซ็ตยังสลับในหน้า login ไม่มีหน้าของตัวเอง — กันไว้ล่วงหน้า),
          `/verify-account`, `/affiliate` (portal ของ actor อื่น) — สองตัวหลังรวมหน้าย่อย; route นอก `/<cc>` (`/api/session-expired`, `/api/payment-return`) ไม่ผ่านรูปแบบในข้อ c
@@ -3487,11 +3495,18 @@ PromptPay ที่จ่ายแล้วแต่ session หมดระห�
          ยาว ≤ `RETURN_TO_MAX_LENGTH` = 512; ไม่รับ `//` ที่ใดก็ตาม, `\`, scheme/host, ช่องว่าง/อักขระควบคุม, `#`, segment ว่าง/`.`/`..`, `%2F`/`%5C`/`%2E`,
          ชื่อ query ที่มี `secret`/`password`/`token` (`%2F`/`%5C`/`%2E` ตรวจทั้งค่ารวม query — คำค้นที่มีอักขระเหล่านี้ไม่ได้ `return_to`: เข้มเกินแต่ปลอดภัย ตั้งใจคงไว้, review #692) (เช่น `payment_intent_client_secret` — PAY-12 D-1), หน้ากลุ่มที่ token ผิดรูป (กฎข้อ 97 คงเดิม) และข้อ b — ไม่ผ่าน → ไม่มี `return_to`
      (d) **ลำดับปลายทางหลัง login/สมัครสำเร็จ** (`continueAfterAuth`): (1) `notice=payment_received` → `/<cc>/account/orders` (กฎข้อ 151c) (2) `add_variant` ที่ผ่าน `readPendingAddToCart`
-         → เพิ่มลง cart แล้วไป `/<cc>/cart` (CORE-6/14b/14d) (3) `return_to` ที่ผ่านข้อ c → `/buy/…` สร้าง cart แล้วไป checkout (กฎข้อ 25) อื่นๆ redirect กลับ (4) อยู่ `/<cc>/account`;
+         → เพิ่มลง cart แล้ว ~~ไป `/<cc>/cart` (CORE-6/14b/14d)~~ **แทนโดย CORE-104**: กลับ `return_to` ที่ผ่านข้อ c (ไม่ใช่ `/buy/…`) + `notice=cart_added` (ข้อ f);
+         ไม่มี `return_to` ที่ผ่าน → `/<cc>/cart` เหมือนเดิม; เพิ่มล้ม → `/<cc>/account?add_variant=…&add_error=1` ตามเดิม (CORE-14d — ไม่กลับหน้าเดิม); ปุ่ม `add-variant-confirm` (กฎข้อ 58a) คงไป `/cart` (3) `return_to` ที่ผ่านข้อ c → `/buy/…` สร้าง cart แล้วไป checkout (กฎข้อ 25) อื่นๆ redirect กลับ (4) อยู่ `/<cc>/account`;
          **แทน**ลำดับเดิมที่ `return_to` มาก่อน `add_variant` (กฎข้อ 97b) และก่อน notice (กฎข้อ 151) — เดิมสองค่านี้ไม่มาด้วยกันในทางปกติ แต่ `return_to` ตอนนี้รับเกือบทุกหน้า;
          `PendingAddToCartFields` ส่งทั้ง `return_to` และ `add_variant` เมื่อมีทั้งคู่ (เดิมส่งตัวเดียว)
      (e) ผลตามมา: e2e `core-102` (ก) nav จากหน้าแรกได้ `?return_to=%2F<cc>&notice=session_expired`, (ง) `/cart`/`/checkout` ได้ `return_to` ของหน้านั้น; e2e `core-76` (a2) และ unit `core-76`/`core-95`
          ทางยังไม่จ่ายได้ `return_to` ขั้น review; unit `login-return.test.ts` ค่าที่เดิมถูกปฏิเสธเพราะไม่อยู่ใน allow-list (`/th/g/abc?x=1`, `/th?x=1`, path อื่นของ checkout) ตอนนี้รับ
+     (f) (CORE-104 — owner 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า") กลับหน้าเดิมหลังเพิ่มลงตะกร้า → ลูกค้าต้องรู้ว่าเพิ่มแล้ว: `return_to` ถูกต่อ `notice=cart_added`
+         (`withCartAddedNotice` — แทน `notice` เดิมถ้ามี, คง query อื่น; allow-list ค่าเดียวคนละชุดกับ notice ของหน้า login — ไม่ render ค่าจาก URL) →
+         `CartAddedNotice` (`modules/layout/components/cart-added-notice`, ใน layout `(main)` ใต้ nav) แสดง `cart-added-notice` (`role="status"`, Alert ของ shadcn ที่มีอยู่,
+         "เพิ่มสินค้าลงตะกร้าแล้ว" + ลิงก์ `cart-added-notice-link` → `/<cc>/cart`) แล้วลบ `notice` ออกจาก URL ด้วย `history.replaceState` (URL = หน้าเดิมตรงตัว, reload ไม่แจ้งซ้ำ)
+         และยิง `notifyCartUpdated` (event เดิมของการเพิ่มลงตะกร้า) ให้ตะกร้าใน nav อ่าน cart ใหม่ (จำนวน + เปิด dropdown เอง — เดิมค้าง "(0)" จากหน้า login);
+         ข้อความหายเมื่อเปลี่ยนหน้า — ไม่สร้าง toast system ใหม่; ต้องใช้ JS (no-JS ไม่พก `return_to` ตามข้อ a)
 
 ### Acceptance criteria (CORE-103)
 - AC-208 (CORE-103, กฎข้อ 165) ☑ #692 e2e `e2e/core-103-login-return-to.spec.ts` (prod build) — **ล้มบน develop** `c2942281` ข้อ (ก)–(ค):
@@ -3512,4 +3527,20 @@ PromptPay ที่จ่ายแล้วแต่ session หมดระห�
 | e2e Playwright (prod build) + regression ของทุก spec ที่อ้าง login/register/account/auth/return_to | AC-208 |
 
 ### Open questions (CORE-103)
-none — ทางที่เลือกเองและแจ้ง owner ใน PR: เพิ่มลงตะกร้าคงปลายทาง `/cart` (ไม่พก `return_to` — กฎข้อ 26/AC-6 คงเดิม); `payment_received` ชนะ `return_to` ตามคำสั่ง (แทนลำดับเดิมของกฎข้อ 151)
+none — ทางที่เลือกเองและแจ้ง owner ใน PR: ~~เพิ่มลงตะกร้าคงปลายทาง `/cart` (ไม่พก `return_to` — กฎข้อ 26/AC-6 คงเดิม)~~ (owner ตัดสิน 2026-12-01 ให้กลับหน้าก่อนหน้า — **แทนโดย CORE-104**); `payment_received` ชนะ `return_to` ตามคำสั่ง (แทนลำดับเดิมของกฎข้อ 151)
+
+### Acceptance criteria (CORE-104 — owner 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า")
+- AC-209 (CORE-104, กฎข้อ 165a/d/f แก้ใหม่) ☑ #694 e2e `e2e/core-104-add-to-cart-return.spec.ts` (prod build) — **ล้มบน develop** `45d1a451` ข้อ (ก):
+  (ก) guest เปิด PDP `?ref=…` (+ `v_id` ที่หน้าเติม) เลือกจำนวน 2 กด `add-product-button` → หน้า login มี `add_variant`, `add_quantity=2` และ `return_to` = path + query ของ PDP;
+      login → URL = PDP เดิมตรงตัว (ไม่มี `notice` ค้าง), เห็น `cart-added-notice` (`role="status"`, อักษรไทย) ลิงก์ `cart-added-notice-link` → `/<cc>/cart`, cart มี variant นั้น ×2,
+      `nav-cart-link` แสดง "(2)"; reload → ไม่แจ้งซ้ำ;
+  (ข) `/<cc>/account?add_variant=…&return_to=` `//evil.example/th` หรือ `/<cc>/account/register` → login แล้วไป `/<cc>/cart` ตามเดิม;
+  (ค) variant ไม่มีจริง + `return_to` → login แล้วอยู่ `/<cc>/account?…&add_error=1` เห็น `add-variant-error` (CORE-14d เดิม);
+  regression: e2e `core-store` AC-6 (JS) และ `core-102` AC-207 (ข) ปรับตามข้อ 165a/d (กลับ PDP + notice); no-JS (`core-14b` AC-44, `core-24` AC-94, `core-102` AC-207 ค, `core-14d` AC-92/93) คง `/cart`;
+  unit `src/core-104-add-to-cart-return.test.ts` (ลำดับ 165d: กลับหน้าเดิม/fallback `/cart`/เพิ่มล้ม/`payment_received` ชนะ/`confirmPendingAdd` คง `/cart`, `withCartAddedNotice`,
+  `loginPathForAddToCart` พกเฉพาะค่าที่ผ่าน `safeReturnTo`), `src/core-102-session-expired.test.ts` (`addToCart({ returnTo })` ยังไม่ login/401/ค่าไม่ปลอดภัย),
+  `modules/layout/components/cart-added-notice/index.test.tsx` (render จริง: ข้อความ/ลิงก์, `replaceState` คง query อื่น, `notifyCartUpdated`, หายเมื่อเปลี่ยนหน้า, notice อื่นไม่แสดง),
+  `src/core-103-login-return-to.test.ts` ข้อ (2) ปรับตามกฎใหม่
+
+### Open questions (CORE-104)
+none — owner ยืนยัน 2026-12-01 ("ตามที่แนะนำ") ทั้ง 3 ข้อที่ builder เลือกเอง: (1) ฟอร์ม no-JS คงไป `/cart` (หน้าสินค้า static แจ้งผลบนหน้าเดิมไม่ได้หากไม่มี JS); (2) ปุ่ม `add-variant-confirm` ของลูกค้าที่ login อยู่แล้ว (กฎข้อ 58a) คงไป `/cart`; (3) `cart-added-notice` ไม่มีปุ่มปิดและไม่หายเอง — หายเมื่อเปลี่ยนหน้า

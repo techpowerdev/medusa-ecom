@@ -47,10 +47,14 @@ test("AC-6: guest กด Add to cart → ไปหน้า login, API cart ต�
     expect(addItem.status()).toBe(401)
   })
 
-  await step("ล็อกอิน → สินค้าที่กดค้างไว้ถูกเพิ่มลง cart", async () => {
+  // CORE-104 (กฎข้อ 165d แก้ใหม่ — owner 2026-12-01): ล็อกอินแล้วกลับหน้าสินค้าที่กด + แจ้งว่าเพิ่มแล้ว (แทนไป /cart)
+  await step("ล็อกอิน → สินค้าที่กดค้างไว้ถูกเพิ่มลง cart แล้วกลับหน้าสินค้า", async () => {
     await page.getByTestId("email-input").fill(customer.email)
     await page.getByTestId("password-input").fill(customer.password)
     await page.getByTestId("sign-in-button").click()
+    await expect(page).toHaveURL((url) => url.pathname === `/${CC}/products/${PRODUCT}`)
+    await expect(page.getByTestId("cart-added-notice")).toBeVisible()
+    await page.getByTestId("cart-added-notice-link").click()
     await expect(page).toHaveURL(new RegExp(`/${CC}/cart$`))
     await expect(page.getByTestId("product-row")).toHaveCount(1)
     await evidence("02-cart-after-login")

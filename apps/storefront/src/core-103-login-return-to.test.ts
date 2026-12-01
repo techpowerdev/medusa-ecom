@@ -76,10 +76,11 @@ describe("ปลายทางหลัง login (กฎข้อ 165d)", () =>
     ).rejects.toThrow(/^REDIRECT \/th\/account\/orders$/)
   })
 
-  it("(2) add_variant ชนะ return_to → เพิ่มลง cart แล้วไป /cart", async () => {
+  // CORE-104 (กฎข้อ 165d แก้ใหม่ — owner 2026-12-01): เพิ่มลง cart ก่อน แล้วกลับหน้าที่กด (+ notice=cart_added) แทน /cart
+  it("(2) add_variant มาก่อน return_to → เพิ่มลง cart แล้วกลับหน้าที่กด", async () => {
     await expect(
       loginWith({ add_variant: "variant_01", country_code: "th", return_to: "/th/products/t-shirt" })
-    ).rejects.toThrow(/^REDIRECT \/th\/cart$/)
+    ).rejects.toThrow(/^REDIRECT \/th\/products\/t-shirt\?notice=cart_added$/)
     expect(addToCart).toHaveBeenCalledWith({ variantId: "variant_01", countryCode: "th", quantity: 1 })
   })
 

@@ -121,21 +121,30 @@ test("AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลง
   const { variantId } = await variantOf(request, pk, PRODUCT)
   await staleSession(context, baseURL!, customer)
 
-  await step("กดเพิ่มลงตะกร้า → login + notice (ไม่เงียบ)", async () => {
+  // CORE-104 (กฎข้อ 165a/d แก้ใหม่): หน้า login พก return_to ของหน้าสินค้า (+ v_id) และ login แล้วกลับหน้านั้น
+  let pdp = ""
+  await step("กดเพิ่มลงตะกร้า → login + notice (ไม่เงียบ) + return_to ของหน้าสินค้า", async () => {
     await page.goto(`/${CC}/products/${PRODUCT}`)
+    await expect(page).toHaveURL(/[?&]v_id=/)
+    pdp = `${new URL(page.url()).pathname}${new URL(page.url()).search}`
     await page.getByTestId("add-product-button").click()
-    await expect(page).toHaveURL(new RegExp(`/${CC}/account\\?add_variant=${variantId}&notice=session_expired$`), {
-      timeout: 15_000,
-    })
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === `/${CC}/account` &&
+        url.search === `?${new URLSearchParams({ add_variant: variantId, return_to: pdp })}&notice=session_expired`,
+      { timeout: 15_000 }
+    )
     await expectSessionExpiredLogin(page)
     await evidence("02-pdp-add-session-expired")
   })
 
-  await step("ล็อกอินใหม่ → สินค้าที่กดไว้อยู่ใน cart (flow add_variant เดิม)", async () => {
+  await step("ล็อกอินใหม่ → สินค้าที่กดไว้อยู่ใน cart และกลับหน้าสินค้าเดิม", async () => {
     await page.getByTestId("email-input").fill(customer.email)
     await page.getByTestId("password-input").fill(customer.password)
     await page.getByTestId("sign-in-button").click()
-    await expect(page).toHaveURL(new RegExp(`/${CC}/cart$`), { timeout: 15_000 })
+    await expect(page.getByTestId("cart-added-notice")).toBeVisible({ timeout: 15_000 })
+    await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === pdp)
+    await page.goto(`/${CC}/cart`)
     await expect(page.getByTestId("product-row")).toHaveCount(1)
   })
 })

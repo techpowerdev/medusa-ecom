@@ -158,10 +158,13 @@ export async function addToCart({
   variantId,
   quantity,
   countryCode,
+  returnTo,
 }: {
   variantId: string
   quantity: number
   countryCode: string
+  /** CORE-104 (spec 01 กฎข้อ 165a): path + query ของหน้าที่กด — ยังไม่ login/JWT ใช้ไม่ได้ → หน้า login พก `return_to` (ตรวจด้วย safeReturnTo) */
+  returnTo?: string
 }) {
   if (!variantId) {
     throw new Error("ไม่พบตัวเลือกสินค้าที่จะเพิ่มลงตะกร้า")
@@ -172,7 +175,7 @@ export async function addToCart({
   }
 
   // CORE-6: ไม่มี guest — ยังไม่ล็อกอินให้ไปหน้า login พร้อม variant ที่ค้างไว้
-  const loginPath = loginPathForAddToCart(countryCode, variantId, quantity)
+  const loginPath = loginPathForAddToCart(countryCode, variantId, quantity, { returnTo })
   if (!("authorization" in headers)) {
     redirect(loginPath)
   }
