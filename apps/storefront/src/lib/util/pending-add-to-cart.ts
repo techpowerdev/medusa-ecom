@@ -1,3 +1,5 @@
+import { RETURN_TO_PARAM, safeReturnTo } from "./login-return"
+
 // CORE-6 (spec 01 AC-6): ไม่มี guest — guest กด "Add to cart" ถูกส่งไปหน้า login พร้อม variant ที่ค้างไว้
 // หลังล็อกอิน/สมัครสำเร็จ server action เพิ่ม variant นั้นลง cart ให้
 // CORE-14b (กฎ 26, AC-44): คง quantity ที่เลือกไว้ข้าม login ด้วย
@@ -24,16 +26,21 @@ export const clampLineItemQuantity = (raw: string | null | undefined) =>
 
 // CORE-14f (กฎ 65): countryCode = null → `/account?…` ไม่มีประเทศ ให้ middleware เลือกประเทศหลักของร้าน
 // (ใช้เมื่อ countryCode ที่ได้มาไม่ใช่ประเทศของ region ใด — ไม่ redirect ไป `/zz/…` ที่กลายเป็น 404)
+// CORE-104 (spec 01 กฎข้อ 165a): `returnTo` = path + query ของหน้าที่กดเพิ่มลงตะกร้า — พกเป็น `return_to` เมื่อผ่าน safeReturnTo เท่านั้น
 export const loginPathForAddToCart = (
   countryCode: string | null,
   variantId: string,
   quantity = 1,
-  { failed = false }: { failed?: boolean } = {}
+  { failed = false, returnTo = null }: { failed?: boolean; returnTo?: string | null } = {}
 ) => {
   const query = new URLSearchParams({
     [PENDING_ADD_PARAM]: variantId,
     ...(quantity > 1 ? { [PENDING_QUANTITY_PARAM]: String(quantity) } : {}),
   })
+  const safeReturn = safeReturnTo(returnTo)
+  if (safeReturn) {
+    query.set(RETURN_TO_PARAM, safeReturn)
+  }
   if (failed) {
     query.set(PENDING_ERROR_PARAM, "1")
   }

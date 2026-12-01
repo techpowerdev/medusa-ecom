@@ -168,6 +168,8 @@ export default function ProductActions({
         variantId: selectedVariant.id,
         quantity,
         countryCode,
+        // CORE-104 (spec 01 กฎข้อ 165a): ยังไม่ login → หน้า login พก return_to = หน้านี้ (+ query เช่น v_id) — server ตรวจด้วย safeReturnTo
+        returnTo: `${window.location.pathname}${window.location.search}`,
       })
       notifyCartUpdated()
     } catch (error) {

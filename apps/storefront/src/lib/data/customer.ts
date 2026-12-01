@@ -35,7 +35,7 @@ import {
   readPendingAddToCart,
 } from "@lib/util/pending-add-to-cart"
 import { isBuyReturnPath, readReturnTo } from "@lib/util/login-return"
-import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect } from "@lib/util/login-notice"
+import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect, withCartAddedNotice } from "@lib/util/login-notice"
 import { buyFromPermalink } from "@lib/util/server-cart"
 import { restoreActiveCart } from "./active-cart"
 import { medusaFetch } from "./medusa-fetch"
@@ -248,7 +248,8 @@ export async function login(
 // (ไม่ redirect ไป route handler `/buy` จาก server action เพราะ client router ตาม redirect แบบ RSC ไม่ได้)
 // CORE-30 (กฎข้อ 87): มาจากหน้ากลุ่ม/หน้าแรก → กลับหน้าเดิม (ไม่ join/สร้างทีมแทนลูกค้า)
 // CORE-103 (กฎข้อ 165d): ลำดับเมื่อ login/สมัครสำเร็จ — (1) `notice=payment_received` → หน้า orders (กฎข้อ 151c)
-// (2) `add_variant` ที่ผ่าน readPendingAddToCart → เพิ่มลง cart แล้วไป `/cart` (CORE-6/14b) (3) `return_to` ที่ผ่าน readReturnTo
+// (2) `add_variant` ที่ผ่าน readPendingAddToCart → เพิ่มลง cart แล้วกลับหน้าที่กด (`return_to` + `notice=cart_added` — CORE-104)
+// หรือ `/cart` เมื่อไม่มี `return_to` ที่ปลอดภัย (CORE-6/14b) (3) `return_to` ที่ผ่าน readReturnTo
 // (`/buy/` → checkout, อื่นๆ → กลับหน้าเดิม) (4) อยู่หน้า `/account` (dashboard) — แทนลำดับเดิมของกฎข้อ 97/151 ที่ `return_to` มาก่อน
 async function continueAfterAuth(
   formData: FormData,
@@ -264,7 +265,7 @@ async function continueAfterAuth(
   }
   const pending = readPendingAddToCart(formData)
   if (pending) {
-    return addPendingToCart(pending)
+    return addPendingToCart(pending, readReturnTo(formData))
   }
   const returnTo = readReturnTo(formData)
   if (returnTo && !isBuyReturnPath(returnTo)) {
@@ -308,11 +309,14 @@ export async function confirmPendingAdd(formData: FormData): Promise<void> {
 }
 
 // CORE-14b (กฎ 26) / CORE-14d (กฎ 57): เพิ่ม variant ที่ค้างไว้ลง cart แล้วไปหน้า cart (หลัง login หรือกดปุ่มยืนยัน)
+// CORE-104 (กฎข้อ 165d): `returnTo` (ผ่าน readReturnTo แล้ว — เฉพาะหลัง login/สมัคร) → กลับหน้านั้นพร้อม `notice=cart_added` แทน `/cart`;
+// `/buy/…` ไม่ใช่หน้าที่กดเพิ่มลงตะกร้า → `/cart` ตามเดิม
 // เพิ่มไม่สำเร็จ (variant ไม่มีอยู่/ขายไม่ได้/ถูกลบระหว่างทาง) → หน้าบัญชีพร้อม add_error ให้แสดง `add-variant-error`
 // (คืน state error ตรงนี้จะหายไปเมื่อ layout สลับเป็น dashboard); redirect/notFound ส่งต่อด้วย unstable_rethrow
 // ไม่ export — ผู้เรียกส่ง pending ที่ผ่าน readPendingAddToCart แล้วเท่านั้น
 async function addPendingToCart(
-  pending: NonNullable<ReturnType<typeof readPendingAddToCart>>
+  pending: NonNullable<ReturnType<typeof readPendingAddToCart>>,
+  returnTo: string | null = null
 ): Promise<never> {
   let added = true
   try {
@@ -324,7 +328,11 @@ async function addPendingToCart(
   }
 
   if (added) {
-    redirect(`/${pending.countryCode}/cart`)
+    redirect(
+      returnTo && !isBuyReturnPath(returnTo)
+        ? withCartAddedNotice(returnTo)
+        : `/${pending.countryCode}/cart`
+    )
   }
 
   // CORE-14f (กฎ 65): countryCode ที่ไม่ใช่ประเทศของ region ใด (เช่น `zz`) → `/account` ของประเทศหลัก ไม่ใช่ `/zz/…` (404)

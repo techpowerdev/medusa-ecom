@@ -1,9 +1,11 @@
 import { Metadata } from "next"
+import { Suspense } from "react"
 
 import { listCartOptions, retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import { getBaseURL } from "@lib/util/env"
 import { StoreCartShippingOption } from "@medusajs/types"
+import CartAddedNotice from "@modules/layout/components/cart-added-notice"
 import CartMismatchBanner from "@modules/layout/components/cart-mismatch-banner"
 import Footer from "@modules/layout/templates/footer"
 import Nav from "@modules/layout/templates/nav"
@@ -31,6 +33,10 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
         <CartMismatchBanner customer={customer} cart={cart} />
       )}
 
+      {/* CORE-104 (spec 01 กฎข้อ 165d): login แล้วเพิ่มลงตะกร้า → กลับหน้าที่กดพร้อม notice=cart_added (useSearchParams → Suspense) */}
+      <Suspense fallback={null}>
+        <CartAddedNotice />
+      </Suspense>
       {cart && (
         <FreeShippingPriceNudge
           variant="popup"
