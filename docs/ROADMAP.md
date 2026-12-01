@@ -48,7 +48,7 @@
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
-| FS-41 | 03 | ป้าย `flash-card-sold-out` บนการ์ดสินค้าสี `text-muted-foreground` เหมือน PDP (กฎข้อ 46, AC-48) | FS-37 ☑ #678 | ✓ | ◐ |
+| FS-41 | 03 | ป้าย `flash-card-sold-out` บนการ์ดสินค้าสี `text-muted-foreground` เหมือน PDP (กฎข้อ 46, AC-48) | FS-37 ☑ #678 | ✓ | ☑ #690 |
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 

@@ -892,7 +892,7 @@ review (ข้อความ "สั่งซื้อได้ในราค�
 
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| FS-41 | ◐ — (storefront) ป้าย `flash-card-sold-out` บนการ์ดสี muted เหมือน PDP (กฎข้อ 46) | `modules/products/components/flash-sale/index.tsx`, `e2e/sfui-21-consistency.unit.spec.ts`, e2e ใหม่ `e2e/fs-41-card-sold-out-muted.spec.ts`, `docs/spec/{03,09}`, `docs/ROADMAP.md` | ~1 + ~70 test | AC-48 | FS-37 ☑ #678 | ✓ | — |
+| FS-41 | ☑ #690 — (storefront) ป้าย `flash-card-sold-out` บนการ์ดสี muted เหมือน PDP (กฎข้อ 46) | `modules/products/components/flash-sale/index.tsx`, `e2e/sfui-21-consistency.unit.spec.ts`, e2e ใหม่ `e2e/fs-41-card-sold-out-muted.spec.ts`, `docs/spec/{03,09}`, `docs/ROADMAP.md` | ~1 + ~70 test | AC-48 | FS-37 ☑ #678 | ✓ | — |
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน
