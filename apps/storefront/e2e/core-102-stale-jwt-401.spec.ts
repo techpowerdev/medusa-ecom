@@ -3,7 +3,6 @@ import type { BrowserContext, Page } from "@playwright/test"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   STOREFRONT_COUNTRY as CC,
-  type Customer,
   adminHeaders,
   createCustomer,
   publishableKey,
