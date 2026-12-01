@@ -12,6 +12,7 @@ import zlib from "node:zlib"
 const MIN_LENGTH = 8
 const REPORT_PREFIX = Buffer.from('<template id="playwrightReportBase64">data:application/zip;base64,')
 const REPORT_END = Buffer.from("</template>")
+const REPORT_MARK = Buffer.from("playwrightReportBase64")
 const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04])
 const EMPTY_ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x05, 0x06])
 
@@ -44,6 +45,17 @@ let entries = 0
 let failed = false
 const found = new Set()
 
+/** ชื่อไฟล์/dir/entry ถูกอัปโหลดด้วย — มีค่า secret → รายงานแค่ชื่อ env + ที่อยู่ (ไม่พิมพ์ชื่อ) แล้วคืนชื่อแทนที่ใช้ใน label ต่อ */
+function safeName(name, kind, where) {
+  const buf = Buffer.from(name)
+  const hits = secrets.filter(({ needles }) => needles.some((n) => buf.includes(n)))
+  for (const { name: env } of hits) {
+    found.add(`${env}\0${kind}\0${where}\0${found.size}`)
+    console.log(`::error::พบค่าของ ${env} ใน${kind}ใน ${where}`)
+  }
+  return hits.length ? `[${kind}ที่มีค่า secret]` : name
+}
+
 const isZip = (label, buf) =>
   /\.zip$/i.test(label) || buf.subarray(0, 4).equals(ZIP_MAGIC) || buf.subarray(0, 4).equals(EMPTY_ZIP_MAGIC)
 
@@ -57,6 +69,8 @@ function scanBuffer(buf, label) {
   }
   if (isZip(label, buf)) scanZip(buf, label)
   const start = buf.indexOf(REPORT_PREFIX)
+  // มีคำ playwrightReportBase64 แต่ไม่มี prefix ที่รู้จัก (รูปแบบ report เปลี่ยน) → สแกนไม่ครบ ห้ามผ่านเงียบ
+  if (start < 0 && buf.includes(REPORT_MARK)) throw new Error(`${label}: พบ playwrightReportBase64 แต่ไม่ใช่รูป data:application/zip;base64,`)
   if (start >= 0) {
     const from = start + REPORT_PREFIX.length
     const end = buf.indexOf(REPORT_END, from)
@@ -103,7 +117,7 @@ function scanZip(buf, label, mustBeZip = false) {
     const extraLen = buf.readUInt16LE(p + 30)
     const commentLen = buf.readUInt16LE(p + 32)
     let local = buf.readUInt32LE(p + 42)
-    const name = buf.subarray(p + 46, p + 46 + nameLen).toString("utf8")
+    const name = safeName(buf.subarray(p + 46, p + 46 + nameLen).toString("utf8"), "ชื่อ entry ", label)
     // zip64 extra (0x0001): ค่าเรียงตามฟิลด์ที่เป็น 0xFFFFFFFF
     for (let e = p + 46 + nameLen; e + 4 <= p + 46 + nameLen + extraLen; ) {
       const id = buf.readUInt16LE(e)
@@ -139,20 +153,26 @@ function scanZip(buf, label, mustBeZip = false) {
   }
 }
 
-function walk(p) {
+/** p = path จริงบนดิสก์, label = path ที่พิมพ์ได้ (ชื่อที่มีค่า secret ถูกแทนแล้ว) */
+function walk(p, label) {
   for (const d of fs.readdirSync(p, { withFileTypes: true })) {
     const full = path.join(p, d.name)
-    if (d.isDirectory()) walk(full)
+    const fullLabel = path.join(label, safeName(d.name, "ชื่อไฟล์/dir ", label))
+    if (d.isDirectory()) walk(full, fullLabel)
     else if (d.isFile()) {
       files++
       try {
-        scanBuffer(fs.readFileSync(full), full)
+        scanBuffer(fs.readFileSync(full), fullLabel)
       } catch (e) {
         failed = true
         // ข้อความ error ของเราเองมีแค่ path/ชื่อ entry/เหตุผล — ไม่มีเนื้อหาไฟล์
-        console.log(`::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): ${e instanceof Error && e.message.startsWith(full) ? e.message : full}`)
+        console.log(`::error::แตก/อ่านไม่ได้ (สแกนไม่ครบ): ${e instanceof Error && e.message.startsWith(fullLabel) ? e.message : fullLabel}`)
       }
-    } else console.log(`ข้าม ${full}: ไม่ใช่ไฟล์ปกติ`)
+    } else {
+      // symlink ฯลฯ: upload-artifact ตาม link แล้วอัปโหลดเนื้อหาที่ไม่ได้สแกน → fail-closed
+      failed = true
+      console.log(`::error::ไม่ใช่ไฟล์หรือ dir ปกติ (เช่น symlink) — สแกนไม่ครบ: ${fullLabel}`)
+    }
   }
 }
 
@@ -161,7 +181,7 @@ for (const dir of dirs) {
     console.log(`ข้าม ${dir}: ไม่มี dir นี้`)
     continue
   }
-  walk(dir)
+  walk(dir, dir)
 }
 
 const summary = `สแกน ${files} ไฟล์, ${entries} entry ใน zip ด้วย ${secrets.length}/${names.length} env`

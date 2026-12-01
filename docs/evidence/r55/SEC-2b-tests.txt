@@ -158,3 +158,28 @@ Tests:       2885 passed, 2885 total
 ::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/injected-trace.zip
 ::error::พบค่าของ SEED_ADMIN_PASSWORD ใน test-results/sec-2-admin-auth-AC-214-lo-7e40c-rs-เรียก-admin-users-me-ได้-chromium/injected-trace.zip > resources-injected.json
 สแกน 50 ไฟล์, 524 entry ใน zip ด้วย 2/4 env — พบ secret 2 จุด (ห้ามอัปโหลด artifact)
+
+## แก้ตาม review #705 (fail-closed เมื่อหา report base64 ไม่เจอ/เจอ symlink, สแกนชื่อไฟล์/entry, pin เงื่อนไข upload, จับ exit 0/set +e)
+### RED node --test (ก่อนแก้ script): not ok (7) [prefix ;charset=x;base64,], (7b) symlink, (9) ชื่อไฟล์/dir/entry — pass 7 fail 3
+### RED jest (checker เดิม /\|\|\s*true/):
+    ✕ mutation: step สแกนกลืนผลด้วย ; exit 0 ต่อท้าย → ล้ม
+    ✕ mutation: step สแกนกลืนผลด้วย exit 0 บรรทัดท้าย → ล้ม
+    ✕ mutation: step สแกนกลืนผลด้วย set +e ขึ้นต้น → ล้ม
+Tests:       3 failed, 55 passed, 58 total
+### GREEN node --test
+ok 1 - (1) ไฟล์ข้อความมีค่าดิบ → exit 1, ::error:: มีชื่อ env + path และไม่มีค่า
+ok 2 - (2) ค่าอยู่ใน entry deflate ของ zip (trace) → exit 1 + ชื่อ entry
+ok 3 - (3) ค่าอยู่ใน zip ซ้อนใน base64 ของ <template id="playwrightReportBase64"> → exit 1
+ok 4 - (4) รูป JSON-escape (ค่ามี " และ \\) และ encodeURIComponent → exit 1 ทั้งสองรูป
+ok 5 - (5) dir สะอาด (ไฟล์, zip, HTML report) → exit 0 พร้อมจำนวนไฟล์/entry ที่สแกน
+ok 6 - (6) env ว่าง/ไม่ตั้ง/สั้นกว่า 8 → ข้ามพร้อมชื่อ env, exit 0; dir ที่ไม่มี → บอกแล้วข้าม
+ok 7 - (7) zip เสีย (.zip ที่ไม่ใช่ zip, central directory ชี้ผิด, deflate พัง, base64 ใน HTML ไม่ใช่ zip) → exit 1 ไม่ผ่านเงียบ
+ok 8 - (7b) symlink (upload-artifact ตาม link แล้วอัปโหลดเนื้อหา) → exit 1 ไม่ข้ามเงียบ
+ok 9 - (9) ค่าอยู่ในชื่อไฟล์/dir บนดิสก์ หรือชื่อ entry ใน zip → exit 1 โดย output ไม่มีชื่อนั้น (แค่ชื่อ env + path ของ dir/zip ที่มี)
+ok 10 - ไม่ระบุ --secret-env หรือ dir → exit 2 (ใช้ผิด) ไม่ใช่ผ่าน
+# tests 10
+# pass 10
+# fail 0
+### GREEN jest ci-workflow.unit.spec.ts
+Tests:       58 passed, 58 total
+### pnpm lint && pnpm typecheck: exit 0

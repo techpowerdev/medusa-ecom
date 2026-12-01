@@ -577,7 +577,8 @@ describe("OPS-43 ci.yml สรุป test flaky ใน job storefront-e2e", () =
   it("shard อัปโหลด e2e-results-${{ matrix.shard }} ด้วย always() (+ สแกน secret ผ่าน — ADR-040) เก็บ 14 วัน", () => {
     const up = shardSteps.find((s) => /^actions\/upload-artifact@/.test(s.uses ?? "") && s.with?.name === "e2e-results-${{ matrix.shard }}")
     expect(up).toBeDefined()
-    expect(String(up?.if)).toMatch(/^(\$\{\{ )?always\(\) && /)
+    // ADR-040: pin ค่าตรง (รูป ${{ }} ก็ได้) — ห้ามต่อท้ายเงื่อนไขอื่นที่ทำให้อัปโหลดแม้สแกนไม่ผ่าน
+    expect(String(up?.if).replace(/^\$\{\{\s*(.*?)\s*\}\}$/, "$1")).toBe("always() && steps.secret-scan.outcome == 'success'")
     expect(String(up?.with?.["retention-days"])).toBe("14")
   })
 
@@ -639,7 +640,7 @@ describe("SEC-2 ci.yml สแกน secret ใน artifact ของ e2e ก่�
     if (scanIdx < filterIdx) out.push("secret-scan อยู่ก่อน Filter Stripe webhook lines")
     steps.forEach((s, i) => isUpload(s) && i < scanIdx && out.push(`upload ${s.with?.name} อยู่ก่อน secret-scan`))
     if (scan.if !== "${{ !cancelled() }}") out.push("secret-scan ไม่ใช่ if: ${{ !cancelled() }}")
-    if ("continue-on-error" in scan || /\|\|\s*true/.test(scan.run ?? "")) out.push("secret-scan กลืนผล")
+    if ("continue-on-error" in scan || /\|\|\s*(true|:)|\bexit\s+0\b|\bset\s+\+e\b/.test(scan.run ?? "")) out.push("secret-scan กลืนผล")
     const cmd = (scan.run ?? "").replace(/\\\n/g, " ")
     if (!/(^|\s)node tools\/ci\/e2e-secret-scan\.mjs\s/.test(cmd)) out.push("secret-scan ไม่รัน tools/ci/e2e-secret-scan.mjs")
     const tokens = cmd.split(/\s+/)
@@ -695,6 +696,16 @@ describe("SEC-2 ci.yml สแกน secret ใน artifact ของ e2e ก่�
       move(steps, scanIdxOf(steps), filter)
     })
     expect(violations(m)).toEqual(expect.arrayContaining(["secret-scan อยู่ก่อน Filter Stripe webhook lines"]))
+  })
+
+  it.each([
+    ["; exit 0 ต่อท้าย", (run: string) => `${run.trimEnd()}; exit 0\n`],
+    ["exit 0 บรรทัดท้าย", (run: string) => `${run}exit 0\n`],
+    ["set +e ขึ้นต้น", (run: string) => `set +e\n${run}`],
+    ["|| true ต่อท้าย", (run: string) => `${run.trimEnd()} || true\n`],
+  ])("mutation: step สแกนกลืนผลด้วย %s → ล้ม", (_label, edit) => {
+    const m = mutate((steps) => void (steps[scanIdxOf(steps)].run = edit(steps[scanIdxOf(steps)].run ?? "")))
+    expect(violations(m)).toEqual(expect.arrayContaining(["secret-scan กลืนผล"]))
   })
 
   it("mutation: ตัด dir / --secret-env / if ของ step สแกน → ล้ม", () => {

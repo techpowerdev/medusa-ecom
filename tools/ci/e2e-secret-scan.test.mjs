@@ -197,12 +197,46 @@ test("(7) zip เสีย (.zip ที่ไม่ใช่ zip, central direct
     ["deflate.zip", badDeflate],
     ["truncated.zip", good.subarray(0, good.length - 10)],
     ["index.html", reportHtml(Buffer.from("ไม่ใช่ zip"))],
+    // มีคำ playwrightReportBase64 แต่ prefix ไม่ใช่ `data:application/zip;base64,` (รูปแบบ report เปลี่ยน) → ต้องไม่ข้ามเงียบ
+    ["report/index.html", reportHtml(good).replace("data:application/zip;base64,", "data:application/zip;charset=x;base64,")],
   ]) {
     const d = tmp()
     const file = put(d, rel, data)
     const r = scan(["--secret-env", ENV, d], { [ENV]: secret })
     assert.equal(r.status, 1, `${rel}: ${r.out}`)
     assert.ok(r.out.split("\n").some((l) => l.startsWith("::error::") && l.includes(file)), `${rel}: ${r.out}`)
+  }
+})
+
+test("(7b) symlink (upload-artifact ตาม link แล้วอัปโหลดเนื้อหา) → exit 1 ไม่ข้ามเงียบ", () => {
+  const secret = fakeSecret()
+  const d = tmp()
+  const target = put(tmp(), "outside.txt", "สะอาด")
+  const link = path.join(d, "link.txt")
+  fs.symlinkSync(target, link)
+  const r = scan(["--secret-env", ENV, d], { [ENV]: secret })
+  assert.equal(r.status, 1, r.out)
+  assert.ok(r.out.split("\n").some((l) => l.startsWith("::error::") && l.includes(link)), r.out)
+})
+
+test("(9) ค่าอยู่ในชื่อไฟล์/dir บนดิสก์ หรือชื่อ entry ใน zip → exit 1 โดย output ไม่มีชื่อนั้น (แค่ชื่อ env + path ของ dir/zip ที่มี)", () => {
+  // ชื่อไฟล์มี `/` ไม่ได้ — ค่าปลอมแบบไม่มี `/`
+  const secret = ["pw", crypto.randomBytes(6).toString("hex"), "name"].join("-")
+  const assertNoName = (out) => assert.ok(!out.includes(secret) && !out.includes(secret.split("-")[1]), "output มีค่า secret")
+  for (const [label, build] of [
+    ["ชื่อไฟล์", (d) => [put(d, `t/trace-${secret}.txt`, "สะอาด"), path.join(d, "t")]],
+    ["ชื่อ dir", (d) => [put(d, `t/${secret}/a.txt`, `ไฟล์ใน dir — ${secret}`), path.join(d, "t")]],
+    ["ชื่อ entry", (d) => {
+      const z = put(d, "t/trace.zip", zip([{ name: `resources/${secret}.json`, data: "{}" }]))
+      return [z, z]
+    }],
+  ]) {
+    const d = tmp()
+    const [, where] = build(d)
+    const r = scan(["--secret-env", ENV, d], { [ENV]: secret })
+    assert.equal(r.status, 1, `${label}: ${r.out}`)
+    assert.ok(r.out.split("\n").some((l) => l.startsWith("::error::") && l.includes(ENV) && l.includes(where)), `${label}: ${r.out}`)
+    assertNoName(r.out)
   }
 })
 
