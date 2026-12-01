@@ -99,11 +99,13 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - `placeOrder` ได้ `unauthorized` หลังอ่าน cart สำเร็จ → ไม่มี notice/ไม่ล้าง JWT (นอกกฎข้อ 25)
   - (PAY-25) `stripe-error.ts` `validation_error` คืนข้อความบัตรก่อน fallback พร้อมเพย์; `promptpay-payment/index.tsx:366` ข้อความซ้ำ `PROMPTPAY_CONFIRM_FAILED`;
     qa: หน้าจ่าย order หลังบัตร decline ปุ่มบัตร disabled จนแก้เลขบัตร (ต่างจาก checkout)
-  - (CORE-97 review #703 nit) `cart-dropdown` อ่านหลัง `CART_UPDATED_EVENT` ได้ `undefined` ป้ายคงจำนวนเดิม (ไม่มี unit); `load()` ไม่กัน promise ค้างหลัง logout; `cart.ts` cast → overload
+  - (CORE-97 review #703 nit) `cart-dropdown` อ่านหลัง `CART_UPDATED_EVENT` ได้ `undefined` ป้ายคงจำนวนเดิม (ไม่มี unit); `load()` ไม่กัน promise ค้างหลัง logout; `cart.ts` cast → overload;
+    comment ที่ `cart-dropdown/index.tsx:99` ยังเขียนแค่ "5xx/network" ไม่มี 401 (กฎข้อ 153c — review #706)
 - e2e/CI (SEC-2b)
   - scanner ไม่ครอบรูป base64/UTF-16/อีเมลต่างตัวพิมพ์; `EVOUCHER_ENCRYPTION_KEY` ยังไม่อยู่ใน `--secret-env`
   - `ok()` ใน `e2e/support/group-buy.ts` ใส่ body ใน expect message ทุกครั้ง (นอก `PAY19_CHAIN` — ขัดบทเรียนใหม่ใน CLAUDE.md)
-  - guard `PAY19_CHAIN` เขียนรายชื่อไฟล์มือ / ตรวจทีละบรรทัด / marker quote เดี่ยว
+  - guard `PAY19_CHAIN` เขียนรายชื่อไฟล์มือ / ตรวจทีละบรรทัด / marker quote เดี่ยว; title ของ `test.step` ยังไม่มี guard (กฎข้อ 30d4)
+  - (review #699 nit 6) `loginAdmin` (`support/admin.ts:108`) รอ response `/admin/users/me` ตัวแรก — ถ้า dashboard เลิกเรียก route นี้ test ค้างจน timeout
   - flaky `e2e/group-buy-join.spec.ts:207` (`pickStandard` เมื่อรัน 3 worker) · flaky CI #698 `e2e/sfui-24c-line-rows.spec.ts:140` (retry ผ่าน; PR ไม่แตะ — ซ้ำกับรอบ 54)
 
 **ปิดรอบ 54 (review/qa #690–#694 — ยังไม่มี task, owner ตัดสิน)**:

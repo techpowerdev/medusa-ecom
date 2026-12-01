@@ -210,7 +210,7 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - คืนเงิน PromptPay ของ Stripe เป็น async (`requires_action` — Stripe อีเมลลูกค้าขอเลขบัญชี) และ Medusa นับ refunded ทันที; บัญชี Stripe test
   ส่งอีเมลได้เฉพาะอีเมลบัญชี → e2e ที่คืนเงินพร้อมเพย์จริงใช้อีเมลลูกค้าจาก secret `E2E_PROMPTPAY_REFUND_EMAIL` (repo public — ห้ามอีเมลนี้
   ลงโค้ด/log/evidence, ปิด trace ของ spec นั้น และเปิดดู PNG ก่อน commit)
-- ข้อความของ `expect(x, msg)` และ title ของ step เป็นชื่อ step ใน Playwright HTML report ที่อัปโหลดทุก run แม้ test ผ่าน/trace ปิด → ห้ามใส่ body ของ response,
+- ข้อความของ `expect(x, msg)` และ title ของ step เป็นชื่อ step ใน Playwright HTML report ที่สร้างทุก run แม้ test ผ่าน/trace ปิด (และอัปโหลดเมื่อสแกนผ่าน) → ห้ามใส่ body ของ response,
   อีเมลลูกค้าจาก secret หรือรหัส (ใส่ได้เฉพาะเมื่อ assertion ล้ม); admin login ใน e2e ใช้ `loginAdmin`/`adminHeaders` (cookie ผ่าน Node `fetch` — ADR-040) ห้าม `fill` รหัส;
   spec ที่เปิด `trace: "on"` ต้องไม่ดึงข้อมูลลูกค้า (เช่น abort admin API ที่ไม่ใช้) — รอบ 55 SEC-2 scanner เจอทั้งสองแบบ (กฎ 30d4 spec 07)
 - งานย้าย/เปลี่ยน class ของ UI (เช่น SFUI): ค่าที่ต้องคงคือ **computed style ที่ browser render จริงบน develop** (font-size, line-height,

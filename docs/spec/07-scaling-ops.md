@@ -1145,9 +1145,12 @@ none (แก้เฉพาะ e2e support, script CI และ `ci.yml`)
         (2) helper มี `await fetch(` และไม่มี `@playwright/test`/`APIRequestContext`/`request.(get|post|fetch)(`; export ตรงตาม (a);
         (3) body ของ `loginAdmin` ไม่มีรูปใน (c);
         (4) `E2E_PROMPTPAY_REFUND_EMAIL` ถูกอ่านเฉพาะใน `pay-19-promptpay-refunded-reload.spec.ts` และไฟล์นั้นยังมี `trace: "off"`;
-            และ (SEC-2b, CI #705) HTML report เก็บชื่อ step ทุก run แม้ test ผ่าน/trace ปิด → ห้ามใส่ body ของ response (`await res.text()`, `JSON.stringify(...)`) หรืออีเมล/ค่า secret ลงข้อความ `expect(x, msg)`,
-            title ของ step, `fill`/`type` หรือ console **แบบไม่มีเงื่อนไข** — ใส่ได้เฉพาะเมื่อ assertion ล้ม (เช่น `ok()`/`completeCart` ใส่ body เมื่อ status/ค่าไม่ตรงเท่านั้น);
-            guard ตรวจไฟล์ที่ pay-19 ส่ง customer ผ่าน (`PAY19_CHAIN`: pay-19 + `support/{promptpay-race,stripe,medusa,flash-sale,cart-completion}.ts`) + mutation
+            และ (SEC-2b, CI #705) HTML report เก็บชื่อ step ทุก run แม้ test ผ่าน/trace ปิด — guard (+ mutation) ตรวจเฉพาะไฟล์ที่ pay-19 ส่ง customer ผ่าน
+            (`PAY19_CHAIN`: pay-19 + `support/{promptpay-race,stripe,medusa,flash-sale,cart-completion}.ts`) ทีละบรรทัดว่า:
+            (i) ข้อความ `expect(x, msg)` ไม่มี body ของ response (`await res.text()`) หรือ `JSON.stringify(...)` **แบบไม่มีเงื่อนไข** — ใส่ได้เฉพาะเมื่อ assertion ล้ม
+                (เช่น `ok()`/`completeCart` ใส่ body เมื่อ status/ค่าไม่ตรงเท่านั้น);
+            (ii) ไม่มี `fill`/`type`/`pressSequentially` หรือ `console.*` ที่ส่งอีเมล;
+            title ของ `test.step` ห้ามมี body/อีเมล/ค่า secret เช่นกัน แต่เป็นกติกาที่**ยังไม่มี guard** (ตรวจใน review)
     (e) `tools/ci/e2e-secret-scan.mjs` (node stdlib — ไม่มี dependency ใหม่) `node tools/ci/e2e-secret-scan.mjs --secret-env <NAME> … <dir> …`:
         - ค่าของแต่ละ env ที่ว่างหรือสั้นกว่า 8 ตัวอักษร → ข้ามพร้อมบอกชื่อ env (ไม่ล้ม); dir ที่ไม่มี → บอกแล้วข้าม
         - หาแบบ byte ในทุกไฟล์ใต้ dir ทั้งรูปดิบ, รูป JSON-escape (`JSON.stringify(v).slice(1, -1)`) และ `encodeURIComponent(v)`
