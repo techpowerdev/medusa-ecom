@@ -50,7 +50,7 @@
 |---|---|---|---|---|---|
 | FS-41 | 03 | ป้าย `flash-card-sold-out` บนการ์ดสินค้าสี `text-muted-foreground` เหมือน PDP (กฎข้อ 46, AC-48) | FS-37 ☑ #678 | ✓ | ☑ #690 |
 | CORE-102 | 01 | JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" ทั้ง `/account` และเพิ่มลงตะกร้า (กฎข้อ 164, AC-207 — หัวข้อ "Follow-up รอบ 54" ของ spec 01; อาการบน server ทดสอบ Medusa 2.23.1) | — | ✓ | ☑ #691 |
-| CORE-103 | 01 | login/สมัครสำเร็จกลับหน้าเดิม (`return_to` = path + query ทุกหน้าในร้าน ยกเว้นหน้า auth `AUTH_RETURN_EXCLUDED`; ลำดับ payment_received → add_variant → return_to — กฎข้อ 165, AC-208) | CORE-102 ☑ #691 | ✓ | PR เปิด |
+| CORE-103 | 01 | login/สมัครสำเร็จกลับหน้าเดิม (`return_to` = path + query ทุกหน้าในร้าน ยกเว้นหน้า auth `AUTH_RETURN_EXCLUDED`; ลำดับ payment_received → add_variant → return_to — กฎข้อ 165, AC-208) | CORE-102 ☑ #691 | ✓ | ☑ #692 |
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
