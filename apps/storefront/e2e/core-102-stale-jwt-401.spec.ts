@@ -12,7 +12,8 @@ import {
   variantOf,
 } from "./support/medusa"
 import { GENERIC_ERROR_MESSAGE, SIGN_IN_AGAIN_MESSAGE } from "../src/lib/util/error-message"
-import { SESSION_EXPIRED_NOTICE } from "../src/lib/util/login-notice"
+import { PAYMENT_RECEIVED_NOTICE, SESSION_EXPIRED_NOTICE } from "../src/lib/util/login-notice"
+import { poolGroup } from "./support/group-buy"
 
 // CORE-102: spec 01 AC-207 (กฎข้อ 164) — cookie `_medusa_jwt` ยังอยู่แต่ backend ตอบ 401 (หมดอายุ/เปลี่ยน secret/ถูกเพิกถอน)
 // จำลองด้วย token ที่ payload เหมือนของจริงแต่เซ็นด้วย secret อื่น → ทุก customer route ของ backend ตอบ 401
@@ -160,5 +161,105 @@ test.describe("ปิด JavaScript", () => {
       await expect(page).toHaveURL(new RegExp(`/${CC}/account\\?add_variant=${variantId}&notice=session_expired$`))
       await expectSessionExpiredLogin(page)
     })
+  })
+})
+
+// qa #691 O1 (กฎข้อ 164f): ตะกร้า/checkout ที่ backend ตอบ 401 ต้องไม่เงียบ (เดิม /cart แสดงตะกร้าว่าง, /checkout เป็น 404)
+async function staleWithCart(context: BrowserContext, request: Parameters<typeof createCustomer>[0], baseURL: string) {
+  const admin = await adminHeaders(request)
+  const pk = await publishableKey(request, admin)
+  const customer = await createCustomer(request, pk)
+  const headers = { authorization: `Bearer ${customer.token}`, "x-publishable-api-key": pk }
+  const { regions } = await (await request.get(`${BACKEND_URL}/store/regions`, { headers })).json()
+  const region = regions.find((r: { countries: { iso_2: string }[] }) => r.countries.some((c) => c.iso_2 === CC))
+  const created = await request.post(`${BACKEND_URL}/store/carts`, { headers, data: { region_id: region.id } })
+  expect(created.status(), "create cart").toBe(200)
+  const cartId: string = (await created.json()).cart.id
+  const { variantId } = await variantOf(request, pk, PRODUCT)
+  const line = await request.post(`${BACKEND_URL}/store/carts/${cartId}/line-items`, {
+    headers,
+    data: { variant_id: variantId, quantity: 1 },
+  })
+  expect(line.status(), "add line item").toBe(200)
+  await staleSession(context, baseURL, customer)
+  await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL }])
+  return customer
+}
+
+for (const path of ["cart", "checkout"] as const) {
+  test(`AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/${path} ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)`, async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+  }) => {
+    await staleWithCart(context, request, baseURL!)
+    await step(`เปิด /th/${path} → login + notice`, async () => {
+      const res = await page.goto(`/${CC}/${path}`)
+      expect(res!.status(), "ไม่ใช่ 404").toBeLessThan(400)
+      await expect(page).toHaveURL(new RegExp(`/${CC}/account\\?notice=session_expired$`), { timeout: 15_000 })
+      await expectSessionExpiredLogin(page)
+    })
+  })
+}
+
+// qa #691 O2 (กฎข้อ 164g): gate ของ /account คง query ที่ปลอดภัยเดิม (notice=payment_received, return_to ตาม allow-list)
+test("AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c)", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+}) => {
+  const admin = await adminHeaders(request)
+  const customer = await createCustomer(request, await publishableKey(request, admin))
+  await staleSession(context, baseURL!, customer)
+
+  await step("เปิด → notice payment_received คงอยู่", async () => {
+    await page.goto(`/${CC}/account?notice=payment_received`)
+    await expect(page).toHaveURL(new RegExp(`/${CC}/account\\?notice=payment_received$`), { timeout: 15_000 })
+    await expect(page.getByTestId("login-payment-received-notice")).toHaveText(PAYMENT_RECEIVED_NOTICE)
+    expect(await jwtCookie(context), "cookie _medusa_jwt ถูกล้าง").toBeUndefined()
+  })
+
+  await step("login → /th/account/orders", async () => {
+    await page.getByTestId("email-input").fill(customer.email)
+    await page.getByTestId("password-input").fill(customer.password)
+    await page.getByTestId("sign-in-button").click()
+    await expect(page).toHaveURL(new RegExp(`/${CC}/account/orders$`), { timeout: 30_000 })
+  })
+})
+
+test("AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+}) => {
+  const ctx = await poolGroup(request)
+  const customer = await createCustomer(request, ctx.pk)
+  const groupPath = `/${CC}/g/${ctx.token}`
+  await staleSession(context, baseURL!, customer)
+
+  await step("กด group-join-button → login + notice + return_to", async () => {
+    await page.goto(groupPath)
+    await page.getByTestId("group-join-button").click()
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === `/${CC}/account` &&
+        url.searchParams.get("return_to") === groupPath &&
+        url.searchParams.get("notice") === "session_expired",
+      { timeout: 15_000 }
+    )
+    await expectSessionExpiredLogin(page)
+  })
+
+  await step("login → กลับหน้ากลุ่ม", async () => {
+    await page.getByTestId("email-input").fill(customer.email)
+    await page.getByTestId("password-input").fill(customer.password)
+    await page.getByTestId("sign-in-button").click()
+    await expect(page).toHaveURL((url) => url.pathname === groupPath, { timeout: 30_000 })
   })
 })

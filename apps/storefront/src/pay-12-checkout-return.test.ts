@@ -8,6 +8,8 @@ const retrieveCartData = vi.fn()
 const findOrder = vi.fn()
 
 vi.mock("server-only", () => ({}))
+// CORE-102 (กฎข้อ 164f): ไม่มี cart → ตรวจ JWT ค้างก่อน 404 — ครอบใน core-102-session-expired.test.ts
+vi.mock("@lib/data/session", () => ({ redirectIfStaleSession: vi.fn() }))
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: (...a: unknown[]) => fetch(...a) } } }))
 vi.mock("@lib/data/cookies", () => ({
   getAuthHeaders: vi.fn().mockResolvedValue({ authorization: "Bearer t" }),

@@ -17,6 +17,8 @@ import {
   readLoginNotice,
   ACCOUNT_CUSTOMER_FIELDS,
   SESSION_CHECK_COOKIE,
+  safeLoginQuery,
+  sessionExpiredLoginPath,
   sessionExpiredRoutePath,
   withSessionExpiredNotice,
 } from "@lib/util/login-notice"
@@ -177,11 +179,12 @@ describe("POST /[countryCode]/cart/add (no-JS)", () => {
   })
 })
 
-describe("retrieveAccountCustomer (gate ของ /account)", () => {
-  const retrieve = async () => (await import("@lib/data/customer")).retrieveAccountCustomer("th")
+describe("retrieveAccountCustomer (gate ของ layout /account)", () => {
+  const retrieve = async () => (await import("@lib/data/customer")).retrieveAccountCustomer()
 
-  it("อ่านสด (no-store) — 401 → redirect route ล้าง session", async () => {
-    await expect(retrieve()).rejects.toThrow("REDIRECT /api/session-expired?country_code=th")
+  it("อ่านสด (no-store) — 401 → null (slot login จัดการ redirect พร้อม query) ไม่ redirect ใน layout", async () => {
+    await expect(retrieve()).resolves.toBeNull()
+    expect(redirect).not.toHaveBeenCalled()
     expect(sdkFetch).toHaveBeenCalledWith(
       "/store/customers/me",
       expect.objectContaining({ cache: "no-store", headers: { authorization: "Bearer stale" } })
@@ -190,28 +193,80 @@ describe("retrieveAccountCustomer (gate ของ /account)", () => {
 
   it("review #691 B1: อ่านเฉพาะ field ที่ layout ใช้ — ไม่ join `*orders` (ทุก request ของ /account/** แบบ no-store)", async () => {
     sdkFetch.mockResolvedValueOnce({ customer: { id: "cus_1" } })
-    await retrieve()
+    await expect(retrieve()).resolves.toEqual({ id: "cus_1" })
     const fields = String(sdkFetch.mock.calls[0][1].query.fields)
     expect(fields).toBe(ACCOUNT_CUSTOMER_FIELDS)
     expect(fields).not.toContain("orders")
   })
 
-  it("review #691 nit 2: มี marker จาก route (ตรวจซ้ำแล้วไม่ใช่ 401) แต่ยังได้ 401 → ไม่ redirect ซ้ำ (กันวน) คืน null", async () => {
-    cookieJar.checked = true
+  it("ไม่มี JWT → null ไม่ยิง backend", async () => {
+    cookieJar.jwt = null
     await expect(retrieve()).resolves.toBeNull()
+    expect(sdkFetch).not.toHaveBeenCalled()
+  })
+})
+
+describe("redirectIfStaleSession (หน้า login ของ /account, /cart, /checkout)", () => {
+  const gate = async (query?: URLSearchParams) =>
+    (await import("@lib/data/session")).redirectIfStaleSession("th", query)
+
+  it("401 → redirect route พร้อม country_code + query ที่ส่งมา (no-store, field ชุดเดียวกับ gate)", async () => {
+    await expect(gate(new URLSearchParams({ return_to: "/th/g/abc" }))).rejects.toThrow(
+      "REDIRECT /api/session-expired?country_code=th&return_to=%2Fth%2Fg%2Fabc"
+    )
+    expect(sdkFetch).toHaveBeenCalledWith(
+      "/store/customers/me",
+      expect.objectContaining({ cache: "no-store", query: { fields: ACCOUNT_CUSTOMER_FIELDS } })
+    )
+  })
+
+  it("review #691 nit 2: มี marker (route เพิ่งตรวจแล้วไม่ใช่ 401) → ไม่ยิง backend ไม่ redirect ซ้ำ (กันวน)", async () => {
+    cookieJar.checked = true
+    await expect(gate()).resolves.toBeUndefined()
+    expect(sdkFetch).not.toHaveBeenCalled()
     expect(redirect).not.toHaveBeenCalled()
   })
 
-  it("สำเร็จ → customer; error อื่น → null (แสดงหน้า login ตามเดิม); ไม่มี JWT → null ไม่ยิง backend", async () => {
+  it("token ใช้ได้ / 5xx / ไม่มี JWT → ไม่ redirect", async () => {
     sdkFetch.mockResolvedValueOnce({ customer: { id: "cus_1" } })
-    await expect(retrieve()).resolves.toEqual({ id: "cus_1" })
+    await expect(gate()).resolves.toBeUndefined()
     sdkFetch.mockRejectedValueOnce(new FetchError("x", "Server Error", 500))
-    await expect(retrieve()).resolves.toBeNull()
+    await expect(gate()).resolves.toBeUndefined()
     cookieJar.jwt = null
     sdkFetch.mockClear()
-    await expect(retrieve()).resolves.toBeNull()
+    await expect(gate()).resolves.toBeUndefined()
     expect(sdkFetch).not.toHaveBeenCalled()
     expect(redirect).not.toHaveBeenCalled()
+  })
+})
+
+describe("safeLoginQuery (qa #691 O2 — allow-list เดิม)", () => {
+  const safe = (q: Record<string, string>) => safeLoginQuery(new URLSearchParams(q)).toString()
+
+  it("คง return_to ที่ผ่าน readReturnTo, add_variant (+ quantity ที่ clamp), notice=payment_received", () => {
+    expect(safe({ return_to: "/th/g/abc_D-1" })).toBe("return_to=%2Fth%2Fg%2Fabc_D-1")
+    expect(safe({ add_variant: "variant_1", add_quantity: "500" })).toBe("add_variant=variant_1&add_quantity=100")
+    expect(safe({ notice: "payment_received" })).toBe("notice=payment_received")
+  })
+
+  it("ทิ้ง open redirect, notice อื่น (รวม session_expired), key อื่น, add_variant ยาวผิดปกติ", () => {
+    for (const return_to of ["https://evil.example", "//evil.example", "/th/account", "\\evil"]) {
+      expect(safe({ return_to })).toBe("")
+    }
+    expect(safe({ notice: "session_expired" })).toBe("")
+    expect(safe({ notice: "<script>" })).toBe("")
+    expect(safe({ foo: "bar", country_code: "th" })).toBe("")
+    expect(safe({ add_variant: "v".repeat(101) })).toBe("")
+  })
+
+  it("sessionExpiredLoginPath: เติม session_expired เว้นมี payment_received (กฎข้อ 151c)", () => {
+    expect(sessionExpiredLoginPath("/th/account", new URLSearchParams())).toBe("/th/account?notice=session_expired")
+    expect(sessionExpiredLoginPath("/th/account", new URLSearchParams({ return_to: "/th" }))).toBe(
+      "/th/account?return_to=%2Fth&notice=session_expired"
+    )
+    expect(sessionExpiredLoginPath("/th/account", new URLSearchParams({ notice: "payment_received" }))).toBe(
+      "/th/account?notice=payment_received"
+    )
   })
 })
 
@@ -275,6 +330,36 @@ describe("GET /api/session-expired", () => {
   it("รหัสประเทศผิดรูป → path ไม่มีประเทศ (ให้ middleware เลือก — ไม่ redirect ออกนอกร้าน)", async () => {
     const res = await get("http://localhost:8000/api/session-expired?country_code=//evil.com")
     expect(res.headers.get("location")).toBe("http://localhost:8000/account?notice=session_expired")
+  })
+})
+
+describe("GET /api/session-expired — คง query ที่ปลอดภัย (qa #691 O2)", () => {
+  const get = async (q: string) => {
+    const { GET } = await import("./app/api/session-expired/route")
+    return GET(new NextRequest(`http://localhost:8000/api/session-expired?country_code=th&${q}`))
+  }
+
+  it("401 + return_to หน้ากลุ่ม → login พร้อม return_to + session_expired", async () => {
+    expect((await get("return_to=%2Fth%2Fg%2Fabc")).headers.get("location")).toBe(
+      "http://localhost:8000/th/account?return_to=%2Fth%2Fg%2Fabc&notice=session_expired"
+    )
+  })
+
+  it("401 + notice=payment_received → คง payment_received (ไม่เติม session_expired)", async () => {
+    expect((await get("notice=payment_received")).headers.get("location")).toBe(
+      "http://localhost:8000/th/account?notice=payment_received"
+    )
+  })
+
+  it("return_to ภายนอก/notice ปลอม ถูกทิ้ง; token ใช้ได้ → คง query ที่ปลอดภัย ไม่มี session_expired", async () => {
+    expect((await get("return_to=https%3A%2F%2Fevil.example&notice=x")).headers.get("location")).toBe(
+      "http://localhost:8000/th/account?notice=session_expired"
+    )
+    cookieJar.jwt = "Bearer stale"
+    sdkFetch.mockResolvedValueOnce({ customer: { id: "cus_1" } })
+    expect((await get("add_variant=variant_1&foo=1")).headers.get("location")).toBe(
+      "http://localhost:8000/th/account?add_variant=variant_1"
+    )
   })
 })
 

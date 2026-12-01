@@ -19,7 +19,6 @@ import {
   getCacheTag,
   getCartId,
   getPendingCustomer,
-  hasSessionCheckMarker,
   removeAuthToken,
   removeCartId,
   removePendingCustomer,
@@ -36,12 +35,7 @@ import {
   readPendingAddToCart,
 } from "@lib/util/pending-add-to-cart"
 import { isBuyReturnPath, readReturnTo } from "@lib/util/login-return"
-import {
-  ACCOUNT_CUSTOMER_FIELDS,
-  isSessionExpiredError,
-  loginNoticeRedirect,
-  sessionExpiredRoutePath,
-} from "@lib/util/login-notice"
+import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect } from "@lib/util/login-notice"
 import { buyFromPermalink } from "@lib/util/server-cart"
 import { restoreActiveCart } from "./active-cart"
 import { medusaFetch } from "./medusa-fetch"
@@ -119,19 +113,16 @@ export const retrieveCustomer =
   }
 
 /**
- * CORE-102 (spec 01 กฎข้อ 164b): gate ของ `/account` — อ่านสด (`no-store`) เพราะ `retrieveCustomer` ใช้ `force-cache` ต่อ token
- * (key ของ fetch cache รวม header authorization) จึงแสดง customer เดิมแม้ token ใช้ไม่ได้แล้ว; 401 → route `SESSION_EXPIRED_ROUTE` ล้าง JWT แล้วไป
- * หน้า login พร้อม notice (ตั้ง cookie ระหว่าง render ไม่ได้); error อื่น → null (หน้า login ตามเดิม)
+ * CORE-102 (spec 01 กฎข้อ 164b): gate ของ layout `/account` — อ่านสด (`no-store`) เพราะ `retrieveCustomer` ใช้ `force-cache` ต่อ token
+ * (key ของ fetch cache รวม header authorization) จึงแสดง customer เดิมแม้ token ใช้ไม่ได้แล้ว; อ่านเฉพาะ `ACCOUNT_CUSTOMER_FIELDS`;
+ * error ใดๆ (รวม 401) → null = layout แสดง slot login ซึ่งเรียก `redirectIfStaleSession` พร้อม query ของหน้า (layout ไม่ได้รับ searchParams — qa #691 O2)
  */
-export const retrieveAccountCustomer = async (
-  countryCode: string
-): Promise<HttpTypes.StoreCustomer | null> => {
+export const retrieveAccountCustomer = async (): Promise<HttpTypes.StoreCustomer | null> => {
   const headers = await getAuthHeaders()
 
   if (!("authorization" in headers)) return null
 
-  let expired = false
-  const customer = await sdk.client
+  return sdk.client
     .fetch<{ customer: HttpTypes.StoreCustomer }>(`/store/customers/me`, {
       method: "GET",
       query: { fields: ACCOUNT_CUSTOMER_FIELDS },
@@ -139,16 +130,7 @@ export const retrieveAccountCustomer = async (
       cache: "no-store",
     })
     .then(({ customer }) => customer)
-    .catch((error) => {
-      expired = isSessionExpiredError(error)
-      return null
-    })
-
-  // review #691 nit 2: route ตรวจซ้ำแล้วไม่ยืนยัน 401 (marker) → ไม่ redirect ซ้ำ แสดงหน้า login ตามเดิม (ไม่วน)
-  if (expired && !(await hasSessionCheckMarker())) {
-    redirect(sessionExpiredRoutePath(countryCode))
-  }
-  return customer
+    .catch(() => null)
 }
 
 // CORE-23 (spec 01 กฎข้อ 52): server action ที่ throw ข้าม boundary กลายเป็น "Minified React error #441" ใน prod

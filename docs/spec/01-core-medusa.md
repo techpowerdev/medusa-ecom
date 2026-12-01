@@ -3374,7 +3374,8 @@ Status: accepted (owner 2026-12-01) · ต่อจากกฎข้อ 163, AC
 Goal (owner's words): บน server ทดสอบ (Medusa 2.23.1) หลัง backend restart cookie `_medusa_jwt` ได้ 401 จากทุก customer route (`GET /store/orders`, `/store/customers/me/*`, `POST /store/carts`)
 แต่ `/th/account` ยังแสดงหน้าแบบล็อกอินอยู่ (ชื่อ/โปรไฟล์ — น่าจะจาก cache) และกด "เพิ่มลงตะกร้า" บน PDP แล้วเงียบ (ไม่มีสินค้า ไม่มีข้อความ log มีแค่ `⨯ Error: Unauthorized` จาก server action)
 — logout แล้ว login ใหม่จึงหาย; production จะเจอเมื่อ JWT หมดอายุ / เปลี่ยน secret / session ถูกเพิกถอน "ห้ามเงียบ"
-Out of scope: refresh token อัตโนมัติ; กฎข้อ 25/84 และ AC-43/AC-120 (JWT หาย); action อื่นที่คืน `unauthorized` อยู่แล้วและแสดง `SIGN_IN_AGAIN_MESSAGE` (หน้า cart/checkout/กลุ่ม — กฎข้อ 68/72 ไม่เงียบ);
+Out of scope: refresh token อัตโนมัติ; กฎข้อ 25/84 และ AC-43/AC-120 (JWT หาย); **server action** อื่นที่คืน `unauthorized` แล้วแสดง `SIGN_IN_AGAIN_MESSAGE` ในหน้า (แก้จำนวน/โค้ดส่วนลด/ลบสินค้าในตะกร้า, ขั้น checkout — กฎข้อ 68/72 ไม่เงียบแต่ไม่ล้าง cookie);
+(แก้ถ้อยคำตาม qa #691 O1: การ**เปิดหน้า** `/cart`/`/checkout` เดิมเงียบ — ตะกร้าว่าง/404 — จึงอยู่ใน scope ที่กฎข้อ 164f)
 nav ของหน้าสาธารณะที่อ่าน customer จาก cache ต่อ token (ไม่ใช่ flow ที่ต้องเป็นลูกค้า — หายเมื่อ flow ข้อ 164 ล้าง cookie); ไม่แตะ backend
 
 ### สาเหตุ (สอบสวนบน develop `2c8521b1`)
@@ -3412,6 +3413,12 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
      (d) หลัง login ใหม่ใน `/account` ได้หน้า dashboard; หน้า account ย่อย (`/account/orders` ฯลฯ) กลับมาที่ `/account` (ไม่มี `return_to` ของหน้าเหล่านี้ใน allow-list ของ `readReturnTo` — ไม่ขยายในรอบนี้)
      (e) ผลตามมา: e2e `core-29-restore-cart.spec.ts` (AC-122 ขั้น "browser มี cookie cart D ตอน login") เดิมใช้ JWT ค้างที่ใช้ไม่ได้ให้ middleware ไม่ล้าง cookie cart ตอนเปิดหน้า login —
          ข้อ (b) ล้าง JWT นั้นแล้ว (AC-43 จึงล้าง cookie cart ตามกติกา) → test ตั้ง cookie D หลังหน้า login โหลดแทน (request ของ server action ไม่ถูกล้าง — กฎข้อ 84) และตัด prefetch แบบกฎข้อ 163b; assertion เดิม
+     (f) (qa #691 O1) เปิดหน้า `/<cc>/cart` ที่มี cookie cart แต่อ่าน cart ไม่ได้ และ `/<cc>/checkout` ที่ไม่มี cart (เดิมแสดงตะกร้าว่าง / 404 เงียบ) → `redirectIfStaleSession` (`lib/data/session.ts`):
+         มี JWT และ backend ตอบ 401 → route ข้อ (b) → หน้า login พร้อม notice; ตรวจเฉพาะทางที่ไม่ปกตินี้ (ไม่ยิง backend เพิ่มเมื่ออ่าน cart ได้) — cart ที่ได้จาก data cache ด้วย token ค้างยังแสดง
+         และ action ในหน้าคืน `unauthorized` ตามกฎข้อ 68/72; หลัง login ไป `/<cc>/account` (`/cart` ไม่อยู่ใน allow-list `return_to` — CORE-29 กู้ตะกร้าเดิม)
+     (g) (qa #691 O2) gate ของ `/account` คง query ที่ปลอดภัยของหน้า login ผ่าน route: layout ไม่ได้รับ searchParams จึงให้ slot `@login` (page) เป็นผู้เรียก `redirectIfStaleSession` พร้อม
+         `safeLoginQuery` — allow-list เดิมเท่านั้น: `return_to` ที่ผ่าน `readReturnTo`, `add_variant` (≤ 100 ตัวอักษร) + `add_quantity` ที่ clamp, `notice=payment_received`; route กรองซ้ำ (URL แก้ได้)
+         แล้วต่อ `notice=session_expired` — **ยกเว้น**มี `payment_received` อยู่แล้ว → คงตัวนั้นตัวเดียว (ข้อความบอกให้ login อยู่แล้ว และ login แล้วไปหน้า orders ตามกฎข้อ 151c); หน้าย่อย (`default.tsx`) ไม่มี query
 
 ### Acceptance criteria (รอบ 54)
 - ☑ AC-207 (CORE-102, กฎข้อ 164) e2e `e2e/core-102-stale-jwt-401.spec.ts` (prod build) ใช้ token ที่ payload เหมือนของจริงแต่เซ็นด้วย secret อื่น (test ยืนยันว่า backend ตอบ 401):
@@ -3419,12 +3426,17 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
       ไม่มี `account-nav`/`overview-page-wrapper`, browser ไม่มี cookie `_medusa_jwt`; login ใหม่ → `overview-page-wrapper`; เหมือนกันเมื่อเปิดจาก `nav-account-link` บนหน้าแรก (client navigation);
   (ข) PDP (JS) กด `add-product-button` → `…/account?add_variant=<variant>&notice=session_expired` + เงื่อนไขหน้า login/notice/cookie เดียวกับ (ก); login ใหม่ → `/<cc>/cart` มี `product-row` 1 แถว;
   (ค) ปิด JS → เหมือนส่วนแรกของ (ข) (route `/cart/add`);
-  ทั้งสามข้อต้อง fail บน develop (ผล red ใน `docs/evidence/core/CORE-102-tests.txt`); unit `src/core-102-session-expired.test.ts` ครอบ: 500 ไม่ล้าง/ไม่ redirect, 401 ตอนสร้าง cart และตอนเพิ่ม line,
+  (ง) มี cookie cart แล้วเปิด `/<cc>/cart` และ `/<cc>/checkout` → status < 400, URL `…/account?notice=session_expired` + เงื่อนไขเดียวกับ (ก) (กฎข้อ 164f);
+  (จ) เปิด `/<cc>/account?notice=payment_received` → URL คง `notice=payment_received`, `login-payment-received-notice` = `PAYMENT_RECEIVED_NOTICE`, cookie ถูกล้าง; login → `/<cc>/account/orders` (กฎข้อ 164g/151c);
+  (ฉ) หน้ากลุ่ม `/<cc>/g/<token>` กด `group-join-button` → `/account` ที่มี `return_to=/<cc>/g/<token>` และ `notice=session_expired`; login → กลับหน้ากลุ่ม (กฎข้อ 164g);
+  (ก)–(ค) fail บน develop และ (ง)–(ฉ) fail บน `b26a4783` (ผล red ใน `docs/evidence/core/CORE-102-tests.txt`); unit `safeLoginQuery` (return_to ภายนอก/`//`/`\`/notice อื่น/key อื่นถูกทิ้ง),
+  `redirectIfStaleSession` (401 → route พร้อม query, marker/200/5xx/ไม่มี JWT ไม่ redirect), route คง query ที่ปลอดภัย; unit `src/core-102-session-expired.test.ts` ครอบ: 500 ไม่ล้าง/ไม่ redirect, 401 ตอนสร้าง cart และตอนเพิ่ม line,
   route ยืนยันกับ backend (token ยังใช้ได้/5xx ไม่ล้าง), request `rsc: 1` ได้ 200 `text/html` โดยไม่ล้าง, `no-store` + `Vary: rsc`, gate ไม่ query `*orders`, marker กันวน (ด้านล่าง), ประเทศผิดรูป, gate ของ `/account` ใช้ `no-store`, notice ไม่ถูกส่งเข้า action login
   และ `payment_received` ยังไปหน้า orders
 
 ### Non-functional (รอบ 54)
-- `/account` ยิง `GET /store/customers/me` แบบไม่ cache เพิ่ม 1 ครั้งต่อการเปิดหน้า account (หน้าอื่นใช้ cache ตามเดิม) — ยอมรับ แลกกับการไม่แสดงสถานะล็อกอินปลอม
+- `/account` ยิง `GET /store/customers/me` แบบไม่ cache (`ACCOUNT_CUSTOMER_FIELDS`) เพิ่ม 1 ครั้งต่อการเปิดหน้า account (หน้าอื่นใช้ cache ตามเดิม) — ยอมรับ แลกกับการไม่แสดงสถานะล็อกอินปลอม;
+  `/cart`/`/checkout` ยิงเฉพาะเมื่ออ่าน cart ไม่ได้ (กฎข้อ 164f); token ค้างยิงซ้ำอีก 1–2 ครั้งในทางที่หมดอายุเท่านั้น (layout + slot login + route)
 
 ### Test plan (รอบ 54)
 | ระดับ | AC |
@@ -3435,7 +3447,8 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
 ### Tasks (รอบ 54)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| CORE-102 | ◐ #691 (PR ที่ merge/PR ปิดรอบติ๊ก ☑) — (storefront) JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม notice ทั้ง `/account` และเพิ่มลงตะกร้า (กฎข้อ 164) | `lib/data/session.ts` ใหม่, `app/api/session-expired/route.ts` ใหม่, `lib/util/login-notice.ts`, `lib/data/{cart,customer}.ts`, `app/[countryCode]/(main)/account/layout.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, `modules/account/templates/login-template.tsx`, unit + e2e ใหม่, `e2e/core-29-restore-cart.spec.ts` (กฎข้อ 164e), `src/cart-add-route.test.ts` (mock) | ~160 + ~400 test | AC-207 | — | ✓ | `lib/data/cart.ts` (CORE-97 รอบ 43 — ตัวที่ merge ทีหลัง sync) |
+| CORE-102 | ◐ #691 (PR ที่ merge/PR ปิดรอบติ๊ก ☑) — (storefront) JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม notice ทั้ง `/account` และเพิ่มลงตะกร้า (กฎข้อ 164) | `lib/data/session.ts` ใหม่, `app/api/session-expired/route.ts` ใหม่, `lib/util/login-notice.ts`, `lib/data/{cart,customer}.ts`, `app/[countryCode]/(main)/account/layout.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, `app/[countryCode]/(main)/{cart/page.tsx,account/@login/page.tsx}`, `app/[countryCode]/(checkout)/checkout/page.tsx`, `lib/data/cookies.ts`, `modules/account/templates/login-template.tsx`, unit + e2e ใหม่, `e2e/core-29-restore-cart.spec.ts` (กฎข้อ 164e), `src/cart-add-route.test.ts` (mock), `src/core-52-checkout-guards.test.ts` (params) | ~160 + ~400 test | AC-207 | — | ✓ | `lib/data/cart.ts` (CORE-97 รอบ 43 — ตัวที่ merge ทีหลัง sync) |
 
 ### Open questions (รอบ 54)
-none — ข้อเสนอ task ต่อ (owner ตัดสิน): ใช้ `redirectIfSessionExpired` กับ action อื่นที่ตอนนี้คืน `unauthorized` (cart/checkout/กลุ่ม) เพื่อให้ทุก flow ล้าง cookie เหมือนกัน
+none — ข้อเสนอ task ต่อ (owner ตัดสิน): ใช้ `redirectIfSessionExpired` กับ server action อื่นที่ตอนนี้คืน `unauthorized` (ในหน้า cart/checkout/กลุ่ม) เพื่อให้ทุก flow ล้าง cookie เหมือนกัน;
+(review #691 nit 3) `addToCart`: error ที่ไม่ใช่ 401 ของ `getOrSetCart` throw ดิบ (ไม่ผ่าน `medusaError`) เหมือน develop — ยังไม่แก้

@@ -5,7 +5,8 @@ import {
   ACCOUNT_CUSTOMER_FIELDS,
   SESSION_CHECK_COOKIE,
   isSessionExpiredError,
-  withSessionExpiredNotice,
+  safeLoginQuery,
+  sessionExpiredLoginPath,
 } from "@lib/util/login-notice"
 import { getRequestOrigin } from "@lib/util/site"
 import { NextRequest, NextResponse } from "next/server"
@@ -23,7 +24,7 @@ const NO_STORE = { "cache-control": "no-store", vary: "rsc" }
  *   — **ตรวจไฟล์นี้ทุกครั้งที่ bump Next** (e2e `core-102-stale-jwt-401.spec.ts` กด `nav-account-link` จับได้); ห้ามใช้ `text/plain`
  *   (ไฟล์เดียวกันนับ `text/plain` เป็น flight เมื่อ `output: "export"`); redirect ต่อจาก RSC request หลัง layout `redirect()` ทำให้หน้าว่าง (ลองแล้ว)
  * - document request: ยืนยันกับ backend อีกครั้ง (ลิงก์ที่ถูกส่งมาเองไม่ทำให้ลูกค้าที่ token ยังใช้ได้หลุด) → 401: ล้าง JWT แล้ว 303
- *   `/<cc>/account?notice=session_expired`; ไม่มี JWT → 303 `/<cc>/account`; token ใช้ได้/5xx → 303 `/<cc>/account` + marker
+ *   `/<cc>/account?<query ที่ปลอดภัย>&notice=session_expired` (มี `notice=payment_received` อยู่แล้ว → คงตัวนั้น — กฎข้อ 151c); ไม่มี JWT → 303 `/<cc>/account`; token ใช้ได้/5xx → 303 `/<cc>/account` + marker
  *   `SESSION_CHECK_COOKIE` อายุสั้นให้ gate ไม่ redirect มาซ้ำ (backend ตอบไม่สม่ำเสมอ — review #691); ประเทศผิดรูป → `/account` (middleware เลือก)
  */
 export async function GET(request: NextRequest) {
@@ -33,12 +34,15 @@ export async function GET(request: NextRequest) {
 
   const countryCode = request.nextUrl.searchParams.get("country_code") ?? ""
   const account = `${COUNTRY_CODE_RE.test(countryCode) ? `/${countryCode}` : ""}/account`
+  // qa #691 O2 (กฎข้อ 164g): คง query ของหน้า login ตาม allow-list เดิม (URL นี้ถูกแก้ได้ จึงกรองซ้ำที่นี่)
+  const query = safeLoginQuery(request.nextUrl.searchParams)
+  const accountWithQuery = query.size ? `${account}?${query}` : account
   const to = (path: string) =>
     NextResponse.redirect(`${getRequestOrigin(request)}${path}`, { status: 303, headers: NO_STORE })
 
   const headers = await getAuthHeaders()
   if (!("authorization" in headers)) {
-    return to(account)
+    return to(accountWithQuery)
   }
 
   const expired = await sdk.client
@@ -51,11 +55,11 @@ export async function GET(request: NextRequest) {
     .then(() => false)
     .catch(isSessionExpiredError)
   if (!expired) {
-    const response = to(account)
+    const response = to(accountWithQuery)
     response.cookies.set(SESSION_CHECK_COOKIE, "1", { maxAge: 30, path: "/", httpOnly: true, sameSite: "lax" })
     return response
   }
 
   await expireSession()
-  return to(withSessionExpiredNotice(account))
+  return to(sessionExpiredLoginPath(account, query))
 }

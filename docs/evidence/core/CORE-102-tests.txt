@@ -75,3 +75,19 @@ green: vitest core-102-session-expired + cart-add-route → 23 passed · tsc --n
 e2e (prod build :8664/:9664): core-102-stale-jwt-401 --repeat-each=3 → 12 passed (รวมเปิดจาก nav-account-link — document navigation ยังทำงานกับ text/html)
 regression: core-14g-action-stale-jwt, core-19a-nav-cart-search, core-50-nav-narrow, core-79-login-link-mobile, thai-ui-account, core-29-restore-cart,
   core-95-payment-received-notice → 25 passed, 1 failed = core-50-nav-narrow.spec.ts:171 (รู้แล้วใน backlog ROADMAP: ล้มบน macOS font rendering 1.27px — CI ผ่าน)
+
+## qa #691 O1/O2 (บน b26a4783)
+red (b26a4783, prod build) e2e core-102-stale-jwt-401.spec.ts — 4 failed / 4 passed:
+- (ง) /th/cart: URL ค้าง /th/cart (ตะกร้าว่างเงียบ) · (ง) /th/checkout: status 404
+- (จ) /th/account?notice=payment_received → ได้ ?notice=session_expired (notice เดิมหาย)
+- (ฉ) หน้ากลุ่ม join → /th/account?notice=session_expired (return_to หาย)
+แก้: `redirectIfStaleSession` (lib/data/session.ts) เรียกจาก /cart (มี cookie cart แต่อ่าน cart ไม่ได้), /checkout (ไม่มี cart), slot @login (แทน redirect ใน layout —
+  layout ไม่ได้รับ searchParams) + `safeLoginQuery` allow-list เดิม (return_to ผ่าน readReturnTo, add_variant/add_quantity, notice=payment_received) กรองทั้งตอนส่งและที่ route;
+  payment_received มีอยู่แล้ว → คงตัวนั้น ไม่เติม session_expired (กฎข้อ 151c)
+green (prod build :8664/:9664):
+- e2e core-102-stale-jwt-401.spec.ts --repeat-each=2 → 16 passed (8 test รวม (ง) cart, (ง) checkout, (จ) payment_received, (ฉ) group join)
+- regression 85 passed / 22 ไฟล์: core-14g-action-stale-jwt, core-29-restore-cart, thai-ui-account, core-95-payment-received-notice, core-30-login-return,
+  group-buy-join, group-buy-not-started, group-buy-group-page, core-14-buy-login, core-14b-add-variant, core-14d-cart-after-login, core-52-checkout-guards,
+  core-41-checkout-first-step, thai-ui-cart-order, thai-ui-checkout, core-4f-auth-errors, core-4h-auth-reason, core-73-register-existing-email,
+  core-22-account-fixes, core-23-profile-order, core-68-orders-pagination, core-19a-nav-cart-search
+- pay-12-cart-error-notice + pay-18-cart-error-notice-clear → 3 passed

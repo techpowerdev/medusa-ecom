@@ -1,5 +1,7 @@
 import { retrieveCart } from "@lib/data/cart"
+import { getCartId } from "@lib/data/cookies"
 import { retrieveCustomer } from "@lib/data/customer"
+import { redirectIfStaleSession } from "@lib/data/session"
 import { getCartFlashAllocations, getCartFlashChecks } from "@lib/data/flash-sales"
 import { cartErrorNotice } from "@lib/util/cart-error"
 import { mayHaveFlashAllocation } from "@lib/util/flash-sale"
@@ -12,7 +14,10 @@ export const metadata: Metadata = {
   description: "ดูสินค้าในตะกร้าของคุณ",
 }
 
-export default async function Cart(props: { searchParams: Promise<{ error?: string | string[] }> }) {
+export default async function Cart(props: {
+  params: Promise<{ countryCode: string }>
+  searchParams: Promise<{ error?: string | string[] }>
+}) {
   // PAY-12 (spec 06 กฎข้อ 14): ?error= จาก /api/payment-return → ข้อความไทยตาม allow-list (ค่าอื่นไม่แสดง)
   const errorNotice = cartErrorNotice((await props.searchParams).error)
   // CORE-52 (กฎข้อ 110a): fresh — ปลายทางของ checkout ที่พบตะกร้าว่าง ต้องไม่แสดง item เดิมจาก data cache
@@ -20,6 +25,10 @@ export default async function Cart(props: { searchParams: Promise<{ error?: stri
     console.error(error)
     return notFound()
   })
+  // CORE-102 (spec 01 กฎข้อ 164f — qa #691 O1): มี cookie cart แต่อ่าน cart ไม่ได้ → ตรวจว่า JWT ใช้ไม่ได้ (401) หรือไม่ ก่อนแสดงตะกร้าว่าง
+  if (!cart && (await getCartId())) {
+    await redirectIfStaleSession((await props.params).countryCode)
+  }
 
   // FS-35 (spec 03 กฎข้อ 40b): allocation ของ cart (ขอเฉพาะเมื่อมี line ที่อาจได้ส่วนลด flash) — `stale` → คำนวณใหม่ครั้งเดียว
   // FS-34 (กฎข้อ 39): request เดียวกันให้แถวแยก "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" (ล้ม → แถวแบบเดิม)
