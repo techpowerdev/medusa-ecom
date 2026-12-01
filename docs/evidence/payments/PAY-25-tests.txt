@@ -1,0 +1,64 @@
+# PAY-25 — ข้อความไทยของ error Stripe ตอนเปิด QR และหน้าจ่าย order (spec 06 กฎข้อ 28, AC-38)
+# วันที่ 2026-12-01 · branch feat/PAY-25-stripe-error-thai
+
+## Red (ก่อนแก้โค้ด — test ใหม่ล้มด้วยสาเหตุที่ถูกต้อง: แสดง error.message ของ Stripe ตรง)
+     × confirm ล้ม (invalid_request_error) → error ภาษาไทยของพร้อมเพย์ ไม่ใช่ข้อความของ Stripe 3ms
+     × confirm ล้ม (api_error) → error ภาษาไทยของพร้อมเพย์ ไม่ใช่ข้อความของ Stripe 1ms
+     × confirm ล้ม (api_error) → error ภาษาไทยของพร้อมเพย์ ไม่ใช่ข้อความของ Stripe 1ms
+     × บัตร: confirmPayment ได้ card_error/card_declined ข้อความอังกฤษ → order-pay-card-error เป็นไทย ไม่มีข้อความของ Stripe 215ms
+     × บัตร: error ไม่ใช่ card_error → ข้อความไทยทั่วไป 3ms
+     × พร้อมเพย์: confirmPromptPayPayment ได้ error ข้อความอังกฤษ → promptpay-payment-error-message เป็นไทย ไม่มีข้อความของ Stripe 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'Your card was declined.' to contain 'บัตรถูกปฏิเสธ กรุณาใช้บัตรใบอื่นหรือต…'
+Received: "Your card was declined."
+AssertionError: expected 'Something went wrong.' to contain 'ชำระเงินด้วยบัตรไม่สำเร็จ กรุณาลองใหม…'
+Received: "Something went wrong."
+AssertionError: expected 'The PaymentIntent could not be confir…' to match /[฀-๿]/
++ Received:
+AssertionError: expected { kind: 'error', …(1) } to deeply equal { kind: 'error', message: undefined }
+AssertionError: expected { kind: 'error', …(1) } to deeply equal { kind: 'error', message: undefined }
+AssertionError: expected { kind: 'error', …(1) } to deeply equal { kind: 'error', message: undefined }
+      Tests  6 failed | 6 passed (12)
+
+## Green — unit Vitest ของ task
+$ npx vitest run src/pay-25-stripe-error-thai.test.ts src/modules/checkout/components/promptpay-payment/open-qr.test.ts src/lib/util/stripe-error.test.ts
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > บัตรถูกปฏิเสธ: card_declined → STRIPE_CARD_DECLINED 1ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > บัตรถูกปฏิเสธ: insufficient_funds (decline_code) → STRIPE_CARD_DECLINED 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > บัตรถูกปฏิเสธ: ไม่มี code แต่มี decline_code → STRIPE_CARD_DECLINED 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > บัตรถูกปฏิเสธ: บัตรหมดอายุ expired_card → STRIPE_CARD_DECLINED 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > ข้อมูลบัตรผิด card_error/incorrect_number → STRIPE_CARD_INVALID 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > ข้อมูลบัตรผิด card_error/invalid_number → STRIPE_CARD_INVALID 1ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > ข้อมูลบัตรผิด card_error/invalid_expiry_month → STRIPE_CARD_INVALID 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > ข้อมูลบัตรผิด card_error/invalid_expiry_year → STRIPE_CARD_INVALID 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > ข้อมูลบัตรผิด card_error/incorrect_cvc → STRIPE_CARD_INVALID 1ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > ข้อมูลบัตรผิด card_error/invalid_cvc → STRIPE_CARD_INVALID 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > ข้อมูลบัตรผิด card_error/incorrect_zip → STRIPE_CARD_INVALID 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > validation_error (ช่องใน Elements ไม่ครบ) → STRIPE_CARD_INVALID 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > card_error อื่น → STRIPE_PAYMENT_FAILED 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > 3DS ไม่ผ่าน → STRIPE_PAYMENT_FAILED 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > api_error → STRIPE_PAYMENT_FAILED 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > ไม่มี type → STRIPE_PAYMENT_FAILED 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > fallback แทน STRIPE_PAYMENT_FAILED เฉพาะ error ที่ไม่ใช่ของบัตร 0ms
+ ✓ src/lib/util/stripe-error.test.ts > stripeErrorMessage > ข้อความทุกแบบเป็นอักษรไทย ไม่มีอักษรอังกฤษ และไม่ซ้ำกัน 0ms
+ ✓ src/modules/checkout/components/promptpay-payment/open-qr.test.ts > openQr > PI succeeded → paid ไม่ confirm ซ้ำ 3ms
+ ✓ src/modules/checkout/components/promptpay-payment/open-qr.test.ts > openQr > PI processing → paid ไม่ confirm ซ้ำ 1ms
+ ✓ src/modules/checkout/components/promptpay-payment/open-qr.test.ts > openQr > เลย 10 นาทีนับจาก created → expired 1ms
+ ✓ src/modules/checkout/components/promptpay-payment/open-qr.test.ts > openQr > PI รอสแกนอยู่ (requires_action) → ใช้ QR เดิม ไม่ confirm ซ้ำ 2ms
+ ✓ src/modules/checkout/components/promptpay-payment/open-qr.test.ts > openQr > PI ใหม่ → confirm ด้วยอีเมล (handleActions: false) แล้วคืน QR 2ms
+ ✓ src/modules/checkout/components/promptpay-payment/open-qr.test.ts > openQr > confirm ล้ม (invalid_request_error) → error ภาษาไทยของพร้อมเพย์ ไม่ใช่ข้อความของ Stripe 0ms
+ ✓ src/modules/checkout/components/promptpay-payment/open-qr.test.ts > openQr > confirm ล้ม (api_error) → error ภาษาไทยของพร้อมเพย์ ไม่ใช่ข้อความของ Stripe 3ms
+ ✓ src/modules/checkout/components/promptpay-payment/open-qr.test.ts > openQr > confirm ล้ม (api_error) → error ภาษาไทยของพร้อมเพย์ ไม่ใช่ข้อความของ Stripe 0ms
+ ✓ src/modules/checkout/components/promptpay-payment/open-qr.test.ts > openQr > confirm แล้วไม่มีรูป QR → error ภาษาไทย 1ms
+ ✓ src/pay-25-stripe-error-thai.test.ts > PayButtons ของหน้า order: error ของ Stripe เป็นข้อความไทย (AC-38) > บัตร: confirmPayment ได้ card_error/card_declined ข้อความอังกฤษ → order-pay-card-error เป็นไทย ไม่มีข้อความของ Stripe 312ms
+ ✓ src/pay-25-stripe-error-thai.test.ts > PayButtons ของหน้า order: error ของ Stripe เป็นข้อความไทย (AC-38) > บัตร: error ไม่ใช่ card_error → ข้อความไทยทั่วไป 4ms
+ ✓ src/pay-25-stripe-error-thai.test.ts > PayButtons ของหน้า order: error ของ Stripe เป็นข้อความไทย (AC-38) > พร้อมเพย์: confirmPromptPayPayment ได้ error ข้อความอังกฤษ → promptpay-payment-error-message เป็นไทย ไม่มีข้อความของ Stripe 7ms
+ Test Files  3 passed (3)
+      Tests  30 passed (30)
+
+## unit Vitest ทั้งชุดของ storefront
+ Test Files  160 passed (160)
+      Tests  2332 passed (2332)
+
+## e2e (Playwright chromium, backend+storefront+stripe listen ในเครื่อง, Stripe test mode) — spec ที่อ้างหน้า/testid ที่แก้
+$ npx playwright test --project=chromium e2e/payments-order-pay.spec.ts e2e/group-buy-account-orders.spec.ts e2e/sfui-19-button-size.spec.ts e2e/sfui-24d-discount-heading-group-pay.spec.ts e2e/thai-ui-cart-order.spec.ts e2e/sfui-24c-line-rows.spec.ts e2e/payments-promptpay-already-paid.spec.ts e2e/pay-17-stripe-error-thai.spec.ts
+  41 passed (4.1m)

@@ -46,6 +46,12 @@ describe("stripeErrorMessage", () => {
     expect(stripeErrorMessage({ ...error, message: "An error occurred while processing your card." })).toBe(STRIPE_PAYMENT_FAILED)
   })
 
+  // PAY-25 (กฎข้อ 28): ผู้เรียกที่ไม่ใช่บัตร (พร้อมเพย์) ส่ง fallback ของตัวเอง — error ของบัตรยัง map ตามเดิม
+  it("fallback แทน STRIPE_PAYMENT_FAILED เฉพาะ error ที่ไม่ใช่ของบัตร", () => {
+    expect(stripeErrorMessage({ type: "api_error", message: "x" }, "ชำระด้วยพร้อมเพย์ไม่สำเร็จ")).toBe("ชำระด้วยพร้อมเพย์ไม่สำเร็จ")
+    expect(stripeErrorMessage({ type: "card_error", code: "card_declined" }, "ชำระด้วยพร้อมเพย์ไม่สำเร็จ")).toBe(STRIPE_CARD_DECLINED)
+  })
+
   it("ข้อความทุกแบบเป็นอักษรไทย ไม่มีอักษรอังกฤษ และไม่ซ้ำกัน", () => {
     const all = [STRIPE_CARD_DECLINED, STRIPE_CARD_INVALID, STRIPE_PAYMENT_FAILED]
     for (const text of all) {

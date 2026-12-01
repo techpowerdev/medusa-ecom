@@ -68,6 +68,11 @@ vi.mock("@lib/data/fulfillment", () => ({
   calculatePriceForShippingOption: vi.fn(),
 }))
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
+// PAY-22 (spec 06 กฎข้อ 25d): payment-return เรียก expireSession เมื่ออ่าน cart ได้ 401 — ตรวจใน pay-22-payment-return.test.ts
+vi.mock("@lib/data/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@lib/data/session")>()),
+  expireSession: vi.fn(),
+}))
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT ${url}`)
@@ -259,13 +264,14 @@ describe("payment-return หลัง Stripe สำเร็จ: ผลของ
     expectNoSecret(location)
   })
 
+  // PAY-22 (spec 06 กฎข้อ 25c): succeeded = จ่ายแล้ว → notice payment_received แทนขั้น review (ตารางเต็มใน pay-22-payment-return.test.ts)
   it.each([401, 403])(
     "session หมดอายุ: อ่าน cart ตอบ %s → หน้า login (ไม่ใช่ payment_failed) และไม่ complete",
     async (status) => {
       fetch.mockRejectedValue(new FetchError("x", "Unauthorized", status))
       const { GET } = await import("./app/api/payment-return/route")
       const location = (await GET(succeededRequest())).headers.get("location")
-      expect(location).toBe(REVIEW_LOGIN)
+      expect(location).toBe("http://shop.test/th/account?notice=payment_received")
       expectNoSecret(location)
       expect(cartComplete).not.toHaveBeenCalled()
     }
@@ -275,7 +281,7 @@ describe("payment-return หลัง Stripe สำเร็จ: ผลของ
     fetch.mockRejectedValue(new FetchError("x", "Unauthorized", 401))
     const { GET } = await import("./app/api/payment-return/route")
     const location = (await GET(new NextRequest(`http://shop.test${SUCCEEDED_PATH.replace("&country_code=th", "")}`))).headers.get("location")
-    expect(location).toBe("http://shop.test/account")
+    expect(location).toBe("http://shop.test/account?notice=payment_received")
     expectNoSecret(location)
   })
 

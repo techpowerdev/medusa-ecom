@@ -3101,7 +3101,7 @@ Out of scope: ลบ `OptionsPicker` (ดูรายการไม่ทำใ
      (c) `core-93-label-chip` e2e ยืนยันว่าถูกตัดจริง (`scrollWidth > clientWidth` + `text-overflow: ellipsis`); (d) e2e ที่จับรูป payload ของ server action (`actionPayload` ของ PAY-16) ระบุเวอร์ชัน Next ที่ probe ใน comment;
      (e) unit ล็อกกฎข้อ 151e (`PAYMENT_ALREADY_COMPLETED` → notice `payment_received`) และ notice ไปพร้อม `return_to`
 ### Acceptance criteria (รอบ 43)
-- AC-193 (CORE-96, กฎข้อ 152) e2e manual payment ขั้น review ที่ 640, 700, 1024, 1280: `payment-details-summary` กว้าง ≥ 240px และข้อความในกล่องสูง ≤ 2 เท่าของ line-height (ล้มบน develop ที่ 1024);
+- ☑ AC-193 (CORE-96, กฎข้อ 152) e2e manual payment ขั้น review ที่ 640, 700, 1024, 1280: `payment-details-summary` กว้าง ≥ 240px และข้อความในกล่องสูง ≤ 2 เท่าของ line-height (ล้มบน develop ที่ 1024);
   static: ไม่มี `w-1/3` ที่ไม่มี prefix breakpoint ในไฟล์; unit Vitest: สลับเป็น manual ระหว่างรอ refresh → `router.refresh` ≤ 1 ครั้ง (ล้มบน develop); `prettier --check` ผ่าน
 - AC-194 (CORE-97, กฎข้อ 153) e2e: Tab ผ่าน nav หยุดที่ "ตะกร้า" 1 ครั้ง (ผ่านบน develop แล้วหลัง SFUI-3c — เป็น regression lock); static: `nav-cart-link` อยู่ภายใน `PopoverAnchor` และไม่มี `<a`/`LocalizedClientLink` ภายใน `PopoverTrigger`/`<button`/`<Button` ของ `cart-dropdown` (mutation: ห่อลิงก์ด้วย `PopoverTrigger` → ล้ม);
   login ที่มี cart 1 ชิ้น → logout → ป้ายไม่แสดง (1) (ล้มบน develop); unit: อ่าน cart 404 → `null`, 500/network → `undefined` และ dropdown แสดง `nav-cart-dropdown-error`; e2e ของ CORE-91 ผ่าน

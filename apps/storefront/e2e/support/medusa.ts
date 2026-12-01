@@ -1,31 +1,19 @@
 import { APIRequestContext, APIResponse, BrowserContext, expect } from "@playwright/test"
 import crypto from "node:crypto"
 
+import { adminToken } from "./admin-auth"
 import { BACKEND_URL } from "./fixtures"
 
 // CORE-6: เตรียมข้อมูล/ตรวจผลผ่าน API ของ Medusa (admin + store) ให้ e2e
-// credential ของ admin มาจาก env เท่านั้น (ค่าเดียวกับที่ `pnpm --filter backend seed` ใช้สร้าง admin)
+// credential ของ admin อ่านจาก env ใน support/admin-auth.ts ที่เดียว (SEC-2a — ไม่ผ่าน request ของ Playwright)
 
 export type Headers = Record<string, string>
 
-const env = (...keys: string[]) => {
-  for (const key of keys) {
-    if (process.env[key]) return process.env[key] as string
-  }
-  throw new Error(`ต้องตั้ง env ${keys.join(" หรือ ")} สำหรับ e2e`)
-}
-
 export const STOREFRONT_COUNTRY = "th"
 
-export async function adminHeaders(request: APIRequestContext): Promise<Headers> {
-  const res = await request.post(`${BACKEND_URL}/auth/user/emailpass`, {
-    data: {
-      email: env("E2E_ADMIN_EMAIL", "SEED_ADMIN_EMAIL"),
-      password: env("E2E_ADMIN_PASSWORD", "SEED_ADMIN_PASSWORD"),
-    },
-  })
-  expect(res.status(), "admin login").toBe(200)
-  return { authorization: `Bearer ${(await res.json()).token}` }
+/** SEC-2a (spec 07 กฎข้อ 30b): token ได้จาก `adminToken()` (Node fetch) — `request` คงไว้ให้ผู้เรียกเดิมไม่ต้องแก้ */
+export async function adminHeaders(_request: APIRequestContext): Promise<Headers> {
+  return { authorization: `Bearer ${await adminToken()}` }
 }
 
 export async function publishableKey(request: APIRequestContext, admin: Headers): Promise<string> {
