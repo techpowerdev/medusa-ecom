@@ -50,12 +50,13 @@ test("AC-195: /store ≥ 2 หน้า → Tab ถึงลิงก์หน�
   await step("Tab อีกครั้ง → ลิงก์หน้า 2; Enter → aria-current ย้ายไปหน้า 2 และ focus อยู่ที่ลิงก์หน้า 2", async () => {
     await page.keyboard.press("Tab")
     await expect(page2).toBeFocused()
+    // ผลค้นหาโหลดใหม่หลังเปลี่ยนหน้า → รอ response ของ search แล้วตรวจว่า focus ไม่หลุดไป BODY
+    const searched = page.waitForResponse("**/store/search**")
     await page.keyboard.press("Enter")
+    await searched
     await expect(page2).toHaveAttribute("aria-current", "page")
     await expect(pagination.locator('[aria-current="page"]')).toHaveCount(1)
     await expect(page).toHaveURL(/page%5D=2|page\]=2/)
-    // ผลค้นหาโหลดใหม่หลังเปลี่ยนหน้า → ตรวจซ้ำหลังผลนิ่งว่า focus ไม่หลุดไป BODY
-    await page.waitForLoadState("networkidle")
     await expect(page2).toBeFocused()
     expect(await activeElement(page)).toEqual({
       tag: "A",

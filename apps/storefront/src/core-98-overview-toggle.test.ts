@@ -134,14 +134,16 @@ describe("toggle เฉพาะสินค้าลดราคา (กฎข�
     expect(html).not.toContain("(2)")
   })
 
-  it("onFacetValue.count เป็น null → ไม่แสดงวงเล็บจำนวน", async () => {
+  // สถานะปิด: connector ให้ value.count = จำนวนของสถานะเปิด (ถัดไป) = onFacetValue.count
+  it("ปิดอยู่: แสดงจำนวนของสถานะเปิด (1)", async () => {
     const html = await renderToggle({
       name: "on_sale_thb",
       isRefined: false,
-      count: 2,
-      onFacetValue: { isRefined: false, count: null },
+      count: 1,
+      onFacetValue: { isRefined: false, count: 1 },
       offFacetValue: { isRefined: false, count: 2 },
     })
-    expect(html).not.toMatch(/\(\d+\)/)
+    expect(html).toContain("(1)")
+    expect(html).not.toContain("(2)")
   })
 })

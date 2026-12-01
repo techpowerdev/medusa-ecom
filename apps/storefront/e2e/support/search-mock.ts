@@ -3,11 +3,11 @@ import type { Page } from "@playwright/test"
 // CORE-92/CORE-98 (spec 01 AC-189, AC-195): ให้ InstantSearch ของ /store เห็นสินค้า 40 ชิ้น (หน้าละ 12 → 4 หน้า)
 // โดยไม่ต้อง seed สินค้าเพิ่ม — แก้แค่ `metadata.count` ของผลจริงจาก backend
 
-export const SEARCH_ROUTE = "**/store/search**"
+const SEARCH_ROUTE = "**/store/search**"
 
 type SearchResult = { hits: unknown[]; metadata: { count?: number } }
 
-export const inflateCount = (body: unknown): unknown => {
+const inflateCount = (body: unknown): unknown => {
   if (Array.isArray(body)) return body.map(inflateCount)
   if (body && typeof body === "object") {
     const obj = body as Record<string, unknown>
