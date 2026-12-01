@@ -564,7 +564,7 @@ Out of scope: แก้สถานะเงินใน Medusa อัตโน�
 - ~~**Q-P20**~~ **ตัดสินแล้ว (owner 2026-11-24) = ไม่เปิด issue upstream** — บันทึกไว้ใน ADR-029 อย่างเดียว (PAY-20 ไม่ต้องร่าง issue) — คำถามเดิม: เปิด issue ที่ Medusa เรื่อง `refundPaymentsStep` กลืน error ของ provider และ `refundPaymentsWorkflow` เพิ่ม order transaction ของ refund ที่ล้ม
 
 ## Follow-up รอบ 43 (เสนอ — ปิดรอบ 42 2026-11-24; ☐ รอ owner สั่งทำ)
-Status: accepted สำหรับ PAY-23, PAY-24 (owner สั่งทำก่อน go-live — Q-R43-ฉ = ก (owner 2026-11-25) แก้เพิ่ม: 3 task รวมใน v0.3.1) · PAY-22, PAY-25 draft (☐ หลัง go-live — รอ owner สั่ง) · ที่มา: review/qa/builder #532, #540, #541, #546, #548, #550, #551 ที่ยังเป็นจริงบน develop `599009b6`
+Status: accepted สำหรับ PAY-23, PAY-24 (owner สั่งทำก่อน go-live — Q-R43-ฉ = ก (owner 2026-11-25) แก้เพิ่ม: 3 task รวมใน v0.3.1) · PAY-22, PAY-25 accepted (owner สั่งเข้ารอบ 55 "ก่อนเปิดร้าน" 2026-12-01 — ตรวจซ้ำบน develop `790c93bd`; กฎข้อ 25 เพิ่มข้อ d ให้สอดคล้อง spec 01 กฎข้อ 164a ของ CORE-102) · ที่มา: review/qa/builder #532, #540, #541, #546, #548, #550, #551 ที่ยังเป็นจริงบน develop `599009b6`
 Out of scope: จำเหตุของการคืนเงินข้าม reload (Q-P22 = คงไว้), สกุลเงินอื่นนอก THB (PAY-21 ใช้ `decimal_digits` ของ ISO — ตัวคูณของ Stripe ต่างใน ISK/HUF; ทบทวนเมื่อเปิดสกุลเงินอื่น)
 ### What Medusa already gives us (รอบ 43)
 | Need | Medusa provides | Use as-is / extend / custom |
@@ -574,9 +574,10 @@ Out of scope: จำเหตุของการคืนเงินข้า
 | error ของ Stripe.js | `confirmPayment`/`confirmPromptPayPayment` คืน `error` (`type`/`code`) | map ด้วย `stripeErrorMessage` เดิมของ PAY-17 (กฎข้อ 28) |
 ### Business rules (รอบ 43)
 25. (PAY-22 — re-review/qa #532, CORE-95 #546; ข้อ c ตาม Q-P21 = ก owner 2026-11-25) `/api/payment-return` (`app/api/payment-return/route.ts`):
-    (a) เทียบ `redirect_status` แบบไม่สนตัวพิมพ์ (`FAILED` = `failed`);
-    (b) อ่าน cart ได้ 401/403 และ `redirect_status=failed` → หน้า login ที่ `return_to` = `/<cc>/checkout?step=payment` (เดิมกลับ `step=review`);
-    (c) 401/403 และ `redirect_status=succeeded` → `/<cc>/account?notice=payment_received` ผ่าน helper ของ CORE-95 (`lib/util/login-notice.ts`) แล้ว login ไป `/<cc>/account/orders` (spec 01 กฎข้อ 151c); สถานะอื่นคงเดิม
+    (a) เทียบ `redirect_status` แบบไม่สนตัวพิมพ์ (`FAILED` = `failed`) ทั้งแขนง 5xx (~`:60`) และแขนงหลังตรวจ session (~`:82`);
+    (b) อ่าน cart ได้ 401/403 และ `redirect_status=failed` → หน้า login ที่ `return_to` = `/<cc>/checkout?step=payment` (เดิม `signIn` ~`:32–33` กลับ `checkoutReviewPath` = `step=review`; ใช้ `loginPathForReturn` ของ `lib/util/login-return.ts` — CORE-103);
+    (c) 401/403 และ `redirect_status=succeeded` → `/<cc>/account?notice=payment_received` ผ่าน `unauthorizedLoginPath(cc, true)` ของ CORE-95 (`lib/util/login-notice.ts` ~`:62`) แล้ว login ไป `/<cc>/account/orders` (spec 01 กฎข้อ 151c); สถานะอื่นคงเดิม;
+    (d) (รอบ 55 — ตาม spec 01 กฎข้อ 164a ที่ยอมรับแล้ว) **401** (ไม่ใช่ 403) ล้าง `_medusa_jwt` ด้วย `expireSession` (`lib/data/session.ts`) และหน้า login ของ (b)/สถานะอื่นต่อ `notice=session_expired` (`withSessionExpiredNotice`) — ยกเว้น (c) ที่คง `payment_received` ตัวเดียว (กฎข้อ 164g); 403 คงไม่ล้าง
 26. (PAY-23 — review #550, #551; ข้อ c ตาม Q-P23 = ก owner 2026-11-25 — แทนคำว่า "เรียงเก่าก่อน" ของกฎข้อ 22a) alert ของการคืนเงิน:
     (a) `stripe-refund-webhook` ส่ง `source: "stripe"` ใน data ของ template `refund-failed` (ADR-029; job ของ PAY-20 ส่ง `"medusa"`);
     (b) log error เมื่อ lock/ส่งล้มใน subscriber ไม่ขึ้นต้นด้วย `STRIPE_REFUND_FAILED` (code สงวนให้ alert จริง) — ขึ้นต้น `stripe-refund-webhook: alert failed`;
@@ -588,7 +589,8 @@ Out of scope: จำเหตุของการคืนเงินข้า
 28. (PAY-25 — PAY-17 #540, review #540) error ของ Stripe ที่ `promptpay-payment/open-qr.ts` (~`:31`) และ `order/components/order-pay/pay-buttons.tsx` (~`:35`) ใช้ `stripeErrorMessage` (ไม่แสดง `error.message` ภาษาอังกฤษของ Stripe ตรง)
 ### Acceptance criteria (รอบ 43)
 - AC-35 (PAY-22, กฎข้อ 25) unit ของ route (แบบ AC-31): ทุกคู่ {401, 403} × {`failed`, `FAILED`, `succeeded`, ไม่มีค่า} → location ตามกฎ (ล้มบน develop — `failed` + 401 ได้ `step=review`, `FAILED` + 5xx ได้ `step=review`);
-  ทุกแขนง 401/403 ไม่เรียก `setCartCookie`; `succeeded` + 401 → `?notice=payment_received` และ login ไป `/th/account/orders` (unit ของ helper CORE-95)
+  ทุกแขนง 401/403 ไม่เรียก `setCartCookie`; `succeeded` + 401 → `?notice=payment_received` และ login ไป `/th/account/orders` (unit ของ helper CORE-95);
+  401 → `expireSession` ถูกเรียก 1 ครั้งและ location (ยกเว้น `succeeded`) มี `notice=session_expired`; 403 → ไม่เรียก `expireSession` (ล้มบน develop)
 - AC-36 (PAY-23, กฎข้อ 26) integration `stripe-refund-webhook.spec.ts`: data ของ notification มี `source: "stripe"` (ล้มบน develop); mock locking throw → ไม่มี log บรรทัดใดขึ้นต้น `STRIPE_REFUND_FAILED`;
   `refund-failure-scan.spec.ts`: refund ล้มของ order ที่ยกเลิก → data `order_id` = id ของ order; แถวที่ใหม่ที่สุดในชุด 201 แถวถูกตรวจ และ unit runbook ตรงประโยคใหม่
 - ☑ AC-37 (PAY-24, กฎข้อ 27) static: สามไฟล์ไม่มี `process.env.OPS_ALERT_EMAIL`/`createNotifications` ตรง (ใช้ `sendOpsAlert`); test เดิมของ PAY-6b, GB-20b, GB-23 ผ่านโดยไม่แก้ค่าที่คาด;
@@ -602,14 +604,14 @@ Out of scope: จำเหตุของการคืนเงินข้า
 ### Tasks (รอบ 43)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | ชนไฟล์ |
 |----|------|------|------|----|---------|------|
-| PAY-22 | (หลัง go-live) `/api/payment-return`: ตัวพิมพ์ของ `redirect_status`, failed + 401 → `step=payment`, notice `payment_received` เมื่อ `succeeded` (กฎข้อ 25) | `app/api/payment-return/route.ts` (+ test), `lib/util/login-notice.ts` | ~20 LOC + ~80 LOC test | AC-35 | PR เอกสารปิดรอบ 42 (Q-P21 = ก ☑) | — |
+| PAY-22 | (รอบ 55) `/api/payment-return`: ตัวพิมพ์ของ `redirect_status`, failed + 401 → `step=payment`, notice `payment_received` เมื่อ `succeeded` (กฎข้อ 25), 401 ล้าง JWT (กฎข้อ 25d) | `app/api/payment-return/route.ts` (+ test), `lib/util/login-notice.ts`, `lib/data/session.ts` (ใช้ `expireSession` — ไม่แก้) | ~20 LOC + ~80 LOC test | AC-35 | PR เอกสารรอบ 55 (Q-P21 = ก ☑) | — |
 | PAY-23 | ☑ #555 — (v0.3.1 ก่อน go-live; เงิน) alert คืนเงิน: `source`, prefix ของ log, เรียงใหม่ก่อน, test `order_id` (กฎข้อ 26) | `src/subscribers/stripe-refund-webhook.ts`, `src/jobs/refund-failure-scan.ts`, `docs/ops/production.md`, test | ~15 LOC + ~80 LOC test | AC-36 | PR เอกสารปิดรอบ 42 (Q-P23 = ก ☑) | `production.md` (OPS-37 — ตัวหลัง sync) |
 | PAY-24 | ☑ #556 — (v0.3.1 ก่อน go-live; เงิน) ย้ายผู้ส่ง `OPS_ALERT_EMAIL` 3 ที่มาใช้ `sendOpsAlert` (กฎข้อ 27) | ไฟล์ในกฎข้อ 27, test | ~−30 LOC + ~80 LOC test | AC-37 | PR เอกสารปิดรอบ 42 | `membership-payment.ts` (GB-33 แตะเฉพาะ test — ไม่ชน) |
-| PAY-25 | (หลัง go-live) ข้อความไทยของ error Stripe ตอนเปิด QR และหน้าจ่าย order (กฎข้อ 28); qa | ไฟล์ในกฎข้อ 28 (+ test) | ~10 LOC + ~60 LOC test | AC-38 | PR เอกสารปิดรอบ 42 | — |
+| PAY-25 | (รอบ 55) ข้อความไทยของ error Stripe ตอนเปิด QR และหน้าจ่าย order (กฎข้อ 28); qa | ไฟล์ในกฎข้อ 28 (+ test) | ~10 LOC + ~60 LOC test | AC-38 | PR เอกสารรอบ 55 | — |
 
 - **PAY-26 (รอบ 51)** — Stripe customer เดียวต่อลูกค้าข้าม provider (แก้พร้อมเพย์ 500 หลังจ่ายบัตร) — กฎ/AC อยู่ใน spec 01 กฎข้อ 157, AC-198–199 และ ADR-035
 
-ลำดับ: ทั้งสี่ตัวขนานกันได้ (∥) — v0.3.1 ก่อน go-live: PAY-23 ∥ PAY-24 (owner สั่งแล้ว 2026-11-25); PAY-22, PAY-25 หลัง go-live (☐ รอ owner สั่ง)
+ลำดับ: ทั้งสี่ตัวขนานกันได้ (∥) — v0.3.1 ก่อน go-live: PAY-23 ∥ PAY-24 (owner สั่งแล้ว 2026-11-25); PAY-22 ∥ PAY-25 รอบ 55 (owner สั่ง 2026-12-01)
 ### Open questions (รอบ 43)
 - ~~**Q-P21**~~ **ตัดสินแล้ว (owner 2026-11-25) = (ก)** notice `payment_received` เฉพาะ `redirect_status=succeeded` → PAY-22 กฎข้อ 25c — คำถามเดิม: (CORE-95 #546) กลับจาก Stripe redirect (`/api/payment-return`) แล้ว session หมด (401/403) ลูกค้าเห็นหน้า login เปล่า ไม่มี notice "ได้รับชำระเงินแล้ว" แบบ CORE-95:
   (ก) **[Recommended]** เพิ่มใน PAY-22 เฉพาะ `redirect_status=succeeded` (กฎข้อ 25c) — ทางเดียวกับปุ่มบัตรของ CORE-95 ~10 LOC ใช้ helper เดิม; ข้อความไม่สัญญาว่ามี order (order มาจาก webhook ตาม ADR-015);

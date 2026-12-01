@@ -3071,28 +3071,28 @@ Out of scope: เปลี่ยน URL ของ `/store` เป็น `?page=`
 - ~~**Q-C17**~~ **ตัดสินแล้ว (owner 2026-11-24) = (ก)** → กฎข้อ 149/AC-190 แก้ตามของจริง (หัว `OptionsPicker` ตรวจด้วย unit เพราะซ่อนบน collection/category ด้วย `hideOptionsPicker`; chip ป้ายกำกับตรวจ e2e บน `/th/store`) — บันทึกปิดรอบ 42
 
 ## Follow-up รอบ 43 (เสนอ — ปิดรอบ 42 2026-11-24; ☐ รอ owner สั่งทำ)
-Status: draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ = ก owner 2026-11-25) · ที่มา: review/qa/builder #524–#546 ที่ยังเป็นจริงบน develop `599009b6` · เลขกฎ/AC ต่อจาก CORE-95 (กฎข้อ 151, AC-192)
+Status: accepted สำหรับ CORE-96, CORE-97, CORE-98 (owner สั่งเข้ารอบ 55 "ก่อนเปิดร้าน" 2026-12-01 — ตรวจซ้ำกับโค้ดบน develop `790c93bd` หลัง SFUI/ADR-030, Medusa 2.23.1, CORE-102/103/104 แล้วแก้ path/ถ้อยคำในหัวข้อนี้) · CORE-99, CORE-100 draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ = ก owner 2026-11-25) · ที่มา: review/qa/builder #524–#546 ที่ยังเป็นจริงบน develop `599009b6` · เลขกฎ/AC ต่อจาก CORE-95 (กฎข้อ 151, AC-192)
 Out of scope: ลบ `OptionsPicker` (ดูรายการไม่ทำใน `docs/roadmap/history.md` หัวข้อ "รอบ 42 — ผลจริง"), งานรอบ 43 ใน spec อื่น (03 FS-26, 04 GB-33, 06 PAY-22..25, 07 OPS-36..38, 08 ADM-49..50)
 ### What Medusa already gives us (รอบ 43)
 | Need | Medusa provides | Use as-is / extend / custom |
 |---|---|---|
-| dropdown ตะกร้า | `Popover`/`PopoverButton` ของ Headless UI ใน starter | ใช้ตามเดิม — ย้ายลิงก์ออกจากปุ่ม (กฎข้อ 153a) |
+| dropdown ตะกร้า | `Popover`/`PopoverAnchor`/`PopoverContent` ของ shadcn (Radix — ADR-030; SFUI-3c แทน Headless UI ของ starter แล้ว) | ใช้ตามเดิม — ลิงก์อยู่ใน `PopoverAnchor` แล้ว (SFUI-3c, spec 09 กฎ 4b) CORE-97 แค่ล็อกด้วย test (กฎข้อ 153a) |
 | toggle facet | `useToggleRefinement` ของ react-instantsearch (`value.onFacetValue.count`) | ใช้ตามเดิม — อ่านค่าที่ถูก field (กฎข้อ 154d) |
 | อ่าน cart | `retrieveCart` ของ starter (`lib/data/cart.ts`) | ขยายเฉพาะทางที่ nav ใช้ (กฎข้อ 153c) |
 ### Business rules (รอบ 43)
 152. (CORE-96 — qa #524, CORE-89 #524, review #541) ขั้น payment (`modules/checkout/components/payment/index.tsx`):
-     (a) สรุปที่ปิดแล้วที่ ≥ 640px: ข้อความในกล่อง "วิธีชำระเงิน"/"รายละเอียดการชำระเงิน" ไม่ถูกตัดทีละคำ (เคสที่เจอ 640–~700 และ 1024–~1260 — `sm:w-1/3` เหลือ ~133px ที่ 1024) — คอลัมน์ไม่ fix 1/3 (builder เลือกวิธี เช่น `sm:flex-1` + `min-w-0`);
-     (b) ทางบัตรของขวัญ (`paidByGiftcard` ทั้งในฟอร์มและสรุป ~`:355`, ~`:446`) ใช้ layout เดียวกับ (a);
-     (c) `setPaymentMethod` ล้าง `renewedFrom` (spec 06 กฎข้อ 18 — เดิม `router.refresh` เกิน 1 ครั้งเมื่อสลับเป็น manual ระหว่างรอ); (d) ไฟล์ผ่าน `prettier --check`
+     (a) สรุปที่ปิดแล้วที่ ≥ 640px: ข้อความในกล่อง "วิธีชำระเงิน"/"รายละเอียดการชำระเงิน" ไม่ถูกตัดทีละคำ (เคสที่เจอ 640–~700 และ 1024–~1260 — `sm:w-1/3` ~`:411`, ~`:423` เหลือ ~133px ที่ 1024) — คอลัมน์ไม่ fix 1/3 (builder เลือกวิธี เช่น `sm:flex-1` + `min-w-0`);
+     (b) ทางบัตรของขวัญ (`paidByGiftcard` ทั้งในฟอร์มและสรุป ~`:349`, ~`:442` — `w-1/3` ไม่มี prefix) ใช้ layout เดียวกับ (a);
+     (c) `setPaymentMethod` (~`:149`) ล้าง `renewedFrom` (state ~`:87` — ตอนนี้ล้างแค่ `sessionReset`; spec 06 กฎข้อ 18 — เดิม `router.refresh` เกิน 1 ครั้งเมื่อสลับเป็น manual ระหว่างรอ); (d) ไฟล์ผ่าน `prettier --check`
 153. (CORE-97 — qa #525, CORE-91 #539 builder/qa D-1/review) ตะกร้าใน nav:
-     (a) `nav-cart-link` (`<a>`) ไม่ซ้อนใน `PopoverButton` (`<button>`) — Tab หยุดที่ "ตะกร้า" 1 ครั้ง; hover/focus ยังเปิด dropdown ตามกฎข้อ 147;
-     (b) หลัง logout ป้าย "ตะกร้า (n)" ไม่ค้างค่าเดิม — server ส่ง `null` → ใช้ค่าจาก server แทน client cart เก่า;
+     (a) `nav-cart-link` (`<a>`) ไม่ซ้อนในปุ่ม — **โครงสร้างทำแล้วโดย SFUI-3c** (ลิงก์อยู่ใน `PopoverAnchor` ของ `cart-dropdown/index.tsx` ~`:171–182` ไม่มี `PopoverTrigger`/`<button>`); CORE-97 ล็อกด้วย test: Tab หยุดที่ "ตะกร้า" 1 ครั้ง; hover ยังเปิด dropdown ตามกฎข้อ 147;
+     (b) หลัง logout ป้าย "ตะกร้า (n)" ไม่ค้างค่าเดิม — server ส่ง `null` → ใช้ค่าจาก server แทน client cart เก่า (ตอนนี้ `cartState` ~`:39` = `serverCart ?? clientCart` จึงได้ client cart เก่า);
      (c) "ไม่มี cart" (ไม่มี cookie หรือ 404 → `null`) แยกจาก "อ่านไม่ได้" (5xx/network → `undefined` = สถานะ error ของกฎข้อ 147a) — backend ล่มแล้ว nav ไม่บอก "ตะกร้า (0)"/ตะกร้าว่าง;
-         เปลี่ยนเฉพาะทางที่ nav ใช้ — ผู้เรียก `retrieveCart` อื่น (`cart.ts` ~`:79`) พฤติกรรมเดิม;
+         ตอนนี้ `retrieveCart` (`lib/data/cart.ts` ~`:54–87`) `.catch(() => null)` รวมทุก error; เปลี่ยนเฉพาะทางที่ nav ใช้ (ที่ `cart-dropdown` เรียก `retrieveCart(undefined, undefined, { fresh: true })` ~`:90`) — ผู้เรียก `retrieveCart` อื่น (รวมทาง 401 ของ CORE-102) พฤติกรรมเดิม;
      (d) การตัดสินสถานะของ dropdown (`cartState` ~`:36`) แยกเป็น helper ที่มีชื่อ + test
-154. (CORE-98 — qa/review #535, qa #533) (a) overview ของบัญชีเมื่อโหลด GB-8 ล้ม ไม่แสดง "ยังไม่มีคำสั่งซื้อ" (แบบหน้า orders — spec 04 กฎข้อ 32e1); (b) มีแต่ membership กลุ่ม → ไม่ render `<ul>` ว่าง;
-     (c) `SearchPagination` (`store-hits/pagination.tsx`): ปุ่มหน้าปัจจุบันยังอยู่ใน Tab order (`aria-disabled` แทน `disabled`) และหลัง Enter เปลี่ยนหน้า focus อยู่ที่ปุ่มหน้าที่เลือก (ไม่หลุด `BODY`);
-     (d) toggle "เฉพาะสินค้าลดราคา" (`store-refinements/on-sale-toggle.tsx`) แสดงจำนวนของสถานะเปิด (`value.onFacetValue.count`) ไม่ใช่ `value.count` ของสถานะปัจจุบัน
+154. (CORE-98 — qa/review #535, qa #533) (a) overview ของบัญชีเมื่อโหลด GB-8 ล้ม ไม่แสดง "ยังไม่มีคำสั่งซื้อ" (`no-orders-message`) (แบบหน้า orders — spec 04 กฎข้อ 32e1; ตอนนี้ `account/@dashboard/page.tsx:49` ส่ง `hasGroupOrders` = false เมื่อ GB-8 ล้ม); (b) มีแต่ membership กลุ่ม → ไม่ render `<ul data-testid="orders-wrapper">` ว่าง (ตอนนี้ `overview/index.tsx` ~`:86–148` render `<ul>` เสมอ และวาง `<span>` เป็นลูกตรงของ `<ul>`);
+     (c) `SearchPagination` (`store/components/store-hits/pagination.tsx`): ใช้ `PaginationLink` ของ shadcn (`<a>` — SFUI-19c) แล้ว หน้าปัจจุบัน (`aria-current="page"`) จึงอยู่ใน Tab order (ส่วน `aria-disabled` แทน `disabled` เดิมไม่เกี่ยวแล้ว); คงข้อ: หลัง Enter เปลี่ยนหน้า focus อยู่ที่ลิงก์หน้าที่เลือก (ไม่หลุด `BODY`);
+     (d) toggle "เฉพาะสินค้าลดราคา" (`store/components/store-refinements/on-sale-toggle.tsx` ~`:38–39`) แสดงจำนวนของสถานะเปิด (`value.onFacetValue.count`) ไม่ใช่ `value.count` ของสถานะปัจจุบัน
 155. (CORE-99 — a11y ต่อจาก CORE-90; review/qa #525) (a) static ของกฎข้อ 146b ครอบ `<button`/`<Button` ที่อยู่ภายใน `<a`, `LocalizedClientLink` หรือ `Link` ของ `next/link` (ไม่ใช่แค่ลูกตรง) — แก้ทุกจุดที่พบ (nav = CORE-97);
      (b) `buttonClassName` ไม่ใส่ `disabled:*` ให้ `<a>`; (c) helper `expectSingleTabStop` (`e2e/support/keyboard.ts`) ล้มเมื่อ focus อยู่ที่ `BODY`;
      (d) ปุ่มสลับ login/register: "." ท้ายประโยคไม่ถูกแยกจากคำด้วย padding (`px-2`) (**แทนด้วย spec 09 กฎ 85 — แก้ในรอบ 50 — SFUI-23**: ประโยคไม่มี "." แล้ว; ข้อ (d) ครบเมื่อ SFUI-23 merge — CORE-99 ไม่ต้องทำ); (e) ลิงก์ใน `cart/components/sign-in-prompt` ใช้ testid `cart-sign-in-link` (เดิม `sign-in-button` ซ้ำกับ submit ของ login — แบบกฎข้อ 146a) และแก้ e2e ที่ใช้
@@ -3103,10 +3103,10 @@ Out of scope: ลบ `OptionsPicker` (ดูรายการไม่ทำใ
 ### Acceptance criteria (รอบ 43)
 - AC-193 (CORE-96, กฎข้อ 152) e2e manual payment ขั้น review ที่ 640, 700, 1024, 1280: `payment-details-summary` กว้าง ≥ 240px และข้อความในกล่องสูง ≤ 2 เท่าของ line-height (ล้มบน develop ที่ 1024);
   static: ไม่มี `w-1/3` ที่ไม่มี prefix breakpoint ในไฟล์; unit Vitest: สลับเป็น manual ระหว่างรอ refresh → `router.refresh` ≤ 1 ครั้ง (ล้มบน develop); `prettier --check` ผ่าน
-- AC-194 (CORE-97, กฎข้อ 153) e2e: Tab ผ่าน nav หยุดที่ "ตะกร้า" 1 ครั้ง (ล้มบน develop — 2); static: ไม่มี `<a`/`LocalizedClientLink` ภายใน `PopoverButton`;
+- AC-194 (CORE-97, กฎข้อ 153) e2e: Tab ผ่าน nav หยุดที่ "ตะกร้า" 1 ครั้ง (ผ่านบน develop แล้วหลัง SFUI-3c — เป็น regression lock); static: `nav-cart-link` อยู่ภายใน `PopoverAnchor` และไม่มี `<a`/`LocalizedClientLink` ภายใน `PopoverTrigger`/`<button`/`<Button` ของ `cart-dropdown` (mutation: ห่อลิงก์ด้วย `PopoverTrigger` → ล้ม);
   login ที่มี cart 1 ชิ้น → logout → ป้ายไม่แสดง (1) (ล้มบน develop); unit: อ่าน cart 404 → `null`, 500/network → `undefined` และ dropdown แสดง `nav-cart-dropdown-error`; e2e ของ CORE-91 ผ่าน
-- AC-195 (CORE-98, กฎข้อ 154) unit render overview: GB-8 ล้ม + ไม่มี order → ไม่มี `no-orders-container`; มีแต่กลุ่ม → ไม่มี `ul` ที่ไม่มี `li` (ล้มบน develop);
-  e2e `/th/store` ≥ 2 หน้า (route mock แบบ AC-189): Tab ถึงปุ่ม `aria-current="page"` ได้ และ Enter ที่หน้า 2 → `document.activeElement` คือปุ่มหน้า 2 (`--repeat-each=3`, ล้มบน develop);
+- AC-195 (CORE-98, กฎข้อ 154) unit render overview: GB-8 ล้ม + ไม่มี order → ไม่มี `no-orders-message`; มีแต่กลุ่ม → ไม่มี `ul` ที่ไม่มี `li` (ล้มบน develop);
+  e2e `/th/store` ≥ 2 หน้า (route mock แบบ AC-189): Tab ถึงลิงก์ `aria-current="page"` ได้ และ Enter ที่หน้า 2 → `document.activeElement` คือลิงก์หน้า 2 (`--repeat-each=3`; ส่วน Enter/focus ต้องล้มบน develop — ถ้าผ่านแล้วหลัง SFUI-19c builder แนบผลใน PR และกฎข้อ 154c เหลือแค่ test);
   unit toggle: `onFacetValue.count` = 1, `value.count` = 2 → แสดง "(1)" (ล้มบน develop)
 - AC-196 (CORE-99, กฎข้อ 155) static + mutation: ห่อ `<button>` ใน `<a>` หรือ `Link` ในไฟล์ใดก็ได้ → test ล้ม; unit: class ของ `buttonClassName` ไม่มี `disabled:`; unit ของ helper: focus `BODY` → throw;
   e2e 375: ข้อความรอบปุ่มสลับไม่มีช่องว่างก่อน "." (**แทนด้วย spec 09 AC-75 — แก้ในรอบ 50 — SFUI-23**: ไม่มี "."); หน้า cart ไม่มี `sign-in-button` และหน้า login มี 1 ตัว
@@ -3119,13 +3119,13 @@ Out of scope: ลบ `OptionsPicker` (ดูรายการไม่ทำใ
 ### Tasks (รอบ 43)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | ชนไฟล์ |
 |----|------|------|------|----|---------|------|
-| CORE-96 | สรุปขั้น payment ไม่ตัดคำทุกความกว้าง + บัตรของขวัญ + `renewedFrom` (กฎข้อ 152); qa | `modules/checkout/components/payment/index.tsx`, e2e `core-89-payment-summary-mobile.spec.ts`, unit | ~20 LOC + ~80 LOC test | AC-193 | PR เอกสารปิดรอบ 42 | `payment/index.tsx` |
-| CORE-97 | nav ตะกร้า: ลิงก์ไม่ซ้อนปุ่ม, ป้ายไม่ค้างหลัง logout, แยก "ไม่มี" กับ "อ่านไม่ได้" (กฎข้อ 153); qa | `modules/layout/components/cart-dropdown/index.tsx`, `cart-button`, `lib/data/cart.ts` (ทางของ nav), e2e/unit | ~50 LOC + ~120 LOC test | AC-194 | PR เอกสารปิดรอบ 42 | `cart.ts` |
-| CORE-98 | overview GB-8 ล้ม/`<ul>` ว่าง + a11y `SearchPagination` + จำนวนของ toggle ลดราคา (กฎข้อ 154); qa | `modules/account/components/overview/index.tsx`, `store-hits/pagination.tsx`, `store-refinements/on-sale-toggle.tsx`, test | ~30 LOC + ~100 LOC test | AC-195 | PR เอกสารปิดรอบ 42 | — |
+| CORE-96 | สรุปขั้น payment ไม่ตัดคำทุกความกว้าง + บัตรของขวัญ + `renewedFrom` (กฎข้อ 152); qa | `modules/checkout/components/payment/index.tsx`, e2e `core-89-payment-summary-mobile.spec.ts`, unit | ~20 LOC + ~80 LOC test | AC-193 | PR เอกสารรอบ 55 | `payment/index.tsx` |
+| CORE-97 | nav ตะกร้า: ลิงก์ไม่ซ้อนปุ่ม, ป้ายไม่ค้างหลัง logout, แยก "ไม่มี" กับ "อ่านไม่ได้" (กฎข้อ 153); qa | `modules/layout/components/cart-dropdown/index.tsx`, `cart-button`, `lib/data/cart.ts` (ทางของ nav), e2e/unit (e2e เดิมของ nav: `core-91-cart-dropdown-known`, `core-72-cart-count-no-flash`, `core-77-cart-label-error`, `fs-34-split-rows`, `sfui-9a-font`) | ~50 LOC + ~120 LOC test | AC-194 | PR เอกสารรอบ 55 | `cart.ts` (CORE-97 เท่านั้นในรอบ 55; CORE-102/104 แก้ไปแล้ว — อ่านโค้ดปัจจุบัน) |
+| CORE-98 | overview GB-8 ล้ม/`<ul>` ว่าง + a11y `SearchPagination` + จำนวนของ toggle ลดราคา (กฎข้อ 154); qa | `modules/account/components/overview/index.tsx`, `store/components/store-hits/pagination.tsx`, `store/components/store-refinements/on-sale-toggle.tsx`, `app/[countryCode]/(main)/account/@dashboard/page.tsx`, test | ~30 LOC + ~100 LOC test | AC-195 | PR เอกสารรอบ 55 | — |
 | CORE-99 | a11y ลิงก์/ปุ่ม: static ครอบทุกรูป, `buttonClassName`, `expectSingleTabStop`, "." ของปุ่มสลับ, testid `cart-sign-in-link` (กฎข้อ 155); qa | `e2e/core-90-link-button.unit.spec.ts`, `e2e/support/keyboard.ts`, `modules/account/components/{login,register}`, `cart/components/sign-in-prompt`, ไฟล์ที่ static พบ | ~40 LOC + ~60 LOC test | AC-196 | PR เอกสารปิดรอบ 42 | ไฟล์ที่ static พบ (ถ้าชน CORE-97 — ตัวหลัง sync) |
 | CORE-100 | hygiene storefront: purity 3 ไฟล์, coverage/COMPARE, e2e chip, comment payload, unit กฎ 151e (กฎข้อ 156) | ไฟล์ในกฎข้อ 156 | ~30 LOC + ~60 LOC test | AC-197 | PR เอกสารปิดรอบ 42 | — |
 
-ลำดับ: ทั้งห้าตัวขนานกันได้ (∥) — ไม่มีไฟล์ร่วมกันเว้นแต่ static ของ CORE-99 พบจุดใน nav (ให้ CORE-97 แก้)
+ลำดับ: ทั้งห้าตัวขนานกันได้ (∥) — ไม่มีไฟล์ร่วมกันเว้นแต่ static ของ CORE-99 พบจุดใน nav (ให้ CORE-97 แก้; CORE-97 อยู่รอบ 55 — ถ้า merge ก่อน CORE-99 ให้ CORE-99 แก้จุดใน nav เอง) · รอบ 55 (owner 2026-12-01): CORE-96, CORE-97, CORE-98
 ### Open questions (รอบ 43)
 - ~~**Q-C18**~~ **ตัดสินแล้ว (owner 2026-11-25) = (ก) คงไว้** ไม่มี task — คำถามเดิม: (review #535 — แจ้ง owner ตอนปิดรอบ) overview นับ "มีคำสั่งซื้อกลุ่ม" จาก GB-8 รวม membership ที่ `cancelled` (ความหมายเดิมของ CORE-78/กฎข้อ 136b) → ลูกค้าที่มีแต่กลุ่มที่ยกเลิกเห็นลิงก์ "ดูทั้งหมด" ไม่เห็น "ยังไม่มีคำสั่งซื้อ":
   (ก) **[Recommended]** คงไว้ — หน้า orders แสดง membership ที่ยกเลิกด้วย (ลูกค้าดูประวัติ/การคืนเงินได้) สองหน้าจึงตรงกัน; ไม่มีงาน;
