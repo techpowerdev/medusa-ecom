@@ -13,7 +13,13 @@ import { getAuthHeaders } from "./cookies"
  * เมื่อ `FetchError` เก็บ code/type แล้ว (issue upstream) ย้ายกลับไปใช้ SDK และลบไฟล์นี้ (เช็กลิสต์ bump ของ spec 07)
  */
 // CORE-84: `authHeaders` แทน header ของลูกค้า (`getAuthHeaders`) — route ของ affiliate ใช้ token ของ actor `affiliate` (`{}` = ไม่ส่ง)
-export async function medusaFetch<T>(path: string, body?: object, authHeaders?: Record<string, string>): Promise<T> {
+// PAY-30 (spec 06 กฎข้อ 32a): `method` — `"POST"` (default, ผู้เรียกเดิม) หรือ `"DELETE"` (`deleteLineItem` — เท่ากับ SDK แบบ DELETE)
+export async function medusaFetch<T>(
+  path: string,
+  body?: object,
+  authHeaders?: Record<string, string>,
+  { method = "POST" }: { method?: "POST" | "DELETE" } = {}
+): Promise<T> {
   let locale: string | null = null
   try {
     locale = (await getLocaleHeader())["x-medusa-locale"]
@@ -23,7 +29,7 @@ export async function medusaFetch<T>(path: string, body?: object, authHeaders?: 
   const base = new URL(MEDUSA_BACKEND_URL)
   const url = new URL(`${base.pathname.replace(/\/$/, "")}/${path.replace(/^\//, "")}`, base.origin)
   const res = await fetch(url.href, {
-    method: "POST",
+    method,
     headers: {
       "content-type": "application/json",
       accept: "application/json",
