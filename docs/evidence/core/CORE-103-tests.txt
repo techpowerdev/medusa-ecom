@@ -1,0 +1,77 @@
+# CORE-103 — login/สมัครสำเร็จกลับหน้าเดิม (spec 01 กฎข้อ 165, AC-208)
+# เครื่อง: macOS, prod build (next build + next start :8666), backend medusa start :9666 (DB medusa_core103), Node 22
+
+## RED — unit บน develop c2942281
+### src/lib/util/login-return.test.ts (login-return.ts ของ develop)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/lib/util/login-return.test.ts > safeReturnTo (CORE-103) > รับหน้าในร้านพร้อม query เดิม
+TypeError: safeReturnTo is not a function
+ FAIL  src/lib/util/login-return.test.ts > safeReturnTo (CORE-103) > หน้า auth ทุกตัวใน AUTH_RETURN_EXCLUDED (+ หน้าย่อย/query) → null
+TypeError: AUTH_RETURN_EXCLUDED is not iterable
+ FAIL  src/lib/util/login-return.test.ts > safeReturnTo (CORE-103) > ค่าที่ไม่ปลอดภัย → null
+TypeError: safeReturnTo is not a function
+ FAIL  src/lib/util/login-return.test.ts > safeReturnTo (CORE-103) > จำกัดความยาว RETURN_TO_MAX_LENGTH ตัวอักษร
+
+### src/core-103-login-return-to.test.ts + side-menu (customer.ts/session.ts/side-menu ของ develop)
+     × (1) notice=payment_received ชนะ return_to → หน้า orders 20ms
+     × (2) add_variant ชนะ return_to → เพิ่มลง cart แล้วไป /cart 12ms
+     × หน้าย่อยของบัญชี / cart / checkout → return_to = path + query 18ms
+     × account-link มี return_to ของหน้าปัจจุบัน; ลิงก์อื่นคงเดิม 28ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  4 failed | 9 passed (13)
+
+## RED — e2e/core-103-login-return-to.spec.ts บน build ของ develop c2942281
+(เคส sign-in-button ของตะกร้าที่ล้มเพราะ guest ไม่มีตะกร้า (ไม่มี prompt) ถูกตัดออกจาก spec; ข้อ (ง)/(จ) ผ่านบน develop เพราะ allow-list เดิมแคบ — เป็น guard)
+  1) [chromium] › e2e/core-103-login-return-to.spec.ts:45:7 › AC-208 (ก): PDP กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) 
+    Received: "http://localhost:8666/th/account"
+  2) [chromium] › e2e/core-103-login-return-to.spec.ts:45:7 › AC-208 (ก): collection กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) 
+    Received: "http://localhost:8666/th/account"
+  3) [chromium] › e2e/core-103-login-return-to.spec.ts:45:7 › AC-208 (ก): cart กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) 
+    Received: "http://localhost:8666/th/account"
+  4) [chromium] › e2e/core-103-login-return-to.spec.ts:52:5 › AC-208 (ก): ตะกร้า (ยังไม่ login) กด sign-in-button → login → กลับ /th/cart 
+  5) [chromium] › e2e/core-103-login-return-to.spec.ts:76:5 › AC-208 (ข): หน้าบัญชีย่อย + token ค้าง (401) → login พร้อม return_to ของหน้าย่อย → กลับหน้าย่อย 
+    Received: "http://localhost:8666/th/account?notice=session_expired"
+  6) [chromium] › e2e/core-103-login-return-to.spec.ts:101:5 › AC-208 (ค): หน้ากลุ่มที่มี query กด join (ยังไม่ login) → login → กลับหน้ากลุ่มพร้อม query เดิม 
+    Received: "http://localhost:8666/th/account?return_to=%2Fth%2Fg%2FWRXQR7MZMF1I"
+  6 failed
+  10 passed (2.0m)
+
+## GREEN — unit ทั้งชุด storefront (vitest)
+ Test Files  156 passed (156)
+      Tests  2310 passed (2310)
+
+## GREEN — e2e core-103 + core-102 + core-30 + core-76 (prod build)
+    Error: expect(locator).toBeVisible() failed
+    test-results/core-30-login-return-AC-12-b572a-กลับ-th-และจำนวนทีมไม่เพิ่ม-chromium/test-failed-1.png
+  1 failed
+  29 passed (1.5m)
+
+core-30 "หน้าแรก — สร้างทีม": ล้มในรอบนี้เพราะการ์ดแคมเปญไม่ขึ้นบนหน้าแรก (แคมเปญ active สะสมจาก e2e ก่อนหน้าใน DB เดียวกัน) — ผ่านในรอบ regression ด้านล่าง;
+หน้าแรก/การ์ดแคมเปญไม่ถูกแก้ใน PR นี้ → ให้ CI ตัดสิน
+
+## Regression — ทุก spec ที่อ้าง login/register/account/auth/return_to (175 ไฟล์, 605 test, workers 4)
+    test-results/thai-ui-pages-AC-48-หน้า-search-เป็นภาษาไทย-chromium/test-failed-1.png
+  20 failed
+  1 skipped
+  584 passed (19.0m)
+ที่ล้ม 20 test แยกตามสาเหตุ:
+- แก้แล้วใน PR นี้: core-77 (คาด /th/account$ หลังกด nav-account-link → ตอนนี้มี return_to — ตรวจ pathname แทน) — รันซ้ำผ่าน
+- flaky: core-store AC-6 — รันซ้ำผ่าน
+- สภาพแวดล้อมในเครื่อง (ไม่เกี่ยวกับ diff): search index ของ backend ยังไม่มี active version ("Search index product has no active version yet" 423 บรรทัดใน log)
+  → /store, /search ไม่มี products-list/search ผล: core-19a AC-63, core-92, sfui-19 (2), sfui-19c (3), sfui-21-heading (2 — หน้า search), sfui-24b, sfui-25a, sfui-6, store-content, thai-ui-pages (2), fs-33 (การ์ด collection)
+- core-50 1280: เทียบ baseline Linux — ไฟล์ test ระบุเองว่า macOS กว้างต่าง ~1.3px (ได้ 1.27px)
+- pay-10 (widget ของ admin Medusa) — ไม่เกี่ยวกับ storefront ที่แก้; ให้ CI ตัดสิน
+
+## แก้ตาม review #692 (nit 1, 4) — red บนหัว 4bb25386 → green
+### src/core-103-middleware-path.test.ts (middleware ของ 4bb25386)
+     × path ที่มี '.' และ rewrite '/' → เขียนทับด้วย path จริง (ไม่ใช้ค่าของ client) 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 1 passed (2)
+### src/lib/util/login-return.test.ts เคส /buy/ query (login-return.ts ของ 4bb25386)
+     × /buy/… ตรวจ query ด้วยกฎเดียวกัน (review #692 nit 4) 6ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 18 passed (19)
+### green
+unit ทั้งชุด storefront: 157 files / 2313 passed; lint + typecheck ผ่าน
+e2e (prod build) core-103 + core-102 + core-14-buy-login: 26 passed

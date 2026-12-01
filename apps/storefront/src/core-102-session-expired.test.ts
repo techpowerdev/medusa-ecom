@@ -50,6 +50,8 @@ vi.mock("next/navigation", () => ({
   },
 }))
 vi.mock("next/cache", () => ({ revalidateTag: (...a: unknown[]) => revalidateTag(...a) }))
+// CORE-103: redirectIfStaleSession อ่าน path ปัจจุบันจาก header ของ middleware — ชุดนี้ไม่มี (path ใส่ return_to ทดสอบใน core-103)
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }))
 vi.mock("@lib/config", () => ({
   MEDUSA_BACKEND_URL: "http://backend",
   MEDUSA_PUBLISHABLE_KEY: "pk_test",

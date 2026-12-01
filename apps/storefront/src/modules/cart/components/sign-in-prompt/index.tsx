@@ -1,5 +1,5 @@
 import { buttonVariants } from "@/components/ui/button"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import AccountLink from "@modules/common/components/account-link"
 
 const SignInPrompt = () => {
   return (
@@ -11,13 +11,10 @@ const SignInPrompt = () => {
         </p>
       </div>
       <div>
-        <LocalizedClientLink
-          href="/account"
-          className={buttonVariants({ variant: "outline" })}
-          data-testid="sign-in-button"
-        >
+        {/* CORE-103 (spec 01 กฎข้อ 165a): login แล้วกลับ /cart */}
+        <AccountLink className={buttonVariants({ variant: "outline" })} data-testid="sign-in-button">
           เข้าสู่ระบบ
-        </LocalizedClientLink>
+        </AccountLink>
       </div>
     </div>
   )

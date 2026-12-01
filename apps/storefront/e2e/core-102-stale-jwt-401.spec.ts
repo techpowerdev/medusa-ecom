@@ -101,7 +101,8 @@ test("AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บั�
   await step("หน้าแรก → กด nav-account-link → login + notice", async () => {
     await page.goto(`/${CC}`)
     await page.getByTestId("nav-account-link").click()
-    await expect(page).toHaveURL(new RegExp(`/${CC}/account\\?notice=session_expired$`), { timeout: 15_000 })
+    // CORE-103 (กฎข้อ 165a): ลิงก์บัญชีพก return_to ของหน้าแรก
+    await expect(page).toHaveURL(new RegExp(`/${CC}/account\\?return_to=%2F${CC}&notice=session_expired$`), { timeout: 15_000 })
     await expectSessionExpiredLogin(page)
   })
 })
@@ -198,7 +199,8 @@ for (const path of ["cart", "checkout"] as const) {
     await step(`เปิด /th/${path} → login + notice`, async () => {
       const res = await page.goto(`/${CC}/${path}`)
       expect(res!.status(), "ไม่ใช่ 404").toBeLessThan(400)
-      await expect(page).toHaveURL(new RegExp(`/${CC}/account\\?notice=session_expired$`), { timeout: 15_000 })
+      // CORE-103 (กฎข้อ 165a): พก return_to ของหน้านั้น (แทน /account เฉยๆ ของกฎข้อ 164f)
+      await expect(page).toHaveURL(new RegExp(`/${CC}/account\\?return_to=%2F${CC}%2F${path}&notice=session_expired$`), { timeout: 15_000 })
       await expectSessionExpiredLogin(page)
     })
   })
