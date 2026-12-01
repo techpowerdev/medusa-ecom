@@ -1,4 +1,5 @@
 import { getOrderFlashAllocations } from "@lib/data/flash-sales"
+import { retrieveGroupBuyOrder } from "@lib/data/group-buy"
 import { retrieveOrder } from "@lib/data/orders"
 import { retrieveReturnWindowDays } from "@lib/data/returns"
 import { flashUnitsByLine, mayHaveFlashAllocation } from "@lib/util/flash-sale"
@@ -6,18 +7,19 @@ import { PricedPromotion } from "@lib/util/price-breakdown"
 import { canRequestReturn } from "@lib/util/return-request"
 import OrderDetailsTemplate from "@modules/order/templates/order-details-template"
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 
 type Props = {
-  params: Promise<{ id: string }>
+  params: Promise<{ countryCode: string; id: string }>
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params
   const order = await retrieveOrder(params.id).catch(() => null)
 
+  // GB-34 (spec 04 กฎข้อ 60c): ไม่พบ → metadata ทั่วไป ให้ page เป็นผู้ redirect/404 (ไม่ยิง GB-8 ซ้ำ)
   if (!order) {
-    notFound()
+    return { title: "คำสั่งซื้อ" }
   }
 
   return {
@@ -31,6 +33,11 @@ export default async function OrderDetailPage(props: Props) {
   const order = await retrieveOrder(params.id).catch(() => null)
 
   if (!order) {
+    // GB-34 (spec 04 กฎข้อ 60b): draft order ของกลุ่มไม่อยู่ใน store orders → GB-8 ตรวจว่าเป็นของลูกค้า แล้วพาไปหน้าจ่ายเงิน
+    const draft = await retrieveGroupBuyOrder(params.id).catch(() => null)
+    if (draft) {
+      redirect(`/${params.countryCode}/account/orders/${params.id}/pay`)
+    }
     notFound()
   }
 
