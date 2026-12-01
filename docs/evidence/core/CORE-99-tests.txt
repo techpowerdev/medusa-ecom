@@ -1,0 +1,52 @@
+CORE-99 (spec 01 กฎข้อ 155a/c/e, AC-196) — ผล test ในเครื่อง 2026-12-02 (Node 22.23.4, prod build storefront + medusa start, Stripe test mode)
+
+== Red (ก่อนแก้, develop 97211f94) ==
+static e2e/core-90-link-button.unit.spec.ts (ตัวใหม่): 1 failed | 10 passed — พบ src/modules/account/components/overview/index.tsx:132 (<Button asChild> ห่อ <span role=img> — ไม่ render <button>; ตัวตรวจจึงยกเว้น asChild แต่ตรวจลูกต่อ)
+unit src/core-99-sign-in-prompt.test.tsx: 1 failed (data-testid="sign-in-button" ไม่ใช่ cart-sign-in-link)
+e2e helper (setContent): 'ลิงก์ตัวสุดท้าย: Tab แล้ว focus หลุดไป BODY → helper ล้ม' 1 failed | 2 passed (helper เดิมไม่ throw)
+
+== mutation (static บนไฟล์จริง) ==
+ใส่ <span><button type="button">…</button></span> ใน AccountLink ของ cart/components/sign-in-prompt → AC-196 ล้ม: "src/modules/cart/components/sign-in-prompt/index.tsx:16" (static เดิมของ CORE-90 จับไม่ได้: ไม่ใช่ลูกตรงและไม่ใช่ LocalizedClientLink) — คืนไฟล์แล้ว
+
+== Green ==
+pnpm --filter storefront test:e2e:unit → 326 passed
+pnpm --filter storefront test:unit (Vitest) → Test Files 166 passed / Tests 2373 passed
+pnpm lint → 0 errors (warning เดิม 29); pnpm typecheck → ผ่าน
+
+== e2e ในเครื่อง ชุด a ==
+  ✓   1 [chromium] › e2e/core-99-link-button.spec.ts:19:7 › AC-196: expectSingleTabStop (ไม่ใช้ server — setContent) › ลิงก์ตัวสุดท้ายของหน้า: Tab แล้ว focus หลุดไป BODY → helper ล้ม (318ms)
+  ✓   2 [chromium] › e2e/core-99-link-button.spec.ts:29:7 › AC-196: expectSingleTabStop (ไม่ใช้ server — setContent) › <button> ซ้อนใน <a> → helper ล้ม (พฤติกรรมเดิมของ CORE-90) (123ms)
+  ✓   3 [chromium] › e2e/core-99-link-button.spec.ts:40:7 › AC-196: expectSingleTabStop (ไม่ใช้ server — setContent) › ลิงก์เดี่ยวที่มี element ถัดไป → helper ผ่าน (105ms)
+  ✓   4 [chromium] › e2e/core-99-link-button.spec.ts:48:5 › AC-196: หน้า login มี sign-in-button 1 ตัว และหน้า cart ที่มีสินค้าไม่มี sign-in-button (2.0s)
+  ✓   5 [chromium] › e2e/group-buy-account-orders.spec.ts:43:7 › หน้า account: คำสั่งซื้อแบบกลุ่ม (AC-16) › joined → รอกลุ่ม + ออกจากกลุ่ม (ยืนยันก่อน) → ยกเลิก และ membership cancelled (1.9s)
+  ✓   6 [chromium] › e2e/group-buy-account-orders.spec.ts:73:7 › หน้า account: คำสั่งซื้อแบบกลุ่ม (AC-16) › กลุ่มสำเร็จระหว่างเปิดหน้าอยู่ แล้วกดออก → error ไทย และรายการแสดงสถานะใหม่ (ชำระเงินภายใน) (1.4s)
+  ✓   7 [chromium] › e2e/group-buy-account-orders.spec.ts:96:7 › หน้า account: คำสั่งซื้อแบบกลุ่ม (AC-16) › awaiting_payment → ชำระเงินภายใน <deadline> และลิงก์ไปหน้าชำระเงินของ PAY-3b (1.6s)
+  ✓   8 [chromium] › e2e/group-buy-account-orders.spec.ts:124:7 › หน้า account: จ่ายแล้วแต่ยังเป็น draft (GB-22) › awaiting_payment + captured → group-order-processing ไม่มีลิงก์ชำระ (4.5s)
+  ✓   9 [chromium] › e2e/group-buy-account-orders.spec.ts:185:7 › หน้า account → หน้าชำระเงิน — Stripe test mode (AC-2, AC-16 พร้อมเพย์) › AC-2: บัตร 4242 จากลิงก์ในหน้า account → order ปกติ captured, membership paid และรายการแสดงชำระแล้ว (12.1s)
+  ✓  10 [chromium] › e2e/group-buy-account-orders.spec.ts:217:7 › หน้า account → หน้าชำระเงิน — Stripe test mode (AC-2, AC-16 พร้อมเพย์) › AC-16: พร้อมเพย์จากลิงก์ในหน้า account → QR → authorize test payment → order-pay-paid (16.1s)
+  ✓  11 [chromium] › e2e/pay-15-promptpay-go-to-cart.spec.ts:21:7 › PromptPay refunded ที่รู้เหตุ → ไปที่ตะกร้า (AC-28) › placeOrder ได้ 409 FLASH_SOLD_OUT → promptpay-go-to-cart แทน promptpay-retry-button แล้วคลิกไป /th/cart (24.6s)
+  ✓  12 [chromium] › e2e/thai-ui-account.spec.ts:16:5 › AC-48: หน้า login และ register เป็นภาษาไทย (307ms)
+  ✓  13 [chromium] › e2e/thai-ui-account.spec.ts:30:5 › AC-48: หน้า account ของลูกค้าที่ login แล้วเป็นภาษาไทย (783ms)
+  ✓  14 [chromium] › e2e/thai-ui-account.spec.ts:68:5 › AC-48: หน้า verify-account (ลิงก์ไม่มี token) เป็นภาษาไทย (206ms)
+  14 passed (1.1m)
+
+== e2e ในเครื่อง ชุด b ==
+  ✓   1 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:58:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง (1.0s)
+  ✓   2 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:89:5 › AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บัญชีใน nav (client navigation) → หน้า login พร้อม notice, cookie ถูกล้าง (635ms)
+  ✓   3 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:110:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า (3.8s)
+  ✓   4 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:155:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง (2.5s)
+  ✓   5 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:200:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404) (685ms)
+  ✓   6 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:200:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404) (662ms)
+  ✓   7 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:219:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c) (678ms)
+  ✓   8 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:245:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม (1.1s)
+  ✓   9 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn (52.1s)
+  ✓  10 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn (58.3s)
+  ✓  11 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ (20.8s)
+  ✓  12 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง (10.3s)
+  ✓  13 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย) (9.2s)
+  ✓  14 [chromium] › e2e/sfui-6-parity.spec.ts:28:5 › AC-16 (กฎ 19): thumbnail และ image gallery พื้นขาว padding 16px เท่า develop (2.2s)
+  ✓  15 [chromium] › e2e/sfui-6-parity.spec.ts:49:5 › AC-16 (กฎ 19): ตารางตะกร้า — เซลล์ตัดบรรทัดได้ (white-space normal) และหัวตารางสูง 48px เท่า develop (3.8s)
+  ✓  16 [chromium] › e2e/sfui-6-parity.spec.ts:92:5 › AC-16 (กฎ 21): ชื่อบนการ์ดที่อยู่ (address-name) 24px/32px/600 เท่า develop (623ms)
+  ✓  17 [chromium] › e2e/thai-ui-cart-order.spec.ts:80:5 › AC-48: หน้า policy ทั้ง 5 เป็นภาษาไทย (913ms)
+  ✓  18 [chromium] › e2e/thai-ui-cart-order.spec.ts:96:5 › AC-48, AC-78: cart, order confirmed, order detail และรายการ orders เป็นภาษาไทย ไม่มี hydration mismatch (6.8s)
+  18 passed (3.0m)
