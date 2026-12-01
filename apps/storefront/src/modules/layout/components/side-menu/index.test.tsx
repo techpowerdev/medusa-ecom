@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ countryCode: "th" }),
-  usePathname: () => "/th",
+  usePathname: () => "/th/products/t-shirt",
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams("ref=1"),
 }))
 vi.mock("@lib/data/cart", () => ({ updateRegion: vi.fn() }))
 
@@ -65,5 +66,16 @@ describe("SideMenu ตัวเลือก region (กฎ 72)", () => {
   it("region เดียว 2 ประเทศ → แสดง", async () => {
     await open([region("reg_sea", [["th", "Thailand"], ["sg", "Singapore"]])])
     expect(has("country-select-button")).toBe(true)
+  })
+})
+
+// CORE-103 (spec 01 กฎข้อ 165a, AC-208): ลิงก์บัญชีในเมนูข้าง (มือถือ) พก return_to = path + query ของหน้าปัจจุบัน
+describe("SideMenu ลิงก์บัญชี (CORE-103)", () => {
+  it("account-link มี return_to ของหน้าปัจจุบัน; ลิงก์อื่นคงเดิม", async () => {
+    await open(null)
+    expect(document.querySelector('[data-testid="account-link"]')!.getAttribute("href")).toBe(
+      "/th/account?return_to=%2Fth%2Fproducts%2Ft-shirt%3Fref%3D1"
+    )
+    expect(document.querySelector('[data-testid="cart-link"]')!.getAttribute("href")).toBe("/th/cart")
   })
 })

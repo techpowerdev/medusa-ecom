@@ -41,8 +41,8 @@ export const completeOrder = async (order: Promise<PlaceOrderOutcome | undefined
 type Shown = CheckoutNotice | { kind: "delayed" }
 
 /**
- * CORE-76: ยืนยันคำสั่งซื้อแล้วแสดงผลจาก kind (ไม่เทียบข้อความ): `unauthorized` → หน้า login `/<cc>/account` (ไม่มี return_to —
- * readReturnTo ไม่รับ path ของ checkout; CORE-95 กฎข้อ 151: `paid` → พร้อม `notice=payment_received`); `processing` → อ่านซ้ำทุก PROMPTPAY_POLL_MS ด้วย placeOrder (cart ที่ complete แล้วได้ order
+ * CORE-76: ยืนยันคำสั่งซื้อแล้วแสดงผลจาก kind (ไม่เทียบข้อความ): `unauthorized` → หน้า login `/<cc>/account` พร้อม `return_to` ขั้น review
+ * (CORE-103 กฎข้อ 165a; CORE-95 กฎข้อ 151: `paid` → `notice=payment_received` แทน); `processing` → อ่านซ้ำทุก PROMPTPAY_POLL_MS ด้วย placeOrder (cart ที่ complete แล้วได้ order
  * เดิม → หน้า confirmed) รวมไม่เกิน PROMPTPAY_FALLBACK_MAX_REQUESTS ครั้ง (กลไก PAY-6b/6c) แล้ว `paid` → ติดต่อร้าน, ไม่ได้ตัดเงิน → ข้อความ fallback
  * `paid` = ตัดเงินแล้วก่อน complete (บัตรหลัง PaymentIntent succeeded/requires_capture — FS-22);
  * `order(retry)` = เรียก placeOrder ของปุ่ม (retry = รอบอ่านซ้ำของ processing)

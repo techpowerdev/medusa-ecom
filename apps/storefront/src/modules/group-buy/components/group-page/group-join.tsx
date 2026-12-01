@@ -6,7 +6,7 @@ import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { syncAffiliateBefore } from "@lib/util/checkout-affiliate"
 import { groupJoinActionMessage } from "@lib/util/group-join-error"
 import { addressLines } from "@lib/util/address-lines"
-import { loginPathForReturn } from "@lib/util/login-return"
+import { loginPathForReturn, safeReturnTo } from "@lib/util/login-return"
 import {
   addToSelection,
   groupQuantityOptions,
@@ -131,7 +131,15 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
     })
 
   // CORE-30 (spec 01 กฎข้อ 87): ยังไม่ login → หน้า login แล้วกลับหน้ากลุ่มนี้ (ลูกค้ากด join เองอีกครั้ง)
-  const goLogin = () => router.push(loginPathForReturn(countryCode, `/${countryCode}/g/${encodeURIComponent(token)}`))
+  // CORE-103 (กฎข้อ 165a): return_to = path + query ของหน้าที่อยู่ (ไม่ผ่าน safeReturnTo → path ของหน้ากลุ่มเดิมตาม CORE-30)
+  const goLogin = () =>
+    router.push(
+      loginPathForReturn(
+        countryCode,
+        safeReturnTo(`${window.location.pathname}${window.location.search}`) ??
+          `/${countryCode}/g/${encodeURIComponent(token)}`
+      )
+    )
 
   // หน้า render ใหม่หลัง server action (เช่น setShippingMethod) ตอนกลุ่มหมดเวลา → ซ่อนฟอร์มแต่ยังแสดงผลของ join ที่ล้ม
   if (!joinable) {

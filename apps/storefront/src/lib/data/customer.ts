@@ -247,22 +247,30 @@ export async function login(
 // CORE-14 (AC-41): มาจาก /buy/... → ล็อกอินสำเร็จแล้วสร้าง cart จากลิงก์เดิมแล้วไป checkout
 // (ไม่ redirect ไป route handler `/buy` จาก server action เพราะ client router ตาม redirect แบบ RSC ไม่ได้)
 // CORE-30 (กฎข้อ 87): มาจากหน้ากลุ่ม/หน้าแรก → กลับหน้าเดิม (ไม่ join/สร้างทีมแทนลูกค้า)
-// CORE-39 (กฎข้อ 97): ฟอร์มมีทั้ง `return_to` และ `add_variant` → `return_to` ที่ผ่าน allow-list (readReturnTo) มาก่อน
-// (redirect กลับหน้าเดิม หรือ /buy/ → checkout) และ `add_variant` ถูกข้าม; `return_to` ไม่ผ่าน allow-list → ใช้ `add_variant` ตามเดิม
+// CORE-103 (กฎข้อ 165d): ลำดับเมื่อ login/สมัครสำเร็จ — (1) `notice=payment_received` → หน้า orders (กฎข้อ 151c)
+// (2) `add_variant` ที่ผ่าน readPendingAddToCart → เพิ่มลง cart แล้วไป `/cart` (CORE-6/14b) (3) `return_to` ที่ผ่าน readReturnTo
+// (`/buy/` → checkout, อื่นๆ → กลับหน้าเดิม) (4) อยู่หน้า `/account` (dashboard) — แทนลำดับเดิมของกฎข้อ 97/151 ที่ `return_to` มาก่อน
 async function continueAfterAuth(
   formData: FormData,
   result: CustomerAuthState
 ): Promise<CustomerAuthState> {
-  const returnTo = readReturnTo(formData)
+  if (result?.state !== "success") {
+    return result
+  }
   // CORE-95 (กฎข้อ 151c): จ่ายบัตรแล้ว session หมด → หน้า orders (ค่าคงที่จาก notice ที่ผ่าน allow-list ไม่รับ path จากฟอร์ม)
   const noticeTo = loginNoticeRedirect(formData)
-  if (result?.state === "success" && !returnTo && noticeTo) {
+  if (noticeTo) {
     redirect(noticeTo)
   }
-  if (result?.state === "success" && returnTo && !isBuyReturnPath(returnTo)) {
+  const pending = readPendingAddToCart(formData)
+  if (pending) {
+    return addPendingToCart(pending)
+  }
+  const returnTo = readReturnTo(formData)
+  if (returnTo && !isBuyReturnPath(returnTo)) {
     redirect(returnTo)
   }
-  if (result?.state === "success" && returnTo) {
+  if (returnTo) {
     const url = new URL(returnTo, "http://storefront.invalid")
     const bought = await buyFromPermalink(
       url.pathname.slice("/buy/".length),
@@ -273,13 +281,7 @@ async function continueAfterAuth(
     }
     redirect(`/${bought.countryCode}/checkout`)
   }
-
-  const pending = readPendingAddToCart(formData)
-  if (result?.state !== "success" || !pending) {
-    return result
-  }
-
-  return addPendingToCart(pending)
+  return result
 }
 
 // CORE-14d (กฎ 58, owner 2026-10-27): ลูกค้าที่ล็อกอินอยู่แล้วเปิดลิงก์ `/account?add_variant=…` ไม่ถูกเพิ่มลง cart เอง

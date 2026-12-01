@@ -1,4 +1,4 @@
-import { RETURN_TO_PARAM, readReturnTo } from "./login-return"
+import { RETURN_TO_PARAM, checkoutReviewPath, loginPathForReturn, readReturnTo } from "./login-return"
 import {
   PENDING_ADD_PARAM,
   PENDING_QUANTITY_PARAM,
@@ -41,11 +41,14 @@ export const isSessionExpiredError = (error: unknown) =>
 export const withSessionExpiredNotice = (path: string) =>
   `${path}${path.includes("?") ? "&" : "?"}${LOGIN_NOTICE_PARAM}=${SESSION_EXPIRED}`
 
-/** หน้า login เมื่อ placeOrder ได้ `unauthorized`: `paid` = ตัดเงินแล้ว (ทางบัตร) → พร้อม notice; ยังไม่จ่าย → `/<cc>/account` เดิม */
+/**
+ * หน้า login เมื่อ placeOrder ได้ `unauthorized`: `paid` = ตัดเงินแล้ว (ทางบัตร) → พร้อม notice;
+ * ยังไม่จ่าย → CORE-103 (กฎข้อ 165a): `return_to` = ขั้น review ของ checkout (login แล้วกลับไปกดสั่งซื้อต่อ — แทน `/<cc>/account` เฉยๆ ของกฎข้อ 134 a2)
+ */
 export const unauthorizedLoginPath = (countryCode: string, paid: boolean) =>
-  `/${countryCode}/account${
-    paid ? `?${LOGIN_NOTICE_PARAM}=${PAYMENT_RECEIVED}` : ""
-  }`
+  paid
+    ? `/${countryCode}/account?${LOGIN_NOTICE_PARAM}=${PAYMENT_RECEIVED}`
+    : loginPathForReturn(countryCode, checkoutReviewPath(`/${countryCode}`, ""))
 
 /** ปลายทางหลัง login สำเร็จของฟอร์มที่มี notice ใน allow-list; country ผิดรูป → path ไม่มี country ให้ middleware เลือก */
 export const loginNoticeRedirect = (

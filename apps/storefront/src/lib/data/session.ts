@@ -7,7 +7,9 @@ import {
   sessionExpiredRoutePath,
   withSessionExpiredNotice,
 } from "@lib/util/login-notice"
+import { CURRENT_PATH_HEADER, RETURN_TO_PARAM, safeReturnTo } from "@lib/util/login-return"
 import { revalidateTag } from "next/cache"
+import { headers as requestHeaders } from "next/headers"
 import { redirect } from "next/navigation"
 import { getAuthHeaders, getCacheTag, hasSessionCheckMarker, removeAuthToken } from "./cookies"
 
@@ -44,8 +46,21 @@ export async function redirectIfStaleSession(countryCode: string, query?: URLSea
     .then(() => false)
     .catch(isSessionExpiredError)
   if (expired) {
-    redirect(sessionExpiredRoutePath(countryCode, query))
+    redirect(sessionExpiredRoutePath(countryCode, await withCurrentReturnTo(query)))
   }
+}
+
+/**
+ * CORE-103 (spec 01 กฎข้อ 165a): query ยังไม่มี `return_to` → ใช้ path + query ของหน้าปัจจุบัน (header จาก middleware) เมื่อผ่าน `safeReturnTo`
+ * — หน้าย่อยของบัญชี, `/cart`, `/checkout` (หน้า login `/<cc>/account` เองเป็นหน้า auth จึงไม่ถูกใส่)
+ */
+async function withCurrentReturnTo(query?: URLSearchParams) {
+  if (query?.has(RETURN_TO_PARAM)) return query
+  const returnTo = safeReturnTo((await requestHeaders()).get(CURRENT_PATH_HEADER))
+  if (!returnTo) return query
+  const next = new URLSearchParams(query)
+  next.set(RETURN_TO_PARAM, returnTo)
+  return next
 }
 
 /** server action: error เป็น 401 → `expireSession` แล้ว redirect ไป `loginPath` พร้อม notice; อื่นๆ คืนกลับให้ผู้เรียกจัดการต่อ */

@@ -2,6 +2,7 @@
 
 import useToggleState from "@lib/hooks/use-toggle-state"
 import { HttpTypes } from "@medusajs/types"
+import AccountLink from "@modules/common/components/account-link"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { ArrowRight, X } from "lucide-react"
 import { useState } from "react"
@@ -74,16 +75,18 @@ const SideMenu = ({ regions, storeName }: SideMenuProps) => {
               </SheetDescription>
               <ul className="flex flex-col gap-6 items-start justify-start">
                 {SideMenuItems.map(({ key, label, href }) => {
+                  // CORE-103 (spec 01 กฎข้อ 165a): ลิงก์บัญชีพก return_to ของหน้าปัจจุบัน
+                  const Link = key === "account" ? AccountLink : LocalizedClientLink
                   return (
                     <li key={key}>
-                      <LocalizedClientLink
+                      <Link
                         href={href}
                         className="text-3xl leading-10 hover:text-muted-foreground/60"
                         onClick={close}
                         data-testid={`${key}-link`}
                       >
                         {label}
-                      </LocalizedClientLink>
+                      </Link>
                     </li>
                   )
                 })}

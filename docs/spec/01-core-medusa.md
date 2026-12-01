@@ -3410,12 +3410,14 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
          ไม่ตรวจใน middleware เพราะ Next ตัด header `rsc`/`next-router-prefetch` ออกจาก request ของ middleware → แยก prefetch ไม่ได้ (ยิง backend ทุก prefetch ของลิงก์บัญชีและล้าง cookie เงียบๆ โดยไม่มี notice)
      (c) หน้า login แสดง `SESSION_EXPIRED_NOTICE` = "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" ใน `login-session-expired-notice` (กล่องเดียวกับ CORE-95 `role="status"`); notice นี้**ไม่**ถูกส่งเข้า action login
          (ปลายทางหลัง login คงเดิม — `return_to`/`add_variant`/`/account`) ต่างจาก `payment_received` (กฎข้อ 151c ไปหน้า orders) — `loginNoticeRedirect` ตรวจเฉพาะ `payment_received`
-     (d) หลัง login ใหม่ใน `/account` ได้หน้า dashboard; หน้า account ย่อย (`/account/orders` ฯลฯ) กลับมาที่ `/account` (ไม่มี `return_to` ของหน้าเหล่านี้ใน allow-list ของ `readReturnTo` — ไม่ขยายในรอบนี้)
+     (d) หลัง login ใหม่ใน `/account` ได้หน้า dashboard; ~~หน้า account ย่อย (`/account/orders` ฯลฯ) กลับมาที่ `/account` (ไม่มี `return_to` ของหน้าเหล่านี้ใน allow-list ของ `readReturnTo` — ไม่ขยายในรอบนี้)~~
+         **แก้โดยกฎข้อ 165 (CORE-103)**: หน้า account ย่อย (+ query) ได้ `return_to` ของตัวเอง (จาก header ของ middleware) → login แล้วกลับหน้าย่อยนั้น
      (e) ผลตามมา: e2e `core-29-restore-cart.spec.ts` (AC-122 ขั้น "browser มี cookie cart D ตอน login") เดิมใช้ JWT ค้างที่ใช้ไม่ได้ให้ middleware ไม่ล้าง cookie cart ตอนเปิดหน้า login —
          ข้อ (b) ล้าง JWT นั้นแล้ว (AC-43 จึงล้าง cookie cart ตามกติกา) → test ตั้ง cookie D หลังหน้า login โหลดแทน (request ของ server action ไม่ถูกล้าง — กฎข้อ 84) และตัด prefetch แบบกฎข้อ 163b; assertion เดิม
      (f) (qa #691 O1) เปิดหน้า `/<cc>/cart` ที่มี cookie cart แต่อ่าน cart ไม่ได้ และ `/<cc>/checkout` ที่ไม่มี cart (เดิมแสดงตะกร้าว่าง / 404 เงียบ) → `redirectIfStaleSession` (`lib/data/session.ts`):
          มี JWT และ backend ตอบ 401 → route ข้อ (b) → หน้า login พร้อม notice; ตรวจเฉพาะทางที่ไม่ปกตินี้ (ไม่ยิง backend เพิ่มเมื่ออ่าน cart ได้) — cart ที่ได้จาก data cache ด้วย token ค้างยังแสดง
-         และ action ในหน้าคืน `unauthorized` ตามกฎข้อ 68/72; หลัง login ไป `/<cc>/account` (`/cart` ไม่อยู่ใน allow-list `return_to` — CORE-29 กู้ตะกร้าเดิม)
+         และ action ในหน้าคืน `unauthorized` ตามกฎข้อ 68/72; หลัง login ~~ไป `/<cc>/account` (`/cart` ไม่อยู่ใน allow-list `return_to` — CORE-29 กู้ตะกร้าเดิม)~~
+         **แก้โดยกฎข้อ 165a (CORE-103)**: กลับ `/<cc>/cart` / `/<cc>/checkout` (+ query) ที่เปิดไว้ (CORE-29 กู้ตะกร้าเดิมตามเดิม)
      (g) (qa #691 O2) gate ของ `/account` คง query ที่ปลอดภัยของหน้า login ผ่าน route: layout ไม่ได้รับ searchParams จึงให้ slot `@login` (page) เป็นผู้เรียก `redirectIfStaleSession` พร้อม
          `safeLoginQuery` — allow-list เดิมเท่านั้น: `return_to` ที่ผ่าน `readReturnTo`, `add_variant` (≤ 100 ตัวอักษร) + `add_quantity` ที่ clamp, `notice=payment_received`; route กรองซ้ำ (URL แก้ได้)
          แล้วต่อ `notice=session_expired` — **ยกเว้น**มี `payment_received` อยู่แล้ว → คงตัวนั้นตัวเดียว (ข้อความบอกให้ login อยู่แล้ว และ login แล้วไปหน้า orders ตามกฎข้อ 151c); หน้าย่อย (`default.tsx`) ไม่มี query
@@ -3448,7 +3450,65 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
 | CORE-102 | ☑ #691 — (storefront) JWT ใช้ไม่ได้ (401) → ล้าง cookie + หน้า login พร้อม notice ทั้ง `/account` และเพิ่มลงตะกร้า (กฎข้อ 164) | `lib/data/session.ts` ใหม่, `app/api/session-expired/route.ts` ใหม่, `lib/util/login-notice.ts`, `lib/data/{cart,customer}.ts`, `app/[countryCode]/(main)/account/layout.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, `app/[countryCode]/(main)/{cart/page.tsx,account/@login/page.tsx}`, `app/[countryCode]/(checkout)/checkout/page.tsx`, `lib/data/cookies.ts`, `modules/account/templates/login-template.tsx`, unit + e2e ใหม่, `e2e/core-29-restore-cart.spec.ts` (กฎข้อ 164e), `src/cart-add-route.test.ts` (mock), `src/core-52-checkout-guards.test.ts` (params) | ~160 + ~400 test | AC-207 | — | ✓ | `lib/data/cart.ts` (CORE-97 รอบ 43 — ตัวที่ merge ทีหลัง sync) |
+| CORE-103 | (storefront) login/สมัครสำเร็จกลับหน้าเดิม — `return_to` = path + query ของทุกหน้าในร้าน ยกเว้นหน้า auth (กฎข้อ 165) | `lib/util/login-return.ts` (+ test), `lib/util/login-notice.ts`, `lib/data/{customer,session}.ts`, `middleware.ts`, `modules/common/components/account-link` ใหม่, `modules/layout/{templates/nav,components/side-menu}`, `modules/cart/components/sign-in-prompt`, `modules/account/components/pending-add-to-cart-fields`, `modules/group-buy/components/group-page/group-join.tsx`, `modules/checkout/components/payment-button` (comment), unit + e2e ใหม่, e2e `core-102`/`core-76` + unit `core-76`/`core-95`/`core-102`/side-menu (ผลตามกฎข้อ 165e) | ~200 + ~350 test | AC-208 | CORE-102 ☑ #691 | ✓ | `lib/util/login-return.ts`, `lib/data/session.ts` |
 
 ### Open questions (รอบ 54)
 none — ข้อเสนอ task ต่อ (owner ตัดสิน): ใช้ `redirectIfSessionExpired` กับ server action อื่นที่ตอนนี้คืน `unauthorized` (ในหน้า cart/checkout/กลุ่ม) เพื่อให้ทุก flow ล้าง cookie เหมือนกัน;
 (review #691 nit 3) `addToCart`: error ที่ไม่ใช่ 401 ของ `getOrSetCart` throw ดิบ (ไม่ผ่าน `medusaError`) เหมือน develop — ยังไม่แก้
+
+## Follow-up รอบ 54 — CORE-103 (2026-12-01 — login แล้วกลับหน้าเดิม; owner สั่ง)
+Status: accepted (owner 2026-12-01) · ต่อจากกฎข้อ 164 (CORE-102), AC-207 · **ขยาย** `return_to` ของ CORE-14 (กฎข้อ 25), CORE-30 (กฎข้อ 87), CORE-39 (กฎข้อ 97), PAY-12 และ CORE-102 (กฎข้อ 164d/f/g)
+Goal (owner's words): "อยากให้ login เสร็จกลับมาหน้าเดิมก่อนหน้าได้ ยกเว้นกรณีหน้าที่เกี่ยวกับ auth เช่น login, register และอื่นๆถ้ามี"
+Out of scope: portal ของ affiliate (`/<cc>/affiliate/*` — actor `affiliate`, login ของตัวเองใน `lib/data/affiliate-portal.ts`, ไม่ใช้ `return_to`/`readReturnTo` ร่วมกับลูกค้า → ไม่แตะ);
+PromptPay ที่จ่ายแล้วแต่ session หมดระหว่าง poll (`promptpay-payment` → `/<cc>/account` เฉยๆ ตามเดิม — เป็นเรื่อง "จ่ายแล้ว" แบบกฎข้อ 151 ไม่ใช่การกลับหน้าเดิม); ไม่แตะ backend
+
+### What Medusa already gives us (CORE-103)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ลิงก์ที่คง country | Medusa Next.js Starter `LocalizedClientLink` | ใช้ตามเดิม — ห่อด้วย `AccountLink` (เพิ่ม `return_to`) |
+| path/query ของหน้า (client) | `usePathname`/`useSearchParams` ของ Next | ใช้ตามเดิม |
+| path ของหน้า (server component ที่ไม่ได้รับ searchParams) | — (Next ไม่มี API) | middleware ของ starter ใส่ request header (`NextResponse.next({ request: { headers } })`) |
+| ตรวจ `return_to` กัน open redirect | `readReturnTo` (CORE-14/30/39), `safeLoginQuery` (CORE-102) | ขยาย — ตัวตรวจเดียว `safeReturnTo` ไม่สร้างตัวที่สอง |
+
+### Business rules (CORE-103)
+165. (CORE-103) login (และสมัครที่ login ให้ — `signup` ใช้ `continueAfterAuth` เดียวกัน) สำเร็จ → กลับหน้าที่ลูกค้าอยู่ก่อนไปหน้า login:
+     (a) ทุกทางที่พาไปหน้า login พก `return_to` = path + query ของหน้านั้น: ลิงก์ "บัญชี" ใน nav (`nav-account-link`) และเมนูข้าง (`account-link`) และปุ่มเข้าสู่ระบบในตะกร้า
+         (`sign-in-button`) ผ่าน `AccountLink` (`modules/common/components/account-link` — `accountHrefFor`; อยู่ใน Suspense ของ `useSearchParams`, fallback = `/account` เฉยๆ);
+         gate ของ `/account` เมื่อ token ค้าง (กฎข้อ 164b/g) — หน้าย่อยของบัญชี, `/cart`, `/checkout` ที่ไม่ได้รับ searchParams ใช้ header `x-storefront-path` ที่ middleware ใส่ให้
+         (path + query ไม่รวม `_rsc`; ค่าจาก client ถูกเขียนทับ) ใน `redirectIfStaleSession` เมื่อ query ยังไม่มี `return_to`; หน้ากลุ่ม (`group-join-button`) ใช้ URL ปัจจุบัน
+         (ไม่ผ่าน → path ของหน้ากลุ่มตามกฎข้อ 87); ปุ่มสั่งซื้อที่ได้ `unauthorized` และ**ยังไม่จ่าย** → `return_to=/<cc>/checkout?step=review` (แทน `/<cc>/account` เฉยๆ ของกฎข้อ 134 a2/AC-192 d);
+         เพิ่มลงตะกร้า (`add_variant` — CORE-6/14b) **ไม่**พก `return_to` (ปลายทางคือ `/cart` ตามกฎข้อ 26 — ดูลำดับข้อ d)
+     (b) **ข้อยกเว้น** — `AUTH_RETURN_EXCLUDED` (`lib/util/login-return.ts` ที่เดียว; path หลัง `/<cc>`): `/account` (หน้า login เอง — ตรงตัวเท่านั้น หน้าย่อยกลับได้),
+         `/account/register`, `/account/login`, `/account/logout`, `/account/reset-password`, `/account/forgot-password` (สมัคร/รีเซ็ตยังสลับในหน้า login ไม่มีหน้าของตัวเอง — กันไว้ล่วงหน้า),
+         `/verify-account`, `/affiliate` (portal ของ actor อื่น) — สองตัวหลังรวมหน้าย่อย; route นอก `/<cc>` (`/api/session-expired`, `/api/payment-return`) ไม่ผ่านรูปแบบในข้อ c
+         → ไม่ใช้เป็น `return_to` และ login แล้วอยู่ `/<cc>/account` (dashboard) ตามเดิม
+     (c) ความปลอดภัย — `safeReturnTo` (ตัวตรวจเดียว; `readReturnTo` และ `safeLoginQuery` เรียกตัวนี้): `/<cc>` หรือ `/<cc>/…` (cc = `[a-z]{2}`) + query ของ host เดิม หรือ `/buy/…` (กฎข้อ 25)
+         ยาว ≤ `RETURN_TO_MAX_LENGTH` = 512; ไม่รับ `//` ที่ใดก็ตาม, `\`, scheme/host, ช่องว่าง/อักขระควบคุม, `#`, segment ว่าง/`.`/`..`, `%2F`/`%5C`/`%2E`,
+         ชื่อ query ที่มี `secret`/`password`/`token` (เช่น `payment_intent_client_secret` — PAY-12 D-1), หน้ากลุ่มที่ token ผิดรูป (กฎข้อ 97 คงเดิม) และข้อ b — ไม่ผ่าน → ไม่มี `return_to`
+     (d) **ลำดับปลายทางหลัง login/สมัครสำเร็จ** (`continueAfterAuth`): (1) `notice=payment_received` → `/<cc>/account/orders` (กฎข้อ 151c) (2) `add_variant` ที่ผ่าน `readPendingAddToCart`
+         → เพิ่มลง cart แล้วไป `/<cc>/cart` (CORE-6/14b/14d) (3) `return_to` ที่ผ่านข้อ c → `/buy/…` สร้าง cart แล้วไป checkout (กฎข้อ 25) อื่นๆ redirect กลับ (4) อยู่ `/<cc>/account`;
+         **แทน**ลำดับเดิมที่ `return_to` มาก่อน `add_variant` (กฎข้อ 97b) และก่อน notice (กฎข้อ 151) — เดิมสองค่านี้ไม่มาด้วยกันในทางปกติ แต่ `return_to` ตอนนี้รับเกือบทุกหน้า;
+         `PendingAddToCartFields` ส่งทั้ง `return_to` และ `add_variant` เมื่อมีทั้งคู่ (เดิมส่งตัวเดียว)
+     (e) ผลตามมา: e2e `core-102` (ก) nav จากหน้าแรกได้ `?return_to=%2F<cc>&notice=session_expired`, (ง) `/cart`/`/checkout` ได้ `return_to` ของหน้านั้น; e2e `core-76` (a2) และ unit `core-76`/`core-95`
+         ทางยังไม่จ่ายได้ `return_to` ขั้น review; unit `login-return.test.ts` ค่าที่เดิมถูกปฏิเสธเพราะไม่อยู่ใน allow-list (`/th/g/abc?x=1`, `/th?x=1`, path อื่นของ checkout) ตอนนี้รับ
+
+### Acceptance criteria (CORE-103)
+- AC-208 (CORE-103, กฎข้อ 165) e2e `e2e/core-103-login-return-to.spec.ts` (prod build) — **ล้มบน develop** `c2942281` ข้อ (ก)–(ค):
+  (ก) จาก PDP (`?ref=…` + `v_id` ที่หน้าเติม), collection `featured?sortBy=price_asc` และ `/cart` กด `nav-account-link` → URL หน้า login มี `return_to` = path + query ของหน้าตอนกด; login → กลับ URL นั้นตรงตัว;
+  (ข) token ค้าง (401) เปิด `/<cc>/account/orders?page=1` → หน้า login มี `return_to` ของหน้าย่อย + `notice=session_expired`; login → กลับหน้าย่อยพร้อม query และเห็น `account-nav`;
+  (ค) หน้ากลุ่มที่มี query กด `group-join-button` (ยังไม่ login) → login → กลับหน้ากลุ่มพร้อม query เดิม;
+  (ง) `nav-account-link` บน `/<cc>/verify-account` และ `/<cc>/account` มี href `/<cc>/account` (ไม่มี `return_to`);
+  (จ) `return_to` = หน้า auth (`/account/register`, `/account/reset-password?token=x`, `/verify-account?token=x`, `/affiliate/login`), `/api/session-expired…`, `//evil.example/th`,
+      `https://evil.example/th`, `/\evil.example`, path ยาวเกิน → login แล้วอยู่ `/<cc>/account` (เห็น `account-nav`);
+  unit `src/lib/util/login-return.test.ts` (ทุกค่าใน `AUTH_RETURN_EXCLUDED` + หน้าย่อย/query, ค่าไม่ปลอดภัยครบข้อ 165c, ขอบความยาว, `accountHrefFor`),
+  `src/core-103-login-return-to.test.ts` (ลำดับข้อ 165d ครบ 4 ขั้น + login ล้มไม่ redirect, `redirectIfStaleSession` ใส่ `return_to` จาก header / ไม่ใส่สำหรับหน้า login/ค่าไม่ปลอดภัย / คงค่าเดิม),
+  side-menu `account-link` พก `return_to`
+
+### Test plan (CORE-103)
+| ระดับ | AC |
+|---|---|
+| unit (Vitest) — `safeReturnTo`/`accountHrefFor`, `continueAfterAuth`, `redirectIfStaleSession`, side-menu | AC-208 |
+| e2e Playwright (prod build) + regression ของทุก spec ที่อ้าง login/register/account/auth/return_to | AC-208 |
+
+### Open questions (CORE-103)
+none — ทางที่เลือกเองและแจ้ง owner ใน PR: เพิ่มลงตะกร้าคงปลายทาง `/cart` (ไม่พก `return_to` — กฎข้อ 26/AC-6 คงเดิม); `payment_received` ชนะ `return_to` ตามคำสั่ง (แทนลำดับเดิมของกฎข้อ 151)

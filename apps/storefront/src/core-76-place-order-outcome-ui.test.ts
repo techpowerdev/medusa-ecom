@@ -12,7 +12,7 @@ import { CART_COMPLETION_IN_PROGRESS, PROCESSING_NOTICE } from "@lib/util/place-
 
 // CORE-76 (spec 01 กฎข้อ 134, AC-175): ปุ่มยืนยันคำสั่งซื้อแสดงผลจาก kind ของ placeOrder (ไม่ใช่การเทียบข้อความ)
 // (a) manual + สต็อกไม่พอ → INSUFFICIENT_INVENTORY_MESSAGE; (a2) processing → checkout-processing-notice แล้วอ่านซ้ำทุก
-// PROMPTPAY_POLL_MS (กลไกเดียวกับ PAY-6b); unauthorized → หน้า login `/<cc>/account` (ไม่มี return_to — กฎข้อ 134 a2; บัตร + notice ตาม CORE-95)
+// PROMPTPAY_POLL_MS (กลไกเดียวกับ PAY-6b); unauthorized → หน้า login `/<cc>/account` (CORE-103 กฎข้อ 165a: พร้อม return_to ขั้น review; บัตร + notice ตาม CORE-95)
 const placeOrder = vi.fn()
 const confirmPayment = vi.fn()
 const push = vi.fn()
@@ -135,7 +135,8 @@ describe("ปุ่มยืนยันคำสั่งซื้อ: notice �
   // CORE-95 (กฎข้อ 151): บัตรที่ตัดเงินแล้ว → หน้า login พร้อม notice=payment_received; manual คงเดิม
   it.each([
     [CARD, "/th/account?notice=payment_received"],
-    [MANUAL, "/th/account"],
+    // CORE-103 (กฎข้อ 165a): ยังไม่จ่าย → login แล้วกลับขั้น review
+    [MANUAL, "/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dreview"],
   ])("%s: unauthorized → ไปหน้า login %s ไม่มี notice คืนเงิน", async (provider, path) => {
     placeOrder.mockResolvedValueOnce({ kind: "unauthorized" })
     await renderAndSubmit(provider)
