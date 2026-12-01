@@ -94,3 +94,46 @@ for (const width of [640, 1280]) {
     await evidence(`02-payment-summary-${width}`)
   })
 }
+
+// CORE-96 (spec 01 กฎข้อ 152a, AC-193): ≥ 640px คอลัมน์สรุปไม่ fix 1/3 — เดิมที่ 1024 กล่องรายละเอียดเหลือ ~133px ข้อความถูกตัดทีละคำ
+// ทุกย่อหน้าในสองกล่อง (หัวข้อ + ค่า) สูงไม่เกิน 2 เท่าของ line-height และกล่องรายละเอียดกว้าง ≥ 240px
+test.describe("CORE-96", () => {
+  test.use({ evidenceTarget: { feature: "core", taskId: "CORE-96" } })
+
+  for (const width of [640, 700, 1024, 1280]) {
+    test(`AC-193 (${width}): payment-details-summary กว้าง ≥ 240px และข้อความในกล่องไม่เกิน 2 บรรทัด`, async ({
+      page,
+      context,
+      request,
+      baseURL,
+      evidence,
+    }) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize({ width, height: 800 })
+      const { detailsBox } = await openReviewWithManualPayment(page, context, request, baseURL!)
+      expect(detailsBox.width).toBeGreaterThanOrEqual(240)
+      const paragraphs = await page.evaluate(() => {
+        const method = document.querySelector('[data-testid="payment-method-summary"]')!
+        const details = document.querySelector('[data-testid="payment-details-summary"]')!
+        const ps = [
+          method.previousElementSibling,
+          method,
+          details.previousElementSibling,
+          ...Array.from(details.querySelectorAll("p")),
+        ] as HTMLElement[]
+        return ps.map((p) => ({
+          height: p.getBoundingClientRect().height,
+          lineHeight: parseFloat(getComputedStyle(p).lineHeight),
+        }))
+      })
+      expect(paragraphs).toHaveLength(4)
+      for (const p of paragraphs) {
+        // line-height คงค่าเดิม (`leading-[1.4rem]` = 22.4px บน develop)
+        expect(p.lineHeight).toBeCloseTo(22.4, 1)
+        expect(p.height).toBeLessThanOrEqual(2 * p.lineHeight + 0.5)
+      }
+      await page.getByTestId("payment-details-summary").scrollIntoViewIfNeeded()
+      await evidence(`01-payment-summary-${width}`)
+    })
+  }
+})

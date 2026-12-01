@@ -1,7 +1,7 @@
 import type { Stripe } from "@stripe/stripe-js"
 import { describe, expect, it, vi } from "vitest"
 
-import { openQr } from "./open-qr"
+import { PROMPTPAY_CONFIRM_FAILED, openQr } from "./open-qr"
 
 // PAY-3b2: ขั้นเปิด QR พร้อมเพย์ที่ใช้ร่วมระหว่าง checkout และหน้าชำระเงินของ order (spec 06 กฎข้อ 9c)
 const NOW_SEC = Math.floor(Date.now() / 1000)
@@ -44,9 +44,18 @@ describe("openQr", () => {
     )
   })
 
-  it("confirm ล้ม → error พร้อมข้อความของ Stripe", async () => {
-    const { stripe } = stripeWith({ error: { message: "บัตรถูกปฏิเสธ" } })
-    expect(await openQr(stripe, "cs", "a@b.c", undefined)).toEqual({ kind: "error", message: "บัตรถูกปฏิเสธ" })
+  // PAY-25 (spec 06 กฎข้อ 28, AC-38): ไม่แสดง `error.message` ของ Stripe ตรง — map เป็นข้อความไทยของพร้อมเพย์
+  // ข้อความอังกฤษของ Stripe ส่งผ่าน argument (user-messages-thai.test.ts อ่านค่า literal ของ property `message` ทุกไฟล์ใน modules/checkout)
+  it.each([
+    ["invalid_request_error", "The PaymentIntent could not be confirmed with PromptPay."],
+    ["api_error", "An unexpected error occurred."],
+    ["api_error", undefined],
+  ])("confirm ล้ม (%s) → error ภาษาไทยของพร้อมเพย์ ไม่ใช่ข้อความของ Stripe", async (type, stripeText) => {
+    const { stripe } = stripeWith({ error: { type, message: stripeText } })
+    const step = await openQr(stripe, "cs", "a@b.c", undefined)
+    expect(step).toEqual({ kind: "error", message: PROMPTPAY_CONFIRM_FAILED })
+    expect(PROMPTPAY_CONFIRM_FAILED).toMatch(/[฀-๿]/)
+    expect(PROMPTPAY_CONFIRM_FAILED).toMatch(/พร้อมเพย์/)
   })
 
   it("confirm แล้วไม่มีรูป QR → error ภาษาไทย", async () => {

@@ -18,9 +18,10 @@ const INVALID_CARD_CODES = new Set([
 // `message` ของ Stripe รับมาได้แต่ไม่ใช้ (กฎข้อ 19a)
 type StripeErrorLike = { type?: string; code?: string; decline_code?: string; message?: string }
 
-export const stripeErrorMessage = (error: StripeErrorLike): string => {
+// PAY-25 (กฎข้อ 28): `fallback` = ข้อความเมื่อไม่ใช่ error ของบัตร — พร้อมเพย์ (`openQr`) ส่งข้อความของพร้อมเพย์ ไม่ใช่ "ด้วยบัตร"
+export const stripeErrorMessage = (error: StripeErrorLike, fallback: string = STRIPE_PAYMENT_FAILED): string => {
   if (error.type === "validation_error") return STRIPE_CARD_INVALID
-  if (error.type !== "card_error") return STRIPE_PAYMENT_FAILED
+  if (error.type !== "card_error") return fallback
   // บัตรหมดอายุ = ข้อมูลที่กรอกถูกแต่ใช้บัตรนี้ไม่ได้ → ให้ใช้บัตรใบอื่น (review #540)
   if (error.code === "card_declined" || error.code === "expired_card" || (!error.code && error.decline_code)) {
     return STRIPE_CARD_DECLINED

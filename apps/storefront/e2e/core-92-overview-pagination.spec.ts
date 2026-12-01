@@ -1,6 +1,7 @@
 import { expect, test } from "./support/fixtures"
 import { groupBuyOrder, leaveGroup } from "./support/group-buy"
 import { STOREFRONT_COUNTRY as CC, signInAs } from "./support/medusa"
+import { mockFourSearchPages } from "./support/search-mock"
 import { THAI } from "./support/thai-text"
 
 // CORE-92: spec 01 AC-189 (กฎข้อ 148) — overview ที่มีแต่ membership กลุ่มไม่บอกว่า "ยังไม่มีคำสั่งซื้อ",
@@ -12,26 +13,6 @@ test.use({
   evidenceTarget: { feature: "core", taskId: "CORE-92" },
   viewport: { width: 1280, height: 800 },
 })
-
-const SEARCH_ROUTE = "**/store/search**"
-
-type SearchResult = { hits: unknown[]; metadata: { count?: number } }
-
-// ให้ InstantSearch เห็นสินค้า 40 ชิ้น (หน้าละ 12 → 4 หน้า) โดยไม่ต้อง seed สินค้าเพิ่ม: แก้แค่ `metadata.count` ของผลจริง
-const inflateCount = (body: unknown): unknown => {
-  if (Array.isArray(body)) return body.map(inflateCount)
-  if (body && typeof body === "object") {
-    const obj = body as Record<string, unknown>
-    if ("hits" in obj && "metadata" in obj) {
-      const result = obj as SearchResult
-      return { ...result, metadata: { ...result.metadata, count: 40 } }
-    }
-    return Object.fromEntries(
-      Object.entries(obj).map(([k, v]) => [k, inflateCount(v)])
-    )
-  }
-  return body
-}
 
 test("AC-189: ลูกค้าที่มีแต่ membership กลุ่ม → overview ไม่มี ยังไม่มีคำสั่งซื้อ แต่มีลิงก์ ดูทั้งหมด", async ({
   page,
@@ -58,14 +39,7 @@ test("AC-189: /store ที่มี ≥ 2 หน้า → nav ของ Search
   step,
   evidence,
 }) => {
-  await page.route(SEARCH_ROUTE, async (route) => {
-    const response = await route.fetch()
-    if (!response.ok()) return route.fulfill({ response })
-    return route.fulfill({
-      response,
-      json: inflateCount(await response.json()),
-    })
-  })
+  await mockFourSearchPages(page)
   const pagination = page.getByTestId("product-pagination")
 
   await step(
