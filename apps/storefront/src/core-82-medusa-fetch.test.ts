@@ -159,6 +159,41 @@ describe("medusaFetch: header เท่ากับ sdk.client.fetch (AC-181 a)"
     expect(lastRequest().headers).toEqual({ ...rest, ...auth })
   })
 
+  // PAY-30 (spec 06 กฎข้อ 32a, AC-232): option `method: "DELETE"` (deleteLineItem) — method/header/body เท่ากับ sdk.client.fetch แบบ DELETE
+  it.each([
+    ["login + locale th", { authorization: "Bearer jwt_1" }, "th"],
+    ["ไม่ login + ไม่มี locale", {}, null],
+  ])("method DELETE (%s) เท่ากับ sdk.client.fetch", async (_label, auth, locale) => {
+    getAuthHeaders.mockResolvedValue(auth)
+    getLocale.mockResolvedValue(locale)
+    fetchMock.mockImplementation(async () => ok({ id: "line_1", deleted: true }))
+    const { config, medusaFetch } = await load()
+
+    await config.sdk.client.fetch("/store/carts/cart_1/line-items/line_1", {
+      method: "DELETE",
+      headers: { ...(await getAuthHeaders()) },
+    })
+    const viaSdk = lastRequest()
+    await expect(
+      medusaFetch("/store/carts/cart_1/line-items/line_1", undefined, auth, { method: "DELETE" })
+    ).resolves.toEqual({ id: "line_1", deleted: true })
+    const viaHelper = lastRequest()
+
+    expect(viaHelper.method).toBe("DELETE")
+    expect(viaHelper.method).toBe(viaSdk.method)
+    expect(viaHelper.headers).toEqual(viaSdk.headers)
+    expect(viaHelper.credentials).toBe(viaSdk.credentials)
+    expect(viaHelper.url).toBe(viaSdk.url)
+    expect(viaHelper.body).toBe(viaSdk.body)
+  })
+
+  it("ไม่ส่ง method → POST เหมือนเดิม (ผู้เรียกเดิมไม่เปลี่ยน)", async () => {
+    fetchMock.mockImplementation(async () => ok())
+    const { medusaFetch } = await load()
+    await medusaFetch("/store/carts/cart_1", { a: 1 }, {})
+    expect(lastRequest().method).toBe("POST")
+  })
+
   it("ไม่มี body → ไม่ส่ง body (แบบ sdk.store.cart.complete)", async () => {
     fetchMock.mockImplementation(async () => ok())
     const { medusaFetch } = await load()
