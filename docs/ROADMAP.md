@@ -1,20 +1,19 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-02 (ปิดรอบ 55 "ก่อนเปิดร้าน" — 7 task ☑ ยังไม่ release, ตารางรอบ 55 ย้ายไป history) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-12-02 (release v0.5.2 🚀 + เปิดรอบ 56 "การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า" — 17 task, ADR-041 accepted) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
 ## สรุปสถานะ (อ่านตรงนี้ก่อน)
 
-- **release ล่าสุด**: v0.5.1 (2026-12-01, #696 `c7fd49b0`, tag `v0.5.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.1)) — รอบ 54: CORE-104 #694
-  (เพิ่มลงตะกร้าหลัง login กลับหน้าที่กด) + เอกสาร #695 · ก่อนหน้า v0.5.0 (#693 — ขั้น B รอบ 53 OPS-45, OPS-47 Medusa 2.23.1 + รอบ 54 FS-41, CORE-102, CORE-103),
-  v0.4.2 (#686), v0.4.1 (#683) (ตาราง: history หัวข้อ "รอบ 52–53", "รอบ 54")
-- **ยังไม่ release (→ release ถัดไป)**: รอบ 55 ทั้ง 7 task — SEC-2a #699, SEC-2b #705, PAY-22 #702, PAY-25 #701, CORE-96 #700, CORE-97 #703, CORE-98 #698 (เสนอ v0.5.2) · owner **ยังไม่ go-live**
-- **รอบปัจจุบัน**: รอบ 55 "ก่อนเปิดร้าน" ปิดแล้ว 2026-12-02 (7 task ☑ — history หัวข้อ "รอบ 55") · ยังไม่มีรอบ 56 ·
-  รอบ 43 "หลัง go-live" (เหลือ 9 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: release รอบ 55 (เสนอ v0.5.2 — owner merge `develop → main`) · Q-R49-5/6 + `disabled={updating}` (รอบ 49) ·
-  เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
-- **ขั้นต่อไป**: deploy production ของ v0.5.1 (รวม v0.5.0) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
+- **release ล่าสุด**: v0.5.2 (2026-12-02, #707 `d2032fa0`, tag `v0.5.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.2)) — รอบ 55 "ก่อนเปิดร้าน" ทั้ง 7 task
+  (SEC-2a #699, SEC-2b #705, PAY-22 #702, PAY-25 #701, CORE-96 #700, CORE-97 #703, CORE-98 #698) — session หลัก merge + tag ตามที่ owner สั่ง ·
+  ก่อนหน้า v0.5.1 (#696 — CORE-104), v0.5.0 (#693 — ขั้น B รอบ 53 OPS-45, OPS-47 Medusa 2.23.1 + รอบ 54 FS-41, CORE-102, CORE-103) (ตาราง: history หัวข้อ "รอบ 52–53", "รอบ 54", "รอบ 55")
+- **ยังไม่ release (→ release ถัดไป)**: ไม่มี (develop = v0.5.2) · owner **ยังไม่ go-live**
+- **รอบปัจจุบัน**: รอบ 56 "การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า" (owner สั่ง 2026-12-02) — 17 task: FS-42–44 (spec 03, ADR-041) + บั๊ก UX 13 task
+  (PAY-29..31, CORE-105..113, GB-34) + CORE-99 (ย้ายจากรอบ 43) · รอบ 55 ปิดแล้ว (history "รอบ 55") · รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
+- **รอ owner ตัดสิน**: เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging) · (Q-R56-1..3, Q-R49-5/6 ตัดสินแล้ว 2026-12-02 — ดู "คำถามที่รอ owner")
+- **ขั้นต่อไป**: deploy production ของ v0.5.2 (รวม v0.5.0–v0.5.1) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
   go-live (checklist ข้อ 1–17) → **v1.0.0** · งานถัดไปเลือกจาก backlog / รอบ 43 ตามที่ owner สั่ง
 
 ### Release
@@ -30,10 +29,10 @@
 | v0.4.2 | 🚀 | 2026-12-01 | #686 (`73c714c0`), tag `v0.4.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.4.2) | รอบ 53 ขั้น A: OPS-44 #685 (Medusa 2.22.7) + OPS-46 #684 (runbook อัปเกรด/ย้อนกลับ) — Q-R53-1 = ก |
 | v0.5.0 | 🚀 | 2026-12-01 | #693 (`a80b4cf6`), tag `v0.5.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.0) | รอบ 53 ขั้น B: OPS-45 #687 (ถอด soft-delete ops-alert) + OPS-47 #688 (Medusa 2.23.1 + React 19/Express 5 + ภาคผนวก ADR-009) + เอกสาร #689 + รอบ 54: FS-41 #690, CORE-102 #691, CORE-103 #692 — owner สั่ง session หลัก merge + tag |
 | v0.5.1 | 🚀 | 2026-12-01 | #696 (`c7fd49b0`), tag `v0.5.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.1) | รอบ 54: CORE-104 #694 (เพิ่มลงตะกร้าหลัง login กลับหน้าที่กด) + เอกสาร #695 — owner สั่ง session หลัก merge + tag |
-| ยังไม่ release | ☑ ใน develop (`ab0914ed`) | — | — | รอบ 55: CORE-98 #698, SEC-2a #699, CORE-96 #700, PAY-25 #701, PAY-22 #702 (train #704), CORE-97 #703, SEC-2b #705 + เอกสาร #697 — เสนอ v0.5.2 |
+| v0.5.2 | 🚀 | 2026-12-02 | #707 (`d2032fa0`), tag `v0.5.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.2) | รอบ 55: CORE-98 #698, SEC-2a #699, CORE-96 #700, PAY-25 #701, PAY-22 #702 (train #704), CORE-97 #703, SEC-2b #705 + เอกสาร #697, #706 — owner สั่ง session หลัก merge + tag |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
-| หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 9 task (รวม OPS-41; 5 ตัวย้ายไปรอบ 55) |
+| หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 8 task (รวม OPS-41; 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56) |
 
 ป้าย release ในหัวข้อ M3–M7 ของ history (v0.3.0 … v1.0.0 🎯) เป็นแผนเดิมก่อนรวม release — ไม่ผูกกับเลข release จริงในตารางนี้
 
@@ -42,7 +41,41 @@
 ☐ ยังไม่ทำ · ◐ อยู่ใน PR · ☑ merge เข้า develop แล้ว · 🚀 release แล้ว · ✕ ปิด (owner ไม่ทำ / ไม่ต้องทำ) · ⏸ เลื่อนหลัง v1.0 · ∥ ทำขนานได้
 
 - `docs/spec/*.md` คง ☑ = merge เข้า develop แล้ว **ไม่ sync ☑→🚀** — ROADMAP เป็นที่เดียวที่บอกสถานะ release (owner 2026-11-12)
-- task ที่ merge หลัง v0.5.1 ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
+- task ที่ merge หลัง v0.5.2 ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
+
+## รอบ 56 — การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า (owner สั่ง 2026-12-02)
+
+ที่มา: backlog รอบ 48–55 (ข้อที่รับไปขีดฆ่าใน "Backlog follow-up" ด้านล่าง) · เลขกฎ/AC อยู่ในหัวข้อ "Follow-up รอบ 56" ของแต่ละ spec:
+spec 03 กฎข้อ 47–52 (AC-215–223, ADR-041 accepted 2026-12-02) · spec 06 กฎข้อ 31–33 (AC-230–233) · spec 04 กฎข้อ 60 (AC-234) · spec 01 กฎข้อ 166–174 (AC-235–245) ·
+CORE-99 = spec 01 กฎข้อ 155 (AC-196 — ย้ายจากรอบ 43) · "เอกสาร R56" = PR เอกสารเปิดรอบ 56 · ∥ ทุกตัว เว้นที่ระบุ
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| PAY-29 | 06 | (ชำระเงิน) `placeOrder` 401 ล้าง JWT + notice; PromptPay จ่ายแล้ว/poll 401 → `payment_received` | เอกสาร R56 | ✓ | ☐ |
+| PAY-30 | 06 | (ชำระเงิน) ข้อความ "จ่ายแล้ว แก้ตะกร้าไม่ได้" ทุก action แก้ตะกร้า (จำนวน/ลบ/วิธีส่ง/ที่อยู่) | เอกสาร R56 | ✓ | ☐ |
+| PAY-31 | 06 | (ชำระเงิน) หน้าจ่าย order: ปุ่มบัตรกดได้หลัง decline, `validation_error` พร้อมเพย์, constant ซ้ำ | เอกสาร R56 | ✓ | ☐ |
+| CORE-112 | 01 | (ชำระเงิน) radio ขั้น payment disabled ระหว่าง renew/รอ refresh + ไม่เด้งกลับ | เอกสาร R56 | ✓ | ☐ |
+| CORE-113 | 01 | (ชำระเงิน/session) nav หน้า dynamic อ่าน cart สด (token ค้างไม่แสดงจำนวนเก่า) | เอกสาร R56 | ✓ | ☐ |
+| FS-42 | 03 | (backend) route สินค้าของแคมเปญ `GET /store/flash-sales/:campaign_id/products` จาก target rule | เอกสาร R56 (ADR-041 accepted) | — | ☐ |
+| FS-43 | 03 | (storefront) หน้า "ดูทั้งหมด" `/<cc>/flash-sales/<id>` | FS-42 | ✓ | ☐ |
+| FS-44 | 03, 04 | (storefront) การ์ดหน้าแรก: แถวสินค้า ≤ 4 + ลิงก์ "ดูทั้งหมด" + ป้าย sold out "สิทธิ์ราคาพิเศษหมดแล้ว" สี muted (+ แก้ spec 04 กฎข้อ 29a เอง) | FS-42; merge หลัง FS-43 | ✓ | ☐ |
+| CORE-105 | 01 | ชื่อสินค้ายาวใน checkout ไม่ดันราคา + Select จำนวน disabled ระหว่างอัปเดต | เอกสาร R56 | ✓ | ☐ |
+| CORE-106 | 01 | "ค่าจัดส่ง: คำนวณในขั้นถัดไป" ก่อนเลือกวิธีจัดส่ง | เอกสาร R56 | ✓ | ☐ |
+| CORE-107 | 01 | อีเมลยาวไม่ล้น (order) / ไม่ตัดกลางโดเมน (checkout 1024) | เอกสาร R56 | ✓ | ☐ |
+| CORE-108 | 01 | chip "Default option" ไทย + ctrl/cmd-click เลขหน้า + vouchers ใช้ Pagination ของ shadcn | เอกสาร R56 | ✓ | ☐ |
+| CORE-109 | 01 | ป้าย `flash-card-sold-out` บรรทัดเดียวบนมือถือ (owner 2026-12-02: แยก task เอง ทำได้ทันที) | เอกสาร R56 | ✓ | ☐ |
+| CORE-110 | 01 | overview: `listOrders`/GB-8 ล้ม → ข้อความ error ไม่ใช่ "ยังไม่มีคำสั่งซื้อ"/ว่าง | เอกสาร R56 | ✓ | ☐ |
+| GB-34 | 04 | หน้ารายละเอียด draft order กลุ่ม → redirect หน้าจ่ายเงินของ order | เอกสาร R56 | ✓ | ☐ |
+| CORE-111 | 01 | จำนวนบน PDP คงค่าหลัง login แล้วกลับหน้าสินค้า | เอกสาร R56 | ✓ | ☐ |
+| CORE-99 | 01 | a11y ลิงก์/ปุ่ม: static ครอบทุกรูป, ~~"." ปุ่มสลับ~~ (→ SFUI-23), testid `cart-sign-in-link` (owner สั่ง 2026-12-02 — ย้ายจากรอบ 43) | — | ✓ | ◐ #708 |
+
+- **ลำดับ** (owner 2026-12-02 — ขนาน): กลุ่มชำระเงิน PAY-29, PAY-30, PAY-31, CORE-112, CORE-113 นำ · FS-42 → FS-43 ∥ FS-44 (build) ขนานไป (merge FS-43 ก่อน FS-44) ·
+  ที่เหลือ (CORE-105..111, GB-34) ตามมา · CORE-99 ◐ #708
+- **ไฟล์ร่วม** (ตัวที่ merge ทีหลัง sync): `lib/data/cart.ts` PAY-29 ↔ PAY-30 · `promptpay-payment/index.tsx` PAY-29 ↔ PAY-31 · `lib/data/flash-sales.ts` FS-43 ↔ FS-44 ·
+  `flash-sale/index.tsx` (`CardFlashView`)/`product-preview` CORE-109 ↔ FS-43/FS-44 (CORE-109 ทำได้ทันที — FS-43/FS-44 ที่ชนไฟล์ sync ตามหลัง) ·
+  `checkout/components/payment/index.tsx` CORE-112 (ถ้า PAY-29 เปลี่ยน signature `usePlaceOrder` CORE-112 sync) · static ของ CORE-99 พบจุดใน nav → CORE-99 แก้เอง (CORE-97 ☑ #703)
+- FS-43/FS-44 รัน e2e หน้าแรก/การ์ดสินค้าเดิมก่อน push (AC-223) · e2e Stripe (CI `storefront-e2e`; ในเครื่องเมื่อมี key): PAY-29, PAY-30, PAY-31 · integration หนัก: FS-42 (1 ไฟล์)
+- ปิดโดยไม่มี task: backlog รอบ 51 "JWT ใช้ไม่ได้หลัง restart" ส่วน `/account` แสดงชื่อ, `/cart` ว่าง, เพิ่มลงตะกร้าเงียบ → CORE-102 ☑ #691 (AC-207); เหลือเฉพาะ nav หน้า dynamic = CORE-113
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -68,11 +101,10 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ไม่อยู่ใน v0.3.1 (release ไปก่อนแล้ว) — release ใน v0.4.0 (#603) · ต้อง merge ก่อน go-live (ข้อ 13) · ∥ งานหลัง go-live ทุกตัว · `redact-pii.ts` ไม่มี task อื่นแตะ
 
-### หลัง go-live (☐ รอ owner สั่ง — CORE-96/97/98, PAY-22, PAY-25 ย้ายไปรอบ 55)
+### หลัง go-live (☐ รอ owner สั่ง — CORE-96/97/98, PAY-22, PAY-25 ย้ายไปรอบ 55; CORE-99 ย้ายไปรอบ 56 — owner สั่ง 2026-12-02)
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
-| CORE-99 | 01 | a11y ลิงก์/ปุ่ม: static ครอบทุกรูป, ~~"." ปุ่มสลับ~~ (→ SFUI-23), testid `cart-sign-in-link` | — | ✓ | ☐ |
 | CORE-100 | 01 | hygiene storefront: purity 3 ไฟล์, coverage/`COMPARE`, e2e chip, unit กฎ 151e | — | — | ☐ |
 | FS-26 | 03 | e2e hygiene flash: `stripeRefunds`/`ok` ร่วม + catch ของ helper | — | — | ☐ |
 | GB-33 | 04 | test hygiene: filter ของ AC-69b, เกณฑ์เวลาผูก `LOCK_TIMEOUT`, comment | — | — | ☐ |
@@ -83,7 +115,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | OPS-41 | 07 | (PII) `redactPii` แบบ parser นับความลึกวงเล็บ/ชั้น escape แทน regex — ปิดข้อยกเว้น d1/d2/d3 ของกฎ 22d + กรณีรู้แล้ว `cart_13rjFZ` (owner 2026-11-26; fixture ที่ `docs/spec/fixtures/OPS-41/`) | OPS-40 🚀 #562, spec/ADR ของ OPS-41 | — | ☐ |
 
 - **ไฟล์ร่วม** (ตัวที่ merge ทีหลัง sync): `docs/ops/production.md` PAY-23 → OPS-37 · `components/common/*` ADM-49 ↔ ADM-50 ·
-  static ของ CORE-99 พบจุดใน nav → CORE-99 แก้เอง (CORE-97 ☑ #703 แล้ว) · `ci.yml` OPS-37 (SEC-2b ☑ #705 แล้ว — อ่าน `ci.yml` ปัจจุบัน)
+  (CORE-99 → รอบ 56) · `ci.yml` OPS-37 (SEC-2b ☑ #705 แล้ว — อ่าน `ci.yml` ปัจจุบัน)
 - integration หนัก: GB-33 — จำกัดพร้อมกันตามเครื่อง
 - ไม่ทำ/backlog ของรอบนี้ (พร้อมเหตุผล): history หัวข้อ "รอบ 42 — ผลจริง"
 
@@ -93,12 +125,12 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 **ปิดรอบ 55 (review/qa/CI #698–#705 — ยังไม่มี task, owner ตัดสิน)**:
 - storefront (CORE-96/97/98, PAY-22/25)
-  - (CORE-98) overview: GB-8 ล้ม + ไม่มี order → ใต้ "คำสั่งซื้อล่าสุด" ว่าง; `listOrders` ล้มแต่ GB-8 = 0 → ยังแสดง "ยังไม่มีคำสั่งซื้อ" (ปัญหาแบบกฎข้อ 154a อีกฝั่ง)
-  - (CORE-96) race: `RadioGroup` ขั้น payment ไม่ disable ระหว่าง `renewSession` รอผล → `renewedFrom` กลับมา; qa O-1: RSC refresh ช้า ≥ 12 วิ แล้วเลือก manual → radio เด้งเป็นบัตร;
-    O-2: สรุป "ข้อมูลติดต่อ" ที่ 1024 ตัดอีเมลยาวกลางคำ
-  - `placeOrder` ได้ `unauthorized` หลังอ่าน cart สำเร็จ → ไม่มี notice/ไม่ล้าง JWT (นอกกฎข้อ 25)
-  - (PAY-25) `stripe-error.ts` `validation_error` คืนข้อความบัตรก่อน fallback พร้อมเพย์; `promptpay-payment/index.tsx:366` ข้อความซ้ำ `PROMPTPAY_CONFIRM_FAILED`;
-    qa: หน้าจ่าย order หลังบัตร decline ปุ่มบัตร disabled จนแก้เลขบัตร (ต่างจาก checkout)
+  - ~~(CORE-98) overview: GB-8 ล้ม + ไม่มี order → ใต้ "คำสั่งซื้อล่าสุด" ว่าง; `listOrders` ล้มแต่ GB-8 = 0 → ยังแสดง "ยังไม่มีคำสั่งซื้อ" (ปัญหาแบบกฎข้อ 154a อีกฝั่ง)~~ → รอบ 56 CORE-110
+  - ~~(CORE-96) race: `RadioGroup` ขั้น payment ไม่ disable ระหว่าง `renewSession` รอผล → `renewedFrom` กลับมา; qa O-1: RSC refresh ช้า ≥ 12 วิ แล้วเลือก manual → radio เด้งเป็นบัตร~~ → รอบ 56 CORE-112;
+    ~~O-2: สรุป "ข้อมูลติดต่อ" ที่ 1024 ตัดอีเมลยาวกลางคำ~~ → รอบ 56 CORE-107
+  - ~~`placeOrder` ได้ `unauthorized` หลังอ่าน cart สำเร็จ → ไม่มี notice/ไม่ล้าง JWT (นอกกฎข้อ 25)~~ → รอบ 56 PAY-29
+  - ~~(PAY-25) `stripe-error.ts` `validation_error` คืนข้อความบัตรก่อน fallback พร้อมเพย์; `promptpay-payment/index.tsx:366` ข้อความซ้ำ `PROMPTPAY_CONFIRM_FAILED`;
+    qa: หน้าจ่าย order หลังบัตร decline ปุ่มบัตร disabled จนแก้เลขบัตร (ต่างจาก checkout)~~ → รอบ 56 PAY-31
   - (CORE-97 review #703 nit) `cart-dropdown` อ่านหลัง `CART_UPDATED_EVENT` ได้ `undefined` ป้ายคงจำนวนเดิม (ไม่มี unit); `load()` ไม่กัน promise ค้างหลัง logout; `cart.ts` cast → overload;
     comment ที่ `cart-dropdown/index.tsx:99` ยังเขียนแค่ "5xx/network" ไม่มี 401 (กฎข้อ 153c — review #706)
 - e2e/CI (SEC-2b)
@@ -113,14 +145,14 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - (CORE-102 nit) `lib/data/cookies.ts:25` hard-code ชื่อ cookie; marker cookie `_medusa_session_check` ไม่ตั้ง `secure`
   - (CORE-102 qa O3) `getRequestOrigin` ใช้ `X-Forwarded-Host` เมื่อไม่ตั้ง `NEXT_PUBLIC_BASE_URL` (มีก่อน PR — prod บังคับตั้ง); (O4) หน้า `/<cc>/g/<token>` ใช้สถานะ login จาก cache — กด "เพิ่มที่อยู่" แล้วไม่มี `return_to` (`docs/evidence/core/CORE-102/REPORT.md`)
   - (CORE-103 O1) `return_to` ที่เข้ารหัสซ้อน (`%252F`) → 404; (O2) `return_to` ที่ query มี `%2F` ถูกปฏิเสธทั้งค่า → ไป `/<cc>/account` แทนหน้าเดิม
-  - PromptPay จ่ายแล้วแต่ session หมดอายุพอดี → ควรได้ `notice=payment_received` หลัง login
+  - ~~PromptPay จ่ายแล้วแต่ session หมดอายุพอดี → ควรได้ `notice=payment_received` หลัง login~~ → รอบ 56 PAY-29
   - (CORE-104 review nit 2 / qa O-2) `URLSearchParams` เข้ารหัส query ใหม่ (`~` → `%7E`) — URL ความหมายเดิมแต่ไม่ตรงตัวระดับ byte
   - (CORE-104 review nit 3) ลิงก์ที่มี `?notice=cart_added` แสดง "เพิ่มสินค้าลงตะกร้าแล้ว" ได้ทั้งที่ไม่ได้เพิ่ม (ข้อความคงที่ ไม่สะท้อนค่า)
   - (CORE-104 review nit 5 / qa O-1) `return_to` นอก layout `(main)` (เช่น checkout ที่ใส่ URL เอง) → `notice=cart_added` ค้างใน URL
   - (CORE-104 qa O-4) desktop: `nav-cart-dropdown` เปิดเอง 5 วินาทีหลังกลับหน้าสินค้า บัง notice/ตัวเลือกไซซ์ชั่วคราว (เสนอ owner 2026-12-01 ว่าแก้ได้ — owner ไม่ขอเปลี่ยน จึงคงไว้; เหมือนกดเพิ่มขณะ login อยู่);
-    (O-5) จำนวนที่เลือกบน PDP กลับเป็น 1 (จำนวนใน cart ถูก)
+    ~~(O-5) จำนวนที่เลือกบน PDP กลับเป็น 1 (จำนวนใน cart ถูก)~~ → รอบ 56 CORE-111 (O-4 คงไว้ตาม owner)
 - storefront/e2e
-  - (FS-41) ป้าย `flash-card-sold-out` ขึ้น 2 บรรทัดบนมือถือ
+  - ~~(FS-41) ป้าย `flash-card-sold-out` ขึ้น 2 บรรทัดบนมือถือ~~ → รอบ 56 CORE-109
   - flaky CI #694: `e2e/sfui-24c-line-rows.spec.ts:140` (AC-202/203, 1280 + 375) ล้มรอบแรก ผ่านเมื่อ retry — ไม่ใช่ไฟล์ที่ PR แตะ
 
 **รอบ 53 (OPS-47 #688, owner 2026-12-01)**: order edit ให้ flash แยกแคมเปญเท่า 2.22.7 (ต้อง ADR) — ตอนนี้ order ที่มี flash A แล้วเพิ่มสินค้าของ flash B
@@ -141,22 +173,23 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - `core-50-nav-narrow.spec.ts:171` ล้มบน macOS (font rendering ต่าง 1.27px) — CI ผ่าน
 
 **รอบ 52 (review #667)**: ตาราง `FlashSaleCartAllocation` ไม่มีการล้างแถวของ cart ที่ถูกทิ้ง (job ล้างตามอายุ) · dropdown ตะกร้ายิง route allocation ทุกครั้งที่เปิด (เฉพาะ cart ที่มี flash — ยอมรับ) ·
-(qa รอบ 52 O-1 — มีก่อนรอบ 52) ชื่อสินค้ายาวไม่มีช่องว่างใน `items-table` ของ checkout ที่ 375/390 ดันคอลัมน์ราคาออกนอกจอ ·
+~~(qa รอบ 52 O-1 — มีก่อนรอบ 52) ชื่อสินค้ายาวไม่มีช่องว่างใน `items-table` ของ checkout ที่ 375/390 ดันคอลัมน์ราคาออกนอกจอ~~ → รอบ 56 CORE-105 ·
 (FS-40) checkout ขอ allocation ทุก step (preview แสดงทุก step — ลดไม่ได้โดยไม่ cache ราคา; ยอมรับ ไม่ทำ) ·
 (review #681) `hasActiveFlashCampaign` ยังอ่าน `listFlashSaleConfigs({})` ทุกแถว (โตตามจำนวนแคมเปญ flash) — ทางเลือก: `listActivePromotions({ is_automatic: true, campaign: { id: { $ne: null } } })` แล้ว config `take: 1`
 
 **งาน CI รอบ 51 (#663/#665/#666)**: flaky ใหม่ `e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 (Enter ใน search drawer) ล้มครั้งแรกแล้วผ่านตอน retry ใน attempt 3 ของ run 46309055176 — ตั้ง task แก้ (ไม่ rerun เงียบ — ADR-037) · nit: JSON report ต่อ shard 17–30 MB (ตัด `attachments[].body` ก่อนอัปโหลด) · `--changed` ของ flaky summary นับเฉพาะ `apps/storefront/e2e/**`
 
 **รอบ 51** (review/qa ของ #640–#660):
-- (ตรวจ browser หลัง restart 2026-11-30) JWT เดิมใช้ไม่ได้หลัง restart backend (401) แต่หัวเว็บยังแสดง "ตะกร้า (3)" และหน้าบัญชีแสดงชื่อ ขณะที่ `/cart` ว่าง — storefront ควรล้าง session/พาไป login เมื่อ customer API ตอบ 401 (login ใหม่แล้วปกติ)
+- ~~(ตรวจ browser หลัง restart 2026-11-30) JWT เดิมใช้ไม่ได้หลัง restart backend (401) แต่หัวเว็บยังแสดง "ตะกร้า (3)" และหน้าบัญชีแสดงชื่อ ขณะที่ `/cart` ว่าง — storefront ควรล้าง session/พาไป login เมื่อ customer API ตอบ 401 (login ใหม่แล้วปกติ)~~
+  → `/account`/`/cart`/เพิ่มลงตะกร้าปิดโดย CORE-102 ☑ #691; nav หน้า dynamic → รอบ 56 CORE-113
 - เกณฑ์คัด: ทุกข้อที่ review/qa ของ #640–#660 ขอให้ตามต่อ/บันทึก (follow-up, backlog, task, "บันทึกไว้", "ควร…") และยังจริงบน develop `eebc0497` ·
   **ไม่รวม**: nit ที่ reviewer เขียนว่าไม่ต้องทำโดยไม่ขอให้บันทึก (#641 nit 1–2, #646 nit 1, #647 nit 1, #648 nit 3/5, #656 nit 4, re-review r51e #657 nit 1 `renewCount++`),
   ข้อที่แก้แล้วใน PR ถัดมา (qa PAY-28 U-2 → #656; #656 nit 1–3, #657 nit 1–5, #658 nit 1–4 → re-review r51e/qa) และด่าน merge
 - เงิน/ชำระเงิน
   - (qa FS-28) หลัง `checkout-refunded-notice` ปุ่มยืนยันยังกดได้ และ summary ยังแสดงราคา flash จนกว่า webhook จะมา (กดซ้ำไม่เกิด order/คืนเงินซ้ำ)
   - (qa FS-28) replay webhook `payment_intent.succeeded` หลังคืนเงินแล้ว เกิด alert `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` เตือนผิด (session ถูก reset หลังคืนเงิน — ADR-015 D)
-  - (qa PAY-28 U-1) หลังจ่ายแล้ว แก้จำนวน/วิธีจัดส่ง/ที่อยู่ ได้ข้อความ fallback "…กรุณาลองใหม่อีกครั้ง" ตามที่กฎข้อ 30d ยอมรับไว้ (action ที่ใช้ `sdk` ไม่เก็บ code)
-    แต่ผู้ใช้จะลองซ้ำทั้งที่จะล้มจนได้ order — qa เสนอให้ข้อความกฎข้อ 30d ขึ้นทุก action แก้ตะกร้า
+  - ~~(qa PAY-28 U-1) หลังจ่ายแล้ว แก้จำนวน/วิธีจัดส่ง/ที่อยู่ ได้ข้อความ fallback "…กรุณาลองใหม่อีกครั้ง" ตามที่กฎข้อ 30d ยอมรับไว้ (action ที่ใช้ `sdk` ไม่เก็บ code)
+    แต่ผู้ใช้จะลองซ้ำทั้งที่จะล้มจนได้ order — qa เสนอให้ข้อความกฎข้อ 30d ขึ้นทุก action แก้ตะกร้า~~ → รอบ 56 PAY-30
   - (review #652 nit 1) session บัตรที่ถูกปฏิเสธ (`requires_payment_method` + `last_payment_error`) แล้วแก้ cart โดยยอดไม่เปลี่ยน ถูกบันทึกเป็น `error`
     → `paymentStepDone` false → redirect ไปขั้น payment (degrade นุ่มนวล เลือกวิธีใหม่ได้)
   - (review #652 nit 2) `guardCart` query cart พร้อม `RESET_COLLECTION_FIELDS` แล้ว `assertCollectionNotPaid` query collection ซ้ำ = 2 query ต่อการแก้ cart (refactor ส่ง sessions ต่อได้)
@@ -176,12 +209,12 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
     storefront ไม่เกิดเพราะ server action ทำงานตามคิว
   - (re-review r51e #657 nit 2) session ใหม่มาถึงขณะ `notReady` ลูกค้าต้องกดชำระเอง และไม่เห็นข้อความยอดใหม่ (`amountChanged`) — ไม่ขัดกฎ 29d/f (บันทึกเพื่อปรับ UX)
 - storefront/UI
-  - (qa SFUI-24a ข้อ 1) อีเมลยาวไม่มีช่องว่างในหน้าสั่งซื้อสำเร็จ ส่วน "การจัดส่ง" ล้นทับคอลัมน์ "วิธีจัดส่ง" ที่ 390 (ภาพ 03 ใน `docs/evidence/r51/SFUI-24a/`)
-  - (qa SFUI-24a ข้อ 2) "ค่าจัดส่ง ฿0" ใน `/cart` และขั้นที่อยู่ ก่อนเลือกวิธีจัดส่ง (กฎ 115c เดิม) อาจเข้าใจว่าส่งฟรี
-  - (qa SFUI-24a ข้อ 3) order ซื้อกลุ่มที่ยังไม่จ่าย (draft) เปิดหน้ารายละเอียดคำสั่งซื้อได้ 404 — ดูยอดได้ในหน้าจ่าย
+  - ~~(qa SFUI-24a ข้อ 1) อีเมลยาวไม่มีช่องว่างในหน้าสั่งซื้อสำเร็จ ส่วน "การจัดส่ง" ล้นทับคอลัมน์ "วิธีจัดส่ง" ที่ 390 (ภาพ 03 ใน `docs/evidence/r51/SFUI-24a/`)~~ → รอบ 56 CORE-107
+  - ~~(qa SFUI-24a ข้อ 2) "ค่าจัดส่ง ฿0" ใน `/cart` และขั้นที่อยู่ ก่อนเลือกวิธีจัดส่ง (กฎ 115c เดิม) อาจเข้าใจว่าส่งฟรี~~ → รอบ 56 CORE-106 ("คำนวณในขั้นถัดไป" — owner 2026-12-02)
+  - ~~(qa SFUI-24a ข้อ 3) order ซื้อกลุ่มที่ยังไม่จ่าย (draft) เปิดหน้ารายละเอียดคำสั่งซื้อได้ 404 — ดูยอดได้ในหน้าจ่าย~~ → รอบ 56 GB-34 (redirect หน้าจ่ายเงิน — owner 2026-12-02)
   - (qa SFUI-24a ข้อ 4) โค้ดส่วนลดค่าส่งใส่ใน `/cart` ก่อนเลือกวิธีจัดส่งไม่ได้ — พฤติกรรมของ Medusa
-  - (qa SFUI-24b) chip ของ deep link `?product[refinementList][option_values][0]=Default option:Default option value` ยังแสดง "Default option: Default option value"
-    — ต้องมีกฎ/task ใหม่ (`current-refinements.tsx` `refinementLabel`)
+  - ~~(qa SFUI-24b) chip ของ deep link `?product[refinementList][option_values][0]=Default option:Default option value` ยังแสดง "Default option: Default option value"
+    — ต้องมีกฎ/task ใหม่ (`current-refinements.tsx` `refinementLabel`)~~ → รอบ 56 CORE-108
   - (review #648 nit 1) testid ชื่อสินค้า: `order/components/item` (order-completed/details) ยังใช้ `product-name` ขัดรายการ testid ในกฎ 159e (`product-title`)
     — planner ตัดสินเปลี่ยน testid (grep e2e ที่อ้าง `product-name`) หรือแก้ 159e
   - (review #648 nit 2) `order-pay/index.tsx:233`: GB-8 ไม่คืน `items.requires_shipping` → `isDigitalOnlyCart` false เสมอ (กลุ่มของสินค้า digital ในอนาคตจะแสดง "ค่าจัดส่ง ฿0")
@@ -210,21 +243,21 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 - owner 2026-11-29 ไม่ทำรอบนี้: ข้อ 10 "no limit" ของ dashboard · ข้อ 13 Next prefetch 404
 
 **รอบ 48** (คัดจากตารางรอบ 48 เดิม):
-- **backlog หลัง v0.4.0** (owner ตัดสิน — ยังไม่มี task/AC): การ์ด flash sale แสดงสินค้า · affiliate `product_ids` ·
-  error จาก server ราย field (Q4 รอบ 48 — server action คืน `fieldErrors`)
+- **backlog หลัง v0.4.0** (owner ตัดสิน — ยังไม่มี task/AC): ~~การ์ด flash sale แสดงสินค้า~~ → รอบ 56 FS-42–44 · affiliate `product_ids` → รอบ 57 ·
+  error จาก server ราย field (Q4 รอบ 48 — server action คืน `fieldErrors`) → รอบ 57 (คู่กับ Q-R49-5/6 — owner 2026-12-02; spec 09/05 + ADR-043 กำลังเขียน)
 - followup เล็กจาก review (ยังไม่มี task): `tsconfig` `downlevelIteration` → `target` ES2017 เมื่อขึ้น TS 6 · ลบ `common/icons/{eye,eye-off}.tsx` ·
   nit focus/`form.reset` ของ 11b · comment บรรทัด ~251 ของ `e2e/sfui-13-form-guard.unit.spec.ts`
 
 **รอบ 49–50** (คัดจากตารางรอบ 50 เดิม — รวม followup ของรอบ 49):
 - **backlog รอบ 50** (ยังไม่มี task — หลัง v0.4.0; ตรวจแล้วว่ายังไม่ถูกแก้ในรอบ 50):
-  - `vouchers-pagination` (`/account/vouchers`) ยังเป็นลิงก์ `underline` ของเดิม — ตกหล่นจาก audit (ไม่ใช่ `Pagination` ของ shadcn)
-  - `PaginationLink` ของ `store/components/pagination` และ `store-hits/pagination` `preventDefault` ทุกคลิก → cmd/ctrl-click เปิดแท็บใหม่ไม่ได้
+  - ~~`vouchers-pagination` (`/account/vouchers`) ยังเป็นลิงก์ `underline` ของเดิม — ตกหล่นจาก audit (ไม่ใช่ `Pagination` ของ shadcn)~~ → รอบ 56 CORE-108
+  - ~~`PaginationLink` ของ `store/components/pagination` และ `store-hits/pagination` `preventDefault` ทุกคลิก → cmd/ctrl-click เปิดแท็บใหม่ไม่ได้~~ → รอบ 56 CORE-108
   - `store/components/refinement-list/options-picker` ไม่มีผู้ render (`categories`/`collections` ส่ง `hideOptionsPicker` ทั้งคู่) — ลบ หรือเพิ่มใน inventory
   - e2e layout ของ `layout/components/country-select` เมื่อมีหลายประเทศ (ตอนนี้มีแค่ unit `side-menu`)
   - `aria-label` ของ `DeleteButton` (`ลบสินค้าออกจากตะกร้า`) ควรมีชื่อสินค้า
   - testid `billing-postcal-code-input` (`profile-billing-address`) สะกดผิด — เปลี่ยนต้องแก้ e2e ที่อ้างพร้อมกัน
   - e2e ช่องว่างล้วนของ `billing-province-input` ในที่อยู่ใบเสร็จของโปรไฟล์ (มีแค่กรณีว่าง)
-  - ข้อเสนอ review: Select จำนวนในตะกร้า `disabled={updating}` ระหว่างอัปเดต — **รอ owner** (คำถามรอบ 49)
+  - ~~ข้อเสนอ review: Select จำนวนในตะกร้า `disabled={updating}` ระหว่างอัปเดต — **รอ owner** (คำถามรอบ 49)~~ → รอบ 56 CORE-105 (owner ตัดสิน 2026-12-02 = ทำ)
   - ตรวจ autofill บน Safari/Firefox (กฎ 38 ยืนยันแค่ Chromium)
   - keyframe เก่าของ starter ที่ไม่มีผู้ใช้ใน `globals.css` (`ring`, `fade-in-right`, `fade-in-top`, `fade-out-top`, `slide-in`; `theme-css.test.ts` ยังอ้าง `animate-fade-in-top`)
   - test "Input ผิดก่อน → select ผิดตามหลัง" (focus ช่องแรก) ใน `select-field-error.test.tsx`
@@ -235,17 +268,20 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## คำถามที่รอ owner
 
-- **release ถัดไป**: รอบ 55 ทั้ง 7 task (#698–#705) อยู่ใน develop `ab0914ed` — เสนอ v0.5.2 เมื่อ owner พร้อม (owner merge `develop → main`)
+- **รอบ 56**: ไม่มีคำถามค้าง — คำตัดสิน owner 2026-12-02: ~~Q-R56-1~~ = ก (ADR-041 accepted — ทาง A + หน้า "ดูทั้งหมด" (i)) · ~~Q-R56-2~~ = ก (ใหม่ก่อน `created_at`) ·
+  ~~Q-R56-3~~ = ก (ป้าย sold out ระดับแคมเปญ "สิทธิ์ราคาพิเศษหมดแล้ว" สี muted) — spec 03 "Open questions (รอบ 56)" · บั๊ก UX: ข้อ 12 draft order กลุ่ม → หน้าจ่ายเงิน (GB-34),
+  ข้อ 15 "คำนวณในขั้นถัดไป" (CORE-106), ข้อ 16 Select จำนวน disabled ระหว่างอัปเดต (CORE-105) · CORE-109 แยกเป็น task เอง · CORE-99 สั่งทำ (ย้ายจากรอบ 43)
+- release v0.5.2 🚀 2026-12-02 (#707 `d2032fa0` — รอบ 55 ทั้ง 7 task + เอกสาร #697, #706; session หลัก merge + tag ตามที่ owner สั่ง)
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 55 (Q-R55-1/2 = ก, PAY-22 กฎข้อ 25d, ลบ artifact e2e ก่อนมี scanner 640 ตัว + ไม่ rotate `SEED_ADMIN_PASSWORD`): history หัวข้อ "รอบ 55"
-- release v0.5.1 🚀 2026-12-01 (#696 — CORE-104 #694 + เอกสาร #695; deploy ตาม runbook "อัปเกรด/ย้อนกลับ Medusa" เมื่อมาจาก < v0.5.0)
+- release v0.5.1 🚀 2026-12-01 (#696 — CORE-104 #694 + เอกสาร #695); deploy v0.5.1/v0.5.2 ตาม runbook "อัปเกรด/ย้อนกลับ Medusa" เมื่อมาจาก < v0.5.0
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 54 (สี FS-41, CORE-102/103, CORE-104 "ให้ยึดหลักหน้าก่อนหน้า" + 3 ข้อยกเว้น, release v0.5.0): history หัวข้อ "รอบ 54"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 52–53 (Q-R52-1..4, Q-R51-CI-1, Q-R53-1..3, OPS-47 ข้อ ก/(a)): history หัวข้อ "รอบ 52–53"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 44–51 (Q-R51-1..7, SFUI-24c, Q-R50-1/2, ADR-030–034 ฯลฯ): history หัวข้อ "รอบ 44–51"
 
-- **รอบ 49**: ADR-033 accepted, ~~Q-R49-1~~ = ก, ~~Q-R49-2~~ = ข, ~~Q-R49-3~~ = stack ได้, ~~Q-R49-4~~ = บังคับ (owner 2026-11-28) · ยังเปิด (ไม่ block รอบ 49):
-  - Q-R49-5 ย้าย component ร่วมของรอบ 48 (`Input`, `Checkbox`, spinner) ไปประกอบตามตัวอย่าง docs ของ shadcn ไหม — เสนอ ไม่ทำตอนนี้ (backlog หลัง v0.4.0)
-  - Q-R49-6 ใช้ `form` ของ shadcn (react-hook-form + zod — dependency ใหม่ 3 ตัว) ไหม — เสนอ ไม่ใช้ (server action เดิม)
-  - ข้อเสนอจาก review: Select จำนวนในตะกร้า `disabled={updating}` ระหว่างอัปเดต (เปลี่ยนพฤติกรรม) ทำไหม — เสนอ ไม่ทำก่อน v0.4.0 (backlog)
+- **รอบ 49**: ADR-033 accepted, ~~Q-R49-1~~ = ก, ~~Q-R49-2~~ = ข, ~~Q-R49-3~~ = stack ได้, ~~Q-R49-4~~ = บังคับ (owner 2026-11-28) · ตัดสินแล้วทั้งหมด (owner 2026-12-02):
+  - ~~Q-R49-5 ย้าย component ร่วมของรอบ 48 (`Input`, `Checkbox`, spinner) ไปประกอบตามตัวอย่าง docs ของ shadcn ไหม~~ **ตัดสินแล้ว (owner 2026-12-02) = ทำคู่กับ error รายช่อง ในรอบ 57**
+  - ~~Q-R49-6 ใช้ `form` ของ shadcn (react-hook-form + zod — dependency ใหม่ 3 ตัว) ไหม~~ **ตัดสินแล้ว (owner 2026-12-02) = ทำคู่กับ error รายช่อง ในรอบ 57** (spec 09/05 + ADR-043 — planner รอบ 57)
+  - ~~ข้อเสนอจาก review: Select จำนวนในตะกร้า `disabled={updating}` ระหว่างอัปเดต~~ **owner ตัดสิน 2026-12-02 = ทำ** → CORE-105 (รอบ 56)
 
 - **รอบ 43**: ไม่มีคำถามค้าง — คำตัดสิน owner 2026-11-25:
   - ~~Q-R43-ฉ~~ = ก (owner 2026-11-25) แก้เพิ่ม: 3 task (OPS-36, PAY-23, PAY-24) รวมใน v0.3.1 ไม่แยก v0.3.2 — v0.3.1 รอ 3 task นี้ merge ก่อน owner merge `develop → main`;
@@ -305,9 +341,10 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | รอบ 50 consistency + ที่อยู่ | 09 | 🚀 | 14 🚀 (#625…#638) | ADR-034 accepted 2026-11-28; v0.4.0 |
 | รอบ 51 ทดสอบด้วยมือก่อน v0.4.0 | 01, 03, 05, 06, 08, 09 | 🚀 | 13 🚀 + SEC-1 🚀 (#640–#660; เอกสาร #639, #644, #654, #661) | ADR-035/036/037 accepted 2026-11-29; v0.4.0; งาน CI OPS-42/43 + CORE-101 🚀 v0.4.1 (#666) |
 | รอบ 52 hotfix flash ราคาปกติส่วนเกิน | 03 | 🚀 | 12 🚀 (#668–#682) + ปิดรอบ | ADR-038 accepted; v0.4.1 (#683) |
-| รอบ 53 อัปเดต Medusa | 07 | ☑ (บางส่วน 🚀) | 2 🚀 + 2 ☑ | ADR-039 accepted; OPS-44/46 🚀 v0.4.2 (#686); OPS-45 #687, OPS-47 #688 (2.23.1) ☑ ยังไม่ release |
-| รอบ 43 | 01, 03, 04, 06–08 | ◐ | 5 🚀 + 9 ☐ | 4 🚀 ใน v0.3.1 (3 train #557 + OPS-39 #559); OPS-40 🚀 #562 ใน v0.4.0; 9 ตัวหลัง go-live (รวม OPS-41); 5 ตัวย้ายไปรอบ 55 |
-| รอบ 55 ก่อนเปิดร้าน | 01, 06, 07 | ☐ | 7 ☐ | SEC-2a/2b (ADR-040 accepted 2026-12-01) + 5 task จากรอบ 43 |
+| รอบ 53 อัปเดต Medusa | 07 | 🚀 | 4 🚀 | ADR-039 accepted; OPS-44/46 🚀 v0.4.2 (#686); OPS-45 #687, OPS-47 #688 (2.23.1) 🚀 v0.5.0 (#693) |
+| รอบ 43 | 01, 03, 04, 06–08 | ◐ | 5 🚀 + 8 ☐ | 4 🚀 ใน v0.3.1 (3 train #557 + OPS-39 #559); OPS-40 🚀 #562 ใน v0.4.0; 8 ตัวหลัง go-live (รวม OPS-41); 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56 |
+| รอบ 55 ก่อนเปิดร้าน | 01, 06, 07 | 🚀 | 7 🚀 (#698–#705; เอกสาร #697, #706) | SEC-2a/2b (ADR-040 accepted 2026-12-01) + 5 task จากรอบ 43; v0.5.2 (#707) |
+| รอบ 56 การ์ด flash + บั๊ก UX ลูกค้า | 01, 03, 04, 06 | ☐ | 17 ☐ | ADR-041 accepted 2026-12-02; FS-42–44 + 13 task UX + CORE-99 (ย้ายจากรอบ 43) |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 

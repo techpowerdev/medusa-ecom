@@ -2264,7 +2264,7 @@ none
         **ไม่ใช้ `item_total`/`shipping_total` ตามถ้อยคำของตัวเลือก ก ตรงตัว** เพราะใน 2.22.1 ทั้งสองหักส่วนลดแล้ว แต่ `discount_total` รวมส่วนลดเดียวกันอีก จะหักซ้ำเมื่อมีโปรโมชัน/flash (เช่นเคส AC-117)
         หรือส่วนลดค่าส่ง; เมื่อไม่มีส่วนลด ค่าเท่ากัน (`original_item_total = item_total`, `original_shipping_total = shipping_total`) ตรงตามเจตนาของ owner;
     (c) cart digital-only (spec 02 กฎข้อ 28a) ยังซ่อนแถวค่าจัดส่งเมื่อไม่มีค่าจัดส่งเก็บจริง — เงื่อนไขใช้ `original_shipping_total` แทน `shipping_subtotal`; ป้ายแถวสินค้าเป็น "ยอดรวมสินค้า (รวม VAT)" ทุกกรณี (**แก้รอบ 31, Q-C8 = ก owner 2026-11-13**: เมื่อ `discount_total > 0` ใช้ป้ายตามกฎข้อ 118 — ตัวเลข/field คงเดิม) —
-        ใน `cart-totals` ไม่มีคำ "ไม่รวมภาษี"/"ก่อน VAT" และ source ไม่อ้าง `item_subtotal`, `shipping_subtotal`, `discount_subtotal` หรือ `1.07`;
+        ใน `cart-totals` ไม่มีคำ "ไม่รวมภาษี"/"ก่อน VAT" และ source ไม่อ้าง `item_subtotal`, `shipping_subtotal`, `discount_subtotal` หรือ `1.07`; **(รอบ 56 — owner 2026-12-02)** cart ที่ไม่ใช่ digital-only และยังไม่มีวิธีจัดส่ง แสดง "คำนวณในขั้นถัดไป" แทนยอด 0 ตามกฎข้อ 167;
     (d) dropdown ของตะกร้า (กฎข้อ 81a) ไม่เปลี่ยน
 
 ### Acceptance criteria (รอบ 28)
@@ -3071,7 +3071,7 @@ Out of scope: เปลี่ยน URL ของ `/store` เป็น `?page=`
 - ~~**Q-C17**~~ **ตัดสินแล้ว (owner 2026-11-24) = (ก)** → กฎข้อ 149/AC-190 แก้ตามของจริง (หัว `OptionsPicker` ตรวจด้วย unit เพราะซ่อนบน collection/category ด้วย `hideOptionsPicker`; chip ป้ายกำกับตรวจ e2e บน `/th/store`) — บันทึกปิดรอบ 42
 
 ## Follow-up รอบ 43 (เสนอ — ปิดรอบ 42 2026-11-24; ☐ รอ owner สั่งทำ)
-Status: accepted สำหรับ CORE-96, CORE-97, CORE-98 (owner สั่งเข้ารอบ 55 "ก่อนเปิดร้าน" 2026-12-01 — ตรวจซ้ำกับโค้ดบน develop `790c93bd` หลัง SFUI/ADR-030, Medusa 2.23.1, CORE-102/103/104 แล้วแก้ path/ถ้อยคำในหัวข้อนี้) · CORE-99, CORE-100 draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ = ก owner 2026-11-25) · ที่มา: review/qa/builder #524–#546 ที่ยังเป็นจริงบน develop `599009b6` · เลขกฎ/AC ต่อจาก CORE-95 (กฎข้อ 151, AC-192)
+Status: accepted สำหรับ CORE-96, CORE-97, CORE-98 (owner สั่งเข้ารอบ 55 "ก่อนเปิดร้าน" 2026-12-01 — ตรวจซ้ำกับโค้ดบน develop `790c93bd` หลัง SFUI/ADR-030, Medusa 2.23.1, CORE-102/103/104 แล้วแก้ path/ถ้อยคำในหัวข้อนี้) · CORE-99 accepted — owner สั่งทำ 2026-12-02 (ย้ายเข้ารอบ 56) · CORE-100 draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ = ก owner 2026-11-25) · ที่มา: review/qa/builder #524–#546 ที่ยังเป็นจริงบน develop `599009b6` · เลขกฎ/AC ต่อจาก CORE-95 (กฎข้อ 151, AC-192)
 Out of scope: ลบ `OptionsPicker` (ดูรายการไม่ทำใน `docs/roadmap/history.md` หัวข้อ "รอบ 42 — ผลจริง"), งานรอบ 43 ใน spec อื่น (03 FS-26, 04 GB-33, 06 PAY-22..25, 07 OPS-36..38, 08 ADM-49..50)
 ### What Medusa already gives us (รอบ 43)
 | Need | Medusa provides | Use as-is / extend / custom |
@@ -3126,7 +3126,7 @@ Out of scope: ลบ `OptionsPicker` (ดูรายการไม่ทำใ
 | CORE-99 | a11y ลิงก์/ปุ่ม: static ครอบทุกรูป, `buttonClassName`, `expectSingleTabStop`, "." ของปุ่มสลับ, testid `cart-sign-in-link` (กฎข้อ 155); qa | `e2e/core-90-link-button.unit.spec.ts`, `e2e/support/keyboard.ts`, `modules/account/components/{login,register}`, `cart/components/sign-in-prompt`, ไฟล์ที่ static พบ | ~40 LOC + ~60 LOC test | AC-196 | PR เอกสารปิดรอบ 42 | ไฟล์ที่ static พบ (ถ้าชน CORE-97 — ตัวหลัง sync) |
 | CORE-100 | hygiene storefront: purity 3 ไฟล์, coverage/COMPARE, e2e chip, comment payload, unit กฎ 151e (กฎข้อ 156) | ไฟล์ในกฎข้อ 156 | ~30 LOC + ~60 LOC test | AC-197 | PR เอกสารปิดรอบ 42 | — |
 
-ลำดับ: ทั้งห้าตัวขนานกันได้ (∥) — ไม่มีไฟล์ร่วมกันเว้นแต่ static ของ CORE-99 พบจุดใน nav (ให้ CORE-97 แก้; CORE-97 อยู่รอบ 55 — ถ้า merge ก่อน CORE-99 ให้ CORE-99 แก้จุดใน nav เอง) · รอบ 55 (owner 2026-12-01): CORE-96, CORE-97, CORE-98
+ลำดับ: ทั้งห้าตัวขนานกันได้ (∥) — ไม่มีไฟล์ร่วมกันเว้นแต่ static ของ CORE-99 พบจุดใน nav (ให้ CORE-97 แก้; CORE-97 อยู่รอบ 55 — ถ้า merge ก่อน CORE-99 ให้ CORE-99 แก้จุดใน nav เอง) · รอบ 55 (owner 2026-12-01): CORE-96, CORE-97, CORE-98 · รอบ 56 (owner 2026-12-02): CORE-99 (CORE-97 ☑ #703 แล้ว — CORE-99 แก้จุดใน nav ที่ static พบเอง)
 ### Open questions (รอบ 43)
 - ~~**Q-C18**~~ **ตัดสินแล้ว (owner 2026-11-25) = (ก) คงไว้** ไม่มี task — คำถามเดิม: (review #535 — แจ้ง owner ตอนปิดรอบ) overview นับ "มีคำสั่งซื้อกลุ่ม" จาก GB-8 รวม membership ที่ `cancelled` (ความหมายเดิมของ CORE-78/กฎข้อ 136b) → ลูกค้าที่มีแต่กลุ่มที่ยกเลิกเห็นลิงก์ "ดูทั้งหมด" ไม่เห็น "ยังไม่มีคำสั่งซื้อ":
   (ก) **[Recommended]** คงไว้ — หน้า orders แสดง membership ที่ยกเลิกด้วย (ลูกค้าดูประวัติ/การคืนเงินได้) สองหน้าจึงตรงกัน; ไม่มีงาน;
@@ -3161,7 +3161,7 @@ none (ไม่มี model/workflow/route ใหม่ — PAY-26 เปลี�
      (d) method อื่นของ provider ไม่ override (รวม `deleteAccountHolder` — ข้อควรระวังใน ADR-035); dependency `@medusajs/payment-stripe` pin `2.22.1` ใน `apps/backend/package.json`
 158. (SFUI-24a — B2 สรุปยอด; owner 2026-11-29; **แทนกฎข้อ 81b, 115, 118, 120** — ข้อเหล่านั้นมีผลจน SFUI-24a merge) `CartTotals` (`modules/common/components/cart-totals`) เป็นสรุปยอด**ตัวเดียว**
      ของ `/cart`, checkout (ทุกขั้น), order-completed และ `/account/orders/details/[id]` (แทน `order/components/order-summary` — ลบไฟล์; คง wrapper `data-testid="order-summary"` + หัวข้อ "สรุปคำสั่งซื้อ"):
-     (a) แถวตามลำดับ: "รวมค่าสินค้า" (`cart-subtotal`, ป้าย `cart-subtotal-label`) · "ค่าจัดส่ง" (`cart-shipping`; ซ่อนตามกฎ 115c เดิม — digital-only ที่ไม่มีค่าส่ง) ·
+     (a) แถวตามลำดับ: "รวมค่าสินค้า" (`cart-subtotal`, ป้าย `cart-subtotal-label`) · "ค่าจัดส่ง" (`cart-shipping`; ซ่อนตามกฎ 115c เดิม — digital-only ที่ไม่มีค่าส่ง; **cart ที่ยังไม่มีวิธีจัดส่งแสดง "คำนวณในขั้นถัดไป" แทน ฿0 — กฎข้อ 167, รอบ 56**) ·
          "ส่วนลด (โค้ด <codes>)" (`cart-discount`, ป้าย `cart-discount-label`; แสดงเมื่อ > 0.005, ยอดลบ; หลายโค้ดคั่นด้วย ", ") ·
          "ภาษีมูลค่าเพิ่ม <rate>%" (`cart-taxes`, ป้าย `cart-taxes-label`; **แสดงเมื่อ > 0.005 เท่านั้น**; rate จาก `tax_lines.rate` ของรายการที่ไม่รวม VAT — ถ้ามีหลาย rate ป้ายไม่มี %) · เส้นคั่น · "ยอดรวมทั้งสิ้น" (`cart-total`);
          `data-value` ของทุกแถว = ค่าดิบก่อนปัด; ไม่มีคำ "รวม VAT", "รวม VAT แล้ว", "VAT", "ก่อนส่วนลด", "ไม่รวมภาษี" ในป้าย;
@@ -3460,14 +3460,14 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
 
 ### Open questions (รอบ 54)
 none — ข้อเสนอ task ต่อ (owner ตัดสิน): ใช้ `redirectIfSessionExpired` กับ server action อื่นที่ตอนนี้คืน `unauthorized` (ในหน้า cart/checkout/กลุ่ม) เพื่อให้ทุก flow ล้าง cookie เหมือนกัน;
-(review #691 nit 3) `addToCart`: error ที่ไม่ใช่ 401 ของ `getOrSetCart` throw ดิบ (ไม่ผ่าน `medusaError`) เหมือน develop — ยังไม่แก้
+(review #691 nit 3) `addToCart`: error ที่ไม่ใช่ 401 ของ `getOrSetCart` throw ดิบ (ไม่ผ่าน `medusaError`) เหมือน develop — ยังไม่แก้ · (รอบ 56) placeOrder 401 → PAY-29 (spec 06 กฎข้อ 31); action แก้ตะกร้าอื่นยังคืน `unauthorized` + `SIGN_IN_AGAIN_MESSAGE` ตามกฎข้อ 68/72 (ไม่อยู่ในรอบ 56)
 
 ## Follow-up รอบ 54 — CORE-103 (2026-12-01 — login แล้วกลับหน้าเดิม; owner สั่ง)
 Status: accepted (owner 2026-12-01 — เป้าหมาย/ข้อยกเว้นหน้า auth/ความปลอดภัย/`payment_received` ชนะ ตามคำสั่ง; ~~**ลำดับ `add_variant` ชนะ `return_to` (165d) และปลายทาง `/cart` ของเพิ่มลงตะกร้า (165a) เป็นทางที่ builder เลือกเพื่อคงกฎข้อ 26/AC-6 — owner ยังไม่ได้ตัดสิน แจ้งตอน merge**~~
 **owner ตัดสินแล้ว 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า"** — เพิ่มลงตะกร้าก่อนแล้วกลับหน้าที่กด (แทนปลายทาง `/cart`) — **แทนโดย CORE-104** (กฎข้อ 165a/d/f, AC-209), review #692) · ต่อจากกฎข้อ 164 (CORE-102), AC-207 · **ขยาย** `return_to` ของ CORE-14 (กฎข้อ 25), CORE-30 (กฎข้อ 87), CORE-39 (กฎข้อ 97), PAY-12 และ CORE-102 (กฎข้อ 164d/f/g)
 Goal (owner's words): "อยากให้ login เสร็จกลับมาหน้าเดิมก่อนหน้าได้ ยกเว้นกรณีหน้าที่เกี่ยวกับ auth เช่น login, register และอื่นๆถ้ามี"
 Out of scope: portal ของ affiliate (`/<cc>/affiliate/*` — actor `affiliate`, login ของตัวเองใน `lib/data/affiliate-portal.ts`, ไม่ใช้ `return_to`/`readReturnTo` ร่วมกับลูกค้า → ไม่แตะ);
-PromptPay ที่จ่ายแล้วแต่ session หมดระหว่าง poll (`promptpay-payment` → `/<cc>/account` เฉยๆ ตามเดิม — เป็นเรื่อง "จ่ายแล้ว" แบบกฎข้อ 151 ไม่ใช่การกลับหน้าเดิม); ไม่แตะ backend
+~~PromptPay ที่จ่ายแล้วแต่ session หมดระหว่าง poll (`promptpay-payment` → `/<cc>/account` เฉยๆ ตามเดิม — เป็นเรื่อง "จ่ายแล้ว" แบบกฎข้อ 151 ไม่ใช่การกลับหน้าเดิม)~~ **แทนโดย spec 06 กฎข้อ 31 (PAY-29 รอบ 56)**: `notice=payment_received`; ไม่แตะ backend
 
 ### What Medusa already gives us (CORE-103)
 | Need | Medusa provides | Use as-is / extend / custom |
@@ -3480,7 +3480,7 @@ PromptPay ที่จ่ายแล้วแต่ session หมดระห�
 ### Business rules (CORE-103)
 165. (CORE-103) login (และสมัครที่ login ให้ — `signup` ใช้ `continueAfterAuth` เดียวกัน) สำเร็จ → กลับหน้าที่ลูกค้าอยู่ก่อนไปหน้า login:
      (a) ทุกทางที่พาไปหน้า login พก `return_to` = path + query ของหน้านั้น: ลิงก์ "บัญชี" ใน nav (`nav-account-link`) และเมนูข้าง (`account-link`) และปุ่มเข้าสู่ระบบในตะกร้า
-         (`sign-in-button`) ผ่าน `AccountLink` (`modules/common/components/account-link` — `accountHrefFor`; อยู่ใน Suspense ของ `useSearchParams`, fallback = `/account` เฉยๆ);
+         (`cart-sign-in-link` — เดิม `sign-in-button`, เปลี่ยนโดย CORE-99 #708) ผ่าน `AccountLink` (`modules/common/components/account-link` — `accountHrefFor`; อยู่ใน Suspense ของ `useSearchParams`, fallback = `/account` เฉยๆ);
          gate ของ `/account` เมื่อ token ค้าง (กฎข้อ 164b/g) — หน้าย่อยของบัญชี, `/cart`, `/checkout` ที่ไม่ได้รับ searchParams ใช้ header `x-storefront-path` ที่ middleware ใส่ให้
          (path + query ไม่รวม `_rsc`; ค่าจาก client ถูกเขียนทับในทุกสาขาที่ส่ง request ต่อ — หน้าที่มี country, path ที่มี `.`, rewrite `/` — review #692) ใน `redirectIfStaleSession` เมื่อ query ยังไม่มี `return_to`; หน้ากลุ่ม (`group-join-button`) ใช้ URL ปัจจุบัน
          (ไม่ผ่าน → path ของหน้ากลุ่มตามกฎข้อ 87); ปุ่มสั่งซื้อที่ได้ `unauthorized` และ**ยังไม่จ่าย** → `return_to=/<cc>/checkout?step=review` (แทน `/<cc>/account` เฉยๆ ของกฎข้อ 134 a2/AC-192 d);
@@ -3545,3 +3545,139 @@ none — ทางที่เลือกเองและแจ้ง owner �
 
 ### Open questions (CORE-104)
 none — owner ยืนยัน 2026-12-01 ("ตามที่แนะนำ") ทั้ง 3 ข้อที่ builder เลือกเอง: (1) ฟอร์ม no-JS คงไป `/cart` (หน้าสินค้า static แจ้งผลบนหน้าเดิมไม่ได้หากไม่มี JS); (2) ปุ่ม `add-variant-confirm` ของลูกค้าที่ login อยู่แล้ว (กฎข้อ 58a) คงไป `/cart`; (3) `cart-added-notice` ไม่มีปุ่มปิดและไม่หายเอง — หายเมื่อเปลี่ยนหน้า
+
+## Follow-up รอบ 56 — บั๊ก UX ลูกค้า (2026-12-02 — owner สั่งทำทั้งหมด เรียงกลุ่ม 1 ก่อน)
+Status: accepted (owner 2026-12-02 สั่งทำ; ข้อ 15 "ค่าจัดส่ง → คำนวณในขั้นถัดไป" และข้อ 16 "Select จำนวน disabled ระหว่างอัปเดต" owner ตัดสินแล้ว — ปิดคำถามรอบ 49 ข้อนี้) ·
+ที่มา: ROADMAP "Backlog follow-up หลัง v0.4.0" (รอบ 49–55) + evidence `docs/evidence/{r51/SFUI-24a,core/CORE-96,core/CORE-104}/` — ตรวจทุกข้อกับโค้ดบน develop `97211f94` ·
+ต่อจากกฎข้อ 165, AC-209 (AC-210–214 เป็นของ SEC-2 spec 07, AC-215–223 ของการ์ด flash spec 03 รอบ 56 — รอบนี้ใช้ AC-235–245) · กลุ่ม 1 (ชำระเงิน/session) ส่วนใหญ่อยู่ใน spec 06 (PAY-29..31, กฎข้อ 31–33, AC-230–233);
+ข้อ 12 (draft order กลุ่ม) อยู่ใน spec 04 (GB-34, กฎข้อ 60, AC-234)
+Goal (owner's words): ดูรายการ 16 ข้อของ owner 2026-12-02 (ROADMAP รอบ 56) — หัวข้อนี้ครอบข้อ 5, 6 (กลุ่ม 1) และ 7–11, 13–16 (กลุ่ม 2)
+Out of scope: ข้อ 1–4 (spec 06), ข้อ 12 (spec 04); การ์ด flash sale แสดงสินค้า (spec 03 FS-42–44); ค่าส่งจริงแทน ฿10 (Q-F1 ก่อน go-live); refresh token อัตโนมัติ; backend
+
+### ผลตรวจกับโค้ดบน develop `97211f94` (ข้อที่ปิดโดยไม่มี task)
+- ข้อ 6 (JWT ใช้ไม่ได้หลัง restart backend) **ปิดแล้วบางส่วน**: หน้าบัญชีแสดงชื่อจาก cache → ปิดโดย CORE-102 (กฎข้อ 164b — `/account` อ่าน customer `no-store` แล้วพาไปหน้า login + notice, AC-207 ก);
+  `/cart` ว่าง/`/checkout` 404 → ปิดโดย CORE-102 (กฎข้อ 164f, AC-207 ง); เพิ่มลงตะกร้าเงียบ → ปิดโดย CORE-102 (AC-207 ข/ค); ตะกร้าใน nav บนหน้า static (หน้าแรก, PDP) อ่าน cart ใน browser แบบ `no-store`
+  → 401 = "อ่านไม่ได้" (CORE-97 กฎข้อ 153c — ไม่แสดงจำนวน) · **ที่ยังจริง**: หน้า dynamic (เช่น `/store`, collection, หน้าย่อยบัญชี) `CartButton` อ่าน cart ฝั่ง server แบบ `force-cache` (`cart-button/index.tsx:19`)
+  — key ของ data cache รวม header `authorization` → token เดิมที่ backend ไม่รับแล้วได้ cart เดิมจาก cache → "ตะกร้า (n)" → CORE-113 (กฎข้อ 174)
+- ข้ออื่น (5, 7–11, 13–16) ยังจริงทุกข้อ — สาเหตุอยู่ในกฎข้อ 166–174
+
+### What Medusa already gives us (รอบ 56)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ตาราง/แถวสินค้า, Select, RadioGroup, Pagination | shadcn ของ storefront (`table`, `select`, `radio-group`, `pagination` — ADR-030; ไม่แก้ `src/components/ui/*`) | ใช้ตามเดิม — ส่ง `disabled`/className จากผู้ใช้; vouchers ประกอบ `Pagination`/`PaginationLink` ตาม docs (`PaginationPrevious/Next` มีข้อความอังกฤษ "Previous/Next" ในไฟล์ CLI → ประกอบ `PaginationLink` + icon `lucide-react` + ข้อความไทยเอง) |
+| ยอด/ค่าส่งของ cart | `shipping_methods`, `original_shipping_total` ของ Store API; `CartTotals` + `priceBreakdown` ของเรา (กฎข้อ 158) | ขยาย — สถานะ "ยังไม่เลือกวิธีจัดส่ง" (กฎข้อ 167) |
+| facet ตัวเลือก + chip | `useCurrentRefinements`/`useRefinementList`/`usePagination` (`createURL`) ของ react-instantsearch; option "Default option" ของ Medusa admin (spec 09 กฎ 87) | ใช้ตามเดิม — แก้ป้าย/การคลิก (กฎข้อ 169) |
+| order ของลูกค้า / GB-8 | `listOrders` (Store API), `listGroupBuyMemberships` (GB-8) | ใช้ตามเดิม — แยกสถานะ "อ่านล้ม" (กฎข้อ 171) |
+| อ่าน cart ใน nav | `retrieveCart` ของ starter (+ `fresh`/`distinguishUnreadable` ของ CORE-19a/97) | ใช้ตามเดิม — server ใช้ `fresh` (กฎข้อ 174) |
+| จำค่าระหว่างไปหน้า login | — (Medusa/Next ไม่มี) | custom เล็ก: `sessionStorage` ของ browser ต่อแท็บ (กฎข้อ 172) — ไม่ใช่ cookie/state ฝั่ง server |
+
+### Data model / Workflows / API routes
+none (storefront เท่านั้น)
+
+### Business rules (รอบ 56)
+166. (CORE-105 — ข้อ 7, 16) แถวสินค้า `cart/components/item/index.tsx`:
+     (a) (ข้อ 7 — qa รอบ 52 O-1) `type="preview"` (`items-table` ของ checkout `cart/templates/preview.tsx`): ชื่อสินค้ายาวที่ไม่มีช่องว่าง (`product-title`) ตัดบรรทัดในเซลล์ของตัวเอง (`min-w-0` + `[overflow-wrap:anywhere]` หรือเทียบเท่า)
+          ที่ทุกความกว้าง — คอลัมน์ราคา (`product-unit-price`) อยู่ในจอและไม่ถูกดันออกนอก `items-table`; `type="full"` (การ์ด < small ของกฎข้อ 105) คงเดิม
+     (b) (ข้อ 16 — owner 2026-12-02) Select จำนวน (`product-select-button`) `disabled` ระหว่าง `updating` (ตั้งแต่เลือกจนได้ผลของ action — สำเร็จ/ล้ม) แล้วกลับมาใช้ได้; spinner คงเดิม; ค่าที่แสดงยัง controlled ด้วย `item.quantity` (กฎ 40b spec 09)
+167. (CORE-106 — ข้อ 15; owner 2026-12-02 — **แทนการแสดงยอด 0 ของกฎข้อ 158a/115c เดิมเมื่อยังไม่มีวิธีจัดส่ง**) "ค่าจัดส่ง" ก่อนลูกค้าเลือกวิธีจัดส่ง:
+     (a) `CartTotals` รับ prop `shippingPending` — ส่งเฉพาะจากหน้าที่เป็น cart: `cart/templates/summary.tsx` (`/cart`) และ `checkout/templates/checkout-summary` (ทุกขั้น) = `!isDigitalOnlyCart(cart) && !cart.shipping_methods?.length`;
+          ผู้ใช้ที่เป็น order (order-completed, รายละเอียด order, หน้าจ่าย order กลุ่ม) ไม่ส่ง — คงเดิม
+     (b) `shippingPending` → แถว "ค่าจัดส่ง" แสดงข้อความ `SHIPPING_PENDING_TEXT` = "คำนวณในขั้นถัดไป" ใน `cart-shipping` แทน "฿0"; `data-value` คงค่าดิบเดิม (0 — สูตรใน e2e เดิมยังรวมได้) + `data-pending="true"`
+     (c) digital-only ที่ไม่มีค่าส่ง → ซ่อนแถวตามเดิม (กฎข้อ 158a/115c); มีวิธีจัดส่งแล้ว (รวมค่าส่ง 0 จริง/ส่วนลดค่าส่ง) → จำนวนเงินตามเดิม; "ยอดรวมทั้งสิ้น" = `total` ของ Medusa ตามเดิม
+     (d) ข้อความเดียวกันทุกขั้นที่ยังไม่มีวิธีจัดส่ง (`/cart`, ขั้นที่อยู่, ขั้น delivery ก่อนเลือก) — ขั้นถัดจาก delivery ไปไม่ได้ถ้าไม่มีวิธีจัดส่ง (กฎข้อ 127 เดิม)
+168. (CORE-107 — ข้อ 8; qa SFUI-24a ข้อ 1, qa CORE-96 O-2) อีเมลยาวที่ไม่มีช่องว่าง:
+     (a) `order/components/shipping-details` (order-completed + รายละเอียด order): layout แบบสรุปของ checkout (กฎข้อ 96/CORE-38) — < sm เรียงแนวตั้ง, ≥ sm แถวเดียว คอลัมน์ `min-w-0` (`sm:w-1/3`) และ overflow-wrap สืบทอดถึงข้อความ
+          → `shipping-contact-summary` ไม่ทับ `shipping-method-summary` และหน้าไม่ล้นแนวนอนที่ 375/390
+     (b) `order-email` ของ `order/components/order-details` ตัดบรรทัดได้ (ไม่ล้น container)
+     (c) อีเมลในสรุป "ข้อมูลติดต่อ" (checkout `shipping-contact-email`, `billing-contact-summary`; order `shipping-contact-summary`) และ `order-email` render ผ่าน component/helper เดียว ที่ให้จุดตัดบรรทัดหลัง "@" และก่อน "." ของโดเมน (`<wbr>`)
+          → ส่วนโดเมนที่สั้นกว่าคอลัมน์ไม่ถูกตัดกลางคำ (เคส 1024: "…@example.c / om"); ส่วนที่ยาวกว่าคอลัมน์ยังตัดได้ (fallback overflow-wrap) — ข้อความ/การคัดลอกเท่าเดิม (`<wbr>` ไม่เพิ่มอักขระ)
+169. (CORE-108 — ข้อ 10, 14) หน้า store/บัญชี:
+     (a) (ข้อ 10 — qa SFUI-24b) chip ตัวกรอง (`current-refinements.tsx` `refinementLabel`) ของ `option_values` คู่ `Default option:Default option value` (ค่าคงที่ที่ export จาก `option-refinements.tsx` — spec 09 กฎ 87 ที่เดียว)
+          แสดง `DEFAULT_OPTION_CHIP_LABEL` = "สินค้าที่ไม่มีตัวเลือก" (ไทย) ยังกดลบได้; คู่อื่น (เช่น `Default option:แดง`) คงรูป "<option>: <ค่า>"
+     (b) (ข้อ 14) `PaginationLink` ของ `store/components/pagination` (orders/overview) และ `store-hits/pagination` (`/store`): คลิกซ้ายธรรมดา → `preventDefault` + `router.push`/`refine` ตามเดิม;
+          คลิกที่มี ctrl/meta/shift/alt หรือปุ่มกลาง → **ไม่** `preventDefault` (browser เปิด `href` ในแท็บ/หน้าต่างใหม่ตามปกติ) — helper เดียว (ผู้ใช้ 2 ที่) ใน `lib/util/`
+     (c) (ข้อ 14) `/account/vouchers` (`vouchers-pagination`): ประกอบจาก `Pagination`/`PaginationContent`/`PaginationItem`/`PaginationLink` ของ shadcn (แบบ SFUI-19c spec 09 กฎ 66) — ปุ่มก่อน/ถัดไปเป็น `PaginationLink`
+          (ข้อความไทย "หน้าก่อนหน้า"/"หน้าถัดไป" + icon chevron) คง testid `vouchers-prev`/`vouchers-next` และ href `?page=n` เดิม, หน้าปัจจุบันเป็น `PaginationLink isActive` (`aria-current="page"`) "หน้า n";
+          `aria-label` ของ nav เป็นไทย; ไม่มี class `underline` ของ starter
+170. (CORE-109 — ข้อ 9; FS-41 qa — ต่อจาก spec 03 กฎข้อ 46) ป้าย `flash-card-sold-out` (`products/components/flash-sale/index.tsx` `CardFlashView`) อยู่บรรทัดเดียว (`whitespace-nowrap`) ทุกความกว้าง;
+     กล่องราคาของการ์ด (`product-preview`, `store-hits`) ตัดป้าย/ราคาเป็นหน่วย (`flex-wrap`) — ราคาขึ้นบรรทัดใหม่แทนการหักป้าย; สี/ข้อความเดิม (กฎข้อ 46 spec 03)
+171. (CORE-110 — ข้อ 11; CORE-98 review — ปัญหาแบบกฎข้อ 154a อีกฝั่ง) overview บัญชี ส่วน "คำสั่งซื้อล่าสุด":
+     (a) `listOrders` ล้ม (`orders` = `null`) → ไม่แสดง `no-orders-message`; แสดง `overview-orders-error` "โหลดคำสั่งซื้อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" (ไม่ว่า GB-8 เป็นอย่างไร)
+     (b) ไม่มี order ปกติ (`[]`) และ GB-8 ล้ม (`null`) → `overview-orders-error` "โหลดคำสั่งซื้อแบบกลุ่มไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" (ข้อความเดียวกับ `group-orders-error` ของหน้า orders) + ลิงก์ "ดูทั้งหมด" (`overview-orders-view-all`)
+     (c) มี order ปกติ → รายการเดิม (GB-8 ล้มไม่แสดงข้อความ — หน้า orders แสดงเอง); ทุกแบบอื่นคงกฎข้อ 148a/154a–b; ข้อความ error ใช้ style เดียวกับ `group-orders-error` (`text-destructive`)
+172. (CORE-111 — ข้อ 13; CORE-104 qa O-5) จำนวนบน PDP หลัง login แล้วกลับหน้าสินค้า (กฎข้อ 165a/d/f):
+     (a) ลูกค้าที่ยังไม่ login (หรือ JWT ใช้ไม่ได้) เลือกจำนวน n แล้วกดเพิ่มลงตะกร้า → login → กลับ PDP เดิมพร้อม `cart-added-notice` → `product-quantity-select` แสดง n (variant เดิม) — เหมือนกรณี login อยู่แล้วที่จำนวนคงค่าที่เลือก
+     (b) จำฝั่ง browser ต่อแท็บ (`sessionStorage`) เฉพาะ `{ productId, variantId, quantity, at }` ตอนกดเพิ่ม; ใช้ครั้งเดียวเมื่อ PDP ของสินค้า/variant นั้น mount ภายใน 30 นาที แล้วลบ; ค่าไม่ผ่าน `clampLineItemQuantity` หรือคนละสินค้า → ไม่ใช้;
+          ไม่เปลี่ยน URL (AC-209 "URL = PDP เดิมตรงตัว"), ไม่มี cookie/metadata/route ใหม่; storage ใช้ไม่ได้ (private mode) → 1 ตามเดิม; ฟอร์ม no-JS คง 1 (กฎ 47a spec 09)
+173. (CORE-112 — ข้อ 5; CORE-96 qa O-1, ต่อจากกฎข้อ 152c และ spec 06 กฎข้อ 18) `RadioGroup` ขั้น payment (`checkout/components/payment/index.tsx`):
+     (a) `disabled` เพิ่มระหว่าง `renewSession` ทำงาน (ตั้งแต่เริ่มจนได้ผล action) และระหว่างรอ RSC refresh ของ session ใหม่ (`renewNotInCartYet` — เพดาน 10 วินาทีของกฎข้อ 18c เดิม) นอกเหนือ `awaitingPaidOrder || paidOrder.busy` เดิม
+     (b) หลังเลิกรอ (10 วินาที) radio กลับมาใช้ได้; ถ้าลูกค้าเลือกวิธีอื่นแล้ว refresh ที่มาช้ามี session ของวิธีเดิม → ตัวเลือกคงวิธีที่ลูกค้าเลือก (ไม่เด้งกลับ) และไม่ขึ้น notice ของวิธีเดิม
+          (builder หาสาเหตุการเด้ง เช่น remount/state เริ่มจาก `activeSession` แล้วแนบใน PR)
+174. (CORE-113 — ข้อ 6 ส่วนที่ยังจริง) `CartButton` (`layout/components/cart-button/index.tsx`) บนหน้า dynamic อ่าน cart ด้วย `retrieveCart(cartId, undefined, { fresh: true })` (ไม่ใช้ data cache ที่ key ผูกกับ token)
+     → token ที่ backend ไม่รับแล้วได้ "อ่านไม่ได้" (`undefined` → browser อ่านเอง → สถานะ error ของกฎข้อ 135/153c — ไม่แสดงจำนวนเก่า); หน้า static คงอ่านใน browser ตามเดิม; ไม่ล้าง JWT/ไม่ redirect (nav ไม่ใช่ flow ที่ต้องเป็นลูกค้า — กฎข้อ 153c)
+
+### Acceptance criteria (รอบ 56)
+- AC-235 (CORE-105, กฎข้อ 166a) e2e `e2e/core-105-cart-row-long-title.spec.ts` (prod build, 375×812 + 390×844, สินค้าที่ title เป็นคำเดียว ≥ 60 ตัวอักษร ไม่มีช่องว่าง — สร้างผ่าน admin API ใน test แล้วลบใน `finally`) ขั้น review ของ checkout:
+  `product-unit-price` ใน `items-table` มี `getBoundingClientRect().right` ≤ ความกว้าง viewport และ ≤ right ของ `items-table`, `document.documentElement.scrollWidth` ≤ viewport (**ล้มบน develop**); `product-title` สูง > 1 บรรทัด (ตัดในเซลล์);
+  e2e เดิม `core-47-cart-375-long-title`, `core-66-checkout-preview-unit-price`, `sfui-24c-line-rows`, `fs-34-split-rows` ผ่าน
+- AC-236 (CORE-105, กฎข้อ 166b) unit Vitest render `Item` ของจริง (Select ของ shadcn จริง, mock `updateLineItem` เป็น promise ที่ค้าง): เลือกจำนวนใหม่ → `product-select-button` `disabled` (และ `data-disabled`) ระหว่างรอ (**ล้มบน develop**);
+  resolve สำเร็จ/ล้ม → ใช้ได้อีก และ error เดิมแสดงตามกฎข้อ 106; e2e ทุก spec ที่อ้าง `product-select-button` ผ่าน (grep — เช่น `sfui-16-select`, `sfui-3c-select`, `core-44-cart-summary-qty`, `core-48-cart-insufficient-stock`, `core-72-cart-count-no-flash`, `fs-21-customer-limit`, `fs-34-split-rows`)
+- AC-237 (CORE-106, กฎข้อ 167) unit Vitest render `CartTotals`: `shippingPending` → `cart-shipping` ข้อความ = `SHIPPING_PENDING_TEXT` (import; อักษรไทย), ไม่มี "฿0", `data-value="0"`, `data-pending="true"`;
+  มี shipping method ยอด 0 → "฿0"; digital-only ไม่มีค่าส่ง → ไม่มี `cart-shipping`; ไม่ส่ง prop (order) → จำนวนเงินเดิม; unit ของ `summary.tsx`/`checkout-summary` ส่ง prop ตามกฎข้อ 167a;
+  e2e `e2e/core-106-shipping-pending.spec.ts` (prod build, 1280 + 375): ลูกค้ามี cart สินค้าจัดส่งที่ยังไม่มีวิธีจัดส่ง → `/th/cart` และ `/th/checkout?step=address`: `cart-shipping` ข้อความ = `SHIPPING_PENDING_TEXT` (**ล้มบน develop** — "฿0");
+  เลือกวิธีจัดส่งแล้ว (ขั้น review) → `cart-shipping` = ราคา option (สูตร AC-156 เดิม); e2e ที่อ่าน `cart-shipping` (`core-26`, `core-57`, `core-60`, `core-64`, `sfui-24a`, `sfui-24d`, `ev-7d`) ผ่าน
+- AC-238 (CORE-107, กฎข้อ 168) e2e `e2e/core-107-long-email.spec.ts` (prod build; cart email ยาว ≥ 50 ตัวอักษรก่อน "@" ไม่มีช่องว่าง + `@example.com`, manual payment):
+  (ก) order-completed ที่ 390×844 และ 375×812: `shipping-contact-summary` ไม่ซ้อนทับ `shipping-method-summary` (กล่องไม่ intersect), `scrollWidth` ≤ viewport, `order-email` อยู่ภายในความกว้างของ container (**ล้มบน develop**);
+  (ข) checkout ขั้น review ที่ 1024×768: ใน `shipping-contact-email` ช่วงข้อความ "example.com" มี `Range.getClientRects().length` = 1 (ไม่ถูกตัดกลางคำ) (**ล้มบน develop**) และ `textContent` เท่ากับอีเมลเดิมตรงตัว;
+  e2e เดิมที่อ้าง `shipping-contact-summary`/`order-email`/`shipping-address-summary` ผ่าน (`core-38-mobile-layout`, `sfui-5d-account-order`, `thai-ui-checkout` ฯลฯ)
+- AC-239 (CORE-108, กฎข้อ 169a) unit Vitest `refinementLabel`: `Default option:Default option value` → `DEFAULT_OPTION_CHIP_LABEL` (**ล้มบน develop**), `Default option:แดง` → "Default option: แดง", `ขนาด:M` → "ขนาด: M";
+  e2e `/th/store?product[refinementList][option_values][0]=Default option:Default option value` (route mock ของ search response แบบ AC-77 spec 09): `remove-refinement` มีข้อความ = `DEFAULT_OPTION_CHIP_LABEL` (อักษรไทย) และไม่มีข้อความ "Default option"; กดแล้ว chip หาย
+- AC-240 (CORE-108, กฎข้อ 169b/c) unit Vitest render `Pagination` และ `SearchPagination` ของจริง: คลิกพร้อม `metaKey`/`ctrlKey`/`shiftKey` หรือปุ่มกลาง → `defaultPrevented` = false และไม่เรียก `router.push`/`refine` (**ล้มบน develop**); คลิกธรรมดา → preventDefault + เรียก 1 ครั้ง;
+  e2e `/th/store` ≥ 2 หน้า (route mock แบบ AC-189): ctrl+click (`modifiers: ["ControlOrMeta"]`) ลิงก์หน้า 2 → เกิดหน้าใหม่ (`context.waitForEvent("page")`) ที่ URL มีพารามิเตอร์หน้า 2 และหน้าเดิมยังอยู่หน้า 1;
+  `/th/account/vouchers` (> 20 ใบ — fixture ของ `ev-7e-vouchers-partner`): `vouchers-pagination` มี `data-slot="pagination"`, `vouchers-next` ไม่มี class `underline` และข้อความอักษรไทย; e2e `ev-7e-vouchers-partner`, `core-68-orders-pagination`, `core-92-overview-pagination`, `core-98-search-pagination-focus`, `sfui-19c-search-pagination`, `sfui-19d-refinements`, `core-93-label-chip` และ unit `ev-7e-vouchers-page.test.ts` ผ่าน
+- AC-241 (CORE-109, กฎข้อ 170) e2e (ต่อใน `e2e/fs-41-card-sold-out-muted.spec.ts` หรือไฟล์ใหม่ `e2e/core-109-flash-label-one-line.spec.ts`) แคมเปญ sold_out → การ์ด collection ที่ 375×812 และ 390×844:
+  `flash-card-sold-out` สูง ≤ line-height + padding บน/ล่าง + 1px (บรรทัดเดียว) (**ล้มบน develop** — 2 บรรทัด) และ right ≤ right ของ `product-wrapper`; สี/ข้อความตาม AC-48 ของ spec 03 เดิม;
+  `sfui-21-consistency.unit.spec.ts`, `flash-sale-fs16`, `fs-33-pdp-regular-price` ผ่าน
+- AC-242 (CORE-110, กฎข้อ 171) unit Vitest render `Overview` + page `account/@dashboard/page.tsx` (mock `listOrders` throw / GB-8 null): (ก) `listOrders` ล้ม + GB-8 = 0 → ไม่มี `no-orders-message`, มี `overview-orders-error` ข้อความ (ก) (**ล้มบน develop**);
+  (ข) `[]` + GB-8 ล้ม → `overview-orders-error` ข้อความ (ข) + `overview-orders-view-all` (**ล้มบน develop** — ส่วนว่าง); (ค) มี order + GB-8 ล้ม → รายการ ไม่มี error; (ง) `[]` + GB-8 = 0 → `no-orders-message` เดิม; ข้อความทั้งสองมีอักษรไทย;
+  AC-195 (CORE-98) เดิมผ่าน
+- AC-243 (CORE-111, กฎข้อ 172) e2e ต่อใน `e2e/core-104-add-to-cart-return.spec.ts` (ก): หลัง login กลับ PDP → `product-quantity-select` `data-value="2"` (**ล้มบน develop** — "1"); reload → "1" (ใช้ครั้งเดียว);
+  unit Vitest helper ของการจำ: เกิน 30 นาที/สินค้าอื่น/variant อื่น/ค่าเกินช่วง → ไม่ใช้, อ่านแล้วลบ, `sessionStorage` throw → 1; e2e `core-24-pdp-quantity`, `sfui-16-select` ผ่าน
+- AC-244 (CORE-112, กฎข้อ 173) unit Vitest render ขั้น payment ของจริง (`RadioGroup` ของ shadcn จริง — ไม่ mock; mock `initiatePaymentSession` เป็น promise ที่ควบคุมได้, fake timers):
+  ระหว่าง `renewSession` รอผล → radio ทุกตัว `disabled`/`data-disabled` (**ล้มบน develop**); ผล ok + cart ยังไม่ refresh → ยัง disabled; rerender ด้วย session ใหม่ → ใช้ได้; ครบ 10 วินาทีไม่มา → ใช้ได้;
+  เลือก manual หลังเลิกรอ แล้ว rerender ด้วย cart ที่มี session บัตรใหม่ → `aria-checked` อยู่ที่ manual (builder แนบผลบน develop ใน PR); e2e `core-19f*`, `pay-14-stale-session`, unit Vitest `src/pay-16-*.test.ts`, `core-89-payment-summary-mobile`, `sfui-3d-payment` ผ่าน
+- AC-245 (CORE-113, กฎข้อ 174) unit Vitest render `CartButton` (mock `headers` มี host, cookie cart, `retrieveCart`): เรียก `retrieveCart` ด้วย `{ fresh: true }` (**ล้มบน develop**); `retrieveCart` คืน `null` (401/อ่านไม่ได้) → `CartDropdown` ได้ `cart` = `undefined`;
+  e2e `core-97-nav-cart`, `core-72-cart-count-no-flash`, `core-91-cart-dropdown-known`, `core-77-cart-label-error`, `core-19a-nav-cart-search` ผ่าน (ฉากจริง "token เดิมถูกปฏิเสธหลัง restart backend" ทำซ้ำใน e2e ไม่ได้ — ใช้ unit + qa ด้วยมือบน prod build: เปลี่ยน JWT secret ของ backend แล้ว restart)
+
+### Non-functional (รอบ 56)
+- CORE-113: หน้า dynamic ที่มี cookie cart ยิง `GET /store/carts/:id` แบบไม่ cache 1 ครั้งต่อการ render (แทน data cache) — ยอมรับ แลกกับไม่แสดงจำนวนเก่า (หน้า static ไม่เปลี่ยน); ทางอื่นไม่มี request เพิ่ม
+- CORE-111: เก็บใน `sessionStorage` เฉพาะ id สินค้า/variant + จำนวน (ไม่มีข้อมูลส่วนบุคคล)
+
+### Test plan (รอบ 56)
+| ระดับ | AC |
+|---|---|
+| unit Vitest (component/helper render ของจริง ตามบทเรียน PAY-16 — ไม่ mock component UI ทั้งก้อน) | AC-236, AC-237, AC-239, AC-240, AC-242, AC-243, AC-244, AC-245 |
+| e2e prod build (Playwright, ระบุ path เต็ม) + qa | AC-235, AC-237, AC-238, AC-239, AC-240, AC-241, AC-243 |
+
+TDD: ทุกข้อที่เขียน "ล้มบน develop" เขียนก่อน · regression: ก่อน push รัน e2e ทุก spec ที่อ้างหน้า/testid ที่แตะ (รายชื่อใน AC และ grep ใน `apps/storefront/e2e/`) · evidence `docs/evidence/r56/<TASK>/`
+
+### Tasks (รอบ 56)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| CORE-112 | (กลุ่ม 1 ข้อ 5) radio ขั้น payment disabled ระหว่าง renew/รอ refresh + ไม่เด้งกลับ (กฎข้อ 173) | `modules/checkout/components/payment/index.tsx`, unit ใหม่ | ~20 LOC + ~150 test | AC-244 | PR เอกสารรอบ 56 | ✓ | `payment/index.tsx` (PAY-29 ไม่แตะ — ถ้า `usePlaceOrder` เปลี่ยน signature ตัวหลัง sync) |
+| CORE-113 | (กลุ่ม 1 ข้อ 6) nav หน้า dynamic อ่าน cart สด (กฎข้อ 174) | `modules/layout/components/cart-button/index.tsx`, unit | ~3 LOC + ~60 test | AC-245 | PR เอกสารรอบ 56 | ✓ (qa ด้วยมือ restart backend) | — |
+| CORE-105 | (ข้อ 7, 16) แถวสินค้า: ชื่อยาวใน preview ไม่ดันราคา + Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166) | `modules/cart/components/item/index.tsx`, unit + e2e ใหม่ | ~10 LOC + ~180 test | AC-235, AC-236 | PR เอกสารรอบ 56 | ✓ | — |
+| CORE-106 | (ข้อ 15) "ค่าจัดส่ง: คำนวณในขั้นถัดไป" ก่อนเลือกวิธีจัดส่ง (กฎข้อ 167) | `modules/common/components/cart-totals/index.tsx`, `modules/cart/templates/summary.tsx`, `modules/checkout/templates/checkout-summary/index.tsx`, unit (`src/sfui-24a-cart-totals.test.ts` เพิ่มเคส) + e2e ใหม่ | ~25 LOC + ~150 test | AC-237 | PR เอกสารรอบ 56 | ✓ | — |
+| CORE-107 | (ข้อ 8) อีเมลยาวไม่ล้น/ไม่ตัดกลางโดเมน (กฎข้อ 168) | `modules/order/components/{shipping-details,order-details}/index.tsx`, `modules/checkout/components/addresses/index.tsx`, component อีเมลใหม่ใน `modules/common/components/`, e2e ใหม่ | ~45 LOC + ~150 test | AC-238 | PR เอกสารรอบ 56 | ✓ | — |
+| CORE-108 | (ข้อ 10, 14) chip "Default option" + ctrl/cmd-click เลขหน้า + vouchers ใช้ Pagination ของ shadcn (กฎข้อ 169) | `modules/store/components/{store-refinements/{current-refinements,option-refinements}.tsx, pagination/index.tsx, store-hits/pagination.tsx}`, `app/[countryCode]/(main)/account/@dashboard/vouchers/page.tsx`, helper ใหม่ `lib/util/` (+ test), unit (+ `ev-7e-vouchers-page.test.ts`), e2e | ~70 LOC + ~220 test | AC-239, AC-240 | PR เอกสารรอบ 56 | ✓ | — |
+| CORE-109 | (ข้อ 9) ป้าย `flash-card-sold-out` บรรทัดเดียวบนมือถือ (กฎข้อ 170) | `modules/products/components/flash-sale/index.tsx` (`CardFlashView`), `modules/products/components/product-preview/index.tsx`, (`store/components/store-hits/index.tsx` ถ้ากล่องราคาเป็นของตัวเอง), e2e | ~5 LOC + ~60 test | AC-241 | PR เอกสารรอบ 56 | ✓ | `flash-sale/index.tsx`, `product-preview` กับ FS-43/FS-44 (spec 03) — **owner 2026-12-02: CORE-109 แยกเป็น task เอง ทำได้ทันที**; FS-43/FS-44 ที่ชนไฟล์ sync ตามหลัง |
+| CORE-110 | (ข้อ 11) overview: `listOrders`/GB-8 ล้ม ไม่บอก "ยังไม่มีคำสั่งซื้อ"/ไม่ว่างเงียบ (กฎข้อ 171) | `modules/account/components/overview/index.tsx`, `app/[countryCode]/(main)/account/@dashboard/page.tsx`, unit | ~20 LOC + ~100 test | AC-242 | PR เอกสารรอบ 56 | ✓ | — |
+| CORE-111 | (ข้อ 13) จำนวนบน PDP คงค่าหลัง login แล้วกลับหน้าสินค้า (กฎข้อ 172) | `modules/products/components/product-actions/index.tsx`, helper ใหม่ `lib/util/` (+ test), e2e `core-104-add-to-cart-return.spec.ts` | ~40 LOC + ~120 test | AC-243 | PR เอกสารรอบ 56 | ✓ | `product-actions/index.tsx` — FS-42–44 ไม่แตะ (ถ้าแตะภายหลัง ตัวที่ merge ทีหลัง sync) |
+
+ลำดับ (owner 2026-12-02 — ขนาน): กลุ่มชำระเงิน PAY-29, PAY-30, PAY-31 (spec 06), CORE-112, CORE-113 นำ · FS-42→43→44 (spec 03) ขนานไป · ที่เหลือ CORE-105, CORE-106, CORE-107, CORE-108, CORE-109, CORE-110, GB-34 (spec 04), CORE-111 ตามมา (CORE-109 ทำได้ทันที) ·
+ทุกตัวขนานกันได้ (∥) — ไม่มีไฟล์ร่วมกันใน spec 01 รอบ 56; ไฟล์ร่วมข้าม spec: ดูคอลัมน์ "ชนไฟล์" และ spec 06 รอบ 56
+
+### Open questions (รอบ 56)
+none — คำตัดสินของ planner (แก้ได้ถ้า owner ไม่เห็นด้วย): (1) chip ของ deep link "Default option" แสดง "สินค้าที่ไม่มีตัวเลือก" (ยังลบได้) แทนการซ่อน chip/ลบตัวกรองเอง — ลูกค้ายังรู้ว่ามีตัวกรองอยู่;
+(2) "คำนวณในขั้นถัดไป" ใช้ข้อความเดียวรวมถึงขั้น delivery ก่อนเลือก (ข้อความ owner); (3) จำนวนบน PDP จำด้วย `sessionStorage` ต่อแท็บ 30 นาที (ไม่แตะ URL ของ AC-209);
+(4) nav หน้า dynamic อ่าน cart แบบไม่ cache (+1 request ต่อการ render หน้า dynamic ที่มี cookie cart); (5) vouchers คงรูปปุ่มก่อน/ถัดไป (ไม่เปลี่ยนเป็นเลขหน้า) เพื่อคง testid/e2e เดิม
