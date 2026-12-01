@@ -117,9 +117,12 @@ test.beforeAll(async ({ request }) => {
   const f1Products: string[] = []
   for (let i = 1; i <= 5; i++) f1Products.push(await productWithImage(request, `FS44A${i}`, seed.thumbnail))
   const f2Product = await productWithImage(request, "FS44B", seed.thumbnail)
+  const { productId: f3Product } = await createFlashProduct(request, admin, "FS44C", 100)
   ids.f1 = await flashCampaign(request, "FS44-F1", [{ attribute: "items.product.id", operator: "in", values: f1Products }])
   ids.f2 = await flashCampaign(request, "FS44-F2", [{ attribute: "items.product.id", operator: "in", values: [f2Product] }])
+  // F3: rule `ne` แปลงไม่ได้ → route คืน 0 ชิ้น (กฎข้อ 48c) — คู่กับ rule `in` สินค้าของ test เอง ไม่ให้ Medusa ลดราคาทุกสินค้าใน DB ที่ suite อื่นใช้ร่วม
   ids.f3 = await flashCampaign(request, "FS44-F3", [
+    { attribute: "items.product.id", operator: "in", values: [f3Product] },
     { attribute: "items.product.collection_id", operator: "ne", values: [`pcol_fs44_none_${Date.now()}`] },
   ])
   createdAt = Date.now()
@@ -159,6 +162,8 @@ test("AC-220 (a–c): F1 4 ชิ้นตามลำดับ route + รา�
     await expect(original).toHaveCSS("text-decoration-line", /line-through/)
     const amount = async (el: Locator) => Number((await el.innerText()).replace(/[^\d.]/g, ""))
     expect(await amount(flash), "ราคา flash < ราคาปกติ").toBeLessThan(await amount(original))
+    // ลด 20% ของแคมเปญนี้เท่านั้น (ไม่มีแคมเปญอื่นของ test ซ้อน — F3 จำกัดสินค้าของตัวเอง)
+    expect(await amount(flash)).toBe((await amount(original)) * 0.8)
   }
   await expect(f1.getByTestId("flash-card-sold-out")).toHaveCount(0)
   const viewAll = f1.getByTestId("flash-campaign-view-all")
@@ -197,10 +202,16 @@ test("AC-220 (d): 375px แถวสินค้า 2×2 อยู่ในก�
   expect(boxes[2].y, "ชิ้นที่ 3 ขึ้นแถวใหม่").toBeGreaterThan(boxes[0].y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth), "หน้าไม่เลื่อนแนวนอน").toBeLessThanOrEqual(375)
   const card = await box(f1)
+  await expect(items.first().getByTestId("flash-price")).toBeVisible({ timeout: 15_000 })
   for (const b of boxes) {
     expect(b.x).toBeGreaterThanOrEqual(card.x - 0.5)
     expect(b.x + b.width).toBeLessThanOrEqual(card.x + card.width + 0.5)
     expect(b.y + b.height).toBeLessThanOrEqual(card.y + card.height + 0.5)
+  }
+  await f1.scrollIntoViewIfNeeded()
+  for (let i = 0; i < 4; i++) {
+    await items.nth(i).scrollIntoViewIfNeeded()
+    await expect(items.nth(i).locator("img")).toHaveJSProperty("complete", true)
   }
   await f1.scrollIntoViewIfNeeded()
   await evidence("02-home-flash-card-375")

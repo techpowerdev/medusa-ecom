@@ -1006,9 +1006,9 @@ none
   (b) การ์ด F2 มี 1 ชิ้นและไม่มี `flash-campaign-view-all` (c) การ์ด F3 ไม่มี `flash-campaign-products`/`flash-campaign-view-all` แต่ยังมีชื่อและ `flash-campaign-countdown`
   (d) 1280px: 4 ชิ้นของ F1 มี `top` เท่ากัน และความกว้างการ์ด F1 = ความกว้างของ `home-campaigns` ul; 375px: ชิ้นที่ 1–2 `top` เท่ากัน ชิ้นที่ 3 ต่ำกว่า, `scrollWidth ≤ 375`
   และกล่องของทุกชิ้นอยู่ในกล่องของการ์ด
-- ☐ AC-221 (FS-44, กฎข้อ 49b, 52) e2e ไฟล์เดียวกัน: แคมเปญ `total_cap: 1` ขายครบ → การ์ดบนหน้าแรกมี `flash-campaign-sold-out` = `FLASH_CARD_SOLD_OUT_TEXT` สี `text-muted-foreground`
+- ☑ AC-221 (FS-44, กฎข้อ 49b, 52) e2e ไฟล์เดียวกัน: แคมเปญ `total_cap: 1` ขายครบ → การ์ดบนหน้าแรกมี `flash-campaign-sold-out` = `FLASH_CARD_SOLD_OUT_TEXT` สี `text-muted-foreground`
   (≠ สีของ element ทดสอบ `text-destructive`), ชิ้นสินค้ามี `price` ไม่มี `flash-price` และไม่มี `flash-card-sold-out` ภายในการ์ด
-- ☐ AC-222 (FS-44, กฎข้อ 49b–d) unit Vitest `src/fs-44-flash-campaign-card.test.ts` — **ล้มบน develop** ก่อน: helper pure ใน `lib/util/flash-sale.ts`
+- ☑ AC-222 (FS-44, กฎข้อ 49b–d) unit Vitest `src/fs-44-flash-campaign-card.test.ts` — **ล้มบน develop** ก่อน: helper pure ใน `lib/util/flash-sale.ts`
   (a) `campaignCardPrice(cardFlash, campaignId)` คืนราคา flash เฉพาะเมื่อ `campaign_id` ตรง, `{ sold_out: true }`/ไม่มีข้อมูล/แคมเปญอื่น → `null` (ราคาปกติ)
   (b) `showFlashViewAll(count)` = `count > FLASH_CAMPAIGN_CARD_LIMIT` (4 → false, 5 → true, 0 → false)
   (c) `orderByIds(products, ids)` เรียงตาม ids และตัดสินค้าที่ `listProducts` ไม่คืน
