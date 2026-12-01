@@ -1161,6 +1161,55 @@ Status: draft (☐ หลัง go-live — รอ owner สั่ง; Q-R43-ฉ
   (ข) เพดาน `BATCH = 50` — เบาที่สุด แต่ 1,000 รายใช้ 20 นาที เกินหน้าต่าง 15 นาทีของ give-up (บางรายถูก give-up ทั้งที่ยังไม่ได้ตรวจครั้งที่สอง)
   (ค) ไม่มีเพดาน (คงเดิม) — ทำเฉพาะ GB-32 (b)–(e)
 
+## Follow-up รอบ 56 — order ซื้อกลุ่มที่ยังไม่จ่ายเปิดหน้ารายละเอียดแล้ว 404 (2026-12-02 — owner สั่งทำ + ตัดสินปลายทาง)
+Status: accepted (owner 2026-12-02: "พาไปหน้าจ่ายเงินของ order (ใช้หน้าที่มีอยู่)") · ที่มา: qa SFUI-24a ข้อสังเกต 3 (`docs/evidence/r51/SFUI-24a/REPORT.md`) — ตรวจบน develop `97211f94` ·
+ต่อจากกฎข้อ 59, AC-76 · **เลข AC ใช้ช่วงรอบ 56 (AC-234)** ไม่ต่อจาก AC-76 (กันชนกับ planner อื่น) · งาน UI อื่นของรอบ 56 อยู่ใน spec 01/06
+Goal (owner's words): "order ซื้อกลุ่มที่ยังไม่จ่าย (draft) เปิดหน้ารายละเอียดได้ 404 → พาไปหน้าจ่ายเงินของ order"
+Out of scope: เปลี่ยน GB-8 หรือ Store API ของ order (draft order ไม่อยู่ใน `GET /store/orders/:id` ของ Medusa — ตามเดิม); ลิงก์ใหม่ในหน้า account (การ์ดกลุ่มมี `group-order-pay-link` อยู่แล้ว)
+
+### สภาพบน develop `97211f94`
+- `app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx` ใช้ `retrieveOrder` (Store API) — draft order ของกลุ่มไม่อยู่ใน store orders → `notFound()` ทั้งใน `generateMetadata` และ page
+- หน้าจ่าย `/<cc>/account/orders/<id>/pay` (PAY-3b) อ่าน draft order ผ่าน GB-8 `retrieveGroupBuyOrder` (`lib/data/group-buy.ts:22` — 404 → `null`, error อื่น throw) และแสดงยอด/สถานะทุกแบบ (pay/processing/paid/expired/closed)
+
+### What Medusa already gives us (รอบ 56)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| รายละเอียด order ที่ complete แล้ว | `GET /store/orders/:id` ของ Medusa (`retrieveOrder`) | ใช้ตามเดิม |
+| draft order ของกลุ่มที่เป็นของลูกค้า | route อ่านอย่างเดียว GB-8 ของเรา (`/store/customers/me/group-buy/orders/:id`, ADR-016) + หน้า pay ของ PAY-3b | ใช้ตามเดิม — ไม่มี route/หน้าใหม่ |
+| redirect | `redirect` ของ Next | ใช้ตามเดิม |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (รอบ 56)
+60. (GB-34 — owner 2026-12-02) หน้า `/<cc>/account/orders/details/<id>`:
+    (a) `retrieveOrder` ได้ order → แสดงตามเดิม (ไม่ยิง GB-8 — ทางปกติไม่มี request เพิ่ม)
+    (b) `retrieveOrder` ไม่ได้ order → อ่าน `retrieveGroupBuyOrder(id)` (error ใดๆ → `null`): ได้ draft order ของลูกค้า → `redirect` (307) ไป `/<cc>/account/orders/<id>/pay` (หน้าที่มีอยู่ — แสดงยอด/สถานะ/ปุ่มชำระตามสถานะ);
+        `null` (ไม่ใช่ของลูกค้า/ไม่มี/อ่านล้ม) → `notFound()` ตามเดิม
+    (c) `generateMetadata` ไม่ `notFound()` ก่อน page ตัดสิน — order ไม่พบ → คืน metadata ทั่วไป (title "คำสั่งซื้อ") ให้ page เป็นผู้ redirect/404 (ไม่ยิง GB-8 ซ้ำใน metadata)
+    (d) country ใน path ใช้ `countryCode` ของ params (หน้าใต้ `/<cc>` เท่านั้น — ไม่รับ path จากข้อมูล)
+
+### Acceptance criteria (รอบ 56)
+- AC-234 (GB-34, กฎข้อ 60) unit Vitest render page (mock `retrieveOrder`/`retrieveGroupBuyOrder`): order ปกติ → template เดิม และไม่เรียก `retrieveGroupBuyOrder`; `retrieveOrder` null + GB-8 คืน draft → `redirect("/th/account/orders/<id>/pay")` (**ล้มบน develop** — notFound);
+  GB-8 null หรือ throw → `notFound()`; `generateMetadata` ของ id ที่ไม่พบไม่ throw notFound;
+  e2e `e2e/gb-34-draft-order-details-redirect.spec.ts` (prod build; helper ของ spec 04 สร้างกลุ่มที่ครบเป้าแล้วรอชำระ แบบ `group-buy-account-orders.spec.ts`): ลูกค้าเจ้าของเปิด `/th/account/orders/details/<draft order id>`
+  → URL `/th/account/orders/<id>/pay`, status < 400, เห็นหน้าจ่าย (testid หลักของ `OrderPay` เช่น `order-pay-card-button`/ตัวเลือกวิธีชำระ) (**ล้มบน develop** — 404); ลูกค้าอีกคนเปิด URL เดียวกัน → 404 (ไม่ redirect)
+  regression: e2e ที่อ้าง `/account/orders/details/` (grep) ผ่าน
+
+### Test plan (รอบ 56)
+| ระดับ | AC |
+|---|---|
+| unit Vitest (page/metadata) | AC-234 |
+| e2e prod build + qa (1280 + 375) | AC-234 |
+
+### Tasks (รอบ 56)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| GB-34 | (storefront) หน้ารายละเอียดของ draft order กลุ่ม → redirect หน้าจ่ายเงินของ order (กฎข้อ 60) | `app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx`, unit + e2e ใหม่ | ~20 LOC + ~120 test | AC-234 | PR เอกสารรอบ 56 | ✓ | — (∥ ทุก task รอบ 56) |
+
+### Open questions (รอบ 56)
+none
+
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
   และต้นแบบ `GBT-*` ยังแก้ได้ (มีผลเฉพาะกลุ่มใหม่ — Q5): (ก) **[Recommended]** ตามนี้ — middleware กัน admin route (ADR-026 ทางเลือก 1) ~70 LOC;
