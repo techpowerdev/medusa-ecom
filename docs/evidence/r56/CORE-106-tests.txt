@@ -1,0 +1,54 @@
+# CORE-106 (spec 01 กฎข้อ 167, AC-237) — ผล test ในเครื่อง 2026-12-02 (base develop d1ca5824)
+
+## Red: unit ก่อนแก้ (cd apps/storefront && npx vitest run src/sfui-24a-cart-totals.test.ts)
+Tests  3 failed | 22 passed (25) — shippingPending ของ CartTotals, summary (cart) และ checkout-summary ยังแสดง ฿0
+
+## Red: e2e บน build ของ develop (npx playwright test e2e/core-106-shipping-pending.spec.ts --project=chromium --retries=0)
+Error: /th/cart: ข้อความค่าจัดส่ง
+expect(locator).toHaveText(expected) failed
+Expected: "คำนวณในขั้นถัดไป"
+Received: "฿0"
+1 failed
+
+## Green: unit ของ task (--reporter=verbose)
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > flash: ป้ายทุกแถวมีอักษรไทย และไม่มี VAT/ก่อนส่วนลด/ไม่รวมภาษี
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > โค้ด: ป้ายทุกแถวมีอักษรไทย และไม่มี VAT/ก่อนส่วนลด/ไม่รวมภาษี
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > ปน: ป้ายทุกแถวมีอักษรไทย และไม่มี VAT/ก่อนส่วนลด/ไม่รวมภาษี
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > ส่วนลดค่าส่ง: ป้ายทุกแถวมีอักษรไทย และไม่มี VAT/ก่อนส่วนลด/ไม่รวมภาษี
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > สอง rate: ป้ายทุกแถวมีอักษรไทย และไม่มี VAT/ก่อนส่วนลด/ไม่รวมภาษี
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > fixture (1) flash: ไม่มีแถวภาษีและแถวส่วนลด รวมค่าสินค้า 693 + ค่าส่ง 10 = 703
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > fixture (2) โค้ด: cart-discount-label มี SAVE50 และ cart-discount = 50
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > fixture (4) ปน: cart-taxes data-value=7 และป้ายมี 7%
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > สอง rate: แถวภาษีไม่มี %
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > digital-only ไม่มีค่าจัดส่ง → ไม่มีแถวและคำว่าค่าจัดส่ง
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals ป้ายใหม่ (AC-201) > digital-only ที่ยังมีค่าจัดส่งเก็บจริง (Medusa ไม่ลบ shipping method) → คงแถวค่าจัดส่ง
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals shippingPending (AC-237) > shippingPending → ข้อความ SHIPPING_PENDING_TEXT (ไทย) ไม่มี ฿0, data-value=0, data-pending=true
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals shippingPending (AC-237) > ยอดรวมทั้งสิ้นยังเป็น total ของ Medusa เมื่อ shippingPending
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals shippingPending (AC-237) > มี shipping method ยอด 0 → ฿0 และไม่มี data-pending
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals shippingPending (AC-237) > digital-only ไม่มีค่าส่ง → ไม่มี cart-shipping (แม้ส่ง shippingPending)
+ ✓ src/sfui-24a-cart-totals.test.ts > CartTotals shippingPending (AC-237) > ไม่ส่ง prop (order) → จำนวนเงินเดิม
+ ✓ src/sfui-24a-cart-totals.test.ts > summary.tsx / checkout-summary ส่ง shippingPending ตามกฎข้อ 167a (AC-237) > cart: ยังไม่มีวิธีจัดส่ง → pending
+ ✓ src/sfui-24a-cart-totals.test.ts > summary.tsx / checkout-summary ส่ง shippingPending ตามกฎข้อ 167a (AC-237) > checkout: ยังไม่มีวิธีจัดส่ง → pending
+ ✓ src/sfui-24a-cart-totals.test.ts > summary.tsx / checkout-summary ส่ง shippingPending ตามกฎข้อ 167a (AC-237) > cart: มีวิธีจัดส่งยอด 0 → ฿0
+ ✓ src/sfui-24a-cart-totals.test.ts > summary.tsx / checkout-summary ส่ง shippingPending ตามกฎข้อ 167a (AC-237) > checkout: มีวิธีจัดส่งยอด 0 → ฿0
+ ✓ src/sfui-24a-cart-totals.test.ts > summary.tsx / checkout-summary ส่ง shippingPending ตามกฎข้อ 167a (AC-237) > cart: digital-only → ไม่มีแถวค่าจัดส่ง
+ ✓ src/sfui-24a-cart-totals.test.ts > summary.tsx / checkout-summary ส่ง shippingPending ตามกฎข้อ 167a (AC-237) > checkout: digital-only → ไม่มีแถวค่าจัดส่ง
+ ✓ src/sfui-24a-cart-totals.test.ts > static: ทุกหน้าใช้ CartTotals และ field ที่ helper ต้องใช้ (กฎข้อ 158, 158f) > ไม่มี order/components/order-summary และ order-details-template ใช้ CartTotals
+ ✓ src/sfui-24a-cart-totals.test.ts > static: ทุกหน้าใช้ CartTotals และ field ที่ helper ต้องใช้ (กฎข้อ 158, 158f) > retrieveCart ขอ tax_total ของ line และ total/tax_total ของ shipping method
+ ✓ src/sfui-24a-cart-totals.test.ts > static: ทุกหน้าใช้ CartTotals และ field ที่ helper ต้องใช้ (กฎข้อ 158, 158f) > retrieveOrder ขอ code/is_automatic ของ promotions
+      Tests  25 passed (25)
+
+## Green: unit storefront ทั้งชุด (npx vitest run)
+ Test Files  166 passed (166)
+      Tests  2385 passed (2385)
+
+## Green: e2e ของ task (prod build: next build + next start, backend medusa start)
+  1 passed (3.4s)
+
+## Regression e2e: ทุก spec ที่อ้าง cart-totals/cart-shipping (grep e2e/)
+core-106, core-26, core-47, core-57, core-60, core-64, ev-7d, flash-sale-storefront, fs-28, fs-33, fs-34, fs-35, fs-38, sfui-24a, sfui-24c, sfui-24d, sfui-9d-font, thai-ui-cart-order
+รอบ 1 (ไม่มี stripe listen): 3 failed 39 passed (4.8m) — 3 ที่ล้มเป็นทางบัตร Stripe ที่ต้องมี webhook (order-pay-paid/refund)
+รอบ 2 (stripe listen + STRIPE_WEBHOOK_SECRET แบบ CI) fs-28, fs-38, sfui-24c: 8 passed (1.1m)
+
+## lint/typecheck
+pnpm lint: 0 errors (warning เดิม 29); pnpm typecheck: ผ่าน; playwright --project=unit: 326 passed

@@ -9,6 +9,7 @@ import DiscountCode from "@modules/checkout/components/discount-code"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { HttpTypes } from "@medusajs/types"
 import { checkoutStep } from "@lib/util/digital-checkout"
+import { isShippingPending } from "@lib/util/shipping-pending"
 
 type SummaryProps = {
   cart: HttpTypes.StoreCart
@@ -27,7 +28,7 @@ const Summary = ({ cart }: SummaryProps) => {
       </h2>
       <DiscountCode cart={cart} />
       <Divider />
-      <CartTotals totals={cart} />
+      <CartTotals totals={cart} shippingPending={isShippingPending(cart)} />
       <LocalizedClientLink
         href={"/checkout?step=" + step}
         className={cn(buttonVariants(), "w-full")}
