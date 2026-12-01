@@ -1,0 +1,43 @@
+# CORE-107 — ผลทดสอบ (spec 01 กฎข้อ 168, AC-238) — builder, 2026-12-02
+# stack ในเครื่อง: backend prod build :9480, storefront next build/start :8480, DB medusa_core107
+
+## RED — e2e บน source ของ develop (d1ca5824) + spec ใหม่
+$ npx playwright test e2e/core-107-long-email.spec.ts --project=chromium
+[1/2] [chromium] › e2e/core-107-long-email.spec.ts:96:5 › AC-238 (ก): หน้า order-completed ที่ 390/375 — ข้อมูลติดต่อไม่ทับวิธีจัดส่ง ไม่ล้นแนวนอน order-email อยู่ใน container
+  1) [chromium] › e2e/core-107-long-email.spec.ts:96:5 › AC-238 (ก): หน้า order-completed ที่ 390/375 — ข้อมูลติดต่อไม่ทับวิธีจัดส่ง ไม่ล้นแนวนอน order-email อยู่ใน container › 390px: หน้า order confirmed 
+    Error: scrollWidth ≤ viewport
+    Expected: <= 390
+    Received:    698
+[2/2] [chromium] › e2e/core-107-long-email.spec.ts:156:5 › AC-238 (ข): checkout ขั้น review ที่ 1024 — โดเมน example.com ในข้อมูลติดต่ออยู่บรรทัดเดียว ข้อความเท่าเดิม
+  2) [chromium] › e2e/core-107-long-email.spec.ts:156:5 › AC-238 (ข): checkout ขั้น review ที่ 1024 — โดเมน example.com ในข้อมูลติดต่ออยู่บรรทัดเดียว ข้อความเท่าเดิม › 1024px: ขั้น review — example.com บรรทัดเดียว 
+    Error: example.com ไม่ถูกตัดกลางคำ (บรรทัดเดียว)
+    Expected: 1
+    Received: 2
+  2 failed
+    [chromium] › e2e/core-107-long-email.spec.ts:96:5 › AC-238 (ก): หน้า order-completed ที่ 390/375 — ข้อมูลติดต่อไม่ทับวิธีจัดส่ง ไม่ล้นแนวนอน order-email อยู่ใน container 
+    [chromium] › e2e/core-107-long-email.spec.ts:156:5 › AC-238 (ข): checkout ขั้น review ที่ 1024 — โดเมน example.com ในข้อมูลติดต่ออยู่บรรทัดเดียว ข้อความเท่าเดิม 
+
+## GREEN — e2e หลังแก้
+$ E2E_SAVE_EVIDENCE=1 npx playwright test e2e/core-107-long-email.spec.ts --project=chromium
+[1/2] [chromium] › e2e/core-107-long-email.spec.ts:96:5 › AC-238 (ก): หน้า order-completed ที่ 390/375 — ข้อมูลติดต่อไม่ทับวิธีจัดส่ง ไม่ล้นแนวนอน order-email อยู่ใน container
+[2/2] [chromium] › e2e/core-107-long-email.spec.ts:156:5 › AC-238 (ข): checkout ขั้น review ที่ 1024 — โดเมน example.com ในข้อมูลติดต่ออยู่บรรทัดเดียว ข้อความเท่าเดิม
+  2 passed (9.1s)
+
+## e2e ที่อ้างหน้า/testid ที่แตะ (regression)
+$ npx playwright test e2e/core-107-long-email.spec.ts e2e/core-38-mobile-layout.spec.ts e2e/core-52-checkout-guards.spec.ts e2e/ev-7c-digital-only-checkout.spec.ts e2e/pay-19-promptpay-refunded-reload.spec.ts e2e/sfui-18-thai-address.spec.ts e2e/sfui-20-address.spec.ts e2e/sfui-5d-account-order.spec.ts e2e/sfui-9c-font.spec.ts e2e/thai-ui-cart-order.spec.ts e2e/thai-ui-checkout.spec.ts --project=chromium --workers=2
+  1 skipped
+  39 passed (1.8m)
+(skipped 1 = pay-19 — ต้องใช้ secret E2E_PROMPTPAY_REFUND_EMAIL + Stripe; CI รัน)
+
+## unit Vitest (ทั้งชุด storefront รวม src/core-107-email-text.test.tsx)
+$ pnpm exec vitest run
+ Test Files  167 passed (167)
+      Tests  2380 passed (2380)
+
+## e2e unit (Playwright project unit — รวม sfui-15-select, evidence-budget)
+$ pnpm --filter storefront test:e2e:unit
+  326 passed (2.7s)
+
+## lint + typecheck
+$ pnpm lint → exit 0 (0 errors; warnings เดิมของไฟล์อื่น ไม่มีในไฟล์ที่แตะ)
+$ pnpm typecheck → exit 0
