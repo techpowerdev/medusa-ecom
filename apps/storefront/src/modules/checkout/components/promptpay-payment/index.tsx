@@ -34,7 +34,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import ErrorMessage from "../error-message"
 import ReviewPaymentResetNotice from "../payment-button/reset-notice"
 import RefundedGoToCart from "../refunded-go-to-cart"
-import { openQr } from "./open-qr"
+import { PROMPTPAY_CONFIRM_FAILED, openQr } from "./open-qr"
 import PromptPayOrderDelayed from "./order-delayed"
 import PromptPayQr from "./qr-panel"
 import { StripeContext } from "../payment-wrapper/stripe-wrapper"
@@ -363,7 +363,7 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
         clearInterval(timer)
         setQr(null)
         setAwaitingOrder(false)
-        setError("ชำระด้วยพร้อมเพย์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
+        setError(PROMPTPAY_CONFIRM_FAILED)
       }
     }, PROMPTPAY_POLL_MS)
     return () => clearInterval(timer)
