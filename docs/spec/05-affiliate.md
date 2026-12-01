@@ -723,8 +723,9 @@ Out of scope: แก้ `variant_ids` ใน UI (Q16 คงเดิม) · แ�
 | สินค้าในขอบเขตของ portal | Product filter `id` ใน `$or` ของ Query | **ขยาย** `productFiltersForScope` (กฎ 53) |
 | ดึงรายการสินค้าใน admin | `useProducts` ของ `@medusajs/dashboard/hooks` (query key ของ Medusa) | ใช้ตามเดิม (picker เดิมของ GB-6b2) |
 | ตาราง/เลือกแถว/ค้นหา/แบ่งหน้า | `DataTable` + `useDataTable` + `createDataTableColumnHelper` ของ `@medusajs/ui` | ใช้ตามเดิม |
-| รูปย่อ/ปุ่มลบในรายการที่เลือก | `Thumbnail` ของ `@medusajs/dashboard/components`; `IconButton` ของ `@medusajs/ui` + icon `XMark` ของ `@medusajs/icons` | ใช้ตามเดิม |
-| product picker สำเร็จรูป | ไม่มี — dashboard 2.23.1 ไม่ export `ProductTable`/picker (`dist/components.d.ts`); `Combobox` multiple มี แต่ปิดอยู่แสดงแค่จำนวน (ADR-044 D3) | **ย้าย** picker ของ GB เป็น `components/common/product-picker.tsx` + โหมด multiple |
+| รูปย่อ + ชื่อสินค้า / สถานะสินค้า | `ProductCell` (`{ product: Pick<AdminProduct, "thumbnail" \| "title"> }`) และ `ProductStatusCell` (`{ status }`) ของ `@medusajs/dashboard/components` (2.23.1 `dist/components.d.ts`) | **ใช้** — แถวที่เลือก + คอลัมน์ชื่อ/สถานะของตารางเลือก (ไม่ประกอบ `Thumbnail` + ชื่อเอง) |
+| ปุ่มลบในรายการที่เลือก | `IconButton` ของ `@medusajs/ui` + icon `XMark` ของ `@medusajs/icons` | ใช้ตามเดิม |
+| product picker สำเร็จรูป | ไม่มี — dashboard 2.23.1 ไม่ export `ProductTable`/picker (`dist/components.d.ts` — มีแค่ cell `ProductCell`/`ProductStatusCell` ข้างบน); `Combobox` multiple มี แต่ปิดอยู่แสดงแค่จำนวน (ADR-044 D3) | **ย้าย** picker ของ GB เป็น `components/common/product-picker.tsx` + โหมด multiple |
 | ข้อความ admin | i18n ของ Medusa admin (`useTranslation`, `src/admin/i18n/json/{en,th}` — ADR-031) | ใช้ตามเดิม (namespace `ecom-common`, `ecom-affiliate`) |
 | plugin จาก medusajs.com/integrations | ไม่มี affiliate ที่ตรงกับ model ของเรา (custom module เดิม — ADR เดิมของ spec 05) | — |
 
@@ -740,19 +741,24 @@ Storefront: none (portal ใช้ `/affiliate/products` เดิม)
     (b) `/affiliate/products`: `product_ids` > 1,000 → query สินค้าของ `product_ids` แยกเป็นชุดละ ≤ 1,000 id แล้ว union (dedupe ตาม product id) กับผลของ key อื่น — ไม่ใส่ id เกิน 1,000 ตัวใน filter เดียว
 54. (AF-29 — ADR-044 D2) validation ของ `scope.product_ids` ใน `POST /admin/affiliate/programs` และ `POST /admin/affiliate/programs/:id`:
     (a) validator: array ของ string ไม่ว่าง, ไม่ซ้ำ, **ไม่จำกัดจำนวน** — ว่าง/ซ้ำ → 400 `invalid_data` (validator เป็น `.strict()` ตามเดิม);
-        body ขนาดใหญ่: สอง route นี้รับ body ที่มี 10,000 id ได้ (ตั้ง `bodyParser.sizeLimit` ใน `src/api/middlewares.ts` เฉพาะสอง route ถ้าค่าเริ่มต้นของ Medusa ไม่พอ — builder วัดและบันทึกค่าใน PR);
+        body ขนาดใหญ่: สอง route นี้รับ body ที่มี 10,000 id ได้ — **ต้องตั้ง** `bodyParser: { sizeLimit }` ที่ entry `POST` ของสอง route นี้ใน `src/api/admin/affiliate/middlewares.ts` (entry เดิม — ไม่ใช่ `src/api/middlewares.ts`;
+        `MiddlewareRoute.bodyParser.sizeLimit` มีใน `@medusajs/framework@2.23.1`) เพราะค่าเริ่มต้นของ body-parser 100kb ไม่พอ (10,000 id ≈ 340 KB) — ตั้ง ≥ 1 MB และบันทึกค่าใน PR;
     (b) step `validate-affiliate-scope-products` (อ่านอย่างเดียว ไม่มี compensation; อยู่ก่อน `create-affiliate-program`/`update-affiliate-program`): ตรวจเฉพาะ id **ที่เพิ่มใหม่**
         (สร้าง = ทุกตัว; แก้ = ตัวที่ไม่อยู่ใน `scope.product_ids` ที่เก็บไว้) ด้วย `query.graph({ entity: "product", fields: ["id"], filters: { id: chunk } })` **ชุดละ ≤ 1,000 id** วนจนครบ
         — id ที่ไม่พบ (รวมที่ soft-delete) → `MedusaError.INVALID_DATA` ข้อความ `Unknown product ids: <20 ตัวแรก>` (+ ` and N more` ถ้าเกิน) → 400 และ**ไม่สร้าง/ไม่แก้**โปรแกรม;
     (c) สินค้าที่ถูกลบหลังบันทึก: id คงอยู่ใน `scope` ไม่ error (ไม่ match line item/สินค้าใด) และ update ที่ส่ง id เดิมนั้นกลับมา**ผ่าน** (ตาม (b) ตรวจเฉพาะ id ใหม่)
 55. (AF-30, AF-31 — ADR-044 D3/D4, ADR-018, ADR-031) admin:
     (a) (AF-30) ย้าย `src/admin/components/group-buy/product-picker.tsx` → `src/admin/components/common/product-picker.tsx`: prop `mode: "single" | "multiple"`, `value: string[]`, `onChange(ids: string[])`, `error?`, `errorTestId?` (ค่าเริ่มต้น `<testid>-error`), `data-testid` (บน wrapper; ลูก `<testid>-count`);
-        ข้อความย้ายจาก `ecom-group-buy` (`picker.*`, `productStatus.*`) ไป `ecom-common` `productPicker.*` — ค่า `en` เท่าเดิมทุกตัวอักษร, `th` เท่าเดิม; GB ส่ง `mode="single"`, `data-testid="gb-product-picker"`, `errorTestId="gb-product-required-error"` — DOM/testid ของ GB เท่าเดิม e2e ของ GB ผ่านโดยไม่แก้;
+        คอลัมน์ชื่อของตารางเลือก = `ProductCell`, คอลัมน์สถานะ = `ProductStatusCell` ของ `@medusajs/dashboard/components` (แทน text/`productStatus.*` เดิม — testid เท่าเดิม; e2e GB ล้มเพราะสองคอลัมน์นี้ → หยุดแจ้ง planner);
+        ข้อความย้ายจาก `ecom-group-buy` (`picker.*`) ไป `ecom-common` `productPicker.*` — ค่า `en` เท่าเดิมทุกตัวอักษร, `th` เท่าเดิม; `productStatus.*` ลบเมื่อไม่มีผู้ใช้; GB ส่ง `mode="single"`, `data-testid="gb-product-picker"`, `errorTestId="gb-product-required-error"` — DOM/testid ของ GB เท่าเดิม e2e ของ GB ผ่านโดยไม่แก้;
     (b) (AF-31) โหมด `multiple`: ติ๊กหลายแถวข้ามหน้า/การค้นหา (state = `value` ของฟอร์ม) และช่อง "เลือกทั้งหน้า" ของ `DataTable` (หน้าละ 20); **ไม่จำกัดจำนวน**;
         `<testid>-count` แสดงจำนวนที่เลือก (`N selected`); ใต้ตารางมีรายการ "Selected products" (`<testid>-selected`) **แบ่งหน้าฝั่ง client หน้าละ 10** (ปุ่ม Prev/Next ของ `DataTable.Pagination` หรือ `@medusajs/ui`)
-        แถวละสินค้า (`<testid>-selected-row` + `data-product-id`) = `Thumbnail` + ชื่อ + `IconButton` ลบ (`<testid>-remove`, ชื่อที่เข้าถึงได้ `Remove <title>` จาก i18n);
+        แถวละสินค้า (`<testid>-selected-row` + `data-product-id`) = `ProductCell` ของ `@medusajs/dashboard/components` (รูปย่อ + ชื่อ — ไม่ประกอบ `Thumbnail` + ชื่อเอง) + `IconButton` ลบ (`<testid>-remove`, ชื่อที่เข้าถึงได้ `Remove <title>` จาก i18n);
+        ไม่แสดงสถานะในแถวที่เลือก (ถ้าจะแสดงภายหลังใช้ `ProductStatusCell`);
         ชื่อ/รูปดึง**เฉพาะ id ของหน้าที่แสดง** ด้วย `useProducts({ id: pageIds, fields: "id,title,thumbnail", limit: pageIds.length })` (query string ≤ 10 id เสมอ);
-        id ที่ไม่พบ (สินค้าถูกลบ) = แถวข้อความ `Deleted product` (i18n) + ปุ่มลบ; ลบแล้วแถวในตารางเลือกไม่ถูกติ๊ก;
+        id ที่ไม่พบ (สินค้าถูกลบ — ไม่มีข้อมูลให้ `ProductCell`) = แถวเดียวกัน (`<testid>-selected-row` + `data-product-id` = id นั้น) ที่แทน `ProductCell` ด้วย `Text` ของ `@medusajs/ui` (`size="small"`, สี `text-ui-fg-subtle`)
+        ข้อความ `productPicker.deleted` = en `Deleted product` / th `สินค้าถูกลบแล้ว` ต่อด้วย id เต็มในวงเล็บ (เช่น `Deleted product (prod_01J…)`) + `IconButton` ลบตัวเดียวกัน (`<testid>-remove`, ชื่อที่เข้าถึงได้ `Remove Deleted product`);
+        ลบแล้วแถวในตารางเลือกไม่ถูกติ๊ก;
     (c) (AF-31) ฟอร์มโปรแกรม: เมื่อปิด `all` แสดง picker `data-testid="affiliate-program-product-picker"` ต่อจาก collection/category; ค่าเริ่มต้น = `scope.product_ids` ของโปรแกรม (ไม่ตัด id ที่ถูกลบเอง — กฎ 54c ให้บันทึกผ่าน);
         ส่ง `scope` ทั้งก้อน: `{ all: false, collection_ids, category_ids, product_ids, variant_ids? }` — `variant_ids` เดิมคงเสมอ (Q16, กฎ 37a);
         สลับเป็น `all` → คง `product_ids` ไว้ในฟอร์มแต่ไม่ส่ง (เหมือน collection/category เดิม); error "ไม่มีขอบเขต" นับ `product_ids` ด้วย และข้อความ `programForm.errors.scope`
@@ -760,10 +766,11 @@ Storefront: none (portal ใช้ `/affiliate/products` เดิม)
         กันกดซ้ำ/`useSingleFlight` และ `ActionMenu` ตามกฎ 37 เดิม
 
 ### Acceptance criteria (รอบ 57)
-- AC-273 (AF-29, กฎ 53) unit `src/modules/affiliate/__tests__/commission.unit.spec.ts` + `portal.unit.spec.ts` (เพิ่ม): `isLineItemInScope({ product_ids: ["prod_a"] }, { product_id: "prod_a", variant_id: "variant_new" })` = true,
+- AC-273 (AF-29, กฎ 53) unit `src/modules/affiliate/utils/__tests__/{commission,portal,attribution}.unit.spec.ts` (เพิ่ม): `isLineItemInScope({ product_ids: ["prod_a"] }, { product_id: "prod_a", variant_id: "variant_new" })` = true,
   `product_id: "prod_b"` = false, `product_ids: []` ไม่คลุมอะไร; `productFiltersForScope({ product_ids: ["prod_a"] })` = `{ status: "published", $or: [{ id: ["prod_a"] }] }` และรวมกับ key อื่นเป็น union;
   `variantsInScope({ product_ids: ["prod_a"] }, product prod_a ที่มี 2 variant)` คืนทั้ง 2 variant;
-  จำนวนมาก: `calculateCommission` ของโปรแกรมที่ `product_ids` 50,000 ตัว กับ order 100 line เสร็จ < 1,000 ms (เพดานหลวมกัน flaky; `Array.includes` ต่อ line ใช้เวลาหลายเท่า — กฎ 53a);
+  จำนวนมาก (กฎ 53a — ตรวจโครงสร้าง ไม่ใช้เกณฑ์เวลาเพราะ `Array.includes` ก็ผ่าน): spy `Set` constructor (หรือ helper `scopeLookup` ที่ export) → `calculateCommission` ของโปรแกรมที่ `product_ids` 50,000 ตัว
+  กับ order 100 line สร้าง lookup ของโปรแกรมนั้น **1 ครั้ง** (ไม่ใช่ต่อ line) และผลถูกต้อง; `assignAttribution` (`utils/attribution.ts`) ก็สร้าง 1 ครั้งต่อโปรแกรมเช่นกัน; static: `utils/{commission,attribution,portal}.ts` ไม่มี `product_ids.includes`/`variant_ids.includes`;
   helper แบ่งชุด (`chunk(ids, 1000)`) ของ 2,500 id ได้ 3 ชุด (1,000/1,000/500) — ใช้ร่วมใน validation และ portal
 - AC-274 (AF-29, กฎ 54) integration http ใหม่ `integration-tests/http/affiliate-program-product-ids.spec.ts`: (1) สร้างโปรแกรม `scope: { product_ids: [P] }` → 200 และ `GET /admin/affiliate/programs/:id` คืน `scope.product_ids = [P]`;
   (2) `product_ids: [P, "prod_missing"]` → 400 `invalid_data` ข้อความมี `prod_missing` และ `GET /admin/affiliate/programs` จำนวนไม่เพิ่ม; (3) update ที่เพิ่ม id ที่ไม่มี → 400 และ `scope` เดิมไม่เปลี่ยน;
@@ -805,7 +812,7 @@ qa (AF-31): ฟอร์มโปรแกรม 1280 — เลือก/ลบ
 ### Tasks (รอบ 57)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| AF-29 | backend `scope.product_ids` — คำนวณ eligible (กฎ 53) + validation (กฎ 54) ไม่จำกัดจำนวน (query เป็นชุด, `Set`, body limit) | `src/modules/affiliate/utils/{commission,portal}.ts` (+ unit), `src/workflows/affiliate/{affiliate-program,attribute-order}.ts`, `src/api/admin/affiliate/validators.ts`, `src/api/affiliate/products/route.ts` (query เป็นชุด), `src/api/middlewares.ts` (`bodyParser.sizeLimit` ถ้าจำเป็น — conflict เก็บทั้งสองฝั่งตาม CLAUDE.md), integration ใหม่ AC-274/275 | ~180 LOC + ~300 LOC test | AC-273–AC-275 | PR เอกสารรอบ 57 | — | ไม่มี (∥ งานรอบ 56/57 ทุกตัว) |
+| AF-29 | backend `scope.product_ids` — คำนวณ eligible (กฎ 53) + validation (กฎ 54) ไม่จำกัดจำนวน (query เป็นชุด, `Set`, body limit) | `src/modules/affiliate/utils/{commission,portal,attribution}.ts` (+ unit — `attribution.ts:78` เรียก `isLineItemInScope` ต่อ line × program), `src/workflows/affiliate/{affiliate-program,attribute-order}.ts`, `src/api/admin/affiliate/validators.ts`, `src/api/affiliate/products/route.ts` (query เป็นชุด), `src/api/admin/affiliate/middlewares.ts` (**ต้องตั้ง** `bodyParser.sizeLimit` ที่ entry `POST` สอง route — กฎ 54a), integration ใหม่ AC-274/275 | ~180 LOC + ~300 LOC test | AC-273–AC-275 | PR เอกสารรอบ 57 | — | ไม่มี (∥ งานรอบ 56/57 ทุกตัว) |
 | AF-30 | ย้าย product picker เป็น common (กฎ 55a) — ไม่เปลี่ยนพฤติกรรม GB | `src/admin/components/common/product-picker.tsx` (ใหม่ — ย้าย), `components/group-buy/{product-picker.tsx (ลบ),create-campaign.tsx}`, `src/admin/i18n/json/{en,th}/{ecom-common,ecom-group-buy}.json`, `src/admin/__tests__/medusa-ui.unit.spec.ts` | ~150 LOC | AC-276 | PR เอกสารรอบ 57 | ✓ (GB ไม่เปลี่ยน — qa สั้น) | `ecom-group-buy.json` (ถ้ารอบ 56 แตะ GB admin — ตัวหลัง sync) |
 | AF-31 | ฟอร์มโปรแกรมเลือกสินค้า (กฎ 55b–c) — ไม่จำกัดจำนวน, รายการที่เลือกแบ่งหน้า | `common/product-picker.tsx` (โหมด multiple + เลือกทั้งหน้า + รายการที่เลือกแบ่งหน้า), `components/affiliate/program-form.tsx`, `lib/affiliate.ts` (type), `lib/affiliate-program-form.ts` (+ unit), i18n `ecom-affiliate`/`ecom-common` (en/th), e2e ใหม่ AC-277 + แก้ AC-278 | ~350 LOC + ~250 LOC test (เกิน ~450 LOC โค้ด หยุดแจ้ง planner — แยกรายการที่เลือกเป็น task) | AC-277, AC-278 | AF-29, AF-30 | ✓ | — |
 

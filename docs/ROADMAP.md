@@ -86,7 +86,7 @@ Depends "เอกสาร" = PR เอกสารรอบ 57
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
 | SFUI-26a | 09 | ฐาน: dependency 3 ตัว, `lib/forms`, `useActionForm`, `PasswordInput`/`RequiredMark` | เอกสาร | — | ☐ |
-| SFUI-26b | 09 | login + สมัคร (no-JS คงได้) | 26a | ✓ | ☐ |
+| SFUI-26b | 09 | login + สมัคร (no-JS คงได้) | 26a, CORE-99 | ✓ | ☐ |
 | SFUI-26c | 09 | profile ชื่อ/เบอร์/รหัสผ่าน | 26a | ✓ | ☐ |
 | SFUI-26d | 09 | ที่อยู่ในบัญชี (เพิ่ม/แก้) + schema ที่อยู่ | 26a | ✓ | ☐ |
 | SFUI-26e | 09 | ที่อยู่ใบเสร็จในโปรไฟล์ | 26d | ✓ | ☐ |
@@ -103,7 +103,7 @@ Depends "เอกสาร" = PR เอกสารรอบ 57
 
 - ∥: 26b/26c/26d/26g/26h/26i/26j/26l หลัง 26a · 26e ∥ 26f หลัง 26d · AF-29 ∥ AF-30 ∥ ทุก SFUI-26x และรอบ 56
 - ไฟล์ร่วม (ตัวหลัง sync): `lib/data/customer.ts` 26b → 26c → 26d · `lib/data/cart.ts` 26f ↔ 26g ↔ PAY-29/PAY-30 · `e2e/sfui-26-forms.unit.spec.ts` 26a → 26j/26l ·
-  `src/api/middlewares.ts` AF-29 (ถ้าตั้ง body limit) · CORE-108/109 ไม่ชนไฟล์กับรอบ 57 (26j sync ถ้าตัวนั้นเพิ่ม spinner)
+  `account/components/{login,register}` 26b ↔ CORE-99 · `src/api/admin/affiliate/middlewares.ts` AF-29 (ต้องตั้ง `bodyParser.sizeLimit` — ไม่ชนรอบ 56) · CORE-108/109 ไม่ชนไฟล์กับรอบ 57 (26j sync ถ้าตัวนั้นเพิ่ม spinner)
 - 26l รัน e2e group buy เดิมทั้งชุดก่อน push (spec 09 AC-279 (3)) · AF-29 integration หนัก (สินค้า 1,100 ตัว) — จำกัดพร้อมกันตามเครื่อง
 - stack ได้ (owner Q-R57-4 — session หลักตัดสิน) · ไม่ต้องพัก release ระหว่างรอบ (DOM ช่องเท่าเดิม)
 

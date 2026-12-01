@@ -27,17 +27,17 @@ spec 08/ADR-018 (ลำดับ dashboard → `@medusajs/ui`), ADR-031 (i18n ad
   1. อ่านสินค้าแบบเป็นชุด: `query.graph({ entity: "product", fields: ["id"], filters: { id: chunk } })` ชุดละ ≤ 1,000 id (กันเพดาน bind parameter 65,535 ของ Postgres และ query ยาว) วนจนครบ
   2. `/affiliate/products`: เมื่อ `product_ids` > 1,000 แยก query สินค้าของ `product_ids` เป็นชุดละ ≤ 1,000 แล้ว union กับผลของ key อื่น (ไม่ใส่ id ทั้งหมดใน `$or` เดียว)
   3. คิดค่าคอม: `isLineItemInScope` ตรวจสมาชิกด้วย `Set` (สร้างครั้งเดียวต่อโปรแกรมต่อการคำนวณ) ไม่ใช้ `Array.includes` ต่อ line
-  4. body ของ `POST /admin/affiliate/programs(/:id)`: ตั้ง `bodyParser.sizeLimit` ของสอง route นี้ใน `src/api/middlewares.ts` ให้รับอย่างน้อย 10,000 id (~1 MB) ถ้าค่าเริ่มต้นของ Medusa ไม่พอ (builder วัดจริง)
+  4. body ของ `POST /admin/affiliate/programs(/:id)`: **ต้องตั้ง** `bodyParser: { sizeLimit }` (≥ 1 MB) ที่ entry `POST` ของสอง route นี้ใน `src/api/admin/affiliate/middlewares.ts` — ค่าเริ่มต้นของ body-parser 100kb ไม่พอสำหรับ 10,000 id (~340 KB); `MiddlewareRoute.bodyParser.sizeLimit` มีใน `@medusajs/framework@2.23.1`
   5. admin: รายการ "สินค้าที่เลือก" แบ่งหน้าฝั่ง client (หน้าละ 10) แล้วดึงชื่อ/รูปเฉพาะ id ของหน้านั้นด้วย `useProducts({ id: pageIds })` — query string เล็กเสมอ
 - ข ไม่ตรวจว่ามีอยู่จริง (เหมือน `collection_ids`/`category_ids` ปัจจุบัน) — id พิมพ์ผิดผ่าน API เงียบ
 - ~~ค เพดาน 100 สินค้า~~ (ข้อเสนอเดิมของ planner — owner ไม่รับ)
 
 ### D3 — picker ใน admin
 - **ก (เสนอ)** ย้าย `group-buy/product-picker.tsx` → `src/admin/components/common/product-picker.tsx` (ผู้ใช้ที่สอง) — คง `useProducts` ของ dashboard + `DataTable`/`useDataTable` ของ `@medusajs/ui`;
-  prop `mode: "single" | "multiple"`, `value: string[]`, `data-testid`; โหมด multiple มี "สินค้าที่เลือก" (แบ่งหน้า — D2 ข้อ 5) แสดงด้วย `Thumbnail` ของ `@medusajs/dashboard/components` + ชื่อ + ปุ่มลบ `IconButton` ของ `@medusajs/ui`
-  (id ที่หาไม่พบ = แถว "สินค้าถูกลบแล้ว" + ปุ่มลบ); ตารางเลือกในโหมด multiple มีช่อง "เลือกทั้งหน้า" ของ `DataTable`; ข้อความย้ายไป namespace `ecom-common` (ค่า `en` เท่าเดิมทุกตัวอักษร — e2e GB ไม่ต้องแก้)
+  prop `mode: "single" | "multiple"`, `value: string[]`, `data-testid`; โหมด multiple มี "สินค้าที่เลือก" (แบ่งหน้า — D2 ข้อ 5) แสดงด้วย `ProductCell` ของ `@medusajs/dashboard/components` (รูปย่อ + ชื่อ — ไม่ประกอบ `Thumbnail` + ชื่อเอง) + ปุ่มลบ `IconButton` ของ `@medusajs/ui`;
+  ตารางเลือกใช้ `ProductCell`/`ProductStatusCell` ในคอลัมน์ชื่อ/สถานะ (id ที่หาไม่พบ = แถว "สินค้าถูกลบแล้ว" ข้อความ + id ย่อ + ปุ่มลบ — spec 05 กฎ 55b); ตารางเลือกในโหมด multiple มีช่อง "เลือกทั้งหน้า" ของ `DataTable`; ข้อความย้ายไป namespace `ecom-common` (ค่า `en` เท่าเดิมทุกตัวอักษร — e2e GB ไม่ต้องแก้)
   เหตุที่ไม่ใช้ `Combobox` multiple ของ dashboard (แบบเดียวกับ collection/category): owner ขอ picker ของ GB และให้ "แสดง/ลบสินค้าที่เลือกได้" — `Combobox` ปิดอยู่แสดงแค่จำนวน
-  ไม่แสดงชื่อ/รูปของที่เลือก; dashboard ไม่ export product picker/`ProductTable` ให้ extension (ตรวจ `@medusajs/dashboard@2.23.1` `dist/components.d.ts`)
+  ไม่แสดงชื่อ/รูปของที่เลือก; dashboard ไม่ export product picker/`ProductTable` ให้ extension — export แค่ cell `ProductCell`/`ProductStatusCell` ซึ่งใช้ (ตรวจ `@medusajs/dashboard@2.23.1` `dist/components.d.ts`)
 - ข `Combobox` (multiple) + `useComboboxData` (`sdk.admin.product.list`) — โค้ดน้อยสุด เหมือน collection/category แต่ไม่เห็นรายการที่เลือกตอนปิด
 - ค เขียน picker ใหม่สำหรับ affiliate — ซ้ำกับของ GB (ขัด CLAUDE.md ข้อ 1/3)
 
