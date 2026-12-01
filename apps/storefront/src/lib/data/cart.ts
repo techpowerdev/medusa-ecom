@@ -49,13 +49,18 @@ import {
  * mutation need it: the mutation's `revalidateTag` runs at the end of its action's response
  * stream, so a read the client starts as soon as the action resolves can still hit the
  * pre-mutation cache entry (CORE-19a).
+ * @param distinguishUnreadable - CORE-97 (spec 01 กฎข้อ 153c — ทางของ nav): ไม่มี cookie/404 → `null` (ไม่มี cart)
+ * แต่ error อื่น (5xx/network/401) → `undefined` (อ่านไม่ได้) แทนการรวมเป็น `null`; ผู้เรียกอื่นไม่ส่ง → `null` ทุก error เหมือนเดิม
  * @returns The cart object if found, or null if not found.
  */
-export async function retrieveCart(
+export async function retrieveCart<Distinguish extends boolean = false>(
   cartId?: string,
   fields?: string,
-  { fresh = false }: { fresh?: boolean } = {}
-) {
+  {
+    fresh = false,
+    distinguishUnreadable,
+  }: { fresh?: boolean; distinguishUnreadable?: Distinguish } = {}
+): Promise<HttpTypes.StoreCart | null | (Distinguish extends true ? undefined : never)> {
   const id = cartId || (await getCartId())
   fields ??=
     "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.requires_shipping, *promotions, +shipping_methods.name" +
@@ -84,7 +89,11 @@ export async function retrieveCart(
       ...(fresh ? { cache: "no-store" } : { next, cache: "force-cache" }),
     })
     .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
-    .catch(() => null)
+    .catch((error: { status?: unknown } | null) =>
+      distinguishUnreadable && error?.status !== 404
+        ? (undefined as Distinguish extends true ? undefined : never)
+        : null
+    )
 }
 
 export async function getOrSetCart(countryCode: string) {

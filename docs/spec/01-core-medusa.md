@@ -3103,7 +3103,7 @@ Out of scope: ลบ `OptionsPicker` (ดูรายการไม่ทำใ
 ### Acceptance criteria (รอบ 43)
 - AC-193 (CORE-96, กฎข้อ 152) e2e manual payment ขั้น review ที่ 640, 700, 1024, 1280: `payment-details-summary` กว้าง ≥ 240px และข้อความในกล่องสูง ≤ 2 เท่าของ line-height (ล้มบน develop ที่ 1024);
   static: ไม่มี `w-1/3` ที่ไม่มี prefix breakpoint ในไฟล์; unit Vitest: สลับเป็น manual ระหว่างรอ refresh → `router.refresh` ≤ 1 ครั้ง (ล้มบน develop); `prettier --check` ผ่าน
-- AC-194 (CORE-97, กฎข้อ 153) e2e: Tab ผ่าน nav หยุดที่ "ตะกร้า" 1 ครั้ง (ผ่านบน develop แล้วหลัง SFUI-3c — เป็น regression lock); static: `nav-cart-link` อยู่ภายใน `PopoverAnchor` และไม่มี `<a`/`LocalizedClientLink` ภายใน `PopoverTrigger`/`<button`/`<Button` ของ `cart-dropdown` (mutation: ห่อลิงก์ด้วย `PopoverTrigger` → ล้ม);
+- ☑ AC-194 (CORE-97, กฎข้อ 153) e2e: Tab ผ่าน nav หยุดที่ "ตะกร้า" 1 ครั้ง (ผ่านบน develop แล้วหลัง SFUI-3c — เป็น regression lock); static: `nav-cart-link` อยู่ภายใน `PopoverAnchor` และไม่มี `<a`/`LocalizedClientLink` ภายใน `PopoverTrigger`/`<button`/`<Button` ของ `cart-dropdown` (mutation: ห่อลิงก์ด้วย `PopoverTrigger` → ล้ม);
   login ที่มี cart 1 ชิ้น → logout → ป้ายไม่แสดง (1) (ล้มบน develop); unit: อ่าน cart 404 → `null`, 500/network → `undefined` และ dropdown แสดง `nav-cart-dropdown-error`; e2e ของ CORE-91 ผ่าน
 - AC-195 (CORE-98, กฎข้อ 154) unit render overview: GB-8 ล้ม + ไม่มี order → ไม่มี `no-orders-message`; มีแต่กลุ่ม → ไม่มี `ul` ที่ไม่มี `li` (ล้มบน develop);
   e2e `/th/store` ≥ 2 หน้า (route mock แบบ AC-189): Tab ถึงลิงก์ `aria-current="page"` ได้ และ Enter ที่หน้า 2 → `document.activeElement` คือลิงก์หน้า 2 (`--repeat-each=3`; ส่วน Enter/focus ต้องล้มบน develop — ถ้าผ่านแล้วหลัง SFUI-19c builder แนบผลใน PR และกฎข้อ 154c เหลือแค่ test);
