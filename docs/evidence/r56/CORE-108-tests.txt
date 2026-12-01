@@ -1,0 +1,76 @@
+# CORE-108 ผลทดสอบ (spec 01 กฎข้อ 169, AC-239/AC-240) — builder 2026-12-02
+
+## Red (ก่อนแก้โค้ด)
+- vitest src/core-108-refinement-chip.test.ts: refinementLabel/DEFAULT_OPTION_CHIP_LABEL ยังไม่ export → 3 failed
+- vitest src/core-108-pagination-modifier-click.test.ts: คลิกพร้อม meta/ctrl/shift/alt/ปุ่มกลาง → defaultPrevented=true + เรียก push/refine → 10 failed | 8 passed
+- vitest src/ev-7e-vouchers-page.test.ts: vouchers-pagination ไม่มี data-slot=pagination → 1 failed | 5 passed
+
+## Green — unit (หลัง merge origin/develop)
+$ npx vitest run src/core-108-refinement-chip.test.ts src/core-108-pagination-modifier-click.test.ts src/ev-7e-vouchers-page.test.ts --reporter=verbose
+ ✓ src/ev-7e-vouchers-page.test.ts > หน้า vouchers แบ่งหน้า (กฎข้อ 29a) > หน้าแรกขอ limit 20 offset 0 และมีปุ่ม vouchers-next เมื่อ count > 20 459ms
+ ✓ src/ev-7e-vouchers-page.test.ts > หน้า vouchers แบ่งหน้า (กฎข้อ 29a) > ?page=2 ขอ offset 20, มี vouchers-prev ไปหน้า 1 และไม่มี vouchers-next 2ms
+ ✓ src/ev-7e-vouchers-page.test.ts > หน้า vouchers แบ่งหน้า (กฎข้อ 29a) > vouchers-pagination ใช้ Pagination ของ shadcn คง testid/href และข้อความไทย 6ms
+ ✓ src/ev-7e-vouchers-page.test.ts > หน้า vouchers แบ่งหน้า (กฎข้อ 29a) > ไม่เกิน 20 รายการ → ไม่มีปุ่มแบ่งหน้า 1ms
+ ✓ src/ev-7e-vouchers-page.test.ts > voucher-card (กฎข้อ 29b, 26) > แสดง support_contact เมื่อ partner มี และไม่แสดงเมื่อไม่มี 2ms
+ ✓ src/ev-7e-vouchers-page.test.ts > voucher-card (กฎข้อ 29b, 26) > ไม่มี <a> ที่ href ขึ้นต้น javascript: บนหน้า 1ms
+ ✓ src/core-108-refinement-chip.test.ts > CORE-108: refinementLabel ของ option_values > Default option:Default option value → DEFAULT_OPTION_CHIP_LABEL (ไทย ไม่มี Default option) 1ms
+ ✓ src/core-108-refinement-chip.test.ts > CORE-108: refinementLabel ของ option_values > Default option:แดง → คงรูป <option>: <ค่า> 0ms
+ ✓ src/core-108-refinement-chip.test.ts > CORE-108: refinementLabel ของ option_values > ขนาด:M → ขนาด: M 0ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: Pagination (store/components/pagination) > คลิกพร้อม metaKey → ไม่ preventDefault และไม่ navigate เอง 287ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: Pagination (store/components/pagination) > คลิกพร้อม ctrlKey → ไม่ preventDefault และไม่ navigate เอง 6ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: Pagination (store/components/pagination) > คลิกพร้อม shiftKey → ไม่ preventDefault และไม่ navigate เอง 5ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: Pagination (store/components/pagination) > คลิกพร้อม altKey → ไม่ preventDefault และไม่ navigate เอง 7ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: Pagination (store/components/pagination) > คลิกพร้อม ปุ่มกลาง → ไม่ preventDefault และไม่ navigate เอง 9ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: Pagination (store/components/pagination) > คลิกซ้ายธรรมดา → preventDefault + navigate 1 ครั้ง 3ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: SearchPagination (store-hits/pagination) > คลิกพร้อม metaKey → ไม่ preventDefault และไม่ navigate เอง 5ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: SearchPagination (store-hits/pagination) > คลิกพร้อม ctrlKey → ไม่ preventDefault และไม่ navigate เอง 2ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: SearchPagination (store-hits/pagination) > คลิกพร้อม shiftKey → ไม่ preventDefault และไม่ navigate เอง 3ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: SearchPagination (store-hits/pagination) > คลิกพร้อม altKey → ไม่ preventDefault และไม่ navigate เอง 5ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: SearchPagination (store-hits/pagination) > คลิกพร้อม ปุ่มกลาง → ไม่ preventDefault และไม่ navigate เอง 6ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: SearchPagination (store-hits/pagination) > คลิกซ้ายธรรมดา → preventDefault + navigate 1 ครั้ง 3ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: isPlainLeftClick > ปุ่มซ้ายไม่มี modifier → true 1ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: isPlainLeftClick > metaKey → false 1ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: isPlainLeftClick > ctrlKey → false 0ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: isPlainLeftClick > shiftKey → false 0ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: isPlainLeftClick > altKey → false 0ms
+ ✓ src/core-108-pagination-modifier-click.test.ts > CORE-108: isPlainLeftClick > ปุ่มกลาง → false 1ms
+ Test Files  3 passed (3)
+      Tests  27 passed (27)
+
+$ pnpm --filter storefront test:unit  → Test Files 173 passed (173), Tests 2452 passed (2452)
+$ pnpm --filter storefront test:e2e:unit → 326 passed
+$ pnpm lint && pnpm typecheck → ผ่าน (0 errors)
+
+## e2e (prod build ในเครื่อง, chromium)
+$ npx playwright test e2e/core-108-pagination-chip.spec.ts --repeat-each=5 --retries=0 → 15 passed
+$ npx playwright test <spec ที่อ้างหน้า/testid ที่แก้> --project=chromium
+  ✓   2 [chromium] › e2e/core-108-pagination-chip.spec.ts:45:5 › AC-239: deep link Default option:Default option value → chip ข้อความไทย ไม่มี Default option และกดลบได้ (624ms)
+  ✓   5 [chromium] › e2e/core-108-pagination-chip.spec.ts:78:5 › AC-240: /store ctrl/cmd-click ลิงก์หน้า 2 → เปิดหน้าใหม่ที่หน้า 2 และหน้าเดิมยังอยู่หน้า 1 (508ms)
+  ✓   1 [chromium] › e2e/core-37-copy-button.spec.ts:14:5 › AC-131: แถวรหัสของการ์ด voucher ไม่เยื้องที่ 1280 และข้อความคัดลอกล้มไม่ล้นจอที่ 375 (3.8s)
+  ✓   6 [chromium] › e2e/core-108-pagination-chip.spec.ts:113:5 › AC-240: /account/vouchers (> 20 ใบ) แบ่งหน้าด้วย Pagination ของ shadcn คง testid/href และข้อความไทย (3.8s)
+  ✓   8 [chromium] › e2e/core-93-label-chip.spec.ts:88:5 › AC-190: chip ป้ายกำกับชื่อยาว 80 ตัว อยู่บรรทัดเดียวและมี title = ข้อความเต็ม (500ms)
+  ✓   7 [chromium] › e2e/core-92-overview-pagination.spec.ts:17:5 › AC-189: ลูกค้าที่มีแต่ membership กลุ่ม → overview ไม่มี ยังไม่มีคำสั่งซื้อ แต่มีลิงก์ ดูทั้งหมด (3.6s)
+  ✓   9 [chromium] › e2e/core-98-search-pagination-focus.spec.ts:25:5 › AC-195: /store ≥ 2 หน้า → Tab ถึงลิงก์หน้าปัจจุบัน และ Enter ที่หน้า 2 แล้ว focus อยู่ที่ลิงก์หน้า 2 (2.0s)
+  ✓  10 [chromium] › e2e/core-92-overview-pagination.spec.ts:37:5 › AC-189: /store ที่มี ≥ 2 หน้า → nav ของ SearchPagination มี aria-label ไทย และปุ่มหน้าปัจจุบัน aria-current=page (1.1s)
+  ✓  12 [chromium] › e2e/evoucher-storefront.spec.ts:16:5 › AC-36: PDP ของ voucher มี evoucher-partner-block ภาษาไทย ส่วนสินค้าปกติไม่มี (4.0s)
+  ✓  11 [chromium] › e2e/ev-7e-vouchers-partner.spec.ts:30:5 › AC-43: vouchers แบ่งหน้า 20 + support_contact, ลิงก์ javascript: ไม่ถูก render, PDP บล็อกเดียวระหว่างโหลด (6.3s)
+  ✓  14 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:69:7 › ช่องค้นหา (กฎ 65) › หน้า /search: search-query-input เป็น ui/input และ search-submit เป็น Button สูง 36px (501ms)
+  ✓  15 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:85:9 › ช่องค้นหา (กฎ 65) › ปิด JavaScript › กรอกคำแล้ว submit → /th/search?q=<คำ> (GET form) (495ms)
+  ✓  16 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:94:7 › ช่องค้นหา (กฎ 65) › /store: store-search-input อยู่ใน input-group สูง 36px, store-search-clear เป็น InputGroupButton icon-xs ใน addon กดแล้วช่องว่าง (432ms)
+  ✓  13 [chromium] › e2e/evoucher-storefront.spec.ts:40:5 › AC-6 + AC-36: บัตรกำนัลของฉันแสดงเฉพาะ code ของตนเอง พร้อมปุ่มคัดลอก (8.2s)
+  ✓  17 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:121:7 › แบ่งหน้า (กฎ 66) › /store: product-pagination เป็น pagination ของ shadcn, กดหน้า 2 → ผลชุดใหม่และ URL มีหน้า 2 (10.4s)
+  ✓  18 [chromium] › e2e/sfui-19d-refinements.spec.ts:37:5 › AC-61: chip ตัวเลือก, checkbox ตัวกรอง, chip ตัวกรองที่เลือก และหัวกลุ่มใช้ขนาด default ของ shadcn และกรองได้จริง (6.1s)
+  ✓  20 [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 1280: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน (19.3s)
+  ✓  21 [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 390: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน (15.9s)
+  ✓   4 [chromium] › e2e/core-68-orders-pagination.spec.ts:23:5 › AC-167: ลูกค้า 12 order → หน้า 1 มี 10 แถว, หน้า 2 มี 2 แถว (เก่าสุดอยู่หน้า 2), หน้าเกิน → หน้าสุดท้าย (1.0m)
+  ✓   3 [chromium] › e2e/core-78-orders-page-cleanup.spec.ts:15:5 › AC-177: 12 order + membership กลุ่ม → ส่วนกลุ่มเฉพาะหน้า 1, Pagination มี aria-current และ aria-label ไทย (1.1m)
+  ✓  24 [chromium] › e2e/core-78-orders-page-cleanup.spec.ts:76:5 › AC-177: ลูกค้าที่มีแต่ membership กลุ่ม → overview เห็นลิงก์ ดูทั้งหมด (2.3s)
+  ✓  23 [chromium] › e2e/core-68-orders-pagination.spec.ts:97:5 › AC-167: order ≤ 10 ใบ → ไม่แสดง orders-pagination (4.2s)
+  ✓  25 [chromium] › e2e/sfui-9e-font.spec.ts:37:5 › AC-21: หน้ากลุ่ม /g/<token> คงขนาด/ระยะบรรทัด/น้ำหนักเดิม (1.5s)
+  ✓  22 [chromium] › e2e/sfui-24b-manual-findings.spec.ts:45:5 › AC-76: กล่องทักทายที่อยู่ที่บันทึกไว้ไม่มี padding/พื้น และชิดซ้ายเดียวกับช่องชื่อ (1280 + 375) (5.4s)
+  ✓  27 [chromium] › e2e/sfui-24b-manual-findings.spec.ts:93:5 › AC-77: /store ไม่มีกลุ่มหรือปุ่ม Default option และจำนวนปุ่ม = facet ที่ไม่ใช่คู่ default (416ms)
+  ✓  26 [chromium] › e2e/sfui-9e-font.spec.ts:55:5 › AC-21: คำสั่งซื้อแบบกลุ่มในหน้า account คงขนาด/ระยะบรรทัด/น้ำหนักเดิม (1.5s)
+  ✓  28 [chromium] › e2e/sfui-9e-font.spec.ts:69:5 › AC-21: affiliate portal (login, earnings) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม (1.1s)
+  ✓  29 [chromium] › e2e/sfui-9e-font.spec.ts:89:5 › AC-21: หน้าบัตรกำนัล (ยังไม่มีรายการ) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม (474ms)
+  ✓  19 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:194:7 › แบ่งหน้า (กฎ 66) › /account/orders: orders-pagination เป็น pagination ของ shadcn, กดหน้า 2 → ?page=2 (44.4s)
+  29 passed (1.2m)
