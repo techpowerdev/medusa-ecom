@@ -33,6 +33,7 @@ import { syncCartAffiliateToken } from "./affiliate"
 import { getLocale } from "./locale-actions"
 import { createPaymentSession } from "./payment"
 import { medusaFetch } from "./medusa-fetch"
+import { redirectIfSessionExpired } from "./session"
 import { loginPathForAddToCart } from "@lib/util/pending-add-to-cart"
 import {
   PAYMENT_ALREADY_COMPLETED,
@@ -171,18 +172,26 @@ export async function addToCart({
   }
 
   // CORE-6: ไม่มี guest — ยังไม่ล็อกอินให้ไปหน้า login พร้อม variant ที่ค้างไว้
+  const loginPath = loginPathForAddToCart(countryCode, variantId, quantity)
   if (!("authorization" in headers)) {
-    redirect(loginPathForAddToCart(countryCode, variantId, quantity))
+    redirect(loginPath)
   }
 
-  const cart = await getOrSetCart(countryCode)
+  // CORE-102 (กฎข้อ 164a): มี JWT แต่ backend ตอบ 401 → ล้าง JWT แล้วไปหน้า login เดิมพร้อม notice (ไม่ throw `Unauthorized` เงียบๆ)
+  let cart: Awaited<ReturnType<typeof getOrSetCart>>
+  try {
+    cart = await getOrSetCart(countryCode)
+  } catch (error) {
+    await redirectIfSessionExpired(error, loginPath)
+    throw error
+  }
 
   if (!cart) {
     throw new Error("ไม่สามารถสร้างหรือเรียกดูตะกร้าสินค้าได้ กรุณาลองใหม่อีกครั้ง")
   }
 
-  await sdk.store.cart
-    .createLineItem(
+  try {
+    await sdk.store.cart.createLineItem(
       cart.id,
       {
         variant_id: variantId,
@@ -191,14 +200,16 @@ export async function addToCart({
       {},
       headers
     )
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag, { expire: 0 })
+  } catch (error) {
+    await redirectIfSessionExpired(error, loginPath)
+    medusaError(error)
+  }
 
-      const fulfillmentCacheTag = await getCacheTag("fulfillment")
-      revalidateTag(fulfillmentCacheTag, { expire: 0 })
-    })
-    .catch(medusaError)
+  const cartCacheTag = await getCacheTag("carts")
+  revalidateTag(cartCacheTag, { expire: 0 })
+
+  const fulfillmentCacheTag = await getCacheTag("fulfillment")
+  revalidateTag(fulfillmentCacheTag, { expire: 0 })
 }
 
 // CORE-4i (spec 01 กฎข้อ 72): คืนผลแทนการ throw ผ่าน helper กลาง (แบบ deleteLineItem ของกฎข้อ 68)
