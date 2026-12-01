@@ -46,7 +46,8 @@ export default async function OverviewTemplate({
       <Overview
         customer={customer}
         orders={orders}
-        hasGroupOrders={(groupOrders?.memberships.length ?? 0) > 0}
+        // CORE-98 (กฎข้อ 154a): GB-8 อ่านล้ม → null (ไม่รู้ว่ามีคำสั่งซื้อกลุ่มหรือไม่)
+        hasGroupOrders={groupOrders ? groupOrders.memberships.length > 0 : null}
       />
     </>
   )
