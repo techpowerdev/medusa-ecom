@@ -10,9 +10,9 @@
   OPS-44 (Medusa 2.22.7) + OPS-46 · ก่อนหน้า v0.4.1 (2026-12-01, #683) = รอบ 52 + งาน CI ADR-037 (ตาราง: history หัวข้อ "รอบ 52–53")
 - **ยังไม่ release (→ release ถัดไป)**: OPS-45 #687 + OPS-47 #688 (Medusa 2.23.1 + React 19/Express 5 + ภาคผนวก ADR-009) ·
   owner **ยังไม่ go-live** (release `develop → main` เป็นของ owner)
-- **รอบปัจจุบัน**: รอบ 52–53 ปิดแล้ว 2026-12-01 (รอบ 52 12 task 🚀 v0.4.1 · รอบ 53 4 task: 2 🚀 v0.4.2 + 2 ☑) · ไม่มีรอบที่กำลังทำ ·
+- **รอบปัจจุบัน**: รอบ 52–53 ปิดแล้ว 2026-12-01 (รอบ 52 12 task 🚀 v0.4.1 · รอบ 53 4 task: 2 🚀 v0.4.2 + 2 ☑) · รอบ 54: FS-41 (หัวข้อ "รอบ 54" ด้านล่าง) ·
   รอบ 43 "หลัง go-live" (14 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: release OPS-45/47 (ขั้น B — Q-R53-1 เสนอ v0.5.0) · Q-R49-5/6 + `disabled={updating}` (รอบ 49) · ป้าย `flash-card-sold-out` (backlog รอบ 52) ·
+- **รอ owner ตัดสิน**: release OPS-45/47 (ขั้น B — Q-R53-1 เสนอ v0.5.0) · Q-R49-5/6 + `disabled={updating}` (รอบ 49) ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: server ทดสอบของ owner ล้าง Redis + restart บน develop ล่าสุด (BullMQ 6 — runbook "อัปเกรด/ย้อนกลับ Medusa") → owner release OPS-45/47 →
   go-live (checklist ข้อ 1–17) → **v1.0.0** · งานถัดไปเลือกจาก backlog / รอบ 43 ตามที่ owner สั่ง
@@ -41,6 +41,14 @@
 
 - `docs/spec/*.md` คง ☑ = merge เข้า develop แล้ว **ไม่ sync ☑→🚀** — ROADMAP เป็นที่เดียวที่บอกสถานะ release (owner 2026-11-12)
 - task ที่ merge หลัง v0.4.2 ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
+
+## รอบ 54 (owner สั่ง 2026-12-01)
+
+ที่มา: คำถาม owner ใน backlog รอบ 52 — ป้าย `flash-card-sold-out` บนการ์ดสินค้า → owner ตัดสิน 2026-12-01 ให้สี muted เหมือน PDP (FS-37 กฎข้อ 42d) · เลขกฎ/AC ในหัวข้อ "Follow-up รอบ 54" ของ spec 03
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| FS-41 | 03 | ป้าย `flash-card-sold-out` บนการ์ดสินค้าสี `text-muted-foreground` เหมือน PDP (กฎข้อ 46, AC-48) | FS-37 ☑ #678 | ✓ | ☑ #690 |
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -122,7 +130,6 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 **รอบ 52 (review #667)**: ตาราง `FlashSaleCartAllocation` ไม่มีการล้างแถวของ cart ที่ถูกทิ้ง (job ล้างตามอายุ) · dropdown ตะกร้ายิง route allocation ทุกครั้งที่เปิด (เฉพาะ cart ที่มี flash — ยอมรับ) ·
 (qa รอบ 52 O-1 — มีก่อนรอบ 52) ชื่อสินค้ายาวไม่มีช่องว่างใน `items-table` ของ checkout ที่ 375/390 ดันคอลัมน์ราคาออกนอกจอ ·
-(คำถาม owner) ป้าย `flash-card-sold-out` บนการ์ดสินค้ายังสีแดง (`text-destructive`) ขณะที่ `flash-sold-out` ของ PDP เป็นสี muted แล้ว (FS-37 กฎข้อ 42d) — ให้เหมือน PDP หรือไม่ ·
 (FS-40) checkout ขอ allocation ทุก step (preview แสดงทุก step — ลดไม่ได้โดยไม่ cache ราคา; ยอมรับ ไม่ทำ) ·
 (review #681) `hasActiveFlashCampaign` ยังอ่าน `listFlashSaleConfigs({})` ทุกแถว (โตตามจำนวนแคมเปญ flash) — ทางเลือก: `listActivePromotions({ is_automatic: true, campaign: { id: { $ne: null } } })` แล้ว config `take: 1`
 
@@ -218,7 +225,6 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 - **release ถัดไป**: OPS-45 #687 + OPS-47 #688 (ขั้น B Medusa 2.23.1) อยู่ใน develop — owner merge `develop → main` + tag เมื่อพร้อม (Q-R53-1 เสนอ v0.5.0);
   ก่อน deploy ทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance, downgrade ไม่ได้)
-- **ป้าย `flash-card-sold-out`** บนการ์ดสินค้ายังสีแดง ขณะที่ PDP เป็นสี muted — ให้เหมือน PDP หรือไม่ (backlog รอบ 52)
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 52–53 (Q-R52-1..4, Q-R51-CI-1, Q-R53-1..3, OPS-47 ข้อ ก/(a)): history หัวข้อ "รอบ 52–53"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 44–51 (Q-R51-1..7, SFUI-24c, Q-R50-1/2, ADR-030–034 ฯลฯ): history หัวข้อ "รอบ 44–51"
 

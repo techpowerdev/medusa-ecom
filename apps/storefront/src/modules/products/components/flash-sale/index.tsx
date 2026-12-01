@@ -183,7 +183,7 @@ export function CardFlashView({
     return (
       <>
         <span
-          className="rounded-rounded bg-muted px-2 py-0.5 text-xs leading-5 font-normal text-destructive"
+          className="rounded-rounded bg-muted px-2 py-0.5 text-xs leading-5 font-normal text-muted-foreground"
           data-testid="flash-card-sold-out"
         >
           {FLASH_CARD_SOLD_OUT_TEXT}

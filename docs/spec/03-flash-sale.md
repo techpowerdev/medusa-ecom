@@ -842,7 +842,7 @@ review (ข้อความ "สั่งซื้อได้ในราค�
         ไม่ล้นแถว/ไม่เกิด horizontal scroll;
     (d) `flash-sold-out` และ `flash-customer-limit-reached` เป็นข้อความสถานะ (ยังซื้อได้ราคาปกติ) → สี `text-muted-foreground` ของ theme ไม่ใช่ `text-destructive`;
         **แทนแถว `flash-customer-limit-reached` แบบ (b) ของตาราง spec 09 กฎ 74** (เป็น `<p>` สถานะ ไม่ใช่ `FieldError`) และ `flash-sold-out` ไม่อยู่ในข้อยกเว้น `text-destructive` ของกฎ 74c แล้ว;
-        `flash-qty-split` คง `FieldError` ตามกฎข้อ 38c (spec ระบุไว้ — ไม่เปลี่ยน); `flash-card-sold-out` ของการ์ดไม่อยู่ใน task นี้ (คงเดิม)
+        `flash-qty-split` คง `FieldError` ตามกฎข้อ 38c (spec ระบุไว้ — ไม่เปลี่ยน); `flash-card-sold-out` ของการ์ดไม่อยู่ใน task นี้ (คงเดิม — รอบ 54 เปลี่ยนเป็นสี muted ใน FS-41 กฎข้อ 46)
 43. (FS-38 — storefront; ต่อกฎข้อ 33b, 40b) การคำนวณใหม่ของ `flash-ended-refresh` (FS-28/FS-35 — `applyPromotions(<โค้ดของลูกค้า>)` ครั้งเดียวต่อ key) เมื่อได้ผลล้มแบบ**ชั่วคราว**
     — 409 `PAYMENT_ALREADY_COMPLETED` (PAY-28: ยังมีการชำระค้างจน compensation/webhook คืนเงินจบ) และ `"failed"` (รวม 409 lock ของ Medusa ที่ไม่มี code ตอน webhook คืนเงินถือ lock — CI #659) —
     → ลองใหม่ด้วย backoff 1, 2, 3, 4, 4 วินาที (สูงสุด 5 ครั้งหลังครั้งแรก รวมรอ ≤ 14 วินาที) จนสำเร็จ แล้วทำต่อตามกฎข้อ 33b/40b เดิม (จำ, อ่าน allocation, notice, `router.refresh()`);
@@ -877,6 +877,22 @@ review (ข้อความ "สั่งซื้อได้ในราค�
   `PROMOTION_ENDED` สองครั้ง → 1 ครั้ง (ผ่านบน develop — ล็อกพฤติกรรมเดิม); `src/fs-38-cart-reprice-retry.test.ts` (b) unmount ระหว่างที่ `applyPromotions` รอ → ไม่อ่าน allocation/ไม่จำ/ไม่ refresh,
   unmount ระหว่างรอ `getCartFlashAllocations` → ไม่จำ/ไม่ refresh (review #682), allocation key เปลี่ยนหรือเป็น null ระหว่างรอ retry → `applyPromotions` ไม่ถูกเรียกจาก loop เดิม และ refresh 1 ครั้ง; e2e `flash-sale-fs13` ลบ collection "FS-13 <run>" ใน `afterAll` (Medusa soft delete — `GET /admin/collections?id=` ไม่มีแล้ว);
   e2e เดิมที่อ้างหน้า PDP/cart/checkout ของ flash ผ่าน (รายการใน `docs/evidence/r52/FS-40-tests.txt`)
+
+### Follow-up รอบ 54: FS-41 — ป้าย `flash-card-sold-out` สี muted (owner 2026-12-01; builder เขียน spec ส่วนนี้)
+ที่มา: backlog รอบ 52 (คำถาม owner) — ป้ายบนการ์ดยังสีแดงขณะที่ `flash-sold-out` ของ PDP เป็นสี muted แล้ว (กฎข้อ 42d); owner ตัดสิน 2026-12-01 ให้เหมือน PDP
+
+46. (FS-41 — storefront; ต่อกฎข้อ 21c, 38d, 42d) ป้าย `flash-card-sold-out` บนการ์ดสินค้า (PLP/`/store`/ค้นหา/หน้าแรก — `CardFlashView`) เป็นป้ายสถานะ (ยังซื้อได้ราคาปกติ)
+    → สีตัวอักษร `text-muted-foreground` ของ theme แบบเดียวกับ `flash-sold-out` ของ PDP ไม่ใช่ `text-destructive`; ข้อความ ("สิทธิ์ราคาพิเศษหมดแล้ว"), ตำแหน่ง, testid, พื้น `bg-muted`,
+    ขนาดตัวอักษรและ padding คงเดิม; `flash-card-sold-out` ไม่อยู่ในข้อยกเว้น `text-destructive` ของ spec 09 กฎ 74c แล้ว (static check `sfui-21-consistency.unit` กันกลับเป็นสีแดง)
+
+- ☑ AC-48 (FS-41, กฎข้อ 46) e2e ใหม่ `e2e/fs-41-card-sold-out-muted.spec.ts` — **ล้มบน develop** ก่อน: แคมเปญ `total_cap: 1` ขายครบ → การ์ดใน collection ของสินค้ามี `flash-card-sold-out`
+  ข้อความ = `FLASH_CARD_SOLD_OUT_TEXT` อักษรไทย, computed `color` ≠ สีของ element ทดสอบ `text-destructive` และ = `text-muted-foreground` (วิธีเดียวกับ AC-44 (d));
+  `e2e/sfui-21-consistency.unit.spec.ts` เอา `flash-card-sold-out` ออกจากข้อยกเว้น `text-destructive` (ล้มบน develop); e2e เดิมที่อ้างการ์ดสินค้า/`flash-card-sold-out` ผ่าน
+  (รายการใน `docs/evidence/r54/FS-41-tests.txt`)
+
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| FS-41 | ☑ #690 — (storefront) ป้าย `flash-card-sold-out` บนการ์ดสี muted เหมือน PDP (กฎข้อ 46) | `modules/products/components/flash-sale/index.tsx`, `e2e/sfui-21-consistency.unit.spec.ts`, e2e ใหม่ `e2e/fs-41-card-sold-out-muted.spec.ts`, `docs/spec/{03,09}`, `docs/ROADMAP.md` | ~1 + ~70 test | AC-48 | FS-37 ☑ #678 | ✓ | — |
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน
