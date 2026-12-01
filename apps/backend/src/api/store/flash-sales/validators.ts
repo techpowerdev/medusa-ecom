@@ -18,6 +18,13 @@ export const StoreGetActiveFlashSalesParams = z
   })
 export type StoreGetActiveFlashSalesParams = z.infer<typeof StoreGetActiveFlashSalesParams>
 
+// GET /store/flash-sales/:campaign_id/products (FS-42, spec 03 กฎข้อ 47b) — limit 1–100 (default 12), offset ≥ 0 (default 0)
+export const StoreGetFlashSaleProductsParams = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(12),
+  offset: z.coerce.number().int().min(0).default(0),
+})
+export type StoreGetFlashSaleProductsParams = z.infer<typeof StoreGetFlashSaleProductsParams>
+
 // GET /store/customers/me/flash-sales/allowance (FS-20, กฎข้อ 25) — หา variant ในแคมเปญด้วย preview ของ FS-4
 // จึงต้องมี region_id (currency/rule ของ promotion) และเพดาน variant เท่า FS-4 (session หลักตัดสิน 2026-11-21)
 export const StoreGetFlashSaleAllowanceParams = z.object({
