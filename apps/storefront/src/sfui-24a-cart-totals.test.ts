@@ -2,12 +2,14 @@ import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
+import { SHIPPING_PENDING_TEXT } from "@lib/util/shipping-pending"
 import CartTotals from "@modules/common/components/cart-totals"
 import {
   CODE,
   DIGITAL_ONLY,
+  EXCLUSIVE,
   FLASH,
   FREE_SHIPPING_CODE,
   MIXED,
@@ -18,7 +20,8 @@ import {
 // (แทน core-57-cart-totals.test.ts และส่วน CartTotals ของ ev-7d-digital-only-totals.test.ts)
 type Totals = Parameters<typeof CartTotals>[0]["totals"]
 
-const render = (totals: Totals) => renderToStaticMarkup(createElement(CartTotals, { totals }))
+const render = (totals: Totals, shippingPending?: boolean) =>
+  renderToStaticMarkup(createElement(CartTotals, { totals, shippingPending }))
 const read = (file: string) => readFileSync(path.join(__dirname, file), "utf8")
 
 /** data-value ของ element ที่มี data-testid นั้น (undefined = ไม่มีแถว) */
@@ -89,6 +92,81 @@ describe("CartTotals ป้ายใหม่ (AC-201)", () => {
   it("digital-only ที่ยังมีค่าจัดส่งเก็บจริง (Medusa ไม่ลบ shipping method) → คงแถวค่าจัดส่ง", () => {
     const html = render({ ...DIGITAL_ONLY, total: 510, shipping_methods: FLASH.shipping_methods })
     expect(value(html, "cart-shipping")).toBeCloseTo(10, 6)
+  })
+})
+
+// CORE-106 (spec 01 กฎข้อ 167, AC-237): cart ที่ยังไม่มีวิธีจัดส่ง แสดง "คำนวณในขั้นถัดไป" แทน ฿0 — data-value คงค่าดิบ 0
+const PENDING_CART = { ...EXCLUSIVE, shipping_methods: [] }
+const FREE_SHIPPING_METHOD = {
+  ...FLASH,
+  total: 693,
+  shipping_methods: [{ amount: 0, is_tax_inclusive: true, tax_lines: [{ rate: 7 }], total: 0, tax_total: 0, adjustments: [] }],
+}
+const ZERO_BAHT = /฿\s*0(?![\d.,])/
+
+/** element ของแถวค่าจัดส่ง (tag เปิด + ข้อความ) */
+const shippingRow = (html: string) => html.match(/<span[^>]*data-testid="cart-shipping"[^>]*>([^<]*)</)
+
+describe("CartTotals shippingPending (AC-237)", () => {
+  it("shippingPending → ข้อความ SHIPPING_PENDING_TEXT (ไทย) ไม่มี ฿0, data-value=0, data-pending=true", () => {
+    expect(SHIPPING_PENDING_TEXT).toMatch(/[฀-๿]/)
+    const html = render(PENDING_CART, true)
+    const row = shippingRow(html)
+    expect(row?.[1]).toBe(SHIPPING_PENDING_TEXT)
+    expect(row?.[0]).toContain('data-value="0"')
+    expect(row?.[0]).toContain('data-pending="true"')
+    expect(row?.[1]).not.toMatch(ZERO_BAHT)
+  })
+
+  it("ยอดรวมทั้งสิ้นยังเป็น total ของ Medusa เมื่อ shippingPending", () => {
+    expect(value(render(PENDING_CART, true), "cart-total")).toBe(PENDING_CART.total)
+  })
+
+  it("มี shipping method ยอด 0 → ฿0 และไม่มี data-pending", () => {
+    const html = render(FREE_SHIPPING_METHOD, false)
+    const row = shippingRow(html)
+    expect(row?.[1]).toMatch(ZERO_BAHT)
+    expect(row?.[0]).not.toContain("data-pending")
+  })
+
+  it("digital-only ไม่มีค่าส่ง → ไม่มี cart-shipping (แม้ส่ง shippingPending)", () => {
+    expect(render(DIGITAL_ONLY, true)).not.toContain('data-testid="cart-shipping"')
+  })
+
+  it("ไม่ส่ง prop (order) → จำนวนเงินเดิม", () => {
+    const row = shippingRow(render(PENDING_CART))
+    expect(row?.[1]).toMatch(ZERO_BAHT)
+    expect(row?.[1]).not.toBe(SHIPPING_PENDING_TEXT)
+    expect(row?.[0]).not.toContain("data-pending")
+  })
+})
+
+describe("summary.tsx / checkout-summary ส่ง shippingPending ตามกฎข้อ 167a (AC-237)", () => {
+  const renderPage = async (which: "cart" | "checkout", cart: object) => {
+    vi.resetModules()
+    vi.doMock("@modules/checkout/components/discount-code", () => ({ default: () => null }))
+    vi.doMock("@modules/cart/templates/preview", () => ({ default: () => null }))
+    vi.doMock("@modules/common/components/localized-client-link", () => ({ default: () => null }))
+    const Page =
+      which === "cart"
+        ? (await import("@modules/cart/templates/summary")).default
+        : (await import("@modules/checkout/templates/checkout-summary")).default
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- fixture ไม่ใช่ StoreCart เต็ม
+    return renderToStaticMarkup(createElement(Page, { cart: cart as any }))
+  }
+
+  it.each(["cart", "checkout"] as const)("%s: ยังไม่มีวิธีจัดส่ง → pending", async (which) => {
+    expect(shippingRow(await renderPage(which, PENDING_CART))?.[1]).toBe(SHIPPING_PENDING_TEXT)
+  })
+
+  it.each(["cart", "checkout"] as const)("%s: มีวิธีจัดส่งยอด 0 → ฿0", async (which) => {
+    const row = shippingRow(await renderPage(which, FREE_SHIPPING_METHOD))
+    expect(row?.[1]).toMatch(ZERO_BAHT)
+    expect(row?.[0]).not.toContain("data-pending")
+  })
+
+  it.each(["cart", "checkout"] as const)("%s: digital-only → ไม่มีแถวค่าจัดส่ง", async (which) => {
+    expect(await renderPage(which, DIGITAL_ONLY)).not.toContain('data-testid="cart-shipping"')
   })
 })
 
