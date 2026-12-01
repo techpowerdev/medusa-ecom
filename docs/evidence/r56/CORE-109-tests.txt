@@ -60,3 +60,20 @@ base: origin/develop 469f84d7
       Tests  2372 passed (2372)
 
 == pnpm lint && pnpm typecheck == exit 0
+
+== รอบแก้ qa D-1 #711 (2026-12-02, หลัง merge origin/develop ที่มี CORE-99 #708; prod build medusa start + next start) ==
+test เพิ่ม await expect(label).toBeVisible() ก่อน measure() + assert height > 0 และ cardRight > 0 (เดิมวัดได้ 0 ขณะ Next streaming ยังซ่อน element จึงผ่านลอย)
+
+-- Red บน production build: สำเนาของ test เดียวกัน + addStyleTag บังคับ CSS แบบ develop (ป้าย white-space:normal, กล่องราคา flex-wrap:nowrap) --
+  ✘  1 [chromium] › e2e/zz-redprobe-CORE-109.spec.ts:49:5 › แคมเปญ sold_out → การ์ด collection ที่ 375×812 และ 390×844: flash-card-sold-out บรรทัดเดียว ไม่ล้นการ์ด สี/ข้อความเดิม (9.6s)
+    Error: 375px: flash-card-sold-out บรรทัดเดียว
+    Expected: <= 25
+    Received:    44
+  1 failed
+
+-- Green (--workers=1): core-109 + fs-41 --
+  ✓  1 [chromium] › e2e/core-109-flash-label-one-line.spec.ts:49:5 › แคมเปญ sold_out → การ์ด collection ที่ 375×812 และ 390×844: flash-card-sold-out บรรทัดเดียว ไม่ล้นการ์ด สี/ข้อความเดิม (4.8s)
+  ✓  2 [chromium] › e2e/fs-41-card-sold-out-muted.spec.ts:38:5 › แคมเปญ sold_out → การ์ด collection: flash-card-sold-out สี muted ไม่ใช่ destructive (ข้อความเดิม) (4.2s)
+  2 passed (11.0s)
+
+-- pnpm lint && pnpm typecheck: exit 0 · pnpm --filter storefront test:e2e:unit evidence-budget: 1 passed (REPORT.md + PNG 5 รูปของ qa) --

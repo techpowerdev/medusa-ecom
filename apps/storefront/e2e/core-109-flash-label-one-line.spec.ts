@@ -78,8 +78,12 @@ test("แคมเปญ sold_out → การ์ด collection ที่ 375×
       await expect(label).toHaveText(FLASH_CARD_SOLD_OUT_TEXT)
       await expect(label).toHaveText(THAI)
 
+      // qa D-1 #711: prod build วัดได้ 0 ขณะ Next streaming ยังซ่อน element → รอให้มองเห็นก่อน และกันค่า 0 ผ่านลอย
+      await expect(label).toBeVisible()
       const m = await measure(label, card)
       expect(m.oneLine, `${viewport.width}px: วัด line-height ได้`).toBeGreaterThan(0)
+      expect(m.height, `${viewport.width}px: ป้ายแสดงจริง (สูง > 0)`).toBeGreaterThan(0)
+      expect(m.cardRight, `${viewport.width}px: การ์ดแสดงจริง (right > 0)`).toBeGreaterThan(0)
       expect(m.height, `${viewport.width}px: flash-card-sold-out บรรทัดเดียว`).toBeLessThanOrEqual(m.oneLine + 1)
       expect(m.right, `${viewport.width}px: flash-card-sold-out ไม่ล้นขวาของการ์ด`).toBeLessThanOrEqual(m.cardRight)
 
