@@ -1,0 +1,174 @@
+CORE-97 (spec 01 กฎข้อ 153, AC-194) — ผล test ในเครื่อง 2026-12-01 (Node 22.23.4, prod build storefront + medusa start, Stripe test mode)
+
+== Red: e2e/core-97-nav-cart.spec.ts บนโค้ด develop dcffb69a (ก่อนแก้) ==
+  ✓  1 [chromium] › e2e/core-97-nav-cart.spec.ts:26:7 › AC-194: ตะกร้าใน nav (กฎข้อ 153) › (a) Tab ผ่าน nav หยุดที่ตะกร้า 1 ครั้ง และ hover ยังเปิด dropdown (2.2s)
+  ✘  2 [chromium] › e2e/core-97-nav-cart.spec.ts:59:7 › AC-194: ตะกร้าใน nav (กฎข้อ 153) › (b) login มี cart 1 ชิ้น → logout → ป้ายไม่ค้าง (1) (6.5s)
+    Error: expect(locator).toHaveText(expected) failed
+    Expected: "ตะกร้า (0)"
+    Received: "ตะกร้า (1)"
+    test-results/core-97-nav-cart-AC-194-ตะ-4e8ba-น-→-logout-→-ป้ายไม่ค้าง-1--chromium/test-failed-1.png
+  1 failed
+  1 passed (9.4s)
+
+== Red: unit บน develop ==
+core-97-retrieve-cart.test.ts: 500 → undefined, network → undefined ล้ม (expected null to be undefined) — 2 failed | 4 passed
+core-97-nav-cart.test.ts: (b) x2 'ตะกร้า (1)' ≠ 'ตะกร้า (0)', (c) x3 ล้ม — 5 failed | 5 passed (static PopoverAnchor + mutation ผ่าน = regression lock)
+
+== Green: Vitest (6 ไฟล์ของ nav) ==
+ Test Files  6 passed (6)
+      Tests  54 passed (54)
+
+== Green: Vitest ทั้งชุด storefront ==
+Test Files  161 passed (161) / Tests  2343 passed (2343)
+
+== Green: e2e/core-97-nav-cart.spec.ts --repeat-each=3 ==
+6 passed
+
+== e2e เดิมของ nav 16 ไฟล์ + core-97 (64 tests) ==
+  ✓   2 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th)
+  ✓   3 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th/store)
+  ✓   1 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:39:5 › AC-209 (ก): guest เพิ่มลงตะกร้าบน PDP (+ query) → login → กลับ PDP เดิมตรงตัว เห็น cart-added-notice และ cart มีสินค้า
+  ✓   5 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:88:5 › AC-209 (ข): return_to ไม่ปลอดภัย/หน้า auth → login แล้วไป /cart ตามเดิม
+  ✓   4 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th/products/t-shirt)
+  ✓   6 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:102:5 › AC-209 (ค): เพิ่มล้มหลัง login (variant ไม่มีจริง) + return_to → add-variant-error ตามเดิม ไม่กลับหน้าเดิม
+  ✓   7 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:149:7 › AC-62 (root cause): หลัง event medusa:cart-updated ตัวนับอ่าน cart ล่าสุดจาก backend ไม่ใช่ data cache ของ Next (/th)
+  ✓   8 [chromium] › e2e/core-19c-delete-button-error.spec.ts:104:5 › AC-100: ทุก line ใน cart dropdown (บน /th/cart) มี cart-item-remove-button และ line ในหน้า cart มี product-delete-button
+  ✓  10 [chromium] › e2e/core-19c-delete-button-error.spec.ts:122:5 › AC-100: ลบใน cart dropdown แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่
+  ✓  11 [chromium] › e2e/core-19c-delete-button-error.spec.ts:155:7 › AC-100: ลบในหน้า /th/cart แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่ (1280px)
+  ✓   9 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:149:7 › AC-62 (root cause): หลัง event medusa:cart-updated ตัวนับอ่าน cart ล่าสุดจาก backend ไม่ใช่ data cache ของ Next (/th/products/t-shirt)
+  ✓  12 [chromium] › e2e/core-19c-delete-button-error.spec.ts:155:7 › AC-100: ลบในหน้า /th/cart แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่ (375px)
+  ✓  14 [chromium] › e2e/core-19c-delete-button-error.spec.ts:182:5 › AC-104: ลบ cookie _medusa_jwt แล้วกดลบในหน้า /th/cart → cart-item-remove-error บอกให้เข้าสู่ระบบใหม่ line ยังอยู่
+  ✓  13 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:189:7 › AC-62 (UI flow, D-1): เพิ่ม S+M บน PDP แล้วลบ line หนึ่งใน dropdown โดยไม่ navigate → 1
+  ✓  15 [chromium] › e2e/core-26-cart-dropdown-total.spec.ts:150:5 › AC-117: dropdown แสดง item_total หลังส่วนลด flash = Σ ราคาต่อชิ้น × จำนวน และแถว cart-totals รวมได้ยอดสุทธิ
+  ✓  16 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:189:7 › AC-62 (UI flow, D-1): เพิ่ม S บน PDP แล้วลบ line หนึ่งใน dropdown โดยไม่ navigate → 0
+  ✓  18 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:214:7 › viewport 375×812 › AC-63: search drawer + ข้อความ 200 ตัวอักษรไม่มีช่องว่าง ไม่ล้นจอ/ไม่ล้น drawer
+  ✓  19 [chromium] › e2e/core-29-restore-cart.spec.ts:142:5 › AC-122: ลบ JWT → login ใหม่ได้ตะกร้าเดิม; cart ที่ complete แล้วไม่ถูกกู้; key อื่นใน metadata ยังอยู่
+  ✓  20 [chromium] › e2e/core-29-restore-cart.spec.ts:192:5 › AC-122: active_cart_id ของ A ชี้ cart ของ B → login สำเร็จ ไม่มี cookie cart และ cart ของ B ยังเป็นของ B
+  ✓  21 [chromium] › e2e/core-29-restore-cart.spec.ts:217:5 › AC-122: browser มี cookie cart D ของ A อยู่แล้วตอน login → cookie ยังเป็น D (ไม่ทับด้วย active_cart_id)
+  ✓  22 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 320×640: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64
+  ✓  23 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 375×812: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64
+  ✓  24 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 639×812: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64
+  ✓  25 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 1023×800: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64
+  ✘  26 [chromium] › e2e/core-50-nav-narrow.spec.ts:171:7 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 1280×800: ชื่อร้านกึ่งกลาง nav-account-link แสดง ตำแหน่ง/ขนาดเท่า develop
+  ✓  17 [chromium] › e2e/core-26-cart-dropdown-total.spec.ts:207:5 › AC-117: กดเพิ่มบน PDP แล้ว mouse ค้างใต้ panel → dropdown หายภายใน 6 วินาที กดซ้ำด้วย click() ได้ และชี้ nav-cart-link ยังเปิดค้าง
+  ✓  27 [chromium] › e2e/core-72-cart-count-no-flash.spec.ts:94:5 › AC-171: ลูกค้ามี 2 ชิ้น + cart โหลดช้า 2 วินาที → ระหว่างรอไม่มี "(0)" หลังโหลดเป็น "(2)"
+  ✓  28 [chromium] › e2e/core-77-cart-label-error.spec.ts:43:5 › AC-176: อ่าน cart ของ nav ล้ม (500) → "ตะกร้า" ไม่ค้าง aria-busy; เลิกล้มแล้วเปลี่ยนหน้า → เห็นจำนวนจริง
+  ✓  30 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:51:7 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (a) ระหว่างโหลด cart → hover ไม่มีข้อความตะกร้าว่าง
+  ✓  31 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:67:7 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (a) อ่าน cart ล้ม → hover ไม่มีข้อความตะกร้าว่าง
+  ✓  32 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:81:7 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (a) ตะกร้าว่างจริง → hover มีข้อความตะกร้าว่าง
+  ✓  29 [chromium] › e2e/core-72-cart-count-no-flash.spec.ts:122:5 › AC-171: ตะกร้าว่างจริง (ไม่มี cart) → แสดง "ตะกร้า (0)" หลังโหลด
+  ✓  34 [chromium] › e2e/core-72-cart-count-no-flash.spec.ts:150:7 › hotfix nav-cart-link: /th มี element ที่ testid nav-cart-link เพียงตัวเดียวทุกขณะระหว่าง stream
+  ✓  35 [chromium] › e2e/core-72-cart-count-no-flash.spec.ts:150:7 › hotfix nav-cart-link: /th/store มี element ที่ testid nav-cart-link เพียงตัวเดียวทุกขณะระหว่าง stream
+  ✓  36 [chromium] › e2e/core-97-nav-cart.spec.ts:26:7 › AC-194: ตะกร้าใน nav (กฎข้อ 153) › (a) Tab ผ่าน nav หยุดที่ตะกร้า 1 ครั้ง และ hover ยังเปิด dropdown
+  ✓  33 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:91:9 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (b) หน้า dynamic ที่ server ส่ง cart → CartDropdown อ่าน cart 0 ครั้งตอน mount
+  ✓  38 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:91:9 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (b) หน้า dynamic ที่ server ส่งว่าไม่มี cart → CartDropdown อ่าน cart 0 ครั้งตอน mount
+  ✓  37 [chromium] › e2e/core-97-nav-cart.spec.ts:59:7 › AC-194: ตะกร้าใน nav (กฎข้อ 153) › (b) login มี cart 1 ชิ้น → logout → ป้ายไม่ค้าง (1)
+  ✓  40 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:74:5 › (a) สต็อกหมด + cap ครบ → flash-sold-out ไม่มี 'สั่งซื้อได้ในราคาปกติ' คู่กับสินค้าหมด
+  ✓  41 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:93:5 › (a) สต็อกหมด + ใช้สิทธิ์ครบ → flash-customer-limit-reached ไม่มีคำว่าราคาปกติ
+  ✓  39 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 1280px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์
+  ✓  42 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:110:5 › (d) สต็อกมี: flash-sold-out และ flash-customer-limit-reached เป็นสี muted ไม่ใช่ destructive (ข้อความเดิม)
+  ✓  43 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 375px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์
+  ✓  44 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:170:5 › (c) 1280: dropdown ตะกร้า — ป้ายของแถวแยกไม่ตัดบรรทัด
+  ✓  45 [chromium] › e2e/fs-34-split-rows.spec.ts:152:5 › (e)(d) dropdown ตะกร้า: แถวแยก Σ = cart-subtotal ของ dropdown; route allocation ตอบ 500 → แถวแบบเดิมไม่ค้าง
+  ✓  46 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 390px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน
+  ✓  47 [chromium] › e2e/fs-34-split-rows.spec.ts:190:5 › (e) dropdown ตะกร้าของ cart ที่ไม่มี flash → ไม่มี request ไป route allocation
+  ✓  48 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 375px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน
+  ✓  50 [chromium] › e2e/sfui-24c-line-rows.spec.ts:140:5 › AC-202, AC-203: แถวทุกหน้าแสดงราคาต่อชิ้น × จำนวน ขีดฆ่าเฉพาะลดอัตโนมัติ/sale และรายการโค้ดไม่มี promotion อัตโนมัติ (1280 + 375)
+  ✓  51 [chromium] › e2e/sfui-24c-line-rows.spec.ts:272:7 › AC-202 (e): order ของซื้อกลุ่ม — Stripe test mode › order ซื้อกลุ่มที่จ่ายแล้ว (draft แปลงแล้ว) ในรายละเอียดคำสั่งซื้อ: แถวมีราคาขีดฆ่า และไม่มีแถวส่วนลด (GB = อัตโนมัติ)
+  ✓  52 [chromium] › e2e/sfui-3c-select.spec.ts:29:5 › AC-11: เลือกที่อยู่ที่บันทึกไว้ด้วย ArrowDown + Enter และ Escape ไม่เปลี่ยนค่า
+  ✓  53 [chromium] › e2e/sfui-3c-select.spec.ts:97:5 › AC-11: กดแก้ไขเบอร์โทร → edit-panel ของเบอร์โทร data-open=true แผงอื่น false (Collapsible)
+  ✓  54 [chromium] › e2e/sfui-3c-select.spec.ts:132:5 › กฎ 4b: ชี้ nav-cart-link → nav-cart-dropdown เป็น PopoverContent ภาษาไทย, ออกจากพื้นที่ → ปิด
+  ✓  55 [chromium] › e2e/sfui-3c-select.spec.ts:166:5 › กฎ 4 + กฎ 72: side menu ของร้านที่มีประเทศเดียวไม่มีตัวเลือกประเทศ
+  ✓  56 [chromium] › e2e/sfui-9a-font.spec.ts:74:5 › AC-21: หน้า 404, นโยบาย, skeleton ของ store และ footer คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  57 [chromium] › e2e/sfui-9a-font.spec.ts:119:5 › AC-21: cart dropdown, หน้า cart, select ที่อยู่ใบเสร็จ คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  58 [chromium] › e2e/sfui-9a-font.spec.ts:163:5 › AC-21: cart dropdown ของลูกค้าที่ยังไม่มีสินค้า: หัวข้อ 16px/24px/600 และป้ายจำนวน 0 เป็น 12px/20px/400
+  ✓  59 [chromium] › e2e/thai-ui-shell.spec.ts:10:5 › AC-46, AC-48, AC-50: หน้าแรกและ layout shell เป็นภาษาไทย ไม่มีตัวเลือกภาษา ใช้ Noto Sans Thai
+  ✓  60 [chromium] › e2e/thai-ui-shell.spec.ts:61:5 › AC-48: หน้า not-found ของ (main) เป็นภาษาไทย
+  ✓  49 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓  61 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓  62 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  ✓  63 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓  64 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+  1 failed
+  63 passed (3.7m)
+หมายเหตุ: core-50-nav-narrow 1280 'nav-menu-button width' (1.27px > 1px) ล้มเหมือนกันบน build ของโค้ด develop ในเครื่องนี้ (font ของ macOS ต่างจาก baseline ของ CI) — ไม่เกี่ยวกับ CORE-97
+
+== static (Playwright project unit) core-46-e2e-hygiene + sfui-21-consistency ==
+39 passed
+
+== pnpm lint && pnpm typecheck ==
+lint: 0 errors (warning ในไฟล์ที่แตะเท่ากับ develop); typecheck: ผ่าน
+
+== แก้ตาม qa #703: แผงตะกร้าไม่เปิดเองหลัง logout ==
+Red unit (ก่อนแก้): core-97-nav-cart.test.ts (b) x2 ล้ม — nav-cart-dropdown ถูกเปิด (expected null) — 2 failed | 9 passed
+  (control "server ไม่มี cart แล้วเพิ่มของ (event) → แผงเปิดเอง" ผ่านทั้งก่อน/หลังแก้)
+Red e2e (ก่อนแก้, --repeat-each=3): (b) 3 failed — nav-cart-dropdown Expected: 0 Received: 1
+Green: Vitest 6 ไฟล์ของ nav 55 passed; ทั้งชุด storefront 2344 passed (161 ไฟล์)
+Green: e2e/core-97-nav-cart.spec.ts --repeat-each=3 6 passed
+static: evidence-budget 1 passed, core-46-e2e-hygiene 21 passed; lint 0 errors, typecheck ผ่าน
+e2e เดิมของ nav 16 ไฟล์ + core-97 (รอบหลังแก้):
+  ✓   2 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th)
+  ✓   3 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th/store)
+  ✓   1 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:39:5 › AC-209 (ก): guest เพิ่มลงตะกร้าบน PDP (+ query) → login → กลับ PDP เดิมตรงตัว เห็น cart-added-notice และ cart มีสินค้า
+  ✓   5 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:88:5 › AC-209 (ข): return_to ไม่ปลอดภัย/หน้า auth → login แล้วไป /cart ตามเดิม
+  ✓   6 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:102:5 › AC-209 (ค): เพิ่มล้มหลัง login (variant ไม่มีจริง) + return_to → add-variant-error ตามเดิม ไม่กลับหน้าเดิม
+  ✓   4 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th/products/t-shirt)
+  ✓   7 [chromium] › e2e/core-19c-delete-button-error.spec.ts:104:5 › AC-100: ทุก line ใน cart dropdown (บน /th/cart) มี cart-item-remove-button และ line ในหน้า cart มี product-delete-button
+  ✓   8 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:149:7 › AC-62 (root cause): หลัง event medusa:cart-updated ตัวนับอ่าน cart ล่าสุดจาก backend ไม่ใช่ data cache ของ Next (/th)
+  ✓   9 [chromium] › e2e/core-19c-delete-button-error.spec.ts:122:5 › AC-100: ลบใน cart dropdown แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่
+  ✓  11 [chromium] › e2e/core-19c-delete-button-error.spec.ts:155:7 › AC-100: ลบในหน้า /th/cart แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่ (1280px)
+  ✓  12 [chromium] › e2e/core-19c-delete-button-error.spec.ts:155:7 › AC-100: ลบในหน้า /th/cart แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่ (375px)
+  ✓  10 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:149:7 › AC-62 (root cause): หลัง event medusa:cart-updated ตัวนับอ่าน cart ล่าสุดจาก backend ไม่ใช่ data cache ของ Next (/th/products/t-shirt)
+  ✓  13 [chromium] › e2e/core-19c-delete-button-error.spec.ts:182:5 › AC-104: ลบ cookie _medusa_jwt แล้วกดลบในหน้า /th/cart → cart-item-remove-error บอกให้เข้าสู่ระบบใหม่ line ยังอยู่
+  ✓  15 [chromium] › e2e/core-26-cart-dropdown-total.spec.ts:150:5 › AC-117: dropdown แสดง item_total หลังส่วนลด flash = Σ ราคาต่อชิ้น × จำนวน และแถว cart-totals รวมได้ยอดสุทธิ
+  ✓  14 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:189:7 › AC-62 (UI flow, D-1): เพิ่ม S+M บน PDP แล้วลบ line หนึ่งใน dropdown โดยไม่ navigate → 1
+  ✓  17 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:189:7 › AC-62 (UI flow, D-1): เพิ่ม S บน PDP แล้วลบ line หนึ่งใน dropdown โดยไม่ navigate → 0
+  ✓  18 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:214:7 › viewport 375×812 › AC-63: search drawer + ข้อความ 200 ตัวอักษรไม่มีช่องว่าง ไม่ล้นจอ/ไม่ล้น drawer
+  ✓  19 [chromium] › e2e/core-29-restore-cart.spec.ts:142:5 › AC-122: ลบ JWT → login ใหม่ได้ตะกร้าเดิม; cart ที่ complete แล้วไม่ถูกกู้; key อื่นใน metadata ยังอยู่
+  ✓  20 [chromium] › e2e/core-29-restore-cart.spec.ts:192:5 › AC-122: active_cart_id ของ A ชี้ cart ของ B → login สำเร็จ ไม่มี cookie cart และ cart ของ B ยังเป็นของ B
+  ✓  21 [chromium] › e2e/core-29-restore-cart.spec.ts:217:5 › AC-122: browser มี cookie cart D ของ A อยู่แล้วตอน login → cookie ยังเป็น D (ไม่ทับด้วย active_cart_id)
+  ✓  22 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 320×640: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64
+  ✓  23 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 375×812: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64
+  ✓  24 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 639×812: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64
+  ✓  25 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 1023×800: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64
+  ✘  26 [chromium] › e2e/core-50-nav-narrow.spec.ts:171:7 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 1280×800: ชื่อร้านกึ่งกลาง nav-account-link แสดง ตำแหน่ง/ขนาดเท่า develop
+  ✓  16 [chromium] › e2e/core-26-cart-dropdown-total.spec.ts:207:5 › AC-117: กดเพิ่มบน PDP แล้ว mouse ค้างใต้ panel → dropdown หายภายใน 6 วินาที กดซ้ำด้วย click() ได้ และชี้ nav-cart-link ยังเปิดค้าง
+  ✓  28 [chromium] › e2e/core-77-cart-label-error.spec.ts:43:5 › AC-176: อ่าน cart ของ nav ล้ม (500) → "ตะกร้า" ไม่ค้าง aria-busy; เลิกล้มแล้วเปลี่ยนหน้า → เห็นจำนวนจริง
+  ✓  27 [chromium] › e2e/core-72-cart-count-no-flash.spec.ts:94:5 › AC-171: ลูกค้ามี 2 ชิ้น + cart โหลดช้า 2 วินาที → ระหว่างรอไม่มี "(0)" หลังโหลดเป็น "(2)"
+  ✓  29 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:51:7 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (a) ระหว่างโหลด cart → hover ไม่มีข้อความตะกร้าว่าง
+  ✓  31 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:67:7 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (a) อ่าน cart ล้ม → hover ไม่มีข้อความตะกร้าว่าง
+  ✓  32 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:81:7 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (a) ตะกร้าว่างจริง → hover มีข้อความตะกร้าว่าง
+  ✓  30 [chromium] › e2e/core-72-cart-count-no-flash.spec.ts:122:5 › AC-171: ตะกร้าว่างจริง (ไม่มี cart) → แสดง "ตะกร้า (0)" หลังโหลด
+  ✓  34 [chromium] › e2e/core-72-cart-count-no-flash.spec.ts:150:7 › hotfix nav-cart-link: /th มี element ที่ testid nav-cart-link เพียงตัวเดียวทุกขณะระหว่าง stream
+  ✓  33 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:91:9 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (b) หน้า dynamic ที่ server ส่ง cart → CartDropdown อ่าน cart 0 ครั้งตอน mount
+  ✓  35 [chromium] › e2e/core-72-cart-count-no-flash.spec.ts:150:7 › hotfix nav-cart-link: /th/store มี element ที่ testid nav-cart-link เพียงตัวเดียวทุกขณะระหว่าง stream
+  ✓  36 [chromium] › e2e/core-91-cart-dropdown-known.spec.ts:91:9 › AC-188: dropdown ตะกร้าใน nav (กฎข้อ 147) › (b) หน้า dynamic ที่ server ส่งว่าไม่มี cart → CartDropdown อ่าน cart 0 ครั้งตอน mount
+  ✓  37 [chromium] › e2e/core-97-nav-cart.spec.ts:26:7 › AC-194: ตะกร้าใน nav (กฎข้อ 153) › (a) Tab ผ่าน nav หยุดที่ตะกร้า 1 ครั้ง และ hover ยังเปิด dropdown
+  ✓  39 [chromium] › e2e/core-97-nav-cart.spec.ts:59:7 › AC-194: ตะกร้าใน nav (กฎข้อ 153) › (b) login มี cart 1 ชิ้น → logout → ป้ายไม่ค้าง (1)
+  ✓  40 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:74:5 › (a) สต็อกหมด + cap ครบ → flash-sold-out ไม่มี 'สั่งซื้อได้ในราคาปกติ' คู่กับสินค้าหมด
+  ✓  38 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 1280px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์
+  ✓  41 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:93:5 › (a) สต็อกหมด + ใช้สิทธิ์ครบ → flash-customer-limit-reached ไม่มีคำว่าราคาปกติ
+  ✓  43 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:110:5 › (d) สต็อกมี: flash-sold-out และ flash-customer-limit-reached เป็นสี muted ไม่ใช่ destructive (ข้อความเดิม)
+  ✓  42 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 375px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์
+  ✓  44 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:170:5 › (c) 1280: dropdown ตะกร้า — ป้ายของแถวแยกไม่ตัดบรรทัด
+  ✓  45 [chromium] › e2e/fs-34-split-rows.spec.ts:152:5 › (e)(d) dropdown ตะกร้า: แถวแยก Σ = cart-subtotal ของ dropdown; route allocation ตอบ 500 → แถวแบบเดิมไม่ค้าง
+  ✓  46 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 390px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน
+  ✓  47 [chromium] › e2e/fs-34-split-rows.spec.ts:190:5 › (e) dropdown ตะกร้าของ cart ที่ไม่มี flash → ไม่มี request ไป route allocation
+  ✓  48 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 375px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน
+  ✓  50 [chromium] › e2e/sfui-24c-line-rows.spec.ts:140:5 › AC-202, AC-203: แถวทุกหน้าแสดงราคาต่อชิ้น × จำนวน ขีดฆ่าเฉพาะลดอัตโนมัติ/sale และรายการโค้ดไม่มี promotion อัตโนมัติ (1280 + 375)
+  ✓  51 [chromium] › e2e/sfui-24c-line-rows.spec.ts:272:7 › AC-202 (e): order ของซื้อกลุ่ม — Stripe test mode › order ซื้อกลุ่มที่จ่ายแล้ว (draft แปลงแล้ว) ในรายละเอียดคำสั่งซื้อ: แถวมีราคาขีดฆ่า และไม่มีแถวส่วนลด (GB = อัตโนมัติ)
+  ✓  52 [chromium] › e2e/sfui-3c-select.spec.ts:29:5 › AC-11: เลือกที่อยู่ที่บันทึกไว้ด้วย ArrowDown + Enter และ Escape ไม่เปลี่ยนค่า
+  ✓  53 [chromium] › e2e/sfui-3c-select.spec.ts:97:5 › AC-11: กดแก้ไขเบอร์โทร → edit-panel ของเบอร์โทร data-open=true แผงอื่น false (Collapsible)
+  ✓  54 [chromium] › e2e/sfui-3c-select.spec.ts:132:5 › กฎ 4b: ชี้ nav-cart-link → nav-cart-dropdown เป็น PopoverContent ภาษาไทย, ออกจากพื้นที่ → ปิด
+  ✓  55 [chromium] › e2e/sfui-3c-select.spec.ts:166:5 › กฎ 4 + กฎ 72: side menu ของร้านที่มีประเทศเดียวไม่มีตัวเลือกประเทศ
+  ✓  56 [chromium] › e2e/sfui-9a-font.spec.ts:74:5 › AC-21: หน้า 404, นโยบาย, skeleton ของ store และ footer คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  57 [chromium] › e2e/sfui-9a-font.spec.ts:119:5 › AC-21: cart dropdown, หน้า cart, select ที่อยู่ใบเสร็จ คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  58 [chromium] › e2e/sfui-9a-font.spec.ts:163:5 › AC-21: cart dropdown ของลูกค้าที่ยังไม่มีสินค้า: หัวข้อ 16px/24px/600 และป้ายจำนวน 0 เป็น 12px/20px/400
+  ✓  59 [chromium] › e2e/thai-ui-shell.spec.ts:10:5 › AC-46, AC-48, AC-50: หน้าแรกและ layout shell เป็นภาษาไทย ไม่มีตัวเลือกภาษา ใช้ Noto Sans Thai
+  ✓  60 [chromium] › e2e/thai-ui-shell.spec.ts:61:5 › AC-48: หน้า not-found ของ (main) เป็นภาษาไทย
+  ✓  49 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓  61 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓  62 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  ✓  63 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓  64 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+63 passed / 1 failed (core-50 1280 nav-menu-button width 1.27px — ล้มเหมือนกันบนโค้ด develop ในเครื่อง ไม่เกี่ยวกับ CORE-97)
