@@ -122,6 +122,6 @@ describe("CORE-96 (AC-193): static ของ payment/index.tsx", () => {
 
   it("(d) ผ่าน prettier --check", async () => {
     const options = (await prettier.resolveConfig(FILE)) ?? {}
-    expect(prettier.check(source, { ...options, filepath: FILE })).toBe(true)
+    expect(await prettier.check(source, { ...options, filepath: FILE })).toBe(true)
   })
 })
