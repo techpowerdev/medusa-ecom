@@ -1,9 +1,9 @@
-import { FetchError } from "@medusajs/js-sdk"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // CORE-19d (spec 01 กฎข้อ 68, AC-104): Next ใน production ซ่อน error ที่ throw จาก server action
 // → `deleteLineItem` ต้องคืนผลแบบมีโครงสร้างแทนการ throw เพื่อให้ client แยก 401/403 ได้
-const deleteLineItemSdk = vi.fn()
+// PAY-30 (spec 06 กฎข้อ 32a): ยิงผ่าน medusaFetch แบบ DELETE (fetch ตรง) แทน SDK — mock ที่ fetch ระดับ global
+const fetchMock = vi.fn()
 const getCartId = vi.fn()
 const revalidateTag = vi.fn()
 const getAuthHeaders = vi.fn()
@@ -11,7 +11,8 @@ const getAuthHeaders = vi.fn()
 vi.mock("server-only", () => ({}))
 vi.mock("@lib/config", () => ({
   MEDUSA_BACKEND_URL: "http://backend",
-  sdk: { store: { cart: { deleteLineItem: (...a: unknown[]) => deleteLineItemSdk(...a) } } },
+  MEDUSA_PUBLISHABLE_KEY: "pk_test",
+  sdk: { store: { cart: {} } },
 }))
 vi.mock("@lib/data/cookies", () => ({
   getAuthHeaders: () => getAuthHeaders(),
@@ -28,6 +29,9 @@ vi.mock("next/cache", () => ({ revalidateTag: (...a: unknown[]) => revalidateTag
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }))
 
+const respond = (status: number, body: unknown = {}) =>
+  fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status }))
+
 const run = async (lineId = "line_1") => {
   const { deleteLineItem } = await import("@lib/data/cart")
   return deleteLineItem(lineId)
@@ -38,26 +42,33 @@ describe("deleteLineItem คืนผลแบบมีโครงสร้า�
     vi.clearAllMocks()
     getCartId.mockResolvedValue("cart_1")
     getAuthHeaders.mockResolvedValue({ authorization: "Bearer t" })
+    fetchMock.mockReset()
+    vi.stubGlobal("fetch", fetchMock)
     vi.spyOn(console, "error").mockImplementation(() => {})
   })
 
+  afterEach(() => vi.unstubAllGlobals())
+
   it("สำเร็จ → { ok: true } และ revalidate cache ของ cart", async () => {
-    deleteLineItemSdk.mockResolvedValue({ deleted: true })
+    respond(200, { id: "line_1", object: "line-item", deleted: true })
     await expect(run()).resolves.toEqual({ ok: true })
-    expect(deleteLineItemSdk).toHaveBeenCalledWith("cart_1", "line_1", {}, { authorization: "Bearer t" })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe("http://backend/store/carts/cart_1/line-items/line_1")
+    expect(init.method).toBe("DELETE")
+    expect(init.headers.authorization).toBe("Bearer t")
     expect(revalidateTag).toHaveBeenCalled()
   })
 
-  it.each([401, 403])("SDK throw FetchError %i → { error: \"unauthorized\" } ไม่ throw", async (status) => {
-    deleteLineItemSdk.mockRejectedValue(new FetchError("Unauthorized", "Unauthorized", status))
+  it.each([401, 403])("Store API %i → { error: \"unauthorized\" } ไม่ throw", async (status) => {
+    respond(status, { type: "unauthorized", message: "Unauthorized" })
     await expect(run()).resolves.toEqual({ error: "unauthorized" })
   })
 
   it.each([
-    ["FetchError 500", () => new FetchError("An unknown error occurred.", "Internal Server Error", 500)],
-    ["network", () => new TypeError("fetch failed")],
-  ])("SDK throw %s → { error: \"failed\" } ไม่ throw", async (_label, makeError) => {
-    deleteLineItemSdk.mockRejectedValue(makeError())
+    ["500", () => respond(500, { type: "unknown_error", message: "An unknown error occurred." })],
+    ["network", () => fetchMock.mockRejectedValue(new TypeError("fetch failed"))],
+  ])("Store API %s → { error: \"failed\" } ไม่ throw", async (_label, arrange) => {
+    arrange()
     await expect(run()).resolves.toEqual({ error: "failed" })
   })
 
@@ -66,7 +77,7 @@ describe("deleteLineItem คืนผลแบบมีโครงสร้า�
     await expect(run()).resolves.toEqual({ error: "failed" })
     getCartId.mockResolvedValue("cart_1")
     await expect(run("")).resolves.toEqual({ error: "failed" })
-    expect(deleteLineItemSdk).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   // qa #160 D-1: JWT หมดอายุ/ถูกลบ → middleware (clearStaleCartCookie) ล้าง `_medusa_cart_id` ใน request ของ action ด้วย
@@ -75,6 +86,6 @@ describe("deleteLineItem คืนผลแบบมีโครงสร้า�
     getAuthHeaders.mockResolvedValue({})
     getCartId.mockResolvedValue(undefined)
     await expect(run()).resolves.toEqual({ error: "unauthorized" })
-    expect(deleteLineItemSdk).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
