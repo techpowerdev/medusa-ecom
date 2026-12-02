@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-02 (release v0.7.0 = รอบ 57 ที่เหลือ · ปิดรอบ 57 "ฟอร์ม RHF + affiliate `product_ids`" — 18 task ☑ (4 ตัว 🚀 v0.6.0), ตารางรอบ 57 ย้ายไป history; release v0.6.0 แล้ว) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-12-02 (release v0.7.0 = รอบ 57 ที่เหลือ · ปิดรอบ 57 "ฟอร์ม RHF + affiliate `product_ids`" — 18 task 🚀 (4 ตัว v0.6.0 / 14 ตัว v0.7.0), ตารางรอบ 57 ย้ายไป history) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
