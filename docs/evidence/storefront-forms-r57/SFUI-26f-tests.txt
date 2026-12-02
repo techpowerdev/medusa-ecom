@@ -13,7 +13,8 @@
 1 failed
 1 skipped
 216 passed (8.8m)
-ล้ม 1: e2e/sfui-9c-font.spec.ts:54 ขั้นที่อยู่ — ยึด shipping-city-input = "   " ให้เกิด address-error-message (ขัดกฎ 102a; ไฟล์นี้ไม่อยู่ในรายการ AC-269 → ไม่แก้ รอ planner/session หลัก)
+ล้ม 1 (รอบแรก): e2e/sfui-9c-font.spec.ts:54 ขั้นที่อยู่ — ยึด shipping-city-input = "   " ให้เกิด address-error-message (ขัดกฎ 102a; ไฟล์นี้ไม่อยู่ในรายการ AC-269 → ไม่แก้ รอ planner/session หลัก)
+หลังแก้ตาม AC-269 (session หลัก 2026-12-02 — error ระดับฟอร์มจาก API จริงด้วย hidden country "zz" + ฟอนต์ FieldError ใต้ช่อง): npx playwright test e2e/sfui-9c-font.spec.ts → 1 passed
 
 ## e2e ใหม่ AC-266: e2e/sfui-26f-checkout-field-errors.spec.ts
 4 passed (AC-266 (1), (2), (4) UI, ไม่มี JS กฎ 101)
