@@ -3,7 +3,7 @@
 import React, { useActionState, useEffect, useMemo } from "react"
 
 import Input from "@modules/common/components/input"
-import { ADDRESS_COUNTRY_CODE } from "@lib/util/address-required"
+import { ADDRESS_COUNTRY_CODE, MISSING_ADDRESS_MESSAGE } from "@lib/util/address-required"
 
 import { addCustomerAddress, updateCustomerAddress } from "@lib/data/customer"
 import { HttpTypes } from "@medusajs/types"
@@ -75,6 +75,11 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
     )
   }, [billingAddress])
 
+  // SFUI-26d (review #744): action ที่อยู่คืน `fieldErrors` (ช่องบังคับว่างหลังตัด) แทนข้อความรวมแล้ว — ฟอร์มนี้ยังไม่แสดง error ใต้ช่อง
+  // ชั่วคราวจน SFUI-26e: แสดง MISSING_ADDRESS_MESSAGE ระดับฟอร์มเท่าเดิม (spec 01 กฎข้อ 121b) — 26e แทนด้วย error ใต้ช่อง
+  const formError =
+    typeof state.error === "string" ? state.error : state.fieldErrors ? MISSING_ADDRESS_MESSAGE : undefined
+
   return (
     <form onSubmit={onSubmit} onReset={() => clearState()} className="w-full">
       <input type="hidden" name="addressId" value={billingAddress?.id} />
@@ -82,8 +87,8 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
         label="ที่อยู่สำหรับออกใบเสร็จ"
         currentInfo={currentInfo}
         isSuccess={successState}
-        isError={!!state.error}
-        errorMessage={typeof state.error === "string" ? state.error : undefined}
+        isError={!!formError}
+        errorMessage={formError}
         clearState={clearState}
         isPending={isPending}
         data-testid="account-billing-address-editor"

@@ -153,7 +153,6 @@ const spins = (el: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
  * แถวที่ไม่ import แล้วต้องลบออก (test ข้างล่างตรวจว่าแถวที่เหลือยังใช้จริง) — เมื่อว่างให้ลบ `common/icons/spinner.tsx`
  */
 const LEGACY_SPINNER_PENDING = [
-  "src/modules/account/components/address-card/edit-address-modal.tsx", // SFUI-26d
   "src/modules/checkout/components/addresses/index.tsx", // SFUI-26f
 ]
 

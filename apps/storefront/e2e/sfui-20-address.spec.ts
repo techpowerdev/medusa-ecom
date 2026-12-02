@@ -39,11 +39,11 @@ const fill = async (scope: Locator, values: Record<string, string>) => {
 }
 
 /** ช่องจังหวัด required + label มี `*`; ส่งตอนว่าง → `<id>-error` = fieldErrorMessage จาก label จริง และไม่มี server action */
-async function expectRequiredProvince(page: Page, scope: Locator, id: string, submit: Locator) {
+async function expectRequiredProvince(page: Page, scope: Locator, id: string, submit: Locator, value = "") {
   const input = scope.getByTestId(id)
   await expect(input, id).toHaveAttribute("required", "")
   await expect(scope.getByTestId(`${id}-label`).locator('[aria-hidden="true"]'), `${id} label *`).toHaveText("*")
-  await input.fill("")
+  await input.fill(value)
   const expected = fieldErrorMessage(VALUE_MISSING, { label: await labelText(scope, id), control: "input" })
   expect(expected, `${id} มีข้อความ error`).toBeTruthy()
   // นับ server action ตั้งแต่คลิกจน error ใต้ช่องขึ้น (submit ที่ผ่าน validation จะยิง request ทันทีที่คลิก)
@@ -140,7 +140,8 @@ test("AC-62: checkout — จังหวัดว่าง → error ใต้�
   })
 })
 
-test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดบังคับ; ช่องว่างล้วนใน modal → address-error = MISSING_ADDRESS_MESSAGE", async ({
+// SFUI-26d (spec 09 กฎ 96, 102a, AC-269): ช่องว่างล้วนใน modal → error ใต้ช่องจาก schema (ข้อความเดียวกับช่องว่าง) ไม่ส่ง server action ไม่มี address-error
+test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดบังคับ; ช่องว่างล้วนใน modal → error ใต้ช่อง", async ({
   page,
   context,
   request,
@@ -155,18 +156,15 @@ test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อย�
   ])
   await signInAs(context, baseURL!, customer)
 
-  await step("modal เพิ่มที่อยู่: state-input ว่าง → error ใต้ช่อง; ช่องว่างล้วน → address-error", async () => {
+  await step("modal เพิ่มที่อยู่: state-input ว่าง → error ใต้ช่อง; ช่องว่างล้วน → error ใต้ช่องเช่นกัน", async () => {
     await page.goto(`/${CC}/account/addresses`)
     await page.getByTestId("add-address-button").click()
     const modal = page.getByTestId("add-address-modal")
     await expect(modal).toBeVisible()
     await fill(modal, ACCOUNT)
     await expectRequiredProvince(page, modal, "state-input", modal.getByTestId("save-button"))
-    await modal.getByTestId("state-input").fill("   ")
-    const saved = waitForServerAction(page)
-    await modal.getByTestId("save-button").click()
-    await saved
-    await expect(modal.getByTestId("address-error")).toHaveText(MISSING_ADDRESS_MESSAGE)
+    await expectRequiredProvince(page, modal, "state-input", modal.getByTestId("save-button"), "   ")
+    await expect(modal.getByTestId("address-error")).toHaveCount(0)
     await modal.getByTestId("cancel-button").click()
     await expect(modal).toBeHidden()
   })
@@ -195,6 +193,23 @@ test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อย�
       "billing-phone-input": "0812345678",
     })
     await expectRequiredProvince(page, billing, "billing-province-input", billing.getByTestId("save-button"))
+  })
+
+  // SFUI-26d (review #744 blocker 1, spec 01 กฎข้อ 121b ที่ยังมีผลจน SFUI-26e): action คืน fieldErrors แล้ว — ฟอร์มใบเสร็จของโปรไฟล์ (ยังไม่ย้าย)
+  // ต้องยังแสดงข้อความไทยระดับฟอร์มเท่า develop และไม่บันทึก ทั้งช่องว่างล้วนและ zero-width (escape `\uXXXX` — บทเรียน CORE-58)
+  await step("ที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดช่องว่างล้วน/zero-width → error-message = MISSING_ADDRESS_MESSAGE และไม่บันทึก", async () => {
+    const billing = page.getByTestId("account-billing-address-editor")
+    const billingAddresses = async () =>
+      (await ok(await request.get(`${BACKEND_URL}/store/customers/me/addresses`, { headers: headersOf(pk, customer) }), "addresses"))
+        .addresses.filter((a: { is_default_billing: boolean }) => a.is_default_billing)
+    for (const blank of ["   ", "\u200B \u2060"]) {
+      await billing.getByTestId("billing-province-input").fill(blank)
+      const saved = waitForServerAction(page)
+      await billing.getByTestId("save-button").click()
+      await saved
+      await expect(billing.getByTestId("error-message")).toContainText(MISSING_ADDRESS_MESSAGE)
+      expect(await billingAddresses(), "ไม่บันทึกที่อยู่ใบเสร็จ").toEqual([])
+    }
   })
 })
 

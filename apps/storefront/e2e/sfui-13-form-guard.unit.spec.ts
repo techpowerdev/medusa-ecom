@@ -282,6 +282,7 @@ test("AC-35 (กฎ 28–30): ทุก Input/CountrySelect/Checkbox ของ c
   //   ย้ายเป็น Controller + Field + Input/PasswordInput ของ shadcn (กฎ 99) — ไม่ใช่ Input ของ common แล้ว → 68 − 7
   // − 6: SFUI-26c (spec 09 รอบ 57 กฎ 99, AC-269 — session หลัก 2026-12-02) ช่องของ profile-name (2), profile-phone (1), profile-password (3)
   //   ประกอบ Controller + Field + Input/PasswordInput ที่ผู้เรียก ไม่ใช่ Input ของ common แล้ว → 68 − 6
+  // − 18: SFUI-26d add-address + edit-address-modal (9 ช่องต่อฟอร์ม) ประกอบ Controller + Field + Input ของ ui ตรงที่ใช้ (spec 09 กฎ 99 — ไม่ใช่ component ของ common)
   expect(counted).toBe(__COUNTER__)
 })
 

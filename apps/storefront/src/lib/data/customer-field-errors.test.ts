@@ -1,92 +1,115 @@
-import { FetchError } from "@medusajs/js-sdk"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { valueMissingMessage } from "@lib/util/field-validation"
-
-// SFUI-26c (spec 09 กฎ 94, 96, 98, 102a; AC-265 ส่วน profile): server action ของฟอร์มชื่อ/เบอร์ในหน้าโปรไฟล์ตรวจ schema ก่อนเรียก Medusa
-// ช่องบังคับที่มีแต่ช่องว่าง/zero-width → fieldErrors ใต้ช่อง (ไม่ใช่ข้อความรวม) และไม่เรียก sdk.store.customer.*
+// SFUI-26d (spec 09 กฎ 94, 96, 98, 102a, AC-265): action ของฟอร์มที่อยู่ในบัญชีตรวจ schema ก่อนเรียก Medusa
+// ช่องบังคับเป็นช่องว่างล้วน → `fieldErrors` ราย name ของช่อง ไม่มี error ระดับฟอร์ม และไม่เรียก sdk.store.customer.*
 // อักขระมองไม่เห็นเขียนเป็น escape `\uXXXX` (บทเรียน CORE-58)
-const ZW = "\u200B"
-
-const update = vi.fn()
+const createAddress = vi.fn()
+const updateAddress = vi.fn()
 
 vi.mock("server-only", () => ({}))
 vi.mock("@lib/config", () => ({
-  sdk: { store: { customer: { update: (...a: unknown[]) => update(...a) } } },
+  MEDUSA_BACKEND_URL: "http://backend",
+  sdk: {
+    store: {
+      customer: {
+        createAddress: (...a: unknown[]) => createAddress(...a),
+        updateAddress: (...a: unknown[]) => updateAddress(...a),
+      },
+    },
+  },
 }))
 vi.mock("@lib/data/cookies", () => ({
   getAuthHeaders: vi.fn().mockResolvedValue({ authorization: "Bearer t" }),
+  getCacheOptions: vi.fn().mockResolvedValue({}),
   getCacheTag: vi.fn().mockResolvedValue("t"),
+  getCartId: vi.fn().mockResolvedValue("cart_1"),
+  removeCartId: vi.fn(),
+  setCartId: vi.fn(),
 }))
-vi.mock("@lib/data/cart", () => ({ addToCart: vi.fn() }))
+vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: vi.fn() }))
+vi.mock("@lib/data/regions", () => ({ getRegion: vi.fn() }))
+vi.mock("@lib/data/locale-actions", () => ({ getLocale: vi.fn().mockResolvedValue(null) }))
+vi.mock("@lib/data/affiliate", () => ({ syncCartAffiliateToken: vi.fn() }))
 vi.mock("@lib/util/server-cart", () => ({}))
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
-vi.mock("next/navigation", () => ({ redirect: vi.fn(), unstable_rethrow: vi.fn() }))
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`)
+  },
+  notFound: () => {
+    throw new Error("NOT_FOUND")
+  },
+  unstable_rethrow: vi.fn(),
+}))
 
-const formData = (entries: Record<string, string>) => {
-  const fd = new FormData()
-  for (const [k, v] of Object.entries(entries)) fd.append(k, v)
-  return fd
+const addressForm = (overrides: Record<string, string> = {}) => {
+  const form = new FormData()
+  const values: Record<string, string> = {
+    first_name: "สมชาย",
+    last_name: "ใจดี",
+    company: "",
+    address_1: "99 ถนนสุขุมวิท",
+    address_2: "คลองเตยเหนือ",
+    city: "วัฒนา",
+    province: "กรุงเทพมหานคร",
+    postal_code: "10110",
+    country_code: "th",
+    phone: "",
+    ...overrides,
+  }
+  for (const [key, value] of Object.entries(values)) form.set(key, value)
+  return form
 }
 
-const initial = { success: false, error: null }
-
 beforeEach(() => {
-  update.mockReset()
+  vi.clearAllMocks()
+  createAddress.mockResolvedValue({ customer: {} })
+  updateAddress.mockResolvedValue({ customer: {} })
 })
 
-describe("updateCustomerName (AC-265)", () => {
-  it.each([
-    ["first_name", "ชื่อ", { first_name: `  ${ZW} `, last_name: "ใจดี" }],
-    ["last_name", "นามสกุล", { first_name: "สมชาย", last_name: "  " }],
-  ])("%s ช่องว่างล้วน → fieldErrors.%s = กรุณากรอก<label> และไม่เรียก sdk", async (name, label, entries) => {
-    const { updateCustomerName } = await import("@lib/data/customer")
-    const result = await updateCustomerName(initial, formData(entries))
-    expect(result).toMatchObject({ success: false, fieldErrors: { [name]: valueMissingMessage(label) } })
-    expect(result.fieldErrors).toEqual({ [name]: `กรุณากรอก${label}` })
-    expect(result.error ?? null).toBeNull()
-    expect(update).not.toHaveBeenCalled()
+describe("addCustomerAddress (AC-265)", () => {
+  const add = async (form: FormData) => (await import("@lib/data/customer")).addCustomerAddress({}, form)
+
+  it("address_2 = ช่องว่างล้วน → fieldErrors ของ address_2 ไม่เรียก createAddress", async () => {
+    expect(await add(addressForm({ address_2: "  " }))).toEqual({
+      success: false,
+      error: null,
+      fieldErrors: { address_2: "กรุณากรอกตำบล/แขวง" },
+    })
+    expect(createAddress).not.toHaveBeenCalled()
   })
 
-  it("ไม่มี key ใน FormData → fieldErrors ทั้งสองช่อง", async () => {
-    const { updateCustomerName } = await import("@lib/data/customer")
-    const result = await updateCustomerName(initial, formData({}))
-    expect(result.fieldErrors).toEqual({ first_name: "กรุณากรอกชื่อ", last_name: "กรุณากรอกนามสกุล" })
-    expect(update).not.toHaveBeenCalled()
+  it("หลายช่องว่าง (รวม zero-width) → error ทุกช่องตาม name", async () => {
+    const result = await add(addressForm({ first_name: "\u200B", province: " \u2060 " }))
+    expect(result).toEqual({
+      success: false,
+      error: null,
+      fieldErrors: { first_name: "กรุณากรอกชื่อ", province: "กรุณากรอกจังหวัด" },
+    })
+    expect(createAddress).not.toHaveBeenCalled()
   })
 
-  it("ค่าถูกต้อง → เรียก sdk.store.customer.update ด้วยชื่อ/นามสกุล และคืน success", async () => {
-    update.mockResolvedValue({ customer: {} })
-    const { updateCustomerName } = await import("@lib/data/customer")
-    const result = await updateCustomerName(initial, formData({ first_name: "สมชาย", last_name: "ใจดี" }))
-    expect(result).toEqual({ success: true, error: null })
-    expect(update).toHaveBeenCalledTimes(1)
-    expect(update.mock.calls[0][0]).toEqual({ first_name: "สมชาย", last_name: "ใจดี" })
-  })
-
-  it("Medusa ล้ม → error ระดับฟอร์ม (ข้อความไทย) ไม่มี fieldErrors", async () => {
-    update.mockRejectedValue(new FetchError("boom", "Internal Server Error", 500))
-    const { updateCustomerName } = await import("@lib/data/customer")
-    const result = await updateCustomerName(initial, formData({ first_name: "สมชาย", last_name: "ใจดี" }))
-    expect(result.success).toBe(false)
-    expect(result.error).toMatch(/[฀-๿]/)
-    expect(result.fieldErrors).toBeUndefined()
+  it("ค่าครบ → createAddress และไม่มี fieldErrors", async () => {
+    expect(await add(addressForm())).toEqual({ success: true, error: null })
+    expect(createAddress).toHaveBeenCalledTimes(1)
   })
 })
 
-describe("updateCustomerPhone (กฎ 94 — ไม่บังคับ)", () => {
-  it("ช่องว่าง = ลบเบอร์ (phone: null) — CORE-23 กฎข้อ 49", async () => {
-    update.mockResolvedValue({ customer: {} })
-    const { updateCustomerPhone } = await import("@lib/data/customer")
-    const result = await updateCustomerPhone(initial, formData({ phone: "   " }))
-    expect(result).toEqual({ success: true, error: null })
-    expect(update.mock.calls[0][0]).toEqual({ phone: null })
+describe("updateCustomerAddress (AC-265)", () => {
+  const edit = async (form: FormData) =>
+    (await import("@lib/data/customer")).updateCustomerAddress({}, (form.set("addressId", "addr_1"), form))
+
+  it("postal_code = ช่องว่างล้วน → fieldErrors ของ postal_code ไม่เรียก updateAddress", async () => {
+    expect(await edit(addressForm({ postal_code: " \uFEFF " }))).toEqual({
+      success: false,
+      error: null,
+      fieldErrors: { postal_code: "กรุณากรอกรหัสไปรษณีย์" },
+    })
+    expect(updateAddress).not.toHaveBeenCalled()
   })
 
-  it("ตัดช่องว่างหัวท้ายก่อนส่ง", async () => {
-    update.mockResolvedValue({ customer: {} })
-    const { updateCustomerPhone } = await import("@lib/data/customer")
-    await updateCustomerPhone(initial, formData({ phone: " 0812345678 " }))
-    expect(update.mock.calls[0][0]).toEqual({ phone: "0812345678" })
+  it("ค่าครบ → updateAddress(addr_1)", async () => {
+    expect(await edit(addressForm())).toEqual({ success: true, error: null })
+    expect(updateAddress.mock.calls[0][0]).toBe("addr_1")
   })
 })
