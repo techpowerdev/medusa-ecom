@@ -281,7 +281,9 @@ test("AC-35 (กฎ 28–30): ทุก Input/CountrySelect/Checkbox ของ c
   // − 1: SFUI-16b ประเทศของ profile-billing-address ประกอบ Select ของ shadcn ตรงที่ใช้ (spec 09 กฎ 40b — ไม่ใช่ component ของ common)
   // + 2: SFUI-18b ช่องตำบล/แขวงของ checkout (shipping-address-2-input, billing-address-2-input — spec 09 กฎ 52)
   // SFUI-20b (กฎ 70): CountrySelect ของ checkout ถูกลบ (4 ฟอร์ม) → 72 − 4
-  expect(counted).toBe(68)
+  // − 6: SFUI-26c (spec 09 รอบ 57 กฎ 99, AC-269 — session หลัก 2026-12-02) ช่องของ profile-name (2), profile-phone (1), profile-password (3)
+  //   ประกอบ Controller + Field + Input/PasswordInput ที่ผู้เรียก ไม่ใช่ Input ของ common แล้ว → 68 − 6
+  expect(counted).toBe(62)
 })
 
 test("AC-37 (3): container ของช่องในไฟล์ inventory ไม่มี breakpoint ของ starter และ grid-cols-2/[…] มี md: — ยกเว้นระดับฟอร์มตามค่าคงที่ ไฟล์ + class", () => {
@@ -292,6 +294,8 @@ test("AC-37 (3): container ของช่องในไฟล์ inventory ไ
 })
 
 test("AC-37 (b) static: profile-password — รหัสผ่านเดิม–ใหม่คู่กันที่ md:, ยืนยันแถวถัดไป, ทุกช่องมี label/required/type password (ไม่ render ในหน้า profile จึงตรวจ e2e ไม่ได้)", () => {
+  // SFUI-26c (spec 09 รอบ 57 กฎ 99, AC-269 — session หลัก 2026-12-02): ช่องประกอบ Controller → Field → FieldLabel + RequiredMark → PasswordInput
+  // จากรายการ FIELDS (map ใน grid เดียว) แทน <Input label=… type="password"> ของ common — ตรวจลำดับ testid/label และ attribute ของ PasswordInput
   const file = "src/modules/account/components/profile-password/index.tsx"
   const sf = parse(file)
   const grids = tagsOf(sf).filter((t) => {
@@ -300,17 +304,24 @@ test("AC-37 (b) static: profile-password — รหัสผ่านเดิ�
   })
   expect(grids, "container grid-cols-1 md:grid-cols-2 หนึ่งตัว").toHaveLength(1)
   const grid = grids[0].parent as ts.JsxElement
-  const children = grid.children.filter((c): c is ts.JsxSelfClosingElement => ts.isJsxSelfClosingElement(c))
-  expect(children.map((c) => c.tagName.getText(sf))).toEqual(["Input", "Input", "Input"])
-  expect(grid.children.filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")).toHaveLength(3)
-  const fields = children.map((c) => attrs(c, sf))
-  expect(fields.map((a) => a["data-testid"])).toEqual(["old-password-input", "new-password-input", "confirm-password-input"])
-  for (const a of fields) {
-    expect(a.label, a["data-testid"]).toMatch(/[฀-๿]/)
-    expect(a.label, a["data-testid"]).not.toContain("*")
-    expect(a.required, a["data-testid"]).toBe("")
-    expect(a.type, a["data-testid"]).toBe("password")
-    expect(a.placeholder, a["data-testid"]).toBeUndefined()
+  const children = grid.children.filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")
+  expect(children, "grid มีลูกเป็น FIELDS.map(...) ตัวเดียว").toHaveLength(1)
+  expect(children[0].getText(sf)).toMatch(/^\{FIELDS\.map\(/)
+  const inGrid = (name: string) => tagsOf(sf).filter((t) => t.tagName.getText(sf) === name && t.pos >= grid.pos && t.end <= grid.end)
+  expect(inGrid("Controller")).toHaveLength(1)
+  expect(inGrid("RequiredMark")).toHaveLength(1)
+  const inputs = inGrid("PasswordInput").map((t) => attrs(t, sf))
+  expect(inputs).toHaveLength(1)
+  expect(inputs[0].required).toBe("")
+  expect(inputs[0].placeholder).toBeUndefined()
+  expect(inGrid("Input")).toHaveLength(0)
+  // รายการ FIELDS: testid ตามลำดับเดิม, label ไทยไม่มี *
+  const fields = /const FIELDS = \[([\s\S]*?)\] as const/.exec(readSource(file))?.[1] ?? ""
+  const rows = Array.from(fields.matchAll(/label: "([^"]+)", testId: "([^"]+)"/g)).map((m) => ({ label: m[1], testId: m[2] }))
+  expect(rows.map((r) => r.testId)).toEqual(["old-password-input", "new-password-input", "confirm-password-input"])
+  for (const r of rows) {
+    expect(r.label, r.testId).toMatch(/[฀-๿]/)
+    expect(r.label, r.testId).not.toContain("*")
   }
 })
 
