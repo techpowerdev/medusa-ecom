@@ -75,7 +75,7 @@ test("AC-70 (3) login/register: login-error-message และ register-email-exi
   })
 })
 
-test("AC-70 (3) checkout: address-error-message (จังหวัดช่องว่างล้วน) และ promotion-error (aria-describedby) เป็น Alert", async ({
+test("AC-70 (3) checkout: address-error-message (จังหวัดช่องว่างล้วน) เป็น Alert และ promotion-error ของการใส่โค้ดเป็น FieldError (SFUI-26g)", async ({
   page,
   context,
   request,
@@ -111,13 +111,14 @@ test("AC-70 (3) checkout: address-error-message (จังหวัดช่อ�
     await evidence("01-checkout-address-alert")
   })
 
-  await step("โค้ดส่วนลดที่ไม่มี → promotion-error เป็น Alert และ discount-input อ้าง id ของมัน (กฎ 32d)", async () => {
+  // SFUI-26g (spec 09 กฎ 102d, AC-269 — session หลัก 2026-12-02): error ของการใส่โค้ดเป็น FieldError ของ discount-input แทน Alert
+  await step("โค้ดส่วนลดที่ไม่มี → promotion-error เป็น FieldError ของ discount-input และช่องอ้าง id ของมัน (กฎ 102d)", async () => {
     await page.getByTestId("add-discount-button").click()
     const input = page.getByTestId("discount-input")
     await input.fill(`NOPE-SFUI21D-${Date.now()}`)
     await page.getByTestId("discount-apply-button").click()
     const error = page.getByTestId("promotion-error")
-    await expectAlert(error)
+    await expectInline(error)
     const id = await error.getAttribute("id")
     expect(id).toBeTruthy()
     await expect(input).toHaveAttribute("aria-describedby", id!)

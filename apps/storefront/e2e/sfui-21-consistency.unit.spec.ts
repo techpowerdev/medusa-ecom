@@ -266,7 +266,6 @@ const ALERT_21D: [string, string[]][] = [
   ["affiliate-register-error", ["affiliate/components/auth-forms/index.tsx"]],
   ["address-error-message", ["checkout/components/addresses/index.tsx"]],
   ["address-error", ["account/components/address-card/add-address.tsx", "account/components/address-card/edit-address-modal.tsx"]],
-  ["promotion-error", ["checkout/components/discount-code/index.tsx"]],
   ["delivery-option-error-message", ["checkout/components/shipping/index.tsx"]],
   ["payment-method-error-message", ["checkout/components/payment/index.tsx"]],
   ["payment-session-pending-error", ["checkout/components/payment/index.tsx"]],
@@ -284,6 +283,13 @@ const INLINE_21D: [string, string][] = [
   ["group-units-limit", "group-buy/components/group-page/group-join.tsx"],
   ["product-error-message", "cart/components/item/index.tsx"],
   ["cart-item-remove-error", "common/components/delete-button/index.tsx"],
+]
+/**
+ * SFUI-26g (spec 09 กฎ 102d; session หลัก 2026-12-02 Q2 = ค): testid เดียวสองตำแหน่ง — error ของการใส่โค้ด = <FieldError ของ discount-input,
+ * error ของการลบโค้ด (และของการใส่โค้ดขณะช่องปิด — กฎ 85) = <ErrorMessage ระดับฟอร์ม
+ */
+const MIXED_21D: [string, string, string[]][] = [
+  ["promotion-error", "checkout/components/discount-code/index.tsx", ["ErrorMessage", "FieldError"]],
 ]
 
 /** tag ของทุก JSX element ที่มี `data-testid="<testid>"` (string literal) ในไฟล์ */
@@ -331,6 +337,10 @@ test("AC-70 (1): testid แบบ (a) ของ 21d อยู่บน <ErrorMes
   for (const [id, f] of INLINE_21D) {
     const tags = tagsWithTestId(M(f), id)
     if (!tags.length || tags.some((t) => t !== "FieldError")) bad.push(`${id} @ ${f}: [${tags.join(", ")}]`)
+  }
+  for (const [id, f, expected] of MIXED_21D) {
+    const tags = tagsWithTestId(M(f), id)
+    if ([...tags].sort().join() !== [...expected].sort().join()) bad.push(`${id} @ ${f}: [${tags.join(", ")}]`)
   }
   // account-info: wrapper `error-message` (transition) ครอบ ErrorMessage ที่ไม่ส่ง testid
   const info = readSource(M("account/components/account-info/index.tsx"))
