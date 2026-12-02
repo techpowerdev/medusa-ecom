@@ -96,3 +96,82 @@
   [chromium] › e2e/sfui-26-account-field-errors.spec.ts:264:7 › AC-265 SFUI-26e: ที่อยู่ใบเสร็จของโปรไฟล์ (profile-billing-address) › ทุกช่องบังคับเป็นช่องว่างล้วน → error ใต้ทุกช่อง (รวมเบอร์โทร) focus ช่องแรก ไม่ส่ง action; กรอกครบแล้วบันทึก → ที่อยู่ใบเสร็จใหม่
   [chromium] › e2e/core-38-mobile-layout.spec.ts:203:5 › AC-132 (qa #267 D-1): ชื่อ/ที่อยู่/เมืองยาวไม่มีช่องว่าง + billing ต่างกัน → ข้อความอยู่ในกล่องของตัวเองที่ 375/640/1280
   [chromium] › e2e/core-38-mobile-layout.spec.ts:250:5 › AC-132 (qa #267 D-1): digital-only — ชื่อ/ที่อยู่/เมืองยาวไม่มีช่องว่างอยู่ในกล่องของตัวเองที่ 375/640/1280
+
+# หลัง merge origin/develop 31c4a480 (train R57-c: 26b/26c/26d/26g/26l/AF-31) — ผลที่ใช้ตัดสิน
+- ฟอร์มใบเสร็จ: ทิ้ง mapping ชั่วคราวของ 26d (MISSING_ADDRESS_MESSAGE ระดับฟอร์ม) ใช้ error ใต้ช่องของ 26e
+- sfui-20-address.spec.ts (AC-269): ขั้นจังหวัดช่องว่างล้วน/zero-width ของใบเสร็จ → คาด billing-province-input-error ใต้ช่อง ไม่มี Alert ใน error-message และไม่บันทึก
+- ตัวนับ AC-35: 30 → 21 (−9)
+## unit (vitest ทั้งชุด): Test Files 198 passed (198) / Tests 2695 passed (2695)
+## static (test:e2e:unit ทั้งชุด): 340 passed
+## pnpm lint: 0 errors · pnpm typecheck: ผ่าน (backend + storefront)
+## e2e (chromium, build production, 21 spec ที่อ้างหน้า profile/ฟอร์มนี้): 70 passed
+  [chromium] › e2e/core-22-account-fixes.spec.ts:19:5 › AC-82: title ของหน้า account ที่ล็อกอินแล้วตรงหน้า และหน้า login ยังเป็น เข้าสู่ระบบ
+  [chromium] › e2e/core-23-profile-order.spec.ts:42:5 › AC-85: ล้างช่องเบอร์แล้วบันทึก → phone ว่าง และแสดง ยังไม่ได้ระบุ
+  [chromium] › e2e/core-23b-account-progress.spec.ts:17:5 › AC-97: คลิกเมนู orders → account-nav-pending แสดงก่อนหน้าใหม่
+  [chromium] › e2e/core-23-profile-order.spec.ts:74:5 › AC-86, AC-89: อีเมลอ่านอย่างเดียว และ ยังไม่ได้ระบุ ชิดแนวเดียวกับค่าชื่อ
+  [chromium] › e2e/core-23-profile-order.spec.ts:106:5 › AC-87: order ที่ไม่มีอยู่ และ order ของ customer อื่น ตอบ HTTP 404
+  [chromium] › e2e/core-23b-account-progress.spec.ts:56:5 › AC-97: บันทึกเบอร์โทรล้ม (500) → input ยังเป็นค่าที่พิมพ์
+  [chromium] › e2e/core-22-account-fixes.spec.ts:68:5 › AC-83, AC-84: profile เบอร์ว่างไม่แสดง null และกด แก้ไข เบอร์โทรไม่โดน editor อื่นที่ปิดอยู่
+  [chromium] › e2e/core-23c-account-forms.spec.ts:62:7 › AC-112 › เพิ่มที่อยู่ล้ม (500) → ค่าที่พิมพ์ยังอยู่และ error ไทย
+  [chromium] › e2e/core-38-mobile-layout.spec.ts:95:7 › AC-132: label ของฟอร์ม register และ login ไม่ทับค่าที่กรอก (375px)
+  [chromium] › e2e/core-38-mobile-layout.spec.ts:95:7 › AC-132: label ของฟอร์ม register และ login ไม่ทับค่าที่กรอก (1280px)
+  [chromium] › e2e/core-23-profile-order.spec.ts:128:5 › AC-88: token หายระหว่างบันทึกเบอร์ → ไม่มี error ดิบของ React และแสดงข้อความไทย
+  [chromium] › e2e/core-23c-account-forms.spec.ts:94:7 › AC-112 › แก้ที่อยู่ล้ม (500) → ค่าที่พิมพ์ยังอยู่และ error ไทย
+  [chromium] › e2e/core-38-mobile-layout.spec.ts:125:5 › AC-132: checkout — label ของฟอร์มที่อยู่ไม่ทับค่า, สรุปที่อยู่ 375 เรียงแนวตั้งและอีเมลยาวไม่ล้น, 1280 แถวเดียว
+  [chromium] › e2e/core-63-address-invisible.spec.ts:45:7 › AC-162 › เพิ่มที่อยู่: เขต/อำเภอเป็น U+200B ล้วน → error ไทย ไม่บันทึก; แก้เป็นค่าจริง → บันทึก
+  [chromium] › e2e/core-23c-account-forms.spec.ts:139:7 › AC-112 › ที่อยู่ใบเสร็จ: action ล้มระดับ network → ยังเห็นฟอร์มพร้อม error ไทย
+  [chromium] › e2e/sfui-11b-field-errors.spec.ts:36:5 › AC-32: login — ช่องว่างแสดง error ใต้ช่อง ไม่ส่งฟอร์ม, อีเมลผิดรูปแบบใช้ title, กรอกถูกแล้ว error หาย
+  [chromium] › e2e/sfui-11b-field-errors.spec.ts:76:5 › AC-32: checkout step=address — ช่องว่างแสดง error, focus ช่องแรก; เลือกที่อยู่ที่บันทึกไว้แล้ว error ของช่องที่เติมหาย
+  [chromium] › e2e/core-23c-account-forms.spec.ts:183:7 › AC-112 › กดแก้ไขแล้วพิมพ์ทันที → input มีค่าที่พิมพ์
+  [chromium] › e2e/core-23c-account-forms.spec.ts:202:7 › AC-112 › /th/account ไม่มี 404 ใต้ /th/ และลิงก์บริการลูกค้าชี้ /contact
+  [chromium] › e2e/sfui-12a-account-forms.spec.ts:157:5 › AC-34: register — label เหนือช่อง, placeholder ของเบอร์โทร, type/autocomplete tel
+  [chromium] › e2e/sfui-12a-account-forms.spec.ts:172:5 › AC-34 + AC-37: profile — ชื่อ, เบอร์โทร, ที่อยู่ใบเสร็จ (label ประเทศ, tel, placeholder, คู่ช่องที่ ≥ 768px)
+  [chromium] › e2e/core-38-mobile-layout.spec.ts:203:5 › AC-132 (qa #267 D-1): ชื่อ/ที่อยู่/เมืองยาวไม่มีช่องว่าง + billing ต่างกัน → ข้อความอยู่ในกล่องของตัวเองที่ 375/640/1280
+  [chromium] › e2e/sfui-11b-field-errors.spec.ts:132:5 › AC-32: affiliate สมัคร — รหัสแนะนำผิด pattern → error = title ของช่อง
+  [chromium] › e2e/sfui-12a-account-forms.spec.ts:214:5 › AC-34 + AC-37: address book — dialog เพิ่ม/แก้ที่อยู่ (tel, placeholder, label ประเทศ, คู่ช่องที่ ≥ 768px)
+  [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:176:5 › AC-34, AC-37: checkout ที่อยู่จัดส่ง + ใบเสร็จ — label เหนือช่อง, placeholder, option เท่าเดิม, แถวละช่อง < 768px / คู่ ≥ 768px
+  [chromium] › e2e/core-38-mobile-layout.spec.ts:250:5 › AC-132 (qa #267 D-1): digital-only — ชื่อ/ที่อยู่/เมืองยาวไม่มีช่องว่างอยู่ในกล่องของตัวเองที่ 375/640/1280
+  [chromium] › e2e/sfui-18-thai-address.spec.ts:62:5 › AC-51: ที่อยู่ที่บันทึกไว้มี address_2 → checkout ส่งลง cart, สรุปของ checkout และหน้าคำสั่งซื้อเรียงแบบไทย
+  [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:225:5 › AC-34, AC-37: checkout ของ cart digital-only — อีเมลแถวเดียว, ช่องใบเสร็จเป็นคู่ ≥ 768px
+  [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:257:5 › AC-34: โค้ดส่วนลด — label เหนือช่อง และ promotion-error ผูก aria-describedby ขณะช่องเปิด (กฎ 32d)
+  [chromium] › e2e/sfui-18-thai-address.spec.ts:110:5 › AC-51: ที่อยู่เดิมไม่มี address_2/จังหวัด แสดงได้ ไม่มีจุลภาคหรือช่องว่างซ้อน
+  [chromium] › e2e/sfui-20-address.spec.ts:87:5 › AC-62: checkout — จังหวัดว่าง → error ใต้ช่อง (จัดส่ง/ใบเสร็จ/ที่อยู่ที่บันทึกไว้ที่ไม่มีจังหวัด), ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE
+  [chromium] › e2e/sfui-18-thai-address.spec.ts:132:5 › AC-51: group join ด้วยที่อยู่ที่มี address_2 → cart ของกลุ่มมี address_2
+  [chromium] › e2e/sfui-18-thai-address.spec.ts:204:5 › AC-52: checkout ที่อยู่จัดส่ง + ใบเสร็จ — ลำดับ/label แบบไทย และตำบลที่กรอกลง cart
+  [chromium] › e2e/sfui-20-address.spec.ts:144:5 › AC-62: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดบังคับ; ช่องว่างล้วนใน modal → error ใต้ช่อง
+  [chromium] › e2e/sfui-20-address.spec.ts:235:5 › AC-63: checkout — ไม่มีช่องประเทศ, ส่งแล้ว cart.country_code = th และที่อยู่ที่บันทึกไว้ (th) จับคู่กับ shipping-address-select ทั้งก่อนส่งและหลัง reload
+  [chromium] › e2e/sfui-18-thai-address.spec.ts:281:5 › AC-52: บัญชี — เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: ลำดับ/label แบบไทย และตำบลที่กรอกถูกบันทึก
+  [chromium] › e2e/sfui-18-thai-address.spec.ts:377:5 › AC-53: checkout — ตำบลว่าง → error ใต้ช่อง, ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE, ที่อยู่เดิมไม่มี address_2 ต้องกรอกตำบล
+  [chromium] › e2e/sfui-20-address.spec.ts:292:5 › AC-63: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์ไม่มีช่องประเทศ บันทึกแล้ว country_code = th
+  [chromium] › e2e/sfui-20-address.spec.ts:361:5 › AC-64: สรุปที่อยู่ (checkout review, หน้าคำสั่งซื้อ, shipping-address-select, การ์ดที่อยู่, current-info ใบเสร็จ) ไม่มีประเทศ และเมนูข้างไม่มีตัวเลือก region
+  [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 1280: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+  [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 1280: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+  [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 390: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+  [chromium] › e2e/sfui-21d-alert.spec.ts:56:5 › AC-70 (3) login/register: login-error-message และ register-email-exists เป็น Alert
+  [chromium] › e2e/sfui-21d-alert.spec.ts:79:5 › AC-70 (3) checkout: address-error-message (จังหวัดช่องว่างล้วน) เป็น Alert และ promotion-error ของการใส่โค้ดเป็น FieldError (SFUI-26g)
+  [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 390: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+  [chromium] › e2e/sfui-21d-alert.spec.ts:129:5 › AC-70 (3) บัญชี: address-error ใน modal และ error-message ของ account-info เป็น Alert
+  [chromium] › e2e/sfui-21d-alert.spec.ts:181:5 › AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ — แนว core-14d) เป็น Alert
+  [chromium] › e2e/sfui-21d-alert.spec.ts:189:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว
+  [chromium] › e2e/sfui-26-account-field-errors.spec.ts:79:7 › AC-265 SFUI-26d: ที่อยู่ในบัญชี (add-address, edit-address-modal) › address-2-input ช่องว่างล้วน → address-2-input-error ใต้ช่อง ไม่มี address-error และที่อยู่ไม่เปลี่ยน
+  [chromium] › e2e/sfui-26-account-field-errors.spec.ts:133:7 › AC-265 SFUI-26d: ที่อยู่ในบัญชี (add-address, edit-address-modal) › หลายช่องว่าง → error ใต้ทุกช่อง focus ช่องแรกตามลำดับ DOM; แก้ครบแล้วบันทึก → เพิ่มที่อยู่
+  [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  [chromium] › e2e/sfui-26-account-field-errors.spec.ts:188:7 › AC-265 (SFUI-26c) ฟอร์มชื่อในโปรไฟล์ › AC-265 (SFUI-26c): ฟอร์มชื่อ — ชื่อช่องว่างล้วน → error ใต้ช่อง, ไม่ส่ง action, error-message ไม่แสดง, ชื่อใน Medusa ไม่เปลี่ยน
+  [chromium] › e2e/sfui-26-account-field-errors.spec.ts:282:7 › AC-265 SFUI-26e: ที่อยู่ใบเสร็จของโปรไฟล์ (profile-billing-address) › billing-province-input ช่องว่างล้วน → error ใต้ช่อง ไม่มี error-message และที่อยู่ใบเสร็จไม่เปลี่ยน
+  [chromium] › e2e/sfui-26-account-field-errors.spec.ts:330:7 › AC-265 SFUI-26e: ที่อยู่ใบเสร็จของโปรไฟล์ (profile-billing-address) › ทุกช่องบังคับเป็นช่องว่างล้วน → error ใต้ทุกช่อง (รวมเบอร์โทร) focus ช่องแรก ไม่ส่ง action; กรอกครบแล้วบันทึก → ที่อยู่ใบเสร็จใหม่
+  [chromium] › e2e/sfui-3c-select.spec.ts:29:5 › AC-11: เลือกที่อยู่ที่บันทึกไว้ด้วย ArrowDown + Enter และ Escape ไม่เปลี่ยนค่า
+  [chromium] › e2e/sfui-9d-font.spec.ts:38:5 › AC-21: หน้า login/register, ภาพรวมบัญชี, โปรไฟล์, ที่อยู่, รายการ/รายละเอียด order คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  [chromium] › e2e/sfui-3c-select.spec.ts:97:5 › AC-11: กดแก้ไขเบอร์โทร → edit-panel ของเบอร์โทร data-open=true แผงอื่น false (Collapsible)
+  [chromium] › e2e/store-content.spec.ts:46:5 › AC-61, AC-67: ไม่มีข้อความ/ลิงก์ของ starter; hero และ footer เป็นภาษาไทย
+  [chromium] › e2e/sfui-3c-select.spec.ts:132:5 › กฎ 4b: ชี้ nav-cart-link → nav-cart-dropdown เป็น PopoverContent ภาษาไทย, ออกจากพื้นที่ → ปิด
+  [chromium] › e2e/sfui-3c-select.spec.ts:166:5 › กฎ 4 + กฎ 72: side menu ของร้านที่มีประเทศเดียวไม่มีตัวเลือกประเทศ
+  [chromium] › e2e/store-content.spec.ts:88:5 › AC-61, AC-74: title/description ของหน้า login และ profile ใช้ชื่อร้าน ไม่มีชื่อ starter
+  [chromium] › e2e/thai-ui-account.spec.ts:16:5 › AC-48: หน้า login และ register เป็นภาษาไทย
+  [chromium] › e2e/thai-ui-account.spec.ts:30:5 › AC-48: หน้า account ของลูกค้าที่ login แล้วเป็นภาษาไทย
+  [chromium] › e2e/sfui-14-autofill-border.spec.ts:65:5 › AC-38 (1): กฎ autofill ของ globals.css ไม่ตั้งขอบ/เงา และช่องรหัสผ่าน/อีเมลของ login ในสถานะ autofill ขอบ เงา ring โฟกัสเท่าสถานะปกติ
+  [chromium] › e2e/thai-ui-account.spec.ts:68:5 › AC-48: หน้า verify-account (ลิงก์ไม่มี token) เป็นภาษาไทย
+  [chromium] › e2e/sfui-14-autofill-border.spec.ts:129:7 › Chrome autofill จริง (CDP Autofill.trigger) › AC-38 (2): ฟอร์ม register ที่ Chrome autofill ชื่อ/อีเมล/เบอร์ ขอบ เงา พื้น และ ring โฟกัสของ Input เท่าสถานะปกติ
+  [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
