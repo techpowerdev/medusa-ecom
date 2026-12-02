@@ -339,8 +339,6 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
                           // ยังไม่เคย submit (error จากปุ่มเลือกวิธีจัดส่ง) → ตรวจช่องนี้ใหม่ให้ error หายเมื่อค่าถูก (กฎ 100b)
                           if (fieldState.invalid) void form.trigger(field.name)
                         }}
-                        // ตัวอักษร 16px เท่า native input เดิมทุกขนาดจอ (Input ของ shadcn เป็น 14px ที่ md:) — qa #741 D1
-                        className="md:text-base"
                         disabled={busy}
                         data-testid="group-selection-quantity"
                         {...invalidProps(

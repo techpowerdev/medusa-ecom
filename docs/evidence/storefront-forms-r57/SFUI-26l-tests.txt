@@ -111,5 +111,19 @@ SFUI-26l — ชุดช่องเข้าร่วมกลุ่ม (spec 
   ✓  91 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
   91 passed (4.3m)
 
+== รอบ 4 (review #741 r2): ลบ md:text-base (ตัวอักษร default ของ Input: 375 → 16px, 1280 → 14px), nit ไม่ตกบรรทัดเทียบกับชื่อ, ลบ setSelectionQuantity/removeFromSelection ==
+unit: group-page.test.ts + group-join.test.ts + group-join.test.tsx — 49 passed · test:e2e:unit ทั้งชุด 339 passed · lint/typecheck storefront ผ่าน
+e2e chromium (sfui-26l-group-join-layout + group-buy-join):
+  ✓  1 [chromium] › e2e/sfui-26l-group-join-layout.spec.ts:14:7 › 375px: แถว group-selection-item — ช่องจำนวนกว้าง 80px ตัวอักษร 16px และชื่อสินค้าไม่ถูกบีบ
+  ✓  3 [chromium] › e2e/sfui-26l-group-join-layout.spec.ts:14:7 › 1280px: แถว group-selection-item — ช่องจำนวนกว้าง 80px ตัวอักษร 14px และชื่อสินค้าไม่ถูกบีบ
+  ✓  2 [chromium] › e2e/group-buy-join.spec.ts:89:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › A: หลาย variant + ที่อยู่ H2 + วิธีส่ง → cart ใหม่ join ครั้งเดียว, cart C ไม่ถูกแตะ, aff ลง draft order
+  ✓  4 [chromium] › e2e/group-buy-join.spec.ts:171:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › B ไม่มีที่อยู่ → join disabled + ลิงก์เพิ่มที่อยู่, ไม่มี cart ใหม่
+  ✓  5 [chromium] › e2e/group-buy-join.spec.ts:185:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › รายการรวมเกิน max_units_per_person → group-units-limit และไม่มี cart ใหม่
+  ✓  6 [chromium] › e2e/group-buy-join.spec.ts:209:9 › join จากหน้ากลุ่ม (AC-28, AC-47) › join ตอบ 409 GB_GROUP_FULL → group-join-error ข้อความไทย และ C ไม่เปลี่ยน
+  ✓  7 [chromium] › e2e/group-buy-join.spec.ts:209:9 › join จากหน้ากลุ่ม (AC-28, AC-47) › join ตอบ 409 GB_UNITS_LIMIT_EXCEEDED → group-units-limit ข้อความไทย และ C ไม่เปลี่ยน
+  ✓  8 [chromium] › e2e/group-buy-join.spec.ts:234:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › กลุ่มหมดเวลาระหว่างอยู่บนหน้า → join ตอบ 400 และ group-join-error ยังแสดงหลังปุ่มหาย
+  ✓  9 [chromium] › e2e/group-buy-join.spec.ts:249:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › ยังไม่ login: กด join → หน้า login ไม่มี server action (ไม่มี join/cart ใหม่) (AC-47)
+  9 passed
+
 == lint / typecheck ==
   pnpm lint: 0 errors · pnpm typecheck: ผ่าน
