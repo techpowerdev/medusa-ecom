@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 
-import { FLASH_CARD_SOLD_OUT_TEXT, type FlashSale } from "@lib/util/flash-sale"
+import { FLASH_CAMPAIGN_BANNER_DEFAULT, FLASH_CARD_SOLD_OUT_TEXT, type FlashSale } from "@lib/util/flash-sale"
 import { OptionValueIds } from "@lib/util/product-option-filters"
 import Countdown from "@modules/common/components/countdown"
 import InteractiveLink from "@modules/common/components/interactive-link"
@@ -40,7 +40,7 @@ export default function FlashCampaignTemplate({ sale, productIds, sortBy, page, 
           <h1 className="text-3xl font-semibold tracking-tight break-words" data-testid="flash-campaign-page-title">
             {sale.name}
           </h1>
-          <p className="text-sm leading-6 font-normal break-words">{sale.banner_text || "ราคาพิเศษช่วงเวลาจำกัด"}</p>
+          <p className="text-sm leading-6 font-normal break-words">{sale.banner_text || FLASH_CAMPAIGN_BANNER_DEFAULT}</p>
           {sale.show_countdown && (
             <Countdown
               endsAt={sale.ends_at}
