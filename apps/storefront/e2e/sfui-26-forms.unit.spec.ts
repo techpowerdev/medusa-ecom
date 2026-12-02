@@ -315,3 +315,46 @@ test.describe("AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx", () => {
     expect(direct, "joinGroupBuy นอก syncAffiliateBefore").toEqual([])
   })
 })
+
+// SFUI-26k (งานที่ session หลักมอบ 2026-12-02 จาก review #751 N1; spec 09 AC-269 แถว 26k): อักขระ zero-width/BOM ในไฟล์ test ต้องเขียนเป็น escape
+// (`"\u200B"` ฯลฯ) — อักขระดิบมองไม่เห็นใน diff/review และ editor/tool บางตัวลบหรือแปลงทิ้งเงียบๆ ทำให้ test ไม่ได้ตรวจกรณีที่ตั้งใจ
+// ไฟล์นี้เขียนชุดอักขระด้วย escape เท่านั้น (guard ตรวจไฟล์นี้เองด้วยเพราะอยู่ใต้ e2e/)
+test.describe("SFUI-26k: ไม่มีอักขระ zero-width/BOM ดิบในไฟล์ test", () => {
+  const INVISIBLE = /[\u200B-\u200D\u2060\uFEFF]/
+
+  /** ไฟล์ใต้ dir (path สัมพัทธ์กับ apps/storefront) ที่ชื่อตรง pattern */
+  const filesUnder = (dir: string, name: RegExp): string[] =>
+    fs.readdirSync(path.join(STOREFRONT, dir), { withFileTypes: true }).flatMap((e) => {
+      const rel = `${dir}/${e.name}`
+      return e.isDirectory() ? filesUnder(rel, name) : name.test(e.name) ? [rel] : []
+    })
+
+  /** ตำแหน่ง `file:line:col U+XXXX` ของอักขระดิบทุกตัว */
+  const rawInvisible = (file: string, text: string): string[] =>
+    text.split("\n").flatMap((lineText, i) =>
+      Array.from(lineText.matchAll(new RegExp(INVISIBLE.source, "g"))).map(
+        (m) => `${file}:${i + 1}:${(m.index ?? 0) + 1} U+${m[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`
+      )
+    )
+
+  test("src/**/*.test.{ts,tsx} และ e2e/**/*.ts ไม่มี U+200B–U+200D, U+2060, U+FEFF ดิบ", () => {
+    const files = [...filesUnder("src", /\.test\.tsx?$/), ...filesUnder("e2e", /\.ts$/)]
+    expect(files, "อ่านไฟล์นี้เองด้วย").toContain("e2e/sfui-26-forms.unit.spec.ts")
+    expect(files.filter((f) => f.startsWith("src/")).length, "พบไฟล์ test ใต้ src (กันผ่านแบบว่างเปล่า)").toBeGreaterThan(50)
+    expect(files.flatMap((file) => rawInvisible(file, readSource(file)))).toEqual([])
+  })
+
+  test("self-check: ตัวตรวจจับทุกอักขระในชุด (สร้างด้วย fromCodePoint) และไม่จับ escape ที่เขียนเป็นข้อความ", () => {
+    const raw = [0x200b, 0x200c, 0x200d, 0x2060, 0xfeff].map((cp) => `const s = "a${String.fromCodePoint(cp)}b"`).join("\n")
+    expect(rawInvisible("x.ts", raw)).toEqual([
+      "x.ts:1:13 U+200B",
+      "x.ts:2:13 U+200C",
+      "x.ts:3:13 U+200D",
+      "x.ts:4:13 U+2060",
+      "x.ts:5:13 U+FEFF",
+    ])
+    expect(rawInvisible("x.ts", 'const s = "\\u200B\\u2060\\uFEFF"')).toEqual([])
+    // นอกชุด (U+00A0, U+200E) ไม่นับ
+    expect(rawInvisible("x.ts", `"${String.fromCodePoint(0xa0)}${String.fromCodePoint(0x200e)}"`)).toEqual([])
+  })
+})

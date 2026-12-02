@@ -73,7 +73,7 @@ describe("formDataToObject (กฎ 96)", () => {
 
 describe("toFieldErrors (กฎ 98)", () => {
   it("key แบบจุดตาม name ของ control และข้อความแรกต่อช่อง (AC-261)", () => {
-    const errors = fieldErrorsOf({ ...valid, shipping_address: { first_name: "  ​ ", country_code: "" } })
+    const errors = fieldErrorsOf({ ...valid, shipping_address: { first_name: "  \u200B ", country_code: "" } })
     expect(errors).toEqual({
       "shipping_address.first_name": "กรุณากรอกชื่อ",
       "shipping_address.country_code": "กรุณาเลือกประเทศ",
@@ -89,7 +89,7 @@ describe("toFieldErrors (กฎ 98)", () => {
   })
 
   it.each([
-    ["valueMissing input", { ...valid, shipping_address: { ...valid.shipping_address, first_name: "  ​ " } }, "shipping_address.first_name", fieldErrorMessage(bad("valueMissing"), { label: "ชื่อ" })],
+    ["valueMissing input", { ...valid, shipping_address: { ...valid.shipping_address, first_name: "  \u200B " } }, "shipping_address.first_name", fieldErrorMessage(bad("valueMissing"), { label: "ชื่อ" })],
     ["valueMissing select", { ...valid, shipping_address: { ...valid.shipping_address, country_code: "" } }, "shipping_address.country_code", fieldErrorMessage(bad("valueMissing"), { label: "ประเทศ", control: "select" })],
     ["typeMismatch มี title", { ...valid, email: "abc" }, "email", fieldErrorMessage(bad("typeMismatch"), { label: "อีเมล", title: EMAIL_TITLE })],
     ["patternMismatch มี title", { ...valid, code: "AB" }, "code", fieldErrorMessage(bad("patternMismatch"), { label: "รหัสแนะนำ", title: CODE_TITLE })],
