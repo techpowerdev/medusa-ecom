@@ -39,6 +39,8 @@ import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect, withCartAddedNotice } fro
 import { buyFromPermalink } from "@lib/util/server-cart"
 import { restoreActiveCart } from "./active-cart"
 import { medusaFetch } from "./medusa-fetch"
+import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
+import { profileNameSchema, profilePhoneSchema } from "@lib/forms/profile"
 
 export type CustomerAuthState =
   // CORE-4f (กฎข้อ 62): `email` = อีเมลที่กรอกไว้ ฟอร์ม login/register ใช้เป็น defaultValue ไม่ให้หายเมื่อล้ม
@@ -155,6 +157,37 @@ export const updateCustomer = async (
   revalidateTag(cacheTag, { expire: 0 })
 
   return { success: true, error: null }
+}
+
+/** state ของฟอร์มชื่อ/เบอร์ในหน้าโปรไฟล์ — `fieldErrors` key = `name` ของช่อง (spec 09 กฎ 98) */
+export type ProfileFormState = { success: boolean; error: string | null; fieldErrors?: FieldErrorMap }
+
+// SFUI-26c (spec 09 กฎ 94, 96b): ตรวจ schema เดียวกับฝั่ง client ก่อนเรียก Medusa — ไม่ผ่าน → fieldErrors ใต้ช่อง ไม่เรียก Store API
+export const updateCustomerName = async (
+  _currentState: ProfileFormState,
+  formData: FormData
+): Promise<ProfileFormState> => {
+  const parsed = profileNameSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) {
+    return { success: false, error: null, fieldErrors: toFieldErrors(parsed.error) }
+  }
+
+  const { first_name, last_name } = parsed.data
+  return updateCustomer({ first_name, last_name })
+}
+
+export const updateCustomerPhone = async (
+  _currentState: ProfileFormState,
+  formData: FormData
+): Promise<ProfileFormState> => {
+  const parsed = profilePhoneSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) {
+    return { success: false, error: null, fieldErrors: toFieldErrors(parsed.error) }
+  }
+
+  // CORE-23 (spec 01 กฎข้อ 49): ช่องว่าง = ลบเบอร์ (validator ของ POST /store/customers/me รับ phone เป็น null ได้)
+  const phone = (parsed.data.phone ?? "").trim()
+  return updateCustomer({ phone: phone || null })
 }
 
 export async function signup(
