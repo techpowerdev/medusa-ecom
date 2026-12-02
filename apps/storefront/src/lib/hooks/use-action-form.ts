@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import { type DefaultValues, type FieldValues, useForm } from "react-hook-form"
-import type { z } from "zod"
+import type * as z from "zod/mini"
 
 import { type FieldErrorMap, toRhfErrors } from "@lib/forms/form-data"
 
@@ -20,7 +20,7 @@ export type ActionFormState = { fieldErrors?: FieldErrorMap } | null
 
 type Options<TInput extends FieldValues, TOutput extends FieldValues, TState extends ActionFormState> = {
   /** schema ตัวเดียวกับที่ server action ใช้ `safeParse` (กฎ 96) */
-  schema: z.ZodType<TOutput, TInput>
+  schema: z.ZodMiniType<TOutput, TInput>
   /** server action หรือ client function ที่คืน state (แบบ useActionState) */
   action: (state: Awaited<TState>, payload: FormData) => TState | Promise<TState>
   initialState: Awaited<TState>
@@ -99,7 +99,9 @@ export function useActionForm<
     formProps: {
       onSubmit,
       noValidate: hydrated,
-      ...(progressive ? { action: formAction } : {}),
+      // กฎ 109a: ไม่ progressive → POST ไป path เดิมเมื่อ submit ก่อน hydrate/ปิด JS (ค่าไม่ลง URL);
+      // progressive → React ตั้ง method/encType ให้ <form action={fn}> เอง (ส่ง method มาด้วย = React เตือน)
+      ...(progressive ? { action: formAction } : { method: "post" as const }),
     },
   }
 }

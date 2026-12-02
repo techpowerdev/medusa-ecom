@@ -44,7 +44,7 @@ describe("affiliateLoginSchema (กฎ 94 แถว 26i login)", () => {
   })
 
   it("อีเมลช่องว่าง/zero-width ล้วน → กรุณากรอกอีเมล; รูปแบบผิด → typeMismatch", () => {
-    expect(errorsOf(affiliateLoginSchema, { ...LOGIN, email: " ​ " }).email).toBe(missing("อีเมล"))
+    expect(errorsOf(affiliateLoginSchema, { ...LOGIN, email: " \u200B " }).email).toBe(missing("อีเมล"))
     expect(errorsOf(affiliateLoginSchema, { ...LOGIN, email: "abc" }).email).toBe(typeMismatch("อีเมล"))
   })
 

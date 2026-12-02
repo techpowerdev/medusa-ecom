@@ -236,7 +236,7 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
     <section className="flex flex-col gap-y-4 rounded-rounded border border-border p-4" data-testid="group-join">
       <h2 className="text-base leading-6 font-semibold">เลือกสินค้าที่ต้องการ</h2>
       {/* contents = ลูกของฟอร์มจัดวางใน flex ของ section ตามเดิม */}
-      <form noValidate onSubmit={onSubmit} className="contents">
+      <form method="post" noValidate onSubmit={onSubmit} className="contents">
         <div className="flex flex-col gap-y-4" data-testid="group-options">
           {(product.options ?? []).map((option) => (
             <Controller

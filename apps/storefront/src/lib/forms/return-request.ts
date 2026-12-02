@@ -1,4 +1,4 @@
-import { z } from "zod"
+import * as z from "zod/mini"
 
 // SFUI-26h (spec 09 กฎ 94 แถว 26h, 96, 102e): schema ของฟอร์มขอคืนสินค้า — ตัวเดียวกันใน client (`useActionForm`) และ `requestReturn`
 // ช่องเป็น `quantity:<item_id>` / `reason:<item_id>` ตามจำนวนแถว จึงตรวจทั้ง record; ไม่มี error ของช่องเดียว → issue อยู่ที่ path รวม
@@ -13,6 +13,6 @@ const hasQuantity = (values: Record<string, unknown>) =>
 
 export const returnRequestSchema = z
   .record(z.string(), z.unknown())
-  .refine(hasQuantity, { message: RETURN_NO_ITEM_MESSAGE, path: [RETURN_ITEMS_FIELD] })
+  .check(z.refine(hasQuantity, { message: RETURN_NO_ITEM_MESSAGE, path: [RETURN_ITEMS_FIELD] }))
 
 export type ReturnRequestValues = z.input<typeof returnRequestSchema>

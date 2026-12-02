@@ -11,7 +11,26 @@ import { STOREFRONT, readSource, sourceFiles } from "./support/sfui-source"
 // ไม่มี floating label เดิม และไม่ส่ง className ที่เปลี่ยนสไตล์ default ของ primitive
 
 // SFUI-17 (spec 09 รอบ 49 กฎ 39): native-select ถูกลบ — select ใช้ Select ของ shadcn ประกอบตรงที่ใช้
-const COMMON = ["input", "checkbox"].map((name) => `src/modules/common/components/${name}/index.tsx`)
+// SFUI-26k (spec 09 รอบ 57 กฎ 99, 104, 106; AC-269): common/components/{input,checkbox} ถูกลบ — AC-26 (a)(e) ตรวจไฟล์ฟอร์มกฎ 94 ที่มีช่อง
+// (ประกอบ Controller → Field → FieldLabel → control ที่ผู้เรียก) และ password-input ของกฎ 104b แทน
+const FORM_FIELD_FILES = [
+  "account/components/login/index.tsx",
+  "account/components/register/index.tsx",
+  "account/components/profile-name/index.tsx",
+  "account/components/profile-phone/index.tsx",
+  "account/components/profile-password/index.tsx",
+  "account/components/profile-billing-address/index.tsx",
+  "account/components/address-card/add-address.tsx",
+  "account/components/address-card/edit-address-modal.tsx",
+  // checkout/components/addresses มีแค่ input hidden — ช่องอยู่ใน shipping-address/billing_address (FormProvider)
+  "checkout/components/shipping-address/index.tsx",
+  "checkout/components/billing_address/index.tsx",
+  "checkout/components/discount-code/index.tsx",
+  "returns/components/return-request-form/index.tsx",
+  "affiliate/components/auth-forms/index.tsx",
+  "group-buy/components/group-page/group-join.tsx",
+].map((f) => `src/modules/${f}`)
+const PASSWORD_INPUT = "src/modules/common/components/password-input/index.tsx"
 const PROFILE_BILLING = "src/modules/account/components/profile-billing-address/index.tsx"
 
 const parse = (file: string) =>
@@ -48,8 +67,8 @@ const classTokens = (el: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
   return attr?.initializer ? literals(attr.initializer).flatMap((t) => t.split(/\s+/)).filter(Boolean) : []
 }
 
-test("AC-26 (a): input / checkbox ของ common import Field และ FieldLabel จาก @/components/ui/field", () => {
-  for (const file of COMMON) {
+test("AC-26 (a) (กฎ 99): ไฟล์ฟอร์มกฎ 94 ที่มีช่อง import Field และ FieldLabel จาก @/components/ui/field", () => {
+  for (const file of FORM_FIELD_FILES) {
     const sf = parse(file)
     const names = sf.statements
       .filter(ts.isImportDeclaration)
@@ -86,18 +105,21 @@ test("AC-26 (d): field, separator, input-group, textarea ของ CLI อยู
 // utility ที่เปลี่ยนสไตล์ default (ขนาด/ระยะบรรทัด/น้ำหนักตัวอักษร, padding, ความสูง, สี) — กฎ 28 ยอมเฉพาะ layout ภายนอก
 const STYLE_UTILITY =
   /^(?:[^\s:]+:)*!?-?(?:text-|leading-|font-|p[xytrblse]?-|h-|min-h-|max-h-|size-|bg-|border-|ring-|outline-|placeholder-|fill-|stroke-)/
-const PRIMITIVES = new Set(["FieldLabel", "FieldError", "FieldDescription", "ShadcnInput", "InputGroupInput"])
+const PRIMITIVES = new Set(["FieldLabel", "FieldError", "FieldDescription", "Input", "InputGroupInput", "PasswordInput"])
 
-test("AC-26 (e): className ที่ส่งเข้า FieldLabel / FieldError / FieldDescription / ShadcnInput / InputGroupInput ไม่มี utility ของสไตล์", () => {
+test("AC-26 (e) (กฎ 28, 99): className ที่ส่งเข้า FieldLabel / FieldError / FieldDescription / Input / InputGroupInput / PasswordInput ในไฟล์ฟอร์มกฎ 94 และ password-input ไม่มี utility ของสไตล์", () => {
   const offenders: string[] = []
-  for (const file of COMMON) {
+  let checked = 0
+  for (const file of [...FORM_FIELD_FILES, PASSWORD_INPUT]) {
     for (const el of jsxElements(parse(file))) {
       if (!PRIMITIVES.has(el.tagName.getText())) continue
+      checked++
       const bad = classTokens(el).filter((t) => STYLE_UTILITY.test(t))
       if (bad.length > 0) offenders.push(`${file} <${el.tagName.getText()}> ${bad.join(" ")}`)
     }
   }
   expect(offenders).toEqual([])
+  expect(checked, "พบ primitive ของช่อง (กันผ่านแบบว่างเปล่า)").toBeGreaterThan(20)
 })
 
 test("AC-26 (e): ตัวตรวจ utility จับ class สไตล์และไม่จับ layout", () => {

@@ -1,0 +1,80 @@
+SFUI-26o — login/สมัคร affiliate ส่งได้แบบไม่มี JS (spec 09 กฎ 110, AC-288–AC-290; ADR-043 ภาคผนวก ข)
+ฐาน: origin/develop 4dfe9d3c (ไม่ขยับระหว่างทำงาน; SFUI-26n #754 ยังไม่ merge → e2e/sfui-26n-form-post-no-js.spec.ts ยังไม่มีบน develop)
+เครื่อง: Node 22.23.4, backend :9920 (medusa start ของ build), storefront :8920 (next build + next start), DB medusa_sfui26o, Redis db 7
+
+== TDD Red ==
+unit (vitest src/lib/data/affiliate-portal-field-errors.test.ts) ก่อนแก้ affiliate-portal.ts: 10 failed | 2 passed (12) — state ไม่มี values
+e2e (e2e/sfui-26o-affiliate-no-js.spec.ts) บน build ที่ auth-forms/affiliate-portal.ts เป็นของ develop: 4 failed
+      Error: pathname ของ portal
+      Expected: "/th/affiliate"
+      Received: "/th/affiliate/login"
+      Error: expect(locator).toHaveText(expected) failed
+      Expected: "อีเมลหรือรหัสผ่านไม่ถูกต้อง"
+      Error: element(s) not found
+      Error: expect(locator).toHaveText(expected) failed
+      Expected: "รหัสแนะนำนี้เป็นคำสงวน กรุณาเลือกรหัสอื่น"
+      Error: element(s) not found
+      Error: expect(locator).toHaveText(expected) failed
+      Expected: "กรุณากรอกชื่อ"
+      Error: element(s) not found
+    4 failed
+
+== unit AC-288 (vitest, หลังแก้) ==
+npx vitest run src/lib/data/affiliate-portal-field-errors.test.ts src/core-84-gb-affiliate-codes.test.ts src/af-22-portal-forms.test.ts --reporter=verbose
+ ✓ src/af-22-portal-forms.test.ts > AF-22 ฟอร์ม portal คงค่าหลัง error (กฎ 46 → spec 09 กฎ 100e) > ไม่มี action={ บน <form และ import useActionForm (ไม่ใช้ submitWithoutReset แล้ว)
+ ✓ src/af-22-portal-forms.test.ts > AF-22 ฟอร์ม portal คงค่าหลัง error (กฎ 46 → spec 09 กฎ 100e) > ฟอร์ม login ผูก formProps ของ useActionForm (login.formProps / register.formProps) และปุ่มใช้ isPending
+ ✓ src/af-22-portal-forms.test.ts > AF-22 ฟอร์ม portal คงค่าหลัง error (กฎ 46 → spec 09 กฎ 100e) > ฟอร์ม register ผูก formProps ของ useActionForm (login.formProps / register.formProps) และปุ่มใช้ isPending
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > ช่องว่าง → fieldErrors ใต้สองช่อง ไม่เรียก Medusa
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > 401 → error ระดับฟอร์มเดิม ไม่มี fieldErrors
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > AC-288 (1): อีเมลรูปแบบผิด → fieldErrors.email + values.email ไม่มีรหัสผ่าน ไม่เรียก Medusa
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > AC-288 (3): identity ไม่มี affiliate (/affiliate/me 401) → error เดิม + values ไม่มีรหัสผ่าน
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > AC-288 (3): สำเร็จ → redirect ไป /<cc>/affiliate (เดิม)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (กฎ 94 แถว 26i สมัคร) > ชื่อช่องว่างล้วน → fieldErrors.name ไม่เรียก Medusa
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (กฎ 94 แถว 26i สมัคร) > 400 AFFILIATE_CODE_RESERVED → fieldErrors.code = ข้อความคำสงวน ไม่มี error ระดับฟอร์ม
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (กฎ 94 แถว 26i สมัคร) > 409 อื่นของ /affiliate/register (ไม่รู้ว่าช่องไหน) → error ระดับฟอร์มเดิม
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (กฎ 94 แถว 26i สมัคร) > AC-288 (2): อีเมลมีบัญชี (IDENTITY_EXISTS + รหัสผ่านไม่ตรง) → error เดิม + values ไม่มีรหัสผ่าน
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (กฎ 94 แถว 26i สมัคร) > AC-288 (3): register identity ล้มแบบอื่น → error เดิม + values ไม่มีรหัสผ่าน
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (กฎ 94 แถว 26i สมัคร) > AC-288 (3): login หลังสมัครล้ม → error เดิม + values ไม่มีรหัสผ่าน
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (กฎ 94 แถว 26i สมัคร) > AC-288 (3): สำเร็จ → redirect ไป /<cc>/affiliate (เดิม)
+ ✓ src/core-84-gb-affiliate-codes.test.ts > affiliate: register ตัดสินจาก code (AC-181 b) > identity → /affiliate/register ผ่าน medusaFetch ด้วย token ของ affiliate (ไม่ใช่ JWT ลูกค้า)
+ ✓ src/core-84-gb-affiliate-codes.test.ts > affiliate: register ตัดสินจาก code (AC-181 b) > 400 AFFILIATE_CODE_RESERVED → ข้อความไทยของคำสงวน แม้ข้อความอังกฤษเปลี่ยน
+ ✓ src/core-84-gb-affiliate-codes.test.ts > affiliate: register ตัดสินจาก code (AC-181 b) > ข้อความคำสงวนแบบเดิมที่ไม่มี code → ข้อความ fallback
+ ✓ src/core-84-gb-affiliate-codes.test.ts > affiliate: register ตัดสินจาก code (AC-181 b) > identity มีอยู่แล้ว (IDENTITY_EXISTS) → login ด้วยรหัสผ่านเดิม; 401 อื่น → สมัครไม่สำเร็จ
+ Test Files  3 passed (3)
+      Tests  416 passed (416)
+(core-84-gb-affiliate-codes.test.ts: 2 จุดที่ toEqual กับ state ของ affiliateRegister เพิ่ม values: expect.any(Object) — ค่าละเอียดตรวจใน AC-288)
+
+== vitest ทั้งชุด ==
+pnpm --filter storefront exec vitest run → Test Files 197 passed (197), Tests 2694 passed (2694)
+
+== static (test:e2e:unit ทั้งชุด) ==
+pnpm --filter storefront test:e2e:unit → 340 passed
+
+== e2e AC-289 + spec เดิมที่อ้างหน้า /affiliate/login หรือ testid affiliate-login-*/affiliate-register-* (grep ใน e2e/, path เต็ม, --retries=0) ==
+npx playwright test e2e/af-28-profile-link.spec.ts e2e/affiliate-profile-overflow.spec.ts e2e/affiliate-portal-polish.spec.ts e2e/affiliate-header-overflow.spec.ts e2e/affiliate-portal.spec.ts e2e/affiliate-portal-pages.spec.ts e2e/core-103-login-return-to.spec.ts e2e/sfui-11b-field-errors.spec.ts e2e/sfui-12c-feature-forms.spec.ts e2e/sfui-19-button-size.spec.ts e2e/sfui-23-followups.spec.ts e2e/sfui-26-feature-field-errors.spec.ts e2e/sfui-21-heading.spec.ts e2e/sfui-25a-manual-findings.spec.ts e2e/sfui-26o-affiliate-no-js.spec.ts e2e/sfui-9e-font.spec.ts
+→ 73 passed (2.5m)
+(AF-22 อยู่ใน affiliate-portal.spec.ts; spec เดิมไม่ถูกแก้)
+
+== lint / typecheck ==
+pnpm lint: 0 errors (warning เดิม ไม่มีในไฟล์ของ task — eslint เฉพาะไฟล์ที่แตะ: ไม่มี output); pnpm typecheck: ผ่าน
+
+== ขนาด JS /th/affiliate/login (gzip รวมของ script chunk ที่ HTML อ้าง, next build + next start, วัด 2 ครั้ง) ==
+develop 4dfe9d3c: 21 chunks, gzip 440536 bytes (430.2 KB)
+SFUI-26o       : 21 chunks, gzip 440565 bytes (430.2 KB)
+ต่าง +29 bytes (ฟอร์มใช้ hook/library เดิม — เพิ่มแค่ defaultValues แบบ function + progressive)
+
+== อื่น ==
+zero-width/BOM ในบรรทัดที่เพิ่ม: 0 (perl แบบ byte บน git diff)
+
+== แก้ตาม review #755 (open redirect ของ countryCode — session หลัก 2026-12-02) ==
+sync: merge origin/develop c69bdc21 (26e/26f) ครั้งเดียว
+`portalPath`: countryCode ต้องตรง ^[a-z]{2}$ ไม่งั้น path ไม่มีประเทศ (`/affiliate`, `/affiliate/login`) ให้ middleware เลือกประเทศหลักของร้าน
+  (ใช้แบบ COUNTRY_CODE_RE ของ login-notice/pending-add-to-cart; ไม่ import DEFAULT_COUNTRY_CODE จาก lib/util/site เพราะมี `server-only` → test ของ portal 4 ไฟล์ที่ไม่ mock ล้ม)
+Red: unit ใหม่ 13 test (countryCode "/evil.com", "//x", "th/../..", "TH", "", "thx" × login/สมัคร + logout "//evil.com") → 13 failed ก่อนแก้
+หลังแก้: vitest ทั้งชุด Test Files 199 passed, Tests 2725 passed
+core-84 nit: `values` ตรวจค่าตรงตัว (ไม่ใช้ expect.any(Object))
+test:e2e:unit ทั้งชุด (รวม evidence-budget หลังคัดลอก REPORT.md + 3 PNG ของ qa): 340 passed
+lint 0 errors, typecheck ผ่าน
+e2e หลัง sync (next build + next start ใหม่, --retries=0): e2e/sfui-26o-affiliate-no-js.spec.ts + e2e/affiliate-portal.spec.ts → 13 passed ×2 รอบ, sfui-26o เดี่ยว 4 passed ×3 รอบ
+  (รอบแรกทันทีหลัง start server ใหม่: 1 failed ที่ AC-289 (1) "page.screenshot: Target page, context or browser has been closed" ใช้เวลารวม 32s เทียบกับ ~10s ของรอบอื่น — น่าจะ timeout ตอน server ยังเย็น ทำซ้ำไม่ได้ใน 5 รอบ)
+  e2e/sfui-26n-form-post-no-js.spec.ts ยังไม่มีบน develop c69bdc21 (#754 ยังไม่ merge)

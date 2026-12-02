@@ -1,5 +1,6 @@
+import { zodResolver } from "@hookform/resolvers/zod"
 import { describe, expect, it } from "vitest"
-import { z } from "zod"
+import * as z from "zod/mini"
 
 import {
   fieldErrorMessage,
@@ -22,16 +23,16 @@ const CODE_TITLE = "ใช้ตัวอักษร a-z ตัวเลข แ
 
 // schema ตัวอย่างตามกฎ 96c: ช่องบังคับตัดด้วย trimInvisible ก่อนตรวจ, อีเมล/pattern ใช้ title ของช่อง, ช่องไม่บังคับไม่มีกฎ
 const required = (label: string, control?: "input" | "select") =>
-  z.string({ error: valueMissingMessage(label, control) }).refine((v) => trimInvisible(v) !== "", valueMissingMessage(label, control))
+  z.string({ error: valueMissingMessage(label, control) }).check(z.refine((v) => trimInvisible(v) !== "", valueMissingMessage(label, control)))
 
 const schema = z.object({
   shipping_address: z.object({
     first_name: required("ชื่อ"),
     country_code: required("ประเทศ", "select"),
-    company: z.string().optional(),
+    company: z.optional(z.string()),
   }),
-  email: required("อีเมล").pipe(z.email(typeMismatchMessage("อีเมล", EMAIL_TITLE))),
-  code: required("รหัสแนะนำ").pipe(z.string().regex(/^[a-z0-9-]{3,32}$/, patternMismatchMessage("รหัสแนะนำ", CODE_TITLE))),
+  email: z.pipe(required("อีเมล"), z.email(typeMismatchMessage("อีเมล", EMAIL_TITLE))),
+  code: z.pipe(required("รหัสแนะนำ"), z.string().check(z.regex(/^[a-z0-9-]{3,32}$/, patternMismatchMessage("รหัสแนะนำ", CODE_TITLE)))),
 })
 
 const valid = {
@@ -73,7 +74,7 @@ describe("formDataToObject (กฎ 96)", () => {
 
 describe("toFieldErrors (กฎ 98)", () => {
   it("key แบบจุดตาม name ของ control และข้อความแรกต่อช่อง (AC-261)", () => {
-    const errors = fieldErrorsOf({ ...valid, shipping_address: { first_name: "  ​ ", country_code: "" } })
+    const errors = fieldErrorsOf({ ...valid, shipping_address: { first_name: "  \u200B ", country_code: "" } })
     expect(errors).toEqual({
       "shipping_address.first_name": "กรุณากรอกชื่อ",
       "shipping_address.country_code": "กรุณาเลือกประเทศ",
@@ -89,7 +90,7 @@ describe("toFieldErrors (กฎ 98)", () => {
   })
 
   it.each([
-    ["valueMissing input", { ...valid, shipping_address: { ...valid.shipping_address, first_name: "  ​ " } }, "shipping_address.first_name", fieldErrorMessage(bad("valueMissing"), { label: "ชื่อ" })],
+    ["valueMissing input", { ...valid, shipping_address: { ...valid.shipping_address, first_name: "  \u200B " } }, "shipping_address.first_name", fieldErrorMessage(bad("valueMissing"), { label: "ชื่อ" })],
     ["valueMissing select", { ...valid, shipping_address: { ...valid.shipping_address, country_code: "" } }, "shipping_address.country_code", fieldErrorMessage(bad("valueMissing"), { label: "ประเทศ", control: "select" })],
     ["typeMismatch มี title", { ...valid, email: "abc" }, "email", fieldErrorMessage(bad("typeMismatch"), { label: "อีเมล", title: EMAIL_TITLE })],
     ["patternMismatch มี title", { ...valid, code: "AB" }, "code", fieldErrorMessage(bad("patternMismatch"), { label: "รหัสแนะนำ", title: CODE_TITLE })],
@@ -112,5 +113,26 @@ describe("toRhfErrors (กฎ 100c)", () => {
     expect(errors.email?.message).toBe("x")
     expect(errors["quantity:item_1"]?.message).toBe("y")
     expect(errors.email?.type).toBe("server")
+  })
+})
+
+// SFUI-26m (spec 09 กฎ 108c–d, AC-282 (2)): schema จาก `zod/mini` ใช้กับ toFieldErrors และ zodResolver 6.0.0 ได้ตรง (ไม่มี adapter)
+describe("schema ของ zod/mini (AC-282 (2))", () => {
+  const mini = z.object({
+    shipping_address: z.object({
+      first_name: z.string({ error: "กรุณากรอกชื่อ" }).check(z.minLength(1, "กรุณากรอกชื่อ")),
+    }),
+  })
+  const values = { shipping_address: { first_name: "" } }
+
+  it("safeParse → toFieldErrors ได้ key แบบจุดและข้อความของ schema", () => {
+    const result = mini.safeParse(values)
+    expect(result.success).toBe(false)
+    expect(toFieldErrors(result.error!)).toEqual({ "shipping_address.first_name": "กรุณากรอกชื่อ" })
+  })
+
+  it("zodResolver คืน errors ซ้อนของ RHF", async () => {
+    const result = await zodResolver(mini)(values, undefined, { fields: {}, shouldUseNativeValidation: false })
+    expect(result.errors.shipping_address?.first_name?.message).toBe("กรุณากรอกชื่อ")
   })
 })
