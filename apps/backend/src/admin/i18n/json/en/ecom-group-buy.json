@@ -50,12 +50,6 @@
     "percentage": "percentage",
     "fixed": "fixed"
   },
-  "productStatus": {
-    "draft": "draft",
-    "proposed": "proposed",
-    "published": "published",
-    "rejected": "rejected"
-  },
   "list": {
     "templateWarning": "Never activate or share GBT- template codes; customers get a GB- code per group.",
     "heading": "Group-buy campaigns",
@@ -158,16 +152,6 @@
     "toast": {
       "succeeded": "Group succeeded",
       "failed": "Group failed"
-    }
-  },
-  "picker": {
-    "product": "Product *",
-    "summarySelected": "1 selected. A group buy campaign covers exactly one product (any of its variants).",
-    "summaryNone": "None selected. A group buy campaign covers exactly one product (any of its variants).",
-    "search": "Search products by name",
-    "columns": {
-      "product": "Product",
-      "status": "Status"
     }
   },
   "form": {

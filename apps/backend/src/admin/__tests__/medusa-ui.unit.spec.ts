@@ -1,5 +1,5 @@
 // spec 08 static checks ของ src/admin — AC-2 (ADM-1, ADM-8a), AC-3/AC-4 (ADM-2b), AC-5 (ADM-2a), AC-6 (ADM-3), AC-7 (ADM-4), AC-12 (ADM-9), AC-13 (ADM-8b)
-import { readdirSync, readFileSync } from "fs"
+import { existsSync, readdirSync, readFileSync } from "fs"
 import { join } from "path"
 
 const ADMIN_DIR = join(__dirname, "..")
@@ -295,7 +295,8 @@ describe("หน้า e-voucher ใช้ของ Medusa (spec 08 AC-7, ADM-4)
 
 describe("ฟอร์มสร้างแคมเปญ group buy ใช้ Form + DatePicker และ product picker ใช้ useProducts (spec 08 AC-10, ADM-7)", () => {
   const campaign = () => read("components/group-buy/create-campaign.tsx")
-  const picker = () => read("components/group-buy/product-picker.tsx")
+  // AF-30 (spec 05 กฎ 55a): picker ย้ายเป็น common
+  const picker = () => read("components/common/product-picker.tsx")
 
   it("create-campaign ใช้ Form/KeyboundForm ของ dashboard + useForm + zodResolver และไม่ถือค่าฟอร์มด้วย useState", () => {
     const src = campaign()
@@ -336,7 +337,23 @@ describe("ฟอร์มสร้างแคมเปญ group buy ใช้ F
     expect(importsFrom(src, "useProducts", "@medusajs/dashboard/hooks")).toBe(true)
     expect(src).not.toMatch(/sdk\.admin\.product\.list/)
     expect(src).not.toMatch(/\buseQuery\b/)
-    expect(src).toMatch(/selectSingleProduct\(/)
+    expect(src).toMatch(/pickerSelection\(/)
+  })
+
+  it("AC-276: picker อยู่ใน common เท่านั้น ใช้ ProductCell/ProductStatusCell ของ dashboard + DataTable ของ ui และ GB ส่ง mode single + testid เดิม", () => {
+    const src = picker()
+    expect(existsSync(join(ADMIN_DIR, "components/group-buy/product-picker.tsx"))).toBe(false)
+    expect(importsFrom(src, "ProductCell", "@medusajs/dashboard/components")).toBe(true)
+    expect(importsFrom(src, "ProductStatusCell", "@medusajs/dashboard/components")).toBe(true)
+    expect(importsFrom(src, "DataTable", "@medusajs/ui")).toBe(true)
+    expect(importsFrom(src, "useDataTable", "@medusajs/ui")).toBe(true)
+    expect(src).toMatch(/useTranslation\("ecom-common"\)/)
+    expect(src).not.toMatch(/productStatus\./)
+    const gb = campaign()
+    expect(gb).toMatch(/from\s*["']\.\.\/common\/product-picker["']/)
+    expect(gb).toMatch(/mode="single"/)
+    expect(gb).toMatch(/data-testid="gb-product-picker"/)
+    expect(gb).toMatch(/errorTestId="gb-product-required-error"/)
   })
 
   it("lib/group-buy-form.ts ใช้ z.date() และไม่ import ui/components/hooks (กฎ 2)", () => {
