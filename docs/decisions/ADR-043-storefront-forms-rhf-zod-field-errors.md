@@ -1,6 +1,6 @@
 # ADR-043 ฟอร์ม storefront ใช้ react-hook-form + zod ตามคู่มือฟอร์มของ shadcn และ server action คืน error ราย field (`fieldErrors`)
 
-สถานะ: **accepted** (owner 2026-12-02 — D1–D6 = ก; Q-R57-2 = ก `Controller` + `Field`; Q-R57-3 = คงกล่อง `register-email-exists` + ผูกช่อง; Q-R57-5 = ย้ายชุดช่อง `group-join` ด้วย) · เสนอโดย planner รอบ 57
+สถานะ: **accepted** (owner 2026-12-02 — D1–D6 = ก; Q-R57-2 = ก `Controller` + `Field`; Q-R57-3 = คงกล่อง `register-email-exists` + ผูกช่อง; Q-R57-5 = ย้ายชุดช่อง `group-join` ด้วย) · เสนอโดย planner รอบ 57 · **ภาคผนวก ก (D7 ลดขนาด JS) = proposed** (Q-R57-6 — 2026-12-02)
 เกี่ยวข้อง: spec 09 หัวข้อ "ส่วนฟอร์ม react-hook-form + error ราย field (รอบ 57)" (กฎ 94–107, AC-260–AC-272 + AC-279, task SFUI-26a..26l),
 ADR-030 (dependency ของ storefront pin แบบตรงตัว, Radix ผ่าน `src/components/**`), ADR-032 (D1 ค / D4 ค ที่ไม่ได้เลือกในรอบ 48 — ADR นี้**แทน** D1 และ D4 ของ ADR-032 เฉพาะส่วนที่ระบุในข้อ "ผลต่อ ADR เดิม"),
 ADR-033 (Select ของ Radix + `Field`), ADR-014 (ข้อความไทยตรงในโค้ด), spec 09 Q4 รอบ 48, Q-R49-5, Q-R49-6
@@ -108,3 +108,49 @@ stack ได้ (session หลักตัดสินตามแนวทา�
   `src/lib/data/{customer,cart,returns,affiliate-portal}.ts`, `apps/backend/package.json` (เวอร์ชัน RHF/zod/resolvers ของ admin)
 - หมายเหตุ: context7 และ skill ของ Medusa เรียกไม่ได้ใน session ของ planner — ตรวจจาก docs ตรง; builder ตรวจซ้ำด้วย `pnpm dlx shadcn@4.23.1 add spinner --dry-run`
   และ `npm view react-hook-form@7.92.0 time` (pnpm `minimumReleaseAge` — เวอร์ชันนี้มีใน lockfile ของ admin แล้ว)
+
+## ภาคผนวก ก (2026-12-02) — D7 ลดขนาด JS ของหน้าที่มีฟอร์ม
+
+สถานะ: **proposed** (รอ owner — spec 09 Q-R57-6) · เกี่ยวข้อง: spec 09 กฎ 108, AC-280–AC-283, task SFUI-26m · ไม่แก้ D1–D6 (dependency และเวอร์ชันเดิม)
+
+### บริบท
+- ผลวัดจริง (gzip) หลังฟอร์มแรกของแต่ละหน้าย้ายมาใช้ RHF + zod: `/th/account` 328 → 431 KB (+~105 KB, PR #746 SFUI-26b), `/th/account/profile` 296.6 → 401.9 KB (+105.3 KB, #745 SFUI-26c),
+  `/th/account/addresses` ~167 → ~276 KB (+~109 KB — ค่าก่อนเป็นค่าประมาณ, #744 SFUI-26d); checkout ยังไม่เปลี่ยน (26f ยังไม่ merge); ยังไม่มีใครวัด `/affiliate/login`, หน้าคืนสินค้า, หน้ากลุ่ม, ตะกร้า (26g)
+  — สามหน้าที่วัดเกิน 50 KB ที่ spec 09 Non-functional ให้แจ้ง planner และสูงกว่าที่ "ผลที่ตามมา" ของ ADR นี้ประมาณไว้ (RHF ~10 KB + zod ~15–20 KB) มาก; review #746 ให้ปิดก่อนจบรอบ 57
+- แยกตาม library (#746, esbuild ทีละตัว): `zod` (`import { z } from "zod"`) min 454 KB / gzip ~93 KB — รวม locales ทุกภาษาและ `toJSONSchema`; `react-hook-form` ~14 KB; `@hookform/resolvers/zod` ~1.4 KB → zod ≈ 88% ของส่วนเพิ่ม
+- วิธีวัดของสาม PR ต่างกัน (นับ `<script>` ใน HTML ของ `next start` แบบไม่ login / login แล้ว / client reference manifest) — ตัวเลขเทียบกันตรงๆ ไม่ได้
+- source ของ zod 4.6.7 (`node_modules`):
+  - `zod` (classic): `index.js` = `import * as z from "./v4/classic/external.js"; export * from …; export { z }` และ `external.js` มี `export * as locales`; comment ใน `index.js` บอกว่า Rollup/Webpack ตัด locales ของ `import { z }` ได้
+    แต่ build ของเรา (`next build` = Turbopack ค่าเริ่มต้นของ Next 16.3.8) ไม่ตัด (ผลวัด #746); `v4/classic/schemas.js` import `locales/en.js` และตัวแปลง JSON schema ตรง (ทุก schema มี method `toJSONSchema`) — ส่วนนี้ตัดไม่ได้ไม่ว่า import แบบไหน
+  - `zod/mini`: API แบบฟังก์ชัน (`z.string().check(z.minLength(1, m))`) ที่ tree-shake ได้, ไม่ตั้ง locale ให้ (issue ไม่มีข้อความ = "Invalid input"), schema มี method `parse`/`parseAsync`/`safeParse` (`v4/mini/schemas.js`);
+    docs ของ zod: object schema ~4.0 KB (mini) เทียบ ~13.1 KB (classic) gzip และให้ import `import * as z from "zod/mini"`
+- `zodResolver` ของ `@hookform/resolvers` 6.0.0 (`zod/src/zod.ts`): ตรวจ `_zod` ก่อน → เรียก method `parse`/`parseAsync` ของ schema → แปลง error ที่ `_zod.traits.has("$ZodError")` — ใช้กับ schema ของ `zod/mini` ได้โดยไม่ต้องมี adapter
+- import เกินจำเป็น: ณ `31c4a480` `src/lib/forms/*` ถูก import ฝั่ง client เฉพาะจาก component ฟอร์มในตารางกฎ 94 (`use-action-form.ts` → `form-data.ts` import zod แบบ type เท่านั้น) — ไม่มี layout/component ร่วมที่ดึง schema;
+  zod อยู่เฉพาะหน้าที่มีฟอร์ม (รวม `/cart` เพราะ `discount-code`) จึงไม่มีอะไรให้ตัดในข้อนี้
+- `optimizePackageImports` ของ Next แปลง named import ของ barrel file — โค้ดเราใช้ namespace `z` จึงไม่มีผล (และเป็นการแก้ `next.config.js`); "import เฉพาะ locale ที่ใช้": เราไม่ใช้ locale ใดเลย (ข้อความ error เป็นของเรา — spec 09 กฎ 97)
+  แต่ classic import `en` เองเสมอ — ทำได้แค่ไม่ให้ namespace ดึง locales ทั้งหมด (ทางเลือก ข) หรือใช้ mini (ทางเลือก ก)
+- ข้อจำกัด: D1 pin `react-hook-form` 7.92.0, `@hookform/resolvers` 6.0.0, `zod` 4.6.7 แบบตรงตัว — ทุกทางเลือกต้องไม่เปลี่ยน dependency/เวอร์ชัน
+
+### ทางเลือก
+- ก `zod/mini` ทุก schema (`import * as z from "zod/mini"`): package/เวอร์ชัน/resolver เดิม; แก้ `src/lib/forms/**` ทุกไฟล์ (~9 ไฟล์ ~55 จุดเป็นแบบ check) + type ใน `form-data.ts`/`use-action-form.ts`; ไม่แตะ component/DOM
+  — คาด zod ฝั่ง client เหลือราว 5–10 KB → ส่วนเพิ่มต่อหน้า ~25–35 KB (< 50 KB; ต้องวัด); − schema อ่านยากกว่า method chain เล็กน้อย, schema ใหม่ต้องเขียนแบบ mini (static AC-280), ไม่มีข้อความอังกฤษ fallback
+- ข คง classic เปลี่ยนแค่ `import { z } from "zod"` → `import * as z from "zod"` (รูปแบบใน docs ของ zod) — diff เล็กมาก; ตัดได้อย่างมากแค่ locales (ตัวแปลง JSON schema + method ของ classic ยังอยู่ ~13 KB+ ต่อ docs)
+  — ผลกับ Turbopack ไม่แน่นอน (ต้องวัด) อาจไม่ถึงเกณฑ์
+- ค ยอมรับขนาดปัจจุบัน (~+105 KB gzip ต่อหน้าที่มีฟอร์ม) ไม่ทำ SFUI-26m — แก้ Non-functional ของ spec 09 เป็นไม่มีเพดาน
+- **ง (เสนอ)** ข ก่อนแล้ววัดด้วยวิธีเดียวกัน (spec 09 กฎ 108a) — ทุก route ผ่านเกณฑ์ → จบ; ไม่ผ่าน → ทำ ก ใน task เดียวกัน (กฎ 108b–c): ได้ diff เล็กที่สุดที่ถึงเกณฑ์ ไม่ต้องตัดสินจากการคาดเดาว่า Turbopack ตัดอะไรได้
+- (ไม่เสนอ) โหลด schema/resolver แบบ dynamic import ตอน submit แรก — submit แรกช้า, ซับซ้อนกับ `useActionForm` (กฎ 100) และ server ยังใช้ schema ตัวเดียวกัน · เปลี่ยน validator (เช่น valibot) — dependency ใหม่ ขัดข้อจำกัด
+
+### ข้อเสนอ
+D7 = ง + เกณฑ์ (spec 09 AC-281): ทุก route ที่มีฟอร์มของกฎ 94 (R1–R8) ≤ baseline `97211f94` (ก่อน SFUI-26a) + 50 KB gzip วัดด้วย `next build` + `route-js-size.mjs` ชุดเดียวกัน;
+ถ้าขั้น ก ยังไม่ถึงเกณฑ์ → builder หยุดแจ้ง planner (ไม่เปลี่ยน dependency/`next.config.js` เอง)
+
+### ผลที่ตามมา (ถ้ารับ)
++ ลด ~70–80 KB gzip ต่อหน้าที่มีฟอร์ม (ประมาณ — ตัวเลขจริงใน PR SFUI-26m) โดยไม่เพิ่ม/เปลี่ยน dependency และไม่เปลี่ยน UI/พฤติกรรม (e2e เดิมผ่านโดยไม่แก้ — AC-283)
++ มี script วัดขนาด JS ต่อ route ที่รันซ้ำได้ (เลิกวัดคนละวิธีแบบ #744/#745/#746)
+− ถ้าจบที่ ก: schema ทุกตัว (ปัจจุบันและอนาคต) เขียนแบบ `zod/mini` — static AC-280 กัน; admin ยังใช้ `zod` classic (คนละ bundle ไม่กระทบ)
+− ข้อ "dependency ใหม่ 3 ตัว: RHF ~10 KB + zod 4 ~15–20 KB" ใน "ผลที่ตามมา" เดิม ให้อ่านคู่กับตัวเลขจริงในภาคผนวกนี้
+
+### แหล่งอ้างอิง (ตรวจ 2026-12-02)
+- `node_modules/.pnpm/zod@4.6.7/node_modules/zod/{index.js,v4/classic/external.js,v4/classic/schemas.js,v4/mini/index.js,v4/mini/external.js,v4/mini/schemas.js,v4/mini/checks.js}`
+- `node_modules/.pnpm/@hookform+resolvers@6.0.0_…/node_modules/@hookform/resolvers/zod/src/zod.ts`
+- https://zod.dev/packages/mini · `docs/evidence/storefront-forms-r57/SFUI-26{b,c,d}-tests.txt` (ผลวัดของ #746/#745/#744)
