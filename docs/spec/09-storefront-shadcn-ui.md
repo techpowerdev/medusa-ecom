@@ -1300,6 +1300,7 @@ flow/เงื่อนไขปุ่มของการเข้าร่ว
 | icon กำลังโหลด | shadcn `spinner` (registry 4.23.1 — ไม่มี dependency ใหม่) | **add** ผ่าน CLI แล้วใช้แทน `LoaderCircle animate-spin`/`common/icons/spinner` (กฎ 105) |
 | ขนาด JS ของ validation ฝั่ง client (SFUI-26m) | ไม่มี (Medusa/starter ไม่มี validation lib) — package `zod` 4.6.7 ที่ pin มี entry `zod/mini` (API แบบฟังก์ชัน tree-shake ได้, ไม่โหลด locale); `zodResolver` ของ `@hookform/resolvers` 6.0.0 รับ schema zod 4 ทุกตัวที่มี `_zod` + method `parse`/`parseAsync` ซึ่ง `ZodMiniType` มี (ตรวจจาก source ใน `node_modules`) | **ใช้ของ package เดิม** — ไม่มี dependency ใหม่ (กฎ 108, ADR-043 ภาคผนวก ก — accepted owner 2026-12-02) |
 | plugin จาก medusajs.com/integrations | ไม่มีสำหรับฟอร์ม storefront | — |
+| ฟอร์มที่ต้องมี JS ไม่ส่งค่าลง URL เมื่อ submit ก่อน hydrate/ปิด JS (SFUI-26n) | HTML `method="post"`; Next 16.3.8: POST แบบ urlencoded ที่ไม่มี action id → render หน้าเดิม (ไม่ใช่ 405 — ตรวจจาก source, กฎ 109c); React ตั้ง `method`/`encType` ให้เองเฉพาะ `<form action={fn}>` | **ใช้ attribute มาตรฐาน** — ไม่มีโค้ดใหม่นอกจาก key `method` ใน `formProps` (กฎ 109) |
 
 Data model / Workflows / API routes: none · Admin UI: none · Storefront pages: ไม่มีหน้าใหม่ — ฟอร์มในตาราง inventory (กฎ 94) เปลี่ยนการทำงานภายใน หน้าตาเดิม
 
@@ -1405,6 +1406,19 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
          ไม่แก้ไฟล์ใต้ `src/modules/**`, `src/components/**`, `src/app/**` (component ฟอร์มใช้ schema/`zodResolver` ผ่าน import เดิม) · ณ `31c4a480` ตรวจแล้วว่า `src/lib/forms/*` ถูก import ฝั่ง client
          เฉพาะจาก component ฟอร์มในตารางกฎ 94 (+ `use-action-form.ts` → `form-data.ts` ที่ import zod แบบ type) — ไม่มี layout/component ร่วมที่ดึง schema เกินจำเป็น
 
+109. (26n — ความเป็นส่วนตัว; พบโดย qa #743) ฟอร์มที่ส่งด้วย JS เท่านั้น (PE = — ในกฎ 94 รวม `profile-password`, `group-join.tsx` และ `<form>` ใดใน `src/**` ที่ไม่มี `action`)
+     ต้อง**ไม่ส่งค่าลง URL** เมื่อถูก submit ก่อน hydrate (กด Enter ระหว่างโหลด) หรือเมื่อปิด JS — เดิม `<form>` ไม่มี `action`/`method` → browser ส่ง GET ไป URL ปัจจุบัน
+     ค่าทุกช่อง (อีเมล รหัสผ่าน ชื่อ เบอร์ ที่อยู่) ไปอยู่ใน query string (ประวัติเบราว์เซอร์, log ของ server/proxy, Referer):
+     (a) `useActionForm`: `progressive` ≠ `true` → `formProps.method = "post"` (ไม่มี `action`, ไม่มี `encType`); `progressive: true` → `formProps` **ไม่มี** key `method`
+         (React ตั้ง `method`/`encType` ให้ `<form action={fn}>` เอง และเตือน "Cannot specify a encType or method for a form that specifies a function as the action" ถ้าส่งมาด้วย —
+         `next/dist/compiled/react-dom/cjs/react-dom-client.development.js` ของ Next 16.3.8)
+     (b) `<form>` ที่ไม่ใช้ `formProps` และไม่มี `action`: ใส่ `method="post"` ตรงบน tag — `account/components/profile-password/index.tsx`, `group-buy/components/group-page/group-join.tsx`,
+         `account/components/profile-billing-address/index.tsx` (เฉพาะเมื่อ 26e ยังไม่ merge — หลัง 26e ใช้ `formProps`); `<form action="<URL string>">` ต้องมี `method` ระบุเอง (เช่น `product-actions` มี `method="post"` อยู่แล้ว)
+     (c) ผลที่คาดเมื่อส่งแบบไม่มี JS (ตรวจจาก source Next 16.3.8: `server/lib/server-action-request-meta.js` — POST `application/x-www-form-urlencoded` = `isPossibleServerAction` จึงไม่โดน 405 ใน `server/base-server.js`;
+         `server/app-render/action-handler.js` `handleAction` คืน `null` เมื่อเป็น urlencoded ที่ไม่มี header `Next-Action` → render หน้าตามปกติ):
+         POST ไป path เดิม → **200 หน้าเดิม** (ฟอร์มว่าง ไม่มี server action ใดทำงาน ไม่มีข้อความ error) และ URL ไม่มี query string — ฟอร์มยัง "ต้องมี JS" ตามเดิม
+         (ADR-043 D4 ข้อ 2 และ Out of scope ของหัวข้อนี้ไม่เปลี่ยน) แค่ไม่ให้ค่าออกไปนอก body ของ request; ใช้ `encType` ค่าเริ่มต้น (ผลข้อนี้ตรวจเฉพาะ urlencoded — ห้ามใส่ `multipart/form-data`)
+     (d) ฟอร์ม GET ที่ตั้งใจมีเฉพาะช่องค้นหา `layout/components/search/index.tsx`, `search/components/search-form/index.tsx` (`role="search"`, ค่าเดียวคือคำค้น) — allow-list ของ AC-285; ฟอร์ม GET ใหม่ต้องแก้ allow-list ใน spec
 ### Acceptance criteria (เลขช่วง AC-260+ ของรอบ 57; รอบ 56 ใช้ถึง AC-245)
 - AC-260 (SFUI-26a, กฎ 95) ☑ SFUI-26a — static ใหม่ `e2e/sfui-26-forms.unit.spec.ts`: `apps/storefront/package.json` มี `react-hook-form` = `"7.92.0"`, `@hookform/resolvers` = `"6.0.0"`, `zod` = `"4.6.7"` (ไม่มี `^`/`~`)
   และเท่ากับ `apps/backend/package.json`; ไม่มีไฟล์ `src/components/ui/form.tsx`; ไฟล์ใน `src/**` (ไม่ใช่ test) ที่ import `react-hook-form`/`zod`/`@hookform/resolvers` อยู่ใน `src/lib/forms/**`,
@@ -1507,10 +1521,30 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   `e2e/sfui-26-feature-field-errors.spec.ts`, `e2e/sfui-11b-field-errors.spec.ts`, `e2e/group-buy-join.spec.ts` (รวมขั้นปิด JS ของ AC-264 (2), AC-268 (1) — server action ใช้ schema ตัวเดียวกัน);
   (2) reviewer: `git diff origin/develop --stat` ไม่มี `apps/backend/**`, `apps/storefront/package.json`, `pnpm-lock.yaml`, `apps/storefront/next.config.js`, `apps/storefront/src/{modules,components,app}/**`
 
+- AC-284 (SFUI-26n, กฎ 109a) unit เพิ่มใน `src/lib/hooks/use-action-form.test.tsx` (render จริง ไม่ mock RHF):
+  (1) ไม่ส่ง `progressive` → `formProps.method === "post"` และ `"action" in formProps === false`; `renderToString` ของ component ทดสอบมี `method="post"` บน `<form>` และไม่มี `action=` และไม่มี `enctype=`;
+  (2) `progressive: true` → `"method" in formProps === false`; mount ฟอร์ม progressive โดย spy `console.error` → ไม่มี call ที่มีข้อความ `encType or method`;
+  (3) assertion เดิมของ AC-262 ผ่านโดยไม่แก้
+- AC-285 (SFUI-26n, กฎ 109a–b, 109d) static ใหม่ `e2e/sfui-26n-form-method.unit.spec.ts` (TypeScript AST — ไม่ใช่ regex ของ tag): ทุก JSX element `form` ในไฟล์ `src/**/*.tsx` (ไม่ใช่ `*.test.*`, ไม่ใช่ `src/components/ui/**`) ต้องเข้าข้อใดข้อหนึ่ง:
+  (i) มี spread attribute ที่ expression เป็น `formProps` หรือ property access ที่ลงท้าย `.formProps`; (ii) มี attribute `method` ค่า `"post"` (ไม่สนตัวพิมพ์);
+  (iii) มี attribute `action` ที่ค่าเป็น expression ที่ไม่ใช่ string/template literal (ฟังก์ชัน — React ตั้ง POST เอง); (iv) อยู่ใน allow-list GET ของกฎ 109d และมี `role="search"`;
+  `action` ที่เป็น string/template literal โดยไม่มี `method="post"` และไม่อยู่ใน allow-list = ล้ม; จำนวน `form` ที่ตรวจ ≥ 15 (กันตรวจไม่เจออะไร);
+  test ตรวจตัวเองด้วย fixture string: `<form noValidate onSubmit={f}>` ล้ม, ``<form action={`/x`}>`` นอก allow-list ล้ม, `<form {...login.formProps}>`, ``<form method="post" action={`/x`}>``, `<form action={serverAction}>` ผ่าน;
+  และ `src/lib/hooks/use-action-form.ts` มีสตริง `method: "post"`
+- AC-286 (SFUI-26n, กฎ 109c) e2e ใหม่ `e2e/sfui-26n-form-post-no-js.spec.ts` (context `javaScriptEnabled: false`, ไม่ login):
+  Given `/th/affiliate/login` When กรอก `affiliate-login-email` (อีเมลสุ่มที่ไม่มีบัญชี) + `affiliate-login-password` (ค่าสุ่ม) แล้วกด `affiliate-login-submit`
+  Then request แบบ document ที่เกิดเป็น `POST`, response status = 200, `new URL(page.url())` pathname = `/th/affiliate/login` และ `search` = `""`,
+  `page.url()` ไม่มีสตริง `password`, `email` และไม่มีค่าที่กรอก (ทั้งแบบดิบและ `encodeURIComponent`), `affiliate-login-title` มองเห็น;
+  When ฟอร์มสมัคร (`affiliate-register-name`, `affiliate-register-code`, `affiliate-register-email`, `affiliate-register-password` ค่าสุ่มที่ผ่าน attribute ของช่อง — ไม่มี JS = validation native) กด `affiliate-register-submit` → ตรวจชุดเดียวกัน (+ ไม่มี `code`/`name` ใน URL);
+  ข้อความของ `expect(x, msg)`/title ของ step ไม่มีค่าที่กรอก (กฎ 30d4 spec 07); status ≠ 200 หรือหน้าไม่ใช่หน้าเดิม → builder หยุดแจ้ง planner (ผลของกฎ 109c มาจากการอ่าน source)
+- AC-287 (SFUI-26n) reviewer: `git diff origin/develop --stat -- apps/storefront/e2e` มีเฉพาะไฟล์ใหม่สองไฟล์ของ AC-285/286; ไม่มี `apps/backend/**`, `package.json`, lockfile, `src/components/ui/**`;
+  DOM/หน้าตาของฟอร์มไม่เปลี่ยนนอกจาก attribute `method` (e2e เดิมผ่านโดยไม่แก้ — builder รันในเครื่อง: `e2e/affiliate-portal.spec.ts`, `e2e/sfui-26-feature-field-errors.spec.ts`,
+  `e2e/sfui-26-account-field-errors.spec.ts`, `e2e/sfui-12a-account-forms.spec.ts`, `e2e/group-buy-join.spec.ts`, `e2e/sfui-26g-discount-field-error.spec.ts` + ทุก spec ที่ grep พบ testid ของฟอร์มที่แตะ)
 ### Non-functional
 - concurrency: กันกดซ้ำตามกฎ 100d (dblclick = 1 action) — ไม่เพิ่มกลไก backend; server action ตรวจ schema ก่อนเรียก Medusa (ไม่มี request ที่รู้ว่าจะล้ม)
 - ขนาด bundle: บันทึกก่อน/หลัง (AC-272); ผลจริงหลัง 26b–26d โต ~+105 KB gzip ต่อหน้า (เกิน 50 KB — แจ้ง planner แล้ว, review #746 ให้ปิดก่อนจบรอบ 57) → SFUI-26m (กฎ 108): ทุก route ที่มีฟอร์ม ≤ baseline `97211f94` + 50 KB gzip (AC-281 — ADR-043 ภาคผนวก ก accepted owner 2026-12-02, Q-R57-6 = ง)
 - observability: none (ไม่ log ค่าในฟอร์ม — ข้อมูลลูกค้า)
+- ความเป็นส่วนตัว (26n): ค่าในฟอร์มไม่อยู่ใน URL ไม่ว่ามี JS หรือไม่ (กฎ 109) — ฟอร์ม GET มีเฉพาะช่องค้นหา (กฎ 109d)
 
 ### Test plan
 | ชนิด | AC |
@@ -1521,6 +1555,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
 | reviewer | AC-269, AC-272, AC-281 (`route-js-size.mjs` — builder บันทึก, reviewer รันซ้ำ R1/R2), AC-283 (2) |
 qa (ทุก task ที่มี UI): ฟอร์มของ task ที่ 1280/390 — error ใต้ช่องจาก client และจาก server (ช่องว่างล้วน), ระดับฟอร์มยังขึ้นกรณีไม่ผูกช่อง, ค่าคงหลัง error; ≤ 5 รูป `docs/evidence/storefront-forms-r57/<task>/`;
 builder รัน e2e **ทุก** spec ที่อ้างหน้าที่แตะ (grep path/testid ใน `apps/storefront/e2e/`) ก่อน push
+SFUI-26n: unit AC-284 · static AC-285 · e2e AC-286 · reviewer AC-287 · qa สั้น: ปิด JS ส่งฟอร์ม login/สมัคร affiliate → URL ไม่มีค่า (≤ 2 รูป `docs/evidence/storefront-forms-r57/SFUI-26n/`)
 
 ### Tasks (รอบ 57)
 เจ้าของไฟล์: task เดียวต่อไฟล์ ยกเว้นไฟล์ร่วม (ตัวที่ merge ทีหลัง sync `origin/develop`): `src/lib/data/customer.ts` (26b → 26c → 26d; 26e ไม่แตะ — ใช้ action ของ 26d),
@@ -1543,6 +1578,7 @@ LOC ไม่นับไฟล์ที่ CLI สร้าง, lockfile แล
 | SFUI-26l | ชุดช่องเข้าร่วมกลุ่ม (กฎ 107, owner Q-R57-5): `group-buy/components/group-page/group-join.tsx` (→ `<form>` + `useForm` + `Controller`), ใหม่ `src/lib/forms/group-join.ts`, unit ใหม่ `group-join.test.tsx`, static AC-279 (2) ใน `sfui-26-forms.unit.spec.ts`; ไม่แก้ `lib/data/group-join.ts`/`lib/util/group-join-error.ts` (ใช้ map เดิม) | AC-263, AC-279 | SFUI-26a (+ sync GB-34 ของรอบ 56 ถ้าแตะ `group-join.tsx`) | ∥ 26b–26j | ✓ | ~300 |
 | SFUI-26m | ลด JS ของฟอร์ม (กฎ 108, ADR-043 ภาคผนวก ก accepted — Q-R57-6 = ง): ใหม่ `apps/storefront/scripts/route-js-size.mjs` (กฎ 108a); `src/lib/forms/**` ทุกไฟล์ (ขั้น 1 import แบบ namespace; ขั้น 2 เมื่อขั้น 1 ไม่ถึงเกณฑ์: `zod/mini`), type zod ใน `src/lib/hooks/use-action-form.ts` (ขั้น 2); unit ใหม่ใน `src/lib/forms/form-data.test.ts` (+ บรรทัด import ของ unit test ใน `src/lib/**`); static AC-280 + regex AC-260 ใน `e2e/sfui-26-forms.unit.spec.ts`; ตารางขนาดใน `docs/evidence/storefront-forms-r57/SFUI-26m-tests.txt` | AC-280–AC-283 | **SFUI-26e + SFUI-26f** merge เข้า `develop` แล้ว (ยังเปิด PR อยู่ ณ วันเขียน — 26f เพิ่ม/ซ้อน schema ที่อยู่ของ checkout ใน `lib/forms/**` และฟอร์ม checkout = R4; 26e ใช้ schema ที่อยู่ใน R2) + PR เอกสาร #750 (Q-R57-6 ตอบแล้ว 2026-12-02 = ง) | ∥ 26k (ไฟล์ไม่ชน: 26m ไม่แตะ `common/components/{input,checkbox}`, `use-submit-once`, `submit-without-reset`, `address-required.ts`, `sfui-13-form-guard.unit.spec.ts`, `src/modules/**`, `CLAUDE.md`; 26k ไม่แตะ `lib/forms/**`, `sfui-26-forms.unit.spec.ts`) — ต้อง merge ก่อนปิดรอบ 57 (review #746); ถ้า 26m merge ก่อน 26k และจบขั้น 2 บรรทัด Stack ของ 26k ใน `CLAUDE.md` เขียน "zod (`zod/mini`)" | — (ไม่เปลี่ยน UI — e2e AC-283) | ~80 (จบขั้น 1) / ~350 (ขั้น 2) |
 | SFUI-26k | ปิดงาน (กฎ 104c, 106): ลบ `common/components/{input,checkbox}/` (+ test), `lib/util/submit-without-reset.ts`, `lib/hooks/use-submit-once.tsx`, `lib/util/address-required.ts` ส่วน `MISSING_ADDRESS_MESSAGE` ถ้าไม่มีผู้ใช้; แก้ static ตาม AC-269 (26k) + AC-271 (ลบแถว allow-list `group-join.tsx`; ส่วนผ่อน AC-35 กฎ 28 ให้ไฟล์ฟอร์มกฎ 94 import `ui/input` ทำแล้วใน 26a — session หลัก 2026-12-02 — 26k ปิด guard ฉบับสุดท้าย); ติ๊ก AC/Status; `CLAUDE.md` หัวข้อ Stack เพิ่ม "ฟอร์ม storefront: react-hook-form + zod ตามคู่มือ shadcn (ADR-043)" (owner อนุมัติใน review) | AC-269, AC-271, AC-272 | SFUI-26b..26j และ **SFUI-26l** ทั้งหมด | — | — | ~250 |
+| SFUI-26n | ฟอร์มที่ต้องมี JS ส่ง POST ไม่ให้ค่าลง URL (กฎ 109 — qa #743): `src/lib/hooks/use-action-form.ts` (`method: "post"` เมื่อไม่ progressive) + test AC-284; `method="post"` บน `account/components/profile-password/index.tsx`, `group-buy/components/group-page/group-join.tsx` (+ `account/components/profile-billing-address/index.tsx` ถ้า 26e ยังไม่ merge); ใหม่ `e2e/sfui-26n-form-method.unit.spec.ts` (AC-285), `e2e/sfui-26n-form-post-no-js.spec.ts` (AC-286) | AC-284–AC-287 | ไม่มี · ไฟล์ร่วม (ตัวที่ merge ทีหลัง sync เก็บทั้งสองฝั่ง): `use-action-form.{ts,test.tsx}` ↔ 26m (ขั้น 2 เปลี่ยน import type ของ zod), `profile-billing-address` ↔ 26e (หลัง 26e ใช้ `formProps` — ไม่ต้องมี `method` บน tag) | ∥ 26e, 26f, 26k, 26m — ต้อง merge ก่อนปิดรอบ 57 / release ถัดไป (ข้อมูลส่วนตัวลง URL) | ✓ (qa สั้น ปิด JS) | ~150 (รวม test) |
 
 ลำดับ: 26a → (26b ∥ 26c ∥ 26d ∥ 26g ∥ 26h ∥ 26i ∥ 26j ∥ 26l) → 26e/26f (หลัง 26d) → 26k ∥ 26m (26m หลัง 26e + 26f merge — Q-R57-6 ตอบแล้ว = ง; ทั้งคู่ต้อง merge ก่อนปิดรอบ 57 — ตัวที่ merge ทีหลังเปลี่ยน Status ของหัวข้อเป็น done) · merge จริงทีละตัว (sync `origin/develop` + CI เขียวก่อนแต่ละตัว)
 - stack ได้ (owner Q-R57-4 — session หลักตัดสินตามแนวทางเดิม): 26a แตกจาก branch เอกสาร, task กลางแตกจาก 26a, 26e/26f จาก 26d, 26k จาก branch ที่รวมทุกตัว
@@ -1553,6 +1589,7 @@ LOC ไม่นับไฟล์ที่ CLI สร้าง, lockfile แล
   · task อื่นของรอบ 57 (26a, 26c, 26d, 26e, 26h, 26i, 26l, AF-29..31) ไม่ชนไฟล์กับรอบ 56
 - ระหว่างรอบหน้าตาไม่ผสม (กฎ 99 DOM เท่าเดิม) → ไม่ต้องพัก release
 - ถ้า `pnpm dlx shadcn@4.23.1 add spinner` ต้องการ dependency ใหม่หรือแก้ไฟล์อื่นใน `ui/` → หยุดแจ้ง planner; `pnpm install` ใน CI ล้มเพราะ `minimumReleaseAge` → ตรวจ `npm view <pkg>@<ver> time` (เวอร์ชันนี้อยู่ใน lockfile ของ admin แล้ว)
+- SFUI-26n อิสระ (ไม่มี Depends) แตกจาก `develop` ได้ทันที ∥ ทุกตัวที่เหลือ; ถ้า 26e หรือ 26f merge ก่อน — static AC-285 ตรวจฟอร์มของตัวนั้นด้วย (spread `formProps`/`action` ผ่านเอง)
 
 ### Open questions (รอบ 57)
 ไม่มีคำถามค้าง — คำตัดสิน owner 2026-12-02:
@@ -1563,6 +1600,12 @@ LOC ไม่นับไฟล์ที่ CLI สร้าง, lockfile แล
 - ~~Q-R57-3~~ = คงกล่อง `register-email-exists` + ผูกช่องอีเมล `aria-invalid`/`aria-describedby` (กฎ 102c)
 - ~~Q-R57-4~~ = stack ได้ (session หลักตัดสินตามแนวทางเดิมของโปรเจกต์)
 - ~~Q-R57-5~~ = **ย้าย `group-join` ด้วยให้ครบทุกจุด** (ข้อเสนอเดิมของ planner คือไม่ย้าย) → กฎ 107, AC-279, SFUI-26l
+
+คำถามค้าง (ไม่ block SFUI-26n):
+- **Q-R57-7** ฟอร์ม login/สมัคร affiliate ควรใช้ได้แบบไม่มี JS ด้วยไหม (นอกเหนือจากกฎ 109 ที่แค่กันค่าลง URL):
+  **ก (planner แนะนำ)** ไม่ — คง "ต้องมี JS" ตาม ADR-043 D4 ข้อ 2 + Out of scope ของหัวข้อนี้ (ส่งก่อน hydrate/ปิด JS = หน้าเดิมว่าง ไม่มีค่าหลุด) ·
+  ข ทำเป็น progressive แบบ login ลูกค้า (`progressive: true`, action คืน state ที่ render ผลได้จาก server + redirect หลัง login) — แก้ ADR-043 D4 ข้อ 2, task ใหม่ ~250 LOC + e2e ปิด JS ·
+  (ไม่เสนอ) ปิดปุ่ม submit จน hydrate — กันได้แค่กรณีก่อน hydrate, ผู้ใช้ไม่มี JS ส่งไม่ได้เลย และเปลี่ยนหน้าตาปุ่มตอนโหลด
 
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),
