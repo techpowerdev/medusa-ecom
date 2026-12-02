@@ -45,6 +45,7 @@ const ProfilePassword: React.FC<MyInformationProps> = ({ customer: _customer }) 
 
   return (
     <form
+      method="post"
       noValidate
       onSubmit={form.handleSubmit(updatePassword)}
       onReset={() => {

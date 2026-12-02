@@ -1533,11 +1533,11 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   `e2e/sfui-26-feature-field-errors.spec.ts`, `e2e/sfui-11b-field-errors.spec.ts`, `e2e/group-buy-join.spec.ts` (รวมขั้นปิด JS ของ AC-264 (2), AC-268 (1) — server action ใช้ schema ตัวเดียวกัน);
   (2) reviewer: `git diff origin/develop --stat` ไม่มี `apps/backend/**`, `apps/storefront/package.json`, `pnpm-lock.yaml`, `apps/storefront/next.config.js`, `apps/storefront/src/{modules,components,app}/**`
 
-- AC-284 (SFUI-26n, กฎ 109a) unit เพิ่มใน `src/lib/hooks/use-action-form.test.tsx` (render จริง ไม่ mock RHF):
+- AC-284 (SFUI-26n, กฎ 109a) ☑ SFUI-26n — unit เพิ่มใน `src/lib/hooks/use-action-form.test.tsx` (render จริง ไม่ mock RHF):
   (1) ไม่ส่ง `progressive` → `formProps.method === "post"` และ `"action" in formProps === false`; `renderToString` ของ component ทดสอบมี `method="post"` บน `<form>` และไม่มี `action=` และไม่มี `enctype=`;
   (2) `progressive: true` → `"method" in formProps === false`; mount ฟอร์ม progressive โดย spy `console.error` → ไม่มี call ที่มีข้อความ `encType or method`;
   (3) assertion เดิมของ AC-262 ผ่านโดยไม่แก้
-- AC-285 (SFUI-26n, กฎ 109a–b, 109d) static ใหม่ `e2e/sfui-26n-form-method.unit.spec.ts` (TypeScript AST — ไม่ใช่ regex ของ tag): ทุก JSX element `form` ในไฟล์ `src/**/*.tsx` (ไม่ใช่ `*.test.*`, ไม่ใช่ `src/components/ui/**`) ต้องเข้าข้อใดข้อหนึ่ง:
+- AC-285 (SFUI-26n, กฎ 109a–b, 109d) ☑ SFUI-26n — static ใหม่ `e2e/sfui-26n-form-method.unit.spec.ts` (TypeScript AST — ไม่ใช่ regex ของ tag): ทุก JSX element `form` ในไฟล์ `src/**/*.tsx` (ไม่ใช่ `*.test.*`, ไม่ใช่ `src/components/ui/**`) ต้องเข้าข้อใดข้อหนึ่ง:
   (i) มี spread attribute ที่ expression เป็น `formProps` หรือ property access ที่ลงท้าย `.formProps`; (ii) มี attribute `method` ค่า `"post"` (ไม่สนตัวพิมพ์);
   (iii) มี attribute `action` ที่ค่าเป็น identifier ซึ่งเป็น (α) binding ที่ import จาก `@lib/data/*` (ไฟล์ server action) หรือ (β) สมาชิกตัวที่ 2 ของ array destructuring จาก `useActionState(` ในไฟล์เดียวกัน (ฟังก์ชัน — React ตั้ง POST เอง); expression อื่นใน `action` (ตัวแปร string, call, member ฯลฯ) ไม่เข้า (iii); (iv) อยู่ใน allow-list GET ของกฎ 109d และมี `role="search"`;
   `action` ที่เป็น string/template literal โดยไม่มี `method="post"` และไม่อยู่ใน allow-list = ล้ม; จำนวน `form` ที่ตรวจ ≥ 15 (กันตรวจไม่เจออะไร);

@@ -81,7 +81,7 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
     typeof state.error === "string" ? state.error : state.fieldErrors ? MISSING_ADDRESS_MESSAGE : undefined
 
   return (
-    <form onSubmit={onSubmit} onReset={() => clearState()} className="w-full">
+    <form method="post" onSubmit={onSubmit} onReset={() => clearState()} className="w-full">
       <input type="hidden" name="addressId" value={billingAddress?.id} />
       <AccountInfo
         label="ที่อยู่สำหรับออกใบเสร็จ"
