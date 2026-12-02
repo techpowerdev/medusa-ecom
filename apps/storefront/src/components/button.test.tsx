@@ -41,6 +41,23 @@ describe("Button (wrapper src/components/button.tsx ของ Button ใน src/
     expect(button.getAttribute("data-slot")).toBe("button")
   })
 
+  it("AC-270 (SFUI-26j, กฎ 105): isLoading → Spinner ของ shadcn (role=status, aria-label ไทย) อยู่ก่อนข้อความ กำลังดำเนินการ... และปุ่ม disabled", () => {
+    const button = render(<Button isLoading>ยืนยัน</Button>).querySelector("button")!
+    expect(button.disabled).toBe(true)
+    const status = button.querySelector('[role="status"]')!
+    expect(status).not.toBeNull()
+    expect(status.tagName.toLowerCase()).toBe("svg")
+    expect(status.getAttribute("aria-label")).toBe("กำลังโหลด")
+    expect(status.getAttribute("data-icon")).toBe("inline-start")
+    expect(button.firstChild).toBe(status)
+    expect(button.textContent).toBe("กำลังดำเนินการ...")
+    expect(button.querySelector('[aria-label="Loading"]')).toBeNull()
+  })
+
+  it("ไม่ loading → ไม่มี spinner", () => {
+    expect(render(<Button>ยืนยัน</Button>).querySelector('[role="status"]')).toBeNull()
+  })
+
   it("ไม่ loading → แสดง children และกดได้", () => {
     const button = render(<Button>ยืนยัน</Button>).querySelector("button")!
     expect(button.disabled).toBe(false)

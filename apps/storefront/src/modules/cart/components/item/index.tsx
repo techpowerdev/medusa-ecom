@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { FieldError } from "@/components/ui/field"
+import { Spinner } from "@/components/ui/spinner"
 import { TableCell, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { updateLineItem } from "@lib/data/cart"
@@ -23,7 +24,6 @@ import DeleteButton from "@modules/common/components/delete-button"
 import LineItemOptions from "@modules/common/components/line-item-options"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import Spinner from "@modules/common/icons/spinner"
 import Thumbnail from "@modules/products/components/thumbnail"
 import { useEffect, useRef, useState } from "react"
 
@@ -185,7 +185,8 @@ const Item = ({
                 ))}
               </SelectContent>
             </Select>
-            {updating && <Spinner />}
+            {/* SFUI-26j (กฎ 105): Spinner ของ shadcn — size-4 = 16px เท่า icon เดิม */}
+            {updating && <Spinner aria-label="กำลังโหลด" />}
           </div>
           {/* SFUI-21d (spec 09 กฎ 74 (b)): error ในเซลล์ของแถว = FieldError (inline) */}
           {error && <FieldError data-testid="product-error-message">{error}</FieldError>}
