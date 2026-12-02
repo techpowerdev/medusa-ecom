@@ -52,14 +52,17 @@ describe("useSubmitOnce (กฎข้อ 69c)", () => {
 })
 
 // ถอด hook ออกจากฟอร์ม login/register แล้ว test นี้ต้องล้ม (static — renderToStaticMarkup ไม่แสดง onSubmit)
-describe("ฟอร์ม login/register ใช้ useSubmitOnce", () => {
-  it.each(["login", "register"])("%s ผูก onSubmit ของ useSubmitOnce(isPending) กับ <form>", (name) => {
+// SFUI-26b (spec 09 กฎ 100d): login/register ย้ายไป useActionForm — กันกดซ้ำอยู่ใน hook (dblclick = 1 action, unit ใน use-action-form.test.tsx)
+// แทน useSubmitOnce; `progressive: true` คง action บน <form> (ส่งได้แบบไม่มี JS — กฎ 101)
+describe("ฟอร์ม login/register กันกดซ้ำผ่าน useActionForm", () => {
+  it.each(["login", "register"])("%s ผูก formProps ของ useActionForm (progressive) กับ <form>", (name) => {
     const source = readFileSync(
       path.resolve(__dirname, `modules/account/components/${name}/index.tsx`),
       "utf8"
     )
-    expect(source).toMatch(/\[message, formAction, isPending\] = useActionState/)
-    expect(source).toContain("const onSubmit = useSubmitOnce(isPending)")
-    expect(source).toMatch(/<form[^>]*action=\{formAction\} onSubmit=\{onSubmit\}/)
+    expect(source).toMatch(/= useActionForm\(\{/)
+    expect(source).toContain("progressive: true")
+    expect(source).toMatch(/<form[^>]*\{\.\.\.formProps\}>/)
+    expect(source).not.toContain("useSubmitOnce")
   })
 })

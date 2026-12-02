@@ -61,12 +61,7 @@ const ALLOW_LIST: Allowed[] = ([
   { file: "layout/components/search/index.tsx", tag: "input", match: { type: "search", "data-testid": "search-input" }, why: "ช่องค้นหาใน drawer" },
   // testid `option-button` อยู่บน <label> ไม่ใช่ <input> (sr-only)
   { file: "products/components/product-actions/option-select.tsx", tag: "input", match: { type: "radio" }, why: "ตัวเลือกสินค้า" },
-  {
-    file: "group-buy/components/group-page/group-join.tsx",
-    tag: "input",
-    match: { type: "number", "data-testid": "group-selection-quantity" },
-    why: "จำนวนต่อแถวในรายการที่เลือก (select สามตัวของไฟล์นี้อยู่ในขอบเขต — ห้ามมี <select>)",
-  },
+  // SFUI-26l (spec 09 กฎ 106–107): แถว group-join.tsx (group-selection-quantity) ลบแล้ว — ช่องนี้เป็น <Input> ใน Controller
 ] as Allowed[]).map((a) => ({ ...a, file: `src/modules/${a.file}` }))
 
 /** ไฟล์ของตาราง inventory (spec 09 รอบ 48) — profile-password ไม่ render ในหน้า profile จึงตรวจได้แค่ static */
@@ -282,7 +277,14 @@ test("AC-35 (กฎ 28–30): ทุก Input/CountrySelect/Checkbox ของ c
   // + 2: SFUI-18b ช่องตำบล/แขวงของ checkout (shipping-address-2-input, billing-address-2-input — spec 09 กฎ 52)
   // SFUI-20b (กฎ 70): CountrySelect ของ checkout ถูกลบ (4 ฟอร์ม) → 72 − 4
   // − 6: SFUI-26i ฟอร์ม affiliate login/สมัคร ประกอบ Controller + Field + Input/PasswordInput ตรงที่ใช้ (spec 09 กฎ 99 — ไม่ใช่ component ของ common)
-  expect(counted).toBe(62)
+  // − 1: SFUI-26g discount-input ประกอบ Controller + Field + Input ของ ui ตรงที่ใช้ (spec 09 กฎ 99 — ไม่ใช่ component ของ common)
+  // − 7: SFUI-26b (spec 09 AC-269 หมายเหตุ session หลัก 2026-12-02) login (email, password) + สมัคร (first_name, last_name, email, phone, password)
+  //   ย้ายเป็น Controller + Field + Input/PasswordInput ของ shadcn (กฎ 99) — ไม่ใช่ Input ของ common แล้ว → 68 − 7
+  // − 6: SFUI-26c (spec 09 รอบ 57 กฎ 99, AC-269 — session หลัก 2026-12-02) ช่องของ profile-name (2), profile-phone (1), profile-password (3)
+  //   ประกอบ Controller + Field + Input/PasswordInput ที่ผู้เรียก ไม่ใช่ Input ของ common แล้ว → 68 − 6
+  // − 18: SFUI-26d add-address + edit-address-modal (9 ช่องต่อฟอร์ม) ประกอบ Controller + Field + Input ของ ui ตรงที่ใช้ (spec 09 กฎ 99 — ไม่ใช่ component ของ common)
+  // train R57-c: 68 − 6 (26i) − 1 (26g) − 7 (26b) − 6 (26c) − 18 (26d) = 30
+  expect(counted).toBe(30)
 })
 
 test("AC-37 (3): container ของช่องในไฟล์ inventory ไม่มี breakpoint ของ starter และ grid-cols-2/[…] มี md: — ยกเว้นระดับฟอร์มตามค่าคงที่ ไฟล์ + class", () => {
@@ -292,27 +294,83 @@ test("AC-37 (3): container ของช่องในไฟล์ inventory ไ
   for (const file of Object.keys(FORM_LEVEL_EXCEPTIONS)) expect(INVENTORY, file).toContain(file)
 })
 
+/** ค่าคงที่ `const <name> = [ {...}, ... ] as const` → รายการ object (อ่าน property ตามชื่อ key; ค่าที่ไม่ใช่ string literal = `{…}` ตามที่เขียน) */
+function constObjectArray(sf: ts.SourceFile, name: string): Record<string, string>[] | null {
+  let found: Record<string, string>[] | null = null
+  walk(sf, (n) => {
+    if (!ts.isVariableDeclaration(n) || n.name.getText(sf) !== name || !n.initializer) return
+    let init: ts.Expression = n.initializer
+    while (ts.isAsExpression(init) || ts.isParenthesizedExpression(init) || ts.isSatisfiesExpression(init)) init = init.expression
+    if (!ts.isArrayLiteralExpression(init)) return
+    found = init.elements.map((el) => {
+      const out: Record<string, string> = {}
+      if (!ts.isObjectLiteralExpression(el)) return { "<ไม่ใช่ object literal>": el.getText(sf) }
+      for (const prop of el.properties) {
+        if (!ts.isPropertyAssignment(prop)) {
+          out[`<${prop.getText(sf)}>`] = ""
+          continue
+        }
+        const v = prop.initializer
+        out[prop.name.getText(sf)] = ts.isStringLiteral(v) || ts.isNoSubstitutionTemplateLiteral(v) ? v.text : `{${v.getText(sf)}}`
+      }
+      return out
+    })
+  })
+  return found
+}
+
 test("AC-37 (b) static: profile-password — รหัสผ่านเดิม–ใหม่คู่กันที่ md:, ยืนยันแถวถัดไป, ทุกช่องมี label/required/type password (ไม่ render ในหน้า profile จึงตรวจ e2e ไม่ได้)", () => {
+  // SFUI-26c (spec 09 รอบ 57 กฎ 99, AC-269 — session หลัก 2026-12-02): ช่องประกอบ Controller → Field → FieldLabel ({label} + RequiredMark) → PasswordInput
+  // จาก FIELDS.map ใน grid เดียว แทน <Input label=… type="password"> ของ common — ผูก testid/label/id ของ element กับรายการ FIELDS (3 รายการพอดี)
   const file = "src/modules/account/components/profile-password/index.tsx"
   const sf = parse(file)
+
+  // FIELDS: 3 object พอดี อ่านตามชื่อ key — name/testId ตามลำดับเดิม, label ไทยไม่มี *, ไม่มี key อื่น
+  const fields = constObjectArray(sf, "FIELDS")
+  expect(fields, "const FIELDS = [...] as const").not.toBeNull()
+  expect(fields!.map((f) => Object.keys(f).sort())).toEqual([0, 1, 2].map(() => ["label", "name", "testId"]))
+  expect(fields!.map((f) => f.name)).toEqual(["old_password", "new_password", "confirm_password"])
+  expect(fields!.map((f) => f.testId)).toEqual(["old-password-input", "new-password-input", "confirm-password-input"])
+  for (const f of fields!) {
+    expect(f.label, f.testId).toMatch(/^[^*]*[฀-๿][^*]*$/)
+  }
+
+  // grid เดียว (คู่ที่ md:) ลูกเป็น FIELDS.map(({ name, label, testId }) => <Controller ...>) ตัวเดียว
   const grids = tagsOf(sf).filter((t) => {
     const cls = (attrs(t, sf).className ?? "").split(/\s+/)
     return cls.includes("grid-cols-1") && cls.includes("md:grid-cols-2")
   })
   expect(grids, "container grid-cols-1 md:grid-cols-2 หนึ่งตัว").toHaveLength(1)
   const grid = grids[0].parent as ts.JsxElement
-  const children = grid.children.filter((c): c is ts.JsxSelfClosingElement => ts.isJsxSelfClosingElement(c))
-  expect(children.map((c) => c.tagName.getText(sf))).toEqual(["Input", "Input", "Input"])
-  expect(grid.children.filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")).toHaveLength(3)
-  const fields = children.map((c) => attrs(c, sf))
-  expect(fields.map((a) => a["data-testid"])).toEqual(["old-password-input", "new-password-input", "confirm-password-input"])
-  for (const a of fields) {
-    expect(a.label, a["data-testid"]).toMatch(/[฀-๿]/)
-    expect(a.label, a["data-testid"]).not.toContain("*")
-    expect(a.required, a["data-testid"]).toBe("")
-    expect(a.type, a["data-testid"]).toBe("password")
-    expect(a.placeholder, a["data-testid"]).toBeUndefined()
-  }
+  const children = grid.children.filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")
+  expect(children, "grid มีลูกเป็น FIELDS.map(...) ตัวเดียว").toHaveLength(1)
+  const map = (children[0] as ts.JsxExpression).expression
+  expect(map && ts.isCallExpression(map) && map.expression.getText(sf), "FIELDS.map").toBe("FIELDS.map")
+  const inGrid = (name: string) => tagsOf(sf).filter((t) => t.tagName.getText(sf) === name && t.pos >= grid.pos && t.end <= grid.end)
+  expect(inGrid("Controller")).toHaveLength(1)
+  expect(attrs(inGrid("Controller")[0], sf).name).toBe("{name}")
+  expect(inGrid("Input")).toHaveLength(0)
+
+  // FieldLabel: htmlFor = id ของ PasswordInput, ลูกมีแค่ {label} + <RequiredMark /> (ไม่มีข้อความตายตัว)
+  const labels = inGrid("FieldLabel")
+  expect(labels).toHaveLength(1)
+  const label = labels[0] as ts.JsxOpeningElement
+  expect(ts.isJsxOpeningElement(label), "FieldLabel มีลูก").toBe(true)
+  const labelChildren = (label.parent as ts.JsxElement).children
+    .filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")
+    .map((c) => c.getText(sf).replace(/\s+/g, " "))
+  expect(labelChildren).toEqual(["{label}", "<RequiredMark />"])
+  expect(attrs(label, sf)["data-testid"]).toBe("${testId}-label")
+
+  const inputs = inGrid("PasswordInput").map((t) => attrs(t, sf))
+  expect(inputs).toHaveLength(1)
+  const input = inputs[0]
+  expect(input["data-testid"], "PasswordInput data-testid ผูกกับ testId ของ FIELDS").toBe("{testId}")
+  expect(input.id, "PasswordInput id").toBeTruthy()
+  expect(input.id, "id ของ PasswordInput = htmlFor ของ FieldLabel").toBe(attrs(label, sf).htmlFor)
+  expect(input.required, "required").toBe("")
+  expect(input.placeholder).toBeUndefined()
+  expect(input.type, "PasswordInput กำหนด type=password เอง").toBeUndefined()
 })
 
 // ---- SFUI-17 (spec 09 รอบ 49 กฎ 39, 40c, 48; AC-47): ปิดงาน select ----

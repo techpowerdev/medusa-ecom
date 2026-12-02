@@ -356,6 +356,23 @@ describe("ฟอร์มสร้างแคมเปญ group buy ใช้ F
     expect(gb).toMatch(/errorTestId="gb-product-required-error"/)
   })
 
+  // AF-31 (spec 05 กฎ 55b–c): โหมด multiple — รายการที่เลือกใช้ ProductCell + IconButton/XMark, ดึงชื่อเฉพาะ id ของหน้า (≤ 10)
+  it("AF-31: picker โหมด multiple ใช้ IconButton + XMark, ดึงชื่อด้วย useProducts({ id: pageIds }) และฟอร์มโปรแกรมใช้ picker กลาง", () => {
+    const src = picker()
+    expect(importsFrom(src, "IconButton", "@medusajs/ui")).toBe(true)
+    expect(importsFrom(src, "XMark", "@medusajs/icons")).toBe(true)
+    expect(src).toMatch(/useProducts\(\s*\{\s*id:\s*page\.ids,\s*fields:\s*"id,title,thumbnail",\s*limit:\s*page\.ids\.length/)
+    expect(src).toMatch(/selectedPage\(/)
+    expect(src).toMatch(/selectedRows\(/)
+    expect(src).not.toMatch(/<Thumbnail\b/)
+    const form = read("components/affiliate/program-form.tsx")
+    expect(form).toMatch(/from\s*["']\.\.\/common\/product-picker["']/)
+    expect(form).toMatch(/mode="multiple"/)
+    expect(form).toMatch(/data-testid="affiliate-program-product-picker"/)
+    expect(read("lib/product-picker.ts")).not.toMatch(/group-buy-form/)
+    expect(read("lib/group-buy-form.ts")).not.toMatch(/selectSingleProduct/)
+  })
+
   it("lib/group-buy-form.ts ใช้ z.date() และไม่ import ui/components/hooks (กฎ 2)", () => {
     const src = read("lib/group-buy-form.ts")
     expect(src).toMatch(/z\.date\(\)/)

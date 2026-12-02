@@ -2,8 +2,11 @@ import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ADDRESS_LABELS } from "@lib/forms/address"
+
 // CORE-63 (spec 01 กฎข้อ 121, AC-162): (a) ช่องไม่บังคับของ setAddresses ผ่าน trimInvisible,
-// (b)(c) ฟอร์มที่อยู่หน้าบัญชี (addCustomerAddress/updateCustomerAddress) ตัดทุกช่อง — ช่องบังคับว่างหลังตัด → ข้อความไทย ไม่เรียก Store API,
+// (b)(c) ฟอร์มที่อยู่หน้าบัญชี (addCustomerAddress/updateCustomerAddress) ตัดทุกช่อง — ช่องบังคับว่างหลังตัด → ข้อความไทย ไม่เรียก Store API
+// (SFUI-26d — spec 09 กฎ 102a, 106: ข้อความไทยอยู่ใต้ช่อง = `fieldErrors[<ช่อง>]` แทน MISSING_ADDRESS_MESSAGE ระดับฟอร์ม),
 // ค่าคงที่ของช่องบังคับ/ข้อความอยู่ใต้ src/lib/util/ ที่เดียว
 // อักขระมองไม่เห็นเขียนเป็น escape `\uXXXX` เสมอ (บทเรียน CORE-58)
 const THAI = /[฀-๿]/
@@ -167,8 +170,9 @@ describe("addCustomerAddress (กฎข้อ 121b)", () => {
     const result = await add(form)
 
     expect(result.success).toBe(false)
-    expect(result.error).toMatch(THAI)
-    expect(result.error).toBe(await missingMessage())
+    expect(result.error).toBeNull()
+    expect(result.fieldErrors?.[field]).toMatch(THAI)
+    expect(result.fieldErrors).toEqual({ [field]: `กรุณากรอก${ADDRESS_LABELS[field]}` })
     expect(createAddress).not.toHaveBeenCalled()
   })
 
@@ -213,8 +217,9 @@ describe("updateCustomerAddress (กฎข้อ 121b)", () => {
     const result = await edit(form)
 
     expect(result.success).toBe(false)
-    expect(result.error).toMatch(THAI)
-    expect(result.error).toBe(await missingMessage())
+    expect(result.error).toBeNull()
+    expect(result.fieldErrors?.[field]).toMatch(THAI)
+    expect(result.fieldErrors).toEqual({ [field]: `กรุณากรอก${ADDRESS_LABELS[field]}` })
     expect(updateAddress).not.toHaveBeenCalled()
   })
 
