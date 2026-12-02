@@ -16,6 +16,7 @@ export default async function CartButton() {
   }
 
   // มี cookie แต่อ่านไม่ได้ (ล้ม/ไม่พบ) → ยังไม่รู้ ให้ browser อ่านเอง (ไม่บอกว่าตะกร้าว่าง — กฎข้อ 147a)
-  const cart = await retrieveCart(cartId).catch(() => null)
+  // CORE-113 (กฎข้อ 174): อ่านสด — data cache มี key รวม header `authorization` → token ที่ backend ไม่รับแล้วได้ cart เก่าจาก cache
+  const cart = await retrieveCart(cartId, undefined, { fresh: true }).catch(() => null)
   return <CartDropdown cart={cart ?? undefined} />
 }

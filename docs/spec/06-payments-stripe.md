@@ -686,7 +686,7 @@ guard ของ route admin/draft order (ไม่มีผู้ใช้หน
     (c) ผล: session เดิมไม่ถูกลบ → webhook → `processPaymentWorkflow` → `completeCartWorkflow` ได้ order หรือ hook ปฏิเสธ (เช่น `PROMOTION_ENDED` ของ spec 03 กฎข้อ 32) → `compensatePaymentIfNeededStep` คืนเงินเต็มอัตโนมัติ — ไม่มี orphan;
     (d) storefront: `applyPromotions` (`lib/data/cart.ts` — ใช้ `medusaFetch` ที่เก็บ code อยู่แล้ว ADR-028) เพิ่ม `PAYMENT_ALREADY_COMPLETED` ใน allow-list ของ `actionFailure`; ข้อความไทยของผลนี้สำหรับการแก้ตะกร้า
         "ได้รับชำระเงินของตะกร้านี้แล้ว ระบบกำลังสร้างคำสั่งซื้อ จึงแก้ไขตะกร้าไม่ได้ในขณะนี้" (constant ใน `lib/util/checkout-error.ts` ผ่าน `actionErrorMessage` — ทางเดิมที่ตรวจ `result.error === PAYMENT_ALREADY_COMPLETED` ก่อนเรียกข้อความ เช่น renew ของ PAY-14/PromptPay ไม่เปลี่ยน);
-        action อื่นที่ใช้ `sdk` (ทิ้ง code) แสดง fallback ไทยเดิม — เงินปลอดภัยเพราะ backend กันแล้ว;
+        ~~action อื่นที่ใช้ `sdk` (ทิ้ง code) แสดง fallback ไทยเดิม — เงินปลอดภัยเพราะ backend กันแล้ว;~~ **แทนโดยกฎข้อ 32 (PAY-30 รอบ 56)**: ทุก action แก้ตะกร้าแสดงข้อความนี้;
     (e) ต้นทุนที่ยอมรับ: Stripe retrieve 1 ครั้ง (ผ่าน provider) ต่อการแก้ cart ที่มี session Stripe (cart ที่ยังไม่ถึงขั้นชำระไม่มี session); Stripe ล่ม → แก้ cart ที่มี session Stripe ไม่ได้ชั่วคราว (fail closed ADR-015 A3); TOCTOU เดิมคงอยู่ (D เป็นตาข่าย);
     (f) (planner 2026-11-29 จาก WIP ของ PAY-27) `authorizePaymentSession` ของ `@medusajs/payment` 2.22.1 บันทึก `status` ที่ provider คืนก่อน throw `NOT_ALLOWED` (`services/payment-module.js:255–262`) →
         QR พร้อมเพย์ที่แสดงอยู่ (PI `requires_action`) + แก้ cart ที่ยอดไม่เปลี่ยน (เช่น โค้ดที่ใช้ไม่ได้) = session เดิมอยู่ต่อแต่ `status` = `requires_more`;
@@ -755,6 +755,110 @@ TDD: e2e (a) และ render notice ล้มบน develop ก่อน · qa:
   `requires_more` นับเป็น session ที่ใช้ได้ (กฎข้อ 30f)
 - ~~guard ของการแก้ cart~~ **ตัดสินแล้ว (owner 2026-11-29 จาก review #644) = ทำในรอบนี้** → PAY-28 (กฎข้อ 30, ADR-036) — เดิมเสนอเป็น task หลัง v0.4.0;
   ADR ใหม่ (ไม่ใช่ภาคผนวก) เพราะขยายจาก route สร้าง session ไปถึง route แก้ cart 8 คู่ method/path ซึ่งเปลี่ยนพฤติกรรมที่ลูกค้าเห็น (แก้ตะกร้าไม่ได้ระหว่างรอ webhook)
+
+## Follow-up รอบ 56 — บั๊ก UX ลูกค้า กลุ่ม 1 ชำระเงิน/session (2026-12-02 — owner สั่งทำทั้งหมด)
+Status: accepted (owner 2026-12-02 สั่งทำ) · ที่มา: ROADMAP "Backlog follow-up หลัง v0.4.0" (ปิดรอบ 54/55, qa PAY-28 U-1 รอบ 51, qa PAY-25 #701) — ตรวจกับโค้ดบน develop `97211f94` ·
+ต่อจากกฎข้อ 30, AC-40 · **เลข AC ใช้ช่วงรอบ 56 (AC-230–233)** ไม่ต่อจาก AC-40 (กันชนกับ planner อื่นในรอบเดียวกัน) · ส่วน UI อื่นของรอบ 56 อยู่ใน spec 01 (CORE-105..113) และ spec 04 (GB-34)
+Goal (owner's words): "placeOrder ได้ unauthorized (401) หลังอ่าน cart สำเร็จ → ไม่มี notice/ไม่ล้าง JWT"; "PromptPay จ่ายแล้วแต่ session หมดอายุพอดี → หลัง login ควรได้ notice=payment_received";
+"หลังจ่ายแล้วแต่ webhook ยังไม่มา แก้จำนวน/วิธีจัดส่ง/ที่อยู่ ได้ข้อความ fallback → ให้ข้อความของกฎ 30d ขึ้นทุก action แก้ตะกร้า";
+"หน้าจ่าย order หลังบัตร decline ปุ่มบัตร disabled จนแก้เลขบัตร (ต่างจาก checkout) + validation_error คืนข้อความบัตรก่อน fallback พร้อมเพย์ + ข้อความซ้ำ PROMPTPAY_CONFIRM_FAILED"
+Out of scope: หน้า `/account/orders/:id/pay` ที่สร้าง session ได้ 401 (`order-pay/index.tsx` ~`:155` — layout ของ account แสดงหน้า login อยู่แล้ว); 403 ทุกทาง (คงไม่ล้าง JWT ตามกฎข้อ 25d/spec 01 กฎข้อ 164a);
+backend (guard PAY-28 ตอบ 409 อยู่แล้ว — ไม่แตะ); refresh token อัตโนมัติ
+
+### สภาพบน develop `97211f94` (ตรวจแล้ว)
+- `placeOrder` (`lib/data/cart.ts:645`) → `placeOrderOutcome` (`lib/util/place-order-outcome.ts:32`) 401/403 → `{ kind: "unauthorized" }` ไม่เรียก `expireSession`;
+  `usePlaceOrder` (`checkout/components/payment-button/index.tsx:60`) → `unauthorizedLoginPath(cc, paid)` ไม่มี `notice=session_expired` และ cookie `_medusa_jwt` ค้าง → หน้า login ถัดไปไม่บอกเหตุ
+- PromptPay: `finish()` (`promptpay-payment/index.tsx:175`) `unauthorized` → `router.push("/<cc>/account")` เฉยๆ (ไม่มี notice ทั้งที่ `finish` ถูกเรียกเฉพาะเมื่อจ่ายแล้ว);
+  `getPromptPayState` (`lib/data/cart.ts:428`) `.catch(() => null)` → 401 กลายเป็น `"pending"` → poll ต่อเงียบจน QR หมดเวลา (spec 01 CORE-103 Out of scope เคยเลื่อนเรื่องนี้)
+- action แก้ตะกร้า: `applyPromotions` คืน `PAYMENT_ALREADY_COMPLETED` แล้ว (กฎข้อ 30d) แต่ `updateLineItem` (`medusaFetch` + `actionFailure(error)` ไม่ส่ง code), `deleteLineItem`/`setShippingMethod` (`sdk` ทิ้ง code),
+  `setAddresses` (`updateCart` → `friendlyErrorMessage`) ได้ fallback "…กรุณาลองใหม่อีกครั้ง"; `actionErrorMessage` map `PAYMENT_ALREADY_COMPLETED` → `CART_EDIT_PAID_MESSAGE` ได้อยู่แล้ว (`checkout-error.ts:49`)
+- หน้าจ่าย order: `OrderCardButton` `disabled={!ready…}` (`order-pay/pay-buttons.tsx:46`) และ `ready` = `complete` ล่าสุดของ PaymentElement (`payment-container/index.tsx:106`) — หลัง decline Stripe ส่ง change ที่ `complete: false` จนลูกค้าแก้ช่อง;
+  checkout ไม่เป็นเพราะปุ่มยืนยันอยู่ขั้น review ไม่ผูกกับ `complete`
+- `stripeErrorMessage` (`lib/util/stripe-error.ts:23`) `validation_error` → `STRIPE_CARD_INVALID` ก่อนดู `fallback` → พร้อมเพย์ (`open-qr.ts:35`) ได้ข้อความ "ข้อมูลบัตรไม่ถูกต้อง…";
+  `promptpay-payment/index.tsx:366` เขียนข้อความเดียวกับ `PROMPTPAY_CONFIRM_FAILED` ซ้ำเป็น string
+
+### What Medusa already gives us (รอบ 56)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ตรวจ token ลูกค้า / ปฏิเสธการแก้ cart ที่จ่ายแล้ว | `authenticate("customer", …)` ตอบ 401; guard PAY-28 ของเรา (ADR-036) ตอบ 409 `PAYMENT_ALREADY_COMPLETED` บนทุก route แก้ cart | ใช้ตามเดิม — ไม่แตะ backend |
+| ล้าง JWT + notice หน้า login | `expireSession`/`withSessionExpiredNotice`/`unauthorizedLoginPath` ของเรา (CORE-102/95, starter `removeAuthToken`) | ใช้ตามเดิม — เรียกจากทางที่ยังไม่เรียก |
+| code ของ error Store API | `medusaFetch` ของเรา (ADR-028 — `FetchError` ของ js-sdk ทิ้ง code) | ขยาย — ผู้เรียกเพิ่ม (`deleteLineItem` ต้องใช้ `DELETE`: เพิ่ม option `method` — ภายในการตัดสินใจของ ADR-028 "mutation ที่ตัดสินจาก error") |
+| สถานะ PI ฝั่ง browser | `stripe.retrievePaymentIntent(client_secret)` ของ Stripe.js (ไม่ต้องมี session ลูกค้า) | ใช้ตามเดิม (แบบ `expire()` ของ PAY-2) |
+| ข้อความไทยของ error Stripe | `stripeErrorMessage` ของเรา (PAY-17/25) | แก้ลำดับ `validation_error` |
+| ช่องบัตร | `PaymentElement` ของ `@stripe/react-stripe-js` | ใช้ตามเดิม — ไม่ผูกปุ่มกับ `complete` หลังล้ม |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (รอบ 56)
+31. (PAY-29 — ข้อ 1–2 ของรอบ 56; ต่อจาก spec 01 กฎข้อ 164a, กฎข้อ 25d) session ลูกค้าหมดระหว่างยืนยันคำสั่งซื้อ:
+    (a) `placeOrder` ได้ **401** จาก `POST /store/carts/:id/complete` → เรียก `expireSession` (server action — ล้าง `_medusa_jwt` + revalidate `customers`) แล้วคืน `{ kind: "unauthorized", expired: true }`;
+        403 → `{ kind: "unauthorized" }` ตามเดิม (ไม่ล้าง); ไม่ throw/redirect ใน action (ผู้เรียกฝั่ง client ตัดสินปลายทางจาก `paid`);
+        `placeOrder` และ `getPromptPayState` (ข้อ d) ไม่แยก "ไม่มี JWT แล้วได้ 401" (ทุก 401 ล้าง + `expired: true`/`"unauthorized"`) — จุดที่แยกได้ดู spec 01 กฎข้อ 164a (review #715, #732)
+    (b) `usePlaceOrder` (`payment-button/index.tsx`): `paid` → `/<cc>/account?notice=payment_received` ตัวเดียว (กฎข้อ 164g — `payment_received` ชนะ); ไม่จ่าย + `expired` →
+        `withSessionExpiredNotice(unauthorizedLoginPath(cc, false))` (= `return_to` ขั้น review + `notice=session_expired`); ไม่จ่าย + 403 → path เดิม (ไม่มี notice)
+    (c) PromptPay `finish()` ได้ `unauthorized` → `/<cc>/account?notice=payment_received` (`unauthorizedLoginPath(cc, true)`) — `finish` เกิดเฉพาะเมื่อจ่ายแล้ว/รอ order (แทน `/<cc>/account` เฉยๆ)
+    (d) `getPromptPayState` ได้ 401 → `expireSession` แล้วคืน `"unauthorized"` (ค่าใหม่ของ `PromptPayPollState`; error อื่นคง `null` → `"pending"` ตามเดิม);
+        `PromptPayCheckout` เห็น `"unauthorized"` → หยุด poll แล้วตรวจ PI เดิมด้วย `stripe.retrievePaymentIntent` (แบบ `expire()`): `promptPayExpiryAction` = `keep-polling` (`succeeded`/`processing`)
+        → `/<cc>/account?notice=payment_received`; ไม่จ่าย/อ่านไม่ได้ → `withSessionExpiredNotice(unauthorizedLoginPath(cc, false))`; ทำครั้งเดียวต่อ mount (ref กันซ้ำ)
+    (e) หลัง login: `payment_received` → `/<cc>/account/orders` (spec 01 กฎข้อ 151c/165d เดิม); `session_expired` + `return_to` ขั้น review → กลับ review (กฎข้อ 165d เดิม)
+32. (PAY-30 — ข้อ 3 ของรอบ 56; **ขยายกฎข้อ 30d** ไปทุก action แก้ตะกร้า) 409 `PAYMENT_ALREADY_COMPLETED` (guard PAY-28) ของ action แก้ตะกร้าทุกตัว → ข้อความ `CART_EDIT_PAID_MESSAGE` ของกฎข้อ 30d (ไม่ใช่ fallback):
+    (a) action: `updateLineItem` (`/cart` จำนวน), `deleteLineItem` (ปุ่มลบ), `setShippingMethod` (ขั้น delivery), `setAddresses` (ขั้นที่อยู่ — ผลเป็นข้อความ), `applyPromotions` (มีแล้ว);
+        ใช้ `medusaFetch` (ได้ `code`) + allow-list `PAYMENT_ALREADY_COMPLETED` ของ `actionFailure` (`setAddresses`: `CART_EDIT_PAID_MESSAGE` ผ่าน `actionErrorMessage` แทน `friendlyErrorMessage` เฉพาะ code นี้; error อื่นคงข้อความเดิม);
+        `medusaFetch` รับ option `method` (`"POST"` default, `"DELETE"`) — ไม่เปลี่ยนผู้เรียกเดิม
+    (b) ผู้แสดงผลคงเดิม (`product-error-message`, `cart-item-remove-error` ของ `DeleteButton`, `delivery-option-error-message`, `address-error-message`) — ข้อความมาจาก helper กลาง ไม่ hardcode ในหน้า
+    (c) 401/403 และ error อื่นคงพฤติกรรมเดิม (`SIGN_IN_AGAIN_MESSAGE` / fallback เดิม); ไม่เพิ่ม request; route ที่ไม่ใช่ของลูกค้าแก้ cart (เช่น `getOrSetCart` region update ของ review #652 nit 4) ไม่อยู่ในข้อนี้
+33. (PAY-31 — ข้อ 4 ของรอบ 56) หน้าจ่ายเงินของ order (PAY-3b) และข้อความ Stripe:
+    (a) `OrderCardButton`: หลัง `confirmPayment` คืน error แล้ว ปุ่ม `order-pay-card-button` **กดได้ทันที** (ไม่ disabled จนกว่าจะแก้ช่องบัตร — เหมือน checkout) จนกว่าลูกค้าเปลี่ยนวิธีชำระ;
+        ก่อนล้มครั้งแรกคงเงื่อนไขเดิม (`ready` = ช่องบัตรครบ); กดซ้ำด้วยข้อมูลเดิม → Stripe ตอบ error อีกครั้ง → ข้อความไทยตามกฎข้อ 28 (ไม่ตัดเงิน); กันกดซ้ำระหว่างส่งตามเดิม (`isLoading`)
+    (b) `stripeErrorMessage` รับวิธีชำระ (`"card"` default | `"promptpay"`): `validation_error` → `STRIPE_CARD_INVALID` **เฉพาะบัตร**; พร้อมเพย์ได้ `PROMPTPAY_CONFIRM_FAILED`; แขนงอื่นเดิม (unit เดิมของ `stripe-error.test.ts` ผ่าน — ปรับเฉพาะเคส validation_error ของพร้อมเพย์)
+    (c) `promptpay-payment/index.tsx` (~`:366`) ใช้ constant `PROMPTPAY_CONFIRM_FAILED` (import จาก `open-qr.ts`) แทน string ซ้ำ — static: ข้อความนี้ปรากฏเป็น literal ที่เดียวใน `src/`
+
+### Acceptance criteria (รอบ 56)
+- ☑ AC-230 (PAY-29 #715, กฎข้อ 31a/b) unit Vitest: `placeOrder` เมื่อ `medusaFetch` throw 401 → `expireSession` ถูกเรียก 1 ครั้ง และคืน `{ kind: "unauthorized", expired: true }`; 403 → ไม่เรียก, ไม่มี `expired` (**ล้มบน develop**);
+  render `usePlaceOrder` จริง (mock router): ไม่จ่าย + expired → push path ที่มี `return_to=%2Fth%2Fcheckout%3Fstep%3Dreview` และ `notice=session_expired`; จ่ายแล้ว + expired → `/th/account?notice=payment_received` (ไม่มี `session_expired`); 403 → path เดิม;
+  e2e `e2e/pay-29-place-order-session-expired.spec.ts` (prod build, manual payment — ไม่ต้องใช้ Stripe): ลูกค้าถึงขั้น review แล้วเปลี่ยน cookie `_medusa_jwt` เป็น token ที่เซ็นด้วย secret อื่น (helper ของ `core-102-stale-jwt-401.spec.ts`)
+  → กด `submit-order-button` → URL หน้า login มี `notice=session_expired` และ `return_to` ขั้น review, `login-session-expired-notice` = `SESSION_EXPIRED_NOTICE` (import), browser ไม่มี `_medusa_jwt`; login ใหม่ → `/th/checkout?step=review` (**ล้มบน develop** — ไม่มี notice, cookie ค้าง)
+- ☑ AC-231 (PAY-29 #715, กฎข้อ 31c/d) unit Vitest: `getPromptPayState` 401 → `expireSession` 1 ครั้ง + `"unauthorized"`; 500/network → `"pending"` เดิม; render `PromptPayCheckout` จริง (mock action + `stripe.retrievePaymentIntent`):
+  poll ได้ `"unauthorized"` + PI `succeeded` → push `/th/account?notice=payment_received` 1 ครั้ง และหยุด poll; PI `requires_action` → push path ที่มี `notice=session_expired`; `finish()` ได้ `unauthorized` → `notice=payment_received` (**ล้มบน develop**);
+  e2e Stripe test mode `e2e/pay-29-promptpay-session-expired.spec.ts` (CI `storefront-e2e`; ในเครื่องเมื่อมี key): แสดง QR (helper ของ `core-19f`) → เปลี่ยน `_medusa_jwt` เป็น token เซ็นผิด → confirm PI ผ่าน Stripe API test
+  → ภายใน 30 วินาที URL `/th/account?notice=payment_received`, `login-payment-received-notice` แสดง; login → `/th/account/orders` มี order ยอดของ cart 1 รายการ
+- ☑ AC-232 (PAY-30 #716, กฎข้อ 32) unit Vitest: `updateLineItem`, `deleteLineItem`, `setShippingMethod` เมื่อ backend ตอบ 409 `PAYMENT_ALREADY_COMPLETED` → `{ error: "PAYMENT_ALREADY_COMPLETED" }`; `setAddresses` → `CART_EDIT_PAID_MESSAGE`;
+  ข้อความที่ UI แสดง (`changeLineQuantity`, `DeleteButton`, ขั้น delivery — render ของจริง) = `CART_EDIT_PAID_MESSAGE` (import) และ ≠ fallback ของแต่ละ action (**ล้มบน develop** — ได้ fallback); 401 → `SIGN_IN_AGAIN_MESSAGE` เดิม; 500 → fallback เดิม;
+  unit `medusaFetch` `method: "DELETE"` ส่ง method/header เท่ากับ `sdk.client.fetch` (เทียบแบบ `core-82-medusa-fetch.test.ts`);
+  e2e Stripe test `e2e/pay-30-cart-edit-paid-message.spec.ts` (แบบ AC-40 e2e: จ่ายบัตร `4242…` ขั้น review โดย abort request complete ของ storefront) → หน้า `/th/cart` ที่เปิดไว้ในแท็บที่สองก่อนจ่าย เลือกจำนวนใหม่
+  → `product-error-message` = `CART_EDIT_PAID_MESSAGE` (อักษรไทย, ≠ `UPDATE_QUANTITY_FAILED`) และภายใน 30 วินาทีได้ order 1 รายการยอดเดิม; e2e ของ AC-40 และ `core-19c-delete-button-error`, `sfui-21e-action-errors` ผ่าน
+- ☑ AC-233 (PAY-31 #713, กฎข้อ 33) unit Vitest: `stripeErrorMessage({ type: "validation_error" }, …)` บัตร → `STRIPE_CARD_INVALID`, พร้อมเพย์ → `PROMPTPAY_CONFIRM_FAILED` (**ล้มบน develop**); `openQr` เมื่อ `confirmPromptPayPayment` คืน `validation_error` → `PROMPTPAY_CONFIRM_FAILED`;
+  render `OrderCardButton` จริง: `ready` true → กด → confirm คืน `card_error` → ปุ่มไม่ `disabled` แม้ `ready` เปลี่ยนเป็น false ภายหลัง (**ล้มบน develop**); static: literal "ชำระด้วยพร้อมเพย์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" มีที่เดียวใน `apps/storefront/src` (ไม่นับ test);
+  e2e Stripe test (ต่อใน `e2e/payments-order-pay.spec.ts` หรือไฟล์ใหม่ `e2e/pay-31-order-pay-decline.spec.ts`): หน้าจ่าย order ของกลุ่ม กรอก `4000 0000 0000 0002` → `order-pay-card-error` อักษรไทย → ภายใน 2 วินาที `order-pay-card-button` enabled โดยไม่แตะช่องบัตร (**ล้มบน develop**)
+  → แก้เป็น `4242…` → ชำระสำเร็จ (สถานะ paid ตาม AC เดิมของ PAY-3b)
+
+### Non-functional (รอบ 56)
+- PAY-29: ไม่มี request เพิ่มในทางปกติ — `retrievePaymentIntent` เฉพาะเมื่อ poll ได้ 401 (ครั้งเดียว); PAY-30: request เท่าเดิม (เปลี่ยน client จาก `sdk` เป็น `medusaFetch`)
+- ความปลอดภัย: notice เป็น allow-list เดิม (ไม่ render ค่าจาก URL); `expireSession` เรียกเฉพาะ 401 (403 ไม่ล้าง — กฎข้อ 25d)
+
+### Test plan (รอบ 56)
+| ระดับ | AC |
+|---|---|
+| unit Vitest (action ด้วย mock fetch, hook/component render ของจริง, helper) | AC-230, AC-231, AC-232, AC-233 |
+| e2e prod build (manual — CI ทุกครั้ง) | AC-230 |
+| e2e Stripe test mode (CI `storefront-e2e`; ในเครื่องตาม CLAUDE.md "e2e ที่ใช้ Stripe") + qa | AC-231, AC-232, AC-233 |
+
+TDD: unit ที่ระบุ "ล้มบน develop" ก่อน · regression: e2e ทุก spec ที่อ้างหน้า checkout review/cart/order-pay (grep `submit-order-button`, `promptpay-`, `product-select-button`, `product-delete-button`, `delivery-option`, `order-pay-`)
+
+### Tasks (รอบ 56)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| PAY-29 | ☑ #715 — (กลุ่ม 1) session หมดตอนยืนยันคำสั่งซื้อ: `placeOrder` 401 ล้าง JWT + notice; PromptPay จ่ายแล้ว/poll 401 → `payment_received` (กฎข้อ 31) | `lib/data/cart.ts` (`placeOrder`, `getPromptPayState`), `lib/util/{place-order-outcome,payment-session,promptpay-finish}.ts`, `modules/checkout/components/{payment-button/index.tsx, promptpay-payment/index.tsx}`, unit + e2e ใหม่ 2 ไฟล์ | ~70 LOC + ~300 test | AC-230, AC-231 | PR เอกสารรอบ 56 | ✓ | `cart.ts` กับ PAY-30; `promptpay-payment/index.tsx` กับ PAY-31 — ตัวที่ merge ทีหลัง sync |
+| PAY-30 | ☑ #716 — (กลุ่ม 1) ข้อความ "จ่ายแล้ว แก้ตะกร้าไม่ได้" ทุก action แก้ตะกร้า (กฎข้อ 32) | `lib/data/{cart,medusa-fetch}.ts`, `lib/util/action-result.ts` (ถ้าต้อง), unit (+ `core-82-medusa-fetch.test.ts`), e2e ใหม่ | ~50 LOC + ~250 test | AC-232 | PR เอกสารรอบ 56 | ✓ | `cart.ts` กับ PAY-29 (คนละ function — sync เก็บทั้งสองฝั่ง) |
+| PAY-31 | ☑ #713 — (กลุ่ม 1) หน้าจ่าย order: ปุ่มบัตรกดได้หลัง decline + `validation_error` ของพร้อมเพย์ + constant ซ้ำ (กฎข้อ 33) | `modules/order/components/order-pay/pay-buttons.tsx`, `lib/util/stripe-error.ts`, `modules/checkout/components/promptpay-payment/{open-qr.ts,index.tsx}`, unit + e2e | ~25 LOC + ~150 test | AC-233 | PR เอกสารรอบ 56 | ✓ | `promptpay-payment/index.tsx` (1 บรรทัด) กับ PAY-29 |
+
+ลำดับ: ทั้งสามขนานกันได้ (∥) — ไฟล์ร่วม `cart.ts` (PAY-29 ↔ PAY-30) และ `promptpay-payment/index.tsx` (PAY-29 ↔ PAY-31) ให้ตัวที่ merge ทีหลัง merge `origin/develop` แล้วรัน unit ของทั้งคู่ ·
+ลำดับรอบ 56 (owner 2026-12-02): กลุ่มชำระเงิน (PAY-29, PAY-30, PAY-31, CORE-112, CORE-113) นำ ขนานกับ FS-42→43→44 (spec 03) แล้วงานที่เหลือตามมา · ไม่ชน spec 01 รอบ 56 เว้น CORE-112 (`checkout/components/payment/index.tsx` — PAY-29 ไม่แตะไฟล์นี้; ถ้า signature ของ `usePlaceOrder` เปลี่ยน CORE-112 ต้อง sync)
+
+### Open questions (รอบ 56)
+none — คำตัดสินของ planner (แก้ได้ถ้า owner ไม่เห็นด้วย): (1) PromptPay poll ได้ 401 แล้ว PI ยังไม่จ่าย → หน้า login + `session_expired` + `return_to` ขั้น review (QR เดิมถูกทิ้ง — หลัง login ขั้น review ใช้ session เดิมของ cart ต่อได้);
+(2) หน้าจ่าย order คงการ disable ปุ่มก่อนล้มครั้งแรก (ช่องบัตรยังไม่ครบ) — ปลดเฉพาะหลังล้ม แบบที่ลูกค้าเห็นใน checkout
 
 ## Open questions
 - ~~Q10~~ **ตัดสินแล้ว (owner 2026-11-21) = อนุมัติ ADR-025 ทางเลือก 2** → PAY-9 เริ่มได้หลัง GB-20; คำถามเดิม (รอบ 40): อนุมัติ ADR-025 (reset payment collection ของ cart ที่ถูกคืนเงิน)

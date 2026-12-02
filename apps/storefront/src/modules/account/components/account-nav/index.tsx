@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { useLinkStatus } from "next/link"
 import { useParams, usePathname } from "next/navigation"
 
@@ -231,10 +232,10 @@ const NavPending = () => {
   const { pending } = useLinkStatus()
   if (!pending) return null
   return (
-    <span
-      role="status"
+    // SFUI-26j (กฎ 105): Spinner ของ shadcn (role="status" มาจาก component) — ขนาด 12px, ระยะ, แนวตั้ง และสีเดิม
+    <Spinner
       aria-label="กำลังโหลด"
-      className="ml-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent align-middle"
+      className="ml-2 inline-block size-3 align-middle text-muted-foreground"
       data-testid="account-nav-pending"
     />
   )

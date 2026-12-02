@@ -101,6 +101,35 @@ export function cardFlashPrices(
   return prices
 }
 
+/** ข้อความ banner เมื่อแคมเปญไม่ได้ตั้ง `banner_text` — การ์ดหน้าแรก (GB-7c/FS-44) และหัวหน้า "ดูทั้งหมด" (FS-43) */
+export const FLASH_CAMPAIGN_BANNER_DEFAULT = "ราคาพิเศษช่วงเวลาจำกัด"
+
+/** FS-44 (spec 03 กฎข้อ 49b, d): จำนวนสินค้าสูงสุดบนการ์ดแคมเปญหน้าแรก — มากกว่านี้มีลิงก์ "ดูทั้งหมด" */
+export const FLASH_CAMPAIGN_CARD_LIMIT = 4
+
+/** FS-44 (กฎข้อ 49b): ราคา flash บนการ์ดแคมเปญเฉพาะเมื่อเป็นราคาของแคมเปญนี้ — sold out/ไม่มีข้อมูล/แคมเปญอื่น → null (ราคาปกติ) */
+export function campaignCardPrice(
+  flash: CardFlash | null | undefined,
+  campaignId: string
+): FlashVariantPrice | null {
+  if (!flash || "sold_out" in flash) {
+    return null
+  }
+  return flash.campaign_id === campaignId && flash.flash_price != null ? flash : null
+}
+
+/** FS-44 (กฎข้อ 49d): ลิงก์ "ดูทั้งหมด" เมื่อแคมเปญมีสินค้ามากกว่าที่การ์ดแสดง */
+export const showFlashViewAll = (count: number) => count > FLASH_CAMPAIGN_CARD_LIMIT
+
+/** FS-44 (กฎข้อ 49a): เรียงสินค้าตามลำดับ id ของ route (ไม่ใช่ลำดับของ `listProducts`) และตัดที่ไม่ได้รายละเอียดมา */
+export function orderByIds<T extends { id: string }>(products: T[], ids: string[]): T[] {
+  const byId = new Map(products.map((p) => [p.id, p]))
+  return ids.flatMap((id) => {
+    const product = byId.get(id)
+    return product ? [product] : []
+  })
+}
+
 // FS-33 (spec 03 กฎข้อ 38b, d, f): ข้อความเมื่อ PDP/การ์ดไม่มีสิทธิ์ราคาแฟลชเซลเหลือ — ยังซื้อได้ในราคาปกติ
 // FS-37 (กฎข้อ 42a): ส่วนท้าย "…ราคาปกติ" แสดงเฉพาะเมื่อ variant ยังซื้อได้ (`flashNoRightsText`) — ส่วนแรกเป็น constant เดียวกัน
 export const FLASH_CARD_SOLD_OUT_TEXT = "สิทธิ์ราคาพิเศษหมดแล้ว"

@@ -3,6 +3,7 @@
 import { isDigitalOnlyCart } from "@lib/util/digital-checkout"
 import { convertToLocale } from "@lib/util/money"
 import { PricedDocument, priceBreakdown } from "@lib/util/price-breakdown"
+import { SHIPPING_PENDING_TEXT } from "@lib/util/shipping-pending"
 import React from "react"
 
 type CartTotalsProps = {
@@ -10,12 +11,14 @@ type CartTotalsProps = {
     currency_code: string
     items?: (NonNullable<PricedDocument["items"]>[number] & { requires_shipping?: boolean | null })[] | null
   }
+  /** CORE-106 (spec 01 กฎข้อ 167): cart ที่ยังไม่มีวิธีจัดส่ง — แถวค่าจัดส่งแสดงข้อความแทน ฿0 (order ไม่ส่ง) */
+  shippingPending?: boolean
 }
 
 // SFUI-24a (spec 01 กฎข้อ 158 — แทนกฎข้อ 81b, 115, 118, 120): สรุปยอดตัวเดียวของ /cart, checkout, order-completed และ
 // รายละเอียดคำสั่งซื้อ — รวมค่าสินค้า + ค่าจัดส่ง − ส่วนลด (โค้ด) + ภาษีมูลค่าเพิ่ม (เฉพาะรายการที่ไม่รวม VAT) = ยอดรวมทั้งสิ้น (`total` ของ Medusa)
 // data-value = ค่าดิบก่อนปัด; ส่วนลดอัตโนมัติ (flash/ซื้อกลุ่ม) อยู่ในรวมค่าสินค้าแล้ว ไม่มีแถวของตัวเอง
-const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
+const CartTotals: React.FC<CartTotalsProps> = ({ totals, shippingPending = false }) => {
   const { currency_code } = totals
   const { subtotal, shipping, discount, tax, total, codes, taxRate, hasShippingCharge } = priceBreakdown(totals)
   const money = (amount: number) => convertToLocale({ amount, currency_code })
@@ -38,8 +41,13 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
         {!noShippingCharge && (
           <div className="flex items-center justify-between">
             <span>ค่าจัดส่ง</span>
-            <span data-testid="cart-shipping" data-value={shipping}>
-              {money(shipping)}
+            {/* data-value คงค่าดิบ (0) ให้สูตรรวมแถวเดิมใช้ได้ */}
+            <span
+              data-testid="cart-shipping"
+              data-value={shipping}
+              data-pending={shippingPending ? "true" : undefined}
+            >
+              {shippingPending ? SHIPPING_PENDING_TEXT : money(shipping)}
             </span>
           </div>
         )}

@@ -20,7 +20,7 @@ import { useSingleFlight } from "../../lib/single-flight"
 import { NumberInput } from "../common/number-input"
 import { useConfirmDiscard } from "../common/use-confirm-discard"
 import { useRestoreOpenerFocus } from "../common/use-restore-opener-focus"
-import { ProductPicker } from "./product-picker"
+import { ProductPicker } from "../common/product-picker"
 
 type TextKey = {
   [K in keyof CampaignForm]: CampaignForm[K] extends string ? K : never
@@ -259,8 +259,11 @@ export const CreateCampaign = ({
                   name="product_id"
                   render={({ field, fieldState }) => (
                     <ProductPicker
-                      value={field.value}
-                      onChange={field.onChange}
+                      mode="single"
+                      data-testid="gb-product-picker"
+                      errorTestId="gb-product-required-error"
+                      value={field.value ? [field.value] : []}
+                      onChange={(ids) => field.onChange(ids[0] ?? null)}
                       error={fieldState.error?.message}
                     />
                   )}

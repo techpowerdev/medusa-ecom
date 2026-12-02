@@ -32,7 +32,8 @@ export async function openQr(
       { handleActions: false }
     )
     if (confirmed.error) {
-      return { kind: "error", message: stripeErrorMessage(confirmed.error, PROMPTPAY_CONFIRM_FAILED) }
+      // PAY-31 (กฎข้อ 33b): validation_error ของพร้อมเพย์ไม่ใช่ "ข้อมูลบัตรไม่ถูกต้อง"
+      return { kind: "error", message: stripeErrorMessage(confirmed.error, PROMPTPAY_CONFIRM_FAILED, { method: "promptpay" }) }
     }
     intent = confirmed.paymentIntent
   }

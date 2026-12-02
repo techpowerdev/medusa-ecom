@@ -1,0 +1,31 @@
+# PAY-29 — evidence ของ test (spec 06 กฎข้อ 31, AC-230/231)
+# commit ฐาน: develop 469f84d7 (merge origin/develop 2a33c6d0 ก่อน push)
+
+## Red (source ของ develop + test ใหม่): npx vitest run src/pay-29-session-expired-actions.test.ts src/pay-29-session-expired-ui.test.ts
+     × 401 → expireSession 1 ครั้ง และคืน { kind: unauthorized, expired: true } ไม่ throw/redirect 239ms
+     × 401 → expireSession 1 ครั้ง และคืน "unauthorized" 6ms
+     × ไม่จ่าย (manual) + expired → return_to ขั้น review + notice=session_expired 527ms
+     × poll ได้ unauthorized + PI succeeded → payment_received 1 ครั้ง และหยุด poll 20ms
+     × poll ได้ unauthorized + PI processing → payment_received 5ms
+     × poll ได้ unauthorized + PI requires_action (ยังไม่จ่าย) → session_expired + return_to ขั้น review 4ms
+     × poll ได้ unauthorized + อ่าน PI ไม่ได้ → session_expired 9ms
+     × finish() ได้ unauthorized (session authorized แล้ว) → payment_received 10ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  8 failed | 10 passed (18)
+
+## Green: pnpm --filter storefront test:unit (หลัง merge origin/develop)
+ Test Files  168 passed (168)
+      Tests  2392 passed (2392)
+
+## e2e ในเครื่อง (prod build, Stripe test mode + stripe listen ของตัวเอง): spec ใหม่
+  ✓  1 [chromium] › e2e/pay-29-promptpay-session-expired.spec.ts:25:5 › AC-231: QR แสดงอยู่ + JWT ใช้ไม่ได้ + จ่ายแล้ว → /th/account?notice=payment_received, login → orders มี order ยอดของ cart (34.4s)
+  ✓  [chromium] › e2e/pay-29-place-order-session-expired.spec.ts › AC-230 (รอบแก้ test setup active_cart_id)
+
+## e2e regression: ทุก spec ที่อ้าง submit-order-button / promptpay- / notice หน้า login / helper session (45 ไฟล์, --workers=2)
+  1 skipped
+  174 passed (13.8m)
+  (skip 1 = pay-19 AC-32 ต้องใช้ E2E_PROMPTPAY_REFUND_EMAIL ที่มีเฉพาะ CI)
+
+## e2e unit project: npx playwright test --project=unit → 318 passed
+## pnpm lint && pnpm typecheck → 0 errors
+## หมายเหตุ: e2e ทั้งสองไฟล์ไม่ได้รันซ้ำบน build ของ develop (red ยืนยันด้วย unit ข้างบน — ทางเดียวกับที่ e2e ผ่าน: placeOrder/poll ไม่ล้าง JWT และไม่ใส่ notice)

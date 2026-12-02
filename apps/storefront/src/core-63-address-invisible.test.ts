@@ -38,6 +38,8 @@ vi.mock("@lib/data/cookies", () => ({
   removeCartId: vi.fn(),
   setCartId: vi.fn(),
 }))
+// PAY-30 (spec 06 กฎข้อ 32a): setAddresses บันทึกที่อยู่ผ่าน medusaFetch (body อยู่ที่ argument ที่ 2 เหมือน SDK เดิม)
+vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: (...a: unknown[]) => update(...a) }))
 vi.mock("@lib/data/regions", () => ({ getRegion: vi.fn() }))
 vi.mock("@lib/data/locale-actions", () => ({ getLocale: vi.fn().mockResolvedValue(null) }))
 vi.mock("@lib/data/affiliate", () => ({ syncCartAffiliateToken: vi.fn() }))

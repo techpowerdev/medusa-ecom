@@ -4,7 +4,7 @@ import { isManual, isStripeLike } from "@lib/constants"
 import { applyPromotions, placeOrder } from "@lib/data/cart"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { syncAffiliateBefore } from "@lib/util/checkout-affiliate"
-import { unauthorizedLoginPath } from "@lib/util/login-notice"
+import { unauthorizedLoginPath, withSessionExpiredNotice } from "@lib/util/login-notice"
 import { PROMOTION_ENDED, REVIEW_REFUNDED_NOTICE, recalculatedConflict } from "@lib/util/checkout-error"
 import { isCustomerCode } from "@lib/util/price-breakdown"
 import {
@@ -58,7 +58,9 @@ export const usePlaceOrder = (paid: boolean, order: (retry: boolean) => Promise<
     const outcome = await completeOrder(order(attempts.current > 1))
     if (!outcome) return
     if (outcome.kind === "unauthorized") {
-      router.push(unauthorizedLoginPath(countryCode as string, paid))
+      // PAY-29 (spec 06 กฎข้อ 31b): จ่ายแล้ว → payment_received ตัวเดียว (spec 01 กฎข้อ 164g); ไม่จ่าย + 401 (ล้าง JWT แล้ว) → ต่อ session_expired
+      const login = unauthorizedLoginPath(countryCode as string, paid)
+      router.push(!paid && outcome.expired ? withSessionExpiredNotice(login) : login)
       return
     }
     const next = checkoutNotice(outcome, paid)

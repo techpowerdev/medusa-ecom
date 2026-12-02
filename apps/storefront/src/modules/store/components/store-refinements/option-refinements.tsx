@@ -17,8 +17,8 @@ const FACET_LIMIT = 200
 
 // SFUI-24b (spec 09 กฎ 87): Medusa admin 2.22.1 (`@medusajs/dashboard` `createDefaultOptionAndVariant`) สร้าง option นี้
 // ให้สินค้าที่ไม่มี variant (เช่น บัตรกำนัล) — ไม่ใช่ตัวเลือกจริง จึงไม่แสดงในตัวกรอง (ข้ามเฉพาะเมื่อ title และค่าตรงกันทั้งคู่)
-const MEDUSA_DEFAULT_OPTION_TITLE = "Default option"
-const MEDUSA_DEFAULT_OPTION_VALUE = "Default option value"
+export const MEDUSA_DEFAULT_OPTION_TITLE = "Default option"
+export const MEDUSA_DEFAULT_OPTION_VALUE = "Default option value"
 
 type OptionGroup = {
   title: string

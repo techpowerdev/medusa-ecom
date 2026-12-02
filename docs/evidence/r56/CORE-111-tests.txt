@@ -1,0 +1,99 @@
+CORE-111 (spec 01 กฎข้อ 172, AC-243) — ผล test ในเครื่อง 2026-12-02 (Node 22.23.4, prod build storefront + medusa start, chromium)
+
+== Red (unit): src/lib/util/pdp-quantity-memo.test.ts ก่อนมี helper ==
+ Test Files  1 failed (1) — import "./pdp-quantity-memo" ไม่พบ (ยังไม่มี helper)
+
+== Red (e2e): e2e/core-104-add-to-cart-return.spec.ts (ก) บน product-actions ของ develop d1ca5824 (--retries=0) ==
+  ✘  1 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:39:5 › AC-209 (ก): guest เพิ่มลงตะกร้าบน PDP (+ query) → login → กลับ PDP เดิมตรงตัว เห็น cart-added-notice และ cart มีสินค้า
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "2"
+    Received: "1"
+
+== Green (unit): pnpm exec vitest run src/lib/util/pdp-quantity-memo.test.ts ==
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+
+== Green (unit): pnpm --filter storefront test:unit (Vitest ทั้งชุด) ==
+ Test Files  167 passed (167)
+      Tests  2391 passed (2391)
+
+== Green (unit): pnpm --filter storefront test:e2e:unit (Playwright project unit) ==
+  326 passed
+
+== pnpm lint && pnpm typecheck ==
+exit 0 (0 errors; warning 2 ตัวใน product-actions/index.tsx เป็นของเดิมบน develop — setState ใน effect ของ v_id, deps ของ router.replace)
+
+== e2e (chromium, prod build) ทุก spec ที่อ้าง product-quantity-select + flow login/add-to-cart (13 spec) ==
+  ✓   1 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:58:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง 
+  ✓   2 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:89:5 › AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บัญชีใน nav (client navigation) → หน้า login พร้อม notice, cookie ถูกล้าง 
+  ✓   3 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:110:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า 
+  ✓   4 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:155:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง 
+  ✓   5 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:200:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404) 
+  ✓   6 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:200:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404) 
+  ✓   7 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:219:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c) 
+  ✓   8 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:245:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม 
+  ✓   9 [chromium] › e2e/core-103-login-return-to.spec.ts:51:7 › AC-208 (ก): PDP กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) 
+  ✓  10 [chromium] › e2e/core-103-login-return-to.spec.ts:51:7 › AC-208 (ก): collection กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) 
+  ✓  11 [chromium] › e2e/core-103-login-return-to.spec.ts:51:7 › AC-208 (ก): cart กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) 
+  ✓  12 [chromium] › e2e/core-103-login-return-to.spec.ts:73:5 › AC-208 (ข): หน้าบัญชีย่อย + token ค้าง (401) → login พร้อม return_to ของหน้าย่อย → กลับหน้าย่อย 
+  ✓  13 [chromium] › e2e/core-103-login-return-to.spec.ts:98:5 › AC-208 (ค): หน้ากลุ่มที่มี query กด join (ยังไม่ login) → login → กลับหน้ากลุ่มพร้อม query เดิม 
+  ✓  14 [chromium] › e2e/core-103-login-return-to.spec.ts:110:5 › AC-208 (ง): ลิงก์บัญชีบนหน้า auth (verify-account / หน้า login เอง) ไม่พก return_to ของหน้า auth 
+  ✓  15 [chromium] › e2e/core-103-login-return-to.spec.ts:130:7 › AC-208 (จ): return_to=/th/account/register → login แล้วอยู่ /th/account 
+  ✓  16 [chromium] › e2e/core-103-login-return-to.spec.ts:130:7 › AC-208 (จ): return_to=/th/account/reset-password?token=x → login แล้วอยู่ /th/account 
+  ✓  17 [chromium] › e2e/core-103-login-return-to.spec.ts:130:7 › AC-208 (จ): return_to=/th/verify-account?token=x → login แล้วอยู่ /th/account 
+  ✓  18 [chromium] › e2e/core-103-login-return-to.spec.ts:130:7 › AC-208 (จ): return_to=/th/affiliate/login → login แล้วอยู่ /th/account 
+  ✓  19 [chromium] › e2e/core-103-login-return-to.spec.ts:130:7 › AC-208 (จ): return_to=/api/session-expired?country_code=th → login แล้วอยู่ /th/account 
+  ✓  20 [chromium] › e2e/core-103-login-return-to.spec.ts:130:7 › AC-208 (จ): return_to=//evil.example/th → login แล้วอยู่ /th/account 
+  ✓  21 [chromium] › e2e/core-103-login-return-to.spec.ts:130:7 › AC-208 (จ): return_to=https://evil.example/th → login แล้วอยู่ /th/account 
+  ✓  22 [chromium] › e2e/core-103-login-return-to.spec.ts:130:7 › AC-208 (จ): return_to=/\evil.example → login แล้วอยู่ /th/account 
+  ✓  23 [chromium] › e2e/core-103-login-return-to.spec.ts:130:7 › AC-208 (จ): return_to=/th/products/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa → login แล้วอยู่ /th/account 
+  ✓  24 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:39:5 › AC-209 (ก): guest เพิ่มลงตะกร้าบน PDP (+ query) → login → กลับ PDP เดิมตรงตัว เห็น cart-added-notice และ cart มีสินค้า 
+  ✓  25 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:91:5 › AC-209 (ข): return_to ไม่ปลอดภัย/หน้า auth → login แล้วไป /cart ตามเดิม 
+  ✓  26 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:105:5 › AC-209 (ค): เพิ่มล้มหลัง login (variant ไม่มีจริง) + return_to → add-variant-error ตามเดิม ไม่กลับหน้าเดิม 
+  ✓  27 [chromium] › e2e/core-24-pdp-quantity.spec.ts:34:5 › AC-94: (JS) เลือก 3 ใน product-quantity-select แล้วกดเพิ่มลง cart → cart มี line qty 3 
+  ✓  28 [chromium] › e2e/core-24-pdp-quantity.spec.ts:72:7 › ปิด JavaScript › AC-94: (no-JS, ไม่ล็อกอิน) submit (ไม่เลือกจำนวน) และ login → cart มี qty 1 
+  ✓  29 [chromium] › e2e/core-24-pdp-quantity.spec.ts:105:5 › qa D-1: (JS) เลือกจำนวนเกิน stock → add-to-cart-error ภาษาไทย ปุ่มและตัวเลือกจำนวนใช้ต่อได้ 
+  ✓  30 [chromium] › e2e/core-store.spec.ts:20:5 › AC-6: guest กด Add to cart → ไปหน้า login, API cart ตอบ 401, ล็อกอินแล้วสินค้าเข้า cart 
+  ✓  31 [chromium] › e2e/core-store.spec.ts:64:5 › AC-1, AC-2, AC-3: checkout ด้วย manual payment → admin capture → shipped email → My orders 
+  ✓  32 [chromium] › e2e/core-store.spec.ts:175:5 › AC-4: admin สร้างสินค้า 2 variant พร้อม stock → ขึ้นบน storefront ภายใน 5 วินาที 
+  ✓  33 [chromium] › e2e/flash-sale-fs15.spec.ts:125:5 › AC-40 (c) แทน AC-21 (PDP): เลือกจำนวน 3 ขณะ remaining_units=2 → flash-qty-split ปุ่มกดได้; เลือก 2 → ไม่มี split 
+  ✓  34 [chromium] › e2e/flash-sale-fs15.spec.ts:152:5 › AC-21: show_remaining=false (remaining_units=null) เลือก 3 → ไม่เตือน 
+  ✓  35 [chromium] › e2e/flash-sale-fs15.spec.ts:169:5 › AC-41 แทน AC-21 (cart): line flash qty 3 ขณะ remaining_units=2 → ไม่มี cart-flash-exceeds-remaining แถวแยก flash × 2 / ปกติ × 1 
+  ✓  36 [chromium] › e2e/flash-sale-fs15.spec.ts:201:5 › AC-22: complete ล้ม 409 FLASH_SOLD_OUT ระหว่าง checkout → ข้อความไทยของ code ในขั้น review 
+  ✓  37 [chromium] › e2e/fs-21-customer-limit.spec.ts:125:5 › AC-28 (a) + AC-40 (c): limit 1 ยังไม่เคยซื้อ → เห็น flash-customer-limit, ตัวเลือกจำนวนครบ, เลือก 2 → flash-qty-split และปุ่มกดได้ 
+  ✓  38 [chromium] › e2e/fs-21-customer-limit.spec.ts:155:5 › AC-40 (a) แทน AC-28 (b): ซื้อครบสิทธิ์แล้ว → add-product-button กดได้ + flash-customer-limit-reached ราคาปกติ 
+  ✓  39 [chromium] › e2e/fs-21-customer-limit.spec.ts:181:5 › AC-41 (c) แทน AC-28 (c): cart มี line flash qty 2 ขณะ limit 1 → แถวแยก flash × 1 / ปกติ × 1 ไม่มีคำเตือน และ review สั่งซื้อได้ 
+  ✓  40 [chromium] › e2e/fs-23-pdp-cart-aware-limit.spec.ts:115:5 › AC-30 (b): ไม่ login → PDP เห็น flash-customer-limit มีเลข 2 และอักษรไทย 
+  ✓  41 [chromium] › e2e/fs-23-pdp-cart-aware-limit.spec.ts:129:5 › AC-30 (c) + AC-40 (a): login limit 2 มีของในตะกร้า 1 ชิ้น → สิทธิ์ที่เหลือหักตะกร้า; ตะกร้ามี 2 → ปุ่มกดได้ + flash-customer-limit-reached ราคาปกติ 
+  ✓  42 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 1280px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม 
+  ✓  43 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 1280px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว" 
+  ✓  44 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 1280px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection มี flash-card-sold-out 
+  ✓  45 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 1280px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit 
+  ✓  46 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 375px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม 
+  ✓  47 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 375px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว" 
+  ✓  48 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 375px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection มี flash-card-sold-out 
+  ✓  49 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 375px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit 
+  ✓  50 [chromium] › e2e/sfui-16-select.spec.ts:44:7 › 16a: ฟอร์มคืนสินค้า (AC-43) › return-item-quantity: Enter เปิด, ArrowDown + Enter เปลี่ยนค่า, Escape ไม่เปลี่ยน; เลือกเหตุผลแล้วข้อความ trigger = ข้อความของ item; สูง 36px 
+  ✓  51 [chromium] › e2e/sfui-16-select.spec.ts:96:7 › 16a: group buy join (AC-43) › selectOptions ของ group-shipping-option มี placeholder เลือกวิธีจัดส่ง และไม่มี item value ว่าง; ทั้งสามช่องสูง 36px 
+  ✓  52 [chromium] › e2e/sfui-16-select.spec.ts:129:7 › SFUI-16b ที่อยู่ที่บันทึกไว้ (เดิม: ประเทศ) › AC-49: 390×844 แตะ shipping-address-select → shipping-address-options อยู่ในจอ เลือกได้ และไม่ล้นแนวนอน 
+  ✓  53 [chromium] › e2e/sfui-16-select.spec.ts:227:5 › AC-45: เลือก 2 ใน product-select-button → updateLineItem ถูกส่ง 1 ครั้ง, cart ใน backend จำนวน 2, ชื่อที่เข้าถึงได้ จำนวน 
+  ✓  54 [chromium] › e2e/sfui-16-select.spec.ts:262:7 › AC-49 (ตะกร้า): มือถือ 390×844 แตะ trigger แล้วกล่องรายการอยู่ในจอ › product-select-button-options อยู่ในจอทั้งกล่อง เลือกได้ และหน้าไม่ล้นแนวนอน 
+  ✓  55 [chromium] › e2e/sfui-16-select.spec.ts:325:9 › 16d: จำนวนบน PDP (AC-46) › ปิด JavaScript › ไม่มี select[name=quantity] ในหน้า และ product-quantity-select แสดง 1 
+  ✓  56 [chromium] › e2e/sfui-16-select.spec.ts:334:7 › 16d: จำนวนบน PDP (AC-46) › เปิด JS: product-quantity-select เป็น button[role=combobox] ชื่อ จำนวน, label อยู่เหนือ trigger, เลือก 3 แล้วเพิ่ม → cart qty 3 
+  ✓  57 [chromium] › e2e/sfui-21e-action-errors.spec.ts:43:5 › AC-71 (2): PDP เลือกจำนวนเกิน stock แล้วกดเพิ่ม (แนว core-24 qa D-1) → add-to-cart-error เป็น Alert 
+  ✓  58 [chromium] › e2e/sfui-21e-action-errors.spec.ts:123:5 › AC-71 (2): POST สร้างทีมตอบ 400 (แนว group-buy-home-campaigns AC-48) → group-create-team-error เป็น Alert 
+  ✓  59 [chromium] › e2e/sfui-21e-action-errors.spec.ts:155:5 › AC-71 (2): /cart?error=refunded → cart-error-notice เป็น Alert variant default สีเท่าข้อความปกติของหน้า 
+  ✓  60 [chromium] › e2e/sfui-21e-action-errors.spec.ts:176:5 › AC-71 (2) 390: PDP flash เลือกเกิน remaining (แนว flash-sale-fs15) → flash-qty-split เป็น FieldError (FS-33); PDP และแถวตะกร้าไม่ล้นแนวนอน 
+  ✓  61 [chromium] › e2e/sfui-8-floating-label.spec.ts:66:5 › AC-23 (2)(3): PDP และหน้า group buy — option-button และ label ของจำนวน 12px/20px/400 ไม่เลื่อน ไม่ทับ legend 
+  ✓  62 [chromium] › e2e/sfui-9b-font.spec.ts:51:5 › AC-21: store, category, collection, PDP และหน้าค้นหาคงขนาด/ระยะบรรทัด/น้ำหนักเดิม 
+  ✓  63 [chromium] › e2e/sfui-9b-font.spec.ts:95:5 › AC-21: PDP ของสินค้า flash — banner 14px/24px/600, ราคา flash 24px/36px/600, นับถอยหลังและจำนวนคงเหลือ 12px/20px/400 
+  ✓  64 [chromium] › e2e/sfui-9b-font.spec.ts:130:7 › viewport 390×844 › AC-21: แถบปุ่มมือถือ (mobile-actions) 16px/24px/400 
+  64 passed (3.2m)
+
+== หลัง merge origin/develop c6fd510f: Vitest ทั้งชุด + lint/typecheck ==
+ Test Files  172 passed (172)
+      Tests  2447 passed (2447)
+lint + typecheck: exit 0
+
+== e2e หลัง merge develop (chromium, prod build): core-104, core-24-pdp-quantity, sfui-16-select ==
+  13 passed (1.3m)

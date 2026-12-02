@@ -4,6 +4,8 @@ import { MathBN } from "@medusajs/framework/utils"
 export type ProgramScope = {
   all?: boolean
   variant_ids?: string[]
+  // AF-29 (spec 05 กฎ 53): ทุก variant ของสินค้า รวม variant ที่สร้างหลังบันทึกโปรแกรม
+  product_ids?: string[]
   collection_ids?: string[]
   category_ids?: string[]
 }
@@ -20,6 +22,7 @@ export type CommissionProgram = {
 export type CommissionLineItem = {
   id: string
   variant_id?: string | null
+  product_id?: string | null
   product_collection_id?: string | null
   product_category_ids?: string[]
   subtotal: BigNumberInput
@@ -31,17 +34,42 @@ export type LineCommission = { line_item_id: string; amount: number }
 // THB (and most currencies) have 2 decimals; amounts are major units (spec 05)
 const DECIMALS = 2
 
+type ScopeLookup = {
+  all: boolean
+  variant_ids: Set<string>
+  product_ids: Set<string>
+  collection_ids: Set<string>
+  category_ids: Set<string>
+}
+
+// กฎ 53a: lookup (Set) สร้างครั้งเดียวต่อ object scope ของโปรแกรม แล้วใช้ซ้ำทุก line — scope ไม่ถูกแก้หลังอ่านจาก DB
+const lookups = new WeakMap<ProgramScope, ScopeLookup>()
+
+const scopeLookup = (scope: ProgramScope): ScopeLookup => {
+  let lookup = lookups.get(scope)
+  if (!lookup) {
+    lookup = {
+      all: !!scope.all,
+      variant_ids: new Set(scope.variant_ids),
+      product_ids: new Set(scope.product_ids),
+      collection_ids: new Set(scope.collection_ids),
+      category_ids: new Set(scope.category_ids),
+    }
+    lookups.set(scope, lookup)
+  }
+  return lookup
+}
+
+/** กฎ 16 + 53: ฟังก์ชันเดียวทั้งการคิดค่าคอม (attribution) และ portal (`variantsInScope`) */
 export const isLineItemInScope = (scope: ProgramScope, item: CommissionLineItem): boolean => {
-  if (scope.all) {
-    return true
-  }
-  if (item.variant_id && scope.variant_ids?.includes(item.variant_id)) {
-    return true
-  }
-  if (item.product_collection_id && scope.collection_ids?.includes(item.product_collection_id)) {
-    return true
-  }
-  return (item.product_category_ids ?? []).some((id) => scope.category_ids?.includes(id))
+  const lookup = scopeLookup(scope)
+  return (
+    lookup.all ||
+    (!!item.variant_id && lookup.variant_ids.has(item.variant_id)) ||
+    (!!item.product_id && lookup.product_ids.has(item.product_id)) ||
+    (!!item.product_collection_id && lookup.collection_ids.has(item.product_collection_id)) ||
+    (item.product_category_ids ?? []).some((id) => lookup.category_ids.has(id))
+  )
 }
 
 /**

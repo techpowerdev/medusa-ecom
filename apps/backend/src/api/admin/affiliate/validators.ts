@@ -17,6 +17,11 @@ const ProgramScope = z
   .object({
     all: z.boolean().optional(),
     variant_ids: z.array(id).optional(),
+    // AF-29 (spec 05 กฎ 54a): ไม่จำกัดจำนวน แต่ห้ามซ้ำ — id ที่มีจริงตรวจใน workflow (step validate-affiliate-scope-products)
+    product_ids: z
+      .array(id)
+      .refine((ids) => new Set(ids).size === ids.length, { message: "product_ids must be unique" })
+      .optional(),
     collection_ids: z.array(id).optional(),
     category_ids: z.array(id).optional(),
   })

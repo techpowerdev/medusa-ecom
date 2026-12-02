@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { FieldError } from "@/components/ui/field"
+import { Spinner } from "@/components/ui/spinner"
 import { TableCell, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 import { updateLineItem } from "@lib/data/cart"
@@ -23,9 +24,8 @@ import DeleteButton from "@modules/common/components/delete-button"
 import LineItemOptions from "@modules/common/components/line-item-options"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import Spinner from "@modules/common/icons/spinner"
 import Thumbnail from "@modules/products/components/thumbnail"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 export const UPDATE_QUANTITY_FAILED = "แก้ไขจำนวนสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
 
@@ -62,6 +62,7 @@ const Item = ({
 }: ItemProps) => {
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   const changeQuantity = async (quantity: number) => {
     setError(null)
@@ -70,6 +71,17 @@ const Item = ({
     setError(await changeLineQuantity(item.id, quantity))
     setUpdating(false)
   }
+
+  // CORE-105 (qa #725 D-1): Radix คืน focus ให้ trigger ตอนเมนูปิด แต่ตอนนั้น trigger disabled อยู่ → focus หลุดไป body
+  // หลังอัปเดตเสร็จ (trigger enable แล้ว) คืน focus ให้ trigger เฉพาะเมื่อ focus ยังไม่ได้อยู่ที่อื่น — ไม่ดึง focus จากที่ผู้ใช้ย้ายไป
+  const wasUpdating = useRef(false)
+  useEffect(() => {
+    if (wasUpdating.current && !updating) {
+      const active = document.activeElement
+      if (!active || active === document.body) triggerRef.current?.focus()
+    }
+    wasUpdating.current = updating
+  }, [updating])
 
   // CORE-47 (กฎข้อ 105): /cart < small แต่ละ line เป็นการ์ด — render ครั้งเดียว `tr` เป็น grid 3 คอลัมน์ (รูป | ชื่อ/จำนวน | ราคา)
   // แล้ว `td` เป็น block: รูป row-span 2 ซ้าย, ชื่อ + ตัวเลือก col-span 2 ใช้ความกว้างที่เหลือ, บรรทัดล่าง = ปุ่มลบ/จำนวน + ราคาชิดขวา
@@ -112,6 +124,9 @@ const Item = ({
         className={cn("whitespace-normal p-4 text-left px-2 small:px-4", {
           "max-small:block max-small:col-span-2 max-small:min-w-0 max-small:break-words":
             card,
+          // CORE-105 (กฎข้อ 166a): preview (items-table ของ checkout) — ชื่อคำเดียวยาวตัดในเซลล์ทุกความกว้าง
+          // (`anywhere` ลด min-content ของเซลล์ ตารางจึงไม่ดันคอลัมน์ราคาออกนอกจอ; `break-words` ไม่ลด min-content)
+          "min-w-0 [overflow-wrap:anywhere]": type === "preview",
         })}
       >
         <p
@@ -141,11 +156,14 @@ const Item = ({
             {/* SFUI-16c (spec 09 กฎ 40b, 45; ADR-033): Select ของ shadcn ประกอบตามตัวอย่าง docs — ไม่มี label ที่มองเห็น → ไม่มี Field,
                 aria-label ไทย; controlled ด้วย item.quantity (server action ปฏิเสธ → ค่าคงเดิม) และ Radix เรียก onValueChange เฉพาะเมื่อค่าเปลี่ยน
                 CORE-44 (กฎข้อ 102b): 1..10 + จำนวนจริงเมื่อ > 10 — stock ตรวจโดย Medusa ตอนแก้จำนวน */}
+            {/* CORE-105 (กฎข้อ 166b): disabled ระหว่างอัปเดต (เลือกจนได้ผลของ action) — กันเลือกซ้อนระหว่างรอ; spinner คงเดิม */}
             <Select
+              disabled={updating}
               value={String(item.quantity)}
               onValueChange={(value) => changeQuantity(parseInt(value))}
             >
               <SelectTrigger
+                ref={triggerRef}
                 aria-label="จำนวน"
                 data-testid="product-select-button"
                 data-value={String(item.quantity)}
@@ -167,7 +185,8 @@ const Item = ({
                 ))}
               </SelectContent>
             </Select>
-            {updating && <Spinner />}
+            {/* SFUI-26j (กฎ 105): Spinner ของ shadcn — size-4 = 16px เท่า icon เดิม */}
+            {updating && <Spinner aria-label="กำลังโหลด" />}
           </div>
           {/* SFUI-21d (spec 09 กฎ 74 (b)): error ในเซลล์ของแถว = FieldError (inline) */}
           {error && <FieldError data-testid="product-error-message">{error}</FieldError>}

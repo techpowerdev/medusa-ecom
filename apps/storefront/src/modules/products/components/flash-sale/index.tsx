@@ -9,6 +9,7 @@ import {
   type FlashOffer,
   type FlashVariantPrice,
   FLASH_CARD_SOLD_OUT_TEXT,
+  campaignCardPrice,
   cardFlashPrices,
   countdownLabel,
   flashNoRightsText,
@@ -154,6 +155,11 @@ export function CardFlashPricesProvider({
   )
 }
 
+/** FS-44 (spec 03 กฎข้อ 49c): ข้อมูล flash ของสินค้าจาก `CardFlashPricesProvider` ที่ใกล้ที่สุด — ยังไม่ได้ข้อมูล/ไม่อยู่ในแคมเปญ → undefined */
+export function useCardFlashPrice(productId: string): CardFlash | undefined {
+  return useContext(CardFlashPricesContext)[productId]
+}
+
 /** FS-14: ราคา flash ของการ์ดจาก `CardFlashPricesProvider`; ไม่มีราคา flash → `fallback` (ราคาปกติ) */
 export function CardFlashPrice({
   productId,
@@ -162,8 +168,25 @@ export function CardFlashPrice({
   productId: string
   fallback: ReactNode
 }) {
-  const flash = useContext(CardFlashPricesContext)[productId]
+  const flash = useCardFlashPrice(productId)
   return <CardFlashView flash={flash} fallback={fallback} />
+}
+
+/**
+ * FS-44 (spec 03 กฎข้อ 49b): ราคาของสินค้าบนการ์ดแคมเปญหน้าแรก — ราคา flash เฉพาะของแคมเปญนี้ นอกนั้นราคาปกติ (`fallback`)
+ * ไม่มีป้าย `flash-card-sold-out` ต่อชิ้น (ป้ายระดับแคมเปญอยู่บนการ์ด — กฎข้อ 52)
+ */
+export function CampaignCardFlashPrice({
+  productId,
+  campaignId,
+  fallback,
+}: {
+  productId: string
+  campaignId: string
+  fallback: ReactNode
+}) {
+  const price = campaignCardPrice(useCardFlashPrice(productId), campaignId)
+  return price ? <FlashPrice price={price} /> : <>{fallback}</>
 }
 
 /**
@@ -182,8 +205,9 @@ export function CardFlashView({
   if ("sold_out" in flash) {
     return (
       <>
+        {/* CORE-109 (กฎข้อ 170): ป้ายไม่หักบรรทัด — กล่องราคาของการ์ด flex-wrap ให้ราคาขึ้นบรรทัดใหม่แทน */}
         <span
-          className="rounded-rounded bg-muted px-2 py-0.5 text-xs leading-5 font-normal text-muted-foreground"
+          className="whitespace-nowrap rounded-rounded bg-muted px-2 py-0.5 text-xs leading-5 font-normal text-muted-foreground"
           data-testid="flash-card-sold-out"
         >
           {FLASH_CARD_SOLD_OUT_TEXT}

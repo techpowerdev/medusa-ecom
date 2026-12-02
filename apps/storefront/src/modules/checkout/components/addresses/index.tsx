@@ -6,6 +6,7 @@ import compareAddresses from "@lib/util/compare-addresses"
 import { isDigitalOnlyCart } from "@lib/util/digital-checkout"
 import { HttpTypes } from "@medusajs/types"
 import Divider from "@modules/common/components/divider"
+import EmailText from "@modules/common/components/email-text"
 import Input from "@modules/common/components/input"
 import Spinner from "@modules/common/icons/spinner"
 import { CircleCheck } from "lucide-react"
@@ -146,7 +147,9 @@ const Addresses = ({
                   <p className="text-sm leading-[1.4rem] text-muted-foreground">
                     {cart.billing_address.phone}
                   </p>
-                  <p className="text-sm leading-[1.4rem] text-muted-foreground">{cart.email}</p>
+                  <p className="text-sm leading-[1.4rem] text-muted-foreground">
+                    <EmailText email={cart.email} />
+                  </p>
                 </div>
               </div>
             ) : cart && cart.shipping_address ? (
@@ -185,7 +188,8 @@ const Addresses = ({
                       className="text-sm leading-[1.4rem] text-muted-foreground"
                       data-testid="shipping-contact-email"
                     >
-                      {cart.email}
+                      {/* CORE-107 (กฎข้อ 168c): จุดตัดบรรทัดหลัง @ และก่อน . ของโดเมน */}
+                      <EmailText email={cart.email} />
                     </p>
                   </div>
 

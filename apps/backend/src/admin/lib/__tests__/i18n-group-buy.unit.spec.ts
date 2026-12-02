@@ -6,7 +6,7 @@ import { join } from "path"
 import { getI18n } from "react-i18next"
 
 import resources from "../../i18n"
-import { THAI, dashboardTranslations, flatten, missingEnumKeys, unionLiterals, type Json, type Resources } from "../../__tests__/i18n-check"
+import { THAI, flatten, missingEnumKeys, unionLiterals, type Json, type Resources } from "../../__tests__/i18n-check"
 import { FLASH_SALE_PARSE_OPTIONS, flashSaleFormSchema, positiveIntMessage } from "../flash-sale-form"
 import { customerLabel, groupProgress } from "../group-buy-campaign"
 import { CAMPAIGN_PARSE_OPTIONS, campaignFormSchema, emptyCampaignForm, toCampaignBody } from "../group-buy-form"
@@ -123,8 +123,7 @@ describe("AC-3 enum ของ group buy มี key ครบ (กฎ 7)", () => 
     ["groupMode", campaignFormSchema.shape.group_mode.options],
     ["targetType", campaignFormSchema.shape.target_type.options],
     ["discountType", campaignFormSchema.shape.discount_type.options],
-    // สถานะสินค้าของ Medusa (`ProductStatus`) ที่ picker แสดง
-    ["productStatus", ["draft", "proposed", "published", "rejected"]],
+    // productStatus.* ลบใน AF-30 (spec 05 กฎ 55a) — picker ใช้ ProductStatusCell ของ dashboard (คำแปลของ Medusa)
   ]
 
   it.each(ENUMS)("%s: %p", (prefix, values) => {
@@ -138,16 +137,6 @@ describe("AC-3 enum ของ group buy มี key ครบ (กฎ 7)", () => 
     }
     expect(en["targetValue.orders"]).toBe("{{value}} orders")
     expect(en["progress.people"]).toBe("{{current}} / {{target}} people")
-  })
-
-  // AI18N-N1 (nit review รอบ 46): ค่า th ของสถานะสินค้าเท่าคำแปลของ Medusa (`products.productStatus.*` ใน th.json ของ dashboard)
-  it("productStatus: ค่า th = th.json ของ @medusajs/dashboard", () => {
-    const dashboardTh = dashboardTranslations("th")
-    const th = flatten(resources.th[NS] as Json)
-    for (const value of ["draft", "proposed", "published", "rejected"]) {
-      expect(dashboardTh[`products.productStatus.${value}`]).toMatch(THAI)
-      expect(th[`productStatus.${value}`]).toBe(dashboardTh[`products.productStatus.${value}`])
-    }
   })
 })
 

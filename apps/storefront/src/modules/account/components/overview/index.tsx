@@ -76,7 +76,10 @@ const Overview = ({ customer, orders, hasGroupOrders = false }: OverviewProps) =
             <div className="flex flex-col gap-y-4">
               <div className="flex items-center justify-between gap-x-2">
                 <h3 className="text-base leading-6 font-semibold">คำสั่งซื้อล่าสุด</h3>
-                {((orders && orders.length > 0) || hasGroupOrders) && (
+                {/* CORE-110 (กฎข้อ 171b): ไม่มี order + GB-8 ล้ม → แสดงลิงก์คู่กับข้อความ error (หน้า orders แสดงรายละเอียดเอง) */}
+                {((orders && orders.length > 0) ||
+                  hasGroupOrders ||
+                  (orders && hasGroupOrders === null)) && (
                   <LocalizedClientLink
                     href="/account/orders"
                     className="text-xs leading-5 font-normal text-primary underline-offset-4 hover:underline"
@@ -144,10 +147,20 @@ const Overview = ({ customer, orders, hasGroupOrders = false }: OverviewProps) =
                     )
                   })}
                 </ul>
+              ) : orders === null || hasGroupOrders === null ? (
+                // CORE-110 (กฎข้อ 171a/b): `listOrders` ล้ม (ไม่ว่า GB-8 เป็นอย่างไร) หรือไม่มี order + GB-8 ล้ม → บอกว่าโหลดไม่สำเร็จ
+                // ไม่บอก "ยังไม่มีคำสั่งซื้อ" และไม่ปล่อยส่วนว่าง (style/ข้อความกลุ่มเดียวกับ `group-orders-error` ของหน้า orders)
+                <p
+                  className="text-sm leading-6 font-normal text-destructive"
+                  data-testid="overview-orders-error"
+                >
+                  {orders === null
+                    ? "โหลดคำสั่งซื้อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+                    : "โหลดคำสั่งซื้อแบบกลุ่มไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"}
+                </p>
               ) : (
                 // CORE-92 (กฎข้อ 148a): มีแต่ membership แบบกลุ่ม → ไม่บอกว่า "ยังไม่มีคำสั่งซื้อ" (มีลิงก์ "ดูทั้งหมด" แทน)
-                // CORE-98 (กฎข้อ 154a): GB-8 อ่านล้ม (`null`) → ไม่บอกเช่นกัน
-                hasGroupOrders === false && (
+                !hasGroupOrders && (
                   <span data-testid="no-orders-message">ยังไม่มีคำสั่งซื้อ</span>
                 )
               )}

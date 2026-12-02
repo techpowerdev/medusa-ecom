@@ -3,6 +3,7 @@ import DiscountCode from "@modules/checkout/components/discount-code"
 import CartTotals from "@modules/common/components/cart-totals"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
+import { isShippingPending } from "@lib/util/shipping-pending"
 
 const CheckoutSummary = ({
   cart,
@@ -23,7 +24,7 @@ const CheckoutSummary = ({
           สินค้าในตะกร้า
         </h2>
         <Divider className="my-6" />
-        <CartTotals totals={cart} />
+        <CartTotals totals={cart} shippingPending={isShippingPending(cart)} />
         <ItemsPreviewTemplate cart={cart} flashUnits={flashUnits} />
         <div className="my-6">
           <DiscountCode cart={cart} />

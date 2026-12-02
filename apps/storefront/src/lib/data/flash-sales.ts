@@ -15,6 +15,7 @@ import {
   flashMaybeEnded,
   mergeActiveFlashSales,
 } from "@lib/util/flash-sale"
+import { FetchError } from "@medusajs/js-sdk"
 import { HttpTypes } from "@medusajs/types"
 import { retrieveCart } from "./cart"
 import { getAuthHeaders } from "./cookies"
@@ -185,4 +186,25 @@ export async function listActiveFlashCampaigns(): Promise<FlashSale[]> {
     })
     .then(({ flash_sales }) => flash_sales ?? [])
     .catch(() => [])
+}
+
+export type FlashCampaignProductIds = { product_ids: string[]; count: number }
+
+/**
+ * FS-43/FS-44 (spec 03 กฎข้อ 49a, 50b, 51): id สินค้าของแคมเปญ flash (`GET /store/flash-sales/:campaign_id/products` ของ FS-42) เรียงใหม่ก่อน
+ * Data Cache `CATALOG_REVALIDATE_SECONDS` (ADR-017) — ค้างได้ ≤ 90 วินาทีหลังแก้ promotion
+ * 404 (ไม่ใช่แคมเปญ flash ที่ active) → null; ล้มด้วยเหตุอื่น → 0 ชิ้น (ไม่ทำให้หน้าพัง)
+ */
+export async function listFlashCampaignProductIds(
+  campaignId: string,
+  { limit, offset = 0 }: { limit: number; offset?: number }
+): Promise<FlashCampaignProductIds | null> {
+  return sdk.client
+    .fetch<FlashCampaignProductIds>(`/store/flash-sales/${encodeURIComponent(campaignId)}/products`, {
+      method: "GET",
+      query: { limit, offset },
+      next: { revalidate: CATALOG_REVALIDATE_SECONDS },
+    })
+    .then(({ product_ids, count }) => ({ product_ids: product_ids ?? [], count: count ?? 0 }))
+    .catch((error) => (error instanceof FetchError && error.status === 404 ? null : { product_ids: [], count: 0 }))
 }

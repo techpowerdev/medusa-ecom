@@ -2,8 +2,12 @@ import {
   calculateCommission,
   CommissionLineItem,
   CommissionProgram,
+  isLineItemInScope,
   isProgramActiveAt,
 } from "../commission"
+import { readFileSync } from "fs"
+import { join } from "path"
+import { countSetsBuiltFrom } from "./count-sets"
 
 const program = (overrides: Partial<CommissionProgram> = {}): CommissionProgram => ({
   commission_type: "percentage",
@@ -118,5 +122,52 @@ describe("isProgramActiveAt", () => {
     const at = new Date("2026-11-03T00:00:00Z")
     expect(isProgramActiveAt({ ...window, status: "draft" }, at)).toBe(false)
     expect(isProgramActiveAt({ ...window, status: "ended" }, at)).toBe(false)
+  })
+})
+
+// AF-29 (spec 05 กฎ 53, AC-273): product_ids — variant ใหม่ของสินค้าอยู่ในขอบเขตทันที
+describe("isLineItemInScope with product_ids", () => {
+  it("covers any variant of a listed product, including one created later", () => {
+    expect(isLineItemInScope({ product_ids: ["prod_a"] }, item({ product_id: "prod_a", variant_id: "variant_new" }))).toBe(true)
+  })
+
+  it("does not cover other products", () => {
+    expect(isLineItemInScope({ product_ids: ["prod_a"] }, item({ product_id: "prod_b" }))).toBe(false)
+  })
+
+  it("covers nothing for an empty list", () => {
+    expect(isLineItemInScope({ product_ids: [] }, item({ product_id: "prod_a" }))).toBe(false)
+  })
+
+  it("is a union with the other scope keys", () => {
+    const scope = { product_ids: ["prod_a"], variant_ids: ["variant_x"] }
+    expect(isLineItemInScope(scope, item({ product_id: "prod_z", variant_id: "variant_x" }))).toBe(true)
+    expect(isLineItemInScope(scope, item({ product_id: "prod_a", variant_id: "variant_y" }))).toBe(true)
+  })
+})
+
+describe("calculateCommission with many products (rule 53a)", () => {
+  const productIds = Array.from({ length: 50_000 }, (_, i) => `prod_${i}`)
+  const lines = Array.from({ length: 100 }, (_, i) =>
+    // ครึ่งหนึ่งอยู่ในขอบเขต (prod_<คู่ × 400>) อีกครึ่งเป็นสินค้านอกขอบเขต
+    item({ id: `li_${i}`, product_id: i % 2 ? `prod_out_${i}` : `prod_${i * 400}`, variant_id: `variant_${i}`, subtotal: 100 })
+  )
+
+  it("builds the product lookup once per program, not once per line, and pays the right lines", () => {
+    let result: ReturnType<typeof calculateCommission> = []
+    const built = countSetsBuiltFrom(productIds, () => {
+      result = calculateCommission(program({ scope: { product_ids: productIds } }), lines)
+    })
+
+    expect(built).toBe(1)
+    expect(result).toHaveLength(50)
+    expect(result.every((r) => Number(r.line_item_id.slice(3)) % 2 === 0 && r.amount === 10)).toBe(true)
+  })
+
+  it("has no Array.includes over product_ids/variant_ids in the scope utils (static)", () => {
+    for (const file of ["commission.ts", "attribution.ts", "portal.ts"]) {
+      const source = readFileSync(join(__dirname, "..", file), "utf-8")
+      expect(source).not.toMatch(/(product_ids|variant_ids)\??\.includes/)
+    }
   })
 })
