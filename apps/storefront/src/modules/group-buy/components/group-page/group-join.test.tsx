@@ -194,6 +194,10 @@ describe("AC-279 (1) group-join: <form> + react-hook-form (กฎ 107)", () => {
     // focus ช่องจำนวนแถวแรก (error ของรายการ) — setFocus ของ RHF ใช้ setTimeout หลัง effect
     await flush()
     expect(document.activeElement).toBe(byTestId("group-selection-quantity"))
+    // qa #741 N1: ช่องที่ได้ focus ผูกกับข้อความของรายการ
+    const quantity = byTestId("group-selection-quantity")!
+    expect(quantity.getAttribute("aria-invalid")).toBe("true")
+    expect(quantity.getAttribute("aria-describedby")?.split(" ")).toContain(byTestId("group-units-limit")!.id)
   })
 
   it("GB_SHIPPING_PROFILE_NOT_COVERED → group-shipping-option-error ผูกกับช่อง; เลือกวิธีจัดส่งอื่น → error หาย", async () => {

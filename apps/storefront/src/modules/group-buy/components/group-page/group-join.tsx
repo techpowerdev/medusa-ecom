@@ -111,9 +111,9 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
   const selectedAddress = addresses?.find((a) => a.id === addressId)
   const selectedShipping = prepared?.shipping_options.find((o) => o.id === shippingId)
   // SFUI-21d (spec 09 กฎ 74 (b)) + กฎ 107b: group-units-limit = FieldError ของ selection — เกินเพดานแสดงทันที (ข้อความเดิม), อื่นๆ จาก schema/server
-  const unitsLimit = overLimit
-    ? unitsLimitMessage(maxUnitsPerPerson, units)
-    : (selectionError?.root?.message ?? selectionError?.message)
+  // error ระดับรายการจาก schema/server (ไม่รวมเกินเพดานแบบสดที่ปุ่มถูก disabled อยู่แล้ว) — ผูกกับช่องจำนวนแถวแรก (ช่องที่ได้ focus)
+  const listError = selectionError?.root?.message ?? selectionError?.message
+  const unitsLimit = overLimit ? unitsLimitMessage(maxUnitsPerPerson, units) : listError
 
   useEffect(() => {
     if (busy || !focusAfter.current) return
@@ -127,9 +127,9 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
     form.setValue("shipping_option_id", "")
     form.clearErrors("shipping_option_id")
     // error ระดับรายการ (server: `selection`, schema: `selection.root` ของ field array) — คง error ของช่องจำนวนต่อแถวไว้
-    const { selection: listError } = form.formState.errors
-    if (listError?.message) form.clearErrors("selection")
-    if (listError?.root) form.clearErrors("selection.root" as FieldPath<GroupJoinValues>)
+    const { selection: errs } = form.formState.errors
+    if (errs?.message) form.clearErrors("selection")
+    if (errs?.root) form.clearErrors("selection.root" as FieldPath<GroupJoinValues>)
   }
 
   /** ถือ lock ไว้แล้ว (inFlight = true) — ทำ task แล้วปล่อย lock */
@@ -320,7 +320,9 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
                   control={control}
                   name={`selection.${index}.quantity`}
                   render={({ field, fieldState }) => (
-                    <Field className="w-auto" data-invalid={fieldState.invalid || undefined}>
+                    // w-20 shrink-0 บน Field: Field แนวตั้งให้ลูกเต็มความกว้าง ([&>*]:w-full) — กำหนดความกว้าง 80px เดิมที่ Field
+                    // ไม่ให้ช่องขยายตามเนื้อหาจนบีบชื่อสินค้า (qa #741 D1)
+                    <Field className="w-20 shrink-0" data-invalid={fieldState.invalid || (index === 0 && !!listError) || undefined}>
                       {/* กฎ 107b: ชื่อที่เข้าถึงได้เดิม (aria-label) → label ซ่อน */}
                       <FieldLabel htmlFor={`${id}-selection-${item.id}`} className="sr-only">
                         {`จำนวน ${variantTitle(item.variant_id)}`}
@@ -337,10 +339,19 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
                           // ยังไม่เคย submit (error จากปุ่มเลือกวิธีจัดส่ง) → ตรวจช่องนี้ใหม่ให้ error หายเมื่อค่าถูก (กฎ 100b)
                           if (fieldState.invalid) void form.trigger(field.name)
                         }}
-                        className="w-20"
+                        // ตัวอักษร 16px เท่า native input เดิมทุกขนาดจอ (Input ของ shadcn เป็น 14px ที่ md:) — qa #741 D1
+                        className="md:text-base"
                         disabled={busy}
                         data-testid="group-selection-quantity"
-                        {...invalidProps(fieldState.invalid, `${id}-selection-${item.id}-error`)}
+                        {...invalidProps(
+                          fieldState.invalid || (index === 0 && !!listError),
+                          [
+                            fieldState.invalid && `${id}-selection-${item.id}-error`,
+                            index === 0 && listError && `${id}-selection-error`,
+                          ]
+                            .filter(Boolean)
+                            .join(" ")
+                        )}
                       />
                       <FieldError
                         id={`${id}-selection-${item.id}-error`}

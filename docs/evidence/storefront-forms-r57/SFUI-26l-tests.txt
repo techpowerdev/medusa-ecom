@@ -1,5 +1,5 @@
 SFUI-26l — ชุดช่องเข้าร่วมกลุ่ม (spec 09 กฎ 107, AC-279) — ผลทดสอบในเครื่อง 2026-12-02 (Node 22.23.4)
-รอบ 2 (หลังคำตัดสินของ session หลัก: GB_UNITS_LIMIT_EXCEEDED → group-units-limit ตามกฎ 107c; แก้ e2e group-buy-join test 409 GB_UNITS_LIMIT_EXCEEDED)
+รอบ 3 (แก้ qa #741 D1 แถวรายการที่เลือก 375/1280 + N1 aria ของช่องจำนวนแรก) — ต่อจากรอบ 2 (หลังคำตัดสินของ session หลัก: GB_UNITS_LIMIT_EXCEEDED → group-units-limit ตามกฎ 107c; แก้ e2e group-buy-join test 409 GB_UNITS_LIMIT_EXCEEDED)
 
 == unit (Vitest) ของ task: src/lib/forms/group-join.test.ts + group-page/group-join.test.tsx ==
  Test Files  2 passed (2)
@@ -12,74 +12,79 @@ SFUI-26l — ชุดช่องเข้าร่วมกลุ่ม (spec 
 == static (pnpm --filter storefront test:e2e:unit ทั้งชุด) ==
   339 passed (รวม AC-279 (2) ใน sfui-26-forms.unit.spec.ts, AC-35 sfui-13 หลังลบแถว allow-list, AC-5 baseline, sfui-21-consistency)
 
-== e2e (Playwright chromium, build production ของ branch, Stripe test + stripe listen ของตัวเอง) — 18 ไฟล์ตาม AC-279 (3) (แก้เฉพาะ group-buy-join test 409 GB_UNITS_LIMIT_EXCEEDED ตามคำตัดสิน) ==
-  ✓   1 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:34:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง
+== e2e ใหม่ sfui-26l-group-join-layout.spec.ts (qa #741 D1) — Red บน build ของ commit ก่อนแก้ (2a9411f4) ==
+  ✘  375px: แถว group-selection-item — ช่องจำนวนกว้าง 80px ตัวอักษร 16px และชื่อสินค้าไม่ถูกบีบ
+  ✘  1280px: แถว group-selection-item — ช่องจำนวนกว้าง 80px ตัวอักษร 16px และชื่อสินค้าไม่ถูกบีบ
+  2 failed
+
+== e2e (Playwright chromium, build production ของ branch, Stripe test + stripe listen ของตัวเอง) — spec ใหม่ + 18 ไฟล์ตาม AC-279 (3) ==
+  ✓   2 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:34:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง
   ✓   3 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:65:5 › AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บัญชีใน nav (client navigation) → หน้า login พร้อม notice, cookie ถูกล้าง
-  ✓   2 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): PDP กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query)
+  ✓   1 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): PDP กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query)
   ✓   5 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): collection กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query)
   ✓   6 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): cart กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query)
-  ✓   4 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:86:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า
   ✓   7 [chromium] › e2e/core-103-login-return-to.spec.ts:57:5 › AC-208 (ข): หน้าบัญชีย่อย + token ค้าง (401) → login พร้อม return_to ของหน้าย่อย → กลับหน้าย่อย
-  ✓   9 [chromium] › e2e/core-103-login-return-to.spec.ts:82:5 › AC-208 (ค): หน้ากลุ่มที่มี query กด join (ยังไม่ login) → login → กลับหน้ากลุ่มพร้อม query เดิม
+  ✓   4 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:86:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า
+  ✓   8 [chromium] › e2e/core-103-login-return-to.spec.ts:82:5 › AC-208 (ค): หน้ากลุ่มที่มี query กด join (ยังไม่ login) → login → กลับหน้ากลุ่มพร้อม query เดิม
   ✓  10 [chromium] › e2e/core-103-login-return-to.spec.ts:94:5 › AC-208 (ง): ลิงก์บัญชีบนหน้า auth (verify-account / หน้า login เอง) ไม่พก return_to ของหน้า auth
   ✓  11 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/account/register → login แล้วอยู่ /th/account
-  ✓   8 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:131:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง
   ✓  12 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/account/reset-password?token=x → login แล้วอยู่ /th/account
-  ✓  13 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
-  ✓  14 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/verify-account?token=x → login แล้วอยู่ /th/account
-  ✓  16 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/affiliate/login → login แล้วอยู่ /th/account
-  ✓  15 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
-  ✓  17 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/api/session-expired?country_code=th → login แล้วอยู่ /th/account
-  ✓  18 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:195:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c)
-  ✓  19 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=//evil.example/th → login แล้วอยู่ /th/account
-  ✓  21 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=https://evil.example/th → login แล้วอยู่ /th/account
-  ✓  20 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:221:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม
-  ✓  22 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/\evil.example → login แล้วอยู่ /th/account
-  ✓  23 [chromium] › e2e/core-30-login-return.spec.ts:30:5 › AC-123: หน้ากลุ่ม — ไม่ login กด join → login พร้อม return_to → กลับหน้ากลุ่ม ไม่มี membership ใหม่
-  ✓  24 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/products/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa → login แล้วอยู่ /th/account
-  ✓  25 [chromium] › e2e/core-30-login-return.spec.ts:52:5 › AC-123: return_to ถูกแก้เป็น URL ภายนอก → login แล้วอยู่ที่ /th/account
-  ✓  26 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:38:5 › AC-125 checkout: ขั้น delivery ของ cart t-shirt มี Standard ไม่มี Digital delivery
+  ✓  13 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/verify-account?token=x → login แล้วอยู่ /th/account
+  ✓   9 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:131:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง
+  ✓  14 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/affiliate/login → login แล้วอยู่ /th/account
+  ✓  15 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+  ✓  16 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/api/session-expired?country_code=th → login แล้วอยู่ /th/account
+  ✓  17 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+  ✓  18 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=//evil.example/th → login แล้วอยู่ /th/account
+  ✓  20 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=https://evil.example/th → login แล้วอยู่ /th/account
+  ✓  19 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:195:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c)
+  ✓  21 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/\evil.example → login แล้วอยู่ /th/account
+  ✓  22 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:221:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม
+  ✓  23 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/products/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa → login แล้วอยู่ /th/account
+  ✓  24 [chromium] › e2e/core-30-login-return.spec.ts:30:5 › AC-123: หน้ากลุ่ม — ไม่ login กด join → login พร้อม return_to → กลับหน้ากลุ่ม ไม่มี membership ใหม่
+  ✓  26 [chromium] › e2e/core-30-login-return.spec.ts:52:5 › AC-123: return_to ถูกแก้เป็น URL ภายนอก → login แล้วอยู่ที่ /th/account
+  ✓  25 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:38:5 › AC-125 checkout: ขั้น delivery ของ cart t-shirt มี Standard ไม่มี Digital delivery
   ✓  28 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:60:5 › AC-125 หน้ากลุ่ม: หลังกด group-shipping-load ไม่มี option ของ Digital delivery
   ✓  29 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:128:7 › CORE-33 › AC-127 checkout: cart t-shirt ที่ค้าง Digital delivery ไม่มี radio ติ๊ก ปุ่ม disabled จนเลือก Standard
   ✓  30 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:178:7 › CORE-35 › AC-129 checkout: cart ค้าง Digital delivery เปิด step=payment/review ตรงๆ → กลับ delivery; เลือก Standard แล้วไป payment ได้
   ✓  31 [chromium] › e2e/group-buy-group-page.spec.ts:17:7 › หน้ากลุ่ม (AC-16a) › ไม่ login: จำนวนสมาชิก ความคืบหน้า นับถอยหลัง ลิงก์แชร์ และ reload หลังคนที่ 3 join
   ✓  32 [chromium] › e2e/group-buy-group-page.spec.ts:60:7 › หน้ากลุ่ม (AC-16a) › 375px: ไม่เลื่อนแนวนอน
   ✓  33 [chromium] › e2e/group-buy-group-page.spec.ts:71:7 › หน้ากลุ่ม (AC-16a) › token ไม่มีจริง → หน้าไม่พบ
-  ✓  27 [chromium] › e2e/core-30-login-return.spec.ts:61:5 › AC-123: หน้าแรก — ไม่ login กดสร้างทีม → login แล้วกลับ /th และจำนวนทีมไม่เพิ่ม
   ✓  34 [chromium] › e2e/group-buy-home-campaigns.spec.ts:176:5 › AC-48: การ์ด group buy 2 แบบ + การ์ด flash บนหน้าแรก ข้อความไทย
-  ✓  36 [chromium] › e2e/group-buy-home-campaigns.spec.ts:210:5 › AC-48: login แล้ว dblclick สร้างทีม → POST ครั้งเดียว ไปหน้าทีมใหม่ที่มีลิงก์แชร์ ไม่ join อัตโนมัติ
-  ✓  37 [chromium] › e2e/group-buy-home-campaigns.spec.ts:238:5 › AC-48: ยังไม่ login กดสร้างทีม → หน้า login และไม่สร้างทีม
-  ✓  38 [chromium] › e2e/group-buy-home-campaigns.spec.ts:248:5 › 375px: การ์ดแคมเปญไม่ทำให้หน้าเลื่อนแนวนอน
-  ✓  39 [chromium] › e2e/group-buy-home-campaigns.spec.ts:258:5 › AC-48: POST สร้างทีมตอบ 400 (ต้นแบบถูกแก้เป็น 2 สินค้า) → group-create-team-error ไทย ไม่เปลี่ยนหน้า
+  ✓  35 [chromium] › e2e/group-buy-home-campaigns.spec.ts:210:5 › AC-48: login แล้ว dblclick สร้างทีม → POST ครั้งเดียว ไปหน้าทีมใหม่ที่มีลิงก์แชร์ ไม่ join อัตโนมัติ
+  ✓  36 [chromium] › e2e/group-buy-home-campaigns.spec.ts:238:5 › AC-48: ยังไม่ login กดสร้างทีม → หน้า login และไม่สร้างทีม
+  ✓  37 [chromium] › e2e/group-buy-home-campaigns.spec.ts:248:5 › 375px: การ์ดแคมเปญไม่ทำให้หน้าเลื่อนแนวนอน
+  ✓  38 [chromium] › e2e/group-buy-home-campaigns.spec.ts:258:5 › AC-48: POST สร้างทีมตอบ 400 (ต้นแบบถูกแก้เป็น 2 สินค้า) → group-create-team-error ไทย ไม่เปลี่ยนหน้า
+  ✓  27 [chromium] › e2e/core-30-login-return.spec.ts:61:5 › AC-123: หน้าแรก — ไม่ login กดสร้างทีม → login แล้วกลับ /th และจำนวนทีมไม่เพิ่ม
   ✓  40 [chromium] › e2e/group-buy-not-started.spec.ts:32:7 › หน้ากลุ่ม: แคมเปญยังไม่เริ่ม และลิงก์แชร์ (AC-66) › (a) starts_at ในอนาคต → ไม่มีฟอร์ม join แสดงเวลาเริ่มเป็นภาษาไทย
-  ✓  35 [chromium] › e2e/group-buy-join.spec.ts:89:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › A: หลาย variant + ที่อยู่ H2 + วิธีส่ง → cart ใหม่ join ครั้งเดียว, cart C ไม่ถูกแตะ, aff ลง draft order
   ✓  41 [chromium] › e2e/group-buy-not-started.spec.ts:46:7 › หน้ากลุ่ม: แคมเปญยังไม่เริ่ม และลิงก์แชร์ (AC-66) › (b) แคมเปญเริ่มแล้ว → group-share-link เป็น /th/g/<token> และมีฟอร์ม join
-  ✓  43 [chromium] › e2e/group-buy-not-started.spec.ts:61:7 › หน้ากลุ่ม: นับถอยหลังเมื่อแคมเปญยังไม่เริ่ม (AC-70) › (a) starts_at ในอนาคต → ไม่มี group-countdown มี group-starts-at
-  ✓  44 [chromium] › e2e/group-buy-not-started.spec.ts:71:7 › หน้ากลุ่ม: นับถอยหลังเมื่อแคมเปญยังไม่เริ่ม (AC-70) › (b) แคมเปญเริ่มแล้ว → มี group-countdown ไม่มี group-starts-at
-  ✓  42 [chromium] › e2e/group-buy-join.spec.ts:171:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › B ไม่มีที่อยู่ → join disabled + ลิงก์เพิ่มที่อยู่, ไม่มี cart ใหม่
-  ✓  45 [chromium] › e2e/group-buy-ui-polish.spec.ts:36:7 › GB-12: UI ของ group buy (AC-51) › group-selection แสดงชื่อสินค้า + variant และราคาต่อชิ้นตาม GET /store/products
-  ✓  47 [chromium] › e2e/group-buy-ui-polish.spec.ts:84:7 › GB-12: UI ของ group buy (AC-51) › 375px: กล่องยืนยันออกจากกลุ่มสองแถว ปุ่มไม่ตัดคำ ไม่ล้นจอ; 639px สองแถว, 640/768/1280px แถวเดียว; ไม่มี no-orders-container
-  ✓  46 [chromium] › e2e/group-buy-join.spec.ts:185:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › รายการรวมเกิน max_units_per_person → group-units-limit และไม่มี cart ใหม่
-  ✓  48 [chromium] › e2e/group-buy-ui-polish.spec.ts:140:7 › GB-12: UI ของ group buy (AC-51) › ลูกค้าที่ไม่มีทั้ง order ปกติและคำสั่งซื้อแบบกลุ่ม → no-orders-container 1 อัน
-  ✓  50 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:145:7 › ฟอร์มคืนสินค้า › AC-34 (12c): ทุกแถว return-item-quantity/return-item-reason มี label ของตัวเองเหนือช่อง, labels[0] ชี้ถูกแถว, id ไม่ซ้ำ
-  ✓  49 [chromium] › e2e/group-buy-join.spec.ts:209:9 › join จากหน้ากลุ่ม (AC-28, AC-47) › join ตอบ 409 GB_GROUP_FULL → group-join-error ข้อความไทย และ C ไม่เปลี่ยน
-  ✓  51 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:170:7 › ฟอร์มคืนสินค้า › AC-34 (12c, กฎ 31a): option ของ return-item-quantity/return-item-reason เท่าเดิม (option ว่างเดิม)
-  ✓  53 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:222:7 › group buy join › AC-34 (12c): group-quantity/group-address-select/group-shipping-option มี label เหนือช่อง
-  ✓  52 [chromium] › e2e/group-buy-join.spec.ts:209:9 › join จากหน้ากลุ่ม (AC-28, AC-47) › join ตอบ 409 GB_UNITS_LIMIT_EXCEEDED → group-units-limit ข้อความไทย และ C ไม่เปลี่ยน
-  ✓  54 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:239:7 › group buy join › AC-34 (12c, กฎ 31a): option ของ select ใน group join เท่าเดิม — quantity/address ไม่มี option ว่าง, วิธีจัดส่งมีตัวเดียว
-  ✓  56 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:270:5 › AC-34 (12c): affiliate login และสมัคร — label เหนือช่อง, * ทุกช่อง (บังคับ), ไม่มี placeholder, label รหัสแนะนำคงเดิม
-  ✓  55 [chromium] › e2e/group-buy-join.spec.ts:234:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › กลุ่มหมดเวลาระหว่างอยู่บนหน้า → join ตอบ 400 และ group-join-error ยังแสดงหลังปุ่มหาย
-  ✓  58 [chromium] › e2e/group-buy-join.spec.ts:249:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › ยังไม่ login: กด join → หน้า login ไม่มี server action (ไม่มี join/cart ใหม่) (AC-47)
-  ✓  57 [chromium] › e2e/sfui-16-select.spec.ts:44:7 › 16a: ฟอร์มคืนสินค้า (AC-43) › return-item-quantity: Enter เปิด, ArrowDown + Enter เปลี่ยนค่า, Escape ไม่เปลี่ยน; เลือกเหตุผลแล้วข้อความ trigger = ข้อความของ item; สูง 36px
-  ✓  60 [chromium] › e2e/sfui-16-select.spec.ts:96:7 › 16a: group buy join (AC-43) › selectOptions ของ group-shipping-option มี placeholder เลือกวิธีจัดส่ง และไม่มี item value ว่าง; ทั้งสามช่องสูง 36px
-  ✓  59 [chromium] › e2e/sfui-18-thai-address.spec.ts:62:5 › AC-51: ที่อยู่ที่บันทึกไว้มี address_2 → checkout ส่งลง cart, สรุปของ checkout และหน้าคำสั่งซื้อเรียงแบบไทย
-  ✓  61 [chromium] › e2e/sfui-16-select.spec.ts:129:7 › SFUI-16b ที่อยู่ที่บันทึกไว้ (เดิม: ประเทศ) › AC-49: 390×844 แตะ shipping-address-select → shipping-address-options อยู่ในจอ เลือกได้ และไม่ล้นแนวนอน
-  ✓  62 [chromium] › e2e/sfui-18-thai-address.spec.ts:110:5 › AC-51: ที่อยู่เดิมไม่มี address_2/จังหวัด แสดงได้ ไม่มีจุลภาคหรือช่องว่างซ้อน
+  ✓  42 [chromium] › e2e/group-buy-not-started.spec.ts:61:7 › หน้ากลุ่ม: นับถอยหลังเมื่อแคมเปญยังไม่เริ่ม (AC-70) › (a) starts_at ในอนาคต → ไม่มี group-countdown มี group-starts-at
+  ✓  43 [chromium] › e2e/group-buy-not-started.spec.ts:71:7 › หน้ากลุ่ม: นับถอยหลังเมื่อแคมเปญยังไม่เริ่ม (AC-70) › (b) แคมเปญเริ่มแล้ว → มี group-countdown ไม่มี group-starts-at
+  ✓  44 [chromium] › e2e/group-buy-ui-polish.spec.ts:36:7 › GB-12: UI ของ group buy (AC-51) › group-selection แสดงชื่อสินค้า + variant และราคาต่อชิ้นตาม GET /store/products
+  ✓  45 [chromium] › e2e/group-buy-ui-polish.spec.ts:84:7 › GB-12: UI ของ group buy (AC-51) › 375px: กล่องยืนยันออกจากกลุ่มสองแถว ปุ่มไม่ตัดคำ ไม่ล้นจอ; 639px สองแถว, 640/768/1280px แถวเดียว; ไม่มี no-orders-container
+  ✓  46 [chromium] › e2e/group-buy-ui-polish.spec.ts:140:7 › GB-12: UI ของ group buy (AC-51) › ลูกค้าที่ไม่มีทั้ง order ปกติและคำสั่งซื้อแบบกลุ่ม → no-orders-container 1 อัน
+  ✓  39 [chromium] › e2e/group-buy-join.spec.ts:89:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › A: หลาย variant + ที่อยู่ H2 + วิธีส่ง → cart ใหม่ join ครั้งเดียว, cart C ไม่ถูกแตะ, aff ลง draft order
+  ✓  47 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:145:7 › ฟอร์มคืนสินค้า › AC-34 (12c): ทุกแถว return-item-quantity/return-item-reason มี label ของตัวเองเหนือช่อง, labels[0] ชี้ถูกแถว, id ไม่ซ้ำ
+  ✓  48 [chromium] › e2e/group-buy-join.spec.ts:171:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › B ไม่มีที่อยู่ → join disabled + ลิงก์เพิ่มที่อยู่, ไม่มี cart ใหม่
+  ✓  49 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:170:7 › ฟอร์มคืนสินค้า › AC-34 (12c, กฎ 31a): option ของ return-item-quantity/return-item-reason เท่าเดิม (option ว่างเดิม)
+  ✓  51 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:222:7 › group buy join › AC-34 (12c): group-quantity/group-address-select/group-shipping-option มี label เหนือช่อง
+  ✓  50 [chromium] › e2e/group-buy-join.spec.ts:185:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › รายการรวมเกิน max_units_per_person → group-units-limit และไม่มี cart ใหม่
+  ✓  52 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:239:7 › group buy join › AC-34 (12c, กฎ 31a): option ของ select ใน group join เท่าเดิม — quantity/address ไม่มี option ว่าง, วิธีจัดส่งมีตัวเดียว
+  ✓  54 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:270:5 › AC-34 (12c): affiliate login และสมัคร — label เหนือช่อง, * ทุกช่อง (บังคับ), ไม่มี placeholder, label รหัสแนะนำคงเดิม
+  ✓  55 [chromium] › e2e/sfui-16-select.spec.ts:44:7 › 16a: ฟอร์มคืนสินค้า (AC-43) › return-item-quantity: Enter เปิด, ArrowDown + Enter เปลี่ยนค่า, Escape ไม่เปลี่ยน; เลือกเหตุผลแล้วข้อความ trigger = ข้อความของ item; สูง 36px
+  ✓  53 [chromium] › e2e/group-buy-join.spec.ts:209:9 › join จากหน้ากลุ่ม (AC-28, AC-47) › join ตอบ 409 GB_GROUP_FULL → group-join-error ข้อความไทย และ C ไม่เปลี่ยน
+  ✓  56 [chromium] › e2e/sfui-16-select.spec.ts:96:7 › 16a: group buy join (AC-43) › selectOptions ของ group-shipping-option มี placeholder เลือกวิธีจัดส่ง และไม่มี item value ว่าง; ทั้งสามช่องสูง 36px
+  ✓  58 [chromium] › e2e/sfui-16-select.spec.ts:129:7 › SFUI-16b ที่อยู่ที่บันทึกไว้ (เดิม: ประเทศ) › AC-49: 390×844 แตะ shipping-address-select → shipping-address-options อยู่ในจอ เลือกได้ และไม่ล้นแนวนอน
+  ✓  57 [chromium] › e2e/group-buy-join.spec.ts:209:9 › join จากหน้ากลุ่ม (AC-28, AC-47) › join ตอบ 409 GB_UNITS_LIMIT_EXCEEDED → group-units-limit ข้อความไทย และ C ไม่เปลี่ยน
+  ✓  60 [chromium] › e2e/group-buy-join.spec.ts:234:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › กลุ่มหมดเวลาระหว่างอยู่บนหน้า → join ตอบ 400 และ group-join-error ยังแสดงหลังปุ่มหาย
+  ✓  61 [chromium] › e2e/group-buy-join.spec.ts:249:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › ยังไม่ login: กด join → หน้า login ไม่มี server action (ไม่มี join/cart ใหม่) (AC-47)
+  ✓  62 [chromium] › e2e/sfui-18-thai-address.spec.ts:62:5 › AC-51: ที่อยู่ที่บันทึกไว้มี address_2 → checkout ส่งลง cart, สรุปของ checkout และหน้าคำสั่งซื้อเรียงแบบไทย
+  ✓  63 [chromium] › e2e/sfui-18-thai-address.spec.ts:110:5 › AC-51: ที่อยู่เดิมไม่มี address_2/จังหวัด แสดงได้ ไม่มีจุลภาคหรือช่องว่างซ้อน
   ✓  64 [chromium] › e2e/sfui-18-thai-address.spec.ts:132:5 › AC-51: group join ด้วยที่อยู่ที่มี address_2 → cart ของกลุ่มมี address_2
   ✓  65 [chromium] › e2e/sfui-18-thai-address.spec.ts:204:5 › AC-52: checkout ที่อยู่จัดส่ง + ใบเสร็จ — ลำดับ/label แบบไทย และตำบลที่กรอกลง cart
   ✓  66 [chromium] › e2e/sfui-18-thai-address.spec.ts:281:5 › AC-52: บัญชี — เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: ลำดับ/label แบบไทย และตำบลที่กรอกถูกบันทึก
   ✓  67 [chromium] › e2e/sfui-18-thai-address.spec.ts:377:5 › AC-53: checkout — ตำบลว่าง → error ใต้ช่อง, ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE, ที่อยู่เดิมไม่มี address_2 ต้องกรอกตำบล
-  ✓  63 [chromium] › e2e/sfui-16-select.spec.ts:227:5 › AC-45: เลือก 2 ใน product-select-button → updateLineItem ถูกส่ง 1 ครั้ง, cart ใน backend จำนวน 2, ชื่อที่เข้าถึงได้ จำนวน
+  ✓  59 [chromium] › e2e/sfui-16-select.spec.ts:227:5 › AC-45: เลือก 2 ใน product-select-button → updateLineItem ถูกส่ง 1 ครั้ง, cart ใน backend จำนวน 2, ชื่อที่เข้าถึงได้ จำนวน
   ✓  69 [chromium] › e2e/sfui-16-select.spec.ts:262:7 › AC-49 (ตะกร้า): มือถือ 390×844 แตะ trigger แล้วกล่องรายการอยู่ในจอ › product-select-button-options อยู่ในจอทั้งกล่อง เลือกได้ และหน้าไม่ล้นแนวนอน
   ✓  70 [chromium] › e2e/sfui-16-select.spec.ts:325:9 › 16d: จำนวนบน PDP (AC-46) › ปิด JavaScript › ไม่มี select[name=quantity] ในหน้า และ product-quantity-select แสดง 1
   ✓  71 [chromium] › e2e/sfui-16-select.spec.ts:334:7 › 16d: จำนวนบน PDP (AC-46) › เปิด JS: product-quantity-select เป็น button[role=combobox] ชื่อ จำนวน, label อยู่เหนือ trigger, เลือก 3 แล้วเพิ่ม → cart qty 3
@@ -92,17 +97,19 @@ SFUI-26l — ชุดช่องเข้าร่วมกลุ่ม (spec 
   ✓  78 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:57:5 › AC-79: Enter ใน search drawer → /th/search?q= และ drawer ปิด; คำว่าง → ไม่ไปไหน
   ✓  79 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:78:5 › AC-80: /th/g/<token> ของแคมเปญ max_units_per_person=2 → ตัวเลือกจำนวน 2 ตัว และเพิ่มครบ 2 ชิ้นแล้วปุ่มเพิ่ม disabled
   ✓  80 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:106:5 › AC-81: portal affiliate ที่ 390/375 ปุ่มออกจากระบบตรงขอบชื่อ และเมนู 5 รายการบรรทัดเดียว; 1280 หัวแถวเดียว
-  ✓  81 [chromium] › e2e/sfui-5e-features.spec.ts:9:5 › หน้ากลุ่ม: ส่วนลด ลิงก์แชร์ และแถบความคืบหน้าใช้สี primary; ปุ่มเพิ่มในรายการเป็น outline ของ shadcn
-  ✓  82 [chromium] › e2e/sfui-8-floating-label.spec.ts:66:5 › AC-23 (2)(3): PDP และหน้า group buy — option-button และ label ของจำนวน 12px/20px/400 ไม่เลื่อน ไม่ทับ legend
-  ✓  83 [chromium] › e2e/sfui-9e-font.spec.ts:37:5 › AC-21: หน้ากลุ่ม /g/<token> คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
-  ✓  84 [chromium] › e2e/sfui-9e-font.spec.ts:55:5 › AC-21: คำสั่งซื้อแบบกลุ่มในหน้า account คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
-  ✓  85 [chromium] › e2e/sfui-9e-font.spec.ts:69:5 › AC-21: affiliate portal (login, earnings) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
-  ✓  86 [chromium] › e2e/sfui-9e-font.spec.ts:89:5 › AC-21: หน้าบัตรกำนัล (ยังไม่มีรายการ) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  81 [chromium] › e2e/sfui-26l-group-join-layout.spec.ts:13:7 › 375px: แถว group-selection-item — ช่องจำนวนกว้าง 80px ตัวอักษร 16px และชื่อสินค้าไม่ถูกบีบ
+  ✓  82 [chromium] › e2e/sfui-26l-group-join-layout.spec.ts:13:7 › 1280px: แถว group-selection-item — ช่องจำนวนกว้าง 80px ตัวอักษร 16px และชื่อสินค้าไม่ถูกบีบ
+  ✓  83 [chromium] › e2e/sfui-5e-features.spec.ts:9:5 › หน้ากลุ่ม: ส่วนลด ลิงก์แชร์ และแถบความคืบหน้าใช้สี primary; ปุ่มเพิ่มในรายการเป็น outline ของ shadcn
+  ✓  84 [chromium] › e2e/sfui-8-floating-label.spec.ts:66:5 › AC-23 (2)(3): PDP และหน้า group buy — option-button และ label ของจำนวน 12px/20px/400 ไม่เลื่อน ไม่ทับ legend
+  ✓  85 [chromium] › e2e/sfui-9e-font.spec.ts:37:5 › AC-21: หน้ากลุ่ม /g/<token> คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  86 [chromium] › e2e/sfui-9e-font.spec.ts:55:5 › AC-21: คำสั่งซื้อแบบกลุ่มในหน้า account คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  87 [chromium] › e2e/sfui-9e-font.spec.ts:69:5 › AC-21: affiliate portal (login, earnings) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  88 [chromium] › e2e/sfui-9e-font.spec.ts:89:5 › AC-21: หน้าบัตรกำนัล (ยังไม่มีรายการ) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
   ✓  74 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
-  ✓  87 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
-  ✓  88 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
-  ✓  89 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
-  89 passed (5.2m)
+  ✓  89 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  ✓  90 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓  91 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+  91 passed (4.3m)
 
 == lint / typecheck ==
   pnpm lint: 0 errors · pnpm typecheck: ผ่าน
