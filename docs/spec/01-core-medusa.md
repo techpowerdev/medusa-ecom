@@ -3549,7 +3549,7 @@ none — owner ยืนยัน 2026-12-01 ("ตามที่แนะนำ
 ## Follow-up รอบ 56 — บั๊ก UX ลูกค้า (2026-12-02 — owner สั่งทำทั้งหมด เรียงกลุ่ม 1 ก่อน)
 Status: accepted (owner 2026-12-02 สั่งทำ; ข้อ 15 "ค่าจัดส่ง → คำนวณในขั้นถัดไป" และข้อ 16 "Select จำนวน disabled ระหว่างอัปเดต" owner ตัดสินแล้ว — ปิดคำถามรอบ 49 ข้อนี้) ·
 ที่มา: ROADMAP "Backlog follow-up หลัง v0.4.0" (รอบ 49–55) + evidence `docs/evidence/{r51/SFUI-24a,core/CORE-96,core/CORE-104}/` — ตรวจทุกข้อกับโค้ดบน develop `97211f94` ·
-ต่อจากกฎข้อ 165, AC-209 (AC-210–214 เป็นของ SEC-2 spec 07, AC-215–223 ของการ์ด flash spec 03 รอบ 56 — รอบนี้ใช้ AC-235–245) · กลุ่ม 1 (ชำระเงิน/session) ส่วนใหญ่อยู่ใน spec 06 (PAY-29..31, กฎข้อ 31–33, AC-230–233);
+ต่อจากกฎข้อ 165, AC-209 (AC-210–214 เป็นของ SEC-2 spec 07, AC-215–223 ของการ์ด flash spec 03 รอบ 56 — รอบนี้ใช้ AC-235–246; CORE-114 เพิ่มจาก qa #717) · กลุ่ม 1 (ชำระเงิน/session) ส่วนใหญ่อยู่ใน spec 06 (PAY-29..31, กฎข้อ 31–33, AC-230–233);
 ข้อ 12 (draft order กลุ่ม) อยู่ใน spec 04 (GB-34, กฎข้อ 60, AC-234)
 Goal (owner's words): ดูรายการ 16 ข้อของ owner 2026-12-02 (ROADMAP รอบ 56) — หัวข้อนี้ครอบข้อ 5, 6 (กลุ่ม 1) และ 7–11, 13–16 (กลุ่ม 2)
 Out of scope: ข้อ 1–4 (spec 06), ข้อ 12 (spec 04); การ์ด flash sale แสดงสินค้า (spec 03 FS-42–44); ค่าส่งจริงแทน ฿10 (Q-F1 ก่อน go-live); refresh token อัตโนมัติ; backend
@@ -3570,6 +3570,7 @@ Out of scope: ข้อ 1–4 (spec 06), ข้อ 12 (spec 04); การ์ด
 | order ของลูกค้า / GB-8 | `listOrders` (Store API), `listGroupBuyMemberships` (GB-8) | ใช้ตามเดิม — แยกสถานะ "อ่านล้ม" (กฎข้อ 171) |
 | อ่าน cart ใน nav | `retrieveCart` ของ starter (+ `fresh`/`distinguishUnreadable` ของ CORE-19a/97) | ใช้ตามเดิม — server ใช้ `fresh` (กฎข้อ 174) |
 | จำค่าระหว่างไปหน้า login | — (Medusa/Next ไม่มี) | custom เล็ก: `sessionStorage` ของ browser ต่อแท็บ (กฎข้อ 172) — ไม่ใช่ cookie/state ฝั่ง server |
+| จำ "ต้องไปขั้น review เมื่อ session มา" ข้ามการ mount ใหม่ของขั้น payment | — (Medusa/starter ไม่มี; `PaymentWrapper` ของ starter สลับ `Elements` ↔ `<div>` เอง) | ขยาย holder เดิมของ CORE-112 (`PaymentChoice` ใน `payment-wrapper/payment-choice.ts` + `getContinue`/`setContinue`) — ไม่สร้าง store/context ตัวที่สอง |
 
 ### Data model / Workflows / API routes
 none (storefront เท่านั้น)
@@ -3615,6 +3616,16 @@ none (storefront เท่านั้น)
           (builder หาสาเหตุการเด้ง เช่น remount/state เริ่มจาก `activeSession` แล้วแนบใน PR)
 174. (CORE-113 — ข้อ 6 ส่วนที่ยังจริง) `CartButton` (`layout/components/cart-button/index.tsx`) บนหน้า dynamic อ่าน cart ด้วย `retrieveCart(cartId, undefined, { fresh: true })` (ไม่ใช้ data cache ที่ key ผูกกับ token)
      → token ที่ backend ไม่รับแล้วได้ "อ่านไม่ได้" (`undefined` → browser อ่านเอง → สถานะ error ของกฎข้อ 135/153c — ไม่แสดงจำนวนเก่า); หน้า static คงอ่านใน browser ตามเดิม; ไม่ล้าง JWT/ไม่ redirect (nav ไม่ใช่ flow ที่ต้องเป็นลูกค้า — กฎข้อ 153c)
+175. (CORE-114 — qa #717 CORE-112; มีบน develop `c6fd510f` ไม่ใช่ regression; ต่อจากกฎข้อ 71, 75b และ 173) Continue ของขั้น payment ที่ต้องรอ session (กฎข้อ 75b)
+     ต้องไปขั้น review ด้วย**การกดครั้งเดียว** แม้ `PaymentWrapper` สลับ `StripeWrapper` ↔ `<div>` (session เดิมเป็นบัตร/พร้อมเพย์ → manual หรือกลับกัน) จน `Payment` mount ใหม่:
+     (a) "ต้องไปต่อเมื่อ session มา" (`provider_id` ที่รอ + เวลาที่เริ่มรอตามกฎข้อ 71) เก็บใน holder ของ CORE-112 ที่อยู่เหนือจุด remount (`PaymentChoice.setContinue` ใน
+          `payment-wrapper/payment-choice.ts` — ไม่ใช่ `useRef`/`useState` ใน `Payment`) โดยเก็บก่อนเรียก action (RSC ที่มากับผลของ action อาจ mount `Payment` ใหม่ก่อน await คืน) และตั้งเวลาเริ่มรอเมื่อ action ok;
+          `Payment` ที่ mount ใหม่อ่านค่านี้: cart ใน props มี session ของ provider นั้น + `step=payment` → `router.push(?step=review)` **1 ครั้ง** แล้วล้างค่า;
+          ยังไม่มี → ล็อกปุ่มรอต่อแบบกฎข้อ 71 (refresh ที่ 5 วินาที, `payment-session-pending-error` ที่ 10 วินาที) โดยนับจากเวลาที่เก็บไว้ — remount ไม่เริ่มนับใหม่ (เลย 5 วินาทีแล้วไม่ refresh ซ้ำ)
+     (b) ค่าถูกล้างเมื่อ: ไปขั้น review แล้ว, ลูกค้าเลือกวิธีอื่น (`setPaymentMethod` — แบบเดิม), ออกจากขั้น payment (กด "แก้ไข" ขั้นอื่น — review #310 เดิม), action ล้ม หรือหมดเวลา 10 วินาที
+          → ไม่ดึงลูกค้ากลับไป review ทีหลัง และไม่ push ซ้ำ
+     (c) คงพฤติกรรมเดิม: `Elements` key ตามกฎข้อ 75c (บัตร = client secret, พร้อมเพย์ = provider), `retainOnEmpty` ของ PAY-27a, state พร้อมเพย์ของ CORE-52 — **ห้าม**แก้ด้วยการเปลี่ยนเงื่อนไขสลับ
+          wrapper/key (จุด remount คงเดิม แก้ที่ตำแหน่งของ state); ตัวเลือกที่แสดงหลัง remount = วิธีที่ลูกค้าเลือก (กฎข้อ 173b — holder เดียวกัน)
 
 ### Acceptance criteria (รอบ 56)
 - ☑ AC-235 (CORE-105, กฎข้อ 166a) e2e `e2e/core-105-cart-row-long-title.spec.ts` (prod build, 375×812 + 390×844, สินค้าที่ title เป็นคำเดียว ≥ 60 ตัวอักษร ไม่มีช่องว่าง — สร้างผ่าน admin API ใน test แล้วลบใน `finally`) ขั้น review ของ checkout:
@@ -3648,16 +3659,30 @@ none (storefront เท่านั้น)
   เลือก manual หลังเลิกรอ แล้ว rerender ด้วย cart ที่มี session บัตรใหม่ → `aria-checked` อยู่ที่ manual (builder แนบผลบน develop ใน PR); e2e `core-19f*`, `pay-14-stale-session`, unit Vitest `src/pay-16-*.test.ts`, `core-89-payment-summary-mobile`, `sfui-3d-payment` ผ่าน
 - ☑ AC-245 (CORE-113, กฎข้อ 174) unit Vitest render `CartButton` (mock `headers` มี host, cookie cart, `retrieveCart`): เรียก `retrieveCart` ด้วย `{ fresh: true }` (**ล้มบน develop**); `retrieveCart` คืน `null` (401/อ่านไม่ได้) → `CartDropdown` ได้ `cart` = `undefined`;
   e2e `core-97-nav-cart`, `core-72-cart-count-no-flash`, `core-91-cart-dropdown-known`, `core-77-cart-label-error`, `core-19a-nav-cart-search` ผ่าน (ฉากจริง "token เดิมถูกปฏิเสธหลัง restart backend" ทำซ้ำใน e2e ไม่ได้ — ใช้ unit + qa ด้วยมือบน prod build: เปลี่ยน JWT secret ของ backend แล้ว restart)
+- ☑ AC-246 (CORE-114, กฎข้อ 175) e2e `e2e/core-114-continue-after-remount.spec.ts` (prod build; ต้องมี Stripe key แบบ `core-19f` — `HAS_STRIPE_UI`; ลูกค้าใหม่ + `checkoutToPayment`):
+  (ก) เลือกบัตร (`payment-option-pp_stripe_stripe`) → รอ cart มี session บัตร (`cartPaymentState`) → เลือก manual (`payment-option-pp_system_default`) → คลิก `submit-payment-button` **ครั้งเดียว**
+      → URL มี `step=review` ภายใน 10 วินาทีและเห็น `submit-order-button` (แบบ `continueToReview` — ห้ามคลิกซ้ำ) (**ล้มบน develop** `c6fd510f` — ค้างที่ `step=payment` > 20 วินาที);
+      `payment-method-summary` = title ของ `pp_system_default` ใน `paymentInfoMap` ("ชำระเงินแบบแมนนวล"), cart มี session `[pp_system_default]` เท่านั้น, ไม่มี `payment-session-pending-error`;
+  (ข) เหมือน (ก) แต่เริ่มจากพร้อมเพย์ (`payment-option-pp_stripe-promptpay_stripe` → รอ `submit-payment-button` enabled) → manual → คลิกครั้งเดียว → review ภายใน 10 วินาที (**ล้มบน develop**);
+  (ค) manual → review (คลิกครั้งเดียว) → "แก้ไข" กลับขั้น payment → เลือกบัตร → `fillCard` 4242… → คลิกครั้งเดียว → review ภายใน 10 วินาที,
+      `payment-method-summary` = "บัตรเครดิต/เดบิต", cart มี session `[pp_stripe_stripe]` (regression guard ของทิศ `<div>` → `StripeWrapper`);
+  unit Vitest render `Payment` ของจริงภายใต้ holder ของ CORE-112 (`RadioGroup` ของ shadcn จริง; mock `initiatePaymentSession` ok, `useRouter`, fake timers) จำลอง remount ด้วย `key` ใหม่ของ `Payment`:
+  (1) เลือก manual + คลิก Continue → remount → rerender ด้วย cart ที่มี session manual → `router.push` ถูกเรียกด้วย `step=review` 1 ครั้ง (**ล้มบน develop** — 0 ครั้ง);
+  (2) remount ที่ 6 วินาทีหลัง action ok แล้ว cart ไม่มี session → ที่ 10 วินาที (นับจาก action ok) เห็น `payment-session-pending-error` และไม่ push;
+  (3) ระหว่างรอ → remount → เลือกวิธีอื่น หรือ `step` ≠ `payment` → cart มี session manual → ไม่ push;
+  e2e `core-19b-continue-to-review`, `core-19f-switch-payment-method`, `pay-14-stale-session`, `pay-27-promptpay-amount-changed`, `core-69-review-without-payment`, `sfui-3d-payment`,
+  `core-89-payment-summary-mobile`, `thai-ui-checkout` และ unit ของ CORE-112 (AC-244) + `src/pay-16-*.test.ts` ผ่าน
 
 ### Non-functional (รอบ 56)
 - CORE-113: หน้า dynamic ที่มี cookie cart ยิง `GET /store/carts/:id` แบบไม่ cache 1 ครั้งต่อการ render (แทน data cache) — ยอมรับ แลกกับไม่แสดงจำนวนเก่า (หน้า static ไม่เปลี่ยน); ทางอื่นไม่มี request เพิ่ม
 - CORE-111: เก็บใน `sessionStorage` เฉพาะ id สินค้า/variant + จำนวน (ไม่มีข้อมูลส่วนบุคคล)
+- CORE-114: ไม่มี request เพิ่ม (ไม่สร้าง session ซ้ำ — push ครั้งเดียวจาก cart ที่ refresh มาตามเดิม); state อยู่ใน memory ของแท็บเท่านั้น (ไม่ใช้ storage/URL)
 
 ### Test plan (รอบ 56)
 | ระดับ | AC |
 |---|---|
-| unit Vitest (component/helper render ของจริง ตามบทเรียน PAY-16 — ไม่ mock component UI ทั้งก้อน) | AC-236, AC-237, AC-239, AC-240, AC-242, AC-243, AC-244, AC-245 |
-| e2e prod build (Playwright, ระบุ path เต็ม) + qa | AC-235, AC-237, AC-238, AC-239, AC-240, AC-241, AC-243 |
+| unit Vitest (component/helper render ของจริง ตามบทเรียน PAY-16 — ไม่ mock component UI ทั้งก้อน) | AC-236, AC-237, AC-239, AC-240, AC-242, AC-243, AC-244, AC-245, AC-246 |
+| e2e prod build (Playwright, ระบุ path เต็ม) + qa | AC-235, AC-237, AC-238, AC-239, AC-240, AC-241, AC-243, AC-246 (Stripe — CI `storefront-e2e`; ในเครื่องเมื่อมี key) |
 
 TDD: ทุกข้อที่เขียน "ล้มบน develop" เขียนก่อน · regression: ก่อน push รัน e2e ทุก spec ที่อ้างหน้า/testid ที่แตะ (รายชื่อใน AC และ grep ใน `apps/storefront/e2e/`) · evidence `docs/evidence/r56/<TASK>/`
 
@@ -3666,6 +3691,7 @@ TDD: ทุกข้อที่เขียน "ล้มบน develop" เข
 |----|------|------|------|----|---------|------|------|
 | CORE-112 | ☑ — (กลุ่ม 1 ข้อ 5) radio ขั้น payment disabled ระหว่าง renew/รอ refresh + ไม่เด้งกลับ (กฎข้อ 173) | `modules/checkout/components/payment/index.tsx`, unit ใหม่ | ~20 LOC + ~150 test | AC-244 | PR เอกสารรอบ 56 | ✓ | `payment/index.tsx` (PAY-29 ไม่แตะ — ถ้า `usePlaceOrder` เปลี่ยน signature ตัวหลัง sync) |
 | CORE-113 | ☑ — (กลุ่ม 1 ข้อ 6) nav หน้า dynamic อ่าน cart สด (กฎข้อ 174) | `modules/layout/components/cart-button/index.tsx`, unit | ~3 LOC + ~60 test | AC-245 | PR เอกสารรอบ 56 | ✓ (qa ด้วยมือ restart backend) | — |
+| CORE-114 | ☑ — (ชำระเงิน — qa #717) Continue ขั้น payment ครั้งเดียวไป review แม้ wrapper สลับ Stripe ↔ manual จน `Payment` remount (กฎข้อ 175) | `modules/checkout/components/payment/index.tsx`, `modules/checkout/components/payment-wrapper/payment-choice.ts` (holder ของ CORE-112), unit ใหม่ `src/core-114-continue-after-remount.test.tsx`, e2e ใหม่ `e2e/core-114-continue-after-remount.spec.ts` | ~40 LOC + ~220 test | AC-246 | CORE-112 (#717) | ✓ | `payment/index.tsx`, `payment-choice.ts` กับ CORE-112 (เริ่มหลัง #717 merge — ไม่ขนาน); PAY-29 ถ้าเปลี่ยน `usePlaceOrder` ตัวหลัง sync |
 | CORE-105 | ☑ — (ข้อ 7, 16) แถวสินค้า: ชื่อยาวใน preview ไม่ดันราคา + Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166) | `modules/cart/components/item/index.tsx`, unit + e2e ใหม่ | ~10 LOC + ~180 test | AC-235, AC-236 | PR เอกสารรอบ 56 | ✓ | — |
 | CORE-106 | ☑ — (ข้อ 15) "ค่าจัดส่ง: คำนวณในขั้นถัดไป" ก่อนเลือกวิธีจัดส่ง (กฎข้อ 167) | `modules/common/components/cart-totals/index.tsx`, `modules/cart/templates/summary.tsx`, `modules/checkout/templates/checkout-summary/index.tsx`, unit (`src/sfui-24a-cart-totals.test.ts` เพิ่มเคส) + e2e ใหม่ | ~25 LOC + ~150 test | AC-237 | PR เอกสารรอบ 56 | ✓ | — |
 | CORE-107 | ☑ — (ข้อ 8) อีเมลยาวไม่ล้น/ไม่ตัดกลางโดเมน (กฎข้อ 168) | `modules/order/components/{shipping-details,order-details}/index.tsx`, `modules/checkout/components/addresses/index.tsx`, component อีเมลใหม่ใน `modules/common/components/`, e2e ใหม่ | ~45 LOC + ~150 test | AC-238 | PR เอกสารรอบ 56 | ✓ | — |
@@ -3675,9 +3701,10 @@ TDD: ทุกข้อที่เขียน "ล้มบน develop" เข
 | CORE-111 | ☑ — (ข้อ 13) จำนวนบน PDP คงค่าหลัง login แล้วกลับหน้าสินค้า (กฎข้อ 172) | `modules/products/components/product-actions/index.tsx`, helper ใหม่ `lib/util/` (+ test), e2e `core-104-add-to-cart-return.spec.ts` | ~40 LOC + ~120 test | AC-243 | PR เอกสารรอบ 56 | ✓ | `product-actions/index.tsx` — FS-42–44 ไม่แตะ (ถ้าแตะภายหลัง ตัวที่ merge ทีหลัง sync) |
 
 ลำดับ (owner 2026-12-02 — ขนาน): กลุ่มชำระเงิน PAY-29, PAY-30, PAY-31 (spec 06), CORE-112, CORE-113 นำ · FS-42→43→44 (spec 03) ขนานไป · ที่เหลือ CORE-105, CORE-106, CORE-107, CORE-108, CORE-109, CORE-110, GB-34 (spec 04), CORE-111 ตามมา (CORE-109 ทำได้ทันที) ·
-ทุกตัวขนานกันได้ (∥) — ไม่มีไฟล์ร่วมกันใน spec 01 รอบ 56; ไฟล์ร่วมข้าม spec: ดูคอลัมน์ "ชนไฟล์" และ spec 06 รอบ 56
+ทุกตัวขนานกันได้ (∥) — ไม่มีไฟล์ร่วมกันใน spec 01 รอบ 56; ไฟล์ร่วมข้าม spec: ดูคอลัมน์ "ชนไฟล์" และ spec 06 รอบ 56 · CORE-114 หลัง CORE-112 (#717) merge (ไฟล์เดียวกัน + ใช้ holder ของ CORE-112) — ∥ กับ task อื่นของรอบ 56
 
 ### Open questions (รอบ 56)
 none — คำตัดสินของ planner (แก้ได้ถ้า owner ไม่เห็นด้วย): (1) chip ของ deep link "Default option" แสดง "สินค้าที่ไม่มีตัวเลือก" (ยังลบได้) แทนการซ่อน chip/ลบตัวกรองเอง — ลูกค้ายังรู้ว่ามีตัวกรองอยู่;
 (2) "คำนวณในขั้นถัดไป" ใช้ข้อความเดียวรวมถึงขั้น delivery ก่อนเลือก (ข้อความ owner); (3) จำนวนบน PDP จำด้วย `sessionStorage` ต่อแท็บ 30 นาที (ไม่แตะ URL ของ AC-209);
-(4) nav หน้า dynamic อ่าน cart แบบไม่ cache (+1 request ต่อการ render หน้า dynamic ที่มี cookie cart); (5) vouchers คงรูปปุ่มก่อน/ถัดไป (ไม่เปลี่ยนเป็นเลขหน้า) เพื่อคง testid/e2e เดิม
+(4) nav หน้า dynamic อ่าน cart แบบไม่ cache (+1 request ต่อการ render หน้า dynamic ที่มี cookie cart); (5) vouchers คงรูปปุ่มก่อน/ถัดไป (ไม่เปลี่ยนเป็นเลขหน้า) เพื่อคง testid/e2e เดิม;
+(6) CORE-114 แก้ด้วยการย้าย state "ไปต่อเมื่อ session มา" ขึ้นไปที่ holder ของ CORE-112 ไม่ใช่เลิกสลับ `Elements` ↔ `<div>` (การสลับ/key จำเป็นตามกฎข้อ 75c, CORE-52, PAY-27a)

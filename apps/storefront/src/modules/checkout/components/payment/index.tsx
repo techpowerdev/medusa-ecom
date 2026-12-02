@@ -70,22 +70,28 @@ const Payment = ({
   // CORE-112 (กฎข้อ 173b): session บัตรใหม่ (secret ใหม่) ทำให้ Elements mount ขั้นนี้ใหม่ — ถ้าเริ่มจาก activeSession อย่างเดียว
   // ตัวเลือกที่ลูกค้าเปลี่ยนหลังเลิกรอ refresh จะเด้งกลับวิธีเดิม จึงเริ่มจากวิธีที่ลูกค้าเลือกล่าสุดเมื่อมี session (ไม่มี session = เดิม)
   const choice = useContext(PaymentChoiceContext)
+  // CORE-114 (กฎข้อ 175a): Continue ที่รอ session จาก `Payment` ตัวก่อน remount (wrapper สลับ StripeWrapper ↔ `<div>`) — ทำต่อจากเดิม
+  const [resumed] = useState(() => choice?.getContinue() ?? null)
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(() =>
-    activeSession ? choice?.get() ?? activeSession.provider_id : ""
+    activeSession
+      ? choice?.get() ?? activeSession.provider_id
+      : resumed?.method ?? ""
   )
   // CORE-19b (AC-64): server action สร้าง session คืนผลก่อน router นำ cart ใหม่มาใส่ props — ช่วงนั้นปุ่ม
   // Continue จะเห็น cart เก่า (ยังไม่มี session) แล้วสร้างซ้ำ (PI แรกถูก cancel) และค้างที่ขั้น payment
   // จึงล็อกปุ่มต่อจนกว่า cart ใน props มี session ของ provider ที่เพิ่งสร้าง
   const [awaitingSessionFor, setAwaitingSessionFor] = useState<string | null>(
-    null
+    resumed?.method ?? null
   )
+  // เวลาที่เริ่มรอ (กฎข้อ 71) — remount ไม่เริ่มนับใหม่ (กฎข้อ 175a); null = เริ่มนับเมื่อ timer เริ่ม
+  const awaitingSince = useRef<number | null>(resumed?.since ?? null)
   const sessionNotInCartYet =
     awaitingSessionFor !== null &&
     activeSession?.provider_id !== awaitingSessionFor
   // CORE-19e (กฎข้อ 71): RSC refresh อาจไม่มาถึง → ปุ่มต้องไม่ล็อกค้างถาวร
   const [sessionPendingError, setSessionPendingError] = useState(false)
   // CORE-19f (กฎข้อ 75 b): Continue ที่ต้องสร้าง session → ไปขั้น review หลัง cart ใน props มี session นั้นแล้ว
-  const continueWhenSessionArrives = useRef(false)
+  const continueWhenSessionArrives = useRef(resumed !== null)
 
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -191,6 +197,7 @@ const Payment = ({
     setAwaitingSessionFor(null)
     setSessionPendingError(false)
     continueWhenSessionArrives.current = false
+    choice?.setContinue(null)
     // PAY-2: PromptPay สร้าง session ทันทีที่เลือกเหมือนบัตร (QR พร้อมในขั้น review)
     if (isStripeLike(method) || isPromptPay(method)) {
       // ล็อกปุ่ม Continue จนสร้าง session เสร็จ — ไม่งั้น handleSubmit สร้างซ้ำ แล้ว PaymentIntent
@@ -200,6 +207,7 @@ const Payment = ({
       if (failure) {
         setError(failure)
       } else {
+        awaitingSince.current = Date.now()
         setAwaitingSessionFor(method)
       }
       setIsLoading(false)
@@ -242,12 +250,19 @@ const Payment = ({
         activeSession?.provider_id === selectedPaymentMethod
 
       if (!checkActiveSession) {
+        // CORE-114 (กฎข้อ 175a): เก็บใน holder ก่อนเรียก action — RSC ที่มากับผลของ action อาจ mount `Payment` ใหม่
+        // (session เปลี่ยนชนิด → wrapper สลับ) ก่อนบรรทัดหลัง await ทำงาน; ตัวที่ mount ใหม่อ่านค่านี้ไปขั้น review ต่อ
+        const pending = { method: selectedPaymentMethod, since: Date.now() }
+        choice?.setContinue(pending)
         const failure = await paymentSessionError(cart, selectedPaymentMethod)
         if (failure) {
+          if (choice?.getContinue() === pending) choice.setContinue(null)
           return setError(failure)
         }
         // CORE-19f (กฎข้อ 75 b): cart ใน props ยังไม่มี session นี้ → ไปขั้น review ตอนนี้ส่วนการชำระเงินจะว่าง
         // จึงล็อกรอ session อีกรอบ (refresh/timeout ของกฎข้อ 71) แล้วไปขั้น review เมื่อ cart มี session
+        pending.since = Date.now()
+        awaitingSince.current = pending.since
         continueWhenSessionArrives.current = true
         return setAwaitingSessionFor(selectedPaymentMethod)
       }
@@ -271,25 +286,34 @@ const Payment = ({
 
   // CORE-19e (กฎข้อ 71): ล็อกเกิน 5 วินาที → refresh 1 ครั้ง; 10 วินาที → ปลดล็อก + error
   // cart ได้ session เมื่อใด sessionNotInCartYet เป็น false แล้ว cleanup ยกเลิก timer ทั้งคู่
+  // CORE-114 (กฎข้อ 175a): นับจาก `awaitingSince` — `Payment` ที่ mount ใหม่ระหว่างรอไม่เริ่มนับใหม่ (เลย 5 วินาทีแล้วไม่ refresh ซ้ำ)
   useEffect(() => {
     if (!sessionNotInCartYet) {
+      awaitingSince.current = null
       return
     }
-    const refreshTimer = setTimeout(() => router.refresh(), 5_000)
+    const elapsed = Date.now() - (awaitingSince.current ??= Date.now())
+    const refreshTimer =
+      elapsed < 5_000
+        ? setTimeout(() => router.refresh(), 5_000 - elapsed)
+        : undefined
     const unlockTimer = setTimeout(() => {
       setAwaitingSessionFor(null)
       setSessionPendingError(true)
-    }, 10_000)
+      continueWhenSessionArrives.current = false
+      choice?.setContinue(null)
+    }, Math.max(0, 10_000 - elapsed))
     return () => {
-      clearTimeout(refreshTimer)
+      if (refreshTimer) clearTimeout(refreshTimer)
       clearTimeout(unlockTimer)
     }
-  }, [sessionNotInCartYet, router])
+  }, [sessionNotInCartYet, router, choice])
 
   useEffect(() => {
     // ลูกค้ากด "แก้ไข" ขั้นอื่นระหว่างรอ → ไม่ดึงกลับไปขั้น review (review #310)
     if (!isOpen) {
       continueWhenSessionArrives.current = false
+      choice?.setContinue(null)
       return
     }
     if (
@@ -298,6 +322,7 @@ const Payment = ({
       !sessionNotInCartYet
     ) {
       continueWhenSessionArrives.current = false
+      choice?.setContinue(null)
       router.push(pathname + "?" + createQueryString("step", "review"), {
         scroll: false,
       })
@@ -309,6 +334,7 @@ const Payment = ({
     router,
     pathname,
     createQueryString,
+    choice,
   ])
 
   return (

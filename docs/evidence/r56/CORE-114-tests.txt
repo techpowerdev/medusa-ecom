@@ -1,0 +1,46 @@
+# CORE-114 (spec 01 กฎข้อ 175, AC-246) — ผล test (2026-12-02, builder)
+
+## 1. Red บนโค้ดของ develop 9bf71287 (payment/index.tsx + payment-wrapper/payment-choice.ts ของ develop)
+cmd: pnpm --filter storefront exec vitest run src/core-114-continue-after-remount.test.tsx
+     × (1) remount แล้ว cart มี session manual → push ไป review 1 ครั้ง 94ms
+     × (1) ผ่าน PaymentWrapper จริง (StripeWrapper → <div>) → push ไป review 1 ครั้ง 17ms
+     × (2) remount ที่ 6 วินาทีแล้ว cart ยังไม่มี session → ที่ 10 วินาที (นับจาก action ok) ขึ้น error และไม่ push 15ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 2 passed (5)
+AssertionError: expected +0 to be 1   ← (1) router.push ไป review 0 ครั้งหลัง remount
+AssertionError: expected null not to be null   ← (2) Payment ที่ mount ใหม่ไม่รู้ว่ารออยู่ → ไม่มี payment-session-pending-error
+(3) ผ่านบน develop โดยธรรมชาติ (develop ไม่ push เลย) — เป็น guard ของ (b) หลังแก้
+
+cmd: playwright test --project=chromium --retries=0 e2e/core-114-continue-after-remount.spec.ts (prod build ของ develop)
+  ✘ (ก) session บัตร → manual → คลิกครั้งเดียว → review แสดง manual
+  ✘ (ข) session พร้อมเพย์ → manual → คลิกครั้งเดียว → review แสดง manual
+  ✓ (ค) manual → review → แก้ไข → บัตร → คลิกครั้งเดียว → review แสดงบัตร
+  Error: expect(page).toHaveURL(/[?&]step=review/) — Received ".../th/checkout?step=payment" (ค้างที่ขั้น payment)
+  2 failed, 1 passed
+
+สาเหตุ: PaymentWrapper คืน <StripeWrapper> เมื่อ session เป็นบัตร/พร้อมเพย์ และ <div> เมื่อเป็น manual → ชนิด element เปลี่ยน
+→ Payment mount ใหม่ → continueWhenSessionArrives (ref), awaitingSessionFor และ timer ของกฎข้อ 71 หาย → ไม่มีใคร push ไป review
+
+## 2. Green: unit
+cmd: pnpm --filter storefront exec vitest run src/core-114-continue-after-remount.test.tsx src/core-112-payment-radio-renew.test.ts src/core-19f-*.test.ts src/pay-16-*.test.ts
+ Test Files  7 passed (7)
+      Tests  35 passed (35)
+cmd: pnpm --filter storefront test:unit
+ Test Files  174 passed (174)
+      Tests  2450 passed (2450)
+cmd: pnpm --filter storefront test:e2e:unit
+  326 passed
+
+## 3. lint/typecheck
+pnpm lint → 0 errors (warning เดิม 29 ตัว ไม่มีตัวใหม่จาก diff นี้); pnpm typecheck → ผ่าน
+
+## 4. e2e (prod build ในเครื่อง, Stripe test mode + stripe listen, backend :9610, storefront :8610, --retries=0)
+cmd: playwright test --project=chromium --repeat-each=3 e2e/core-114-continue-after-remount.spec.ts
+  9 passed (3 เคส × 3 รอบ)
+
+ทุก spec ที่อ้าง testid ของขั้น payment (grep submit-payment-button|payment-session-pending-error|payment-option-|edit-payment-button — 44 ไฟล์):
+affiliate-last-click.spec.ts core-19f-switch-payment-method.spec.ts core-19b-continue-to-review.spec.ts core-60-cart-subtotal-label.spec.ts core-32-shipping-profile-filter.spec.ts core-57-cart-totals.spec.ts core-69-review-without-payment.spec.ts core-4e-checkout-polish.spec.ts core-41-checkout-first-step.spec.ts core-76-place-order-outcome.spec.ts ev-7c-digital-only-checkout.spec.ts core-95-payment-received-notice.spec.ts core-store.spec.ts ev-7d-digital-only-totals.spec.ts fs-22-refunded-notice.spec.ts flash-sale-fs15.spec.ts fs-21-customer-limit.spec.ts fs-28-flash-ended.spec.ts fs-24-card-race-refund.spec.ts fs-38-cart-reprice-retry.spec.ts fs-34-split-rows.spec.ts fs-35-flash-allocation-changed.spec.ts group-buy-account-orders.spec.ts pay-26-shared-stripe-customer.spec.ts pay-17-stripe-error-thai.spec.ts pay-29-promptpay-session-expired.spec.ts pay-14-stale-session.spec.ts pay-27-promptpay-amount-changed.spec.ts pay-30-cart-edit-paid-message.spec.ts pay-19-promptpay-refunded-reload.spec.ts payments-order-pay.spec.ts pay-29-place-order-session-expired.spec.ts payments.spec.ts pay-9-refunded-cart-repay.spec.ts pay-28-cart-edit-paid-guard.spec.ts pay-31-order-pay-decline.spec.ts sfui-19-button-size.spec.ts sfui-24c-line-rows.spec.ts sfui-23-followups.spec.ts sfui-21c-choice-card.spec.ts sfui-24a-cart-totals.spec.ts sfui-3d-payment.spec.ts sfui-9c-font.spec.ts thai-ui-checkout.spec.ts 
+  135 passed, 1 skipped (pay-19-promptpay-refunded-reload — ต้องมี E2E_PROMPTPAY_REFUND_EMAIL; รอ CI) (21.5m)
+
+หลังแก้ type (clearTimeout) build ใหม่แล้วรันซ้ำ: core-19b-continue-to-review, core-19f-switch-payment-method, pay-14-stale-session, core-69-review-without-payment,
+sfui-3d-payment, core-89-payment-summary-mobile, thai-ui-checkout, pay-27-promptpay-amount-changed → 30 passed (5.3m)
