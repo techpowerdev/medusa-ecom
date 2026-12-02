@@ -2,6 +2,7 @@
 import { Button } from "@/components/button"
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { setShippingMethod } from "@lib/data/cart"
 import { calculatePriceForShippingOption } from "@lib/data/fulfillment"
@@ -12,7 +13,7 @@ import { selectedShippingOptionId, shippingOptionsForCart } from "@lib/util/ship
 import { HttpTypes } from "@medusajs/types"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import Divider from "@modules/common/components/divider"
-import { CircleCheck, LoaderCircle } from "lucide-react"
+import { CircleCheck } from "lucide-react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useId, useState } from "react"
 
@@ -255,7 +256,7 @@ const Shipping: React.FC<ShippingProps> = ({
                                   currency_code: cart?.currency_code,
                                 })
                               ) : isLoadingPrices ? (
-                                <LoaderCircle className="size-4 animate-spin" />
+                                <Spinner aria-label="กำลังโหลด" />
                               ) : (
                                 "-"
                               )}

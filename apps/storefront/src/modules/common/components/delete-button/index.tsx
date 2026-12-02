@@ -3,8 +3,9 @@ import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
-import { LoaderCircle, Trash2 } from "lucide-react"
+import { Trash2 } from "lucide-react"
 import { useState } from "react"
 
 // CORE-19c (spec 01 กฎข้อ 64): ลบล้มต้องบอกผู้ใช้ ไม่กลืน error เงียบ
@@ -48,7 +49,8 @@ const DeleteButton = ({
   }
 
   const icon = isDeleting ? (
-    <LoaderCircle className="animate-spin" data-testid="cart-item-remove-spinner" />
+    // SFUI-26j (กฎ 105): Spinner ของ shadcn (size-4 = ขนาดเดิมที่ปุ่มกำหนดให้ svg)
+    <Spinner aria-label="กำลังโหลด" data-testid="cart-item-remove-spinner" />
   ) : (
     <Trash2 />
   )
