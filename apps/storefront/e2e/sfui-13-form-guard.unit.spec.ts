@@ -278,6 +278,8 @@ test("AC-35 (กฎ 28–30): ทุก Input/CountrySelect/Checkbox ของ c
   // SFUI-20b (กฎ 70): CountrySelect ของ checkout ถูกลบ (4 ฟอร์ม) → 72 − 4
   // − 6: SFUI-26i ฟอร์ม affiliate login/สมัคร ประกอบ Controller + Field + Input/PasswordInput ตรงที่ใช้ (spec 09 กฎ 99 — ไม่ใช่ component ของ common)
   // − 1: SFUI-26g discount-input ประกอบ Controller + Field + Input ของ ui ตรงที่ใช้ (spec 09 กฎ 99 — ไม่ใช่ component ของ common)
+  // − 7: SFUI-26b (spec 09 AC-269 หมายเหตุ session หลัก 2026-12-02) login (email, password) + สมัคร (first_name, last_name, email, phone, password)
+  //   ย้ายเป็น Controller + Field + Input/PasswordInput ของ shadcn (กฎ 99) — ไม่ใช่ Input ของ common แล้ว → 68 − 7
   expect(counted).toBe(__COUNTER__)
 })
 
