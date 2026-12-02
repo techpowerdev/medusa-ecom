@@ -152,9 +152,7 @@ const spins = (el: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
  * ไฟล์ของ SFUI-26d/26f (spinner ของไฟล์นี้ย้ายใน task นั้น — ตาราง Tasks รอบ 57) ยัง import `common/icons/spinner` ได้จนกว่า task นั้น merge
  * แถวที่ไม่ import แล้วต้องลบออก (test ข้างล่างตรวจว่าแถวที่เหลือยังใช้จริง) — เมื่อว่างให้ลบ `common/icons/spinner.tsx`
  */
-const LEGACY_SPINNER_PENDING = [
-  "src/modules/checkout/components/addresses/index.tsx", // SFUI-26f
-]
+const LEGACY_SPINNER_PENDING: string[] = []
 
 test.describe("AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn", () => {
   test("src/components/ui/spinner.tsx เป็นผลของ CLI ที่อยู่ใน shadcn-ui.json (AC-19)", () => {

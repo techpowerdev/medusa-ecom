@@ -114,8 +114,9 @@ describe("setAddresses: ช่องไม่บังคับ (กฎข้อ
   })
 
   // SFUI-18a (spec 09 กฎ 56, AC-50): ตำบล/แขวง (address_2) อ่านจากฟอร์มและตัด white space/zero-width เหมือนช่องอื่น (เดิมส่ง "" เสมอ)
-  // SFUI-18c (กฎ 55, AC-53): ตำบลบังคับ — zero-width/ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE ไม่บันทึกลง cart
-  it("address_2 ส่งค่าที่ตัดแล้ว; zero-width ล้วน → MISSING_ADDRESS_MESSAGE ไม่เรียก update", async () => {
+  // SFUI-18c (กฎ 55, AC-53): ตำบลบังคับ — zero-width/ช่องว่างล้วน → ไม่บันทึกลง cart
+  // SFUI-26f (spec 09 กฎ 102a, 106): ข้อความอยู่ใต้ช่อง = fieldErrors[`shipping_address.<ช่อง>`] แทน MISSING_ADDRESS_MESSAGE
+  it("address_2 ส่งค่าที่ตัดแล้ว; zero-width ล้วน → fieldErrors ของช่อง ไม่เรียก update", async () => {
     const form = checkoutForm()
     form.set("shipping_address.address_2", ` ${ZW}คลองเตย${ZW}เหนือ\uFEFF `)
     expect(await submit(form)).toBe("REDIRECT /th/checkout?step=delivery")
@@ -123,15 +124,21 @@ describe("setAddresses: ช่องไม่บังคับ (กฎข้อ
 
     const blank = checkoutForm()
     blank.set("shipping_address.address_2", `${ZW} \u2060`)
-    expect(await submit(blank)).toBe(await missingMessage())
+    expect(await submit(blank)).toEqual({
+      error: null,
+      fieldErrors: { "shipping_address.address_2": `กรุณากรอก${ADDRESS_LABELS.address_2}` },
+    })
     expect(update).toHaveBeenCalledTimes(1)
   })
 
-  // SFUI-20a (spec 09 กฎ 69, AC-62): จังหวัดบังคับ — ช่องว่าง/zero-width ล้วน → MISSING_ADDRESS_MESSAGE ไม่เรียก update
-  it.each([` ${ZW}\uFEFF `, "   ", ""])("province = %j → MISSING_ADDRESS_MESSAGE ไม่เรียก update", async (value) => {
+  // SFUI-20a (spec 09 กฎ 69, AC-62): จังหวัดบังคับ — ช่องว่าง/zero-width ล้วน → fieldErrors ของช่อง (SFUI-26f) ไม่เรียก update
+  it.each([` ${ZW}\uFEFF `, "   ", ""])("province = %j → fieldErrors ของช่อง ไม่เรียก update", async (value) => {
     const form = checkoutForm()
     form.set("shipping_address.province", value)
-    expect(await submit(form)).toBe(await missingMessage())
+    expect(await submit(form)).toEqual({
+      error: null,
+      fieldErrors: { "shipping_address.province": `กรุณากรอก${ADDRESS_LABELS.province}` },
+    })
     expect(update).not.toHaveBeenCalled()
   })
 })
@@ -157,7 +164,6 @@ const padAll = (form: FormData) => {
   return form
 }
 
-const missingMessage = async () => (await import("@lib/util/address-required")).MISSING_ADDRESS_MESSAGE
 
 describe("addCustomerAddress (กฎข้อ 121b)", () => {
   const add = async (form: FormData) =>
