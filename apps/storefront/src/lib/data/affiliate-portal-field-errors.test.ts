@@ -178,3 +178,36 @@ describe("affiliateRegister (กฎ 94 แถว 26i สมัคร)", () => {
     expect(redirectTo).toHaveBeenCalledWith("/th/affiliate")
   })
 })
+
+// review #755 (open redirect): `countryCode` จาก FormData ต้องเป็นรหัสประเทศ 2 ตัว ไม่งั้น path ไม่มีประเทศ (middleware เลือกประเทศหลักของร้าน)
+// — redirect ไป path ภายในเท่านั้น
+describe("redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว", () => {
+  const BAD = ["/evil.com", "//x", "th/../..", "TH", "", "thx"]
+
+  it.each(BAD)("affiliateLogin countryCode = %j → /affiliate (ไม่มีประเทศ)", async (countryCode) => {
+    clientFetch.mockImplementation(async (p: string) => (p.startsWith("/auth/") ? { token: "tok" } : { affiliate: {} }))
+    const { affiliateLogin } = await import("@lib/data/affiliate-portal")
+    await expect(affiliateLogin(null, form({ email: "ann@example.com", password: "pw", countryCode }))).rejects.toThrow(
+      "NEXT_REDIRECT"
+    )
+    expect(redirectTo).toHaveBeenCalledWith("/affiliate")
+  })
+
+  it.each(BAD)("affiliateRegister countryCode = %j → /affiliate (ไม่มีประเทศ)", async (countryCode) => {
+    medusaFetch.mockImplementation(async (p: string) => (p.startsWith("/auth/") ? { token: "aff_tok" } : { affiliate: {} }))
+    clientFetch.mockResolvedValue({ token: "tok2" })
+    const { affiliateRegister } = await import("@lib/data/affiliate-portal")
+    await expect(
+      affiliateRegister(null, form({ name: "แอน", code: "ann-01", email: "ann@example.com", password: "pw", countryCode }))
+    ).rejects.toThrow("NEXT_REDIRECT")
+    expect(redirectTo).toHaveBeenCalledWith("/affiliate")
+  })
+
+  it("affiliateLogout countryCode = \"//evil.com\" → /affiliate (ไม่มีประเทศ)/login", async () => {
+    const { affiliateLogout } = await import("@lib/data/affiliate-portal")
+    const f = new FormData()
+    f.set("countryCode", "//evil.com")
+    await expect(affiliateLogout(f)).rejects.toThrow("NEXT_REDIRECT")
+    expect(redirectTo).toHaveBeenCalledWith("/affiliate/login")
+  })
+})

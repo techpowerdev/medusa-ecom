@@ -180,7 +180,13 @@ const setSession = async (token: string) => {
   })
 }
 
-const portalPath = (formData: FormData) => `/${formData.get("countryCode")}/affiliate`
+// review #755: countryCode มาจาก FormData (ส่งได้แบบไม่มี JS) — ต้องเป็นรหัสประเทศ 2 ตัว (กัน open redirect เช่น `/evil.com` → `//evil.com/affiliate`)
+// ไม่ผ่าน → path ไม่มีประเทศ ให้ middleware เลือกประเทศหลักของร้าน (แบบ COUNTRY_CODE_RE ของ login-notice/pending-add-to-cart — CORE-14f)
+const COUNTRY_CODE_RE = /^[a-z]{2}$/
+const portalPath = (formData: FormData) => {
+  const countryCode = formData.get("countryCode")
+  return `${typeof countryCode === "string" && COUNTRY_CODE_RE.test(countryCode) ? `/${countryCode}` : ""}/affiliate`
+}
 
 export async function affiliateLogin(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
   // SFUI-26i (spec 09 กฎ 96b): schema เดียวกับ client ก่อนเรียก Medusa — ไม่ผ่าน → error ใต้ช่อง ไม่เรียก Medusa

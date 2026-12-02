@@ -65,3 +65,16 @@ SFUI-26o       : 21 chunks, gzip 440565 bytes (430.2 KB)
 
 == อื่น ==
 zero-width/BOM ในบรรทัดที่เพิ่ม: 0 (perl แบบ byte บน git diff)
+
+== แก้ตาม review #755 (open redirect ของ countryCode — session หลัก 2026-12-02) ==
+sync: merge origin/develop c69bdc21 (26e/26f) ครั้งเดียว
+`portalPath`: countryCode ต้องตรง ^[a-z]{2}$ ไม่งั้น path ไม่มีประเทศ (`/affiliate`, `/affiliate/login`) ให้ middleware เลือกประเทศหลักของร้าน
+  (ใช้แบบ COUNTRY_CODE_RE ของ login-notice/pending-add-to-cart; ไม่ import DEFAULT_COUNTRY_CODE จาก lib/util/site เพราะมี `server-only` → test ของ portal 4 ไฟล์ที่ไม่ mock ล้ม)
+Red: unit ใหม่ 13 test (countryCode "/evil.com", "//x", "th/../..", "TH", "", "thx" × login/สมัคร + logout "//evil.com") → 13 failed ก่อนแก้
+หลังแก้: vitest ทั้งชุด Test Files 199 passed, Tests 2725 passed
+core-84 nit: `values` ตรวจค่าตรงตัว (ไม่ใช้ expect.any(Object))
+test:e2e:unit ทั้งชุด (รวม evidence-budget หลังคัดลอก REPORT.md + 3 PNG ของ qa): 340 passed
+lint 0 errors, typecheck ผ่าน
+e2e หลัง sync (next build + next start ใหม่, --retries=0): e2e/sfui-26o-affiliate-no-js.spec.ts + e2e/affiliate-portal.spec.ts → 13 passed ×2 รอบ, sfui-26o เดี่ยว 4 passed ×3 รอบ
+  (รอบแรกทันทีหลัง start server ใหม่: 1 failed ที่ AC-289 (1) "page.screenshot: Target page, context or browser has been closed" ใช้เวลารวม 32s เทียบกับ ~10s ของรอบอื่น — น่าจะ timeout ตอน server ยังเย็น ทำซ้ำไม่ได้ใน 5 รอบ)
+  e2e/sfui-26n-form-post-no-js.spec.ts ยังไม่มีบน develop c69bdc21 (#754 ยังไม่ merge)

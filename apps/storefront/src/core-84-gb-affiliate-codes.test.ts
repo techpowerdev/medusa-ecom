@@ -102,7 +102,7 @@ describe("affiliate: register ตัดสินจาก code (AC-181 b)", () =
     const { affiliateRegister } = await import("@lib/data/affiliate-portal")
     expect(await affiliateRegister(null as never, form())).toEqual({
       fieldErrors: { code: AFFILIATE_RESERVED_CODE_MESSAGE },
-      values: expect.any(Object), // SFUI-26o (spec 09 กฎ 110b): ค่าที่กรอกยกเว้นรหัสผ่าน — ตรวจละเอียดใน affiliate-portal-field-errors.test.ts
+      values: { name: "Ann", code: "admin", email: "Ann@X.th" }, // SFUI-26o (spec 09 กฎ 110b): ค่าที่กรอกยกเว้นรหัสผ่าน
     })
   })
 
@@ -127,7 +127,10 @@ describe("affiliate: register ตัดสินจาก code (AC-181 b)", () =
 
     medusaFetch.mockReset().mockRejectedValue(new MedusaApiError({ status: 401, type: "unauthorized", message: "other" }))
     clientFetch.mockReset()
-    expect(await affiliateRegister(null as never, form("ann"))).toEqual({ error: "สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", values: expect.any(Object) })
+    expect(await affiliateRegister(null as never, form("ann"))).toEqual({
+      error: "สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+      values: { name: "Ann", code: "ann", email: "Ann@X.th" },
+    })
     expect(clientFetch).not.toHaveBeenCalled()
   })
 })
