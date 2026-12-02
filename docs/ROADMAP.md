@@ -1,20 +1,20 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-02 (ปิดรอบ 57 "ฟอร์ม RHF + affiliate `product_ids`" — 18 task ☑ (4 ตัว 🚀 v0.6.0), ตารางรอบ 57 ย้ายไป history; release v0.6.0 แล้ว) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-12-02 (release v0.7.0 = รอบ 57 ที่เหลือ · ปิดรอบ 57 "ฟอร์ม RHF + affiliate `product_ids`" — 18 task 🚀 (4 ตัว v0.6.0 / 14 ตัว v0.7.0), ตารางรอบ 57 ย้ายไป history) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
 ## สรุปสถานะ (อ่านตรงนี้ก่อน)
 
-- **release ล่าสุด**: v0.6.0 (2026-12-02, #738 `b1cdffaa`, tag `v0.6.0`) — รอบ 56 ทั้ง 18 task + train R57-a ของรอบ 57 (AF-29 #735, AF-30 #733, SFUI-26a #734, SFUI-26j #736) ·
-  ก่อนหน้า v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55", "รอบ 56", "รอบ 57")
-- **ยังไม่ release (→ release ถัดไป)**: รอบ 57 อีก 14 task (develop `334ac4e3`) — SFUI-26b #746, 26c #745, 26d #744, 26e #749, 26f #751, 26g #742, 26h #739, 26i #743,
-  26k #757, 26l #741, 26m #756, 26n #754, 26o #755, AF-31 #740 (เลขเวอร์ชัน owner ตัดสิน) · owner **ยังไม่ go-live**
+- **release ล่าสุด**: v0.7.0 (2026-12-02, #760 `9979c69a`, tag `v0.7.0`) — รอบ 57 ที่เหลือ 14 task (train R57-b..e) · ก่อนหน้า v0.6.0 (#738 — รอบ 56 + train R57-a) ·
+  v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55", "รอบ 56", "รอบ 57")
+- **ยังไม่ release (→ release ถัดไป)**: ไม่มี — develop = main ณ v0.7.0
+  · owner **ยังไม่ go-live** · owner 2026-12-02: "พักก่อน ไม่ต้องทำต่อ" หลัง v0.7.0
 - **รอบปัจจุบัน**: ไม่มี — รอบ 57 ปิดแล้ว 2026-12-02 (18 task ☑ — history หัวข้อ "รอบ 57") · รอบ 56, 55 ปิดแล้ว (history) ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: release รอบ 57 · คำถามใหม่ 3 ข้อจากรอบ 57 (หัวข้อ "คำถามที่รอ owner") · backlog "ปิดรอบ 57"/"ปิดรอบ 56" (ข้อที่ลูกค้าเห็นขึ้นก่อน) ·
+- **รอ owner ตัดสิน**: คำถามใหม่ 3 ข้อจากรอบ 57 (หัวข้อ "คำถามที่รอ owner") · backlog "ปิดรอบ 57"/"ปิดรอบ 56" (ข้อที่ลูกค้าเห็นขึ้นก่อน) ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
-- **ขั้นต่อไป**: release รอบ 57 ตามที่ owner สั่ง · deploy production ของ v0.6.0 (จาก < v0.5.0) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
+- **ขั้นต่อไป**: deploy production ของ v0.7.0 (จาก < v0.5.0) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
   go-live (checklist ข้อ 1–17) → **v1.0.0** · งานถัดไปเลือกจาก backlog / รอบ 43 ตามที่ owner สั่ง
 
 ### Release
@@ -32,7 +32,7 @@
 | v0.5.1 | 🚀 | 2026-12-01 | #696 (`c7fd49b0`), tag `v0.5.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.1) | รอบ 54: CORE-104 #694 (เพิ่มลงตะกร้าหลัง login กลับหน้าที่กด) + เอกสาร #695 — owner สั่ง session หลัก merge + tag |
 | v0.5.2 | 🚀 | 2026-12-02 | #707 (`d2032fa0`), tag `v0.5.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.2) | รอบ 55: CORE-98 #698, SEC-2a #699, CORE-96 #700, PAY-25 #701, PAY-22 #702 (train #704), CORE-97 #703, SEC-2b #705 + เอกสาร #697, #706 — owner สั่ง session หลัก merge + tag |
 | v0.6.0 | 🚀 | 2026-12-02 | #738 (`b1cdffaa`), tag `v0.6.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.6.0) | รอบ 56: FS-42 #712, CORE-99 #708, train #718 (CORE-109 #711, PAY-31 #713, CORE-113 #714, PAY-29 #715, PAY-30 #716), train #726 (FS-43 #719, CORE-112 #717, GB-34 #721), train #728 (CORE-107 #720, CORE-106 #723, CORE-108 #724, CORE-111 #727, CORE-105 #725), train #730 (CORE-110 #722, FS-44 #729), CORE-114 #731 + เอกสาร #709, #710, #732 (ปิดรอบ 56) + รอบ 57 train R57-a #737 (AF-29 #735, AF-30 #733, SFUI-26a #734, SFUI-26j #736) |
-| ยังไม่ release | ☑ ใน develop (`334ac4e3`) | — | — | รอบ 57 ที่เหลือ: train R57-b #747 (SFUI-26h #739, 26i #743), train R57-c #748 (AF-31 #740, 26g #742, 26l #741, 26b #746, 26c #745, 26d #744), train R57-d #753 (26e #749, 26f #751), train R57-e #758 (26n #754, 26o #755, 26m #756, 26k #757) + เอกสาร #750, #752 + PR ปิดรอบ 57 |
+| v0.7.0 | 🚀 | 2026-12-02 | #760 (`9979c69a`), tag `v0.7.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.7.0) | รอบ 57 ที่เหลือ: train R57-b #747 (SFUI-26h #739, 26i #743), train R57-c #748 (AF-31 #740, 26g #742, 26l #741, 26b #746, 26c #745, 26d #744), train R57-d #753 (26e #749, 26f #751), train R57-e #758 (26n #754, 26o #755, 26m #756, 26k #757) + เอกสาร #750, #752 + #759 ปิดรอบ 57 |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
 | หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 8 task (รวม OPS-41; 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56) |
@@ -399,7 +399,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | รอบ 43 | 01, 03, 04, 06–08 | ◐ | 5 🚀 + 8 ☐ | 4 🚀 ใน v0.3.1 (3 train #557 + OPS-39 #559); OPS-40 🚀 #562 ใน v0.4.0; 8 ตัวหลัง go-live (รวม OPS-41); 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56 |
 | รอบ 55 ก่อนเปิดร้าน | 01, 06, 07 | 🚀 | 7 🚀 (#698–#705; เอกสาร #697, #706) | SEC-2a/2b (ADR-040 accepted 2026-12-01) + 5 task จากรอบ 43; v0.5.2 (#707) |
 | รอบ 56 การ์ด flash + บั๊ก UX ลูกค้า | 01, 03, 04, 06 | 🚀 | 18 🚀 (#708–#731; เอกสาร #709) | ADR-041 accepted 2026-12-02; FS-42–44 + 14 task UX (รวม CORE-114 จาก qa #717) + CORE-99 (ย้ายจากรอบ 43); v0.6.0 (#738) |
-| รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | ☑ | 4 🚀 + 14 ☑ (#733–#757; เอกสาร #710, #750, #752) | ADR-043 (+ ภาคผนวก ก/ข)/044 accepted 2026-12-02; train R57-a 🚀 v0.6.0; ที่เหลือยังไม่ release |
+| รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | 🚀 | 18 🚀 (#733–#757; เอกสาร #710, #750, #752) | ADR-043 (+ ภาคผนวก ก/ข)/044 accepted 2026-12-02; train R57-a 🚀 v0.6.0; ที่เหลือ 🚀 v0.7.0 (#760) |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 
