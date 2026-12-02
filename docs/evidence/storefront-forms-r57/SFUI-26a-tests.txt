@@ -59,3 +59,35 @@ lint: 0 errors (warning เดิม) · typecheck: backend + storefront Done
 
 ## $ pnpm --filter storefront build
 ✓ Compiled successfully — หยุดที่ prerender /sitemap.xml (fetch failed: ไม่มี backend ในเครื่องสำหรับ build; CI build หลัง start backend)
+
+## แก้ตาม review #734 (REQUEST CHANGES)
+$ npx vitest run src/lib/hooks/use-action-form.test.tsx → Tests 11 passed (11)
+mutation: callback onInvalid ของ handleSubmit เป็น `() => {}` → "(1) validation ไม่ผ่าน → ปลด lock ..." ล้ม (1 failed | 10 passed)
+mutation: ถอด `...(progressive ? { action: formAction } : {})` → "(4) ... novalidate" ล้ม (1 failed | 10 passed)
+$ pnpm --filter storefront test:unit → Test Files 183 passed (183) / Tests 2560 passed (2560)
+$ pnpm --filter storefront test:e2e:unit → 330 passed
+$ pnpm lint && pnpm typecheck → 0 errors / Done
+
+## AC-272: pnpm dlx shadcn@4.23.1 add <ทุก component ใน src/components/ui> --dry-run --diff
+accordion: No changes.
+alert: No changes.
+badge: No changes.
+button: No changes.
+checkbox: No changes.
+collapsible: No changes.
+dialog: No changes.
+field: No changes.
+input-group: No changes.
+input: No changes.
+label: No changes.
+pagination: No changes.
+popover: No changes.
+radio-group: No changes.
+select: No changes.
+separator: No changes.
+sheet: No changes.
+slider: No changes.
+table: No changes.
+textarea: No changes.
+toggle-group: No changes.
+toggle: No changes.
