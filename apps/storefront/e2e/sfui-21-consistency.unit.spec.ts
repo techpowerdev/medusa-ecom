@@ -361,6 +361,8 @@ const DESTRUCTIVE_EXCLUDED = new Set([
   "group-orders-error",
   "affiliate-portal-error",
   "verify-account-error",
+  // CORE-110 (spec 01 กฎข้อ 171, AC-242): ข้อความแทนเนื้อหาของ "คำสั่งซื้อล่าสุด" ใน overview — style เดียวกับ group-orders-error
+  "overview-orders-error",
   // FS-37 (spec 03 กฎข้อ 42d) / FS-41 (กฎข้อ 46): flash-sold-out และ flash-card-sold-out ไม่ใช้ text-destructive แล้ว (สี muted)
   // — เอาออกจากข้อยกเว้นเพื่อกันกลับเป็นสีแดง
 ])

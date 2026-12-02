@@ -1,0 +1,84 @@
+# FS-44 — ผล test (spec 03 กฎข้อ 49, 51, 52, AC-220–223) วันที่ 2026-12-02, Node 22.23.4, Medusa 2.23.1, base develop d1ca5824
+
+## Red (ก่อนเขียนโค้ด — develop)
+$ vitest run src/fs-44-flash-campaign-card.test.ts
+     × ราคา flash ของแคมเปญนี้ → คืนราคา 3ms
+     × แคมเปญอื่น → null (ราคาปกติ) 0ms
+     × sold out / ไม่มีข้อมูล / ไม่มีราคา flash → null 0ms
+     × count > 4 เท่านั้นที่มีลิงก์ดูทั้งหมด 3ms
+     × เรียงตาม ids และตัดสินค้าที่ไม่มีในรายการ 0ms
+     × 5 ชิ้น → แถวสินค้า 4 ชิ้นตามลำดับ + ลิงก์ดูทั้งหมด + การ์ดเต็มแถว 16ms
+     × ≤ 4 ชิ้น → ไม่มีลิงก์ดูทั้งหมด 4ms
+     × sold out → ป้าย flash-campaign-sold-out ข้อความเดียวกับการ์ดสินค้า สี muted (ไม่ใช่ destructive) ไม่มีป้ายต่อชิ้น 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  8 failed | 1 passed (9)
+(helper campaignCardPrice/showFlashViewAll/orderByIds/FLASH_CAMPAIGN_CARD_LIMIT ยังไม่มี; การ์ดยังไม่มีแถวสินค้า/ป้าย flash-campaign-sold-out)
+
+## Green — unit (Vitest)
+$ vitest run src/fs-44-flash-campaign-card.test.ts src/gb-7c-home-campaigns.test.ts
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > ราคา flash ของแคมเปญนี้ → คืนราคา 1ms
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > แคมเปญอื่น → null (ราคาปกติ) 0ms
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > sold out / ไม่มีข้อมูล / ไม่มีราคา flash → null 0ms
+ ✓ src/fs-44-flash-campaign-card.test.ts > showFlashViewAll (AC-222 b) > count > 4 เท่านั้นที่มีลิงก์ดูทั้งหมด 0ms
+ ✓ src/fs-44-flash-campaign-card.test.ts > orderByIds (AC-222 c) > เรียงตาม ids และตัดสินค้าที่ไม่มีในรายการ 0ms
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 52) > 5 ชิ้น → แถวสินค้า 4 ชิ้นตามลำดับ + ลิงก์ดูทั้งหมด + การ์ดเต็มแถว 66ms
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 52) > ≤ 4 ชิ้น → ไม่มีลิงก์ดูทั้งหมด 0ms
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 52) > 0 ชิ้น → การ์ดเดิม ไม่มีแถวสินค้า/ลิงก์ และไม่กินเต็มแถว 0ms
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 52) > sold out → ป้าย flash-campaign-sold-out ข้อความเดียวกับการ์ดสินค้า สี muted (ไม่ใช่ destructive) ไม่มีป้ายต่อชิ้น 1ms
+ ✓ src/gb-7c-home-campaigns.test.ts > HomeCampaigns (AC-48) > ไม่มีแคมเปญทั้งสองแบบ → ไม่ render อะไรเลย 440ms
+ ✓ src/gb-7c-home-campaigns.test.ts > HomeCampaigns (AC-48) > มีแคมเปญ group buy → มี home-campaigns และการ์ด 5ms
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+
+$ pnpm --filter storefront test:unit (ทั้งชุด)
+ Test Files  167 passed (167)
+      Tests  2383 passed (2383)
+
+$ pnpm --filter storefront test:e2e:unit (static รวม sfui-baseline / sfui-21-consistency / ops-43)
+326 passed (4.6s)
+
+$ pnpm lint && pnpm typecheck → ผ่าน (0 error; warning เดิมของ develop)
+
+## e2e ในเครื่อง (backend :9430 production build, storefront :8430 next start, DB medusa_fs44)
+$ playwright test --project=chromium e2e/fs-44-flash-campaign-card.spec.ts
+- AC-220 (a–c) ผ่านทุก assertion จนถึงคลิก "ดูทั้งหมด" → URL /th/flash-sales/<F1> ถูกต้อง แต่ไม่พบ flash-campaign-page-title
+  เพราะหน้า FS-43 ยังไม่ merge (คาดไว้ — FS-44 merge หลัง FS-43; CI ของ PR นี้จะผ่านหลัง sync develop ที่มี FS-43)
+- รันสำเนาชั่วคราวที่ตัดบรรทัด flash-campaign-page-title (ไม่ commit): 3 passed (1.4m)
+  ✓ AC-220 (a–c): F1 4 ชิ้นตามลำดับ route + ราคา flash (= 80% ของราคาปกติ, ขีดฆ่า line-through) + ดูทั้งหมด; F2 1 ชิ้นไม่มีลิงก์; F3 (ne) การ์ดเดิม; 1280px แถวเดียว การ์ดกว้างเท่า ul
+  ✓ AC-220 (d): 375px แถวสินค้า 2×2 อยู่ในการ์ด scrollWidth ≤ 375
+  ✓ AC-221: แคมเปญ sold out → flash-campaign-sold-out = FLASH_CARD_SOLD_OUT_TEXT สี muted (≠ destructive), ชิ้นสินค้ามี price ไม่มี flash-price/flash-card-sold-out
+
+## e2e เดิมที่อ้างหน้าแรก/การ์ด (AC-223)
+$ playwright test --project=chromium e2e/group-buy-home-campaigns.spec.ts e2e/fs-41-card-sold-out-muted.spec.ts e2e/flash-sale-fs14.spec.ts \
+    e2e/sfui-21e-action-errors.spec.ts e2e/store-content.spec.ts e2e/sfui-5b-catalog.spec.ts e2e/thai-ui-shell.spec.ts
+20 passed (1.9m)
++ static sfui-baseline.unit.spec.ts / sfui-21-consistency.unit.spec.ts ใน test:e2e:unit ข้างบน
+
+## หลัง sync develop 9bf71287 (มี FS-43 #719, CORE-109, CORE-112, GB-34) — prod build (backend NODE_ENV=production, storefront next build/start)
+$ pnpm --filter storefront test:unit
+Test Files  174 passed (174)
+Tests  2455 passed (2455)
+$ pnpm --filter storefront test:e2e:unit → 326 passed · pnpm lint && pnpm typecheck → 0 error
+$ playwright test --project=chromium e2e/fs-44-flash-campaign-card.spec.ts e2e/fs-43-flash-campaign-page.spec.ts e2e/flash-sale-fs14.spec.ts \
+    e2e/fs-41-card-sold-out-muted.spec.ts e2e/group-buy-home-campaigns.spec.ts e2e/core-109-flash-label-one-line.spec.ts
+✓   2 [chromium] › e2e/flash-sale-fs14.spec.ts:165:5 › AC-20: /store (search hit) การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (1.4s)
+✓   3 [chromium] › e2e/flash-sale-fs14.spec.ts:188:5 › AC-20: /search?q=<ชื่อ X> การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (490ms)
+✓   4 [chromium] › e2e/flash-sale-fs14.spec.ts:203:5 › AC-20: 375×812 ราคา flash อยู่ในกรอบการ์ดบน /store, /search และ PLP (1.2s)
+✓   1 [chromium] › e2e/core-109-flash-label-one-line.spec.ts:49:5 › แคมเปญ sold_out → การ์ด collection ที่ 375×812 และ 390×844: flash-card-sold-out บรรทัดเดียว ไม่ล้นการ์ด สี/ข้อความเดิม (4.9s)
+✓   6 [chromium] › e2e/fs-41-card-sold-out-muted.spec.ts:38:5 › แคมเปญ sold_out → การ์ด collection: flash-card-sold-out สี muted ไม่ใช่ destructive (ข้อความเดิม) (4.9s)
+✓   5 [chromium] › e2e/flash-sale-fs14.spec.ts:251:5 › AC-20: rail หน้าแรก การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (1.0m)
+✓   7 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:110:5 › AC-218: หน้า ดูทั้งหมด ของแคมเปญ F — หัวหน้า, 12 การ์ดต่อหน้า, หน้า 2 มี 2 การ์ด, ราคา flash, ไม่มีสินค้านอก F (54.6s)
+✓   9 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:138:5 › AC-219 a: แคมเปญที่ไม่มี/หมดเวลา → แคมเปญนี้สิ้นสุดแล้ว + ลิงก์ร้านค้า + noindex ไม่มี products-list (1.7s)
+✓  10 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:157:5 › AC-219 b: แคมเปญ active ที่ rule ne (0 ชิ้น) → flash-campaign-page-empty ไม่แสดงสินค้าทั้งร้าน (534ms)
+✓   8 [chromium] › e2e/flash-sale-fs14.spec.ts:285:5 › AC-25: /store ค้นใหม่ → ข้อมูล flash ยิงด้วย variant ของผลค้นล่าสุดเท่านั้น 1 ครั้ง (8.0s)
+✓  12 [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:101:5 › AC-220 (a–c): F1 4 ชิ้นตามลำดับ route + ราคา flash + ดูทั้งหมด; F2 1 ชิ้นไม่มีลิงก์; F3 (ne) การ์ดเดิม (46.9s)
+✓  11 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:181:5 › AC-219 c: แคมเปญ total_cap 1 ขายครบ → flash-campaign-page-sold-out สี muted + การ์ดมี flash-card-sold-out (57.6s)
+✓  13 [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:160:5 › AC-220 (d): 375px แถวสินค้า 2×2 อยู่ในการ์ด ไม่เลื่อนแนวนอน (1.9s)
+✓  15 [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:201:5 › AC-221: แคมเปญ sold out → flash-campaign-sold-out สี muted, ชิ้นสินค้าราคาปกติ ไม่มีป้ายต่อชิ้น (56.2s)
+✓  14 [chromium] › e2e/group-buy-home-campaigns.spec.ts:176:5 › AC-48: การ์ด group buy 2 แบบ + การ์ด flash บนหน้าแรก ข้อความไทย (58.3s)
+✓  16 [chromium] › e2e/group-buy-home-campaigns.spec.ts:210:5 › AC-48: login แล้ว dblclick สร้างทีม → POST ครั้งเดียว ไปหน้าทีมใหม่ที่มีลิงก์แชร์ ไม่ join อัตโนมัติ (1.4s)
+✓  17 [chromium] › e2e/group-buy-home-campaigns.spec.ts:238:5 › AC-48: ยังไม่ login กดสร้างทีม → หน้า login และไม่สร้างทีม (431ms)
+✓  18 [chromium] › e2e/group-buy-home-campaigns.spec.ts:248:5 › 375px: การ์ดแคมเปญไม่ทำให้หน้าเลื่อนแนวนอน (1.5s)
+✓  19 [chromium] › e2e/group-buy-home-campaigns.spec.ts:258:5 › AC-48: POST สร้างทีมตอบ 400 (ต้นแบบถูกแก้เป็น 2 สินค้า) → group-create-team-error ไทย ไม่เปลี่ยนหน้า (690ms)
+19 passed (3.2m)
+(AC-220 a เต็มไฟล์ รวมคลิก "ดูทั้งหมด" → flash-campaign-page-title ของ FS-43 ผ่านแล้ว)

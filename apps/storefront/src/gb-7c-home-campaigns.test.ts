@@ -30,7 +30,7 @@ const campaign: ActiveGroupBuyCampaign = {
 const render = async (groupCampaigns: ActiveGroupBuyCampaign[]) => {
   const { default: HomeCampaigns } = await import("@modules/home/components/campaigns")
   return renderToStaticMarkup(
-    createElement(HomeCampaigns, { flashSales: [], groupCampaigns, products: [], countryCode: "th", now: 0 })
+    createElement(HomeCampaigns, { flashSales: [], groupCampaigns, products: [], regionId: "reg_1", countryCode: "th", now: 0 })
   )
 }
 
