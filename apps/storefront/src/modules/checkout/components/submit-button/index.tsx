@@ -16,7 +16,7 @@ export function SubmitButton({
   variant?: ComponentProps<typeof Button>["variant"]
   className?: string
   disabled?: boolean
-  /** AF-22: pending จากภายนอก (ค่าที่สามของ useActionState) เมื่อฟอร์มส่งด้วย submitWithoutReset — ใช้แทน useFormStatus
+  /** AF-22: pending จากภายนอก (`isPending` ของ useActionForm) เมื่อฟอร์มส่งผ่าน onSubmit ไม่ใช่ `<form action>` — ใช้แทน useFormStatus
    * เพื่อผูกกับสถานะของ action โดยตรง (useFormStatus เห็น submit แบบนี้ได้ แต่ขึ้นกับกลไก host transition ของ React DOM) */
   isLoading?: boolean
   "data-testid"?: string

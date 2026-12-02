@@ -1,8 +1,10 @@
 "use client"
 
 import ErrorMessage from "@modules/checkout/components/error-message"
+import RequiredMark from "@modules/common/components/required-mark"
 import { Plus, X } from "lucide-react"
-import { useActionState, useEffect, useState } from "react"
+import { useEffect, useId } from "react"
+import { Controller } from "react-hook-form"
 
 import { Button } from "@/components/button"
 import {
@@ -14,46 +16,135 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 
-import { addCustomerAddress } from "@lib/data/customer"
+import { type AddressActionState, addCustomerAddress } from "@lib/data/customer"
+import { ADDRESS_LABELS, type AddressFormValues, addressSchema } from "@lib/forms/address"
+import { useActionForm } from "@lib/hooks/use-action-form"
 import useToggleState from "@lib/hooks/use-toggle-state"
 import { withActionFallback } from "@lib/util/action-fallback"
-import { submitWithoutReset } from "@lib/util/submit-without-reset"
 import { ADDRESS_COUNTRY_CODE } from "@lib/util/address-required"
-import Input from "@modules/common/components/input"
 
 // CORE-23c (กฎข้อ 74a): action ล้ม (5xx/network) → error ไทยในฟอร์ม ไม่ใช่หน้า error ทั้งหน้า
-const saveAddress = withActionFallback(addCustomerAddress)
+const saveAddress: (state: AddressActionState, formData: FormData) => Promise<AddressActionState> =
+  withActionFallback(addCustomerAddress)
+const INITIAL_STATE: AddressActionState = { success: false, error: null }
+
+const EMPTY: AddressFormValues = {
+  first_name: "",
+  last_name: "",
+  company: "",
+  address_1: "",
+  address_2: "",
+  city: "",
+  province: "",
+  postal_code: "",
+  phone: "",
+}
+
+type FieldOptions = {
+  required?: boolean
+  autoComplete: string
+  placeholder?: string
+  type?: "tel"
+}
+
+/**
+ * SFUI-26d (spec 09 กฎ 99–100, 102a; ADR-043): ฟอร์มอยู่ใน DialogContent — mount ใหม่ทุกครั้งที่เปิด (ค่า/ error ไม่ค้างจากรอบก่อน เท่าช่อง uncontrolled เดิม)
+ * schema ตรวจก่อนส่ง (ช่องว่างล้วน → error ใต้ช่อง ไม่เรียก action); `fieldErrors` จาก server แสดงใต้ช่องเดียวกัน; `address-error` = error ที่ไม่ผูกช่อง
+ */
+function AddAddressForm({ onSuccess, onCancel }: { onSuccess: () => void; onCancel: () => void }) {
+  const formId = useId()
+  const { form, state, isPending, formProps } = useActionForm({
+    schema: addressSchema,
+    action: saveAddress,
+    initialState: INITIAL_STATE,
+    defaultValues: EMPTY,
+  })
+
+  useEffect(() => {
+    if (state.success) onSuccess()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state])
+
+  const field = (name: keyof AddressFormValues, testId: string, { required, ...options }: FieldOptions) => (
+    <Controller
+      name={name}
+      control={form.control}
+      render={({ field, fieldState }) => {
+        const id = `${formId}-${name}`
+        const errorId = `${id}-error`
+        return (
+          <Field data-invalid={fieldState.invalid || undefined}>
+            <FieldLabel htmlFor={id} data-testid={`${testId}-label`}>
+              {ADDRESS_LABELS[name]}
+              {required && <RequiredMark />}
+            </FieldLabel>
+            <Input
+              {...field}
+              {...options}
+              value={field.value ?? ""}
+              id={id}
+              required={required}
+              aria-invalid={fieldState.invalid || undefined}
+              aria-describedby={fieldState.invalid ? errorId : undefined}
+              data-testid={testId}
+            />
+            {fieldState.invalid && (
+              <FieldError id={errorId} data-testid={`${testId}-error`}>
+                {fieldState.error?.message}
+              </FieldError>
+            )}
+          </Field>
+        )
+      }}
+    />
+  )
+
+  return (
+    <form {...formProps}>
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {field("first_name", "first-name-input", { required: true, autoComplete: "given-name" })}
+          {field("last_name", "last-name-input", { required: true, autoComplete: "family-name" })}
+        </div>
+        {field("company", "company-input", { autoComplete: "organization" })}
+        {field("address_1", "address-1-input", {
+          required: true,
+          autoComplete: "address-line1",
+          placeholder: "เช่น 99/1 หมู่ 2 ซ.สุขุมวิท 3 ถ.สุขุมวิท",
+        })}
+        {/* SFUI-18b (spec 09 กฎ 53–54): ตำบล/แขวง–เขต/อำเภอ และ จังหวัด–รหัสไปรษณีย์ แถวเดียวกันที่ ≥ 768px */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {field("address_2", "address-2-input", { required: true, autoComplete: "address-level3" })}
+          {field("city", "city-input", { required: true, autoComplete: "locality" })}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {field("province", "state-input", { required: true, autoComplete: "address-level1" })}
+          {field("postal_code", "postal-code-input", { required: true, autoComplete: "postal-code", placeholder: "เช่น 10110" })}
+        </div>
+        {/* SFUI-20b (spec 09 กฎ 70 — ADR-034 D5): ไม่ render ช่องประเทศ ส่งค่าคงที่ */}
+        <input type="hidden" name="country_code" value={ADDRESS_COUNTRY_CODE} />
+        {field("phone", "phone-input", { type: "tel", autoComplete: "tel", placeholder: "เช่น 0812345678" })}
+      </div>
+      {/* SFUI-21d (spec 09 กฎ 74 (a)): error ของฟอร์ม = Alert ผ่าน ErrorMessage */}
+      <ErrorMessage error={state.error} data-testid="address-error" />
+      <DialogFooter className="mt-6">
+        <Button type="reset" variant="outline" onClick={onCancel} data-testid="cancel-button">
+          ยกเลิก
+        </Button>
+        <Button type="submit" isLoading={isPending} data-testid="save-button">
+          บันทึก
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
 
 // SFUI-20b (spec 09 กฎ 70): ไม่มีช่องประเทศแล้ว — ไม่รับ `region`/`addresses` (nit review 20b — ลบใน 20c)
 const AddAddress = () => {
-  const [successState, setSuccessState] = useState(false)
-  const { state, open, close: closeModal } = useToggleState(false)
-
-  const [formState, formAction, isPending] = useActionState(saveAddress, {
-    success: false,
-    error: null,
-  } as { success: boolean; error: string | null })
-  // CORE-23c (กฎข้อ 74a): onSubmit แทน `action` — React 19 reset ฟอร์มหลัง action แม้บันทึกล้ม (ค่าที่พิมพ์หาย)
-  const onSubmit = submitWithoutReset(formAction)
-
-  const close = () => {
-    setSuccessState(false)
-    closeModal()
-  }
-
-  useEffect(() => {
-    if (successState) {
-      close()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [successState])
-
-  useEffect(() => {
-    if (formState.success) {
-      setSuccessState(true)
-    }
-  }, [formState])
+  const { state, open, close } = useToggleState(false)
 
   return (
     // SFUI-3a (spec 09 กฎ 4, 11): modal ที่อยู่ → Dialog ของ shadcn (Radix) — Escape/คลิกนอก dialog ปิดผ่าน onOpenChange
@@ -86,99 +177,7 @@ const AddAddress = () => {
         <DialogDescription className="sr-only">
           กรอกข้อมูลที่อยู่ใหม่แล้วกดบันทึก
         </DialogDescription>
-        <form onSubmit={onSubmit}>
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label="ชื่อ"
-                name="first_name"
-                required
-                autoComplete="given-name"
-                data-testid="first-name-input"
-              />
-              <Input
-                label="นามสกุล"
-                name="last_name"
-                required
-                autoComplete="family-name"
-                data-testid="last-name-input"
-              />
-            </div>
-            <Input
-              label="บริษัท"
-              name="company"
-              autoComplete="organization"
-              data-testid="company-input"
-            />
-            <Input
-              label="บ้านเลขที่ หมู่ ซอย ถนน"
-              name="address_1"
-              required
-              autoComplete="address-line1"
-              placeholder="เช่น 99/1 หมู่ 2 ซ.สุขุมวิท 3 ถ.สุขุมวิท"
-              data-testid="address-1-input"
-            />
-            {/* SFUI-18b (spec 09 กฎ 53–54): ตำบล/แขวง–เขต/อำเภอ และ จังหวัด–รหัสไปรษณีย์ แถวเดียวกันที่ ≥ 768px */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label="ตำบล/แขวง"
-                name="address_2"
-                required
-                autoComplete="address-level3"
-                data-testid="address-2-input"
-              />
-              <Input
-                label="เขต/อำเภอ"
-                name="city"
-                required
-                autoComplete="locality"
-                data-testid="city-input"
-              />
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input
-                label="จังหวัด"
-                name="province"
-                autoComplete="address-level1"
-                required
-                data-testid="state-input"
-              />
-              <Input
-                label="รหัสไปรษณีย์"
-                name="postal_code"
-                required
-                autoComplete="postal-code"
-                placeholder="เช่น 10110"
-                data-testid="postal-code-input"
-              />
-            </div>
-            {/* SFUI-20b (spec 09 กฎ 70 — ADR-034 D5): ไม่ render ช่องประเทศ ส่งค่าคงที่ */}
-            <input type="hidden" name="country_code" value={ADDRESS_COUNTRY_CODE} />
-            <Input
-              label="เบอร์โทรศัพท์"
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="เช่น 0812345678"
-              data-testid="phone-input"
-            />
-          </div>
-          {/* SFUI-21d (spec 09 กฎ 74 (a)): error ของฟอร์ม = Alert ผ่าน ErrorMessage */}
-          <ErrorMessage error={formState.error} data-testid="address-error" />
-          <DialogFooter className="mt-6">
-            <Button
-              type="reset"
-              variant="outline"
-              onClick={close}
-              data-testid="cancel-button"
-            >
-              ยกเลิก
-            </Button>
-            <Button type="submit" isLoading={isPending} data-testid="save-button">
-              บันทึก
-            </Button>
-          </DialogFooter>
-        </form>
+        <AddAddressForm onSuccess={close} onCancel={close} />
       </DialogContent>
     </Dialog>
   )

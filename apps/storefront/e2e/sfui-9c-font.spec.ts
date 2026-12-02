@@ -99,10 +99,19 @@ test("AC-21: checkout (not-found, ที่อยู่, จัดส่ง, ช
     await option.click()
     await expect(page.getByTestId("shipping-address-options")).toBeHidden()
 
-    // เขต/อำเภอเป็นช่องว่างล้วน → ErrorMessage ของ checkout (CORE-52)
+    // SFUI-26f (spec 09 กฎ 102a, AC-269 — session หลัก 2026-12-02): เขต/อำเภอเป็นช่องว่างล้วน → FieldError ใต้ช่อง (ไม่ใช่ ErrorMessage แล้ว)
     await page.getByTestId("shipping-city-input").fill("   ")
     await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
     await page.getByTestId("shipping-email-input").fill(customer.email)
+    await page.getByTestId("submit-address-button").click()
+    const fieldError = page.getByTestId("shipping-city-input-error")
+    await expect(fieldError).toBeVisible()
+    expect.soft(await font(fieldError)).toEqual(ERROR_TEXT)
+    // ErrorMessage ของ checkout (CORE-52) ← error จริงของ Medusa: ประเทศ hidden ที่ไม่อยู่ใน region → POST /store/carts/:id ล้ม
+    await page.getByTestId("shipping-city-input").fill("วัฒนา")
+    await page.locator('input[type="hidden"][name="shipping_address.country_code"]').evaluate((el) => {
+      ;(el as HTMLInputElement).value = "zz"
+    })
     await page.getByTestId("submit-address-button").click()
     const error = page.getByTestId("address-error-message")
     await expect(error).toBeVisible()

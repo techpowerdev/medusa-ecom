@@ -46,7 +46,7 @@ const program: Program = {
   attribution_window_days: 3,
   hold_days: 10,
   cap_per_order: 200,
-  scope: { variant_ids: ["variant_a"], collection_ids: ["pcol_1"] },
+  scope: { variant_ids: ["variant_a"], collection_ids: ["pcol_1"], product_ids: ["prod_1"] },
 }
 
 describe("toProgramBody", () => {
@@ -110,7 +110,7 @@ describe("toProgramBody", () => {
         { field: "attribution_window_days", message: "Attribution window must be a whole number of at least 1" },
         { field: "hold_days", message: "Hold days must be a whole number of at least 0" },
         { field: "cap_per_order", message: "Cap per order must be above 0" },
-        { field: "collection_ids", message: "Select at least one collection or category" },
+        { field: "collection_ids", message: "Select at least one collection, category or product" },
       ],
     })
   })
@@ -126,14 +126,14 @@ describe("toProgramBody", () => {
 
   it("sends selected collections and categories when not all products", () => {
     const body = bodyOf(form({ all: false, collection_ids: ["pcol_1"], category_ids: ["pcat_1"] }))
-    expect(body.scope).toEqual({ all: false, collection_ids: ["pcol_1"], category_ids: ["pcat_1"] })
+    expect(body.scope).toEqual({ all: false, collection_ids: ["pcol_1"], category_ids: ["pcat_1"], product_ids: [] })
     expect(AdminCreateAffiliateProgram.safeParse(body).success).toBe(true)
   })
 
   // ADM-9 (nit #163/#176): ปิด all แล้วไม่มี scope เลย = โปรแกรมที่ไม่ครอบสินค้าใด — ไม่ส่ง request
   it("rejects a program that is not all-products and selects nothing", () => {
     expect(toProgramBody(form({ all: false }))).toEqual({
-      errors: [{ message: "Select at least one collection or category", field: "collection_ids" }],
+      errors: [{ message: "Select at least one collection, category or product", field: "collection_ids" }],
     })
   })
 
@@ -142,6 +142,7 @@ describe("toProgramBody", () => {
       all: false,
       collection_ids: [],
       category_ids: ["pcat_1"],
+      product_ids: [],
     })
     expect(bodyOf(form({ all: false, variant_ids: ["variant_a"] })).scope).toMatchObject({
       all: false,
@@ -158,12 +159,34 @@ describe("toProgramBody", () => {
       all: false,
       collection_ids: ["pcol_1"],
       category_ids: [],
+      product_ids: ["prod_1"],
       variant_ids: ["variant_a"],
     })
     expect(AdminUpdateAffiliateProgram.safeParse(same).success).toBe(true)
 
     const all = bodyOf({ ...edited, all: true })
     expect(all.scope).toEqual({ all: true, variant_ids: ["variant_a"] })
+  })
+
+  // AF-31 (spec 05 กฎ 55c): product_ids จาก picker นับเป็นขอบเขต และส่งเฉพาะเมื่อปิด all
+  it("sends product_ids when not all products and counts them as a scope", () => {
+    const body = bodyOf(form({ all: false, product_ids: ["prod_a", "prod_b"] }))
+    expect(body.scope).toEqual({ all: false, collection_ids: [], category_ids: [], product_ids: ["prod_a", "prod_b"] })
+    expect(body.scope).not.toHaveProperty("variant_ids")
+    expect(AdminCreateAffiliateProgram.safeParse(body).success).toBe(true)
+  })
+
+  it("keeps product_ids in the form but does not send them when switching to all products", () => {
+    const f = form({ all: true, product_ids: ["prod_a"] })
+    expect(bodyOf(f).scope).toEqual({ all: true })
+    expect(f.product_ids).toEqual(["prod_a"])
+  })
+
+  // กฎ 54c: id ที่สินค้าถูกลบไปแล้วไม่ถูกตัดทิ้งเอง — ส่งกลับตามที่เก็บไว้
+  it("does not drop stored product_ids on edit (deleted products included)", () => {
+    const edited = programToForm({ ...program, scope: { product_ids: ["prod_deleted", "prod_1"] } })
+    expect(edited.product_ids).toEqual(["prod_deleted", "prod_1"])
+    expect(bodyOf(edited).scope).toMatchObject({ product_ids: ["prod_deleted", "prod_1"] })
   })
 })
 
@@ -182,6 +205,7 @@ describe("programToForm", () => {
       all: false,
       collection_ids: ["pcol_1"],
       category_ids: [],
+      product_ids: ["prod_1"],
     })
   })
 })

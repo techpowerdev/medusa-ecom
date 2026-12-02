@@ -152,7 +152,9 @@ describe("setAddresses: ข้อความของกฎข้อ 30d เฉ
     for (const [k, v] of Object.entries(values)) f.set(`shipping_address.${k}`, v)
     return f
   }
-  const submit = async () => (await cart()).setAddresses(null, form()).catch((e: Error) => e.message)
+  // SFUI-26f (spec 09 กฎ 98): setAddresses คืน { error, fieldErrors? }
+  const submit = async () =>
+    (await cart()).setAddresses(null, form()).then((r) => r.error, (e: Error) => e.message)
 
   it("409 PAYMENT_ALREADY_COMPLETED → CART_EDIT_PAID_MESSAGE (≠ fallback, อักษรไทย) และไม่ redirect", async () => {
     respond(PAID)

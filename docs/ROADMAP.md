@@ -1,23 +1,20 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-02 (ปิดรอบ 56 "การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า" — 18 task ☑ ยังไม่ release, ตารางรอบ 56 ย้ายไป history; รอบ 57 พร้อมเริ่ม) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-12-02 (ปิดรอบ 57 "ฟอร์ม RHF + affiliate `product_ids`" — 18 task ☑ (4 ตัว 🚀 v0.6.0), ตารางรอบ 57 ย้ายไป history; release v0.6.0 แล้ว) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
 ## สรุปสถานะ (อ่านตรงนี้ก่อน)
 
-- **release ล่าสุด**: v0.5.2 (2026-12-02, #707 `d2032fa0`, tag `v0.5.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.2)) — รอบ 55 "ก่อนเปิดร้าน" ทั้ง 7 task
-  (SEC-2a #699, SEC-2b #705, PAY-22 #702, PAY-25 #701, CORE-96 #700, CORE-97 #703, CORE-98 #698) — session หลัก merge + tag ตามที่ owner สั่ง ·
-  ก่อนหน้า v0.5.1 (#696 — CORE-104), v0.5.0 (#693 — ขั้น B รอบ 53 OPS-45, OPS-47 Medusa 2.23.1 + รอบ 54 FS-41, CORE-102, CORE-103) (ตาราง: history หัวข้อ "รอบ 52–53", "รอบ 54", "รอบ 55")
-- **ยังไม่ release (→ release ถัดไป)**: รอบ 56 ทั้ง 18 task (develop `759da22b`) — FS-42 #712, FS-43 #719, FS-44 #729, PAY-29 #715, PAY-30 #716, PAY-31 #713,
-  CORE-99 #708, CORE-105 #725, CORE-106 #723, CORE-107 #720, CORE-108 #724, CORE-109 #711, CORE-110 #722, CORE-111 #727, CORE-112 #717, CORE-113 #714, CORE-114 #731, GB-34 #721
-  (เสนอ v0.5.3 — เลขเวอร์ชัน owner ตัดสิน) · owner **ยังไม่ go-live**
-- **รอบปัจจุบัน**: รอบ 57 ฟอร์ม RHF + error รายช่อง (spec 09) + affiliate `product_ids` (spec 05) — 15 task ☐ (ADR-043/044 accepted 2026-12-02) **พร้อมเริ่ม**
-  (dependency รอบ 56 merge ครบแล้ว) · รอบ 56 ปิดแล้ว 2026-12-02 (18 task ☑ — history หัวข้อ "รอบ 56") · รอบ 55 ปิดแล้ว (history "รอบ 55") ·
+- **release ล่าสุด**: v0.6.0 (2026-12-02, #738 `b1cdffaa`, tag `v0.6.0`) — รอบ 56 ทั้ง 18 task + train R57-a ของรอบ 57 (AF-29 #735, AF-30 #733, SFUI-26a #734, SFUI-26j #736) ·
+  ก่อนหน้า v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55", "รอบ 56", "รอบ 57")
+- **ยังไม่ release (→ release ถัดไป)**: รอบ 57 อีก 14 task (develop `334ac4e3`) — SFUI-26b #746, 26c #745, 26d #744, 26e #749, 26f #751, 26g #742, 26h #739, 26i #743,
+  26k #757, 26l #741, 26m #756, 26n #754, 26o #755, AF-31 #740 (เลขเวอร์ชัน owner ตัดสิน) · owner **ยังไม่ go-live**
+- **รอบปัจจุบัน**: ไม่มี — รอบ 57 ปิดแล้ว 2026-12-02 (18 task ☑ — history หัวข้อ "รอบ 57") · รอบ 56, 55 ปิดแล้ว (history) ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: release รอบ 56 (เสนอ v0.5.3 — owner merge `develop → main` หรือสั่ง session หลัก) · backlog "ปิดรอบ 56" (ข้อที่ลูกค้าเห็นขึ้นก่อน) ·
-  เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging) · (Q-R57-1..5/Q-R57-A1 ตัดสินแล้ว 2026-12-02 — ดู "คำถามที่รอ owner")
-- **ขั้นต่อไป**: เริ่มรอบ 57 · release รอบ 56 ตามที่ owner สั่ง · deploy production ของ v0.5.2 (รวม v0.5.0–v0.5.1) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
+- **รอ owner ตัดสิน**: release รอบ 57 · คำถามใหม่ 3 ข้อจากรอบ 57 (หัวข้อ "คำถามที่รอ owner") · backlog "ปิดรอบ 57"/"ปิดรอบ 56" (ข้อที่ลูกค้าเห็นขึ้นก่อน) ·
+  เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
+- **ขั้นต่อไป**: release รอบ 57 ตามที่ owner สั่ง · deploy production ของ v0.6.0 (จาก < v0.5.0) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
   go-live (checklist ข้อ 1–17) → **v1.0.0** · งานถัดไปเลือกจาก backlog / รอบ 43 ตามที่ owner สั่ง
 
 ### Release
@@ -34,7 +31,8 @@
 | v0.5.0 | 🚀 | 2026-12-01 | #693 (`a80b4cf6`), tag `v0.5.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.0) | รอบ 53 ขั้น B: OPS-45 #687 (ถอด soft-delete ops-alert) + OPS-47 #688 (Medusa 2.23.1 + React 19/Express 5 + ภาคผนวก ADR-009) + เอกสาร #689 + รอบ 54: FS-41 #690, CORE-102 #691, CORE-103 #692 — owner สั่ง session หลัก merge + tag |
 | v0.5.1 | 🚀 | 2026-12-01 | #696 (`c7fd49b0`), tag `v0.5.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.1) | รอบ 54: CORE-104 #694 (เพิ่มลงตะกร้าหลัง login กลับหน้าที่กด) + เอกสาร #695 — owner สั่ง session หลัก merge + tag |
 | v0.5.2 | 🚀 | 2026-12-02 | #707 (`d2032fa0`), tag `v0.5.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.2) | รอบ 55: CORE-98 #698, SEC-2a #699, CORE-96 #700, PAY-25 #701, PAY-22 #702 (train #704), CORE-97 #703, SEC-2b #705 + เอกสาร #697, #706 — owner สั่ง session หลัก merge + tag |
-| ยังไม่ release | ☑ ใน develop (`759da22b`) | — | — | รอบ 56: FS-42 #712, CORE-99 #708, train #718 (CORE-109 #711, PAY-31 #713, CORE-113 #714, PAY-29 #715, PAY-30 #716), train #726 (FS-43 #719, CORE-112 #717, GB-34 #721), train #728 (CORE-107 #720, CORE-106 #723, CORE-108 #724, CORE-111 #727, CORE-105 #725), train #730 (CORE-110 #722, FS-44 #729), CORE-114 #731 + เอกสาร #709, #710 — เสนอ v0.5.3 |
+| v0.6.0 | 🚀 | 2026-12-02 | #738 (`b1cdffaa`), tag `v0.6.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.6.0) | รอบ 56: FS-42 #712, CORE-99 #708, train #718 (CORE-109 #711, PAY-31 #713, CORE-113 #714, PAY-29 #715, PAY-30 #716), train #726 (FS-43 #719, CORE-112 #717, GB-34 #721), train #728 (CORE-107 #720, CORE-106 #723, CORE-108 #724, CORE-111 #727, CORE-105 #725), train #730 (CORE-110 #722, FS-44 #729), CORE-114 #731 + เอกสาร #709, #710, #732 (ปิดรอบ 56) + รอบ 57 train R57-a #737 (AF-29 #735, AF-30 #733, SFUI-26a #734, SFUI-26j #736) |
+| ยังไม่ release | ☑ ใน develop (`334ac4e3`) | — | — | รอบ 57 ที่เหลือ: train R57-b #747 (SFUI-26h #739, 26i #743), train R57-c #748 (AF-31 #740, 26g #742, 26l #741, 26b #746, 26c #745, 26d #744), train R57-d #753 (26e #749, 26f #751), train R57-e #758 (26n #754, 26o #755, 26m #756, 26k #757) + เอกสาร #750, #752 + PR ปิดรอบ 57 |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
 | หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 8 task (รวม OPS-41; 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56) |
@@ -46,36 +44,7 @@
 ☐ ยังไม่ทำ · ◐ อยู่ใน PR · ☑ merge เข้า develop แล้ว · 🚀 release แล้ว · ✕ ปิด (owner ไม่ทำ / ไม่ต้องทำ) · ⏸ เลื่อนหลัง v1.0 · ∥ ทำขนานได้
 
 - `docs/spec/*.md` คง ☑ = merge เข้า develop แล้ว **ไม่ sync ☑→🚀** — ROADMAP เป็นที่เดียวที่บอกสถานะ release (owner 2026-11-12)
-- task ที่ merge หลัง v0.5.2 (รอบ 56) ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
-
-## รอบ 57 — ฟอร์ม react-hook-form + error รายช่อง, affiliate เลือกรายสินค้า (owner 2026-12-02)
-
-ที่มา: Q4 รอบ 48 + Q-R49-5/6 (spec 09 กฎ 94–107, AC-260–272 + AC-279, ADR-043) · backlog affiliate `product_ids` owner 2026-11-27 (spec 05 กฎ 53–55, AC-273–278, ADR-044) ·
-Depends "เอกสาร" = PR เอกสารรอบ 57
-
-| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
-|---|---|---|---|---|---|
-| SFUI-26a | 09 | ฐาน: dependency 3 ตัว, `lib/forms`, `useActionForm`, `PasswordInput`/`RequiredMark` | เอกสาร | — | ☐ |
-| SFUI-26b | 09 | login + สมัคร (no-JS คงได้) | 26a, CORE-99 | ✓ | ☐ |
-| SFUI-26c | 09 | profile ชื่อ/เบอร์/รหัสผ่าน | 26a | ✓ | ☐ |
-| SFUI-26d | 09 | ที่อยู่ในบัญชี (เพิ่ม/แก้) + schema ที่อยู่ | 26a | ✓ | ☐ |
-| SFUI-26e | 09 | ที่อยู่ใบเสร็จในโปรไฟล์ | 26d | ✓ | ☐ |
-| SFUI-26f | 09 | checkout ที่อยู่ทั้งฟอร์ม + `same_as_billing` | 26d, PAY-29, PAY-30, CORE-106, CORE-107 | ✓ | ☐ |
-| SFUI-26g | 09 | โค้ดส่วนลด (error ใต้ช่อง) | 26a, PAY-29, PAY-30, CORE-106 | ✓ | ☐ |
-| SFUI-26h | 09 | ฟอร์มคืนสินค้า | 26a | ✓ | ☐ |
-| SFUI-26i | 09 | affiliate login/สมัคร | 26a | ✓ | ☐ |
-| SFUI-26j | 09 | spinner ของ shadcn | เอกสาร, CORE-105, CORE-106, PAY-30, CORE-112 | ✓ | ☐ |
-| SFUI-26l | 09 | ชุดช่องเข้าร่วมกลุ่ม (`group-join`) → RHF (owner Q-R57-5) | 26a (+ sync GB-34 ถ้าแตะไฟล์) | ✓ | ☐ |
-| SFUI-26k | 09 | ปิดงาน: ลบ component ร่วมเดิม + guard | 26b–26j, 26l | — | ☐ |
-| AF-29 | 05 | backend `scope.product_ids` + validation (ไม่จำกัดจำนวน — query เป็นชุด) | เอกสาร | — | ☐ |
-| AF-30 | 05 | ย้าย product picker เป็น common | เอกสาร | ✓ | ☐ |
-| AF-31 | 05 | ฟอร์มโปรแกรมเลือก/ลบสินค้า (รายการที่เลือกแบ่งหน้า) | AF-29, AF-30 | ✓ | ☐ |
-
-- ∥: 26b/26c/26d/26g/26h/26i/26j/26l หลัง 26a · 26e ∥ 26f หลัง 26d · AF-29 ∥ AF-30 ∥ ทุก SFUI-26x และรอบ 56
-- ไฟล์ร่วม (ตัวหลัง sync): `lib/data/customer.ts` 26b → 26c → 26d · `lib/data/cart.ts` 26f ↔ 26g ↔ PAY-29/PAY-30 · `e2e/sfui-26-forms.unit.spec.ts` 26a → 26j/26l ·
-  `account/components/{login,register}` 26b ↔ CORE-99 · `src/api/admin/affiliate/middlewares.ts` AF-29 (ต้องตั้ง `bodyParser.sizeLimit` — ไม่ชนรอบ 56) · CORE-108/109 ไม่ชนไฟล์กับรอบ 57 (26j sync ถ้าตัวนั้นเพิ่ม spinner)
-- 26l รัน e2e group buy เดิมทั้งชุดก่อน push (spec 09 AC-279 (3)) · AF-29 integration หนัก (สินค้า 1,100 ตัว) — จำกัดพร้อมกันตามเครื่อง
-- stack ได้ (owner Q-R57-4 — session หลักตัดสิน) · ไม่ต้องพัก release ระหว่างรอบ (DOM ช่องเท่าเดิม)
+- task ที่ merge หลัง v0.6.0 (รอบ 57 นอก train R57-a) ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -121,7 +90,39 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
-ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55"/"รอบ 56" และ `docs/evidence/{r51,r52,r54,r55,r56,core,payments,group-buying,medusa-upgrade}/<TASK>/` · บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01), รอบ 55 และรอบ 56 (2026-12-02) ไม่มีโค้ดใน PR ปิดรอบ
+ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55"/"รอบ 56"/"รอบ 57" และ
+`docs/evidence/{r51,r52,r54,r55,r56,storefront-forms-r57,affiliate,core,payments,group-buying,medusa-upgrade}/<TASK>/` ·
+บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01), รอบ 55, รอบ 56 และรอบ 57 (2026-12-02) ไม่มีโค้ดใน PR ปิดรอบ
+
+**ปิดรอบ 57 (review/qa/CI #733–#757 — ยังไม่มี task, owner ตัดสิน)** — คำถาม owner 3 ข้อของรอบนี้อยู่ในหัวข้อ "คำถามที่รอ owner"; ข้อที่แก้แล้วในรอบ
+(zero-width ดิบ, ฟอร์ม GET → 26n, open redirect #755, ลด bundle → 26m, `test.use` ของ 26h, ฟังก์ชันค้างใน `group-page.ts`) ไม่ลงที่นี่:
+- security: ไม่มีค้างในรอบนี้ (ฟอร์ม GET → 26n, open redirect → #755) — รหัสผ่านสมาชิกไม่มีความยาวขั้นต่ำเป็นคำถาม owner
+- a11y
+  - **(qa #743 — ลูกค้าเห็น) ที่ 375 focus ช่องที่ผิดแล้ว label โดน header sticky บัง → `scroll-margin-top` ทุกฟอร์มที่ใช้ `useActionForm`**
+  - (qa #736) ปุ่ม loading: screen reader อ่าน "กำลังโหลด กำลังดำเนินการ..." ซ้ำ + live region ซ้อน → `aria-hidden` ที่ spinner; spinner ไม่มี `motion-reduce:`
+  - (review #741) `selection.0.quantity` ไม่มี `aria-describedby` → `group-units-limit` (กฎ 99) · ค่าเกิน 100 ขึ้น "จำนวนไม่ถูกต้อง" ไม่บอกช่วง
+  - (qa #746) `email-input` ค้าง `aria-invalid` หลังแก้อีเมล · (SFUI-26a) focus ช่องแรกตามลำดับ `Controller` ไม่ใช่ลำดับ DOM — ตรวจว่ายังจริง
+- UX ลูกค้า/admin
+  - (review #751 N2) checkout: เลิกติ๊ก `same_as_billing` แล้วช่อง billing แสดงค่าตอนเปิดหน้า ไม่ใช่ `cart.billing_address`
+  - (qa #746) login รหัสผิดแล้วช่องรหัสผ่านคงค่า (develop เดิมล้าง) · `register-login-link` ไม่มี JS ใช้ไม่ได้
+  - (review #745) เบอร์ไม่ trim ใน schema (`.transform`); ชื่อไม่ trim หัวท้ายก่อนส่ง Medusa (เดิมก็เป็น)
+  - (review #742) `discount-code` ใช้ `mt-[calc(...)]` ผูกกับค่าภายใน `Field`/`FieldLabel` ของ shadcn (e2e AC-267 จับได้ถ้าเปลี่ยน)
+  - (review/qa #740 — AF-31) `SelectedProducts` `pageIndex` ไม่อัปเดตตามค่า clamp · แถวที่โหลดชื่อไม่เสร็จเซลล์ว่าง/ปุ่ม `Remove <id>` ชั่วครู่ ·
+    backend merge `scope` ทีละ key (comment ใน `lib/affiliate-program-form.ts` ไม่ตรง) · API ยอมรับ `{ all: false, product_ids: [] }` 200 (กฎ 54a กำกวม — planner ตัดสิน)
+- test/code hygiene
+  - (review #757 N1) static `takesLabel` ใน `sfui-13-form-guard.unit.spec.ts` (AC-271 (d)) ไม่จับ `const { label } = props` เมื่อ type มาจากไฟล์อื่น — เพิ่มกรณี + self-check fixture
+  - (review #757 N3) comment/ชื่อ test ล้าสมัย: `src/styles/globals.css:193`, `e2e/affiliate-portal.spec.ts:273`, `e2e/sfui-5a-common.spec.ts:24`,
+    `e2e/sfui-11-form-field.spec.ts:101`, `e2e/sfui-8-floating-label.spec.ts:14`, `e2e/sfui-8-floating-label.unit.spec.ts:7`
+  - (review #757) `LEGACY_SPINNER_PENDING` ใน `e2e/sfui-26-forms.unit.spec.ts` ว่างแล้ว → ลบกลไก (array + เงื่อนไข `legacyIcon`)
+  - (review #746) helper อีเมล/ช่องบังคับซ้ำกันใน `src/lib/forms/{auth,affiliate}.ts` → รวมใน `src/lib/forms/`
+  - (review #751 N3/N4) `isSameAsBilling` export เกิน · `JSON.stringify`/`parse` ใน effect ของ `shipping-address`
+  - (review #749 N2/N3) test แรกของ 26e `fill("  ")` + คลิกซ้ำเกิน · `waitForTimeout(500)` ก่อนนับ action
+  - (review #740) e2e AF-31 ขั้น (4) อาจผ่านด้วย query จากขั้น (2) (ล้าง `productQueries` ก่อน `openEdit`) · (qa #740) ภาพ 02 ถ่ายตอน drawer ยังไม่นิ่ง
+  - (review #735) `chunk`/`PRODUCT_ID_BATCH` อยู่ใน `utils/portal.ts` แต่ workflow ใช้ด้วย — ย้ายเมื่อมีผู้ใช้ที่ 3
+- flaky (retry ผ่าน, PR ไม่แตะ)
+  - `e2e/pay-19-promptpay-refunded-reload.spec.ts:118` AC-32 `scrollIntoViewIfNeeded: Element is not attached` (#745) ·
+    `e2e/pay-15-promptpay-go-to-cart.spec.ts:21` AC-28 409 `FLASH_SOLD_OUT` (#754) · `e2e/core-30-login-return.spec.ts:61` `group-create-team-button` (#746)
+  - ในเครื่อง: `sfui-16` 16d AC-46 เมื่อ workers=2 (qa #736)
 
 **ปิดรอบ 56 (review/qa/CI #708–#731 — ยังไม่มี task, owner ตัดสิน)** — ข้อที่ลูกค้าเห็น (ตัวหนา) ขึ้นก่อนในแต่ละกลุ่ม:
 - ชำระเงิน/checkout
@@ -299,20 +300,30 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - e2e layout ของ `layout/components/country-select` เมื่อมีหลายประเทศ (ตอนนี้มีแค่ unit `side-menu`)
   - `aria-label` ของ `DeleteButton` (`ลบสินค้าออกจากตะกร้า`) ควรมีชื่อสินค้า
   - testid `billing-postcal-code-input` (`profile-billing-address`) สะกดผิด — เปลี่ยนต้องแก้ e2e ที่อ้างพร้อมกัน
-  - e2e ช่องว่างล้วนของ `billing-province-input` ในที่อยู่ใบเสร็จของโปรไฟล์ (มีแค่กรณีว่าง)
+  - ~~e2e ช่องว่างล้วนของ `billing-province-input` ในที่อยู่ใบเสร็จของโปรไฟล์ (มีแค่กรณีว่าง)~~ → รอบ 57 SFUI-26e (`e2e/sfui-26-account-field-errors.spec.ts:282`, AC-265)
   - ~~ข้อเสนอ review: Select จำนวนในตะกร้า `disabled={updating}` ระหว่างอัปเดต — **รอ owner** (คำถามรอบ 49)~~ → รอบ 56 CORE-105 (owner ตัดสิน 2026-12-02 = ทำ)
   - ตรวจ autofill บน Safari/Firefox (กฎ 38 ยืนยันแค่ Chromium)
   - keyframe เก่าของ starter ที่ไม่มีผู้ใช้ใน `globals.css` (`ring`, `fade-in-right`, `fade-in-top`, `fade-out-top`, `slide-in`; `theme-css.test.ts` ยังอ้าง `animate-fade-in-top`)
-  - test "Input ผิดก่อน → select ผิดตามหลัง" (focus ช่องแรก) ใน `select-field-error.test.tsx`
-  - คอมเมนต์อ้าง `NativeSelect` ที่ค้างใน `common/components/input/index.tsx` (~บรรทัด 49)
+  - ~~test "Input ผิดก่อน → select ผิดตามหลัง" (focus ช่องแรก) ใน `select-field-error.test.tsx`~~ → ไฟล์ไม่มีแล้วหลังรอบ 57 (focus ช่องแรกย้ายไป RHF — ดูข้อ SFUI-26a ใน backlog "ปิดรอบ 57")
+  - ~~คอมเมนต์อ้าง `NativeSelect` ที่ค้างใน `common/components/input/index.tsx` (~บรรทัด 49)~~ → ไฟล์ถูกลบใน SFUI-26k (รอบ 57)
   - `core-63-address-invisible.test.ts`: describe ชื่อ "ช่องไม่บังคับ" ทั้งที่ `address_2`/`province` บังคับแล้ว
   - `autoComplete` ของ city ไม่ตรงกัน (บัญชี `locality` vs checkout `address-level2`); `profile-billing-address` city/postal_code ไม่มี `autoComplete`
   - Radix Select: `Escape` แล้ว `Enter` ภายใน ~120ms เลือก item ระหว่าง animation ปิด (default ของ shadcn — qa รอบ 49)
 
 ## คำถามที่รอ owner
 
-- **รอบ 57**: ไม่มีคำถามค้าง — คำตัดสิน owner 2026-12-02: ADR-043 accepted (D1–D6 = ก; Q-R57-2 = `Controller` + `Field`; Q-R57-3 = คงกล่อง `register-email-exists` + ผูกช่อง;
-  Q-R57-4 = stack ได้; Q-R57-5 = ย้าย `group-join` ด้วย → SFUI-26l) · ADR-044 accepted (Q-R57-A1 — **ไม่จำกัดจำนวนสินค้า**)
+- **ปิดรอบ 57 — คำถามใหม่ (ยังไม่มี task; พฤติกรรมเดียวกับ develop ก่อนรอบ 57 ไม่ใช่ regression)**:
+  1. Q-R57-C1 รหัสผ่านสมาชิกไม่มีความยาวขั้นต่ำ — สมัครด้วยรหัส 1 ตัวอักษรได้ (qa #746); provider `emailpass` ของ Medusa 2.23.1 ตรวจแค่ "ไม่ว่าง + เป็น string"
+     - ก = ขั้นต่ำ 8 ตัวใน `signupSchema` (`src/lib/forms/auth.ts` ใช้ทั้ง client/server) + ข้อความไทย (ใช้กับสมัคร/เปลี่ยนรหัส ไม่ใช่ login) · ข = คงเดิม
+     - **แนะนำ ก** — ร้านจริงเก็บที่อยู่/ประวัติสั่งซื้อ รหัส 1 ตัวเดาได้ทันที; ถ้าต้องกันการยิง `/auth/customer/emailpass/register` ตรงด้วย ต้องเพิ่ม middleware backend (แยกข้อ)
+  2. Q-R57-C2 ที่อยู่ใบเสร็จในโปรไฟล์: client บังคับเบอร์แต่ server ไม่บังคับ (spec 09 กฎ 96/96c — review #749 N1)
+     - ก = server บังคับเบอร์ด้วย schema เดียวกัน (กฎ 96) · ข = บันทึกเป็นข้อยกเว้นในกฎ 96c
+     - **แนะนำ ก** — กฎ 96 ให้ schema เดียวใช้ทั้งสองฝั่ง; ข้อยกเว้นทำให้ no-JS/การยิง action ตรงบันทึกใบเสร็จไม่มีเบอร์ได้
+  3. Q-R57-C3 checkout (PE ✓ ในกฎ 94) ปิด JS ส่งผิดแล้วค่าที่อยู่ที่กรอกหาย — ขัดกฎ 101 "ค่าที่กรอกยังอยู่" เพราะ `setAddresses` ไม่คืน `values` (qa #751; develop เดิมก็หาย)
+     - ก = task ใหม่ให้ `setAddresses` คืน `values` (ที่อยู่/อีเมล — ไม่มีข้อมูลบัตร) แบบ 26o · ข = แก้กฎ 101 เป็นข้อยกเว้นของ checkout
+     - **แนะนำ ข** — ขั้นชำระเงินบัตร/พร้อมเพย์ต้องใช้ JS (Stripe Elements) งาน ก จึงช่วยลูกค้าที่ปิด JS ได้น้อยเมื่อเทียบกับต้นทุน
+- คำถาม/คำตัดสินที่ตอบแล้วของรอบ 57 (ADR-043 + ภาคผนวก ก/ข, Q-R57-1..7, ADR-044 Q-R57-A1, บรรทัด `CLAUDE.md`, release v0.6.0): history หัวข้อ "รอบ 57"
+- release v0.6.0 🚀 2026-12-02 (#738 `b1cdffaa` — รอบ 56 ทั้ง 18 task + train R57-a)
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 56 (Q-R56-1..3 = ก, บั๊ก UX ข้อ 12/15/16, CORE-109 แยก task, CORE-99 สั่งทำ): history หัวข้อ "รอบ 56"
 - release v0.5.2 🚀 2026-12-02 (#707 `d2032fa0` — รอบ 55 ทั้ง 7 task + เอกสาร #697, #706; session หลัก merge + tag ตามที่ owner สั่ง)
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 55 (Q-R55-1/2 = ก, PAY-22 กฎข้อ 25d, ลบ artifact e2e ก่อนมี scanner 640 ตัว + ไม่ rotate `SEED_ADMIN_PASSWORD`): history หัวข้อ "รอบ 55"
@@ -387,8 +398,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | รอบ 53 อัปเดต Medusa | 07 | 🚀 | 4 🚀 | ADR-039 accepted; OPS-44/46 🚀 v0.4.2 (#686); OPS-45 #687, OPS-47 #688 (2.23.1) 🚀 v0.5.0 (#693) |
 | รอบ 43 | 01, 03, 04, 06–08 | ◐ | 5 🚀 + 8 ☐ | 4 🚀 ใน v0.3.1 (3 train #557 + OPS-39 #559); OPS-40 🚀 #562 ใน v0.4.0; 8 ตัวหลัง go-live (รวม OPS-41); 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56 |
 | รอบ 55 ก่อนเปิดร้าน | 01, 06, 07 | 🚀 | 7 🚀 (#698–#705; เอกสาร #697, #706) | SEC-2a/2b (ADR-040 accepted 2026-12-01) + 5 task จากรอบ 43; v0.5.2 (#707) |
-| รอบ 56 การ์ด flash + บั๊ก UX ลูกค้า | 01, 03, 04, 06 | ☑ | 18 ☑ (#708–#731; เอกสาร #709) | ADR-041 accepted 2026-12-02; FS-42–44 + 14 task UX (รวม CORE-114 จาก qa #717) + CORE-99 (ย้ายจากรอบ 43); ยังไม่ release |
-| รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | ☐ | 15 ☐ | ADR-043/044 accepted 2026-12-02 |
+| รอบ 56 การ์ด flash + บั๊ก UX ลูกค้า | 01, 03, 04, 06 | 🚀 | 18 🚀 (#708–#731; เอกสาร #709) | ADR-041 accepted 2026-12-02; FS-42–44 + 14 task UX (รวม CORE-114 จาก qa #717) + CORE-99 (ย้ายจากรอบ 43); v0.6.0 (#738) |
+| รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | ☑ | 4 🚀 + 14 ☑ (#733–#757; เอกสาร #710, #750, #752) | ADR-043 (+ ภาคผนวก ก/ข)/044 accepted 2026-12-02; train R57-a 🚀 v0.6.0; ที่เหลือยังไม่ release |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 
@@ -419,6 +430,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | "รอบ 54" (FS-41, CORE-102/103/104, คำตัดสิน owner, release v0.5.0) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 54" |
 | "รอบ 55 — ก่อนเปิดร้าน" (SEC-2a/2b, PAY-22/25, CORE-96/97/98, คำตัดสิน owner, release v0.5.1) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 55 — ก่อนเปิดร้าน" |
 | "รอบ 56 — การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า" (FS-42–44, PAY-29..31, CORE-99/105–114, GB-34, คำตัดสิน owner) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 56 — การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า" |
+| "รอบ 57 — ฟอร์ม react-hook-form + error รายช่อง, affiliate เลือกรายสินค้า" (SFUI-26a..26o, AF-29..31, บทเรียน, คำตัดสิน owner) | [`history.md`](roadmap/history.md) หัวข้อชื่อเดียวกัน |
 | "Backlog follow-up" / "หัวข้อ Backlog" | [`followups-archive.md`](roadmap/followups-archive.md) |
 | "follow-up ที่รอ planner รอบถัดไป (ปิดรอบ 30/31–39)" | [`followups-archive.md`](roadmap/followups-archive.md) ชื่อหัวข้อเดิม |
 

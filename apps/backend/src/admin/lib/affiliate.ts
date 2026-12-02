@@ -11,6 +11,8 @@ export type PayoutStatus = "draft" | "paid"
 export type ProgramScope = {
   all?: boolean
   variant_ids?: string[]
+  /** AF-29/AF-31 (spec 05 กฎ 53, 55c): สินค้าที่เลือกรายตัว — variant ใหม่ของสินค้าเข้าโปรแกรมอัตโนมัติ */
+  product_ids?: string[]
   collection_ids?: string[]
   category_ids?: string[]
 }

@@ -72,6 +72,87 @@ test("AC-260: guard จับ import จริง (ตัวอย่าง)", (
   expect(FORM_IMPORT.test(`import { x } from "zodiac"`)).toBe(false)
 })
 
+// SFUI-26m (spec 09 กฎ 108b–c, 108e, AC-280; ADR-043 ภาคผนวก ก): ลด JS ของ zod ฝั่ง client
+// task จบที่ขั้น 2: ขั้น 1 (`import * as z from "zod"`) วัดแล้วยังเกินเกณฑ์ AC-281 ที่ R1, R6, R7, R8 (ตัวเลขใน evidence SFUI-26m-tests.txt)
+// → schema ทุกตัวใช้ `zod/mini` (`import * as z from "zod/mini"` หรือ named import จาก "zod/mini") และไม่มี specifier "zod" เลย (รวม import type)
+// (AC-280 (3): FORM_IMPORT ของ AC-260 นับ `zod` และ `zod/…` ทุกแบบอยู่แล้ว — ตัวอย่าง `zod/mini` ใน test ด้านบน)
+const ZOD_SPECIFIER = "zod/mini"
+const ZOD_STAGE = 2 as 1 | 2
+
+const isZod = (specifier: string) => /^zod(\/|$)/.test(specifier)
+const FORBIDDEN_ZOD = /^zod\/(v4(\/classic)?|locales|v4\/locales(\/.*)?)$/
+
+/** การ import zod ที่ผิดกฎ 108 ในไฟล์ (ข้อความ + บรรทัด) */
+function zodImportViolations(file: string, source: string): string[] {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const found: string[] = []
+  const at = (n: ts.Node, why: string) =>
+    found.push(`${file}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${why}`)
+  walk(sf, (n) => {
+    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && isZod(n.moduleSpecifier.text)) {
+      const spec = n.moduleSpecifier.text
+      const clause = n.importClause
+      const bindings = clause?.namedBindings
+      if (FORBIDDEN_ZOD.test(spec)) at(n, `ห้าม specifier ${spec}`)
+      if (ZOD_STAGE === 2 && spec === "zod") at(n, `ขั้น 2 ห้าม specifier "zod" (รวม import type)`)
+      if (bindings && ts.isNamedImports(bindings) && bindings.elements.some((e) => (e.propertyName ?? e.name).text === "locales"))
+        at(n, "ห้าม import locales ของ zod")
+      if (clause?.isTypeOnly) return
+      if (clause?.name) at(n, `ห้าม default import จาก ${spec}`)
+      if (bindings && ts.isNamedImports(bindings)) {
+        const values = bindings.elements.filter((e) => !e.isTypeOnly)
+        const allowedNamed = ZOD_STAGE === 2 && spec === "zod/mini"
+        if (values.some((e) => (e.propertyName ?? e.name).text === "z")) at(n, `ห้าม import { z } จาก ${spec}`)
+        else if (values.length > 0 && !allowedNamed) at(n, `value import แบบ named จาก ${spec} — ใช้ import * as z from "${ZOD_SPECIFIER}"`)
+      }
+      if (bindings && ts.isNamespaceImport(bindings) && spec !== ZOD_SPECIFIER)
+        at(n, `namespace import ต้องมาจาก "${ZOD_SPECIFIER}" ไม่ใช่ ${spec}`)
+      if (!clause) at(n, `ห้าม side-effect import ${spec}`)
+    } else if (ts.isExportDeclaration(n) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier) && isZod(n.moduleSpecifier.text)) {
+      if (!n.isTypeOnly) at(n, `ห้าม re-export จาก ${n.moduleSpecifier.text}`)
+    } else if (ts.isCallExpression(n)) {
+      const [arg] = n.arguments
+      const callee = n.expression
+      if ((callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(callee) && callee.text === "require")) && arg && ts.isStringLiteral(arg) && isZod(arg.text))
+        at(n, `ห้าม import()/require ของ ${arg.text}`)
+      if (ts.isPropertyAccessExpression(callee) && callee.name.text === "config" && callee.expression.getText(sf) === "z")
+        at(n, "ห้าม z.config( (กฎ 108e)")
+    } else if (ts.isPropertyAccessExpression(n) && n.name.text === "locales" && n.expression.getText(sf) === "z") {
+      at(n, "ห้ามใช้ z.locales (กฎ 108e)")
+    }
+  })
+  return found
+}
+
+test.describe(`AC-280 (SFUI-26m, กฎ 108): import ของ zod ใน src/** (จบขั้น ${ZOD_STAGE}, specifier "${ZOD_SPECIFIER}")`, () => {
+  test("(1)(2) ทุก value import ของ zod เป็น namespace จาก specifier ที่กำหนด; ไม่มี z.config/locales", () => {
+    const zodFiles = sourceFiles().filter((file) => /["']zod(\/[^"']*)?["']/.test(readSource(file)))
+    expect(zodFiles.length, "พบไฟล์ที่ import zod").toBeGreaterThan(0)
+    expect(sourceFiles().flatMap((file) => zodImportViolations(file, readSource(file)))).toEqual([])
+  })
+
+  test("(4) ตัวตรวจจับ import ที่ผิด (fixture)", () => {
+    const check = (source: string) => zodImportViolations("fixture.ts", source)
+    expect(check(`import { z } from "zod"`).length).toBeGreaterThan(0)
+    expect(check(`import { z } from "zod/mini"`).length).toBeGreaterThan(0)
+    expect(check(`import * as z from "${ZOD_SPECIFIER}"`)).toEqual([])
+    expect(check(`import z from "zod"`).length).toBeGreaterThan(0)
+    expect(check(`import { string } from "zod"`).length).toBeGreaterThan(0)
+    expect(check(`import * as z from "zod/v4/classic"`).length).toBeGreaterThan(0)
+    expect(check(`import * as z from "zod/v4"`).length).toBeGreaterThan(0)
+    expect(check(`import { en } from "zod/v4/locales/en"`).length).toBeGreaterThan(0)
+    expect(check(`import { locales } from "${ZOD_SPECIFIER}"`).length).toBeGreaterThan(0)
+    expect(check(`import * as z from "${ZOD_SPECIFIER}"\nz.config(z.locales.en())`)).toHaveLength(2)
+    expect(check(`const z = await import("zod")`).length).toBeGreaterThan(0)
+    expect(check(`import type { ZodError } from "${ZOD_SPECIFIER}"`)).toEqual([])
+    if (ZOD_STAGE === 2) {
+      expect(check(`import { object, string } from "zod/mini"`)).toEqual([])
+      expect(check(`import type { z } from "zod"`).length).toBeGreaterThan(0)
+      expect(check(`import * as z from "zod"`).length).toBeGreaterThan(0)
+    }
+  })
+})
+
 // SFUI-26 (spec 09 รอบ 57): static ของชั้นฟอร์ม react-hook-form + spinner ของ shadcn (parse ด้วย TypeScript จึงไม่นับ comment)
 
 function parse(file: string) {
@@ -152,10 +233,7 @@ const spins = (el: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
  * ไฟล์ของ SFUI-26d/26f (spinner ของไฟล์นี้ย้ายใน task นั้น — ตาราง Tasks รอบ 57) ยัง import `common/icons/spinner` ได้จนกว่า task นั้น merge
  * แถวที่ไม่ import แล้วต้องลบออก (test ข้างล่างตรวจว่าแถวที่เหลือยังใช้จริง) — เมื่อว่างให้ลบ `common/icons/spinner.tsx`
  */
-const LEGACY_SPINNER_PENDING = [
-  "src/modules/account/components/address-card/edit-address-modal.tsx", // SFUI-26d
-  "src/modules/checkout/components/addresses/index.tsx", // SFUI-26f
-]
+const LEGACY_SPINNER_PENDING: string[] = []
 
 test.describe("AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn", () => {
   test("src/components/ui/spinner.tsx เป็นผลของ CLI ที่อยู่ใน shadcn-ui.json (AC-19)", () => {
@@ -230,3 +308,134 @@ function isInsideJsx(node: ts.Node): boolean {
   }
   return false
 }
+
+// ---- SFUI-26l (spec 09 กฎ 107, AC-279 (2)): ชุดช่องเข้าร่วมกลุ่ม = <form> + useForm + Controller ----
+
+const GROUP_JOIN = "src/modules/group-buy/components/group-page/group-join.tsx"
+/** control ของ JSX (กฎ 99/AC-271 (c)) + `OptionSelect` (ตัวเลือก variant เป็นค่าใน RHF — กฎ 107a) */
+const CONTROL_TAGS = new Set([
+  "input",
+  "select",
+  "textarea",
+  "Input",
+  "InputGroupInput",
+  "PasswordInput",
+  "SelectTrigger",
+  "Checkbox",
+  "OptionSelect",
+])
+
+/** element อยู่ใน prop `render` ของ `<Controller>` */
+function insideControllerRender(node: ts.Node): boolean {
+  for (let p = node.parent; p; p = p.parent) {
+    if (ts.isJsxAttribute(p) && p.name.getText() === "render") {
+      const owner = p.parent.parent
+      if ((ts.isJsxSelfClosingElement(owner) || ts.isJsxOpeningElement(owner)) && owner.tagName.getText() === "Controller") return true
+    }
+  }
+  return false
+}
+
+/** ชื่อที่ import จาก module */
+const namedImports = (sf: ts.SourceFile, module: string) =>
+  sf.statements
+    .filter(ts.isImportDeclaration)
+    .filter((d) => (d.moduleSpecifier as ts.StringLiteral).text === module)
+    .flatMap((d) => {
+      const b = d.importClause?.namedBindings
+      return b && ts.isNamedImports(b) ? b.elements.map((e) => (e.propertyName ?? e.name).text) : []
+    })
+
+test.describe("AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx", () => {
+  test("มี <form> และ import Controller, useForm จาก react-hook-form + zodResolver; ไม่ใช้ useActionForm", () => {
+    const sf = parse(GROUP_JOIN)
+    expect(jsxElements(sf).map((el) => el.tagName.getText())).toContain("form")
+    expect(namedImports(sf, "react-hook-form")).toEqual(expect.arrayContaining(["Controller", "useForm"]))
+    expect(namedImports(sf, "@hookform/resolvers/zod")).toEqual(["zodResolver"])
+    expect(importsOf(sf).some((m) => /use-action-form$/.test(m))).toBe(false)
+  })
+
+  test("ทุก control ในไฟล์อยู่ใน render ของ Controller", () => {
+    const sf = parse(GROUP_JOIN)
+    const controls = jsxElements(sf).filter((el) => CONTROL_TAGS.has(el.tagName.getText()))
+    expect(controls.map((el) => el.tagName.getText()).sort()).toEqual(["Input", "OptionSelect", "SelectTrigger", "SelectTrigger", "SelectTrigger"])
+    expect(controls.filter((el) => !insideControllerRender(el)).map((el) => location(GROUP_JOIN, el))).toEqual([])
+  })
+
+  test("ตัวตรวจ Controller render จับ control นอก Controller (ตัวอย่าง)", () => {
+    const sample = ts.createSourceFile(
+      "s.tsx",
+      'const a = <><Controller name="x" render={({ field }) => <Input {...field} />} /><Input name="y" /></>',
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX
+    )
+    const inputs = jsxElements(sample).filter((el) => el.tagName.getText() === "Input")
+    expect(inputs.map(insideControllerRender)).toEqual([true, false])
+  })
+
+  test("ยัง sync cookie aff ด้วย syncAffiliateBefore ก่อน joinGroupBuy (spec 05 กฎ 31)", () => {
+    const sf = parse(GROUP_JOIN)
+    let wrapped = false
+    walk(sf, (n) => {
+      if (ts.isCallExpression(n) && n.expression.getText() === "syncAffiliateBefore") {
+        const step = n.arguments[1]
+        if (step && /joinGroupBuy\(/.test(step.getText())) wrapped = true
+      }
+    })
+    expect(wrapped).toBe(true)
+    const direct: string[] = []
+    walk(sf, (n) => {
+      if (ts.isCallExpression(n) && n.expression.getText() === "joinGroupBuy") {
+        let p: ts.Node | undefined = n.parent
+        let inSync = false
+        for (; p; p = p.parent) if (ts.isCallExpression(p) && p.expression.getText() === "syncAffiliateBefore") inSync = true
+        if (!inSync) direct.push(location(GROUP_JOIN, n))
+      }
+    })
+    expect(direct, "joinGroupBuy นอก syncAffiliateBefore").toEqual([])
+  })
+})
+
+// SFUI-26k (งานที่ session หลักมอบ 2026-12-02 จาก review #751 N1; spec 09 AC-269 แถว 26k): อักขระ zero-width/BOM ในไฟล์ test ต้องเขียนเป็น escape
+// (`"\u200B"` ฯลฯ) — อักขระดิบมองไม่เห็นใน diff/review และ editor/tool บางตัวลบหรือแปลงทิ้งเงียบๆ ทำให้ test ไม่ได้ตรวจกรณีที่ตั้งใจ
+// ไฟล์นี้เขียนชุดอักขระด้วย escape เท่านั้น (guard ตรวจไฟล์นี้เองด้วยเพราะอยู่ใต้ e2e/)
+test.describe("SFUI-26k: ไม่มีอักขระ zero-width/BOM ดิบในไฟล์ test", () => {
+  const INVISIBLE = /[\u200B-\u200D\u2060\uFEFF]/
+
+  /** ไฟล์ใต้ dir (path สัมพัทธ์กับ apps/storefront) ที่ชื่อตรง pattern */
+  const filesUnder = (dir: string, name: RegExp): string[] =>
+    fs.readdirSync(path.join(STOREFRONT, dir), { withFileTypes: true }).flatMap((e) => {
+      const rel = `${dir}/${e.name}`
+      return e.isDirectory() ? filesUnder(rel, name) : name.test(e.name) ? [rel] : []
+    })
+
+  /** ตำแหน่ง `file:line:col U+XXXX` ของอักขระดิบทุกตัว */
+  const rawInvisible = (file: string, text: string): string[] =>
+    text.split("\n").flatMap((lineText, i) =>
+      Array.from(lineText.matchAll(new RegExp(INVISIBLE.source, "g"))).map(
+        (m) => `${file}:${i + 1}:${(m.index ?? 0) + 1} U+${m[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`
+      )
+    )
+
+  test("src/**/*.test.{ts,tsx} และ e2e/**/*.ts ไม่มี U+200B–U+200D, U+2060, U+FEFF ดิบ", () => {
+    const files = [...filesUnder("src", /\.test\.tsx?$/), ...filesUnder("e2e", /\.ts$/)]
+    expect(files, "อ่านไฟล์นี้เองด้วย").toContain("e2e/sfui-26-forms.unit.spec.ts")
+    expect(files.filter((f) => f.startsWith("src/")).length, "พบไฟล์ test ใต้ src (กันผ่านแบบว่างเปล่า)").toBeGreaterThan(50)
+    expect(files.flatMap((file) => rawInvisible(file, readSource(file)))).toEqual([])
+  })
+
+  test("self-check: ตัวตรวจจับทุกอักขระในชุด (สร้างด้วย fromCodePoint) และไม่จับ escape ที่เขียนเป็นข้อความ", () => {
+    const raw = [0x200b, 0x200c, 0x200d, 0x2060, 0xfeff].map((cp) => `const s = "a${String.fromCodePoint(cp)}b"`).join("\n")
+    expect(rawInvisible("x.ts", raw)).toEqual([
+      "x.ts:1:13 U+200B",
+      "x.ts:2:13 U+200C",
+      "x.ts:3:13 U+200D",
+      "x.ts:4:13 U+2060",
+      "x.ts:5:13 U+FEFF",
+    ])
+    expect(rawInvisible("x.ts", 'const s = "\\u200B\\u2060\\uFEFF"')).toEqual([])
+    // นอกชุด (U+00A0, U+200E) ไม่นับ
+    expect(rawInvisible("x.ts", `"${String.fromCodePoint(0xa0)}${String.fromCodePoint(0x200e)}"`)).toEqual([])
+  })
+})

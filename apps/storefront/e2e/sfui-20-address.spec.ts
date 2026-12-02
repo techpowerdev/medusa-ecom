@@ -1,6 +1,5 @@
 import { Locator, Page } from "@playwright/test"
 
-import { MISSING_ADDRESS_MESSAGE } from "../src/lib/util/address-required"
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -16,15 +15,13 @@ import {
   signInAs,
   type Customer,
 } from "./support/medusa"
-import { addToCartFromPdp, isServerAction, waitForServerAction } from "./support/server-action"
+import { addToCartFromPdp, isServerAction } from "./support/server-action"
 
 // SFUI-20a (spec 09 กฎ 69, AC-62 — owner 2026-11-28: จังหวัดบังคับกรอก): ช่องจังหวัดทั้ง 5 ฟอร์ม `required` + `*`;
-// ว่าง → error ระดับช่อง (กฎ 32b) จาก label จริง ไม่ส่ง server action; ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE ของ server (ค่าจาก import)
+// ว่าง → error ระดับช่อง (กฎ 32b) จาก label จริง ไม่ส่ง server action; ช่องว่างล้วน → error ใต้ช่องจาก schema ทุกฟอร์ม (SFUI-26d/26e/26f — spec 09 กฎ 96, 102a)
 test.use({ evidenceTarget: { feature: "storefront-consistency", taskId: "SFUI-20a" } })
 
 const VALUE_MISSING = { valid: false, valueMissing: true, typeMismatch: false, patternMismatch: false }
-/** ข้อความ fallback ของ action ที่อยู่ (lib/data/cart.ts setAddresses) — ข้อความ server ต้องไม่ใช่ตัวนี้ (บทเรียน CORE-83) */
-const ADDRESS_FALLBACK = "บันทึกที่อยู่ไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง"
 
 /** ข้อความ label ที่มองเห็น (ไม่รวม `*` แบบ aria-hidden) */
 const labelText = (scope: Locator, id: string) =>
@@ -39,11 +36,11 @@ const fill = async (scope: Locator, values: Record<string, string>) => {
 }
 
 /** ช่องจังหวัด required + label มี `*`; ส่งตอนว่าง → `<id>-error` = fieldErrorMessage จาก label จริง และไม่มี server action */
-async function expectRequiredProvince(page: Page, scope: Locator, id: string, submit: Locator) {
+async function expectRequiredProvince(page: Page, scope: Locator, id: string, submit: Locator, value = "") {
   const input = scope.getByTestId(id)
   await expect(input, id).toHaveAttribute("required", "")
   await expect(scope.getByTestId(`${id}-label`).locator('[aria-hidden="true"]'), `${id} label *`).toHaveText("*")
-  await input.fill("")
+  await input.fill(value)
   const expected = fieldErrorMessage(VALUE_MISSING, { label: await labelText(scope, id), control: "input" })
   expect(expected, `${id} มีข้อความ error`).toBeTruthy()
   // นับ server action ตั้งแต่คลิกจน error ใต้ช่องขึ้น (submit ที่ผ่าน validation จะยิง request ทันทีที่คลิก)
@@ -84,7 +81,7 @@ const ACCOUNT = {
   "postal-code-input": "10110",
 }
 
-test("AC-62: checkout — จังหวัดว่าง → error ใต้ช่อง (จัดส่ง/ใบเสร็จ/ที่อยู่ที่บันทึกไว้ที่ไม่มีจังหวัด), ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE", async ({
+test("AC-62: checkout — จังหวัดว่าง/ช่องว่างล้วน → error ใต้ช่อง (จัดส่ง/ใบเสร็จ/ที่อยู่ที่บันทึกไว้ที่ไม่มีจังหวัด)", async ({
   page,
   context,
   request,
@@ -123,13 +120,10 @@ test("AC-62: checkout — จังหวัดว่าง → error ใต้�
     await expectRequiredProvince(page, main, "billing-province-input", submit)
   })
 
-  await step("จังหวัดเป็นช่องว่างล้วน → address-error-message = MISSING_ADDRESS_MESSAGE (≠ fallback)", async () => {
-    await page.getByTestId("billing-province-input").fill("   ")
-    const saved = waitForServerAction(page, (body) => body.includes(customer.email))
-    await submit.click()
-    await saved
-    expect(MISSING_ADDRESS_MESSAGE).not.toBe(ADDRESS_FALLBACK)
-    await expect(page.getByTestId("address-error-message")).toHaveText(MISSING_ADDRESS_MESSAGE)
+  // SFUI-26f (spec 09 กฎ 96, 102a, AC-269): ช่องว่างล้วน → error ใต้ช่องจาก schema (ข้อความเดียวกับช่องว่าง) ไม่ส่ง server action ไม่มี address-error-message
+  await step("จังหวัดเป็นช่องว่างล้วน → error ใต้ billing-province-input", async () => {
+    await expectRequiredProvince(page, main, "billing-province-input", submit, "   ")
+    await expect(page.getByTestId("address-error-message")).toHaveCount(0)
     await expect(page).toHaveURL(/step=address/)
   })
 
@@ -140,7 +134,8 @@ test("AC-62: checkout — จังหวัดว่าง → error ใต้�
   })
 })
 
-test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดบังคับ; ช่องว่างล้วนใน modal → address-error = MISSING_ADDRESS_MESSAGE", async ({
+// SFUI-26d (spec 09 กฎ 96, 102a, AC-269): ช่องว่างล้วนใน modal → error ใต้ช่องจาก schema (ข้อความเดียวกับช่องว่าง) ไม่ส่ง server action ไม่มี address-error
+test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดบังคับ; ช่องว่างล้วนใน modal → error ใต้ช่อง", async ({
   page,
   context,
   request,
@@ -155,18 +150,15 @@ test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อย�
   ])
   await signInAs(context, baseURL!, customer)
 
-  await step("modal เพิ่มที่อยู่: state-input ว่าง → error ใต้ช่อง; ช่องว่างล้วน → address-error", async () => {
+  await step("modal เพิ่มที่อยู่: state-input ว่าง → error ใต้ช่อง; ช่องว่างล้วน → error ใต้ช่องเช่นกัน", async () => {
     await page.goto(`/${CC}/account/addresses`)
     await page.getByTestId("add-address-button").click()
     const modal = page.getByTestId("add-address-modal")
     await expect(modal).toBeVisible()
     await fill(modal, ACCOUNT)
     await expectRequiredProvince(page, modal, "state-input", modal.getByTestId("save-button"))
-    await modal.getByTestId("state-input").fill("   ")
-    const saved = waitForServerAction(page)
-    await modal.getByTestId("save-button").click()
-    await saved
-    await expect(modal.getByTestId("address-error")).toHaveText(MISSING_ADDRESS_MESSAGE)
+    await expectRequiredProvince(page, modal, "state-input", modal.getByTestId("save-button"), "   ")
+    await expect(modal.getByTestId("address-error")).toHaveCount(0)
     await modal.getByTestId("cancel-button").click()
     await expect(modal).toBeHidden()
   })
@@ -195,6 +187,20 @@ test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อย�
       "billing-phone-input": "0812345678",
     })
     await expectRequiredProvince(page, billing, "billing-province-input", billing.getByTestId("save-button"))
+  })
+
+  // SFUI-26e (spec 09 กฎ 96, 102a, 106, AC-269): ฟอร์มใบเสร็จของโปรไฟล์ย้ายเป็น RHF + zod แล้ว — ช่องว่างล้วนและ zero-width
+  // (escape `\uXXXX` — บทเรียน CORE-58) เป็น error ใต้ช่องจาก schema ไม่ส่ง server action ไม่มี error-message ระดับฟอร์ม และไม่บันทึก
+  await step("ที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดช่องว่างล้วน/zero-width → billing-province-input-error ใต้ช่อง ไม่มี error-message และไม่บันทึก", async () => {
+    const billing = page.getByTestId("account-billing-address-editor")
+    const billingAddresses = async () =>
+      (await ok(await request.get(`${BACKEND_URL}/store/customers/me/addresses`, { headers: headersOf(pk, customer) }), "addresses"))
+        .addresses.filter((a: { is_default_billing: boolean }) => a.is_default_billing)
+    for (const blank of ["   ", "\u200B \u2060"]) {
+      await expectRequiredProvince(page, billing, "billing-province-input", billing.getByTestId("save-button"), blank)
+      await expect(billing.getByTestId("error-message").locator('[data-slot="alert"]')).toHaveCount(0)
+      expect(await billingAddresses(), "ไม่บันทึกที่อยู่ใบเสร็จ").toEqual([])
+    }
   })
 })
 

@@ -17,7 +17,8 @@ import { INSUFFICIENT_INVENTORY, isInsufficientInventory } from "@lib/util/insuf
 import { isUncodedMedusaError } from "@lib/util/medusa-api-error"
 import { PlaceOrderOutcome, placeOrderOutcome } from "@lib/util/place-order-outcome"
 import { trimInvisible } from "@lib/util/trim-invisible"
-import { MISSING_ADDRESS_MESSAGE, missingRequiredAddress } from "@lib/util/address-required"
+import { checkoutAddressSchema } from "@lib/forms/checkout-address"
+import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
@@ -562,13 +563,21 @@ export async function submitPromotionForm(
 const ADDRESS_SAVE_FAILED = "บันทึกที่อยู่ไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง"
 
 // TODO: Pass a POJO instead of a form entity here
-export async function setAddresses(currentState: unknown, formData: FormData) {
+// SFUI-26f (spec 09 กฎ 98): error ที่ระบุช่องได้ → `fieldErrors` (key = name ใน FormData), ที่ไม่ผูกช่อง → `error`
+export type SetAddressesState = { error: string | null; fieldErrors?: FieldErrorMap }
+
+export async function setAddresses(_currentState: unknown, formData: FormData): Promise<SetAddressesState> {
   if (!formData) {
-    return "ไม่พบข้อมูลที่อยู่ กรุณากรอกใหม่อีกครั้ง"
+    return { error: "ไม่พบข้อมูลที่อยู่ กรุณากรอกใหม่อีกครั้ง" }
   }
   const cartId = await getCartId()
   if (!cartId) {
-    return "ไม่พบตะกร้าสินค้า กรุณาเพิ่มสินค้าลงตะกร้าก่อน"
+    return { error: "ไม่พบตะกร้าสินค้า กรุณาเพิ่มสินค้าลงตะกร้าก่อน" }
+  }
+  // SFUI-26f (กฎ 96b, 102a): schema เดียวกับฝั่ง client ก่อนเรียก Medusa — ช่องว่างล้วน/อีเมลผิดรูปแบบ → error ใต้ช่อง
+  const parsed = checkoutAddressSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) {
+    return { error: null, fieldErrors: toFieldErrors(parsed.error) }
   }
   let digitalOnly: boolean
   try {
@@ -582,7 +591,7 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
 
     // ฟอร์มที่แสดงอยู่เป็นคนละแบบกับ cart ล่าสุด (เช่นแก้ตะกร้าจากอีกแท็บ — ไม่มีช่องที่อยู่ของแบบนั้นเลย) → ไม่บันทึกที่อยู่ว่างทับ
     if (!formData.has(digitalOnly ? "billing_address.address_1" : "shipping_address.address_1")) {
-      return "ตะกร้าสินค้ามีการเปลี่ยนแปลง กรุณาโหลดหน้าใหม่แล้วกรอกที่อยู่อีกครั้ง"
+      return { error: "ตะกร้าสินค้ามีการเปลี่ยนแปลง กรุณาโหลดหน้าใหม่แล้วกรอกที่อยู่อีกครั้ง" }
     }
 
     // EV-7c (spec 02 กฎข้อ 24b): cart digital-only กรอกเฉพาะที่อยู่สำหรับใบเสร็จ/ใบกำกับภาษี แล้วใช้เป็น
@@ -592,11 +601,6 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
       shippingAddress && formData.get("same_as_billing") === "on"
         ? shippingAddress
         : addressFrom(formData, "billing_address")
-
-    // CORE-52 (กฎข้อ 110b): ช่องบังคับที่เป็นช่องว่างล้วนผ่าน `required` ของ browser ได้ — ไม่บันทึกทับ cart
-    if ([shippingAddress, billingAddress].some((address) => address && missingRequiredAddress(address))) {
-      return MISSING_ADDRESS_MESSAGE
-    }
 
     // PAY-30 (spec 06 กฎข้อ 32a, ADR-028): medusaFetch แทน updateCart (SDK) เพื่อได้ code ของ 409 PAYMENT_ALREADY_COMPLETED
     await medusaFetch(
@@ -611,10 +615,10 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
   } catch (e: unknown) {
     // PAY-30 (กฎข้อ 32a): ชำระแล้วรอ webhook → ข้อความของกฎข้อ 30d (ผ่าน actionErrorMessage) เฉพาะ code นี้
     if (checkoutConflictCode(e) === PAYMENT_ALREADY_COMPLETED) {
-      return actionErrorMessage(PAYMENT_ALREADY_COMPLETED, ADDRESS_SAVE_FAILED)
+      return { error: actionErrorMessage(PAYMENT_ALREADY_COMPLETED, ADDRESS_SAVE_FAILED) }
     }
     // CORE-4e (กฎข้อ 55): message ของ Medusa เป็นอังกฤษ — แสดงข้อความไทย
-    return friendlyErrorMessage(e, ADDRESS_SAVE_FAILED)
+    return { error: friendlyErrorMessage(e, ADDRESS_SAVE_FAILED) }
   }
 
   // updateCart เดิม: revalidate cart + fulfillment หลังบันทึกที่อยู่

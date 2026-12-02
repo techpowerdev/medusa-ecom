@@ -2,8 +2,11 @@ import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ADDRESS_LABELS } from "@lib/forms/address"
+
 // CORE-63 (spec 01 กฎข้อ 121, AC-162): (a) ช่องไม่บังคับของ setAddresses ผ่าน trimInvisible,
-// (b)(c) ฟอร์มที่อยู่หน้าบัญชี (addCustomerAddress/updateCustomerAddress) ตัดทุกช่อง — ช่องบังคับว่างหลังตัด → ข้อความไทย ไม่เรียก Store API,
+// (b)(c) ฟอร์มที่อยู่หน้าบัญชี (addCustomerAddress/updateCustomerAddress) ตัดทุกช่อง — ช่องบังคับว่างหลังตัด → ข้อความไทย ไม่เรียก Store API
+// (SFUI-26d — spec 09 กฎ 102a, 106: ข้อความไทยอยู่ใต้ช่อง = `fieldErrors[<ช่อง>]` แทน MISSING_ADDRESS_MESSAGE ระดับฟอร์ม),
 // ค่าคงที่ของช่องบังคับ/ข้อความอยู่ใต้ src/lib/util/ ที่เดียว
 // อักขระมองไม่เห็นเขียนเป็น escape `\uXXXX` เสมอ (บทเรียน CORE-58)
 const THAI = /[฀-๿]/
@@ -111,8 +114,9 @@ describe("setAddresses: ช่องไม่บังคับ (กฎข้อ
   })
 
   // SFUI-18a (spec 09 กฎ 56, AC-50): ตำบล/แขวง (address_2) อ่านจากฟอร์มและตัด white space/zero-width เหมือนช่องอื่น (เดิมส่ง "" เสมอ)
-  // SFUI-18c (กฎ 55, AC-53): ตำบลบังคับ — zero-width/ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE ไม่บันทึกลง cart
-  it("address_2 ส่งค่าที่ตัดแล้ว; zero-width ล้วน → MISSING_ADDRESS_MESSAGE ไม่เรียก update", async () => {
+  // SFUI-18c (กฎ 55, AC-53): ตำบลบังคับ — zero-width/ช่องว่างล้วน → ไม่บันทึกลง cart
+  // SFUI-26f (spec 09 กฎ 102a, 106): ข้อความอยู่ใต้ช่อง = fieldErrors[`shipping_address.<ช่อง>`] แทน MISSING_ADDRESS_MESSAGE
+  it("address_2 ส่งค่าที่ตัดแล้ว; zero-width ล้วน → fieldErrors ของช่อง ไม่เรียก update", async () => {
     const form = checkoutForm()
     form.set("shipping_address.address_2", ` ${ZW}คลองเตย${ZW}เหนือ\uFEFF `)
     expect(await submit(form)).toBe("REDIRECT /th/checkout?step=delivery")
@@ -120,15 +124,21 @@ describe("setAddresses: ช่องไม่บังคับ (กฎข้อ
 
     const blank = checkoutForm()
     blank.set("shipping_address.address_2", `${ZW} \u2060`)
-    expect(await submit(blank)).toBe(await missingMessage())
+    expect(await submit(blank)).toEqual({
+      error: null,
+      fieldErrors: { "shipping_address.address_2": `กรุณากรอก${ADDRESS_LABELS.address_2}` },
+    })
     expect(update).toHaveBeenCalledTimes(1)
   })
 
-  // SFUI-20a (spec 09 กฎ 69, AC-62): จังหวัดบังคับ — ช่องว่าง/zero-width ล้วน → MISSING_ADDRESS_MESSAGE ไม่เรียก update
-  it.each([` ${ZW}\uFEFF `, "   ", ""])("province = %j → MISSING_ADDRESS_MESSAGE ไม่เรียก update", async (value) => {
+  // SFUI-20a (spec 09 กฎ 69, AC-62): จังหวัดบังคับ — ช่องว่าง/zero-width ล้วน → fieldErrors ของช่อง (SFUI-26f) ไม่เรียก update
+  it.each([` ${ZW}\uFEFF `, "   ", ""])("province = %j → fieldErrors ของช่อง ไม่เรียก update", async (value) => {
     const form = checkoutForm()
     form.set("shipping_address.province", value)
-    expect(await submit(form)).toBe(await missingMessage())
+    expect(await submit(form)).toEqual({
+      error: null,
+      fieldErrors: { "shipping_address.province": `กรุณากรอก${ADDRESS_LABELS.province}` },
+    })
     expect(update).not.toHaveBeenCalled()
   })
 })
@@ -154,7 +164,6 @@ const padAll = (form: FormData) => {
   return form
 }
 
-const missingMessage = async () => (await import("@lib/util/address-required")).MISSING_ADDRESS_MESSAGE
 
 describe("addCustomerAddress (กฎข้อ 121b)", () => {
   const add = async (form: FormData) =>
@@ -167,8 +176,9 @@ describe("addCustomerAddress (กฎข้อ 121b)", () => {
     const result = await add(form)
 
     expect(result.success).toBe(false)
-    expect(result.error).toMatch(THAI)
-    expect(result.error).toBe(await missingMessage())
+    expect(result.error).toBeNull()
+    expect(result.fieldErrors?.[field]).toMatch(THAI)
+    expect(result.fieldErrors).toEqual({ [field]: `กรุณากรอก${ADDRESS_LABELS[field]}` })
     expect(createAddress).not.toHaveBeenCalled()
   })
 
@@ -213,8 +223,9 @@ describe("updateCustomerAddress (กฎข้อ 121b)", () => {
     const result = await edit(form)
 
     expect(result.success).toBe(false)
-    expect(result.error).toMatch(THAI)
-    expect(result.error).toBe(await missingMessage())
+    expect(result.error).toBeNull()
+    expect(result.fieldErrors?.[field]).toMatch(THAI)
+    expect(result.fieldErrors).toEqual({ [field]: `กรุณากรอก${ADDRESS_LABELS[field]}` })
     expect(updateAddress).not.toHaveBeenCalled()
   })
 
@@ -256,7 +267,8 @@ describe("ค่าคงที่ของช่องบังคับอย�
       return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [full] : []
     })
 
-  it.each(["const REQUIRED_ADDRESS_FIELDS", "const MISSING_ADDRESS_MESSAGE"])("%s มีไฟล์เดียวใต้ src/lib/util/", (decl) => {
+  // SFUI-26k (spec 09 กฎ 102a, 106): MISSING_ADDRESS_MESSAGE ถูกลบ (error อยู่ใต้ช่อง) — เหลือชุดช่องบังคับที่เดียว
+  it.each(["const REQUIRED_ADDRESS_FIELDS"])("%s มีไฟล์เดียวใต้ src/lib/util/", (decl) => {
     const owners = files(__dirname)
       .filter((file) => readFileSync(file, "utf8").includes(decl))
       .map((file) => path.relative(__dirname, file))

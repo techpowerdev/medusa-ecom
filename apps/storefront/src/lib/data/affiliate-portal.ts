@@ -1,8 +1,10 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { affiliateLoginSchema, affiliateRegisterSchema } from "@lib/forms/affiliate"
+import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
 import type { PortalTab } from "@lib/util/affiliate-portal"
-import { affiliateRegisterError } from "@lib/util/affiliate-register-error"
+import { affiliateRegisterError, isAffiliateReservedCodeError } from "@lib/util/affiliate-register-error"
 import { isUncodedMedusaError } from "@lib/util/medusa-api-error"
 import { normalizeEmail } from "@lib/util/normalize-email"
 import { cookies as nextCookies } from "next/headers"
@@ -66,7 +68,20 @@ export type PortalEarningsTotal = { currency: string; status: string; amount: nu
 
 type PortalList = { count: number; limit: number; offset: number }
 
-export type AffiliateAuthState = { error: string } | null
+/**
+ * SFUI-26i (spec 09 กฎ 98): `error` = ระดับฟอร์ม (testid เดิม), `fieldErrors` = ใต้ช่อง (key = `name` ใน FormData)
+ * SFUI-26o (กฎ 110b): `values` = ค่าที่กรอก**ยกเว้นรหัสผ่าน** ให้ฟอร์มที่ส่งแบบไม่มี JS แสดงค่าเดิม — state ถูก serialize ลง HTML/RSC จึงห้ามมีรหัสผ่าน
+ */
+export type AffiliateAuthState = {
+  error?: string
+  fieldErrors?: FieldErrorMap
+  values?: Partial<Record<"name" | "code" | "email", string>>
+} | null
+
+const text = (formData: FormData, name: string) => {
+  const value = formData.get(name)
+  return typeof value === "string" ? value : ""
+}
 
 const statusOf = (error: unknown) => (error as { status?: unknown } | null)?.status
 
@@ -165,15 +180,28 @@ const setSession = async (token: string) => {
   })
 }
 
-const portalPath = (formData: FormData) => `/${formData.get("countryCode")}/affiliate`
+// review #755: countryCode มาจาก FormData (ส่งได้แบบไม่มี JS) — ต้องเป็นรหัสประเทศ 2 ตัว (กัน open redirect เช่น `/evil.com` → `//evil.com/affiliate`)
+// ไม่ผ่าน → path ไม่มีประเทศ ให้ middleware เลือกประเทศหลักของร้าน (แบบ COUNTRY_CODE_RE ของ login-notice/pending-add-to-cart — CORE-14f)
+const COUNTRY_CODE_RE = /^[a-z]{2}$/
+const portalPath = (formData: FormData) => {
+  const countryCode = formData.get("countryCode")
+  return `${typeof countryCode === "string" && COUNTRY_CODE_RE.test(countryCode) ? `/${countryCode}` : ""}/affiliate`
+}
 
 export async function affiliateLogin(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
+  // SFUI-26i (spec 09 กฎ 96b): schema เดียวกับ client ก่อนเรียก Medusa — ไม่ผ่าน → error ใต้ช่อง ไม่เรียก Medusa
+  const parsed = affiliateLoginSchema.safeParse(formDataToObject(formData))
+  const values = { email: text(formData, "email") }
+  if (!parsed.success) {
+    return { fieldErrors: toFieldErrors(parsed.error), values }
+  }
   let token: string
   try {
     token = await login(normalizeEmail(formData.get("email")), String(formData.get("password")))
   } catch (error) {
     return {
       error: statusOf(error) === 401 ? "อีเมลหรือรหัสผ่านไม่ถูกต้อง" : "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+      values,
     }
   }
   // Medusa คืน token ให้ identity ที่ยังไม่มี affiliate (เช่น customer อย่างเดียว; actor_id ว่าง) — ตรวจก่อนตั้ง session (review #135)
@@ -185,6 +213,7 @@ export async function affiliateLogin(_state: AffiliateAuthState, formData: FormD
         statusOf(error) === 401
           ? "อีเมลนี้ยังไม่ได้สมัครแอฟฟิลิเอต กรุณาสมัครด้วยรหัสผ่านเดิม"
           : "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+      values,
     }
   }
   await setSession(token)
@@ -196,9 +225,14 @@ export async function affiliateLogin(_state: AffiliateAuthState, formData: FormD
  * → login ใหม่เพื่อได้ token ที่มี actor_id; อีเมลที่มี identity อยู่แล้ว (เช่น เป็น customer) ใช้รหัสผ่านเดิม login แทน
  */
 export async function affiliateRegister(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
+  const parsed = affiliateRegisterSchema.safeParse(formDataToObject(formData))
+  const values = { name: text(formData, "name"), code: text(formData, "code"), email: text(formData, "email") }
+  if (!parsed.success) {
+    return { fieldErrors: toFieldErrors(parsed.error), values }
+  }
   const email = normalizeEmail(formData.get("email"))
   const password = String(formData.get("password"))
-  const failed = { error: "สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" }
+  const failed = { error: "สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", values }
 
   // CORE-84 (กฎข้อ 140, ADR-028): medusaFetch เพื่อได้ `type`/`code` ของ error; `{}` = ไม่ส่ง JWT ของลูกค้า (แบบ sdk.client.fetch เดิม)
   let token: string
@@ -211,7 +245,7 @@ export async function affiliateRegister(_state: AffiliateAuthState, formData: Fo
     try {
       token = await login(email, password)
     } catch {
-      return { error: "อีเมลนี้มีบัญชีอยู่แล้ว กรุณาใช้รหัสผ่านเดิม" }
+      return { error: "อีเมลนี้มีบัญชีอยู่แล้ว กรุณาใช้รหัสผ่านเดิม", values }
     }
   }
 
@@ -222,8 +256,13 @@ export async function affiliateRegister(_state: AffiliateAuthState, formData: Fo
       { authorization: `Bearer ${token}` }
     )
   } catch (error) {
+    // SFUI-26i (spec 09 กฎ 94): รหัสสงวน → ใต้ช่อง `code`; อื่น (รหัสอาจถูกใช้/อีเมลสมัครแล้ว — ไม่รู้ว่าช่องไหน) → ระดับฟอร์ม
+    if (isAffiliateReservedCodeError(error)) {
+      return { fieldErrors: { code: affiliateRegisterError(error, "") }, values }
+    }
     return {
       error: affiliateRegisterError(error, "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว หรืออีเมลนี้สมัครแอฟฟิลิเอตไว้แล้ว"),
+      values,
     }
   }
 

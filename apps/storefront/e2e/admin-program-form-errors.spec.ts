@@ -38,7 +38,7 @@ test("AC-47: ฟอร์ม Create program ว่าง + ends_at < starts_at �
     await expect(error("name")).toHaveText("Name is required")
     await expect(error("ends_at")).toHaveText("End must be after start")
     await expect(error("commission_value")).toHaveText("Commission must be above 0 and at most 100")
-    await expect(error("collection_ids")).toHaveText("Select at least one collection or category")
+    await expect(error("collection_ids")).toHaveText("Select at least one collection, category or product")
     await expect(page.locator('[data-testid^="affiliate-program-error-"]:visible')).toHaveCount(4)
     await evidence("01-program-form-all-errors")
     expect(posts).toEqual([])

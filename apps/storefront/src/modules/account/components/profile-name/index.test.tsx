@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+import { act } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import type { HttpTypes } from "@medusajs/types"
+
+// SFUI-26c (spec 09 กฎ 94, 99, 100, 102a; AC-265 ส่วนชื่อ): ฟอร์มชื่อในหน้าโปรไฟล์ — render จริง (RHF + Field + Input ของ ui/) mock แค่ server action
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const updateCustomerName = vi.fn()
+vi.mock("@lib/data/customer", () => ({
+  updateCustomerName: (...a: unknown[]) => updateCustomerName(...a),
+}))
+
+import ProfileName from "./index"
+import ProfilePassword from "../profile-password"
+
+const customer = { first_name: "สมชาย", last_name: "ใจดี" } as HttpTypes.StoreCustomer
+
+let container: HTMLDivElement
+let root: Root
+
+beforeEach(() => {
+  updateCustomerName.mockReset()
+  container = document.createElement("div")
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
+const $ = (testId: string) => container.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+const input = (testId: string) => $(testId) as HTMLInputElement
+
+const type = async (testId: string, value: string) => {
+  await act(async () => {
+    const el = input(testId)
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value)
+    el.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+
+const click = async (testId: string, within: HTMLElement = container) => {
+  await act(async () => within.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.click())
+}
+
+const errorMessageText = () => $("error-message")?.textContent?.trim() ?? ""
+
+describe("ProfileName (SFUI-26c)", () => {
+  it("ค่าเริ่มต้น = ชื่อปัจจุบัน, label มี * แบบ aria-hidden, ไม่มี aria-invalid", async () => {
+    await act(async () => root.render(<ProfileName customer={customer} />))
+    expect(input("first-name-input").value).toBe("สมชาย")
+    expect(input("last-name-input").value).toBe("ใจดี")
+    expect(input("first-name-input").required).toBe(true)
+    expect(input("first-name-input").hasAttribute("aria-invalid")).toBe(false)
+    expect($("first-name-input-label")?.querySelector('[aria-hidden="true"]')?.textContent).toBe("*")
+    expect(container.querySelector("form")?.noValidate).toBe(true)
+  })
+
+  it("ช่องว่างล้วน → error ใต้ช่องจาก client, ไม่เรียก action, ไม่มี error ระดับฟอร์ม (กฎ 102a)", async () => {
+    await act(async () => root.render(<ProfileName customer={customer} />))
+    await type("first-name-input", "  \u200B ")
+    await click("save-button")
+
+    expect(updateCustomerName).not.toHaveBeenCalled()
+    const error = $("first-name-input-error")
+    expect(error?.textContent).toBe("กรุณากรอกชื่อ")
+    const el = input("first-name-input")
+    expect(el.getAttribute("aria-invalid")).toBe("true")
+    expect(el.getAttribute("aria-describedby")).toBe(error!.id)
+    expect(document.activeElement).toBe(el)
+    expect(errorMessageText()).toBe("")
+
+    // กฎ 100b: แก้จนผ่าน → error หาย
+    await type("first-name-input", "สมหญิง")
+    expect($("first-name-input-error")).toBeNull()
+    expect(input("first-name-input").hasAttribute("aria-invalid")).toBe(false)
+  })
+
+  it("server คืน fieldErrors → แสดงใต้ช่อง ไม่ใช่ระดับฟอร์ม", async () => {
+    updateCustomerName.mockResolvedValue({ success: false, error: null, fieldErrors: { last_name: "กรุณากรอกนามสกุล" } })
+    await act(async () => root.render(<ProfileName customer={customer} />))
+    await click("save-button")
+
+    expect(updateCustomerName).toHaveBeenCalledTimes(1)
+    const fd = updateCustomerName.mock.calls[0][1] as FormData
+    expect(Object.fromEntries(fd.entries())).toEqual({ first_name: "สมชาย", last_name: "ใจดี" })
+    expect($("last-name-input-error")?.textContent).toBe("กรุณากรอกนามสกุล")
+    expect(input("last-name-input").getAttribute("aria-invalid")).toBe("true")
+    expect(errorMessageText()).toBe("")
+  })
+
+  it("error ของ API → ระดับฟอร์ม (error-message) และไม่มีช่องใด aria-invalid; action throw → ข้อความไทยทั่วไป", async () => {
+    updateCustomerName.mockRejectedValue(new Error("network"))
+    await act(async () => root.render(<ProfileName customer={customer} />))
+    await type("first-name-input", "สมหญิง")
+    await click("save-button")
+
+    expect(errorMessageText()).toBe("บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
+    expect(container.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0)
+    // ค่าที่กรอกคงอยู่หลัง error (กฎ 100e)
+    expect(input("first-name-input").value).toBe("สมหญิง")
+  })
+
+  it("ยกเลิก → ค่ากลับเป็นข้อมูลปัจจุบันและ error ใต้ช่องหาย", async () => {
+    await act(async () => root.render(<ProfileName customer={customer} />))
+    await click("edit-button")
+    await type("first-name-input", " ")
+    await click("save-button")
+    expect($("first-name-input-error")).not.toBeNull()
+
+    await click("edit-button")
+    expect(input("first-name-input").value).toBe("สมชาย")
+    expect($("first-name-input-error")).toBeNull()
+  })
+})
+
+describe("ProfilePassword (SFUI-26c — client เท่านั้น)", () => {
+  it("3 ช่องบังคับว่าง → error ใต้ทุกช่อง, PasswordInput มีปุ่มแสดงรหัสผ่าน", async () => {
+    await act(async () => root.render(<ProfilePassword customer={customer} />))
+    await click("save-button")
+    expect($("old-password-input-error")?.textContent).toBe("กรุณากรอกรหัสผ่านเดิม")
+    expect($("new-password-input-error")?.textContent).toBe("กรุณากรอกรหัสผ่านใหม่")
+    expect($("confirm-password-input-error")?.textContent).toBe("กรุณากรอกยืนยันรหัสผ่าน")
+    expect(input("old-password-input").type).toBe("password")
+    expect($("old-password-input-toggle")?.getAttribute("aria-label")).toBe("แสดงรหัสผ่าน")
+  })
+})

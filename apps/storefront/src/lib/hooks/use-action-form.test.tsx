@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { renderToString } from "react-dom/server"
 import { Controller } from "react-hook-form"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { z } from "zod"
+import * as z from "zod/mini"
 
 import { typeMismatchMessage, valueMissingMessage } from "@lib/util/field-validation"
 import { trimInvisible } from "@lib/util/trim-invisible"
@@ -21,11 +21,11 @@ import { useActionForm } from "./use-action-form"
 
 const EMAIL_TITLE = "กรุณากรอกอีเมลให้ถูกต้อง"
 const required = (label: string) =>
-  z.string({ error: valueMissingMessage(label) }).refine((v) => trimInvisible(v) !== "", valueMissingMessage(label))
+  z.string({ error: valueMissingMessage(label) }).check(z.refine((v) => trimInvisible(v) !== "", valueMissingMessage(label)))
 
 const schema = z.object({
   first_name: required("ชื่อ"),
-  email: required("อีเมล").pipe(z.email(typeMismatchMessage("อีเมล", EMAIL_TITLE))),
+  email: z.pipe(required("อีเมล"), z.email(typeMismatchMessage("อีเมล", EMAIL_TITLE))),
   password: required("รหัสผ่าน"),
 })
 
@@ -159,7 +159,7 @@ describe("useActionForm (กฎ 100, AC-262)", () => {
     const action = vi.fn<Action>(async () => null)
     await render(action)
     await fillValid()
-    await type("first-name-input", "  ​ ")
+    await type("first-name-input", "  \u200B ")
     await submit()
     expect(action).not.toHaveBeenCalled()
     expect($("first-name-input-error")?.textContent).toBe("กรุณากรอกชื่อ")
@@ -273,6 +273,51 @@ describe("useActionForm (กฎ 100, AC-262)", () => {
     expect(q("first-name-input-error")?.textContent).toBe("กรุณากรอกชื่อ")
     expect(q("first-name-input")?.getAttribute("aria-invalid")).toBe("true")
     expect(q("email-input")?.getAttribute("value")).toBe("a@example.com")
+  })
+})
+
+describe("useActionForm method ของ <form> (กฎ 109a, AC-284)", () => {
+  // component ที่ส่ง formProps ออกมาตรวจ key โดยตรง
+  type Props = Record<string, unknown>
+  function Probe({ progressive, capture }: { progressive?: boolean; capture: (props: Props) => void }) {
+    const { formProps } = useActionForm({
+      schema,
+      action: async () => null,
+      initialState: null as State,
+      progressive,
+    })
+    capture(formProps)
+    return <form {...formProps} data-testid="form" />
+  }
+  const formTag = (markup: string) => markup.match(/<form[^>]*>/)![0]
+
+  it("(1) ไม่ progressive → method post, ไม่มี action/encType; HTML จาก server มี method=\"post\" ไม่มี action=/enctype=", () => {
+    let captured: Props = {}
+    const html = renderToString(<Probe capture={(props) => (captured = props)} />)
+    expect(captured.method).toBe("post")
+    expect("action" in captured).toBe(false)
+    expect("encType" in captured).toBe(false)
+    const tag = formTag(html)
+    expect(tag).toMatch(/\smethod="post"/)
+    expect(tag).not.toMatch(/\saction=/)
+    expect(tag).not.toMatch(/enctype=/i)
+  })
+
+  it("(2) progressive → ไม่มี key method และ React ไม่เตือน encType/method", async () => {
+    // React เตือนครั้งเดียวต่อ module (`didWarnFormActionMethod`) — ถ้า test อื่นในไฟล์ทำให้เตือนไปก่อน spy จะไม่เห็น
+    // ตัวกันหลักคือ assertion ว่า formProps ไม่มี key `method`; spy เป็นตัวกันเสริม
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      let captured: Props = {}
+      await act(async () => root.render(<Probe progressive capture={(props) => (captured = props)} />))
+      expect("action" in captured).toBe(true)
+      expect("method" in captured).toBe(false)
+      expect(($("form") as HTMLFormElement).getAttribute("method")).toBeNull()
+      const warned = spy.mock.calls.some((args) => args.some((a) => String(a).includes("encType or method")))
+      expect(warned).toBe(false)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 

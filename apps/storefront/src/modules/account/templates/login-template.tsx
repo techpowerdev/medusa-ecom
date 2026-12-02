@@ -19,12 +19,28 @@ export enum LOGIN_VIEW {
   REGISTER = "register",
 }
 
+// SFUI-26b (spec 09 กฎ 101; session หลัก 2026-12-02): `?view=register` เปิดฟอร์มสมัครได้โดยไม่มี JS — ส่งฟอร์มแบบไม่มี JS
+// POST ไป URL เดิม หน้าใหม่จึง render ฟอร์มสมัครพร้อม state (fieldErrors) ของ action
+const VIEW_PARAM = "view"
+
+/** ลิงก์สลับมุมมอง (fallback เมื่อไม่มี JS) — คง query เดิม (return_to, add_variant, notice) */
+export const loginViewHref = (countryCode: string, searchParams: URLSearchParams, view: LOGIN_VIEW) => {
+  const query = new URLSearchParams(searchParams)
+  if (view === LOGIN_VIEW.REGISTER) query.set(VIEW_PARAM, LOGIN_VIEW.REGISTER)
+  else query.delete(VIEW_PARAM)
+  const qs = query.toString()
+  return `/${countryCode}/account${qs ? `?${qs}` : ""}`
+}
+
 const LoginTemplate = () => {
-  const [currentView, setCurrentView] = useState("sign-in")
+  const searchParams = useSearchParams()
+  const [currentView, setCurrentView] = useState<string>(
+    searchParams.get(VIEW_PARAM) === LOGIN_VIEW.REGISTER ? LOGIN_VIEW.REGISTER : LOGIN_VIEW.SIGN_IN
+  )
   // CORE-79 (กฎข้อ 137): อีเมลจากฟอร์มสมัครที่ส่งต่อให้ฟอร์ม login
   const [loginEmail, setLoginEmail] = useState<string>()
   // CORE-95 (กฎข้อ 151b): allow-list ค่าเดียว — ไม่ render ค่าจาก URL
-  const notice = readLoginNotice(useSearchParams().get(LOGIN_NOTICE_PARAM))
+  const notice = readLoginNotice(searchParams.get(LOGIN_NOTICE_PARAM))
 
   const showView = (view: LOGIN_VIEW, email?: string) => {
     setLoginEmail(email)

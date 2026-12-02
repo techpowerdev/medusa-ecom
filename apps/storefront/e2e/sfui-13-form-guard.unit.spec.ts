@@ -7,10 +7,13 @@ import ts from "typescript"
 import { STOREFRONT, readSource, sourceFiles } from "./support/sfui-source"
 
 // SFUI-13 (spec 09 รอบ 48 กฎ 26, 28, 37; AC-35, AC-37 (3) static): guard ไม่ให้ช่องกรอกใหม่หลุดจาก `field` ของ shadcn
-// - ทุก <input>/<select>/<textarea> ของ JSX ใน src/modules, src/app อยู่ใน common/components/{input,checkbox}
-//   หรือตรงคู่ "ไฟล์ + element" ของ allow-list (กฎ 26) — element ละหนึ่งตัวพอดี ไฟล์ใน allow-list ที่มี element อื่น = ล้ม
-// - `@/components/ui/input` import ได้เฉพาะใน src/components/** และ common/components/input
-// - ทุก Input/CountrySelect/Checkbox ของ common ในไฟล์ของตาราง inventory มี label
+// SFUI-26k (spec 09 รอบ 57 กฎ 99, 104, 106; AC-271 แทน AC-35): ไม่มี common/components/{input,checkbox} แล้ว — ช่องของฟอร์มกฎ 94 ประกอบ
+// Controller → Field → control ของ shadcn ที่ผู้เรียก
+// - ทุก <input>/<select>/<textarea> ของ JSX ใน src/modules, src/app (ไม่ใช่ hidden) ตรงคู่ "ไฟล์ + element" ของ allow-list (กฎ 26)
+//   — element ละหนึ่งตัวพอดี ไฟล์ใน allow-list ที่มี element อื่น = ล้ม
+// - `@/components/ui/input` import ได้เฉพาะใน src/components/**, search-form และไฟล์ฟอร์มกฎ 94 (path ตรงตัว)
+// - AC-271: (a) component/helper เดิมถูกลบและไม่มีผู้ import (b) ฟอร์มกฎ 94 ใช้ useActionForm (หรือ useForm ตรง — กฎ 107a) + Controller
+//   (c) control ทุกตัวในไฟล์ฟอร์มกฎ 94 อยู่ใน render ของ Controller หรือ hidden (d) ไม่มี component ที่ export ซึ่ง render Field และรับ label
 // - SFUI-17 (รอบ 49 กฎ 39, 40c, 48; AC-47): ไม่มี <select> ใน JSX, ไม่มี native-select/cart-item-select, ALLOW_LIST ไม่มี select,
 //   ทุก <SelectTrigger> ในไฟล์ของตาราง inventory select มี id = htmlFor ของ FieldLabel หรือ aria-label, e2e เรียก .selectOption() เฉพาะใน fillCard
 // - container ของช่องในไฟล์ inventory ไม่มี breakpoint ของ starter และ grid-cols-2/[…] ต้องมี md: (ยกเว้นระดับฟอร์มตามค่าคงที่)
@@ -52,7 +55,6 @@ function attrs(tag: Tag, sf: ts.SourceFile): Record<string, string> {
 
 const line = (sf: ts.SourceFile, node: ts.Node) => sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
 
-const COMMON_CONTROLS = ["input", "checkbox"].map((name) => `src/modules/common/components/${name}/`)
 
 type Allowed = { file: string; tag: "input" | "select"; match: Record<string, string>; why: string }
 
@@ -61,12 +63,7 @@ const ALLOW_LIST: Allowed[] = ([
   { file: "layout/components/search/index.tsx", tag: "input", match: { type: "search", "data-testid": "search-input" }, why: "ช่องค้นหาใน drawer" },
   // testid `option-button` อยู่บน <label> ไม่ใช่ <input> (sr-only)
   { file: "products/components/product-actions/option-select.tsx", tag: "input", match: { type: "radio" }, why: "ตัวเลือกสินค้า" },
-  {
-    file: "group-buy/components/group-page/group-join.tsx",
-    tag: "input",
-    match: { type: "number", "data-testid": "group-selection-quantity" },
-    why: "จำนวนต่อแถวในรายการที่เลือก (select สามตัวของไฟล์นี้อยู่ในขอบเขต — ห้ามมี <select>)",
-  },
+  // SFUI-26l (spec 09 กฎ 106–107): แถว group-join.tsx (group-selection-quantity) ลบแล้ว — ช่องนี้เป็น <Input> ใน Controller
 ] as Allowed[]).map((a) => ({ ...a, file: `src/modules/${a.file}` }))
 
 /** ไฟล์ของตาราง inventory (spec 09 รอบ 48) — profile-password ไม่ render ในหน้า profile จึงตรวจได้แค่ static */
@@ -135,6 +132,7 @@ function layoutViolations(file: string): string[] {
 /** path ที่ import ชี้ (alias `@modules/`, `@/`, relative) สัมพัทธ์กับ apps/storefront ไม่มีนามสกุล */
 function resolveImport(from: string, spec: string): string | null {
   if (spec.startsWith("@modules/")) return `src/modules/${spec.slice("@modules/".length)}`
+  if (spec.startsWith("@lib/")) return `src/lib/${spec.slice("@lib/".length)}`
   if (spec.startsWith("@/")) return `src/${spec.slice(2)}`
   if (spec.startsWith(".")) return path.posix.normalize(path.posix.join(path.posix.dirname(from), spec))
   return null
@@ -150,31 +148,14 @@ function importsOf(file: string) {
   }))
 }
 
-const FIELD_COMPONENTS: Record<string, string> = {
-  "src/modules/common/components/input": "Input",
-  "src/modules/common/components/checkbox": "Checkbox",
-}
-
-/** ค่าเริ่มต้นของ prop `label` ที่ component ตั้งเอง (CountrySelect: `label = "ประเทศ"` — SFUI-11a) */
-function defaultLabel(module: string): string | null {
-  const sf = parse(`${module}/index.tsx`)
-  let found: string | null = null
-  walk(sf, (n) => {
-    if (ts.isBindingElement(n) && n.name.getText(sf) === "label" && n.initializer && ts.isStringLiteral(n.initializer)) {
-      found = n.initializer.text
-    }
-  })
-  return found
-}
-
 const UI_INPUT = "src/components/ui/input"
 
-/** SFUI-19c (กฎ 65d): ไฟล์เดียวนอก src/components/** และ common/components/input ที่ import ui/input ได้ — element `<Input>` ตามนี้เท่านั้น */
+/** SFUI-19c (กฎ 65d): ไฟล์เดียวนอก src/components/** (และนอกไฟล์ฟอร์มกฎ 94) ที่ import ui/input ได้ — element `<Input>` ตามนี้เท่านั้น */
 const UI_INPUT_EXTRA = { file: "src/modules/search/components/search-form/index.tsx", match: { type: "search", "data-testid": "search-query-input" } }
 
 /**
  * SFUI-26a (spec 09 กฎ 99, AC-262; session หลัก 2026-12-02): ไฟล์ที่ import ui/input ได้เพิ่ม — test ของ useActionForm และไฟล์ฟอร์มในตารางกฎ 94
- * (ประกอบ Controller + Field + Input ตามคู่มือ shadcn ที่ผู้เรียก) ระบุ path ตรงตัว; SFUI-26k ปิด guard ฉบับสุดท้าย (AC-271)
+ * (ประกอบ Controller + Field + Input ตามคู่มือ shadcn ที่ผู้เรียก) ระบุ path ตรงตัว; SFUI-26k ปิด guard ฉบับสุดท้าย (AC-271 — ไม่มี common/components/input แล้ว)
  */
 const UI_INPUT_FORM_FILES = [
   "src/lib/hooks/use-action-form.test.tsx",
@@ -195,12 +176,11 @@ const UI_INPUT_FORM_FILES = [
   "src/modules/group-buy/components/group-page/group-join.tsx",
 ]
 
-test("AC-35 (กฎ 26): <input>/<select>/<textarea> ของ JSX อยู่ใน common/components หรือตรงคู่ ไฟล์ + element ของ allow-list (element ละหนึ่งตัวพอดี)", () => {
+test("AC-271 (กฎ 26): <input>/<select>/<textarea> ของ JSX (ไม่ใช่ hidden) ตรงคู่ ไฟล์ + element ของ allow-list (element ละหนึ่งตัวพอดี)", () => {
   const files = sourceFiles().filter((f) => /^src\/(modules|app)\/.*\.tsx$/.test(f))
   const outside: string[] = []
   const hits = new Map<Allowed, string[]>(ALLOW_LIST.map((a) => [a, []]))
   for (const file of files) {
-    if (COMMON_CONTROLS.some((dir) => file.startsWith(dir))) continue
     const sf = parse(file)
     for (const tag of tagsOf(sf)) {
       const name = tag.tagName.getText(sf)
@@ -215,13 +195,13 @@ test("AC-35 (กฎ 26): <input>/<select>/<textarea> ของ JSX อยู่�
       else outside.push(where)
     }
   }
-  expect(outside, "ช่องกรอกนอก common/components และนอก allow-list ของกฎ 26").toEqual([])
+  expect(outside, "ช่องกรอก native นอก allow-list ของกฎ 26").toEqual([])
   for (const [entry, found] of hits) {
     expect(found, `${entry.file} <${entry.tag} ${JSON.stringify(entry.match)}> (${entry.why}) — ต้องพบหนึ่งตัวพอดี`).toHaveLength(1)
   }
 })
 
-test("AC-35 (กฎ 28): @/components/ui/input import ได้เฉพาะใน src/components/** และ common/components/input (+ ไฟล์ฟอร์มกฎ 94 — SFUI-26a)", () => {
+test("AC-271 (กฎ 28, 99): @/components/ui/input import ได้เฉพาะใน src/components/**, search-form และไฟล์ฟอร์มกฎ 94 (path ตรงตัว)", () => {
   const all = (dir: string): string[] =>
     fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
       const full = path.join(dir, e.name)
@@ -232,14 +212,13 @@ test("AC-35 (กฎ 28): @/components/ui/input import ได้เฉพาะ�
     (file) =>
       importsOf(file).some((i) => i.module && asModule(i.module) === UI_INPUT) &&
       !file.startsWith("src/components/") &&
-      !file.startsWith("src/modules/common/components/input/") &&
       file !== UI_INPUT_EXTRA.file &&
       !UI_INPUT_FORM_FILES.includes(file)
   )
   expect(offenders).toEqual([])
 })
 
-test("AC-35 (กฎ 65d): search-form import ui/input และมี <Input type=\"search\"> search-query-input ตัวเดียว", () => {
+test("AC-271 (กฎ 65d): search-form import ui/input และมี <Input type=\"search\"> search-query-input ตัวเดียว", () => {
   const { file, match } = UI_INPUT_EXTRA
   const local = parse(file)
     .statements.filter(ts.isImportDeclaration)
@@ -256,32 +235,277 @@ test("AC-35 (กฎ 65d): search-form import ui/input และมี <Input typ
   expect(inputs.map((a) => Object.fromEntries(Object.keys(match).map((k) => [k, a[k]])))).toEqual([match])
 })
 
-test("AC-35 (กฎ 28–30): ทุก Input/CountrySelect/Checkbox ของ common ในไฟล์ของตาราง inventory มี label", () => {
-  const missing: string[] = []
-  let counted = 0
-  for (const file of INVENTORY) {
-    expect(fs.existsSync(path.join(STOREFRONT, file)), file).toBe(true)
-    const locals = new Map<string, string>()
-    for (const i of importsOf(file)) {
-      if (i.module && i.defaultName && FIELD_COMPONENTS[asModule(i.module)]) locals.set(i.defaultName, asModule(i.module))
+// ---- SFUI-26k (spec 09 รอบ 57 กฎ 99, 104, 106; AC-271 แทน AC-35 กฎ 28–30): ปิดงานฟอร์ม react-hook-form ----
+
+/** AC-271 (a): component/helper ของฟอร์มเดิม (รอบ 48 / CORE-4h / AF-22) ที่ลบแล้ว — path ไม่มีนามสกุล */
+const REMOVED_FORM_MODULES = [
+  "src/modules/common/components/input",
+  "src/modules/common/components/checkbox",
+  "src/lib/util/submit-without-reset",
+  "src/lib/hooks/use-submit-once",
+]
+
+/** string literal ที่เป็น module specifier (import/export, import(), vi.mock(), require()) */
+function moduleSpecifiers(file: string): string[] {
+  const sf = parse(file)
+  const found: string[] = []
+  walk(sf, (n) => {
+    if (!ts.isStringLiteral(n) || !n.parent) return
+    const p = n.parent
+    if ((ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) && p.moduleSpecifier === n) found.push(n.text)
+    else if (ts.isCallExpression(p) && p.arguments[0] === n) {
+      const callee = p.expression.getText(sf)
+      if (p.expression.kind === ts.SyntaxKind.ImportKeyword || ["vi.mock", "vi.doMock", "require", "vi.importActual"].includes(callee)) found.push(n.text)
     }
-    const sf = parse(file)
-    for (const tag of tagsOf(sf)) {
-      const component = locals.get(tag.tagName.getText(sf))
-      if (!component) continue
-      counted++
-      const a = attrs(tag, sf)
-      const label = a.label ?? defaultLabel(component)
-      if (!label || label === "{undefined}") missing.push(`${file}:${line(sf, tag)} <${tag.tagName.getText(sf)} data-testid=${a["data-testid"]}>`)
+  })
+  return found
+}
+
+test("AC-271 (a): ไม่มี common/components/{input,checkbox}, submit-without-reset, use-submit-once และไม่มีไฟล์ใน src/** import path เหล่านี้", () => {
+  for (const mod of REMOVED_FORM_MODULES) {
+    for (const candidate of [mod, `${mod}.ts`, `${mod}.tsx`]) {
+      expect(fs.existsSync(path.join(STOREFRONT, candidate)), candidate).toBe(false)
     }
   }
-  expect(missing).toEqual([])
-  // จำนวนช่องในตาราง inventory: 12a 43 + 12b 22 + 12c 11 = 76 (กันตัวนับหลุดเพราะ import เปลี่ยนรูป — เพิ่ม/ลดช่องต้องแก้ spec ก่อน)
-  // − 5 ของ SFUI-16a (spec 09 รอบ 49: select ของคืนสินค้า 2 + group join 3 เป็น Field + Select* ของ shadcn — ไม่ใช่ NativeSelect แล้ว)
-  // − 1: SFUI-16b ประเทศของ profile-billing-address ประกอบ Select ของ shadcn ตรงที่ใช้ (spec 09 กฎ 40b — ไม่ใช่ component ของ common)
-  // + 2: SFUI-18b ช่องตำบล/แขวงของ checkout (shipping-address-2-input, billing-address-2-input — spec 09 กฎ 52)
-  // SFUI-20b (กฎ 70): CountrySelect ของ checkout ถูกลบ (4 ฟอร์ม) → 72 − 4
-  expect(counted).toBe(68)
+  const offenders = allFiles("src").flatMap((file) =>
+    moduleSpecifiers(file)
+      .map((spec) => resolveImport(file, spec))
+      .filter((resolved): resolved is string => !!resolved && REMOVED_FORM_MODULES.includes(asModule(resolved)))
+      .map((resolved) => `${file} → ${resolved}`)
+  )
+  expect(offenders).toEqual([])
+})
+
+/**
+ * AC-271 (b): ฟอร์มของตารางกฎ 94 (แถวละฟอร์ม — 26f = `addresses` ถือ useActionForm + FormProvider ส่วน `shipping-address`/`billing_address`
+ * รับ form ผ่าน useFormContext) — hook ของฟอร์ม: useActionForm ยกเว้น profile-password และ group-join ที่ใช้ useForm ตรง (กฎ 107a)
+ */
+type Form94 = { files: string[]; hook: "useActionForm" | "useForm" }
+const FORMS_94: Form94[] = ([
+  { files: ["account/components/login/index.tsx"], hook: "useActionForm" },
+  { files: ["account/components/register/index.tsx"], hook: "useActionForm" },
+  { files: ["account/components/profile-name/index.tsx"], hook: "useActionForm" },
+  { files: ["account/components/profile-phone/index.tsx"], hook: "useActionForm" },
+  { files: ["account/components/profile-password/index.tsx"], hook: "useForm" },
+  { files: ["account/components/profile-billing-address/index.tsx"], hook: "useActionForm" },
+  { files: ["account/components/address-card/add-address.tsx"], hook: "useActionForm" },
+  { files: ["account/components/address-card/edit-address-modal.tsx"], hook: "useActionForm" },
+  {
+    files: ["checkout/components/addresses/index.tsx", "checkout/components/shipping-address/index.tsx", "checkout/components/billing_address/index.tsx"],
+    hook: "useActionForm",
+  },
+  { files: ["checkout/components/discount-code/index.tsx"], hook: "useActionForm" },
+  { files: ["returns/components/return-request-form/index.tsx"], hook: "useActionForm" },
+  { files: ["affiliate/components/auth-forms/index.tsx"], hook: "useActionForm" },
+  { files: ["group-buy/components/group-page/group-join.tsx"], hook: "useForm" },
+] as Form94[]).map((form) => ({ ...form, files: form.files.map((f) => `src/modules/${f}`) }))
+
+/** ชื่อที่ import (ชื่อต้นทาง) จาก module ที่ resolve แล้ว (`react-hook-form` = ชื่อ package) */
+function namedImportsFrom(file: string, target: string): string[] {
+  const sf = parse(file)
+  return sf.statements
+    .filter(ts.isImportDeclaration)
+    .filter((d) => {
+      const spec = (d.moduleSpecifier as ts.StringLiteral).text
+      return spec === target || asModule(resolveImport(file, spec) ?? "") === target
+    })
+    .flatMap((d) => {
+      const b = d.importClause?.namedBindings
+      return b && ts.isNamedImports(b) ? b.elements.map((e) => (e.propertyName ?? e.name).text) : []
+    })
+}
+
+const HOOK_MODULE = { useActionForm: "src/lib/hooks/use-action-form", useForm: "react-hook-form" } as const
+
+/** control ที่ต้องอยู่ใน render ของ Controller (AC-271 (c)) */
+const CONTROL_TAGS = new Set(["input", "select", "textarea", "Input", "InputGroupInput", "PasswordInput", "SelectTrigger", "Checkbox"])
+
+function insideControllerRender(node: ts.Node): boolean {
+  for (let p = node.parent; p; p = p.parent) {
+    if (ts.isJsxAttribute(p) && p.name.getText() === "render") {
+      const owner = p.parent.parent
+      if ((ts.isJsxSelfClosingElement(owner) || ts.isJsxOpeningElement(owner)) && owner.tagName.getText() === "Controller") return true
+    }
+  }
+  return false
+}
+
+/** control ใน sf ที่ไม่อยู่ใน render ของ Controller และไม่ใช่ type="hidden" */
+function controlsOutsideController(sf: ts.SourceFile): Tag[] {
+  return tagsOf(sf).filter(
+    (tag) => CONTROL_TAGS.has(tag.tagName.getText(sf)) && attrs(tag, sf).type !== "hidden" && !insideControllerRender(tag)
+  )
+}
+
+test("AC-271 (b): ทุกฟอร์มในตารางกฎ 94 ใช้ useActionForm (useForm ตรงเฉพาะ profile-password, group-join) และไฟล์ที่มีช่อง (ไม่ใช่ hidden) import Controller", () => {
+  expect(FORMS_94.flatMap((form) => form.files).sort(), "FORMS_94 ครอบคลุมไฟล์ inventory พอดี").toEqual([...INVENTORY].sort())
+  for (const { files, hook } of FORMS_94) {
+    const [owner, ...children] = files
+    expect(namedImportsFrom(owner, HOOK_MODULE[hook]), `${owner} import ${hook}`).toContain(hook)
+    const other = hook === "useActionForm" ? "useForm" : "useActionForm"
+    for (const file of files) {
+      expect(namedImportsFrom(file, HOOK_MODULE[other]), `${file} ไม่ใช้ ${other}`).not.toContain(other)
+      const sf = parse(file)
+      if (tagsOf(sf).some((tag) => CONTROL_TAGS.has(tag.tagName.getText(sf)) && attrs(tag, sf).type !== "hidden")) {
+        expect(namedImportsFrom(file, "react-hook-form"), `${file} import Controller`).toContain("Controller")
+      }
+    }
+    // ฟอร์มหลายไฟล์: ไฟล์ลูกรับ form ผ่าน useFormContext จาก FormProvider ของไฟล์ที่ถือ hook (ไม่สร้าง form เอง)
+    if (children.length > 0) expect(namedImportsFrom(owner, "react-hook-form"), `${owner} import FormProvider`).toContain("FormProvider")
+    for (const child of children) {
+      expect(namedImportsFrom(child, "react-hook-form"), `${child} import useFormContext`).toContain("useFormContext")
+      expect(namedImportsFrom(child, HOOK_MODULE[hook]), `${child} ไม่สร้าง form เอง`).not.toContain(hook)
+    }
+  }
+})
+
+test("AC-271 (c): ทุก control (<input/select/textarea>, Input, InputGroupInput, PasswordInput, SelectTrigger, Checkbox) ในไฟล์ฟอร์มกฎ 94 อยู่ใน render ของ Controller หรือ type=\"hidden\"", () => {
+  const outside: string[] = []
+  let inside = 0
+  for (const file of INVENTORY) {
+    const sf = parse(file)
+    const loose = controlsOutsideController(sf)
+    inside += tagsOf(sf).filter((tag) => CONTROL_TAGS.has(tag.tagName.getText(sf)) && insideControllerRender(tag)).length
+    outside.push(...loose.map((tag) => `${file}:${line(sf, tag)} <${tag.tagName.getText(sf)} ${JSON.stringify(attrs(tag, sf))}>`))
+  }
+  expect(outside).toEqual([])
+  expect(inside, "พบ control ใน Controller (กันผ่านแบบว่างเปล่า)").toBeGreaterThan(20)
+})
+
+test("AC-271 (c) self-check: ตัวตรวจจับ control นอก Controller และยอม hidden / control ใน render", () => {
+  const sf = ts.createSourceFile(
+    "s.tsx",
+    [
+      "const a = <form>",
+      '  <Controller name="x" render={({ field }) => <Field><Input {...field} /></Field>} />',
+      '  <input type="hidden" name="h" />',
+      '  <Input name="loose" />',
+      '  <Checkbox name="c" />',
+      '  <Controller name="p" render={({ field }) => <PasswordInput {...field} />} />',
+      '  <Other render={() => <SelectTrigger />} />',
+      "</form>",
+    ].join("\n"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX
+  )
+  expect(controlsOutsideController(sf).map((tag) => tag.tagName.getText(sf))).toEqual(["Input", "Checkbox", "SelectTrigger"])
+})
+
+/** ชื่อ property ของ type (type literal หรือ interface/type alias ในไฟล์เดียวกัน) */
+function typeMembers(sf: ts.SourceFile, type: ts.TypeNode | undefined): string[] {
+  if (!type) return []
+  if (ts.isTypeLiteralNode(type)) return type.members.map((m) => m.name?.getText(sf) ?? "")
+  if (ts.isIntersectionTypeNode(type)) return type.types.flatMap((t) => typeMembers(sf, t))
+  if (ts.isTypeReferenceNode(type)) {
+    const name = type.typeName.getText(sf)
+    const found: string[] = []
+    for (const st of sf.statements) {
+      if (ts.isInterfaceDeclaration(st) && st.name.text === name) found.push(...st.members.map((m) => m.name?.getText(sf) ?? ""))
+      if (ts.isTypeAliasDeclaration(st) && st.name.text === name) found.push(...typeMembers(sf, st.type))
+    }
+    // React.FC<Props> / FC<Props>
+    if (type.typeArguments) found.push(...type.typeArguments.flatMap((t) => typeMembers(sf, t)))
+    return found
+  }
+  return []
+}
+
+/** component ที่ export จากไฟล์ (ชื่อ → function) */
+function exportedComponents(sf: ts.SourceFile): { name: string; fn: ts.SignatureDeclaration; declaredType?: ts.TypeNode }[] {
+  const exported = new Set<string>()
+  const hasExport = (node: ts.Node) =>
+    ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+  for (const st of sf.statements) {
+    if (ts.isExportAssignment(st) && ts.isIdentifier(st.expression)) exported.add(st.expression.text)
+    if (ts.isExportDeclaration(st) && !st.moduleSpecifier && st.exportClause && ts.isNamedExports(st.exportClause)) {
+      for (const el of st.exportClause.elements) exported.add((el.propertyName ?? el.name).text)
+    }
+  }
+  const unwrap = (e: ts.Expression): ts.SignatureDeclaration | null => {
+    while (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isSatisfiesExpression(e)) e = e.expression
+    if (ts.isArrowFunction(e) || ts.isFunctionExpression(e)) return e
+    // forwardRef(...) / memo(...) / React.forwardRef(...)
+    if (ts.isCallExpression(e) && e.arguments[0]) return unwrap(e.arguments[0])
+    return null
+  }
+  const out: { name: string; fn: ts.SignatureDeclaration; declaredType?: ts.TypeNode }[] = []
+  for (const st of sf.statements) {
+    if (ts.isFunctionDeclaration(st) && (hasExport(st) || (st.name && exported.has(st.name.text)))) {
+      out.push({ name: st.name?.text ?? "default", fn: st })
+    }
+    if (ts.isVariableStatement(st)) {
+      for (const d of st.declarationList.declarations) {
+        const name = d.name.getText(sf)
+        if (!(hasExport(st) || exported.has(name)) || !d.initializer) continue
+        const fn = unwrap(d.initializer)
+        if (fn) out.push({ name, fn, declaredType: d.type })
+      }
+    }
+  }
+  return out
+}
+
+/** component รับ prop `label` (destructure, type ของ props, หรืออ่าน `<props>.label`) */
+function takesLabel(sf: ts.SourceFile, fn: ts.SignatureDeclaration, declaredType?: ts.TypeNode): boolean {
+  const param = fn.parameters[0]
+  if (!param) return false
+  if (ts.isObjectBindingPattern(param.name)) {
+    if (param.name.elements.some((el) => (el.propertyName ?? el.name).getText(sf) === "label")) return true
+  }
+  if (typeMembers(sf, param.type).includes("label") || typeMembers(sf, declaredType).includes("label")) return true
+  if (ts.isIdentifier(param.name)) {
+    const props = param.name.text
+    let read = false
+    walk(fn, (n) => {
+      if (ts.isPropertyAccessExpression(n) && n.expression.getText(sf) === props && n.name.text === "label") read = true
+    })
+    return read
+  }
+  return false
+}
+
+const rendersField = (sf: ts.SourceFile, fn: ts.Node) => {
+  let found = false
+  walk(fn, (n) => {
+    if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && n.tagName.getText(sf) === "Field") found = true
+  })
+  return found
+}
+
+function fieldWrappers(sf: ts.SourceFile): string[] {
+  return exportedComponents(sf)
+    .filter(({ fn, declaredType }) => rendersField(sf, fn) && takesLabel(sf, fn, declaredType))
+    .map(({ name }) => name)
+}
+
+test("AC-271 (d): ไม่มีไฟล์ใน src/modules/** ที่ export component ซึ่ง render Field และรับ prop label (กฎ 104c)", () => {
+  const offenders = allFiles("src/modules")
+    .filter((f) => f.endsWith(".tsx") && !/\.test\.tsx$/.test(f))
+    .flatMap((file) => fieldWrappers(parse(file)).map((name) => `${file} ${name}`))
+  expect(offenders).toEqual([])
+})
+
+test("AC-271 (d) self-check: ตัวตรวจจับ wrapper ทุกรูปแบบการรับ label และไม่จับ component ที่ไม่รับ label/ไม่ export", () => {
+  const sf = ts.createSourceFile(
+    "s.tsx",
+    [
+      "type P = { label: string }",
+      "interface Q { label: string }",
+      "export function A({ label }: { label: string }) { return <Field><FieldLabel>{label}</FieldLabel></Field> }",
+      "export const B = (props: P) => <Field>{props.label}</Field>",
+      "const C = forwardRef<HTMLInputElement, Q>((props: Q, ref) => <Field><input ref={ref} /></Field>)",
+      "export const D: React.FC<Q> = (p) => <Field />",
+      "export function E({ name }: { name: string }) { return <Field>{name}</Field> }",
+      "function F({ label }: P) { return <Field>{label}</Field> }",
+      "export function G({ label }: P) { return <div>{label}</div> }",
+      "export default C",
+    ].join("\n"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX
+  )
+  expect(fieldWrappers(sf).sort()).toEqual(["A", "B", "C", "D"])
 })
 
 test("AC-37 (3): container ของช่องในไฟล์ inventory ไม่มี breakpoint ของ starter และ grid-cols-2/[…] มี md: — ยกเว้นระดับฟอร์มตามค่าคงที่ ไฟล์ + class", () => {
@@ -291,27 +515,83 @@ test("AC-37 (3): container ของช่องในไฟล์ inventory ไ
   for (const file of Object.keys(FORM_LEVEL_EXCEPTIONS)) expect(INVENTORY, file).toContain(file)
 })
 
+/** ค่าคงที่ `const <name> = [ {...}, ... ] as const` → รายการ object (อ่าน property ตามชื่อ key; ค่าที่ไม่ใช่ string literal = `{…}` ตามที่เขียน) */
+function constObjectArray(sf: ts.SourceFile, name: string): Record<string, string>[] | null {
+  let found: Record<string, string>[] | null = null
+  walk(sf, (n) => {
+    if (!ts.isVariableDeclaration(n) || n.name.getText(sf) !== name || !n.initializer) return
+    let init: ts.Expression = n.initializer
+    while (ts.isAsExpression(init) || ts.isParenthesizedExpression(init) || ts.isSatisfiesExpression(init)) init = init.expression
+    if (!ts.isArrayLiteralExpression(init)) return
+    found = init.elements.map((el) => {
+      const out: Record<string, string> = {}
+      if (!ts.isObjectLiteralExpression(el)) return { "<ไม่ใช่ object literal>": el.getText(sf) }
+      for (const prop of el.properties) {
+        if (!ts.isPropertyAssignment(prop)) {
+          out[`<${prop.getText(sf)}>`] = ""
+          continue
+        }
+        const v = prop.initializer
+        out[prop.name.getText(sf)] = ts.isStringLiteral(v) || ts.isNoSubstitutionTemplateLiteral(v) ? v.text : `{${v.getText(sf)}}`
+      }
+      return out
+    })
+  })
+  return found
+}
+
 test("AC-37 (b) static: profile-password — รหัสผ่านเดิม–ใหม่คู่กันที่ md:, ยืนยันแถวถัดไป, ทุกช่องมี label/required/type password (ไม่ render ในหน้า profile จึงตรวจ e2e ไม่ได้)", () => {
+  // SFUI-26c (spec 09 รอบ 57 กฎ 99, AC-269 — session หลัก 2026-12-02): ช่องประกอบ Controller → Field → FieldLabel ({label} + RequiredMark) → PasswordInput
+  // จาก FIELDS.map ใน grid เดียว แทน <Input label=… type="password"> ของ common — ผูก testid/label/id ของ element กับรายการ FIELDS (3 รายการพอดี)
   const file = "src/modules/account/components/profile-password/index.tsx"
   const sf = parse(file)
+
+  // FIELDS: 3 object พอดี อ่านตามชื่อ key — name/testId ตามลำดับเดิม, label ไทยไม่มี *, ไม่มี key อื่น
+  const fields = constObjectArray(sf, "FIELDS")
+  expect(fields, "const FIELDS = [...] as const").not.toBeNull()
+  expect(fields!.map((f) => Object.keys(f).sort())).toEqual([0, 1, 2].map(() => ["label", "name", "testId"]))
+  expect(fields!.map((f) => f.name)).toEqual(["old_password", "new_password", "confirm_password"])
+  expect(fields!.map((f) => f.testId)).toEqual(["old-password-input", "new-password-input", "confirm-password-input"])
+  for (const f of fields!) {
+    expect(f.label, f.testId).toMatch(/^[^*]*[฀-๿][^*]*$/)
+  }
+
+  // grid เดียว (คู่ที่ md:) ลูกเป็น FIELDS.map(({ name, label, testId }) => <Controller ...>) ตัวเดียว
   const grids = tagsOf(sf).filter((t) => {
     const cls = (attrs(t, sf).className ?? "").split(/\s+/)
     return cls.includes("grid-cols-1") && cls.includes("md:grid-cols-2")
   })
   expect(grids, "container grid-cols-1 md:grid-cols-2 หนึ่งตัว").toHaveLength(1)
   const grid = grids[0].parent as ts.JsxElement
-  const children = grid.children.filter((c): c is ts.JsxSelfClosingElement => ts.isJsxSelfClosingElement(c))
-  expect(children.map((c) => c.tagName.getText(sf))).toEqual(["Input", "Input", "Input"])
-  expect(grid.children.filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")).toHaveLength(3)
-  const fields = children.map((c) => attrs(c, sf))
-  expect(fields.map((a) => a["data-testid"])).toEqual(["old-password-input", "new-password-input", "confirm-password-input"])
-  for (const a of fields) {
-    expect(a.label, a["data-testid"]).toMatch(/[฀-๿]/)
-    expect(a.label, a["data-testid"]).not.toContain("*")
-    expect(a.required, a["data-testid"]).toBe("")
-    expect(a.type, a["data-testid"]).toBe("password")
-    expect(a.placeholder, a["data-testid"]).toBeUndefined()
-  }
+  const children = grid.children.filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")
+  expect(children, "grid มีลูกเป็น FIELDS.map(...) ตัวเดียว").toHaveLength(1)
+  const map = (children[0] as ts.JsxExpression).expression
+  expect(map && ts.isCallExpression(map) && map.expression.getText(sf), "FIELDS.map").toBe("FIELDS.map")
+  const inGrid = (name: string) => tagsOf(sf).filter((t) => t.tagName.getText(sf) === name && t.pos >= grid.pos && t.end <= grid.end)
+  expect(inGrid("Controller")).toHaveLength(1)
+  expect(attrs(inGrid("Controller")[0], sf).name).toBe("{name}")
+  expect(inGrid("Input")).toHaveLength(0)
+
+  // FieldLabel: htmlFor = id ของ PasswordInput, ลูกมีแค่ {label} + <RequiredMark /> (ไม่มีข้อความตายตัว)
+  const labels = inGrid("FieldLabel")
+  expect(labels).toHaveLength(1)
+  const label = labels[0] as ts.JsxOpeningElement
+  expect(ts.isJsxOpeningElement(label), "FieldLabel มีลูก").toBe(true)
+  const labelChildren = (label.parent as ts.JsxElement).children
+    .filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")
+    .map((c) => c.getText(sf).replace(/\s+/g, " "))
+  expect(labelChildren).toEqual(["{label}", "<RequiredMark />"])
+  expect(attrs(label, sf)["data-testid"]).toBe("${testId}-label")
+
+  const inputs = inGrid("PasswordInput").map((t) => attrs(t, sf))
+  expect(inputs).toHaveLength(1)
+  const input = inputs[0]
+  expect(input["data-testid"], "PasswordInput data-testid ผูกกับ testId ของ FIELDS").toBe("{testId}")
+  expect(input.id, "PasswordInput id").toBeTruthy()
+  expect(input.id, "id ของ PasswordInput = htmlFor ของ FieldLabel").toBe(attrs(label, sf).htmlFor)
+  expect(input.required, "required").toBe("")
+  expect(input.placeholder).toBeUndefined()
+  expect(input.type, "PasswordInput กำหนด type=password เอง").toBeUndefined()
 })
 
 // ---- SFUI-17 (spec 09 รอบ 49 กฎ 39, 40c, 48; AC-47): ปิดงาน select ----

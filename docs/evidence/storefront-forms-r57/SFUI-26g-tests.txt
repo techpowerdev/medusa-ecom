@@ -1,0 +1,97 @@
+SFUI-26g — ฟอร์มโค้ดส่วนลด (spec 09 กฎ 94 แถว 26g, 102d; AC-267, AC-263, AC-269) — 2026-12-02 (ฐาน develop 43b2a7b2)
+
+## unit (Vitest)
+$ pnpm --filter storefront exec vitest run src/sfui-26g-discount-field-error.test.ts src/core-28-promotion-error.test.ts src/core-34-remove-promotion-error.test.ts src/sfui-24d-discount-heading.test.ts
+Tests  23 passed (23)   (ก่อนแก้โค้ด: sfui-26g 4 failed | 1 passed — Red ด้วยเหตุ data-slot "alert" ≠ "field-error")
+$ pnpm --filter storefront test:unit  (ทั้งชุด)
+Test Files 184; Tests 2569 — 2568 passed, 1 timeout 5s ใน ev-7c-digital-only-checkout.test.ts ขณะเครื่องโหลดสูง (ไม่เกี่ยวกับไฟล์ที่แก้) รันไฟล์นั้นซ้ำ: 84 passed
+
+## static (Playwright project unit)
+$ pnpm --filter storefront test:e2e:unit  (ทั้งชุด)
+335 passed
+
+## lint / typecheck
+$ pnpm lint        → 0 errors (warning เดิม 29)
+$ pnpm typecheck   → ผ่าน (backend + storefront)
+
+## e2e (chromium, stack ในเครื่อง backend :9730 / storefront :8730, NODE_ENV=production, Stripe test + stripe listen)
+$ pnpm --filter storefront exec playwright test --project=chromium <21 ไฟล์> --workers=2
+  ✓   1 [chromium] › e2e/core-38-mobile-layout.spec.ts:95:7 › AC-132: label ของฟอร์ม register และ login ไม่ทับค่าที่กรอก (375px) (633ms)
+  ✓   3 [chromium] › e2e/core-38-mobile-layout.spec.ts:95:7 › AC-132: label ของฟอร์ม register และ login ไม่ทับค่าที่กรอก (1280px) (332ms)
+  ✓   2 [chromium] › e2e/core-14g-action-stale-jwt.spec.ts:102:5 › AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ยนจำนวน/ลบโค้ด/ใส่โค้ด/ลบสินค้า → SIGN_IN_AGAIN_MESSAGE แถวสินค้ายังอยู่ (3.9s)
+  ✓   4 [chromium] › e2e/core-38-mobile-layout.spec.ts:125:5 › AC-132: checkout — label ของฟอร์มที่อยู่ไม่ทับค่า, สรุปที่อยู่ 375 เรียงแนวตั้งและอีเมลยาวไม่ล้น, 1280 แถวเดียว (5.8s)
+  ✓   5 [chromium] › e2e/core-40-discount-action-race.spec.ts:67:5 › AC-134: ลบโค้ด A ค้าง → ปุ่มใส่โค้ด disabled; ปล่อยแล้วใส่ B → cart มีแค่ B (3.4s)
+  ✓   6 [chromium] › e2e/core-38-mobile-layout.spec.ts:203:5 › AC-132 (qa #267 D-1): ชื่อ/ที่อยู่/เมืองยาวไม่มีช่องว่าง + billing ต่างกัน → ข้อความอยู่ในกล่องของตัวเองที่ 375/640/1280 (4.3s)
+  ✓   8 [chromium] › e2e/core-38-mobile-layout.spec.ts:250:5 › AC-132 (qa #267 D-1): digital-only — ชื่อ/ที่อยู่/เมืองยาวไม่มีช่องว่างอยู่ในกล่องของตัวเองที่ 375/640/1280 (2.9s)
+  ✓   7 [chromium] › e2e/core-4e-checkout-polish.spec.ts:127:5 › AC-91: ขั้นที่อยู่ของ checkout — placeholder ไทย, test id/aria-label ของ popup, label ไม่ทับค่า (7.2s)
+  ✓  10 [chromium] › e2e/core-4j-checkout-discount-address.spec.ts:55:5 › AC-111: โค้ดมีช่องว่างหัวท้ายใช้ได้ และค่าที่พิมพ์ในฟอร์มที่อยู่ไม่หายหลังใส่โค้ด (2.1s)
+  ✓  11 [chromium] › e2e/flash-sale-storefront.spec.ts:184:5 › AC-4, AC-13: PDP แสดง banner, countdown, ราคา flash + ราคาขีดฆ่า, เหลือ N ชิ้น และหายเมื่อเลย ends_at (T−1min / T+1min) (592ms)
+  ✓   9 [chromium] › e2e/core-4g-checkout-polish.spec.ts:73:5 › AC-99: โค้ดหมดอายุแสดง promotion-error ไทย, dropdown ที่อยู่ที่มี field ว่าง, ความสูง CountrySelect (4.3s)
+  ✓  12 [chromium] › e2e/flash-sale-storefront.spec.ts:213:5 › AC-1, AC-8 (g): cart ได้ส่วนลด flash; ใส่ code แล้วแสดงข้อความว่าใช้ร่วมกันไม่ได้ (1.4s)
+  ✓  13 [chromium] › e2e/fs-28-flash-ended.spec.ts:78:7 › (a) 1280px: flash หมดแล้ว เปิด /th/cart → cart-flash-ended-notice, ไม่มีราคาขีดฆ่า, cart-total = ราคาเต็ม; reload ไม่คำนวณซ้ำ (3.2s)
+  ✓  14 [chromium] › e2e/flash-sale-storefront.spec.ts:248:5 › AC-13 (e) + AC-40 (b): units_sold ถึง total_cap → PDP แสดง flash-sold-out (ซื้อได้ราคาปกติ) (3.0s)
+  ✓  16 [chromium] › e2e/flash-sale-storefront.spec.ts:291:5 › AC-1: หลัง ends_at cart ใหม่แสดงราคาเต็ม (784ms)
+  ✓  15 [chromium] › e2e/fs-28-flash-ended.spec.ts:78:7 › (a) 375px: flash หมดแล้ว เปิด /th/cart → cart-flash-ended-notice, ไม่มีราคาขีดฆ่า, cart-total = ราคาเต็ม; reload ไม่คำนวณซ้ำ (2.8s)
+  ✓  18 [chromium] › e2e/fs-28-flash-ended.spec.ts:115:5 › (b) promotion อัตโนมัติที่ไม่ใช่ flash → ไม่มี cart-flash-ended-notice และคำนวณใหม่ไม่เกิน 1 ครั้งตลอดการ reload 3 ครั้ง (2.2s)
+  ✓  17 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:161:5 › (f) manual payment ขั้น review ใส่โค้ด → review-payment-reset-notice → เลือกวิธีใหม่แล้วชำระได้ (5.4s)
+  ✓  19 [chromium] › e2e/fs-28-flash-ended.spec.ts:169:5 › (c) manual: flash หมดระหว่างขั้น review → complete ได้ PROMOTION_ENDED → ข้อความกฎข้อ 33a, cart-total ราคาปกติ, review-payment-reset-notice (10.7s)
+  ✓  20 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:179:5 › (g) manual: ใส่โค้ดแล้ว URL ยัง step=review ตลอด 5 วินาที (server ไม่ redirect) → reload → step=payment ไม่มี notice (14.1s)
+  ✓  21 [chromium] › e2e/fs-28-flash-ended.spec.ts:218:5 › (d) บัตร 4242: flash หมดระหว่าง complete → checkout-refunded-notice → ไปตะกร้าทันที (ก่อน webhook) → refund เต็มจำนวนใน 30 วินาที ไม่มี order → ราคาปกติ (17.1s)
+  ✓  22 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:208:7 › (a) 1280px: ใส่โค้ดระหว่างแสดง QR → QR ใหม่ยอดใหม่ + promptpay-amount-changed → จ่ายได้ order ยอดใหม่ (27.7s)
+  ✓  23 [chromium] › e2e/pay-28-cart-edit-paid-guard.spec.ts:54:5 › AC-40: จ่ายบัตรแล้วรอ webhook → ใส่โค้ดได้ข้อความไทย 30d, ได้ order ยอดเดิม 1 รายการ payment captured 1 รายการ (15.9s)
+  ✓  25 [chromium] › e2e/pay-28-cart-edit-paid-guard.spec.ts:139:5 › PI ยังไม่จ่าย + โค้ดใช้ไม่ได้ระหว่างแสดง QR พร้อมเพย์ → คงขั้น review และ QR เดิม (10.9s)
+  ✓  26 [chromium] › e2e/sfui-11-form-field.spec.ts:92:5 › AC-28: login และ register — label เหนือช่อง, * เฉพาะช่องบังคับ, สูง 36px, 390px ไม่ล้น (749ms)
+  ✓  27 [chromium] › e2e/sfui-11-form-field.spec.ts:129:5 › AC-28: checkout step=address — label เหนือช่อง, checkbox แนวนอน, ประเทศสูงเท่าเขต/อำเภอ, 390px ไม่ล้น (4.6s)
+  ✓  28 [chromium] › e2e/sfui-11b-field-errors.spec.ts:36:5 › AC-32: login — ช่องว่างแสดง error ใต้ช่อง ไม่ส่งฟอร์ม, อีเมลผิดรูปแบบใช้ title, กรอกถูกแล้ว error หาย (426ms)
+  ✓  29 [chromium] › e2e/sfui-11b-field-errors.spec.ts:76:5 › AC-32: checkout step=address — ช่องว่างแสดง error, focus ช่องแรก; เลือกที่อยู่ที่บันทึกไว้แล้ว error ของช่องที่เติมหาย (4.0s)
+  ✓  30 [chromium] › e2e/sfui-11b-field-errors.spec.ts:132:5 › AC-32: affiliate สมัคร — รหัสแนะนำผิด pattern → error = title ของช่อง (297ms)
+  ✓  24 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:208:7 › (a) 375px: ใส่โค้ดระหว่างแสดง QR → QR ใหม่ยอดใหม่ + promptpay-amount-changed → จ่ายได้ order ยอดใหม่ (22.2s)
+  ✓  31 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:176:5 › AC-34, AC-37: checkout ที่อยู่จัดส่ง + ใบเสร็จ — label เหนือช่อง, placeholder, option เท่าเดิม, แถวละช่อง < 768px / คู่ ≥ 768px (5.6s)
+  ✓  33 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:225:5 › AC-34, AC-37: checkout ของ cart digital-only — อีเมลแถวเดียว, ช่องใบเสร็จเป็นคู่ ≥ 768px (2.8s)
+  ✓  34 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:257:5 › AC-34: โค้ดส่วนลด — label เหนือช่อง และ promotion-error ผูก aria-describedby ขณะช่องเปิด (กฎ 32d) (3.7s)
+  ✓  32 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:240:5 › (b) ใส่โค้ดแล้วลบโค้ดติดกัน → QR เดียวของยอดล่าสุด, PI ก่อนหน้า canceled, ไม่ confirm secret เก่า (15.1s)
+  ✓  36 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:269:5 › (c) จ่าย QR เดิมแล้วก่อนใส่โค้ด → 409 ข้อความกฎข้อ 30d, ไม่สร้าง session ใหม่, ภายใน 30 วินาทีได้ order ยอดเดิม (16.7s)
+  ✓  37 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:300:5 › (d) โค้ดที่ใช้ไม่ได้ (ยอดเท่าเดิม) → QR เดิม (PI เดิม) แสดงต่อ ไม่มี promptpay-amount-changed (6.4s)
+  ✓  38 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:321:5 › (e) หลัง QR ใหม่ กดแก้วิธีชำระ เลือกบัตร 4242 → ได้ order และ PI พร้อมเพย์ล่าสุด canceled (16.8s)
+  ✓  35 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn (48.3s)
+  ✓  39 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:343:5 › (h) บัตร: ขั้น review มี session บัตร (ยังไม่ confirm) → ใส่โค้ด → notice ไม่ redirect → เลือกบัตรใหม่ 4242 → order ยอดใหม่ (10.9s)
+  ✓  41 [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 1280: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36 (7.3s)
+  ✓  42 [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 390: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36 (9.1s)
+  ✓  43 [chromium] › e2e/sfui-21d-alert.spec.ts:55:5 › AC-70 (3) login/register: login-error-message และ register-email-exists เป็น Alert (770ms)
+  ✓  44 [chromium] › e2e/sfui-21d-alert.spec.ts:78:5 › AC-70 (3) checkout: address-error-message (จังหวัดช่องว่างล้วน) เป็น Alert และ promotion-error ของการใส่โค้ดเป็น FieldError (SFUI-26g) (4.2s)
+  ✓  45 [chromium] › e2e/sfui-21d-alert.spec.ts:128:5 › AC-70 (3) บัญชี: address-error ใน modal และ error-message ของ account-info เป็น Alert (1.9s)
+  ✓  46 [chromium] › e2e/sfui-21d-alert.spec.ts:174:5 › AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ — แนว core-14d) เป็น Alert (244ms)
+  ✓  47 [chromium] › e2e/sfui-21d-alert.spec.ts:182:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว (2.3s)
+  ✓  48 [chromium] › e2e/sfui-23-followups.spec.ts:85:5 › AC-72: ฟอร์ม login/สมัคร affiliate ระยะระหว่างช่อง 16px (กฎ 81) (324ms)
+  ✓  49 [chromium] › e2e/sfui-23-followups.spec.ts:102:5 › AC-73: popup ค่าส่งฟรีไม่ล้นจอ 375/390, ≥ 640px หน้าตาเดิม, ลิงก์เป็น Button ghost/secondary ที่มี focus ring (กฎ 82–83) (4.0s)
+  ✓  50 [chromium] › e2e/sfui-23-followups.spec.ts:218:5 › AC-74: ข้อความของปุ่ม ghost/link ในตารางกฎ 84 ตรงแนวคอลัมน์ (checkout review, เมนูบัญชี) (2.6s)
+  ✓  51 [chromium] › e2e/sfui-23-followups.spec.ts:302:5 › AC-74: register-login-link ข้อความตรงแนวข้อความ error ใน AlertDescription (1280, 375) (1.1s)
+  ✓  52 [chromium] › e2e/sfui-23-followups.spec.ts:319:5 › AC-75: ประโยคลิงก์สลับ login/สมัคร ขนาด 14px เดียวกับปุ่ม ไม่มี '.' เว้นด้วย padding ของปุ่ม (กฎ 85) (539ms)
+  ✓  53 [chromium] › e2e/sfui-24c-line-rows.spec.ts:140:5 › AC-202, AC-203: แถวทุกหน้าแสดงราคาต่อชิ้น × จำนวน ขีดฆ่าเฉพาะลดอัตโนมัติ/sale และรายการโค้ดไม่มี promotion อัตโนมัติ (1280 + 375) (10.2s)
+  ✓  40 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn (52.1s)
+  ✓  54 [chromium] › e2e/sfui-24c-line-rows.spec.ts:272:7 › AC-202 (e): order ของซื้อกลุ่ม — Stripe test mode › order ซื้อกลุ่มที่จ่ายแล้ว (draft แปลงแล้ว) ในรายละเอียดคำสั่งซื้อ: แถวมีราคาขีดฆ่า และไม่มีแถวส่วนลด (GB = อัตโนมัติ) (10.9s)
+  ✓  56 [chromium] › e2e/sfui-24d-discount-heading-group-pay.spec.ts:37:5 › AC-204: หัวข้อรายการโค้ดใน /th/cart เป็น 14px / 600 (1280 + 375) (2.1s)
+  ✓  57 [chromium] › e2e/sfui-24d-discount-heading-group-pay.spec.ts:87:5 › AC-205: หน้าจ่ายของ order ซื้อกลุ่มมีแถวขีดฆ่า + CartTotals ที่บวกลงตัวกับ total ของ GB-8 (1280 + 375) (2.1s)
+  ✓  55 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ (20.4s)
+  ✓  58 [chromium] › e2e/sfui-26g-discount-field-error.spec.ts:12:5 › AC-267: โค้ดที่ไม่มี → promotion-error เป็น FieldError ของ discount-input; แก้ค่าแล้ว aria-invalid หาย (6.4s)
+  ✓  60 [chromium] › e2e/thai-ui-checkout.spec.ts:22:5 › AC-48 (4d), AC-75: checkout ทุกขั้นเป็นภาษาไทย (12.0s)
+  ✓  59 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง (14.6s)
+  ✓  61 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย) (4.2s)
+  61 passed (4.1m)
+
+## แก้ qa defect D1 (layout shift ของ FieldError) — 2026-12-02 (ฐาน develop 43b2a7b2)
+แก้: div คอลัมน์ของช่อง (SFUI-5c) เพิ่ม `[&_[data-slot=field-error]]:contain-inline-size` — FieldError ไม่นับในความกว้างคอลัมน์ ตัดบรรทัดตามความกว้างช่อง
+e2e ใหม่ใน `e2e/sfui-26g-discount-field-error.spec.ts` "AC-267 (D1)": ความกว้าง discount-input และ x ของ discount-apply-button ก่อน/หลัง promotion-error ต่างกัน ≤ 1px (cart/checkout × 1280/375)
+ก่อนแก้ (Red — ความกว้างช่อง / x ของปุ่ม, ก่อน error → หลัง error):
+  cart 1280      182 → 259.9 / 1094 → 1171.9
+  checkout 1280  182 → 259.9 / 1038 → 1115.9
+  cart 375       204 → 247.0 /  244 → 287.0
+  checkout 375   204 → 243.9 /  244 → 283.9
+หลังแก้ (Green): ทุกกรณีช่อง/ปุ่มเท่าเดิม (182/1094, 182/1038, 204/244, 204/244); promotion-error กว้างเท่าช่อง (182/204) สูง 40px (ตัด 2 บรรทัด)
+$ playwright test --project=chromium --workers=1 (stack ในเครื่อง backend :9880 / storefront :8880, NODE_ENV=production, Stripe test + stripe listen)
+  e2e/sfui-26g-discount-field-error.spec.ts (2) e2e/sfui-21d-alert.spec.ts (5) e2e/core-4j-checkout-discount-address.spec.ts (1)
+  e2e/sfui-12b-checkout-forms.spec.ts (3) e2e/sfui-21-forms.spec.ts (2) e2e/core-4g-checkout-polish.spec.ts (1) e2e/core-40-discount-action-race.spec.ts (1)
+  15 passed
+$ pnpm --filter storefront test:e2e:unit  (ทั้งชุด) → 335 passed
+$ pnpm --filter storefront test:unit      (ทั้งชุด) → Test Files 184 passed; Tests 2569 passed
+$ pnpm lint → 0 errors (warning เดิม 29) · pnpm typecheck → ผ่าน
