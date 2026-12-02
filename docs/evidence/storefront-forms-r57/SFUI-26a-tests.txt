@@ -47,11 +47,15 @@
   ✓  4 [unit] › e2e/sfui-26-forms.unit.spec.ts:65:5 › AC-260: guard จับ import จริง (ตัวอย่าง) (17ms)
   4 passed (5.3s)
 
-## $ pnpm --filter storefront test:e2e:unit (static ทั้งชุด)
-  ✘  120 [unit] › e2e/sfui-15-select.unit.spec.ts:58:7 › SFUI-15 select ของ shadcn (AC-42) › ไม่มีไฟล์ใหม่ใน src/components/** และ src/modules/common/components/** นอกจาก test (ไม่มี component กลางของ select) (13ms)
-  ✘  121 [unit] › e2e/sfui-13-form-guard.unit.spec.ts:201:5 › AC-35 (กฎ 28): @/components/ui/input import ได้เฉพาะใน src/components/** และ common/components/input (2.6s)
-  2 failed
-  328 passed (34.4s)
-[ELIFECYCLE] Command failed with exit code 1.
+## $ pnpm --filter storefront test:e2e:unit (static ทั้งชุด — หลังผ่อน guard ตามคำตัดสิน session หลัก 2026-12-02 + merge origin/develop 26fa9d48)
+  330 passed (4.5s)
 
-หมายเหตุ: 2 guard ที่ล้มเป็นของเดิม (ไม่อยู่ในรายการแก้ได้ของ AC-269) และขัดกับไฟล์ที่ spec 09 สั่งให้ SFUI-26a สร้าง — รอ planner ตัดสิน
+## $ pnpm --filter storefront test:unit (ทั้งชุด หลัง merge)
+ Test Files  183 passed (183)
+      Tests  2559 passed (2559)
+
+## $ pnpm lint && pnpm typecheck
+lint: 0 errors (warning เดิม) · typecheck: backend + storefront Done
+
+## $ pnpm --filter storefront build
+✓ Compiled successfully — หยุดที่ prerender /sitemap.xml (fetch failed: ไม่มี backend ในเครื่องสำหรับ build; CI build หลัง start backend)
