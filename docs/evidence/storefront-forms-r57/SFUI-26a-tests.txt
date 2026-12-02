@@ -1,0 +1,57 @@
+# SFUI-26a — ผล test ในเครื่อง (2026-12-02) base origin/develop 759da22b
+
+## $ pnpm --filter storefront exec vitest run src/lib/forms src/lib/hooks/use-action-form.test.tsx src/lib/util/field-validation.test.ts
+ ✓ src/lib/util/field-validation.test.ts > fieldErrorMessage (กฎ 32b) > valueMissing ของ input 4ms
+ ✓ src/lib/util/field-validation.test.ts > fieldErrorMessage (กฎ 32b) > valueMissing ของ select 1ms
+ ✓ src/lib/util/field-validation.test.ts > fieldErrorMessage (กฎ 32b) > typeMismatch มี title 0ms
+ ✓ src/lib/util/field-validation.test.ts > fieldErrorMessage (กฎ 32b) > typeMismatch ไม่มี title 0ms
+ ✓ src/lib/util/field-validation.test.ts > fieldErrorMessage (กฎ 32b) > patternMismatch มี title 0ms
+ ✓ src/lib/util/field-validation.test.ts > fieldErrorMessage (กฎ 32b) > patternMismatch ไม่มี title 0ms
+ ✓ src/lib/util/field-validation.test.ts > fieldErrorMessage (กฎ 32b) > กิ่งอื่น (เช่น tooShort) 0ms
+ ✓ src/lib/util/field-validation.test.ts > fieldErrorMessage (กฎ 32b) > title ว่างถือว่าไม่มี 0ms
+ ✓ src/lib/util/field-validation.test.ts > fieldErrorMessage (กฎ 32b) > valid → null 3ms
+ ✓ src/lib/forms/form-data.test.ts > formDataToObject (กฎ 96) > key ที่มี . เป็น object ซ้อน, key อื่นตรงตัว (AC-261) 11ms
+ ✓ src/lib/forms/form-data.test.ts > formDataToObject (กฎ 96) > หลายช่องใต้ prefix เดียวกันรวมใน object เดียว 0ms
+ ✓ src/lib/forms/form-data.test.ts > toFieldErrors (กฎ 98) > key แบบจุดตาม name ของ control และข้อความแรกต่อช่อง (AC-261) 2ms
+ ✓ src/lib/forms/form-data.test.ts > toFieldErrors (กฎ 98) > ช่องที่ไม่มีใน FormData = ว่าง → ข้อความไทยเดียวกัน (ไม่ใช่ข้อความอังกฤษของ zod) 0ms
+ ✓ src/lib/forms/form-data.test.ts > toFieldErrors (กฎ 98) > ช่องว่างที่มีกฎรูปแบบด้วย → ข้อความเดียวคือ valueMissing 0ms
+ ✓ src/lib/forms/form-data.test.ts > toFieldErrors (กฎ 98) > ข้อความ valueMissing input เท่ากับ fieldErrorMessage กิ่งเดียวกัน เป็นไทย ไม่มี * 0ms
+ ✓ src/lib/forms/form-data.test.ts > toFieldErrors (กฎ 98) > ข้อความ valueMissing select เท่ากับ fieldErrorMessage กิ่งเดียวกัน เป็นไทย ไม่มี * 0ms
+ ✓ src/lib/forms/form-data.test.ts > toFieldErrors (กฎ 98) > ข้อความ typeMismatch มี title เท่ากับ fieldErrorMessage กิ่งเดียวกัน เป็นไทย ไม่มี * 0ms
+ ✓ src/lib/forms/form-data.test.ts > toFieldErrors (กฎ 98) > ข้อความ patternMismatch มี title เท่ากับ fieldErrorMessage กิ่งเดียวกัน เป็นไทย ไม่มี * 0ms
+ ✓ src/lib/forms/form-data.test.ts > toFieldErrors (กฎ 98) > ช่องไม่บังคับไม่มีกฎ — ค่าถูกต้องผ่าน 1ms
+ ✓ src/lib/forms/form-data.test.ts > toRhfErrors (กฎ 100c) > แปลงเป็น object ซ้อนที่ RHF ใช้ (AC-261) 0ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > useActionForm (กฎ 100, AC-262) > (1) ช่องบังคับว่าง → ไม่เรียก action, error ใต้ช่อง, aria-invalid/describedby, focus ช่องแรกที่ผิด 398ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > useActionForm (กฎ 100, AC-262) > (1) ช่องที่มีแต่ช่องว่าง/zero-width → กรุณากรอก<label> 57ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > useActionForm (กฎ 100, AC-262) > (2) กรอกครบ → action 1 ครั้งด้วย FormData จาก DOM รวม hidden input 16ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > useActionForm (กฎ 100, AC-262) > (2) submit สองครั้งติดระหว่าง pending → action 1 ครั้ง; action จบแล้วส่งได้อีก 32ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > useActionForm (กฎ 100, AC-262) > (3) fieldErrors จาก server → ใต้ช่อง + focus; แก้ค่าจนผ่าน schema → error หาย 46ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > useActionForm (กฎ 100, AC-262) > (3) ส่งใหม่ล้าง error จาก server รอบก่อน 43ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > useActionForm (กฎ 100, AC-262) > (4) หลัง mount <form> มี noValidate; HTML จาก server ไม่มี novalidate 65ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > useActionForm (กฎ 100, AC-262) > (4) HTML จาก server ของ state ที่มี fieldErrors (ผลแบบไม่มี JS) แสดง error ใต้ช่องและค่าที่กรอก (กฎ 101) 76ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > PasswordInput / RequiredMark (กฎ 104, AC-262 (5)) > ปุ่ม <t>-toggle ชื่อไทยตามสถานะ กดแล้ว type=text + aria-pressed=true 54ms
+ ✓ src/lib/hooks/use-action-form.test.tsx > PasswordInput / RequiredMark (กฎ 104, AC-262 (5)) > RequiredMark อยู่ใน label แบบ aria-hidden และชื่อที่เข้าถึงได้ของช่องไม่มี * 73ms
+ Test Files  3 passed (3)
+      Tests  30 passed (30)
+
+## $ pnpm --filter storefront test:unit (ทั้งชุด)
+รอบที่ 1: Test Files  183 passed (183) / Tests  2559 passed (2559)
+รอบที่ 2–3 (load average ของเครื่อง ~33 จาก agent อื่น): test ของไฟล์ที่ไม่เกี่ยวกับ task นี้ timeout 5000ms แบบสุ่ม
+(core-113-nav-cart-fresh, core-27-add-to-cart-guard, core-91-cart-dropdown-known ฯลฯ) — รันไฟล์เหล่านั้นแยก:
+ Test Files  3 passed (3) / Tests  22 passed (22)
+
+## $ pnpm --filter storefront exec playwright test --project=unit e2e/sfui-26-forms.unit.spec.ts
+  ✓  1 [unit] › e2e/sfui-26-forms.unit.spec.ts:47:5 › AC-260: react-hook-form/@hookform/resolvers/zod pin ตรงตัวใน dependencies และเท่ากับ apps/backend (16ms)
+  ✓  2 [unit] › e2e/sfui-26-forms.unit.spec.ts:55:5 › AC-260: ไม่มี src/components/ui/form.tsx (ADR-043 D2 ก — Controller + Field) (4ms)
+  ✓  3 [unit] › e2e/sfui-26-forms.unit.spec.ts:59:5 › AC-260: import react-hook-form/zod/@hookform/resolvers เฉพาะ src/lib/forms/**, use-action-form.ts และไฟล์ฟอร์มกฎ 94 (1.2s)
+  ✓  4 [unit] › e2e/sfui-26-forms.unit.spec.ts:65:5 › AC-260: guard จับ import จริง (ตัวอย่าง) (17ms)
+  4 passed (5.3s)
+
+## $ pnpm --filter storefront test:e2e:unit (static ทั้งชุด)
+  ✘  120 [unit] › e2e/sfui-15-select.unit.spec.ts:58:7 › SFUI-15 select ของ shadcn (AC-42) › ไม่มีไฟล์ใหม่ใน src/components/** และ src/modules/common/components/** นอกจาก test (ไม่มี component กลางของ select) (13ms)
+  ✘  121 [unit] › e2e/sfui-13-form-guard.unit.spec.ts:201:5 › AC-35 (กฎ 28): @/components/ui/input import ได้เฉพาะใน src/components/** และ common/components/input (2.6s)
+  2 failed
+  328 passed (34.4s)
+[ELIFECYCLE] Command failed with exit code 1.
+
+หมายเหตุ: 2 guard ที่ล้มเป็นของเดิม (ไม่อยู่ในรายการแก้ได้ของ AC-269) และขัดกับไฟล์ที่ spec 09 สั่งให้ SFUI-26a สร้าง — รอ planner ตัดสิน

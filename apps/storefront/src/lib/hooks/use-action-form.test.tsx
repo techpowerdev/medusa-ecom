@@ -1,0 +1,283 @@
+// @vitest-environment jsdom
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import PasswordInput from "@modules/common/components/password-input"
+import RequiredMark from "@modules/common/components/required-mark"
+import { act } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { renderToString } from "react-dom/server"
+import { Controller } from "react-hook-form"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { z } from "zod"
+
+import { typeMismatchMessage, valueMissingMessage } from "@lib/util/field-validation"
+import { trimInvisible } from "@lib/util/trim-invisible"
+
+import { useActionForm } from "./use-action-form"
+
+// SFUI-26a (spec 09 กฎ 100, 104, AC-262; ADR-043 D4): useActionForm ผูก RHF + zod กับ useActionState
+// component ทดสอบประกอบตามคู่มือ React Hook Form ของ shadcn (Controller → Field → FieldLabel → control → FieldError) — ไม่ mock RHF/primitive
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const EMAIL_TITLE = "กรุณากรอกอีเมลให้ถูกต้อง"
+const required = (label: string) =>
+  z.string({ error: valueMissingMessage(label) }).refine((v) => trimInvisible(v) !== "", valueMissingMessage(label))
+
+const schema = z.object({
+  first_name: required("ชื่อ"),
+  email: required("อีเมล").pipe(z.email(typeMismatchMessage("อีเมล", EMAIL_TITLE))),
+  password: required("รหัสผ่าน"),
+})
+
+type State = { fieldErrors?: Record<string, string>; email?: string } | null
+type Action = (state: State, payload: FormData) => Promise<State>
+
+const FIELDS = [
+  { name: "first_name", label: "ชื่อ", testId: "first-name-input" },
+  { name: "email", label: "อีเมล", testId: "email-input" },
+  { name: "password", label: "รหัสผ่าน", testId: "password-input" },
+] as const
+
+function TestForm({ action, initialState = null }: { action: Action; initialState?: State }) {
+  const { form, formProps, isPending } = useActionForm({
+    schema,
+    action,
+    initialState,
+    defaultValues: (state) => ({ first_name: "", email: state?.email ?? "", password: "" }),
+    progressive: true,
+  })
+  return (
+    <form {...formProps} data-testid="form">
+      <input type="hidden" name="country_code" value="th" />
+      {FIELDS.map(({ name, label, testId }) => (
+        <Controller
+          key={name}
+          name={name}
+          control={form.control}
+          render={({ field, fieldState }) => {
+            const control = {
+              ...field,
+              id: name,
+              required: true,
+              "aria-invalid": fieldState.invalid || undefined,
+              "aria-describedby": fieldState.invalid ? `${name}-error` : undefined,
+              "data-testid": testId,
+            }
+            return (
+              <Field data-invalid={fieldState.invalid || undefined}>
+                <FieldLabel htmlFor={name} data-testid={`${testId}-label`}>
+                  {label}
+                  <RequiredMark />
+                </FieldLabel>
+                {name === "password" ? <PasswordInput {...control} /> : <Input {...control} type={name === "email" ? "email" : "text"} />}
+                {fieldState.invalid && <FieldError id={`${name}-error`} data-testid={`${testId}-error`} errors={[fieldState.error]} />}
+              </Field>
+            )
+          }}
+        />
+      ))}
+      <button type="submit" disabled={isPending} data-testid="submit">
+        ส่ง
+      </button>
+    </form>
+  )
+}
+
+let container: HTMLDivElement
+let root: Root
+
+beforeEach(() => {
+  container = document.createElement("div")
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
+const $ = (testId: string) => container.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+const input = (testId: string) => $(testId) as HTMLInputElement
+
+const render = async (action: Action, initialState: State = null) => {
+  await act(async () => root.render(<TestForm action={action} initialState={initialState} />))
+}
+
+const type = async (testId: string, value: string) => {
+  await act(async () => {
+    const el = input(testId)
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value)
+    el.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+
+const submit = async (times = 1) => {
+  await act(async () => {
+    for (let i = 0; i < times; i++) $("submit")!.click()
+  })
+}
+
+const fillValid = async () => {
+  await type("first-name-input", "สมชาย")
+  await type("email-input", "a@example.com")
+  await type("password-input", "secret")
+}
+
+const deferred = () => {
+  let resolve!: (state: State) => void
+  const promise = new Promise<State>((r) => (resolve = r))
+  return { promise, resolve }
+}
+
+describe("useActionForm (กฎ 100, AC-262)", () => {
+  it("(1) ช่องบังคับว่าง → ไม่เรียก action, error ใต้ช่อง, aria-invalid/describedby, focus ช่องแรกที่ผิด", async () => {
+    const action = vi.fn<Action>(async () => null)
+    await render(action)
+    await type("email-input", "a@example.com")
+    await submit()
+
+    expect(action).not.toHaveBeenCalled()
+    expect($("first-name-input-error")?.textContent).toBe("กรุณากรอกชื่อ")
+    expect($("password-input-error")?.textContent).toBe("กรุณากรอกรหัสผ่าน")
+    expect($("email-input-error")).toBeNull()
+    const first = input("first-name-input")
+    expect(first.getAttribute("aria-invalid")).toBe("true")
+    expect(first.getAttribute("aria-describedby")).toBe($("first-name-input-error")!.id)
+    expect(document.activeElement).toBe(first)
+  })
+
+  it("(1) ช่องที่มีแต่ช่องว่าง/zero-width → กรุณากรอก<label>", async () => {
+    const action = vi.fn<Action>(async () => null)
+    await render(action)
+    await fillValid()
+    await type("first-name-input", "  ​ ")
+    await submit()
+    expect(action).not.toHaveBeenCalled()
+    expect($("first-name-input-error")?.textContent).toBe("กรุณากรอกชื่อ")
+  })
+
+  it("(2) กรอกครบ → action 1 ครั้งด้วย FormData จาก DOM รวม hidden input", async () => {
+    const action = vi.fn<Action>(async () => null)
+    await render(action)
+    await fillValid()
+    await submit()
+
+    expect(action).toHaveBeenCalledTimes(1)
+    const fd = action.mock.calls[0][1]
+    expect(Object.fromEntries(fd.entries())).toEqual({
+      country_code: "th",
+      first_name: "สมชาย",
+      email: "a@example.com",
+      password: "secret",
+    })
+  })
+
+  it("(2) submit สองครั้งติดระหว่าง pending → action 1 ครั้ง; action จบแล้วส่งได้อีก", async () => {
+    const pending = deferred()
+    const action = vi.fn<Action>(() => pending.promise)
+    await render(action)
+    await fillValid()
+    await submit(2)
+    expect(action).toHaveBeenCalledTimes(1)
+
+    await submit()
+    expect(action).toHaveBeenCalledTimes(1)
+
+    await act(async () => pending.resolve(null))
+    action.mockImplementation(async () => null)
+    await submit()
+    expect(action).toHaveBeenCalledTimes(2)
+  })
+
+  it("(3) fieldErrors จาก server → ใต้ช่อง + focus; แก้ค่าจนผ่าน schema → error หาย", async () => {
+    const action = vi.fn<Action>(async () => ({ fieldErrors: { email: "ข้อความ" } }))
+    await render(action)
+    await fillValid()
+    await submit()
+
+    expect(action).toHaveBeenCalledTimes(1)
+    expect($("email-input-error")?.textContent).toBe("ข้อความ")
+    expect(input("email-input").getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(input("email-input"))
+    // React ไม่ reset ฟอร์ม (กฎ 100e)
+    expect(input("first-name-input").value).toBe("สมชาย")
+
+    await type("email-input", "b@example.com")
+    expect($("email-input-error")).toBeNull()
+    expect(input("email-input").hasAttribute("aria-invalid")).toBe(false)
+  })
+
+  it("(3) ส่งใหม่ล้าง error จาก server รอบก่อน", async () => {
+    const action = vi
+      .fn<Action>()
+      .mockResolvedValueOnce({ fieldErrors: { first_name: "ชื่อซ้ำ" } })
+      .mockResolvedValueOnce({ fieldErrors: { email: "อีเมลซ้ำ" } })
+    await render(action)
+    await fillValid()
+    await submit()
+    expect($("first-name-input-error")?.textContent).toBe("ชื่อซ้ำ")
+
+    await submit()
+    expect(action).toHaveBeenCalledTimes(2)
+    expect($("first-name-input-error")).toBeNull()
+    expect($("email-input-error")?.textContent).toBe("อีเมลซ้ำ")
+  })
+
+  it("(4) หลัง mount <form> มี noValidate; HTML จาก server ไม่มี novalidate", async () => {
+    const action = vi.fn<Action>(async () => null)
+    const html = renderToString(<TestForm action={action} />)
+    expect(html).toContain("<form")
+    expect(html).not.toMatch(/novalidate/i)
+
+    await render(action)
+    expect(($("form") as HTMLFormElement).noValidate).toBe(true)
+  })
+
+  it("(4) HTML จาก server ของ state ที่มี fieldErrors (ผลแบบไม่มี JS) แสดง error ใต้ช่องและค่าที่กรอก (กฎ 101)", () => {
+    const action = vi.fn<Action>(async () => null)
+    const html = renderToString(
+      <TestForm action={action} initialState={{ fieldErrors: { first_name: "กรุณากรอกชื่อ" }, email: "a@example.com" }} />
+    )
+    const doc = new DOMParser().parseFromString(html, "text/html")
+    const q = (id: string) => doc.querySelector(`[data-testid="${id}"]`)
+    expect(q("first-name-input-error")?.textContent).toBe("กรุณากรอกชื่อ")
+    expect(q("first-name-input")?.getAttribute("aria-invalid")).toBe("true")
+    expect(q("email-input")?.getAttribute("value")).toBe("a@example.com")
+  })
+})
+
+describe("PasswordInput / RequiredMark (กฎ 104, AC-262 (5))", () => {
+  it("ปุ่ม <t>-toggle ชื่อไทยตามสถานะ กดแล้ว type=text + aria-pressed=true", async () => {
+    await render(vi.fn<Action>(async () => null))
+    const toggle = $("password-input-toggle")!
+    expect(input("password-input").type).toBe("password")
+    expect(toggle.getAttribute("aria-label")).toBe("แสดงรหัสผ่าน")
+    expect(toggle.getAttribute("aria-pressed")).toBe("false")
+    expect(toggle.getAttribute("type")).toBe("button")
+
+    await act(async () => toggle.click())
+    expect(input("password-input").type).toBe("text")
+    expect(toggle.getAttribute("aria-label")).toBe("ซ่อนรหัสผ่าน")
+    expect(toggle.getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("RequiredMark อยู่ใน label แบบ aria-hidden และชื่อที่เข้าถึงได้ของช่องไม่มี *", async () => {
+    await render(vi.fn<Action>(async () => null))
+    for (const { testId, label } of FIELDS) {
+      const labelEl = $(`${testId}-label`)!
+      const mark = labelEl.querySelector("span")!
+      expect(mark.textContent).toBe("*")
+      expect(mark.getAttribute("aria-hidden")).toBe("true")
+      expect(mark.className).toContain("text-destructive")
+
+      // ชื่อจาก <label for> โดยตัด element ที่ aria-hidden ออก
+      const control = input(testId)
+      const named = Array.from(control.labels ?? [])
+      expect(named).toContain(labelEl)
+      const clone = labelEl.cloneNode(true) as HTMLElement
+      clone.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove())
+      expect(clone.textContent?.trim()).toBe(label)
+    }
+  })
+})

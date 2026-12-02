@@ -307,6 +307,9 @@ importers:
 
   apps/storefront:
     dependencies:
+      '@hookform/resolvers':
+        specifier: 6.0.0
+        version: 6.0.0(@sinclair/typebox@0.34.52)(ajv@6.15.0)(react-hook-form@7.92.0(@types/react@19.0.5)(react@19.0.5))(zod@4.6.7)
       '@medusajs/instantsearch-adapter':
         specifier: 2.23.1
         version: 2.23.1
@@ -355,12 +358,18 @@ importers:
       react-dom:
         specifier: 19.0.5
         version: 19.0.5(react@19.0.5)
+      react-hook-form:
+        specifier: 7.92.0
+        version: 7.92.0(@types/react@19.0.5)(react@19.0.5)
       react-instantsearch:
         specifier: ^7.46.0
         version: 7.52.0(algoliasearch@5.60.0)(react-dom@19.0.5(react@19.0.5))(react@19.0.5)
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@babel/core':
         specifier: ^7.17.5
@@ -9512,6 +9521,15 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       react-hook-form: 7.92.0(@types/react@19.0.5)(react@19.3.1)
 
+  '@hookform/resolvers@6.0.0(@sinclair/typebox@0.34.52)(ajv@6.15.0)(react-hook-form@7.92.0(@types/react@19.0.5)(react@19.0.5))(zod@4.6.7)':
+    dependencies:
+      '@standard-schema/utils': 0.3.0
+      react-hook-form: 7.92.0(@types/react@19.0.5)(react@19.0.5)
+    optionalDependencies:
+      '@sinclair/typebox': 0.34.52
+      ajv: 6.15.0
+      zod: 4.6.7
+
   '@hookform/resolvers@6.0.0(@sinclair/typebox@0.34.52)(ajv@8.13.0)(react-hook-form@7.92.0(@types/react@19.0.5)(react@19.3.1))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
@@ -17250,6 +17268,12 @@ snapshots:
     dependencies:
       react: 19.3.1
       react-fast-compare: 3.2.2
+
+  react-hook-form@7.92.0(@types/react@19.0.5)(react@19.0.5):
+    dependencies:
+      react: 19.0.5
+    optionalDependencies:
+      '@types/react': 19.0.5
 
   react-hook-form@7.92.0(@types/react@19.0.5)(react@19.3.1):
     dependencies:
