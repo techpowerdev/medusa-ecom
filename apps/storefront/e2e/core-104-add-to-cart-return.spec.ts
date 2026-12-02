@@ -5,7 +5,7 @@ import { STOREFRONT_COUNTRY as CC, type Customer, adminHeaders, createCustomer, 
 import { chooseOption } from "./support/select"
 import { THAI } from "./support/thai-text"
 
-// CORE-104: spec 01 AC-209 (กฎข้อ 165a/d แก้ใหม่ — owner 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า")
+// CORE-104: spec 01 AC-209 (กฎข้อ 165a/d แก้ใหม่ — owner 2026-12-01 "ให้ยึดหลักหน้าก่อนหน้า"); CORE-111: AC-243 (กฎข้อ 172) ใน (ก)
 // guest กดเพิ่มลงตะกร้าที่หน้าสินค้า → หน้า login พก `return_to` = path + query ของหน้านั้น → login → เพิ่มลง cart แล้วกลับหน้าเดิม
 // พร้อม `cart-added-notice` (URL กลับเป็นหน้าเดิมตรงตัว); ไม่มี return_to ที่ปลอดภัย → /cart; เพิ่มล้ม → add-variant-error ตามเดิม
 // หา element ด้วย data-testid เท่านั้น; ข้อมูลตั้งต้นจาก seed (CORE-2): t-shirt
@@ -75,13 +75,16 @@ test("AC-209 (ก): guest เพิ่มลงตะกร้าบน PDP (+ q
     expect(await cartLines(page, customer, pk)).toEqual([{ variant_id: variantId, quantity: 2 }])
     // ตะกร้าใน nav อ่าน cart ใหม่ (ไม่ค้าง "(0)" จากหน้า login)
     await expect(page.getByTestId("nav-cart-link")).toHaveText(/\(2\)/)
+    // CORE-111 (AC-243, กฎข้อ 172): จำนวนที่เลือกก่อน login คงค่าบน PDP เดิม (URL ไม่เปลี่ยน — assert ข้างบน)
+    await expect(page.getByTestId("product-quantity-select")).toHaveAttribute("data-value", "2")
     await evidence("02-back-on-pdp-notice")
   })
 
-  await step("reload → ไม่แจ้งซ้ำ", async () => {
+  await step("reload → ไม่แจ้งซ้ำ และจำนวนกลับเป็น 1 (จำแบบใช้ครั้งเดียว)", async () => {
     await page.reload()
     await expect(page.getByTestId("add-product-button")).toBeVisible()
     await expect(page.getByTestId("cart-added-notice")).toHaveCount(0)
+    await expect(page.getByTestId("product-quantity-select")).toHaveAttribute("data-value", "1")
   })
 })
 

@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { formatDate } from "@lib/util/date"
+import EmailText from "@modules/common/components/email-text"
 
 type OrderDetailsProps = {
   order: HttpTypes.StoreOrder
@@ -39,11 +40,12 @@ const OrderDetails = ({ order, showStatus }: OrderDetailsProps) => {
     <div>
       <p className="text-sm leading-[1.4rem]">
         เราได้ส่งรายละเอียดคำสั่งซื้อไปที่{" "}
+        {/* CORE-107 (กฎข้อ 168b/c): อีเมลยาวตัดบรรทัดได้ ไม่ล้น container */}
         <span
-          className="font-semibold"
+          className="font-semibold [overflow-wrap:anywhere]"
           data-testid="order-email"
         >
-          {order.email}
+          <EmailText email={order.email} />
         </span>{" "}
         แล้ว
       </p>

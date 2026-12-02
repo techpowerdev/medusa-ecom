@@ -9,6 +9,13 @@ import {
   PDP_QUANTITY_OPTIONS,
   clampLineItemQuantity,
 } from "@lib/util/pending-add-to-cart"
+import {
+  forgetPdpQuantity,
+  pdpQuantityStorage,
+  rememberPdpQuantity,
+  takePdpQuantity,
+} from "@lib/util/pdp-quantity-memo"
+import { isRedirectError } from "next/dist/client/components/redirect-error"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@/components/button"
 import { Field, FieldLabel } from "@/components/ui/field"
@@ -99,6 +106,18 @@ export default function ProductActions({
     if (variant) {
       setOptions(optionsAsKeymap(variant.options) ?? {})
     }
+    // CORE-111 (กฎข้อ 172): กลับมาหลัง login → จำนวนที่เลือกก่อนกดเพิ่มลงตะกร้า (สินค้า/variant เดิม ใช้ครั้งเดียว)
+    const mountedVariant =
+      variant ?? product.variants?.find(isVariantInStock) ?? product.variants?.[0]
+    const remembered = mountedVariant?.id
+      ? takePdpQuantity(pdpQuantityStorage(), {
+          productId: product.id,
+          variantId: mountedVariant.id,
+        })
+      : null
+    if (remembered !== null) {
+      setQuantity(remembered)
+    }
     setIsUrlVariantApplied(true)
   }, [product.id, product.variants])
 
@@ -162,6 +181,13 @@ export default function ProductActions({
     addInFlight.current = true
     setIsAdding(true)
     setAddError(null)
+    // CORE-111 (กฎข้อ 172): ยังไม่ login → addToCart redirect ไปหน้า login แล้วกลับหน้านี้ — จำจำนวนไว้ให้ PDP ตอน mount
+    const storage = pdpQuantityStorage()
+    rememberPdpQuantity(storage, {
+      productId: product.id,
+      variantId: selectedVariant.id,
+      quantity,
+    })
 
     try {
       await addToCart({
@@ -171,8 +197,12 @@ export default function ProductActions({
         // CORE-104 (spec 01 กฎข้อ 165a): ยังไม่ login → หน้า login พก return_to = หน้านี้ (+ query เช่น v_id) — server ตรวจด้วย safeReturnTo
         returnTo: `${window.location.pathname}${window.location.search}`,
       })
+      forgetPdpQuantity(storage)
       notifyCartUpdated()
     } catch (error) {
+      if (!isRedirectError(error)) {
+        forgetPdpQuantity(storage)
+      }
       setAddError(friendlyErrorMessage(error, ADD_TO_CART_FAILED))
     } finally {
       addInFlight.current = false

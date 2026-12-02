@@ -8,6 +8,7 @@ import {
   PaginationItem,
   PaginationLink,
 } from "@/components/ui/pagination"
+import { isPlainLeftClick } from "@lib/util/plain-click"
 
 const SearchPagination = () => {
   const { pages, currentRefinement, nbPages, refine, createURL } =
@@ -29,6 +30,10 @@ const SearchPagination = () => {
         // CORE-92 (spec 01 กฎข้อ 148c): ป้ายไทยสำหรับ screen reader + บอกหน้าปัจจุบัน แบบ `Pagination` (กฎข้อ 136c)
         aria-label={`หน้า ${page + 1}`}
         onClick={(event) => {
+          // CORE-108 (spec 01 กฎข้อ 169b): ctrl/cmd/shift/alt-click หรือปุ่มกลาง → ปล่อยให้ browser เปิด href ในแท็บใหม่
+          if (!isPlainLeftClick(event)) {
+            return
+          }
           event.preventDefault()
           refine(page)
         }}

@@ -36,6 +36,8 @@ const KNOWN_COMPONENT_FILES = [
   // ข้อยกเว้นที่เพิ่มหลัง 6257d781 (ระบุทีละไฟล์พร้อมเหตุผล — guard ยังกัน component กลางของ select ตามเดิม):
   // CORE-103 (spec 01 กฎข้อ 165a): ลิงก์ไปหน้าบัญชีที่พก return_to — ไม่ใช่ select; ใช้จริง 3 ที่ (nav, เมนูข้าง, ปุ่มเข้าสู่ระบบในตะกร้า)
   "src/modules/common/components/account-link/index.tsx",
+  // CORE-107 (spec 01 กฎข้อ 168c): อีเมลที่มีจุดตัดบรรทัด (<wbr>) — ไม่ใช่ select; ใช้จริง 3 ที่ (สรุปที่อยู่ checkout, ShippingDetails, OrderDetails)
+  "src/modules/common/components/email-text/index.tsx",
 ]
 
 function filesUnder(dir: string): string[] {
