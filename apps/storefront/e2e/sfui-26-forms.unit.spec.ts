@@ -230,3 +230,91 @@ function isInsideJsx(node: ts.Node): boolean {
   }
   return false
 }
+
+// ---- SFUI-26l (spec 09 กฎ 107, AC-279 (2)): ชุดช่องเข้าร่วมกลุ่ม = <form> + useForm + Controller ----
+
+const GROUP_JOIN = "src/modules/group-buy/components/group-page/group-join.tsx"
+/** control ของ JSX (กฎ 99/AC-271 (c)) + `OptionSelect` (ตัวเลือก variant เป็นค่าใน RHF — กฎ 107a) */
+const CONTROL_TAGS = new Set([
+  "input",
+  "select",
+  "textarea",
+  "Input",
+  "InputGroupInput",
+  "PasswordInput",
+  "SelectTrigger",
+  "Checkbox",
+  "OptionSelect",
+])
+
+/** element อยู่ใน prop `render` ของ `<Controller>` */
+function insideControllerRender(node: ts.Node): boolean {
+  for (let p = node.parent; p; p = p.parent) {
+    if (ts.isJsxAttribute(p) && p.name.getText() === "render") {
+      const owner = p.parent.parent
+      if ((ts.isJsxSelfClosingElement(owner) || ts.isJsxOpeningElement(owner)) && owner.tagName.getText() === "Controller") return true
+    }
+  }
+  return false
+}
+
+/** ชื่อที่ import จาก module */
+const namedImports = (sf: ts.SourceFile, module: string) =>
+  sf.statements
+    .filter(ts.isImportDeclaration)
+    .filter((d) => (d.moduleSpecifier as ts.StringLiteral).text === module)
+    .flatMap((d) => {
+      const b = d.importClause?.namedBindings
+      return b && ts.isNamedImports(b) ? b.elements.map((e) => (e.propertyName ?? e.name).text) : []
+    })
+
+test.describe("AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx", () => {
+  test("มี <form> และ import Controller, useForm จาก react-hook-form + zodResolver; ไม่ใช้ useActionForm", () => {
+    const sf = parse(GROUP_JOIN)
+    expect(jsxElements(sf).map((el) => el.tagName.getText())).toContain("form")
+    expect(namedImports(sf, "react-hook-form")).toEqual(expect.arrayContaining(["Controller", "useForm"]))
+    expect(namedImports(sf, "@hookform/resolvers/zod")).toEqual(["zodResolver"])
+    expect(importsOf(sf).some((m) => /use-action-form$/.test(m))).toBe(false)
+  })
+
+  test("ทุก control ในไฟล์อยู่ใน render ของ Controller", () => {
+    const sf = parse(GROUP_JOIN)
+    const controls = jsxElements(sf).filter((el) => CONTROL_TAGS.has(el.tagName.getText()))
+    expect(controls.map((el) => el.tagName.getText()).sort()).toEqual(["Input", "OptionSelect", "SelectTrigger", "SelectTrigger", "SelectTrigger"])
+    expect(controls.filter((el) => !insideControllerRender(el)).map((el) => location(GROUP_JOIN, el))).toEqual([])
+  })
+
+  test("ตัวตรวจ Controller render จับ control นอก Controller (ตัวอย่าง)", () => {
+    const sample = ts.createSourceFile(
+      "s.tsx",
+      'const a = <><Controller name="x" render={({ field }) => <Input {...field} />} /><Input name="y" /></>',
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX
+    )
+    const inputs = jsxElements(sample).filter((el) => el.tagName.getText() === "Input")
+    expect(inputs.map(insideControllerRender)).toEqual([true, false])
+  })
+
+  test("ยัง sync cookie aff ด้วย syncAffiliateBefore ก่อน joinGroupBuy (spec 05 กฎ 31)", () => {
+    const sf = parse(GROUP_JOIN)
+    let wrapped = false
+    walk(sf, (n) => {
+      if (ts.isCallExpression(n) && n.expression.getText() === "syncAffiliateBefore") {
+        const step = n.arguments[1]
+        if (step && /joinGroupBuy\(/.test(step.getText())) wrapped = true
+      }
+    })
+    expect(wrapped).toBe(true)
+    const direct: string[] = []
+    walk(sf, (n) => {
+      if (ts.isCallExpression(n) && n.expression.getText() === "joinGroupBuy") {
+        let p: ts.Node | undefined = n.parent
+        let inSync = false
+        for (; p; p = p.parent) if (ts.isCallExpression(p) && p.expression.getText() === "syncAffiliateBefore") inSync = true
+        if (!inSync) direct.push(location(GROUP_JOIN, n))
+      }
+    })
+    expect(direct, "joinGroupBuy นอก syncAffiliateBefore").toEqual([])
+  })
+})

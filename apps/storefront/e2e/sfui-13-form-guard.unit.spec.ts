@@ -61,12 +61,7 @@ const ALLOW_LIST: Allowed[] = ([
   { file: "layout/components/search/index.tsx", tag: "input", match: { type: "search", "data-testid": "search-input" }, why: "ช่องค้นหาใน drawer" },
   // testid `option-button` อยู่บน <label> ไม่ใช่ <input> (sr-only)
   { file: "products/components/product-actions/option-select.tsx", tag: "input", match: { type: "radio" }, why: "ตัวเลือกสินค้า" },
-  {
-    file: "group-buy/components/group-page/group-join.tsx",
-    tag: "input",
-    match: { type: "number", "data-testid": "group-selection-quantity" },
-    why: "จำนวนต่อแถวในรายการที่เลือก (select สามตัวของไฟล์นี้อยู่ในขอบเขต — ห้ามมี <select>)",
-  },
+  // SFUI-26l (spec 09 กฎ 106–107): แถว group-join.tsx (group-selection-quantity) ลบแล้ว — ช่องนี้เป็น <Input> ใน Controller
 ] as Allowed[]).map((a) => ({ ...a, file: `src/modules/${a.file}` }))
 
 /** ไฟล์ของตาราง inventory (spec 09 รอบ 48) — profile-password ไม่ render ในหน้า profile จึงตรวจได้แค่ static */
