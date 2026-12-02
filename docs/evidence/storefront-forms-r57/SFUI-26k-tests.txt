@@ -1,0 +1,56 @@
+SFUI-26k — ปิดงานฟอร์ม react-hook-form รอบ 57 (spec 09 กฎ 104c, 106; AC-269, AC-271, AC-272)
+ฐาน: origin/develop c69bdc21 · Node 22.23.4 · 2026-12-02
+
+== Red (ก่อนลบไฟล์/แก้ escape) ==
+sfui-13-form-guard.unit.spec.ts: 4 failed / 14 passed
+  - AC-271 (กฎ 28, 99) ui/input: src/modules/common/components/input/index.tsx import ui/input (ไม่ได้รับยกเว้นแล้ว)
+  - AC-271 (a): src/modules/common/components/input ยังมีอยู่
+  - AC-271 (b): addresses/index.tsx import Controller (ตัวตรวจนับ input hidden — แก้ตัวตรวจให้ข้าม hidden ตาม AC-271 (c))
+  - AC-271 (d): common/components/checkbox CheckboxWithLabel, common/components/input Input = wrapper ที่ render Field + รับ label
+sfui-26-forms.unit.spec.ts (describe SFUI-26k zero-width): 1 failed — อักขระดิบ 8 ตำแหน่ง
+  affiliate.test.ts:47, form-data.test.ts:76/92, use-action-form.test.tsx:162, address-required.test.ts:39 (U+200B, U+2060)
+
+== Green ==
+pnpm --filter storefront test:e2e:unit (ทั้งชุด): 347 passed
+pnpm --filter storefront test:unit (vitest ทั้งชุด): Test Files 196 passed (196) · Tests 2664 passed (2664)
+pnpm lint: 0 errors (25 warnings เดิม ไม่อยู่ในไฟล์ของ task)
+pnpm typecheck: ผ่าน (storefront + backend)
+NODE_ENV=production pnpm --filter backend build + pnpm --filter storefront build: ผ่าน
+grep -P '[\x{200B}-\x{200D}\x{2060}\x{FEFF}]' apps/storefront/src apps/storefront/e2e: ไม่พบ
+
+== e2e (chromium, backend :9950 / storefront :8950, DB medusa_sfui26k) — spec ที่อ้าง component ที่ลบ (grep common/components/input ใน e2e/) ==
+Running 5 tests using 2 workers
+  ✓  2 [chromium] › e2e/sfui-5a-common.spec.ts:24:5 › label ของช่องกรอก (common/components/input) อยู่เหนือช่องและมองเห็นได้ทั้งก่อนและหลังกรอก (903ms)
+  ✓  3 [chromium] › e2e/sfui-5a-common.spec.ts:52:5 › 404: ลูกศรของลิงก์กลับหน้าแรกมองเห็นและใช้สีเดียวกับข้อความ (token ของ shadcn) (382ms)
+  ✓  1 [chromium] › e2e/sfui-11-form-field.spec.ts:92:5 › AC-28: login และ register — label เหนือช่อง, * เฉพาะช่องบังคับ, สูง 36px, 390px ไม่ล้น (2.1s)
+  ✓  4 [chromium] › e2e/sfui-8-floating-label.spec.ts:66:5 › AC-23 (2)(3): PDP และหน้า group buy — option-button และ label ของจำนวน 12px/20px/400 ไม่เลื่อน ไม่ทับ legend (8.8s)
+  ✓  5 [chromium] › e2e/sfui-11-form-field.spec.ts:129:5 › AC-28: checkout step=address — label เหนือช่อง, checkbox แนวนอน, ประเทศสูงเท่าเขต/อำเภอ, 390px ไม่ล้น (9.4s)
+  5 passed (12.7s)
+
+== mutation ของ guard ใหม่ (ทำแล้วคืนทุกครั้ง; รัน sfui-13-form-guard + sfui-26-forms unit) ==
+### M1: <Input> นอก Controller ใน login
+  ✘  20 [unit] › e2e/sfui-13-form-guard.unit.spec.ts:362:5 › AC-271 (c): ทุก control (<input/select/textarea>, Input, InputGroupInput, PasswordInput, SelectTrigger, Checkbox) ในไฟล์ฟอร์มกฎ 94 อยู่ใน render ของ Controller หรือ type="hidden" 
+  1 failed
+### M2: common/components/labeled-field export wrapper รับ label + render Field
+  ✘  22 [unit] › e2e/sfui-13-form-guard.unit.spec.ts:482:5 › AC-271 (d): ไม่มีไฟล์ใน src/modules/** ที่ export component ซึ่ง render Field และรับ prop label (กฎ 104c) 
+  1 failed
+### M3: คืน src/lib/util/submit-without-reset.ts
+  ✘  12 [unit] › e2e/sfui-13-form-guard.unit.spec.ts:264:5 › AC-271 (a): ไม่มี common/components/{input,checkbox}, submit-without-reset, use-submit-once และไม่มีไฟล์ใน src/** import path เหล่านี้ 
+  1 failed
+### M4: อักขระ U+200B ดิบใน src/lib/forms/affiliate.test.ts
+  ✘  19 [unit] › e2e/sfui-26-forms.unit.spec.ts:340:7 › SFUI-26k: ไม่มีอักขระ zero-width/BOM ดิบในไฟล์ test › src/**/*.test.{ts,tsx} และ e2e/**/*.ts ไม่มี U+200B–U+200D, U+2060, U+FEFF ดิบ 
+  1 failed
+### M5: dynamic import @lib/hooks/use-submit-once ใน src test
+  ✘  11 [unit] › e2e/sfui-13-form-guard.unit.spec.ts:264:5 › AC-271 (a): ไม่มี common/components/{input,checkbox}, submit-without-reset, use-submit-once และไม่มีไฟล์ใน src/** import path เหล่านี้ 
+  1 failed
+### หลังคืนทุก mutation
+หลังคืนทุก mutation: 51 passed (sfui-13, sfui-26, sfui-11, sfui-8, sfui-baseline, sfui-15 unit)
+
+== ขนาด JS (AC-272) — gzip รวมของ script chunk ที่ HTML ของ route อ้าง (next build + next start, ไม่ login) ==
+ก่อน (develop c69bdc21):
+/th/account (final /th/account) scripts=22 gzip=434.2KB
+/th/checkout (final /th/checkout) scripts=7 gzip=166.2KB
+หลัง (SFUI-26k):
+/th/account (final /th/account) scripts=22 gzip=434.2KB
+/th/checkout (final /th/checkout) scripts=7 gzip=166.2KB
+ส่วนต่าง: 0 — ไฟล์ที่ลบไม่มีผู้ import ใน src/ จึงไม่อยู่ใน bundle ของ route ใด

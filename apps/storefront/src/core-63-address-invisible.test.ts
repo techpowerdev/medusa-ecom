@@ -267,7 +267,8 @@ describe("ค่าคงที่ของช่องบังคับอย�
       return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [full] : []
     })
 
-  it.each(["const REQUIRED_ADDRESS_FIELDS", "const MISSING_ADDRESS_MESSAGE"])("%s มีไฟล์เดียวใต้ src/lib/util/", (decl) => {
+  // SFUI-26k (spec 09 กฎ 102a, 106): MISSING_ADDRESS_MESSAGE ถูกลบ (error อยู่ใต้ช่อง) — เหลือชุดช่องบังคับที่เดียว
+  it.each(["const REQUIRED_ADDRESS_FIELDS"])("%s มีไฟล์เดียวใต้ src/lib/util/", (decl) => {
     const owners = files(__dirname)
       .filter((file) => readFileSync(file, "utf8").includes(decl))
       .map((file) => path.relative(__dirname, file))

@@ -159,7 +159,7 @@ describe("useActionForm (กฎ 100, AC-262)", () => {
     const action = vi.fn<Action>(async () => null)
     await render(action)
     await fillValid()
-    await type("first-name-input", "  ​ ")
+    await type("first-name-input", "  \u200B ")
     await submit()
     expect(action).not.toHaveBeenCalled()
     expect($("first-name-input-error")?.textContent).toBe("กรุณากรอกชื่อ")
