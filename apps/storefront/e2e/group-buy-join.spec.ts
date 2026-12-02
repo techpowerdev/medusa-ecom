@@ -204,7 +204,9 @@ test.describe("join จากหน้ากลุ่ม (AC-28, AC-47)", () => 
   })
 
   for (const scenario of ["GB_GROUP_FULL", "GB_UNITS_LIMIT_EXCEEDED"] as const) {
-    test(`join ตอบ 409 ${scenario} → group-join-error ข้อความไทย และ C ไม่เปลี่ยน`, async ({ page, context, request, baseURL, evidence }) => {
+    // SFUI-26l (spec 09 กฎ 107c — session หลัก 2026-12-02): GB_UNITS_LIMIT_EXCEEDED แสดงที่ group-units-limit (FieldError ของรายการ) ไม่ใช่ group-join-error
+    const testId = scenario === "GB_GROUP_FULL" ? "group-join-error" : "group-units-limit"
+    test(`join ตอบ 409 ${scenario} → ${testId} ข้อความไทย และ C ไม่เปลี่ยน`, async ({ page, context, request, baseURL, evidence }) => {
       test.setTimeout(90_000)
       const full = scenario === "GB_GROUP_FULL"
       const ctx = await poolGroup(request, full ? { max_people_per_group: 1 } : { max_units_per_person: 3 })
@@ -217,9 +219,10 @@ test.describe("join จากหน้ากลุ่ม (AC-28, AC-47)", () => 
       await page.getByTestId("group-shipping-load").click()
       await pickStandard(page)
       await page.getByTestId("group-join-button").click()
-      const error = page.getByTestId("group-join-error")
+      const error = page.getByTestId(testId)
       await expect(error).toHaveText(groupJoinActionMessage(scenario, { maxUnitsPerPerson: 3 }))
-      await expectThai(page, ["group-join-error"])
+      await expectThai(page, [testId])
+      if (!full) await expect(page.getByTestId("group-join-error")).toHaveCount(0)
       if (full) await evidence("04-group-full-error")
       expect((await context.cookies()).find((c) => c.name === "_medusa_cart_id")?.value).toBe(cartC)
       const { cart: c } = await getJson(request, `${BACKEND_URL}/store/carts/${cartC}?fields=*items`, storeHeaders(ctx, customer))

@@ -194,6 +194,20 @@ test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อย�
     })
     await expectRequiredProvince(page, billing, "billing-province-input", billing.getByTestId("save-button"))
   })
+
+  // SFUI-26e (spec 09 กฎ 96, 102a, 106, AC-269): ฟอร์มใบเสร็จของโปรไฟล์ย้ายเป็น RHF + zod แล้ว — ช่องว่างล้วนและ zero-width
+  // (escape `\uXXXX` — บทเรียน CORE-58) เป็น error ใต้ช่องจาก schema ไม่ส่ง server action ไม่มี error-message ระดับฟอร์ม และไม่บันทึก
+  await step("ที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดช่องว่างล้วน/zero-width → billing-province-input-error ใต้ช่อง ไม่มี error-message และไม่บันทึก", async () => {
+    const billing = page.getByTestId("account-billing-address-editor")
+    const billingAddresses = async () =>
+      (await ok(await request.get(`${BACKEND_URL}/store/customers/me/addresses`, { headers: headersOf(pk, customer) }), "addresses"))
+        .addresses.filter((a: { is_default_billing: boolean }) => a.is_default_billing)
+    for (const blank of ["   ", "\u200B \u2060"]) {
+      await expectRequiredProvince(page, billing, "billing-province-input", billing.getByTestId("save-button"), blank)
+      await expect(billing.getByTestId("error-message").locator('[data-slot="alert"]')).toHaveCount(0)
+      expect(await billingAddresses(), "ไม่บันทึกที่อยู่ใบเสร็จ").toEqual([])
+    }
+  })
 })
 
 // SFUI-20b (spec 09 กฎ 70, AC-63 — ADR-034 D5, owner: ซ่อนประเทศ ส่ง th): ทั้ง 5 ฟอร์มไม่มีช่องประเทศ มี hidden `country_code` = th

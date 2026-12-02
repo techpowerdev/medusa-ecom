@@ -8,7 +8,6 @@ import {
   emptyCampaignForm,
   isEndsAtPast,
   newIdempotencyKey,
-  selectSingleProduct,
   toCampaignBody,
   type CampaignForm,
 } from "../group-buy-form"
@@ -138,19 +137,6 @@ describe("toCampaignBody", () => {
     ["per-person limit left blank", { max_quantity: "1", max_units_per_person: "" }],
   ])("accepts max_quantity vs max_units_per_person when %s", (_, patch) => {
     expect(toCampaignBody(form(patch))).toHaveProperty("body")
-  })
-})
-
-// GB-6e (AC-50): picker เลือกได้สินค้าเดียว — เลือกตัวใหม่แทนตัวเดิม, ยกเลิกตัวที่เลือก = ไม่มีสินค้า
-describe("selectSingleProduct", () => {
-  it.each<[string, string | null, Record<string, boolean>, string | null]>([
-    ["first pick", null, { prod_a: true }, "prod_a"],
-    ["A then B keeps only B", "prod_a", { prod_a: true, prod_b: true }, "prod_b"],
-    ["unselect the current one", "prod_a", {}, null],
-    ["unselect via false flag", "prod_a", { prod_a: false }, null],
-    ["state unchanged keeps the current one", "prod_a", { prod_a: true }, "prod_a"],
-  ])("%s", (_, current, next, expected) => {
-    expect(selectSingleProduct(current, next)).toBe(expected)
   })
 })
 

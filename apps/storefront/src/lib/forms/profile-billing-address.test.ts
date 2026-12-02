@@ -38,7 +38,7 @@ describe("billingAddressSchema (SFUI-26e)", () => {
     expect(Object.keys(errorsOf(empty)).sort()).toEqual([...REQUIRED_ADDRESS_FIELDS, "phone"].sort())
   })
 
-  it.each(["", "   ", "​", " ​⁠﻿ "])("phone = %j → กรุณากรอกเบอร์โทรศัพท์ = fieldErrorMessage ของช่อง", (blank) => {
+  it.each(["", "   ", "\u200b", " \u200b\u2060\ufeff "])("phone = %j → กรุณากรอกเบอร์โทรศัพท์ = fieldErrorMessage ของช่อง", (blank) => {
     expect(errorsOf({ ...VALID, phone: blank })).toEqual({
       phone: fieldErrorMessage(VALUE_MISSING, { label: ADDRESS_LABELS.phone, control: "input" }),
     })

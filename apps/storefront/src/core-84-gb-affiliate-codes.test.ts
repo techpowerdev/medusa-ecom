@@ -92,6 +92,7 @@ describe("affiliate: register ตัดสินจาก code (AC-181 b)", () =
     ])
   })
 
+  // SFUI-26i (spec 09 กฎ 94): ข้อความคำสงวนอยู่ใต้ช่อง `code` (`fieldErrors`) แทน `error` ระดับฟอร์ม
   it("400 AFFILIATE_CODE_RESERVED → ข้อความไทยของคำสงวน แม้ข้อความอังกฤษเปลี่ยน", async () => {
     const { AFFILIATE_RESERVED_CODE_MESSAGE } = await import("@lib/util/affiliate-register-error")
     medusaFetch.mockImplementation(async (p: string) => {
@@ -99,7 +100,7 @@ describe("affiliate: register ตัดสินจาก code (AC-181 b)", () =
       throw apiError(400, "AFFILIATE_CODE_RESERVED", "changed", "invalid_data")
     })
     const { affiliateRegister } = await import("@lib/data/affiliate-portal")
-    expect(await affiliateRegister(null as never, form())).toEqual({ error: AFFILIATE_RESERVED_CODE_MESSAGE })
+    expect(await affiliateRegister(null as never, form())).toEqual({ fieldErrors: { code: AFFILIATE_RESERVED_CODE_MESSAGE } })
   })
 
   it("ข้อความคำสงวนแบบเดิมที่ไม่มี code → ข้อความ fallback", async () => {

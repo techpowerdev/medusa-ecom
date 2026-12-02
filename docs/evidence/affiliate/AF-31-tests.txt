@@ -1,0 +1,23 @@
+# AF-31 — ผลทดสอบ (builder, 2026-12-02, base origin/develop 43b2a7b2)
+spec: docs/spec/05-affiliate.md Follow-up รอบ 57 กฎ 55b–c, AC-277, AC-278
+
+## Red (ก่อนเขียนโค้ด) — unit ใหม่ล้มเพราะยังไม่มี selectedPage/selectedRows/selectSingleProduct ใน lib/product-picker, key i18n, product_ids ในฟอร์ม
+Test Suites: 3 failed, 1 passed, 4 total / Tests: 22 failed, 402 passed, 424 total
+
+## Green — unit (pnpm --filter backend test:unit)
+Test Suites: 1 failed, 146 passed, 147 total
+Tests:       3 failed, 2951 passed, 2954 total
+(3 test ที่ล้มคือ redact-pii จับเวลา < 200ms ขณะเครื่องโหลดสูง — รันไฟล์ซ้ำแยก: Tests: 514 passed, 514 total; ไม่เกี่ยวกับ AF-31)
+admin เท่านั้น (jest src/admin): Test Suites: 30 passed / Tests: 1003 passed
+
+## e2e AF-31 (backend production build :9770, lng=en, Asia/Bangkok)
+[1/2] [chromium] › e2e/af-31-program-products.spec.ts:102:5 › AC-277 (1)–(7): เลือก/ลบสินค้าใน picker, Save ส่ง product_ids, เปิดแก้แสดงชื่อ, scope ว่าง error, กดซ้ำ 1 POST, สินค้าที่ถูกลบ
+[2/2] [chromium] › e2e/af-31-program-products.spec.ts:231:5 › AC-277 (8): โปรแกรมที่มี 120 สินค้า → 120 selected, หน้าละ 10 ถึงหน้า 12, query ≤ 20 id, ลบ 1 + เลือกทั้งหน้า 20 → 139
+  2 passed (13.0s)
+
+## e2e ที่อ้างฟอร์มโปรแกรม/picker (AC-276 ชุด GB, AC-278 ชุด affiliate admin + admin-i18n-*)
+specs: admin-program-form-errors, admin-program-form-edit, affiliate-admin-forms, affiliate-admin-programs, affiliate-admin-row-actions, admin-i18n-affiliate, admin-i18n-common, admin-i18n-group-buy, group-buy-admin-form, admin-create-double-submit, admin-dialog-title, admin-form-discard-prompt, admin-list-create-action, admin-modal-return-focus, admin-row-menu-escape, admin-table-long-text
+  94 passed (5.0m)
+
+## lint / typecheck
+pnpm lint: exit 0 (0 errors) · pnpm typecheck: exit 0

@@ -94,6 +94,8 @@ describe("ฟอร์มขอคืนสินค้า (กฎ 93a–b, AC-8
   it("error แบบติดต่อร้าน (return-contact-store) หายเมื่อเปลี่ยนจำนวนเช่นกัน", async () => {
     requestReturn.mockResolvedValue({ success: false, error: "สินค้าไม่พร้อมรับคืน", contactStore: true, values: { "quantity:li_1": "1" } })
     await renderForm()
+    // SFUI-26h (กฎ 102e): จำนวน 0 ทุกแถวถูก schema ฝั่ง client กันไว้ก่อนถึง action — เลือก 1 ชิ้นก่อนส่ง
+    await choose("quantity:li_1", "1")
     await submit()
     expect(count("return-contact-store")).toBe(1)
     await choose("quantity:li_1", "2")

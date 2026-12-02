@@ -113,3 +113,29 @@ describe("requestReturn เมื่อ location ไม่มีของ (CORE-
     expect(result.contactStore).toBeFalsy()
   })
 })
+
+// SFUI-26h (spec 09 กฎ 96b, 102e): schema เดียวกับฟอร์ม `safeParse` ก่อนเรียก Medusa — ไม่ผ่าน → ไม่ดึง order/ไม่ POST
+describe("requestReturn ตรวจ schema ก่อนเรียก Medusa (SFUI-26h)", () => {
+  beforeEach(() => {
+    retrieveOrder.mockReset().mockResolvedValue(ORDER)
+    fetchMock.mockReset()
+    medusaFetch.mockReset()
+  })
+
+  it("ทุกแถวจำนวน 0 → error ระดับฟอร์มข้อความเดิม + ค่าที่เลือก ไม่มี fieldErrors และไม่เรียก Medusa", async () => {
+    const { requestReturn } = await import("@lib/data/returns")
+    const form = new FormData()
+    form.set("order_id", "order_1")
+    form.set("quantity:L1", "0")
+    form.set("reason:L1", "rr_damaged")
+    const result = await requestReturn({ success: false, error: null }, form)
+    expect(result).toEqual({
+      success: false,
+      error: "กรุณาเลือกจำนวนสินค้าที่ต้องการคืนอย่างน้อย 1 ชิ้น",
+      values: { "quantity:L1": "0", "reason:L1": "rr_damaged" },
+    })
+    expect(retrieveOrder).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(medusaFetch).not.toHaveBeenCalled()
+  })
+})

@@ -9,10 +9,8 @@ import {
   groupProgress,
   groupSharePath,
   groupShowCountdown,
-  removeFromSelection,
   selectionUnits,
   selectionVariantInfo,
-  setSelectionQuantity,
   type PublicGroupBuyCampaign,
   type PublicGroupBuyGroup,
 } from "./group-page"
@@ -158,18 +156,8 @@ describe("รายการ group-selection", () => {
     expect(selectionUnits(list)).toBe(4)
   })
 
-  it("แก้จำนวน (clamp 1..100) และลบรายการ", () => {
-    const list = [
-      { variant_id: "v1", quantity: 2 },
-      { variant_id: "v2", quantity: 1 },
-    ]
-    expect(setSelectionQuantity(list, "v1", "5")).toEqual([
-      { variant_id: "v1", quantity: 5 },
-      { variant_id: "v2", quantity: 1 },
-    ])
-    expect(setSelectionQuantity(list, "v2", "0")[1].quantity).toBe(1)
-    expect(setSelectionQuantity(list, "v2", "500")[1].quantity).toBe(100)
-    expect(removeFromSelection(list, "v1")).toEqual([{ variant_id: "v2", quantity: 1 }])
+  // SFUI-26l (spec 09 กฎ 107a): แก้จำนวน/ลบแถวทำผ่าน react-hook-form (useFieldArray) — ค่าผิดเป็น error ใต้ช่อง ไม่ clamp
+  it("เพิ่ม variant เดิมซ้ำ → รวมจำนวนไม่เกิน 100", () => {
     expect(addToSelection([{ variant_id: "v1", quantity: 99 }], "v1", 5)).toEqual([{ variant_id: "v1", quantity: 100 }])
   })
 })

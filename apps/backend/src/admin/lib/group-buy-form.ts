@@ -138,12 +138,6 @@ const validDate = (value: Date | null) => {
   return value
 }
 
-// GB-6e (AC-50): selection ของ DataTable → สินค้าเดียว — id ใหม่ที่ไม่ใช่ตัวเดิมแทนตัวเดิม; ยกเลิกตัวเดิม = null
-export const selectSingleProduct = (current: string | null, next: Record<string, boolean>): string | null => {
-  const selected = Object.keys(next).filter((id) => next[id])
-  return selected.find((id) => id !== current) ?? (current && selected.includes(current) ? current : null)
-}
-
 // GB-15 (กฎข้อ 33d): key รูป UUID v4 (RFC 4122) จาก crypto.getRandomValues — มีทั้งบนหน้า http และ https
 export const newIdempotencyKey = (): string => {
   const bytes = crypto.getRandomValues(new Uint8Array(16))

@@ -20,6 +20,8 @@ export const programFormSchema = z.object({
   all: z.boolean(),
   collection_ids: z.array(z.string()),
   category_ids: z.array(z.string()),
+  // AF-31 (spec 05 กฎ 55c): สินค้าที่เลือกใน picker — ค่าเริ่มต้น = scope.product_ids เดิม (ไม่ตัด id ที่สินค้าถูกลบ — กฎ 54c)
+  product_ids: z.array(z.string()),
   // Q16: แก้ใน UI ไม่ได้ — เก็บค่าเดิมไว้ส่งกลับทั้งก้อน (update แทนที่ JSON scope ทั้งก้อน)
   variant_ids: z.array(z.string()),
 })
@@ -53,6 +55,7 @@ export const emptyProgramForm = (): ProgramForm => ({
   all: true,
   collection_ids: [],
   category_ids: [],
+  product_ids: [],
   variant_ids: [],
 })
 
@@ -69,6 +72,7 @@ export const programToForm = (p: Program): ProgramForm => ({
   all: !!p.scope?.all,
   collection_ids: p.scope?.collection_ids ?? [],
   category_ids: p.scope?.category_ids ?? [],
+  product_ids: p.scope?.product_ids ?? [],
   variant_ids: p.scope?.variant_ids ?? [],
 })
 
@@ -103,6 +107,7 @@ const number = (
 }
 
 // variant_ids เดิมส่งกลับเสมอ รวมกรณี all (all คลุมทุกสินค้าอยู่แล้ว และกลับมาใช้ได้เมื่อปิด all)
+// AF-31 (กฎ 55c): product_ids ส่งเฉพาะเมื่อปิด all (เหมือน collection/category — ค่ายังอยู่ในฟอร์ม)
 const toScope = (form: ProgramForm) => {
   const variants = form.variant_ids.length ? { variant_ids: form.variant_ids } : {}
   return form.all
@@ -111,6 +116,7 @@ const toScope = (form: ProgramForm) => {
         all: false,
         collection_ids: form.collection_ids,
         category_ids: form.category_ids,
+        product_ids: form.product_ids,
         ...variants,
       }
 }
@@ -150,7 +156,8 @@ export const toProgramBody = (form: ProgramForm): { body: ProgramBody } | { erro
   const cap_per_order = form.cap_per_order.trim()
     ? number(errors, form, "cap_per_order", t("ecom-affiliate", "programForm.errors.capPerOrder"), (n) => n > 0)
     : null
-  if (!form.all && !form.collection_ids.length && !form.category_ids.length && !form.variant_ids.length) {
+  const scopeIds = [form.collection_ids, form.category_ids, form.product_ids, form.variant_ids]
+  if (!form.all && scopeIds.every((ids) => !ids.length)) {
     errors.push({ field: "collection_ids", message: t("ecom-affiliate", "programForm.errors.scope") })
   }
   if (errors.length || !starts_at || !ends_at) {
