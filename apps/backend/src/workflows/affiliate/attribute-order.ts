@@ -146,6 +146,7 @@ export const prepareAffiliateAttributionStep = createStep(
           id: item.id,
           created_at: item.created_at as Date | string,
           variant_id: item.variant_id,
+          product_id: item.product_id,
           product_collection_id: product?.collection_id ?? null,
           product_category_ids: (product?.categories ?? []).flatMap((c) => (c ? [c.id] : [])),
           subtotal: totals.subtotal,

@@ -4,6 +4,7 @@ import { STOREFRONT_COUNTRY_CODE } from "../../../lib/storefront"
 import { byCommissionPreference, isLineItemInScope, ProgramScope, RankedProgram as CommissionRanked } from "./commission"
 
 type ScopedProduct<V> = {
+  id?: string | null
   collection_id?: string | null
   categories?: ({ id: string } | null)[] | null
   variants?: (V | null)[] | null
@@ -11,23 +12,55 @@ type ScopedProduct<V> = {
 
 const nonEmpty = (ids?: string[]) => (ids?.length ? ids : null)
 
+/** จำนวน id สูงสุดต่อ filter หนึ่งครั้งของ Query (กฎ 53b, 54b) */
+export const PRODUCT_ID_BATCH = 1000
+
+/** แบ่ง array เป็นชุดละ ≤ size — ใช้ร่วมใน validation ของโปรแกรม (กฎ 54b) และ portal (กฎ 53b) */
+export const chunk = <T>(items: T[], size: number): T[][] => {
+  const batches: T[][] = []
+  for (let i = 0; i < items.length; i += size) {
+    batches.push(items.slice(i, i + size))
+  }
+  return batches
+}
+
 /**
  * กฎ 16 (AF-7): ขอบเขตโปรแกรม → filter ของ Product สำหรับ Query
- * union ของ variant_ids ∪ collection_ids ∪ category_ids (category ตรงตัว ไม่นับลูก — Q2); null = ไม่คลุมสินค้าใด
+ * union ของ variant_ids ∪ product_ids (กฎ 53) ∪ collection_ids ∪ category_ids (category ตรงตัว ไม่นับลูก — Q2); null = ไม่คลุมสินค้าใด
+ * product_ids เกิน PRODUCT_ID_BATCH ให้ใช้ productQueriesForScope
  */
 export const productFiltersForScope = (scope: ProgramScope): Record<string, unknown> | null => {
   if (scope.all) {
     return { status: "published" }
   }
   const variantIds = nonEmpty(scope.variant_ids)
+  const productIds = nonEmpty(scope.product_ids)
   const collectionIds = nonEmpty(scope.collection_ids)
   const categoryIds = nonEmpty(scope.category_ids)
   const $or = [
     ...(variantIds ? [{ variants: { id: variantIds } }] : []),
+    ...(productIds ? [{ id: productIds }] : []),
     ...(collectionIds ? [{ collection_id: collectionIds }] : []),
     ...(categoryIds ? [{ categories: { id: categoryIds } }] : []),
   ]
   return $or.length ? { status: "published", $or } : null
+}
+
+/**
+ * กฎ 53b: filter ของ Product ที่ใส่ product_ids ไม่เกิน PRODUCT_ID_BATCH ต่อ filter — เกินแล้วแยก product_ids เป็นชุด
+ * ต่อจาก filter ของ key อื่น ผู้เรียกต้อง union ผลทุก filter แล้ว dedupe ตาม product id
+ */
+export const productQueriesForScope = (scope: ProgramScope): Record<string, unknown>[] => {
+  const productIds = scope.all ? null : nonEmpty(scope.product_ids)
+  if (!productIds || productIds.length <= PRODUCT_ID_BATCH) {
+    const filters = productFiltersForScope(scope)
+    return filters ? [filters] : []
+  }
+  const rest = productFiltersForScope({ ...scope, product_ids: undefined })
+  return [
+    ...(rest ? [rest] : []),
+    ...chunk(productIds, PRODUCT_ID_BATCH).map((id) => ({ status: "published", id })),
+  ]
 }
 
 /** variant ที่อยู่ในขอบเขต — ใช้ isLineItemInScope ตัวเดียวกับการคำนวณค่าคอม (AF-3) */
@@ -39,6 +72,7 @@ export const variantsInScope = <V extends { id: string }>(scope: ProgramScope, p
       isLineItemInScope(scope, {
         id: v.id,
         variant_id: v.id,
+        product_id: product.id,
         product_collection_id: product.collection_id,
         product_category_ids,
         subtotal: 0,
