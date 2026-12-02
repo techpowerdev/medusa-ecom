@@ -284,7 +284,8 @@ test("AC-35 (กฎ 28–30): ทุก Input/CountrySelect/Checkbox ของ c
   //   ประกอบ Controller + Field + Input/PasswordInput ที่ผู้เรียก ไม่ใช่ Input ของ common แล้ว → 68 − 6
   // − 18: SFUI-26d add-address + edit-address-modal (9 ช่องต่อฟอร์ม) ประกอบ Controller + Field + Input ของ ui ตรงที่ใช้ (spec 09 กฎ 99 — ไม่ใช่ component ของ common)
   // train R57-c: 68 − 6 (26i) − 1 (26g) − 7 (26b) − 6 (26c) − 18 (26d) = 30
-  expect(counted).toBe(30)
+  // − 21: SFUI-26f checkout ที่อยู่ (shipping 10 ช่อง + checkbox same_as_billing, billing 9 ช่อง, อีเมลของ digital-only) ประกอบ Controller + Field + ui ตรงที่ใช้ (spec 09 กฎ 99, 103) → 30 − 21
+  expect(counted).toBe(9)
 })
 
 test("AC-37 (3): container ของช่องในไฟล์ inventory ไม่มี breakpoint ของ starter และ grid-cols-2/[…] มี md: — ยกเว้นระดับฟอร์มตามค่าคงที่ ไฟล์ + class", () => {

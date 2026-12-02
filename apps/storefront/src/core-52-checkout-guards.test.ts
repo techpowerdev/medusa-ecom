@@ -88,8 +88,13 @@ const shippingForm = () => {
 const billingForm = () => fillAddress(baseForm(), "billing_address")
 
 const submit = async (form: FormData) => (await import("@lib/data/cart")).setAddresses(null, form)
-// redirect ของ mock throw — สำเร็จ = REDIRECT, ล้ม = ข้อความที่คืน
+// redirect ของ mock throw — สำเร็จ = REDIRECT, ล้ม = state ที่คืน
 const submitResult = (form: FormData) => submit(form).catch((e: Error) => e.message)
+// SFUI-26f (spec 09 กฎ 98, 102a): ช่องบังคับว่าง → ข้อความไทยใต้ช่อง (fieldErrors[name]) แทนข้อความรวม
+const fieldError = async (form: FormData, name: string) => {
+  const result = await submitResult(form)
+  return typeof result === "string" ? result : result.fieldErrors?.[name]
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -102,7 +107,7 @@ describe("setAddresses: ช่องบังคับที่เป็นช�
     const form = shippingForm()
     form.set(`shipping_address.${field}`, "   ")
 
-    const message = await submitResult(form)
+    const message = await fieldError(form, `shipping_address.${field}`)
 
     expect(message).toMatch(THAI)
     expect(message).not.toMatch(/REDIRECT/)
@@ -115,7 +120,7 @@ describe("setAddresses: ช่องบังคับที่เป็นช�
     form.delete("same_as_billing")
     form.set(`billing_address.${field}`, "\t ")
 
-    expect(await submitResult(form)).toMatch(THAI)
+    expect(await fieldError(form, `billing_address.${field}`)).toMatch(THAI)
     expect(update).not.toHaveBeenCalled()
   })
 
@@ -124,7 +129,7 @@ describe("setAddresses: ช่องบังคับที่เป็นช�
     const form = billingForm()
     form.set(`billing_address.${field}`, " ")
 
-    expect(await submitResult(form)).toMatch(THAI)
+    expect(await fieldError(form, `billing_address.${field}`)).toMatch(THAI)
     expect(update).not.toHaveBeenCalled()
   })
 
