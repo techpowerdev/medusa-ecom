@@ -1,6 +1,6 @@
 # ADR-043 ฟอร์ม storefront ใช้ react-hook-form + zod ตามคู่มือฟอร์มของ shadcn และ server action คืน error ราย field (`fieldErrors`)
 
-สถานะ: **accepted** (owner 2026-12-02 — D1–D6 = ก; Q-R57-2 = ก `Controller` + `Field`; Q-R57-3 = คงกล่อง `register-email-exists` + ผูกช่อง; Q-R57-5 = ย้ายชุดช่อง `group-join` ด้วย) · เสนอโดย planner รอบ 57 · **ภาคผนวก ก (D7 ลดขนาด JS) = proposed** (Q-R57-6 — 2026-12-02)
+สถานะ: **accepted** (owner 2026-12-02 — D1–D6 = ก; Q-R57-2 = ก `Controller` + `Field`; Q-R57-3 = คงกล่อง `register-email-exists` + ผูกช่อง; Q-R57-5 = ย้ายชุดช่อง `group-join` ด้วย) · เสนอโดย planner รอบ 57 · **ภาคผนวก ก (D7 ลดขนาด JS) = accepted** (owner 2026-12-02 — Q-R57-6 = ง + รับเกณฑ์ AC-281)
 เกี่ยวข้อง: spec 09 หัวข้อ "ส่วนฟอร์ม react-hook-form + error ราย field (รอบ 57)" (กฎ 94–107, AC-260–AC-272 + AC-279, task SFUI-26a..26l),
 ADR-030 (dependency ของ storefront pin แบบตรงตัว, Radix ผ่าน `src/components/**`), ADR-032 (D1 ค / D4 ค ที่ไม่ได้เลือกในรอบ 48 — ADR นี้**แทน** D1 และ D4 ของ ADR-032 เฉพาะส่วนที่ระบุในข้อ "ผลต่อ ADR เดิม"),
 ADR-033 (Select ของ Radix + `Field`), ADR-014 (ข้อความไทยตรงในโค้ด), spec 09 Q4 รอบ 48, Q-R49-5, Q-R49-6
@@ -111,7 +111,7 @@ stack ได้ (session หลักตัดสินตามแนวทา�
 
 ## ภาคผนวก ก (2026-12-02) — D7 ลดขนาด JS ของหน้าที่มีฟอร์ม
 
-สถานะ: **proposed** (รอ owner — spec 09 Q-R57-6) · เกี่ยวข้อง: spec 09 กฎ 108, AC-280–AC-283, task SFUI-26m · ไม่แก้ D1–D6 (dependency และเวอร์ชันเดิม)
+สถานะ: **accepted** (owner 2026-12-02 — spec 09 Q-R57-6 = ง; รับเกณฑ์ AC-281) · เกี่ยวข้อง: spec 09 กฎ 108, AC-280–AC-283, task SFUI-26m · ไม่แก้ D1–D6 (dependency และเวอร์ชันเดิม)
 
 ### บริบท
 - ผลวัดจริง (gzip) หลังฟอร์มแรกของแต่ละหน้าย้ายมาใช้ RHF + zod: `/th/account` 328 → 431 KB (+~105 KB, PR #746 SFUI-26b), `/th/account/profile` 296.6 → 401.9 KB (+105.3 KB, #745 SFUI-26c),
@@ -137,14 +137,14 @@ stack ได้ (session หลักตัดสินตามแนวทา�
 - ข คง classic เปลี่ยนแค่ `import { z } from "zod"` → `import * as z from "zod"` (รูปแบบใน docs ของ zod) — diff เล็กมาก; ตัดได้อย่างมากแค่ locales (ตัวแปลง JSON schema + method ของ classic ยังอยู่ ~13 KB+ ต่อ docs)
   — ผลกับ Turbopack ไม่แน่นอน (ต้องวัด) อาจไม่ถึงเกณฑ์
 - ค ยอมรับขนาดปัจจุบัน (~+105 KB gzip ต่อหน้าที่มีฟอร์ม) ไม่ทำ SFUI-26m — แก้ Non-functional ของ spec 09 เป็นไม่มีเพดาน
-- **ง (เสนอ)** ข ก่อนแล้ววัดด้วยวิธีเดียวกัน (spec 09 กฎ 108a) — ทุก route ผ่านเกณฑ์ → จบ; ไม่ผ่าน → ทำ ก ใน task เดียวกัน (กฎ 108b–c): ได้ diff เล็กที่สุดที่ถึงเกณฑ์ ไม่ต้องตัดสินจากการคาดเดาว่า Turbopack ตัดอะไรได้
+- **ง (เสนอ — owner เลือก 2026-12-02)** ข ก่อนแล้ววัดด้วยวิธีเดียวกัน (spec 09 กฎ 108a) — ทุก route ผ่านเกณฑ์ → จบ; ไม่ผ่าน → ทำ ก ใน task เดียวกัน (กฎ 108b–c): ได้ diff เล็กที่สุดที่ถึงเกณฑ์ ไม่ต้องตัดสินจากการคาดเดาว่า Turbopack ตัดอะไรได้
 - (ไม่เสนอ) โหลด schema/resolver แบบ dynamic import ตอน submit แรก — submit แรกช้า, ซับซ้อนกับ `useActionForm` (กฎ 100) และ server ยังใช้ schema ตัวเดียวกัน · เปลี่ยน validator (เช่น valibot) — dependency ใหม่ ขัดข้อจำกัด
 
-### ข้อเสนอ
+### การตัดสินใจ (owner accepted 2026-12-02)
 D7 = ง + เกณฑ์ (spec 09 AC-281): ทุก route ที่มีฟอร์มของกฎ 94 (R1–R8) ≤ baseline `97211f94` (ก่อน SFUI-26a) + 50 KB gzip วัดด้วย `next build` + `route-js-size.mjs` ชุดเดียวกัน;
 ถ้าขั้น ก ยังไม่ถึงเกณฑ์ → builder หยุดแจ้ง planner (ไม่เปลี่ยน dependency/`next.config.js` เอง)
 
-### ผลที่ตามมา (ถ้ารับ)
+### ผลที่ตามมา
 + ลด ~70–80 KB gzip ต่อหน้าที่มีฟอร์ม (ประมาณ — ตัวเลขจริงใน PR SFUI-26m) โดยไม่เพิ่ม/เปลี่ยน dependency และไม่เปลี่ยน UI/พฤติกรรม (e2e เดิมผ่านโดยไม่แก้ — AC-283)
 + มี script วัดขนาด JS ต่อ route ที่รันซ้ำได้ (เลิกวัดคนละวิธีแบบ #744/#745/#746)
 − ถ้าจบที่ ก: schema ทุกตัว (ปัจจุบันและอนาคต) เขียนแบบ `zod/mini` — static AC-280 กัน; admin ยังใช้ `zod` classic (คนละ bundle ไม่กระทบ)
