@@ -1,5 +1,6 @@
 import { Locator, Page } from "@playwright/test"
 
+import { MISSING_ADDRESS_MESSAGE } from "../src/lib/util/address-required"
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -15,10 +16,11 @@ import {
   signInAs,
   type Customer,
 } from "./support/medusa"
-import { addToCartFromPdp, isServerAction } from "./support/server-action"
+import { addToCartFromPdp, isServerAction, waitForServerAction } from "./support/server-action"
 
 // SFUI-20a (spec 09 กฎ 69, AC-62 — owner 2026-11-28: จังหวัดบังคับกรอก): ช่องจังหวัดทั้ง 5 ฟอร์ม `required` + `*`;
-// ว่าง/ช่องว่างล้วน → error ระดับช่องจาก label จริง ไม่ส่ง server action (SFUI-26d/26f — spec 09 กฎ 96, 102a: แทน MISSING_ADDRESS_MESSAGE ของ server)
+// ว่าง → error ระดับช่อง (กฎ 32b) จาก label จริง ไม่ส่ง server action; ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE ของ server (ค่าจาก import)
+// ยกเว้น checkout และ modal บัญชี: ช่องว่างล้วนเป็น error ใต้ช่องจาก schema (SFUI-26d/26f — spec 09 กฎ 96, 102a)
 test.use({ evidenceTarget: { feature: "storefront-consistency", taskId: "SFUI-20a" } })
 
 const VALUE_MISSING = { valid: false, valueMissing: true, typeMismatch: false, patternMismatch: false }
