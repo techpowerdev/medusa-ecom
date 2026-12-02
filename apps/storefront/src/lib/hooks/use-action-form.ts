@@ -36,7 +36,9 @@ const subscribeNothing = () => () => {}
  * SFUI-26a (spec 09 กฎ 100; ADR-043 D4): ผูก react-hook-form + zod กับ useActionState
  * - submit → validation ของ schema → ผ่าน: `action(new FormData(<form>))` ใน transition (FormData จาก DOM รวม hidden input) / ไม่ผ่าน: ไม่เรียก action
  * - `preventDefault` ทุกครั้ง → React ไม่ reset ฟอร์ม ค่าที่กรอกคงอยู่หลัง error
- * - `state.fieldErrors` → `useForm({ errors })`; RHF focus ช่องแรกที่ผิด (ลำดับที่ Controller ลงทะเบียน = ลำดับ render) ทั้ง error จาก client และ server
+ * - `state.fieldErrors` → `useForm({ errors })`; RHF focus ช่องแรกที่ผิดทั้ง error จาก client และ server
+ *   ข้อจำกัด: `_focusError` ของ RHF ไล่ตามลำดับที่ Controller ลงทะเบียน (= ลำดับ mount) ไม่ใช่ลำดับ DOM (กฎ 100a/c) — ช่องที่ mount ทีหลัง
+ *   แต่อยู่ก่อนใน DOM (เช่นช่อง billing ที่แสดงตามเงื่อนไขของ SFUI-26f) จะได้ focus ช้ากว่า ผู้ใช้ hook ต้องตรวจลำดับนี้ใน e2e ของฟอร์มตัวเอง
  * - กันกดซ้ำ: submit ระหว่าง validation/action ทำงานไม่เรียก action ซ้ำ
  * - `noValidate` หลัง hydrate เท่านั้น (HTML จาก server ใช้ validation native เมื่อไม่มี JS)
  */

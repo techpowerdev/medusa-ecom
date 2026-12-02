@@ -38,13 +38,21 @@ const FIELDS = [
   { name: "password", label: "รหัสผ่าน", testId: "password-input" },
 ] as const
 
-function TestForm({ action, initialState = null }: { action: Action; initialState?: State }) {
+function TestForm({
+  action,
+  initialState = null,
+  progressive = true,
+}: {
+  action: Action
+  initialState?: State
+  progressive?: boolean
+}) {
   const { form, formProps, isPending } = useActionForm({
     schema,
     action,
     initialState,
     defaultValues: (state) => ({ first_name: "", email: state?.email ?? "", password: "" }),
-    progressive: true,
+    progressive,
   })
   return (
     <form {...formProps} data-testid="form">
@@ -157,6 +165,23 @@ describe("useActionForm (กฎ 100, AC-262)", () => {
     expect($("first-name-input-error")?.textContent).toBe("กรุณากรอกชื่อ")
   })
 
+  it("(1) validation ไม่ผ่าน → ปลด lock: กรอกให้ครบแล้วส่งอีกครั้ง → action 1 ครั้ง", async () => {
+    const action = vi.fn<Action>(async () => null)
+    await render(action)
+    await submit()
+    expect(action).not.toHaveBeenCalled()
+    expect($("first-name-input-error")?.textContent).toBe("กรุณากรอกชื่อ")
+
+    await fillValid()
+    // กฎ 100b: แก้ค่าจนผ่าน → error ของช่องหาย (reValidateMode onChange)
+    expect($("first-name-input-error")).toBeNull()
+    expect($("email-input-error")).toBeNull()
+    expect($("password-input-error")).toBeNull()
+
+    await submit()
+    expect(action).toHaveBeenCalledTimes(1)
+  })
+
   it("(2) กรอกครบ → action 1 ครั้งด้วย FormData จาก DOM รวม hidden input", async () => {
     const action = vi.fn<Action>(async () => null)
     await render(action)
@@ -229,6 +254,10 @@ describe("useActionForm (กฎ 100, AC-262)", () => {
     const html = renderToString(<TestForm action={action} />)
     expect(html).toContain("<form")
     expect(html).not.toMatch(/novalidate/i)
+    // กฎ 101: ฟอร์ม PE มี action บน <form> (React render เป็น javascript: URL ก่อน hydrate); ฟอร์มที่ไม่ใช่ PE ไม่มี
+    const formTag = (markup: string) => markup.match(/<form[^>]*>/)![0]
+    expect(formTag(html)).toMatch(/\saction="/)
+    expect(formTag(renderToString(<TestForm action={action} progressive={false} />))).not.toMatch(/\saction=/)
 
     await render(action)
     expect(($("form") as HTMLFormElement).noValidate).toBe(true)
