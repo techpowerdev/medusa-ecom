@@ -85,10 +85,7 @@ test("AC-264 (1): สมัคร — ชื่อมีแต่ช่องว
 test.describe("AC-264 (2): ไม่มี JS", () => {
   test.use({ javaScriptEnabled: false })
 
-  // คำถามค้าง (SFUI-26b → planner): ฟอร์มสมัครเปิดได้ด้วยปุ่ม login-to-register-button (onClick) เท่านั้น — ไม่มี JS จึงไม่มีทางถึงฟอร์มสมัคร
-  // และ login-template render มุมมอง sign-in เสมอหลัง POST (state ของ useActionState ใน Register ไม่ถูก mount) → ขั้นนี้ทำไม่ได้โดยไม่แก้
-  // login-template (นอกไฟล์ของ 26b) ; ส่วนที่ทำได้ทดสอบใน unit `register/auth-field-errors.test.tsx` (HTML จาก server ของ state)
-  test.fixme("สมัครด้วยชื่อช่องว่างล้วน → หน้าใหม่แสดง error ใต้ช่องจาก server, ค่าที่กรอกยังอยู่, ไม่สร้าง customer", async ({
+  test("สมัครด้วยชื่อช่องว่างล้วน → หน้าใหม่แสดง error ใต้ช่องจาก server, ค่าที่กรอกยังอยู่, ไม่สร้าง customer", async ({
     page,
     request,
     step,
@@ -97,6 +94,12 @@ test.describe("AC-264 (2): ไม่มี JS", () => {
     const email = uniqueEmail()
     await page.goto(`/${CC}/account`)
     const form = page.getByTestId("register-page")
+
+    await step("ลิงก์ login-to-register-button เปิดฟอร์มสมัครได้โดยไม่มี JS (?view=register)", async () => {
+      await expect(page.getByTestId("login-page")).toBeVisible()
+      await page.getByTestId("login-to-register-button").click()
+      await expect(page).toHaveURL(/[?&]view=register/)
+    })
 
     await step("HTML ของฟอร์มไม่มี novalidate และส่งฟอร์มได้", async () => {
       await expect(form).toBeVisible()

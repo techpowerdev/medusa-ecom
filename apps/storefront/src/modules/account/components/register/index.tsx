@@ -2,7 +2,9 @@
 
 import { useId } from "react"
 import { Controller } from "react-hook-form"
-import { LOGIN_VIEW } from "@modules/account/templates/login-template"
+import Link from "next/link"
+import { useParams, useSearchParams } from "next/navigation"
+import { LOGIN_VIEW, loginViewHref } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PendingAddToCartFields from "@modules/account/components/pending-add-to-cart-fields"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
@@ -38,6 +40,8 @@ type Props = {
 }
 
 const Register = ({ setCurrentView }: Props) => {
+  const { countryCode } = useParams() as { countryCode: string }
+  const searchParams = useSearchParams()
   const idPrefix = useId()
   const emailExistsId = `${idPrefix}-email-exists`
   // SFUI-26b (spec 09 กฎ 94, 99–101; ADR-043): RHF + zod ผ่าน useActionForm — error ที่ระบุช่องได้อยู่ใต้ช่อง, ส่งได้แบบไม่มี JS (progressive)
@@ -194,14 +198,19 @@ const Register = ({ setCurrentView }: Props) => {
       {/* SFUI-23 (spec 09 กฎ 85): ประโยค text-sm เท่าปุ่ม ไม่มี "." — ระยะเว้นคือ padding ซ้ายของปุ่ม */}
       <div className="mt-6 flex flex-wrap items-center justify-center text-sm text-foreground">
         <span>เป็นสมาชิกอยู่แล้ว?</span>
-        <Button
-          type="button"
-          variant="link"
-          onClick={() => setCurrentView(LOGIN_VIEW.SIGN_IN)}
+        <Button asChild variant="link">
+          <Link
+            href={loginViewHref(countryCode, searchParams, LOGIN_VIEW.SIGN_IN)}
+            onClick={(e) => {
+              e.preventDefault()
+              setCurrentView(LOGIN_VIEW.SIGN_IN)
+            }}
           // SFUI-19b (spec 09 กฎ 63b): Button link size default 36px (แทน ≥ 44px ของ CORE-90)
-          data-testid="register-to-login-button"
-        >
-          เข้าสู่ระบบ
+            // SFUI-26b (spec 09 กฎ 101): ลิงก์ ?view= ใช้ได้เมื่อไม่มี JS; มี JS สลับในหน้าเดิม (URL ไม่เปลี่ยน)
+            data-testid="register-to-login-button"
+          >
+            เข้าสู่ระบบ
+          </Link>
         </Button>
       </div>
     </div>

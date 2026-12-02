@@ -9,6 +9,7 @@ import type { CustomerAuthState } from "@lib/data/customer"
 // — error ใต้ช่องตาม fieldErrors, control aria-invalid, ค่าที่กรอกยังอยู่, ไม่มี novalidate, error ระดับฟอร์มไม่แสดง;
 // อีเมลที่มีบัญชีแล้ว: กล่อง register-email-exists ผูกกับ email-input (กฎ 102c)
 const actionState = vi.hoisted(() => ({ current: null as CustomerAuthState }))
+const search = vi.hoisted(() => ({ current: new URLSearchParams() }))
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>()
@@ -17,7 +18,7 @@ vi.mock("react", async (importOriginal) => {
 vi.mock("@lib/data/customer", () => ({ login: vi.fn(), signup: vi.fn() }))
 vi.mock("next/navigation", () => ({
   useParams: () => ({ countryCode: "th" }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => search.current,
 }))
 
 const render = async (component: "login" | "register", state: CustomerAuthState) => {
@@ -99,5 +100,39 @@ describe("login — server render ของ state (กฎ 101)", () => {
     expect($("login-error-message")?.textContent).toMatch(/[฀-๿]/)
     expect(doc.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0)
     expect($("email-input")?.getAttribute("value")).toBe("a@example.com")
+  })
+})
+
+describe("login-template — ?view=register เปิดฟอร์มสมัครโดยไม่มี JS (กฎ 101, session หลัก 2026-12-02)", () => {
+  const renderTemplate = async (query: string) => {
+    search.current = new URLSearchParams(query)
+    actionState.current = null
+    const { default: LoginTemplate } = await import("@modules/account/templates/login-template")
+    const doc = new DOMParser().parseFromString(renderToString(createElement(LoginTemplate)), "text/html")
+    search.current = new URLSearchParams()
+    return (testId: string) => doc.querySelector(`[data-testid="${testId}"]`)
+  }
+
+  it("ไม่มี view → ฟอร์ม login; ลิงก์ไปสมัครเป็น <a href> ที่คง query เดิม + view=register", async () => {
+    const $ = await renderTemplate("return_to=%2Fth%2Fstore")
+    expect($("login-page")).not.toBeNull()
+    expect($("register-page")).toBeNull()
+    const link = $("login-to-register-button")
+    expect(link?.tagName).toBe("A")
+    expect(link?.getAttribute("data-slot")).toBe("button")
+    expect(link?.getAttribute("data-variant")).toBe("link")
+    const href = new URL(link!.getAttribute("href")!, "http://x")
+    expect(href.pathname).toBe("/th/account")
+    expect(href.searchParams.get("view")).toBe("register")
+    expect(href.searchParams.get("return_to")).toBe("/th/store")
+  })
+
+  it("view=register → ฟอร์มสมัคร; ลิงก์กลับ login ไม่มี view", async () => {
+    const $ = await renderTemplate("view=register&return_to=%2Fth%2Fstore")
+    expect($("register-page")).not.toBeNull()
+    expect($("login-page")).toBeNull()
+    const href = new URL($("register-to-login-button")!.getAttribute("href")!, "http://x")
+    expect(href.searchParams.has("view")).toBe(false)
+    expect(href.searchParams.get("return_to")).toBe("/th/store")
   })
 })

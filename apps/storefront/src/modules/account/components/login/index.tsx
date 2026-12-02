@@ -3,7 +3,7 @@ import { AUTH_LABELS, LOGIN_EMAIL_TITLE, loginSchema } from "@lib/forms/auth"
 import { useActionForm } from "@lib/hooks/use-action-form"
 import { INVALID_CREDENTIALS_MESSAGE } from "@lib/util/error-message"
 import { LOGIN_NOTICE_PARAM, PAYMENT_RECEIVED } from "@lib/util/login-notice"
-import { LOGIN_VIEW } from "@modules/account/templates/login-template"
+import { LOGIN_VIEW, loginViewHref } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PendingAddToCartFields from "@modules/account/components/pending-add-to-cart-fields"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
@@ -14,7 +14,8 @@ import PasswordInput from "@modules/common/components/password-input"
 import RequiredMark from "@modules/common/components/required-mark"
 import { useId } from "react"
 import { Controller } from "react-hook-form"
-import { useParams } from "next/navigation"
+import Link from "next/link"
+import { useParams, useSearchParams } from "next/navigation"
 
 type Props = {
   setCurrentView: (view: LOGIN_VIEW) => void
@@ -26,6 +27,7 @@ type Props = {
 
 const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
   const { countryCode } = useParams() as { countryCode: string }
+  const searchParams = useSearchParams()
   const emailId = useId()
   const passwordId = useId()
   // SFUI-26b (spec 09 กฎ 94, 99–101; ADR-043): RHF + zod ผ่าน useActionForm — error ที่ระบุช่องได้อยู่ใต้ช่อง, ส่งได้แบบไม่มี JS (progressive)
@@ -143,14 +145,19 @@ const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
       {/* SFUI-23 (spec 09 กฎ 85): ประโยค text-sm เท่าปุ่ม ไม่มี "." — ระยะเว้นคือ padding ซ้ายของปุ่ม */}
       <div className="mt-6 flex flex-wrap items-center justify-center text-sm text-foreground">
         <span>ยังไม่เป็นสมาชิก?</span>
-        <Button
-          type="button"
-          variant="link"
-          onClick={() => setCurrentView(LOGIN_VIEW.REGISTER)}
+        <Button asChild variant="link">
+          <Link
+            href={loginViewHref(countryCode, searchParams, LOGIN_VIEW.REGISTER)}
+            onClick={(e) => {
+              e.preventDefault()
+              setCurrentView(LOGIN_VIEW.REGISTER)
+            }}
           // CORE-90 (กฎข้อ 146a): testid ไม่ซ้ำกับ submit ของฟอร์มสมัคร; SFUI-19b (spec 09 กฎ 63b): Button link size default 36px
-          data-testid="login-to-register-button"
-        >
-          สมัครสมาชิก
+            // SFUI-26b (spec 09 กฎ 101): ลิงก์ ?view= ใช้ได้เมื่อไม่มี JS; มี JS สลับในหน้าเดิม (URL ไม่เปลี่ยน)
+            data-testid="login-to-register-button"
+          >
+            สมัครสมาชิก
+          </Link>
         </Button>
       </div>
     </div>

@@ -53,6 +53,18 @@ describe("loginSchema (กฎ 94 แถว login)", () => {
   })
 })
 
+describe("อีเมลที่มี zero-width (review #743)", () => {
+  // browser ไม่ตัด zero-width ของ type=email → typeMismatch; schema ตรวจรูปแบบหลัง String#trim (ไม่ใช่ trimInvisible) จึงปฏิเสธเหมือนกัน
+  it.each(["a@example.com\u200B", "\u200Ba@example.com", "a\u200B@example.com"])("%j → typeMismatch ทั้ง login และสมัคร", (value) => {
+    expect(errorsOf(loginSchema, { email: value, password: "x" })).toEqual({
+      email: fieldErrorMessage(TYPE_MISMATCH, { label: AUTH_LABELS.email, title: LOGIN_EMAIL_TITLE }),
+    })
+    expect(errorsOf(signupSchema, { ...VALID_SIGNUP, email: value })).toEqual({
+      email: fieldErrorMessage(TYPE_MISMATCH, { label: AUTH_LABELS.email }),
+    })
+  })
+})
+
 describe("signupSchema (กฎ 94 แถว register)", () => {
   it("ข้อมูลครบผ่าน; เบอร์โทรไม่บังคับ", () => {
     expect(signupSchema.safeParse(VALID_SIGNUP).success).toBe(true)
