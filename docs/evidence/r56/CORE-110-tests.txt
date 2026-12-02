@@ -1,0 +1,71 @@
+CORE-110 — overview บัญชี: listOrders/GB-8 ล้ม → overview-orders-error (spec 01 กฎข้อ 171, AC-242)
+วันที่ 2026-12-02 · Node 22.23.4 · branch feat/CORE-110-overview-orders-error
+
+== RED: test ใหม่บน overview ของ develop (cd apps/storefront && npx vitest run src/core-110-overview-orders-error.test.ts) ==
+ × src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ก) listOrders ล้ม + GB-8 = 0 → ไม่มี no-orders-message และแสดง overview-orders-error ข้อความโหลดคำสั่งซื้อไม่สำเร็จ 393ms
+ × src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ก) listOrders ล้ม + GB-8 ล้ม → ข้อความ (ก) เสมอ 3ms
+ × src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ก) listOrders ล้ม + มี membership → ข้อความ (ก) เสมอ 5ms
+ × src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ข) ไม่มี order + GB-8 ล้ม → overview-orders-error ข้อความกลุ่ม + ลิงก์ ดูทั้งหมด 2ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ค) มี order + GB-8 ล้ม → รายการ order ไม่มี error 11ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ง) ไม่มี order + GB-8 = 0 → no-orders-message เดิม ไม่มี error 1ms
+ × src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > render Overview ตรง: orders = null → ข้อความ (ก) 2ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > ข้อความทั้งสองมีอักษรไทย 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  5 failed | 3 passed (8)
+
+== GREEN: unit ที่เกี่ยวกับ overview (core-110 + core-98 AC-195 + core-92) หลัง merge origin/develop ==
+ ✓ src/core-98-overview-toggle.test.ts > overview ของบัญชี (กฎข้อ 154a/154b) > GB-8 อ่านล้ม + ไม่มี order → ไม่บอกว่า ยังไม่มีคำสั่งซื้อ และไม่มี ul ว่าง (แบบหน้า orders — spec 04 กฎข้อ 32e1) 959ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ก) listOrders ล้ม + GB-8 = 0 → ไม่มี no-orders-message และแสดง overview-orders-error ข้อความโหลดคำสั่งซื้อไม่สำเร็จ 851ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ก) listOrders ล้ม + GB-8 ล้ม → ข้อความ (ก) เสมอ 1ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ก) listOrders ล้ม + มี membership → ข้อความ (ก) เสมอ 1ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ข) ไม่มี order + GB-8 ล้ม → overview-orders-error ข้อความกลุ่ม + ลิงก์ ดูทั้งหมด 1ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ค) มี order + GB-8 ล้ม → รายการ order ไม่มี error 79ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > (ง) ไม่มี order + GB-8 = 0 → no-orders-message เดิม ไม่มี error 0ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > render Overview ตรง: orders = null → ข้อความ (ก) 0ms
+ ✓ src/core-110-overview-orders-error.test.ts > overview ของบัญชีเมื่อ listOrders/GB-8 อ่านล้ม (กฎข้อ 171) > ข้อความทั้งสองมีอักษรไทย 0ms
+ ✓ src/core-92-overview-pagination.test.ts > overview ของบัญชี (กฎข้อ 148a/148b) > มีแต่ membership กลุ่ม → ไม่มี no-orders-message แต่มีลิงก์ ดูทั้งหมด 885ms
+ ✓ src/core-98-overview-toggle.test.ts > overview ของบัญชี (กฎข้อ 154a/154b) > มีแต่ membership กลุ่ม → ไม่มี ul ที่ไม่มี li และไม่มี no-orders-message 1ms
+ ✓ src/core-98-overview-toggle.test.ts > overview ของบัญชี (กฎข้อ 154a/154b) > ไม่มีทั้ง order และ membership → no-orders-message ไม่อยู่ใน ul 0ms
+ ✓ src/core-98-overview-toggle.test.ts > overview ของบัญชี (กฎข้อ 154a/154b) > มี order → orders-wrapper มี li ของ order และไม่มี no-orders-message (ไม่ว่า GB-8 จะล้มหรือไม่) 5ms
+ ✓ src/core-98-overview-toggle.test.ts > toggle เฉพาะสินค้าลดราคา (กฎข้อ 154d) > เปิดอยู่: แสดงจำนวนของสถานะเปิด (onFacetValue.count = 1) ไม่ใช่ value.count (2) 351ms
+ ✓ src/core-98-overview-toggle.test.ts > toggle เฉพาะสินค้าลดราคา (กฎข้อ 154d) > ปิดอยู่: แสดงจำนวนของสถานะเปิด (1) 1ms
+ ✓ src/core-92-overview-pagination.test.ts > overview ของบัญชี (กฎข้อ 148a/148b) > ไม่มีทั้ง order และ membership → แสดง no-orders-message ไม่มีลิงก์ ดูทั้งหมด 47ms
+ ✓ src/core-92-overview-pagination.test.ts > overview ของบัญชี (กฎข้อ 148a/148b) > overview เรียก GB-8 ด้วย limit 1 (ต้องรู้แค่ว่ามี membership หรือไม่) 5ms
+ ✓ src/core-92-overview-pagination.test.ts > SearchPagination ของ /store (กฎข้อ 148c) > nav มี aria-label ไทย, ลิงก์หน้าปัจจุบันเท่านั้นที่มี aria-current=page, aria-label ของลิงก์เป็นไทย 163ms
+ ✓ src/core-92-overview-pagination.test.ts > SearchPagination ของ /store (กฎข้อ 148c) > จุดไข่ปลาซ่อนจาก screen reader 1ms
+ ✓ src/core-92-overview-pagination.test.ts > orders/page.tsx (กฎข้อ 148d) > ไม่มี eslint-disable 0ms
+ Test Files  3 passed (3)
+      Tests  20 passed (20)
+
+== unit storefront ทั้งชุด (pnpm --filter storefront test:unit) ==
+ Test Files  172 passed (172)
+      Tests  2437 passed (2437)
+
+== lint/typecheck: pnpm lint (0 errors, warning เดิม 29) · pnpm typecheck ผ่าน ==
+
+== e2e ในเครื่อง (prod build, backend :9500 / storefront :8500, --project=chromium) — ทุก spec ที่อ้าง testid ของ overview ==
+รอบแรก: core-102-stale-jwt-401, core-22-account-fixes, core-23b-account-progress, core-68-orders-pagination, core-73-register-existing-email,
+  core-78-orders-page-cleanup, core-79-login-link-mobile, core-92-overview-pagination, sfui-9d-font, thai-ui-account
+  1 did not run
+  25 passed (2.3m)
+  1 error was not a part of any test, see above for details
+  (error นอก test = route.fetch ของ e2e/support/search-mock.ts หลัง test /store ของ core-92 จบ — ไม่เกี่ยวกับ overview)
+รันซ้ำ core-92-overview-pagination + sfui-9d-font:
+  3 passed (8.3s)
+project unit: e2e/sfui-baseline.unit.spec.ts 6 passed, evidence-budget 1 passed
+
+== แก้ตาม CI #722 (lint-typecheck): e2e/sfui-21-consistency.unit.spec.ts AC-71 (1) ==
+สาเหตุ: รอบแรกรันเฉพาะ test:e2e:unit evidence-budget + sfui-baseline ไม่ใช่ทั้งชุด project unit จึงไม่เห็น AC-71 (1)
+  (overview-orders-error มี text-destructive + testid นอกแถว ไม่รวม ของกฎ 74c spec 09)
+แก้: เพิ่ม overview-orders-error ใน DESTRUCTIVE_EXCLUDED + แถวในตารางกฎ 74c (ไม่รวม) — คง style เดียวกับ group-orders-error ตาม AC-242
+หลัง merge origin/develop 9bf71287:
+pnpm --filter storefront test:e2e:unit (ทั้งชุด, --project=unit):
+  326 passed (11.7s)
+vitest overview (core-110 + core-98 + core-92):
+ Test Files  3 passed (3)
+      Tests  20 passed (20)
+vitest ทั้งชุด:
+ Test Files  174 passed (174)
+      Tests  2453 passed (2453)
+pnpm lint: 0 errors (warning เดิม backend 4, storefront 29) · pnpm typecheck: ผ่าน
