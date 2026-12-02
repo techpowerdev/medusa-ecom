@@ -413,7 +413,7 @@ Links: `group_buy_group ↔ promotion`, `group_buy_campaign ↔ promotion_campai
       และ `group-campaign-card` (ชื่อ, ส่วนลด, นับถอยหลัง `ends_at`, ลิงก์ pool `group-pool-link` → `/<cc>/g/<token>`,
       ปุ่ม `group-create-team-button` เมื่อ `group_mode ∈ {team, both}`); ส่วนนี้ใช้ cache ของหน้าแรกเดิม (`force-static` + `revalidate = 60`, ADR-017 — ข้อมูลใหม่ภายใน ≤ 90 วินาที เหมือน spec 03
       กฎข้อ 22) **รวม `sold_out`/`remaining_units` และแถวสินค้า (รอบ 56) ของการ์ด flash และ `progress_*` ของ pool ที่อาจค้าง ~90 วินาที — ยอมรับตาม ADR-017** (ราคา flash ของแถวสินค้าอ่านสดฝั่ง client — spec 03 กฎข้อ 49c) (เป็นข้อมูลแสดงผล; โควตา flash บังคับตอน complete cart
-      ตาม spec 03 และข้อจำกัดของกลุ่มบังคับใน `joinGroupWorkflow` ส่วนหน้ากลุ่มอ่านสด — กฎข้อ 29b) ไม่อ่านสดฝั่ง client; ไม่มีแคมเปญเลย → ไม่แสดงส่วนนี้ (GB-7c)
+      ตาม spec 03 และข้อจำกัดของกลุ่มบังคับใน `joinGroupWorkflow` ส่วนหน้ากลุ่มอ่านสด — กฎข้อ 29b) — `sold_out`/`remaining_units` ของการ์ด flash และ `progress_*` ของ pool ไม่อ่านสดฝั่ง client (ต่างจากราคา flash ของแถวสินค้าข้างต้น — review #729); ไม่มีแคมเปญเลย → ไม่แสดงส่วนนี้ (GB-7c)
     (b) หน้ากลุ่ม `/<cc>/g/<token>` (ลิงก์แชร์ `/g/<token>` ถูก middleware เติม country อยู่แล้ว) อ่าน GB-11 แบบ `cache: "no-store"` — ความคืบหน้าตรง DB ทุกครั้งที่โหลดหน้า; แสดงสินค้า
       `product_id` ผ่าน `listProducts` เดิม (`GET /store/products` ของ Medusa) — (รอบ 15) เลือก**หลาย variant พร้อมจำนวน**ตามกฎข้อ 31; `product_id = null` → ไม่มีตัวเลือกสินค้าและไม่มีปุ่ม join
       (กฎข้อ 30 บังคับสินค้าเดียวตั้งแต่สร้าง/activate) (GB-7a1 — หน้าอ่านอย่างเดียว ยังไม่มีปุ่ม join)
@@ -1192,7 +1192,7 @@ none
     (d) country ใน path ใช้ `countryCode` ของ params (หน้าใต้ `/<cc>` เท่านั้น — ไม่รับ path จากข้อมูล)
 
 ### Acceptance criteria (รอบ 56)
-- AC-234 (GB-34, กฎข้อ 60) ☑ (unit red 3 เคส (redirect ×2 ได้ NOT_FOUND, metadata reject) → green 7/7; e2e บน page ของ develop เจ้าของได้ 404 → green 2/2; regression 25 ไฟล์ที่อ้าง `/account/orders/details/` ผ่าน — `docs/evidence/group-buying/GB-34-tests.txt`) unit Vitest render page (mock `retrieveOrder`/`retrieveGroupBuyOrder`): order ปกติ → template เดิม และไม่เรียก `retrieveGroupBuyOrder`; `retrieveOrder` null + GB-8 คืน draft → `redirect("/th/account/orders/<id>/pay")` (**ล้มบน develop** — notFound);
+- AC-234 (GB-34 #721, กฎข้อ 60) ☑ (unit red 3 เคส (redirect ×2 ได้ NOT_FOUND, metadata reject) → green 7/7; e2e บน page ของ develop เจ้าของได้ 404 → green 2/2; regression 25 ไฟล์ที่อ้าง `/account/orders/details/` ผ่าน — `docs/evidence/group-buying/GB-34-tests.txt`) unit Vitest render page (mock `retrieveOrder`/`retrieveGroupBuyOrder`): order ปกติ → template เดิม และไม่เรียก `retrieveGroupBuyOrder`; `retrieveOrder` null + GB-8 คืน draft → `redirect("/th/account/orders/<id>/pay")` (**ล้มบน develop** — notFound);
   GB-8 null หรือ throw → `notFound()`; `generateMetadata` ของ id ที่ไม่พบไม่ throw notFound;
   e2e `e2e/gb-34-draft-order-details-redirect.spec.ts` (prod build; helper ของ spec 04 สร้างกลุ่มที่ครบเป้าแล้วรอชำระ แบบ `group-buy-account-orders.spec.ts`): ลูกค้าเจ้าของเปิด `/th/account/orders/details/<draft order id>`
   → URL `/th/account/orders/<id>/pay`, status < 400, เห็นหน้าจ่าย (testid หลักของ `OrderPay` เช่น `order-pay-card-button`/ตัวเลือกวิธีชำระ) (**ล้มบน develop** — 404); ลูกค้าอีกคนเปิด URL เดียวกัน → 404 (ไม่ redirect)
@@ -1207,7 +1207,7 @@ none
 ### Tasks (รอบ 56)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| GB-34 | ☑ — (storefront) หน้ารายละเอียดของ draft order กลุ่ม → redirect หน้าจ่ายเงินของ order (กฎข้อ 60) | `app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx`, unit + e2e ใหม่ | ~20 LOC + ~120 test | AC-234 | PR เอกสารรอบ 56 | ✓ | — (∥ ทุก task รอบ 56) |
+| GB-34 | ☑ #721 — (storefront) หน้ารายละเอียดของ draft order กลุ่ม → redirect หน้าจ่ายเงินของ order (กฎข้อ 60) | `app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx`, unit + e2e ใหม่ | ~20 LOC + ~120 test | AC-234 | PR เอกสารรอบ 56 | ✓ | — (∥ ทุก task รอบ 56) |
 
 ### Open questions (รอบ 56)
 none

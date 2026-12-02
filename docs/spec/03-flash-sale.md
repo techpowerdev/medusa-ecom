@@ -980,39 +980,39 @@ none
     (สินค้ายังซื้อได้ราคาปกติ); "เหลือ N ชิ้น" คงเดิม
 
 ### Acceptance criteria (รอบ 56)
-- ☑ AC-215 (FS-42, กฎข้อ 48b–c) unit `flashTargetProductFilter`: ตาราง ≥ 12 กรณี — `in` และ `eq` ของทั้ง 7 attribute ได้ตัวกรองที่ระบุ; สอง rule → AND ทั้งสอง key;
+- ☑ AC-215 (FS-42 #712, กฎข้อ 48b–c) unit `flashTargetProductFilter`: ตาราง ≥ 12 กรณี — `in` และ `eq` ของทั้ง 7 attribute ได้ตัวกรองที่ระบุ; สอง rule → AND ทั้งสอง key;
   ไม่มี target rule → `{}` (ทุกสินค้า); `ne`, `gt`, attribute ไม่รู้จัก (`items.quantity`), `target_type = "order"`, `type = "buyget"` → `null` (แปลงไม่ได้)
-- ☑ AC-216 (FS-42, กฎข้อ 47–48d) integration http `integration-tests/http/fs-42-flash-sale-products.spec.ts` (ข้อมูลสร้างใน `beforeEach`): แคมเปญ F (config + promotion
+- ☑ AC-216 (FS-42 #712, กฎข้อ 47–48d) integration http `integration-tests/http/fs-42-flash-sale-products.spec.ts` (ข้อมูลสร้างใน `beforeEach`): แคมเปญ F (config + promotion
   automatic rule `items.product.collection_id in [C]`) โดย C มีสินค้า published ใน channel ของ key 6 ชิ้น + draft 1 + published นอก channel 1 และสินค้า published นอก C 1
   (a) `?limit=4` → 200 `count = 6`, `product_ids` 4 ตัว เรียง `created_at` ใหม่ก่อน ไม่มี draft/นอก channel/นอก C; `?limit=4&offset=4` → 2 ตัวที่เหลือ
   (b) เพิ่ม promotion ที่สองของ F `items.product.id in [P_นอกC, P_ในC]` → `count = 7` ไม่มี id ซ้ำ
   (c) F `units_sold >= total_cap` (sold out) → 200 ผลเดิม
   (d) 404 `not_found`: id ที่ไม่มี, แคมเปญที่ `ends_at` ผ่านแล้ว, แคมเปญที่ไม่มี `FlashSaleConfig`; 400: `limit=0`, `limit=101`, `offset=-1`
   (e) ไม่มี header `Authorization` ก็ได้ 200 (มีแค่ publishable key)
-- ☑ AC-217 (FS-42, กฎข้อ 48 — ตรงกับ Medusa) integration ไฟล์เดียวกัน: สำหรับแต่ละ attribute ทั้ง 7 แบบ สร้างแคมเปญที่ rule ครอบสินค้า X แต่ไม่ครอบ Y แล้วยืนยันว่า
+- ☑ AC-217 (FS-42 #712, กฎข้อ 48 — ตรงกับ Medusa) integration ไฟล์เดียวกัน: สำหรับแต่ละ attribute ทั้ง 7 แบบ สร้างแคมเปญที่ rule ครอบสินค้า X แต่ไม่ครอบ Y แล้วยืนยันว่า
   X อยู่ใน `product_ids` ⇔ `GET /store/flash-sales/active?region_id&variant_ids=<variant ของ X,Y>` ได้ `flash_price` ไม่ null และ `campaign_id = F` (Y ไม่อยู่ทั้งสองทาง);
   แคมเปญที่ promotion มี rule `items.product.collection_id ne [C]` → 200 `product_ids = []`, `count = 0` และ logger.warn ถูกเรียกพร้อม id ของ promotion (spy)
-- ☑ AC-218 (FS-43, กฎข้อ 50a–b, 51) e2e `e2e/fs-43-flash-campaign-page.spec.ts`: แคมเปญ F ครอบ collection ที่มี 14 สินค้า (สร้างผ่าน admin API, ลบใน `afterAll` — กฎข้อ 23b)
+- ☑ AC-218 (FS-43 #719, กฎข้อ 50a–b, 51) e2e `e2e/fs-43-flash-campaign-page.spec.ts`: แคมเปญ F ครอบ collection ที่มี 14 สินค้า (สร้างผ่าน admin API, ลบใน `afterAll` — กฎข้อ 23b)
   When เปิด `/th/flash-sales/<F>` Then `flash-campaign-page-title` = ชื่อ F, `products-list` มี 12 การ์ด, `product-pagination` มี; หน้า 2 (`?page=2`) มี 2 การ์ด;
   การ์ดมี `flash-price` < ค่าใน `flash-original-price` (ตัวเลข); สินค้านอก F ไม่อยู่ในหน้า; ข้อความหัวหน้ามีอักษรไทย; `flash-campaign-page-countdown` มีรูป `\d+:\d{2}:\d{2}`
-- ☑ AC-219 (FS-43, กฎข้อ 50c–d, 52) e2e ไฟล์เดียวกัน: (a) `/th/flash-sales/<id ที่ไม่มี>` และแคมเปญที่หมดเวลา → `flash-campaign-page-ended` อักษรไทย, `flash-campaign-page-store-link`
+- ☑ AC-219 (FS-43 #719, กฎข้อ 50c–d, 52) e2e ไฟล์เดียวกัน: (a) `/th/flash-sales/<id ที่ไม่มี>` และแคมเปญที่หมดเวลา → `flash-campaign-page-ended` อักษรไทย, `flash-campaign-page-store-link`
   href ลงท้าย `/th/store`, ไม่มี `products-list`, response 200 และมี `<meta name="robots" content*="noindex">`; (b) แคมเปญ active ที่ rule `ne` (0 ชิ้น) → `flash-campaign-page-empty`
   และไม่มี `products-list` (พิสูจน์ว่าไม่ได้แสดงสินค้าทั้งร้าน); (c) แคมเปญ `total_cap: 1` ขายครบ (helper ของ FS-41) → `flash-campaign-page-sold-out` = `FLASH_CARD_SOLD_OUT_TEXT`
   computed `color` = `text-muted-foreground` (วิธีเดียวกับ AC-48 ของ FS-41) และการ์ดมี `flash-card-sold-out`
-- ☑ AC-220 (FS-44, กฎข้อ 49a–f) e2e `e2e/fs-44-flash-campaign-card.spec.ts` (reload ได้ภายใน 90 วินาที — ISR หน้าแรก): แคมเปญ F1 ครอบ 5 สินค้า, F2 ครอบ 1 สินค้า,
+- ☑ AC-220 (FS-44 #729, กฎข้อ 49a–f) e2e `e2e/fs-44-flash-campaign-card.spec.ts` (reload ได้ภายใน 90 วินาที — ISR หน้าแรก): แคมเปญ F1 ครอบ 5 สินค้า, F2 ครอบ 1 สินค้า,
   F3 rule `ne` (0 ชิ้น) When เปิด `/th` Then (a) การ์ด F1 มี `flash-campaign-product` 4 ชิ้นเรียงตาม `product_ids` ของ route (อ่านจาก API ใน test), แต่ละชิ้นมี `img` ใน
   `flash-campaign-product-thumbnail`, `product-title` ไม่ว่าง, href ลงท้าย `/products/<handle>` และ (รอ client) `flash-price` + `flash-original-price` ที่ computed
   `text-decoration-line` มี `line-through` และตัวเลข flash < ปกติ; `flash-campaign-view-all` href ลงท้าย `/th/flash-sales/<F1>` และคลิกแล้วเห็น `flash-campaign-page-title`
   (b) การ์ด F2 มี 1 ชิ้นและไม่มี `flash-campaign-view-all` (c) การ์ด F3 ไม่มี `flash-campaign-products`/`flash-campaign-view-all` แต่ยังมีชื่อและ `flash-campaign-countdown`
   (d) 1280px: 4 ชิ้นของ F1 มี `top` เท่ากัน และความกว้างการ์ด F1 = ความกว้างของ `home-campaigns` ul; 375px: ชิ้นที่ 1–2 `top` เท่ากัน ชิ้นที่ 3 ต่ำกว่า, `scrollWidth ≤ 375`
   และกล่องของทุกชิ้นอยู่ในกล่องของการ์ด
-- ☑ AC-221 (FS-44, กฎข้อ 49b, 52) e2e ไฟล์เดียวกัน: แคมเปญ `total_cap: 1` ขายครบ → การ์ดบนหน้าแรกมี `flash-campaign-sold-out` = `FLASH_CARD_SOLD_OUT_TEXT` สี `text-muted-foreground`
+- ☑ AC-221 (FS-44 #729, กฎข้อ 49b, 52) e2e ไฟล์เดียวกัน: แคมเปญ `total_cap: 1` ขายครบ → การ์ดบนหน้าแรกมี `flash-campaign-sold-out` = `FLASH_CARD_SOLD_OUT_TEXT` สี `text-muted-foreground`
   (≠ สีของ element ทดสอบ `text-destructive`), ชิ้นสินค้ามี `price` ไม่มี `flash-price` และไม่มี `flash-card-sold-out` ภายในการ์ด
-- ☑ AC-222 (FS-44, กฎข้อ 49b–d) unit Vitest `src/fs-44-flash-campaign-card.test.ts` — **ล้มบน develop** ก่อน: helper pure ใน `lib/util/flash-sale.ts`
+- ☑ AC-222 (FS-44 #729, กฎข้อ 49b–d) unit Vitest `src/fs-44-flash-campaign-card.test.ts` — **ล้มบน develop** ก่อน: helper pure ใน `lib/util/flash-sale.ts`
   (a) `campaignCardPrice(cardFlash, campaignId)` คืนราคา flash เฉพาะเมื่อ `campaign_id` ตรง, `{ sold_out: true }`/ไม่มีข้อมูล/แคมเปญอื่น → `null` (ราคาปกติ)
   (b) `showFlashViewAll(count)` = `count > FLASH_CAMPAIGN_CARD_LIMIT` (4 → false, 5 → true, 0 → false)
   (c) `orderByIds(products, ids)` เรียงตาม ids และตัดสินค้าที่ `listProducts` ไม่คืน
-- ☑ AC-223 (FS-43, FS-44 — ไม่ถอยหลัง) e2e เดิมที่อ้างหน้าแรก/การ์ดแคมเปญ/การ์ดสินค้า flash ผ่าน: `e2e/group-buy-home-campaigns.spec.ts` (AC-48 ของ spec 04),
+- ☑ AC-223 (FS-43 #719, FS-44 #729 — ไม่ถอยหลัง) e2e เดิมที่อ้างหน้าแรก/การ์ดแคมเปญ/การ์ดสินค้า flash ผ่าน: `e2e/group-buy-home-campaigns.spec.ts` (AC-48 ของ spec 04),
   `e2e/fs-41-card-sold-out-muted.spec.ts`, `e2e/flash-sale-fs14.spec.ts` (rail หน้าแรก — FS-17 ไม่มีไฟล์ของตัวเอง) และ static `sfui-*` ที่ตรวจรายการ testid/สี (รายการไฟล์ใน `docs/evidence/r56/<TASK>-tests.txt`)
 
 ### Non-functional (รอบ 56)
@@ -1033,10 +1033,10 @@ none
 ### Tasks (รอบ 56)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| FS-42 | ☑ (PR นี้) — (backend) route `GET /store/flash-sales/:campaign_id/products` + workflow `get-flash-sale-products` + mapper pure (กฎข้อ 47–48) + คำเตือน rule `ne` ใน guide | `src/lib/flash-sale-products.ts` (+ unit), `src/workflows/flash-sale/get-flash-sale-products.ts`, `src/api/store/flash-sales/[campaign_id]/products/route.ts`, `src/api/store/flash-sales/{validators,middlewares}.ts`, `integration-tests/http/fs-42-flash-sale-products.spec.ts`, `docs/guides/admin-promotions.md` | ~220 + ~300 test | AC-215, AC-216, AC-217 | PR เอกสาร R56 (spec + ADR-041 accepted) | — | — |
-| FS-43 | ☑ (PR นี้) — (storefront) หน้า "ดูทั้งหมด" `/<cc>/flash-sales/<id>` + `listFlashCampaignProductIds` (กฎข้อ 50, 51, 52 ส่วนหน้า) | `src/lib/data/flash-sales.ts`, `src/app/[countryCode]/(main)/flash-sales/[campaignId]/page.tsx`, `src/modules/store/templates/flash-campaign.tsx`, `eslint.config.mjs`, e2e ใหม่ `e2e/fs-43-flash-campaign-page.spec.ts` | ~160 + ~200 test | AC-218, AC-219, AC-223 | FS-42 | ✓ | `lib/data/flash-sales.ts` กับ FS-44; การ์ดสินค้า (`product-preview`/`CardFlashView`) ที่ CORE-109 แตะ — ถ้าชน FS-43 sync ตามหลัง |
-| FS-44 | ☑ (PR นี้) — (storefront) การ์ดหน้าแรกแสดงแถวสินค้า ≤ 4 + "ดูทั้งหมด" + ป้าย sold out ระดับแคมเปญ (กฎข้อ 49, 51, 52 ส่วนการ์ด) + แก้ถ้อยคำ spec 04 กฎข้อ 29a | `src/modules/home/components/campaigns/{index,flash-campaign-card}.tsx`, ใหม่ `.../campaigns/flash-campaign-products.tsx`, `src/app/[countryCode]/(main)/page.tsx`, `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx` (export `useCardFlashPrice`), `src/fs-44-flash-campaign-card.test.ts`, e2e ใหม่ `e2e/fs-44-flash-campaign-card.spec.ts`, `e2e/support/sfui-baseline.json` (ถ้า static รายการ testid ต้องการ), `docs/spec/04-group-buying.md` | ~200 + ~250 test | AC-220, AC-221, AC-222, AC-223 | FS-42; **merge หลัง FS-43** (e2e AC-220 a คลิกไปหน้า FS-43) | ✓ | `lib/data/flash-sales.ts` กับ FS-43 (FS-44 ใช้ฟังก์ชันที่ FS-43 เพิ่ม — sync develop หลัง FS-43 merge); `flash-sale/index.tsx` (`CardFlashView`) กับ CORE-109 (spec 01 กฎข้อ 170 — owner 2026-12-02 แยก task ทำได้ทันที; FS-44 sync ตามหลังถ้าชน) |
-| R56-close | ปิดรอบ: ติ๊ก AC/แถว, ROADMAP, ย้ายตารางไป history | `docs/spec/03-flash-sale.md`, `docs/ROADMAP.md`, `docs/roadmap/history.md` | เอกสาร | — | ทุกตัวข้างบน | — | — |
+| FS-42 | ☑ #712 — (backend) route `GET /store/flash-sales/:campaign_id/products` + workflow `get-flash-sale-products` + mapper pure (กฎข้อ 47–48) + คำเตือน rule `ne` ใน guide | `src/lib/flash-sale-products.ts` (+ unit), `src/workflows/flash-sale/get-flash-sale-products.ts`, `src/api/store/flash-sales/[campaign_id]/products/route.ts`, `src/api/store/flash-sales/{validators,middlewares}.ts`, `integration-tests/http/fs-42-flash-sale-products.spec.ts`, `docs/guides/admin-promotions.md` | ~220 + ~300 test | AC-215, AC-216, AC-217 | PR เอกสาร R56 (spec + ADR-041 accepted) | — | — |
+| FS-43 | ☑ #719 — (storefront) หน้า "ดูทั้งหมด" `/<cc>/flash-sales/<id>` + `listFlashCampaignProductIds` (กฎข้อ 50, 51, 52 ส่วนหน้า) | `src/lib/data/flash-sales.ts`, `src/app/[countryCode]/(main)/flash-sales/[campaignId]/page.tsx`, `src/modules/store/templates/flash-campaign.tsx`, `eslint.config.mjs`, e2e ใหม่ `e2e/fs-43-flash-campaign-page.spec.ts` | ~160 + ~200 test | AC-218, AC-219, AC-223 | FS-42 | ✓ | `lib/data/flash-sales.ts` กับ FS-44; การ์ดสินค้า (`product-preview`/`CardFlashView`) ที่ CORE-109 แตะ — ถ้าชน FS-43 sync ตามหลัง |
+| FS-44 | ☑ #729 — (storefront) การ์ดหน้าแรกแสดงแถวสินค้า ≤ 4 + "ดูทั้งหมด" + ป้าย sold out ระดับแคมเปญ (กฎข้อ 49, 51, 52 ส่วนการ์ด) + แก้ถ้อยคำ spec 04 กฎข้อ 29a | `src/modules/home/components/campaigns/{index,flash-campaign-card}.tsx`, ใหม่ `.../campaigns/flash-campaign-products.tsx`, `src/app/[countryCode]/(main)/page.tsx`, `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx` (export `useCardFlashPrice`), `src/fs-44-flash-campaign-card.test.ts`, e2e ใหม่ `e2e/fs-44-flash-campaign-card.spec.ts`, `e2e/support/sfui-baseline.json` (ถ้า static รายการ testid ต้องการ), `docs/spec/04-group-buying.md` | ~200 + ~250 test | AC-220, AC-221, AC-222, AC-223 | FS-42; **merge หลัง FS-43** (e2e AC-220 a คลิกไปหน้า FS-43) | ✓ | `lib/data/flash-sales.ts` กับ FS-43 (FS-44 ใช้ฟังก์ชันที่ FS-43 เพิ่ม — sync develop หลัง FS-43 merge); `flash-sale/index.tsx` (`CardFlashView`) กับ CORE-109 (spec 01 กฎข้อ 170 — owner 2026-12-02 แยก task ทำได้ทันที; FS-44 sync ตามหลังถ้าชน) |
+| R56-close | ☑ #732 — ปิดรอบ: ติ๊ก AC/แถว, ROADMAP, ย้ายตารางไป history | `docs/spec/03-flash-sale.md`, `docs/ROADMAP.md`, `docs/roadmap/history.md` | เอกสาร | — | ทุกตัวข้างบน | — | — |
 
 ลำดับ: FS-42 → (FS-43 ∥ FS-44 build พร้อมกันได้; FS-44 ใช้ `listFlashCampaignProductIds` — ถ้า FS-43 ยังไม่ merge ให้ FS-44 เพิ่มฟังก์ชันเดียวกันแบบเดียวกันแล้วตัวที่ merge ทีหลัง sync เก็บตัวเดียว)
 → merge FS-43 ก่อน FS-44 · ขนานกับงานอื่นของรอบ 56 (owner 2026-12-02 — กลุ่มชำระเงินนำ) · CORE-109 (spec 01) ทำได้ทันที FS-43/FS-44 ที่ชนไฟล์ sync ตามหลัง · ก่อน push ทั้งสองรัน e2e ทุก spec ที่อ้างหน้าแรก/การ์ดสินค้า (AC-223) · FS-43/FS-44 ผ่าน qa (มี `REPORT.md` ใน `docs/evidence/r56/<TASK>/`)
