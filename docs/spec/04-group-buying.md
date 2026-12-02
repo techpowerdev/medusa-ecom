@@ -408,9 +408,11 @@ Links: `group_buy_group ↔ promotion`, `group_buy_campaign ↔ promotion_campai
       หน้าแรกปัจจุบัน (`app/[countryCode]/(main)/page.tsx`) มีแค่ Hero + rail สินค้า (ราคา flash บนการ์ดตาม spec 03 กฎข้อ 19) **ยังไม่มีส่วนแสดงแคมเปญ** จึงเพิ่มส่วน `home-campaigns`
       ที่มีการ์ด `flash-campaign-card` (ชื่อ/`banner_text`/นับถอยหลังจาก `GET /store/flash-sales/active` ของ FS-4 แบบไม่ส่ง `variant_ids` — reviewer #224 ยืนยันว่าได้แคมเปญครบ
       แต่ `getActiveFlashSales` ใน `lib/data/flash-sales.ts` คืน `null` เมื่อ `variantIds` ว่าง จึง**เพิ่มฟังก์ชันใหม่** (เช่น `listActiveFlashCampaigns()`) ในไฟล์เดิมที่เรียก route นี้โดยไม่มี query —
-      ไม่แก้พฤติกรรมของ `getActiveFlashSales` และไม่สร้าง route ใหม่ฝั่ง flash) และ `group-campaign-card` (ชื่อ, ส่วนลด, นับถอยหลัง `ends_at`, ลิงก์ pool `group-pool-link` → `/<cc>/g/<token>`,
+      ไม่แก้พฤติกรรมของ `getActiveFlashSales`; (รอบ 56, owner 2026-12-02 — ADR-041) **+ แถวสินค้าของแคมเปญ ≤ 4 ชิ้น** (รูป, ชื่อ, ราคา flash + ราคาปกติขีดฆ่า) จาก route
+      `GET /store/flash-sales/:campaign_id/products` ของ FS-42 และลิงก์ "ดูทั้งหมด" ไป `/<cc>/flash-sales/<campaign_id>` เมื่อมี > 4 ชิ้น — รายละเอียด/testid ตาม spec 03 กฎข้อ 49–52)
+      และ `group-campaign-card` (ชื่อ, ส่วนลด, นับถอยหลัง `ends_at`, ลิงก์ pool `group-pool-link` → `/<cc>/g/<token>`,
       ปุ่ม `group-create-team-button` เมื่อ `group_mode ∈ {team, both}`); ส่วนนี้ใช้ cache ของหน้าแรกเดิม (`force-static` + `revalidate = 60`, ADR-017 — ข้อมูลใหม่ภายใน ≤ 90 วินาที เหมือน spec 03
-      กฎข้อ 22) **รวม `sold_out`/`remaining_units` ของการ์ด flash และ `progress_*` ของ pool ที่อาจค้าง ~90 วินาที — ยอมรับตาม ADR-017** (เป็นข้อมูลแสดงผล; โควตา flash บังคับตอน complete cart
+      กฎข้อ 22) **รวม `sold_out`/`remaining_units` และแถวสินค้า (รอบ 56) ของการ์ด flash และ `progress_*` ของ pool ที่อาจค้าง ~90 วินาที — ยอมรับตาม ADR-017** (ราคา flash ของแถวสินค้าอ่านสดฝั่ง client — spec 03 กฎข้อ 49c) (เป็นข้อมูลแสดงผล; โควตา flash บังคับตอน complete cart
       ตาม spec 03 และข้อจำกัดของกลุ่มบังคับใน `joinGroupWorkflow` ส่วนหน้ากลุ่มอ่านสด — กฎข้อ 29b) ไม่อ่านสดฝั่ง client; ไม่มีแคมเปญเลย → ไม่แสดงส่วนนี้ (GB-7c)
     (b) หน้ากลุ่ม `/<cc>/g/<token>` (ลิงก์แชร์ `/g/<token>` ถูก middleware เติม country อยู่แล้ว) อ่าน GB-11 แบบ `cache: "no-store"` — ความคืบหน้าตรง DB ทุกครั้งที่โหลดหน้า; แสดงสินค้า
       `product_id` ผ่าน `listProducts` เดิม (`GET /store/products` ของ Medusa) — (รอบ 15) เลือก**หลาย variant พร้อมจำนวน**ตามกฎข้อ 31; `product_id = null` → ไม่มีตัวเลือกสินค้าและไม่มีปุ่ม join
