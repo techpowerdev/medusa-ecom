@@ -1,4 +1,12 @@
-import { cardEstimate, productFiltersForScope, selectProductProgram, shareUrl, variantsInScope } from "../portal"
+import {
+  cardEstimate,
+  chunk,
+  productFiltersForScope,
+  productQueriesForScope,
+  selectProductProgram,
+  shareUrl,
+  variantsInScope,
+} from "../portal"
 
 // AF-7 (spec 05 กฎ 16, Q2): ขอบเขตโปรแกรม → สินค้าบน portal ใช้กฎเดียวกับการคำนวณของ AF-3
 describe("productFiltersForScope", () => {
@@ -170,5 +178,50 @@ describe("cardEstimate", () => {
 
   it("returns null when no variant has a price", () => {
     expect(cardEstimate([{ calculated_price: null }, {}], 10)).toBeNull()
+  })
+})
+
+// AF-29 (spec 05 กฎ 53, 53b, AC-273): product_ids บน portal
+describe("product_ids scope on the portal", () => {
+  it("filters by product id", () => {
+    expect(productFiltersForScope({ product_ids: ["prod_a"] })).toEqual({ status: "published", $or: [{ id: ["prod_a"] }] })
+  })
+
+  it("is a union with the other keys", () => {
+    expect(productFiltersForScope({ product_ids: ["prod_a"], collection_ids: ["c1"] })).toEqual({
+      status: "published",
+      $or: [{ id: ["prod_a"] }, { collection_id: ["c1"] }],
+    })
+  })
+
+  it("keeps every variant of a listed product", () => {
+    const product = { id: "prod_a", variants: [{ id: "v1" }, { id: "v2" }] }
+    expect(variantsInScope({ product_ids: ["prod_a"] }, product)).toEqual([{ id: "v1" }, { id: "v2" }])
+    expect(variantsInScope({ product_ids: ["prod_b"] }, product)).toEqual([])
+  })
+
+  it("chunks ids by 1,000 (shared by validation and the portal)", () => {
+    const ids = Array.from({ length: 2500 }, (_, i) => `prod_${i}`)
+    expect(chunk(ids, 1000).map((c) => c.length)).toEqual([1000, 1000, 500])
+    expect(chunk(ids, 1000).flat()).toEqual(ids)
+    expect(chunk([], 1000)).toEqual([])
+  })
+
+  it("uses one product filter while product_ids fit in a batch", () => {
+    expect(productQueriesForScope({ product_ids: ["prod_a"], collection_ids: ["c1"] })).toEqual([
+      { status: "published", $or: [{ id: ["prod_a"] }, { collection_id: ["c1"] }] },
+    ])
+    expect(productQueriesForScope({})).toEqual([])
+    expect(productQueriesForScope({ all: true, product_ids: ["prod_a"] })).toEqual([{ status: "published" }])
+  })
+
+  it("splits more than 1,000 product_ids into batches of ≤ 1,000 next to the other keys (rule 53b)", () => {
+    const ids = Array.from({ length: 2100 }, (_, i) => `prod_${i}`)
+    expect(productQueriesForScope({ product_ids: ids, collection_ids: ["c1"] })).toEqual([
+      { status: "published", $or: [{ collection_id: ["c1"] }] },
+      { status: "published", id: ids.slice(0, 1000) },
+      { status: "published", id: ids.slice(1000, 2000) },
+      { status: "published", id: ids.slice(2000) },
+    ])
   })
 })

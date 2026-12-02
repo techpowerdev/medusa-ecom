@@ -1,0 +1,27 @@
+# AF-29 test evidence — 2026-12-02 08:30 +0700
+# node v22.23.4, pnpm 12.15.0, @medusajs/medusa 2.23.1, Postgres 16 + Redis 7 (docker compose)
+### Red (ก่อนเขียนโค้ด)
+unit affiliate utils → Tests: 12 failed, 91 passed, 103 total (isLineItemInScope ไม่รู้จัก product_ids, ไม่มี chunk/productQueriesForScope)
+affiliate-program-product-ids.spec.ts → Tests:       7 failed, 2 passed, 9 total — "Invalid request: Unrecognized fields: 'product_ids'"
+  ((4) ซ้ำ/"" ผ่านบน develop เพราะ .strict() ปฏิเสธ key ที่ไม่รู้จัก — หลังแก้ผ่านด้วย refine ของ product_ids)
+ถอด bodyParser.sizeLimit ชั่วคราว → (6) Expected: 400, Received: 413 (พิสูจน์ว่า test จับ body limit ได้)
+### pnpm lint && pnpm typecheck → exit 0 (backend ไม่มี error; storefront warning เดิม)
+### pnpm --filter backend build → Backend/Frontend build completed successfully
+### pnpm --filter backend test:unit
+Test Suites: 146 passed, 146 total
+Tests:       2926 passed, 2926 total
+### integration http (ทีละไฟล์, --listTests = 1 ไฟล์)
+affiliate-program-product-ids exit=0 Tests:       9 passed, 9 total
+affiliate-portal exit=0 Tests:       16 passed, 16 total
+affiliate-admin exit=0 Tests:       40 passed, 40 total
+affiliate-attribution exit=0 Tests:       18 passed, 18 total
+### affiliate-program-product-ids.spec.ts
+    ✓ AC-275: a variant added after saving the program earns commission and shows on the portal; other products do not (8773 ms)
+      ✓ (1) creates a program with existing product_ids and returns them (466 ms)
+      ✓ (2) rejects an unknown product id with 400 invalid_data and creates nothing (529 ms)
+      ✓ (3) rejects an update that adds an unknown id and keeps the stored scope (267 ms)
+      ✓ (4) rejects duplicate ids with 400 invalid_data (331 ms)
+      ✓ (4) rejects an empty string with 400 invalid_data (291 ms)
+      ✓ (5) a soft-deleted product fails a new program but an update keeping it passes (rule 54c) (360 ms)
+      ✓ (6) accepts all 1100 ids, finds an unknown id in the second batch and rejects 10,000 unknown ids with 400 (2799 ms)
+      ✓ AC-275: the portal lists all 1100 products of a product_ids program, batched over 1,000 (13702 ms)

@@ -9,13 +9,19 @@ export type FieldErrorOptions = {
   control?: "input" | "select"
 }
 
+// SFUI-26a (spec 09 กฎ 97; ADR-043 D3): ข้อความต่อกิ่ง — schema zod ของฟอร์ม (client + server action) ใช้ชุดเดียวกับ fieldErrorMessage
+export const valueMissingMessage = (label: string, control: "input" | "select" = "input") =>
+  control === "select" ? `กรุณาเลือก${label}` : `กรุณากรอก${label}`
+export const typeMismatchMessage = (label: string, title?: string) => title || `กรุณากรอก${label}ให้ถูกต้อง`
+export const patternMismatchMessage = (label: string, title?: string) => title || `รูปแบบ${label}ไม่ถูกต้อง`
+
 export function fieldErrorMessage(
   validity: FieldValidity,
   { label, title, control = "input" }: FieldErrorOptions
 ): string | null {
   if (validity.valid) return null
-  if (validity.valueMissing) return control === "select" ? `กรุณาเลือก${label}` : `กรุณากรอก${label}`
-  if (validity.typeMismatch) return title || `กรุณากรอก${label}ให้ถูกต้อง`
-  if (validity.patternMismatch) return title || `รูปแบบ${label}ไม่ถูกต้อง`
+  if (validity.valueMissing) return valueMissingMessage(label, control)
+  if (validity.typeMismatch) return typeMismatchMessage(label, title)
+  if (validity.patternMismatch) return patternMismatchMessage(label, title)
   return `${label}ไม่ถูกต้อง`
 }

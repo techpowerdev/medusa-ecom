@@ -38,6 +38,9 @@ const KNOWN_COMPONENT_FILES = [
   "src/modules/common/components/account-link/index.tsx",
   // CORE-107 (spec 01 กฎข้อ 168c): อีเมลที่มีจุดตัดบรรทัด (<wbr>) — ไม่ใช่ select; ใช้จริง 3 ที่ (สรุปที่อยู่ checkout, ShippingDetails, OrderDetails)
   "src/modules/common/components/email-text/index.tsx",
+  // SFUI-26a (spec 09 กฎ 104; ADR-043 D2 ก): ป้าย * และช่องรหัสผ่าน (input-group) ที่ shadcn ไม่มี — ไม่ใช่ select; ผู้ใช้คือฟอร์มในตารางกฎ 94
+  "src/modules/common/components/required-mark/index.tsx",
+  "src/modules/common/components/password-input/index.tsx",
 ]
 
 function filesUnder(dir: string): string[] {

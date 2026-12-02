@@ -7,7 +7,7 @@ import {
   cardEstimate,
   ProductCard,
   ProgramCoverage,
-  productFiltersForScope,
+  productQueriesForScope,
   RankedProgram,
   selectProductProgram,
   shareUrl,
@@ -18,6 +18,7 @@ import { GetAffiliateProductsSchemaType } from "../validators"
 
 // field ที่พอสำหรับตัดสินว่าโปรแกรมคลุม variant ใด (กฎ 16) — ไม่ดึงราคา/รูปของสินค้านอกหน้า
 const SCOPE_FIELDS = ["id", "collection_id", "categories.id", "variants.id"]
+type ScopedProduct = Parameters<typeof variantsInScope<{ id: string }>>[1] & { id: string }
 const PRODUCT_FIELDS = [
   "id",
   "title",
@@ -107,12 +108,15 @@ export async function GET(
 
   const coverages = new Map<string, ProgramCoverage<Program>[]>()
   for (const { scope, ...program } of programs) {
-    const filters = productFiltersForScope(scope)
-    if (!filters) {
-      continue
+    // กฎ 53b: product_ids > 1,000 ถูกแยกเป็นหลาย filter → union แล้ว dedupe ตาม product id ก่อนนับ coverage
+    const scoped = new Map<string, ScopedProduct>()
+    for (const filters of productQueriesForScope(scope)) {
+      const { data } = await query.graph({ entity: "product", fields: SCOPE_FIELDS, filters })
+      for (const product of data) {
+        scoped.set(product.id, product)
+      }
     }
-    const { data: scoped } = await query.graph({ entity: "product", fields: SCOPE_FIELDS, filters })
-    for (const product of scoped) {
+    for (const product of scoped.values()) {
       const variant_ids = variantsInScope(scope, product).map((v) => v.id)
       coverages.set(product.id, [...(coverages.get(product.id) ?? []), { program, variant_ids }])
     }

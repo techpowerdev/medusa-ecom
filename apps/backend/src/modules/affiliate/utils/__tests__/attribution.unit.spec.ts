@@ -1,4 +1,5 @@
 import { AttributionProgram, attributionRejection, planAttribution, PlanAttributionInput } from "../attribution"
+import { countSetsBuiltFrom } from "./count-sets"
 
 const DAY = 24 * 60 * 60 * 1000
 const placedAt = new Date("2026-10-20T10:00:00.000Z")
@@ -219,5 +220,48 @@ describe("attributionRejection (logged at info level)", () => {
 
   it("reports an affiliate that is not active (rule 7)", () => {
     expect(attributionRejection(click, { ...affiliate, status: "suspended" }, placedAt)).toBe("affiliate_not_active")
+  })
+})
+
+// AF-29 (spec 05 กฎ 53, 53a, AC-273): product_ids ใน attribution — lookup ครั้งเดียวต่อโปรแกรม
+describe("planAttribution with product_ids", () => {
+  it("pays a line of a new variant of a listed product and skips other products", () => {
+    const plan = planAttribution(
+      input({
+        programs: [program({ scope: { product_ids: ["prod_p"] } })],
+        items: [
+          { id: "li_v2", created_at: placedAt, product_id: "prod_p", variant_id: "variant_new", subtotal: 1000 },
+          { id: "li_q", created_at: placedAt, product_id: "prod_q", variant_id: "variant_q", subtotal: 1000 },
+        ],
+      })
+    )
+    expect(plan?.entries).toEqual([{ program_id: "affprog_p", line_item_id: "li_v2", amount: 100, hold_days: 14 }])
+  })
+
+  it("builds the product lookup once per program for 100 lines × 50,000 products", () => {
+    const productIds = Array.from({ length: 50_000 }, (_, i) => `prod_${i}`)
+    const otherIds = Array.from({ length: 50_000 }, (_, i) => `prod_other_${i}`)
+    const items = Array.from({ length: 100 }, (_, i) => ({
+      id: `li_${String(i).padStart(3, "0")}`,
+      created_at: placedAt,
+      product_id: `prod_${i * 500}`,
+      variant_id: `variant_${i}`,
+      subtotal: 100,
+    }))
+    let entries: unknown[] = []
+    const programs = [
+      program({ id: "affprog_a", scope: { product_ids: productIds } }),
+      program({ id: "affprog_b", commission_value: 20, scope: { product_ids: otherIds } }),
+    ]
+    let builtOther = 0
+    const built = countSetsBuiltFrom(productIds, () => {
+      builtOther = countSetsBuiltFrom(otherIds, () => {
+        entries = planAttribution(input({ programs, items }))?.entries ?? []
+      })
+    })
+
+    expect(built).toBe(1)
+    expect(builtOther).toBe(1)
+    expect(entries).toHaveLength(100)
   })
 })

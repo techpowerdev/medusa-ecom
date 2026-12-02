@@ -172,6 +172,29 @@ const UI_INPUT = "src/components/ui/input"
 /** SFUI-19c (กฎ 65d): ไฟล์เดียวนอก src/components/** และ common/components/input ที่ import ui/input ได้ — element `<Input>` ตามนี้เท่านั้น */
 const UI_INPUT_EXTRA = { file: "src/modules/search/components/search-form/index.tsx", match: { type: "search", "data-testid": "search-query-input" } }
 
+/**
+ * SFUI-26a (spec 09 กฎ 99, AC-262; session หลัก 2026-12-02): ไฟล์ที่ import ui/input ได้เพิ่ม — test ของ useActionForm และไฟล์ฟอร์มในตารางกฎ 94
+ * (ประกอบ Controller + Field + Input ตามคู่มือ shadcn ที่ผู้เรียก) ระบุ path ตรงตัว; SFUI-26k ปิด guard ฉบับสุดท้าย (AC-271)
+ */
+const UI_INPUT_FORM_FILES = [
+  "src/lib/hooks/use-action-form.test.tsx",
+  "src/modules/account/components/login/index.tsx",
+  "src/modules/account/components/register/index.tsx",
+  "src/modules/account/components/profile-name/index.tsx",
+  "src/modules/account/components/profile-phone/index.tsx",
+  "src/modules/account/components/profile-password/index.tsx",
+  "src/modules/account/components/address-card/add-address.tsx",
+  "src/modules/account/components/address-card/edit-address-modal.tsx",
+  "src/modules/account/components/profile-billing-address/index.tsx",
+  "src/modules/checkout/components/addresses/index.tsx",
+  "src/modules/checkout/components/shipping-address/index.tsx",
+  "src/modules/checkout/components/billing_address/index.tsx",
+  "src/modules/checkout/components/discount-code/index.tsx",
+  "src/modules/returns/components/return-request-form/index.tsx",
+  "src/modules/affiliate/components/auth-forms/index.tsx",
+  "src/modules/group-buy/components/group-page/group-join.tsx",
+]
+
 test("AC-35 (กฎ 26): <input>/<select>/<textarea> ของ JSX อยู่ใน common/components หรือตรงคู่ ไฟล์ + element ของ allow-list (element ละหนึ่งตัวพอดี)", () => {
   const files = sourceFiles().filter((f) => /^src\/(modules|app)\/.*\.tsx$/.test(f))
   const outside: string[] = []
@@ -198,7 +221,7 @@ test("AC-35 (กฎ 26): <input>/<select>/<textarea> ของ JSX อยู่�
   }
 })
 
-test("AC-35 (กฎ 28): @/components/ui/input import ได้เฉพาะใน src/components/** และ common/components/input", () => {
+test("AC-35 (กฎ 28): @/components/ui/input import ได้เฉพาะใน src/components/** และ common/components/input (+ ไฟล์ฟอร์มกฎ 94 — SFUI-26a)", () => {
   const all = (dir: string): string[] =>
     fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
       const full = path.join(dir, e.name)
@@ -210,7 +233,8 @@ test("AC-35 (กฎ 28): @/components/ui/input import ได้เฉพาะ�
       importsOf(file).some((i) => i.module && asModule(i.module) === UI_INPUT) &&
       !file.startsWith("src/components/") &&
       !file.startsWith("src/modules/common/components/input/") &&
-      file !== UI_INPUT_EXTRA.file
+      file !== UI_INPUT_EXTRA.file &&
+      !UI_INPUT_FORM_FILES.includes(file)
   )
   expect(offenders).toEqual([])
 })

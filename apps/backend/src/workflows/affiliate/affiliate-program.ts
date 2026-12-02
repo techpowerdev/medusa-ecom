@@ -4,10 +4,11 @@ import {
   StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { MedusaError } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
 import AffiliateModuleService from "../../modules/affiliate/service"
 import { ProgramScope } from "../../modules/affiliate/utils/commission"
+import { chunk, PRODUCT_ID_BATCH } from "../../modules/affiliate/utils/portal"
 
 type ProgramStatus = "draft" | "published" | "ended"
 
@@ -42,6 +43,46 @@ const FIELDS = [
   "cap_per_order",
   "hold_days",
 ]
+
+const UNKNOWN_IDS_SHOWN = 20
+
+/**
+ * AF-29 (spec 05 กฎ 54b–c): อ่านอย่างเดียว (ไม่มี compensation) — ตรวจเฉพาะ product id ที่เพิ่มใหม่
+ * (สร้าง = ทุกตัว; แก้ = ตัวที่ไม่อยู่ใน scope.product_ids ที่เก็บไว้) ด้วย Query ชุดละ ≤ 1,000 id
+ * id ที่ไม่พบ (รวมที่ soft-delete) → INVALID_DATA (400) ก่อน step สร้าง/แก้
+ */
+export const validateAffiliateScopeProductsStep = createStep(
+  "validate-affiliate-scope-products",
+  async (input: { program_id?: string; scope?: ProgramScope }, { container }) => {
+    const productIds = input.scope?.product_ids ?? []
+    if (!productIds.length) {
+      return new StepResponse(undefined)
+    }
+    let stored = new Set<string>()
+    if (input.program_id) {
+      const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
+      const program = await service.retrieveAffiliateProgram(input.program_id, { select: ["id", "scope"] })
+      stored = new Set((program.scope as ProgramScope | null)?.product_ids)
+    }
+    const added = productIds.filter((id) => !stored.has(id))
+
+    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const found = new Set<string>()
+    for (const ids of chunk(added, PRODUCT_ID_BATCH)) {
+      const { data } = await query.graph({ entity: "product", fields: ["id"], filters: { id: ids } })
+      data.forEach((product) => found.add(product.id))
+    }
+    const unknown = added.filter((id) => !found.has(id))
+    if (unknown.length) {
+      const more = unknown.length - UNKNOWN_IDS_SHOWN
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `Unknown product ids: ${unknown.slice(0, UNKNOWN_IDS_SHOWN).join(", ")}${more > 0 ? ` and ${more} more` : ""}`
+      )
+    }
+    return new StepResponse(undefined)
+  }
+)
 
 export const createAffiliateProgramStep = createStep(
   "create-affiliate-program",
@@ -119,6 +160,7 @@ export const deleteAffiliateProgramStep = createStep(
 export const createAffiliateProgramWorkflow = createWorkflow(
   "create-affiliate-program",
   function (input: AffiliateProgramInput) {
+    validateAffiliateScopeProductsStep({ scope: input.scope })
     return new WorkflowResponse(createAffiliateProgramStep(input))
   }
 )
@@ -126,6 +168,7 @@ export const createAffiliateProgramWorkflow = createWorkflow(
 export const updateAffiliateProgramWorkflow = createWorkflow(
   "update-affiliate-program",
   function (input: UpdateAffiliateProgramInput) {
+    validateAffiliateScopeProductsStep({ program_id: input.id, scope: input.scope })
     return new WorkflowResponse(updateAffiliateProgramStep(input))
   }
 )

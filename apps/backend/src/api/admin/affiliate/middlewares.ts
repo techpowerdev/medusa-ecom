@@ -63,6 +63,9 @@ const PAYOUT_FIELDS = [
   "created_at",
 ]
 
+// AF-29 (spec 05 กฎ 54a): scope.product_ids ไม่จำกัดจำนวน — 10,000 id ≈ 340 KB เกินค่าเริ่มต้น 100kb ของ body-parser
+const PROGRAM_BODY_LIMIT = "2mb"
+
 const list = (schema: Parameters<typeof validateAndTransformQuery>[0], defaults: string[]) => [
   validateAndTransformQuery(schema, { defaults, isList: true, defaultLimit: 50 }),
   tiebreakById(),
@@ -79,6 +82,7 @@ export const adminAffiliateMiddlewares: MiddlewareRoute[] = [
   {
     method: ["POST"],
     matcher: "/admin/affiliate/programs",
+    bodyParser: { sizeLimit: PROGRAM_BODY_LIMIT },
     middlewares: [validateAndTransformBody(AdminCreateAffiliateProgram), retrieve(PROGRAM_FIELDS)],
   },
   {
@@ -89,6 +93,7 @@ export const adminAffiliateMiddlewares: MiddlewareRoute[] = [
   {
     method: ["POST"],
     matcher: "/admin/affiliate/programs/:id",
+    bodyParser: { sizeLimit: PROGRAM_BODY_LIMIT },
     middlewares: [validateAndTransformBody(AdminUpdateAffiliateProgram), retrieve(PROGRAM_FIELDS)],
   },
   {
