@@ -2,5 +2,15 @@
   "confirmDiscard": {
     "leave": "Leave",
     "continueEditing": "Continue editing"
+  },
+  "productPicker": {
+    "product": "Product *",
+    "summarySelected": "1 selected. A group buy campaign covers exactly one product (any of its variants).",
+    "summaryNone": "None selected. A group buy campaign covers exactly one product (any of its variants).",
+    "search": "Search products by name",
+    "columns": {
+      "product": "Product",
+      "status": "Status"
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { ProductCell, ProductStatusCell } from "@medusajs/dashboard/components"
 import { useProducts } from "@medusajs/dashboard/hooks"
 import { HttpTypes } from "@medusajs/framework/types"
 import {
@@ -11,39 +12,48 @@ import {
 import { keepPreviousData } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { selectSingleProduct } from "../../lib/group-buy-form"
-import { usePaginationTranslations } from "../common/use-pagination-translations"
+import { pickerSelection, type ProductPickerMode } from "../../lib/product-picker"
+import { usePaginationTranslations } from "./use-pagination-translations"
 
-type Product = Pick<HttpTypes.AdminProduct, "id" | "title" | "status">
+type Product = Pick<HttpTypes.AdminProduct, "id" | "title" | "status" | "thumbnail">
 
 const columnHelper = createDataTableColumnHelper<Product>()
 
 // GB-6b2: dashboard ไม่ export product picker ให้ extension → DataTable ของ ui (อยู่ใน modal — spec 08)
 // ADM-7 (spec 08 AC-10): ดึงสินค้าด้วย useProducts ของ dashboard (query key ของ Medusa) แทนการเรียก sdk เอง
 // GB-6e (spec 04 กฎข้อ 30d, AC-50): single select — เลือกตัวใหม่แทนตัวเดิม; id อยู่ใน state ของฟอร์ม จึงคงอยู่ข้ามหน้า/การค้นหา
+// AF-30 (spec 05 กฎ 55a, ADR-044 D3): ย้ายจาก group-buy เป็น common + prop `mode`; ชื่อ/สถานะใช้ cell ของ dashboard
 export const ProductPicker = ({
+  mode,
   value,
   onChange,
   error,
+  errorTestId,
+  "data-testid": testId,
 }: {
-  value: string | null
-  onChange: (id: string | null) => void
+  mode: ProductPickerMode
+  value: string[]
+  onChange: (ids: string[]) => void
   error?: string | null
+  errorTestId?: string
+  "data-testid": string
 }) => {
-  const { t } = useTranslation("ecom-group-buy")
+  const { t } = useTranslation("ecom-common")
   const paginationTranslations = usePaginationTranslations()
-  // spec 10 กฎ 4e (AI18N-2): column ย้ายเข้า component เพื่อเรียก t; สถานะสินค้าแสดงด้วย key ของค่า (กฎ 7)
   const columns = useMemo(
     () => [
-      // GB-6e: เลือกได้สินค้าเดียว — ไม่มีช่อง "เลือกทั้งหน้า"
-      columnHelper.select({ header: () => null }),
-      columnHelper.accessor("title", { header: t("picker.columns.product") }),
+      // GB-6e: single เลือกได้สินค้าเดียว — ไม่มีช่อง "เลือกทั้งหน้า"
+      mode === "single" ? columnHelper.select({ header: () => null }) : columnHelper.select(),
+      columnHelper.accessor("title", {
+        header: t("productPicker.columns.product"),
+        cell: ({ row }) => <ProductCell product={row.original} />,
+      }),
       columnHelper.accessor("status", {
-        header: t("picker.columns.status"),
-        cell: ({ getValue }) => t(`productStatus.${getValue()}`, { defaultValue: getValue() }),
+        header: t("productPicker.columns.status"),
+        cell: ({ getValue }) => <ProductStatusCell status={getValue()} />,
       }),
     ],
-    [t]
+    [t, mode]
   )
   const [search, setSearch] = useState("")
   const [pagination, setPagination] = useState<DataTablePaginationState>({ pageIndex: 0, pageSize: 5 })
@@ -51,12 +61,12 @@ export const ProductPicker = ({
   const offset = pagination.pageIndex * limit
 
   const { products, count, isLoading } = useProducts(
-    { q: search || undefined, limit, offset, fields: "id,title,status" },
+    { q: search || undefined, limit, offset, fields: "id,title,status,thumbnail" },
     { placeholderData: keepPreviousData }
   )
 
   const rowSelection = useMemo(
-    () => (value ? { [value]: true } : {}) as DataTableRowSelectionState,
+    () => Object.fromEntries(value.map((id) => [id, true])) as DataTableRowSelectionState,
     [value]
   )
 
@@ -68,7 +78,7 @@ export const ProductPicker = ({
     isLoading,
     rowSelection: {
       state: rowSelection,
-      onRowSelectionChange: (next) => onChange(selectSingleProduct(value, next)),
+      onRowSelectionChange: (next) => onChange(pickerSelection(mode, value, next)),
     },
     search: {
       state: search,
@@ -81,22 +91,25 @@ export const ProductPicker = ({
   })
 
   return (
-    <div data-testid="gb-product-picker" className="flex flex-col gap-y-2">
+    <div data-testid={testId} className="flex flex-col gap-y-2">
       <Text size="small" weight="plus">
-        {t("picker.product")}
+        {t("productPicker.product")}
       </Text>
-      <Text size="xsmall" className="text-ui-fg-subtle" data-testid="gb-product-picker-count">
-        {value ? t("picker.summarySelected") : t("picker.summaryNone")}
-      </Text>
+      {/* โหมด multiple: ข้อความจำนวน/รายการที่เลือกมาใน AF-31 (กฎ 55b) */}
+      {mode === "single" && (
+        <Text size="xsmall" className="text-ui-fg-subtle" data-testid={`${testId}-count`}>
+          {value.length ? t("productPicker.summarySelected") : t("productPicker.summaryNone")}
+        </Text>
+      )}
       {error && (
-        <Text size="xsmall" className="text-ui-fg-error" data-testid="gb-product-required-error">
+        <Text size="xsmall" className="text-ui-fg-error" data-testid={errorTestId ?? `${testId}-error`}>
           {error}
         </Text>
       )}
       <div className="shadow-elevation-card-rest rounded-lg">
         <DataTable instance={table}>
           <DataTable.Toolbar>
-            <DataTable.Search placeholder={t("picker.search")} />
+            <DataTable.Search placeholder={t("productPicker.search")} />
           </DataTable.Toolbar>
           <DataTable.Table />
           <DataTable.Pagination translations={paginationTranslations} />

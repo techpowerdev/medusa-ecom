@@ -1,0 +1,48 @@
+AF-30 — ย้าย product picker เป็น common (spec 05 กฎ 55a, AC-276, ADR-044 D3)
+base: origin/develop 759da22b · วันที่ 2026-12-02 · Node 22.23.4
+
+## Red (ก่อนแก้โค้ด)
+jest product-picker.unit.spec.ts + medusa-ui.unit.spec.ts
+  Cannot find module '../product-picker'
+  ✕ product-picker ใช้ useProducts ... (ไฟล์ components/common/product-picker.tsx ยังไม่มี)
+  ✕ AC-276: picker อยู่ใน common เท่านั้น ...
+Tests: 2 failed, 275 passed, 277 total
+
+## Green
+TEST_TYPE=unit jest src/admin/lib/__tests__/product-picker.unit.spec.ts src/admin/__tests__/medusa-ui.unit.spec.ts src/admin/__tests__/i18n.unit.spec.ts src/admin/lib/__tests__/i18n-group-buy.unit.spec.ts
+Test Suites: 4 passed, 4 total
+Tests:       600 passed, 600 total
+
+pnpm --filter backend test:unit (ทั้งชุด)
+Test Suites: 147 passed, 147 total
+Tests:       2926 passed, 2926 total
+
+pnpm lint && pnpm typecheck: ผ่าน (0 error; storefront warning เดิม 29 รายการ)
+pnpm --filter backend build: ผ่าน
+
+## e2e admin (lng=en) — backend production build, ไม่แก้ไฟล์ e2e
+npx playwright test --project=chromium --workers=1 e2e/group-buy-admin-form.spec.ts e2e/admin-create-double-submit.spec.ts e2e/admin-i18n-group-buy.spec.ts
+✓   1 [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create partner (backend จริง — ADM-B1) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (13.9s)
+✓   2 [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create program (backend จริง) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (12.0s)
+✓   3 [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create payout (mock สำเร็จ — payout จริงต้องมี commission entry ใหม่ทุกครั้ง) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (10.2s)
+✓   4 [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create campaign (mock สำเร็จ — แคมเปญลบผ่าน API ไม่ได้) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (18.2s)
+✓   5 [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create pool บนหน้า variant (mock สำเร็จ — pool จริงสร้างได้ครั้งเดียวต่อ variant) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (23.0s)
+✓   6 [chromium] › e2e/admin-create-double-submit.spec.ts:423:7 › AC-53: Create partner (backend จริง — ADM-B1) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่ (5.0s)
+✓   7 [chromium] › e2e/admin-create-double-submit.spec.ts:423:7 › AC-53: Create program (backend จริง) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่ (9.4s)
+✓   8 [chromium] › e2e/admin-create-double-submit.spec.ts:423:7 › AC-53: Create payout (mock สำเร็จ — payout จริงต้องมี commission entry ใหม่ทุกครั้ง) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่ (8.8s)
+✓   9 [chromium] › e2e/admin-create-double-submit.spec.ts:423:7 › AC-53: Create pool บนหน้า variant (mock สำเร็จ — pool จริงสร้างได้ครั้งเดียวต่อ variant) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่ (12.0s)
+✓  10 [chromium] › e2e/admin-create-double-submit.spec.ts:500:5 › AC-44: Create pool group (ปุ่มบนหน้าแคมเปญ ไม่มี modal) — ดับเบิลคลิกเว้น 100ms = POST 1 ครั้ง; 500 แล้วกดใหม่ได้; คลิกแยกครั้งใหม่สร้างได้ (7.5s)
+✓  11 [chromium] › e2e/admin-create-double-submit.spec.ts:543:5 › AC-51 (b): Create pool group — กด Enter ค้าง (keydown repeat) = POST 1 ครั้ง; คลิกแยก 2 ครั้งหลัง response = 2 group (7.7s)
+✓  12 [chromium] › e2e/admin-create-double-submit.spec.ts:590:5 › AC-44: Import codes (หน้า pool) — ดับเบิลคลิกเว้น 100ms = POST 1 ครั้ง; 500 แล้วกดใหม่ได้; เลือกไฟล์ใหม่ import ได้ (12.3s)
+✓  13 [chromium] › e2e/admin-i18n-group-buy.spec.ts:176:7 › lng=th › AC-9: group buy + flash sale เป็นไทย (ค่า th ของ ecom-group-buy) (4.4s)
+✓  14 [chromium] › e2e/admin-i18n-group-buy.spec.ts:184:7 › lng=en › AC-9: group buy + flash sale เป็นอังกฤษเดิม ไม่มีอักษรไทย (4.1s)
+✓  15 [chromium] › e2e/group-buy-admin-form.spec.ts:105:5 › AC-32 + AC-50: ไม่เลือกสินค้าไม่ส่ง, max_quantity < max_units_per_person ไม่ส่ง, ends_at อดีตเตือนแต่ส่งได้, dblclick ส่ง POST 1 ครั้ง (3.7s)
+✓  16 [chromium] › e2e/group-buy-admin-form.spec.ts:187:5 › AC-50: เลือก A แล้วเลือก B ใน gb-product-picker → เหลือ B ตัวเดียว และ target_rules = [B] (4.0s)
+✓  17 [chromium] › e2e/group-buy-admin-form.spec.ts:241:5 › AC-50: เลือกสินค้าหน้า 1 แล้วเลือกตัวหน้า 2 → หน้า 1 ไม่ติ๊กแล้ว และ target_rules = [ตัวหน้า 2] (4.2s)
+✓  18 [chromium] › e2e/group-buy-admin-form.spec.ts:298:5 › AC-52: body มี idempotency_key รูป UUID, submit ซ้ำหลัง network error ส่ง key เดิม, เปิดฟอร์มใหม่ได้ key ใหม่ (15.4s)
+✓  19 [chromium] › e2e/group-buy-admin-form.spec.ts:367:5 › AC-10: กรอก starts 2026-12-01 10:00 / ends 2026-12-31 23:30 (เวลาไทย) แล้ว Meta/Control+Enter → POST 1 ครั้ง body เป็น UTC (4.3s)
+✓  20 [chromium] › e2e/group-buy-admin-form.spec.ts:403:7 › ADM-13: หัวตารางรายการแคมเปญ › AC-17: heading และปุ่ม Create campaign อยู่แถวเดียวกันใน gb-campaigns-table และยังเห็นคำเตือน GBT- (2.1s)
+✓  21 [chromium] › e2e/group-buy-admin-form.spec.ts:440:7 › ADM-15: ฟอร์มสร้างแคมเปญ — NumberInput และ focus › AC-19: "e" ใน Max total orders → error ใต้ช่องไม่ POST, ว่าง → null, dblclick เปิด dialog เดียว, Escape คืน focus, เปิดใหม่ได้ฟอร์มว่าง + key ใหม่ (15.2s)
+✓  22 [chromium] › e2e/group-buy-admin-form.spec.ts:529:7 › ADM-32: error ใต้ช่องตัวเลขของฟอร์มสร้างแคมเปญ › AC-37b: max_total_orders -1/1.5/0/2147483648/99999999999999999999, target_value -3, discount_value -10 → error ใต้ช่องไม่ POST; 2147483647 → POST 200 (6.7s)
+✓  23 [chromium] › e2e/group-buy-admin-form.spec.ts:597:7 › ADM-32: error ใต้ช่องตัวเลขของฟอร์มสร้างแคมเปญ › AC-37c: 400 ที่ schema ไม่ครอบ → toast ข้อความของ backend 1 ตัว ไม่มี error ใต้ช่อง และ modal ยังเปิด (4.3s)
+23 passed (3.5m)
