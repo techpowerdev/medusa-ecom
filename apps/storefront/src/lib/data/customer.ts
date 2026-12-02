@@ -40,7 +40,6 @@ import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect, withCartAddedNotice } fro
 import { buyFromPermalink } from "@lib/util/server-cart"
 import { restoreActiveCart } from "./active-cart"
 import { medusaFetch } from "./medusa-fetch"
-import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
 import { loginSchema, signupSchema } from "@lib/forms/auth"
 import { profileNameSchema, profilePhoneSchema } from "@lib/forms/profile"
 
