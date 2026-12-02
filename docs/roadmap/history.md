@@ -27,6 +27,7 @@ follow-up เก่า (Backlog follow-up + ปิดรอบ 30/31–39) อ�
 18. รอบ 54 (ย้ายจาก ROADMAP ตอนปิดรอบ 54, 2026-12-01) — release v0.5.0, ตาราง FS-41/CORE-102/CORE-103/CORE-104, คำตัดสิน owner
 19. รอบ 55 — ก่อนเปิดร้าน (ย้ายจาก ROADMAP ตอนปิดรอบ 55, 2026-12-02) — ตาราง SEC-2a/2b, PAY-22, PAY-25, CORE-96/97/98, สิ่งที่ scanner พบ, คำตัดสิน owner
 20. รอบ 56 — การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า (ย้ายจาก ROADMAP ตอนปิดรอบ 56, 2026-12-02) — ตาราง 18 task พร้อม PR/train, ไฟล์ร่วม, คำตัดสิน owner
+21. รอบ 57 — ฟอร์ม react-hook-form + error รายช่อง, affiliate เลือกรายสินค้า (ย้ายจาก ROADMAP ตอนปิดรอบ 57, 2026-12-02) — ตาราง 18 task พร้อม PR/train, release v0.6.0 (train R57-a), บทเรียน, คำตัดสิน owner
 
 ## บันทึกสถานะและประวัติรายรอบ (เดิมอยู่หัวไฟล์ ROADMAP)
 
@@ -1142,3 +1143,59 @@ evidence: `docs/evidence/{r56,core,payments,group-buying}/` · backlog ของ
 - บั๊ก UX: ข้อ 12 draft order กลุ่ม → หน้าจ่ายเงิน (GB-34), ข้อ 15 "คำนวณในขั้นถัดไป" (CORE-106), ข้อ 16 Select จำนวน disabled ระหว่างอัปเดต (CORE-105) ·
   CORE-109 แยกเป็น task เอง · CORE-99 สั่งทำ (ย้ายจากรอบ 43) · ลำดับขนาน กลุ่มชำระเงินนำ
 - release v0.5.2 (#707 `d2032fa0`) ก่อนเริ่มรอบ — session หลัก merge + tag ตามที่ owner สั่ง
+
+## รอบ 57 — ฟอร์ม react-hook-form + error รายช่อง, affiliate เลือกรายสินค้า (ย้ายจาก ROADMAP ตอนปิดรอบ 57, 2026-12-02)
+
+owner สั่ง 2026-12-02 · ตรวจกับ develop `334ac4e3`
+
+ที่มา: Q4 รอบ 48 + Q-R49-5/6 (spec 09 กฎ 94–110, AC-260–272 + AC-279–290, ADR-043 + ภาคผนวก ก/ข) · backlog affiliate `product_ids` owner 2026-11-27 (spec 05 กฎ 53–55, AC-273–278, ADR-044) ·
+Depends "เอกสาร" = PR เอกสารรอบ 57 (#709/#710; 26m เพิ่มโดย #750, 26n/26o เพิ่มโดย #752)
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| SFUI-26a | 09 | ฐาน: dependency 3 ตัว, `lib/forms`, `useActionForm`, `PasswordInput`/`RequiredMark` | เอกสาร | — | ☑ #734 (train R57-a #737) |
+| SFUI-26b | 09 | login + สมัคร (no-JS คงได้) | 26a, CORE-99 | ✓ | ☑ #746 (train R57-c #748) |
+| SFUI-26c | 09 | profile ชื่อ/เบอร์/รหัสผ่าน | 26a | ✓ | ☑ #745 (train R57-c #748) |
+| SFUI-26d | 09 | ที่อยู่ในบัญชี (เพิ่ม/แก้) + schema ที่อยู่ | 26a | ✓ | ☑ #744 (train R57-c #748) |
+| SFUI-26e | 09 | ที่อยู่ใบเสร็จในโปรไฟล์ | 26d | ✓ | ☑ #749 (train R57-d #753) |
+| SFUI-26f | 09 | checkout ที่อยู่ทั้งฟอร์ม + `same_as_billing` | 26d, PAY-29, PAY-30, CORE-106, CORE-107 | ✓ | ☑ #751 (train R57-d #753) |
+| SFUI-26g | 09 | โค้ดส่วนลด (error ใต้ช่อง) | 26a, PAY-29, PAY-30, CORE-106 | ✓ | ☑ #742 (train R57-c #748) |
+| SFUI-26h | 09 | ฟอร์มคืนสินค้า | 26a | ✓ | ☑ #739 (train R57-b #747) |
+| SFUI-26i | 09 | affiliate login/สมัคร | 26a | ✓ | ☑ #743 (train R57-b #747) |
+| SFUI-26j | 09 | spinner ของ shadcn | เอกสาร, CORE-105, CORE-106, PAY-30, CORE-112 | ✓ | ☑ #736 (train R57-a #737) |
+| SFUI-26l | 09 | ชุดช่องเข้าร่วมกลุ่ม (`group-join`) → RHF (owner Q-R57-5) | 26a | ✓ | ☑ #741 (train R57-c #748) |
+| SFUI-26m | 09 | ลด JS ของฟอร์ม — จบขั้น 2 `zod/mini` (Q-R57-6 = ง) | 26e, 26f, เอกสาร #750 | — | ☑ #756 (train R57-e #758) |
+| SFUI-26n | 09 | ฟอร์มที่ต้องมี JS ส่ง POST — ค่าไม่ลง URL (qa #743) | เอกสาร #752 | ✓ | ☑ #754 (train R57-e #758) |
+| SFUI-26o | 09 | login/สมัคร affiliate ส่งได้แบบไม่มี JS (Q-R57-7 = ข) | เอกสาร #752 | ✓ | ☑ #755 (train R57-e #758) |
+| SFUI-26k | 09 | ปิดงาน: ลบ component ร่วมเดิม + guard (AC-271) + guard zero-width | 26b–26j, 26l | — | ☑ #757 (train R57-e #758) |
+| AF-29 | 05 | backend `scope.product_ids` + validation (ไม่จำกัดจำนวน — query เป็นชุด) | เอกสาร | — | ☑ #735 (train R57-a #737) |
+| AF-30 | 05 | ย้าย product picker เป็น common | เอกสาร | ✓ | ☑ #733 (train R57-a #737) |
+| AF-31 | 05 | ฟอร์มโปรแกรมเลือก/ลบสินค้า (รายการที่เลือกแบ่งหน้า) | AF-29, AF-30 | ✓ | ☑ #740 (train R57-c #748) |
+
+- **ไฟล์ร่วม** (ตัวหลัง sync): `lib/data/customer.ts` 26b → 26c → 26d · `lib/data/cart.ts` 26f ↔ 26g ↔ PAY-29/PAY-30 · `e2e/sfui-26-forms.unit.spec.ts` 26a → 26j/26l/26m/26k ·
+  `use-action-form.{ts,test.tsx}` 26m ↔ 26n · `account/components/{login,register}` 26b ↔ CORE-99 · `src/api/admin/affiliate/middlewares.ts` AF-29 (`bodyParser.sizeLimit`)
+- release: train R57-a (AF-29, AF-30, SFUI-26a, SFUI-26j) อยู่ใน **v0.6.0** (#738 → main `b1cdffaa`, tag `v0.6.0` = รอบ 56 + train R57-a) · ที่เหลือ 14 task ☑ ยังไม่ release
+
+สถานะ ณ วันปิดรอบ: ทั้ง 18 task ☑ (4 ตัว 🚀 v0.6.0) · PR: เอกสาร #709/#710, #750 (26m), #752 (26n/26o) · train R57-a #737 · train R57-b #747 · train R57-c #748 · train R57-d #753 ·
+train R57-e #758 (develop `334ac4e3`) · evidence: `docs/evidence/{storefront-forms-r57,affiliate}/` · backlog ของรอบ 57 อยู่ใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0"
+
+- เพิ่มระหว่างรอบ: SFUI-26m (bundle `/th/account` โต ~+105 KB gzip หลัง 26b–26d — review #746), SFUI-26n (qa #743: ฟอร์มที่ต้องมี JS ส่ง GET ค่าลง query string — security), SFUI-26o (owner Q-R57-7 = ข)
+- session หลักตัดสินระหว่างรอบ: #744 ทาง (ก) map `fieldErrors` ของ `profile-billing-address` เป็นข้อความระดับฟอร์มชั่วคราวจน 26e · #755 แก้ open redirect ของ `countryCode` ใน `portalPath` ใน PR เดียวกัน ·
+  AC-281 ข้อตรวจ ≤ 5% ไม่นับ `<script noModule>` polyfill (reviewer #756 ต่าง 0.000% เมื่อตัด) · 26k เพิ่ม guard zero-width/BOM ดิบใน `sfui-26-forms.unit.spec.ts` (review #751 N1)
+- flaky ที่เห็นใน CI รอบนี้ (retry ผ่าน, PR ไม่แตะ — แจ้ง owner ตอน merge): `e2e/pay-19-promptpay-refunded-reload.spec.ts:118` (#745), `e2e/pay-15-promptpay-go-to-cart.spec.ts:21` (#754), `e2e/core-30-login-return.spec.ts:61` (#746) ·
+  ในเครื่อง: `sfui-16` 16d AC-46 (workers=2 — qa #736)
+- PR ปิดรอบ 57 แก้ถ้อยคำตาม review: spec 05 AC-273 `assignAttribution` → `planAttribution` (#735), AC-277 (4) หน้าละ 20 ของ multiple (#740) · spec 09 AC-268 (2) `AFFILIATE_RESERVED_CODES` → `RESERVED_CODES` (#743),
+  AC-286 ยอมรับ auth identity ค้างจาก e2e สมัครรหัสสงวน (#752/#755), AC-271 (b) ตรวจทีละฟอร์ม (#757 N2), แถว 26m เรื่อง `sfui-26-forms.unit.spec.ts` (#757 N4), กฎ 108a/AC-281 `noModule`; `CLAUDE.md` หัวข้อ Stack บรรทัดฟอร์ม storefront
+
+### บทเรียนรอบ 57
+- tool เขียนไฟล์ของ agent แปลง escape zero-width (`​`) ใน test เป็นอักขระดิบ (#744, #745, #746, #751 + อีก 4 ไฟล์บน develop) → guard static ใน `sfui-26-forms.unit.spec.ts` (26k) + prompt ของ builder เตือน "escape เท่านั้น";
+  guard static ใหม่ต้องให้ reviewer ลอง mutation (M1–M3 แบบ #745)
+- train ที่รวม PR ซึ่ง import ซ้ำในไฟล์เดียวกัน (26b × 26c `lib/data/customer.ts`) resolve conflict แล้ว typecheck/vitest ล้ม → หลัง resolve ทุกครั้งรัน typecheck + vitest ทั้งชุดก่อน push
+- e2e ที่ screenshot ทันทีหลังกด submit แบบ document navigation (ปิด JS) ได้ภาพ/ผลของหน้าก่อนโหลดเสร็จ (26b) → รอ `framenavigated` + `waitForLoadState` ก่อนตรวจ/ถ่าย
+
+### คำตัดสิน owner รอบ 57 (2026-12-02)
+- ADR-043 accepted (D1–D6 = ก) · ~~Q-R57-1~~ = รับ · ~~Q-R57-2~~ = `Controller` + `Field` (ไม่ add `form.tsx`) · ~~Q-R57-3~~ = คงกล่อง `register-email-exists` + ผูกช่อง ·
+  ~~Q-R57-4~~ = stack ได้ · ~~Q-R57-5~~ = ย้าย `group-join` ด้วย → SFUI-26l
+- ~~Q-R57-6~~ = ง (ขั้น 1 → วัด → ขั้น 2 `zod/mini`) + รับเกณฑ์ AC-281 → ADR-043 ภาคผนวก ก accepted · ~~Q-R57-7~~ = ข (affiliate login/สมัคร progressive) → ADR-043 ภาคผนวก ข
+- ADR-044 accepted — ~~Q-R57-A1~~ = ไม่จำกัดจำนวนสินค้า
+- release v0.6.0 (#738 `b1cdffaa`) = รอบ 56 + train R57-a ระหว่างรอบ · บรรทัด `CLAUDE.md` "ฟอร์ม storefront: react-hook-form + zod" อนุมัติ (ทำใน PR ปิดรอบ 57)
