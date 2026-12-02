@@ -6,7 +6,7 @@ import { valueMissingMessage } from "@lib/util/field-validation"
 // SFUI-26c (spec 09 กฎ 94, 96, 98, 102a; AC-265 ส่วน profile): server action ของฟอร์มชื่อ/เบอร์ในหน้าโปรไฟล์ตรวจ schema ก่อนเรียก Medusa
 // ช่องบังคับที่มีแต่ช่องว่าง/zero-width → fieldErrors ใต้ช่อง (ไม่ใช่ข้อความรวม) และไม่เรียก sdk.store.customer.*
 // อักขระมองไม่เห็นเขียนเป็น escape `\uXXXX` (บทเรียน CORE-58)
-const ZW = "​"
+const ZW = "\u200B"
 
 const update = vi.fn()
 

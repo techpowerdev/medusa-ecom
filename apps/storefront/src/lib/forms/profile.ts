@@ -18,8 +18,12 @@ export const profileNameSchema = z.object({
   last_name: requiredText("นามสกุล"),
 })
 
+// ช่องไม่บังคับ — ไม่มีกฎ; ตัดช่องว่างหัวท้ายใน schema ให้ client/server ใช้ logic เดียวกัน (ค่าว่าง = ลบเบอร์ — CORE-23 กฎข้อ 49)
 export const profilePhoneSchema = z.object({
-  phone: z.string().optional(),
+  phone: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").trim()),
 })
 
 // profile-password ไม่มี server action (TODO ของ starter) — ตรวจฝั่ง client เท่านั้น (กฎ 94)

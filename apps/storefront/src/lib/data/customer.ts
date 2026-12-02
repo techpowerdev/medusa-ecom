@@ -185,9 +185,8 @@ export const updateCustomerPhone = async (
     return { success: false, error: null, fieldErrors: toFieldErrors(parsed.error) }
   }
 
-  // CORE-23 (spec 01 กฎข้อ 49): ช่องว่าง = ลบเบอร์ (validator ของ POST /store/customers/me รับ phone เป็น null ได้)
-  const phone = (parsed.data.phone ?? "").trim()
-  return updateCustomer({ phone: phone || null })
+  // CORE-23 (spec 01 กฎข้อ 49): ช่องว่าง = ลบเบอร์ (validator ของ POST /store/customers/me รับ phone เป็น null ได้) — schema ตัดช่องว่างแล้ว
+  return updateCustomer({ phone: parsed.data.phone || null })
 }
 
 export async function signup(

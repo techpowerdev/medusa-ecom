@@ -293,11 +293,48 @@ test("AC-37 (3): container ของช่องในไฟล์ inventory ไ
   for (const file of Object.keys(FORM_LEVEL_EXCEPTIONS)) expect(INVENTORY, file).toContain(file)
 })
 
+/** ค่าคงที่ `const <name> = [ {...}, ... ] as const` → รายการ object (อ่าน property ตามชื่อ key; ค่าที่ไม่ใช่ string literal = `{…}` ตามที่เขียน) */
+function constObjectArray(sf: ts.SourceFile, name: string): Record<string, string>[] | null {
+  let found: Record<string, string>[] | null = null
+  walk(sf, (n) => {
+    if (!ts.isVariableDeclaration(n) || n.name.getText(sf) !== name || !n.initializer) return
+    let init: ts.Expression = n.initializer
+    while (ts.isAsExpression(init) || ts.isParenthesizedExpression(init) || ts.isSatisfiesExpression(init)) init = init.expression
+    if (!ts.isArrayLiteralExpression(init)) return
+    found = init.elements.map((el) => {
+      const out: Record<string, string> = {}
+      if (!ts.isObjectLiteralExpression(el)) return { "<ไม่ใช่ object literal>": el.getText(sf) }
+      for (const prop of el.properties) {
+        if (!ts.isPropertyAssignment(prop)) {
+          out[`<${prop.getText(sf)}>`] = ""
+          continue
+        }
+        const v = prop.initializer
+        out[prop.name.getText(sf)] = ts.isStringLiteral(v) || ts.isNoSubstitutionTemplateLiteral(v) ? v.text : `{${v.getText(sf)}}`
+      }
+      return out
+    })
+  })
+  return found
+}
+
 test("AC-37 (b) static: profile-password — รหัสผ่านเดิม–ใหม่คู่กันที่ md:, ยืนยันแถวถัดไป, ทุกช่องมี label/required/type password (ไม่ render ในหน้า profile จึงตรวจ e2e ไม่ได้)", () => {
-  // SFUI-26c (spec 09 รอบ 57 กฎ 99, AC-269 — session หลัก 2026-12-02): ช่องประกอบ Controller → Field → FieldLabel + RequiredMark → PasswordInput
-  // จากรายการ FIELDS (map ใน grid เดียว) แทน <Input label=… type="password"> ของ common — ตรวจลำดับ testid/label และ attribute ของ PasswordInput
+  // SFUI-26c (spec 09 รอบ 57 กฎ 99, AC-269 — session หลัก 2026-12-02): ช่องประกอบ Controller → Field → FieldLabel ({label} + RequiredMark) → PasswordInput
+  // จาก FIELDS.map ใน grid เดียว แทน <Input label=… type="password"> ของ common — ผูก testid/label/id ของ element กับรายการ FIELDS (3 รายการพอดี)
   const file = "src/modules/account/components/profile-password/index.tsx"
   const sf = parse(file)
+
+  // FIELDS: 3 object พอดี อ่านตามชื่อ key — name/testId ตามลำดับเดิม, label ไทยไม่มี *, ไม่มี key อื่น
+  const fields = constObjectArray(sf, "FIELDS")
+  expect(fields, "const FIELDS = [...] as const").not.toBeNull()
+  expect(fields!.map((f) => Object.keys(f).sort())).toEqual([0, 1, 2].map(() => ["label", "name", "testId"]))
+  expect(fields!.map((f) => f.name)).toEqual(["old_password", "new_password", "confirm_password"])
+  expect(fields!.map((f) => f.testId)).toEqual(["old-password-input", "new-password-input", "confirm-password-input"])
+  for (const f of fields!) {
+    expect(f.label, f.testId).toMatch(/^[^*]*[฀-๿][^*]*$/)
+  }
+
+  // grid เดียว (คู่ที่ md:) ลูกเป็น FIELDS.map(({ name, label, testId }) => <Controller ...>) ตัวเดียว
   const grids = tagsOf(sf).filter((t) => {
     const cls = (attrs(t, sf).className ?? "").split(/\s+/)
     return cls.includes("grid-cols-1") && cls.includes("md:grid-cols-2")
@@ -306,23 +343,33 @@ test("AC-37 (b) static: profile-password — รหัสผ่านเดิ�
   const grid = grids[0].parent as ts.JsxElement
   const children = grid.children.filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")
   expect(children, "grid มีลูกเป็น FIELDS.map(...) ตัวเดียว").toHaveLength(1)
-  expect(children[0].getText(sf)).toMatch(/^\{FIELDS\.map\(/)
+  const map = (children[0] as ts.JsxExpression).expression
+  expect(map && ts.isCallExpression(map) && map.expression.getText(sf), "FIELDS.map").toBe("FIELDS.map")
   const inGrid = (name: string) => tagsOf(sf).filter((t) => t.tagName.getText(sf) === name && t.pos >= grid.pos && t.end <= grid.end)
   expect(inGrid("Controller")).toHaveLength(1)
-  expect(inGrid("RequiredMark")).toHaveLength(1)
+  expect(attrs(inGrid("Controller")[0], sf).name).toBe("{name}")
+  expect(inGrid("Input")).toHaveLength(0)
+
+  // FieldLabel: htmlFor = id ของ PasswordInput, ลูกมีแค่ {label} + <RequiredMark /> (ไม่มีข้อความตายตัว)
+  const labels = inGrid("FieldLabel")
+  expect(labels).toHaveLength(1)
+  const label = labels[0] as ts.JsxOpeningElement
+  expect(ts.isJsxOpeningElement(label), "FieldLabel มีลูก").toBe(true)
+  const labelChildren = (label.parent as ts.JsxElement).children
+    .filter((c) => !ts.isJsxText(c) || c.text.trim() !== "")
+    .map((c) => c.getText(sf).replace(/\s+/g, " "))
+  expect(labelChildren).toEqual(["{label}", "<RequiredMark />"])
+  expect(attrs(label, sf)["data-testid"]).toBe("${testId}-label")
+
   const inputs = inGrid("PasswordInput").map((t) => attrs(t, sf))
   expect(inputs).toHaveLength(1)
-  expect(inputs[0].required).toBe("")
-  expect(inputs[0].placeholder).toBeUndefined()
-  expect(inGrid("Input")).toHaveLength(0)
-  // รายการ FIELDS: testid ตามลำดับเดิม, label ไทยไม่มี *
-  const fields = /const FIELDS = \[([\s\S]*?)\] as const/.exec(readSource(file))?.[1] ?? ""
-  const rows = Array.from(fields.matchAll(/label: "([^"]+)", testId: "([^"]+)"/g)).map((m) => ({ label: m[1], testId: m[2] }))
-  expect(rows.map((r) => r.testId)).toEqual(["old-password-input", "new-password-input", "confirm-password-input"])
-  for (const r of rows) {
-    expect(r.label, r.testId).toMatch(/[฀-๿]/)
-    expect(r.label, r.testId).not.toContain("*")
-  }
+  const input = inputs[0]
+  expect(input["data-testid"], "PasswordInput data-testid ผูกกับ testId ของ FIELDS").toBe("{testId}")
+  expect(input.id, "PasswordInput id").toBeTruthy()
+  expect(input.id, "id ของ PasswordInput = htmlFor ของ FieldLabel").toBe(attrs(label, sf).htmlFor)
+  expect(input.required, "required").toBe("")
+  expect(input.placeholder).toBeUndefined()
+  expect(input.type, "PasswordInput กำหนด type=password เอง").toBeUndefined()
 })
 
 // ---- SFUI-17 (spec 09 รอบ 49 กฎ 39, 40c, 48; AC-47): ปิดงาน select ----

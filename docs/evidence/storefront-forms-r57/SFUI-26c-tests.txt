@@ -91,3 +91,18 @@ $ npx playwright test --project=chromium --workers=2 <22 spec ที่อ้า
 /th/account scripts=20 gzip=290.2KB
 /th/account/profile scripts=21 gzip=401.9KB
 ส่วนต่าง: /th/account +0.1KB, /th/account/profile +105.3KB (react-hook-form + zod เข้าหน้าโปรไฟล์ครั้งแรก — เกิน 50KB ตาม Non-functional spec 09 รอบ 57; session หลักแจ้งว่าจะมี task ลด bundle แยก)
+
+## แก้ตาม review #745 (REQUEST CHANGES)
+- B1: อักขระ zero-width ใน test เขียนเป็น escape `\u200B` แล้ว — `git diff origin/develop | grep -cP '[\x{200B}-\x{200D}\x{2060}\x{FEFF}]'` = 0
+- B2: static AC-37 (b) ของ profile-password อ่าน `FIELDS` ด้วย TS AST (3 object พอดี อ่านตามชื่อ key), ตรวจว่า `PasswordInput` มี `data-testid={testId}`,
+  `id` ตรงกับ `htmlFor` ของ `FieldLabel`, ลูกของ `FieldLabel` = `{label}` + `<RequiredMark />` เท่านั้น, มี `required`
+  mutation (แก้ profile-password ชั่วคราวแล้วรัน `npx playwright test --project=unit e2e/sfui-13-form-guard.unit.spec.ts -g "AC-37 \(b\)"` จากนั้นคืนไฟล์):
+M1 เพิ่มช่องที่ 4 เรียง key ต่าง: 1 failed
+M2 data-testid ตายตัว: 1 failed
+M3 label อังกฤษตายตัว: 1 failed
+M4 id ไม่ตรง htmlFor: 1 failed
+M5 ลบ required: 1 failed
+  ไฟล์จริง: e2e/sfui-13-form-guard.unit.spec.ts 13 passed
+- nit: ย้ายการตัดช่องว่างของเบอร์ไปไว้ใน `profilePhoneSchema` (`.transform`)
+- หลังแก้: vitest (src/lib/data, src/modules/account, src/lib/forms, src/lib/hooks) 8 ไฟล์ 71 passed · `test:e2e:unit` ทั้งชุด 335 passed · eslint ไฟล์ที่แตะ 0 errors · tsc ผ่าน
+  (ไม่ได้รัน e2e บน stack ซ้ำ — รอบนี้แก้แค่ test/guard และย้าย trim ของเบอร์เข้า schema ซึ่งผลที่ส่งไป Medusa เท่าเดิม unit ครอบแล้ว)

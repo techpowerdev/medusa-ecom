@@ -63,7 +63,7 @@ describe("ProfileName (SFUI-26c)", () => {
 
   it("ช่องว่างล้วน → error ใต้ช่องจาก client, ไม่เรียก action, ไม่มี error ระดับฟอร์ม (กฎ 102a)", async () => {
     await act(async () => root.render(<ProfileName customer={customer} />))
-    await type("first-name-input", "  ​ ")
+    await type("first-name-input", "  \u200B ")
     await click("save-button")
 
     expect(updateCustomerName).not.toHaveBeenCalled()
