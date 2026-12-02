@@ -1,0 +1,56 @@
+# CORE-105 — ผล test (spec 01 กฎข้อ 166, AC-235–236) วันที่ 2026-12-02, Node 22.23.4, prod build (backend :9460, storefront :8460)
+
+## Red (บน develop d1ca5824)
+- unit: src/core-105-qty-select-disabled.test.ts → 3 failed / 4 (product-select-button ไม่ disabled ระหว่างรอ updateLineItem)
+- e2e: storefront build ด้วย item/index.tsx ของ develop
+$ npx playwright test --project=chromium e2e/core-105-cart-row-long-title.spec.ts
+Error: product-unit-price right ≤ viewport
+Expected: <= 375
+Received:    746.765625
+1 failed
+
+## Green — unit (หลัง merge origin/develop c6fd510f)
+$ npx vitest run src/core-105-qty-select-disabled.test.ts
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > ก่อนเลือก: ใช้ได้ 769ms
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > เลือกจำนวนใหม่ → disabled + data-disabled ระหว่างรอ, สำเร็จ → ใช้ได้อีก ไม่มี error 333ms
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > ล้ม (stock ไม่พอ) → ใช้ได้อีก และแสดง error ตามกฎข้อ 106 237ms
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > action reject → ใช้ได้อีก (ข้อความ fallback) 141ms
+      Tests  4 passed (4)
+$ npx vitest run (ทั้งชุด storefront)
+ Test Files  172 passed (172)
+      Tests  2433 passed (2433)
+$ pnpm lint && pnpm typecheck → 0 error (exit 0)
+
+## Green — e2e (prod build)
+$ npx playwright test --project=chromium e2e/core-105-cart-row-long-title.spec.ts
+✓  1 [chromium] › e2e/core-105-cart-row-long-title.spec.ts:28:5 › AC-235: ชื่อคำเดียวยาวใน items-table ของ checkout ตัดในเซลล์ ราคาต่อชิ้นไม่ถูกดันออกนอกจอที่ 375/390 (2.7s)
+1 passed (3.1s)
+
+## Regression e2e ทุก spec ที่อ้าง product-select-button / items-table / แถวสินค้า (ก่อน merge develop)
+$ npx playwright test --project=chromium --workers=2 e2e/{core-105,core-47,core-66,core-67,fs-34,sfui-24c,core-14g,core-19c,core-42,core-44,core-48,flash-sale-fs15,pay-18,sfui-16-select,sfui-20-address,sfui-21d-alert,sfui-3b-sheet,sfui-3c-select,core-72,fs-21}*.spec.ts
+1 failed
+56 passed (3.1m)
+- ล้ม 1: sfui-24c AC-202 (e) (Stripe — รอ order-pay-paid) เพราะรอบแรกไม่ได้เปิด stripe listen → เปิด stripe listen แล้วรันซ้ำ:
+2 passed (21.7s)
+
+## หลัง merge origin/develop (train #718 — PAY-30 แตะ cart.ts + e2e ใหม่ที่ใช้ product-select-button)
+$ npx playwright test --project=chromium --workers=2 e2e/{core-105,pay-30-cart-edit-paid-message,sfui-16-select,core-44,core-48,sfui-3c-select,core-72}*.spec.ts
+20 passed (1.6m)
+
+## แก้ qa #725 D-1 — focus กลับ product-select-button หลังอัปเดตเสร็จ (เลือกด้วยคีย์บอร์ด)
+### Red (ก่อนแก้ — commit 5db22514)
+- unit: src/core-105-qty-select-disabled.test.ts "เลือกด้วยคีย์บอร์ด → หลังอัปเดตเสร็จ focus กลับ trigger" → 1 failed / 6 (activeElement ≠ trigger)
+$ npx playwright test --project=chromium e2e/core-105-cart-row-long-title.spec.ts -g "คีย์บอร์ด"
+Error: expect(locator).toBeFocused() failed
+Expected: focused
+Received: inactive
+1 failed
+### Green
+$ npx vitest run src/core-105-qty-select-disabled.test.ts → Tests 6 passed (6) (รวม "ย้าย focus ไปที่อื่นระหว่างรอ → ไม่ดึง focus กลับ")
+$ npx vitest run (ทั้งชุด storefront)
+ Test Files  172 passed (172)
+      Tests  2435 passed (2435)
+$ pnpm lint && pnpm typecheck → 0 error (exit 0)
+$ npx playwright test --project=chromium --workers=2 e2e/{core-105-cart-row-long-title,sfui-16-select,core-48-cart-insufficient-stock,core-44-cart-summary-qty,sfui-3c-select}.spec.ts
+16 passed (55.3s)
+$ pnpm --filter storefront test:e2e:unit evidence-budget → 1 passed

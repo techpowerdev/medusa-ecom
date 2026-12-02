@@ -1,5 +1,12 @@
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Metadata } from "next"
-import Link from "next/link"
+
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+} from "@/components/ui/pagination"
 
 import { listCustomerEvouchers } from "@lib/data/evouchers"
 import { VOUCHERS_PAGE_SIZE, vouchersHasNext } from "@lib/util/evoucher"
@@ -48,35 +55,47 @@ export default async function Vouchers(props: Props) {
         </p>
       )}
       {(hasPrev || hasNext) && (
-        <nav
-          aria-label="แบ่งหน้าบัตรกำนัล"
-          className="mt-8 flex items-center justify-between text-xs leading-5 font-normal"
-          data-testid="vouchers-pagination"
-        >
-          {hasPrev ? (
-            <Link
-              href={`?page=${pagination.page - 1}`}
-              className="underline"
-              data-testid="vouchers-prev"
-            >
-              หน้าก่อนหน้า
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-muted-foreground">หน้า {pagination.page}</span>
-          {hasNext ? (
-            <Link
-              href={`?page=${pagination.page + 1}`}
-              className="underline"
-              data-testid="vouchers-next"
-            >
-              หน้าถัดไป
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
+        // CORE-108 (spec 01 กฎข้อ 169c): `Pagination` ของ shadcn แบบ spec 09 กฎ 66 — ปุ่มก่อน/ถัดไปเป็น `PaginationLink`
+        // (testid/href `?page=n` เดิม), หน้าปัจจุบันเป็น `PaginationLink isActive`
+        <div className="mt-8">
+          <Pagination aria-label="แบ่งหน้าบัตรกำนัล" data-testid="vouchers-pagination">
+            <PaginationContent>
+              {hasPrev && (
+                <PaginationItem>
+                  <PaginationLink
+                    href={`?page=${pagination.page - 1}`}
+                    size="default"
+                    data-testid="vouchers-prev"
+                  >
+                    <ChevronLeft aria-hidden="true" />
+                    หน้าก่อนหน้า
+                  </PaginationLink>
+                </PaginationItem>
+              )}
+              <PaginationItem>
+                <PaginationLink
+                  href={`?page=${pagination.page}`}
+                  size="default"
+                  isActive
+                >
+                  หน้า {pagination.page}
+                </PaginationLink>
+              </PaginationItem>
+              {hasNext && (
+                <PaginationItem>
+                  <PaginationLink
+                    href={`?page=${pagination.page + 1}`}
+                    size="default"
+                    data-testid="vouchers-next"
+                  >
+                    หน้าถัดไป
+                    <ChevronRight aria-hidden="true" />
+                  </PaginationLink>
+                </PaginationItem>
+              )}
+            </PaginationContent>
+          </Pagination>
+        </div>
       )}
     </div>
   )

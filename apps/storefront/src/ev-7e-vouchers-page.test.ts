@@ -56,6 +56,35 @@ describe("หน้า vouchers แบ่งหน้า (กฎข้อ 29a)",
     expect(count(html, "vouchers-next")).toBe(0)
   })
 
+  // CORE-108 (spec 01 กฎข้อ 169c, AC-240): ประกอบจาก `Pagination` ของ shadcn — ปุ่มก่อน/ถัดไปเป็น `PaginationLink`
+  // คง testid/href เดิม, หน้าปัจจุบันเป็น `PaginationLink isActive` (aria-current="page") "หน้า n"
+  it("vouchers-pagination ใช้ Pagination ของ shadcn คง testid/href และข้อความไทย", async () => {
+    listCustomerEvouchers.mockResolvedValue({
+      evouchers: Array.from({ length: 20 }, (_, i) => voucher(20 + i)),
+      count: 45,
+    })
+    const html = await renderPage("2")
+    expect(html).toMatch(/<nav[^>]*data-slot="pagination"[^>]*data-testid="vouchers-pagination"|<nav[^>]*data-testid="vouchers-pagination"[^>]*data-slot="pagination"/)
+    const link = (testId: string) =>
+      html.match(new RegExp(`<a[^>]*data-testid="${testId}"[^>]*>([\\s\\S]*?)</a>`)) ?? []
+    const [prevTag, prevBody] = link("vouchers-prev")
+    const [nextTag, nextBody] = link("vouchers-next")
+    for (const [tag, body, href, text] of [
+      [prevTag, prevBody, "?page=1", "หน้าก่อนหน้า"],
+      [nextTag, nextBody, "?page=3", "หน้าถัดไป"],
+    ]) {
+      expect(tag).toContain('data-slot="pagination-link"')
+      expect(tag).toContain(`href="${href}"`)
+      expect(tag).not.toMatch(/class="[^"]*\bunderline\b/)
+      expect(body).toContain(text)
+      expect(body).toMatch(/<svg/)
+    }
+    const current = html.match(/<a[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/a>/g) ?? []
+    expect(current).toHaveLength(1)
+    expect(current[0]).toContain('data-slot="pagination-link"')
+    expect(current[0]).toContain("หน้า 2")
+  })
+
   it("ไม่เกิน 20 รายการ → ไม่มีปุ่มแบ่งหน้า", async () => {
     listCustomerEvouchers.mockResolvedValue({ evouchers: [voucher(1)], count: 1 })
     const html = await renderPage()
