@@ -1,6 +1,7 @@
 import { Locator, Page } from "@playwright/test"
 
 import { MISSING_ADDRESS_MESSAGE } from "../src/lib/util/address-required"
+import { SAVE_FAILED_MESSAGE } from "../src/lib/util/action-fallback"
 import { INSUFFICIENT_INVENTORY_MESSAGE } from "../src/lib/util/insufficient-inventory"
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { expect, test } from "./support/fixtures"
@@ -157,7 +158,7 @@ test("AC-70 (3) บัญชี: address-error ใน modal และ error-mess
         isServerAction(route.request()) ? route.fulfill({ status: 500, body: "Internal Server Error" }) : route.continue()
     )
     await modal.getByTestId("save-button").click()
-    await expectAlert(modal.getByTestId("address-error"))
+    await expectAlert(modal.getByTestId("address-error"), SAVE_FAILED_MESSAGE)
     await page.unroute(addressesPage)
     await modal.getByTestId("cancel-button").click()
   })

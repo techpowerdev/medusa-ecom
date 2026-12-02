@@ -194,6 +194,23 @@ test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อย�
     })
     await expectRequiredProvince(page, billing, "billing-province-input", billing.getByTestId("save-button"))
   })
+
+  // SFUI-26d (review #744 blocker 1, spec 01 กฎข้อ 121b ที่ยังมีผลจน SFUI-26e): action คืน fieldErrors แล้ว — ฟอร์มใบเสร็จของโปรไฟล์ (ยังไม่ย้าย)
+  // ต้องยังแสดงข้อความไทยระดับฟอร์มเท่า develop และไม่บันทึก ทั้งช่องว่างล้วนและ zero-width (escape `\uXXXX` — บทเรียน CORE-58)
+  await step("ที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดช่องว่างล้วน/zero-width → error-message = MISSING_ADDRESS_MESSAGE และไม่บันทึก", async () => {
+    const billing = page.getByTestId("account-billing-address-editor")
+    const billingAddresses = async () =>
+      (await ok(await request.get(`${BACKEND_URL}/store/customers/me/addresses`, { headers: headersOf(pk, customer) }), "addresses"))
+        .addresses.filter((a: { is_default_billing: boolean }) => a.is_default_billing)
+    for (const blank of ["   ", "\u200B \u2060"]) {
+      await billing.getByTestId("billing-province-input").fill(blank)
+      const saved = waitForServerAction(page)
+      await billing.getByTestId("save-button").click()
+      await saved
+      await expect(billing.getByTestId("error-message")).toContainText(MISSING_ADDRESS_MESSAGE)
+      expect(await billingAddresses(), "ไม่บันทึกที่อยู่ใบเสร็จ").toEqual([])
+    }
+  })
 })
 
 // SFUI-20b (spec 09 กฎ 70, AC-63 — ADR-034 D5, owner: ซ่อนประเทศ ส่ง th): ทั้ง 5 ฟอร์มไม่มีช่องประเทศ มี hidden `country_code` = th

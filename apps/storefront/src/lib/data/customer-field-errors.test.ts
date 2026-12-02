@@ -80,7 +80,7 @@ describe("addCustomerAddress (AC-265)", () => {
   })
 
   it("หลายช่องว่าง (รวม zero-width) → error ทุกช่องตาม name", async () => {
-    const result = await add(addressForm({ first_name: "​", province: " ⁠ " }))
+    const result = await add(addressForm({ first_name: "\u200B", province: " \u2060 " }))
     expect(result).toEqual({
       success: false,
       error: null,
@@ -100,7 +100,7 @@ describe("updateCustomerAddress (AC-265)", () => {
     (await import("@lib/data/customer")).updateCustomerAddress({}, (form.set("addressId", "addr_1"), form))
 
   it("postal_code = ช่องว่างล้วน → fieldErrors ของ postal_code ไม่เรียก updateAddress", async () => {
-    expect(await edit(addressForm({ postal_code: " ﻿ " }))).toEqual({
+    expect(await edit(addressForm({ postal_code: " \uFEFF " }))).toEqual({
       success: false,
       error: null,
       fieldErrors: { postal_code: "กรุณากรอกรหัสไปรษณีย์" },
