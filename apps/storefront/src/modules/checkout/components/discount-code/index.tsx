@@ -2,22 +2,24 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import React from "react"
+import { Controller } from "react-hook-form"
 
 import { applyPromotions } from "@lib/data/cart"
+import { discountSchema, PROMOTION_FAILED, PROMOTION_NOT_APPLICABLE } from "@lib/forms/discount"
+import { useActionForm } from "@lib/hooks/use-action-form"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { convertToLocale } from "@lib/util/money"
 import { isCustomerCode } from "@lib/util/price-breakdown"
 import { HttpTypes } from "@medusajs/types"
-import Input from "@modules/common/components/input"
 import Trash from "@modules/common/icons/trash"
 import ErrorMessage from "../error-message"
 import { SubmitButton } from "../submit-button"
 
-const PROMOTION_NOT_APPLICABLE =
-  "ใช้โค้ดนี้ไม่ได้ โค้ดอาจหมดอายุหรือไม่ตรงเงื่อนไขของตะกร้า"
-export const PROMOTION_FAILED = "ใช้โค้ดส่วนลดนี้ไม่ได้ กรุณาตรวจสอบโค้ดอีกครั้ง"
+export { PROMOTION_FAILED } from "@lib/forms/discount"
 /** CORE-36 (กฎข้อ 94): ลบโค้ดล้มด้วยเหตุที่ไม่ใช่ auth — ข้อความเฉพาะการลบ ไม่ใช้ข้อความของการใส่โค้ด */
 export const PROMOTION_REMOVE_FAILED = "ลบโค้ดส่วนลดไม่สำเร็จ กรุณาลองอีกครั้ง"
 
@@ -44,21 +46,25 @@ export const submitPromotionCodes = async (
   return ""
 }
 
+/** state ของการใส่โค้ด (SFUI-26g กฎ 94 แถว 26g): error ของการใส่โค้ดผูกช่อง `code` */
+type ApplyState = { fieldErrors?: { code: string } } | null
+
+const INPUT_ID = "promotion-input"
+const INPUT_ERROR_ID = `${INPUT_ID}-error`
+
 type DiscountCodeProps = {
   cart: HttpTypes.StoreCart
 }
 
 const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
   const [isOpen, setIsOpen] = React.useState(false)
-  const [errorMessage, setErrorMessage] = React.useState("")
-  const errorId = React.useId()
+  // SFUI-26g (กฎ 102d; session หลัก 2026-12-02 Q2 = ค): error ของการลบโค้ด = ระดับฟอร์ม (Alert นอก isOpen — กฎ 85)
+  // error ของการใส่โค้ด = fieldErrors.code ของ action → FieldError ใต้ discount-input
+  const [removeError, setRemoveError] = React.useState("")
   // CORE-36 (กฎข้อ 94): โค้ดที่กำลังลบ (แสดงสถานะ) + ref กันคลิกซ้อนใน tick เดียว ก่อน state re-render (แบบ CORE-27)
   // CORE-40 (กฎข้อ 98a): ref/สถานะเดียวกันกันทั้งการใส่และการลบ — action โค้ดค้างได้ทีละหนึ่ง
   const [removingCode, setRemovingCode] = React.useState<string | null>(null)
-  // การใส่โค้ดเป็น form action (transition) — state ธรรมดาไม่ commit จนจบ action จึงใช้ useOptimistic (คืนเป็น false เองเมื่อจบ)
-  const [applying, setApplying] = React.useOptimistic(false)
   const busyRef = React.useRef(false)
-  const busy = applying || removingCode !== null
   // CORE-40 (กฎข้อ 98b): ชุดโค้ดจาก action ที่สำเร็จล่าสุด ผูกกับ prop `cart.promotions` ที่เห็นตอนนั้น —
   // prop เปลี่ยน (cart refresh แล้ว) = ข้อมูลใหม่กว่า → กลับไปใช้ prop
   const latestRef = React.useRef<{
@@ -86,11 +92,12 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     }
     busyRef.current = true
     setRemovingCode(code)
-    // CORE-34 (กฎข้อ 92): ล้าง error ของรอบก่อนก่อนส่ง แบบเดียวกับ addPromotionCode
-    setErrorMessage("")
+    // CORE-34 (กฎข้อ 92): ล้าง error ของรอบก่อน (ทั้งของการใส่และการลบ) ก่อนส่ง
+    setRemoveError("")
+    form.clearErrors("code")
 
     try {
-      setErrorMessage(
+      setRemoveError(
         await submitPromotionCodes(
           knownCodes().filter((c) => c !== code),
           undefined,
@@ -104,40 +111,50 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     }
   }
 
-  const addPromotionCode = async (formData: FormData) => {
+  // SFUI-26g (กฎ 94 แถว 26g): closure ฝั่ง client เป็น action ของ useActionForm — คืน state แทน setState ของ error
+  const addPromotionCode = async (prev: ApplyState, formData: FormData): Promise<ApplyState> => {
     if (busyRef.current) {
-      return
+      return prev
     }
     // ส่งช่องว่าง = ล้าง error ของรอบก่อนแล้วจบ (พฤติกรรมเดิมก่อน CORE-40)
-    setErrorMessage("")
+    setRemoveError("")
     // CORE-4j (กฎข้อ 73a): trim ช่องว่างหัวท้ายก่อนส่ง — ไม่แปลงตัวพิมพ์ (Medusa เทียบตัวพิมพ์)
     const code = formData.get("code")?.toString().trim()
     if (!code) {
-      return
+      return null
     }
     busyRef.current = true
-    setApplying(true)
 
-    const input = document.getElementById("promotion-input") as HTMLInputElement
-
+    let message: string
     try {
       const codes = knownCodes()
       codes.push(code)
       // CORE-4g (กฎข้อ 63b): Medusa ตอบ 200 แต่ไม่ใส่ code ที่ใช้ไม่ได้ (หมดอายุ/ไม่ตรงเงื่อนไข) — แจ้งผู้ใช้ ไม่เงียบ
-      setErrorMessage(await submitPromotionCodes(codes, code, PROMOTION_FAILED, rememberCodes))
+      message = await submitPromotionCodes(codes, code, PROMOTION_FAILED, rememberCodes)
     } finally {
       busyRef.current = false
     }
 
-    if (input) {
-      input.value = ""
-    }
+    // ล้างช่องหลังส่งทุกครั้ง (พฤติกรรมเดิม) — setValue ไม่ตรวจ schema จึงไม่ล้าง error ที่คืนด้านล่าง
+    form.setValue("code", "")
+    return message ? { fieldErrors: { code: message } } : null
   }
+
+  const { form, isPending, formProps } = useActionForm({
+    schema: discountSchema,
+    action: addPromotionCode,
+    initialState: null as ApplyState,
+    defaultValues: { code: "" },
+  })
+  const busy = isPending || removingCode !== null
+  const codeError = form.formState.errors.code?.message ?? ""
+  // CORE-28 (กฎข้อ 85): error ของการใส่โค้ดยังเห็นเมื่อปิดช่อง — แสดงที่ระดับฟอร์มแทนจนกว่าจะเปิดช่องอีกครั้ง
+  const formError = removeError || (isOpen ? "" : codeError)
 
   return (
     <div className="w-full bg-white flex flex-col">
       <div className="text-sm leading-[1.4rem]">
-        <form action={(a) => addPromotionCode(a)} className="w-full mb-5">
+        <form {...formProps} className="w-full mb-5">
           <Label className="flex gap-x-1 my-2 items-center">
             {/* SFUI-23 (spec 09 กฎ 84): -ml-4 ให้ข้อความชิดซ้าย <form> (padding/พื้นที่กดคงตาม default) */}
             <Button
@@ -156,24 +173,43 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
           </Label>
 
           {isOpen && (
-            // SFUI-12b (spec 09 กฎ 28, 32d): ช่องของ common/components/input (label "โค้ดส่วนลด" เหนือช่อง) — items-end ให้ปุ่มชิดแนวล่างเดียวกับช่อง
-            // promotion-error คงเป็นระดับฟอร์ม (CORE-28) แต่ช่องอ้างด้วย aria-describedby เมื่อมีข้อความ
-            <div className="flex w-full items-end gap-4">
-              {/* SFUI-5c: คง div ห่อเดิมของ Input ใน shim (ความกว้างช่อง/ปุ่มเท่าเดิม) */}
+            // SFUI-26g (spec 09 กฎ 99, 102d): Controller → Field → FieldLabel → Input → FieldError (promotion-error) ตามคู่มือ RHF ของ shadcn
+            // items-start + ปุ่มเว้นบนเท่าความสูง label + gap ของ Field (leading-snug ของ text-sm + gap-3) — ปุ่มตรงแนวช่องเสมอ
+            // แม้ FieldError ทำให้ Field สูงขึ้น (เดิม items-end ซึ่งพาปุ่มลงไปข้างข้อความ error)
+            <div className="flex w-full items-start gap-4">
+              {/* SFUI-5c: คง div ห่อเดิมของช่อง (ความกว้างช่อง/ปุ่มเท่าเดิม) */}
               <div className="flex flex-col gap-1">
-                <Input
-                  label="โค้ดส่วนลด"
-                  id="promotion-input"
+                <Controller
                   name="code"
-                  type="text"
-                  autoFocus={false}
-                  aria-describedby={errorMessage ? errorId : undefined}
-                  data-testid="discount-input"
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid || undefined}>
+                      <FieldLabel htmlFor={INPUT_ID} data-testid="discount-input-label">
+                        โค้ดส่วนลด
+                      </FieldLabel>
+                      <Input
+                        {...field}
+                        id={INPUT_ID}
+                        type="text"
+                        autoFocus={false}
+                        aria-invalid={fieldState.invalid || undefined}
+                        aria-describedby={fieldState.invalid ? INPUT_ERROR_ID : undefined}
+                        data-testid="discount-input"
+                      />
+                      {fieldState.invalid && (
+                        <FieldError id={INPUT_ERROR_ID} data-testid="promotion-error">
+                          {fieldState.error?.message}
+                        </FieldError>
+                      )}
+                    </Field>
+                  )}
                 />
               </div>
               <SubmitButton
                 variant="outline"
+                className="mt-[calc(var(--text-sm)*var(--leading-snug)+var(--spacing)*3)]"
                 disabled={busy}
+                isLoading={isPending}
                 data-testid="discount-apply-button"
               >
                 ใช้โค้ด
@@ -181,8 +217,8 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
             </div>
           )}
 
-          {/* CORE-28 (กฎข้อ 85): error ของการใส่/ลบโค้ดต้องเห็นแม้ช่องใส่โค้ดปิด */}
-          <ErrorMessage id={errorId} error={errorMessage} data-testid="promotion-error" />
+          {/* CORE-28 (กฎข้อ 85): error ของการลบโค้ด (และของการใส่โค้ดขณะช่องปิด) ต้องเห็นแม้ช่องใส่โค้ดปิด */}
+          <ErrorMessage error={formError} data-testid="promotion-error" />
         </form>
 
         {promotions.length > 0 && (
