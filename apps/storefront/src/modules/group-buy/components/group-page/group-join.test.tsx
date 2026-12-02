@@ -181,16 +181,19 @@ describe("AC-279 (1) group-join: <form> + react-hook-form (กฎ 107)", () => {
     expect(byTestId("group-units-limit")).toBeNull()
   })
 
-  it("GB_UNITS_LIMIT_EXCEEDED → group-join-error ตามเดิม (คำถามค้าง: กฎ 107c vs e2e group-buy-join ที่ห้ามแก้)", async () => {
+  it("GB_UNITS_LIMIT_EXCEEDED → group-units-limit = ข้อความของ code และ group-join-error = 0 (กฎ 107c)", async () => {
     render(3)
     await loadShipping()
     chooseByKeyboard("group-shipping-option", "so_standard")
     joinGroupBuy.mockResolvedValueOnce({ error: "GB_UNITS_LIMIT_EXCEEDED" })
     await join()
-    expect(byTestId("group-join-error")!.textContent).toContain(
+    expect(byTestId("group-units-limit")!.textContent).toBe(
       groupJoinActionMessage("GB_UNITS_LIMIT_EXCEEDED", { maxUnitsPerPerson: 3 })
     )
-    expect(byTestId("group-units-limit")).toBeNull()
+    expect(byTestId("group-join-error")).toBeNull()
+    // focus ช่องจำนวนแถวแรก (error ของรายการ) — setFocus ของ RHF ใช้ setTimeout หลัง effect
+    await flush()
+    expect(document.activeElement).toBe(byTestId("group-selection-quantity"))
   })
 
   it("GB_SHIPPING_PROFILE_NOT_COVERED → group-shipping-option-error ผูกกับช่อง; เลือกวิธีจัดส่งอื่น → error หาย", async () => {

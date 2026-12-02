@@ -1449,7 +1449,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
 - AC-272 (ทุก task รอบ 57) reviewer: `git diff origin/develop --stat -- apps/backend` ว่าง; `package.json`/lockfile เปลี่ยนเฉพาะใน 26a; ไฟล์ใน `src/components/ui/` เปลี่ยนเฉพาะ `spinner.tsx` ใหม่ใน 26j
   (`--dry-run --diff` ได้ "No changes." ทุกตัว — บันทึกใน PR); AC-5 (baseline testid/ข้อความไทย), AC-17 (390px), AC-19 ผ่าน; e2e storefront ทั้งชุดผ่านใน CI;
   PR 26b และ 26k แนบขนาด First Load JS ของ `/[countryCode]/account` และ `/[countryCode]/checkout` จาก `next build` ก่อน/หลัง
-- AC-279 (SFUI-26l, กฎ 107) (1) unit ใหม่ `src/modules/group-buy/components/group-page/group-join.test.tsx` (render จริง ไม่ mock RHF/Select; mock `prepareGroupCart`/`joinGroupBuy`):
+- AC-279 (SFUI-26l, กฎ 107) ☑ SFUI-26l — (1) unit ใหม่ `src/modules/group-buy/components/group-page/group-join.test.tsx` (render จริง ไม่ mock RHF/Select; mock `prepareGroupCart`/`joinGroupBuy`):
   `joinGroupBuy` คืน `{ error: "GB_UNITS_LIMIT_EXCEEDED" }` → `group-units-limit` = ข้อความของ code นั้น และ `group-join-error` = 0; `GB_SHIPPING_PROFILE_NOT_COVERED` → `group-shipping-option-error` = ข้อความของ code,
   `group-shipping-option` `aria-invalid="true"` + `aria-describedby` มี id ของ error, เลือกวิธีจัดส่งอื่น → error หาย; `GB_GROUP_FULL` → `group-join-error` ข้อความเดิม ไม่มีช่องใด `aria-invalid`;
   แก้ `group-selection-quantity` เป็น `0` → `group-selection-quantity-error` ไม่ว่างและ `joinGroupBuy` ไม่ถูกเรียก; dblclick `group-join-button` → `joinGroupBuy` 1 ครั้ง;
@@ -1459,6 +1459,8 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
       `sfui-5e-features.spec.ts`, `sfui-8-floating-label.spec.ts` (ขั้น group buy), `sfui-9e-font.spec.ts`, `sfui-12c-feature-forms.spec.ts`, `sfui-16-select.spec.ts` (ส่วน 16a), `sfui-18-thai-address.spec.ts`,
       `sfui-19-button-size.spec.ts`, `sfui-21e-action-errors.spec.ts`, `sfui-25a-manual-findings.spec.ts`, `sfui-21-consistency.unit.spec.ts` (ทุกไฟล์ที่ grep พบ testid `group-*` ของไฟล์นี้ ณ `97211f94`);
       แก้ได้เฉพาะ `sfui-13-form-guard.unit.spec.ts` แถว allow-list ของ `group-join.tsx` (ใน 26k ตาม AC-271)
+      และ `group-buy-join.spec.ts` test "join ตอบ 409 GB_UNITS_LIMIT_EXCEEDED" ให้คาดข้อความเดิมที่ `group-units-limit` แทน `group-join-error` ตามกฎ 107c
+      (session หลัก 2026-12-02 — เดิมขัดกับ AC-279 (1); test เดียวกันของ `GB_GROUP_FULL` ยังคาด `group-join-error`)
 
 ### Non-functional
 - concurrency: กันกดซ้ำตามกฎ 100d (dblclick = 1 action) — ไม่เพิ่มกลไก backend; server action ตรวจ schema ก่อนเรียก Medusa (ไม่มี request ที่รู้ว่าจะล้ม)

@@ -47,9 +47,9 @@ const JOIN_FAILED = "เข้าร่วมไม่สำเร็จ กร�
 
 /**
  * SFUI-26l (spec 09 กฎ 94 แถว 26l, 107c): code ของ join ที่ระบุช่องได้ → ช่องนั้น (ข้อความเดิมของ group-join-error.ts); code อื่น → group-join-error
- * GB_UNITS_LIMIT_EXCEEDED คงที่ group-join-error — e2e group-buy-join.spec.ts (AC-279 (3) ห้ามแก้) ยังคาด group-join-error ของ code นี้ (คำถามค้างใน PR)
  */
 const FIELD_OF_CODE: Partial<Record<GroupJoinActionError, "selection" | "shipping_option_id">> = {
+  GB_UNITS_LIMIT_EXCEEDED: "selection",
   GB_ITEMS_NOT_ELIGIBLE: "selection",
   GB_SHIPPING_PROFILE_NOT_COVERED: "shipping_option_id",
 }
@@ -72,6 +72,8 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
   const [busy, setBusy] = useState(false)
   const [joined, setJoined] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // นับคำขอ focus — effect รันแม้ busy true→false ถูก batch เป็น render เดียว
+  const [focusTick, setFocusTick] = useState(0)
 
   const schema = useMemo(() => groupJoinSchema(maxUnitsPerPerson), [maxUnitsPerPerson])
   const form = useForm<GroupJoinValues>({
@@ -117,7 +119,7 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
     if (busy || !focusAfter.current) return
     form.setFocus(focusAfter.current)
     focusAfter.current = null
-  }, [busy, form])
+  }, [busy, focusTick, form])
 
   // รายการหรือที่อยู่เปลี่ยน → cart ที่เตรียมไว้ใช้ไม่ได้แล้ว เริ่ม (c1) ใหม่ด้วย cart ใหม่ (ไม่แก้ cart เดิมซ้ำ)
   const resetPrepared = () => {
@@ -188,6 +190,7 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
         if (field) {
           form.setError(field, { type: "server", message })
           focusAfter.current = field === "selection" ? "selection.0.quantity" : field
+          setFocusTick((t) => t + 1)
         } else {
           setError(message)
         }
