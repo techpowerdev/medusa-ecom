@@ -130,23 +130,32 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - (review #731 nit 2/3 — CORE-114) action ล้มหลัง remount → ลูกค้าเห็นแค่ `payment-session-pending-error` ตอน 10 วินาที (เกิดยาก); unit (2) ไม่ assert refresh 1 ครั้ง / ไม่มีเคส action ล้มแล้วล้างค่า
   - (review #715 nit 2 — PAY-29) PromptPay: `getPromptPayState` ที่ค้างก่อน 401 อาจ `finish()` → push ซ้ำไป `payment_received` (ไม่กระทบเงิน) — เช็ก `sessionLost.current` หลัง await
   - (review #717 nit 1/2/4 — CORE-112) `payment-choice.ts` ใช้ `useRef` ผ่าน context แทน factory · ไม่มี unit "renew ได้ error แล้ว radio กลับมาใช้ได้" · ค่าที่จำไว้ไม่เช็กกับ `availablePaymentMethods`
+  - (review #715 nit 3 — PAY-29) timer QR `expire()` อาจทำงานหลัง `sessionLost` ก่อน navigation จบ
+  - (review #713 nit 1/2 — PAY-31) ไม่มี unit ว่าปุ่มบัตร disabled ระหว่าง `confirmPayment` pending หลัง `failed=true` · e2e ใช้ `waitForTimeout(2_000)`
   - (review #716 nit 2 — PAY-30) export `ADDRESS_SAVE_FAILED` จาก `cart.ts` ให้ test import แทนพิมพ์ซ้ำ
 - storefront UI
   - **(qa #716, builder CORE-105 — ลูกค้าเห็น) `/cart` แบบ full ที่ 1280: กล่อง `w-max` ที่ครอบปุ่มลบ + จำนวนใน `cart/components/item/index.tsx` กว้างตามข้อความ `cart-item-remove-error` ของ `DeleteButton` → ดันคอลัมน์ราคาออกขอบ (นอกขอบเขต CORE-105 ซึ่งแก้ `items-table` ของ checkout) — เสนอ task ใหม่**
-  - **(review #725 nit 1 — a11y) Select จำนวนในตะกร้า: เลือกด้วยคีย์บอร์ดแล้วโฟกัสหลุดตอน disabled และไม่กลับมาหลัง enabled** · nit 2: `min-w-0` บน `td` แทบไม่มีผล / ใช้ `wrap-anywhere` ของ Tailwind v4 ได้
+  - **(qa CORE-107 — ลูกค้าเห็น, มีก่อนรอบ 56; `docs/evidence/r56/CORE-107/REPORT.md`) ที่ 1024 กล่อง `edit-address-button` เลยขอบขวาของ `addresses-section` 16px**
   - (builder CORE-107) หน้า order ที่ 390 ส่วน "การชำระเงิน" ตัดคำไทยกลางคำ ("ชำระเงินแบบแมน / นวล")
   - (qa #724 — CORE-108) vouchers `?page=99` เกินหน้าสุดท้าย → "ยังไม่มีบัตรกำนัล" ควรปัดไปหน้าสุดท้ายแบบ orders (AC-167) · double-click chip ลบ 2 ตัว (มีก่อนรอบ 56)
   - (review #727 nit — CORE-111) `product-actions/index.tsx:18` import `isRedirectError` จาก path ภายในของ Next (`next/dist/client/components/redirect-error`) — ตรวจตอน bump Next ·
     `getDefaultVariant` ซ้ำ (`:110`) · catch ตอน redirect ยัง `setAddError` (error แวบก่อนเปลี่ยนหน้า)
   - (review #723 nit — CORE-106) span `cart-shipping` ไม่มี `whitespace-nowrap`/`gap-x-2` · ไม่มี unit ระดับหน้า cart ที่ผสม digital + physical
-  - (CORE-110) กรณี (ก) `listOrders` ล้ม ไม่มีลิงก์ "ดูทั้งหมด" (spec ระบุเฉพาะ (ข)) — ถ้าต้องการต้องแก้ spec
+  - (CORE-110) กรณี (ก) `listOrders` ล้ม ไม่มีลิงก์ "ดูทั้งหมด" (spec ระบุเฉพาะ (ข)) — ถ้าต้องการต้องแก้ spec ·
+    (review #722 nit 1/2) test (ก) ไม่ assert ว่าไม่มี `overview-orders-view-all` · JSDoc `hasGroupOrders` อ้างแค่กฎข้อ 154a
+  - (review #725 nit 2 — CORE-105) `min-w-0` บน `td` แทบไม่มีผล / ใช้ `wrap-anywhere` ของ Tailwind v4 ได้
+  - (review #724 nit 1 — CORE-108) `PaginationLink` ของ vouchers เป็น `<a>` → โหลดใหม่ทั้งหน้า (ถ้าจะทำ client navigation ใช้รูปแบบของ `store/components/pagination`)
+  - (review #714 nit 1 — CORE-113) unit เคส browser ตรวจแค่ว่าไม่มี "(n)" ไม่ได้ตรวจสถานะ error ของ nav (กฎข้อ 135/153c)
+  - (review #708 nit 3 — CORE-99) static กฎข้อ 155 ตรวจแค่ `<button`/`<Button` — ยังไม่ครอบ component ที่ render `<button>` ข้างใน (`SubmitButton`, `*Trigger` ของ Radix, `Checkbox`) และลิงก์รูปแบบอื่น (`PaginationLink`)
 - flash / group buy
   - **(qa #729 — ลูกค้าเห็น) สินค้าที่อยู่ทั้ง flash และ group buy: การ์ด group buy หน้าแรกแสดงราคา group (฿900) ขณะที่การ์ด flash แสดง ฿800 — ไม่สอดคล้อง (นอกขอบเขต FS-44)**
   - (review #711 nit 1 — CORE-109) ป้าย `flash-card-sold-out` (nowrap) ล้นการ์ด ~4px ที่ 320px (CORE-50 กฎข้อ 108 รองรับ 320) — ไม่ทับการ์ดข้าง ไม่ scroll แนวนอน; ยอมรับหรือแก้ (เช่น nowrap เฉพาะ ≥ 360)
   - (review #719 nit 1/2/3 — FS-43) `listFlashCampaignProductIds` (404 → `null` / error → 0) และตัวกรอง `ends_at` ใน page ยังไม่มี vitest · `listActiveFlashCampaigns` ล้มชั่วคราว → แคมเปญที่ยัง active ขึ้น "สิ้นสุดแล้ว" + noindex
     (spec 03 กฎข้อ 50c ยอมรับไว้) · option `offset` ยังไม่มีผู้เรียก
   - (FS-43/44) ข้อความ banner default: FS-44 เพิ่ม `FLASH_CAMPAIGN_BANNER_DEFAULT` ("ราคาพิเศษช่วงเวลาจำกัด") แล้ว แต่ `flash-sale/index.tsx:286` ยังเป็น literal "แฟลชเซล ราคาพิเศษช่วงเวลาจำกัด" — ตัดสินว่ารวมเป็น constant เดียวหรือไม่
-  - (review #721 nit 2 — GB-34) ไม่มี e2e ของ draft order กลุ่มที่หมดเวลา/ปิดแล้ว (หน้า pay แสดงสถานะเอง)
+  - (review #721 nit 1/2, qa GB-34) ไม่มี unit กรณี GB-8 reject 401 (ยังไม่ login) → NOT_FOUND · ไม่มี e2e ของ draft order กลุ่มที่หมดเวลา/ปิดแล้ว (หน้า pay แสดงสถานะเอง) ·
+    `generateMetadata` เรียก `retrieveOrder` ซ้ำกับ page
+  - (qa FS-43) `?page=` ที่ไม่ถูกต้องได้ grid ว่างไม่มีข้อความ (พฤติกรรมเดิมของ starter)
 - e2e/CI hygiene
   - route ของ Playwright ค้างหลัง test จบ: `e2e/support/promptpay-race.ts:182` ("Response has been disposed" เมื่อรันหลายไฟล์ — builder PAY-31; เคยบันทึก pay-11 รอบ 52–53) และ
     `e2e/support/search-mock.ts:28` `route.fetch` (builder CORE-110) → task เดียว: ถอด route ตอนจบ test (`page.unrouteAll({ behavior: "ignoreErrors" })`)

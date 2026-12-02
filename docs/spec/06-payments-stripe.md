@@ -794,7 +794,7 @@ none
 31. (PAY-29 — ข้อ 1–2 ของรอบ 56; ต่อจาก spec 01 กฎข้อ 164a, กฎข้อ 25d) session ลูกค้าหมดระหว่างยืนยันคำสั่งซื้อ:
     (a) `placeOrder` ได้ **401** จาก `POST /store/carts/:id/complete` → เรียก `expireSession` (server action — ล้าง `_medusa_jwt` + revalidate `customers`) แล้วคืน `{ kind: "unauthorized", expired: true }`;
         403 → `{ kind: "unauthorized" }` ตามเดิม (ไม่ล้าง); ไม่ throw/redirect ใน action (ผู้เรียกฝั่ง client ตัดสินปลายทางจาก `paid`);
-        action ไม่แยก "ไม่มี JWT แล้วได้ 401" (ทุก 401 ล้าง + `expired: true`) — การแยกนี้มีเฉพาะ route handler `/api/payment-return` ของ PAY-22 (กฎข้อ 25d — review #715)
+        `placeOrder` และ `getPromptPayState` (ข้อ d) ไม่แยก "ไม่มี JWT แล้วได้ 401" (ทุก 401 ล้าง + `expired: true`/`"unauthorized"`) — จุดที่แยกได้ดู spec 01 กฎข้อ 164a (review #715, #732)
     (b) `usePlaceOrder` (`payment-button/index.tsx`): `paid` → `/<cc>/account?notice=payment_received` ตัวเดียว (กฎข้อ 164g — `payment_received` ชนะ); ไม่จ่าย + `expired` →
         `withSessionExpiredNotice(unauthorizedLoginPath(cc, false))` (= `return_to` ขั้น review + `notice=session_expired`); ไม่จ่าย + 403 → path เดิม (ไม่มี notice)
     (c) PromptPay `finish()` ได้ `unauthorized` → `/<cc>/account?notice=payment_received` (`unauthorizedLoginPath(cc, true)`) — `finish` เกิดเฉพาะเมื่อจ่ายแล้ว/รอ order (แทน `/<cc>/account` เฉยๆ)

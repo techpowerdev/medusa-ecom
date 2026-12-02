@@ -3405,7 +3405,9 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
 ### Business rules (รอบ 54)
 164. (CORE-102) cookie `_medusa_jwt` **มีอยู่**แต่ Store API ตอบ **401** ใน flow ที่ต้องเป็นลูกค้า:
      (a) server action / route handler: ล้าง `_medusa_jwt` + revalidate tag `customers` ผ่าน `expireSession` (`lib/data/session.ts` — จุดร่วมจุดเดียว) แล้ว redirect หน้า login ของ flow นั้นพร้อม
-         `notice=session_expired` — ไม่ throw ไม่เงียบ; server action ไม่แยก "ไม่มี JWT แล้วได้ 401" ออกจาก JWT ที่ใช้ไม่ได้ (การแยกนี้มีเฉพาะ route handler `/api/payment-return` ของ PAY-22 — review #715); 403 และ error อื่นคงพฤติกรรมเดิม; cookie cart ไม่ล้างเอง (middleware ล้างตาม AC-43 ใน GET ถัดไป และ CORE-29 กู้ตะกร้าหลัง login)
+         `notice=session_expired` — ไม่ throw ไม่เงียบ; จุดที่ยิง backend แล้วได้ 401 (`placeOrder`, `getPromptPayState` ของ PAY-29 และ action ที่ผ่าน `redirectIfSessionExpired`) ไม่ตรวจซ้ำว่ามี JWT หรือไม่ —
+         กรณี "ไม่มี JWT" แยกได้เฉพาะจุดที่ตรวจ `authorization` ก่อนยิง (`addToCart`, `/<cc>/cart/add` → login ไม่มี notice; `/api/session-expired`; `deleteLineItem`/`updateLineItem`/`applyPromotions` คืน `unauthorized` ก่อนยิง)
+         และ route handler `/api/payment-return` (PAY-22, spec 06 กฎข้อ 25d) — review #715, #732; 403 และ error อื่นคงพฤติกรรมเดิม; cookie cart ไม่ล้างเอง (middleware ล้างตาม AC-43 ใน GET ถัดไป และ CORE-29 กู้ตะกร้าหลัง login)
          — เพิ่มลงตะกร้า: `addToCart` (PDP ปุ่มหลักและ mobile ใช้ action เดียวกัน) และ no-JS `/<cc>/cart/add` (303) ใช้ `loginPathForAddToCart` เดิม → login แล้วเพิ่ม variant ที่ค้างตาม CORE-6/14b
      (b) `/account` (layout `app/[countryCode]/(main)/account/layout.tsx`) อ่าน customer สด (`cache: "no-store"` — `retrieveAccountCustomer`; เฉพาะ field ที่ layout ใช้ `ACCOUNT_CUSTOMER_FIELDS` = `id,first_name,last_name,email` ไม่ join orders — review #691) ทุก request: 401 → redirect
          `GET /api/session-expired?country_code=<cc>` ซึ่ง**ยืนยันกับ backend อีกครั้ง** (token ยังใช้ได้ → 303 `/<cc>/account` ไม่ล้าง — ลิงก์ที่ถูกส่งมาเองทำให้ลูกค้าหลุดไม่ได้) แล้วล้างตาม (a)

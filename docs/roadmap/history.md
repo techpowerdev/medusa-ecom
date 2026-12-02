@@ -1133,7 +1133,7 @@ evidence: `docs/evidence/{r56,core,payments,group-buying}/` · backlog ของ
 
 - CORE-114 เพิ่มระหว่างรอบจาก qa #717 D1 (บั๊กลูกค้าจริงบน develop: เลือก manual หลังมี session Stripe แล้วต้องกด "ไปขั้นตอนตรวจสอบคำสั่งซื้อ" สองครั้ง) — spec 01 กฎข้อ 175, AC-246
 - flaky ที่เห็นใน CI รอบนี้: `e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 (#708; ซ้ำรอบ 51) — นอกนั้นไม่มี
-- PR ปิดรอบ 56 แก้ถ้อยคำตาม review: spec 01 กฎข้อ 164a + spec 06 กฎข้อ 31a (action ไม่แยก "ไม่มี JWT แล้วได้ 401" — #715), กฎข้อ 168c (โดเมนเป็นก้อน `inline-block max-w-full` — #720),
+- PR ปิดรอบ 56 แก้ถ้อยคำตาม review: spec 01 กฎข้อ 164a + spec 06 กฎข้อ 31a (`placeOrder`/`getPromptPayState` ไม่แยก "ไม่มี JWT แล้วได้ 401"; จุดที่ตรวจ `authorization` ก่อนยิงและ `/api/payment-return` แยก — #715), กฎข้อ 168c (โดเมนเป็นก้อน `inline-block max-w-full` — #720),
   AC-238 (ข) (นับบรรทัดจาก `top` ไม่ซ้ำ — #720), กฎข้อ 175a (remount ก่อน action คืนผลนับเวลาจากก่อนเรียก action — #731), spec 04 กฎข้อ 29a (ที่ไม่อ่านสด = `sold_out`/`progress_*` — #729)
 
 ### คำตัดสิน owner รอบ 56 (2026-12-02)
