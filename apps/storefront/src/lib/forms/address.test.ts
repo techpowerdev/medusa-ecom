@@ -42,7 +42,7 @@ describe("addressSchema (กฎ 96c — ช่องบังคับเดิ�
   })
 
   it.each(REQUIRED_ADDRESS_FIELDS)("%s = white space/zero-width ล้วน → กรุณากรอก<label> = fieldErrorMessage ของช่อง", (field) => {
-    for (const blank of ["", "   ", "​", " ​⁠﻿ "]) {
+    for (const blank of ["", "   ", "\u200B", " \u200B\u2060\uFEFF "]) {
       const message = errorsOf({ ...VALID, [field]: blank })[field]
       expect(message).toBe(fieldErrorMessage(VALUE_MISSING, { label: ADDRESS_LABELS[field], control: "input" }))
       expect(message).toMatch(THAI)
@@ -56,7 +56,7 @@ describe("addressSchema (กฎ 96c — ช่องบังคับเดิ�
   })
 
   it("อักขระมองไม่เห็นหัว/ท้ายของค่าจริงยังผ่าน (server ตัดก่อนบันทึกตามเดิม)", () => {
-    expect(addressSchema.safeParse({ ...VALID, city: "​วัฒนา " }).success).toBe(true)
+    expect(addressSchema.safeParse({ ...VALID, city: "\u200Bวัฒนา " }).success).toBe(true)
   })
 
   it("label ตรงกับ label ของช่องใน UI (ฟอร์มที่อยู่ทุกฟอร์มใช้ชุดเดียวกัน)", () => {
@@ -75,7 +75,7 @@ describe("addressSchema (กฎ 96c — ช่องบังคับเดิ�
 
   it("checkout: ซ้อนใต้ prefix (`shipping_address`) → key ของ fieldErrors = name ของช่องใน FormData", () => {
     const checkout = z.object({ shipping_address: addressSchema })
-    const result = checkout.safeParse({ shipping_address: { ...VALID, address_2: " ​" } })
+    const result = checkout.safeParse({ shipping_address: { ...VALID, address_2: " \u200B" } })
     expect(result.success).toBe(false)
     expect(toFieldErrors(result.error!)).toEqual({ "shipping_address.address_2": "กรุณากรอกตำบล/แขวง" })
   })

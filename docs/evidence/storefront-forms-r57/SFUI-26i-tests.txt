@@ -1,0 +1,30 @@
+# SFUI-26i — ผลทดสอบ (builder, 2026-12-02 11:03 +0700)
+
+## Red (ก่อนเขียนโค้ด): npx vitest run src/lib/forms/affiliate.test.ts src/lib/data/affiliate-portal-field-errors.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  3 failed | 2 passed (5)
+
+## Green: vitest ไฟล์ที่เกี่ยวข้อง
+ Test Files  7 passed (7)
+      Tests  452 passed (452)
+
+## pnpm --filter storefront test:e2e:unit (ทั้งชุด)
+  335 passed (3.3s)
+
+## pnpm --filter storefront test:unit (vitest ทั้งชุด, ก่อนแก้ตัวนับ sfui-13)
+ Test Files  185 passed (185)
+      Tests  2586 passed (2586)
+
+## pnpm lint && pnpm typecheck
+lint: 0 errors (warning เดิมของ develop ไม่มีในไฟล์ของ task นี้), typecheck: storefront + backend Done
+
+## e2e Playwright (chromium) — ยังไม่ได้รันในเครื่อง
+ช่อง e2e ทั้งสอง (e2e-slot-1/2) ถูก agent อื่นจองตลอด 09:40–11:03 จึงรอ CI (storefront-e2e 6 shard):
+e2e/sfui-26-feature-field-errors.spec.ts (ใหม่), affiliate-portal*.spec.ts, af-28-profile-link, affiliate-header-overflow,
+affiliate-profile-overflow, sfui-11b-field-errors, sfui-12c-feature-forms, sfui-19-button-size, sfui-21-heading,
+sfui-23-followups, sfui-25a-manual-findings, sfui-9e-font
+
+## แก้ตาม review #743 (อีเมล zero-width, countActions กรอง nav cart, ชื่อ it.each)
+vitest (affiliate.test, af-22, affiliate-portal-field-errors, core-73, core-84): 5 files / 432 passed
+test:e2e:unit ทั้งชุด: 335 passed · typecheck ผ่าน · eslint ไฟล์ที่แก้ไม่มี error

@@ -11,6 +11,10 @@
     "columns": {
       "product": "Product",
       "status": "Status"
-    }
+    },
+    "multipleCount": "{{n}} selected",
+    "selectedTitle": "Selected products",
+    "remove": "Remove {{title}}",
+    "deleted": "Deleted product"
   }
 }

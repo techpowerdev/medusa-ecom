@@ -110,3 +110,10 @@ group-buy-join ขั้นเลือกวิธีจัดส่ง (group-
 ## ขนาด JS (gzip) หน้า /[countryCode]/account/addresses (client chunks จาก page_client-reference-manifest)
 หลัง: 276,008 B; chunk ใหม่ของ react-hook-form + zod + @hookform/resolvers = 108,631 B (esbuild แยกได้ 108,346 B)
 ก่อน (ประมาณ = หลัง − chunk ใหม่): ~167,377 B → โต ~+106 KB gzip (> 50 KB — session หลักให้บันทึกแล้วเปิด PR; มี task ลด bundle แยก, เสนอ zod/mini)
+
+## รอบแก้ตาม review #744 (2026-12-02)
+red ก่อนแก้ (build ก่อนแก้ profile-billing-address): sfui-20 AC-62 บัญชี ✘ — error-message ว่าง (Received "") ไม่ใช่ MISSING_ADDRESS_MESSAGE
+หลังแก้:
+- e2e sfui-20, sfui-21d, sfui-26-account-field-errors, core-63, core-23c: 18 passed (22.8s)
+- e2e ทุก spec ที่อ้าง account-billing-address-editor (e2e/sfui-20-address.spec.ts e2e/core-22-account-fixes.spec.ts e2e/sfui-3c-select.spec.ts e2e/sfui-18-thai-address.spec.ts e2e/sfui-21-forms.spec.ts e2e/core-23c-account-forms.spec.ts e2e/sfui-12a-account-forms.spec.ts  ): 27 passed (42.6s)
+- test:e2e:unit ทั้งชุด: 335 passed; vitest ทั้งชุด: 185 files / 2582 passed

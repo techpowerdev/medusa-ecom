@@ -193,7 +193,8 @@ test("AF-8a: สมัคร affiliate ผ่าน portal → สถานะ�
   })
 })
 
-// AF-21 (กฎ 45, AC-53): code คำสงวน → ข้อความไทยที่ affiliate-register-error ไม่เข้า portal;
+// AF-21 (กฎ 45, AC-53): code คำสงวน → ข้อความไทยใต้ช่องรหัสแนะนำ (`affiliate-register-code-error` — SFUI-26i spec 09 กฎ 94 แทน
+// affiliate-register-error) ไม่เข้า portal;
 // แก้รหัสแล้วส่งอีเมล/รหัสผ่านเดิมซ้ำ → identity มีอยู่แล้ว (401) → login แล้วสมัครสำเร็จ
 test("AF-21: สมัครด้วยรหัสคำสงวน → ข้อความไทย แก้รหัสแล้วสมัครซ้ำด้วยอีเมลเดิมสำเร็จ (AC-53)", async ({ page, step }) => {
   const code = `e2e-af21-${Date.now().toString(36)}${crypto.randomInt(1e6)}`
@@ -210,10 +211,11 @@ test("AF-21: สมัครด้วยรหัสคำสงวน → ข�
   await step("สมัครด้วยรหัส admin → ข้อความไทยของคำสงวน ยังอยู่หน้า login", async () => {
     await page.goto(`/${CC}/affiliate/login`)
     await register("admin")
-    await expect(page.getByTestId("affiliate-register-error")).toBeVisible()
-    await expectThai(page, ["affiliate-register-error"])
+    await expect(page.getByTestId("affiliate-register-code-error")).toBeVisible()
+    await expectThai(page, ["affiliate-register-code-error"])
     // CORE-84 (กฎข้อ 140): ข้อความของ code AFFILIATE_CODE_RESERVED (≠ fallback "สมัครไม่สำเร็จ…")
-    await expect(page.getByTestId("affiliate-register-error")).toHaveText(AFFILIATE_RESERVED_CODE_MESSAGE)
+    await expect(page.getByTestId("affiliate-register-code-error")).toHaveText(AFFILIATE_RESERVED_CODE_MESSAGE)
+    await expect(page.getByTestId("affiliate-register-error")).toHaveCount(0)
     await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate/login(\\?|$)`))
   })
 
@@ -292,8 +294,10 @@ for (const viewport of [
           await page.getByTestId(testId).fill(value)
         }
         await page.getByTestId("affiliate-register-submit").click()
-        await expect(page.getByTestId("affiliate-register-error")).toHaveText(AFFILIATE_RESERVED_CODE_MESSAGE)
-        await expectThai(page, ["affiliate-register-error"])
+        // SFUI-26i (spec 09 กฎ 94): รหัสสงวนอยู่ใต้ช่องรหัสแนะนำ แทน affiliate-register-error
+        await expect(page.getByTestId("affiliate-register-code-error")).toHaveText(AFFILIATE_RESERVED_CODE_MESSAGE)
+        await expectThai(page, ["affiliate-register-code-error"])
+        await expect(page.getByTestId("affiliate-register-error")).toHaveCount(0)
         for (const [testId, value] of Object.entries(values)) {
           await expect(page.getByTestId(testId), testId).toHaveValue(value)
         }

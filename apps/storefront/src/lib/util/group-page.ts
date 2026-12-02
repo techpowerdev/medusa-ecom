@@ -2,7 +2,7 @@
 import { HttpTypes } from "@medusajs/types"
 
 import { convertToLocale } from "./money"
-import { MAX_LINE_ITEM_QUANTITY, PDP_QUANTITY_OPTIONS, clampLineItemQuantity } from "./pending-add-to-cart"
+import { MAX_LINE_ITEM_QUANTITY, PDP_QUANTITY_OPTIONS } from "./pending-add-to-cart"
 
 type TargetType = "orders" | "units" | "people"
 
@@ -101,12 +101,6 @@ export const addToSelection = (list: GroupSelectionItem[], variantId: string, qu
         i.variant_id === variantId ? { ...i, quantity: Math.min(i.quantity + quantity, MAX_LINE_ITEM_QUANTITY) } : i
       )
     : [...list, { variant_id: variantId, quantity }]
-
-export const setSelectionQuantity = (list: GroupSelectionItem[], variantId: string, raw: string): GroupSelectionItem[] =>
-  list.map((i) => (i.variant_id === variantId ? { ...i, quantity: clampLineItemQuantity(raw) } : i))
-
-export const removeFromSelection = (list: GroupSelectionItem[], variantId: string) =>
-  list.filter((i) => i.variant_id !== variantId)
 
 /** จำนวนชิ้นรวมทุก variant (`max_units_per_person` นับรวม — Q20ค) */
 export const selectionUnits = (list: GroupSelectionItem[]) => list.reduce((sum, i) => sum + i.quantity, 0)
