@@ -177,8 +177,9 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
             // items-start + ปุ่มเว้นบนเท่าความสูง label + gap ของ Field (leading-snug ของ text-sm + gap-3) — ปุ่มตรงแนวช่องเสมอ
             // แม้ FieldError ทำให้ Field สูงขึ้น (เดิม items-end ซึ่งพาปุ่มลงไปข้างข้อความ error)
             <div className="flex w-full items-start gap-4">
-              {/* SFUI-5c: คง div ห่อเดิมของช่อง (ความกว้างช่อง/ปุ่มเท่าเดิม) */}
-              <div className="flex flex-col gap-1">
+              {/* SFUI-5c: คง div ห่อเดิมของช่อง (ความกว้างช่อง/ปุ่มเท่าเดิม) — qa D1 ของ SFUI-26g: FieldError ไม่นับในความกว้าง
+                  ของคอลัมน์ (contain inline-size) จึงตัดบรรทัดตามความกว้างช่อง แทนการขยายช่องและดันปุ่มไปขวา */}
+              <div className="flex flex-col gap-1 [&_[data-slot=field-error]]:contain-inline-size">
                 <Controller
                   name="code"
                   control={form.control}

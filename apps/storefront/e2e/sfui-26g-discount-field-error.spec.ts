@@ -74,3 +74,45 @@ test("AC-267: โค้ดที่ไม่มี → promotion-error เป็
     await evidence("02-promotion-error-cleared")
   })
 })
+
+// SFUI-26g qa D1 (SFUI-5c "ความกว้างช่อง/ปุ่มเท่าเดิม"): FieldError ยาวต้องตัดบรรทัดในคอลัมน์ ไม่ขยายช่องหรือดันปุ่ม
+test("AC-267 (D1): promotion-error ไม่ทำให้ช่องกว้างขึ้นหรือปุ่มเลื่อน — cart/checkout ที่ 1280 และ 375", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+}) => {
+  test.setTimeout(240_000)
+  const pk = await publishableKey(request, await adminHeaders(request))
+  const customer = await createCustomer(request, pk)
+  await signInAs(context, baseURL!, customer)
+  await page.goto(`/${CC}/products/t-shirt`)
+  await addToCartFromPdp(page, { request, pk, customer })
+
+  const input = page.getByTestId("discount-input")
+  const apply = page.getByTestId("discount-apply-button")
+  const viewports = [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]
+  for (const viewport of viewports) {
+    for (const path of ["cart", "checkout?step=address"]) {
+      await step(`${path} @${viewport.width}: ช่อง/ปุ่มก่อนและหลัง promotion-error เท่ากัน`, async () => {
+        await page.setViewportSize(viewport)
+        await page.goto(`/${CC}/${path}`)
+        await page.getByTestId("add-discount-button").click()
+        await expect(input).toBeVisible()
+        await expect(page.getByTestId("promotion-error")).toHaveCount(0)
+        const [i0, b0] = [(await input.boundingBox())!, (await apply.boundingBox())!]
+        await input.fill(`NOPE-SFUI26G-D1-${Date.now()}`)
+        await apply.click()
+        await expect(page.getByTestId("promotion-error")).toBeVisible()
+        const [i1, b1] = [(await input.boundingBox())!, (await apply.boundingBox())!]
+        expect.soft(Math.abs(i1.width - i0.width), `ความกว้างช่อง ${i0.width} → ${i1.width}`).toBeLessThanOrEqual(1)
+        expect.soft(Math.abs(b1.x - b0.x), `ตำแหน่ง x ของปุ่ม ${b0.x} → ${b1.x}`).toBeLessThanOrEqual(1)
+        expect(Math.abs(i1.y - b1.y), "ปุ่มยังตรงแนวช่อง").toBeLessThanOrEqual(1)
+      })
+    }
+  }
+})

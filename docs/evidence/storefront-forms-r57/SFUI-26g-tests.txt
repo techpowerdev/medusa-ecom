@@ -78,3 +78,20 @@ $ pnpm --filter storefront exec playwright test --project=chromium <21 ไฟล
   ✓  59 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง (14.6s)
   ✓  61 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย) (4.2s)
   61 passed (4.1m)
+
+## แก้ qa defect D1 (layout shift ของ FieldError) — 2026-12-02 (ฐาน develop 43b2a7b2)
+แก้: div คอลัมน์ของช่อง (SFUI-5c) เพิ่ม `[&_[data-slot=field-error]]:contain-inline-size` — FieldError ไม่นับในความกว้างคอลัมน์ ตัดบรรทัดตามความกว้างช่อง
+e2e ใหม่ใน `e2e/sfui-26g-discount-field-error.spec.ts` "AC-267 (D1)": ความกว้าง discount-input และ x ของ discount-apply-button ก่อน/หลัง promotion-error ต่างกัน ≤ 1px (cart/checkout × 1280/375)
+ก่อนแก้ (Red — ความกว้างช่อง / x ของปุ่ม, ก่อน error → หลัง error):
+  cart 1280      182 → 259.9 / 1094 → 1171.9
+  checkout 1280  182 → 259.9 / 1038 → 1115.9
+  cart 375       204 → 247.0 /  244 → 287.0
+  checkout 375   204 → 243.9 /  244 → 283.9
+หลังแก้ (Green): ทุกกรณีช่อง/ปุ่มเท่าเดิม (182/1094, 182/1038, 204/244, 204/244); promotion-error กว้างเท่าช่อง (182/204) สูง 40px (ตัด 2 บรรทัด)
+$ playwright test --project=chromium --workers=1 (stack ในเครื่อง backend :9880 / storefront :8880, NODE_ENV=production, Stripe test + stripe listen)
+  e2e/sfui-26g-discount-field-error.spec.ts (2) e2e/sfui-21d-alert.spec.ts (5) e2e/core-4j-checkout-discount-address.spec.ts (1)
+  e2e/sfui-12b-checkout-forms.spec.ts (3) e2e/sfui-21-forms.spec.ts (2) e2e/core-4g-checkout-polish.spec.ts (1) e2e/core-40-discount-action-race.spec.ts (1)
+  15 passed
+$ pnpm --filter storefront test:e2e:unit  (ทั้งชุด) → 335 passed
+$ pnpm --filter storefront test:unit      (ทั้งชุด) → Test Files 184 passed; Tests 2569 passed
+$ pnpm lint → 0 errors (warning เดิม 29) · pnpm typecheck → ผ่าน
