@@ -22,8 +22,10 @@ import { Controller, type ControllerFieldState } from "react-hook-form"
 // SFUI-26i (spec 09 กฎ 94, 99, 100; ADR-043): react-hook-form + zod ผ่าน useActionForm — ช่องประกอบตามคู่มือ React Hook Form ของ shadcn
 // (Controller → Field → FieldLabel + RequiredMark → Input/PasswordInput → FieldError) ที่ผู้เรียก; error ของช่องจาก schema (client) และ
 // `fieldErrors` ของ server action (รหัสสงวน → ช่อง `code`) แสดงใต้ช่อง; error ที่ไม่ผูกช่องอยู่ที่ `affiliate-*-error` เดิม
-// ต้องมี JS ตามเดิม (ไม่มี `action` บน <form> — กฎ 101): submit ถูก preventDefault → ค่าที่กรอกคงอยู่หลัง error (กฎ 100e แทน AF-22 กฎ 46)
-// และ submit ซ้ำระหว่าง action ทำงานไม่ส่งซ้ำ (กฎ 100d); ปุ่ม disabled จาก isPending ของ useActionState
+// SFUI-26o (กฎ 110, ADR-043 ภาคผนวก ข): ส่งได้แบบไม่มี JS (`progressive: true` → `formProps` มี `action` ของ useActionState) แบบ login ลูกค้า —
+// ล้มแล้วค่าเริ่มต้นของช่องมาจาก `state.values` (ไม่มีรหัสผ่าน → ช่องรหัสผ่านว่าง); มี JS: submit ถูก preventDefault → ค่าที่กรอกคงอยู่หลัง error
+// (กฎ 100e แทน AF-22 กฎ 46) และ submit ซ้ำระหว่าง action ทำงานไม่ส่งซ้ำ (กฎ 100d); ปุ่ม disabled จาก isPending ของ useActionState
+// สองฟอร์มมี useActionState ของตัวเอง → ผลของฟอร์มหนึ่งไม่ปนอีกฟอร์ม (กฎ 110d)
 
 /** aria ของ control ตามสถานะช่อง — DOM ตอนถูกเท่าเดิม (ไม่มี attribute) */
 const ariaOf = (fieldState: ControllerFieldState, errorId: string) => ({
@@ -37,13 +39,20 @@ export default function AffiliateAuthForms({ countryCode }: { countryCode: strin
     schema: affiliateLoginSchema,
     action: affiliateLogin,
     initialState: null,
-    defaultValues: { email: "", password: "" },
+    defaultValues: (state) => ({ email: state?.values?.email ?? "", password: "" }),
+    progressive: true,
   })
   const register = useActionForm({
     schema: affiliateRegisterSchema,
     action: affiliateRegister,
     initialState: null,
-    defaultValues: { name: "", code: "", email: "", password: "" },
+    defaultValues: (state) => ({
+      name: state?.values?.name ?? "",
+      code: state?.values?.code ?? "",
+      email: state?.values?.email ?? "",
+      password: "",
+    }),
+    progressive: true,
   })
 
   // SFUI-23 (spec 09 กฎ 81): ระยะระหว่างช่อง gap-4 เท่าฟอร์มลูกค้า (กฎ 73)
