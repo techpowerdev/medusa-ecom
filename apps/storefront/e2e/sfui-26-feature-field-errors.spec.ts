@@ -11,8 +11,6 @@ import { expectThai } from "./support/thai-text"
 
 // SFUI-26h/26i (spec 09 กฎ 94, 102; AC-268): error ของฟอร์มฟีเจอร์ (คืนสินค้า, affiliate) ใต้ช่องที่ผิด — หาด้วย data-testid,
 // ข้อความคาดคำนวณจากโค้ด (`fieldErrorMessage` + label ใน DOM, `AFFILIATE_RESERVED_CODE_MESSAGE`) ไม่ hard-code
-test.use({ evidenceTarget: { feature: "storefront-forms-r57", taskId: "SFUI-26i" } })
-
 const MISSING = { valid: false, valueMissing: true, typeMismatch: false, patternMismatch: false }
 
 /** ข้อความ label ของช่องโดยไม่รวม * (aria-hidden) */
@@ -46,6 +44,8 @@ const countActions = (page: Page) => {
 }
 
 test.describe("AC-268 (2) affiliate login/สมัคร (SFUI-26i)", () => {
+  test.use({ evidenceTarget: { feature: "storefront-forms-r57", taskId: "SFUI-26i" } })
+
   test("สมัครด้วยรหัสสงวน → error ใต้ช่องรหัสแนะนำ ไม่มี error ระดับฟอร์ม ค่าทุกช่องคงอยู่", async ({ page, step, evidence }) => {
     // รหัสสงวนของ backend (`RESERVED_CODES` ใน apps/backend/src/api/affiliate/validators.ts — ไม่ export ไป storefront) ผ่าน pattern ของช่อง
     const values = {
