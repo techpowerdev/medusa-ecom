@@ -1,4 +1,4 @@
-import { z } from "zod"
+import * as z from "zod/mini"
 
 import { type AddressFormValues, addressSchema, requiredText } from "@lib/forms/address"
 import { typeMismatchMessage } from "@lib/util/field-validation"
@@ -12,28 +12,29 @@ export const EMAIL_LABEL = "อีเมล"
 export const EMAIL_TITLE = "กรุณากรอกอีเมลให้ถูกต้อง"
 
 /** `type="email"` แบบ browser: ตัดเฉพาะ white space หัวท้าย (zero-width ไม่ถูกตัด → ผิดรูปแบบ เหมือน browser) */
-const email = requiredText(EMAIL_LABEL).refine(
-  (value) => z.regexes.html5Email.test(value.trim()),
-  typeMismatchMessage(EMAIL_LABEL, EMAIL_TITLE)
+const email = requiredText(EMAIL_LABEL).check(
+  z.refine((value) => z.regexes.html5Email.test(value.trim()), typeMismatchMessage(EMAIL_LABEL, EMAIL_TITLE))
 )
 
 export const isSameAsBilling = (value: unknown) => value === true || value === "on"
 
 export const checkoutAddressSchema = z
   .object({
-    shipping_address: addressSchema.optional(),
-    same_as_billing: z.union([z.boolean(), z.literal("on")]).optional(),
+    shipping_address: z.optional(addressSchema),
+    same_as_billing: z.optional(z.union([z.boolean(), z.literal("on")])),
     // ตรวจใน superRefine ตามเงื่อนไขด้านบน (ไม่ติ๊กใช้ที่อยู่เดียวกัน/digital-only)
-    billing_address: z.custom<Partial<AddressFormValues>>().optional(),
+    billing_address: z.optional(z.custom<Partial<AddressFormValues>>()),
     email,
   })
-  .superRefine((data, ctx) => {
-    if (data.shipping_address && isSameAsBilling(data.same_as_billing)) return
-    const billing = addressSchema.safeParse(data.billing_address ?? {})
-    for (const issue of billing.error?.issues ?? []) {
-      ctx.addIssue({ code: "custom", message: issue.message, path: ["billing_address", ...issue.path] })
-    }
-  })
+  .check(
+    z.superRefine((data, ctx) => {
+      if (data.shipping_address && isSameAsBilling(data.same_as_billing)) return
+      const billing = addressSchema.safeParse(data.billing_address ?? {})
+      for (const issue of billing.error?.issues ?? []) {
+        ctx.addIssue({ code: "custom", message: issue.message, path: ["billing_address", ...issue.path] })
+      }
+    })
+  )
 
 export type CheckoutAddressValues = z.input<typeof checkoutAddressSchema>
 

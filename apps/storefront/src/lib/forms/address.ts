@@ -1,4 +1,4 @@
-import { z } from "zod"
+import * as z from "zod/mini"
 
 import { valueMissingMessage } from "@lib/util/field-validation"
 import { trimInvisible } from "@lib/util/trim-invisible"
@@ -22,11 +22,9 @@ export const ADDRESS_LABELS = {
 
 /** ช่องข้อความบังคับ: ไม่มี key หรือว่างหลังตัด white space/zero-width (CORE-58/63) → `กรุณากรอก<label>` */
 export const requiredText = (label: string) =>
-  z
-    .string({ error: valueMissingMessage(label) })
-    .refine((value) => trimInvisible(value) !== "", valueMissingMessage(label))
+  z.string({ error: valueMissingMessage(label) }).check(z.refine((value) => trimInvisible(value) !== "", valueMissingMessage(label)))
 
-const optionalText = z.string().optional()
+const optionalText = z.optional(z.string())
 
 export const addressSchema = z.object({
   first_name: requiredText(ADDRESS_LABELS.first_name),

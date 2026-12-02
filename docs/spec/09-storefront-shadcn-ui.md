@@ -1510,7 +1510,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
       แก้ได้เฉพาะ `sfui-13-form-guard.unit.spec.ts` แถว allow-list ของ `group-join.tsx` (ใน 26k ตาม AC-271)
       และ `group-buy-join.spec.ts` test "join ตอบ 409 GB_UNITS_LIMIT_EXCEEDED" ให้คาดข้อความเดิมที่ `group-units-limit` แทน `group-join-error` ตามกฎ 107c
       (session หลัก 2026-12-02 — เดิมขัดกับ AC-279 (1); test เดียวกันของ `GB_GROUP_FULL` ยังคาด `group-join-error`)
-- AC-280 (SFUI-26m, กฎ 108b–c, 108e) static เพิ่มใน `e2e/sfui-26-forms.unit.spec.ts` — ไฟล์ใน `src/**` ที่ไม่ใช่ test (`*.test.*`):
+- AC-280 (SFUI-26m, กฎ 108b–c, 108e) ☑ SFUI-26m (จบขั้น 2) — static เพิ่มใน `e2e/sfui-26-forms.unit.spec.ts` — ไฟล์ใน `src/**` ที่ไม่ใช่ test (`*.test.*`):
   (1) ทุก value import ของ zod เป็น `import * as z from S` (ขั้น 2: หรือ named import จาก `"zod/mini"` ตามกฎ 108c) โดย S = `"zod"` เมื่อ task จบที่ขั้น 1 / `"zod/mini"` เมื่อจบที่ขั้น 2 —
       S เป็นค่าคงที่ใน test พร้อม comment ว่าจบขั้นไหน; ไม่มี `import { z } from`/`import z from` ของ specifier `zod*`, ไม่มี specifier `zod/v4`, `zod/v4/classic`, `zod/locales`, `zod/v4/locales/*`;
       ขั้น 2: ไม่มี specifier `"zod"` เลย (รวม `import type`); (2) ไม่มี `z.config(` และไม่มีการ import `locales` ของ zod; (3) regex ที่ AC-260 ใช้หาไฟล์ที่ import zod นับ specifier `zod` และ `zod/…` ทุกแบบ
@@ -1522,7 +1522,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   (2) R1–R3: ค่าของ PR < ค่าของ merge-base ของ PR (ลดจริง — ค่าอ้างอิงจาก PR ก่อนหน้าคนละวิธีวัด: R1 328 → 431 KB #746, R2 296.6 → 401.9 KB #745, R3 ~167 → ~276 KB #744);
   (3) C1, C2: `zod` = `false` ทั้ง baseline และ PR; (4) ตารางมีคอลัมน์ baseline / merge-base / PR / PR − baseline ต่อ route + ขั้นที่จบ (1 หรือ 2) + ผลตรวจ ≤ 5% ของกฎ 108a;
   reviewer รัน script กับ build ของ PR ซ้ำอย่างน้อย R1, R2 ได้ค่าต่างจากตาราง ≤ 1%; route ใดไม่ผ่าน (1) → builder หยุดแจ้ง planner พร้อมแยก bytes ของไฟล์ที่ `zod` = true กับไฟล์อื่น (ไม่เปลี่ยน dependency/config เอง)
-- AC-282 (SFUI-26m, กฎ 108c–d, 108f) unit: (1) unit เดิมทั้งหมดของ storefront ผ่าน และ `git diff origin/develop -- 'apps/storefront/src/**/*.test.ts' 'apps/storefront/src/**/*.test.tsx'`
+- AC-282 (SFUI-26m, กฎ 108c–d, 108f) ☑ SFUI-26m — unit: (1) unit เดิมทั้งหมดของ storefront ผ่าน และ `git diff origin/develop -- 'apps/storefront/src/**/*.test.ts' 'apps/storefront/src/**/*.test.tsx'`
   ไม่มีบรรทัดที่เพิ่ม/ลบซึ่งมี `expect(` นอกจาก test ใหม่ของ (2) — schema ทุกตัว (`address`, `auth`, `profile`, `discount`, `return-request`, `affiliate`, `group-join`) ให้ข้อความ/key เดิม;
   (2) ใหม่ใน `src/lib/forms/form-data.test.ts`: schema ที่สร้างด้วย specifier S ของ AC-280 `object({ shipping_address: object({ first_name: <string บังคับข้อความ "กรุณากรอกชื่อ"> }) })`
       กับ `{ shipping_address: { first_name: "" } }` → `toFieldErrors(safeParse(...).error)` = `{ "shipping_address.first_name": "กรุณากรอกชื่อ" }` และ
