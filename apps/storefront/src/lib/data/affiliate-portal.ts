@@ -1,8 +1,10 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { affiliateLoginSchema, affiliateRegisterSchema } from "@lib/forms/affiliate"
+import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
 import type { PortalTab } from "@lib/util/affiliate-portal"
-import { affiliateRegisterError } from "@lib/util/affiliate-register-error"
+import { affiliateRegisterError, isAffiliateReservedCodeError } from "@lib/util/affiliate-register-error"
 import { isUncodedMedusaError } from "@lib/util/medusa-api-error"
 import { normalizeEmail } from "@lib/util/normalize-email"
 import { cookies as nextCookies } from "next/headers"
@@ -66,7 +68,8 @@ export type PortalEarningsTotal = { currency: string; status: string; amount: nu
 
 type PortalList = { count: number; limit: number; offset: number }
 
-export type AffiliateAuthState = { error: string } | null
+/** SFUI-26i (spec 09 กฎ 98): `error` = ระดับฟอร์ม (testid เดิม), `fieldErrors` = ใต้ช่อง (key = `name` ใน FormData) */
+export type AffiliateAuthState = { error?: string; fieldErrors?: FieldErrorMap } | null
 
 const statusOf = (error: unknown) => (error as { status?: unknown } | null)?.status
 
@@ -168,6 +171,11 @@ const setSession = async (token: string) => {
 const portalPath = (formData: FormData) => `/${formData.get("countryCode")}/affiliate`
 
 export async function affiliateLogin(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
+  // SFUI-26i (spec 09 กฎ 96b): schema เดียวกับ client ก่อนเรียก Medusa — ไม่ผ่าน → error ใต้ช่อง ไม่เรียก Medusa
+  const parsed = affiliateLoginSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) {
+    return { fieldErrors: toFieldErrors(parsed.error) }
+  }
   let token: string
   try {
     token = await login(normalizeEmail(formData.get("email")), String(formData.get("password")))
@@ -196,6 +204,10 @@ export async function affiliateLogin(_state: AffiliateAuthState, formData: FormD
  * → login ใหม่เพื่อได้ token ที่มี actor_id; อีเมลที่มี identity อยู่แล้ว (เช่น เป็น customer) ใช้รหัสผ่านเดิม login แทน
  */
 export async function affiliateRegister(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
+  const parsed = affiliateRegisterSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) {
+    return { fieldErrors: toFieldErrors(parsed.error) }
+  }
   const email = normalizeEmail(formData.get("email"))
   const password = String(formData.get("password"))
   const failed = { error: "สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" }
@@ -222,6 +234,10 @@ export async function affiliateRegister(_state: AffiliateAuthState, formData: Fo
       { authorization: `Bearer ${token}` }
     )
   } catch (error) {
+    // SFUI-26i (spec 09 กฎ 94): รหัสสงวน → ใต้ช่อง `code`; อื่น (รหัสอาจถูกใช้/อีเมลสมัครแล้ว — ไม่รู้ว่าช่องไหน) → ระดับฟอร์ม
+    if (isAffiliateReservedCodeError(error)) {
+      return { fieldErrors: { code: affiliateRegisterError(error, "") } }
+    }
     return {
       error: affiliateRegisterError(error, "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว หรืออีเมลนี้สมัครแอฟฟิลิเอตไว้แล้ว"),
     }
