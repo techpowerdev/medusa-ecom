@@ -1,4 +1,4 @@
-import { z } from "zod"
+import * as z from "zod/mini"
 
 // SFUI-26g (spec 09 กฎ 94 แถว 26g, 96): ฟอร์มโค้ดส่วนลด — ช่องไม่บังคับ ไม่มีกฎ (ค่าว่าง = ล้าง error แล้วจบ, CORE-40);
 // error ของช่อง `code` มาจากผลของ applyPromotions เท่านั้น (fieldErrors.code ของ action ฝั่ง client)

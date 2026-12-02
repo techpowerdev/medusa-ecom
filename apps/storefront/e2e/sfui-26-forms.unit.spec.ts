@@ -72,6 +72,87 @@ test("AC-260: guard จับ import จริง (ตัวอย่าง)", (
   expect(FORM_IMPORT.test(`import { x } from "zodiac"`)).toBe(false)
 })
 
+// SFUI-26m (spec 09 กฎ 108b–c, 108e, AC-280; ADR-043 ภาคผนวก ก): ลด JS ของ zod ฝั่ง client
+// task จบที่ขั้น 2: ขั้น 1 (`import * as z from "zod"`) วัดแล้วยังเกินเกณฑ์ AC-281 ที่ R1, R6, R7, R8 (ตัวเลขใน evidence SFUI-26m-tests.txt)
+// → schema ทุกตัวใช้ `zod/mini` (`import * as z from "zod/mini"` หรือ named import จาก "zod/mini") และไม่มี specifier "zod" เลย (รวม import type)
+// (AC-280 (3): FORM_IMPORT ของ AC-260 นับ `zod` และ `zod/…` ทุกแบบอยู่แล้ว — ตัวอย่าง `zod/mini` ใน test ด้านบน)
+const ZOD_SPECIFIER = "zod/mini"
+const ZOD_STAGE = 2 as 1 | 2
+
+const isZod = (specifier: string) => /^zod(\/|$)/.test(specifier)
+const FORBIDDEN_ZOD = /^zod\/(v4(\/classic)?|locales|v4\/locales(\/.*)?)$/
+
+/** การ import zod ที่ผิดกฎ 108 ในไฟล์ (ข้อความ + บรรทัด) */
+function zodImportViolations(file: string, source: string): string[] {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const found: string[] = []
+  const at = (n: ts.Node, why: string) =>
+    found.push(`${file}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${why}`)
+  walk(sf, (n) => {
+    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && isZod(n.moduleSpecifier.text)) {
+      const spec = n.moduleSpecifier.text
+      const clause = n.importClause
+      const bindings = clause?.namedBindings
+      if (FORBIDDEN_ZOD.test(spec)) at(n, `ห้าม specifier ${spec}`)
+      if (ZOD_STAGE === 2 && spec === "zod") at(n, `ขั้น 2 ห้าม specifier "zod" (รวม import type)`)
+      if (bindings && ts.isNamedImports(bindings) && bindings.elements.some((e) => (e.propertyName ?? e.name).text === "locales"))
+        at(n, "ห้าม import locales ของ zod")
+      if (clause?.isTypeOnly) return
+      if (clause?.name) at(n, `ห้าม default import จาก ${spec}`)
+      if (bindings && ts.isNamedImports(bindings)) {
+        const values = bindings.elements.filter((e) => !e.isTypeOnly)
+        const allowedNamed = ZOD_STAGE === 2 && spec === "zod/mini"
+        if (values.some((e) => (e.propertyName ?? e.name).text === "z")) at(n, `ห้าม import { z } จาก ${spec}`)
+        else if (values.length > 0 && !allowedNamed) at(n, `value import แบบ named จาก ${spec} — ใช้ import * as z from "${ZOD_SPECIFIER}"`)
+      }
+      if (bindings && ts.isNamespaceImport(bindings) && spec !== ZOD_SPECIFIER)
+        at(n, `namespace import ต้องมาจาก "${ZOD_SPECIFIER}" ไม่ใช่ ${spec}`)
+      if (!clause) at(n, `ห้าม side-effect import ${spec}`)
+    } else if (ts.isExportDeclaration(n) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier) && isZod(n.moduleSpecifier.text)) {
+      if (!n.isTypeOnly) at(n, `ห้าม re-export จาก ${n.moduleSpecifier.text}`)
+    } else if (ts.isCallExpression(n)) {
+      const [arg] = n.arguments
+      const callee = n.expression
+      if ((callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(callee) && callee.text === "require")) && arg && ts.isStringLiteral(arg) && isZod(arg.text))
+        at(n, `ห้าม import()/require ของ ${arg.text}`)
+      if (ts.isPropertyAccessExpression(callee) && callee.name.text === "config" && callee.expression.getText(sf) === "z")
+        at(n, "ห้าม z.config( (กฎ 108e)")
+    } else if (ts.isPropertyAccessExpression(n) && n.name.text === "locales" && n.expression.getText(sf) === "z") {
+      at(n, "ห้ามใช้ z.locales (กฎ 108e)")
+    }
+  })
+  return found
+}
+
+test.describe(`AC-280 (SFUI-26m, กฎ 108): import ของ zod ใน src/** (จบขั้น ${ZOD_STAGE}, specifier "${ZOD_SPECIFIER}")`, () => {
+  test("(1)(2) ทุก value import ของ zod เป็น namespace จาก specifier ที่กำหนด; ไม่มี z.config/locales", () => {
+    const zodFiles = sourceFiles().filter((file) => /["']zod(\/[^"']*)?["']/.test(readSource(file)))
+    expect(zodFiles.length, "พบไฟล์ที่ import zod").toBeGreaterThan(0)
+    expect(sourceFiles().flatMap((file) => zodImportViolations(file, readSource(file)))).toEqual([])
+  })
+
+  test("(4) ตัวตรวจจับ import ที่ผิด (fixture)", () => {
+    const check = (source: string) => zodImportViolations("fixture.ts", source)
+    expect(check(`import { z } from "zod"`).length).toBeGreaterThan(0)
+    expect(check(`import { z } from "zod/mini"`).length).toBeGreaterThan(0)
+    expect(check(`import * as z from "${ZOD_SPECIFIER}"`)).toEqual([])
+    expect(check(`import z from "zod"`).length).toBeGreaterThan(0)
+    expect(check(`import { string } from "zod"`).length).toBeGreaterThan(0)
+    expect(check(`import * as z from "zod/v4/classic"`).length).toBeGreaterThan(0)
+    expect(check(`import * as z from "zod/v4"`).length).toBeGreaterThan(0)
+    expect(check(`import { en } from "zod/v4/locales/en"`).length).toBeGreaterThan(0)
+    expect(check(`import { locales } from "${ZOD_SPECIFIER}"`).length).toBeGreaterThan(0)
+    expect(check(`import * as z from "${ZOD_SPECIFIER}"\nz.config(z.locales.en())`)).toHaveLength(2)
+    expect(check(`const z = await import("zod")`).length).toBeGreaterThan(0)
+    expect(check(`import type { ZodError } from "${ZOD_SPECIFIER}"`)).toEqual([])
+    if (ZOD_STAGE === 2) {
+      expect(check(`import { object, string } from "zod/mini"`)).toEqual([])
+      expect(check(`import type { z } from "zod"`).length).toBeGreaterThan(0)
+      expect(check(`import * as z from "zod"`).length).toBeGreaterThan(0)
+    }
+  })
+})
+
 // SFUI-26 (spec 09 รอบ 57): static ของชั้นฟอร์ม react-hook-form + spinner ของ shadcn (parse ด้วย TypeScript จึงไม่นับ comment)
 
 function parse(file: string) {

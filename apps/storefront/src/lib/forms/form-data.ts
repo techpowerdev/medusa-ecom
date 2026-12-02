@@ -1,5 +1,5 @@
 import type { FieldErrors, FieldValues } from "react-hook-form"
-import type { ZodError } from "zod"
+import type * as z from "zod/mini"
 
 // SFUI-26a (spec 09 กฎ 96–98; ADR-043 D3): ตัวแปลงที่ schema ของฟอร์มใช้ทั้งฝั่ง client และ server action (ไฟล์นี้ไม่ใช่ "use server")
 
@@ -27,7 +27,7 @@ export function formDataToObject(formData: FormData): Record<string, unknown> {
 }
 
 /** error ของ zod → fieldErrors (key แบบจุดตาม path, ข้อความแรกต่อช่องตามลำดับ issue) */
-export function toFieldErrors(error: ZodError): FieldErrorMap {
+export function toFieldErrors(error: z.core.$ZodError): FieldErrorMap {
   const result: FieldErrorMap = {}
   for (const issue of error.issues) {
     const key = issue.path.map(String).join(".")

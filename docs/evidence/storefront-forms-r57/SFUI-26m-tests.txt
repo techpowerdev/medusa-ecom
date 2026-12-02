@@ -1,0 +1,49 @@
+SFUI-26m — ลด JS ของหน้าที่มีฟอร์ม (spec 09 กฎ 108, AC-280–AC-283; ADR-043 ภาคผนวก ก — Q-R57-6 = ง)
+ฐาน: origin/develop c69bdc21 · baseline: 97211f94 (worktree แยก) · Node 22.23.4 · Next 16.3.8 (Turbopack) · zod 4.6.7 / RHF 7.92.0 / @hookform/resolvers 6.0.0 (ไม่เปลี่ยน dependency)
+
+== ขั้นที่จบ: 2 (zod/mini) ==
+ขั้น 1 (`import * as z from "zod"` ทุกไฟล์ใน src/lib/forms) วัดแล้วไม่ผ่าน AC-281 (1) ที่ R1, R6, R7, R8 (เกิน 51,200 B) → ทำขั้น 2 ใน task เดียวกัน
+ขั้น 2: schema ทุกตัวใน src/lib/forms/** ใช้ `import * as z from "zod/mini"`; type ใน form-data.ts (`z.core.$ZodError`) และ use-action-form.ts (`z.ZodMiniType`) จาก `import type * as z from "zod/mini"`
+chunk ที่มี zod ของ R1: merge-base 107,337 B gzip (มี locales + toJSONSchema) → ขั้น 1 50,989 B (ไม่มี locales, ยังมี toJSONSchema) → ขั้น 2 33,745 B (ไม่มีทั้งสอง; รวม RHF + resolver ใน chunk เดียวกัน)
+named import จาก zod/mini ไม่จำเป็น (chunk ขั้น 2 ไม่มี locale ของ zod แล้ว)
+
+== AC-281: ขนาด JS ต่อ route (gzip bytes) — `node scripts/route-js-size.mjs --next-dir <.next>` บน `pnpm --filter storefront build` ==
+| route | baseline 97211f94 | merge-base c69bdc21 | ขั้น 1 (วัดแล้วไม่ผ่าน) | PR (ขั้น 2) | PR − baseline | ≤ +51,200 | PR < merge-base | zod (base/PR) |
+|---|---|---|---|---|---|---|---|---|
+| R1 /[countryCode]/account | 297005 | 404951 | 348608 (+51603 เกิน) | 331424 | +34419 | ผ่าน | ใช่ (−73527) | false/true |
+| R2 /[countryCode]/account/profile | 303683 | 411096 | 354751 (+51068 ผ่าน) | 337635 | +33952 | ผ่าน | ใช่ (−73461) | false/true |
+| R3 /[countryCode]/account/addresses | 303264 | 409931 | 353588 (+50324 ผ่าน) | 336407 | +33143 | ผ่าน | ใช่ (−73524) | false/true |
+| R4 /[countryCode]/checkout | 249348 | 355154 | 298813 (+49465 ผ่าน) | 281582 | +32234 | ผ่าน | — | false/true |
+| R5 /[countryCode]/cart | 298616 | 404206 | 347856 (+49240 ผ่าน) | 330612 | +31996 | ผ่าน | — | false/true |
+| R6 /[countryCode]/account/orders/details/[id]/return | 298592 | 407340 | 350996 (+52404 เกิน) | 333815 | +35223 | ผ่าน | — | false/true |
+| R7 /[countryCode]/affiliate/login | 293389 | 400991 | 344649 (+51260 เกิน) | 327449 | +34060 | ผ่าน | — | false/true |
+| R8 /[countryCode]/g/[token] | 298806 | 407532 | 351182 (+52376 เกิน) | 334009 | +35203 | ผ่าน | — | false/true |
+| C1 /[countryCode] | 292082 | 292161 | 292161 (+79) | 292161 | +79 | — | — | false/false |
+| C2 /[countryCode]/products/[handle] | 305287 | 306509 | 306509 (+1222) | 306509 | +1222 | — | — | false/false |
+(1) R1–R8 ผ่านทุก route (สูงสุด R6 +35,223 B) · (2) R1–R3 ลดจริงจาก merge-base ~73.5 KB · (3) C1, C2 zod = false ทั้ง baseline และ PR
+R1 รวม slot @login + @dashboard (ทุก page ใน app-path-routes-manifest ที่ map เป็น route เดียวกัน)
+
+== กฎ 108a: ตรวจ R1 เทียบวิธีของ PR #746 (ผลรวม gzip ของ `<script src>` ใน HTML ของ `next start` /th/account ไม่ login) ==
+HTML: 22 scripts = 371,051 B · script: 21 ไฟล์ = 331,424 B → ต่าง 39,627 B (10.7% ของค่า HTML) — เกิน 5%
+สาเหตุ (ตรวจด้วย diff รายชื่อไฟล์): ไฟล์ที่ต่างมีไฟล์เดียว `static/chunks/0cz1d0mv5g_q7.js` = `polyfillFiles` ของ build-manifest ซึ่ง HTML ใส่เป็น `<script src=… noModule="">`
+(browser ที่รองรับ ES module ไม่โหลด/ไม่รัน) gzip 39,627 B; HTML ไม่นับ noModule = 331,424 B = ค่าของ script ตรงตัว (ต่าง 0%)
+script ทำตามนิยามของกฎ 108a (rootMainFiles ∪ entryJSFiles) จึงไม่นับ polyfill — ค่าคงที่เท่ากันทุก route/ทุก build จึงไม่กระทบเกณฑ์ (1)–(2) → แจ้ง planner/session หลักใน PR ให้ตัดสิน (ไม่แก้นิยามเอง)
+
+== AC-280 / static (test:e2e:unit) ==
+red (ขั้น 1 ก่อนแก้): `npx playwright test --project=unit e2e/sfui-26-forms.unit.spec.ts -g "AC-280"` → 1 failed: 8 ไฟล์ "ห้าม import { z } จาก zod"
+green: e2e/sfui-26-forms.unit.spec.ts 15 passed; `pnpm --filter storefront test:e2e:unit` ทั้งชุด 342 passed
+AC-280 (3): FORM_IMPORT ของ AC-260 นับ `zod` และ `zod/…` ทุกแบบอยู่แล้ว (มีตัวอย่าง `import * as z from "zod/mini"` ใน test เดิม) — ไม่เพิ่ม test ซ้ำ
+
+== AC-282 / unit (Vitest) ==
+`npx vitest run` ทั้งชุด: 199 files / 2707 passed
+ใหม่: src/lib/forms/form-data.test.ts "schema ของ zod/mini (AC-282 (2))" — toFieldErrors + zodResolver 6.0.0 ได้ข้อความ "กรุณากรอกชื่อ"
+`git diff origin/develop -- 'apps/storefront/src/**/*.test.ts' 'apps/storefront/src/**/*.test.tsx' | grep -E '^[+-][^+-].*expect\('` → มีเฉพาะ 3 บรรทัดของ test ใหม่ (2)
+test เดิมแก้เฉพาะบรรทัด import + การสร้าง schema: form-data.test.ts, address.test.ts, use-action-form.test.tsx (ไม่ import "zod" แล้ว — AC-282 (3))
+
+== AC-283 (1) e2e ในเครื่อง (backend :9960 + next start :8960, DB medusa_sfui26m) — ไม่แก้ไฟล์ e2e ยกเว้น sfui-26-forms.unit.spec.ts ==
+npx playwright test --project=chromium e2e/sfui-26b-auth-field-errors.spec.ts e2e/sfui-26-account-field-errors.spec.ts e2e/sfui-26f-checkout-field-errors.spec.ts e2e/sfui-26g-discount-field-error.spec.ts e2e/sfui-26-feature-field-errors.spec.ts e2e/sfui-11b-field-errors.spec.ts e2e/group-buy-join.spec.ts e2e/sfui-26l-group-join-layout.spec.ts
+→ 31 passed (41.9s) (รวมขั้นปิด JS ของ AC-264 (2), AC-268 (1), กฎ 101 checkout)
+
+== lint / typecheck ==
+pnpm lint: 0 errors (storefront 25 warnings เดิม ไม่มีในไฟล์ของ task) · pnpm typecheck: ผ่าน
+zero-width ใน diff: `git diff origin/develop | grep -cP '[\x{200B}-\x{200D}\x{2060}\x{FEFF}]'` = 0

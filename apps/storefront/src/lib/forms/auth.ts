@@ -1,4 +1,4 @@
-import { z } from "zod"
+import * as z from "zod/mini"
 
 import { typeMismatchMessage, valueMissingMessage } from "@lib/util/field-validation"
 import { trimInvisible } from "@lib/util/trim-invisible"
@@ -18,21 +18,21 @@ export const AUTH_LABELS = {
 export const LOGIN_EMAIL_TITLE = "กรุณากรอกอีเมลให้ถูกต้อง"
 
 /** `required` ของ browser: ค่าว่าง/ไม่มี key */
-const present = (label: string) => z.string({ error: valueMissingMessage(label) }).min(1, valueMissingMessage(label))
+const present = (label: string) =>
+  z.string({ error: valueMissingMessage(label) }).check(z.minLength(1, valueMissingMessage(label)))
 
 /** ช่องข้อความบังคับ: ตัดช่องว่าง/zero-width ด้วย trimInvisible ก่อนตรวจ (กฎ 96c) */
 const requiredText = (label: string) =>
-  z.string({ error: valueMissingMessage(label) }).refine((v) => trimInvisible(v) !== "", valueMissingMessage(label))
+  z.string({ error: valueMissingMessage(label) }).check(z.refine((v) => trimInvisible(v) !== "", valueMissingMessage(label)))
 
 /** type="email": browser ตัดช่องว่างหัว/ท้ายของค่า (value sanitization) แล้วตรวจรูปแบบ html5Email — schema ทำแบบเดียวกัน
  * (FormData ที่ไม่ผ่าน browser เช่น test/ไม่มี JS ก็ได้ผลเท่ากัน; action normalize อีเมลเองอีกชั้น)
  * ใช้ String#trim (ไม่ใช่ trimInvisible) — zero-width ไม่ถูกตัดจึงล้มรูปแบบเหมือน browser ไม่หลุดไป Medusa */
 const email = (title?: string) =>
-  z
-    .string({ error: valueMissingMessage(AUTH_LABELS.email) })
-    .trim()
-    .min(1, valueMissingMessage(AUTH_LABELS.email))
-    .pipe(z.email({ pattern: z.regexes.html5Email, error: typeMismatchMessage(AUTH_LABELS.email, title) }))
+  z.pipe(
+    z.string({ error: valueMissingMessage(AUTH_LABELS.email) }).check(z.trim(), z.minLength(1, valueMissingMessage(AUTH_LABELS.email))),
+    z.email({ pattern: z.regexes.html5Email, error: typeMismatchMessage(AUTH_LABELS.email, title) })
+  )
 
 export const loginSchema = z.object({
   email: email(LOGIN_EMAIL_TITLE),
@@ -44,7 +44,7 @@ export const signupSchema = z.object({
   first_name: requiredText(AUTH_LABELS.first_name),
   last_name: requiredText(AUTH_LABELS.last_name),
   email: email(),
-  phone: z.string().optional(),
+  phone: z.optional(z.string()),
   password: requiredText(AUTH_LABELS.password),
 })
 

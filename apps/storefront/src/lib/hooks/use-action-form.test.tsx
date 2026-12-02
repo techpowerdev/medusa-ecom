@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { renderToString } from "react-dom/server"
 import { Controller } from "react-hook-form"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { z } from "zod"
+import * as z from "zod/mini"
 
 import { typeMismatchMessage, valueMissingMessage } from "@lib/util/field-validation"
 import { trimInvisible } from "@lib/util/trim-invisible"
@@ -21,11 +21,11 @@ import { useActionForm } from "./use-action-form"
 
 const EMAIL_TITLE = "กรุณากรอกอีเมลให้ถูกต้อง"
 const required = (label: string) =>
-  z.string({ error: valueMissingMessage(label) }).refine((v) => trimInvisible(v) !== "", valueMissingMessage(label))
+  z.string({ error: valueMissingMessage(label) }).check(z.refine((v) => trimInvisible(v) !== "", valueMissingMessage(label)))
 
 const schema = z.object({
   first_name: required("ชื่อ"),
-  email: required("อีเมล").pipe(z.email(typeMismatchMessage("อีเมล", EMAIL_TITLE))),
+  email: z.pipe(required("อีเมล"), z.email(typeMismatchMessage("อีเมล", EMAIL_TITLE))),
   password: required("รหัสผ่าน"),
 })
 

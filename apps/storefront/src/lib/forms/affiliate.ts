@@ -1,4 +1,4 @@
-import { z } from "zod"
+import * as z from "zod/mini"
 
 import { patternMismatchMessage, typeMismatchMessage, valueMissingMessage } from "@lib/util/field-validation"
 import { trimInvisible } from "@lib/util/trim-invisible"
@@ -15,22 +15,21 @@ const CODE_REGEX = new RegExp(`^(?:${AFFILIATE_CODE_PATTERN})$`)
 
 /** ช่องบังคับแบบข้อความ: ว่างหลังตัดช่องว่าง/zero-width → กรุณากรอก<label> (กฎ 96c) */
 const requiredText = (label: string) =>
-  z.string({ error: valueMissingMessage(label) }).refine((v) => trimInvisible(v) !== "", valueMissingMessage(label))
+  z.string({ error: valueMissingMessage(label) }).check(z.refine((v) => trimInvisible(v) !== "", valueMissingMessage(label)))
 
 /** `required` ของรหัสผ่าน = ไม่ว่าง (ไม่ตัดช่องว่าง — ช่องว่างเป็นอักขระของรหัสผ่านได้ และ backend ไม่ตัด) */
 const requiredPassword = (label: string) =>
-  z.string({ error: valueMissingMessage(label) }).min(1, valueMissingMessage(label))
+  z.string({ error: valueMissingMessage(label) }).check(z.minLength(1, valueMissingMessage(label)))
 
 /**
  * `type="email"`: ตรวจแบบ browser (html5Email) หลังตัดเฉพาะ white space หัวท้าย (`trim` — browser ตัดให้เอง, server ได้ค่าดิบจาก FormData)
  * zero-width ไม่ถูกตัด → ผิดรูปแบบเหมือน browser และ `normalizeEmail` (trim) ไม่ส่งค่าที่มี zero-width ไป Medusa
  */
 const email = (label: string) =>
-  requiredText(label).refine((v) => z.regexes.html5Email.test(v.trim()), typeMismatchMessage(label))
+  requiredText(label).check(z.refine((v) => z.regexes.html5Email.test(v.trim()), typeMismatchMessage(label)))
 
-const code = requiredText(AFFILIATE_CODE_LABEL).refine(
-  (v) => CODE_REGEX.test(v),
-  patternMismatchMessage(AFFILIATE_CODE_LABEL, AFFILIATE_CODE_TITLE)
+const code = requiredText(AFFILIATE_CODE_LABEL).check(
+  z.refine((v) => CODE_REGEX.test(v), patternMismatchMessage(AFFILIATE_CODE_LABEL, AFFILIATE_CODE_TITLE))
 )
 
 export const affiliateLoginSchema = z.object({
