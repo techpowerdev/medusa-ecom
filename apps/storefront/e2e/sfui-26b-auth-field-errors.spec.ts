@@ -98,14 +98,22 @@ test.describe("AC-264 (2): ไม่มี JS", () => {
     await step("ลิงก์ login-to-register-button เปิดฟอร์มสมัครได้โดยไม่มี JS (?view=register)", async () => {
       await expect(page.getByTestId("login-page")).toBeVisible()
       await page.getByTestId("login-to-register-button").click()
+      // ไม่มี JS = navigation ของ document จริง: URL เปลี่ยนตอน commit แล้วรอ load ของ document ใหม่
+      // (screenshot ท้าย step ของ fixture จับหน้าที่กำลังเปลี่ยน document ไม่ได้)
       await expect(page).toHaveURL(/[?&]view=register/)
+      await page.waitForLoadState("load")
     })
 
     await step("HTML ของฟอร์มไม่มี novalidate และส่งฟอร์มได้", async () => {
       await expect(form).toBeVisible()
       expect(await form.locator("form").getAttribute("novalidate")).toBeNull()
       await fillRegister(form, { first: "   ", email, password: "secret-26b" })
+      // POST กลับ URL เดิม (URL ไม่เปลี่ยน) → รอ commit ของ document ใหม่ (framenavigated ของ main frame) แล้ว load
+      // ก่อนจบ step: ไม่งั้น screenshot ของ fixture / evaluate ของ step ถัดไปชนกับ navigation ที่ยังไม่จบ (CI #748 run 46820639694)
+      const navigated = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame())
       await form.getByTestId("register-button").click()
+      await navigated
+      await page.waitForLoadState("load")
     })
 
     await step("หน้าผลลัพธ์: first-name-input-error, aria-invalid, อีเมลคงค่า, ไม่มี customer", async () => {
