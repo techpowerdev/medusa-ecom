@@ -60,7 +60,7 @@ ADR-033 (Select ของ Radix + `Field`), ADR-014 (ข้อความไท
   1. `onSubmit` = `form.handleSubmit` → ผ่าน validation → `startTransition(() => formAction(new FormData(formElement)))` — FormData อ่านจาก DOM จึงได้ hidden input เดิม
      (`PendingAddToCartFields`, `country_code`, `notice`, `order_id` ฯลฯ); `preventDefault` ทุกครั้ง → React ไม่ reset ฟอร์ม จึง**เลิก** `submitWithoutReset`, `keepFormValues`, การคืนค่าที่กรอกเพื่อ `defaultValue` และ `onClick`/`defaultChecked` ของ `Checkbox`
   2. ฟอร์มที่เดิมมี `action={formAction}` (login, register, checkout addresses, returns) **คง** `action` ไว้ → ไม่มี JS ส่งได้ตามเดิม (bubble native จาก attribute `required`/`type`/`pattern` ที่คงไว้)
-     และผล `fieldErrors` จาก server แสดงใต้ช่องตั้งแต่ HTML ที่ server render (ก่อน hydrate); ฟอร์มที่เดิมต้องมี JS คงต้องมี JS (ไม่เพิ่ม/ลดความสามารถ)
+     และผล `fieldErrors` จาก server แสดงใต้ช่องตั้งแต่ HTML ที่ server render (ก่อน hydrate); ฟอร์มที่เดิมต้องมี JS คงต้องมี JS (ไม่เพิ่ม/ลดความสามารถ) — **แก้โดยภาคผนวก ข (2026-12-02): login/สมัคร affiliate เป็น progressive**
   3. `noValidate` บน `<form>` เฉพาะหลัง hydrate (HTML จาก server ไม่มี `novalidate` → no-JS ยังได้ validation native)
   4. `fieldErrors` จาก state → `useForm({ errors })` (memo ตาม state); หลัง action คืน `fieldErrors` focus ช่องแรกที่ผิดตามลำดับ DOM; ค่าช่องเปลี่ยนจนผ่าน schema → error ของช่องนั้นหาย
   5. กันกดซ้ำ: ส่งได้ครั้งเดียวจน `isPending` ของ action เป็น false (แทน `useSubmitOnce` — dblclick = 1 action)
@@ -154,3 +154,24 @@ D7 = ง + เกณฑ์ (spec 09 AC-281): ทุก route ที่มีฟ�
 - `node_modules/.pnpm/zod@4.6.7/node_modules/zod/{index.js,v4/classic/external.js,v4/classic/schemas.js,v4/mini/index.js,v4/mini/external.js,v4/mini/schemas.js,v4/mini/checks.js}`
 - `node_modules/.pnpm/@hookform+resolvers@6.0.0_…/node_modules/@hookform/resolvers/zod/src/zod.ts`
 - https://zod.dev/packages/mini · `docs/evidence/storefront-forms-r57/SFUI-26{b,c,d}-tests.txt` (ผลวัดของ #746/#745/#744)
+
+## ภาคผนวก ข (2026-12-02) — D4 ข้อ 2: login/สมัคร affiliate เป็น progressive
+
+สถานะ: **accepted** (owner ตอบ spec 09 Q-R57-7 = ข, 2026-12-02 — planner เสนอ ก) · เกี่ยวข้อง: spec 09 กฎ 109–110, AC-286, AC-288–AC-290, task SFUI-26n, SFUI-26o
+
+### บริบท
+- qa #743 พบว่าฟอร์มที่ต้องมี JS (D4 ข้อ 2) render `<form>` ที่ไม่มี `action`/`method` → submit ก่อน hydrate หรือปิด JS = GET ไป URL เดิม ค่าทุกช่องรวมอีเมล/รหัสผ่านของ affiliate ลง query string
+- SFUI-26n (spec 09 กฎ 109) แก้ทุกฟอร์มที่ต้องมี JS ให้ส่ง `method="post"` — ค่าไม่หลุดแล้ว แต่ผู้ใช้ไม่มี JS ได้หน้าเดิมว่าง
+
+### ทางเลือก
+- ก คง affiliate "ต้องมี JS" (กฎ 109 พอ) — ไม่เพิ่มงาน
+- ข affiliate login/สมัครเป็น progressive แบบ login ลูกค้า (26b) — `progressive: true` + server action คืน state ที่ render ผลได้จาก server
+- (ไม่เสนอ) ปิดปุ่ม submit จน hydrate — ผู้ใช้ไม่มี JS ส่งไม่ได้เลย
+
+### การตัดสินใจ
+ข (owner): D4 ข้อ 2 ยกเว้น `affiliate/components/auth-forms` (login + สมัคร) — ใช้กลไกของ D4 ข้อ 2–3 เดิม (`action={formAction}`, HTML ไม่มี `novalidate`, `fieldErrors` แสดงจาก server);
+ค่าที่กรอกกลับมาใน state ผ่าน `values` **ยกเว้นรหัสผ่าน** (state ถูก serialize ลง HTML/RSC payload) — spec 09 กฎ 110; ฟอร์มอื่นที่ต้องมี JS คงเดิม + กฎ 109
+
+### ผลที่ตามมา
++ affiliate login/สมัครใช้ได้ทั้งมี/ไม่มี JS แบบเดียวกับลูกค้า; ไม่มี dependency/โค้ดกลางใหม่ (`useActionForm` รองรับ `progressive` อยู่แล้ว)
+− state ของ action affiliate มี `values` เพิ่ม (ต้องกันรหัสผ่านหลุด — unit AC-288 (3)); e2e ปิด JS ใหม่ (AC-289)
