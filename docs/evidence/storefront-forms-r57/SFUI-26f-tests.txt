@@ -21,3 +21,9 @@
 
 ## lint / typecheck
 pnpm lint: 0 errors (warning เดิมของ develop); pnpm typecheck: ผ่าน
+
+## รอบหลัง sync origin/develop 31c4a480 (train R57-c: 26b/26c/26d/26g/26h/26i/26l/AF-31) — ผลที่ใช้เปิด PR
+- vitest ทั้งชุด: Tests  2697 passed (2697)
+- test:e2e:unit ทั้งชุด: 340 passed (6.9s) (sfui-13 ตัวนับ 30 → 9)
+- e2e chromium 70 spec ที่อ้าง checkout ที่อยู่/Stripe + sfui-9c-font: 219 passed, 1 skipped, 0 failed (9.0m)
+- pnpm lint: 0 errors; pnpm typecheck: ผ่าน
