@@ -26,6 +26,7 @@ follow-up เก่า (Backlog follow-up + ปิดรอบ 30/31–39) อ�
 17. รอบ 52–53 (ย้ายจาก ROADMAP ตอนปิดรอบ 53, 2026-12-01) — release v0.4.1/v0.4.2, งาน CI ADR-037, ตารางรอบ 52 (flash ราคาปกติส่วนเกิน) และรอบ 53 (Medusa 2.22.7 → 2.23.1), คำตัดสิน owner
 18. รอบ 54 (ย้ายจาก ROADMAP ตอนปิดรอบ 54, 2026-12-01) — release v0.5.0, ตาราง FS-41/CORE-102/CORE-103/CORE-104, คำตัดสิน owner
 19. รอบ 55 — ก่อนเปิดร้าน (ย้ายจาก ROADMAP ตอนปิดรอบ 55, 2026-12-02) — ตาราง SEC-2a/2b, PAY-22, PAY-25, CORE-96/97/98, สิ่งที่ scanner พบ, คำตัดสิน owner
+20. รอบ 56 — การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า (ย้ายจาก ROADMAP ตอนปิดรอบ 56, 2026-12-02) — ตาราง 18 task พร้อม PR/train, ไฟล์ร่วม, คำตัดสิน owner
 
 ## บันทึกสถานะและประวัติรายรอบ (เดิมอยู่หัวไฟล์ ROADMAP)
 
@@ -1087,3 +1088,57 @@ CORE-97 #703 · SEC-2b #705 (develop `ab0914ed`) · evidence: `docs/evidence/{r5
 - PAY-22 กฎข้อ 25d (401 → `expireSession` + `notice=session_expired` แบบ CORE-102) ให้ทำ
 - artifact e2e ที่อัปโหลดก่อนมี scanner: **ลบทั้งหมด (640 ตัว — ลบแล้ว)** และ **ไม่ rotate** `SEED_ADMIN_PASSWORD`
 - release v0.5.1 (#696 `c7fd49b0`, tag `v0.5.1`) ก่อนเริ่มรอบ — session หลัก merge + tag ตามที่ owner สั่ง
+
+## รอบ 56 — การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า (ย้ายจาก ROADMAP ตอนปิดรอบ 56, 2026-12-02)
+
+owner สั่ง 2026-12-02 · ตรวจกับ develop `759da22b`
+
+ที่มา: backlog รอบ 48–55 (ข้อที่รับไปขีดฆ่าใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0") · เลขกฎ/AC อยู่ในหัวข้อ "Follow-up รอบ 56" ของแต่ละ spec:
+spec 03 กฎข้อ 47–52 (AC-215–223, ADR-041 accepted 2026-12-02) · spec 06 กฎข้อ 31–33 (AC-230–233) · spec 04 กฎข้อ 60 (AC-234) · spec 01 กฎข้อ 166–175 (AC-235–246) ·
+CORE-99 = spec 01 กฎข้อ 155 (AC-196 — ย้ายจากรอบ 43) · "เอกสาร R56" = PR เอกสารเปิดรอบ 56 · ∥ ทุกตัว เว้นที่ระบุ
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| PAY-29 | 06 | (ชำระเงิน) `placeOrder` 401 ล้าง JWT + notice; PromptPay จ่ายแล้ว/poll 401 → `payment_received` | เอกสาร R56 | ✓ | ☑ #715 (train #718) |
+| PAY-30 | 06 | (ชำระเงิน) ข้อความ "จ่ายแล้ว แก้ตะกร้าไม่ได้" ทุก action แก้ตะกร้า (จำนวน/ลบ/วิธีส่ง/ที่อยู่) | เอกสาร R56 | ✓ | ☑ #716 (train #718) |
+| PAY-31 | 06 | (ชำระเงิน) หน้าจ่าย order: ปุ่มบัตรกดได้หลัง decline, `validation_error` พร้อมเพย์, constant ซ้ำ | เอกสาร R56 | ✓ | ☑ #713 (train #718) |
+| CORE-112 | 01 | (ชำระเงิน) radio ขั้น payment disabled ระหว่าง renew/รอ refresh + ไม่เด้งกลับ | เอกสาร R56 | ✓ | ☑ #717 (train #726) |
+| CORE-113 | 01 | (ชำระเงิน/session) nav หน้า dynamic อ่าน cart สด (token ค้างไม่แสดงจำนวนเก่า) | เอกสาร R56 | ✓ | ☑ #714 (train #718) |
+| CORE-114 | 01 | (ชำระเงิน — qa #717) Continue ขั้น payment ครั้งเดียวไป review แม้สลับ บัตร/พร้อมเพย์ ↔ manual (`Payment` remount) | CORE-112 (#717) | ✓ | ☑ #731 |
+| FS-42 | 03 | (backend) route สินค้าของแคมเปญ `GET /store/flash-sales/:campaign_id/products` จาก target rule | เอกสาร R56 (ADR-041 accepted) | — | ☑ #712 |
+| FS-43 | 03 | (storefront) หน้า "ดูทั้งหมด" `/<cc>/flash-sales/<id>` | FS-42 | ✓ | ☑ #719 (train #726) |
+| FS-44 | 03, 04 | (storefront) การ์ดหน้าแรก: แถวสินค้า ≤ 4 + ลิงก์ "ดูทั้งหมด" + ป้าย sold out "สิทธิ์ราคาพิเศษหมดแล้ว" สี muted (+ แก้ spec 04 กฎข้อ 29a เอง) | FS-42; merge หลัง FS-43 | ✓ | ☑ #729 (train #730) |
+| CORE-105 | 01 | ชื่อสินค้ายาวใน checkout ไม่ดันราคา + Select จำนวน disabled ระหว่างอัปเดต | เอกสาร R56 | ✓ | ☑ #725 (train #728) |
+| CORE-106 | 01 | "ค่าจัดส่ง: คำนวณในขั้นถัดไป" ก่อนเลือกวิธีจัดส่ง | เอกสาร R56 | ✓ | ☑ #723 (train #728) |
+| CORE-107 | 01 | อีเมลยาวไม่ล้น (order) / ไม่ตัดกลางโดเมน (checkout 1024) | เอกสาร R56 | ✓ | ☑ #720 (train #728) |
+| CORE-108 | 01 | chip "Default option" ไทย + ctrl/cmd-click เลขหน้า + vouchers ใช้ Pagination ของ shadcn | เอกสาร R56 | ✓ | ☑ #724 (train #728) |
+| CORE-109 | 01 | ป้าย `flash-card-sold-out` บรรทัดเดียวบนมือถือ (owner 2026-12-02: แยก task เอง ทำได้ทันที) | เอกสาร R56 | ✓ | ☑ #711 (train #718) |
+| CORE-110 | 01 | overview: `listOrders`/GB-8 ล้ม → ข้อความ error ไม่ใช่ "ยังไม่มีคำสั่งซื้อ"/ว่าง | เอกสาร R56 | ✓ | ☑ #722 (train #730) |
+| GB-34 | 04 | หน้ารายละเอียด draft order กลุ่ม → redirect หน้าจ่ายเงินของ order | เอกสาร R56 | ✓ | ☑ #721 (train #726) |
+| CORE-111 | 01 | จำนวนบน PDP คงค่าหลัง login แล้วกลับหน้าสินค้า | เอกสาร R56 | ✓ | ☑ #727 (train #728) |
+| CORE-99 | 01 | a11y ลิงก์/ปุ่ม: static ครอบทุกรูป, ~~"." ปุ่มสลับ~~ (→ SFUI-23), testid `cart-sign-in-link` (owner สั่ง 2026-12-02 — ย้ายจากรอบ 43) | — | ✓ | ☑ #708 |
+
+- **ลำดับ** (owner 2026-12-02 — ขนาน): กลุ่มชำระเงิน PAY-29, PAY-30, PAY-31, CORE-112 (→ CORE-114), CORE-113 นำ · FS-42 → FS-43 ∥ FS-44 (build) ขนานไป (merge FS-43 ก่อน FS-44) ·
+  ที่เหลือ (CORE-105..111, GB-34) ตามมา · CORE-99 ☑ #708
+- **ไฟล์ร่วม** (ตัวที่ merge ทีหลัง sync): `lib/data/cart.ts` PAY-29 ↔ PAY-30 · `promptpay-payment/index.tsx` PAY-29 ↔ PAY-31 · `lib/data/flash-sales.ts` FS-43 ↔ FS-44 ·
+  `flash-sale/index.tsx` (`CardFlashView`)/`product-preview` CORE-109 ↔ FS-43/FS-44 (CORE-109 ทำได้ทันที — FS-43/FS-44 ที่ชนไฟล์ sync ตามหลัง) ·
+  `checkout/components/payment/index.tsx` + `payment-wrapper/payment-choice.ts` CORE-112 → CORE-114 (ต่อกัน ไม่ขนาน; ถ้า PAY-29 เปลี่ยน signature `usePlaceOrder` CORE-112 sync) · static ของ CORE-99 พบจุดใน nav → CORE-99 แก้เอง (CORE-97 ☑ #703)
+- FS-43/FS-44 รัน e2e หน้าแรก/การ์ดสินค้าเดิมก่อน push (AC-223) · e2e Stripe (CI `storefront-e2e`; ในเครื่องเมื่อมี key): PAY-29, PAY-30, PAY-31, CORE-114 · integration หนัก: FS-42 (1 ไฟล์)
+- ปิดโดยไม่มี task: backlog รอบ 51 "JWT ใช้ไม่ได้หลัง restart" ส่วน `/account` แสดงชื่อ, `/cart` ว่าง, เพิ่มลงตะกร้าเงียบ → CORE-102 ☑ #691 (AC-207); เหลือเฉพาะ nav หน้า dynamic = CORE-113
+
+สถานะ ณ วันปิดรอบ: ทั้ง 18 task ☑ (ยังไม่ release) · PR: เอกสารเปิดรอบ #709 (+ เปิดรอบ 57 #710) · CORE-99 #708 · FS-42 #712 ·
+train #718 (CORE-109 #711, PAY-31 #713, CORE-113 #714, PAY-29 #715, PAY-30 #716) · train #726 (FS-43 #719, CORE-112 #717, GB-34 #721) ·
+train #728 (CORE-107 #720, CORE-106 #723, CORE-108 #724, CORE-111 #727, CORE-105 #725) · train #730 (CORE-110 #722, FS-44 #729) · CORE-114 #731 (develop `759da22b`) ·
+evidence: `docs/evidence/{r56,core,payments,group-buying}/` · backlog ของรอบ 56 อยู่ใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0"
+
+- CORE-114 เพิ่มระหว่างรอบจาก qa #717 D1 (บั๊กลูกค้าจริงบน develop: เลือก manual หลังมี session Stripe แล้วต้องกด "ไปขั้นตอนตรวจสอบคำสั่งซื้อ" สองครั้ง) — spec 01 กฎข้อ 175, AC-246
+- flaky ที่เห็นใน CI รอบนี้: `e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 (#708; ซ้ำรอบ 51) — นอกนั้นไม่มี
+- PR ปิดรอบ 56 แก้ถ้อยคำตาม review: spec 01 กฎข้อ 164a + spec 06 กฎข้อ 31a (action ไม่แยก "ไม่มี JWT แล้วได้ 401" — #715), กฎข้อ 168c (โดเมนเป็นก้อน `inline-block max-w-full` — #720),
+  AC-238 (ข) (นับบรรทัดจาก `top` ไม่ซ้ำ — #720), กฎข้อ 175a (remount ก่อน action คืนผลนับเวลาจากก่อนเรียก action — #731), spec 04 กฎข้อ 29a (ที่ไม่อ่านสด = `sold_out`/`progress_*` — #729)
+
+### คำตัดสิน owner รอบ 56 (2026-12-02)
+- ~~Q-R56-1~~ = ก (ADR-041 accepted — ทาง A + หน้า "ดูทั้งหมด" (i)) · ~~Q-R56-2~~ = ก (ใหม่ก่อน `created_at`) ·
+  ~~Q-R56-3~~ = ก (ป้าย sold out ระดับแคมเปญ "สิทธิ์ราคาพิเศษหมดแล้ว" สี muted) — spec 03 "Open questions (รอบ 56)"
+- บั๊ก UX: ข้อ 12 draft order กลุ่ม → หน้าจ่ายเงิน (GB-34), ข้อ 15 "คำนวณในขั้นถัดไป" (CORE-106), ข้อ 16 Select จำนวน disabled ระหว่างอัปเดต (CORE-105) ·
+  CORE-109 แยกเป็น task เอง · CORE-99 สั่งทำ (ย้ายจากรอบ 43) · ลำดับขนาน กลุ่มชำระเงินนำ
+- release v0.5.2 (#707 `d2032fa0`) ก่อนเริ่มรอบ — session หลัก merge + tag ตามที่ owner สั่ง
