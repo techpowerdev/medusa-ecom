@@ -13,6 +13,7 @@ import { waitForServerAction } from "./support/server-action"
 import { THAI } from "./support/thai-text"
 
 // CORE-63: spec 01 กฎข้อ 121b, AC-162 — ฟอร์มที่อยู่หน้าบัญชี ช่องบังคับที่มีแต่ zero-width → error ไทย ไม่เรียก Store API
+// (SFUI-26d — spec 09 กฎ 106: error ไทยอยู่ใต้ช่องแทนข้อความรวม)
 // หา element ด้วย data-testid เท่านั้น; อักขระมองไม่เห็นเขียนเป็น escape `\uXXXX` (บทเรียน CORE-58)
 test.use({ evidenceTarget: { feature: "core", taskId: "CORE-63" } })
 
@@ -67,13 +68,13 @@ test.describe("AC-162", () => {
         await modal.getByTestId("state-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
       })
 
-      await step("บันทึก → error ไทย modal ยังเปิด และที่อยู่ใน API ไม่เปลี่ยน", async () => {
-        const saved = waitForServerAction(page)
+      // SFUI-26d (spec 09 กฎ 96, 102a, AC-269): schema ตรวจก่อนส่ง — error ไทยอยู่ใต้ช่องเขต/อำเภอ ไม่ส่ง server action ไม่มี address-error
+      await step("บันทึก → error ไทยใต้ช่อง modal ยังเปิด และที่อยู่ใน API ไม่เปลี่ยน", async () => {
         await modal.getByTestId("save-button").click()
-        expect((await saved).status(), "server action ของ addCustomerAddress").toBe(200)
-        const error = modal.getByTestId("address-error")
+        const error = modal.getByTestId("city-input-error")
         await expect(error).toBeVisible()
         await expect(error).toHaveText(THAI)
+        await expect(modal.getByTestId("address-error")).toHaveCount(0)
         await expect(modal).toBeVisible()
         // กฎข้อ 121c: ค่าที่พิมพ์ไม่ถูกล้าง
         await expect(modal.getByTestId("city-input")).toHaveValue(ZWSP)

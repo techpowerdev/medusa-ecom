@@ -5,7 +5,8 @@ import {
   INVALID_CREDENTIALS_MESSAGE,
   friendlyErrorMessage,
 } from "@lib/util/error-message"
-import { MISSING_ADDRESS_MESSAGE, missingRequiredAddress } from "@lib/util/address-required"
+import { addressSchema } from "@lib/forms/address"
+import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
 import { trimInvisible } from "@lib/util/trim-invisible"
 import { normalizeEmail } from "@lib/util/normalize-email"
 import { HttpTypes } from "@medusajs/types"
@@ -542,10 +543,22 @@ const addressFields = (formData: FormData) => ({
   country_code: formData.get("country_code") as string,
 })
 
+/** state ของฟอร์มที่อยู่ในบัญชี — `fieldErrors` = ช่องบังคับที่ว่าง (SFUI-26d กฎ 98) */
+export type AddressActionState = { success: boolean; error: string | null; fieldErrors?: FieldErrorMap }
+
+// SFUI-26d (spec 09 กฎ 96b, 102a): ตรวจ schema ก่อนเรียก Store API — ช่องบังคับว่างหลังตัด (CORE-63) → error ใต้ช่อง ไม่มี error ระดับฟอร์ม
+const invalidAddress = (formData: FormData): AddressActionState | null => {
+  const parsed = addressSchema.safeParse(formDataToObject(formData))
+  return parsed.success ? null : { success: false, error: null, fieldErrors: toFieldErrors(parsed.error) }
+}
+
 export const addCustomerAddress = async (
   currentState: Record<string, unknown>,
   formData: FormData
-): Promise<{ success: boolean; error: string | null }> => {
+): Promise<AddressActionState> => {
+  const invalid = invalidAddress(formData)
+  if (invalid) return invalid
+
   const isDefaultBilling = (currentState.isDefaultBilling as boolean) || false
   const isDefaultShipping = (currentState.isDefaultShipping as boolean) || false
 
@@ -554,11 +567,6 @@ export const addCustomerAddress = async (
     phone: text(formData, "phone"),
     is_default_billing: isDefaultBilling,
     is_default_shipping: isDefaultShipping,
-  }
-
-  // CORE-63 (กฎข้อ 121b): ช่องบังคับที่มีแต่ white space/zero-width ผ่าน `required` ของ browser ได้ — ไม่เรียก Store API
-  if (missingRequiredAddress(address)) {
-    return { success: false, error: MISSING_ADDRESS_MESSAGE }
   }
 
   const headers = {
@@ -601,7 +609,7 @@ export const deleteCustomerAddress = async (
 export const updateCustomerAddress = async (
   currentState: Record<string, unknown>,
   formData: FormData
-): Promise<{ success: boolean; error: string | null }> => {
+): Promise<AddressActionState> => {
   const addressId =
     (currentState.addressId as string) || (formData.get("addressId") as string)
 
@@ -609,11 +617,10 @@ export const updateCustomerAddress = async (
     return { success: false, error: "ไม่พบที่อยู่ที่ต้องการแก้ไข" }
   }
 
-  const address = addressFields(formData) as HttpTypes.StoreUpdateCustomerAddress
+  const invalid = invalidAddress(formData)
+  if (invalid) return invalid
 
-  if (missingRequiredAddress(address)) {
-    return { success: false, error: MISSING_ADDRESS_MESSAGE }
-  }
+  const address = addressFields(formData) as HttpTypes.StoreUpdateCustomerAddress
 
   const phone = text(formData, "phone")
 

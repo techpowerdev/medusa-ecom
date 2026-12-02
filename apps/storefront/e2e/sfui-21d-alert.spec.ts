@@ -134,7 +134,8 @@ test("AC-70 (3) บัญชี: address-error ใน modal และ error-mess
   const pk = await publishableKey(request, await adminHeaders(request))
   await signInAs(context, baseURL!, await createCustomer(request, pk))
 
-  await step("modal เพิ่มที่อยู่ จังหวัดช่องว่างล้วน → address-error", async () => {
+  // SFUI-26d (spec 09 กฎ 102a, AC-269): ช่องว่างล้วนเป็น error ใต้ช่องแล้ว — address-error (ระดับฟอร์ม) trigger ด้วย server action ที่ตอบ 500 (แนว core-23c)
+  await step("modal เพิ่มที่อยู่ action ล้ม (500) → address-error", async () => {
     await page.goto(`/${CC}/account/addresses`)
     await page.getByTestId("add-address-button").click()
     const modal = page.getByTestId("add-address-modal")
@@ -145,14 +146,19 @@ test("AC-70 (3) บัญชี: address-error ใน modal และ error-mess
       ["address-2-input", "คลองเตยเหนือ"],
       ["postal-code-input", "10110"],
       ["city-input", "วัฒนา"],
-      ["state-input", "   "],
+      ["state-input", "กรุงเทพมหานคร"],
     ]) {
       await modal.getByTestId(id).fill(value)
     }
-    const saved = waitForServerAction(page)
+    const addressesPage = (url: URL) => url.pathname === `/${CC}/account/addresses`
+    await page.route(
+      addressesPage,
+      (route) =>
+        isServerAction(route.request()) ? route.fulfill({ status: 500, body: "Internal Server Error" }) : route.continue()
+    )
     await modal.getByTestId("save-button").click()
-    await saved
-    await expectAlert(modal.getByTestId("address-error"), MISSING_ADDRESS_MESSAGE)
+    await expectAlert(modal.getByTestId("address-error"))
+    await page.unroute(addressesPage)
     await modal.getByTestId("cancel-button").click()
   })
 
