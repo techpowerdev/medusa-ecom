@@ -1,0 +1,19 @@
+SFUI-26h — ฟอร์มขอคืนสินค้าบน react-hook-form + zod (spec 09 กฎ 94 แถว 26h, 96, 100–102e; AC-263, AC-268 (1)) — ผลทดสอบในเครื่อง 2026-12-02 (develop 43b2a7b2)
+
+## Red (ก่อนแก้)
+vitest src/lib/forms/return-request.test.ts      → ล้ม: ไม่มีโมดูล ./return-request
+vitest src/sfui-26h-return-form.test.tsx          → ล้ม: ไม่มี @lib/forms/return-request
+vitest src/return-request-action.test.ts          → 1 failed / 10 passed (requestReturn เรียก retrieveOrder ก่อนตรวจจำนวน — ไม่ตรวจ schema ก่อนเรียก Medusa)
+
+## Green
+vitest (4 ไฟล์ของ task: return-request.test, return-request-action.test, sfui-26h-return-form.test, sfui-25b-returns.test) → 20 passed
+pnpm --filter storefront test:unit           → Test Files 185 passed, Tests 2574 passed
+pnpm --filter storefront test:e2e:unit       → 335 passed (รวม sfui-26-forms, sfui-13-form-guard, sfui-15-select, sfui-21-consistency)
+tsc --noEmit (storefront)                    → ผ่าน
+pnpm --filter storefront lint                → 0 errors (warning เดิม 29 ตัว ไม่มีในไฟล์ของ task)
+
+## e2e (prod build ในเครื่อง backend :9740 / storefront :8740, chromium, retries=0)
+e2e/sfui-26-feature-field-errors.spec.ts (ใหม่ AC-268 (1)) → 2 passed (JS เปิด: ไม่มี request next-action; JS ปิด: server ตอบข้อความเดียวกัน, HTML ไม่มี novalidate)
+ชุดเดิมที่อ้างหน้า/testid ของฟอร์มคืนสินค้า (--workers=2) → 23 passed:
+  core-20-return-request, core-20c-return-window, core-20d-return-window, core-55-return-receive, core-71-return-contact-store,
+  pay-10-refund-blocked-widget, sfui-12c-feature-forms, sfui-16-select, sfui-25b-manual-findings
