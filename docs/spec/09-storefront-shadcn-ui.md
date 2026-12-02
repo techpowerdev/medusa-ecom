@@ -7,7 +7,7 @@ Status: accepted (owner 2026-11-26: ADR-030 accepted, Q1 = ยอมรับ, Q
 รอบ 49 select เป็น Radix + ช่องตำบล/ที่อยู่ไทย (SFUI-15..18c, ADR-033 accepted 2026-11-28) ☑ (#614–#622) + SFUI-14 ☑ #612 ดูหัวข้อ "ส่วน select + ที่อยู่ไทย (รอบ 49)";
 รอบ 50 ปุ่มขนาดเดียว/ซ่อนประเทศ/จังหวัดบังคับ/consistency (SFUI-19a..22, ADR-034 accepted 2026-11-28) ☑ (#625…#637) + SFUI-23 เก็บตกจาก qa ☑ #638 ดูหัวข้อ "ส่วน consistency + ที่อยู่ (รอบ 50)";
 รอบ 51 เก็บตกทดสอบด้วยมือ (SFUI-24b ☑ #641; ชุด B SFUI-25a ☑ #651, SFUI-25b ☑ #649 — SFUI-24a/24c/24d อยู่ใน spec 01) ดูหัวข้อ "ส่วนเก็บตกทดสอบด้วยมือ (รอบ 51)";
-รอบ 57 ฟอร์ม react-hook-form + zod ตามคู่มือ shadcn + error ราย field จาก server (SFUI-26a..26l, ADR-043 accepted 2026-12-02) ดูหัวข้อ "ส่วนฟอร์ม react-hook-form + error ราย field (รอบ 57)"
+รอบ 57 ฟอร์ม react-hook-form + zod ตามคู่มือ shadcn + error ราย field จาก server (SFUI-26a..26m, ADR-043 accepted 2026-12-02; SFUI-26m ลด bundle = ADR-043 ภาคผนวก ก accepted owner 2026-12-02 — Q-R57-6 = ง) ดูหัวข้อ "ส่วนฟอร์ม react-hook-form + error ราย field (รอบ 57)"
 Goal (owner's words, 2026-11-26): เปลี่ยน storefront (`apps/storefront`) จาก UI ของ Medusa เป็น shadcn/ui (Radix) — แทนทั้ง 4 ชั้น (shim `common/components/ui`,
 `@medusajs/ui-preset` + `thai-ui-preset.js` + class `txt-*`/`h*-webs`, `@medusajs/icons` → `lucide-react`, `@headlessui/react` → Radix ผ่าน shadcn) และถอด `tailwindcss-radix`;
 อัป Tailwind v3 → v4 ก่อนแล้วใช้ shadcn CLI รุ่นล่าสุด; ยอมให้หน้าตาเปลี่ยนเป็นสไตล์ shadcn แต่ยังใช้สี brand ตาม ADR-008
@@ -1298,6 +1298,7 @@ flow/เงื่อนไขปุ่มของการเข้าร่ว
 | ผูก RHF กับ `useActionState`/server action | ไม่มี (คู่มือ useActionState ของ shadcn "Coming Soon"; `<Form>` ของ RHF ส่งไป URL ไม่ใช่ server action) | **custom เล็ก** hook `useActionForm` (กฎ 100) |
 | ป้าย `*`, ช่องรหัสผ่านพร้อมปุ่มแสดง | shadcn ไม่มีป้าย `*`; `input-group` มี (ประกอบเอง) | **custom เล็ก** `RequiredMark`, `PasswordInput` ประกอบจาก `ui/input-group` (กฎ 104) |
 | icon กำลังโหลด | shadcn `spinner` (registry 4.23.1 — ไม่มี dependency ใหม่) | **add** ผ่าน CLI แล้วใช้แทน `LoaderCircle animate-spin`/`common/icons/spinner` (กฎ 105) |
+| ขนาด JS ของ validation ฝั่ง client (SFUI-26m) | ไม่มี (Medusa/starter ไม่มี validation lib) — package `zod` 4.6.7 ที่ pin มี entry `zod/mini` (API แบบฟังก์ชัน tree-shake ได้, ไม่โหลด locale); `zodResolver` ของ `@hookform/resolvers` 6.0.0 รับ schema zod 4 ทุกตัวที่มี `_zod` + method `parse`/`parseAsync` ซึ่ง `ZodMiniType` มี (ตรวจจาก source ใน `node_modules`) | **ใช้ของ package เดิม** — ไม่มี dependency ใหม่ (กฎ 108, ADR-043 ภาคผนวก ก — accepted owner 2026-12-02) |
 | plugin จาก medusajs.com/integrations | ไม่มีสำหรับฟอร์ม storefront | — |
 
 Data model / Workflows / API routes: none · Admin UI: none · Storefront pages: ไม่มีหน้าใหม่ — ฟอร์มในตาราง inventory (กฎ 94) เปลี่ยนการทำงานภายใน หน้าตาเดิม
@@ -1385,6 +1386,24 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
          (ข้อความเดิมของ `group-join-error.ts`) + focus ช่องนั้น; code อื่นแสดงที่ `group-join-error` ตามเดิม; เปลี่ยนค่าช่องแล้ว error จาก server ของช่องนั้นหาย
      (d) **คง flow เดิม**: ลำดับ (เลือกสินค้า → ที่อยู่ → `group-shipping-load` → วิธีจัดส่ง → `group-join-button`), เงื่อนไข `disabled` ของทุกปุ่ม, การ sync cookie `aff` ก่อน join (spec 05 กฎ 31),
          ข้อความ/testid ทุกตัวเดิม, ปุ่ม login เมื่อยังไม่ login (`addresses === null`); กันกดซ้ำ — `group-join-button`/`group-shipping-load` dblclick = 1 action
+108. (26m — ADR-043 ภาคผนวก ก D7 — **accepted** owner 2026-12-02: Q-R57-6 = ง (ขั้น 1 → วัด → ขั้น 2 เมื่อไม่ถึงเกณฑ์) + รับเกณฑ์ AC-281) ลด JS ของ route ที่มีฟอร์ม **โดยไม่เปลี่ยน dependency**
+     (`package.json`/lockfile/`next.config.js` ไม่แก้ — เวอร์ชัน pin ตามกฎ 95; เปลี่ยนต้องมี ADR):
+     (a) เกณฑ์ → AC-281; วิธีวัด (ชุดเดียวทุก route ทุก commit): `pnpm --filter storefront build` (`next build` — Turbopack ค่าเริ่มต้นของ Next 16.3.8) แล้ว script ใหม่ `apps/storefront/scripts/route-js-size.mjs`
+         รวม gzip (`zlib.gzipSync` ค่าเริ่มต้น) ของไฟล์ JS ไม่ซ้ำที่ browser โหลดตอนเปิด route = `rootMainFiles` ของ `.next/build-manifest.json` ∪ chunk ของทุก segment/slot ของ route จาก
+         `page_client-reference-manifest.js` (วิธีของ PR #744); รับ `--next-dir <path>` (วัด build ของ commit อื่นใน worktree แยกได้) และพิมพ์ JSON ต่อ route `{ route, files, gzipBytes, zod }`
+         (`zod` = มีไฟล์ที่มีสตริง `$ZodType` หรือไม่); ตรวจครั้งเดียวใน PR ว่า R1 ของ AC-281 (ไม่ login) ต่างจากผลรวม `<script src>` ใน HTML ของ `next start` (วิธีของ PR #746) ≤ 5% — เกินหยุดแจ้ง planner
+     (b) ขั้น 1: value import ของ zod ทุกไฟล์ใน `src/lib/forms/**` เป็น `import * as z from "zod"` (เลิก `import { z } from "zod"` — สันนิษฐานว่า namespace `z` ที่ถูกใช้เป็นค่าทำให้ Turbopack ดึง `locales` ทุกภาษา
+         ซึ่ง PR #746 วัดได้ในก้อน zod ~93 KB gzip) แล้ววัดตาม (a) — ผ่านเกณฑ์ AC-281 ทุก route → จบ task ที่ขั้นนี้ (ไม่ทำขั้น 2)
+     (c) ขั้น 2 (เฉพาะเมื่อขั้น 1 ไม่ผ่าน): schema ทุกตัวใน `src/lib/forms/**` ใช้ `zod/mini` (package `zod` 4.6.7 เดิม) ด้วย `import * as z from "zod/mini"` (รูปแบบใน docs ของ zod) และ type ของ zod
+         ใน `src/lib/forms/form-data.ts`, `src/lib/hooks/use-action-form.ts` มาจาก `zod/mini` (`ZodError` → `z.core.$ZodError`); แปลง method เป็น check/ฟังก์ชันของ mini (`.min(1, m)` → `.check(z.minLength(1, m))`,
+         `.refine` → `z.refine`, `.trim()` → `z.trim()`, `.pipe` → `z.pipe`, `.optional()` → `z.optional`, `.superRefine` → `z.superRefine`, `.int(m)` → check จำนวนเต็มที่ให้ข้อความ `m` เดิม);
+         ถ้า chunk ยังมี locale ของ zod (Turbopack ไม่ตัด `export * as locales`) ใช้ named import จาก `zod/mini` แทนได้; ยังไม่ผ่านเกณฑ์ → หยุดแจ้ง planner
+     (d) `zodResolver` (`@hookform/resolvers/zod` 6.0.0) ใช้กับ schema ของ `zod/mini` ตรง ไม่มี adapter — resolver ตรวจ `_zod` แล้วเรียก method `parse`/`parseAsync` ของ schema (มีใน `ZodMiniType`)
+         และรู้จัก error จาก `_zod.traits.has("$ZodError")` (ตรวจจาก source: `@hookform/resolvers/zod/src/zod.ts` 6.0.0, `zod/v4/mini/schemas.js` 4.6.7)
+     (e) ไม่ตั้ง locale ของ zod (`z.config`/`locales` ห้ามใช้ใน `src/**`) — ข้อความที่แสดงทุกตัวมาจาก schema (กฎ 97); `zod/mini` ไม่โหลดภาษาอังกฤษ issue ที่ไม่มีข้อความของเราจึงเป็น "Invalid input" (ไม่มีช่องใดแสดง)
+     (f) พฤติกรรมเท่าเดิมทุกข้อ (กฎ 96–98, 100, 102e, 107a): ข้อความ, ลำดับ issue (ข้อความแรกต่อช่อง), การตัดช่องว่าง (`trimInvisible`; อีเมล `trim` ก่อนตรวจรูปแบบ), key ของ `fieldErrors`, ช่องไม่บังคับไม่มีกฎ;
+         ไม่แก้ไฟล์ใต้ `src/modules/**`, `src/components/**`, `src/app/**` (component ฟอร์มใช้ schema/`zodResolver` ผ่าน import เดิม) · ณ `31c4a480` ตรวจแล้วว่า `src/lib/forms/*` ถูก import ฝั่ง client
+         เฉพาะจาก component ฟอร์มในตารางกฎ 94 (+ `use-action-form.ts` → `form-data.ts` ที่ import zod แบบ type) — ไม่มี layout/component ร่วมที่ดึง schema เกินจำเป็น
 
 ### Acceptance criteria (เลขช่วง AC-260+ ของรอบ 57; รอบ 56 ใช้ถึง AC-245)
 - AC-260 (SFUI-26a, กฎ 95) ☑ SFUI-26a — static ใหม่ `e2e/sfui-26-forms.unit.spec.ts`: `apps/storefront/package.json` มี `react-hook-form` = `"7.92.0"`, `@hookform/resolvers` = `"6.0.0"`, `zod` = `"4.6.7"` (ไม่มี `^`/`~`)
@@ -1435,7 +1454,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   (3) e2e เดิมผ่าน: `core-20d-return-window`, `core-71-return-contact-store`, `sfui-25b-manual-findings`, `affiliate-portal*.spec.ts` (ส่วนที่ไม่อยู่ใน AC-269)
 - AC-269 (ทุก task รอบ 57) e2e/static เดิมแก้ได้**เฉพาะรายการนี้** (เหตุ: ข้อความรวม → ใต้ช่อง หรือ guard ของ component ที่ลบ) พร้อมเหตุผลใน PR — reviewer: `git diff origin/develop --stat -- apps/storefront/e2e`
   มีเฉพาะไฟล์ใหม่ของ task + ไฟล์ในรายการที่เป็นของ task: 26a — `sfui-15-select.unit.spec.ts` (`KNOWN_COMPONENT_FILES` + `required-mark`/`password-input` ของกฎ 104), `sfui-13-form-guard.unit.spec.ts` (AC-35 กฎ 28: ไฟล์ที่ import `ui/input` ได้เพิ่ม = `use-action-form.test.tsx` + ไฟล์ในตารางกฎ 94 แบบ path ตรงตัว) (session หลัก 2026-12-02 — guard เดิมขัดกับกฎ 104/AC-262 และจะ block 26b–26i, 26l); 26d/26e/26f — `sfui-18-thai-address.spec.ts` (ส่วน AC-53), `sfui-20-address.spec.ts`, `sfui-21d-alert.spec.ts` (ขั้นที่ยึด `MISSING_ADDRESS_MESSAGE`),
-  `core-52-checkout-guards.spec.ts` (ขั้นช่องว่างล้วน), `core-63-address-invisible.spec.ts`; 26i — `affiliate-portal.spec.ts` (รหัสสงวน); 26g — `sfui-21d-alert.spec.ts` (AC-70 (3) ขั้นใส่โค้ด → ตรวจ `FieldError` ของ `discount-input`), `sfui-21-consistency.unit.spec.ts` (`promotion-error` ออกจาก `ALERT_21D` → ตาราง `MIXED_21D` = `ErrorMessage` + `FieldError`) (session หลัก 2026-12-02); 26b–26l — `sfui-13-form-guard.unit.spec.ts` (ตัวนับช่อง common ของ AC-35 กฎ 28–30 ลดตามช่องที่ย้ายจริง + comment ต่อ task — session หลัก 2026-12-02; ตัวที่ merge ทีหลัง sync ตัวเลข; 26d: −18 = 9 ช่อง × `add-address`/`edit-address-modal`; 26c: static AC-37 (b) ของ profile-password ตรวจ `FIELDS` ด้วย TS AST (3 object พอดี) + `Controller` + `PasswordInput` แทน `<Input>` ของ common — review #745 ยืนยันว่าไม่ผ่อน); 26k — `sfui-11-form-field.unit.spec.ts` (AC-26 (a)(e)),
+  `core-52-checkout-guards.spec.ts` (ขั้นช่องว่างล้วน), `core-63-address-invisible.spec.ts`; 26i — `affiliate-portal.spec.ts` (รหัสสงวน); 26g — `sfui-21d-alert.spec.ts` (AC-70 (3) ขั้นใส่โค้ด → ตรวจ `FieldError` ของ `discount-input`), `sfui-21-consistency.unit.spec.ts` (`promotion-error` ออกจาก `ALERT_21D` → ตาราง `MIXED_21D` = `ErrorMessage` + `FieldError`) (session หลัก 2026-12-02); 26b–26l — `sfui-13-form-guard.unit.spec.ts` (ตัวนับช่อง common ของ AC-35 กฎ 28–30 ลดตามช่องที่ย้ายจริง + comment ต่อ task — session หลัก 2026-12-02; ตัวที่ merge ทีหลัง sync ตัวเลข; 26d: −18 = 9 ช่อง × `add-address`/`edit-address-modal`; 26c: static AC-37 (b) ของ profile-password ตรวจ `FIELDS` ด้วย TS AST (3 object พอดี) + `Controller` + `PasswordInput` แทน `<Input>` ของ common — review #745 ยืนยันว่าไม่ผ่อน); 26m — ไม่แก้ e2e/static เดิม (เพิ่ม AC-280 ใน `sfui-26-forms.unit.spec.ts` — ไฟล์ของรอบ 57) และแก้ได้เฉพาะบรรทัด import/การสร้าง schema ของ unit test ใน `src/**` (AC-282); 26k — `sfui-11-form-field.unit.spec.ts` (AC-26 (a)(e)),
   `sfui-13-form-guard.unit.spec.ts` (AC-35 → AC-271), `support/sfui-baseline.json` (ลบ `MISSING_ADDRESS_MESSAGE` เมื่อไม่มีใน `src/`); พบ spec อื่นที่ต้องแก้ → หยุดแจ้ง planner
   · หมายเหตุ session หลัก 2026-12-02: ทุก task 26b–26l ลดตัวนับ `expect(counted)` ของ AC-35 (กฎ 28–30) ใน `sfui-13-form-guard.unit.spec.ts` ตามช่องที่ย้ายจริงได้
   (พร้อม comment ว่าช่องไหน — ตัวที่ merge ทีหลัง sync ตัวเลขให้ตรง); 26b — ตัวนับ AC-35 (−7: login 2 + สมัคร 5) และไฟล์ src `account/templates/login-template.tsx`
@@ -1465,25 +1484,47 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
       แก้ได้เฉพาะ `sfui-13-form-guard.unit.spec.ts` แถว allow-list ของ `group-join.tsx` (ใน 26k ตาม AC-271)
       และ `group-buy-join.spec.ts` test "join ตอบ 409 GB_UNITS_LIMIT_EXCEEDED" ให้คาดข้อความเดิมที่ `group-units-limit` แทน `group-join-error` ตามกฎ 107c
       (session หลัก 2026-12-02 — เดิมขัดกับ AC-279 (1); test เดียวกันของ `GB_GROUP_FULL` ยังคาด `group-join-error`)
+- AC-280 (SFUI-26m, กฎ 108b–c, 108e) static เพิ่มใน `e2e/sfui-26-forms.unit.spec.ts` — ไฟล์ใน `src/**` ที่ไม่ใช่ test (`*.test.*`):
+  (1) ทุก value import ของ zod เป็น `import * as z from S` (ขั้น 2: หรือ named import จาก `"zod/mini"` ตามกฎ 108c) โดย S = `"zod"` เมื่อ task จบที่ขั้น 1 / `"zod/mini"` เมื่อจบที่ขั้น 2 —
+      S เป็นค่าคงที่ใน test พร้อม comment ว่าจบขั้นไหน; ไม่มี `import { z } from`/`import z from` ของ specifier `zod*`, ไม่มี specifier `zod/v4`, `zod/v4/classic`, `zod/locales`, `zod/v4/locales/*`;
+      ขั้น 2: ไม่มี specifier `"zod"` เลย (รวม `import type`); (2) ไม่มี `z.config(` และไม่มีการ import `locales` ของ zod; (3) regex ที่ AC-260 ใช้หาไฟล์ที่ import zod นับ specifier `zod` และ `zod/…` ทุกแบบ
+      (ไฟล์ที่ import ยังอยู่ใน allow-list เดิมของ AC-260); (4) ตัว test ตรวจตัวเองด้วย fixture string: `import { z } from "zod"` ถูกจับว่าผิด และ `import * as z from S` ผ่าน (กัน regex ที่ไม่จับอะไร)
+- AC-281 (SFUI-26m, กฎ 108a) ขนาด JS ต่อ route (gzip bytes จาก `route-js-size.mjs` บน `next build`) — ตารางใน `docs/evidence/storefront-forms-r57/SFUI-26m-tests.txt` และ PR:
+  route ที่มีฟอร์ม R1 `/[countryCode]/account` (มุมมอง login/สมัคร — 26b), R2 `/[countryCode]/account/profile` (26c, 26e), R3 `/[countryCode]/account/addresses` (26d), R4 `/[countryCode]/checkout` (26f, 26g),
+  R5 `/[countryCode]/cart` (26g), R6 `/[countryCode]/account/orders/details/[id]/return` (26h), R7 `/[countryCode]/affiliate/login` (26i), R8 `/[countryCode]/g/[token]` (26l); route ควบคุม C1 `/[countryCode]`, C2 `/[countryCode]/products/[handle]`
+  (1) R1–R8: ค่าของ PR ≤ ค่าของ baseline `97211f94` (ก่อน SFUI-26a — build ใน worktree แยกด้วย script เดียวกัน) + 51,200 B;
+  (2) R1–R3: ค่าของ PR < ค่าของ merge-base ของ PR (ลดจริง — ค่าอ้างอิงจาก PR ก่อนหน้าคนละวิธีวัด: R1 328 → 431 KB #746, R2 296.6 → 401.9 KB #745, R3 ~167 → ~276 KB #744);
+  (3) C1, C2: `zod` = `false` ทั้ง baseline และ PR; (4) ตารางมีคอลัมน์ baseline / merge-base / PR / PR − baseline ต่อ route + ขั้นที่จบ (1 หรือ 2) + ผลตรวจ ≤ 5% ของกฎ 108a;
+  reviewer รัน script กับ build ของ PR ซ้ำอย่างน้อย R1, R2 ได้ค่าต่างจากตาราง ≤ 1%; route ใดไม่ผ่าน (1) → builder หยุดแจ้ง planner พร้อมแยก bytes ของไฟล์ที่ `zod` = true กับไฟล์อื่น (ไม่เปลี่ยน dependency/config เอง)
+- AC-282 (SFUI-26m, กฎ 108c–d, 108f) unit: (1) unit เดิมทั้งหมดของ storefront ผ่าน และ `git diff origin/develop -- 'apps/storefront/src/**/*.test.ts' 'apps/storefront/src/**/*.test.tsx'`
+  ไม่มีบรรทัดที่เพิ่ม/ลบซึ่งมี `expect(` นอกจาก test ใหม่ของ (2) — schema ทุกตัว (`address`, `auth`, `profile`, `discount`, `return-request`, `affiliate`, `group-join`) ให้ข้อความ/key เดิม;
+  (2) ใหม่ใน `src/lib/forms/form-data.test.ts`: schema ที่สร้างด้วย specifier S ของ AC-280 `object({ shipping_address: object({ first_name: <string บังคับข้อความ "กรุณากรอกชื่อ"> }) })`
+      กับ `{ shipping_address: { first_name: "" } }` → `toFieldErrors(safeParse(...).error)` = `{ "shipping_address.first_name": "กรุณากรอกชื่อ" }` และ
+      `zodResolver(schema)(values, undefined, { fields: {}, shouldUseNativeValidation: false })` คืน `errors.shipping_address.first_name.message` = `กรุณากรอกชื่อ` (ยืนยันว่า resolver 6.0.0 ใช้กับ schema แบบที่เลือกได้);
+  (3) ขั้น 2: `src/lib/hooks/use-action-form.test.tsx` สร้าง schema จาก `zod/mini` (static: ไฟล์ไม่ import `"zod"`) และ assertion เดิมผ่านโดยไม่แก้
+- AC-283 (SFUI-26m, กฎ 108f) (1) e2e storefront ทั้งชุดผ่านใน CI **โดยไม่แก้ไฟล์ e2e**: `git diff origin/develop --stat -- apps/storefront/e2e` มีเฉพาะ `sfui-26-forms.unit.spec.ts`;
+  builder รันในเครื่องก่อน push (path เต็ม): `e2e/sfui-26b-auth-field-errors.spec.ts`, `e2e/sfui-26-account-field-errors.spec.ts`, `e2e/sfui-26f-checkout-field-errors.spec.ts`, `e2e/sfui-26g-discount-field-error.spec.ts`,
+  `e2e/sfui-26-feature-field-errors.spec.ts`, `e2e/sfui-11b-field-errors.spec.ts`, `e2e/group-buy-join.spec.ts` (รวมขั้นปิด JS ของ AC-264 (2), AC-268 (1) — server action ใช้ schema ตัวเดียวกัน);
+  (2) reviewer: `git diff origin/develop --stat` ไม่มี `apps/backend/**`, `apps/storefront/package.json`, `pnpm-lock.yaml`, `apps/storefront/next.config.js`, `apps/storefront/src/{modules,components,app}/**`
 
 ### Non-functional
 - concurrency: กันกดซ้ำตามกฎ 100d (dblclick = 1 action) — ไม่เพิ่มกลไก backend; server action ตรวจ schema ก่อนเรียก Medusa (ไม่มี request ที่รู้ว่าจะล้ม)
-- ขนาด bundle: บันทึกก่อน/หลัง (AC-272) — ไม่ตั้งเพดาน (dependency ที่ owner เลือก); ถ้าโตเกิน 50 KB gzip ต่อหน้า ให้ builder แจ้ง planner (พิจารณา `zod/mini`)
+- ขนาด bundle: บันทึกก่อน/หลัง (AC-272); ผลจริงหลัง 26b–26d โต ~+105 KB gzip ต่อหน้า (เกิน 50 KB — แจ้ง planner แล้ว, review #746 ให้ปิดก่อนจบรอบ 57) → SFUI-26m (กฎ 108): ทุก route ที่มีฟอร์ม ≤ baseline `97211f94` + 50 KB gzip (AC-281 — ADR-043 ภาคผนวก ก accepted owner 2026-12-02, Q-R57-6 = ง)
 - observability: none (ไม่ log ค่าในฟอร์ม — ข้อมูลลูกค้า)
 
 ### Test plan
 | ชนิด | AC |
 |---|---|
-| static (`test:e2e:unit`) | AC-260, AC-270 (static), AC-271, AC-279 (2) (+ AC-5, AC-19, AC-37 static เดิม) |
-| unit (Vitest + jsdom) | AC-261, AC-262, AC-265 (action), AC-266 (3), AC-270 (button), AC-279 (1) |
-| e2e (Playwright) | AC-263 (ชุดเดิม), AC-264, AC-265, AC-266, AC-267, AC-268, AC-279 (3) |
-| reviewer | AC-269, AC-272 |
+| static (`test:e2e:unit`) | AC-260, AC-270 (static), AC-271, AC-279 (2), AC-280 (+ AC-5, AC-19, AC-37 static เดิม) |
+| unit (Vitest + jsdom) | AC-261, AC-262, AC-265 (action), AC-266 (3), AC-270 (button), AC-279 (1), AC-282 |
+| e2e (Playwright) | AC-263 (ชุดเดิม), AC-264, AC-265, AC-266, AC-267, AC-268, AC-279 (3), AC-283 (1) (ชุดเดิมไม่แก้) |
+| reviewer | AC-269, AC-272, AC-281 (`route-js-size.mjs` — builder บันทึก, reviewer รันซ้ำ R1/R2), AC-283 (2) |
 qa (ทุก task ที่มี UI): ฟอร์มของ task ที่ 1280/390 — error ใต้ช่องจาก client และจาก server (ช่องว่างล้วน), ระดับฟอร์มยังขึ้นกรณีไม่ผูกช่อง, ค่าคงหลัง error; ≤ 5 รูป `docs/evidence/storefront-forms-r57/<task>/`;
 builder รัน e2e **ทุก** spec ที่อ้างหน้าที่แตะ (grep path/testid ใน `apps/storefront/e2e/`) ก่อน push
 
 ### Tasks (รอบ 57)
 เจ้าของไฟล์: task เดียวต่อไฟล์ ยกเว้นไฟล์ร่วม (ตัวที่ merge ทีหลัง sync `origin/develop`): `src/lib/data/customer.ts` (26b → 26c → 26d; 26e ไม่แตะ — ใช้ action ของ 26d),
-`src/lib/util/field-validation.ts` (26a เท่านั้น), `e2e/sfui-26-forms.unit.spec.ts` (26a สร้าง → 26j, 26l เพิ่ม), `sfui-13-form-guard.unit.spec.ts` (26k เท่านั้น),
+`src/lib/util/field-validation.ts` (26a เท่านั้น), `e2e/sfui-26-forms.unit.spec.ts` (26a สร้าง → 26j, 26l, 26m เพิ่ม), `src/lib/forms/**` (task ฟอร์มสร้าง → 26m แก้ทุกไฟล์หลัง 26e/26f), `sfui-13-form-guard.unit.spec.ts` (26k เท่านั้น),
 `lib/data/cart.ts` (26f ↔ 26g + PAY-29/PAY-30 ของรอบ 56) ·
 LOC ไม่นับไฟล์ที่ CLI สร้าง, lockfile และ `shadcn-ui.json` · ทุก task: e2e ของรอบ 48–50 ผ่านโดยไม่แก้ (AC-263) ยกเว้น AC-269
 
@@ -1500,9 +1541,10 @@ LOC ไม่นับไฟล์ที่ CLI สร้าง, lockfile แล
 | SFUI-26i | affiliate: `affiliate/components/auth-forms/index.tsx`, ใหม่ `src/lib/forms/affiliate.ts`, `lib/data/affiliate-portal.ts` (`fieldErrors` + รหัสสงวน → `code`); e2e AC-268 (2) + แก้ตาม AC-269 | AC-263, AC-268, AC-269 | SFUI-26a | ∥ | ✓ | ~250 |
 | SFUI-26j | ☑ (PR ของ SFUI-26j) — spinner (กฎ 105): `pnpm dlx shadcn@4.23.1 add spinner`, `shadcn-ui.json`, `src/components/button.tsx` + test, ผู้ใช้ `LoaderCircle animate-spin`/`common/icons/spinner` ที่ไม่ใช่ไฟล์ของ 26d/26f (`cart/components/item`, `common/components/delete-button`, `checkout/components/shipping`, `account/components/account-nav`), ลบ `common/icons/spinner.tsx` เมื่อไม่มีผู้ใช้; static AC-270 | AC-270, AC-272 | PR เอกสารรอบ 57 + รอบ 56: **CORE-105** (`cart/components/item` — Select จำนวน/spinner), **CORE-106** (`checkout/components/shipping`), **PAY-30** (action แก้ตะกร้า — `delete-button`/`item`/`shipping`), **CORE-112** (`checkout/components/payment`) · CORE-108 (pagination/vouchers), CORE-109 (flash-card) ไม่มี spinner ณ `97211f94` — ถ้า PR ของสองตัวนี้เพิ่ม `LoaderCircle animate-spin` 26j sync แล้วแทนด้วย (static AC-270 จับ) | ∥ ทุกตัว | ✓ | ~150 |
 | SFUI-26l | ชุดช่องเข้าร่วมกลุ่ม (กฎ 107, owner Q-R57-5): `group-buy/components/group-page/group-join.tsx` (→ `<form>` + `useForm` + `Controller`), ใหม่ `src/lib/forms/group-join.ts`, unit ใหม่ `group-join.test.tsx`, static AC-279 (2) ใน `sfui-26-forms.unit.spec.ts`; ไม่แก้ `lib/data/group-join.ts`/`lib/util/group-join-error.ts` (ใช้ map เดิม) | AC-263, AC-279 | SFUI-26a (+ sync GB-34 ของรอบ 56 ถ้าแตะ `group-join.tsx`) | ∥ 26b–26j | ✓ | ~300 |
+| SFUI-26m | ลด JS ของฟอร์ม (กฎ 108, ADR-043 ภาคผนวก ก accepted — Q-R57-6 = ง): ใหม่ `apps/storefront/scripts/route-js-size.mjs` (กฎ 108a); `src/lib/forms/**` ทุกไฟล์ (ขั้น 1 import แบบ namespace; ขั้น 2 เมื่อขั้น 1 ไม่ถึงเกณฑ์: `zod/mini`), type zod ใน `src/lib/hooks/use-action-form.ts` (ขั้น 2); unit ใหม่ใน `src/lib/forms/form-data.test.ts` (+ บรรทัด import ของ unit test ใน `src/lib/**`); static AC-280 + regex AC-260 ใน `e2e/sfui-26-forms.unit.spec.ts`; ตารางขนาดใน `docs/evidence/storefront-forms-r57/SFUI-26m-tests.txt` | AC-280–AC-283 | **SFUI-26e + SFUI-26f** merge เข้า `develop` แล้ว (ยังเปิด PR อยู่ ณ วันเขียน — 26f เพิ่ม/ซ้อน schema ที่อยู่ของ checkout ใน `lib/forms/**` และฟอร์ม checkout = R4; 26e ใช้ schema ที่อยู่ใน R2) + PR เอกสาร #750 (Q-R57-6 ตอบแล้ว 2026-12-02 = ง) | ∥ 26k (ไฟล์ไม่ชน: 26m ไม่แตะ `common/components/{input,checkbox}`, `use-submit-once`, `submit-without-reset`, `address-required.ts`, `sfui-13-form-guard.unit.spec.ts`, `src/modules/**`, `CLAUDE.md`; 26k ไม่แตะ `lib/forms/**`, `sfui-26-forms.unit.spec.ts`) — ต้อง merge ก่อนปิดรอบ 57 (review #746); ถ้า 26m merge ก่อน 26k และจบขั้น 2 บรรทัด Stack ของ 26k ใน `CLAUDE.md` เขียน "zod (`zod/mini`)" | — (ไม่เปลี่ยน UI — e2e AC-283) | ~80 (จบขั้น 1) / ~350 (ขั้น 2) |
 | SFUI-26k | ปิดงาน (กฎ 104c, 106): ลบ `common/components/{input,checkbox}/` (+ test), `lib/util/submit-without-reset.ts`, `lib/hooks/use-submit-once.tsx`, `lib/util/address-required.ts` ส่วน `MISSING_ADDRESS_MESSAGE` ถ้าไม่มีผู้ใช้; แก้ static ตาม AC-269 (26k) + AC-271 (ลบแถว allow-list `group-join.tsx`; ส่วนผ่อน AC-35 กฎ 28 ให้ไฟล์ฟอร์มกฎ 94 import `ui/input` ทำแล้วใน 26a — session หลัก 2026-12-02 — 26k ปิด guard ฉบับสุดท้าย); ติ๊ก AC/Status; `CLAUDE.md` หัวข้อ Stack เพิ่ม "ฟอร์ม storefront: react-hook-form + zod ตามคู่มือ shadcn (ADR-043)" (owner อนุมัติใน review) | AC-269, AC-271, AC-272 | SFUI-26b..26j และ **SFUI-26l** ทั้งหมด | — | — | ~250 |
 
-ลำดับ: 26a → (26b ∥ 26c ∥ 26d ∥ 26g ∥ 26h ∥ 26i ∥ 26j ∥ 26l) → 26e/26f (หลัง 26d) → 26k · merge จริงทีละตัว (sync `origin/develop` + CI เขียวก่อนแต่ละตัว)
+ลำดับ: 26a → (26b ∥ 26c ∥ 26d ∥ 26g ∥ 26h ∥ 26i ∥ 26j ∥ 26l) → 26e/26f (หลัง 26d) → 26k ∥ 26m (26m หลัง 26e + 26f merge — Q-R57-6 ตอบแล้ว = ง; ทั้งคู่ต้อง merge ก่อนปิดรอบ 57 — ตัวที่ merge ทีหลังเปลี่ยน Status ของหัวข้อเป็น done) · merge จริงทีละตัว (sync `origin/develop` + CI เขียวก่อนแต่ละตัว)
 - stack ได้ (owner Q-R57-4 — session หลักตัดสินตามแนวทางเดิม): 26a แตกจาก branch เอกสาร, task กลางแตกจาก 26a, 26e/26f จาก 26d, 26k จาก branch ที่รวมทุกตัว
 - รอบ 57 เริ่มหลังรอบ 56 กลุ่มชำระเงิน (PAY-29, PAY-30, PAY-31, CORE-112, CORE-113): Depends รอบ 56 ระบุ id ต่อ task ในตาราง (26b, 26f, 26g, 26j) · ไล่ไฟล์ของ task รอบ 56 (spec 01/03/04/06) เทียบแล้ว ไฟล์ที่ชนจริง:
   `account/components/{login,register}` 26b ↔ CORE-99 · `lib/data/cart.ts` 26f/26g ↔ PAY-29/PAY-30 · `checkout/components/addresses` 26f ↔ CORE-107 · `cart/components/item` 26j ↔ CORE-105 ·
@@ -1514,6 +1556,8 @@ LOC ไม่นับไฟล์ที่ CLI สร้าง, lockfile แล
 
 ### Open questions (รอบ 57)
 ไม่มีคำถามค้าง — คำตัดสิน owner 2026-12-02:
+- ~~Q-R57-6~~ = **ง** — SFUI-26m ทำขั้น 1 (`import * as z from "zod"`) ก่อนแล้ววัด ไม่ถึงเกณฑ์จึงทำขั้น 2 (`zod/mini`) ใน task เดียวกัน (กฎ 108b–c);
+  **รับเกณฑ์ AC-281** (ทุก route ที่มีฟอร์ม ≤ baseline `97211f94` + 50 KB gzip) → ADR-043 ภาคผนวก ก accepted
 - ~~Q-R57-1~~ = รับ ADR-043 D1–D6 (ก ทุกข้อ) → accepted
 - ~~Q-R57-2~~ = ก `Controller` + `Field` ตามคู่มือปัจจุบัน (ไม่ add `form.tsx`)
 - ~~Q-R57-3~~ = คงกล่อง `register-email-exists` + ผูกช่องอีเมล `aria-invalid`/`aria-describedby` (กฎ 102c)
