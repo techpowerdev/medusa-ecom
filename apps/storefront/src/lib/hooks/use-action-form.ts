@@ -99,7 +99,9 @@ export function useActionForm<
     formProps: {
       onSubmit,
       noValidate: hydrated,
-      ...(progressive ? { action: formAction } : {}),
+      // กฎ 109a: ไม่ progressive → POST ไป path เดิมเมื่อ submit ก่อน hydrate/ปิด JS (ค่าไม่ลง URL);
+      // progressive → React ตั้ง method/encType ให้ <form action={fn}> เอง (ส่ง method มาด้วย = React เตือน)
+      ...(progressive ? { action: formAction } : { method: "post" as const }),
     },
   }
 }

@@ -1,0 +1,41 @@
+SFUI-26n — ผล test (builder, ในเครื่อง, base develop 4dfe9d3c; next build + next start :8910, backend :9910 NODE_ENV=production)
+
+== Red (ก่อนแก้โค้ด) ==
+vitest src/lib/hooks/use-action-form.test.tsx: 1 failed | 12 passed — AC-284 (1) formProps.method = undefined (คาด "post")
+playwright --project=unit e2e/sfui-26n-form-method.unit.spec.ts: 2 failed | 2 passed (fixture ผ่าน) —
+  ฟอร์มที่ล้ม: profile-billing-address/index.tsx:84, profile-password/index.tsx:47, group-join.tsx:239 + use-action-form.ts ไม่มี `method: "post"`
+playwright e2e/sfui-26n-form-post-no-js.spec.ts: 3 failed | 1 passed —
+  login/สมัคร affiliate ปิด JS: request ของ document เป็น GET (คาด POST — ค่าลง query string ตาม qa #743);
+  POST /th/account/profile: <form> ของ profile-name ไม่มี method="post"; (3) POST /th/affiliate/login = 200 ผ่านตั้งแต่ก่อนแก้ (พฤติกรรมของ Next ตามกฎ 109c)
+
+== Green: test ของ task ==
+vitest src/lib/hooks/use-action-form.test.tsx: 13 passed (AC-284 2 test ใหม่ + AC-262 เดิมไม่แก้)
+playwright --project=unit e2e/sfui-26n-form-method.unit.spec.ts: 4 passed (ตรวจ <form> 20 ตัวใน src/**/*.tsx)
+playwright e2e/sfui-26n-form-post-no-js.spec.ts: 4 passed
+
+== mutation ==
+use-action-form.ts ถอด `method: "post"` → AC-284 (1) ล้ม; ใส่ method ให้ฟอร์ม progressive ด้วย → AC-284 (2) ล้ม (มี key method) — คืนโค้ดแล้ว 13 passed
+fixture ของ AC-285: รูปที่ต้องล้ม 10 แบบ (รวม `const u = `/x`` + action={u}, action={u} ที่ไม่ได้ประกาศ, role="search" นอก allow-list) / รูปที่ต้องผ่าน 7 แบบ
+
+== e2e เดิมที่อ้างฟอร์มที่แตะ (21 ไฟล์, retries 0, ไม่ใช้ Stripe) ==
+affiliate-portal, sfui-26-feature-field-errors, sfui-26-account-field-errors, sfui-12a-account-forms, group-buy-join, sfui-26g-discount-field-error, sfui-26l-group-join-layout, group-buy-group-page, core-23c-account-forms, core-22-account-fixes, thai-ui-account, sfui-20-address, sfui-12c-feature-forms, sfui-11-form-field, sfui-21-forms, affiliate-portal-pages, sfui-8-floating-label, core-40-discount-action-race, core-4j-checkout-discount-address, sfui-26b-auth-field-errors, sfui-26n-form-post-no-js
+  70 passed (56.1s)
+
+== unit (vitest) storefront ทั้งชุด ==
+Test Files 197 passed (197) / Tests 2689 passed (2689)
+
+== static: pnpm --filter storefront test:e2e:unit (ทั้งชุด) ==
+  344 passed
+
+== lint / typecheck ==
+pnpm lint: 0 errors (warning เดิม ไม่มีในไฟล์ของ task); pnpm typecheck: ผ่าน
+
+== หลัง merge origin/develop c69bdc21 (26e/26f) — profile-billing-address ใช้ {...formProps} ของ 26e (ไม่มี method บน tag) ==
+playwright e2e/sfui-26n-form-post-no-js.spec.ts + e2e/sfui-26-account-field-errors.spec.ts: 9 passed (retries 0)
+playwright --project=unit e2e/sfui-26n-form-method.unit.spec.ts: 4 passed; test:e2e:unit ทั้งชุด (รวม evidence-budget): 344 passed
+vitest use-action-form.test.tsx: 13 passed; vitest ทั้งชุด: 199 files / 2707 passed
+pnpm lint: 0 errors; pnpm typecheck: ผ่าน
+
+== ข้อสังเกต (session หลักตัดสิน 2026-12-02: ยอมรับ) ==
+AC-286 (3) ให้ตรวจ `<form` ของฟอร์มเปลี่ยนรหัสผ่านใน HTML ของ /th/account/profile แต่ `ProfilePassword` ถูก comment ออกจากหน้า profile ตั้งแต่ starter (CORE-1)
+จึงไม่มีใน HTML → test ตรวจแทนว่าทุก <form> ในหน้า profile (ยกเว้น role="search" ตามกฎ 109d) มี method="post" (≥ 3 ตัว: ชื่อ เบอร์ ที่อยู่ใบเสร็จ)
