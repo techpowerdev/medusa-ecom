@@ -20,6 +20,7 @@ import {
 import { useSingleFlight } from "../../lib/single-flight"
 import { keepModalOpenWhileComboboxExpanded } from "../../lib/combobox-escape"
 import { NumberInput } from "../common/number-input"
+import { ProductPicker } from "../common/product-picker"
 import { useConfirmDiscard } from "../common/use-confirm-discard"
 import { useRestoreOpenerFocus } from "../common/use-restore-opener-focus"
 
@@ -82,6 +83,25 @@ const ScopeFields = ({ form, program }: { form: UseFormReturn<ProgramForm>; prog
           )}
         />
       ))}
+      {/* AF-31 (spec 05 กฎ 55c, ADR-044 D3): เลือกสินค้ารายตัว — ไม่จำกัดจำนวน; ค่าเริ่มต้น = scope.product_ids เดิม (ไม่ตัด id ที่ถูกลบ) */}
+      <Form.Field
+        control={form.control}
+        name="product_ids"
+        render={({ field: { value, onChange } }) => (
+          <Form.Item>
+            <Form.Label>{t("programForm.fields.product_ids")}</Form.Label>
+            <ProductPicker
+              mode="multiple"
+              value={value}
+              onChange={(ids) => {
+                form.clearErrors("collection_ids")
+                onChange(ids)
+              }}
+              data-testid="affiliate-program-product-picker"
+            />
+          </Form.Item>
+        )}
+      />
     </>
   )
 }

@@ -11,6 +11,10 @@
     "columns": {
       "product": "สินค้า",
       "status": "สถานะ"
-    }
+    },
+    "multipleCount": "เลือกแล้ว {{n}} รายการ",
+    "selectedTitle": "สินค้าที่เลือก",
+    "remove": "ลบ {{title}}",
+    "deleted": "สินค้าถูกลบแล้ว"
   }
 }

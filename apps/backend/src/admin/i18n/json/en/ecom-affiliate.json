@@ -62,7 +62,8 @@
       "status": "Status *",
       "all": "All products",
       "collection_ids": "Collections",
-      "category_ids": "Categories"
+      "category_ids": "Categories",
+      "product_ids": "Products"
     },
     "variantCount": "Variants set via API: {{variantCount}} (kept as is; edit through the API)",
     "errors": {
@@ -76,7 +77,7 @@
       "attributionWindow": "Attribution window must be a whole number of at least 1",
       "holdDays": "Hold days must be a whole number of at least 0",
       "capPerOrder": "Cap per order must be above 0",
-      "scope": "Select at least one collection or category"
+      "scope": "Select at least one collection, category or product"
     }
   },
   "affiliates": {
