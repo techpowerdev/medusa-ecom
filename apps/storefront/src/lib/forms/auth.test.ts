@@ -73,7 +73,7 @@ describe("signupSchema (กฎ 94 แถว register)", () => {
   })
 
   it.each(["first_name", "last_name", "password"] as const)("%s ที่มีแต่ช่องว่าง/zero-width → กรุณากรอก<label>", (name) => {
-    expect(errorsOf(signupSchema, { ...VALID_SIGNUP, [name]: "  ​ " })).toEqual({
+    expect(errorsOf(signupSchema, { ...VALID_SIGNUP, [name]: "  \u200B " })).toEqual({
       [name]: fieldErrorMessage(MISSING, { label: AUTH_LABELS[name] }),
     })
   })
