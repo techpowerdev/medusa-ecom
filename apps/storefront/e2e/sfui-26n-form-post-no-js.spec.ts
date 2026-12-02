@@ -113,7 +113,7 @@ test.describe("AC-286 (3): regression guard กฎ 109c — POST urlencoded ไ�
   })
 
   // ฟอร์มเปลี่ยนรหัสผ่าน (`ProfilePassword`) ถูก comment ออกจากหน้า profile ตั้งแต่ starter (CORE-1) จึงไม่อยู่ใน HTML —
-  // ตรวจแทนว่าทุก <form> ในหน้า profile (ชื่อ เบอร์ ที่อยู่ใบเสร็จ) มี method="post" (ส่งเรื่องให้ planner ตัดสิน AC-286 (3) ข้อนี้ใน PR SFUI-26n)
+  // ตรวจแทนว่าทุก <form> ในหน้า profile (ชื่อ เบอร์ ที่อยู่ใบเสร็จ) มี method="post" (AC-286 (3) — session หลัก 2026-12-02)
   test("POST ไป /th/account/profile (login แล้ว) → 200 + profile-page-wrapper และทุก <form> มี method=\"post\"", async ({ request }) => {
     const customer = await createCustomer(request, await publishableKey(request, await adminHeaders(request)))
     const res = await request.post(`/${CC}/account/profile`, {

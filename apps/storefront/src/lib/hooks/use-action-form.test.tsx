@@ -304,6 +304,8 @@ describe("useActionForm method ของ <form> (กฎ 109a, AC-284)", () => {
   })
 
   it("(2) progressive → ไม่มี key method และ React ไม่เตือน encType/method", async () => {
+    // React เตือนครั้งเดียวต่อ module (`didWarnFormActionMethod`) — ถ้า test อื่นในไฟล์ทำให้เตือนไปก่อน spy จะไม่เห็น
+    // ตัวกันหลักคือ assertion ว่า formProps ไม่มี key `method`; spy เป็นตัวกันเสริม
     const spy = vi.spyOn(console, "error").mockImplementation(() => {})
     try {
       let captured: Props = {}

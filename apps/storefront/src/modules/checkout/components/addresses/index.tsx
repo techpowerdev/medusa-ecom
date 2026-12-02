@@ -1,22 +1,24 @@
 "use client"
-import { setAddresses } from "@lib/data/cart"
-import useToggleState from "@lib/hooks/use-toggle-state"
+import { type SetAddressesState, setAddresses } from "@lib/data/cart"
+import { addressValues, checkoutAddressSchema, type CheckoutAddressValues } from "@lib/forms/checkout-address"
+import { useActionForm } from "@lib/hooks/use-action-form"
 import { addressLines } from "@lib/util/address-lines"
 import compareAddresses from "@lib/util/compare-addresses"
 import { isDigitalOnlyCart } from "@lib/util/digital-checkout"
 import { HttpTypes } from "@medusajs/types"
 import Divider from "@modules/common/components/divider"
 import EmailText from "@modules/common/components/email-text"
-import Input from "@modules/common/components/input"
-import Spinner from "@modules/common/icons/spinner"
 import { CircleCheck } from "lucide-react"
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useActionState, type FormEvent } from "react"
+import { FormProvider, useWatch } from "react-hook-form"
 import BillingAddress from "../billing_address"
 import ErrorMessage from "../error-message"
 import ShippingAddress from "../shipping-address"
 import { SubmitButton } from "../submit-button"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
+
+const INITIAL_STATE: SetAddressesState = { error: null }
 
 const Addresses = ({
   cart,
@@ -34,22 +36,34 @@ const Addresses = ({
 
   const isOpen = searchParams.get("step") === "address"
 
-  const { state: sameAsBilling, toggle: toggleSameAsBilling } = useToggleState(
-    cart?.shipping_address && cart?.billing_address
-      ? compareAddresses(cart?.shipping_address, cart?.billing_address)
-      : true
-  )
-
   const handleEdit = () => {
     router.push(pathname + "?step=address")
   }
 
-  const [message, formAction] = useActionState(setAddresses, null)
-
-  // CORE-52 (กฎข้อ 110d, qa #353 D-1): React 19 reset `<form action>` หลัง action คืนผล — reset ของ browser คืน
-  // defaultChecked/defaultSelected/defaultValue ทำให้ checkbox "ใช้ที่อยู่จัดส่ง..." กลับเป็นติ๊กขณะฟอร์มใบเสร็จยังแสดง
-  // (ส่งใหม่ได้ same_as_billing=on) — ทุกช่องของฟอร์มนี้คุมด้วย state ของ React จึงยกเลิก reset ทั้งฟอร์ม
-  const keepFormValues = (event: FormEvent<HTMLFormElement>) => event.preventDefault()
+  // SFUI-26f (spec 09 กฎ 94, 99–103; ADR-043): ฟอร์มเดียว (digital-only หรือจัดส่ง) — schema เดียวกับ setAddresses, ส่งได้แบบไม่มี JS (progressive)
+  // ค่าที่กรอก/checkbox คงเดิมหลัง action คืน error (ไม่มี form reset — กฎ 100e แทน keepFormValues/qa #353 D-1)
+  // focus ช่องแรกที่ผิดตามลำดับที่ Controller ลงทะเบียน: shipping → email/phone → billing (mount ทีหลังเมื่อเลิกติ๊ก) = ลำดับ DOM
+  const { form, state, isPending, formProps } = useActionForm({
+    schema: checkoutAddressSchema,
+    action: setAddresses,
+    initialState: INITIAL_STATE,
+    defaultValues: (): CheckoutAddressValues => {
+      const email = cart?.email || customer?.email || ""
+      const billing_address = addressValues(cart?.billing_address)
+      if (digitalOnly) return { billing_address, email }
+      return {
+        shipping_address: addressValues(cart?.shipping_address),
+        billing_address,
+        same_as_billing:
+          cart?.shipping_address && cart?.billing_address
+            ? compareAddresses(cart.shipping_address, cart.billing_address)
+            : true,
+        email,
+      }
+    },
+    progressive: true,
+  })
+  const sameAsBilling = useWatch({ control: form.control, name: "same_as_billing" }) === true
 
   return (
     <div className="bg-white" data-testid="addresses-section">
@@ -71,55 +85,41 @@ const Addresses = ({
         )}
       </div>
       {isOpen && digitalOnly ? (
-        <form action={formAction} onReset={keepFormValues}>
-          <div className="pb-8">
-            <input type="hidden" name="checkout_country_code" value={countryCode as string} />
-            <BillingAddress cart={cart} />
-            {/* SFUI-12b (spec 09 กฎ 37b): อีเมลไม่มีคู่ — < 768px เต็มแถว, ≥ md ครึ่งแถวตามเดิม */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-              <Input
-                label="อีเมล"
-                name="email"
-                type="email"
-                title="กรุณากรอกอีเมลให้ถูกต้อง"
-                autoComplete="email"
-                defaultValue={cart?.email || customer?.email || ""}
-                required
-                data-testid="billing-email-input"
-              />
+        <FormProvider {...form}>
+          <form {...formProps}>
+            <div className="pb-8">
+              <input type="hidden" name="checkout_country_code" value={countryCode as string} />
+              <BillingAddress withEmail />
+              <SubmitButton className="mt-6" isLoading={isPending} data-testid="submit-address-button">
+                ไปขั้นตอนการชำระเงิน
+              </SubmitButton>
+              <ErrorMessage error={state.error} data-testid="address-error-message" />
             </div>
-            <SubmitButton className="mt-6" data-testid="submit-address-button">
-              ไปขั้นตอนการชำระเงิน
-            </SubmitButton>
-            <ErrorMessage error={message} data-testid="address-error-message" />
-          </div>
-        </form>
+          </form>
+        </FormProvider>
       ) : isOpen ? (
-        <form action={formAction} onReset={keepFormValues}>
-          <div className="pb-8">
-            <input type="hidden" name="checkout_country_code" value={countryCode as string} />
-            <ShippingAddress
-              customer={customer}
-              checked={sameAsBilling}
-              onChange={toggleSameAsBilling}
-              cart={cart}
-            />
+        <FormProvider {...form}>
+          <form {...formProps}>
+            <div className="pb-8">
+              <input type="hidden" name="checkout_country_code" value={countryCode as string} />
+              <ShippingAddress customer={customer} cart={cart} />
 
-            {!sameAsBilling && (
-              <div>
-                <h2 className="text-2xl font-semibold gap-x-4 pb-6 pt-8">
-                  ที่อยู่สำหรับออกใบเสร็จ
-                </h2>
+              {!sameAsBilling && (
+                <div>
+                  <h2 className="text-2xl font-semibold gap-x-4 pb-6 pt-8">
+                    ที่อยู่สำหรับออกใบเสร็จ
+                  </h2>
 
-                <BillingAddress cart={cart} />
-              </div>
-            )}
-            <SubmitButton className="mt-6" data-testid="submit-address-button">
-              ไปขั้นตอนการจัดส่ง
-            </SubmitButton>
-            <ErrorMessage error={message} data-testid="address-error-message" />
-          </div>
-        </form>
+                  <BillingAddress />
+                </div>
+              )}
+              <SubmitButton className="mt-6" isLoading={isPending} data-testid="submit-address-button">
+                ไปขั้นตอนการจัดส่ง
+              </SubmitButton>
+              <ErrorMessage error={state.error} data-testid="address-error-message" />
+            </div>
+          </form>
+        </FormProvider>
       ) : (
         <div>
           {/* CORE-38 (กฎข้อ 96): overflow-wrap สืบทอดถึงทุกข้อความในกล่องสรุป (ชื่อ/ที่อยู่/เมือง/อีเมลยาวไม่มีช่องว่าง)
@@ -223,7 +223,7 @@ const Addresses = ({
               </div>
             ) : (
               <div>
-                <Spinner />
+                <Spinner aria-label="กำลังโหลด" />
               </div>
             )}
           </div>

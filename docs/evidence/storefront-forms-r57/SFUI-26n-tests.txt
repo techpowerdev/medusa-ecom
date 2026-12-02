@@ -30,6 +30,12 @@ Test Files 197 passed (197) / Tests 2689 passed (2689)
 == lint / typecheck ==
 pnpm lint: 0 errors (warning เดิม ไม่มีในไฟล์ของ task); pnpm typecheck: ผ่าน
 
-== ข้อสังเกต (ส่ง planner) ==
+== หลัง merge origin/develop c69bdc21 (26e/26f) — profile-billing-address ใช้ {...formProps} ของ 26e (ไม่มี method บน tag) ==
+playwright e2e/sfui-26n-form-post-no-js.spec.ts + e2e/sfui-26-account-field-errors.spec.ts: 9 passed (retries 0)
+playwright --project=unit e2e/sfui-26n-form-method.unit.spec.ts: 4 passed; test:e2e:unit ทั้งชุด (รวม evidence-budget): 344 passed
+vitest use-action-form.test.tsx: 13 passed; vitest ทั้งชุด: 199 files / 2707 passed
+pnpm lint: 0 errors; pnpm typecheck: ผ่าน
+
+== ข้อสังเกต (session หลักตัดสิน 2026-12-02: ยอมรับ) ==
 AC-286 (3) ให้ตรวจ `<form` ของฟอร์มเปลี่ยนรหัสผ่านใน HTML ของ /th/account/profile แต่ `ProfilePassword` ถูก comment ออกจากหน้า profile ตั้งแต่ starter (CORE-1)
 จึงไม่มีใน HTML → test ตรวจแทนว่าทุก <form> ในหน้า profile (ยกเว้น role="search" ตามกฎ 109d) มี method="post" (≥ 3 ตัว: ชื่อ เบอร์ ที่อยู่ใบเสร็จ)

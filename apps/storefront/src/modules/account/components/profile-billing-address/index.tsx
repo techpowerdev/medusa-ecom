@@ -1,14 +1,19 @@
 "use client"
 
-import React, { useActionState, useEffect, useMemo } from "react"
+import React, { useEffect, useId, useMemo } from "react"
+import { Controller } from "react-hook-form"
 
-import Input from "@modules/common/components/input"
-import { ADDRESS_COUNTRY_CODE, MISSING_ADDRESS_MESSAGE } from "@lib/util/address-required"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import RequiredMark from "@modules/common/components/required-mark"
+import { ADDRESS_COUNTRY_CODE } from "@lib/util/address-required"
 
-import { addCustomerAddress, updateCustomerAddress } from "@lib/data/customer"
+import { type AddressActionState, addCustomerAddress, updateCustomerAddress } from "@lib/data/customer"
+import { ADDRESS_LABELS } from "@lib/forms/address"
+import { type BillingAddressFormValues, billingAddressSchema } from "@lib/forms/profile-billing-address"
+import { useActionForm } from "@lib/hooks/use-action-form"
 import { HttpTypes } from "@medusajs/types"
 import AccountInfo from "../account-info"
-import { submitWithoutReset } from "@lib/util/submit-without-reset"
 import { addressLines } from "@lib/util/address-lines"
 import { withActionFallback } from "@lib/util/action-fallback"
 
@@ -16,39 +21,70 @@ import { withActionFallback } from "@lib/util/action-fallback"
 const addBillingAddress = withActionFallback(addCustomerAddress)
 const updateBillingAddress = withActionFallback(updateCustomerAddress)
 
+type BillingState = AddressActionState & Record<string, unknown>
+
 type MyInformationProps = {
   customer: HttpTypes.StoreCustomer
 }
 
-const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
+type FieldOptions = {
+  required?: boolean
+  autoComplete?: string
+  placeholder?: string
+  type?: "tel"
+}
 
+/**
+ * SFUI-26e (spec 09 กฎ 94, 99–100, 102a; ADR-043): ช่องประกอบ Controller + Field + Input ตามคู่มือ shadcn
+ * schema ตรวจก่อนส่ง (ช่องบังคับว่าง/ช่องว่างล้วน → error ใต้ช่อง ไม่เรียก action); `fieldErrors` จาก server แสดงใต้ช่องเดียวกัน;
+ * `error-message` ของ AccountInfo = error ที่ไม่ผูกช่องเท่านั้น
+ */
+const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
+  const formId = useId()
   const [successState, setSuccessState] = React.useState(false)
 
   const billingAddress = customer.addresses?.find(
     (addr) => addr.is_default_billing
   )
 
-  const initialState: Record<string, unknown> = {
+  const initialState: BillingState = {
     isDefaultBilling: true,
     isDefaultShipping: false,
-    error: false,
+    error: null,
     success: false,
+    ...(billingAddress ? { addressId: billingAddress.id } : {}),
   }
 
-  if (billingAddress) {
-    initialState.addressId = billingAddress.id
+  const defaults: BillingAddressFormValues = {
+    first_name: billingAddress?.first_name || "",
+    last_name: billingAddress?.last_name || "",
+    company: billingAddress?.company || "",
+    address_1: billingAddress?.address_1 || "",
+    address_2: billingAddress?.address_2 || "",
+    city: billingAddress?.city || "",
+    province: billingAddress?.province || "",
+    postal_code: billingAddress?.postal_code || "",
+    phone: billingAddress?.phone ?? customer?.phone ?? "",
   }
+  const defaultsKey = JSON.stringify(defaults)
 
   // CORE-23c: ผลที่ล้มไม่มี isDefaultBilling/addressId — เติมจาก initialState ให้กดบันทึกซ้ำยังเป็นที่อยู่ใบเสร็จ
-  const [state, formAction, isPending] = useActionState(
-    (current: Record<string, unknown>, formData: FormData) =>
+  const { form, state, isPending, formProps } = useActionForm({
+    schema: billingAddressSchema,
+    action: (current: BillingState, formData: FormData): Promise<BillingState> =>
       (billingAddress ? updateBillingAddress : addBillingAddress)(
         { ...initialState, ...current, isDefaultBilling: true },
         formData
       ),
-    initialState
-  )
-  const onSubmit = submitWithoutReset(formAction)
+    initialState,
+    defaultValues: defaults,
+  })
+
+  // ที่อยู่ที่บันทึกเปลี่ยน (หลังบันทึกสำเร็จ — revalidate) → ค่าเริ่มต้นของ "ยกเลิก" เป็นค่าใหม่ เท่า defaultValue เดิมของช่อง uncontrolled
+  useEffect(() => {
+    form.reset(JSON.parse(defaultsKey))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultsKey])
 
   const clearState = () => {
     setSuccessState(false)
@@ -75,103 +111,89 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
     )
   }, [billingAddress])
 
-  // SFUI-26d (review #744): action ที่อยู่คืน `fieldErrors` (ช่องบังคับว่างหลังตัด) แทนข้อความรวมแล้ว — ฟอร์มนี้ยังไม่แสดง error ใต้ช่อง
-  // ชั่วคราวจน SFUI-26e: แสดง MISSING_ADDRESS_MESSAGE ระดับฟอร์มเท่าเดิม (spec 01 กฎข้อ 121b) — 26e แทนด้วย error ใต้ช่อง
-  const formError =
-    typeof state.error === "string" ? state.error : state.fieldErrors ? MISSING_ADDRESS_MESSAGE : undefined
+  const field = (name: keyof BillingAddressFormValues, testId: string, { required, ...options }: FieldOptions = {}) => (
+    <Controller
+      name={name}
+      control={form.control}
+      render={({ field, fieldState }) => {
+        const id = `${formId}-${name}`
+        const errorId = `${id}-error`
+        return (
+          <Field data-invalid={fieldState.invalid || undefined}>
+            <FieldLabel htmlFor={id} data-testid={`${testId}-label`}>
+              {ADDRESS_LABELS[name]}
+              {required && <RequiredMark />}
+            </FieldLabel>
+            <Input
+              {...field}
+              {...options}
+              value={field.value ?? ""}
+              id={id}
+              required={required}
+              aria-invalid={fieldState.invalid || undefined}
+              aria-describedby={fieldState.invalid ? errorId : undefined}
+              data-testid={testId}
+            />
+            {fieldState.invalid && (
+              <FieldError id={errorId} data-testid={`${testId}-error`}>
+                {fieldState.error?.message}
+              </FieldError>
+            )}
+          </Field>
+        )
+      }}
+    />
+  )
 
   return (
-    <form method="post" onSubmit={onSubmit} onReset={() => clearState()} className="w-full">
+    // ปุ่ม "ยกเลิก" ของ AccountInfo เรียก form.reset() ของ DOM → reset ค่า/ error ของ RHF ด้วย (ช่องเป็น controlled)
+    <form
+      {...formProps}
+      onReset={() => {
+        clearState()
+        form.reset()
+      }}
+      className="w-full"
+    >
       <input type="hidden" name="addressId" value={billingAddress?.id} />
       <AccountInfo
         label="ที่อยู่สำหรับออกใบเสร็จ"
         currentInfo={currentInfo}
         isSuccess={successState}
-        isError={!!formError}
-        errorMessage={formError}
+        isError={!!state.error}
+        errorMessage={typeof state.error === "string" ? state.error : undefined}
         clearState={clearState}
         isPending={isPending}
         data-testid="account-billing-address-editor"
       >
         <div className="grid grid-cols-1 gap-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="ชื่อ"
-              name="first_name"
-              defaultValue={billingAddress?.first_name || undefined}
-              required
-              data-testid="billing-first-name-input"
-            />
-            <Input
-              label="นามสกุล"
-              name="last_name"
-              defaultValue={billingAddress?.last_name || undefined}
-              required
-              data-testid="billing-last-name-input"
-            />
+            {field("first_name", "billing-first-name-input", { required: true })}
+            {field("last_name", "billing-last-name-input", { required: true })}
           </div>
-          <Input
-            label="บริษัท"
-            name="company"
-            defaultValue={billingAddress?.company || undefined}
-            data-testid="billing-company-input"
-          />
-          <Input
-            label="บ้านเลขที่ หมู่ ซอย ถนน"
-            name="address_1"
-            autoComplete="address-line1"
-            placeholder="เช่น 99/1 หมู่ 2 ซ.สุขุมวิท 3 ถ.สุขุมวิท"
-            defaultValue={billingAddress?.address_1 || undefined}
-            required
-            data-testid="billing-address-1-input"
-          />
-          {/* SFUI-18b (spec 09 กฎ 53–54): ตำบล/แขวง–เขต/อำเภอ และ จังหวัด–รหัสไปรษณีย์ แถวเดียวกันที่ ≥ 768px; ประเทศ/เบอร์โทรศัพท์แถวละช่อง */}
+          {field("company", "billing-company-input")}
+          {field("address_1", "billing-address-1-input", {
+            required: true,
+            autoComplete: "address-line1",
+            placeholder: "เช่น 99/1 หมู่ 2 ซ.สุขุมวิท 3 ถ.สุขุมวิท",
+          })}
+          {/* SFUI-18b (spec 09 กฎ 53–54): ตำบล/แขวง–เขต/อำเภอ และ จังหวัด–รหัสไปรษณีย์ แถวเดียวกันที่ ≥ 768px; เบอร์โทรศัพท์แถวละช่อง */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="ตำบล/แขวง"
-              name="address_2"
-              required
-              autoComplete="address-level3"
-              defaultValue={billingAddress?.address_2 || undefined}
-              data-testid="billing-address-2-input"
-            />
-            <Input
-              label="เขต/อำเภอ"
-              name="city"
-              defaultValue={billingAddress?.city || undefined}
-              required
-              data-testid="billing-city-input"
-            />
+            {field("address_2", "billing-address-2-input", { required: true, autoComplete: "address-level3" })}
+            {field("city", "billing-city-input", { required: true })}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Input
-              label="จังหวัด"
-              name="province"
-              defaultValue={billingAddress?.province || undefined}
-              required
-              data-testid="billing-province-input"
-            />
-            <Input
-              label="รหัสไปรษณีย์"
-              name="postal_code"
-              defaultValue={billingAddress?.postal_code || undefined}
-              required
-              placeholder="เช่น 10110"
-              data-testid="billing-postcal-code-input"
-            />
+            {field("province", "billing-province-input", { required: true })}
+            {field("postal_code", "billing-postcal-code-input", { required: true, placeholder: "เช่น 10110" })}
           </div>
           {/* SFUI-20b (spec 09 กฎ 70 — ADR-034 D5): ไม่ render ช่องประเทศ ส่งค่าคงที่ */}
           <input type="hidden" name="country_code" value={ADDRESS_COUNTRY_CODE} />
-          <Input
-            label="เบอร์โทรศัพท์"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            placeholder="เช่น 0812345678"
-            required
-            defaultValue={billingAddress?.phone ?? customer?.phone ?? ""}
-            data-testid="billing-phone-input"
-          />
+          {field("phone", "billing-phone-input", {
+            required: true,
+            type: "tel",
+            autoComplete: "tel",
+            placeholder: "เช่น 0812345678",
+          })}
         </div>
       </AccountInfo>
     </form>

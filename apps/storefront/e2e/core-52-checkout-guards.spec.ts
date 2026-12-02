@@ -161,11 +161,11 @@ for (const viewport of VIEWPORTS) {
       await page.getByTestId("shipping-city-input").fill("   ")
       await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
       await page.getByTestId("shipping-email-input").fill(customer.email)
-      const saved = waitForServerAction(page, (body) => body.includes(customer.email))
+      // SFUI-26f (spec 09 กฎ 96, 102a, AC-269): schema ตรวจก่อนส่ง — error ไทยใต้ช่อง ไม่ส่ง server action ไม่มี address-error-message
       await page.getByTestId("submit-address-button").click()
-      await saved
 
-      await expect(page.getByTestId("address-error-message")).toHaveText(THAI)
+      await expect(page.getByTestId("shipping-city-input-error")).toHaveText(THAI)
+      await expect(page.getByTestId("address-error-message")).toHaveCount(0)
       await expect(page).toHaveURL(/step=address/)
       const { cart } = await call(request, storeHeaders(pk, customer), `/store/carts/${cartId}?fields=id,*shipping_address`)
       expect(cart.shipping_address?.city ?? null, "ไม่บันทึกเมืองว่างลง cart").toBeNull()
@@ -206,11 +206,11 @@ for (const viewport of VIEWPORTS) {
       await page.getByTestId("billing-postal-input").fill("10500")
       await page.getByTestId("billing-city-input").fill("   ")
       await page.getByTestId("billing-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
-      const failed = waitForServerAction(page, (body) => body.includes(customer.email))
+      // SFUI-26f (spec 09 กฎ 96, 102a, AC-269): schema ตรวจก่อนส่ง — error ไทยใต้ช่อง ไม่ส่ง server action ไม่มี address-error-message
       await page.getByTestId("submit-address-button").click()
-      await failed
 
-      await expect(page.getByTestId("address-error-message")).toHaveText(THAI)
+      await expect(page.getByTestId("billing-city-input-error")).toHaveText(THAI)
+      await expect(page.getByTestId("address-error-message")).toHaveCount(0)
       await expect(checkbox).not.toBeChecked()
       await expect(page.getByTestId("billing-first-name-input")).toHaveValue("สมหญิง")
 
@@ -246,11 +246,11 @@ for (const viewport of VIEWPORTS) {
       await page.getByTestId("billing-city-input").fill("   ")
       await page.getByTestId("billing-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
       await page.getByTestId("billing-email-input").fill(customer.email)
-      const saved = waitForServerAction(page, (body) => body.includes(customer.email))
+      // SFUI-26f (spec 09 กฎ 96, 102a, AC-269): schema ตรวจก่อนส่ง — error ไทยใต้ช่อง ไม่ส่ง server action ไม่มี address-error-message
       await page.getByTestId("submit-address-button").click()
-      await saved
 
-      await expect(page.getByTestId("address-error-message")).toHaveText(THAI)
+      await expect(page.getByTestId("billing-city-input-error")).toHaveText(THAI)
+      await expect(page.getByTestId("address-error-message")).toHaveCount(0)
       await expect(page).toHaveURL(/step=address/)
       const { cart } = await call(request, storeHeaders(pk, customer), `/store/carts/${cartId}?fields=id,*billing_address`)
       expect(cart.billing_address?.city ?? null, "ไม่บันทึกเมืองว่างลง cart").toBeNull()
@@ -314,11 +314,11 @@ test.describe("CORE-58 อักขระที่มองไม่เห็น
     await page.getByTestId("shipping-city-input").fill(ZWSP)
     await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
     await page.getByTestId("shipping-email-input").fill(customer.email)
-    const saved = waitForServerAction(page, (body) => body.includes(customer.email))
+    // SFUI-26f (spec 09 กฎ 96, 102a, AC-269): schema ตรวจก่อนส่ง — error ไทยใต้ช่อง ไม่ส่ง server action ไม่มี address-error-message
     await page.getByTestId("submit-address-button").click()
-    await saved
 
-    await expect(page.getByTestId("address-error-message")).toHaveText(THAI)
+    await expect(page.getByTestId("shipping-city-input-error")).toHaveText(THAI)
+    await expect(page.getByTestId("address-error-message")).toHaveCount(0)
     await expect(page).toHaveURL(/step=address/)
     const { cart } = await call(request, storeHeaders(pk, customer), `/store/carts/${cartId}?fields=id,*shipping_address`)
     // qa #369 O-4: เทียบทั้งที่อยู่กับ snapshot ก่อนส่ง — ค่ามองไม่เห็นอื่นที่หลุดลง cart ก็ต้องล้ม
@@ -349,11 +349,11 @@ test.describe("CORE-58 อักขระที่มองไม่เห็น
     await page.getByTestId("billing-city-input").fill(ZWSP)
     await page.getByTestId("billing-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
     await page.getByTestId("billing-email-input").fill(customer.email)
-    const saved = waitForServerAction(page, (body) => body.includes(customer.email))
+    // SFUI-26f (spec 09 กฎ 96, 102a, AC-269): schema ตรวจก่อนส่ง — error ไทยใต้ช่อง ไม่ส่ง server action ไม่มี address-error-message
     await page.getByTestId("submit-address-button").click()
-    await saved
 
-    await expect(page.getByTestId("address-error-message")).toHaveText(THAI)
+    await expect(page.getByTestId("billing-city-input-error")).toHaveText(THAI)
+    await expect(page.getByTestId("address-error-message")).toHaveCount(0)
     await expect(page).toHaveURL(/step=address/)
     const { cart } = await call(request, storeHeaders(pk, customer), `/store/carts/${cartId}?fields=id,*billing_address`)
     // qa #369 O-4: เทียบทั้งที่อยู่กับ snapshot ก่อนส่ง — ค่ามองไม่เห็นอื่นที่หลุดลง cart ก็ต้องล้ม

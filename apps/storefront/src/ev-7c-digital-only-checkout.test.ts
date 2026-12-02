@@ -512,6 +512,7 @@ describe("setAddresses แบบ digital-only (กฎข้อ 24b)", () => {
     const { setAddresses } = await import("@lib/data/cart")
     const form = new FormData()
     form.set("checkout_country_code", "th")
+    form.set("email", "a@example.com") // SFUI-26f (spec 09 กฎ 96b): อีเมลบังคับตาม schema ก่อนเรียก Medusa
     form.set("shipping_address.country_code", "th")
     form.set("shipping_address.address_1", "1 Sukhumvit")
     form.set("shipping_address.address_2", "คลองเตยเหนือ")
