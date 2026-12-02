@@ -1,0 +1,22 @@
+# SFUI-26f — ผลทดสอบ (builder, 2026-12-02, stack บน feat/SFUI-26d-account-address-form 97e9103a)
+
+## unit (vitest ทั้งชุด): pnpm --filter storefront test:unit
+ Test Files  186 passed (186)
+      Tests  2592 passed (2592)
+ใหม่: src/lib/data/set-addresses-field-errors.test.ts (8 — AC-266 (3), 500 → { error } ไม่มี fieldErrors), src/core-52-address-form-state.test.ts (6 — กฎ 100e/103 แทน form.reset())
+
+## static (playwright --project=unit ทั้งชุด): pnpm --filter storefront test:e2e:unit
+335 passed (2.8s)
+ก่อนแก้: sfui-13 AC-35 counted 50 → 29 (−21 ช่อง checkout), core-43 AC-137 (literal data-testid ใน billing_address — แก้ฝั่งโค้ดเป็น JSX attribute)
+
+## e2e (chromium, backend :9840 / storefront :8840 build production, Stripe test + stripe listen ของตัวเอง) — 69 spec ที่อ้างหน้า/testid ของ checkout ที่อยู่
+1 failed
+1 skipped
+216 passed (8.8m)
+ล้ม 1: e2e/sfui-9c-font.spec.ts:54 ขั้นที่อยู่ — ยึด shipping-city-input = "   " ให้เกิด address-error-message (ขัดกฎ 102a; ไฟล์นี้ไม่อยู่ในรายการ AC-269 → ไม่แก้ รอ planner/session หลัก)
+
+## e2e ใหม่ AC-266: e2e/sfui-26f-checkout-field-errors.spec.ts
+4 passed (AC-266 (1), (2), (4) UI, ไม่มี JS กฎ 101)
+
+## lint / typecheck
+pnpm lint: 0 errors (warning เดิมของ develop); pnpm typecheck: ผ่าน

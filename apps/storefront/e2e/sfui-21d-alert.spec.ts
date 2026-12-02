@@ -1,6 +1,5 @@
 import { Locator, Page } from "@playwright/test"
 
-import { MISSING_ADDRESS_MESSAGE } from "../src/lib/util/address-required"
 import { INSUFFICIENT_INVENTORY_MESSAGE } from "../src/lib/util/insufficient-inventory"
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { expect, test } from "./support/fixtures"
@@ -75,7 +74,7 @@ test("AC-70 (3) login/register: login-error-message และ register-email-exi
   })
 })
 
-test("AC-70 (3) checkout: address-error-message (จังหวัดช่องว่างล้วน) และ promotion-error (aria-describedby) เป็น Alert", async ({
+test("AC-70 (3) checkout: address-error-message (error จาก API) และ promotion-error (aria-describedby) เป็น Alert", async ({
   page,
   context,
   request,
@@ -91,7 +90,9 @@ test("AC-70 (3) checkout: address-error-message (จังหวัดช่อ�
   await addToCartFromPdp(page, { request, pk, customer })
   await page.goto(`/${CC}/checkout?step=address`)
 
-  await step("จังหวัดช่องว่างล้วน → address-error-message = MISSING_ADDRESS_MESSAGE", async () => {
+  // SFUI-26f (spec 09 กฎ 102a, AC-269): ช่องว่างล้วนเป็น error ใต้ช่องแล้ว — address-error-message (ระดับฟอร์ม) trigger ด้วย error จริงของ Medusa
+  // (ประเทศ hidden ที่ไม่อยู่ใน region → POST /store/carts/:id ล้ม → ข้อความไทยของ setAddresses)
+  await step("บันทึกที่อยู่ล้มจาก API → address-error-message", async () => {
     for (const [id, value] of [
       ["shipping-first-name-input", "สมชาย"],
       ["shipping-last-name-input", "ใจดี"],
@@ -99,15 +100,18 @@ test("AC-70 (3) checkout: address-error-message (จังหวัดช่อ�
       ["shipping-address-2-input", "คลองเตยเหนือ"],
       ["shipping-postal-code-input", "10110"],
       ["shipping-city-input", "คลองเตย"],
-      ["shipping-province-input", "   "],
+      ["shipping-province-input", "กรุงเทพมหานคร"],
       ["shipping-email-input", customer.email],
     ]) {
       await page.getByTestId(id).fill(value)
     }
+    await page.locator('input[type="hidden"][name="shipping_address.country_code"]').evaluate((el) => {
+      ;(el as HTMLInputElement).value = "zz"
+    })
     const saved = waitForServerAction(page, (body) => body.includes(customer.email))
     await page.getByTestId("submit-address-button").click()
     await saved
-    await expectAlert(page.getByTestId("address-error-message"), MISSING_ADDRESS_MESSAGE)
+    await expectAlert(page.getByTestId("address-error-message"))
     await evidence("01-checkout-address-alert")
   })
 

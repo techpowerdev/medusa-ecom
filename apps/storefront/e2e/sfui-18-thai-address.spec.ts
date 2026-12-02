@@ -1,7 +1,6 @@
 import { APIRequestContext, BrowserContext, Locator } from "@playwright/test"
 import { Client } from "pg"
 
-import { MISSING_ADDRESS_MESSAGE } from "../src/lib/util/address-required"
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -19,7 +18,7 @@ import {
 } from "./support/medusa"
 import { chooseOption } from "./support/select"
 import { expectThai } from "./support/thai-text"
-import { addToCartFromPdp, waitForServerAction } from "./support/server-action"
+import { addToCartFromPdp, isServerAction, waitForServerAction } from "./support/server-action"
 
 // SFUI-18a (spec 09 กฎ 56–57, AC-51): ตำบล/แขวง = address_2 ของ Medusa — ไหลจากที่อยู่ที่บันทึกไว้ลง cart/order/group cart
 // และสรุปที่อยู่แสดงตามลำดับไทย (บ้านเลขที่… → ตำบล/แขวง → เขต/อำเภอ → จังหวัด → รหัสไปรษณีย์)
@@ -371,10 +370,11 @@ test("AC-52: บัญชี — เพิ่ม/แก้ที่อยู่ 
 })
 
 // SFUI-18c (spec 09 กฎ 55, AC-53; Q-R49-4 owner: ตำบลบังคับ): ช่องตำบลว่าง → error ระดับช่อง (กฎ 32b) จาก label จริง;
-// ช่องว่างล้วนผ่าน `required` ของ browser ได้ → server ตอบ MISSING_ADDRESS_MESSAGE; ที่อยู่เดิมที่ไม่มี address_2 ต้องกรอกตำบลก่อนส่ง
+// ที่อยู่เดิมที่ไม่มี address_2 ต้องกรอกตำบลก่อนส่ง
+// SFUI-26f (spec 09 กฎ 96, 102a, AC-269): ช่องว่างล้วน → schema ตอบ error ใต้ช่องตำบล (ข้อความเดียวกับช่องว่าง) ไม่ส่ง server action แทน MISSING_ADDRESS_MESSAGE
 const VALUE_MISSING = { valid: false, valueMissing: true, typeMismatch: false, patternMismatch: false }
 
-test("AC-53: checkout — ตำบลว่าง → error ใต้ช่อง, ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE, ที่อยู่เดิมไม่มี address_2 ต้องกรอกตำบล", async ({
+test("AC-53: checkout — ตำบลว่าง/ช่องว่างล้วน → error ใต้ช่อง, ที่อยู่เดิมไม่มี address_2 ต้องกรอกตำบล", async ({
   page,
   context,
   request,
@@ -419,14 +419,21 @@ test("AC-53: checkout — ตำบลว่าง → error ใต้ช่อ�
     await expect(page).toHaveURL(/step=address/)
   })
 
-  await step("ตำบลเป็นช่องว่างล้วน → address-error-message = MISSING_ADDRESS_MESSAGE และไม่บันทึกลง cart", async () => {
+  await step("ตำบลเป็นช่องว่างล้วน → error ใต้ช่องตำบล ไม่ส่ง server action ไม่มี address-error-message และไม่บันทึกลง cart", async () => {
+    const expected = fieldErrorMessage(VALUE_MISSING, { label: await labelText(main, "shipping-address-2-input"), control: "input" })
     await subdistrict.fill("   ")
-    await expect(subdistrictError).toHaveCount(0)
     const before = await cartAddress2()
-    const saved = waitForServerAction(page, (body) => body.includes(customer.email))
+    let actions = 0
+    const onRequest = (r: Parameters<typeof isServerAction>[0]) => {
+      if (isServerAction(r, (body) => body.includes(customer.email))) actions++
+    }
+    page.on("request", onRequest)
     await page.getByTestId("submit-address-button").click()
-    await saved
-    await expect(page.getByTestId("address-error-message")).toHaveText(MISSING_ADDRESS_MESSAGE)
+    await expect(subdistrictError).toHaveText(expected!)
+    await expect(subdistrict).toBeFocused()
+    page.off("request", onRequest)
+    expect(actions, "ไม่ส่ง server action").toBe(0)
+    await expect(page.getByTestId("address-error-message")).toHaveCount(0)
     await expect(page).toHaveURL(/step=address/)
     expect(await cartAddress2()).toBe(before)
   })

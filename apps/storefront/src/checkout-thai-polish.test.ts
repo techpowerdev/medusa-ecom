@@ -73,7 +73,11 @@ describe("server action ของ checkout ไม่ส่งข้อควา�
     form.set("shipping_address.postal_code", "10110")
     form.set("shipping_address.city", "Bangkok")
     form.set("same_as_billing", "on")
-    expectThaiNotRaw(await setAddresses(null, form))
+    // SFUI-26f (spec 09 กฎ 96b, 98): ช่องบังคับ + อีเมลครบตาม schema ให้ถึง Medusa; ผล = { error }
+    form.set("shipping_address.address_2", "คลองเตยเหนือ")
+    form.set("shipping_address.province", "กรุงเทพมหานคร")
+    form.set("email", "a@example.com")
+    expectThaiNotRaw((await setAddresses(null, form)).error)
   })
 
   it("submitPromotionForm: Store API throw → ข้อความไทย", async () => {

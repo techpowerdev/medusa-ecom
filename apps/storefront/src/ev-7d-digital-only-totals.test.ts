@@ -135,7 +135,7 @@ describe("setAddresses ตัดสิน digital-only จาก cart ฝั่�
   ])("%s → ไม่บันทึกที่อยู่ว่าง และแจ้งให้โหลดหน้าใหม่", async (_, items, form) => {
     serverCart(...items)
 
-    const message = await submit(form())
+    const { error: message } = await submit(form())
 
     expect(update).not.toHaveBeenCalled()
     expect(redirect).not.toHaveBeenCalled()
@@ -150,17 +150,17 @@ describe("setAddresses ตัดสิน digital-only จาก cart ฝั่�
     const data = form()
     data.set(field, "")
 
-    const message = (await submit(data)) ?? ""
-    expect(message).not.toMatch(/เปลี่ยนแปลง/)
-    // CORE-52 (กฎข้อ 110b): ช่องบังคับว่าง → ข้อความให้กรอกให้ครบ ไม่บันทึกทับ cart
-    expect(message).toMatch(/[฀-๿]/)
+    const result = await submit(data)
+    expect(result.error ?? "").not.toMatch(/เปลี่ยนแปลง/)
+    // CORE-52 (กฎข้อ 110b) → SFUI-26f (spec 09 กฎ 102a): ช่องบังคับว่าง → error ใต้ช่องนั้น ไม่บันทึกทับ cart
+    expect(result.fieldErrors?.[field]).toMatch(/[฀-๿]/)
     expect(update).not.toHaveBeenCalled()
   })
 
   it("อ่าน cart แล้ว 401 → ให้เข้าสู่ระบบใหม่ ไม่บันทึกที่อยู่", async () => {
     retrieve.mockRejectedValue(Object.assign(new Error("Unauthorized"), { status: 401 }))
 
-    expect(await submit(billingForm())).toBe(SIGN_IN_AGAIN_MESSAGE)
+    expect(await submit(billingForm())).toEqual({ error: SIGN_IN_AGAIN_MESSAGE })
     expect(update).not.toHaveBeenCalled()
   })
 

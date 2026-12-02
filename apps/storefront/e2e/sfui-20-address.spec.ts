@@ -1,6 +1,5 @@
 import { Locator, Page } from "@playwright/test"
 
-import { MISSING_ADDRESS_MESSAGE } from "../src/lib/util/address-required"
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -16,15 +15,13 @@ import {
   signInAs,
   type Customer,
 } from "./support/medusa"
-import { addToCartFromPdp, isServerAction, waitForServerAction } from "./support/server-action"
+import { addToCartFromPdp, isServerAction } from "./support/server-action"
 
 // SFUI-20a (spec 09 กฎ 69, AC-62 — owner 2026-11-28: จังหวัดบังคับกรอก): ช่องจังหวัดทั้ง 5 ฟอร์ม `required` + `*`;
-// ว่าง → error ระดับช่อง (กฎ 32b) จาก label จริง ไม่ส่ง server action; ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE ของ server (ค่าจาก import)
+// ว่าง/ช่องว่างล้วน → error ระดับช่องจาก label จริง ไม่ส่ง server action (SFUI-26d/26f — spec 09 กฎ 96, 102a: แทน MISSING_ADDRESS_MESSAGE ของ server)
 test.use({ evidenceTarget: { feature: "storefront-consistency", taskId: "SFUI-20a" } })
 
 const VALUE_MISSING = { valid: false, valueMissing: true, typeMismatch: false, patternMismatch: false }
-/** ข้อความ fallback ของ action ที่อยู่ (lib/data/cart.ts setAddresses) — ข้อความ server ต้องไม่ใช่ตัวนี้ (บทเรียน CORE-83) */
-const ADDRESS_FALLBACK = "บันทึกที่อยู่ไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง"
 
 /** ข้อความ label ที่มองเห็น (ไม่รวม `*` แบบ aria-hidden) */
 const labelText = (scope: Locator, id: string) =>
@@ -84,7 +81,7 @@ const ACCOUNT = {
   "postal-code-input": "10110",
 }
 
-test("AC-62: checkout — จังหวัดว่าง → error ใต้ช่อง (จัดส่ง/ใบเสร็จ/ที่อยู่ที่บันทึกไว้ที่ไม่มีจังหวัด), ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE", async ({
+test("AC-62: checkout — จังหวัดว่าง/ช่องว่างล้วน → error ใต้ช่อง (จัดส่ง/ใบเสร็จ/ที่อยู่ที่บันทึกไว้ที่ไม่มีจังหวัด)", async ({
   page,
   context,
   request,
@@ -123,13 +120,10 @@ test("AC-62: checkout — จังหวัดว่าง → error ใต้�
     await expectRequiredProvince(page, main, "billing-province-input", submit)
   })
 
-  await step("จังหวัดเป็นช่องว่างล้วน → address-error-message = MISSING_ADDRESS_MESSAGE (≠ fallback)", async () => {
-    await page.getByTestId("billing-province-input").fill("   ")
-    const saved = waitForServerAction(page, (body) => body.includes(customer.email))
-    await submit.click()
-    await saved
-    expect(MISSING_ADDRESS_MESSAGE).not.toBe(ADDRESS_FALLBACK)
-    await expect(page.getByTestId("address-error-message")).toHaveText(MISSING_ADDRESS_MESSAGE)
+  // SFUI-26f (spec 09 กฎ 96, 102a, AC-269): ช่องว่างล้วน → error ใต้ช่องจาก schema (ข้อความเดียวกับช่องว่าง) ไม่ส่ง server action ไม่มี address-error-message
+  await step("จังหวัดเป็นช่องว่างล้วน → error ใต้ billing-province-input", async () => {
+    await expectRequiredProvince(page, main, "billing-province-input", submit, "   ")
+    await expect(page.getByTestId("address-error-message")).toHaveCount(0)
     await expect(page).toHaveURL(/step=address/)
   })
 
