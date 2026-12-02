@@ -21,9 +21,12 @@ const requiredText = (label: string) =>
 const requiredPassword = (label: string) =>
   z.string({ error: valueMissingMessage(label) }).min(1, valueMissingMessage(label))
 
-/** `type="email"`: ตรวจแบบ browser (html5Email) หลังตัดช่องว่างหัวท้าย — browser ตัดให้เอง, server ได้ค่าดิบจาก FormData */
+/**
+ * `type="email"`: ตรวจแบบ browser (html5Email) หลังตัดเฉพาะ white space หัวท้าย (`trim` — browser ตัดให้เอง, server ได้ค่าดิบจาก FormData)
+ * zero-width ไม่ถูกตัด → ผิดรูปแบบเหมือน browser และ `normalizeEmail` (trim) ไม่ส่งค่าที่มี zero-width ไป Medusa
+ */
 const email = (label: string) =>
-  requiredText(label).refine((v) => z.regexes.html5Email.test(trimInvisible(v)), typeMismatchMessage(label))
+  requiredText(label).refine((v) => z.regexes.html5Email.test(v.trim()), typeMismatchMessage(label))
 
 const code = requiredText(AFFILIATE_CODE_LABEL).refine(
   (v) => CODE_REGEX.test(v),

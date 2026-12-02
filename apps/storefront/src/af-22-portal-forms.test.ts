@@ -17,7 +17,7 @@ describe("AF-22 ฟอร์ม portal คงค่าหลัง error (กฎ
     expect(source).not.toContain("submitWithoutReset")
   })
 
-  it.each(["login", "register"])("ฟอร์ม %s ผูก {...%s.formProps} ของ useActionForm และปุ่มใช้ isPending", (name) => {
+  it.each(["login", "register"])("ฟอร์ม %s ผูก formProps ของ useActionForm (login.formProps / register.formProps) และปุ่มใช้ isPending", (name) => {
     expect(source).toMatch(new RegExp(`const ${name} = useActionForm\\(`))
     expect(source).toMatch(new RegExp(`<form \\{\\.\\.\\.${name}\\.formProps\\}`))
     expect(source).toMatch(

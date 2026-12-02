@@ -6,7 +6,7 @@ import { AFFILIATE_RESERVED_CODE_MESSAGE } from "../src/lib/util/affiliate-regis
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
 import { expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC } from "./support/medusa"
-import { isServerAction } from "./support/server-action"
+import { isNavCartReadBody, isServerAction } from "./support/server-action"
 import { expectThai } from "./support/thai-text"
 
 // SFUI-26h/26i (spec 09 กฎ 94, 102; AC-268): error ของฟอร์มฟีเจอร์ (คืนสินค้า, affiliate) ใต้ช่องที่ผิด — หาด้วย data-testid,
@@ -34,11 +34,11 @@ async function expectDescribedByError(control: Locator, error: Locator) {
   expect(((await control.getAttribute("aria-describedby")) ?? "").split(/\s+/)).toContain(errorId)
 }
 
-/** นับ request ของ server action ทั้งหน้า (ฟอร์มที่ไม่ผ่าน schema ต้องไม่ส่ง) */
+/** นับ request ของ server action ทั้งหน้า (ฟอร์มที่ไม่ผ่าน schema ต้องไม่ส่ง) — ไม่นับ action อ่าน cart ของ nav ที่หน้ายิงเอง (แบบ core-19b) */
 const countActions = (page: Page) => {
   const counter = { count: 0 }
   page.on("request", (req) => {
-    if (isServerAction(req)) counter.count++
+    if (isServerAction(req, (body) => !isNavCartReadBody(body))) counter.count++
   })
   return counter
 }

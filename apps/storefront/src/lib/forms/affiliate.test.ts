@@ -48,6 +48,13 @@ describe("affiliateLoginSchema (กฎ 94 แถว 26i login)", () => {
     expect(errorsOf(affiliateLoginSchema, { ...LOGIN, email: "abc" }).email).toBe(typeMismatch("อีเมล"))
   })
 
+  it("อีเมลที่มี zero-width (เช่น U+200B นำหน้า/ต่อท้าย) → typeMismatch แบบ browser เดิม (normalizeEmail ไม่ตัด zero-width)", () => {
+    for (const email of ["\u200Bann@example.com", "ann@example.com\u200B", " \u2060ann@example.com"]) {
+      expect(errorsOf(affiliateLoginSchema, { ...LOGIN, email }).email, JSON.stringify(email)).toBe(typeMismatch("อีเมล"))
+      expect(errorsOf(affiliateRegisterSchema, { ...REGISTER, email }).email, JSON.stringify(email)).toBe(typeMismatch("อีเมล"))
+    }
+  })
+
   it("อีเมลแบบที่ browser ยอมรับ (ไม่มี TLD, ช่องว่างหัวท้ายจาก FormData ของ server) → ผ่าน", () => {
     expect(errorsOf(affiliateLoginSchema, { ...LOGIN, email: "a@b" })).toEqual({})
     expect(errorsOf(affiliateLoginSchema, { ...LOGIN, email: "  Ann@EXAMPLE.com " })).toEqual({})
