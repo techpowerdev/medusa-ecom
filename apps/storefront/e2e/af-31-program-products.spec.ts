@@ -54,7 +54,11 @@ async function createProducts(request: APIRequestContext, admin: Headers, titles
 
 async function deleteProducts(request: APIRequestContext, admin: Headers, ids: string[]) {
   for (let i = 0; i < ids.length; i += 100) {
-    await request.post(`${BACKEND_URL}/admin/products/batch`, { headers: admin, data: { delete: ids.slice(i, i + 100) } })
+    const res = await request.post(`${BACKEND_URL}/admin/products/batch`, {
+      headers: admin,
+      data: { delete: ids.slice(i, i + 100) },
+    })
+    expect(res.ok(), `ลบ product ชุดที่ ${i / 100 + 1}`).toBe(true)
   }
 }
 
@@ -222,7 +226,8 @@ test("AC-277 (1)–(7): เลือก/ลบสินค้าใน picker, S
     })
   } finally {
     for (const id of programIds) {
-      await request.delete(`${BACKEND_URL}${PROGRAMS}/${id}`, { headers: admin })
+      const res = await request.delete(`${BACKEND_URL}${PROGRAMS}/${id}`, { headers: admin })
+      expect(res.ok(), `ลบ program ${id}`).toBe(true)
     }
     await deleteProducts(request, admin, [p1.id, p2.id, ...fillers.map((p) => p.id)])
   }
@@ -301,7 +306,8 @@ test("AC-277 (8): โปรแกรมที่มี 120 สินค้า �
       expect(Math.max(...productQueries.map(idParams))).toBeLessThanOrEqual(20)
     })
   } finally {
-    await request.delete(`${BACKEND_URL}${PROGRAMS}/${program.id}`, { headers: admin })
+    const res = await request.delete(`${BACKEND_URL}${PROGRAMS}/${program.id}`, { headers: admin })
+    expect(res.ok(), `ลบ program ${program.id}`).toBe(true)
     await deleteProducts(request, admin, [...many, ...extra].map((p) => p.id))
   }
 })
