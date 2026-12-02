@@ -238,3 +238,149 @@ test.describe("AC-265 (SFUI-26c) ฟอร์มชื่อในโปรไ�
     })
   })
 })
+
+// SFUI-26e (spec 09 กฎ 94 แถว 26e, 96, 102a): ที่อยู่ใบเสร็จของโปรไฟล์ — error ระดับฟอร์มของ editor อยู่ใน wrapper `error-message` (render ตลอด)
+// จึงตรวจว่าไม่มี Alert ใน wrapper แทนการนับ testid
+const BILLING_REQUIRED = [
+  "billing-first-name-input",
+  "billing-last-name-input",
+  "billing-address-1-input",
+  "billing-address-2-input",
+  "billing-city-input",
+  "billing-province-input",
+  "billing-postcal-code-input",
+  "billing-phone-input",
+]
+
+const SAVED_BILLING = {
+  first_name: "สมหญิง",
+  last_name: "รักดี",
+  address_1: "7 ถนนสีลม",
+  address_2: "สุริยวงศ์",
+  city: "บางรัก",
+  province: "กรุงเทพมหานคร",
+  postal_code: "10500",
+  phone: "0812345678",
+}
+
+async function openBillingEditor(page: Page) {
+  await page.goto(`/${CC}/account/profile`)
+  const billing = page.getByTestId("account-billing-address-editor")
+  await billing.getByTestId("edit-button").click()
+  await expect(billing.getByTestId("edit-panel")).toHaveAttribute("data-open", "true")
+  return billing
+}
+
+const expectNoFormError = async (billing: Locator) => {
+  await expect(billing.getByTestId("error-message").locator('[data-slot="alert"]')).toHaveCount(0)
+  await expect(billing.getByTestId("error-message")).toHaveCSS("opacity", "0")
+}
+
+test.describe("AC-265 SFUI-26e: ที่อยู่ใบเสร็จของโปรไฟล์ (profile-billing-address)", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, evidenceTarget: { feature: "storefront-forms-r57", taskId: "SFUI-26e" } })
+
+  test("billing-province-input ช่องว่างล้วน → error ใต้ช่อง ไม่มี error-message และที่อยู่ใบเสร็จไม่เปลี่ยน", async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+    evidence,
+  }) => {
+    const pk = await publishableKey(request, await adminHeaders(request))
+    const customer = await createCustomer(request, pk)
+    await ok(
+      await request.post(`${BACKEND_URL}/store/customers/me/addresses`, {
+        headers: headersOf(pk, customer),
+        data: { ...SAVED_BILLING, country_code: CC, is_default_billing: true },
+      }),
+      "add billing address"
+    )
+    await signInAs(context, baseURL!, customer)
+    const before = await storedAddresses(request, pk, customer)
+    expect(before).toHaveLength(1)
+
+    const billing = await openBillingEditor(page)
+    await step("จังหวัด = ช่องว่างล้วน → billing-province-input-error ไม่ส่ง action", async () => {
+      await expect(billing.getByTestId("billing-province-input")).toHaveValue(SAVED_BILLING.province)
+      await expectBlankFieldError(page, billing, "billing-province-input", "address-error")
+      await expectNoFormError(billing)
+      await billing.getByTestId("billing-province-input").fill("  ")
+      await billing.getByTestId("save-button").click()
+      await expect(billing.getByTestId("billing-province-input-error")).toBeVisible()
+      await expectNoFormError(billing)
+      await evidence("01-billing-province-field-error")
+    })
+
+    await step("กดยกเลิก → error หาย ค่ากลับเป็นที่อยู่ที่บันทึก; เปิดใหม่ไม่มี error ค้าง", async () => {
+      await billing.getByTestId("edit-button").click()
+      await expect(billing.getByTestId("edit-panel")).toHaveAttribute("data-open", "false")
+      await billing.getByTestId("edit-button").click()
+      await expect(billing.getByTestId("edit-panel")).toHaveAttribute("data-open", "true")
+      await expect(billing.getByTestId("billing-province-input-error")).toHaveCount(0)
+      await expect(billing.getByTestId("billing-province-input")).toHaveValue(SAVED_BILLING.province)
+      await expect(billing.getByTestId("billing-province-input")).not.toHaveAttribute("aria-invalid")
+    })
+
+    await step("ที่อยู่ใน GET /store/customers/me ไม่เปลี่ยน", async () => {
+      expect(await storedAddresses(request, pk, customer)).toEqual(before)
+    })
+  })
+
+  test("ทุกช่องบังคับเป็นช่องว่างล้วน → error ใต้ทุกช่อง (รวมเบอร์โทร) focus ช่องแรก ไม่ส่ง action; กรอกครบแล้วบันทึก → ที่อยู่ใบเสร็จใหม่", async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+    evidence,
+  }) => {
+    const pk = await publishableKey(request, await adminHeaders(request))
+    const customer = await createCustomer(request, pk)
+    await signInAs(context, baseURL!, customer)
+    const billing = await openBillingEditor(page)
+
+    await step("ทุกช่องบังคับ = \"  \" → กรุณากรอก<label> ใต้ทุกช่อง ไม่มี error-message", async () => {
+      for (const id of BILLING_REQUIRED) await billing.getByTestId(id).fill("  ")
+      let actions = 0
+      const onRequest = (request: Parameters<typeof isServerAction>[0]) => {
+        if (isServerAction(request)) actions++
+      }
+      page.on("request", onRequest)
+      await billing.getByTestId("save-button").click()
+      for (const id of BILLING_REQUIRED) {
+        const expected = fieldErrorMessage(VALUE_MISSING, { label: await labelText(billing, id), control: "input" })
+        await expect(billing.getByTestId(`${id}-error`), id).toHaveText(expected!)
+        await expect(billing.getByTestId(id), id).toHaveAttribute("aria-invalid", "true")
+      }
+      await expect(billing.getByTestId("billing-company-input-error")).toHaveCount(0)
+      await expect(billing.getByTestId("billing-first-name-input")).toBeFocused()
+      await page.waitForTimeout(500)
+      page.off("request", onRequest)
+      expect(actions, "ไม่ส่ง server action").toBe(0)
+      await expectNoFormError(billing)
+      await expect(billing.getByTestId("edit-panel")).toHaveAttribute("data-open", "true")
+      await evidence("02-billing-all-blank-field-errors")
+    })
+
+    await step("กรอกครบ → error หายทุกช่อง; บันทึก → success-message และ API มีที่อยู่ใบเสร็จ", async () => {
+      await fill(billing, {
+        "billing-first-name-input": SAVED_BILLING.first_name,
+        "billing-last-name-input": SAVED_BILLING.last_name,
+        "billing-address-1-input": SAVED_BILLING.address_1,
+        "billing-address-2-input": SAVED_BILLING.address_2,
+        "billing-city-input": SAVED_BILLING.city,
+        "billing-province-input": SAVED_BILLING.province,
+        "billing-postcal-code-input": SAVED_BILLING.postal_code,
+        "billing-phone-input": SAVED_BILLING.phone,
+      })
+      for (const id of BILLING_REQUIRED) await expect(billing.getByTestId(`${id}-error`), id).toHaveCount(0)
+      await billing.getByTestId("save-button").click()
+      await expect(billing.getByTestId("success-message")).toHaveCSS("opacity", "1")
+      await expect(billing.getByTestId("edit-panel")).toHaveAttribute("data-open", "false")
+      await expect
+        .poll(async () => (await storedAddresses(request, pk, customer)).map((a) => [a.address_2, a.phone, a.is_default_billing]))
+        .toEqual([[SAVED_BILLING.address_2, SAVED_BILLING.phone, true]])
+    })
+  })
+})

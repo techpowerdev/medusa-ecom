@@ -1,0 +1,225 @@
+import { Page, Request } from "@playwright/test"
+
+import { fieldErrorMessage } from "../src/lib/util/field-validation"
+
+import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { addAddresses } from "./support/group-buy"
+import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey, signInAs, variantOf } from "./support/medusa"
+import { addToCartFromPdp, isServerAction } from "./support/server-action"
+
+// SFUI-26f (spec 09 กฎ 94, 96, 98, 101–103; AC-266): ฟอร์มที่อยู่ของ checkout = react-hook-form + zod
+// (1) ช่องว่างล้วน/อีเมลผิดรูปแบบ → error ใต้ช่อง ไม่ส่ง server action; (2) ใบเสร็จแยก → error ใต้ช่อง billing, เลือกที่อยู่ที่บันทึกไว้แล้ว error ของช่องที่ถูกเติมหาย;
+// (4) error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม; ไม่มี JS → server ตอบ fieldErrors ใต้ช่อง (กฎ 101)
+test.use({ evidenceTarget: { feature: "storefront-forms-r57", taskId: "SFUI-26f" } })
+
+const THAI = /[฀-๿]/
+const VALUE_MISSING = { valid: false, valueMissing: true, typeMismatch: false, patternMismatch: false }
+const TYPE_MISMATCH = { valid: false, valueMissing: false, typeMismatch: true, patternMismatch: false }
+const REQUIRED_SHIPPING = [
+  "shipping-first-name-input",
+  "shipping-last-name-input",
+  "shipping-address-input",
+  "shipping-address-2-input",
+  "shipping-city-input",
+  "shipping-province-input",
+  "shipping-postal-code-input",
+]
+const REQUIRED_BILLING = REQUIRED_SHIPPING.map((id) =>
+  id === "shipping-postal-code-input" ? "billing-postal-input" : id.replace("shipping-", "billing-")
+)
+const SHIPPING = {
+  "shipping-first-name-input": "สมชาย",
+  "shipping-last-name-input": "ใจดี",
+  "shipping-address-input": "99 ถนนสุขุมวิท",
+  "shipping-address-2-input": "คลองเตยเหนือ",
+  "shipping-city-input": "วัฒนา",
+  "shipping-province-input": "กรุงเทพมหานคร",
+  "shipping-postal-code-input": "10110",
+}
+
+/** ข้อความ label ที่มองเห็น (ไม่รวม `*` แบบ aria-hidden) */
+const labelText = (page: Page, id: string) =>
+  page.getByTestId(`${id}-label`).evaluate((el) => {
+    const clone = el.cloneNode(true) as HTMLElement
+    clone.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+    return (clone.textContent ?? "").trim()
+  })
+const missing = async (page: Page, id: string) =>
+  fieldErrorMessage(VALUE_MISSING, { label: await labelText(page, id), control: "input" })!
+
+const fill = async (page: Page, values: Record<string, string>) => {
+  for (const [id, value] of Object.entries(values)) await page.getByTestId(id).fill(value)
+}
+
+/** นับ server action ของฟอร์มที่อยู่ (body multipart มี `shipping_address.`/`billing_address.`) */
+const countAddressActions = (page: Page) => {
+  const requests: Request[] = []
+  page.on("request", (r) => {
+    if (isServerAction(r, (body) => /name="(?:_\d+_)?(?:shipping|billing)_address\./.test(body))) requests.push(r)
+  })
+  return requests
+}
+
+const expectFieldError = async (page: Page, id: string, message: string) => {
+  const input = page.getByTestId(id)
+  const error = page.getByTestId(`${id}-error`)
+  await expect(error, `${id}-error`).toHaveText(message)
+  await expect(input, `${id} aria-invalid`).toHaveAttribute("aria-invalid", "true")
+  await expect(input, `${id} aria-describedby`).toHaveAttribute("aria-describedby", (await error.getAttribute("id"))!)
+}
+
+async function openCheckout(page: Page, context: Parameters<typeof signInAs>[0], baseURL: string, request: Parameters<typeof publishableKey>[0], withSavedAddress = false) {
+  const pk = await publishableKey(request, await adminHeaders(request))
+  const customer = await createCustomer(request, pk)
+  if (withSavedAddress) {
+    await addAddresses(request, pk, customer, [
+      { first_name: "สมหญิง", last_name: "รักดี", address_1: "11 ถนนพระราม 4", address_2: "คลองเตย", city: "คลองเตย", province: "กรุงเทพมหานคร", postal_code: "10110", phone: "0812345678" },
+    ])
+  }
+  await signInAs(context, baseURL, customer)
+  await page.goto(`/${CC}/products/t-shirt`)
+  await addToCartFromPdp(page, { request, pk, customer })
+  await page.goto(`/${CC}/checkout?step=address`)
+  await expect(page.getByTestId("submit-address-button")).toBeEnabled()
+  return customer
+}
+
+test("AC-266 (1): ตำบลช่องว่างล้วน + อีเมล abc → error ใต้สองช่อง ไม่ส่ง server action ไม่มี address-error-message", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  await openCheckout(page, context, baseURL!, request)
+  const actions = countAddressActions(page)
+
+  await fill(page, { ...SHIPPING, "shipping-address-2-input": "  ", "shipping-email-input": "abc" })
+  await page.getByTestId("submit-address-button").click()
+
+  await expectFieldError(page, "shipping-address-2-input", await missing(page, "shipping-address-2-input"))
+  const email = page.getByTestId("shipping-email-input")
+  const emailError = fieldErrorMessage(TYPE_MISMATCH, {
+    label: await labelText(page, "shipping-email-input"),
+    title: (await email.getAttribute("title")) ?? undefined,
+  })
+  await expectFieldError(page, "shipping-email-input", emailError!)
+  expect(emailError).toMatch(THAI)
+  // RHF focus ช่องแรกที่ผิดตามลำดับ DOM (ตำบลอยู่ก่อนอีเมล)
+  await expect(page.getByTestId("shipping-address-2-input")).toBeFocused()
+  await expect(page.getByTestId("address-error-message")).toHaveCount(0)
+  await expect(page).toHaveURL(/step=address/)
+  expect(actions, "ไม่มี server action ของฟอร์มที่อยู่").toHaveLength(0)
+  await evidence("01-shipping-field-errors")
+
+  // แก้ค่าจนผ่าน → error ของช่องนั้นหาย (กฎ 100b)
+  await page.getByTestId("shipping-address-2-input").fill("คลองเตยเหนือ")
+  await expect(page.getByTestId("shipping-address-2-input-error")).toHaveCount(0)
+  await expect(page.getByTestId("shipping-address-2-input")).not.toHaveAttribute("aria-invalid", /.*/)
+})
+
+test("AC-266 (2): ใบเสร็จแยกว่าง → error ใต้ช่อง billing; เลือกที่อยู่ที่บันทึกไว้ → error ของช่องจัดส่งที่ถูกเติมหาย", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  const customer = await openCheckout(page, context, baseURL!, request, true)
+  const actions = countAddressActions(page)
+
+  await page.getByTestId("shipping-email-input").fill(customer.email)
+  const checkbox = page.getByTestId("billing-address-checkbox")
+  await checkbox.click()
+  await expect(checkbox).not.toBeChecked()
+  await page.getByTestId("submit-address-button").click()
+
+  for (const id of [...REQUIRED_SHIPPING, ...REQUIRED_BILLING]) await expectFieldError(page, id, await missing(page, id))
+  await expect(page.getByTestId("shipping-first-name-input")).toBeFocused()
+  await evidence("02-billing-field-errors")
+
+  await page.getByTestId("shipping-address-select").click()
+  await page.getByTestId("shipping-address-option").first().click()
+  await expect(page.getByTestId("shipping-first-name-input")).toHaveValue("สมหญิง")
+  for (const id of REQUIRED_SHIPPING) await expect(page.getByTestId(`${id}-error`), `${id}-error หาย`).toHaveCount(0)
+  for (const id of REQUIRED_BILLING) await expect(page.getByTestId(`${id}-error`), `${id}-error ยังอยู่`).toBeVisible()
+  await expect(checkbox).not.toBeChecked()
+  await expect(page.getByTestId("address-error-message")).toHaveCount(0)
+  expect(actions, "ไม่มี server action ของฟอร์มที่อยู่").toHaveLength(0)
+})
+
+test("AC-266 (4): error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  const customer = await openCheckout(page, context, baseURL!, request)
+  await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+  const checkbox = page.getByTestId("billing-address-checkbox")
+  await expect(checkbox).toBeChecked()
+  // ทำให้ Medusa ตอบ error จริง (ไม่ใช่ mock): ประเทศ hidden ที่ไม่อยู่ใน region → POST /store/carts/:id ล้ม → ข้อความไทยระดับฟอร์ม
+  // (กรณี 500 ของ Medusa ตรวจใน unit `set-addresses-field-errors.test.ts` — Medusa ถูกเรียกจากฝั่ง server ของ Next ที่ page.route ไม่เห็น)
+  await page.locator('input[type="hidden"][name="shipping_address.country_code"]').evaluate((el) => {
+    ;(el as HTMLInputElement).value = "zz"
+  })
+  const done = page.waitForResponse((res) => isServerAction(res.request(), (body) => body.includes(customer.email)))
+  await page.getByTestId("submit-address-button").click()
+  await done
+
+  await expect(page.getByTestId("address-error-message")).toHaveText(THAI)
+  await expect(page).toHaveURL(/step=address/)
+  await expect(checkbox).toBeChecked()
+  for (const [id, value] of Object.entries(SHIPPING)) await expect(page.getByTestId(id), id).toHaveValue(value)
+  await expect(page.getByTestId("shipping-email-input")).toHaveValue(customer.email)
+  await expect(page.locator('[data-testid$="-input-error"]')).toHaveCount(0)
+  await evidence("03-api-error-values-kept")
+})
+
+test.describe("ไม่มี JS (กฎ 101)", () => {
+  test.use({ javaScriptEnabled: false })
+
+  test("HTML ไม่มี novalidate; ตำบลช่องว่างล้วน (ผ่าน required ของ browser) → server ตอบ error ใต้ช่อง ไม่บันทึก", async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    test.setTimeout(120_000)
+    const pk = await publishableKey(request, await adminHeaders(request))
+    const customer = await createCustomer(request, pk)
+    // ไม่มี JS กด add-to-cart ไม่ได้ → สร้าง cart ผ่าน Store API ด้วย token ของเจ้าของ แล้วผูก cookie ของ storefront
+    const headers = { authorization: `Bearer ${customer.token}`, "x-publishable-api-key": pk }
+    const post = async (path: string, data: unknown) => {
+      const res = await request.post(`${BACKEND_URL}${path}`, { headers, data })
+      expect(res.status(), path).toBe(200)
+      return res.json()
+    }
+    const { regions } = await (await request.get(`${BACKEND_URL}/store/regions`, { headers })).json()
+    const region = regions.find((r: { countries: { iso_2: string }[] }) => r.countries.some((c) => c.iso_2 === CC))
+    const { cart } = await post("/store/carts", { region_id: region.id })
+    const { variantId } = await variantOf(request, pk, "t-shirt")
+    await post(`/store/carts/${cart.id}/line-items`, { variant_id: variantId, quantity: 1 })
+    await signInAs(context, baseURL!, customer)
+    await context.addCookies([{ name: "_medusa_cart_id", value: cart.id, url: baseURL! }])
+
+    await page.goto(`/${CC}/checkout?step=address`)
+    const form = page.locator("form", { has: page.getByTestId("submit-address-button") })
+    expect(await form.getAttribute("novalidate"), "HTML จาก server ไม่มี novalidate").toBeNull()
+    const shippingOf = async () =>
+      (await (await request.get(`${BACKEND_URL}/store/carts/${cart.id}?fields=id,*shipping_address`, { headers })).json()).cart
+        .shipping_address ?? null
+    const before = await shippingOf()
+    await fill(page, { ...SHIPPING, "shipping-address-2-input": "   ", "shipping-email-input": customer.email })
+    await page.getByTestId("submit-address-button").click()
+
+    await expect(page.getByTestId("shipping-address-2-input-error")).toHaveText(await missing(page, "shipping-address-2-input"))
+    await expect(page.getByTestId("shipping-address-2-input")).toHaveAttribute("aria-invalid", "true")
+    await expect(page.getByTestId("address-error-message")).toHaveCount(0)
+    expect(await shippingOf(), "ไม่บันทึกที่อยู่ลง cart").toEqual(before)
+  })
+})

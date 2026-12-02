@@ -3,18 +3,22 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ADDRESS_COUNTRY_CODE } from "@lib/util/address-required"
+import Addresses from "@modules/checkout/components/addresses"
+
 vi.mock("next/navigation", () => ({
   useSearchParams: () => ({ get: (k: string) => (k === "step" ? "address" : null) }),
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/th/checkout",
   useParams: () => ({ countryCode: "th" }),
 }))
-vi.mock("@lib/data/cart", () => ({ setAddresses: vi.fn() }))
+const setAddresses = vi.fn()
+vi.mock("@lib/data/cart", () => ({ setAddresses: (...a: unknown[]) => setAddresses(...a) }))
 
-// CORE-52 (spec 01 กฎข้อ 110d–e, AC-147): ค่าประเทศคงที่เมื่อ form ถูก reset (SFUI-20b: hidden แทน select) (React 19 reset `<form action>`
-// หลัง action คืน error) และ ShippingAddress sync จาก cart เมื่อที่อยู่ที่บันทึกเปลี่ยน (แบบปรับ state ระหว่าง render)
+// CORE-52 (spec 01 กฎข้อ 110d–e, AC-147): ฟอร์มที่อยู่ sync จาก cart เมื่อที่อยู่ที่บันทึกเปลี่ยน และค่าคงเดิมหลัง action คืน error
+// SFUI-26f (spec 09 กฎ 100e, 103, 106; AC-266 (4)): กลไกเดิม (onClick + defaultChecked กัน form.reset()) → react-hook-form ไม่ reset ฟอร์ม
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-// SFUI-5a: checkbox เป็น Checkbox ของ shadcn (Radix วัดขนาดด้วย ResizeObserver ที่ jsdom ไม่มี)
+// Checkbox ของ shadcn (Radix วัดขนาดด้วย ResizeObserver ที่ jsdom ไม่มี)
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -28,11 +32,31 @@ const region = {
     { iso_2: "th", display_name: "Thailand" },
   ],
 }
+const ADDRESS = {
+  first_name: "สมชาย",
+  last_name: "ใจดี",
+  address_1: "1",
+  address_2: "คลองเตยเหนือ",
+  city: "วัฒนา",
+  province: "กรุงเทพมหานคร",
+  postal_code: "10110",
+  country_code: "th",
+}
+const cartWith = (shipping: Record<string, string>, email = "a@example.com") =>
+  ({
+    id: "cart_1",
+    email,
+    region,
+    items: [{ id: "item_1", requires_shipping: true }],
+    shipping_address: shipping,
+    billing_address: shipping,
+  }) as never
 
 let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  vi.clearAllMocks()
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -43,97 +67,89 @@ afterEach(() => {
   container.remove()
 })
 
-// SFUI-20b (spec 09 กฎ 70 — แทน CORE-52 กฎข้อ 110d ส่วน select ประเทศ): ไม่มีช่องประเทศแล้ว — hidden `shipping_address.country_code` = th คงที่
-// (ไม่คัดลอกจากที่อยู่ต้นทาง) และคงค่าหลัง form.reset()
-const hiddenCountry = () => new FormData(container.querySelector("form") ?? undefined).get("shipping_address.country_code")
+const render = async (cart: unknown, customer: unknown = null) => {
+  await act(async () => root.render(createElement(Addresses, { cart, customer } as never)))
+}
+const input = (testId: string) => container.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)!
+const formData = () => new FormData(container.querySelector("form")!)
+const type = async (testId: string, value: string) => {
+  const el = input(testId)
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+  await act(async () => {
+    setter.call(el, value)
+    el.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+const submit = async () => {
+  await act(async () => container.querySelector("form")!.requestSubmit())
+  await act(async () => new Promise((r) => setTimeout(r, 0)))
+}
+const checked = () => input("billing-address-checkbox").getAttribute("aria-checked")
 
-describe("ShippingAddress sync จากที่อยู่ใน cart (กฎข้อ 110e, 73b)", () => {
-  const cart = (city: string, email = "a@example.com") =>
-    ({
-      id: "cart_1",
-      email,
-      region,
-      shipping_address: {
-        first_name: "สมชาย",
-        last_name: "ใจดี",
-        address_1: "1",
-        postal_code: "10110",
-        city,
-        country_code: "th",
-      },
-    }) as never
+describe("ฟอร์มที่อยู่ sync จากที่อยู่ใน cart (กฎข้อ 110e, 73b)", () => {
+  it("ที่อยู่ที่บันทึกเปลี่ยน → ฟอร์มแสดงค่าใหม่; ประเทศ hidden = th", async () => {
+    await render(cartWith(ADDRESS))
+    expect(input("shipping-city-input").value).toBe("วัฒนา")
 
-  const render = async (c: unknown, customer: unknown = null) => {
-    const { default: ShippingAddress } = await import("@modules/checkout/components/shipping-address")
-    await act(async () => {
-      root.render(
-        createElement(ShippingAddress, { cart: c, customer, checked: true, onChange: () => {} } as never)
-      )
-    })
-  }
-  const value = (testId: string) =>
-    container.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)!.value
-
-  it("ที่อยู่ที่บันทึกเปลี่ยน → ฟอร์มแสดงค่าใหม่", async () => {
-    await render(cart("วัฒนา"))
-    expect(value("shipping-city-input")).toBe("วัฒนา")
-
-    await render(cart("บางรัก"))
-    expect(value("shipping-city-input")).toBe("บางรัก")
-    expect(container.querySelector<HTMLInputElement>('input[type="hidden"][name="shipping_address.country_code"]')!.value).toBe("th")
+    await render(cartWith({ ...ADDRESS, city: "บางรัก" }))
+    expect(input("shipping-city-input").value).toBe("บางรัก")
+    expect(formData().get("shipping_address.country_code")).toBe("th")
   })
 
-  it("SFUI-20b (กฎ 70): ที่อยู่ใน cart เป็นประเทศอื่น → ค่าที่ส่ง (hidden) ยังเป็น ADDRESS_COUNTRY_CODE และไม่มีช่องประเทศ", async () => {
-    const { ADDRESS_COUNTRY_CODE } = await import("@lib/util/address-required")
-    const other = cart("วัฒนา") as unknown as { shipping_address: Record<string, string> }
-    other.shipping_address.country_code = "sg"
-    await render(other)
-    expect(container.querySelector<HTMLInputElement>('input[type="hidden"][name="shipping_address.country_code"]')!.value).toBe(ADDRESS_COUNTRY_CODE)
+  it("SFUI-20b (กฎ 70): ที่อยู่ใน cart เป็นประเทศอื่น → hidden ยังเป็น ADDRESS_COUNTRY_CODE และไม่มีช่องประเทศ", async () => {
+    await render(cartWith({ ...ADDRESS, country_code: "sg" }))
+    expect(formData().get("shipping_address.country_code")).toBe(ADDRESS_COUNTRY_CODE)
     expect(container.querySelector('[data-testid="shipping-country-select"]')).toBeNull()
   })
 
   it("cart ไม่มีอีเมล → ใช้อีเมลของลูกค้า", async () => {
-    await render(cart("วัฒนา", ""), { email: "c@example.com", addresses: [] })
-    expect(value("shipping-email-input")).toBe("c@example.com")
+    await render(cartWith(ADDRESS, ""), { email: "c@example.com", addresses: [] })
+    expect(input("shipping-email-input").value).toBe("c@example.com")
   })
 })
 
-// qa #353 D-1: React 19 reset `<form action>` หลัง setAddresses คืน error → checkbox "ใช้ที่อยู่จัดส่งเป็นที่อยู่ใบเสร็จ"
-// กลับเป็น defaultChecked (ติ๊ก) ขณะฟอร์มใบเสร็จยังแสดง → ส่งใหม่ได้ same_as_billing=on ที่อยู่ใบเสร็จที่กรอกหายเงียบ
-describe("ฟอร์มที่อยู่หลัง form.reset() (กฎข้อ 110d, qa #353 D-1)", () => {
-  const cart = {
-    id: "cart_1",
-    email: "a@example.com",
-    region,
-    items: [{ id: "item_1", requires_shipping: true }],
-    shipping_address: { first_name: "สมชาย", address_1: "1", city: "วัฒนา", country_code: "th" },
-    billing_address: { first_name: "สมชาย", address_1: "1", city: "วัฒนา", country_code: "th" },
-  }
-  const input = (testId: string) => container.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)!
+describe("SFUI-26f: error ใต้ช่องและค่าคงเดิมหลัง error (กฎ 100, 102, 103)", () => {
+  it("ช่องบังคับเป็นช่องว่างล้วน → ไม่เรียก action, error ใต้ช่อง, focus ช่องนั้น", async () => {
+    await render(cartWith(ADDRESS))
+    await type("shipping-address-2-input", "  ")
+    await submit()
+    expect(setAddresses).not.toHaveBeenCalled()
+    expect(input("shipping-address-2-input-error").textContent).toBe("กรุณากรอกตำบล/แขวง")
+    expect(input("shipping-address-2-input").getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(input("shipping-address-2-input"))
+  })
 
-  it("ไม่ติ๊กใช้ที่อยู่จัดส่ง → reset แล้ว checkbox ยังไม่ติ๊ก และค่าที่พิมพ์ในฟอร์มใบเสร็จไม่หาย", async () => {
-    const { default: Addresses } = await import("@modules/checkout/components/addresses")
-    await act(async () => {
-      root.render(createElement(Addresses, { cart, customer: null } as never))
-    })
-    // SFUI-5a: testid อยู่บน root role="checkbox" ของ Radix (aria-checked) + ค่าที่ส่งจริงอยู่ใน FormData
-    const checked = () => input("billing-address-checkbox").getAttribute("aria-checked")
-    const sameAsBilling = () => new FormData(container.querySelector("form")!).get("same_as_billing")
+  it("ติ๊กใช้ที่อยู่เดียวกัน → API error: ยังติ๊กอยู่ ค่าที่กรอกคงเดิม และ error ระดับฟอร์ม", async () => {
+    setAddresses.mockResolvedValue({ error: "บันทึกที่อยู่ไม่สำเร็จ" })
+    await render(cartWith(ADDRESS))
+    await type("shipping-first-name-input", "สมหญิง")
+    await submit()
+    expect(setAddresses).toHaveBeenCalledTimes(1)
+    expect((setAddresses.mock.calls[0][1] as FormData).get("same_as_billing")).toBe("on")
+    expect(input("address-error-message").textContent).toContain("บันทึกที่อยู่ไม่สำเร็จ")
     expect(checked()).toBe("true")
-    expect(sameAsBilling()).toBe("on")
+    expect(input("shipping-first-name-input").value).toBe("สมหญิง")
+    expect(input("shipping-email-input").value).toBe("a@example.com")
+  })
 
+  it("ไม่ติ๊ก → ที่อยู่ใบเสร็จว่างได้ error ใต้ช่อง billing; fieldErrors จาก server แสดงใต้ช่อง และ checkbox ไม่กลับเป็นติ๊ก", async () => {
+    await render(cartWith(ADDRESS, "a@example.com"))
     await act(async () => input("billing-address-checkbox").click())
     expect(checked()).toBe("false")
-    const email = input("shipping-email-input")
-    expect(email.value).toBe("a@example.com")
+    await type("billing-city-input", "")
+    await submit()
+    expect(setAddresses).not.toHaveBeenCalled()
+    expect(input("billing-city-input-error").textContent).toBe("กรุณากรอกเขต/อำเภอ")
 
-    act(() => container.querySelector("form")!.reset())
-
+    setAddresses.mockResolvedValue({ error: null, fieldErrors: { "billing_address.city": "จากเซิร์ฟเวอร์" } })
+    await type("billing-city-input", "บางรัก")
+    await submit()
+    expect(setAddresses).toHaveBeenCalledTimes(1)
+    expect((setAddresses.mock.calls[0][1] as FormData).get("same_as_billing")).toBeNull()
+    expect(input("billing-city-input-error").textContent).toBe("จากเซิร์ฟเวอร์")
+    expect(input("address-error-message")).toBeNull()
     expect(checked()).toBe("false")
-    expect(sameAsBilling()).toBeNull()
-    expect(input("billing-first-name-input")).not.toBeNull()
-    // SFUI-20b (กฎ 70): ประเทศ hidden คงค่า th หลัง reset ทั้งจัดส่งและใบเสร็จ
-    expect(hiddenCountry()).toBe("th")
-    expect(new FormData(container.querySelector("form")!).get("billing_address.country_code")).toBe("th")
+    expect(input("billing-city-input").value).toBe("บางรัก")
+    expect(formData().get("billing_address.country_code")).toBe("th")
   })
 })
