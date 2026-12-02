@@ -1568,7 +1568,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   (3) สมัครด้วยรหัสสงวน → `affiliate-register-code-error` = `AFFILIATE_RESERVED_CODE_MESSAGE`, `affiliate-register-code` `aria-invalid="true"`, ชื่อ/รหัส/อีเมลมีค่าที่กรอก, รหัสผ่านว่าง, `affiliate-register-error` = 0;
   (4) สมัครด้วย `affiliate-register-name` = `"  "` (ผ่าน `required` native) → `affiliate-register-name-error` = `กรุณากรอก<label>` (คำนวณจาก `fieldErrorMessage` + label ใน DOM);
   (5) ทุกขั้น: `<form>` ใน HTML ไม่มี `novalidate`, `page.url()` ไม่มีค่าที่กรอก, ไม่มี response 5xx; ข้อความของ `expect(x, msg)`/title ของ step ไม่มีค่าที่กรอก (กฎ 30d4 spec 07)
-- AC-290 (SFUI-26o) reviewer: `git diff origin/develop --stat -- apps/storefront/e2e` มีเฉพาะไฟล์ใหม่ของ AC-289; ไม่มี `apps/backend/**`, `package.json`, lockfile, `src/components/ui/**`, `src/lib/hooks/use-action-form.ts`;
+- ☑ AC-290 (SFUI-26o — reviewer #755 ผ่าน) reviewer: `git diff origin/develop --stat -- apps/storefront/e2e` มีเฉพาะไฟล์ใหม่ของ AC-289; ไม่มี `apps/backend/**`, `package.json`, lockfile, `src/components/ui/**`, `src/lib/hooks/use-action-form.ts`;
   e2e เดิมผ่านโดยไม่แก้ (builder รันในเครื่อง path เต็ม): `e2e/affiliate-portal.spec.ts` (+ `affiliate-portal*.spec.ts` ทุกไฟล์), `e2e/sfui-26-feature-field-errors.spec.ts`, `e2e/sfui-26n-form-post-no-js.spec.ts` (ถ้า 26n merge แล้ว),
   `e2e/sfui-12c-feature-forms.spec.ts`, `e2e/sfui-11b-field-errors.spec.ts` + ทุก spec ที่ grep พบ testid `affiliate-login-*`/`affiliate-register-*`
 ### Non-functional

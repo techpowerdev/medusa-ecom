@@ -31,7 +31,7 @@
 | v0.5.0 | 🚀 | 2026-12-01 | #693 (`a80b4cf6`), tag `v0.5.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.0) | รอบ 53 ขั้น B: OPS-45 #687 (ถอด soft-delete ops-alert) + OPS-47 #688 (Medusa 2.23.1 + React 19/Express 5 + ภาคผนวก ADR-009) + เอกสาร #689 + รอบ 54: FS-41 #690, CORE-102 #691, CORE-103 #692 — owner สั่ง session หลัก merge + tag |
 | v0.5.1 | 🚀 | 2026-12-01 | #696 (`c7fd49b0`), tag `v0.5.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.1) | รอบ 54: CORE-104 #694 (เพิ่มลงตะกร้าหลัง login กลับหน้าที่กด) + เอกสาร #695 — owner สั่ง session หลัก merge + tag |
 | v0.5.2 | 🚀 | 2026-12-02 | #707 (`d2032fa0`), tag `v0.5.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.2) | รอบ 55: CORE-98 #698, SEC-2a #699, CORE-96 #700, PAY-25 #701, PAY-22 #702 (train #704), CORE-97 #703, SEC-2b #705 + เอกสาร #697, #706 — owner สั่ง session หลัก merge + tag |
-| v0.6.0 | 🚀 | 2026-12-02 | #738 (`b1cdffaa`), tag `v0.6.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.6.0) | รอบ 56: FS-42 #712, CORE-99 #708, train #718 (CORE-109 #711, PAY-31 #713, CORE-113 #714, PAY-29 #715, PAY-30 #716), train #726 (FS-43 #719, CORE-112 #717, GB-34 #721), train #728 (CORE-107 #720, CORE-106 #723, CORE-108 #724, CORE-111 #727, CORE-105 #725), train #730 (CORE-110 #722, FS-44 #729), CORE-114 #731 + เอกสาร #709, #710 + รอบ 57 train R57-a #737 (AF-29 #735, AF-30 #733, SFUI-26a #734, SFUI-26j #736) |
+| v0.6.0 | 🚀 | 2026-12-02 | #738 (`b1cdffaa`), tag `v0.6.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.6.0) | รอบ 56: FS-42 #712, CORE-99 #708, train #718 (CORE-109 #711, PAY-31 #713, CORE-113 #714, PAY-29 #715, PAY-30 #716), train #726 (FS-43 #719, CORE-112 #717, GB-34 #721), train #728 (CORE-107 #720, CORE-106 #723, CORE-108 #724, CORE-111 #727, CORE-105 #725), train #730 (CORE-110 #722, FS-44 #729), CORE-114 #731 + เอกสาร #709, #710, #732 (ปิดรอบ 56) + รอบ 57 train R57-a #737 (AF-29 #735, AF-30 #733, SFUI-26a #734, SFUI-26j #736) |
 | ยังไม่ release | ☑ ใน develop (`334ac4e3`) | — | — | รอบ 57 ที่เหลือ: train R57-b #747 (SFUI-26h #739, 26i #743), train R57-c #748 (AF-31 #740, 26g #742, 26l #741, 26b #746, 26c #745, 26d #744), train R57-d #753 (26e #749, 26f #751), train R57-e #758 (26n #754, 26o #755, 26m #756, 26k #757) + เอกสาร #750, #752 + PR ปิดรอบ 57 |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
@@ -300,12 +300,12 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - e2e layout ของ `layout/components/country-select` เมื่อมีหลายประเทศ (ตอนนี้มีแค่ unit `side-menu`)
   - `aria-label` ของ `DeleteButton` (`ลบสินค้าออกจากตะกร้า`) ควรมีชื่อสินค้า
   - testid `billing-postcal-code-input` (`profile-billing-address`) สะกดผิด — เปลี่ยนต้องแก้ e2e ที่อ้างพร้อมกัน
-  - e2e ช่องว่างล้วนของ `billing-province-input` ในที่อยู่ใบเสร็จของโปรไฟล์ (มีแค่กรณีว่าง)
+  - ~~e2e ช่องว่างล้วนของ `billing-province-input` ในที่อยู่ใบเสร็จของโปรไฟล์ (มีแค่กรณีว่าง)~~ → รอบ 57 SFUI-26e (`e2e/sfui-26-account-field-errors.spec.ts:282`, AC-265)
   - ~~ข้อเสนอ review: Select จำนวนในตะกร้า `disabled={updating}` ระหว่างอัปเดต — **รอ owner** (คำถามรอบ 49)~~ → รอบ 56 CORE-105 (owner ตัดสิน 2026-12-02 = ทำ)
   - ตรวจ autofill บน Safari/Firefox (กฎ 38 ยืนยันแค่ Chromium)
   - keyframe เก่าของ starter ที่ไม่มีผู้ใช้ใน `globals.css` (`ring`, `fade-in-right`, `fade-in-top`, `fade-out-top`, `slide-in`; `theme-css.test.ts` ยังอ้าง `animate-fade-in-top`)
-  - test "Input ผิดก่อน → select ผิดตามหลัง" (focus ช่องแรก) ใน `select-field-error.test.tsx`
-  - คอมเมนต์อ้าง `NativeSelect` ที่ค้างใน `common/components/input/index.tsx` (~บรรทัด 49)
+  - ~~test "Input ผิดก่อน → select ผิดตามหลัง" (focus ช่องแรก) ใน `select-field-error.test.tsx`~~ → ไฟล์ไม่มีแล้วหลังรอบ 57 (focus ช่องแรกย้ายไป RHF — ดูข้อ SFUI-26a ใน backlog "ปิดรอบ 57")
+  - ~~คอมเมนต์อ้าง `NativeSelect` ที่ค้างใน `common/components/input/index.tsx` (~บรรทัด 49)~~ → ไฟล์ถูกลบใน SFUI-26k (รอบ 57)
   - `core-63-address-invisible.test.ts`: describe ชื่อ "ช่องไม่บังคับ" ทั้งที่ `address_2`/`province` บังคับแล้ว
   - `autoComplete` ของ city ไม่ตรงกัน (บัญชี `locality` vs checkout `address-level2`); `profile-billing-address` city/postal_code ไม่มี `autoComplete`
   - Radix Select: `Escape` แล้ว `Enter` ภายใน ~120ms เลือก item ระหว่าง animation ปิด (default ของ shadcn — qa รอบ 49)
@@ -313,10 +313,15 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 ## คำถามที่รอ owner
 
 - **ปิดรอบ 57 — คำถามใหม่ (ยังไม่มี task; พฤติกรรมเดียวกับ develop ก่อนรอบ 57 ไม่ใช่ regression)**:
-  1. Q-R57-C1 รหัสผ่านสมาชิกไม่มีความยาวขั้นต่ำ — สมัครด้วยรหัส 1 ตัวอักษรได้ (qa #746) → กำหนดขั้นต่ำไหม (เช่น 8 ตัว — ต้องแก้ schema client/server + ข้อความ)
-  2. Q-R57-C2 ที่อยู่ใบเสร็จในโปรไฟล์: client บังคับเบอร์แต่ server ไม่บังคับ (spec 09 กฎ 96/96c — review #749 N1) → ให้ server บังคับ หรือบันทึกเป็นข้อยกเว้น
+  1. Q-R57-C1 รหัสผ่านสมาชิกไม่มีความยาวขั้นต่ำ — สมัครด้วยรหัส 1 ตัวอักษรได้ (qa #746); provider `emailpass` ของ Medusa 2.23.1 ตรวจแค่ "ไม่ว่าง + เป็น string"
+     - ก = ขั้นต่ำ 8 ตัวใน `signupSchema` (`src/lib/forms/auth.ts` ใช้ทั้ง client/server) + ข้อความไทย (ใช้กับสมัคร/เปลี่ยนรหัส ไม่ใช่ login) · ข = คงเดิม
+     - **แนะนำ ก** — ร้านจริงเก็บที่อยู่/ประวัติสั่งซื้อ รหัส 1 ตัวเดาได้ทันที; ถ้าต้องกันการยิง `/auth/customer/emailpass/register` ตรงด้วย ต้องเพิ่ม middleware backend (แยกข้อ)
+  2. Q-R57-C2 ที่อยู่ใบเสร็จในโปรไฟล์: client บังคับเบอร์แต่ server ไม่บังคับ (spec 09 กฎ 96/96c — review #749 N1)
+     - ก = server บังคับเบอร์ด้วย schema เดียวกัน (กฎ 96) · ข = บันทึกเป็นข้อยกเว้นในกฎ 96c
+     - **แนะนำ ก** — กฎ 96 ให้ schema เดียวใช้ทั้งสองฝั่ง; ข้อยกเว้นทำให้ no-JS/การยิง action ตรงบันทึกใบเสร็จไม่มีเบอร์ได้
   3. Q-R57-C3 checkout (PE ✓ ในกฎ 94) ปิด JS ส่งผิดแล้วค่าที่อยู่ที่กรอกหาย — ขัดกฎ 101 "ค่าที่กรอกยังอยู่" เพราะ `setAddresses` ไม่คืน `values` (qa #751; develop เดิมก็หาย)
-     → ให้ `setAddresses` คืน `values` แบบ 26o (task ใหม่) หรือแก้กฎ 101 เป็นข้อยกเว้น
+     - ก = task ใหม่ให้ `setAddresses` คืน `values` (ที่อยู่/อีเมล — ไม่มีข้อมูลบัตร) แบบ 26o · ข = แก้กฎ 101 เป็นข้อยกเว้นของ checkout
+     - **แนะนำ ข** — ขั้นชำระเงินบัตร/พร้อมเพย์ต้องใช้ JS (Stripe Elements) งาน ก จึงช่วยลูกค้าที่ปิด JS ได้น้อยเมื่อเทียบกับต้นทุน
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 57 (ADR-043 + ภาคผนวก ก/ข, Q-R57-1..7, ADR-044 Q-R57-A1, บรรทัด `CLAUDE.md`, release v0.6.0): history หัวข้อ "รอบ 57"
 - release v0.6.0 🚀 2026-12-02 (#738 `b1cdffaa` — รอบ 56 ทั้ง 18 task + train R57-a)
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 56 (Q-R56-1..3 = ก, บั๊ก UX ข้อ 12/15/16, CORE-109 แยก task, CORE-99 สั่งทำ): history หัวข้อ "รอบ 56"

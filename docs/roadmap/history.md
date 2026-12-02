@@ -1149,7 +1149,7 @@ evidence: `docs/evidence/{r56,core,payments,group-buying}/` · backlog ของ
 owner สั่ง 2026-12-02 · ตรวจกับ develop `334ac4e3`
 
 ที่มา: Q4 รอบ 48 + Q-R49-5/6 (spec 09 กฎ 94–110, AC-260–272 + AC-279–290, ADR-043 + ภาคผนวก ก/ข) · backlog affiliate `product_ids` owner 2026-11-27 (spec 05 กฎ 53–55, AC-273–278, ADR-044) ·
-Depends "เอกสาร" = PR เอกสารรอบ 57 (#709/#710; 26m เพิ่มโดย #750, 26n/26o เพิ่มโดย #752)
+Depends "เอกสาร" = PR เอกสารรอบ 57 (#710; 26m เพิ่มโดย #750, 26n/26o เพิ่มโดย #752)
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
@@ -1176,7 +1176,7 @@ Depends "เอกสาร" = PR เอกสารรอบ 57 (#709/#710; 26m
   `use-action-form.{ts,test.tsx}` 26m ↔ 26n · `account/components/{login,register}` 26b ↔ CORE-99 · `src/api/admin/affiliate/middlewares.ts` AF-29 (`bodyParser.sizeLimit`)
 - release: train R57-a (AF-29, AF-30, SFUI-26a, SFUI-26j) อยู่ใน **v0.6.0** (#738 → main `b1cdffaa`, tag `v0.6.0` = รอบ 56 + train R57-a) · ที่เหลือ 14 task ☑ ยังไม่ release
 
-สถานะ ณ วันปิดรอบ: ทั้ง 18 task ☑ (4 ตัว 🚀 v0.6.0) · PR: เอกสาร #709/#710, #750 (26m), #752 (26n/26o) · train R57-a #737 · train R57-b #747 · train R57-c #748 · train R57-d #753 ·
+สถานะ ณ วันปิดรอบ: ทั้ง 18 task ☑ (4 ตัว 🚀 v0.6.0) · PR: เอกสาร #710, #750 (26m), #752 (26n/26o) · train R57-a #737 · train R57-b #747 · train R57-c #748 · train R57-d #753 ·
 train R57-e #758 (develop `334ac4e3`) · evidence: `docs/evidence/{storefront-forms-r57,affiliate}/` · backlog ของรอบ 57 อยู่ใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0"
 
 - เพิ่มระหว่างรอบ: SFUI-26m (bundle `/th/account` โต ~+105 KB gzip หลัง 26b–26d — review #746), SFUI-26n (qa #743: ฟอร์มที่ต้องมี JS ส่ง GET ค่าลง query string — security), SFUI-26o (owner Q-R57-7 = ข)
