@@ -1,6 +1,5 @@
 import { Locator, Page } from "@playwright/test"
 
-import { MISSING_ADDRESS_MESSAGE } from "../src/lib/util/address-required"
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -16,11 +15,10 @@ import {
   signInAs,
   type Customer,
 } from "./support/medusa"
-import { addToCartFromPdp, isServerAction, waitForServerAction } from "./support/server-action"
+import { addToCartFromPdp, isServerAction } from "./support/server-action"
 
 // SFUI-20a (spec 09 กฎ 69, AC-62 — owner 2026-11-28: จังหวัดบังคับกรอก): ช่องจังหวัดทั้ง 5 ฟอร์ม `required` + `*`;
-// ว่าง → error ระดับช่อง (กฎ 32b) จาก label จริง ไม่ส่ง server action; ช่องว่างล้วน → MISSING_ADDRESS_MESSAGE ของ server (ค่าจาก import)
-// ยกเว้น checkout และ modal บัญชี: ช่องว่างล้วนเป็น error ใต้ช่องจาก schema (SFUI-26d/26f — spec 09 กฎ 96, 102a)
+// ว่าง → error ระดับช่อง (กฎ 32b) จาก label จริง ไม่ส่ง server action; ช่องว่างล้วน → error ใต้ช่องจาก schema ทุกฟอร์ม (SFUI-26d/26e/26f — spec 09 กฎ 96, 102a)
 test.use({ evidenceTarget: { feature: "storefront-consistency", taskId: "SFUI-20a" } })
 
 const VALUE_MISSING = { valid: false, valueMissing: true, typeMismatch: false, patternMismatch: false }
@@ -191,19 +189,16 @@ test("AC-62: บัญชี — modal เพิ่ม/แก้ที่อย�
     await expectRequiredProvince(page, billing, "billing-province-input", billing.getByTestId("save-button"))
   })
 
-  // SFUI-26d (review #744 blocker 1, spec 01 กฎข้อ 121b ที่ยังมีผลจน SFUI-26e): action คืน fieldErrors แล้ว — ฟอร์มใบเสร็จของโปรไฟล์ (ยังไม่ย้าย)
-  // ต้องยังแสดงข้อความไทยระดับฟอร์มเท่า develop และไม่บันทึก ทั้งช่องว่างล้วนและ zero-width (escape `\uXXXX` — บทเรียน CORE-58)
-  await step("ที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดช่องว่างล้วน/zero-width → error-message = MISSING_ADDRESS_MESSAGE และไม่บันทึก", async () => {
+  // SFUI-26e (spec 09 กฎ 96, 102a, 106, AC-269): ฟอร์มใบเสร็จของโปรไฟล์ย้ายเป็น RHF + zod แล้ว — ช่องว่างล้วนและ zero-width
+  // (escape `\uXXXX` — บทเรียน CORE-58) เป็น error ใต้ช่องจาก schema ไม่ส่ง server action ไม่มี error-message ระดับฟอร์ม และไม่บันทึก
+  await step("ที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดช่องว่างล้วน/zero-width → billing-province-input-error ใต้ช่อง ไม่มี error-message และไม่บันทึก", async () => {
     const billing = page.getByTestId("account-billing-address-editor")
     const billingAddresses = async () =>
       (await ok(await request.get(`${BACKEND_URL}/store/customers/me/addresses`, { headers: headersOf(pk, customer) }), "addresses"))
         .addresses.filter((a: { is_default_billing: boolean }) => a.is_default_billing)
     for (const blank of ["   ", "\u200B \u2060"]) {
-      await billing.getByTestId("billing-province-input").fill(blank)
-      const saved = waitForServerAction(page)
-      await billing.getByTestId("save-button").click()
-      await saved
-      await expect(billing.getByTestId("error-message")).toContainText(MISSING_ADDRESS_MESSAGE)
+      await expectRequiredProvince(page, billing, "billing-province-input", billing.getByTestId("save-button"), blank)
+      await expect(billing.getByTestId("error-message").locator('[data-slot="alert"]')).toHaveCount(0)
       expect(await billingAddresses(), "ไม่บันทึกที่อยู่ใบเสร็จ").toEqual([])
     }
   })

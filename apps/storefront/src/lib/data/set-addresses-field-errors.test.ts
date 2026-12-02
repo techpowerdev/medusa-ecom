@@ -74,8 +74,8 @@ beforeEach(() => {
 })
 
 describe("setAddresses: fieldErrors ก่อนเรียก Medusa (กฎ 96b, 98)", () => {
-  it('shipping_address.address_2 = " ​" → fieldErrors ของช่องนั้น ไม่เรียก Medusa', async () => {
-    const result = await submit(form(["shipping_address"], { same_as_billing: "on", "shipping_address.address_2": " ​" }))
+  it('shipping_address.address_2 = " \u200b" → fieldErrors ของช่องนั้น ไม่เรียก Medusa', async () => {
+    const result = await submit(form(["shipping_address"], { same_as_billing: "on", "shipping_address.address_2": " \u200b" }))
     expect(result).toEqual({ error: null, fieldErrors: { "shipping_address.address_2": "กรุณากรอกตำบล/แขวง" } })
     expect(update).not.toHaveBeenCalled()
     expect(retrieve).not.toHaveBeenCalled()
@@ -83,7 +83,7 @@ describe("setAddresses: fieldErrors ก่อนเรียก Medusa (กฎ 9
 
   it.each([
     ["abc", "กรุณากรอกอีเมลให้ถูกต้อง"],
-    [" ​ ", "กรุณากรอกอีเมล"],
+    [" \u200b ", "กรุณากรอกอีเมล"],
   ])("email = %j → fieldErrors.email = %s", async (email, message) => {
     const result = await submit(form(["shipping_address"], { same_as_billing: "on", email }))
     expect(result).toEqual({ error: null, fieldErrors: { email: message } })
