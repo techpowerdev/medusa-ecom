@@ -1,5 +1,6 @@
 import { login } from "@lib/data/customer"
-import { useSubmitOnce } from "@lib/hooks/use-submit-once"
+import { AUTH_LABELS, LOGIN_EMAIL_TITLE, loginSchema } from "@lib/forms/auth"
+import { useActionForm } from "@lib/hooks/use-action-form"
 import { INVALID_CREDENTIALS_MESSAGE } from "@lib/util/error-message"
 import { LOGIN_NOTICE_PARAM, PAYMENT_RECEIVED } from "@lib/util/login-notice"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
@@ -7,8 +8,12 @@ import ErrorMessage from "@modules/checkout/components/error-message"
 import PendingAddToCartFields from "@modules/account/components/pending-add-to-cart-fields"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import { Button } from "@/components/ui/button"
-import Input from "@modules/common/components/input"
-import { useActionState } from "react"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import PasswordInput from "@modules/common/components/password-input"
+import RequiredMark from "@modules/common/components/required-mark"
+import { useId } from "react"
+import { Controller } from "react-hook-form"
 import { useParams } from "next/navigation"
 
 type Props = {
@@ -21,8 +26,26 @@ type Props = {
 
 const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
   const { countryCode } = useParams() as { countryCode: string }
-  const [message, formAction, isPending] = useActionState(login, null)
-  const onSubmit = useSubmitOnce(isPending)
+  const emailId = useId()
+  const passwordId = useId()
+  // SFUI-26b (spec 09 กฎ 94, 99–101; ADR-043): RHF + zod ผ่าน useActionForm — error ที่ระบุช่องได้อยู่ใต้ช่อง, ส่งได้แบบไม่มี JS (progressive)
+  // CORE-4f (กฎข้อ 62): ล้มแล้วคงอีเมลเดิม — มี JS ฟอร์มไม่ถูก reset (กฎ 100e); ไม่มี JS ใช้อีเมลจาก state เป็นค่าเริ่มต้น
+  // CORE-4h (กฎข้อ 69c): กันกดซ้ำอยู่ใน useActionForm (กฎ 100d)
+  const {
+    form,
+    state: message,
+    isPending,
+    formProps,
+  } = useActionForm({
+    schema: loginSchema,
+    action: login,
+    initialState: null,
+    defaultValues: (state) => ({
+      email: state?.state === "error" || state?.state === "invalid" ? (state.email ?? "") : (defaultEmail ?? ""),
+      password: "",
+    }),
+    progressive: true,
+  })
 
   return (
     <div
@@ -42,7 +65,7 @@ const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
           กรุณายืนยันอีเมล จากนั้นเข้าสู่ระบบ
         </div>
       )}
-      <form className="w-full" action={formAction} onSubmit={onSubmit}>
+      <form className="w-full" {...formProps}>
         <PendingAddToCartFields />
         {notice && (
           <>
@@ -51,24 +74,55 @@ const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
           </>
         )}
         <div className="flex flex-col w-full gap-4">
-          <Input
-            label="อีเมล"
+          <Controller
             name="email"
-            type="email"
-            title="กรุณากรอกอีเมลให้ถูกต้อง"
-            autoComplete="email"
-            required
-            data-testid="email-input"
-            // CORE-4f (กฎข้อ 62): ล้มแล้วคงอีเมลเดิม — React 19 reset ฟอร์มกลับเป็น defaultValue หลัง action
-            defaultValue={message?.state === "error" ? message.email : defaultEmail}
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid || undefined}>
+                <FieldLabel htmlFor={emailId} data-testid="email-input-label">
+                  {AUTH_LABELS.email}
+                  <RequiredMark />
+                </FieldLabel>
+                <Input
+                  {...field}
+                  id={emailId}
+                  type="email"
+                  title={LOGIN_EMAIL_TITLE}
+                  autoComplete="email"
+                  required
+                  aria-invalid={fieldState.invalid || undefined}
+                  aria-describedby={fieldState.invalid ? `${emailId}-error` : undefined}
+                  data-testid="email-input"
+                />
+                {fieldState.invalid && (
+                  <FieldError id={`${emailId}-error`} data-testid="email-input-error" errors={[fieldState.error]} />
+                )}
+              </Field>
+            )}
           />
-          <Input
-            label="รหัสผ่าน"
+          <Controller
             name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            data-testid="password-input"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid || undefined}>
+                <FieldLabel htmlFor={passwordId} data-testid="password-input-label">
+                  {AUTH_LABELS.password}
+                  <RequiredMark />
+                </FieldLabel>
+                <PasswordInput
+                  {...field}
+                  id={passwordId}
+                  autoComplete="current-password"
+                  required
+                  aria-invalid={fieldState.invalid || undefined}
+                  aria-describedby={fieldState.invalid ? `${passwordId}-error` : undefined}
+                  data-testid="password-input"
+                />
+                {fieldState.invalid && (
+                  <FieldError id={`${passwordId}-error`} data-testid="password-input-error" errors={[fieldState.error]} />
+                )}
+              </Field>
+            )}
           />
         </div>
         <ErrorMessage
@@ -82,7 +136,7 @@ const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
           }
           data-testid="login-error-message"
         />
-        <SubmitButton data-testid="sign-in-button" className="w-full mt-6">
+        <SubmitButton data-testid="sign-in-button" className="w-full mt-6" isLoading={isPending}>
           เข้าสู่ระบบ
         </SubmitButton>
       </form>

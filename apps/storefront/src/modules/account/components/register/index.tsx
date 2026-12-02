@@ -1,27 +1,71 @@
 "use client"
 
-import { useActionState } from "react"
-import Input from "@modules/common/components/input"
+import { useId } from "react"
+import { Controller } from "react-hook-form"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PendingAddToCartFields from "@modules/account/components/pending-add-to-cart-fields"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import { Button } from "@/components/ui/button"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import PasswordInput from "@modules/common/components/password-input"
+import RequiredMark from "@modules/common/components/required-mark"
 import { signup } from "@lib/data/customer"
-import { useSubmitOnce } from "@lib/hooks/use-submit-once"
+import { AUTH_LABELS, type SignupValues, signupSchema } from "@lib/forms/auth"
+import { useActionForm } from "@lib/hooks/use-action-form"
 import { STORE_NAME } from "@lib/store-content"
+
+// ลำดับช่องตาม DOM (= ลำดับลงทะเบียน Controller → focus ช่องแรกที่ผิด — กฎ 100a)
+const FIELDS: {
+  name: keyof SignupValues
+  testId: string
+  type?: string
+  autoComplete: string
+  required: boolean
+  placeholder?: string
+}[] = [
+  { name: "first_name", testId: "first-name-input", autoComplete: "given-name", required: true },
+  { name: "last_name", testId: "last-name-input", autoComplete: "family-name", required: true },
+  { name: "email", testId: "email-input", type: "email", autoComplete: "email", required: true },
+  { name: "phone", testId: "phone-input", type: "tel", autoComplete: "tel", required: false, placeholder: "เช่น 0812345678" },
+  { name: "password", testId: "password-input", autoComplete: "new-password", required: true },
+]
 
 type Props = {
   setCurrentView: (view: LOGIN_VIEW, email?: string) => void
 }
 
 const Register = ({ setCurrentView }: Props) => {
-  const [message, formAction, isPending] = useActionState(signup, null)
-  const onSubmit = useSubmitOnce(isPending)
-  // CORE-4h (กฎข้อ 69b): สมัครล้มแล้วคงชื่อ/นามสกุล/เบอร์ (React 19 reset ฟอร์มกลับเป็น defaultValue หลัง action)
-  const fields = message?.state === "error" ? message.fields : undefined
+  const idPrefix = useId()
+  const emailExistsId = `${idPrefix}-email-exists`
+  // SFUI-26b (spec 09 กฎ 94, 99–101; ADR-043): RHF + zod ผ่าน useActionForm — error ที่ระบุช่องได้อยู่ใต้ช่อง, ส่งได้แบบไม่มี JS (progressive)
+  // CORE-4f/4h (กฎข้อ 62, 69b): สมัครล้มแล้วคงค่าที่กรอก — มี JS ฟอร์มไม่ถูก reset (กฎ 100e); ไม่มี JS ใช้ค่าจาก state เป็นค่าเริ่มต้น
+  // CORE-4h (กฎข้อ 69c): กันกดซ้ำอยู่ใน useActionForm (กฎ 100d)
+  const {
+    form,
+    state: message,
+    isPending,
+    formProps,
+  } = useActionForm({
+    schema: signupSchema,
+    action: signup,
+    initialState: null,
+    defaultValues: (state) => {
+      const failed = state?.state === "error" || state?.state === "invalid" ? state : undefined
+      return {
+        first_name: failed?.fields?.first_name ?? "",
+        last_name: failed?.fields?.last_name ?? "",
+        email: failed?.email ?? "",
+        phone: failed?.fields?.phone ?? "",
+        password: "",
+      }
+    },
+    progressive: true,
+  })
   // CORE-73 (กฎข้อ 131): อีเมลมีบัญชีแล้ว (รหัสถูกหรือผิด) → ไม่ login ให้ แสดงลิงก์ไปฟอร์มเข้าสู่ระบบแทน error ทั่วไป
+  // SFUI-26b (กฎ 102c): คงกล่อง register-email-exists และผูกกับช่องอีเมล (aria-invalid + aria-describedby)
   const emailExists = message?.state === "error" && message.reason === "email_exists"
 
   return (
@@ -44,56 +88,55 @@ const Register = ({ setCurrentView }: Props) => {
           กรุณาตรวจสอบกล่องจดหมายเพื่อยืนยันอีเมล จากนั้นเข้าสู่ระบบ
         </div>
       )}
-      <form className="w-full flex flex-col" action={formAction} onSubmit={onSubmit}>
+      <form className="w-full flex flex-col" {...formProps}>
         <PendingAddToCartFields />
         <div className="flex flex-col w-full gap-4">
-          <Input
-            label="ชื่อ"
-            name="first_name"
-            required
-            autoComplete="given-name"
-            defaultValue={fields?.first_name}
-            data-testid="first-name-input"
-          />
-          <Input
-            label="นามสกุล"
-            name="last_name"
-            required
-            autoComplete="family-name"
-            defaultValue={fields?.last_name}
-            data-testid="last-name-input"
-          />
-          <Input
-            label="อีเมล"
-            name="email"
-            required
-            type="email"
-            autoComplete="email"
-            data-testid="email-input"
-            // CORE-4f (กฎข้อ 62): ล้มแล้วคงอีเมลเดิม — React 19 reset ฟอร์มกลับเป็น defaultValue หลัง action
-            defaultValue={message?.state === "error" ? message.email : undefined}
-          />
-          <Input
-            label="เบอร์โทรศัพท์"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            placeholder="เช่น 0812345678"
-            defaultValue={fields?.phone}
-            data-testid="phone-input"
-          />
-          <Input
-            label="รหัสผ่าน"
-            name="password"
-            required
-            type="password"
-            autoComplete="new-password"
-            data-testid="password-input"
-          />
+          {FIELDS.map(({ name, testId, type, autoComplete, required, placeholder }) => (
+            <Controller
+              key={name}
+              name={name}
+              control={form.control}
+              render={({ field, fieldState }) => {
+                const id = `${idPrefix}-${name}`
+                const errorId = `${id}-error`
+                const boundToExists = name === "email" && emailExists
+                const invalid = fieldState.invalid || boundToExists
+                const describedBy =
+                  [fieldState.invalid ? errorId : null, boundToExists ? emailExistsId : null].filter(Boolean).join(" ") ||
+                  undefined
+                const control = {
+                  ...field,
+                  id,
+                  autoComplete,
+                  required: required || undefined,
+                  "aria-invalid": invalid || undefined,
+                  "aria-describedby": describedBy,
+                  "data-testid": testId,
+                }
+                return (
+                  <Field data-invalid={invalid || undefined}>
+                    <FieldLabel htmlFor={id} data-testid={`${testId}-label`}>
+                      {AUTH_LABELS[name]}
+                      {required && <RequiredMark />}
+                    </FieldLabel>
+                    {name === "password" ? (
+                      <PasswordInput {...control} />
+                    ) : (
+                      <Input {...control} type={type} placeholder={placeholder} />
+                    )}
+                    {fieldState.invalid && (
+                      <FieldError id={errorId} data-testid={`${testId}-error`} errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )
+              }}
+            />
+          ))}
         </div>
         {emailExists ? (
           // SFUI-21d (spec 09 กฎ 74 (a)): Alert ผ่าน ErrorMessage — ลิงก์ไปเข้าสู่ระบบอยู่ใน AlertDescription
           <ErrorMessage
+            id={emailExistsId}
             data-testid="register-email-exists"
             error={
               <>
@@ -144,7 +187,7 @@ const Register = ({ setCurrentView }: Props) => {
           </LocalizedClientLink>
           .
         </span>
-        <SubmitButton className="w-full mt-6" data-testid="register-button">
+        <SubmitButton className="w-full mt-6" data-testid="register-button" isLoading={isPending}>
           สมัครสมาชิก
         </SubmitButton>
       </form>

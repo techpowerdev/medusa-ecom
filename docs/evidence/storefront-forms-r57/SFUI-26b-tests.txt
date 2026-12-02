@@ -1,0 +1,25 @@
+SFUI-26b — ผล test (builder, ในเครื่อง, base develop 43b2a7b2)
+
+== Red (ก่อนแก้ component) ==
+vitest auth.test.ts + customer-auth-field-errors.test.ts: 2 files failed (ยังไม่มี src/lib/forms/auth.ts / action ไม่ตรวจ schema)
+playwright e2e/sfui-26b-auth-field-errors.spec.ts: 3 failed (AC-264 (1) ไม่มี error ใต้ช่อง, (2) ไม่มีฟอร์มสมัครเมื่อไม่มี JS, (3) email-input ไม่มี aria-invalid)
+
+== Green: unit (vitest) ==
+ Test Files  6 passed (6)
+      Tests  47 passed (47)
+vitest ทั้งชุด storefront: 185 files / 2580 tests ผ่าน (หลังแก้ use-submit-once.test.ts + core-73 email trim)
+
+== Green: e2e ของ task ==
+  ✓  1 [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:55:5 › AC-264 (1): สมัคร — ชื่อมีแต่ช่องว่าง → error ใต้ช่องจาก schema ฝั่ง client ไม่เรียก server action (1.1s)
+  -  2 [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:91:8 › AC-264 (2): ไม่มี JS › สมัครด้วยชื่อช่องว่างล้วน → หน้าใหม่แสดง error ใต้ช่องจาก server, ค่าที่กรอกยังอยู่, ไม่สร้าง customer
+  ✓  3 [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:123:5 › AC-264 (3): อีเมลที่มีบัญชีแล้ว → register-email-exists ผูกกับ email-input (aria-invalid + aria-describedby) (1.2s)
+  1 skipped
+  2 passed (2.9s)
+หมายเหตุ: AC-264 (2) = test.fixme — คำถามค้าง (ฟอร์มสมัครเปิดได้ด้วย JS เท่านั้น); ส่วน server render ของ state ตรวจใน unit register/auth-field-errors.test.tsx
+
+== e2e เดิมที่อ้างหน้า login/register (42 spec ที่ grep พบ testid ของฟอร์ม) ==
+รอบแรก (ไม่มี stripe listen): 146 passed, 1 skipped, 6 failed — ทั้ง 6 เป็น spec Stripe/webhook
+รันซ้ำ 4 spec Stripe พร้อม stripe listen (pay-12, pay-29 x2, payments-order-pay): 25 passed
+
+== static: pnpm --filter storefront test:e2e:unit ==
+334 passed, 1 failed: sfui-13-form-guard.unit.spec.ts AC-35 (กฎ 28–30) expect(counted).toBe(68) — ได้ 61 (login 2 + register 5 ไม่ใช้ common Input แล้ว); ไฟล์นี้ไม่อยู่ในรายการ AC-269 ของ 26b → รอ planner
