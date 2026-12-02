@@ -1,6 +1,8 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { formDataToObject, type FieldErrorMap } from "@lib/forms/form-data"
+import { returnRequestSchema } from "@lib/forms/return-request"
 import {
   buildReturnRequest,
   isReturnNotStockedError,
@@ -62,11 +64,13 @@ const retrieveReturnOptionId = async (cartId: string | undefined) => {
 
 // CORE-20d (กฎข้อ 66e): ส่งล้ม → คืนค่าที่เลือก (quantity:*/reason:*) ให้ฟอร์มแสดงค่าเดิม (React 19 reset ฟอร์มหลัง action)
 // CORE-71 (กฎข้อ 129): contactStore = ลองใหม่ไม่ช่วย ฟอร์มแสดงลิงก์ติดต่อร้านแทนข้อความ error
+// SFUI-26h (spec 09 กฎ 98): `fieldErrors` ตามรูปแบบของ useActionForm — ฟอร์มนี้ไม่มี error ของช่องเดียว (กฎ 94) จึงไม่ตั้ง
 export type ReturnRequestState = {
   success: boolean
   error: string | null
   contactStore?: boolean
   values?: Record<string, string>
+  fieldErrors?: FieldErrorMap
 }
 
 const selectedValues = (formData: FormData) =>
@@ -82,6 +86,11 @@ export async function requestReturn(
 ): Promise<ReturnRequestState> {
   const orderId = String(formData.get("order_id") ?? "")
   const values = selectedValues(formData)
+  // SFUI-26h (spec 09 กฎ 96b, 102e): schema เดียวกับฟอร์ม ก่อนเรียก Medusa — ไม่เลือกสักชิ้น = error ระดับฟอร์ม (`return-error`)
+  const parsed = returnRequestSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0].message, values }
+  }
   const order = await retrieveOrder(orderId).catch(() => null)
   if (!order) {
     return { success: false, error: "ไม่พบคำสั่งซื้อ กรุณาลองใหม่อีกครั้ง", values }
