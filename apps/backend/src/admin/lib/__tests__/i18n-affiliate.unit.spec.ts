@@ -60,7 +60,7 @@ describe("ข้อความ lib ของ affiliate ตามภาษา (A
       "Attribution window must be a whole number of at least 1",
       "Hold days must be a whole number of at least 0",
       "Cap per order must be above 0",
-      "Select at least one collection or category",
+      "Select at least one collection, category or product",
     ])
     expect(PROGRAM_PARSE_OPTIONS.error({ path: ["starts_at"] })).toBe("Start is invalid")
     expect(PROGRAM_PARSE_OPTIONS.error({ path: ["ends_at"] })).toBe("End is invalid")

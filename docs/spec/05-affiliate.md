@@ -784,7 +784,7 @@ Storefront: none (portal ใช้ `/affiliate/products` เดิม)
 - ☑ AC-276 (AF-30, กฎ 55a) static `src/admin/__tests__/medusa-ui.unit.spec.ts` (แก้ path ของ picker): `components/common/product-picker.tsx` ใช้ `useProducts` ของ dashboard ไม่เรียก `sdk.admin.product.list`,
   ไม่มีไฟล์ `components/group-buy/product-picker.tsx`; unit i18n parity เดิม (`en`/`th` key ตรงกัน) ผ่าน และค่า `en` ของ `ecom-common.productPicker.*` เท่าค่าเดิมของ `ecom-group-buy.picker.*`;
   e2e เดิมผ่านโดยไม่แก้: `group-buy-admin-form.spec.ts`, `admin-create-double-submit.spec.ts`, `admin-i18n-group-buy.spec.ts`
-- AC-277 (AF-31, กฎ 55b–c) e2e ใหม่ `e2e/af-31-program-products.spec.ts` (admin `lng=en`, `timezoneId: "Asia/Bangkok"`, `loginAdmin`; สินค้า P1, P2 ที่ชื่อมี token สุ่ม):
+- ☑ AC-277 (AF-31, กฎ 55b–c) e2e ใหม่ `e2e/af-31-program-products.spec.ts` (admin `lng=en`, `timezoneId: "Asia/Bangkok"`, `loginAdmin`; สินค้า P1, P2 ที่ชื่อมี token สุ่ม):
   (1) "Create program" → ปิด `affiliate-program-scope-all` → ใน `affiliate-program-product-picker` ค้นหา (`getByRole("searchbox")`) แล้วติ๊ก P1, ค้นหาใหม่แล้วติ๊ก P2 → `affiliate-program-product-picker-selected-row` = 2 แถว ชื่อ P1, P2;
   (2) กด `affiliate-program-product-picker-remove` ในแถว P2 → เหลือ 1 แถว และ checkbox ของ P2 ในตารางไม่ถูกติ๊ก; (3) Save → request `POST /admin/affiliate/programs` body `scope.product_ids` = `[P1.id]` และไม่มี key `variant_ids`;
   (4) เปิดแก้ (menuitem "Edit") → แถวที่เลือกแสดงชื่อ P1 (ดึงชื่อเอง ไม่อยู่ในหน้าแรกของตารางก็ได้ — สร้างสินค้าเพิ่ม ≥ 6 ตัวให้ P1 อยู่หน้า 2) → Save → `GET` ได้ `product_ids = [P1.id]` และ `variant_ids` ที่ตั้งผ่าน API ใน setup ไม่เปลี่ยน;
@@ -793,7 +793,7 @@ Storefront: none (portal ใช้ `/affiliate/products` เดิม)
   (8) **จำนวนมาก**: setup สร้างสินค้า 120 ตัว (batch API) + โปรแกรมที่ `product_ids` ทั้ง 120 ผ่าน API → เปิดแก้ → `affiliate-program-product-picker-count` = `120 selected`,
       `-selected-row` = 10 แถวต่อหน้า, ไปหน้าสุดท้าย (หน้า 12) เห็นสินค้าตัวที่ 120; ทุก request `GET /admin/products` ที่ picker ยิงมี `id` ≤ 20 ตัวใน query (นับจาก `page.on("request")`);
       ลบ 1 แถว + "เลือกทั้งหน้า" ในตารางหน้าที่มีสินค้าใหม่ 20 ตัว → Save → body `scope.product_ids` 139 ตัว และ `GET` คืน 139
-- AC-278 (AF-31, กฎ 55c, ADR-031) แก้ e2e เดิมได้เฉพาะ `admin-program-form-errors.spec.ts:41` (ข้อความ error ของ scope) — reviewer ตรวจ `git diff --stat -- apps/storefront/e2e`;
+- ☑ AC-278 (AF-31, กฎ 55c, ADR-031) แก้ e2e เดิมได้เฉพาะ `admin-program-form-errors.spec.ts:41` (ข้อความ error ของ scope) — reviewer ตรวจ `git diff --stat -- apps/storefront/e2e`;
   `th`: ข้อความใหม่ทุก key อยู่ใน `src/admin/i18n/json/th/*.json` และผ่าน test parity; e2e affiliate admin เดิม (`affiliate-admin-programs`, `affiliate-admin-forms`, `admin-i18n-*`) ผ่าน
 
 ### Test plan (รอบ 57)
@@ -814,7 +814,7 @@ qa (AF-31): ฟอร์มโปรแกรม 1280 — เลือก/ลบ
 |----|------|------|------|----|---------|------|------|
 | AF-29 | ☑ — backend `scope.product_ids` — คำนวณ eligible (กฎ 53) + validation (กฎ 54) ไม่จำกัดจำนวน (query เป็นชุด, `Set`, body limit) | `src/modules/affiliate/utils/{commission,portal,attribution}.ts` (+ unit — `attribution.ts:78` เรียก `isLineItemInScope` ต่อ line × program), `src/workflows/affiliate/{affiliate-program,attribute-order}.ts`, `src/api/admin/affiliate/validators.ts`, `src/api/affiliate/products/route.ts` (query เป็นชุด), `src/api/admin/affiliate/middlewares.ts` (**ต้องตั้ง** `bodyParser.sizeLimit` ที่ entry `POST` สอง route — กฎ 54a), integration ใหม่ AC-274/275 | ~180 LOC + ~300 LOC test | AC-273–AC-275 | PR เอกสารรอบ 57 | — | ไม่มี (∥ งานรอบ 56/57 ทุกตัว) |
 | AF-30 | ☑ — ย้าย product picker เป็น common (กฎ 55a) — ไม่เปลี่ยนพฤติกรรม GB | `src/admin/components/common/product-picker.tsx` (ใหม่ — ย้าย), `components/group-buy/{product-picker.tsx (ลบ),create-campaign.tsx}`, `src/admin/i18n/json/{en,th}/{ecom-common,ecom-group-buy}.json`, `src/admin/__tests__/medusa-ui.unit.spec.ts` | ~150 LOC | AC-276 | PR เอกสารรอบ 57 | ✓ (GB ไม่เปลี่ยน — qa สั้น) | `ecom-group-buy.json` (ถ้ารอบ 56 แตะ GB admin — ตัวหลัง sync) |
-| AF-31 | ฟอร์มโปรแกรมเลือกสินค้า (กฎ 55b–c) — ไม่จำกัดจำนวน, รายการที่เลือกแบ่งหน้า | `common/product-picker.tsx` (โหมด multiple + เลือกทั้งหน้า + รายการที่เลือกแบ่งหน้า), `components/affiliate/program-form.tsx`, `lib/affiliate.ts` (type), `lib/affiliate-program-form.ts` (+ unit), i18n `ecom-affiliate`/`ecom-common` (en/th), e2e ใหม่ AC-277 + แก้ AC-278 | ~350 LOC + ~250 LOC test (เกิน ~450 LOC โค้ด หยุดแจ้ง planner — แยกรายการที่เลือกเป็น task) | AC-277, AC-278 | AF-29, AF-30 | ✓ | — |
+| AF-31 | ☑ — ฟอร์มโปรแกรมเลือกสินค้า (กฎ 55b–c) — ไม่จำกัดจำนวน, รายการที่เลือกแบ่งหน้า | `common/product-picker.tsx` (โหมด multiple + เลือกทั้งหน้า + รายการที่เลือกแบ่งหน้า), `components/affiliate/program-form.tsx`, `lib/affiliate.ts` (type), `lib/affiliate-program-form.ts` (+ unit), i18n `ecom-affiliate`/`ecom-common` (en/th), e2e ใหม่ AC-277 + แก้ AC-278 | ~350 LOC + ~250 LOC test (เกิน ~450 LOC โค้ด หยุดแจ้ง planner — แยกรายการที่เลือกเป็น task) | AC-277, AC-278 | AF-29, AF-30 | ✓ | — |
 
 ลำดับ: AF-29 ∥ AF-30 → AF-31 · ขนานกับ SFUI-26x ทุกตัว (คนละ app/ไฟล์) และกับรอบ 56 ได้ (ไม่รอกลุ่มชำระเงิน) · integration ของ AF-29 หนัก — จำกัดพร้อมกันตามเครื่อง
 
