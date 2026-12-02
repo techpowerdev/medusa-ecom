@@ -93,6 +93,7 @@ GitHub ใช้งานผ่าน `gh` CLI ไม่ใช่ MCP server
   ไม่ใช้ `@medusajs/ui-preset`/`@medusajs/icons`/`@headlessui/react`/`clsx` ใน storefront (admin ยังใช้ `@medusajs/ui` ตาม ADR-018)
   - Radix เข้าผ่าน `src/components/**` เท่านั้น ห้าม import `radix-ui`/`@radix-ui/*` ใน `src/modules`/`src/app` (ADR-030 ข้อ 4)
   - ห้ามแก้ไฟล์ใน `src/components/ui/` (ผลของ shadcn CLI ตรงตัว) — ปรับด้วย wrapper ใน `src/components/` หรือส่ง className/props (spec 09 กฎ 2–3)
+  - ฟอร์ม storefront: react-hook-form + zod (`zod/mini`) ตามคู่มือ shadcn (ADR-043) — schema เดียวใช้ทั้ง client และ server action; ฟอร์มที่ไม่ progressive ส่ง POST (spec 09 กฎ 109)
 - Docker Compose สำหรับ local; ดู `docs/spec/07-scaling-ops.md` สำหรับ prod
 
 ## Commands
