@@ -3711,3 +3711,43 @@ none — คำตัดสินของ planner (แก้ได้ถ้า 
 (2) "คำนวณในขั้นถัดไป" ใช้ข้อความเดียวรวมถึงขั้น delivery ก่อนเลือก (ข้อความ owner); (3) จำนวนบน PDP จำด้วย `sessionStorage` ต่อแท็บ 30 นาที (ไม่แตะ URL ของ AC-209);
 (4) nav หน้า dynamic อ่าน cart แบบไม่ cache (+1 request ต่อการ render หน้า dynamic ที่มี cookie cart); (5) vouchers คงรูปปุ่มก่อน/ถัดไป (ไม่เปลี่ยนเป็นเลขหน้า) เพื่อคง testid/e2e เดิม;
 (6) CORE-114 แก้ด้วยการย้าย state "ไปต่อเมื่อ session มา" ขึ้นไปที่ holder ของ CORE-112 ไม่ใช่เลิกสลับ `Elements` ↔ `<div>` (การสลับ/key จำเป็นตามกฎข้อ 75c, CORE-52, PAY-27a)
+
+## Follow-up รอบ 58 — error ของปุ่มลบดันคอลัมน์ราคาใน `/cart` (2026-12-07 — owner สั่ง)
+Status: accepted (owner 2026-12-07 สั่งแก้) · ที่มา: qa #716 / builder CORE-105 — ยังจริงบน v0.7.0 · ต่อจากกฎข้อ 175; AC-293 (AC-291–292 = spec 06, AC-294–295 = spec 09)
+Goal (owner's words): `/cart` ที่ 1280 ข้อความ `cart-item-remove-error` ต้องไม่ดันคอลัมน์ราคาออกขอบ
+Out of scope: cart dropdown, `items-table` ของ checkout, `product-error-message`
+
+สาเหตุ: `modules/cart/components/item/index.tsx:150` กล่องปุ่มลบ + จำนวนเป็น `w-max max-w-full` และ `DeleteButton` ใช้ `contents!` ทำให้ `FieldError` (`basis-full`,
+`modules/common/components/delete-button/index.tsx:86`) เป็น flex item ของกล่อง → กล่องกว้างเท่าข้อความบรรทัดเดียว และ `max-w-full` (เปอร์เซ็นต์) ไม่จำกัดความกว้างขั้นต่ำของเซลล์ตาราง
+
+### What Medusa already gives us (รอบ 58)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| แถวตะกร้า/ข้อความ error | `Table`, `FieldError` ของ shadcn | ใช้ตามเดิม — แก้ className ของผู้ใช้เท่านั้น |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (รอบ 58)
+176. (CORE-115) `/cart` (`type="full"`): ข้อความ error ของปุ่มลบทุกความยาวตัดบรรทัดภายในคอลัมน์จำนวน — ตารางไม่ล้น container และคอลัมน์ราคาอยู่ในตาราง
+     - แนวที่เสนอ: จำกัดกล่องด้วยความกว้างคงที่ที่ ≥ small (เช่น `small:max-w-64`) และคง `max-w-full` ที่ < small
+     - คงเดิม: ไม่มี error กล่องกว้าง 112px (core-42); ข้อความสั้น `REMOVE_FAILED_MESSAGE` สูง ≤ 2 บรรทัดและไม่ทับปุ่ม (AC-100)
+
+### Acceptance criteria (รอบ 58)
+- ☐ AC-293 (CORE-115, กฎข้อ 176) e2e `e2e/core-115-remove-error-width.spec.ts` (prod build, 1280×720, 1024×768, 375×812): `/th/cart` กดลบโดย server action ตอบ 500
+  (helper เดียวกับ `core-19c`) แล้วแทนข้อความของ `cart-item-remove-error` ด้วย `CART_EDIT_PAID_MESSAGE` (import — ข้อความยาวสุดของทางนี้; ใช้ตรวจ layout):
+  `[data-slot=table-container]` มี `scrollWidth ≤ clientWidth`, `right` ของ `product-unit-price` ≤ `right` ของ container, หน้าไม่เลื่อนแนวนอน (**ล้มบน develop** ที่ 1280)
+
+### Test plan (รอบ 58)
+e2e + qa: AC-293 · regression: `core-19c-delete-button-error`, `core-42*`, `core-47-cart-375-long-title`, `core-105-cart-row-long-title`, `sfui-21d-alert`,
+`sfui-24c-line-rows`, `core-14g-action-stale-jwt`, `fs-34-split-rows` + grep `product-delete-button` ใน `e2e/`
+
+### Tasks (รอบ 58)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends |
+|----|------|------|------|----|---------|
+| CORE-115 | ☐ error ของปุ่มลบไม่ดันคอลัมน์ราคา (กฎข้อ 176) | `modules/cart/components/item/index.tsx`, e2e ใหม่ | ~3 LOC + ~80 test | AC-293 | PR เอกสารรอบ 58 |
+
+∥ กับ PAY-32, SFUI-27, SFUI-28 (ไม่มีไฟล์ร่วม) · evidence `docs/evidence/r58/CORE-115/`
+
+### Open questions (รอบ 58)
+none
