@@ -1674,7 +1674,7 @@ none
   และ (ข) สมัครสมาชิก: ทำให้ช่องแรกผิด → เลื่อนหน้าจน `getBoundingClientRect().top` ของ input อยู่ระหว่าง 0–70px → `form.requestSubmit()` (ไม่คลิก กัน Playwright เลื่อนเอง)
   → ช่องนั้นได้ focus และ `top` ของ label ≥ `bottom` ของ `<header>` และ `elementFromPoint` กลาง label เป็น label นั้น (**ล้มบน develop**);
   unit Vitest `use-action-form`: `formProps` มี `data-action-form`; e2e `sfui-26*field-error*.spec.ts` (ที่ตรวจ focus) ผ่าน
-- ☐ AC-295 (SFUI-28, กฎ 112) unit Vitest render `Addresses` ของจริง (Checkbox ของ shadcn จริง): mount ด้วย cart ที่ billing = A → rerender ด้วย cart ที่บันทึก
+- ☐ AC-295 (SFUI-28, กฎ 112) unit Vitest render `Addresses` ของจริง (Checkbox ของ shadcn จริง): mount ด้วย cart ที่ shipping = billing = A (ติ๊ก `same_as_billing` ตอน mount — สภาพจริงก่อนบันทึก) → rerender ด้วย cart ที่บันทึก
   shipping = billing = B → เลิกติ๊ก `billing-address-checkbox` → `billing-first-name-input` ฯลฯ = B (**ล้มบน develop** — A); พิมพ์ค้างแล้ว rerender ด้วย cart object ใหม่
   ค่าเดิม → ค่าที่พิมพ์คงอยู่; e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts`: บันทึกที่อยู่แบบติ๊ก → กด `edit-address-button` โดยไม่ reload → เลิกติ๊ก →
   ช่อง billing = ที่อยู่จัดส่งที่บันทึก (**ล้มบน develop** — ว่าง)
