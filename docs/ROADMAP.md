@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-02 (release v0.7.0 = รอบ 57 ที่เหลือ · ปิดรอบ 57 "ฟอร์ม RHF + affiliate `product_ids`" — 18 task 🚀 (4 ตัว v0.6.0 / 14 ตัว v0.7.0), ตารางรอบ 57 ย้ายไป history) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-12-07 (เปิดรอบ 58) · ก่อนหน้า 2026-12-02 (release v0.7.0 = รอบ 57 ที่เหลือ · ปิดรอบ 57 "ฟอร์ม RHF + affiliate `product_ids`" — 18 task 🚀 (4 ตัว v0.6.0 / 14 ตัว v0.7.0), ตารางรอบ 57 ย้ายไป history) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -10,9 +10,9 @@
   v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55", "รอบ 56", "รอบ 57")
 - **ยังไม่ release (→ release ถัดไป)**: ไม่มี — develop = main ณ v0.7.0
   · owner **ยังไม่ go-live** · owner 2026-12-02: "พักก่อน ไม่ต้องทำต่อ" หลัง v0.7.0
-- **รอบปัจจุบัน**: ไม่มี — รอบ 57 ปิดแล้ว 2026-12-02 (18 task ☑ — history หัวข้อ "รอบ 57") · รอบ 56, 55 ปิดแล้ว (history) ·
+- **รอบปัจจุบัน**: รอบ 58 (4 task ☐ — owner สั่ง 2026-12-07) · รอบ 57, 56, 55 ปิดแล้ว (history) ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: คำถามใหม่ 3 ข้อจากรอบ 57 (หัวข้อ "คำถามที่รอ owner") · backlog "ปิดรอบ 57"/"ปิดรอบ 56" (ข้อที่ลูกค้าเห็นขึ้นก่อน) ·
+- **รอ owner ตัดสิน**: Q-R58-1 (ADR-045) · คำถาม 3 ข้อจากรอบ 57 (หัวข้อ "คำถามที่รอ owner") · backlog "ปิดรอบ 57"/"ปิดรอบ 56" (ข้อที่ลูกค้าเห็นขึ้นก่อน) ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: deploy production ของ v0.7.0 (จาก < v0.5.0) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
   go-live (checklist ข้อ 1–17) → **v1.0.0** · งานถัดไปเลือกจาก backlog / รอบ 43 ตามที่ owner สั่ง
@@ -45,6 +45,17 @@
 
 - `docs/spec/*.md` คง ☑ = merge เข้า develop แล้ว **ไม่ sync ☑→🚀** — ROADMAP เป็นที่เดียวที่บอกสถานะ release (owner 2026-11-12)
 - task ที่ merge หลัง v0.6.0 (รอบ 57 นอก train R57-a) ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
+
+## รอบ 58 — บั๊กลูกค้าเห็น 4 ข้อจาก backlog (owner สั่ง 2026-12-07)
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| PAY-32 | 06 | (เงิน) cart ที่ complete แล้วไม่ใช่ตะกร้าอีก (`/cart`, nav, checkout, เพิ่มสินค้า) | PR เอกสาร, ADR-045 (Q-R58-1) | ✓ | ☐ |
+| CORE-115 | 01 | `/cart`: error ของปุ่มลบไม่ดันคอลัมน์ราคา | PR เอกสาร | ✓ | ☐ |
+| SFUI-27 | 09 | label ของช่องที่ focus ไม่ถูก header บัง (ฟอร์ม `useActionForm`) | PR เอกสาร | ✓ | ☐ |
+| SFUI-28 | 09 | checkout: ช่อง billing ตาม `cart.billing_address` ที่บันทึกล่าสุด | PR เอกสาร | ✓ | ☐ |
+
+ทุกตัวขนานกันได้ (∥) ไม่มีไฟล์ร่วม · ลำดับ merge: PAY-32 ก่อนเมื่อพร้อม
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -98,12 +109,12 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 (zero-width ดิบ, ฟอร์ม GET → 26n, open redirect #755, ลด bundle → 26m, `test.use` ของ 26h, ฟังก์ชันค้างใน `group-page.ts`) ไม่ลงที่นี่:
 - security: ไม่มีค้างในรอบนี้ (ฟอร์ม GET → 26n, open redirect → #755) — รหัสผ่านสมาชิกไม่มีความยาวขั้นต่ำเป็นคำถาม owner
 - a11y
-  - **(qa #743 — ลูกค้าเห็น) ที่ 375 focus ช่องที่ผิดแล้ว label โดน header sticky บัง → `scroll-margin-top` ทุกฟอร์มที่ใช้ `useActionForm`**
+  - ~~(qa #743) ที่ 375 focus ช่องที่ผิดแล้ว label โดน header sticky บัง~~ → รอบ 58 SFUI-27
   - (qa #736) ปุ่ม loading: screen reader อ่าน "กำลังโหลด กำลังดำเนินการ..." ซ้ำ + live region ซ้อน → `aria-hidden` ที่ spinner; spinner ไม่มี `motion-reduce:`
   - (review #741) `selection.0.quantity` ไม่มี `aria-describedby` → `group-units-limit` (กฎ 99) · ค่าเกิน 100 ขึ้น "จำนวนไม่ถูกต้อง" ไม่บอกช่วง
   - (qa #746) `email-input` ค้าง `aria-invalid` หลังแก้อีเมล · (SFUI-26a) focus ช่องแรกตามลำดับ `Controller` ไม่ใช่ลำดับ DOM — ตรวจว่ายังจริง
 - UX ลูกค้า/admin
-  - (review #751 N2) checkout: เลิกติ๊ก `same_as_billing` แล้วช่อง billing แสดงค่าตอนเปิดหน้า ไม่ใช่ `cart.billing_address`
+  - ~~(review #751 N2) checkout: เลิกติ๊ก `same_as_billing` แล้วช่อง billing แสดงค่าตอนเปิดหน้า~~ → รอบ 58 SFUI-28
   - (qa #746) login รหัสผิดแล้วช่องรหัสผ่านคงค่า (develop เดิมล้าง) · `register-login-link` ไม่มี JS ใช้ไม่ได้
   - (review #745) เบอร์ไม่ trim ใน schema (`.transform`); ชื่อไม่ trim หัวท้ายก่อนส่ง Medusa (เดิมก็เป็น)
   - (review #742) `discount-code` ใช้ `mt-[calc(...)]` ผูกกับค่าภายใน `Field`/`FieldLabel` ของ shadcn (e2e AC-267 จับได้ถ้าเปลี่ยน)
@@ -126,7 +137,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 **ปิดรอบ 56 (review/qa/CI #708–#731 — ยังไม่มี task, owner ตัดสิน)** — ข้อที่ลูกค้าเห็น (ตัวหนา) ขึ้นก่อนในแต่ละกลุ่ม:
 - ชำระเงิน/checkout
-  - **(qa #716 — ลูกค้าเห็น) webhook สร้าง order แล้วแต่ `placeOrder` ของ browser ถูก abort → cookie `_medusa_cart_id` ค้าง: `/cart` แสดงตะกร้าที่ complete แล้ว + ปุ่ม "ไปชำระเงิน"**
+  - ~~(qa #716) webhook สร้าง order แต่ `placeOrder` ถูก abort → cookie cart ค้าง~~ → รอบ 58 PAY-32
   - **(qa #715 N1 — ลูกค้าเห็น) desktop: scroll position ของขั้น review ติดไปหน้า login หลัง redirect 401 → notice `session_expired` ถูก sticky header บัง (`router.push` ของ CORE-103)**
   - (review #731 nit 2/3 — CORE-114) action ล้มหลัง remount → ลูกค้าเห็นแค่ `payment-session-pending-error` ตอน 10 วินาที (เกิดยาก); unit (2) ไม่ assert refresh 1 ครั้ง / ไม่มีเคส action ล้มแล้วล้างค่า
   - (review #715 nit 2 — PAY-29) PromptPay: `getPromptPayState` ที่ค้างก่อน 401 อาจ `finish()` → push ซ้ำไป `payment_received` (ไม่กระทบเงิน) — เช็ก `sessionLost.current` หลัง await
@@ -135,7 +146,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - (review #713 nit 1/2 — PAY-31) ไม่มี unit ว่าปุ่มบัตร disabled ระหว่าง `confirmPayment` pending หลัง `failed=true` · e2e ใช้ `waitForTimeout(2_000)`
   - (review #716 nit 2 — PAY-30) export `ADDRESS_SAVE_FAILED` จาก `cart.ts` ให้ test import แทนพิมพ์ซ้ำ
 - storefront UI
-  - **(qa #716, builder CORE-105 — ลูกค้าเห็น) `/cart` แบบ full ที่ 1280: กล่อง `w-max` ที่ครอบปุ่มลบ + จำนวนใน `cart/components/item/index.tsx` กว้างตามข้อความ `cart-item-remove-error` ของ `DeleteButton` → ดันคอลัมน์ราคาออกขอบ (นอกขอบเขต CORE-105 ซึ่งแก้ `items-table` ของ checkout) — เสนอ task ใหม่**
+  - ~~(qa #716, CORE-105) `/cart` ที่ 1280: `cart-item-remove-error` ดันคอลัมน์ราคาออกขอบ~~ → รอบ 58 CORE-115
   - **(qa CORE-107 — ลูกค้าเห็น, มีก่อนรอบ 56; `docs/evidence/r56/CORE-107/REPORT.md`) ที่ 1024 กล่อง `edit-address-button` เลยขอบขวาของ `addresses-section` 16px**
   - (builder CORE-107) หน้า order ที่ 390 ส่วน "การชำระเงิน" ตัดคำไทยกลางคำ ("ชำระเงินแบบแมน / นวล")
   - (qa #724 — CORE-108) vouchers `?page=99` เกินหน้าสุดท้าย → "ยังไม่มีบัตรกำนัล" ควรปัดไปหน้าสุดท้ายแบบ orders (AC-167) · double-click chip ลบ 2 ตัว (มีก่อนรอบ 56)
@@ -312,6 +323,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## คำถามที่รอ owner
 
+- **รอบ 58 — Q-R58-1** (+ รับ ADR-045): `/cart` เมื่อตะกร้าถูกสั่งซื้อไปแล้วโดย browser ไม่รู้ — ก = ว่าง + ข้อความ + ลิงก์คำสั่งซื้อ · ข = ว่างเฉยๆ ·
+  ค = พาไปหน้า order ทันที (ต้องมี route ใหม่) — **แนะนำ ก**
 - **ปิดรอบ 57 — คำถามใหม่ (ยังไม่มี task; พฤติกรรมเดียวกับ develop ก่อนรอบ 57 ไม่ใช่ regression)**:
   1. Q-R57-C1 รหัสผ่านสมาชิกไม่มีความยาวขั้นต่ำ — สมัครด้วยรหัส 1 ตัวอักษรได้ (qa #746); provider `emailpass` ของ Medusa 2.23.1 ตรวจแค่ "ไม่ว่าง + เป็น string"
      - ก = ขั้นต่ำ 8 ตัวใน `signupSchema` (`src/lib/forms/auth.ts` ใช้ทั้ง client/server) + ข้อความไทย (ใช้กับสมัคร/เปลี่ยนรหัส ไม่ใช่ login) · ข = คงเดิม
