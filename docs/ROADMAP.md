@@ -9,7 +9,7 @@
 - **release ล่าสุด**: v0.7.0 (2026-12-02, #760 `9979c69a`, tag `v0.7.0`) — รอบ 57 ที่เหลือ 14 task (train R57-b..e) · ก่อนหน้า v0.6.0 (#738 — รอบ 56 + train R57-a) ·
   v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55", "รอบ 56", "รอบ 57")
 - **ยังไม่ release (→ v0.7.1 — owner ตัดสิน 2026-12-07)**: รอบ 58 ทั้ง 8 task ☑ (PAY-32 #767, PAY-33 #769, PAY-34 #770, CORE-115 #764, CORE-116 #771,
-  CORE-117 #773, SFUI-27 #765, SFUI-28 #766) + เอกสาร #762, #763, #768, #772 + PR ปิดรอบ 58 — รอ owner merge `develop → main` + tag `v0.7.1`
+  CORE-117 #773, SFUI-27 #765, SFUI-28 #766) + เอกสาร #762, #763, #768, #772 + #774 ปิดรอบ 58 — รอ owner merge `develop → main` + tag `v0.7.1`
   · owner **ยังไม่ go-live**
 - **รอบปัจจุบัน**: ไม่มี — รอบ 58 ปิดแล้ว (2026-12-08, history) · รอบ 57, 56, 55 ปิดแล้ว ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
@@ -34,7 +34,7 @@
 | v0.5.2 | 🚀 | 2026-12-02 | #707 (`d2032fa0`), tag `v0.5.2`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.5.2) | รอบ 55: CORE-98 #698, SEC-2a #699, CORE-96 #700, PAY-25 #701, PAY-22 #702 (train #704), CORE-97 #703, SEC-2b #705 + เอกสาร #697, #706 — owner สั่ง session หลัก merge + tag |
 | v0.6.0 | 🚀 | 2026-12-02 | #738 (`b1cdffaa`), tag `v0.6.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.6.0) | รอบ 56: FS-42 #712, CORE-99 #708, train #718 (CORE-109 #711, PAY-31 #713, CORE-113 #714, PAY-29 #715, PAY-30 #716), train #726 (FS-43 #719, CORE-112 #717, GB-34 #721), train #728 (CORE-107 #720, CORE-106 #723, CORE-108 #724, CORE-111 #727, CORE-105 #725), train #730 (CORE-110 #722, FS-44 #729), CORE-114 #731 + เอกสาร #709, #710, #732 (ปิดรอบ 56) + รอบ 57 train R57-a #737 (AF-29 #735, AF-30 #733, SFUI-26a #734, SFUI-26j #736) |
 | v0.7.0 | 🚀 | 2026-12-02 | #760 (`9979c69a`), tag `v0.7.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.7.0) | รอบ 57 ที่เหลือ: train R57-b #747 (SFUI-26h #739, 26i #743), train R57-c #748 (AF-31 #740, 26g #742, 26l #741, 26b #746, 26c #745, 26d #744), train R57-d #753 (26e #749, 26f #751), train R57-e #758 (26n #754, 26o #755, 26m #756, 26k #757) + เอกสาร #750, #752 + #759 ปิดรอบ 57 |
-| v0.7.1 | ☐ รอ owner merge + tag (owner ตัดสิน 2026-12-07) | — | — | รอบ 58: PAY-32 #767, PAY-33 #769, PAY-34 #770, CORE-115 #764, CORE-116 #771, CORE-117 #773, SFUI-27 #765, SFUI-28 #766 + เอกสาร #762, #763, #768, #772 + PR ปิดรอบ 58 |
+| v0.7.1 | ☐ รอ owner merge + tag (owner ตัดสิน 2026-12-07) | — | — | รอบ 58: PAY-32 #767, PAY-33 #769, PAY-34 #770, CORE-115 #764, CORE-116 #771, CORE-117 #773, SFUI-27 #765, SFUI-28 #766 + เอกสาร #762, #763, #768, #772 + #774 ปิดรอบ 58 |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
 | หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 8 task (รวม OPS-41; 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56) |

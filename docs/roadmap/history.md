@@ -1228,7 +1228,7 @@ Depends "PR เอกสาร" = PR เอกสารรอบ 58 (#762, #763,
 
 - เพิ่มระหว่างรอบ: PAY-33 (Q-R58-2 = ใส่ — ADR-045 ภาคผนวก ก), PAY-34 (qa/review #767 D-1 — ภาคผนวก ข), CORE-116 (review #766), CORE-117 (qa #771 O-1)
 - flaky ที่เห็นใน CI รอบนี้ (retry ผ่าน, PR ไม่แตะ): `e2e/pay-27-promptpay-amount-changed.spec.ts:300` (d) (#766)
-- PR ปิดรอบ 58 แก้ถ้อยคำตาม review: spec 06 แถว PAY-32 (ไฟล์ร่วม PAY-29/30 ที่ไม่จริงแล้ว) + ลบข้อสังเกตซ้ำใน Open questions (#762), AC-296 (ข) อ่าน cart ล้มแต่พบ order → หน้า confirmed
+- PR ปิดรอบ 58 (#774) แก้ถ้อยคำตาม review: spec 06 แถว PAY-32 (ไฟล์ร่วม PAY-29/30 ที่ไม่จริงแล้ว) + ลบข้อสังเกตซ้ำใน Open questions (#762), AC-296 (ข) อ่าน cart ล้มแต่พบ order → หน้า confirmed
   และ AC-292 (ก) ปุ่มเป็นฟอร์มตั้งแต่ PAY-33 (#769), แถว PAY-34 ไฟล์จริง (#770), evidence PAY-33 (#763) · spec 01 กฎ 178 `savedSameAsBilling`, test plan/แถว CORE-117
   (`e2e/support/promotion.ts`, unit `src/core-117-same-as-billing-sync.test.ts`, evidence `r58/CORE-117`) (#772), evidence AC-298 ของ CORE-116 (#771)
 
