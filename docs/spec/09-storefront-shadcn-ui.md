@@ -1673,6 +1673,7 @@ none
        (Next 16.3.8 ไม่นับ search params ใน state key ของ page segment) — บั๊กเกิดเมื่อ `cart.billing_address` เปลี่ยนขณะ `Addresses` ยัง mount อยู่
        ไม่ว่าอยู่ step ไหน (เช่น อีกแท็บบันทึกที่อยู่ระหว่างที่แท็บนี้อยู่ `step=delivery` แล้วกดแก้ไข)
      - ช่อง shipping ในกรณีเดียวกันยังค้างค่าเดิม (บั๊กเดิมของ CORE-52 กฎ 110e — `ShippingAddress` mount ใหม่แล้ว `lastSavedKey` เริ่มจากค่าปัจจุบัน) นอกขอบเขต SFUI-28
+     - กฎนี้คุมเฉพาะค่าในช่อง billing — checkbox `same_as_billing` ตามกฎข้อ 178 spec 01 (CORE-117)
 
 ### Acceptance criteria (ต่อจาก AC-290)
 - ☑ AC-294 (SFUI-27, กฎ 111) e2e `e2e/sfui-27-focus-under-header.spec.ts` (prod build, 375×812): ในฟอร์ม (ก) แก้ชื่อในโปรไฟล์ (`/th/account/profile`)
