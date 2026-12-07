@@ -1223,8 +1223,8 @@ Depends "PR เอกสาร" = PR เอกสารรอบ 58 (#762, #763,
   `e2e/sfui-26f-checkout-field-errors.spec.ts` SFUI-28 → CORE-116 → CORE-117 · PAY-34 ไม่แตะ `cart.ts` (ใช้ `getOrSetCart` ตรง)
 - release: owner ตัดสิน 2026-12-07 ว่า release ถัดไป = **v0.7.1** (รอบ 58 ทั้งหมด) — ณ วันปิดรอบยังไม่ release
 
-สถานะ ณ วันปิดรอบ: ทั้ง 8 task ☑ · PR เอกสาร #762, #763, #768, #772 · evidence: `docs/evidence/r58/<TASK>/` (CORE-116: screenshot ของ e2e AC-298 ตาม `evidenceTarget` ระดับไฟล์ไปที่
-`docs/evidence/storefront-forms-r57/SFUI-26f/`) · backlog ของรอบ 58 อยู่ใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0" (กลุ่ม "ปิดรอบ 58")
+สถานะ ณ วันปิดรอบ: ทั้ง 8 task ☑ · PR เอกสาร #762, #763, #768, #772 · evidence: `docs/evidence/r58/<TASK>/` (CORE-116: screenshot ของ qa อยู่ที่ `docs/evidence/r58/CORE-116/ac298-*.png`; e2e AC-298 บันทึกภาพเฉพาะเมื่อ `E2E_SAVE_EVIDENCE=1`
+ไปที่ `docs/evidence/storefront-forms-r57/SFUI-26f/` ตาม `evidenceTarget` ระดับไฟล์ — ไม่ได้ commit) · backlog ของรอบ 58 อยู่ใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0" (กลุ่ม "ปิดรอบ 58")
 
 - เพิ่มระหว่างรอบ: PAY-33 (Q-R58-2 = ใส่ — ADR-045 ภาคผนวก ก), PAY-34 (qa/review #767 D-1 — ภาคผนวก ข), CORE-116 (review #766), CORE-117 (qa #771 O-1)
 - flaky ที่เห็นใน CI รอบนี้ (retry ผ่าน, PR ไม่แตะ): `e2e/pay-27-promptpay-amount-changed.spec.ts:300` (d) (#766)

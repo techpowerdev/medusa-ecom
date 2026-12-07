@@ -934,7 +934,7 @@ none
   (ก) `/th/cart` มี `cart-completed-notice` (อักษรไทย, = `CART_COMPLETED_NOTICE`) + `cart-completed-orders-link` (PAY-32: `<a>` ที่ `href` = `/th/account/orders` — review #763; ตั้งแต่ PAY-33 #769 เป็น `SubmitButton variant="link"` `type="submit"` ใน `<form action>` — e2e assert `type="submit"`) + `empty-cart-message`, ไม่มี `checkout-button`/`product-row` (**ล้มบน develop**);
   `nav-cart-link` ไม่แสดงจำนวนของ cart เดิม; (ข) เปิด `/th/checkout?step=review` → URL `/th/order/<id>/confirmed`;
   (ค) เพิ่มสินค้าจาก PDP → สำเร็จ, cookie `_medusa_cart_id` เป็นค่าใหม่, `/th/cart` มี 1 แถวและไม่มี notice (**ล้มบน develop**); order ของลูกค้ายังมี 1 รายการ
-- ☑ AC-296 (PAY-33 #769, กฎข้อ 34g) unit Vitest (mock `sdk`/cookies/`redirect`) action ของปุ่ม `cart-completed-orders-link`:
+- ☑ AC-296 (PAY-33 #769, กฎข้อ 34g) unit Vitest `src/pay-33-completed-cart-orders-link.test.tsx` (mock `sdk`/cookies/`redirect`) action ของปุ่ม `cart-completed-orders-link`:
   (ก) cookie = `cart_id` + อ่านสดได้ `completed_at` → `removeCartId` 1 ครั้ง + `revalidateTag` + redirect `/th/order/<id>/confirmed` (หา order พบ) (**ล้มบน develop** — ไม่มี action);
   (ข) อ่าน cart สดล้ม (500/network) → **ไม่เรียก `removeCartId`**; ถ้า `findOrderIdByCart` พบ order → redirect `/th/order/<id>/confirmed`, หา order ล้มด้วย → `/th/account/orders`
       (#769 — action เรียก `findOrderIdByCart` ก่อนอ่าน cart: `viewCompletedCartOrders` ใน `lib/data/cart.ts`); (ค) อ่านได้แต่ไม่มี `completed_at` → ไม่ลบ;

@@ -101,7 +101,10 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - (PAY-32/33) ยังไม่มี cart แล้วเพิ่มสินค้าพร้อมกัน (2 แท็บ/ยิงซ้ำ) → สร้าง cart 2 ใบ ใบหนึ่งกำพร้า (race เดิม ไม่มี lock — qa #770 O-3 ทาง no-JS ด้วย) ·
     `activateCart` ทับ cookie ข้ามแท็บ · nav ไม่อัปเดตข้ามแท็บ
   - (PAY-34 #770) fallback `add-to-cart-error` บอก "สินค้าหมด" ทั้งที่ backend ล้ม · no-JS: `resolveVariantId` คืน 404 "ไม่พบสินค้า" เมื่อ backend ล่ม (qa O-1) ·
-    no-JS `/order/<id>/confirmed` ค้าง skeleton · test D-1 assert `>=400` ควรเป็นค่าตรง
+    no-JS `/order/<id>/confirmed` ค้าง skeleton · test D-1 assert `>=400` ควรเป็นค่าตรง ·
+    หน้า `session_expired` ตั้ง `_medusa_cart_id` ใหม่ (qa #770 O-2 — ยังไม่ยืนยันบน develop)
+  - (PAY-32 #767 review) ช่วงที่ `completed_at` ถูกตั้งก่อน authorize แล้วถูก compensation ถอนกลับ `getOrSetCart` สร้าง cart ใหม่ทับ cookie ได้ ·
+    error 4xx ที่ไม่ใช่ 401/404 แต่เกิดซ้ำ → เพิ่มสินค้าไม่ได้จนกว่าจะ logout · (qa #767) ที่ 375px มีช่องว่างแนวตั้งเหนือ notice `cart-completed-notice`
 - checkout ข้ามแท็บ (CORE-116/117)
   - (CORE-117 #773) `Addresses` mount ตอน cart digital-only แล้วกลายเป็น cart ที่ต้องจัดส่งโดยไม่ remount → `same_as_billing` = `undefined` (มีก่อน PR) ·
     กด back แสดง checkbox ค่าเก่า < 100ms ก่อน sync (ไม่ทับข้อมูล)
