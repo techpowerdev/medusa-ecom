@@ -146,8 +146,10 @@ const Item = ({
         >
           {/* qa #142 D-2 (CORE-19c): `contents!` ให้ปุ่มลบและข้อความ error เป็น flex item ของแถวนี้ — error ขึ้นบรรทัดใหม่กว้างเต็มเซลล์
               (SFUI-21d: FieldError 14px — `w-max min-w-28 max-w-full` แทน `w-28` เดิมที่บีบเป็น 3 บรรทัด: ไม่มี error กว้าง 112px เท่าเดิม (core-42),
-              มี error กล่องกว้างตามข้อความแต่ไม่เกินเซลล์) */}
-          <div className="flex flex-wrap gap-2 items-center w-max min-w-28 max-w-full">
+              มี error กล่องกว้างตามข้อความแต่ไม่เกินเซลล์)
+              CORE-115 (กฎข้อ 176): max-w-full (%) ไม่จำกัดความกว้างขั้นต่ำของเซลล์ตาราง — ≥ small จำกัดด้วยความกว้างคงที่ 256px ให้ error ตัดบรรทัด
+              (ไม่ดันคอลัมน์ราคาออกนอกตาราง); < small แถวเป็นการ์ด (block) max-w-full ใช้ได้ */}
+          <div className="flex flex-wrap gap-2 items-center w-max min-w-28 max-w-full small:max-w-64">
             <DeleteButton
               id={item.id}
               className="contents!"

@@ -1,0 +1,69 @@
+CORE-115 (spec 01 กฎข้อ 176, AC-293) — ผล test ในเครื่อง 2026-12-07
+stack: backend prod build :9880 (DB medusa_core115), storefront next build+start :8880, Playwright 1.64.1
+หมายเหตุ: cache browser ร่วมไม่มี chromium_headless_shell-1248 (ห้าม playwright install) — รันผ่าน config ชั่วคราวในเครื่อง (ไม่ commit) ที่ชี้ executablePath ไป chromium_headless_shell-1243
+
+=== RED: develop d0a62fee (ก่อนแก้ index.tsx) e2e/core-115-remove-error-width.spec.ts ===
+  ✘  1 [chromium] › e2e/core-115-remove-error-width.spec.ts:70:7 › AC-293: error ของปุ่มลบ (ข้อความยาวสุด) ไม่ดันคอลัมน์ราคาออกนอกตาราง /th/cart (1280px) (1.4s)
+  ✘  2 [chromium] › e2e/core-115-remove-error-width.spec.ts:70:7 › AC-293: error ของปุ่มลบ (ข้อความยาวสุด) ไม่ดันคอลัมน์ราคาออกนอกตาราง /th/cart (1024px) (1.2s)
+  ✓  3 [chromium] › e2e/core-115-remove-error-width.spec.ts:70:7 › AC-293: error ของปุ่มลบ (ข้อความยาวสุด) ไม่ดันคอลัมน์ราคาออกนอกตาราง /th/cart (375px) (915ms)
+    Error: table-container scrollWidth ≤ clientWidth
+    Expected: <= 832
+    Received:    838
+    test-results/core-115-remove-error-widt-1cbeb-ออกนอกตาราง-th-cart-1280px--chromium/test-failed-1.png
+    Error: table-container scrollWidth ≤ clientWidth
+    Expected: <= 576
+    Received:    838
+    test-results/core-115-remove-error-widt-d36d9-ออกนอกตาราง-th-cart-1024px--chromium/test-failed-1.png
+  2 failed
+  1 passed (6.2s)
+
+=== GREEN: หลังแก้ (small:max-w-64) e2e/core-115-remove-error-width.spec.ts (E2E_SAVE_EVIDENCE=1) ===
+  ✓  1 [chromium] › e2e/core-115-remove-error-width.spec.ts:70:7 › AC-293: error ของปุ่มลบ (ข้อความยาวสุด) ไม่ดันคอลัมน์ราคาออกนอกตาราง /th/cart (1280px) (942ms)
+  ✓  2 [chromium] › e2e/core-115-remove-error-width.spec.ts:70:7 › AC-293: error ของปุ่มลบ (ข้อความยาวสุด) ไม่ดันคอลัมน์ราคาออกนอกตาราง /th/cart (1024px) (846ms)
+  ✓  3 [chromium] › e2e/core-115-remove-error-width.spec.ts:70:7 › AC-293: error ของปุ่มลบ (ข้อความยาวสุด) ไม่ดันคอลัมน์ราคาออกนอกตาราง /th/cart (375px) (777ms)
+  3 passed (2.9s)
+
+=== REGRESSION: e2e ทุก spec ที่อ้าง product-delete-button / cart-item-remove-error + รายการใน Test plan รอบ 58 ===
+  ✓   1 [chromium] › e2e/core-105-cart-row-long-title.spec.ts:28:5 › AC-235: ชื่อคำเดียวยาวใน items-table ของ checkout ตัดในเซลล์ ราคาต่อชิ้นไม่ถูกดันออกนอกจอที่ 375/390
+  ✓   2 [chromium] › e2e/core-105-cart-row-long-title.spec.ts:134:5 › AC-236 (คีย์บอร์ด): Enter → ArrowDown → Enter แล้ว focus กลับ product-select-button หลังอัปเดตเสร็จ
+  ✓   3 [chromium] › e2e/core-115-remove-error-width.spec.ts:70:7 › AC-293: error ของปุ่มลบ (ข้อความยาวสุด) ไม่ดันคอลัมน์ราคาออกนอกตาราง /th/cart (1280px)
+  ✓   4 [chromium] › e2e/core-115-remove-error-width.spec.ts:70:7 › AC-293: error ของปุ่มลบ (ข้อความยาวสุด) ไม่ดันคอลัมน์ราคาออกนอกตาราง /th/cart (1024px)
+  ✓   5 [chromium] › e2e/core-115-remove-error-width.spec.ts:70:7 › AC-293: error ของปุ่มลบ (ข้อความยาวสุด) ไม่ดันคอลัมน์ราคาออกนอกตาราง /th/cart (375px)
+  ✓   6 [chromium] › e2e/core-14g-action-stale-jwt.spec.ts:102:5 › AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ยนจำนวน/ลบโค้ด/ใส่โค้ด/ลบสินค้า → SIGN_IN_AGAIN_MESSAGE แถวสินค้ายังอยู่
+  ✓   7 [chromium] › e2e/core-19c-delete-button-error.spec.ts:104:5 › AC-100: ทุก line ใน cart dropdown (บน /th/cart) มี cart-item-remove-button และ line ในหน้า cart มี product-delete-button
+  ✓   8 [chromium] › e2e/core-19c-delete-button-error.spec.ts:122:5 › AC-100: ลบใน cart dropdown แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่
+  ✓   9 [chromium] › e2e/core-19c-delete-button-error.spec.ts:155:7 › AC-100: ลบในหน้า /th/cart แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่ (1280px)
+  ✓  10 [chromium] › e2e/core-19c-delete-button-error.spec.ts:155:7 › AC-100: ลบในหน้า /th/cart แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่ (375px)
+  ✓  11 [chromium] › e2e/core-19c-delete-button-error.spec.ts:182:5 › AC-104: ลบ cookie _medusa_jwt แล้วกดลบในหน้า /th/cart → cart-item-remove-error บอกให้เข้าสู่ระบบใหม่ line ยังอยู่
+  ✓  12 [chromium] › e2e/core-42-cart-voucher-layout.spec.ts:85:5 › AC-136a: ตารางสินค้า /cart ไม่ล้นที่ 375 (จำนวน 1 และ 99 + ส่วนลด) และ layout ที่ 1280 คงเดิม
+  ✓  13 [chromium] › e2e/core-42-cart-voucher-layout.spec.ts:243:5 › AC-136b: แถวรหัสของการ์ด voucher ไม่มีช่องว่างเมื่อสถานะว่าง และสถานะคัดลอกล้มอยู่ในแถวใต้ปุ่ม
+  ✓  14 [chromium] › e2e/core-47-cart-375-long-title.spec.ts:126:5 › AC-142: /cart < 1024 เป็นการ์ด ชื่อยาว ~90 ตัวอ่านได้ ราคาต่อชิ้นไม่ถูกตัด, ≥ 1024 ตาราง, preview ไม่เปลี่ยน
+  ✓  15 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 1280px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์
+  ✓  16 [chromium] › e2e/fs-34-split-rows.spec.ts:95:7 › (a)(b)(c) 375px: /cart, preview ขั้น review, order-completed และรายละเอียดคำสั่งซื้อ แสดงแถวแยก; สั่งซื้อได้เมื่อเกินสิทธิ์
+  ✓  17 [chromium] › e2e/fs-34-split-rows.spec.ts:152:5 › (e)(d) dropdown ตะกร้า: แถวแยก Σ = cart-subtotal ของ dropdown; route allocation ตอบ 500 → แถวแบบเดิมไม่ค้าง
+  ✓  18 [chromium] › e2e/fs-34-split-rows.spec.ts:190:5 › (e) dropdown ตะกร้าของ cart ที่ไม่มี flash → ไม่มี request ไป route allocation
+  ✓  19 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓  20 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  -  21 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  -  22 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓  23 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+  ✓  24 [chromium] › e2e/sfui-21d-alert.spec.ts:55:5 › AC-70 (3) login/register: login-error-message และ register-email-exists เป็น Alert
+  ✓  25 [chromium] › e2e/sfui-21d-alert.spec.ts:78:5 › AC-70 (3) checkout: address-error-message (error จาก API) เป็น Alert และ promotion-error ของการใส่โค้ดเป็น FieldError (SFUI-26g)
+  ✓  26 [chromium] › e2e/sfui-21d-alert.spec.ts:133:5 › AC-70 (3) บัญชี: address-error ใน modal และ error-message ของ account-info เป็น Alert
+  ✓  27 [chromium] › e2e/sfui-21d-alert.spec.ts:185:5 › AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ — แนว core-14d) เป็น Alert
+  ✓  28 [chromium] › e2e/sfui-21d-alert.spec.ts:193:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว
+  ✓  29 [chromium] › e2e/sfui-24c-line-rows.spec.ts:140:5 › AC-202, AC-203: แถวทุกหน้าแสดงราคาต่อชิ้น × จำนวน ขีดฆ่าเฉพาะลดอัตโนมัติ/sale และรายการโค้ดไม่มี promotion อัตโนมัติ (1280 + 375)
+  -  30 [chromium] › e2e/sfui-24c-line-rows.spec.ts:272:7 › AC-202 (e): order ของซื้อกลุ่ม — Stripe test mode › order ซื้อกลุ่มที่จ่ายแล้ว (draft แปลงแล้ว) ในรายละเอียดคำสั่งซื้อ: แถวมีราคาขีดฆ่า และไม่มีแถวส่วนลด (GB = อัตโนมัติ)
+  ✓  31 [chromium] › e2e/sfui-9a-font.spec.ts:74:5 › AC-21: หน้า 404, นโยบาย, skeleton ของ store และ footer คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  32 [chromium] › e2e/sfui-9a-font.spec.ts:119:5 › AC-21: cart dropdown, หน้า cart, select ที่อยู่ใบเสร็จ คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  33 [chromium] › e2e/sfui-9a-font.spec.ts:163:5 › AC-21: cart dropdown ของลูกค้าที่ยังไม่มีสินค้า: หัวข้อ 16px/24px/600 และป้ายจำนวน 0 เป็น 12px/20px/400
+  3 skipped
+  30 passed (2.1m)
+(skipped 3 = test ที่ใช้ Stripe test จริง — ไม่มี key ในเครื่องสำหรับงานนี้ ให้ CI รัน; ไม่เกี่ยวกับหน้า /cart แถวสินค้า)
+
+=== storefront test:unit ===
+ Test Files  196 passed (196)
+      Tests  2688 passed (2688)
+=== storefront test:e2e:unit ===
+  353 passed (5.3s)
+=== pnpm lint && pnpm typecheck: ผ่าน (exit 0) ===

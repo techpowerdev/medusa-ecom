@@ -3734,7 +3734,7 @@ none
      - คงเดิม: ไม่มี error กล่องกว้าง 112px (core-42); ข้อความสั้น `REMOVE_FAILED_MESSAGE` สูง ≤ 2 บรรทัดและไม่ทับปุ่ม (AC-100)
 
 ### Acceptance criteria (รอบ 58)
-- ☐ AC-293 (CORE-115, กฎข้อ 176) e2e `e2e/core-115-remove-error-width.spec.ts` (prod build, 1280×720, 1024×768, 375×812): `/th/cart` กดลบโดย server action ตอบ 500
+- ☑ AC-293 (CORE-115, กฎข้อ 176) e2e `e2e/core-115-remove-error-width.spec.ts` (prod build, 1280×720, 1024×768, 375×812): `/th/cart` กดลบโดย server action ตอบ 500
   (helper เดียวกับ `core-19c`) แล้วแทนข้อความของ `cart-item-remove-error` ด้วย `CART_EDIT_PAID_MESSAGE` (import — ข้อความยาวสุดของทางนี้; ใช้ตรวจ layout):
   `[data-slot=table-container]` มี `scrollWidth ≤ clientWidth`, `right` ของ `product-unit-price` ≤ `right` ของ container, หน้าไม่เลื่อนแนวนอน (**ล้มบน develop** ที่ 1280)
 
@@ -3745,7 +3745,7 @@ e2e + qa: AC-293 · regression: `core-19c-delete-button-error`, `core-42*`, `cor
 ### Tasks (รอบ 58)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends |
 |----|------|------|------|----|---------|
-| CORE-115 | ☐ error ของปุ่มลบไม่ดันคอลัมน์ราคา (กฎข้อ 176) | `modules/cart/components/item/index.tsx`, e2e ใหม่ | ~3 LOC + ~80 test | AC-293 | PR เอกสารรอบ 58 |
+| CORE-115 | ☑ error ของปุ่มลบไม่ดันคอลัมน์ราคา (กฎข้อ 176) | `modules/cart/components/item/index.tsx`, e2e ใหม่ | ~3 LOC + ~80 test | AC-293 | PR เอกสารรอบ 58 |
 
 ∥ กับ PAY-32, SFUI-27, SFUI-28 (ไม่มีไฟล์ร่วม) · evidence `docs/evidence/r58/CORE-115/`
 
