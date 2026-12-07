@@ -21,12 +21,16 @@ export default async function Cart(props: {
   // PAY-12 (spec 06 กฎข้อ 14): ?error= จาก /api/payment-return → ข้อความไทยตาม allow-list (ค่าอื่นไม่แสดง)
   const errorNotice = cartErrorNotice((await props.searchParams).error)
   // CORE-52 (กฎข้อ 110a): fresh — ปลายทางของ checkout ที่พบตะกร้าว่าง ต้องไม่แสดง item เดิมจาก data cache
-  const cart = await retrieveCart(undefined, undefined, { fresh: true }).catch((error) => {
+  // PAY-32 (spec 06 กฎข้อ 34c): includeCompleted — cookie ชี้ cart ที่ complete แล้ว (webhook สร้าง order แต่ placeOrder ของ browser ไม่จบ)
+  // → render แบบไม่มี cart + notice ว่าสั่งซื้อแล้ว (ไม่ลบ cookie ระหว่าง render — กฎข้อ 34f)
+  const read = await retrieveCart(undefined, undefined, { fresh: true, includeCompleted: true }).catch((error) => {
     console.error(error)
     return notFound()
   })
+  const completed = !!read?.completed_at
+  const cart = completed ? null : read
   // CORE-102 (spec 01 กฎข้อ 164f — qa #691 O1): มี cookie cart แต่อ่าน cart ไม่ได้ → ตรวจว่า JWT ใช้ไม่ได้ (401) หรือไม่ ก่อนแสดงตะกร้าว่าง
-  if (!cart && (await getCartId())) {
+  if (!read && (await getCartId())) {
     await redirectIfStaleSession((await props.params).countryCode)
   }
 
@@ -41,6 +45,7 @@ export default async function Cart(props: {
   return (
     <CartTemplate
       cart={cart}
+      cartCompleted={completed}
       customer={customer}
       errorNotice={errorNotice}
       flashMaybeEnded={flash?.maybeEnded}

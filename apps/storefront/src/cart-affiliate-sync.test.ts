@@ -1,3 +1,4 @@
+import { FetchError } from "@medusajs/js-sdk"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 // AF-3b (spec 05 กฎ 23, AC-21/AC-22): sync cookie `aff` ลง cart.metadata.affiliate_token ด้วย metadata ของ cart ที่อ่านอยู่แล้ว
@@ -90,7 +91,8 @@ describe("addToCart กับ cookie aff (AC-22)", () => {
   })
 
   it("ยังไม่มี cart → สร้างใหม่แล้วใช้ metadata จากผลการสร้าง ไม่อ่าน cart ซ้ำ", async () => {
-    fetch.mockRejectedValue(new Error("not found"))
+    // PAY-32 (spec 06 กฎข้อ 34b): สร้าง cart ใหม่เฉพาะ "ไม่มี cart" ที่ยืนยันแล้ว (404) — error อื่นไม่สร้าง
+    fetch.mockRejectedValue(new FetchError("Cart not found", "Not Found", 404))
     await add()
     expect(cartGets()).toHaveLength(1)
     expect(metadataUpdates()).toEqual([

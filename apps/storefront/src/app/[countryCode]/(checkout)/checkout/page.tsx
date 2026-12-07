@@ -21,7 +21,8 @@ export default async function Checkout(props: {
 }) {
   const [{ countryCode }, { step, cart_id }] = await Promise.all([props.params, props.searchParams])
   // CORE-52 (กฎข้อ 110a): fresh — cart ที่ล้างจากแท็บ/อุปกรณ์อื่นไม่ revalidate data cache ของ browser นี้
-  const cart = await retrieveCart(undefined, undefined, { fresh: true })
+  // PAY-32 (spec 06 กฎข้อ 34d): includeCompleted — รู้ว่า cart ของ cookie complete แล้ว (ทางหา order ด้านล่าง)
+  const cart = await retrieveCart(undefined, undefined, { fresh: true, includeCompleted: true })
 
   // PAY-12 (spec 06 กฎข้อ 14; qa #481 D-2): กลับจาก /api/payment-return (มี cart_id) แต่ cart ถูก complete แล้ว — cookie ถูกล้าง
   // ตอนไม่มี jwt และ restoreActiveCart ข้าม cart ที่ complete, หรือ cookie ยังชี้ cart ที่ complete → หน้า confirmed ของ order นั้น
@@ -29,6 +30,12 @@ export default async function Checkout(props: {
   // PAY-18 (กฎข้อ 20b): cookie ชี้ cart อื่น (cart.id ≠ cart_id) → ทางหา order เดียวกัน ไม่ render ขั้น review ของ cart อื่น
   if (typeof cart_id === "string" && CART_ID_RE.test(cart_id) && (!cart || cart.completed_at || cart.id !== cart_id)) {
     const orderId = await findOrderIdByCart(cart_id)
+    redirect(orderId ? `/${countryCode}/order/${orderId}/confirmed` : `/${countryCode}/account/orders`)
+  }
+
+  // PAY-32 (กฎข้อ 34d): cookie ชี้ cart ที่ complete แล้ว (ไม่มี cart_id ใน URL) → ทางหา order เดียวกับ PAY-12/18
+  if (cart?.completed_at) {
+    const orderId = await findOrderIdByCart(cart.id)
     redirect(orderId ? `/${countryCode}/order/${orderId}/confirmed` : `/${countryCode}/account/orders`)
   }
 
