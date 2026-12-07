@@ -3766,7 +3766,7 @@ none
   กรณีควบคุม: พิมพ์ค้างในช่องจัดส่งแล้ว cart refresh ด้วยค่าเดิม (ใส่โค้ดส่วนลด) → ค่าที่พิมพ์ไม่ถูกทับ (กฎ 110e เดิม — `core-4j-checkout-discount-address` ผ่าน);
   เคส digital-only (cart เฉพาะสินค้า digital): แท็บสองบันทึกอีเมลใหม่ → แท็บแรกเปิดแก้ไข → `billing-email-input` = อีเมลใหม่ และไม่มีช่อง shipping ให้ assert (ไม่ error จาก sync ช่อง shipping);
   AC-295 และ unit `src/core-52-address-form-state.test.ts` ผ่าน
-- AC-299 (CORE-117, กฎข้อ 178) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-298; prod build; ใช้ `openCheckout`/`fill`/`SHIPPING` เดิม;
+- ☑ AC-299 (CORE-117, กฎข้อ 178) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-298; prod build; ใช้ `openCheckout`/`fill`/`SHIPPING` เดิม;
   แท็บสอง = `context.newPage()` แบบ AC-295; ใส่โค้ดส่วนลด = `add-discount-button` → `discount-input` → `discount-apply-button` แล้วรอ `discount-row` แบบ `core-4j-checkout-discount-address`;
   สถานะ checkbox ตรวจด้วย `aria-checked` ของ `billing-address-checkbox`; รันทั้ง 1280×720 และ 375×812; ไม่ reload หน้า — นับ `load` แบบ AC-298):
   (a) แท็บแรกบันทึก A แบบติ๊ก → แท็บสองเลิกติ๊ก กรอก billing C (ต่างจาก A) บันทึก → แท็บแรกกด `edit-address-button` → `aria-checked="false"`,
@@ -3789,7 +3789,7 @@ e2e + qa: AC-293 · regression: `core-19c-delete-button-error`, `core-42*`, `cor
 |----|------|------|------|----|---------|
 | CORE-115 | ☑ error ของปุ่มลบไม่ดันคอลัมน์ราคา (กฎข้อ 176) | `modules/cart/components/item/index.tsx`, e2e ใหม่ | ~3 LOC + ~80 test | AC-293 | PR เอกสารรอบ 58 |
 | CORE-116 | ☑ ช่อง shipping/อีเมลของ checkout ตาม cart ที่บันทึกล่าสุดเมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 177; owner 2026-12-07, review #766) | `modules/checkout/components/{addresses,shipping-address}/index.tsx`, `e2e/sfui-26f-checkout-field-errors.spec.ts` | ~25 LOC + ~90 test | AC-298 | SFUI-28 ☑ (merge แล้ว — ใช้รูปแบบ sync ใน `Addresses`) |
-| CORE-117 | checkbox `same_as_billing` ของ checkout ตามสถานะที่บันทึกใน cart เมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 178; owner 2026-12-07, qa #771 O-1) | `modules/checkout/components/addresses/index.tsx` (+ `shipping-address/index.tsx` เฉพาะ comment), `e2e/sfui-26f-checkout-field-errors.spec.ts` | ~20 LOC + ~150 test | AC-299 | CORE-116 ☑ (#771) |
+| CORE-117 | ☑ checkbox `same_as_billing` ของ checkout ตามสถานะที่บันทึกใน cart เมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 178; owner 2026-12-07, qa #771 O-1) | `modules/checkout/components/addresses/index.tsx` (+ `shipping-address/index.tsx` เฉพาะ comment), `e2e/sfui-26f-checkout-field-errors.spec.ts` | ~20 LOC + ~150 test | AC-299 | CORE-116 ☑ (#771) |
 
 ∥ กับ PAY-32, SFUI-27, SFUI-28 (ไม่มีไฟล์ร่วม) · evidence `docs/evidence/r58/CORE-115/`
 

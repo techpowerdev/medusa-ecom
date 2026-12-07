@@ -10,28 +10,12 @@ import {
   publishableKey,
   signInAs,
 } from "./support/medusa"
+import { createPromotion } from "./support/promotion"
 
 // CORE-4j: spec 01 กฎข้อ 73, AC-111 (qa/review #170) — โค้ดส่วนลดที่มีช่องว่างหัวท้ายใช้ได้ (trim, ไม่แปลงตัวพิมพ์),
 // ใส่โค้ดขณะฟอร์มที่อยู่ยังไม่บันทึกแล้วค่าที่พิมพ์ไม่หาย (ส่วนความสูง `billing-country-code-select` แทนด้วย spec 09 กฎ 70 — SFUI-20b)
 // หา element ด้วย data-testid เท่านั้น; cart สร้างผ่าน Store API (กฎข้อ 101)
 test.use({ evidenceTarget: { feature: "core", taskId: "CORE-4j" } })
-
-/** โค้ดส่วนลดใช้ได้ (ไม่ผูก campaign) มีตัวเล็กปน — ตรวจว่าไม่ถูกแปลงตัวพิมพ์ */
-async function createPromotion(request: APIRequestContext, admin: Headers) {
-  const code = `Core4j-${Date.now()}`
-  const res = await request.post(`${BACKEND_URL}/admin/promotions`, {
-    headers: admin,
-    data: {
-      code,
-      type: "standard",
-      status: "active",
-      is_automatic: false,
-      application_method: { type: "percentage", target_type: "order", allocation: "across", value: 10 },
-    },
-  })
-  expect(res.ok(), `create promotion: ${await res.text()}`).toBe(true)
-  return { code, promotionId: (await res.json()).promotion.id as string }
-}
 
 async function backendCodes(request: APIRequestContext, cartId: string, headers: Headers) {
   const res = await request.get(`${BACKEND_URL}/store/carts/${cartId}?fields=*promotions`, { headers })
@@ -63,7 +47,8 @@ test("AC-111: โค้ดมีช่องว่างหัวท้ายใ
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
   const pk = await publishableKey(request, admin)
-  const promo = await createPromotion(request, admin)
+  // โค้ดมีตัวเล็กปน — ตรวจว่าไม่ถูกแปลงตัวพิมพ์
+  const promo = await createPromotion(request, admin, "Core4j")
   try {
     await run()
   } finally {
