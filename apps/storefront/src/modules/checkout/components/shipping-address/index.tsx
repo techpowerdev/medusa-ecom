@@ -65,6 +65,7 @@ function AddressField({ name, label, required, className, "data-testid": testId,
  * SFUI-26f (spec 09 กฎ 99, 102a, 103; ADR-043): ช่องของ `shipping_address.*`, `same_as_billing`, `email` ใน Controller ของฟอร์มใน `Addresses`
  * ค่าเริ่มต้นมาจาก defaultValues ของ `Addresses`; เลือกที่อยู่ที่บันทึกไว้ → setValue (ตรวจซ้ำหลัง submit — กฎ 100b)
  * ที่อยู่/อีเมลใน cart เปลี่ยน → `Addresses` sync เอง (CORE-116 กฎข้อ 177 spec 01 — คอมโพเนนต์นี้ mount เฉพาะตอนฟอร์มเปิด)
+ * สถานะ `same_as_billing` ที่บันทึกใน cart พลิก → `Addresses` sync checkbox เอง (CORE-117 กฎข้อ 178 spec 01)
  */
 const ShippingAddress = ({
   customer,

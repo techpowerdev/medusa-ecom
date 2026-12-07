@@ -22,6 +22,13 @@ import { Spinner } from "@/components/ui/spinner"
 
 const INITIAL_STATE: SetAddressesState = { error: null }
 
+// CORE-117 (spec 01 กฎข้อ 178): สถานะ same_as_billing ที่บันทึกใน cart — ใช้ทั้ง defaultValues และการ sync
+// มีทั้ง shipping/billing → เทียบ 10 field (รวม phone, null = ""); ไม่มีอย่างใดอย่างหนึ่ง → true
+const savedSameAsBilling = (cart: HttpTypes.StoreCart | null) =>
+  cart?.shipping_address && cart?.billing_address
+    ? compareAddresses(cart.shipping_address, cart.billing_address)
+    : true
+
 const Addresses = ({
   cart,
   customer,
@@ -56,10 +63,7 @@ const Addresses = ({
       return {
         shipping_address: addressValues(cart?.shipping_address),
         billing_address,
-        same_as_billing:
-          cart?.shipping_address && cart?.billing_address
-            ? compareAddresses(cart.shipping_address, cart.billing_address)
-            : true,
+        same_as_billing: savedSameAsBilling(cart),
         email,
       }
     },
@@ -101,6 +105,18 @@ const Addresses = ({
     }
     if (saved.email) setValue("email", saved.email, { shouldValidate: isSubmitted })
   }, [savedShippingKey, setValue, isSubmitted])
+
+  // CORE-117 (spec 01 กฎข้อ 178): checkbox same_as_billing ตามสถานะที่บันทึกใน cart (checkbox อยู่ใน ShippingAddress ที่ mount เฉพาะตอนฟอร์มเปิด)
+  // เฉพาะเมื่อสถานะที่บันทึกพลิก — cart refresh ที่สถานะเดิมไม่ทับการติ๊ก/เลิกติ๊กค้าง; ค่าในช่อง billing มาจาก effect ของ SFUI-28 ข้างบน
+  // digital-only ไม่มี checkbox → ข้าม
+  const savedSame = savedSameAsBilling(cart)
+  const lastSavedSame = useRef(savedSame)
+  useEffect(() => {
+    if (lastSavedSame.current === savedSame) return
+    lastSavedSame.current = savedSame
+    if (digitalOnly) return
+    setValue("same_as_billing", savedSame, { shouldValidate: isSubmitted })
+  }, [savedSame, digitalOnly, setValue, isSubmitted])
 
   return (
     <div className="bg-white" data-testid="addresses-section">
