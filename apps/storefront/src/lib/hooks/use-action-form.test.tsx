@@ -321,6 +321,21 @@ describe("useActionForm method ของ <form> (กฎ 109a, AC-284)", () => {
   })
 })
 
+describe("useActionForm attribute data-action-form (SFUI-27 กฎ 111, AC-294)", () => {
+  // globals.css ตั้ง scroll-margin-top ให้ control ใน `[data-action-form]` — focus ช่องที่ผิดแล้ว label ไม่โดน header sticky บัง
+  function Probe({ progressive }: { progressive?: boolean }) {
+    const { formProps } = useActionForm({ schema, action: async () => null, initialState: null as State, progressive })
+    return <form {...formProps} data-testid="form" />
+  }
+
+  it.each([false, true])("progressive=%s → <form> มี data-action-form ทั้ง HTML จาก server และหลัง hydrate", async (progressive) => {
+    const html = renderToString(<Probe progressive={progressive} />)
+    expect(html.match(/<form[^>]*>/)![0]).toMatch(/\sdata-action-form=""/)
+    await act(async () => root.render(<Probe progressive={progressive} />))
+    expect($("form")!.hasAttribute("data-action-form")).toBe(true)
+  })
+})
+
 describe("PasswordInput / RequiredMark (กฎ 104, AC-262 (5))", () => {
   it("ปุ่ม <t>-toggle ชื่อไทยตามสถานะ กดแล้ว type=text + aria-pressed=true", async () => {
     await render(vi.fn<Action>(async () => null))
