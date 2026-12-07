@@ -1221,7 +1221,7 @@ Depends "PR เอกสาร" = PR เอกสารรอบ 58 (#762, #763,
 
 - **ไฟล์ร่วม** (ตัวหลัง sync): `lib/data/cart.ts` + notice + `e2e/pay-32-completed-cart-cookie.spec.ts` PAY-32 → PAY-33 · `modules/checkout/components/addresses/index.tsx` +
   `e2e/sfui-26f-checkout-field-errors.spec.ts` SFUI-28 → CORE-116 → CORE-117 · PAY-34 ไม่แตะ `cart.ts` (ใช้ `getOrSetCart` ตรง)
-- release: owner ตัดสิน 2026-12-07 ว่า release ถัดไป = **v0.7.1** (รอบ 58 ทั้งหมด) — ณ วันปิดรอบยังไม่ release
+- release: owner ตัดสิน 2026-12-07 ว่า release ถัดไป = **v0.7.1** (รอบ 58 ทั้งหมด) — 🚀 2026-12-08 #775 (`e9689fed`), tag `v0.7.1` (owner merge, session หลักติด tag ตามที่ owner สั่ง)
 
 สถานะ ณ วันปิดรอบ: ทั้ง 8 task ☑ · PR เอกสาร #762, #763, #768, #772 · evidence: `docs/evidence/r58/<TASK>/` (CORE-116: screenshot ของ qa อยู่ที่ `docs/evidence/r58/CORE-116/ac298-*.png`; e2e AC-298 บันทึกภาพเฉพาะเมื่อ `E2E_SAVE_EVIDENCE=1`
 ไปที่ `docs/evidence/storefront-forms-r57/SFUI-26f/` ตาม `evidenceTarget` ระดับไฟล์ — ไม่ได้ commit) · backlog ของรอบ 58 อยู่ใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0" (กลุ่ม "ปิดรอบ 58")
