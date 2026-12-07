@@ -13,8 +13,8 @@ vi.mock("next/navigation", () => ({
 }))
 vi.mock("@lib/data/cart", () => ({ setAddresses: vi.fn() }))
 
-// SFUI-28 (spec 09 กฎ 112, AC-295): ช่อง billing ตาม cart.billing_address ที่บันทึกล่าสุด เมื่อ cart เปลี่ยนโดยไม่ navigate
-// (rerender ที่ Addresses ยัง mount อยู่ — เส้นทางเปลี่ยน step mount ใหม่เอง) — unit นี้คือหลักฐาน red ของ AC-295
+// SFUI-28 (spec 09 กฎ 112, AC-295): ช่อง billing ตาม cart.billing_address ที่บันทึกล่าสุด เมื่อ cart เปลี่ยนขณะ Addresses ยัง mount อยู่
+// (rerender แทน router.push/back ที่ไม่ mount ใหม่ — review #766 2026-12-07; e2e สองแท็บใน sfui-26f คือตัวพิสูจน์บน browser)
 // render Addresses + Checkbox ของ shadcn ของจริง (ไม่ mock UI)
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 // Checkbox ของ shadcn (Radix วัดขนาดด้วย ResizeObserver ที่ jsdom ไม่มี)

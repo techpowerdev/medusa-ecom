@@ -1,6 +1,6 @@
 "use client"
-import { type AddressFormValues } from "@lib/forms/address"
 import { type SetAddressesState, setAddresses } from "@lib/data/cart"
+import { type AddressFormValues } from "@lib/forms/address"
 import { addressValues, checkoutAddressSchema, type CheckoutAddressValues } from "@lib/forms/checkout-address"
 import { useActionForm } from "@lib/hooks/use-action-form"
 import { addressLines } from "@lib/util/address-lines"
@@ -67,8 +67,8 @@ const Addresses = ({
   })
   const sameAsBilling = useWatch({ control: form.control, name: "same_as_billing" }) === true
 
-  // SFUI-28 (spec 09 กฎ 112): ช่อง billing ตาม cart.billing_address ที่บันทึกล่าสุด — cart เปลี่ยนโดยไม่ navigate ขณะอยู่ step=address
-  // (เปลี่ยน step = mount ใหม่อยู่แล้ว) และช่อง billing ไม่ mount ขณะติ๊ก same_as_billing จึง sync ที่นี่ (แบบเดียวกับ shipping — CORE-52 กฎข้อ 110e spec 01):
+  // SFUI-28 (spec 09 กฎ 112): ช่อง billing ตาม cart.billing_address ที่บันทึกล่าสุด — Addresses ไม่ mount ใหม่เมื่อ router.push/back เปลี่ยน step
+  // (mount ใหม่เฉพาะหลัง redirect ของการบันทึก — review #766) และช่อง billing ไม่ mount ขณะติ๊ก same_as_billing จึง sync ที่นี่ (แบบเดียวกับ shipping — CORE-52 กฎข้อ 110e spec 01):
   // เฉพาะเมื่อค่าที่บันทึกเปลี่ยน; cart refresh ที่ค่าเดิม (object ใหม่) ไม่ทับค่าที่พิมพ์ค้าง
   const { setValue, formState } = form
   const isSubmitted = formState.isSubmitted

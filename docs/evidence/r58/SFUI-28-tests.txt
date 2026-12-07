@@ -31,7 +31,7 @@ AssertionError: expected { first_name: 'สมชาย', …(6) } to deeply equ
  Test Files  197 passed (197)
       Tests  2691 passed (2691)
 
-## e2e AC-295 (regression) บน build ของ develop — ผ่าน (Addresses mount ใหม่ทุก step; กฎ 112 ข้อเท็จจริง)
+## e2e AC-295 (ข) regression บน build ของ develop — ผ่าน (การบันทึก redirect แล้ว Addresses mount ใหม่; กฎ 112 ข้อเท็จจริง — review #766)
   ✓  1 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:185:5 › AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก (4.3s)
   1 passed (4.6s)
 
@@ -69,3 +69,25 @@ AssertionError: expected { first_name: 'สมชาย', …(6) } to deeply equ
 
 ## lint / typecheck
 pnpm lint: 0 errors (warning เดิม ไม่มีในไฟล์ที่แตะ) · pnpm typecheck: ผ่าน
+
+## รอบแก้ review #766 — e2e AC-295 (ก) สองแท็บ (ตัวพิสูจน์)
+### red: build ที่ addresses/index.tsx = develop
+  ✓  1 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:88:5 › AC-266 (1): ตำบลช่องว่างล้วน + อีเมล abc → error ใต้สองช่อง ไม่ส่ง server action ไม่มี address-error-message (3.1s)
+  ✓  2 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:123:5 › AC-266 (2): ใบเสร็จแยกว่าง → error ใต้ช่อง billing; เลือกที่อยู่ที่บันทึกไว้ → error ของช่องจัดส่งที่ถูกเติมหาย (4.0s)
+  ✓  3 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:154:5 › AC-266 (4): error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม (3.0s)
+  ✓  4 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:187:5 › AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก (3.8s)
+  ✘  5 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:220:5 › AC-295: บันทึก A → แท็บที่สองบันทึก B → แท็บแรกกดแก้ไข → เลิกติ๊ก → ช่อง billing = B (8.6s)
+  ✓  6 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:265:7 › ไม่มี JS (กฎ 101) › HTML ไม่มี novalidate; ตำบลช่องว่างล้วน (ผ่าน required ของ browser) → server ตอบ error ใต้ช่อง ไม่บันทึก (2.2s)
+    expect(locator).toHaveValue(expected) failed
+    Expected: "สมหญิง"
+    Received: "สมชาย"
+  1 failed
+  5 passed (25.5s)
+### green: build ของ PR
+  ✓  1 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:88:5 › AC-266 (1): ตำบลช่องว่างล้วน + อีเมล abc → error ใต้สองช่อง ไม่ส่ง server action ไม่มี address-error-message (3.0s)
+  ✓  2 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:123:5 › AC-266 (2): ใบเสร็จแยกว่าง → error ใต้ช่อง billing; เลือกที่อยู่ที่บันทึกไว้ → error ของช่องจัดส่งที่ถูกเติมหาย (3.4s)
+  ✓  3 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:154:5 › AC-266 (4): error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม (2.8s)
+  ✓  4 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:187:5 › AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก (3.3s)
+  ✓  5 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:220:5 › AC-295: บันทึก A → แท็บที่สองบันทึก B → แท็บแรกกดแก้ไข → เลิกติ๊ก → ช่อง billing = B (4.4s)
+  ✓  6 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:265:7 › ไม่มี JS (กฎ 101) › HTML ไม่มี novalidate; ตำบลช่องว่างล้วน (ผ่าน required ของ browser) → server ตอบ error ใต้ช่อง ไม่บันทึก (2.0s)
+  6 passed (19.3s)

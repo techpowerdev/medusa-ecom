@@ -1668,9 +1668,11 @@ none
      (แบบเดียวกับ shipping ของ CORE-52 กฎข้อ 110e spec 01 — cart refresh ที่ค่าเดิมไม่ทับค่าที่พิมพ์ค้าง)
      - effect อยู่ใน `Addresses` (ช่อง billing ไม่ mount ขณะติ๊ก `same_as_billing`); ไม่เปลี่ยน `setAddresses`/schema
      - ยอมรับ: พิมพ์ billing ค้างไว้ → ติ๊ก → บันทึกโดย `cart.billing_address` ไม่เปลี่ยนค่า → ค่าที่พิมพ์ยังอยู่ในฟอร์ม
-     - ข้อเท็จจริง (session หลัก 2026-12-07 หลัง builder พบว่า e2e ผ่านบน develop): บนเส้นทางปกติ (บันทึก → `step=delivery` → `edit-address-button`
-       หรือ back) `Addresses` mount ใหม่ทุกครั้งที่เปลี่ยน step จึงได้ค่าจาก cart อยู่แล้ว — บั๊กเกิดเมื่อ cart เปลี่ยนโดยไม่ navigate ขณะอยู่ที่ `step=address`
-       (เช่น cart refresh หลังอีกแท็บบันทึกที่อยู่) ข้อความ "ยังจริงบน v0.7.0" ของที่มาด้านบนจึงจริงเฉพาะกรณีนี้
+     - ข้อเท็จจริง (review #766 2026-12-07, probe DOM marker บน prod build ทั้ง develop และ PR): บันทึกที่ `step=address` (server action `redirect`
+       ไป `step=delivery`) → `Addresses` **mount ใหม่** (`defaultValues` อ่าน cart ใหม่); `edit-address-button` (`router.push`) และ back → **ไม่ mount ใหม่**
+       (Next 16.3.8 ไม่นับ search params ใน state key ของ page segment) — บั๊กเกิดเมื่อ `cart.billing_address` เปลี่ยนขณะ `Addresses` ยัง mount อยู่
+       ไม่ว่าอยู่ step ไหน (เช่น อีกแท็บบันทึกที่อยู่ระหว่างที่แท็บนี้อยู่ `step=delivery` แล้วกดแก้ไข)
+     - ช่อง shipping ในกรณีเดียวกันยังค้างค่าเดิม (บั๊กเดิมของ CORE-52 กฎ 110e — `ShippingAddress` mount ใหม่แล้ว `lastSavedKey` เริ่มจากค่าปัจจุบัน) นอกขอบเขต SFUI-28
 
 ### Acceptance criteria (ต่อจาก AC-290)
 - ☐ AC-294 (SFUI-27, กฎ 111) e2e `e2e/sfui-27-focus-under-header.spec.ts` (prod build, 375×812): ในฟอร์ม (ก) แก้ชื่อในโปรไฟล์ (`/th/account/profile`)
@@ -1679,8 +1681,9 @@ none
   unit Vitest `use-action-form`: `formProps` มี `data-action-form`; e2e `sfui-26*field-error*.spec.ts` (ที่ตรวจ focus) ผ่าน
 - ☑ AC-295 (SFUI-28, กฎ 112) unit Vitest render `Addresses` ของจริง (Checkbox ของ shadcn จริง): mount ด้วย cart ที่ shipping = billing = A (ติ๊ก `same_as_billing` ตอน mount — สภาพจริงก่อนบันทึก) → rerender ด้วย cart ที่บันทึก
   shipping = billing = B → เลิกติ๊ก `billing-address-checkbox` → `billing-first-name-input` ฯลฯ = B (**ล้มบน develop** — A); พิมพ์ค้างแล้ว rerender ด้วย cart object ใหม่
-  ค่าเดิม → ค่าที่พิมพ์คงอยู่ (red มาจาก unit นี้); e2e **regression** ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts`: บันทึกที่อยู่แบบติ๊ก → กด `edit-address-button` โดยไม่ reload → เลิกติ๊ก →
-  ช่อง billing = ที่อยู่จัดส่งที่บันทึก (ผ่านบน develop ด้วยเพราะ `Addresses` mount ใหม่ทุก step — กฎ 112 ข้อเท็จจริง; session หลัก 2026-12-07)
+  ค่าเดิม → ค่าที่พิมพ์คงอยู่; e2e ใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (review #766 2026-12-07): (ก) **ตัวพิสูจน์** บันทึก A แบบติ๊ก → `step=delivery` →
+  แท็บที่สองใน context เดียวกันบันทึก B → แท็บแรกกด `edit-address-button` → เลิกติ๊ก → ช่อง billing = B (**ล้มบน develop** — A); (ข) regression บันทึกแบบติ๊ก →
+  `edit-address-button` โดยไม่ reload → เลิกติ๊ก → ช่อง billing = ที่อยู่ที่บันทึก (ผ่านบน develop ด้วย เพราะการบันทึก redirect แล้ว `Addresses` mount ใหม่ — กฎ 112 ข้อเท็จจริง)
 
 ### Test plan
 unit Vitest: AC-294 (attribute), AC-295 · e2e prod build + qa: AC-294, AC-295 ·

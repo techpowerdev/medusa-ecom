@@ -181,8 +181,9 @@ test("AC-266 (4): error จาก API (ไม่ผูกช่อง) → addre
   await evidence("03-api-error-values-kept")
 })
 
-// SFUI-28 (spec 09 กฎ 112, AC-295): regression — หลังบันทึกแล้วกลับมาแก้ไข ช่อง billing ตาม cart.billing_address ที่บันทึกล่าสุด
-// (ผ่านบน develop ด้วยเพราะเปลี่ยน step แล้ว Addresses mount ใหม่; red ของ AC-295 อยู่ที่ unit `src/sfui-28-billing-sync.test.ts`)
+// SFUI-28 (spec 09 กฎ 112, AC-295): regression — หลังบันทึกแล้วกลับมาแก้ไข ช่อง billing = ที่อยู่ที่บันทึก
+// (ผ่านบน develop ด้วย: การบันทึก (redirect ไป step=delivery) ทำให้ Addresses mount ใหม่ แล้ว defaultValues อ่าน cart ใหม่ — review #766 2026-12-07;
+// edit-address-button/back ไม่ mount ใหม่ — test ถัดไปพิสูจน์ red)
 test("AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก", async ({
   page,
   context,
@@ -211,6 +212,51 @@ test("AC-295: บันทึกแบบติ๊ก → แก้ไข (ไ�
     await expect(page.getByTestId(billingId), billingId).toHaveValue(value)
   }
   expect(loads, "ไม่ reload หน้า").toBe(0)
+})
+
+// SFUI-28 (spec 09 กฎ 112, AC-295 — review #766 2026-12-07): edit-address-button (router.push) ไม่ mount Addresses ใหม่
+// → cart.billing_address ที่เปลี่ยนจากแท็บอื่นขณะ Addresses ยัง mount อยู่ ต้องตามมาที่ช่อง billing (develop: ค้างเป็นค่าเดิม)
+// ช่อง shipping ในกรณีนี้อยู่นอกขอบเขต (บั๊กเดิมของ CORE-52 กฎ 110e — task แยก) จึงไม่ assert
+test("AC-295: บันทึก A → แท็บที่สองบันทึก B → แท็บแรกกดแก้ไข → เลิกติ๊ก → ช่อง billing = B", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000)
+  const customer = await openCheckout(page, context, baseURL!, request)
+  await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+  await expect(page.getByTestId("billing-address-checkbox")).toBeChecked()
+  await page.getByTestId("submit-address-button").click()
+  await expect(page).toHaveURL(/step=delivery/)
+
+  const B = {
+    "shipping-first-name-input": "สมหญิง",
+    "shipping-last-name-input": "รักดี",
+    "shipping-address-input": "11 ถนนสีลม",
+    "shipping-address-2-input": "สีลม",
+    "shipping-city-input": "บางรัก",
+    "shipping-province-input": "กรุงเทพมหานคร",
+    "shipping-postal-code-input": "10500",
+  }
+  const other = await context.newPage()
+  await other.goto(`/${CC}/checkout?step=address`)
+  await expect(other.getByTestId("submit-address-button")).toBeEnabled()
+  await fill(other, B)
+  await expect(other.getByTestId("billing-address-checkbox")).toBeChecked()
+  await other.getByTestId("submit-address-button").click()
+  await expect(other).toHaveURL(/step=delivery/)
+  await other.close()
+
+  await page.getByTestId("edit-address-button").click()
+  await expect(page).toHaveURL(/step=address/)
+  const checkbox = page.getByTestId("billing-address-checkbox")
+  await checkbox.click()
+  await expect(checkbox).not.toBeChecked()
+  for (const [id, value] of Object.entries(B)) {
+    const billingId = id === "shipping-postal-code-input" ? "billing-postal-input" : id.replace("shipping-", "billing-")
+    await expect(page.getByTestId(billingId), billingId).toHaveValue(value)
+  }
 })
 
 test.describe("ไม่มี JS (กฎ 101)", () => {
