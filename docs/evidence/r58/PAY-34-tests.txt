@@ -1,0 +1,93 @@
+# PAY-34 (spec 06 กฎข้อ 35, AC-297; ADR-045 ภาคผนวก ข) — ผล test ในเครื่อง 2026-12-07 (base develop 03690d0d)
+สภาพแวดล้อม e2e: backend :9890 (NODE_ENV=production build, DB medusa_pay34, Redis db 5, ไม่ใช้ Stripe) · storefront :8890 (next build + start)
+
+## Red: unit บน develop (npx vitest run src/cart-add-route.test.ts — test ใหม่ ก่อนแก้ route.ts)
+สาเหตุที่ล้ม = bug จริง: route เดิมไม่อ่าน cart เดิม ลอง createLineItem แล้วเมื่อล้ม (ทุก error ที่ไม่ใช่ 401) สร้าง cart ใหม่ + activateCart ทับ cookie แล้ว 303
+     × variant ไม่มีอยู่ (400) → ข้อความไทย ไม่ส่งข้อความดิบของ backend 36ms
+     × error อื่น (500) → ข้อความไทย ไม่ส่งข้อความดิบของ backend 1ms
+     × (ก) createLineItem ตอบ 500 → ไม่ cart.create, cookie ไม่ถูกทับ, error ไทย 5xx ไม่ redirect 1ms
+     × (ข) createLineItem network error → ไม่ cart.create, cookie ไม่ถูกทับ, error ไทย 5xx ไม่ redirect 1ms
+     × (ค) อ่าน cart เดิมได้ completed_at → cart.create 1 ครั้ง, เพิ่มที่ id ใหม่, cookie = id ใหม่, redirect /th/cart 1ms
+     × (ง) อ่าน cart เดิมได้ 404 → cart.create 1 ครั้ง, เพิ่มที่ id ใหม่, cookie = id ใหม่, redirect /th/cart 1ms
+     × (จ) อ่าน cart เดิมล้ม 5xx → ไม่ cart.create, ไม่เพิ่มสินค้า, cookie ไม่เปลี่ยน, error ไทย 5xx 1ms
+     × (จ) อ่าน cart เดิมล้ม network → ไม่ cart.create, ไม่เพิ่มสินค้า, cookie ไม่เปลี่ยน, error ไทย 5xx 0ms
+     × (ฉ) 401 จากอ่าน cart เดิม → redirect login + session_expired ไม่ cart.create 3ms
+     × (ช) createLineItem 4xx (สต็อกหมด) กับ cart เดิม → 400 + friendlyErrorMessage เดิม, ไม่ cart.create, cookie เดิมคงอยู่ 2ms
+     × (ช) cart ใหม่ที่เพิ่งสร้าง createLineItem ล้ม → error 1 ครั้ง ไม่วนลองซ้ำ 1ms
+     × อ่าน cart เดิมสด (no-store) 1 ครั้ง 1ms
+     × ส่ง metadata ของ cart ให้ sync cookie aff 1 ครั้ง ไม่อ่าน cart ซ้ำ 0ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 303 to be greater than or equal to 400
+AssertionError: expected 303 to be greater than or equal to 500
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+AssertionError: expected 'http://localhost:8000/th/cart' to be 'http://localhost:8000/th/account?add_…' // Object.is equality
+AssertionError: expected 303 to be 400 // Object.is equality
+AssertionError: expected [] to have a length of 1 but got +0
+      Tests  13 failed | 1 passed (14)
+
+## Green: unit หลังแก้ (cart-add-route + core-102 + pay-32 — route/getOrSetCart)
+ ✓ src/cart-add-route.test.ts > POST /[countryCode]/cart/add เมื่อเพิ่มสินค้าไม่สำเร็จ (qa D-1) > variant ไม่มีอยู่ (400) → ข้อความไทย ไม่ส่งข้อความดิบของ backend 57ms
+ ✓ src/cart-add-route.test.ts > POST /[countryCode]/cart/add เมื่อเพิ่มสินค้าไม่สำเร็จ (qa D-1) > error อื่น (500) → ข้อความไทย ไม่ส่งข้อความดิบของ backend 1ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ก) createLineItem ตอบ 500 → ไม่ cart.create, cookie ไม่ถูกทับ, error ไทย 5xx ไม่ redirect 1ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ข) createLineItem network error → ไม่ cart.create, cookie ไม่ถูกทับ, error ไทย 5xx ไม่ redirect 1ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ค) อ่าน cart เดิมได้ completed_at → cart.create 1 ครั้ง, เพิ่มที่ id ใหม่, cookie = id ใหม่, redirect /th/cart 1ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ง) อ่าน cart เดิมได้ 404 → cart.create 1 ครั้ง, เพิ่มที่ id ใหม่, cookie = id ใหม่, redirect /th/cart 1ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (จ) อ่าน cart เดิมล้ม 5xx → ไม่ cart.create, ไม่เพิ่มสินค้า, cookie ไม่เปลี่ยน, error ไทย 5xx 1ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (จ) อ่าน cart เดิมล้ม network → ไม่ cart.create, ไม่เพิ่มสินค้า, cookie ไม่เปลี่ยน, error ไทย 5xx 0ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ฉ) 401 จากอ่าน cart เดิม → redirect login + session_expired ไม่ cart.create 2ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ฉ) 401 จากcreateLineItem → redirect login + session_expired ไม่ cart.create 1ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ช) createLineItem 4xx (สต็อกหมด) กับ cart เดิม → 400 + friendlyErrorMessage เดิม, ไม่ cart.create, cookie เดิมคงอยู่ 2ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ช) cart ใหม่ที่เพิ่งสร้าง createLineItem ล้ม → error 1 ครั้ง ไม่วนลองซ้ำ 0ms
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > อ่าน cart เดิมสด (no-store) 1 ครั้ง 1ms
+ ✓ src/cart-add-route.test.ts > POST /[countryCode]/cart/add เมื่อเพิ่มสำเร็จ (AF-3b) > ส่ง metadata ของ cart ให้ sync cookie aff 1 ครั้ง ไม่อ่าน cart ซ้ำ 0ms
+ Test Files  3 passed (3)
+      Tests  63 passed (63)
+
+## unit storefront ทั้งชุด (pnpm --filter storefront test:unit)
+ Test Files  198 passed (198)
+      Tests  2724 passed (2724)
+
+## e2e:unit (pnpm --filter storefront test:e2e:unit): 353 passed
+## lint + typecheck (pnpm lint && pnpm typecheck): ผ่าน
+
+## e2e ที่อ้าง PDP add / no-JS (grep javaScriptEnabled: false + add-product-button; ไม่มี spec ที่อ้าง path cart/add ตรง)
+npx playwright test --project=chromium e2e/core-24-pdp-quantity.spec.ts e2e/core-102-stale-jwt-401.spec.ts e2e/core-14b-add-variant.spec.ts e2e/sfui-16-select.spec.ts e2e/sfui-26f-checkout-field-errors.spec.ts e2e/sfui-26o-affiliate-no-js.spec.ts e2e/sfui-26n-form-post-no-js.spec.ts
+
+Running 35 tests using 4 workers
+
+[1/35] [chromium] › e2e/sfui-16-select.spec.ts:44:7 › 16a: ฟอร์มคืนสินค้า (AC-43) › return-item-quantity: Enter เปิด, ArrowDown + Enter เปลี่ยนค่า, Escape ไม่เปลี่ยน; เลือกเหตุผลแล้วข้อความ trigger = ข้อความของ item; สูง 36px
+[2/35] [chromium] › e2e/core-102-stale-jwt-401.spec.ts:34:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง
+[3/35] [chromium] › e2e/core-24-pdp-quantity.spec.ts:34:5 › AC-94: (JS) เลือก 3 ใน product-quantity-select แล้วกดเพิ่มลง cart → cart มี line qty 3
+[4/35] [chromium] › e2e/core-14b-add-variant.spec.ts:42:7 › ปิด JavaScript › AC-44: no-JS Add to cart (ไม่เลือกจำนวน) → HTML มีฟอร์ม login ไม่มี add_quantity → ล็อกอินแล้ว cart มี quantity=1
+[5/35] [chromium] › e2e/core-102-stale-jwt-401.spec.ts:65:5 › AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บัญชีใน nav (client navigation) → หน้า login พร้อม notice, cookie ถูกล้าง
+[6/35] [chromium] › e2e/core-102-stale-jwt-401.spec.ts:86:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า
+[7/35] [chromium] › e2e/sfui-16-select.spec.ts:96:7 › 16a: group buy join (AC-43) › selectOptions ของ group-shipping-option มี placeholder เลือกวิธีจัดส่ง และไม่มี item value ว่าง; ทั้งสามช่องสูง 36px
+[8/35] [chromium] › e2e/core-14b-add-variant.spec.ts:95:9 › AC-45 (JS เปิด) › AC-45: ล็อกอินแล้วเปิด /account?add_variant=<ไม่มีจริง> → add-variant-error และ cart ไม่เปลี่ยน (JS on)
+[9/35] [chromium] › e2e/core-24-pdp-quantity.spec.ts:72:7 › ปิด JavaScript › AC-94: (no-JS, ไม่ล็อกอิน) submit (ไม่เลือกจำนวน) และ login → cart มี qty 1
+[10/35] [chromium] › e2e/core-14b-add-variant.spec.ts:95:9 › AC-45 (JS ปิด) › AC-45: ล็อกอินแล้วเปิด /account?add_variant=<ไม่มีจริง> → add-variant-error และ cart ไม่เปลี่ยน (JS off)
+[11/35] [chromium] › e2e/core-102-stale-jwt-401.spec.ts:131:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง
+[12/35] [chromium] › e2e/sfui-16-select.spec.ts:129:7 › SFUI-16b ที่อยู่ที่บันทึกไว้ (เดิม: ประเทศ) › AC-49: 390×844 แตะ shipping-address-select → shipping-address-options อยู่ในจอ เลือกได้ และไม่ล้นแนวนอน
+[13/35] [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:88:5 › AC-266 (1): ตำบลช่องว่างล้วน + อีเมล abc → error ใต้สองช่อง ไม่ส่ง server action ไม่มี address-error-message
+[14/35] [chromium] › e2e/core-24-pdp-quantity.spec.ts:105:5 › qa D-1: (JS) เลือกจำนวนเกิน stock → add-to-cart-error ภาษาไทย ปุ่มและตัวเลือกจำนวนใช้ต่อได้
+[15/35] [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:57:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › login affiliate → POST, 200, path เดิม, URL ไม่มีอีเมล/รหัสผ่าน
+[16/35] [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:80:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › สมัคร affiliate (รหัสสงวน) → POST, 200, path เดิม, URL ไม่มี name/code/email/password
+[17/35] [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:109:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/affiliate/login → 200 + affiliate-login-page
+[18/35] [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:117:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/account/profile (login แล้ว) → 200 + profile-page-wrapper และทุก <form> มี method="post"
+[19/35] [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:62:5 › AC-289 (1): login ถูกต้องแบบไม่มี JS → เข้า portal
+[20/35] [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:86:5 › AC-289 (2): รหัสผ่านผิดแบบไม่มี JS → affiliate-login-error, อีเมลคงค่า, รหัสผ่านว่าง, ฟอร์มสมัครไม่มี error
+[21/35] [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:123:5 › AC-289 (3): สมัครด้วยรหัสสงวนแบบไม่มี JS → error ใต้ช่องรหัส ค่าคง รหัสผ่านว่าง
+[22/35] [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:161:5 › AC-289 (4): สมัครด้วยชื่อช่องว่างล้วนแบบไม่มี JS → affiliate-register-name-error = กรุณากรอก<label>
+[23/35] [chromium] › e2e/sfui-16-select.spec.ts:227:5 › AC-45: เลือก 2 ใน product-select-button → updateLineItem ถูกส่ง 1 ครั้ง, cart ใน backend จำนวน 2, ชื่อที่เข้าถึงได้ จำนวน
+[24/35] [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:123:5 › AC-266 (2): ใบเสร็จแยกว่าง → error ใต้ช่อง billing; เลือกที่อยู่ที่บันทึกไว้ → error ของช่องจัดส่งที่ถูกเติมหาย
+[25/35] [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+[26/35] [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+[27/35] [chromium] › e2e/core-102-stale-jwt-401.spec.ts:195:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c)
+[28/35] [chromium] › e2e/core-102-stale-jwt-401.spec.ts:221:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม
+[29/35] [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:154:5 › AC-266 (4): error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม
+[30/35] [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:187:5 › AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก
+[31/35] [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:220:5 › AC-295: บันทึก A → แท็บที่สองบันทึก B → แท็บแรกกดแก้ไข → เลิกติ๊ก → ช่อง billing = B
+[32/35] [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:265:7 › ไม่มี JS (กฎ 101) › HTML ไม่มี novalidate; ตำบลช่องว่างล้วน (ผ่าน required ของ browser) → server ตอบ error ใต้ช่อง ไม่บันทึก
+[33/35] [chromium] › e2e/sfui-16-select.spec.ts:262:7 › AC-49 (ตะกร้า): มือถือ 390×844 แตะ trigger แล้วกล่องรายการอยู่ในจอ › product-select-button-options อยู่ในจอทั้งกล่อง เลือกได้ และหน้าไม่ล้นแนวนอน
+[34/35] [chromium] › e2e/sfui-16-select.spec.ts:325:9 › 16d: จำนวนบน PDP (AC-46) › ปิด JavaScript › ไม่มี select[name=quantity] ในหน้า และ product-quantity-select แสดง 1
+[35/35] [chromium] › e2e/sfui-16-select.spec.ts:334:7 › 16d: จำนวนบน PDP (AC-46) › เปิด JS: product-quantity-select เป็น button[role=combobox] ชื่อ จำนวน, label อยู่เหนือ trigger, เลือก 3 แล้วเพิ่ม → cart qty 3
+  35 passed (1.2m)

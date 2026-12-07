@@ -17,7 +17,8 @@ export const metadata: Metadata = {
 
 export default async function PageLayout(props: { children: React.ReactNode }) {
   const customer = await retrieveCustomer()
-  const cart = await retrieveCart()
+  // PAY-32 (spec 06 กฎข้อ 34e): อ่านสด — cart ที่ complete แล้ว (data cache ยังถือค่าก่อน complete) ไม่แสดง nudge/banner
+  const cart = await retrieveCart(undefined, undefined, { fresh: true })
   let shippingOptions: StoreCartShippingOption[] = []
 
   if (cart) {

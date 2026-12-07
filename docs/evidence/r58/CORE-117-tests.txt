@@ -1,0 +1,71 @@
+# CORE-117 (spec 01 กฎข้อ 178, AC-299) — ผลทดสอบ
+# prod build (backend medusa start :9170 + next start :8170), chromium 1248, DB medusa_core117, Redis db 11
+# red = storefront build ด้วย addresses/index.tsx ของ develop (ed014acf) + test ใหม่; green = หลังแก้
+
+## RED บน develop — ก่อนแก้โค้ด
+### unit src/core-117-same-as-billing-sync.test.ts ((a)(b)(c) ล้ม; สูตร 4 กรณี, (d), digital-only ผ่าน)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/core-117-same-as-billing-sync.test.ts > CORE-117: checkbox ตามสถานะที่บันทึกเมื่อเปลี่ยนขณะ Addresses ยัง mount (กฎข้อ 178) > (a) ฟอร์มปิดด้วยสถานะติ๊ก → cart บันทึก billing C แยก → เปิดแก้ไข → ไม่ติ๊ก ช่อง billing = C
+Expected: "false"
+Received: "true"
+ FAIL  src/core-117-same-as-billing-sync.test.ts > CORE-117: checkbox ตามสถานะที่บันทึกเมื่อเปลี่ยนขณะ Addresses ยัง mount (กฎข้อ 178) > (b) ฟอร์มปิดด้วย billing แยก → cart บันทึกแบบติ๊ก → เปิดแก้ไข → ติ๊ก ไม่มีช่อง billing
+Expected: "true"
+Received: "false"
+ FAIL  src/core-117-same-as-billing-sync.test.ts > CORE-117: checkbox ตามสถานะที่บันทึกเมื่อเปลี่ยนขณะ Addresses ยัง mount (กฎข้อ 178) > (c) ฟอร์มปิด → สถานะพลิกเป็นไม่ติ๊ก → สรุปที่อยู่ใบเสร็จแสดงชื่อของ C
+Expected: "บริษัท ทดสอบ"
+Received: "ที่อยู่สำหรับออกใบเสร็จใช้ที่อยู่เดียวกับที่อยู่จัดส่ง"
+      Tests  3 failed | 6 passed (9)
+
+### e2e e2e/sfui-26f-checkout-field-errors.spec.ts -g AC-299 (1280×720 + 375×812; (a)(b)(c) ล้มทั้งสองขนาด, (d) ผ่าน)
+  1) [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:420:9 › AC-299 (1280×720) › (a) บันทึก A แบบติ๊ก → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกกดแก้ไข → ไม่ติ๊ก ช่อง billing = C ไม่ reload
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "false"
+    Received: "true"
+  2) [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:443:9 › AC-299 (1280×720) › (b) บันทึกแบบเลิกติ๊ก (C) → แท็บสองติ๊กบันทึก → แท็บแรกกดแก้ไข → ติ๊ก ไม่มีช่อง billing ไม่ reload
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "true"
+    Received: "false"
+  3) [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:464:9 › AC-299 (1280×720) › (c) ฟอร์มปิด: แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ด → สรุปใบเสร็จ = C → กดแก้ไข → ไม่ติ๊ก
+    Error: expect(locator).toContainText(expected) failed
+    Expected substring: "บริษัท ทดสอบ"
+    Received string:    "ที่อยู่สำหรับออกใบเสร็จใช้ที่อยู่เดียวกับที่อยู่จัดส่ง"
+  4) [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:420:9 › AC-299 (375×812) › (a) บันทึก A แบบติ๊ก → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกกดแก้ไข → ไม่ติ๊ก ช่อง billing = C ไม่ reload
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "false"
+    Received: "true"
+  5) [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:443:9 › AC-299 (375×812) › (b) บันทึกแบบเลิกติ๊ก (C) → แท็บสองติ๊กบันทึก → แท็บแรกกดแก้ไข → ติ๊ก ไม่มีช่อง billing ไม่ reload
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "true"
+    Received: "false"
+  6) [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:464:9 › AC-299 (375×812) › (c) ฟอร์มปิด: แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ด → สรุปใบเสร็จ = C → กดแก้ไข → ไม่ติ๊ก
+    Error: expect(locator).toContainText(expected) failed
+    Expected substring: "บริษัท ทดสอบ"
+    Received string:    "ที่อยู่สำหรับออกใบเสร็จใช้ที่อยู่เดียวกับที่อยู่จัดส่ง"
+  6 failed
+  2 passed (1.4m)
+
+## GREEN หลังแก้
+### unit core-117, core-116-shipping-sync, core-52-address-form-state, sfui-28-billing-sync
+ Test Files  4 passed (4)
+      Tests  21 passed (21)
+
+### unit ทั้งชุด storefront: 201 files, 2758 tests passed
+### e2e project unit (support/evidence-budget ฯลฯ): 353 passed
+### lint (0 errors; ไม่มี warning ในไฟล์ที่แตะ) + typecheck ผ่าน; storefront build ผ่าน
+
+### e2e AC-299 (8 test: (a)–(d) × 1280/375)
+  8 passed (47.8s)
+
+### e2e regression (sfui-26f ทั้งไฟล์ + spec ที่อ้าง billing-address-checkbox/billing-address-summary/addresses-section)
+e2e/sfui-26f-checkout-field-errors.spec.ts
+e2e/core-4j-checkout-discount-address.spec.ts
+e2e/ev-7c-digital-only-checkout.spec.ts
+e2e/core-107-long-email.spec.ts
+e2e/core-38-mobile-layout.spec.ts
+e2e/core-52-checkout-guards.spec.ts
+e2e/sfui-11-form-field.spec.ts
+e2e/sfui-12b-checkout-forms.spec.ts
+e2e/sfui-18-thai-address.spec.ts
+e2e/sfui-20-address.spec.ts
+e2e/sfui-21-forms.spec.ts
+  58 passed (2.7m)

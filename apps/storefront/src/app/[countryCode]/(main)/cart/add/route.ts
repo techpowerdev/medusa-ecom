@@ -1,6 +1,6 @@
 import { sdk } from "@lib/config"
-import { syncCartAffiliateToken } from "@lib/data/affiliate"
-import { getAuthHeaders, getCartId } from "@lib/data/cookies"
+import { getOrSetCart } from "@lib/data/cart"
+import { getAuthHeaders } from "@lib/data/cookies"
 import {
   clampLineItemQuantity,
   loginPathForAddToCart,
@@ -48,23 +48,12 @@ const resolveVariantId = async (form: FormData, regionId: string) => {
   )?.id
 }
 
-const addLineItem = async (
-  cartId: string | undefined,
-  regionId: string,
-  variantId: string,
-  quantity: number,
-  headers: Awaited<ReturnType<typeof getAuthHeaders>>
-) => {
-  const id =
-    cartId ??
-    (await sdk.store.cart.create({ region_id: regionId }, {}, headers)).cart.id
-  const { cart } = await sdk.store.cart.createLineItem(
-    id,
-    { variant_id: variantId, quantity },
-    {},
-    headers
-  )
-  return cart
+// PAY-34 (spec 06 กฎข้อ 35b): อ่าน/เพิ่มล้มชั่วคราว (5xx/network) — ไม่สร้าง cart ใหม่ทับ cart เดิม ให้ลูกค้าลองใหม่
+const ADD_RETRY = "เพิ่มสินค้าลงตะกร้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+
+const isClientError = (error: unknown) => {
+  const status = (error as { status?: unknown } | null)?.status
+  return typeof status === "number" && status >= 400 && status < 500
 }
 
 /** No-JavaScript add-to-cart: the product page form posts here. */
@@ -103,48 +92,33 @@ export async function POST(
     return NextResponse.redirect(`${getRequestOrigin(request)}${withSessionExpiredNotice(loginPath)}`, 303)
   }
 
-  const existingCartId = await getCartId()
+  // PAY-34 (spec 06 กฎข้อ 35a/d): getOrSetCart สร้าง cart ใหม่ + ตั้ง cookie เฉพาะเมื่อยืนยันแล้วว่า cart เดิมใช้ไม่ได้
+  // (ไม่มี cookie/404/complete แล้ว) และ sync cookie `aff` เอง; อ่านล้ม → throw โดยไม่แตะ cookie
   let cart: HttpTypes.StoreCart
   try {
-    cart = await addLineItem(
-      existingCartId,
-      region.id,
-      variantId,
-      quantity,
-      headers
-    )
+    cart = await getOrSetCart(countryCode)
   } catch (error) {
     if (isSessionExpiredError(error)) {
       return sessionExpired()
     }
-    if (!existingCartId) {
-      console.error(error)
-      return new NextResponse(friendlyErrorMessage(error, ADD_FAILED), {
-        status: 400,
-      })
-    }
-    // The stored cart may be completed or belong to another region.
-    try {
-      cart = await addLineItem(
-        undefined,
-        region.id,
-        variantId,
-        quantity,
-        headers
-      )
-    } catch (retryError) {
-      if (isSessionExpiredError(retryError)) {
-        return sessionExpired()
-      }
-      console.error(retryError)
-      return new NextResponse(friendlyErrorMessage(retryError, ADD_FAILED), {
-        status: 400,
-      })
-    }
+    console.error(error)
+    return new NextResponse(ADD_RETRY, { status: 503 })
   }
 
-  // AF-2: cookie `aff` → cart metadata.affiliate_token (AF-3b: ใช้ metadata จากผลการเพิ่ม ไม่อ่าน cart ซ้ำ)
-  await syncCartAffiliateToken(cart.id, cart.metadata, headers)
+  // ไม่ retry ด้วย cart ใหม่ไม่ว่าล้มด้วยเหตุใด (กฎข้อ 35b)
+  try {
+    await sdk.store.cart.createLineItem(cart.id, { variant_id: variantId, quantity }, {}, headers)
+  } catch (error) {
+    if (isSessionExpiredError(error)) {
+      return sessionExpired()
+    }
+    console.error(error)
+    return isClientError(error)
+      ? new NextResponse(friendlyErrorMessage(error, ADD_FAILED), { status: 400 })
+      : new NextResponse(ADD_RETRY, { status: 503 })
+  }
+
+  // cookie = cart ที่เพิ่งเพิ่มสินค้า (id เดิมหรือ id ที่ getOrSetCart ตั้งแล้ว — ไม่ทับใบอื่น) + ล้าง cache ของ carts
   await activateCart(cart.id)
 
   return NextResponse.redirect(

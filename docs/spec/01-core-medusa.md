@@ -3711,3 +3711,88 @@ none — คำตัดสินของ planner (แก้ได้ถ้า 
 (2) "คำนวณในขั้นถัดไป" ใช้ข้อความเดียวรวมถึงขั้น delivery ก่อนเลือก (ข้อความ owner); (3) จำนวนบน PDP จำด้วย `sessionStorage` ต่อแท็บ 30 นาที (ไม่แตะ URL ของ AC-209);
 (4) nav หน้า dynamic อ่าน cart แบบไม่ cache (+1 request ต่อการ render หน้า dynamic ที่มี cookie cart); (5) vouchers คงรูปปุ่มก่อน/ถัดไป (ไม่เปลี่ยนเป็นเลขหน้า) เพื่อคง testid/e2e เดิม;
 (6) CORE-114 แก้ด้วยการย้าย state "ไปต่อเมื่อ session มา" ขึ้นไปที่ holder ของ CORE-112 ไม่ใช่เลิกสลับ `Elements` ↔ `<div>` (การสลับ/key จำเป็นตามกฎข้อ 75c, CORE-52, PAY-27a)
+
+## Follow-up รอบ 58 — error ของปุ่มลบดันคอลัมน์ราคาใน `/cart` (2026-12-07 — owner สั่ง)
+Status: accepted (owner 2026-12-07 สั่งแก้) · ที่มา: qa #716 / builder CORE-105 — ยังจริงบน v0.7.0 · ต่อจากกฎข้อ 175; AC-293 (AC-291–292 = spec 06, AC-294–295 = spec 09)
+Goal (owner's words): `/cart` ที่ 1280 ข้อความ `cart-item-remove-error` ต้องไม่ดันคอลัมน์ราคาออกขอบ
+Out of scope: cart dropdown, `items-table` ของ checkout, `product-error-message`
+
+สาเหตุ: `modules/cart/components/item/index.tsx:150` กล่องปุ่มลบ + จำนวนเป็น `w-max max-w-full` และ `DeleteButton` ใช้ `contents!` ทำให้ `FieldError` (`basis-full`,
+`modules/common/components/delete-button/index.tsx:86`) เป็น flex item ของกล่อง → กล่องกว้างเท่าข้อความบรรทัดเดียว และ `max-w-full` (เปอร์เซ็นต์) ไม่จำกัดความกว้างขั้นต่ำของเซลล์ตาราง
+
+### What Medusa already gives us (รอบ 58)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| แถวตะกร้า/ข้อความ error | `Table`, `FieldError` ของ shadcn | ใช้ตามเดิม — แก้ className ของผู้ใช้เท่านั้น |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (รอบ 58)
+176. (CORE-115) `/cart` (`type="full"`): ข้อความ error ของปุ่มลบทุกความยาวตัดบรรทัดภายในคอลัมน์จำนวน — ตารางไม่ล้น container และคอลัมน์ราคาอยู่ในตาราง
+     - แนวที่เสนอ: จำกัดกล่องด้วยความกว้างคงที่ที่ ≥ small (เช่น `small:max-w-64`) และคง `max-w-full` ที่ < small
+     - คงเดิม: ไม่มี error กล่องกว้าง 112px (core-42); ข้อความสั้น `REMOVE_FAILED_MESSAGE` สูง ≤ 2 บรรทัดและไม่ทับปุ่ม (AC-100)
+177. (CORE-116; owner 2026-12-07 — review #766; บั๊กเดิมของ CORE-52 กฎข้อ 110e; คู่กับ spec 09 กฎ 112) ช่อง `shipping_address.*` และ `email` ของฟอร์มที่อยู่ใน checkout ตามค่าที่บันทึกใน cart
+     เมื่อ cart เปลี่ยนจากอีกแท็บขณะ `Addresses` ยัง mount อยู่ (`edit-address-button`/ย้อนกลับ ไม่ mount ใหม่ — Next 16.3.8):
+     - สาเหตุ: `shipping-address/index.tsx:105-116` sync เฉพาะเมื่อ `ShippingAddress` mount อยู่ และ `lastSavedKey` เริ่มจากค่าปัจจุบันทุกครั้งที่ mount — ตอนฟอร์มปิด (ไม่ mount) cart เปลี่ยนเป็น B แล้ว
+       เปิดฟอร์มใหม่ `ShippingAddress` mount ด้วย key = B จึงไม่ `setValue` ขณะที่ฟอร์มของ `Addresses` ยังถือ A
+     - `digitalOnly` (ไม่มีช่อง shipping — EV-7c): ข้ามการ sync ช่อง shipping, sync เฉพาะอีเมล (ช่องอีเมลอยู่ใน `BillingAddress` ของฟอร์ม digital-only)
+     - แนวที่เสนอ: ย้ายการ sync (ที่อยู่จัดส่ง + อีเมล) ไปที่ `Addresses` ซึ่ง mount ตลอด แบบเดียวกับ billing ของ SFUI-28 (กฎ 112 spec 09) — กติกาเดิมของ 110e คงไว้: cart refresh ที่ค่าเดิม (object ใหม่) ไม่ทับค่าที่ผู้ใช้พิมพ์ค้าง;
+       ค่าที่เลือกจากที่อยู่ที่บันทึกไว้ (`AddressSelect`) ยังทำงานเดิม
+     - เลือก spec 01 (ไม่ใช่ spec 09) เพราะเป็นพฤติกรรมของกฎ 110e ที่นี่ และหัวข้อรอบ 58 ของ spec 01 มีตาราง task อยู่แล้ว; กฎ 112 ของ spec 09 ยังเป็นของ billing
+     - กฎนี้และกฎ 112 คุมเฉพาะค่าในช่อง — checkbox `same_as_billing` อยู่ในกฎข้อ 178
+178. (CORE-117; owner 2026-12-07 — qa #771 O-1; คู่กับกฎ 177 และ spec 09 กฎ 112) checkbox `same_as_billing` (`billing-address-checkbox`) ของฟอร์มที่อยู่ใน checkout
+     ตามสถานะที่บันทึกใน cart เมื่อสถานะนั้นเปลี่ยนขณะ `Addresses` ยัง mount อยู่:
+     - สถานะที่บันทึก = สูตรเดียวกับ `defaultValues` (ทำแล้วใน #773 เป็นฟังก์ชัน local `savedSameAsBilling(cart)` ใน `addresses/index.tsx` — ไม่ export): มีทั้ง `cart.shipping_address` และ `cart.billing_address` → `compareAddresses(shipping, billing)`
+       (เทียบ 10 field รวม `phone`, null = "") ไม่มีอย่างใดอย่างหนึ่ง → `true` — ใช้ฟังก์ชันเดียวทั้ง `defaultValues` และการ sync
+     - sync เฉพาะเมื่อสถานะที่บันทึกเปลี่ยน (`true`↔`false`) แบบ ref ของกฎ 112/177: cart refresh ที่สถานะเดิม (เช่น ใส่/ลบโค้ดส่วนลด, อีกแท็บบันทึกที่อยู่ใหม่โดยสถานะคงเดิม)
+       ไม่ทับการติ๊ก/เลิกติ๊กที่ผู้ใช้ทำค้างไว้
+     - ข้อเท็จจริง Next 16.3.8 (กฎ 112 spec 09): บันทึก (redirect ไป `step=delivery`) → `Addresses` mount ใหม่ (`defaultValues` คำนวณจาก cart ใหม่อยู่แล้ว);
+       `edit-address-button` (`router.push`) และ back → **ไม่** mount ใหม่ — บั๊กเกิดในกรณีนี้: checkbox ค้างค่าเดิม (เช่น ติ๊ก) ขณะ cart มี billing แยก → บันทึกต่อ = billing ถูกทับด้วยที่อยู่จัดส่งเงียบๆ
+     - effect อยู่ใน `Addresses` (checkbox อยู่ใน `ShippingAddress` ที่ mount เฉพาะตอนฟอร์มเปิด) ถัดจาก effect ของกฎ 112/177; ค่าในช่อง billing มาจากกฎ 112 (ไม่แตะ)
+     - สรุปที่อยู่ตอนฟอร์มปิด (`billing-address-summary` ใช้ `sameAsBilling` จากฟอร์ม) จึงตาม cart ด้วย
+     - `digitalOnly` (EV-7c): ไม่มี checkbox → ข้าม sync นี้
+     - ยอมรับ: อีกแท็บเลิกติ๊กแต่กรอก billing เท่ากับที่อยู่จัดส่งทุก field → สถานะที่บันทึก = `true` → checkbox ติ๊ก (เหมือนตอน mount ใหม่)
+     - ไม่เปลี่ยน `setAddresses`/schema
+
+### Acceptance criteria (รอบ 58)
+- ☑ AC-293 (CORE-115 #764, กฎข้อ 176) e2e `e2e/core-115-remove-error-width.spec.ts` (prod build, 1280×720, 1024×768, 375×812): `/th/cart` กดลบโดย server action ตอบ 500
+  (helper เดียวกับ `core-19c`) แล้วแทนข้อความของ `cart-item-remove-error` ด้วย `CART_EDIT_PAID_MESSAGE` (import — ข้อความยาวสุดของทางนี้; ใช้ตรวจ layout):
+  `[data-slot=table-container]` มี `scrollWidth ≤ clientWidth`, `right` ของ `product-unit-price` ≤ `right` ของ container, หน้าไม่เลื่อนแนวนอน (**ล้มบน develop** ที่ 1280)
+- ☑ AC-298 (CORE-116 #771, กฎข้อ 177) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-295 ที่ราว `:217-260`; prod build; ใช้ `openCheckout`/`fill` เดิม):
+  แท็บแรกบันทึกที่อยู่ A (ติ๊ก `same_as_billing`) → แท็บที่สองบันทึก B (`other = await context.newPage()` แบบ AC-295) → แท็บแรกกด `edit-address-button` (ไม่ reload) →
+  `shipping-first-name-input`, `shipping-last-name-input`, `shipping-address-input`, `shipping-address-2-input`, `shipping-city-input`, `shipping-province-input`, `shipping-postal-code-input` = ค่า B
+  (**ล้มบน develop** — ค้างเป็น A) และ `shipping-email-input` = อีเมลที่บันทึกล่าสุด (ให้แท็บสองบันทึกอีเมลต่างจากแท็บแรกเพื่อให้ assert ได้); ไม่ reload หน้า (นับ `framenavigated`/`loads` แบบ AC-295);
+  กรณีควบคุม: พิมพ์ค้างในช่องจัดส่งแล้ว cart refresh ด้วยค่าเดิม (ใส่โค้ดส่วนลด) → ค่าที่พิมพ์ไม่ถูกทับ (กฎ 110e เดิม — `core-4j-checkout-discount-address` ผ่าน);
+  เคส digital-only (cart เฉพาะสินค้า digital): แท็บสองบันทึกอีเมลใหม่ → แท็บแรกเปิดแก้ไข → `billing-email-input` = อีเมลใหม่ และไม่มีช่อง shipping ให้ assert (ไม่ error จาก sync ช่อง shipping);
+  AC-295 และ unit `src/core-52-address-form-state.test.ts` ผ่าน
+- ☑ AC-299 (CORE-117 #773, กฎข้อ 178) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-298; prod build; ใช้ `openCheckout`/`fill`/`SHIPPING` เดิม;
+  แท็บสอง = `context.newPage()` แบบ AC-295; ใส่โค้ดส่วนลด = `add-discount-button` → `discount-input` → `discount-apply-button` แล้วรอ `discount-row` แบบ `core-4j-checkout-discount-address`;
+  สถานะ checkbox ตรวจด้วย `aria-checked` ของ `billing-address-checkbox`; รันทั้ง 1280×720 และ 375×812; ไม่ reload หน้า — นับ `load` แบบ AC-298):
+  (a) แท็บแรกบันทึก A แบบติ๊ก → แท็บสองเลิกติ๊ก กรอก billing C (ต่างจาก A) บันทึก → แท็บแรกกด `edit-address-button` → `aria-checked="false"`,
+      `billing-first-name-input` … `billing-postal-input` = C (**ล้มบน develop** — ยังติ๊ก)
+  (b) กลับทิศ: แท็บแรกบันทึกแบบเลิกติ๊ก (billing C) → แท็บสองติ๊กแล้วบันทึก → แท็บแรกกดแก้ไข → `aria-checked="true"` และไม่มี `billing-first-name-input` (**ล้มบน develop**)
+  (c) cart refresh ตอนฟอร์มปิด: แท็บแรกบันทึก A แบบติ๊ก (อยู่ `step=delivery`) → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ดส่วนลด → `billing-address-summary` มีชื่อของ C
+      (ไม่ใช่ข้อความ "ใช้ที่อยู่เดียวกับ…") → กดแก้ไข → `aria-checked="false"` (**ล้มบน develop**)
+  (d) กรณีควบคุม (cart refresh สถานะเดิมไม่ทับ): ที่ `step=address` หลังบันทึกแบบติ๊ก ผู้ใช้เลิกติ๊ก (ไม่บันทึก) → ใส่โค้ดส่วนลด → ยัง `aria-checked="false"` และ `billing-first-name-input` มองเห็น;
+      กลับกัน หลังบันทึกแบบเลิกติ๊ก ผู้ใช้ติ๊ก (ไม่บันทึก) → ใส่โค้ด → ยัง `aria-checked="true"`
+  AC-295, AC-298, `core-4j-checkout-discount-address`, unit `src/core-52-address-form-state.test.ts` และ `src/core-116-shipping-sync.test.ts` ผ่าน
+
+### Test plan (รอบ 58)
+e2e + qa: AC-293 · regression: `core-19c-delete-button-error`, `core-42*`, `core-47-cart-375-long-title`, `core-105-cart-row-long-title`, `sfui-21d-alert`,
+`sfui-24c-line-rows`, `core-14g-action-stale-jwt`, `fs-34-split-rows` + grep `product-delete-button` ใน `e2e/`
+· CORE-117: AC-299 (โค้ดส่วนลดใช้ `createPromotion` จาก `e2e/support/promotion.ts` (#773 ย้ายจาก local ของ `core-4j`) + ลบใน `finally`) · regression: AC-266/295/298 ทั้งไฟล์ `sfui-26f-checkout-field-errors`, `core-4j-checkout-discount-address`
++ grep `billing-address-checkbox`/`addresses-section` ใน `e2e/` · unit `src/core-117-same-as-billing-sync.test.ts`: สูตรสถานะที่บันทึก (shipping/billing null, ต่างกันแค่ `phone`, null = "")
+
+### Tasks (รอบ 58)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends |
+|----|------|------|------|----|---------|
+| CORE-115 | ☑ #764 — error ของปุ่มลบไม่ดันคอลัมน์ราคา (กฎข้อ 176) | `modules/cart/components/item/index.tsx`, e2e ใหม่ | ~3 LOC + ~80 test | AC-293 | PR เอกสารรอบ 58 |
+| CORE-116 | ☑ #771 — ช่อง shipping/อีเมลของ checkout ตาม cart ที่บันทึกล่าสุดเมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 177; owner 2026-12-07, review #766) | `modules/checkout/components/{addresses,shipping-address}/index.tsx`, unit `src/core-116-shipping-sync.test.ts`, `e2e/sfui-26f-checkout-field-errors.spec.ts` (evidence: REPORT + screenshot `ac298-*.png` ของ qa ที่ `docs/evidence/r58/CORE-116/`; screenshot ที่ e2e AC-298 บันทึกเมื่อ `E2E_SAVE_EVIDENCE=1` ไปลง `docs/evidence/storefront-forms-r57/SFUI-26f/` ตาม `evidenceTarget` ระดับไฟล์ — ไม่ย้าย) | ~25 LOC + ~90 test | AC-298 | SFUI-28 ☑ (merge แล้ว — ใช้รูปแบบ sync ใน `Addresses`) |
+| CORE-117 | ☑ #773 — checkbox `same_as_billing` ของ checkout ตามสถานะที่บันทึกใน cart เมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 178; owner 2026-12-07, qa #771 O-1) | `modules/checkout/components/addresses/index.tsx` (+ `shipping-address/index.tsx` เฉพาะ comment), unit `src/core-117-same-as-billing-sync.test.ts`, `e2e/sfui-26f-checkout-field-errors.spec.ts`, `e2e/support/promotion.ts` (ย้าย `createPromotion` จาก `core-4j`) | ~20 LOC + ~150 test | AC-299 | CORE-116 ☑ (#771) |
+
+∥ กับ PAY-32, SFUI-27, SFUI-28 (ไม่มีไฟล์ร่วม) · evidence `docs/evidence/r58/{CORE-115,CORE-116,CORE-117}/` — screenshot ของ describe AC-299 ลง `r58/CORE-117/`
+(override `evidenceTarget` ใน describe); AC-298 ใช้ `evidenceTarget` ระดับไฟล์ (`storefront-forms-r57/SFUI-26f`) ดูแถว CORE-116
+
+### Open questions (รอบ 58)
+none

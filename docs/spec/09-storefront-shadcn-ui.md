@@ -1636,6 +1636,73 @@ LOC ไม่นับไฟล์ที่ CLI สร้าง, lockfile แล
 - ~~Q-R57-5~~ = **ย้าย `group-join` ด้วยให้ครบทุกจุด** (ข้อเสนอเดิมของ planner คือไม่ย้าย) → กฎ 107, AC-279, SFUI-26l
 - ~~Q-R57-7~~ = **ข ทำ login/สมัคร affiliate เป็น progressive** (owner 2026-12-02; planner เสนอ ก) → กฎ 110, AC-288–AC-290, SFUI-26o, ADR-043 ภาคผนวก ข (กฎ 109 ยังทำตามเดิมสำหรับฟอร์มอื่นที่ต้องมี JS)
 
+## Follow-up รอบ 58 — focus ใต้ header และที่อยู่ใบเสร็จใน checkout (2026-12-07 — owner สั่ง)
+Status: accepted (owner 2026-12-07 สั่งแก้) · ที่มา: qa #743 (`docs/evidence/storefront-forms-r57/SFUI-26i/REPORT.md`), review #751 N2 — ยังจริงบน v0.7.0 ·
+ต่อจากกฎ 110; AC-294–295 (AC-291–292 = spec 06, AC-293 = spec 01)
+Goal (owner's words): ช่องที่ผิดที่ถูก focus ต้องเห็น label (ไม่โดน header บัง); เลิกติ๊ก `same_as_billing` แล้วช่อง billing แสดง `cart.billing_address`
+Out of scope: notice `session_expired` ถูก header บัง (backlog รอบ 56); backlog รอบ 57 ข้ออื่น (รวม N3/N4, Q-R57-C1..C3)
+
+### สาเหตุ (path ใต้ `apps/storefront/src/`)
+- focus: `lib/hooks/use-action-form.ts` ให้ RHF เรียก `focus()` ซึ่ง browser นับช่องใต้ header sticky (`modules/layout/templates/nav/index.tsx:16-17`, สูง 64px)
+  ว่า "เห็นแล้ว" จึงไม่เลื่อน และไม่มี `scroll-margin`/`scroll-padding` ใน `src/`
+- billing: `modules/checkout/components/addresses/index.tsx:50-63` ตั้ง `billing_address` จาก cart ครั้งเดียวตอน mount (`defaultValues`);
+  `Addresses` ไม่ unmount เมื่อเปลี่ยนขั้น และการ sync จาก cart (`shipping-address/index.tsx:105-116`) ครอบเฉพาะ `shipping_address`/อีเมล
+
+### What Medusa already gives us
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| focus ช่องที่ผิด | `useActionForm` ของเรา (react-hook-form) | ขยาย — CSS `scroll-margin-top` (ไม่เขียน scroll เอง) |
+| ค่าที่อยู่ใบเสร็จ | `cart.billing_address` + `addressValues` | ใช้ตามเดิม |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (ต่อจากกฎ 110)
+111. (SFUI-27) ทุกฟอร์มที่ใช้ `useActionForm`: หลัง submit ไม่ผ่าน (error จาก client หรือ server) label ของช่องที่ได้ focus อยู่ใต้ขอบล่างของ header sticky ทั้งก้อน
+     - ทำที่จุดเดียว: `formProps` ใส่ attribute `data-action-form` และ `src/styles/globals.css` ตั้ง `scroll-margin-top` (≥ ความสูง header + label + ระยะห่าง, ~7rem)
+       ให้ control ที่ focus ได้ภายใน (`input`, `textarea`, `select`, `[role=checkbox]`, `[role=radio]`, `[role=combobox]`); ไม่ใช้ selector `[aria-invalid]`
+       (RHF focus ก่อน re-render ได้) และไม่แก้ `src/components/ui/*`
+     - ถ้า browser ของ e2e ไม่ใช้ `scroll-margin` กับ `focus()` ให้ builder รายงานก่อนเปลี่ยนวิธี
+     - layout/ระยะที่เห็นไม่เปลี่ยน
+112. (SFUI-28) ฟอร์มที่อยู่ของ checkout: เมื่อค่า `billing_address` ที่บันทึกใน cart เปลี่ยน → ค่า `billing_address.*` ของฟอร์มตาม cart
+     (แบบเดียวกับ shipping ของ CORE-52 กฎข้อ 110e spec 01 — cart refresh ที่ค่าเดิมไม่ทับค่าที่พิมพ์ค้าง)
+     - effect อยู่ใน `Addresses` (ช่อง billing ไม่ mount ขณะติ๊ก `same_as_billing`); ไม่เปลี่ยน `setAddresses`/schema
+     - ยอมรับ: พิมพ์ billing ค้างไว้ → ติ๊ก → บันทึกโดย `cart.billing_address` ไม่เปลี่ยนค่า → ค่าที่พิมพ์ยังอยู่ในฟอร์ม
+     - ข้อเท็จจริง (review #766 2026-12-07, probe DOM marker บน prod build ทั้ง develop และ PR): บันทึกที่ `step=address` (server action `redirect`
+       ไป `step=delivery`) → `Addresses` **mount ใหม่** (`defaultValues` อ่าน cart ใหม่); `edit-address-button` (`router.push`) และ back → **ไม่ mount ใหม่**
+       (Next 16.3.8 ไม่นับ search params ใน state key ของ page segment) — บั๊กเกิดเมื่อ `cart.billing_address` เปลี่ยนขณะ `Addresses` ยัง mount อยู่
+       ไม่ว่าอยู่ step ไหน (เช่น อีกแท็บบันทึกที่อยู่ระหว่างที่แท็บนี้อยู่ `step=delivery` แล้วกดแก้ไข)
+     - ช่อง shipping ในกรณีเดียวกันยังค้างค่าเดิม (บั๊กเดิมของ CORE-52 กฎ 110e — `ShippingAddress` mount ใหม่แล้ว `lastSavedKey` เริ่มจากค่าปัจจุบัน) นอกขอบเขต SFUI-28
+     - กฎนี้คุมเฉพาะค่าในช่อง billing — checkbox `same_as_billing` ตามกฎข้อ 178 spec 01 (CORE-117)
+
+### Acceptance criteria (ต่อจาก AC-290)
+- ☑ AC-294 (SFUI-27 #765, กฎ 111) e2e `e2e/sfui-27-focus-under-header.spec.ts` (prod build, 375×812): ในฟอร์ม (ก) แก้ชื่อในโปรไฟล์ (`/th/account/profile`)
+  และ (ข) สมัครสมาชิก: ทำให้ช่องแรกผิด → เลื่อนหน้าจน `getBoundingClientRect().top` ของ input อยู่ระหว่าง 0–70px → `form.requestSubmit()` (ไม่คลิก กัน Playwright เลื่อนเอง)
+  → ช่องนั้นได้ focus และ `top` ของ label ≥ `bottom` ของ `<header>` และ `elementFromPoint` กลาง label เป็น label นั้น (**ล้มบน develop**);
+  unit Vitest `use-action-form`: `formProps` มี `data-action-form`; e2e `sfui-26*field-error*.spec.ts` (ที่ตรวจ focus) ผ่าน
+- ☑ AC-295 (SFUI-28 #766, กฎ 112) unit Vitest render `Addresses` ของจริง (Checkbox ของ shadcn จริง): mount ด้วย cart ที่ shipping = billing = A (ติ๊ก `same_as_billing` ตอน mount — สภาพจริงก่อนบันทึก) → rerender ด้วย cart ที่บันทึก
+  shipping = billing = B → เลิกติ๊ก `billing-address-checkbox` → `billing-first-name-input` ฯลฯ = B (**ล้มบน develop** — A); พิมพ์ค้างแล้ว rerender ด้วย cart object ใหม่
+  ค่าเดิม → ค่าที่พิมพ์คงอยู่; e2e ใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (review #766 2026-12-07): (ก) **ตัวพิสูจน์** บันทึก A แบบติ๊ก → `step=delivery` →
+  แท็บที่สองใน context เดียวกันบันทึก B → แท็บแรกกด `edit-address-button` → เลิกติ๊ก → ช่อง billing = B (**ล้มบน develop** — A); (ข) regression บันทึกแบบติ๊ก →
+  `edit-address-button` โดยไม่ reload → เลิกติ๊ก → ช่อง billing = ที่อยู่ที่บันทึก (ผ่านบน develop ด้วย เพราะการบันทึก redirect แล้ว `Addresses` mount ใหม่ — กฎ 112 ข้อเท็จจริง)
+
+### Test plan
+unit Vitest: AC-294 (attribute), AC-295 · e2e prod build + qa: AC-294, AC-295 ·
+regression: SFUI-27 = e2e ของฟอร์มทุกตัวที่ใช้ `useActionForm` (`sfui-26*`, `sfui-12*`, `sfui-21-forms`, `affiliate-portal`, `core-20*` return);
+SFUI-28 = `sfui-26f-checkout-field-errors`, `core-4j-checkout-discount-address`, `core-52-checkout-guards`, `core-41-checkout-first-step`, `sfui-12b-checkout-forms`,
+`sfui-18-thai-address`, `sfui-20-address`, `ev-7c-digital-only-checkout`, `ev-7d-digital-only-totals`, `core-38-mobile-layout`, unit `src/core-52-address-form-state.test.ts`
+
+### Tasks (รอบ 58)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends |
+|----|------|------|------|----|---------|
+| SFUI-27 | ☑ #765 — label ของช่องที่ focus ไม่ถูก header บัง (กฎ 111) | `lib/hooks/use-action-form.ts` (+ test), `styles/globals.css`, e2e ใหม่ | ~10 LOC + ~100 test | AC-294 | PR เอกสารรอบ 58 |
+| SFUI-28 | ☑ #766 — ช่อง billing ตาม `cart.billing_address` ที่บันทึกล่าสุด (กฎ 112) | `modules/checkout/components/addresses/index.tsx`, unit ใหม่, `e2e/sfui-26f-checkout-field-errors.spec.ts` | ~15 LOC + ~100 test | AC-295 | PR เอกสารรอบ 58 |
+
+ขนานกันได้ (∥) และ ∥ กับ PAY-32, CORE-115 · evidence `docs/evidence/r58/<TASK>/`
+
+### Open questions (รอบ 58)
+none
+
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),
   D4 = ก, D5 = ก; ความสูงช่อง 36px ตาม default ของ shadcn; เพิ่มกติกาการจัดวาง (กฎ 37, AC-37) — breakpoint ตาม class มาตรฐานของ Tailwind: คู่ช่องตั้งแต่ `md:` (owner 2026-11-27)

@@ -34,9 +34,11 @@ import { setCartCookie } from "./active-cart"
 import { syncCartAffiliateToken } from "./affiliate"
 import { getLocale } from "./locale-actions"
 import { createPaymentSession } from "./payment"
+import { findOrderIdByCart } from "./orders"
 import { medusaFetch } from "./medusa-fetch"
 import { expireSession, redirectIfSessionExpired } from "./session"
 import { loginPathForAddToCart } from "@lib/util/pending-add-to-cart"
+import { CART_ID_RE } from "@lib/util/login-return"
 import { isSessionExpiredError } from "@lib/util/login-notice"
 import {
   PAYMENT_ALREADY_COMPLETED,
@@ -54,6 +56,9 @@ import {
  * pre-mutation cache entry (CORE-19a).
  * @param distinguishUnreadable - CORE-97 (spec 01 กฎข้อ 153c — ทางของ nav): ไม่มี cookie/404 → `null` (ไม่มี cart)
  * แต่ error อื่น (5xx/network/401) → `undefined` (อ่านไม่ได้) แทนการรวมเป็น `null`; ผู้เรียกอื่นไม่ส่ง → `null` ทุก error เหมือนเดิม
+ * @param includeCompleted - PAY-32 (spec 06 กฎข้อ 34a, ADR-045): cart ที่มี `completed_at` = ไม่มี cart (`null`) เว้นผู้เรียกส่ง option นี้
+ * (เฉพาะหน้า cart และ checkout ที่ต้องรู้ว่าตะกร้าถูกสั่งซื้อไปแล้ว)
+ * @param throwUnauthorized - PAY-32 (กฎข้อ 34b): 401 → throw error เดิม (ให้ server action ไปทาง login ของกฎข้อ 164a) แทน `undefined`
  * @returns The cart object if found, or null if not found.
  */
 export async function retrieveCart<Distinguish extends boolean = false>(
@@ -62,13 +67,22 @@ export async function retrieveCart<Distinguish extends boolean = false>(
   {
     fresh = false,
     distinguishUnreadable,
-  }: { fresh?: boolean; distinguishUnreadable?: Distinguish } = {}
+    includeCompleted = false,
+    throwUnauthorized = false,
+  }: {
+    fresh?: boolean
+    distinguishUnreadable?: Distinguish
+    includeCompleted?: boolean
+    throwUnauthorized?: boolean
+  } = {}
 ): Promise<HttpTypes.StoreCart | null | (Distinguish extends true ? undefined : never)> {
   const id = cartId || (await getCartId())
   fields ??=
     "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.requires_shipping, *promotions, +shipping_methods.name" +
     // SFUI-24a (spec 01 กฎข้อ 158f): ภาษีที่ต้องบวกเพิ่มของรายการที่ไม่รวม VAT (price-breakdown)
     ", +items.tax_total, +shipping_methods.total, +shipping_methods.tax_total"
+  // PAY-32 (กฎข้อ 34a): ขอ `completed_at` เสมอ — ต้องมี `+` ไม่งั้นแทน default fields
+  fields += ",+completed_at"
 
   if (!id) {
     return null
@@ -91,13 +105,18 @@ export async function retrieveCart<Distinguish extends boolean = false>(
       headers,
       ...(fresh ? { cache: "no-store" } : { next, cache: "force-cache" }),
     })
-    .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
-    .catch((error: { status?: unknown } | null) =>
-      distinguishUnreadable && error?.status !== 404
+    .then(({ cart }: { cart: HttpTypes.StoreCart }) => (cart.completed_at && !includeCompleted ? null : cart))
+    .catch((error: { status?: unknown } | null) => {
+      if (throwUnauthorized && isSessionExpiredError(error)) {
+        throw error
+      }
+      return distinguishUnreadable && error?.status !== 404
         ? (undefined as Distinguish extends true ? undefined : never)
         : null
-    )
+    })
 }
+
+const CART_UNAVAILABLE = "ไม่สามารถสร้างหรือเรียกดูตะกร้าสินค้าได้ กรุณาลองใหม่อีกครั้ง"
 
 export async function getOrSetCart(countryCode: string) {
   const region = await getRegion(countryCode)
@@ -106,7 +125,18 @@ export async function getOrSetCart(countryCode: string) {
     throw new Error(`ไม่พบภูมิภาคสำหรับประเทศ ${countryCode}`)
   }
 
-  let cart = await retrieveCart(undefined, "id,region_id,metadata")
+  // PAY-32 (กฎข้อ 34b): อ่านสด — สร้าง cart ใหม่เฉพาะ `null` ที่ยืนยันแล้ว (ไม่มี cookie / 404 / complete แล้ว);
+  // อ่านล้ม (5xx/network) → ล้มการเพิ่มสินค้า ไม่ถอยไปอ่าน cache ไม่แตะ cookie (กันสร้าง cart ใหม่ทับ cart จริงที่ยังไม่จบ);
+  // 401 → throw ให้ addToCart ไปทาง login เดิม (กฎข้อ 164a)
+  let cart = await retrieveCart(undefined, "id,region_id,metadata", {
+    fresh: true,
+    distinguishUnreadable: true,
+    throwUnauthorized: true,
+  })
+
+  if (cart === undefined) {
+    throw new Error(CART_UNAVAILABLE)
+  }
 
   const headers = {
     ...(await getAuthHeaders()),
@@ -202,7 +232,7 @@ export async function addToCart({
   }
 
   if (!cart) {
-    throw new Error("ไม่สามารถสร้างหรือเรียกดูตะกร้าสินค้าได้ กรุณาลองใหม่อีกครั้ง")
+    throw new Error(CART_UNAVAILABLE)
   }
 
   try {
@@ -732,6 +762,34 @@ export async function placeOrder(
   // Medusa คืน cart (ยังไม่ได้ order — เช่น authorize payment ไม่ผ่าน)
   console.error("placeOrder: cart not completed", cartRes.error)
   return { kind: "failed" }
+}
+
+/**
+ * PAY-33 (spec 06 กฎข้อ 34g, ADR-045 ภาคผนวก ก): ปุ่ม "ดูคำสั่งซื้อ" ใน notice ของ /cart (`<form action>` — ส่งได้แบบไม่มี JS)
+ * ลบ cookie cart เฉพาะเมื่อครบ: (1) มี JWT (2) cookie = `cart_id` ที่ส่งมา (3) อ่าน cart สดเห็น `completed_at` (4) พบ order ของ cart นั้น
+ * — `completed_at` ถูกตั้งก่อน authorize และถอนกลับได้ จึงต้องพบ order ด้วย; ไม่ครบ → ไม่ลบ แต่พาไปปลายทางเสมอ
+ * idempotent: ส่งซ้ำหลังลบแล้ว cookie ไม่ตรง (ข้อ 2) → ไม่ลบซ้ำ ไปปลายทางเดิม
+ */
+export async function viewCompletedCartOrders(formData: FormData): Promise<void> {
+  const rawCartId = formData.get("cart_id")
+  const cartId = typeof rawCartId === "string" && CART_ID_RE.test(rawCartId) ? rawCartId : undefined
+  // EV-7d (กฎข้อ 28c): country จากฟอร์มผ่าน safeCountryCode; ใช้ไม่ได้ → path ภายในร้าน ให้ middleware เลือกประเทศ (กัน open redirect)
+  const countryCode = safeCountryCode(formData.get("country_code"))
+  const prefix = countryCode ? `/${countryCode}` : ""
+
+  // กฎ 5 ของ CLAUDE.md: ไม่มี JWT = ไม่เรียก backend ไม่ลบ (หน้า /account/orders บังคับ login อยู่แล้ว)
+  const authenticated = "authorization" in (await getAuthHeaders())
+  const orderId = cartId && authenticated ? await findOrderIdByCart(cartId) : null
+
+  if (orderId && (await getCartId()) === cartId) {
+    const cart = await retrieveCart(cartId, "id", { fresh: true, includeCompleted: true })
+    if (cart && cart.id === cartId && cart.completed_at) {
+      await removeCartId()
+      revalidateTag(await getCacheTag("carts"), { expire: 0 })
+    }
+  }
+
+  redirect(orderId ? `${prefix}/order/${orderId}/confirmed` : `${prefix}/account/orders`)
 }
 
 /**

@@ -172,6 +172,14 @@
   }
 }
 
+/* SFUI-27 (spec 09 กฎ 111): ฟอร์มของ useActionForm — RHF focus ช่องที่ผิด; browser เลื่อนหน้าให้ control พ้นระยะนี้
+   (header sticky 4rem + label + ระยะห่าง) label จึงไม่โดน header บัง ไม่ใช้ [aria-invalid] เพราะ RHF focus ก่อน re-render ได้ */
+@layer base {
+  [data-action-form] :is(input, textarea, select, [role="checkbox"], [role="radio"], [role="combobox"]) {
+    scroll-margin-top: 7rem;
+  }
+}
+
 @utility no-scrollbar {
   /* Chrome, Safari and Opera */
   &::-webkit-scrollbar {

@@ -1,5 +1,6 @@
 "use client"
 import { type SetAddressesState, setAddresses } from "@lib/data/cart"
+import { type AddressFormValues } from "@lib/forms/address"
 import { addressValues, checkoutAddressSchema, type CheckoutAddressValues } from "@lib/forms/checkout-address"
 import { useActionForm } from "@lib/hooks/use-action-form"
 import { addressLines } from "@lib/util/address-lines"
@@ -10,6 +11,7 @@ import Divider from "@modules/common/components/divider"
 import EmailText from "@modules/common/components/email-text"
 import { CircleCheck } from "lucide-react"
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useEffect, useRef } from "react"
 import { FormProvider, useWatch } from "react-hook-form"
 import BillingAddress from "../billing_address"
 import ErrorMessage from "../error-message"
@@ -19,6 +21,13 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 
 const INITIAL_STATE: SetAddressesState = { error: null }
+
+// CORE-117 (spec 01 กฎข้อ 178): สถานะ same_as_billing ที่บันทึกใน cart — ใช้ทั้ง defaultValues และการ sync
+// มีทั้ง shipping/billing → เทียบ 10 field (รวม phone, null = ""); ไม่มีอย่างใดอย่างหนึ่ง → true
+const savedSameAsBilling = (cart: HttpTypes.StoreCart | null) =>
+  cart?.shipping_address && cart?.billing_address
+    ? compareAddresses(cart.shipping_address, cart.billing_address)
+    : true
 
 const Addresses = ({
   cart,
@@ -54,16 +63,60 @@ const Addresses = ({
       return {
         shipping_address: addressValues(cart?.shipping_address),
         billing_address,
-        same_as_billing:
-          cart?.shipping_address && cart?.billing_address
-            ? compareAddresses(cart.shipping_address, cart.billing_address)
-            : true,
+        same_as_billing: savedSameAsBilling(cart),
         email,
       }
     },
     progressive: true,
   })
   const sameAsBilling = useWatch({ control: form.control, name: "same_as_billing" }) === true
+
+  // SFUI-28 (spec 09 กฎ 112): ช่อง billing ตาม cart.billing_address ที่บันทึกล่าสุด — Addresses ไม่ mount ใหม่เมื่อ router.push/back เปลี่ยน step
+  // (mount ใหม่เฉพาะหลัง redirect ของการบันทึก — review #766) และช่อง billing ไม่ mount ขณะติ๊ก same_as_billing จึง sync ที่นี่ (แบบเดียวกับ shipping — CORE-52 กฎข้อ 110e spec 01):
+  // เฉพาะเมื่อค่าที่บันทึกเปลี่ยน; cart refresh ที่ค่าเดิม (object ใหม่) ไม่ทับค่าที่พิมพ์ค้าง
+  const { setValue, formState } = form
+  const isSubmitted = formState.isSubmitted
+  const savedBillingKey = JSON.stringify(cart?.billing_address ? addressValues(cart.billing_address) : null)
+  const lastSavedBillingKey = useRef(savedBillingKey)
+  useEffect(() => {
+    if (lastSavedBillingKey.current === savedBillingKey) return
+    lastSavedBillingKey.current = savedBillingKey
+    const saved = JSON.parse(savedBillingKey) as AddressFormValues | null
+    if (!saved) return
+    for (const [key, value] of Object.entries(saved)) {
+      setValue(`billing_address.${key as keyof AddressFormValues}`, value, { shouldValidate: isSubmitted })
+    }
+  }, [savedBillingKey, setValue, isSubmitted])
+
+  // CORE-116 (spec 01 กฎข้อ 177): ช่อง shipping_address.* และ email ตาม cart ที่บันทึกล่าสุด — sync ที่นี่ (ไม่ใช่ใน ShippingAddress ที่ mount
+  // เฉพาะตอนฟอร์มเปิด) เพื่อให้ cart ที่เปลี่ยนจากอีกแท็บขณะฟอร์มปิดตามมาเมื่อกดแก้ไข; CORE-4j กฎข้อ 73b / CORE-52 กฎข้อ 110e คงเดิม: cart refresh ที่ค่าเดิม (เช่น ใส่โค้ดส่วนลด) ไม่ทับค่าที่พิมพ์ค้าง
+  // digital-only ไม่มีช่อง shipping → sync เฉพาะอีเมล
+  const savedShippingKey = JSON.stringify({
+    address: !digitalOnly && cart?.shipping_address ? addressValues(cart.shipping_address) : null,
+    email: cart?.email || customer?.email || "",
+  })
+  const lastSavedShippingKey = useRef(savedShippingKey)
+  useEffect(() => {
+    if (lastSavedShippingKey.current === savedShippingKey) return
+    lastSavedShippingKey.current = savedShippingKey
+    const saved = JSON.parse(savedShippingKey) as { address: AddressFormValues | null; email: string }
+    for (const [key, value] of Object.entries(saved.address ?? {})) {
+      setValue(`shipping_address.${key as keyof AddressFormValues}`, value, { shouldValidate: isSubmitted })
+    }
+    if (saved.email) setValue("email", saved.email, { shouldValidate: isSubmitted })
+  }, [savedShippingKey, setValue, isSubmitted])
+
+  // CORE-117 (spec 01 กฎข้อ 178): checkbox same_as_billing ตามสถานะที่บันทึกใน cart (checkbox อยู่ใน ShippingAddress ที่ mount เฉพาะตอนฟอร์มเปิด)
+  // เฉพาะเมื่อสถานะที่บันทึกพลิก — cart refresh ที่สถานะเดิมไม่ทับการติ๊ก/เลิกติ๊กค้าง; ค่าในช่อง billing มาจาก effect ของ SFUI-28 ข้างบน
+  // digital-only ไม่มี checkbox → ข้าม
+  const savedSame = savedSameAsBilling(cart)
+  const lastSavedSame = useRef(savedSame)
+  useEffect(() => {
+    if (lastSavedSame.current === savedSame) return
+    lastSavedSame.current = savedSame
+    if (digitalOnly) return
+    setValue("same_as_billing", savedSame, { shouldValidate: isSubmitted })
+  }, [savedSame, digitalOnly, setValue, isSubmitted])
 
   return (
     <div className="bg-white" data-testid="addresses-section">

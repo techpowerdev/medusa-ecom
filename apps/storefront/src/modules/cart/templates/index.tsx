@@ -4,6 +4,7 @@ import EmptyCartMessage from "../components/empty-cart-message"
 import SignInPrompt from "../components/sign-in-prompt"
 import FlashCodeNotice from "../components/flash-code-notice"
 import CartErrorNotice from "../components/cart-error-notice"
+import CartCompletedNotice from "../components/cart-completed-notice"
 import FlashEndedRefresh from "../components/flash-ended-refresh"
 import { CartFlashAllocations, StaleFlashPromotion, flashUnitsByLine } from "@lib/util/flash-sale"
 import Divider from "@modules/common/components/divider"
@@ -11,12 +12,18 @@ import { HttpTypes } from "@medusajs/types"
 
 const CartTemplate = ({
   cart,
+  completedCartId,
+  countryCode,
   customer,
   errorNotice,
   flashMaybeEnded,
   flashAllocation,
 }: {
   cart: HttpTypes.StoreCart | null
+  /** PAY-32 (spec 06 กฎข้อ 34c): id ของ cart ที่ complete แล้วที่ cookie ชี้ (`cart` = null) → notice ว่าสั่งซื้อแล้ว + ปุ่มคำสั่งซื้อ
+   *  (PAY-33 กฎข้อ 34g: ฟอร์มส่ง id นี้ให้ action ตรวจว่า cookie ยังชี้ใบเดิมก่อนลบ) */
+  completedCartId?: string
+  countryCode: string
   customer: HttpTypes.StoreCustomer | null
   /** PAY-12 (spec 06 กฎข้อ 14): ข้อความไทยจาก `cartErrorNotice` — null = ไม่แสดง */
   errorNotice?: string | null
@@ -70,6 +77,7 @@ const CartTemplate = ({
           </div>
         ) : (
           <div>
+            {completedCartId && <CartCompletedNotice cartId={completedCartId} countryCode={countryCode} />}
             <EmptyCartMessage />
           </div>
         )}

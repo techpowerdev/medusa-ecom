@@ -3,13 +3,18 @@ import { Page, Request } from "@playwright/test"
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { createVoucher } from "./support/evoucher"
 import { addAddresses } from "./support/group-buy"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey, signInAs, variantOf } from "./support/medusa"
+import { createPromotion } from "./support/promotion"
 import { addToCartFromPdp, isServerAction } from "./support/server-action"
 
 // SFUI-26f (spec 09 กฎ 94, 96, 98, 101–103; AC-266): ฟอร์มที่อยู่ของ checkout = react-hook-form + zod
 // (1) ช่องว่างล้วน/อีเมลผิดรูปแบบ → error ใต้ช่อง ไม่ส่ง server action; (2) ใบเสร็จแยก → error ใต้ช่อง billing, เลือกที่อยู่ที่บันทึกไว้แล้ว error ของช่องที่ถูกเติมหาย;
 // (4) error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม; ไม่มี JS → server ตอบ fieldErrors ใต้ช่อง (กฎ 101)
+// SFUI-28 (กฎ 112, AC-295): หลังบันทึกแบบติ๊กแล้วกลับมาแก้ไข เลิกติ๊ก → ช่อง billing = ที่อยู่ที่บันทึกใน cart
+// CORE-116 (spec 01 กฎข้อ 177, AC-298): ช่อง shipping/อีเมลตาม cart ที่บันทึกจากอีกแท็บ (รวม digital-only)
+// CORE-117 (spec 01 กฎข้อ 178, AC-299): checkbox same_as_billing ตามสถานะที่บันทึกจากอีกแท็บ (1280 + 375; evidence ของ describe AC-299 → r58/CORE-117)
 test.use({ evidenceTarget: { feature: "storefront-forms-r57", taskId: "SFUI-26f" } })
 
 const THAI = /[฀-๿]/
@@ -179,6 +184,349 @@ test("AC-266 (4): error จาก API (ไม่ผูกช่อง) → addre
   await expect(page.locator('[data-testid$="-input-error"]')).toHaveCount(0)
   await evidence("03-api-error-values-kept")
 })
+
+// SFUI-28 (spec 09 กฎ 112, AC-295): regression — หลังบันทึกแล้วกลับมาแก้ไข ช่อง billing = ที่อยู่ที่บันทึก
+// (ผ่านบน develop ด้วย: การบันทึก (redirect ไป step=delivery) ทำให้ Addresses mount ใหม่ แล้ว defaultValues อ่าน cart ใหม่ — review #766 2026-12-07;
+// edit-address-button/back ไม่ mount ใหม่ — test ถัดไปพิสูจน์ red)
+test("AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000)
+  const customer = await openCheckout(page, context, baseURL!, request)
+  await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+  await expect(page.getByTestId("billing-address-checkbox")).toBeChecked()
+  await page.getByTestId("submit-address-button").click()
+  await expect(page).toHaveURL(/step=delivery/)
+
+  // นับ navigation เต็มหน้า: ต้องไม่ reload (soft navigation ของ Next)
+  let loads = 0
+  page.on("load", () => loads++)
+  await page.getByTestId("edit-address-button").click()
+  await expect(page).toHaveURL(/step=address/)
+  const checkbox = page.getByTestId("billing-address-checkbox")
+  await expect(checkbox).toBeChecked()
+  await checkbox.click()
+  await expect(checkbox).not.toBeChecked()
+
+  for (const [id, value] of Object.entries(SHIPPING)) {
+    const billingId = id === "shipping-postal-code-input" ? "billing-postal-input" : id.replace("shipping-", "billing-")
+    await expect(page.getByTestId(billingId), billingId).toHaveValue(value)
+  }
+  expect(loads, "ไม่ reload หน้า").toBe(0)
+})
+
+// SFUI-28 (spec 09 กฎ 112, AC-295 — review #766 2026-12-07): edit-address-button (router.push) ไม่ mount Addresses ใหม่
+// → cart.billing_address ที่เปลี่ยนจากแท็บอื่นขณะ Addresses ยัง mount อยู่ ต้องตามมาที่ช่อง billing (develop: ค้างเป็นค่าเดิม)
+// ช่อง shipping/อีเมลในกรณีนี้ assert ใน AC-298 (CORE-116)
+test("AC-295: บันทึก A → แท็บที่สองบันทึก B → แท็บแรกกดแก้ไข → เลิกติ๊ก → ช่อง billing = B", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000)
+  const customer = await openCheckout(page, context, baseURL!, request)
+  await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+  await expect(page.getByTestId("billing-address-checkbox")).toBeChecked()
+  await page.getByTestId("submit-address-button").click()
+  await expect(page).toHaveURL(/step=delivery/)
+
+  const B = {
+    "shipping-first-name-input": "สมหญิง",
+    "shipping-last-name-input": "รักดี",
+    "shipping-address-input": "11 ถนนสีลม",
+    "shipping-address-2-input": "สีลม",
+    "shipping-city-input": "บางรัก",
+    "shipping-province-input": "กรุงเทพมหานคร",
+    "shipping-postal-code-input": "10500",
+  }
+  const other = await context.newPage()
+  await other.goto(`/${CC}/checkout?step=address`)
+  await expect(other.getByTestId("submit-address-button")).toBeEnabled()
+  await fill(other, B)
+  await expect(other.getByTestId("billing-address-checkbox")).toBeChecked()
+  await other.getByTestId("submit-address-button").click()
+  await expect(other).toHaveURL(/step=delivery/)
+  await other.close()
+
+  await page.getByTestId("edit-address-button").click()
+  await expect(page).toHaveURL(/step=address/)
+  const checkbox = page.getByTestId("billing-address-checkbox")
+  await checkbox.click()
+  await expect(checkbox).not.toBeChecked()
+  for (const [id, value] of Object.entries(B)) {
+    const billingId = id === "shipping-postal-code-input" ? "billing-postal-input" : id.replace("shipping-", "billing-")
+    await expect(page.getByTestId(billingId), billingId).toHaveValue(value)
+  }
+})
+
+// CORE-116 (spec 01 กฎข้อ 177, AC-298): ช่อง shipping_address.* และอีเมลตาม cart ที่บันทึกล่าสุดจากอีกแท็บ — ShippingAddress ไม่ mount
+// ตอนฟอร์มปิด และ edit-address-button (router.push) ไม่ mount Addresses ใหม่ (develop: ช่องค้างเป็นค่า A)
+// กรณีควบคุมกฎ 110e (พิมพ์ค้าง + cart refresh ค่าเดิม ไม่ถูกทับ) คือ core-4j-checkout-discount-address และ unit core-116-shipping-sync
+test("AC-298: บันทึก A → แท็บที่สองบันทึก B + อีเมลใหม่ → แท็บแรกกดแก้ไข → ช่อง shipping = B, อีเมล = ใหม่ ไม่ reload", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  const customer = await openCheckout(page, context, baseURL!, request)
+  await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+  await expect(page.getByTestId("billing-address-checkbox")).toBeChecked()
+  await page.getByTestId("submit-address-button").click()
+  await expect(page).toHaveURL(/step=delivery/)
+
+  const B = {
+    "shipping-first-name-input": "สมหญิง",
+    "shipping-last-name-input": "รักดี",
+    "shipping-address-input": "11 ถนนสีลม",
+    "shipping-address-2-input": "สีลม",
+    "shipping-city-input": "บางรัก",
+    "shipping-province-input": "กรุงเทพมหานคร",
+    "shipping-postal-code-input": "10500",
+  }
+  const newEmail = `core116-${Date.now()}@example.com`
+  const other = await context.newPage()
+  await other.goto(`/${CC}/checkout?step=address`)
+  await expect(other.getByTestId("submit-address-button")).toBeEnabled()
+  await fill(other, { ...B, "shipping-email-input": newEmail })
+  await expect(other.getByTestId("billing-address-checkbox")).toBeChecked()
+  await other.getByTestId("submit-address-button").click()
+  await expect(other).toHaveURL(/step=delivery/)
+  await other.close()
+
+  let loads = 0
+  page.on("load", () => loads++)
+  await page.getByTestId("edit-address-button").click()
+  await expect(page).toHaveURL(/step=address/)
+  for (const [id, value] of Object.entries(B)) await expect(page.getByTestId(id), id).toHaveValue(value)
+  await expect(page.getByTestId("shipping-email-input")).toHaveValue(newEmail)
+  expect(loads, "ไม่ reload หน้า").toBe(0)
+  await evidence("ac-298-shipping-synced-from-other-tab")
+})
+
+test("AC-298 digital-only: แท็บที่สองบันทึกอีเมลใหม่ → แท็บแรกกดแก้ไข → billing-email-input = ใหม่ ไม่มีช่อง shipping", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000)
+  const admin = await adminHeaders(request)
+  const pk = await publishableKey(request, admin)
+  const customer = await createCustomer(request, pk)
+  const voucher = await createVoucher(request, admin, 1)
+  await signInAs(context, baseURL!, customer)
+  await page.goto(`/${CC}/products/${voucher.handle}`)
+  await addToCartFromPdp(page, { request, pk, customer })
+  await page.goto(`/${CC}/checkout?step=address`)
+  await expect(page.getByTestId("submit-address-button")).toBeEnabled()
+  await expect(page.getByTestId("shipping-first-name-input")).toHaveCount(0)
+
+  const BILLING = {
+    "billing-first-name-input": "สมชาย",
+    "billing-last-name-input": "ใจดี",
+    "billing-address-input": "99 ถนนสุขุมวิท",
+    "billing-address-2-input": "คลองเตยเหนือ",
+    "billing-city-input": "วัฒนา",
+    "billing-province-input": "กรุงเทพมหานคร",
+    "billing-postal-input": "10110",
+  }
+  await fill(page, { ...BILLING, "billing-email-input": customer.email })
+  await page.getByTestId("submit-address-button").click()
+  await expect(page).toHaveURL(/step=payment/)
+
+  const newEmail = `core116-digital-${Date.now()}@example.com`
+  const other = await context.newPage()
+  await other.goto(`/${CC}/checkout?step=address`)
+  await expect(other.getByTestId("submit-address-button")).toBeEnabled()
+  await fill(other, { "billing-email-input": newEmail })
+  await other.getByTestId("submit-address-button").click()
+  await expect(other).toHaveURL(/step=payment/)
+  await other.close()
+
+  let loads = 0
+  page.on("load", () => loads++)
+  await page.getByTestId("edit-address-button").click()
+  await expect(page).toHaveURL(/step=address/)
+  await expect(page.getByTestId("billing-email-input")).toHaveValue(newEmail)
+  await expect(page.getByTestId("billing-first-name-input")).toHaveValue(BILLING["billing-first-name-input"])
+  await expect(page.getByTestId("shipping-first-name-input")).toHaveCount(0)
+  expect(loads, "ไม่ reload หน้า").toBe(0)
+})
+
+// CORE-117 (spec 01 กฎข้อ 178, AC-299): checkbox same_as_billing ตามสถานะที่บันทึกใน cart เมื่อพลิกจากอีกแท็บขณะ Addresses ยัง mount
+// (edit-address-button/router.push ไม่ mount ใหม่ — develop: checkbox ค้างค่าเดิม) และ cart refresh ที่สถานะเดิมไม่ทับการติ๊ก/เลิกติ๊กค้าง
+const C_BILLING = {
+  "billing-first-name-input": "บริษัท ทดสอบ",
+  "billing-last-name-input": "จำกัด",
+  "billing-address-input": "7 ถนนสีลม",
+  "billing-address-2-input": "สีลม",
+  "billing-city-input": "บางรัก",
+  "billing-province-input": "กรุงเทพมหานคร",
+  "billing-postal-input": "10500",
+}
+
+/** ตั้ง checkbox ให้ตรง `same` (ไม่ติ๊ก → กรอก billing C) แล้วบันทึก */
+const saveAddresses = async (page: Page, same: boolean) => {
+  const checkbox = page.getByTestId("billing-address-checkbox")
+  if ((await checkbox.getAttribute("aria-checked")) !== String(same)) await checkbox.click()
+  await expect(checkbox).toHaveAttribute("aria-checked", String(same))
+  if (!same) await fill(page, C_BILLING)
+  await page.getByTestId("submit-address-button").click()
+  await expect(page).toHaveURL(/step=delivery/)
+}
+
+/** แท็บที่สอง (cookie เดียวกัน) บันทึกที่อยู่จัดส่งเดิมด้วยสถานะ `same` */
+const saveFromOtherTab = async (context: Parameters<typeof signInAs>[0], same: boolean) => {
+  const other = await context.newPage()
+  await other.goto(`/${CC}/checkout?step=address`)
+  await expect(other.getByTestId("submit-address-button")).toBeEnabled()
+  await saveAddresses(other, same)
+  await other.close()
+}
+
+/** ใส่โค้ดส่วนลด → cart refresh (แบบ core-4j-checkout-discount-address) */
+const applyDiscount = async (page: Page, code: string) => {
+  await page.getByTestId("add-discount-button").click()
+  await page.getByTestId("discount-input").fill(code)
+  await page.getByTestId("discount-apply-button").click()
+  await expect(page.getByTestId("discount-row")).toHaveCount(1)
+}
+
+/** สร้างโค้ดส่วนลดของ test แล้วลบใน finally (CORE-53 กฎข้อ 111d: cleanup ล้มไม่กลบ error) */
+const withPromotion = async (request: Parameters<typeof publishableKey>[0], run: (code: string) => Promise<void>) => {
+  const admin = await adminHeaders(request)
+  const promo = await createPromotion(request, admin, "core117")
+  try {
+    await run(promo.code)
+  } finally {
+    const res = await request.delete(`${BACKEND_URL}/admin/promotions/${promo.promotionId}`, { headers: admin })
+    expect.soft(res.ok(), `ลบ promotion ของ test: ${res.status()}`).toBe(true)
+  }
+}
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 375, height: 812 },
+]) {
+  test.describe(`AC-299 (${viewport.width}×${viewport.height})`, () => {
+    test.use({ viewport, evidenceTarget: { feature: "r58", taskId: "CORE-117" } })
+
+    test("(a) บันทึก A แบบติ๊ก → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกกดแก้ไข → ไม่ติ๊ก ช่อง billing = C ไม่ reload", async ({
+      page,
+      context,
+      request,
+      baseURL,
+      evidence,
+    }) => {
+      test.setTimeout(120_000)
+      const customer = await openCheckout(page, context, baseURL!, request)
+      await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+      await saveAddresses(page, true)
+      await saveFromOtherTab(context, false)
+
+      let loads = 0
+      page.on("load", () => loads++)
+      await page.getByTestId("edit-address-button").click()
+      await expect(page).toHaveURL(/step=address/)
+      await expect(page.getByTestId("billing-address-checkbox")).toHaveAttribute("aria-checked", "false")
+      for (const [id, value] of Object.entries(C_BILLING)) await expect(page.getByTestId(id), id).toHaveValue(value)
+      expect(loads, "ไม่ reload หน้า").toBe(0)
+      if (viewport.width === 1280) await evidence("ac-299-a-unchecked-from-other-tab")
+    })
+
+    test("(b) บันทึกแบบเลิกติ๊ก (C) → แท็บสองติ๊กบันทึก → แท็บแรกกดแก้ไข → ติ๊ก ไม่มีช่อง billing ไม่ reload", async ({
+      page,
+      context,
+      request,
+      baseURL,
+    }) => {
+      test.setTimeout(120_000)
+      const customer = await openCheckout(page, context, baseURL!, request)
+      await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+      await saveAddresses(page, false)
+      await saveFromOtherTab(context, true)
+
+      let loads = 0
+      page.on("load", () => loads++)
+      await page.getByTestId("edit-address-button").click()
+      await expect(page).toHaveURL(/step=address/)
+      await expect(page.getByTestId("billing-address-checkbox")).toHaveAttribute("aria-checked", "true")
+      await expect(page.getByTestId("billing-first-name-input")).toHaveCount(0)
+      expect(loads, "ไม่ reload หน้า").toBe(0)
+    })
+
+    test("(c) ฟอร์มปิด: แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ด → สรุปใบเสร็จ = C → กดแก้ไข → ไม่ติ๊ก", async ({
+      page,
+      context,
+      request,
+      baseURL,
+      evidence,
+    }) => {
+      test.setTimeout(120_000)
+      await withPromotion(request, async (code) => {
+        const customer = await openCheckout(page, context, baseURL!, request)
+        await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+        await saveAddresses(page, true)
+        await saveFromOtherTab(context, false)
+
+        let loads = 0
+        page.on("load", () => loads++)
+        await applyDiscount(page, code)
+        const summary = page.getByTestId("billing-address-summary")
+        await expect(summary).toContainText(C_BILLING["billing-first-name-input"])
+        await expect(summary).not.toContainText(SHIPPING["shipping-first-name-input"])
+        if (viewport.width === 1280) await evidence("ac-299-c-summary-follows-cart")
+        await page.getByTestId("edit-address-button").click()
+        await expect(page).toHaveURL(/step=address/)
+        await expect(page.getByTestId("billing-address-checkbox")).toHaveAttribute("aria-checked", "false")
+        expect(loads, "ไม่ reload หน้า").toBe(0)
+      })
+    })
+
+    test("(d) กรณีควบคุม: เลิกติ๊กค้าง/ติ๊กค้าง (ไม่บันทึก) → ใส่โค้ด (สถานะที่บันทึกเดิม) → checkbox คงตามผู้ใช้", async ({
+      page,
+      context,
+      request,
+      baseURL,
+    }) => {
+      test.setTimeout(180_000)
+      await withPromotion(request, async (code) => {
+        // บันทึกแบบติ๊ก → แก้ไข → เลิกติ๊กค้าง → ใส่โค้ด
+        const customer = await openCheckout(page, context, baseURL!, request)
+        await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+        await saveAddresses(page, true)
+        await page.getByTestId("edit-address-button").click()
+        await expect(page).toHaveURL(/step=address/)
+        const checkbox = page.getByTestId("billing-address-checkbox")
+        await checkbox.click()
+        await expect(checkbox).toHaveAttribute("aria-checked", "false")
+        await applyDiscount(page, code)
+        await expect(checkbox).toHaveAttribute("aria-checked", "false")
+        await expect(page.getByTestId("billing-first-name-input")).toBeVisible()
+
+        // กลับกัน (cart ใหม่ของลูกค้าใหม่): บันทึกแบบเลิกติ๊ก → แก้ไข → ติ๊กค้าง → ใส่โค้ด
+        await context.clearCookies()
+        const second = await openCheckout(page, context, baseURL!, request)
+        await fill(page, { ...SHIPPING, "shipping-email-input": second.email })
+        await saveAddresses(page, false)
+        await page.getByTestId("edit-address-button").click()
+        await expect(page).toHaveURL(/step=address/)
+        await expect(checkbox).toHaveAttribute("aria-checked", "false")
+        await checkbox.click()
+        await expect(checkbox).toHaveAttribute("aria-checked", "true")
+        await applyDiscount(page, code)
+        await expect(checkbox).toHaveAttribute("aria-checked", "true")
+        await expect(page.getByTestId("billing-first-name-input")).toHaveCount(0)
+      })
+    })
+  })
+}
 
 test.describe("ไม่มี JS (กฎ 101)", () => {
   test.use({ javaScriptEnabled: false })
