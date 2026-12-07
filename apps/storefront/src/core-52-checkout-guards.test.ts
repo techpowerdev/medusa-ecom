@@ -213,7 +213,8 @@ describe("หน้า /checkout ของ cart ที่ไม่มี item (�
   // อ่านแบบ force-cache จะได้ cart เดิมที่ยังมี item
   it("อ่าน cart แบบ fresh (ไม่ใช้ data cache)", async () => {
     await open({ id: "cart_1", items: [{ id: "item_1" }] })
-    expect(retrieveCartData).toHaveBeenCalledWith(undefined, undefined, { fresh: true })
+    // PAY-32 (spec 06 กฎข้อ 34c/d): ขอ includeCompleted เพิ่ม — fresh คงเดิม
+    expect(retrieveCartData).toHaveBeenCalledWith(undefined, undefined, expect.objectContaining({ fresh: true }))
   })
 })
 
@@ -233,7 +234,8 @@ describe("หน้า /cart อ่าน cart แบบ fresh (กฎข้อ 
 
     await Cart({ params: Promise.resolve({ countryCode: "th" }), searchParams: Promise.resolve({}) })
 
-    expect(retrieveCartData).toHaveBeenCalledWith(undefined, undefined, { fresh: true })
+    // PAY-32 (spec 06 กฎข้อ 34c/d): ขอ includeCompleted เพิ่ม — fresh คงเดิม
+    expect(retrieveCartData).toHaveBeenCalledWith(undefined, undefined, expect.objectContaining({ fresh: true }))
   })
 })
 
