@@ -3743,7 +3743,7 @@ none
      - กฎนี้และกฎ 112 คุมเฉพาะค่าในช่อง — checkbox `same_as_billing` อยู่ในกฎข้อ 178
 178. (CORE-117; owner 2026-12-07 — qa #771 O-1; คู่กับกฎ 177 และ spec 09 กฎ 112) checkbox `same_as_billing` (`billing-address-checkbox`) ของฟอร์มที่อยู่ใน checkout
      ตามสถานะที่บันทึกใน cart เมื่อสถานะนั้นเปลี่ยนขณะ `Addresses` ยัง mount อยู่:
-     - สถานะที่บันทึก = สูตรเดียวกับ `defaultValues` (`addresses/index.tsx:59-62`): มีทั้ง `cart.shipping_address` และ `cart.billing_address` → `compareAddresses(shipping, billing)`
+     - สถานะที่บันทึก = สูตรเดียวกับ `defaultValues` (ทำแล้วใน #773 เป็นฟังก์ชัน local `savedSameAsBilling(cart)` ใน `addresses/index.tsx` — ไม่ export): มีทั้ง `cart.shipping_address` และ `cart.billing_address` → `compareAddresses(shipping, billing)`
        (เทียบ 10 field รวม `phone`, null = "") ไม่มีอย่างใดอย่างหนึ่ง → `true` — ใช้ฟังก์ชันเดียวทั้ง `defaultValues` และการ sync
      - sync เฉพาะเมื่อสถานะที่บันทึกเปลี่ยน (`true`↔`false`) แบบ ref ของกฎ 112/177: cart refresh ที่สถานะเดิม (เช่น ใส่/ลบโค้ดส่วนลด, อีกแท็บบันทึกที่อยู่ใหม่โดยสถานะคงเดิม)
        ไม่ทับการติ๊ก/เลิกติ๊กที่ผู้ใช้ทำค้างไว้
@@ -3756,17 +3756,17 @@ none
      - ไม่เปลี่ยน `setAddresses`/schema
 
 ### Acceptance criteria (รอบ 58)
-- ☑ AC-293 (CORE-115, กฎข้อ 176) e2e `e2e/core-115-remove-error-width.spec.ts` (prod build, 1280×720, 1024×768, 375×812): `/th/cart` กดลบโดย server action ตอบ 500
+- ☑ AC-293 (CORE-115 #764, กฎข้อ 176) e2e `e2e/core-115-remove-error-width.spec.ts` (prod build, 1280×720, 1024×768, 375×812): `/th/cart` กดลบโดย server action ตอบ 500
   (helper เดียวกับ `core-19c`) แล้วแทนข้อความของ `cart-item-remove-error` ด้วย `CART_EDIT_PAID_MESSAGE` (import — ข้อความยาวสุดของทางนี้; ใช้ตรวจ layout):
   `[data-slot=table-container]` มี `scrollWidth ≤ clientWidth`, `right` ของ `product-unit-price` ≤ `right` ของ container, หน้าไม่เลื่อนแนวนอน (**ล้มบน develop** ที่ 1280)
-- ☑ AC-298 (CORE-116, กฎข้อ 177) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-295 ที่ราว `:217-260`; prod build; ใช้ `openCheckout`/`fill` เดิม):
+- ☑ AC-298 (CORE-116 #771, กฎข้อ 177) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-295 ที่ราว `:217-260`; prod build; ใช้ `openCheckout`/`fill` เดิม):
   แท็บแรกบันทึกที่อยู่ A (ติ๊ก `same_as_billing`) → แท็บที่สองบันทึก B (`other = await context.newPage()` แบบ AC-295) → แท็บแรกกด `edit-address-button` (ไม่ reload) →
   `shipping-first-name-input`, `shipping-last-name-input`, `shipping-address-input`, `shipping-address-2-input`, `shipping-city-input`, `shipping-province-input`, `shipping-postal-code-input` = ค่า B
   (**ล้มบน develop** — ค้างเป็น A) และ `shipping-email-input` = อีเมลที่บันทึกล่าสุด (ให้แท็บสองบันทึกอีเมลต่างจากแท็บแรกเพื่อให้ assert ได้); ไม่ reload หน้า (นับ `framenavigated`/`loads` แบบ AC-295);
   กรณีควบคุม: พิมพ์ค้างในช่องจัดส่งแล้ว cart refresh ด้วยค่าเดิม (ใส่โค้ดส่วนลด) → ค่าที่พิมพ์ไม่ถูกทับ (กฎ 110e เดิม — `core-4j-checkout-discount-address` ผ่าน);
   เคส digital-only (cart เฉพาะสินค้า digital): แท็บสองบันทึกอีเมลใหม่ → แท็บแรกเปิดแก้ไข → `billing-email-input` = อีเมลใหม่ และไม่มีช่อง shipping ให้ assert (ไม่ error จาก sync ช่อง shipping);
   AC-295 และ unit `src/core-52-address-form-state.test.ts` ผ่าน
-- ☑ AC-299 (CORE-117, กฎข้อ 178) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-298; prod build; ใช้ `openCheckout`/`fill`/`SHIPPING` เดิม;
+- ☑ AC-299 (CORE-117 #773, กฎข้อ 178) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-298; prod build; ใช้ `openCheckout`/`fill`/`SHIPPING` เดิม;
   แท็บสอง = `context.newPage()` แบบ AC-295; ใส่โค้ดส่วนลด = `add-discount-button` → `discount-input` → `discount-apply-button` แล้วรอ `discount-row` แบบ `core-4j-checkout-discount-address`;
   สถานะ checkbox ตรวจด้วย `aria-checked` ของ `billing-address-checkbox`; รันทั้ง 1280×720 และ 375×812; ไม่ reload หน้า — นับ `load` แบบ AC-298):
   (a) แท็บแรกบันทึก A แบบติ๊ก → แท็บสองเลิกติ๊ก กรอก billing C (ต่างจาก A) บันทึก → แท็บแรกกด `edit-address-button` → `aria-checked="false"`,
@@ -3781,17 +3781,18 @@ none
 ### Test plan (รอบ 58)
 e2e + qa: AC-293 · regression: `core-19c-delete-button-error`, `core-42*`, `core-47-cart-375-long-title`, `core-105-cart-row-long-title`, `sfui-21d-alert`,
 `sfui-24c-line-rows`, `core-14g-action-stale-jwt`, `fs-34-split-rows` + grep `product-delete-button` ใน `e2e/`
-· CORE-117: AC-299 (โค้ดส่วนลดใช้ `createPromotion` + ลบใน `finally` แบบ `core-4j`) · regression: AC-266/295/298 ทั้งไฟล์ `sfui-26f-checkout-field-errors`, `core-4j-checkout-discount-address`
-+ grep `billing-address-checkbox`/`addresses-section` ใน `e2e/` · unit: สูตรสถานะที่บันทึก (shipping/billing null, ต่างกันแค่ `phone`, null = "")
+· CORE-117: AC-299 (โค้ดส่วนลดใช้ `createPromotion` จาก `e2e/support/promotion.ts` (#773 ย้ายจาก local ของ `core-4j`) + ลบใน `finally`) · regression: AC-266/295/298 ทั้งไฟล์ `sfui-26f-checkout-field-errors`, `core-4j-checkout-discount-address`
++ grep `billing-address-checkbox`/`addresses-section` ใน `e2e/` · unit `src/core-117-same-as-billing-sync.test.ts`: สูตรสถานะที่บันทึก (shipping/billing null, ต่างกันแค่ `phone`, null = "")
 
 ### Tasks (รอบ 58)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends |
 |----|------|------|------|----|---------|
-| CORE-115 | ☑ error ของปุ่มลบไม่ดันคอลัมน์ราคา (กฎข้อ 176) | `modules/cart/components/item/index.tsx`, e2e ใหม่ | ~3 LOC + ~80 test | AC-293 | PR เอกสารรอบ 58 |
-| CORE-116 | ☑ ช่อง shipping/อีเมลของ checkout ตาม cart ที่บันทึกล่าสุดเมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 177; owner 2026-12-07, review #766) | `modules/checkout/components/{addresses,shipping-address}/index.tsx`, `e2e/sfui-26f-checkout-field-errors.spec.ts` | ~25 LOC + ~90 test | AC-298 | SFUI-28 ☑ (merge แล้ว — ใช้รูปแบบ sync ใน `Addresses`) |
-| CORE-117 | ☑ checkbox `same_as_billing` ของ checkout ตามสถานะที่บันทึกใน cart เมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 178; owner 2026-12-07, qa #771 O-1) | `modules/checkout/components/addresses/index.tsx` (+ `shipping-address/index.tsx` เฉพาะ comment), `e2e/sfui-26f-checkout-field-errors.spec.ts` | ~20 LOC + ~150 test | AC-299 | CORE-116 ☑ (#771) |
+| CORE-115 | ☑ #764 — error ของปุ่มลบไม่ดันคอลัมน์ราคา (กฎข้อ 176) | `modules/cart/components/item/index.tsx`, e2e ใหม่ | ~3 LOC + ~80 test | AC-293 | PR เอกสารรอบ 58 |
+| CORE-116 | ☑ #771 — ช่อง shipping/อีเมลของ checkout ตาม cart ที่บันทึกล่าสุดเมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 177; owner 2026-12-07, review #766) | `modules/checkout/components/{addresses,shipping-address}/index.tsx`, unit `src/core-116-shipping-sync.test.ts`, `e2e/sfui-26f-checkout-field-errors.spec.ts` (evidence: REPORT ของ qa ที่ `docs/evidence/r58/CORE-116/`; screenshot ที่ e2e AC-298 บันทึกเมื่อ `E2E_SAVE_EVIDENCE=1` ไปลง `docs/evidence/storefront-forms-r57/SFUI-26f/` ตาม `evidenceTarget` ระดับไฟล์ — ไม่ย้าย) | ~25 LOC + ~90 test | AC-298 | SFUI-28 ☑ (merge แล้ว — ใช้รูปแบบ sync ใน `Addresses`) |
+| CORE-117 | ☑ #773 — checkbox `same_as_billing` ของ checkout ตามสถานะที่บันทึกใน cart เมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 178; owner 2026-12-07, qa #771 O-1) | `modules/checkout/components/addresses/index.tsx` (+ `shipping-address/index.tsx` เฉพาะ comment), unit `src/core-117-same-as-billing-sync.test.ts`, `e2e/sfui-26f-checkout-field-errors.spec.ts`, `e2e/support/promotion.ts` (ย้าย `createPromotion` จาก `core-4j`) | ~20 LOC + ~150 test | AC-299 | CORE-116 ☑ (#771) |
 
-∥ กับ PAY-32, SFUI-27, SFUI-28 (ไม่มีไฟล์ร่วม) · evidence `docs/evidence/r58/CORE-115/`
+∥ กับ PAY-32, SFUI-27, SFUI-28 (ไม่มีไฟล์ร่วม) · evidence `docs/evidence/r58/{CORE-115,CORE-116,CORE-117}/` — screenshot ของ describe AC-299 ลง `r58/CORE-117/`
+(override `evidenceTarget` ใน describe); AC-298 ใช้ `evidenceTarget` ระดับไฟล์ (`storefront-forms-r57/SFUI-26f`) ดูแถว CORE-116
 
 ### Open questions (รอบ 58)
 none

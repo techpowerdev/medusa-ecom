@@ -28,6 +28,7 @@ follow-up เก่า (Backlog follow-up + ปิดรอบ 30/31–39) อ�
 19. รอบ 55 — ก่อนเปิดร้าน (ย้ายจาก ROADMAP ตอนปิดรอบ 55, 2026-12-02) — ตาราง SEC-2a/2b, PAY-22, PAY-25, CORE-96/97/98, สิ่งที่ scanner พบ, คำตัดสิน owner
 20. รอบ 56 — การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า (ย้ายจาก ROADMAP ตอนปิดรอบ 56, 2026-12-02) — ตาราง 18 task พร้อม PR/train, ไฟล์ร่วม, คำตัดสิน owner
 21. รอบ 57 — ฟอร์ม react-hook-form + error รายช่อง, affiliate เลือกรายสินค้า (ย้ายจาก ROADMAP ตอนปิดรอบ 57, 2026-12-02) — ตาราง 18 task พร้อม PR/train, release v0.6.0 (train R57-a), บทเรียน, คำตัดสิน owner
+22. รอบ 58 — บั๊กลูกค้าเห็นจาก backlog (ย้ายจาก ROADMAP ตอนปิดรอบ 58, 2026-12-08) — ตาราง 8 task พร้อม PR, ไฟล์ร่วม, คำตัดสิน owner (ADR-045, Q-R58-1/2, release v0.7.1)
 
 ## บันทึกสถานะและประวัติรายรอบ (เดิมอยู่หัวไฟล์ ROADMAP)
 
@@ -1199,3 +1200,39 @@ train R57-e #758 (develop `334ac4e3`) · evidence: `docs/evidence/{storefront-fo
 - ~~Q-R57-6~~ = ง (ขั้น 1 → วัด → ขั้น 2 `zod/mini`) + รับเกณฑ์ AC-281 → ADR-043 ภาคผนวก ก accepted · ~~Q-R57-7~~ = ข (affiliate login/สมัคร progressive) → ADR-043 ภาคผนวก ข
 - ADR-044 accepted — ~~Q-R57-A1~~ = ไม่จำกัดจำนวนสินค้า
 - release v0.6.0 (#738 `b1cdffaa`) = รอบ 56 + train R57-a ระหว่างรอบ · บรรทัด `CLAUDE.md` "ฟอร์ม storefront: react-hook-form + zod" อนุมัติ (ทำใน PR ปิดรอบ 57)
+
+## รอบ 58 — บั๊กลูกค้าเห็นจาก backlog (ย้ายจาก ROADMAP ตอนปิดรอบ 58, 2026-12-08)
+
+owner สั่ง 2026-12-07 (เดิม 4 ข้อจาก backlog ปิดรอบ 56/57 — หัวข้อเดิมใน ROADMAP "รอบ 58 — บั๊กลูกค้าเห็น 4 ข้อจาก backlog") · ตรวจกับ develop `6c90b197`
+
+ที่มา: spec 06 กฎ 34–35, AC-291/292/296/297 (ADR-045 + ภาคผนวก ก/ข) · spec 01 กฎ 176–178, AC-293/298/299 · spec 09 กฎ 111–112, AC-294/295 ·
+Depends "PR เอกสาร" = PR เอกสารรอบ 58 (#762, #763, #768, #772 — task ที่เพิ่มระหว่างรอบมาพร้อม PR เอกสารของตัวเอง)
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| PAY-32 | 06 | (เงิน) cart ที่ complete แล้วไม่ใช่ตะกร้าอีก (`/cart`, nav, checkout, เพิ่มสินค้า) (กฎ 34a–f) | PR เอกสาร | ✓ | ☑ #767 |
+| PAY-33 | 06 | (เงิน) ปุ่ม "ดูคำสั่งซื้อ" ลบ cookie cart ที่ complete แล้ว เมื่อยืนยันสด + พบ order (กฎ 34g, AC-296 — owner 2026-12-07 "ใส่") | PAY-32 | ✓ | ☑ #769 |
+| PAY-34 | 06 | (เงิน) route no-JS `cart/add` ไม่สร้าง cart ใหม่ทับ cookie เมื่อ cart เดิมล้มชั่วคราว (กฎ 35, AC-297, ADR-045 ภาคผนวก ข — owner 2026-12-07) | PAY-32 ☑ | ✓ (qa no-JS) | ☑ #770 |
+| CORE-116 | 01 | checkout: ช่อง shipping/อีเมลตาม cart ที่บันทึกล่าสุดเมื่อเปลี่ยนจากอีกแท็บ (กฎ 177, AC-298 — owner 2026-12-07, review #766) | SFUI-28 ☑ | ✓ | ☑ #771 |
+| CORE-117 | 01 | checkout: checkbox `same_as_billing` ตามสถานะที่บันทึกใน cart เมื่อเปลี่ยนจากอีกแท็บ (กฎ 178, AC-299 — owner 2026-12-07, qa #771 O-1) | CORE-116 ☑ | ✓ | ☑ #773 |
+| CORE-115 | 01 | `/cart`: error ของปุ่มลบไม่ดันคอลัมน์ราคา | PR เอกสาร | ✓ | ☑ #764 |
+| SFUI-27 | 09 | label ของช่องที่ focus ไม่ถูก header บัง (ฟอร์ม `useActionForm`) | PR เอกสาร | ✓ | ☑ #765 |
+| SFUI-28 | 09 | checkout: ช่อง billing ตาม `cart.billing_address` ที่บันทึกล่าสุด | PR เอกสาร | ✓ | ☑ #766 |
+
+- **ไฟล์ร่วม** (ตัวหลัง sync): `lib/data/cart.ts` + notice + `e2e/pay-32-completed-cart-cookie.spec.ts` PAY-32 → PAY-33 · `modules/checkout/components/addresses/index.tsx` +
+  `e2e/sfui-26f-checkout-field-errors.spec.ts` SFUI-28 → CORE-116 → CORE-117 · PAY-34 ไม่แตะ `cart.ts` (ใช้ `getOrSetCart` ตรง)
+- release: owner ตัดสิน 2026-12-07 ว่า release ถัดไป = **v0.7.1** (รอบ 58 ทั้งหมด) — ณ วันปิดรอบยังไม่ release
+
+สถานะ ณ วันปิดรอบ: ทั้ง 8 task ☑ · PR เอกสาร #762, #763, #768, #772 · evidence: `docs/evidence/r58/<TASK>/` (CORE-116: screenshot ของ e2e AC-298 ตาม `evidenceTarget` ระดับไฟล์ไปที่
+`docs/evidence/storefront-forms-r57/SFUI-26f/`) · backlog ของรอบ 58 อยู่ใน ROADMAP หัวข้อ "Backlog follow-up หลัง v0.4.0" (กลุ่ม "ปิดรอบ 58")
+
+- เพิ่มระหว่างรอบ: PAY-33 (Q-R58-2 = ใส่ — ADR-045 ภาคผนวก ก), PAY-34 (qa/review #767 D-1 — ภาคผนวก ข), CORE-116 (review #766), CORE-117 (qa #771 O-1)
+- flaky ที่เห็นใน CI รอบนี้ (retry ผ่าน, PR ไม่แตะ): `e2e/pay-27-promptpay-amount-changed.spec.ts:300` (d) (#766)
+- PR ปิดรอบ 58 แก้ถ้อยคำตาม review: spec 06 แถว PAY-32 (ไฟล์ร่วม PAY-29/30 ที่ไม่จริงแล้ว) + ลบข้อสังเกตซ้ำใน Open questions (#762), AC-296 (ข) อ่าน cart ล้มแต่พบ order → หน้า confirmed
+  และ AC-292 (ก) ปุ่มเป็นฟอร์มตั้งแต่ PAY-33 (#769), แถว PAY-34 ไฟล์จริง (#770), evidence PAY-33 (#763) · spec 01 กฎ 178 `savedSameAsBilling`, test plan/แถว CORE-117
+  (`e2e/support/promotion.ts`, unit `src/core-117-same-as-billing-sync.test.ts`, evidence `r58/CORE-117`) (#772), evidence AC-298 ของ CORE-116 (#771)
+
+### คำตัดสิน owner รอบ 58 (2026-12-07)
+- ~~Q-R58-1~~ = ก: `/cart` ที่ตะกร้าถูกสั่งซื้อไปแล้ว = ว่าง + ข้อความ + ลิงก์คำสั่งซื้อ → ADR-045 accepted
+- ~~Q-R58-2~~ = ใส่: ปุ่ม "ดูคำสั่งซื้อ" ลบ cookie เมื่อยืนยันสด + พบ order → PAY-33 (ADR-045 ภาคผนวก ก) · PAY-34 สั่งทำ (ภาคผนวก ข)
+- CORE-116 (review #766) และ CORE-117 (qa #771 O-1) สั่งทำในรอบเดียวกัน · release ถัดไป = v0.7.1
