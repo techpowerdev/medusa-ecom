@@ -52,6 +52,8 @@
 |---|---|---|---|---|---|
 | PAY-32 | 06 | (เงิน) cart ที่ complete แล้วไม่ใช่ตะกร้าอีก (`/cart`, nav, checkout, เพิ่มสินค้า) (กฎ 34a–f) | PR เอกสาร | ✓ | ☐ |
 | PAY-33 | 06 | (เงิน) ปุ่ม "ดูคำสั่งซื้อ" ลบ cookie cart ที่ complete แล้ว เมื่อยืนยันสด + พบ order (กฎ 34g, AC-296 — owner 2026-12-07 "ใส่") | PAY-32 | ✓ | ☐ |
+| PAY-34 | 06 | (เงิน) route no-JS `cart/add` ไม่สร้าง cart ใหม่ทับ cookie เมื่อ cart เดิมล้มชั่วคราว (กฎ 35, AC-297, ADR-045 ภาคผนวก ข — owner 2026-12-07) | PAY-32 | — | ☐ |
+| CORE-116 | 01 | checkout: ช่อง shipping/อีเมลตาม cart ที่บันทึกล่าสุดเมื่อเปลี่ยนจากอีกแท็บ (กฎ 177, AC-298 — owner 2026-12-07, review #766) | SFUI-28 ☑ | ✓ | ☐ |
 | CORE-115 | 01 | `/cart`: error ของปุ่มลบไม่ดันคอลัมน์ราคา | PR เอกสาร | ✓ | ☐ |
 | SFUI-27 | 09 | label ของช่องที่ focus ไม่ถูก header บัง (ฟอร์ม `useActionForm`) | PR เอกสาร | ✓ | ☐ |
 | SFUI-28 | 09 | checkout: ช่อง billing ตาม `cart.billing_address` ที่บันทึกล่าสุด | PR เอกสาร | ✓ | ☐ |

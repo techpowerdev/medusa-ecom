@@ -44,9 +44,18 @@
   (ทาง A ยังเป็นฐาน: ลูกค้าที่ไม่กดยังคงได้พฤติกรรมเดิมจนเพิ่มสินค้า/logout/หมดอายุ)
 - **ทางที่เลือก**: server action (`<form action>` + ปุ่ม — ไม่ใช่ `<a>`) เพราะ cookie ลบได้เฉพาะใน action/route handler และ action ส่งได้แบบไม่มี JS โดยไม่เพิ่ม route
   ทางที่ไม่เลือก: route handler `GET` (เปลี่ยน state ด้วย GET, prefetch/loop — เหตุผลเดียวกับทาง B ด้านบน), ลบด้วย `useEffect` ฝั่ง client (ต้องมี JS + ต้องมี action อยู่ดี)
-- **ความปลอดภัยของเงิน**: ลบเฉพาะเมื่อมี JWT, cookie ยังเท่ากับ `cart_id` ที่ฟอร์มส่ง, และอ่าน cart สดได้ `completed_at`; อ่านล้ม/ไม่ complete/cookie ชี้ใบอื่น → ไม่ลบ (ยังพาไปปลายทาง) —
+- **ความปลอดภัยของเงิน**: ลบเฉพาะเมื่อมี JWT, cookie ยังเท่ากับ `cart_id` ที่ฟอร์มส่ง, อ่าน cart สดได้ `completed_at` **และ `findOrderIdByCart` พบ order** (เงื่อนไข 4 — ดูด้านล่าง);
+  อ่านล้ม/ไม่ complete/cookie ชี้ใบอื่น/ไม่พบ order → ไม่ลบ (ยังพาไปปลายทาง) —
   ไม่ลบ cookie ของตะกร้าที่ยังเปิดอยู่ — เพราะ `completed_at` ถูกตั้งก่อน authorize และอาจถูกถอนกลับ (compensation) การอ่านสดอย่างเดียวจึงไม่พอ
   จึงต้อง `findOrderIdByCart` พบ order ด้วย (เงื่อนไขข้อ 4 ของกฎข้อ 34g); complete แต่ยังไม่พบ order → ไม่ลบ ไปหน้ารายการคำสั่งซื้อ
 - ข้อจำกัดที่ยอมรับ: "ตรวจ cookie แล้วลบ" ไม่ atomic — ถ้าแท็บสองตั้ง cookie ใหม่ในช่วงไม่กี่ ms นั้น cookie ใหม่อาจถูกลบ แต่ cart ใหม่ไม่หาย (กู้ได้จาก `active_cart_id` ตอน login — CORE-29)
 - ปลายทาง: `findOrderIdByCart` (`GET /store/orders` + `cart.id` — `query-config.js:78` ของ `@medusajs/medusa` 2.23.1) → `/order/<id>/confirmed` ไม่พบ → `/account/orders`
 - รายละเอียด: spec 06 กฎข้อ 34g, AC-296 (task PAY-33 ต่อจาก PAY-32)
+- ข้อจำกัดที่ยอมรับเพิ่ม (review #767 nit 2): ช่วงที่ `completed_at` ถูกตั้งแล้วถอนกลับ (compensation) ถ้าลูกค้าเพิ่มสินค้าจากอีกแท็บพอดี `getOrSetCart` อาจเห็น cart เป็น "จบแล้ว"
+  แล้วสร้าง cart ใหม่ทับ cookie — ไม่กระทบเงิน (cart เดิมไม่หาย กู้ได้จาก `active_cart_id` ตอน login — CORE-29)
+
+## ภาคผนวก ข — ทาง no-JS `cart/add/route.ts` ไม่ได้ "ถูกอยู่แล้ว" (owner 2026-12-07; qa #767 D-1, review #767 nit 1)
+สถานะ: accepted (owner 2026-12-07 อนุมัติ task PAY-34) · เนื้อหาเดิมด้านบนไม่แก้
+- **แก้ข้อความเดิม**: ผลที่ตามมาข้อ "ทาง no-JS `cart/add/route.ts` ทำถูกอยู่แล้ว … (ไม่แก้)" **ผิด** — `route.ts:117-139` เมื่อ `createLineItem` ลง cart เดิมล้มด้วย error ใดที่ไม่ใช่ 401
+  (รวม 5xx/network) จะสร้าง cart ใหม่ + `activateCart` เขียน cookie ทับ cart เดิมที่ยังไม่ complete (ลูกค้าเสียตะกร้าเดิมจากความล้มชั่วคราว) ขัดหลัก "สร้างใหม่เฉพาะเมื่อยืนยันว่าใช้ไม่ได้" ของ `getOrSetCart`
+- **ทางแก้**: route ใช้เกณฑ์เดียวกับ `getOrSetCart` (ไม่มี cookie/404/`completed_at` → สร้างใหม่; อ่านล้ม/เพิ่มล้ม → error ไทยโดยไม่แตะ cookie; 401 → login) — spec 06 กฎข้อ 35, AC-297, task PAY-34 (Depends PAY-32)
