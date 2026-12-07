@@ -262,7 +262,10 @@ describe("หน้า /cart เมื่อ cart ของ cookie complete แ�
 
   const open = async (cart: unknown) => {
     vi.resetModules()
-    vi.doMock("@lib/data/cart", () => ({ retrieveCart: (...a: unknown[]) => retrieveCartMock(...a) }))
+    vi.doMock("@lib/data/cart", () => ({
+      retrieveCart: (...a: unknown[]) => retrieveCartMock(...a),
+      viewCompletedCartOrders: vi.fn(),
+    }))
     vi.doMock("@lib/data/customer", () => ({ retrieveCustomer: vi.fn(async () => ({ id: "cus_1" })) }))
     vi.doMock("@lib/data/session", () => ({ redirectIfStaleSession: (...a: unknown[]) => staleSession(...a) }))
     vi.doMock("@lib/data/flash-sales", () => ({
@@ -285,12 +288,17 @@ describe("หน้า /cart เมื่อ cart ของ cookie complete แ�
     staleSession.mockReset()
   })
 
-  it("render แบบไม่มี cart + notice + ลิงก์ /th/account/orders; ไม่มีปุ่มชำระเงิน ไม่ขอข้อมูล flash", async () => {
+  it("render แบบไม่มี cart + notice + ฟอร์มปุ่มคำสั่งซื้อ (PAY-33); ไม่มีปุ่มชำระเงิน ไม่ขอข้อมูล flash", async () => {
     const html = await open({ ...COMPLETED, items: [{ id: "i", quantity: 1 }] })
     expect(retrieveCartMock).toHaveBeenCalledWith(undefined, undefined, expect.objectContaining({ fresh: true, includeCompleted: true }))
     expect(html).toContain('data-testid="cart-completed-notice"')
     expect(html).toContain("ตะกร้าก่อนหน้าสั่งซื้อเรียบร้อยแล้ว ตรวจสอบได้ที่คำสั่งซื้อของคุณ")
-    expect(html).toMatch(/<a[^>]*href="\/th\/account\/orders"[^>]*data-testid="cart-completed-orders-link"|<a[^>]*data-testid="cart-completed-orders-link"[^>]*href="\/th\/account\/orders"/)
+    // PAY-33 (กฎข้อ 34g): ปุ่มคำสั่งซื้อ = ฟอร์ม server action ส่ง id ของ cart ที่จบแล้ว + country (ไม่ใช่ลิงก์ `<a>`)
+    const form = html.match(/<form[^>]*>[\s\S]*?<\/form>/)?.[0] ?? ""
+    expect(form).toMatch(/<input[^>]*type="hidden"[^>]*name="cart_id"[^>]*value="cart_done"/)
+    expect(form).toMatch(/<input[^>]*type="hidden"[^>]*name="country_code"[^>]*value="th"/)
+    expect(form).toMatch(/<button[^>]*type="submit"[^>]*data-testid="cart-completed-orders-link"/)
+    expect(html).not.toMatch(/<a[^>]*data-testid="cart-completed-orders-link"/)
     expect(html).toContain('data-testid="empty-cart-message"')
     expect(html).not.toContain('data-testid="checkout-button"')
     expect(flashChecks).not.toHaveBeenCalled()
