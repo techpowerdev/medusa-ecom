@@ -895,16 +895,18 @@ none
         (`redirectIfSessionExpired` — builder ทำให้ `retrieveCart` ส่งสัญญาณ 401 แยกจาก error อื่นถ้าจำเป็น)
     (c) `/cart` เมื่อ cart ของ cookie จบแล้ว: render แบบไม่มี cart (`empty-cart-message`, ไม่มี `checkout-button`, ไม่ขอ flash allocation/checks)
         + `Alert` `cart-completed-notice` ข้อความ `CART_COMPLETED_NOTICE` = "ตะกร้าก่อนหน้าสั่งซื้อเรียบร้อยแล้ว ตรวจสอบได้ที่คำสั่งซื้อของคุณ"
-        + ปุ่มลิงก์ `cart-completed-orders-link` (Q-R58-1) — **เป็น `<form action={server action}>` + `Button variant="link"` type=submit ไม่ใช่ `<a>`** ตามกฎข้อ 34g (ส่งได้แบบไม่มี JS)
+        + ปุ่มลิงก์ `cart-completed-orders-link` (Q-R58-1) — PAY-32 ทำเป็นลิงก์ `<a>` ไป `/<cc>/account/orders`; **PAY-33 เปลี่ยนเป็น `<form action={server action}>` + `SubmitButton variant="link"`** ตามกฎข้อ 34g (ส่งได้แบบไม่มี JS) —
+        ต้องผ่าน AC-285 (`e2e/sfui-26n-form-method.unit.spec.ts`): `action={ident}` ต้อง import ตรงจาก `@lib/data/*` ในไฟล์ที่ render `<form>`
     (d) `/checkout` (มีหรือไม่มี `cart_id`) เมื่อ cart ของ cookie จบแล้ว → `findOrderIdByCart` → `/order/<id>/confirmed` หรือ `/account/orders`
         (`cart_id` ใน URL ที่ถูกรูปแบบยังมาก่อน `cart.id` — กฎข้อ 14, 20b คงเดิม)
     (e) layout `(main)` อ่าน cart แบบ `fresh` (ไม่แสดง nudge/banner ของ cart ที่จบแล้วจาก data cache)
     (f) ไม่ลบ/ตั้ง cookie ระหว่าง render; ไม่มี route ใหม่
-    (g) (owner 2026-12-07 "ใส่" — ภาคผนวก ADR-045; ปิดจุด "ยอมรับ" ของ `CartButton`) กดปุ่ม `cart-completed-orders-link` = server action ใหม่ใน `lib/data/cart.ts`
+    (g) (PAY-33; owner 2026-12-07 "ใส่" — ภาคผนวก ADR-045; ปิดจุด "ยอมรับ" ของ `CartButton`) กดปุ่ม `cart-completed-orders-link` = server action ใหม่ใน `lib/data/cart.ts`
         (ลบ cookie ได้เฉพาะใน action — แบบ `placeOrder` ที่เรียก `removeCartId`; ไม่ใช่ route handler `GET` ที่เปลี่ยน state — ADR-045 ทาง B):
         - ฟอร์มส่ง hidden `cart_id` (id ของ cart ที่จบแล้วที่หน้า `/cart` แสดง, ต้องผ่าน `CART_ID_RE`) และ `country_code` (ผ่าน `safeCountryCode`); ไม่มี JS ก็ส่งได้ (`<form action>` ของ server action)
         - **ลบ cookie เฉพาะเมื่อครบทุกข้อ**: (1) มี JWT, (2) `getCartId()` = `cart_id` ที่ส่งมา (cookie ยังชี้ใบเดิม — อีกแท็บสร้างใบใหม่แล้ว = ไม่ลบ),
-          (3) อ่าน cart นั้นสด (`fresh`, `includeCompleted`) ได้ cart ที่ `id` ตรงและ `completed_at` มีค่า — อ่านล้ม/ไม่ใช่ complete = **ไม่ลบ**
+          (3) อ่าน cart นั้นสด (`fresh`, `includeCompleted`) ได้ cart ที่ `id` ตรงและ `completed_at` มีค่า — อ่านล้ม/ไม่ใช่ complete = **ไม่ลบ**,
+          (4) `findOrderIdByCart(cart_id)` **พบ order** (กันช่วงที่ `completeCartWorkflow` ตั้ง `completed_at` ก่อน authorize แล้วถอนกลับ — ยังไม่มี order = ยังไม่ลบ)
           แล้ว `revalidateTag` ของ carts; ไม่ผ่านข้อใดก็ไม่ลบ แต่ยังพาไปปลายทางเสมอ
         - ปลายทาง: `findOrderIdByCart(cart_id)` (`lib/data/orders.ts:67-81` — `GET /store/orders?fields=id,cart.id` ด้วย JWT ของลูกค้า, `cart.id` เป็น field ที่ store orders อนุญาต:
           `@medusajs/medusa/dist/api/store/orders/query-config.js:78`; ดู 10 ใบล่าสุด) → พบ = `/<cc>/order/<id>/confirmed`; ไม่พบ/ล้ม/ไม่มี JWT = `/<cc>/account/orders` (หน้านั้นบังคับ login อยู่แล้ว)
@@ -922,15 +924,16 @@ none
   (ก) `/th/cart` มี `cart-completed-notice` (อักษรไทย, = `CART_COMPLETED_NOTICE`) + `empty-cart-message`, ไม่มี `checkout-button`/`product-row` (**ล้มบน develop**);
   `nav-cart-link` ไม่แสดงจำนวนของ cart เดิม; (ข) เปิด `/th/checkout?step=review` → URL `/th/order/<id>/confirmed`;
   (ค) เพิ่มสินค้าจาก PDP → สำเร็จ, cookie `_medusa_cart_id` เป็นค่าใหม่, `/th/cart` มี 1 แถวและไม่มี notice (**ล้มบน develop**); order ของลูกค้ายังมี 1 รายการ
-- ☐ AC-296 (PAY-32, กฎข้อ 34g) unit Vitest (mock `sdk`/cookies/`redirect`) action ของปุ่ม `cart-completed-orders-link`:
+- ☐ AC-296 (PAY-33, กฎข้อ 34g) unit Vitest (mock `sdk`/cookies/`redirect`) action ของปุ่ม `cart-completed-orders-link`:
   (ก) cookie = `cart_id` + อ่านสดได้ `completed_at` → `removeCartId` 1 ครั้ง + `revalidateTag` + redirect `/th/order/<id>/confirmed` (หา order พบ) (**ล้มบน develop** — ไม่มี action);
   (ข) อ่านสดล้ม (500/network) → **ไม่เรียก `removeCartId`**, redirect `/th/account/orders`; (ค) อ่านได้แต่ไม่มี `completed_at` → ไม่ลบ;
   (ง) cookie ≠ `cart_id` ที่ส่งมา (cookie ชี้ใบอื่น) → ไม่ลบ ไม่อ่าน cart; (จ) ไม่มี JWT → ไม่ลบ ไม่เรียก backend, redirect `/th/account/orders`;
-  (ฉ) `cart_id` ผิดรูปแบบ → ไม่ลบ; `country_code` ผิดรูปแบบ → path ไม่มี prefix ประเทศ (middleware เลือก); (ช) หา order ไม่พบ/ล้ม → `/th/account/orders` (ลบ cookie ตามข้อ ก ถ้าผ่านเงื่อนไข);
-  static: `cart-completed-orders-link` เป็น `<button type=submit>` ใน `<form action=` ไม่ใช่ `<a>`;
+  (ฉ) `cart_id` ผิดรูปแบบ → ไม่ลบ; `country_code` ผิดรูปแบบ → path ไม่มี prefix ประเทศ (middleware เลือก);
+  (ช) cart `completed_at` มีค่าแต่ `findOrderIdByCart` ไม่พบ order (หรือล้ม) → **ไม่ลบ** `removeCartId` ไม่ถูกเรียก, redirect `/th/account/orders`;
+  static: `cart-completed-orders-link` เป็น `SubmitButton` ใน `<form action=` ไม่ใช่ `<a>` และ `action` import ตรงจาก `@lib/data/*` (AC-285 `sfui-26n-form-method.unit.spec.ts` ผ่าน);
   e2e ต่อใน `e2e/pay-32-completed-cart-cookie.spec.ts` (หลังขั้น (ก) ของ AC-292, ไม่ใช้ Stripe): คลิก `cart-completed-orders-link` → URL `/th/order/<id>/confirmed` ของ order ที่ถูกสร้าง,
   cookie `_medusa_cart_id` หายจาก browser, `nav-cart-link` ไม่แสดงจำนวน และเปิด `/th/cart` ใหม่ → `empty-cart-message` โดยไม่มี `cart-completed-notice` (**ล้มบน develop**);
-  เคสแท็บสอง: ก่อนคลิก ตั้ง cookie เป็น id ของ cart ใหม่ที่สร้างผ่าน API ด้วย token ลูกค้า (จำลองอีกแท็บ) → หลังคลิก cookie ยังเป็น id ใหม่ (ไม่ถูกลบ) และไปหน้า order เดิม;
+  เคสแท็บสอง: ก่อนคลิก ตั้ง cookie เป็น id ของ cart ใหม่ที่สร้างผ่าน API ด้วย token ลูกค้า โดย `context.addCookies` (จำลองอีกแท็บ) → หลังคลิก cookie ยังเป็น id ใหม่ (ไม่ถูกลบ) และไปหน้า order เดิม;
   เคสไม่มี JS (`javaScriptEnabled: false`): คลิกแล้วผลเหมือนข้างบน
 
 ### Non-functional (รอบ 58)
@@ -951,7 +954,8 @@ TDD: ข้อที่เขียน "ล้มบน develop" ก่อน ·
 ### Tasks (รอบ 58)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| PAY-32 | ☐ (เงิน) cart ที่ complete แล้ว = ไม่มีตะกร้า + notice ใน `/cart` + checkout ไปหน้า order (กฎข้อ 34) | `lib/data/cart.ts`, `app/[countryCode]/(main)/{layout.tsx,cart/page.tsx}`, `app/[countryCode]/(checkout)/checkout/page.tsx`, `modules/cart/templates/index.tsx`, component notice ใหม่ใน `modules/cart/components/` (ฟอร์ม + server action กฎข้อ 34g ใน `lib/data/cart.ts`), unit + e2e ใหม่ | ~90 LOC + ~330 test (เกิน ~400 → ถ้าเกิน แยก 34g เป็น PAY-33 ต่อจาก PAY-32) | AC-291, AC-292, AC-296 | PR เอกสารรอบ 58 (ADR-045 accepted — owner 2026-12-07) | ✓ | ∥ ทุกตัวของรอบ 58; ไฟล์ร่วม `cart.ts` กับ PAY-29/30 merge แล้ว — ตัวที่ merge ทีหลัง sync เก็บทุกฝั่ง |
+| PAY-32 | ☐ (เงิน) cart ที่ complete แล้ว = ไม่มีตะกร้า + notice ใน `/cart` + checkout ไปหน้า order (กฎข้อ 34a–f) | `lib/data/cart.ts`, `app/[countryCode]/(main)/{layout.tsx,cart/page.tsx}`, `app/[countryCode]/(checkout)/checkout/page.tsx`, `modules/cart/templates/index.tsx`, component notice ใหม่ใน `modules/cart/components/` (ลิงก์ `<a>` ไป `/account/orders` ชั่วคราวจนกว่า PAY-33 เปลี่ยนเป็นฟอร์ม), unit + e2e ใหม่ | ~50 LOC + ~220 test | AC-291, AC-292 | PR เอกสารรอบ 58 (ADR-045 accepted — owner 2026-12-07) | ✓ | ∥ ทุกตัวของรอบ 58 ยกเว้น PAY-33; ไฟล์ร่วม `cart.ts` กับ PAY-29/30 merge แล้ว — ตัวที่ merge ทีหลัง sync เก็บทุกฝั่ง |
+| PAY-33 | ☐ (เงิน) ปุ่ม "ดูคำสั่งซื้อ" ใน notice ของ `/cart` ลบ cookie cart ที่ complete แล้ว เมื่อยืนยันสด + พบ order (กฎข้อ 34g; owner 2026-12-07 "ใส่") | `lib/data/cart.ts` (server action ใหม่), component notice ของ PAY-32 (`<a>` → `<form action>` + `SubmitButton variant="link"`), unit + ต่อ `e2e/pay-32-completed-cart-cookie.spec.ts` | ~40 LOC + ~160 test | AC-296 | **PAY-32** (ใช้ `cart.ts`, notice, e2e ไฟล์เดียวกัน — ไม่ขนาน) | ✓ | `cart.ts`, notice, e2e ของ PAY-32 |
 
 `modules/checkout/templates/checkout-form/index.tsx:56` ไม่ต้องแก้ (`checkoutRedirectWithLatest` ใช้ cart เดิมเมื่ออ่านล่าสุดได้ `null`) ·
 evidence `docs/evidence/r58/PAY-32/`
