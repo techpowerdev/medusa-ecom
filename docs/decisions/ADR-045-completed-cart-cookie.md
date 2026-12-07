@@ -52,7 +52,7 @@
 - ปลายทาง: `findOrderIdByCart` (`GET /store/orders` + `cart.id` — `query-config.js:78` ของ `@medusajs/medusa` 2.23.1) → `/order/<id>/confirmed` ไม่พบ → `/account/orders`
 - รายละเอียด: spec 06 กฎข้อ 34g, AC-296 (task PAY-33 ต่อจาก PAY-32)
 - ข้อจำกัดที่ยอมรับเพิ่ม (review #767 nit 2): ช่วงที่ `completed_at` ถูกตั้งแล้วถอนกลับ (compensation) ถ้าลูกค้าเพิ่มสินค้าจากอีกแท็บพอดี `getOrSetCart` อาจเห็น cart เป็น "จบแล้ว"
-  แล้วสร้าง cart ใหม่ทับ cookie — ไม่กระทบเงิน (cart เดิมไม่หาย กู้ได้จาก `active_cart_id` ตอน login — CORE-29)
+  แล้วสร้าง cart ใหม่ทับ cookie — ไม่กระทบเงิน — cart เดิมยังอยู่ในระบบแต่ **ไม่ถูกกู้อัตโนมัติ** (`setCartCookie` → `rememberActiveCart` เขียน `active_cart_id` ทับเป็น cart ใหม่)
 
 ## ภาคผนวก ข — ทาง no-JS `cart/add/route.ts` ไม่ได้ "ถูกอยู่แล้ว" (owner 2026-12-07; qa #767 D-1, review #767 nit 1)
 สถานะ: accepted (owner 2026-12-07 อนุมัติ task PAY-34) · เนื้อหาเดิมด้านบนไม่แก้

@@ -3736,6 +3736,7 @@ none
      เมื่อ cart เปลี่ยนจากอีกแท็บขณะ `Addresses` ยัง mount อยู่ (`edit-address-button`/ย้อนกลับ ไม่ mount ใหม่ — Next 16.3.8):
      - สาเหตุ: `shipping-address/index.tsx:105-116` sync เฉพาะเมื่อ `ShippingAddress` mount อยู่ และ `lastSavedKey` เริ่มจากค่าปัจจุบันทุกครั้งที่ mount — ตอนฟอร์มปิด (ไม่ mount) cart เปลี่ยนเป็น B แล้ว
        เปิดฟอร์มใหม่ `ShippingAddress` mount ด้วย key = B จึงไม่ `setValue` ขณะที่ฟอร์มของ `Addresses` ยังถือ A
+     - `digitalOnly` (ไม่มีช่อง shipping — EV-7c): ข้ามการ sync ช่อง shipping, sync เฉพาะอีเมล (ช่องอีเมลอยู่ใน `BillingAddress` ของฟอร์ม digital-only)
      - แนวที่เสนอ: ย้ายการ sync (ที่อยู่จัดส่ง + อีเมล) ไปที่ `Addresses` ซึ่ง mount ตลอด แบบเดียวกับ billing ของ SFUI-28 (กฎ 112 spec 09) — กติกาเดิมของ 110e คงไว้: cart refresh ที่ค่าเดิม (object ใหม่) ไม่ทับค่าที่ผู้ใช้พิมพ์ค้าง;
        ค่าที่เลือกจากที่อยู่ที่บันทึกไว้ (`AddressSelect`) ยังทำงานเดิม
      - เลือก spec 01 (ไม่ใช่ spec 09) เพราะเป็นพฤติกรรมของกฎ 110e ที่นี่ และหัวข้อรอบ 58 ของ spec 01 มีตาราง task อยู่แล้ว; กฎ 112 ของ spec 09 ยังเป็นของ billing
@@ -3749,6 +3750,7 @@ none
   `shipping-first-name-input`, `shipping-last-name-input`, `shipping-address-input`, `shipping-address-2-input`, `shipping-city-input`, `shipping-province-input`, `shipping-postal-code-input` = ค่า B
   (**ล้มบน develop** — ค้างเป็น A) และ `shipping-email-input` = อีเมลที่บันทึกล่าสุด (ให้แท็บสองบันทึกอีเมลต่างจากแท็บแรกเพื่อให้ assert ได้); ไม่ reload หน้า (นับ `framenavigated`/`loads` แบบ AC-295);
   กรณีควบคุม: พิมพ์ค้างในช่องจัดส่งแล้ว cart refresh ด้วยค่าเดิม (ใส่โค้ดส่วนลด) → ค่าที่พิมพ์ไม่ถูกทับ (กฎ 110e เดิม — `core-4j-checkout-discount-address` ผ่าน);
+  เคส digital-only (cart เฉพาะสินค้า digital): แท็บสองบันทึกอีเมลใหม่ → แท็บแรกเปิดแก้ไข → `billing-email-input` = อีเมลใหม่ และไม่มีช่อง shipping ให้ assert (ไม่ error จาก sync ช่อง shipping);
   AC-295 และ unit `src/core-52-address-form-state.test.ts` ผ่าน
 
 ### Test plan (รอบ 58)
