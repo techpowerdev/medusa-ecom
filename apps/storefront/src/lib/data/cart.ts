@@ -34,9 +34,11 @@ import { setCartCookie } from "./active-cart"
 import { syncCartAffiliateToken } from "./affiliate"
 import { getLocale } from "./locale-actions"
 import { createPaymentSession } from "./payment"
+import { findOrderIdByCart } from "./orders"
 import { medusaFetch } from "./medusa-fetch"
 import { expireSession, redirectIfSessionExpired } from "./session"
 import { loginPathForAddToCart } from "@lib/util/pending-add-to-cart"
+import { CART_ID_RE } from "@lib/util/login-return"
 import { isSessionExpiredError } from "@lib/util/login-notice"
 import {
   PAYMENT_ALREADY_COMPLETED,
@@ -760,6 +762,34 @@ export async function placeOrder(
   // Medusa คืน cart (ยังไม่ได้ order — เช่น authorize payment ไม่ผ่าน)
   console.error("placeOrder: cart not completed", cartRes.error)
   return { kind: "failed" }
+}
+
+/**
+ * PAY-33 (spec 06 กฎข้อ 34g, ADR-045 ภาคผนวก ก): ปุ่ม "ดูคำสั่งซื้อ" ใน notice ของ /cart (`<form action>` — ส่งได้แบบไม่มี JS)
+ * ลบ cookie cart เฉพาะเมื่อครบ: (1) มี JWT (2) cookie = `cart_id` ที่ส่งมา (3) อ่าน cart สดเห็น `completed_at` (4) พบ order ของ cart นั้น
+ * — `completed_at` ถูกตั้งก่อน authorize และถอนกลับได้ จึงต้องพบ order ด้วย; ไม่ครบ → ไม่ลบ แต่พาไปปลายทางเสมอ
+ * idempotent: ส่งซ้ำหลังลบแล้ว cookie ไม่ตรง (ข้อ 2) → ไม่ลบซ้ำ ไปปลายทางเดิม
+ */
+export async function viewCompletedCartOrders(formData: FormData): Promise<void> {
+  const rawCartId = formData.get("cart_id")
+  const cartId = typeof rawCartId === "string" && CART_ID_RE.test(rawCartId) ? rawCartId : undefined
+  // EV-7d (กฎข้อ 28c): country จากฟอร์มผ่าน safeCountryCode; ใช้ไม่ได้ → path ภายในร้าน ให้ middleware เลือกประเทศ (กัน open redirect)
+  const countryCode = safeCountryCode(formData.get("country_code"))
+  const prefix = countryCode ? `/${countryCode}` : ""
+
+  // กฎ 5 ของ CLAUDE.md: ไม่มี JWT = ไม่เรียก backend ไม่ลบ (หน้า /account/orders บังคับ login อยู่แล้ว)
+  const authenticated = "authorization" in (await getAuthHeaders())
+  const orderId = cartId && authenticated ? await findOrderIdByCart(cartId) : null
+
+  if (orderId && (await getCartId()) === cartId) {
+    const cart = await retrieveCart(cartId, "id", { fresh: true, includeCompleted: true })
+    if (cart && cart.id === cartId && cart.completed_at) {
+      await removeCartId()
+      revalidateTag(await getCacheTag("carts"), { expire: 0 })
+    }
+  }
+
+  redirect(orderId ? `${prefix}/order/${orderId}/confirmed` : `${prefix}/account/orders`)
 }
 
 /**

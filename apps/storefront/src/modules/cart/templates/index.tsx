@@ -12,15 +12,18 @@ import { HttpTypes } from "@medusajs/types"
 
 const CartTemplate = ({
   cart,
-  cartCompleted = false,
+  completedCartId,
+  countryCode,
   customer,
   errorNotice,
   flashMaybeEnded,
   flashAllocation,
 }: {
   cart: HttpTypes.StoreCart | null
-  /** PAY-32 (spec 06 กฎข้อ 34c): cookie ชี้ cart ที่ complete แล้ว (`cart` = null) → notice ว่าสั่งซื้อแล้ว + ลิงก์คำสั่งซื้อ */
-  cartCompleted?: boolean
+  /** PAY-32 (spec 06 กฎข้อ 34c): id ของ cart ที่ complete แล้วที่ cookie ชี้ (`cart` = null) → notice ว่าสั่งซื้อแล้ว + ปุ่มคำสั่งซื้อ
+   *  (PAY-33 กฎข้อ 34g: ฟอร์มส่ง id นี้ให้ action ตรวจว่า cookie ยังชี้ใบเดิมก่อนลบ) */
+  completedCartId?: string
+  countryCode: string
   customer: HttpTypes.StoreCustomer | null
   /** PAY-12 (spec 06 กฎข้อ 14): ข้อความไทยจาก `cartErrorNotice` — null = ไม่แสดง */
   errorNotice?: string | null
@@ -74,7 +77,7 @@ const CartTemplate = ({
           </div>
         ) : (
           <div>
-            {cartCompleted && <CartCompletedNotice />}
+            {completedCartId && <CartCompletedNotice cartId={completedCartId} countryCode={countryCode} />}
             <EmptyCartMessage />
           </div>
         )}

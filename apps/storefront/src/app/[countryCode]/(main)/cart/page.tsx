@@ -30,8 +30,9 @@ export default async function Cart(props: {
   const completed = !!read?.completed_at
   const cart = completed ? null : read
   // CORE-102 (spec 01 กฎข้อ 164f — qa #691 O1): มี cookie cart แต่อ่าน cart ไม่ได้ → ตรวจว่า JWT ใช้ไม่ได้ (401) หรือไม่ ก่อนแสดงตะกร้าว่าง
+  const { countryCode } = await props.params
   if (!read && (await getCartId())) {
-    await redirectIfStaleSession((await props.params).countryCode)
+    await redirectIfStaleSession(countryCode)
   }
 
   // FS-35 (spec 03 กฎข้อ 40b): allocation ของ cart (ขอเฉพาะเมื่อมี line ที่อาจได้ส่วนลด flash) — `stale` → คำนวณใหม่ครั้งเดียว
@@ -45,7 +46,8 @@ export default async function Cart(props: {
   return (
     <CartTemplate
       cart={cart}
-      cartCompleted={completed}
+      completedCartId={read?.completed_at ? read.id : undefined}
+      countryCode={countryCode}
       customer={customer}
       errorNotice={errorNotice}
       flashMaybeEnded={flash?.maybeEnded}
