@@ -1,6 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import RequiredMark from "@modules/common/components/required-mark"
-import { useCallback, useEffect, useId, useMemo, useRef } from "react"
+import { useCallback, useId, useMemo } from "react"
 import { Controller, type FieldPath, useFormContext, useWatch } from "react-hook-form"
 
 import { Checkbox } from "@/components/ui/checkbox"
@@ -63,7 +63,8 @@ function AddressField({ name, label, required, className, "data-testid": testId,
 
 /**
  * SFUI-26f (spec 09 กฎ 99, 102a, 103; ADR-043): ช่องของ `shipping_address.*`, `same_as_billing`, `email` ใน Controller ของฟอร์มใน `Addresses`
- * ค่าเริ่มต้นมาจาก defaultValues ของ `Addresses`; เลือกที่อยู่ที่บันทึกไว้/ที่อยู่ใน cart เปลี่ยน → setValue (ตรวจซ้ำหลัง submit — กฎ 100b)
+ * ค่าเริ่มต้นมาจาก defaultValues ของ `Addresses`; เลือกที่อยู่ที่บันทึกไว้ → setValue (ตรวจซ้ำหลัง submit — กฎ 100b)
+ * ที่อยู่/อีเมลใน cart เปลี่ยน → `Addresses` sync เอง (CORE-116 กฎข้อ 177 spec 01 — คอมโพเนนต์นี้ mount เฉพาะตอนฟอร์มเปิด)
  */
 const ShippingAddress = ({
   customer,
@@ -99,21 +100,6 @@ const ShippingAddress = ({
     },
     [setValue, isSubmitted]
   )
-
-  // CORE-4j (กฎข้อ 73b) / CORE-52 (กฎข้อ 110e): sync จาก cart เฉพาะเมื่อที่อยู่/อีเมลที่บันทึกใน cart เปลี่ยน — cart refresh จากการใส่โค้ดส่วนลด
-  // (object ใหม่ ค่าเดิม) ต้องไม่ทับค่าที่ผู้ใช้พิมพ์ค้างไว้; ค่าตอน mount มาจาก defaultValues
-  const savedKey = JSON.stringify({
-    address: cart?.shipping_address ? addressValues(cart.shipping_address) : null,
-    email: cart?.email || customer?.email || "",
-  })
-  const lastSavedKey = useRef(savedKey)
-  useEffect(() => {
-    if (lastSavedKey.current === savedKey) return
-    lastSavedKey.current = savedKey
-    const saved = JSON.parse(savedKey) as { address: AddressFormValues | null; email: string }
-    if (saved.address) fillAddress(saved.address)
-    if (saved.email) setValue("email", saved.email, { shouldValidate: isSubmitted })
-  }, [savedKey, fillAddress, setValue, isSubmitted])
 
   return (
     <>

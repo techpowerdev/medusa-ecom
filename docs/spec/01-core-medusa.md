@@ -3745,7 +3745,7 @@ none
 - ☑ AC-293 (CORE-115, กฎข้อ 176) e2e `e2e/core-115-remove-error-width.spec.ts` (prod build, 1280×720, 1024×768, 375×812): `/th/cart` กดลบโดย server action ตอบ 500
   (helper เดียวกับ `core-19c`) แล้วแทนข้อความของ `cart-item-remove-error` ด้วย `CART_EDIT_PAID_MESSAGE` (import — ข้อความยาวสุดของทางนี้; ใช้ตรวจ layout):
   `[data-slot=table-container]` มี `scrollWidth ≤ clientWidth`, `right` ของ `product-unit-price` ≤ `right` ของ container, หน้าไม่เลื่อนแนวนอน (**ล้มบน develop** ที่ 1280)
-- ☐ AC-298 (CORE-116, กฎข้อ 177) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-295 ที่ราว `:217-260`; prod build; ใช้ `openCheckout`/`fill` เดิม):
+- ☑ AC-298 (CORE-116, กฎข้อ 177) e2e ต่อใน `e2e/sfui-26f-checkout-field-errors.spec.ts` (ถัดจาก AC-295 ที่ราว `:217-260`; prod build; ใช้ `openCheckout`/`fill` เดิม):
   แท็บแรกบันทึกที่อยู่ A (ติ๊ก `same_as_billing`) → แท็บที่สองบันทึก B (`other = await context.newPage()` แบบ AC-295) → แท็บแรกกด `edit-address-button` (ไม่ reload) →
   `shipping-first-name-input`, `shipping-last-name-input`, `shipping-address-input`, `shipping-address-2-input`, `shipping-city-input`, `shipping-province-input`, `shipping-postal-code-input` = ค่า B
   (**ล้มบน develop** — ค้างเป็น A) และ `shipping-email-input` = อีเมลที่บันทึกล่าสุด (ให้แท็บสองบันทึกอีเมลต่างจากแท็บแรกเพื่อให้ assert ได้); ไม่ reload หน้า (นับ `framenavigated`/`loads` แบบ AC-295);
@@ -3761,7 +3761,7 @@ e2e + qa: AC-293 · regression: `core-19c-delete-button-error`, `core-42*`, `cor
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends |
 |----|------|------|------|----|---------|
 | CORE-115 | ☑ error ของปุ่มลบไม่ดันคอลัมน์ราคา (กฎข้อ 176) | `modules/cart/components/item/index.tsx`, e2e ใหม่ | ~3 LOC + ~80 test | AC-293 | PR เอกสารรอบ 58 |
-| CORE-116 | ☐ ช่อง shipping/อีเมลของ checkout ตาม cart ที่บันทึกล่าสุดเมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 177; owner 2026-12-07, review #766) | `modules/checkout/components/{addresses,shipping-address}/index.tsx`, `e2e/sfui-26f-checkout-field-errors.spec.ts` | ~25 LOC + ~90 test | AC-298 | SFUI-28 ☑ (merge แล้ว — ใช้รูปแบบ sync ใน `Addresses`) |
+| CORE-116 | ☑ ช่อง shipping/อีเมลของ checkout ตาม cart ที่บันทึกล่าสุดเมื่อเปลี่ยนจากอีกแท็บ (กฎข้อ 177; owner 2026-12-07, review #766) | `modules/checkout/components/{addresses,shipping-address}/index.tsx`, `e2e/sfui-26f-checkout-field-errors.spec.ts` | ~25 LOC + ~90 test | AC-298 | SFUI-28 ☑ (merge แล้ว — ใช้รูปแบบ sync ใน `Addresses`) |
 
 ∥ กับ PAY-32, SFUI-27, SFUI-28 (ไม่มีไฟล์ร่วม) · evidence `docs/evidence/r58/CORE-115/`
 
