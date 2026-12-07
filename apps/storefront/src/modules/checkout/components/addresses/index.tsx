@@ -84,6 +84,24 @@ const Addresses = ({
     }
   }, [savedBillingKey, setValue, isSubmitted])
 
+  // CORE-116 (spec 01 กฎข้อ 177): ช่อง shipping_address.* และ email ตาม cart ที่บันทึกล่าสุด — sync ที่นี่ (ไม่ใช่ใน ShippingAddress ที่ mount
+  // เฉพาะตอนฟอร์มเปิด) เพื่อให้ cart ที่เปลี่ยนจากอีกแท็บขณะฟอร์มปิดตามมาเมื่อกดแก้ไข; CORE-4j กฎข้อ 73b / CORE-52 กฎข้อ 110e คงเดิม: cart refresh ที่ค่าเดิม (เช่น ใส่โค้ดส่วนลด) ไม่ทับค่าที่พิมพ์ค้าง
+  // digital-only ไม่มีช่อง shipping → sync เฉพาะอีเมล
+  const savedShippingKey = JSON.stringify({
+    address: !digitalOnly && cart?.shipping_address ? addressValues(cart.shipping_address) : null,
+    email: cart?.email || customer?.email || "",
+  })
+  const lastSavedShippingKey = useRef(savedShippingKey)
+  useEffect(() => {
+    if (lastSavedShippingKey.current === savedShippingKey) return
+    lastSavedShippingKey.current = savedShippingKey
+    const saved = JSON.parse(savedShippingKey) as { address: AddressFormValues | null; email: string }
+    for (const [key, value] of Object.entries(saved.address ?? {})) {
+      setValue(`shipping_address.${key as keyof AddressFormValues}`, value, { shouldValidate: isSubmitted })
+    }
+    if (saved.email) setValue("email", saved.email, { shouldValidate: isSubmitted })
+  }, [savedShippingKey, setValue, isSubmitted])
+
   return (
     <div className="bg-white" data-testid="addresses-section">
       <div className="flex flex-row items-center justify-between mb-6">

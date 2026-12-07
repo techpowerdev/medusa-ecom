@@ -1,0 +1,62 @@
+# CORE-116 (spec 01 กฎข้อ 177, AC-298) — ผลทดสอบ
+# prod build (backend medusa start :9900 + next start :8900), chromium 1248, Stripe test key, DB medusa_core116
+
+## RED บน develop (03690d0d) — ก่อนแก้โค้ด
+### unit src/core-116-shipping-sync.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/core-116-shipping-sync.test.ts > CORE-116: ช่อง shipping/อีเมลตาม cart ที่บันทึกล่าสุด (กฎข้อ 177) > ฟอร์มปิด (step=delivery) ด้วย A → cart บันทึก B + อีเมลใหม่ → เปิดแก้ไข → ช่อง shipping/อีเมล = B
+- Expected
++ Received
+ FAIL  src/core-116-shipping-sync.test.ts > CORE-116: ช่อง shipping/อีเมลตาม cart ที่บันทึกล่าสุด (กฎข้อ 177) > digital-only: ฟอร์มปิด → cart บันทึกอีเมลใหม่ → เปิดแก้ไข → billing-email-input = อีเมลใหม่ ไม่มีช่อง shipping
+Expected: "new@example.com"
+Received: "a@example.com"
+      Tests  2 failed | 1 passed (3)
+
+### e2e e2e/sfui-26f-checkout-field-errors.spec.ts -g AC-298
+  1) [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:267:5 › AC-298: บันทึก A → แท็บที่สองบันทึก B + อีเมลใหม่ → แท็บแรกกดแก้ไข → ช่อง shipping = B, อีเมล = ใหม่ ไม่ reload 
+    Expected: "สมหญิง"
+    Received: "สมชาย"
+  2) [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:310:5 › AC-298 digital-only: แท็บที่สองบันทึกอีเมลใหม่ → แท็บแรกกดแก้ไข → billing-email-input = ใหม่ ไม่มีช่อง shipping 
+    Expected: "core116-digital-1796612736034@example.com"
+    Received: "e2e-core6-1796612718826-266010@example.com"
+  2 failed
+
+## GREEN หลังแก้
+### unit (core-116, core-52-address-form-state, sfui-28-billing-sync)
+ Test Files  3 passed (3)
+      Tests  12 passed (12)
+
+### unit ทั้งชุด storefront: 199 files, 2716 tests passed
+### lint (0 errors) + typecheck ผ่าน
+
+### e2e sfui-26f ทั้งไฟล์
+  8 passed (26.1s)
+
+### e2e regression (24 spec ที่อ้างขั้นที่อยู่ของ checkout)
+e2e/affiliate-last-click.spec.ts
+e2e/core-38-mobile-layout.spec.ts
+e2e/core-41-checkout-first-step.spec.ts
+e2e/core-4e-checkout-polish.spec.ts
+e2e/core-4g-checkout-polish.spec.ts
+e2e/core-4j-checkout-discount-address.spec.ts
+e2e/core-52-checkout-guards.spec.ts
+e2e/core-store.spec.ts
+e2e/ev-7c-digital-only-checkout.spec.ts
+e2e/ev-7d-digital-only-totals.spec.ts
+e2e/pay-19-promptpay-refunded-reload.spec.ts
+e2e/sfui-11-form-field.spec.ts
+e2e/sfui-11b-field-errors.spec.ts
+e2e/sfui-12b-checkout-forms.spec.ts
+e2e/sfui-16-select.spec.ts
+e2e/sfui-18-thai-address.spec.ts
+e2e/sfui-19-button-size.spec.ts
+e2e/sfui-20-address.spec.ts
+e2e/sfui-21-forms.spec.ts
+e2e/sfui-21d-alert.spec.ts
+e2e/sfui-23-followups.spec.ts
+e2e/sfui-24b-manual-findings.spec.ts
+e2e/sfui-9c-font.spec.ts
+e2e/thai-ui-checkout.spec.ts
+  1 skipped
+  84 passed (3.9m)
+(skipped 1 = test ที่ต้องใช้ secret E2E_PROMPTPAY_REFUND_EMAIL ซึ่งไม่ตั้งในเครื่อง)
