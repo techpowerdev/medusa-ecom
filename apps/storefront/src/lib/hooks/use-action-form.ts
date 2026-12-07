@@ -41,6 +41,7 @@ const subscribeNothing = () => () => {}
  *   แต่อยู่ก่อนใน DOM (เช่นช่อง billing ที่แสดงตามเงื่อนไขของ SFUI-26f) จะได้ focus ช้ากว่า ผู้ใช้ hook ต้องตรวจลำดับนี้ใน e2e ของฟอร์มตัวเอง
  * - กันกดซ้ำ: submit ระหว่าง validation/action ทำงานไม่เรียก action ซ้ำ
  * - `noValidate` หลัง hydrate เท่านั้น (HTML จาก server ใช้ validation native เมื่อไม่มี JS)
+ * - `data-action-form` → `scroll-margin-top` ของ control ภายใน (globals.css — SFUI-27 กฎ 111)
  */
 export function useActionForm<
   TInput extends FieldValues,
@@ -99,6 +100,8 @@ export function useActionForm<
     formProps: {
       onSubmit,
       noValidate: hydrated,
+      // SFUI-27 (กฎ 111): globals.css ตั้ง scroll-margin-top ให้ control ใน [data-action-form] — focus ช่องที่ผิดแล้ว label ไม่โดน header sticky บัง
+      "data-action-form": "",
       // กฎ 109a: ไม่ progressive → POST ไป path เดิมเมื่อ submit ก่อน hydrate/ปิด JS (ค่าไม่ลง URL);
       // progressive → React ตั้ง method/encType ให้ <form action={fn}> เอง (ส่ง method มาด้วย = React เตือน)
       ...(progressive ? { action: formAction } : { method: "post" as const }),

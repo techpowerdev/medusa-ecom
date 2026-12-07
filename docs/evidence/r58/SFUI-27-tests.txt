@@ -1,0 +1,105 @@
+SFUI-27 — label ของช่องที่ focus ไม่ถูก header sticky บัง (spec 09 กฎ 111, AC-294)
+ฐาน: origin/develop d0a62fee
+เครื่อง: Node 22.23.4, backend :9890 (medusa start ของ build NODE_ENV=production), storefront :8890 (next build + next start), DB medusa_sfui27, Redis db 5
+หมายเหตุ: cache ของเครื่องไม่มี chromium_headless_shell-1248 (ของ Playwright 1.64.1) จึงรันด้วย config ชั่วคราว (ไม่ commit) ที่ชี้
+launchOptions.executablePath ไป chromium_headless_shell-1243 ที่มีอยู่ (ไม่ได้ playwright install) — CI ใช้ browser ตามเวอร์ชันที่ pin
+
+== TDD Red ==
+unit (vitest src/lib/hooks/use-action-form.test.tsx) ก่อนแก้ use-action-form.ts:
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm attribute data-action-form (SFUI-27 กฎ 111, AC-294) > progressive=false → <form> มี data-action-form ทั้ง HTML จาก server และหลัง hydrate
+AssertionError: expected '<form data-testid="form" method="post…' to match /\sdata-action-form=""/
+ FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm attribute data-action-form (SFUI-27 กฎ 111, AC-294) > progressive=true → <form> มี data-action-form ทั้ง HTML จาก server และหลัง hydrate
+AssertionError: expected '<form data-testid="form" action="java…' to match /\sdata-action-form=""/
+      Tests  2 failed | 13 passed (15)
+
+e2e (e2e/sfui-27-focus-under-header.spec.ts, viewport 375x812) บน build ที่ use-action-form.ts/globals.css เป็นของ develop:
+  ✘  1 [chromium] › e2e/sfui-27-focus-under-header.spec.ts:43:5 › AC-294 (ก): แก้ชื่อในโปรไฟล์ — ชื่อว่างใต้ header → focus แล้ว label ไม่โดน header บัง (5.7s)
+  ✘  2 [chromium] › e2e/sfui-27-focus-under-header.spec.ts:71:5 › AC-294 (ข): สมัครสมาชิก — ชื่อว่างใต้ header → focus แล้ว label ไม่โดน header บัง (5.4s)
+    Error: first-name-input-label อยู่ใต้ header และไม่ถูกบัง
+    -   "belowHeader": true,
+    -   "labelOnTop": true,
+    +   "belowHeader": false,
+    +   "labelOnTop": false,
+    > 40 |     .toEqual({ belowHeader: true, labelOnTop: true })
+    test-results/sfui-27-focus-under-header-e302c-ล้ว-label-ไม่โดน-header-บัง-chromium/test-failed-1.png
+    Error: first-name-input-label อยู่ใต้ header และไม่ถูกบัง
+    -   "belowHeader": true,
+    -   "labelOnTop": true,
+    +   "belowHeader": false,
+    +   "labelOnTop": false,
+    > 40 |     .toEqual({ belowHeader: true, labelOnTop: true })
+    test-results/sfui-27-focus-under-header-3439c-ล้ว-label-ไม่โดน-header-บัง-chromium/test-failed-1.png
+  2 failed
+
+== Green: unit ==
+ Test Files  196 passed (196)
+      Tests  2690 passed (2690)  (pnpm --filter storefront test:unit ทั้งชุด รวม use-action-form.test.tsx 15 tests)
+
+== Green: e2e AC-294 ==
+  ✓  1 [chromium] › e2e/sfui-27-focus-under-header.spec.ts:43:5 › AC-294 (ก): แก้ชื่อในโปรไฟล์ — ชื่อว่างใต้ header → focus แล้ว label ไม่โดน header บัง (1.3s)
+  ✓  2 [chromium] › e2e/sfui-27-focus-under-header.spec.ts:71:5 › AC-294 (ข): สมัครสมาชิก — ชื่อว่างใต้ header → focus แล้ว label ไม่โดน header บัง (477ms)
+  2 passed (2.7s)
+
+== Regression e2e (ฟอร์มทุกตัวที่ใช้ useActionForm ตาม test plan กฎ 111) ==
+  ✓   2 [chromium] › e2e/affiliate-portal.spec.ts:75:5 › AF-8a: login → แท็บได้ค่าคอมตอนนี้/เร็วๆ นี้ การ์ดเดียวต่อสินค้า และแชร์ลิงก์ (AC-9, AC-35) (2.9s)
+  ✓   3 [chromium] › e2e/affiliate-portal.spec.ts:170:5 › AF-8a: สมัคร affiliate ผ่าน portal → สถานะรออนุมัติ ยังไม่เห็นสินค้า (1.3s)
+  ✓   4 [chromium] › e2e/affiliate-portal.spec.ts:199:5 › AF-21: สมัครด้วยรหัสคำสงวน → ข้อความไทย แก้รหัสแล้วสมัครซ้ำด้วยอีเมลเดิมสำเร็จ (AC-53) (922ms)
+  ✓   5 [chromium] › e2e/affiliate-portal.spec.ts:229:5 › AF-8a: customer ที่ยังไม่สมัครแอฟฟิลิเอต login portal → ข้อความไทย ไม่ตั้ง session (review #135) (898ms)
+  ✓   1 [chromium] › e2e/core-20-return-request.spec.ts:22:5 › AC-65: ลูกค้าขอคืนสินค้าจาก order ที่ส่งแล้ว → return requested ใช้ Standard return; order ที่ยังไม่ fulfill ไม่มีปุ่ม (6.3s)
+  ✓   6 [chromium] › e2e/affiliate-portal.spec.ts:252:5 › AF-8a: affiliate ที่ถูกระงับ → ข้อความระงับ ไม่เห็นสินค้า (Q6) (766ms)
+  ✓   8 [chromium] › e2e/affiliate-portal.spec.ts:282:9 › AF-22 1280×800 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54) (754ms)
+  ✓   9 [chromium] › e2e/affiliate-portal.spec.ts:314:9 › AF-22 1280×800 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54) (2.3s)
+  ✓  10 [chromium] › e2e/affiliate-portal.spec.ts:282:9 › AF-22 375×812 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54) (940ms)
+  ✓   7 [chromium] › e2e/core-20c-return-window.spec.ts:59:5 › AC-96: line qty 3 fulfilled 3 shipped 2 และขอคืนไปแล้ว 1 → เลือกคืนได้สูงสุด 1; ส่งแล้วหน้า order detail เห็นสถานะใหม่ทันที (4.7s)
+  ✓  11 [chromium] › e2e/affiliate-portal.spec.ts:314:9 › AF-22 375×812 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54) (2.4s)
+  ✓  12 [chromium] › e2e/core-20c-return-window.spec.ts:216:5 › AC-96: URL /th แต่ order อยู่ region อื่นที่ return_window_days=7 → ปุ่มคิดจาก region ของ order; admin แก้ค่าแล้วมีผลทันที (5.6s)
+  ✓  14 [chromium] › e2e/sfui-12a-account-forms.spec.ts:157:5 › AC-34: register — label เหนือช่อง, placeholder ของเบอร์โทร, type/autocomplete tel (814ms)
+  ✓  15 [chromium] › e2e/sfui-12a-account-forms.spec.ts:172:5 › AC-34 + AC-37: profile — ชื่อ, เบอร์โทร, ที่อยู่ใบเสร็จ (label ประเทศ, tel, placeholder, คู่ช่องที่ ≥ 768px) (3.6s)
+  ✓  16 [chromium] › e2e/sfui-12a-account-forms.spec.ts:214:5 › AC-34 + AC-37: address book — dialog เพิ่ม/แก้ที่อยู่ (tel, placeholder, label ประเทศ, คู่ช่องที่ ≥ 768px) (6.0s)
+  ✓  17 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:176:5 › AC-34, AC-37: checkout ที่อยู่จัดส่ง + ใบเสร็จ — label เหนือช่อง, placeholder, option เท่าเดิม, แถวละช่อง < 768px / คู่ ≥ 768px (6.5s)
+  ✓  18 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:225:5 › AC-34, AC-37: checkout ของ cart digital-only — อีเมลแถวเดียว, ช่องใบเสร็จเป็นคู่ ≥ 768px (2.9s)
+  ✓  19 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:257:5 › AC-34: โค้ดส่วนลด — label เหนือช่อง และ promotion-error ผูก aria-describedby ขณะช่องเปิด (กฎ 32d) (4.6s)
+  ✓  20 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:145:7 › ฟอร์มคืนสินค้า › AC-34 (12c): ทุกแถว return-item-quantity/return-item-reason มี label ของตัวเองเหนือช่อง, labels[0] ชี้ถูกแถว, id ไม่ซ้ำ (1.5s)
+  ✓  21 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:170:7 › ฟอร์มคืนสินค้า › AC-34 (12c, กฎ 31a): option ของ return-item-quantity/return-item-reason เท่าเดิม (option ว่างเดิม) (2.4s)
+  ✓  22 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:222:7 › group buy join › AC-34 (12c): group-quantity/group-address-select/group-shipping-option มี label เหนือช่อง (1.6s)
+  ✓  23 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:239:7 › group buy join › AC-34 (12c, กฎ 31a): option ของ select ใน group join เท่าเดิม — quantity/address ไม่มี option ว่าง, วิธีจัดส่งมีตัวเดียว (3.3s)
+  ✓  24 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:270:5 › AC-34 (12c): affiliate login และสมัคร — label เหนือช่อง, * ทุกช่อง (บังคับ), ไม่มี placeholder, label รหัสแนะนำคงเดิม (529ms)
+  ✓  25 [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 1280: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36 (7.7s)
+  ✓  26 [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 390: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36 (9.0s)
+  ✓  27 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:79:7 › AC-265 SFUI-26d: ที่อยู่ในบัญชี (add-address, edit-address-modal) › address-2-input ช่องว่างล้วน → address-2-input-error ใต้ช่อง ไม่มี address-error และที่อยู่ไม่เปลี่ยน (2.9s)
+  ✓  28 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:133:7 › AC-265 SFUI-26d: ที่อยู่ในบัญชี (add-address, edit-address-modal) › หลายช่องว่าง → error ใต้ทุกช่อง focus ช่องแรกตามลำดับ DOM; แก้ครบแล้วบันทึก → เพิ่มที่อยู่ (1.2s)
+  ✓  29 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:188:7 › AC-265 (SFUI-26c) ฟอร์มชื่อในโปรไฟล์ › AC-265 (SFUI-26c): ฟอร์มชื่อ — ชื่อช่องว่างล้วน → error ใต้ช่อง, ไม่ส่ง action, error-message ไม่แสดง, ชื่อใน Medusa ไม่เปลี่ยน (1.2s)
+  ✓  30 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:282:7 › AC-265 SFUI-26e: ที่อยู่ใบเสร็จของโปรไฟล์ (profile-billing-address) › billing-province-input ช่องว่างล้วน → error ใต้ช่อง ไม่มี error-message และที่อยู่ใบเสร็จไม่เปลี่ยน (1.3s)
+  ✓  13 [chromium] › e2e/core-20d-return-window.spec.ts:143:5 › AC-102 (a): region ไม่ตั้ง return_window_days → ปุ่มขอคืน, หน้า /returns และ JSON-LD ใช้ค่าเริ่มต้นของ backend (1.0m)
+  ✓  31 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:330:7 › AC-265 SFUI-26e: ที่อยู่ใบเสร็จของโปรไฟล์ (profile-billing-address) › ทุกช่องบังคับเป็นช่องว่างล้วน → error ใต้ทุกช่อง (รวมเบอร์โทร) focus ช่องแรก ไม่ส่ง action; กรอกครบแล้วบันทึก → ที่อยู่ใบเสร็จใหม่ (2.2s)
+  ✓  33 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:58:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยรหัสสงวน → error ใต้ช่องรหัสแนะนำ ไม่มี error ระดับฟอร์ม ค่าทุกช่องคงอยู่ (460ms)
+  ✓  34 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:88:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยชื่อช่องว่างล้วน → affiliate-register-name-error ไม่ส่ง server action (338ms)
+  ✓  35 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:107:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › login ช่องว่าง → error ใต้สองช่อง ไม่ส่ง server action; error ระดับฟอร์มยังขึ้นเมื่อรหัสผิด (466ms)
+  ✓  36 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:148:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS เปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS on) (1.4s)
+  ✓  32 [chromium] › e2e/core-20d-return-window.spec.ts:220:5 › AC-102 (b): line A ส่งเมื่อ window + 1 วันก่อน, line B ส่งเมื่อวาน → ฟอร์มเลือกได้เฉพาะ B และ backend ตอบ 200 (3.8s)
+  ✓  37 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:148:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS ปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS off) (1.7s)
+  ✓  39 [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:55:5 › AC-264 (1): สมัคร — ชื่อมีแต่ช่องว่าง → error ใต้ช่องจาก schema ฝั่ง client ไม่เรียก server action (484ms)
+  ✓  40 [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:88:7 › AC-264 (2): ไม่มี JS › สมัครด้วยชื่อช่องว่างล้วน → หน้าใหม่แสดง error ใต้ช่องจาก server, ค่าที่กรอกยังอยู่, ไม่สร้าง customer (510ms)
+  ✓  41 [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:134:5 › AC-264 (3): อีเมลที่มีบัญชีแล้ว → register-email-exists ผูกกับ email-input (aria-invalid + aria-describedby) (769ms)
+  ✓  38 [chromium] › e2e/core-20d-return-window.spec.ts:283:5 › AC-102 (c, e): backend ตอบ 400 RETURN_WINDOW_EXPIRED → ข้อความไทยเฉพาะ code และฟอร์มคงจำนวน/เหตุผลที่เลือก (3.7s)
+  ✓  42 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:87:5 › AC-266 (1): ตำบลช่องว่างล้วน + อีเมล abc → error ใต้สองช่อง ไม่ส่ง server action ไม่มี address-error-message (3.7s)
+  ✓  43 [chromium] › e2e/sfui-26g-discount-field-error.spec.ts:12:5 › AC-267: โค้ดที่ไม่มี → promotion-error เป็น FieldError ของ discount-input; แก้ค่าแล้ว aria-invalid หาย (4.1s)
+  ✓  44 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:122:5 › AC-266 (2): ใบเสร็จแยกว่าง → error ใต้ช่อง billing; เลือกที่อยู่ที่บันทึกไว้ → error ของช่องจัดส่งที่ถูกเติมหาย (3.4s)
+  ✓  45 [chromium] › e2e/sfui-26g-discount-field-error.spec.ts:79:5 › AC-267 (D1): promotion-error ไม่ทำให้ช่องกว้างขึ้นหรือปุ่มเลื่อน — cart/checkout ที่ 1280 และ 375 (5.4s)
+  ✓  47 [chromium] › e2e/sfui-26l-group-join-layout.spec.ts:14:7 › 375px: แถว group-selection-item — ช่องจำนวนกว้าง 80px ตัวอักษร 16px และชื่อสินค้าไม่ถูกบีบ (673ms)
+  ✓  46 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:153:5 › AC-266 (4): error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม (3.6s)
+  ✓  48 [chromium] › e2e/sfui-26l-group-join-layout.spec.ts:14:7 › 1280px: แถว group-selection-item — ช่องจำนวนกว้าง 80px ตัวอักษร 14px และชื่อสินค้าไม่ถูกบีบ (706ms)
+  ✓  50 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:57:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › login affiliate → POST, 200, path เดิม, URL ไม่มีอีเมล/รหัสผ่าน (267ms)
+  ✓  51 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:80:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › สมัคร affiliate (รหัสสงวน) → POST, 200, path เดิม, URL ไม่มี name/code/email/password (346ms)
+  ✓  52 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:109:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/affiliate/login → 200 + affiliate-login-page (12ms)
+  ✓  53 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:117:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/account/profile (login แล้ว) → 200 + profile-page-wrapper และทุก <form> มี method="post" (220ms)
+  ✓  49 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:186:7 › ไม่มี JS (กฎ 101) › HTML ไม่มี novalidate; ตำบลช่องว่างล้วน (ผ่าน required ของ browser) → server ตอบ error ใต้ช่อง ไม่บันทึก (2.2s)
+  ✓  54 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:62:5 › AC-289 (1): login ถูกต้องแบบไม่มี JS → เข้า portal (2.7s)
+  ✓  55 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:86:5 › AC-289 (2): รหัสผ่านผิดแบบไม่มี JS → affiliate-login-error, อีเมลคงค่า, รหัสผ่านว่าง, ฟอร์มสมัครไม่มี error (538ms)
+  ✓  56 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:123:5 › AC-289 (3): สมัครด้วยรหัสสงวนแบบไม่มี JS → error ใต้ช่องรหัส ค่าคง รหัสผ่านว่าง (418ms)
+  ✓  57 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:161:5 › AC-289 (4): สมัครด้วยชื่อช่องว่างล้วนแบบไม่มี JS → affiliate-register-name-error = กรุณากรอก<label> (310ms)
+  57 passed (1.7m)
+
+== lint / typecheck ==
+pnpm lint && pnpm typecheck: ผ่าน (exit 0)

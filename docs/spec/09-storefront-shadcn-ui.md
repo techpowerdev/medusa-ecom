@@ -1675,7 +1675,7 @@ none
      - ช่อง shipping ในกรณีเดียวกันยังค้างค่าเดิม (บั๊กเดิมของ CORE-52 กฎ 110e — `ShippingAddress` mount ใหม่แล้ว `lastSavedKey` เริ่มจากค่าปัจจุบัน) นอกขอบเขต SFUI-28
 
 ### Acceptance criteria (ต่อจาก AC-290)
-- ☐ AC-294 (SFUI-27, กฎ 111) e2e `e2e/sfui-27-focus-under-header.spec.ts` (prod build, 375×812): ในฟอร์ม (ก) แก้ชื่อในโปรไฟล์ (`/th/account/profile`)
+- ☑ AC-294 (SFUI-27, กฎ 111) e2e `e2e/sfui-27-focus-under-header.spec.ts` (prod build, 375×812): ในฟอร์ม (ก) แก้ชื่อในโปรไฟล์ (`/th/account/profile`)
   และ (ข) สมัครสมาชิก: ทำให้ช่องแรกผิด → เลื่อนหน้าจน `getBoundingClientRect().top` ของ input อยู่ระหว่าง 0–70px → `form.requestSubmit()` (ไม่คลิก กัน Playwright เลื่อนเอง)
   → ช่องนั้นได้ focus และ `top` ของ label ≥ `bottom` ของ `<header>` และ `elementFromPoint` กลาง label เป็น label นั้น (**ล้มบน develop**);
   unit Vitest `use-action-form`: `formProps` มี `data-action-form`; e2e `sfui-26*field-error*.spec.ts` (ที่ตรวจ focus) ผ่าน
@@ -1694,7 +1694,7 @@ SFUI-28 = `sfui-26f-checkout-field-errors`, `core-4j-checkout-discount-address`,
 ### Tasks (รอบ 58)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends |
 |----|------|------|------|----|---------|
-| SFUI-27 | ☐ label ของช่องที่ focus ไม่ถูก header บัง (กฎ 111) | `lib/hooks/use-action-form.ts` (+ test), `styles/globals.css`, e2e ใหม่ | ~10 LOC + ~100 test | AC-294 | PR เอกสารรอบ 58 |
+| SFUI-27 | ☑ label ของช่องที่ focus ไม่ถูก header บัง (กฎ 111) | `lib/hooks/use-action-form.ts` (+ test), `styles/globals.css`, e2e ใหม่ | ~10 LOC + ~100 test | AC-294 | PR เอกสารรอบ 58 |
 | SFUI-28 | ☑ ช่อง billing ตาม `cart.billing_address` ที่บันทึกล่าสุด (กฎ 112) | `modules/checkout/components/addresses/index.tsx`, unit ใหม่, `e2e/sfui-26f-checkout-field-errors.spec.ts` | ~15 LOC + ~100 test | AC-295 | PR เอกสารรอบ 58 |
 
 ขนานกันได้ (∥) และ ∥ กับ PAY-32, CORE-115 · evidence `docs/evidence/r58/<TASK>/`
