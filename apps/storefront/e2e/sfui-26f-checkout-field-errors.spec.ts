@@ -10,6 +10,7 @@ import { addToCartFromPdp, isServerAction } from "./support/server-action"
 // SFUI-26f (spec 09 กฎ 94, 96, 98, 101–103; AC-266): ฟอร์มที่อยู่ของ checkout = react-hook-form + zod
 // (1) ช่องว่างล้วน/อีเมลผิดรูปแบบ → error ใต้ช่อง ไม่ส่ง server action; (2) ใบเสร็จแยก → error ใต้ช่อง billing, เลือกที่อยู่ที่บันทึกไว้แล้ว error ของช่องที่ถูกเติมหาย;
 // (4) error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม; ไม่มี JS → server ตอบ fieldErrors ใต้ช่อง (กฎ 101)
+// SFUI-28 (กฎ 112, AC-295): หลังบันทึกแบบติ๊กแล้วกลับมาแก้ไข เลิกติ๊ก → ช่อง billing = ที่อยู่ที่บันทึกใน cart
 test.use({ evidenceTarget: { feature: "storefront-forms-r57", taskId: "SFUI-26f" } })
 
 const THAI = /[฀-๿]/
@@ -178,6 +179,38 @@ test("AC-266 (4): error จาก API (ไม่ผูกช่อง) → addre
   await expect(page.getByTestId("shipping-email-input")).toHaveValue(customer.email)
   await expect(page.locator('[data-testid$="-input-error"]')).toHaveCount(0)
   await evidence("03-api-error-values-kept")
+})
+
+// SFUI-28 (spec 09 กฎ 112, AC-295): regression — หลังบันทึกแล้วกลับมาแก้ไข ช่อง billing ตาม cart.billing_address ที่บันทึกล่าสุด
+// (ผ่านบน develop ด้วยเพราะเปลี่ยน step แล้ว Addresses mount ใหม่; red ของ AC-295 อยู่ที่ unit `src/sfui-28-billing-sync.test.ts`)
+test("AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000)
+  const customer = await openCheckout(page, context, baseURL!, request)
+  await fill(page, { ...SHIPPING, "shipping-email-input": customer.email })
+  await expect(page.getByTestId("billing-address-checkbox")).toBeChecked()
+  await page.getByTestId("submit-address-button").click()
+  await expect(page).toHaveURL(/step=delivery/)
+
+  // นับ navigation เต็มหน้า: ต้องไม่ reload (soft navigation ของ Next)
+  let loads = 0
+  page.on("load", () => loads++)
+  await page.getByTestId("edit-address-button").click()
+  await expect(page).toHaveURL(/step=address/)
+  const checkbox = page.getByTestId("billing-address-checkbox")
+  await expect(checkbox).toBeChecked()
+  await checkbox.click()
+  await expect(checkbox).not.toBeChecked()
+
+  for (const [id, value] of Object.entries(SHIPPING)) {
+    const billingId = id === "shipping-postal-code-input" ? "billing-postal-input" : id.replace("shipping-", "billing-")
+    await expect(page.getByTestId(billingId), billingId).toHaveValue(value)
+  }
+  expect(loads, "ไม่ reload หน้า").toBe(0)
 })
 
 test.describe("ไม่มี JS (กฎ 101)", () => {

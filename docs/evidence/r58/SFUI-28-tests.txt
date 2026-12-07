@@ -1,0 +1,71 @@
+# SFUI-28 (spec 09 กฎ 112, AC-295) — ผลทดสอบ 2026-12-07
+
+## Red: unit บนโค้ด develop (d0a62fee) — ช่อง billing ได้ A แทน B
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/sfui-28-billing-sync.test.ts > SFUI-28: ช่อง billing ตาม cart.billing_address ที่บันทึก (กฎ 112) > mount ด้วย A (ติ๊ก) → cart บันทึก B → เลิกติ๊ก → ช่อง billing = B
+AssertionError: expected { first_name: 'สมชาย', …(6) } to deeply equal { first_name: 'สมหญิง', …(6) }
+- Expected
++ Received
+-   "address_1": "99/9",
+-   "address_2": "สีลม",
+-   "city": "บางรัก",
+-   "first_name": "สมหญิง",
+-   "last_name": "รักดี",
+-   "phone": "0822222222",
+-   "postal_code": "10500",
++   "address_1": "1",
++   "address_2": "คลองเตยเหนือ",
++   "city": "วัฒนา",
++   "first_name": "สมชาย",
++   "last_name": "ใจดี",
++   "phone": "0811111111",
++   "postal_code": "10110",
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+
+## Green: unit หลังแก้
+ Test Files  2 passed (2)
+      Tests  9 passed (9)
+
+## unit storefront ทั้งชุด
+ Test Files  197 passed (197)
+      Tests  2691 passed (2691)
+
+## e2e AC-295 (regression) บน build ของ develop — ผ่าน (Addresses mount ใหม่ทุก step; กฎ 112 ข้อเท็จจริง)
+  ✓  1 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:185:5 › AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก (4.3s)
+  1 passed (4.6s)
+
+## e2e regression (prod build, chromium headless shell 1243 ในเครื่อง) — 29 spec ที่อ้างขั้นที่อยู่ของ checkout
+- e2e/sfui-26f-checkout-field-errors.spec.ts
+- e2e/core-4j-checkout-discount-address.spec.ts
+- e2e/core-52-checkout-guards.spec.ts
+- e2e/core-41-checkout-first-step.spec.ts
+- e2e/sfui-12b-checkout-forms.spec.ts
+- e2e/sfui-18-thai-address.spec.ts
+- e2e/sfui-20-address.spec.ts
+- e2e/ev-7c-digital-only-checkout.spec.ts
+- e2e/ev-7d-digital-only-totals.spec.ts
+- e2e/core-38-mobile-layout.spec.ts
+- e2e/affiliate-last-click.spec.ts
+- e2e/core-106-shipping-pending.spec.ts
+- e2e/core-4e-checkout-polish.spec.ts
+- e2e/core-4g-checkout-polish.spec.ts
+- e2e/core-store.spec.ts
+- e2e/sfui-11-form-field.spec.ts
+- e2e/sfui-11b-field-errors.spec.ts
+- e2e/sfui-16-select.spec.ts
+- e2e/sfui-19-button-size.spec.ts
+- e2e/sfui-21-forms.spec.ts
+- e2e/sfui-21d-alert.spec.ts
+- e2e/sfui-23-followups.spec.ts
+- e2e/sfui-24b-manual-findings.spec.ts
+- e2e/sfui-26g-discount-field-error.spec.ts
+- e2e/sfui-3c-select.spec.ts
+- e2e/sfui-5c-checkout-heading.spec.ts
+- e2e/sfui-9c-font.spec.ts
+- e2e/sfui-mobile-390.spec.ts
+- e2e/thai-ui-checkout.spec.ts
+  99 passed (7.7m)
+
+## lint / typecheck
+pnpm lint: 0 errors (warning เดิม ไม่มีในไฟล์ที่แตะ) · pnpm typecheck: ผ่าน
