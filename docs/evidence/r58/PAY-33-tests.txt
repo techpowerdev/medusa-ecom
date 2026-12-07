@@ -1,0 +1,56 @@
+# PAY-33 (spec 06 กฎข้อ 34g, AC-296) — ผล test ในเครื่อง 2026-12-07 09:22 +07, base origin/develop 2ce0b420
+
+## Red (ก่อนแก้โค้ด — unit Vitest: ยังไม่มี action viewCompletedCartOrders / ปุ่มยังเป็น <a>)
+     × (ก) cookie = cart_id + อ่านสดได้ completed_at + พบ order → removeCartId 1 ครั้ง + revalidateTag + /th/order/<id>/confirmed 50ms
+     × (ข) อ่าน cart สดล้ม (500) → ไม่ลบ, ยังไปหน้า order ที่พบ 1ms
+     × (ข) อ่าน cart สดล้ม (network) → ไม่ลบ, ยังไปหน้า order ที่พบ 1ms
+     × (ข) อ่าน cart ล้มและหา order ล้ม → ไม่ลบ, /th/account/orders 0ms
+     × (ค) อ่านได้แต่ไม่มี completed_at → ไม่ลบ 1ms
+     × (ค) cart ที่อ่านได้ id ไม่ตรง → ไม่ลบ 0ms
+     × (ง) cookie ชี้ใบอื่น (อีกแท็บ) → ไม่ลบ ไม่อ่าน cart แต่ยังไปหน้า order เดิม 0ms
+     × (ง) ไม่มี cookie → ไม่ลบ ไม่อ่าน cart แต่ยังไปหน้า order เดิม 0ms
+     × (จ) ไม่มี JWT → ไม่ลบ ไม่เรียก backend, /th/account/orders 1ms
+     × (ฉ) cart_id ผิดรูปแบบ ("") → ไม่ลบ ไม่เรียก backend, /th/account/orders 0ms
+     × (ฉ) cart_id ผิดรูปแบบ ("order_1") → ไม่ลบ ไม่เรียก backend, /th/account/orders 0ms
+     × (ฉ) cart_id ผิดรูปแบบ ("cart_../x") → ไม่ลบ ไม่เรียก backend, /th/account/orders 0ms
+     × (ฉ) cart_id ผิดรูปแบบ ("cart_done/../../x") → ไม่ลบ ไม่เรียก backend, /th/account/orders 0ms
+     × (ฉ) cart_id ผิดรูปแบบ ("xxxxxxxxxx") → ไม่ลบ ไม่เรียก backend, /th/account/orders 0ms
+     × (ฉ) country_code ผิดรูปแบบ ("/example.org") → path ไม่มี prefix ประเทศ 0ms
+     × (ฉ) country_code ผิดรูปแบบ ("TH") → path ไม่มี prefix ประเทศ 0ms
+     × (ฉ) country_code ผิดรูปแบบ ("") → path ไม่มี prefix ประเทศ 0ms
+     × (ฉ) country_code ผิดรูปแบบ ("tha") → path ไม่มี prefix ประเทศ 0ms
+     × (ช) completed_at มีค่าแต่ ไม่พบ order ของ cart นี้ → ไม่ลบ, /th/account/orders 0ms
+     × (ช) completed_at มีค่าแต่ หา order ล้ม → ไม่ลบ, /th/account/orders 0ms
+     × idempotent: ส่งซ้ำหลังลบแล้ว (cookie หายแล้ว) → ไม่ลบซ้ำ ไปหน้า order เดิม 0ms
+     × ใช้ <form action={viewCompletedCartOrders}> ที่ import ตรงจาก @lib/data/cart + SubmitButton variant="link" ไม่ใช่ลิงก์ 1ms
+     × render แบบไม่มี cart + notice + ฟอร์มปุ่มคำสั่งซื้อ (PAY-33); ไม่มีปุ่มชำระเงิน ไม่ขอข้อมูล flash 161ms
+ Test Files  2 failed (2)
+      Tests  23 failed | 17 passed (40)
+
+## Green — unit Vitest (pay-33 + pay-32)
+ Test Files  2 passed (2)
+      Tests  40 passed (40)
+
+## Green — unit Vitest ทั้งชุด
+ Test Files  199 passed (199)
+      Tests  2735 passed (2735)
+
+## Green — Playwright project unit (รวม AC-285 sfui-26n-form-method)
+  ✓  149 [unit] › e2e/sfui-26n-form-method.unit.spec.ts:120:5 › AC-285: ทุก <form> ใน src/** ส่ง POST / ใช้ formProps / action เป็นฟังก์ชัน / ฟอร์มค้นหาใน allow-list (55ms)
+  ✓  153 [unit] › e2e/sfui-26n-form-method.unit.spec.ts:133:5 › AC-285: useActionForm ตั้ง method post ให้ฟอร์มที่ไม่ progressive (กฎ 109a) (0ms)
+  ✓  154 [unit] › e2e/sfui-26n-form-method.unit.spec.ts:145:5 › AC-285 fixture: รูปที่ต้องล้ม (2ms)
+  ✓  155 [unit] › e2e/sfui-26n-form-method.unit.spec.ts:159:5 › AC-285 fixture: รูปที่ต้องผ่าน (1ms)
+  353 passed (รวม evidence-budget หลังย้ายไฟล์นี้มาไว้ระดับ feature)
+
+## Green — e2e prod build (backend :9880 / storefront :8880, manual payment ไม่ใช้ Stripe)
+  ✓  1 [chromium] › e2e/pay-32-completed-cart-cookie.spec.ts:24:5 › AC-292: cookie ชี้ cart ที่ complete แล้ว → /cart ว่าง + notice, checkout ไปหน้า order, เพิ่มสินค้าได้ cart ใหม่
+  ✓  2 [chromium] › e2e/pay-32-completed-cart-cookie.spec.ts:168:7 › PAY-33 ปุ่มคำสั่งซื้อลบ cookie ของ cart ที่จบแล้ว › AC-296: แท็บสองตั้ง cookie ใหม่ → ไม่ลบ; cookie ยังชี้ cart เดิม → คลิกแล้วไปหน้า order และ cookie หาย
+  ✓  3 [chromium] › e2e/pay-32-completed-cart-cookie.spec.ts:202:9 › PAY-33 ปุ่มคำสั่งซื้อลบ cookie ของ cart ที่จบแล้ว › ปิด JavaScript › AC-296: ไม่มี JS คลิกปุ่มคำสั่งซื้อ → หน้า confirmed และ cookie หาย
+  3 passed
+
+## regression e2e (หน้า /cart, notice, nav cart) — 13 ไฟล์
+core-97-nav-cart, core-72-cart-count-no-flash, thai-ui-cart-order, sfui-21d-alert, core-102-stale-jwt-401, core-14d-cart-after-login,
+pay-12-cart-error-notice, pay-18-cart-error-notice-clear, core-19a-nav-cart-search, core-52-checkout-guards, core-91-cart-dropdown-known,
+core-29-restore-cart, pay-32-completed-cart-cookie: 62 passed
+
+## pnpm lint && pnpm typecheck: ผ่าน (0 errors; warnings เดิม)
