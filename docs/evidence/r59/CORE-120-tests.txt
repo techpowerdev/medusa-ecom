@@ -1,0 +1,46 @@
+# CORE-120 — ผลทดสอบของ builder (spec 01 กฎข้อ 181, AC-305) — base origin/develop dcd4ef6c
+
+## RED (ก่อนแก้ page.tsx)
+### unit: vitest run src/core-120-vouchers-page-clamp.test.ts
+FAIL  src/core-120-vouchers-page-clamp.test.ts > vouchers ?page= เกินหน้าสุดท้าย (กฎข้อ 181) > count 0 + ?page=2 → /th/account/vouchers
+Tests  3 failed | 2 passed (5)
+FAIL ... count 21 + ?page=99 → redirect ไป ?page=2 (render vouchers-empty แทน redirect)
+FAIL ... count 5 + ?page=3 → /th/account/vouchers
+
+### e2e (prod build จาก page.tsx ของ develop): e2e/ev-7e-vouchers-partner.spec.ts --retries=0
+Error: expect(page).toHaveURL(expected) failed
+Expected pattern: /\/th\/account\/vouchers\?page=2$/
+Received string:  "/th/account/vouchers?page=99"
+1 failed
+
+## GREEN (หลังแก้)
+### unit: pnpm --filter storefront test:unit
+Test Files  202 passed (202)
+Tests  2763 passed (2763)
+
+### e2e (prod build, chromium) ทุก spec ที่อ้าง /account/vouchers หรือ testid vouchers-*
+✓   2 [chromium] › e2e/core-108-pagination-chip.spec.ts:45:5 › AC-239: deep link Default option:Default option value → chip ข้อความไทย ไม่มี Default option และกดลบได้
+✓   5 [chromium] › e2e/core-108-pagination-chip.spec.ts:83:5 › AC-240: /store ctrl/cmd-click ลิงก์หน้า 2 → เปิดหน้าใหม่ที่หน้า 2 และหน้าเดิมยังอยู่หน้า 1
+✓   4 [chromium] › e2e/core-37-copy-button.spec.ts:14:5 › AC-131: แถวรหัสของการ์ด voucher ไม่เยื้องที่ 1280 และข้อความคัดลอกล้มไม่ล้นจอที่ 375
+✓   3 [chromium] › e2e/ev-7e-vouchers-partner.spec.ts:30:5 › AC-43: vouchers แบ่งหน้า 20 + support_contact, ลิงก์ javascript: ไม่ถูก render, PDP บล็อกเดียวระหว่างโหลด
+✓   1 [chromium] › e2e/core-42-cart-voucher-layout.spec.ts:85:5 › AC-136a: ตารางสินค้า /cart ไม่ล้นที่ 375 (จำนวน 1 และ 99 + ส่วนลด) และ layout ที่ 1280 คงเดิม
+✓   6 [chromium] › e2e/core-108-pagination-chip.spec.ts:118:5 › AC-240: /account/vouchers (> 20 ใบ) แบ่งหน้าด้วย Pagination ของ shadcn คง testid/href และข้อความไทย
+✓   7 [chromium] › e2e/evoucher-storefront.spec.ts:16:5 › AC-36: PDP ของ voucher มี evoucher-partner-block ภาษาไทย ส่วนสินค้าปกติไม่มี
+✓   9 [chromium] › e2e/core-42-cart-voucher-layout.spec.ts:243:5 › AC-136b: แถวรหัสของการ์ด voucher ไม่มีช่องว่างเมื่อสถานะว่าง และสถานะคัดลอกล้มอยู่ในแถวใต้ปุ่ม
+✓  12 [chromium] › e2e/sfui-9e-font.spec.ts:37:5 › AC-21: หน้ากลุ่ม /g/<token> คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+✓  11 [chromium] › e2e/evoucher-storefront.spec.ts:40:5 › AC-6 + AC-36: บัตรกำนัลของฉันแสดงเฉพาะ code ของตนเอง พร้อมปุ่มคัดลอก
+✓  13 [chromium] › e2e/sfui-9e-font.spec.ts:55:5 › AC-21: คำสั่งซื้อแบบกลุ่มในหน้า account คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+✓  14 [chromium] › e2e/sfui-9e-font.spec.ts:69:5 › AC-21: affiliate portal (login, earnings) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+✓  15 [chromium] › e2e/sfui-9e-font.spec.ts:89:5 › AC-21: หน้าบัตรกำนัล (ยังไม่มีรายการ) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+✓  10 [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 1280: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+✓  16 [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 390: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+✓   8 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+✓  17 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+✓  18 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+✓  19 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+✓  20 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+20 passed (2.4m)
+
+### lint / typecheck
+pnpm lint: 0 errors (warning เดิมของ storefront 25 รายการ ไม่ได้มาจากไฟล์ที่แตะ)
+pnpm typecheck: ผ่าน (backend + storefront)
