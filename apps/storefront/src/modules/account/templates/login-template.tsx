@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import {
@@ -41,6 +41,18 @@ const LoginTemplate = () => {
   const [loginEmail, setLoginEmail] = useState<string>()
   // CORE-95 (กฎข้อ 151b): allow-list ค่าเดียว — ไม่ render ค่าจาก URL
   const notice = readLoginNotice(searchParams.get(LOGIN_NOTICE_PARAM))
+  const noticeRef = useRef<HTMLParagraphElement>(null)
+
+  // CORE-118 (กฎข้อ 179): router.push จากขั้น review ที่ scroll ลงไปแล้วพาตำแหน่ง scroll มาด้วย → notice อยู่ใต้ header sticky
+  // scroll เฉพาะเมื่อถูกบัง; `nearest` + scroll-margin-top (7rem) ไม่เลื่อนเมื่อมองเห็นอยู่แล้ว (ห้าม "start")
+  useEffect(() => {
+    const el = noticeRef.current
+    const header = document.querySelector("header")
+    if (!el || !header) return
+    if (el.getBoundingClientRect().top < header.getBoundingClientRect().bottom) {
+      el.scrollIntoView({ block: "nearest" })
+    }
+  }, [notice])
 
   const showView = (view: LOGIN_VIEW, email?: string) => {
     setLoginEmail(email)
@@ -51,8 +63,9 @@ const LoginTemplate = () => {
     <div className="w-full flex flex-col items-start px-8 py-8">
       {notice && (
         <p
+          ref={noticeRef}
           role="status"
-          className="max-w-sm w-full mb-6 text-center text-sm leading-6 font-normal text-foreground bg-muted border border-border rounded-rounded p-4"
+          className="scroll-mt-28 max-w-sm w-full mb-6 text-center text-sm leading-6 font-normal text-foreground bg-muted border border-border rounded-rounded p-4"
           // CORE-102 (กฎข้อ 164c): session หมดอายุ — กล่องเดียวกัน testid/ข้อความของตัวเอง
           data-testid={
             notice === PAYMENT_RECEIVED
