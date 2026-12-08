@@ -703,7 +703,7 @@ none (backend ไม่เปลี่ยน)
     (f) ลูกค้าตั้ง metadata ของที่อยู่เองผ่าน Store API ได้ — มีผลเฉพาะ UX ของ cart ตัวเอง (ไม่ใช่ด่านความปลอดภัย/เงิน) ยอมรับ
 
 ### Acceptance criteria (ต่อจาก AC-307)
-- AC-308 (EV-29a, กฎข้อ 44 + กฎข้อ 24d) e2e ใหม่ `e2e/ev-29a-mixed-cart-checkout.spec.ts` (prod build, ลูกค้า login, voucher ที่มี pool + code พร้อม ส่วน helper ย้ายจาก support ของ qa ไป `e2e/support/mixed-cart.ts`
+- AC-308 ☑ (EV-29a, กฎข้อ 44 + กฎข้อ 24d) e2e ใหม่ `e2e/ev-29a-mixed-cart-checkout.spec.ts` (prod build, ลูกค้า login, voucher ที่มี pool + code พร้อม ส่วน helper ย้ายจาก support ของ qa ไป `e2e/support/mixed-cart.ts`
   โดยใช้ helper เดิมของ `e2e/support/{evoucher,stripe,medusa}.ts` ก่อนเขียนใหม่ — `call`, `waitDelivered`, `checkoutToPayment`-style); ชุด: manual @1280×720, manual @375×812, บัตร @1280, พร้อมเพย์ @375
   (บัตร/พร้อมเพย์ต้องใช้ Stripe — `test.skip` เมื่อไม่มี key แบบ spec Stripe เดิม; qa ทดสอบครบ 6 แบบด้วยมือแล้ว — ลดเหลือ 4 เพื่อเวลา CI ADR-037):
   (1) PDP เพิ่ม voucher + เสื้อ → `/th/cart` `product-row` 2 แถว แยกด้วย `data-requires-shipping` (`true`/`false`), `cart-shipping` `data-pending="true"`;
@@ -742,7 +742,7 @@ regression: grep `product-row`, `cart-shipping`, `checkout-button`, `step=delive
 ### Tasks (รอบ 59)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| EV-29a | e2e ตะกร้าผสม flow หลัก + `data-line-id`/`data-requires-shipping` ที่ `product-row` (กฎข้อ 44) | `modules/cart/components/item/index.tsx`, unit ของ `Item`, e2e ใหม่ + `e2e/support/mixed-cart.ts` | ~5 LOC + ~350 test | AC-308 | PR เอกสารรอบ 59 | — (e2e เป็น evidence; qa ทดสอบแล้วก่อนเขียน AC) |
+| EV-29a | ☑ — e2e ตะกร้าผสม flow หลัก + `data-line-id`/`data-requires-shipping` ที่ `product-row` (กฎข้อ 44) | `modules/cart/components/item/index.tsx`, unit ของ `Item`, e2e ใหม่ + `e2e/support/mixed-cart.ts` | ~5 LOC + ~350 test | AC-308 | PR เอกสารรอบ 59 | — (e2e เป็น evidence; qa ทดสอบแล้วก่อนเขียน AC) |
 | EV-29b | e2e ตะกร้าผสม edge + ยกเลิก/คืนเงิน + D2 ค่าส่งของ method ที่ถูกกรอง (กฎข้อ 45) | `lib/util/shipping-pending.ts` (+ unit), `modules/cart/templates/summary.tsx`, ผู้ render `/cart` (ส่ง options), `modules/checkout/templates/checkout-summary/index.tsx` + ผู้เรียก, e2e ใหม่ (ใช้ `e2e/support/mixed-cart.ts`) | ~25 LOC + ~300 test | AC-309 | **EV-29a** (helper ร่วม) | ✓ (D2: `/cart` + checkout ที่ 1280/375) |
 | EV-30 | cart เปลี่ยนเป็นต้องจัดส่ง → ยืนยันที่อยู่จัดส่งก่อน (กฎข้อ 46) | `lib/data/cart.ts` (`setAddresses`, default fields ของ `retrieveCart`), `lib/util/digital-checkout.ts` (+ unit), `modules/checkout/components/addresses/index.tsx` (notice), unit `set-addresses`, e2e ใหม่ | ~40 LOC + ~250 test | AC-310 | PR เอกสารรอบ 59 | ✓ (1280/375 + ปิด JS) |
 
