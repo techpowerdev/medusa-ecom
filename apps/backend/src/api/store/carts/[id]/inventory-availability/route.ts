@@ -1,4 +1,5 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import type { Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { confirmVariantInventoryWorkflow } from "@medusajs/medusa/core-flows"
 
@@ -73,6 +74,11 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     })
   } catch (error) {
     if (isInsufficientInventory(error)) {
+      // spec 06 "Non-functional (รอบ 59)": log ระดับ info เพื่อดูความถี่ — มีแค่ cart_id + type/code ของ error (ไม่มี PII)
+      const { type, code } = error as { type?: string; code?: string }
+      req.scope
+        .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+        .info(`inventory-availability: unavailable ${JSON.stringify({ cart_id: cart.id, type, code })}`)
       res.json({ available: false, code: "INSUFFICIENT_INVENTORY" })
       return
     }

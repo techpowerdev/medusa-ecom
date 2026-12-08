@@ -6,6 +6,7 @@ import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
 import { createAdminUser } from "../helpers/admin"
+import { STORE_RESOURCE_NOT_FOUND } from "../../src/lib/store-ownership"
 
 jest.setTimeout(180 * 1000)
 
@@ -127,14 +128,26 @@ medusaIntegrationTestRunner({
     const INSUFFICIENT = { status: 200, data: { available: false, code: "INSUFFICIENT_INVENTORY" } }
     const AVAILABLE = { status: 200, data: { available: true } }
 
+    // spec 06 "Non-functional (รอบ 59)": available false → log ระดับ info พร้อม cart_id (ไม่มี PII) + type/code ของ error
+    const unavailableLogs = (info: jest.SpyInstance) =>
+      info.mock.calls.map((args) => String(args[0])).filter((line) => line.startsWith("inventory-availability: unavailable"))
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
     it("(1) สต็อกพอ → available true; (2) admin ลด stocked_quantity เหลือ 1 → INSUFFICIENT_INVENTORY", async () => {
       const p = await product(2)
       const cartId = await cart([{ variantId: p.variantId, quantity: 2 }])
 
+      const info = jest.spyOn(container.resolve(ContainerRegistrationKeys.LOGGER), "info")
       expect(await check(cartId)).toEqual(AVAILABLE)
+      expect(unavailableLogs(info)).toEqual([])
 
       await setStock(p.inventoryItemId!, 1)
       expect(await check(cartId)).toEqual(INSUFFICIENT)
+      expect(unavailableLogs(info)).toEqual([
+        `inventory-availability: unavailable ${JSON.stringify({ cart_id: cartId, type: "not_allowed", code: "insufficient_inventory" })}`,
+      ])
     })
 
     it("(3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → INSUFFICIENT_INVENTORY", async () => {
@@ -164,8 +177,12 @@ medusaIntegrationTestRunner({
       const p = await product(2)
       const cartId = await cart([{ variantId: p.variantId, quantity: 1 }])
       await must(api.post(`/admin/stock-locations/${locationId}/sales-channels`, { remove: [salesChannelId] }, admin))
+      const info = jest.spyOn(container.resolve(ContainerRegistrationKeys.LOGGER), "info")
 
       expect(await check(cartId)).toEqual(INSUFFICIENT)
+      expect(unavailableLogs(info)).toEqual([
+        `inventory-availability: unavailable ${JSON.stringify({ cart_id: cartId, type: "invalid_data" })}`,
+      ])
     })
 
     it("(5) ไม่มี token → 401; token ของ customer B → 404 (ownership ADR-013)", async () => {
@@ -173,7 +190,10 @@ medusaIntegrationTestRunner({
       const cartId = await cart([{ variantId: p.variantId, quantity: 1 }])
 
       expect((await check(cartId, storeHeadersFor(pk))).status).toBe(401)
-      expect((await check(cartId, other)).status).toBe(404)
+      expect(await check(cartId, other)).toMatchObject({
+        status: 404,
+        data: { type: "not_found", message: STORE_RESOURCE_NOT_FOUND },
+      })
     })
 
     it("(6) ไม่สร้าง reservation และไม่แก้ cart (updated_at คงเดิม) ทั้งกรณีพอและไม่พอ", async () => {
