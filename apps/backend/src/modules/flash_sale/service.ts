@@ -38,6 +38,13 @@ type Row = Record<string, unknown>
 const byCampaign = <T extends { campaign_id?: unknown }>(rows: T[]): T[] =>
   [...rows].sort((a, b) => String(a.campaign_id).localeCompare(String(b.campaign_id)))
 
+/** PAY-38a2: sentinel ให้ transaction ของ `previewReserveForCart_` rollback เสมอ — ชั้นนอกจับเฉพาะตัวนี้ */
+class PreviewRollback extends Error {
+  constructor(readonly reserved: { campaign_id: string; units: number }[]) {
+    super("flash sale preview rollback")
+  }
+}
+
 const limitExceeded = () =>
   new MedusaError(
     MedusaError.Types.CONFLICT,
@@ -124,6 +131,36 @@ class FlashSaleModuleService extends MedusaService({
     }
 
     return reserved
+  }
+
+  /**
+   * PAY-38a2 (spec 06 กฎข้อ 38a2, ADR-047 F1): dry-run ของ `reserveForCart` — SQL เดิมทุกบรรทัด แล้ว rollback เสมอ
+   * คืนผลเดียวกัน (รายการที่จองได้ / throw FLASH_SOLD_OUT, FLASH_LIMIT_EXCEEDED) โดยไม่มี usage/units_sold/reservation ถูกบันทึก
+   * ห้ามส่ง context ที่มี `transactionManager` ของผู้เรียก: `@InjectTransactionManager` จะใช้ transaction เดิม
+   * (`inject-transaction-manager.js:14-16`) แล้ว sentinel จะ abort transaction ภายนอก — จึงรับอาร์กิวเมนต์เดียว
+   * และไม่ใส่ `@InjectManager` (ต้องมีพารามิเตอร์ `@MedusaContext` และส่ง `transactionManager` ของผู้เรียกต่อ — `inject-manager.js:40-42`);
+   * `previewReserveForCart_` เปิด transaction ใหม่ของตัวเองเสมอ — เรียกจาก route เท่านั้น ห้ามเรียกใน workflow/step
+   */
+  async previewReserveForCart(input: ReserveForCartInput): Promise<{ campaign_id: string; units: number }[]> {
+    try {
+      await this.previewReserveForCart_(input)
+    } catch (e) {
+      if (e instanceof PreviewRollback) {
+        return e.reserved
+      }
+      throw e
+    }
+    // ไม่ถึงบรรทัดนี้ — previewReserveForCart_ throw เสมอ
+    throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "Flash sale preview did not roll back")
+  }
+
+  @InjectTransactionManager()
+  protected async previewReserveForCart_(
+    input: ReserveForCartInput,
+    @MedusaContext() sharedContext: Context<SqlEntityManager> = {}
+  ): Promise<never> {
+    const reserved = await this.reserveForCart_(input, sharedContext)
+    throw new PreviewRollback(reserved)
   }
 
   /**

@@ -2,6 +2,9 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import type { Logger } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { confirmVariantInventoryWorkflow } from "@medusajs/medusa/core-flows"
+import { FLASH_LIMIT_EXCEEDED, FLASH_SOLD_OUT } from "../../../../../modules/flash_sale/errors"
+import { type FlashSaleCartLike, checkFlashSaleForCart } from "../../../../../workflows/hooks/flash-sale-reservation"
+import { PROMOTION_ENDED, type PromotionActiveCartLike, assertPromotionsActive } from "../../../../../workflows/hooks/promotion-active"
 
 // คัดลอกจาก `requiredVariantFieldsForInventoryConfirmation` ของ Medusa 2.23.1
 // (`@medusajs/core-flows/dist/cart/utils/prepare-confirm-inventory-input.js:35-48` — ไม่ได้ export จาก `@medusajs/medusa/core-flows`)
@@ -35,10 +38,24 @@ function isInsufficientInventory(error: unknown): boolean {
   )
 }
 
+// PAY-38a2 (กฎข้อ 38a2): code ของด่าน validate hook ที่ route ตอบเป็น `available: false` — ดูจาก `code` ไม่ใช้ `instanceof`
+const VALIDATE_CODES = new Set([PROMOTION_ENDED, FLASH_SOLD_OUT, FLASH_LIMIT_EXCEEDED])
+
+// code ของ response จาก error ของด่านที่ล้ม; error อื่น → undefined (ส่งต่อ error handler)
+function unavailableCode(error: unknown): string | undefined {
+  const { code } = (error ?? {}) as { code?: unknown }
+  if (typeof code === "string" && VALIDATE_CODES.has(code)) {
+    return code
+  }
+  return isInsufficientInventory(error) ? "INSUFFICIENT_INVENTORY" : undefined
+}
+
 /**
  * PAY-38a1 (spec 06 กฎข้อ 38a, ADR-047): ตรวจสต็อกของทุก line ใน cart ก่อนตัดเงิน — อ่านอย่างเดียว
  * (ไม่สร้าง reservation ไม่แก้ cart ไม่คำนวณยอดเอง) ด้วย `confirmVariantInventoryWorkflow` ของ Medusa
  * auth `customer` (CORE-6) + เจ้าของ cart (`cartFromPath` — ADR-013) มาจาก middleware เดิมของ `/store/carts/:id`
+ * PAY-38a2 (กฎข้อ 38a2): ก่อน inventory ตรวจด่าน flash ของ `completeCartWorkflow.hooks.validate` ด้วยโค้ดเดิม ลำดับเดียวกับตอน complete —
+ * `assertPromotionsActive` (อ่านอย่างเดียว) → `checkFlashSaleForCart` (dry-run ที่ rollback เสมอ) → `confirmVariantInventoryWorkflow`
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
@@ -46,7 +63,18 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     data: [cart],
   } = await query.graph({
     entity: "cart",
-    fields: ["id", "sales_channel_id", "completed_at", "items.id", "items.variant_id", "items.quantity"],
+    // customer_id + adjustments: `flashCampaignsForCart`/`assertPromotionsActive` (ขาดแล้วได้ adjustments ว่าง → ข้ามด่าน flash)
+    fields: [
+      "id",
+      "sales_channel_id",
+      "completed_at",
+      "customer_id",
+      "items.id",
+      "items.variant_id",
+      "items.quantity",
+      "items.adjustments.promotion_id",
+      "shipping_methods.adjustments.promotion_id",
+    ],
     filters: { id: req.params.id },
   })
   if (!cart) {
@@ -69,20 +97,23 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   })
 
   try {
+    await assertPromotionsActive(req.scope, cart as PromotionActiveCartLike)
+    await checkFlashSaleForCart(req.scope, cart as FlashSaleCartLike)
     await confirmVariantInventoryWorkflow(req.scope).run({
       input: { sales_channel_id: cart.sales_channel_id as string, variants, items },
     })
   } catch (error) {
-    if (isInsufficientInventory(error)) {
-      // spec 06 "Non-functional (รอบ 59)": log ระดับ info เพื่อดูความถี่ — มีแค่ cart_id + type/code ของ error (ไม่มี PII)
-      const { type, code } = error as { type?: string; code?: string }
-      req.scope
-        .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-        .info(`inventory-availability: unavailable ${JSON.stringify({ cart_id: cart.id, type, code })}`)
-      res.json({ available: false, code: "INSUFFICIENT_INVENTORY" })
-      return
+    const unavailable = unavailableCode(error)
+    if (!unavailable) {
+      throw error
     }
-    throw error
+    // spec 06 "Non-functional (รอบ 59)": log ระดับ info เพื่อดูความถี่ — มีแค่ cart_id + type/code ของ error (ไม่มี PII)
+    const { type, code } = error as { type?: string; code?: string }
+    req.scope
+      .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+      .info(`inventory-availability: unavailable ${JSON.stringify({ cart_id: cart.id, type, code })}`)
+    res.json({ available: false, code: unavailable })
+    return
   }
   res.json({ available: true })
 }
