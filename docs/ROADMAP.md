@@ -339,17 +339,20 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 ## คำถามที่รอ owner
 
 - **ตอบแล้ว 2026-12-08 — คำถามปิดรอบ 57 (Q-R57-C1..C3; ยังไม่มี task — owner พักรอบ 59 ไว้ก่อน; planner นำไปเขียน spec/AC เมื่อเปิดรอบ)**:
-  1. Q-R57-C1 = **ก** รหัสผ่านสมาชิกขั้นต่ำ 8 ตัวใน `signupSchema` (`src/lib/forms/auth.ts` ใช้ทั้ง client/server) + ข้อความไทย —
-     ใช้กับสมัครและเปลี่ยนรหัส ไม่ใช้กับ login · middleware backend กันยิง `/auth/customer/emailpass/register` ตรง ไม่อยู่ในคำตัดสินนี้
-  2. Q-R57-C2 = **ทางใหม่** (owner: "เบอร์ต้องใช้ในที่อยู่จัดส่ง") — เดิมที่อยู่ใบเสร็จในโปรไฟล์บังคับเบอร์ฝั่ง client อย่างเดียว (ค่าเดิมของ starter
-     `bbbb7a73` ไม่มีระบบใดใช้เบอร์นี้) ส่วนที่อยู่จัดส่งไม่บังคับ → กลับด้าน:
-     - บังคับเบอร์ที่**ที่อยู่จัดส่ง** ทั้ง client และ server (schema เดียวกัน กฎ 96): ฟอร์มใน checkout (`shipping-phone-input`, `shipping_address` ของ
-       `checkoutAddressSchema`) และฟอร์มสมุดที่อยู่ (`add-address`/`edit-address-modal` + server action `addCustomerAddress`/`updateCustomerAddress`)
-     - **ที่อยู่ใบเสร็จไม่บังคับเบอร์** ทุกที่: โปรไฟล์ (`billingAddressSchema` ถอด `phone` บังคับ → ใช้ `addressSchema`), checkout (ไม่ติ๊ก
-       `same_as_billing`), cart digital-only (EV-7c ใช้ฟอร์ม billing)
-     - group buy ไม่แก้: ไม่มีฟอร์มของตัวเอง เลือกจากสมุดที่อยู่ (`group-address-select`) ที่จะมีเบอร์อยู่แล้ว; ที่อยู่เก่าไม่มีเบอร์ไม่ต้องจัดการ
-       เพราะยังไม่ go-live (มีแต่ข้อมูลทดสอบ)
-     - ระวัง: e2e ที่กรอกที่อยู่จัดส่งโดยไม่ใส่ `shipping-phone-input`/`phone-input` ต้องเพิ่มเบอร์ (builder grep ใน `e2e/` และ helper ใน `e2e/support/`)
+  1. Q-R57-C1 = **ก** รหัสผ่านสมาชิกขั้นต่ำ 8 ตัว + ข้อความไทย ใช้กับสมัคร (`signupSchema` ใน `src/lib/forms/auth.ts` — client/server) และเปลี่ยนรหัส
+     (`profilePasswordSchema.new_password` ใน `src/lib/forms/profile.ts` — หน้านี้ไม่มี server action (TODO ของ starter) จึงตรวจฝั่ง client) ไม่ใช้กับ login ·
+     middleware backend กันยิง `/auth/customer/emailpass/register` ตรง ไม่อยู่ในคำตัดสินนี้
+  2. Q-R57-C2 = **ค (ทางใหม่ — owner: "เบอร์ต้องใช้ในที่อยู่จัดส่ง")** — เดิมที่อยู่ใบเสร็จในโปรไฟล์บังคับเบอร์ฝั่ง client อย่างเดียว (ค่าเดิมของ starter
+     `bbbb7a73`) ส่วนที่อยู่จัดส่งไม่บังคับ · review #777: ที่อยู่ใบเสร็จของโปรไฟล์เป็นแถวหนึ่งใน `customer.addresses` (`is_default_billing`) ที่โผล่ในสมุดที่อยู่,
+     ตัวเลือกที่อยู่ของ checkout และ `group-address-select` ของ group buy และใช้ server action ร่วม → owner เลือก (2026-12-08) **ทุกที่อยู่ที่บันทึกในบัญชีต้องมีเบอร์**:
+     - บังคับเบอร์ทั้ง client และ server (schema เดียวกัน กฎ 96) ที่ `addressSchema` ของที่อยู่ในบัญชี: สมุดที่อยู่ (`add-address`/`edit-address-modal`), ที่อยู่ใบเสร็จในโปรไฟล์
+       (`profile-billing-address`) และ server action ร่วม `addCustomerAddress`/`updateCustomerAddress` (`invalidAddress` ใน `lib/data/customer.ts`) —
+       `billingAddressSchema` ไม่ต้องแยกอีก
+     - checkout: ที่อยู่จัดส่ง (`shipping_address` ของ `checkoutAddressSchema`, `shipping-phone-input`) **บังคับ** · ที่อยู่ใบเสร็จของ cart (ไม่ติ๊ก `same_as_billing`
+       และ cart digital-only — EV-7c) **ไม่บังคับ** (ไม่ได้บันทึกลงบัญชี) — planner แยก schema ของ shipping/billing ใน checkout
+     - group buy ไม่แก้: เลือกจาก `customer.addresses` ซึ่งมีเบอร์ทุกแถวหลังแก้; ที่อยู่เก่าไม่มีเบอร์ไม่ต้องจัดการเพราะยังไม่ go-live (มีแต่ข้อมูลทดสอบ)
+     - ให้ planner เขียน AC: `updateCustomerAddress` ใส่ `phone` เฉพาะเมื่อมีค่า (ลบเบอร์ไม่ได้ — หลังแก้ต้องไม่ว่างอยู่แล้ว แต่ระบุพฤติกรรมให้ชัด)
+     - ระวัง: e2e ที่กรอกที่อยู่จัดส่ง/สมุดที่อยู่โดยไม่ใส่ `shipping-phone-input`/`phone-input` ต้องเพิ่มเบอร์ (builder grep ใน `e2e/` และ helper ใน `e2e/support/`)
   3. Q-R57-C3 = **ข** แก้กฎ 101 (spec 09) ให้ checkout เป็นข้อยกเว้น "ค่าที่กรอกยังอยู่" เมื่อปิด JS — ไม่แก้โค้ด (ขั้นจ่ายบัตร/พร้อมเพย์ต้องใช้ JS อยู่แล้ว)
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 58 (Q-R58-1 = ก + ADR-045 accepted, Q-R58-2 = ใส่ → PAY-33, PAY-34/CORE-116/CORE-117 เพิ่มระหว่างรอบ, release v0.7.1): history หัวข้อ "รอบ 58"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 57 (ADR-043 + ภาคผนวก ก/ข, Q-R57-1..7, ADR-044 Q-R57-A1, บรรทัด `CLAUDE.md`, release v0.6.0): history หัวข้อ "รอบ 57"
