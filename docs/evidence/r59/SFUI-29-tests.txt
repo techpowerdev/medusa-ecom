@@ -1,0 +1,116 @@
+# SFUI-29 — ผลทดสอบ (spec 09 กฎ 113, AC-300) · base origin/develop dcd4ef6c
+# ในเครื่อง: Node 22, prod build storefront (next build/start :8201) + backend medusa start (:9201, DB medusa_sfui29)
+
+## 1) RED — unit Vitest บน develop (test ใหม่ก่อนแก้โค้ด)
+× สมัคร: 7 ตัว → tooShortMessage("รหัสผ่าน", 8) ไม่ใช่ข้อความค่าว่าง 2ms
+     × รหัส 7 ตัว → fieldErrors.password และไม่เรียก Medusa 4ms
+     × รหัสผ่านใหม่ 7 ตัว → error ใต้ new-password-input (SFUI-29 กฎ 113b, AC-300 (3)) 18ms
+     × new_password 7 ตัว → tooShortMessage("รหัสผ่านใหม่", 8); old/confirm ไม่ตรวจความยาว 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/lib/data/customer-auth-field-errors.test.ts > signup รหัสผ่านสั้น (SFUI-29 กฎ 113e, AC-300 (2)) > รหัส 7 ตัว → fieldErrors.password และไม่เรียก Medusa
+AssertionError: expected undefined to deeply equal { Object (password) }
+ FAIL  src/lib/forms/auth.test.ts > รหัสผ่านขั้นต่ำ 8 ตัว (SFUI-29 กฎ 113, AC-300 (1)) > สมัคร: 7 ตัว → tooShortMessage("รหัสผ่าน", 8) ไม่ใช่ข้อความค่าว่าง
+TypeError: tooShortMessage is not a function
+ FAIL  src/modules/account/components/profile-name/index.test.tsx > ProfilePassword (SFUI-26c — client เท่านั้น) > รหัสผ่านใหม่ 7 ตัว → error ใต้ new-password-input (SFUI-29 กฎ 113b, AC-300 (3))
+TypeError: tooShortMessage is not a function
+ FAIL  src/modules/account/components/profile-name/index.test.tsx > profilePasswordSchema (SFUI-29 กฎ 113b, AC-300 (3)) > new_password 7 ตัว → tooShortMessage("รหัสผ่านใหม่", 8); old/confirm ไม่ตรวจความยาว
+AssertionError: expected true to be false // Object.is equality
+ Test Files  3 failed | 3 passed (6)
+      Tests  4 failed | 54 passed (58)
+
+## 2) RED — e2e e2e/sfui-29-password-min-length.spec.ts กับ build ของ develop (โค้ด src ของ develop, test ของ branch)
+  [chromium] › sfui-29-password-min-length.spec.ts:42:5 › AC-300 (4): สมัคร (JS) รหัส 7 ตัว → password-input-error ภาษาไทย ไม่เรียก server action
+  [chromium] › sfui-29-password-min-length.spec.ts:79:7 › AC-300 (5): ไม่มี JS › password-input มี minlength=8 — รหัส 7 ตัวถูก browser กันไว้ ไม่สร้าง customer
+[1/2] [chromium] › e2e/sfui-29-password-min-length.spec.ts:42:5 › AC-300 (4): สมัคร (JS) รหัส 7 ตัว → password-input-error ภาษาไทย ไม่เรียก server action
+  1) [chromium] › e2e/sfui-29-password-min-length.spec.ts:42:5 › AC-300 (4): สมัคร (JS) รหัส 7 ตัว → password-input-error ภาษาไทย ไม่เรียก server action › กรอกรหัส 7 ตัว ช่องอื่นถูกต้อง แล้วกด register-button 
+    Error: expect(locator).toBeVisible() failed
+    Expected: visible
+    Error: element(s) not found
+    test-results/sfui-29-password-min-lengt-be786-าไทย-ไม่เรียก-server-action-chromium/test-failed-1.png
+[2/2] [chromium] › e2e/sfui-29-password-min-length.spec.ts:79:7 › AC-300 (5): ไม่มี JS › password-input มี minlength=8 — รหัส 7 ตัวถูก browser กันไว้ ไม่สร้าง customer
+  2) [chromium] › e2e/sfui-29-password-min-length.spec.ts:79:7 › AC-300 (5): ไม่มี JS › password-input มี minlength=8 — รหัส 7 ตัวถูก browser กันไว้ ไม่สร้าง customer › ฟอร์มสมัคร (?view=register) มี minlength ที่ password-input 
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "8"
+    Received: ""
+    test-results/sfui-29-password-min-lengt-79170-er-กันไว้-ไม่สร้าง-customer-chromium/test-failed-1.png
+  2 failed
+    [chromium] › e2e/sfui-29-password-min-length.spec.ts:42:5 › AC-300 (4): สมัคร (JS) รหัส 7 ตัว → password-input-error ภาษาไทย ไม่เรียก server action 
+    [chromium] › e2e/sfui-29-password-min-length.spec.ts:79:7 › AC-300 (5): ไม่มี JS › password-input มี minlength=8 — รหัส 7 ตัวถูก browser กันไว้ ไม่สร้าง customer 
+
+## 3) GREEN — unit Vitest ของ task (AC-300 (1)–(3) + unit เดิมที่แก้รหัส)
+Test Files  6 passed (6)
+      Tests  59 passed (59)
+
+## 4) GREEN — unit Vitest ทั้งชุดของ storefront
+Test Files  201 passed (201)
+      Tests  2767 passed (2767)
+
+## 5) GREEN — e2e ใหม่ (AC-300 (4)–(5)) กับ build ของ branch
+Running 2 tests using 1 worker
+
+[1/2] [chromium] › e2e/sfui-29-password-min-length.spec.ts:42:5 › AC-300 (4): สมัคร (JS) รหัส 7 ตัว → password-input-error ภาษาไทย ไม่เรียก server action
+[2/2] [chromium] › e2e/sfui-29-password-min-length.spec.ts:79:7 › AC-300 (5): ไม่มี JS › password-input มี minlength=8 — รหัส 7 ตัวถูก browser กันไว้ ไม่สร้าง customer
+  2 passed (1.6s)
+
+## 6) Regression e2e — ทุก spec ที่อ้างฟอร์มสมัคร (grep register-button ใน e2e/) รวมรายการ Test plan ของ SFUI-29
+# 2 skipped = sfui-19-button-size AC-57 (Stripe จริง — ไม่ได้ตั้ง publishable key ในเครื่อง; CI รัน)
+[1/50] [chromium] › e2e/core-4f-auth-errors.spec.ts:8:5 › AC-98: login รหัสผ่านผิด / สมัครด้วยอีเมลที่มีบัญชีแล้ว → error ไทย และอีเมลยังอยู่
+[2/50] [chromium] › e2e/core-38-mobile-layout.spec.ts:95:7 › AC-132: label ของฟอร์ม register และ login ไม่ทับค่าที่กรอก (375px)
+[3/50] [chromium] › e2e/core-38-mobile-layout.spec.ts:95:7 › AC-132: label ของฟอร์ม register และ login ไม่ทับค่าที่กรอก (1280px)
+[4/50] [chromium] › e2e/core-38-mobile-layout.spec.ts:125:5 › AC-132: checkout — label ของฟอร์มที่อยู่ไม่ทับค่า, สรุปที่อยู่ 375 เรียงแนวตั้งและอีเมลยาวไม่ล้น, 1280 แถวเดียว
+[5/50] [chromium] › e2e/core-4h-auth-reason.spec.ts:10:5 › AC-105: dblclick login = action 1 ครั้ง, สมัครล้มคงค่า, verify-account error ไทย
+[6/50] [chromium] › e2e/core-73-register-existing-email.spec.ts:25:5 › AC-172: สมัครด้วยอีเมลที่มีบัญชีแล้ว → ไม่ login ให้ แสดงอีเมลนี้มีบัญชีแล้ว + ลิงก์เข้าสู่ระบบ
+[7/50] [chromium] › e2e/core-73-register-existing-email.spec.ts:71:5 › AC-172 (regression): อีเมลของบัญชี affiliate ที่ยังไม่มี customer → สมัครเป็นลูกค้าได้ตามเดิม
+[8/50] [chromium] › e2e/core-38-mobile-layout.spec.ts:203:5 › AC-132 (qa #267 D-1): ชื่อ/ที่อยู่/เมืองยาวไม่มีช่องว่าง + billing ต่างกัน → ข้อความอยู่ในกล่องของตัวเองที่ 375/640/1280
+[9/50] [chromium] › e2e/core-73-register-existing-email.spec.ts:88:5 › AC-172 (F-1): อีเมลตัวพิมพ์ใหญ่ของบัญชีเดิม → สมัครไม่ได้ (อีเมลนี้มีบัญชีแล้ว) และ login เข้าบัญชีเดิมได้
+[10/50] [chromium] › e2e/core-79-login-link-mobile.spec.ts:9:5 › AC-178 + AC-58: 375px register-login-link เป็น Button link สูง 36px และกดแล้วเติมอีเมลในฟอร์ม login
+[11/50] [chromium] › e2e/core-90-auth-toggle.spec.ts:12:5 › AC-187 + AC-58: 375px ปุ่มสลับ login ↔ register เป็น Button link สูง 36px และไม่มี register-button บนหน้า login
+[12/50] [chromium] › e2e/register-policy-links.spec.ts:6:5 › AC-77: ลิงก์นโยบาย/ข้อกำหนดในฟอร์มสมัครชี้หน้าที่มีจริง
+[13/50] [chromium] › e2e/sfui-11-form-field.spec.ts:92:5 › AC-28: login และ register — label เหนือช่อง, * เฉพาะช่องบังคับ, สูง 36px, 390px ไม่ล้น
+[14/50] [chromium] › e2e/sfui-11-form-field.spec.ts:129:5 › AC-28: checkout step=address — label เหนือช่อง, checkbox แนวนอน, ประเทศสูงเท่าเขต/อำเภอ, 390px ไม่ล้น
+[15/50] [chromium] › e2e/core-38-mobile-layout.spec.ts:250:5 › AC-132 (qa #267 D-1): digital-only — ชื่อ/ที่อยู่/เมืองยาวไม่มีช่องว่างอยู่ในกล่องของตัวเองที่ 375/640/1280
+[16/50] [chromium] › e2e/sfui-12a-account-forms.spec.ts:157:5 › AC-34: register — label เหนือช่อง, placeholder ของเบอร์โทร, type/autocomplete tel
+[17/50] [chromium] › e2e/sfui-12a-account-forms.spec.ts:172:5 › AC-34 + AC-37: profile — ชื่อ, เบอร์โทร, ที่อยู่ใบเสร็จ (label ประเทศ, tel, placeholder, คู่ช่องที่ ≥ 768px)
+[18/50] [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+[19/50] [chromium] › e2e/sfui-12a-account-forms.spec.ts:214:5 › AC-34 + AC-37: address book — dialog เพิ่ม/แก้ที่อยู่ (tel, placeholder, label ประเทศ, คู่ช่องที่ ≥ 768px)
+[20/50] [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 1280: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+[21/50] [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 390: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+[22/50] [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 1280: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+[23/50] [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 390: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+[24/50] [chromium] › e2e/sfui-21d-alert.spec.ts:55:5 › AC-70 (3) login/register: login-error-message และ register-email-exists เป็น Alert
+[25/50] [chromium] › e2e/sfui-21d-alert.spec.ts:78:5 › AC-70 (3) checkout: address-error-message (error จาก API) เป็น Alert และ promotion-error ของการใส่โค้ดเป็น FieldError (SFUI-26g)
+[26/50] [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+[27/50] [chromium] › e2e/sfui-21d-alert.spec.ts:133:5 › AC-70 (3) บัญชี: address-error ใน modal และ error-message ของ account-info เป็น Alert
+[28/50] [chromium] › e2e/sfui-21d-alert.spec.ts:185:5 › AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ — แนว core-14d) เป็น Alert
+[29/50] [chromium] › e2e/sfui-21d-alert.spec.ts:193:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว
+[30/50] [chromium] › e2e/sfui-23-followups.spec.ts:85:5 › AC-72: ฟอร์ม login/สมัคร affiliate ระยะระหว่างช่อง 16px (กฎ 81)
+[31/50] [chromium] › e2e/sfui-23-followups.spec.ts:102:5 › AC-73: popup ค่าส่งฟรีไม่ล้นจอ 375/390, ≥ 640px หน้าตาเดิม, ลิงก์เป็น Button ghost/secondary ที่มี focus ring (กฎ 82–83)
+[32/50] [chromium] › e2e/sfui-23-followups.spec.ts:218:5 › AC-74: ข้อความของปุ่ม ghost/link ในตารางกฎ 84 ตรงแนวคอลัมน์ (checkout review, เมนูบัญชี)
+[33/50] [chromium] › e2e/sfui-23-followups.spec.ts:302:5 › AC-74: register-login-link ข้อความตรงแนวข้อความ error ใน AlertDescription (1280, 375)
+[34/50] [chromium] › e2e/sfui-23-followups.spec.ts:319:5 › AC-75: ประโยคลิงก์สลับ login/สมัคร ขนาด 14px เดียวกับปุ่ม ไม่มี '.' เว้นด้วย padding ของปุ่ม (กฎ 85)
+[35/50] [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:55:5 › AC-264 (1): สมัคร — ชื่อมีแต่ช่องว่าง → error ใต้ช่องจาก schema ฝั่ง client ไม่เรียก server action
+[36/50] [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:88:7 › AC-264 (2): ไม่มี JS › สมัครด้วยชื่อช่องว่างล้วน → หน้าใหม่แสดง error ใต้ช่องจาก server, ค่าที่กรอกยังอยู่, ไม่สร้าง customer
+[37/50] [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:134:5 › AC-264 (3): อีเมลที่มีบัญชีแล้ว → register-email-exists ผูกกับ email-input (aria-invalid + aria-describedby)
+[38/50] [chromium] › e2e/sfui-27-focus-under-header.spec.ts:43:5 › AC-294 (ก): แก้ชื่อในโปรไฟล์ — ชื่อว่างใต้ header → focus แล้ว label ไม่โดน header บัง
+[39/50] [chromium] › e2e/sfui-27-focus-under-header.spec.ts:71:5 › AC-294 (ข): สมัครสมาชิก — ชื่อว่างใต้ header → focus แล้ว label ไม่โดน header บัง
+[40/50] [chromium] › e2e/sfui-9d-font.spec.ts:38:5 › AC-21: หน้า login/register, ภาพรวมบัญชี, โปรไฟล์, ที่อยู่, รายการ/รายละเอียด order คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+[41/50] [chromium] › e2e/store-content.spec.ts:46:5 › AC-61, AC-67: ไม่มีข้อความ/ลิงก์ของ starter; hero และ footer เป็นภาษาไทย
+[42/50] [chromium] › e2e/store-content.spec.ts:88:5 › AC-61, AC-74: title/description ของหน้า login และ profile ใช้ชื่อร้าน ไม่มีชื่อ starter
+[43/50] [chromium] › e2e/thai-ui-account.spec.ts:16:5 › AC-48: หน้า login และ register เป็นภาษาไทย
+[44/50] [chromium] › e2e/thai-ui-account.spec.ts:30:5 › AC-48: หน้า account ของลูกค้าที่ login แล้วเป็นภาษาไทย
+[45/50] [chromium] › e2e/thai-ui-account.spec.ts:68:5 › AC-48: หน้า verify-account (ลิงก์ไม่มี token) เป็นภาษาไทย
+[46/50] [chromium] › e2e/sfui-14-autofill-border.spec.ts:65:5 › AC-38 (1): กฎ autofill ของ globals.css ไม่ตั้งขอบ/เงา และช่องรหัสผ่าน/อีเมลของ login ในสถานะ autofill ขอบ เงา ring โฟกัสเท่าสถานะปกติ
+[47/50] [chromium] › e2e/sfui-14-autofill-border.spec.ts:129:7 › Chrome autofill จริง (CDP Autofill.trigger) › AC-38 (2): ฟอร์ม register ที่ Chrome autofill ชื่อ/อีเมล/เบอร์ ขอบ เงา พื้น และ ring โฟกัสของ Input เท่าสถานะปกติ
+[48/50] [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+[49/50] [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+[50/50] [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+  2 skipped
+  48 passed (1.6m)
+
+## 7) pnpm lint && pnpm typecheck (root) — exit 0 (0 errors; warnings เดิมของ develop)
+apps/backend lint: ✖ 4 problems (0 errors, 4 warnings)
+apps/storefront lint: ✖ 25 problems (0 errors, 25 warnings)
+apps/backend typecheck$ tsc --noEmit && tsc --noEmit -p src/admin/tsconfig.json
+apps/storefront typecheck$ tsc --noEmit
+
+## 8) playwright --project=unit (hygiene/evidence rules) — 353 passed

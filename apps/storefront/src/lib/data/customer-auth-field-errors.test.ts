@@ -81,6 +81,21 @@ describe("signup (กฎ 94 แถว register, AC-264)", () => {
   })
 })
 
+describe("signup รหัสผ่านสั้น (SFUI-29 กฎ 113e, AC-300 (2))", () => {
+  it("รหัส 7 ตัว → fieldErrors.password และไม่เรียก Medusa", async () => {
+    const state = await signup(
+      null,
+      formData({ first_name: "สมชาย", last_name: "ใจดี", email: "somchai@example.com", password: "1234567" })
+    )
+    expect(state && "fieldErrors" in state ? state.fieldErrors : undefined).toEqual({
+      password: "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร",
+    })
+    expect(medusaFetch).not.toHaveBeenCalled()
+    expect(setPendingCustomer).not.toHaveBeenCalled()
+    expect(authLogin).not.toHaveBeenCalled()
+  })
+})
+
 describe("login (กฎ 94 แถว login)", () => {
   it("ช่องว่าง → fieldErrors ของ email/password และไม่เรียก Medusa", async () => {
     const state = await login(null, formData({ email: "", password: "" }))

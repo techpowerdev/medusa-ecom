@@ -76,6 +76,7 @@ export async function fillShippingAddress(page: Page, customer: Customer) {
   await page.getByTestId("shipping-postal-code-input").fill("10110")
   await page.getByTestId("shipping-city-input").fill("Bangkok")
   await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร")
+  await page.getByTestId("shipping-phone-input").fill("0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
   await expect(page.getByTestId("shipping-email-input")).toHaveValue(customer.email)
   await page.getByTestId("submit-address-button").click()
 }

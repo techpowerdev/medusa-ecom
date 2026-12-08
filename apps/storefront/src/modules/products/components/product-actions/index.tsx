@@ -3,7 +3,12 @@
 import { addToCart } from "@lib/data/cart"
 import { useIntersection } from "@lib/hooks/use-in-view"
 import { notifyCartUpdated } from "@lib/util/cart-events"
-import { friendlyErrorMessage } from "@lib/util/error-message"
+import {
+  ADD_TO_CART_FAILED,
+  ADD_TO_CART_REJECTED,
+  ADD_TO_CART_RETRY,
+} from "@lib/util/add-to-cart-error"
+import { actionErrorMessage } from "@lib/util/action-result"
 import { isVariantInStock } from "@lib/util/inventory"
 import {
   PDP_QUANTITY_OPTIONS,
@@ -46,9 +51,6 @@ type ProductActionsProps = {
   region: HttpTypes.StoreRegion
   disabled?: boolean
 }
-
-const ADD_TO_CART_FAILED =
-  "เพิ่มสินค้าลงตะกร้าไม่สำเร็จ จำนวนที่เลือกอาจเกินสินค้าคงเหลือหรือสินค้าหมดแล้ว"
 
 const getDefaultVariant = (product: HttpTypes.StoreProduct) =>
   product.variants?.find(isVariantInStock) ?? product.variants?.[0]
@@ -189,8 +191,9 @@ export default function ProductActions({
       quantity,
     })
 
+    // PAY-36 (spec 06 กฎข้อ 36c): ห้ามห่อด้วย settleAction — จะกลืน redirect error ของทางไป login (กฎข้อ 172 spec 01)
     try {
-      await addToCart({
+      const result = await addToCart({
         variantId: selectedVariant.id,
         quantity,
         countryCode,
@@ -198,12 +201,22 @@ export default function ProductActions({
         returnTo: `${window.location.pathname}${window.location.search}`,
       })
       forgetPdpQuantity(storage)
-      notifyCartUpdated()
+      if (result && "error" in result) {
+        // ADD_TO_CART_REJECTED = backend ปฏิเสธ (เกินสต็อก ฯลฯ), unauthorized = ให้เข้าสู่ระบบใหม่, failed = ระบบล้ม → ลองใหม่
+        setAddError(
+          result.error === ADD_TO_CART_REJECTED
+            ? ADD_TO_CART_FAILED
+            : actionErrorMessage(result.error, ADD_TO_CART_RETRY)
+        )
+      } else {
+        notifyCartUpdated()
+      }
     } catch (error) {
+      // redirect ไปหน้า login → ปล่อยให้ Next นำทาง ไม่ล้างจำนวนที่จำ ไม่แสดง error; reject อื่น (request ของ action ล้ม) = ระบบล้ม
       if (!isRedirectError(error)) {
         forgetPdpQuantity(storage)
+        setAddError(ADD_TO_CART_RETRY)
       }
-      setAddError(friendlyErrorMessage(error, ADD_TO_CART_FAILED))
     } finally {
       addInFlight.current = false
       setIsAdding(false)

@@ -15,7 +15,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import PasswordInput from "@modules/common/components/password-input"
 import RequiredMark from "@modules/common/components/required-mark"
 import { signup } from "@lib/data/customer"
-import { AUTH_LABELS, type SignupValues, signupSchema } from "@lib/forms/auth"
+import { AUTH_LABELS, PASSWORD_MIN_LENGTH, type SignupValues, signupSchema } from "@lib/forms/auth"
 import { useActionForm } from "@lib/hooks/use-action-form"
 import { STORE_NAME } from "@lib/store-content"
 
@@ -27,12 +27,14 @@ const FIELDS: {
   autoComplete: string
   required: boolean
   placeholder?: string
+  minLength?: number
 }[] = [
   { name: "first_name", testId: "first-name-input", autoComplete: "given-name", required: true },
   { name: "last_name", testId: "last-name-input", autoComplete: "family-name", required: true },
   { name: "email", testId: "email-input", type: "email", autoComplete: "email", required: true },
   { name: "phone", testId: "phone-input", type: "tel", autoComplete: "tel", required: false, placeholder: "เช่น 0812345678" },
-  { name: "password", testId: "password-input", autoComplete: "new-password", required: true },
+  // SFUI-29 (spec 09 กฎ 113d): minlength = schema (กฎ 96c) — ไม่มี JS ได้ bubble native (กฎ 32f)
+  { name: "password", testId: "password-input", autoComplete: "new-password", required: true, minLength: PASSWORD_MIN_LENGTH },
 ]
 
 type Props = {
@@ -95,7 +97,7 @@ const Register = ({ setCurrentView }: Props) => {
       <form className="w-full flex flex-col" {...formProps}>
         <PendingAddToCartFields />
         <div className="flex flex-col w-full gap-4">
-          {FIELDS.map(({ name, testId, type, autoComplete, required, placeholder }) => (
+          {FIELDS.map(({ name, testId, type, autoComplete, required, placeholder, minLength }) => (
             <Controller
               key={name}
               name={name}
@@ -113,6 +115,7 @@ const Register = ({ setCurrentView }: Props) => {
                   id,
                   autoComplete,
                   required: required || undefined,
+                  minLength,
                   "aria-invalid": invalid || undefined,
                   "aria-describedby": describedBy,
                   "data-testid": testId,

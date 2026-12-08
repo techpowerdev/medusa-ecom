@@ -33,7 +33,7 @@ const SHIPPING: Fields = {
   "shipping-province-input": [true, null], // SFUI-20a (กฎ 69): จังหวัดบังคับ
   "shipping-postal-code-input": [true, POSTAL],
   "shipping-email-input": [true, null],
-  "shipping-phone-input": [false, PHONE],
+  "shipping-phone-input": [true, PHONE], // SFUI-30 (spec 09 กฎ 114c): เบอร์ของที่อยู่จัดส่งบังคับ
 }
 const BILLING: Fields = {
   "billing-first-name-input": [true, null],

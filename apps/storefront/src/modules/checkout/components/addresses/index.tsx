@@ -5,7 +5,7 @@ import { addressValues, checkoutAddressSchema, type CheckoutAddressValues } from
 import { useActionForm } from "@lib/hooks/use-action-form"
 import { addressLines } from "@lib/util/address-lines"
 import compareAddresses from "@lib/util/compare-addresses"
-import { isDigitalOnlyCart } from "@lib/util/digital-checkout"
+import { isDigitalOnlyCart, shippingAddressNeedsConfirm } from "@lib/util/digital-checkout"
 import { HttpTypes } from "@medusajs/types"
 import Divider from "@modules/common/components/divider"
 import EmailText from "@modules/common/components/email-text"
@@ -17,6 +17,7 @@ import BillingAddress from "../billing_address"
 import ErrorMessage from "../error-message"
 import ShippingAddress from "../shipping-address"
 import { SubmitButton } from "../submit-button"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 
@@ -44,6 +45,8 @@ const Addresses = ({
   const digitalOnly = isDigitalOnlyCart(cart)
 
   const isOpen = searchParams.get("step") === "address"
+  // EV-30 (spec 02 กฎข้อ 46d): ที่อยู่จัดส่งยังเป็นสำเนาที่อยู่ใบเสร็จของ cart digital-only → ให้ลูกค้ายืนยัน (บันทึกแล้ว marker = false ไม่ถามซ้ำ)
+  const needsConfirm = cart ? shippingAddressNeedsConfirm(cart) : false
 
   const handleEdit = () => {
     router.push(pathname + "?step=address")
@@ -155,6 +158,13 @@ const Addresses = ({
           <form {...formProps}>
             <div className="pb-8">
               <input type="hidden" name="checkout_country_code" value={countryCode as string} />
+              {needsConfirm && (
+                <Alert className="mb-6" data-testid="shipping-address-confirm-notice">
+                  <AlertDescription className="text-foreground">
+                    ตะกร้ามีสินค้าที่ต้องจัดส่ง กรุณาตรวจสอบและยืนยันที่อยู่จัดส่ง
+                  </AlertDescription>
+                </Alert>
+              )}
               <ShippingAddress customer={customer} cart={cart} />
 
               {!sameAsBilling && (

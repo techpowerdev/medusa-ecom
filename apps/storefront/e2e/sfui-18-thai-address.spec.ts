@@ -256,6 +256,7 @@ test("AC-52: checkout ที่อยู่จัดส่ง + ใบเสร�
       "shipping-city-input": "วัฒนา",
       "shipping-province-input": "กรุงเทพมหานคร", // SFUI-20a (กฎ 69)
       "shipping-postal-code-input": "10110",
+      "shipping-phone-input": "0812345678", // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
       "billing-first-name-input": "สมหญิง",
       "billing-last-name-input": "รักไทย",
       "billing-address-input": "7 ถนนสีลม",
@@ -318,6 +319,7 @@ test("AC-52: บัญชี — เพิ่ม/แก้ที่อยู่ 
       "city-input": "วัฒนา",
       "state-input": "กรุงเทพมหานคร", // SFUI-20a (กฎ 69)
       "postal-code-input": "10110",
+      "phone-input": "0812345678", // SFUI-30 (spec 09 กฎ 114a): ทุกที่อยู่ในบัญชีต้องมีเบอร์
     })
     await modal.getByTestId("save-button").click()
     await expect(modal).toBeHidden()

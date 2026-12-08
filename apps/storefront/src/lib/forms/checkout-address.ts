@@ -16,6 +16,9 @@ const email = requiredText(EMAIL_LABEL).check(
   z.refine((value) => z.regexes.html5Email.test(value.trim()), typeMismatchMessage(EMAIL_LABEL, EMAIL_TITLE))
 )
 
+// SFUI-30 (กฎ 114b): ที่อยู่ใบเสร็จของ cart ไม่บันทึกลงบัญชี → เบอร์ไม่บังคับ (ไม่ติ๊ก same_as_billing และ digital-only)
+const cartBillingAddressSchema = z.extend(addressSchema, { phone: z.optional(z.string()) })
+
 export const isSameAsBilling = (value: unknown) => value === true || value === "on"
 
 export const checkoutAddressSchema = z
@@ -29,7 +32,7 @@ export const checkoutAddressSchema = z
   .check(
     z.superRefine((data, ctx) => {
       if (data.shipping_address && isSameAsBilling(data.same_as_billing)) return
-      const billing = addressSchema.safeParse(data.billing_address ?? {})
+      const billing = cartBillingAddressSchema.safeParse(data.billing_address ?? {})
       for (const issue of billing.error?.issues ?? []) {
         ctx.addIssue({ code: "custom", message: issue.message, path: ["billing_address", ...issue.path] })
       }

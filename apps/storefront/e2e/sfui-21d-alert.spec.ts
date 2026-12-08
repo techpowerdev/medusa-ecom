@@ -102,6 +102,7 @@ test("AC-70 (3) checkout: address-error-message (error จาก API) เป็�
       ["shipping-postal-code-input", "10110"],
       ["shipping-city-input", "คลองเตย"],
       ["shipping-province-input", "กรุงเทพมหานคร"],
+      ["shipping-phone-input", "0812345678"], // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
       ["shipping-email-input", customer.email],
     ]) {
       await page.getByTestId(id).fill(value)
@@ -153,6 +154,7 @@ test("AC-70 (3) บัญชี: address-error ใน modal และ error-mess
       ["postal-code-input", "10110"],
       ["city-input", "วัฒนา"],
       ["state-input", "กรุงเทพมหานคร"],
+      ["phone-input", "0812345678"], // SFUI-30 (spec 09 กฎ 114a): ทุกที่อยู่ในบัญชีต้องมีเบอร์
     ]) {
       await modal.getByTestId(id).fill(value)
     }

@@ -1,5 +1,6 @@
 import { APIRequestContext, Locator, Page } from "@playwright/test"
 
+import { ADD_TO_CART_FAILED, ADD_TO_CART_RETRY } from "../src/lib/util/add-to-cart-error"
 import { groupJoinActionMessage } from "../src/lib/util/group-join-error"
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -16,6 +17,7 @@ import {
   variantOf,
 } from "./support/medusa"
 import { chooseOption } from "./support/select"
+import { isAddToCartBody, isServerAction } from "./support/server-action"
 import { THAI } from "./support/thai-text"
 
 // SFUI-21e (spec 09 กฎ 74, AC-71 (2) — นอก checkout): error ของการกระทำ = Alert destructive ผ่าน ErrorMessage
@@ -62,7 +64,50 @@ test("AC-71 (2): PDP เลือกจำนวนเกิน stock แล้�
     const error = page.getByTestId("add-to-cart-error")
     await expectAlert(error)
     await expect(error).not.toContainText("inventory")
+    // PAY-36 (AC-306): backend ปฏิเสธ (เกินสต็อก) ยังเป็นข้อความเดิม ไม่ใช่ "ลองใหม่"
+    await expect(error).toHaveText(ADD_TO_CART_FAILED)
     await evidence("01-pdp-add-to-cart-alert")
+  } finally {
+    await deleteAllThenExpectOk(request, admin, [`/admin/products/${productId}`])
+  }
+})
+
+// PAY-36 (spec 06 กฎข้อ 36c, AC-306 e2e): server action ของการเพิ่มลงตะกร้าล้มเพราะระบบ (ตอบ 500) → "ลองใหม่" ไม่ใช่ "สินค้าหมด"
+test("AC-306 (PAY-36): server action เพิ่มลงตะกร้าตอบ 500 → add-to-cart-error = ADD_TO_CART_RETRY ไม่ใช่ ADD_TO_CART_FAILED", async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  const admin = await adminHeaders(request)
+  const pk = await publishableKey(request, admin)
+  const { productId } = await createFlashProduct(request, admin, "PAY36-RETRY", 10)
+  try {
+    const { product } = await ok(await request.get(`${BACKEND_URL}/admin/products/${productId}?fields=handle`, { headers: admin }), "product")
+    await signInAs(context, baseURL!, await createCustomer(request, pk))
+    await expect(async () => {
+      await page.goto(`/${CC}/products/${product.handle}`)
+      await expect(page.getByTestId("add-product-button")).toBeEnabled({ timeout: 2_000 })
+    }).toPass({ timeout: 15_000 })
+    // เฉพาะ request ของ server action `addToCart` (POST + header next-action + body ของการเพิ่ม) — แบบ helper ของ core-19c
+    let failed = 0
+    await page.route("**/*", async (route) => {
+      if (failed === 0 && isServerAction(route.request(), isAddToCartBody)) {
+        failed++
+        await route.fulfill({ status: 500, contentType: "text/plain", body: "Internal Server Error" })
+        return
+      }
+      await route.fallback()
+    })
+    await page.getByTestId("add-product-button").click()
+    const error = page.getByTestId("add-to-cart-error")
+    await expectAlert(error)
+    expect(failed, "action ของการเพิ่มถูกตอบ 500").toBe(1)
+    expect(ADD_TO_CART_RETRY).not.toBe(ADD_TO_CART_FAILED)
+    await expect(error).toHaveText(ADD_TO_CART_RETRY)
+    await expect(error).not.toHaveText(ADD_TO_CART_FAILED)
+    // ปุ่มกดซ้ำได้หลังล้ม (isAdding ปลด)
+    await expect(page.getByTestId("add-product-button")).toBeEnabled()
   } finally {
     await deleteAllThenExpectOk(request, admin, [`/admin/products/${productId}`])
   }
