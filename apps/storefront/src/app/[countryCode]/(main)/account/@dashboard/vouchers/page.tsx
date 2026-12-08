@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Metadata } from "next"
+import { redirect } from "next/navigation"
 
 import {
   Pagination,
@@ -10,7 +11,7 @@ import {
 
 import { listCustomerEvouchers } from "@lib/data/evouchers"
 import { VOUCHERS_PAGE_SIZE, vouchersHasNext } from "@lib/util/evoucher"
-import { pageFromSearchParam } from "@lib/util/pagination"
+import { pageFromSearchParam, totalPages } from "@lib/util/pagination"
 import VoucherCard from "@modules/evoucher/components/voucher-card"
 
 export const metadata: Metadata = {
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic"
 
 type Props = {
+  params: Promise<{ countryCode: string }>
   searchParams: Promise<{ page?: string | string[] }>
 }
 
@@ -32,6 +34,12 @@ export default async function Vouchers(props: Props) {
     VOUCHERS_PAGE_SIZE,
     pagination.offset
   )
+  // CORE-120 (spec 01 กฎข้อ 181): หน้าเกินจำนวน → หน้าสุดท้าย แบบ orders (กฎข้อ 126)
+  const lastPage = totalPages(count, VOUCHERS_PAGE_SIZE)
+  if (pagination.page > lastPage) {
+    const { countryCode } = await props.params
+    redirect(`/${countryCode}/account/vouchers${lastPage > 1 ? `?page=${lastPage}` : ""}`)
+  }
   const hasPrev = pagination.page > 1
   const hasNext = vouchersHasNext(pagination, count)
 
