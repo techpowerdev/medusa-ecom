@@ -20,20 +20,24 @@
 ## ทางเลือก
 1. **route ใหม่ `GET /store/carts/:id/inventory-availability` เรียก `confirmVariantInventoryWorkflow` ของ Medusa** กับทุก line ของ cart
    - + logic เดียวกับที่ Medusa ใช้ตอนเพิ่มสินค้า — ไม่คำนวณเอง; auth `customer` + ownership จาก middleware เดิม (`/store/carts*` CORE-6, `cartFromPath` ADR-013); request เดียว
-   - − โค้ด backend ใหม่; field ของ variant คัดลอกตามตัวอย่างใน JSDoc ของ workflow (`requiredVariantFieldsForInventoryConfirmation` ไม่ได้ export)
+   - − โค้ด backend ใหม่; field ของ variant ต้องคัดลอกรายการ `requiredVariantFieldsForInventoryConfirmation`
+     (`core-flows/dist/cart/utils/prepare-confirm-inventory-input.js:35-48` — ไม่ได้ export) + `id` — **ไม่ใช่**ตัวอย่างใน JSDoc ของ workflow ซึ่งขาด `allow_backorder`
+     และ `location_levels.location_id`; map error ของ `workflow.run` ด้วย `type`/`code` ไม่ใช้ `instanceof MedusaError`
    - − `confirmInventory` ตรวจทีละ line — สองแถวของ variant เดียวกันอาจผ่านทั้งที่รวมกันเกิน (เหมือนตอนเพิ่มสินค้า; ตาข่ายคืนเงินรองรับ)
 2. storefront อ่าน `+variants.inventory_quantity` แล้วเทียบด้วย `canPurchaseVariant` — ไม่มีโค้ด backend แต่เทียบยอดเองใน storefront, ไม่รู้ backorder ระดับ line, ไม่ครอบ flash
 3. hook `validate` ของ `completeCartWorkflow` — ไม่ช่วย: รันหลังตัดเงินแล้ว
 
 สำหรับ flash (Q-R59-5 = ข):
 - F1. **dry-run** — method ใหม่ `previewReserveForCart` เรียก `reserveForCart_` เดิม (SQL เดิมทุกบรรทัด) ใน transaction ที่ throw sentinel ท้ายสุดให้ rollback เสมอ
-  — ผลตรงกับตอน complete และไม่มีอะไรถูกบันทึก (ไม่นับซ้ำ) · − ถือ row lock ของ config/usage ช่วงสั้นระหว่าง transaction
+  — ผลตรงกับตอน complete และไม่มีอะไรถูกบันทึก (ไม่นับซ้ำ) · − ถือ row lock ของ config/usage ช่วงสั้นระหว่าง transaction ·
+  ห้ามเรียกด้วย context ที่มี `transactionManager` ของผู้เรียก (`@InjectTransactionManager` จะใช้ transaction เดิมแล้ว sentinel abort transaction ภายนอก) — เรียกจาก route เท่านั้น
 - F2. เขียน SELECT อ่านอย่างเดียวที่เลียนเงื่อนไขของ `reserveForCart_` — owner ห้ามคำนวณ cap/สิทธิ์ใหม่ และเสี่ยงเงื่อนไขสองที่ไม่ตรงกันในอนาคต → ไม่เลือก
 
 ## การตัดสินใจ
 - ทางเลือก 1 + F1 — route เดียวตอบ `{ available: true } | { available: false, code }` โดย code = `PROMOTION_ENDED` | `FLASH_SOLD_OUT` | `FLASH_LIMIT_EXCEEDED` | `INSUFFICIENT_INVENTORY`
   (ด่านแรกที่ล้มตามลำดับเดียวกับ complete); `assertPromotionsActive` เรียกตรง (อ่านอย่างเดียวอยู่แล้ว)
-- storefront เรียกผ่าน server action ทันทีก่อน `confirmPayment` (บัตร) และก่อนเปิด QR (พร้อมเพย์); `INSUFFICIENT_INVENTORY` → ข้อความไทยใหม่;
+- storefront อ่านสถานะ PaymentIntent ก่อน — จ่ายแล้ว/กำลังประมวลผลไปทางจ่ายแล้วเดิมโดย**ไม่ตรวจ** (กันเงินค้างไม่มี order/คืนเงิน — review #790);
+  ไม่เช่นนั้นเรียกการตรวจผ่าน server action ทันทีก่อน `confirmPayment` (บัตร) และก่อน `openQr` (พร้อมเพย์); `INSUFFICIENT_INVENTORY` → ข้อความไทยใหม่;
   `FLASH_*`/`PROMOTION_ENDED` → ทางคำนวณราคาใหม่เดิมของ manual (`onRecalculate` — spec 03 กฎข้อ 20c/33a/40a) แล้วลูกค้าจ่ายใหม่ที่ยอดใหม่
 - ตรวจไม่ได้ (5xx/network) → ไม่ตัดเงิน ให้ลองใหม่ (owner ยืนยัน 2026-12-08)
 

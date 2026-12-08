@@ -1220,7 +1220,7 @@ Out of scope: path ที่มี `//` ดิบ (ไม่ encode) — router 
 - จุดที่ประกอบ path จาก countryCode ที่มาจาก URL โดยไม่ตรวจ (grep `redirect(`/`router.push(` บน `a0814cf7`):
   - server component: `app/[countryCode]/(checkout)/checkout/page.tsx:33,39,50`; `(main)/account/@dashboard/orders/page.tsx:47`; `orders/details/[id]/page.tsx:39`;
     `(main)/affiliate/{page.tsx:33,earnings/page.tsx:24,payouts/page.tsx:27,profile/page.tsx:18,programs/page.tsx:26,login/page.tsx:15}`
-    (+ `vouchers/page.tsx` เมื่อ CORE-120 #781 เพิ่ม redirect)
+    และ `(main)/account/@dashboard/vouchers/page.tsx:41` (redirect ของ CORE-120 #781 — merge แล้วบน develop `722d6761`)
   - server action ที่รับ countryCode จาก `useParams` ของ client: `lib/data/cart.ts:220` (`addToCart` → `loginPathForAddToCart` ไม่ตรวจ — `lib/util/pending-add-to-cart.ts:47`), `:820` (`updateRegion`),
     `lib/data/customer.ts:554` (`signout`)
   - client: `modules/checkout/components/promptpay-payment/index.tsx:179`, `modules/group-buy/components/group-page/group-join.tsx:201`,
@@ -1255,7 +1255,8 @@ none (แก้ `middleware.ts` อย่างเดียว — ไม่ม�
   (4) `/th/products/a.b` ที่มี cookie `_medusa_cart_id` ไม่มี `_medusa_jwt` → response ลบ `_medusa_cart_id` (ผลของกฎข้อ 31a)
 - AC-312 (SEC-3, กฎข้อ 31) e2e `e2e/sec-3-open-redirect-country.spec.ts` (prod build, `request` fixture ยิงที่ storefront `baseURL` ด้วย `maxRedirects: 0` แล้วตามเองทีละ hop ≤ 5):
   payload segment แรก `%5Cevil.example`, `%2F%2Fevil.example`, `%5C%5Cevil.example` × path
-  (ก) `/<payload>/affiliate` (ยังไม่ login — หน้า portal redirect ไป login) และ (ข) `/<payload>/account/orders?page=99` (customer ใหม่ 0 order — cookie `_medusa_jwt` ของ `createCustomer`; หน้าเกินหน้าสุดท้าย redirect)
+  (ก) `/<payload>/affiliate` (ยังไม่ login — หน้า portal redirect ไป login) และ (ข) `/<payload>/account/orders?page=99` และ `/<payload>/account/vouchers?page=99`
+  (customer ใหม่ 0 order/0 บัตรกำนัล — cookie `_medusa_jwt` ของ `createCustomer`; หน้าเกินหน้าสุดท้าย redirect — CORE-120 #781 merge แล้ว)
   Then ทุก hop ที่เป็น 3xx: `new URL(location, <url ของ hop นั้น>).origin === new URL(baseURL).origin` และ `location` ไม่ขึ้นต้น `//`, `/\`, `\`; hop สุดท้ายไม่ใช่ 3xx และ origin เดิม;
   ไม่มี request ใดออกไป host `evil.example` (`request` ไม่ตามเอง); (ค) `GET /robots.txt` และ `/sitemap.xml` → 200 ไม่ redirect; ผลบน develop บันทึกใน PR (คาดว่าล้ม — ถ้า develop ไม่ล้ม ให้รายงานใน PR ว่ากรณีนี้ยังไม่เกิดจริงและคง test เป็น regression;
   AC-311 (1) เป็นตัวที่ล้มบน develop แน่นอน); title ของ step/ข้อความ `expect` ไม่มี token (กฎข้อ 30d4)
@@ -1277,8 +1278,7 @@ TDD: AC-311 (1) ล้มบน develop ก่อน · regression: `src/core-10
 |----|------|------|------|----|---------|------|
 | SEC-3 | (security) middleware: สาขาข้ามของ path ที่มี `.` เหลือเฉพาะไฟล์ root ส่วนเดียว — ปิด open redirect จาก `params.countryCode` ทุกจุด (กฎข้อ 31) | `apps/storefront/src/middleware.ts`, ใหม่ `src/sec-3-open-redirect-middleware.test.ts`, ใหม่ `e2e/sec-3-open-redirect-country.spec.ts` | ~10 LOC + ~150 test | AC-311, AC-312 | PR เอกสารรอบ 59 (ชุดที่ 2) | — |
 
-∥ ทุกตัวของรอบ 59 (ไม่มี PR เปิดที่แตะ `middleware.ts`) · CORE-120 #781 (redirect ใน `vouchers/page.tsx`) ได้การป้องกันจากกฎข้อนี้โดยไม่ต้องแก้ — merge ก่อนหรือหลังก็ได้;
-ถ้า CORE-120 merge ก่อน SEC-3 ให้ builder เพิ่ม path `/<payload>/account/vouchers?page=99` ใน AC-312 (ข)
+∥ ทุกตัวของรอบ 59 (ไม่มี PR เปิดที่แตะ `middleware.ts`) · redirect ใน `vouchers/page.tsx` ของ CORE-120 #781 (merge แล้ว) ได้การป้องกันจากกฎข้อนี้โดยไม่ต้องแก้ และอยู่ใน AC-312 (ข)
 
 ### Open questions (รอบ 59)
 none

@@ -1058,14 +1058,19 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
 38. (PAY-38; ADR-047) ตรวจสต็อกของทุก line ใน cart ทันทีก่อนตัดเงิน — ไม่พอหรือตรวจไม่ได้ = ไม่เรียก Stripe:
     (a) (PAY-38a1) backend route ใหม่ `GET /store/carts/:id/inventory-availability` (`apps/backend/src/api/store/carts/[id]/inventory-availability/route.ts`) — อ่านอย่างเดียว:
         auth/ownership จาก middleware เดิม (ไม่มี token → 401, cart ของคนอื่น/ไม่มี → 404 แบบ ADR-013) ไม่เพิ่ม entry ใน `middlewares.ts`;
-        อ่าน cart ด้วย `query.graph` (`sales_channel_id`, `completed_at`, `items.id`, `items.variant_id`, `items.quantity`) + variant ตาม field ในตัวอย่าง JSDoc ของ workflow
-        (`core-flows/dist/cart/workflows/confirm-variant-inventory.js:27-43` — `id`, `manage_inventory`, `allow_backorder`, `inventory_items.*` ถึง `location_levels.stock_locations.sales_channels.id`)
+        อ่าน cart ด้วย `query.graph` (`sales_channel_id`, `completed_at`, `items.id`, `items.variant_id`, `items.quantity`) + variant ด้วย field ที่ Medusa ใช้จริง —
+        คัดลอกรายการ `requiredVariantFieldsForInventoryConfirmation` (`core-flows/dist/cart/utils/prepare-confirm-inventory-input.js:35-48` — ไม่ได้ export จาก `@medusajs/medusa/core-flows`)
+        แล้วเพิ่ม `id` (รายการนี้มี `allow_backorder` และ `inventory_items.inventory.location_levels.location_id` ซึ่งตัวอย่าง JSDoc ของ workflow **ไม่มี** — ห้ามใช้ตัวอย่าง JSDoc);
+        comment อ้างไฟล์/บรรทัดนี้ และตรวจซ้ำตอน bump Medusa
         แล้ว `confirmVariantInventoryWorkflow(req.scope).run({ input: { sales_channel_id, variants, items } })` (line ที่ไม่มี `variant_id` ไม่ส่ง)
-        → สำเร็จ 200 `{ available: true }`; workflow throw `MedusaError` `NOT_ALLOWED` code `insufficient_inventory` หรือ `INVALID_DATA` ของ `prepareConfirmInventoryInput`
+        → สำเร็จ 200 `{ available: true }`; error ที่มี `type` `not_allowed` + `code` `insufficient_inventory` หรือ `type` `invalid_data` จาก `prepareConfirmInventoryInput`
         (variant ไม่มี inventory item / sales channel ไม่มี stock location — ตอน complete ก็ล้มแบบเดียวกัน) → 200 `{ available: false, code: "INSUFFICIENT_INVENTORY" }`;
+        **map ด้วยค่า `type`/`code` ของ error ไม่ใช้ `instanceof MedusaError`** (`workflow.run` throw `errors[0].error` ซึ่งอาจถูก serialize มาแล้ว — `workflow-export.js:66-69`) — ใช้กับ error ของ 38a2 เช่นกัน;
         cart ไม่มี line หรือ `completed_at` แล้ว → `{ available: true }` (ทาง complete เดิมจัดการ); error อื่น → ส่งต่อ error handler เดิม (5xx); ไม่สร้าง reservation ไม่แก้ cart; ไม่คำนวณยอดเอง
     (a2) (PAY-38a2 — owner Q-R59-5 = ข) route เดียวกันตรวจด่าน flash ของ `completeCartWorkflow.hooks.validate` (`workflows/hooks/complete-cart-validate.ts:35-43`) **ก่อน** inventory
-        (ลำดับเดียวกับตอน complete: validate hook → `reserveInventoryStep`) ด้วยโค้ดเดิม ไม่คำนวณ cap/สิทธิ์ใหม่:
+        (ลำดับเดียวกับตอน complete: validate hook → `reserveInventoryStep`) ด้วยโค้ดเดิม ไม่คำนวณ cap/สิทธิ์ใหม่;
+        query ของ cart อ่านเพิ่มจาก 38a1: `customer_id`, `items.adjustments.promotion_id`, `shipping_methods.adjustments.promotion_id` และ field ที่ `CartLineLike`
+        (`lib/flash-sale-units.ts`) ใช้ — ขาดแล้ว `flashCampaignsForCart`/`assertPromotionsActive` ได้ adjustments ว่างแล้วคืน `available: true` (AC-318 ล็อก):
         1. `assertPromotionsActive` (FS-27 กฎข้อ 32 spec 03 — `workflows/hooks/promotion-active.ts:25`) อ่านอย่างเดียวอยู่แล้ว → เรียกตรง; throw code `PROMOTION_ENDED` → `{ available: false, code: "PROMOTION_ENDED" }`
         2. cap/สิทธิ์ต่อคน (FS-3 กฎข้อ 8): `reserveFlashSaleForCart` (`workflows/hooks/flash-sale-reservation.ts:23-117`) **เขียน** usage/`units_sold`/reservation ด้วย conditional UPDATE
            (`modules/flash_sale/service.ts:68-127` `reserveForCart_`) จึงเรียกตรงไม่ได้ (จะนับซ้ำ) — refactor ไม่เปลี่ยนพฤติกรรมเดิม:
@@ -1074,7 +1079,9 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
              เพิ่ม `export async function checkFlashSaleForCart(container, cart)` = `flashCampaignsForCart` → `flashSale.previewReserveForCart(...)` (ไม่ถือ lock ของ `flashSaleLockKey` — ไม่มีอะไรถูกบันทึก)
            - `modules/flash_sale/service.ts`: method ใหม่ `previewReserveForCart(input)` (`@InjectManager`) → `previewReserveForCart_` (`@InjectTransactionManager`) เรียก
              `this.reserveForCart_(input, sharedContext)` (SQL เดิมทุกบรรทัด) แล้ว throw sentinel ภายใน เพื่อให้ transaction **rollback** เสมอ; ชั้นนอกจับเฉพาะ sentinel → คืนปกติ,
-             `FLASH_SOLD_OUT`/`FLASH_LIMIT_EXCEEDED` (`modules/flash_sale/errors.ts`) ส่งต่อ → route ตอบ `{ available: false, code: "<code นั้น>" }`
+             `FLASH_SOLD_OUT`/`FLASH_LIMIT_EXCEEDED` (`modules/flash_sale/errors.ts`) ส่งต่อ → route ตอบ `{ available: false, code: "<code นั้น>" }`;
+             **ห้ามส่ง context ที่มี `transactionManager` ของผู้เรียกเข้า `previewReserveForCart`** (`@InjectTransactionManager` จะใช้ transaction เดิม — `inject-transaction-manager.js:14-16`
+             แล้ว sentinel จะ abort transaction ภายนอก) — เรียกจาก route เท่านั้น (`previewReserveForCart(input)` อาร์กิวเมนต์เดียว ไม่ส่ง context) ไม่เรียกใน workflow/step; comment ระบุข้อห้ามนี้
            - ผล: ไม่มีแถว `flash_sale_usage`/`flash_sale_reservation` ใหม่และ `units_sold` ไม่เปลี่ยนหลังตรวจ (DB row lock ช่วงสั้นระหว่าง transaction เท่านั้น)
         3. ไม่ตรวจ `assertCompletionCombinable`/`assertNoGroupBuyCode` (ไม่อยู่ในคำตัดสินของ owner — ถ้าล้มตอน complete ยังมีตาข่ายคืนเงินของกฎข้อ 7)
         response รวม: `{ available: true } | { available: false, code: "PROMOTION_ENDED" | "FLASH_SOLD_OUT" | "FLASH_LIMIT_EXCEEDED" | "INSUFFICIENT_INVENTORY" }` (ด่านแรกที่ล้มตามลำดับ 1 → 2 → inventory)
@@ -1088,11 +1095,18 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
         (`payment-button/index.tsx:141` — `applyPromotions` ด้วยโค้ดของลูกค้าให้ Medusa คำนวณราคาใหม่ ส่วนที่เกินสิทธิ์เป็นราคาปกติ แล้ว `router.refresh`) ส่งเป็น prop ให้ `StripePaymentButton`/`PromptPayPaymentButton`;
         ข้อความ/testid เดิมของ `recalculatedNotice` (`FLASH_*_MESSAGE` จาก `CHECKOUT_CONFLICTS` ที่ `manual-payment-error-message`, `PROMOTION_ENDED_MESSAGE` ที่ `checkout-promotion-ended`; คำนวณใหม่ล้ม → `failedText`)
         — ยอดเปลี่ยนจึงทำให้ Medusa ลบ session ตาม PAY-27 (บัตร: notice กฎข้อ 29e; พร้อมเพย์: สร้าง QR ใหม่ตามกฎข้อ 29a–d) ลูกค้ากดจ่ายใหม่ที่ยอดใหม่; ไม่เพิ่มข้อความใหม่สำหรับ flash
-    (d) บัตร — `StripePaymentButton.handlePayment` (`payment-button/index.tsx:243`): หลัง `setSubmitting(true)` และ**ก่อน** `syncAffiliateBefore`/`stripe.confirmPayment` เรียก (b):
-        `"available"` → ทางเดิม; `"blocked"`/`"failed"` → แสดงตามข้อ c2 + `setSubmitting(false)`;
+    (d0) **PI ที่จ่ายแล้วไม่ถูกตรวจ** (review #790 blocker 1): ถ้าลูกค้าจ่ายแล้วแต่ webhook/`placeOrder` ยังไม่จบ การตรวจที่ได้ `blocked`/`failed` จะขึ้น "ยังไม่ได้ตัดเงิน"
+        และไม่ถึงทาง complete สำรอง → เงินค้างไม่มีทั้ง order และการคืนเงิน; จึงต้องอ่านสถานะ PI **ก่อน** ตรวจเสมอ และ PI ที่จ่ายแล้ว/กำลังประมวลผลไปทางจ่ายแล้วเดิมโดยไม่ตรวจ
+    (d) บัตร — `StripePaymentButton.handlePayment` (`payment-button/index.tsx:243`): หลัง `setSubmitting(true)` อ่าน PI เดิมด้วย
+        `stripe.retrievePaymentIntent(<client_secret ของ session บัตรใน cart — payment_collection.payment_sessions[0].data.client_secret>)`:
+        สถานะ `succeeded`/`requires_capture` (ชุดเดียวกับที่ `:283-300` ถือว่าจ่ายแล้ว) → `onPaymentCompleted()` (ทางเดิม — placeOrder) **ไม่ตรวจ ไม่แสดงข้อความข้อ c**;
+        อ่านไม่ได้หรือสถานะอื่น → เรียก (b) **ก่อน** `syncAffiliateBefore`/`stripe.confirmPayment`: `"available"` → ทางเดิม; `"blocked"`/`"failed"` → แสดงตามข้อ c2 + `setSubmitting(false)`;
         `"unauthorized"` → `router.push(withSessionExpiredNotice(unauthorizedLoginPath(cc, false)))` แบบกฎข้อ 31b ทางไม่จ่าย; ทุกทางที่ไม่ใช่ `"available"` ไม่เรียก `confirmPayment`
-    (e) พร้อมเพย์ — `showQr` (`promptpay-payment/index.tsx:228`): หลังสาขา `alreadyAuthorized` (จ่ายแล้ว → รอ order ตามเดิม ไม่ตรวจ) และ**ก่อน** `syncAffiliateBefore`/`retrievePaymentIntent`/`openQr`
-        เรียก (b): ไม่ใช่ `"available"` → แสดงตามข้อ c2 (inventory/failed ที่ `promptpay-payment-error-message`) ไม่ render `promptpay-qr` ไม่ confirm PI; `"unauthorized"` → path เดียวกับข้อ d;
+    (e) พร้อมเพย์ — `showQr` (`promptpay-payment/index.tsx:228`): สาขา `alreadyAuthorized` (`:127` session `authorized` → รอ order) คงเดิม ไม่ตรวจ;
+        จากนั้น `syncAffiliateBefore(cart, () => stripe.retrievePaymentIntent(clientSecret))` เดิม (`:240`) → ถ้า
+        `promptPayExpiryAction(current.paymentIntent?.status) === "keep-polling"` (`lib/util/payment-session.ts:56` — จ่ายแล้ว/กำลังประมวลผล) → ทางจ่ายแล้วเดิม
+        (`openQr` คืน `paid` → `setAwaitingOrder(true)`/`awaitOrder` — `open-qr.ts:26`) **ไม่ตรวจ**; มิฉะนั้นเรียก (b) **หลัง** `retrievePaymentIntent` และ**ก่อน** `openQr`:
+        ไม่ใช่ `"available"` → แสดงตามข้อ c2 (inventory/failed ที่ `promptpay-payment-error-message`) ไม่ render `promptpay-qr` ไม่ confirm PI; `"unauthorized"` → path เดียวกับข้อ d;
         `openQr(` ใน `modules/checkout/` มีจุดเรียกเดียว (`:243`) — static test ล็อกว่ามี `checkCartInventory` ก่อนจุดนี้ในฟังก์ชันเดียวกัน; QR ที่เปิดอยู่แล้วตอนสต็อกหมด = race ที่ owner ยอมรับ
     (f) ไม่ครอบ: หน้าจ่ายของ order group buy (`modules/order/components/order-pay/*` — order สร้างและจองสต็อกแล้ว), วิธีจ่าย manual (ไม่ตัดเงิน — ได้ error เดิมตอน complete);
         บัตรที่ต้อง 3DS แบบ redirect ตรวจก่อน `confirmPayment` เหมือนกัน (ครอบอยู่แล้ว)
@@ -1129,7 +1143,8 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
   Given customer ใหม่ (`createCustomer`) มี cart A ที่สร้างผ่าน Store API ด้วย token จริง (region `th`, ยังไม่มีสินค้า) และ `POST /store/customers/me` `metadata.active_cart_id = A`;
   browser มี cookie `_medusa_cart_id=A` + JWT ที่ backend ตอบ 401 (`staleSession` ของ `e2e/support/session.ts`)
   When เปิด `/th/products/t-shirt`, เลือก `product-quantity-select` = 3, กด `add-product-button`
-  Then (1) response ของ server action การเพิ่ม (`isServerAction` + `isAddToCartBody` ของ `e2e/support/server-action.ts`) มี `set-cookie` ที่ลบ `_medusa_cart_id` (`Max-Age=0`/ค่าติดลบ หรือ `Expires` อดีต)
+  Then (1) response ของ server action การเพิ่ม (`isServerAction` + `isAddToCartBody` ของ `e2e/support/server-action.ts`) มี `set-cookie` ที่ลบ `_medusa_cart_id` (`Max-Age=0`/ค่าติดลบ หรือ `Expires` อดีต) — อ่านด้วย
+      `response.headerValue("set-cookie")` หรือ `response.allHeaders()` (ห้าม `response.headers()` ของ Playwright ซึ่งไม่คืน header ที่เกี่ยวกับ cookie)
       (**ล้มบน develop แน่นอน** — ไม่มี header นี้); (2) URL หน้า login มี `notice=session_expired`, `login-session-expired-notice` แสดง, `context.cookies()` ไม่มี `_medusa_cart_id` และ `_medusa_jwt`
   When กรอก `email-input`/`password-input` กด `sign-in-button`
   Then (3) `cart-added-notice` แสดง; `_medusa_cart_id` ใน `context.cookies()` = A; `nav-cart-link` มี `(3)` (`cart-dropdown/index.tsx:202`); `GET /store/carts/A` (token จริง) มี line ของ variant ที่กด รวม quantity 3;
@@ -1140,15 +1155,6 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
   (1) When `GET /store/carts/:id/inventory-availability` Then 200 `{ available: true }`; (2) ตั้ง `stocked_quantity` = 1 (admin API) → `{ available: false, code: "INSUFFICIENT_INVENTORY" }` (**route ยังไม่มีบน develop → 404**);
   (3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → `INSUFFICIENT_INVENTORY`; (4) variant `manage_inventory: false` stock 0 → `true`; variant `allow_backorder: true` stock 0 → `true`;
   (5) ไม่มี token → 401; token ของ customer B → 404 (ownership); (6) หลังเรียก จำนวน reservation ของ inventory item และ `updated_at` ของ cart ไม่เปลี่ยน; (7) cart ไม่มี line → `true`
-- AC-318 (PAY-38a2, กฎข้อ 38a2) (1) integration http (ไฟล์เดียวกับ AC-315 — describe "flash") Given แคมเปญ flash (helper เดิมของ integration flash sale) สินค้า stock 10, cart ของ A มี 1 หน่วยราคา flash
-  (allocation ของ FS-29 ถูกบันทึกแล้ว):
-  (ก) `total_cap` 1 และลูกค้า B complete order flash 1 หน่วยแล้ว → `{ available: false, code: "FLASH_SOLD_OUT" }`;
-  (ข) `per_customer_limit` 1 และ A complete order flash อีก cart 1 หน่วยแล้ว → `{ available: false, code: "FLASH_LIMIT_EXCEEDED" }`;
-  (ค) แคมเปญ `ends_at` ผ่านไปแล้ว (cart ยังมี adjustment) → `{ available: false, code: "PROMOTION_ENDED" }`; (ง) flash + สต็อกไม่พอพร้อมกัน → code ของ flash (ลำดับเดียวกับ complete);
-  (จ) ยังอยู่ในสิทธิ์ → `true` และหลังเรียก 3 ครั้ง: แถว `flash_sale_usage` ของ A, `units_sold` ของ config และแถว `flash_sale_reservation` ของ cart **เท่าก่อนเรียก**
-      แล้ว `POST /store/carts/:id/complete` (manual) สำเร็จและ `units_sold` เพิ่มขึ้น 1 เท่านั้น (ไม่นับซ้ำ) (**ล้มบน develop** — ไม่มีการตรวจ flash ใน route);
-  (2) unit backend: `reserveFlashSaleForCart` เดิมผ่าน test เดิมทั้งหมดหลังแยก `flashCampaignsForCart` (`src/workflows/hooks/__tests__/*flash*`, `complete-cart-validate-timing.unit.spec.ts`);
-      `previewReserveForCart` (integration modules ของ flash_sale) — ผลเดิมของ `reserveForCart` (ผ่าน/`FLASH_SOLD_OUT`/`FLASH_LIMIT_EXCEEDED`) แต่ไม่มีแถว/ตัวนับเปลี่ยน; mutation: ลบ throw sentinel → test ล้ม
 - AC-316 (PAY-38b1, กฎข้อ 38b–e, g, h) unit Vitest `src/pay-38-stock-check-before-charge.test.tsx` (render component จริง, mock `@stripe/react-stripe-js`, server action):
   (1) `checkCartInventory`: 200 `{available:true}` → `available`; `{available:false, code}` ของ 4 code → `blocked` + code นั้น; code อื่น/body ผิดรูป/500/network → `failed`; 401 → `unauthorized` + `expireSession` 1 ครั้ง;
   (2) `StripePaymentButton` กด `submit-order-button`: `INSUFFICIENT_INVENTORY` → `stripe.confirmPayment` 0 ครั้ง, `syncCartAffiliate` 0 ครั้ง, `stripe-payment-error-message` = `STOCK_CHECK_INSUFFICIENT_MESSAGE` (อักษรไทย)
@@ -1156,8 +1162,13 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
       `FLASH_SOLD_OUT`/`FLASH_LIMIT_EXCEEDED` → confirm 0 ครั้ง, `applyPromotions` 1 ครั้งด้วยโค้ดของลูกค้า, `manual-payment-error-message` = `FLASH_SOLD_OUT_MESSAGE`/`FLASH_LIMIT_EXCEEDED_MESSAGE` ตาม code
       (สองข้อความต่างกัน), `applyPromotions` ล้ม → `failedText` ของ `recalculatedConflict`; `PROMOTION_ENDED` → `checkout-promotion-ended` = `PROMOTION_ENDED_MESSAGE`; `"unauthorized"` → `router.push` ไป path ของกฎข้อ 31b ทางไม่จ่าย และ confirm 0 ครั้ง;
       `"available"` → `checkCartInventory` ถูกเรียกก่อน `confirmPayment` (ลำดับการเรียก) และ confirm 1 ครั้ง; ระหว่างรอผลตรวจ ปุ่ม disabled (กดซ้ำ → `checkCartInventory` 1 ครั้ง);
-  (3) PromptPay `showQr` (กดปุ่มแสดง QR): `INSUFFICIENT_INVENTORY`/`failed` → `retrievePaymentIntent` และ `confirmPromptPayPayment` 0 ครั้ง, ไม่มี `promptpay-qr`, `promptpay-payment-error-message` = ข้อความข้อ 38c (**ล้มบน develop**);
-      `FLASH_*`/`PROMOTION_ENDED` → 0 ครั้งเหมือนกัน + `onRecalculate(code)` 1 ครั้ง (ข้อความ/testid ตามข้อ 38c2); `alreadyAuthorized` → ไม่เรียก `checkCartInventory`; `available` → ทางเดิม;
+      **PI ที่อ่านได้ `succeeded` หรือ `requires_capture`** (กฎข้อ 38d0/d) + mock ผลตรวจ `blocked` หรือ `failed` → `checkCartInventory` 0 ครั้ง, `confirmPayment` 0 ครั้ง, `placeOrder` 1 ครั้ง (ทางจ่ายแล้วเดิม)
+      และไม่มีข้อความ `STOCK_CHECK_*` ใน DOM; `retrievePaymentIntent` ล้ม → ไปตรวจตามปกติ;
+  (3) PromptPay `showQr` (กดปุ่มแสดง QR): PI `requires_payment_method` + `INSUFFICIENT_INVENTORY`/`failed` → `retrievePaymentIntent` **1 ครั้ง** (ก่อน `checkCartInventory`),
+      `confirmPromptPayPayment` 0 ครั้ง, ไม่มี `promptpay-qr`, `promptpay-payment-error-message` = ข้อความข้อ 38c (**ล้มบน develop**);
+      `FLASH_*`/`PROMOTION_ENDED` → confirm 0 ครั้งเหมือนกัน + `onRecalculate(code)` 1 ครั้ง (ข้อความ/testid ตามข้อ 38c2); `alreadyAuthorized` → ไม่เรียก `checkCartInventory`; `available` → ทางเดิม;
+      **PI `succeeded` หรือ `processing`** (`promptPayExpiryAction` = `keep-polling`) + mock ผลตรวจ `blocked` หรือ `failed` → `checkCartInventory` 0 ครั้ง, เข้าสถานะรอ order
+      (`promptpay-awaiting-order` แสดง / `awaitOrder` ถูกเรียก) และไม่มีข้อความ `STOCK_CHECK_*` (**ทางที่ review #790 blocker 1 ระบุ**);
   (4) static: ใน `modules/checkout/**` ทุกจุดเรียก `openQr(` และ `stripe.confirmPayment(` อยู่ในฟังก์ชันที่มี `await checkCartInventory(` ก่อนหน้า (mutation: ลบการเรียก → ล้ม);
   (5) unit ของ `holdStockCheck` (Playwright project `unit`): จับเฉพาะ body ของ `checkCartInventory` ไม่จับ action อื่น (เช่น `placeOrder`, `addToCart`)
 - AC-317 (PAY-38b2, กฎข้อ 38c2–e) e2e `e2e/pay-38-stock-check-before-charge.spec.ts` (prod build + Stripe test mode — ในเครื่องเมื่อมี key ไม่งั้นรอ CI; สร้างสินค้า stock 1 ต่อ test ด้วย helper ของ `e2e/support/flash-sale.ts`/`group-buy.ts` ที่ตั้ง `location-levels`):
@@ -1171,6 +1182,15 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
   (จ) สิทธิ์ต่อคน (พร้อมเพย์): `per_customer_limit` 1 ลูกค้าคนเดิมใช้สิทธิ์จาก cart อื่นผ่าน API ระหว่างอยู่ขั้น review → กดแสดง QR → `manual-payment-error-message` = `FLASH_LIMIT_EXCEEDED_MESSAGE`,
       PI เดิมไม่เคย confirm, ไม่มี refund, ยอด cart = ราคาปกติ;
   e2e จ่ายปกติเดิมผ่านทั้งชุด และ e2e ทางคืนเงินที่แก้ตามกฎข้อ 38h ผ่าน (รายการใน Test plan); ข้อความ `expect`/step ไม่มี client secret หรืออีเมล
+- AC-318 (PAY-38a2, กฎข้อ 38a2) (1) integration http (ไฟล์เดียวกับ AC-315 — describe "flash") Given แคมเปญ flash (helper เดิมของ integration flash sale) สินค้า stock 10, cart ของ A มี 1 หน่วยราคา flash
+  (allocation ของ FS-29 ถูกบันทึกแล้ว):
+  (ก) `total_cap` 1 และลูกค้า B complete order flash 1 หน่วยแล้ว → `{ available: false, code: "FLASH_SOLD_OUT" }`;
+  (ข) `per_customer_limit` 1 และ A complete order flash อีก cart 1 หน่วยแล้ว → `{ available: false, code: "FLASH_LIMIT_EXCEEDED" }`;
+  (ค) แคมเปญ `ends_at` ผ่านไปแล้ว (cart ยังมี adjustment) → `{ available: false, code: "PROMOTION_ENDED" }`; (ง) flash + สต็อกไม่พอพร้อมกัน → code ของ flash (ลำดับเดียวกับ complete);
+  (จ) ยังอยู่ในสิทธิ์ → `true` และหลังเรียก 3 ครั้ง: แถว `flash_sale_usage` ของ A, `units_sold` ของ config และแถว `flash_sale_reservation` ของ cart **เท่าก่อนเรียก**
+      แล้ว `POST /store/carts/:id/complete` (manual) สำเร็จและ `units_sold` เพิ่มขึ้น 1 เท่านั้น (ไม่นับซ้ำ) (**ล้มบน develop** — ไม่มีการตรวจ flash ใน route);
+  (2) unit backend: `reserveFlashSaleForCart` เดิมผ่าน test เดิมทั้งหมดหลังแยก `flashCampaignsForCart` (`src/workflows/hooks/__tests__/*flash*`, `complete-cart-validate-timing.unit.spec.ts`);
+      `previewReserveForCart` (integration modules ของ flash_sale) — ผลเดิมของ `reserveForCart` (ผ่าน/`FLASH_SOLD_OUT`/`FLASH_LIMIT_EXCEEDED`) แต่ไม่มีแถว/ตัวนับเปลี่ยน; mutation: ลบ throw sentinel → test ล้ม
 
 ### Non-functional (รอบ 59)
 - PAY-36/37: ไม่เพิ่ม request; ไม่สร้าง order/payment
