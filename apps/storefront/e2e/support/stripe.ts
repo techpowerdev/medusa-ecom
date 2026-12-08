@@ -169,9 +169,11 @@ export async function fillCard(page: Page, number: string) {
  * ผู้เรียกคลิกครั้งเดียวหลังจากนี้ ตาม CORE-19b AC-64 ที่ห้าม retry click)
  */
 export async function waitUntilHittable(locator: Locator) {
-  await locator.scrollIntoViewIfNeeded()
   let last = ""
   await expect(async () => {
+    // scroll อยู่ในรอบ retry: ปุ่มถูก render ใหม่ระหว่างรอ (refresh ของขั้น payment) → "Element is not attached" แล้วลองใหม่
+    // แทนที่จะล้มทั้ง test (flaky pay-19 AC-32 train #787, pay-26/pay-27 train #789)
+    await locator.scrollIntoViewIfNeeded({ timeout: 2_000 })
     const box = await locator.boundingBox()
     const key = JSON.stringify(box)
     const hit = await locator.evaluate((el) => {
