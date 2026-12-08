@@ -41,6 +41,7 @@ const ADDRESS = {
   province: "กรุงเทพมหานคร",
   postal_code: "10110",
   country_code: "th",
+  phone: "0812345678",
 }
 const REQUIRED = ["first_name", "last_name", "address_1", "address_2", "city", "province", "postal_code"] as const
 const LABELS: Record<(typeof REQUIRED)[number], string> = {
@@ -109,6 +110,21 @@ describe("setAddresses: fieldErrors ก่อนเรียก Medusa (กฎ 9
     const result = await submit(form(["billing_address"], { "billing_address.first_name": "  " }))
     expect(result).toEqual({ error: null, fieldErrors: { "billing_address.first_name": "กรุณากรอกชื่อ" } })
     expect(update).not.toHaveBeenCalled()
+  })
+})
+
+// SFUI-30 (spec 09 กฎ 114b, AC-301 (4)): เบอร์บังคับเฉพาะที่อยู่จัดส่ง; ที่อยู่ใบเสร็จของ cart เบอร์ไม่บังคับ
+describe("setAddresses: เบอร์โทร (SFUI-30)", () => {
+  it('shipping_address.phone = " " → fieldErrors ของช่องนั้น ไม่เรียก Medusa', async () => {
+    const result = await submit(form(["shipping_address"], { same_as_billing: "on", "shipping_address.phone": " " }))
+    expect(result).toEqual({ error: null, fieldErrors: { "shipping_address.phone": "กรุณากรอกเบอร์โทรศัพท์" } })
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it("ไม่ติ๊ก + billing_address.phone ว่าง → ไม่มี error ของ billing และบันทึก", async () => {
+    const result = await submit(form(["shipping_address", "billing_address"], { "billing_address.phone": "" }))
+    expect(result).toBe("REDIRECT /th/checkout?step=delivery")
+    expect(update).toHaveBeenCalledTimes(1)
   })
 })
 

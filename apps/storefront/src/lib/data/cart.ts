@@ -2,7 +2,7 @@
 
 import { sdk } from "@lib/config"
 import { friendlyErrorMessage } from "@lib/util/error-message"
-import { isDigitalOnlyCart, safeCountryCode } from "@lib/util/digital-checkout"
+import { isDigitalOnlyCart, safeCountryCode, SHIPPING_BILLING_COPY_KEY } from "@lib/util/digital-checkout"
 import medusaError from "@lib/util/medusa-error"
 import {
   ActionError,
@@ -38,6 +38,7 @@ import { findOrderIdByCart } from "./orders"
 import { medusaFetch } from "./medusa-fetch"
 import { expireSession, redirectIfSessionExpired } from "./session"
 import { loginPathForAddToCart } from "@lib/util/pending-add-to-cart"
+import { ADD_TO_CART_REJECTED } from "@lib/util/add-to-cart-error"
 import { CART_ID_RE } from "@lib/util/login-return"
 import { isSessionExpiredError } from "@lib/util/login-notice"
 import {
@@ -80,7 +81,10 @@ export async function retrieveCart<Distinguish extends boolean = false>(
   fields ??=
     "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.requires_shipping, *promotions, +shipping_methods.name" +
     // SFUI-24a (spec 01 กฎข้อ 158f): ภาษีที่ต้องบวกเพิ่มของรายการที่ไม่รวม VAT (price-breakdown)
-    ", +items.tax_total, +shipping_methods.total, +shipping_methods.tax_total"
+    ", +items.tax_total, +shipping_methods.total, +shipping_methods.tax_total" +
+    // EV-30 (spec 02 กฎข้อ 46b): ทุก column ของ shipping_address รวม metadata (marker billing_copy) — `+shipping_address.metadata`
+    // ไม่อยู่ใน allow-list ของ /store/carts จึงถูกตัดทิ้งเงียบๆ
+    ", *shipping_address"
   // PAY-32 (กฎข้อ 34a): ขอ `completed_at` เสมอ — ต้องมี `+` ไม่งั้นแทน default fields
   fields += ",+completed_at"
 
@@ -196,6 +200,7 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
     .catch(medusaError)
 }
 
+// PAY-36 (spec 06 กฎข้อ 36a): คืนผลแทน throw (spec 01 กฎข้อ 72) — `redirect` ไปหน้า login (ยังไม่ login / 401) ยัง throw
 export async function addToCart({
   variantId,
   quantity,
@@ -207,7 +212,7 @@ export async function addToCart({
   countryCode: string
   /** CORE-104 (spec 01 กฎข้อ 165a): path + query ของหน้าที่กด — ยังไม่ login/JWT ใช้ไม่ได้ → หน้า login พก `return_to` (ตรวจด้วย safeReturnTo) */
   returnTo?: string
-}) {
+}): Promise<ActionResult<typeof ADD_TO_CART_REJECTED>> {
   if (!variantId) {
     throw new Error("ไม่พบตัวเลือกสินค้าที่จะเพิ่มลงตะกร้า")
   }
@@ -223,16 +228,14 @@ export async function addToCart({
   }
 
   // CORE-102 (กฎข้อ 164a): มี JWT แต่ backend ตอบ 401 → ล้าง JWT แล้วไปหน้า login เดิมพร้อม notice (ไม่ throw `Unauthorized` เงียบๆ)
+  // PAY-36: อ่าน/สร้าง cart ล้ม (CART_UNAVAILABLE, 5xx/network) = ระบบล้ม → "failed"
   let cart: Awaited<ReturnType<typeof getOrSetCart>>
   try {
     cart = await getOrSetCart(countryCode)
   } catch (error) {
     await redirectIfSessionExpired(error, loginPath)
-    throw error
-  }
-
-  if (!cart) {
-    throw new Error(CART_UNAVAILABLE)
+    console.error(error)
+    return { error: "failed" }
   }
 
   try {
@@ -247,7 +250,13 @@ export async function addToCart({
     )
   } catch (error) {
     await redirectIfSessionExpired(error, loginPath)
-    medusaError(error)
+    // PAY-36: 4xx อื่น (เกินสต็อก/variant ใช้ไม่ได้) = backend ปฏิเสธ; 403 → unauthorized; 5xx/network → failed
+    const status = (error as { status?: unknown } | null)?.status
+    if (typeof status === "number" && status >= 400 && status < 500 && status !== 403) {
+      console.error(error)
+      return { error: ADD_TO_CART_REJECTED }
+    }
+    return actionFailure(error)
   }
 
   const cartCacheTag = await getCacheTag("carts")
@@ -255,6 +264,8 @@ export async function addToCart({
 
   const fulfillmentCacheTag = await getCacheTag("fulfillment")
   revalidateTag(fulfillmentCacheTag, { expire: 0 })
+
+  return { ok: true }
 }
 
 // CORE-4i (spec 01 กฎข้อ 72): คืนผลแทนการ throw ผ่าน helper กลาง (แบบ deleteLineItem ของกฎข้อ 68)
@@ -633,11 +644,16 @@ export async function setAddresses(_currentState: unknown, formData: FormData): 
         : addressFrom(formData, "billing_address")
 
     // PAY-30 (spec 06 กฎข้อ 32a, ADR-028): medusaFetch แทน updateCart (SDK) เพื่อได้ code ของ 409 PAYMENT_ALREADY_COMPLETED
+    // EV-30 (spec 02 กฎข้อ 46a): marker ตั้งที่นี่เท่านั้น (ไม่อ่านจาก FormData) — copy ก่อนใส่ metadata เพราะ digital-only/same_as_billing
+    // ใช้ object เดียวกับ billing; ส่ง false เสมอสำหรับฟอร์มจัดส่ง กัน metadata เดิมคง true
     await medusaFetch(
       `/store/carts/${cartId}`,
       {
         email: formData.get("email"),
-        shipping_address: shippingAddress ?? billingAddress,
+        shipping_address: {
+          ...(shippingAddress ?? billingAddress),
+          metadata: { [SHIPPING_BILLING_COPY_KEY]: digitalOnly },
+        },
         billing_address: billingAddress,
       },
       await getAuthHeaders()

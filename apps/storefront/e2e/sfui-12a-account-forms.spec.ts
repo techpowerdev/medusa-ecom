@@ -48,7 +48,7 @@ const ADDRESS: Fields = [
   ["city-input", true],
   ["state-input", true], // SFUI-20a (กฎ 69): จังหวัดบังคับ
   ["postal-code-input", true, POSTAL],
-  ["phone-input", false, PHONE],
+  ["phone-input", true, PHONE], // SFUI-30 (spec 09 กฎ 114c): เบอร์บังคับ
 ]
 const NAME_PAIRS = [["first-name-input", "last-name-input"]]
 const BILLING_PAIRS = [

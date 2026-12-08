@@ -126,7 +126,7 @@ function AddAddressForm({ onSuccess, onCancel }: { onSuccess: () => void; onCanc
         </div>
         {/* SFUI-20b (spec 09 กฎ 70 — ADR-034 D5): ไม่ render ช่องประเทศ ส่งค่าคงที่ */}
         <input type="hidden" name="country_code" value={ADDRESS_COUNTRY_CODE} />
-        {field("phone", "phone-input", { type: "tel", autoComplete: "tel", placeholder: "เช่น 0812345678" })}
+        {field("phone", "phone-input", { required: true, type: "tel", autoComplete: "tel", placeholder: "เช่น 0812345678" })}
       </div>
       {/* SFUI-21d (spec 09 กฎ 74 (a)): error ของฟอร์ม = Alert ผ่าน ErrorMessage */}
       <ErrorMessage error={state.error} data-testid="address-error" />

@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs"
+import { resolve } from "node:path"
+
 import { describe, expect, it } from "vitest"
 import * as z from "zod/mini"
 
 import { REQUIRED_ADDRESS_FIELDS } from "@lib/util/address-required"
-import { fieldErrorMessage } from "@lib/util/field-validation"
+import { fieldErrorMessage, valueMissingMessage } from "@lib/util/field-validation"
 
 import { ADDRESS_LABELS, addressSchema } from "./address"
 import { toFieldErrors } from "./form-data"
@@ -21,7 +24,7 @@ const VALID = {
   city: "วัฒนา",
   province: "กรุงเทพมหานคร",
   postal_code: "10110",
-  phone: "",
+  phone: "0812345678",
 }
 
 const errorsOf = (input: unknown) => {
@@ -30,15 +33,30 @@ const errorsOf = (input: unknown) => {
 }
 
 describe("addressSchema (กฎ 96c — ช่องบังคับเดิม CORE-52/CORE-63, ตำบล SFUI-18c, จังหวัด SFUI-20a)", () => {
-  it("ค่าที่อยู่ครบผ่าน; ช่องไม่บังคับ (บริษัท, เบอร์โทร) ว่างหรือไม่มี key ก็ผ่าน", () => {
+  it("ค่าที่อยู่ครบผ่าน; ช่องไม่บังคับ (บริษัท) ว่างหรือไม่มี key ก็ผ่าน", () => {
     expect(addressSchema.safeParse(VALID).success).toBe(true)
-    const { company: _c, phone: _p, ...withoutOptional } = VALID
+    const { company: _c, ...withoutOptional } = VALID
     expect(addressSchema.safeParse(withoutOptional).success).toBe(true)
   })
 
-  it("ช่องบังคับของ schema = REQUIRED_ADDRESS_FIELDS ชุดเดียวกับ server เดิม (ไม่มีกฎใหม่)", () => {
+  // SFUI-30 (กฎ 114a, AC-301 (1)): ทุกที่อยู่ที่บันทึกในบัญชีต้องมีเบอร์ — REQUIRED_ADDRESS_FIELDS (7 ช่อง) คงเดิม + phone
+  it("ช่องบังคับของ schema = REQUIRED_ADDRESS_FIELDS + phone", () => {
     const empty = Object.fromEntries(Object.keys(VALID).map((key) => [key, ""]))
-    expect(Object.keys(errorsOf(empty)).sort()).toEqual([...REQUIRED_ADDRESS_FIELDS].sort())
+    expect(Object.keys(errorsOf(empty)).sort()).toEqual([...REQUIRED_ADDRESS_FIELDS, "phone"].sort())
+  })
+
+  it.each(["", "   ", " \u200B ", " \u200B\u2060\uFEFF "])("phone = %j → กรุณากรอกเบอร์โทรศัพท์ = valueMissingMessage ของช่อง", (blank) => {
+    expect(errorsOf({ ...VALID, phone: blank })).toEqual({ phone: valueMissingMessage(ADDRESS_LABELS.phone) })
+    expect(valueMissingMessage(ADDRESS_LABELS.phone)).toBe("กรุณากรอกเบอร์โทรศัพท์")
+  })
+
+  it("ไม่มี key phone → กรุณากรอกเบอร์โทรศัพท์", () => {
+    const { phone: _p, ...withoutPhone } = VALID
+    expect(errorsOf(withoutPhone)).toEqual({ phone: "กรุณากรอกเบอร์โทรศัพท์" })
+  })
+
+  it("schema ที่อยู่ใบเสร็จของโปรไฟล์แยกถูกลบแล้ว (ใช้ addressSchema)", () => {
+    expect(existsSync(resolve(__dirname, "profile-billing-address.ts"))).toBe(false)
   })
 
   it.each(REQUIRED_ADDRESS_FIELDS)("%s = white space/zero-width ล้วน → กรุณากรอก<label> = fieldErrorMessage ของช่อง", (field) => {

@@ -1,0 +1,44 @@
+# SFUI-30 — ผลทดสอบของ builder (spec 09 กฎ 114, AC-301–302) ฐาน origin/develop dcd4ef6c
+
+## RED — unit (ก่อนแก้โค้ด; test ใหม่ของ AC-301)
+     × shipping_address ครบแต่ phone ว่าง → error ที่ shipping_address.phone 5ms
+     × ช่องบังคับของ schema = REQUIRED_ADDRESS_FIELDS + phone 4ms
+     × phone = "" → กรุณากรอกเบอร์โทรศัพท์ = valueMissingMessage ของช่อง 1ms
+     × phone = "   " → กรุณากรอกเบอร์โทรศัพท์ = valueMissingMessage ของช่อง 0ms
+     × phone = " ​ " → กรุณากรอกเบอร์โทรศัพท์ = valueMissingMessage ของช่อง 0ms
+     × phone = " ​⁠﻿ " → กรุณากรอกเบอร์โทรศัพท์ = valueMissingMessage ของช่อง 0ms
+     × ไม่มี key phone → กรุณากรอกเบอร์โทรศัพท์ 0ms
+     × schema ที่อยู่ใบเสร็จของโปรไฟล์แยกถูกลบแล้ว (ใช้ addressSchema) 0ms
+     × shipping_address.phone = " " → fieldErrors ของช่องนั้น ไม่เรียก Medusa 3ms
+     × phone = ช่องว่างล้วน → fieldErrors.phone ไม่เรียก createAddress 3ms
+     × phone = ช่องว่างล้วน → fieldErrors.phone ไม่เรียก updateAddress 1ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  4 failed (4)
+      Tests  11 failed | 30 passed (41)
+
+## RED — e2e ใหม่บน build ของ develop
+  1) [chromium] › e2e/sfui-30-address-phone-required.spec.ts:71:5 › AC-302 (1)(2): สมุดที่อยู่ — เพิ่ม/แก้โดยไม่มีเบอร์ → phone-input-error ไม่ส่ง action ไม่บันทึก; โปรไฟล์ billing-phone-input ยังบังคับ › เพิ่มที่อยู่ กรอกทุกช่องยกเว้นเบอร์ → phone-input-error, ไม่มี next-action, จำนวนที่อยู่ไม่เพิ่ม 
+    Error: phone-input required
+    expect(locator).toHaveAttribute(expected) failed
+    test-results/sfui-30-address-phone-requ-1bdab-lling-phone-input-ยังบังคับ-chromium/test-failed-1.png
+  2) [chromium] › e2e/sfui-30-address-phone-required.spec.ts:169:5 › AC-302 (3): checkout — shipping-phone-input ว่าง → error อยู่ step=address; billing ไม่มีเบอร์บันทึกได้ไป step=delivery › ที่อยู่จัดส่งครบยกเว้นเบอร์ → shipping-phone-input-error, URL ยัง step=address 
+    Error: shipping-phone-input required
+    expect(locator).toHaveAttribute(expected) failed
+    test-results/sfui-30-address-phone-requ-9c685-ร์บันทึกได้ไป-step-delivery-chromium/test-failed-1.png
+  2 failed
+
+## GREEN — unit ทั้งชุด (vitest)
+ Test Files  201 passed (201)
+      Tests  2766 passed (2766)
+
+## GREEN — e2e:unit
+  353 passed (4.6s)
+
+## GREEN — e2e ใหม่ e2e/sfui-30-address-phone-required.spec.ts (prod build)
+  2 passed (11.6s)
+
+## GREEN — e2e regression (prod build, 26 ไฟล์)
+  110 passed (4.2m)
+
+## lint + typecheck
+pnpm typecheck && pnpm lint: exit 0 (มีแต่ warning เดิม)

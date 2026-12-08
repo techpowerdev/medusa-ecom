@@ -105,6 +105,7 @@ test.describe("AC-265 SFUI-26d: ที่อยู่ในบัญชี (add-
         "city-input": "วัฒนา",
         "state-input": "กรุงเทพมหานคร",
         "postal-code-input": "10110",
+        "phone-input": "0812345678", // SFUI-30 (spec 09 กฎ 114a): ทุกที่อยู่ในบัญชีต้องมีเบอร์
       })
       await expectBlankFieldError(page, modal, "address-2-input", "address-error")
       await modal.getByTestId("address-2-input").fill("  ")
@@ -145,12 +146,13 @@ test.describe("AC-265 SFUI-26d: ที่อยู่ในบัญชี (add-
     const modal = page.getByTestId("add-address-modal")
     await expect(modal).toBeVisible()
     await modal.getByTestId("save-button").click()
-    const required = ["first-name-input", "last-name-input", "address-1-input", "address-2-input", "city-input", "state-input", "postal-code-input"]
+    // SFUI-30 (spec 09 กฎ 114a): เบอร์บังคับด้วย
+    const required = ["first-name-input", "last-name-input", "address-1-input", "address-2-input", "city-input", "state-input", "postal-code-input", "phone-input"]
     for (const id of required) {
       const expected = fieldErrorMessage(VALUE_MISSING, { label: await labelText(modal, id), control: "input" })
       await expect(modal.getByTestId(`${id}-error`), id).toHaveText(expected!)
     }
-    for (const id of ["company-input", "phone-input"]) await expect(modal.getByTestId(`${id}-error`), id).toHaveCount(0)
+    for (const id of ["company-input"]) await expect(modal.getByTestId(`${id}-error`), id).toHaveCount(0)
     await expect(modal.getByTestId("first-name-input")).toBeFocused()
 
     await fill(modal, {
@@ -161,6 +163,7 @@ test.describe("AC-265 SFUI-26d: ที่อยู่ในบัญชี (add-
       "city-input": "วัฒนา",
       "state-input": "กรุงเทพมหานคร",
       "postal-code-input": "10110",
+      "phone-input": "0812345678",
     })
     for (const id of required) await expect(modal.getByTestId(`${id}-error`), id).toHaveCount(0)
     await modal.getByTestId("save-button").click()
