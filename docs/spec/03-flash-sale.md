@@ -428,6 +428,8 @@ PROMO-2 ∥ FS-2/FS-4/FS-5/FS-7 (แตะ hook ไฟล์เดียวก�
   และขั้น review ปุ่ม `submit-order-button` disabled ไม่มี request `POST /store/carts/*/complete`; แก้จำนวนเป็น 1 → ปุ่มกดได้; หาด้วย `data-testid` + ตรวจอักษรไทย
 - ☑ AC-29 (FS-22, กฎข้อ 27) e2e route mock + unit Vitest: complete ตอบ 409 `FLASH_LIMIT_EXCEEDED` / `FLASH_SOLD_OUT` / error สต็อกไม่พอ → เห็น `checkout-refunded-notice` (อักษรไทย มีคำว่า "คืนเงิน") ไม่เห็นข้อความ "ลองใหม่";
   error อื่น → ข้อความเดิม; unit ของ helper map ครบทุกกรณี
+  — (รอบ 59 PAY-38) e2e บัตร/พร้อมเพย์ที่ทำให้สต็อก/สิทธิ์ flash หมดหรือ flash สิ้นสุดก่อนกดจ่าย (AC-29 (a)(b), AC-31, AC-35, AC-45 ทางบัตร) ต้องจำลอง race
+    หลังการตรวจก่อนตัดเงินด้วย `holdStockCheck` (spec 06 กฎข้อ 38h) — ถ้าหมดก่อนกดจ่าย ตอนนี้ถูกกันไว้ก่อนเรียก Stripe และใช้ทางคำนวณราคาใหม่ของกฎข้อ 40a แทน
 
 ### Test plan (รอบ 40)
 | ระดับ | AC |
