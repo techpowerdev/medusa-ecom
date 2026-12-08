@@ -1351,6 +1351,8 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
      (f) `formProps.noValidate` = `true` หลัง hydrate เท่านั้น
 101. (26b, 26f, 26h, 26o — progressive enhancement, ADR-043 D4 ก 2–3) ฟอร์มที่ PE = ✓ ในกฎ 94 คง `action={formAction}` บน `<form>`: HTML ที่ server render **ไม่มี** `novalidate` (ไม่มี JS → bubble native ตามกฎ 32f);
      ส่งแบบไม่มี JS แล้ว server คืน `fieldErrors` → HTML ของผลมี `<t>-error` ข้อความตาม `fieldErrors`, control `aria-invalid="true"` และค่าที่กรอกยังอยู่ (จาก key เดิมของ state — กฎ 98);
+     **ข้อยกเว้น (owner 2026-12-08 Q-R57-C3 = ข — รอบ 59)**: ฟอร์มที่อยู่ของ checkout (26f) ไม่ต้องคง "ค่าที่กรอกยังอยู่" เมื่อปิด JS (`fieldErrors` + `aria-invalid` ยังต้องมี) —
+     ขั้นจ่ายบัตร/พร้อมเพย์ต้องใช้ JS อยู่แล้ว ลูกค้าที่ปิด JS ทำ checkout ไม่จบอยู่ดี; ไม่แก้โค้ด;
      ฟอร์มที่ PE = — คงต้องมี JS ตามเดิม (ไม่เพิ่ม `action`)
 102. (ทุก task ฟอร์ม — ADR-043 D3 ก) ตำแหน่งของ error:
      (a) error ใน "→ ใต้ช่อง" ของกฎ 94 แสดงใต้ช่องนั้นเท่านั้น — element ระดับฟอร์มของฟอร์มนั้น**ไม่แสดง** (เช่นที่อยู่ที่มีช่องว่างล้วนไม่มี `MISSING_ADDRESS_MESSAGE` ใน `address-error`/`address-error-message`/`error-message` แล้ว);
@@ -1701,6 +1703,102 @@ SFUI-28 = `sfui-26f-checkout-field-errors`, `core-4j-checkout-discount-address`,
 ขนานกันได้ (∥) และ ∥ กับ PAY-32, CORE-115 · evidence `docs/evidence/r58/<TASK>/`
 
 ### Open questions (รอบ 58)
+none
+
+## Follow-up รอบ 59 — รหัสผ่านขั้นต่ำ + เบอร์โทรในที่อยู่ของบัญชี (2026-12-08 — owner Q-R57-C1..C3)
+Status: accepted (owner 2026-12-08: Q-R57-C1 = ก, Q-R57-C2 = ค, Q-R57-C3 = ข) · ต่อจากกฎ 112; AC-300–302 (ชุดเลขรวมกับ spec 01/06) ·
+C3 = แก้ถ้อยคำกฎ 101 ใน PR เอกสารรอบ 59 แล้ว (ข้อยกเว้น checkout — ไม่มี task)
+Goal (owner's words): C1 "รหัสผ่านสมาชิกขั้นต่ำ 8 ตัว + ข้อความไทย" (สมัคร + เปลี่ยนรหัส ไม่ใช่ login) · C2 "เบอร์ต้องใช้ในที่อยู่จัดส่ง" → ทุกที่อยู่ที่บันทึกในบัญชีต้องมีเบอร์
+Out of scope: middleware backend กันยิง `/auth/customer/emailpass/register` ตรง (C1) · รหัสผ่านของ affiliate (`affiliateRegister`) · รูปแบบเบอร์โทร (บังคับแค่ไม่ว่าง) ·
+group buy (`group-address-select` เลือกจาก `customer.addresses` — ไม่แก้) · ที่อยู่เก่าที่ไม่มีเบอร์ (ยังไม่ go-live — ข้อมูลทดสอบ) · ที่อยู่ใบเสร็จของ cart (ไม่บันทึกลงบัญชี — ไม่บังคับเบอร์)
+
+### สาเหตุ / ข้อเท็จจริง (path ใต้ `apps/storefront/src/`, ณ `7a03a758`)
+- C1: `lib/forms/auth.ts:43-49` `signupSchema.password` = `requiredText` (ไม่ว่างเท่านั้น); `lib/forms/profile.ts:31-35` `profilePasswordSchema.new_password` = `requiredPassword` (ไม่ว่างเท่านั้น);
+  `ProfilePassword` ไม่ถูก render ในหน้า (`app/[countryCode]/(main)/account/@dashboard/profile/page.tsx:40` ถูก comment ไว้ — TODO ของ starter) จึงทดสอบได้ด้วย unit เท่านั้น
+- C2: `lib/forms/address.ts:38` `phone: optionalText` — ใช้โดย `add-address.tsx:60`, `edit-address-modal.tsx:68`, server action ร่วม (`lib/data/customer.ts:604-607` `invalidAddress`)
+  และ `shipping_address` + `billing_address` ของ checkout (`lib/forms/checkout-address.ts:23,32`); `lib/forms/profile-billing-address.ts` (`billingAddressSchema` = `addressSchema` + เบอร์บังคับ)
+  ใช้เฉพาะฝั่ง client ของ `profile-billing-address/index.tsx:13,73` — server action ตรวจด้วย `addressSchema` (เบอร์ไม่บังคับ) จึงไม่ตรงกับกฎ 96;
+  `updateCustomerAddress` (`customer.ts:679-683`) ใส่ `phone` เฉพาะเมื่อมีค่า (ส่งว่าง = ไม่แก้เบอร์เดิม)
+- ช่องเบอร์ของ checkout: `shipping-phone-input` (`shipping-address/index.tsx:162`) และ `billing-phone-input` (`billing_address/index.tsx:94-101`) ไม่มี `required`;
+  testid `billing-phone-input` ใช้ซ้ำในโปรไฟล์ (`profile-billing-address/index.tsx:191` — มี `required`) คนละหน้า
+
+### What Medusa already gives us
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ความยาวรหัสผ่านขั้นต่ำ | ไม่มี — `emailpass` ของ Auth module ไม่ตรวจความยาว | **custom** ใน schema zod ของ storefront (กฎ 96) — ไม่แตะ backend (owner C1) |
+| เบอร์ในที่อยู่ | `phone` ของ `customer_address`/`cart_address` (ไม่บังคับใน Store API) | ใช้ตามเดิม — บังคับที่ schema ของ storefront |
+| ฟอร์ม/ข้อความ error | ชั้นฟอร์มรอบ 57 (`useActionForm`, `RequiredMark`, `FieldError`) | ใช้ตามเดิม |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (ต่อจากกฎ 112)
+113. (SFUI-29 — Q-R57-C1 = ก) รหัสผ่านสมาชิกยาวอย่างน้อย **8** หน่วย (`String.length` — ค่าดิบไม่ตัดช่องว่าง เท่ากับ `minlength` ของ browser):
+     (a) `signupSchema.password` (client + server ตัวเดียวกัน — กฎ 96): ว่างหลัง `trimInvisible` → `กรุณากรอกรหัสผ่าน` (เดิม); ไม่ว่างแต่สั้นกว่า 8 → `tooShortMessage(label, 8)` =
+         `รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร` (helper ใหม่ใน `lib/util/field-validation.ts` ข้าง `valueMissingMessage` — กฎ 97); ค่าว่างแสดงข้อความ "กรุณากรอก…" เท่านั้น (ไม่ซ้อนสองข้อความ)
+     (b) `profilePasswordSchema.new_password` (client เท่านั้น — ไม่มี server action): กฎเดียวกัน label `รหัสผ่านใหม่` → `รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร`;
+         `old_password`/`confirm_password` คงเดิม (ไม่ตรวจความยาว — รหัสเดิมของบัญชีเก่าอาจสั้นกว่า)
+     (c) `loginSchema` และ `affiliate` ไม่เปลี่ยน
+     (d) ช่อง `password-input` ของฟอร์มสมัครเพิ่ม attribute `minLength={8}` (ฟอร์ม PE — ไม่มี JS ได้ bubble native ตามกฎ 32f; กฎ 96c "schema = attribute ของช่อง") — ช่องอื่น/หน้าตาไม่เปลี่ยน;
+         `new-password-input` ไม่ต้องเพิ่ม (ฟอร์ม `noValidate` และไม่ render)
+     (e) server action `signup` ที่ได้รหัสสั้น → `{ state: "invalid", fieldErrors: { password } }` และไม่เรียก `/auth/customer/emailpass/register` (กฎ 96b)
+114. (SFUI-30 — Q-R57-C2 = ค) **ทุกที่อยู่ที่บันทึกในบัญชีต้องมีเบอร์** — schema เดียว client + server (กฎ 96):
+     (a) `addressSchema` (`lib/forms/address.ts`): `phone: requiredText(ADDRESS_LABELS.phone)` → ว่าง/ช่องว่างล้วน = `กรุณากรอกเบอร์โทรศัพท์`; ใช้กับ `add-address`, `edit-address-modal`,
+         `profile-billing-address` และ `invalidAddress` ของ `addCustomerAddress`/`updateCustomerAddress`; **ลบ** `lib/forms/profile-billing-address.ts` + `.test.ts` (ย้ายเคสที่ยังมีความหมายไป `address.test.ts`)
+         และ `profile-billing-address/index.tsx` ใช้ `addressSchema`/`AddressFormValues`; `REQUIRED_ADDRESS_FIELDS` (7 ช่อง — `address-required.test.ts`) คงเดิม — test ของ schema คาด `[...REQUIRED_ADDRESS_FIELDS, "phone"]`
+     (b) checkout (`checkoutAddressSchema`): `shipping_address` = `addressSchema` (เบอร์**บังคับ**); `billing_address` (ไม่ติ๊ก `same_as_billing` และ digital-only — EV-7c) ตรวจด้วย
+         schema ใหม่ `cartBillingAddressSchema = z.extend(addressSchema, { phone: optional })` ใน `checkout-address.ts` (ผู้ใช้เดียว) — เบอร์**ไม่บังคับ** (ไม่บันทึกลงบัญชี);
+         digital-only ที่ใช้ billing เป็น shipping ด้วย (`cart.ts:640`) ก็ไม่บังคับ
+     (c) UI: `phone-input` (`add-address`, `edit-address-modal`) และ `shipping-phone-input` ใส่ `required` + `RequiredMark` (แบบช่องบังคับอื่น — กฎ 30, 99);
+         `billing-phone-input` ของ checkout คงไม่บังคับ; ของโปรไฟล์บังคับอยู่แล้ว; ตำแหน่ง/ลำดับ/placeholder/`autoComplete` เดิม
+     (d) `updateCustomerAddress`: หลัง schema ผ่าน `phone` ไม่ว่างเสมอ → ส่ง `phone` ทุกครั้ง (ค่าที่ `trimInvisible` แล้ว); ส่งเบอร์ว่าง/ช่องว่างล้วน → `fieldErrors.phone` และ**ไม่เรียก** `sdk.store.customer.updateAddress`
+         (ลบเบอร์ออกจากที่อยู่ไม่ได้ — เดิม "ว่าง = คงเบอร์เดิม") · `addCustomerAddress` ส่ง `phone` ตามเดิม
+     (e) ไม่เปลี่ยน: `setAddresses` (นอกจาก schema), `addressFrom`, group buy, `REQUIRED_ADDRESS_FIELDS`, backend
+     (f) ประกาศการแทนถ้อยคำ (มีผลเมื่อ SFUI-30 merge; ไม่แก้ข้อความเดิมใน spec 01): spec 01 กฎข้อ 121a/121b ท่อน "`phone` เป็นช่องไม่บังคับ" ของที่อยู่ในบัญชีและ `shipping_address` → กฎ 114 นี้
+         (การตัดด้วย `trimInvisible` ยังมีผล); spec 09 แถว 26d/26e ของกฎ 94 "ช่องบังคับของที่อยู่" รวม `phone`
+
+### Acceptance criteria (ต่อจาก AC-299)
+- AC-300 (SFUI-29, กฎ 113) unit Vitest (**ล้มบน develop**): (1) `src/lib/forms/auth.test.ts` — `signupSchema` password `"1234567"` → error ของ `password` = `tooShortMessage("รหัสผ่าน", 8)` (ค่าที่คาดสร้างจาก helper
+  และไม่เท่า `valueMissingMessage`); `"12345678"` ผ่าน; `""` → `กรุณากรอกรหัสผ่าน` เท่านั้น (issue ของ path `password` 1 ตัว); `loginSchema` password `"1"` ผ่าน;
+  (2) unit ของ action `signup` (mock `medusaFetch` แบบ `src/lib/data/customer-auth-field-errors.test.ts`) FormData รหัส 7 ตัว → `fieldErrors.password` และ `medusaFetch` ไม่ถูกเรียก;
+  (3) `profilePasswordSchema` new_password `"1234567"` → `tooShortMessage("รหัสผ่านใหม่", 8)`, old_password `"1"` ผ่าน; render `ProfilePassword` ของจริง (test เดิมใน `profile-name/index.test.tsx`)
+  กรอก new 7 ตัวแล้ว submit → `new-password-input-error` = ข้อความนั้น;
+  e2e ใหม่ `e2e/sfui-29-password-min-length.spec.ts` (prod build, ไม่ login): (4) ฟอร์มสมัคร (JS) รหัส 7 ตัว ช่องอื่นถูก → `password-input-error` = ข้อความของกฎ 113a (อักษรไทย), ไม่มี request header `next-action`;
+  (5) `javaScriptEnabled: false` + `?view=register`: `password-input` มี attribute `minlength="8"` (**ล้มบน develop**); กรอกรหัส 7 ตัว ช่องอื่นถูกแล้วกด `register-button`
+  → ไม่มี customer อีเมลนั้น (`GET /admin/customers?q=` ผ่าน `adminHeaders`) — browser กันด้วย native validation (กฎ 32f); ทาง server ตรวจด้วย (2);
+  (6) e2e/unit เดิมที่สมัครผ่าน UI ผ่าน (grep `password-input` ร่วมกับฟอร์มสมัครใน `e2e/` — รหัสใน test ≥ 8 ตัวอยู่แล้ว ณ `7a03a758`: `secret-26b`, `secret-sfui27`, `not-a-real-password`; builder ตรวจไฟล์ที่ใช้ตัวแปร)
+- AC-301 (SFUI-30, กฎ 114a–b, 114d) unit Vitest (**ล้มบน develop**): (1) `src/lib/forms/address.test.ts` — ค่าว่างทั้งหมด → key ของ error = `[...REQUIRED_ADDRESS_FIELDS, "phone"]`;
+  `phone` = `" ​ "` → `กรุณากรอกเบอร์โทรศัพท์` (= `valueMissingMessage(ADDRESS_LABELS.phone)`); ไม่มีไฟล์ `src/lib/forms/profile-billing-address.ts`;
+  (2) `checkoutAddressSchema`: `shipping_address` ครบแต่ `phone` ว่าง → error ที่ `shipping_address.phone`; ไม่ติ๊ก + `billing_address` ครบแต่ `phone` ว่าง → ผ่าน;
+  ฟอร์ม digital-only (ไม่มี `shipping_address`) `billing_address.phone` ว่าง → ผ่าน;
+  (3) `src/lib/data/customer-field-errors.test.ts` (mock `sdk`): `addCustomerAddress` และ `updateCustomerAddress` (มี `addressId`) กับ FormData ที่ `phone` = `"  "` →
+  `{ success: false, fieldErrors: { phone: "กรุณากรอกเบอร์โทรศัพท์" } }` และ `sdk.store.customer.{createAddress,updateAddress}` ไม่ถูกเรียก; `updateCustomerAddress` เบอร์ `" 0812345678 "` → payload `phone` = `"0812345678"`;
+  (4) `src/lib/data/set-addresses-field-errors.test.ts`: FormData `shipping_address.phone` = `" "` → `fieldErrors["shipping_address.phone"]`, ไม่เรียก Medusa; ไม่ติ๊ก + `billing_address.phone` ว่าง → ไม่มี error ของ billing
+- AC-302 (SFUI-30, กฎ 114c) e2e ใหม่ `e2e/sfui-30-address-phone-required.spec.ts` (prod build, ลูกค้า login; 1280×720):
+  (1) สมุดที่อยู่: `add-address-button` → กรอกทุกช่องยกเว้น `phone-input` → `save-button` → `phone-input-error` = `กรุณากรอกเบอร์โทรศัพท์` (อักษรไทย), `phone-input-label` มี `*`, `phone-input` มี `required`,
+      ไม่มี request `next-action`, `GET /store/customers/me` จำนวนที่อยู่ไม่เพิ่ม (**ล้มบน develop**); `edit-address-modal` ลบเบอร์แล้วบันทึก → error เดียวกัน เบอร์ใน API ไม่เปลี่ยน;
+  (2) โปรไฟล์ `account-billing-address-editor`: `billing-phone-input` ว่าง → `billing-phone-input-error` (พฤติกรรมเดิม — regression);
+  (3) checkout `step=address`: `shipping-phone-input` ว่าง → `shipping-phone-input-error`, URL ยัง `step=address` (**ล้มบน develop**); เลิกติ๊ก `billing-address-checkbox` กรอก billing ครบยกเว้น
+      `billing-phone-input` + เบอร์จัดส่ง → บันทึกได้ไป `step=delivery`; `billing-phone-input-label` ไม่มี `*`;
+  (4) e2e เดิมที่กรอกที่อยู่ผ่าน UI ผ่านหลังเพิ่มเบอร์ (รายการในแถว SFUI-30 ของตาราง Tasks) — แก้ได้เฉพาะการเติม `fill` ของ `phone-input`/`shipping-phone-input` และค่าที่คาดของช่องบังคับ
+
+### Test plan
+unit Vitest: AC-300 (1)–(3), AC-301 · e2e prod build + qa: AC-300 (4)–(6), AC-302 ·
+regression SFUI-29: `sfui-26b-auth-field-errors`, `core-73-register-existing-email`, `core-79-login-link-mobile`, `core-38-mobile-layout`, `sfui-23-followups`, `sfui-27-focus-under-header`;
+SFUI-30: AC-265/266/295/298/299 (`sfui-26-account-field-errors`, `sfui-26f-checkout-field-errors`), `core-23c-account-forms`, `core-63-address-invisible`, `sfui-12a-account-forms`,
+`sfui-12b-checkout-forms`, `sfui-18-thai-address`, `sfui-20-address`, `sfui-21-forms`, `ev-7c-digital-only-checkout`, `ev-7d-digital-only-totals`, `core-52-checkout-guards`,
+`core-4e-checkout-polish`, `core-4j-checkout-discount-address`, `group-buy-join` (เลือกที่อยู่จากบัญชี) + unit `src/core-52-address-form-state.test.ts`, `src/core-63-address-invisible.test.ts`
+
+### Tasks (รอบ 59)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| SFUI-29 | รหัสผ่านสมาชิกขั้นต่ำ 8 ตัว — สมัคร (client+server) + เปลี่ยนรหัส (client) (กฎ 113) | `lib/forms/{auth,profile}.ts` (+ `auth.test.ts`), `lib/util/field-validation.ts` (`tooShortMessage`), `modules/account/components/register/index.tsx` (`minLength`), `profile-name/index.test.tsx`, unit action `signup`, e2e ใหม่ | ~15 LOC + ~150 test | AC-300 | PR เอกสารรอบ 59 | ✓ (สมัคร JS/no-JS ที่ 375/1280) |
+| SFUI-30 | ทุกที่อยู่ในบัญชีต้องมีเบอร์ + checkout แยก schema shipping (บังคับ)/billing (ไม่บังคับ) (กฎ 114) | `lib/forms/{address,checkout-address}.ts` (+ test), ลบ `lib/forms/profile-billing-address{,.test}.ts`, `lib/data/customer.ts` (`updateCustomerAddress`), `modules/account/components/{address-card/add-address,address-card/edit-address-modal,profile-billing-address/index}.tsx`, `modules/checkout/components/shipping-address/index.tsx`, unit `customer-field-errors`/`set-addresses-field-errors`, e2e ใหม่ + e2e เดิมที่กรอกที่อยู่ผ่าน UI โดยไม่ใส่เบอร์ — grep ณ `7a03a758` (builder grep ซ้ำ): checkout ที่กรอก `shipping-postal-code-input` แต่ไม่อ้าง `shipping-phone-input` = `support/stripe.ts` (`checkoutToPayment`), `affiliate-last-click`, `core-52-checkout-guards`, `core-store`, `sfui-20-address`, `sfui-21d-alert`, `sfui-26f-checkout-field-errors`, `thai-ui-checkout`; สมุดที่อยู่ที่ต้องตรวจทีละ test (กรอก `postal-code-input` — บางไฟล์ใส่ `phone-input` แล้ว) = `core-23c-account-forms`, `core-38-mobile-layout`, `core-63-address-invisible`, `sfui-12a-account-forms`, `sfui-18-thai-address`, `sfui-20-address`, `sfui-21-forms`, `sfui-26-account-field-errors` | ~30 LOC + ~200 test + ~40 แก้ e2e | AC-301, AC-302 | PR เอกสารรอบ 59 | ✓ (สมุดที่อยู่/โปรไฟล์/checkout ที่ 375/1280) |
+
+∥ กัน (ไม่มีไฟล์โค้ดร่วม; e2e ที่ทั้งสองแตะ เช่น `core-38-mobile-layout` — ตัวที่ merge ทีหลัง sync) · ∥ ทุก task ของรอบ 59 ใน spec 01/06 ·
+evidence `docs/evidence/r59/<TASK>/` (ผล test `docs/evidence/r59/<TASK>-tests.txt` ระดับ feature — `e2e/support/evidence-rules.ts:56-59` ไม่รับไฟล์นี้ในโฟลเดอร์ task)
+
+### Open questions (รอบ 59)
 none
 
 ## Open questions

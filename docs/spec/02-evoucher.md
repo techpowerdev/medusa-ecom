@@ -652,6 +652,14 @@ Status: draft
 |----|------|------|------|----|---------|------|
 | EV-27 | ☑ #602 — (admin UI) กด "Create pool" แล้วตรวจเงื่อนไข → ไม่ครบแสดงรายการไทย/อังกฤษพร้อมลิงก์ไปหน้า Medusa **แทนฟอร์ม** ไม่ยิง POST (กฎข้อ 43, Q15 = ข); qa | `src/admin/lib/evoucher-pool-prerequisites.ts` (ใหม่ + unit), `src/admin/widgets/variant-evoucher-pool.tsx`, `src/admin/i18n/json/{en,th}/ecom-evoucher.json`, `apps/storefront/e2e/evoucher-admin-pool-prerequisites.spec.ts` (ใหม่), `e2e/support/evoucher.ts` (`createPoolReadyVariant`), fixture ของ e2e ที่เปิด Create pool (กฎ 43g) | ~110 LOC + ~350 LOC test | AC-57, AC-58, AC-59 | ไม่มี (นอกจาก PR เอกสารนี้) | ∥ AI18N-N2 (spec 10 — คนละไฟล์ ยกเว้น `ecom-*.json` ถ้า N2 แตะ `ecom-evoucher.json` ตัวหลัง sync เก็บทั้งสองฝั่ง) |
 
+## Follow-up รอบ 59 — e2e ตะกร้าผสม (EV-29 — จองไว้ รอผล qa)
+Status: **draft — รอผล qa** (session หลัก 2026-12-08: qa กำลังทดสอบจริงด้วยมือ) · ยังไม่มีกฎ/AC — planner เขียนหลังได้ผล qa (ข้อค้นพบที่ต้องแก้แยกเป็น task ของตัวเอง)
+Goal: e2e ตะกร้าผสม (สินค้าจัดส่ง + e-voucher) ผ่าน UI ตั้งแต่เพิ่มลงตะกร้าจนจ่ายเงินและได้รหัสใน `/account/vouchers`
+
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| EV-29 | (test) e2e ตะกร้าผสมผ่าน UI จนได้รหัส — รอผล qa | e2e ใหม่ (เขียนหลังผล qa) | — | (เขียนหลังผล qa) | ผล qa + PR เอกสารที่เขียน AC | — |
+
 ## คำถามที่ยังเปิดอยู่
 - ~~Q16~~ ตัดสินแล้ว (owner 2026-11-27): **(ก)** ไม่ทำตอนนี้ — คำถามเดิม: (รอบ 47 — ไม่บล็อก EV-27) pool ที่มีอยู่แล้วแต่ variant ไม่ผ่านเงื่อนไขของ import (เช่นลบ location level ทีหลัง หรือสร้าง pool ผ่าน API โดยไม่มี location) — import บนหน้า pool
   (`routes/evouchers/pools/[id]`) ยังได้ toast ข้อความอังกฤษของ backend (`import-evoucher-codes.ts:83`) หลังเลือกไฟล์:

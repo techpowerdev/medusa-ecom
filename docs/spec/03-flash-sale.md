@@ -1050,6 +1050,35 @@ none
   **ตัดสินแล้ว = ก เปลี่ยน (owner 2026-12-02)** — "สิทธิ์ราคาพิเศษหมดแล้ว" สี `text-muted-foreground` ตามกฎข้อ 52, AC-219 c, AC-221
 - (planner ตัดสินเอง — owner แก้ได้) "3–4 ชิ้น" = แสดงสูงสุด 4 ชิ้น; มือถือ 2×2, จอ ≥ `small` แถวเดียว 4 ชิ้น; การ์ดที่มีสินค้ากินเต็มแถว (กฎข้อ 49f)
 
+## Follow-up รอบ 59 — สินค้าที่อยู่ทั้ง flash และ group buy บนหน้าแรก (FS-45 — รอ owner Q-R59-2)
+Status: **draft** — ยังไม่มีกฎ/AC จนกว่า owner ตอบ Q-R59-2 (planner เขียนกฎข้อ 53 + AC ตามตัวเลือกที่ได้ ใน PR เอกสารถัดไป) · ที่มา: qa #729 (`docs/evidence/r56/FS-44/REPORT.md:27`)
+Goal (owner's words): การ์ด group buy หน้าแรกแสดง ฿900 ขณะการ์ด flash แสดง ฿800 ของสินค้าเดียวกัน — ลูกค้าเห็นไม่สอดคล้อง
+
+### ข้อเท็จจริง (ณ `7a03a758`)
+- การ์ด group buy (`apps/storefront/src/modules/home/components/campaigns/group-campaign-card.tsx:22-23`) = `getProductPrice(...).cheapestPrice.calculated_price_number` (ราคา variant/price list
+  — **ไม่รวม** automatic promotion ของ flash) หักส่วนลดกลุ่ม (`groupDiscountedAmount`) → ฿1,000 −10% = ฿900 พร้อมขีดฆ่า ฿1,000
+- การ์ด flash แสดงราคาหลัง flash (−20% = ฿800) — FS-44
+- ราคาที่จ่ายจริง**ถูกทั้งคู่**: ซื้อปกติได้ flash ฿800; เข้าร่วมกลุ่ม promotion `GB-*` เป็น code → flash หลุดตามกฎข้อ 6c (exclusivity) ได้ ฿900 —
+  ช่วงที่ flash ถูกกว่า การซื้อกลุ่มจึงแพงกว่าซื้อปกติ
+
+### What Medusa already gives us
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ราคาที่ลูกค้าจ่ายแต่ละช่องทาง | Promotion module (automatic flash, code `GB-*`, exclusivity ของเรา — กฎข้อ 6) | ใช้ตามเดิม — ทุกตัวเลือกยกเว้น ง ไม่แตะกติกาเงิน |
+| รู้ว่าสินค้าอยู่ใน flash ที่ active | `GET /store/flash-sales/active` (FS-4) / `listFlashCampaignProductIds` (FS-43) | ใช้ตามเดิม (ตัวเลือก ก/ข) |
+
+### ตัวเลือก (Q-R59-2 — รายละเอียด/ข้อแนะนำใน ROADMAP "คำถามที่รอ owner")
+ก = คงราคาจริงทั้งสองการ์ด + การ์ด group buy บอกว่าตอนนี้ซื้อแบบแฟลชเซลถูกกว่า · ข = ซ่อนการ์ด group buy ของสินค้าที่อยู่ใน flash active บนหน้าแรก ·
+ค = ไม่แก้โค้ด ปิดข้อ backlog · ง = เปลี่ยนกติกาเงินให้กลุ่มได้ราคาที่ถูกกว่า (ต้อง ADR + backend)
+
+### Tasks (รอบ 59)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| FS-45 | การ์ด group buy ของสินค้าที่อยู่ใน flash active (ตามคำตอบ Q-R59-2) | ก/ข: `modules/home/components/campaigns/{index,group-campaign-card}.tsx`, `lib/util/home-campaigns.ts` (+ unit), e2e `group-buy-home-campaigns`/`fs-44-flash-campaign-card` · ค: ไม่มี · ง: ADR ใหม่ | ก ~60 · ข ~30 LOC (+ test) | (เขียนหลังคำตอบ) | **Q-R59-2** + PR เอกสารที่เขียนกฎ/AC | ✓ |
+
+### Open questions (รอบ 59)
+- Q-R59-2 (ROADMAP "คำถามที่รอ owner")
+
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน
 - ~~Q1~~ ตัดสินแล้ว (owner, 2026-10-25): flash promotion ที่ยังไม่ได้บันทึก flash config (FS-5) ไม่มี exclusivity rule
