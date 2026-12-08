@@ -63,6 +63,7 @@ const SHIPPING = {
   "shipping-address-2-input": "คลองเตยเหนือ",
   "shipping-city-input": "วัฒนา",
   "shipping-postal-code-input": "10110",
+  "shipping-phone-input": "0812345678", // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
 }
 const BILLING = {
   "billing-first-name-input": "สมหญิง",
@@ -79,6 +80,7 @@ const ACCOUNT = {
   "address-2-input": "คลองเตยเหนือ",
   "city-input": "วัฒนา",
   "postal-code-input": "10110",
+  "phone-input": "0812345678", // SFUI-30 (spec 09 กฎ 114a): ทุกที่อยู่ในบัญชีต้องมีเบอร์
 }
 
 test("AC-62: checkout — จังหวัดว่าง/ช่องว่างล้วน → error ใต้ช่อง (จัดส่ง/ใบเสร็จ/ที่อยู่ที่บันทึกไว้ที่ไม่มีจังหวัด)", async ({

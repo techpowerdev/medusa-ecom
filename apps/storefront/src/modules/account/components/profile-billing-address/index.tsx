@@ -9,8 +9,7 @@ import RequiredMark from "@modules/common/components/required-mark"
 import { ADDRESS_COUNTRY_CODE } from "@lib/util/address-required"
 
 import { type AddressActionState, addCustomerAddress, updateCustomerAddress } from "@lib/data/customer"
-import { ADDRESS_LABELS } from "@lib/forms/address"
-import { type BillingAddressFormValues, billingAddressSchema } from "@lib/forms/profile-billing-address"
+import { ADDRESS_LABELS, type AddressFormValues, addressSchema } from "@lib/forms/address"
 import { useActionForm } from "@lib/hooks/use-action-form"
 import { HttpTypes } from "@medusajs/types"
 import AccountInfo from "../account-info"
@@ -55,7 +54,7 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
     ...(billingAddress ? { addressId: billingAddress.id } : {}),
   }
 
-  const defaults: BillingAddressFormValues = {
+  const defaults: AddressFormValues = {
     first_name: billingAddress?.first_name || "",
     last_name: billingAddress?.last_name || "",
     company: billingAddress?.company || "",
@@ -70,7 +69,7 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
 
   // CORE-23c: ผลที่ล้มไม่มี isDefaultBilling/addressId — เติมจาก initialState ให้กดบันทึกซ้ำยังเป็นที่อยู่ใบเสร็จ
   const { form, state, isPending, formProps } = useActionForm({
-    schema: billingAddressSchema,
+    schema: addressSchema,
     action: (current: BillingState, formData: FormData): Promise<BillingState> =>
       (billingAddress ? updateBillingAddress : addBillingAddress)(
         { ...initialState, ...current, isDefaultBilling: true },
@@ -111,7 +110,7 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
     )
   }, [billingAddress])
 
-  const field = (name: keyof BillingAddressFormValues, testId: string, { required, ...options }: FieldOptions = {}) => (
+  const field = (name: keyof AddressFormValues, testId: string, { required, ...options }: FieldOptions = {}) => (
     <Controller
       name={name}
       control={form.control}

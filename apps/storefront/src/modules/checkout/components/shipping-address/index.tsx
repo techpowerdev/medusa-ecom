@@ -159,7 +159,7 @@ const ShippingAddress = ({
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
         <AddressField name="email" label={EMAIL_LABEL} required type="email" title={EMAIL_TITLE} autoComplete="email" data-testid="shipping-email-input" />
-        <AddressField name="shipping_address.phone" label={ADDRESS_LABELS.phone} autoComplete="tel" placeholder="เช่น 0812345678" data-testid="shipping-phone-input" />
+        <AddressField name="shipping_address.phone" label={ADDRESS_LABELS.phone} required autoComplete="tel" placeholder="เช่น 0812345678" data-testid="shipping-phone-input" />
       </div>
     </>
   )

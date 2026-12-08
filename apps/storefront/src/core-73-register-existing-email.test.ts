@@ -114,7 +114,7 @@ describe("CORE-73: signup ด้วยอีเมลที่มีบัญช
     identityExists()
     authLogin.mockRejectedValue(new FetchError("Invalid email or password", "Unauthorized", 401))
     const { signup } = await import("@lib/data/customer")
-    const result = await signup(null, form("wrong"))
+    const result = await signup(null, form("wrong-password"))
     expect(result).toMatchObject({ state: "error", reason: "email_exists", error: EXISTS_MESSAGE })
     expect(setAuthToken).not.toHaveBeenCalled()
     expect(customerCreate).not.toHaveBeenCalled()

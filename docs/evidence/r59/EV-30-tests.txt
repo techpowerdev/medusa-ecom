@@ -1,0 +1,56 @@
+# EV-30 — ผล test (spec 02 กฎข้อ 46, AC-310) บน branch feat/EV-30-confirm-shipping-address (ฐาน origin/develop dcd4ef6c)
+# รันในเครื่อง 2026-12-08: backend prod build :9208 (DB medusa_ev30, Redis db 8) + storefront prod build :8208, manual payment
+
+## RED — unit (Vitest) ก่อนแก้โค้ด (test ใหม่บนโค้ดของ develop)
+× cart ผสม + ที่อยู่ครบ + marker true (method=true) → checkoutStep = address 10ms
+     × cart ผสม + ที่อยู่ครบ + marker true (method=false) → checkoutStep = address 1ms
+     × step=undefined + marker true → redirect address 44ms
+     × step=delivery + marker true → redirect address 58ms
+     × step=payment + marker true → redirect address 45ms
+     × step=review + marker true → redirect address 0ms
+     × ตั้ง shipping_address = billing_address เดียวกัน แล้วไปขั้น payment ของ country ใน URL 496ms
+     × digital-only → shipping_address.metadata.billing_copy = true, billing_address ไม่มี metadata 960ms
+     × cart ผสม + ติ๊ก same_as_billing → shipping marker = false, billing ไม่มี metadata 30ms
+     × cart ผสม + ไม่ติ๊ก same_as_billing → shipping marker = false 28ms
+     × digital-only + FormData แนบ marker มาเอง → ไม่มีผล (ยัง true) 6ms
+     × cart ผสม + FormData แนบ marker มาเอง → ไม่มีผล (ยัง false) 13ms
+     × ขอ *shipping_address และไม่ใช้ +shipping_address.metadata 1ms
+     × cart ผสม + marker true + step=address → notice ไทยอยู่ก่อนช่อง shipping 155ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  3 failed (3)
+      Tests  14 failed | 93 passed (107)
+
+## RED — e2e ใหม่บน storefront ที่ build จาก src ของ develop (เฉพาะ cart.ts/digital-checkout.ts/addresses ย้อนเป็น develop)
+✘  1 [chromium] › e2e/ev-30-confirm-shipping-address.spec.ts:61:9 › 1280x720 › AC-310 (2): voucher ล้วนถึง review → เพิ่มเสื้อ → ต้องยืนยันที่อยู่จัดส่งก่อน delivery (ถามครั้งเดียว)
+  ✘  2 [chromium] › e2e/ev-30-confirm-shipping-address.spec.ts:61:9 › 375x812 › AC-310 (2): voucher ล้วนถึง review → เพิ่มเสื้อ → ต้องยืนยันที่อยู่จัดส่งก่อน delivery (ถามครั้งเดียว)
+  ✓  3 [chromium] › e2e/ev-30-confirm-shipping-address.spec.ts:155:5 › AC-310 (2): cart ผสมตั้งแต่แรก → ขั้น address ไม่มี notice
+    Error: marker หลังบันทึกที่อยู่ digital-only — Expected: true, Received: undefined
+  2 failed, 1 passed
+
+## GREEN — unit (Vitest) ไฟล์ที่เกี่ยวข้อง
+Test Files  5 passed (5)
+      Tests  167 passed (167)
+
+## GREEN — unit (Vitest) ทั้งชุด storefront
+Test Files  203 passed (203)
+      Tests  2782 passed (2782)
+
+## GREEN — e2e AC-310 (2): e2e/ev-30-confirm-shipping-address.spec.ts
+✓  18 [chromium] › e2e/ev-30-confirm-shipping-address.spec.ts:61:9 › 1280x720 › AC-310 (2): voucher ล้วนถึง review → เพิ่มเสื้อ → ต้องยืนยันที่อยู่จัดส่งก่อน delivery (ถามครั้งเดียว) (12.0s)
+✓  23 [chromium] › e2e/ev-30-confirm-shipping-address.spec.ts:61:9 › 375x812 › AC-310 (2): voucher ล้วนถึง review → เพิ่มเสื้อ → ต้องยืนยันที่อยู่จัดส่งก่อน delivery (ถามครั้งเดียว) (8.3s)
+✓  27 [chromium] › e2e/ev-30-confirm-shipping-address.spec.ts:155:5 › AC-310 (2): cart ผสมตั้งแต่แรก → ขั้น address ไม่มี notice (4.2s)
+
+## GREEN — e2e regression ชุดที่ 1 (AC-310 (3) + spec ที่อ้าง addresses-section/สรุปที่อยู่): ev-30, ev-7c, ev-7d, sfui-26f, core-41, core-52,
+## core-107, core-38, sfui-20, sfui-23, sfui-18, sfui-5c, sfui-5d, sfui-9c, thai-ui-checkout
+72 passed (2.9m)
+
+## GREEN — e2e regression ชุดที่ 2 (spec ที่อ้าง checkout-button/submit-address-button/step=address|delivery และไม่ใช้ Stripe):
+## affiliate-last-click, core-106, core-32, core-4e, core-4j, core-4g, core-57, core-store, core-99, sfui-11, sfui-12b, sfui-11b, sfui-16,
+## sfui-21-forms, sfui-21d, sfui-24b, sfui-26g, sfui-3e, sfui-3c, sfui-mobile-390, thai-ui-cart-order
+51 passed (2.0m)
+
+## GREEN — Playwright project unit (กฎ evidence/ui source)
+353 passed
+
+## ไม่ได้รันในเครื่อง (ให้ CI รัน): spec ที่ใช้ Stripe (sfui-19-button-size, sfui-21c-choice-card, pay-32-completed-cart-cookie) — ไม่มี stripe listen ในเครื่อง
+## lint + typecheck: pnpm lint (0 errors) && pnpm typecheck ผ่าน

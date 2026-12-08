@@ -34,7 +34,7 @@ const SHIPPING: Fields = {
   "shipping-city-input": true,
   "shipping-province-input": true, // SFUI-20a (spec 09 กฎ 69): จังหวัดบังคับ
   "shipping-email-input": true,
-  "shipping-phone-input": false,
+  "shipping-phone-input": true, // SFUI-30 (spec 09 กฎ 114c): เบอร์ของที่อยู่จัดส่งบังคับ
 }
 
 /** กล่องของ control — ช่องรหัสผ่านใช้กล่อง InputGroup ที่ครอบ <input> (กฎ 28) */

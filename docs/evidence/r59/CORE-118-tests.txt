@@ -1,0 +1,94 @@
+# CORE-118 (spec 01 กฎข้อ 179, AC-303) — ผล test ของ builder บน origin/develop dcd4ef6c
+
+## 1. RED — unit (login-template.tsx ของ develop)
+     × notice=session_expired → login-session-expired-notice ถูกบัง (top -300 < header.bottom) → scrollIntoView({ block: 'nearest' }) 1 ครั้ง 20ms
+     × notice=session_expired → login-session-expired-notice ถูกบัง (top 30 < header.bottom) → scrollIntoView({ block: 'nearest' }) 1 ครั้ง 2ms
+     × notice=payment_received → login-payment-received-notice ถูกบัง (top -40 < header.bottom) → scrollIntoView({ block: 'nearest' }) 1 ครั้ง 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
+      Tests  3 failed | 5 passed (8)
+
+## 2. RED — e2e prod build ของ develop (1280 ล้มตามที่ AC-303 คาด)
+  ✘  1 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:53:9 › 1280x720 › AC-303: ขั้น review scroll ลงสุด + session หมด กดยืนยันคำสั่งซื้อ → notice ไม่ถูก header บัง (1280) (12.0s)
+  ✓  2 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:98:9 › 1280x720 › AC-303: เปิด /account?notice=session_expired ตรงๆ → notice ไม่ถูกบังและหน้าไม่ scroll เอง (1280) (277ms)
+  ✓  3 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:53:9 › 375x812 › AC-303: ขั้น review scroll ลงสุด + session หมด กดยืนยันคำสั่งซื้อ → notice ไม่ถูก header บัง (375) (1.9s)
+  ✓  4 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:98:9 › 375x812 › AC-303: เปิด /account?notice=session_expired ตรงๆ → notice ไม่ถูกบังและหน้าไม่ scroll เอง (375) (202ms)
+    - Expected  - 2
+    + Received  + 2
+    -   "belowHeader": true,
+    -   "hitsNotice": true,
+    +   "belowHeader": false,
+    +   "hitsNotice": false,
+    > 46 |     .toEqual({ belowHeader: true, hitsNotice: true })
+    test-results/core-118-login-notice-unde-6f864-ice-ไม่ถูก-header-บัง-1280--chromium/test-failed-1.png
+  1 failed
+  3 passed (15.2s)
+
+## 3. GREEN — unit
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+
+## 4. GREEN — e2e ใหม่ (prod build)
+  ✓  1 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:53:9 › 1280x720 › AC-303: ขั้น review scroll ลงสุด + session หมด กดยืนยันคำสั่งซื้อ → notice ไม่ถูก header บัง (1280) (2.0s)
+  ✓  2 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:98:9 › 1280x720 › AC-303: เปิด /account?notice=session_expired ตรงๆ → notice ไม่ถูกบังและหน้าไม่ scroll เอง (1280) (231ms)
+  ✓  3 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:53:9 › 375x812 › AC-303: ขั้น review scroll ลงสุด + session หมด กดยืนยันคำสั่งซื้อ → notice ไม่ถูก header บัง (375) (15.1s)
+  ✓  4 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:98:9 › 375x812 › AC-303: เปิด /account?notice=session_expired ตรงๆ → notice ไม่ถูกบังและหน้าไม่ scroll เอง (375) (229ms)
+  4 passed (18.1s)
+
+## 5. regression e2e ทุก spec ที่อ้างหน้า login (ไม่มี Stripe key — 2 test ที่ต้องใช้ Stripe UI skip)
+  -   3 [chromium] › e2e/core-95-payment-received-notice.spec.ts:28:5 › (a) บัตร PI succeeded แล้ว session หมด → login พร้อม notice แล้วไปหน้า orders
+  ✓   5 [chromium] › e2e/core-95-payment-received-notice.spec.ts:61:5 › (a)(b) notice=payment_received → notice ไทย แล้ว login ไป /th/account/orders (1.3s)
+  ✓   4 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:34:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง (1.5s)
+  ✓   6 [chromium] › e2e/core-95-payment-received-notice.spec.ts:79:7 › (c) notice=<script>alert(1)</script> → ไม่มี notice ไม่ render ค่าจาก URL (206ms)
+  ✓   8 [chromium] › e2e/core-95-payment-received-notice.spec.ts:79:7 › (c) notice=x → ไม่มี notice ไม่ render ค่าจาก URL (182ms)
+  ✓   7 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:65:5 › AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บัญชีใน nav (client navigation) → หน้า login พร้อม notice, cookie ถูกล้าง (718ms)
+  ✓   9 [chromium] › e2e/core-95-payment-received-notice.spec.ts:94:5 › login ปกติ (ไม่มี notice) → คงอยู่หน้า /th/account (ไม่ไปหน้า orders) (789ms)
+  ✓  11 [chromium] › e2e/pay-12-cart-error-notice.spec.ts:21:5 › AC-25: cart-error-notice ภาษาไทยต่อค่า error และไม่แสดงเมื่อค่าไม่รู้จัก (1.7s)
+  ✓  10 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:86:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า (7.0s)
+  ✓   2 [chromium] › e2e/core-76-place-order-outcome.spec.ts:122:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a) manual: ชิ้นสุดท้ายถูกซื้อไประหว่างอยู่ขั้น review → ข้อความให้ลดจำนวน ไม่มีคำ คืนเงิน (9.7s)
+  ✓  12 [chromium] › e2e/pay-12-cart-error-notice.spec.ts:83:5 › AC-25 (D-1, D-2): session หมดอายุ → login โดยไม่มี client_secret แล้วจบ flow (7.2s)
+  ✓  13 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:131:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง (3.3s)
+  ✓  16 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404) (592ms)
+  ✓  17 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404) (648ms)
+  ✓  15 [chromium] › e2e/pay-29-place-order-session-expired.spec.ts:24:5 › AC-230: manual + JWT ใช้ไม่ได้ กด submit-order-button → login + session_expired + return_to ขั้น review, cookie ถูกล้าง, login → review (2.4s)
+  -  19 [chromium] › e2e/pay-29-promptpay-session-expired.spec.ts:25:5 › AC-231: QR แสดงอยู่ + JWT ใช้ไม่ได้ + จ่ายแล้ว → /th/account?notice=payment_received, login → orders มี order ยอดของ cart
+  ✓  18 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:195:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c) (717ms)
+  ✓  14 [chromium] › e2e/core-76-place-order-outcome.spec.ts:148:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a2) 409 กำลัง complete อยู่ แล้ว order มีอยู่ → หน้า order confirmed ภายใน 10 วินาที (5.2s)
+  ✓  20 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:221:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม (957ms)
+  ✓   1 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): PDP กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) (16.8s)
+  ✓  22 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): collection กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) (568ms)
+  ✓  23 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): cart กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) (529ms)
+  ✓  24 [chromium] › e2e/core-103-login-return-to.spec.ts:57:5 › AC-208 (ข): หน้าบัญชีย่อย + token ค้าง (401) → login พร้อม return_to ของหน้าย่อย → กลับหน้าย่อย (581ms)
+  ✓  25 [chromium] › e2e/core-103-login-return-to.spec.ts:82:5 › AC-208 (ค): หน้ากลุ่มที่มี query กด join (ยังไม่ login) → login → กลับหน้ากลุ่มพร้อม query เดิม (722ms)
+  ✓  26 [chromium] › e2e/core-103-login-return-to.spec.ts:94:5 › AC-208 (ง): ลิงก์บัญชีบนหน้า auth (verify-account / หน้า login เอง) ไม่พก return_to ของหน้า auth (213ms)
+  ✓  27 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/account/register → login แล้วอยู่ /th/account (600ms)
+  ✓  28 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/account/reset-password?token=x → login แล้วอยู่ /th/account (611ms)
+  ✓  21 [chromium] › e2e/core-76-place-order-outcome.spec.ts:173:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a2) 409 กำลัง complete อยู่ และยังไม่มี order → checkout-processing-notice ไม่ใช่ notice คืนเงิน (5.6s)
+  ✓  29 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/verify-account?token=x → login แล้วอยู่ /th/account (631ms)
+  ✓  31 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/affiliate/login → login แล้วอยู่ /th/account (614ms)
+  ✓  32 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/api/session-expired?country_code=th → login แล้วอยู่ /th/account (585ms)
+  ✓  33 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=//evil.example/th → login แล้วอยู่ /th/account (568ms)
+  ✓  30 [chromium] › e2e/core-76-place-order-outcome.spec.ts:197:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a2) 401 (session หมดอายุ) → หน้า login ไม่เห็น notice คืนเงิน (2.9s)
+  ✓  34 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=https://evil.example/th → login แล้วอยู่ /th/account (640ms)
+  ✓  35 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/\evil.example → login แล้วอยู่ /th/account (590ms)
+  ✓  36 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/products/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa → login แล้วอยู่ /th/account (477ms)
+  2 skipped
+  34 passed (25.5s)
+
+## 6. รันซ้ำพร้อม Stripe test key + stripe listen (2 test ที่ skip ข้างบนผ่าน)
+  ✓   2 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:53:9 › 1280x720 › AC-303: ขั้น review scroll ลงสุด + session หมด กดยืนยันคำสั่งซื้อ → notice ไม่ถูก header บัง (1280) (4.7s)
+  ✓   4 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:98:9 › 1280x720 › AC-303: เปิด /account?notice=session_expired ตรงๆ → notice ไม่ถูกบังและหน้าไม่ scroll เอง (1280) (205ms)
+  ✓   5 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:53:9 › 375x812 › AC-303: ขั้น review scroll ลงสุด + session หมด กดยืนยันคำสั่งซื้อ → notice ไม่ถูก header บัง (375) (3.0s)
+  ✓   6 [chromium] › e2e/core-118-login-notice-under-header.spec.ts:98:9 › 375x812 › AC-303: เปิด /account?notice=session_expired ตรงๆ → notice ไม่ถูกบังและหน้าไม่ scroll เอง (375) (201ms)
+  ✓   3 [chromium] › e2e/core-95-payment-received-notice.spec.ts:28:5 › (a) บัตร PI succeeded แล้ว session หมด → login พร้อม notice แล้วไปหน้า orders (10.8s)
+  ✓   7 [chromium] › e2e/core-95-payment-received-notice.spec.ts:61:5 › (a)(b) notice=payment_received → notice ไทย แล้ว login ไป /th/account/orders (670ms)
+  ✓   8 [chromium] › e2e/core-95-payment-received-notice.spec.ts:79:7 › (c) notice=<script>alert(1)</script> → ไม่มี notice ไม่ render ค่าจาก URL (158ms)
+  ✓   9 [chromium] › e2e/core-95-payment-received-notice.spec.ts:79:7 › (c) notice=x → ไม่มี notice ไม่ render ค่าจาก URL (151ms)
+  ✓  10 [chromium] › e2e/core-95-payment-received-notice.spec.ts:94:5 › login ปกติ (ไม่มี notice) → คงอยู่หน้า /th/account (ไม่ไปหน้า orders) (574ms)
+  ✓   1 [chromium] › e2e/pay-29-promptpay-session-expired.spec.ts:25:5 › AC-231: QR แสดงอยู่ + JWT ใช้ไม่ได้ + จ่ายแล้ว → /th/account?notice=payment_received, login → orders มี order ยอดของ cart (21.8s)
+  10 passed (22.4s)
+
+## 7. ชุดอื่น
+storefront test:unit:       Tests  2766 passed (2766)
+storefront test:e2e:unit:   353 passed (3.0s)
+pnpm lint: 0 errors (warning เดิมของ develop ไม่มีในไฟล์ที่แตะ) · pnpm typecheck: ผ่าน

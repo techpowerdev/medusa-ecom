@@ -160,6 +160,7 @@ for (const viewport of VIEWPORTS) {
       await page.getByTestId("shipping-postal-code-input").fill("10110")
       await page.getByTestId("shipping-city-input").fill("   ")
       await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
+      await page.getByTestId("shipping-phone-input").fill("0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
       await page.getByTestId("shipping-email-input").fill(customer.email)
       // SFUI-26f (spec 09 กฎ 96, 102a, AC-269): schema ตรวจก่อนส่ง — error ไทยใต้ช่อง ไม่ส่ง server action ไม่มี address-error-message
       await page.getByTestId("submit-address-button").click()
@@ -195,6 +196,7 @@ for (const viewport of VIEWPORTS) {
       await page.getByTestId("shipping-postal-code-input").fill("10110")
       await page.getByTestId("shipping-city-input").fill("วัฒนา")
       await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
+      await page.getByTestId("shipping-phone-input").fill("0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
       await page.getByTestId("shipping-email-input").fill(customer.email)
       const checkbox = page.getByTestId("billing-address-checkbox")
       await checkbox.click()
@@ -313,6 +315,7 @@ test.describe("CORE-58 อักขระที่มองไม่เห็น
     const before = await call(request, storeHeaders(pk, customer), `/store/carts/${cartId}?fields=id,*shipping_address`)
     await page.getByTestId("shipping-city-input").fill(ZWSP)
     await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
+    await page.getByTestId("shipping-phone-input").fill("0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
     await page.getByTestId("shipping-email-input").fill(customer.email)
     // SFUI-26f (spec 09 กฎ 96, 102a, AC-269): schema ตรวจก่อนส่ง — error ไทยใต้ช่อง ไม่ส่ง server action ไม่มี address-error-message
     await page.getByTestId("submit-address-button").click()

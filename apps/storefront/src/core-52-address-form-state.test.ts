@@ -41,6 +41,7 @@ const ADDRESS = {
   province: "กรุงเทพมหานคร",
   postal_code: "10110",
   country_code: "th",
+  phone: "0812345678", // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
 }
 const cartWith = (shipping: Record<string, string>, email = "a@example.com") =>
   ({
