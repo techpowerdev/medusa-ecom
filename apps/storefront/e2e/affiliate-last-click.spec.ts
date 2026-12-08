@@ -88,6 +88,7 @@ test("AF-3b: click Ann → add to cart → click Bob → checkout ทันท�
     await page.getByTestId("shipping-postal-code-input").fill("10110")
     await page.getByTestId("shipping-city-input").fill("Bangkok")
     await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
+    await page.getByTestId("shipping-phone-input").fill("0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
     await page.getByTestId("shipping-email-input").fill(customer.email)
     await page.getByTestId("submit-address-button").click()
     const standardId = await shippingOptionId(request, context, pk, customer, "Standard")

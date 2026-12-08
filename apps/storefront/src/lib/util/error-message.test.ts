@@ -75,7 +75,8 @@ describe("action ของ lib/data/customer.ts ห่อ error โดยไม�
   form.set("addressId", "addr_1")
   // CORE-63 (กฎข้อ 121b): ช่องบังคับว่าง → ไม่เรียก Store API — กรอกให้ครบเพื่อทดสอบ error ของ API
   // SFUI-18c (spec 09 กฎ 55): ตำบล/แขวง (address_2) บังคับกรอกด้วย; SFUI-20a (กฎ 69): จังหวัด (province) ด้วย
-  for (const field of ["first_name", "last_name", "address_1", "address_2", "city", "province", "postal_code"]) {
+  // SFUI-30 (spec 09 กฎ 114a): เบอร์โทรบังคับด้วย
+  for (const field of ["first_name", "last_name", "address_1", "address_2", "city", "province", "postal_code", "phone"]) {
     form.set(field, "x")
   }
 

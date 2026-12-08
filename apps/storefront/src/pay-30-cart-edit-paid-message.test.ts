@@ -148,6 +148,7 @@ describe("setAddresses: ข้อความของกฎข้อ 30d เฉ
       city: "วัฒนา",
       province: "กรุงเทพมหานคร",
       country_code: "th",
+      phone: "0812345678", // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
     }
     for (const [k, v] of Object.entries(values)) f.set(`shipping_address.${k}`, v)
     return f

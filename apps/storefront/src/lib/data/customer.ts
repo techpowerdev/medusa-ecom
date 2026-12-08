@@ -674,13 +674,8 @@ export const updateCustomerAddress = async (
   const invalid = invalidAddress(formData)
   if (invalid) return invalid
 
-  const address = addressFields(formData) as HttpTypes.StoreUpdateCustomerAddress
-
-  const phone = text(formData, "phone")
-
-  if (phone) {
-    address.phone = phone
-  }
+  // SFUI-30 (กฎ 114d): schema ผ่านแล้ว phone ไม่ว่างเสมอ → ส่งทุกครั้ง (ลบเบอร์ออกจากที่อยู่ไม่ได้)
+  const address: HttpTypes.StoreUpdateCustomerAddress = { ...addressFields(formData), phone: text(formData, "phone") }
 
   const headers = {
     ...(await getAuthHeaders()),

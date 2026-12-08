@@ -83,21 +83,32 @@ describe("setAddresses: ช่องไม่บังคับ (กฎข้อ
     form.set("shipping_address.city", "วัฒนา")
     form.set("shipping_address.province", "กรุงเทพมหานคร")
     form.set("shipping_address.country_code", "th")
+    form.set("shipping_address.phone", "0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
     return form
   }
   const submit = async (form: FormData) =>
     (await import("@lib/data/cart")).setAddresses(null, form).catch((e: Error) => e.message)
 
-  it("company/phone ที่มีแต่ zero-width → ส่ง \"\"", async () => {
+  it("company ที่มีแต่ zero-width → ส่ง \"\"", async () => {
     const form = checkoutForm()
     form.set("shipping_address.company", ZW)
-    form.set("shipping_address.phone", "\u2060")
 
     expect(await submit(form)).toBe("REDIRECT /th/checkout?step=delivery")
     const { shipping_address } = update.mock.calls[0][1]
     expect(shipping_address.company).toBe("")
-    expect(shipping_address.phone).toBe("")
     expect(shipping_address.country_code).toBe("th")
+  })
+
+  // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ — zero-width ล้วน = ยังไม่ได้กรอก (เดิมส่ง "")
+  it("shipping phone ที่มีแต่ zero-width → fieldErrors ของช่อง ไม่เรียก update", async () => {
+    const form = checkoutForm()
+    form.set("shipping_address.phone", "\u2060")
+
+    expect(await submit(form)).toEqual({
+      error: null,
+      fieldErrors: { "shipping_address.phone": `กรุณากรอก${ADDRESS_LABELS.phone}` },
+    })
+    expect(update).not.toHaveBeenCalled()
   })
 
   it("zero-width หัว/ท้ายของช่องไม่บังคับถูกตัด คงข้อความกลาง", async () => {
@@ -154,7 +165,7 @@ const accountForm = () => {
   form.set("postal_code", "10110")
   form.set("province", "กรุงเทพมหานคร")
   form.set("country_code", "th")
-  form.set("phone", "")
+  form.set("phone", "0812345678") // SFUI-30 (spec 09 กฎ 114a): ทุกที่อยู่ในบัญชีต้องมีเบอร์
   return form
 }
 const padAll = (form: FormData) => {
@@ -193,7 +204,6 @@ describe("addCustomerAddress (กฎข้อ 121b)", () => {
   it("ทุกช่องถูกต้องแต่มี ZWSP หัว/ท้าย → createAddress ได้ค่าที่ตัดแล้ว", async () => {
     const form = padAll(accountForm())
     form.set("company", `${ZW}บริษัท${ZW}`)
-    form.set("phone", `${ZW}`)
 
     expect(await add(form)).toEqual({ success: true, error: null })
     const body = createAddress.mock.calls[0][0]
@@ -207,7 +217,7 @@ describe("addCustomerAddress (กฎข้อ 121b)", () => {
       postal_code: "10110",
       province: "กรุงเทพมหานคร",
       country_code: "th",
-      phone: "",
+      phone: "0812345678",
     })
   })
 })
@@ -250,12 +260,17 @@ describe("updateCustomerAddress (กฎข้อ 121b)", () => {
     })
   })
 
-  it("phone ว่างหลังตัด → ไม่ส่ง key phone (คงพฤติกรรมเดิม)", async () => {
+  // SFUI-30 (spec 09 กฎ 114d — แทนคำตัดสินรอบ 33 "ว่าง = คงเบอร์เดิม"): ลบเบอร์ออกจากที่อยู่ไม่ได้
+  it("phone ว่างหลังตัด → fieldErrors.phone ไม่เรียก updateAddress", async () => {
     const form = accountForm()
     form.set("phone", ` ${ZW} `)
 
-    expect(await edit(form)).toEqual({ success: true, error: null })
-    expect(updateAddress.mock.calls[0][1]).not.toHaveProperty("phone")
+    expect(await edit(form)).toEqual({
+      success: false,
+      error: null,
+      fieldErrors: { phone: `กรุณากรอก${ADDRESS_LABELS.phone}` },
+    })
+    expect(updateAddress).not.toHaveBeenCalled()
   })
 })
 

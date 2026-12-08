@@ -89,6 +89,7 @@ describe("setAddresses ตัดสิน digital-only จาก cart ฝั่�
     form.set("shipping_address.postal_code", "10110")
     form.set("shipping_address.city", "Bangkok")
     form.set("shipping_address.province", "กรุงเทพมหานคร")  // SFUI-20a (spec 09 กฎ 69): จังหวัดบังคับ
+    form.set("shipping_address.phone", "0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
     form.set("same_as_billing", "on")
     return form
   }

@@ -72,6 +72,7 @@ const fillAddress = (form: FormData, prefix: "shipping_address" | "billing_addre
   form.set(`${prefix}.city`, "วัฒนา")
   form.set(`${prefix}.province`, "กรุงเทพมหานคร")  // SFUI-20a (spec 09 กฎ 69): จังหวัดบังคับ
   form.set(`${prefix}.country_code`, "th")
+  form.set(`${prefix}.phone`, "0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
   return form
 }
 const baseForm = () => {
