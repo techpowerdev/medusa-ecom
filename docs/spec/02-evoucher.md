@@ -714,7 +714,7 @@ none (backend ไม่เปลี่ยน)
       fulfillment `digital_digital` มีเฉพาะ line voucher และมี `shipped_at`, `/th/account/vouchers` มี `voucher-card` 1 ใบ;
   (6) admin fulfill + ship เสื้อ (`POST /admin/orders/:id/fulfillments` → `/shipments`, provider `manual_manual`) → 200 และ `fulfillment_status = "shipped"`;
   ห้าม `waitForLoadState("networkidle")`; expect message/step title ไม่มี body/อีเมล/รหัส voucher (กฎข้อ 30d4 spec 07); unit Vitest render `Item` (`type="full"` และ `"preview"`) มี attribute ของกฎข้อ 44
-- AC-309 (EV-29b, กฎข้อ 45 + 24d) (1) unit Vitest `src/lib/util/shipping-pending.test.ts` (ใหม่หรือเพิ่ม): cart ผสม + method เดียวคือ Digital + `options` = [Standard] → pending `true` (**ล้มบน develop**);
+- AC-309 ☑ (EV-29b, กฎข้อ 45 + 24d) (1) unit Vitest `src/lib/util/shipping-pending.test.ts` (ใหม่หรือเพิ่ม): cart ผสม + method เดียวคือ Digital + `options` = [Standard] → pending `true` (**ล้มบน develop**);
   method Standard → `false`; ไม่ส่ง `options` → สูตรเดิม; digital-only → `false`; render `Summary` ของ `/cart` ด้วย cart นั้น → `cart-shipping` `data-pending="true"` ข้อความ `SHIPPING_PENDING_TEXT`;
   (2) e2e ใหม่ `e2e/ev-29b-mixed-cart-edges.spec.ts` (prod build, manual payment, 1280×720 — ไม่ใช้ Stripe):
   E2 (D2) cart ผสม + ยิง `POST /store/carts/:id/shipping-methods` ด้วย option Digital (token ลูกค้า) → `/th/cart` และ checkout `cart-shipping` `data-pending="true"` (**ล้มบน develop** — "฿0"), checkout พาไป `step=delivery`;
@@ -743,7 +743,7 @@ regression: grep `product-row`, `cart-shipping`, `checkout-button`, `step=delive
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | EV-29a | ☑ — e2e ตะกร้าผสม flow หลัก + `data-line-id`/`data-requires-shipping` ที่ `product-row` (กฎข้อ 44) | `modules/cart/components/item/index.tsx`, unit ของ `Item`, e2e ใหม่ + `e2e/support/mixed-cart.ts` | ~5 LOC + ~350 test | AC-308 | PR เอกสารรอบ 59 | — (e2e เป็น evidence; qa ทดสอบแล้วก่อนเขียน AC) |
-| EV-29b | e2e ตะกร้าผสม edge + ยกเลิก/คืนเงิน + D2 ค่าส่งของ method ที่ถูกกรอง (กฎข้อ 45) | `lib/util/shipping-pending.ts` (+ unit), `modules/cart/templates/summary.tsx`, ผู้ render `/cart` (ส่ง options), `modules/checkout/templates/checkout-summary/index.tsx` + ผู้เรียก, e2e ใหม่ (ใช้ `e2e/support/mixed-cart.ts`) | ~25 LOC + ~300 test | AC-309 | **EV-29a** (helper ร่วม) | ✓ (D2: `/cart` + checkout ที่ 1280/375) |
+| EV-29b | ☑ — e2e ตะกร้าผสม edge + ยกเลิก/คืนเงิน + D2 ค่าส่งของ method ที่ถูกกรอง (กฎข้อ 45) | `lib/util/shipping-pending.ts` (+ unit), `modules/cart/templates/summary.tsx`, ผู้ render `/cart` (ส่ง options), `modules/checkout/templates/checkout-summary/index.tsx` + ผู้เรียก, e2e ใหม่ (ใช้ `e2e/support/mixed-cart.ts`) | ~25 LOC + ~300 test | AC-309 | **EV-29a** (helper ร่วม) | ✓ (D2: `/cart` + checkout ที่ 1280/375) |
 | EV-30 | cart เปลี่ยนเป็นต้องจัดส่ง → ยืนยันที่อยู่จัดส่งก่อน (กฎข้อ 46) | `lib/data/cart.ts` (`setAddresses`, default fields ของ `retrieveCart`), `lib/util/digital-checkout.ts` (+ unit), `modules/checkout/components/addresses/index.tsx` (notice), unit `set-addresses`, e2e ใหม่ | ~40 LOC + ~250 test | AC-310 | PR เอกสารรอบ 59 | ✓ (1280/375 + ปิด JS) |
 
 - ไฟล์ร่วม (ตัวที่ merge ทีหลัง sync): `modules/cart/components/item/index.tsx` EV-29a ↔ CORE-119 (คนละบรรทัด) · `lib/data/cart.ts` EV-30 (`setAddresses`/`retrieveCart`) ↔ PAY-36 (`addToCart`) ·
