@@ -96,6 +96,9 @@ const Item = ({
           card,
       })}
       data-testid="product-row"
+      // EV-29a (spec 02 กฎข้อ 44): e2e หา line ด้วย attribute แทนข้อความ
+      data-line-id={item.id}
+      data-requires-shipping={String(item.requires_shipping)}
     >
       {/* CORE-42 (กฎข้อ 100a): < small ลด padding ของช่องรูป/ชื่อสินค้า/จำนวน ให้คอลัมน์ "รวม" อยู่ในจอ 375 (รวมยอดหลักหมื่นมีทศนิยม — qa #278 D-1) — ≥ small คงเดิม
           SFUI-5c: shadcn TableCell เริ่มที่ p-2 — ทุก cell ใส่ p-4 เดิมของ shim เอง (spec 09 กฎ 21, core-42/47)
