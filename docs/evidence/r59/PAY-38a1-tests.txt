@@ -1,0 +1,37 @@
+# PAY-38a1 — ผล test (spec 06 กฎข้อ 38a, AC-315) ฐาน origin/develop 62974e5a
+
+## Red (route ยังไม่มีบน develop → 404 'Cannot GET'; (5) ผ่านอยู่แล้วเพราะ 401/404 มาจาก middleware เดิม)
+$ TEST_TYPE=integration:http jest --forceExit apps/backend/integration-tests/http/pay-38-inventory-availability.spec.ts
+    ✕ (1) สต็อกพอ → available true; (2) admin ลด stocked_quantity เหลือ 1 → INSUFFICIENT_INVENTORY
+    ✕ (3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → INSUFFICIENT_INVENTORY
+    ✕ (4) variant manage_inventory false และ variant allow_backorder true ที่ stock 0 → available true
+    ✕ variant ไม่มี level ใน location ของ sales channel แล้ว (invalid_data ของ Medusa) → INSUFFICIENT_INVENTORY
+    ✓ (5) ไม่มี token → 401; token ของ customer B → 404 (ownership ADR-013)
+    ✕ (6) ไม่สร้าง reservation และไม่แก้ cart (updated_at คงเดิม) ทั้งกรณีพอและไม่พอ
+    ✕ (7) cart ไม่มี line → available true; cart ที่ complete แล้ว → available true (ทาง complete เดิมจัดการ)
+Tests:       6 failed, 1 passed, 7 total
+(เคส invalid_data: ตอน red ลบ location level ด้วย admin API ไม่ได้ (มี stock / ไม่มี flag force) → ตอน green เปลี่ยนเป็นถอด stock location ออกจาก sales channel ซึ่งเป็น invalid_data แบบเดียวกันของ prepareConfirmInventoryInput)
+<pre>Cannot GET /store/carts/cart_01M9A6EYGJNV2N7XJVFTT97KFQ/inventory-availability</pre>
+
+## Green
+$ TEST_TYPE=integration:http jest --forceExit apps/backend/integration-tests/http/pay-38-inventory-availability.spec.ts
+    ✓ (1) สต็อกพอ → available true; (2) admin ลด stocked_quantity เหลือ 1 → INSUFFICIENT_INVENTORY
+    ✓ (3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → INSUFFICIENT_INVENTORY
+    ✓ (4) variant manage_inventory false และ variant allow_backorder true ที่ stock 0 → available true
+    ✓ sales channel ไม่มี stock location แล้ว (invalid_data ของ Medusa — complete ก็ล้มแบบเดียวกัน) → INSUFFICIENT_INVENTORY
+    ✓ (5) ไม่มี token → 401; token ของ customer B → 404 (ownership ADR-013)
+    ✓ (6) ไม่สร้าง reservation และไม่แก้ cart (updated_at คงเดิม) ทั้งกรณีพอและไม่พอ
+    ✓ (7) cart ไม่มี line → available true; cart ที่ complete แล้ว → available true (ทาง complete เดิมจัดการ)
+Test Suites: 1 passed, 1 total
+Tests:       7 passed, 7 total
+
+## Regression: ownership ของ /store/carts/:id (ไม่แตะ middlewares.ts)
+$ TEST_TYPE=integration:http jest --forceExit apps/backend/integration-tests/http/store-ownership.spec.ts
+Test Suites: 1 passed, 1 total
+Tests:       8 passed, 8 total
+
+## Unit / lint / typecheck / build
+$ pnpm --filter backend test:unit → Test Suites: 147 passed, 147 total · Tests: 2954 passed, 2954 total
+$ pnpm lint → 0 errors (warning เดิมของ develop เท่านั้น — ไม่มีในไฟล์ที่ task นี้แตะ)
+$ pnpm typecheck → ผ่าน (backend + storefront)
+$ pnpm --filter backend build → Backend/Frontend build completed successfully
