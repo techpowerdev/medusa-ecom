@@ -13,6 +13,8 @@ const router = { refresh: vi.fn(), push: vi.fn() }
 const initiatePaymentSession = vi.fn()
 const placeOrder = vi.fn()
 
+// PAY-38b1 (spec 06 กฎข้อ 38): ตรวจสต็อกก่อนตัดเงินผ่านเสมอใน test นี้ — พฤติกรรมของการตรวจอยู่ใน pay-38-stock-check-before-charge.test.tsx
+vi.mock("@lib/data/cart-inventory", () => ({ checkCartInventory: async () => ({ kind: "available" }) }))
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   usePathname: () => "/th/checkout",

@@ -14,6 +14,7 @@ import {
   publishableKey,
   signInAs,
 } from "./support/medusa"
+import { holdStockCheck } from "./support/server-action"
 import { CARD_PROVIDER, HAS_STRIPE_UI, continueToReview, fillCard, sessionIntentId } from "./support/stripe"
 import { stripeApi } from "./support/stripe-api"
 
@@ -23,6 +24,8 @@ import { stripeApi } from "./support/stripe-api"
 // (b) total_cap ของ flash ครบ (409 FLASH_SOLD_OUT); FLASH_LIMIT_EXCEEDED ตรวจใน `pay-9-refunded-cart-repay.spec.ts`
 // manual payment (ไม่ตัดเงิน) คงข้อความเดิม — `flash-sale-fs15.spec.ts` AC-22
 // complete เป็น server action ของ Next (request ฝั่ง server) จึง mock ด้วย page.route ไม่ได้ → ใช้ race จริง + Stripe test mode
+// PAY-38b1 (spec 06 กฎข้อ 38h): ของหมดก่อนกดจ่าย = ถูกกันก่อนตัดเงิน → ลูกค้าอื่นซื้อ "ระหว่าง" ผลตรวจสต็อก (available) กับการตัดเงิน
+// (`holdStockCheck`) — race ที่เหลือจริงหลัง PAY-38; ตาข่ายคืนเงินของ FS-22 ยังถูกทดสอบ
 test.use({ evidenceTarget: { feature: "flash-sale", taskId: "FS-22" } })
 
 const THAI = /[฀-๿]/
@@ -46,9 +49,17 @@ async function reviewWithCard(page: Page, request: APIRequestContext, customer: 
   return intent
 }
 
+/** กดสั่งซื้อ โดยลูกค้าอื่นซื้อ 1 ชิ้นผ่าน API ระหว่างผลตรวจสต็อก (available) กับการตัดเงิน (PAY-38 กฎข้อ 38h) */
+async function payWhileOtherCustomerBuys(page: Page, request: APIRequestContext, variantId: string) {
+  const { released } = await holdStockCheck(page, async () => {
+    await placeOrder(request, pk, await createCustomer(request, pk), { variant: variantId, quantity: 1 })
+  })
+  await page.getByTestId("submit-order-button").click()
+  await released
+}
+
 /** FS-35 (spec 03 กฎข้อ 40c): เหตุ FLASH_* → FLASH_REFUNDED_NOTICE; สต็อกไม่พอ → REFUNDED_NOTICE */
 async function expectRefundedNotice(page: Page, expected: string) {
-  await page.getByTestId("submit-order-button").click()
   const notice = page.getByTestId("checkout-refunded-notice")
   await expect(notice).toBeVisible({ timeout: 60_000 })
   await expect(notice).toHaveText(expected)
@@ -86,11 +97,11 @@ test("AC-29 (a): ชิ้นสุดท้ายถูกซื้อไปร
     intent = await reviewWithCard(page, request, customer, cartId)
   })
 
-  await step("ลูกค้าอื่นซื้อชิ้นสุดท้ายผ่าน API", async () => {
-    await placeOrder(request, pk, await createCustomer(request, pk), { variant: variantId, quantity: 1 })
+  await step("กดสั่งซื้อ — ลูกค้าอื่นซื้อชิ้นสุดท้ายผ่าน API หลังตรวจสต็อกผ่าน ก่อนตัดเงิน", async () => {
+    await payWhileOtherCustomerBuys(page, request, variantId)
   })
 
-  await step("กดสั่งซื้อ → checkout-refunded-notice ไม่มีข้อความให้ลองใหม่", async () => {
+  await step("checkout-refunded-notice ไม่มีข้อความให้ลองใหม่", async () => {
     await expectRefundedNotice(page, REFUNDED_NOTICE)
     await evidence("01-refunded-notice-out-of-stock")
   })
@@ -120,11 +131,11 @@ test("AC-29 (b): total_cap ของ flash ครบระหว่างอย�
       await reviewWithCard(page, request, customer, cartId)
     })
 
-    await step("ลูกค้าอื่นซื้อสิทธิ์ flash ชิ้นสุดท้ายผ่าน API (units_sold = total_cap)", async () => {
-      await placeOrder(request, pk, await createCustomer(request, pk), { variant: variantId, quantity: 1 })
+    await step("กดสั่งซื้อ — ลูกค้าอื่นซื้อสิทธิ์ flash ชิ้นสุดท้ายผ่าน API หลังตรวจผ่าน ก่อนตัดเงิน (units_sold = total_cap)", async () => {
+      await payWhileOtherCustomerBuys(page, request, variantId)
     })
 
-    await step("กดสั่งซื้อ → checkout-refunded-notice (FLASH_SOLD_OUT)", async () => {
+    await step("checkout-refunded-notice (FLASH_SOLD_OUT)", async () => {
       await expectRefundedNotice(page, FLASH_REFUNDED_NOTICE)
     })
   } finally {

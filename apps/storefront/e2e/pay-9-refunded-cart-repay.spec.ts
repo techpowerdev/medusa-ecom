@@ -24,11 +24,13 @@ import {
 import { stripeApi } from "./support/stripe-api"
 import { WorkflowExecution, cartCompletionSettled } from "./support/cart-completion"
 import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
+import { holdStockCheck } from "./support/server-action"
 
 // PAY-9 (spec 06 กฎข้อ 11, AC-22 c, ADR-025 — O-2 #69): ลูกค้าอยู่หน้า review (ปุ่มกดได้ — ผ่านด่าน UI ของ FS-21 กฎข้อ 26b)
 // แล้วใช้สิทธิ์ flash จาก cart อื่นผ่าน API (แบบสองแท็บ) → กดสั่งด้วยบัตร → capture แล้ว complete ล้ม FLASH_LIMIT_EXCEEDED
 // → Medusa คืนเงินอัตโนมัติ → admin เพิ่มสิทธิ์ต่อคน → จ่ายใหม่ใน cart เดิม → order มี payment collection ชุดใหม่ชุดเดียว
 // และ payment_status = captured (ไม่ใช่ refunded)
+// PAY-38b1 (spec 06 กฎข้อ 38h): ใช้สิทธิ์ก่อนกดจ่าย = ถูกกันก่อนตัดเงิน → ใช้สิทธิ์ "ระหว่าง" ผลตรวจ (available) กับการตัดเงิน (`holdStockCheck`)
 // Stripe test mode จริง; สร้างสินค้า/แคมเปญเฉพาะของ test นี้และปิดแคมเปญเมื่อจบ; หา element ด้วย data-testid (ADR-014)
 test.use({ evidenceTarget: { feature: "payments", taskId: "PAY-9" } })
 
@@ -102,13 +104,16 @@ test("AC-22c: ใช้สิทธิ์ flash จาก cart อื่นร�
     await expect(page.getByTestId("submit-order-button")).toBeEnabled()
   })
 
-  await step("ลูกค้าคนเดิมใช้สิทธิ์ 1 ชิ้นจาก cart อื่นผ่าน API (แบบสองแท็บ) ขณะหน้า review เปิดค้าง", async () => {
-    await placeOrder(request, pk, customer, { variant: variantId, quantity: 1 })
+  await step("กดสั่งซื้อ — ลูกค้าคนเดิมใช้สิทธิ์ 1 ชิ้นจาก cart อื่นผ่าน API (แบบสองแท็บ) หลังตรวจผ่าน ก่อนตัดเงิน", async () => {
+    const { released } = await holdStockCheck(page, async () => {
+      await placeOrder(request, pk, customer, { variant: variantId, quantity: 1 })
+    })
+    await page.getByTestId("submit-order-button").click()
+    await released
     expect(await cartIdOf(context)).toBe(cartId) // cookie ของ browser ยังเป็น cart เดิม
   })
 
-  await step("กดสั่งซื้อ → Stripe capture แล้ว complete ล้ม FLASH_LIMIT_EXCEEDED (ข้อความไทย)", async () => {
-    await page.getByTestId("submit-order-button").click()
+  await step("Stripe capture แล้ว complete ล้ม FLASH_LIMIT_EXCEEDED (ข้อความไทย)", async () => {
     // FS-22 (spec 03 กฎข้อ 27, AC-29): ตัดเงินแล้ว → แจ้งว่าคืนเงินอัตโนมัติ ไม่ใช่ error ให้ลองใหม่
     const failure = page.getByTestId("checkout-refunded-notice")
     await expect(failure).toBeVisible({ timeout: 60_000 })

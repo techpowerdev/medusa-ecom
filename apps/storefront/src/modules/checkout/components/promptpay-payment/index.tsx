@@ -5,6 +5,8 @@ import {
   placeOrder,
   renewPromptPaySession,
 } from "@lib/data/cart"
+import { checkCartInventory } from "@lib/data/cart-inventory"
+import { CartInventoryCheck, stockCheckAction } from "@lib/util/insufficient-inventory"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { syncAffiliateBefore } from "@lib/util/checkout-affiliate"
 import { unauthorizedLoginPath, withSessionExpiredNotice } from "@lib/util/login-notice"
@@ -43,6 +45,8 @@ import { StripeContext } from "../payment-wrapper/stripe-wrapper"
 type Props = {
   cart: HttpTypes.StoreCart
   notReady: boolean
+  /** PAY-38 (spec 06 กฎข้อ 38c2): ผลตรวจ FLASH_* / PROMOTION_ENDED → ทางคำนวณราคาใหม่ของ `PaymentButton` */
+  onRecalculate: (code: string) => Promise<void>
   "data-testid"?: string
 }
 
@@ -88,7 +92,7 @@ const PromptPayPaymentButton = (props: Props) => {
   return <PromptPayCheckout {...props} />
 }
 
-const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props) => {
+const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataTestId }: Props) => {
   const stripe = useStripe()
   const router = useRouter()
   const { countryCode } = useParams()
@@ -240,6 +244,21 @@ const PromptPayCheckout = ({ cart, notReady, "data-testid": dataTestId }: Props)
     const current = await syncAffiliateBefore(cart, () => stripe.retrievePaymentIntent(clientSecret))
     // กฎข้อ 29g (review #657): unmount ระหว่างรอ (เช่น กดแก้วิธีชำระ) → ไม่ confirm PI ต่อ
     if (!mounted.current) return
+    // PAY-38 (กฎข้อ 38d0/e): PI จ่ายแล้ว/กำลังประมวลผล → ทางจ่ายแล้วเดิมของ openQr ไม่ตรวจ; มิฉะนั้นตรวจสต็อกก่อนเปิด QR
+    if (promptPayExpiryAction(current.paymentIntent?.status) !== "keep-polling") {
+      // server action reject เอง (network) = ตรวจไม่ได้
+      const check = await checkCartInventory(cart.id).catch((): CartInventoryCheck => ({ kind: "failed" }))
+      if (!mounted.current) return
+      const action = stockCheckAction(check)
+      if (action.kind === "login") {
+        return router.push(withSessionExpiredNotice(unauthorizedLoginPath(countryCode as string, false)))
+      }
+      if (action.kind !== "proceed") {
+        if (action.kind === "recalculate") await onRecalculate(action.code)
+        else setError(action.text)
+        return setSubmitting(false)
+      }
+    }
     const step = await openQr(stripe, clientSecret, cart.email ?? "", current.paymentIntent)
     setSubmitting(false)
     if (step.kind === "paid") return setAwaitingOrder(true)

@@ -16,6 +16,8 @@ const initiatePaymentSession = vi.fn()
 // step ปัจจุบันใน URL — test ของ nit review #310 เปลี่ยนเป็นขั้นอื่นระหว่างรอ session
 const search = { value: "step=payment" }
 
+// PAY-38b1 (spec 06 กฎข้อ 38): ตรวจสต็อกก่อนตัดเงินผ่านเสมอใน test นี้ — พฤติกรรมของการตรวจอยู่ใน pay-38-stock-check-before-charge.test.tsx
+vi.mock("@lib/data/cart-inventory", () => ({ checkCartInventory: async () => ({ kind: "available" }) }))
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   usePathname: () => "/th/checkout",

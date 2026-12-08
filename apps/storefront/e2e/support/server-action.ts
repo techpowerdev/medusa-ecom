@@ -1,4 +1,4 @@
-import { APIRequestContext, Page, Request, Response, expect } from "@playwright/test"
+import { APIRequestContext, Page, Request, Response, Route, expect } from "@playwright/test"
 
 import { BACKEND_URL } from "./fixtures"
 import { Customer } from "./medusa"
@@ -45,6 +45,74 @@ export const isCartIdActionBody = (body: string, cartId: string) => {
   } catch {
     return false
   }
+}
+
+/**
+ * PAY-38 (spec 06 กฎข้อ 38h): body ที่มี cart id ตัวเดียว `["cart_…"]` — `checkCartInventory(cartId)` และ `getPromptPayState(cartId)`
+ * ส่ง body เหมือนกันทุกไบต์ (ต่างกันแค่ id ใน header `next-action` ซึ่ง e2e ไม่รู้ล่วงหน้า) → แยกด้วยผลใน response (`isStockCheckAvailable`)
+ */
+export const isCartIdOnlyBody = (body: string) => {
+  try {
+    const args = JSON.parse(body)
+    return Array.isArray(args) && args.length === 1 && typeof args[0] === "string" && args[0].startsWith("cart_")
+  } catch {
+    return false
+  }
+}
+
+/** body ของ `placeOrder(cartId, undefined, countryCode)` หลังตัดเงิน (ทางบัตร/พร้อมเพย์ — manual ครั้งแรกส่ง metadata จึงไม่นับ) */
+export const isPlaceOrderBody = (body: string, cartId: string) => {
+  try {
+    const args = JSON.parse(body)
+    return Array.isArray(args) && args.length === 3 && args[0] === cartId && args[1] === "$undefined" && typeof args[2] === "string"
+  } catch {
+    return false
+  }
+}
+
+/** response (RSC) ของ `checkCartInventory` ที่ผลเป็น `{ kind: "available" }` */
+export const isStockCheckAvailable = (text: string) => text.includes('{"kind":"available"}')
+
+type RoutePage = Pick<Page, "route" | "unroute">
+
+/** server action ยิงไปที่ URL ของหน้า checkout */
+const checkoutUrl = (url: URL) => url.pathname.includes("/checkout")
+
+/**
+ * PAY-38 (spec 06 กฎข้อ 38h, ADR-047): จำลอง race ที่เหลือจริงหลังการตรวจสต็อกก่อนตัดเงิน — ค้าง response ของ `checkCartInventory`
+ * ที่ผลเป็น `available` ไว้ระหว่าง `during()` (เช่น ลูกค้าอื่นซื้อชิ้นสุดท้าย/ใช้สิทธิ์ flash) แล้วค่อยส่งผลเดิมให้หน้าไปตัดเงินต่อ
+ * ค้างครั้งเดียวแล้วถอด route; action อื่นผ่านตามปกติ (poll `getPromptPayState` ที่ body เหมือนกันถูกส่งต่อด้วย response ของมันเอง)
+ * ติดตั้ง **ก่อน** กดจ่าย แล้ว `await released` หลังกด — reject ด้วย error ของ `during` ถ้ามี
+ */
+export async function holdStockCheck(page: RoutePage, during: () => Promise<void>): Promise<{ released: Promise<void> }> {
+  let settle!: (error?: unknown) => void
+  const released = new Promise<void>((resolve, reject) => {
+    settle = (error) => (error === undefined ? resolve() : reject(error))
+  })
+  // กัน unhandled rejection เมื่อ test ล้มก่อนถึง `await released` (await เองยังได้ error ตามเดิม)
+  released.catch(() => {})
+  let held = false
+  const handler = async (route: Route) => {
+    if (held || !isServerAction(route.request(), isCartIdOnlyBody)) return route.fallback()
+    const response = await route.fetch()
+    const body = await response.text()
+    const headers = { ...response.headers() }
+    delete headers["content-length"]
+    const fulfill = () => route.fulfill({ status: response.status(), headers, body })
+    if (held || !isStockCheckAvailable(body)) return fulfill()
+    held = true
+    let error: unknown
+    try {
+      await during()
+    } catch (e) {
+      error = e ?? new Error("during ของ holdStockCheck ล้ม")
+    }
+    await fulfill()
+    await page.unroute(checkoutUrl, handler).catch(() => {})
+    settle(error)
+  }
+  await page.route(checkoutUrl, handler)
+  return { released }
 }
 
 /**

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test"
 import { PAYMENT_RECEIVED_NOTICE } from "../src/lib/util/login-notice"
 import { expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Customer, adminHeaders, createCustomer, publishableKey, signInAs } from "./support/medusa"
+import { holdStockCheck } from "./support/server-action"
 import { CARD_PROVIDER, HAS_STRIPE_UI, checkoutToPayment, continueToReview, fillCard } from "./support/stripe"
 import { expectThai } from "./support/thai-text"
 
@@ -37,16 +38,18 @@ test("(a) บัตร PI succeeded แล้ว session หมด → login พ
   const { pk, customer } = await newCustomer(request)
   await signInAs(context, baseURL!, customer)
 
-  await step("ขั้น review ด้วยบัตร 4242 แล้ว session หมด (ลบ `_medusa_jwt`)", async () => {
+  await step("ขั้น review ด้วยบัตร 4242", async () => {
     await checkoutToPayment(page, context, request, pk, customer, CC, "t-shirt")
     await page.getByTestId(`payment-option-${CARD_PROVIDER}`).click()
     await fillCard(page, "4242424242424242")
     await continueToReview(page)
-    await context.clearCookies({ name: "_medusa_jwt" })
   })
 
-  await step("ยืนยันคำสั่งซื้อ → Stripe ตัดเงิน, complete ได้ 401 → /th/account?notice=payment_received", async () => {
+  await step("ยืนยันคำสั่งซื้อ — session หมด (ลบ `_medusa_jwt`) หลังตรวจสต็อกผ่าน → Stripe ตัดเงิน, complete ได้ 401 → /th/account?notice=payment_received", async () => {
+    // PAY-38b1 (spec 06 กฎข้อ 38d/h): session หมดก่อนกด = ตรวจสต็อกได้ 401 → login แบบไม่จ่าย (ไม่ตัดเงิน) จึงลบ JWT ระหว่างผลตรวจกับการตัดเงิน
+    const { released } = await holdStockCheck(page, () => context.clearCookies({ name: "_medusa_jwt" }))
     await page.getByTestId("submit-order-button").click()
+    await released
     await expect(page).toHaveURL(new RegExp(`/${CC}/account\\?notice=payment_received$`), { timeout: 60_000 })
     await expect(page.getByTestId(NOTICE)).toHaveText(PAYMENT_RECEIVED_NOTICE)
     await expectThai(page, [NOTICE])
