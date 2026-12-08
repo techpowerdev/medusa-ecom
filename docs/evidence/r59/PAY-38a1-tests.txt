@@ -35,3 +35,24 @@ $ pnpm --filter backend test:unit → Test Suites: 147 passed, 147 total · Test
 $ pnpm lint → 0 errors (warning เดิมของ develop เท่านั้น — ไม่มีในไฟล์ที่ task นี้แตะ)
 $ pnpm typecheck → ผ่าน (backend + storefront)
 $ pnpm --filter backend build → Backend/Frontend build completed successfully
+
+## แก้ตาม review #792 (log info เมื่อ available false + assert body 404 STORE_RESOURCE_NOT_FOUND) — หลัง merge origin/develop (train R59-b)
+### Red (route ยังไม่ log)
+    ✕ (1) สต็อกพอ → available true; (2) admin ลด stocked_quantity เหลือ 1 → INSUFFICIENT_INVENTORY
+    ✓ (3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → INSUFFICIENT_INVENTORY
+    ✓ (4) variant manage_inventory false และ variant allow_backorder true ที่ stock 0 → available true
+    ✕ sales channel ไม่มี stock location แล้ว (invalid_data ของ Medusa — complete ก็ล้มแบบเดียวกัน) → INSUFFICIENT_INVENTORY
+    ✓ (5) ไม่มี token → 401; token ของ customer B → 404 (ownership ADR-013)
+    ✓ (6) ไม่สร้าง reservation และไม่แก้ cart (updated_at คงเดิม) ทั้งกรณีพอและไม่พอ
+    ✓ (7) cart ไม่มี line → available true; cart ที่ complete แล้ว → available true (ทาง complete เดิมจัดการ)
+Tests:       2 failed, 5 passed, 7 total
+### Green
+    ✓ (1) สต็อกพอ → available true; (2) admin ลด stocked_quantity เหลือ 1 → INSUFFICIENT_INVENTORY
+    ✓ (3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → INSUFFICIENT_INVENTORY
+    ✓ (4) variant manage_inventory false และ variant allow_backorder true ที่ stock 0 → available true
+    ✓ sales channel ไม่มี stock location แล้ว (invalid_data ของ Medusa — complete ก็ล้มแบบเดียวกัน) → INSUFFICIENT_INVENTORY
+    ✓ (5) ไม่มี token → 401; token ของ customer B → 404 (ownership ADR-013)
+    ✓ (6) ไม่สร้าง reservation และไม่แก้ cart (updated_at คงเดิม) ทั้งกรณีพอและไม่พอ
+    ✓ (7) cart ไม่มี line → available true; cart ที่ complete แล้ว → available true (ทาง complete เดิมจัดการ)
+Tests:       7 passed, 7 total
+store-ownership.spec.ts: Tests: 8 passed · backend unit: 147 suites / 2954 passed · lint 0 errors · typecheck ผ่าน · backend build ผ่าน
