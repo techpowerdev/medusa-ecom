@@ -2,6 +2,7 @@
 
 import { isManual, isStripeLike } from "@lib/constants"
 import { applyPromotions, placeOrder } from "@lib/data/cart"
+import { checkCartInventory } from "@lib/data/cart-inventory"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { syncAffiliateBefore } from "@lib/util/checkout-affiliate"
 import { unauthorizedLoginPath, withSessionExpiredNotice } from "@lib/util/login-notice"
@@ -20,6 +21,7 @@ import {
   checkoutNotice,
 } from "@lib/util/place-order-outcome"
 import { stripeErrorMessage } from "@lib/util/stripe-error"
+import { CartInventoryCheck, stockCheckAction } from "@lib/util/insufficient-inventory"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@/components/button"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
@@ -183,6 +185,8 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
           <StripePaymentButton
             notReady={notReady}
             cart={cart}
+            onRecalculate={onRecalculate}
+            onAttempt={() => setRecalculatedNotice(null)}
             data-testid={dataTestId}
           />
         )
@@ -192,6 +196,7 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
           <PromptPayPaymentButton
             notReady={notReady}
             cart={cart}
+            onRecalculate={onRecalculate}
             data-testid={dataTestId}
           />
         )
@@ -214,18 +219,29 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   }
 }
 
+/** PAY-38 (กฎข้อ 38d0/d): PI ของ session บัตรที่จ่ายแล้ว (ชุดเดียวกับที่ `confirmPayment` ถือว่าจ่ายแล้ว); อ่านไม่ได้ → false (ไปตรวจต่อ) */
+const CARD_PAID = ["succeeded", "requires_capture"]
+
 const StripePaymentButton = ({
   cart,
   notReady,
+  onRecalculate,
+  onAttempt,
   "data-testid": dataTestId,
 }: {
   cart: HttpTypes.StoreCart
   notReady: boolean
+  /** PAY-38 (กฎข้อ 38c2): ผลตรวจ FLASH_* / PROMOTION_ENDED → ทางคำนวณราคาใหม่เดิมของ `PaymentButton` */
+  onRecalculate: (code: string) => Promise<void>
+  /** เริ่มกดจ่ายใหม่ → ล้างข้อความของ `onRecalculate` ครั้งก่อน */
+  onAttempt: () => void
   "data-testid"?: string
 }) => {
   const [submitting, setSubmitting] = useState(false)
+  const router = useRouter()
   // EV-7d (กฎข้อ 28c): หน้า confirmed ใช้ country ของ URL ปัจจุบัน
   const { countryCode } = useParams()
+  const clientSecret = cart.payment_collection?.payment_sessions?.[0]?.data?.client_secret as string | undefined
   const placeAfterPayment = () => placeOrder(cart.id, undefined, countryCode as string)
   // placeOrder ถูกเรียกหลัง PaymentIntent succeeded/requires_capture เท่านั้น → เงินถูกตัดแล้ว (FS-22)
   const { shown, setShown, start, busy } = usePlaceOrder(true, placeAfterPayment)
@@ -246,6 +262,32 @@ const StripePaymentButton = ({
     }
 
     setSubmitting(true)
+    onAttempt()
+
+    // PAY-38 (กฎข้อ 38d0): อ่าน PI ก่อนเสมอ — จ่ายแล้วแต่ webhook/placeOrder ยังไม่จบ → ทางจ่ายแล้วเดิม ไม่ตรวจ (กันเงินค้างไม่มี order)
+    const intent = clientSecret
+      ? await Promise.resolve()
+          .then(() => stripe.retrievePaymentIntent(clientSecret))
+          .catch(() => null)
+      : null
+    if (CARD_PAID.includes(intent?.paymentIntent?.status ?? "")) {
+      onPaymentCompleted()
+      return
+    }
+
+    // PAY-38 (กฎข้อ 38d): ตรวจสต็อก/สิทธิ์ flash ก่อนตัดเงิน — ไม่ใช่ available = ไม่เรียก Stripe
+    // server action reject เอง (network) = ตรวจไม่ได้
+    const action = stockCheckAction(await checkCartInventory(cart.id).catch((): CartInventoryCheck => ({ kind: "failed" })))
+    if (action.kind === "login") {
+      router.push(withSessionExpiredNotice(unauthorizedLoginPath(countryCode as string, false)))
+      return
+    }
+    if (action.kind !== "proceed") {
+      if (action.kind === "recalculate") await onRecalculate(action.code)
+      else setShown({ kind: "error", text: action.text })
+      setSubmitting(false)
+      return
+    }
 
     // AF-3b (กฎ 23): sync cookie `aff` ก่อนยืนยันการชำระ — webhook อาจ complete cart ก่อน placeOrder
     await syncAffiliateBefore(cart, () =>

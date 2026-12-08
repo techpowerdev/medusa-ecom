@@ -1,8 +1,12 @@
-import { Page, Response, expect, test } from "@playwright/test"
+import { Page, Response, Route, expect, test } from "@playwright/test"
 
 import {
+  holdStockCheck,
   isAddToCartBody,
   isCartIdActionBody,
+  isCartIdOnlyBody,
+  isPlaceOrderBody,
+  isStockCheckAvailable,
   isServerAction,
   isLoginFormBody,
   isNavCartReadBody,
@@ -147,4 +151,117 @@ test("isNavCartReadBody: รับเฉพาะ retrieveCart(undefined, undefi
   expect(isNavCartReadBody('[{"provider_id":"pp_promptpay"}]')).toBe(false)
   expect(isNavCartReadBody("------x\r\nContent-Disposition: form-data")).toBe(false)
   expect(isNavCartReadBody("")).toBe(false)
+})
+
+// PAY-38b1 (spec 06 กฎข้อ 38h, AC-316 (5)): holdStockCheck ค้างเฉพาะ checkCartInventory ที่ผล available — action อื่นผ่านตามปกติ
+test.describe("holdStockCheck", () => {
+  const CHECK_BODY = '["cart_1"]'
+  const AVAILABLE = '0:{"a":"$@1","f":"","b":"x"}\n1:{"kind":"available"}\n'
+  const BLOCKED = '0:{"a":"$@1","f":"","b":"x"}\n1:{"kind":"blocked","code":"INSUFFICIENT_INVENTORY"}\n'
+  const POLL_PENDING = '0:{"a":"$@1","f":"","b":"x"}\n1:"pending"\n'
+
+  type Log = string[]
+  const fakeRoute = (log: Log, name: string, body: string | null, responseText = "", method = "POST") =>
+    ({
+      request: () => ({ method: () => method, headers: () => ({ "next-action": "abc" }), postData: () => body }),
+      fetch: async () => {
+        log.push(`${name}:fetch`)
+        return { text: async () => responseText, headers: () => ({ "content-length": "9" }), status: () => 200 }
+      },
+      fulfill: async (options: { body?: string; headers?: Record<string, string> }) => {
+        log.push(`${name}:fulfill`)
+        expect(options.body).toBe(responseText)
+        expect(options.headers?.["content-length"]).toBeUndefined()
+      },
+      fallback: async () => {
+        log.push(`${name}:fallback`)
+      },
+    }) as unknown as Route
+
+  const fakePageWithRoute = (log: Log) => {
+    const state: { handler?: (route: Route) => Promise<void> } = {}
+    const page = {
+      route: async (_url: unknown, handler: (route: Route) => Promise<void>) => {
+        state.handler = handler
+      },
+      unroute: async () => {
+        log.push("unroute")
+        state.handler = undefined
+      },
+    }
+    return { page: page as unknown as Page, state }
+  }
+
+  test("predicate: นับเฉพาะ [cart id] ตัวเดียว; placeOrder/addToCart/syncCartAffiliate ไม่นับ", () => {
+    expect(isCartIdOnlyBody(CHECK_BODY)).toBe(true)
+    for (const body of [
+      '["cart_1","$undefined","th"]',
+      '[{"variantId":"variant_A","quantity":1,"countryCode":"th"}]',
+      '["cart_1",null]',
+      '["$undefined","$undefined",{"fresh":true}]',
+      '["reg_1"]',
+      "",
+    ]) {
+      expect(isCartIdOnlyBody(body), body).toBe(false)
+    }
+    expect(isStockCheckAvailable(AVAILABLE)).toBe(true)
+    expect(isStockCheckAvailable(BLOCKED)).toBe(false)
+    expect(isStockCheckAvailable(POLL_PENDING)).toBe(false)
+  })
+
+  test("isPlaceOrderBody: เฉพาะ placeOrder(cartId, undefined, cc) ไม่ใช่ checkCartInventory/poll หรือ manual ที่ส่ง metadata", () => {
+    expect(isPlaceOrderBody('["cart_1","$undefined","th"]', "cart_1")).toBe(true)
+    expect(isPlaceOrderBody(CHECK_BODY, "cart_1")).toBe(false)
+    expect(isPlaceOrderBody('["cart_1",null,"th"]', "cart_1")).toBe(false)
+    expect(isPlaceOrderBody('["cart_2","$undefined","th"]', "cart_1")).toBe(false)
+  })
+
+  test("action อื่น (placeOrder, addToCart, GET) → fallback ไม่ fetch ไม่เรียก during", async () => {
+    const log: Log = []
+    const { page, state } = fakePageWithRoute(log)
+    let during = 0
+    await holdStockCheck(page, async () => {
+      during++
+    })
+    await state.handler!(fakeRoute(log, "placeOrder", '["cart_1","$undefined","th"]'))
+    await state.handler!(fakeRoute(log, "addToCart", '[{"variantId":"variant_A","quantity":1,"countryCode":"th"}]'))
+    await state.handler!(fakeRoute(log, "get", null, "", "GET"))
+    expect(log).toEqual(["placeOrder:fallback", "addToCart:fallback", "get:fallback"])
+    expect(during).toBe(0)
+  })
+
+  test("poll (body เดียวกัน ผล pending) และผลตรวจที่ไม่ใช่ available → ส่งต่อทันที ไม่ค้าง", async () => {
+    const log: Log = []
+    const { page, state } = fakePageWithRoute(log)
+    let during = 0
+    await holdStockCheck(page, async () => {
+      during++
+    })
+    await state.handler!(fakeRoute(log, "poll", CHECK_BODY, POLL_PENDING))
+    await state.handler!(fakeRoute(log, "blocked", CHECK_BODY, BLOCKED))
+    expect(log).toEqual(["poll:fetch", "poll:fulfill", "blocked:fetch", "blocked:fulfill"])
+    expect(during).toBe(0)
+  })
+
+  test("checkCartInventory ที่ available → ค้างระหว่าง during แล้วส่งผลเดิม ถอด route และ released จบ", async () => {
+    const log: Log = []
+    const { page, state } = fakePageWithRoute(log)
+    const { released } = await holdStockCheck(page, async () => {
+      log.push("during")
+    })
+    await state.handler!(fakeRoute(log, "check", CHECK_BODY, AVAILABLE))
+    await released
+    expect(log).toEqual(["check:fetch", "during", "check:fulfill", "unroute"])
+  })
+
+  test("during ล้ม → ยังส่งผลให้หน้า แล้ว released reject ด้วย error นั้น", async () => {
+    const log: Log = []
+    const { page, state } = fakePageWithRoute(log)
+    const { released } = await holdStockCheck(page, async () => {
+      throw new Error("ลูกค้าอื่นซื้อไม่สำเร็จ")
+    })
+    await state.handler!(fakeRoute(log, "check", CHECK_BODY, AVAILABLE))
+    await expect(released).rejects.toThrow("ลูกค้าอื่นซื้อไม่สำเร็จ")
+    expect(log).toEqual(["check:fetch", "check:fulfill", "unroute"])
+  })
 })

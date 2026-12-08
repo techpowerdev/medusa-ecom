@@ -15,6 +15,8 @@ const retrievePaymentIntent = vi.fn()
 const openQr = vi.fn()
 const push = vi.fn()
 
+// PAY-38b1 (spec 06 กฎข้อ 38): ตรวจสต็อกก่อนตัดเงินผ่านเสมอใน test นี้ — พฤติกรรมของการตรวจอยู่ใน pay-38-stock-check-before-charge.test.tsx
+vi.mock("@lib/data/cart-inventory", () => ({ checkCartInventory: async () => ({ kind: "available" }) }))
 vi.mock("next/navigation", () => ({
   useParams: () => ({ countryCode: "th" }),
   useRouter: () => ({ push, refresh: vi.fn(), replace: vi.fn() }),
@@ -130,7 +132,7 @@ describe("PromptPayCheckout: session หมดระหว่างรอ (ก�
         createElement(
           StripeContext.Provider,
           { value: true },
-          createElement(PromptPayPaymentButton, { cart: cart as never, notReady: false, "data-testid": "submit-order-button" })
+          createElement(PromptPayPaymentButton, { cart: cart as never, notReady: false, onRecalculate: async () => {}, "data-testid": "submit-order-button" })
         )
       )
     })

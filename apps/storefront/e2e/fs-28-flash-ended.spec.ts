@@ -15,7 +15,7 @@ import {
   publishableKey,
   signInAs,
 } from "./support/medusa"
-import { isCartIdActionBody, isServerAction } from "./support/server-action"
+import { isPlaceOrderBody, isServerAction } from "./support/server-action"
 import { CARD_PROVIDER, HAS_STRIPE_UI, cartPaymentState, continueToReview, fillCard, sessionIntentId } from "./support/stripe"
 import { THAI } from "./support/thai-text"
 
@@ -240,8 +240,9 @@ test("(d) บัตร 4242: flash หมดระหว่าง complete → c
 
     await step("หน่วง placeOrder จนแคมเปญหมดเวลาแล้วปล่อย → checkout-refunded-notice", async () => {
       // placeOrder(cartId, undefined, cc) หลัง PI succeeded — ตั้ง ends_at เป็นอดีตก่อนปล่อยให้ complete ถึง backend
+      // PAY-38b1: ไม่จับ checkCartInventory(cartId) ก่อนตัดเงิน (body `[cartId]`) — แคมเปญต้องหมดหลังตรวจผ่านและตัดเงินแล้ว
       await page.route("**/*", async (route: Route) => {
-        if (!isServerAction(route.request(), (body) => isCartIdActionBody(body, ctx.cartId))) return route.fallback()
+        if (!isServerAction(route.request(), (body) => isPlaceOrderBody(body, ctx.cartId))) return route.fallback()
         await endFlashCampaign(request, admin, campaignId)
         return route.fallback()
       })

@@ -17,6 +17,7 @@ import {
   publishableKey,
   signInAs,
 } from "./support/medusa"
+import { holdStockCheck } from "./support/server-action"
 import { CARD_PROVIDER, HAS_STRIPE_UI, continueToReview, fillCard, sessionIntentId } from "./support/stripe"
 
 // FS-38 (spec 03 กฎข้อ 43, AC-45 e2e — qa FS-35 O-1): race ทางบัตรจริงกับ Stripe test mode
@@ -24,6 +25,7 @@ import { CARD_PROVIDER, HAS_STRIPE_UI, continueToReview, fillCard, sessionIntent
 // → กดสั่งซื้อ → complete ล้ม FLASH_LIMIT_EXCEEDED + คืนเงิน → `checkout-refunded-notice` → เปิด /th/cart ทันที
 // ระหว่าง compensation/webhook คืนเงินยังไม่จบ การคำนวณใหม่ได้ 409 PAYMENT_ALREADY_COMPLETED → ลองใหม่จนสำเร็จ
 // ภายใน 15 วินาทีแถวต้องเป็น ราคาแฟลชเซล × 1 / ราคาปกติ × 1 และ cart-total = total ของ API โดยไม่ reload
+// PAY-38b1 (spec 06 กฎข้อ 38h): ใช้สิทธิ์ "ระหว่าง" ผลตรวจก่อนตัดเงิน (available) กับการตัดเงิน (`holdStockCheck`) — ก่อนกดจะถูกกันก่อนตัดเงิน
 // สินค้า/แคมเปญเฉพาะของ test นี้ ปิดแคมเปญเมื่อจบ; หา element ด้วย data-testid (ADR-014)
 test.use({ evidenceTarget: { feature: "r52", taskId: "FS-38" } })
 
@@ -67,15 +69,18 @@ test("AC-45: หลัง race ทางบัตร (FLASH_LIMIT_EXCEEDED + ค
     const allocation = async (): Promise<{ lines: { flash_units: number }[]; stale: boolean }> =>
       ok(await request.get(`${BACKEND_URL}/store/customers/me/flash-sales/allocations?cart_id=${cartId}`, { headers: store }), "allocations")
 
-    await step("ขั้น review ด้วยบัตร 4242 (flash 2 หน่วย) แล้วใช้สิทธิ์ 1 ชิ้นจาก cart อื่นผ่าน API", async () => {
+    await step("ขั้น review ด้วยบัตร 4242 (flash 2 หน่วย)", async () => {
       expect((await allocation()).lines.map((l) => l.flash_units)).toEqual([2])
       await atCardReview(page, request, customer, cartId)
-      await placeOrder(request, pk, customer, { variant: variantId, quantity: 1 })
-      expect((await allocation()).stale).toBe(true)
     })
 
-    await step("กดสั่งซื้อ → checkout-refunded-notice (FLASH_*)", async () => {
+    await step("กดสั่งซื้อ — ใช้สิทธิ์ 1 ชิ้นจาก cart อื่นผ่าน API หลังตรวจผ่าน ก่อนตัดเงิน → checkout-refunded-notice (FLASH_*)", async () => {
+      const { released } = await holdStockCheck(page, async () => {
+        await placeOrder(request, pk, customer, { variant: variantId, quantity: 1 })
+        expect((await allocation()).stale).toBe(true)
+      })
       await page.getByTestId("submit-order-button").click()
+      await released
       await expect(page.getByTestId("checkout-refunded-notice")).toHaveText(FLASH_REFUNDED_NOTICE, { timeout: 60_000 })
     })
 

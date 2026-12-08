@@ -1,0 +1,64 @@
+# PAY-38b1 — ผล test (spec 06 กฎข้อ 38b–e, g, h; AC-316) ฐาน origin/develop e2fb128a
+
+## Red — unit Vitest `src/pay-38-stock-check-before-charge.test.tsx` (ก่อนแก้ payment-button/promptpay-payment)
+หมายเหตุ: ส่วน (1) `checkCartInventory` + helper ใน `insufficient-inventory.ts` เขียนก่อนรันครั้งแรก จึงผ่านตั้งแต่รอบ red;
+ส่วน (2)(3)(4) ล้มเพราะ component ยังไม่ตรวจ (confirm ถูกเรียก / ไม่มีข้อความ / static ไม่พบ checkCartInventory ก่อน openQr( และ confirmPayment()
+$ npx vitest run src/pay-38-stock-check-before-charge.test.tsx
+     × INSUFFICIENT_INVENTORY → ไม่ confirm ไม่ sync affiliate + ข้อความไทยที่ stripe-payment-error-message 234ms
+     × failed → ไม่ confirm + STOCK_CHECK_FAILED_MESSAGE; server action reject เองก็ถือว่า failed 3ms
+     × FLASH_SOLD_OUT → ไม่ confirm, applyPromotions ด้วยโค้ดของลูกค้า 1 ครั้ง, manual-payment-error-message ตาม code 2ms
+     × FLASH_LIMIT_EXCEEDED → ไม่ confirm, applyPromotions ด้วยโค้ดของลูกค้า 1 ครั้ง, manual-payment-error-message ตาม code 1ms
+     × FLASH_* แล้ว applyPromotions ล้ม → failedText ของ recalculatedConflict 2ms
+     × PROMOTION_ENDED → checkout-promotion-ended = PROMOTION_ENDED_MESSAGE 1ms
+     × unauthorized → router.push ไป login ทางไม่จ่าย (session_expired) และไม่ confirm 1ms
+     × available → อ่าน PI → ตรวจ → sync affiliate → confirm 1 ครั้งตามลำดับ 1ms
+     × ระหว่างรอผลตรวจ ปุ่ม disabled — กดซ้ำไม่ตรวจซ้ำ 2ms
+     × กฎข้อ 38d0: PI succeeded → ไม่ตรวจ ไม่ confirm, placeOrder 1 ครั้ง, ไม่มีข้อความ STOCK_CHECK_* 1ms
+     × กฎข้อ 38d0: PI requires_capture → ไม่ตรวจ ไม่ confirm, placeOrder 1 ครั้ง, ไม่มีข้อความ STOCK_CHECK_* 1ms
+     × อ่าน PI ล้ม (reject / error) → ตรวจตามปกติ 1ms
+     × PI requires_payment_method + {"kind":"blocked","code":"INSUFFICIENT_INVENTORY"} → อ่าน PI 1 ครั้งก่อนตรวจ, ไม่ confirm, ไม่มี QR, ข้อความไทย 2ms
+     × PI requires_payment_method + {"kind":"failed"} → อ่าน PI 1 ครั้งก่อนตรวจ, ไม่ confirm, ไม่มี QR, ข้อความไทย 2ms
+     × FLASH_SOLD_OUT → ไม่ confirm + onRecalculate(code) 1 ครั้ง ไม่มีข้อความ STOCK_CHECK_* 2ms
+     × FLASH_LIMIT_EXCEEDED → ไม่ confirm + onRecalculate(code) 1 ครั้ง ไม่มีข้อความ STOCK_CHECK_* 2ms
+     × PROMOTION_ENDED → ไม่ confirm + onRecalculate(code) 1 ครั้ง ไม่มีข้อความ STOCK_CHECK_* 1ms
+     × unauthorized → router.push ไป login ทางไม่จ่าย และไม่ confirm 1ms
+     × พบจุดเรียกทั้งบัตรและพร้อมเพย์ และทุกจุดถูกครอบ 4ms
+     × mutation: ลบ await checkCartInventory( ออก → ตรวจล้ม 1ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 20 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  20 failed | 11 passed (31)
+
+## Green — unit Vitest (ไฟล์ของ task)
+$ npx vitest run src/pay-38-stock-check-before-charge.test.tsx
+      Tests  31 passed (31)
+
+## unit Vitest ทั้งชุดของ storefront (หลังเพิ่ม mock `@lib/data/cart-inventory` ใน 18 ไฟล์ที่ render ปุ่มจ่าย + allow-list AF-3c)
+$ pnpm --filter storefront test:unit
+ Test Files  212 passed (212)
+      Tests  2890 passed (2890)
+
+## Playwright project unit — `holdStockCheck` (AC-316 (5))
+$ npx playwright test --project=unit e2e/support/server-action.unit.spec.ts
+  ✓  27 [unit] › e2e/support/server-action.unit.spec.ts:195:7 › holdStockCheck › predicate: นับเฉพาะ [cart id] ตัวเดียว; placeOrder/addToCart/syncCartAffiliate ไม่นับ (1ms)
+  ✓  28 [unit] › e2e/support/server-action.unit.spec.ts:212:7 › holdStockCheck › isPlaceOrderBody: เฉพาะ placeOrder(cartId, undefined, cc) ไม่ใช่ checkCartInventory/poll หรือ manual ที่ส่ง metadata (0ms)
+  ✓  29 [unit] › e2e/support/server-action.unit.spec.ts:219:7 › holdStockCheck › action อื่น (placeOrder, addToCart, GET) → fallback ไม่ fetch ไม่เรียก during (0ms)
+  ✓  30 [unit] › e2e/support/server-action.unit.spec.ts:233:7 › holdStockCheck › poll (body เดียวกัน ผล pending) และผลตรวจที่ไม่ใช่ available → ส่งต่อทันที ไม่ค้าง (3ms)
+  ✓  31 [unit] › e2e/support/server-action.unit.spec.ts:246:7 › holdStockCheck › checkCartInventory ที่ available → ค้างระหว่าง during แล้วส่งผลเดิม ถอด route และ released จบ (0ms)
+  ✓  32 [unit] › e2e/support/server-action.unit.spec.ts:257:7 › holdStockCheck › during ล้ม → ยังส่งผลให้หน้า แล้ว released reject ด้วย error นั้น (0ms)
+  32 passed (369ms)
+
+## e2e ในเครื่อง (prod build backend+storefront, Stripe test mode + stripe listen) — ทุก spec ที่อ้างหน้า payment/review (61 ไฟล์, --workers=2)
+$ npx playwright test --project=chromium --workers=2 <61 ไฟล์ที่ grep submit-order-button|promptpay|payment-option-|step=review>
+  1 failed
+  1 skipped
+  192 passed (14.8m)
+- failed 1 = core-95-payment-received-notice (a): ลบ JWT ก่อนกดจ่าย → ตรวจสต็อกได้ 401 → login แบบไม่จ่าย (พฤติกรรมใหม่ตามกฎข้อ 38d)
+  แก้ให้ลบ JWT ระหว่างผลตรวจกับการตัดเงินด้วย holdStockCheck แล้วรันซ้ำ:
+  $ npx playwright test --project=chromium e2e/core-95-payment-received-notice.spec.ts → 5 passed
+- skipped 1 = pay-19-promptpay-refunded-reload (ไม่มี E2E_PROMPTPAY_REFUND_EMAIL ในเครื่อง — รอ CI)
+
+## ยืนยันว่า e2e ทางคืนเงินเดิมต้องแก้ (กฎข้อ 38h): fs-22 ของ develop (ไม่แก้) บน build ใหม่
+$ npx playwright test --project=chromium <fs-22-refunded-notice.spec.ts จาก origin/develop>
+  2 failed — `checkout-refunded-notice` ไม่ปรากฏ; screenshot แสดง stripe-payment-error-message = STOCK_CHECK_INSUFFICIENT_MESSAGE (ไม่ตัดเงิน)
+
+## lint / typecheck
+$ pnpm lint && pnpm typecheck → 0 errors (warning เดิมของ repo), typecheck ผ่านทั้ง backend/storefront

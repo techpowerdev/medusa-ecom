@@ -7,7 +7,7 @@ import { CART_EDIT_PAID_MESSAGE } from "../src/lib/util/checkout-error"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, ok, publishableKey, signInAs } from "./support/medusa"
 import { chooseOption } from "./support/select"
-import { isCartIdActionBody, isServerAction } from "./support/server-action"
+import { isPlaceOrderBody, isServerAction } from "./support/server-action"
 import {
   CARD_PROVIDER,
   HAS_STRIPE_UI,
@@ -80,10 +80,11 @@ test("AC-232: จ่ายบัตรแล้วรอ webhook → แท็�
   })
 
   // placeOrder(cartId, undefined, cc) หลัง PI succeeded — abort ที่ browser ให้ webhook เป็นทางเดียวที่ complete cart
+  // PAY-38b1: ไม่จับ checkCartInventory(cartId) ก่อนตัดเงิน (body `[cartId]`)
   let placeOrderBlocked!: () => void
   const blocked = new Promise<void>((resolve) => (placeOrderBlocked = resolve))
   await page.route("**/*", (route: Route) => {
-    if (isServerAction(route.request(), (body) => isCartIdActionBody(body, cartId))) {
+    if (isServerAction(route.request(), (body) => isPlaceOrderBody(body, cartId))) {
       placeOrderBlocked()
       return route.abort()
     }
