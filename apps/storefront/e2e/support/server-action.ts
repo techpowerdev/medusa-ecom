@@ -73,6 +73,12 @@ export const isPlaceOrderBody = (body: string, cartId: string) => {
 /** response (RSC) ของ `checkCartInventory` ที่ผลเป็น `{ kind: "available" }` */
 export const isStockCheckAvailable = (text: string) => text.includes('{"kind":"available"}')
 
+/**
+ * PAY-38c (spec 06 กฎข้อ 38i(9)): response (RSC) ของ `checkCartInventory` ทุกผล (`CartInventoryCheck`) — poll `getPromptPayState`
+ * ที่ body เหมือนกันตอบเป็น string (`"pending"` ฯลฯ) จึงไม่นับ
+ */
+export const isStockCheckResult = (text: string) => /\{"kind":"(available|blocked|unauthorized|failed)"/.test(text)
+
 type RoutePage = Pick<Page, "route" | "unroute">
 
 /** server action ยิงไปที่ URL ของหน้า checkout */
@@ -84,7 +90,12 @@ const checkoutUrl = (url: URL) => url.pathname.includes("/checkout")
  * ค้างครั้งเดียวแล้วถอด route; action อื่นผ่านตามปกติ (poll `getPromptPayState` ที่ body เหมือนกันถูกส่งต่อด้วย response ของมันเอง)
  * ติดตั้ง **ก่อน** กดจ่าย แล้ว `await released` หลังกด — reject ด้วย error ของ `during` ถ้ามี
  */
-export async function holdStockCheck(page: RoutePage, during: () => Promise<void>): Promise<{ released: Promise<void> }> {
+export async function holdStockCheck(
+  page: RoutePage,
+  during: () => Promise<void>,
+  /** PAY-38c: ผลที่จะค้าง (ค่าเริ่มต้น `available`; `isStockCheckResult` = ทุกผล เช่นตรวจซ้ำที่ได้ `blocked` ระหว่างแสดง QR) */
+  { hold = isStockCheckAvailable }: { hold?: (text: string) => boolean } = {}
+): Promise<{ released: Promise<void> }> {
   let settle!: (error?: unknown) => void
   const released = new Promise<void>((resolve, reject) => {
     settle = (error) => (error === undefined ? resolve() : reject(error))
@@ -99,7 +110,7 @@ export async function holdStockCheck(page: RoutePage, during: () => Promise<void
     const headers = { ...response.headers() }
     delete headers["content-length"]
     const fulfill = () => route.fulfill({ status: response.status(), headers, body })
-    if (held || !isStockCheckAvailable(body)) return fulfill()
+    if (held || !hold(body)) return fulfill()
     held = true
     let error: unknown
     try {

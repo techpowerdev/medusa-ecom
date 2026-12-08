@@ -7,6 +7,7 @@ import {
   isCartIdOnlyBody,
   isPlaceOrderBody,
   isStockCheckAvailable,
+  isStockCheckResult,
   isServerAction,
   isLoginFormBody,
   isNavCartReadBody,
@@ -252,6 +253,33 @@ test.describe("holdStockCheck", () => {
     await state.handler!(fakeRoute(log, "check", CHECK_BODY, AVAILABLE))
     await released
     expect(log).toEqual(["check:fetch", "during", "check:fulfill", "unroute"])
+  })
+
+  // PAY-38c (spec 06 กฎข้อ 38i(9), AC-320 (ข)): ค้างผลตรวจซ้ำที่ไม่ใช่ available ได้ — poll ที่ body เดียวกันยังผ่าน
+  test("isStockCheckResult: ทุกผลของ checkCartInventory แต่ไม่ใช่ poll", () => {
+    expect(isStockCheckResult(AVAILABLE)).toBe(true)
+    expect(isStockCheckResult(BLOCKED)).toBe(true)
+    expect(isStockCheckResult('0:{"a":"$@1","f":"","b":"x"}\n1:{"kind":"failed"}\n')).toBe(true)
+    expect(isStockCheckResult('0:{"a":"$@1","f":"","b":"x"}\n1:{"kind":"unauthorized"}\n')).toBe(true)
+    for (const state of ["pending", "paid", "refunded", "failed", "unauthorized"]) {
+      expect(isStockCheckResult(`0:{"a":"$@1","f":"","b":"x"}\n1:"${state}"\n`), state).toBe(false)
+    }
+  })
+
+  test("hold: isStockCheckResult → poll ผ่านทันที, ผล blocked ค้างระหว่าง during แล้วส่งผลเดิม", async () => {
+    const log: Log = []
+    const { page, state } = fakePageWithRoute(log)
+    const { released } = await holdStockCheck(
+      page,
+      async () => {
+        log.push("during")
+      },
+      { hold: isStockCheckResult }
+    )
+    await state.handler!(fakeRoute(log, "poll", CHECK_BODY, POLL_PENDING))
+    await state.handler!(fakeRoute(log, "blocked", CHECK_BODY, BLOCKED))
+    await released
+    expect(log).toEqual(["poll:fetch", "poll:fulfill", "blocked:fetch", "during", "blocked:fulfill", "unroute"])
   })
 
   test("during ล้ม → ยังส่งผลให้หน้า แล้ว released reject ด้วย error นั้น", async () => {
