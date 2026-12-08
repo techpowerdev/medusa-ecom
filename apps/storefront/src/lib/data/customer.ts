@@ -375,7 +375,13 @@ async function addPendingToCart(
 ): Promise<never> {
   let added = true
   try {
-    await addToCart(pending)
+    // PAY-36 (spec 06 กฎข้อ 36d): addToCart คืนผลแทน throw — ผลที่มี `error` = เพิ่มไม่สำเร็จ → ทาง add_error เดิม;
+    // resolve ที่ไม่มี `error` = สำเร็จ (เหมือนเดิม)
+    const result = await addToCart(pending)
+    if (result && "error" in result) {
+      console.error("addPendingToCart failed", result.error)
+      added = false
+    }
   } catch (error) {
     unstable_rethrow(error)
     console.error(error)
