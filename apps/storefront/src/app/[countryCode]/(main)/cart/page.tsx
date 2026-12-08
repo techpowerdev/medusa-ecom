@@ -3,6 +3,7 @@ import { getCartId } from "@lib/data/cookies"
 import { retrieveCustomer } from "@lib/data/customer"
 import { redirectIfStaleSession } from "@lib/data/session"
 import { getCartFlashAllocations, getCartFlashChecks } from "@lib/data/flash-sales"
+import { pendingShippingOptions } from "@lib/data/shipping-pending-options"
 import { cartErrorNotice } from "@lib/util/cart-error"
 import { mayHaveFlashAllocation } from "@lib/util/flash-sale"
 import CartTemplate from "@modules/cart/templates"
@@ -37,10 +38,12 @@ export default async function Cart(props: {
 
   // FS-35 (spec 03 กฎข้อ 40b): allocation ของ cart (ขอเฉพาะเมื่อมี line ที่อาจได้ส่วนลด flash) — `stale` → คำนวณใหม่ครั้งเดียว
   // FS-34 (กฎข้อ 39): request เดียวกันให้แถวแยก "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" (ล้ม → แถวแบบเดิม)
-  const [customer, flash, allocation] = await Promise.all([
+  // EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้ว — แถวค่าจัดส่งไม่นับ method ค้างที่ถูกกรองออก (ขอเฉพาะ cart ผสม/จัดส่งที่มี method)
+  const [customer, flash, allocation, shippingOptions] = await Promise.all([
     retrieveCustomer(),
     cart ? getCartFlashChecks(cart) : null,
     cart && mayHaveFlashAllocation(cart.items ?? [], cart.promotions) ? getCartFlashAllocations(cart.id) : null,
+    cart ? pendingShippingOptions(cart) : undefined,
   ])
 
   return (
@@ -52,6 +55,7 @@ export default async function Cart(props: {
       errorNotice={errorNotice}
       flashMaybeEnded={flash?.maybeEnded}
       flashAllocation={allocation}
+      shippingOptions={shippingOptions}
     />
   )
 }

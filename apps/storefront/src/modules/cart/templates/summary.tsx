@@ -13,9 +13,11 @@ import { isShippingPending } from "@lib/util/shipping-pending"
 
 type SummaryProps = {
   cart: HttpTypes.StoreCart
+  /** EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้ว (`pendingShippingOptions`) — method ค้างที่ถูกกรองออกถือว่ายังไม่เลือก */
+  shippingOptions?: { id: string }[]
 }
 
-const Summary = ({ cart }: SummaryProps) => {
+const Summary = ({ cart, shippingOptions }: SummaryProps) => {
   const step = checkoutStep(cart)
 
   return (
@@ -28,7 +30,7 @@ const Summary = ({ cart }: SummaryProps) => {
       </h2>
       <DiscountCode cart={cart} />
       <Divider />
-      <CartTotals totals={cart} shippingPending={isShippingPending(cart)} />
+      <CartTotals totals={cart} shippingPending={isShippingPending(cart, shippingOptions)} />
       <LocalizedClientLink
         href={"/checkout?step=" + step}
         className={cn(buttonVariants(), "w-full")}
