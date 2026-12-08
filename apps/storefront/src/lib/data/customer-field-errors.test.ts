@@ -54,7 +54,7 @@ const addressForm = (overrides: Record<string, string> = {}) => {
     province: "กรุงเทพมหานคร",
     postal_code: "10110",
     country_code: "th",
-    phone: "",
+    phone: "0812345678",
     ...overrides,
   }
   for (const [key, value] of Object.entries(values)) form.set(key, value)
@@ -93,6 +93,16 @@ describe("addCustomerAddress (AC-265)", () => {
     expect(await add(addressForm())).toEqual({ success: true, error: null })
     expect(createAddress).toHaveBeenCalledTimes(1)
   })
+
+  // SFUI-30 (กฎ 114a, AC-301 (3)): ทุกที่อยู่ในบัญชีต้องมีเบอร์
+  it("phone = ช่องว่างล้วน → fieldErrors.phone ไม่เรียก createAddress", async () => {
+    expect(await add(addressForm({ phone: "  " }))).toEqual({
+      success: false,
+      error: null,
+      fieldErrors: { phone: "กรุณากรอกเบอร์โทรศัพท์" },
+    })
+    expect(createAddress).not.toHaveBeenCalled()
+  })
 })
 
 describe("updateCustomerAddress (AC-265)", () => {
@@ -111,5 +121,20 @@ describe("updateCustomerAddress (AC-265)", () => {
   it("ค่าครบ → updateAddress(addr_1)", async () => {
     expect(await edit(addressForm())).toEqual({ success: true, error: null })
     expect(updateAddress.mock.calls[0][0]).toBe("addr_1")
+  })
+
+  // SFUI-30 (กฎ 114d, AC-301 (3)): ลบเบอร์ออกจากที่อยู่ไม่ได้ (เดิม "ว่าง = คงเบอร์เดิม") และส่ง phone ที่ตัดแล้วทุกครั้ง
+  it("phone = ช่องว่างล้วน → fieldErrors.phone ไม่เรียก updateAddress", async () => {
+    expect(await edit(addressForm({ phone: "  " }))).toEqual({
+      success: false,
+      error: null,
+      fieldErrors: { phone: "กรุณากรอกเบอร์โทรศัพท์" },
+    })
+    expect(updateAddress).not.toHaveBeenCalled()
+  })
+
+  it('phone = " 0812345678 " → payload phone = "0812345678"', async () => {
+    expect(await edit(addressForm({ phone: " 0812345678 " }))).toEqual({ success: true, error: null })
+    expect(updateAddress.mock.calls[0][1]).toMatchObject({ phone: "0812345678" })
   })
 })
