@@ -11,7 +11,7 @@ import {
   publishableKey,
   signInAs,
 } from "./medusa"
-import { isCartIdActionBody } from "./server-action"
+import { isCartIdActionBody, isStockCheckResult } from "./server-action"
 import {
   PROMPTPAY_PROVIDER,
   cartIdOf,
@@ -156,8 +156,13 @@ export async function mockPlaceOrder(
         return route.fallback()
       }
       if (!state.renewed) {
-        state.pollActionIds.add(actionId)
-        return route.fallback()
+        // PAY-38c (กฎข้อ 38i(9)): ตรวจซ้ำระหว่างแสดง QR (`checkCartInventory`) ส่ง body เหมือน poll ทุกไบต์ — แยกด้วยผลใน response
+        const res = await route.fetch()
+        const text = await res.text()
+        if (!isStockCheckResult(text)) state.pollActionIds.add(actionId)
+        const headers = { ...res.headers() }
+        delete headers["content-length"]
+        return route.fulfill({ status: res.status(), headers, body: text })
       }
       if (state.pollActionIds.has(actionId)) {
         mocked.polls.push(Date.now())
