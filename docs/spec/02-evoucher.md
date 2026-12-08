@@ -723,7 +723,7 @@ none (backend ไม่เปลี่ยน)
   E5 เสื้อ + Standard แล้วเพิ่ม voucher → Standard คงอยู่, `cart-total` = Σ line + 10;
   API: `POST /store/carts/:id/complete` ของ cart ผสมที่ไม่มี shipping method หรือมีแต่ Digital → 400 ไม่มี order;
   C1 order ผสมที่ voucher `delivered` แล้ว (fulfillment มี `shipped_at` ตามกฎข้อ 33c/EV-17): admin ยกเลิก order (`POST /admin/orders/:id/cancel`) → 400; คืนเงินบางส่วน (`POST /admin/payments/:id/refund` จำนวน < ยอด) → 200 และ code ยัง `delivered`
-- AC-310 (EV-30, กฎข้อ 46) (1) unit Vitest (mock `medusaFetch`/`sdk`/cookies — แบบ `src/lib/data/set-addresses-field-errors.test.ts`): `setAddresses` cart digital-only → body มี `shipping_address.metadata.billing_copy = true`
+- AC-310 ☑ (EV-30, กฎข้อ 46) (1) unit Vitest (mock `medusaFetch`/`sdk`/cookies — แบบ `src/lib/data/set-addresses-field-errors.test.ts`): `setAddresses` cart digital-only → body มี `shipping_address.metadata.billing_copy = true`
   และ `billing_address` ไม่มี key นี้; cart ผสม (ฟอร์มจัดส่ง ติ๊ก/ไม่ติ๊ก `same_as_billing`) → `shipping_address.metadata.billing_copy = false`; FormData ที่แนบ `shipping_address.metadata.billing_copy`/`billing_copy` มาเอง → ไม่มีผลต่อค่าที่ส่ง;
   `checkoutStep`/`checkoutRedirectStep` (เพิ่มใน `src/ev-7c-digital-only-checkout.test.ts` — ไฟล์ test เดิมของ helper): cart ผสม + ที่อยู่ครบ + marker `true` → `"address"` ทุก step (`undefined`, `delivery`, `payment`, `review`) (**ล้มบน develop**),
   `?step=address` → `null`; marker `false`/ไม่มี → ผลเดิม; digital-only + marker `true` → ผลเดิม (`payment`);
@@ -744,7 +744,7 @@ regression: grep `product-row`, `cart-shipping`, `checkout-button`, `step=delive
 |----|------|------|------|----|---------|------|
 | EV-29a | e2e ตะกร้าผสม flow หลัก + `data-line-id`/`data-requires-shipping` ที่ `product-row` (กฎข้อ 44) | `modules/cart/components/item/index.tsx`, unit ของ `Item`, e2e ใหม่ + `e2e/support/mixed-cart.ts` | ~5 LOC + ~350 test | AC-308 | PR เอกสารรอบ 59 | — (e2e เป็น evidence; qa ทดสอบแล้วก่อนเขียน AC) |
 | EV-29b | e2e ตะกร้าผสม edge + ยกเลิก/คืนเงิน + D2 ค่าส่งของ method ที่ถูกกรอง (กฎข้อ 45) | `lib/util/shipping-pending.ts` (+ unit), `modules/cart/templates/summary.tsx`, ผู้ render `/cart` (ส่ง options), `modules/checkout/templates/checkout-summary/index.tsx` + ผู้เรียก, e2e ใหม่ (ใช้ `e2e/support/mixed-cart.ts`) | ~25 LOC + ~300 test | AC-309 | **EV-29a** (helper ร่วม) | ✓ (D2: `/cart` + checkout ที่ 1280/375) |
-| EV-30 | cart เปลี่ยนเป็นต้องจัดส่ง → ยืนยันที่อยู่จัดส่งก่อน (กฎข้อ 46) | `lib/data/cart.ts` (`setAddresses`, default fields ของ `retrieveCart`), `lib/util/digital-checkout.ts` (+ unit), `modules/checkout/components/addresses/index.tsx` (notice), unit `set-addresses`, e2e ใหม่ | ~40 LOC + ~250 test | AC-310 | PR เอกสารรอบ 59 | ✓ (1280/375 + ปิด JS) |
+| EV-30 | ☑ — cart เปลี่ยนเป็นต้องจัดส่ง → ยืนยันที่อยู่จัดส่งก่อน (กฎข้อ 46) | `lib/data/cart.ts` (`setAddresses`, default fields ของ `retrieveCart`), `lib/util/digital-checkout.ts` (+ unit), `modules/checkout/components/addresses/index.tsx` (notice), unit `set-addresses`, e2e ใหม่ | ~40 LOC + ~250 test | AC-310 | PR เอกสารรอบ 59 | ✓ (1280/375 + ปิด JS) |
 
 - ไฟล์ร่วม (ตัวที่ merge ทีหลัง sync): `modules/cart/components/item/index.tsx` EV-29a ↔ CORE-119 (คนละบรรทัด) · `lib/data/cart.ts` EV-30 (`setAddresses`/`retrieveCart`) ↔ PAY-36 (`addToCart`) ·
   `modules/checkout/components/addresses/index.tsx` EV-30 เท่านั้น (SFUI-30 แตะ `shipping-address/index.tsx`) · e2e ของ EV-30 กรอก `shipping-phone-input` เสมอ (ไม่ขึ้นกับว่า SFUI-30 merge ก่อนหรือหลัง)

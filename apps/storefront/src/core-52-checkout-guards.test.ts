@@ -144,7 +144,8 @@ describe("setAddresses: ช่องบังคับที่เป็นช�
     const body = update.mock.calls[0][1]
     expect(body.shipping_address.city).toBe("วัฒนา")
     expect(body.shipping_address.first_name).toBe("สมชาย")
-    expect(body.billing_address).toEqual(body.shipping_address)
+    // EV-30 (spec 02 กฎข้อ 46a): shipping มี marker billing_copy เพิ่ม — billing ไม่มี
+    expect({ ...body.billing_address, metadata: { billing_copy: false } }).toEqual(body.shipping_address)
   })
 
   it("digital-only ที่อยู่ครบ → ยังบันทึกและไปขั้น payment", async () => {

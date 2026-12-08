@@ -2,7 +2,7 @@
 
 import { sdk } from "@lib/config"
 import { friendlyErrorMessage } from "@lib/util/error-message"
-import { isDigitalOnlyCart, safeCountryCode } from "@lib/util/digital-checkout"
+import { isDigitalOnlyCart, safeCountryCode, SHIPPING_BILLING_COPY_KEY } from "@lib/util/digital-checkout"
 import medusaError from "@lib/util/medusa-error"
 import {
   ActionError,
@@ -80,7 +80,10 @@ export async function retrieveCart<Distinguish extends boolean = false>(
   fields ??=
     "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.requires_shipping, *promotions, +shipping_methods.name" +
     // SFUI-24a (spec 01 กฎข้อ 158f): ภาษีที่ต้องบวกเพิ่มของรายการที่ไม่รวม VAT (price-breakdown)
-    ", +items.tax_total, +shipping_methods.total, +shipping_methods.tax_total"
+    ", +items.tax_total, +shipping_methods.total, +shipping_methods.tax_total" +
+    // EV-30 (spec 02 กฎข้อ 46b): ทุก column ของ shipping_address รวม metadata (marker billing_copy) — `+shipping_address.metadata`
+    // ไม่อยู่ใน allow-list ของ /store/carts จึงถูกตัดทิ้งเงียบๆ
+    ", *shipping_address"
   // PAY-32 (กฎข้อ 34a): ขอ `completed_at` เสมอ — ต้องมี `+` ไม่งั้นแทน default fields
   fields += ",+completed_at"
 
@@ -633,11 +636,16 @@ export async function setAddresses(_currentState: unknown, formData: FormData): 
         : addressFrom(formData, "billing_address")
 
     // PAY-30 (spec 06 กฎข้อ 32a, ADR-028): medusaFetch แทน updateCart (SDK) เพื่อได้ code ของ 409 PAYMENT_ALREADY_COMPLETED
+    // EV-30 (spec 02 กฎข้อ 46a): marker ตั้งที่นี่เท่านั้น (ไม่อ่านจาก FormData) — copy ก่อนใส่ metadata เพราะ digital-only/same_as_billing
+    // ใช้ object เดียวกับ billing; ส่ง false เสมอสำหรับฟอร์มจัดส่ง กัน metadata เดิมคง true
     await medusaFetch(
       `/store/carts/${cartId}`,
       {
         email: formData.get("email"),
-        shipping_address: shippingAddress ?? billingAddress,
+        shipping_address: {
+          ...(shippingAddress ?? billingAddress),
+          metadata: { [SHIPPING_BILLING_COPY_KEY]: digitalOnly },
+        },
         billing_address: billingAddress,
       },
       await getAuthHeaders()

@@ -101,7 +101,8 @@ describe("setAddresses ตัดสิน digital-only จาก cart ฝั่�
     await submit(billingForm())
 
     const body = update.mock.calls[0][1]
-    expect(body.shipping_address).toEqual(body.billing_address)
+    // EV-30 (spec 02 กฎข้อ 46a): shipping = billing + marker billing_copy
+    expect(body.shipping_address).toEqual({ ...body.billing_address, metadata: { billing_copy: true } })
     expect(body.shipping_address.address_1).toBe("99 ถนนสุขุมวิท")
     expect(redirect).toHaveBeenCalledWith("/th/checkout?step=payment")
   })
