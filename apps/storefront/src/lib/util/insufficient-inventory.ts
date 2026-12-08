@@ -35,6 +35,13 @@ export const STOCK_CHECK_INSUFFICIENT_MESSAGE =
 export const STOCK_CHECK_FAILED_MESSAGE =
   "ตรวจสอบสินค้าคงเหลือไม่สำเร็จ ระบบยังไม่ได้ตัดเงิน กรุณาลองใหม่อีกครั้ง"
 
+// PAY-38c (spec 06 กฎข้อ 38i(4)/(6)): ตรวจซ้ำระหว่างแสดง QR พร้อมเพย์ไม่ผ่าน แล้วยกเลิก PaymentIntent สำเร็จ (ยกเลิกไม่ยืนยัน → ข้อความข้างบน)
+export const STOCK_CHECK_QR_CANCELED_MESSAGE =
+  "สินค้าบางรายการในตะกร้ามีไม่พอแล้ว ระบบยกเลิกคิวอาร์โค้ดนี้และยังไม่ได้ตัดเงิน กรุณาแก้ไขตะกร้าแล้วชำระเงินใหม่"
+
+export const STOCK_CHECK_QR_FAILED_MESSAGE =
+  "ตรวจสอบสินค้าคงเหลือไม่สำเร็จ ระบบยกเลิกคิวอาร์โค้ดนี้และยังไม่ได้ตัดเงิน กรุณาลองใหม่อีกครั้ง"
+
 /** code ของ `GET /store/carts/:id/inventory-availability` (กฎข้อ 38a/a2) — ด่านแรกที่ล้มตามลำดับเดียวกับตอน complete */
 export const STOCK_CHECK_CODES = ["PROMOTION_ENDED", "FLASH_SOLD_OUT", "FLASH_LIMIT_EXCEEDED", INSUFFICIENT_INVENTORY] as const
 export type StockCheckCode = (typeof STOCK_CHECK_CODES)[number]

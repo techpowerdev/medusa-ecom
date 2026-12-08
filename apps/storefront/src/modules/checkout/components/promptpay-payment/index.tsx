@@ -26,6 +26,10 @@ import {
   promptPayExpiryAction,
   promptPayOldIntentAction,
   promptPayPollAction,
+  promptPayRecheckCancelOutcome,
+  promptPayRecheckCheckAction,
+  promptPayRecheckDue,
+  promptPayRecheckIntentAction,
   promptPaySession,
   secondsLeft,
 } from "@lib/util/payment-session"
@@ -124,12 +128,21 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
   const mounted = useRef(true)
   // PAY-29 (กฎข้อ 31d): poll ได้ 401 แล้ว — หยุด poll และตรวจ PI ครั้งเดียวต่อ mount
   const sessionLost = useRef(false)
+  // PAY-38c (กฎข้อ 38i): ตรวจสต็อก/flash ซ้ำระหว่างแสดง QR — tick ของ poll นับจาก QR ค่าใหม่, single-flight, `failed` ติดกัน
+  const recheckTick = useRef(0)
+  const recheckBusy = useRef(false)
+  const recheckFailures = useRef(0)
 
   const session = promptPaySession(cart.payment_collection?.payment_sessions)
   const clientSecret = session?.data?.client_secret as string | undefined
   // PAY-6b: session ถูก authorize แล้ว (guard/webhook) แต่ cart ยังไม่ complete → ชำระแล้ว ไม่ต้องแสดง QR
   const alreadyAuthorized = session?.status === "authorized"
   const polling = !!qr || awaitingOrder
+  // ค่าล่าสุดของ render ให้ interval ของ poll และผลตรวจซ้ำที่กลับมาช้าอ่าน (กฎข้อ 38i(5) — ทิ้งผลเมื่อสถานะเปลี่ยน)
+  const latest = useRef({ qr, clientSecret, awaitingOrder, submitting, renew: false as boolean })
+  useEffect(() => {
+    latest.current = { qr, clientSecret, awaitingOrder, submitting, renew: renew !== null }
+  })
 
   // PAY-6c: ครบเพดานทางสำรอง → หยุดยิง request (polling=false ล้าง timer) แล้วให้ติดต่อร้าน
   const giveUp = useCallback(() => {
@@ -228,6 +241,70 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
       setError(renewed.message)
     }
   }, [stripe, clientSecret, cart, session, awaitOrder])
+
+  /**
+   * PAY-38c (กฎข้อ 38i(2)–(6), ADR-047 ภาคผนวก): ตรวจซ้ำระหว่างแสดง QR — ① อ่าน PI (จ่ายแล้ว → รอ order ไม่ตรวจ) ② ตรวจสต็อก/flash
+   * ③ ไม่ผ่าน → ซ่อน QR ทันทีแล้วยกเลิก PI ด้วย `renewPromptPayQr` เดิม (guard PAY-6 ตรวจ PI ใต้ lock) ไม่เปิด QR ใหม่อัตโนมัติ
+   * ผลที่กลับมาหลังสถานะเปลี่ยน (expire, PAY-27, รอ order, finish, unmount, secret ใหม่) ถูกทิ้ง
+   */
+  const recheckStock = async () => {
+    const shown = latest.current.qr
+    const secret = clientSecret
+    const providerId = session?.provider_id
+    if (!stripe || !secret || !providerId || !shown) return
+    const intentStatus = () =>
+      stripe.retrievePaymentIntent(secret).then(
+        (r) => r?.paymentIntent?.status,
+        () => undefined
+      )
+    const stale = () =>
+      !mounted.current ||
+      latest.current.qr !== shown ||
+      latest.current.clientSecret !== secret ||
+      latest.current.awaitingOrder ||
+      finishing.current ||
+      completeFallback.current ||
+      sessionLost.current
+    recheckBusy.current = true
+    try {
+      const status = await intentStatus()
+      if (stale()) return
+      if (promptPayRecheckIntentAction(status) === "await-order") {
+        setQr(null)
+        return awaitOrder()
+      }
+      const check = await checkCartInventory(cart.id).catch((): CartInventoryCheck => ({ kind: "failed" }))
+      if (stale()) return
+      const next = promptPayRecheckCheckAction(check, recheckFailures.current)
+      recheckFailures.current = next.failures
+      if (next.kind === "login") return leaveExpiredSession()
+      if (next.kind !== "cancel") return
+      setQr(null)
+      setAmountChanged(false)
+      setError(null)
+      setSubmitting(true)
+      const renewed = await renewPromptPayQr(cart, providerId)
+      const after = renewed.status === "error" ? await intentStatus() : undefined
+      if (!mounted.current) return
+      setSubmitting(false)
+      const outcome = promptPayRecheckCancelOutcome(next.reason, renewed.status, after)
+      if (outcome.kind === "await-order") return awaitOrder()
+      if (outcome.kind === "recalculate") return onRecalculate(outcome.code)
+      setError(outcome.text)
+    } finally {
+      recheckBusy.current = false
+    }
+  }
+  // interval ของ poll เรียกฟังก์ชันของ render ล่าสุด (ไม่ใส่ใน deps — ไม่ให้ interval เริ่มนับใหม่ทุก render)
+  const recheckRef = useRef(recheckStock)
+  useEffect(() => {
+    recheckRef.current = recheckStock
+  })
+  // กฎข้อ 38i(1)/(6): นับ tick และ `failed` ติดกันใหม่ทุกครั้งที่ได้ QR ค่าใหม่
+  useEffect(() => {
+    recheckTick.current = 0
+    recheckFailures.current = 0
+  }, [qr])
 
   const showQr = async () => {
     if (alreadyAuthorized) {
@@ -388,6 +465,7 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
         clearInterval(timer)
         return
       }
+      if (latest.current.qr) recheckTick.current++
       // อ่านสถานะล้ม (network) = ยังไม่รู้ → ถือเป็น pending แล้วรอบถัดไปลองใหม่
       const state = await getPromptPayState(cart.id).catch(() => "pending" as const)
       if (state === "unauthorized") {
@@ -406,6 +484,21 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
         setQr(null)
         setAwaitingOrder(false)
         setError(PROMPTPAY_CONFIRM_FAILED)
+      } else if (
+        promptPayRecheckDue({
+          tick: recheckTick.current,
+          qrShown: !!latest.current.qr,
+          poll: action,
+          completeFallback: completeFallback.current,
+          finishing: finishing.current,
+          awaitingOrder: latest.current.awaitingOrder,
+          sessionLost: sessionLost.current,
+          submitting: latest.current.submitting,
+          renewing: latest.current.renew,
+          inFlight: recheckBusy.current,
+        })
+      ) {
+        recheckRef.current()
       }
     }, PROMPTPAY_POLL_MS)
     return () => clearInterval(timer)
