@@ -1207,6 +1207,82 @@ none (แก้เฉพาะ e2e support, script CI และ `ci.yml`)
 - ~~**Q-R55-2**~~ **ตัดสินแล้ว (owner 2026-12-01) = (ก) ไม่ทำ** → อยู่ใน Out of scope ที่ owner ยืนยัน — คำถามเดิม: (ไม่ block) JWT/cookie session ของ admin/customer ใน header ของ trace: (ก) **[แนะนำ]** ไม่ทำ — มีอายุ, backend ของ CI ใหม่ทุก run, trace เก็บเฉพาะ test ที่ล้ม; (ข) ครอบด้วย — `afterAll` ยิง `DELETE /auth/session` + เพิ่มสแกนรูป `Bearer eyJ` (test ส่วนใหญ่ใช้ `request` พร้อม token — งานใหญ่กว่ามาก)
 - **artifact e2e ที่อัปโหลดก่อนมี scanner** (owner 2026-12-01): ลบทั้งหมด (640 ตัว — ลบแล้ว) **ไม่ rotate** `SEED_ADMIN_PASSWORD`
 
+## รอบ 59 — SEC-3 open redirect จาก `params.countryCode` (2026-12-08 — owner สั่ง)
+Status: accepted (owner 2026-12-08 สั่งเข้ารอบ 59) · ตรวจบน develop `a0814cf7`, Next 16.3.8 · เลขกฎต่อจากกฎข้อ 30 (รอบ 55) · AC-311–312
+Goal (owner's words): (ที่มา review #781) redirect ที่ประกอบ path จาก `params.countryCode` ต้องไม่พาออกนอกร้าน (`/%5Cevil.com/...` → `/\evil.com/...` ที่ browser อ่านเป็น `//evil.com`)
+Out of scope: path ที่มี `//` ดิบ (ไม่ encode) — router ของ Next จัดการเอง; `return_to` (CORE-103 `safeReturnTo` เดิม); host header / `X-Forwarded-Host` (backlog รอบ 54 CORE-102 qa O3)
+
+### สาเหตุ (path ใต้ `apps/storefront/src/`)
+- `middleware.ts:109-111` path ที่มี `.` ข้าม middleware ทั้งหมด (`NextResponse.next`) — ไม่ตรวจ segment แรก; path ที่ไม่มี `.` ปลอดภัยอยู่แล้ว เพราะ segment แรกที่ไม่ใช่ประเทศถูก 307 ไป
+  `/<cc><path>` (`:141-146`) ซึ่งอยู่ใน origin เสมอ
+- `/%5Cevil.com/...` (มี `.`) จึงถึง route `app/[countryCode]/...` และ Next decode param → `countryCode = "\evil.com"` → ``redirect(`/${countryCode}/...`)`` = `/\evil.com/...` (browser แปลง `\` เป็น `/` → `//evil.com`)
+  เช่นเดียวกับ `%2F%2F` (→ `//evil.com`) และ `%5C%5C` — **ยังไม่ได้ยิงจริง** (AC-312 เป็นตัวพิสูจน์)
+- จุดที่ประกอบ path จาก countryCode ที่มาจาก URL โดยไม่ตรวจ (grep `redirect(`/`router.push(` บน `a0814cf7`):
+  - server component: `app/[countryCode]/(checkout)/checkout/page.tsx:33,39,50`; `(main)/account/@dashboard/orders/page.tsx:47`; `orders/details/[id]/page.tsx:39`;
+    `(main)/affiliate/{page.tsx:33,earnings/page.tsx:24,payouts/page.tsx:27,profile/page.tsx:18,programs/page.tsx:26,login/page.tsx:15}`
+    (+ `vouchers/page.tsx` เมื่อ CORE-120 #781 เพิ่ม redirect)
+  - server action ที่รับ countryCode จาก `useParams` ของ client: `lib/data/cart.ts:220` (`addToCart` → `loginPathForAddToCart` ไม่ตรวจ — `lib/util/pending-add-to-cart.ts:47`), `:820` (`updateRegion`),
+    `lib/data/customer.ts:554` (`signout`)
+  - client: `modules/checkout/components/promptpay-payment/index.tsx:179`, `modules/group-buy/components/group-page/group-join.tsx:201`,
+    `modules/home/components/campaigns/create-team-button.tsx:27,32`, `modules/layout/components/search/index.tsx:69` และทุก `LocalizedClientLink`/`href` ที่ขึ้นต้น `/${countryCode}`
+  - ปลอดภัยอยู่แล้ว (ไม่ต้องแก้): route handler ที่ต่อ origin หน้า path (`cart/add/route.ts:87,92,125`, `r/[code]/route.ts:53`, `api/payment-return/route.ts:41`) — `${origin}/\evil.com` ยังเป็น origin เดิม;
+    จุดที่ตรวจ `^[a-z]{2}$` แล้ว (`safeCountryCode`, `COUNTRY_CODE_RE` ของ `api/session-expired/route.ts:14`, `portalPath` ของ `lib/data/affiliate-portal.ts:186`, `readPendingAddToCart`, `customer.ts:338` (`resolveRegion`))
+
+### What Medusa already gives us (รอบ 59)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| เลือก region จาก URL | middleware ของ Medusa Next.js Starter (`regionMap` จาก `GET /store/regions`) | extend — ปิดสาขา `.` ที่ข้ามการตรวจ (ไม่มีของ Medusa สำหรับ open redirect ของ storefront) |
+
+### Data model / Workflows / API routes / Admin UI / Storefront
+none (แก้ `middleware.ts` อย่างเดียว — ไม่มี UI)
+
+### Business rules (รอบ 59)
+31. (SEC-3) path ของ storefront ที่ไปถึง route `app/[countryCode]/...` มี segment แรกที่ประกอบ path ภายใน origin ได้เสมอ — ปิดที่ middleware **จุดเดียว**:
+    (a) `middleware.ts` สาขาข้าม (`NextResponse.next` + `withCurrentPath` เดิม) ใช้เฉพาะ path ไฟล์ระดับ root ส่วนเดียวที่ตรง `^/[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$`
+        (`/robots.txt`, `/sitemap.xml`, `/llms.txt` — `app/robots.ts`, `app/sitemap.ts`, `app/llms.txt/route.ts`) แทนเงื่อนไข "มี `.` ที่ใดก็ได้";
+        path อื่นที่มี `.` เข้าสาขาปกติ: segment แรกเป็นประเทศ → `next` + `clearStaleCartCookie` (เช่น `/th/products/a.b` — ผลตามมา: CORE-14 ล้าง cookie cart ค้างที่ path นี้ด้วย ตรงกับ AC-43);
+        ไม่ใช่ประเทศ → 307 ไป `${origin}/<cc><path>` เดิม (ภายใน origin) — `%`, `\` และ `/` ที่ encode ไม่ผ่าน regex จึงไม่ถึง `[countryCode]` ในฐานะ segment แรก
+    (b) ไม่ห่อ `safeCountryCode` ทีละจุด (~20 จุดข้างบน + ทุกลิงก์ — จุดใหม่จะหลุดอีก) และไม่แก้ matcher (prefix ที่ matcher ข้าม เช่น `images`, `api` เป็นตัวอักษร →
+        `/${countryCode}` ขึ้นต้นด้วยตัวอักษรเสมอ ไม่กลายเป็น `//` หรือ `/\`)
+    (c) ไม่มี helper/abstraction ใหม่ — regex อยู่ใน `middleware.ts` (ผู้ใช้ที่เดียว); comment อ้างกฎข้อ 31
+
+### Acceptance criteria (รอบ 59)
+- AC-311 (SEC-3, กฎข้อ 31a) unit Vitest `src/sec-3-open-redirect-middleware.test.ts` (เรียก `middleware` ตรงแบบ `src/core-103-middleware-path.test.ts` — stub `fetch` ของ regions = `th`):
+  (1) Given `GET http://shop.test/%5Cevil.com/affiliate`, `/%2F%2Fevil.com/account/orders?page=99`, `/%5C%5Cevil.com/affiliate`, `/%5Cevil.com` When middleware Then status 307 และ
+      `new URL(location).origin === "http://shop.test"` และ pathname ขึ้นต้น `/th/` (**ล้มบน develop** — ได้ `next` ไม่มี `location`);
+  (2) `/robots.txt`, `/sitemap.xml`, `/llms.txt` → ไม่มี `location`, header `x-middleware-next` = `1`, `x-middleware-request-x-storefront-path` = path นั้น;
+  (3) `/th/products/a.b` → ไม่มี `location` และ forward path (test เดิมของ `core-103-middleware-path` ผ่านโดยไม่แก้); `/foo.bar/baz` → 307 ไป `http://shop.test/th/foo.bar/baz`;
+  (4) `/th/products/a.b` ที่มี cookie `_medusa_cart_id` ไม่มี `_medusa_jwt` → response ลบ `_medusa_cart_id` (ผลของกฎข้อ 31a)
+- AC-312 (SEC-3, กฎข้อ 31) e2e `e2e/sec-3-open-redirect-country.spec.ts` (prod build, `request` fixture ยิงที่ storefront `baseURL` ด้วย `maxRedirects: 0` แล้วตามเองทีละ hop ≤ 5):
+  payload segment แรก `%5Cevil.example`, `%2F%2Fevil.example`, `%5C%5Cevil.example` × path
+  (ก) `/<payload>/affiliate` (ยังไม่ login — หน้า portal redirect ไป login) และ (ข) `/<payload>/account/orders?page=99` (customer ใหม่ 0 order — cookie `_medusa_jwt` ของ `createCustomer`; หน้าเกินหน้าสุดท้าย redirect)
+  Then ทุก hop ที่เป็น 3xx: `new URL(location, <url ของ hop นั้น>).origin === new URL(baseURL).origin` และ `location` ไม่ขึ้นต้น `//`, `/\`, `\`; hop สุดท้ายไม่ใช่ 3xx และ origin เดิม;
+  ไม่มี request ใดออกไป host `evil.example` (`request` ไม่ตามเอง); (ค) `GET /robots.txt` และ `/sitemap.xml` → 200 ไม่ redirect; ผลบน develop บันทึกใน PR (คาดว่าล้ม — ถ้า develop ไม่ล้ม ให้รายงานใน PR ว่ากรณีนี้ยังไม่เกิดจริงและคง test เป็น regression;
+  AC-311 (1) เป็นตัวที่ล้มบน develop แน่นอน); title ของ step/ข้อความ `expect` ไม่มี token (กฎข้อ 30d4)
+
+### Non-functional (รอบ 59)
+- ไม่เพิ่ม request/infra; ไฟล์ root (`robots.txt`, `sitemap.xml`, `llms.txt`) ยังตอบ 200 (AC-311 (2), AC-312 (ค))
+
+### Test plan (รอบ 59)
+| ระดับ | AC |
+|---|---|
+| unit Vitest (เรียก middleware ตรง) | AC-311 |
+| e2e prod build (`request`) | AC-312 |
+
+TDD: AC-311 (1) ล้มบน develop ก่อน · regression: `src/core-103-middleware-path.test.ts`, e2e ที่เปิด path มี `.` หรือ root file (grep `robots`, `sitemap`, `llms`, `\.` ใน `page.goto` ของ `e2e/`),
+`core-102-stale-jwt-401`, `core-14*` (cookie cart ค้าง — AC-43) · ไม่มี UI → ไม่ต้องมี qa REPORT (evidence = ผล test ใน `docs/evidence/r59/SEC-3-tests.txt`)
+
+### Tasks (รอบ 59)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| SEC-3 | (security) middleware: สาขาข้ามของ path ที่มี `.` เหลือเฉพาะไฟล์ root ส่วนเดียว — ปิด open redirect จาก `params.countryCode` ทุกจุด (กฎข้อ 31) | `apps/storefront/src/middleware.ts`, ใหม่ `src/sec-3-open-redirect-middleware.test.ts`, ใหม่ `e2e/sec-3-open-redirect-country.spec.ts` | ~10 LOC + ~150 test | AC-311, AC-312 | PR เอกสารรอบ 59 (ชุดที่ 2) | — |
+
+∥ ทุกตัวของรอบ 59 (ไม่มี PR เปิดที่แตะ `middleware.ts`) · CORE-120 #781 (redirect ใน `vouchers/page.tsx`) ได้การป้องกันจากกฎข้อนี้โดยไม่ต้องแก้ — merge ก่อนหรือหลังก็ได้;
+ถ้า CORE-120 merge ก่อน SEC-3 ให้ builder เพิ่ม path `/<payload>/account/vouchers?page=99` ใน AC-312 (ข)
+
+### Open questions (รอบ 59)
+none
+
 ## Open questions (รอบ 35)
 - **Q-O6** [**ตอบแล้ว: ก — owner 2026-11-18** (placeholder inline เฉพาะบรรทัด build); ไม่เปลี่ยนคำตัดสินข้อ ก] (พบระหว่างวางแผน: `medusa build` โหลด `medusa-config.ts` → guard ของ ADR-010/OPS-7/OPS-21 throw เมื่อ `NODE_ENV=production` แต่ stage build ของ Dockerfile ไม่มี env → image build ล้มถ้าตั้งแค่ `NODE_ENV`):
   (ก) **[แนะนำ]** placeholder inline เฉพาะบรรทัด build ของ Dockerfile (กฎ b; ไม่มี `ALLOW_TEST_PROVIDERS`) — ไม่แตะโค้ด app/guard/ADR; ผลกระทบ: guard env ตัวใหม่ในอนาคตต้องเพิ่ม placeholder ที่ Dockerfile ด้วย (ลืม → job `docker-worker-mode` แดงทันที ไม่หลุดเงียบ), บรรทัด build ยาวขึ้น ~5 ตัวแปร

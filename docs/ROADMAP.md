@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-08 (เปิดรอบ 59 — 9 task + 3 ✕; owner ตอบ Q-R59-1..3 = ไม่แก้/ไม่แก้/ปิด, EV-29 แยก a/b + EV-30 ใหม่ · owner ตอบ Q-R57-C1..C3 · release v0.7.1 = รอบ 58 · ปิดรอบ 58 "บั๊กลูกค้าเห็นจาก backlog" — 8 task 🚀, ตารางรอบ 58 ย้ายไป history) · ก่อนหน้า 2026-12-07 (เปิดรอบ 58) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-12-08 (รอบ 59 เพิ่ม SEC-3, PAY-37, PAY-38a1/a2/b1/b2 — owner สั่ง; ADR-047 accepted (Q-R59-4 = ก, Q-R59-5 = ข) · เปิดรอบ 59 — 9 task + 3 ✕; owner ตอบ Q-R59-1..3 = ไม่แก้/ไม่แก้/ปิด, EV-29 แยก a/b + EV-30 ใหม่ · owner ตอบ Q-R57-C1..C3 · release v0.7.1 = รอบ 58 · ปิดรอบ 58 "บั๊กลูกค้าเห็นจาก backlog" — 8 task 🚀, ตารางรอบ 58 ย้ายไป history) · ก่อนหน้า 2026-12-07 (เปิดรอบ 58) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -12,9 +12,9 @@
   · owner **ยังไม่ go-live**
 - **รอบปัจจุบัน**: **รอบ 59** (เปิด 2026-12-08 — owner อนุมัติขอบเขต) ตารางด้านล่าง · รอบ 58, 57, 56, 55 ปิดแล้ว (history) ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: backlog "ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" · เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging) — คำถามรอบ 59 ตอบครบแล้ว
+- **รอ owner ตัดสิน**: backlog "ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" · เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: deploy production ของ v0.7.1 (จาก < v0.5.0) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
-  go-live (checklist ข้อ 1–17) → **v1.0.0** · รอบ 59: ทุก task เริ่มได้หลัง PR เอกสารรอบ 59 merge (∥ เว้น EV-29b หลัง EV-29a)
+  go-live (checklist ข้อ 1–17) → **v1.0.0** · รอบ 59: ทุก task เริ่มได้หลัง PR เอกสารรอบ 59 merge (∥ เว้น EV-29b หลัง EV-29a; SEC-3, PAY-37 หลัง PR เอกสารชุดที่ 2; PAY-38a1 → a2 → b1 → b2)
 
 ### Release
 
@@ -48,7 +48,8 @@
 
 ## รอบ 59 (เปิด 2026-12-08 — owner อนุมัติ: คำตัดสิน Q-R57-C1..C3 + บั๊กลูกค้าเห็นจาก backlog)
 
-AC-300–310 (ชุดเลขรวม: 09 = 300–302, 01 = 303–305, 06 = 306–307, 02 = 308–310 — ไม่มีเลขว่าง) · evidence `docs/evidence/r59/<TASK>/` · Depends "เอกสาร" = PR เอกสารเปิดรอบ 59 · ∥ ทุกตัว เว้นที่ระบุ
+AC-300–318 (09 = 300–302, 01 = 303–305, 06 = 306–307 + 313–318, 02 = 308–310, 07 = 311–312 — ไม่มีเลขว่าง) · evidence `docs/evidence/r59/<TASK>/` ·
+Depends "เอกสาร" = PR เอกสารเปิดรอบ 59, "เอกสาร 2" = PR เอกสารชุดที่ 2 (SEC-3, PAY-37, PAY-38) · ∥ ทุกตัว เว้นที่ระบุ
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
@@ -61,12 +62,20 @@ AC-300–310 (ชุดเลขรวม: 09 = 300–302, 01 = 303–305, 06 = 
 | EV-29a | 02 | e2e ตะกร้าผสม flow หลัก (manual×2, บัตร, พร้อมเพย์) + `data-line-id`/`data-requires-shipping` — กฎข้อ 44 | เอกสาร | — | ☐ |
 | EV-29b | 02 | e2e ตะกร้าผสม edge/ยกเลิก/คืนเงิน + D2 ค่าส่งของ method Digital ค้าง = "คำนวณในขั้นถัดไป" — กฎข้อ 45 | **EV-29a** | ✓ | ☐ |
 | EV-30 | 02 | cart เปลี่ยนเป็นต้องจัดส่ง → บังคับขั้นที่อยู่ยืนยันที่อยู่จัดส่ง (marker `shipping_address.metadata.billing_copy` อ่านด้วย `*shipping_address`) — กฎข้อ 46 | เอกสาร | ✓ | ☐ |
+| SEC-3 | 07 | open redirect จาก `params.countryCode`: middleware ข้ามเฉพาะไฟล์ root (`/robots.txt` ฯลฯ) ไม่ใช่ทุก path ที่มี `.` — กฎข้อ 31 | เอกสาร 2 | — | ☐ |
+| PAY-37 | 06 | session หมดตอนเพิ่มลงตะกร้า → login แล้ว cookie cart หาย: `expireSession` ล้าง cookie cart พร้อม JWT — กฎข้อ 37 | เอกสาร 2 | ✓ | ☐ |
+| PAY-38a1 | 06 | (backend) `GET /store/carts/:id/inventory-availability` เรียก `confirmVariantInventoryWorkflow` — กฎข้อ 38a | เอกสาร 2 | — | ☐ |
+| PAY-38a2 | 06 | route เดียวกัน: `PROMOTION_ENDED` + cap/สิทธิ์ flash แบบ dry-run (rollback) ของ `reserveForCart_` — กฎข้อ 38a2 | **PAY-38a1** | — | ☐ |
+| PAY-38b1 | 06 | storefront ตรวจก่อน `confirmPayment`/ก่อนเปิด QR + ข้อความตามเหตุ + `holdStockCheck` แก้ e2e คืนเงินเดิม — กฎข้อ 38b–h | **PAY-38a2** | — | ☐ |
+| PAY-38b2 | 06 | e2e สต็อก/flash cap/สิทธิ์หมดระหว่าง review (บัตร+พร้อมเพย์) ไม่มี charge/refund + จ่ายปกติ — AC-317 | **PAY-38b1** | ✓ | ☐ |
 | ~~PAY-35a/35b~~ | 06 | cart ซ้อนเมื่อเพิ่มพร้อมกันตอนยังไม่มี cart | — | — | ✕ owner ไม่แก้ (Q-R59-1) |
 | ~~FS-45~~ | 03 | การ์ด group buy ของสินค้าที่อยู่ใน flash | — | — | ✕ owner ไม่แก้ (Q-R59-2) |
 
 - C3 (Q-R57-C3 = ข) ไม่มี task — แก้ถ้อยคำกฎ 101 spec 09 ใน PR เอกสารรอบ 59 แล้ว
 - **ไฟล์ร่วม** (ตัวที่ merge ทีหลัง sync): `lib/data/cart.ts` PAY-36 (`addToCart`) ↔ EV-30 (`setAddresses`, `retrieveCart`) ·
-  `modules/cart/components/item/index.tsx` CORE-119 ↔ EV-29a · e2e ที่กรอกที่อยู่/สมัคร SFUI-29 ↔ SFUI-30 · `e2e/support/mixed-cart.ts` EV-29a → EV-29b
+  `modules/cart/components/item/index.tsx` CORE-119 ↔ EV-29a · e2e ที่กรอกที่อยู่/สมัคร SFUI-29 ↔ SFUI-30 · `e2e/support/mixed-cart.ts` EV-29a → EV-29b ·
+  PAY-37 ไม่ชนไฟล์ แต่ unit AC-313 (2) เรียก `addToCart` ที่ PAY-36 #786 เปลี่ยน → ตัวหลัง sync แล้วรันซ้ำ · SEC-3 ↔ CORE-120 #781 ไม่ชน (ถ้า #781 merge ก่อน เพิ่ม path vouchers ใน AC-312) ·
+  PAY-38a1 → a2 → b1 → b2 ทีละตัว · b1 ไม่แตะ `lib/data/cart.ts`; แตะ `payment-button`, `promptpay-payment`, e2e คืนเงินเดิม (fs-22/24/28/38, pay-9) — เช็ก diff ของ #782/#786 ก่อนเริ่ม
 - CORE-119 ใช้สินค้าราคา ฿999,999 ที่สร้างใน test · EV-29a บัตร/พร้อมเพย์ต้องใช้ Stripe (ในเครื่องเมื่อมี key — ไม่งั้นรอ CI)
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
@@ -120,7 +129,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 **รอบ 59 — qa ตะกร้าผสม บน `7a03a758` (owner 2026-12-08: เก็บ backlog)**:
 - (D1) แท็บ A อยู่ review, แท็บ B ลบสินค้า → กด "ยืนยัน" ใน A ยังแสดงยอดเก่า + "ชำระเงินด้วยบัตรไม่สำเร็จ" ทั้งที่ PI ถูก cancel (ไม่ตัดเงิน) ต้อง reload เอง —
   ที่น่าสงสัย: `lib/util/place-order-outcome.ts:54`, `modules/checkout/components/payment-button/index.tsx:252-292`, `lib/util/digital-checkout.ts` (`reviewNeedsPaymentStep`)
-- (O2) voucher หมดตอนจ่ายบัตร → Stripe ตัดแล้วคืนอัตโนมัติ ลูกค้าเห็นสองรายการในบัตร (ออกแบบไว้ — บันทึกเพื่อ UX/อีเมลแจ้งลูกค้า)
+- ~~(O2) voucher หมดตอนจ่ายบัตร → Stripe ตัดแล้วคืนอัตโนมัติ ลูกค้าเห็นสองรายการในบัตร~~ → รอบ 59 PAY-38 (ตรวจสต็อกก่อนตัดเงิน; race สั้นที่เหลือยังคืนเงินอัตโนมัติ)
 
 **ปิดรอบ 58 (review/qa/CI #764–#773 — ยังไม่มี task, owner ตัดสิน)**:
 - ชำระเงิน/cart (PAY-32/33/34)
@@ -128,7 +137,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
     `activateCart` ทับ cookie ข้ามแท็บ · nav ไม่อัปเดตข้ามแท็บ
   - ~~(PAY-34 #770) fallback `add-to-cart-error` บอก "สินค้าหมด" ทั้งที่ backend ล้ม · no-JS: `resolveVariantId` คืน 404 "ไม่พบสินค้า" เมื่อ backend ล่ม (qa O-1)~~ → รอบ 59 PAY-36 ·
     no-JS `/order/<id>/confirmed` ค้าง skeleton · test D-1 assert `>=400` ควรเป็นค่าตรง ·
-    หน้า `session_expired` ตั้ง `_medusa_cart_id` ใหม่ (qa #770 O-2 — ยังไม่ยืนยันบน develop)
+    ~~หน้า `session_expired` ตั้ง `_medusa_cart_id` ใหม่ (qa #770 O-2)~~ → รอบ 59 PAY-37
   - (PAY-32 #767 review) ช่วงที่ `completed_at` ถูกตั้งก่อน authorize แล้วถูก compensation ถอนกลับ `getOrSetCart` สร้าง cart ใหม่ทับ cookie ได้ ·
     error 4xx ที่ไม่ใช่ 401/404 แต่เกิดซ้ำ → เพิ่มสินค้าไม่ได้จนกว่าจะ logout · (qa #767) ที่ 375px มีช่องว่างแนวตั้งเหนือ notice `cart-completed-notice`
 - checkout ข้ามแท็บ (CORE-116/117)
@@ -367,6 +376,10 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## คำถามที่รอ owner
 
+- **ตอบแล้ว 2026-12-08 — รอบ 59 ชุดที่ 2 (PAY-38)** (ย้ายไป history ตอนปิดรอบ 59):
+  1. Q-R59-4 = **ก** → ADR-047 accepted: route เรียก `confirmVariantInventoryWorkflow` ของ Medusa
+  2. Q-R59-5 = **ข** → ตรวจ cap/สิทธิ์ต่อคนของ flash (+ `PROMOTION_ENDED`) ใน route เดียวกัน แบบ dry-run ของโค้ด FS-3 เดิม → PAY-38a2
+  3. ตรวจไม่ได้ (backend ล่ม) = ไม่ตัดเงิน ให้ลองใหม่ — owner ยืนยัน
 - **ตอบแล้ว 2026-12-08 — คำถามรอบ 59 (Q-R59-1..3)** (ย้ายไป history ตอนปิดรอบ 59):
   1. Q-R59-1 = **ไม่แก้** → PAY-35a/35b ✕ — cart 2 ใบเมื่อเพิ่มพร้อมกันตอนยังไม่มี cart (2 แท็บ/no-JS ระดับ ms) ยอมรับ;
      ADR-046 (proposed: route `POST /store/customers/me/active-cart` + workflow `acquireLockStep` ต่อ customer) **ถูกลบ** เพราะไม่ได้ใช้ —
