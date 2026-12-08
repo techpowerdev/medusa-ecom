@@ -1148,7 +1148,7 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
               ผลที่ลูกค้าเห็นเหมือนข้อ c2 ทางก่อนเปิด QR (ยอดเปลี่ยน → Medusa ลบ session อีกครั้ง; `qr` = null จึงได้ `notice` ไม่ renew อัตโนมัติ)
         (5) ผลตรวจ/ยกเลิกที่กลับมาหลังสถานะเปลี่ยน (QR หมดอายุ `expire()`, ยอดเปลี่ยน PAY-27, `awaitingOrder`, unmount — `mounted`, หรือ `clientSecret` ไม่ใช่ค่าตอนเริ่มตรวจ)
             → ทิ้งผล ไม่เรียก `renewPromptPayQr` ซ้ำ (กัน renew ซ้อนกับ `expire()`)
-        (6) ตรวจไม่ได้ (`failed`) — **รอ owner Q-R59-6** (ที่เขียนคือข้อแนะนำ ก): นับ `failed` ติดกัน; น้อยกว่า `PROMPTPAY_STOCK_CHECK_MAX_FAILURES = 3` → คง QR ตรวจรอบถัดไป;
+        (6) ตรวจไม่ได้ (`failed`) — **Q-R59-6 = ก (owner 2026-12-08)**: นับ `failed` ติดกัน; น้อยกว่า `PROMPTPAY_STOCK_CHECK_MAX_FAILURES = 3` → คง QR ตรวจรอบถัดไป;
             ครบ 3 (~45 วินาที) → ทำ ③ แล้วแสดง `STOCK_CHECK_QR_FAILED_MESSAGE = "ตรวจสอบสินค้าคงเหลือไม่สำเร็จ ระบบยกเลิกคิวอาร์โค้ดนี้และยังไม่ได้ตัดเงิน กรุณาลองใหม่อีกครั้ง"`
             (`renewed`) หรือ `STOCK_CHECK_FAILED_MESSAGE` เดิม (ยกเลิกไม่ยืนยัน); `available`/`blocked` reset ตัวนับ · owner เลือก ข → ตัดข้อ (6) (คง QR เสมอเมื่อตรวจล้ม) และ AC-319 (2h)
         (7) ตัดสินด้วยฟังก์ชัน pure ใน `lib/util/payment-session.ts` (ถึงรอบตรวจไหม / ผลของ ①② / ผลของ ③) — component แค่ต่อสาย; unit ตารางผลใน AC-319 (1)
@@ -1311,7 +1311,7 @@ PAY-36 ∥ ทุกตัวของรอบ 59 · PAY-37 ∥ ทุกตั
 - ~~Q-R59-4~~ **ตัดสินแล้ว (owner 2026-12-08) = ก** → ADR-047 accepted: route อ่านอย่างเดียวที่เรียก `confirmVariantInventoryWorkflow` ของ Medusa (ไม่ใช่ storefront เทียบ `inventory_quantity` เอง)
 - ~~Q-R59-5~~ **ตัดสินแล้ว (owner 2026-12-08) = ข** → ตรวจ cap/สิทธิ์ต่อคนของ flash (+ `PROMOTION_ENDED`) ใน route เดียวกัน ด้วยโค้ดเดิมของ validate hook แบบ dry-run (กฎข้อ 38a2, PAY-38a2)
 - ~~ตรวจไม่ได้ (5xx/network)~~ **owner ยืนยัน 2026-12-08**: ไม่ตัดเงิน ให้ลองใหม่ (`STOCK_CHECK_FAILED_MESSAGE`)
-- **Q-R59-6 (PAY-38c, กฎข้อ 38i(6))** ตรวจซ้ำระหว่างแสดง QR แล้วตรวจไม่ได้ (backend 5xx/network) — QR เปิดอยู่แล้ว ต่างจากคำตัดสินเดิมที่ยังไม่เปิด QR
+- ~~**Q-R59-6 (PAY-38c, กฎข้อ 38i(6))**~~ **ตอบแล้ว = ก (owner 2026-12-08)** ตรวจซ้ำระหว่างแสดง QR แล้วตรวจไม่ได้ (backend 5xx/network) — QR เปิดอยู่แล้ว ต่างจากคำตัดสินเดิมที่ยังไม่เปิด QR
   ข้อสังเกต: การยกเลิก PI ก็ผ่าน backend — ถ้า backend ล่มจริง ยกเลิกไม่ได้ ทำได้แค่ซ่อน QR
   - ก (แนะนำ) ล้มติดกัน 3 ครั้ง (~45 วินาที) → ซ่อน QR + พยายามยกเลิก PI + `STOCK_CHECK_QR_FAILED_MESSAGE`; ล้มครั้งเดียว (restart/deploy สั้นๆ) ไม่ขัดลูกค้าที่กำลังสแกน
     — ตรงหลัก "ตรวจไม่ได้ = ไม่ตัดเงิน" โดยไม่ไวเกินไป
