@@ -86,7 +86,7 @@ const Item = ({
   // CORE-47 (กฎข้อ 105): /cart < small แต่ละ line เป็นการ์ด — render ครั้งเดียว `tr` เป็น grid 3 คอลัมน์ (รูป | ชื่อ/จำนวน | ราคา)
   // แล้ว `td` เป็น block: รูป row-span 2 ซ้าย, ชื่อ + ตัวเลือก col-span 2 ใช้ความกว้างที่เหลือ, บรรทัดล่าง = ปุ่มลบ/จำนวน + ราคาชิดขวา
   // SFUI-24c (กฎข้อ 159a): ไม่มียอดรวมต่อแถว — ราคาต่อชิ้นอยู่คอลัมน์สุดท้าย (ตำแหน่งเดิมของราคารวม) ทุกขนาดจอ
-  // class ทั้งหมดอยู่ใต้ `type === "full"` และเป็น `max-small:` (≥ small ไม่มี class ใหม่ → ตารางเดิมทุกพิกเซล; preview เท่าเดิม)
+  // class ของการ์ดอยู่ใต้ `type === "full"` และเป็น `max-small:` (preview เท่าเดิม); ≥ small มีเฉพาะความกว้างของกล่องปุ่มลบ + จำนวน (CORE-115/119 ด้านล่าง)
   const card = type === "full"
 
   return (
@@ -150,9 +150,10 @@ const Item = ({
           {/* qa #142 D-2 (CORE-19c): `contents!` ให้ปุ่มลบและข้อความ error เป็น flex item ของแถวนี้ — error ขึ้นบรรทัดใหม่กว้างเต็มเซลล์
               (SFUI-21d: FieldError 14px — `w-max min-w-28 max-w-full` แทน `w-28` เดิมที่บีบเป็น 3 บรรทัด: ไม่มี error กว้าง 112px เท่าเดิม (core-42),
               มี error กล่องกว้างตามข้อความแต่ไม่เกินเซลล์)
-              CORE-115 (กฎข้อ 176): max-w-full (%) ไม่จำกัดความกว้างขั้นต่ำของเซลล์ตาราง — ≥ small จำกัดด้วยความกว้างคงที่ 256px ให้ error ตัดบรรทัด
-              (ไม่ดันคอลัมน์ราคาออกนอกตาราง); < small แถวเป็นการ์ด (block) max-w-full ใช้ได้ */}
-          <div className="flex flex-wrap gap-2 items-center w-max min-w-28 max-w-full small:max-w-64">
+              CORE-115 (กฎข้อ 176): max-w-full (%) ไม่จำกัดความกว้างขั้นต่ำของเซลล์ตาราง — ≥ small จำกัดด้วยความกว้างคงที่ให้ error ตัดบรรทัด
+              (ไม่ดันคอลัมน์ราคาออกนอกตาราง); < small แถวเป็นการ์ด (block) max-w-full ใช้ได้
+              CORE-119 (กฎข้อ 180): small–ก่อน medium (1024–1279) 192px — ราคาต่อชิ้น 6 หลัก + error ยาวสุดไม่ล้นตาราง; ≥ medium คง 256px */}
+          <div className="flex flex-wrap gap-2 items-center w-max min-w-28 max-w-full small:max-w-48 medium:max-w-64">
             <DeleteButton
               id={item.id}
               className="contents!"

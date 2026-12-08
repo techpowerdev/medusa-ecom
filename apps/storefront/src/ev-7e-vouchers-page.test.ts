@@ -22,7 +22,10 @@ const voucher = (i: number, support_contact: string | null = null) => ({
 const renderPage = async (page?: string) => {
   const { default: Vouchers } = await import("./app/[countryCode]/(main)/account/@dashboard/vouchers/page")
   return renderToStaticMarkup(
-    await Vouchers({ searchParams: Promise.resolve(page === undefined ? {} : { page }) })
+    await Vouchers({
+      params: Promise.resolve({ countryCode: "th" }),
+      searchParams: Promise.resolve(page === undefined ? {} : { page }),
+    })
   )
 }
 
