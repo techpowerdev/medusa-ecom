@@ -19,6 +19,20 @@ export function isDigitalOnlyCart(
 }
 
 /**
+ * EV-30 (spec 02 กฎข้อ 46a): key ใน `shipping_address.metadata` — `true` = ที่อยู่จัดส่งคัดลอกจากที่อยู่ใบเสร็จของ cart digital-only
+ * (ลูกค้ายังไม่เคยยืนยันว่าเป็นที่อยู่จัดส่ง) ตั้งโดย `setAddresses` ฝั่ง server เท่านั้น
+ */
+export const SHIPPING_BILLING_COPY_KEY = "billing_copy"
+
+/**
+ * EV-30 (กฎข้อ 46c/e): cart ที่ต้องจัดส่งแต่ที่อยู่จัดส่งยังเป็นสำเนาที่อยู่ใบเสร็จ → ต้องยืนยันที่ขั้น address
+ * digital-only ไม่สน marker; ไม่มี marker (cart ก่อน deploy) = ยืนยันแล้ว
+ */
+export function shippingAddressNeedsConfirm(cart: Pick<CheckoutCart, "items" | "shipping_address">) {
+  return !isDigitalOnlyCart(cart) && cart.shipping_address?.metadata?.[SHIPPING_BILLING_COPY_KEY] === true
+}
+
+/**
  * ขั้น delivery ถือว่าเสร็จ: digital-only ไม่ต้องมี shipping method (AC-3)
  * CORE-35 (spec 01 กฎข้อ 93): ส่ง `options` = รายการที่กรองแล้ว (กฎข้อ 89) → ต้องมี method ที่อยู่ในรายการนั้น
  * (method ค้างที่ถูกกรองออกไม่นับ); ไม่ส่ง = มี method ใดก็ได้ (หน้าตะกร้าที่ไม่มีรายการ option — ปลายทางตรวจซ้ำ)
@@ -33,12 +47,12 @@ export function deliveryStepDone(
 }
 
 /**
- * ขั้นแรกที่ยังไม่เสร็จ: ไม่มีที่อยู่/อีเมล → address; delivery ยังไม่เสร็จ → delivery; ไม่งั้น payment
+ * ขั้นแรกที่ยังไม่เสร็จ: ไม่มีที่อยู่/อีเมล หรือที่อยู่จัดส่งยังไม่ยืนยัน (EV-30 กฎข้อ 46c) → address; delivery ยังไม่เสร็จ → delivery; ไม่งั้น payment
  * CORE-41 (spec 01 กฎข้อ 99): `checkout-form` ส่ง `options` = รายการที่กรองแล้ว (delivery ใช้ `deliveryStepDone(cart, options)`);
  * หน้าตะกร้าไม่ส่ง = พฤติกรรมเดิม
  */
 export function checkoutStep(cart: CheckoutCart, options?: { id: string }[]) {
-  if (!cart.shipping_address?.address_1 || !cart.email) {
+  if (!cart.shipping_address?.address_1 || !cart.email || shippingAddressNeedsConfirm(cart)) {
     return "address"
   }
   return deliveryStepDone(cart, options) ? "payment" : "delivery"
