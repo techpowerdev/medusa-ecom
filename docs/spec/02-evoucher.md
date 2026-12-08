@@ -693,7 +693,7 @@ none (backend ไม่เปลี่ยน)
     (a) marker = `shipping_address.metadata.billing_copy` (ชื่อ constant เดียวใน `lib/util/digital-checkout.ts`) ตั้งโดย `setAddresses` ฝั่ง server เท่านั้น —
         cart digital-only (ตัดสินจาก `items[].requires_shipping` ที่ server อ่าน — กฎข้อ 28b) → `true`; ฟอร์มที่อยู่จัดส่งปกติ → `false` (ส่งค่าเสมอ กัน address เดิมคง `true`
         ถ้า Medusa merge metadata ของ address); `billing_address` ของ digital-only ไม่มี key; **ไม่มี** field/hidden input/query จาก client กำหนด marker
-    (b) `retrieveCart` ขอ `+shipping_address.metadata` ใน default fields (`cart.ts:80-85`) — ถ้า Store API ไม่คืน/ไม่ยอมรับ field นี้ builder หยุดแจ้ง planner
+    (b) `retrieveCart` ขอ `*shipping_address` ใน default fields (`cart.ts:80-85`) — **ห้ามใช้ `+shipping_address.metadata`**: allow-list ของ `/store/carts` ใน Medusa 2.23.1 (`@medusajs/medusa/dist/api/store/carts/query-config.js`) มีแค่ `shipping_address` และ `AllowedFieldFilter` ตัด field ที่ไม่ตรงทิ้งเงียบๆ (review #778); `*shipping_address` ผ่าน allow-list และได้ทุก column รวม `metadata` — unit/e2e ต้องพิสูจน์ว่าอ่าน marker ได้จริง; digital-only ส่ง object เดียวกันเป็น shipping/billing (`cart.ts:631-641`) → copy ก่อนใส่ metadata
         (ทางสำรองที่ planner พิจารณาแล้ว: `cart.metadata` — ไม่เลือกเพราะ `syncCartAffiliateToken` เขียน `cart.metadata` อยู่ด้วยและ marker บน address ถูกล้างพร้อมที่อยู่เองเมื่อเปลี่ยนที่อยู่)
     (c) `checkoutStep(cart)`: cart **ไม่ใช่** digital-only และ marker = `true` → `"address"` (ก่อนตรวจ delivery) — มีผลกับทุกทางที่ใช้ `checkoutStep`/`checkoutRedirectStep` ฝั่ง server:
         `/checkout` ไม่มี step, `?step=delivery|payment|review` → redirect `step=address` (ทำงานโดยไม่มี JS); ปุ่ม `checkout-button` ของ `/cart` ชี้ `step=address`; `?step=address` คงเดิม
@@ -722,7 +722,7 @@ none (backend ไม่เปลี่ยน)
   E4 เลือก Standard แล้วลบ voucher → Standard คงอยู่, `cart-total` = ราคาเสื้อ + 10;
   E5 เสื้อ + Standard แล้วเพิ่ม voucher → Standard คงอยู่, `cart-total` = Σ line + 10;
   API: `POST /store/carts/:id/complete` ของ cart ผสมที่ไม่มี shipping method หรือมีแต่ Digital → 400 ไม่มี order;
-  C1 order ผสมที่ voucher `delivered` แล้ว: admin ยกเลิก order (`POST /admin/orders/:id/cancel`) → 400; คืนเงินบางส่วน (`POST /admin/payments/:id/refund` จำนวน < ยอด) → 200 และ code ยัง `delivered`
+  C1 order ผสมที่ voucher `delivered` แล้ว (fulfillment มี `shipped_at` ตามกฎข้อ 33c/EV-17): admin ยกเลิก order (`POST /admin/orders/:id/cancel`) → 400; คืนเงินบางส่วน (`POST /admin/payments/:id/refund` จำนวน < ยอด) → 200 และ code ยัง `delivered`
 - AC-310 (EV-30, กฎข้อ 46) (1) unit Vitest (mock `medusaFetch`/`sdk`/cookies — แบบ `src/lib/data/set-addresses-field-errors.test.ts`): `setAddresses` cart digital-only → body มี `shipping_address.metadata.billing_copy = true`
   และ `billing_address` ไม่มี key นี้; cart ผสม (ฟอร์มจัดส่ง ติ๊ก/ไม่ติ๊ก `same_as_billing`) → `shipping_address.metadata.billing_copy = false`; FormData ที่แนบ `shipping_address.metadata.billing_copy`/`billing_copy` มาเอง → ไม่มีผลต่อค่าที่ส่ง;
   `checkoutStep`/`checkoutRedirectStep` (เพิ่มใน `src/ev-7c-digital-only-checkout.test.ts` — ไฟล์ test เดิมของ helper): cart ผสม + ที่อยู่ครบ + marker `true` → `"address"` ทุก step (`undefined`, `delivery`, `payment`, `review`) (**ล้มบน develop**),
