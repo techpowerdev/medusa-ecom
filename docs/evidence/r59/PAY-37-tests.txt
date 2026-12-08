@@ -1,0 +1,151 @@
+# PAY-37 — ผล test (spec 06 กฎข้อ 37, AC-313–314) ฐาน origin/develop 62974e5a
+# รันในเครื่อง: prod build (backend :9211 `medusa start`, storefront :8211 `next start`), Node 22.23.4, Playwright 1.64.1
+
+## กฎข้อ 37e — trace `Set-Cookie` ของ `_medusa_cart_id` ใน e2e AC-314 บน develop (ก่อนแก้)
+# ผู้ลบ = GET prefetch ที่ผ่าน middleware (`Path=/; Max-Age=0` = `clearStaleCartCookie`; `removeCartId` ให้ `Max-Age=-1`)
+# response ของ action add-to-cart และ action login ไม่มี `set-cookie` ของ cart เลย → ตรงกับข้อ 3 ของ "สาเหตุ" จึงทำต่อ
+[
+  {
+    "at": 4194,
+    "method": "GET",
+    "path": "/th/cart",
+    "action": false,
+    "requestHadCart": true,
+    "cart": [
+      "_medusa_cart_id=; Path=/; Max-Age=0"
+    ]
+  },
+  {
+    "at": 4198,
+    "method": "GET",
+    "path": "/th",
+    "action": false,
+    "requestHadCart": true,
+    "cart": [
+      "_medusa_cart_id=; Path=/; Max-Age=0"
+    ]
+  },
+  {
+    "at": 4200,
+    "method": "GET",
+    "path": "/th/search",
+    "action": false,
+    "requestHadCart": true,
+    "cart": [
+      "_medusa_cart_id=; Path=/; Max-Age=0"
+    ]
+  },
+  {
+    "at": 4345,
+    "method": "GET",
+    "path": "/th/contact",
+    "action": false,
+    "requestHadCart": true,
+    "cart": [
+      "_medusa_cart_id=; Path=/; Max-Age=0"
+    ]
+  }
+]
+
+## trace เดียวกันหลังแก้ (รอบที่ 5 ของ --repeat-each=5)
+# action add-to-cart (POST /th/products/t-shirt) ลบ cookie cart; action login (request ไม่มี cookie cart) ตั้ง cookie = cart A (CORE-29)
+[
+  {
+    "at": 3015,
+    "method": "POST",
+    "path": "/th/products/t-shirt",
+    "action": true,
+    "requestHadCart": true,
+    "cart": [
+      "_medusa_cart_id=; Path=/; Expires=Tue, 08 Dec 2026 06:48:56 GMT; Max-Age=-1"
+    ]
+  },
+  {
+    "at": 3656,
+    "method": "POST",
+    "path": "/th/account",
+    "action": true,
+    "requestHadCart": false,
+    "cart": [
+      "_medusa_cart_id=cart_01M9A6K4JSWMKTNV28AHP78067; Path=/; Expires=Tue, 15 Dec 2026 06:48:57 GMT; Max-Age=604800"
+    ]
+  }
+]
+
+## RED บน develop — unit `src/pay-37-expire-session-cart.test.ts`
+❯ src/pay-37-expire-session-cart.test.ts (2 tests | 2 failed) 8ms
+     × (1) มี JWT + cart_A → ค่าสุดท้ายของทั้งสอง cookie เป็นการลบ และ revalidate carts + customers 5ms
+     × (2) addToCart สร้าง cart_new แล้ว createLineItem ได้ 401 → redirect login + notice, cookie cart สุดท้าย = ลบ, active_cart_id = cart_new 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/pay-37-expire-session-cart.test.ts > AC-313 expireSession ล้าง cookie cart พร้อม JWT > (1) มี JWT + cart_A → ค่าสุดท้ายของทั้งสอง cookie เป็นการลบ และ revalidate carts + customers
+AssertionError: expected false to be true // Object.is equality
+ ❯ src/pay-37-expire-session-cart.test.ts:91:40
+ FAIL  src/pay-37-expire-session-cart.test.ts > AC-313 expireSession ล้าง cookie cart พร้อม JWT > (2) addToCart สร้าง cart_new แล้ว createLineItem ได้ 401 → redirect login + notice, cookie cart สุดท้าย = ลบ, active_cart_id = cart_new
+AssertionError: expected false to be true // Object.is equality
+ ❯ src/pay-37-expire-session-cart.test.ts:113:40
+      Tests  2 failed (2)
+
+## RED บน develop — e2e `e2e/pay-37-session-expired-cart-cookie.spec.ts` (soft assertion ให้เดินจนจบเพื่อเก็บ trace)
+Error: response ของ action ลบ _medusa_cart_id   (expected true, received false)
+Error: หน้า login ไม่มี cookie cart             (expected undefined, received cart_…)
+Error: cookie cart หลัง login                   (expected cart A, received undefined)
+
+## GREEN — unit storefront ทั้งชุด (vitest run)
+ Test Files  204 passed (204)
+      Tests  2767 passed (2767)
+
+## GREEN — e2e AC-314 --repeat-each=5
+  ✓  1 [chromium] › e2e/pay-37-session-expired-cart-cookie.spec.ts:35:5 › AC-314: session หมดตอนเพิ่มลงตะกร้า → action ลบ cookie cart → login แล้วได้ cart A ที่มีสินค้าที่กด (4.0s)
+  ✓  2 [chromium] › e2e/pay-37-session-expired-cart-cookie.spec.ts:35:5 › AC-314: session หมดตอนเพิ่มลงตะกร้า → action ลบ cookie cart → login แล้วได้ cart A ที่มีสินค้าที่กด (4.2s)
+  ✓  3 [chromium] › e2e/pay-37-session-expired-cart-cookie.spec.ts:35:5 › AC-314: session หมดตอนเพิ่มลงตะกร้า → action ลบ cookie cart → login แล้วได้ cart A ที่มีสินค้าที่กด (3.8s)
+  ✓  4 [chromium] › e2e/pay-37-session-expired-cart-cookie.spec.ts:35:5 › AC-314: session หมดตอนเพิ่มลงตะกร้า → action ลบ cookie cart → login แล้วได้ cart A ที่มีสินค้าที่กด (3.9s)
+  ✓  5 [chromium] › e2e/pay-37-session-expired-cart-cookie.spec.ts:35:5 › AC-314: session หมดตอนเพิ่มลงตะกร้า → action ลบ cookie cart → login แล้วได้ cart A ที่มีสินค้าที่กด (4.6s)
+  5 passed (22.1s)
+
+## regression e2e (ทุกทางที่เรียก expireSession + ที่ระบุใน test plan)
+  ✓   1 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:34:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง (799ms)
+  ✓   2 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:65:5 › AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บัญชีใน nav (client navigation) → หน้า login พร้อม notice, cookie ถูกล้าง (514ms)
+  ✓   3 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:86:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า (3.1s)
+  ✓   4 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:131:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง (2.8s)
+  ✓   5 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404) (640ms)
+  ✓   6 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404) (630ms)
+  ✓   7 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:195:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c) (802ms)
+  ✓   8 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:221:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม (1.0s)
+  ✓   9 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): PDP กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) (2.1s)
+  ✓  10 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): collection กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) (659ms)
+  ✓  11 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): cart กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query) (739ms)
+  ✓  12 [chromium] › e2e/core-103-login-return-to.spec.ts:57:5 › AC-208 (ข): หน้าบัญชีย่อย + token ค้าง (401) → login พร้อม return_to ของหน้าย่อย → กลับหน้าย่อย (850ms)
+  ✓  13 [chromium] › e2e/core-103-login-return-to.spec.ts:82:5 › AC-208 (ค): หน้ากลุ่มที่มี query กด join (ยังไม่ login) → login → กลับหน้ากลุ่มพร้อม query เดิม (1.1s)
+  ✓  14 [chromium] › e2e/core-103-login-return-to.spec.ts:94:5 › AC-208 (ง): ลิงก์บัญชีบนหน้า auth (verify-account / หน้า login เอง) ไม่พก return_to ของหน้า auth (328ms)
+  ✓  15 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/account/register → login แล้วอยู่ /th/account (887ms)
+  ✓  16 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/account/reset-password?token=x → login แล้วอยู่ /th/account (929ms)
+  ✓  17 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/verify-account?token=x → login แล้วอยู่ /th/account (726ms)
+  ✓  18 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/affiliate/login → login แล้วอยู่ /th/account (920ms)
+  ✓  19 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/api/session-expired?country_code=th → login แล้วอยู่ /th/account (759ms)
+  ✓  20 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=//evil.example/th → login แล้วอยู่ /th/account (1.5s)
+  ✓  21 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=https://evil.example/th → login แล้วอยู่ /th/account (1.1s)
+  ✓  22 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/\evil.example → login แล้วอยู่ /th/account (620ms)
+  ✓  23 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/products/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa → login แล้วอยู่ /th/account (726ms)
+  ✓  24 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:39:5 › AC-209 (ก): guest เพิ่มลงตะกร้าบน PDP (+ query) → login → กลับ PDP เดิมตรงตัว เห็น cart-added-notice และ cart มีสินค้า (4.0s)
+  ✓  25 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:91:5 › AC-209 (ข): return_to ไม่ปลอดภัย/หน้า auth → login แล้วไป /cart ตามเดิม (2.2s)
+  ✓  26 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:105:5 › AC-209 (ค): เพิ่มล้มหลัง login (variant ไม่มีจริง) + return_to → add-variant-error ตามเดิม ไม่กลับหน้าเดิม (901ms)
+  ✓  27 [chromium] › e2e/core-14c-login-foreign-cart.spec.ts:26:5 › AC-76: login ขณะมี cookie cart ของ customer อื่น → login สำเร็จ, cookie ไม่ชี้ cart ของคนอื่น, cart นั้นยังเป็นของเจ้าของเดิม (1.5s)
+  ✓  28 [chromium] › e2e/core-14g-action-stale-jwt.spec.ts:102:5 › AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ยนจำนวน/ลบโค้ด/ใส่โค้ด/ลบสินค้า → SIGN_IN_AGAIN_MESSAGE แถวสินค้ายังอยู่ (5.2s)
+  ✓  29 [chromium] › e2e/core-29-restore-cart.spec.ts:142:5 › AC-122: ลบ JWT → login ใหม่ได้ตะกร้าเดิม; cart ที่ complete แล้วไม่ถูกกู้; key อื่นใน metadata ยังอยู่ (8.1s)
+  ✓  30 [chromium] › e2e/core-29-restore-cart.spec.ts:192:5 › AC-122: active_cart_id ของ A ชี้ cart ของ B → login สำเร็จ ไม่มี cookie cart และ cart ของ B ยังเป็นของ B (2.1s)
+  ✓  31 [chromium] › e2e/core-29-restore-cart.spec.ts:217:5 › AC-122: browser มี cookie cart D ของ A อยู่แล้วตอน login → cookie ยังเป็น D (ไม่ทับด้วย active_cart_id) (3.3s)
+  ✓  32 [chromium] › e2e/core-30-login-return.spec.ts:30:5 › AC-123: หน้ากลุ่ม — ไม่ login กด join → login พร้อม return_to → กลับหน้ากลุ่ม ไม่มี membership ใหม่ (1.7s)
+  ✓  33 [chromium] › e2e/core-30-login-return.spec.ts:52:5 › AC-123: return_to ถูกแก้เป็น URL ภายนอก → login แล้วอยู่ที่ /th/account (1.8s)
+  ✓  34 [chromium] › e2e/core-30-login-return.spec.ts:61:5 › AC-123: หน้าแรก — ไม่ login กดสร้างทีม → login แล้วกลับ /th และจำนวนทีมไม่เพิ่ม (5.0s)
+  ✓  35 [chromium] › e2e/pay-12-cart-error-notice.spec.ts:21:5 › AC-25: cart-error-notice ภาษาไทยต่อค่า error และไม่แสดงเมื่อค่าไม่รู้จัก (7.1s)
+  ✓  36 [chromium] › e2e/pay-12-cart-error-notice.spec.ts:83:5 › AC-25 (D-1, D-2): session หมดอายุ → login โดยไม่มี client_secret แล้วจบ flow (13.6s)
+  ✓  37 [chromium] › e2e/pay-18-cart-error-notice-clear.spec.ts:18:5 › AC-31: แก้จำนวนสำเร็จ → cart-error-notice หายและ URL ไม่มี error (3.1s)
+  ✓  38 [chromium] › e2e/pay-29-place-order-session-expired.spec.ts:24:5 › AC-230: manual + JWT ใช้ไม่ได้ กด submit-order-button → login + session_expired + return_to ขั้น review, cookie ถูกล้าง, login → review (4.3s)
+  ✘  39 [chromium] › e2e/pay-29-promptpay-session-expired.spec.ts:25:5 › AC-231: QR แสดงอยู่ + JWT ใช้ไม่ได้ + จ่ายแล้ว → /th/account?notice=payment_received, login → orders มี order ยอดของ cart (1.3m)
+  1 failed
+  38 passed (2.8m)
+# pay-29-promptpay-session-expired: ครั้งแรกล้มที่ขั้น "order จาก webhook" เพราะยังไม่รัน `stripe listen`; รันใหม่หลังตั้ง webhook ตาม ci.yml → ✓ 1 passed
+# รวม: 39/39 ผ่าน
+
+## lint / typecheck
+pnpm lint → exit 0 (storefront 0 errors) · pnpm typecheck → exit 0

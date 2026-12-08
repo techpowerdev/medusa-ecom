@@ -985,12 +985,15 @@ evidence `docs/evidence/r58/{PAY-32,PAY-33,PAY-34}/` (ไฟล์ผล test `d
 ## Follow-up รอบ 59 — ข้อความเมื่อเพิ่มลงตะกร้าล้ม (2026-12-08 — owner อนุมัติ)
 Status: PAY-36 accepted · PAY-37 accepted (owner 2026-12-08 สั่งเข้ารอบ 59) · ที่มา: backlog "ปิดรอบ 58" (qa #770 O-1, PAY-34) — ยังจริงบน `7a03a758`;
 PAY-37 จาก qa #786 O-1 (ทำซ้ำบน develop 6/6) + qa #770 O-2 · PAY-38 owner อนุมัติทาง ก + Q-R59-4 = ก (ADR-047 accepted) + Q-R59-5 = ข (ตรวจ cap/สิทธิ์ flash ด้วย) 2026-12-08 ·
-ต่อจากกฎข้อ 35; AC-306–307 + AC-313–318 (AC-300–302 = spec 09, AC-303–305 = spec 01, AC-308–310 = spec 02, AC-311–312 = spec 07)
+PAY-38c owner อนุมัติ 2026-12-08 (ตรวจซ้ำระหว่างแสดง QR — ADR-047 ภาคผนวก) ·
+ต่อจากกฎข้อ 35; AC-306–307 + AC-313–320 (AC-300–302 = spec 09, AC-303–305 = spec 01, AC-308–310 = spec 02, AC-311–312 = spec 07)
 Goal (owner's words): (PAY-36) เพิ่มลงตะกร้าล้มเพราะระบบ ต้องไม่บอก "สินค้าหมด"/"ไม่พบสินค้า" ·
 (PAY-37) session หมดตอนเพิ่มลงตะกร้า → login ใหม่แล้วตะกร้าใน browser ต้องเป็นตะกร้าที่มีสินค้านั้น (ไม่ใช่ 0) ·
 (PAY-38) ตรวจสต็อกทุก line ของ cart (+ cap/สิทธิ์ต่อคนของ flash — Q-R59-5) ทันทีก่อนตัดเงิน (ก่อน `confirmPayment` ของบัตร, ก่อนสร้าง/แสดง QR พร้อมเพย์) ไม่พอ → แจ้งลูกค้าภาษาไทยและไม่ตัดเงิน;
 ตรวจไม่ได้ (backend ล่ม) = ไม่ตัดเงิน ให้ลองใหม่ (owner ยืนยัน 2026-12-08);
-ไม่เปลี่ยนบัตรเป็น manual capture (ไม่เลือกทาง ข); ยอมรับ race ช่วงสั้น — คืนเงินอัตโนมัติเดิม (กฎข้อ 7) เป็นตาข่าย
+ไม่เปลี่ยนบัตรเป็น manual capture (ไม่เลือกทาง ข); ยอมรับ race ช่วงสั้น — คืนเงินอัตโนมัติเดิม (กฎข้อ 7) เป็นตาข่าย ·
+(PAY-38c, owner 2026-12-08) QR พร้อมเพย์อยู่ได้ 10 นาที — ของหมดระหว่างนั้นแล้วลูกค้าสแกนจ่าย = คืนเงินพร้อมเพย์ที่ลูกค้าต้องส่งเลขบัญชีเอง →
+ตรวจซ้ำระหว่างแสดง QR ไม่พอ → ยกเลิก PaymentIntent ทันที ซ่อน QR และแจ้งลูกค้าภาษาไทยตามเหตุ
 Out of scope: **PAY-35 ✕ — owner 2026-12-08 Q-R59-1 = ไม่แก้**: ยังไม่มี cart แล้วเพิ่มสินค้าพร้อมกัน (2 แท็บ/ยิงซ้ำ/no-JS) ได้ cart 2 ใบ ใบหนึ่งกำพร้า —
 Medusa 2.23.1 ไม่มี get-or-create cart ของลูกค้า (`POST /store/carts` สร้างใหม่ทุกครั้ง) ทางที่ปิดได้จริงต้องเพิ่ม route + workflow ใช้ Locking module ฝั่ง backend
 ซึ่ง owner ไม่เอา (เกิดยาก — ต้องยิงพร้อมกันระดับ ms); ADR-046 (proposed) ถูกลบ — เหตุผลบันทึกใน ROADMAP "คำถามที่รอ owner" (ย้ายไป `docs/roadmap/history.md` ตอนปิดรอบ 59) และ ADR-019 คงบันทึก "ค่าหลังสุดชนะ" เดิม ·
@@ -1024,12 +1027,14 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
 | (PAY-38) auth + เป็นเจ้าของ cart | `authenticate("customer")` ของ `/store/carts*` (CORE-6) + `cartFromPath` (ADR-013) ครอบ path ลูกของ `/store/carts/:id` (`api/store/ownership/middlewares.ts:79-80`) | use as-is — ไม่เพิ่ม middleware |
 | (PAY-38) cap/สิทธิ์ต่อคนของ flash, promotion หมดอายุ | Medusa ไม่มี (module `flash_sale` ของเรา FS-3; `listActivePromotions` ของ Promotion module ผ่าน `assertPromotionsActive`) | extend ของเรา — dry-run ของ `reserveForCart_` (rollback) + เรียก `assertPromotionsActive` ตรง (กฎข้อ 38a2) |
 | (PAY-38) คืนเงินเมื่อ complete ล้ม | `compensatePaymentIfNeededStep` | use as-is (ตาข่ายของ race) |
+| (PAY-38c) ยกเลิก PaymentIntent ของ QR ที่แสดงอยู่ | `POST /store/payment-collections/:id/payment-sessions` → `createPaymentSessionsWorkflow` ลบ session เดิมก่อนสร้างใหม่ (`deletePaymentSessionsWorkflow` — core-flows 2.23.1 `payment-collection/workflows/create-payment-session.js:129-140`) → `deletePaymentSession` (`@medusajs/payment` `services/payment-module.js:217-219`) → provider `deletePayment` → `stripe.paymentIntents.cancel` (`@medusajs/payment-stripe` `dist/core/stripe-base.js:190-207,225-231`; PI `succeeded` ไม่ throw แต่ session ถูกลบ) + guard ของเรา `guardPaidStripeSession` (PAY-6 — `api/store/payment-collections/stripe-session-guard.ts`, ลงทะเบียน `api/middlewares.ts:72-73`) ตรวจ PI ใต้ lock ก่อนลบ: จ่ายแล้ว/`processing` → 409 `PAYMENT_ALREADY_COMPLETED` | use as-is — ทางเดียวกับ `expire()` ของ PAY-2 (`renewPromptPayQr` → `renewPromptPaySession`); ไม่เพิ่ม route ไม่เรียก Stripe ตรง (กฎข้อ 4); Store API ไม่มี route ลบ session (`payment-sessions/[session_id]/route.js` มีแค่ POST client data) |
 | (PAY-37) ย้าย cart ให้ customer หลัง login | `POST /store/carts/:id/customer` (`transferCart`) + `customer.metadata` (hint `active_cart_id` ของ ADR-019) | ใช้ตามเดิม — แก้แค่จังหวะล้าง cookie ฝั่ง storefront (ไม่มีของ Medusa สำหรับ cookie ของ Next) |
 
 ### Data model / Workflows / API routes
 - Data model / workflow ใหม่: none (PAY-38 ใช้ `confirmVariantInventoryWorkflow` ของ Medusa ตรง; flash ใช้ method ใหม่ `previewReserveForCart` ของ `FlashSaleModuleService` ที่ rollback เสมอ — ไม่มี migration)
 - API (PAY-38a1/a2): `GET /store/carts/:id/inventory-availability` — auth `customer` + ownership จาก middleware เดิม;
   response 200 `{ available: true } | { available: false, code: "PROMOTION_ENDED" | "FLASH_SOLD_OUT" | "FLASH_LIMIT_EXCEEDED" | "INSUFFICIENT_INVENTORY" }` (กฎข้อ 38a, 38a2)
+- PAY-38c: route/workflow ใหม่ none — ยกเลิก PI ด้วย `POST /store/payment-collections/:id/payment-sessions` ของ Medusa (auth `customer` CORE-6 + ownership `api/store/ownership/middlewares.ts:82-85` + guard เดิม) ผ่าน `renewPromptPayQr`
 
 ### Business rules (รอบ 59)
 36. (PAY-36) ข้อความเมื่อเพิ่มลงตะกร้าล้มบอกเหตุตรงกับที่เกิด:
@@ -1107,7 +1112,8 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
         `promptPayExpiryAction(current.paymentIntent?.status) === "keep-polling"` (`lib/util/payment-session.ts:56` — จ่ายแล้ว/กำลังประมวลผล) → ทางจ่ายแล้วเดิม
         (`openQr` คืน `paid` → `setAwaitingOrder(true)`/`awaitOrder` — `open-qr.ts:26`) **ไม่ตรวจ**; มิฉะนั้นเรียก (b) **หลัง** `retrievePaymentIntent` และ**ก่อน** `openQr`:
         ไม่ใช่ `"available"` → แสดงตามข้อ c2 (inventory/failed ที่ `promptpay-payment-error-message`) ไม่ render `promptpay-qr` ไม่ confirm PI; `"unauthorized"` → path เดียวกับข้อ d;
-        `openQr(` ใน `modules/checkout/` มีจุดเรียกเดียว (`:243`) — static test ล็อกว่ามี `checkCartInventory` ก่อนจุดนี้ในฟังก์ชันเดียวกัน; QR ที่เปิดอยู่แล้วตอนสต็อกหมด = race ที่ owner ยอมรับ
+        `openQr(` ใน `modules/checkout/` มีจุดเรียกเดียว (`:243`) — static test ล็อกว่ามี `checkCartInventory` ก่อนจุดนี้ในฟังก์ชันเดียวกัน;
+        QR ที่เปิดอยู่แล้วตอนสต็อกหมด → ตรวจซ้ำระหว่างแสดง QR แล้วยกเลิก PI (ข้อ i — PAY-38c; ถ้อยคำเดิม "race ที่ owner ยอมรับ" ใช้ไม่ได้แล้ว — owner 2026-12-08)
     (f) ไม่ครอบ: หน้าจ่ายของ order group buy (`modules/order/components/order-pay/*` — order สร้างและจองสต็อกแล้ว), วิธีจ่าย manual (ไม่ตัดเงิน — ได้ error เดิมตอน complete);
         บัตรที่ต้อง 3DS แบบ redirect ตรวจก่อน `confirmPayment` เหมือนกัน (ครอบอยู่แล้ว)
     (g) ปุ่มจ่ายกันกดซ้ำตามเดิม (`submitting` ครอบช่วงตรวจด้วย) — ไม่มี state ใหม่นอกจากผลของ (b)
@@ -1117,6 +1123,40 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
         — ตาข่ายของกฎข้อ 7 และ FS-35 ยังถูกทดสอบ; ไฟล์ที่ต้องแก้ (grep จาก `a0814cf7`): `fs-22-refunded-notice` (a)(b), `pay-9-refunded-cart-repay`, `fs-38-cart-reprice-retry`,
         `fs-28-flash-ended` (ส่วนบัตรที่ตัดเงินแล้ว), `fs-24-card-race-refund` (สองลูกค้ากดพร้อมกัน — ตรวจผ่านทั้งคู่แล้วแพ้ race จริง; แก้เฉพาะถ้าล้ม) — builder grep เพิ่ม
         (`placeOrder(` ของลูกค้าอื่น/`stocked_quantity`/`ends_at` ระหว่างอยู่ขั้น review ที่จ่ายบัตร/พร้อมเพย์) และระบุรายการครบใน PR; `core-76-*`, `flash-sale-fs15` (manual) ไม่กระทบ
+    (i) (PAY-38c — owner 2026-12-08; ADR-047 ภาคผนวก) **ตรวจซ้ำระหว่างแสดง QR พร้อมเพย์**: QR อยู่ได้ 10 นาที (`promptpay-payment/index.tsx:67-70`, `promptPayDeadline`)
+        ของหมดระหว่างนั้นแล้วลูกค้าสแกน = Medusa คืนเงินพร้อมเพย์แบบ `requires_action` (ลูกค้าต้องส่งเลขบัญชีเอง) → ตรวจซ้ำแล้ว**ยกเลิก PI ก่อนลูกค้าสแกน**:
+        (1) จังหวะ: ใช้ interval ของ poll เดิม (`:360-393`, `PROMPTPAY_POLL_MS` = 3 วินาที — `lib/util/payment-session.ts:10`) ไม่ตั้ง timer ใหม่; ตรวจทุก
+            `PROMPTPAY_STOCK_RECHECK_EVERY = 5` tick (= 15 วินาที; ค่าคงที่ใหม่ใน `payment-session.ts`) นับจาก `setQr` ค่าใหม่ (reset ตัวนับทุกครั้งที่ได้ QR ใหม่)
+            เฉพาะ tick ที่: `qr` แสดงอยู่, ผล poll ของ tick นั้น = `"wait"` (`promptPayPollAction` — ไม่ใช่ complete/refunded/fail), ไม่ `completeFallback`/`finishing`/`awaitingOrder`/
+            `sessionLost`/`submitting`/`renew` และไม่มีการตรวจซ้ำค้างอยู่ (ref single-flight) → ไม่เกิน 40 ครั้งต่อ QR (เหตุผลที่ไม่ตรวจทุก 3 วินาที: การตรวจ flash ของข้อ a2
+            ถือ row lock ใน transaction ที่ rollback — ทุก 3 วินาทีต่อลูกค้าที่เปิด QR จะชนคิวกับ checkout flash จริงในช่วง load สูง)
+        (2) ลำดับ (เหตุผลเดียวกับข้อ d0): ① `stripe.retrievePaymentIntent(clientSecret)` → `promptPayExpiryAction` = `keep-polling` (`succeeded`/`processing`) → `setQr(null)` + `awaitOrder()`
+            **ไม่ตรวจ**; อ่านไม่ได้ → ตรวจต่อ (ด่านจริงคือ guard ในขั้น ③); ② `checkCartInventory(cart.id)` (ข้อ b): `available` → ไม่ทำอะไร; `unauthorized` → `leaveExpiredSession()` เดิม
+            (กฎข้อ 31d — ไม่ยกเลิก PI เพิ่ม); `blocked` → ③; `failed` → (6)
+        (3) ③ ยกเลิก: `setQr(null)` **ก่อน** รอ backend (ซ่อน QR ทันที) + `setSubmitting(true)` → `renewPromptPayQr(cart, session.provider_id)` เดิม (`:57-65` — route สร้าง session ของ Medusa:
+            guard `guardPaidStripeSession` ตรวจ PI ใต้ lock → Medusa ลบ session เดิม → provider `deletePayment` → `paymentIntents.cancel`; ดูตาราง "What Medusa already gives us") —
+            **ไม่เพิ่ม route ไม่เรียก Stripe ตรง** (กฎข้อ 4); ผล:
+            - `renewed` → PI เดิม `canceled` (session ใหม่ที่ได้เป็น PI ที่ยังไม่ confirm — ไม่มี QR สแกนไม่ได้) → แสดงตาม (4)
+            - `already-paid` (409 `PAYMENT_ALREADY_COMPLETED` — ลูกค้าจ่าย/`processing` ในช่วงหลัง ①) → `awaitOrder()` ไม่แสดงข้อความสต็อก (ทางจ่ายแล้วเดิม: webhook/placeOrder/คืนเงินตามกฎข้อ 7)
+            - `error` → อ่าน PI อีกครั้ง: `keep-polling` → `awaitOrder()` (เช่น 409 `PAYMENT_COLLECTION_RESET` หลัง Medusa คืนเงินแล้ว — ทาง finish/refunded เดิมตัดสิน);
+              สถานะอื่น/อ่านไม่ได้ → แสดงตาม (4) แบบ "ยกเลิกไม่ยืนยัน" (QR ซ่อนแล้ว PI เดิมอาจยัง `requires_action` — ลูกค้าที่สแกนไว้ก่อนแล้วจ่ายได้ตาข่ายคืนเงินกฎข้อ 7)
+        (4) แสดงผล (ไม่ render `promptpay-qr`; **ไม่เปิด QR ใหม่อัตโนมัติ** — state ใหม่ (เช่น `stockBlocked`) ไม่ผ่าน `renew`/`autoShown` ของ PAY-27; ปุ่มเดิม (`dataTestId`)
+            กลับมา กดแล้วไป `showQr` → ตรวจใหม่ตามข้อ e):
+            - `INSUFFICIENT_INVENTORY` + `renewed` → ข้อความใหม่ `STOCK_CHECK_QR_CANCELED_MESSAGE = "สินค้าบางรายการในตะกร้ามีไม่พอแล้ว ระบบยกเลิกคิวอาร์โค้ดนี้และยังไม่ได้ตัดเงิน กรุณาแก้ไขตะกร้าแล้วชำระเงินใหม่"`
+              (ไฟล์ `lib/util/insufficient-inventory.ts`) ที่ `promptpay-payment-error-message`; ยกเลิกไม่ยืนยัน → `STOCK_CHECK_INSUFFICIENT_MESSAGE` เดิม (ข้อ c)
+            - `FLASH_SOLD_OUT`/`FLASH_LIMIT_EXCEEDED`/`PROMOTION_ENDED` → หลัง ③ (ทุกผลที่ไม่ไป `awaitOrder`) เรียก `onRecalculate(code)` ทางเดียวกับข้อ c2 (prop ที่ PAY-38b1 ส่งมา)
+              ผลที่ลูกค้าเห็นเหมือนข้อ c2 ทางก่อนเปิด QR (ยอดเปลี่ยน → Medusa ลบ session อีกครั้ง; `qr` = null จึงได้ `notice` ไม่ renew อัตโนมัติ)
+        (5) ผลตรวจ/ยกเลิกที่กลับมาหลังสถานะเปลี่ยน (QR หมดอายุ `expire()`, ยอดเปลี่ยน PAY-27, `awaitingOrder`, `finishing`/`completeFallback`, unmount — `mounted`, หรือ `clientSecret` ไม่ใช่ค่าตอนเริ่มตรวจ)
+            → ทิ้งผล ไม่เรียก `renewPromptPayQr` ซ้ำ (กัน renew ซ้อนกับ `expire()`)
+        (6) ตรวจไม่ได้ (`failed`) — **Q-R59-6 = ก (owner 2026-12-08)**: นับ `failed` ติดกัน; น้อยกว่า `PROMPTPAY_STOCK_CHECK_MAX_FAILURES = 3` → คง QR ตรวจรอบถัดไป;
+            ครบ 3 (~45 วินาที) → ทำ ③ แล้วแสดง `STOCK_CHECK_QR_FAILED_MESSAGE = "ตรวจสอบสินค้าคงเหลือไม่สำเร็จ ระบบยกเลิกคิวอาร์โค้ดนี้และยังไม่ได้ตัดเงิน กรุณาลองใหม่อีกครั้ง"`
+            (`renewed`) หรือ `STOCK_CHECK_FAILED_MESSAGE` เดิม (ยกเลิกไม่ยืนยัน); `available`/`blocked` reset ตัวนับ
+        (7) ตัดสินด้วยฟังก์ชัน pure ใน `lib/util/payment-session.ts` (ถึงรอบตรวจไหม / ผลของ ①② / ผลของ ③) — component แค่ต่อสาย; unit ตารางผลใน AC-319 (1)
+        (8) ไม่ครอบ: หน้าจ่าย order group buy (`order-pay` — ข้อ f), บัตร (ตัดเงินตอน confirm — ไม่มีช่วงค้าง), TOCTOU ระหว่าง guard กับ `paymentIntents.cancel`
+            (PI `succeeded` ในช่วง ms นั้น → `deletePayment` ไม่ throw แต่ลบ session — ตาข่าย D ของกฎข้อ 7A `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` เหมือน `expire()` เดิม)
+        (9) e2e เดิมที่แสดง QR แล้วทำให้สต็อก/สิทธิ์ flash หมดก่อนจ่าย (รายการของข้อ h + `payments-promptpay-race`, `pay-28-cart-edit-paid-guard`) อาจถูกตรวจซ้ำยกเลิก
+            ก่อนจ่ายเมื่อเกิน 15 วินาที → builder ใช้ `holdStockCheck` กับการตรวจซ้ำ (จ่ายระหว่าง hold → ①/guard ไปทางจ่ายแล้ว) ให้ได้ race ที่เหลือจริง; test ที่ `page.clock.runFor`
+            ระหว่าง QR แสดง (`pay-11-promptpay-refund-reason`, `payments-promptpay-fallback-cap`) ต้องนับรอบตรวจซ้ำด้วย — ระบุรายการที่แก้ใน PR
 - (PAY-35 ✕ ไม่มีกฎ — ดู Out of scope; ถ้ากลับมาทำ: ทางที่ปิดได้จริงคือ route ใต้ `/store/customers/me` + workflow `acquireLockStep` ต่อ customer
   ที่ส่ง `sales_channel_id` จาก scope ของ publishable key (review #778) — ต้องเขียน ADR ใหม่)
 
@@ -1133,13 +1173,13 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
   เคสเกินสต็อกเดิมของไฟล์, `core-24-pdp-quantity` และ `flash-sale-fs19` ยังได้ `ADD_TO_CART_FAILED`
 - ☑ AC-307 (PAY-36, กฎข้อ 36e) unit Vitest `src/cart-add-route.test.ts` (เพิ่มเคส): มี `options[...]` + `product.retrieve` reject 500 → 503 ข้อความ `ADD_TO_CART_RETRY` (**ล้มบน develop** — 404);
   network error → 503 เดียวกัน; reject 404 → 404 "ไม่พบสินค้า" (เดิม); เคสเดิมของ AC-297 ผ่าน
-- AC-313 (PAY-37, กฎข้อ 37a–b) unit Vitest ใหม่ `src/pay-37-expire-session-cart.test.ts` (cookie store ปลอมที่จำ `set` ครั้งสุดท้ายต่อชื่อ — mock `next/headers` `cookies()`, `next/cache`):
+- ☑ AC-313 (PAY-37, กฎข้อ 37a–b) unit Vitest ใหม่ `src/pay-37-expire-session-cart.test.ts` (cookie store ปลอมที่จำ `set` ครั้งสุดท้ายต่อชื่อ — mock `next/headers` `cookies()`, `next/cache`):
   (1) Given cookie `_medusa_jwt`, `_medusa_cart_id=cart_A` When `expireSession()` Then ค่าสุดท้ายของทั้งสองชื่อเป็นการลบ (`maxAge` ≤ 0) และ `revalidateTag` ถูกเรียกด้วย `carts-<cache id>` และ `customers-<cache id>`
       (**ล้มบน develop** — `_medusa_cart_id` ไม่ถูกแตะ);
   (2) Given ไม่มี cookie cart, `sdk.store.cart.create` → `cart_new`, `createLineItem` reject `{ status: 401 }` When `addToCart({ variantId, quantity: 3, countryCode: "th" })`
       Then reject ด้วย redirect ไป login + `notice=session_expired` และค่าสุดท้ายของ `_medusa_cart_id` ใน store = ลบ (ถูกตั้งเป็น `cart_new` ก่อน) และ `customer.update` ได้ `metadata.active_cart_id = cart_new` (**ล้มบน develop**);
   (3) test เดิมที่ mock `@lib/data/cookies` แล้วเรียก `expireSession` จริงต้องมี `removeCartId` ใน mock (เช่น `src/core-102-session-expired.test.ts:77` มีแล้ว) — assert เดิมไม่เปลี่ยน
-- AC-314 (PAY-37, กฎข้อ 37a–c) e2e ใหม่ `e2e/pay-37-session-expired-cart-cookie.spec.ts` (prod build; เส้นเดียวกับ qa #786 E6 แต่ทำ 401 ด้วย JWT ปลอมแบบ CORE-102 แทน proxy):
+- ☑ AC-314 (PAY-37, กฎข้อ 37a–c) e2e ใหม่ `e2e/pay-37-session-expired-cart-cookie.spec.ts` (prod build; เส้นเดียวกับ qa #786 E6 แต่ทำ 401 ด้วย JWT ปลอมแบบ CORE-102 แทน proxy):
   Given customer ใหม่ (`createCustomer`) มี cart A ที่สร้างผ่าน Store API ด้วย token จริง (region `th`, ยังไม่มีสินค้า) และ `POST /store/customers/me` `metadata.active_cart_id = A`;
   browser มี cookie `_medusa_cart_id=A` + JWT ที่ backend ตอบ 401 (`staleSession` ของ `e2e/support/session.ts`)
   When เปิด `/th/products/t-shirt`, เลือก `product-quantity-select` = 3, กด `add-product-button`
@@ -1191,19 +1231,47 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
       แล้ว `POST /store/carts/:id/complete` (manual) สำเร็จและ `units_sold` เพิ่มขึ้น 1 เท่านั้น (ไม่นับซ้ำ) (**ล้มบน develop** — ไม่มีการตรวจ flash ใน route);
   (2) unit backend: `reserveFlashSaleForCart` เดิมผ่าน test เดิมทั้งหมดหลังแยก `flashCampaignsForCart` (`src/workflows/hooks/__tests__/*flash*`, `complete-cart-validate-timing.unit.spec.ts`);
       `previewReserveForCart` (integration modules ของ flash_sale) — ผลเดิมของ `reserveForCart` (ผ่าน/`FLASH_SOLD_OUT`/`FLASH_LIMIT_EXCEEDED`) แต่ไม่มีแถว/ตัวนับเปลี่ยน; mutation: ลบ throw sentinel → test ล้ม
+- AC-319 (PAY-38c, กฎข้อ 38i) unit Vitest ใหม่ `src/pay-38c-promptpay-recheck.test.tsx`:
+  (1) pure ของข้อ 38i(7): ถึงรอบตรวจที่ tick 5, 10, 15 (ไม่ใช่ 1–4, 6–9) และไม่ถึงเมื่อเงื่อนไขข้อ 38i(1) ข้อใดไม่ครบ; PI `succeeded`/`processing` → รอ order (ไม่ตรวจ), `requires_action`/`requires_payment_method`/อ่านไม่ได้ → ตรวจ;
+      ผลตรวจ × ผลยกเลิก × PI หลังยกเลิกล้ม → การกระทำตามข้อ 38i(3)–(4), (6) ครบทุกแถว (ตาราง `it.each`)
+  (2) render `PromptPayPaymentButton` ของจริง (fake timers; mock `@stripe/react-stripe-js` — `retrievePaymentIntent`/`confirmPromptPayPayment` ได้ QR, server action `getPromptPayState` = `pending`,
+      `checkCartInventory`, `renewPromptPaySession`, `onRecalculate` prop) กดแสดง QR (ข้อ e ผ่าน `available`) แล้ว:
+      (a) เดินเวลา 14 วินาที → `checkCartInventory` 1 ครั้ง (ของ `showQr`) เท่านั้น; 15 วินาที → 2 ครั้ง; 45 วินาที → 4 ครั้ง (**ล้มบน develop** — ไม่มีการตรวจซ้ำ)
+      (b) ตรวจซ้ำได้ `INSUFFICIENT_INVENTORY` + renew สำเร็จ → `promptpay-qr` หายภายใน tick นั้น, `renewPromptPaySession` 1 ครั้ง, `promptpay-payment-error-message` = `STOCK_CHECK_QR_CANCELED_MESSAGE`
+          (อักษรไทย, ≠ `STOCK_CHECK_INSUFFICIENT_MESSAGE`); rerender ด้วย cart ที่มี `client_secret` ใหม่ → `confirmPromptPayPayment` ยังเป็น 1 ครั้ง (ไม่เปิด QR อัตโนมัติ); กดปุ่มอีกครั้ง → `showQr` ตรวจใหม่
+      (c) ลำดับใน tick ตรวจ: `retrievePaymentIntent` ก่อน `checkCartInventory`; PI `succeeded` หรือ `processing` → `checkCartInventory` ไม่เพิ่ม, renew 0, `promptpay-awaiting-order` แสดง, ไม่มีข้อความ `STOCK_CHECK_*`
+      (d) `blocked` + renew `already-paid` → `promptpay-awaiting-order`, ไม่มีข้อความ `STOCK_CHECK_*`; renew `error` + PI อ่านซ้ำ `succeeded` → รอ order เช่นกัน;
+          renew `error` + PI `requires_action` → QR หาย + `STOCK_CHECK_INSUFFICIENT_MESSAGE`
+      (e) `FLASH_SOLD_OUT`/`FLASH_LIMIT_EXCEEDED`/`PROMOTION_ENDED` → renew 1 ครั้ง **แล้ว** `onRecalculate(code)` 1 ครั้ง (ลำดับการเรียก), QR หาย
+      (f) `unauthorized` → `router.push` ไป path ของกฎข้อ 31d, renew 0
+      (g) ตรวจค้าง (promise ยังไม่ resolve) จนนับถอยหลังถึง 0 → `expire()` renew 1 ครั้ง; resolve ผล `blocked` ทีหลัง → renew รวมยังเป็น 1 (ข้อ 38i(5))
+      (h) (ตาม Q-R59-6 = ก) `failed` 2 ครั้งติด → QR ยังอยู่ renew 0; ครั้งที่ 3 → renew 1 + `STOCK_CHECK_QR_FAILED_MESSAGE`; ลำดับ failed, available, failed, failed → renew 0
+      (i) tick ที่ poll ได้ `paid` (complete) → ไม่ตรวจซ้ำใน tick นั้น
+      test เดิมของ PAY-2/6/27/29/31 และ AC-316 (3) ผ่าน (รวม `src/core-112-payment-radio-renew.test.ts`)
+- AC-320 (PAY-38c, กฎข้อ 38i) e2e ใหม่ `e2e/pay-38c-promptpay-recheck.spec.ts` (prod build + Stripe test mode — ในเครื่องเมื่อมี key ไม่งั้นรอ CI; สินค้า stock 1 ต่อ test แบบ AC-317):
+  (ก) Given ลูกค้า A กดแสดง QR พร้อมเพย์แล้ว `promptpay-qr` แสดง (จำ PI id จาก `payment_collection.payment_sessions[0].data.id` ผ่าน Store API) When ลูกค้า B ซื้อชิ้นสุดท้ายจนได้ order (Store API ด้วย token ของ B)
+      Then ภายใน 30 วินาที (หรือ `page.clock` เดินเวลา ≥ 15 วินาที) `promptpay-qr` 0 ตัว และ `promptpay-payment-error-message` = `STOCK_CHECK_QR_CANCELED_MESSAGE` (อักษรไทย);
+      PI เดิมอ่านด้วย `stripeApi` สถานะ `canceled` และ `latest_charge` = null; `GET /v1/refunds?payment_intent=<id>` ว่าง; A ไม่มี order; รอต่ออีก 20 วินาทีไม่มี `promptpay-qr` (**ล้มบน develop** — QR ยังแสดง PI `requires_action`)
+  (ข) race จ่ายพร้อมกับของหมด: Given QR ของ A แสดง แล้ว B ซื้อชิ้นสุดท้าย When `holdStockCheck(page, during)` จับการตรวจซ้ำครั้งถัดไป โดย `during` = admin ตั้ง stock กลับเป็น 1
+      แล้ว `authorizePromptPay` PI ของ A (ผลตรวจที่ส่งกลับ = `blocked` ที่อ่านก่อน during)
+      Then ไม่มีข้อความ `STOCK_CHECK_*` ตลอด test, PI ของ A `succeeded` (ไม่ `canceled`), หน้าไปที่ `/order/<id>/confirmed`, refund ของ PI ว่าง
+  (ค) regression: e2e พร้อมเพย์จ่ายปกติ (`payments.spec.ts`), QR หมดอายุ (`payments.spec.ts` ส่วน `clock` 10:01, `payments-promptpay-already-paid`, `pay-29-*`),
+      ยอดเปลี่ยน (`pay-27-promptpay-amount-changed`) และไฟล์ที่แก้ตามข้อ 38i(9) ผ่าน; ข้อความ `expect`/step ไม่มี client secret หรืออีเมล (spec 07 กฎข้อ 30d4)
 
 ### Non-functional (รอบ 59)
 - PAY-36/37: ไม่เพิ่ม request; ไม่สร้าง order/payment
 - PAY-38: +1 request ต่อการกดจ่าย/เปิด QR (อ่านอย่างเดียว ไม่ lock ไม่จอง — idempotent); race ระหว่างตรวจกับตัดเงินยังมี (owner ยอมรับ) ตาข่ายคืนเงินเดิม (กฎข้อ 7);
   log ฝั่ง backend เมื่อ `available: false` ระดับ info พร้อม `cart_id` (ไม่มี PII) เพื่อดูความถี่
+- PAY-38c: ต่อ QR ที่แสดงอยู่ +1 `retrievePaymentIntent` (Stripe.js) + 1 request ตรวจ ทุก 15 วินาที (≤ 40 ครั้งต่อ QR); ยกเลิก = 1 request สร้าง session ของ Medusa
+  (guard ถือ lock key `cart_id` แบบ PAY-6); race ที่เหลือ: ลูกค้าจ่ายภายใน ≤ 15 วินาทีหลังของหมด หรือช่วง ms ระหว่าง guard กับ `paymentIntents.cancel` → ตาข่ายเดิม (กฎข้อ 7, 7A D)
 
 ### Test plan (รอบ 59)
 | ระดับ | AC |
 |---|---|
-| unit Vitest | AC-306 (1)–(3), AC-307, AC-313, AC-316 |
+| unit Vitest | AC-306 (1)–(3), AC-307, AC-313, AC-316, AC-319 |
 | integration http (`medusa-test-utils`) | AC-315, AC-318 (1) |
 | unit jest + integration modules backend | AC-318 (2) |
-| e2e prod build + qa | AC-306 (e2e), AC-314, AC-317 (Stripe) |
+| e2e prod build + qa | AC-306 (e2e), AC-314, AC-317 (Stripe), AC-320 (Stripe) |
 
 TDD: ข้อที่เขียน "ล้มบน develop" ก่อน · regression: unit `src/cart-add-route.test.ts`, `src/core-27-add-to-cart-guard.test.ts`, `src/core-104-add-to-cart-return.test.ts`,
 `src/core-29-active-cart.test.ts`, `src/lib/util/pdp-quantity-memo.test.ts`; e2e grep `add-product-button`, `add-to-cart-error`, `cart/add` ใน `e2e/`
@@ -1216,19 +1284,23 @@ unit `src/core-102-session-expired.test.ts`, `src/core-29-active-cart.test.ts`, 
 `pay-29-*`, `core-114-continue-after-remount`, `fs-22-refunded-notice` (แก้ตามกฎข้อ 38h), `fs-24-card-race-refund`, `pay-9-refunded-cart-repay`, `ev-29a-mixed-cart-checkout` (บัตร/พร้อมเพย์),
 `core-76-place-order-outcome` (manual — ต้องไม่ถูกตรวจ); unit `src/core-112-payment-radio-renew.test.ts`, static AF-3c (`syncAffiliateBefore` ที่จุดเรียก) ผ่าน;
 backend integration ไฟล์ของ AC-315 + `store-ownership.spec.ts` (ทีละไฟล์)
+· PAY-38c regression (Stripe): ทุก e2e พร้อมเพย์ (ที่ grep `promptpay-qr`/`promptpay-panel` หรือใช้ `support/promptpay-race.ts`) ได้แก่ (`payments.spec.ts`, `payments-promptpay-*`, `pay-11-*`, `pay-15-*`, `pay-19-*`, `pay-26-*`,
+`pay-27-*`, `pay-28-*`, `pay-29-*`, `sfui-19-button-size`, `group-buy-account-orders`, `ev-29a-*`) + ไฟล์ของ AC-317; unit AC-316, `src/core-112-payment-radio-renew.test.ts`
 
 ### Tasks (รอบ 59)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | PAY-36 | ☑ — ข้อความเพิ่มลงตะกร้าล้ม: ระบบล้ม = "ลองใหม่" ไม่ใช่ "สินค้าหมด"/"ไม่พบสินค้า" (กฎข้อ 36) | `lib/data/cart.ts` (`addToCart`), `lib/data/customer.ts` (`addPendingToCart`), `modules/products/components/product-actions/index.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, ใหม่ `lib/util/add-to-cart-error.ts`, unit ใหม่ + แก้ `src/core-102-session-expired.test.ts`, `src/pay-32-completed-cart.test.tsx` (คาด throw → คาดผล), `src/cart-add-route.test.ts`, `e2e/sfui-21e-action-errors.spec.ts` | ~40 LOC + ~200 test | AC-306, AC-307 | PR เอกสารรอบ 59 | ✓ (PDP JS 500 + no-JS backend ล่ม ที่ 375/1280 + ยังไม่ login กดเพิ่มแล้วกลับมาจำนวนเดิม) |
-| PAY-37 | session หมดตอนเพิ่มลงตะกร้า → login ใหม่แล้ว cookie cart = cart ที่ได้สินค้า: `expireSession` ล้าง cookie cart พร้อม JWT (กฎข้อ 37) | `lib/data/session.ts` (`expireSession` + comment `:16-19`), ใหม่ `src/pay-37-expire-session-cart.test.ts`, ใหม่ `e2e/pay-37-session-expired-cart-cookie.spec.ts` | ~5 LOC + ~220 test | AC-313, AC-314 | PR เอกสารรอบ 59 (ชุดที่ 2) | ✓ (ทำซ้ำ qa #786 E6 ด้วย fault proxy บน build ของ PR: line-items 401 ครั้งเดียว ทั้งมี/ไม่มี cart ก่อน ที่ 1280 + 375) |
+| PAY-37 | ☑ — session หมดตอนเพิ่มลงตะกร้า → login ใหม่แล้ว cookie cart = cart ที่ได้สินค้า: `expireSession` ล้าง cookie cart พร้อม JWT (กฎข้อ 37) | `lib/data/session.ts` (`expireSession` + comment `:16-19`), ใหม่ `src/pay-37-expire-session-cart.test.ts`, ใหม่ `e2e/pay-37-session-expired-cart-cookie.spec.ts` | ~5 LOC + ~220 test | AC-313, AC-314 | PR เอกสารรอบ 59 (ชุดที่ 2) | ✓ (ทำซ้ำ qa #786 E6 ด้วย fault proxy บน build ของ PR: line-items 401 ครั้งเดียว ทั้งมี/ไม่มี cart ก่อน ที่ 1280 + 375) |
 | PAY-38a1 | ☑ — (backend) route อ่านอย่างเดียว `GET /store/carts/:id/inventory-availability` เรียก `confirmVariantInventoryWorkflow` → `INSUFFICIENT_INVENTORY` (กฎข้อ 38a) | ใหม่ `apps/backend/src/api/store/carts/[id]/inventory-availability/route.ts`, ใหม่ `apps/backend/integration-tests/http/pay-38-inventory-availability.spec.ts` (ไม่แตะ `middlewares.ts`) | ~50 LOC + ~180 test | AC-315 | PR เอกสารรอบ 59 (ชุดที่ 2) | — |
 | PAY-38a2 | (backend) route เดียวกันตรวจ `PROMOTION_ENDED` + cap/สิทธิ์ต่อคนของ flash แบบ dry-run (rollback) ก่อน inventory (กฎข้อ 38a2) | `apps/backend/src/workflows/hooks/flash-sale-reservation.ts` (แยก `flashCampaignsForCart` + ใหม่ `checkFlashSaleForCart`), `apps/backend/src/modules/flash_sale/service.ts` (`previewReserveForCart`), route ของ 38a1, integration http (ไฟล์ของ 38a1 — describe "flash") + integration modules flash_sale (เคส preview) | ~60 LOC + ~250 test | AC-318 | **PAY-38a1** | — |
 | PAY-38b1 | (storefront) ตรวจก่อน `confirmPayment`/ก่อนเปิด QR + map ข้อความตามเหตุ (inventory/failed ใหม่, FLASH_*/PROMOTION_ENDED ใช้ `onRecalculate` เดิม) + `holdStockCheck` และแก้ e2e ทางคืนเงินเดิมให้ CI เขียว (กฎข้อ 38b–h) | ใหม่ `src/lib/data/cart-inventory.ts`, `src/lib/util/insufficient-inventory.ts` (ข้อความ), `modules/checkout/components/payment-button/index.tsx`, `modules/checkout/components/promptpay-payment/index.tsx`, `e2e/support/server-action.ts` (`holdStockCheck`), e2e ตามกฎข้อ 38h (`fs-22-refunded-notice`, `pay-9-refunded-cart-repay`, `fs-38-cart-reprice-retry`, `fs-28-flash-ended` + ที่ grep เพิ่ม), ใหม่ `src/pay-38-stock-check-before-charge.test.tsx` | ~80 LOC + ~300 test/e2e ที่แก้ | AC-316 | **PAY-38a2** (ใช้ code ครบของ route) | — (qa ทำที่ 38b2) |
 | PAY-38b2 | (e2e) ฉากสต็อก/flash cap/สิทธิ์ต่อคนหมดระหว่างขั้น review ทั้งบัตรและพร้อมเพย์ — ไม่มี charge/refund + จ่ายปกติผ่าน (AC-317) | ใหม่ `e2e/pay-38-stock-check-before-charge.spec.ts` | ~250 test | AC-317 | **PAY-38b1** | ✓ (บัตร + พร้อมเพย์ ที่ 1280/375: ข้อความไทยตามเหตุ, ไม่มีรายการตัด/คืนใน Stripe, flash คิดราคาใหม่แล้วจ่ายได้) |
+| PAY-38c | (storefront) ตรวจซ้ำทุก 15 วินาทีระหว่างแสดง QR พร้อมเพย์ → ไม่พอ: ซ่อน QR + ยกเลิก PI ผ่าน `renewPromptPayQr` เดิม (guard PAY-6) + ข้อความไทยตามเหตุ; PI จ่ายแล้ว/ยกเลิกไม่ได้เพราะจ่ายแล้ว → รอ order (กฎข้อ 38i) | `modules/checkout/components/promptpay-payment/index.tsx`, `src/lib/util/payment-session.ts` (ค่าคงที่ + ฟังก์ชัน pure), `src/lib/util/insufficient-inventory.ts` (2 ข้อความ), ใหม่ `src/pay-38c-promptpay-recheck.test.tsx`, ใหม่ `e2e/pay-38c-promptpay-recheck.spec.ts`, e2e เดิมตามกฎข้อ 38i(9); unit เดิมที่ render `PromptPayPaymentButton` ด้วย fake timers อาจต้องเพิ่ม mock `retrievePaymentIntent`/`checkCartInventory`: `src/pay-27b-promptpay-guards.test.ts`, `src/pay-29-session-expired-ui.test.ts` (review #794) | ~100 LOC + ~350 test/e2e | AC-319, AC-320 | **PAY-38b1** (`checkCartInventory`, prop `onRecalculate`, `holdStockCheck`, ไฟล์ `promptpay-payment` เดียวกัน) · ข้อ 38i(6) ตามคำตอบ Q-R59-6 | ✓ (พร้อมเพย์ที่ 1280/375: QR หายพร้อมข้อความไทยเมื่อลูกค้าอื่นซื้อชิ้นสุดท้าย, PI `canceled` ไม่มีรายการตัด/คืนใน Stripe, จ่ายปกติ/QR หมดอายุ/ยอดเปลี่ยนยังทำงาน) |
 | ~~PAY-35a/35b~~ | ✕ owner 2026-12-08 Q-R59-1 = ไม่แก้ (ดู Out of scope) | — | — | — | — | — |
 
 PAY-38a1 → PAY-38a2 → PAY-38b1 → PAY-38b2 (ทีละตัว — route ไฟล์เดียวกัน, b1 ต้องแก้ e2e คืนเงินเดิมพร้อมกับการเปลี่ยนพฤติกรรมไม่งั้น CI แดง) ·
+PAY-38b1 → PAY-38c (แก้ `promptpay-payment/index.tsx` ต่อจาก b1); PAY-38c ∥ PAY-38b2 (b2 แตะแค่ไฟล์ e2e ใหม่ของตัวเอง — ตัวที่ merge ทีหลัง sync แล้วรัน AC-317 (ข)(ค)(จ) + AC-320 ซ้ำ) ·
 `flash-sale-reservation.ts`/`flash_sale/service.ts` (38a2) ไม่มี PR เปิดที่แตะ · PAY-38b1 ไม่แตะ `lib/data/cart.ts` (PAY-36 #786, EV-30 #782); ไฟล์ checkout `payment-button`/`promptpay-payment` ไม่มี PR เปิดที่แตะบน `a0814cf7`
 (builder เช็ก `gh pr diff` ของ #782/#786 ก่อนเริ่ม — ถ้าชนให้ตัวหลัง sync) · EV-29b (`e2e/support/mixed-cart.ts`) ไม่ชน ·
 PAY-36 ∥ ทุกตัวของรอบ 59 · PAY-37 ∥ ทุกตัว — ไม่ชนไฟล์กับ PAY-36 #786 (`cart.ts`, `customer.ts`, `product-actions`) และ EV-30 #782 (`cart.ts`) แต่ AC-313 (2) เรียก `addToCart`
@@ -1239,6 +1311,12 @@ PAY-36 ∥ ทุกตัวของรอบ 59 · PAY-37 ∥ ทุกตั
 - ~~Q-R59-4~~ **ตัดสินแล้ว (owner 2026-12-08) = ก** → ADR-047 accepted: route อ่านอย่างเดียวที่เรียก `confirmVariantInventoryWorkflow` ของ Medusa (ไม่ใช่ storefront เทียบ `inventory_quantity` เอง)
 - ~~Q-R59-5~~ **ตัดสินแล้ว (owner 2026-12-08) = ข** → ตรวจ cap/สิทธิ์ต่อคนของ flash (+ `PROMOTION_ENDED`) ใน route เดียวกัน ด้วยโค้ดเดิมของ validate hook แบบ dry-run (กฎข้อ 38a2, PAY-38a2)
 - ~~ตรวจไม่ได้ (5xx/network)~~ **owner ยืนยัน 2026-12-08**: ไม่ตัดเงิน ให้ลองใหม่ (`STOCK_CHECK_FAILED_MESSAGE`)
+- ~~**Q-R59-6 (PAY-38c, กฎข้อ 38i(6))**~~ **ตอบแล้ว = ก (owner 2026-12-08)** ตรวจซ้ำระหว่างแสดง QR แล้วตรวจไม่ได้ (backend 5xx/network) — QR เปิดอยู่แล้ว ต่างจากคำตัดสินเดิมที่ยังไม่เปิด QR
+  ข้อสังเกต: การยกเลิก PI ก็ผ่าน backend — ถ้า backend ล่มจริง ยกเลิกไม่ได้ ทำได้แค่ซ่อน QR
+  - ก (แนะนำ) ล้มติดกัน 3 ครั้ง (~45 วินาที) → ซ่อน QR + พยายามยกเลิก PI + `STOCK_CHECK_QR_FAILED_MESSAGE`; ล้มครั้งเดียว (restart/deploy สั้นๆ) ไม่ขัดลูกค้าที่กำลังสแกน
+    — ตรงหลัก "ตรวจไม่ได้ = ไม่ตัดเงิน" โดยไม่ไวเกินไป
+  - ข คง QR ไว้เสมอเมื่อตรวจล้ม (ตรวจรอบถัดไป) — ไม่ขัดลูกค้าเลย แต่ถ้าของหมดระหว่าง backend ล่ม ลูกค้าจ่ายแล้วได้คืนเงินพร้อมเพย์แบบ `requires_action`
+  - ค ยกเลิกทันทีเมื่อล้มครั้งแรก — ปลอดภัยสุดแต่ QR หายง่ายเมื่อ network สะดุด
 
 ## Open questions
 - ~~Q10~~ **ตัดสินแล้ว (owner 2026-11-21) = อนุมัติ ADR-025 ทางเลือก 2** → PAY-9 เริ่มได้หลัง GB-20; คำถามเดิม (รอบ 40): อนุมัติ ADR-025 (reset payment collection ของ cart ที่ถูกคืนเงิน)
