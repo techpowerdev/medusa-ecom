@@ -1252,14 +1252,14 @@ none (แก้ `middleware.ts` อย่างเดียว — ไม่ม�
       `new URL(location).origin === "http://shop.test"` และ pathname ขึ้นต้น `/th/` (**ล้มบน develop** — ได้ `next` ไม่มี `location`);
   (2) `/robots.txt`, `/sitemap.xml`, `/llms.txt` → ไม่มี `location`, header `x-middleware-next` = `1`, `x-middleware-request-x-storefront-path` = path นั้น;
   (3) `/th/products/a.b` → ไม่มี `location` และ forward path (test เดิมของ `core-103-middleware-path` ผ่านโดยไม่แก้); `/foo.bar/baz` → 307 ไป `http://shop.test/th/foo.bar/baz`;
-  (4) `/th/products/a.b` ที่มี cookie `_medusa_cart_id` ไม่มี `_medusa_jwt` → response ลบ `_medusa_cart_id` (ผลของกฎข้อ 31a)
+  (4) `/th/products/a.b` ที่มี cookie `_medusa_cart_id` ไม่มี `_medusa_jwt` → response ลบ `_medusa_cart_id` (ผลของกฎข้อ 31a) — **☑** SEC-3
 - AC-312 (SEC-3, กฎข้อ 31) e2e `e2e/sec-3-open-redirect-country.spec.ts` (prod build, `request` fixture ยิงที่ storefront `baseURL` ด้วย `maxRedirects: 0` แล้วตามเองทีละ hop ≤ 5):
   payload segment แรก `%5Cevil.example`, `%2F%2Fevil.example`, `%5C%5Cevil.example` × path
   (ก) `/<payload>/affiliate` (ยังไม่ login — หน้า portal redirect ไป login) และ (ข) `/<payload>/account/orders?page=99` และ `/<payload>/account/vouchers?page=99`
   (customer ใหม่ 0 order/0 บัตรกำนัล — cookie `_medusa_jwt` ของ `createCustomer`; หน้าเกินหน้าสุดท้าย redirect — CORE-120 #781 merge แล้ว)
   Then ทุก hop ที่เป็น 3xx: `new URL(location, <url ของ hop นั้น>).origin === new URL(baseURL).origin` และ `location` ไม่ขึ้นต้น `//`, `/\`, `\`; hop สุดท้ายไม่ใช่ 3xx และ origin เดิม;
   ไม่มี request ใดออกไป host `evil.example` (`request` ไม่ตามเอง); (ค) `GET /robots.txt` และ `/sitemap.xml` → 200 ไม่ redirect; ผลบน develop บันทึกใน PR (คาดว่าล้ม — ถ้า develop ไม่ล้ม ให้รายงานใน PR ว่ากรณีนี้ยังไม่เกิดจริงและคง test เป็น regression;
-  AC-311 (1) เป็นตัวที่ล้มบน develop แน่นอน); title ของ step/ข้อความ `expect` ไม่มี token (กฎข้อ 30d4)
+  AC-311 (1) เป็นตัวที่ล้มบน develop แน่นอน); title ของ step/ข้อความ `expect` ไม่มี token (กฎข้อ 30d4) — **☑** SEC-3 (ผลบน develop: ไม่ล้ม — ดู `docs/evidence/r59/SEC-3-tests.txt`)
 
 ### Non-functional (รอบ 59)
 - ไม่เพิ่ม request/infra; ไฟล์ root (`robots.txt`, `sitemap.xml`, `llms.txt`) ยังตอบ 200 (AC-311 (2), AC-312 (ค))
@@ -1276,7 +1276,7 @@ TDD: AC-311 (1) ล้มบน develop ก่อน · regression: `src/core-10
 ### Tasks (รอบ 59)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SEC-3 | (security) middleware: สาขาข้ามของ path ที่มี `.` เหลือเฉพาะไฟล์ root ส่วนเดียว — ปิด open redirect จาก `params.countryCode` ทุกจุด (กฎข้อ 31) | `apps/storefront/src/middleware.ts`, ใหม่ `src/sec-3-open-redirect-middleware.test.ts`, ใหม่ `e2e/sec-3-open-redirect-country.spec.ts` | ~10 LOC + ~150 test | AC-311, AC-312 | PR เอกสารรอบ 59 (ชุดที่ 2) | — |
+| SEC-3 | ☑ (PR ของ SEC-3; AC-312 บน develop ไม่ล้ม — Next encode `\` ใน `Location` เป็น `%5C` คงเป็น regression) — (security) middleware: สาขาข้ามของ path ที่มี `.` เหลือเฉพาะไฟล์ root ส่วนเดียว — ปิด open redirect จาก `params.countryCode` ทุกจุด (กฎข้อ 31) | `apps/storefront/src/middleware.ts`, ใหม่ `src/sec-3-open-redirect-middleware.test.ts`, ใหม่ `e2e/sec-3-open-redirect-country.spec.ts` | ~10 LOC + ~150 test | AC-311, AC-312 | PR เอกสารรอบ 59 (ชุดที่ 2) | — |
 
 ∥ ทุกตัวของรอบ 59 (ไม่มี PR เปิดที่แตะ `middleware.ts`) · redirect ใน `vouchers/page.tsx` ของ CORE-120 #781 (merge แล้ว) ได้การป้องกันจากกฎข้อนี้โดยไม่ต้องแก้ และอยู่ใน AC-312 (ข)
 

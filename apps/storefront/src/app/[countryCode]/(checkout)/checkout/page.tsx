@@ -3,6 +3,7 @@ import { retrieveCustomer } from "@lib/data/customer"
 import { redirectIfStaleSession } from "@lib/data/session"
 import { getCartFlashAllocations } from "@lib/data/flash-sales"
 import { findOrderIdByCart } from "@lib/data/orders"
+import { pendingShippingOptions } from "@lib/data/shipping-pending-options"
 import { flashUnitsByLine, mayHaveFlashAllocation } from "@lib/util/flash-sale"
 import { CART_ID_RE } from "@lib/util/login-return"
 import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
@@ -52,9 +53,12 @@ export default async function Checkout(props: {
 
   // FS-34 (spec 03 กฎข้อ 39): allocation ครั้งเดียวต่อหน้า — แถวแยกของ preview + FS-35 (กฎข้อ 40b) `stale` ในขั้น review
   // ขอเฉพาะ cart ที่อาจมี line flash; ล้ม → null (แถวแบบเดิม ไม่บล็อก)
-  const [customer, allocation] = await Promise.all([
+  // EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้วของแถวค่าจัดส่งใน summary (ขอเฉพาะ cart ไม่ใช่ digital-only ที่มี method;
+  // request เดียวกับ `CheckoutForm` (force-cache tag fulfillment) — `CheckoutForm` เป็น sibling จึงส่ง options ของมันมาไม่ได้)
+  const [customer, allocation, shippingOptions] = await Promise.all([
     retrieveCustomer(),
     mayHaveFlashAllocation(cart.items ?? [], cart.promotions) ? getCartFlashAllocations(cart.id) : null,
+    pendingShippingOptions(cart),
   ])
   const currentStep = typeof step === "string" ? step : undefined
 
@@ -64,7 +68,7 @@ export default async function Checkout(props: {
       <PaymentWrapper paymentSessions={cart.payment_collection?.payment_sessions} retainOnEmpty={currentStep === "review"}>
         <CheckoutForm cart={cart} customer={customer} countryCode={countryCode} step={currentStep} allocation={allocation} />
       </PaymentWrapper>
-      <CheckoutSummary cart={cart} flashUnits={flashUnitsByLine(allocation)} />
+      <CheckoutSummary cart={cart} flashUnits={flashUnitsByLine(allocation)} shippingOptions={shippingOptions} />
     </div>
   )
 }

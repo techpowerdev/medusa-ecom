@@ -18,6 +18,7 @@ const CartTemplate = ({
   errorNotice,
   flashMaybeEnded,
   flashAllocation,
+  shippingOptions,
 }: {
   cart: HttpTypes.StoreCart | null
   /** PAY-32 (spec 06 กฎข้อ 34c): id ของ cart ที่ complete แล้วที่ cookie ชี้ (`cart` = null) → notice ว่าสั่งซื้อแล้ว + ปุ่มคำสั่งซื้อ
@@ -32,6 +33,8 @@ const CartTemplate = ({
   /** FS-35 (กฎข้อ 40b): allocation ของ cart (route กฎข้อ 37) — `stale` → ให้ Medusa คำนวณ cart ใหม่ครั้งเดียว;
    *  FS-34 (กฎข้อ 39): หน่วยราคา flash ต่อ line ของแถวแยก (แทนคำเตือนเกินโควตา/สิทธิ์ของกฎข้อ 20b, 26b) */
   flashAllocation?: CartFlashAllocations | null
+  /** EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้วสำหรับแถวค่าจัดส่งของ `Summary` */
+  shippingOptions?: { id: string }[]
 }) => {
   return (
     <div className="py-12">
@@ -68,7 +71,7 @@ const CartTemplate = ({
                   <>
                     <FlashCodeNotice cart={cart} />
                     <div className="bg-white py-6">
-                      <Summary cart={cart} />
+                      <Summary cart={cart} shippingOptions={shippingOptions} />
                     </div>
                   </>
                 )}
