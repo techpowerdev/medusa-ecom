@@ -170,6 +170,11 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - CI ข้าม job หนักให้อัตโนมัติ: PR เอกสารล้วนรันแค่ `lint-typecheck` (ยกเว้น `docs/ops/**` ซึ่งนับเป็นโค้ด backend เพราะ unit test อ่านไฟล์เหล่านี้); PR ที่แก้แค่ `apps/storefront/**` ข้าม `backend-tests`/`docker-worker-mode`
   (กติกาใน `tools/ci/classify-changes.sh`) push ไป `main` รันครบเสมอ
 - PR ที่แก้หลัง APPROVE (หรือหลัง REQUEST CHANGES) ต้อง re-review สั้นๆ ก่อน merge; หลัง rebase ใช้ `git range-diff`
+- PR/train ที่ CONFLICTING กับ develop **ไม่รัน CI เลย** (GitHub ไม่สร้าง merge ref) — "ไม่มี check"/check ค้างจาก head เดิมไม่ใช่เขียว
+  → sync `origin/develop` ให้หาย conflict แล้วรอ CI ของ head ใหม่ทุก job (รอบ 59 train #789 ค้างหลัง merge PR เอกสาร)
+- PR ที่เปลี่ยนกติกากลางของฟอร์ม (ช่องบังคับ/ความยาวขั้นต่ำ) ทำให้ helper/e2e ของ PR อื่นที่กรอกฟอร์มนั้นล้มได้แม้ไม่ชนไฟล์ (รอบ 59: SFUI-30
+  บังคับเบอร์ × `fillShippingAddress` ของ EV-29a ใน train #789) → ตอนทำ train grep testid ของช่องนั้นใน `e2e/**` + `e2e/support/*` ของทุก PR ใน train
+  แล้วรันไฟล์ที่ใช้ helper เหล่านั้นก่อน push; อย่านับเป็น flaky
 - integration ในเครื่องรันทีละไฟล์เท่านั้น: `cd apps/backend && TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules
   ./node_modules/.bin/jest --forceExit <path เต็ม>` และเช็กด้วย `--listTests` ก่อนว่าได้ 1 ไฟล์ (รอบ 42 มี agent รันชุดเต็ม ~45 นาทีโดยไม่ตั้งใจ 2 ครั้ง)
 - ห้าม `playwright install` เวอร์ชันอื่น/ลบ browser ใน `~/Library/Caches/ms-playwright` (ใช้ร่วมทุก agent — รอบ 42 Chromium หายกลางงาน)

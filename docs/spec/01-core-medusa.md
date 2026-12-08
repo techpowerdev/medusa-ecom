@@ -3835,23 +3835,24 @@ none
        ถ้าทดสอบแล้ว notice ยังถูกบัง ให้ builder รายงานก่อนเปลี่ยนวิธี; ไม่แก้ผู้เรียก `router.push` ทุกจุด (ครอบทุกทางที่มาหน้านี้)
      - ไม่ย้ายตำแหน่ง/หน้าตาของ notice; หน้า login ที่ไม่มี notice หรือ notice ไม่ถูกบัง ไม่ scroll เอง
 180. (CORE-119; review #764) `/cart` (`type="full"`) ที่ `small` ถึงก่อน `medium` (1024–1279px): กล่องปุ่มลบ + จำนวนกว้างไม่เกิน 192px (`small:max-w-48 medium:max-w-64` — แทนท่อน
-     "แนวที่เสนอ" ของกฎข้อ 176) — ราคาต่อชิ้นถึง 6 หลัก (เช่น ฿999,999.00) + ข้อความ error ของปุ่มลบที่ยาวสุด ตารางไม่ล้น container; ≥ 1280 คง 256px; < 1024 คง `max-w-full`;
+     "แนวที่เสนอ" ของกฎข้อ 176) — ราคาต่อชิ้นถึง 6 หลักพร้อมสตางค์ (เช่น ฿999,999.99 — review #779) + ข้อความ error ของปุ่มลบที่ยาวสุด ตารางไม่ล้น container; ≥ 1280 คง 256px; < 1024 คง `max-w-full`;
      ไม่มี error คงกว้าง 112px (core-42)
 181. (CORE-120; qa #724) `/account/vouchers?page=n` ที่ `n` > จำนวนหน้า (`totalPages(count, VOUCHERS_PAGE_SIZE)`) → `redirect` ไป `/<cc>/account/vouchers?page=<หน้าสุดท้าย>`
      (หน้าสุดท้าย = 1 → ไม่มี query) แบบกฎข้อ 126; `count` = 0 กับ `?page=` > 1 → `/<cc>/account/vouchers`; `?page=` ที่ไม่ใช่จำนวนเต็มบวก → หน้า 1 ตามเดิม (`pageFromSearchParam`)
      — อ่าน `count` จากการเรียก `listCustomerEvouchers` ครั้งเดิม (ไม่เรียกเพิ่มก่อนรู้ว่าเกิน); ปุ่มก่อน/ถัดไป/testid คงเดิม (spec 02 กฎข้อ 29a)
 
 ### Acceptance criteria (รอบ 59)
-- ☑ AC-303 (CORE-118, กฎข้อ 179) e2e ใหม่ `e2e/core-118-login-notice-under-header.spec.ts` (prod build, 1280×720 และ 375×812; manual payment — setup แบบ `e2e/pay-29-place-order-session-expired.spec.ts`):
+- ☑ AC-303 (CORE-118 #784, กฎข้อ 179) e2e ใหม่ `e2e/core-118-login-notice-under-header.spec.ts` (prod build, 1280×720 และ 375×812; manual payment — setup แบบ `e2e/pay-29-place-order-session-expired.spec.ts`):
   ขั้น review → `window.scrollTo(0, document.documentElement.scrollHeight)` (ยืนยัน `scrollY` > 0) → `staleSession` → กด `submit-order-button` → URL มี `notice=session_expired`
   → `login-session-expired-notice` มองเห็น, `getBoundingClientRect().top` ≥ `bottom` ของ `<header>` และ `elementFromPoint` กลาง notice อยู่ใน notice (**ล้มบน develop** ที่ 1280);
   เปิด `/th/account?notice=session_expired` ตรงๆ (ไม่ scroll) → เงื่อนไขเดียวกันผ่านและ `scrollY` = 0 (ทั้ง 1280 และ 375 — notice อยู่ที่ 192/144px ไม่ถูกบัง);
   unit Vitest render `LoginTemplate` (mock `useSearchParams`, stub `getBoundingClientRect` ของ notice/header และ `scrollIntoView`): notice `top` < header `bottom` → `scrollIntoView` ถูกเรียก 1 ครั้งด้วย `{ block: "nearest" }`;
   notice `top` ≥ header `bottom` → ไม่ถูกเรียก; ไม่มี notice → ไม่ถูกเรียก; e2e เดิม `pay-29-place-order-session-expired`, `pay-29-promptpay-session-expired`, `core-102-stale-jwt-401`, `core-95-payment-received-notice` ผ่าน
-- ☑ AC-304 (CORE-119, กฎข้อ 180) e2e ต่อใน `e2e/core-115-remove-error-width.spec.ts` (ใช้ helper ของ AC-293): สินค้าราคา ฿999,999 ต่อชิ้น (สร้างใน test แล้วลบใน `afterAll`) + ข้อความ error ยาวสุด
+- ☑ AC-304 (CORE-119 #779, กฎข้อ 180) e2e ต่อใน `e2e/core-115-remove-error-width.spec.ts` (ใช้ helper ของ AC-293): สินค้าราคา ฿999,999.99 ต่อชิ้น (สร้างใน test แล้วลบใน `afterAll`) + ข้อความ error ยาวสุด
   (`CART_EDIT_PAID_MESSAGE`) ที่ 1024×768 → `[data-slot=table-container]` `scrollWidth ≤ clientWidth`, `right` ของ `product-unit-price` ≤ `right` ของ container (**ล้มบน develop**);
-  ที่ 1280 กล่องกว้าง ≤ 256px และที่ 1024 ≤ 192px (`getBoundingClientRect().width` ของ parent ของ `product-delete-button`); AC-293 เดิมทุกขนาดผ่าน
-- ☑ AC-305 (CORE-120, กฎข้อ 181) unit Vitest render page `vouchers/page.tsx` (mock `listCustomerEvouchers`, `redirect` — แบบ unit ของ orders ถ้ามี): count 21 (2 หน้า) + `?page=99` → `redirect("/th/account/vouchers?page=2")`
+  ที่ 1280 กล่องกว้าง ≤ 256px และที่ 1024 ≤ 192px (`getBoundingClientRect().width` ของ ancestor ตัวแรกของ `product-delete-button` ที่ไม่ใช่ `display: contents`); AC-293 เดิมทุกขนาดผ่าน
+  (แก้ถ้อยคำตาม review #779 ให้ตรงกับ test: เดิมเขียน ฿999,999 (จำนวนเต็มไม่ล้น) และ "parent ของ `product-delete-button`")
+- ☑ AC-305 (CORE-120 #781, กฎข้อ 181) unit Vitest render page `vouchers/page.tsx` (mock `listCustomerEvouchers`, `redirect` — แบบ unit ของ orders ถ้ามี): count 21 (2 หน้า) + `?page=99` → `redirect("/th/account/vouchers?page=2")`
   (**ล้มบน develop**); count 5 + `?page=3` → `/th/account/vouchers`; count 0 + `?page=2` → `/th/account/vouchers`; count 21 + `?page=2` → ไม่ redirect; `?page=abc` → หน้า 1 ไม่ redirect;
   e2e ต่อใน `e2e/ev-7e-vouchers-partner.spec.ts` (spec ที่มีบัตร > 20 ใบและ `vouchers-pagination` อยู่แล้ว — builder เลือกไฟล์นี้หรือ `core-108-pagination-chip.spec.ts` ตามข้อมูลที่มี):
   `?page=99` → URL `?page=<หน้าสุดท้าย>` และมี `voucher-card` ≥ 1 ไม่มี `vouchers-empty` (**ล้มบน develop**)
@@ -3864,9 +3865,9 @@ CORE-120: grep `vouchers-` ใน `e2e/`
 ### Tasks (รอบ 59)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-118 | ☑ — notice ของหน้า login ไม่ถูก header บังหลัง redirect จากขั้น review (กฎข้อ 179) | `modules/account/templates/login-template.tsx`, unit ใหม่, e2e ใหม่ | ~10 LOC + ~120 test | AC-303 | PR เอกสารรอบ 59 | ✓ (1280/375) |
-| CORE-119 | ☑ `/cart` 1024–1279: ราคาหลักแสน + error ปุ่มลบไม่ล้นตาราง (กฎข้อ 180) | `modules/cart/components/item/index.tsx` (+ comment บรรทัด ~89 ที่ backlog #764 ระบุว่าเก่า), `e2e/core-115-remove-error-width.spec.ts` | ~2 LOC + ~60 test | AC-304 | PR เอกสารรอบ 59 | ✓ (1024/1280) |
-| CORE-120 | ☑ — vouchers `?page=` เกินหน้าสุดท้าย → ปัดไปหน้าสุดท้าย (กฎข้อ 181) | `app/[countryCode]/(main)/account/@dashboard/vouchers/page.tsx`, unit ใหม่, e2e vouchers เดิม | ~10 LOC + ~80 test | AC-305 | PR เอกสารรอบ 59 | ✓ (สั้น — 1 รูป) |
+| CORE-118 | ☑ #784 — notice ของหน้า login ไม่ถูก header บังหลัง redirect จากขั้น review (กฎข้อ 179) | `modules/account/templates/login-template.tsx`, unit ใหม่, e2e ใหม่ | ~10 LOC + ~120 test | AC-303 | PR เอกสารรอบ 59 | ✓ (1280/375) |
+| CORE-119 | ☑ #779 — `/cart` 1024–1279: ราคาหลักแสน + error ปุ่มลบไม่ล้นตาราง (กฎข้อ 180) | `modules/cart/components/item/index.tsx` (+ comment บรรทัด ~89 ที่ backlog #764 ระบุว่าเก่า), `e2e/core-115-remove-error-width.spec.ts` | ~2 LOC + ~60 test | AC-304 | PR เอกสารรอบ 59 | ✓ (1024/1280) |
+| CORE-120 | ☑ #781 — vouchers `?page=` เกินหน้าสุดท้าย → ปัดไปหน้าสุดท้าย (กฎข้อ 181) | `app/[countryCode]/(main)/account/@dashboard/vouchers/page.tsx`, unit ใหม่, e2e vouchers เดิม | ~10 LOC + ~80 test | AC-305 | PR เอกสารรอบ 59 | ✓ (สั้น — 1 รูป) |
 
 ∥ ทุกตัว (ไม่มีไฟล์ร่วม) และ ∥ SFUI-29/30, PAY-36 · evidence `docs/evidence/r59/<TASK>/`
 

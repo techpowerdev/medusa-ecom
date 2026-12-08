@@ -1,7 +1,8 @@
 # ADR-047 ตรวจสต็อกของ cart ก่อนตัดเงิน (บัตร / พร้อมเพย์)
 
 สถานะ: **accepted** (owner 2026-12-08 — ทาง ก "ตรวจก่อนตัดเงิน ไม่เปลี่ยนบัตรเป็น manual capture"; Q-R59-4 = ก ทางเลือก 1; Q-R59-5 = ข ตรวจ cap/สิทธิ์ flash ด้วย;
-ตรวจไม่ได้ = ไม่ตัดเงิน) · เสนอโดย planner รอบ 59 (2026-12-08) · ภาคผนวก 2026-12-08 PAY-38c (owner อนุมัติ — ตรวจซ้ำระหว่างแสดง QR)
+ตรวจไม่ได้ = ไม่ตัดเงิน) · เสนอโดย planner รอบ 59 (2026-12-08) · ภาคผนวก 2026-12-08 PAY-38c (owner อนุมัติ — ตรวจซ้ำระหว่างแสดง QR) ·
+แก้ถ้อยคำ 2026-12-09 (ปิดรอบ 59, review #792): "ผลที่ตามมา" ข้อ bump Medusa อ้าง `requiredVariantFieldsForInventoryConfirmation` แทนตัวอย่าง JSDoc — ไม่เปลี่ยนการตัดสินใจ
 เกี่ยวข้อง: spec 06 กฎข้อ 38 (PAY-38a1/a2/b1/b2/c, AC-315–320) · spec 06 กฎข้อ 7 (คืนเงินเมื่อ complete ล้ม) · spec 03 กฎข้อ 8, 20c, 32, 40a · ADR-013 (ownership ของ cart) · ADR-038
 
 ## บริบท
@@ -46,7 +47,8 @@
 - กดจ่ายช้าขึ้น 1 request; การตรวจ flash ถือ row lock สั้นๆ อาจรอคิวกับ checkout flash จริงในช่วง load สูง (ดูใน load run ถ้ามี OPS ต่อ)
 - `reserveFlashSaleForCart` ถูก refactor (แยก `flashCampaignsForCart`) — พฤติกรรมเดิมล็อกด้วย test เดิม
 - ไม่ครอบ: `PROMOTION_NOT_COMBINABLE`/group-buy code ของ validate hook, หน้าจ่ายของ order group buy (`order-pay` — order สร้างและจองแล้ว), วิธีจ่าย manual (ไม่ตัดเงิน)
-- bump Medusa: ตรวจว่า `confirmVariantInventoryWorkflow` และรายการ field ในตัวอย่าง JSDoc ยังตรง (เพิ่มใน checklist bump ของ spec 07 ตอน PAY-38a1 merge)
+- bump Medusa: ตรวจว่า `confirmVariantInventoryWorkflow` และรายการ field ที่คัดลอกจาก `requiredVariantFieldsForInventoryConfirmation` ยังตรง
+  (แก้ 2026-12-09 ตอนปิดรอบ 59 — review #792: เดิมเขียน "รายการ field ในตัวอย่าง JSDoc" ซึ่งขัดกับทางเลือก 1 ที่ห้ามใช้ตัวอย่าง JSDoc) → spec 07 checklist bump ข้อ 29
 
 ## ภาคผนวก 2026-12-08 — ตรวจซ้ำระหว่างแสดง QR พร้อมเพย์ (PAY-38c)
 ที่มา: owner อนุมัติ 2026-12-08 หลังชี้ว่าการตรวจครั้งเดียวก่อน `openQr` ไม่พอ — QR อยู่ได้ 10 นาที (`promptpay-payment/index.tsx:67-70`)

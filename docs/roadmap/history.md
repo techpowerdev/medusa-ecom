@@ -29,6 +29,8 @@ follow-up เก่า (Backlog follow-up + ปิดรอบ 30/31–39) อ�
 20. รอบ 56 — การ์ด flash แสดงสินค้า + บั๊ก UX ลูกค้า (ย้ายจาก ROADMAP ตอนปิดรอบ 56, 2026-12-02) — ตาราง 18 task พร้อม PR/train, ไฟล์ร่วม, คำตัดสิน owner
 21. รอบ 57 — ฟอร์ม react-hook-form + error รายช่อง, affiliate เลือกรายสินค้า (ย้ายจาก ROADMAP ตอนปิดรอบ 57, 2026-12-02) — ตาราง 18 task พร้อม PR/train, release v0.6.0 (train R57-a), บทเรียน, คำตัดสิน owner
 22. รอบ 58 — บั๊กลูกค้าเห็นจาก backlog (ย้ายจาก ROADMAP ตอนปิดรอบ 58, 2026-12-08) — ตาราง 8 task พร้อม PR, ไฟล์ร่วม, คำตัดสิน owner (ADR-045, Q-R58-1/2, release v0.7.1)
+23. รอบ 59 — รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน (ย้ายจาก ROADMAP ตอนปิดรอบ 59, 2026-12-09) — ตาราง 16 task + 3 ✕ พร้อม PR/train,
+    ไฟล์ร่วม, ข้อสังเกต qa ตะกร้าผสม, flaky, คำตัดสิน owner (Q-R57-C1..C3, Q-R59-1..6, ADR-047)
 
 ## บันทึกสถานะและประวัติรายรอบ (เดิมอยู่หัวไฟล์ ROADMAP)
 
@@ -1236,3 +1238,79 @@ Depends "PR เอกสาร" = PR เอกสารรอบ 58 (#762, #763,
 - ~~Q-R58-1~~ = ก: `/cart` ที่ตะกร้าถูกสั่งซื้อไปแล้ว = ว่าง + ข้อความ + ลิงก์คำสั่งซื้อ → ADR-045 accepted
 - ~~Q-R58-2~~ = ใส่: ปุ่ม "ดูคำสั่งซื้อ" ลบ cookie เมื่อยืนยันสด + พบ order → PAY-33 (ADR-045 ภาคผนวก ก) · PAY-34 สั่งทำ (ภาคผนวก ข)
 - CORE-116 (review #766) และ CORE-117 (qa #771 O-1) สั่งทำในรอบเดียวกัน · release ถัดไป = v0.7.1
+
+## รอบ 59 — รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน (ย้ายจาก ROADMAP ตอนปิดรอบ 59, 2026-12-09)
+
+เปิด 2026-12-08 (owner อนุมัติ: คำตัดสิน Q-R57-C1..C3 + บั๊กลูกค้าเห็นจาก backlog) · ตรวจกับ develop `7a03a758` (ชุดที่ 2–3 ตรวจกับ `a0814cf7`)
+
+ที่มา: spec 09 กฎ 113–114, AC-300–302 · spec 01 กฎ 179–181, AC-303–305 · spec 06 กฎ 36–38, AC-306–307 + AC-313–320 (ADR-047 + ภาคผนวก) ·
+spec 02 กฎ 44–46, AC-308–310 · spec 07 กฎ 31, AC-311–312 (ไม่มีเลขว่าง) · evidence `docs/evidence/r59/<TASK>/` (ผล test `r59/<TASK>-tests.txt`) ·
+Depends "เอกสาร" = #777 + #778, "เอกสาร 2" = #790 (SEC-3, PAY-37, PAY-38), "เอกสาร 3" = #794 (PAY-38c)
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| SFUI-29 | 09 | รหัสผ่านสมาชิกขั้นต่ำ 8 ตัว: สมัคร (client+server) + เปลี่ยนรหัส (client) — กฎ 113 (Q-R57-C1) | เอกสาร | ✓ | ☑ #785 (train #789) |
+| SFUI-30 | 09 | ทุกที่อยู่ในบัญชีต้องมีเบอร์; checkout shipping บังคับ/billing ไม่บังคับ — กฎ 114 (Q-R57-C2) | เอกสาร | ✓ | ☑ #783 (train #789) |
+| CORE-118 | 01 | notice หน้า login ไม่ถูก header บังหลัง redirect จากขั้น review — กฎข้อ 179 | เอกสาร | ✓ | ☑ #784 (train #789) |
+| CORE-119 | 01 | `/cart` 1024–1279: ราคาหลักแสน + error ปุ่มลบไม่ล้นตาราง — กฎข้อ 180 | เอกสาร | ✓ | ☑ #779 (train #787) |
+| CORE-120 | 01 | vouchers `?page=` เกินหน้าสุดท้าย → หน้าสุดท้าย — กฎข้อ 181 | เอกสาร | ✓ | ☑ #781 (train #787) |
+| PAY-36 | 06 | เพิ่มลงตะกร้าล้มเพราะระบบ → "ลองใหม่" ไม่ใช่ "สินค้าหมด"/"ไม่พบสินค้า" — กฎข้อ 36 | เอกสาร | ✓ | ☑ #786 (train #789) |
+| EV-29a | 02 | e2e ตะกร้าผสม flow หลัก + `data-line-id`/`data-requires-shipping` — กฎข้อ 44 | เอกสาร | — | ☑ #780 |
+| EV-29b | 02 | e2e ตะกร้าผสม edge/ยกเลิก/คืนเงิน + D2 ค่าส่ง method Digital ค้าง — กฎข้อ 45 | EV-29a | ✓ | ☑ #788 (train #795) |
+| EV-30 | 02 | cart เปลี่ยนเป็นต้องจัดส่ง → ยืนยันที่อยู่จัดส่ง (marker `billing_copy`) — กฎข้อ 46 | เอกสาร | ✓ | ☑ #782 (train #789) |
+| SEC-3 | 07 | open redirect จาก `params.countryCode`: middleware ข้ามเฉพาะไฟล์ root — กฎข้อ 31 | เอกสาร 2 | — | ☑ #791 (train #795) |
+| PAY-37 | 06 | session หมดตอนเพิ่มลงตะกร้า: `expireSession` ล้าง cookie cart พร้อม JWT — กฎข้อ 37 | เอกสาร 2 | ✓ | ☑ #793 (train #795) |
+| PAY-38a1 | 06 | (backend) `GET /store/carts/:id/inventory-availability` → `confirmVariantInventoryWorkflow` — กฎข้อ 38a | เอกสาร 2 | — | ☑ #792 |
+| PAY-38a2 | 06 | route เดียวกัน: `PROMOTION_ENDED` + cap/สิทธิ์ flash แบบ dry-run — กฎข้อ 38a2 | PAY-38a1 | — | ☑ #796 |
+| PAY-38b1 | 06 | storefront ตรวจก่อน `confirmPayment`/ก่อนเปิด QR + `holdStockCheck` — กฎข้อ 38b–h | PAY-38a2 | — | ☑ #797 |
+| PAY-38b2 | 06 | e2e สต็อก/flash cap/สิทธิ์หมดระหว่าง review (บัตร+พร้อมเพย์) — AC-317 | PAY-38b1 | ✓ | ☑ #799 (train #800) |
+| PAY-38c | 06 | ตรวจซ้ำทุก 15 วิระหว่างแสดง QR พร้อมเพย์ → ซ่อน QR + ยกเลิก PI — กฎข้อ 38i | เอกสาร 3, PAY-38b1 | ✓ | ☑ #798 (train #800) |
+| ~~PAY-35a/35b~~ | 06 | cart ซ้อนเมื่อเพิ่มพร้อมกันตอนยังไม่มี cart | — | — | ✕ owner ไม่แก้ (Q-R59-1) |
+| ~~FS-45~~ | 03 | การ์ด group buy ของสินค้าที่อยู่ใน flash | — | — | ✕ owner ไม่แก้ (Q-R59-2) |
+
+- merge: train R59-a #787 (CORE-119, CORE-120) · R59-b #789 (EV-30, SFUI-30, CORE-118, SFUI-29, PAY-36) · R59-c #795 (EV-29b, SEC-3, PAY-37) ·
+  R59-d #800 (PAY-38b2, PAY-38c + evidence) · ตรง: EV-29a #780, PAY-38a1 #792, PAY-38a2 #796, PAY-38b1 #797 · เอกสาร #777, #778, #790, #794 + PR ปิดรอบ 59
+- C3 (Q-R57-C3 = ข) ไม่มี task — แก้ถ้อยคำกฎ 101 spec 09 ใน #778
+- **ไฟล์ร่วม** (ตัวหลัง sync): `lib/data/cart.ts` PAY-36 ↔ EV-30 · `modules/cart/components/item/index.tsx` CORE-119 ↔ EV-29a · e2e ที่กรอกที่อยู่/สมัคร SFUI-29 ↔ SFUI-30 ·
+  `e2e/support/mixed-cart.ts` EV-29a → EV-29b · unit AC-313 (2) ของ PAY-37 เรียก `addToCart` ที่ PAY-36 เปลี่ยน · PAY-38a1 → a2 → b1 → {b2 ∥ c} (`promptpay-payment/index.tsx`)
+- release: ยังไม่ release ณ วันปิดรอบ (develop = v0.7.1 + รอบ 59) — owner ตัดสินเลข release
+- flaky ที่เห็นใน CI รอบนี้ (retry ผ่าน, PR ไม่แตะ — แจ้ง owner ตอน merge): `e2e/pay-19-promptpay-refunded-reload.spec.ts:118` AC-32 (train #787 — ล้มทั้ง 2 attempt
+  ใน shard 6, rerun failed jobs 1 ครั้ง; ซ้ำรอบ 57 #745) · `e2e/pay-27-promptpay-amount-changed.spec.ts:240` (b) (#779) ·
+  `e2e/payments-promptpay-already-paid.spec.ts:69` Stripe 429 `lock_timeout` ใน `support/promptpay-race.ts:101` (#782) ·
+  train #789 (head `8ed38ace`) ล้ม 2 เรื่อง แก้บน train (`50a386a3`, re-review APPROVE): (1) `ev-29a` ทั้ง 4 ชุดค้างที่ `step=address` — semantic conflict: SFUI-30 #783 บังคับเบอร์จัดส่ง แต่ `fillShippingAddress` ของ EV-29a (`e2e/support/mixed-cart.ts`, merge ก่อน) ไม่กรอกเบอร์; (2) pay-26/pay-27 (a)375/(b) ล้มที่ `waitUntilHittable` (`e2e/support/stripe.ts`) `scrollIntoViewIfNeeded: Element is not attached` — ปุ่มถูก render ใหม่ระหว่างรอ → ย้าย scroll เข้ารอบ retry (อาการเดียวกับ pay-19 train #787)
+- แก้ในรอบแล้ว (ไม่ลง backlog): ESC (0x1B) ใน `docs/evidence/r59/SEC-3-tests.txt` → train #795 · open redirect review #781 → SEC-3 · cookie cart หลัง 401 (qa #786 O-1) → PAY-37
+- PR ปิดรอบ 59 แก้ถ้อยคำตาม review/qa: spec 06 กฎ 38c2 พร้อมเพย์ก่อนแสดง QR ได้ `review-payment-reset-notice` ไม่สร้าง QR อัตโนมัติ (#797, #799) และ AC-320 (ข)
+  `stocked_quantity` = 2 (#798) · spec 01 AC-304 ฿999,999.99 + ancestor ที่ไม่ใช่ `display: contents` (#779) · spec 07 กฎ 31a หมายเหตุ `/.well-known/*` ต่อ AC-42 (#791) +
+  checklist bump ข้อ 29 · ADR-047 "ผลที่ตามมา" อ้าง `requiredVariantFieldsForInventoryConfirmation` (#792) · เลข PR ในแถว task/AC ของ spec 01, 02, 06, 07, 09
+
+### ข้อสังเกต qa ตะกร้าผสม บน `7a03a758` (owner 2026-12-08: เก็บ backlog / สั่งทำ)
+- (D1) แท็บ A อยู่ review, แท็บ B ลบสินค้า → กด "ยืนยัน" ใน A ยังแสดงยอดเก่า + "ชำระเงินด้วยบัตรไม่สำเร็จ" ทั้งที่ PI ถูก cancel (ไม่ตัดเงิน) ต้อง reload เอง →
+  backlog "ปิดรอบ 59" ใน ROADMAP
+- (D2) ค่าส่งของ method Digital ค้าง = "฿0" → EV-29b · (O1) cart เปลี่ยนเป็นต้องจัดส่งแล้วข้ามการยืนยันที่อยู่ → EV-30
+- (O2) voucher หมดตอนจ่ายบัตร → Stripe ตัดแล้วคืนอัตโนมัติ ลูกค้าเห็นสองรายการ → PAY-38 (race สั้นที่เหลือยังคืนเงินอัตโนมัติ)
+
+### คำตัดสิน owner รอบ 59 (2026-12-08)
+- ~~Q-R57-C1~~ = ก: รหัสผ่านสมาชิกขั้นต่ำ 8 ตัว + ข้อความไทย — สมัคร (`signupSchema` client/server) และเปลี่ยนรหัส (`profilePasswordSchema` ฝั่ง client) ไม่ใช้กับ login;
+  middleware backend กันยิง `/auth/customer/emailpass/register` ตรง ไม่อยู่ในคำตัดสิน → SFUI-29
+- ~~Q-R57-C2~~ = ค (ทางใหม่ — owner: "เบอร์ต้องใช้ในที่อยู่จัดส่ง") → SFUI-30 — เดิมที่อยู่ใบเสร็จในโปรไฟล์บังคับเบอร์ฝั่ง client อย่างเดียว (ค่าเดิมของ starter
+  `bbbb7a73`) ส่วนที่อยู่จัดส่งไม่บังคับ · review #777: ที่อยู่ใบเสร็จของโปรไฟล์เป็นแถวหนึ่งใน `customer.addresses` (`is_default_billing`) ที่โผล่ในสมุดที่อยู่,
+  ตัวเลือกที่อยู่ของ checkout และ `group-address-select` ของ group buy และใช้ server action ร่วม → owner เลือก (2026-12-08) **ทุกที่อยู่ที่บันทึกในบัญชีต้องมีเบอร์**:
+  - บังคับเบอร์ทั้ง client และ server (schema เดียวกัน กฎ 96) ที่ `addressSchema` ของที่อยู่ในบัญชี: สมุดที่อยู่ (`add-address`/`edit-address-modal`), ที่อยู่ใบเสร็จในโปรไฟล์
+    (`profile-billing-address`) และ server action ร่วม `addCustomerAddress`/`updateCustomerAddress` (`invalidAddress` ใน `lib/data/customer.ts`) —
+    `billingAddressSchema` ไม่ต้องแยกอีก
+  - checkout: ที่อยู่จัดส่ง (`shipping_address` ของ `checkoutAddressSchema`, `shipping-phone-input`) **บังคับ** · ที่อยู่ใบเสร็จของ cart (ไม่ติ๊ก `same_as_billing`
+    และ cart digital-only — EV-7c) **ไม่บังคับ** (ไม่ได้บันทึกลงบัญชี) — planner แยก schema ของ shipping/billing ใน checkout
+  - group buy ไม่แก้: เลือกจาก `customer.addresses` ซึ่งมีเบอร์ทุกแถวหลังแก้; ที่อยู่เก่าไม่มีเบอร์ไม่ต้องจัดการเพราะยังไม่ go-live (มีแต่ข้อมูลทดสอบ)
+  - `updateCustomerAddress` ใส่ `phone` เฉพาะเมื่อมีค่า → spec 09 กฎ 114a/114d (ว่าง = `fieldErrors.phone`)
+  - e2e ที่กรอกที่อยู่จัดส่ง/สมุดที่อยู่โดยไม่ใส่ `shipping-phone-input`/`phone-input` ต้องเพิ่มเบอร์ (builder grep ใน `e2e/` และ helper ใน `e2e/support/`)
+- ~~Q-R57-C3~~ = ข: แก้กฎ 101 spec 09 ให้ checkout เป็นข้อยกเว้น "ค่าที่กรอกยังอยู่" เมื่อปิด JS — ไม่แก้โค้ด
+- ~~Q-R59-1~~ = ไม่แก้ → PAY-35a/35b ✕ (cart 2 ใบเมื่อเพิ่มพร้อมกันตอนยังไม่มี cart — ยอมรับ); ADR-046 (proposed: route `POST /store/customers/me/active-cart`
+  + `acquireLockStep` ต่อ customer) ถูกลบเพราะไม่ใช้ — ถ้ากลับมาทำต้องเขียน ADR ใหม่ (review #778: ส่ง `sales_channel_id` จาก publishable key ด้วย)
+- ~~Q-R59-2~~ = ไม่แก้ → FS-45 ✕ ราคาการ์ด flash (฿800) และ group buy (฿900) ถูกตามจริง (spec 03 กฎข้อ 6c)
+- ~~Q-R59-3~~ = ก ปิด ไม่แก้ — `edit-address-button` เลยขอบ 16px เป็นผลของ spec 09 กฎ 84 (`-mr-4`); CORE-119 เหลือเฉพาะราคาใน `/cart`
+- owner สั่งเพิ่มจากผล qa ตะกร้าผสม: EV-29 แยก a/b (รวม D2) · O1 → EV-30 · D1, O2 → backlog (O2 ปิดโดย PAY-38 ภายหลัง)
+- ชุดที่ 2 (PAY-38): ~~Q-R59-4~~ = ก → ADR-047 accepted (route เรียก `confirmVariantInventoryWorkflow`) · ~~Q-R59-5~~ = ข → ตรวจ cap/สิทธิ์ flash
+  + `PROMOTION_ENDED` แบบ dry-run → PAY-38a2 · ตรวจไม่ได้ (backend ล่ม) = ไม่ตัดเงิน ให้ลองใหม่ · SEC-3 (review #781), PAY-37 (qa #786 O-1) สั่งเข้ารอบ
+- ชุดที่ 3: PAY-38c ตรวจซ้ำระหว่างแสดง QR (ADR-047 ภาคผนวก — ถ้อยคำ "race ที่ owner ยอมรับ" ของ QR ที่เปิดอยู่ยกเลิก) · ~~Q-R59-6~~ = ก ตรวจไม่ได้ติดกัน 3 ครั้ง (~45 วิ)
+  → ซ่อน QR + พยายามยกเลิก PI + `STOCK_CHECK_QR_FAILED_MESSAGE` (spec 06 กฎข้อ 38i(6))
+- session หลักตัดสิน (แจ้ง owner): ถ้อยคำกฎ 38c2 ตามพฤติกรรมจริง (พร้อมเพย์ก่อน QR → reset notice ไม่สร้าง QR ใหม่ — ตรงกฎ 38i(4)) แก้ใน PR ปิดรอบ
