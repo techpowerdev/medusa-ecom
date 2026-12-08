@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-08 (เปิดรอบ 59 — 10 task + ADR-046 proposed, Q-R59-1..3 · owner ตอบ Q-R57-C1..C3 · release v0.7.1 = รอบ 58 · ปิดรอบ 58 "บั๊กลูกค้าเห็นจาก backlog" — 8 task 🚀, ตารางรอบ 58 ย้ายไป history) · ก่อนหน้า 2026-12-07 (เปิดรอบ 58) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
+อัปเดตล่าสุด: 2026-12-08 (เปิดรอบ 59 — 9 task + 3 ✕; owner ตอบ Q-R59-1..3 = ไม่แก้/ไม่แก้/ปิด, EV-29 แยก a/b + EV-30 ใหม่ · owner ตอบ Q-R57-C1..C3 · release v0.7.1 = รอบ 58 · ปิดรอบ 58 "บั๊กลูกค้าเห็นจาก backlog" — 8 task 🚀, ตารางรอบ 58 ย้ายไป history) · ก่อนหน้า 2026-12-07 (เปิดรอบ 58) · ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่
 [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -12,10 +12,9 @@
   · owner **ยังไม่ go-live**
 - **รอบปัจจุบัน**: **รอบ 59** (เปิด 2026-12-08 — owner อนุมัติขอบเขต) ตารางด้านล่าง · รอบ 58, 57, 56, 55 ปิดแล้ว (history) ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: Q-R59-1 (ADR-046 → PAY-35a/35b), Q-R59-2 (FS-45), Q-R59-3 (เสนอปิดข้อ `edit-address-button`) ·
-  backlog "ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" · เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
+- **รอ owner ตัดสิน**: backlog "ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" · เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging) — คำถามรอบ 59 ตอบครบแล้ว
 - **ขั้นต่อไป**: deploy production ของ v0.7.1 (จาก < v0.5.0) ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" (BullMQ 6 — หยุดทุก instance + snapshot, downgrade ไม่ได้) →
-  go-live (checklist ข้อ 1–17) → **v1.0.0** · รอบ 59: SFUI-29/30, CORE-118–120, PAY-36 เริ่มได้หลัง PR เอกสารรอบ 59 merge (∥ ทุกตัว)
+  go-live (checklist ข้อ 1–17) → **v1.0.0** · รอบ 59: ทุก task เริ่มได้หลัง PR เอกสารรอบ 59 merge (∥ เว้น EV-29b หลัง EV-29a)
 
 ### Release
 
@@ -49,7 +48,7 @@
 
 ## รอบ 59 (เปิด 2026-12-08 — owner อนุมัติ: คำตัดสิน Q-R57-C1..C3 + บั๊กลูกค้าเห็นจาก backlog)
 
-AC-300–309 (ชุดเลขรวม spec 01/06/09) · evidence `docs/evidence/r59/<TASK>/` · Depends "เอกสาร" = PR เอกสารเปิดรอบ 59 · ∥ ทุกตัว เว้นที่ระบุ
+AC-300–310 (ชุดเลขรวม: 09 = 300–302, 01 = 303–305, 06 = 306–307, 02 = 308–310 — ไม่มีเลขว่าง) · evidence `docs/evidence/r59/<TASK>/` · Depends "เอกสาร" = PR เอกสารเปิดรอบ 59 · ∥ ทุกตัว เว้นที่ระบุ
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
@@ -58,16 +57,17 @@ AC-300–309 (ชุดเลขรวม spec 01/06/09) · evidence `docs/evide
 | CORE-118 | 01 | notice หน้า login ไม่ถูก header บังหลัง redirect จากขั้น review — กฎข้อ 179 | เอกสาร | ✓ | ☐ |
 | CORE-119 | 01 | `/cart` 1024–1279: ราคาหลักแสน + error ปุ่มลบไม่ล้นตาราง — กฎข้อ 180 | เอกสาร | ✓ | ☐ |
 | CORE-120 | 01 | vouchers `?page=` เกินหน้าสุดท้าย → หน้าสุดท้าย — กฎข้อ 181 | เอกสาร | ✓ | ☐ |
-| PAY-36 | 06 | เพิ่มลงตะกร้าล้มเพราะระบบ → "ลองใหม่" ไม่ใช่ "สินค้าหมด"/"ไม่พบสินค้า" — กฎข้อ 37 | เอกสาร | ✓ | ☐ |
-| PAY-35a | 06 | (backend) route + workflow get-or-create ตะกร้าหลักภายใต้ lock — กฎข้อ 36 | **ADR-046 accepted (Q-R59-1)** | — | ☐ รอ owner |
-| PAY-35b | 06 | (storefront) `getOrSetCart` ใช้ route ของ PAY-35a — กฎข้อ 36 | **PAY-35a** | ✓ | ☐ รอ owner |
-| FS-45 | 03 | การ์ด group buy ของสินค้าที่อยู่ใน flash active — ตามคำตอบ | **Q-R59-2** + PR เอกสาร AC | ✓ | ☐ รอ owner |
-| EV-29 | 02 | (test) e2e ตะกร้าผสมผ่าน UI จนได้รหัส — จองไว้ | ผล qa + PR เอกสาร AC | — | ☐ รอผล qa |
+| PAY-36 | 06 | เพิ่มลงตะกร้าล้มเพราะระบบ → "ลองใหม่" ไม่ใช่ "สินค้าหมด"/"ไม่พบสินค้า"; redirect ไป login ไปทางเดิม — กฎข้อ 36 | เอกสาร | ✓ | ☐ |
+| EV-29a | 02 | e2e ตะกร้าผสม flow หลัก (manual×2, บัตร, พร้อมเพย์) + `data-line-id`/`data-requires-shipping` — กฎข้อ 44 | เอกสาร | — | ☐ |
+| EV-29b | 02 | e2e ตะกร้าผสม edge/ยกเลิก/คืนเงิน + D2 ค่าส่งของ method Digital ค้าง = "คำนวณในขั้นถัดไป" — กฎข้อ 45 | **EV-29a** | ✓ | ☐ |
+| EV-30 | 02 | cart เปลี่ยนเป็นต้องจัดส่ง → บังคับขั้นที่อยู่ยืนยันที่อยู่จัดส่ง (marker บน `shipping_address.metadata`) — กฎข้อ 46 | เอกสาร | ✓ | ☐ |
+| ~~PAY-35a/35b~~ | 06 | cart ซ้อนเมื่อเพิ่มพร้อมกันตอนยังไม่มี cart | — | — | ✕ owner ไม่แก้ (Q-R59-1) |
+| ~~FS-45~~ | 03 | การ์ด group buy ของสินค้าที่อยู่ใน flash | — | — | ✕ owner ไม่แก้ (Q-R59-2) |
 
 - C3 (Q-R57-C3 = ข) ไม่มี task — แก้ถ้อยคำกฎ 101 spec 09 ใน PR เอกสารรอบ 59 แล้ว
-- **ไฟล์ร่วม** (ตัวที่ merge ทีหลัง sync): `lib/data/cart.ts` PAY-36 (`addToCart`) ↔ PAY-35b (`getOrSetCart`) · e2e ที่กรอกที่อยู่/สมัคร (เช่น `core-38-mobile-layout`) SFUI-29 ↔ SFUI-30 ·
-  `apps/backend/src/api/store/customers/me/middlewares.ts` PAY-35a เท่านั้น
-- integration หนัก: PAY-35a (1 ไฟล์) · CORE-119 ใช้สินค้าราคา ฿999,999 ที่สร้างใน test
+- **ไฟล์ร่วม** (ตัวที่ merge ทีหลัง sync): `lib/data/cart.ts` PAY-36 (`addToCart`) ↔ EV-30 (`setAddresses`, `retrieveCart`) ·
+  `modules/cart/components/item/index.tsx` CORE-119 ↔ EV-29a · e2e ที่กรอกที่อยู่/สมัคร SFUI-29 ↔ SFUI-30 · `e2e/support/mixed-cart.ts` EV-29a → EV-29b
+- CORE-119 ใช้สินค้าราคา ฿999,999 ที่สร้างใน test · EV-29a บัตร/พร้อมเพย์ต้องใช้ Stripe (ในเครื่องเมื่อมี key — ไม่งั้นรอ CI)
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -117,9 +117,14 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 `docs/evidence/{r51,r52,r54,r55,r56,storefront-forms-r57,r58,affiliate,core,payments,group-buying,medusa-upgrade}/<TASK>/` ·
 บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01), รอบ 55, รอบ 56, รอบ 57 (2026-12-02) และรอบ 58 (2026-12-08) ไม่มีโค้ดใน PR ปิดรอบ
 
+**รอบ 59 — qa ตะกร้าผสม บน `7a03a758` (owner 2026-12-08: เก็บ backlog)**:
+- (D1) แท็บ A อยู่ review, แท็บ B ลบสินค้า → กด "ยืนยัน" ใน A ยังแสดงยอดเก่า + "ชำระเงินด้วยบัตรไม่สำเร็จ" ทั้งที่ PI ถูก cancel (ไม่ตัดเงิน) ต้อง reload เอง —
+  ที่น่าสงสัย: `lib/util/place-order-outcome.ts:54`, `modules/checkout/components/payment-button/index.tsx:252-292`, `lib/util/digital-checkout.ts` (`reviewNeedsPaymentStep`)
+- (O2) voucher หมดตอนจ่ายบัตร → Stripe ตัดแล้วคืนอัตโนมัติ ลูกค้าเห็นสองรายการในบัตร (ออกแบบไว้ — บันทึกเพื่อ UX/อีเมลแจ้งลูกค้า)
+
 **ปิดรอบ 58 (review/qa/CI #764–#773 — ยังไม่มี task, owner ตัดสิน)**:
 - ชำระเงิน/cart (PAY-32/33/34)
-  - ~~(PAY-32/33) ยังไม่มี cart แล้วเพิ่มสินค้าพร้อมกัน (2 แท็บ/ยิงซ้ำ) → สร้าง cart 2 ใบ ใบหนึ่งกำพร้า (race เดิม ไม่มี lock — qa #770 O-3 ทาง no-JS ด้วย)~~ → รอบ 59 PAY-35a/35b ·
+  - ~~(PAY-32/33) ยังไม่มี cart แล้วเพิ่มสินค้าพร้อมกัน (2 แท็บ/ยิงซ้ำ) → สร้าง cart 2 ใบ ใบหนึ่งกำพร้า (race เดิม ไม่มี lock — qa #770 O-3 ทาง no-JS ด้วย)~~ → ✕ owner ไม่แก้ (Q-R59-1) ·
     `activateCart` ทับ cookie ข้ามแท็บ · nav ไม่อัปเดตข้ามแท็บ
   - ~~(PAY-34 #770) fallback `add-to-cart-error` บอก "สินค้าหมด" ทั้งที่ backend ล้ม · no-JS: `resolveVariantId` คืน 404 "ไม่พบสินค้า" เมื่อ backend ล่ม (qa O-1)~~ → รอบ 59 PAY-36 ·
     no-JS `/order/<id>/confirmed` ค้าง skeleton · test D-1 assert `>=400` ควรเป็นค่าตรง ·
@@ -185,8 +190,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - (review #716 nit 2 — PAY-30) export `ADDRESS_SAVE_FAILED` จาก `cart.ts` ให้ test import แทนพิมพ์ซ้ำ
 - storefront UI
   - ~~(qa #716, CORE-105) `/cart` ที่ 1280: `cart-item-remove-error` ดันคอลัมน์ราคาออกขอบ~~ → รอบ 58 CORE-115
-  - **(qa CORE-107 — ลูกค้าเห็น, มีก่อนรอบ 56; `docs/evidence/r56/CORE-107/REPORT.md`) ที่ 1024 กล่อง `edit-address-button` เลยขอบขวาของ `addresses-section` 16px**
-    → รอบ 59 Q-R59-3 (planner เสนอปิด — ผลของ spec 09 กฎ 84 `-mr-4`)
+  - ~~**(qa CORE-107 — ลูกค้าเห็น, มีก่อนรอบ 56; `docs/evidence/r56/CORE-107/REPORT.md`) ที่ 1024 กล่อง `edit-address-button` เลยขอบขวาของ `addresses-section` 16px**~~
+    → ✕ owner ไม่แก้ (Q-R59-3 — ผลของ spec 09 กฎ 84 `-mr-4`)
   - (builder CORE-107) หน้า order ที่ 390 ส่วน "การชำระเงิน" ตัดคำไทยกลางคำ ("ชำระเงินแบบแมน / นวล")
   - ~~(qa #724 — CORE-108) vouchers `?page=99` เกินหน้าสุดท้าย → "ยังไม่มีบัตรกำนัล" ควรปัดไปหน้าสุดท้ายแบบ orders (AC-167)~~ → รอบ 59 CORE-120 · double-click chip ลบ 2 ตัว (มีก่อนรอบ 56)
   - (review #727 nit — CORE-111) `product-actions/index.tsx:18` import `isRedirectError` จาก path ภายในของ Next (`next/dist/client/components/redirect-error`) — ตรวจตอน bump Next ·
@@ -199,7 +204,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - (review #714 nit 1 — CORE-113) unit เคส browser ตรวจแค่ว่าไม่มี "(n)" ไม่ได้ตรวจสถานะ error ของ nav (กฎข้อ 135/153c)
   - (review #708 nit 3 — CORE-99) static กฎข้อ 155 ตรวจแค่ `<button`/`<Button` — ยังไม่ครอบ component ที่ render `<button>` ข้างใน (`SubmitButton`, `*Trigger` ของ Radix, `Checkbox`) และลิงก์รูปแบบอื่น (`PaginationLink`)
 - flash / group buy
-  - ~~**(qa #729 — ลูกค้าเห็น) สินค้าที่อยู่ทั้ง flash และ group buy: การ์ด group buy หน้าแรกแสดงราคา group (฿900) ขณะที่การ์ด flash แสดง ฿800 — ไม่สอดคล้อง (นอกขอบเขต FS-44)**~~ → รอบ 59 FS-45 (รอ Q-R59-2)
+  - ~~**(qa #729 — ลูกค้าเห็น) สินค้าที่อยู่ทั้ง flash และ group buy: การ์ด group buy หน้าแรกแสดงราคา group (฿900) ขณะที่การ์ด flash แสดง ฿800 — ไม่สอดคล้อง (นอกขอบเขต FS-44)**~~ → ✕ owner ไม่แก้ (Q-R59-2 — ราคาทั้งสองการ์ดถูกตามจริง)
   - (review #711 nit 1 — CORE-109) ป้าย `flash-card-sold-out` (nowrap) ล้นการ์ด ~4px ที่ 320px (CORE-50 กฎข้อ 108 รองรับ 320) — ไม่ทับการ์ดข้าง ไม่ scroll แนวนอน; ยอมรับหรือแก้ (เช่น nowrap เฉพาะ ≥ 360)
   - (review #719 nit 1/2/3 — FS-43) `listFlashCampaignProductIds` (404 → `null` / error → 0) และตัวกรอง `ends_at` ใน page ยังไม่มี vitest · `listActiveFlashCampaigns` ล้มชั่วคราว → แคมเปญที่ยัง active ขึ้น "สิ้นสุดแล้ว" + noindex
     (spec 03 กฎข้อ 50c ยอมรับไว้) · option `offset` ยังไม่มีผู้เรียก
@@ -362,17 +367,14 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## คำถามที่รอ owner
 
-- **รอบ 59 (planner 2026-12-08)**:
-  1. **Q-R59-1** (PAY-35 — ADR-046 proposed) ยังไม่มี cart แล้วเพิ่มสินค้าพร้อมกันได้ cart 2 ใบ — Medusa ไม่มี get-or-create cart ของลูกค้า (`POST /store/carts` สร้างใหม่ทุกครั้ง):
-     **ก [แนะนำ]** route `POST /store/customers/me/active-cart` + workflow ใช้ Locking module ที่มีอยู่ (`acquireLockStep` ต่อ customer) คืน cart ใน `active_cart_id` หรือสร้างใหม่ใต้ lock
-     — ได้ใบเดียวทุกทาง (แท็บ/no-JS/หลาย instance) ไม่มี infra ใหม่ (~120 LOC backend + ~20 LOC storefront) ·
-     ข storefront ล้วน (เขียนแล้วอ่าน `active_cart_id` กลับ) — race แคบลงแต่ไม่หาย · ค lock ในหน่วยความจำของ Next — ไม่ครอบหลาย instance · ง ไม่แก้ (เกิดยาก ต้องยิงพร้อมกันระดับ ms)
-  2. **Q-R59-2** (FS-45) สินค้าเดียวกันอยู่ทั้ง flash (−20% = ฿800) และ group buy (−10% = ฿900): ราคาทั้งสองการ์ด**ถูกตามจริง** (เข้ากลุ่มแล้ว flash หลุดตาม spec 03 กฎข้อ 6c)
-     แต่ช่วง flash การซื้อกลุ่มแพงกว่าซื้อปกติ: **ก [แนะนำ]** คงราคาทั้งสองการ์ด + การ์ด group buy แสดงบรรทัดว่าตอนนี้มีราคาแฟลชเซลถูกกว่า (ลิงก์ไปหน้าสินค้า)
-     — บอกความจริง ไม่ซ่อนกลุ่มที่มีคนเข้าร่วมอยู่ ไม่แตะกติกาเงิน (~60 LOC) · ข ซ่อนการ์ด group buy ของสินค้านั้นบนหน้าแรกระหว่าง flash active (หน้ากลุ่ม/ลิงก์แชร์ยังเข้าได้ ~30 LOC) ·
-     ค ไม่แก้โค้ด ปิดข้อ backlog (admin เลี่ยงตั้งสินค้าเดียวกันสองแคมเปญพร้อมกัน) · ง ให้กลุ่มได้ราคาที่ถูกกว่าระหว่างกลุ่ม/flash (เปลี่ยนกติกาเงิน — ADR + backend, ไม่แนะนำ)
-  3. **Q-R59-3** `edit-address-button` เลยขอบขวา `addresses-section` 16px ที่ 1024 (qa CORE-107): เป็นผลของ spec 09 กฎ 84 (`-mr-4` ให้ข้อความ "แก้ไข" ตรงแนวขอบขวา — ทุกความกว้าง)
-     ไม่ถูกตัด ไม่มี scroll แนวนอน ห่างคอลัมน์สรุป 160px — มองเห็นเฉพาะ focus ring ตอนกด Tab: **ก [แนะนำ]** ปิดข้อนี้ (ไม่แก้) · ข เลิก `-mr-4` (ข้อความเยื้องเข้า 16px — ย้อนกฎ 84)
+- **ตอบแล้ว 2026-12-08 — คำถามรอบ 59 (Q-R59-1..3)** (ย้ายไป history ตอนปิดรอบ 59):
+  1. Q-R59-1 = **ไม่แก้** → PAY-35a/35b ✕ — cart 2 ใบเมื่อเพิ่มพร้อมกันตอนยังไม่มี cart (2 แท็บ/no-JS ระดับ ms) ยอมรับ;
+     ADR-046 (proposed: route `POST /store/customers/me/active-cart` + workflow `acquireLockStep` ต่อ customer) **ถูกลบ** เพราะไม่ได้ใช้ —
+     เหตุผล: Medusa ไม่มี get-or-create cart ทางที่ปิดได้จริงต้องเพิ่ม backend (route + workflow + integration ~320 LOC) กับเหตุที่เกิดยาก ไม่คุ้มก่อน go-live;
+     ทางอื่น (storefront ล้วน/lock ในหน่วยความจำ Next) ปิดไม่ได้จริง · ถ้ากลับมาทำต้องเขียน ADR ใหม่ (review #778: ส่ง `sales_channel_id` จาก publishable key ด้วย)
+  2. Q-R59-2 = **ไม่แก้** → FS-45 ✕ — ราคาการ์ด flash (฿800) และ group buy (฿900) ถูกตามจริง (เข้ากลุ่มแล้ว flash หลุดตาม spec 03 กฎข้อ 6c)
+  3. Q-R59-3 = **ก ปิด ไม่แก้** — `edit-address-button` เลยขอบ 16px เป็นผลของ spec 09 กฎ 84 (`-mr-4`); CORE-119 เหลือเฉพาะราคาใน `/cart`
+  - owner สั่งเพิ่มจากผล qa ตะกร้าผสม (2026-12-08): EV-29 แยก a/b พร้อม AC (รวม D2) · O1 → EV-30 · D1, O2 → backlog
 - **ตอบแล้ว 2026-12-08 — คำถามปิดรอบ 57 (Q-R57-C1..C3) → รอบ 59: C1 = SFUI-29, C2 = SFUI-30, C3 = แก้กฎ 101 spec 09 ใน PR เอกสารรอบ 59 (ไม่มี task)**:
   1. Q-R57-C1 = **ก** รหัสผ่านสมาชิกขั้นต่ำ 8 ตัว + ข้อความไทย ใช้กับสมัคร (`signupSchema` ใน `src/lib/forms/auth.ts` — client/server) และเปลี่ยนรหัส
      (`profilePasswordSchema.new_password` ใน `src/lib/forms/profile.ts` — หน้านี้ไม่มี server action (TODO ของ starter) จึงตรวจฝั่ง client) ไม่ใช้กับ login ·
@@ -469,7 +471,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | รอบ 56 การ์ด flash + บั๊ก UX ลูกค้า | 01, 03, 04, 06 | 🚀 | 18 🚀 (#708–#731; เอกสาร #709) | ADR-041 accepted 2026-12-02; FS-42–44 + 14 task UX (รวม CORE-114 จาก qa #717) + CORE-99 (ย้ายจากรอบ 43); v0.6.0 (#738) |
 | รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | 🚀 | 18 🚀 (#733–#757; เอกสาร #710, #750, #752) | ADR-043 (+ ภาคผนวก ก/ข)/044 accepted 2026-12-02; train R57-a 🚀 v0.6.0; ที่เหลือ 🚀 v0.7.0 (#760) |
 | รอบ 58 บั๊กลูกค้าเห็นจาก backlog | 01, 06, 09 | 🚀 | 8 🚀 (#764–#773; เอกสาร #762, #763, #768, #772, #774) | ADR-045 (+ ภาคผนวก ก/ข) accepted 2026-12-07; v0.7.1 (#775) |
-| รอบ 59 รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น | 01, 02, 03, 06, 09 | ◐ | 10 ☐ | Q-R57-C1..C3; ADR-046 proposed; PAY-35a/35b, FS-45 รอ owner; EV-29 รอผล qa |
+| รอบ 59 รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม | 01, 02, 06, 09 | ◐ | 9 ☐ + 3 ✕ | Q-R57-C1..C3; Q-R59-1..3 ตอบแล้ว (PAY-35a/35b, FS-45 ✕) |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 

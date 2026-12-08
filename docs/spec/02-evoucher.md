@@ -652,13 +652,103 @@ Status: draft
 |----|------|------|------|----|---------|------|
 | EV-27 | ☑ #602 — (admin UI) กด "Create pool" แล้วตรวจเงื่อนไข → ไม่ครบแสดงรายการไทย/อังกฤษพร้อมลิงก์ไปหน้า Medusa **แทนฟอร์ม** ไม่ยิง POST (กฎข้อ 43, Q15 = ข); qa | `src/admin/lib/evoucher-pool-prerequisites.ts` (ใหม่ + unit), `src/admin/widgets/variant-evoucher-pool.tsx`, `src/admin/i18n/json/{en,th}/ecom-evoucher.json`, `apps/storefront/e2e/evoucher-admin-pool-prerequisites.spec.ts` (ใหม่), `e2e/support/evoucher.ts` (`createPoolReadyVariant`), fixture ของ e2e ที่เปิด Create pool (กฎ 43g) | ~110 LOC + ~350 LOC test | AC-57, AC-58, AC-59 | ไม่มี (นอกจาก PR เอกสารนี้) | ∥ AI18N-N2 (spec 10 — คนละไฟล์ ยกเว้น `ecom-*.json` ถ้า N2 แตะ `ecom-evoucher.json` ตัวหลัง sync เก็บทั้งสองฝั่ง) |
 
-## Follow-up รอบ 59 — e2e ตะกร้าผสม (EV-29 — จองไว้ รอผล qa)
-Status: **draft — รอผล qa** (session หลัก 2026-12-08: qa กำลังทดสอบจริงด้วยมือ) · ยังไม่มีกฎ/AC — planner เขียนหลังได้ผล qa (ข้อค้นพบที่ต้องแก้แยกเป็น task ของตัวเอง)
-Goal: e2e ตะกร้าผสม (สินค้าจัดส่ง + e-voucher) ผ่าน UI ตั้งแต่เพิ่มลงตะกร้าจนจ่ายเงินและได้รหัสใน `/account/vouchers`
+## Follow-up รอบ 59 — ตะกร้าผสม (สินค้าจัดส่ง + e-voucher): e2e + ค่าส่งค้าง + ยืนยันที่อยู่จัดส่ง (2026-12-08 — owner สั่ง)
+Status: accepted (owner 2026-12-08: EV-29 จากผล qa, D2 รวมใน EV-29, O1 → EV-30) · ต่อจากกฎข้อ 43 · AC-308–310 (ชุดเลขรวมรอบ 59 กับ spec 01/06/09 — ไม่ชนเลข AC เดิมของ spec นี้ที่จบที่ AC-59)
+ที่มา: qa ทดสอบจริงบน prod build develop `7a03a758` — ตะกร้าผสมใช้ได้ครบ 6 แบบ (1280/375 × manual/บัตร/พร้อมเพย์) ไม่มี defect ด้านเงิน
+(test ของ qa ที่ใช้เป็นฐานได้: `main-flow`, `edge`, `cancel`, `support` — session หลักส่งต่อให้ builder; ไม่อยู่ใน repo)
+Goal (owner's words): มี e2e ตะกร้าผสมผ่าน UI จนจ่ายเงินและได้รหัส · D2 ค่าส่ง "฿0" ของ method Digital ที่ค้างบน cart ผสม → "คำนวณในขั้นถัดไป" ·
+O1 cart เปลี่ยนจากไม่ต้องจัดส่งเป็นต้องจัดส่ง → ต้องเปิดขั้นที่อยู่ให้ลูกค้ายืนยันที่อยู่จัดส่งก่อน
+Out of scope (backlog — owner 2026-12-08): D1 สองแท็บ (แท็บ B ลบสินค้าขณะแท็บ A อยู่ review) แล้วกดยืนยันใน A เห็นยอดเก่า + "ชำระเงินด้วยบัตรไม่สำเร็จ" ·
+O2 voucher หมดตอนจ่ายบัตร → Stripe ตัดแล้วคืนอัตโนมัติ ลูกค้าเห็นสองรายการ (ออกแบบไว้)
 
+### ข้อเท็จจริง (path ใต้ `apps/storefront/src/`, ณ `7a03a758`)
+- `product-row` (`modules/cart/components/item/index.tsx:98`) ไม่มี attribute บอก line/`requires_shipping` → e2e ต้องกรองด้วยข้อความ
+- D2: `lib/util/shipping-pending.ts:7-8` `isShippingPending` = `!digitalOnly && !shipping_methods.length` — นับ method ที่ `shippingOptionsForCart` (`lib/util/shipping-options.ts:16-20`)
+  กรองออกด้วย (Digital ค้างบน cart ผสม — ยิง API) → แถวค่าส่งแสดง "฿0"; ผู้เรียก `modules/cart/templates/summary.tsx:31` (client), `modules/checkout/templates/checkout-summary/index.tsx:27`;
+  Store API ไม่ให้ `type` ของ option ใน `shipping_methods` (allow-list `@medusajs/medusa/dist/api/store/carts/query-config.js:143-229`) จึงต้องเทียบกับรายการ option ที่กรองแล้ว
+  (`selectedShippingOptionId` — วิธีเดียวกับ `deliveryStepDone` `lib/util/digital-checkout.ts:26-33`)
+- O1: `setAddresses` ของ cart digital-only ตั้ง `shipping_address` = ที่อยู่ใบเสร็จ (`lib/data/cart.ts:629-643`, กฎข้อ 24b) → เพิ่มสินค้าที่ต้องจัดส่งทีหลัง `checkoutStep`
+  (`digital-checkout.ts:40-45`) เห็นว่ามี `shipping_address.address_1` แล้วจึงไป `step=delivery` — ลูกค้าไม่เคยยืนยันว่าเป็นที่อยู่จัดส่ง (qa E1)
+- ห้ามใช้ `waitForLoadState("networkidle")` ใน e2e ของ prod build — ไม่เคยนิ่ง (qa)
+
+### What Medusa already gives us
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| บังคับ shipping method ตาม line ที่ต้องจัดส่ง | `completeCartWorkflow` (validate shipping) — complete โดยไม่มี Standard/มีแต่ Digital → 400 | ใช้ตามเดิม (EV-29b assert) |
+| ที่มาของที่อยู่จัดส่ง | `metadata` ของ cart address (`AddressPayload.metadata` ใน `@medusajs/medusa/dist/api/utils/common-validators/common.js:18`) | **ใช้** เก็บ marker (EV-30) — ไม่มี field/model ใหม่ |
+| option ที่ลูกค้าเห็น | `GET /store/shipping-options` + `shippingOptionsForCart` ของเรา (CORE-32) | ใช้ตามเดิม (D2) |
+| ส่ง voucher (digital fulfillment) | EV-4/EV-5 (`digital_digital`) | ใช้ตามเดิม |
+
+### Data model / Workflows / API routes
+none (backend ไม่เปลี่ยน)
+
+### Business rules (ต่อจากกฎข้อ 43)
+44. (EV-29a) `product-row` ของ `/cart` และ preview (`modules/cart/components/item/index.tsx`) มี `data-line-id={item.id}` และ `data-requires-shipping={String(item.requires_shipping)}`
+    (ค่าจาก `+items.requires_shipping` ที่ `retrieveCart` ขออยู่แล้ว) — ไม่เปลี่ยนหน้าตา/testid; e2e หา line ด้วย attribute นี้แทนข้อความ
+45. (EV-29b — D2) `isShippingPending(cart, options?)`: ส่ง `options` (รายการที่ `shippingOptionsForCart` กรองแล้ว) → pending = ไม่ใช่ digital-only และ `selectedShippingOptionId(cart, options) === null`
+    (method ค้างที่ถูกกรองออก = ยังไม่เลือก → "คำนวณในขั้นถัดไป"); ไม่ส่ง/อ่าน option ล้ม → สูตรเดิม (`shipping_methods.length`);
+    ผู้เรียกทั้งสองส่ง `options` — server ที่ render หน้า `/cart` และ checkout เรียก `listCartShippingMethods(cart.id)` **เฉพาะเมื่อ** cart ไม่ใช่ digital-only และมี `shipping_methods` ≥ 1
+    (ไม่เพิ่ม request ในกรณีอื่น) แล้วส่งลง component; `cart-shipping` `data-pending` ตามผลนี้; ยอดรวม (`cart-total`) ไม่เปลี่ยน (ค่าจาก Medusa)
+46. (EV-30 — owner O1) ที่อยู่จัดส่งที่ได้จากที่อยู่ใบเสร็จของ cart digital-only ต้องให้ลูกค้ายืนยันก่อนใช้จัดส่งจริง:
+    (a) marker = `shipping_address.metadata.billing_copy` (ชื่อ constant เดียวใน `lib/util/digital-checkout.ts`) ตั้งโดย `setAddresses` ฝั่ง server เท่านั้น —
+        cart digital-only (ตัดสินจาก `items[].requires_shipping` ที่ server อ่าน — กฎข้อ 28b) → `true`; ฟอร์มที่อยู่จัดส่งปกติ → `false` (ส่งค่าเสมอ กัน address เดิมคง `true`
+        ถ้า Medusa merge metadata ของ address); `billing_address` ของ digital-only ไม่มี key; **ไม่มี** field/hidden input/query จาก client กำหนด marker
+    (b) `retrieveCart` ขอ `+shipping_address.metadata` ใน default fields (`cart.ts:80-85`) — ถ้า Store API ไม่คืน/ไม่ยอมรับ field นี้ builder หยุดแจ้ง planner
+        (ทางสำรองที่ planner พิจารณาแล้ว: `cart.metadata` — ไม่เลือกเพราะ `syncCartAffiliateToken` เขียน `cart.metadata` อยู่ด้วยและ marker บน address ถูกล้างพร้อมที่อยู่เองเมื่อเปลี่ยนที่อยู่)
+    (c) `checkoutStep(cart)`: cart **ไม่ใช่** digital-only และ marker = `true` → `"address"` (ก่อนตรวจ delivery) — มีผลกับทุกทางที่ใช้ `checkoutStep`/`checkoutRedirectStep` ฝั่ง server:
+        `/checkout` ไม่มี step, `?step=delivery|payment|review` → redirect `step=address` (ทำงานโดยไม่มี JS); ปุ่ม `checkout-button` ของ `/cart` ชี้ `step=address`; `?step=address` คงเดิม
+    (d) ขั้น address เมื่อ (c) เป็นจริง: Alert `shipping-address-confirm-notice` ข้อความ "ตะกร้ามีสินค้าที่ต้องจัดส่ง กรุณาตรวจสอบและยืนยันที่อยู่จัดส่ง" เหนือฟอร์ม (render ฝั่ง server — `Addresses`);
+        ช่อง shipping เติมจาก `cart.shipping_address` (ที่อยู่ใบเสร็จเดิม) ให้แก้/ยืนยัน (เบอร์บังคับตามกฎ 114 spec 09 เมื่อ SFUI-30 merge); บันทึก → marker `false` → ไปขั้น delivery และ**ไม่ถามซ้ำ**
+    (e) cart digital-only ไม่สน marker (EV-7c เดิม); cart ที่ไม่มี marker (สร้างก่อน deploy — ยังไม่ go-live) = ยืนยันแล้ว; cart ของ group buy ไม่ผ่าน `setAddresses` — ไม่เกี่ยว
+    (f) ลูกค้าตั้ง metadata ของที่อยู่เองผ่าน Store API ได้ — มีผลเฉพาะ UX ของ cart ตัวเอง (ไม่ใช่ด่านความปลอดภัย/เงิน) ยอมรับ
+
+### Acceptance criteria (ต่อจาก AC-307)
+- AC-308 (EV-29a, กฎข้อ 44 + กฎข้อ 24d) e2e ใหม่ `e2e/ev-29a-mixed-cart-checkout.spec.ts` (prod build, ลูกค้า login, voucher ที่มี pool + code พร้อม ส่วน helper ย้ายจาก support ของ qa ไป `e2e/support/mixed-cart.ts`
+  โดยใช้ helper เดิมของ `e2e/support/{evoucher,stripe,medusa}.ts` ก่อนเขียนใหม่ — `call`, `waitDelivered`, `checkoutToPayment`-style); ชุด: manual @1280×720, manual @375×812, บัตร @1280, พร้อมเพย์ @375
+  (บัตร/พร้อมเพย์ต้องใช้ Stripe — `test.skip` เมื่อไม่มี key แบบ spec Stripe เดิม; qa ทดสอบครบ 6 แบบด้วยมือแล้ว — ลดเหลือ 4 เพื่อเวลา CI ADR-037):
+  (1) PDP เพิ่ม voucher + เสื้อ → `/th/cart` `product-row` 2 แถว แยกด้วย `data-requires-shipping` (`true`/`false`), `cart-shipping` `data-pending="true"`;
+  (2) `step=address` กรอกที่อยู่จัดส่ง → `step=delivery`: `delivery-option-radio` มีเฉพาะ option ที่ `type.code = "standard"` (เทียบ id จาก `GET /store/shipping-options`);
+  (3) เลือก Standard → `step=payment`: `cart-shipping` `data-value` = ราคา Standard (10) และไม่มี `data-pending`; `cart-total` `data-value` = Σ ราคา line + 10 (fixture ของ qa = 1100) ทั้งขั้น payment และหน้า confirmed;
+  (4) admin API ของ order: `shipping_methods[].shipping_option_id` = [Standard], `shipping_total` = 10, `|tax_total − total × 7/107| ≤ 0.01`;
+  (5) หลัง capture (manual: `POST /admin/payments/:id/capture`; พร้อมเพย์: รอ `payment_status = "captured"` จาก webhook): code ของ voucher `delivered` (`waitDelivered`),
+      fulfillment `digital_digital` มีเฉพาะ line voucher และมี `shipped_at`, `/th/account/vouchers` มี `voucher-card` 1 ใบ;
+  (6) admin fulfill + ship เสื้อ (`POST /admin/orders/:id/fulfillments` → `/shipments`, provider `manual_manual`) → 200 และ `fulfillment_status = "shipped"`;
+  ห้าม `waitForLoadState("networkidle")`; expect message/step title ไม่มี body/อีเมล/รหัส voucher (กฎข้อ 30d4 spec 07); unit Vitest render `Item` (`type="full"` และ `"preview"`) มี attribute ของกฎข้อ 44
+- AC-309 (EV-29b, กฎข้อ 45 + 24d) (1) unit Vitest `src/lib/util/shipping-pending.test.ts` (ใหม่หรือเพิ่ม): cart ผสม + method เดียวคือ Digital + `options` = [Standard] → pending `true` (**ล้มบน develop**);
+  method Standard → `false`; ไม่ส่ง `options` → สูตรเดิม; digital-only → `false`; render `Summary` ของ `/cart` ด้วย cart นั้น → `cart-shipping` `data-pending="true"` ข้อความ `SHIPPING_PENDING_TEXT`;
+  (2) e2e ใหม่ `e2e/ev-29b-mixed-cart-edges.spec.ts` (prod build, manual payment, 1280×720 — ไม่ใช้ Stripe):
+  E2 (D2) cart ผสม + ยิง `POST /store/carts/:id/shipping-methods` ด้วย option Digital (token ลูกค้า) → `/th/cart` และ checkout `cart-shipping` `data-pending="true"` (**ล้มบน develop** — "฿0"), checkout พาไป `step=delivery`;
+  E3 เลือก Standard แล้วลบเสื้อ (`product-delete-button` ของแถว `data-requires-shipping="true"`) → cart ไม่มี shipping method, `cart-total` = ราคา voucher;
+  E4 เลือก Standard แล้วลบ voucher → Standard คงอยู่, `cart-total` = ราคาเสื้อ + 10;
+  E5 เสื้อ + Standard แล้วเพิ่ม voucher → Standard คงอยู่, `cart-total` = Σ line + 10;
+  API: `POST /store/carts/:id/complete` ของ cart ผสมที่ไม่มี shipping method หรือมีแต่ Digital → 400 ไม่มี order;
+  C1 order ผสมที่ voucher `delivered` แล้ว: admin ยกเลิก order (`POST /admin/orders/:id/cancel`) → 400; คืนเงินบางส่วน (`POST /admin/payments/:id/refund` จำนวน < ยอด) → 200 และ code ยัง `delivered`
+- AC-310 (EV-30, กฎข้อ 46) (1) unit Vitest (mock `medusaFetch`/`sdk`/cookies — แบบ `src/lib/data/set-addresses-field-errors.test.ts`): `setAddresses` cart digital-only → body มี `shipping_address.metadata.billing_copy = true`
+  และ `billing_address` ไม่มี key นี้; cart ผสม (ฟอร์มจัดส่ง ติ๊ก/ไม่ติ๊ก `same_as_billing`) → `shipping_address.metadata.billing_copy = false`; FormData ที่แนบ `shipping_address.metadata.billing_copy`/`billing_copy` มาเอง → ไม่มีผลต่อค่าที่ส่ง;
+  `checkoutStep`/`checkoutRedirectStep` (เพิ่มใน `src/ev-7c-digital-only-checkout.test.ts` — ไฟล์ test เดิมของ helper): cart ผสม + ที่อยู่ครบ + marker `true` → `"address"` ทุก step (`undefined`, `delivery`, `payment`, `review`) (**ล้มบน develop**),
+  `?step=address` → `null`; marker `false`/ไม่มี → ผลเดิม; digital-only + marker `true` → ผลเดิม (`payment`);
+  (2) e2e ใหม่ `e2e/ev-30-confirm-shipping-address.spec.ts` (prod build, manual payment, 1280×720 + 375×812): voucher ล้วน → กรอกที่อยู่ใบเสร็จ → ถึง `step=review` (แบบ qa E1)
+      → เพิ่มเสื้อจาก PDP → `/th/cart` `checkout-button` `href` มี `step=address`; เปิด `/th/checkout?step=delivery` และ `?step=review` ตรงๆ → URL `step=address`
+      + `shipping-address-confirm-notice` มองเห็น อักษรไทย (**ล้มบน develop** — ไป `step=delivery`); `shipping-first-name-input` = ชื่อของที่อยู่ใบเสร็จที่กรอก;
+      กรอก `shipping-phone-input` แล้ว `submit-address-button` → `step=delivery`; เปิด `?step=address` อีกครั้ง → ไม่มี notice; เลือก Standard → `?step=payment` ไม่ถูกพากลับ address;
+      context `javaScriptEnabled: false` (ลูกค้าเดิม cart ที่ marker `true`): เปิด `/th/checkout?step=delivery` → URL `step=address` และ HTML มี `shipping-address-confirm-notice`;
+      cart ผสมตั้งแต่แรก (ไม่ผ่าน voucher ล้วน) → ไม่มี notice;
+  (3) e2e เดิมผ่าน: `ev-7c-digital-only-checkout`, `ev-7d-digital-only-totals`, `sfui-26f-checkout-field-errors`, `core-41-checkout-first-step`, `core-52-checkout-guards`, AC-308/309
+
+### Test plan (รอบ 59)
+unit Vitest: AC-308 (attribute), AC-309 (1), AC-310 (1) · e2e prod build + qa: AC-308, AC-309 (2), AC-310 (2) ·
+regression: grep `product-row`, `cart-shipping`, `checkout-button`, `step=delivery` ใน `e2e/` (รวม `core-106-shipping-pending`); unit `src/sfui-24a-cart-totals.test.ts`, `src/ev-7c-digital-only-checkout.test.ts`
+
+### Tasks (รอบ 59)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| EV-29 | (test) e2e ตะกร้าผสมผ่าน UI จนได้รหัส — รอผล qa | e2e ใหม่ (เขียนหลังผล qa) | — | (เขียนหลังผล qa) | ผล qa + PR เอกสารที่เขียน AC | — |
+| EV-29a | e2e ตะกร้าผสม flow หลัก + `data-line-id`/`data-requires-shipping` ที่ `product-row` (กฎข้อ 44) | `modules/cart/components/item/index.tsx`, unit ของ `Item`, e2e ใหม่ + `e2e/support/mixed-cart.ts` | ~5 LOC + ~350 test | AC-308 | PR เอกสารรอบ 59 | — (e2e เป็น evidence; qa ทดสอบแล้วก่อนเขียน AC) |
+| EV-29b | e2e ตะกร้าผสม edge + ยกเลิก/คืนเงิน + D2 ค่าส่งของ method ที่ถูกกรอง (กฎข้อ 45) | `lib/util/shipping-pending.ts` (+ unit), `modules/cart/templates/summary.tsx`, ผู้ render `/cart` (ส่ง options), `modules/checkout/templates/checkout-summary/index.tsx` + ผู้เรียก, e2e ใหม่ (ใช้ `e2e/support/mixed-cart.ts`) | ~25 LOC + ~300 test | AC-309 | **EV-29a** (helper ร่วม) | ✓ (D2: `/cart` + checkout ที่ 1280/375) |
+| EV-30 | cart เปลี่ยนเป็นต้องจัดส่ง → ยืนยันที่อยู่จัดส่งก่อน (กฎข้อ 46) | `lib/data/cart.ts` (`setAddresses`, default fields ของ `retrieveCart`), `lib/util/digital-checkout.ts` (+ unit), `modules/checkout/components/addresses/index.tsx` (notice), unit `set-addresses`, e2e ใหม่ | ~40 LOC + ~250 test | AC-310 | PR เอกสารรอบ 59 | ✓ (1280/375 + ปิด JS) |
+
+- ไฟล์ร่วม (ตัวที่ merge ทีหลัง sync): `modules/cart/components/item/index.tsx` EV-29a ↔ CORE-119 (คนละบรรทัด) · `lib/data/cart.ts` EV-30 (`setAddresses`/`retrieveCart`) ↔ PAY-36 (`addToCart`) ·
+  `modules/checkout/components/addresses/index.tsx` EV-30 เท่านั้น (SFUI-30 แตะ `shipping-address/index.tsx`) · e2e ของ EV-30 กรอก `shipping-phone-input` เสมอ (ไม่ขึ้นกับว่า SFUI-30 merge ก่อนหรือหลัง)
+- EV-29a ∥ EV-30 · EV-29b หลัง EV-29a · evidence `docs/evidence/r59/<TASK>/`
 
 ## คำถามที่ยังเปิดอยู่
 - ~~Q16~~ ตัดสินแล้ว (owner 2026-11-27): **(ก)** ไม่ทำตอนนี้ — คำถามเดิม: (รอบ 47 — ไม่บล็อก EV-27) pool ที่มีอยู่แล้วแต่ variant ไม่ผ่านเงื่อนไขของ import (เช่นลบ location level ทีหลัง หรือสร้าง pool ผ่าน API โดยไม่มี location) — import บนหน้า pool

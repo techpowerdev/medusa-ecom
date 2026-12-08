@@ -3799,10 +3799,10 @@ none
 
 ## Follow-up รอบ 59 — บั๊ก UI ที่ลูกค้าเห็นจาก backlog (2026-12-08 — owner อนุมัติ)
 Status: accepted (owner 2026-12-08 อนุมัติขอบเขตรอบ 59) · ที่มา: backlog "ปิดรอบ 56" (qa #715 N1, qa CORE-107, qa #724) และ "ปิดรอบ 58" (CORE-115 #764) — ยังจริงบน `7a03a758` ·
-ต่อจากกฎข้อ 178; AC-303–305 (AC-300–302 = spec 09, AC-306–309 = spec 06)
+ต่อจากกฎข้อ 178; AC-303–305 (AC-300–302 = spec 09, AC-306–307 = spec 06, AC-308–310 = spec 02)
 Goal (owner's words): แก้ข้อที่ลูกค้าเห็น — notice `session_expired` ถูก header บัง, ราคาหลักแสนล้นใน `/cart` ที่ 1024, vouchers `?page=` เกินหน้าสุดท้าย
 Out of scope: `edit-address-button` เลยขอบขวา `addresses-section` 16px (qa CORE-107) — เป็นผลของ spec 09 กฎ 84 (`-mr-4` ให้ข้อความตรงแนว ทุกความกว้าง)
-ไม่ตัด/ไม่ scroll แนวนอน และที่ 1024 ช่องห่างถึงคอลัมน์สรุป 160px (`checkout/page.tsx:62` `gap-x-40`) จึงไม่มีผลที่มองเห็นนอกจาก focus ring — planner เสนอปิด (Q-R59-3) ·
+ไม่ตัด/ไม่ scroll แนวนอน และที่ 1024 ช่องห่างถึงคอลัมน์สรุป 160px (`checkout/page.tsx:62` `gap-x-40`) จึงไม่มีผลที่มองเห็นนอกจาก focus ring — **✕ owner 2026-12-08 Q-R59-3 = ก ปิด ไม่แก้** ·
 double-click chip ลบ 2 ตัว · notice อื่นนอกหน้า login
 
 ### สาเหตุ (path ใต้ `apps/storefront/src/`)
@@ -3826,9 +3826,13 @@ none
 ### Business rules (รอบ 59)
 179. (CORE-118; qa #715 N1) หน้า login (`login-template.tsx`) ที่มี notice (`session_expired` หรือ `payment_received`): หลังโหลด/นำทางฝั่ง client เสร็จ ขอบบนของ notice อยู่ใต้ขอบล่างของ `<header>`
      ทั้งก้อน และ `elementFromPoint` กลาง notice เป็น notice นั้น — ไม่ว่าหน้าก่อนหน้า scroll ไว้เท่าใด
-     - แนวที่เสนอ: notice ใส่ `scroll-margin-top` (ค่าเดียวกับกฎ 111 spec 09 — ~7rem) และ effect ตอน mount เรียก `scrollIntoView({ block: "start" })` เฉพาะเมื่อมี notice
-       (ไม่แก้ผู้เรียก `router.push` ทุกจุด — ครอบทุกทางที่มาหน้านี้); ถ้า scroll ของ Next ทำงานหลัง effect จน notice ยังถูกบัง ให้ builder รายงานก่อนเปลี่ยนวิธี
-     - ไม่ย้ายตำแหน่ง/หน้าตาของ notice; หน้า login ที่ไม่มี notice ไม่ scroll เอง
+     - วิธี: effect ตอน mount (ใน `login-template.tsx`) เมื่อมี notice → อ่าน `getBoundingClientRect()` ของ notice กับ `<header>` แล้ว **scroll เฉพาะเมื่อ `notice.top < header.bottom`**
+       (ถูกบัง) ด้วย `notice.scrollIntoView({ block: "nearest" })` + `scroll-margin-top` บน notice (ค่าเดียวกับกฎ 111 spec 09 — ~7rem) — `nearest` ไม่เลื่อนเมื่อ notice อยู่ในจอแล้ว;
+       **ห้าม** `block: "start"` (ขอบบนของ notice ในเอกสาร ≥1024 = 192px, 375 = 144px (header 64 + padding ของ account layout/grid/`py-8` — review #778) → `start` + margin 112px
+       จะเลื่อนหน้าลง 80/32px ทั้งที่ notice มองเห็นอยู่แล้ว)
+     - ลำดับกับ Next 16.3.8 (review #778 ตรวจ `layout-router.js`): Next scroll ใน `componentDidMount` (layout phase) และไม่ scroll เมื่อขอบบนของ segment อยู่ในจอ — `useEffect` ของเรารันทีหลัง;
+       ถ้าทดสอบแล้ว notice ยังถูกบัง ให้ builder รายงานก่อนเปลี่ยนวิธี; ไม่แก้ผู้เรียก `router.push` ทุกจุด (ครอบทุกทางที่มาหน้านี้)
+     - ไม่ย้ายตำแหน่ง/หน้าตาของ notice; หน้า login ที่ไม่มี notice หรือ notice ไม่ถูกบัง ไม่ scroll เอง
 180. (CORE-119; review #764) `/cart` (`type="full"`) ที่ `small` ถึงก่อน `medium` (1024–1279px): กล่องปุ่มลบ + จำนวนกว้างไม่เกิน 192px (`small:max-w-48 medium:max-w-64` — แทนท่อน
      "แนวที่เสนอ" ของกฎข้อ 176) — ราคาต่อชิ้นถึง 6 หลัก (เช่น ฿999,999.00) + ข้อความ error ของปุ่มลบที่ยาวสุด ตารางไม่ล้น container; ≥ 1280 คง 256px; < 1024 คง `max-w-full`;
      ไม่มี error คงกว้าง 112px (core-42)
@@ -3840,8 +3844,9 @@ none
 - AC-303 (CORE-118, กฎข้อ 179) e2e ใหม่ `e2e/core-118-login-notice-under-header.spec.ts` (prod build, 1280×720 และ 375×812; manual payment — setup แบบ `e2e/pay-29-place-order-session-expired.spec.ts`):
   ขั้น review → `window.scrollTo(0, document.documentElement.scrollHeight)` (ยืนยัน `scrollY` > 0) → `staleSession` → กด `submit-order-button` → URL มี `notice=session_expired`
   → `login-session-expired-notice` มองเห็น, `getBoundingClientRect().top` ≥ `bottom` ของ `<header>` และ `elementFromPoint` กลาง notice อยู่ใน notice (**ล้มบน develop** ที่ 1280);
-  เปิด `/th/account?notice=session_expired` ตรงๆ (ไม่ scroll) → เงื่อนไขเดียวกันผ่านและ `scrollY` = 0; unit Vitest render `LoginTemplate` (mock `useSearchParams`): มี notice → `scrollIntoView` ถูกเรียก 1 ครั้ง,
-  ไม่มี notice → ไม่ถูกเรียก; e2e เดิม `pay-29-place-order-session-expired`, `pay-29-promptpay-session-expired`, `core-102-stale-jwt-401`, `core-95-payment-received-notice` ผ่าน
+  เปิด `/th/account?notice=session_expired` ตรงๆ (ไม่ scroll) → เงื่อนไขเดียวกันผ่านและ `scrollY` = 0 (ทั้ง 1280 และ 375 — notice อยู่ที่ 192/144px ไม่ถูกบัง);
+  unit Vitest render `LoginTemplate` (mock `useSearchParams`, stub `getBoundingClientRect` ของ notice/header และ `scrollIntoView`): notice `top` < header `bottom` → `scrollIntoView` ถูกเรียก 1 ครั้งด้วย `{ block: "nearest" }`;
+  notice `top` ≥ header `bottom` → ไม่ถูกเรียก; ไม่มี notice → ไม่ถูกเรียก; e2e เดิม `pay-29-place-order-session-expired`, `pay-29-promptpay-session-expired`, `core-102-stale-jwt-401`, `core-95-payment-received-notice` ผ่าน
 - AC-304 (CORE-119, กฎข้อ 180) e2e ต่อใน `e2e/core-115-remove-error-width.spec.ts` (ใช้ helper ของ AC-293): สินค้าราคา ฿999,999 ต่อชิ้น (สร้างใน test แล้วลบใน `afterAll`) + ข้อความ error ยาวสุด
   (`CART_EDIT_PAID_MESSAGE`) ที่ 1024×768 → `[data-slot=table-container]` `scrollWidth ≤ clientWidth`, `right` ของ `product-unit-price` ≤ `right` ของ container (**ล้มบน develop**);
   ที่ 1280 กล่องกว้าง ≤ 256px และที่ 1024 ≤ 192px (`getBoundingClientRect().width` ของ parent ของ `product-delete-button`); AC-293 เดิมทุกขนาดผ่าน
@@ -3865,4 +3870,4 @@ CORE-120: grep `vouchers-` ใน `e2e/`
 ∥ ทุกตัว (ไม่มีไฟล์ร่วม) และ ∥ SFUI-29/30, PAY-36 · evidence `docs/evidence/r59/<TASK>/`
 
 ### Open questions (รอบ 59)
-- Q-R59-3 (`edit-address-button` เลยขอบ 16px — ดู Out of scope) อยู่ใน ROADMAP "คำถามที่รอ owner"
+none (Q-R59-3 ตอบแล้ว = ก ปิด ไม่แก้)

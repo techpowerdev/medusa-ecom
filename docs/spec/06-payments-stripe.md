@@ -982,15 +982,17 @@ evidence `docs/evidence/r58/{PAY-32,PAY-33,PAY-34}/` (ไฟล์ผล test `d
 - ~~Q-R58-1~~ **ตัดสินแล้ว (owner 2026-12-07) = ก**: `/cart` หลังตะกร้าถูกสั่งซื้อไปแล้ว = ตะกร้าว่าง + ข้อความ + ลิงก์คำสั่งซื้อ (กฎข้อ 34c) — ADR-045 accepted
 - ~~Q-R58-2 (กฎข้อ 34g)~~ ตัดสินแล้ว (owner 2026-12-07) = ใส่
 
-## Follow-up รอบ 59 — cart ซ้อนเมื่อเพิ่มพร้อมกัน + ข้อความเมื่อเพิ่มลงตะกร้าล้ม (2026-12-08 — owner อนุมัติ)
-Status: PAY-36 accepted · PAY-35 **draft** (ADR-046 proposed — รอ owner Q-R59-1) · ที่มา: backlog "ปิดรอบ 58" (qa #770 O-1/O-3, PAY-32/33) — ยังจริงบน `7a03a758` ·
-ต่อจากกฎข้อ 35; AC-306–309 (AC-300–302 = spec 09, AC-303–305 = spec 01)
-Goal (owner's words): (PAY-35) ยังไม่มี cart แล้วเพิ่มสินค้าพร้อมกัน (2 แท็บ/ยิงซ้ำ/no-JS) ต้องไม่เกิด cart 2 ใบ · (PAY-36) เพิ่มลงตะกร้าล้มเพราะระบบ ต้องไม่บอก "สินค้าหมด"/"ไม่พบสินค้า"
-Out of scope: จำนวนซ้ำจากการส่งฟอร์มซ้ำ (CORE-14e ⏸) · `activateCart` ทับ cookie ข้ามแท็บ · nav ไม่อัปเดตข้ามแท็บ · no-JS `/order/<id>/confirmed` ค้าง skeleton ·
-test D-1 `>=400` · หน้า `session_expired` ตั้ง `_medusa_cart_id` ใหม่ (qa #770 O-2 ยังไม่ยืนยัน) · `/buy/...` และ cart ของ group buy (สร้าง cart ใหม่โดยตั้งใจ)
+## Follow-up รอบ 59 — ข้อความเมื่อเพิ่มลงตะกร้าล้ม (2026-12-08 — owner อนุมัติ)
+Status: PAY-36 accepted · ที่มา: backlog "ปิดรอบ 58" (qa #770 O-1, PAY-34) — ยังจริงบน `7a03a758` ·
+ต่อจากกฎข้อ 35; AC-306–307 (AC-300–302 = spec 09, AC-303–305 = spec 01, AC-308–310 = spec 02)
+Goal (owner's words): (PAY-36) เพิ่มลงตะกร้าล้มเพราะระบบ ต้องไม่บอก "สินค้าหมด"/"ไม่พบสินค้า"
+Out of scope: **PAY-35 ✕ — owner 2026-12-08 Q-R59-1 = ไม่แก้**: ยังไม่มี cart แล้วเพิ่มสินค้าพร้อมกัน (2 แท็บ/ยิงซ้ำ/no-JS) ได้ cart 2 ใบ ใบหนึ่งกำพร้า —
+Medusa 2.23.1 ไม่มี get-or-create cart ของลูกค้า (`POST /store/carts` สร้างใหม่ทุกครั้ง) ทางที่ปิดได้จริงต้องเพิ่ม route + workflow ใช้ Locking module ฝั่ง backend
+ซึ่ง owner ไม่เอา (เกิดยาก — ต้องยิงพร้อมกันระดับ ms); ADR-046 (proposed) ถูกลบ — เหตุผลบันทึกใน ROADMAP "คำถามที่รอ owner" (ย้ายไป `docs/roadmap/history.md` ตอนปิดรอบ 59) และ ADR-019 คงบันทึก "ค่าหลังสุดชนะ" เดิม ·
+จำนวนซ้ำจากการส่งฟอร์มซ้ำ (CORE-14e ⏸) · `activateCart` ทับ cookie ข้ามแท็บ · nav ไม่อัปเดตข้ามแท็บ · no-JS `/order/<id>/confirmed` ค้าง skeleton ·
+test D-1 `>=400` · หน้า `session_expired` ตั้ง `_medusa_cart_id` ใหม่ (qa #770 O-2 ยังไม่ยืนยัน)
 
 ### สาเหตุ (path ใต้ `apps/storefront/src/`)
-- PAY-35: `lib/data/cart.ts:145-159` `getOrSetCart` ได้ `null` → `sdk.store.cart.create` → `setCartCookie` โดยไม่มี lock — สอง request พร้อมกันสร้างคนละใบ (ADR-046 บริบท)
 - PAY-36 (JS): `addToCart` (`lib/data/cart.ts:199-258`) throw ทุกความล้มเหลว (`CART_UNAVAILABLE`, `medusaError`) — Next production ซ่อนข้อความ/สถานะของ error ที่ throw ข้าม server action
   (spec 01 กฎข้อ 72) → `product-actions/index.tsx:206` `friendlyErrorMessage(error, ADD_TO_CART_FAILED)` ได้ข้อความ "…อาจเกินสินค้าคงเหลือหรือสินค้าหมดแล้ว" เสมอ
 - PAY-36 (no-JS): `app/[countryCode]/(main)/cart/add/route.ts:74-78` `resolveVariantId` ล้มด้วยเหตุใดก็ตอบ 404 "ไม่พบสินค้า" (backend ล่ม = 5xx/network ก็ได้ 404)
@@ -998,95 +1000,65 @@ test D-1 `>=400` · หน้า `session_expired` ตั้ง `_medusa_cart_id
 ### What Medusa already gives us (รอบ 59)
 | Need | Medusa provides | Use as-is / extend / custom |
 |---|---|---|
-| สร้าง cart ของลูกค้า | `createCartWorkflow` (core-flows) — `POST /store/carts` สร้างใหม่ทุกครั้ง ไม่มี get-or-create | **ขยาย** — เรียกเป็น step ใน workflow ใหม่ (PAY-35a) |
-| กันทำงานซ้อนข้าม instance | Locking module (`locking-redis` ที่ตั้งไว้แล้ว) + `acquireLockStep`/`releaseLockStep` ของ core-flows | ใช้ตามเดิม (ADR-046) |
-| จำตะกร้าหลักของลูกค้า | `customer.metadata` + `updateCustomersWorkflow` (ADR-019 `active_cart_id`) | ใช้ตามเดิม — เขียนใน workflow เดียวกับการสร้าง |
 | แยก error ของการเพิ่มสินค้า | `FetchError.status` ของ js-sdk | ใช้ตามเดิม — action คืน `ActionResult` (spec 01 กฎข้อ 72) |
-| plugin จาก medusajs.com/integrations | ไม่มีสำหรับ get-or-create cart | — |
 
-### Data model
+### Data model / Workflows / API routes
 none
 
-### Workflows (PAY-35a — มีผลเมื่อ ADR-046 accepted)
-`getOrCreateActiveCartWorkflow` (`apps/backend/src/workflows/cart/get-or-create-active-cart.ts`) input `{ customer_id, region_id, locale? }`:
-1. `acquireLockStep({ key: "active-cart:<customer_id>", timeout: 5, ttl: 30 })` (compensation ของ Medusa ปล่อย lock)
-2. `useQueryGraphStep` อ่าน `customer.metadata.active_cart_id` → ถ้ามีค่า อ่าน cart (`id, customer_id, completed_at, region_id, metadata`)
-3. `when("active-cart-missing", ...)` (ชื่อคงที่ — บทเรียน CLAUDE.md) cart ไม่มี/ไม่ใช่ของ `customer_id`/`completed_at` มีค่า →
-   `createCartWorkflow.runAsStep({ input: { region_id, locale, customer_id } })` แล้ว `updateCustomersWorkflow.runAsStep` เขียน `metadata.active_cart_id` (merge — compensation ของ Medusa คืนค่าเดิม)
-4. `releaseLockStep` → คืน `{ cart, created }`
-
-### API routes (PAY-35a)
-`POST /store/customers/me/active-cart` — `authenticate("customer", ["session", "bearer"])` ของ Medusa (ใต้ `/store/customers/me*`; ระบุใน `middlewares.ts` ถ้า matcher ของ Medusa ไม่ครอบ path ย่อย),
-body `{ region_id: string; locale?: string }` (`validateAndTransformBody` + zod; ไม่รับ `customer_id` จาก body — ใช้ `auth_context.actor_id`) →
-200 `{ cart: { id, region_id, metadata }, created: boolean }`; region ไม่มี → 400/404 ของ `createCartWorkflow`; ได้ lock ไม่ทัน → error ของ Medusa (5xx/409 ตาม error handler) — ไม่สร้าง cart
-
 ### Business rules (รอบ 59)
-36. (PAY-35a/35b — **draft จนกว่า ADR-046 accepted**) ตะกร้าหลักของลูกค้าถูกสร้างได้ทีละใบ:
-    (a) `getOrSetCart` ทาง `null` ที่ยืนยันแล้ว (กฎข้อ 34b — ไม่เปลี่ยน) เรียก `POST /store/customers/me/active-cart` (`medusaFetch`) **แทน** `sdk.store.cart.create`;
-        ได้ cart → `setCartId` + `revalidateTag` carts (ไม่เรียก `rememberActiveCart` — backend เขียนแล้ว); 401 → throw ทาง login เดิม (กฎข้อ 164a spec 01);
-        error อื่น → throw `CART_UNAVAILABLE` (ไม่ถอยไปเรียก `cart.create`, ไม่แตะ cookie)
-    (b) route คืน cart ใน `active_cart_id` เมื่อเป็นของลูกค้าที่ login และยังไม่ complete; ไม่งั้นสร้างใหม่และเขียน `active_cart_id` — ภายใต้ lock ต่อ customer
-    (c) region ของ cart ที่ได้ไม่ตรง → `getOrSetCart` อัปเดต region ตามเดิม (`cart.ts:161-165`); sync cookie `aff` ตามเดิม
-    (d) ทาง no-JS (`cart/add/route.ts`) ได้ผลเดียวกันผ่าน `getOrSetCart` (กฎข้อ 35a) — ไม่แก้ route
-    (e) ไม่เปลี่ยน: `createCartWithItems` (`/buy`), `prepareGroupCart`, `activateCart`, `restoreActiveCart`
-37. (PAY-36) ข้อความเมื่อเพิ่มลงตะกร้าล้มบอกเหตุตรงกับที่เกิด:
+36. (PAY-36) ข้อความเมื่อเพิ่มลงตะกร้าล้มบอกเหตุตรงกับที่เกิด:
     (a) `addToCart` (server action) **คืนผล** `ActionResult<typeof ADD_TO_CART_REJECTED>` แทน throw (spec 01 กฎข้อ 72; `redirect` ของ login ยัง throw ได้):
         `createLineItem` ได้ 4xx ที่ไม่ใช่ 401/403 → `{ error: ADD_TO_CART_REJECTED }`; 5xx/network ของ `createLineItem`, `getOrSetCart` ล้ม (`CART_UNAVAILABLE`/สร้าง cart ล้ม) → `{ error: "failed" }`;
-        403 → `"unauthorized"`; 401 → `redirectIfSessionExpired` เดิม
-    (b) `product-actions/index.tsx` (+ `mobile-add-to-cart-error` ผ่าน prop เดิม): `ADD_TO_CART_REJECTED` → `ADD_TO_CART_FAILED` เดิม; `"failed"` หรือ action reject เอง (`settleAction`)
-        → `ADD_TO_CART_RETRY` = "เพิ่มสินค้าลงตะกร้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"; `"unauthorized"` → `SIGN_IN_AGAIN_MESSAGE` (`actionErrorMessage`); testid/ตำแหน่งเดิม
-    (c) ข้อความ `ADD_TO_CART_RETRY` เป็น constant เดียวใน `lib/util/` ใช้ทั้ง (b) และ `ADD_RETRY` ของ `cart/add/route.ts` (ผู้ใช้ 2 ที่)
+        403 → `"unauthorized"`; 401 → `redirectIfSessionExpired` เดิม (throw redirect)
+    (b) ค่าคงที่อยู่ไฟล์ใหม่ `src/lib/util/add-to-cart-error.ts` (ไม่ใช่ `"use server"` — `cart.ts` export ได้เฉพาะ async function):
+        `ADD_TO_CART_REJECTED = "ADD_TO_CART_REJECTED"` (code ของ `ActionResult`), `ADD_TO_CART_RETRY = "เพิ่มสินค้าลงตะกร้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"`;
+        `ADD_TO_CART_FAILED` ย้ายจาก `product-actions/index.tsx:50-51` มาไฟล์เดียวกัน (ข้อความเดิม) · `ADD_RETRY` ของ `cart/add/route.ts:52` ใช้ `ADD_TO_CART_RETRY` แทน (ผู้ใช้ 2 ที่)
+    (c) `product-actions/index.tsx` `handleAddToCart` (+ `mobile-add-to-cart-error` ผ่าน prop `error` เดิม — `:364`) ตามลำดับ:
+        (1) `addToCart` reject ด้วย redirect error (`isRedirectError` — `:203`) → **ทางเดิมของกฎข้อ 172 spec 01 (CORE-111)**: ไม่ `forgetPdpQuantity`, **ไม่**แสดง error (ไม่แปลงเป็น RETRY — ปล่อยให้ Next นำทาง);
+        (2) reject อื่น → `forgetPdpQuantity` + `ADD_TO_CART_RETRY`; (3) ผล `{ error: ADD_TO_CART_REJECTED }` → `ADD_TO_CART_FAILED` เดิม; `"failed"` → `ADD_TO_CART_RETRY`;
+        `"unauthorized"` → `SIGN_IN_AGAIN_MESSAGE`; ผลที่ล้มทุกแบบ `forgetPdpQuantity` เหมือนเดิม; ห้ามห่อด้วย `settleAction` ทั้งก้อน (กลืน redirect error); testid/ตำแหน่งเดิม
     (d) `addPendingToCart` (`lib/data/customer.ts:372`): ผลที่มี `error` = เพิ่มไม่สำเร็จ → ทาง `add_error` เดิม (พฤติกรรมไม่เปลี่ยน)
     (e) no-JS `resolveVariantId`: `sdk.store.product.retrieve` ได้ 404 → 404 "ไม่พบสินค้า" (เดิม); error อื่น (5xx/network) → 503 + `ADD_TO_CART_RETRY` (ทางแสดง error เดิมของ route)
+- (PAY-35 ✕ ไม่มีกฎ — ดู Out of scope; ถ้ากลับมาทำ: ทางที่ปิดได้จริงคือ route ใต้ `/store/customers/me` + workflow `acquireLockStep` ต่อ customer
+  ที่ส่ง `sales_channel_id` จาก scope ของ publishable key (review #778) — ต้องเขียน ADR ใหม่)
 
 ### Acceptance criteria (รอบ 59)
-- AC-306 (PAY-36, กฎข้อ 37a–d) unit Vitest (mock `sdk`, cookies — แบบ `src/core-104-add-to-cart-return.test.ts`): (1) `addToCart` + `createLineItem` reject `{ status: 500 }` → `{ error: "failed" }`
+- AC-306 (PAY-36, กฎข้อ 36a–d) unit Vitest (mock `sdk`, cookies — แบบ `src/core-104-add-to-cart-return.test.ts`): (1) `addToCart` + `createLineItem` reject `{ status: 500 }` → `{ error: "failed" }`
   (**ล้มบน develop** — throw); network error (ไม่มี status) → `"failed"`; `getOrSetCart` อ่าน cart ล้ม 500 → `"failed"` ไม่มี `cart.create`; `{ status: 400 }` → `{ error: ADD_TO_CART_REJECTED }`; 401 → redirect login เดิม;
+  test เดิมที่คาด throw ต้องแก้เป็น `resolves.toEqual({ error: "failed" })` (assert อื่นคงเดิม): `src/core-102-session-expired.test.ts:158-163` (cart.create 500),
+  `src/pay-32-completed-cart.test.tsx:147-168` (อ่านสด 500 สองแบบ + network) — เคส 401/redirect ในไฟล์เดียวกันคง `rejects.toThrow("REDIRECT …")`;
   (2) render `ProductActions` ของจริง (mock `addToCart`): ผล `"failed"` → `add-to-cart-error` = `ADD_TO_CART_RETRY` และ ≠ `ADD_TO_CART_FAILED` (**ล้มบน develop**); `ADD_TO_CART_REJECTED` → `ADD_TO_CART_FAILED`;
-  action reject → `ADD_TO_CART_RETRY`; ปุ่มกดซ้ำได้หลังล้ม (`isAdding` ปลด); (3) `addPendingToCart` ผล `error` → redirect `add_error` เดิม (test เดิมของ CORE-14b/14d/104 ผ่าน);
+  reject ด้วย error ธรรมดา → `ADD_TO_CART_RETRY`; **reject ด้วย redirect error** (error ที่ `isRedirectError` = true เช่นจาก `redirect()` ที่ mock) → ไม่มี `add-to-cart-error`
+  และจำนวนที่จำไว้ (`pdpQuantityStorage`) ไม่ถูกล้าง (กฎข้อ 172 spec 01); ปุ่มกดซ้ำได้หลังล้ม (`isAdding` ปลด); (3) `addPendingToCart` ผล `error` → redirect `add_error` เดิม (test เดิมของ CORE-14b/14d/104 ผ่าน);
   e2e ต่อใน `e2e/sfui-21e-action-errors.spec.ts` (ไฟล์ที่ตรวจ `add-to-cart-error` อยู่แล้ว — AC-71 (2) เคสเกินสต็อก): test ใหม่ server action ของการเพิ่มตอบ 500
   (`page.route` เฉพาะ POST ที่มี header `next-action` — แบบ helper ของ `core-19c-delete-button-error`) → `add-to-cart-error` = `ADD_TO_CART_RETRY` (อักษรไทย, ≠ `ADD_TO_CART_FAILED`) (**ล้มบน develop**);
   เคสเกินสต็อกเดิมของไฟล์, `core-24-pdp-quantity` และ `flash-sale-fs19` ยังได้ `ADD_TO_CART_FAILED`
-- AC-307 (PAY-36, กฎข้อ 37e) unit Vitest `src/cart-add-route.test.ts` (เพิ่มเคส): มี `options[...]` + `product.retrieve` reject 500 → 503 ข้อความ `ADD_TO_CART_RETRY` (**ล้มบน develop** — 404);
+- AC-307 (PAY-36, กฎข้อ 36e) unit Vitest `src/cart-add-route.test.ts` (เพิ่มเคส): มี `options[...]` + `product.retrieve` reject 500 → 503 ข้อความ `ADD_TO_CART_RETRY` (**ล้มบน develop** — 404);
   network error → 503 เดียวกัน; reject 404 → 404 "ไม่พบสินค้า" (เดิม); เคสเดิมของ AC-297 ผ่าน
-- AC-308 (PAY-35a, กฎข้อ 36b — หลัง ADR-046 accepted) integration http ใหม่ `apps/backend/integration-tests/http/pay-35-active-cart.spec.ts` (token ของลูกค้า — helper `integration-tests/helpers/customer.ts`):
-  (1) ไม่มี `active_cart_id` → ยิง route **พร้อมกัน 5 ครั้ง** (`Promise.all`) → ทุกครั้ง 200 `cart.id` เดียวกัน, `created` = true 1 ครั้ง, cart ที่ `customer_id` = ลูกค้าและ `completed_at` null มี 1 ใบ
-      (`query.graph` ใน test), `metadata.active_cart_id` = id นั้น (**ล้มก่อนมี route** — 404);
-  (2) ยิงซ้ำ → `created` false id เดิม; (3) cart ใน `active_cart_id` complete แล้ว → ใบใหม่ + `active_cart_id` ใหม่; (4) `active_cart_id` = cart ของลูกค้าอื่น (ตั้งผ่าน `POST /store/customers/me`)
-      → ไม่คืนใบนั้น สร้างใบใหม่ของตัวเอง; (5) ไม่มี token → 401; (6) body มี `customer_id` ของคนอื่น → ถูกปฏิเสธ (400) หรือไม่ถูกใช้ (cart เป็นของผู้ยิง);
-  (7) lock ถูกถือค้าง (spy `locking.acquire` แบบ `affiliate-admin.spec.ts:736`) → error ไม่สร้าง cart
-- AC-309 (PAY-35b, กฎข้อ 36a, 36c–e) unit Vitest (mock `medusaFetch`/`sdk`/cookies): `getOrSetCart` ไม่มี cookie → เรียก `/store/customers/me/active-cart` 1 ครั้ง, **ไม่เรียก** `sdk.store.cart.create`,
-  `setCartId` ด้วย id ที่ได้, ไม่เรียก `sdk.store.customer.update` (`rememberActiveCart`); route ตอบ 500 → throw `CART_UNAVAILABLE` cookie ไม่เปลี่ยน; 401 → ทาง login (AC-207); cookie ชี้ cart ที่ใช้ได้ → ไม่เรียก route;
-  e2e ใหม่ `e2e/pay-35-concurrent-first-add.spec.ts` (prod build, ลูกค้าใหม่ไม่มี cart): (ก) JS — สองแท็บใน context เดียวเปิด PDP คนละสินค้าแล้วกด `add-product-button` พร้อมกัน (`Promise.all`)
-  → `/th/cart` มี `product-row` 2 แถว และ cookie `_medusa_cart_id` ของ context = `metadata.active_cart_id` ของลูกค้า (**ล้มบน develop** แบบไม่แน่นอน — วนซ้ำ 5 รอบ ต้องผ่านทุกรอบหลังแก้);
-  (ข) no-JS — `request.post("/th/cart/add")` พร้อมกัน 2 ครั้ง (cookie ร่วมกัน ไม่มี cart) → cart เดียวมี 2 line; e2e เดิม `pay-32-completed-cart-cookie` (ค), `core-29-restore-cart`, `core-104-add-to-cart-return` ผ่าน
 
 ### Non-functional (รอบ 59)
-- concurrency: lock ต่อ customer เฉพาะตอนต้องสร้าง cart (ไม่ใช่ทุกการเพิ่มสินค้า) — ไม่กระทบ throughput ของ cart ที่มีอยู่แล้ว
-- idempotency: route ยิงซ้ำได้ผลเดิม (cart เดิม); ไม่สร้าง order/payment
-- observability: lock ไม่ทัน → log ของ Medusa (ไม่ส่ง alert)
+none (ไม่เพิ่ม request; ไม่สร้าง order/payment)
 
 ### Test plan (รอบ 59)
 | ระดับ | AC |
 |---|---|
-| unit Vitest | AC-306 (1)–(3), AC-307, AC-309 (unit) |
-| integration http | AC-308 |
-| e2e prod build + qa | AC-306 (e2e), AC-309 (e2e) |
+| unit Vitest | AC-306 (1)–(3), AC-307 |
+| e2e prod build + qa | AC-306 (e2e) |
 
-TDD: ข้อที่เขียน "ล้มบน develop" ก่อน · regression: unit `src/cart-add-route.test.ts`, `src/core-27-add-to-cart-guard.test.ts`, `src/core-104-add-to-cart-return.test.ts`, `src/core-102-session-expired.test.ts`,
-`src/core-29-active-cart.test.ts`, `src/pay-32-completed-cart.test.tsx`; e2e grep `add-product-button`, `add-to-cart-error`, `cart/add` ใน `e2e/`
+TDD: ข้อที่เขียน "ล้มบน develop" ก่อน · regression: unit `src/cart-add-route.test.ts`, `src/core-27-add-to-cart-guard.test.ts`, `src/core-104-add-to-cart-return.test.ts`,
+`src/core-29-active-cart.test.ts`, `src/lib/util/pdp-quantity-memo.test.ts`; e2e grep `add-product-button`, `add-to-cart-error`, `cart/add` ใน `e2e/`
+(รวม `core-104-add-to-cart-return` (จำนวน PDP หลัง login — CORE-111), `core-30-login-return` — redirect ไป login จาก PDP)
 
 ### Tasks (รอบ 59)
-| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
-|----|------|------|------|----|---------|------|------|
-| PAY-36 | ข้อความเพิ่มลงตะกร้าล้ม: ระบบล้ม = "ลองใหม่" ไม่ใช่ "สินค้าหมด"/"ไม่พบสินค้า" (กฎข้อ 37) | `lib/data/cart.ts` (`addToCart`), `lib/data/customer.ts` (`addPendingToCart`), `modules/products/components/product-actions/index.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, `lib/util/` (constant), unit + `e2e/sfui-21e-action-errors.spec.ts` | ~40 LOC + ~180 test | AC-306, AC-307 | PR เอกสารรอบ 59 | ✓ (PDP JS 500 + no-JS backend ล่ม ที่ 375/1280) | `cart.ts` กับ PAY-35b (คนละฟังก์ชัน — ตัวหลัง sync) |
-| PAY-35a | (backend) route + workflow get-or-create ตะกร้าหลักภายใต้ lock (กฎข้อ 36b) | `apps/backend/src/workflows/cart/get-or-create-active-cart.ts` (ใหม่), `apps/backend/src/api/store/customers/me/active-cart/route.ts` (ใหม่) + validator, `src/api/store/customers/me/middlewares.ts` (body validator — ไฟล์ที่มีอยู่แล้ว), integration ใหม่ | ~120 LOC + ~200 test | AC-308 | **ADR-046 accepted (Q-R59-1)** + PR เอกสารรอบ 59 | — | `middlewares.ts` (เก็บทั้งสองฝั่งตอน conflict) |
-| PAY-35b | (storefront) `getOrSetCart` ใช้ route ของ PAY-35a แทน `cart.create` (กฎข้อ 36a) | `lib/data/cart.ts` (`getOrSetCart`), unit, e2e ใหม่ | ~20 LOC + ~200 test | AC-309 | **PAY-35a** merge | ✓ (2 แท็บ + no-JS) | `cart.ts` กับ PAY-36 |
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| PAY-36 | ข้อความเพิ่มลงตะกร้าล้ม: ระบบล้ม = "ลองใหม่" ไม่ใช่ "สินค้าหมด"/"ไม่พบสินค้า" (กฎข้อ 36) | `lib/data/cart.ts` (`addToCart`), `lib/data/customer.ts` (`addPendingToCart`), `modules/products/components/product-actions/index.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, ใหม่ `lib/util/add-to-cart-error.ts`, unit ใหม่ + แก้ `src/core-102-session-expired.test.ts`, `src/pay-32-completed-cart.test.tsx` (คาด throw → คาดผล), `src/cart-add-route.test.ts`, `e2e/sfui-21e-action-errors.spec.ts` | ~40 LOC + ~200 test | AC-306, AC-307 | PR เอกสารรอบ 59 | ✓ (PDP JS 500 + no-JS backend ล่ม ที่ 375/1280 + ยังไม่ login กดเพิ่มแล้วกลับมาจำนวนเดิม) |
+| ~~PAY-35a/35b~~ | ✕ owner 2026-12-08 Q-R59-1 = ไม่แก้ (ดู Out of scope) | — | — | — | — | — |
 
-PAY-36 ∥ ทุกตัวของรอบ 59 · PAY-35a ∥ ทุกตัว (เริ่มเมื่อ ADR-046 accepted) · PAY-35b หลัง PAY-35a · evidence `docs/evidence/r59/<TASK>/`
+PAY-36 ∥ ทุกตัวของรอบ 59 · evidence `docs/evidence/r59/<TASK>/`
 
 ### Open questions (รอบ 59)
-- Q-R59-1 อนุมัติ ADR-046 ทาง A หรือไม่ (ดู ROADMAP "คำถามที่รอ owner") — PAY-35a/35b เริ่มไม่ได้จนกว่าจะ accepted
+none (Q-R59-1 ตอบแล้ว = ไม่แก้)
 
 ## Open questions
 - ~~Q10~~ **ตัดสินแล้ว (owner 2026-11-21) = อนุมัติ ADR-025 ทางเลือก 2** → PAY-9 เริ่มได้หลัง GB-20; คำถามเดิม (รอบ 40): อนุมัติ ADR-025 (reset payment collection ของ cart ที่ถูกคืนเงิน)
