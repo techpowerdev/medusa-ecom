@@ -10,6 +10,9 @@ import { HttpTypes } from "@medusajs/types"
 import { activateCart } from "@lib/util/server-cart"
 import { getRequestOrigin } from "@lib/util/site"
 import { friendlyErrorMessage } from "@lib/util/error-message"
+// PAY-34 (spec 06 กฎข้อ 35b): อ่าน/เพิ่มล้มชั่วคราว (5xx/network) — ไม่สร้าง cart ใหม่ทับ cart เดิม ให้ลูกค้าลองใหม่
+// (ข้อความร่วมกับ PDP — PAY-36 กฎข้อ 36b)
+import { ADD_TO_CART_RETRY } from "@lib/util/add-to-cart-error"
 import { expireSession } from "@lib/data/session"
 import { isSessionExpiredError, withSessionExpiredNotice } from "@lib/util/login-notice"
 import { isEqual } from "lodash"
@@ -48,9 +51,6 @@ const resolveVariantId = async (form: FormData, regionId: string) => {
   )?.id
 }
 
-// PAY-34 (spec 06 กฎข้อ 35b): อ่าน/เพิ่มล้มชั่วคราว (5xx/network) — ไม่สร้าง cart ใหม่ทับ cart เดิม ให้ลูกค้าลองใหม่
-const ADD_RETRY = "เพิ่มสินค้าลงตะกร้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
-
 const isClientError = (error: unknown) => {
   const status = (error as { status?: unknown } | null)?.status
   return typeof status === "number" && status >= 400 && status < 500
@@ -73,8 +73,13 @@ export async function POST(
   let variantId: string | undefined
   try {
     variantId = await resolveVariantId(form, region.id)
-  } catch {
-    return new NextResponse("ไม่พบสินค้า", { status: 404 })
+  } catch (error) {
+    // PAY-36 (spec 06 กฎข้อ 36e): 404 = ไม่มีสินค้านี้; อื่นๆ (5xx/network) = ระบบล้ม → 503 ให้ลองใหม่
+    if ((error as { status?: unknown } | null)?.status === 404) {
+      return new NextResponse("ไม่พบสินค้า", { status: 404 })
+    }
+    console.error(error)
+    return new NextResponse(ADD_TO_CART_RETRY, { status: 503 })
   }
   if (!variantId) {
     return new NextResponse("กรุณาเลือกตัวเลือกสินค้าที่ถูกต้อง", { status: 400 })
@@ -102,7 +107,7 @@ export async function POST(
       return sessionExpired()
     }
     console.error(error)
-    return new NextResponse(ADD_RETRY, { status: 503 })
+    return new NextResponse(ADD_TO_CART_RETRY, { status: 503 })
   }
 
   // ไม่ retry ด้วย cart ใหม่ไม่ว่าล้มด้วยเหตุใด (กฎข้อ 35b)
@@ -115,7 +120,7 @@ export async function POST(
     console.error(error)
     return isClientError(error)
       ? new NextResponse(friendlyErrorMessage(error, ADD_FAILED), { status: 400 })
-      : new NextResponse(ADD_RETRY, { status: 503 })
+      : new NextResponse(ADD_TO_CART_RETRY, { status: 503 })
   }
 
   // cookie = cart ที่เพิ่งเพิ่มสินค้า (id เดิมหรือ id ที่ getOrSetCart ตั้งแล้ว — ไม่ทับใบอื่น) + ล้าง cache ของ carts

@@ -1023,7 +1023,7 @@ none
   ที่ส่ง `sales_channel_id` จาก scope ของ publishable key (review #778) — ต้องเขียน ADR ใหม่)
 
 ### Acceptance criteria (รอบ 59)
-- AC-306 (PAY-36, กฎข้อ 36a–d) unit Vitest (mock `sdk`, cookies — แบบ `src/core-104-add-to-cart-return.test.ts`): (1) `addToCart` + `createLineItem` reject `{ status: 500 }` → `{ error: "failed" }`
+- ☑ AC-306 (PAY-36, กฎข้อ 36a–d) unit Vitest (mock `sdk`, cookies — แบบ `src/core-104-add-to-cart-return.test.ts`): (1) `addToCart` + `createLineItem` reject `{ status: 500 }` → `{ error: "failed" }`
   (**ล้มบน develop** — throw); network error (ไม่มี status) → `"failed"`; `getOrSetCart` อ่าน cart ล้ม 500 → `"failed"` ไม่มี `cart.create`; `{ status: 400 }` → `{ error: ADD_TO_CART_REJECTED }`; 401 → redirect login เดิม;
   test เดิมที่คาด throw ต้องแก้เป็น `resolves.toEqual({ error: "failed" })` (assert อื่นคงเดิม): `src/core-102-session-expired.test.ts:158-163` (cart.create 500),
   `src/pay-32-completed-cart.test.tsx:147-168` (อ่านสด 500 สองแบบ + network) — เคส 401/redirect ในไฟล์เดียวกันคง `rejects.toThrow("REDIRECT …")`;
@@ -1033,7 +1033,7 @@ none
   e2e ต่อใน `e2e/sfui-21e-action-errors.spec.ts` (ไฟล์ที่ตรวจ `add-to-cart-error` อยู่แล้ว — AC-71 (2) เคสเกินสต็อก): test ใหม่ server action ของการเพิ่มตอบ 500
   (`page.route` เฉพาะ POST ที่มี header `next-action` — แบบ helper ของ `core-19c-delete-button-error`) → `add-to-cart-error` = `ADD_TO_CART_RETRY` (อักษรไทย, ≠ `ADD_TO_CART_FAILED`) (**ล้มบน develop**);
   เคสเกินสต็อกเดิมของไฟล์, `core-24-pdp-quantity` และ `flash-sale-fs19` ยังได้ `ADD_TO_CART_FAILED`
-- AC-307 (PAY-36, กฎข้อ 36e) unit Vitest `src/cart-add-route.test.ts` (เพิ่มเคส): มี `options[...]` + `product.retrieve` reject 500 → 503 ข้อความ `ADD_TO_CART_RETRY` (**ล้มบน develop** — 404);
+- ☑ AC-307 (PAY-36, กฎข้อ 36e) unit Vitest `src/cart-add-route.test.ts` (เพิ่มเคส): มี `options[...]` + `product.retrieve` reject 500 → 503 ข้อความ `ADD_TO_CART_RETRY` (**ล้มบน develop** — 404);
   network error → 503 เดียวกัน; reject 404 → 404 "ไม่พบสินค้า" (เดิม); เคสเดิมของ AC-297 ผ่าน
 
 ### Non-functional (รอบ 59)
@@ -1052,7 +1052,7 @@ TDD: ข้อที่เขียน "ล้มบน develop" ก่อน ·
 ### Tasks (รอบ 59)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-36 | ข้อความเพิ่มลงตะกร้าล้ม: ระบบล้ม = "ลองใหม่" ไม่ใช่ "สินค้าหมด"/"ไม่พบสินค้า" (กฎข้อ 36) | `lib/data/cart.ts` (`addToCart`), `lib/data/customer.ts` (`addPendingToCart`), `modules/products/components/product-actions/index.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, ใหม่ `lib/util/add-to-cart-error.ts`, unit ใหม่ + แก้ `src/core-102-session-expired.test.ts`, `src/pay-32-completed-cart.test.tsx` (คาด throw → คาดผล), `src/cart-add-route.test.ts`, `e2e/sfui-21e-action-errors.spec.ts` | ~40 LOC + ~200 test | AC-306, AC-307 | PR เอกสารรอบ 59 | ✓ (PDP JS 500 + no-JS backend ล่ม ที่ 375/1280 + ยังไม่ login กดเพิ่มแล้วกลับมาจำนวนเดิม) |
+| PAY-36 | ☑ — ข้อความเพิ่มลงตะกร้าล้ม: ระบบล้ม = "ลองใหม่" ไม่ใช่ "สินค้าหมด"/"ไม่พบสินค้า" (กฎข้อ 36) | `lib/data/cart.ts` (`addToCart`), `lib/data/customer.ts` (`addPendingToCart`), `modules/products/components/product-actions/index.tsx`, `app/[countryCode]/(main)/cart/add/route.ts`, ใหม่ `lib/util/add-to-cart-error.ts`, unit ใหม่ + แก้ `src/core-102-session-expired.test.ts`, `src/pay-32-completed-cart.test.tsx` (คาด throw → คาดผล), `src/cart-add-route.test.ts`, `e2e/sfui-21e-action-errors.spec.ts` | ~40 LOC + ~200 test | AC-306, AC-307 | PR เอกสารรอบ 59 | ✓ (PDP JS 500 + no-JS backend ล่ม ที่ 375/1280 + ยังไม่ login กดเพิ่มแล้วกลับมาจำนวนเดิม) |
 | ~~PAY-35a/35b~~ | ✕ owner 2026-12-08 Q-R59-1 = ไม่แก้ (ดู Out of scope) | — | — | — | — | — |
 
 PAY-36 ∥ ทุกตัวของรอบ 59 · evidence `docs/evidence/r59/<TASK>/`

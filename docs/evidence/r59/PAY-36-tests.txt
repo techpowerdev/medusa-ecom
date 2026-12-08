@@ -1,0 +1,315 @@
+# PAY-36 — ผลทดสอบของ builder (spec 06 กฎข้อ 36, AC-306–307)
+# base: origin/develop dcd4ef6c · เครื่อง local (backend :9206 prod build, storefront :8206 prod build, DB medusa_pay36)
+
+## Red (ก่อนแก้โค้ด — มีแค่ไฟล์ค่าคงที่ src/lib/util/add-to-cart-error.ts) — vitest
+     × addToCart คืน { error: failed } → /account พร้อม add_variant + add_error (PAY-36) ไม่กลับหน้าเดิม
+     × addToCart คืน { error: ADD_TO_CART_REJECTED } → /account พร้อม add_variant + add_error (PAY-36) ไม่กลับหน้าเดิม
+     × addToCart คืน { error: unauthorized } → /account พร้อม add_variant + add_error (PAY-36) ไม่กลับหน้าเดิม
+     × สำเร็จ → { ok: true }
+     × createLineItem 500 → { error: "failed" }
+     × createLineItem network error (ไม่มี status) → { error: "failed" }
+     × getOrSetCart อ่าน cart ล้ม 500 → { error: "failed" } ไม่มี cart.create ไม่มี createLineItem
+     × createLineItem 400 (เช่นเกินสต็อก) → { error: ADD_TO_CART_REJECTED }
+     × createLineItem 403 → { error: "unauthorized" }
+     × product.retrieve ล้ม 500 → 503 + ADD_TO_CART_RETRY ไม่เพิ่มสินค้า ไม่แตะ cookie
+     × product.retrieve ล้ม network → 503 + ADD_TO_CART_RETRY ไม่เพิ่มสินค้า ไม่แตะ cookie
+     × อ่านสดล้ม 500 ทุกครั้ง (cache มี cart เดิม) → addToCart ล้ม, ไม่ cart.create, cookie ไม่เปลี่ยน
+     × อ่านสดล้ม 500 ทุกครั้ง (cache ก็ล้ม) → addToCart ล้ม, ไม่ cart.create, cookie ไม่เปลี่ยน
+     × network ล้ม (ไม่มี status) → ล้ม ไม่ cart.create
+     × ผล "failed" (ระบบล้ม) → ADD_TO_CART_RETRY ไม่ใช่ ADD_TO_CART_FAILED; ล้างจำนวนที่จำ; ปุ่มกดซ้ำได้
+     × ผล ADD_TO_CART_REJECTED (backend ปฏิเสธ เช่นเกินสต็อก) → ADD_TO_CART_FAILED เดิม
+     × ผล "unauthorized" → SIGN_IN_AGAIN_MESSAGE
+     × reject ด้วย error ธรรมดา (request ของ action ล้ม) → ADD_TO_CART_RETRY; ปุ่มกดซ้ำได้
+     × reject ด้วย redirect error (ไปหน้า login — กฎข้อ 172 spec 01) → ไม่มี add-to-cart-error, จำนวนที่จำไว้ไม่ถูกล้าง
+     × error อื่น (500) → ไม่ล้าง JWT ไม่ redirect (คงพฤติกรรมเดิม)
+⎯⎯⎯⎯⎯⎯ Failed Tests 20 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  6 failed (6)
+      Tests  20 failed | 71 passed (91)
+
+## Green — vitest (ไฟล์ของ task + regression ที่ spec ระบุ)
+✓ src/core-104-add-to-cart-return.test.ts > helper > ข้อความแจ้งเป็นไทย และ withCartAddedNotice ต่อ/แทน notice โดยคง query อื่น
+ ✓ src/core-104-add-to-cart-return.test.ts > helper > loginPathForAddToCart พก return_to ที่ผ่าน safeReturnTo เท่านั้น
+ ✓ src/core-104-add-to-cart-return.test.ts > ปลายทางหลัง login พร้อม add_variant (กฎข้อ 165d — CORE-104) > มี return_to ที่ปลอดภัย → เพิ่มลง cart แล้วกลับหน้านั้น (+ query เดิม) พร้อม notice=cart_added
+ ✓ src/core-104-add-to-cart-return.test.ts > ปลายทางหลัง login พร้อม add_variant (กฎข้อ 165d — CORE-104) > (1) notice=payment_received ยังชนะ add_variant → หน้า orders
+ ✓ src/core-104-add-to-cart-return.test.ts > ปลายทางหลัง login พร้อม add_variant (กฎข้อ 165d — CORE-104) > ไม่มี return_to / ไม่ปลอดภัย / หน้า auth / /buy/ → /<cc>/cart เหมือนเดิม
+ ✓ src/core-104-add-to-cart-return.test.ts > ปลายทางหลัง login พร้อม add_variant (กฎข้อ 165d — CORE-104) > เพิ่มล้ม → /account พร้อม add_variant + add_error (CORE-14d เดิม) ไม่กลับหน้าเดิม
+ ✓ src/core-104-add-to-cart-return.test.ts > ปลายทางหลัง login พร้อม add_variant (กฎข้อ 165d — CORE-104) > addToCart คืน { error: failed } → /account พร้อม add_variant + add_error (PAY-36) ไม่กลับหน้าเดิม
+ ✓ src/core-104-add-to-cart-return.test.ts > ปลายทางหลัง login พร้อม add_variant (กฎข้อ 165d — CORE-104) > addToCart คืน { error: ADD_TO_CART_REJECTED } → /account พร้อม add_variant + add_error (PAY-36) ไม่กลับหน้าเดิม
+ ✓ src/core-104-add-to-cart-return.test.ts > ปลายทางหลัง login พร้อม add_variant (กฎข้อ 165d — CORE-104) > addToCart คืน { error: unauthorized } → /account พร้อม add_variant + add_error (PAY-36) ไม่กลับหน้าเดิม
+ ✓ src/core-104-add-to-cart-return.test.ts > ปลายทางหลัง login พร้อม add_variant (กฎข้อ 165d — CORE-104) > ปุ่มยืนยันของลูกค้าที่ login อยู่แล้ว (confirmPendingAdd — CORE-14d) คงไป /cart
+ ✓ src/pay-32-completed-cart.test.tsx > retrieveCart: cart ที่ complete แล้ว = ไม่มี cart (กฎข้อ 34a) > backend คืน completed_at → null (ทั้งแบบปกติและ distinguishUnreadable)
+ ✓ src/pay-32-completed-cart.test.tsx > retrieveCart: cart ที่ complete แล้ว = ไม่มี cart (กฎข้อ 34a) > includeCompleted → ได้ cart (หน้า cart/checkout)
+ ✓ src/pay-32-completed-cart.test.tsx > retrieveCart: cart ที่ complete แล้ว = ไม่มี cart (กฎข้อ 34a) > cart ที่ยังไม่ complete → ได้ cart ตามเดิม
+ ✓ src/pay-32-completed-cart.test.tsx > retrieveCart: cart ที่ complete แล้ว = ไม่มี cart (กฎข้อ 34a) > fields ที่ส่งมี `+completed_at` ทั้ง default และ "id,region_id,metadata"
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > cookie ชี้ cart ที่ complete แล้ว → cart.create 1 ครั้ง, เพิ่ม line ที่ id ใหม่, cookie = id ใหม่
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > อ่าน cart สด (no-store) ไม่ใช่ data cache
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > ไม่มี cookie → สร้าง cart ใหม่ (null ที่ยืนยันแล้ว)
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > 404 → สร้าง cart ใหม่ (null ที่ยืนยันแล้ว)
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > อ่านสดล้ม 500 ทุกครั้ง (cache มี cart เดิม) → addToCart ล้ม, ไม่ cart.create, cookie ไม่เปลี่ยน
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > อ่านสดล้ม 500 ทุกครั้ง (cache ก็ล้ม) → addToCart ล้ม, ไม่ cart.create, cookie ไม่เปลี่ยน
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > network ล้ม (ไม่มี status) → ล้ม ไม่ cart.create
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > อ่านสดได้ 401 → ล้าง JWT แล้วไปหน้า login เดิมพร้อม notice (AC-207) ไม่ cart.create
+ ✓ src/core-29-active-cart.test.ts > บันทึก active_cart_id เมื่อตั้ง cookie cart ใหม่ (กฎข้อ 86a) > getOrSetCart สร้าง cart ใหม่ → customer.update ด้วย active_cart_id 1 ครั้ง
+ ✓ src/core-29-active-cart.test.ts > บันทึก active_cart_id เมื่อตั้ง cookie cart ใหม่ (กฎข้อ 86a) > customer.update reject → getOrSetCart ยังสำเร็จและตั้ง cookie
+ ✓ src/core-29-active-cart.test.ts > บันทึก active_cart_id เมื่อตั้ง cookie cart ใหม่ (กฎข้อ 86a) > getOrSetCart ใช้ cart เดิมใน cookie → ไม่เรียก customer.update
+ ✓ src/core-29-active-cart.test.ts > บันทึก active_cart_id เมื่อตั้ง cookie cart ใหม่ (กฎข้อ 86a) > activateCart → customer.update ด้วย active_cart_id 1 ครั้ง; reject ก็ไม่ throw
+ ✓ src/core-29-active-cart.test.ts > บันทึก active_cart_id เมื่อตั้ง cookie cart ใหม่ (กฎข้อ 86a) > activateCart กับ cart เดิมใน cookie (เช่น /cart/add เพิ่มลง cart เดิม) → ไม่เรียก customer.update
+ ✓ src/cart-add-route.test.ts > POST /[countryCode]/cart/add เมื่อเพิ่มสินค้าไม่สำเร็จ (qa D-1) > variant ไม่มีอยู่ (400) → ข้อความไทย ไม่ส่งข้อความดิบของ backend
+ ✓ src/core-29-active-cart.test.ts > บันทึก active_cart_id เมื่อตั้ง cookie cart ใหม่ (กฎข้อ 86a) > prepareGroupCart (cart ของกลุ่ม — spec 04 กฎข้อ 14c) → ไม่เรียก customer.update และไม่ตั้ง cookie
+ ✓ src/core-29-active-cart.test.ts > payment-return ตั้ง cookie cart (กฎข้อ 86a) > cookie ยังไม่ใช่ cart นี้ → customer.update ด้วย active_cart_id 1 ครั้ง
+ ✓ src/core-29-active-cart.test.ts > payment-return ตั้ง cookie cart (กฎข้อ 86a) > customer.update reject → ยัง redirect ตามเดิม
+ ✓ src/core-29-active-cart.test.ts > payment-return ตั้ง cookie cart (กฎข้อ 86a) > cookie เป็น cart นี้อยู่แล้ว → ไม่เขียนซ้ำ
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > 409 FLASH_SOLD_OUT → kind refunded → /th/cart?error=refunded
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > 409 FLASH_LIMIT_EXCEEDED → kind refunded → /th/cart?error=refunded
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > 400 สต็อกไม่พอตอน reserveInventory (ไม่มี code — ข้อยกเว้นของ ADR-028) → kind refunded → /th/cart?error=refunded
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > 500 → { kind: failed } → /cart?error=order_failed
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > 409 ไม่รู้จัก code → { kind: failed } → /cart?error=order_failed
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > cart ไม่ complete (type: cart) → { kind: failed } → /cart?error=order_failed
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > complete ตอบ 401 → หน้า login กลับขั้น review (ไม่มี client_secret ใน URL)
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > complete ตอบ 403 → หน้า login กลับขั้น review (ไม่มี client_secret ใน URL)
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > session หมดอายุ: อ่าน cart ตอบ 401 → หน้า login (ไม่ใช่ payment_failed) และไม่ complete
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > session หมดอายุ: อ่าน cart ตอบ 403 → หน้า login (ไม่ใช่ payment_failed) และไม่ complete
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > session หมดอายุและไม่มี country_code → /account ไม่มี return_to และไม่มี client_secret
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > อ่าน cart ล้มด้วย 500 → /th/checkout?step=review (ไม่ใช่ payment_failed) และไม่ complete
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > อ่าน cart ล้มด้วย 503 → /th/checkout?step=review (ไม่ใช่ payment_failed) และไม่ complete
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > อ่าน cart ล้มด้วย network (TypeError ไม่มี status) → /th/checkout?step=review (ไม่ใช่ payment_failed) และไม่ complete
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > อ่าน cart ได้ 404 (cart_id ไม่ใช่ของลูกค้า/ไม่มีอยู่) → payment_failed เหมือนเดิม
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > 409 CART_COMPLETION_IN_PROGRESS + order มีแล้ว → หน้า order confirmed (ไม่ใช่ error=refunded)
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > 409 CART_COMPLETION_IN_PROGRESS + ยังไม่มี order → /th/checkout?step=review (กลไก poll ของ PAY-6b)
+ ✓ src/core-29-active-cart.test.ts > payment-return หลัง Stripe สำเร็จ: ผลของ placeOrder (CORE-4i-b, PAY-12) > ได้ order → redirect ของ Next ถูกส่งต่อ (unstable_rethrow) ไม่กลายเป็น order_failed
+ ✓ src/core-29-active-cart.test.ts > payment-return อ่าน cart ไม่สำเร็จ (PAY-18) > redirect_status=failed + อ่าน cart 500 → /th/checkout?step=payment ไม่ complete
+ ✓ src/core-29-active-cart.test.ts > payment-return อ่าน cart ไม่สำเร็จ (PAY-18) > redirect_status=failed + อ่าน cart 503 → /th/checkout?step=payment ไม่ complete
+ ✓ src/core-29-active-cart.test.ts > payment-return อ่าน cart ไม่สำเร็จ (PAY-18) > redirect_status=failed + อ่าน cart network (TypeError ไม่มี status) → /th/checkout?step=payment ไม่ complete
+ ✓ src/core-29-active-cart.test.ts > payment-return อ่าน cart ไม่สำเร็จ (PAY-18) > อ่าน cart 500 → ไม่เรียก setCartCookie (ทั้ง failed และ succeeded)
+ ✓ src/core-29-active-cart.test.ts > payment-return อ่าน cart ไม่สำเร็จ (PAY-18) > อ่าน cart 503 → ไม่เรียก setCartCookie (ทั้ง failed และ succeeded)
+ ✓ src/core-29-active-cart.test.ts > payment-return อ่าน cart ไม่สำเร็จ (PAY-18) > อ่าน cart network (TypeError ไม่มี status) → ไม่เรียก setCartCookie (ทั้ง failed และ succeeded)
+ ✓ src/core-29-active-cart.test.ts > payment-return อ่าน cart ไม่สำเร็จ (PAY-18) > อ่าน cart 401 → ไม่เรียก setCartCookie (ทั้ง failed และ succeeded)
+ ✓ src/core-29-active-cart.test.ts > payment-return อ่าน cart ไม่สำเร็จ (PAY-18) > อ่าน cart 403 → ไม่เรียก setCartCookie (ทั้ง failed และ succeeded)
+ ✓ src/core-29-active-cart.test.ts > กู้ตะกร้าตอน login (กฎข้อ 86b, 86c) > ไม่มี cookie cart, cart ยังไม่ complete → setCartId(C) และ login สำเร็จ
+ ✓ src/core-29-active-cart.test.ts > กู้ตะกร้าตอน login (กฎข้อ 86b, 86c) > cart complete แล้ว → ไม่ตั้ง cookie
+ ✓ src/core-29-active-cart.test.ts > กู้ตะกร้าตอน login (กฎข้อ 86b, 86c) > cart ไม่ใช่ของตัวเอง (404 — CORE-12) → ไม่ตั้ง cookie, login สำเร็จ, warn สั้นๆ ไม่ใช่ error
+ ✓ src/core-29-active-cart.test.ts > กู้ตะกร้าตอน login (กฎข้อ 86b, 86c) > อ่าน cart ได้ 500 → ไม่ตั้ง cookie, login สำเร็จ และ console.error
+ ✓ src/core-29-active-cart.test.ts > กู้ตะกร้าตอน login (กฎข้อ 86b, 86c) > ไม่มีค่าใน metadata → ไม่อ่าน cart
+ ✓ src/core-29-active-cart.test.ts > กู้ตะกร้าตอน login (กฎข้อ 86b, 86c) > ใช้ metadata จากการอ่าน customer ครั้งเดิมของ completeLogin (ไม่ retrieve ซ้ำ)
+ ✓ src/core-29-active-cart.test.ts > กู้ตะกร้าตอน login (กฎข้อ 86b, 86c) > มี cookie cart D อยู่แล้วหลัง transfer → ไม่แตะ (ไม่อ่าน active_cart_id)
+ ✓ src/core-29-active-cart.test.ts > กู้ตะกร้าตอน login (กฎข้อ 86b, 86c) > cookie cart ของคนอื่นถูกทิ้ง (transfer 404) → กู้จาก active_cart_id
+ ✓ src/cart-add-route.test.ts > POST /[countryCode]/cart/add เมื่อเพิ่มสินค้าไม่สำเร็จ (qa D-1) > error อื่น (500) → ข้อความไทย ไม่ส่งข้อความดิบของ backend
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ก) createLineItem ตอบ 500 → ไม่ cart.create, cookie ไม่ถูกทับ, error ไทย 5xx ไม่ redirect
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ข) createLineItem network error → ไม่ cart.create, cookie ไม่ถูกทับ, error ไทย 5xx ไม่ redirect
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ค) อ่าน cart เดิมได้ completed_at → cart.create 1 ครั้ง, เพิ่มที่ id ใหม่, cookie = id ใหม่, redirect /th/cart
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ง) อ่าน cart เดิมได้ 404 → cart.create 1 ครั้ง, เพิ่มที่ id ใหม่, cookie = id ใหม่, redirect /th/cart
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (จ) อ่าน cart เดิมล้ม 5xx → ไม่ cart.create, ไม่เพิ่มสินค้า, cookie ไม่เปลี่ยน, error ไทย 5xx
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (จ) อ่าน cart เดิมล้ม network → ไม่ cart.create, ไม่เพิ่มสินค้า, cookie ไม่เปลี่ยน, error ไทย 5xx
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ฉ) 401 จากอ่าน cart เดิม → redirect login + session_expired ไม่ cart.create
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ฉ) 401 จากcreateLineItem → redirect login + session_expired ไม่ cart.create
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ช) createLineItem 4xx (สต็อกหมด) กับ cart เดิม → 400 + friendlyErrorMessage เดิม, ไม่ cart.create, cookie เดิมคงอยู่
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > (ช) cart ใหม่ที่เพิ่งสร้าง createLineItem ล้ม → error 1 ครั้ง ไม่วนลองซ้ำ
+ ✓ src/cart-add-route.test.ts > PAY-34: POST /[countryCode]/cart/add ไม่ทับ cart เดิมที่ยังใช้ได้ (AC-297) > อ่าน cart เดิมสด (no-store) 1 ครั้ง
+ ✓ src/cart-add-route.test.ts > POST /[countryCode]/cart/add เมื่อเพิ่มสำเร็จ (AF-3b) > ส่ง metadata ของ cart ให้ sync cookie aff 1 ครั้ง ไม่อ่าน cart ซ้ำ
+ ✓ src/cart-add-route.test.ts > PAY-36: resolveVariantId อ่านสินค้าล้ม (AC-307) > product.retrieve ล้ม 500 → 503 + ADD_TO_CART_RETRY ไม่เพิ่มสินค้า ไม่แตะ cookie
+ ✓ src/cart-add-route.test.ts > PAY-36: resolveVariantId อ่านสินค้าล้ม (AC-307) > product.retrieve ล้ม network → 503 + ADD_TO_CART_RETRY ไม่เพิ่มสินค้า ไม่แตะ cookie
+ ✓ src/cart-add-route.test.ts > PAY-36: resolveVariantId อ่านสินค้าล้ม (AC-307) > product.retrieve 404 → 404 "ไม่พบสินค้า" (เดิม)
+ ✓ src/cart-add-route.test.ts > PAY-36: resolveVariantId อ่านสินค้าล้ม (AC-307) > หา variant จาก options ได้ → เพิ่มสินค้าตามปกติ (303 /th/cart)
+ ✓ src/pay-36-add-to-cart-result.test.ts > addToCart คืนผลแทน throw (PAY-36, กฎข้อ 36a) > สำเร็จ → { ok: true }
+ ✓ src/pay-36-add-to-cart-result.test.ts > addToCart คืนผลแทน throw (PAY-36, กฎข้อ 36a) > createLineItem 500 → { error: "failed" }
+ ✓ src/pay-36-add-to-cart-result.test.ts > addToCart คืนผลแทน throw (PAY-36, กฎข้อ 36a) > createLineItem network error (ไม่มี status) → { error: "failed" }
+ ✓ src/pay-36-add-to-cart-result.test.ts > addToCart คืนผลแทน throw (PAY-36, กฎข้อ 36a) > getOrSetCart อ่าน cart ล้ม 500 → { error: "failed" } ไม่มี cart.create ไม่มี createLineItem
+ ✓ src/pay-36-add-to-cart-result.test.ts > addToCart คืนผลแทน throw (PAY-36, กฎข้อ 36a) > createLineItem 400 (เช่นเกินสต็อก) → { error: ADD_TO_CART_REJECTED }
+ ✓ src/pay-36-add-to-cart-result.test.ts > addToCart คืนผลแทน throw (PAY-36, กฎข้อ 36a) > createLineItem 403 → { error: "unauthorized" }
+ ✓ src/pay-36-add-to-cart-result.test.ts > addToCart คืนผลแทน throw (PAY-36, กฎข้อ 36a) > createLineItem 401 → ล้าง JWT แล้ว redirect หน้า login เดิมพร้อม notice (throw redirect)
+ ✓ src/pay-36-add-to-cart-result.test.ts > addToCart คืนผลแทน throw (PAY-36, กฎข้อ 36a) > ยังไม่ login → redirect หน้า login (throw redirect เดิม)
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > คืนจำนวนที่จำไว้สำหรับสินค้า/variant เดิม แล้วลบ (ใช้ครั้งเดียว)
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > เก็บเฉพาะ productId, variantId, quantity, at (ไม่มีข้อมูลส่วนบุคคล)
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > ภายใน 30 นาทีพอดีใช้ได้ เกิน 30 นาทีไม่ใช้ (และลบ)
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > เวลาในอนาคต (นาฬิกาถอย) ไม่ใช้
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > สินค้าอื่นหรือ variant อื่นไม่ใช้ (และลบ)
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > จำนวนไม่อยู่ในช่วงของ PDP (0) ไม่ใช้
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > จำนวนไม่อยู่ในช่วงของ PDP (-1) ไม่ใช้
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > จำนวนไม่อยู่ในช่วงของ PDP (1.5) ไม่ใช้
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > จำนวนไม่อยู่ในช่วงของ PDP (11) ไม่ใช้
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > จำนวนไม่อยู่ในช่วงของ PDP (1000) ไม่ใช้
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > จำนวนไม่อยู่ในช่วงของ PDP (2) ไม่ใช้
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > จำนวนไม่อยู่ในช่วงของ PDP (null) ไม่ใช้
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > ไม่บันทึกจำนวนนอกช่วง
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > ค่าที่เสีย (ไม่ใช่ JSON / ขาด field) ไม่ใช้
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > sessionStorage throw (private mode) → ไม่ throw และไม่มีค่า (PDP ใช้ 1 ตามเดิม)
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > rememberPdpQuantity + takePdpQuantity > ไม่มี storage (null) → ไม่มีค่า
+ ✓ src/lib/util/pdp-quantity-memo.test.ts > forgetPdpQuantity > ลบค่าที่จำไว้ (เพิ่มลงตะกร้าสำเร็จโดยไม่ต้อง login)
+ ✓ src/pay-32-completed-cart.test.tsx > layout (main) อ่าน cart สด (กฎข้อ 34e) > เรียก retrieveCart ด้วย { fresh: true } — cart ที่ complete (data cache ยังมี) ไม่ทำให้ nudge/banner render
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /checkout เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34d) > ไม่มี cart_id ใน URL + พบ order → /th/order/<id>/confirmed
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /checkout เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34d) > หา order ไม่พบ → /th/account/orders (ไม่ 404)
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /checkout เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34d) > cart_id ใน URL ที่ถูกรูปแบบยังมาก่อน cart.id (กฎข้อ 14, 20b)
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /cart เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34c) > render แบบไม่มี cart + notice + ฟอร์มปุ่มคำสั่งซื้อ (PAY-33); ไม่มีปุ่มชำระเงิน ไม่ขอข้อมูล flash
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /cart เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34c) > ไม่มี cart (ไม่ใช่ cart ที่จบแล้ว) → ไม่มี notice
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > ข้อความเป็นไทย ไม่ซ้ำกับข้อความ fallback เดิม
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > withSessionExpiredNotice ต่อ notice ท้าย path ทั้งแบบมี/ไม่มี query
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > sessionExpiredRoutePath ส่งรหัสประเทศเป็น query
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > isSessionExpiredError: 401 ของ SDK และ medusaFetch เท่านั้น
+ ✓ src/core-102-session-expired.test.ts > helper (login-notice) > notice session_expired อยู่ใน allow-list แต่ไม่ทำให้ login ไปหน้า orders (เฉพาะ payment_received)
+ ✓ src/core-102-session-expired.test.ts > addToCart (PDP — server action) > สร้าง cart ได้ 401 → ล้าง JWT + revalidate customers แล้ว redirect หน้า login พร้อม variant และ notice
+ ✓ src/core-102-session-expired.test.ts > addToCart (PDP — server action) > เพิ่ม line ได้ 401 (cart เดิมจาก cache) → ทางเดียวกัน
+ ✓ src/core-102-session-expired.test.ts > addToCart (PDP — server action) > error อื่น (500) → ไม่ล้าง JWT ไม่ redirect (คงพฤติกรรมเดิม)
+ ✓ src/core-102-session-expired.test.ts > addToCart พก return_to ของหน้าที่กด (CORE-104) > ยังไม่ login → หน้า login พร้อม add_variant + return_to
+ ✓ src/core-102-session-expired.test.ts > addToCart พก return_to ของหน้าที่กด (CORE-104) > JWT ใช้ไม่ได้ (401) → หน้า login พร้อม return_to + notice=session_expired
+ ✓ src/core-102-session-expired.test.ts > addToCart พก return_to ของหน้าที่กด (CORE-104) > returnTo ไม่ปลอดภัย → ไม่พก return_to
+ ✓ src/core-102-session-expired.test.ts > POST /[countryCode]/cart/add (no-JS) > 401 → ล้าง JWT แล้ว 303 ไปหน้า login พร้อม variant และ notice
+ ✓ src/core-102-session-expired.test.ts > retrieveAccountCustomer (gate ของ layout /account) > อ่านสด (no-store) — 401 → null (slot login จัดการ redirect พร้อม query) ไม่ redirect ใน layout
+ ✓ src/core-102-session-expired.test.ts > retrieveAccountCustomer (gate ของ layout /account) > review #691 B1: อ่านเฉพาะ field ที่ layout ใช้ — ไม่ join `*orders` (ทุก request ของ /account/** แบบ no-store)
+ ✓ src/core-102-session-expired.test.ts > retrieveAccountCustomer (gate ของ layout /account) > ไม่มี JWT → null ไม่ยิง backend
+ ✓ src/core-102-session-expired.test.ts > redirectIfStaleSession (หน้า login ของ /account, /cart, /checkout) > 401 → redirect route พร้อม country_code + query ที่ส่งมา (no-store, field ชุดเดียวกับ gate)
+ ✓ src/core-102-session-expired.test.ts > redirectIfStaleSession (หน้า login ของ /account, /cart, /checkout) > review #691 nit 2: มี marker (route เพิ่งตรวจแล้วไม่ใช่ 401) → ไม่ยิง backend ไม่ redirect ซ้ำ (กันวน)
+ ✓ src/core-102-session-expired.test.ts > redirectIfStaleSession (หน้า login ของ /account, /cart, /checkout) > token ใช้ได้ / 5xx / ไม่มี JWT → ไม่ redirect
+ ✓ src/core-102-session-expired.test.ts > safeLoginQuery (qa #691 O2 — allow-list เดิม) > คง return_to ที่ผ่าน readReturnTo, add_variant (+ quantity ที่ clamp), notice=payment_received
+ ✓ src/core-102-session-expired.test.ts > safeLoginQuery (qa #691 O2 — allow-list เดิม) > ทิ้ง open redirect, notice อื่น (รวม session_expired), key อื่น, add_variant ยาวผิดปกติ
+ ✓ src/core-102-session-expired.test.ts > safeLoginQuery (qa #691 O2 — allow-list เดิม) > sessionExpiredLoginPath: เติม session_expired เว้นมี payment_received (กฎข้อ 151c)
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > request ของ client router (rsc: 1) → 200 text/html (ไม่ใช่ RSC และไม่ใช่ text/plain ที่ output export นับเป็น flight) ไม่ยิง backend ไม่ล้าง
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > redirect ทุกแบบ no-store + Vary: rsc (proxy/CDN ไม่เอา 200 ว่างของ rsc ไปตอบ document)
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > review #691 nit 2: ตรวจซ้ำแล้วไม่ใช่ 401 → ตั้ง marker อายุสั้นให้ layout ไม่ redirect ซ้ำ; 401 → ไม่ตั้ง
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > backend ยืนยัน 401 → ล้าง JWT + revalidate customers แล้ว 303 ไป /th/account?notice=session_expired
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > token ยังใช้ได้ (ลิงก์ที่ถูกส่งมาเอง) หรือ 5xx → ไม่ล้าง ไม่มี notice; ไม่มี JWT → ไม่ยิง backend
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired > รหัสประเทศผิดรูป → path ไม่มีประเทศ (ให้ middleware เลือก — ไม่ redirect ออกนอกร้าน)
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired — คง query ที่ปลอดภัย (qa #691 O2) > 401 + return_to หน้ากลุ่ม → login พร้อม return_to + session_expired
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired — คง query ที่ปลอดภัย (qa #691 O2) > 401 + notice=payment_received → คง payment_received (ไม่เติม session_expired)
+ ✓ src/core-102-session-expired.test.ts > GET /api/session-expired — คง query ที่ปลอดภัย (qa #691 O2) > return_to ภายนอก/notice ปลอม ถูกทิ้ง; token ใช้ได้ → คง query ที่ปลอดภัย ไม่มี session_expired
+ ✓ src/core-27-add-to-cart-guard.test.ts > CORE-27: กันกดเพิ่มลงตะกร้าซ้อนบน PDP (กฎข้อ 83, AC-119) > คลิก add-product-button สองครั้งใน act() เดียว → addToCart 1 ครั้ง
+ ✓ src/core-27-add-to-cart-guard.test.ts > CORE-27: กันกดเพิ่มลงตะกร้าซ้อนบน PDP (กฎข้อ 83, AC-119) > คลิก mobile-cart-button สองครั้งใน act() เดียว → addToCart 1 ครั้ง
+ ✓ src/core-27-add-to-cart-guard.test.ts > CORE-27: กันกดเพิ่มลงตะกร้าซ้อนบน PDP (กฎข้อ 83, AC-119) > คลิกปุ่มหลัก + ปุ่มมือถือสลับกันใน act() เดียว → addToCart 1 ครั้ง
+ ✓ src/core-27-add-to-cart-guard.test.ts > CORE-27: กันกดเพิ่มลงตะกร้าซ้อนบน PDP (กฎข้อ 83, AC-119) > request แรก resolve แล้วคลิกอีกครั้ง → เรียกครั้งที่ 2
+ ✓ src/pay-36-product-actions-error.test.ts > PAY-36: ข้อความเมื่อเพิ่มลงตะกร้าล้ม (กฎข้อ 36c) > ผล "failed" (ระบบล้ม) → ADD_TO_CART_RETRY ไม่ใช่ ADD_TO_CART_FAILED; ล้างจำนวนที่จำ; ปุ่มกดซ้ำได้
+ ✓ src/pay-36-product-actions-error.test.ts > PAY-36: ข้อความเมื่อเพิ่มลงตะกร้าล้ม (กฎข้อ 36c) > ผล ADD_TO_CART_REJECTED (backend ปฏิเสธ เช่นเกินสต็อก) → ADD_TO_CART_FAILED เดิม
+ ✓ src/pay-36-product-actions-error.test.ts > PAY-36: ข้อความเมื่อเพิ่มลงตะกร้าล้ม (กฎข้อ 36c) > ผล "unauthorized" → SIGN_IN_AGAIN_MESSAGE
+ ✓ src/pay-36-product-actions-error.test.ts > PAY-36: ข้อความเมื่อเพิ่มลงตะกร้าล้ม (กฎข้อ 36c) > reject ด้วย error ธรรมดา (request ของ action ล้ม) → ADD_TO_CART_RETRY; ปุ่มกดซ้ำได้
+ ✓ src/pay-36-product-actions-error.test.ts > PAY-36: ข้อความเมื่อเพิ่มลงตะกร้าล้ม (กฎข้อ 36c) > reject ด้วย redirect error (ไปหน้า login — กฎข้อ 172 spec 01) → ไม่มี add-to-cart-error, จำนวนที่จำไว้ไม่ถูกล้าง
+ ✓ src/pay-36-product-actions-error.test.ts > PAY-36: ข้อความเมื่อเพิ่มลงตะกร้าล้ม (กฎข้อ 36c) > สำเร็จ → ไม่มี error, ล้างจำนวนที่จำ
+ ✓ src/core-102-session-expired.test.ts > LoginTemplate > notice=session_expired → แสดง SESSION_EXPIRED_NOTICE และฟอร์ม login ไม่ส่ง notice ต่อ (ไม่ไปหน้า orders)
+ ✓ src/core-27-add-to-cart-guard.test.ts > CORE-27: กันกดเพิ่มลงตะกร้าซ้อนบน PDP (กฎข้อ 83, AC-119) > request แรก reject → ปลด guard แล้วคลิกอีกครั้งได้
+ ✓ src/core-27-add-to-cart-guard.test.ts > CORE-27: กันกดเพิ่มลงตะกร้าซ้อนบน PDP (กฎข้อ 83, AC-119) > ระหว่าง request ค้าง mobile-cart-button disabled (isAdding)
+ ✓ src/core-27-add-to-cart-guard.test.ts > CORE-27: กันกดเพิ่มลงตะกร้าซ้อนบน PDP (กฎข้อ 83, AC-119) > prop disabled → mobile-cart-button มี attribute disabled
+ ✓ src/core-27-add-to-cart-guard.test.ts > CORE-27: กันกดเพิ่มลงตะกร้าซ้อนบน PDP (กฎข้อ 83, AC-119) > เลือก option ที่ไม่มี variant (ไม่ valid) → mobile-cart-button มี attribute disabled
+ Test Files  9 passed (9)
+      Tests  159 passed (159)
+
+## Green — vitest ทั้งชุด storefront
+ Test Files  203 passed (203)
+      Tests  2780 passed (2780)
+
+## lint / typecheck / build
+pnpm lint: 0 errors (warning เดิมของ develop เท่านั้น) · pnpm typecheck: ผ่าน · pnpm --filter storefront build: ผ่าน
+
+## e2e (prod build) — e2e/sfui-21e-action-errors.spec.ts (มีเคสใหม่ AC-306)
+  ✓ AC-71 (2): PDP เลือกจำนวนเกิน stock แล้วกดเพิ่ม → add-to-cart-error เป็น Alert (+ = ADD_TO_CART_FAILED)
+  ✓ AC-306 (PAY-36): server action เพิ่มลงตะกร้าตอบ 500 → add-to-cart-error = ADD_TO_CART_RETRY ไม่ใช่ ADD_TO_CART_FAILED
+  ✓ AC-71 (2): POST สร้างทีมตอบ 400 → group-create-team-error เป็น Alert
+  ✓ AC-71 (2): /cart?error=refunded → cart-error-notice เป็น Alert variant default
+  ✓ AC-71 (2) 390: PDP flash เลือกเกิน remaining → flash-qty-split เป็น FieldError
+  5 passed
+
+## e2e regression (prod build) — ทุก spec ที่อ้าง add-product-button / add-to-cart-error / cart/add / mobile-cart-button + core-30-login-return
+  ✓    3 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:34:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง
+  ✓    5 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:65:5 › AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บัญชีใน nav (client navigation) → หน้า login พร้อม notice, cookie ถูกล้าง
+  ✓    1 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th)
+  ✓    2 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:39:5 › AC-209 (ก): guest เพิ่มลงตะกร้าบน PDP (+ query) → login → กลับ PDP เดิมตรงตัว เห็น cart-added-notice และ cart มีสินค้า
+  ✓    4 [chromium] › e2e/core-14b-add-variant.spec.ts:42:7 › ปิด JavaScript › AC-44: no-JS Add to cart (ไม่เลือกจำนวน) → HTML มีฟอร์ม login ไม่มี add_quantity → ล็อกอินแล้ว cart มี quantity=1
+  ✓    6 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:86:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า
+  ✓    9 [chromium] › e2e/core-14b-add-variant.spec.ts:95:9 › AC-45 (JS เปิด) › AC-45: ล็อกอินแล้วเปิด /account?add_variant=<ไม่มีจริง> → add-variant-error และ cart ไม่เปลี่ยน (JS on)
+  ✓    8 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:91:5 › AC-209 (ข): return_to ไม่ปลอดภัย/หน้า auth → login แล้วไป /cart ตามเดิม
+  ✓    7 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th/store)
+  ✓   11 [chromium] › e2e/core-14b-add-variant.spec.ts:95:9 › AC-45 (JS ปิด) › AC-45: ล็อกอินแล้วเปิด /account?add_variant=<ไม่มีจริง> → add-variant-error และ cart ไม่เปลี่ยน (JS off)
+  ✓   12 [chromium] › e2e/core-104-add-to-cart-return.spec.ts:105:5 › AC-209 (ค): เพิ่มล้มหลัง login (variant ไม่มีจริง) + return_to → add-variant-error ตามเดิม ไม่กลับหน้าเดิม
+  ✓   10 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:131:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง
+  ✓   16 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+  ✓   17 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+  ✓   18 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:195:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c)
+  ✓   13 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th/products/t-shirt)
+  ✓   14 [chromium] › e2e/core-24-pdp-quantity.spec.ts:34:5 › AC-94: (JS) เลือก 3 ใน product-quantity-select แล้วกดเพิ่มลง cart → cart มี line qty 3
+  ✓   15 [chromium] › e2e/core-25-pdp-option-reset.spec.ts:48:5 › AC-116: เลือก S → M แล้วกดเพิ่มทันที (ไม่รอ v_id) → line ใน cart เป็น M; หลังเพิ่ม S แล้วสลับเป็น M ทันทีก็ยังได้ M
+  ✓   19 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:221:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม
+  ✓   22 [chromium] › e2e/core-25-pdp-option-reset.spec.ts:100:7 › viewport 375×812 › AC-116: แถบปุ่มมือถือไม่ทับ add-product-button เมื่อปุ่มหลักอยู่ในจอ (ก่อนและหลัง hydrate)
+  ✓   20 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:149:7 › AC-62 (root cause): หลัง event medusa:cart-updated ตัวนับอ่าน cart ล่าสุดจาก backend ไม่ใช่ data cache ของ Next (/th)
+  ✓   23 [chromium] › e2e/core-26-cart-dropdown-total.spec.ts:150:5 › AC-117: dropdown แสดง item_total หลังส่วนลด flash = Σ ราคาต่อชิ้น × จำนวน และแถว cart-totals รวมได้ยอดสุทธิ
+  ✓   21 [chromium] › e2e/core-24-pdp-quantity.spec.ts:72:7 › ปิด JavaScript › AC-94: (no-JS, ไม่ล็อกอิน) submit (ไม่เลือกจำนวน) และ login → cart มี qty 1
+  ✓   25 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:149:7 › AC-62 (root cause): หลัง event medusa:cart-updated ตัวนับอ่าน cart ล่าสุดจาก backend ไม่ใช่ data cache ของ Next (/th/products/t-shirt)
+  ✓   27 [chromium] › e2e/core-24-pdp-quantity.spec.ts:105:5 › qa D-1: (JS) เลือกจำนวนเกิน stock → add-to-cart-error ภาษาไทย ปุ่มและตัวเลือกจำนวนใช้ต่อได้
+  ✓   24 [chromium] › e2e/core-27-add-to-cart-guard.spec.ts:80:9 › desktop 1280px › AC-119: click() add-product-button สองครั้งติดกัน → addToCart 1 ครั้ง quantity 1; คลิกอีกครั้งหลังจบ → 2
+  ✓   29 [chromium] › e2e/core-29-restore-cart.spec.ts:142:5 › AC-122: ลบ JWT → login ใหม่ได้ตะกร้าเดิม; cart ที่ complete แล้วไม่ถูกกู้; key อื่นใน metadata ยังอยู่
+  ✓   31 [chromium] › e2e/core-29-restore-cart.spec.ts:192:5 › AC-122: active_cart_id ของ A ชี้ cart ของ B → login สำเร็จ ไม่มี cookie cart และ cart ของ B ยังเป็นของ B
+  ✓   32 [chromium] › e2e/core-29-restore-cart.spec.ts:217:5 › AC-122: browser มี cookie cart D ของ A อยู่แล้วตอน login → cookie ยังเป็น D (ไม่ทับด้วย active_cart_id)
+  ✓   30 [chromium] › e2e/core-27-add-to-cart-guard.spec.ts:80:9 › มือถือ 375×812 › AC-119: click() mobile-cart-button สองครั้งติดกัน → addToCart 1 ครั้ง quantity 1; คลิกอีกครั้งหลังจบ → 2
+  ✓   33 [chromium] › e2e/core-30-login-return.spec.ts:30:5 › AC-123: หน้ากลุ่ม — ไม่ login กด join → login พร้อม return_to → กลับหน้ากลุ่ม ไม่มี membership ใหม่
+  ✓   28 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:189:7 › AC-62 (UI flow, D-1): เพิ่ม S+M บน PDP แล้วลบ line หนึ่งใน dropdown โดยไม่ navigate → 1
+  ✓   35 [chromium] › e2e/core-30-login-return.spec.ts:52:5 › AC-123: return_to ถูกแก้เป็น URL ภายนอก → login แล้วอยู่ที่ /th/account
+  ✓   34 [chromium] › e2e/core-store.spec.ts:20:5 › AC-6: guest กด Add to cart → ไปหน้า login, API cart ตอบ 401, ล็อกอินแล้วสินค้าเข้า cart
+  ✓   36 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:189:7 › AC-62 (UI flow, D-1): เพิ่ม S บน PDP แล้วลบ line หนึ่งใน dropdown โดยไม่ navigate → 0
+  ✓   26 [chromium] › e2e/core-26-cart-dropdown-total.spec.ts:207:5 › AC-117: กดเพิ่มบน PDP แล้ว mouse ค้างใต้ panel → dropdown หายภายใน 6 วินาที กดซ้ำด้วย click() ได้ และชี้ nav-cart-link ยังเปิดค้าง
+  ✓   39 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:214:7 › viewport 375×812 › AC-63: search drawer + ข้อความ 200 ตัวอักษรไม่มีช่องว่าง ไม่ล้นจอ/ไม่ล้น drawer
+  ✓   40 [chromium] › e2e/flash-sale-fs13.spec.ts:134:5 › AC-19: การ์ดสินค้าบน PLP (desktop) แสดงราคา flash + ราคาขีดฆ่า
+  ✓   42 [chromium] › e2e/flash-sale-fs13.spec.ts:146:5 › AC-19: PDP ที่ 375×812 แถบล่างแสดงราคา flash
+  ✓   41 [chromium] › e2e/flash-sale-fs15.spec.ts:125:5 › AC-40 (c) แทน AC-21 (PDP): เลือกจำนวน 3 ขณะ remaining_units=2 → flash-qty-split ปุ่มกดได้; เลือก 2 → ไม่มี split
+  ✓   44 [chromium] › e2e/flash-sale-fs15.spec.ts:152:5 › AC-21: show_remaining=false (remaining_units=null) เลือก 3 → ไม่เตือน
+  ✓   38 [chromium] › e2e/core-store.spec.ts:64:5 › AC-1, AC-2, AC-3: checkout ด้วย manual payment → admin capture → shipped email → My orders
+  ✓   43 [chromium] › e2e/flash-sale-fs13.spec.ts:163:5 › AC-40 (b) แทน AC-19: แคมเปญ sold out → add-product-button กดได้ (ราคาปกติ) และเห็น flash-sold-out
+  ✓   46 [chromium] › e2e/core-store.spec.ts:175:5 › AC-4: admin สร้างสินค้า 2 variant พร้อม stock → ขึ้นบน storefront ภายใน 5 วินาที
+  ✓   47 [chromium] › e2e/flash-sale-fs16.spec.ts:144:5 › AC-23: แคมเปญไม่ sold out → product-price ขีดฆ่า (text-decoration-line: line-through)
+  ✓   45 [chromium] › e2e/flash-sale-fs15.spec.ts:169:5 › AC-41 แทน AC-21 (cart): line flash qty 3 ขณะ remaining_units=2 → ไม่มี cart-flash-exceeds-remaining แถวแยก flash × 2 / ปกติ × 1
+  ✓   49 [chromium] › e2e/flash-sale-fs16.spec.ts:159:5 › AC-23: route ของ flash ตอบ 500 → ปุ่มกลับมากดได้ภายใน 5 วินาที
+  ✓   48 [chromium] › e2e/flash-sale-fs19.spec.ts:129:5 › AC-26: route ของ flash หน่วง 3 วินาที → mobile-cart-button รอ (aria-busy + disabled) แล้วกดได้หลังตอบ
+  ✓   50 [chromium] › e2e/flash-sale-fs15.spec.ts:201:5 › AC-22: complete ล้ม 409 FLASH_SOLD_OUT ระหว่าง checkout → ข้อความไทยของ code ในขั้น review
+  ✓   53 [chromium] › e2e/flash-sale-storefront.spec.ts:184:5 › AC-4, AC-13: PDP แสดง banner, countdown, ราคา flash + ราคาขีดฆ่า, เหลือ N ชิ้น และหายเมื่อเลย ends_at (T−1min / T+1min)
+  ✓   52 [chromium] › e2e/flash-sale-fs19.spec.ts:171:5 › AC-26: route ของ flash ตอบ 500 → mobile-cart-button กดได้ภายใน 5 วินาที
+  ✓   54 [chromium] › e2e/flash-sale-storefront.spec.ts:213:5 › AC-1, AC-8 (g): cart ได้ส่วนลด flash; ใส่ code แล้วแสดงข้อความว่าใช้ร่วมกันไม่ได้
+  ✓   51 [chromium] › e2e/flash-sale-fs16.spec.ts:182:5 › AC-23 + AC-40 (b): แคมเปญ sold out + route ของ flash หน่วง 3 วินาที → ปุ่มรอ แล้วกดได้ (ราคาปกติ) พร้อม flash-sold-out
+  ✓   55 [chromium] › e2e/flash-sale-fs19.spec.ts:194:5 › AC-26: เลื่อนให้ปุ่มหลักอยู่กลางจอแบบไม่ smooth → แถบล่างซ่อนภายใน 100ms และไม่มี frame ที่จางทับปุ่มหลัก
+  ✓   56 [chromium] › e2e/flash-sale-storefront.spec.ts:248:5 › AC-13 (e) + AC-40 (b): units_sold ถึง total_cap → PDP แสดง flash-sold-out (ซื้อได้ราคาปกติ)
+  ✓   58 [chromium] › e2e/fs-23-pdp-cart-aware-limit.spec.ts:115:5 › AC-30 (b): ไม่ login → PDP เห็น flash-customer-limit มีเลข 2 และอักษรไทย
+  ✓   57 [chromium] › e2e/fs-21-customer-limit.spec.ts:125:5 › AC-28 (a) + AC-40 (c): limit 1 ยังไม่เคยซื้อ → เห็น flash-customer-limit, ตัวเลือกจำนวนครบ, เลือก 2 → flash-qty-split และปุ่มกดได้
+  ✓   59 [chromium] › e2e/flash-sale-storefront.spec.ts:291:5 › AC-1: หลัง ends_at cart ใหม่แสดงราคาเต็ม
+  ✓   61 [chromium] › e2e/fs-21-customer-limit.spec.ts:155:5 › AC-40 (a) แทน AC-28 (b): ซื้อครบสิทธิ์แล้ว → add-product-button กดได้ + flash-customer-limit-reached ราคาปกติ
+  ✓   60 [chromium] › e2e/fs-23-pdp-cart-aware-limit.spec.ts:129:5 › AC-30 (c) + AC-40 (a): login limit 2 มีของในตะกร้า 1 ชิ้น → สิทธิ์ที่เหลือหักตะกร้า; ตะกร้ามี 2 → ปุ่มกดได้ + flash-customer-limit-reached ราคาปกติ
+  ✓   62 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 1280px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม
+  ✓   63 [chromium] › e2e/fs-21-customer-limit.spec.ts:181:5 › AC-41 (c) แทน AC-28 (c): cart มี line flash qty 2 ขณะ limit 1 → แถวแยก flash × 1 / ปกติ × 1 ไม่มีคำเตือน และ review สั่งซื้อได้
+  ✓   65 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 1280px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว"
+  ✓   64 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:74:5 › (a) สต็อกหมด + cap ครบ → flash-sold-out ไม่มี 'สั่งซื้อได้ในราคาปกติ' คู่กับสินค้าหมด
+  ✓   68 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:93:5 › (a) สต็อกหมด + ใช้สิทธิ์ครบ → flash-customer-limit-reached ไม่มีคำว่าราคาปกติ
+  ✓   67 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 1280px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection มี flash-card-sold-out
+  ✓   66 [chromium] › e2e/pay-32-completed-cart-cookie.spec.ts:24:5 › AC-292: cookie ชี้ cart ที่ complete แล้ว → /cart ว่าง + notice, checkout ไปหน้า order, เพิ่มสินค้าได้ cart ใหม่
+  ✓   70 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 1280px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit
+  ✓   69 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:110:5 › (d) สต็อกมี: flash-sold-out และ flash-customer-limit-reached เป็นสี muted ไม่ใช่ destructive (ข้อความเดิม)
+  ✓   71 [chromium] › e2e/pay-32-completed-cart-cookie.spec.ts:168:7 › PAY-33 ปุ่มคำสั่งซื้อลบ cookie ของ cart ที่จบแล้ว › AC-296: แท็บสองตั้ง cookie ใหม่ → ไม่ลบ; cookie ยังชี้ cart เดิม → คลิกแล้วไปหน้า order และ cookie หาย
+  ✓   72 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 375px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม
+  ✓   74 [chromium] › e2e/pay-32-completed-cart-cookie.spec.ts:202:9 › PAY-33 ปุ่มคำสั่งซื้อลบ cookie ของ cart ที่จบแล้ว › ปิด JavaScript › AC-296: ไม่มี JS คลิกปุ่มคำสั่งซื้อ → หน้า confirmed และ cookie หาย
+  ✓   73 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:170:5 › (c) 1280: dropdown ตะกร้า — ป้ายของแถวแยกไม่ตัดบรรทัด
+  ✓   75 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 375px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว"
+  ✓   76 [chromium] › e2e/sfui-16-select.spec.ts:44:7 › 16a: ฟอร์มคืนสินค้า (AC-43) › return-item-quantity: Enter เปิด, ArrowDown + Enter เปลี่ยนค่า, Escape ไม่เปลี่ยน; เลือกเหตุผลแล้วข้อความ trigger = ข้อความของ item; สูง 36px
+  ✓   79 [chromium] › e2e/sfui-16-select.spec.ts:96:7 › 16a: group buy join (AC-43) › selectOptions ของ group-shipping-option มี placeholder เลือกวิธีจัดส่ง และไม่มี item value ว่าง; ทั้งสามช่องสูง 36px
+  ✓   78 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 375px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection มี flash-card-sold-out
+  ✓   77 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 390px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน
+  ✓   81 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 375px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit
+  ✓   82 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 375px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน
+  ✓   80 [chromium] › e2e/sfui-16-select.spec.ts:129:7 › SFUI-16b ที่อยู่ที่บันทึกไว้ (เดิม: ประเทศ) › AC-49: 390×844 แตะ shipping-address-select → shipping-address-options อยู่ในจอ เลือกได้ และไม่ล้นแนวนอน
+  ✓   84 [chromium] › e2e/sfui-2-brand.spec.ts:8:5 › AC-4 (2): ปุ่ม add-product-button บน PDP มีสีพื้น brand-900 ผ่าน --primary
+  ✓   86 [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 1280: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+  ✓   37 [chromium] › e2e/core-30-login-return.spec.ts:61:5 › AC-123: หน้าแรก — ไม่ login กดสร้างทีม → login แล้วกลับ /th และจำนวนทีมไม่เพิ่ม
+  ✓   88 [chromium] › e2e/sfui-3b-sheet.spec.ts:49:5 › AC-10: side menu และ search drawer เป็น Sheet ที่มีชื่อไทย, Tab วนใน sheet, Escape ปิดแล้ว focus กลับปุ่มที่เปิด
+  ✓   87 [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 390: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+  ✓   90 [chromium] › e2e/sfui-9b-font.spec.ts:51:5 › AC-21: store, category, collection, PDP และหน้าค้นหาคงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓   91 [chromium] › e2e/sfui-9b-font.spec.ts:95:5 › AC-21: PDP ของสินค้า flash — banner 14px/24px/600, ราคา flash 24px/36px/600, นับถอยหลังและจำนวนคงเหลือ 12px/20px/400
+  ✓   89 [chromium] › e2e/sfui-3b-sheet.spec.ts:138:7 › viewport 390×844 › AC-10: mobile-actions-modal เป็น Sheet ชื่อไทย, Escape ปิดแล้ว focus กลับ mobile-actions-button; แถบ mobile-actions ยัง opacity 1
+  ✓   93 [chromium] › e2e/sfui-3b-sheet.spec.ts:210:5 › AC-10 + AC-64: side menu ของร้านที่มีประเทศเดียวไม่มีตัวเลือกประเทศ/ลูกศร และ Escape ปิด Sheet คืน focus
+  ✓   92 [chromium] › e2e/sfui-9b-font.spec.ts:130:7 › viewport 390×844 › AC-21: แถบปุ่มมือถือ (mobile-actions) 16px/24px/400
+  ✓   94 [chromium] › e2e/store-content.spec.ts:46:5 › AC-61, AC-67: ไม่มีข้อความ/ลิงก์ของ starter; hero และ footer เป็นภาษาไทย
+  ✓   95 [chromium] › e2e/thai-ui-pages.spec.ts:13:5 › AC-48: หน้า store และ PDP เป็นภาษาไทย
+  ✓   97 [chromium] › e2e/thai-ui-pages.spec.ts:37:5 › AC-48: หน้า /search เป็นภาษาไทย
+  ✓   96 [chromium] › e2e/store-content.spec.ts:88:5 › AC-61, AC-74: title/description ของหน้า login และ profile ใช้ชื่อร้าน ไม่มีชื่อ starter
+  ✓   98 [chromium] › e2e/thai-ui-pages.spec.ts:53:5 › AC-48: หน้า category และ collection เป็นภาษาไทย
+  ✓   85 [chromium] › e2e/sfui-16-select.spec.ts:227:5 › AC-45: เลือก 2 ใน product-select-button → updateLineItem ถูกส่ง 1 ครั้ง, cart ใน backend จำนวน 2, ชื่อที่เข้าถึงได้ จำนวน
+  ✓   99 [chromium] › e2e/sfui-16-select.spec.ts:262:7 › AC-49 (ตะกร้า): มือถือ 390×844 แตะ trigger แล้วกล่องรายการอยู่ในจอ › product-select-button-options อยู่ในจอทั้งกล่อง เลือกได้ และหน้าไม่ล้นแนวนอน
+  ✓  100 [chromium] › e2e/sfui-16-select.spec.ts:325:9 › 16d: จำนวนบน PDP (AC-46) › ปิด JavaScript › ไม่มี select[name=quantity] ในหน้า และ product-quantity-select แสดง 1
+  ✓   83 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓  101 [chromium] › e2e/sfui-16-select.spec.ts:334:7 › 16d: จำนวนบน PDP (AC-46) › เปิด JS: product-quantity-select เป็น button[role=combobox] ชื่อ จำนวน, label อยู่เหนือ trigger, เลือก 3 แล้วเพิ่ม → cart qty 3
+  ✓  102 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  -  103 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  -  104 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓  105 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+  2 skipped
+  103 passed (2.9m)
+(2 skipped = Stripe จริงของ sfui-19 AC-57 — เครื่องนี้ไม่มี Stripe test key; รอ CI)
