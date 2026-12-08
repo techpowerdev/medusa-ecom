@@ -1,6 +1,6 @@
 import * as z from "zod/mini"
 
-import { typeMismatchMessage, valueMissingMessage } from "@lib/util/field-validation"
+import { tooShortMessage, typeMismatchMessage, valueMissingMessage } from "@lib/util/field-validation"
 import { trimInvisible } from "@lib/util/trim-invisible"
 
 // SFUI-26b (spec 09 กฎ 94, 96, 97; ADR-043): schema ของฟอร์ม login / สมัครสมาชิก — ใช้ทั้ง zodResolver ฝั่ง client และ safeParse ใน server action
@@ -25,6 +25,16 @@ const present = (label: string) =>
 const requiredText = (label: string) =>
   z.string({ error: valueMissingMessage(label) }).check(z.refine((v) => trimInvisible(v) !== "", valueMissingMessage(label)))
 
+/** SFUI-29 (กฎ 113): รหัสผ่านสมาชิกยาวอย่างน้อย 8 หน่วย (String.length ของค่าดิบ = `minlength` ของ browser) — สมัคร + เปลี่ยนรหัส */
+export const PASSWORD_MIN_LENGTH = 8
+
+/** ความยาวขั้นต่ำของค่าดิบ; ค่าที่กฎ "กรุณากรอก…" ของช่องนั้นจับแล้ว (`isMissing`) ไม่ตรวจซ้ำ — ไม่ซ้อนสองข้อความ (กฎ 113a) */
+export const minPasswordLength = (label: string, isMissing: (v: string) => boolean) =>
+  z.refine<string>(
+    (v) => isMissing(v) || v.length >= PASSWORD_MIN_LENGTH,
+    tooShortMessage(label, PASSWORD_MIN_LENGTH)
+  )
+
 /** type="email": browser ตัดช่องว่างหัว/ท้ายของค่า (value sanitization) แล้วตรวจรูปแบบ html5Email — schema ทำแบบเดียวกัน
  * (FormData ที่ไม่ผ่าน browser เช่น test/ไม่มี JS ก็ได้ผลเท่ากัน; action normalize อีเมลเองอีกชั้น)
  * ใช้ String#trim (ไม่ใช่ trimInvisible) — zero-width ไม่ถูกตัดจึงล้มรูปแบบเหมือน browser ไม่หลุดไป Medusa */
@@ -45,7 +55,9 @@ export const signupSchema = z.object({
   last_name: requiredText(AUTH_LABELS.last_name),
   email: email(),
   phone: z.optional(z.string()),
-  password: requiredText(AUTH_LABELS.password),
+  password: requiredText(AUTH_LABELS.password).check(
+    minPasswordLength(AUTH_LABELS.password, (v) => trimInvisible(v) === "")
+  ),
 })
 
 export type LoginValues = z.input<typeof loginSchema>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { fieldErrorMessage } from "@lib/util/field-validation"
+import { fieldErrorMessage, tooShortMessage, valueMissingMessage } from "@lib/util/field-validation"
 
 import { toFieldErrors } from "./form-data"
 import { AUTH_LABELS, LOGIN_EMAIL_TITLE, loginSchema, signupSchema } from "./auth"
@@ -95,5 +95,30 @@ describe("signupSchema (กฎ 94 แถว register)", () => {
       expect(message).toMatch(THAI)
       expect(message).not.toContain("*")
     }
+  })
+})
+
+describe("รหัสผ่านขั้นต่ำ 8 ตัว (SFUI-29 กฎ 113, AC-300 (1))", () => {
+  it("สมัคร: 7 ตัว → tooShortMessage(\"รหัสผ่าน\", 8) ไม่ใช่ข้อความค่าว่าง", () => {
+    const expected = tooShortMessage(AUTH_LABELS.password, 8)
+    expect(expected).toBe("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร")
+    expect(expected).not.toBe(valueMissingMessage(AUTH_LABELS.password))
+    expect(errorsOf(signupSchema, { ...VALID_SIGNUP, password: "1234567" })).toEqual({ password: expected })
+  })
+
+  it("สมัคร: 8 ตัวผ่าน; นับความยาวค่าดิบ (ช่องว่างนับเป็นอักขระ เท่ากับ minlength ของ browser)", () => {
+    expect(signupSchema.safeParse({ ...VALID_SIGNUP, password: "12345678" }).success).toBe(true)
+    expect(signupSchema.safeParse({ ...VALID_SIGNUP, password: " 123456 " }).success).toBe(true)
+  })
+
+  it("สมัคร: ค่าว่าง → กรุณากรอกรหัสผ่าน เท่านั้น (issue ของ password 1 ตัว)", () => {
+    const result = signupSchema.safeParse({ ...VALID_SIGNUP, password: "" })
+    expect(result.success).toBe(false)
+    const issues = result.success ? [] : result.error.issues.filter((i) => i.path.join(".") === "password")
+    expect(issues.map((i) => i.message)).toEqual(["กรุณากรอกรหัสผ่าน"])
+  })
+
+  it("login ไม่ตรวจความยาว (กฎ 113c)", () => {
+    expect(loginSchema.safeParse({ email: "a@example.com", password: "1" }).success).toBe(true)
   })
 })
