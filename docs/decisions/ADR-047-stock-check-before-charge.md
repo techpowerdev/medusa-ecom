@@ -1,8 +1,8 @@
 # ADR-047 ตรวจสต็อกของ cart ก่อนตัดเงิน (บัตร / พร้อมเพย์)
 
 สถานะ: **accepted** (owner 2026-12-08 — ทาง ก "ตรวจก่อนตัดเงิน ไม่เปลี่ยนบัตรเป็น manual capture"; Q-R59-4 = ก ทางเลือก 1; Q-R59-5 = ข ตรวจ cap/สิทธิ์ flash ด้วย;
-ตรวจไม่ได้ = ไม่ตัดเงิน) · เสนอโดย planner รอบ 59 (2026-12-08)
-เกี่ยวข้อง: spec 06 กฎข้อ 38 (PAY-38a1/a2/b1/b2, AC-315–318) · spec 06 กฎข้อ 7 (คืนเงินเมื่อ complete ล้ม) · spec 03 กฎข้อ 8, 20c, 32, 40a · ADR-013 (ownership ของ cart) · ADR-038
+ตรวจไม่ได้ = ไม่ตัดเงิน) · เสนอโดย planner รอบ 59 (2026-12-08) · ภาคผนวก 2026-12-08 PAY-38c (owner อนุมัติ — ตรวจซ้ำระหว่างแสดง QR)
+เกี่ยวข้อง: spec 06 กฎข้อ 38 (PAY-38a1/a2/b1/b2/c, AC-315–320) · spec 06 กฎข้อ 7 (คืนเงินเมื่อ complete ล้ม) · spec 03 กฎข้อ 8, 20c, 32, 40a · ADR-013 (ownership ของ cart) · ADR-038
 
 ## บริบท
 - บัตร: `capture: true` (`apps/backend/medusa-config.ts:85`) → เงินถูกตัดตอน `stripe.confirmPayment` ใน browser
@@ -47,3 +47,22 @@
 - `reserveFlashSaleForCart` ถูก refactor (แยก `flashCampaignsForCart`) — พฤติกรรมเดิมล็อกด้วย test เดิม
 - ไม่ครอบ: `PROMOTION_NOT_COMBINABLE`/group-buy code ของ validate hook, หน้าจ่ายของ order group buy (`order-pay` — order สร้างและจองแล้ว), วิธีจ่าย manual (ไม่ตัดเงิน)
 - bump Medusa: ตรวจว่า `confirmVariantInventoryWorkflow` และรายการ field ในตัวอย่าง JSDoc ยังตรง (เพิ่มใน checklist bump ของ spec 07 ตอน PAY-38a1 merge)
+
+## ภาคผนวก 2026-12-08 — ตรวจซ้ำระหว่างแสดง QR พร้อมเพย์ (PAY-38c)
+ที่มา: owner อนุมัติ 2026-12-08 หลังชี้ว่าการตรวจครั้งเดียวก่อน `openQr` ไม่พอ — QR อยู่ได้ 10 นาที (`promptpay-payment/index.tsx:67-70`)
+ของหมดระหว่างนั้นแล้วลูกค้าสแกน = Medusa คืนเงินพร้อมเพย์แบบ `requires_action` ลูกค้าต้องส่งเลขบัญชีเอง; ถ้อยคำเดิมใน spec 06 กฎข้อ 38e
+"QR ที่เปิดอยู่แล้วตอนสต็อกหมด = race ที่ owner ยอมรับ" **ยกเลิก** (ส่วน "ผลที่ตามมา" ข้อแรกด้านบนยังใช้กับช่วงระหว่างตรวจกับ confirm บัตร/เปิด QR)
+
+- การตัดสินใจ: ตรวจซ้ำด้วย route เดิมของข้อ 1 + F1 ทุก 15 วินาที (ทุก 5 รอบของ poll เดิม 3 วินาที — ไม่ทุกรอบเพราะการตรวจ flash ถือ row lock ใน transaction
+  ที่ rollback) ระหว่าง QR แสดง; อ่าน PI ก่อนตรวจ (จ่ายแล้ว/`processing` → รอ order ไม่ตรวจ); ไม่พอ → ซ่อน QR ทันทีแล้ว**ยกเลิก PI**
+- วิธียกเลิก PI (ตรวจจาก source 2.23.1): Store API ไม่มี route ลบ session — ใช้ `POST /store/payment-collections/:id/payment-sessions` ทางเดียวกับ QR หมดอายุ
+  (`renewPromptPayQr`): `createPaymentSessionsWorkflow` ลบ session เดิม (`core-flows/dist/payment-collection/workflows/create-payment-session.js:129-140`) →
+  `deletePaymentSession` (`payment/dist/services/payment-module.js:217-219`) → `StripeBase.deletePayment` → `paymentIntents.cancel`
+  (`payment-stripe/dist/core/stripe-base.js:190-207,225-231`) โดย guard PAY-6 `guardPaidStripeSession` ตรวจ PI ใต้ lock ก่อน (จ่ายแล้ว/`processing` → 409
+  `PAYMENT_ALREADY_COMPLETED` → storefront ไปรอ order) — ไม่เพิ่ม route ไม่เรียก Stripe ตรง (spec 06 กฎข้อ 4)
+- ทางเลือกที่ไม่เลือก: (1) route ใหม่ที่เรียก `cancelPayment` ของ payment module — ซ้ำกับทางของ Medusa ที่มีอยู่และต้องเขียน guard/ownership ซ้ำ;
+  (2) ซ่อน QR อย่างเดียวไม่ยกเลิก PI — ลูกค้าที่สแกนไว้แล้วยังจ่ายได้; (3) ตรวจทุก 3 วินาที — ภาระ/lock เกินจำเป็น
+- ผลที่ตามมา: race ที่เหลือหดเหลือ ≤ 15 วินาทีหลังของหมด + TOCTOU ช่วง ms ระหว่าง guard กับ cancel (PI `succeeded` → `deletePayment` ไม่ throw แต่ลบ session
+  — ตาข่าย D ของ spec 06 กฎข้อ 7A เหมือน `expire()` เดิม); ต่อ QR +1 `retrievePaymentIntent` และ +1 request ตรวจทุก 15 วินาที (≤ 40 ครั้ง);
+  e2e เดิมที่แสดง QR แล้วทำให้ของหมดก่อนจ่ายต้องจำลอง race ด้วย `holdStockCheck` (spec 06 กฎข้อ 38i(9))
+- ค้าง owner: Q-R59-6 ตรวจไม่ได้ระหว่างแสดง QR (spec 06 กฎข้อ 38i(6) — แนะนำ: ล้มติดกัน 3 ครั้งจึงซ่อน/ยกเลิก)
