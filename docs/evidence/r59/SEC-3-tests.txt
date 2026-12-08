@@ -13,7 +13,7 @@
   ✓  3 [chromium] › e2e/sec-3-open-redirect-country.spec.ts:64:5 › AC-312 (ค): /robots.txt และ /sitemap.xml → 200 ไม่ redirect (39ms)
   3 passed (1.6s)
 หมายเหตุ: บน develop e2e ไม่ล้ม — Next 16 encode \ ใน Location/href เป็น %5C (เช่น /%5Cevil.example/affiliate → 307 /%5Cevil.example/affiliate/login แล้ว 200 ใน origin เดิม)
-จึงยังไม่หลุด origin ผ่าน HTTP redirect; คง test ไว้เป็น regression ตาม AC-312 (หน้าแสดงผลด้วย countryCode = "vil.example" ได้จริงบน develop — หลังแก้ได้ 307 ไป /th/... )
+จึงยังไม่หลุด origin ผ่าน HTTP redirect; คง test ไว้เป็น regression ตาม AC-312 (หน้าแสดงผลด้วย countryCode = "\evil.example" ได้จริงบน develop — หลังแก้ได้ 307 ไป /th/... )
 
 ## GREEN — unit vitest ทั้งชุด
  Test Files  204 passed (204)
