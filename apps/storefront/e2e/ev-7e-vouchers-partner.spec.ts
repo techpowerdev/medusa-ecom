@@ -73,6 +73,14 @@ test("AC-43: vouchers แบ่งหน้า 20 + support_contact, ลิง�
     await expect(page.getByTestId("voucher-card")).toHaveCount(20)
   })
 
+  // CORE-120 (spec 01 กฎข้อ 181, AC-305): ?page= เกินหน้าสุดท้าย → redirect ไปหน้าสุดท้าย (25 ใบ = 2 หน้า)
+  await step("?page=99 → พาไป ?page=2 มีการ์ด ไม่มี vouchers-empty", async () => {
+    await page.goto(`${VOUCHERS_URL}?page=99`)
+    await expect(page).toHaveURL(new RegExp(`${VOUCHERS_URL}\\?page=2$`))
+    await expect(page.getByTestId("voucher-card")).toHaveCount(5)
+    await expect(page.getByTestId("vouchers-empty")).toHaveCount(0)
+  })
+
   await step("PDP: evoucher-partner-block ไม่เกิน 1 ตัวตลอดการโหลด และไม่มีลิงก์ javascript:/รูป data:", async () => {
     // นับจำนวนบล็อกสูงสุดที่เคยอยู่ใน DOM พร้อมกัน ตั้งแต่ก่อน HTML แรกถูก parse จนหลัง hydrate
     await page.addInitScript(() => {
