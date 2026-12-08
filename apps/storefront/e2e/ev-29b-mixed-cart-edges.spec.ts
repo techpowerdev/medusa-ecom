@@ -17,7 +17,6 @@ import {
   cartShippingOptions,
   chooseDelivery,
   confirmedOrderId,
-  dataValue,
   fillShippingAddress,
   lineSum,
   payAndSubmit,
