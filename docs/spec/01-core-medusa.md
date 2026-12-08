@@ -3841,7 +3841,7 @@ none
      — อ่าน `count` จากการเรียก `listCustomerEvouchers` ครั้งเดิม (ไม่เรียกเพิ่มก่อนรู้ว่าเกิน); ปุ่มก่อน/ถัดไป/testid คงเดิม (spec 02 กฎข้อ 29a)
 
 ### Acceptance criteria (รอบ 59)
-- AC-303 (CORE-118, กฎข้อ 179) e2e ใหม่ `e2e/core-118-login-notice-under-header.spec.ts` (prod build, 1280×720 และ 375×812; manual payment — setup แบบ `e2e/pay-29-place-order-session-expired.spec.ts`):
+- ☑ AC-303 (CORE-118, กฎข้อ 179) e2e ใหม่ `e2e/core-118-login-notice-under-header.spec.ts` (prod build, 1280×720 และ 375×812; manual payment — setup แบบ `e2e/pay-29-place-order-session-expired.spec.ts`):
   ขั้น review → `window.scrollTo(0, document.documentElement.scrollHeight)` (ยืนยัน `scrollY` > 0) → `staleSession` → กด `submit-order-button` → URL มี `notice=session_expired`
   → `login-session-expired-notice` มองเห็น, `getBoundingClientRect().top` ≥ `bottom` ของ `<header>` และ `elementFromPoint` กลาง notice อยู่ใน notice (**ล้มบน develop** ที่ 1280);
   เปิด `/th/account?notice=session_expired` ตรงๆ (ไม่ scroll) → เงื่อนไขเดียวกันผ่านและ `scrollY` = 0 (ทั้ง 1280 และ 375 — notice อยู่ที่ 192/144px ไม่ถูกบัง);
@@ -3863,7 +3863,7 @@ CORE-120: grep `vouchers-` ใน `e2e/`
 ### Tasks (รอบ 59)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-118 | notice ของหน้า login ไม่ถูก header บังหลัง redirect จากขั้น review (กฎข้อ 179) | `modules/account/templates/login-template.tsx`, unit ใหม่, e2e ใหม่ | ~10 LOC + ~120 test | AC-303 | PR เอกสารรอบ 59 | ✓ (1280/375) |
+| CORE-118 | ☑ — notice ของหน้า login ไม่ถูก header บังหลัง redirect จากขั้น review (กฎข้อ 179) | `modules/account/templates/login-template.tsx`, unit ใหม่, e2e ใหม่ | ~10 LOC + ~120 test | AC-303 | PR เอกสารรอบ 59 | ✓ (1280/375) |
 | CORE-119 | ☑ `/cart` 1024–1279: ราคาหลักแสน + error ปุ่มลบไม่ล้นตาราง (กฎข้อ 180) | `modules/cart/components/item/index.tsx` (+ comment บรรทัด ~89 ที่ backlog #764 ระบุว่าเก่า), `e2e/core-115-remove-error-width.spec.ts` | ~2 LOC + ~60 test | AC-304 | PR เอกสารรอบ 59 | ✓ (1024/1280) |
 | CORE-120 | ☑ — vouchers `?page=` เกินหน้าสุดท้าย → ปัดไปหน้าสุดท้าย (กฎข้อ 181) | `app/[countryCode]/(main)/account/@dashboard/vouchers/page.tsx`, unit ใหม่, e2e vouchers เดิม | ~10 LOC + ~80 test | AC-305 | PR เอกสารรอบ 59 | ✓ (สั้น — 1 รูป) |
 
