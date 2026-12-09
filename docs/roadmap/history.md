@@ -1273,7 +1273,8 @@ Depends "เอกสาร" = #777 + #778, "เอกสาร 2" = #790 (SEC-3
 - C3 (Q-R57-C3 = ข) ไม่มี task — แก้ถ้อยคำกฎ 101 spec 09 ใน #778
 - **ไฟล์ร่วม** (ตัวหลัง sync): `lib/data/cart.ts` PAY-36 ↔ EV-30 · `modules/cart/components/item/index.tsx` CORE-119 ↔ EV-29a · e2e ที่กรอกที่อยู่/สมัคร SFUI-29 ↔ SFUI-30 ·
   `e2e/support/mixed-cart.ts` EV-29a → EV-29b · unit AC-313 (2) ของ PAY-37 เรียก `addToCart` ที่ PAY-36 เปลี่ยน · PAY-38a1 → a2 → b1 → {b2 ∥ c} (`promptpay-payment/index.tsx`)
-- release: ยังไม่ release ณ วันปิดรอบ (develop = v0.7.1 + รอบ 59) — owner ตัดสินเลข release
+- release: ยังไม่ release ณ วันปิดรอบ (develop = v0.7.1 + รอบ 59) · owner ตัดสิน 2026-12-09 Q-R59-C1 = **v0.8.0** (รอบ 59 ทั้งหมด) — 🚀 2026-12-10 #802 (`75ccd5a9`), tag `v0.8.0`
+  (owner merge, session หลักติด tag + GitHub Release ตามที่ owner สั่ง) · Q-R59-C2 (backlog "ปิดรอบ 59" เป็นรอบ 60) = พักไว้ก่อน
 - flaky ที่เห็นใน CI รอบนี้ (retry ผ่าน, PR ไม่แตะ — แจ้ง owner ตอน merge): `e2e/pay-19-promptpay-refunded-reload.spec.ts:118` AC-32 (train #787 — ล้มทั้ง 2 attempt
   ใน shard 6, rerun failed jobs 1 ครั้ง; ซ้ำรอบ 57 #745) · `e2e/pay-27-promptpay-amount-changed.spec.ts:240` (b) (#779) ·
   `e2e/payments-promptpay-already-paid.spec.ts:69` Stripe 429 `lock_timeout` ใน `support/promptpay-race.ts:101` (#782) ·
