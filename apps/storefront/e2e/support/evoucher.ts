@@ -18,7 +18,9 @@ export async function call(
   const res = data
     ? await request.post(`${BACKEND_URL}${path}`, { headers, data })
     : await request.get(`${BACKEND_URL}${path}`, { headers })
-  expect(res.status(), `${data ? "POST" : "GET"} ${path}: ${await res.text()}`).toBe(200)
+  // EV-29a (spec 07 กฎข้อ 30d4): ข้อความ expect = ชื่อ step ของ HTML report ทุก run — body (อีเมล/รหัส voucher) ใส่เฉพาะเมื่อ status ไม่ตรง
+  const what = `${data ? "POST" : "GET"} ${path}`
+  expect(res.status(), res.status() === 200 ? what : `${what}: ${await res.text()}`).toBe(200)
   return res.json()
 }
 

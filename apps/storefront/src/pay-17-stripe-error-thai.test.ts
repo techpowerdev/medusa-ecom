@@ -13,6 +13,8 @@ const DECLINED_EN = "Your card was declined."
 const placeOrder = vi.fn()
 const confirmPayment = vi.fn()
 
+// PAY-38b1 (spec 06 กฎข้อ 38): ตรวจสต็อกก่อนตัดเงินผ่านเสมอใน test นี้ — พฤติกรรมของการตรวจอยู่ใน pay-38-stock-check-before-charge.test.tsx
+vi.mock("@lib/data/cart-inventory", () => ({ checkCartInventory: async () => ({ kind: "available" }) }))
 vi.mock("next/navigation", () => ({ useParams: () => ({ countryCode: "th" }), useRouter: () => ({ push: vi.fn() }) }))
 vi.mock("@lib/data/cart", () => ({ placeOrder: (...a: unknown[]) => placeOrder(...a) }))
 vi.mock("@lib/util/checkout-affiliate", () => ({

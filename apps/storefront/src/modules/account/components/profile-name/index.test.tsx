@@ -13,6 +13,9 @@ vi.mock("@lib/data/customer", () => ({
   updateCustomerName: (...a: unknown[]) => updateCustomerName(...a),
 }))
 
+import { profilePasswordSchema } from "@lib/forms/profile"
+import { tooShortMessage } from "@lib/util/field-validation"
+
 import ProfileName from "./index"
 import ProfilePassword from "../profile-password"
 
@@ -128,5 +131,39 @@ describe("ProfilePassword (SFUI-26c — client เท่านั้น)", () =>
     expect($("confirm-password-input-error")?.textContent).toBe("กรุณากรอกยืนยันรหัสผ่าน")
     expect(input("old-password-input").type).toBe("password")
     expect($("old-password-input-toggle")?.getAttribute("aria-label")).toBe("แสดงรหัสผ่าน")
+  })
+
+  it("รหัสผ่านใหม่ 7 ตัว → error ใต้ new-password-input (SFUI-29 กฎ 113b, AC-300 (3))", async () => {
+    await act(async () => root.render(<ProfilePassword customer={customer} />))
+    await type("old-password-input", "1")
+    await type("new-password-input", "1234567")
+    await type("confirm-password-input", "1234567")
+    await click("save-button")
+    expect($("new-password-input-error")?.textContent).toBe(tooShortMessage("รหัสผ่านใหม่", 8))
+    expect($("old-password-input-error")).toBeNull()
+    expect($("confirm-password-input-error")).toBeNull()
+  })
+})
+
+describe("profilePasswordSchema (SFUI-29 กฎ 113b, AC-300 (3))", () => {
+  const valid = { old_password: "1", new_password: "12345678", confirm_password: "1" }
+  it("new_password 7 ตัว → tooShortMessage(\"รหัสผ่านใหม่\", 8); old/confirm ไม่ตรวจความยาว", () => {
+    expect(profilePasswordSchema.safeParse(valid).success).toBe(true)
+    const result = profilePasswordSchema.safeParse({ ...valid, new_password: "1234567" })
+    expect(result.success).toBe(false)
+    expect(result.success ? [] : result.error.issues.map((i) => [i.path.join("."), i.message])).toEqual([
+      ["new_password", "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร"],
+    ])
+    expect(tooShortMessage("รหัสผ่านใหม่", 8)).toBe("รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร")
+  })
+
+  it("new_password ว่าง → กรุณากรอกรหัสผ่านใหม่ เท่านั้น", () => {
+    const result = profilePasswordSchema.safeParse({ ...valid, new_password: "" })
+    expect(result.success ? [] : result.error.issues.map((i) => i.message)).toEqual(["กรุณากรอกรหัสผ่านใหม่"])
+  })
+
+  it("new_password ช่องว่าง 3 ตัว (ไม่ตัด — ช่องว่างเป็นอักขระของรหัสได้) → สั้นเกิน", () => {
+    const result = profilePasswordSchema.safeParse({ ...valid, new_password: "   " })
+    expect(result.success ? [] : result.error.issues.map((i) => i.message)).toEqual([tooShortMessage("รหัสผ่านใหม่", 8)])
   })
 })

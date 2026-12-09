@@ -452,6 +452,53 @@ describe("checkoutRedirectWithLatest(step, cart, optionsFor, loadLatest) — ต
   })
 })
 
+// EV-30 (spec 02 กฎข้อ 46c/e, AC-310 (1)): ที่อยู่จัดส่งที่คัดลอกจากที่อยู่ใบเสร็จของ cart digital-only (marker `billing_copy`)
+// ต้องให้ลูกค้ายืนยันที่ขั้น address เมื่อ cart กลายเป็นต้องจัดส่ง
+describe("checkoutStep/checkoutRedirectStep + marker billing_copy (กฎข้อ 46)", () => {
+  const standard = { id: "so_standard" }
+  const filtered = [standard]
+  const markedAddress = (billing_copy?: boolean) =>
+    ({ ...address, metadata: billing_copy === undefined ? {} : { billing_copy } }) as HttpTypes.StoreCartAddress
+  const mixed = (billing_copy?: boolean, methods = true) =>
+    cartOf([voucher, shirt], {
+      email: "a@b.co",
+      shipping_address: markedAddress(billing_copy),
+      shipping_methods: methods ? [{ id: "sm_1", shipping_option_id: standard.id }] : [],
+    } as never)
+
+  it.each([true, false])("cart ผสม + ที่อยู่ครบ + marker true (method=%s) → checkoutStep = address", (methods) => {
+    expect(checkoutStep(mixed(true, methods), filtered)).toBe("address")
+    expect(checkoutStep(mixed(true, methods))).toBe("address")
+  })
+
+  it.each([undefined, "delivery", "payment", "review"])("step=%s + marker true → redirect address", (step) => {
+    expect(checkoutRedirectStep(step, mixed(true), filtered)).toBe("address")
+  })
+
+  it("step=address + marker true → ไม่ redirect", () => {
+    expect(checkoutRedirectStep("address", mixed(true), filtered)).toBeNull()
+  })
+
+  it.each([false, undefined])("marker %s → ผลเดิม", (marker) => {
+    expect(checkoutStep(mixed(marker), filtered)).toBe("payment")
+    expect(checkoutStep(mixed(marker, false), filtered)).toBe("delivery")
+    expect(checkoutRedirectStep("delivery", mixed(marker), filtered)).toBeNull()
+    expect(checkoutRedirectStep("review", mixed(marker), filtered)).toBeNull()
+  })
+
+  it("ไม่มี metadata เลย (cart ก่อน deploy) → ผลเดิม", () => {
+    const cart = cartOf([shirt], { email: "a@b.co", shipping_address: address } as never)
+    expect(checkoutStep(cart, filtered)).toBe("delivery")
+  })
+
+  it("digital-only + marker true → ผลเดิม (payment)", () => {
+    const cart = cartOf([voucher], { email: "a@b.co", shipping_address: markedAddress(true) } as never)
+    expect(checkoutStep(cart, [])).toBe("payment")
+    expect(checkoutRedirectStep("delivery", cart, [])).toBe("payment")
+    expect(checkoutRedirectStep("review", cart, [])).toBeNull()
+  })
+})
+
 describe("setAddresses แบบ digital-only (กฎข้อ 24b)", () => {
   beforeEach(() => {
     retrieve.mockResolvedValue({ cart: { id: "cart_1", items: [voucher] } })
@@ -487,7 +534,8 @@ describe("setAddresses แบบ digital-only (กฎข้อ 24b)", () => {
       postal_code: "10110",
       country_code: "th",
     })
-    expect(body.shipping_address).toEqual(body.billing_address)
+    // EV-30 (กฎข้อ 46a): shipping = billing + marker billing_copy (billing ไม่มี key)
+    expect(body.shipping_address).toEqual({ ...body.billing_address, metadata: { billing_copy: true } })
     expect(update).toHaveBeenCalledTimes(1)
     expect(redirect).toHaveBeenCalledWith("/th/checkout?step=payment")
   })
@@ -521,6 +569,7 @@ describe("setAddresses แบบ digital-only (กฎข้อ 24b)", () => {
     form.set("shipping_address.postal_code", "10110")
     form.set("shipping_address.city", "Bangkok")
     form.set("shipping_address.province", "กรุงเทพมหานคร")  // SFUI-20a (spec 09 กฎ 69): จังหวัดบังคับ
+    form.set("shipping_address.phone", "0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
     form.set("same_as_billing", "on")
 
     await setAddresses(null, form)

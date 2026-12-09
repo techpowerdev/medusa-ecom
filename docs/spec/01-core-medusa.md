@@ -3407,7 +3407,8 @@ none (backend) · storefront: route handler `GET /api/session-expired` (ไม�
      (a) server action / route handler: ล้าง `_medusa_jwt` + revalidate tag `customers` ผ่าน `expireSession` (`lib/data/session.ts` — จุดร่วมจุดเดียว) แล้ว redirect หน้า login ของ flow นั้นพร้อม
          `notice=session_expired` — ไม่ throw ไม่เงียบ; จุดที่ยิง backend แล้วได้ 401 (`placeOrder`, `getPromptPayState` ของ PAY-29 และ action ที่ผ่าน `redirectIfSessionExpired`) ไม่ตรวจซ้ำว่ามี JWT หรือไม่ —
          กรณี "ไม่มี JWT" แยกได้เฉพาะจุดที่ตรวจ `authorization` ก่อนยิง (`addToCart`, `/<cc>/cart/add` → login ไม่มี notice; `/api/session-expired`; `deleteLineItem`/`updateLineItem`/`applyPromotions` คืน `unauthorized` ก่อนยิง)
-         และ route handler `/api/payment-return` (PAY-22, spec 06 กฎข้อ 25d) — review #715, #732; 403 และ error อื่นคงพฤติกรรมเดิม; cookie cart ไม่ล้างเอง (middleware ล้างตาม AC-43 ใน GET ถัดไป และ CORE-29 กู้ตะกร้าหลัง login)
+         และ route handler `/api/payment-return` (PAY-22, spec 06 กฎข้อ 25d) — review #715, #732; 403 และ error อื่นคงพฤติกรรมเดิม; ~~cookie cart ไม่ล้างเอง (middleware ล้างตาม AC-43 ใน GET ถัดไป และ CORE-29 กู้ตะกร้าหลัง login)~~
+         **แก้โดย spec 06 กฎข้อ 37 (PAY-37, รอบ 59)**: `expireSession` ล้าง cookie cart พร้อม JWT แล้ว CORE-29 กู้ตะกร้าหลัง login (redirect จาก server action ไม่ผ่าน GET ของ middleware — qa #786 O-1)
          — เพิ่มลงตะกร้า: `addToCart` (PDP ปุ่มหลักและ mobile ใช้ action เดียวกัน) และ no-JS `/<cc>/cart/add` (303) ใช้ `loginPathForAddToCart` เดิม → login แล้วเพิ่ม variant ที่ค้างตาม CORE-6/14b
      (b) `/account` (layout `app/[countryCode]/(main)/account/layout.tsx`) อ่าน customer สด (`cache: "no-store"` — `retrieveAccountCustomer`; เฉพาะ field ที่ layout ใช้ `ACCOUNT_CUSTOMER_FIELDS` = `id,first_name,last_name,email` ไม่ join orders — review #691) ทุก request: 401 → redirect
          `GET /api/session-expired?country_code=<cc>` ซึ่ง**ยืนยันกับ backend อีกครั้ง** (token ยังใช้ได้ → 303 `/<cc>/account` ไม่ล้าง — ลิงก์ที่ถูกส่งมาเองทำให้ลูกค้าหลุดไม่ได้) แล้วล้างตาม (a)
@@ -3796,3 +3797,79 @@ e2e + qa: AC-293 · regression: `core-19c-delete-button-error`, `core-42*`, `cor
 
 ### Open questions (รอบ 58)
 none
+
+## Follow-up รอบ 59 — บั๊ก UI ที่ลูกค้าเห็นจาก backlog (2026-12-08 — owner อนุมัติ)
+Status: accepted (owner 2026-12-08 อนุมัติขอบเขตรอบ 59) · ที่มา: backlog "ปิดรอบ 56" (qa #715 N1, qa CORE-107, qa #724) และ "ปิดรอบ 58" (CORE-115 #764) — ยังจริงบน `7a03a758` ·
+ต่อจากกฎข้อ 178; AC-303–305 (AC-300–302 = spec 09, AC-306–307 = spec 06, AC-308–310 = spec 02)
+Goal (owner's words): แก้ข้อที่ลูกค้าเห็น — notice `session_expired` ถูก header บัง, ราคาหลักแสนล้นใน `/cart` ที่ 1024, vouchers `?page=` เกินหน้าสุดท้าย
+Out of scope: `edit-address-button` เลยขอบขวา `addresses-section` 16px (qa CORE-107) — เป็นผลของ spec 09 กฎ 84 (`-mr-4` ให้ข้อความตรงแนว ทุกความกว้าง)
+ไม่ตัด/ไม่ scroll แนวนอน และที่ 1024 ช่องห่างถึงคอลัมน์สรุป 160px (`checkout/page.tsx:62` `gap-x-40`) จึงไม่มีผลที่มองเห็นนอกจาก focus ring — **✕ owner 2026-12-08 Q-R59-3 = ก ปิด ไม่แก้** ·
+double-click chip ลบ 2 ตัว · notice อื่นนอกหน้า login
+
+### สาเหตุ (path ใต้ `apps/storefront/src/`)
+- CORE-118: `modules/checkout/components/payment-button/index.tsx:63` และ `promptpay-payment/index.tsx:201` `router.push` ไปหน้า login (layout `(main)` ที่มี header sticky
+  `modules/layout/templates/nav/index.tsx:16` สูง 64px) จากขั้น review ที่ scroll ลงไปแล้ว → ตำแหน่ง scroll ติดไป notice (`modules/account/templates/login-template.tsx:52-67`,
+  `login-session-expired-notice`/`login-payment-received-notice`) อยู่ใต้ header (qa #715 N1 — desktop)
+- CORE-119: `modules/cart/components/item/index.tsx:152` กล่องปุ่มลบ + จำนวน `small:max-w-64` (256px) — ที่ 1024–1279 เมื่อมี error ของปุ่มลบ + ราคาต่อชิ้นหลักแสน ตารางเกิน container 5px (review #764)
+- CORE-120: `app/[countryCode]/(main)/account/@dashboard/vouchers/page.tsx:30-36` ไม่ปัด `?page=` ที่เกินจำนวน → แสดง `vouchers-empty` "ยังไม่มีบัตรกำนัล" ทั้งที่มีบัตร
+  (`orders/page.tsx:42-48` ปัดไปหน้าสุดท้ายแล้ว — กฎข้อ 126)
+
+### What Medusa already gives us (รอบ 59)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| จำนวนบัตรกำนัลทั้งหมด | route ของเรา `GET /store/customers/me/evouchers` คืน `count` (EV-7e) | ใช้ตามเดิม + `totalPages` ของ `lib/util/pagination.ts` (ผู้ใช้ที่ 2) |
+| เลื่อนหน้าให้เห็น notice | ไม่มี (Next `router.push` scroll ตาม segment) — CSS `scroll-margin-top` + `scrollIntoView` ของ browser | **custom เล็ก** ในหน้า login |
+| ตารางตะกร้า | `Table` ของ shadcn | ใช้ตามเดิม — แก้ className ผู้ใช้ |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (รอบ 59)
+179. (CORE-118; qa #715 N1) หน้า login (`login-template.tsx`) ที่มี notice (`session_expired` หรือ `payment_received`): หลังโหลด/นำทางฝั่ง client เสร็จ ขอบบนของ notice อยู่ใต้ขอบล่างของ `<header>`
+     ทั้งก้อน และ `elementFromPoint` กลาง notice เป็น notice นั้น — ไม่ว่าหน้าก่อนหน้า scroll ไว้เท่าใด
+     - วิธี: effect ตอน mount (ใน `login-template.tsx`) เมื่อมี notice → อ่าน `getBoundingClientRect()` ของ notice กับ `<header>` แล้ว **scroll เฉพาะเมื่อ `notice.top < header.bottom`**
+       (ถูกบัง) ด้วย `notice.scrollIntoView({ block: "nearest" })` + `scroll-margin-top` บน notice (ค่าเดียวกับกฎ 111 spec 09 — ~7rem) — `nearest` ไม่เลื่อนเมื่อ notice อยู่ในจอแล้ว;
+       **ห้าม** `block: "start"` (ขอบบนของ notice ในเอกสาร ≥1024 = 192px, 375 = 144px (header 64 + padding ของ account layout/grid/`py-8` — review #778) → `start` + margin 112px
+       จะเลื่อนหน้าลง 80/32px ทั้งที่ notice มองเห็นอยู่แล้ว)
+     - ลำดับกับ Next 16.3.8 (review #778 ตรวจ `layout-router.js`): Next scroll ใน `componentDidMount` (layout phase) และไม่ scroll เมื่อขอบบนของ segment อยู่ในจอ — `useEffect` ของเรารันทีหลัง;
+       ถ้าทดสอบแล้ว notice ยังถูกบัง ให้ builder รายงานก่อนเปลี่ยนวิธี; ไม่แก้ผู้เรียก `router.push` ทุกจุด (ครอบทุกทางที่มาหน้านี้)
+     - ไม่ย้ายตำแหน่ง/หน้าตาของ notice; หน้า login ที่ไม่มี notice หรือ notice ไม่ถูกบัง ไม่ scroll เอง
+180. (CORE-119; review #764) `/cart` (`type="full"`) ที่ `small` ถึงก่อน `medium` (1024–1279px): กล่องปุ่มลบ + จำนวนกว้างไม่เกิน 192px (`small:max-w-48 medium:max-w-64` — แทนท่อน
+     "แนวที่เสนอ" ของกฎข้อ 176) — ราคาต่อชิ้นถึง 6 หลักพร้อมสตางค์ (เช่น ฿999,999.99 — review #779) + ข้อความ error ของปุ่มลบที่ยาวสุด ตารางไม่ล้น container; ≥ 1280 คง 256px; < 1024 คง `max-w-full`;
+     ไม่มี error คงกว้าง 112px (core-42)
+181. (CORE-120; qa #724) `/account/vouchers?page=n` ที่ `n` > จำนวนหน้า (`totalPages(count, VOUCHERS_PAGE_SIZE)`) → `redirect` ไป `/<cc>/account/vouchers?page=<หน้าสุดท้าย>`
+     (หน้าสุดท้าย = 1 → ไม่มี query) แบบกฎข้อ 126; `count` = 0 กับ `?page=` > 1 → `/<cc>/account/vouchers`; `?page=` ที่ไม่ใช่จำนวนเต็มบวก → หน้า 1 ตามเดิม (`pageFromSearchParam`)
+     — อ่าน `count` จากการเรียก `listCustomerEvouchers` ครั้งเดิม (ไม่เรียกเพิ่มก่อนรู้ว่าเกิน); ปุ่มก่อน/ถัดไป/testid คงเดิม (spec 02 กฎข้อ 29a)
+
+### Acceptance criteria (รอบ 59)
+- ☑ AC-303 (CORE-118 #784, กฎข้อ 179) e2e ใหม่ `e2e/core-118-login-notice-under-header.spec.ts` (prod build, 1280×720 และ 375×812; manual payment — setup แบบ `e2e/pay-29-place-order-session-expired.spec.ts`):
+  ขั้น review → `window.scrollTo(0, document.documentElement.scrollHeight)` (ยืนยัน `scrollY` > 0) → `staleSession` → กด `submit-order-button` → URL มี `notice=session_expired`
+  → `login-session-expired-notice` มองเห็น, `getBoundingClientRect().top` ≥ `bottom` ของ `<header>` และ `elementFromPoint` กลาง notice อยู่ใน notice (**ล้มบน develop** ที่ 1280);
+  เปิด `/th/account?notice=session_expired` ตรงๆ (ไม่ scroll) → เงื่อนไขเดียวกันผ่านและ `scrollY` = 0 (ทั้ง 1280 และ 375 — notice อยู่ที่ 192/144px ไม่ถูกบัง);
+  unit Vitest render `LoginTemplate` (mock `useSearchParams`, stub `getBoundingClientRect` ของ notice/header และ `scrollIntoView`): notice `top` < header `bottom` → `scrollIntoView` ถูกเรียก 1 ครั้งด้วย `{ block: "nearest" }`;
+  notice `top` ≥ header `bottom` → ไม่ถูกเรียก; ไม่มี notice → ไม่ถูกเรียก; e2e เดิม `pay-29-place-order-session-expired`, `pay-29-promptpay-session-expired`, `core-102-stale-jwt-401`, `core-95-payment-received-notice` ผ่าน
+- ☑ AC-304 (CORE-119 #779, กฎข้อ 180) e2e ต่อใน `e2e/core-115-remove-error-width.spec.ts` (ใช้ helper ของ AC-293): สินค้าราคา ฿999,999.99 ต่อชิ้น (สร้างใน test แล้วลบใน `afterAll`) + ข้อความ error ยาวสุด
+  (`CART_EDIT_PAID_MESSAGE`) ที่ 1024×768 → `[data-slot=table-container]` `scrollWidth ≤ clientWidth`, `right` ของ `product-unit-price` ≤ `right` ของ container (**ล้มบน develop**);
+  ที่ 1280 กล่องกว้าง ≤ 256px และที่ 1024 ≤ 192px (`getBoundingClientRect().width` ของ ancestor ตัวแรกของ `product-delete-button` ที่ไม่ใช่ `display: contents`); AC-293 เดิมทุกขนาดผ่าน
+  (แก้ถ้อยคำตาม review #779 ให้ตรงกับ test: เดิมเขียน ฿999,999 (จำนวนเต็มไม่ล้น) และ "parent ของ `product-delete-button`")
+- ☑ AC-305 (CORE-120 #781, กฎข้อ 181) unit Vitest render page `vouchers/page.tsx` (mock `listCustomerEvouchers`, `redirect` — แบบ unit ของ orders ถ้ามี): count 21 (2 หน้า) + `?page=99` → `redirect("/th/account/vouchers?page=2")`
+  (**ล้มบน develop**); count 5 + `?page=3` → `/th/account/vouchers`; count 0 + `?page=2` → `/th/account/vouchers`; count 21 + `?page=2` → ไม่ redirect; `?page=abc` → หน้า 1 ไม่ redirect;
+  e2e ต่อใน `e2e/ev-7e-vouchers-partner.spec.ts` (spec ที่มีบัตร > 20 ใบและ `vouchers-pagination` อยู่แล้ว — builder เลือกไฟล์นี้หรือ `core-108-pagination-chip.spec.ts` ตามข้อมูลที่มี):
+  `?page=99` → URL `?page=<หน้าสุดท้าย>` และมี `voucher-card` ≥ 1 ไม่มี `vouchers-empty` (**ล้มบน develop**)
+
+### Test plan (รอบ 59)
+unit Vitest: AC-303 (unit), AC-305 · e2e prod build + qa: AC-303, AC-304, AC-305 (e2e) ·
+regression CORE-118: grep `login-session-expired-notice`/`login-payment-received-notice`/`login-template` ใน `e2e/` · CORE-119: ชุด regression ของ AC-293 (Test plan รอบ 58) ·
+CORE-120: grep `vouchers-` ใน `e2e/`
+
+### Tasks (รอบ 59)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| CORE-118 | ☑ #784 — notice ของหน้า login ไม่ถูก header บังหลัง redirect จากขั้น review (กฎข้อ 179) | `modules/account/templates/login-template.tsx`, unit ใหม่, e2e ใหม่ | ~10 LOC + ~120 test | AC-303 | PR เอกสารรอบ 59 | ✓ (1280/375) |
+| CORE-119 | ☑ #779 — `/cart` 1024–1279: ราคาหลักแสน + error ปุ่มลบไม่ล้นตาราง (กฎข้อ 180) | `modules/cart/components/item/index.tsx` (+ comment บรรทัด ~89 ที่ backlog #764 ระบุว่าเก่า), `e2e/core-115-remove-error-width.spec.ts` | ~2 LOC + ~60 test | AC-304 | PR เอกสารรอบ 59 | ✓ (1024/1280) |
+| CORE-120 | ☑ #781 — vouchers `?page=` เกินหน้าสุดท้าย → ปัดไปหน้าสุดท้าย (กฎข้อ 181) | `app/[countryCode]/(main)/account/@dashboard/vouchers/page.tsx`, unit ใหม่, e2e vouchers เดิม | ~10 LOC + ~80 test | AC-305 | PR เอกสารรอบ 59 | ✓ (สั้น — 1 รูป) |
+
+∥ ทุกตัว (ไม่มีไฟล์ร่วม) และ ∥ SFUI-29/30, PAY-36 · evidence `docs/evidence/r59/<TASK>/`
+
+### Open questions (รอบ 59)
+none (Q-R59-3 ตอบแล้ว = ก ปิด ไม่แก้)

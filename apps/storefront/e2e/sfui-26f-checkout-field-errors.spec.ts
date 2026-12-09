@@ -32,6 +32,8 @@ const REQUIRED_SHIPPING = [
 const REQUIRED_BILLING = REQUIRED_SHIPPING.map((id) =>
   id === "shipping-postal-code-input" ? "billing-postal-input" : id.replace("shipping-", "billing-")
 )
+// SFUI-30 (spec 09 กฎ 114b): เบอร์บังคับเฉพาะที่อยู่จัดส่ง (billing ของ cart ไม่บังคับ — ไม่อยู่ใน REQUIRED_BILLING)
+const REQUIRED_SHIPPING_WITH_PHONE = [...REQUIRED_SHIPPING, "shipping-phone-input"]
 const SHIPPING = {
   "shipping-first-name-input": "สมชาย",
   "shipping-last-name-input": "ใจดี",
@@ -40,6 +42,7 @@ const SHIPPING = {
   "shipping-city-input": "วัฒนา",
   "shipping-province-input": "กรุงเทพมหานคร",
   "shipping-postal-code-input": "10110",
+  "shipping-phone-input": "0812345678", // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
 }
 
 /** ข้อความ label ที่มองเห็น (ไม่รวม `*` แบบ aria-hidden) */
@@ -141,14 +144,14 @@ test("AC-266 (2): ใบเสร็จแยกว่าง → error ใต้
   await expect(checkbox).not.toBeChecked()
   await page.getByTestId("submit-address-button").click()
 
-  for (const id of [...REQUIRED_SHIPPING, ...REQUIRED_BILLING]) await expectFieldError(page, id, await missing(page, id))
+  for (const id of [...REQUIRED_SHIPPING_WITH_PHONE, ...REQUIRED_BILLING]) await expectFieldError(page, id, await missing(page, id))
   await expect(page.getByTestId("shipping-first-name-input")).toBeFocused()
   await evidence("02-billing-field-errors")
 
   await page.getByTestId("shipping-address-select").click()
   await page.getByTestId("shipping-address-option").first().click()
   await expect(page.getByTestId("shipping-first-name-input")).toHaveValue("สมหญิง")
-  for (const id of REQUIRED_SHIPPING) await expect(page.getByTestId(`${id}-error`), `${id}-error หาย`).toHaveCount(0)
+  for (const id of REQUIRED_SHIPPING_WITH_PHONE) await expect(page.getByTestId(`${id}-error`), `${id}-error หาย`).toHaveCount(0)
   for (const id of REQUIRED_BILLING) await expect(page.getByTestId(`${id}-error`), `${id}-error ยังอยู่`).toBeVisible()
   await expect(checkbox).not.toBeChecked()
   await expect(page.getByTestId("address-error-message")).toHaveCount(0)

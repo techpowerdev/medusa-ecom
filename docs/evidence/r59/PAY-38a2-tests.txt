@@ -1,0 +1,96 @@
+# PAY-38a2 — ผล test (spec 06 กฎข้อ 38a2, AC-318) ฐาน origin/develop 00b7b2c4
+
+## Red — integration http (route ยังไม่ตรวจ flash: (ก)(ข)(ค) ได้ available true, (ง) ได้ INSUFFICIENT_INVENTORY, (จ) ไม่มี previewReserveForCart)
+$ TEST_TYPE=integration:http jest --forceExit apps/backend/integration-tests/http/pay-38-inventory-availability.spec.ts
+    ✓ (1) สต็อกพอ → available true; (2) admin ลด stocked_quantity เหลือ 1 → INSUFFICIENT_INVENTORY
+    ✓ (3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → INSUFFICIENT_INVENTORY
+    ✓ (4) variant manage_inventory false และ variant allow_backorder true ที่ stock 0 → available true
+    ✓ sales channel ไม่มี stock location แล้ว (invalid_data ของ Medusa — complete ก็ล้มแบบเดียวกัน) → INSUFFICIENT_INVENTORY
+    ✓ (5) ไม่มี token → 401; token ของ customer B → 404 (ownership ADR-013)
+    ✓ (6) ไม่สร้าง reservation และไม่แก้ cart (updated_at คงเดิม) ทั้งกรณีพอและไม่พอ
+    ✓ (7) cart ไม่มี line → available true; cart ที่ complete แล้ว → available true (ทาง complete เดิมจัดการ)
+      ✕ (ก) total_cap 1 และลูกค้า B complete flash 1 หน่วยแล้ว → FLASH_SOLD_OUT
+      ✕ (ข) per_customer_limit 1 และ A complete flash อีก cart 1 หน่วยแล้ว → FLASH_LIMIT_EXCEEDED
+      ✕ (ค) แคมเปญ ends_at ผ่านไปแล้ว (cart ยังมี adjustment) → PROMOTION_ENDED
+      ✕ (ง) flash ขายหมด + สต็อกไม่พอพร้อมกัน → code ของ flash (ลำดับเดียวกับ complete)
+      ✕ (จ) ยังอยู่ในสิทธิ์ → true; เรียก 3 ครั้งไม่นับ usage/units_sold/reservation; complete ต่อนับเพิ่ม 1 เท่านั้น
+Tests:       5 failed, 7 passed, 12 total
+(ก) Received available: true · (ง) Received code INSUFFICIENT_INVENTORY · (จ) Property `previewReserveForCart` does not exist
+
+## Red — integration modules flash_sale (previewReserveForCart ยังไม่มี)
+$ TEST_TYPE=integration:modules jest --forceExit apps/backend/src/modules/flash_sale/__tests__/preview-reserve.spec.ts
+      ✕ ยังอยู่ในสิทธิ์ → คืนรายการเดียวกับ reserveForCart แต่ไม่มีแถว/ตัวนับเปลี่ยน (เรียกซ้ำ 3 ครั้ง)
+      ✕ ลูกค้าใหม่ (ยังไม่มีแถว usage) → ไม่มีแถว usage ถูกสร้าง
+      ✕ เกิน total_cap → FLASH_SOLD_OUT และไม่มีอะไรเปลี่ยน
+      ✕ เกิน per_customer_limit → FLASH_LIMIT_EXCEEDED และไม่มีอะไรเปลี่ยน
+      ✕ reserveForCart หลัง preview ยังจองได้ตามปกติ (นับเพิ่มครั้งเดียว)
+Tests:       5 failed, 5 total
+TypeError: service.previewReserveForCart is not a function
+
+## Red — unit (flashCampaignsForCart/checkFlashSaleForCart ยังไม่มี)
+$ TEST_TYPE=unit jest src/workflows/hooks/__tests__/flash-sale-check.unit.spec.ts
+    ✕ flashCampaignsForCart: units จาก allocation + customer ของ cart
+    ✕ flashCampaignsForCart: ไม่มี adjustment / campaign ไม่มี config → undefined
+    ✕ flashCampaignsForCart: มี flash แต่ไม่มี customer → NOT_ALLOWED เดิม
+    ✕ checkFlashSaleForCart: เรียก previewReserveForCart อาร์กิวเมนต์เดียว (ไม่ส่ง context) ไม่ถือ lock ไม่เรียก reserveForCart
+    ✕ checkFlashSaleForCart: ไม่มี flash → ไม่เรียก preview; error ของ preview ส่งต่อ
+Tests:       5 failed, 5 total
+
+## Green — integration http
+$ TEST_TYPE=integration:http jest --forceExit apps/backend/integration-tests/http/pay-38-inventory-availability.spec.ts
+    ✓ (1) สต็อกพอ → available true; (2) admin ลด stocked_quantity เหลือ 1 → INSUFFICIENT_INVENTORY
+    ✓ (3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → INSUFFICIENT_INVENTORY
+    ✓ (4) variant manage_inventory false และ variant allow_backorder true ที่ stock 0 → available true
+    ✓ sales channel ไม่มี stock location แล้ว (invalid_data ของ Medusa — complete ก็ล้มแบบเดียวกัน) → INSUFFICIENT_INVENTORY
+    ✓ (5) ไม่มี token → 401; token ของ customer B → 404 (ownership ADR-013)
+    ✓ (6) ไม่สร้าง reservation และไม่แก้ cart (updated_at คงเดิม) ทั้งกรณีพอและไม่พอ
+    ✓ (7) cart ไม่มี line → available true; cart ที่ complete แล้ว → available true (ทาง complete เดิมจัดการ)
+      ✓ (ก) total_cap 1 และลูกค้า B complete flash 1 หน่วยแล้ว → FLASH_SOLD_OUT
+      ✓ (ข) per_customer_limit 1 และ A complete flash อีก cart 1 หน่วยแล้ว → FLASH_LIMIT_EXCEEDED
+      ✓ (ค) แคมเปญ ends_at ผ่านไปแล้ว (cart ยังมี adjustment) → PROMOTION_ENDED
+      ✓ (ง) flash ขายหมด + สต็อกไม่พอพร้อมกัน → code ของ flash (ลำดับเดียวกับ complete)
+      ✓ (จ) ยังอยู่ในสิทธิ์ → true; เรียก 3 ครั้งไม่นับ usage/units_sold/reservation; complete ต่อนับเพิ่ม 1 เท่านั้น
+Tests:       12 passed, 12 total
+
+## Green — integration modules flash_sale (ทั้งโฟลเดอร์)
+$ TEST_TYPE=integration:modules jest --forceExit apps/backend/src/modules/flash_sale/__tests__
+PASS src/modules/flash_sale/__tests__/preview-reserve.spec.ts
+PASS src/modules/flash_sale/__tests__/reservation.spec.ts
+PASS src/modules/flash_sale/__tests__/release.spec.ts
+PASS src/modules/flash_sale/__tests__/cart-allocation.spec.ts
+PASS src/modules/flash_sale/__tests__/service.spec.ts
+Tests:       46 passed, 46 total
+
+## Mutation — ลบ throw sentinel (PreviewRollback) ใน previewReserveForCart_ → test ต้องล้ม (กู้คืนแล้ว)
+      ✕ ยังอยู่ในสิทธิ์ → คืนรายการเดียวกับ reserveForCart แต่ไม่มีแถว/ตัวนับเปลี่ยน (เรียกซ้ำ 3 ครั้ง)
+      ✕ ลูกค้าใหม่ (ยังไม่มีแถว usage) → ไม่มีแถว usage ถูกสร้าง
+      ✓ เกิน total_cap → FLASH_SOLD_OUT และไม่มีอะไรเปลี่ยน
+      ✓ เกิน per_customer_limit → FLASH_LIMIT_EXCEEDED และไม่มีอะไรเปลี่ยน
+      ✕ reserveForCart หลัง preview ยังจองได้ตามปกติ (นับเพิ่มครั้งเดียว)
+Tests:       3 failed, 2 passed, 5 total
+      ✓ (ก) total_cap 1 และลูกค้า B complete flash 1 หน่วยแล้ว → FLASH_SOLD_OUT
+      ✓ (ข) per_customer_limit 1 และ A complete flash อีก cart 1 หน่วยแล้ว → FLASH_LIMIT_EXCEEDED
+      ✓ (ค) แคมเปญ ends_at ผ่านไปแล้ว (cart ยังมี adjustment) → PROMOTION_ENDED
+      ✓ (ง) flash ขายหมด + สต็อกไม่พอพร้อมกัน → code ของ flash (ลำดับเดียวกับ complete)
+      ✕ (จ) ยังอยู่ในสิทธิ์ → true; เรียก 3 ครั้งไม่นับ usage/units_sold/reservation; complete ต่อนับเพิ่ม 1 เท่านั้น
+Tests:       1 failed, 7 skipped, 4 passed, 12 total
+
+## Regression — integration http ของ flash เดิม (reserve ตอน complete)
+=== flash-sale-limits
+PASS integration-tests/http/flash-sale-limits.spec.ts
+Tests:       11 passed, 11 total
+=== fs-30-reserve-allocation
+PASS integration-tests/http/fs-30-reserve-allocation.spec.ts
+Tests:       4 passed, 4 total
+=== fs-27-promotion-ended
+PASS integration-tests/http/fs-27-promotion-ended.spec.ts
+Tests:       5 passed, 5 total
+
+## Unit ทั้งชุด (รวม flash-sale-*.unit.spec.ts, complete-cart-validate-timing.unit.spec.ts)
+$ pnpm --filter backend test:unit
+Test Suites: 148 passed, 148 total
+Tests:       2959 passed, 2959 total
+
+## lint + typecheck + build
+$ pnpm lint && pnpm typecheck → exit 0 (0 errors; warning เดิมไม่มีในไฟล์ที่แตะ)
+$ pnpm --filter backend build → Backend build completed successfully

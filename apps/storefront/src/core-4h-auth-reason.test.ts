@@ -48,7 +48,7 @@ const EMAIL = "a@example.com"
 const form = () => {
   const f = new FormData()
   f.set("email", EMAIL)
-  f.set("password", "wrong")
+  f.set("password", "wrong-password")
   f.set("first_name", "สมชาย")
   f.set("last_name", "ใจดี")
   f.set("phone", "0812345678")

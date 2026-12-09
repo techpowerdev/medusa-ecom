@@ -111,6 +111,7 @@ export async function checkoutToPayment(
   await page.getByTestId("shipping-postal-code-input").fill("10110")
   await page.getByTestId("shipping-city-input").fill("Bangkok")
   await page.getByTestId("shipping-province-input").fill("กรุงเทพมหานคร") // SFUI-20a (กฎ 69): จังหวัดบังคับ
+  await page.getByTestId("shipping-phone-input").fill("0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
   // ฟอร์มเติมอีเมลของ customer ที่ล็อกอินให้เอง (CORE-52) — ไม่ fill: ชื่อ step `Fill "<อีเมล>"` ลง HTML report (กฎข้อ 30d4, CI #705)
   await expect(page.getByTestId("shipping-email-input")).toHaveValue(customer.email)
   await page.getByTestId("submit-address-button").click()
@@ -168,9 +169,11 @@ export async function fillCard(page: Page, number: string) {
  * ผู้เรียกคลิกครั้งเดียวหลังจากนี้ ตาม CORE-19b AC-64 ที่ห้าม retry click)
  */
 export async function waitUntilHittable(locator: Locator) {
-  await locator.scrollIntoViewIfNeeded()
   let last = ""
   await expect(async () => {
+    // scroll อยู่ในรอบ retry: ปุ่มถูก render ใหม่ระหว่างรอ (refresh ของขั้น payment) → "Element is not attached" แล้วลองใหม่
+    // แทนที่จะล้มทั้ง test (flaky pay-19 AC-32 train #787, pay-26/pay-27 train #789)
+    await locator.scrollIntoViewIfNeeded({ timeout: 2_000 })
     const box = await locator.boundingBox()
     const key = JSON.stringify(box)
     const hit = await locator.evaluate((el) => {

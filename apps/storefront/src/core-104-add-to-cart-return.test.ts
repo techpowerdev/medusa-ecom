@@ -112,6 +112,17 @@ describe("ปลายทางหลัง login พร้อม add_variant (�
     )
   })
 
+  // PAY-36 (spec 06 กฎข้อ 36d, AC-306 (3)): addToCart คืนผลแทน throw — ผลที่มี `error` = เพิ่มไม่สำเร็จ → ทาง add_error เดิม
+  it.each([["failed"], ["ADD_TO_CART_REJECTED"], ["unauthorized"]])(
+    "addToCart คืน { error: %s } → /account พร้อม add_variant + add_error (PAY-36) ไม่กลับหน้าเดิม",
+    async (error) => {
+      addToCart.mockResolvedValueOnce({ error })
+      await expect(loginWith({ add_variant: "variant_01", country_code: "th", return_to: PDP })).rejects.toThrow(
+        /^REDIRECT \/th\/account\?add_variant=variant_01&add_error=1$/
+      )
+    }
+  )
+
   it("ปุ่มยืนยันของลูกค้าที่ login อยู่แล้ว (confirmPendingAdd — CORE-14d) คงไป /cart", async () => {
     const { confirmPendingAdd } = await import("@lib/data/customer")
     await expect(

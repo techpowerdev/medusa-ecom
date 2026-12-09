@@ -9,6 +9,8 @@ import { REVIEW_REFUNDED_NOTICE } from "@lib/util/checkout-error"
 // session หายระหว่างขั้น review (Medusa ลบเพราะยอดเปลี่ยน) → notice + ลิงก์เลือกวิธีใหม่ ไม่ redirect; ไม่เคยเห็น session → client ไป step=payment
 const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }
 const search = { value: "step=review" }
+// PAY-38b1 (spec 06 กฎข้อ 38): ตรวจสต็อกก่อนตัดเงินผ่านเสมอใน test นี้ — พฤติกรรมของการตรวจอยู่ใน pay-38-stock-check-before-charge.test.tsx
+vi.mock("@lib/data/cart-inventory", () => ({ checkCartInventory: async () => ({ kind: "available" }) }))
 vi.mock("next/navigation", () => ({
   useParams: () => ({ countryCode: "th" }),
   usePathname: () => "/th/checkout",

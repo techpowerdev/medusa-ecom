@@ -13,6 +13,8 @@ export type FieldErrorOptions = {
 export const valueMissingMessage = (label: string, control: "input" | "select" = "input") =>
   control === "select" ? `กรุณาเลือก${label}` : `กรุณากรอก${label}`
 export const typeMismatchMessage = (label: string, title?: string) => title || `กรุณากรอก${label}ให้ถูกต้อง`
+// SFUI-29 (spec 09 กฎ 113): ความยาวขั้นต่ำ (`minlength`) — ใช้เฉพาะ schema ที่ตรวจความยาว (ค่าว่างใช้ valueMissingMessage)
+export const tooShortMessage = (label: string, min: number) => `${label}ต้องมีอย่างน้อย ${min} ตัวอักษร`
 export const patternMismatchMessage = (label: string, title?: string) => title || `รูปแบบ${label}ไม่ถูกต้อง`
 
 export function fieldErrorMessage(

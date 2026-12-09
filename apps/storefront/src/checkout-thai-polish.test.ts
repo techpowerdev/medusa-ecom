@@ -76,6 +76,7 @@ describe("server action ของ checkout ไม่ส่งข้อควา�
     // SFUI-26f (spec 09 กฎ 96b, 98): ช่องบังคับ + อีเมลครบตาม schema ให้ถึง Medusa; ผล = { error }
     form.set("shipping_address.address_2", "คลองเตยเหนือ")
     form.set("shipping_address.province", "กรุงเทพมหานคร")
+    form.set("shipping_address.phone", "0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
     form.set("email", "a@example.com")
     expectThaiNotRaw((await setAddresses(null, form)).error)
   })

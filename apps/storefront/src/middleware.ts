@@ -102,11 +102,18 @@ function withCurrentPath(request: NextRequest) {
 }
 
 /**
+ * SEC-3 (spec 07 กฎข้อ 31a): ข้าม middleware เฉพาะไฟล์ระดับ root ส่วนเดียว (`/robots.txt`, `/sitemap.xml`, `/llms.txt`)
+ * — path อื่นที่มี `.` (เช่น `/%5Cevil.com/...`) ต้องผ่านการตรวจ segment แรก ไม่งั้นถึง `app/[countryCode]` แล้ว
+ * ``redirect(`/${countryCode}/...`)`` พาออกนอก origin (open redirect)
+ */
+const ROOT_FILE_PATH = /^\/[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$/
+
+/**
  * Middleware: เลือก region จาก URL และล้าง cookie cart ที่ค้าง (CORE-14) — onboarding ของ starter ถูกลบแล้ว (CORE-18)
  */
 export async function middleware(request: NextRequest) {
   // CORE-103 (กฎข้อ 165a — review #692 nit 1): ทุกสาขาที่ส่ง request ต่อเขียนทับ `x-storefront-path` ด้วย path จริง
-  if (request.nextUrl.pathname.includes(".")) {
+  if (ROOT_FILE_PATH.test(request.nextUrl.pathname)) {
     return NextResponse.next({ request: { headers: withCurrentPath(request) } })
   }
 

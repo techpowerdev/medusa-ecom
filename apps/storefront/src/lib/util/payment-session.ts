@@ -1,5 +1,15 @@
 // PAY-2 (spec 06): logic ล้วนของขั้นตอนชำระเงิน (บัตร / PromptPay) — ไม่มี I/O
 
+import {
+  CartInventoryCheck,
+  INSUFFICIENT_INVENTORY,
+  STOCK_CHECK_FAILED_MESSAGE,
+  STOCK_CHECK_INSUFFICIENT_MESSAGE,
+  STOCK_CHECK_QR_CANCELED_MESSAGE,
+  STOCK_CHECK_QR_FAILED_MESSAGE,
+  StockCheckCode,
+} from "./insufficient-inventory"
+
 const CARD_PROVIDER = "pp_stripe_stripe"
 const PROMPTPAY_PROVIDER = "pp_stripe-promptpay_stripe"
 
@@ -205,3 +215,90 @@ export const promptPayFallbackAllowed = (used: number) => used < PROMPTPAY_FALLB
  * (webhook complete แล้ว) ต้องยัง complete ได้ order เดิมแล้วไปหน้า confirmed ไม่ค้างที่ `promptpay-order-delayed`
  */
 export const promptPayFallbackCanPoll = (used: number) => promptPayFallbackAllowed(used + 1)
+
+/** PAY-38c (spec 06 กฎข้อ 38i(1)): ตรวจสต็อก/flash ซ้ำทุกเท่านี้ tick ของ poll ระหว่างแสดง QR (= 15 วินาที) */
+export const PROMPTPAY_STOCK_RECHECK_EVERY = 5
+
+/** PAY-38c (กฎข้อ 38i(6), Q-R59-6 = ก): ตรวจไม่ได้ติดกันครบเท่านี้ → ซ่อน QR + ยกเลิก PI */
+export const PROMPTPAY_STOCK_CHECK_MAX_FAILURES = 3
+
+export type PromptPayRecheckGate = {
+  /** จำนวน tick ของ poll นับจาก QR ค่าใหม่ */
+  tick: number
+  qrShown: boolean
+  /** ผล `promptPayPollAction` ของ tick นี้ */
+  poll: "complete" | "refunded" | "fail" | "wait"
+  completeFallback: boolean
+  finishing: boolean
+  awaitingOrder: boolean
+  sessionLost: boolean
+  submitting: boolean
+  /** PAY-27 กำลัง renew จากยอดเปลี่ยน */
+  renewing: boolean
+  /** มีการตรวจซ้ำค้างอยู่ (single-flight) */
+  inFlight: boolean
+}
+
+/** กฎข้อ 38i(1): ถึงรอบตรวจซ้ำไหม — ทุก `PROMPTPAY_STOCK_RECHECK_EVERY` tick เฉพาะเมื่อ QR แสดงและไม่มีทางอื่นกำลังตัดสิน */
+export const promptPayRecheckDue = (g: PromptPayRecheckGate) =>
+  g.tick > 0 &&
+  g.tick % PROMPTPAY_STOCK_RECHECK_EVERY === 0 &&
+  g.qrShown &&
+  g.poll === "wait" &&
+  !g.completeFallback &&
+  !g.finishing &&
+  !g.awaitingOrder &&
+  !g.sessionLost &&
+  !g.submitting &&
+  !g.renewing &&
+  !g.inFlight
+
+/** กฎข้อ 38i(2) ①: PI จ่ายแล้ว/กำลังประมวลผล → รอ order ไม่ตรวจ (เหตุผลเดียวกับข้อ 38d0); อ่านไม่ได้/สถานะอื่น → ตรวจ */
+export const promptPayRecheckIntentAction = (intentStatus: string | undefined): "await-order" | "check" =>
+  promptPayExpiryAction(intentStatus) === "keep-polling" ? "await-order" : "check"
+
+/** เหตุที่ยกเลิก QR: code ที่ตรวจไม่ผ่าน หรือ `failed` (ตรวจไม่ได้ติดกันครบเพดาน) */
+export type PromptPayRecheckReason = StockCheckCode | "failed"
+
+export type PromptPayRecheckCheckAction = { failures: number } & (
+  | { kind: "none" }
+  | { kind: "login" }
+  | { kind: "keep" }
+  | { kind: "cancel"; reason: PromptPayRecheckReason }
+)
+
+/**
+ * กฎข้อ 38i(2) ②/(6): ผลตรวจ + จำนวน `failed` ติดกันก่อนหน้า → การกระทำและตัวนับใหม่
+ * `available` → ไม่ทำอะไร; `unauthorized` → login (กฎข้อ 31d); `blocked` → ยกเลิก; `failed` → นับ ครบเพดานจึงยกเลิก
+ */
+export function promptPayRecheckCheckAction(check: CartInventoryCheck, failures: number): PromptPayRecheckCheckAction {
+  if (check.kind === "available") return { kind: "none", failures: 0 }
+  if (check.kind === "unauthorized") return { kind: "login", failures }
+  if (check.kind === "blocked") return { kind: "cancel", reason: check.code, failures: 0 }
+  const next = failures + 1
+  if (next < PROMPTPAY_STOCK_CHECK_MAX_FAILURES) return { kind: "keep", failures: next }
+  return { kind: "cancel", reason: "failed", failures: 0 }
+}
+
+export type PromptPayRecheckOutcome =
+  | { kind: "await-order" }
+  | { kind: "recalculate"; code: StockCheckCode }
+  | { kind: "message"; text: string }
+
+/**
+ * กฎข้อ 38i(3)–(4): ผลยกเลิก PI (`renewPromptPayQr`) → สิ่งที่แสดง
+ * `already-paid` (409 PAYMENT_ALREADY_COMPLETED) หรือ `error` ที่ PI อ่านซ้ำแล้วจ่ายแล้ว → รอ order;
+ * FLASH_* / PROMOTION_ENDED → คำนวณราคาใหม่ (ข้อ 38c2); สต็อก/ตรวจไม่ได้ → ข้อความ "ยกเลิก QR" เมื่อยกเลิกสำเร็จ หรือข้อความเดิมเมื่อยกเลิกไม่ยืนยัน
+ */
+export function promptPayRecheckCancelOutcome(
+  reason: PromptPayRecheckReason,
+  renew: "renewed" | "already-paid" | "error",
+  intentStatusAfterError: string | undefined
+): PromptPayRecheckOutcome {
+  if (renew === "already-paid") return { kind: "await-order" }
+  if (renew === "error" && promptPayExpiryAction(intentStatusAfterError) === "keep-polling") return { kind: "await-order" }
+  if (reason !== "failed" && reason !== INSUFFICIENT_INVENTORY) return { kind: "recalculate", code: reason }
+  const canceled = renew === "renewed"
+  if (reason === "failed") return { kind: "message", text: canceled ? STOCK_CHECK_QR_FAILED_MESSAGE : STOCK_CHECK_FAILED_MESSAGE }
+  return { kind: "message", text: canceled ? STOCK_CHECK_QR_CANCELED_MESSAGE : STOCK_CHECK_INSUFFICIENT_MESSAGE }
+}

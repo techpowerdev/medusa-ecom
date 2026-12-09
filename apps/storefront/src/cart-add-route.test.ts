@@ -2,11 +2,14 @@ import { FetchError } from "@medusajs/js-sdk"
 import { NextRequest } from "next/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ADD_TO_CART_RETRY } from "@lib/util/add-to-cart-error"
+
 // route no-JS `cart/add` ใช้ `getOrSetCart` ตัวจริง (PAY-34) — mock ชั้น sdk/cookies/region/locale ข้างใต้
 // `GET /store/carts/:id` (retrieveCart) ใช้ `sdk.client.fetch`
 const sdkFetch = vi.fn()
 const cartCreate = vi.fn()
 const createLineItem = vi.fn()
+const productRetrieve = vi.fn()
 const jar = vi.hoisted(() => ({ cartId: undefined as string | undefined }))
 const setCartCookie = vi.fn(async (id: string) => {
   jar.cartId = id
@@ -36,6 +39,7 @@ vi.mock("@lib/config", () => ({
         createLineItem: (...a: unknown[]) => createLineItem(...a),
         update: vi.fn(),
       },
+      product: { retrieve: (...a: unknown[]) => productRetrieve(...a) },
     },
   },
 }))
@@ -213,5 +217,51 @@ describe("POST /[countryCode]/cart/add เมื่อเพิ่มสำเ�
       { affiliate_token: "tok_ann" },
       { authorization: "Bearer t" }
     )
+  })
+})
+
+// PAY-36 (spec 06 กฎข้อ 36e, AC-307): ฟอร์ม no-JS ที่ส่ง `options[...]` → route อ่านสินค้าเพื่อหา variant;
+// อ่านล้มเพราะระบบ (5xx/network) = 503 "ลองใหม่" ไม่ใช่ 404 "ไม่พบสินค้า"
+describe("PAY-36: resolveVariantId อ่านสินค้าล้ม (AC-307)", () => {
+  const postOptions = async () => {
+    const { POST } = await import("./app/[countryCode]/(main)/cart/add/route")
+    const form = new FormData()
+    form.set("product_id", "prod_1")
+    form.set("options[opt_size]", "S")
+    const request = new NextRequest("http://localhost:8000/th/cart/add", { method: "POST", body: form })
+    return POST(request, { params: Promise.resolve({ countryCode: "th" }) })
+  }
+
+  beforeEach(() => {
+    productRetrieve.mockReset()
+  })
+
+  it.each([
+    ["500", serverError],
+    ["network", networkError],
+  ])("product.retrieve ล้ม %s → 503 + ADD_TO_CART_RETRY ไม่เพิ่มสินค้า ไม่แตะ cookie", async (_name, makeError) => {
+    productRetrieve.mockRejectedValue(makeError())
+    const res = await postOptions()
+    expect(res.status).toBe(503)
+    expect(await res.text()).toBe(ADD_TO_CART_RETRY)
+    expect(createLineItem).not.toHaveBeenCalled()
+    expectCookieUntouched()
+  })
+
+  it("product.retrieve 404 → 404 \"ไม่พบสินค้า\" (เดิม)", async () => {
+    productRetrieve.mockRejectedValue(new FetchError("Product not found", "Not Found", 404))
+    const res = await postOptions()
+    expect(res.status).toBe(404)
+    expect(await res.text()).toBe("ไม่พบสินค้า")
+    expect(createLineItem).not.toHaveBeenCalled()
+  })
+
+  it("หา variant จาก options ได้ → เพิ่มสินค้าตามปกติ (303 /th/cart)", async () => {
+    productRetrieve.mockResolvedValue({
+      product: { id: "prod_1", variants: [{ id: "variant_s", options: [{ option_id: "opt_size", value: "S" }] }] },
+    })
+    const res = await postOptions()
+    expect(res.status).toBe(303)
+    expect(createLineItem.mock.calls[0][1]).toEqual({ variant_id: "variant_s", quantity: 1 })
   })
 })

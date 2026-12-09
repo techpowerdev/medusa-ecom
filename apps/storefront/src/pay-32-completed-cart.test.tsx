@@ -152,7 +152,7 @@ describe("addToCart / getOrSetCart (กฎข้อ 34b)", () => {
       if (init.cache === "no-store" || !cached) throw serverError()
       return cached
     })
-    await expect(add()).rejects.toThrow()
+    await expect(add()).resolves.toEqual({ error: "failed" }) // PAY-36 (spec 06 กฎข้อ 36a): คืนผลแทน throw
     expect(cartCreate).not.toHaveBeenCalled()
     expect(createLineItem).not.toHaveBeenCalled()
     expect(setCartCookie).not.toHaveBeenCalled()
@@ -162,7 +162,7 @@ describe("addToCart / getOrSetCart (กฎข้อ 34b)", () => {
 
   it("network ล้ม (ไม่มี status) → ล้ม ไม่ cart.create", async () => {
     sdkFetch.mockRejectedValue(new TypeError("fetch failed"))
-    await expect(add()).rejects.toThrow()
+    await expect(add()).resolves.toEqual({ error: "failed" }) // PAY-36 (spec 06 กฎข้อ 36a): คืนผลแทน throw
     expect(cartCreate).not.toHaveBeenCalled()
     expect(jar.cartId).toBe("cart_done")
   })

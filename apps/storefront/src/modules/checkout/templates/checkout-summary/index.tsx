@@ -8,8 +8,11 @@ import { isShippingPending } from "@lib/util/shipping-pending"
 const CheckoutSummary = ({
   cart,
   flashUnits,
+  shippingOptions,
 }: {
   cart: HttpTypes.StoreCart
+  /** EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้ว (`pendingShippingOptions`) — method ค้างที่ถูกกรองออกถือว่ายังไม่เลือก */
+  shippingOptions?: { id: string }[]
   /** FS-34 (spec 03 กฎข้อ 39): line id → หน่วยราคา flash */
   flashUnits?: Record<string, number>
 }) => {
@@ -24,7 +27,7 @@ const CheckoutSummary = ({
           สินค้าในตะกร้า
         </h2>
         <Divider className="my-6" />
-        <CartTotals totals={cart} shippingPending={isShippingPending(cart)} />
+        <CartTotals totals={cart} shippingPending={isShippingPending(cart, shippingOptions)} />
         <ItemsPreviewTemplate cart={cart} flashUnits={flashUnits} />
         <div className="my-6">
           <DiscountCode cart={cart} />

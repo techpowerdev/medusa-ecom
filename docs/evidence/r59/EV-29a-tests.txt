@@ -1,0 +1,56 @@
+# EV-29a — ผลทดสอบ (builder, 2026-12-08, base origin/develop dcd4ef6c)
+## RED — unit Vitest ก่อนแก้ Item (src/ev-29a-product-row-attributes.test.ts)
++ Received
+
+  [
+-   "item_ship",
+-   "item_voucher",
++   null,
++   null,
+  ]
+
+ ❯ src/ev-29a-product-row-attributes.test.ts:69:61
+     67|     const rows = await render(type, [line("item_ship", true), line("it…
+     68|     expect(rows).toHaveLength(2)
+     69|     expect(rows.map((r) => r.getAttribute("data-line-id"))).toEqual(["…
+       |                                                             ^
+     70|     expect(rows.map((r) => r.getAttribute("data-requires-shipping"))).…
+     71|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  11:39:54
+   Duration  3.34s (tests 79%, environment 19%, import 1%, transform 1%)
+
+
+## GREEN — unit Vitest ทั้งชุด
+ Test Files  202 passed (202)
+      Tests  2760 passed (2760)
+
+## e2e project unit
+  353 passed (7.6s)
+
+## e2e ev-29a-mixed-cart-checkout (prod build, Stripe test mode + stripe listen)
+
+Running 4 tests using 1 worker
+
+[1/4] [chromium] › e2e/ev-29a-mixed-cart-checkout.spec.ts:47:9 › AC-308 ตะกร้าผสม manual @1280 › เสื้อ + voucher จ่าย manual → order มี Standard, ได้รหัส voucher, ส่งเสื้อได้
+[2/4] [chromium] › e2e/ev-29a-mixed-cart-checkout.spec.ts:47:9 › AC-308 ตะกร้าผสม manual @375 › เสื้อ + voucher จ่าย manual → order มี Standard, ได้รหัส voucher, ส่งเสื้อได้
+[3/4] [chromium] › e2e/ev-29a-mixed-cart-checkout.spec.ts:47:9 › AC-308 ตะกร้าผสม บัตร @1280 › เสื้อ + voucher จ่าย card → order มี Standard, ได้รหัส voucher, ส่งเสื้อได้
+[4/4] [chromium] › e2e/ev-29a-mixed-cart-checkout.spec.ts:47:9 › AC-308 ตะกร้าผสม พร้อมเพย์ @375 › เสื้อ + voucher จ่าย promptpay → order มี Standard, ได้รหัส voucher, ส่งเสื้อได้
+  4 passed (1.2m)
+
+## e2e regression: ทุก spec ที่อ้าง product-row (35 ไฟล์, retries=0)
+  3 failed
+    [chromium] › e2e/core-19c-delete-button-error.spec.ts:155:7 › AC-100: ลบในหน้า /th/cart แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่ (1280px) 
+    [chromium] › e2e/core-19c-delete-button-error.spec.ts:182:5 › AC-104: ลบ cookie _medusa_jwt แล้วกดลบในหน้า /th/cart → cart-item-remove-error บอกให้เข้าสู่ระบบใหม่ line ยังอยู่ 
+    [chromium] › e2e/core-29-restore-cart.spec.ts:142:5 › AC-122: ลบ JWT → login ใหม่ได้ตะกร้าเดิม; cart ที่ complete แล้วไม่ถูกกู้; key อื่นใน metadata ยังอยู่ 
+  98 passed (4.7m)
+หมายเหตุ: 3 รายการที่ล้มเป็น ENOENT ของ trace artifact (รัน --project=unit ซ้อนจน test-results/ ถูกล้าง) ไม่ใช่ assertion — รันสองไฟล์นั้นใหม่:
+  8 passed (7.5s)
+
+## lint / typecheck
+pnpm lint: 0 errors (warning เดิมของ develop ไม่มีไฟล์ของ task นี้); pnpm typecheck: ผ่าน

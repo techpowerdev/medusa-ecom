@@ -11,18 +11,22 @@ import { CURRENT_PATH_HEADER, RETURN_TO_PARAM, safeReturnTo } from "@lib/util/lo
 import { revalidateTag } from "next/cache"
 import { headers as requestHeaders } from "next/headers"
 import { redirect } from "next/navigation"
-import { getAuthHeaders, getCacheTag, hasSessionCheckMarker, removeAuthToken } from "./cookies"
+import { getAuthHeaders, getCacheTag, hasSessionCheckMarker, removeAuthToken, removeCartId } from "./cookies"
 
 /**
  * CORE-102 (spec 01 กฎข้อ 164): จุดร่วมเมื่อ backend ตอบ 401 ทั้งที่มี `_medusa_jwt` — ล้าง JWT และ cache ของ customer
- * (cookie cart ให้ middleware ล้างตาม CORE-14 ใน GET ถัดไป และ CORE-29 กู้ตะกร้าหลัง login) ใช้ได้ใน server action/route handler
- * เท่านั้น (ตั้ง cookie ระหว่าง render ไม่ได้ — server component redirect ไป `SESSION_EXPIRED_ROUTE` แทน)
+ * PAY-37 (spec 06 กฎข้อ 37): ล้าง cookie cart ใน response เดียวกันด้วย (ไม่รอ middleware ใน GET ถัดไป ซึ่งอาจมาถึงหลัง action login
+ * แล้วลบ cookie ที่ login เพิ่งใช้) → login ใหม่ไม่มี cookie cart เสมอ จึงกู้ตะกร้าจาก `active_cart_id` (CORE-29)
+ * ใช้ได้ใน server action/route handler เท่านั้น (ตั้ง cookie ระหว่าง render ไม่ได้ — server component redirect ไป `SESSION_EXPIRED_ROUTE` แทน)
  */
 export async function expireSession() {
   await removeAuthToken()
-  const customerCacheTag = await getCacheTag("customers")
-  if (customerCacheTag) {
-    revalidateTag(customerCacheTag, { expire: 0 })
+  await removeCartId()
+  for (const tag of ["customers", "carts"]) {
+    const cacheTag = await getCacheTag(tag)
+    if (cacheTag) {
+      revalidateTag(cacheTag, { expire: 0 })
+    }
   }
 }
 

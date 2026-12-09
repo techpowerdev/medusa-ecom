@@ -89,6 +89,7 @@ describe("setAddresses ตัดสิน digital-only จาก cart ฝั่�
     form.set("shipping_address.postal_code", "10110")
     form.set("shipping_address.city", "Bangkok")
     form.set("shipping_address.province", "กรุงเทพมหานคร")  // SFUI-20a (spec 09 กฎ 69): จังหวัดบังคับ
+    form.set("shipping_address.phone", "0812345678") // SFUI-30 (spec 09 กฎ 114b): เบอร์ของที่อยู่จัดส่งบังคับ
     form.set("same_as_billing", "on")
     return form
   }
@@ -101,7 +102,8 @@ describe("setAddresses ตัดสิน digital-only จาก cart ฝั่�
     await submit(billingForm())
 
     const body = update.mock.calls[0][1]
-    expect(body.shipping_address).toEqual(body.billing_address)
+    // EV-30 (spec 02 กฎข้อ 46a): shipping = billing + marker billing_copy
+    expect(body.shipping_address).toEqual({ ...body.billing_address, metadata: { billing_copy: true } })
     expect(body.shipping_address.address_1).toBe("99 ถนนสุขุมวิท")
     expect(redirect).toHaveBeenCalledWith("/th/checkout?step=payment")
   })

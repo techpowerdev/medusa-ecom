@@ -14,6 +14,7 @@ import {
   publishableKey,
   signInAs,
 } from "./support/medusa"
+import { holdStockCheck } from "./support/server-action"
 import { CARD_PROVIDER, HAS_STRIPE_UI, cartPaymentState, continueToReview, fillCard, sessionIntentId } from "./support/stripe"
 import { THAI } from "./support/thai-text"
 
@@ -106,7 +107,21 @@ test("AC-31: สองลูกค้าแย่ง flash ชิ้นสุด
     let winner!: Racer
     let loser!: Racer
     await step("กด สั่งซื้อ พร้อมกันทั้งสองคน → คนหนึ่งได้หน้า order อีกคนเห็น notice คืนเงิน", async () => {
+      // PAY-38b1 (spec 06 กฎข้อ 38h): ค้างผลตรวจสต็อก (available) ของทั้งสองคนจนครบคู่ — ตรวจผ่านทั้งคู่ก่อนตัดเงินแล้วแพ้ race จริง
+      // (ไม่งั้นคนที่ตรวจช้ากว่า order ของอีกคนถูกกันก่อนตัดเงิน และไม่ได้ทดสอบทางคืนเงิน)
+      let arrived = 0
+      let bothChecked!: () => void
+      const both = new Promise<void>((resolve) => (bothChecked = resolve))
+      const holds = await Promise.all(
+        racers.map((r) =>
+          holdStockCheck(r.page, async () => {
+            if (++arrived === racers.length) bothChecked()
+            await both
+          })
+        )
+      )
       await Promise.all(racers.map((r) => r.page.getByTestId("submit-order-button").click()))
+      await Promise.all(holds.map((h) => h.released))
       const outcome = (r: Racer) =>
         r.page.getByTestId("order-complete-container").or(r.page.getByTestId("checkout-refunded-notice"))
       await Promise.all(racers.map((r) => expect(outcome(r)).toBeVisible({ timeout: 60_000 })))

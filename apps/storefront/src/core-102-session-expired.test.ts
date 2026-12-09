@@ -157,7 +157,8 @@ describe("addToCart (PDP — server action)", () => {
 
   it("error อื่น (500) → ไม่ล้าง JWT ไม่ redirect (คงพฤติกรรมเดิม)", async () => {
     cartCreate.mockRejectedValue(new FetchError("boom", "Server Error", 500))
-    await expect(add()).rejects.toThrow()
+    // PAY-36 (spec 06 กฎข้อ 36a): addToCart คืนผลแทน throw
+    await expect(add()).resolves.toEqual({ error: "failed" })
     expect(redirect).not.toHaveBeenCalled()
     expect(removeAuthToken).not.toHaveBeenCalled()
   })

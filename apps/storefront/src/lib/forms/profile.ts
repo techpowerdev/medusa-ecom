@@ -1,5 +1,6 @@
 import * as z from "zod/mini"
 
+import { minPasswordLength } from "@lib/forms/auth"
 import { valueMissingMessage } from "@lib/util/field-validation"
 import { trimInvisible } from "@lib/util/trim-invisible"
 
@@ -30,6 +31,7 @@ export const profilePhoneSchema = z.object({
 // profile-password ไม่มี server action (TODO ของ starter) — ตรวจฝั่ง client เท่านั้น (กฎ 94)
 export const profilePasswordSchema = z.object({
   old_password: requiredPassword("รหัสผ่านเดิม"),
-  new_password: requiredPassword("รหัสผ่านใหม่"),
+  // SFUI-29 (กฎ 113b): ขั้นต่ำ 8 ตัวเฉพาะรหัสใหม่ — รหัสเดิมของบัญชีเก่าอาจสั้นกว่า
+  new_password: requiredPassword("รหัสผ่านใหม่").check(minPasswordLength("รหัสผ่านใหม่", (v) => v.length === 0)),
   confirm_password: requiredPassword("ยืนยันรหัสผ่าน"),
 })

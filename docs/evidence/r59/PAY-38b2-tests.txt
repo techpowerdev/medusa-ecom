@@ -1,0 +1,85 @@
+# PAY-38b2 (AC-317) — ผล test ของ builder (ฐาน origin/develop 2d58ae1d)
+# stack ในเครื่อง: backend prod build :9214 (DB medusa_pay38b2), storefront prod build :8214, Stripe test mode + stripe listen (events ชุดเดียวกับ CI)
+
+## GREEN — e2e/pay-38-stock-check-before-charge.spec.ts (storefront ของ develop 2d58ae1d)
+Running 4 tests using 1 worker
+  ✓  1 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:130:5 › AC-317 (ก)(ค) บัตร: สต็อกหมดระหว่างขั้น review → ไม่ตัดเงิน + ข้อความไทย → ตั้งสต็อกกลับ → จ่ายได้ (11.1s)
+  ✓  2 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:173:5 › AC-317 (ข)(ค) พร้อมเพย์: สต็อกหมดระหว่างขั้น review → ไม่แสดง QR ไม่ confirm PI → ตั้งสต็อกกลับ → QR แสดง (7.4s)
+  ✓  3 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:219:5 › AC-317 (ง) flash total_cap เต็มระหว่างขั้น review (บัตร) → ไม่ตัดเงิน + FLASH_SOLD_OUT_MESSAGE → คิดราคาปกติ → จ่ายใหม่ได้ (15.1s)
+  ✓  4 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:288:5 › AC-317 (จ) สิทธิ์ต่อคนเกินระหว่างขั้น review (พร้อมเพย์) → ไม่แสดง QR ไม่ confirm PI + FLASH_LIMIT_EXCEEDED_MESSAGE → ราคาปกติ (8.2s)
+  4 passed (42.5s)
+
+## GREEN --repeat-each=3 --workers=1
+Running 12 tests using 1 worker
+  ✓   1 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:130:5 › AC-317 (ก)(ค) บัตร: สต็อกหมดระหว่างขั้น review → ไม่ตัดเงิน + ข้อความไทย → ตั้งสต็อกกลับ → จ่ายได้ (9.9s)
+  ✓   2 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:173:5 › AC-317 (ข)(ค) พร้อมเพย์: สต็อกหมดระหว่างขั้น review → ไม่แสดง QR ไม่ confirm PI → ตั้งสต็อกกลับ → QR แสดง (8.2s)
+  ✓   3 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:219:5 › AC-317 (ง) flash total_cap เต็มระหว่างขั้น review (บัตร) → ไม่ตัดเงิน + FLASH_SOLD_OUT_MESSAGE → คิดราคาปกติ → จ่ายใหม่ได้ (15.6s)
+  ✓   4 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:288:5 › AC-317 (จ) สิทธิ์ต่อคนเกินระหว่างขั้น review (พร้อมเพย์) → ไม่แสดง QR ไม่ confirm PI + FLASH_LIMIT_EXCEEDED_MESSAGE → ราคาปกติ (7.0s)
+  ✓   5 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:130:5 › AC-317 (ก)(ค) บัตร: สต็อกหมดระหว่างขั้น review → ไม่ตัดเงิน + ข้อความไทย → ตั้งสต็อกกลับ → จ่ายได้ (11.6s)
+  ✓   6 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:173:5 › AC-317 (ข)(ค) พร้อมเพย์: สต็อกหมดระหว่างขั้น review → ไม่แสดง QR ไม่ confirm PI → ตั้งสต็อกกลับ → QR แสดง (24.5s)
+  ✓   7 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:219:5 › AC-317 (ง) flash total_cap เต็มระหว่างขั้น review (บัตร) → ไม่ตัดเงิน + FLASH_SOLD_OUT_MESSAGE → คิดราคาปกติ → จ่ายใหม่ได้ (14.9s)
+  ✓   8 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:288:5 › AC-317 (จ) สิทธิ์ต่อคนเกินระหว่างขั้น review (พร้อมเพย์) → ไม่แสดง QR ไม่ confirm PI + FLASH_LIMIT_EXCEEDED_MESSAGE → ราคาปกติ (7.6s)
+  ✓   9 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:130:5 › AC-317 (ก)(ค) บัตร: สต็อกหมดระหว่างขั้น review → ไม่ตัดเงิน + ข้อความไทย → ตั้งสต็อกกลับ → จ่ายได้ (9.1s)
+  ✓  10 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:173:5 › AC-317 (ข)(ค) พร้อมเพย์: สต็อกหมดระหว่างขั้น review → ไม่แสดง QR ไม่ confirm PI → ตั้งสต็อกกลับ → QR แสดง (8.3s)
+  ✓  11 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:219:5 › AC-317 (ง) flash total_cap เต็มระหว่างขั้น review (บัตร) → ไม่ตัดเงิน + FLASH_SOLD_OUT_MESSAGE → คิดราคาปกติ → จ่ายใหม่ได้ (14.6s)
+  ✓  12 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:288:5 › AC-317 (จ) สิทธิ์ต่อคนเกินระหว่างขั้น review (พร้อมเพย์) → ไม่แสดง QR ไม่ confirm PI + FLASH_LIMIT_EXCEEDED_MESSAGE → ราคาปกติ (7.1s)
+  12 passed (2.3m)
+# หมายเหตุ: รันครั้งแรกด้วย 3 workers ขนาน มี 1 ล้มเพราะ createFlashProduct ได้ handle ซ้ำ (Date.now() เดียวกันข้าม worker) — CI ใช้ workers=1
+
+## RED — spec เดียวกันกับ storefront ก่อน PAY-38b1 (e2fb128a) + backend ปัจจุบัน
+# (ก)(ง) บัตร: ไม่มี server action checkCartInventory ให้รอ (หน้าเรียก confirmPayment ตรง = ตัดเงิน) → test timeout
+# (ข)(จ) พร้อมเพย์: ไม่มีข้อความ/notice (QR เปิดแทน) → element not found
+Running 4 tests using 1 worker
+  ✘  1 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:130:5 › AC-317 (ก)(ค) บัตร: สต็อกหมดระหว่างขั้น review → ไม่ตัดเงิน + ข้อความไทย → ตั้งสต็อกกลับ → จ่ายได้ (4.0m)
+  ✘  2 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:173:5 › AC-317 (ข)(ค) พร้อมเพย์: สต็อกหมดระหว่างขั้น review → ไม่แสดง QR ไม่ confirm PI → ตั้งสต็อกกลับ → QR แสดง (13.7s)
+  ✘  3 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:219:5 › AC-317 (ง) flash total_cap เต็มระหว่างขั้น review (บัตร) → ไม่ตัดเงิน + FLASH_SOLD_OUT_MESSAGE → คิดราคาปกติ → จ่ายใหม่ได้ (5.0m)
+  ✘  4 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:288:5 › AC-317 (จ) สิทธิ์ต่อคนเกินระหว่างขั้น review (พร้อมเพย์) → ไม่แสดง QR ไม่ confirm PI + FLASH_LIMIT_EXCEEDED_MESSAGE → ราคาปกติ (25.2s)
+    Error: page.screenshot: Target page, context or browser has been closed
+    test-results/pay-38-stock-check-before--72e5d-ย-→-ตั้งสต็อกกลับ-→-จ่ายได้-chromium/test-failed-1.png
+    Error: expect(locator).toHaveText(expected) failed
+    Expected: "สินค้าบางรายการในตะกร้ามีไม่พอแล้ว ระบบยังไม่ได้ตัดเงิน กรุณาแก้ไขตะกร้าแล้วชำระเงินใหม่"
+    Error: element(s) not found
+    test-results/pay-38-stock-check-before--79404-I-→-ตั้งสต็อกกลับ-→-QR-แสดง-chromium/test-failed-1.png
+    Error: apiRequestContext.post: Target page, context or browser has been closed
+    test-results/pay-38-stock-check-before--29d05-→-คิดราคาปกติ-→-จ่ายใหม่ได้-chromium/test-failed-1.png
+    Error: expect(locator).toHaveText(expected) failed
+    Expected: "สิทธิ์ราคาแฟลชเซลของคุณถูกใช้กับคำสั่งซื้ออื่นแล้ว ระบบปรับราคาส่วนที่เกินเป็นราคาปกติ กรุณาตรวจสอบยอดแล้วยืนยันอีกครั้ง"
+    Error: element(s) not found
+    test-results/pay-38-stock-check-before--b2d79-EXCEEDED-MESSAGE-→-ราคาปกติ-chromium/test-failed-1.png
+  4 failed
+
+## Regression (4 workers) — payments, fs-22, pay-9, fs-38, pay-27
+Running 19 tests using 4 workers
+  ✓   4 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:161:5 › (f) manual payment ขั้น review ใส่โค้ด → review-payment-reset-notice → เลือกวิธีใหม่แล้วชำระได้ (5.7s)
+  ✓   5 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:179:5 › (g) manual: ใส่โค้ดแล้ว URL ยัง step=review ตลอด 5 วินาที (server ไม่ redirect) → reload → step=payment ไม่มี notice (10.1s)
+  ✓   2 [chromium] › e2e/fs-22-refunded-notice.spec.ts:80:5 › AC-29 (a): ชิ้นสุดท้ายถูกซื้อไประหว่างอยู่ขั้น review → จ่ายด้วยบัตร → checkout-refunded-notice และ Stripe คืนเงินจริง (16.6s)
+  ✓   7 [chromium] › e2e/fs-22-refunded-notice.spec.ts:114:5 › AC-29 (b): total_cap ของ flash ครบระหว่างอยู่ขั้น review → จ่ายด้วยบัตร → checkout-refunded-notice (8.9s)
+  ✓   3 [chromium] › e2e/pay-9-refunded-cart-repay.spec.ts:72:5 › AC-22c: ใช้สิทธิ์ flash จาก cart อื่นระหว่างอยู่หน้า review → จ่ายด้วยบัตรแล้วถูกคืนเงิน → จ่ายใหม่ใน cart เดิม → order captured มี payment collection ชุดเดียว (26.5s)
+  ✘   1 [chromium] › e2e/fs-38-cart-reprice-retry.spec.ts:52:5 › AC-45: หลัง race ทางบัตร (FLASH_LIMIT_EXCEEDED + คืนเงิน) เปิด /th/cart ทันที → ภายใน 15 วินาทีแถว × 1 / × 1 และยอด = API โดยไม่ reload (26.7s)
+  ✓   8 [chromium] › e2e/payments.spec.ts:49:5 › AC-9: session บัตรจาก checkout → PaymentIntent มี payment_method_types ['card']; PromptPay → ['promptpay'] (8.1s)
+  ✓   6 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:208:7 › (a) 1280px: ใส่โค้ดระหว่างแสดง QR → QR ใหม่ยอดใหม่ + promptpay-amount-changed → จ่ายได้ order ยอดใหม่ (26.6s)
+  ✓   9 [chromium] › e2e/payments.spec.ts:91:7 › บัตร (Stripe Elements) › AC-1: บัตร 4242 → order สำเร็จ payment_status=captured (10.6s)
+  ✓  11 [chromium] › e2e/payments.spec.ts:109:7 › บัตร (Stripe Elements) › AC-2: บัตร 3DS (4000 0027 6000 3184) → 3DS modal → สำเร็จ (21.1s)
+  ✓  10 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:208:7 › (a) 375px: ใส่โค้ดระหว่างแสดง QR → QR ใหม่ยอดใหม่ + promptpay-amount-changed → จ่ายได้ order ยอดใหม่ (25.6s)
+  ✓  12 [chromium] › e2e/payments.spec.ts:136:7 › บัตร (Stripe Elements) › AC-3: บัตรถูกปฏิเสธ (4000 0000 0000 0002) → แสดง error, ไม่สร้าง order, cart ยังอยู่ (11.1s)
+  ✓  13 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:240:5 › (b) ใส่โค้ดแล้วลบโค้ดติดกัน → QR เดียวของยอดล่าสุด, PI ก่อนหน้า canceled, ไม่ confirm secret เก่า (17.1s)
+  ✓  14 [chromium] › e2e/payments.spec.ts:169:7 › PromptPay (QR + polling) › AC-4: แสดง QR → authorize test payment → webhook → order captured (22.1s)
+  ✓  15 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:269:5 › (c) จ่าย QR เดิมแล้วก่อนใส่โค้ด → 409 ข้อความกฎข้อ 30d, ไม่สร้าง session ใหม่, ภายใน 30 วินาทีได้ order ยอดเดิม (17.3s)
+  ✓  17 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:300:5 › (d) โค้ดที่ใช้ไม่ได้ (ยอดเท่าเดิม) → QR เดิม (PI เดิม) แสดงต่อ ไม่มี promptpay-amount-changed (7.5s)
+  ✓  16 [chromium] › e2e/payments.spec.ts:226:7 › PromptPay (QR + polling) › AC-5: ไม่ชำระภายใน 10 นาที → session ถูกยกเลิก, cart ยังใช้งานได้ (12.2s)
+  ✓  18 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:321:5 › (e) หลัง QR ใหม่ กดแก้วิธีชำระ เลือกบัตร 4242 → ได้ order และ PI พร้อมเพย์ล่าสุด canceled (17.8s)
+  ✓  19 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:343:5 › (h) บัตร: ขั้น review มี session บัตร (ยังไม่ confirm) → ใส่โค้ด → notice ไม่ redirect → เลือกบัตรใหม่ 4242 → order ยอดใหม่ (10.7s)
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "1"
+    Error: element(s) not found
+    test-results/fs-38-cart-reprice-retry-A-50bac--1-และยอด-API-โดยไม่-reload-chromium/test-failed-1.png
+  1 failed
+  18 passed (2.3m)
+# fs-38 ล้มเฉพาะตอนรันขนาน 4 workers (toHaveAttribute data-quantity ภายใน 15 วินาที) → รันซ้ำ --workers=1:
+Running 1 test using 1 worker
+  ✓  1 [chromium] › e2e/fs-38-cart-reprice-retry.spec.ts:52:5 › AC-45: หลัง race ทางบัตร (FLASH_LIMIT_EXCEEDED + คืนเงิน) เปิด /th/cart ทันที → ภายใน 15 วินาทีแถว × 1 / × 1 และยอด = API โดยไม่ reload (20.4s)
+  1 passed (20.9s)
+
+## e2e unit (project unit) + lint/typecheck
+  359 passed (2.9s)
+pnpm lint && pnpm typecheck: exit 0 (0 errors; warnings เดิมของ repo)

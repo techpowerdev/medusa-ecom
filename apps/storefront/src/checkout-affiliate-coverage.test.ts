@@ -29,6 +29,12 @@ const POLL_ALLOW_LIST: Record<string, string> = {
   // PAY-14 (spec 06 กฎข้อ 16 d)
   "payment-container/index.tsx#StripeCardFields":
     "ก่อน mount Payment Element อ่านสถานะ PI ของ session ที่เลือกเพื่อตัดสินว่าห้าม mount (PI จบแล้ว) เท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ; การชำระจริงเริ่มที่ confirmPayment ใน syncAffiliateBefore (กฎ 31a)",
+  // PAY-38b1 (spec 06 กฎข้อ 38d0/d)
+  "payment-button/index.tsx#StripePaymentButton.handlePayment":
+    "ก่อนตรวจสต็อก อ่านสถานะ PI ของ session บัตรเพื่อตัดสินว่าจ่ายแล้ว (ไปทาง placeOrder เดิม) หรือต้องตรวจก่อนเท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ; การชำระจริงเริ่มที่ confirmPayment ใน syncAffiliateBefore ในฟังก์ชันเดียวกัน (กฎ 31a)",
+  // PAY-38c (spec 06 กฎข้อ 38i(2)–(3))
+  "promptpay-payment/index.tsx#PromptPayCheckout.recheckStock.intentStatus":
+    "ตรวจซ้ำระหว่างแสดง QR (sync แล้วใน showQr กฎ 31b) อ่านสถานะ PI เพื่อตัดสินว่าจ่ายแล้ว (รอ order) หรือต้องตรวจ/หลังยกเลิกล้มเท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ",
 }
 
 /**

@@ -111,7 +111,11 @@ test("AC-42, AC-56: UCP, cart/resume และหน้า order transfer → 40
     expect((await request.post("/ucp/v1/cart", { data: {} })).status()).toBe(404)
     const home = await request.get(`/${CC}`)
     expect(home.headers()["link"] ?? "").not.toMatch(/ucp/i)
-    expect((await request.get("/.well-known/ucp", { maxRedirects: 0 })).status()).toBe(404)
+    // SEC-3 (spec 07 กฎข้อ 31a): path ที่มี `.` แต่ไม่ใช่ไฟล์ root ส่วนเดียวเข้าสาขาปกติ → 307 ไป /th/.well-known/ucp แล้วปลายทาง 404
+    const wellKnown = await request.get("/.well-known/ucp", { maxRedirects: 0 })
+    expect(wellKnown.status()).toBe(307)
+    expect(new URL(wellKnown.headers()["location"], "http://storefront").pathname).toBe(`/${CC}/.well-known/ucp`)
+    expect((await request.get("/.well-known/ucp")).status()).toBe(404)
     expect((await request.get(`/${CC}/cart/resume/cart_any`, { maxRedirects: 0 })).status()).toBe(404)
   })
 
