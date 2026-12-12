@@ -1,0 +1,170 @@
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { Modules } from "@medusajs/framework/utils"
+import { registerCustomer } from "../helpers/customer"
+import { lineIdToken, useLineMock } from "../helpers/line"
+
+jest.setTimeout(120 * 1000)
+
+// LINE-5a (docs/spec/11-line-login.md AC-332; กฎ 10, 4a, 20; ADR-048 D3) — เชื่อม LINE เข้าบัญชีเดิม + สถานะ
+useLineMock()
+
+const PASSWORD = "Secret-PW1"
+
+type Res = { status: number; data: any }
+// ห่อ error ของ axios (circular) เป็นค่าธรรมดา — CLAUDE.md บทเรียน
+const settle = (request: Promise<{ status: number; data: unknown }>): Promise<Res> =>
+  request.then(
+    (r) => ({ status: r.status, data: r.data }),
+    (e: { response?: { status: number; data: unknown } }) => ({ status: e.response?.status ?? 0, data: e.response?.data })
+  )
+
+// setup ที่ล้มต้องไม่ปล่อย error ของ axios ออกจาก test
+const plain = <T>(work: () => Promise<T>): Promise<T> =>
+  work().catch((e: { response?: { status: number; data: unknown } }) => {
+    throw new Error(`${e.response?.status} ${JSON.stringify(e.response?.data)}`)
+  })
+
+const claims = (token: string) => JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"))
+
+type Actor = { token: string; id: string }
+
+medusaIntegrationTestRunner({
+  testSuite: ({ api, getContainer }) => {
+    const auth = () => getContainer().resolve(Modules.AUTH)
+    let publishableKey: string
+
+    beforeEach(async () => {
+      const [key] = await getContainer()
+        .resolve(Modules.API_KEY)
+        .createApiKeys([{ title: "line-5a", type: "publishable", created_by: "line-5a" }])
+      publishableKey = key.token
+    })
+
+    const actors = {
+      customer: {
+        path: "/store/customers/me/line",
+        headers: (token?: string) => ({
+          headers: { "x-publishable-api-key": publishableKey, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        }),
+        create: (name: string): Promise<Actor> => plain(async () => {
+          const { token, customerId } = await registerCustomer(api, publishableKey, `${name}@example.com`, PASSWORD)
+          return { token, id: customerId }
+        }),
+      },
+      affiliate: {
+        path: "/affiliate/me/line",
+        headers: (token?: string) => ({ headers: token ? { authorization: `Bearer ${token}` } : {} }),
+        create: (name: string): Promise<Actor> => plain(async () => {
+          const email = `${name}@example.com`
+          const { data: reg } = await api.post("/auth/affiliate/emailpass/register", { email, password: PASSWORD })
+          const { data } = await api.post(
+            "/affiliate/register",
+            { name, code: name },
+            { headers: { authorization: `Bearer ${reg.token}` } }
+          )
+          const { data: login } = await api.post("/auth/affiliate/emailpass", { email, password: PASSWORD })
+          return { token: login.token, id: data.affiliate.id }
+        }),
+      },
+    } as const
+
+    describe.each(["customer", "affiliate"] as const)("AC-332 เชื่อม LINE ที่ %s (กฎ 10)", (actorType) => {
+      const { path, headers, create } = actors[actorType]
+      const link = (actor: Actor, payload: Parameters<typeof lineIdToken>[0]) =>
+        settle(api.post(path, { id_token: lineIdToken(payload) }, headers(actor.token)))
+      const status = (actor: Actor) => settle(api.get(path, headers(actor.token)))
+      const lineIdentity = async (sub: string) =>
+        (await auth().listProviderIdentities({ provider: "line", entity_id: sub }, { relations: ["auth_identity"] }))[0]
+
+      it("ไม่มี token → 401 (ไม่มี guest)", async () => {
+        expect((await settle(api.get(path, headers()))).status).toBe(401)
+        expect((await settle(api.post(path, { id_token: lineIdToken({ sub: "U-guest" }) }, headers()))).status).toBe(401)
+      })
+
+      it("emailpass เชื่อม → 200 แล้ว POST /auth/<actor>/line ได้ actor นี้, GET = { linked: true, password_login: true }", async () => {
+        const actor = await create("line5a-owner")
+        expect((await status(actor)).data).toEqual({ linked: false, password_login: true })
+
+        const res = await link(actor, { sub: "U-link", name: "Link Me" })
+        expect(res.status).toBe(200)
+        expect(res.data).toEqual({ linked: true })
+
+        const login = await settle(api.post(`/auth/${actorType}/line`, { id_token: lineIdToken({ sub: "U-link" }) }))
+        expect(login.status).toBe(200)
+        expect(claims(login.data.token)).toEqual(
+          expect.objectContaining({ actor_id: actor.id, actor_type: actorType, auth_provider: "line" })
+        )
+        const after = await status(actor)
+        expect(after.status).toBe(200)
+        expect(after.data).toEqual({ linked: true, password_login: true })
+      })
+
+      it("verify ปฏิเสธ → 400 LINE_ID_TOKEN_INVALID ไม่ผูก", async () => {
+        const actor = await create("line5a-reject")
+        const expired = await link(actor, { sub: "U-expired", exp: Math.floor(Date.now() / 1000) - 60 })
+        const tooLong = await settle(api.post(path, { id_token: "x".repeat(4097) }, headers(actor.token)))
+
+        for (const res of [expired, tooLong]) {
+          expect(res.status).toBe(400)
+          expect(res.data).toEqual(expect.objectContaining({ type: "invalid_data", code: "LINE_ID_TOKEN_INVALID" }))
+        }
+        expect((await status(actor)).data).toEqual({ linked: false, password_login: true })
+      })
+
+      it("LINE ผูก actor อื่นแล้ว หรือ actor มี LINE อยู่แล้ว → 400 LINE_ALREADY_LINKED", async () => {
+        const first = await create("line5a-first")
+        const second = await create("line5a-second")
+        expect((await link(first, { sub: "U-taken" })).status).toBe(200)
+
+        const taken = await link(second, { sub: "U-taken" })
+        expect(taken.status).toBe(400)
+        expect(taken.data).toEqual(expect.objectContaining({ type: "invalid_data", code: "LINE_ALREADY_LINKED" }))
+        expect((await lineIdentity("U-taken")).auth_identity!.app_metadata).toEqual({ [`${actorType}_id`]: first.id })
+
+        const another = await link(first, { sub: "U-another" })
+        expect(another.status).toBe(400)
+        expect(another.data).toEqual(expect.objectContaining({ code: "LINE_ALREADY_LINKED" }))
+        expect((await lineIdentity("U-another")).auth_identity!.app_metadata ?? {}).toEqual({})
+      })
+
+      it("สอง request พร้อมกัน (LINE สองคน actor เดียว) → 200 หนึ่ง 400 หนึ่ง", async () => {
+        const actor = await create("line5a-race")
+        const results = await Promise.all([link(actor, { sub: "U-race-1" }), link(actor, { sub: "U-race-2" })])
+
+        expect(results.map((r) => r.status).sort()).toEqual([200, 400])
+        expect(results.find((r) => r.status === 400)!.data).toEqual(expect.objectContaining({ code: "LINE_ALREADY_LINKED" }))
+        const linked = (
+          await Promise.all(["U-race-1", "U-race-2"].map(async (sub) => (await lineIdentity(sub)).auth_identity!.app_metadata))
+        ).filter((meta) => meta?.[`${actorType}_id`] === actor.id)
+        expect(linked).toHaveLength(1)
+      })
+
+      it("รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock", async () => {
+        const actor = await create("line5a-busy")
+        const locking = getContainer().resolve(Modules.LOCKING)
+        const key = `auth-link:${actorType}:${actor.id}`
+        await locking.acquire(key, { ownerId: "line-5a-test", expire: 30 })
+
+        const busy = await link(actor, { sub: "U-busy" })
+        expect(busy.status).toBe(400)
+        expect(busy.data).toEqual(expect.objectContaining({ type: "invalid_data", code: "LINE_LINK_BUSY" }))
+
+        await locking.release(key, { ownerId: "line-5a-test" })
+        expect((await link(actor, { sub: "U-busy" })).status).toBe(200)
+      })
+    })
+
+    it("กฎ 20 / D3: LINE เดียวผูกทั้ง customer และ affiliate ได้ (identity เดียว key แยก)", async () => {
+      const customer = await actors.customer.create("line5a-both")
+      const affiliate = await actors.affiliate.create("line5a-aff-both")
+      const idToken = lineIdToken({ sub: "U-both" })
+
+      expect((await settle(api.post(actors.customer.path, { id_token: idToken }, actors.customer.headers(customer.token)))).status).toBe(200)
+      expect((await settle(api.post(actors.affiliate.path, { id_token: idToken }, actors.affiliate.headers(affiliate.token)))).status).toBe(200)
+
+      const identities = await auth().listProviderIdentities({ provider: "line", entity_id: "U-both" }, { relations: ["auth_identity"] })
+      expect(identities).toHaveLength(1)
+      expect(identities[0].auth_identity!.app_metadata).toEqual({ customer_id: customer.id, affiliate_id: affiliate.id })
+    })
+  },
+})

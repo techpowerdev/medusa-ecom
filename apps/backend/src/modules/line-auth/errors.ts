@@ -1,3 +1,9 @@
 // error code ของ LINE login (spec 11 "API routes", ADR-028: 400 `invalid_data` + `code`)
 // กฎ 7d / 9: identity LINE ยังไม่มีอีเมล (จาก LINE หรือยืนยันแล้ว) จึงสร้าง customer/affiliate ไม่ได้
 export const LINE_EMAIL_NOT_VERIFIED = "LINE_EMAIL_NOT_VERIFIED"
+// กฎ 10: id_token ไม่ผ่านการตรวจกับ LINE (กฎ 2–3) ตอนเชื่อมบัญชี
+export const LINE_ID_TOKEN_INVALID = "LINE_ID_TOKEN_INVALID"
+// กฎ 10: identity LINE ผูก actor ชนิดเดียวกันแล้ว หรือ actor มี identity `line` อยู่แล้ว
+export const LINE_ALREADY_LINKED = "LINE_ALREADY_LINKED"
+// spec 11 Non-functional: รอ lock `auth-link:*` เกิน timeout → ให้ storefront บอกให้ลองใหม่ (ไม่ใช่ 500)
+export const LINE_LINK_BUSY = "LINE_LINK_BUSY"
