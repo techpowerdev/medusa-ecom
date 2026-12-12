@@ -1,4 +1,5 @@
-import { MiddlewareRoute, validateAndTransformQuery } from "@medusajs/framework/http"
+import { authenticate, MiddlewareRoute, validateAndTransformBody, validateAndTransformQuery } from "@medusajs/framework/http"
+import { PostLineLinkSchema } from "../../../line-link"
 import { StoreGetFlashSaleAllocationsParams, StoreGetFlashSaleAllowanceParams } from "../../flash-sales/validators"
 
 // route ของเราใต้ `/store/customers/me/*` — auth ของ customer มาจาก middleware `/store/customers/me*` ของ Medusa
@@ -14,5 +15,15 @@ export const storeCustomerMeMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/store/customers/me/flash-sales/allocations",
     middlewares: [validateAndTransformQuery(StoreGetFlashSaleAllocationsParams, {})],
+  },
+  // LINE-5a (spec 11 กฎ 10): authenticate ซ้ำกับของ Medusa — route ใหม่ที่เปลี่ยนข้อมูลต้องประกาศเอง (CLAUDE.md ข้อ 5)
+  {
+    matcher: "/store/customers/me/line",
+    middlewares: [authenticate("customer", ["session", "bearer"])],
+  },
+  {
+    method: ["POST"],
+    matcher: "/store/customers/me/line",
+    middlewares: [validateAndTransformBody(PostLineLinkSchema)],
   },
 ]
