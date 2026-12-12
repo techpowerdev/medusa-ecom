@@ -1,0 +1,56 @@
+# LINE-4 — affiliate กับ LINE: แหล่งอีเมล + ตรวจซ้ำ + /affiliate/line-email/{request,confirm} (spec 11 AC-330, AC-331)
+# วันที่ 2026-12-13, Medusa 2.23.1, Node 22.23.4
+
+## Red (ก่อนเขียนโค้ด)
+## unit src/api/affiliate/__tests__/portal-matcher.unit.spec.ts — 4 failed, 13 passed
+#   /affiliate/line-email/{request,confirm} (รวมตัวพิมพ์ใหญ่/slash ท้าย) ยังถูก AFFILIATE_PORTAL_MATCHER จับ (ต้องมี affiliate)
+## integration integration-tests/http/affiliate-line.spec.ts — 4 failed, 2 passed
+#   register ด้วย LINE → 400 "Auth identity has no emailpass email" (ไม่มี code) แทน 200 / LINE_EMAIL_NOT_VERIFIED / LINE_EMAIL_ACCOUNT_EXISTS
+#   2 เคสที่ผ่านตั้งแต่แรก: `email` ใน body → 400 (validator strict เดิม) และ 401 ของ /affiliate/line-email/* (matcher เดิมบังคับ actor) — regression
+
+## integration หลังแก้ (worker mode แบบ CI: JWT_SECRET=test, 3 ไฟล์ใน jest worker)
+## TEST_TYPE=integration:http jest --forceExit --verbose integration-tests/http/{affiliate-line,affiliate-auth,line-email-confirm}.spec.ts
+PASS integration-tests/http/line-email-confirm.spec.ts (33.572 s)
+      ✓ ไม่มี token → 401 (ไม่มี guest)
+      ✓ (1) OTP ของ A ที่ B ส่ง → INVALID ไม่แตะแถว/metadata; (2) A ถูก → 200 อีเมลยืนยันแล้ว; (3) ซ้ำ → INVALID; (7) สมัคร customer
+      ✓ (4) POST /auth/verification/confirm ของ Medusa ด้วย code_provider line_otp (มี/ไม่มี token) → 400 ไม่ verify; (11) ไม่มี code_provider → ไม่ verify แถว line_otp
+      ✓ (5) ผิด 4 ครั้ง → INVALID, ครั้งที่ 5 → LOCKED, ถูกแล้วก็ LOCKED; ขอใหม่ → ยืนยันได้; (6) รหัสผิดไม่เขียน metadata แต่ attempts คงอยู่
+      ✓ (8) เกิน 900 วิ → EXPIRED และไม่มีอีเมล
+      ✓ (10) ขอ X → Y → X: OTP ของ Y → INVALID, OTP ล่าสุดของ X ยืนยันได้
+      ✓ (9) login LINE ของ A ยิงพร้อมกับ confirm ของ A (หลายรอบ) → อีเมลที่ยืนยันไม่ถูกทับ
+      ✓ รอ lock auth-link:<identity> หมดเวลา → 400 LINE_LINK_BUSY ไม่นับผิด ไม่ตั้งอีเมล; ปล่อยแล้วยืนยันได้
+      ✓ ตั้งอีเมลล้มหลัง verify → compensation คืน verified_at = null; ส่งรหัสเดิมซ้ำได้
+      ✓ identity emailpass (ไม่มีแถว) → INVALID; LINE ที่ผูก customer แล้ว (มีแถว active) → 400 LINE_EMAIL_NOT_ALLOWED ไม่ verify
+      ✓ ยิงรหัสผิดวนซ้ำ (จนแถว locked) 2 สายพร้อมสมัคร customer 3 สาย → ไม่มี customer อีเมลเหยื่อ ไม่มีการเขียน user_metadata
+      ✓ AC-327 อีเมลตรง (ต่างตัวพิมพ์) → 200 ตัวเล็ก, refresh ได้ customer; อีเมลอื่น → 401 ไม่มี customer
+      ✓ AC-329 อีเมลซ้ำ customer emailpass → duplicate_error, customer เดิม 1 แถว, identity ไม่มี customer_id
+PASS integration-tests/http/affiliate-auth.spec.ts (10.305 s)
+      ✓ registers an affiliate as pending without creating a customer
+      ✓ logs in at /auth/affiliate/emailpass and reads /affiliate/me
+      ✓ returns has_payout_info for payout_info {"bank_name": "x"} as true without payout_info (AC-39)
+      ✓ returns has_payout_info for payout_info null as false without payout_info (AC-39)
+      ✓ returns has_payout_info for payout_info {} as false without payout_info (AC-39)
+      ✓ rejects registering twice with the same auth identity
+      ✓ rejects a duplicate affiliate code
+      ✓ rejects a reserved affiliate code and accepts a similar non-reserved code (AC-53)
+      ✓ rejects an email field in the register body and creates no affiliate (AC-15)
+      ✓ requires authentication to register an affiliate
+      ✓ returns 401 on /affiliate/me without a token
+      ✓ returns 401 on /affiliate/me for a customer token
+      ✓ does not let a customer token register as an affiliate
+PASS integration-tests/http/affiliate-line.spec.ts (9.299 s)
+      ✓ LINE ส่งอีเมล → 200 อีเมลของ LINE (ตัวเล็ก) และผูก affiliate_id
+      ✓ `email` ใน body → 400 ไม่สร้าง affiliate (spec 05 กฎ 13)
+      ✓ ไม่มีอีเมล → LINE_EMAIL_NOT_VERIFIED; ยืนยันผ่าน /affiliate/line-email/{request,confirm} แล้ว → 200 อีเมลที่ยืนยัน
+      ✓ อีเมลซ้ำ affiliate emailpass เดิม → LINE_EMAIL_ACCOUNT_EXISTS ไม่สร้าง ไม่ auto-link (Q-R60-2)
+      ✓ /affiliate/line-email/* ไม่มี token หรือ token customer → 401 (spec 05 กฎ 18, กฎ 20d)
+      ✓ อีเมลที่ยืนยันตอนสมัคร customer ใช้สมัคร affiliate ได้โดยไม่ขอรหัสใหม่; token แยก actor
+Tests:       32 passed, 32 total
+
+## regression: integration-tests/http/affiliate-portal.spec.ts — PASS 16/16
+
+## unit: pnpm --filter backend test:unit
+Test Suites: 154 passed, 154 total
+Tests:       3055 passed, 3055 total
+
+## pnpm lint (0 errors; warnings เดิมของ develop) && pnpm typecheck (Done) && pnpm --filter backend build (สำเร็จ)

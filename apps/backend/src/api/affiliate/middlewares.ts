@@ -9,6 +9,7 @@ import {
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { PostLineLinkSchema } from "../line-link"
+import { PostLineEmailConfirmSchema, PostLineEmailRequestSchema } from "../store/customers/line-email/middlewares"
 import { AFFILIATE_CODE_RESERVED } from "../../modules/affiliate/errors"
 import { requireAffiliateStatus } from "./helpers"
 import {
@@ -20,10 +21,10 @@ import {
   RESERVED_CODE_MESSAGE,
 } from "./validators"
 
-// กฎ 18: ทุก route ใต้ /affiliate/* ยกเว้น register — regex เพราะ matcher ซ้อนกันทำงานทั้งคู่
+// กฎ 18: ทุก route ใต้ /affiliate/* ยกเว้น register และ line-email/{request,confirm} (LINE-4, spec 11 กฎ 7) — regex เพราะ matcher ซ้อนกันทำงานทั้งคู่
 // (`/affiliate/*` จะครอบ register ที่ต้องใช้ allowUnregistered); regex ถูกเรียงก่อน matcher แบบ static ของ Medusa
 // flag i: Express จับ route แบบไม่สนตัวพิมพ์ (`/AFFILIATE/me` ถึง route เดียวกัน) — review #110
-export const AFFILIATE_PORTAL_MATCHER = /^\/affiliate\/(?!register\/?$).+/i
+export const AFFILIATE_PORTAL_MATCHER = /^\/affiliate\/(?!(?:register|line-email\/(?:request|confirm))\/?$).+/i
 
 // CORE-84 (spec 01 กฎข้อ 140, ADR-028): error ของ zod validator ไม่มี code → ตรวจคำสงวนก่อน validate แล้วตอบ 400 พร้อม code
 // (refine ใน schema คงไว้ — AC-53 ของ spec 05 ตรวจ schema ตรง)
@@ -46,6 +47,23 @@ export const affiliatePortalMiddlewares: MiddlewareRoute[] = [
       authenticate("affiliate", ["session", "bearer"], { allowUnregistered: true }),
       rejectReservedAffiliateCode,
       validateAndTransformBody(PostAffiliateRegisterSchema),
+    ],
+  },
+  // LINE-4 (spec 11 กฎ 7): identity LINE ที่ยังไม่มี affiliate ยืนยันอีเมลก่อน register — workflow ของ LINE-3b/3c
+  {
+    method: ["POST"],
+    matcher: "/affiliate/line-email/request",
+    middlewares: [
+      authenticate("affiliate", ["session", "bearer"], { allowUnregistered: true }),
+      validateAndTransformBody(PostLineEmailRequestSchema),
+    ],
+  },
+  {
+    method: ["POST"],
+    matcher: "/affiliate/line-email/confirm",
+    middlewares: [
+      authenticate("affiliate", ["session", "bearer"], { allowUnregistered: true }),
+      validateAndTransformBody(PostLineEmailConfirmSchema),
     ],
   },
   {
