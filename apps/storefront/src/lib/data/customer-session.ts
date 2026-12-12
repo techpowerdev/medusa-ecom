@@ -3,7 +3,7 @@ import { FetchError } from "@medusajs/js-sdk"
 import { revalidateTag } from "next/cache"
 
 import { restoreActiveCart } from "./active-cart"
-import { getAuthHeaders, getCacheTag, getCartId, removeCartId, setAuthToken } from "./cookies"
+import { getAuthHeaders, getCacheTag, getCartId, removeAuthToken, removeCartId, setAuthToken } from "./cookies"
 
 // LINE-6a (spec 11 กฎ 13b): ขั้นหลังได้ token ของ customer ใช้ร่วมระหว่าง `completeLogin` (emailpass) และล็อกอินด้วย LINE (`line-auth.ts`)
 // ไม่ใช่ "use server" — ไม่เปิดเป็น server action ให้ client เรียกด้วย token ใดๆ; ใช้ฝั่ง server เท่านั้นผ่าน `./cookies` (server-only) แบบ active-cart.ts
@@ -50,4 +50,34 @@ export async function establishCustomerSession(token: string, metadata: Record<s
   if (!(await transferCartCookie())) {
     await restoreActiveCart(metadata)
   }
+}
+
+/**
+ * LINE-6c (spec 11 กฎ 13a): customer ของ session ใน cookie ตอนนี้ — `undefined` = ไม่มี cookie token, `null` = มี token แต่ใช้ไม่ได้
+ * (401/ล้ม — ถือว่าไม่ตรงกับใคร), ไม่งั้น id ของ customer
+ */
+export async function currentSessionCustomerId(): Promise<string | null | undefined> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) return undefined
+  try {
+    return (await sdk.store.customer.retrieve({ fields: "id" }, headers)).customer.id
+  } catch {
+    return null
+  }
+}
+
+/**
+ * ล้าง session ของ customer ในเครื่องแบบ `signout`: cookie token + cookie cart แล้ว revalidate (ไม่ redirect)
+ * ใช้ร่วมระหว่าง `signout` และล็อกอินด้วย LINE บนเครื่องใช้ร่วม (LINE-6c — กฎ 13a)
+ */
+export async function clearCustomerSession() {
+  await removeAuthToken()
+
+  const customerCacheTag = await getCacheTag("customers")
+  revalidateTag(customerCacheTag, { expire: 0 })
+
+  await removeCartId()
+
+  const cartCacheTag = await getCacheTag("carts")
+  revalidateTag(cartCacheTag, { expire: 0 })
 }

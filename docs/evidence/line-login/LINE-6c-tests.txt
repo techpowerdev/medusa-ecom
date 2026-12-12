@@ -1,0 +1,130 @@
+# LINE-6c — ผล test (spec 11 AC-342, AC-343, AC-349, AC-355) — 2026-12-12T20:26Z
+# เครื่อง builder: storefront build แบบ CI e2e (NEXT_PUBLIC_LINE_LOGIN_ENABLED=true, NEXT_PUBLIC_LIFF_STUB=true, NEXT_PUBLIC_LINE_LIFF_ID=e2e-liff-id)
+# backend medusa develop + verify จำลอง tools/line-mock (LINE_API_BASE_URL) บน DB แยกของ builder; ไม่มี Redis
+
+## vitest (unit) — ไฟล์ของ task
+ ✓ src/lib/line/liff-client.test.ts > readFriendFlag > timeout = 3 วินาที
+ ✓ src/lib/line/liff-client.test.ts > readFriendFlag > getFriendship คืน { friendFlag: true } → ค่านั้น
+ ✓ src/lib/line/liff-client.test.ts > readFriendFlag > getFriendship คืน { friendFlag: false } → ค่านั้น
+ ✓ src/lib/line/liff-client.test.ts > readFriendFlag > getFriendship reject → undefined
+ ✓ src/lib/line/liff-client.test.ts > readFriendFlag > getFriendship throw แบบ sync → undefined
+ ✓ src/lib/line/liff-client.test.ts > readFriendFlag > ผลไม่ใช่ boolean ({"friendFlag":"true"}) → undefined
+ ✓ src/lib/line/liff-client.test.ts > readFriendFlag > ผลไม่ใช่ boolean ({}) → undefined
+ ✓ src/lib/line/liff-client.test.ts > readFriendFlag > ผลไม่ใช่ boolean (null) → undefined
+ ✓ src/lib/line/liff-client.test.ts > readFriendFlag > ค้างเกิน 3 วิ → undefined เมื่อครบ timeout
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > customer ที่ผูกแล้ว → ตั้ง session แล้วคืนปลายทาง return_to
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > /store/customers/me ตอบ 401 → no_account และไม่ตั้ง session
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > /store/customers/me ล้มแบบ 5xx → failed (ไม่ใช่ no_account)
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > /store/customers/me ล้มแบบ network → failed (ไม่ใช่ no_account)
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > แลก id_token ไม่สำเร็จ → failed ไม่ถาม customer; log ไม่มี id_token
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 15: friend_flag > friendFlag = true → ส่ง friend_flag ไปพร้อม id_token
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 15: friend_flag > friendFlag = false → ส่ง friend_flag ไปพร้อม id_token
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 15: friend_flag > friendFlag = undefined (ไม่ใช่ boolean) → ไม่มี friend_flag ใน body
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 15: friend_flag > friendFlag = "true" (ไม่ใช่ boolean) → ไม่มี friend_flag ใน body
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 15: friend_flag > friendFlag = 1 (ไม่ใช่ boolean) → ไม่มี friend_flag ใน body
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 15: friend_flag > friendFlag = null (ไม่ใช่ boolean) → ไม่มี friend_flag ใน body
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 13a: เครื่องใช้ร่วม > session เดิมเป็น customer เดียวกับ LINE → คง session (ไม่ล้าง)
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 13a: เครื่องใช้ร่วม > session เดิมเป็น customer อื่น → ล้าง token + cookie cart ก่อนตั้ง session ใหม่
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 13a: เครื่องใช้ร่วม > cookie token เดิมใช้ไม่ได้ (null) → ล้างก่อน
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 13a: เครื่องใช้ร่วม > ไม่มี session เดิม → ไม่ล้าง
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 13a: เครื่องใช้ร่วม > LINE ยังไม่มี customer + มี session เดิม → ล้าง session เดิม แล้ว no_account
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > กฎ 13a: เครื่องใช้ร่วม > แลก id_token ล้ม → ไม่แตะ session เดิม
+ Test Files  2 passed (2)
+      Tests  26 passed (26)
+
+## vitest (unit) — ทั้งชุด storefront
+ Test Files  216 passed (216)
+      Tests  2998 passed (2998)
+
+## playwright --project=unit e2e/line-6c-liff-loading.unit.spec.ts (AC-343 ส่วน static)
+  ✓  1 [unit] › e2e/line-6c-liff-loading.unit.spec.ts:31:5 › @line/liff ถูก import ที่ lib/line/liff-client.ts ไฟล์เดียว และเป็น import() แบบ dynamic (23ms)
+  ✓  2 [unit] › e2e/line-6c-liff-loading.unit.spec.ts:45:5 › liff-client ถูกเรียกเฉพาะจาก client component ของ LINE (หน้า LINE + component รับ liff.state) (15ms)
+  ✓  3 [unit] › e2e/line-6c-liff-loading.unit.spec.ts:61:5 › Dockerfile ของ storefront และ docker-compose.prod.yml ไม่ตั้ง NEXT_PUBLIC_LIFF_STUB (3ms)
+  ✓  4 [unit] › e2e/line-6c-liff-loading.unit.spec.ts:86:5 › .github/workflows/*: NEXT_PUBLIC_LIFF_STUB มีได้เฉพาะ job e2e ของ storefront (job ที่ build image release/deploy ไม่มี) (2ms)
+  4 passed (300ms)
+
+## playwright --project=unit ทั้งชุด
+  366 passed (4.0s)
+
+## playwright chromium — e2e ของ task + spec ที่อ้างหน้าที่แก้ (หน้าแรก /th, หน้า LINE, login/signout) — skipped 2 = Stripe test จริง (ไม่มี key ในเครื่อง)
+  ✓   1 [chromium] › e2e/core-30-login-return.spec.ts:30:5 › AC-123: หน้ากลุ่ม — ไม่ login กด join → login พร้อม return_to → กลับหน้ากลุ่ม ไม่มี membership ใหม่
+  ✓   4 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:34:5 › AC-207 (ก): JWT ใช้ไม่ได้ เปิด /th/account → หน้า login พร้อม notice, ไม่แสดงสถานะล็อกอิน, cookie ถูกล้าง
+  ✓   5 [chromium] › e2e/core-30-login-return.spec.ts:52:5 › AC-123: return_to ถูกแก้เป็น URL ภายนอก → login แล้วอยู่ที่ /th/account
+  ✓   2 [chromium] › e2e/core-97-nav-cart.spec.ts:26:7 › AC-194: ตะกร้าใน nav (กฎข้อ 153) › (a) Tab ผ่าน nav หยุดที่ตะกร้า 1 ครั้ง และ hover ยังเปิด dropdown
+  ✓   6 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:65:5 › AC-207 (ก): JWT ใช้ไม่ได้ กดลิงก์บัญชีใน nav (client navigation) → หน้า login พร้อม notice, cookie ถูกล้าง
+  ✓   8 [chromium] › e2e/core-97-nav-cart.spec.ts:59:7 › AC-194: ตะกร้าใน nav (กฎข้อ 153) › (b) login มี cart 1 ชิ้น → logout → ป้ายไม่ค้าง (1)
+  ✓   9 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:86:5 › AC-207 (ข): JWT ใช้ไม่ได้ กด เพิ่มลงตะกร้า บน PDP → หน้า login พร้อม notice + variant ค้าง, login แล้ว cart มีสินค้า
+  ✓  11 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:131:7 › ปิด JavaScript › AC-207 (ค): no-JS เพิ่มลงตะกร้า ด้วย JWT ที่ใช้ไม่ได้ → หน้า login พร้อม notice, cookie ถูกล้าง
+  ✓  12 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/cart ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+  ✓  13 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:176:7 › AC-207 (ง): JWT ใช้ไม่ได้ เปิด /th/checkout ที่มี cookie cart → หน้า login พร้อม notice, cookie ถูกล้าง (ไม่ใช่ตะกร้าว่าง/404)
+  ✓  14 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:195:5 › AC-207 (จ): JWT ใช้ไม่ได้ + /th/account?notice=payment_received → notice เดิมคงอยู่ cookie ถูกล้าง, login → /th/account/orders (กฎข้อ 151c)
+  ✓  15 [chromium] › e2e/core-102-stale-jwt-401.spec.ts:221:5 › AC-207 (ฉ): JWT ใช้ไม่ได้ กด join บนหน้ากลุ่ม → login พร้อม notice + return_to เดิม, login → กลับหน้ากลุ่ม
+  ✓  16 [chromium] › e2e/line-6a-login.spec.ts:58:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › login → ปุ่ม LINE → liff.login 1 ครั้ง (redirectUri = หน้า LINE) → กลับ return_to แบบล็อกอินแล้ว + liff.logout
+  ✓  17 [chromium] › e2e/line-6a-login.spec.ts:105:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › return_to=//evil.example → หลังล็อกอินไป /th/account (ไม่ออกนอกร้าน)
+  ✓  18 [chromium] › e2e/line-6a-login.spec.ts:127:7 › AC-335: ทางล้มและลองใหม่ › ยกเลิก liff.login → line-login-error + line-retry-button และ liff.login รวม 1 ครั้ง
+  ✓  19 [chromium] › e2e/line-6a-login.spec.ts:152:7 › AC-335: ทางล้มและลองใหม่ › verify ปฏิเสธ → error + liff.logout ไม่มี _medusa_jwt; ลองใหม่ (browser ภายนอก) → logout แล้ว login อีก 1 ครั้ง
+  ✓  20 [chromium] › e2e/line-6a-login.spec.ts:182:7 › AC-335: ทางล้มและลองใหม่ › ใน LINE app: verify ปฏิเสธ → error; ลองใหม่ = reload ไม่มี liff.login
+  ✓  21 [chromium] › e2e/line-6a-login.spec.ts:201:7 › AC-335: ทางล้มและลองใหม่ › LINE ที่ยังไม่ผูก customer (ก่อน LINE-6b) → no_account ไม่มีปุ่มลองใหม่ ไม่มี _medusa_jwt
+  ✓  22 [chromium] › e2e/line-6a-login.spec.ts:217:9 › AC-335: ทางล้มและลองใหม่ › ปิด JavaScript › หน้า LINE แสดง line-js-required และฟอร์มอีเมล/รหัสผ่านที่ /th/account ยังล็อกอินได้
+  ✓  23 [chromium] › e2e/line-6c-liff-state.spec.ts:66:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout
+  ✓  24 [chromium] › e2e/line-6c-liff-state.spec.ts:110:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin
+  ✓  25 [chromium] › e2e/line-6c-liff-state.spec.ts:127:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด
+  ✓  26 [chromium] › e2e/line-6c-liff-state.spec.ts:180:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A
+  ✓  27 [chromium] › e2e/line-6c-liff-state.spec.ts:195:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A
+  ✓  28 [chromium] › e2e/line-6c-liff-state.spec.ts:209:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A
+  ✓  29 [chromium] › e2e/line-6c-liff-state.spec.ts:243:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  30 [chromium] › e2e/line-6c-liff-state.spec.ts:265:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  31 [chromium] › e2e/line-6c-liff-state.spec.ts:265:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  10 [chromium] › e2e/group-buy-home-campaigns.spec.ts:176:5 › AC-48: การ์ด group buy 2 แบบ + การ์ด flash บนหน้าแรก ข้อความไทย
+  ✓  33 [chromium] › e2e/group-buy-home-campaigns.spec.ts:210:5 › AC-48: login แล้ว dblclick สร้างทีม → POST ครั้งเดียว ไปหน้าทีมใหม่ที่มีลิงก์แชร์ ไม่ join อัตโนมัติ
+  ✓  34 [chromium] › e2e/group-buy-home-campaigns.spec.ts:238:5 › AC-48: ยังไม่ login กดสร้างทีม → หน้า login และไม่สร้างทีม
+  ✓  35 [chromium] › e2e/group-buy-home-campaigns.spec.ts:248:5 › 375px: การ์ดแคมเปญไม่ทำให้หน้าเลื่อนแนวนอน
+  ✓   3 [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:101:5 › AC-220 (a–c): F1 4 ชิ้นตามลำดับ route + ราคา flash + ดูทั้งหมด; F2 1 ชิ้นไม่มีลิงก์; F3 (ne) การ์ดเดิม (1.1m)
+  ✓   7 [chromium] › e2e/core-30-login-return.spec.ts:61:5 › AC-123: หน้าแรก — ไม่ login กดสร้างทีม → login แล้วกลับ /th และจำนวนทีมไม่เพิ่ม (1.1m)
+  ✓  38 [chromium] › e2e/sfui-23-followups.spec.ts:85:5 › AC-72: ฟอร์ม login/สมัคร affiliate ระยะระหว่างช่อง 16px (กฎ 81)
+  ✓  36 [chromium] › e2e/group-buy-home-campaigns.spec.ts:258:5 › AC-48: POST สร้างทีมตอบ 400 (ต้นแบบถูกแก้เป็น 2 สินค้า) → group-create-team-error ไทย ไม่เปลี่ยนหน้า
+  ✓  37 [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:160:5 › AC-220 (d): 375px แถวสินค้า 2×2 อยู่ในการ์ด ไม่เลื่อนแนวนอน
+  ✓  39 [chromium] › e2e/sfui-23-followups.spec.ts:102:5 › AC-73: popup ค่าส่งฟรีไม่ล้นจอ 375/390, ≥ 640px หน้าตาเดิม, ลิงก์เป็น Button ghost/secondary ที่มี focus ring (กฎ 82–83)
+  ✓  32 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓  42 [chromium] › e2e/sfui-23-followups.spec.ts:218:5 › AC-74: ข้อความของปุ่ม ghost/link ในตารางกฎ 84 ตรงแนวคอลัมน์ (checkout review, เมนูบัญชี)
+  ✓  44 [chromium] › e2e/sfui-23-followups.spec.ts:302:5 › AC-74: register-login-link ข้อความตรงแนวข้อความ error ใน AlertDescription (1280, 375)
+  ✓  45 [chromium] › e2e/sfui-23-followups.spec.ts:319:5 › AC-75: ประโยคลิงก์สลับ login/สมัคร ขนาด 14px เดียวกับปุ่ม ไม่มี '.' เว้นด้วย padding ของปุ่ม (กฎ 85)
+  ✓  40 [chromium] › e2e/store-content.spec.ts:46:5 › AC-61, AC-67: ไม่มีข้อความ/ลิงก์ของ starter; hero และ footer เป็นภาษาไทย
+  ✓  46 [chromium] › e2e/thai-ui-shell.spec.ts:10:5 › AC-46, AC-48, AC-50: หน้าแรกและ layout shell เป็นภาษาไทย ไม่มีตัวเลือกภาษา ใช้ Noto Sans Thai
+  ✓  48 [chromium] › e2e/thai-ui-shell.spec.ts:61:5 › AC-48: หน้า not-found ของ (main) เป็นภาษาไทย
+  ✓  47 [chromium] › e2e/store-content.spec.ts:88:5 › AC-61, AC-74: title/description ของหน้า login และ profile ใช้ชื่อร้าน ไม่มีชื่อ starter
+  ✓  43 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  -  49 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  -  50 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓  51 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+  ✓  41 [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:201:5 › AC-221: แคมเปญ sold out → flash-campaign-sold-out สี muted, ชิ้นสินค้าราคาปกติ ไม่มีป้ายต่อชิ้น (1.1m)
+  2 skipped
+  49 passed (2.3m)
+
+## ความเสถียร: e2e/line-6c-liff-state.spec.ts --repeat-each=3 --workers=3
+  27 passed (20.6s)
+
+## lint / typecheck (storefront)
+eslint: 0 error, 25 warnings (warning เดิมของ develop — ไฟล์ที่ task นี้แตะไม่มี warning)
+tsc --noEmit: ผ่าน (0 error)
+
+## ขนาด bundle หน้าแรก (AC-343): module LiffStateRedirect ใน chunk ของหน้า /[cc] = 799 B minified / 566 B gzip;
+## liff-client + @line/liff (หรือ liff-stub ใน build e2e) อยู่ chunk แยกที่โหลดผ่าน import() เฉพาะเมื่อ URL มี liff.state
+
+## รอบแก้ตาม review #812 — 2026-12-12T20:41Z
+# nit 2: รอ idle จน script ไม่เพิ่มก่อนอ่าน __LIFF_LOADED__; nit 3: AC-349 กรณี B ตรวจ cart.customer_id ของ A จาก DB
+vitest (liff-client.test.ts + line-auth.test.ts): 26 passed
+playwright unit line-6c-liff-loading.unit.spec.ts: 4 passed · evidence-budget: 1 passed
+tsc --noEmit (storefront): 0 error · next build (env แบบ CI e2e): ผ่าน
+playwright chromium e2e/line-6c-liff-state.spec.ts:
+  ✓  1 [chromium] › e2e/line-6c-liff-state.spec.ts:85:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout
+  ✓  2 [chromium] › e2e/line-6c-liff-state.spec.ts:129:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin
+  ✓  3 [chromium] › e2e/line-6c-liff-state.spec.ts:146:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด
+  ✓  4 [chromium] › e2e/line-6c-liff-state.spec.ts:199:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A
+  ✓  5 [chromium] › e2e/line-6c-liff-state.spec.ts:223:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A
+  ✓  6 [chromium] › e2e/line-6c-liff-state.spec.ts:237:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A
+  ✓  7 [chromium] › e2e/line-6c-liff-state.spec.ts:271:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  8 [chromium] › e2e/line-6c-liff-state.spec.ts:293:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  9 [chromium] › e2e/line-6c-liff-state.spec.ts:293:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  9 passed (14.0s)
+--repeat-each=3 --workers=3: 27 passed
