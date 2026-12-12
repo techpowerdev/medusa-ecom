@@ -17,6 +17,9 @@ ARG NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
 ARG NEXT_PUBLIC_BASE_URL
 ARG NEXT_PUBLIC_DEFAULT_REGION=dk
 ARG NEXT_PUBLIC_STRIPE_KEY
+# LINE-6a (spec 11 หัวข้อ Env): LINE Login — ไม่ตั้ง = ไม่มีปุ่ม/หน้า LINE; ห้ามเพิ่ม NEXT_PUBLIC_LIFF_STUB (ทดสอบเท่านั้น — กฎ 12h)
+ARG NEXT_PUBLIC_LINE_LOGIN_ENABLED
+ARG NEXT_PUBLIC_LINE_LIFF_ID
 ENV NEXT_TELEMETRY_DISABLED=1
 # AF-28 (spec 05 กฎ 52c): ลิงก์แนะนำ/metadata ใช้โดเมนจริงของหน้าร้าน — ไม่ตั้ง/ผิดรูปแบบ → build ล้มแทนการฝัง localhost
 # (ดู docs/ops/production.md หัวข้อ "Storefront build args"; `pnpm --filter storefront build` ในเครื่อง/CI ไม่ถูกบังคับ)
