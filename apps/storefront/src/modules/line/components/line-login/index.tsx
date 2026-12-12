@@ -16,11 +16,11 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 // 12c getIDToken → server action แลกเป็น session; 12d สำเร็จ → liff.logout (browser ภายนอก) แล้วไปปลายทาง (12e — server ตัดสิน)
 // 12g ล้ม → line-login-error + line-retry-button; browser ภายนอก logout ทันที; ไม่ login ซ้ำอัตโนมัติ (กันวน)
 // LINE-6c: getFriendship (กฎ 15 — timeout 3 วิ ล้มแล้วล็อกอินต่อ) ส่ง friend_flag ไปพร้อม id_token; เครื่องใช้ร่วม (13a) อยู่ใน server action
-// สมัครด้วย LINE (13c) เป็นของ LINE-6b
+// LINE-6b: LINE ยังไม่มีบัญชี → server action สมัคร (13c) แล้วคืนปลายทาง (`line/complete` หรือหน้า login `line_error`) — ไปแบบเดียวกับสำเร็จ
 
 type Props = { countryCode: string; path: string[]; intent: string | null; returnTo: string | null }
 
-type Failure = LineLoginFailure
+type Failure = Extract<LineLoginFailure, "cancelled" | "failed" | "busy">
 type Status = { state: "loading" } | { state: "error"; reason: Failure }
 
 /** เครื่องหมายว่าเพิ่งส่งไป liff.login จากหน้านี้ — กลับมาแล้วยังไม่ล็อกอิน = ยกเลิก (ไม่ login ซ้ำ); หมดอายุ 10 นาที */
@@ -119,12 +119,9 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
           <div className="w-full" data-testid="line-login-error-wrapper" data-reason={status.reason}>
             <ErrorMessage error={LINE_LOGIN_MESSAGES[status.reason]} data-testid="line-login-error" />
           </div>
-          {/* no_account: ลองใหม่ได้ผลเดิมจนกว่าจะมีทางสมัครด้วย LINE (LINE-6b) — เหลือลิงก์เข้าสู่ระบบด้วยอีเมล */}
-          {status.reason !== "no_account" && (
-            <Button className="w-full" onClick={retry} data-testid="line-retry-button">
-              ลองใหม่
-            </Button>
-          )}
+          <Button className="w-full" onClick={retry} data-testid="line-retry-button">
+            ลองใหม่
+          </Button>
         </>
       )}
       <Button asChild variant="link">

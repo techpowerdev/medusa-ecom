@@ -198,15 +198,14 @@ test.describe("AC-335: ทางล้มและลองใหม่", () => 
     })
   })
 
-  test("LINE ที่ยังไม่ผูก customer (ก่อน LINE-6b) → no_account ไม่มีปุ่มลองใหม่ ไม่มี _medusa_jwt", async ({ page, context, step }) => {
+  test("LINE ที่ยังไม่ผูก customer และไม่ส่งอีเมล → ทางสมัคร (LINE-6b) ไม่มี _medusa_jwt", async ({ page, context, step }) => {
     const idToken = mockIdToken({ sub: `U${crypto.randomBytes(16).toString("hex")}`, name: "LINE ใหม่" })
     await installLiffStub(context, { inClient: false, idToken, login: "success" })
 
-    await step("แลก id_token ได้แต่ยังไม่มี customer → ข้อความ no_account + ลิงก์เข้าสู่ระบบด้วยอีเมล", async () => {
+    await step("แลก id_token ได้แต่ยังไม่มี customer → ฟอร์มสมัคร line-complete-form + liff.logout", async () => {
       await page.goto(`/${CC}/line?intent=login`)
-      await expectFailure(page, "no_account")
-      await expect(page.getByTestId("line-retry-button")).toHaveCount(0)
-      await expect(page.getByTestId("line-email-login-link")).toBeVisible()
+      await expect(page.getByTestId("line-complete-form")).toBeVisible({ timeout: 30_000 })
+      expect(callsNamed(await liffCalls(page), "logout").length, "liff.logout ถูกเรียก").toBeGreaterThan(0)
       expect(await jwtCookie(context), "ไม่มี _medusa_jwt").toBeUndefined()
     })
   })

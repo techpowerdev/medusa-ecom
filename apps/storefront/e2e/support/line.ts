@@ -130,3 +130,58 @@ export async function cartCustomerId(cartId: string): Promise<string | null> {
     await db.end()
   }
 }
+
+/**
+ * LINE-6b (AC-337): OTP 6 หลักล่าสุดที่ส่งถึงอีเมลนี้ — อ่าน notification ผ่าน admin API แล้วถอด `data.code` (ciphertext แบบ EV-4 — spec 11 กฎ 7c)
+ * กุญแจ = HMAC-SHA256(JWT_SECRET, "line-otp-enc-v1") แบบ `apps/backend/src/lib/auth-providers.ts` (backend นอก production ไม่ตั้ง → "supersecret")
+ * ถอดแบบ `decryptSecret` ของ `apps/backend/src/modules/evoucher/utils/crypto.ts` (AES-256-GCM, กุญแจย่อย HKDF "evoucher:enc:v1")
+ * — import ข้าม app ไม่ได้ จึงเขียนซ้ำเฉพาะส่วนถอด; ห้าม log/ใส่ OTP หรืออีเมลในข้อความ expect (กฎ 30d4 spec 07)
+ */
+export function decryptLineOtp(ciphertext: string): string {
+  const secret = process.env.JWT_SECRET || "supersecret"
+  // Uint8Array ล้วน — Buffer ของ @types/node รุ่นนี้ไม่เข้ากับ type ของ crypto
+  const key = new Uint8Array(crypto.createHmac("sha256", secret).update("line-otp-enc-v1").digest())
+  const [version, payload] = ciphertext.split(":", 2)
+  if (version !== "v1" || !payload) throw new Error("OTP ciphertext ผิดรูปแบบ")
+  const raw = new Uint8Array(Buffer.from(payload, "base64url"))
+  const encKey = new Uint8Array(crypto.hkdfSync("sha256", key, new Uint8Array(0), "evoucher:enc:v1", 32))
+  const decipher = crypto.createDecipheriv("aes-256-gcm", encKey, raw.subarray(0, 12))
+  decipher.setAuthTag(raw.subarray(12, 28))
+  return decipher.update(raw.subarray(28), undefined, "utf8") + decipher.final("utf8")
+}
+
+type OtpNotification = { id: string; template: string; data: { code?: string } | null; created_at: string }
+
+/** notification OTP ของอีเมลนี้ (ใหม่สุดก่อน) */
+async function otpNotifications(request: APIRequestContext, admin: Record<string, string>, email: string) {
+  const res = await request.get(
+    `${BACKEND_URL}/admin/notifications?channel=email&to=${encodeURIComponent(email)}&fields=id,template,data,created_at&order=-created_at&limit=20`,
+    { headers: admin }
+  )
+  expect(res.status(), "อ่าน notification ผ่าน admin API").toBe(200)
+  return ((await res.json()).notifications as OtpNotification[]).filter((n) => n.template === "line-email-otp")
+}
+
+/** รอ OTP ฉบับที่ `count` (นับรวม) ถึงอีเมลนี้ — subscriber ส่งแบบ async — แล้วคืน OTP ของฉบับล่าสุด */
+export async function waitLineOtp(request: APIRequestContext, admin: Record<string, string>, email: string, count = 1) {
+  let latest: OtpNotification | undefined
+  await expect
+    .poll(
+      async () => {
+        const list = await otpNotifications(request, admin, email)
+        latest = list[0]
+        return list.length
+      },
+      { message: "รออีเมล OTP", timeout: 30_000 }
+    )
+    .toBeGreaterThanOrEqual(count)
+  const code = decryptLineOtp(String(latest?.data?.code ?? ""))
+  expect(/^[0-9]{6}$/.test(code), "OTP เป็นเลข 6 หลัก").toBe(true)
+  return code
+}
+
+/** id_token ของ LINE user ใหม่ (ยังไม่มี identity) — `email` ไม่ใส่ = LINE ไม่ส่งอีเมล */
+export const newLineUser = (email?: string) => {
+  const sub = `U${crypto.randomBytes(16).toString("hex")}`
+  return { sub, idToken: mockIdToken({ sub, name: "ลูกค้า LINE ใหม่", ...(email ? { email } : {}) }) }
+}

@@ -82,6 +82,30 @@ export const removeAuthToken = async () => {
   })
 }
 
+// LINE-6b (spec 11 กฎ 13c): token ของ identity LINE ที่ยังไม่มี customer ระหว่างสมัคร (`account/line/complete`) — httpOnly 1800 วิ
+// แยกจาก `_medusa_jwt` (ไม่ใช่ session ของ customer) ลบเมื่อสร้างบัญชีแล้ว/อีเมลซ้ำ/token หมดอายุ
+const LINE_PENDING_COOKIE = "_line_pending"
+
+export const setLinePendingToken = async (token: string) => {
+  const cookies = await nextCookies()
+  cookies.set(LINE_PENDING_COOKIE, token, {
+    maxAge: 1800,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  })
+}
+
+export const getLinePendingToken = async (): Promise<string | undefined> => {
+  const cookies = await nextCookies()
+  return cookies.get(LINE_PENDING_COOKIE)?.value || undefined
+}
+
+export const removeLinePendingToken = async () => {
+  const cookies = await nextCookies()
+  cookies.set(LINE_PENDING_COOKIE, "", { maxAge: -1 })
+}
+
 export type PendingCustomer = {
   email: string
   first_name?: string

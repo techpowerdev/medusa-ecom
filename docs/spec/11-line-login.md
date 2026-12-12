@@ -220,11 +220,11 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-335 (LINE-6a, กฎ 12f, 12g, 14) ☑ e2e: กลับจาก `liff.login` ยังไม่ login (ยกเลิก) → `line-login-error` + `line-retry-button`, `liff.login` รวม 1 ครั้ง; verify ปฏิเสธ → `line-login-error` + `liff.logout`
   ถูกเรียก ไม่มี `_medusa_jwt`; กด `line-retry-button` (browser ภายนอก) → `liff.logout` แล้ว `liff.login` อีก 1 ครั้ง; (LINE app) → reload ไม่มี `liff.login`; ปิด JavaScript → `line-js-required` และฟอร์ม
   อีเมล/รหัสผ่านที่ `/th/account` ยังล็อกอินได้
-- AC-336 (LINE-6b, กฎ 13c) e2e: LINE ใหม่มีอีเมล → `/th/account` ไม่มีฟอร์ม โปรไฟล์แสดงอีเมลนั้น; ไม่มี cookie `_line_pending`
-- AC-337 (LINE-6b, กฎ 7, 16) e2e: LINE ใหม่ไม่มีอีเมล → `line-complete-form`; อีเมลว่าง/ผิดรูปแบบ → error ราย field ไทย; ส่งอีเมล → ขั้นรหัส: `line-complete-code-input` มี `inputmode="numeric"`,
+- AC-336 (LINE-6b, กฎ 13c) ☑ e2e: LINE ใหม่มีอีเมล → `/th/account` ไม่มีฟอร์ม โปรไฟล์แสดงอีเมลนั้น; ไม่มี cookie `_line_pending`
+- AC-337 (LINE-6b, กฎ 7, 16) ☑ e2e: LINE ใหม่ไม่มีอีเมล → `line-complete-form`; อีเมลว่าง/ผิดรูปแบบ → error ราย field ไทย; ส่งอีเมล → ขั้นรหัส: `line-complete-code-input` มี `inputmode="numeric"`,
   `maxlength="6"`, `autocomplete="one-time-code"`; รหัสผิด → `line-complete-code-input-error`; OTP 6 หลักจาก notification (admin API ด้วย `adminHeaders`) → `/th/account` อีเมลนั้น;
   `/th/account/line/complete` ไม่มี pending → หน้า login + `line-login-error`
-- AC-338 (LINE-6b, กฎ 8, 14) e2e: LINE อีเมลตรง customer emailpass → หน้า login + `line-login-error` ข้อความ `email_exists` (≠ fallback) และ customer อีเมลนั้น = 1
+- AC-338 (LINE-6b, กฎ 8, 14) ☑ e2e: LINE อีเมลตรง customer emailpass → หน้า login + `line-login-error` ข้อความ `email_exists` (≠ fallback) และ customer อีเมลนั้น = 1
 - AC-339 (LINE-7, กฎ 18) e2e: emailpass เชื่อม (`line-link-button` → หน้า LINE `intent=link`) → `line-link-status` เชื่อมแล้ว และมี `line-link-scope-note` → logout → login LINE ได้บัญชีเดิม →
   `line-unlink-button` + ยืนยัน → ยกเลิกแล้ว; LINE อย่างเดียว → `line-unlink-blocked`, ไม่มีปุ่มยกเลิกและส่วนเปลี่ยนรหัสผ่าน
 - AC-340 (LINE-8a, กฎ 13c, 16, 20b) e2e: portal LINE ใหม่มีอีเมล → `affiliate-line-complete-form` (ชื่อ prefill, ไม่มีขั้นอีเมล) กรอก `code` → portal สถานะ pending; ไม่มีอีเมล → ยืนยัน OTP ก่อน; คำสงวน → error เดิม
@@ -264,7 +264,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   **พร้อมกัน** → สำเร็จ ≤ 3 ที่เหลือ 400 `LINE_EMAIL_VERIFICATION_LIMIT` และ notification ถึงอีเมลนั้น ≤ 3; แถวของ identity อื่นที่ `requested_at` เก่ากว่า 24 ชม. ไม่นับ;
   identity emailpass หรือ identity LINE ที่ผูก customer แล้ว → 400 `LINE_EMAIL_NOT_ALLOWED`
 - AC-351 (LINE-8a, กฎ 20c) e2e: customer emailpass `a@x.com` ที่ไม่มี affiliate → portal ด้วย LINE อีเมล `a@x.com` → สมัคร affiliate สำเร็จ; customer `a@x.com` ยังล็อกอินร้านด้วยรหัสผ่านได้ และ identity LINE ไม่มี `customer_id`
-- AC-352 (LINE-6b, กฎ 13a) e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ไปทางสมัคร (`/th/account` บัญชีใหม่ หรือ `line-complete-form`) ไม่ใช่บัญชี A
+- AC-352 (LINE-6b, กฎ 13a) ☑ e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ไปทางสมัคร (`/th/account` บัญชีใหม่ หรือ `line-complete-form`) ไม่ใช่บัญชี A
 - AC-353 (LINE-3a, กฎ 7c) ☑ unit (mock `authVerificationService`): `request` ไม่มี `auth_identity_id` → throw; มี → `code` เป็นเลข 6 หลักจาก `crypto.randomInt`, `provider_metadata` ไม่มี OTP ดิบ, `otp_hmac` =
   HMAC-SHA256 ของ `"<identity>:<email>:<otp>"` ด้วย `hmac_key` = HMAC(`JWT_SECRET`, `"line-otp-v1"`) (≠ sha256 ของ OTP และ ≠ HMAC ด้วย `JWT_SECRET` ตรง), `attempts = 0`, `superseded = false`,
   `request_count` เพิ่มภายในกรอบ 24 ชม. และเริ่มใหม่เป็น 1 เมื่อพ้นกรอบ, แถวอื่นของ identity เดียวกันถูก `superseded`; ลำดับ X → Y → X: แถว X กลับเป็น `superseded = false`, แถว Y `superseded = true`;
@@ -316,7 +316,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-5b | ☑ ยกเลิกเชื่อม (customer + affiliate) | `workflows/unlink-line-identity.ts`, route DELETE, integration | ~250 | AC-333 | LINE-5a | — |
 | LINE-6a | ☑ `@line/liff` 2.32.0 + `liff-client`/`liff-stub` + หน้า LINE ร้าน + ปุ่ม + login บัญชีที่ผูกแล้ว + ทางล้ม/ลองใหม่ + CI + env storefront | `apps/storefront/package.json`, `lib/line/{liff-client,liff-stub}.ts`, `app/[countryCode]/(main)/line/[[...path]]`, `modules/line/*`, `lib/data/line-auth.ts`, `ci.yml`, e2e | ~350 | AC-334–335 | LINE-2 | ✓ ∥ |
 | LINE-6c | ☑ รับ `liff.state` บน `/[cc]` + เครื่องใช้ร่วม (signout เมื่อไม่ตรง) + `getFriendship` → `friend_flag` + ตรวจว่า SDK โหลดเฉพาะหน้า LINE | `app/[countryCode]/(main)/page.tsx` (component), `lib/data/line-auth.ts`, `lib/line/liff-client.ts`, `lib/data/customer.ts`, e2e + unit static | ~400 | AC-342, 343, 349, 355 | LINE-6a | ✓ |
-| LINE-6b | ☐ สมัครด้วย LINE: สร้างทันที / ยืนยัน OTP / บัญชีซ้ำ / LINE ใหม่บนเครื่องที่มี session อื่น | `account/line/complete`, `lib/forms/line.ts`, `lib/util/medusa-api-error.ts`, e2e | ~400 | AC-336–338, 352 | LINE-3c, LINE-6c | ✓ |
+| LINE-6b | ☑ สมัครด้วย LINE: สร้างทันที / ยืนยัน OTP / บัญชีซ้ำ / LINE ใหม่บนเครื่องที่มี session อื่น | `account/line/complete`, `lib/forms/line.ts`, `lib/util/medusa-api-error.ts`, e2e | ~400 | AC-336–338, 352 | LINE-3c, LINE-6c | ✓ |
 | LINE-7 | ☐ โปรไฟล์ customer: เชื่อม/ยกเลิก + scope note | `modules/account/components/line-link`, e2e | ~250 | AC-339 | LINE-5b, LINE-6b | ✓ ∥ |
 | LINE-8a | ☐ portal: หน้า LINE (LIFF ID เดียวกัน) + `affiliate/line/complete` + กรณีผสม | `app/[countryCode]/affiliate/line/*`, `lib/data/affiliate-portal.ts`, e2e | ~400 | AC-340, 344, 351, AC-355 (portal) | LINE-4, LINE-6b | ✓ ∥ |
 | LINE-8b | ☐ portal: เชื่อม/ยกเลิกใน Profile | หน้า Profile, e2e | ~200 | AC-341 | LINE-5b, LINE-8a | ✓ |

@@ -36,6 +36,8 @@ export const AUTH_RETURN_EXCLUDED = [
   "/account/forgot-password",
   "/verify-account",
   "/affiliate",
+  // LINE-6b (spec 11 กฎ 13c): หน้าสมัครด้วย LINE (`/account/line/complete`) — ใช้ได้เฉพาะระหว่างมี `_line_pending`
+  "/account/line",
 ] as const
 
 export const RETURN_TO_MAX_LENGTH = 512
