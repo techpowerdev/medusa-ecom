@@ -7,3 +7,5 @@ export const LINE_ID_TOKEN_INVALID = "LINE_ID_TOKEN_INVALID"
 export const LINE_ALREADY_LINKED = "LINE_ALREADY_LINKED"
 // spec 11 Non-functional: รอ lock `auth-link:*` เกิน timeout → ให้ storefront บอกให้ลองใหม่ (ไม่ใช่ 500)
 export const LINE_LINK_BUSY = "LINE_LINK_BUSY"
+// กฎ 11: ยกเลิกเชื่อม LINE ไม่ได้เพราะ actor ไม่มี identity `emailpass` (ห้ามถอดวิธีล็อกอินสุดท้าย)
+export const LINE_UNLINK_LAST_METHOD = "LINE_UNLINK_LAST_METHOD"
