@@ -20,6 +20,8 @@ export type ResendOptions = {
   from: string
   /** EV-4: key เดียวกับ module evoucher (env `EVOUCHER_ENCRYPTION_KEY`) ใช้ถอด code/PIN ตอน render เท่านั้น */
   evoucher_encryption_key?: string
+  /** LINE-3b: กุญแจย่อยจาก JWT_SECRET (src/lib/auth-providers.ts) ใช้ถอด OTP ของ template line-email-otp ตอน render เท่านั้น */
+  line_otp_encryption_key?: string
 }
 
 class ResendNotificationProviderService extends AbstractNotificationProviderService {
@@ -55,7 +57,9 @@ class ResendNotificationProviderService extends AbstractNotificationProviderServ
     // ตรวจ key เมื่อใช้งานจริงเท่านั้น (parseEncryptionKey throw ข้อความที่อ้าง EVOUCHER_ENCRYPTION_KEY)
     const decrypt = (ciphertext: string) =>
       decryptSecret(ciphertext, parseEncryptionKey(this.options_.evoucher_encryption_key))
-    const email = renderEmailTemplate(notification.template, notification.data ?? {}, { decrypt })
+    const decryptLineOtp = (ciphertext: string) =>
+      decryptSecret(ciphertext, parseEncryptionKey(this.options_.line_otp_encryption_key))
+    const email = renderEmailTemplate(notification.template, notification.data ?? {}, { decrypt, decryptLineOtp })
 
     // throw แทนการ return {} เพื่อให้ Notification Module บันทึก status=failure (ส่งซ้ำได้ด้วย idempotency_key เดิม)
     if (!email) {

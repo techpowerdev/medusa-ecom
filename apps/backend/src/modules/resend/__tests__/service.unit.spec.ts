@@ -166,5 +166,39 @@ describe("ResendNotificationProviderService", () => {
         expect(mockSend).not.toHaveBeenCalled()
       })
     })
+
+    // LINE-3b (spec 11 กฎ 7c): OTP ใน notification.data เป็น ciphertext แบบ EV-4 ด้วยกุญแจย่อยของตัวเอง
+    describe("line-email-otp", () => {
+      const keyHex = randomBytes(32).toString("hex")
+      const notification = {
+        to: "typed@example.com",
+        channel: "email",
+        template: "line-email-otp",
+        data: { code: encryptSecret("042917", parseEncryptionKey(keyHex)), expires_in_minutes: 15 },
+      } as any
+
+      it("decrypts the OTP only when rendering the email", async () => {
+        mockSend.mockResolvedValue({ data: { id: "email_otp" }, error: null })
+        const service = new ResendNotificationProviderService(
+          { logger },
+          { api_key: "re_test_dummy", from: "Shop <shop@example.com>", line_otp_encryption_key: keyHex }
+        )
+
+        await service.send(notification)
+
+        expect(mockSend.mock.calls[0][0].html).toContain("042917")
+        expect(mockSend.mock.calls[0][0].subject).not.toContain("042917")
+        expect(JSON.stringify(notification.data)).not.toContain("042917")
+      })
+
+      it("fails without the line_otp key (the evoucher key cannot decrypt it)", async () => {
+        const service = new ResendNotificationProviderService(
+          { logger },
+          { api_key: "re_test_dummy", from: "Shop <shop@example.com>", evoucher_encryption_key: randomBytes(32).toString("hex") }
+        )
+        await expect(service.send(notification)).rejects.toThrow()
+        expect(mockSend).not.toHaveBeenCalled()
+      })
+    })
   })
 })

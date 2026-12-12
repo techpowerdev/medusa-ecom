@@ -23,10 +23,16 @@ export const EmailTemplates = {
   GROUP_BUY_PAYMENT_CHECK_GAVE_UP: "group-buy-payment-check-gave-up",
   // PAY-20 (spec 06 กฎข้อ 22c, ADR-029): อีเมลถึง OPS_ALERT_EMAIL เมื่อคืนเงินล้ม/ค้าง (PAY-21 ใช้ร่วม — data.source บอกแหล่ง)
   REFUND_FAILED: "refund-failed",
+  // LINE-3b (spec 11 กฎ 7c, ADR-048 D9): OTP 6 หลักยืนยันอีเมลของบัญชี LINE
+  LINE_EMAIL_OTP: "line-email-otp",
 } as const
 
 /** EV-4: code/PIN ใน notification.data เป็น ciphertext — provider ส่งฟังก์ชันถอดรหัสมาตอน render */
-export type RenderContext = { decrypt?: (ciphertext: string) => string }
+export type RenderContext = {
+  decrypt?: (ciphertext: string) => string
+  /** LINE-3b: OTP ใน notification.data เป็น ciphertext แบบ EV-4 ด้วยกุญแจย่อยของตัวเอง */
+  decryptLineOtp?: (ciphertext: string) => string
+}
 
 export type RenderedEmail = { subject: string; html: string }
 
@@ -472,6 +478,26 @@ const renderRefundFailed = (data: Record<string, unknown>): RenderedEmail => {
   return { subject, html: layout(subject, body) }
 }
 
+// LINE-3b: ข้อมูลจาก src/subscribers/line-email-verification.ts — รหัสอย่างเดียว ไม่มีลิงก์ ไม่ใส่รหัสในหัวเรื่อง
+// `code` เป็น ciphertext (แบบ EV-4) — ถอดตอน render เท่านั้น ไม่มี OTP ดิบใน DB/log
+const renderLineEmailOtp = (data: Record<string, unknown>, ctx: RenderContext = {}): RenderedEmail => {
+  if (!ctx.decryptLineOtp) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `Template "${EmailTemplates.LINE_EMAIL_OTP}" requires a decrypt function`
+    )
+  }
+  const code = ctx.decryptLineOtp(String(data.code ?? ""))
+  const subject = "รหัสยืนยันอีเมลสำหรับบัญชี LINE ของคุณ"
+  const body =
+    `<h1 style="font-size:20px">ยืนยันอีเมลของคุณ</h1>` +
+    `<p>กรอกรหัส 6 หลักนี้ในหน้าสมัครสมาชิกเพื่อยืนยันอีเมล</p>` +
+    `<p style="font-size:32px;font-weight:bold;letter-spacing:8px;font-family:'Courier New',Courier,monospace">${escapeHtml(code)}</p>` +
+    `<p>รหัสใช้ได้ ${escapeHtml(data.expires_in_minutes)} นาที และใช้ได้ครั้งเดียว ห้ามบอกรหัสนี้กับผู้อื่น</p>` +
+    `<p>ถ้าคุณไม่ได้ขอรหัสนี้ ไม่ต้องทำอะไร</p>`
+  return { subject, html: layout(subject, body) }
+}
+
 const renderers: Record<string, (data: Record<string, unknown>, ctx?: RenderContext) => RenderedEmail> = {
   [EmailTemplates.ORDER_PLACED]: renderOrderPlaced,
   [EmailTemplates.ORDER_SHIPPED]: renderOrderShipped,
@@ -487,6 +513,7 @@ const renderers: Record<string, (data: Record<string, unknown>, ctx?: RenderCont
   [EmailTemplates.GROUP_BUY_PAID_WITHOUT_ORDER]: renderGroupBuyPaidWithoutOrder,
   [EmailTemplates.GROUP_BUY_PAYMENT_CHECK_GAVE_UP]: renderGroupBuyPaymentCheckGaveUp,
   [EmailTemplates.REFUND_FAILED]: renderRefundFailed,
+  [EmailTemplates.LINE_EMAIL_OTP]: renderLineEmailOtp,
 }
 
 export const renderEmailTemplate = (

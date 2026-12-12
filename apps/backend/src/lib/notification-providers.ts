@@ -3,6 +3,7 @@
 // - ไม่มี key (dev/test/CI) → local provider ของ Medusa รับทั้ง "feed" และ "email" (log แทนการส่งจริง)
 // - OPS-7 (ADR-010): production ที่ขาด RESEND_API_KEY/RESEND_FROM_EMAIL → throw (ปิดได้ด้วย ALLOW_TEST_PROVIDERS=true)
 import { missingEnvError, testProvidersGuarded } from "./prod-guards"
+import { deriveLineSubKey, LINE_OTP_ENCRYPTION_LABEL } from "./auth-providers"
 
 type Env = Record<string, string | undefined>
 
@@ -38,6 +39,8 @@ export const buildNotificationProviders = (env: Env) => {
         from: env.RESEND_FROM_EMAIL,
         // EV-4: ถอด code/PIN ของ e-voucher ตอน render อีเมล (notification.data เก็บ ciphertext)
         evoucher_encryption_key: env.EVOUCHER_ENCRYPTION_KEY,
+        // LINE-3b (spec 11 กฎ 7c): ถอด OTP ใน notification.data ตอน render — กุญแจย่อยจาก JWT_SECRET (ไม่มี env ใหม่)
+        line_otp_encryption_key: deriveLineSubKey(env, LINE_OTP_ENCRYPTION_LABEL),
       },
     },
   ]
