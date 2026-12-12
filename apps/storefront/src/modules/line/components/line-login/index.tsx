@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { loginWithLine } from "@lib/data/line-auth"
-import { type LiffClient, loadLiff } from "@lib/line/liff-client"
+import { type LiffClient, loadLiff, readFriendFlag } from "@lib/line/liff-client"
 import { lineRedirectUri } from "@lib/util/line-login"
 import { LINE_LOGIN_MESSAGES, type LineLoginFailure } from "@lib/util/line-login-messages"
 import ErrorMessage from "@modules/checkout/components/error-message"
@@ -15,7 +15,8 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 // 12b init → ยังไม่ล็อกอิน (browser ภายนอก) → liff.login({ redirectUri: URL ของหน้านี้ }) ครั้งเดียว; กลับมายังไม่ล็อกอิน/มี `error` → 12g
 // 12c getIDToken → server action แลกเป็น session; 12d สำเร็จ → liff.logout (browser ภายนอก) แล้วไปปลายทาง (12e — server ตัดสิน)
 // 12g ล้ม → line-login-error + line-retry-button; browser ภายนอก logout ทันที; ไม่ login ซ้ำอัตโนมัติ (กันวน)
-// เครื่องใช้ร่วม (13a) + getFriendship (15) เป็นของ LINE-6c; สมัครด้วย LINE (13c) เป็นของ LINE-6b
+// LINE-6c: getFriendship (กฎ 15 — timeout 3 วิ ล้มแล้วล็อกอินต่อ) ส่ง friend_flag ไปพร้อม id_token; เครื่องใช้ร่วม (13a) อยู่ใน server action
+// สมัครด้วย LINE (13c) เป็นของ LINE-6b
 
 type Props = { countryCode: string; path: string[]; intent: string | null; returnTo: string | null }
 
@@ -75,7 +76,8 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
       const idToken = liff.getIDToken()
       if (!idToken) return fail("failed")
 
-      const result = await loginWithLine({ idToken, countryCode, path, returnTo })
+      const friendFlag = await readFriendFlag(liff)
+      const result = await loginWithLine({ idToken, countryCode, path, returnTo, friendFlag })
       if (result.state === "error") return fail(result.reason)
 
       if (!liff.isInClient()) liff.logout()
