@@ -129,7 +129,7 @@ describe("AC-345 อีเมลติดเพดาน OTP (กฎ 7b)", () =>
     expect(selects.length).toBeGreaterThan(1)
     for (const columns of selects) {
       // นับจำนวนอีเมลได้ (count DISTINCT) แต่ห้ามดึงค่าอีเมลออกมา
-      expect(columns.replace(/count\((DISTINCT entity_id|\*)\)/g, "")).not.toMatch(/\bentity_id\b|\*/)
+      expect(columns.replace(/count\((DISTINCT entity_id|\*)\)/gi, "")).not.toMatch(/\bentity_id\b|\*/i)
     }
     expect(limit).toMatch(/ไม่คัดลอกอีเมล/)
     expect(limit).toContain("ticket")
