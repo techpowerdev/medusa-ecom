@@ -1,0 +1,46 @@
+# LINE-2 (spec 11) — ผลทดสอบในเครื่อง 2026-12-13, Medusa 2.23.1, Node 22.23.4
+
+## unit: src/__tests__/medusa-config.line-auth.unit.spec.ts (AC-326)
+PASS src/__tests__/medusa-config.line-auth.unit.spec.ts
+  AC-326 medusa-config: provider line (spec 11 กฎ 1)
+    ✓ ไม่ตั้ง LINE_CHANNEL_ID → providers = emailpass อย่างเดียว ไม่มี line ใน authMethodsPerActor (280 ms)
+    ✓ ตั้ง LINE_CHANNEL_ID → emailpass + line, customer/affiliate มี line, user คง emailpass (211 ms)
+    ✓ LINE_API_BASE_URL ส่งเป็น api_base_url ของ provider นอก production (225 ms)
+  AC-326 boot guard ของ LINE_API_BASE_URL (spec 11 กฎ 5, ADR-010)
+    ✓ production + LINE_API_BASE_URL ไม่มี ALLOW_TEST_PROVIDERS → throw ระบุชื่อตัวแปร (1 ms)
+    ✓ production + LINE_API_BASE_URL + ALLOW_TEST_PROVIDERS=true → บูตได้
+    ✓ production ไม่ตั้ง LINE_API_BASE_URL (หรือค่าว่าง) → ไม่ throw
+    ✓ นอก production ตั้งได้โดยไม่มี flag
+    ✓ medusa-config production + LINE_API_BASE_URL ไม่มี flag → บูตไม่ขึ้น (200 ms)
+Tests:       8 passed, 8 total
+
+## unit ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 150 passed, 150 total
+Tests:       2994 passed, 2994 total
+
+## integration: integration-tests/http/line-auth.spec.ts (AC-324, AC-325, AC-328) — verify จำลอง tools/line-mock/server.mjs
+PASS integration-tests/http/line-auth.spec.ts (9.194 s)
+    AC-324 authMethodsPerActor — แอดมินคง emailpass (กฎ 1)
+      ✓ POST|GET /auth/user/line → 400 not_allowed (396 ms)
+      ✓ token customer จาก LINE เรียก POST /auth/line/user → ≥ 400 จำนวน user ไม่เปลี่ยน (316 ms)
+      ✓ POST /auth/user/emailpass ของแอดมิน → 200; POST /auth/customer/emailpass → 200 (487 ms)
+    AC-325 POST /auth/customer/line (กฎ 2, 3)
+      ✓ id_token ที่ mock ยอมรับ → 200 token actor_id ว่าง, auth_provider line (207 ms)
+      ✓ mock ตอบ 400 (หมดอายุ / aud ไม่ตรง) → 401 (152 ms)
+      ✓ POST /auth/customer/line/callback → 401 (167 ms)
+    AC-328 guard 7d ที่ POST /store/customers
+      ✓ identity LINE ไม่มีอีเมล → 400 LINE_EMAIL_NOT_VERIFIED ไม่มี customer; ตั้งอีเมลใน DB แล้ว token เดิม → 200 (201 ms)
+      ✓ token emailpass ที่ยังไม่มี customer → 200 (เดิม) (238 ms)
+Test Suites: 1 passed, 1 total
+Tests:       8 passed, 8 total
+
+## red ก่อนเพิ่ม guard 7d (AC-328 ล้มด้วยเหตุที่ถูก: Medusa สร้าง customer ให้ identity LINE ที่ไม่มีอีเมล)
+      ✕ identity LINE ไม่มีอีเมล → 400 LINE_EMAIL_NOT_VERIFIED ไม่มี customer; ตั้งอีเมลใน DB แล้ว token เดิม → 200 (258 ms)
+    Expected: 400
+    Received: 200
+Tests:       1 failed, 7 passed, 8 total
+
+## lint / typecheck / build
+pnpm lint: 0 errors (warning เดิมของ develop)
+pnpm typecheck: ผ่าน
+pnpm --filter backend build: Backend + Frontend build completed successfully

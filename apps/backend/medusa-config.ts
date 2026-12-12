@@ -3,6 +3,7 @@ import { buildNotificationProviders } from './src/lib/notification-providers'
 import { checkBootEnv } from './src/lib/prod-guards'
 import { buildDatabaseDriverOptions, buildInfraModules, getRedisModulesUrl } from './src/lib/infra-modules'
 import { buildJsonLogger } from './src/lib/json-logger'
+import { buildAuthMethodsPerActor, buildAuthModules } from './src/lib/auth-providers'
 
 loadEnv(process.env.NODE_ENV || 'development', process.cwd())
 
@@ -34,6 +35,8 @@ module.exports = defineConfig({
       authCors: process.env.AUTH_CORS!,
       jwtSecret: process.env.JWT_SECRET,
       cookieSecret: process.env.COOKIE_SECRET,
+      // LINE-2 (spec 11 กฎ 1): customer/affiliate ล็อกอินด้วย LINE ได้เมื่อตั้ง LINE_CHANNEL_ID; user (แอดมิน) คง ["emailpass"]
+      ...buildAuthMethodsPerActor(process.env),
     }
   },
   admin: {
@@ -89,6 +92,8 @@ module.exports = defineConfig({
         ],
       },
     },
+    // LINE-2 (spec 11 กฎ 1, ADR-048): Auth module = emailpass + provider `line` เมื่อตั้ง LINE_CHANNEL_ID (ไม่ตั้ง = ค่าเริ่มต้นของ Medusa)
+    ...buildAuthModules(process.env),
     // CORE-7 (ADR-008): Translation module (เนื้อหาหลายภาษา) เป็นค่าเริ่มต้นของ defineConfig ตั้งแต่ 2.22.7 — ไม่ต้องใส่ entry/flag (OPS-44)
     ...buildInfraModules(process.env, redisUrl),
   ],
