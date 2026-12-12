@@ -43,7 +43,7 @@ Out of scope: LINE Messaging API / push / แจ้งเตือนผ่า�
 | อีเมลถูกรูปแบบ / lock / UI | `isEmail` ของ `@medusajs/framework/utils` + `normalizeEmail` เดิม · Locking module · shadcn + RHF/`zod/mini` (ADR-030/043) | use as-is |
 
 ## Env (Q-R60-4 — ชื่อเท่านั้น)
-- backend (`apps/backend/.env.example`, `docs/ops/production.md`): `LINE_CHANNEL_ID` · ใช้ของเดิม `JWT_SECRET` (กุญแจ HMAC ของ OTP — กฎ 7c) · ทดสอบเท่านั้น: `LINE_API_BASE_URL`
+- backend (`apps/backend/.env.example`, `docs/ops/production.md`): `LINE_CHANNEL_ID` · ใช้ของเดิม `JWT_SECRET` (derive กุญแจย่อย HMAC ของ OTP — กฎ 7c; หมุน `JWT_SECRET` แล้ว OTP ที่ค้างใช้ไม่ได้ ≤ 15 นาที) · ทดสอบเท่านั้น: `LINE_API_BASE_URL`
   (กฎ 5 — staging/prod ที่ใช้ LINE จริงห้ามตั้ง แม้ `ALLOW_TEST_PROVIDERS=true`)
 - storefront (`apps/storefront/.env.example`, build arg): `NEXT_PUBLIC_LINE_LOGIN_ENABLED`, `NEXT_PUBLIC_LINE_LIFF_ID` · ทดสอบเท่านั้น: `NEXT_PUBLIC_LIFF_STUB` (build ของ CI e2e; image production ห้ามตั้ง — กฎ 12h)
 - LINE Developers console (owner): LIFF app **ตัวเดียว** endpoint `${STOREFRONT_URL}/th`, scope `openid` `profile` `email` (`profile` จำเป็นต่อ `liff.getFriendship()`), Add friend option = On (aggressive); Linked LINE Official Account ของ channel = OA ของร้าน;
@@ -52,7 +52,7 @@ Out of scope: LINE Messaging API / push / แจ้งเตือนผ่า�
 ## Data model (only new/changed)
 none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ของ Auth module: `provider = "line"`, `entity_id` = LINE `sub`,
 `user_metadata = { email?, email_source?: "line" | "verified", name, picture?, line_friend?: boolean, line_friend_checked_at?: ISO string }`; verification `entity_type = "line_email"`, `code_provider = "line_otp"`, `entity_id` = อีเมลที่ผ่าน `isEmail` + `normalizeEmail`,
-`provider_metadata = { otp_hmac, attempts, request_count, superseded? }` (ไม่มี OTP ดิบ)
+`provider_metadata = { otp_hmac, attempts, request_count, window_started_at, superseded }` (ไม่มี OTP ดิบ)
 
 ## Workflows (name, steps, compensation)
 - `link-auth-identity` (customer + affiliate): `resolveLineIdentityStep` (`authModule.authenticate("line", { body: { id_token } })` → identity — **ก่อน** ถือ lock ใดๆ, กฎ 4a) →
@@ -65,13 +65,15 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   `confirmVerificationStep` (`confirmAuthVerification({ auth_identity_id, code, code_provider: "line_otp" })` — **step สุดท้าย**; ผลที่ `verified_at` ว่าง → throw code ตาม `provider_metadata`
   (`LINE_EMAIL_VERIFICATION_INVALID`/`_LOCKED`/`_EXPIRED`) → ถอยอีเมล) → release
 - verification provider `line_otp` (`src/modules/line-email-otp`, ลงทะเบียนที่ `options.verification.providers` ของ Auth module ด้วย `resolve` + `id: "line_otp"` +
-  options `{ ttl_seconds: 900, max_attempts: 5, max_requests: 5, hmac_secret: JWT_SECRET }`):
+  options `{ ttl_seconds: 900, max_attempts: 5, max_requests: 5, request_window_seconds: 86400, hmac_key }` — `hmac_key` = HMAC-SHA256(`JWT_SECRET`, `"line-otp-v1"`) (กุญแจย่อย ไม่ใช้ `JWT_SECRET` ตรง)):
   - `request(data)`: ต้องมี `auth_identity_id`; OTP = `crypto.randomInt(0, 1_000_000)` เติม 0 เป็น 6 หลัก; upsert แถวต่อ `(auth_identity_id, entity_id, entity_type)` ผ่าน `authVerificationService`
-    (แบบ `token.js`) ด้วย `otp_hmac` = HMAC-SHA256(`hmac_secret`, `"<auth_identity_id>:<entity_id>:<otp>"`), `attempts: 0`, `request_count + 1`, `requested_at` = ตอนนี้, `verified_at: null`;
+    (แบบ `token.js`) ด้วย `otp_hmac` = HMAC-SHA256(`hmac_key`, `"<auth_identity_id>:<entity_id>:<otp>"`), `attempts: 0`, **`superseded: false`**, `request_count` (เริ่มนับใหม่เป็น 1 เมื่อ
+    `window_started_at` เก่ากว่า `request_window_seconds` แล้วตั้ง `window_started_at` = ตอนนี้; ไม่งั้น + 1), `requested_at` = ตอนนี้, `verified_at: null`;
     แถว `line_otp` อื่นของ identity เดียวกันที่ยังไม่ verified → `superseded: true`; คืน `{ ...row, code: otp, expires_at }`
   - `confirm(data)`: ไม่มี `auth_identity_id` → throw `NOT_ALLOWED`; หาแถว active ของ identity นั้น (ไม่มี → throw); `attempts ≥ max_attempts` → คืนแถว (ไม่ verified) ระบุ locked;
-    `requested_at + ttl_seconds` ผ่านแล้ว → คืนแถว ระบุ expired; เทียบ HMAC ด้วย `crypto.timingSafeEqual` ไม่ตรง → `attempts + 1` แล้ว**คืนแถวโดยไม่ throw** (ถ้า throw ธุรกรรมของ
-    `confirmAuthVerification` จะ rollback ตัวนับ); ตรง → ตั้ง `verified_at`
+    `requested_at + ttl_seconds` ผ่านแล้ว → คืนแถว ระบุ expired; เทียบ HMAC ด้วย `crypto.timingSafeEqual` ไม่ตรง → `attempts + 1` แล้ว**คืนแถวโดยไม่ throw**; ตรง → ตั้ง `verified_at`
+    (ใน 2.23.1 `confirmAuthVerification` ใช้ `@InjectManager()` และ `update` เปิด transaction เอง — `auth-module.js:695-701`, `medusa-internal-service.js:410+` — throw จึงไม่ rollback ตัวนับ;
+    เลือกคืนแถวเพื่อไม่พึ่งพฤติกรรม transaction ของ Medusa และเผื่อถูกเรียกใต้ transaction ของผู้เรียกในอนาคต)
 - subscriber `auth.verification_requested` (`src/subscribers/line-email-verification.ts`): เฉพาะ `code_provider = "line_otp"` และมี `code` → อีเมลไทยแสดงเลข 6 หลักตัวใหญ่ความกว้างคงที่
   (ไม่มีลิงก์, ไม่ใส่รหัสในหัวเรื่อง) ผ่าน Notification module channel `email` ไปที่ `entity_id`; อื่นๆ ไม่ทำอะไร
 - สร้าง customer: `createCustomerAccountWorkflow` ของ Medusa ตามเดิม · affiliate: `createAffiliateAccountWorkflow` เดิม (เปลี่ยน `getAuthIdentityEmailStep` + ตรวจซ้ำ)
@@ -113,16 +115,21 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 7. ยืนยันอีเมลที่กรอกเอง (Q-R60-6) ด้วย OTP 6 หลักของ provider `line_otp`:
    - 7a `…/line-email/request` ใช้ได้เฉพาะ identity ที่มี provider `line`, ยังไม่มี `<actor>_id` ของ route นั้น และยังไม่มี `user_metadata.email` ไม่งั้น 400 `LINE_EMAIL_NOT_ALLOWED`;
      อีเมลต้องผ่าน `isEmail` หลัง `normalizeEmail` ไม่งั้น 400 `LINE_EMAIL_INVALID` (ค่าที่ normalize แล้วคือ `entity_id`)
-   - 7b เพดาน (นับจากแถว `line_otp` ของ identity ด้วย `listAndCountAuthVerifications`): อีเมลต่างกันได้ไม่เกิน 3 ต่อ identity, ขอซ้ำอีเมลเดิมได้เมื่อ `requested_at` เก่ากว่า 120 วิ และไม่เกิน
-     `max_requests` = 5 ครั้งต่ออีเมลต่อ identity — เกิน → 400 `LINE_EMAIL_VERIFICATION_LIMIT` ไม่ส่งอีเมล (รวมกับจำกัดผิด 5 ครั้ง = เดาได้ไม่เกิน 25 ครั้งต่ออีเมลต่อ identity)
+   - 7b เพดาน (ใน `validateLineEmailRequestStep`, นับด้วย `listAndCountAuthVerifications`) — เกินข้อใด → 400 `LINE_EMAIL_VERIFICATION_LIMIT` ไม่ส่งอีเมล:
+     (1) ต่อ identity: อีเมลต่างกันได้ไม่เกิน 3; ขอซ้ำอีเมลเดิมได้เมื่อ `requested_at` เก่ากว่า 120 วิ; ไม่เกิน `max_requests` = 5 ครั้งต่ออีเมลใน 24 ชม. (`request_count` ของ provider นับใหม่ทุก 24 ชม. — ไม่ล็อกถาวร)
+     (2) **ต่ออีเมลข้ามทุก identity**: identity อื่นที่ขอ OTP ให้อีเมลเดียวกันภายใน 24 ชม. (`{ entity_id, entity_type: "line_email", requested_at: { $gte: now − 24h } }` ไม่นับแถวของผู้เรียก) ต้องไม่เกิน 2
+     (รวมผู้เรียก ≤ 3 identity) — กันคนมีบัญชี LINE N บัญชีเดา OTP ของอีเมลเหยื่อได้ 25N ครั้ง (builder ยืนยันว่า filter `entity_id` + operator `$gte` บน `requested_at` ใช้ได้กับ
+     `listAndCountAuthVerifications` ของ 2.23.1 ด้วย integration — ถ้าไม่ได้ให้หยุดและรายงาน planner)
+     ผลรวม: ต่ออีเมลใน 24 ชม. เดาได้ ≤ 3 identity × 5 คำขอ × 5 ครั้งผิด = 75 ครั้ง (โอกาสเดาถูก ≈ 7.5×10⁻⁵ ต่อวัน)
    - 7c `…/line-email/confirm` `{ code }` (ต้องผ่านเงื่อนไข identity ของ 7a): workflow `confirm-line-email` — provider ผูกกับ `auth_identity_id` ของผู้เรียกเอง (OTP ของ identity อื่นไม่มีผล
      และไม่นับผิดให้แถวของเจ้าของ); ผิด → 400 `LINE_EMAIL_VERIFICATION_INVALID` (`attempts + 1`); ผิดครบ 5 → 400 `LINE_EMAIL_VERIFICATION_LOCKED` และรหัสนั้นใช้ไม่ได้แม้ถูก ต้องขอใหม่;
      เกิน 15 นาที (`ttl_seconds` 900) → 400 `LINE_EMAIL_VERIFICATION_EXPIRED`; ใช้แล้ว → `LINE_EMAIL_VERIFICATION_INVALID`; อีเมลตั้งได้ทางนี้ทางเดียว; confirm เป็น step สุดท้าย ไม่ verified → อีเมลถูกถอยคืน;
-     เก็บแค่ HMAC-SHA256 ด้วย `JWT_SECRET` (6 หลักมีแค่ 10⁶ ค่า — hash ธรรมดาถูกไล่หาได้ทันทีจากข้อมูล DB ที่หลุด; HMAC ต้องมี secret ด้วย และถ้า `JWT_SECRET` หลุด token ทั้งระบบก็ปลอมได้อยู่แล้ว)
+     เก็บแค่ HMAC-SHA256 ด้วยกุญแจย่อย `HMAC(JWT_SECRET, "line-otp-v1")` (6 หลักมีแค่ 10⁶ ค่า — hash ธรรมดาถูกไล่หาได้ทันทีจากข้อมูล DB ที่หลุด; HMAC ต้องมี secret ด้วย; ใช้กุญแจย่อย
+     เพื่อไม่ใช้กุญแจเดียวกับที่เซ็น JWT ตรงๆ และเปลี่ยนรุ่นได้ด้วย label; หมุน `JWT_SECRET` → OTP ที่ค้างใช้ไม่ได้ ผู้ใช้ขอใหม่ — กระทบ ≤ 15 นาที)
    - 7d `POST /store/customers` ที่ identity (อ่านจาก DB ด้วย `auth_identity_id` — ไม่เชื่อ `user_metadata` ใน JWT ซึ่งเป็นค่า ณ ตอนออก token) มี provider `line`, ไม่มี `emailpass` และไม่มี
      `user_metadata.email` → 400 `LINE_EMAIL_NOT_VERIFIED` (ช่องที่ Medusa ข้ามการเทียบ); นอกนั้น Medusa ตรวจตามเดิม (ไม่ตรง → `unauthorized`, ซ้ำ → `duplicate_error`)
    - 7e route ของ Medusa: `POST /auth/verification/request` ที่ `entity_type = "line_email"` หรือ `code_provider = "line_otp"` → 400 `LINE_EMAIL_NOT_ALLOWED`;
-     `POST /auth/verification/confirm` ที่ `code_provider = "line_otp"` → 400 ไม่เรียก provider
+     `POST /auth/verification/confirm` ที่ `code_provider === "line_otp"` (เทียบตรงตัว) → 400 ไม่เรียก provider; confirm ที่ไม่มี `code_provider` ไม่บล็อก (ตกไป `token` ซึ่งหาแถว `line_otp` ไม่เจอ)
    - 7f storefront ส่ง `email` = อีเมลของ identity และ `first_name` = ชื่อ LINE ตัด 100 ตัว ไม่ส่ง `last_name`
 8. บัญชีซ้ำ (Q-R60-2/8): customer → `duplicate_error` ของ Medusa (ไม่สร้าง ไม่ auto-link); affiliate → 400 `LINE_EMAIL_ACCOUNT_EXISTS` จาก workflow ของเรา
 9. `POST /affiliate/register` (spec 05 กฎ 13 คงเดิม — ไม่รับ `email` ใน body): อีเมลจาก `emailpass.entity_id` → ไม่มีจึงใช้ `user_metadata.email` ของ provider `line` (จาก LINE หรือยืนยันแล้ว — ไม่ว่าจะยืนยัน
@@ -144,7 +151,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
       `line-retry-button`: ใน LINE app = reload หน้า, บน browser ภายนอก = `liff.logout()` แล้ว `liff.login({ redirectUri })` ใหม่
     - 12h โหลด SDK: `@line/liff` (pin `2.32.0` ใน `apps/storefront/package.json`) import ผ่าน `import()` ที่ไฟล์เดียว `lib/line/liff-client.ts` ซึ่งเรียกได้เฉพาะจาก client component ของหน้า LINE และ
       component ของ 12a; build ที่ตั้ง `NEXT_PUBLIC_LIFF_STUB=true` (CI e2e เท่านั้น) import `lib/line/liff-stub.ts` แทน ซึ่งอ่านพฤติกรรมจาก `window.__LIFF_STUB__` ที่ Playwright ตั้งด้วย `addInitScript`;
-      Dockerfile/compose ของ production ไม่ตั้งค่านี้ (unit ตรวจ)
+      Dockerfile/compose ของ production และ workflow ที่ build image สำหรับ release/deploy ใน `.github/workflows/*` ไม่ตั้งค่านี้ (unit ตรวจ); ถ้า stub หลุดไป production ผลคือ
+      LINE login ใช้ไม่ได้ (stub ไม่มี `window.__LIFF_STUB__` → ไม่ได้ id_token ที่ LINE ยอมรับ) — ไม่เปิดทางให้ล็อกอินแทนใคร เพราะ backend ยัง verify กับ LINE เสมอ
 13. หลังได้ token (กฎ 12c `intent=login`):
     - 13a เครื่องใช้ร่วม: มี session actor ชนิดเดียวกันอยู่และ id ตรงกับของ LINE → คง session; ไม่ตรงหรือ LINE ยังไม่มี actor → ออกจากระบบแบบ `signout` (ล้าง token + cookie cart) ก่อน
     - 13b มี `actor_id` → ขั้นหลัง login เดิม (`setAuthToken`, revalidate, `transferCart`, `restoreActiveCart`, ลำดับตาม spec 01 กฎ 165d — ฟังก์ชันร่วมกับ `completeLogin`) / affiliate ตั้ง `_affiliate_jwt`
@@ -212,21 +220,25 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-340 (LINE-8a, กฎ 13c, 16, 20b) e2e: portal LINE ใหม่มีอีเมล → `affiliate-line-complete-form` (ชื่อ prefill, ไม่มีขั้นอีเมล) กรอก `code` → portal สถานะ pending; ไม่มีอีเมล → ยืนยัน OTP ก่อน; คำสงวน → error เดิม
   (spec 05 กฎ 45); ผูกแล้ว → portal ทันที; อีเมลตรง affiliate emailpass → หน้า login ของ portal + `affiliate-line-login-error` ข้อความ `email_exists`; ไม่มี `_medusa_jwt`
 - AC-341 (LINE-8b, กฎ 18) e2e: affiliate emailpass เชื่อม/ยกเลิกที่ Profile (มี `affiliate-line-link-scope-note`); LINE อย่างเดียว → `affiliate-line-unlink-blocked`
-- AC-342 (LINE-6a, กฎ 12a–12d) e2e (stub LIFF แบบใน LINE app — `isInClient = true`, `init` จำลอง secondary redirect): เปิด `/th?liff.state=%2Fline%2Fproducts%2F<handle>` → `line-loading` →
+- AC-342 (LINE-6c, กฎ 12a–12d) e2e (stub LIFF แบบใน LINE app — `isInClient = true`, `init` จำลอง secondary redirect): เปิด `/th?liff.state=%2Fline%2Fproducts%2F<handle>` → `line-loading` →
   `/th/line/products/<handle>` → `/th/products/<handle>` login แล้วโดยไม่คลิก; `liff.login` และ `liff.logout` ไม่ถูกเรียก; `liff.init` ได้ `liffId` = `NEXT_PUBLIC_LINE_LIFF_ID`; path `//evil.example` → `/th/account`
 - AC-343 (LINE-6c, กฎ 12a, 12h) e2e + unit: `/th`, `/th/products/<handle>`, `/th/account` (มี `line-login-button`) ไม่โหลด LIFF (`window.__LIFF_LOADED__` ไม่ถูกตั้ง — `liff-client.ts` ตั้งหลัง import);
-  `/th?liff.state=…` และ `/th/line` โหลด; unit static: `@line/liff` ถูก import ที่ `lib/line/liff-client.ts` ไฟล์เดียวแบบ `import()`; Dockerfile/compose production ไม่มี `NEXT_PUBLIC_LIFF_STUB`
+  `/th?liff.state=…` และ `/th/line` โหลด; unit static: `@line/liff` ถูก import ที่ `lib/line/liff-client.ts` ไฟล์เดียวแบบ `import()`; Dockerfile/compose production และ job ที่ build image
+  สำหรับ release/deploy ใน `.github/workflows/*` ไม่มี `NEXT_PUBLIC_LIFF_STUB` (มีได้เฉพาะ job e2e)
 - AC-344 (LINE-8a, กฎ 12) e2e: เปิด `/th?liff.state=%2Faffiliate%2Fline%2Fproducts` + affiliate ผูกแล้ว → `/th/affiliate/line/products` → `/th/affiliate/products` login แล้ว (LIFF ID เดียวกับร้าน);
   LINE ใหม่ → `affiliate-line-complete-form`; ไม่มี `_medusa_jwt`
 - AC-345 (LINE-11) unit: ทุกชื่อในหัวข้อ "Env" อยู่ใน `docs/ops/production.md`; ชื่อ backend ใน `apps/backend/.env.example`, storefront ใน `apps/storefront/.env.example`; `production.md` มีค่า LINE console ตามหัวข้อ
-  "Env" (endpoint `/th` ตัวเดียว, deep link สองแบบ, scope, Linked OA), smoke test LINE จริง (browser ภายนอก + LINE app iOS/Android, ร้าน + portal), คำเตือนห้ามตั้ง `LINE_API_BASE_URL`/`NEXT_PUBLIC_LIFF_STUB`
+  "Env" (endpoint `/th` ตัวเดียว, deep link สองแบบ, scope, Linked OA), คำเตือนว่าหมุน `JWT_SECRET` แล้ว OTP ที่ค้างใช้ไม่ได้ (≤ 15 นาที), ขั้นกู้คืนเมื่อผู้ใช้ติดเพดาน OTP
+  (รอครบ 24 ชม. — ไม่ต้องแก้ DB), smoke test LINE จริง (browser ภายนอก + LINE app iOS/Android, ร้าน + portal), คำเตือนห้ามตั้ง `LINE_API_BASE_URL`/`NEXT_PUBLIC_LIFF_STUB`
   บน staging/prod, แถว go-live
 - AC-346 (LINE-3c, กฎ 7c, 7e) integration: identity A และ B (LINE ไม่มีอีเมล) — A ขอ OTP ของ `typed@example.com`:
   (1) B ส่ง OTP ของ A ที่ `/store/customers/line-email/confirm` → 400 `LINE_EMAIL_VERIFICATION_INVALID`, แถวของ A `attempts`/`verified_at` ไม่เปลี่ยน, `user_metadata` ของ A และ B ไม่เปลี่ยน;
   (2) A ส่ง OTP ถูก → 200 `user_metadata.email = "typed@example.com"`, `email_source = "verified"`; (3) OTP เดิมซ้ำ → 400; (4) `POST /auth/verification/confirm` ของ Medusa ด้วย `code_provider: "line_otp"`
   (ทั้งมีและไม่มี token) → 400 และแถวไม่ verified; (5) ผิด 4 ครั้ง → `_INVALID` ทุกครั้ง, ครั้งที่ 5 → `_LOCKED`, จากนั้น OTP ถูก → `_LOCKED`; ขอใหม่ → OTP ใหม่ยืนยันได้;
   (6) confirm คืนแถวที่ไม่ verified → `user_metadata` คืนค่าเดิม และ `attempts` ที่เพิ่มยังอยู่ (ไม่ rollback); (7) หลังยืนยัน `POST /store/customers` อีเมลนี้ → 200, อีเมลอื่น → 401;
-  (8) เกิน 900 วิ → `_EXPIRED`; (9) `POST /auth/customer/line` ของ A ยิงพร้อมกับ confirm ของ A (หลายรอบ) → `user_metadata.email` = อีเมลที่ยืนยันเสมอ
+  (8) เกิน 900 วิ → `_EXPIRED`; (9) `POST /auth/customer/line` ของ A ยิงพร้อมกับ confirm ของ A (หลายรอบ) → `user_metadata.email` = อีเมลที่ยืนยันเสมอ;
+  (10) A ขอ OTP อีเมล X แล้วอีเมล Y แล้วกลับมาขอ X ใหม่ (fixture เลื่อน `requested_at`) → OTP ล่าสุดของ X ยืนยันได้ (แถว X ไม่ค้าง `superseded`), OTP ของ Y → `_INVALID`;
+  (11) `POST /auth/verification/confirm` ไม่มี `code_provider` ด้วย OTP ของ A → ไม่ใช่ 2xx ที่ verify แถว `line_otp` (แถวยังไม่ verified)
 - AC-347 (LINE-3b, กฎ 6, 7e ส่วน request) integration: `POST /auth/verification/request` ของ Medusa ที่ `entity_type: "line_email"` หรือ `code_provider: "line_otp"` → 400 ไม่มี notification;
   verification ของ provider อื่น → subscriber ไม่ส่ง; log ของ subscriber/route ไม่มีอีเมลหรือ OTP
 - AC-348 (LINE-1, กฎ 4, 4a) unit: identity ที่ `user_metadata.email` ยืนยันแล้ว login ใหม่โดย LINE ไม่ส่งอีเมล → `email`/`email_source` คงเดิม; LINE ส่งอีเมล → แทนค่า + `email_source: "line"`;
@@ -234,11 +246,15 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-349 (LINE-6c, กฎ 13a) e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ของ B (ผูก B) → session เป็น B ไม่มี cookie cart ของ A; LINE ของ A → คง session A; LINE ใหม่ → ไม่มี session A และไม่มี cookie cart ของ A
 - AC-350 (LINE-3b, กฎ 7a–7b) integration: `/store/customers/line-email/request` `{ email: " Typed@Example.COM " }` → 200 แถว `entity_id = "typed@example.com"`, `code_provider = "line_otp"` และ notification
   1 รายการถึงอีเมลนั้นมีเลข 6 หลัก; `{ email: "not-an-email" }` → 400 `LINE_EMAIL_INVALID`; ขอซ้ำภายใน 120 วิ → 400 `LINE_EMAIL_VERIFICATION_LIMIT` notification ไม่เพิ่ม; ขออีเมลเดิมครั้งที่ 6 (fixture
-  `requested_at` เก่า) → 400 code เดียวกัน; อีเมลที่ 4 ต่างกัน → 400 code เดียวกัน; identity emailpass หรือ identity LINE ที่ผูก customer แล้ว → 400 `LINE_EMAIL_NOT_ALLOWED`
+  `requested_at` เก่า แต่ `window_started_at` ภายใน 24 ชม.) → 400 code เดียวกัน; `window_started_at` เก่ากว่า 24 ชม. → 200 และ `request_count` = 1; อีเมลที่ 4 ต่างกัน → 400 code เดียวกัน;
+  identity LINE 3 ตัวขออีเมลเดียวกันภายใน 24 ชม. → สำเร็จ, ตัวที่ 4 → 400 `LINE_EMAIL_VERIFICATION_LIMIT` notification ไม่เพิ่ม; แถวของ identity อื่นที่ `requested_at` เก่ากว่า 24 ชม. ไม่นับ;
+  identity emailpass หรือ identity LINE ที่ผูก customer แล้ว → 400 `LINE_EMAIL_NOT_ALLOWED`
 - AC-351 (LINE-8a, กฎ 20c) e2e: customer emailpass `a@x.com` ที่ไม่มี affiliate → portal ด้วย LINE อีเมล `a@x.com` → สมัคร affiliate สำเร็จ; customer `a@x.com` ยังล็อกอินร้านด้วยรหัสผ่านได้ และ identity LINE ไม่มี `customer_id`
 - AC-352 (LINE-6b, กฎ 13a) e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ไปทางสมัคร (`/th/account` บัญชีใหม่ หรือ `line-complete-form`) ไม่ใช่บัญชี A
 - AC-353 (LINE-3a, กฎ 7c) unit (mock `authVerificationService`): `request` ไม่มี `auth_identity_id` → throw; มี → `code` เป็นเลข 6 หลักจาก `crypto.randomInt`, `provider_metadata` ไม่มี OTP ดิบ, `otp_hmac` =
-  HMAC-SHA256 ของ `"<identity>:<email>:<otp>"` ด้วย `hmac_secret` (≠ sha256 ของ OTP), `attempts = 0`, `request_count` เพิ่ม, แถวอื่นของ identity เดียวกันถูก `superseded`; `confirm` ไม่มี `auth_identity_id` → throw;
+  HMAC-SHA256 ของ `"<identity>:<email>:<otp>"` ด้วย `hmac_key` = HMAC(`JWT_SECRET`, `"line-otp-v1"`) (≠ sha256 ของ OTP และ ≠ HMAC ด้วย `JWT_SECRET` ตรง), `attempts = 0`, `superseded = false`,
+  `request_count` เพิ่มภายในกรอบ 24 ชม. และเริ่มใหม่เป็น 1 เมื่อพ้นกรอบ, แถวอื่นของ identity เดียวกันถูก `superseded`; ลำดับ X → Y → X: แถว X กลับเป็น `superseded = false`, แถว Y `superseded = true`;
+  `confirm` ไม่มี `auth_identity_id` → throw;
   ของ identity อื่น → ไม่พบแถว; ผิด → `attempts + 1` คืนแถวไม่ verified ไม่ throw; ครบ 5 → locked แม้ถูก; หมดอายุ → expired; ถูก → `verified_at`; เทียบด้วย `timingSafeEqual`;
   integration: config ที่มี `{ resolve, id: "line_otp" }` ใน `verification.providers` บูตได้ และ `requestVerificationWorkflow` ด้วย `code_provider: "line_otp"` สร้างแถวได้
 - AC-354 (LINE-1, กฎ 15) unit: `{ id_token, friend_flag: true }` → `user_metadata.line_friend = true` และ `line_friend_checked_at` = เวลาของ clock ที่ mock; ครั้งต่อมา `friend_flag: false` → `false` + เวลาใหม่;
@@ -252,8 +268,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   สร้าง customer ซ้ำกันด้วยการตรวจของ Medusa + unique `email`/`has_account` + `setAuthAppMetadataStep` ที่ throw เมื่อมี key
 - idempotency: แลก id_token ซ้ำได้ (อัปเดตแค่ `user_metadata`); OTP ใช้ครั้งเดียว และตั้งอีเมลได้ทาง `confirm` ของเราเท่านั้น
 - scale: ไม่มี state ฝั่ง server; เรียก LINE verify 1 ครั้งต่อ login, timeout 10 วิ
-- abuse: ใครมีบัญชี LINE ก็สั่งให้ร้านส่งอีเมลไปที่อยู่ใดก็ได้ — จำกัดด้วยกฎ 7b และปิด route ของ Medusa (กฎ 7e); เดา OTP ได้ ≤ 25 ครั้งต่ออีเมลต่อ identity (โอกาส ≈ 2.5×10⁻⁵);
-  สร้างบัญชี LINE ใหม่เพื่อเลี่ยงเพดานยังทำได้ — ความเสี่ยงที่เหลือ (ADR-048) จนกว่าจะมี rate limit ทั่วไป (OPS-3b)
+- abuse: ใครมีบัญชี LINE ก็สั่งให้ร้านส่งอีเมลไปที่อยู่ใดก็ได้ — จำกัดด้วยกฎ 7b และปิด route ของ Medusa (กฎ 7e); เดา OTP ของอีเมลหนึ่งได้ ≤ 75 ครั้งต่อ 24 ชม. ไม่ว่าจะมีบัญชี LINE กี่บัญชี
+  (เพดานข้าม identity — โอกาส ≈ 7.5×10⁻⁵ ต่อวัน); ผลข้างเคียง: ผู้โจมตีใช้ 3 identity กันอีเมลเหยื่อไม่ให้ขอ OTP ได้นาน 24 ชม. (DoS ชั่วคราว ยอมรับ — ADR-048) จนกว่าจะมี rate limit ทั่วไป (OPS-3b)
 - ความเสี่ยงที่ยอมรับ (ADR-048): id_token ของ LIFF ไม่มี nonce ของเรา ใช้ซ้ำได้จนถึง `exp` และ `aud` (= channel id) ใช้ร่วมกันทุก LIFF app ใน channel — ผู้ที่ได้ id_token ไปจะล็อกอินแทนได้ช่วงนั้น
 - security: id_token อยู่ใน POST body; ไม่เก็บ token ของ LINE ใน browser หลังแลก/ล้ม (กฎ 12d, 12g); `return_to`/path ผ่าน helper เดิม; OTP ไม่มีลิงก์และไม่อยู่ในหัวเรื่องอีเมล
 
@@ -278,8 +294,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-4 | ☐ affiliate: แหล่งอีเมล + ตรวจซ้ำ + `/affiliate/line-email/{request,confirm}` (ใช้ workflow ของ 3b/3c) + regex ข้อยกเว้น | `workflows/steps/get-auth-identity-email.ts`, `api/affiliate/*`, integration | ~300 | AC-330–331 | LINE-3c | — |
 | LINE-5a | ☐ เชื่อม + สถานะ (customer + affiliate) | `api/store/customers/me/line/*`, `api/affiliate/me/line/*`, `workflows/link-auth-identity.ts`, integration | ~350 | AC-332 | LINE-2 | — ∥ |
 | LINE-5b | ☐ ยกเลิกเชื่อม (customer + affiliate) | `workflows/unlink-line-identity.ts`, route DELETE, integration | ~250 | AC-333 | LINE-5a | — |
-| LINE-6a | ☐ `@line/liff` 2.32.0 + `liff-client`/`liff-stub` + รับ `liff.state` บน `/[cc]` + หน้า LINE ร้าน + ปุ่ม + login บัญชีที่ผูกแล้ว + ทางล้ม/ลองใหม่ + CI + env storefront | `apps/storefront/package.json`, `lib/line/{liff-client,liff-stub}.ts`, `app/[countryCode]/(main)/line/[[...path]]`, `modules/line/*`, `lib/data/line-auth.ts`, `ci.yml`, e2e | ~400 | AC-334–335, 342 | LINE-2 | ✓ ∥ |
-| LINE-6c | ☐ เครื่องใช้ร่วม (signout เมื่อไม่ตรง) + `getFriendship` → `friend_flag` + ตรวจว่า SDK โหลดเฉพาะหน้า LINE | `lib/data/line-auth.ts`, `lib/line/liff-client.ts`, `lib/data/customer.ts`, e2e + unit static | ~300 | AC-343, 349, 355 | LINE-6a | ✓ |
+| LINE-6a | ☐ `@line/liff` 2.32.0 + `liff-client`/`liff-stub` + หน้า LINE ร้าน + ปุ่ม + login บัญชีที่ผูกแล้ว + ทางล้ม/ลองใหม่ + CI + env storefront | `apps/storefront/package.json`, `lib/line/{liff-client,liff-stub}.ts`, `app/[countryCode]/(main)/line/[[...path]]`, `modules/line/*`, `lib/data/line-auth.ts`, `ci.yml`, e2e | ~350 | AC-334–335 | LINE-2 | ✓ ∥ |
+| LINE-6c | ☐ รับ `liff.state` บน `/[cc]` + เครื่องใช้ร่วม (signout เมื่อไม่ตรง) + `getFriendship` → `friend_flag` + ตรวจว่า SDK โหลดเฉพาะหน้า LINE | `app/[countryCode]/(main)/page.tsx` (component), `lib/data/line-auth.ts`, `lib/line/liff-client.ts`, `lib/data/customer.ts`, e2e + unit static | ~400 | AC-342, 343, 349, 355 | LINE-6a | ✓ |
 | LINE-6b | ☐ สมัครด้วย LINE: สร้างทันที / ยืนยัน OTP / บัญชีซ้ำ / LINE ใหม่บนเครื่องที่มี session อื่น | `account/line/complete`, `lib/forms/line.ts`, `lib/util/medusa-api-error.ts`, e2e | ~400 | AC-336–338, 352 | LINE-3c, LINE-6c | ✓ |
 | LINE-7 | ☐ โปรไฟล์ customer: เชื่อม/ยกเลิก + scope note | `modules/account/components/line-link`, e2e | ~250 | AC-339 | LINE-5b, LINE-6b | ✓ ∥ |
 | LINE-8a | ☐ portal: หน้า LINE (LIFF ID เดียวกัน) + `affiliate/line/complete` + กรณีผสม | `app/[countryCode]/affiliate/line/*`, `lib/data/affiliate-portal.ts`, e2e | ~400 | AC-340, 344, 351 | LINE-4, LINE-6b | ✓ ∥ |

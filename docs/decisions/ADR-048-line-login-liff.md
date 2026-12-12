@@ -41,8 +41,8 @@ Status: proposed (2026-12-12, รอบ 60) — spec `docs/spec/11-line-login.md
 - **D8 ชวนเพิ่มเพื่อน OA** (Q-R60-9): (ก) Add friend option = On (normal) · (ข) On (aggressive) · (ค) `liff.getFriendship()` + `liff.requestFriendship()` หลังล็อกอิน (ทำงานได้แม้เคยยินยอมแล้ว) ·
   ร่วมกับ (ง) เก็บสถานะเพื่อนจาก webhook `follow`/`unfollow` เมื่อเริ่มงาน messaging
 - **D9 ยืนยันอีเมลที่กรอกเอง** (Q-R60-6): (ก) provider `token` + route ของเราตรวจเจ้าของจาก `token_hash` ก่อน confirm (ร่างก่อนหน้า) — รหัส 43 ตัวต้องคัดลอก/วาง ·
-  (ข) **verification provider ของเรา `line_otp`** — OTP ตัวเลข 6 หลัก ผูก `auth_identity_id` ใน provider เอง, เก็บ HMAC-SHA256 (กุญแจ `JWT_SECRET`), ผิด 5 ครั้งรหัสนั้นใช้ไม่ได้, อายุ 15 นาที, จำกัดคำขอ,
-  `confirm` คืนแถวที่ไม่ verified แทนการ throw (กันธุรกรรม rollback ตัวนับ); เรียกผ่าน `requestVerificationWorkflow`/`confirmAuthVerification` ของ Medusa และ route ของเราเท่านั้น
+  (ข) **verification provider ของเรา `line_otp`** — OTP ตัวเลข 6 หลัก ผูก `auth_identity_id` ใน provider เอง, เก็บ HMAC-SHA256 (กุญแจย่อยจาก `JWT_SECRET`), ผิด 5 ครั้งรหัสนั้นใช้ไม่ได้, อายุ 15 นาที,
+  จำกัดคำขอต่อ identity และต่ออีเมลข้าม identity (กรอบ 24 ชม.), `confirm` คืนแถวที่ไม่ verified แทนการ throw (ไม่พึ่งพฤติกรรม transaction — Consequences); เรียกผ่าน `requestVerificationWorkflow`/`confirmAuthVerification` ของ Medusa และ route ของเราเท่านั้น
   (ปิด route request/confirm ของ Medusa สำหรับ `line_otp`/`line_email`) · (ค) `authVerificationsPerActor` — gate ด้วย `sub` · (ง) ระบบ OTP/ตารางของเราเองนอก Auth module — ซ้ำของ Medusa ·
   รูปแบบส่ง: (1) **รหัสอย่างเดียว** · (2) ลิงก์ยืนยันในอีเมล
 
@@ -51,7 +51,8 @@ Status: proposed (2026-12-12, รอบ 60) — spec `docs/spec/11-line-login.md
 - D4 = (ข) LIFF app ตัวเดียว (owner 2026-12-12) — หน้า LINE ร้าน `/th/line` และ portal `/th/affiliate/line` อยู่ใต้ endpoint `/th` ทั้งคู่ จึงใช้ `liff.init` และ `redirectUri` ของ `liff.login` ได้;
   `liff.state` เปิดที่ `/th` ก่อนแล้ว SDK พาไปหน้า LINE
 - D5 = (ข) npm `@line/liff` 2.32.0 (owner 2026-12-12) + e2e = (ข2) stub ของเรา — ง่ายกว่า `@line/liff-mock` เพราะไม่ต้องใส่ plugin/`mock: true` ในโค้ดจริง และจำลอง `login` redirect + `liff.state`
-  ที่ต้องทดสอบได้ตรง; stub ถูกเลือกตอน build เฉพาะเมื่อ `NEXT_PUBLIC_LIFF_STUB=true` (CI e2e) — image production ไม่ตั้ง (unit ตรวจ)
+  ที่ต้องทดสอบได้ตรง; stub ถูกเลือกตอน build เฉพาะเมื่อ `NEXT_PUBLIC_LIFF_STUB=true` (CI e2e) — image production และ job build สำหรับ release/deploy ใน
+  `.github/workflows/*` ไม่ตั้ง (unit ตรวจ); ถ้าหลุดไป production ผลคือ LINE login ใช้ไม่ได้ (ไม่เปิดทางล็อกอินแทนใคร — backend verify กับ LINE เสมอ)
 - D7 = (ก) (owner 2026-12-12 รอบสอง)
 - D8 = (ข) Add friend option = On (aggressive) (owner 2026-12-12) — ชวนแต่ไม่บังคับเป็นเพื่อน (ผู้ใช้บล็อกทีหลังได้ และบังคับจะเสียลูกค้า) + บันทึกสถานะเพื่อนจาก `liff.getFriendship()`
   ทุกครั้งที่ล็อกอิน (`friend_flag` ส่งคู่ id_token → `user_metadata.line_friend` + `line_friend_checked_at`); เรียกไม่สำเร็จไม่ทำให้ล็อกอินล้ม; ค่ามาจาก client — ข้อมูลประกอบเท่านั้น
@@ -73,13 +74,19 @@ Status: proposed (2026-12-12, รอบ 60) — spec `docs/spec/11-line-login.md
   (unique `email`+`has_account`, `Affiliate.email` unique) เจ้าของจริงสมัคร/กู้คืนไม่ได้; (2) spec 05 กฎ 13 ให้ `Affiliate.email` มาจาก identity เพื่อให้กฎ 12 (ไม่ให้ค่าคอมจากการซื้อเอง) เทียบกับอีเมล
   ที่เป็นของ affiliate จริง — อีเมลที่ไม่ยืนยันทำให้ใส่อีเมลคนอื่นแล้วซื้อด้วยอีเมลตัวเองรับค่าคอมได้
 - กลไก OTP (D9 ข): provider ผูก identity เอง จึงไม่ต้องค้นแถวจาก hash; OTP ของ identity อื่นไม่มีผลกับแถวของเจ้าของ; route ของ Medusa ปิดสำหรับ `line_otp` และ provider ปฏิเสธ `confirm` ที่ไม่มี
-  `auth_identity_id`; 6 หลักเดาได้จึงจำกัดผิด 5 ครั้ง + คำขอ ≤ 5 ครั้งต่ออีเมลต่อ identity (เดาได้ ≤ 25 ครั้ง); เก็บ HMAC ด้วย `JWT_SECRET` เพราะ hash ธรรมดาของ 10⁶ ค่าถูกไล่หาได้ทันทีจากข้อมูล DB ที่หลุด
-  (ถ้า `JWT_SECRET` หลุด token ทั้งระบบก็ปลอมได้อยู่แล้ว ไม่เพิ่ม secret ใหม่); พึ่ง interface ของ verification provider ใน 2.23.1 (`request`/`confirm`, `authVerificationService`) และพฤติกรรมธุรกรรมของ
-  `confirmAuthVerification` — ตอน bump Medusa ต้องรัน AC-346/353
+  `auth_identity_id`; ขอใหม่ตั้ง `superseded: false` ให้แถวนั้นและ supersede แถวอื่น (ลำดับ X → Y → X ใช้ได้)
+- ตัวเลขการเดา OTP 6 หลัก (10⁶ ค่า): ต่อ identity ต่ออีเมล ≤ 5 คำขอ/24 ชม. × ผิดได้ 5 ครั้ง = 25 ครั้ง; ถ้าจำกัดแค่ต่อ identity ผู้มีบัญชี LINE N บัญชีจะเดาได้ 25N ครั้ง จึงเพิ่มเพดานต่ออีเมล
+  ข้าม identity (≤ 3 identity ต่ออีเมลใน 24 ชม.) → ≤ 75 ครั้งต่ออีเมลต่อวัน = โอกาสเดาถูก ≈ 7.5×10⁻⁵ ต่อวัน ไม่ขึ้นกับจำนวนบัญชีของผู้โจมตี; ผลข้างเคียงที่ยอมรับ: ผู้โจมตี 3 identity
+  กันอีเมลเหยื่อไม่ให้ขอ OTP ได้ 24 ชม. (DoS ชั่วคราว — เจ้าของยังสมัครด้วยอีเมล/รหัสผ่านได้); `request_count` นับในกรอบ 24 ชม. จึงไม่ล็อกถาวร
+- กุญแจ HMAC = กุญแจย่อย `HMAC(JWT_SECRET, "line-otp-v1")` — hash ธรรมดาของ 10⁶ ค่าถูกไล่หาได้ทันทีจากข้อมูล DB ที่หลุด; ใช้กุญแจย่อยเพื่อไม่ใช้กุญแจเดียวกับที่เซ็น JWT ตรงๆ และเปลี่ยนรุ่นได้ด้วย label;
+  ไม่เพิ่ม secret ใหม่ (ถ้า `JWT_SECRET` หลุด token ทั้งระบบก็ปลอมได้อยู่แล้ว); หมุน `JWT_SECRET` → OTP ที่ค้างใช้ไม่ได้ ≤ 15 นาที (บันทึกใน `production.md`)
+- `confirm` คืนแถวที่ไม่ verified แทนการ throw: ใน 2.23.1 `confirmAuthVerification` ใช้ `@InjectManager()` และ `update` เปิด transaction เอง (`auth-module.js:695-701`, `medusa-internal-service.js:410+`)
+  การ throw จึงไม่ rollback ตัวนับอยู่แล้ว — เลือกคืนแถวเพื่อไม่พึ่งพฤติกรรม transaction ของ Medusa และเผื่อถูกเรียกใต้ transaction ของผู้เรียกในอนาคต
+- พึ่ง interface ของ verification provider ใน 2.23.1 (`request`/`confirm`, `authVerificationService`) และ filter `entity_id` + `$gte` ของ `listAndCountAuthVerifications` — ตอน bump Medusa ต้องรัน AC-346/350/353
 - provider `line` กับ `confirm-line-email` เขียน `user_metadata` ทั้งก้อนทั้งคู่ — provider ถือ lock `auth-link:<auth_identity_id>` เดียวกันตอนอัปเดต identity เดิม และ merge เฉพาะ key ของตัวเอง
   (spec 11 กฎ 4a; ห้ามเรียก `authenticate("line")` ขณะถือ lock นี้ — ไม่ reentrant); compensation ของ workflow คืนเฉพาะ `email`/`email_source`
-- การขอรหัสทำให้ผู้มีบัญชี LINE สั่งให้ร้านส่งอีเมลไปที่อยู่ใดก็ได้ (ไม่เหมือน reset-password ที่ส่งเฉพาะอีเมลที่มีบัญชี) — จำกัด ≤ 3 ที่อยู่ต่อ identity, ห่าง ≥ 120 วิ, ≤ 5 ครั้งต่อที่อยู่ (spec 11 กฎ 7b);
-  สร้างบัญชี LINE ใหม่เพื่อเลี่ยงเพดานยังทำได้ — ความเสี่ยงที่เหลือจนมี rate limit ทั่วไป (OPS-3b)
+- การขอรหัสทำให้ผู้มีบัญชี LINE สั่งให้ร้านส่งอีเมลไปที่อยู่ใดก็ได้ (ไม่เหมือน reset-password ที่ส่งเฉพาะอีเมลที่มีบัญชี) — จำกัด ≤ 3 ที่อยู่ต่อ identity, ห่าง ≥ 120 วิ, ≤ 5 ครั้งต่อที่อยู่ใน 24 ชม.,
+  ≤ 3 identity ต่อที่อยู่ใน 24 ชม. (spec 11 กฎ 7b); ผู้มีบัญชี LINE หลายบัญชียังส่งอีเมลไปหลายที่อยู่ได้ — ความเสี่ยงที่เหลือจนมี rate limit ทั่วไป (OPS-3b)
 - ความเสี่ยงที่ยอมรับ: id_token ของ LIFF ไม่มี nonce ของเรา ใช้ซ้ำได้จนถึง `exp` และ `aud` (= channel id) ใช้ร่วมทุก LIFF app ใน channel — ผู้ที่ได้ id_token ไปล็อกอินแทนได้ช่วงนั้น
   (บรรเทา: ส่งใน POST body, `liff.logout()` บน browser ภายนอกหลังแลก/ล้ม, ไม่ log)
 - `validateCustomerAccountCreation` ข้ามการเทียบเมื่อ identity ไม่มีอีเมล → guard ของเรา (spec 11 กฎ 7d) ต้องอยู่ตราบที่ Medusa ยังทำแบบนี้ (ตรวจตอน bump)

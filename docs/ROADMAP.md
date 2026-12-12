@@ -57,14 +57,14 @@ LIFF app ตัวเดียว (endpoint `/th`), npm `@line/liff` 2.32.0, OTP
 |---|---|---|---|---|---|
 | LINE-1 | 11 | provider `line` (id_token → verify, lock กฎ 4a, สถานะเพื่อน) | spec | — | ☐ |
 | LINE-2 | 11 | ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard `POST /store/customers` | LINE-1 | — | ☐ |
-| LINE-3a | 11 | verification provider `line_otp` (OTP 6 หลัก, HMAC, จำกัดผิด) | LINE-2 | — | ☐ ∥ |
-| LINE-3b | 11 | ขอ OTP: route + เพดาน + subscriber + ปิด request ของ Medusa | LINE-3a | — | ☐ |
+| LINE-3a | 11 | verification provider `line_otp` (OTP 6 หลัก, HMAC กุญแจย่อย, จำกัดผิด, กรอบ 24 ชม.) | LINE-2 | — | ☐ ∥ |
+| LINE-3b | 11 | ขอ OTP: route + เพดานต่อ identity/ต่ออีเมล + subscriber + ปิด request ของ Medusa | LINE-3a | — | ☐ |
 | LINE-3c | 11 | ยืนยัน OTP + ปิด confirm ของ Medusa | LINE-3b | — | ☐ |
 | LINE-4 | 11, 05 | affiliate: แหล่งอีเมล + ยืนยัน + ตรวจซ้ำ | LINE-3c | — | ☐ |
 | LINE-5a | 11 | เชื่อม LINE + สถานะ (customer + affiliate) | LINE-2 | — | ☐ ∥ |
 | LINE-5b | 11 | ยกเลิกเชื่อม (customer + affiliate) | LINE-5a | — | ☐ |
-| LINE-6a | 11 | `@line/liff` + `liff.state` บน `/th` + หน้า LINE ร้าน + ปุ่ม + login + ทางล้ม + CI | LINE-2 | ✓ | ☐ ∥ |
-| LINE-6c | 11 | เครื่องใช้ร่วม + `getFriendship` + SDK โหลดเฉพาะหน้า LINE | LINE-6a | ✓ | ☐ |
+| LINE-6a | 11 | `@line/liff` + หน้า LINE ร้าน + ปุ่ม + login + ทางล้ม + CI | LINE-2 | ✓ | ☐ ∥ |
+| LINE-6c | 11 | `liff.state` บน `/th` + เครื่องใช้ร่วม + `getFriendship` + SDK โหลดเฉพาะหน้า LINE | LINE-6a | ✓ | ☐ |
 | LINE-6b | 11 | สมัครด้วย LINE: สร้างทันที/ยืนยัน OTP/บัญชีซ้ำ | LINE-3c, LINE-6c | ✓ | ☐ |
 | LINE-7 | 11 | โปรไฟล์ customer: เชื่อม/ยกเลิก | LINE-5b, LINE-6b | ✓ | ☐ ∥ |
 | LINE-8a | 11 | portal: หน้า LINE + หน้ากรอกข้อมูลสมัคร | LINE-4, LINE-6b | ✓ | ☐ ∥ |
