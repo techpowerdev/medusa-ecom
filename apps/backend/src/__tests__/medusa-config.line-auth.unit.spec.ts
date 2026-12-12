@@ -175,8 +175,8 @@ describe("AC-353 medusa-config: verification provider line_otp (กฎ 7c)", () 
   })
 })
 
-// LINE-F1 (review #808/#811): ช่องว่างล้วน = ไม่ตั้ง, กุญแจย่อยของ OTP มาจากฟังก์ชันเดียว (ค่าเดิม), ข้อความ error ของกุญแจ OTP ไม่อ้าง evoucher
-describe("LINE-F1 auth-providers", () => {
+// LINE-N1 (review #808/#811): ช่องว่างล้วน = ไม่ตั้ง, กุญแจย่อยของ OTP มาจากฟังก์ชันเดียว (ค่าเดิม), ข้อความ error ของกุญแจ OTP ไม่อ้าง evoucher
+describe("LINE-N1 auth-providers", () => {
   it.each(["", " ", "  \t\n"])("LINE_CHANNEL_ID=%j → ไม่เปิด LINE", (value) => {
     expect(buildAuthModules({ LINE_CHANNEL_ID: value, JWT_SECRET: "x" })).toEqual([])
     expect(buildAuthMethodsPerActor({ LINE_CHANNEL_ID: value })).toEqual({})

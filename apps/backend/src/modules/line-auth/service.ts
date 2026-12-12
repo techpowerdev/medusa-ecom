@@ -8,7 +8,7 @@ import type {
   Logger,
 } from "@medusajs/framework/types"
 import { normalizeEmail } from "../../lib/normalize-email"
-import { LINE_AUTH_BUSY } from "./errors"
+import { LINE_AUTH_BUSY, LOCK_TIMED_OUT } from "./errors"
 
 // Auth Module Provider `line` (spec 11 กฎ 2–6, 4a, 15; ADR-048 D1/D2/D3/D8)
 // รับ id_token จาก LIFF อย่างเดียว — ไม่มี redirect/state/callback; ตรวจกับ endpoint verify ของ LINE (ไม่ decode เอง)
@@ -36,8 +36,6 @@ const LOCK_TIMEOUT_SECONDS = 5
 const LOCK_EXPIRE_SECONDS = 30
 const FAILED = "Authentication failed"
 const LOG_PREFIX = "line-auth:"
-// ข้อความที่ locking.execute ของ Medusa 2.23.1 (in-memory และ redis) reject เมื่อรอ lock เกิน timeout (unit ยืนยันกับ provider จริง)
-export const LOCK_TIMED_OUT = "Timed-out acquiring lock."
 
 class LineAuthProviderService extends AbstractAuthModuleProvider {
   static identifier = PROVIDER

@@ -33,7 +33,7 @@ export const resolveLineIdentityStep = createStep(
       .resolve(Modules.AUTH)
       // AuthenticationInput.body ประกาศเป็น Record<string, string> แต่ provider อ่าน friend_flag แบบ boolean (กฎ 15 — แบบเดียวกับ POST /auth/<actor>/line)
       .authenticate("line", { url: "", headers: {}, query: {}, protocol: "", body: body as Record<string, string> })
-    // provider รอ lock `auth-link:<identity>` ไม่ได้ (LINE-F1) — ถึงจุดนี้ได้เฉพาะ token ที่ LINE verify ผ่านแล้ว จึงไม่บอกอะไรผู้ที่ไม่มี token
+    // provider รอ lock `auth-link:<identity>` ไม่ได้ (LINE-N1) — ถึงจุดนี้ได้เฉพาะ token ที่ LINE verify ผ่านแล้ว จึงไม่บอกอะไรผู้ที่ไม่มี token
     if (result.error === LINE_AUTH_BUSY) {
       throw new MedusaError(MedusaError.Types.INVALID_DATA, "Linking is in progress, please try again", LINE_LINK_BUSY)
     }
@@ -70,7 +70,7 @@ export const linkAuthIdentityWorkflow = createWorkflow("link-auth-identity", fun
   const authIdentityId = resolveLineIdentityStep({ idToken: input.idToken, friendFlag: input.friendFlag })
 
   // ลำดับ lock ตายตัวทั้งระบบ: `auth-link:<actor>:<id>` → `auth-link:<identity>` (spec 11 Non-functional)
-  // acquireLockStep ทีละ key (LINE-F1): แบบ array ถ้าได้ key แรกแล้วรอ key ที่สองหมดเวลา step ล้มโดยไม่ถูก compensate → key แรกค้างจน ttl
+  // acquireLockStep ทีละ key (LINE-N1): แบบ array ถ้าได้ key แรกแล้วรอ key ที่สองหมดเวลา step ล้มโดยไม่ถูก compensate → key แรกค้างจน ttl
   // แยก step แล้ว key แรกถูกปล่อยโดย compensation ของ step ก่อนหน้า (แบบ unlink-line-identity / request-line-email-verification)
   const lock = transform({ input, authIdentityId }, ({ input, authIdentityId }) => ({
     actorKey: `auth-link:${input.actorType}:${input.actorId}`,

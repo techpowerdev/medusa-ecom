@@ -1,13 +1,13 @@
-LINE-F1 — follow-up review #805/#808/#810/#811 (docs/spec/11-line-login.md, ADR-048)
+LINE-N1 — follow-up review #805/#808/#810/#811 (docs/spec/11-line-login.md, ADR-048)
 base: origin/develop 0d5bb246 · node v22.23.4 · Medusa 2.23.1
 
-## RED (ก่อนแก้) — integration line-link.spec.ts -t LINE-F1
-      ✕ LINE-F1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (5537 ms)
-      ✕ LINE-F1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (5611 ms)
-      ✕ LINE-F1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (418 ms)
-      ✕ LINE-F1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (5306 ms)
-      ✕ LINE-F1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (5593 ms)
-      ✕ LINE-F1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (441 ms)
+## RED (ก่อนแก้) — integration line-link.spec.ts -t LINE-N1
+      ✕ LINE-N1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (5537 ms)
+      ✕ LINE-N1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (5611 ms)
+      ✕ LINE-N1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (418 ms)
+      ✕ LINE-N1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (5306 ms)
+      ✕ LINE-N1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (5593 ms)
+      ✕ LINE-N1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (441 ms)
 Tests:       6 failed, 22 skipped, 28 total
     + Object {
     +   "code": "LINE_ID_TOKEN_INVALID",
@@ -123,3 +123,16 @@ Tests:       49 passed, 49 total
 
 ## lint / typecheck / build
 pnpm lint: 0 errors (warning เดิมของ develop) · pnpm typecheck: ผ่าน · pnpm --filter backend build: ผ่าน
+
+## แก้ตาม review #814 (task id → LINE-N1, LOCK_FAILURE → errors.ts) — รันซ้ำ
+unit backend:
+Test Suites: 153 passed, 153 total
+Tests:       3038 passed, 3038 total
+integration worker mode (JWT_SECRET=test):
+PASS integration-tests/http/line-email-request.spec.ts (19.002 s)
+PASS integration-tests/http/line-link.spec.ts (62.058 s)
+PASS integration-tests/http/line-auth.spec.ts (12.949 s)
+PASS integration-tests/http/line-email-otp.spec.ts (8.467 s)
+Test Suites: 4 passed, 4 total
+Tests:       49 passed, 49 total
+storefront test:e2e:unit evidence-budget: 1 passed · typecheck ผ่าน · lint 0 errors · backend build ผ่าน · line-lock-errors.unit --detectOpenHandles ไม่มี open handle

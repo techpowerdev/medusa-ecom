@@ -2,7 +2,7 @@ import { Modules } from "@medusajs/framework/utils"
 import type { IAuthModuleService } from "@medusajs/framework/types"
 import { createStep, type StepExecutionContext, StepResponse } from "@medusajs/framework/workflows-sdk"
 
-// spec 11 กฎ 10, 11 (LINE-5a/5b, LINE-F1): ตั้ง/ลบ key `<actor>_id` ใน app_metadata ของ auth identity
+// spec 11 กฎ 10, 11 (LINE-5a/5b, LINE-N1): ตั้ง/ลบ key `<actor>_id` ใน app_metadata ของ auth identity
 // updateAuthIdentities merge JSON เข้ากับค่าเดิม (repository ของ Medusa 2.23.1 `assign(..., { mergeObjectProperties: true })`)
 // การส่ง object ที่ไม่มี key จึงไม่ลบ — ต้องส่ง key เป็น `undefined` (merge ตั้ง undefined แล้ว JSON ตัด key ทิ้งตอนบันทึก)
 // เหตุที่ไม่ใช้ setAuthAppMetadataStep ของ Medusa: compensation ทำ `delete appMetadata[key]` แล้ว update ทั้งก้อน → merge คืน key เดิม (review #810)

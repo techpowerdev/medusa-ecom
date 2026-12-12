@@ -1,8 +1,7 @@
 import path from "path"
-import { LOCK_FAILURE } from "../line-link"
-import { LOCK_TIMED_OUT } from "../../modules/line-auth/service"
+import { LOCK_FAILURE, LOCK_TIMED_OUT } from "../../modules/line-auth/errors"
 
-// LINE-F1 (spec 11 Non-functional, review #810/#811): Locking module ไม่มี code ของ error → จับจากข้อความ
+// LINE-N1 (spec 11 Non-functional, review #810/#811): Locking module ไม่มี code ของ error → จับจากข้อความ
 // ใช้ provider จริงของ Medusa 2.23.1 (in-memory + redis ที่ client ตอบว่า key ถูกถือ) แทนการพิมพ์ข้อความเอง
 const medusaDir = path.dirname(require.resolve("@medusajs/medusa/locking"))
 const lockingDir = path.dirname(require.resolve("@medusajs/locking", { paths: [medusaDir] }))

@@ -9,7 +9,7 @@ type Env = Record<string, string | undefined>
 
 const EMAILPASS = { resolve: "@medusajs/medusa/auth-emailpass", id: "emailpass" }
 
-// ช่องว่างล้วน = ไม่ตั้ง (LINE-F1)
+// ช่องว่างล้วน = ไม่ตั้ง (LINE-N1)
 const lineChannelId = (env: Env) => env.LINE_CHANNEL_ID?.trim() || undefined
 const lineEnabled = (env: Env) => Boolean(lineChannelId(env))
 

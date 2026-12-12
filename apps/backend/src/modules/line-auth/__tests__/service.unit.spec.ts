@@ -1,7 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import type { AuthenticationInput, AuthIdentityProviderService } from "@medusajs/framework/types"
-import LineAuthProviderService, { LOCK_TIMED_OUT } from "../service"
-import { LINE_AUTH_BUSY } from "../errors"
+import LineAuthProviderService from "../service"
+import { LINE_AUTH_BUSY, LOCK_TIMED_OUT } from "../errors"
 
 // LINE-1 (spec 11 กฎ 2–4, 4a, 6, 15 — AC-321, 322, 323, 348, 354)
 const ID_TOKEN = "eyJ.fixture-id-token.sig"
@@ -288,7 +288,7 @@ describe("LineAuthProviderService (LINE-1)", () => {
       expect(locking.execute).not.toHaveBeenCalled()
     })
 
-    // LINE-F1: แยกจาก verify ล้มได้ (route link → LINE_LINK_BUSY ลองใหม่) — ถึงจุดนี้ได้เฉพาะ token ที่ LINE verify ผ่านแล้ว
+    // LINE-N1: แยกจาก verify ล้มได้ (route link → LINE_LINK_BUSY ลองใหม่) — ถึงจุดนี้ได้เฉพาะ token ที่ LINE verify ผ่านแล้ว
     it("รอ lock หมดเวลา → success false error LINE_AUTH_BUSY (ไม่ใช่ข้อความ verify ล้ม) log lock_timeout", async () => {
       locking.execute.mockRejectedValue(new Error(LOCK_TIMED_OUT))
       const svc = makeIdentityService([{}])

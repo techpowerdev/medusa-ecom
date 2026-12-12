@@ -1,7 +1,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
-import { LINE_LINK_BUSY } from "../modules/line-auth/errors"
+import { LINE_LINK_BUSY, LOCK_FAILURE } from "../modules/line-auth/errors"
 import { linkAuthIdentityWorkflow, type LinkableActorType } from "../workflows/link-auth-identity"
 import { unlinkLineIdentityWorkflow } from "../workflows/unlink-line-identity"
 
@@ -25,10 +25,8 @@ export async function lineLinkStatus(req: AuthenticatedMedusaRequest, res: Medus
   res.json({ linked: providers.includes("line"), password_login: providers.includes("emailpass") })
 }
 
-// error ของ Locking module (in-memory: Error ธรรมดา, redis: CONFLICT) ไม่มี code — จับจากข้อความของ Medusa 2.23.1
-// acquireLockStep เรียก `locking.acquire` อย่างเดียว (ข้อความ "Timed-out acquiring lock." มาจาก `execute` ซึ่งเฉพาะ provider `line` ใช้
-// และแปลงเป็น LINE_AUTH_BUSY เอง) — unit ยืนยันกับ provider จริงทั้งสองตัว
-export const LOCK_FAILURE = /^Failed to acquire lock for key /
+// LOCK_FAILURE ย้ายไป modules/line-auth/errors.ts (ไม่มี side effect) — คง export เดิมให้ผู้ใช้ที่ import จากที่นี่
+export { LOCK_FAILURE }
 
 // รอ lock `auth-link:*` หมดเวลา → LINE_LINK_BUSY (ลองใหม่ได้) ไม่ใช่ 500 — ใช้ร่วมกันทั้งเชื่อมและยกเลิก
 async function mapLockFailure<T>(work: () => Promise<T>): Promise<T> {
