@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { registerCustomer } from "../helpers/customer"
 import { lineIdToken, useLineMock } from "../helpers/line"
 import { createHmac } from "crypto"
+import winston from "winston"
 import { renderEmailTemplate } from "../../src/modules/resend/templates"
 import { decryptSecret, parseEncryptionKey } from "../../src/modules/evoucher/utils/crypto"
 import { lineEmailLockKey } from "../../src/workflows/request-line-email-verification"
@@ -278,14 +279,15 @@ medusaIntegrationTestRunner({
           .map((level) => jest.spyOn(logger as any, level).mockImplementation((...args: unknown[]) => {
             logged.push(args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" "))
           }))
-        // provider ของ Notification module ได้ logger ผ่าน container ของ module (ไม่ใช่ตัวที่ spy ได้) — เก็บสิ่งที่เขียนลง stdout/stderr ด้วย
-        for (const stream of [process.stdout, process.stderr]) {
-          const write = stream.write.bind(stream)
+        // provider ของ Notification module ได้ logger ผ่าน container ของ module (ไม่ใช่ตัวที่ spy ได้) และ transport Console ของ winston
+        // จับ console.log ไว้ตอนสร้าง (CI: worker ของ jest) หรือเขียน stdout ตรง (in-band) — จึงดักที่ transport ของ winston ซึ่งทุก log ผ่านในทุก env
+        for (const Transport of [winston.transports.Console, winston.transports.Stream]) {
+          const original = Transport.prototype.log!
           spies.push(
-            jest.spyOn(stream, "write").mockImplementation(((chunk: unknown, ...rest: unknown[]) => {
-              logged.push(String(chunk))
-              return (write as (...a: unknown[]) => boolean)(chunk, ...rest)
-            }) as typeof stream.write)
+            jest.spyOn(Transport.prototype, "log").mockImplementation(function (this: unknown, info: any, next: () => void) {
+              logged.push(String(info?.[Symbol.for("message")] ?? JSON.stringify(info)))
+              return original.call(this, info, next)
+            })
           )
         }
         try {

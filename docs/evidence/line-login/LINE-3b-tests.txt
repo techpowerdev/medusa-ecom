@@ -109,3 +109,14 @@ Tests:       11 passed, 11 total
 
 ## integration ที่เกี่ยวข้อง: line-email-otp 2 passed · line-auth 8 passed · line-link 13 passed
 ## pnpm lint && pnpm typecheck: ผ่าน (0 error) · pnpm --filter backend build: สำเร็จ
+
+# ===== แก้ CI #811 (backend http 1/3): test log ของ AC-347 ขึ้นกับโหมดของ jest =====
+# สาเหตุ: winston Console transport เขียน console._stdout ตรง (jest in-band ในเครื่อง) แต่ใน worker ของ jest (CI shard) เรียก console.log ที่จับไว้ตอนสร้าง → spy stdout ไม่เห็น
+# แก้: ดักที่ winston.transports.{Console,Stream}.prototype.log ซึ่งทุก log ผ่านในทุก env; mutation ใส่ OTP ดิบกลับ → test ล้มในโหมด worker
+## โหมดเหมือน CI (JWT_SECRET=test, 2 ไฟล์ → jest worker, console.log ของ jest): line-email-request.spec.ts + line-email-otp.spec.ts
+PASS integration-tests/http/line-email-request.spec.ts (20.108 s)
+PASS integration-tests/http/line-email-otp.spec.ts (7.596 s)
+Tests:       13 passed, 13 total
+## โหมดในเครื่อง (ไฟล์เดียว in-band, ไม่ตั้ง JWT_SECRET): line-email-request.spec.ts
+PASS integration-tests/http/line-email-request.spec.ts (16.905 s)
+Tests:       11 passed, 11 total
