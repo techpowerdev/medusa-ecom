@@ -1,5 +1,5 @@
 # 11 LINE Login + auto login ใน LIFF — customer และ affiliate
-Status: draft (รอบ 60 — owner สั่ง 2026-12-12; ADR-048 proposed)
+Status: accepted (รอบ 60 — owner สั่ง 2026-12-12; ADR-048 accepted 2026-12-12)
 Goal (owner's words): "เพิ่มการสมัคร/ล็อกอินด้วย LINE Login (เว็บ browser) และ auto login ใน LIFF (เปิดผ่าน LINE OA) สำหรับ customer และ affiliate
 ตาม best practice ของ Medusa v2 — ไม่แตะแอดมิน (actor `user` ยังใช้ emailpass อย่างเดียว)"
 Out of scope: LINE Messaging API / push / แจ้งเตือนผ่าน OA, webhook `follow`/`unfollow`, ปุ่มชวนเพิ่มเพื่อนซ้ำ (ทำแค่ Add friend option + บันทึกสถานะเพื่อน — กฎ 15), หน้า/ข้อมูล LINE ในแอดมิน,
@@ -271,6 +271,11 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - concurrency: link/unlink/ขอ/ยืนยันอีเมลใช้ lock `auth-link:*` (ลำดับตายตัว); ขอ OTP ถือ `[auth-link:<identity>, line-email:<อีเมล>]` ใน `acquireLockStep` ครั้งเดียว ทำให้เพดานข้าม identity
   (กฎ 7b(2)) ไม่หลุดเมื่อยิงพร้อมกัน — ลำดับ lock ทั้งระบบ: `auth-link:<actor>:<id>` → `auth-link:<identity>` → `line-email:<อีเมล>`; provider `line` ใช้ lock เดียวกันตอนอัปเดต identity (กฎ 4a — ไม่ซ้อน); ตัวนับ `attempts` ถูก serialize ด้วย lock ของ workflow;
   สร้าง customer ซ้ำกันด้วยการตรวจของ Medusa + unique `email`/`has_account` + `setAuthAppMetadataStep` ที่ throw เมื่อมี key
+- lock ทุกจุดของ spec นี้ (request, confirm, link, unlink และ provider ตามกฎ 4a) ต้องตั้ง `timeout` (5 วิ) และ `ttl` ใน `acquireLockStep` — ค่าเริ่มต้น `timeout` คือ 0
+  (`core-flows/dist/locking/steps/acquire-lock.js`: ชน lock แล้ว throw ทันทีไม่รอ) ซึ่งทำให้คำขอพร้อมกันได้ error ของ lock แทน code ของเรา (AC-350 เคสยิงพร้อมกันจะล้ม/flaky);
+  lock ที่หมดเวลารอ map เป็น code ที่ storefront แสดงผลได้ (ลองใหม่) ไม่ใช่ 500 — review #804
+- workflow ที่ถือ lock ของ spec นี้ต้องตั้ง `executeOnSubWorkflow: true` ใน `acquireLockStep`/`releaseLockStep` เพราะ `acquireLockStep` คืน `StepResponse.skip()` เมื่อรันเป็น
+  sub-workflow (`runAsStep`) — ถ้าไม่ตั้ง lock หายเงียบและ race กลับมา (เช่น LINE-4 เรียกผ่าน workflow ของ affiliate) — review #804
 - idempotency: แลก id_token ซ้ำได้ (อัปเดตแค่ `user_metadata`); OTP ใช้ครั้งเดียว และตั้งอีเมลได้ทาง `confirm` ของเราเท่านั้น
 - scale: ไม่มี state ฝั่ง server; เรียก LINE verify 1 ครั้งต่อ login, timeout 10 วิ
 - abuse: ใครมีบัญชี LINE ก็สั่งให้ร้านส่งอีเมลไปที่อยู่ใดก็ได้ — จำกัดด้วยกฎ 7b และปิด route ของ Medusa (กฎ 7e); เดา OTP ของอีเมลหนึ่งได้ ≤ 75 ครั้งต่อ 24 ชม. ไม่ว่าจะมีบัญชี LINE กี่บัญชี

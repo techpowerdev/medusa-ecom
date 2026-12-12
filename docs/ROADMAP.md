@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-12 (เปิดรอบ 60 — LINE Login ผ่าน LIFF SDK: spec 11, ADR-048 proposed) · ก่อนหน้า 2026-12-10 (release v0.8.0 = รอบ 59 · ปิดรอบ 59)
+อัปเดตล่าสุด: 2026-12-12 (เปิดรอบ 60 — LINE Login ผ่าน LIFF SDK: spec 11, ADR-048 accepted) · ก่อนหน้า 2026-12-10 (release v0.8.0 = รอบ 59 · ปิดรอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -11,7 +11,7 @@
 - **ยังไม่ release (→ release ถัดไป)**: ไม่มี — develop = main ณ v0.8.0 (เว้นเอกสาร PR นี้) · owner **ยังไม่ go-live**
 - **รอบปัจจุบัน**: **รอบ 60 — LINE Login ผ่าน LIFF SDK** (browser + LINE app) ของ customer + affiliate (owner สั่ง 2026-12-12; ไม่แตะแอดมิน) — spec 11 · ตารางด้านล่าง ·
   รอบ 59, 58, 57, 56, 55 อยู่ใน history · รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: ADR-048 (accept → เริ่ม LINE-1) · backlog "ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
+- **รอ owner ตัดสิน**: backlog "ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: deploy production ของ v0.8.0 (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" — BullMQ 6 หยุดทุก instance + snapshot,
   downgrade ไม่ได้) → go-live (checklist ข้อ 1–17) → **v1.0.0**
@@ -49,7 +49,7 @@
 
 ## รอบ 60 — LINE Login ผ่าน LIFF SDK (browser + LINE app) (owner สั่ง 2026-12-12)
 
-ที่มา: เป้าหมาย owner + คำตัดสิน Q-R60-1..10 และ "LIFF SDK อย่างเดียว" (spec 11 หัวข้อ "คำตัดสิน owner") · ADR-048 proposed · AC-321–AC-356 ·
+ที่มา: เป้าหมาย owner + คำตัดสิน Q-R60-1..10 และ "LIFF SDK อย่างเดียว" (spec 11 หัวข้อ "คำตัดสิน owner") · ADR-048 accepted 2026-12-12 · AC-321–AC-356 ·
 Depends "spec" = PR เอกสารนี้ merge + ADR-048 accepted · แอดมิน (actor `user`) คง emailpass อย่างเดียว ·
 LIFF app ตัวเดียว (endpoint `/th`), npm `@line/liff` 2.32.0, OTP 6 หลัก, Add friend option = On (aggressive) + บันทึกสถานะเพื่อน
 
@@ -420,7 +420,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
-- **รอบ 60**: ADR-048 (provider `line` รับ id_token จาก LIFF SDK, verify ผ่าน LINE, LIFF app ตัวเดียว, npm `@line/liff`, OTP 6 หลักด้วย verification provider ของเรา) — accept ก่อนเริ่ม LINE-1
+- ไม่มีคำถามค้างของรอบ 60 (ณ 2026-12-12) — ADR-048 accepted (owner 2026-12-12)
 - คำตัดสินรอบ 60 ที่ตอบแล้ว (owner 2026-12-12 — spec 11 หัวข้อ "คำตัดสิน owner"): Q-R60-1..4, Q-R60-5 = (ก) identity เดียว, Q-R60-6 = ยืนยันอีเมลในรอบนี้ (OTP 6 หลัก ไม่มีลิงก์),
   Q-R60-7 = backlog, Q-R60-8 = ไม่ได้, Q-R60-9/D8 = Add friend option On (aggressive) + บันทึกสถานะเพื่อน, Q-R60-10 = (ก), D4 = LIFF app ตัวเดียว, D5 = npm `@line/liff`,
   ออกแบบใหม่ = LIFF SDK อย่างเดียว (ตัด OAuth redirect)
@@ -506,7 +506,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 | รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | 🚀 | 18 🚀 (#733–#757; เอกสาร #710, #750, #752) | ADR-043 (+ ภาคผนวก ก/ข)/044 accepted 2026-12-02; train R57-a 🚀 v0.6.0; ที่เหลือ 🚀 v0.7.0 (#760) |
 | รอบ 58 บั๊กลูกค้าเห็นจาก backlog | 01, 06, 09 | 🚀 | 8 🚀 (#764–#773; เอกสาร #762, #763, #768, #772, #774) | ADR-045 (+ ภาคผนวก ก/ข) accepted 2026-12-07; v0.7.1 (#775) |
 | รอบ 59 รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน | 01, 02, 03, 06, 07, 09 | 🚀 | 16 🚀 + 3 ✕ (#779–#799; เอกสาร #777, #778, #790, #794, #801) | ADR-047 (+ ภาคผนวก) accepted 2026-12-08; ✕ PAY-35a/35b, FS-45; v0.8.0 (#802) |
-| รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☐ | 15 ☐ | ADR-048 proposed 2026-12-12 |
+| รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☐ | 15 ☐ | ADR-048 accepted 2026-12-12 |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 

@@ -1,6 +1,6 @@
 # ADR-048 LINE Login ผ่าน LIFF SDK + Auth Module Provider `line` ของเรา
 
-Status: proposed (2026-12-12, รอบ 60) — spec `docs/spec/11-line-login.md`
+Status: accepted (owner 2026-12-12, รอบ 60) — spec `docs/spec/11-line-login.md`
 
 ## Context
 - owner สั่ง (2026-12-12) ให้ customer และ affiliate สมัคร/ล็อกอินด้วย LINE ทั้งบน browser และใน LINE app (LIFF) โดยไม่แตะแอดมิน; คำตัดสิน Q-R60-1..10 + การออกแบบ "LIFF SDK อย่างเดียว" อยู่ใน spec 11
