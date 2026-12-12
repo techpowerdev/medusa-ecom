@@ -1,0 +1,27 @@
+# LINE-5a (spec 11) — ผลทดสอบในเครื่อง 2026-12-13, Medusa 2.23.1, Node 22.23.4
+
+## integration: integration-tests/http/line-link.spec.ts (AC-332; กฎ 10, 20; Non-functional lock) — verify จำลอง tools/line-mock
+PASS integration-tests/http/line-link.spec.ts (27.385 s)
+    ✓ กฎ 20 / D3: LINE เดียวผูกทั้ง customer และ affiliate ได้ (identity เดียว key แยก) (818 ms)
+    AC-332 เชื่อม LINE ที่ customer (กฎ 10)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (268 ms)
+      ✓ emailpass เชื่อม → 200 แล้ว POST /auth/<actor>/line ได้ actor นี้, GET = { linked: true, password_login: true } (741 ms)
+      ✓ verify ปฏิเสธ → 400 LINE_ID_TOKEN_INVALID ไม่ผูก (514 ms)
+      ✓ LINE ผูก actor อื่นแล้ว หรือ actor มี LINE อยู่แล้ว → 400 LINE_ALREADY_LINKED (974 ms)
+      ✓ สอง request พร้อมกัน (LINE สองคน actor เดียว) → 200 หนึ่ง 400 หนึ่ง (764 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock (5698 ms)
+    AC-332 เชื่อม LINE ที่ affiliate (กฎ 10)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (258 ms)
+      ✓ emailpass เชื่อม → 200 แล้ว POST /auth/<actor>/line ได้ actor นี้, GET = { linked: true, password_login: true } (548 ms)
+      ✓ verify ปฏิเสธ → 400 LINE_ID_TOKEN_INVALID ไม่ผูก (428 ms)
+      ✓ LINE ผูก actor อื่นแล้ว หรือ actor มี LINE อยู่แล้ว → 400 LINE_ALREADY_LINKED (821 ms)
+      ✓ สอง request พร้อมกัน (LINE สองคน actor เดียว) → 200 หนึ่ง 400 หนึ่ง (747 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock (5578 ms)
+Test Suites: 1 passed, 1 total
+Tests:       13 passed, 13 total
+
+## unit: pnpm --filter backend test:unit
+Test Suites: 150 passed, 150 total
+Tests:       2994 passed, 2994 total
+
+## pnpm lint (0 errors) · pnpm typecheck ผ่าน · pnpm --filter backend build ผ่าน
