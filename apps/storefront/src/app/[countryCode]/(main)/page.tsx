@@ -3,6 +3,7 @@ import { Metadata } from "next"
 import FeaturedProducts from "@modules/home/components/featured-products"
 import HomeCampaigns from "@modules/home/components/campaigns"
 import Hero from "@modules/home/components/hero"
+import LiffStateRedirect from "@modules/line/components/liff-state-redirect"
 import { listCollections } from "@lib/data/collections"
 import {
   listActiveFlashCampaigns,
@@ -128,6 +129,8 @@ export default async function Home(props: {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
       />
+      {/* LINE-6c (spec 11 กฎ 12a): deep link ของ LIFF เข้าที่ endpoint นี้พร้อม `liff.state` — โหลด SDK เฉพาะกรณีนั้น */}
+      <LiffStateRedirect />
       <Hero />
       <HomeCampaigns
         flashSales={flashSales}

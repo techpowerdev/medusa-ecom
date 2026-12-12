@@ -1,6 +1,7 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import type { AuthenticationInput, AuthIdentityProviderService } from "@medusajs/framework/types"
 import LineAuthProviderService from "../service"
+import { LINE_AUTH_BUSY, LOCK_TIMED_OUT } from "../errors"
 
 // LINE-1 (spec 11 กฎ 2–4, 4a, 6, 15 — AC-321, 322, 323, 348, 354)
 const ID_TOKEN = "eyJ.fixture-id-token.sig"
@@ -287,13 +288,30 @@ describe("LineAuthProviderService (LINE-1)", () => {
       expect(locking.execute).not.toHaveBeenCalled()
     })
 
-    it("รอ lock หมดเวลา → success false (ไม่ throw) log lock_timeout", async () => {
-      locking.execute.mockRejectedValue(new Error("Timed-out acquiring lock."))
+    // LINE-N1: แยกจาก verify ล้มได้ (route link → LINE_LINK_BUSY ลองใหม่) — ถึงจุดนี้ได้เฉพาะ token ที่ LINE verify ผ่านแล้ว
+    it("รอ lock หมดเวลา → success false error LINE_AUTH_BUSY (ไม่ใช่ข้อความ verify ล้ม) log lock_timeout", async () => {
+      locking.execute.mockRejectedValue(new Error(LOCK_TIMED_OUT))
       const svc = makeIdentityService([{}])
       const res = await provider.authenticate(input({ id_token: ID_TOKEN }), svc)
-      expect(res).toEqual({ success: false, error: "Authentication failed" })
+      expect(res).toEqual({ success: false, error: LINE_AUTH_BUSY })
+      expect(LINE_AUTH_BUSY).not.toBe("Authentication failed")
       expect(svc.update).not.toHaveBeenCalled()
-      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("lock_timeout"))
+      expect(logger.warn).toHaveBeenCalledWith("line-auth: lock_timeout")
+    })
+
+    it("ถือ lock ไม่ได้ด้วยเหตุอื่น (เช่น redis ล่ม) → LINE_AUTH_BUSY log lock_unavailable ไม่มีข้อความ error ใน log", async () => {
+      locking.execute.mockRejectedValue(new Error("connect ECONNREFUSED 10.0.0.5:6379"))
+      const res = await provider.authenticate(input({ id_token: ID_TOKEN }), makeIdentityService([{}]))
+      expect(res).toEqual({ success: false, error: LINE_AUTH_BUSY })
+      expect(logger.warn).toHaveBeenCalledWith("line-auth: lock_unavailable")
+      expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining("lock_timeout"))
+    })
+
+    it("verify ล้ม → ข้อความ Authentication failed เดิม (ไม่บอกว่าระบบยุ่ง)", async () => {
+      fetchMock.mockResolvedValue(verifyRejected())
+      const res = await provider.authenticate(input({ id_token: ID_TOKEN }), makeIdentityService([{}]))
+      expect(res).toEqual({ success: false, error: "Authentication failed" })
+      expect(locking.execute).not.toHaveBeenCalled()
     })
   })
 
@@ -301,7 +319,7 @@ describe("LineAuthProviderService (LINE-1)", () => {
     const svc = makeIdentityService([{}])
     svc.update.mockRejectedValue(new Error("db down"))
     await expect(provider.authenticate(input({ id_token: ID_TOKEN }), svc)).rejects.toThrow("db down")
-    expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining("lock_timeout"))
+    expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining("lock_"))
   })
 
   describe("AC-354 สถานะเพื่อน OA", () => {

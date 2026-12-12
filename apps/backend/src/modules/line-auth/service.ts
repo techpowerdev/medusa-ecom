@@ -8,6 +8,7 @@ import type {
   Logger,
 } from "@medusajs/framework/types"
 import { normalizeEmail } from "../../lib/normalize-email"
+import { LINE_AUTH_BUSY, LOCK_TIMED_OUT } from "./errors"
 
 // Auth Module Provider `line` (spec 11 กฎ 2–6, 4a, 15; ADR-048 D1/D2/D3/D8)
 // รับ id_token จาก LIFF อย่างเดียว — ไม่มี redirect/state/callback; ตรวจกับ endpoint verify ของ LINE (ไม่ decode เอง)
@@ -118,10 +119,12 @@ class LineAuthProviderService extends AbstractAuthModuleProvider {
         { timeout: LOCK_TIMEOUT_SECONDS, expire: LOCK_EXPIRE_SECONDS }
       )
     } catch (error) {
-      // error ระหว่างทำงานใน lock ส่งต่อให้ Auth module (ตอบ success: false เอง); รอ lock หมดเวลา → ล้มแบบลองใหม่ได้ ไม่ใช่ 500
+      // error ระหว่างทำงานใน lock ส่งต่อให้ Auth module (ตอบ success: false เอง); ถือ lock ไม่ได้ → ล้มแบบลองใหม่ได้ ไม่ใช่ 500
+      // log เฉพาะประเภทเหตุ (กฎ 6) — ข้อความ error ของ locking อาจมีที่อยู่ของ redis
       if (acquired) throw error
-      this.logger_.warn(`${LOG_PREFIX} lock_timeout`)
-      return { success: false, error: FAILED }
+      const timedOut = (error as Error)?.message === LOCK_TIMED_OUT
+      this.logger_.warn(`${LOG_PREFIX} ${timedOut ? "lock_timeout" : "lock_unavailable"}`)
+      return { success: false, error: LINE_AUTH_BUSY }
     }
     return { success: true, authIdentity }
   }

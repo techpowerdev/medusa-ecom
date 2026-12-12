@@ -7,6 +7,7 @@ import type {
 import { Resend } from "resend"
 import { renderEmailTemplate } from "./templates"
 import { decryptSecret, parseEncryptionKey } from "../evoucher/utils/crypto"
+import { parseLineOtpEncryptionKey } from "../../lib/auth-providers"
 
 // Notification Module Provider สำหรับ Resend ตาม guide ทางการของ Medusa
 // https://docs.medusajs.com/resources/integrations/guides/resend
@@ -58,7 +59,7 @@ class ResendNotificationProviderService extends AbstractNotificationProviderServ
     const decrypt = (ciphertext: string) =>
       decryptSecret(ciphertext, parseEncryptionKey(this.options_.evoucher_encryption_key))
     const decryptLineOtp = (ciphertext: string) =>
-      decryptSecret(ciphertext, parseEncryptionKey(this.options_.line_otp_encryption_key))
+      decryptSecret(ciphertext, parseLineOtpEncryptionKey(this.options_.line_otp_encryption_key))
     const email = renderEmailTemplate(notification.template, notification.data ?? {}, { decrypt, decryptLineOtp })
 
     // throw แทนการ return {} เพื่อให้ Notification Module บันทึก status=failure (ส่งซ้ำได้ด้วย idempotency_key เดิม)
