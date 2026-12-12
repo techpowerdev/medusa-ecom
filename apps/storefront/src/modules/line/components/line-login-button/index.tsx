@@ -3,7 +3,7 @@ import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { isLineLoginEnabled, lineLoginHref } from "@lib/util/line-login"
 
-// LINE-6a (spec 11 กฎ 17, Q-R60-10): ปุ่มตาม LINE Login button guideline — พื้น #06C755, hover ทับดำ 10%, กด ทับดำ 30%,
+// LINE-6a (spec 11 กฎ 17, Q-R60-10): ปุ่มตาม LINE Login button guideline — พื้น #06C755 (token `--color-line` ใน globals.css), hover ทับดำ 10%, กด ทับดำ 30%,
 // (ชั้นทับสีอยู่ใต้ icon/ข้อความตามลำดับชั้นของ guideline) icon ทางการ (`public/images/line/line-icon.png` = `line_64.png` จาก LINE_Login_Button_Image.zip; อยู่ใต้ `images/` ที่ middleware ข้าม —
 // `/line/*` ถูก middleware พาไป `/<cc>/line/*` ซึ่งเป็นหน้า LINE) สีขาว, เส้นคั่นดำ 8%, ข้อความขาวไม่ตัดบรรทัด
 // `Button` ของ shadcn แบบ `asChild` + `<a>` ไปหน้า LINE (โหลดหน้าใหม่ทั้งหน้า — LIFF ต้อง init ในหน้าของตัวเอง);
@@ -17,7 +17,7 @@ const LineLoginButton = ({ countryCode, returnTo }: Props) => {
   return (
     <Button
       asChild
-      className="relative w-full gap-0 overflow-hidden bg-[#06C755] text-white before:pointer-events-none before:absolute before:inset-0 before:bg-black before:opacity-0 hover:bg-[#06C755] hover:before:opacity-10 active:before:opacity-30"
+      className="relative w-full gap-0 overflow-hidden bg-line text-white before:pointer-events-none before:absolute before:inset-0 before:bg-black before:opacity-0 hover:bg-line hover:before:opacity-10 active:before:opacity-30"
     >
       <a href={lineLoginHref(countryCode, returnTo)} data-testid="line-login-button">
         <Image

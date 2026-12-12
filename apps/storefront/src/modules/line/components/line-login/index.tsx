@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { loginWithLine } from "@lib/data/line-auth"
 import { type LiffClient, loadLiff } from "@lib/line/liff-client"
 import { lineRedirectUri } from "@lib/util/line-login"
+import { LINE_LOGIN_MESSAGES, type LineLoginFailure } from "@lib/util/line-login-messages"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
@@ -18,14 +19,8 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 
 type Props = { countryCode: string; path: string[]; intent: string | null; returnTo: string | null }
 
-type Failure = "cancelled" | "failed" | "no_account"
+type Failure = LineLoginFailure
 type Status = { state: "loading" } | { state: "error"; reason: Failure }
-
-const MESSAGES: Record<Failure, string> = {
-  cancelled: "ยังไม่ได้เข้าสู่ระบบด้วย LINE กดลองใหม่เพื่อเข้าสู่ระบบอีกครั้ง",
-  failed: "เข้าสู่ระบบด้วย LINE ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
-  no_account: "ยังไม่มีบัญชีของร้านที่เชื่อมกับ LINE นี้ กรุณาเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน",
-}
 
 /** เครื่องหมายว่าเพิ่งส่งไป liff.login จากหน้านี้ — กลับมาแล้วยังไม่ล็อกอิน = ยกเลิก (ไม่ login ซ้ำ); หมดอายุ 10 นาที */
 const LOGIN_ATTEMPT_KEY = "line-login-attempt"
@@ -119,10 +114,15 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
       )}
       {status?.state === "error" && (
         <>
-          <ErrorMessage error={MESSAGES[status.reason]} data-testid="line-login-error" />
-          <Button className="w-full" onClick={retry} data-testid="line-retry-button">
-            ลองใหม่
-          </Button>
+          <div className="w-full" data-testid="line-login-error-wrapper" data-reason={status.reason}>
+            <ErrorMessage error={LINE_LOGIN_MESSAGES[status.reason]} data-testid="line-login-error" />
+          </div>
+          {/* no_account: ลองใหม่ได้ผลเดิมจนกว่าจะมีทางสมัครด้วย LINE (LINE-6b) — เหลือลิงก์เข้าสู่ระบบด้วยอีเมล */}
+          {status.reason !== "no_account" && (
+            <Button className="w-full" onClick={retry} data-testid="line-retry-button">
+              ลองใหม่
+            </Button>
+          )}
         </>
       )}
       <Button asChild variant="link">

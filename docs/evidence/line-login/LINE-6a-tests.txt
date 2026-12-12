@@ -41,3 +41,35 @@ ci-workflow, prod-guards, ops-runbook, load-nightly, backup-runbook: Test Suites
 ## pnpm lint && pnpm typecheck
 lint: 0 errors (warning เดิมของ develop — ไฟล์ของ LINE-6a ไม่มี warning); typecheck: backend + storefront ผ่าน
 storefront build (next build) ด้วย env ของ CI e2e: สำเร็จ
+
+# ---- รอบแก้ตาม review #809 (2026-12-13) — merge origin/develop แล้ว (ไม่มีการเปลี่ยนแปลง), build ใหม่ด้วย env เดิม ----
+
+## e2e: e2e/line-6a-login.spec.ts (AC-334, AC-335 + no_account) — ข้อความทางล้มเทียบค่าจาก LINE_LOGIN_MESSAGES, ≠ GENERIC_ERROR_MESSAGE; สีปุ่ม computed rgb(6, 199, 85)
+  ✓  1 [chromium] › e2e/line-6a-login.spec.ts:58:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › login → ปุ่ม LINE → liff.login 1 ครั้ง (redirectUri = หน้า LINE) → กลับ return_to แบบล็อกอินแล้ว + liff.logout
+  ✓  2 [chromium] › e2e/line-6a-login.spec.ts:105:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › return_to=//evil.example → หลังล็อกอินไป /th/account (ไม่ออกนอกร้าน)
+  ✓  3 [chromium] › e2e/line-6a-login.spec.ts:127:7 › AC-335: ทางล้มและลองใหม่ › ยกเลิก liff.login → line-login-error + line-retry-button และ liff.login รวม 1 ครั้ง
+  ✓  4 [chromium] › e2e/line-6a-login.spec.ts:152:7 › AC-335: ทางล้มและลองใหม่ › verify ปฏิเสธ → error + liff.logout ไม่มี _medusa_jwt; ลองใหม่ (browser ภายนอก) → logout แล้ว login อีก 1 ครั้ง
+  ✓  5 [chromium] › e2e/line-6a-login.spec.ts:182:7 › AC-335: ทางล้มและลองใหม่ › ใน LINE app: verify ปฏิเสธ → error; ลองใหม่ = reload ไม่มี liff.login
+  ✓  6 [chromium] › e2e/line-6a-login.spec.ts:201:7 › AC-335: ทางล้มและลองใหม่ › LINE ที่ยังไม่ผูก customer (ก่อน LINE-6b) → no_account ไม่มีปุ่มลองใหม่ ไม่มี _medusa_jwt
+  ✓  7 [chromium] › e2e/line-6a-login.spec.ts:217:9 › AC-335: ทางล้มและลองใหม่ › ปิด JavaScript › หน้า LINE แสดง line-js-required และฟอร์มอีเมล/รหัสผ่านที่ /th/account ยังล็อกอินได้
+  7 passed
+
+## e2e หน้า login/account ที่เกี่ยว: sfui-19-button-size, thai-ui-account, sfui-mobile-390, core-79-login-link-mobile, sfui-23-followups, core-90-auth-toggle,
+## sfui-9d-font, core-38-mobile-layout, core-103-login-return-to, sfui-2-brand
+    2 skipped
+    36 passed (1.4m)
+  (2 skipped = AC-57 Stripe ไม่มี key ในเครื่อง)
+
+## unit: src/lib/data/line-auth.test.ts (nit 1 — 401 → no_account, 5xx/network → failed; ล้มกับโค้ดก่อนแก้ 2 จาก 5)
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > customer ที่ผูกแล้ว → ตั้ง session แล้วคืนปลายทาง return_to
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > /store/customers/me ตอบ 401 → no_account และไม่ตั้ง session
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > /store/customers/me ล้มแบบ 5xx → failed (ไม่ใช่ no_account)
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > /store/customers/me ล้มแบบ network → failed (ไม่ใช่ no_account)
+ ✓ src/lib/data/line-auth.test.ts > loginWithLine > แลก id_token ไม่สำเร็จ → failed ไม่ถาม customer; log ไม่มี id_token
+      Tests  5 passed (5)
+
+## unit storefront ทั้งชุด
+ Test Files  215 passed (215)
+      Tests  2976 passed (2976)
+## test:e2e:unit: 362 passed (2.6s) (รวม evidence-budget กับ REPORT.md + PNG 5 รูปของ qa)
+## lint 0 errors (25 warnings เดิมของ develop), typecheck ผ่าน, next build ผ่าน

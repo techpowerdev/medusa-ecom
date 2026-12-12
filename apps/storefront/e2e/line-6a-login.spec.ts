@@ -1,4 +1,9 @@
-import type { BrowserContext } from "@playwright/test"
+import crypto from "node:crypto"
+
+import type { BrowserContext, Page } from "@playwright/test"
+
+import { GENERIC_ERROR_MESSAGE } from "../src/lib/util/error-message"
+import { LINE_LOGIN_MESSAGES, type LineLoginFailure } from "../src/lib/util/line-login-messages"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
@@ -8,6 +13,7 @@ import {
   expiredIdToken,
   installLiffStub,
   liffCalls,
+  mockIdToken,
 } from "./support/line"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey } from "./support/medusa"
 import { jwtCookie } from "./support/session"
@@ -31,6 +37,21 @@ async function expectSessionOf(context: BrowserContext, key: string, email: stri
   expect((await res.json()).customer.email === email, "token เป็นของ customer ที่ผูก LINE นี้").toBe(true)
 }
 
+/**
+ * review #809 nit 2 (แนว CORE-83 D1): ข้อความของทางล้มนั้นตรงตัว (ค่าจาก code จริง) ไม่ใช่ข้อความ fallback ทั่วไป
+ * และไม่ใช่ข้อความของทางล้มอื่น; `data-reason` บอกทางที่หน้าเลือก
+ */
+async function expectFailure(page: Page, reason: LineLoginFailure) {
+  await expect(page.getByTestId("line-login-error")).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId("line-login-error-wrapper")).toHaveAttribute("data-reason", reason)
+  const text = ((await page.getByTestId("line-login-error").textContent()) ?? "").trim()
+  expect(text, `ข้อความของ ${reason}`).toBe(LINE_LOGIN_MESSAGES[reason])
+  expect(text, "ไม่ใช่ข้อความ fallback").not.toBe(GENERIC_ERROR_MESSAGE)
+  for (const other of Object.keys(LINE_LOGIN_MESSAGES) as LineLoginFailure[]) {
+    if (other !== reason) expect(text, `ไม่ใช่ข้อความของ ${other}`).not.toBe(LINE_LOGIN_MESSAGES[other])
+  }
+}
+
 const lastIndexOf = (calls: LiffCall[], name: string) => calls.map((c) => c.name).lastIndexOf(name)
 
 test.describe("AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก", () => {
@@ -50,6 +71,8 @@ test.describe("AC-334: customer ที่ผูก LINE แล้ว ล็อ�
       await page.goto(`/${CC}/account?return_to=/${CC}/store`)
       await expect(page.getByTestId("login-page")).toBeVisible({ timeout: 15_000 })
       await expectThai(page, ["line-login-button"])
+      // review #809 blocker: สีพื้นมาจาก token --color-line (#06C755) — computed style ต้องเป็นสีตาม guideline
+      await expect(page.getByTestId("line-login-button")).toHaveCSS("background-color", "rgb(6, 199, 85)")
       const iconWidth = await page.getByTestId("line-login-button-icon").evaluate((img) => (img as HTMLImageElement).naturalWidth)
       expect(iconWidth, "icon LINE ทางการโหลดได้").toBeGreaterThan(0)
       const href = await page.getByTestId("line-login-button").getAttribute("href")
@@ -111,7 +134,7 @@ test.describe("AC-335: ทางล้มและลองใหม่", () => 
 
     await step("เปิดหน้า LINE → stub ยกเลิก → กลับมายังไม่ล็อกอิน → error ภาษาไทย", async () => {
       await page.goto(`/${CC}/line?intent=login`)
-      await expect(page.getByTestId("line-login-error")).toBeVisible({ timeout: 30_000 })
+      await expectFailure(page, "cancelled")
       await expect(page.getByTestId("line-retry-button")).toBeVisible()
       await expectThai(page, ["line-login-error", "line-retry-button"])
       await evidence("02-line-login-cancelled")
@@ -135,7 +158,7 @@ test.describe("AC-335: ทางล้มและลองใหม่", () => 
 
     await step("stub login สำเร็จ แต่ verify จำลองปฏิเสธ id_token → line-login-error", async () => {
       await page.goto(`/${CC}/line?intent=login`)
-      await expect(page.getByTestId("line-login-error")).toBeVisible({ timeout: 30_000 })
+      await expectFailure(page, "failed")
       const calls = await liffCalls(page)
       expect(callsNamed(calls, "login"), "liff.login 1 ครั้ง").toHaveLength(1)
       expect(lastIndexOf(calls, "logout") > lastIndexOf(calls, "login"), "liff.logout หลังล้ม").toBe(true)
@@ -161,7 +184,7 @@ test.describe("AC-335: ทางล้มและลองใหม่", () => 
 
     await step("ล้มใน LINE app → line-login-error ไม่เรียก liff.logout/login", async () => {
       await page.goto(`/${CC}/line?intent=login`)
-      await expect(page.getByTestId("line-login-error")).toBeVisible({ timeout: 30_000 })
+      await expectFailure(page, "failed")
       const calls = await liffCalls(page)
       expect(callsNamed(calls, "login"), "ไม่มี liff.login").toHaveLength(0)
       expect(callsNamed(calls, "init"), "init 1 ครั้ง").toHaveLength(1)
@@ -172,6 +195,19 @@ test.describe("AC-335: ทางล้มและลองใหม่", () => 
       await expect.poll(async () => callsNamed(await liffCalls(page), "init").length, { timeout: 30_000 }).toBe(2)
       await expect(page.getByTestId("line-login-error")).toBeVisible({ timeout: 30_000 })
       expect(callsNamed(await liffCalls(page), "login"), "ไม่มี liff.login").toHaveLength(0)
+    })
+  })
+
+  test("LINE ที่ยังไม่ผูก customer (ก่อน LINE-6b) → no_account ไม่มีปุ่มลองใหม่ ไม่มี _medusa_jwt", async ({ page, context, step }) => {
+    const idToken = mockIdToken({ sub: `U${crypto.randomBytes(16).toString("hex")}`, name: "LINE ใหม่" })
+    await installLiffStub(context, { inClient: false, idToken, login: "success" })
+
+    await step("แลก id_token ได้แต่ยังไม่มี customer → ข้อความ no_account + ลิงก์เข้าสู่ระบบด้วยอีเมล", async () => {
+      await page.goto(`/${CC}/line?intent=login`)
+      await expectFailure(page, "no_account")
+      await expect(page.getByTestId("line-retry-button")).toHaveCount(0)
+      await expect(page.getByTestId("line-email-login-link")).toBeVisible()
+      expect(await jwtCookie(context), "ไม่มี _medusa_jwt").toBeUndefined()
     })
   })
 
