@@ -255,7 +255,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   identity emailpass หรือ identity LINE ที่ผูก customer แล้ว → 400 `LINE_EMAIL_NOT_ALLOWED`
 - AC-351 (LINE-8a, กฎ 20c) e2e: customer emailpass `a@x.com` ที่ไม่มี affiliate → portal ด้วย LINE อีเมล `a@x.com` → สมัคร affiliate สำเร็จ; customer `a@x.com` ยังล็อกอินร้านด้วยรหัสผ่านได้ และ identity LINE ไม่มี `customer_id`
 - AC-352 (LINE-6b, กฎ 13a) e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ไปทางสมัคร (`/th/account` บัญชีใหม่ หรือ `line-complete-form`) ไม่ใช่บัญชี A
-- AC-353 (LINE-3a, กฎ 7c) unit (mock `authVerificationService`): `request` ไม่มี `auth_identity_id` → throw; มี → `code` เป็นเลข 6 หลักจาก `crypto.randomInt`, `provider_metadata` ไม่มี OTP ดิบ, `otp_hmac` =
+- AC-353 (LINE-3a, กฎ 7c) ☑ unit (mock `authVerificationService`): `request` ไม่มี `auth_identity_id` → throw; มี → `code` เป็นเลข 6 หลักจาก `crypto.randomInt`, `provider_metadata` ไม่มี OTP ดิบ, `otp_hmac` =
   HMAC-SHA256 ของ `"<identity>:<email>:<otp>"` ด้วย `hmac_key` = HMAC(`JWT_SECRET`, `"line-otp-v1"`) (≠ sha256 ของ OTP และ ≠ HMAC ด้วย `JWT_SECRET` ตรง), `attempts = 0`, `superseded = false`,
   `request_count` เพิ่มภายในกรอบ 24 ชม. และเริ่มใหม่เป็น 1 เมื่อพ้นกรอบ, แถวอื่นของ identity เดียวกันถูก `superseded`; ลำดับ X → Y → X: แถว X กลับเป็น `superseded = false`, แถว Y `superseded = true`;
   `confirm` ไม่มี `auth_identity_id` → throw;
@@ -298,7 +298,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 |---|---|---|---|---|---|---|
 | LINE-1 | ☑ provider `line` (id_token → verify, merge อีเมล + สถานะเพื่อน, **lock ของกฎ 4a + unit ที่ mock `locking`**, log) | `src/modules/line-auth/{index,service}.ts` + unit | ~400 | AC-321–323, 348, 354 | spec | — |
 | LINE-2 | ☑ ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard 7d (`POST /store/customers`) + `.env.example` backend + integration | `medusa-config.ts`, `src/lib/prod-guards.ts`, `src/api/store/customers/line-signup-guard.ts`, `middlewares.ts`, `tools/line-mock/server.mjs`, integration | ~400 | AC-324–326, 328 | LINE-1 | — |
-| LINE-3a | ☐ verification provider `line_otp` (OTP 6 หลัก, HMAC, จำกัดผิด/คำขอ, ผูก identity) + ลงทะเบียนใน `verification.providers` | `src/modules/line-email-otp/{index,service}.ts`, `medusa-config.ts`, unit + integration บูต | ~350 | AC-353 | LINE-2 | — ∥ 5a/6a |
+| LINE-3a | ☑ verification provider `line_otp` (OTP 6 หลัก, HMAC, จำกัดผิด/คำขอ, ผูก identity) + ลงทะเบียนใน `verification.providers` | `src/modules/line-email-otp/{index,service}.ts`, `medusa-config.ts`, unit + integration บูต | ~350 | AC-353 | LINE-2 | — ∥ 5a/6a |
 | LINE-3b | ☐ ขอ OTP: route request (customer), เพดาน, subscriber, ปิด `POST /auth/verification/request` ของ Medusa สำหรับ `line_email`/`line_otp` | `src/api/store/customers/line-email/request/*`, `src/workflows/request-line-email-verification.ts`, `src/subscribers/line-email-verification.ts`, `middlewares.ts`, integration | ~350 | AC-347, 350 | LINE-3a | — |
 | LINE-3c | ☐ ยืนยัน OTP: route confirm (customer) + workflow `confirm-line-email` + ปิด `POST /auth/verification/confirm` ของ Medusa สำหรับ `line_otp` | `src/api/store/customers/line-email/confirm/*`, `src/workflows/confirm-line-email.ts`, `middlewares.ts`, integration | ~400 | AC-327, 329, 346 | LINE-3b | — |
 | LINE-4 | ☐ affiliate: แหล่งอีเมล + ตรวจซ้ำ + `/affiliate/line-email/{request,confirm}` (ใช้ workflow ของ 3b/3c) + regex ข้อยกเว้น | `workflows/steps/get-auth-identity-email.ts`, `api/affiliate/*`, integration | ~300 | AC-330–331 | LINE-3c | — |
