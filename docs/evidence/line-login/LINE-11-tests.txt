@@ -1,0 +1,233 @@
+# LINE-11 (spec 11 AC-345, AC-356) — ผล test
+branch feat/LINE-11-ops-docs, base origin/develop f851e552, node v22.23.4, 2026-12-13
+
+## Red (ก่อนแก้ production.md / check-go-live.ts)
+jest src/__tests__/line-env-docs.unit.spec.ts
+    ✓ อ่านชื่อจากหัวข้อ Env ของ spec ได้ครบ (1 ms)
+    ✕ ทุกชื่อในหัวข้อ Env อยู่ในหัวข้อ LINE Login ของ production.md (1 ms)
+    ✓ ชื่อ backend อยู่ใน apps/backend/.env.example และ storefront อยู่ใน apps/storefront/.env.example (1 ms)
+    ✕ build arg ของ storefront อยู่ในตาราง Storefront build args
+    ✕ LIFF app ตัวเดียว endpoint ${STOREFRONT_URL}/th, scope openid profile email, Add friend option = On (aggressive)
+    ✕ Linked OA, Email address permission และ channel Published
+    ✕ deep link ของ rich menu ทั้งลูกค้าและ affiliate
+    ✕ LINE_API_BASE_URL มีคำเตือนห้ามตั้งบน staging/prod (1 ms)
+    ✕ NEXT_PUBLIC_LIFF_STUB มีคำเตือนห้ามตั้งบน staging/prod
+    ✕ หมุน JWT_SECRET แล้ว OTP ที่ค้างใช้ไม่ได้ (≤ 15 นาที) เพราะกุญแจ OTP derive จาก JWT_SECRET
+    ✕ query แถว auth_verification ตาม entity_type = 'line_email' และ entity_id = อีเมล
+    ✕ แสดงเฉพาะจำนวน/เวลา — SELECT ไม่ดึง entity_id (อีเมล) และเตือนห้ามคัดลอกอีเมลลง log/ticket
+    ✕ ขั้นกู้คืน = รอครบ 24 ชม. ไม่ต้องแก้ DB
+    ✕ ครอบ browser ภายนอก + LINE app iOS/Android, ร้าน + portal, liff.state และ OTP อีเมล (1 ms)
+    ✕ AC-356 getFriendship บน browser ภายนอกและใน LINE app (เพื่อน/ไม่เป็นเพื่อน/บล็อก) + Add friend option
+    ✕ LINE_API_BASE_URL ที่มีค่า → FAIL; ไม่ตั้ง/ค่าว่าง → ผ่าน
+    ✕ NEXT_PUBLIC_LIFF_STUB ที่มีค่า → FAIL; ไม่ตั้ง/ค่าว่าง → ผ่าน
+    ✕ Go-live checklist มีรายการ LINE ที่อ้าง check:go-live และหัวข้อ LINE Login (1 ms)
+Tests:       16 failed, 2 passed, 18 total
+
+## Green
+jest --verbose src/__tests__/line-env-docs.unit.spec.ts src/__tests__/prod-guards.unit.spec.ts
+PASS src/__tests__/line-env-docs.unit.spec.ts
+    ✓ อ่านชื่อจากหัวข้อ Env ของ spec ได้ครบ (4 ms)
+    ✓ ทุกชื่อในหัวข้อ Env อยู่ในหัวข้อ LINE Login ของ production.md
+    ✓ ชื่อ backend อยู่ใน apps/backend/.env.example และ storefront อยู่ใน apps/storefront/.env.example (1 ms)
+    ✓ build arg ของ storefront อยู่ในตาราง Storefront build args
+    ✓ LIFF app ตัวเดียว endpoint ${STOREFRONT_URL}/th, scope openid profile email, Add friend option = On (aggressive) (1 ms)
+    ✓ Linked OA, Email address permission และ channel Published
+    ✓ deep link ของ rich menu ทั้งลูกค้าและ affiliate
+    ✓ LINE_API_BASE_URL มีคำเตือนห้ามตั้งบน staging/prod (1 ms)
+    ✓ NEXT_PUBLIC_LIFF_STUB มีคำเตือนห้ามตั้งบน staging/prod
+    ✓ หมุน JWT_SECRET แล้ว OTP ที่ค้างใช้ไม่ได้ (≤ 15 นาที) เพราะกุญแจ OTP derive จาก JWT_SECRET
+    ✓ query แถว auth_verification ตาม entity_type = 'line_email' และ entity_id = อีเมล (1 ms)
+    ✓ แสดงเฉพาะจำนวน/เวลา — SELECT ไม่ดึง entity_id (อีเมล) และเตือนห้ามคัดลอกอีเมลลง log/ticket
+    ✓ ขั้นกู้คืน = รอครบ 24 ชม. ไม่ต้องแก้ DB
+    ✓ ครอบ browser ภายนอก + LINE app iOS/Android, ร้าน + portal, liff.state และ OTP อีเมล
+    ✓ AC-356 getFriendship บน browser ภายนอกและใน LINE app (เพื่อน/ไม่เป็นเพื่อน/บล็อก) + Add friend option (1 ms)
+    ✓ LINE_API_BASE_URL ที่มีค่า → FAIL; ไม่ตั้ง/ค่าว่าง → ผ่าน
+    ✓ NEXT_PUBLIC_LIFF_STUB ที่มีค่า → FAIL; ไม่ตั้ง/ค่าว่าง → ผ่าน
+    ✓ Go-live checklist มีรายการ LINE ที่อ้าง check:go-live และหัวข้อ LINE Login (1 ms)
+PASS src/__tests__/prod-guards.unit.spec.ts (9.764 s)
+    ✓ throws naming RESEND_API_KEY when missing (3 ms)
+    ✓ throws naming RESEND_FROM_EMAIL when missing (1 ms)
+    ✓ throws naming RESEND_API_KEY, RESEND_FROM_EMAIL when missing
+    ✓ ALLOW_TEST_PROVIDERS=true keeps the local provider for email (1 ms)
+    ✓ other values of ALLOW_TEST_PROVIDERS do not disable the guard
+    ✓ outside production keeps the local fallback
+    ✓ production with both values uses Resend
+    ✓ production without ALLOW_TEST_PROVIDERS → Stripe only
+    ✓ production with ALLOW_TEST_PROVIDERS=true and non-production → includes pp_system_default
+    ✓ boots in production when everything is set (318 ms)
+    ✓ AC-13 production without AFFILIATE_TOKEN_SECRET throws with the variable name (252 ms)
+    ✓ AC-17 production with STOREFRONT_URL="" throws with the variable name (307 ms)
+    ✓ AC-17 production with STOREFRONT_URL="shop.example.com" throws with the variable name (286 ms)
+    ✓ AC-17 production with STOREFRONT_URL="ftp://shop.example.com" throws with the variable name (255 ms)
+    ✓ AC-17 production with STOREFRONT_URL="https://" throws with the variable name (238 ms)
+    ✓ AC-17 production with STOREFRONT_URL="http://exa mple.com" throws with the variable name (237 ms)
+    ✓ ALLOW_TEST_PROVIDERS does not disable the AFFILIATE_TOKEN_SECRET / STOREFRONT_URL guards (454 ms)
+    ✓ outside production warns once per missing variable at boot (252 ms)
+    ✓ AC-46a loading the config again with the inherited env (forked migrate child) does not repeat warnings (783 ms)
+    ✓ AC-46a guards still throw in a forked child even after the parent warned (580 ms)
+    ✓ outside production with both set does not warn (346 ms)
+    ✓ AC-20 production with ALLOW_TEST_PROVIDERS=true still boots and warns exactly once (378 ms)
+    ✓ AC-20 production without the variable does not warn about ALLOW_TEST_PROVIDERS (316 ms)
+    ✓ AC-20 production with an empty value does not warn about ALLOW_TEST_PROVIDERS (337 ms)
+    ✓ AC-20 development with ALLOW_TEST_PROVIDERS=true does not warn about ALLOW_TEST_PROVIDERS (429 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="" throws with the variable name (388 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="abc" throws with the variable name (426 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz" throws with the variable name (334 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="ababababababababababababababababababababababababababababababab" throws with the variable name (432 ms)
+    ✓ (b) ALLOW_TEST_PROVIDERS=true does not disable the key guard (433 ms)
+    ✓ (b) production with a valid 64 hex key does not throw (457 ms)
+    ✓ (c) production without EVOUCHER_ADMIN_EMAIL does not throw and returns one warning naming it
+    ✓ (c) production without OPS_ALERT_EMAIL does not throw and returns one warning naming it (1 ms)
+    ✓ (c) production without either email returns one warning per variable
+    ✓ (d) development without the three variables does not throw (406 ms)
+    ✓ (a) x-backend-env passes EVOUCHER_ENCRYPTION_KEY from the shell
+    ✓ (a) x-backend-env passes EVOUCHER_ADMIN_EMAIL from the shell
+    ✓ (a) x-backend-env passes OPS_ALERT_EMAIL from the shell (1 ms)
+    ✓ (a) TZ is the constant UTC
+    ✓ (a) service migrate receives all four
+    ✓ (a) service server receives all four
+    ✓ (a) service worker receives all four
+    ✓ production with EVOUCHER_ADMIN_EMAIL of spaces only does not throw and returns one warning naming it
+    ✓ production with OPS_ALERT_EMAIL of spaces only does not throw and returns one warning naming it
+    ✓ production with a real EVOUCHER_ADMIN_EMAIL does not warn about it
+    ✓ production with a real OPS_ALERT_EMAIL does not warn about it
+    ✓ the leading `export` comment lines of docker-compose.prod.yml include EVOUCHER_ENCRYPTION_KEY= (1 ms)
+    ✓ finds the production-mode jobs
+    ✓ every production-mode job sets AFFILIATE_TOKEN_SECRET
+    ✓ every production-mode job sets STOREFRONT_URL (1 ms)
+    ✓ every production-mode job sets EVOUCHER_ENCRYPTION_KEY
+    ✓ every production-mode job sets ALLOW_TEST_PROVIDERS=true (ADR-010 ข้อ 4)
+    ✓ STOREFRONT_URL in CI is an http(s) URL
+    ✓ AC-36 (e) EVOUCHER_ENCRYPTION_KEY in CI passes parseEncryptionKey
+    ✓ AC-36 (e) tools/ops/smoke-worker-mode.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET
+    ✓ AC-36 (e) tools/ops/smoke-redis-outage.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET
+    ✓ AC-36 (e) tools/load/run.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET (1 ms)
+    ✓ apps/backend/.env.example has a STOREFRONT_URL= line
+    ✓ AC-36 (f) หัวข้อ Prod guards และ Go-live checklist ระบุ EVOUCHER_ENCRYPTION_KEY
+    ✓ มีหัวข้อและอ้างคำสั่ง check:go-live
+    ✓ AC-21 มีข้อ Q-F1: ค่าส่ง Standard / Standard return ยังเป็น placeholder shipping_rate
+    ✓ AC-21 ข้อที่พูดถึงค่าว่างของ ALLOW_TEST_PROVIDERS ระบุว่าไม่ตั้งกับตั้งเป็นค่าว่างนับเหมือนกัน
+    ✓ AC-25 ทุกบรรทัดที่พูดถึง ALLOW_TEST_PROVIDERS ใช้ถ้อยคำเดียวกับข้อ 3 (ไม่ตั้ง / ตั้งเป็นค่าว่าง) (3 ms)
+    ✓ AC-25 ข้อ Q-F1 บอกตำแหน่งแก้ shipping_rate และราคา shipping option ใน admin (1 ms)
+    ✓ AC-21 check:go-live นับ ALLOW_TEST_PROVIDERS ที่ไม่ตั้งกับค่าว่างเหมือนกัน แต่ค่าอื่นทุกค่าไม่ผ่าน
+    ✓ AC-48d check:go-live ล้มเมื่อ datctype ของ DB ปัจจุบันเป็น C พร้อมเหตุผล (1 ms)
+    ✓ AC-48d check:go-live ล้มเมื่อ datctype ของ DB ปัจจุบันเป็น POSIX พร้อมเหตุผล
+    ✓ AC-48d datctype en_US.utf8 ผ่าน
+    ✓ AC-48d datctype th_TH.UTF-8 ผ่าน
+    ✓ AC-48d datctype C.UTF-8 ผ่าน
+    ✓ AC-48d ข้อ 10 ของ Go-live checklist บอกว่า check:go-live ตรวจ datctype ให้อัตโนมัติ
+    ✓ package.json ของ backend มี script check:go-live ที่รันผ่าน medusa exec (1 ms)
+Test Suites: 2 passed, 2 total
+Tests:       90 passed, 90 total
+
+## ชุดเต็ม
+pnpm --filter backend test:unit → Test Suites: 153 passed, 153 total; Tests: 3044 passed, 3044 total
+pnpm --filter storefront test:e2e:unit e2e/af-28-base-url.unit.spec.ts → 4 passed
+pnpm lint → 0 errors; pnpm typecheck → ผ่าน (backend + storefront)
+
+## แก้ตาม review #815 (2026-12-13)
+jest --verbose src/__tests__/line-env-docs.unit.spec.ts src/__tests__/prod-guards.unit.spec.ts
+PASS src/__tests__/line-env-docs.unit.spec.ts
+    ✓ อ่านชื่อจากหัวข้อ Env ของ spec ได้ครบ (2 ms)
+    ✓ ทุกชื่อในหัวข้อ Env อยู่ในหัวข้อ LINE Login ของ production.md (1 ms)
+    ✓ ชื่อ backend อยู่ใน apps/backend/.env.example และ storefront อยู่ใน apps/storefront/.env.example (1 ms)
+    ✓ build arg ของ storefront อยู่ในตาราง Storefront build args
+    ✓ LIFF app ตัวเดียว endpoint ${STOREFRONT_URL}/th, scope openid profile email, Add friend option = On (aggressive)
+    ✓ Linked OA, Email address permission และ channel Published (1 ms)
+    ✓ deep link ของ rich menu ทั้งลูกค้าและ affiliate
+    ✓ LINE_API_BASE_URL มีคำเตือนห้ามตั้งบน staging/prod
+    ✓ NEXT_PUBLIC_LIFF_STUB มีคำเตือนห้ามตั้งบน staging/prod
+    ✓ หมุน JWT_SECRET แล้ว OTP ที่ค้างใช้ไม่ได้ (≤ 15 นาที) เพราะกุญแจ OTP derive จาก JWT_SECRET
+    ✓ query แถว auth_verification ตาม entity_type = 'line_email' และ entity_id = อีเมล (1 ms)
+    ✓ แสดงเฉพาะจำนวน/เวลา — SELECT ไม่ดึง entity_id (อีเมล) และเตือนห้ามคัดลอกอีเมลลง log/ticket
+    ✓ เพดานอีเมลต่างกัน ≤ 3 ต่อ identity: query นับ count(DISTINCT entity_id) ตาม auth_identity_id ใน 24 ชม.
+    ✓ ขั้นกู้คืน = รอครบ 24 ชม. ไม่ต้องแก้ DB
+    ✓ ครอบ browser ภายนอก + LINE app iOS/Android, ร้าน + portal, liff.state และ OTP อีเมล
+    ✓ เอกสารบอกข้อจำกัดของ check:go-live กับ build arg ของ storefront และสิ่งที่กันฝั่ง image
+    ✓ Add friend option ทดสอบด้วยบัญชีที่ยังไม่เคยยินยอม และ getFriendship ล้มดูจาก line_friend_checked_at ไม่เปลี่ยน (1 ms)
+    ✓ smoke ข้อ 1.  ระบุ task ที่ต้อง merge ก่อน
+    ✓ smoke ข้อ 3.  ระบุ task ที่ต้อง merge ก่อน
+    ✓ smoke ข้อ 6.  ระบุ task ที่ต้อง merge ก่อน
+    ✓ AC-356 getFriendship บน browser ภายนอกและใน LINE app (เพื่อน/ไม่เป็นเพื่อน/บล็อก) + Add friend option
+    ✓ LINE_API_BASE_URL ที่มีค่า → FAIL; ไม่ตั้ง/ค่าว่าง → ผ่าน
+    ✓ NEXT_PUBLIC_LIFF_STUB ที่มีค่า → FAIL; ไม่ตั้ง/ค่าว่าง → ผ่าน
+    ✓ Go-live checklist มีรายการ LINE ที่อ้าง check:go-live และหัวข้อ LINE Login (1 ms)
+PASS src/__tests__/prod-guards.unit.spec.ts (7.029 s)
+    ✓ throws naming RESEND_API_KEY when missing (3 ms)
+    ✓ throws naming RESEND_FROM_EMAIL when missing
+    ✓ throws naming RESEND_API_KEY, RESEND_FROM_EMAIL when missing
+    ✓ ALLOW_TEST_PROVIDERS=true keeps the local provider for email (1 ms)
+    ✓ other values of ALLOW_TEST_PROVIDERS do not disable the guard
+    ✓ outside production keeps the local fallback
+    ✓ production with both values uses Resend
+    ✓ production without ALLOW_TEST_PROVIDERS → Stripe only (1 ms)
+    ✓ production with ALLOW_TEST_PROVIDERS=true and non-production → includes pp_system_default
+    ✓ boots in production when everything is set (304 ms)
+    ✓ AC-13 production without AFFILIATE_TOKEN_SECRET throws with the variable name (208 ms)
+    ✓ AC-17 production with STOREFRONT_URL="" throws with the variable name (200 ms)
+    ✓ AC-17 production with STOREFRONT_URL="shop.example.com" throws with the variable name (201 ms)
+    ✓ AC-17 production with STOREFRONT_URL="ftp://shop.example.com" throws with the variable name (205 ms)
+    ✓ AC-17 production with STOREFRONT_URL="https://" throws with the variable name (219 ms)
+    ✓ AC-17 production with STOREFRONT_URL="http://exa mple.com" throws with the variable name (209 ms)
+    ✓ ALLOW_TEST_PROVIDERS does not disable the AFFILIATE_TOKEN_SECRET / STOREFRONT_URL guards (422 ms)
+    ✓ outside production warns once per missing variable at boot (224 ms)
+    ✓ AC-46a loading the config again with the inherited env (forked migrate child) does not repeat warnings (710 ms)
+    ✓ AC-46a guards still throw in a forked child even after the parent warned (464 ms)
+    ✓ outside production with both set does not warn (231 ms)
+    ✓ AC-20 production with ALLOW_TEST_PROVIDERS=true still boots and warns exactly once (235 ms)
+    ✓ AC-20 production without the variable does not warn about ALLOW_TEST_PROVIDERS (243 ms)
+    ✓ AC-20 production with an empty value does not warn about ALLOW_TEST_PROVIDERS (236 ms)
+    ✓ AC-20 development with ALLOW_TEST_PROVIDERS=true does not warn about ALLOW_TEST_PROVIDERS (250 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="" throws with the variable name (239 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="abc" throws with the variable name (232 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz" throws with the variable name (235 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="ababababababababababababababababababababababababababababababab" throws with the variable name (249 ms)
+    ✓ (b) ALLOW_TEST_PROVIDERS=true does not disable the key guard (239 ms)
+    ✓ (b) production with a valid 64 hex key does not throw (255 ms)
+    ✓ (c) production without EVOUCHER_ADMIN_EMAIL does not throw and returns one warning naming it
+    ✓ (c) production without OPS_ALERT_EMAIL does not throw and returns one warning naming it
+    ✓ (c) production without either email returns one warning per variable
+    ✓ (d) development without the three variables does not throw (264 ms)
+    ✓ (a) x-backend-env passes EVOUCHER_ENCRYPTION_KEY from the shell
+    ✓ (a) x-backend-env passes EVOUCHER_ADMIN_EMAIL from the shell
+    ✓ (a) x-backend-env passes OPS_ALERT_EMAIL from the shell
+    ✓ (a) TZ is the constant UTC
+    ✓ (a) service migrate receives all four
+    ✓ (a) service server receives all four
+    ✓ (a) service worker receives all four (1 ms)
+    ✓ production with EVOUCHER_ADMIN_EMAIL of spaces only does not throw and returns one warning naming it
+    ✓ production with OPS_ALERT_EMAIL of spaces only does not throw and returns one warning naming it
+    ✓ production with a real EVOUCHER_ADMIN_EMAIL does not warn about it
+    ✓ production with a real OPS_ALERT_EMAIL does not warn about it
+    ✓ the leading `export` comment lines of docker-compose.prod.yml include EVOUCHER_ENCRYPTION_KEY=
+    ✓ finds the production-mode jobs
+    ✓ every production-mode job sets AFFILIATE_TOKEN_SECRET (1 ms)
+    ✓ every production-mode job sets STOREFRONT_URL
+    ✓ every production-mode job sets EVOUCHER_ENCRYPTION_KEY
+    ✓ every production-mode job sets ALLOW_TEST_PROVIDERS=true (ADR-010 ข้อ 4)
+    ✓ STOREFRONT_URL in CI is an http(s) URL
+    ✓ AC-36 (e) EVOUCHER_ENCRYPTION_KEY in CI passes parseEncryptionKey
+    ✓ AC-36 (e) tools/ops/smoke-worker-mode.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET
+    ✓ AC-36 (e) tools/ops/smoke-redis-outage.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET (1 ms)
+    ✓ AC-36 (e) tools/load/run.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET
+    ✓ apps/backend/.env.example has a STOREFRONT_URL= line
+    ✓ AC-36 (f) หัวข้อ Prod guards และ Go-live checklist ระบุ EVOUCHER_ENCRYPTION_KEY
+    ✓ มีหัวข้อและอ้างคำสั่ง check:go-live
+    ✓ AC-21 มีข้อ Q-F1: ค่าส่ง Standard / Standard return ยังเป็น placeholder shipping_rate (1 ms)
+    ✓ AC-21 ข้อที่พูดถึงค่าว่างของ ALLOW_TEST_PROVIDERS ระบุว่าไม่ตั้งกับตั้งเป็นค่าว่างนับเหมือนกัน
+    ✓ AC-25 ทุกบรรทัดที่พูดถึง ALLOW_TEST_PROVIDERS ใช้ถ้อยคำเดียวกับข้อ 3 (ไม่ตั้ง / ตั้งเป็นค่าว่าง)
+    ✓ AC-25 ข้อ Q-F1 บอกตำแหน่งแก้ shipping_rate และราคา shipping option ใน admin
+    ✓ AC-21 check:go-live นับ ALLOW_TEST_PROVIDERS ที่ไม่ตั้งกับค่าว่างเหมือนกัน แต่ค่าอื่นทุกค่าไม่ผ่าน (1 ms)
+    ✓ AC-48d check:go-live ล้มเมื่อ datctype ของ DB ปัจจุบันเป็น C พร้อมเหตุผล
+    ✓ AC-48d check:go-live ล้มเมื่อ datctype ของ DB ปัจจุบันเป็น POSIX พร้อมเหตุผล
+    ✓ AC-48d datctype en_US.utf8 ผ่าน
+    ✓ AC-48d datctype th_TH.UTF-8 ผ่าน
+    ✓ AC-48d datctype C.UTF-8 ผ่าน
+    ✓ AC-48d ข้อ 10 ของ Go-live checklist บอกว่า check:go-live ตรวจ datctype ให้อัตโนมัติ
+    ✓ package.json ของ backend มี script check:go-live ที่รันผ่าน medusa exec
+Test Suites: 2 passed, 2 total
+Tests:       96 passed, 96 total
+
+pnpm --filter backend test:unit → Test Suites: 153 passed, 153 total; Tests: 3050 passed, 3050 total
+pnpm --filter storefront test:e2e:unit evidence-budget → 1 passed; e2e/af-28-base-url.unit.spec.ts → 4 passed
+pnpm lint → 0 errors; pnpm typecheck → ผ่าน
