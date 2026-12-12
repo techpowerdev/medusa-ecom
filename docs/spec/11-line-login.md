@@ -197,11 +197,11 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   `POST /auth/customer/line/callback` → 401
 - AC-326 (LINE-2, กฎ 1, 5) ☑ unit: production + `LINE_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS` → throw; ไม่ตั้ง `LINE_CHANNEL_ID` → providers = `emailpass` อย่างเดียว ไม่มี `line` ใน `authMethodsPerActor`;
   ตั้งแล้ว → มีทั้งสอง; ทุกกรณีไม่มี `cache-redis` เพิ่ม
-- AC-327 (LINE-3c, กฎ 7f — Medusa ตรวจ) integration: identity LINE อีเมล `Line.A@Example.com` → `POST /store/customers` `{ email: "LINE.a@example.com" }` → 200 `line.a@example.com`; refresh → `actor_id` = customer,
+- AC-327 (LINE-3c, กฎ 7f — Medusa ตรวจ) ☑ integration: identity LINE อีเมล `Line.A@Example.com` → `POST /store/customers` `{ email: "LINE.a@example.com" }` → 200 `line.a@example.com`; refresh → `actor_id` = customer,
   `GET /store/customers/me` 200; `{ email: "other@example.com" }` → 401 `unauthorized` ไม่มี customer
 - AC-328 (LINE-2, กฎ 7d) ☑ integration: identity LINE ไม่มีอีเมล → `POST /store/customers` `{ email: "typed@example.com" }` → 400 `LINE_EMAIL_NOT_VERIFIED` ไม่มี customer; ตั้ง
   `user_metadata.email` ของ identity นั้นใน DB (fixture) แล้วใช้ token เดิมที่ออกก่อนหน้า → 200 (guard อ่านจาก DB); token emailpass ที่ยังไม่มี customer → 200 (เดิม)
-- AC-329 (LINE-3c, กฎ 8) integration: customer emailpass `a@x.com` + identity LINE อีเมล `a@x.com` → `POST /store/customers` → `duplicate_error` ของ Medusa, customer `a@x.com` = 1 แถวเดิม, identity ไม่มี `customer_id`
+- AC-329 (LINE-3c, กฎ 8) ☑ integration: customer emailpass `a@x.com` + identity LINE อีเมล `a@x.com` → `POST /store/customers` → `duplicate_error` ของ Medusa, customer `a@x.com` = 1 แถวเดิม, identity ไม่มี `customer_id`
 - AC-330 (LINE-4, กฎ 8, 9) integration: LINE มีอีเมล → `/affiliate/register` `{name, code}` → 200 อีเมล LINE; `email` ใน body → 400 (AC-15/AC-55 เดิมผ่าน); ไม่มีอีเมลยังไม่ยืนยัน → 400 `LINE_EMAIL_NOT_VERIFIED`;
   หลังยืนยันผ่าน `/affiliate/line-email/{request,confirm}` → 200 อีเมลที่ยืนยัน; ซ้ำ affiliate เดิม → 400 `LINE_EMAIL_ACCOUNT_EXISTS`
 - AC-331 (LINE-4, กฎ 20a, 20d) integration: identity LINE ไม่มีอีเมลจาก LINE ยืนยันอีเมลตอนสมัคร customer แล้วสมัคร affiliate → 200 ไม่มีการขอรหัสใหม่ (notification ไม่เพิ่ม), `app_metadata` มีทั้งสอง key,
@@ -237,7 +237,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   `provider_metadata->>'request_count'`/`attempts` — แสดงเฉพาะจำนวนและเวลา ไม่คัดลอกอีเมลลง log/ticket) และขั้นกู้คืนเมื่อผู้ใช้ติดเพดาน OTP
   (รอครบ 24 ชม. — ไม่ต้องแก้ DB), smoke test LINE จริง (browser ภายนอก + LINE app iOS/Android, ร้าน + portal), คำเตือนห้ามตั้ง `LINE_API_BASE_URL`/`NEXT_PUBLIC_LIFF_STUB`
   บน staging/prod, แถว go-live
-- AC-346 (LINE-3c, กฎ 7c, 7e) integration: identity A และ B (LINE ไม่มีอีเมล) — A ขอ OTP ของ `typed@example.com`:
+- AC-346 (LINE-3c, กฎ 7c, 7e) ☑ integration: identity A และ B (LINE ไม่มีอีเมล) — A ขอ OTP ของ `typed@example.com`:
   (1) B ส่ง OTP ของ A ที่ `/store/customers/line-email/confirm` → 400 `LINE_EMAIL_VERIFICATION_INVALID`, แถวของ A `attempts`/`verified_at` ไม่เปลี่ยน, `user_metadata` ของ A และ B ไม่เปลี่ยน;
   (2) A ส่ง OTP ถูก → 200 `user_metadata.email = "typed@example.com"`, `email_source = "verified"`; (3) OTP เดิมซ้ำ → 400; (4) `POST /auth/verification/confirm` ของ Medusa ด้วย `code_provider: "line_otp"`
   (ทั้งมีและไม่มี token) → 400 และแถวไม่ verified; (5) ผิด 4 ครั้ง → `_INVALID` ทุกครั้ง, ครั้งที่ 5 → `_LOCKED`, จากนั้น OTP ถูก → `_LOCKED`; ขอใหม่ → OTP ใหม่ยืนยันได้;
@@ -303,7 +303,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-2 | ☑ ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard 7d (`POST /store/customers`) + `.env.example` backend + integration | `medusa-config.ts`, `src/lib/prod-guards.ts`, `src/api/store/customers/line-signup-guard.ts`, `middlewares.ts`, `tools/line-mock/server.mjs`, integration | ~400 | AC-324–326, 328 | LINE-1 | — |
 | LINE-3a | ☑ verification provider `line_otp` (OTP 6 หลัก, HMAC, จำกัดผิด/คำขอ, ผูก identity) + ลงทะเบียนใน `verification.providers` | `src/modules/line-email-otp/{index,service}.ts`, `medusa-config.ts`, unit + integration บูต | ~350 | AC-353 | LINE-2 | — ∥ 5a/6a |
 | LINE-3b | ☑ ขอ OTP: route request (customer), เพดาน, subscriber, ปิด `POST /auth/verification/request` ของ Medusa สำหรับ `line_email`/`line_otp` | `src/api/store/customers/line-email/request/*`, `src/workflows/request-line-email-verification.ts`, `src/subscribers/line-email-verification.ts`, `middlewares.ts`, integration | ~350 | AC-347, 350 | LINE-3a | — |
-| LINE-3c | ☐ ยืนยัน OTP: route confirm (customer) + workflow `confirm-line-email` + ปิด `POST /auth/verification/confirm` ของ Medusa สำหรับ `line_otp` | `src/api/store/customers/line-email/confirm/*`, `src/workflows/confirm-line-email.ts`, `middlewares.ts`, integration | ~400 | AC-327, 329, 346 | LINE-3b | — |
+| LINE-3c | ☑ ยืนยัน OTP: route confirm (customer) + workflow `confirm-line-email` + ปิด `POST /auth/verification/confirm` ของ Medusa สำหรับ `line_otp` | `src/api/store/customers/line-email/confirm/*`, `src/workflows/confirm-line-email.ts`, `middlewares.ts`, integration | ~400 | AC-327, 329, 346 | LINE-3b | — |
 | LINE-4 | ☐ affiliate: แหล่งอีเมล + ตรวจซ้ำ + `/affiliate/line-email/{request,confirm}` (ใช้ workflow ของ 3b/3c) + regex ข้อยกเว้น | `workflows/steps/get-auth-identity-email.ts`, `api/affiliate/*`, integration | ~300 | AC-330–331 | LINE-3c | — |
 | LINE-5a | ☑ เชื่อม + สถานะ (customer + affiliate) | `api/store/customers/me/line/*`, `api/affiliate/me/line/*`, `workflows/link-auth-identity.ts`, integration | ~350 | AC-332 | LINE-2 | — ∥ |
 | LINE-5b | ☑ ยกเลิกเชื่อม (customer + affiliate) | `workflows/unlink-line-identity.ts`, route DELETE, integration | ~250 | AC-333 | LINE-5a | — |

@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from "crypto"
 import { isDefined, isEmail, MedusaError, Modules } from "@medusajs/framework/utils"
-import type { FilterableAuthVerificationProps } from "@medusajs/framework/types"
+import type { FilterableAuthVerificationProps, IAuthModuleService } from "@medusajs/framework/types"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { acquireLockStep, releaseLockStep, requestVerificationWorkflow } from "@medusajs/medusa/core-flows"
 import { deriveLineSubKey, LINE_EMAIL_LOCK_LABEL } from "../lib/auth-providers"
@@ -22,8 +22,8 @@ export type RequestLineEmailVerificationInput = {
   email: unknown
 }
 
-const ENTITY_TYPE = "line_email"
-const CODE_PROVIDER = "line_otp"
+export const ENTITY_TYPE = "line_email"
+export const CODE_PROVIDER = "line_otp"
 // RFC 5321: path ยาวสุด 254 ตัว
 const MAX_EMAIL_LENGTH = 254
 
@@ -34,6 +34,27 @@ export const lineEmailLockKey = (email: string) => {
     throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "JWT_SECRET is required for LINE email verification")
   }
   return `line-email:${createHmac("sha256", Buffer.from(key, "hex")).update(email).digest("hex")}`
+}
+
+/**
+ * กฎ 7a (ใช้ร่วม request/confirm): identity LINE ที่ยังไม่ผูก actor ของ route นี้ และยังไม่มีอีเมล — อ่านจาก DB
+ * ไม่งั้น 400 LINE_EMAIL_NOT_ALLOWED; คืน identity และ provider identity `line`
+ */
+export async function retrieveLineEmailIdentity(
+  auth: IAuthModuleService,
+  authIdentityId: string,
+  actorType: LinkableActorType
+) {
+  const identity = await auth.retrieveAuthIdentity(authIdentityId, { relations: ["provider_identities"] })
+  const line = identity.provider_identities?.find((p) => p.provider === "line")
+  if (!line || isDefined(identity.app_metadata?.[`${actorType}_id`]) || line.user_metadata?.email) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Email verification is not available for this account",
+      LINE_EMAIL_NOT_ALLOWED
+    )
+  }
+  return { identity, line }
 }
 
 export const normalizeLineEmailStep = createStep("normalize-line-email", async (input: { email: unknown }) => {
@@ -49,16 +70,7 @@ export const validateLineEmailRequestStep = createStep(
   "validate-line-email-request",
   async (input: { actorType: LinkableActorType; authIdentityId: string; email: string }, { container }) => {
     const auth = container.resolve(Modules.AUTH)
-    const identity = await auth.retrieveAuthIdentity(input.authIdentityId, { relations: ["provider_identities"] })
-    const line = identity.provider_identities?.find((p) => p.provider === "line")
-    // กฎ 7a: identity LINE ที่ยังไม่ผูก actor ของ route นี้ และยังไม่มีอีเมล
-    if (!line || isDefined(identity.app_metadata?.[`${input.actorType}_id`]) || line.user_metadata?.email) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        "Email verification is not available for this account",
-        LINE_EMAIL_NOT_ALLOWED
-      )
-    }
+    const { identity } = await retrieveLineEmailIdentity(auth, input.authIdentityId, input.actorType)
 
     const now = Date.now()
     const ownRows = await auth.listAuthVerifications({ auth_identity_id: identity.id, entity_type: ENTITY_TYPE })

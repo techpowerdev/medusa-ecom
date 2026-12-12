@@ -7,6 +7,10 @@ export const LINE_EMAIL_NOT_ALLOWED = "LINE_EMAIL_NOT_ALLOWED"
 export const LINE_EMAIL_INVALID = "LINE_EMAIL_INVALID"
 // กฎ 7b: เกินเพดานการขอ OTP (ต่อ identity หรือต่ออีเมลข้าม identity)
 export const LINE_EMAIL_VERIFICATION_LIMIT = "LINE_EMAIL_VERIFICATION_LIMIT"
+// กฎ 7c: OTP ผิด / ไม่มีแถวที่ใช้ได้ (ใช้แล้ว, ของ identity อื่น), ผิดครบ max_attempts, เกินอายุ 15 นาที
+export const LINE_EMAIL_VERIFICATION_INVALID = "LINE_EMAIL_VERIFICATION_INVALID"
+export const LINE_EMAIL_VERIFICATION_LOCKED = "LINE_EMAIL_VERIFICATION_LOCKED"
+export const LINE_EMAIL_VERIFICATION_EXPIRED = "LINE_EMAIL_VERIFICATION_EXPIRED"
 // กฎ 10: id_token ไม่ผ่านการตรวจกับ LINE (กฎ 2–3) ตอนเชื่อมบัญชี
 export const LINE_ID_TOKEN_INVALID = "LINE_ID_TOKEN_INVALID"
 // กฎ 10: identity LINE ผูก actor ชนิดเดียวกันแล้ว หรือ actor มี identity `line` อยู่แล้ว
