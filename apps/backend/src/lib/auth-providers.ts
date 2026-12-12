@@ -1,6 +1,7 @@
 // LINE-2 (spec 11 กฎ 1, ADR-048): Auth module providers + authMethodsPerActor
 // การส่ง `providers` แทนค่าเริ่มต้นของ defineConfig ทั้งก้อน จึงต้องใส่ emailpass เอง (mfa ยังถูกเติมโดย applyDefaultAuthMfaOptions)
 import { createHmac } from "crypto"
+import { isProduction } from "@medusajs/framework/utils"
 
 type Env = Record<string, string | undefined>
 
@@ -12,8 +13,9 @@ const lineEnabled = (env: Env) => Boolean(env.LINE_CHANNEL_ID)
 export const deriveLineOtpHmacKey = (jwtSecret: string) =>
   createHmac("sha256", jwtSecret).update("line-otp-v1").digest("hex")
 
-// ค่าเริ่มต้นเดียวกับ resolveEnvSecret ของ defineConfig (นอก production = "supersecret"); production ไม่มี JWT_SECRET → ไม่มี hmac_key → provider ไม่บูต
-const jwtSecret = (env: Env) => env.JWT_SECRET || (env.NODE_ENV === "production" ? undefined : "supersecret")
+// เหมือน resolveEnvSecret ของ defineConfig: นอก production = "supersecret"; production (isProduction — NODE_ENV "production"/"prod" ของ process)
+// ไม่มี JWT_SECRET → ไม่มี hmac_key → validateOptions ของ provider ทำให้บูตไม่ขึ้น
+const jwtSecret = (env: Env) => env.JWT_SECRET || (isProduction() ? undefined : "supersecret")
 
 const LINE_OTP = (env: Env) => {
   const secret = jwtSecret(env)

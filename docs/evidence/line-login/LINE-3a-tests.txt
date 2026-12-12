@@ -1,54 +1,58 @@
 # LINE-3a — verification provider line_otp (spec 11 AC-353)
-# วันที่ 2026-12-13, Medusa 2.23.1, Node 22.23.4
+# วันที่ 2026-12-13, Medusa 2.23.1, Node 22.23.4 — รอบแก้ตาม review #807 (ผิดครั้งที่ 5 = locked, validateOptions hex 64, isProduction)
 
 ## unit: TEST_TYPE=unit jest src/modules/line-email-otp src/__tests__/medusa-config.line-auth.unit.spec.ts
-PASS src/__tests__/medusa-config.line-auth.unit.spec.ts
-  AC-326 medusa-config: provider line (spec 11 กฎ 1)
-    ✓ ไม่ตั้ง LINE_CHANNEL_ID → providers = emailpass อย่างเดียว ไม่มี line ใน authMethodsPerActor (270 ms)
-    ✓ ตั้ง LINE_CHANNEL_ID → emailpass + line, customer/affiliate มี line, user คง emailpass (214 ms)
-    ✓ LINE_API_BASE_URL ส่งเป็น api_base_url ของ provider นอก production (222 ms)
-  AC-326 boot guard ของ LINE_API_BASE_URL (spec 11 กฎ 5, ADR-010)
-    ✓ production + LINE_API_BASE_URL ไม่มี ALLOW_TEST_PROVIDERS → throw ระบุชื่อตัวแปร (1 ms)
-    ✓ production + LINE_API_BASE_URL + ALLOW_TEST_PROVIDERS=true → บูตได้
-    ✓ production ไม่ตั้ง LINE_API_BASE_URL (หรือค่าว่าง) → ไม่ throw
-    ✓ นอก production ตั้งได้โดยไม่มี flag
-    ✓ medusa-config production + LINE_API_BASE_URL ไม่มี flag → บูตไม่ขึ้น (203 ms)
-  AC-353 medusa-config: verification provider line_otp (กฎ 7c)
-    ✓ ตั้ง LINE_CHANNEL_ID → line_otp พร้อม options ของ spec และ hmac_key = HMAC(JWT_SECRET, line-otp-v1) ไม่ใช่ JWT_SECRET ตรง (221 ms)
-    ✓ นอก production ไม่ตั้ง JWT_SECRET → ใช้ค่าเริ่มต้นเดียวกับ Medusa (supersecret) (231 ms)
-    ✓ ไม่ตั้ง LINE_CHANNEL_ID → ไม่มี line_otp (242 ms)
+# Red ก่อนแก้ review: 3 failed (validateOptions hex, ครั้งที่ 5 = locked, NODE_ENV=prod)
 PASS src/modules/line-email-otp/__tests__/service.unit.spec.ts
   AC-353 line_otp verification provider (กฎ 7c)
-    ✓ identifier = line_otp; ไม่มี hmac_key → validateOptions throw (2 ms)
+    ✓ identifier = line_otp; hmac_key ไม่ใช่ hex 64 ตัว (ว่าง/สั้น/ไม่ใช่ hex/ตัวใหญ่) → validateOptions throw (11 ms)
       ✓ ไม่มี auth_identity_id → throw และไม่สร้างแถว (1 ms)
-      ✓ code = เลข 6 หลักจาก crypto.randomInt, เก็บแค่ otp_hmac ด้วยกุญแจย่อย, attempts 0, superseded false (2 ms)
+      ✓ code = เลข 6 หลักจาก crypto.randomInt, เก็บแค่ otp_hmac ด้วยกุญแจย่อย, attempts 0, superseded false (3 ms)
       ✓ code สุ่มจริงเป็นตัวเลข 6 หลักเสมอ (1 ms)
       ✓ request_count เพิ่มภายในกรอบ 24 ชม. และเริ่มใหม่เป็น 1 เมื่อพ้นกรอบ; attempts/verified_at ถูกรีเซ็ต (1 ms)
-      ✓ supersede แถวอื่นของ identity เดียวกัน; ลำดับ X → Y → X แถว X กลับเป็น superseded false; identity อื่นไม่ถูกแตะ (2 ms)
+      ✓ supersede แถวอื่นของ identity เดียวกัน; ลำดับ X → Y → X แถว X กลับเป็น superseded false; identity อื่นไม่ถูกแตะ
       ✓ แถวที่ verified แล้วของ identity ไม่ถูก supersede
-      ✓ ไม่มี auth_identity_id → throw ไม่แตะแถว (1 ms)
-      ✓ identity อื่นส่ง OTP ที่ถูก → ไม่พบแถว (throw) และไม่นับผิดให้เจ้าของ
-      ✓ ผิด → attempts + 1 คืนแถวไม่ verified (ไม่ throw) และไม่มี otp_hmac ในผลลัพธ์ (1 ms)
-      ✓ ผิดครบ 5 ครั้ง → locked แม้ส่งรหัสถูก; attempts ไม่เพิ่มต่อ
-      ✓ พ้น 15 นาที → expired แม้รหัสถูก
-      ✓ ถูก → ตั้ง verified_at; ใช้ซ้ำ → ไม่พบแถว (throw) (1 ms)
-      ✓ แถวที่ถูก supersede ใช้ไม่ได้ — ยืนยันได้เฉพาะแถวล่าสุด
-      ✓ เทียบด้วย crypto.timingSafeEqual
+      ✓ ไม่มี auth_identity_id → throw ไม่แตะแถว
+      ✓ identity อื่นส่ง OTP ที่ถูก → ไม่พบแถว (throw) และไม่นับผิดให้เจ้าของ (1 ms)
+      ✓ ผิด → attempts + 1 คืนแถวไม่ verified (ไม่ throw) และไม่มี otp_hmac ในผลลัพธ์
+      ✓ ผิด 4 ครั้งแรก → invalid ทุกครั้ง; ครั้งที่ 5 → locked และ attempts = 5 (AC-346(5)) (2 ms)
+      ✓ ผิดครบ 5 ครั้ง → locked แม้ส่งรหัสถูก; attempts ไม่เพิ่มต่อ (2 ms)
+      ✓ พ้น 15 นาที → expired แม้รหัสถูก (1 ms)
+      ✓ ถูก → ตั้ง verified_at; ใช้ซ้ำ → ไม่พบแถว (throw)
+      ✓ แถวที่ถูก supersede ใช้ไม่ได้ — ยืนยันได้เฉพาะแถวล่าสุด (1 ms)
+      ✓ เทียบด้วย crypto.timingSafeEqual (2 ms)
   deriveLineOtpHmacKey
     ✓ = HMAC-SHA256(JWT_SECRET, 'line-otp-v1') แบบ hex
+PASS src/__tests__/medusa-config.line-auth.unit.spec.ts (7.525 s)
+  AC-326 medusa-config: provider line (spec 11 กฎ 1)
+    ✓ ไม่ตั้ง LINE_CHANNEL_ID → providers = emailpass อย่างเดียว ไม่มี line ใน authMethodsPerActor (723 ms)
+    ✓ ตั้ง LINE_CHANNEL_ID → emailpass + line, customer/affiliate มี line, user คง emailpass (688 ms)
+    ✓ LINE_API_BASE_URL ส่งเป็น api_base_url ของ provider นอก production (799 ms)
+  AC-326 boot guard ของ LINE_API_BASE_URL (spec 11 กฎ 5, ADR-010)
+    ✓ production + LINE_API_BASE_URL ไม่มี ALLOW_TEST_PROVIDERS → throw ระบุชื่อตัวแปร (6 ms)
+    ✓ production + LINE_API_BASE_URL + ALLOW_TEST_PROVIDERS=true → บูตได้
+    ✓ production ไม่ตั้ง LINE_API_BASE_URL (หรือค่าว่าง) → ไม่ throw (1 ms)
+    ✓ นอก production ตั้งได้โดยไม่มี flag
+    ✓ medusa-config production + LINE_API_BASE_URL ไม่มี flag → บูตไม่ขึ้น (816 ms)
+  AC-353 medusa-config: verification provider line_otp (กฎ 7c)
+    ✓ ตั้ง LINE_CHANNEL_ID → line_otp พร้อม options ของ spec และ hmac_key = HMAC(JWT_SECRET, line-otp-v1) ไม่ใช่ JWT_SECRET ตรง (875 ms)
+    ✓ นอก production ไม่ตั้ง JWT_SECRET → ใช้ค่าเริ่มต้นเดียวกับ Medusa (supersecret) (647 ms)
+    ✓ NODE_ENV=production ไม่ตั้ง JWT_SECRET → ไม่มี hmac_key (ไม่ fallback supersecret — isProduction ของ Medusa) (1 ms)
+    ✓ NODE_ENV=prod ไม่ตั้ง JWT_SECRET → ไม่มี hmac_key (ไม่ fallback supersecret — isProduction ของ Medusa)
+    ✓ ไม่ตั้ง LINE_CHANNEL_ID → ไม่มี line_otp (305 ms)
 Test Suites: 2 passed, 2 total
-Tests:       27 passed, 27 total
+Tests:       30 passed, 30 total
 
 ## integration: TEST_TYPE=integration:http jest --forceExit integration-tests/http/line-email-otp.spec.ts
 # Red (ก่อนลงทะเบียน verification.providers): 2 failed — Unable to retrieve the verification provider with id: line_otp
-PASS integration-tests/http/line-email-otp.spec.ts (8.335 s)
-    ✓ requestVerificationWorkflow ด้วย code_provider line_otp → สร้างแถวที่มี otp_hmac ไม่มี OTP ดิบ (314 ms)
-    ✓ confirmAuthVerification ผ่าน Auth module: ผิด → attempts บันทึกลง DB ไม่ throw; ถูก → verified_at (310 ms)
+PASS integration-tests/http/line-email-otp.spec.ts (7.475 s)
+    ✓ requestVerificationWorkflow ด้วย code_provider line_otp → สร้างแถวที่มี otp_hmac ไม่มี OTP ดิบ (248 ms)
+    ✓ confirmAuthVerification ผ่าน Auth module: ผิด → attempts บันทึกลง DB ไม่ throw; ถูก → verified_at (290 ms)
 Test Suites: 1 passed, 1 total
 Tests:       2 passed, 2 total
 
 ## pnpm --filter backend test:unit (ชุดเต็ม)
 Test Suites: 151 passed, 151 total
-Tests:       3013 passed, 3013 total
+Tests:       3016 passed, 3016 total
 
 ## pnpm lint && pnpm typecheck && pnpm --filter backend build: ผ่าน (exit 0)

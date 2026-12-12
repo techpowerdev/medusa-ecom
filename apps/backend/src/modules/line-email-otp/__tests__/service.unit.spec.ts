@@ -78,10 +78,13 @@ describe("AC-353 line_otp verification provider (กฎ 7c)", () => {
     jest.restoreAllMocks()
   })
 
-  it("identifier = line_otp; ไม่มี hmac_key → validateOptions throw", () => {
+  it("identifier = line_otp; hmac_key ไม่ใช่ hex 64 ตัว (ว่าง/สั้น/ไม่ใช่ hex/ตัวใหญ่) → validateOptions throw", () => {
     expect(LineEmailOtpProviderService.identifier).toBe("line_otp")
     expect(() => LineEmailOtpProviderService.validateOptions({})).toThrow()
-    expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: "ab" })).not.toThrow()
+    expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: "ab" })).toThrow()
+    expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: "g".repeat(64) })).toThrow()
+    expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: "A".repeat(64) })).toThrow()
+    expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: deriveLineOtpHmacKey(JWT_SECRET) })).not.toThrow()
   })
 
   describe("request", () => {
@@ -215,6 +218,18 @@ describe("AC-353 line_otp verification provider (กฎ 7c)", () => {
       expect(result.provider_metadata).not.toHaveProperty("otp_hmac")
       expect(row().provider_metadata!.attempts).toBe(1)
       expect(row().provider_metadata).not.toHaveProperty("failure")
+    })
+
+    it("ผิด 4 ครั้งแรก → invalid ทุกครั้ง; ครั้งที่ 5 → locked และ attempts = 5 (AC-346(5))", async () => {
+      const { provider, row } = await setup()
+      for (let i = 1; i <= 4; i++) {
+        const result = await provider.confirm(confirm("000000"))
+        expect(result.provider_metadata).toEqual(expect.objectContaining({ attempts: i, failure: "invalid" }))
+      }
+      const fifth = await provider.confirm(confirm("000000"))
+      expect(fifth.verified_at).toBeNull()
+      expect(fifth.provider_metadata).toEqual(expect.objectContaining({ attempts: 5, failure: "locked" }))
+      expect(row().provider_metadata!.attempts).toBe(5)
     })
 
     it("ผิดครบ 5 ครั้ง → locked แม้ส่งรหัสถูก; attempts ไม่เพิ่มต่อ", async () => {

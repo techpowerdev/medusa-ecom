@@ -1,6 +1,7 @@
 // LINE-2 (docs/spec/11-line-login.md AC-326, กฎ 1, 5; ADR-048): ลงทะเบียน provider `line` คู่ emailpass เฉพาะเมื่อตั้ง LINE_CHANNEL_ID
 // + boot guard ของ LINE_API_BASE_URL ใน production
 import { createHmac } from "crypto"
+import { buildAuthModules } from "../lib/auth-providers"
 import { checkBootEnv } from "../lib/prod-guards"
 
 type ProviderEntry = { resolve: string; id: string; options?: Record<string, unknown> }
@@ -159,6 +160,13 @@ describe("AC-353 medusa-config: verification provider line_otp (กฎ 7c)", () 
   it("นอก production ไม่ตั้ง JWT_SECRET → ใช้ค่าเริ่มต้นเดียวกับ Medusa (supersecret)", () => {
     const config = loadConfig({ LINE_CHANNEL_ID: "1234567890" })
     expect(verificationProviders(config)?.[0]?.options?.hmac_key).toBe(subKey("supersecret"))
+  })
+
+  it.each(["production", "prod"])("NODE_ENV=%s ไม่ตั้ง JWT_SECRET → ไม่มี hmac_key (ไม่ fallback supersecret — isProduction ของ Medusa)", (nodeEnv) => {
+    process.env.NODE_ENV = nodeEnv
+    const env = { LINE_CHANNEL_ID: "1234567890", NODE_ENV: nodeEnv }
+    const [auth] = buildAuthModules(env) as { options: { verification: { providers: ProviderEntry[] } } }[]
+    expect(auth.options.verification.providers[0].options?.hmac_key).toBeUndefined()
   })
 
   it("ไม่ตั้ง LINE_CHANNEL_ID → ไม่มี line_otp", () => {

@@ -30,11 +30,16 @@ type OtpMetadata = {
   superseded: boolean
 }
 
-/** ค่าที่ workflow confirm (LINE-3c) ใช้แปลงเป็น code — อยู่ในผลลัพธ์เท่านั้น ไม่บันทึกลง DB */
+/**
+ * เหตุที่ไม่ verified — LINE-3c map ตรงตัวเป็น LINE_EMAIL_VERIFICATION_{INVALID,LOCKED,EXPIRED} (อยู่ในผลลัพธ์เท่านั้น ไม่บันทึกลง DB)
+ * ผิดครั้งที่ 1..max_attempts-1 = "invalid"; ผิดครั้งที่ max_attempts = "locked" (AC-346(5)); หลังจากนั้นแม้ถูก = "locked"
+ */
 export type LineOtpFailure = "invalid" | "locked" | "expired"
 
 const PROVIDER = "line_otp"
 const OTP_RANGE = 1_000_000
+// hex ของ HMAC-SHA256 (32 ไบต์) จาก deriveLineOtpHmacKey
+const HMAC_KEY_PATTERN = /^[0-9a-f]{64}$/
 
 class LineEmailOtpProviderService implements IAuthVerificationProvider {
   static identifier = PROVIDER
@@ -47,8 +52,8 @@ class LineEmailOtpProviderService implements IAuthVerificationProvider {
   protected windowMs_: number
 
   static validateOptions(options: Record<string, unknown>) {
-    if (!options?.hmac_key) {
-      throw new MedusaError(MedusaError.Types.INVALID_DATA, "Option `hmac_key` is required in the line_otp verification provider's options.")
+    if (typeof options?.hmac_key !== "string" || !HMAC_KEY_PATTERN.test(options.hmac_key)) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, "Option `hmac_key` of the line_otp verification provider must be 64 lowercase hex characters.")
     }
   }
 
@@ -140,11 +145,12 @@ class LineEmailOtpProviderService implements IAuthVerificationProvider {
     const expected = Buffer.from(meta.otp_hmac, "hex")
     const actual = Buffer.from(this.hmac_(data.auth_identity_id, active.entity_id, data.code), "hex")
     if (!crypto.timingSafeEqual(expected, actual)) {
+      const attempts = meta.attempts + 1
       const updated = await this.authVerificationService_.update(
-        { id: active.id, provider_metadata: { ...meta, attempts: meta.attempts + 1 } },
+        { id: active.id, provider_metadata: { ...meta, attempts } },
         sharedContext
       )
-      return this.result_(updated, "invalid")
+      return this.result_(updated, attempts >= this.maxAttempts_ ? "locked" : "invalid")
     }
     const verified = await this.authVerificationService_.update({ id: active.id, verified_at: new Date(Date.now()) }, sharedContext)
     return this.result_(verified)
