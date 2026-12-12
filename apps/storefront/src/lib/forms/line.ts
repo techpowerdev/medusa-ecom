@@ -14,6 +14,12 @@ export const LINE_CODE_LENGTH = 6
 export const LINE_CODE_PATTERN = "[0-9]{6}"
 export const LINE_CODE_TITLE = "กรุณากรอกรหัสยืนยันเป็นตัวเลข 6 หลัก"
 
+/**
+ * qa #817: ค่าที่ช่องรหัสเก็บ — ตัวเลขล้วนไม่เกิน 6 ตัว; ใช้ตอนวาง/พิมพ์/เติมอัตโนมัติ เพราะ `maxLength` ของ browser ตัดค่าที่วาง
+ * ("123 456" → "123 45") ก่อน schema จะได้ตัดช่องว่าง
+ */
+export const toOtpDigits = (value: string) => value.replace(/\D/g, "").slice(0, LINE_CODE_LENGTH)
+
 const CODE_REGEX = new RegExp(`^(?:${LINE_CODE_PATTERN})$`)
 
 export const lineEmailSchema = z.object({ email: emailField() })

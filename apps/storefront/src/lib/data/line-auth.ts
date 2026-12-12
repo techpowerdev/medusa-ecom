@@ -12,6 +12,7 @@ import { lineLoginDestination } from "@lib/util/line-login"
 import {
   LINE_EMAIL_ERROR_FIELD,
   LINE_EMAIL_ERROR_MESSAGES,
+  LINE_SIGNUP_RETRY_MESSAGE,
   lineLoginErrorHref,
 } from "@lib/util/line-login-messages"
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
@@ -210,7 +211,7 @@ export async function confirmLineEmailCode(_state: unknown, formData: FormData):
   const returnTo = formData.get(RETURN_TO_PARAM)
   const destination = lineLoginDestination(countryCode, [], typeof returnTo === "string" ? returnTo : null)
   const result = await signUpWithLine({ token, email, name: lineIdentityFromToken(token).name, countryCode, destination })
-  if (result.state === "error") return { state: "error", error: GENERIC_ERROR_MESSAGE }
+  if (result.state === "error") return { state: "error", error: LINE_SIGNUP_RETRY_MESSAGE }
   await removeLinePendingToken()
   redirect(result.redirectTo)
 }

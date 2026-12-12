@@ -113,3 +113,35 @@
 
 ## pnpm lint && pnpm typecheck (root): exit 0 (warning เดิม ไม่มีในไฟล์ของ task นี้)
 ## next build (env แบบ CI e2e): สำเร็จ — route ƒ /[countryCode]/account/line/complete
+
+## รอบแก้ตาม review/qa #817 (2026-12-12T23:02Z) — หลัง merge origin/develop (#815)
+### vitest ที่เกี่ยว (line-auth, line-complete-form render จริง — วาง "123 456" → "123456")
+ Test Files  2 passed (2)
+      Tests  48 passed (48)
+### vitest ทั้งชุด storefront: Test Files 220 passed · Tests 3082 passed
+### playwright --project=unit: 366 passed · evidence-budget: 1 passed
+### e2e line-6b-signup + line-6a-login + line-6c-liff-state (chromium, retries=0)
+  ✓   3 [chromium] › e2e/line-6b-signup.spec.ts:75:7 › AC-336: LINE ใหม่ที่ LINE ส่งอีเมล → สร้างบัญชีทันที › หน้า LINE → /th/account บัญชีใหม่ (ไม่มีฟอร์ม) โปรไฟล์แสดงอีเมลจาก LINE; ไม่มี _line_pending (1.5s)
+  ✓   2 [chromium] › e2e/line-6a-login.spec.ts:58:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › login → ปุ่ม LINE → liff.login 1 ครั้ง (redirectUri = หน้า LINE) → กลับ return_to แบบล็อกอินแล้ว + liff.logout (2.1s)
+  ✓   5 [chromium] › e2e/line-6a-login.spec.ts:105:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › return_to=//evil.example → หลังล็อกอินไป /th/account (ไม่ออกนอกร้าน) (735ms)
+  ✓   6 [chromium] › e2e/line-6a-login.spec.ts:127:7 › AC-335: ทางล้มและลองใหม่ › ยกเลิก liff.login → line-login-error + line-retry-button และ liff.login รวม 1 ครั้ง (313ms)
+  ✓   4 [chromium] › e2e/line-6b-signup.spec.ts:93:7 › AC-337: LINE ใหม่ที่ไม่ส่งอีเมล → กรอกอีเมล + ยืนยัน OTP 6 หลัก › ฟอร์ม line/complete: error ราย field ไทย → ขอรหัส → รหัสผิด → OTP จริง → /th/account อีเมลนั้น (1.7s)
+  ✓   1 [chromium] › e2e/line-6c-liff-state.spec.ts:83:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout (3.5s)
+  ✓   8 [chromium] › e2e/line-6b-signup.spec.ts:158:7 › AC-337: LINE ใหม่ที่ไม่ส่งอีเมล → กรอกอีเมล + ยืนยัน OTP 6 หลัก › /th/account/line/complete ไม่มี pending → หน้า login + line-login-error (expired) (419ms)
+  ✓   7 [chromium] › e2e/line-6a-login.spec.ts:152:7 › AC-335: ทางล้มและลองใหม่ › verify ปฏิเสธ → error + liff.logout ไม่มี _medusa_jwt; ลองใหม่ (browser ภายนอก) → logout แล้ว login อีก 1 ครั้ง (629ms)
+  ✓   9 [chromium] › e2e/line-6c-liff-state.spec.ts:127:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin (809ms)
+  ✓  11 [chromium] › e2e/line-6a-login.spec.ts:182:7 › AC-335: ทางล้มและลองใหม่ › ใน LINE app: verify ปฏิเสธ → error; ลองใหม่ = reload ไม่มี liff.login (641ms)
+  ✓  10 [chromium] › e2e/line-6b-signup.spec.ts:167:7 › AC-338: LINE อีเมลตรง customer emailpass → ไม่สร้างซ้ำ ไม่ auto-link › หน้า login + line-login-error ข้อความ email_exists และ customer อีเมลนั้น = 1 (1.3s)
+  ✓  13 [chromium] › e2e/line-6a-login.spec.ts:201:7 › AC-335: ทางล้มและลองใหม่ › LINE ที่ยังไม่ผูก customer และไม่ส่งอีเมล → ทางสมัคร (LINE-6b) ไม่มี _medusa_jwt (640ms)
+  ✓  14 [chromium] › e2e/line-6b-signup.spec.ts:191:7 › AC-352: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ทางสมัคร ไม่ใช่บัญชี A › LINE ใหม่มีอีเมล → /th/account เป็นบัญชีใหม่ (588ms)
+  ✓  15 [chromium] › e2e/line-6a-login.spec.ts:216:9 › AC-335: ทางล้มและลองใหม่ › ปิด JavaScript › หน้า LINE แสดง line-js-required และฟอร์มอีเมล/รหัสผ่านที่ /th/account ยังล็อกอินได้ (611ms)
+  ✓  16 [chromium] › e2e/line-6b-signup.spec.ts:204:7 › AC-352: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ทางสมัคร ไม่ใช่บัญชี A › LINE ใหม่ไม่มีอีเมล → line-complete-form และไม่มี session ของ A (443ms)
+  ✓  12 [chromium] › e2e/line-6c-liff-state.spec.ts:144:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด (4.4s)
+  ✓  17 [chromium] › e2e/line-6c-liff-state.spec.ts:197:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A (1.0s)
+  ✓  18 [chromium] › e2e/line-6c-liff-state.spec.ts:221:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A (904ms)
+  ✓  19 [chromium] › e2e/line-6c-liff-state.spec.ts:235:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A (827ms)
+  ✓  20 [chromium] › e2e/line-6c-liff-state.spec.ts:268:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true (410ms)
+  ✓  21 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag (383ms)
+  ✓  22 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag (3.4s)
+  22 passed (16.5s)
+### pnpm lint && pnpm typecheck: exit 0 · next build (env แบบ CI e2e): สำเร็จ

@@ -1,6 +1,7 @@
 import { FetchError } from "@medusajs/js-sdk"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { LINE_EMAIL_ERROR_MESSAGES, LINE_SIGNUP_RETRY_MESSAGE } from "@lib/util/line-login-messages"
 import { MedusaApiError } from "@lib/util/medusa-api-error"
 
 // LINE-6a (spec 11 กฎ 12c, 12g, 13b; review #809 nit 1): ผลของ loginWithLine ตามคำตอบของ backend
@@ -279,6 +280,20 @@ describe("ฟอร์ม line/complete", () => {
       expect(Object.keys((state as { fieldErrors: object }).fieldErrors)).toEqual([field])
     })
 
+    // review #817: ข้อความ LINE_EMAIL_INVALID ซ้ำกับ zod ฝั่ง client — ยืนยันการ map ของ backend ผ่าน action ทั้งก้อนที่นี่
+    it.each(["LINE_EMAIL_INVALID", "LINE_EMAIL_VERIFICATION_LIMIT"] as const)(
+      "%s จาก backend (อีเมลผ่าน schema แล้ว) → fieldErrors.email = ข้อความของ code นั้น",
+      async (code) => {
+        medusaFetch.mockRejectedValue(codeError(code))
+        await expect(request({ email: "a@example.com" })).resolves.toEqual({
+          state: "invalid",
+          fieldErrors: { email: LINE_EMAIL_ERROR_MESSAGES[code] },
+          email: "a@example.com",
+        })
+        expect(medusaFetch).toHaveBeenCalledTimes(1)
+      }
+    )
+
     it.each(["LINE_LINK_BUSY", "LINE_EMAIL_NOT_ALLOWED"])("%s → error ระดับฟอร์ม", async (code) => {
       medusaFetch.mockRejectedValue(codeError(code))
       const state = await request({ email: "a@example.com" })
@@ -354,7 +369,9 @@ describe("ฟอร์ม line/complete", () => {
     it("สร้างล้ม (ลองใหม่ได้) → error ระดับฟอร์ม คง _line_pending", async () => {
       medusaFetch.mockResolvedValue({ email: "typed@example.com" })
       signUpWithLine.mockResolvedValue({ state: "error" })
-      await expect(confirm({ code: "123456" })).resolves.toMatchObject({ state: "error" })
+      // review #817: OTP ใช้ไปแล้ว (กดยืนยันซ้ำได้ LINE_EMAIL_NOT_ALLOWED) → บอกให้ล็อกอินด้วย LINE ใหม่ ไม่ใช่ข้อความ generic
+      await expect(confirm({ code: "123456" })).resolves.toEqual({ state: "error", error: LINE_SIGNUP_RETRY_MESSAGE })
+      expect(LINE_SIGNUP_RETRY_MESSAGE).toContain("LINE")
       expect(removeLinePendingToken).not.toHaveBeenCalled()
     })
   })

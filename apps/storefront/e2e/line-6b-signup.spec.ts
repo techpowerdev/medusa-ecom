@@ -2,7 +2,9 @@ import crypto from "node:crypto"
 
 import type { BrowserContext, Page } from "@playwright/test"
 
+import { LINE_COMPLETE_LABELS } from "../src/lib/forms/line"
 import { GENERIC_ERROR_MESSAGE } from "../src/lib/util/error-message"
+import { typeMismatchMessage } from "../src/lib/util/field-validation"
 import { LINE_EMAIL_ERROR_MESSAGES, LINE_LOGIN_MESSAGES } from "../src/lib/util/line-login-messages"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -117,7 +119,8 @@ test.describe("AC-337: LINE ใหม่ที่ไม่ส่งอีเม�
       await expectThai(page, ["line-complete-email-input-error"])
       await page.getByTestId("line-complete-email-input").fill("not-an-email")
       await page.getByTestId("line-complete-send-code").click()
-      await expect(error).toHaveText(LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_INVALID)
+      // ผิดรูปแบบถูก zod ฝั่ง client จับก่อนถึง backend (map ของ LINE_EMAIL_INVALID จาก backend ตรวจใน unit line-auth.test.ts)
+      await expect(error).toHaveText(typeMismatchMessage(LINE_COMPLETE_LABELS.email))
       await expect(page.getByTestId("line-complete-code-input")).toHaveCount(0)
     })
 

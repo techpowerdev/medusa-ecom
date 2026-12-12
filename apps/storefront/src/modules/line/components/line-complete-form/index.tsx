@@ -19,6 +19,7 @@ import {
   LINE_COMPLETE_LABELS,
   lineCodeSchema,
   lineEmailSchema,
+  toOtpDigits,
 } from "@lib/forms/line"
 import { useActionForm } from "@lib/hooks/use-action-form"
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
@@ -147,6 +148,12 @@ const LineCompleteForm = ({ countryCode, returnTo }: Props) => {
                 {/* กฎ 16: ช่องเดียวแบบตัวเลข — browser/คีย์บอร์ดมือถือเติมรหัสจากอีเมล/SMS ได้ (one-time-code) */}
                 <Input
                   {...field}
+                  // qa #817: เหลือแต่ตัวเลข — วาง "123 456"/"123-456" ได้ (preventDefault ก่อน maxLength ตัดค่า)
+                  onChange={(e) => field.onChange(toOtpDigits(e.target.value))}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    field.onChange(toOtpDigits(e.clipboardData.getData("text")))
+                  }}
                   id={codeId}
                   type="text"
                   inputMode="numeric"

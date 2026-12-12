@@ -48,3 +48,10 @@ export const LINE_EMAIL_ERROR_FIELD: Record<keyof typeof LINE_EMAIL_ERROR_MESSAG
   LINE_EMAIL_NOT_VERIFIED: null,
   LINE_LINK_BUSY: null,
 }
+
+/**
+ * review #817: ยืนยัน OTP แล้วแต่สร้างบัญชีล้ม (5xx) — OTP ถูกใช้ไปแล้ว ยืนยันซ้ำได้ LINE_EMAIL_NOT_ALLOWED จึงให้ล็อกอินด้วย LINE ใหม่
+ * (identity มีอีเมลที่ยืนยันแล้ว → สร้างบัญชีทันที — กฎ 13c)
+ */
+export const LINE_SIGNUP_RETRY_MESSAGE =
+  "ยืนยันอีเมลแล้ว แต่สร้างบัญชีไม่สำเร็จ กรุณาเข้าสู่ระบบด้วย LINE อีกครั้ง ระบบจะสร้างบัญชีให้โดยไม่ต้องยืนยันอีเมลซ้ำ"
