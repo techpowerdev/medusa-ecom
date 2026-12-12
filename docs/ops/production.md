@@ -108,7 +108,7 @@ backend ที่ `NODE_ENV=production` (image ตั้งให้แล้ว
 - `STOREFRONT_URL` ไม่ใช่ URL `http(s)://` ที่ parse ได้ (ลิงก์ชำระเงินในอีเมล group buy ของ GB-4)
 - ตั้ง `LINE_API_BASE_URL` (verify จำลองของ LINE, spec 11 กฎ 5) — ยกเว้นตั้ง `ALLOW_TEST_PROVIDERS=true`; staging/prod ที่ใช้ LINE จริงห้ามตั้งเลย (หัวข้อ "LINE Login (spec 11, ADR-048)")
 
-นอก production ตัวแปรสองตัวหลังที่ว่างจะ log warning ครั้งเดียวตอนบูต (ไม่ log ต่อ request)
+นอก production `AFFILIATE_TOKEN_SECRET` และ `STOREFRONT_URL` ที่ว่างจะ log warning ครั้งเดียวตอนบูต (ไม่ log ต่อ request)
 production ที่ไม่ตั้ง `EVOUCHER_ADMIN_EMAIL` หรือ `OPS_ALERT_EMAIL` ยังบูตได้ แต่ log warning ตัวละครั้งตอนบูต และอีเมลแจ้งเตือนถูกข้าม (spec 02 กฎข้อ 9, ADR-015)
 seed (`pnpm --filter backend seed`) ใน production เปิดเฉพาะ `pp_stripe_stripe` และ `pp_stripe-promptpay_stripe` ให้ region Thailand
 (ไม่เปิด `pp_system_default` = manual payment ที่สั่งซื้อได้โดยไม่จ่ายเงินจริง)
@@ -184,7 +184,8 @@ owner ตั้งใน LINE Developers console ก่อนเปิด env (�
 | storefront build arg | `NEXT_PUBLIC_LINE_LOGIN_ENABLED` | `true` = แสดงปุ่ม LINE และเปิดหน้า `/th/line`, `/th/affiliate/line` |
 | storefront build arg | `NEXT_PUBLIC_LINE_LIFF_ID` | LIFF ID ของ LIFF app ตัวเดียวข้างบน |
 
-env ทดสอบเท่านั้น — **ห้ามตั้งบน staging/prod ที่ใช้ LINE จริง** (`check:go-live` ล้มเมื่อมีค่า):
+env ทดสอบเท่านั้น — **ห้ามตั้งบน staging/prod ที่ใช้ LINE จริง** (`check:go-live` ล้มเมื่อมีค่า**ใน env ของ server/worker** — script รันบน backend จึงมองไม่เห็น build arg ที่ฝังใน image storefront;
+ฝั่ง image กันด้วย unit static ของ LINE-6c (`apps/storefront/e2e/line-6c-liff-loading.unit.spec.ts` — `Dockerfile`, `docker-compose.prod.yml`, `.github/workflows/*` ไม่ตั้งค่านี้) และ smoke test ข้อ 2 ที่ใช้ LINE จริง):
 - `LINE_API_BASE_URL` (backend, ค่าเริ่มต้น `https://api.line.me`) — ชี้ verify ไป verify จำลองของ CI; ห้ามตั้งบน staging/prod แม้ตั้ง `ALLOW_TEST_PROVIDERS=true`
   (production ที่ตั้งโดยไม่มี flag นั้น = บูตไม่ขึ้น — กฎ 5; ตั้งบน staging ที่ใช้ LINE จริง = verify id_token จริงไม่ผ่าน ล็อกอินด้วย LINE ไม่ได้)
 - `NEXT_PUBLIC_LIFF_STUB` (build arg storefront) — ใช้ LIFF จำลองแทน `@line/liff` เฉพาะ build ของ CI e2e; ห้ามตั้งบน staging/prod
@@ -208,7 +209,17 @@ FROM auth_verification
 WHERE entity_type = 'line_email' AND entity_id = :'email' AND deleted_at IS NULL
 ORDER BY requested_at DESC;
 ```
-อ่านผล (แสดงเฉพาะ id ของ identity, จำนวนและเวลา — query ไม่ดึงคอลัมน์อีเมล): `auth_identity_id` ต่างกันที่ `requested_at` ภายใน 24 ชม. ≥ 3 = ติดเพดานต่ออีเมล;
+query ข้างบนค้นด้วยอีเมล จึง**ไม่เห็นเพดาน "อีเมลต่างกัน ≤ 3 ต่อ identity"** (ผู้ใช้ที่ลองอีเมลที่ 4 ไม่มีแถวของอีเมลนั้น) → นับต่อ identity ด้วย `auth_identity_id`
+(จากผลของ query แรกกับอีเมลใดก็ได้ที่ผู้ใช้เคยขอ) — ได้แค่จำนวนและเวลา ไม่แสดงอีเมล:
+```sql
+\prompt 'auth_identity_id: ' identity
+SELECT count(DISTINCT entity_id) AS emails_24h, count(*) AS rows_24h,
+       min(requested_at) AS oldest_requested_at, max(requested_at) AS latest_requested_at
+FROM auth_verification
+WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_at IS NULL
+  AND requested_at >= now() - interval '24 hours';
+```
+อ่านผล (แสดงเฉพาะ id ของ identity, จำนวนและเวลา — query ไม่ดึงคอลัมน์อีเมล): `auth_identity_id` ต่างกันที่ `requested_at` ภายใน 24 ชม. ≥ 3 = ติดเพดานต่ออีเมล; `emails_24h` = 3 แล้วผู้ใช้ขออีเมลใหม่ = ติดเพดานต่อ identity (หายเมื่อ `oldest_requested_at` ครบ 24 ชม.);
 `request_count` ≥ 5 และ `window_started_at` ภายใน 24 ชม. = ติดเพดานคำขอ; `requested_at` ไม่ถึง 120 วิ = ขอถี่เกิน; `attempts` = 5 = รหัสนั้นถูกล็อก (ขอรหัสใหม่ได้ถ้ายังไม่ติดเพดาน)
 ไม่คัดลอกอีเมลลง log/ticket/แชต — บันทึกเฉพาะ `auth_identity_id`, จำนวนแถว และเวลา
 **กู้คืน: รอครบ 24 ชม.** นับจาก `requested_at`/`window_started_at` ที่เก่าที่สุดในกรอบ — เพดานหายเอง ไม่ต้องแก้ DB (ห้ามลบ/แก้แถว `auth_verification` เพื่อปลดเร็ว
@@ -217,18 +228,23 @@ ORDER BY requested_at DESC;
 ### Smoke test กับ LINE จริง
 ทำบน staging (หรือ prod ก่อนประกาศเปิดร้าน) ด้วย LINE จริง (CI ใช้ LINE จำลองทั้งหมด — Q-R60-4) ทั้งบน browser ภายนอก (desktop + มือถือ) และใน LINE app iOS/Android
 ทั้งร้าน (`/th/line`) และ portal (`/th/affiliate/line`) ด้วยบัญชี LINE ทดสอบ; ห้ามแปะ id_token/OTP/อีเมลลง ticket
+บางข้อทำได้หลัง task ที่ระบุใน "(ต้องมี …)" merge แล้วเท่านั้น (spec 11 ตาราง Tasks) — ก่อนนั้นข้ามและบันทึกว่ายังไม่ทดสอบ
 1. ร้าน — browser ภายนอก: `/th/account` → ปุ่ม "เข้าสู่ระบบด้วย LINE" → หน้าล็อกอิน/ยินยอมของ LINE → กลับมาล็อกอินแล้ว; บัญชีใหม่ที่ LINE ไม่ส่งอีเมล → หน้า `line/complete` กรอกอีเมล →
    ได้อีเมล OTP 6 หลัก → ใส่รหัส → สร้างบัญชีและล็อกอิน; ลองรหัสผิด (`LINE_EMAIL_VERIFICATION_INVALID`) และ "ส่งรหัสใหม่"
+   (ล็อกอินบัญชีที่ผูก LINE แล้วทำได้ตั้งแต่ LINE-6a; สมัคร/`line/complete`/OTP ต้องมี LINE-3c, LINE-6b)
 2. ร้าน — LINE app iOS และ Android: เปิด deep link `https://liff.line.me/<LIFF ID>/line` จาก rich menu → ล็อกอินอัตโนมัติไม่ต้องกดปุ่ม;
    deep link ที่มี path (`https://liff.line.me/<LIFF ID>/line/store`) ต้องผ่าน `liff.state` แล้วไปจบที่ `/th/store` ที่ล็อกอินแล้ว
-3. portal — ทำข้อ 1–2 ซ้ำด้วย `/th/affiliate/login` และ `https://liff.line.me/<LIFF ID>/affiliate/line` (สมัคร affiliate ด้วย LINE ต้องกรอกชื่อ/รหัสแนะนำ; token ของ portal ใช้กับร้านไม่ได้)
-4. Add friend option (On (aggressive)): ล็อกอินด้วยบัญชี LINE ที่ยังไม่เป็นเพื่อน OA บน browser ภายนอกและใน LINE app → หลังหน้ายินยอมต้องมีหน้าชวนเพิ่มเพื่อน OA ของร้าน;
-   ไม่เพิ่มเพื่อนแล้วยังล็อกอินต่อได้ (ไม่บังคับ — D8)
+3. portal — ทำข้อ 1–2 ซ้ำด้วย `/th/affiliate/login` และ `https://liff.line.me/<LIFF ID>/affiliate/line` (สมัคร affiliate ด้วย LINE ต้องกรอกชื่อ/รหัสแนะนำ; token ของ portal ใช้กับร้านไม่ได้) (ต้องมี LINE-4, LINE-8a)
+4. Add friend option (On (aggressive)): หน้าชวนเพิ่มเพื่อนขึ้นเฉพาะตอนผู้ใช้ยินยอม (consent) channel นี้ครั้งแรก → ใช้บัญชี LINE ที่**ยังไม่เคยยินยอม channel นี้**
+   (หรือถอนสิทธิ์ใน LINE app: Settings → Account → Connected apps ก่อน) และยังไม่เป็นเพื่อน OA; ใน LINE app หลังหน้ายินยอมต้องมีหน้าชวนเพิ่มเพื่อน OA ของร้าน;
+   บน browser ภายนอก**บันทึกผล**ว่ามีหน้าชวนหรือไม่ (ยังไม่ยืนยันพฤติกรรม — กฎ 15); ทั้งสองที่ ไม่เพิ่มเพื่อนแล้วยังล็อกอินต่อได้ (ไม่บังคับ — D8)
 5. `getFriendship` บน browser ภายนอกและใน LINE app ทั้งสามสถานะ — เพื่อน / ไม่เป็นเพื่อน / บล็อก OA: ล็อกอินทุกสถานะต้องสำเร็จ แล้วตรวจค่าที่บันทึกโดยไม่ดึงอีเมล:
    `SELECT pi.user_metadata->>'line_friend' AS line_friend, pi.user_metadata->>'line_friend_checked_at' AS checked_at FROM provider_identity pi JOIN auth_identity ai ON ai.id = pi.auth_identity_id WHERE pi.provider = 'line' AND ai.app_metadata->>'customer_id' = '<cus_…>';`
-   คาด `true` / `false` / `false` และ `checked_at` เป็นเวลาล็อกอินล่าสุด (ถ้า browser ภายนอกได้ค่าว่าง = `getFriendship` ล้ม — ล็อกอินยังต้องผ่าน กฎ 15 — บันทึกผลลงข้อสังเกตของ go-live)
+   คาด `true` / `false` / `false` และ `checked_at` เป็นเวลาล็อกอินล่าสุด; ถ้า `getFriendship` ล้ม/timeout ระบบไม่ส่ง `friend_flag` จึง**คงค่าเดิม** (AC-354) —
+   สัญญาณคือ `line_friend_checked_at` **ไม่เปลี่ยน** หลังล็อกอินครั้งนั้น (ค่าว่างเฉพาะเมื่อล้มตั้งแต่ล็อกอินครั้งแรก); ล็อกอินยังต้องผ่าน (กฎ 15) — บันทึกผลลงข้อสังเกตของ go-live
 6. เชื่อม/ยกเลิกเชื่อม: บัญชีอีเมล/รหัสผ่าน → หน้าบัญชี "เชื่อม LINE" → ล็อกอินด้วย LINE ครั้งถัดไปเข้าบัญชีเดิม; ยกเลิกเชื่อมแล้ว LINE เดิมกลายเป็นผู้ใช้ใหม่;
    สมัครด้วย LINE ด้วยอีเมลที่มีบัญชีแล้ว → ข้อความ "อีเมลนี้มีบัญชีอยู่แล้ว…" (ไม่ auto-link)
+   (ร้านต้องมี LINE-6b, LINE-7; portal ต้องมี LINE-8a, LINE-8b)
 7. เครื่องใช้ร่วม: ล็อกอินร้านด้วยบัญชี A (อีเมล) แล้วเปิด deep link ด้วย LINE ของบัญชี B → ต้องเป็นบัญชี B และ cart ของ A ไม่ติดมา
 8. log ของ server/worker ช่วงทดสอบไม่มี id_token, OTP, อีเมล หรือชื่อ LINE (กฎ 6)
 
@@ -245,7 +261,7 @@ ORDER BY requested_at DESC;
    pnpm --filter backend check:go-live      # ใน image: npx medusa exec ./src/scripts/check-go-live.ts
    ```
    ตรวจ `NODE_ENV=production`, `ALLOW_TEST_PROVIDERS` ไม่มีค่า ("ไม่ตั้ง" กับ "ตั้งเป็นค่าว่าง" นับเหมือนกัน ตามข้อ 3), `STRIPE_API_KEY` ไม่ว่างและไม่ขึ้นต้นด้วย `sk_test_`/`rk_test_`,
-   `LINE_API_BASE_URL`/`NEXT_PUBLIC_LIFF_STUB` ไม่มีค่า (ข้อ 18), ไม่มี region ใดเปิด `pp_system_default` และ `datctype` ของ DB ไม่เป็น `C`/`POSIX` (ข้อ 10) — ไม่ผ่านข้อใดพิมพ์ `check:go-live FAIL ...` ทีละข้อและ exit code ≠ 0; ผ่านครบ exit 0
+   `LINE_API_BASE_URL`/`NEXT_PUBLIC_LIFF_STUB` ไม่มีค่าใน env ของ container ที่รัน (ข้อ 18 — มองไม่เห็น build arg ที่ฝังใน image storefront), ไม่มี region ใดเปิด `pp_system_default` และ `datctype` ของ DB ไม่เป็น `C`/`POSIX` (ข้อ 10) — ไม่ผ่านข้อใดพิมพ์ `check:go-live FAIL ...` ทีละข้อและ exit code ≠ 0; ผ่านครบ exit 0
    (region ที่ seed สร้างก่อน OPS-7 หรือ admin เปิดเองยังมี `pp_system_default` → ปิดใน admin → Settings → Regions แล้วรันใหม่)
 5. ค่าส่ง placeholder (Q-F1 ใน `docs/spec/01-core-medusa.md` ยังไม่ตัดสิน): seed ตั้งราคา shipping option "Standard" และ return option "Standard return" จาก `shipping_rate` (`DEFAULT_REGION_STORE_POLICIES`) = 10 THB placeholder — owner ตัดสินค่าจริงแล้วแก้ใน admin ก่อนเปิดร้าน (ราคาของ shipping option "Standard" และ "Standard return" แก้ที่ Settings → Locations & Shipping → location → service zone → shipping option นั้น → Edit prices; `shipping_rate` ที่หน้า storefront แสดงแก้ที่ Settings → Regions → region นั้น → Metadata — แก้ทั้งสองที่ให้ตรงกัน)
 6. บัญชี Stripe (live) เป็นนิติบุคคลไทยและเปิดใช้ PromptPay แล้ว (spec 06 Q1 — owner ยังไม่ยืนยัน 2026-11-09; ระหว่างนี้ใช้ test mode) — ตรวจใน Stripe Dashboard → Settings → Payment methods ว่า PromptPay เป็น "On" ก่อนเปิดร้าน
@@ -294,7 +310,8 @@ ORDER BY requested_at DESC;
 17. build image storefront ด้วย `NEXT_PUBLIC_BASE_URL` = โดเมนจริงของหน้าร้าน (หัวข้อ "Storefront build args", AF-28) แล้วเปิด `/th/affiliate/profile`
     ด้วยบัญชี affiliate ทดสอบ → ลิงก์แนะนำเริ่มต้นต้องขึ้นต้นด้วยโดเมนนั้นตามด้วย `/th/r/<code>` และเปิดลิงก์ที่คัดลอกได้
 18. LINE Login (spec 11, ADR-048 — ข้ามได้ถ้ายังไม่เปิด LINE: ไม่ตั้ง `LINE_CHANNEL_ID`/`NEXT_PUBLIC_LINE_LOGIN_ENABLED`): ตั้งค่า console และ env ตามหัวข้อ "LINE Login (spec 11, ADR-048)";
-    `LINE_API_BASE_URL` และ `NEXT_PUBLIC_LIFF_STUB` ต้องไม่มีค่าบน server/worker (`check:go-live` ล้มเมื่อมีค่า) และไม่ถูกส่งเป็น build arg ของ image storefront;
+    `LINE_API_BASE_URL` และ `NEXT_PUBLIC_LIFF_STUB` ต้องไม่มีค่าบน server/worker (`check:go-live` ล้มเมื่อมีค่า) และไม่ถูกส่งเป็น build arg ของ image storefront
+    (`check:go-live` มองไม่เห็น build arg — กันด้วย unit static ของ LINE-6c (`apps/storefront/e2e/line-6c-liff-loading.unit.spec.ts` — `Dockerfile`, `docker-compose.prod.yml`, `.github/workflows/*` ไม่ตั้งค่านี้) และ smoke test ข้อ 2 ที่ใช้ LINE จริง);
     ทำ "Smoke test กับ LINE จริง" ครบทุกข้อ (browser ภายนอก + LINE app iOS/Android, ร้าน + portal) แล้วบันทึกผลสถานะเพื่อน (`getFriendship`) บน browser ภายนอก
 
 ## หลัง go-live

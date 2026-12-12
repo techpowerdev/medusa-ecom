@@ -112,7 +112,8 @@ describe("AC-345 คำเตือน env ทดสอบ และ JWT_SECRET"
 
 describe("AC-345 อีเมลติดเพดาน OTP (กฎ 7b)", () => {
   const limit = section(doc, "อีเมลติดเพดาน OTP (`LINE_EMAIL_VERIFICATION_LIMIT`)") ?? ""
-  const sql = limit.match(/```sql\n([\s\S]*?)```/)?.[1] ?? ""
+  const blocks = [...limit.matchAll(/```sql\n([\s\S]*?)```/g)].map((m) => m[1])
+  const sql = blocks[0] ?? ""
 
   it("query แถว auth_verification ตาม entity_type = 'line_email' และ entity_id = อีเมล", () => {
     expect(sql).toContain("FROM auth_verification")
@@ -124,13 +125,21 @@ describe("AC-345 อีเมลติดเพดาน OTP (กฎ 7b)", () =>
   })
 
   it("แสดงเฉพาะจำนวน/เวลา — SELECT ไม่ดึง entity_id (อีเมล) และเตือนห้ามคัดลอกอีเมลลง log/ticket", () => {
-    const selects = [...sql.matchAll(/SELECT([\s\S]*?)FROM/g)].map((m) => m[1])
-    expect(selects.length).toBeGreaterThan(0)
+    const selects = blocks.flatMap((block) => [...block.matchAll(/SELECT([\s\S]*?)FROM/g)].map((m) => m[1]))
+    expect(selects.length).toBeGreaterThan(1)
     for (const columns of selects) {
-      expect(columns).not.toMatch(/\bentity_id\b|\*/)
+      // นับจำนวนอีเมลได้ (count DISTINCT) แต่ห้ามดึงค่าอีเมลออกมา
+      expect(columns.replace(/count\((DISTINCT entity_id|\*)\)/g, "")).not.toMatch(/\bentity_id\b|\*/)
     }
     expect(limit).toMatch(/ไม่คัดลอกอีเมล/)
     expect(limit).toContain("ticket")
+  })
+
+  it("เพดานอีเมลต่างกัน ≤ 3 ต่อ identity: query นับ count(DISTINCT entity_id) ตาม auth_identity_id ใน 24 ชม.", () => {
+    const perIdentity = blocks.find((block) => block.includes("count(DISTINCT entity_id)")) ?? ""
+    expect(perIdentity).toContain("entity_type = 'line_email'")
+    expect(perIdentity).toMatch(/auth_identity_id = :'identity'/)
+    expect(perIdentity).toContain("interval '24 hours'")
   })
 
   it("ขั้นกู้คืน = รอครบ 24 ชม. ไม่ต้องแก้ DB", () => {
@@ -145,6 +154,35 @@ describe("AC-345 / AC-356 smoke test กับ LINE จริง", () => {
   it("ครอบ browser ภายนอก + LINE app iOS/Android, ร้าน + portal, liff.state และ OTP อีเมล", () => {
     for (const word of ["browser ภายนอก", "LINE app", "iOS", "Android", "ร้าน", "portal", "liff.state", "OTP"]) {
       expect(`${word}: ${smoke.includes(word)}`).toBe(`${word}: true`)
+    }
+  })
+
+  it("เอกสารบอกข้อจำกัดของ check:go-live กับ build arg ของ storefront และสิ่งที่กันฝั่ง image", () => {
+    const warning = line.split(/\r?\n/).find((l) => l.includes("มองไม่เห็น build arg")) ?? ""
+    expect(warning).toContain("check:go-live")
+    const next = line.split(/\r?\n/).find((l) => l.includes("line-6c-liff-loading.unit.spec.ts")) ?? ""
+    expect(next).toContain("Dockerfile")
+    expect(next).toContain("smoke test")
+  })
+
+  it("Add friend option ทดสอบด้วยบัญชีที่ยังไม่เคยยินยอม และ getFriendship ล้มดูจาก line_friend_checked_at ไม่เปลี่ยน", () => {
+    const items = smoke.split(/\r?\n(?=\d+\. )/)
+    const addFriend = items.find((item) => item.startsWith("4. ")) ?? ""
+    expect(addFriend).toContain("ยังไม่เคยยินยอม channel นี้")
+    expect(addFriend).toContain("บันทึกผล")
+    const friend = items.find((item) => item.includes("getFriendship")) ?? ""
+    expect(friend).toContain("ไม่เปลี่ยน")
+    expect(friend).toContain("AC-354")
+  })
+
+  it.each([
+    ["1. ", ["LINE-3c", "LINE-6b"]],
+    ["3. ", ["LINE-4", "LINE-8a"]],
+    ["6. ", ["LINE-6b", "LINE-7", "LINE-8a", "LINE-8b"]],
+  ])("smoke ข้อ %s ระบุ task ที่ต้อง merge ก่อน", (prefix, tasks) => {
+    const item = smoke.split(/\r?\n(?=\d+\. )/).find((i) => i.startsWith(prefix)) ?? ""
+    for (const task of tasks) {
+      expect(`${task}: ${item.includes(task)}`).toBe(`${task}: true`)
     }
   })
 
