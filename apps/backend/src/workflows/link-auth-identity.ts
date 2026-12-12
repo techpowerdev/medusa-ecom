@@ -1,8 +1,9 @@
 import { randomUUID } from "crypto"
 import { ContainerRegistrationKeys, isDefined, MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
-import { acquireLockStep, releaseLockStep, setAuthAppMetadataStep } from "@medusajs/medusa/core-flows"
-import { LINE_ALREADY_LINKED, LINE_ID_TOKEN_INVALID } from "../modules/line-auth/errors"
+import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
+import { LINE_ALREADY_LINKED, LINE_AUTH_BUSY, LINE_ID_TOKEN_INVALID, LINE_LINK_BUSY } from "../modules/line-auth/errors"
+import { setAuthAppMetadataKeyStep } from "./steps/auth-app-metadata-key"
 
 // LINE-5a (spec 11 กฎ 10, 4a, 20; ADR-048 D3): เชื่อม identity LINE เข้ากับ customer/affiliate ที่ล็อกอินอยู่
 // LINE user หนึ่งคน = auth identity เดียว ผูกได้ทั้ง customer_id และ affiliate_id — แต่ละ actor มี LINE ได้ตัวเดียว
@@ -32,6 +33,10 @@ export const resolveLineIdentityStep = createStep(
       .resolve(Modules.AUTH)
       // AuthenticationInput.body ประกาศเป็น Record<string, string> แต่ provider อ่าน friend_flag แบบ boolean (กฎ 15 — แบบเดียวกับ POST /auth/<actor>/line)
       .authenticate("line", { url: "", headers: {}, query: {}, protocol: "", body: body as Record<string, string> })
+    // provider รอ lock `auth-link:<identity>` ไม่ได้ (LINE-F1) — ถึงจุดนี้ได้เฉพาะ token ที่ LINE verify ผ่านแล้ว จึงไม่บอกอะไรผู้ที่ไม่มี token
+    if (result.error === LINE_AUTH_BUSY) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, "Linking is in progress, please try again", LINE_LINK_BUSY)
+    }
     if (!result.success || !result.authIdentity) {
       throw new MedusaError(MedusaError.Types.INVALID_DATA, "The LINE id_token is invalid", LINE_ID_TOKEN_INVALID)
     }
@@ -65,24 +70,35 @@ export const linkAuthIdentityWorkflow = createWorkflow("link-auth-identity", fun
   const authIdentityId = resolveLineIdentityStep({ idToken: input.idToken, friendFlag: input.friendFlag })
 
   // ลำดับ lock ตายตัวทั้งระบบ: `auth-link:<actor>:<id>` → `auth-link:<identity>` (spec 11 Non-functional)
-  // ownerId ต่อการรัน: ถ้า acquire ได้บาง key แล้วล้ม รอบที่ลองใหม่ของ acquireLockStep ยึด key ของตัวเองคืนได้
+  // acquireLockStep ทีละ key (LINE-F1): แบบ array ถ้าได้ key แรกแล้วรอ key ที่สองหมดเวลา step ล้มโดยไม่ถูก compensate → key แรกค้างจน ttl
+  // แยก step แล้ว key แรกถูกปล่อยโดย compensation ของ step ก่อนหน้า (แบบ unlink-line-identity / request-line-email-verification)
   const lock = transform({ input, authIdentityId }, ({ input, authIdentityId }) => ({
-    key: [`auth-link:${input.actorType}:${input.actorId}`, `auth-link:${authIdentityId}`],
+    actorKey: `auth-link:${input.actorType}:${input.actorId}`,
+    identityKey: `auth-link:${authIdentityId}`,
     ownerId: `link-auth-identity:${randomUUID()}`,
   }))
   acquireLockStep({
-    key: lock.key,
+    key: lock.actorKey,
     ownerId: lock.ownerId,
     timeout: LOCK_TIMEOUT_SECONDS,
     ttl: LOCK_TTL_SECONDS,
     executeOnSubWorkflow: true,
   })
+  acquireLockStep({
+    key: lock.identityKey,
+    ownerId: lock.ownerId,
+    timeout: LOCK_TIMEOUT_SECONDS,
+    ttl: LOCK_TTL_SECONDS,
+    executeOnSubWorkflow: true,
+  }).config({ name: "acquire-identity-lock" })
 
   validateLineLinkableStep({ actorType: input.actorType, actorId: input.actorId, authIdentityId })
-  // compensation ของ Medusa ลบ key ที่เพิ่งตั้ง
-  setAuthAppMetadataStep({ authIdentityId, actorType: input.actorType, value: input.actorId })
+  setAuthAppMetadataKeyStep({ authIdentityId, actorType: input.actorType, value: input.actorId })
 
-  releaseLockStep({ key: lock.key, ownerId: lock.ownerId, executeOnSubWorkflow: true })
+  releaseLockStep({ key: lock.identityKey, ownerId: lock.ownerId, executeOnSubWorkflow: true }).config({
+    name: "release-identity-lock",
+  })
+  releaseLockStep({ key: lock.actorKey, ownerId: lock.ownerId, executeOnSubWorkflow: true })
 
   return new WorkflowResponse({ linked: true as const })
 })

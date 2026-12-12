@@ -1,9 +1,10 @@
 import { randomUUID } from "crypto"
-import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { LINE_UNLINK_LAST_METHOD } from "../modules/line-auth/errors"
 import { LOCK_TIMEOUT_SECONDS, LOCK_TTL_SECONDS, type LinkableActorType } from "./link-auth-identity"
+import { removeAuthAppMetadataKeyStep } from "./steps/auth-app-metadata-key"
 
 // LINE-5b (spec 11 กฎ 11, 20; ADR-048 D3): ยกเลิกเชื่อม LINE ของ customer/affiliate ที่ล็อกอินอยู่
 // ห้ามถอดวิธีล็อกอินสุดท้าย และลบเฉพาะ key `<actor>_id` — actor ชนิดอื่นบน identity เดียวกันไม่ถูกแตะ
@@ -37,30 +38,6 @@ export const validateLineUnlinkableStep = createStep(
       )
     }
     return new StepResponse(line?.id ?? null)
-  }
-)
-
-// setAuthAppMetadataStep({ value: null }) ของ Medusa เหลือ key ค่า null → link/สมัครครั้งต่อไป throw "already exists"
-// จึงลบ key ออกจริง; compensation คืนค่าเดิม
-// updateAuthIdentities merge JSON เข้ากับค่าเดิม (repository ของ Medusa 2.23.1 `assign(..., { mergeObjectProperties: true })`)
-// การส่ง object ที่ไม่มี key จึงไม่ลบ — ต้องส่ง key เป็น `undefined` (merge ตั้ง undefined แล้ว JSON ตัด key ทิ้งตอนบันทึก; AC-333 ตรวจใน DB)
-export const removeAuthAppMetadataKeyStep = createStep(
-  "remove-auth-app-metadata-key",
-  async (input: { authIdentityId: string | null; actorType: LinkableActorType }, { container }) => {
-    if (!input.authIdentityId) return new StepResponse(void 0)
-
-    const auth = container.resolve(Modules.AUTH)
-    const key = `${input.actorType}_id`
-    const identity = await auth.retrieveAuthIdentity(input.authIdentityId)
-    const oldValue = identity.app_metadata?.[key]
-    await auth.updateAuthIdentities({ id: identity.id, app_metadata: { [key]: undefined } })
-
-    return new StepResponse(void 0, { id: identity.id, key, oldValue })
-  },
-  async (removed, { container }) => {
-    if (!removed) return
-    const auth = container.resolve(Modules.AUTH)
-    await auth.updateAuthIdentities({ id: removed.id, app_metadata: { [removed.key]: removed.oldValue } })
   }
 )
 

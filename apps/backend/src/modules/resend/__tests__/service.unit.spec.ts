@@ -196,7 +196,8 @@ describe("ResendNotificationProviderService", () => {
           { logger },
           { api_key: "re_test_dummy", from: "Shop <shop@example.com>", evoucher_encryption_key: randomBytes(32).toString("hex") }
         )
-        await expect(service.send(notification)).rejects.toThrow()
+        // LINE-F1: ข้อความชี้ JWT_SECRET (ที่มาของกุญแจย่อย) ไม่ใช่ EVOUCHER_ENCRYPTION_KEY
+        await expect(service.send(notification)).rejects.toThrow(/JWT_SECRET/)
         expect(mockSend).not.toHaveBeenCalled()
       })
     })

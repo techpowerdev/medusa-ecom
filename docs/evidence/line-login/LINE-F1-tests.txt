@@ -1,0 +1,125 @@
+LINE-F1 — follow-up review #805/#808/#810/#811 (docs/spec/11-line-login.md, ADR-048)
+base: origin/develop 0d5bb246 · node v22.23.4 · Medusa 2.23.1
+
+## RED (ก่อนแก้) — integration line-link.spec.ts -t LINE-F1
+      ✕ LINE-F1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (5537 ms)
+      ✕ LINE-F1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (5611 ms)
+      ✕ LINE-F1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (418 ms)
+      ✕ LINE-F1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (5306 ms)
+      ✕ LINE-F1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (5593 ms)
+      ✕ LINE-F1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (441 ms)
+Tests:       6 failed, 22 skipped, 28 total
+    + Object {
+    +   "code": "LINE_ID_TOKEN_INVALID",
+    +   "message": "The LINE id_token is invalid",
+        "type": "invalid_data",
+      }
+
+      181 |
+      182 |         expect(busy.status).toBe(400)
+(unit ก่อนแก้: 27 failed / 81 — export ใหม่ยังไม่มี: LOCK_TIMED_OUT, LINE_AUTH_BUSY, LINE_OTP_HMAC_LABEL, parseLineOtpEncryptionKey)
+
+## GREEN — unit ที่แตะ (TEST_TYPE=unit, verbose)
+PASS src/modules/line-email-otp/__tests__/service.unit.spec.ts
+    ✓ identifier = line_otp; hmac_key ไม่ใช่ hex 64 ตัว (ว่าง/สั้น/ไม่ใช่ hex/ตัวใหญ่) → validateOptions throw (13 ms)
+      ✓ ไม่มี auth_identity_id → throw และไม่สร้างแถว (4 ms)
+      ✓ code = เลข 6 หลักจาก crypto.randomInt, เก็บแค่ otp_hmac ด้วยกุญแจย่อย, attempts 0, superseded false (3 ms)
+      ✓ code สุ่มจริงเป็นตัวเลข 6 หลักเสมอ (2 ms)
+      ✓ request_count เพิ่มภายในกรอบ 24 ชม. และเริ่มใหม่เป็น 1 เมื่อพ้นกรอบ; attempts/verified_at ถูกรีเซ็ต (1 ms)
+      ✓ supersede แถวอื่นของ identity เดียวกัน; ลำดับ X → Y → X แถว X กลับเป็น superseded false; identity อื่นไม่ถูกแตะ
+      ✓ แถวที่ verified แล้วของ identity ไม่ถูก supersede
+      ✓ ไม่มี auth_identity_id → throw ไม่แตะแถว
+      ✓ identity อื่นส่ง OTP ที่ถูก → ไม่พบแถว (throw) และไม่นับผิดให้เจ้าของ (1 ms)
+      ✓ ผิด → attempts + 1 คืนแถวไม่ verified (ไม่ throw) และไม่มี otp_hmac ในผลลัพธ์
+      ✓ ผิด 4 ครั้งแรก → invalid ทุกครั้ง; ครั้งที่ 5 → locked และ attempts = 5 (AC-346(5)) (1 ms)
+      ✓ ผิดครบ 5 ครั้ง → locked แม้ส่งรหัสถูก; attempts ไม่เพิ่มต่อ
+      ✓ พ้น 15 นาที → expired แม้รหัสถูก
+      ✓ ถูก → ตั้ง verified_at; ใช้ซ้ำ → ไม่พบแถว (throw)
+      ✓ แถวที่ถูก supersede ใช้ไม่ได้ — ยืนยันได้เฉพาะแถวล่าสุด (1 ms)
+      ✓ เทียบด้วย crypto.timingSafeEqual
+    ✓ = HMAC-SHA256(JWT_SECRET, 'line-otp-v1') แบบ hex
+PASS src/modules/resend/__tests__/service.unit.spec.ts
+    ✓ uses the notification-resend identifier (8 ms)
+      ✓ requires api_key (2 ms)
+      ✓ requires from (1 ms)
+      ✓ accepts valid options
+      ✓ sends the rendered template through the Resend client and returns its id (14 ms)
+      ✓ prefers notification.from over the default sender
+      ✓ throws for an unknown template without calling Resend (1 ms)
+      ✓ throws when Resend returns an error so the notification is marked failed
+        ✓ decrypts code and PIN only when rendering the email (1 ms)
+        ✓ fails (notification marked failed) when the evoucher key is not configured (9 ms)
+        ✓ decrypts the OTP only when rendering the email (1 ms)
+        ✓ fails without the line_otp key (the evoucher key cannot decrypt it) (1 ms)
+PASS src/modules/line-auth/__tests__/service.unit.spec.ts
+    ✓ identifier = line และ validateOptions บังคับ channel_id (5 ms)
+    ✓ error ระหว่างทำงานใน lock ไม่ถูกกลืนเป็น lock_timeout
+      ✓ ไม่มี id_token → success false ไม่เรียก fetch ไม่มี location (4 ms)
+      ✓ validateCallback → success false
+      ✓ register และ update → throw (1 ms)
+      ✓ ว่าง → success false ไม่เรียก LINE
+      ✓ 4097 ตัว → success false ไม่เรียก LINE
+      ✓ ไม่ใช่ string → success false ไม่เรียก LINE
+      ✓ object → success false ไม่เรียก LINE (1 ms)
+      ✓ 4096 ตัวพอดี → เรียก LINE (1 ms)
+      ✓ verify ด้วย id_token + client_id แล้วสร้าง identity ใหม่ entity_id = sub อีเมลตัวเล็ก (1 ms)
+      ✓ api_base_url override ได้ (ทดสอบ)
+      ✓ ซ้ำ → update identity เดิม ไม่ create
+      ✓ verify 400 → success false error = Authentication failed (1 ms)
+      ✓ verify timeout → success false error = Authentication failed
+      ✓ response ไม่มี sub → success false (1 ms)
+      ✓ อีเมลจาก LINE ไม่ผ่าน isEmail → ไม่ตั้ง email/email_source
+      ✓ LINE ไม่ส่งอีเมล → email/email_source เดิมคงอยู่ (2 ms)
+      ✓ LINE ส่งอีเมล → แทนค่า + email_source line
+      ✓ identity เดิม → lock auth-link:<id> พร้อม timeout/expire แล้วอ่าน user_metadata ใหม่ใน lock (1 ms)
+      ✓ update เกิดภายใน lock
+      ✓ identity ใหม่ → ไม่เรียก lock (1 ms)
+      ✓ รอ lock หมดเวลา → success false error LINE_AUTH_BUSY (ไม่ใช่ข้อความ verify ล้ม) log lock_timeout
+      ✓ ถือ lock ไม่ได้ด้วยเหตุอื่น (เช่น redis ล่ม) → LINE_AUTH_BUSY log lock_unavailable ไม่มีข้อความ error ใน log
+      ✓ verify ล้ม → ข้อความ Authentication failed เดิม (ไม่บอกว่าระบบยุ่ง) (1 ms)
+      ✓ friend_flag true → line_friend true + เวลา clock; ครั้งต่อมา false → false + เวลาใหม่ (1 ms)
+      ✓ friend_flag ไม่ส่ง → สอง key คงเดิม login สำเร็จ key อื่นไม่ถูกแตะ (1 ms)
+      ✓ friend_flag string yes → สอง key คงเดิม login สำเร็จ key อื่นไม่ถูกแตะ
+      ✓ friend_flag null → สอง key คงเดิม login สำเร็จ key อื่นไม่ถูกแตะ (1 ms)
+PASS src/__tests__/medusa-config.line-auth.unit.spec.ts
+    ✓ ไม่ตั้ง LINE_CHANNEL_ID → providers = emailpass อย่างเดียว ไม่มี line ใน authMethodsPerActor (220 ms)
+    ✓ ตั้ง LINE_CHANNEL_ID → emailpass + line, customer/affiliate มี line, user คง emailpass (96 ms)
+    ✓ LINE_API_BASE_URL ส่งเป็น api_base_url ของ provider นอก production (91 ms)
+    ✓ production + LINE_API_BASE_URL ไม่มี ALLOW_TEST_PROVIDERS → throw ระบุชื่อตัวแปร (1 ms)
+    ✓ production + LINE_API_BASE_URL + ALLOW_TEST_PROVIDERS=true → บูตได้
+    ✓ production ไม่ตั้ง LINE_API_BASE_URL (หรือค่าว่าง) → ไม่ throw
+    ✓ นอก production ตั้งได้โดยไม่มี flag
+    ✓ medusa-config production + LINE_API_BASE_URL ไม่มี flag → บูตไม่ขึ้น (87 ms)
+    ✓ ตั้ง LINE_CHANNEL_ID → line_otp พร้อม options ของ spec และ hmac_key = HMAC(JWT_SECRET, line-otp-v1) ไม่ใช่ JWT_SECRET ตรง (90 ms)
+    ✓ นอก production ไม่ตั้ง JWT_SECRET → ใช้ค่าเริ่มต้นเดียวกับ Medusa (supersecret) (94 ms)
+    ✓ NODE_ENV=production ไม่ตั้ง JWT_SECRET → ไม่มี hmac_key (ไม่ fallback supersecret — isProduction ของ Medusa)
+    ✓ NODE_ENV=prod ไม่ตั้ง JWT_SECRET → ไม่มี hmac_key (ไม่ fallback supersecret — isProduction ของ Medusa)
+    ✓ ไม่ตั้ง LINE_CHANNEL_ID → ไม่มี line_otp (90 ms)
+    ✓ LINE_CHANNEL_ID="" → ไม่เปิด LINE
+    ✓ LINE_CHANNEL_ID=" " → ไม่เปิด LINE
+    ✓ LINE_CHANNEL_ID="  \t\n" → ไม่เปิด LINE
+    ✓ LINE_CHANNEL_ID มีช่องว่างหัวท้าย → channel_id ถูก trim (1 ms)
+    ✓ hmac_key ของ line_otp = deriveLineSubKey(line-otp-v1) = ค่าเดิม HMAC-SHA256(JWT_SECRET, 'line-otp-v1')
+    ✓ parseLineOtpEncryptionKey: ไม่มีกุญแจ (production ไม่ตั้ง JWT_SECRET) → ข้อความอ้าง JWT_SECRET ไม่ใช่ EVOUCHER_ENCRYPTION_KEY
+PASS src/api/__tests__/line-lock-errors.unit.spec.ts
+    ✓ จับข้อความ acquire ที่ชน lock ของ in-memory provider (2 ms)
+    ✓ จับข้อความ acquire ที่ชน lock ของ redis provider (1 ms)
+    ✓ acquireLockStep ใช้ acquire เท่านั้น — ข้อความ timeout ของ execute ไม่ใช่ทางของ route
+    ✓ เท่ากับข้อความ timeout ของ execute ทั้ง in-memory และ redis (2005 ms)
+Test Suites: 5 passed, 5 total
+Tests:       81 passed, 81 total
+
+## GREEN — unit ทั้งหมดของ backend (pnpm --filter backend test:unit)
+Test Suites: 153 passed, 153 total
+Tests:       3038 passed, 3038 total
+
+## GREEN — integration 4 ไฟล์ worker mode แบบ CI (JWT_SECRET=test, maxWorkers 1)
+PASS integration-tests/http/line-email-request.spec.ts (17.005 s)
+PASS integration-tests/http/line-auth.spec.ts (7.69 s)
+PASS integration-tests/http/line-email-otp.spec.ts (5.929 s)
+PASS integration-tests/http/line-link.spec.ts (57.294 s)
+Test Suites: 4 passed, 4 total
+Tests:       49 passed, 49 total
+
+## lint / typecheck / build
+pnpm lint: 0 errors (warning เดิมของ develop) · pnpm typecheck: ผ่าน · pnpm --filter backend build: ผ่าน

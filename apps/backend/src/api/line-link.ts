@@ -26,7 +26,9 @@ export async function lineLinkStatus(req: AuthenticatedMedusaRequest, res: Medus
 }
 
 // error ของ Locking module (in-memory: Error ธรรมดา, redis: CONFLICT) ไม่มี code — จับจากข้อความของ Medusa 2.23.1
-export const LOCK_FAILURE = /^(Timed-out acquiring lock\.|Failed to acquire lock for key )/
+// acquireLockStep เรียก `locking.acquire` อย่างเดียว (ข้อความ "Timed-out acquiring lock." มาจาก `execute` ซึ่งเฉพาะ provider `line` ใช้
+// และแปลงเป็น LINE_AUTH_BUSY เอง) — unit ยืนยันกับ provider จริงทั้งสองตัว
+export const LOCK_FAILURE = /^Failed to acquire lock for key /
 
 // รอ lock `auth-link:*` หมดเวลา → LINE_LINK_BUSY (ลองใหม่ได้) ไม่ใช่ 500 — ใช้ร่วมกันทั้งเชื่อมและยกเลิก
 async function mapLockFailure<T>(work: () => Promise<T>): Promise<T> {

@@ -56,7 +56,9 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 
 ## Workflows (name, steps, compensation)
 - `link-auth-identity` (customer + affiliate): `resolveLineIdentityStep` (`authModule.authenticate("line", { body: { id_token } })` → identity — **ก่อน** ถือ lock ใดๆ, กฎ 4a) →
-  `acquireLockStep(["auth-link:<actor_type>:<actor_id>", "auth-link:<auth_identity_id>"])` (ลำดับตายตัว) → `validateLinkableStep` → `setAuthAppMetadataStep` (compensation ลบ key) → `releaseLockStep`
+  `acquireLockStep("auth-link:<actor_type>:<actor_id>")` → `acquireLockStep("auth-link:<auth_identity_id>")` (สอง step เรียงลำดับตายตัว — แบบ array ได้ key แรกแล้วรอ key ที่สองหมดเวลา
+  จะค้าง key แรกจน ttl, LINE-F1) → `validateLinkableStep` → `setAuthAppMetadataKeyStep` (custom; compensation ลบ key ด้วย `{ [key]: undefined }` — `setAuthAppMetadataStep` ของ Medusa 2.23.1
+  ลบไม่ได้เพราะ `updateAuthIdentities` merge JSON, LINE-F1) → `releaseLockStep` × 2; provider ตอบ `LINE_AUTH_BUSY` (รอ lock หมดเวลา) → 400 `LINE_LINK_BUSY`
 - `unlink-line-identity`: lock `auth-link:<actor_type>:<actor_id>` → `validateUnlinkableStep` → `removeAuthAppMetadataKeyStep` (custom; compensation คืนค่าเดิม) → release
 - `request-line-email-verification`: normalize อีเมลก่อน (ยาว ≤ 254 + `isEmail`) → `acquireLockStep` **สองครั้งเรียงกัน** `auth-link:<auth_identity_id>` แล้ว `line-email:<HMAC(อีเมลที่ normalize แล้ว)>`
   (กุญแจย่อย `HMAC(JWT_SECRET, "line-email-lock-v1")` — ข้อความ error ของ Locking มีชื่อ key จึงห้ามอีเมลดิบ (กฎ 6) และ hash เปล่าเดากลับจากรายชื่ออีเมลได้; แยก step เพราะ `acquireLockStep` แบบ array ของ 2.23.1
@@ -313,6 +315,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-7 | ☐ โปรไฟล์ customer: เชื่อม/ยกเลิก + scope note | `modules/account/components/line-link`, e2e | ~250 | AC-339 | LINE-5b, LINE-6b | ✓ ∥ |
 | LINE-8a | ☐ portal: หน้า LINE (LIFF ID เดียวกัน) + `affiliate/line/complete` + กรณีผสม | `app/[countryCode]/affiliate/line/*`, `lib/data/affiliate-portal.ts`, e2e | ~400 | AC-340, 344, 351 | LINE-4, LINE-6b | ✓ ∥ |
 | LINE-8b | ☐ portal: เชื่อม/ยกเลิกใน Profile | หน้า Profile, e2e | ~200 | AC-341 | LINE-5b, LINE-8a | ✓ |
+| LINE-F1 | ☑ follow-up review #805/#808/#810/#811: compensation ของ link ลบ key จริง (step ร่วม `steps/auth-app-metadata-key.ts`), lock ของ link แยกสอง step (ไม่ค้าง key แรก), provider `line` แยก lock ไม่ว่าง (`LINE_AUTH_BUSY` → `LINE_LINK_BUSY`, log `lock_timeout`/`lock_unavailable`), unit regex lock กับ provider จริง (ตัดทาง `Timed-out`), `deriveLineSubKey` ตัวเดียว + trim `LINE_CHANNEL_ID` + ข้อความกุญแจ OTP ชี้ `JWT_SECRET` | `workflows/{link-auth-identity,unlink-line-identity,steps/auth-app-metadata-key}.ts`, `modules/line-auth/{service,errors}.ts`, `api/line-link.ts`, `lib/auth-providers.ts`, unit + integration `line-link.spec.ts` | ~350 | กฎ 4a, 6, 10, Non-functional (lock); AC-332 (test เพิ่ม: provider busy, partial lock, compensation ใน DB) | LINE-5b | — |
 | LINE-11 | ☐ `production.md` (ค่า LINE console, deep link, smoke test, คำเตือน env ทดสอบ, go-live) + unit | `docs/ops/production.md`, `src/__tests__/line-env-docs.unit.spec.ts` | ~150 | AC-345, 356 | LINE-2, LINE-6a | — ∥ |
 
 - ลำดับ: LINE-1 → LINE-2 → {LINE-3a, LINE-5a, LINE-6a} ∥ → LINE-3b, LINE-5b, LINE-6c, LINE-11 → LINE-3c → LINE-4, LINE-6b → {LINE-7, LINE-8a} → LINE-8b
