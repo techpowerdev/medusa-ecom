@@ -17,8 +17,8 @@ export type LinkAuthIdentityInput = {
 }
 
 // lock ตาม spec 11 Non-functional: รอได้ 5 วิ (ค่าเริ่มต้น 0 = throw ทันที) และหมดอายุเองถ้า process ตายระหว่างถือ
-const LOCK_TIMEOUT_SECONDS = 5
-const LOCK_TTL_SECONDS = 30
+export const LOCK_TIMEOUT_SECONDS = 5
+export const LOCK_TTL_SECONDS = 30
 
 // กฎ 4a: แลก id_token ก่อนถือ lock ใดๆ — provider ถือ `auth-link:<identity>` เองตอนอัปเดต identity เดิม (lock ไม่ reentrant)
 // สำเร็จหรือไม่ก็ไม่มี compensation: ผลเท่ากับการล็อกอินด้วย LINE หนึ่งครั้ง (อัปเดตแค่ user_metadata ของ provider)
