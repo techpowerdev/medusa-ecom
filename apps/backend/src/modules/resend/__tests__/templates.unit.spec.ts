@@ -382,4 +382,32 @@ describe("renderEmailTemplate", () => {
       expect(email!.html).toContain("#1042")
     })
   })
+
+  // LINE-3b (spec 11 กฎ 7c, ADR-048 D9): รหัสอย่างเดียว ไม่มีลิงก์ ไม่มีรหัสในหัวเรื่อง; code ใน data เป็น ciphertext
+  describe("line-email-otp", () => {
+    const decryptLineOtp = (ciphertext: string) => (ciphertext === "v1:cipher" ? "042917" : "<b>1</b>")
+
+    it("decrypts the 6-digit code and renders it large and monospaced in Thai, with no link and no code in the subject", () => {
+      const email = renderEmailTemplate(
+        EmailTemplates.LINE_EMAIL_OTP,
+        { code: "v1:cipher", expires_in_minutes: 15 },
+        { decryptLineOtp }
+      )!
+      expect(email.subject).toMatch(/[\u0E00-\u0E7F]/)
+      expect(email.subject).not.toContain("042917")
+      expect(email.html).toMatch(/font-family:[^"]*monospace[^"]*">042917</)
+      expect(email.html).not.toContain("v1:cipher")
+      expect(email.html).toContain("15 นาที")
+      expect(email.html).not.toMatch(/<a\s|href=/i)
+    })
+
+    it("escapes the decrypted value instead of rendering html", () => {
+      const email = renderEmailTemplate(EmailTemplates.LINE_EMAIL_OTP, { code: "v1:other" }, { decryptLineOtp })!
+      expect(email.html).not.toContain("<b>1</b>")
+    })
+
+    it("refuses to render without a decrypt function", () => {
+      expect(() => renderEmailTemplate(EmailTemplates.LINE_EMAIL_OTP, { code: "v1:cipher" })).toThrow(/decrypt/)
+    })
+  })
 })

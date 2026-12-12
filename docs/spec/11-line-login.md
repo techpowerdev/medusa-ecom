@@ -58,9 +58,10 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - `link-auth-identity` (customer + affiliate): `resolveLineIdentityStep` (`authModule.authenticate("line", { body: { id_token } })` → identity — **ก่อน** ถือ lock ใดๆ, กฎ 4a) →
   `acquireLockStep(["auth-link:<actor_type>:<actor_id>", "auth-link:<auth_identity_id>"])` (ลำดับตายตัว) → `validateLinkableStep` → `setAuthAppMetadataStep` (compensation ลบ key) → `releaseLockStep`
 - `unlink-line-identity`: lock `auth-link:<actor_type>:<actor_id>` → `validateUnlinkableStep` → `removeAuthAppMetadataKeyStep` (custom; compensation คืนค่าเดิม) → release
-- `request-line-email-verification`: normalize อีเมลก่อน → `acquireLockStep({ key: ["auth-link:<auth_identity_id>", "line-email:<อีเมลที่ normalize แล้ว>"] })` ครั้งเดียว ลำดับตายตัว
-  (`acquireLockStep` ของ 2.23.1 รับ `key` เป็น array — `core-flows/dist/locking/steps/acquire-lock.js:19-36`; ไม่มี workflow ใดถือ `line-email:*` แล้วรอ `auth-link:*` จึงไม่เกิดวงรอ;
-  ไม่เรียก provider `line` ภายใน lock — กฎ 4a) → `validateLineEmailRequestStep` (กฎ 7a–7b — การนับและการสร้างแถวอยู่ใน lock เดียวกัน) → `requestVerificationWorkflow` ของ Medusa (as step;
+- `request-line-email-verification`: normalize อีเมลก่อน (ยาว ≤ 254 + `isEmail`) → `acquireLockStep` **สองครั้งเรียงกัน** `auth-link:<auth_identity_id>` แล้ว `line-email:<HMAC(อีเมลที่ normalize แล้ว)>`
+  (กุญแจย่อย `HMAC(JWT_SECRET, "line-email-lock-v1")` — ข้อความ error ของ Locking มีชื่อ key จึงห้ามอีเมลดิบ (กฎ 6) และ hash เปล่าเดากลับจากรายชื่ออีเมลได้; แยก step เพราะ `acquireLockStep` แบบ array ของ 2.23.1
+  ที่ได้ key แรกแล้วรอ key ที่สองจนหมดเวลาจะ FAILED โดยไม่ compensate → `auth-link:<identity>` ค้างจน ttl — แยกแล้ว compensation ของ step แรกปล่อยให้ (review #811); ไม่มี workflow ใดถือ `line-email:*` แล้วรอ `auth-link:*` จึงไม่เกิดวงรอ;
+  ไม่เรียก provider `line` ภายใน lock — กฎ 4a; รอ lock หมดเวลา → 400 `LINE_LINK_BUSY`) → `validateLineEmailRequestStep` (กฎ 7a–7b — การนับและการสร้างแถวอยู่ใน lock เดียวกัน) → `requestVerificationWorkflow` ของ Medusa (as step;
   `code_provider: "line_otp"`, `entity_type: "line_email"`) → release
 - `confirm-line-email` (กฎ 7c): lock `auth-link:<auth_identity_id>` → `findActiveLineEmailVerificationStep` (แถว `line_otp` ของผู้เรียกที่ยังไม่ verified และไม่ superseded — ไม่มี → throw
   `LINE_EMAIL_VERIFICATION_INVALID`) → `setLineIdentityEmailStep` (อ่าน `user_metadata` ล่าสุดแล้วตั้งเฉพาะ `email` = `entity_id` ของแถว + `email_source: "verified"`; compensation คืน**เฉพาะสอง key นี้**) →
@@ -77,7 +78,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
     (ใน 2.23.1 `confirmAuthVerification` ใช้ `@InjectManager()` และ `update` เปิด transaction เอง — `auth-module.js:695-701`, `medusa-internal-service.js:410+` — throw จึงไม่ rollback ตัวนับ;
     เลือกคืนแถวเพื่อไม่พึ่งพฤติกรรม transaction ของ Medusa และเผื่อถูกเรียกใต้ transaction ของผู้เรียกในอนาคต)
 - subscriber `auth.verification_requested` (`src/subscribers/line-email-verification.ts`): เฉพาะ `code_provider = "line_otp"` และมี `code` → อีเมลไทยแสดงเลข 6 หลักตัวใหญ่ความกว้างคงที่
-  (ไม่มีลิงก์, ไม่ใส่รหัสในหัวเรื่อง) ผ่าน Notification module channel `email` ไปที่ `entity_id`; อื่นๆ ไม่ทำอะไร
+  (ไม่มีลิงก์, ไม่ใส่รหัสในหัวเรื่อง) ผ่าน Notification module channel `email` ไปที่ `entity_id`; อื่นๆ ไม่ทำอะไร; OTP ใน `notification.data` เป็น ciphertext แบบ EV-4 (กฎ 7c)
 - สร้าง customer: `createCustomerAccountWorkflow` ของ Medusa ตามเดิม · affiliate: `createAffiliateAccountWorkflow` เดิม (เปลี่ยน `getAuthIdentityEmailStep` + ตรวจซ้ำ)
 
 ## API routes (store / admin), auth, request/response shape
@@ -118,8 +119,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
    - 7a `…/line-email/request` ใช้ได้เฉพาะ identity ที่มี provider `line`, ยังไม่มี `<actor>_id` ของ route นั้น และยังไม่มี `user_metadata.email` ไม่งั้น 400 `LINE_EMAIL_NOT_ALLOWED`;
      อีเมลต้องผ่าน `isEmail` หลัง `normalizeEmail` ไม่งั้น 400 `LINE_EMAIL_INVALID` (ค่าที่ normalize แล้วคือ `entity_id`)
    - 7b เพดาน (ใน `validateLineEmailRequestStep`, นับด้วย `listAndCountAuthVerifications`) — เกินข้อใด → 400 `LINE_EMAIL_VERIFICATION_LIMIT` ไม่ส่งอีเมล:
-     (1) ต่อ identity: อีเมลต่างกันได้ไม่เกิน 3; ขอซ้ำอีเมลเดิมได้เมื่อ `requested_at` เก่ากว่า 120 วิ; ไม่เกิน `max_requests` = 5 ครั้งต่ออีเมลใน 24 ชม. (`request_count` ของ provider นับใหม่ทุก 24 ชม. — ไม่ล็อกถาวร)
-     (2) **ต่ออีเมลข้ามทุก identity** (นับใน lock `line-email:<อีเมล>` ของ workflow — คำขอพร้อมกันของหลาย identity ถูก serialize จึงนับไม่ตก): identity อื่นที่ขอ OTP ให้อีเมลเดียวกันภายใน 24 ชม. (`{ entity_id, entity_type: "line_email", requested_at: { $gte: now − 24h } }` ไม่นับแถวของผู้เรียก) ต้องไม่เกิน 2
+     (1) ต่อ identity: อีเมลต่างกันได้ไม่เกิน 3 ภายใน 24 ชม. (นับแถวที่ `requested_at` ภายใน 24 ชม. — ทุกเพดานหายเองเมื่อครบ 24 ชม.); ขอซ้ำอีเมลเดิมได้เมื่อ `requested_at` เก่ากว่า 120 วิ; ไม่เกิน `max_requests` = 5 ครั้งต่ออีเมลใน 24 ชม. (`request_count` ของ provider นับใหม่ทุก 24 ชม. — ไม่ล็อกถาวร)
+     (2) **ต่ออีเมลข้ามทุก identity** (นับใน lock `line-email:<HMAC(อีเมล)>` ของ workflow — คำขอพร้อมกันของหลาย identity ถูก serialize จึงนับไม่ตก): identity อื่นที่ขอ OTP ให้อีเมลเดียวกันภายใน 24 ชม. (`{ entity_id, entity_type: "line_email", requested_at: { $gte: now − 24h } }` ไม่นับแถวของผู้เรียก) ต้องไม่เกิน 2
      (รวมผู้เรียก ≤ 3 identity) — กันคนมีบัญชี LINE N บัญชีเดา OTP ของอีเมลเหยื่อได้ 25N ครั้ง (builder ยืนยันว่า filter `entity_id` + operator `$gte` บน `requested_at` ใช้ได้กับ
      `listAndCountAuthVerifications` ของ 2.23.1 ด้วย integration — ถ้าไม่ได้ให้หยุดและรายงาน planner)
      ผลรวม: ต่ออีเมลใน 24 ชม. เดาได้ ≤ 3 identity × 5 คำขอ × 5 ครั้งผิด = 75 ครั้ง (โอกาสเดาถูก ≈ 7.5×10⁻⁵ ต่อวัน)
@@ -127,7 +128,9 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
      และไม่นับผิดให้แถวของเจ้าของ); ผิด → 400 `LINE_EMAIL_VERIFICATION_INVALID` (`attempts + 1`); ผิดครบ 5 → 400 `LINE_EMAIL_VERIFICATION_LOCKED` และรหัสนั้นใช้ไม่ได้แม้ถูก ต้องขอใหม่;
      เกิน 15 นาที (`ttl_seconds` 900) → 400 `LINE_EMAIL_VERIFICATION_EXPIRED`; ใช้แล้ว → `LINE_EMAIL_VERIFICATION_INVALID`; อีเมลตั้งได้ทางนี้ทางเดียว; confirm เป็น step สุดท้าย ไม่ verified → อีเมลถูกถอยคืน;
      เก็บแค่ HMAC-SHA256 ด้วยกุญแจย่อย `HMAC(JWT_SECRET, "line-otp-v1")` (6 หลักมีแค่ 10⁶ ค่า — hash ธรรมดาถูกไล่หาได้ทันทีจากข้อมูล DB ที่หลุด; HMAC ต้องมี secret ด้วย; ใช้กุญแจย่อย
-     เพื่อไม่ใช้กุญแจเดียวกับที่เซ็น JWT ตรงๆ และเปลี่ยนรุ่นได้ด้วย label; หมุน `JWT_SECRET` → OTP ที่ค้างใช้ไม่ได้ ผู้ใช้ขอใหม่ — กระทบ ≤ 15 นาที)
+     เพื่อไม่ใช้กุญแจเดียวกับที่เซ็น JWT ตรงๆ และเปลี่ยนรุ่นได้ด้วย label; หมุน `JWT_SECRET` → OTP ที่ค้างใช้ไม่ได้ ผู้ใช้ขอใหม่ — กระทบ ≤ 15 นาที);
+     OTP ที่ส่งอีเมลเก็บใน `notification.data.code` เป็น **ciphertext แบบ EV-4** (spec 02 กฎ 16 — `encryptSecret`/`decryptSecret`) ด้วยกุญแจย่อย `HMAC(JWT_SECRET, "line-otp-enc-v1")` (ไม่มี env ใหม่);
+     Resend provider ถอดตอน render เท่านั้น — แถว `notification` และ log ของ `notification-local` ไม่มีเลขดิบ (owner 2026-12-13, review #811)
    - 7d `POST /store/customers` ที่ identity (อ่านจาก DB ด้วย `auth_identity_id` — ไม่เชื่อ `user_metadata` ใน JWT ซึ่งเป็นค่า ณ ตอนออก token) มี provider `line`, ไม่มี `emailpass` และไม่มี
      `user_metadata.email` → 400 `LINE_EMAIL_NOT_VERIFIED` (ช่องที่ Medusa ข้ามการเทียบ); นอกนั้น Medusa ตรวจตามเดิม (ไม่ตรง → `unauthorized`, ซ้ำ → `duplicate_error`)
    - 7e route ของ Medusa: `POST /auth/verification/request` ที่ `entity_type = "line_email"` หรือ `code_provider = "line_otp"` → 400 `LINE_EMAIL_NOT_ALLOWED`;
@@ -242,12 +245,12 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   (8) เกิน 900 วิ → `_EXPIRED`; (9) `POST /auth/customer/line` ของ A ยิงพร้อมกับ confirm ของ A (หลายรอบ) → `user_metadata.email` = อีเมลที่ยืนยันเสมอ;
   (10) A ขอ OTP อีเมล X แล้วอีเมล Y แล้วกลับมาขอ X ใหม่ (fixture เลื่อน `requested_at`) → OTP ล่าสุดของ X ยืนยันได้ (แถว X ไม่ค้าง `superseded`), OTP ของ Y → `_INVALID`;
   (11) `POST /auth/verification/confirm` ไม่มี `code_provider` ด้วย OTP ของ A → ไม่ใช่ 2xx ที่ verify แถว `line_otp` (แถวยังไม่ verified)
-- AC-347 (LINE-3b, กฎ 6, 7e ส่วน request) integration: `POST /auth/verification/request` ของ Medusa ที่ `entity_type: "line_email"` หรือ `code_provider: "line_otp"` → 400 ไม่มี notification;
+- AC-347 (LINE-3b, กฎ 6, 7e ส่วน request) ☑ integration: `POST /auth/verification/request` ของ Medusa ที่ `entity_type: "line_email"` หรือ `code_provider: "line_otp"` → 400 `LINE_EMAIL_NOT_ALLOWED` (ไม่มี token → 401 จาก `authenticate` ของ Medusa) ไม่มีแถว/notification;
   verification ของ provider อื่น → subscriber ไม่ส่ง; log ของ subscriber/route ไม่มีอีเมลหรือ OTP
 - AC-348 (LINE-1, กฎ 4, 4a) ☑ unit: identity ที่ `user_metadata.email` ยืนยันแล้ว login ใหม่โดย LINE ไม่ส่งอีเมล → `email`/`email_source` คงเดิม; LINE ส่งอีเมล → แทนค่า + `email_source: "line"`;
   identity เดิม → mock `locking` ถูกเรียก `execute`/acquire ด้วย key `auth-link:<auth_identity_id>` และอ่าน `user_metadata` ใหม่หลังได้ lock; identity ใหม่ → ไม่เรียก lock
 - AC-349 (LINE-6c, กฎ 13a) e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ของ B (ผูก B) → session เป็น B ไม่มี cookie cart ของ A; LINE ของ A → คง session A; LINE ใหม่ → ไม่มี session A และไม่มี cookie cart ของ A
-- AC-350 (LINE-3b, กฎ 7a–7b) integration: `/store/customers/line-email/request` `{ email: " Typed@Example.COM " }` → 200 แถว `entity_id = "typed@example.com"`, `code_provider = "line_otp"` และ notification
+- AC-350 (LINE-3b, กฎ 7a–7b) ☑ integration: `/store/customers/line-email/request` `{ email: " Typed@Example.COM " }` → 200 แถว `entity_id = "typed@example.com"`, `code_provider = "line_otp"` และ notification
   1 รายการถึงอีเมลนั้นมีเลข 6 หลัก; `{ email: "not-an-email" }` → 400 `LINE_EMAIL_INVALID`; ขอซ้ำภายใน 120 วิ → 400 `LINE_EMAIL_VERIFICATION_LIMIT` notification ไม่เพิ่ม; ขออีเมลเดิมครั้งที่ 6 (fixture
   `requested_at` เก่า แต่ `window_started_at` ภายใน 24 ชม.) → 400 code เดียวกัน; `window_started_at` เก่ากว่า 24 ชม. → 200 และ `request_count` = 1; อีเมลที่ 4 ต่างกัน → 400 code เดียวกัน;
   identity LINE 3 ตัวขออีเมลเดียวกันภายใน 24 ชม. → สำเร็จ, ตัวที่ 4 → 400 `LINE_EMAIL_VERIFICATION_LIMIT` notification ไม่เพิ่ม; identity LINE ที่ไม่เคยขอ 5 ตัวยิง request อีเมลเดียวกัน
@@ -268,8 +271,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-356 (LINE-11, กฎ 15) unit (ต่อ AC-345): `production.md` มี Add friend option = On (aggressive), scope `profile` และขั้น smoke test "`getFriendship` บน browser ภายนอกและใน LINE app (เพื่อน/ไม่เป็นเพื่อน/บล็อก)"
 
 ## Non-functional (concurrency, idempotency, scale, observability)
-- concurrency: link/unlink/ขอ/ยืนยันอีเมลใช้ lock `auth-link:*` (ลำดับตายตัว); ขอ OTP ถือ `[auth-link:<identity>, line-email:<อีเมล>]` ใน `acquireLockStep` ครั้งเดียว ทำให้เพดานข้าม identity
-  (กฎ 7b(2)) ไม่หลุดเมื่อยิงพร้อมกัน — ลำดับ lock ทั้งระบบ: `auth-link:<actor>:<id>` → `auth-link:<identity>` → `line-email:<อีเมล>`; provider `line` ใช้ lock เดียวกันตอนอัปเดต identity (กฎ 4a — ไม่ซ้อน); ตัวนับ `attempts` ถูก serialize ด้วย lock ของ workflow;
+- concurrency: link/unlink/ขอ/ยืนยันอีเมลใช้ lock `auth-link:*` (ลำดับตายตัว); ขอ OTP ถือ `auth-link:<identity>` แล้ว `line-email:<HMAC(อีเมล)>` (`acquireLockStep` สองครั้งเรียงกัน) ทำให้เพดานข้าม identity
+  (กฎ 7b(2)) ไม่หลุดเมื่อยิงพร้อมกัน — ลำดับ lock ทั้งระบบ: `auth-link:<actor>:<id>` → `auth-link:<identity>` → `line-email:<HMAC(อีเมล)>`; provider `line` ใช้ lock เดียวกันตอนอัปเดต identity (กฎ 4a — ไม่ซ้อน); ตัวนับ `attempts` ถูก serialize ด้วย lock ของ workflow;
   สร้าง customer ซ้ำกันด้วยการตรวจของ Medusa + unique `email`/`has_account` + `setAuthAppMetadataStep` ที่ throw เมื่อมี key
 - lock ทุกจุดของ spec นี้ (request, confirm, link, unlink และ provider ตามกฎ 4a) ต้องตั้ง `timeout` (5 วิ) และ `ttl` ใน `acquireLockStep` — ค่าเริ่มต้น `timeout` คือ 0
   (`core-flows/dist/locking/steps/acquire-lock.js`: ชน lock แล้ว throw ทันทีไม่รอ) ซึ่งทำให้คำขอพร้อมกันได้ error ของ lock แทน code ของเรา (AC-350 เคสยิงพร้อมกันจะล้ม/flaky);
@@ -299,7 +302,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-1 | ☑ provider `line` (id_token → verify, merge อีเมล + สถานะเพื่อน, **lock ของกฎ 4a + unit ที่ mock `locking`**, log) | `src/modules/line-auth/{index,service}.ts` + unit | ~400 | AC-321–323, 348, 354 | spec | — |
 | LINE-2 | ☑ ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard 7d (`POST /store/customers`) + `.env.example` backend + integration | `medusa-config.ts`, `src/lib/prod-guards.ts`, `src/api/store/customers/line-signup-guard.ts`, `middlewares.ts`, `tools/line-mock/server.mjs`, integration | ~400 | AC-324–326, 328 | LINE-1 | — |
 | LINE-3a | ☑ verification provider `line_otp` (OTP 6 หลัก, HMAC, จำกัดผิด/คำขอ, ผูก identity) + ลงทะเบียนใน `verification.providers` | `src/modules/line-email-otp/{index,service}.ts`, `medusa-config.ts`, unit + integration บูต | ~350 | AC-353 | LINE-2 | — ∥ 5a/6a |
-| LINE-3b | ☐ ขอ OTP: route request (customer), เพดาน, subscriber, ปิด `POST /auth/verification/request` ของ Medusa สำหรับ `line_email`/`line_otp` | `src/api/store/customers/line-email/request/*`, `src/workflows/request-line-email-verification.ts`, `src/subscribers/line-email-verification.ts`, `middlewares.ts`, integration | ~350 | AC-347, 350 | LINE-3a | — |
+| LINE-3b | ☑ ขอ OTP: route request (customer), เพดาน, subscriber, ปิด `POST /auth/verification/request` ของ Medusa สำหรับ `line_email`/`line_otp` | `src/api/store/customers/line-email/request/*`, `src/workflows/request-line-email-verification.ts`, `src/subscribers/line-email-verification.ts`, `middlewares.ts`, integration | ~350 | AC-347, 350 | LINE-3a | — |
 | LINE-3c | ☐ ยืนยัน OTP: route confirm (customer) + workflow `confirm-line-email` + ปิด `POST /auth/verification/confirm` ของ Medusa สำหรับ `line_otp` | `src/api/store/customers/line-email/confirm/*`, `src/workflows/confirm-line-email.ts`, `middlewares.ts`, integration | ~400 | AC-327, 329, 346 | LINE-3b | — |
 | LINE-4 | ☐ affiliate: แหล่งอีเมล + ตรวจซ้ำ + `/affiliate/line-email/{request,confirm}` (ใช้ workflow ของ 3b/3c) + regex ข้อยกเว้น | `workflows/steps/get-auth-identity-email.ts`, `api/affiliate/*`, integration | ~300 | AC-330–331 | LINE-3c | — |
 | LINE-5a | ☑ เชื่อม + สถานะ (customer + affiliate) | `api/store/customers/me/line/*`, `api/affiliate/me/line/*`, `workflows/link-auth-identity.ts`, integration | ~350 | AC-332 | LINE-2 | — ∥ |

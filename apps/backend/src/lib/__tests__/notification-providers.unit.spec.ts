@@ -1,3 +1,4 @@
+import { createHmac } from "crypto"
 import { buildNotificationProviders } from "../notification-providers"
 
 describe("buildNotificationProviders", () => {
@@ -25,6 +26,7 @@ describe("buildNotificationProviders", () => {
       RESEND_API_KEY: "re_from_env",
       RESEND_FROM_EMAIL: "Shop <shop@example.com>",
       EVOUCHER_ENCRYPTION_KEY: "ab".repeat(32),
+      JWT_SECRET: "jwt-secret-for-test",
     })
 
     expect(providers).toEqual([
@@ -42,6 +44,8 @@ describe("buildNotificationProviders", () => {
           from: "Shop <shop@example.com>",
           // EV-4: ถอด code/PIN ของ e-voucher ตอน render อีเมล (notification.data เก็บ ciphertext)
           evoucher_encryption_key: "ab".repeat(32),
+          // LINE-3b: กุญแจย่อย HMAC(JWT_SECRET, "line-otp-enc-v1") — ถอด OTP ตอน render
+          line_otp_encryption_key: createHmac("sha256", "jwt-secret-for-test").update("line-otp-enc-v1").digest("hex"),
         },
       },
     ])
