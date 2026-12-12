@@ -1,48 +1,55 @@
-# ADR-048 LINE Login (เว็บ) + auto login ใน LIFF ด้วย Auth Module Provider ของเรา
+# ADR-048 LINE Login ผ่าน LIFF SDK + Auth Module Provider `line` ของเรา
 
 Status: proposed (2026-12-12, รอบ 60) — spec `docs/spec/11-line-login.md`
 
 ## Context
-- owner สั่ง (2026-12-12) ให้ customer และ affiliate สมัคร/ล็อกอินด้วย LINE ทั้งบนเว็บและ auto login ใน LIFF (เปิดจาก LINE OA) โดยไม่แตะแอดมิน (Q-R60-1..4 ใน spec 11)
-- Medusa 2.23.1 ที่ pin (ADR-039) มีกลไก third-party auth ครบ: Auth Module Provider (`AbstractAuthModuleProvider`), route `/auth/{actor}/{provider}[/callback]`,
-  `validateAuthCallbackWorkflow` + hook `authCallbackValidated`, `http.authMethodsPerActor`, `setState`/`getState` แบบใช้ครั้งเดียว, `POST /auth/token/refresh`
-- ไม่มี LINE provider ทางการ; ตรวจ npm/medusajs.com/integrations (2026-12-12) ไม่พบ LINE provider สำหรับ Medusa v2 — มีแต่ plugin ที่แทน engine auth
-  (`@nualt/medusa-plugin-better-auth`) หรือพึ่ง service ภายนอก (`@patiparnne/medusa-supertokens` ต้องมี SuperTokens core)
-- `@medusajs/auth-oidc` 2.23.1 มากับ `@medusajs/medusa` (provider OIDC ทั่วไป) — ตรวจ source แล้ว (`dist/services/oidc.js`, `dist/engine/engine.js`)
-- ข้อเท็จจริงของ LINE (LINE Developers docs): id_token จากเว็บเซ็น **HS256** ด้วย channel secret แต่จาก LIFF/SDK เซ็น **ES256** (JWKS) ขณะที่ discovery document
-  ประกาศแค่ ES256; มี endpoint `POST https://api.line.me/oauth2/v2.1/verify` ตรวจได้ทั้งสองแบบ; ไม่มี claim `email_verified`; อีเมลได้เฉพาะเมื่อ channel ได้รับ
-  "Email address permission" และขอ scope `email`; หนึ่ง LINE Login channel มี LIFF app ได้สูงสุด 30 ตัว และ LIFF ใน LINE Login channel เปิดได้ทั้งใน LINE และ browser ภายนอก
-- Auth module ของ Medusa: `provider_identity` unique `(entity_id, provider)`; actor ผูกผ่าน `auth_identity.app_metadata.<actor>_id`; `setState` ใช้ **Cache module แบบเดิม** (container key `cache`)
-  ซึ่งโปรเจกต์ยังเป็น in-memory (ค่าเริ่มต้นของ `defineConfig`) แม้ production — `buildInfraModules` ลงทะเบียน Caching module ใหม่ ไม่ใช่ Cache module เดิม
-- route `/auth/:auth_provider/user` ของ 2.23.1 สร้าง/ผูกแอดมินจากอีเมลของ identity third-party ได้ถ้า `authMethodsPerActor.user` ไม่จำกัด
+- owner สั่ง (2026-12-12) ให้ customer และ affiliate สมัคร/ล็อกอินด้วย LINE ทั้งบน browser และใน LINE app (LIFF) โดยไม่แตะแอดมิน; คำตัดสิน Q-R60-1..10 + การออกแบบ "LIFF SDK อย่างเดียว" อยู่ใน spec 11
+- Medusa 2.23.1 (ADR-039): Auth Module Provider; `POST /auth/{actor}/{provider}` ออก JWT เมื่อ provider คืน `authIdentity`; `http.authMethodsPerActor` (`defineConfig` ตั้ง `user: ["emailpass"]`
+  ให้เองเมื่อไม่กำหนด — `utils/dist/common/define-config.js:514-517`); Auth verification (`POST /auth/verification/request` → provider `token` → event `auth.verification_requested`;
+  `confirmAuthVerification`); `validateCustomerAccountCreation` ใน `createCustomerAccountWorkflow` (อีเมลต้องตรง `user_metadata.email` ของ identity, ซ้ำ `has_account` → `duplicate_error`;
+  ข้ามการเทียบเมื่อ identity ไม่มีอีเมล)
+- `http.authVerificationsPerActor` gate ด้วย verification ที่ `entity_id` = ของ provider identity (`api/auth/utils/validate-verification.js`) — ของ LINE คือ `sub` จึงใช้ยืนยันอีเมลที่กรอกเองไม่ได้
+- Auth module ใช้ Cache module เฉพาะใน `setState`/`getState` (OAuth state) และ MFA challenge (`auth/dist/services/auth-module.js:453, 528-544` — throw เฉพาะเมื่อเรียกโดยไม่มี cache)
+  provider ที่ไม่ใช้ state จึงไม่ต้องมี Cache module แบบ Redis
+- ไม่มี LINE provider ทางการ; npm/medusajs.com/integrations (2026-12-12) ไม่พบ LINE provider สำหรับ v2 — มีแต่ plugin ที่แทน engine auth (`@nualt/medusa-plugin-better-auth`) หรือพึ่ง service ภายนอก (`@patiparnne/medusa-supertokens`)
+- `@medusajs/auth-oidc` 2.23.1 มากับ `@medusajs/medusa` — ตรวจ `dist/services/oidc.js`, `dist/engine/engine.js`
+- LINE: id_token ของ LIFF เซ็น ES256 (ของ web login HS256) และ `POST /oauth2/v2.1/verify` ตรวจได้ทุกแบบ พร้อมเช็ก `aud` กับ `client_id`; ไม่มี claim `email_verified`; อีเมลได้เมื่อ channel มี
+  Email address permission; LIFF app ใน LINE Login channel (≤ 30 แอป/channel) เปิดได้ทั้งใน LINE และ browser ภายนอก — บน browser ภายนอกต้องเรียก `liff.login({ redirectUri })` ซึ่ง `redirectUri`
+  ต้องอยู่ใต้ endpoint URL ของ LIFF app; deep link `https://liff.line.me/<id>/<path>` เปิด endpoint พร้อม `?liff.state=` แล้ว `liff.init` พาไป `<endpoint>/<path>`; SDK เก็บ token ของ LINE ใน
+  localStorage จนกว่าจะ `liff.logout()`; LIFF app มี "Add friend option" (Off / On (normal) / On (aggressive)) แสดงตอนผู้ใช้ยินยอม (consent) ให้ LIFF app ต้องผูก LINE OA กับ channel
+  (หน้า docs ของ LINE เปิดตรงจากเครื่อง planner ไม่ได้ — พฤติกรรม Add friend option บน browser ภายนอกและเมื่อเคยยินยอมแล้ว ต้องยืนยันใน smoke test ของ LINE-11)
 
 ## Options
-- **D1 วิธีเชื่อม LINE**
-  - (ก) `@medusajs/auth-oidc` — ข้อดี: ของทางการ, PKCE/nonce/state ครบ; ข้อเสีย: README ระบุ "Medusa Enterprise Edition License" (ต้องตรวจสิทธิ์ใช้งาน),
-    oauth4webapi ตรวจ `alg` ตาม discovery (ES256) แต่ id_token เว็บของ LINE เป็น HS256 (เสี่ยงล้มทุกครั้ง), ต้องปิด `require_verified_email`,
-    `authenticate` redirect เสมอ (ไม่มีทางรับ id_token ของ LIFF — ต้องเขียน provider เพิ่มอยู่ดี), `callback_url` รับจาก body ถ้าไม่ตั้ง allowlist
-  - (ข) plugin community (better-auth / supertokens) — แทน engine auth ของ Medusa หรือเพิ่ม service ใหม่ (ขัดข้อห้าม 1 และ 3 ของ CLAUDE.md), ไม่ยืนยันว่ารองรับ 2.23.1
-  - (ค) **Auth Module Provider ของเรา `line`** (`src/modules/line-auth`) ตาม convention ของ Medusa (แบบ `auth-google`/`auth-github`) ที่รองรับทั้ง OAuth เว็บและ id_token ของ LIFF
-- **D2 ตรวจ id_token**: (ก) **endpoint verify ของ LINE** — ทางเดียวรองรับ HS256/ES256, ตรวจ `aud`/`exp`/`nonce` ให้, ไม่เพิ่ม dependency, จำลองใน CI ง่าย; เสีย 1 HTTP call ต่อ login ·
-  (ข) ตรวจ JWT เอง (`jose` + JWKS + channel secret) — ไม่พึ่ง LINE ตอนตรวจ แต่เพิ่ม dependency, ต้องแยก alg, cache JWKS
-- **D3 identity ข้าม actor**: (ก) **provider เดียว `line` → identity เดียวต่อ LINE user, ผูก `customer_id`/`affiliate_id` คนละ key** (โมเดลของ Medusa — แบบเดียวกับ emailpass ที่โปรเจกต์ใช้อยู่) ·
-  (ข) ลงทะเบียน provider สองตัว (`line`, `line-affiliate`) ให้ได้คนละ identity — config/route/callback ซ้ำ ไม่ได้ความปลอดภัยเพิ่ม (actor/token แยกกันอยู่แล้ว)
-- **D4 channel/LIFF**: (ก) **LINE Login channel เดียว + LIFF app 2 ตัว (ร้าน, portal)** — `aud` เดียว = provider เดียว, LINE `sub` เดียวกันทั้งสองแอป · (ข) แยก channel ต่อ actor — `sub` ต่างกันเมื่อคนละ provider ของ LINE, config ซ้ำ
-- **D5 LIFF SDK**: (ก) **โหลด CDN `https://static.line-scdn.net/liff/edge/2/sdk.js` เฉพาะหน้า `/[cc]/liff/**` และ `/[cc]/affiliate/liff/**`** — ไม่มี bundle เพิ่มหน้าอื่น, e2e แทนด้วย stub ผ่าน `page.route` ·
-  (ข) npm `@line/liff` — dependency ใหม่, ทดสอบต้องใช้ `@line/liff-mock` ใน bundle
-- **D6 ที่เก็บ state ใน production**: (ก) **ลงทะเบียน `@medusajs/medusa/cache-redis` (Cache module เดิม) บน Redis ที่มีอยู่** — ทางที่ Auth module ต้องการ ("Cache module dependency is required when using
-  OAuth providers that require state"); Cache module เดิมถูกประกาศ deprecated ตั้งแต่ 2.11 · (ข) sticky session ที่ load balancer — ผูก infra · (ค) state แบบเซ็นเอง (ไม่เก็บ) — crypto ของเราเอง ไม่ใช้ครั้งเดียว
-- **D7 ปลายทาง callback**: (ก) **route handler ของ storefront `/api/auth/line/<actor>/callback`** เทียบ `state` กับ cookie httpOnly แล้วเรียก backend ด้วย POST body · (ข) callback ไป backend ตรง — ต้องส่ง token กลับ storefront ผ่าน URL
+- **D1 วิธีเชื่อม LINE**: (ก) `@medusajs/auth-oidc` — README ระบุ Medusa Enterprise Edition License, alg ตาม discovery (ES256) ไม่ตรง id_token เว็บ (HS256), ต้องปิด `require_verified_email`,
+  ต้องมี OAuth state (Cache module) · (ข) plugin community — แทน engine auth/เพิ่ม service (ขัดข้อห้าม 1, 3) · (ค) **provider `line` ของเรา รับ id_token อย่างเดียว**
+- **D2 ตรวจ id_token**: (ก) **endpoint verify ของ LINE** — ไม่เพิ่ม dependency, ตรวจ `aud`/`exp` ให้, จำลองใน CI ง่าย · (ข) `jose` + JWKS
+- **D3 identity ข้าม actor**: (ก) **identity เดียว ผูก `customer_id`/`affiliate_id`** · (ข) provider สองตัวให้คนละ identity
+- **D4 channel/LIFF**: (ก) **channel เดียว + LIFF 2 แอป** (ร้าน endpoint `/th/line`, portal `/th/affiliate/line`) · (ข) channel ต่อ actor
+- **D5 โหลด SDK**: (ก) **CDN เฉพาะหน้า LINE (`/[cc]/line/**`, `/[cc]/affiliate/line/**`)** — ปุ่มบนหน้าอื่นเป็นลิงก์ ไม่โหลด SDK; e2e stub ด้วย `page.route` · (ข) npm `@line/liff` + `@line/liff-mock`
+- **D7 วิธีล็อกอินบน browser**: (ก) **LIFF SDK อย่างเดียว** (`liff.login` บน browser ภายนอก, อัตโนมัติใน LINE app) แล้วส่ง id_token ไป `POST /auth/<actor>/line` ·
+  (ข) OAuth redirect ของ Medusa (`authenticate` → `location` → `/auth/<actor>/line/callback` + state/PKCE ฝั่ง server) — ไม่เลือก: มีสอง flow ให้ดูแล/ทดสอบ, ต้องมี OAuth state บน
+  Cache module แบบ Redis (`@medusajs/medusa/cache-redis` ที่ deprecated ตั้งแต่ 2.11) เพราะ self-host ของเรายังเป็น in-memory, ต้องมี callback route + cookie กัน login CSRF + hook ตรวจ actor;
+  ทาง (ก) ยังเป็น Auth Module Provider ของ Medusa และใช้ route auth ของ Medusa เหมือนเดิม
+- **D8 ชวนเพิ่มเพื่อน OA** (Q-R60-9): (ก) **Add friend option = On (normal)** ของ LIFF app — checkbox บนหน้ายินยอม ไม่เพิ่มขั้น · (ข) On (aggressive) — แทรกหน้าเพิ่มเพื่อนแยก ·
+  (`bot_prompt` ของ OAuth เว็บไม่ใช้แล้วเพราะไม่มี flow นั้น)
+- **D9 ยืนยันอีเมลที่กรอกเอง** (Q-R60-6): (ก) **Auth verification ของ Medusa (`entity_type: "line_email"`) + subscriber ส่งอีเมล + route ของเรายืนยันรหัสใน session ของ identity เดียวกันแล้วตั้ง
+  `user_metadata.email`** — `validateCustomerAccountCreation` ตรวจต่อเอง · (ข) `authVerificationsPerActor` — gate ด้วย `sub` · (ค) ระบบรหัสของเราเอง — ซ้ำของ Medusa
 
 ## Decision
-- D1 = (ค), D2 = (ก), D3 = (ก) (owner ยืนยันที่ Q-R60-5), D4 = (ก), D5 = (ก), D6 = (ก), D7 = (ก)
-- `http.authMethodsPerActor.user = ["emailpass"]` เสมอ — ปิดทั้ง `/auth/user/line*` และ `/auth/line/user`
-- base URL ของ LINE override ได้เฉพาะนอก production หรือเมื่อ `ALLOW_TEST_PROVIDERS=true` (แบบ ADR-010) เพื่อชี้ CI ไป LINE จำลอง `tools/line-mock`; e2e ไม่เรียก LINE จริง; smoke test กับ LINE จริงเป็นขั้น manual ใน `docs/ops/production.md`
-- อีเมล: ตาม Q-R60-1/2 — ไม่ auto-link, บัญชีซ้ำตอบ `LINE_EMAIL_ACCOUNT_EXISTS`, เชื่อม/ยกเลิกเชื่อมจากหน้าบัญชี ห้ามถอดวิธีล็อกอินสุดท้าย (spec 11 กฎ 9–13)
+- D1 = (ค), D2 = (ก), D3 = (ก) — owner ตัดสิน Q-R60-5 = (ก) วันที่ 2026-12-12 หลังได้รับแจ้งว่า unique `(entity_id, provider)` ทำให้ "คนละ auth identity" ตามคำตัดสินเดิมทำตรงตัวไม่ได้,
+  D4 = (ก), D5 = (ก), D7 = (ก) (owner 2026-12-12 รอบสอง), D8 = (ก), D9 = (ก)
+- ใช้การตรวจของ Medusa ที่ `POST /store/customers` ตามเดิม เพิ่มแค่ guard "identity LINE ไม่มีอีเมล"; affiliate ตรวจใน workflow ของเรา
+- แอดมินคงค่าเริ่มต้น `authMethodsPerActor.user = ["emailpass"]` ของ Medusa (มี integration regression)
+- `LINE_API_BASE_URL` override ได้เฉพาะนอก production หรือ `ALLOW_TEST_PROVIDERS=true` (ADR-010) เพื่อชี้ CI ไป verify จำลอง; staging/prod ที่ใช้ LINE จริงห้ามตั้ง; smoke test LINE จริงเป็นขั้น manual
 
 ## Consequences
-- ไม่มี dependency npm ใหม่ทั้ง backend และ storefront; ไม่มี service ใหม่ — production เพิ่ม module `cache-redis` บน Redis เดิม (ตรวจตอน bump Medusa ว่า Auth module ยังใช้ Cache module เดิมหรือย้ายไป Caching module แล้ว)
-- เราดูแลโค้ด OAuth/PKCE/verify เอง (~250 LOC) — ต้องตามการเปลี่ยนแปลงของ LINE API (endpoint v2.1); login ขึ้นกับ uptime ของ `api.line.me` (timeout 10 วิ)
-- `setAuthAppMetadataStep` ของ Medusa ตั้ง `null` แทนการลบ key → เราต้องมี step ลบ key เองสำหรับ unlink (spec 11 กฎ 13)
-- customer ที่สมัครด้วย LINE อย่างเดียวไม่มีรหัสผ่าน (Q-R60-7) และอีเมลที่กรอกเองยังไม่ยืนยัน (Q-R60-6) — backlog ตามคำตอบ owner
-- ถ้าภายหลังต้องการ `@medusajs/auth-oidc` (เช่น provider อื่น) ต้องตรวจ license และพฤติกรรม alg ของ IdP นั้นก่อน
+- ไม่มี dependency npm ใหม่, ไม่มี service/module infra ใหม่ (ไม่ต้องมี `cache-redis`), ไม่ต้องใช้ channel secret ฝั่ง backend (verify ใช้แค่ `client_id`)
+- **ปุ่ม LINE ต้องมี JavaScript** (หน้า LINE แสดง `line-js-required`); ล็อกอินด้วยอีเมล/รหัสผ่านยังทำงานได้โดยไม่ต้องมี JS
+- LIFF endpoint กำหนด path: หน้าที่เรียก `liff.init` ต้องอยู่ใต้ `/th/line` หรือ `/th/affiliate/line` — เพิ่มประเทศ/เปลี่ยน path ต้องแก้ console ด้วย
+- ชวนเพิ่มเพื่อน OA ขึ้นกับหน้ายินยอมของ LINE — ผู้ที่ยินยอมไปแล้วจะไม่เห็นอีก; ถ้า smoke test พบว่า browser ภายนอกไม่แสดง ถือเป็นช่องว่างที่ยอมรับ (บันทึกใน `production.md`)
+- **ต้องยืนยันอีเมลที่กรอกเอง (Q-R60-6)** เพราะ (1) บัญชี LINE อย่างเดียวไม่มี identity emailpass จึงรีเซ็ตรหัสผ่านไม่ได้ — ถ้าไม่ยืนยัน ผู้โจมตีกรอกอีเมลของเหยื่อแล้วจองอีเมลนั้นได้ถาวร
+  (unique `email`+`has_account`, `Affiliate.email` unique) เจ้าของจริงสมัคร/กู้คืนไม่ได้; (2) spec 05 กฎ 13 ให้ `Affiliate.email` มาจาก identity เพื่อให้กฎ 12 (ไม่ให้ค่าคอมจากการซื้อเอง) เทียบกับอีเมล
+  ที่เป็นของ affiliate จริง — อีเมลที่ไม่ยืนยันทำให้ใส่อีเมลคนอื่นแล้วซื้อด้วยอีเมลตัวเองรับค่าคอมได้
+- `validateCustomerAccountCreation` ข้ามการเทียบเมื่อ identity ไม่มีอีเมล → guard ของเรา (spec 11 กฎ 7c) ต้องอยู่ตราบที่ Medusa ยังทำแบบนี้ (ตรวจตอน bump)
+- `setAuthAppMetadataStep({ value: null })` ไม่ลบ key → step ลบ key ของเรา (spec 11 กฎ 11)
+- login ขึ้นกับ uptime ของ `api.line.me` (timeout 10 วิ); ถ้าภายหลังใช้ `@medusajs/auth-oidc` กับ IdP อื่น ต้องตรวจ license และ alg ก่อน
