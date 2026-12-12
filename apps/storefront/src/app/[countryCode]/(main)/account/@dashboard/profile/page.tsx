@@ -8,15 +8,27 @@ import { notFound } from "next/navigation"
 import { listRegions } from "@lib/data/regions"
 import { retrieveCustomer } from "@lib/data/customer"
 import { STORE_NAME } from "@lib/store-content"
+import { getLineLinkStatus } from "@lib/data/line-link"
+import { isLineLoginEnabled } from "@lib/util/line-login"
+import { readLineLinkFlash } from "@lib/util/line-link"
+import LineLink from "@modules/account/components/line-link"
 
 export const metadata: Metadata = {
   title: "โปรไฟล์",
   description: `ดูและแก้ไขโปรไฟล์ของคุณที่ ${STORE_NAME}`,
 }
 
-export default async function Profile() {
+type Props = {
+  params: Promise<{ countryCode: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
+
+export default async function Profile({ params, searchParams }: Props) {
+  const { countryCode } = await params
   const customer = await retrieveCustomer()
   const regions = await listRegions()
+  // LINE-7 (spec 11 กฎ 17, 18): ส่วน LINE แสดงเมื่อเปิด LINE login และอ่านสถานะได้
+  const lineStatus = isLineLoginEnabled() ? await getLineLinkStatus() : null
 
   if (!customer || !regions) {
     notFound()
@@ -40,6 +52,12 @@ export default async function Profile() {
         {/* <ProfilePassword customer={customer} />
         <Divider /> */}
         <ProfileBillingAddress customer={customer} />
+        {lineStatus && (
+          <>
+            <Divider />
+            <LineLink countryCode={countryCode} status={lineStatus} flash={readLineLinkFlash(await searchParams)} />
+          </>
+        )}
       </div>
     </div>
   )
