@@ -1,0 +1,46 @@
+# LINE-5b (spec 11) — ผลทดสอบในเครื่อง 2026-12-13, Medusa 2.23.1, Node 22.23.4
+
+## integration: integration-tests/http/line-link.spec.ts (AC-333 กฎ 11; กฎ 20d; Non-functional lock + regression AC-332) — verify จำลอง tools/line-mock
+PASS integration-tests/http/line-link.spec.ts (37.815 s)
+    ✓ กฎ 20d: token customer ใช้ /affiliate/me/line ไม่ได้ และ token affiliate ใช้ /store/customers/me/line ไม่ได้ (401) (612 ms)
+    ✓ กฎ 20 / D3: LINE เดียวผูกทั้ง customer และ affiliate ได้ (identity เดียว key แยก) (488 ms)
+    AC-332 เชื่อม LINE ที่ customer (กฎ 10)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (293 ms)
+      ✓ emailpass เชื่อม → 200 แล้ว POST /auth/<actor>/line ได้ actor นี้, GET = { linked: true, password_login: true } (551 ms)
+      ✓ verify ปฏิเสธ → 400 LINE_ID_TOKEN_INVALID ไม่ผูก (400 ms)
+      ✓ LINE ผูก actor อื่นแล้ว หรือ actor มี LINE อยู่แล้ว → 400 LINE_ALREADY_LINKED (469 ms)
+      ✓ สอง request พร้อมกัน (LINE สองคน actor เดียว) → 200 หนึ่ง 400 หนึ่ง (669 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock (5557 ms)
+    AC-332 เชื่อม LINE ที่ affiliate (กฎ 10)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (257 ms)
+      ✓ emailpass เชื่อม → 200 แล้ว POST /auth/<actor>/line ได้ actor นี้, GET = { linked: true, password_login: true } (353 ms)
+      ✓ verify ปฏิเสธ → 400 LINE_ID_TOKEN_INVALID ไม่ผูก (288 ms)
+      ✓ LINE ผูก actor อื่นแล้ว หรือ actor มี LINE อยู่แล้ว → 400 LINE_ALREADY_LINKED (498 ms)
+      ✓ สอง request พร้อมกัน (LINE สองคน actor เดียว) → 200 หนึ่ง 400 หนึ่ง (658 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock (5650 ms)
+    AC-333 ยกเลิกเชื่อม LINE ที่ customer (กฎ 11)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (260 ms)
+      ✓ emailpass + LINE → DELETE 200 ลบ key ของ actor นี้ คง key ของ actor อื่นบน identity เดียวกัน, login LINE ได้ actor_id ว่าง, เชื่อมใหม่ 200 (542 ms)
+      ✓ LINE อย่างเดียว → 400 LINE_UNLINK_LAST_METHOD ยังเชื่อมอยู่, password_login = false (322 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY ยังเชื่อมอยู่ และไม่ค้าง lock (5532 ms)
+    AC-333 ยกเลิกเชื่อม LINE ที่ affiliate (กฎ 11)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (280 ms)
+      ✓ emailpass + LINE → DELETE 200 ลบ key ของ actor นี้ คง key ของ actor อื่นบน identity เดียวกัน, login LINE ได้ actor_id ว่าง, เชื่อมใหม่ 200 (784 ms)
+      ✓ LINE อย่างเดียว → 400 LINE_UNLINK_LAST_METHOD ยังเชื่อมอยู่, password_login = false (329 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY ยังเชื่อมอยู่ และไม่ค้าง lock (5590 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       22 passed, 22 total
+Snapshots:   0 total
+Time:        37.988 s
+Ran all test suites matching apps/backend/integration-tests/http/line-link.spec.ts
+
+## unit: pnpm --filter backend test:unit
+Test Suites: 150 passed, 150 total
+Tests:       2994 passed, 2994 total
+
+## pnpm lint && pnpm typecheck
+lint: 0 errors (warning เดิมของ backend 4 รายการ ไม่อยู่ในไฟล์ของ task นี้) · typecheck: ผ่าน (backend + admin + storefront)
+
+## pnpm --filter backend build
+Backend build completed successfully · Frontend build completed successfully
