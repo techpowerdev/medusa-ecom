@@ -32,12 +32,19 @@ Status: proposed (2026-12-12, รอบ 60) — spec `docs/spec/11-line-login.md
   ทาง (ก) ยังเป็น Auth Module Provider ของ Medusa และใช้ route auth ของ Medusa เหมือนเดิม
 - **D8 ชวนเพิ่มเพื่อน OA** (Q-R60-9): (ก) **Add friend option = On (normal)** ของ LIFF app — checkbox บนหน้ายินยอม ไม่เพิ่มขั้น · (ข) On (aggressive) — แทรกหน้าเพิ่มเพื่อนแยก ·
   (`bot_prompt` ของ OAuth เว็บไม่ใช้แล้วเพราะไม่มี flow นั้น)
-- **D9 ยืนยันอีเมลที่กรอกเอง** (Q-R60-6): (ก) **Auth verification ของ Medusa (`entity_type: "line_email"`) + subscriber ส่งอีเมล + route ของเรายืนยันรหัสใน session ของ identity เดียวกันแล้วตั้ง
-  `user_metadata.email`** — `validateCustomerAccountCreation` ตรวจต่อเอง · (ข) `authVerificationsPerActor` — gate ด้วย `sub` · (ค) ระบบรหัสของเราเอง — ซ้ำของ Medusa
+- **D9 ยืนยันอีเมลที่กรอกเอง** (Q-R60-6): ข้อเท็จจริงจาก source 2.23.1 — `TokenVerificationProvider.confirm` (`auth/dist/providers/verification/token.js:52-76`) หาแถวจาก
+  `provider_metadata.token_hash` อย่างเดียว ไม่ใช้ `auth_identity_id` และตั้ง `verified_at` ทันที; `POST /auth/verification/confirm` เปิดแบบ `allowUnauthenticated` (`api/auth/middlewares.js:153-160`);
+  `POST /auth/verification/request` รับ `entity_id` อะไรก็ได้; `IAuthModuleService` ไม่มี update/delete verification แต่มี `listAuthVerifications`/`listAndCountAuthVerifications`; hash = `sha256` hex ของรหัส
+  (`auth/dist/utils/verification-token.js:12-14`) · (ก) **ใช้ `requestVerificationWorkflow`/`confirmAuthVerification` ของ Medusa ผ่าน route ของเราเท่านั้น**: ก่อน confirm หาแถวจาก `token_hash`
+  แล้วตรวจว่าเป็นของ identity ผู้เรียก, `line_email`, ยังไม่ verified — ไม่ผ่านไม่เรียก confirm (แถวไม่ถูกแตะ); ตั้ง `user_metadata.email` ก่อนแล้ว confirm เป็น step สุดท้าย (confirm ล้ม = ถอยอีเมล);
+  ปิด route request/confirm ของ Medusa สำหรับ `line_email`; อีเมลตั้งได้ทางนี้ทางเดียว (ไม่อ่าน `verified_at` เพื่อให้สิทธิ์) · (ข) `authVerificationsPerActor` — gate ด้วย `sub` ·
+  (ค) ระบบรหัส/ตารางของเราเอง — ซ้ำของ Medusa · รูปแบบส่ง: (1) **รหัสอย่างเดียว** (ผู้ใช้วางรหัส 43 ตัวในหน้าเดิมที่มี session ของ LINE) · (2) ลิงก์ยืนยันในอีเมล
 
 ## Decision
 - D1 = (ค), D2 = (ก), D3 = (ก) — owner ตัดสิน Q-R60-5 = (ก) วันที่ 2026-12-12 หลังได้รับแจ้งว่า unique `(entity_id, provider)` ทำให้ "คนละ auth identity" ตามคำตัดสินเดิมทำตรงตัวไม่ได้,
-  D4 = (ก), D5 = (ก), D7 = (ก) (owner 2026-12-12 รอบสอง), D8 = (ก), D9 = (ก)
+  D4 = (ก), D5 = (ก), D7 = (ก) (owner 2026-12-12 รอบสอง), D8 = (ก), D9 = (ก) + รูปแบบ (1) รหัสอย่างเดียว (owner 2026-12-12) — ไม่ใช้ลิงก์เพราะบนมือถือลิงก์มักเปิดใน
+  browser อื่นที่ไม่มี session ของ LINE (ยืนยันใน session ของเจ้าของไม่ได้), ระบบสแกนลิงก์ของอีเมลอาจเปิดลิงก์เอง และรหัสใน URL อาจหลุดลง log; ช่องกรอกรับการวางรหัส 43 ตัว
+  (ไม่มี `inputMode="numeric"`, ไม่จำกัด 6 ตัว) และอีเมลแสดงรหัสในกล่องความกว้างคงที่ให้คัดลอกง่าย
 - ใช้การตรวจของ Medusa ที่ `POST /store/customers` ตามเดิม เพิ่มแค่ guard "identity LINE ไม่มีอีเมล"; affiliate ตรวจใน workflow ของเรา
 - แอดมินคงค่าเริ่มต้น `authMethodsPerActor.user = ["emailpass"]` ของ Medusa (มี integration regression)
 - `LINE_API_BASE_URL` override ได้เฉพาะนอก production หรือ `ALLOW_TEST_PROVIDERS=true` (ADR-010) เพื่อชี้ CI ไป verify จำลอง; staging/prod ที่ใช้ LINE จริงห้ามตั้ง; smoke test LINE จริงเป็นขั้น manual
@@ -50,6 +57,12 @@ Status: proposed (2026-12-12, รอบ 60) — spec `docs/spec/11-line-login.md
 - **ต้องยืนยันอีเมลที่กรอกเอง (Q-R60-6)** เพราะ (1) บัญชี LINE อย่างเดียวไม่มี identity emailpass จึงรีเซ็ตรหัสผ่านไม่ได้ — ถ้าไม่ยืนยัน ผู้โจมตีกรอกอีเมลของเหยื่อแล้วจองอีเมลนั้นได้ถาวร
   (unique `email`+`has_account`, `Affiliate.email` unique) เจ้าของจริงสมัคร/กู้คืนไม่ได้; (2) spec 05 กฎ 13 ให้ `Affiliate.email` มาจาก identity เพื่อให้กฎ 12 (ไม่ให้ค่าคอมจากการซื้อเอง) เทียบกับอีเมล
   ที่เป็นของ affiliate จริง — อีเมลที่ไม่ยืนยันทำให้ใส่อีเมลคนอื่นแล้วซื้อด้วยอีเมลตัวเองรับค่าคอมได้
-- `validateCustomerAccountCreation` ข้ามการเทียบเมื่อ identity ไม่มีอีเมล → guard ของเรา (spec 11 กฎ 7c) ต้องอยู่ตราบที่ Medusa ยังทำแบบนี้ (ตรวจตอน bump)
+- กลไกยืนยันอีเมล (D9 ก): รหัสที่ identity อื่นยืนยันแทน หรือแถวที่ verified จากทางอื่น ใช้ตั้งอีเมลไม่ได้ เพราะเราตรวจเจ้าของจาก `token_hash` ก่อน confirm และไม่มีทางตั้งอีเมลจาก `verified_at`;
+  พึ่งการ filter JSON `provider_metadata` ของ `listAuthVerifications` และรูปแบบ hash ของ provider `token` — ตอน bump Medusa ต้องรัน integration AC-346 (helper hash มี test เทียบกับแถวจริง)
+- การขอรหัสทำให้ผู้มีบัญชี LINE สั่งให้ร้านส่งอีเมลไปที่อยู่ใดก็ได้ (ไม่เหมือน reset-password ที่ส่งเฉพาะอีเมลที่มีบัญชี) — จำกัด ≤ 3 ที่อยู่ต่อ identity และห่าง ≥ 120 วิต่อที่อยู่ (spec 11 กฎ 7b);
+  สร้างบัญชี LINE ใหม่เพื่อเลี่ยงเพดานยังทำได้ — ความเสี่ยงที่เหลือจนมี rate limit ทั่วไป (OPS-3b)
+- ความเสี่ยงที่ยอมรับ: id_token ของ LIFF ไม่มี nonce ของเรา ใช้ซ้ำได้จนถึง `exp` และ `aud` (= channel id) ใช้ร่วมทุก LIFF app ใน channel — ผู้ที่ได้ id_token ไปล็อกอินแทนได้ช่วงนั้น
+  (บรรเทา: ส่งใน POST body, `liff.logout()` บน browser ภายนอกหลังแลก/ล้ม, ไม่ log)
+- `validateCustomerAccountCreation` ข้ามการเทียบเมื่อ identity ไม่มีอีเมล → guard ของเรา (spec 11 กฎ 7d) ต้องอยู่ตราบที่ Medusa ยังทำแบบนี้ (ตรวจตอน bump)
 - `setAuthAppMetadataStep({ value: null })` ไม่ลบ key → step ลบ key ของเรา (spec 11 กฎ 11)
 - login ขึ้นกับ uptime ของ `api.line.me` (timeout 10 วิ); ถ้าภายหลังใช้ `@medusajs/auth-oidc` กับ IdP อื่น ต้องตรวจ license และ alg ก่อน

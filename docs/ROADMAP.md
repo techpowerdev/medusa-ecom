@@ -49,26 +49,28 @@
 
 ## รอบ 60 — LINE Login ผ่าน LIFF SDK (browser + LINE app) (owner สั่ง 2026-12-12)
 
-ที่มา: เป้าหมาย owner + คำตัดสิน Q-R60-1..10 และ "LIFF SDK อย่างเดียว" (spec 11 หัวข้อ "คำตัดสิน owner") · ADR-048 proposed · AC-321–AC-349 ·
+ที่มา: เป้าหมาย owner + คำตัดสิน Q-R60-1..10 และ "LIFF SDK อย่างเดียว" (spec 11 หัวข้อ "คำตัดสิน owner") · ADR-048 proposed · AC-321–AC-352 ·
 Depends "spec" = PR เอกสารนี้ merge + ADR-048 accepted · แอดมิน (actor `user`) คง emailpass อย่างเดียว
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
 | LINE-1 | 11 | provider `line` (id_token → verify ของ LINE) | spec | — | ☐ |
 | LINE-2 | 11 | ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง | LINE-1 | — | ☐ |
-| LINE-3 | 11 | ยืนยันอีเมล customer (Auth verification ของ Medusa) + guard | LINE-2 | — | ☐ ∥ |
-| LINE-4 | 11, 05 | affiliate: แหล่งอีเมล + ยืนยัน + ตรวจซ้ำ | LINE-3 | — | ☐ |
+| LINE-3a | 11 | ขอรหัสยืนยันอีเมล: route + เพดาน + subscriber + ปิด route ของ Medusa | LINE-2 | — | ☐ ∥ |
+| LINE-3b | 11 | ยืนยันรหัส (ตรวจเจ้าของก่อน confirm) + guard `POST /store/customers` | LINE-3a | — | ☐ |
+| LINE-4 | 11, 05 | affiliate: แหล่งอีเมล + ยืนยัน + ตรวจซ้ำ | LINE-3b | — | ☐ |
 | LINE-5a | 11 | เชื่อม LINE + สถานะ (customer + affiliate) | LINE-2 | — | ☐ ∥ |
 | LINE-5b | 11 | ยกเลิกเชื่อม (customer + affiliate) | LINE-5a | — | ☐ |
-| LINE-6a | 11 | หน้า LINE ร้าน (LIFF) + ปุ่ม + login + เครื่องใช้ร่วม + CI | LINE-2 | ✓ | ☐ ∥ |
-| LINE-6b | 11 | สมัครด้วย LINE: สร้างทันที/ยืนยันอีเมล/บัญชีซ้ำ | LINE-3, LINE-6a | ✓ | ☐ |
+| LINE-6a | 11 | หน้า LINE ร้าน (LIFF) + ปุ่ม + login + ทางล้ม + CI | LINE-2 | ✓ | ☐ ∥ |
+| LINE-6c | 11 | เครื่องใช้ร่วม + SDK โหลดเฉพาะหน้า LINE | LINE-6a | ✓ | ☐ |
+| LINE-6b | 11 | สมัครด้วย LINE: สร้างทันที/ยืนยันอีเมล/บัญชีซ้ำ | LINE-3b, LINE-6c | ✓ | ☐ |
 | LINE-7 | 11 | โปรไฟล์ customer: เชื่อม/ยกเลิก | LINE-5b, LINE-6b | ✓ | ☐ ∥ |
 | LINE-8a | 11 | portal: หน้า LINE + หน้ากรอกข้อมูลสมัคร | LINE-4, LINE-6b | ✓ | ☐ ∥ |
 | LINE-8b | 11 | portal: เชื่อม/ยกเลิกใน Profile | LINE-5b, LINE-8a | ✓ | ☐ |
 | LINE-11 | 11 | `production.md`: ค่า LINE console, smoke test, go-live | LINE-2, LINE-6a | — | ☐ ∥ |
 
-- ลำดับ: LINE-1 → LINE-2 → {3, 5a, 6a} ∥ → 4, 5b, 6b, 11 → {7, 8a} → 8b · ไม่มี LINE-9/10/12 (LIFF อยู่ในหน้า LINE ของ 6a/8a)
-- ไฟล์ร่วม: `src/api/middlewares.ts` LINE-3/4/5a/5b · `lib/data/line-auth.ts` LINE-6a → 6b → 8a · `ci.yml` LINE-6a · `medusa-config.ts` LINE-2
+- ลำดับ: LINE-1 → LINE-2 → {3a, 5a, 6a} ∥ → {3b, 5b, 6c, 11} → {4, 6b} → {7, 8a} → 8b · ไม่มี LINE-9/10/12 (LIFF อยู่ในหน้า LINE ของ 6a/8a)
+- ไฟล์ร่วม: `src/api/middlewares.ts` LINE-3a/3b/4/5a/5b · `lib/data/line-auth.ts` LINE-6a → 6c → 6b → 8a · `ci.yml` LINE-6a · `medusa-config.ts` LINE-2
 - งาน owner ก่อน smoke test: ค่า LINE console ตาม spec 11 หัวข้อ "Env" (LIFF endpoint 2 แอป, scope, Add friend option, Linked OA, Email address permission)
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
@@ -497,7 +499,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 | รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | 🚀 | 18 🚀 (#733–#757; เอกสาร #710, #750, #752) | ADR-043 (+ ภาคผนวก ก/ข)/044 accepted 2026-12-02; train R57-a 🚀 v0.6.0; ที่เหลือ 🚀 v0.7.0 (#760) |
 | รอบ 58 บั๊กลูกค้าเห็นจาก backlog | 01, 06, 09 | 🚀 | 8 🚀 (#764–#773; เอกสาร #762, #763, #768, #772, #774) | ADR-045 (+ ภาคผนวก ก/ข) accepted 2026-12-07; v0.7.1 (#775) |
 | รอบ 59 รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน | 01, 02, 03, 06, 07, 09 | 🚀 | 16 🚀 + 3 ✕ (#779–#799; เอกสาร #777, #778, #790, #794, #801) | ADR-047 (+ ภาคผนวก) accepted 2026-12-08; ✕ PAY-35a/35b, FS-45; v0.8.0 (#802) |
-| รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☐ | 12 ☐ | ADR-048 proposed 2026-12-12 |
+| รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☐ | 14 ☐ | ADR-048 proposed 2026-12-12 |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 
