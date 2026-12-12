@@ -58,7 +58,9 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - `link-auth-identity` (customer + affiliate): `resolveLineIdentityStep` (`authModule.authenticate("line", { body: { id_token } })` → identity — **ก่อน** ถือ lock ใดๆ, กฎ 4a) →
   `acquireLockStep(["auth-link:<actor_type>:<actor_id>", "auth-link:<auth_identity_id>"])` (ลำดับตายตัว) → `validateLinkableStep` → `setAuthAppMetadataStep` (compensation ลบ key) → `releaseLockStep`
 - `unlink-line-identity`: lock `auth-link:<actor_type>:<actor_id>` → `validateUnlinkableStep` → `removeAuthAppMetadataKeyStep` (custom; compensation คืนค่าเดิม) → release
-- `request-line-email-verification`: lock `auth-link:<auth_identity_id>` → `validateLineEmailRequestStep` (กฎ 7a–7b) → `requestVerificationWorkflow` ของ Medusa (as step;
+- `request-line-email-verification`: normalize อีเมลก่อน → `acquireLockStep({ key: ["auth-link:<auth_identity_id>", "line-email:<อีเมลที่ normalize แล้ว>"] })` ครั้งเดียว ลำดับตายตัว
+  (`acquireLockStep` ของ 2.23.1 รับ `key` เป็น array — `core-flows/dist/locking/steps/acquire-lock.js:19-36`; ไม่มี workflow ใดถือ `line-email:*` แล้วรอ `auth-link:*` จึงไม่เกิดวงรอ;
+  ไม่เรียก provider `line` ภายใน lock — กฎ 4a) → `validateLineEmailRequestStep` (กฎ 7a–7b — การนับและการสร้างแถวอยู่ใน lock เดียวกัน) → `requestVerificationWorkflow` ของ Medusa (as step;
   `code_provider: "line_otp"`, `entity_type: "line_email"`) → release
 - `confirm-line-email` (กฎ 7c): lock `auth-link:<auth_identity_id>` → `findActiveLineEmailVerificationStep` (แถว `line_otp` ของผู้เรียกที่ยังไม่ verified และไม่ superseded — ไม่มี → throw
   `LINE_EMAIL_VERIFICATION_INVALID`) → `setLineIdentityEmailStep` (อ่าน `user_metadata` ล่าสุดแล้วตั้งเฉพาะ `email` = `entity_id` ของแถว + `email_source: "verified"`; compensation คืน**เฉพาะสอง key นี้**) →
@@ -117,7 +119,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
      อีเมลต้องผ่าน `isEmail` หลัง `normalizeEmail` ไม่งั้น 400 `LINE_EMAIL_INVALID` (ค่าที่ normalize แล้วคือ `entity_id`)
    - 7b เพดาน (ใน `validateLineEmailRequestStep`, นับด้วย `listAndCountAuthVerifications`) — เกินข้อใด → 400 `LINE_EMAIL_VERIFICATION_LIMIT` ไม่ส่งอีเมล:
      (1) ต่อ identity: อีเมลต่างกันได้ไม่เกิน 3; ขอซ้ำอีเมลเดิมได้เมื่อ `requested_at` เก่ากว่า 120 วิ; ไม่เกิน `max_requests` = 5 ครั้งต่ออีเมลใน 24 ชม. (`request_count` ของ provider นับใหม่ทุก 24 ชม. — ไม่ล็อกถาวร)
-     (2) **ต่ออีเมลข้ามทุก identity**: identity อื่นที่ขอ OTP ให้อีเมลเดียวกันภายใน 24 ชม. (`{ entity_id, entity_type: "line_email", requested_at: { $gte: now − 24h } }` ไม่นับแถวของผู้เรียก) ต้องไม่เกิน 2
+     (2) **ต่ออีเมลข้ามทุก identity** (นับใน lock `line-email:<อีเมล>` ของ workflow — คำขอพร้อมกันของหลาย identity ถูก serialize จึงนับไม่ตก): identity อื่นที่ขอ OTP ให้อีเมลเดียวกันภายใน 24 ชม. (`{ entity_id, entity_type: "line_email", requested_at: { $gte: now − 24h } }` ไม่นับแถวของผู้เรียก) ต้องไม่เกิน 2
      (รวมผู้เรียก ≤ 3 identity) — กันคนมีบัญชี LINE N บัญชีเดา OTP ของอีเมลเหยื่อได้ 25N ครั้ง (builder ยืนยันว่า filter `entity_id` + operator `$gte` บน `requested_at` ใช้ได้กับ
      `listAndCountAuthVerifications` ของ 2.23.1 ด้วย integration — ถ้าไม่ได้ให้หยุดและรายงาน planner)
      ผลรวม: ต่ออีเมลใน 24 ชม. เดาได้ ≤ 3 identity × 5 คำขอ × 5 ครั้งผิด = 75 ครั้ง (โอกาสเดาถูก ≈ 7.5×10⁻⁵ ต่อวัน)
@@ -228,7 +230,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-344 (LINE-8a, กฎ 12) e2e: เปิด `/th?liff.state=%2Faffiliate%2Fline%2Fproducts` + affiliate ผูกแล้ว → `/th/affiliate/line/products` → `/th/affiliate/products` login แล้ว (LIFF ID เดียวกับร้าน);
   LINE ใหม่ → `affiliate-line-complete-form`; ไม่มี `_medusa_jwt`
 - AC-345 (LINE-11) unit: ทุกชื่อในหัวข้อ "Env" อยู่ใน `docs/ops/production.md`; ชื่อ backend ใน `apps/backend/.env.example`, storefront ใน `apps/storefront/.env.example`; `production.md` มีค่า LINE console ตามหัวข้อ
-  "Env" (endpoint `/th` ตัวเดียว, deep link สองแบบ, scope, Linked OA), คำเตือนว่าหมุน `JWT_SECRET` แล้ว OTP ที่ค้างใช้ไม่ได้ (≤ 15 นาที), ขั้นกู้คืนเมื่อผู้ใช้ติดเพดาน OTP
+  "Env" (endpoint `/th` ตัวเดียว, deep link สองแบบ, scope, Linked OA), คำเตือนว่าหมุน `JWT_SECRET` แล้ว OTP ที่ค้างใช้ไม่ได้ (≤ 15 นาที), ขั้นตรวจว่าอีเมลถูกกันอยู่ (query แถว `auth_verification` ที่ `entity_type = 'line_email'` และ `entity_id` = อีเมล ดู `auth_identity_id`, `requested_at`,
+  `provider_metadata->>'request_count'`/`attempts` — แสดงเฉพาะจำนวนและเวลา ไม่คัดลอกอีเมลลง log/ticket) และขั้นกู้คืนเมื่อผู้ใช้ติดเพดาน OTP
   (รอครบ 24 ชม. — ไม่ต้องแก้ DB), smoke test LINE จริง (browser ภายนอก + LINE app iOS/Android, ร้าน + portal), คำเตือนห้ามตั้ง `LINE_API_BASE_URL`/`NEXT_PUBLIC_LIFF_STUB`
   บน staging/prod, แถว go-live
 - AC-346 (LINE-3c, กฎ 7c, 7e) integration: identity A และ B (LINE ไม่มีอีเมล) — A ขอ OTP ของ `typed@example.com`:
@@ -247,7 +250,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-350 (LINE-3b, กฎ 7a–7b) integration: `/store/customers/line-email/request` `{ email: " Typed@Example.COM " }` → 200 แถว `entity_id = "typed@example.com"`, `code_provider = "line_otp"` และ notification
   1 รายการถึงอีเมลนั้นมีเลข 6 หลัก; `{ email: "not-an-email" }` → 400 `LINE_EMAIL_INVALID`; ขอซ้ำภายใน 120 วิ → 400 `LINE_EMAIL_VERIFICATION_LIMIT` notification ไม่เพิ่ม; ขออีเมลเดิมครั้งที่ 6 (fixture
   `requested_at` เก่า แต่ `window_started_at` ภายใน 24 ชม.) → 400 code เดียวกัน; `window_started_at` เก่ากว่า 24 ชม. → 200 และ `request_count` = 1; อีเมลที่ 4 ต่างกัน → 400 code เดียวกัน;
-  identity LINE 3 ตัวขออีเมลเดียวกันภายใน 24 ชม. → สำเร็จ, ตัวที่ 4 → 400 `LINE_EMAIL_VERIFICATION_LIMIT` notification ไม่เพิ่ม; แถวของ identity อื่นที่ `requested_at` เก่ากว่า 24 ชม. ไม่นับ;
+  identity LINE 3 ตัวขออีเมลเดียวกันภายใน 24 ชม. → สำเร็จ, ตัวที่ 4 → 400 `LINE_EMAIL_VERIFICATION_LIMIT` notification ไม่เพิ่ม; identity LINE ที่ไม่เคยขอ 5 ตัวยิง request อีเมลเดียวกัน
+  **พร้อมกัน** → สำเร็จ ≤ 3 ที่เหลือ 400 `LINE_EMAIL_VERIFICATION_LIMIT` และ notification ถึงอีเมลนั้น ≤ 3; แถวของ identity อื่นที่ `requested_at` เก่ากว่า 24 ชม. ไม่นับ;
   identity emailpass หรือ identity LINE ที่ผูก customer แล้ว → 400 `LINE_EMAIL_NOT_ALLOWED`
 - AC-351 (LINE-8a, กฎ 20c) e2e: customer emailpass `a@x.com` ที่ไม่มี affiliate → portal ด้วย LINE อีเมล `a@x.com` → สมัคร affiliate สำเร็จ; customer `a@x.com` ยังล็อกอินร้านด้วยรหัสผ่านได้ และ identity LINE ไม่มี `customer_id`
 - AC-352 (LINE-6b, กฎ 13a) e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ไปทางสมัคร (`/th/account` บัญชีใหม่ หรือ `line-complete-form`) ไม่ใช่บัญชี A
@@ -264,7 +268,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-356 (LINE-11, กฎ 15) unit (ต่อ AC-345): `production.md` มี Add friend option = On (aggressive), scope `profile` และขั้น smoke test "`getFriendship` บน browser ภายนอกและใน LINE app (เพื่อน/ไม่เป็นเพื่อน/บล็อก)"
 
 ## Non-functional (concurrency, idempotency, scale, observability)
-- concurrency: link/unlink/ขอ/ยืนยันอีเมลใช้ lock `auth-link:*` (ลำดับตายตัว); provider `line` ใช้ lock เดียวกันตอนอัปเดต identity (กฎ 4a — ไม่ซ้อน); ตัวนับ `attempts` ถูก serialize ด้วย lock ของ workflow;
+- concurrency: link/unlink/ขอ/ยืนยันอีเมลใช้ lock `auth-link:*` (ลำดับตายตัว); ขอ OTP ถือ `[auth-link:<identity>, line-email:<อีเมล>]` ใน `acquireLockStep` ครั้งเดียว ทำให้เพดานข้าม identity
+  (กฎ 7b(2)) ไม่หลุดเมื่อยิงพร้อมกัน — ลำดับ lock ทั้งระบบ: `auth-link:<actor>:<id>` → `auth-link:<identity>` → `line-email:<อีเมล>`; provider `line` ใช้ lock เดียวกันตอนอัปเดต identity (กฎ 4a — ไม่ซ้อน); ตัวนับ `attempts` ถูก serialize ด้วย lock ของ workflow;
   สร้าง customer ซ้ำกันด้วยการตรวจของ Medusa + unique `email`/`has_account` + `setAuthAppMetadataStep` ที่ throw เมื่อมี key
 - idempotency: แลก id_token ซ้ำได้ (อัปเดตแค่ `user_metadata`); OTP ใช้ครั้งเดียว และตั้งอีเมลได้ทาง `confirm` ของเราเท่านั้น
 - scale: ไม่มี state ฝั่ง server; เรียก LINE verify 1 ครั้งต่อ login, timeout 10 วิ
