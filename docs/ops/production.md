@@ -106,6 +106,7 @@ backend ที่ `NODE_ENV=production` (image ตั้งให้แล้ว
 - `EVOUCHER_ENCRYPTION_KEY` ว่างหรือไม่ใช่ 64 hex (กุญแจเข้ารหัส code/PIN ของ e-voucher, `openssl rand -hex 32`, OPS-21) — `ALLOW_TEST_PROVIDERS=true` ไม่ปิด guard นี้
 - ขาด `AFFILIATE_TOKEN_SECRET` (secret ของ cookie `aff`, spec 05 กฎ 22)
 - `STOREFRONT_URL` ไม่ใช่ URL `http(s)://` ที่ parse ได้ (ลิงก์ชำระเงินในอีเมล group buy ของ GB-4)
+- ตั้ง `LINE_API_BASE_URL` (verify จำลองของ LINE, spec 11 กฎ 5) — ยกเว้นตั้ง `ALLOW_TEST_PROVIDERS=true`; staging/prod ที่ใช้ LINE จริงห้ามตั้งเลย (หัวข้อ "LINE Login (spec 11, ADR-048)")
 
 นอก production ตัวแปรสองตัวหลังที่ว่างจะ log warning ครั้งเดียวตอนบูต (ไม่ log ต่อ request)
 production ที่ไม่ตั้ง `EVOUCHER_ADMIN_EMAIL` หรือ `OPS_ALERT_EMAIL` ยังบูตได้ แต่ log warning ตัวละครั้งตอนบูต และอีเมลแจ้งเตือนถูกข้าม (spec 02 กฎข้อ 9, ADR-015)
@@ -154,6 +155,82 @@ endpoint สมัคร event ตามรายการด้านล่า�
 | `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` | publishable key จาก admin (Settings → Publishable API Keys) | ว่าง → `check-env-variables.js` ทำให้ build ล้ม; key ผิด → store API ตอบ 400 |
 | `NEXT_PUBLIC_DEFAULT_REGION` | `th` | ค่าเริ่มต้น `dk` (ร้านไม่มี region นี้) → middleware และ URL หลักของ SEO ใช้ country แรกที่ API คืนแทน — ร้านเพิ่ม region เมื่อไรอาจเปลี่ยน country เริ่มต้นเอง |
 | `NEXT_PUBLIC_STRIPE_KEY` | publishable key **live** (`pk_live_…`) ของบัญชีเดียวกับ `STRIPE_API_KEY` | ว่าง → หน้าชำระเงินแสดง error แทนฟอร์มบัตร/พร้อมเพย์; คนละบัญชี/mode กับ backend → จ่ายเงินไม่ผ่าน |
+| `NEXT_PUBLIC_LINE_LOGIN_ENABLED` | `true` เมื่อตั้งค่า LINE ครบตามหัวข้อ "LINE Login (spec 11, ADR-048)" | ไม่ตั้ง → ไม่มีปุ่ม/หน้า LINE (ล็อกอินด้วยอีเมลอย่างเดียว) |
+| `NEXT_PUBLIC_LINE_LIFF_ID` | LIFF ID ของ LIFF app ตัวเดียว (endpoint `${STOREFRONT_URL}/th`) | ผิด/ว่างขณะเปิดปุ่ม → หน้า LINE แสดง error ล็อกอินด้วย LINE ไม่ได้ |
+
+`NEXT_PUBLIC_LIFF_STUB` เป็น build arg ของ CI e2e เท่านั้น — ห้ามส่งตอน build image staging/prod (หัวข้อ "LINE Login (spec 11, ADR-048)")
+
+## LINE Login (spec 11, ADR-048)
+ลูกค้าและ affiliate ล็อกอิน/สมัครด้วย LINE ผ่าน LIFF SDK ทั้งบน browser ภายนอกและใน LINE app (ไม่มี OAuth redirect ฝั่ง server — ADR-048 D1/D7)
+ไม่ตั้ง env ของ LINE = ไม่มี provider `line` และไม่มีปุ่ม/หน้า LINE (ล็อกอินด้วยอีเมลใช้ได้ตามเดิม); แอดมิน (actor `user`) ใช้ emailpass อย่างเดียวเสมอ
+
+### LINE Developers console
+owner ตั้งใน LINE Developers console ก่อนเปิด env (ค่าเหล่านี้ไม่มีในโค้ด):
+- LINE Login channel: **Channel ID** → `LINE_CHANNEL_ID` ของ backend (ใช้ตรวจ `client_id` ตอน verify id_token); **Email address permission** ต้องได้รับอนุมัติ
+  (ไม่มี → LINE ไม่ส่งอีเมล ผู้ใช้ทุกคนต้องกรอกอีเมลและยืนยัน OTP เอง); สถานะ channel = **Published** (Developing = ล็อกอินได้เฉพาะ tester ของ channel)
+- **Linked LINE Official Account** ของ channel = OA ของร้าน (Add friend option และ `liff.getFriendship()` อ้าง OA ตัวนี้)
+- LIFF app **ตัวเดียว** ใช้ร่วมร้าน + portal (D4): Endpoint URL = `${STOREFRONT_URL}/th` (เช่น `https://shop.example.com/th` — โดเมนเดียวกับ `NEXT_PUBLIC_BASE_URL`),
+  Scopes = `openid` `email` `profile` (`profile` จำเป็นต่อ `liff.getFriendship()` — กฎ 15), **Add friend option = On (aggressive)** (ชวนเป็นเพื่อน OA หลังหน้าขอความยินยอม
+  แต่ไม่บังคับ — D8); LIFF ID → `NEXT_PUBLIC_LINE_LIFF_ID` ของ storefront
+- rich menu/ลิงก์ของ OA (deep link — LINE เปิด endpoint พร้อม `liff.state` แล้ว SDK พาไปหน้า LINE ตาม path, กฎ 12a):
+  ลูกค้า `https://liff.line.me/<LIFF ID>/line`, affiliate `https://liff.line.me/<LIFF ID>/affiliate/line`
+  (ต่อ path ปลายทางได้ เช่น `https://liff.line.me/<LIFF ID>/line/store` → หลังล็อกอินไป `/th/store`)
+
+### Env
+| ที่ | ชื่อ | ค่า prod |
+|---|---|---|
+| backend (server + worker) | `LINE_CHANNEL_ID` | Channel ID ของ LINE Login channel; ว่าง = ไม่มี provider `line` |
+| backend | `JWT_SECRET` (ของเดิม) | กุญแจย่อย HMAC/เข้ารหัสของ OTP derive จากค่านี้ (กฎ 7c — ไม่มี env ใหม่); ดู "หมุน `JWT_SECRET`" |
+| storefront build arg | `NEXT_PUBLIC_LINE_LOGIN_ENABLED` | `true` = แสดงปุ่ม LINE และเปิดหน้า `/th/line`, `/th/affiliate/line` |
+| storefront build arg | `NEXT_PUBLIC_LINE_LIFF_ID` | LIFF ID ของ LIFF app ตัวเดียวข้างบน |
+
+env ทดสอบเท่านั้น — **ห้ามตั้งบน staging/prod ที่ใช้ LINE จริง** (`check:go-live` ล้มเมื่อมีค่า):
+- `LINE_API_BASE_URL` (backend, ค่าเริ่มต้น `https://api.line.me`) — ชี้ verify ไป verify จำลองของ CI; ห้ามตั้งบน staging/prod แม้ตั้ง `ALLOW_TEST_PROVIDERS=true`
+  (production ที่ตั้งโดยไม่มี flag นั้น = บูตไม่ขึ้น — กฎ 5; ตั้งบน staging ที่ใช้ LINE จริง = verify id_token จริงไม่ผ่าน ล็อกอินด้วย LINE ไม่ได้)
+- `NEXT_PUBLIC_LIFF_STUB` (build arg storefront) — ใช้ LIFF จำลองแทน `@line/liff` เฉพาะ build ของ CI e2e; ห้ามตั้งบน staging/prod
+  (`Dockerfile`/`docker-compose.prod.yml` ไม่ส่งค่านี้ — กฎ 12h; หลุดไป = LINE login ใช้ไม่ได้ ต้อง build image storefront ใหม่)
+
+### หมุน `JWT_SECRET`
+กุญแจ HMAC ของ OTP (`HMAC(JWT_SECRET, "line-otp-v1")`) และกุญแจเข้ารหัส OTP ใน `notification.data.code` (`HMAC(JWT_SECRET, "line-otp-enc-v1")`) derive จาก `JWT_SECRET` (กฎ 7c)
+→ หมุน `JWT_SECRET` แล้ว OTP ที่ค้างอยู่ใช้ไม่ได้ทั้งหมด (confirm ได้ `LINE_EMAIL_VERIFICATION_INVALID`) และอีเมล OTP ที่ยังค้างในคิวถอดรหัสไม่ได้ — กระทบ ≤ 15 นาที (อายุ OTP)
+ผู้ใช้กด "ส่งรหัสใหม่" ได้เอง (ขอซ้ำอีเมลเดิมได้หลัง 120 วิ) ไม่ต้องแก้ DB; token ของ Medusa ที่ออกด้วยค่าเดิมก็ใช้ไม่ได้เช่นกัน (ทุกคนต้องล็อกอินใหม่) — หมุนพร้อมกันทั้ง server และ worker
+
+### อีเมลติดเพดาน OTP (`LINE_EMAIL_VERIFICATION_LIMIT`)
+เพดาน (กฎ 7b) นับในกรอบ 24 ชม.: ต่อ identity อีเมลต่างกัน ≤ 3, ขอซ้ำอีเมลเดิมได้หลัง 120 วิ, ≤ 5 คำขอต่ออีเมล (`request_count`); ต่ออีเมลข้ามทุก identity ≤ 3 identity
+ผู้ใช้แจ้งว่าขอรหัสไม่ได้ → ตรวจด้วย psql บน DB ของ prod (ใส่อีเมลผ่าน `\prompt` เพื่อไม่ให้อีเมลค้างใน shell history; ใช้อีเมลตัวเล็กตัดช่องว่างแบบที่ระบบ normalize):
+```sql
+\prompt 'อีเมล (ตัวเล็ก): ' email
+SELECT auth_identity_id, requested_at, verified_at,
+       provider_metadata->>'request_count' AS request_count,
+       provider_metadata->>'attempts' AS attempts,
+       provider_metadata->>'window_started_at' AS window_started_at
+FROM auth_verification
+WHERE entity_type = 'line_email' AND entity_id = :'email' AND deleted_at IS NULL
+ORDER BY requested_at DESC;
+```
+อ่านผล (แสดงเฉพาะ id ของ identity, จำนวนและเวลา — query ไม่ดึงคอลัมน์อีเมล): `auth_identity_id` ต่างกันที่ `requested_at` ภายใน 24 ชม. ≥ 3 = ติดเพดานต่ออีเมล;
+`request_count` ≥ 5 และ `window_started_at` ภายใน 24 ชม. = ติดเพดานคำขอ; `requested_at` ไม่ถึง 120 วิ = ขอถี่เกิน; `attempts` = 5 = รหัสนั้นถูกล็อก (ขอรหัสใหม่ได้ถ้ายังไม่ติดเพดาน)
+ไม่คัดลอกอีเมลลง log/ticket/แชต — บันทึกเฉพาะ `auth_identity_id`, จำนวนแถว และเวลา
+**กู้คืน: รอครบ 24 ชม.** นับจาก `requested_at`/`window_started_at` ที่เก่าที่สุดในกรอบ — เพดานหายเอง ไม่ต้องแก้ DB (ห้ามลบ/แก้แถว `auth_verification` เพื่อปลดเร็ว
+เพราะเพดานคือสิ่งที่กันการเดา OTP ของอีเมลคนอื่น — กฎ 7b); ระหว่างรอ ผู้ใช้ที่มีบัญชีอีเมล/รหัสผ่านอยู่แล้วล็อกอินด้วยอีเมลแล้วกด "เชื่อม LINE" ที่หน้าบัญชีได้
+
+### Smoke test กับ LINE จริง
+ทำบน staging (หรือ prod ก่อนประกาศเปิดร้าน) ด้วย LINE จริง (CI ใช้ LINE จำลองทั้งหมด — Q-R60-4) ทั้งบน browser ภายนอก (desktop + มือถือ) และใน LINE app iOS/Android
+ทั้งร้าน (`/th/line`) และ portal (`/th/affiliate/line`) ด้วยบัญชี LINE ทดสอบ; ห้ามแปะ id_token/OTP/อีเมลลง ticket
+1. ร้าน — browser ภายนอก: `/th/account` → ปุ่ม "เข้าสู่ระบบด้วย LINE" → หน้าล็อกอิน/ยินยอมของ LINE → กลับมาล็อกอินแล้ว; บัญชีใหม่ที่ LINE ไม่ส่งอีเมล → หน้า `line/complete` กรอกอีเมล →
+   ได้อีเมล OTP 6 หลัก → ใส่รหัส → สร้างบัญชีและล็อกอิน; ลองรหัสผิด (`LINE_EMAIL_VERIFICATION_INVALID`) และ "ส่งรหัสใหม่"
+2. ร้าน — LINE app iOS และ Android: เปิด deep link `https://liff.line.me/<LIFF ID>/line` จาก rich menu → ล็อกอินอัตโนมัติไม่ต้องกดปุ่ม;
+   deep link ที่มี path (`https://liff.line.me/<LIFF ID>/line/store`) ต้องผ่าน `liff.state` แล้วไปจบที่ `/th/store` ที่ล็อกอินแล้ว
+3. portal — ทำข้อ 1–2 ซ้ำด้วย `/th/affiliate/login` และ `https://liff.line.me/<LIFF ID>/affiliate/line` (สมัคร affiliate ด้วย LINE ต้องกรอกชื่อ/รหัสแนะนำ; token ของ portal ใช้กับร้านไม่ได้)
+4. Add friend option (On (aggressive)): ล็อกอินด้วยบัญชี LINE ที่ยังไม่เป็นเพื่อน OA บน browser ภายนอกและใน LINE app → หลังหน้ายินยอมต้องมีหน้าชวนเพิ่มเพื่อน OA ของร้าน;
+   ไม่เพิ่มเพื่อนแล้วยังล็อกอินต่อได้ (ไม่บังคับ — D8)
+5. `getFriendship` บน browser ภายนอกและใน LINE app ทั้งสามสถานะ — เพื่อน / ไม่เป็นเพื่อน / บล็อก OA: ล็อกอินทุกสถานะต้องสำเร็จ แล้วตรวจค่าที่บันทึกโดยไม่ดึงอีเมล:
+   `SELECT pi.user_metadata->>'line_friend' AS line_friend, pi.user_metadata->>'line_friend_checked_at' AS checked_at FROM provider_identity pi JOIN auth_identity ai ON ai.id = pi.auth_identity_id WHERE pi.provider = 'line' AND ai.app_metadata->>'customer_id' = '<cus_…>';`
+   คาด `true` / `false` / `false` และ `checked_at` เป็นเวลาล็อกอินล่าสุด (ถ้า browser ภายนอกได้ค่าว่าง = `getFriendship` ล้ม — ล็อกอินยังต้องผ่าน กฎ 15 — บันทึกผลลงข้อสังเกตของ go-live)
+6. เชื่อม/ยกเลิกเชื่อม: บัญชีอีเมล/รหัสผ่าน → หน้าบัญชี "เชื่อม LINE" → ล็อกอินด้วย LINE ครั้งถัดไปเข้าบัญชีเดิม; ยกเลิกเชื่อมแล้ว LINE เดิมกลายเป็นผู้ใช้ใหม่;
+   สมัครด้วย LINE ด้วยอีเมลที่มีบัญชีแล้ว → ข้อความ "อีเมลนี้มีบัญชีอยู่แล้ว…" (ไม่ auto-link)
+7. เครื่องใช้ร่วม: ล็อกอินร้านด้วยบัญชี A (อีเมล) แล้วเปิด deep link ด้วย LINE ของบัญชี B → ต้องเป็นบัญชี B และ cart ของ A ไม่ติดมา
+8. log ของ server/worker ช่วงทดสอบไม่มี id_token, OTP, อีเมล หรือชื่อ LINE (กฎ 6)
 
 ## Go-live checklist
 ทำครบทุกข้อก่อนเปิดร้านจริง และรันข้อ 4 ซ้ำหลังแก้ตั้งค่า payment ใน admin ทุกครั้ง (D1 ไม่กัน admin เปิด manual payment เองภายหลัง)
@@ -168,7 +245,7 @@ endpoint สมัคร event ตามรายการด้านล่า�
    pnpm --filter backend check:go-live      # ใน image: npx medusa exec ./src/scripts/check-go-live.ts
    ```
    ตรวจ `NODE_ENV=production`, `ALLOW_TEST_PROVIDERS` ไม่มีค่า ("ไม่ตั้ง" กับ "ตั้งเป็นค่าว่าง" นับเหมือนกัน ตามข้อ 3), `STRIPE_API_KEY` ไม่ว่างและไม่ขึ้นต้นด้วย `sk_test_`/`rk_test_`,
-   ไม่มี region ใดเปิด `pp_system_default` และ `datctype` ของ DB ไม่เป็น `C`/`POSIX` (ข้อ 10) — ไม่ผ่านข้อใดพิมพ์ `check:go-live FAIL ...` ทีละข้อและ exit code ≠ 0; ผ่านครบ exit 0
+   `LINE_API_BASE_URL`/`NEXT_PUBLIC_LIFF_STUB` ไม่มีค่า (ข้อ 18), ไม่มี region ใดเปิด `pp_system_default` และ `datctype` ของ DB ไม่เป็น `C`/`POSIX` (ข้อ 10) — ไม่ผ่านข้อใดพิมพ์ `check:go-live FAIL ...` ทีละข้อและ exit code ≠ 0; ผ่านครบ exit 0
    (region ที่ seed สร้างก่อน OPS-7 หรือ admin เปิดเองยังมี `pp_system_default` → ปิดใน admin → Settings → Regions แล้วรันใหม่)
 5. ค่าส่ง placeholder (Q-F1 ใน `docs/spec/01-core-medusa.md` ยังไม่ตัดสิน): seed ตั้งราคา shipping option "Standard" และ return option "Standard return" จาก `shipping_rate` (`DEFAULT_REGION_STORE_POLICIES`) = 10 THB placeholder — owner ตัดสินค่าจริงแล้วแก้ใน admin ก่อนเปิดร้าน (ราคาของ shipping option "Standard" และ "Standard return" แก้ที่ Settings → Locations & Shipping → location → service zone → shipping option นั้น → Edit prices; `shipping_rate` ที่หน้า storefront แสดงแก้ที่ Settings → Regions → region นั้น → Metadata — แก้ทั้งสองที่ให้ตรงกัน)
 6. บัญชี Stripe (live) เป็นนิติบุคคลไทยและเปิดใช้ PromptPay แล้ว (spec 06 Q1 — owner ยังไม่ยืนยัน 2026-11-09; ระหว่างนี้ใช้ test mode) — ตรวจใน Stripe Dashboard → Settings → Payment methods ว่า PromptPay เป็น "On" ก่อนเปิดร้าน
@@ -216,6 +293,9 @@ endpoint สมัคร event ตามรายการด้านล่า�
     ตรวจหลังอนุมัติ: refund พร้อมเพย์ 1 รายการไปยังอีเมลที่ไม่ใช่อีเมลบัญชี → refund เป็น `requires_action` (ไม่ error) และ job `refund-failure-scan` ไม่แจ้ง `REFUND_FAILED`
 17. build image storefront ด้วย `NEXT_PUBLIC_BASE_URL` = โดเมนจริงของหน้าร้าน (หัวข้อ "Storefront build args", AF-28) แล้วเปิด `/th/affiliate/profile`
     ด้วยบัญชี affiliate ทดสอบ → ลิงก์แนะนำเริ่มต้นต้องขึ้นต้นด้วยโดเมนนั้นตามด้วย `/th/r/<code>` และเปิดลิงก์ที่คัดลอกได้
+18. LINE Login (spec 11, ADR-048 — ข้ามได้ถ้ายังไม่เปิด LINE: ไม่ตั้ง `LINE_CHANNEL_ID`/`NEXT_PUBLIC_LINE_LOGIN_ENABLED`): ตั้งค่า console และ env ตามหัวข้อ "LINE Login (spec 11, ADR-048)";
+    `LINE_API_BASE_URL` และ `NEXT_PUBLIC_LIFF_STUB` ต้องไม่มีค่าบน server/worker (`check:go-live` ล้มเมื่อมีค่า) และไม่ถูกส่งเป็น build arg ของ image storefront;
+    ทำ "Smoke test กับ LINE จริง" ครบทุกข้อ (browser ภายนอก + LINE app iOS/Android, ร้าน + portal) แล้วบันทึกผลสถานะเพื่อน (`getFriendship`) บน browser ภายนอก
 
 ## หลัง go-live
 - widget `order-refund-blocked` (PAY-10) ขึ้นบนสุดของหน้า order ผ่าน system default layout ของ zone `order.details` (migration script

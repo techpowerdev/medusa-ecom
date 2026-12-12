@@ -232,11 +232,11 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   สำหรับ release/deploy ใน `.github/workflows/*` ไม่มี `NEXT_PUBLIC_LIFF_STUB` (มีได้เฉพาะ job e2e)
 - AC-344 (LINE-8a, กฎ 12) e2e: เปิด `/th?liff.state=%2Faffiliate%2Fline%2Fproducts` + affiliate ผูกแล้ว → `/th/affiliate/line/products` → `/th/affiliate/products` login แล้ว (LIFF ID เดียวกับร้าน);
   LINE ใหม่ → `affiliate-line-complete-form`; ไม่มี `_medusa_jwt`
-- AC-345 (LINE-11) unit: ทุกชื่อในหัวข้อ "Env" อยู่ใน `docs/ops/production.md`; ชื่อ backend ใน `apps/backend/.env.example`, storefront ใน `apps/storefront/.env.example`; `production.md` มีค่า LINE console ตามหัวข้อ
+- AC-345 (LINE-11) ☑ unit: ทุกชื่อในหัวข้อ "Env" อยู่ใน `docs/ops/production.md`; ชื่อ backend ใน `apps/backend/.env.example`, storefront ใน `apps/storefront/.env.example`; `production.md` มีค่า LINE console ตามหัวข้อ
   "Env" (endpoint `/th` ตัวเดียว, deep link สองแบบ, scope, Linked OA), คำเตือนว่าหมุน `JWT_SECRET` แล้ว OTP ที่ค้างใช้ไม่ได้ (≤ 15 นาที), ขั้นตรวจว่าอีเมลถูกกันอยู่ (query แถว `auth_verification` ที่ `entity_type = 'line_email'` และ `entity_id` = อีเมล ดู `auth_identity_id`, `requested_at`,
   `provider_metadata->>'request_count'`/`attempts` — แสดงเฉพาะจำนวนและเวลา ไม่คัดลอกอีเมลลง log/ticket) และขั้นกู้คืนเมื่อผู้ใช้ติดเพดาน OTP
   (รอครบ 24 ชม. — ไม่ต้องแก้ DB), smoke test LINE จริง (browser ภายนอก + LINE app iOS/Android, ร้าน + portal), คำเตือนห้ามตั้ง `LINE_API_BASE_URL`/`NEXT_PUBLIC_LIFF_STUB`
-  บน staging/prod, แถว go-live
+  บน staging/prod (และ `check:go-live` ล้มเมื่อ `LINE_API_BASE_URL` หรือ `NEXT_PUBLIC_LIFF_STUB` มีค่า — review #806), แถว go-live
 - AC-346 (LINE-3c, กฎ 7c, 7e) integration: identity A และ B (LINE ไม่มีอีเมล) — A ขอ OTP ของ `typed@example.com`:
   (1) B ส่ง OTP ของ A ที่ `/store/customers/line-email/confirm` → 400 `LINE_EMAIL_VERIFICATION_INVALID`, แถวของ A `attempts`/`verified_at` ไม่เปลี่ยน, `user_metadata` ของ A และ B ไม่เปลี่ยน;
   (2) A ส่ง OTP ถูก → 200 `user_metadata.email = "typed@example.com"`, `email_source = "verified"`; (3) OTP เดิมซ้ำ → 400; (4) `POST /auth/verification/confirm` ของ Medusa ด้วย `code_provider: "line_otp"`
@@ -268,7 +268,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   ไม่ส่ง/`"yes"`/`null` → สอง key คงค่าเดิม และ login สำเร็จ; key อื่น (`email`, `email_source`) ไม่ถูกแตะ; logger ไม่มีค่า `friend_flag`
 - AC-355 (LINE-6c, กฎ 15) ☑ e2e: stub `getFriendship` คืน `{ friendFlag: true }` → login แล้ว identity มี `line_friend = true` (อ่านผ่าน integration helper/admin query); stub `getFriendship` throw หรือค้างเกิน 3 วิ →
   login สำเร็จตามปกติ และ request ไป `/auth/customer/line` ไม่มี `friend_flag`; หน้า portal ส่งค่าเหมือนกัน (ส่วน portal ตรวจใน LINE-8a — หน้า portal ยังไม่มีใน LINE-6c)
-- AC-356 (LINE-11, กฎ 15) unit (ต่อ AC-345): `production.md` มี Add friend option = On (aggressive), scope `profile` และขั้น smoke test "`getFriendship` บน browser ภายนอกและใน LINE app (เพื่อน/ไม่เป็นเพื่อน/บล็อก)"
+- AC-356 (LINE-11, กฎ 15) ☑ unit (ต่อ AC-345): `production.md` มี Add friend option = On (aggressive), scope `profile` และขั้น smoke test "`getFriendship` บน browser ภายนอกและใน LINE app (เพื่อน/ไม่เป็นเพื่อน/บล็อก)"
 
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: link/unlink/ขอ/ยืนยันอีเมลใช้ lock `auth-link:*` (ลำดับตายตัว); ขอ OTP ถือ `auth-link:<identity>` แล้ว `line-email:<HMAC(อีเมล)>` (`acquireLockStep` สองครั้งเรียงกัน) ทำให้เพดานข้าม identity
@@ -313,7 +313,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-7 | ☐ โปรไฟล์ customer: เชื่อม/ยกเลิก + scope note | `modules/account/components/line-link`, e2e | ~250 | AC-339 | LINE-5b, LINE-6b | ✓ ∥ |
 | LINE-8a | ☐ portal: หน้า LINE (LIFF ID เดียวกัน) + `affiliate/line/complete` + กรณีผสม | `app/[countryCode]/affiliate/line/*`, `lib/data/affiliate-portal.ts`, e2e | ~400 | AC-340, 344, 351, AC-355 (portal) | LINE-4, LINE-6b | ✓ ∥ |
 | LINE-8b | ☐ portal: เชื่อม/ยกเลิกใน Profile | หน้า Profile, e2e | ~200 | AC-341 | LINE-5b, LINE-8a | ✓ |
-| LINE-11 | ☐ `production.md` (ค่า LINE console, deep link, smoke test, คำเตือน env ทดสอบ, go-live) + unit | `docs/ops/production.md`, `src/__tests__/line-env-docs.unit.spec.ts` | ~150 | AC-345, 356 | LINE-2, LINE-6a | — ∥ |
+| LINE-11 | ☑ `production.md` (ค่า LINE console, deep link, smoke test, คำเตือน env ทดสอบ, go-live) + `check:go-live` ตรวจ env ทดสอบของ LINE + unit | `docs/ops/production.md`, `src/scripts/check-go-live.ts`, `src/__tests__/line-env-docs.unit.spec.ts` | ~150 | AC-345, 356 | LINE-2, LINE-6a | — ∥ |
 
 - ลำดับ: LINE-1 → LINE-2 → {LINE-3a, LINE-5a, LINE-6a} ∥ → LINE-3b, LINE-5b, LINE-6c, LINE-11 → LINE-3c → LINE-4, LINE-6b → {LINE-7, LINE-8a} → LINE-8b
 - dependency ใหม่: `@line/liff` 2.32.0 (storefront, ADR-048 D5) — ก่อน push ตรวจ `npm view @line/liff@2.32.0 time` ว่าเผยแพร่เกิน 24 ชม. (pnpm `minimumReleaseAge`); ตามบันทึก release ของ LINE ออก 2026-11-09
