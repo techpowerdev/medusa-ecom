@@ -116,7 +116,7 @@ Payout
   `GET /affiliate/products?status=active|upcoming&page=` → สินค้าในโปรแกรมที่ published **หนึ่งรายการต่อสินค้า** (กฎ 29)
   (สินค้า, ราคา variant, รูป, % ค่าคอมมิชชัน, ชื่อโปรแกรม, starts_at/ends_at,
   `share_url` = `{storefront}/r/{code}?to=/products/{handle}`) เรียงตาม starts_at
-  Login ผ่าน `/auth/affiliate/emailpass`
+  Login ผ่าน `/auth/affiliate/emailpass` หรือ `/auth/affiliate/line` (รอบ 60 — spec 11; route เชื่อม/ยกเลิก LINE `/affiliate/me/line`)
   route `/store/*` ของ customer ไม่ถูกแก้ไข; ไม่จำเป็นต้องเป็น customer
   Response ของ portal ใช้ field ของ affiliate: `id, email, name, code, status, created_at` (ไม่มี `payout_info`); (รอบ 11, AF-13) `GET /affiliate/me` เพิ่ม
   `has_payout_info: boolean` ตาม Q5 (กฎ 34)
@@ -166,6 +166,7 @@ Payout
     ไม่รับ `email` ใน body เพื่อกันการปลอมอีเมลหลบกฎ 12 — (แก้รอบ 28 ตามพฤติกรรมจริง, AF-M-03 owner 2026-11-10) validator ของ Medusa เป็นแบบ strict
     (`zodValidator` เรียก `.strict()`) จึง**ปฏิเสธ** body ที่มี `email` ด้วย 400 `invalid_data` (`Unrecognized fields: 'email'`) และไม่สร้างแถว affiliate
     (ไม่ใช่ตัดทิ้งแล้วสมัครต่อตามถ้อยคำเดิม); ไม่ส่ง `email` → 200 และ `Affiliate.email` = อีเมลของ identity
+    (รอบ 60, LINE-4) identity ที่ไม่มี emailpass แต่เป็น LINE: อีเมลมาจาก LINE หรือ body `email` เฉพาะเมื่อ LINE ไม่ส่งอีเมล — spec 11 กฎ 11; identity ที่มี emailpass คงกฎนี้ทุกข้อ
 14. `code` เลือกเองตอน register: slug ตัวพิมพ์เล็ก `^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$` (3–32 ตัว) และ unique
     (ไม่นับแถวที่ soft-delete) การเปลี่ยนภายหลังและคำสงวน ดู Q4
 15. Idempotency ของ attribution (AC-10) อิงจาก unique `order_id` ของ `AffiliateAttribution`: workflow ตรวจ/สร้าง
