@@ -6,6 +6,8 @@ import { LOGIN_NOTICE_PARAM, PAYMENT_RECEIVED } from "@lib/util/login-notice"
 import { LOGIN_VIEW, loginViewHref } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PendingAddToCartFields from "@modules/account/components/pending-add-to-cart-fields"
+import LineLoginButton from "@modules/line/components/line-login-button"
+import { RETURN_TO_PARAM } from "@lib/util/login-return"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
@@ -142,6 +144,10 @@ const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
           เข้าสู่ระบบ
         </SubmitButton>
       </form>
+      {/* LINE-6a (spec 11 กฎ 17): ปุ่ม LINE ไปหน้า LINE พร้อม return_to ที่ปลอดภัย; เว้นระยะรอบปุ่มตาม isolation zone ของ guideline */}
+      <div className="w-full mt-6 empty:hidden">
+        <LineLoginButton countryCode={countryCode} returnTo={searchParams.get(RETURN_TO_PARAM)} />
+      </div>
       {/* SFUI-23 (spec 09 กฎ 85): ประโยค text-sm เท่าปุ่ม ไม่มี "." — ระยะเว้นคือ padding ซ้ายของปุ่ม */}
       <div className="mt-6 flex flex-wrap items-center justify-center text-sm text-foreground">
         <span>ยังไม่เป็นสมาชิก?</span>

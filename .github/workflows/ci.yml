@@ -302,6 +302,14 @@ jobs:
       NEXT_PUBLIC_DEFAULT_REGION: th
       # CORE-6: admin ที่ seed สร้างให้ e2e ใช้ผ่าน admin API (รหัสผ่านสุ่มต่อ run ใน step ด้านล่าง)
       SEED_ADMIN_EMAIL: e2e-admin@example.com
+      # LINE-6a (spec 11 กฎ 5, 12h, Test plan; ADR-048 D5): backend ชี้ verify ของ LINE ไป verify จำลอง (step "Start LINE verify mock")
+      # — production (`medusa start`) ยอม LINE_API_BASE_URL เพราะ ALLOW_TEST_PROVIDERS=true ด้านบน; storefront build ด้วย stub LIFF
+      # (ไม่ใช่ secret; NEXT_PUBLIC_LIFF_STUB/LINE_API_BASE_URL มีได้เฉพาะ job e2e นี้ — ห้ามตั้งใน image production/workflow release)
+      LINE_CHANNEL_ID: e2e-line-channel
+      LINE_API_BASE_URL: http://127.0.0.1:4010
+      NEXT_PUBLIC_LINE_LOGIN_ENABLED: "true"
+      NEXT_PUBLIC_LINE_LIFF_ID: e2e-liff-id
+      NEXT_PUBLIC_LIFF_STUB: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -373,6 +381,17 @@ jobs:
             exit 1
           fi
       - run: pnpm --filter backend db:migrate && pnpm --filter backend seed
+      # LINE-6a: verify จำลองของ LINE (`POST /oauth2/v2.1/verify` — client_id = LINE_CHANNEL_ID) ต้องพร้อมก่อน e2e แลก id_token
+      - name: Start LINE verify mock
+        env:
+          LINE_MOCK_PORT: "4010"
+        run: |
+          nohup node tools/line-mock/server.mjs > /tmp/line-mock.log 2>&1 < /dev/null &
+          if ! timeout 30 sh -c "until grep -q 'line-mock listening' /tmp/line-mock.log; do sleep 1; done"; then
+            echo "::error::verify จำลองของ LINE ไม่พร้อมภายใน 30 วินาที (LINE-6a)"
+            cat /tmp/line-mock.log
+            exit 1
+          fi
       - name: Start backend and capture publishable key
         run: |
           # OPS-27 (spec 07 AC-42): ไม่ตั้ง NODE_ENV = medusa build ได้ admin แบบ development — ตั้งเฉพาะบรรทัดนี้ (job env ไม่มี NODE_ENV)

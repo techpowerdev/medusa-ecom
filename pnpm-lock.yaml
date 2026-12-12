@@ -310,6 +310,9 @@ importers:
       '@hookform/resolvers':
         specifier: 6.0.0
         version: 6.0.0(@sinclair/typebox@0.34.52)(ajv@6.15.0)(react-hook-form@7.92.0(@types/react@19.0.5)(react@19.0.5))(zod@4.6.7)
+      '@line/liff':
+        specifier: 2.32.0
+        version: 2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       '@medusajs/instantsearch-adapter':
         specifier: 2.23.1
         version: 2.23.1
@@ -1805,6 +1808,259 @@ packages:
 
   '@js-sdsl/ordered-map@4.4.2':
     resolution: {integrity: sha512-iUKgm52T8HOE/makSxjqoWhe95ZJA1/G1sYsGev2JDKUSS14KAgg1LHb+Ba+IPow0xflbnSkOsZcO08C7w1gYw==}
+
+  '@liff/activity@2.32.0':
+    resolution: {integrity: sha512-LbnPUi9oq+kz///E+I6qfIntV8Xf6+dnzZ8GxG0BW68u0SK4ZWAuKDdOCHBXzDa+Yj9pK3KzBpmQFsFK5k2xUw==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/add-to-home-screen@2.32.0':
+    resolution: {integrity: sha512-f5MsJlp3TTK+rHsmM0R751awROts27Ptj7E7EiOkVGu5sAceyoI1CV7pmABJdNiD9qwYTmJGkpeQ2UrrZ/W6VA==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/analytics@2.32.0':
+    resolution: {integrity: sha512-qJtzSuo9q6C7Fh2G0Tkp3q8YW3/YKwxpg3Lw8Keep04X6e/EoltB0Ufo5WJV/8r3N3Hjl7xeWI+khGvLCHzdKA==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/calendar@2.32.0':
+    resolution: {integrity: sha512-W1ukNTYPM7+SpVFVpvS/jcbBL7CSZlBeZya405qp0VwRuskfEqlpogd+2Rw89WfYpVAsroQNPAyUFyJrDWcv+A==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/check-availability@2.32.0':
+    resolution: {integrity: sha512-/krGe/ItSVvkixVJcwB1r5OH2HKmtxxixaGNRoLtbCPk01VcDJexIrnyC559IDnImZv/pwu/dNZspaKjcMcK4w==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/close-window@2.32.0':
+    resolution: {integrity: sha512-xeoAxNEAPHsEyPN50aYnKoKUkGgU8t1ixr5QOCqcTsaQvwtj7x8PiCSGKlGAUY+bJGSi4EV4CTPvxdNXisxnhQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/consts@2.32.0':
+    resolution: {integrity: sha512-ldGaFbjjAIg0BxvEmyDFRVCMVE1PAlfUGypIhsn0OzDpd1gPvHMjQ8v/SaZuRU+AQqx3LcqT+nWVTbU6MBUXfQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/core@2.32.0':
+    resolution: {integrity: sha512-BCFN3s1YUP75HShPJFgG1847otBVr90G7NbJtr+Hzx6sJjg6CwiMkO1XP6arcK7q2dLxqqO68kaAc2Kq3Nsv/w==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/create-shortcut-on-home-screen@2.32.0':
+    resolution: {integrity: sha512-dapBKeNduB3orGkDx/OiHt+yQPa+vICQCREUvZQZatyGafonkDKmnS05So4FEohM8JTGQ44TYVNJHI7St4swvQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/extensions@2.32.0':
+    resolution: {integrity: sha512-RvaMA5EzMA3bkrtFkbXMLJa/CbqhI3B2CmgkhsjqlCfeZWy1z32pARsfz7Nn+k6rDuhKTNgSbVS3ZgqXvR+eRQ==}
+
+  '@liff/get-advertising-id@2.32.0':
+    resolution: {integrity: sha512-rYJTpDjU6nOy6QtAZcwlgF7V/TaCbKdodN8epEBjUj0tyvEVH8KjvSvfSrqRHQA50YOaATJnFJzcHeUPiEv89A==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/get-app-language@2.32.0':
+    resolution: {integrity: sha512-UefgYcHq5aHIghQJ5pe7cjqlOoA72MaTL8FEMoJW6DBKcOGmwuh+BxnL1Amvs8nwsDA/xcBQ3pZ4ggTgCTBeIA==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/get-friendship@2.32.0':
+    resolution: {integrity: sha512-MFfqlKqOIl62CULix8fG+HshaGkD2UulJpM/iDFg8H/oCVzORpFBr6N1px3kera850d7vnKXlUbAqFCWt2xwVw==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/get-language@2.32.0':
+    resolution: {integrity: sha512-NPF8leVHiunS8WQDGzeI7w/KHtuyP1K6ZaLZKYsbcQN8rY3SURILacbkNxGTeN8uSne3CaHvH/UF9JqdXkeyqg==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/get-line-version@2.32.0':
+    resolution: {integrity: sha512-7dnwaRKmxFDzsNldrvioN8pMs7hG1uy9z6MAqj+2B/y2V1uN7ahic3ewAW0xCAQjmp2KiD2CMawg3ePYDKFwrQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/get-origins@2.32.0':
+    resolution: {integrity: sha512-OqcX8kDjd2KQQJltmb1OK4w36yqO8PcNQOrsqRlkFIr9jyk7B6b5jt4XEYq4V6u3WeKN6VihF/Mfys3WLyAKqg==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/get-os@2.32.0':
+    resolution: {integrity: sha512-W+G6493U4cphODghylNNNZ29pqHWkRBU8Lo8wksVJVH1qRaMRD5cqsNUIYmGi+ScECD5JaOJ7q/5/Fl4vP/5Uw==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/get-profile@2.32.0':
+    resolution: {integrity: sha512-o7pa+cIlPWW3DBb79H4Fvno5uzdTgXnjK/YIfKIhPzeB07aHmx/LvIs4zOxY5alQAqH3RLAs1XHepOhMrSnr/w==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/get-version@2.32.0':
+    resolution: {integrity: sha512-CHX0mHey+uAb9B8G75+vhZz51Y/xt9xbOjY2oPg+D95NHIueEco4oK4f/MKLibJ5rBQnmti2O1OsUltZChRh7w==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/hooks@2.32.0':
+    resolution: {integrity: sha512-5RTPW5Tt9GTu2LmLRhlHHtztwMjR8pkwWogTaaS52v+tv1hOZugX74rREFcjRF2MPR4C0E2oHTeUVc50J8YSsw==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/i18n@2.32.0':
+    resolution: {integrity: sha512-QdyXozGUlZSVvsM6uF6tszhh/9AYA+UuaEHitvgY0DxKbepIZ4rpPxp7agg8p1PV5YiMF46v7/79TXTBIeg+fg==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/iap@2.32.0':
+    resolution: {integrity: sha512-EKvIf8fqbVUBZjtTxZ1E5Nat8vR+0vzTgcRLNl5EK3oUrWW2HRoLhsv0Vt7GXOszcNHyOZCptFax9WP9CXdfRA==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/init@2.32.0':
+    resolution: {integrity: sha512-Y4XDk+SnZ7RfES4Iu9CKlFRBFj4Zc73S8lgu0gO4b9zFSC0ay37SE7dtbmtdVPJIjb9SVeczOkwkS1lVrBsJKA==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/is-api-available@2.32.0':
+    resolution: {integrity: sha512-lQbMhs+0ykYxGnE0qYAKgntfXx9PJTEX0mI5wzqS3j8VBVySHx3rQTwUK5PZmpu/p02jqMeePNoH+iJ+mxNmew==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/is-in-client@2.32.0':
+    resolution: {integrity: sha512-PKd7ZWFSmKSPgGjf1WOJqJKuNeftigyrIyPYC3Q/oFg1NLS439dYXrS10/9xt4vx79n3nVCMYvGHshs/qb3tPQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/is-logged-in@2.32.0':
+    resolution: {integrity: sha512-Ly13yJG1EZ0gkcccRGUz/1UjCajVFtae4mYJqSXgChTRzkXTDkRTzS8+KwpQcF0B0Y9QBxixkO3D5iTKuMgOkQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/is-sub-window@2.32.0':
+    resolution: {integrity: sha512-jlNnqMyHp5czhY8MaiejCSmKyiaG3IFUWIfWVApTCF/ytD6oOR/YH0fppK7JpJFCHfc02yuWyQUsRqu/+lHw/w==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/liff-types@2.32.0':
+    resolution: {integrity: sha512-jcAkRmGwlxx7hSMF+zFJYYg3p/J3e30AhKKdqz8cmrJf1hwMDUuYeG/B7BDiNKaOMJe3jbM/tkjhP1hQV71uJg==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/logger@2.32.0':
+    resolution: {integrity: sha512-yludChRxSTvOAkBwjEfKPsIWKwh72g8V5wxADd5EmvY5+8eMB/RSoxXEU8+I8pUVQqyqJQiFQqXlbdgUwbyYPw==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/login@2.32.0':
+    resolution: {integrity: sha512-9G6DiexFHwUlwznqZkRkBlkJQ452RA9/e08XjND9UvU1ceGL8Q4vflwI+dhRr1qQ5RBx1YVXUks/0qJEbQ936Q==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/logout@2.32.0':
+    resolution: {integrity: sha512-PZzWu8axI/WVqsjJv4+fC7hJ/kVFrq6vnE+OSMTvg8w7ddlKWg8vicGo/Ry2qWZCzECIxCEQ0PYpiEt5CMPnUQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/message-bus@2.32.0':
+    resolution: {integrity: sha512-5auVx8AOLLbzl4sBhDiFxV5mh4ou66GyGASRKoDBWHhZq9zYWIClNDZp27o+oIyW3TOMCUIuJZxiTCBQ5k7FTA==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/native-bridge@2.32.0':
+    resolution: {integrity: sha512-ZCeM3ZhFq10EOtdB1a3G3inTUZXYd6aBMVgp7djpn7stzHD0pZisDo6B9FmZLfnkI3gSl+aYk8SxK7qBG6mhZw==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/open-window@2.32.0':
+    resolution: {integrity: sha512-89yfjNp+8V5a/HS8GkHDI9CXI898GSQZUqQRZT5jyp94Mh6Bp0+qUR7RTzRG+zB3WLVbKp20LuhTbifH3oy8Zw==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/permanent-link@2.32.0':
+    resolution: {integrity: sha512-XBVZwNVYxT9mYbP1yM0oGlu1cmTGfg3o9sCL7Xzswy8cmftkVwkJvEqp+hOht0HuIuaDiC+NTq27Fz/V/eCY4Q==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/permission@2.32.0':
+    resolution: {integrity: sha512-4uUutvcHTo+esIyonHDVcBURCX2vy24dQtXKmgwkj8xTmLE720RqHxT2brHFjpmbxuMrFMisym2MD7b1WQJwwQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/ready@2.32.0':
+    resolution: {integrity: sha512-Lxnbj2nJXZk3y3jMFgBFtx4xIRCuZ1IZZIoOEg2zUIGqDm0M1vfDJ8Ovgaf1KpscfAMyTCI4GGnkMAv1/OdQyQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/request-friendship@2.32.0':
+    resolution: {integrity: sha512-pvSPI7No+oc8RZ/G7MEh3Q1U/mW0vM0FPwx8d5y5uEfmveMbc3UrLf3DvqohlCwmE+VyXykR/nFrKYkweT6vkQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/scan-code-v2@2.32.0':
+    resolution: {integrity: sha512-OtNcvYDayrrnGOdxRY6nk2WTSlN3k89vThe3/5uKynqZBrJkKB2BkspOMd9iyjPzZCXjp8/O+fZMU8pPJjAFxQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/scan-code@2.32.0':
+    resolution: {integrity: sha512-WKAKOfwgBiJFzHe2KO/7+FbN5NcrAUVzr8ZqvdFNmR29He7z9kHULS36TPpdg9gWZvkqhsRMXWrnu/8UBuNewg==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/send-messages@2.32.0':
+    resolution: {integrity: sha512-Jzm7JyqnLJcQSuUAUif0ypaTkVKRdT7/tINk4SPMmmZQbt6C2TS4kpmUD1tlT1RRcgtRD2tL45gSlu3fRyBoAQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/server-api@2.32.0':
+    resolution: {integrity: sha512-9dx1gG4Bt3um2HU1hNQG8i+bCHhGV2RcJGwPiI4yJBMz1EUkGcy1av8541wp/lRtmbueaimZnL0DF0+9DhmnkQ==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/share-target-picker@2.32.0':
+    resolution: {integrity: sha512-6psqEeC5Ji0J9AaJnvUTwlpSFusYUZQs1mEgduQjk24eFo9/LLlm15z6MY4U4y8NhRC4OJWLK8f7rGdCRRs9/Q==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/store@2.32.0':
+    resolution: {integrity: sha512-zGcEbgZbqfAHlB4j2x3s87KYRbF3DynbnjEoF3KBsZd6K6XXAgX87rnwts2UgYmF+60M7I1wQetDz3dRd2ChoA==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/sub-window@2.32.0':
+    resolution: {integrity: sha512-aieaRAWQRQV/WkQkezhgJqUPv7OXne2u0meKLvXjQw7O8S82uc/mu84M6D0HUEpqPxJY4inKiYTZ3pbZVUubkg==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/types@2.32.0':
+    resolution: {integrity: sha512-R9n2Sy0+6kdPNReUm62p0RDzWujWsmN1s+sGww7SIxCk0y+/CnAXMpdVOY/qncylrb/XqNW/4V2WOPqkrNf7bg==}
+
+  '@liff/use@2.32.0':
+    resolution: {integrity: sha512-1QFC/OuNS8zcxsK9HzjQPRcOv2Uxr71vncLpfTKv87TWCMx+qKml68usnmqEuXsNUt/a/UUfFfrnerjkyrD9pA==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/util@2.32.0':
+    resolution: {integrity: sha512-uX4CxoFx0mR4krwFJcrLgDk4lUnXV7PL04AfLjBA+9x0BeFkfwCoDXb9l7oC5PAzcruA1xnzBcIZzSc04MaW5Q==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/verify-id-token@2.32.0':
+    resolution: {integrity: sha512-Yl5rqoJ2xaKuYBN/5L8fVaF+9dr8/FSt4rN/4ZH3draAj9/KsBMq+pxGqf90vnQEgSufaURVyemAwbe9G5Hi5A==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@liff/window-postmessage@2.32.0':
+    resolution: {integrity: sha512-0tY8LLuKF18qY08T1EmHbGjgv3gR3M3fH1huc/3CSapRPAEnUHDdHc4kszzf2PHZOmkh9t7b1Gpun8wE1BO+3A==}
+    peerDependencies:
+      tslib: ^2.3.0
+
+  '@line/bot-sdk@10.8.0':
+    resolution: {integrity: sha512-1Mdpw/WPS3QP6fGiwPRTL27k8MgmMe7rVKCKsItP/kPzogX7a/X1ipQqk/F6RkorP9DNyJIx590hnVUkfBQf3w==}
+    engines: {node: '>=20'}
+
+  '@line/liff@2.32.0':
+    resolution: {integrity: sha512-fMNXNCkSjmH+ZVvQmb9P8eoGcx8LH2uf76+kwVdxvTt4TnWlF3UffKzeSdxvIjXvSVTYZIqHvfsROrEtqAcmUQ==}
 
   '@medusajs/admin-bundler@2.23.1':
     resolution: {integrity: sha512-9Ll/KOg1oKMqOkI9488UiZqjyDEvA+K2/fQpt943WUBrpAnsHMQhI3kgg2vkBypNPUjzXwiuNtb5yLTyKftwbg==}
@@ -4011,6 +4267,9 @@ packages:
 
   '@types/node@20.19.43':
     resolution: {integrity: sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA==}
+
+  '@types/node@24.19.5':
+    resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
 
   '@types/pg-pool@2.0.7':
     resolution: {integrity: sha512-U4CwmGVQcbEuqpyju8/ptOKg6gEC+Tqsvj2xS9o1g71bUh8twxnC6ZL5rZKCsGN0iyH0CwgUyc9VR5owNQF9Ng==}
@@ -7987,6 +8246,9 @@ packages:
     resolution: {integrity: sha512-YBGpG4bWsHoPvofT6y/5iqulfXIiIErl5B0LdtHT1mGXDFTAhhRrbUpTvBgYbovr+3cKblya2WAOcpoy90XguA==}
     engines: {node: '>=16'}
 
+  tiny-sha256@1.0.2:
+    resolution: {integrity: sha512-IdsPtu8eJ0SwuCWUFm2euFH3jJvtpGQC0VpZNZlqxRvQ2zGvSjbXDO+4T8Rm5ETsmCQHHvKUGds69bJYrlb3Tg==}
+
   tinybench@6.2.2:
     resolution: {integrity: sha512-nIZ2N2dFpjBsg2hgitKu7mA+FvsIJuGJOwysRngmVRRmWgR/UyPjwJj8c/fT/dhm8EkHnF5EOogRf+0Z2qrimA==}
     engines: {node: '>=20.0.0'}
@@ -8146,6 +8408,9 @@ packages:
 
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
+
+  undici-types@7.24.6:
+    resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
 
   undici@8.12.3:
     resolution: {integrity: sha512-+fdndUTwBP86cVjihTp21hZHo7d6oj1c/47XPA3lL8mM0XHs+C4EkcjmgRsFnFk2f/UONGDy9ItBItmXsLOQHw==}
@@ -8337,6 +8602,9 @@ packages:
     peerDependenciesMeta:
       webpack-cli:
         optional: true
+
+  whatwg-fetch@3.6.20:
+    resolution: {integrity: sha512-EqhiFU6daOA8kpjOWTL0olhVOF3i7OrFzSYiGsEMB8GcXS+RrzauAERX65xMeNWVqxA6HXH2m69Z9LaKKdisfg==}
 
   whatwg-mimetype@5.0.0:
     resolution: {integrity: sha512-sXcNcHOC51uPGF0P/D4NVtrkjSU2fNsm9iog4ZvZJsL3rjoDAzXZhkm2MWt1y+PUdggKAYVoMAIYcs78wJ51Cw==}
@@ -10034,6 +10302,554 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@js-sdsl/ordered-map@4.4.2': {}
+
+  '@liff/activity@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/native-bridge': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/add-to-home-screen@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/open-window': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/analytics@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/core': 2.32.0(tslib@2.9.1)
+      '@liff/get-profile': 2.32.0(tslib@2.9.1)
+      '@liff/get-version': 2.32.0(tslib@2.9.1)
+      '@liff/is-logged-in': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/calendar@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/native-bridge': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/check-availability@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/get-version': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/close-window@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/native-bridge': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/consts@2.32.0(tslib@2.9.1)':
+    dependencies:
+      tslib: 2.9.1
+
+  '@liff/core@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/get-version': 2.32.0(tslib@2.9.1)
+      '@liff/init': 2.32.0(tslib@2.9.1)
+      '@liff/native-bridge': 2.32.0(tslib@2.9.1)
+      '@liff/ready': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/create-shortcut-on-home-screen@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/open-window': 2.32.0(tslib@2.9.1)
+      '@liff/permanent-link': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/extensions@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/add-to-home-screen': 2.32.0(tslib@2.9.1)
+      '@liff/check-availability': 2.32.0(tslib@2.9.1)
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/get-advertising-id': 2.32.0(tslib@2.9.1)
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      '@liff/scan-code': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/util': 2.32.0(tslib@2.9.1)
+    transitivePeerDependencies:
+      - tslib
+
+  '@liff/get-advertising-id@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/types': 2.32.0
+      tslib: 2.9.1
+
+  '@liff/get-app-language@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/get-friendship@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/permission': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/get-language@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/get-line-version@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/get-origins@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/get-os@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/get-profile@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/permission': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/get-version@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/hooks@2.32.0(tslib@2.9.1)':
+    dependencies:
+      tslib: 2.9.1
+
+  '@liff/i18n@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/iap@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/native-bridge': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/init@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/check-availability': 2.32.0(tslib@2.9.1)
+      '@liff/close-window': 2.32.0(tslib@2.9.1)
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/extensions': 2.32.0(tslib@2.9.1)
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/hooks': 2.32.0(tslib@2.9.1)
+      '@liff/i18n': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/is-logged-in': 2.32.0(tslib@2.9.1)
+      '@liff/is-sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      '@liff/login': 2.32.0(tslib@2.9.1)
+      '@liff/logout': 2.32.0(tslib@2.9.1)
+      '@liff/message-bus': 2.32.0(tslib@2.9.1)
+      '@liff/native-bridge': 2.32.0(tslib@2.9.1)
+      '@liff/permanent-link': 2.32.0(tslib@2.9.1)
+      '@liff/ready': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      '@liff/verify-id-token': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/is-api-available@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/is-logged-in': 2.32.0(tslib@2.9.1)
+      '@liff/is-sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/is-in-client@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/is-logged-in@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/is-sub-window@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/liff-types@2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(tslib@2.9.1)':
+    dependencies:
+      '@liff/activity': 2.32.0(tslib@2.9.1)
+      '@liff/analytics': 2.32.0(tslib@2.9.1)
+      '@liff/calendar': 2.32.0(tslib@2.9.1)
+      '@liff/close-window': 2.32.0(tslib@2.9.1)
+      '@liff/create-shortcut-on-home-screen': 2.32.0(tslib@2.9.1)
+      '@liff/get-app-language': 2.32.0(tslib@2.9.1)
+      '@liff/get-friendship': 2.32.0(tslib@2.9.1)
+      '@liff/get-language': 2.32.0(tslib@2.9.1)
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-origins': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/get-profile': 2.32.0(tslib@2.9.1)
+      '@liff/get-version': 2.32.0(tslib@2.9.1)
+      '@liff/i18n': 2.32.0(tslib@2.9.1)
+      '@liff/iap': 2.32.0(tslib@2.9.1)
+      '@liff/init': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/is-logged-in': 2.32.0(tslib@2.9.1)
+      '@liff/is-sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/login': 2.32.0(tslib@2.9.1)
+      '@liff/logout': 2.32.0(tslib@2.9.1)
+      '@liff/native-bridge': 2.32.0(tslib@2.9.1)
+      '@liff/open-window': 2.32.0(tslib@2.9.1)
+      '@liff/permanent-link': 2.32.0(tslib@2.9.1)
+      '@liff/permission': 2.32.0(tslib@2.9.1)
+      '@liff/ready': 2.32.0(tslib@2.9.1)
+      '@liff/request-friendship': 2.32.0(tslib@2.9.1)
+      '@liff/scan-code-v2': 2.32.0(tslib@2.9.1)
+      '@liff/send-messages': 2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(tslib@2.9.1)
+      '@liff/share-target-picker': 2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
+  '@liff/logger@2.32.0(tslib@2.9.1)':
+    dependencies:
+      tslib: 2.9.1
+
+  '@liff/login@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/get-version': 2.32.0(tslib@2.9.1)
+      '@liff/hooks': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/is-sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tiny-sha256: 1.0.2
+      tslib: 2.9.1
+
+  '@liff/logout@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/message-bus@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/native-bridge@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/open-window@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/native-bridge': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/permanent-link@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/permission@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      '@liff/verify-id-token': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/ready@2.32.0(tslib@2.9.1)':
+    dependencies:
+      tslib: 2.9.1
+
+  '@liff/request-friendship@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/scan-code-v2@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/scan-code@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/types': 2.32.0
+      tslib: 2.9.1
+
+  '@liff/send-messages@2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/permission': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      '@line/bot-sdk': 10.8.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      tslib: 2.9.1
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
+  '@liff/server-api@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/share-target-picker@2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(tslib@2.9.1)':
+    dependencies:
+      '@liff/analytics': 2.32.0(tslib@2.9.1)
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/is-logged-in': 2.32.0(tslib@2.9.1)
+      '@liff/is-sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      '@liff/send-messages': 2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      '@liff/window-postmessage': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
+  '@liff/store@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/types': 2.32.0
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/sub-window@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/close-window': 2.32.0(tslib@2.9.1)
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/is-sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      '@liff/message-bus': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/types@2.32.0': {}
+
+  '@liff/use@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/hooks': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/util@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/verify-id-token@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@liff/window-postmessage@2.32.0(tslib@2.9.1)':
+    dependencies:
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/logger': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+
+  '@line/bot-sdk@10.8.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+    dependencies:
+      '@types/node': 24.19.5
+    optionalDependencies:
+      axios: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - debug
+      - supports-color
+
+  '@line/liff@2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)':
+    dependencies:
+      '@liff/activity': 2.32.0(tslib@2.9.1)
+      '@liff/analytics': 2.32.0(tslib@2.9.1)
+      '@liff/calendar': 2.32.0(tslib@2.9.1)
+      '@liff/close-window': 2.32.0(tslib@2.9.1)
+      '@liff/consts': 2.32.0(tslib@2.9.1)
+      '@liff/core': 2.32.0(tslib@2.9.1)
+      '@liff/create-shortcut-on-home-screen': 2.32.0(tslib@2.9.1)
+      '@liff/extensions': 2.32.0(tslib@2.9.1)
+      '@liff/get-app-language': 2.32.0(tslib@2.9.1)
+      '@liff/get-friendship': 2.32.0(tslib@2.9.1)
+      '@liff/get-language': 2.32.0(tslib@2.9.1)
+      '@liff/get-line-version': 2.32.0(tslib@2.9.1)
+      '@liff/get-origins': 2.32.0(tslib@2.9.1)
+      '@liff/get-os': 2.32.0(tslib@2.9.1)
+      '@liff/get-profile': 2.32.0(tslib@2.9.1)
+      '@liff/get-version': 2.32.0(tslib@2.9.1)
+      '@liff/hooks': 2.32.0(tslib@2.9.1)
+      '@liff/i18n': 2.32.0(tslib@2.9.1)
+      '@liff/iap': 2.32.0(tslib@2.9.1)
+      '@liff/init': 2.32.0(tslib@2.9.1)
+      '@liff/is-api-available': 2.32.0(tslib@2.9.1)
+      '@liff/is-in-client': 2.32.0(tslib@2.9.1)
+      '@liff/is-logged-in': 2.32.0(tslib@2.9.1)
+      '@liff/is-sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/liff-types': 2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(tslib@2.9.1)
+      '@liff/login': 2.32.0(tslib@2.9.1)
+      '@liff/logout': 2.32.0(tslib@2.9.1)
+      '@liff/native-bridge': 2.32.0(tslib@2.9.1)
+      '@liff/open-window': 2.32.0(tslib@2.9.1)
+      '@liff/permanent-link': 2.32.0(tslib@2.9.1)
+      '@liff/permission': 2.32.0(tslib@2.9.1)
+      '@liff/ready': 2.32.0(tslib@2.9.1)
+      '@liff/request-friendship': 2.32.0(tslib@2.9.1)
+      '@liff/scan-code-v2': 2.32.0(tslib@2.9.1)
+      '@liff/send-messages': 2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(tslib@2.9.1)
+      '@liff/server-api': 2.32.0(tslib@2.9.1)
+      '@liff/share-target-picker': 2.32.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(tslib@2.9.1)
+      '@liff/store': 2.32.0(tslib@2.9.1)
+      '@liff/sub-window': 2.32.0(tslib@2.9.1)
+      '@liff/use': 2.32.0(tslib@2.9.1)
+      '@liff/util': 2.32.0(tslib@2.9.1)
+      tslib: 2.9.1
+      whatwg-fetch: 3.6.20
+    transitivePeerDependencies:
+      - debug
+      - supports-color
 
   '@medusajs/admin-bundler@2.23.1(@sinclair/typebox@0.34.52)(@types/node@20.19.43)(@types/react-dom@19.0.5(@types/react@19.0.5))(@types/react@19.0.5)(ajv@8.13.0)(esbuild@0.28.2)(jiti@2.7.0)(picomatch@4.0.7)(supports-color@8.1.1)(terser@5.51.2)(typescript@5.9.3)(yaml@2.9.1)':
     dependencies:
@@ -13470,6 +14286,10 @@ snapshots:
   '@types/node@20.19.43':
     dependencies:
       undici-types: 6.21.0
+
+  '@types/node@24.19.5':
+    dependencies:
+      undici-types: 7.24.6
 
   '@types/pg-pool@2.0.7':
     dependencies:
@@ -17989,6 +18809,8 @@ snapshots:
 
   timeout-signal@2.0.0: {}
 
+  tiny-sha256@1.0.2: {}
+
   tinybench@6.2.2: {}
 
   tinyexec@1.3.1: {}
@@ -18161,6 +18983,8 @@ snapshots:
     optional: true
 
   undici-types@6.21.0: {}
+
+  undici-types@7.24.6: {}
 
   undici@8.12.3: {}
 
@@ -18368,6 +19192,8 @@ snapshots:
       - sharp
       - svgo
       - uglify-js
+
+  whatwg-fetch@3.6.20: {}
 
   whatwg-mimetype@5.0.0: {}
 
