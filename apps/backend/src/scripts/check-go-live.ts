@@ -13,6 +13,13 @@ export async function goLiveFailures(container: MedusaContainer, env: Env): Prom
   if (env.ALLOW_TEST_PROVIDERS) {
     failures.push("ALLOW_TEST_PROVIDERS ต้องไม่ถูกตั้งใน production (ADR-010)")
   }
+  // LINE-11 (spec 11 กฎ 5, 12h — AC-345): env ทดสอบของ LINE ห้ามมีค่าบน prod (ไม่ตั้ง/ค่าว่างนับว่าผ่าน — เหมือน boot guard)
+  if (env.LINE_API_BASE_URL) {
+    failures.push("LINE_API_BASE_URL ต้องไม่ถูกตั้งใน production — ใช้ได้เฉพาะ CI/ทดสอบเพื่อชี้ verify จำลอง (spec 11 กฎ 5)")
+  }
+  if (env.NEXT_PUBLIC_LIFF_STUB) {
+    failures.push("NEXT_PUBLIC_LIFF_STUB ต้องไม่ถูกตั้งใน production — LIFF จำลองของ CI e2e; build image storefront ใหม่โดยไม่ตั้งค่านี้ (spec 11 กฎ 12h)")
+  }
   if (!env.STRIPE_API_KEY || /^(sk|rk)_test_/.test(env.STRIPE_API_KEY)) {
     failures.push("STRIPE_API_KEY ต้องเป็น live key (ไม่ว่างและไม่ขึ้นต้นด้วย sk_test_/rk_test_)")
   }
