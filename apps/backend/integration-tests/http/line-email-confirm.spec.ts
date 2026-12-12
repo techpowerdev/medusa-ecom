@@ -29,6 +29,9 @@ const INVALID = failed("LINE_EMAIL_VERIFICATION_INVALID")
 const LOCKED = failed("LINE_EMAIL_VERIFICATION_LOCKED")
 const EXPIRED = failed("LINE_EMAIL_VERIFICATION_EXPIRED")
 
+/** updated_at ของ provider identity (มีใน DB แต่ ProviderIdentityDTO ของ 2.23.1 ไม่ประกาศ) — ใช้ยืนยันว่าไม่มีการเขียน */
+const updatedAt = (p: object) => new Date((p as { updated_at: string | Date }).updated_at).getTime()
+
 /** รหัส 6 หลักที่ต่างจาก OTP จริงแน่นอน */
 const wrong = (otp: string) => String((Number(otp) + 1) % 1_000_000).padStart(6, "0")
 
@@ -147,15 +150,18 @@ medusaIntegrationTestRunner({
         expect((await confirm(tokenA, otp)).status).toBe(200)
       })
 
-      it("(5) ผิด 4 ครั้ง → INVALID, ครั้งที่ 5 → LOCKED, ถูกแล้วก็ LOCKED; ขอใหม่ → ยืนยันได้; (6) metadata ถอยคืนแต่ attempts คงอยู่", async () => {
+      it("(5) ผิด 4 ครั้ง → INVALID, ครั้งที่ 5 → LOCKED, ถูกแล้วก็ LOCKED; ขอใหม่ → ยืนยันได้; (6) รหัสผิดไม่เขียน metadata แต่ attempts คงอยู่", async () => {
         const token = await lineToken("U-3c-lock")
         const otp = await issueOtp("U-3c-lock", TYPED)
-        const meta = (await lineOf("U-3c-lock")).user_metadata
+        const identityBefore = await lineOf("U-3c-lock")
+        const meta = identityBefore.user_metadata
 
         for (let i = 1; i <= 4; i++) {
           expect(await confirm(token, wrong(otp))).toEqual({ status: 400, data: INVALID })
-          // (6) setLineIdentityEmailStep ถูกถอย — ไม่มีอีเมลค้าง; ตัวนับของ provider ไม่ rollback
-          expect((await lineOf("U-3c-lock")).user_metadata).toEqual(meta)
+          // (6) รหัสผิดไม่เขียน user_metadata เลย (updated_at ไม่ขยับ); ตัวนับของ provider ไม่ rollback
+          const now = await lineOf("U-3c-lock")
+          expect(now.user_metadata).toEqual(meta)
+          expect(updatedAt(now)).toBe(updatedAt(identityBefore))
           expect((await rowOf("U-3c-lock", TYPED)).provider_metadata?.attempts).toBe(i)
         }
         expect(await confirm(token, wrong(otp))).toEqual({ status: 400, data: LOCKED })
@@ -226,6 +232,21 @@ medusaIntegrationTestRunner({
         expect(await confirm(token, otp)).toEqual({ status: 200, data: { email: TYPED } })
       })
 
+      it("ตั้งอีเมลล้มหลัง verify → compensation คืน verified_at = null; ส่งรหัสเดิมซ้ำได้", async () => {
+        const token = await lineToken("U-3c-comp")
+        const otp = await issueOtp("U-3c-comp", TYPED)
+        const spy = jest.spyOn(auth(), "updateProviderIdentities").mockRejectedValueOnce(new Error("boom"))
+        try {
+          const res = await confirm(token, otp)
+          expect(res.status).toBeGreaterThanOrEqual(400)
+        } finally {
+          spy.mockRestore()
+        }
+        expect((await rowOf("U-3c-comp", TYPED)).verified_at).toBeNull()
+        expect((await lineOf("U-3c-comp")).user_metadata?.email).toBeUndefined()
+        expect(await confirm(token, otp)).toEqual({ status: 200, data: { email: TYPED } })
+      })
+
       it("identity emailpass (ไม่มีแถว) → INVALID; LINE ที่ผูก customer แล้ว (มีแถว active) → 400 LINE_EMAIL_NOT_ALLOWED ไม่ verify", async () => {
         const { token: emailpass } = await plain(() =>
           registerCustomer(api, publishableKey, "ep-3c@example.com", "Secret-PW1")
@@ -239,6 +260,41 @@ medusaIntegrationTestRunner({
         expect(await confirm(token, otp)).toEqual({ status: 400, data: failed("LINE_EMAIL_NOT_ALLOWED") })
         expect((await rowOf("U-3c-linked", TYPED)).verified_at).toBeNull()
         expect((await lineOf("U-3c-linked")).user_metadata?.email).toBeUndefined()
+      })
+    })
+
+    describe("AC-357 race: confirm รหัสผิด พร้อม POST /store/customers ด้วยอีเมลเหยื่อ (review #813)", () => {
+      it("ยิงรหัสผิดวนซ้ำ (จนแถว locked) 2 สายพร้อมสมัคร customer 3 สาย → ไม่มี customer อีเมลเหยื่อ ไม่มีการเขียน user_metadata", async () => {
+        const token = await lineToken("U-3c-attacker")
+        const victim = "victim@example.com"
+        const otp = await issueOtp("U-3c-attacker", victim)
+        const before = await lineOf("U-3c-attacker")
+        let created: Res | null = null
+        let confirms = 0
+        const stopAt = Date.now() + 15_000
+        const confirmLoop = async () => {
+          while (!created && Date.now() < stopAt) {
+            await confirm(token, wrong(otp))
+            confirms++
+          }
+        }
+        const postLoop = async () => {
+          while (!created && Date.now() < stopAt) {
+            const res = await createCustomer(token, victim)
+            if (res.status === 200) created = res
+          }
+        }
+        await Promise.all([confirmLoop(), confirmLoop(), postLoop(), postLoop(), postLoop()])
+
+        expect(created).toBeNull()
+        expect(confirms).toBeGreaterThan(5)
+        expect(await getContainer().resolve(Modules.CUSTOMER).listCustomers({ email: victim })).toHaveLength(0)
+        const after = await lineOf("U-3c-attacker")
+        expect(after.user_metadata).toEqual(before.user_metadata)
+        expect(updatedAt(after)).toBe(updatedAt(before))
+        const row = await rowOf("U-3c-attacker", victim)
+        expect(row.verified_at).toBeNull()
+        expect(row.provider_metadata?.attempts).toBe(5)
       })
     })
 

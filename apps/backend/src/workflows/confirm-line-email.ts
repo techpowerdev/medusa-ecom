@@ -42,40 +42,16 @@ export const findActiveLineEmailVerificationStep = createStep(
       throw verificationFailed()
     }
     const { line } = await retrieveLineEmailIdentity(auth, input.authIdentityId, input.actorType)
-    return new StepResponse({ email: active.entity_id, providerIdentityId: line.id })
+    return new StepResponse({ providerIdentityId: line.id })
   }
 )
 
-type EmailKeys = { email?: unknown; email_source?: unknown }
+// provider ตัดสินผล: ไม่ throw เมื่อรหัสผิด (ตัวนับ attempts ต้องคงอยู่) — คืนแถวที่ verified_at ว่าง + provider_metadata.failure
+// ไม่ verified (รวมแถว locked/expired) → throw ทันที ก่อนเขียนอะไร — ห้ามตั้งอีเมลก่อนตรวจรหัสแล้วถอยคืน เพราะ POST /store/customers
+// (guard 7d + validateCustomerAccountCreation) อ่าน DB โดยไม่ถือ lock จึงเห็นอีเมลที่ยังไม่ยืนยัน (review #813, AC-357)
+// compensation: step ตั้งอีเมลล้ม → คืน verified_at = null ให้แถวกลับเป็น active (ส่งรหัสเดิมซ้ำได้)
+type AuthVerificationWriter = { updateAuthVerifications(data: { id: string; verified_at: Date | null }): Promise<unknown> }
 
-// อ่าน user_metadata ล่าสุดแล้วตั้งเฉพาะ email/email_source; compensation คืนเฉพาะสอง key นี้
-// updateProviderIdentities ของ 2.23.1 merge JSON เข้ากับค่าเดิม — key ที่ต้องลบส่งเป็น `undefined` (review #810)
-export const setLineIdentityEmailStep = createStep(
-  "set-line-identity-email",
-  async (input: { providerIdentityId: string; email: string }, { container }) => {
-    const auth = container.resolve(Modules.AUTH)
-    const [current] = await auth.listProviderIdentities({ id: [input.providerIdentityId] })
-    const metadata = current.user_metadata ?? {}
-    const previous: EmailKeys = { email: metadata.email, email_source: metadata.email_source }
-    await auth.updateProviderIdentities({
-      id: input.providerIdentityId,
-      user_metadata: { ...metadata, email: input.email, email_source: "verified" },
-    })
-    return new StepResponse(void 0, { id: input.providerIdentityId, previous })
-  },
-  async (saved, { container }) => {
-    if (!saved) return
-    const auth = container.resolve(Modules.AUTH)
-    const [current] = await auth.listProviderIdentities({ id: [saved.id] })
-    await auth.updateProviderIdentities({
-      id: saved.id,
-      user_metadata: { ...(current.user_metadata ?? {}), ...saved.previous },
-    })
-  }
-)
-
-// step สุดท้าย: provider ไม่ throw เมื่อรหัสผิด (ตัวนับ attempts ต้องคงอยู่) — คืนแถวที่ verified_at ว่าง + provider_metadata.failure
-// throw ที่นี่ทำให้ setLineIdentityEmailStep ถอยอีเมลคืน
 export const confirmLineEmailVerificationStep = createStep(
   "confirm-line-email-verification",
   async (input: { authIdentityId: string; code: string }, { container }) => {
@@ -99,7 +75,27 @@ export const confirmLineEmailVerificationStep = createStep(
       const failure = (result.provider_metadata as { failure?: LineOtpFailure } | null)?.failure
       throw verificationFailed(failure && failure in FAILURE_CODES ? failure : "invalid")
     }
-    return new StepResponse(result.entity_id)
+    return new StepResponse(result.entity_id, result.id)
+  },
+  async (verificationId, { container }) => {
+    if (!verificationId) return
+    // updateAuthVerifications สร้างโดย MedusaService ของ Auth module 2.23.1 แต่ IAuthModuleService ไม่ประกาศ
+    const auth = container.resolve(Modules.AUTH) as unknown as AuthVerificationWriter
+    await auth.updateAuthVerifications({ id: verificationId, verified_at: null })
+  }
+)
+
+// step สุดท้าย (ทำเฉพาะเมื่อ verified): อ่าน user_metadata ล่าสุดแล้วตั้งเฉพาะ email/email_source — key อื่นของ provider `line` คงเดิม
+export const setLineIdentityEmailStep = createStep(
+  "set-line-identity-email",
+  async (input: { providerIdentityId: string; email: string }, { container }) => {
+    const auth = container.resolve(Modules.AUTH)
+    const [current] = await auth.listProviderIdentities({ id: [input.providerIdentityId] })
+    await auth.updateProviderIdentities({
+      id: input.providerIdentityId,
+      user_metadata: { ...(current.user_metadata ?? {}), email: input.email, email_source: "verified" },
+    })
+    return new StepResponse(input.email)
   }
 )
 
@@ -119,8 +115,8 @@ export const confirmLineEmailWorkflow = createWorkflow("confirm-line-email", fun
   })
 
   const active = findActiveLineEmailVerificationStep({ actorType: input.actorType, authIdentityId: input.authIdentityId })
-  setLineIdentityEmailStep({ providerIdentityId: active.providerIdentityId, email: active.email })
-  const email = confirmLineEmailVerificationStep({ authIdentityId: input.authIdentityId, code: input.code })
+  const verifiedEmail = confirmLineEmailVerificationStep({ authIdentityId: input.authIdentityId, code: input.code })
+  const email = setLineIdentityEmailStep({ providerIdentityId: active.providerIdentityId, email: verifiedEmail })
 
   releaseLockStep({ key: lock.key, ownerId: lock.ownerId, executeOnSubWorkflow: true })
 

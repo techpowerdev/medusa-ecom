@@ -1,14 +1,35 @@
-# LINE-3c — ยืนยัน OTP อีเมลของ identity LINE (spec 11 AC-327, AC-329, AC-346)
+# LINE-3c — ยืนยัน OTP อีเมลของ identity LINE (spec 11 AC-327, AC-329, AC-346, AC-357)
 # วันที่ 2026-12-13, Medusa 2.23.1, Node 22.23.4
 
-## Red (ก่อนเขียนโค้ด): integration-tests/http/line-email-confirm.spec.ts
+## Red รอบแรก (ก่อนเขียนโค้ด): integration-tests/http/line-email-confirm.spec.ts
 # 8 failed, 2 passed — route /store/customers/line-email/confirm ยังไม่มี (404) และ POST /auth/verification/confirm
 # ของ Medusa ด้วย code_provider "line_otp" ตอบ 200 (verify แถวได้จริง — ช่องโหว่ที่กฎ 7e ปิด);
 # AC-327/AC-329 ผ่านตั้งแต่แรกตามที่ spec ระบุ (Medusa ตรวจเอง — เป็น regression)
 
-## integration (worker mode แบบ CI: JWT_SECRET=test, 2 ไฟล์ใน jest worker)
+## แก้ตาม review #813 — Red บน head 3a667d99 (ลำดับเดิม: ตั้งอีเมลก่อน confirm แล้วถอยคืน)
+      ✕ (5) ผิด 4 ครั้ง → INVALID, ครั้งที่ 5 → LOCKED, ถูกแล้วก็ LOCKED; ขอใหม่ → ยืนยันได้; (6) รหัสผิดไม่เขียน metadata แต่ attempts คงอยู่ 
+      ✕ ยิงรหัสผิดวนซ้ำ (จนแถว locked) 2 สายพร้อมสมัคร customer 3 สาย → ไม่มี customer อีเมลเหยื่อ ไม่มีการเขียน user_metadata 
+Tests:       2 failed, 10 passed, 12 total
+#   AC-357: POST /store/customers ได้ customer victim@example.com (status 200) ภายใน ~0.5 วิ ทั้งที่แถว OTP ไม่ verified
+#   AC-346(6): updated_at ของ provider identity ขยับหลังรหัสผิด (มีการเขียน user_metadata ชั่วคราว)
+
+## integration หลังแก้ (worker mode แบบ CI: JWT_SECRET=test, 2 ไฟล์ใน jest worker) — รัน 3 รอบ: 24/24, 24/24, 24/24
 ## TEST_TYPE=integration:http jest --forceExit --verbose integration-tests/http/line-email-confirm.spec.ts integration-tests/http/line-email-request.spec.ts
-PASS integration-tests/http/line-email-request.spec.ts (16.764 s)
+PASS integration-tests/http/line-email-confirm.spec.ts (34.197 s)
+      ✓ ไม่มี token → 401 (ไม่มี guest) 
+      ✓ (1) OTP ของ A ที่ B ส่ง → INVALID ไม่แตะแถว/metadata; (2) A ถูก → 200 อีเมลยืนยันแล้ว; (3) ซ้ำ → INVALID; (7) สมัคร customer 
+      ✓ (4) POST /auth/verification/confirm ของ Medusa ด้วย code_provider line_otp (มี/ไม่มี token) → 400 ไม่ verify; (11) ไม่มี code_provider → ไม่ verify แถว line_otp 
+      ✓ (5) ผิด 4 ครั้ง → INVALID, ครั้งที่ 5 → LOCKED, ถูกแล้วก็ LOCKED; ขอใหม่ → ยืนยันได้; (6) รหัสผิดไม่เขียน metadata แต่ attempts คงอยู่ 
+      ✓ (8) เกิน 900 วิ → EXPIRED และไม่มีอีเมล 
+      ✓ (10) ขอ X → Y → X: OTP ของ Y → INVALID, OTP ล่าสุดของ X ยืนยันได้ 
+      ✓ (9) login LINE ของ A ยิงพร้อมกับ confirm ของ A (หลายรอบ) → อีเมลที่ยืนยันไม่ถูกทับ 
+      ✓ รอ lock auth-link:<identity> หมดเวลา → 400 LINE_LINK_BUSY ไม่นับผิด ไม่ตั้งอีเมล; ปล่อยแล้วยืนยันได้ 
+      ✓ ตั้งอีเมลล้มหลัง verify → compensation คืน verified_at = null; ส่งรหัสเดิมซ้ำได้ 
+      ✓ identity emailpass (ไม่มีแถว) → INVALID; LINE ที่ผูก customer แล้ว (มีแถว active) → 400 LINE_EMAIL_NOT_ALLOWED ไม่ verify 
+      ✓ ยิงรหัสผิดวนซ้ำ (จนแถว locked) 2 สายพร้อมสมัคร customer 3 สาย → ไม่มี customer อีเมลเหยื่อ ไม่มีการเขียน user_metadata 
+      ✓ AC-327 อีเมลตรง (ต่างตัวพิมพ์) → 200 ตัวเล็ก, refresh ได้ customer; อีเมลอื่น → 401 ไม่มี customer 
+      ✓ AC-329 อีเมลซ้ำ customer emailpass → duplicate_error, customer เดิม 1 แถว, identity ไม่มี customer_id 
+PASS integration-tests/http/line-email-request.spec.ts (16.477 s)
       ✓ ไม่มี token → 401 (ไม่มี guest) 
       ✓ อีเมลถูก normalize → 200 แถว line_otp + notification เลข 6 หลักถึงอีเมลนั้น (ไม่มีลิงก์ ไม่มีรหัสในหัวเรื่อง) 
       ✓ อีเมลผิดรูปแบบ → 400 LINE_EMAIL_INVALID ไม่มีแถว 
@@ -20,20 +41,8 @@ PASS integration-tests/http/line-email-request.spec.ts (16.764 s)
       ✓ identity emailpass, identity LINE ที่ผูก customer แล้ว หรือมีอีเมลแล้ว → 400 LINE_EMAIL_NOT_ALLOWED 
       ✓ POST /auth/verification/request ที่ entity_type line_email หรือ code_provider line_otp → 400 ไม่มีแถว/notification 
       ✓ verification ของ provider อื่น (token) → subscriber ไม่ส่ง; log ของ flow ไม่มีอีเมลหรือ OTP 
-PASS integration-tests/http/line-email-confirm.spec.ts (17.312 s)
-      ✓ ไม่มี token → 401 (ไม่มี guest) 
-      ✓ (1) OTP ของ A ที่ B ส่ง → INVALID ไม่แตะแถว/metadata; (2) A ถูก → 200 อีเมลยืนยันแล้ว; (3) ซ้ำ → INVALID; (7) สมัคร customer 
-      ✓ (4) POST /auth/verification/confirm ของ Medusa ด้วย code_provider line_otp (มี/ไม่มี token) → 400 ไม่ verify; (11) ไม่มี code_provider → ไม่ verify แถว line_otp 
-      ✓ (5) ผิด 4 ครั้ง → INVALID, ครั้งที่ 5 → LOCKED, ถูกแล้วก็ LOCKED; ขอใหม่ → ยืนยันได้; (6) metadata ถอยคืนแต่ attempts คงอยู่ 
-      ✓ (8) เกิน 900 วิ → EXPIRED และไม่มีอีเมล 
-      ✓ (10) ขอ X → Y → X: OTP ของ Y → INVALID, OTP ล่าสุดของ X ยืนยันได้ 
-      ✓ (9) login LINE ของ A ยิงพร้อมกับ confirm ของ A (หลายรอบ) → อีเมลที่ยืนยันไม่ถูกทับ 
-      ✓ รอ lock auth-link:<identity> หมดเวลา → 400 LINE_LINK_BUSY ไม่นับผิด ไม่ตั้งอีเมล; ปล่อยแล้วยืนยันได้ 
-      ✓ identity emailpass (ไม่มีแถว) → INVALID; LINE ที่ผูก customer แล้ว (มีแถว active) → 400 LINE_EMAIL_NOT_ALLOWED ไม่ verify 
-      ✓ AC-327 อีเมลตรง (ต่างตัวพิมพ์) → 200 ตัวเล็ก, refresh ได้ customer; อีเมลอื่น → 401 ไม่มี customer 
-      ✓ AC-329 อีเมลซ้ำ customer emailpass → duplicate_error, customer เดิม 1 แถว, identity ไม่มี customer_id 
 Test Suites: 2 passed, 2 total
-Tests:       22 passed, 22 total
+Tests:       24 passed, 24 total
 
 ## unit: pnpm --filter backend test:unit
 Test Suites: 152 passed, 152 total
