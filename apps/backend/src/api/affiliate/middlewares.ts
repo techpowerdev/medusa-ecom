@@ -8,6 +8,7 @@ import {
   validateAndTransformQuery,
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
+import { PostLineLinkSchema } from "../line-link"
 import { AFFILIATE_CODE_RESERVED } from "../../modules/affiliate/errors"
 import { requireAffiliateStatus } from "./helpers"
 import {
@@ -70,5 +71,11 @@ export const affiliatePortalMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/affiliate/products",
     middlewares: [requireAffiliateStatus("active"), query(GetAffiliateProductsSchema)],
+  },
+  // LINE-5a (spec 11 กฎ 10): auth จาก AFFILIATE_PORTAL_MATCHER ข้างบน (ทุกสถานะ — ไม่ผูกกับ Q6)
+  {
+    method: ["POST"],
+    matcher: "/affiliate/me/line",
+    middlewares: [validateAndTransformBody(PostLineLinkSchema)],
   },
 ]
