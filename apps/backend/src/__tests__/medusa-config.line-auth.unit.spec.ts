@@ -1,15 +1,18 @@
 // LINE-2 (docs/spec/11-line-login.md AC-326, กฎ 1, 5; ADR-048): ลงทะเบียน provider `line` คู่ emailpass เฉพาะเมื่อตั้ง LINE_CHANNEL_ID
 // + boot guard ของ LINE_API_BASE_URL ใน production
+import { createHmac } from "crypto"
 import { checkBootEnv } from "../lib/prod-guards"
 
 type ProviderEntry = { resolve: string; id: string; options?: Record<string, unknown> }
-type ModuleEntry = { resolve?: string; options?: { providers?: ProviderEntry[]; mfa?: unknown } } | boolean
+type ModuleEntry =
+  | { resolve?: string; options?: { providers?: ProviderEntry[]; mfa?: unknown; verification?: { providers?: ProviderEntry[] } } }
+  | boolean
 type LoadedConfig = {
   modules?: Record<string, ModuleEntry>
   projectConfig: { http: { authMethodsPerActor?: Record<string, string[]> } }
 }
 
-const ENV_KEYS = ["NODE_ENV", "ALLOW_TEST_PROVIDERS", "LINE_CHANNEL_ID", "LINE_API_BASE_URL"] as const
+const ENV_KEYS = ["NODE_ENV", "ALLOW_TEST_PROVIDERS", "LINE_CHANNEL_ID", "LINE_API_BASE_URL", "JWT_SECRET"] as const
 type Env = Partial<Record<(typeof ENV_KEYS)[number], string>>
 
 // production ที่ตั้ง env ของ OPS-7/OPS-21 ครบ — ให้เหลือเฉพาะเงื่อนไขของ LINE ที่ทดสอบ
@@ -118,5 +121,48 @@ describe("AC-326 boot guard ของ LINE_API_BASE_URL (spec 11 กฎ 5, ADR-0
     } finally {
       process.env = { ...original }
     }
+  })
+})
+
+// LINE-3a (AC-353, กฎ 7c; ADR-048 D9): verification provider `line_otp` ลงทะเบียนคู่ provider `line`
+describe("AC-353 medusa-config: verification provider line_otp (กฎ 7c)", () => {
+  const original = { ...process.env }
+  const subKey = (secret: string) => createHmac("sha256", secret).update("line-otp-v1").digest("hex")
+  const verificationProviders = (config: LoadedConfig) => {
+    const auth = config.modules?.auth
+    return typeof auth === "object" ? auth.options?.verification?.providers : undefined
+  }
+
+  afterEach(() => {
+    process.env = { ...original }
+  })
+
+  it("ตั้ง LINE_CHANNEL_ID → line_otp พร้อม options ของ spec และ hmac_key = HMAC(JWT_SECRET, line-otp-v1) ไม่ใช่ JWT_SECRET ตรง", () => {
+    const config = loadConfig({ LINE_CHANNEL_ID: "1234567890", JWT_SECRET: "jwt-from-env" })
+
+    expect(verificationProviders(config)).toEqual([
+      {
+        resolve: "./src/modules/line-email-otp",
+        id: "line_otp",
+        options: {
+          ttl_seconds: 900,
+          max_attempts: 5,
+          max_requests: 5,
+          request_window_seconds: 86400,
+          hmac_key: subKey("jwt-from-env"),
+        },
+      },
+    ])
+    expect(JSON.stringify(verificationProviders(config))).not.toContain("jwt-from-env")
+  })
+
+  it("นอก production ไม่ตั้ง JWT_SECRET → ใช้ค่าเริ่มต้นเดียวกับ Medusa (supersecret)", () => {
+    const config = loadConfig({ LINE_CHANNEL_ID: "1234567890" })
+    expect(verificationProviders(config)?.[0]?.options?.hmac_key).toBe(subKey("supersecret"))
+  })
+
+  it("ไม่ตั้ง LINE_CHANNEL_ID → ไม่มี line_otp", () => {
+    const config = loadConfig({ JWT_SECRET: "jwt-from-env" })
+    expect(verificationProviders(config) ?? []).toEqual([])
   })
 })
