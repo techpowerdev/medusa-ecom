@@ -110,3 +110,21 @@ tsc --noEmit: ผ่าน (0 error)
 
 ## ขนาด bundle หน้าแรก (AC-343): module LiffStateRedirect ใน chunk ของหน้า /[cc] = 799 B minified / 566 B gzip;
 ## liff-client + @line/liff (หรือ liff-stub ใน build e2e) อยู่ chunk แยกที่โหลดผ่าน import() เฉพาะเมื่อ URL มี liff.state
+
+## รอบแก้ตาม review #812 — 2026-12-12T20:41Z
+# nit 2: รอ idle จน script ไม่เพิ่มก่อนอ่าน __LIFF_LOADED__; nit 3: AC-349 กรณี B ตรวจ cart.customer_id ของ A จาก DB
+vitest (liff-client.test.ts + line-auth.test.ts): 26 passed
+playwright unit line-6c-liff-loading.unit.spec.ts: 4 passed · evidence-budget: 1 passed
+tsc --noEmit (storefront): 0 error · next build (env แบบ CI e2e): ผ่าน
+playwright chromium e2e/line-6c-liff-state.spec.ts:
+  ✓  1 [chromium] › e2e/line-6c-liff-state.spec.ts:85:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout
+  ✓  2 [chromium] › e2e/line-6c-liff-state.spec.ts:129:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin
+  ✓  3 [chromium] › e2e/line-6c-liff-state.spec.ts:146:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด
+  ✓  4 [chromium] › e2e/line-6c-liff-state.spec.ts:199:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A
+  ✓  5 [chromium] › e2e/line-6c-liff-state.spec.ts:223:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A
+  ✓  6 [chromium] › e2e/line-6c-liff-state.spec.ts:237:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A
+  ✓  7 [chromium] › e2e/line-6c-liff-state.spec.ts:271:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  8 [chromium] › e2e/line-6c-liff-state.spec.ts:293:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  9 [chromium] › e2e/line-6c-liff-state.spec.ts:293:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  9 passed (14.0s)
+--repeat-each=3 --workers=3: 27 passed

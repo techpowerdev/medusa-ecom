@@ -9,6 +9,7 @@ import {
   type LineCustomer,
   type LiffStubConfig,
   callsNamed,
+  cartCustomerId,
   createLineCustomer,
   expiredIdToken,
   installLiffStub,
@@ -52,12 +53,30 @@ async function expectSessionOf(context: BrowserContext, key: string, email: stri
 /** เปิด `/th?liff.state=<state>` ใน LINE app (stub) แล้วรอปลายทาง */
 const openLiffState = (page: Page, state: string) => page.goto(`/${CC}?liff.state=${encodeURIComponent(state)}`)
 
-/** รอ React hydrate หน้าแล้ว (DOM มี fiber) — effect ของ component รับ liff.state รันตอนนี้ จึงตรวจว่า "ไม่โหลด" ได้มีความหมาย */
+/**
+ * รอ React hydrate หน้าแล้ว (DOM มี fiber) — effect ของ component รับ liff.state รันตอนนี้ — แล้วรอให้ `import()` ที่ effect อาจเริ่ม
+ * โหลดจนเสร็จ: วนรอ idle ของ browser จนจำนวน script ใน Performance API ไม่เพิ่ม 2 รอบติด (review #812 nit 2) จึงตรวจว่า "ไม่โหลด" ได้มีความหมาย
+ * (ไม่ใช้ networkidle — PDP มี request ต่อเนื่องจน networkidle ไม่เกิด)
+ */
 async function liffLoadedAfterHydration(page: Page) {
   await page.waitForLoadState("load")
   await page.waitForFunction(() => {
     const el = document.querySelector("[data-testid]")
     return !!el && Object.keys(el).some((key) => key.startsWith("__reactFiber"))
+  })
+  await page.evaluate(async () => {
+    const scripts = () =>
+      performance.getEntriesByType("resource").filter((e) => (e as PerformanceResourceTiming).initiatorType === "script").length
+    const idle = () => new Promise((resolve) => requestIdleCallback(() => resolve(null), { timeout: 1000 }))
+    let stable = 0
+    let last = scripts()
+    for (let round = 0; round < 40 && stable < 2; round++) {
+      await idle()
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
+      const now = scripts()
+      stable = now === last ? stable + 1 : 0
+      last = now
+    }
   })
   return page.evaluate(() => (window as unknown as { __LIFF_LOADED__?: unknown }).__LIFF_LOADED__)
 }
@@ -189,6 +208,15 @@ test.describe("AC-349: เครื่องใช้ร่วม — session �
       await expect(page.getByTestId("overview-page-wrapper")).toBeVisible({ timeout: 15_000 })
       await expectSessionOf(context, key, b.email)
       expect((await cartCookie(context)) === cartA, "ไม่มี cookie cart ของ A").toBe(false)
+    })
+
+    await step("cart ของ A ยังเป็นของ A (ไม่ถูกโอนให้ B — ล้าง session ก่อนตั้ง session ใหม่)", async () => {
+      const res = await request.get(`${BACKEND_URL}/store/customers/me`, {
+        headers: { authorization: `Bearer ${a.token}`, "x-publishable-api-key": key },
+      })
+      expect(res.status(), "อ่าน customer A").toBe(200)
+      const customerA = (await res.json()).customer.id
+      expect(await cartCustomerId(cartA), "customer_id ของ cart A").toBe(customerA)
     })
   })
 

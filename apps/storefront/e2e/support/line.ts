@@ -119,3 +119,14 @@ export async function lineIdentityMetadata(sub: string): Promise<Record<string, 
     await db.end()
   }
 }
+
+/** LINE-6c (AC-349): `customer_id` ของ cart จาก DB ของ Medusa (store API ไม่คืน owner) */
+export async function cartCustomerId(cartId: string): Promise<string | null> {
+  const db = new Client({ connectionString: process.env.DATABASE_URL })
+  await db.connect()
+  try {
+    return (await db.query("select customer_id from cart where id = $1", [cartId])).rows[0]?.customer_id ?? null
+  } finally {
+    await db.end()
+  }
+}

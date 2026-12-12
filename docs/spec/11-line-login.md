@@ -308,7 +308,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-6c | ☑ รับ `liff.state` บน `/[cc]` + เครื่องใช้ร่วม (signout เมื่อไม่ตรง) + `getFriendship` → `friend_flag` + ตรวจว่า SDK โหลดเฉพาะหน้า LINE | `app/[countryCode]/(main)/page.tsx` (component), `lib/data/line-auth.ts`, `lib/line/liff-client.ts`, `lib/data/customer.ts`, e2e + unit static | ~400 | AC-342, 343, 349, 355 | LINE-6a | ✓ |
 | LINE-6b | ☐ สมัครด้วย LINE: สร้างทันที / ยืนยัน OTP / บัญชีซ้ำ / LINE ใหม่บนเครื่องที่มี session อื่น | `account/line/complete`, `lib/forms/line.ts`, `lib/util/medusa-api-error.ts`, e2e | ~400 | AC-336–338, 352 | LINE-3c, LINE-6c | ✓ |
 | LINE-7 | ☐ โปรไฟล์ customer: เชื่อม/ยกเลิก + scope note | `modules/account/components/line-link`, e2e | ~250 | AC-339 | LINE-5b, LINE-6b | ✓ ∥ |
-| LINE-8a | ☐ portal: หน้า LINE (LIFF ID เดียวกัน) + `affiliate/line/complete` + กรณีผสม | `app/[countryCode]/affiliate/line/*`, `lib/data/affiliate-portal.ts`, e2e | ~400 | AC-340, 344, 351 | LINE-4, LINE-6b | ✓ ∥ |
+| LINE-8a | ☐ portal: หน้า LINE (LIFF ID เดียวกัน) + `affiliate/line/complete` + กรณีผสม | `app/[countryCode]/affiliate/line/*`, `lib/data/affiliate-portal.ts`, e2e | ~400 | AC-340, 344, 351, AC-355 (portal) | LINE-4, LINE-6b | ✓ ∥ |
 | LINE-8b | ☐ portal: เชื่อม/ยกเลิกใน Profile | หน้า Profile, e2e | ~200 | AC-341 | LINE-5b, LINE-8a | ✓ |
 | LINE-11 | ☐ `production.md` (ค่า LINE console, deep link, smoke test, คำเตือน env ทดสอบ, go-live) + unit | `docs/ops/production.md`, `src/__tests__/line-env-docs.unit.spec.ts` | ~150 | AC-345, 356 | LINE-2, LINE-6a | — ∥ |
 
