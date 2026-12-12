@@ -7,6 +7,7 @@ import { LOGIN_VIEW, loginViewHref } from "@modules/account/templates/login-temp
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PendingAddToCartFields from "@modules/account/components/pending-add-to-cart-fields"
 import LineLoginButton from "@modules/line/components/line-login-button"
+import { LINE_ERROR_PARAM, LINE_LOGIN_MESSAGES, readLineLoginError } from "@lib/util/line-login-messages"
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import { Button } from "@/components/ui/button"
@@ -32,6 +33,8 @@ const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
   const searchParams = useSearchParams()
   const emailId = useId()
   const passwordId = useId()
+  // LINE-6b (spec 11 กฎ 14): ผลการสมัครด้วย LINE ที่ส่งมาหน้านี้ — allow-list (ค่าที่ไม่รู้จักไม่แสดง)
+  const lineError = readLineLoginError(searchParams.get(LINE_ERROR_PARAM))
   // SFUI-26b (spec 09 กฎ 94, 99–101; ADR-043): RHF + zod ผ่าน useActionForm — error ที่ระบุช่องได้อยู่ใต้ช่อง, ส่งได้แบบไม่มี JS (progressive)
   // CORE-4f (กฎข้อ 62): ล้มแล้วคงอีเมลเดิม — มี JS ฟอร์มไม่ถูก reset (กฎ 100e); ไม่มี JS ใช้อีเมลจาก state เป็นค่าเริ่มต้น
   // CORE-4h (กฎข้อ 69c): กันกดซ้ำอยู่ใน useActionForm (กฎ 100d)
@@ -67,6 +70,11 @@ const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
         >
           เราได้ส่งลิงก์ยืนยันไปที่ <strong>{message.email}</strong> แล้ว
           กรุณายืนยันอีเมล จากนั้นเข้าสู่ระบบ
+        </div>
+      )}
+      {lineError && (
+        <div className="w-full mb-6" data-testid="line-login-error-wrapper" data-reason={lineError}>
+          <ErrorMessage error={LINE_LOGIN_MESSAGES[lineError]} data-testid="line-login-error" />
         </div>
       )}
       <form className="w-full" {...formProps}>

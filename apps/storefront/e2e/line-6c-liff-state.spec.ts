@@ -2,8 +2,6 @@ import crypto from "node:crypto"
 
 import type { BrowserContext, Page, Request } from "@playwright/test"
 
-import { LINE_LOGIN_MESSAGES } from "../src/lib/util/line-login-messages"
-
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   type LineCustomer,
@@ -247,10 +245,9 @@ test.describe("AC-349: เครื่องใช้ร่วม — session �
     const idToken = mockIdToken({ sub: `U${crypto.randomBytes(16).toString("hex")}`, name: "LINE ใหม่" })
     await installLiffStub(context, { inClient: true, idToken })
 
-    await step("เปิดหน้า LINE ด้วย LINE ใหม่ → session/cart ของ A ถูกล้าง", async () => {
+    await step("เปิดหน้า LINE ด้วย LINE ใหม่ → ทางสมัคร (LINE-6b) และ session/cart ของ A ถูกล้าง", async () => {
       await lineLogin(page)
-      await expect(page.getByTestId("line-login-error-wrapper")).toHaveAttribute("data-reason", "no_account", { timeout: 30_000 })
-      expect((await page.getByTestId("line-login-error").textContent())?.trim()).toBe(LINE_LOGIN_MESSAGES.no_account)
+      await expect(page.getByTestId("line-complete-form")).toBeVisible({ timeout: 30_000 })
       expect(await jwtCookie(context), "ไม่มี _medusa_jwt ของ A").toBeUndefined()
       expect(await cartCookie(context), "ไม่มี cookie cart ของ A").toBeUndefined()
     })

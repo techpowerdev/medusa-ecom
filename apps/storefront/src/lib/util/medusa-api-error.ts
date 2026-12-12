@@ -34,6 +34,16 @@ const UNCODED_MEDUSA_ERRORS = {
   // CORE-83: register ด้วยอีเมลที่มี identity แล้ว (`@medusajs/auth-emailpass` services/emailpass.js → route register throw UNAUTHORIZED)
   // ข้อความคงที่ จึงเทียบเท่ากัน (`message`) แทน prefix
   IDENTITY_EXISTS: { status: 401, type: "unauthorized", message: "Identity with email already exists" },
+  // LINE-6b (spec 11 กฎ 8, 14): สมัคร customer จาก identity LINE ที่อีเมลตรง customer ที่มีบัญชีแล้ว
+  // (`validateCustomerAccountCreation` ของ core-flows 2.23.1 — DUPLICATE_ERROR → 422; AC-329 integration ยืนยัน type)
+  CUSTOMER_EMAIL_HAS_ACCOUNT: {
+    status: 422,
+    type: "duplicate_error",
+    message: "Customer with this email already has an account",
+  },
+  // LINE-N1: provider `line` ถือ lock `auth-link:<identity>` ไม่ได้ → route `POST /auth/customer/line` ของ Medusa ตอบ 401 พร้อม `error`
+  // ของ provider (ข้อความของเรา — `apps/backend/src/modules/line-auth/errors.ts` LINE_AUTH_BUSY) → storefront บอกให้ลองใหม่
+  LINE_AUTH_BUSY: { status: 401, type: "unauthorized", message: "LINE authentication is busy, please try again" },
 } as const
 
 /** error ของ Medusa core ที่ไม่มี code ตามรายการข้อยกเว้น; อื่นๆ (ไม่ใช่ object, status/type ต่าง) → false */
@@ -51,3 +61,26 @@ export const isUncodedMedusaError = (error: unknown, name: keyof typeof UNCODED_
     ("message" in expected ? message === expected.message : message.startsWith(expected.prefix))
   )
 }
+
+// LINE-6b (spec 11 "API routes", ADR-028): code ของ route LINE ของเรา (400 `invalid_data` + `code`) ที่ storefront แปลงเป็นข้อความไทย
+export const LINE_ERROR_CODES = [
+  "LINE_EMAIL_NOT_VERIFIED",
+  "LINE_EMAIL_INVALID",
+  "LINE_EMAIL_VERIFICATION_INVALID",
+  "LINE_EMAIL_VERIFICATION_LOCKED",
+  "LINE_EMAIL_VERIFICATION_EXPIRED",
+  "LINE_EMAIL_VERIFICATION_LIMIT",
+  "LINE_EMAIL_NOT_ALLOWED",
+  "LINE_LINK_BUSY",
+] as const
+
+export type LineErrorCode = (typeof LINE_ERROR_CODES)[number]
+
+/** code ของ LINE จาก `MedusaApiError` (400 invalid_data) — อื่นๆ → null */
+export const lineErrorCode = (error: unknown): LineErrorCode | null =>
+  error instanceof MedusaApiError &&
+  error.status === 400 &&
+  error.type === "invalid_data" &&
+  (LINE_ERROR_CODES as readonly string[]).includes(error.code ?? "")
+    ? (error.code as LineErrorCode)
+    : null

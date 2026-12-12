@@ -37,15 +37,16 @@ export const minPasswordLength = (label: string, isMissing: (v: string) => boole
 
 /** type="email": browser ตัดช่องว่างหัว/ท้ายของค่า (value sanitization) แล้วตรวจรูปแบบ html5Email — schema ทำแบบเดียวกัน
  * (FormData ที่ไม่ผ่าน browser เช่น test/ไม่มี JS ก็ได้ผลเท่ากัน; action normalize อีเมลเองอีกชั้น)
- * ใช้ String#trim (ไม่ใช่ trimInvisible) — zero-width ไม่ถูกตัดจึงล้มรูปแบบเหมือน browser ไม่หลุดไป Medusa */
-const email = (title?: string) =>
+ * ใช้ String#trim (ไม่ใช่ trimInvisible) — zero-width ไม่ถูกตัดจึงล้มรูปแบบเหมือน browser ไม่หลุดไป Medusa
+ * LINE-6b: ใช้ร่วมกับขั้นอีเมลของ `line/complete` (`lib/forms/line.ts`) */
+export const emailField = (title?: string) =>
   z.pipe(
     z.string({ error: valueMissingMessage(AUTH_LABELS.email) }).check(z.trim(), z.minLength(1, valueMissingMessage(AUTH_LABELS.email))),
     z.email({ pattern: z.regexes.html5Email, error: typeMismatchMessage(AUTH_LABELS.email, title) })
   )
 
 export const loginSchema = z.object({
-  email: email(LOGIN_EMAIL_TITLE),
+  email: emailField(LOGIN_EMAIL_TITLE),
   // ตรวจแค่ว่าง ไม่ตัดช่องว่าง — รหัสผ่านของบัญชีเดิมอาจมีช่องว่าง
   password: present(AUTH_LABELS.password),
 })
@@ -53,7 +54,7 @@ export const loginSchema = z.object({
 export const signupSchema = z.object({
   first_name: requiredText(AUTH_LABELS.first_name),
   last_name: requiredText(AUTH_LABELS.last_name),
-  email: email(),
+  email: emailField(),
   phone: z.optional(z.string()),
   password: requiredText(AUTH_LABELS.password).check(
     minPasswordLength(AUTH_LABELS.password, (v) => trimInvisible(v) === "")

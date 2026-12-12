@@ -3,18 +3,34 @@
 import { sdk } from "@lib/config"
 import { FetchError } from "@medusajs/js-sdk"
 import { HttpTypes } from "@medusajs/types"
-import { lineLoginDestination } from "@lib/util/line-login"
-import type { LineLoginFailure } from "@lib/util/line-login-messages"
-import { MedusaApiError } from "@lib/util/medusa-api-error"
+import { redirect } from "next/navigation"
 
+import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
+import { lineCodeSchema, lineEmailSchema } from "@lib/forms/line"
+import { GENERIC_ERROR_MESSAGE } from "@lib/util/error-message"
+import { lineLoginDestination } from "@lib/util/line-login"
+import {
+  LINE_EMAIL_ERROR_FIELD,
+  LINE_EMAIL_ERROR_MESSAGES,
+  LINE_SIGNUP_RETRY_MESSAGE,
+  lineLoginErrorHref,
+} from "@lib/util/line-login-messages"
+import { RETURN_TO_PARAM } from "@lib/util/login-return"
+import { isUncodedMedusaError, lineErrorCode, MedusaApiError } from "@lib/util/medusa-api-error"
+import { normalizeEmail } from "@lib/util/normalize-email"
+
+import { getLinePendingToken, removeLinePendingToken, setLinePendingToken } from "./cookies"
 import { clearCustomerSession, currentSessionCustomerId, establishCustomerSession } from "./customer-session"
+import { lineIdentityFromToken, signUpWithLine } from "./line-signup"
 import { medusaFetch } from "./medusa-fetch"
 
 // LINE-6a (spec 11 กฎ 12c–12e, 13b; ADR-048 D7): แลก id_token ของ LIFF เป็น token ของ Medusa (`POST /auth/customer/line`) แล้วตั้ง session
 // ไฟล์ร่วม LINE-6a → 6c (เครื่องใช้ร่วม, friend_flag) → 6b (สมัคร) → 8a (portal)
 // LINE-6c: กฎ 13a เครื่องใช้ร่วม — session เดิมเป็น customer อื่น/ใช้ไม่ได้ หรือ LINE ยังไม่มี customer → ล้าง token + cookie cart ก่อน
 // (ตรงกัน → คง session); กฎ 15 `friend_flag` ส่งเฉพาะเมื่อเป็น boolean (ค่าจาก client — ข้อมูลประกอบเท่านั้น ไม่ log)
-// log มีเฉพาะประเภทเหตุ — ห้ามมี id_token/อีเมล/ชื่อ (กฎ 6)
+// LINE-6b: กฎ 13c LINE ยังไม่มี customer → identity มีอีเมล = สร้างทันที; ไม่มี = token เก็บใน `_line_pending` แล้วไป `account/line/complete`
+// (ฟอร์มขอ/ยืนยัน OTP — `requestLineEmailCode`/`confirmLineEmailCode` ด้านล่าง); กฎ 14 อีเมลซ้ำ/ล้ม → หน้า login `line_error`
+// log มีเฉพาะประเภทเหตุ — ห้ามมี id_token/อีเมล/ชื่อ/OTP (กฎ 6)
 
 export type LineLoginInput = {
   idToken: string
@@ -26,10 +42,13 @@ export type LineLoginInput = {
   friendFlag?: boolean
 }
 
-/** `reason` เป็น discriminator ที่ไม่แสดงผล — หน้า LINE เลือกข้อความไทยเอง */
+/**
+ * `reason` เป็น discriminator ที่ไม่แสดงผล — หน้า LINE เลือกข้อความไทยเอง
+ * success = มี session แล้ว; redirect = ไปทางสมัคร (`line/complete`) หรือหน้า login พร้อม `line_error` (ไม่มี session)
+ */
 export type LineLoginResult =
-  | { state: "success"; redirectTo: string }
-  | { state: "error"; reason: Exclude<LineLoginFailure, "cancelled"> }
+  | { state: "success" | "redirect"; redirectTo: string }
+  | { state: "error"; reason: "failed" | "busy" }
 
 const ID_TOKEN_MAX_LENGTH = 4096
 
@@ -46,25 +65,30 @@ export async function loginWithLine(input: LineLoginInput): Promise<LineLoginRes
     const body = typeof friendFlag === "boolean" ? { id_token: idToken, friend_flag: friendFlag } : { id_token: idToken }
     token = (await medusaFetch<{ token: string }>("/auth/customer/line", body, {})).token
   } catch (error) {
+    // LINE-N1: provider ถือ lock ของ identity ไม่ได้ → ลองใหม่ได้ (ไม่ใช่ verify ปฏิเสธ)
+    const busy = isUncodedMedusaError(error, "LINE_AUTH_BUSY")
     console.warn("LINE login failed", {
-      reason: error instanceof MedusaApiError ? "verify_rejected" : "auth_unreachable",
+      reason: busy ? "auth_busy" : error instanceof MedusaApiError ? "verify_rejected" : "auth_unreachable",
       status: error instanceof MedusaApiError ? error.status : undefined,
     })
-    return { state: "error", reason: "failed" }
+    return { state: "error", reason: busy ? "busy" : "failed" }
   }
 
-  // `/store/customers/me` ตอบ 401 เมื่อ token ยังไม่ผูก customer (actor_id = "") → no_account; error อื่น (5xx/network) → failed
-  // กฎ 13c (LINE ใหม่ → สมัคร) เป็นของ LINE-6b — ระหว่างนี้แจ้งว่ายังไม่มีบัญชีที่ผูก LINE นี้ (token ทิ้งไป ไม่ตั้ง cookie)
+  // ค่าจาก client — ตรวจรูปแบบก่อน แล้ว lineLoginDestination ตรวจด้วย safeReturnTo อีกชั้น
+  const segments = Array.isArray(path) && path.every((s) => typeof s === "string") ? path : []
+  const destination = lineLoginDestination(String(countryCode), segments, typeof returnTo === "string" ? returnTo : null)
+
+  // `/store/customers/me` ตอบ 401 เมื่อ token ยังไม่ผูก customer (actor_id = "") → สมัคร (กฎ 13c); error อื่น (5xx/network) → failed
   let customer: HttpTypes.StoreCustomer
   try {
     customer = (await sdk.store.customer.retrieve({}, { authorization: `Bearer ${token}` })).customer
   } catch (error) {
     const status = error instanceof FetchError ? error.status : undefined
     if (status === 401) {
-      // กฎ 13a: LINE ยังไม่มี customer → session เดิมในเครื่อง (ถ้ามี) ไม่ใช่ของคนนี้
-      if ((await currentSessionCustomerId()) !== undefined) await clearCustomerSession()
-      console.warn("LINE login failed", { reason: "no_customer" })
-      return { state: "error", reason: "no_account" }
+      // กฎ 13a: LINE ยังไม่มี customer → session เดิมในเครื่องไม่ใช่ของคนนี้ — ล้างเสมอ รวมกรณีเหลือแค่ cookie cart ค้าง
+      // (cookie token หมดอายุไปแล้ว — review #812 nit)
+      await clearCustomerSession()
+      return startLineSignup(token, String(countryCode), destination)
     }
     console.warn("LINE login failed", { reason: "customer_lookup_failed", status })
     return { state: "error", reason: "failed" }
@@ -80,14 +104,114 @@ export async function loginWithLine(input: LineLoginInput): Promise<LineLoginRes
     return { state: "error", reason: "failed" }
   }
 
-  // ค่าจาก client — ตรวจรูปแบบก่อน แล้ว lineLoginDestination ตรวจด้วย safeReturnTo อีกชั้น
-  const segments = Array.isArray(path) && path.every((s) => typeof s === "string") ? path : []
-  return {
-    state: "success",
-    redirectTo: lineLoginDestination(
-      String(countryCode),
-      segments,
-      typeof returnTo === "string" ? returnTo : null
-    ),
+  return { state: "success", redirectTo: destination }
+}
+
+const COUNTRY_RE = /^[a-z]{2}$/
+
+/** กฎ 13c: identity มีอีเมล → สร้าง customer ทันที; ไม่มี → เก็บ token ใน `_line_pending` แล้วไปฟอร์มกรอกอีเมล */
+async function startLineSignup(token: string, countryCode: string, destination: string): Promise<LineLoginResult> {
+  if (!COUNTRY_RE.test(countryCode)) return { state: "error", reason: "failed" }
+  const { email, name } = lineIdentityFromToken(token)
+  if (email) {
+    const result = await signUpWithLine({ token, email, name, countryCode, destination })
+    return result.state === "error" ? { state: "error", reason: "failed" } : result
   }
+  await setLinePendingToken(token)
+  console.warn("LINE login", { reason: "signup_email_required" })
+  const query = destination === `/${countryCode}/account` ? "" : `?${new URLSearchParams({ [RETURN_TO_PARAM]: destination })}`
+  return { state: "redirect", redirectTo: `/${countryCode}/account/line/complete${query}` }
+}
+
+// ---------- LINE-6b: ฟอร์ม `account/line/complete` (กฎ 7, 16) ----------
+
+// `fieldErrors?: undefined` ในทุกกิ่ง — ให้เข้ากับ `ActionFormState` ของ useActionForm (TS weak type)
+export type LineEmailFormState =
+  | { state: "code_sent"; email: string; fieldErrors?: undefined }
+  | { state: "invalid"; fieldErrors: FieldErrorMap; email: string }
+  | { state: "error"; error: string; email: string; fieldErrors?: undefined }
+  | null
+
+export type LineCodeFormState =
+  | { state: "invalid"; fieldErrors: FieldErrorMap }
+  | { state: "error"; error: string; fieldErrors?: undefined }
+  | null
+
+/** รหัสประเทศจาก hidden input — ผิดรูป → `th` (ค่าเริ่มต้นของร้าน) */
+const countryOf = (formData: FormData) => {
+  const value = String(formData.get("country_code") ?? "")
+  return COUNTRY_RE.test(value) ? value : "th"
+}
+
+/** token ของ `_line_pending` — ไม่มี (หมดอายุ 1800 วิ/ไม่เคยมี) → หน้า login `line_error=expired` (กฎ 14) */
+async function pendingTokenOrExpire(countryCode: string) {
+  const token = await getLinePendingToken()
+  if (!token) redirect(lineLoginErrorHref(countryCode, "expired"))
+  return token
+}
+
+/** error ของ route LINE → error ราย field/ระดับฟอร์ม; 401 (token ใน pending หมดอายุ) → `expired` */
+async function lineFormError(
+  error: unknown,
+  countryCode: string,
+  context: string
+): Promise<{ fieldErrors: FieldErrorMap } | { error: string }> {
+  if (error instanceof MedusaApiError && error.status === 401) {
+    await removeLinePendingToken()
+    redirect(lineLoginErrorHref(countryCode, "expired"))
+  }
+  const code = lineErrorCode(error)
+  console.warn("LINE signup failed", { reason: context, code: code ?? undefined })
+  if (!code) return { error: GENERIC_ERROR_MESSAGE }
+  const field = LINE_EMAIL_ERROR_FIELD[code]
+  return field ? { fieldErrors: { [field]: LINE_EMAIL_ERROR_MESSAGES[code] } } : { error: LINE_EMAIL_ERROR_MESSAGES[code] }
+}
+
+/** ขั้นอีเมล + ปุ่มขอรหัสใหม่: `POST /store/customers/line-email/request` ด้วย token ของ `_line_pending` */
+export async function requestLineEmailCode(_state: unknown, formData: FormData): Promise<LineEmailFormState> {
+  const countryCode = countryOf(formData)
+  const raw = String(formData.get("email") ?? "")
+  const parsed = lineEmailSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) return { state: "invalid", fieldErrors: toFieldErrors(parsed.error), email: raw }
+
+  const token = await pendingTokenOrExpire(countryCode)
+  const email = normalizeEmail(parsed.data.email)
+  try {
+    await medusaFetch("/store/customers/line-email/request", { email }, { authorization: `Bearer ${token}` })
+  } catch (error) {
+    const result = await lineFormError(error, countryCode, "otp_request_failed")
+    return "fieldErrors" in result
+      ? { state: "invalid", fieldErrors: result.fieldErrors, email: raw }
+      : { state: "error", error: result.error, email: raw }
+  }
+  return { state: "code_sent", email }
+}
+
+/** ขั้นรหัส: ยืนยัน OTP → สร้าง customer ด้วยอีเมลที่ยืนยัน → session → ปลายทาง (กฎ 13c) */
+export async function confirmLineEmailCode(_state: unknown, formData: FormData): Promise<LineCodeFormState> {
+  const countryCode = countryOf(formData)
+  const parsed = lineCodeSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) return { state: "invalid", fieldErrors: toFieldErrors(parsed.error) }
+
+  const token = await pendingTokenOrExpire(countryCode)
+  let email: string
+  try {
+    email = (
+      await medusaFetch<{ email: string }>(
+        "/store/customers/line-email/confirm",
+        { code: parsed.data.code },
+        { authorization: `Bearer ${token}` }
+      )
+    ).email
+  } catch (error) {
+    const result = await lineFormError(error, countryCode, "otp_confirm_failed")
+    return "fieldErrors" in result ? { state: "invalid", fieldErrors: result.fieldErrors } : { state: "error", error: result.error }
+  }
+
+  const returnTo = formData.get(RETURN_TO_PARAM)
+  const destination = lineLoginDestination(countryCode, [], typeof returnTo === "string" ? returnTo : null)
+  const result = await signUpWithLine({ token, email, name: lineIdentityFromToken(token).name, countryCode, destination })
+  if (result.state === "error") return { state: "error", error: LINE_SIGNUP_RETRY_MESSAGE }
+  await removeLinePendingToken()
+  redirect(result.redirectTo)
 }

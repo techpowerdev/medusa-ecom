@@ -38,6 +38,8 @@ const FORM_FILES = [
   "src/modules/returns/components/return-request-form/index.tsx",
   "src/modules/affiliate/components/auth-forms/index.tsx",
   "src/modules/group-buy/components/group-page/group-join.tsx",
+  // LINE-6b (spec 11 กฎ 16): ฟอร์มสมัครด้วย LINE (ขั้นอีเมล + ขั้นรหัส)
+  "src/modules/line/components/line-complete-form/index.tsx",
 ]
 
 const allowed = (file: string) =>
