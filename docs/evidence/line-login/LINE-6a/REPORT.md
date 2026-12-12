@@ -1,6 +1,6 @@
 # QA LINE-6a — หน้า LINE ร้าน + ปุ่ม "เข้าสู่ระบบด้วย LINE" (spec 11 AC-334, AC-335)
 
-PR #809 · commit b56d3bf4 · ทดสอบ 2026-12-13 บน prod build (backend `NODE_ENV=production medusa build` + `medusa start`, storefront `next build` + `next start`)
+PR #809 · QA บน commit b56d3bf4 (แก้ตาม review ใน 1ae12a0d — e2e ของ builder ยืนยันซ้ำ) · ทดสอบ 2026-12-13 บน prod build (backend `NODE_ENV=production medusa build` + `medusa start`, storefront `next build` + `next start`)
 env ชุดเดียวกับ CI job e2e: `NEXT_PUBLIC_LINE_LOGIN_ENABLED=true`, `NEXT_PUBLIC_LINE_LIFF_ID=e2e-liff-id`, `NEXT_PUBLIC_LIFF_STUB=true`,
 `LINE_CHANNEL_ID=e2e-line-channel`, `LINE_API_BASE_URL` → `tools/line-mock/server.mjs`, `ALLOW_TEST_PROVIDERS=true`
 
@@ -14,6 +14,7 @@ env ชุดเดียวกับ CI job e2e: `NEXT_PUBLIC_LINE_LOGIN_ENABLE
 - 02-line-login-cancelled.png — ยกเลิก login → `line-login-error` + `line-retry-button`
 - 03-login-line-button-mobile375.png — หน้า login 375px ปุ่มเต็มความกว้าง ไม่ล้นแนวนอน
 - 04-line-no-account-mobile.png — LINE ที่ยังไม่ผูกบัญชี → ข้อความไทย "ยังไม่มีบัญชีของร้านที่เชื่อมกับ LINE นี้…" ไม่มี `_medusa_jwt`
+  (ภาพถ่ายบน b56d3bf4 — ปุ่ม "ลองใหม่" ในภาพถูกซ่อนแล้วใน 1ae12a0d: กรณี `no_account` เหลือแค่ลิงก์เข้าสู่ระบบด้วยอีเมล)
 - 05-line-js-required-mobile.png — ปิด JS → `line-js-required` + ลิงก์ "เข้าสู่ระบบด้วยอีเมล"
 
 ## ตรวจจากมุมผู้ใช้ (script Playwright ชั่วคราว ไม่ commit)
@@ -48,5 +49,5 @@ unit: `src/lib/util/line-login.test.ts` 6/6, `e2e/support/thai-text.unit.spec.ts
 ## สิ่งที่พบ
 - blocker: ไม่มี (review แยก: สี hex ใน className ของปุ่ม — แก้ใน commit ตาม review)
 - nit: ปุ่ม LINE/ลองใหม่สูง 36px ไม่ถึง 44px (spec ไม่ได้กำหนด — ถ้าต้องการต้องแก้ spec/ADR)
-- nit: กรณี `no_account` ยังแสดง `line-retry-button` ซึ่งกดแล้วล้มซ้ำจนกว่าจะมี LINE-6b
+- ~~nit: กรณี `no_account` ยังแสดง `line-retry-button`~~ → แก้แล้วใน 1ae12a0d (ซ่อนปุ่ม เหลือลิงก์อีเมล)
 - LINE-6c: unit ของกฎ 12h ที่ตรวจว่า image production ไม่ตั้ง `NEXT_PUBLIC_LIFF_STUB` ยังไม่มี (อยู่ใน AC-343)
