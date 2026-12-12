@@ -382,4 +382,21 @@ describe("renderEmailTemplate", () => {
       expect(email!.html).toContain("#1042")
     })
   })
+
+  // LINE-3b (spec 11 กฎ 7c, ADR-048 D9): รหัสอย่างเดียว ไม่มีลิงก์ ไม่มีรหัสในหัวเรื่อง
+  describe("line-email-otp", () => {
+    it("renders the 6-digit code large and monospaced in Thai, with no link and no code in the subject", () => {
+      const email = renderEmailTemplate(EmailTemplates.LINE_EMAIL_OTP, { code: "042917", expires_in_minutes: 15 })!
+      expect(email.subject).toMatch(/[\u0E00-\u0E7F]/)
+      expect(email.subject).not.toContain("042917")
+      expect(email.html).toMatch(/font-family:[^"]*monospace[^"]*">042917</)
+      expect(email.html).toContain("15 นาที")
+      expect(email.html).not.toMatch(/<a\s|href=/i)
+    })
+
+    it("escapes a non-numeric code instead of rendering html", () => {
+      const email = renderEmailTemplate(EmailTemplates.LINE_EMAIL_OTP, { code: "<b>1</b>" })!
+      expect(email.html).not.toContain("<b>1</b>")
+    })
+  })
 })

@@ -1,0 +1,72 @@
+# LINE-3b — ขอ OTP ยืนยันอีเมล (spec 11 AC-347, AC-350)
+# วันที่ 2026-12-13, Medusa 2.23.1, Node 22.23.4
+
+## unit: TEST_TYPE=unit jest src/lib/__tests__/line-email-limits.unit.spec.ts src/modules/resend/__tests__/templates.unit.spec.ts
+# Red: Cannot find module '../line-email-limits' + template line-email-otp ไม่มี (2 failed)
+PASS src/modules/resend/__tests__/templates.unit.spec.ts
+    ✓ returns null for an unknown template
+      ✓ renders subject with display id and an html body with items and THB totals (10 ms)
+      ✓ escapes html in user-controlled values
+      ✓ renders subject with display id and lists tracking numbers
+      ✓ lists shipped items with quantity but without prices (CORE-11)
+      ✓ renders without tracking labels
+      ✓ drops non-http tracking urls
+      ✓ renders the low-stock alert with pool name, available count and threshold
+      ✓ renders the daily expiry summary with voided counts per pool (1 ms)
+      ✓ renders kept codes with their earliest expiry and a shortfall warning only for short pools (5 ms)
+      ✓ renders every code with PIN, expiry (Thai date), partner logo and how-to-use block (1 ms)
+      ✓ refuses to render codes without a decrypt function
+      ✓ renders the delivery-failed admin alert with the order id
+      ✓ drops a non-http partner logo url (1 ms)
+      ✓ renders the backordered admin alert with order and the short line items
+      ✓ renders the PI id, session id, amount and the runbook title (escaped)
+      ✓ renders the code, refund/payment ids, amount, cart/order and the ADR-029 runbook title (escaped) (1 ms)
+      ✓ skips rows that are not present (e.g. order_id of a cart payment) (1 ms)
+      ✓ renders the succeeded email with the pay link, Bangkok deadline and discounted total (1 ms)
+      ✓ drops a non-http pay url
+      ✓ renders the failed email in Thai with the order number
+      ✓ renders the paid-without-order ops alert with ids, reason and the runbook title (escaped)
+      ✓ renders refund_result=refunded in the paid-without-order ops alert
+      ✓ renders refund_result=refund_failed in the paid-without-order ops alert
+      ✓ renders the payment-check give-up ops alert with ids, deadline, error and the ADR-015 runbook (escaped)
+      ✓ payment-check give-up alert says the membership is being cancelled, not already cancelled (1 ms)
+      ✓ renders the payment-expired email in Thai with the order number
+    line-email-otp
+      ✓ renders the 6-digit code large and monospaced in Thai, with no link and no code in the subject
+      ✓ escapes a non-numeric code instead of rendering html
+PASS src/lib/__tests__/line-email-limits.unit.spec.ts
+  lineEmailRequestLimited
+    ✓ ยังไม่เคยขอ → ไม่ติดเพดาน
+    ✓ อีเมลเดิมภายใน 120 วิ → ติด; เก่ากว่า 120 วิ → ไม่ติด
+    ✓ request_count ครบ 5 ในกรอบ 24 ชม. → ติด; กรอบเก่ากว่า 24 ชม. → ไม่ติด
+    ✓ อีเมลต่างกันเกิน 3 ภายใน 24 ชม. → ติด; อีเมลเดิมใน 3 ตัวนั้นยังขอได้; แถวเก่ากว่า 24 ชม. ไม่นับ
+    ✓ identity อื่นขออีเมลเดียวกันใน 24 ชม. ไม่เกิน 2 → ผ่าน; 3 → ติด (รวมผู้เรียก ≤ 3)
+Tests:       34 passed, 34 total
+Ran all test suites matching /src\/lib\/__tests__\/line-email-limits.unit.spec.ts|src\/modules\/resend\/__tests__\/templates.unit.spec.ts/i.
+
+## unit ทั้งชุด: pnpm --filter backend test:unit
+Test Suites: 152 passed, 152 total
+Tests:       3023 passed, 3023 total
+
+## integration: TEST_TYPE=integration:http jest --forceExit integration-tests/http/line-email-request.spec.ts (รัน 3 รอบติด ผ่านทุกรอบ)
+# Red: 10 failed (route ยังไม่มี → 404; /auth/verification/request ยังออกรหัส line_otp ได้)
+# ตรวจว่า test ยิงพร้อมกันมีความหมาย: ถอด lock line-email:* ชั่วคราว → สำเร็จ 5 จาก 5 (test ล้ม) แล้วคืนโค้ด
+PASS integration-tests/http/line-email-request.spec.ts (14.14 s)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (351 ms)
+      ✓ อีเมลถูก normalize → 200 แถว line_otp + notification เลข 6 หลักถึงอีเมลนั้น (ไม่มีลิงก์ ไม่มีรหัสในหัวเรื่อง) (525 ms)
+      ✓ อีเมลผิดรูปแบบ → 400 LINE_EMAIL_INVALID ไม่มีแถว (257 ms)
+      ✓ ขอซ้ำภายใน 120 วิ → LIMIT; ครั้งที่ 6 ในกรอบ 24 ชม. → LIMIT; พ้นกรอบ → 200 request_count = 1 (538 ms)
+      ✓ อีเมลที่ 4 ต่างกันของ identity เดียว → LIMIT ไม่ส่ง (352 ms)
+      ✓ 3 identity ขออีเมลเดียวกัน → 200, ตัวที่ 4 → LIMIT; แถวของ identity อื่นที่เก่ากว่า 24 ชม. ไม่นับ (993 ms)
+      ✓ 5 identity ที่ไม่เคยขอ ยิงอีเมลเดียวกันพร้อมกัน → สำเร็จ 3 ที่เหลือ LIMIT, notification = 3 (1996 ms)
+      ✓ identity emailpass, identity LINE ที่ผูก customer แล้ว หรือมีอีเมลแล้ว → 400 LINE_EMAIL_NOT_ALLOWED (1153 ms)
+      ✓ POST /auth/verification/request ที่ entity_type line_email หรือ code_provider line_otp → 400 ไม่มีแถว/notification (317 ms)
+      ✓ verification ของ provider อื่น (token) → subscriber ไม่ส่ง; log ของ flow ไม่มีอีเมลหรือ OTP (325 ms)
+Tests:       10 passed, 10 total
+
+## integration ที่เกี่ยวข้อง (middlewares.ts, export ของ link-auth-identity/line-link)
+line-email-otp.spec.ts  Tests:       2 passed, 2 total
+line-auth.spec.ts  Tests:       8 passed, 8 total
+line-link.spec.ts  Tests:       13 passed, 13 total
+
+## pnpm lint && pnpm typecheck: ผ่าน (backend ไม่มี error) · pnpm --filter backend build: สำเร็จ

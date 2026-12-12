@@ -19,6 +19,7 @@ import { checkoutPhaseTiming } from './store/carts/checkout-phase-timing'
 import { guardPaidStripeSessionOfCart, guardPaidStripeSessionOfJoinCart } from './store/carts/paid-session-guard'
 import { normalizeEmailMiddlewares } from './normalize-email'
 import { storeCustomerLineSignupMiddlewares } from './store/customers/line-signup-guard'
+import { lineEmailMiddlewares } from './store/customers/line-email/middlewares'
 
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
@@ -40,6 +41,8 @@ export default defineMiddlewares({
     ...normalizeEmailMiddlewares,
     // LINE-2 (spec 11 กฎ 7d): identity LINE ที่ยังไม่มีอีเมลห้ามสร้าง customer (400 LINE_EMAIL_NOT_VERIFIED)
     ...storeCustomerLineSignupMiddlewares,
+    // LINE-3b (spec 11 กฎ 7a, 7e): ขอ OTP ยืนยันอีเมลของ identity LINE + ปิด /auth/verification/request ของ Medusa สำหรับ line_otp
+    ...lineEmailMiddlewares,
     // Affiliate portal: separate `affiliate` actor type (spec 05, AC-12, AC-18, กฎ 18, Q6)
     ...affiliatePortalMiddlewares,
     ...adminEvoucherMiddlewares,

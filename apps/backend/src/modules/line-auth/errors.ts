@@ -1,6 +1,12 @@
 // error code ของ LINE login (spec 11 "API routes", ADR-028: 400 `invalid_data` + `code`)
 // กฎ 7d / 9: identity LINE ยังไม่มีอีเมล (จาก LINE หรือยืนยันแล้ว) จึงสร้าง customer/affiliate ไม่ได้
 export const LINE_EMAIL_NOT_VERIFIED = "LINE_EMAIL_NOT_VERIFIED"
+// กฎ 7a: ขอ OTP ได้เฉพาะ identity LINE ที่ยังไม่ผูก actor ของ route นั้นและยังไม่มีอีเมล (และปิด route verification ของ Medusa — กฎ 7e)
+export const LINE_EMAIL_NOT_ALLOWED = "LINE_EMAIL_NOT_ALLOWED"
+// กฎ 7a: อีเมลไม่ผ่าน isEmail หลัง normalize
+export const LINE_EMAIL_INVALID = "LINE_EMAIL_INVALID"
+// กฎ 7b: เกินเพดานการขอ OTP (ต่อ identity หรือต่ออีเมลข้าม identity)
+export const LINE_EMAIL_VERIFICATION_LIMIT = "LINE_EMAIL_VERIFICATION_LIMIT"
 // กฎ 10: id_token ไม่ผ่านการตรวจกับ LINE (กฎ 2–3) ตอนเชื่อมบัญชี
 export const LINE_ID_TOKEN_INVALID = "LINE_ID_TOKEN_INVALID"
 // กฎ 10: identity LINE ผูก actor ชนิดเดียวกันแล้ว หรือ actor มี identity `line` อยู่แล้ว

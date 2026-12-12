@@ -25,7 +25,7 @@ export async function lineLinkStatus(req: AuthenticatedMedusaRequest, res: Medus
 }
 
 // error ของ Locking module (in-memory: Error ธรรมดา, redis: CONFLICT) ไม่มี code — จับจากข้อความของ Medusa 2.23.1
-const LOCK_FAILURE = /^(Timed-out acquiring lock\.|Failed to acquire lock for key )/
+export const LOCK_FAILURE = /^(Timed-out acquiring lock\.|Failed to acquire lock for key )/
 
 export async function linkLine(
   req: AuthenticatedMedusaRequest<PostLineLinkSchemaType>,
