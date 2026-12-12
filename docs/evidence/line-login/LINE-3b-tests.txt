@@ -70,3 +70,42 @@ line-auth.spec.ts  Tests:       8 passed, 8 total
 line-link.spec.ts  Tests:       13 passed, 13 total
 
 ## pnpm lint && pnpm typecheck: ผ่าน (backend ไม่มี error) · pnpm --filter backend build: สำเร็จ
+
+# ===== รอบแก้ตาม review #811 (2026-12-13) =====
+# blocker: OTP ใน notification.data เป็น ciphertext แบบ EV-4 (owner ตัดสิน) + nit 1–4
+# mutation: ใส่ OTP ดิบกลับใน notification.data ชั่วคราว → integration 'normalize' และ 'provider อื่น/log' ล้มทั้งคู่ แล้วคืนโค้ด
+
+## unit: resend (templates + service), notification-providers, line-email-limits, line-email-otp
+PASS src/modules/resend/__tests__/templates.unit.spec.ts
+    line-email-otp
+PASS src/modules/line-email-otp/__tests__/service.unit.spec.ts
+  AC-353 line_otp verification provider (กฎ 7c)
+    ✓ identifier = line_otp; hmac_key ไม่ใช่ hex 64 ตัว (ว่าง/สั้น/ไม่ใช่ hex/ตัวใหญ่) → validateOptions throw (3 ms)
+      ✓ identity อื่นส่ง OTP ที่ถูก → ไม่พบแถว (throw) และไม่นับผิดให้เจ้าของ (1 ms)
+PASS src/modules/resend/__tests__/service.unit.spec.ts
+      line-email-otp
+        ✓ decrypts the OTP only when rendering the email
+        ✓ fails without the line_otp key (the evoucher key cannot decrypt it)
+PASS src/lib/__tests__/notification-providers.unit.spec.ts
+PASS src/lib/__tests__/line-email-limits.unit.spec.ts
+Tests:       67 passed, 67 total
+
+## unit ทั้งชุด: Test Suites: 152 passed · Tests: 3026 passed
+
+## integration line-email-request.spec.ts (2 รอบติด ผ่านทุกรอบ)
+PASS integration-tests/http/line-email-request.spec.ts (18.758 s)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (289 ms)
+      ✓ อีเมลถูก normalize → 200 แถว line_otp + notification เลข 6 หลักถึงอีเมลนั้น (ไม่มีลิงก์ ไม่มีรหัสในหัวเรื่อง) (481 ms)
+      ✓ อีเมลผิดรูปแบบ → 400 LINE_EMAIL_INVALID ไม่มีแถว (263 ms)
+      ✓ ขอซ้ำภายใน 120 วิ → LIMIT; ครั้งที่ 6 ในกรอบ 24 ชม. → LIMIT; พ้นกรอบ → 200 request_count = 1 (530 ms)
+      ✓ อีเมลที่ 4 ต่างกันของ identity เดียว → LIMIT ไม่ส่ง (270 ms)
+      ✓ 3 identity ขออีเมลเดียวกัน → 200, ตัวที่ 4 → LIMIT; แถวของ identity อื่นที่เก่ากว่า 24 ชม. ไม่นับ (769 ms)
+      ✓ 5 identity ที่ไม่เคยขอ ยิงอีเมลเดียวกันพร้อมกัน → สำเร็จ 3 ที่เหลือ LIMIT, notification = 3 (2006 ms)
+      ✓ รอ lock line-email:* หมดเวลา → 400 LINE_LINK_BUSY ไม่มีอีเมล/notification และ auth-link:<identity> ถูกปล่อย (5466 ms)
+      ✓ identity emailpass, identity LINE ที่ผูก customer แล้ว หรือมีอีเมลแล้ว → 400 LINE_EMAIL_NOT_ALLOWED (482 ms)
+      ✓ POST /auth/verification/request ที่ entity_type line_email หรือ code_provider line_otp → 400 ไม่มีแถว/notification (169 ms)
+      ✓ verification ของ provider อื่น (token) → subscriber ไม่ส่ง; log ของ flow ไม่มีอีเมลหรือ OTP (317 ms)
+Tests:       11 passed, 11 total
+
+## integration ที่เกี่ยวข้อง: line-email-otp 2 passed · line-auth 8 passed · line-link 13 passed
+## pnpm lint && pnpm typecheck: ผ่าน (0 error) · pnpm --filter backend build: สำเร็จ

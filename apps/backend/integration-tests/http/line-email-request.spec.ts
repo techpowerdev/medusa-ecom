@@ -2,7 +2,10 @@ import { medusaIntegrationTestRunner, TestEventUtils } from "@medusajs/test-util
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { registerCustomer } from "../helpers/customer"
 import { lineIdToken, useLineMock } from "../helpers/line"
+import { createHmac } from "crypto"
 import { renderEmailTemplate } from "../../src/modules/resend/templates"
+import { decryptSecret, parseEncryptionKey } from "../../src/modules/evoucher/utils/crypto"
+import { lineEmailLockKey } from "../../src/workflows/request-line-email-verification"
 
 jest.setTimeout(180 * 1000)
 
@@ -25,6 +28,12 @@ const plain = <T>(work: () => Promise<T>): Promise<T> =>
   work().catch((e: { response?: { status: number; data: unknown } }) => {
     throw new Error(`${e.response?.status} ${JSON.stringify(e.response?.data)}`)
   })
+
+// กุญแจย่อยแบบเดียวกับ src/lib/auth-providers.ts (test ไม่ตั้ง JWT_SECRET → ค่าเริ่มต้นนอก production ของ Medusa)
+const otpKey = parseEncryptionKey(
+  createHmac("sha256", process.env.JWT_SECRET || "supersecret").update("line-otp-enc-v1").digest("hex")
+)
+const decryptLineOtp = (ciphertext: string) => decryptSecret(ciphertext, otpKey)
 
 const limited = expect.objectContaining({ type: "invalid_data", code: "LINE_EMAIL_VERIFICATION_LIMIT" })
 
@@ -92,9 +101,21 @@ medusaIntegrationTestRunner({
         const sent = await waitNotifications("typed@example.com", 1)
         expect(sent).toHaveLength(1)
         expect(sent[0]).toEqual(expect.objectContaining({ channel: "email", template: TEMPLATE }))
-        const code = sent[0].data!.code as string
+        // กฎ 7c (review #811): แถว notification เก็บ OTP เป็น ciphertext แบบ EV-4 — ไม่มีเลข 6 หลักดิบใน DB
+        const ciphertext = sent[0].data!.code as string
+        expect(ciphertext).toMatch(/^v1:[A-Za-z0-9_-]+$/)
+        const code = decryptLineOtp(ciphertext)
         expect(code).toMatch(/^\d{6}$/)
-        const email = renderEmailTemplate(TEMPLATE, sent[0].data!)!
+        expect(JSON.stringify(sent[0].data)).not.toContain(code)
+        expect(JSON.stringify(sent[0].data)).not.toMatch(/(^|[^0-9A-Za-z])\d{6}([^0-9A-Za-z]|$)/)
+        // รหัสที่ถอดได้คือ OTP ของแถวนี้จริง (provider ยืนยันได้)
+        const confirmed = await auth().confirmAuthVerification({
+          auth_identity_id: rows[0].auth_identity_id!,
+          code,
+          code_provider: "line_otp",
+        })
+        expect(confirmed.verified_at).not.toBeNull()
+        const email = renderEmailTemplate(TEMPLATE, sent[0].data!, { decryptLineOtp })!
         expect(email.html).toContain(code)
         expect(email.subject).not.toContain(code)
         expect(email.html).not.toMatch(/<a\s|href=/i)
@@ -103,7 +124,7 @@ medusaIntegrationTestRunner({
 
       it("อีเมลผิดรูปแบบ → 400 LINE_EMAIL_INVALID ไม่มีแถว", async () => {
         const token = await lineToken("U-3b-invalid")
-        for (const bad of ["not-an-email", "   ", 42]) {
+        for (const bad of ["not-an-email", "   ", 42, `${"a".repeat(64)}@${"b".repeat(186)}.com`]) {
           const res = await requestOtp(token, bad)
           expect(res.status).toBe(400)
           if (typeof bad === "string") expect(res.data).toEqual(expect.objectContaining({ code: "LINE_EMAIL_INVALID" }))
@@ -187,6 +208,30 @@ medusaIntegrationTestRunner({
         expect(await notifications(email)).toHaveLength(3)
       })
 
+      it("รอ lock line-email:* หมดเวลา → 400 LINE_LINK_BUSY ไม่มีอีเมล/notification และ auth-link:<identity> ถูกปล่อย", async () => {
+        const email = "busy@example.com"
+        const token = await lineToken("U-3b-busy")
+        const [p] = await auth().listProviderIdentities({ provider: "line", entity_id: "U-3b-busy" })
+        const locking = getContainer().resolve(Modules.LOCKING)
+        const emailKey = lineEmailLockKey(email)
+        expect(emailKey).not.toContain(email)
+        await locking.acquire(emailKey, { ownerId: "test-holder", expire: 60 })
+        try {
+          const res = await requestOtp(token, email)
+          expect(res).toEqual({ status: 400, data: expect.objectContaining({ type: "invalid_data", code: "LINE_LINK_BUSY" }) })
+          expect(JSON.stringify(res.data)).not.toContain(email)
+          expect(await rowsOf("U-3b-busy")).toHaveLength(0)
+          // compensation ของ step แรกปล่อย auth-link:<identity> แล้ว — owner อื่น acquire ได้ทันที (ไม่ค้างจน ttl)
+          await locking.acquire(`auth-link:${p.auth_identity_id}`, { ownerId: "probe" })
+          await locking.release(`auth-link:${p.auth_identity_id}`, { ownerId: "probe" })
+        } finally {
+          await locking.release(emailKey, { ownerId: "test-holder" })
+        }
+        expect(await notifications(email)).toHaveLength(0)
+        // ปล่อย lock แล้วขอได้ตามปกติ
+        expect((await requestOtp(token, email)).status).toBe(200)
+      })
+
       it("identity emailpass, identity LINE ที่ผูก customer แล้ว หรือมีอีเมลแล้ว → 400 LINE_EMAIL_NOT_ALLOWED", async () => {
         const { token: emailpass } = await plain(() =>
           registerCustomer(api, publishableKey, "ep-3b@example.com", "Secret-PW1")
@@ -218,6 +263,7 @@ medusaIntegrationTestRunner({
             const res = await settle(api.post("/auth/verification/request", body, t ? { headers: { authorization: `Bearer ${t}` } } : {}))
             expect(res.status).toBeGreaterThanOrEqual(400)
             if (t) expect(res.data).toEqual(expect.objectContaining({ code: "LINE_EMAIL_NOT_ALLOWED" }))
+            else expect(res.status).toBe(401)
           }
         }
         expect(await rowsOf("U-3b-medusa")).toHaveLength(0)
@@ -232,6 +278,16 @@ medusaIntegrationTestRunner({
           .map((level) => jest.spyOn(logger as any, level).mockImplementation((...args: unknown[]) => {
             logged.push(args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" "))
           }))
+        // provider ของ Notification module ได้ logger ผ่าน container ของ module (ไม่ใช่ตัวที่ spy ได้) — เก็บสิ่งที่เขียนลง stdout/stderr ด้วย
+        for (const stream of [process.stdout, process.stderr]) {
+          const write = stream.write.bind(stream)
+          spies.push(
+            jest.spyOn(stream, "write").mockImplementation(((chunk: unknown, ...rest: unknown[]) => {
+              logged.push(String(chunk))
+              return (write as (...a: unknown[]) => boolean)(chunk, ...rest)
+            }) as typeof stream.write)
+          )
+        }
         try {
           const token = await lineToken("U-3b-other")
           const eventBus = getContainer().resolve(Modules.EVENT_BUS)
@@ -251,12 +307,16 @@ medusaIntegrationTestRunner({
 
           expect((await requestOtp(token, "Logged@Example.com")).status).toBe(200)
           const [sent] = await waitNotifications("logged@example.com", 1)
-          const code = sent.data!.code as string
-          // notification-local ของ Medusa (dev/test เท่านั้น — production ส่งผ่าน Resend) พิมพ์ทั้ง notification เอง ไม่ใช่ log ของ flow นี้
-          const ours = logged.filter((line) => !line.startsWith("Attempting to send a notification to:"))
-          for (const line of ours) {
-            expect(line.toLowerCase()).not.toContain("logged@example.com")
+          const code = decryptLineOtp(sent.data!.code as string)
+          // notification-local ของ Medusa (dev/test/staging) พิมพ์ data ทั้งก้อน — ต้องเห็นแค่ ciphertext (review #811)
+          const local = logged.filter((line) => line.includes("Attempting to send a notification to:"))
+          expect(local.length).toBeGreaterThan(0)
+          for (const line of logged) {
             expect(line).not.toMatch(new RegExp(`(^|[^0-9A-Za-z])${code}([^0-9A-Za-z]|$)`))
+          }
+          // อีเมลใน log ของ notification-local เป็นของ Medusa (`to`) — log ของ flow นี้ต้องไม่มี
+          for (const line of logged.filter((l) => !local.includes(l))) {
+            expect(line.toLowerCase()).not.toContain("logged@example.com")
           }
         } finally {
           spies.forEach((spy) => spy.mockRestore())

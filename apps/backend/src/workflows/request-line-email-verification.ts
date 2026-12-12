@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from "crypto"
+import { createHmac, randomUUID } from "crypto"
 import { isDefined, isEmail, MedusaError, Modules } from "@medusajs/framework/utils"
 import type { FilterableAuthVerificationProps } from "@medusajs/framework/types"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { acquireLockStep, releaseLockStep, requestVerificationWorkflow } from "@medusajs/medusa/core-flows"
+import { deriveLineSubKey, LINE_EMAIL_LOCK_LABEL } from "../lib/auth-providers"
 import { normalizeEmail } from "../lib/normalize-email"
 import { LINE_EMAIL_WINDOW_MS, lineEmailRequestLimited } from "../lib/line-email-limits"
 import {
@@ -23,10 +24,21 @@ export type RequestLineEmailVerificationInput = {
 
 const ENTITY_TYPE = "line_email"
 const CODE_PROVIDER = "line_otp"
+// RFC 5321: path ยาวสุด 254 ตัว
+const MAX_EMAIL_LENGTH = 254
+
+/** ชื่อ lock ของอีเมล: HMAC ด้วยกุญแจย่อยจาก JWT_SECRET — ข้อความ error ของ Locking module มีชื่อ key (กฎ 6) และเดากลับจากรายชื่ออีเมลไม่ได้ */
+export const lineEmailLockKey = (email: string) => {
+  const key = deriveLineSubKey(process.env, LINE_EMAIL_LOCK_LABEL)
+  if (!key) {
+    throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "JWT_SECRET is required for LINE email verification")
+  }
+  return `line-email:${createHmac("sha256", Buffer.from(key, "hex")).update(email).digest("hex")}`
+}
 
 export const normalizeLineEmailStep = createStep("normalize-line-email", async (input: { email: unknown }) => {
   const email = typeof input.email === "string" ? normalizeEmail(input.email) : ""
-  if (!isEmail(email)) {
+  if (email.length > MAX_EMAIL_LENGTH || !isEmail(email)) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "The email address is invalid", LINE_EMAIL_INVALID)
   }
   return new StepResponse(email)
@@ -78,10 +90,10 @@ export const requestLineEmailVerificationWorkflow = createWorkflow(
     // ลำดับ lock ตายตัวทั้งระบบ: `auth-link:<identity>` → `line-email:<อีเมล>` (spec 11 Non-functional)
     // acquire ทีละ key: acquireLockStep แบบ array ที่ได้ key แรกแล้วรอ key ที่สองจนหมดเวลาจะ FAILED โดยไม่ compensate
     // → `auth-link:<identity>` ค้างจน ttl (login LINE ของคนนั้นติด — กฎ 4a); แยก step แล้ว key แรกถูกปล่อยด้วย compensation
-    // key ของอีเมลเป็น sha256 — ข้อความ error ของ Locking module มีชื่อ key (กฎ 6: ห้ามอีเมลใน log)
+    // key ของอีเมลเป็น HMAC (lineEmailLockKey) — ห้ามอีเมลใน log (กฎ 6)
     const lock = transform({ input, email }, ({ input, email }) => ({
       identityKey: `auth-link:${input.authIdentityId}`,
-      emailKey: `line-email:${createHash("sha256").update(email).digest("hex")}`,
+      emailKey: lineEmailLockKey(email),
       ownerId: `request-line-email-verification:${randomUUID()}`,
     }))
     acquireLockStep({

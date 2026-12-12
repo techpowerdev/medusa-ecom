@@ -2,6 +2,7 @@
 // การส่ง `providers` แทนค่าเริ่มต้นของ defineConfig ทั้งก้อน จึงต้องใส่ emailpass เอง (mfa ยังถูกเติมโดย applyDefaultAuthMfaOptions)
 import { createHmac } from "crypto"
 import { isProduction } from "@medusajs/framework/utils"
+import { LINE_OTP_TTL_SECONDS } from "../modules/line-email-otp/constants"
 
 type Env = Record<string, string | undefined>
 
@@ -17,13 +18,26 @@ export const deriveLineOtpHmacKey = (jwtSecret: string) =>
 // ไม่มี JWT_SECRET → ไม่มี hmac_key → validateOptions ของ provider ทำให้บูตไม่ขึ้น
 const jwtSecret = (env: Env) => env.JWT_SECRET || (isProduction() ? undefined : "supersecret")
 
+/**
+ * LINE-3b (spec 11 กฎ 6, 7c): กุญแจย่อยแยกวัตถุประสงค์ = HMAC-SHA256(JWT_SECRET, label) แบบ hex — ไม่เพิ่ม env ใหม่
+ * - LINE_OTP_ENCRYPTION_LABEL: เข้ารหัส OTP ใน notification.data แบบ EV-4 (encryptSecret/decryptSecret) — Resend ถอดตอน render
+ * - LINE_EMAIL_LOCK_LABEL: ชื่อ lock `line-email:<HMAC(อีเมล)>` ที่เดากลับจากรายชื่ออีเมลไม่ได้
+ * production ไม่มี JWT_SECRET → undefined (ผู้ใช้ต้อง throw)
+ */
+export const LINE_OTP_ENCRYPTION_LABEL = "line-otp-enc-v1"
+export const LINE_EMAIL_LOCK_LABEL = "line-email-lock-v1"
+export const deriveLineSubKey = (env: Env, label: string) => {
+  const secret = jwtSecret(env)
+  return secret ? createHmac("sha256", secret).update(label).digest("hex") : undefined
+}
+
 const LINE_OTP = (env: Env) => {
   const secret = jwtSecret(env)
   return {
     resolve: "./src/modules/line-email-otp",
     id: "line_otp",
     options: {
-      ttl_seconds: 900,
+      ttl_seconds: LINE_OTP_TTL_SECONDS,
       max_attempts: 5,
       max_requests: 5,
       request_window_seconds: 86400,

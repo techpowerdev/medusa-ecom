@@ -1,6 +1,7 @@
 import crypto from "crypto"
 import { MedusaError } from "@medusajs/framework/utils"
 import type { AuthTypes, Context, IAuthVerificationProvider } from "@medusajs/framework/types"
+import { LINE_OTP_TTL_SECONDS } from "./constants"
 
 // Verification provider `line_otp` (spec 11 กฎ 7c, ADR-048 D9) — ต้นแบบ: providers/verification/token.js ของ @medusajs/auth 2.23.1
 // OTP 6 หลักผูก auth_identity_id, เก็บแค่ HMAC-SHA256 ด้วยกุญแจย่อย (hmac_key — derive ใน src/lib/auth-providers.ts), ผิดครบ max_attempts = locked
@@ -60,7 +61,7 @@ class LineEmailOtpProviderService implements IAuthVerificationProvider {
   constructor({ authVerificationService }: InjectedDependencies, options: LineOtpOptions) {
     this.authVerificationService_ = authVerificationService
     this.hmacKey_ = Buffer.from(options.hmac_key, "hex")
-    this.ttlMs_ = (options.ttl_seconds ?? 900) * 1000
+    this.ttlMs_ = (options.ttl_seconds ?? LINE_OTP_TTL_SECONDS) * 1000
     this.maxAttempts_ = options.max_attempts ?? 5
     this.windowMs_ = (options.request_window_seconds ?? 86_400) * 1000
   }
