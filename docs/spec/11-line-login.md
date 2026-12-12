@@ -188,15 +188,15 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-322 (LINE-1, กฎ 3, 4) ☑ unit (mock `fetch`): `{ id_token }` → verify ด้วย `id_token` + `client_id` → identity ใหม่ `entity_id = sub`, `user_metadata.email` ตัวเล็ก + `email_source: "line"`;
   ซ้ำ → `update` identity เดิม; verify 400/timeout → `success: false`, `error = "Authentication failed"`; อีเมลจาก LINE ที่ไม่ผ่าน `isEmail` → ไม่ตั้ง
 - AC-323 (LINE-1, กฎ 2, 6) ☑ unit: `id_token` ว่าง/4097 ตัว/ไม่ใช่ string → `success: false` ไม่เรียก LINE; ทุกเคส AC-321–323, 348 ข้อความเข้า logger ไม่มี id_token, อีเมล, ชื่อของ fixture
-- AC-324 (LINE-2, กฎ 1 — regression ค่าเริ่มต้น Medusa) integration: `POST|GET /auth/user/line` → 400 `not_allowed`; token customer จาก LINE เรียก `POST /auth/line/user` → ≥ 400 จำนวน `user` ไม่เปลี่ยน;
+- AC-324 (LINE-2, กฎ 1 — regression ค่าเริ่มต้น Medusa) ☑ integration: `POST|GET /auth/user/line` → 400 `not_allowed`; token customer จาก LINE เรียก `POST /auth/line/user` → ≥ 400 จำนวน `user` ไม่เปลี่ยน;
   `POST /auth/user/emailpass` แอดมิน seed → 200; `POST /auth/customer/emailpass` → 200
-- AC-325 (LINE-2, กฎ 2, 3) integration (verify จำลอง): `POST /auth/customer/line` `{ id_token }` ที่ mock ยอมรับ → 200 token `actor_id = ""`, `auth_provider = "line"`; mock ตอบ 400 (หมดอายุ/`aud` ไม่ตรง) → 401;
+- AC-325 (LINE-2, กฎ 2, 3) ☑ integration (verify จำลอง): `POST /auth/customer/line` `{ id_token }` ที่ mock ยอมรับ → 200 token `actor_id = ""`, `auth_provider = "line"`; mock ตอบ 400 (หมดอายุ/`aud` ไม่ตรง) → 401;
   `POST /auth/customer/line/callback` → 401
-- AC-326 (LINE-2, กฎ 1, 5) unit: production + `LINE_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS` → throw; ไม่ตั้ง `LINE_CHANNEL_ID` → providers = `emailpass` อย่างเดียว ไม่มี `line` ใน `authMethodsPerActor`;
+- AC-326 (LINE-2, กฎ 1, 5) ☑ unit: production + `LINE_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS` → throw; ไม่ตั้ง `LINE_CHANNEL_ID` → providers = `emailpass` อย่างเดียว ไม่มี `line` ใน `authMethodsPerActor`;
   ตั้งแล้ว → มีทั้งสอง; ทุกกรณีไม่มี `cache-redis` เพิ่ม
 - AC-327 (LINE-3c, กฎ 7f — Medusa ตรวจ) integration: identity LINE อีเมล `Line.A@Example.com` → `POST /store/customers` `{ email: "LINE.a@example.com" }` → 200 `line.a@example.com`; refresh → `actor_id` = customer,
   `GET /store/customers/me` 200; `{ email: "other@example.com" }` → 401 `unauthorized` ไม่มี customer
-- AC-328 (LINE-2, กฎ 7d) integration: identity LINE ไม่มีอีเมล → `POST /store/customers` `{ email: "typed@example.com" }` → 400 `LINE_EMAIL_NOT_VERIFIED` ไม่มี customer; ตั้ง
+- AC-328 (LINE-2, กฎ 7d) ☑ integration: identity LINE ไม่มีอีเมล → `POST /store/customers` `{ email: "typed@example.com" }` → 400 `LINE_EMAIL_NOT_VERIFIED` ไม่มี customer; ตั้ง
   `user_metadata.email` ของ identity นั้นใน DB (fixture) แล้วใช้ token เดิมที่ออกก่อนหน้า → 200 (guard อ่านจาก DB); token emailpass ที่ยังไม่มี customer → 200 (เดิม)
 - AC-329 (LINE-3c, กฎ 8) integration: customer emailpass `a@x.com` + identity LINE อีเมล `a@x.com` → `POST /store/customers` → `duplicate_error` ของ Medusa, customer `a@x.com` = 1 แถวเดิม, identity ไม่มี `customer_id`
 - AC-330 (LINE-4, กฎ 8, 9) integration: LINE มีอีเมล → `/affiliate/register` `{name, code}` → 200 อีเมล LINE; `email` ใน body → 400 (AC-15/AC-55 เดิมผ่าน); ไม่มีอีเมลยังไม่ยืนยัน → 400 `LINE_EMAIL_NOT_VERIFIED`;
@@ -297,7 +297,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | Task | งาน | ไฟล์หลัก | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
 | LINE-1 | ☑ provider `line` (id_token → verify, merge อีเมล + สถานะเพื่อน, **lock ของกฎ 4a + unit ที่ mock `locking`**, log) | `src/modules/line-auth/{index,service}.ts` + unit | ~400 | AC-321–323, 348, 354 | spec | — |
-| LINE-2 | ☐ ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard 7d (`POST /store/customers`) + `.env.example` backend + integration | `medusa-config.ts`, `src/lib/prod-guards.ts`, `src/api/store/customers/line-signup-guard.ts`, `middlewares.ts`, `tools/line-mock/server.mjs`, integration | ~400 | AC-324–326, 328 | LINE-1 | — |
+| LINE-2 | ☑ ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard 7d (`POST /store/customers`) + `.env.example` backend + integration | `medusa-config.ts`, `src/lib/prod-guards.ts`, `src/api/store/customers/line-signup-guard.ts`, `middlewares.ts`, `tools/line-mock/server.mjs`, integration | ~400 | AC-324–326, 328 | LINE-1 | — |
 | LINE-3a | ☐ verification provider `line_otp` (OTP 6 หลัก, HMAC, จำกัดผิด/คำขอ, ผูก identity) + ลงทะเบียนใน `verification.providers` | `src/modules/line-email-otp/{index,service}.ts`, `medusa-config.ts`, unit + integration บูต | ~350 | AC-353 | LINE-2 | — ∥ 5a/6a |
 | LINE-3b | ☐ ขอ OTP: route request (customer), เพดาน, subscriber, ปิด `POST /auth/verification/request` ของ Medusa สำหรับ `line_email`/`line_otp` | `src/api/store/customers/line-email/request/*`, `src/workflows/request-line-email-verification.ts`, `src/subscribers/line-email-verification.ts`, `middlewares.ts`, integration | ~350 | AC-347, 350 | LINE-3a | — |
 | LINE-3c | ☐ ยืนยัน OTP: route confirm (customer) + workflow `confirm-line-email` + ปิด `POST /auth/verification/confirm` ของ Medusa สำหรับ `line_otp` | `src/api/store/customers/line-email/confirm/*`, `src/workflows/confirm-line-email.ts`, `middlewares.ts`, integration | ~400 | AC-327, 329, 346 | LINE-3b | — |

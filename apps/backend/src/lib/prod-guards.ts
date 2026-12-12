@@ -50,6 +50,13 @@ export const checkBootEnv = (env: Env): string[] => {
       "AFFILIATE_TOKEN_SECRET = secret ของ cookie `aff`, STOREFRONT_URL = URL http(s) ของ storefront สำหรับลิงก์ในอีเมล"
     )
   }
+  // spec 11 กฎ 5 (ADR-048, ADR-010): ชี้ verify ของ LINE ไปที่อื่น (verify จำลองของ CI) ได้เฉพาะนอก production หรือ ALLOW_TEST_PROVIDERS=true
+  if (env.LINE_API_BASE_URL && testProvidersGuarded(env)) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "ห้ามตั้ง LINE_API_BASE_URL ใน production — ใช้ได้เฉพาะ CI/ทดสอบ (ALLOW_TEST_PROVIDERS=true) เพื่อชี้ verify จำลอง"
+    )
+  }
   const warnings = problems.map(([, warning]) => warning)
   if (isProduction(env)) {
     // AC-36 (OPS-21): กุญแจ e-voucher ผิด = import/reveal/อีเมล voucher ล้มตอนใช้งาน จึงหยุดตั้งแต่บูต (throw ข้อความมีชื่อตัวแปร ไม่มีค่ากุญแจ)
