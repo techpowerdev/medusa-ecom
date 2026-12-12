@@ -116,7 +116,7 @@ Payout
   `GET /affiliate/products?status=active|upcoming&page=` → สินค้าในโปรแกรมที่ published **หนึ่งรายการต่อสินค้า** (กฎ 29)
   (สินค้า, ราคา variant, รูป, % ค่าคอมมิชชัน, ชื่อโปรแกรม, starts_at/ends_at,
   `share_url` = `{storefront}/r/{code}?to=/products/{handle}`) เรียงตาม starts_at
-  Login ผ่าน `/auth/affiliate/emailpass`
+  Login ผ่าน `/auth/affiliate/emailpass` หรือ `/auth/affiliate/line` ด้วย id_token จาก LIFF (รอบ 60 — spec 11; `/affiliate/line-email` ยืนยันอีเมล, `/affiliate/me/line` เชื่อม/ยกเลิก LINE)
   route `/store/*` ของ customer ไม่ถูกแก้ไข; ไม่จำเป็นต้องเป็น customer
   Response ของ portal ใช้ field ของ affiliate: `id, email, name, code, status, created_at` (ไม่มี `payout_info`); (รอบ 11, AF-13) `GET /affiliate/me` เพิ่ม
   `has_payout_info: boolean` ตาม Q5 (กฎ 34)
@@ -166,6 +166,8 @@ Payout
     ไม่รับ `email` ใน body เพื่อกันการปลอมอีเมลหลบกฎ 12 — (แก้รอบ 28 ตามพฤติกรรมจริง, AF-M-03 owner 2026-11-10) validator ของ Medusa เป็นแบบ strict
     (`zodValidator` เรียก `.strict()`) จึง**ปฏิเสธ** body ที่มี `email` ด้วย 400 `invalid_data` (`Unrecognized fields: 'email'`) และไม่สร้างแถว affiliate
     (ไม่ใช่ตัดทิ้งแล้วสมัครต่อตามถ้อยคำเดิม); ไม่ส่ง `email` → 200 และ `Affiliate.email` = อีเมลของ identity
+    (รอบ 60, LINE-4) identity LINE ที่ไม่มี emailpass: อีเมลมาจาก `user_metadata.email` ของ provider `line` (ที่ LINE ส่ง หรือที่ผู้ใช้**ยืนยันแล้ว**ผ่าน Auth verification) — body ยังห้ามมี `email`
+    ทุกกรณี; ไม่มีอีเมลที่ยืนยัน → 400 `LINE_EMAIL_NOT_VERIFIED` (spec 11 กฎ 7, 9) — อีเมลที่ไม่ยืนยันจะทำให้กฎ 12 เทียบกับอีเมลที่ไม่ใช่ของ affiliate จริง (ADR-048)
 14. `code` เลือกเองตอน register: slug ตัวพิมพ์เล็ก `^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$` (3–32 ตัว) และ unique
     (ไม่นับแถวที่ soft-delete) การเปลี่ยนภายหลังและคำสงวน ดู Q4
 15. Idempotency ของ attribution (AC-10) อิงจาก unique `order_id` ของ `AffiliateAttribution`: workflow ตรวจ/สร้าง
@@ -177,7 +179,7 @@ Payout
 17. Portal ใน storefront เรียก `/affiliate/*` จาก **server side ของ Next** (server component/route handler
     เก็บ token ใน httpOnly cookie) จึงไม่ต้องตั้ง CORS ให้ `/affiliate/*`; ถ้าภายหลังต้องเรียกจาก browser ตรง → ADR ก่อน
 18. ทุก route ใต้ `/affiliate/*` ต้องผ่าน `authenticate("affiliate", ["session","bearer"])` ยกเว้น `/affiliate/register`
-    ที่ใช้ `allowUnregistered: true` (ระวัง: middleware ของ matcher ที่ซ้อนกันทำงานทั้งคู่ — ห้ามใช้ `/affiliate/*`
+    และ (รอบ 60, LINE-4 — spec 11 กฎ 7) `/affiliate/line-email/request`, `/affiliate/line-email/confirm` ที่ใช้ `allowUnregistered: true` (เพิ่มใน regex `AFFILIATE_PORTAL_MATCHER`) (ระวัง: middleware ของ matcher ที่ซ้อนกันทำงานทั้งคู่ — ห้ามใช้ `/affiliate/*`
     แบบไม่มี allowUnregistered คลุม register) สิทธิ์ตามสถานะ affiliate ดู Q6 (ตอนนี้ `/affiliate/me` เปิดทุกสถานะ)
 19. (AF-5, แก้ 2026-10-26 owner) การเลือก entry ของ payout: entry ของ affiliate นั้นที่ `created_at < period_to`
     และยังไม่อยู่ใน `entry_ids` ของ payout ใด และเป็น (a) `status = approved` หรือ (b) `status = reversed` **เฉพาะเมื่อ entry ต้นทางของ line เดียวกัน**
