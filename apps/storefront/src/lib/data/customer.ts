@@ -18,8 +18,6 @@ import {
   getCacheOptions,
   getCacheTag,
   getPendingCustomer,
-  removeAuthToken,
-  removeCartId,
   removePendingCustomer,
   setPendingCustomer,
 } from "./cookies"
@@ -35,7 +33,7 @@ import {
 import { isBuyReturnPath, readReturnTo } from "@lib/util/login-return"
 import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect, withCartAddedNotice } from "@lib/util/login-notice"
 import { buyFromPermalink } from "@lib/util/server-cart"
-import { establishCustomerSession, transferCartCookie } from "./customer-session"
+import { clearCustomerSession, establishCustomerSession, transferCartCookie } from "./customer-session"
 import { medusaFetch } from "./medusa-fetch"
 import { loginSchema, signupSchema } from "@lib/forms/auth"
 import { profileNameSchema, profilePhoneSchema } from "@lib/forms/profile"
@@ -533,15 +531,7 @@ export async function confirmEmailVerification(
 export async function signout(countryCode: string) {
   await sdk.auth.logout()
 
-  await removeAuthToken()
-
-  const customerCacheTag = await getCacheTag("customers")
-  revalidateTag(customerCacheTag, { expire: 0 })
-
-  await removeCartId()
-
-  const cartCacheTag = await getCacheTag("carts")
-  revalidateTag(cartCacheTag, { expire: 0 })
+  await clearCustomerSession()
 
   redirect(`/${countryCode}/account`)
 }

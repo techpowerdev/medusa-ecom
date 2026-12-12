@@ -1,6 +1,7 @@
 import crypto from "node:crypto"
 
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
+import { Client } from "pg"
 
 import { BACKEND_URL, expect } from "./fixtures"
 
@@ -15,6 +16,17 @@ export type LiffStubConfig = {
   idToken?: string | null
   /** ผลของ liff.login บน browser ภายนอก: success = กลับ redirectUri แบบล็อกอินแล้ว, cancel = กลับแบบยังไม่ล็อกอิน */
   login?: "success" | "cancel"
+  /** LINE-6c (กฎ 15): ผลของ liff.getFriendship — ค่า = resolve, "throw" = reject, "hang" = ไม่ตอบ (ไม่ตั้ง = `{ friendFlag: false }`) */
+  friendship?: { friendFlag: unknown } | "throw" | "hang"
+  /** LINE-6c: true = secondary redirect ของ init (liff.state) รอ `releaseLiffRedirect(page)` */
+  holdRedirect?: boolean
+}
+
+/** ปล่อย secondary redirect ที่ stub หน่วงไว้ด้วย `holdRedirect` */
+export async function releaseLiffRedirect(page: Page) {
+  await page.evaluate(() => {
+    ;(window as unknown as { __LIFF_STUB_RELEASE__?: boolean }).__LIFF_STUB_RELEASE__ = true
+  })
 }
 
 export type LiffCall = { name: string; args: unknown[] }
@@ -42,7 +54,8 @@ export async function liffCalls(page: Page): Promise<LiffCall[]> {
 
 export const callsNamed = (calls: LiffCall[], name: string) => calls.filter((c) => c.name === name)
 
-export type LineCustomer = { email: string; sub: string; idToken: string }
+/** `token` = token ของ customer (actor_id ตั้งแล้ว) ใช้ตั้ง session/สร้าง cart แทน browser */
+export type LineCustomer = { email: string; sub: string; idToken: string; token: string }
 
 /**
  * customer ที่ผูก LINE แล้ว: แลก id_token ของ verify จำลองที่ `POST /auth/customer/line` (ได้ token `actor_id = ""`)
@@ -59,5 +72,50 @@ export async function createLineCustomer(request: APIRequestContext, pk: string)
     data: { email, first_name: "ลูกค้า LINE" },
   })
   expect(created.status(), "สร้าง customer จาก identity LINE").toBe(200)
-  return { email, sub, idToken }
+  // แลกซ้ำหลังสร้าง customer → token ที่มี actor_id (token แรกออกก่อนมี customer)
+  const login = await request.post(`${BACKEND_URL}/auth/customer/line`, { data: { id_token: idToken } })
+  expect(login.status(), "แลก id_token หลังสร้าง customer").toBe(200)
+  return { email, sub, idToken, token: (await login.json()).token }
+}
+
+/**
+ * LINE-6c (AC-343): บันทึกทุกครั้งที่หน้าใดตั้ง `window.__LIFF_LOADED__` (liff-client.ts ตั้งหลังโหลด SDK) ลง sessionStorage
+ * พร้อม path + query ของหน้านั้น — อ่านได้แม้หน้าถูกพาไปหน้าอื่นแล้ว (secondary redirect ของ liff.state)
+ */
+const LIFF_LOADED_KEY = "__liff_loaded_pages__"
+
+export async function probeLiffLoaded(context: BrowserContext) {
+  await context.addInitScript((key) => {
+    let loaded: unknown
+    Object.defineProperty(window, "__LIFF_LOADED__", {
+      configurable: true,
+      get: () => loaded,
+      set: (value) => {
+        loaded = value
+        const pages = JSON.parse(sessionStorage.getItem(key) ?? "[]")
+        pages.push(`${location.pathname}${location.search}`)
+        sessionStorage.setItem(key, JSON.stringify(pages))
+      },
+    })
+  }, LIFF_LOADED_KEY)
+}
+
+/** หน้า (path + query) ที่โหลด LIFF ใน tab นี้ตามลำดับ */
+export async function liffLoadedPages(page: Page): Promise<string[]> {
+  return page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? "[]"), LIFF_LOADED_KEY)
+}
+
+/** `user_metadata` ของ provider identity `line` ของ LINE user นี้ จาก DB ของ Medusa (CI ตั้ง DATABASE_URL ให้ job e2e) */
+export async function lineIdentityMetadata(sub: string): Promise<Record<string, unknown> | null> {
+  const db = new Client({ connectionString: process.env.DATABASE_URL })
+  await db.connect()
+  try {
+    const { rows } = await db.query(
+      "select user_metadata from provider_identity where provider = 'line' and entity_id = $1 and deleted_at is null",
+      [sub]
+    )
+    return rows[0]?.user_metadata ?? null
+  } finally {
+    await db.end()
+  }
 }
