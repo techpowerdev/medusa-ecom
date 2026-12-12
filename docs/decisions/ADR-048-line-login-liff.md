@@ -87,7 +87,7 @@ Status: accepted (owner 2026-12-12, รอบ 60) — spec `docs/spec/11-line-lo
   การ throw จึงไม่ rollback ตัวนับอยู่แล้ว — เลือกคืนแถวเพื่อไม่พึ่งพฤติกรรม transaction ของ Medusa และเผื่อถูกเรียกใต้ transaction ของผู้เรียกในอนาคต
 - พึ่ง interface ของ verification provider ใน 2.23.1 (`request`/`confirm`, `authVerificationService`) และ filter `entity_id` + `$gte` ของ `listAndCountAuthVerifications` — ตอน bump Medusa ต้องรัน AC-346/350/353
 - provider `line` กับ `confirm-line-email` เขียน `user_metadata` ทั้งก้อนทั้งคู่ — provider ถือ lock `auth-link:<auth_identity_id>` เดียวกันตอนอัปเดต identity เดิม และ merge เฉพาะ key ของตัวเอง
-  (spec 11 กฎ 4a; ห้ามเรียก `authenticate("line")` ขณะถือ lock นี้ — ไม่ reentrant); compensation ของ workflow คืนเฉพาะ `email`/`email_source`
+  (spec 11 กฎ 4a; ห้ามเรียก `authenticate("line")` ขณะถือ lock นี้ — ไม่ reentrant); `confirm-line-email` ตั้ง `email`/`email_source` **หลัง** provider ยืนยันรหัสแล้วเท่านั้น (step สุดท้าย; ล้ม → compensation คืน `verified_at = null`) — ห้ามตั้งก่อนแล้วถอยคืน เพราะ `POST /store/customers` อ่าน DB โดยไม่ถือ lock จึงเห็นอีเมลที่ยังไม่ยืนยัน (review #813, spec 11 AC-357)
 - การขอรหัสทำให้ผู้มีบัญชี LINE สั่งให้ร้านส่งอีเมลไปที่อยู่ใดก็ได้ (ไม่เหมือน reset-password ที่ส่งเฉพาะอีเมลที่มีบัญชี) — จำกัด ≤ 3 ที่อยู่ต่อ identity, ห่าง ≥ 120 วิ, ≤ 5 ครั้งต่อที่อยู่ใน 24 ชม.,
   ≤ 3 identity ต่อที่อยู่ใน 24 ชม. (spec 11 กฎ 7b); ผู้มีบัญชี LINE หลายบัญชียังส่งอีเมลไปหลายที่อยู่ได้ — ความเสี่ยงที่เหลือจนมี rate limit ทั่วไป (OPS-3b)
 - ความเสี่ยงที่ยอมรับ: id_token ของ LIFF ไม่มี nonce ของเรา ใช้ซ้ำได้จนถึง `exp` และ `aud` (= channel id) ใช้ร่วมทุก LIFF app ใน channel — ผู้ที่ได้ id_token ไปล็อกอินแทนได้ช่วงนั้น
