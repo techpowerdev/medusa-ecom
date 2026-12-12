@@ -1,6 +1,6 @@
 // LINE-3a (docs/spec/11-line-login.md AC-353, กฎ 7c; ADR-048 D9) — verification provider `line_otp`
 import crypto from "crypto"
-import { deriveLineOtpHmacKey } from "../../../lib/auth-providers"
+import { deriveLineSubKey, LINE_OTP_HMAC_LABEL } from "../../../lib/auth-providers"
 import LineEmailOtpProviderService from "../service"
 
 type Row = {
@@ -54,7 +54,7 @@ function makeVerificationService() {
 
 const makeProvider = (service = makeVerificationService(), options: Record<string, unknown> = {}) =>
   new LineEmailOtpProviderService({ authVerificationService: service } as any, {
-    hmac_key: deriveLineOtpHmacKey(JWT_SECRET),
+    hmac_key: deriveLineSubKey({ JWT_SECRET }, LINE_OTP_HMAC_LABEL),
     ...options,
   } as any)
 
@@ -84,7 +84,7 @@ describe("AC-353 line_otp verification provider (กฎ 7c)", () => {
     expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: "ab" })).toThrow()
     expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: "g".repeat(64) })).toThrow()
     expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: "A".repeat(64) })).toThrow()
-    expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: deriveLineOtpHmacKey(JWT_SECRET) })).not.toThrow()
+    expect(() => LineEmailOtpProviderService.validateOptions({ hmac_key: deriveLineSubKey({ JWT_SECRET }, LINE_OTP_HMAC_LABEL) })).not.toThrow()
   })
 
   describe("request", () => {
@@ -282,8 +282,8 @@ describe("AC-353 line_otp verification provider (กฎ 7c)", () => {
   })
 })
 
-describe("deriveLineOtpHmacKey", () => {
+describe("deriveLineSubKey(LINE_OTP_HMAC_LABEL)", () => {
   it("= HMAC-SHA256(JWT_SECRET, 'line-otp-v1') แบบ hex", () => {
-    expect(deriveLineOtpHmacKey(JWT_SECRET)).toBe(subKey.toString("hex"))
+    expect(deriveLineSubKey({ JWT_SECRET }, LINE_OTP_HMAC_LABEL)).toBe(subKey.toString("hex"))
   })
 })

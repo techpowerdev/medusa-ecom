@@ -1,7 +1,7 @@
 // LINE-2 (docs/spec/11-line-login.md AC-326, กฎ 1, 5; ADR-048): ลงทะเบียน provider `line` คู่ emailpass เฉพาะเมื่อตั้ง LINE_CHANNEL_ID
 // + boot guard ของ LINE_API_BASE_URL ใน production
 import { createHmac } from "crypto"
-import { buildAuthModules } from "../lib/auth-providers"
+import { buildAuthMethodsPerActor, buildAuthModules, deriveLineSubKey, LINE_OTP_HMAC_LABEL, parseLineOtpEncryptionKey } from "../lib/auth-providers"
 import { checkBootEnv } from "../lib/prod-guards"
 
 type ProviderEntry = { resolve: string; id: string; options?: Record<string, unknown> }
@@ -172,5 +172,36 @@ describe("AC-353 medusa-config: verification provider line_otp (กฎ 7c)", () 
   it("ไม่ตั้ง LINE_CHANNEL_ID → ไม่มี line_otp", () => {
     const config = loadConfig({ JWT_SECRET: "jwt-from-env" })
     expect(verificationProviders(config) ?? []).toEqual([])
+  })
+})
+
+// LINE-N1 (review #808/#811): ช่องว่างล้วน = ไม่ตั้ง, กุญแจย่อยของ OTP มาจากฟังก์ชันเดียว (ค่าเดิม), ข้อความ error ของกุญแจ OTP ไม่อ้าง evoucher
+describe("LINE-N1 auth-providers", () => {
+  it.each(["", " ", "  \t\n"])("LINE_CHANNEL_ID=%j → ไม่เปิด LINE", (value) => {
+    expect(buildAuthModules({ LINE_CHANNEL_ID: value, JWT_SECRET: "x" })).toEqual([])
+    expect(buildAuthMethodsPerActor({ LINE_CHANNEL_ID: value })).toEqual({})
+  })
+
+  it("LINE_CHANNEL_ID มีช่องว่างหัวท้าย → channel_id ถูก trim", () => {
+    const [auth] = buildAuthModules({ LINE_CHANNEL_ID: " 1234567890 \n", JWT_SECRET: "x" }) as {
+      options: { providers: ProviderEntry[] }
+    }[]
+    expect(auth.options.providers.find((p) => p.id === "line")?.options?.channel_id).toBe("1234567890")
+  })
+
+  it("hmac_key ของ line_otp = deriveLineSubKey(line-otp-v1) = ค่าเดิม HMAC-SHA256(JWT_SECRET, 'line-otp-v1')", () => {
+    expect(LINE_OTP_HMAC_LABEL).toBe("line-otp-v1")
+    const expected = createHmac("sha256", "jwt-from-env").update("line-otp-v1").digest("hex")
+    expect(deriveLineSubKey({ JWT_SECRET: "jwt-from-env" }, LINE_OTP_HMAC_LABEL)).toBe(expected)
+    const [auth] = buildAuthModules({ LINE_CHANNEL_ID: "1", JWT_SECRET: "jwt-from-env" }) as {
+      options: { verification: { providers: ProviderEntry[] } }
+    }[]
+    expect(auth.options.verification.providers[0].options?.hmac_key).toBe(expected)
+  })
+
+  it("parseLineOtpEncryptionKey: ไม่มีกุญแจ (production ไม่ตั้ง JWT_SECRET) → ข้อความอ้าง JWT_SECRET ไม่ใช่ EVOUCHER_ENCRYPTION_KEY", () => {
+    expect(() => parseLineOtpEncryptionKey(undefined)).toThrow(/JWT_SECRET/)
+    expect(() => parseLineOtpEncryptionKey(undefined)).not.toThrow(/EVOUCHER/)
+    expect(parseLineOtpEncryptionKey("ab".repeat(32))).toEqual(Buffer.from("ab".repeat(32), "hex"))
   })
 })

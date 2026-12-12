@@ -153,6 +153,83 @@ medusaIntegrationTestRunner({
         await locking.release(key, { ownerId: "line-5a-test" })
         expect((await link(actor, { sub: "U-busy" })).status).toBe(200)
       })
+
+      // LINE-N1 (review #810) — identity LINE ต้องมีอยู่ก่อน (ล็อกอินด้วย LINE ครั้งแรก) จึงรู้ key `auth-link:<identity>`
+      const existingLineIdentity = async (sub: string) => {
+        expect((await settle(api.post(`/auth/${actorType}/line`, { id_token: lineIdToken({ sub }) }))).status).toBe(200)
+        return (await lineIdentity(sub)).auth_identity_id!
+      }
+      const isFree = async (key: string) => {
+        const locking = getContainer().resolve(Modules.LOCKING)
+        try {
+          await locking.acquire(key, { ownerId: "line-n1-probe" })
+        } catch {
+          return false
+        }
+        await locking.release(key, { ownerId: "line-n1-probe" })
+        return true
+      }
+
+      it("LINE-N1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก", async () => {
+        const actor = await create("linen1-provider-busy")
+        const identityKey = `auth-link:${await existingLineIdentity("U-f1-provider")}`
+        const locking = getContainer().resolve(Modules.LOCKING)
+        await locking.acquire(identityKey, { ownerId: "line-n1-test", expire: 30 })
+
+        const busy = await link(actor, { sub: "U-f1-provider" })
+        await locking.release(identityKey, { ownerId: "line-n1-test" })
+
+        expect(busy.status).toBe(400)
+        expect(busy.data).toEqual(expect.objectContaining({ type: "invalid_data", code: "LINE_LINK_BUSY" }))
+        expect((await lineIdentity("U-f1-provider")).auth_identity!.app_metadata ?? {}).not.toHaveProperty(`${actorType}_id`)
+        expect((await link(actor, { sub: "U-f1-provider" })).status).toBe(200)
+      })
+
+      it("LINE-N1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย", async () => {
+        const actor = await create("linen1-partial")
+        const identityKey = `auth-link:${await existingLineIdentity("U-f1-partial")}`
+        const actorKey = `auth-link:${actorType}:${actor.id}`
+        const locking = getContainer().resolve(Modules.LOCKING)
+        const original = locking.acquire.bind(locking)
+        // จำลองการชนแบบ provider จริง: ถือ key ตามลำดับ ชน key identity แล้ว throw (in-memory ไม่คืน key ที่ได้ไปแล้ว)
+        const spy = jest.spyOn(locking, "acquire").mockImplementation(async (keys, args) => {
+          for (const key of Array.isArray(keys) ? keys : [keys]) {
+            if (key === identityKey) throw new Error(`Failed to acquire lock for key "${key}"`)
+            await original(key, args)
+          }
+        })
+        let busy: Res
+        try {
+          busy = await link(actor, { sub: "U-f1-partial" })
+        } finally {
+          spy.mockRestore()
+        }
+
+        expect(busy.status).toBe(400)
+        expect(busy.data).toEqual(expect.objectContaining({ code: "LINE_LINK_BUSY" }))
+        expect(await isFree(actorKey)).toBe(true)
+        expect(await isFree(identityKey)).toBe(true)
+      })
+
+      it("LINE-N1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้", async () => {
+        const actor = await create("linen1-compensate")
+        const locking = getContainer().resolve(Modules.LOCKING)
+        // step แรกที่ release lock (หลัง set) ล้มหนึ่งครั้ง — compensation ของ step ก่อนหน้าทำงาน
+        const spy = jest.spyOn(locking, "release").mockRejectedValueOnce(new Error("LINE-N1 forced release failure"))
+        let failed: Res
+        try {
+          failed = await link(actor, { sub: "U-f1-compensate" })
+        } finally {
+          spy.mockRestore()
+        }
+
+        expect(failed.status).toBe(500)
+        const meta = (await lineIdentity("U-f1-compensate")).auth_identity!.app_metadata ?? {}
+        expect(meta).not.toHaveProperty(`${actorType}_id`)
+        expect(await isFree(`auth-link:${actorType}:${actor.id}`)).toBe(true)
+        expect((await status(actor)).data).toEqual({ linked: false, password_login: true })
+        expect((await link(actor, { sub: "U-f1-compensate" })).status).toBe(200)
+      })
     })
 
     describe.each([

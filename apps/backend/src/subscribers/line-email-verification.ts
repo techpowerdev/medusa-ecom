@@ -1,7 +1,7 @@
 import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
 import { AuthWorkflowEvents, MedusaError, Modules } from "@medusajs/framework/utils"
-import { deriveLineSubKey, LINE_OTP_ENCRYPTION_LABEL } from "../lib/auth-providers"
-import { assertCiphertext, encryptSecret, parseEncryptionKey } from "../modules/evoucher/utils/crypto"
+import { deriveLineSubKey, LINE_OTP_ENCRYPTION_LABEL, parseLineOtpEncryptionKey } from "../lib/auth-providers"
+import { assertCiphertext, encryptSecret } from "../modules/evoucher/utils/crypto"
 import { LINE_OTP_TTL_SECONDS } from "../modules/line-email-otp/constants"
 import { EmailTemplates } from "../modules/resend/templates"
 
@@ -28,7 +28,7 @@ export default async function lineEmailVerificationHandler({
   if (!data.expires_at || !data.auth_identity_id) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "line_otp verification event is missing expires_at or auth_identity_id")
   }
-  const code = encryptSecret(data.code, parseEncryptionKey(deriveLineSubKey(process.env, LINE_OTP_ENCRYPTION_LABEL)))
+  const code = encryptSecret(data.code, parseLineOtpEncryptionKey(deriveLineSubKey(process.env, LINE_OTP_ENCRYPTION_LABEL)))
   assertCiphertext(code)
 
   await container.resolve(Modules.NOTIFICATION).createNotifications({
