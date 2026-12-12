@@ -55,9 +55,9 @@ Depends "spec" = PR เอกสารนี้ merge + ADR-048 accepted · แ�
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
 | LINE-1 | 11 | provider `line` (id_token → verify ของ LINE) | spec | — | ☐ |
-| LINE-2 | 11 | ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง | LINE-1 | — | ☐ |
-| LINE-3a | 11 | ขอรหัสยืนยันอีเมล: route + เพดาน + subscriber + ปิด route ของ Medusa | LINE-2 | — | ☐ ∥ |
-| LINE-3b | 11 | ยืนยันรหัส (ตรวจเจ้าของก่อน confirm) + guard `POST /store/customers` | LINE-3a | — | ☐ |
+| LINE-2 | 11 | ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard `POST /store/customers` | LINE-1 | — | ☐ |
+| LINE-3a | 11 | ขอรหัสยืนยันอีเมล: route + เพดาน + subscriber + ปิด request ของ Medusa | LINE-2 | — | ☐ ∥ |
+| LINE-3b | 11 | ยืนยันรหัส (ตรวจเจ้าของก่อน confirm) + ปิด confirm ของ Medusa | LINE-3a | — | ☐ |
 | LINE-4 | 11, 05 | affiliate: แหล่งอีเมล + ยืนยัน + ตรวจซ้ำ | LINE-3b | — | ☐ |
 | LINE-5a | 11 | เชื่อม LINE + สถานะ (customer + affiliate) | LINE-2 | — | ☐ ∥ |
 | LINE-5b | 11 | ยกเลิกเชื่อม (customer + affiliate) | LINE-5a | — | ☐ |
@@ -70,7 +70,7 @@ Depends "spec" = PR เอกสารนี้ merge + ADR-048 accepted · แ�
 | LINE-11 | 11 | `production.md`: ค่า LINE console, smoke test, go-live | LINE-2, LINE-6a | — | ☐ ∥ |
 
 - ลำดับ: LINE-1 → LINE-2 → {3a, 5a, 6a} ∥ → {3b, 5b, 6c, 11} → {4, 6b} → {7, 8a} → 8b · ไม่มี LINE-9/10/12 (LIFF อยู่ในหน้า LINE ของ 6a/8a)
-- ไฟล์ร่วม: `src/api/middlewares.ts` LINE-3a/3b/4/5a/5b · `lib/data/line-auth.ts` LINE-6a → 6c → 6b → 8a · `ci.yml` LINE-6a · `medusa-config.ts` LINE-2
+- ไฟล์ร่วม: `src/api/middlewares.ts` LINE-2/3a/3b/4/5a/5b · `lib/data/line-auth.ts` LINE-6a → 6c → 6b → 8a · `ci.yml` LINE-6a · `medusa-config.ts` LINE-2
 - งาน owner ก่อน smoke test: ค่า LINE console ตาม spec 11 หัวข้อ "Env" (LIFF endpoint 2 แอป, scope, Add friend option, Linked OA, Email address permission)
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)

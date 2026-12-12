@@ -179,7 +179,7 @@ Payout
 17. Portal ใน storefront เรียก `/affiliate/*` จาก **server side ของ Next** (server component/route handler
     เก็บ token ใน httpOnly cookie) จึงไม่ต้องตั้ง CORS ให้ `/affiliate/*`; ถ้าภายหลังต้องเรียกจาก browser ตรง → ADR ก่อน
 18. ทุก route ใต้ `/affiliate/*` ต้องผ่าน `authenticate("affiliate", ["session","bearer"])` ยกเว้น `/affiliate/register`
-    ที่ใช้ `allowUnregistered: true` (ระวัง: middleware ของ matcher ที่ซ้อนกันทำงานทั้งคู่ — ห้ามใช้ `/affiliate/*`
+    และ (รอบ 60, LINE-4 — spec 11 กฎ 7) `/affiliate/line-email/request`, `/affiliate/line-email/confirm` ที่ใช้ `allowUnregistered: true` (เพิ่มใน regex `AFFILIATE_PORTAL_MATCHER`) (ระวัง: middleware ของ matcher ที่ซ้อนกันทำงานทั้งคู่ — ห้ามใช้ `/affiliate/*`
     แบบไม่มี allowUnregistered คลุม register) สิทธิ์ตามสถานะ affiliate ดู Q6 (ตอนนี้ `/affiliate/me` เปิดทุกสถานะ)
 19. (AF-5, แก้ 2026-10-26 owner) การเลือก entry ของ payout: entry ของ affiliate นั้นที่ `created_at < period_to`
     และยังไม่อยู่ใน `entry_ids` ของ payout ใด และเป็น (a) `status = approved` หรือ (b) `status = reversed` **เฉพาะเมื่อ entry ต้นทางของ line เดียวกัน**

@@ -54,8 +54,11 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - `request-line-email-verification`: lock `auth-link:<auth_identity_id>` → `validateLineEmailRequestStep` (กฎ 7a–7b) → `requestVerificationWorkflow` ของ Medusa (as step) → release
 - `confirm-line-email` (กฎ 7c): lock `auth-link:<auth_identity_id>` → `findVerificationByCodeStep` (`listAuthVerifications({ provider_metadata: { token_hash: sha256hex(code) } })` — ฟังก์ชัน hash
   เดียวกับ `auth/dist/utils/verification-token.js`; เขียนเป็น helper ของเราพร้อม test ที่เทียบกับแถวจริง) → `assertOwnVerificationStep` (แถวมีอยู่, `auth_identity_id` = ผู้เรียก,
-  `entity_type = "line_email"`, `verified_at` ว่าง, ยังไม่หมดอายุ — ไม่ผ่าน → throw **ก่อน** เรียก confirm) → `setLineIdentityEmailStep` (`user_metadata.email` + `email_source: "verified"`;
-  compensation คืนค่าเดิม) → `confirmVerificationStep` (`confirmAuthVerification({ code })` — **step สุดท้าย** ไม่มี compensation; throw = ถอย email กลับ) → release
+  `entity_type = "line_email"`, `verified_at` ว่าง, `requested_at + LINE_EMAIL_VERIFICATION_TTL_SECONDS` ยังไม่ถึง — ไม่ผ่าน → throw **ก่อน** เรียก confirm) → `setLineIdentityEmailStep`
+  (อ่าน `user_metadata` ล่าสุดแล้วตั้งเฉพาะ `email` + `email_source: "verified"`; compensation คืน**เฉพาะสอง key นี้**เป็นค่าเดิม ไม่คืนทั้งก้อน) → `confirmVerificationStep`
+  (`confirmAuthVerification({ code })` — **step สุดท้าย** ไม่มี compensation; error ใดๆ map เป็น `LINE_EMAIL_VERIFICATION_INVALID` และถอยอีเมลกลับ) → release
+- ค่าคงที่ `LINE_EMAIL_VERIFICATION_TTL_SECONDS = 900` ตัวเดียว ส่งเป็น option `ttl_seconds` ของ verification provider `token` ใน config ของ Auth module
+  (`options.verification.providers[{ id: "token", options }]` — `auth/dist/loaders/providers.js:64, 106`; ค่าเริ่มต้นของ Medusa ก็ 900) และใช้ใน `assertOwnVerificationStep`
 - subscriber `auth.verification_requested` (`src/subscribers/line-email-verification.ts`): เฉพาะ `entity_type = "line_email"` และมี `code` → อีเมลไทยแสดงรหัสในกล่องตัวอักษรความกว้างคงที่
   (คัดลอกง่าย, ไม่มีลิงก์ยืนยัน) ผ่าน Notification module channel `email` ไปที่ `entity_id`; อื่นๆ ไม่ทำอะไร
 - สร้าง customer: `createCustomerAccountWorkflow` ของ Medusa ตามเดิม · affiliate: `createAffiliateAccountWorkflow` เดิม (เปลี่ยน `getAuthIdentityEmailStep` + ตรวจซ้ำ)
@@ -86,6 +89,10 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
    non-2xx/timeout 10 วิ → `success: false` ข้อความ `"Authentication failed"`; ไม่ decode id_token เอง
 4. identity: LINE user หนึ่งคน = auth identity เดียว (Q-R60-5) `entity_id` = `sub`; ทุก login อัปเดต `name`, `picture`; LINE ส่งอีเมลที่ผ่าน `isEmail` → ตั้ง `email` (`normalizeEmail`) +
    `email_source: "line"`; ไม่ส่ง → คงค่าเดิม (อีเมลที่ยืนยันแล้วไม่หาย); ไม่เก็บ token ใดของ LINE
+   - 4a กัน lost update กับ `setLineIdentityEmailStep` (ทั้งคู่เขียน `user_metadata` ทั้งก้อน — การ merge key อย่างเดียวไม่พอเพราะยังเป็น read-modify-write): identity ที่มีอยู่แล้ว provider
+     ถือ lock `auth-link:<auth_identity_id>` (key เดียวกับ workflow) ผ่าน Locking module ที่ Auth module inject (`auth-module.js:39` `locking`) → อ่าน `user_metadata` ใหม่ใน lock →
+     merge เฉพาะ key ที่ provider เป็นเจ้าของ (`name`, `picture`, และ `email`/`email_source` เฉพาะเมื่อ LINE ส่งอีเมล) → เขียน → ปล่อย lock; เลือก lock เพราะเป็นทางเดียวที่ปิด race ได้จริง
+     โดยไม่เพิ่ม infra (builder ยืนยันว่า container ของ provider resolve `locking` ได้ — ถ้าไม่ได้ให้หยุดและรายงาน planner); identity ใหม่ (สร้างครั้งแรก) ไม่ต้อง lock
 5. `LINE_API_BASE_URL` (ค่าเริ่มต้น `https://api.line.me`) override ได้เฉพาะนอก production หรือ `ALLOW_TEST_PROVIDERS=true` (ADR-010); production ที่ override โดยไม่มี flag → บูตไม่ขึ้น
 6. log ของ flow นี้มีเฉพาะประเภทเหตุ (`id_token_missing`, `verify_rejected`, `verify_timeout`, `verification_not_owned`, …) — ห้ามมี id_token, รหัสยืนยัน, อีเมล, ชื่อ (ต่อกฎ PII spec 07)
 7. ยืนยันอีเมลที่กรอกเอง (Q-R60-6):
@@ -149,10 +156,10 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   `POST /auth/customer/line/callback` → 401
 - AC-326 (LINE-2, กฎ 1, 5) unit: production + `LINE_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS` → throw; ไม่ตั้ง `LINE_CHANNEL_ID` → providers = `emailpass` อย่างเดียว ไม่มี `line` ใน `authMethodsPerActor`;
   ตั้งแล้ว → มีทั้งสอง; ทุกกรณีไม่มี `cache-redis` เพิ่ม
-- AC-327 (LINE-3b, กฎ 7d/7f — Medusa ตรวจ) integration: identity LINE อีเมล `Line.A@Example.com` → `POST /store/customers` `{ email: "LINE.a@example.com" }` → 200 `line.a@example.com`; refresh → `actor_id` = customer,
+- AC-327 (LINE-3b, กฎ 7f — Medusa ตรวจ) integration: identity LINE อีเมล `Line.A@Example.com` → `POST /store/customers` `{ email: "LINE.a@example.com" }` → 200 `line.a@example.com`; refresh → `actor_id` = customer,
   `GET /store/customers/me` 200; `{ email: "other@example.com" }` → 401 `unauthorized` ไม่มี customer
-- AC-328 (LINE-3b, กฎ 7d) integration: identity LINE ไม่มีอีเมลยังไม่ยืนยัน → `POST /store/customers` `{ email: "typed@example.com" }` → 400 `LINE_EMAIL_NOT_VERIFIED`; token ที่ออกก่อนยืนยันอีเมล
-  แล้วยืนยันภายหลัง → 200 (อ่านจาก DB); token emailpass ที่ยังไม่มี customer → 200 (เดิม)
+- AC-328 (LINE-2, กฎ 7d) integration: identity LINE ไม่มีอีเมล → `POST /store/customers` `{ email: "typed@example.com" }` → 400 `LINE_EMAIL_NOT_VERIFIED` ไม่มี customer; ตั้ง
+  `user_metadata.email` ของ identity นั้นใน DB (fixture) แล้วใช้ token เดิมที่ออกก่อนหน้า → 200 (guard อ่านจาก DB); token emailpass ที่ยังไม่มี customer → 200 (เดิม)
 - AC-329 (LINE-3b, กฎ 8) integration: customer emailpass `a@x.com` + identity LINE อีเมล `a@x.com` → `POST /store/customers` → `duplicate_error` ของ Medusa, customer `a@x.com` = 1 แถวเดิม, identity ไม่มี `customer_id`
 - AC-330 (LINE-4, กฎ 8, 9) integration: LINE มีอีเมล → `/affiliate/register` `{name, code}` → 200 อีเมล LINE; `email` ใน body → 400 (AC-15/AC-55 เดิมผ่าน); ไม่มีอีเมลยังไม่ยืนยัน → 400 `LINE_EMAIL_NOT_VERIFIED`;
   หลังยืนยันผ่าน `/affiliate/line-email/{request,confirm}` → 200 อีเมลที่ยืนยัน; ซ้ำ affiliate เดิม → 400 `LINE_EMAIL_ACCOUNT_EXISTS`
@@ -187,8 +194,9 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   (2) จากนั้น A ส่งรหัสเดิม → 200 `user_metadata.email = "typed@example.com"`, `email_source = "verified"`; (3) รหัสเดิมซ้ำ → 400;
   (4) รหัสใหม่ของ A ที่ส่งไป `POST /auth/verification/confirm` ของ Medusa → 400 และแถวยังไม่ verified; (5) แถว `line_email` ที่ถูกตั้ง `verified_at` ด้วย `confirmAuthVerification` ตรง (fixture)
   แล้ว A ส่งรหัสนั้น → 400 อีเมลไม่ถูกตั้ง; (6) confirm ล้ม (mock `confirmAuthVerification` throw) → `user_metadata` คืนค่าเดิม แถวไม่ verified แล้วรหัสเดิมยืนยันได้;
-  (7) หลังยืนยัน `POST /store/customers` อีเมลนี้ → 200, อีเมลอื่น → 401
-- AC-347 (LINE-3a, กฎ 6, 7e) integration: `POST /auth/verification/request` ของ Medusa ที่ `entity_type: "line_email"` → 400 ไม่มี notification; verification `entity_type` อื่น → ไม่มี notification จาก subscriber;
+  (7) หลังยืนยัน `POST /store/customers` อีเมลนี้ → 200, อีเมลอื่น → 401; (8) แถวที่ `requested_at` เก่ากว่า `LINE_EMAIL_VERIFICATION_TTL_SECONDS` → 400 `LINE_EMAIL_VERIFICATION_INVALID`;
+  (9) `POST /auth/customer/line` ของ identity A ยิงพร้อมกับ confirm ของ A (หลายรอบ) → หลังจบทุกครั้ง `user_metadata.email` = อีเมลที่ยืนยัน (ไม่ถูกทับ)
+- AC-347 (LINE-3a, กฎ 6, 7e ส่วน request) integration: `POST /auth/verification/request` ของ Medusa ที่ `entity_type: "line_email"` → 400 ไม่มี notification; verification `entity_type` อื่น → ไม่มี notification จาก subscriber;
   log ของ subscriber/route ไม่มีอีเมลหรือรหัส
 - AC-348 (LINE-1, กฎ 4) unit: identity ที่ `user_metadata.email` ยืนยันแล้ว login ใหม่โดย LINE ไม่ส่งอีเมล → `email`/`email_source` คงเดิม; LINE ส่งอีเมล → แทนค่า + `email_source: "line"`
 - AC-349 (LINE-6c, กฎ 13a) e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ของ B (ผูก B) → session เป็น B ไม่มี cookie cart ของ A; LINE ของ A → คง session A; LINE ใหม่ → ไม่มี session A และไม่มี cookie cart ของ A
@@ -219,9 +227,9 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | Task | งาน | ไฟล์หลัก | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
 | LINE-1 | ☐ provider `line` (id_token → verify, merge อีเมล, log) | `src/modules/line-auth/{index,service}.ts` + unit | ~300 | AC-321–323, 348 | spec | — |
-| LINE-2 | ☐ ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + `.env.example` backend + integration | `medusa-config.ts`, `src/lib/prod-guards.ts`, `tools/line-mock/server.mjs`, integration | ~350 | AC-324–326 | LINE-1 | — |
-| LINE-3a | ☐ ขอรหัส: route request (customer), เพดาน, subscriber, ปิด route ของ Medusa | `src/api/store/customers/line-email/request/*`, `src/workflows/request-line-email-verification.ts`, `src/subscribers/line-email-verification.ts`, `middlewares.ts`, integration | ~350 | AC-347, 350 | LINE-2 | — ∥ 5a/6a |
-| LINE-3b | ☐ ยืนยันรหัส: route confirm (customer) + workflow `confirm-line-email` + guard 7d | `src/api/store/customers/line-email/confirm/*`, `src/workflows/confirm-line-email.ts`, `middlewares.ts`, integration | ~400 | AC-327–329, 346 | LINE-3a | — |
+| LINE-2 | ☐ ลงทะเบียน + `authMethodsPerActor` + TTL ของ verification + boot guard + verify จำลอง + guard 7d (`POST /store/customers`) + `.env.example` backend + integration | `medusa-config.ts`, `src/lib/prod-guards.ts`, `src/api/store/customers/line-signup-guard.ts`, `middlewares.ts`, `tools/line-mock/server.mjs`, integration | ~400 | AC-324–326, 328 | LINE-1 | — |
+| LINE-3a | ☐ ขอรหัส: route request (customer), เพดาน, subscriber, ปิด `POST /auth/verification/request` ของ Medusa สำหรับ `line_email` (กฎ 7e ครึ่งแรก) | `src/api/store/customers/line-email/request/*`, `src/workflows/request-line-email-verification.ts`, `src/subscribers/line-email-verification.ts`, `middlewares.ts`, integration | ~350 | AC-347, 350 | LINE-2 | — ∥ 5a/6a |
+| LINE-3b | ☐ ยืนยันรหัส: route confirm (customer) + workflow `confirm-line-email` + ปิด `POST /auth/verification/confirm` ของ Medusa สำหรับรหัสของแถว `line_email` (กฎ 7e ครึ่งหลัง, AC-346 (4)) | `src/api/store/customers/line-email/confirm/*`, `src/workflows/confirm-line-email.ts`, `middlewares.ts`, integration | ~400 | AC-327, 329, 346 | LINE-3a | — |
 | LINE-4 | ☐ affiliate: แหล่งอีเมล + ตรวจซ้ำ + `/affiliate/line-email/{request,confirm}` (ใช้ workflow ของ 3a/3b) + regex ข้อยกเว้น | `workflows/steps/get-auth-identity-email.ts`, `api/affiliate/*`, integration | ~300 | AC-330–331 | LINE-3b | — |
 | LINE-5a | ☐ เชื่อม + สถานะ (customer + affiliate) | `api/store/customers/me/line/*`, `api/affiliate/me/line/*`, `workflows/link-auth-identity.ts`, integration | ~350 | AC-332 | LINE-2 | — ∥ |
 | LINE-5b | ☐ ยกเลิกเชื่อม (customer + affiliate) | `workflows/unlink-line-identity.ts`, route DELETE, integration | ~250 | AC-333 | LINE-5a | — |
@@ -235,7 +243,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 
 - ลำดับ: LINE-1 → LINE-2 → {LINE-3a, LINE-5a, LINE-6a} ∥ → LINE-3b, LINE-5b, LINE-6c, LINE-11 → LINE-4, LINE-6b → {LINE-7, LINE-8a} → LINE-8b
 - ไม่มี LINE-9/10/12 (LIFF อยู่ในหน้า LINE ของ 6a/8a; mock เหลือแค่ verify อยู่ใน LINE-2)
-- ไฟล์ร่วม (merge ทีหลัง sync): `src/api/middlewares.ts` LINE-3a/3b/4/5a/5b · `lib/data/line-auth.ts` LINE-6a → 6c → 6b → 8a · `ci.yml` LINE-6a · `medusa-config.ts` LINE-2 · `production.md` LINE-11
+- ไฟล์ร่วม (merge ทีหลัง sync): `src/api/middlewares.ts` LINE-2/3a/3b/4/5a/5b · `lib/data/line-auth.ts` LINE-6a → 6c → 6b → 8a · `ci.yml` LINE-6a · `medusa-config.ts` LINE-2 · `production.md` LINE-11
 - integration หนัก: LINE-2/3a/3b/4/5a/5b รันในเครื่องทีละไฟล์ตาม CLAUDE.md
 
 ## Open questions

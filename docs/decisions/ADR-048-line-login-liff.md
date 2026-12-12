@@ -59,6 +59,8 @@ Status: proposed (2026-12-12, รอบ 60) — spec `docs/spec/11-line-login.md
   ที่เป็นของ affiliate จริง — อีเมลที่ไม่ยืนยันทำให้ใส่อีเมลคนอื่นแล้วซื้อด้วยอีเมลตัวเองรับค่าคอมได้
 - กลไกยืนยันอีเมล (D9 ก): รหัสที่ identity อื่นยืนยันแทน หรือแถวที่ verified จากทางอื่น ใช้ตั้งอีเมลไม่ได้ เพราะเราตรวจเจ้าของจาก `token_hash` ก่อน confirm และไม่มีทางตั้งอีเมลจาก `verified_at`;
   พึ่งการ filter JSON `provider_metadata` ของ `listAuthVerifications` และรูปแบบ hash ของ provider `token` — ตอน bump Medusa ต้องรัน integration AC-346 (helper hash มี test เทียบกับแถวจริง)
+- provider กับ `confirm-line-email` เขียน `user_metadata` ทั้งก้อนทั้งคู่ — provider จึงถือ lock `auth-link:<auth_identity_id>` เดียวกันตอนอัปเดต identity เดิม และ merge เฉพาะ key ของตัวเอง
+  (spec 11 กฎ 4a); compensation ของ workflow คืนเฉพาะ `email`/`email_source`; อายุรหัสใช้ค่าคงที่เดียวกับ option `ttl_seconds` ของ provider `token`
 - การขอรหัสทำให้ผู้มีบัญชี LINE สั่งให้ร้านส่งอีเมลไปที่อยู่ใดก็ได้ (ไม่เหมือน reset-password ที่ส่งเฉพาะอีเมลที่มีบัญชี) — จำกัด ≤ 3 ที่อยู่ต่อ identity และห่าง ≥ 120 วิต่อที่อยู่ (spec 11 กฎ 7b);
   สร้างบัญชี LINE ใหม่เพื่อเลี่ยงเพดานยังทำได้ — ความเสี่ยงที่เหลือจนมี rate limit ทั่วไป (OPS-3b)
 - ความเสี่ยงที่ยอมรับ: id_token ของ LIFF ไม่มี nonce ของเรา ใช้ซ้ำได้จนถึง `exp` และ `aud` (= channel id) ใช้ร่วมทุก LIFF app ใน channel — ผู้ที่ได้ id_token ไปล็อกอินแทนได้ช่วงนั้น
