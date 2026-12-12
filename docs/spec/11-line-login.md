@@ -184,10 +184,10 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
     - 20d token ของ customer ใช้ `/affiliate/*` ไม่ได้ และกลับกัน แม้ identity LINE ผูกทั้งคู่ (actor_type ใน token แยก — spec 05 กฎ 18)
 
 ## Acceptance criteria (Given/When/Then, numbered AC-1..n)
-- AC-321 (LINE-1, กฎ 2) unit: `authenticate` ไม่มี `id_token` → `success: false` ไม่เรียก `fetch` ไม่มี `location`; `validateCallback` → `success: false`; `register`, `update` → throw
-- AC-322 (LINE-1, กฎ 3, 4) unit (mock `fetch`): `{ id_token }` → verify ด้วย `id_token` + `client_id` → identity ใหม่ `entity_id = sub`, `user_metadata.email` ตัวเล็ก + `email_source: "line"`;
+- AC-321 (LINE-1, กฎ 2) ☑ unit: `authenticate` ไม่มี `id_token` → `success: false` ไม่เรียก `fetch` ไม่มี `location`; `validateCallback` → `success: false`; `register`, `update` → throw
+- AC-322 (LINE-1, กฎ 3, 4) ☑ unit (mock `fetch`): `{ id_token }` → verify ด้วย `id_token` + `client_id` → identity ใหม่ `entity_id = sub`, `user_metadata.email` ตัวเล็ก + `email_source: "line"`;
   ซ้ำ → `update` identity เดิม; verify 400/timeout → `success: false`, `error = "Authentication failed"`; อีเมลจาก LINE ที่ไม่ผ่าน `isEmail` → ไม่ตั้ง
-- AC-323 (LINE-1, กฎ 2, 6) unit: `id_token` ว่าง/4097 ตัว/ไม่ใช่ string → `success: false` ไม่เรียก LINE; ทุกเคส AC-321–323, 348 ข้อความเข้า logger ไม่มี id_token, อีเมล, ชื่อของ fixture
+- AC-323 (LINE-1, กฎ 2, 6) ☑ unit: `id_token` ว่าง/4097 ตัว/ไม่ใช่ string → `success: false` ไม่เรียก LINE; ทุกเคส AC-321–323, 348 ข้อความเข้า logger ไม่มี id_token, อีเมล, ชื่อของ fixture
 - AC-324 (LINE-2, กฎ 1 — regression ค่าเริ่มต้น Medusa) integration: `POST|GET /auth/user/line` → 400 `not_allowed`; token customer จาก LINE เรียก `POST /auth/line/user` → ≥ 400 จำนวน `user` ไม่เปลี่ยน;
   `POST /auth/user/emailpass` แอดมิน seed → 200; `POST /auth/customer/emailpass` → 200
 - AC-325 (LINE-2, กฎ 2, 3) integration (verify จำลอง): `POST /auth/customer/line` `{ id_token }` ที่ mock ยอมรับ → 200 token `actor_id = ""`, `auth_provider = "line"`; mock ตอบ 400 (หมดอายุ/`aud` ไม่ตรง) → 401;
@@ -244,7 +244,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   (11) `POST /auth/verification/confirm` ไม่มี `code_provider` ด้วย OTP ของ A → ไม่ใช่ 2xx ที่ verify แถว `line_otp` (แถวยังไม่ verified)
 - AC-347 (LINE-3b, กฎ 6, 7e ส่วน request) integration: `POST /auth/verification/request` ของ Medusa ที่ `entity_type: "line_email"` หรือ `code_provider: "line_otp"` → 400 ไม่มี notification;
   verification ของ provider อื่น → subscriber ไม่ส่ง; log ของ subscriber/route ไม่มีอีเมลหรือ OTP
-- AC-348 (LINE-1, กฎ 4, 4a) unit: identity ที่ `user_metadata.email` ยืนยันแล้ว login ใหม่โดย LINE ไม่ส่งอีเมล → `email`/`email_source` คงเดิม; LINE ส่งอีเมล → แทนค่า + `email_source: "line"`;
+- AC-348 (LINE-1, กฎ 4, 4a) ☑ unit: identity ที่ `user_metadata.email` ยืนยันแล้ว login ใหม่โดย LINE ไม่ส่งอีเมล → `email`/`email_source` คงเดิม; LINE ส่งอีเมล → แทนค่า + `email_source: "line"`;
   identity เดิม → mock `locking` ถูกเรียก `execute`/acquire ด้วย key `auth-link:<auth_identity_id>` และอ่าน `user_metadata` ใหม่หลังได้ lock; identity ใหม่ → ไม่เรียก lock
 - AC-349 (LINE-6c, กฎ 13a) e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ของ B (ผูก B) → session เป็น B ไม่มี cookie cart ของ A; LINE ของ A → คง session A; LINE ใหม่ → ไม่มี session A และไม่มี cookie cart ของ A
 - AC-350 (LINE-3b, กฎ 7a–7b) integration: `/store/customers/line-email/request` `{ email: " Typed@Example.COM " }` → 200 แถว `entity_id = "typed@example.com"`, `code_provider = "line_otp"` และ notification
@@ -261,7 +261,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   `confirm` ไม่มี `auth_identity_id` → throw;
   ของ identity อื่น → ไม่พบแถว; ผิด → `attempts + 1` คืนแถวไม่ verified ไม่ throw; ครบ 5 → locked แม้ถูก; หมดอายุ → expired; ถูก → `verified_at`; เทียบด้วย `timingSafeEqual`;
   integration: config ที่มี `{ resolve, id: "line_otp" }` ใน `verification.providers` บูตได้ และ `requestVerificationWorkflow` ด้วย `code_provider: "line_otp"` สร้างแถวได้
-- AC-354 (LINE-1, กฎ 15) unit: `{ id_token, friend_flag: true }` → `user_metadata.line_friend = true` และ `line_friend_checked_at` = เวลาของ clock ที่ mock; ครั้งต่อมา `friend_flag: false` → `false` + เวลาใหม่;
+- AC-354 (LINE-1, กฎ 15) ☑ unit: `{ id_token, friend_flag: true }` → `user_metadata.line_friend = true` และ `line_friend_checked_at` = เวลาของ clock ที่ mock; ครั้งต่อมา `friend_flag: false` → `false` + เวลาใหม่;
   ไม่ส่ง/`"yes"`/`null` → สอง key คงค่าเดิม และ login สำเร็จ; key อื่น (`email`, `email_source`) ไม่ถูกแตะ; logger ไม่มีค่า `friend_flag`
 - AC-355 (LINE-6c, กฎ 15) e2e: stub `getFriendship` คืน `{ friendFlag: true }` → login แล้ว identity มี `line_friend = true` (อ่านผ่าน integration helper/admin query); stub `getFriendship` throw หรือค้างเกิน 3 วิ →
   login สำเร็จตามปกติ และ request ไป `/auth/customer/line` ไม่มี `friend_flag`; หน้า portal ส่งค่าเหมือนกัน
@@ -296,7 +296,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 ## Tasks (each = one PR, ≤ ~400 LOC รวม test, ordered, with dependencies)
 | Task | งาน | ไฟล์หลัก | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| LINE-1 | ☐ provider `line` (id_token → verify, merge อีเมล + สถานะเพื่อน, **lock ของกฎ 4a + unit ที่ mock `locking`**, log) | `src/modules/line-auth/{index,service}.ts` + unit | ~400 | AC-321–323, 348, 354 | spec | — |
+| LINE-1 | ☑ provider `line` (id_token → verify, merge อีเมล + สถานะเพื่อน, **lock ของกฎ 4a + unit ที่ mock `locking`**, log) | `src/modules/line-auth/{index,service}.ts` + unit | ~400 | AC-321–323, 348, 354 | spec | — |
 | LINE-2 | ☐ ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard 7d (`POST /store/customers`) + `.env.example` backend + integration | `medusa-config.ts`, `src/lib/prod-guards.ts`, `src/api/store/customers/line-signup-guard.ts`, `middlewares.ts`, `tools/line-mock/server.mjs`, integration | ~400 | AC-324–326, 328 | LINE-1 | — |
 | LINE-3a | ☐ verification provider `line_otp` (OTP 6 หลัก, HMAC, จำกัดผิด/คำขอ, ผูก identity) + ลงทะเบียนใน `verification.providers` | `src/modules/line-email-otp/{index,service}.ts`, `medusa-config.ts`, unit + integration บูต | ~350 | AC-353 | LINE-2 | — ∥ 5a/6a |
 | LINE-3b | ☐ ขอ OTP: route request (customer), เพดาน, subscriber, ปิด `POST /auth/verification/request` ของ Medusa สำหรับ `line_email`/`line_otp` | `src/api/store/customers/line-email/request/*`, `src/workflows/request-line-email-verification.ts`, `src/subscribers/line-email-verification.ts`, `middlewares.ts`, integration | ~350 | AC-347, 350 | LINE-3a | — |

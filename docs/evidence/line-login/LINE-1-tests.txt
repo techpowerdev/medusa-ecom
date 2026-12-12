@@ -1,0 +1,46 @@
+PASS src/modules/line-auth/__tests__/service.unit.spec.ts
+  LineAuthProviderService (LINE-1)
+    ✓ identifier = line และ validateOptions บังคับ channel_id (3 ms)
+    ✓ error ระหว่างทำงานใน lock ไม่ถูกกลืนเป็น lock_timeout (1 ms)
+    AC-321 ไม่มี redirect/callback/register/update
+      ✓ ไม่มี id_token → success false ไม่เรียก fetch ไม่มี location (1 ms)
+      ✓ validateCallback → success false
+      ✓ register และ update → throw (1 ms)
+    AC-323 id_token ผิดรูป
+      ✓ ว่าง → success false ไม่เรียก LINE (2 ms)
+      ✓ 4097 ตัว → success false ไม่เรียก LINE
+      ✓ ไม่ใช่ string → success false ไม่เรียก LINE
+      ✓ object → success false ไม่เรียก LINE (1 ms)
+      ✓ 4096 ตัวพอดี → เรียก LINE (1 ms)
+    AC-322 verify + identity
+      ✓ verify ด้วย id_token + client_id แล้วสร้าง identity ใหม่ entity_id = sub อีเมลตัวเล็ก (1 ms)
+      ✓ api_base_url override ได้ (ทดสอบ)
+      ✓ ซ้ำ → update identity เดิม ไม่ create
+      ✓ verify 400 → success false error = Authentication failed (1 ms)
+      ✓ verify timeout → success false error = Authentication failed
+      ✓ response ไม่มี sub → success false
+      ✓ อีเมลจาก LINE ไม่ผ่าน isEmail → ไม่ตั้ง email/email_source
+    AC-348 อีเมลที่ยืนยันแล้ว + lock กฎ 4a
+      ✓ LINE ไม่ส่งอีเมล → email/email_source เดิมคงอยู่
+      ✓ LINE ส่งอีเมล → แทนค่า + email_source line
+      ✓ identity เดิม → lock auth-link:<id> พร้อม timeout/expire แล้วอ่าน user_metadata ใหม่ใน lock (1 ms)
+      ✓ update เกิดภายใน lock
+      ✓ identity ใหม่ → ไม่เรียก lock (1 ms)
+      ✓ รอ lock หมดเวลา → success false (ไม่ throw) log lock_timeout
+    AC-354 สถานะเพื่อน OA
+      ✓ friend_flag true → line_friend true + เวลา clock; ครั้งต่อมา false → false + เวลาใหม่ (1 ms)
+      ✓ friend_flag ไม่ส่ง → สอง key คงเดิม login สำเร็จ key อื่นไม่ถูกแตะ
+      ✓ friend_flag string yes → สอง key คงเดิม login สำเร็จ key อื่นไม่ถูกแตะ
+      ✓ friend_flag null → สอง key คงเดิม login สำเร็จ key อื่นไม่ถูกแตะ
+
+Test Suites: 1 passed, 1 total
+Tests:       27 passed, 27 total
+Snapshots:   0 total
+Time:        0.748 s, estimated 1 s
+Ran all test suites matching /src\/modules\/line-auth/i.
+
+# ชุดเต็มในเครื่อง (2026-12-12, worktree LINE-1)
+pnpm --filter backend test:unit → Test Suites: 149 passed; Tests: 2986 passed
+pnpm --filter backend lint → 0 errors (warning เดิม 4 ข้อ ไม่ใช่ไฟล์ของ LINE-1)
+pnpm --filter backend typecheck → ผ่าน
+pnpm --filter backend build → Backend/Frontend build completed successfully
