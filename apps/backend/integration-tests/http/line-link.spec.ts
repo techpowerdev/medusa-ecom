@@ -6,6 +6,7 @@ import { lineIdToken, useLineMock } from "../helpers/line"
 jest.setTimeout(120 * 1000)
 
 // LINE-5a (docs/spec/11-line-login.md AC-332; กฎ 10, 4a, 20; ADR-048 D3) — เชื่อม LINE เข้าบัญชีเดิม + สถานะ
+// LINE-5b (AC-333; กฎ 11, 20d) — ยกเลิกเชื่อม
 useLineMock()
 
 const PASSWORD = "Secret-PW1"
@@ -152,6 +153,108 @@ medusaIntegrationTestRunner({
         await locking.release(key, { ownerId: "line-5a-test" })
         expect((await link(actor, { sub: "U-busy" })).status).toBe(200)
       })
+    })
+
+    describe.each([
+      ["customer", "affiliate"],
+      ["affiliate", "customer"],
+    ] as const)("AC-333 ยกเลิกเชื่อม LINE ที่ %s (กฎ 11)", (actorType, otherType) => {
+      const { path, headers, create } = actors[actorType]
+      const key = `${actorType}_id`
+      const linkVia = (type: "customer" | "affiliate", actor: Actor, sub: string) =>
+        settle(api.post(actors[type].path, { id_token: lineIdToken({ sub }) }, actors[type].headers(actor.token)))
+      const unlink = (token?: string) => settle(api.delete(path, headers(token)))
+      const lineIdentity = async (sub: string) =>
+        (await auth().listProviderIdentities({ provider: "line", entity_id: sub }, { relations: ["auth_identity"] }))[0]
+      const lineLogin = (sub: string) => settle(api.post(`/auth/${actorType}/line`, { id_token: lineIdToken({ sub }) }))
+
+      it("ไม่มี token → 401 (ไม่มี guest)", async () => {
+        expect((await unlink()).status).toBe(401)
+      })
+
+      it("emailpass + LINE → DELETE 200 ลบ key ของ actor นี้ คง key ของ actor อื่นบน identity เดียวกัน, login LINE ได้ actor_id ว่าง, เชื่อมใหม่ 200", async () => {
+        const actor = await create(`line5b-${actorType}`)
+        const other = await actors[otherType].create(`line5b-other-${otherType}`)
+        expect((await linkVia(actorType, actor, "U-unlink")).status).toBe(200)
+        expect((await linkVia(otherType, other, "U-unlink")).status).toBe(200)
+
+        const res = await unlink(actor.token)
+        expect(res.status).toBe(200)
+        expect(res.data).toEqual({ linked: false })
+
+        const meta = (await lineIdentity("U-unlink")).auth_identity!.app_metadata ?? {}
+        expect(meta).not.toHaveProperty(key)
+        expect(meta).toEqual({ [`${otherType}_id`]: other.id })
+        expect((await settle(api.get(path, headers(actor.token)))).data).toEqual({ linked: false, password_login: true })
+
+        const login = await lineLogin("U-unlink")
+        expect(login.status).toBe(200)
+        expect(claims(login.data.token)).toEqual(expect.objectContaining({ actor_id: "", actor_type: actorType }))
+
+        expect((await linkVia(actorType, actor, "U-unlink")).status).toBe(200)
+        expect((await lineIdentity("U-unlink")).auth_identity!.app_metadata).toEqual({
+          [key]: actor.id,
+          [`${otherType}_id`]: other.id,
+        })
+      })
+
+      it("LINE อย่างเดียว → 400 LINE_UNLINK_LAST_METHOD ยังเชื่อมอยู่, password_login = false", async () => {
+        const actor = await create(`line5b-only-${actorType}`)
+        expect((await linkVia(actorType, actor, "U-only")).status).toBe(200)
+        // fixture: ถอด identity emailpass ออก ให้เหลือ LINE เป็นวิธีล็อกอินเดียว (สมัครด้วย LINE ตรงๆ เป็นงานของ LINE-3c/LINE-4)
+        const [emailpass] = await auth().listProviderIdentities({
+          provider: "emailpass",
+          entity_id: `line5b-only-${actorType}@example.com`,
+        })
+        await auth().deleteAuthIdentities([emailpass.auth_identity_id!])
+
+        const login = await lineLogin("U-only")
+        expect(claims(login.data.token)).toEqual(expect.objectContaining({ actor_id: actor.id }))
+        const token = login.data.token as string
+
+        const res = await unlink(token)
+        expect(res.status).toBe(400)
+        expect(res.data).toEqual(expect.objectContaining({ type: "invalid_data", code: "LINE_UNLINK_LAST_METHOD" }))
+        expect((await lineIdentity("U-only")).auth_identity!.app_metadata).toEqual({ [key]: actor.id })
+        expect((await settle(api.get(path, headers(token)))).data).toEqual({ linked: true, password_login: false })
+      })
+
+      it("รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY ยังเชื่อมอยู่ และไม่ค้าง lock", async () => {
+        const actor = await create(`line5b-busy-${actorType}`)
+        expect((await linkVia(actorType, actor, "U-unlink-busy")).status).toBe(200)
+        const locking = getContainer().resolve(Modules.LOCKING)
+        const lockKey = `auth-link:${actorType}:${actor.id}`
+        await locking.acquire(lockKey, { ownerId: "line-5b-test", expire: 30 })
+
+        const busy = await unlink(actor.token)
+        expect(busy.status).toBe(400)
+        expect(busy.data).toEqual(expect.objectContaining({ type: "invalid_data", code: "LINE_LINK_BUSY" }))
+        expect((await lineIdentity("U-unlink-busy")).auth_identity!.app_metadata).toEqual({ [key]: actor.id })
+
+        await locking.release(lockKey, { ownerId: "line-5b-test" })
+        expect((await unlink(actor.token)).status).toBe(200)
+      })
+    })
+
+    it("กฎ 20d: token customer ใช้ /affiliate/me/line ไม่ได้ และ token affiliate ใช้ /store/customers/me/line ไม่ได้ (401)", async () => {
+      const customer = await actors.customer.create("line5b-20d-customer")
+      const affiliate = await actors.affiliate.create("line5b-20d-affiliate")
+      const body = { id_token: lineIdToken({ sub: "U-20d" }) }
+      const cross = [
+        [actors.affiliate, customer],
+        [actors.customer, affiliate],
+      ] as const
+
+      for (const [target, actor] of cross) {
+        const config = target.headers(actor.token)
+        const results = await Promise.all([
+          settle(api.get(target.path, config)),
+          settle(api.post(target.path, body, config)),
+          settle(api.delete(target.path, config)),
+        ])
+        expect(results.map((r) => r.status)).toEqual([401, 401, 401])
+      }
+      expect(await auth().listProviderIdentities({ provider: "line", entity_id: "U-20d" })).toHaveLength(0)
     })
 
     it("กฎ 20 / D3: LINE เดียวผูกทั้ง customer และ affiliate ได้ (identity เดียว key แยก)", async () => {

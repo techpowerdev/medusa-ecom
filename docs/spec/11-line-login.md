@@ -89,7 +89,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   - `GET /store/customers/me/line`, `GET /affiliate/me/line` → `{ linked, password_login }` · `POST` body `{ id_token }` → `{ linked: true }` · `DELETE` → `{ linked: false }`
   - middleware: `POST /store/customers` (กฎ 7d), `POST /auth/verification/request` และ `POST /auth/verification/confirm` ของ Medusa (กฎ 7e)
 - error ของเรา (ADR-028: 400 `invalid_data` + `code`): `LINE_EMAIL_NOT_VERIFIED`, `LINE_EMAIL_INVALID`, `LINE_EMAIL_VERIFICATION_INVALID`, `LINE_EMAIL_VERIFICATION_LOCKED`, `LINE_EMAIL_VERIFICATION_EXPIRED`,
-  `LINE_EMAIL_VERIFICATION_LIMIT`, `LINE_EMAIL_NOT_ALLOWED`, `LINE_EMAIL_ACCOUNT_EXISTS` (affiliate), `LINE_ALREADY_LINKED`, `LINE_ID_TOKEN_INVALID`, `LINE_UNLINK_LAST_METHOD` ·
+  `LINE_EMAIL_VERIFICATION_LIMIT`, `LINE_EMAIL_NOT_ALLOWED`, `LINE_EMAIL_ACCOUNT_EXISTS` (affiliate), `LINE_ALREADY_LINKED`, `LINE_ID_TOKEN_INVALID`, `LINE_UNLINK_LAST_METHOD`, `LINE_LINK_BUSY` (รอ lock `auth-link:*` หมดเวลา — ลองใหม่ได้) ·
   ของ Medusa (ไม่มี code): `duplicate_error`/`unauthorized` ของ `validateCustomerAccountCreation`
 - admin: none
 
@@ -208,11 +208,11 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   `provider_identity` `line` = 1 แถว; token customer → `GET /affiliate/me` 401; token affiliate → `GET /store/customers/me` 401; `POST /store/customers/line-email/request` ด้วย identity ที่มีอีเมลแล้ว → 400 `LINE_EMAIL_NOT_ALLOWED`
 - AC-332 (LINE-5a, กฎ 10) ☑ integration: customer emailpass `POST /store/customers/me/line` `{ id_token }` → 200 แล้ว `POST /auth/customer/line` ได้ customer นี้, `GET` = `{linked:true, password_login:true}`;
   verify ปฏิเสธ → 400 `LINE_ID_TOKEN_INVALID`; LINE ผูก customer อื่น → 400 `LINE_ALREADY_LINKED`; สอง request พร้อมกัน (LINE สองคน customer เดียว) → 200 หนึ่ง 400 หนึ่ง; เคสเดียวกันที่ `/affiliate/me/line`
-- AC-333 (LINE-5b, กฎ 11) integration: emailpass + LINE → `DELETE` 200, ไม่มี key `customer_id`, `affiliate_id` บน identity เดียวกันยังอยู่, login LINE → `actor_id = ""`, เชื่อมใหม่ 200; LINE อย่างเดียว →
+- AC-333 (LINE-5b, กฎ 11) ☑ integration: emailpass + LINE → `DELETE` 200, ไม่มี key `customer_id`, `affiliate_id` บน identity เดียวกันยังอยู่, login LINE → `actor_id = ""`, เชื่อมใหม่ 200; LINE อย่างเดียว →
   400 `LINE_UNLINK_LAST_METHOD` ยังเชื่อมอยู่, `password_login = false`; เคสเดียวกันที่ `/affiliate/me/line`
-- AC-334 (LINE-6a, กฎ 12b–12e, 17) e2e (stub LIFF แบบ browser ภายนอก): customer ผูก LINE แล้ว ที่ `/th/account?return_to=/th/store` กด `line-login-button` → หน้า LINE เรียก `liff.login` 1 ครั้งด้วย
+- AC-334 (LINE-6a, กฎ 12b–12e, 17) ☑ e2e (stub LIFF แบบ browser ภายนอก): customer ผูก LINE แล้ว ที่ `/th/account?return_to=/th/store` กด `line-login-button` → หน้า LINE เรียก `liff.login` 1 ครั้งด้วย
   `redirectUri` = URL ของหน้า (ขึ้นต้น `<STOREFRONT_URL>/th/`) → stub login แล้ว → `/th/store` login แล้ว และ `liff.logout` ถูกเรียก; `return_to=//evil.example` → `/th/account`
-- AC-335 (LINE-6a, กฎ 12f, 12g, 14) e2e: กลับจาก `liff.login` ยังไม่ login (ยกเลิก) → `line-login-error` + `line-retry-button`, `liff.login` รวม 1 ครั้ง; verify ปฏิเสธ → `line-login-error` + `liff.logout`
+- AC-335 (LINE-6a, กฎ 12f, 12g, 14) ☑ e2e: กลับจาก `liff.login` ยังไม่ login (ยกเลิก) → `line-login-error` + `line-retry-button`, `liff.login` รวม 1 ครั้ง; verify ปฏิเสธ → `line-login-error` + `liff.logout`
   ถูกเรียก ไม่มี `_medusa_jwt`; กด `line-retry-button` (browser ภายนอก) → `liff.logout` แล้ว `liff.login` อีก 1 ครั้ง; (LINE app) → reload ไม่มี `liff.login`; ปิด JavaScript → `line-js-required` และฟอร์ม
   อีเมล/รหัสผ่านที่ `/th/account` ยังล็อกอินได้
 - AC-336 (LINE-6b, กฎ 13c) e2e: LINE ใหม่มีอีเมล → `/th/account` ไม่มีฟอร์ม โปรไฟล์แสดงอีเมลนั้น; ไม่มี cookie `_line_pending`
@@ -306,8 +306,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-3c | ☐ ยืนยัน OTP: route confirm (customer) + workflow `confirm-line-email` + ปิด `POST /auth/verification/confirm` ของ Medusa สำหรับ `line_otp` | `src/api/store/customers/line-email/confirm/*`, `src/workflows/confirm-line-email.ts`, `middlewares.ts`, integration | ~400 | AC-327, 329, 346 | LINE-3b | — |
 | LINE-4 | ☐ affiliate: แหล่งอีเมล + ตรวจซ้ำ + `/affiliate/line-email/{request,confirm}` (ใช้ workflow ของ 3b/3c) + regex ข้อยกเว้น | `workflows/steps/get-auth-identity-email.ts`, `api/affiliate/*`, integration | ~300 | AC-330–331 | LINE-3c | — |
 | LINE-5a | ☑ เชื่อม + สถานะ (customer + affiliate) | `api/store/customers/me/line/*`, `api/affiliate/me/line/*`, `workflows/link-auth-identity.ts`, integration | ~350 | AC-332 | LINE-2 | — ∥ |
-| LINE-5b | ☐ ยกเลิกเชื่อม (customer + affiliate) | `workflows/unlink-line-identity.ts`, route DELETE, integration | ~250 | AC-333 | LINE-5a | — |
-| LINE-6a | ☐ `@line/liff` 2.32.0 + `liff-client`/`liff-stub` + หน้า LINE ร้าน + ปุ่ม + login บัญชีที่ผูกแล้ว + ทางล้ม/ลองใหม่ + CI + env storefront | `apps/storefront/package.json`, `lib/line/{liff-client,liff-stub}.ts`, `app/[countryCode]/(main)/line/[[...path]]`, `modules/line/*`, `lib/data/line-auth.ts`, `ci.yml`, e2e | ~350 | AC-334–335 | LINE-2 | ✓ ∥ |
+| LINE-5b | ☑ ยกเลิกเชื่อม (customer + affiliate) | `workflows/unlink-line-identity.ts`, route DELETE, integration | ~250 | AC-333 | LINE-5a | — |
+| LINE-6a | ☑ `@line/liff` 2.32.0 + `liff-client`/`liff-stub` + หน้า LINE ร้าน + ปุ่ม + login บัญชีที่ผูกแล้ว + ทางล้ม/ลองใหม่ + CI + env storefront | `apps/storefront/package.json`, `lib/line/{liff-client,liff-stub}.ts`, `app/[countryCode]/(main)/line/[[...path]]`, `modules/line/*`, `lib/data/line-auth.ts`, `ci.yml`, e2e | ~350 | AC-334–335 | LINE-2 | ✓ ∥ |
 | LINE-6c | ☐ รับ `liff.state` บน `/[cc]` + เครื่องใช้ร่วม (signout เมื่อไม่ตรง) + `getFriendship` → `friend_flag` + ตรวจว่า SDK โหลดเฉพาะหน้า LINE | `app/[countryCode]/(main)/page.tsx` (component), `lib/data/line-auth.ts`, `lib/line/liff-client.ts`, `lib/data/customer.ts`, e2e + unit static | ~400 | AC-342, 343, 349, 355 | LINE-6a | ✓ |
 | LINE-6b | ☐ สมัครด้วย LINE: สร้างทันที / ยืนยัน OTP / บัญชีซ้ำ / LINE ใหม่บนเครื่องที่มี session อื่น | `account/line/complete`, `lib/forms/line.ts`, `lib/util/medusa-api-error.ts`, e2e | ~400 | AC-336–338, 352 | LINE-3c, LINE-6c | ✓ |
 | LINE-7 | ☐ โปรไฟล์ customer: เชื่อม/ยกเลิก + scope note | `modules/account/components/line-link`, e2e | ~250 | AC-339 | LINE-5b, LINE-6b | ✓ ∥ |

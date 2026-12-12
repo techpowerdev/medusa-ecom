@@ -19,3 +19,8 @@ test.describe("latinWordsOutsideAllowList", () => {
     expect(latinWordsOutsideAllowList("บัญชี Account")).toEqual(["Account"])
   })
 })
+
+test("LINE-6a: ชื่อแบรนด์ LINE ได้รับยกเว้น (ปุ่ม/ข้อความเข้าสู่ระบบด้วย LINE)", () => {
+  expect(latinWordsOutsideAllowList("เข้าสู่ระบบด้วย LINE")).toEqual([])
+  expect(latinWordsOutsideAllowList("เข้าสู่ระบบด้วย Line")).toEqual(["Line"])
+})

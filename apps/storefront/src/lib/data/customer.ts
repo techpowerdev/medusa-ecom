@@ -10,7 +10,6 @@ import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/
 import { trimInvisible } from "@lib/util/trim-invisible"
 import { normalizeEmail } from "@lib/util/normalize-email"
 import { HttpTypes } from "@medusajs/types"
-import { FetchError } from "@medusajs/js-sdk"
 import { isUncodedMedusaError } from "@lib/util/medusa-api-error"
 import { revalidateTag } from "next/cache"
 import { redirect, unstable_rethrow } from "next/navigation"
@@ -18,12 +17,10 @@ import {
   getAuthHeaders,
   getCacheOptions,
   getCacheTag,
-  getCartId,
   getPendingCustomer,
   removeAuthToken,
   removeCartId,
   removePendingCustomer,
-  setAuthToken,
   setPendingCustomer,
 } from "./cookies"
 import { addToCart } from "./cart"
@@ -38,7 +35,7 @@ import {
 import { isBuyReturnPath, readReturnTo } from "@lib/util/login-return"
 import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect, withCartAddedNotice } from "@lib/util/login-notice"
 import { buyFromPermalink } from "@lib/util/server-cart"
-import { restoreActiveCart } from "./active-cart"
+import { establishCustomerSession, transferCartCookie } from "./customer-session"
 import { medusaFetch } from "./medusa-fetch"
 import { loginSchema, signupSchema } from "@lib/forms/auth"
 import { profileNameSchema, profilePhoneSchema } from "@lib/forms/profile"
@@ -506,23 +503,12 @@ async function completeLogin(
     await removePendingCustomer()
   }
 
-  await setAuthToken(token)
-
-  const customerCacheTag = await getCacheTag("customers")
-  revalidateTag(customerCacheTag, { expire: 0 })
-
-  let hasCartCookie: boolean
+  // LINE-6a (spec 11 กฎ 13b): ขั้นหลัง login ใช้ร่วมกับล็อกอินด้วย LINE — cookie, revalidate, โอน cart (CORE-14c),
+  // กู้จาก metadata.active_cart_id เมื่อไม่มี cookie cart (CORE-29 กฎข้อ 86b/c; customer ที่เพิ่งสร้าง existing = null ยังไม่มี hint)
   try {
-    hasCartCookie = await transferCart()
+    await establishCustomerSession(token, existing?.metadata)
   } catch (error) {
     return { state: "error", error: friendlyErrorMessage(error, LOGIN_FAILED_MESSAGE) }
-  }
-
-  // CORE-29 (กฎข้อ 86b/c): ไม่มี cookie cart (ไม่มีมาแต่แรก หรือถูกทิ้งเพราะ 404) → กู้จาก metadata.active_cart_id;
-  // มี cookie อยู่แล้ว → ไม่แตะ; กู้ไม่ได้ไม่ทำให้ login ล้ม
-  // customer ที่เพิ่งสร้าง (existing = null) ยังไม่มี hint
-  if (!hasCartCookie) {
-    await restoreActiveCart(existing?.metadata)
   }
 
   return { state: "success" }
@@ -560,32 +546,9 @@ export async function signout(countryCode: string) {
   redirect(`/${countryCode}/account`)
 }
 
-/** คืน `true` เมื่อ cookie cart ยังอยู่หลังโอน (CORE-29 ใช้ตัดสินว่าต้องกู้ตะกร้าหรือไม่) */
+/** คืน `true` เมื่อ cookie cart ยังอยู่หลังโอน — server action ของ `cart-mismatch-banner` (ตัวจริงอยู่ที่ `customer-session.ts`) */
 export async function transferCart(): Promise<boolean> {
-  const cartId = await getCartId()
-
-  if (!cartId) {
-    return false
-  }
-
-  const headers = await getAuthHeaders()
-
-  // CORE-14c (spec 01 กฎข้อ 40): cookie ชี้ cart ของ customer อื่น → ownership ของ CORE-12 (ADR-013) ตอบ 404
-  // → ทิ้ง cookie นั้นแทนการให้ login ล้ม; error อื่น (5xx/network) ส่งต่อตามเดิม
-  let kept = true
-  try {
-    await sdk.store.cart.transferCart(cartId, {}, headers)
-  } catch (error) {
-    if (!(error instanceof FetchError) || error.status !== 404) {
-      throw error
-    }
-    await removeCartId()
-    kept = false
-  }
-
-  const cartCacheTag = await getCacheTag("carts")
-  revalidateTag(cartCacheTag, { expire: 0 })
-  return kept
+  return transferCartCookie()
 }
 
 // CORE-63 (กฎข้อ 121b): ตัด white space + zero-width หัว/ท้ายของทุกช่องข้อความ; country_code มาจาก select ไม่แตะ

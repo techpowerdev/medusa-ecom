@@ -142,6 +142,9 @@ services:
         NEXT_PUBLIC_BASE_URL: ${NEXT_PUBLIC_BASE_URL:-}
         NEXT_PUBLIC_DEFAULT_REGION: ${NEXT_PUBLIC_DEFAULT_REGION:-dk}
         NEXT_PUBLIC_STRIPE_KEY: ${NEXT_PUBLIC_STRIPE_KEY:-}
+        # LINE-6a (spec 11): ไม่ตั้ง = ไม่มีปุ่ม/หน้า LINE (NEXT_PUBLIC_LIFF_STUB ทดสอบเท่านั้น — ไม่ส่งที่นี่)
+        NEXT_PUBLIC_LINE_LOGIN_ENABLED: ${NEXT_PUBLIC_LINE_LOGIN_ENABLED:-}
+        NEXT_PUBLIC_LINE_LIFF_ID: ${NEXT_PUBLIC_LINE_LIFF_ID:-}
     restart: unless-stopped
     depends_on:
       server:
