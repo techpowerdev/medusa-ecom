@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-12 (เปิดรอบ 60 — LINE Login ผ่าน LIFF SDK: spec 11, ADR-048 accepted) · ก่อนหน้า 2026-12-10 (release v0.8.0 = รอบ 59 · ปิดรอบ 59)
+อัปเดตล่าสุด: 2026-12-13 (ปิดรอบ 60 — LINE Login ผ่าน LIFF SDK; ยังไม่ release) · ก่อนหน้า 2026-12-12 (เปิดรอบ 60) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -8,13 +8,14 @@
 
 - **release ล่าสุด**: v0.8.0 (2026-12-10, #802 `75ccd5a9`, tag `v0.8.0`) — รอบ 59 ทั้ง 16 task · ก่อนหน้า v0.7.1 (#775 — รอบ 58), v0.7.0 (#760 — รอบ 57 ที่เหลือ), v0.6.0 (#738 — รอบ 56 + train R57-a) ·
   v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55" ถึง "รอบ 59")
-- **ยังไม่ release (→ release ถัดไป)**: ไม่มี — develop = main ณ v0.8.0 (เว้นเอกสาร PR นี้) · owner **ยังไม่ go-live**
-- **รอบปัจจุบัน**: **รอบ 60 — LINE Login ผ่าน LIFF SDK** (browser + LINE app) ของ customer + affiliate (owner สั่ง 2026-12-12; ไม่แตะแอดมิน) — spec 11 · ตารางด้านล่าง ·
-  รอบ 59, 58, 57, 56, 55 อยู่ใน history · รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner ตัดสิน**: backlog "ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
+- **ยังไม่ release (→ release ถัดไป)**: รอบ 60 LINE Login (17 task ☑ #805–#821 + เอกสาร #804 + PR ปิดรอบ; LINE-N3 ◐) — owner 2026-12-13 Q-R60-C2:
+  **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** หรือรวม release รอบถัดไป · owner **ยังไม่ go-live**
+- **รอบปัจจุบัน**: ไม่มี — **รอบ 60 ปิดแล้ว 2026-12-13** (ตาราง: history หัวข้อ "รอบ 60") เหลือ LINE-N3 (ตารางด้านล่าง) ·
+  รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
+- **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
-- **ขั้นต่อไป**: deploy production ของ v0.8.0 (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" — BullMQ 6 หยุดทุก instance + snapshot,
-  downgrade ไม่ได้) → go-live (checklist ข้อ 1–17) → **v1.0.0**
+- **ขั้นต่อไป**: merge LINE-N3 → smoke test LINE → release (เลขรอ owner) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
+  BullMQ 6 หยุดทุก instance + snapshot, downgrade ไม่ได้) → go-live (checklist ข้อ 1–17) → **v1.0.0**
 
 ### Release
 
@@ -34,6 +35,7 @@
 | v0.7.0 | 🚀 | 2026-12-02 | #760 (`9979c69a`), tag `v0.7.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.7.0) | รอบ 57 ที่เหลือ: train R57-b #747 (SFUI-26h #739, 26i #743), train R57-c #748 (AF-31 #740, 26g #742, 26l #741, 26b #746, 26c #745, 26d #744), train R57-d #753 (26e #749, 26f #751), train R57-e #758 (26n #754, 26o #755, 26m #756, 26k #757) + เอกสาร #750, #752 + #759 ปิดรอบ 57 |
 | v0.7.1 | 🚀 | 2026-12-08 | #775 (`e9689fed`), tag `v0.7.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.7.1) | รอบ 58: PAY-32 #767, PAY-33 #769, PAY-34 #770, CORE-115 #764, CORE-116 #771, CORE-117 #773, SFUI-27 #765, SFUI-28 #766 + เอกสาร #762, #763, #768, #772 + #774 ปิดรอบ 58 |
 | v0.8.0 | 🚀 | 2026-12-10 | #802 (`75ccd5a9`), tag `v0.8.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.8.0) | รอบ 59: SFUI-29/30, CORE-118–120, PAY-36/37, PAY-38a1–c, EV-29a/b, EV-30, SEC-3 (#779–#799) + เอกสาร #777, #778, #790, #794 + #801 ปิดรอบ 59 |
+| (ถัดไป) | ☐ ยังไม่ release (Q-R60-C2) | — | — | รอบ 60 LINE Login: LINE-1..11, N1, N2 (#805–#821) + เอกสาร #804 + ปิดรอบ + LINE-N3 — รอ smoke test LINE จริง |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
 | หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 8 task (รวม OPS-41; 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56) |
@@ -45,39 +47,19 @@
 ☐ ยังไม่ทำ · ◐ อยู่ใน PR · ☑ merge เข้า develop แล้ว · 🚀 release แล้ว · ✕ ปิด (owner ไม่ทำ / ไม่ต้องทำ) · ⏸ เลื่อนหลัง v1.0 · ∥ ทำขนานได้
 
 - `docs/spec/*.md` คง ☑ = merge เข้า develop แล้ว **ไม่ sync ☑→🚀** — ROADMAP เป็นที่เดียวที่บอกสถานะ release (owner 2026-11-12)
-- task ที่ merge หลัง v0.8.0 ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
+- task ที่ merge หลัง v0.8.0 (รอบ 60) ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
 
-## รอบ 60 — LINE Login ผ่าน LIFF SDK (browser + LINE app) (owner สั่ง 2026-12-12)
-
-ที่มา: เป้าหมาย owner + คำตัดสิน Q-R60-1..10 และ "LIFF SDK อย่างเดียว" (spec 11 หัวข้อ "คำตัดสิน owner") · ADR-048 accepted 2026-12-12 · AC-321–AC-356 ·
-Depends "spec" = PR เอกสารนี้ merge + ADR-048 accepted · แอดมิน (actor `user`) คง emailpass อย่างเดียว ·
-LIFF app ตัวเดียว (endpoint `/th`), npm `@line/liff` 2.32.0, OTP 6 หลัก, Add friend option = On (aggressive) + บันทึกสถานะเพื่อน
+## รอบ 60 — ค้างหลังปิดรอบ (ปิด 2026-12-13; ตาราง 17 task ☑ #805–#821 อยู่ใน history หัวข้อ "รอบ 60")
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
-| LINE-1 | 11 | provider `line` (id_token → verify, lock กฎ 4a, สถานะเพื่อน) | spec | — | ☐ |
-| LINE-2 | 11 | ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard `POST /store/customers` | LINE-1 | — | ☐ |
-| LINE-3a | 11 | verification provider `line_otp` (OTP 6 หลัก, HMAC กุญแจย่อย, จำกัดผิด, กรอบ 24 ชม.) | LINE-2 | — | ☐ ∥ |
-| LINE-3b | 11 | ขอ OTP: route + เพดานต่อ identity/ต่ออีเมล + subscriber + ปิด request ของ Medusa | LINE-3a | — | ☐ |
-| LINE-3c | 11 | ยืนยัน OTP + ปิด confirm ของ Medusa | LINE-3b | — | ☐ |
-| LINE-4 | 11, 05 | affiliate: แหล่งอีเมล + ยืนยัน + ตรวจซ้ำ | LINE-3c | — | ☐ |
-| LINE-5a | 11 | เชื่อม LINE + สถานะ (customer + affiliate) | LINE-2 | — | ☐ ∥ |
-| LINE-5b | 11 | ยกเลิกเชื่อม (customer + affiliate) | LINE-5a | — | ☐ |
-| LINE-6a | 11 | `@line/liff` + หน้า LINE ร้าน + ปุ่ม + login + ทางล้ม + CI | LINE-2 | ✓ | ☐ ∥ |
-| LINE-6c | 11 | `liff.state` บน `/th` + เครื่องใช้ร่วม + `getFriendship` + SDK โหลดเฉพาะหน้า LINE | LINE-6a | ✓ | ☐ |
-| LINE-6b | 11 | สมัครด้วย LINE: สร้างทันที/ยืนยัน OTP/บัญชีซ้ำ | LINE-3c, LINE-6c | ✓ | ☐ |
-| LINE-7 | 11 | โปรไฟล์ customer: เชื่อม/ยกเลิก | LINE-5b, LINE-6b | ✓ | ☐ ∥ |
-| LINE-8a | 11 | portal: หน้า LINE + หน้ากรอกข้อมูลสมัคร | LINE-4, LINE-6b | ✓ | ☐ ∥ |
-| LINE-8b | 11 | portal: เชื่อม/ยกเลิกใน Profile | LINE-5b, LINE-8a | ✓ | ☐ |
-| LINE-11 | 11 | `production.md`: ค่า LINE console, smoke test, go-live | LINE-2, LINE-6a | — | ☐ ∥ |
+| LINE-N3 | 11 | cookie pending ของการสมัครด้วย LINE 1800 → 600 วิ (Q-R60-C1) | LINE-6b, LINE-8a | — | ◐ PR แยก |
 
-- ลำดับ: LINE-1 → LINE-2 → {3a, 5a, 6a} ∥ → {3b, 5b, 6c, 11} → 3c → {4, 6b} → {7, 8a} → 8b · ไม่มี LINE-9/10/12
-- ไฟล์ร่วม: `src/api/middlewares.ts` LINE-2/3b/3c/4/5a/5b · `medusa-config.ts` LINE-2 → 3a · `lib/data/line-auth.ts` LINE-6a → 6c → 6b → 8a · `ci.yml` LINE-6a
-- dependency ใหม่: `@line/liff` 2.32.0 (storefront — ADR-048 D5)
-- งาน owner ก่อน smoke test: ค่า LINE console ตาม spec 11 หัวข้อ "Env" (LIFF app ตัวเดียว endpoint `/th`, scope `openid profile email`, Add friend option = On (aggressive), Linked OA,
-  Email address permission, ลิงก์ rich menu `/line` และ `/affiliate/line`)
-- backlog รอบ 60 (owner 2026-12-12): ปุ่มชวนเพิ่มเพื่อน OA ซ้ำในหน้าบัญชี/หน้าสั่งซื้อสำเร็จ · webhook `follow`/`unfollow` · แจ้งเตือนทาง LINE (voucher, ผลซื้อกลุ่ม, แจ้งชำระเงิน) ·
-  ตั้งรหัสผ่านให้บัญชี LINE อย่างเดียว (Q-R60-7)
+- งาน owner ก่อน release (Q-R60-C2): ค่า LINE console ตาม spec 11 หัวข้อ "Env" (LIFF app ตัวเดียว endpoint `/th`, scope `openid profile email`,
+  Add friend option = On (aggressive), Linked OA, Email address permission, ลิงก์ rich menu `/line` และ `/affiliate/line`) → smoke test ตาม `production.md`
+  (browser ภายนอก + LINE app iOS/Android, ร้าน + portal; ยืนยัน Add friend option และ `getFriendship` บน browser ภายนอก)
+- backlog ที่ owner ตัดสินแล้ว (2026-12-12): ปุ่มชวนเพิ่มเพื่อน OA ซ้ำ (`liff.requestFriendship`) · webhook `follow`/`unfollow` · แจ้งเตือนทาง LINE
+  (voucher, ผลซื้อกลุ่ม, แจ้งชำระเงิน) · ตั้งรหัสผ่านให้บัญชี LINE อย่างเดียว (Q-R60-7)
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -123,9 +105,34 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
-ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55"/"รอบ 56"/"รอบ 57"/"รอบ 58"/"รอบ 59" และ
-`docs/evidence/{r51,r52,r54,r55,r56,storefront-forms-r57,r58,r59,affiliate,core,payments,group-buying,medusa-upgrade}/<TASK>/` ·
-บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01), รอบ 55, รอบ 56, รอบ 57 (2026-12-02), รอบ 58 (2026-12-08) และรอบ 59 (2026-12-09) ไม่มีโค้ดใน PR ปิดรอบ
+ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55"/"รอบ 56"/"รอบ 57"/"รอบ 58"/"รอบ 59"/"รอบ 60" และ
+`docs/evidence/{r51,r52,r54,r55,r56,storefront-forms-r57,r58,r59,line-login,affiliate,core,payments,group-buying,medusa-upgrade}/<TASK>/` ·
+บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01), รอบ 55, รอบ 56, รอบ 57 (2026-12-02), รอบ 58 (2026-12-08), รอบ 59 (2026-12-09)
+และรอบ 60 (2026-12-13) ไม่มีโค้ดใน PR ปิดรอบ
+
+**ปิดรอบ 60 (review/qa/CI #805–#821 — ยังไม่มี task, owner ตัดสิน)** — ข้อที่แก้แล้วในรอบ (lock/compensation → LINE-N1, flaky line-6c + create ชน → LINE-N2,
+อายุ pending → LINE-N3, ถ้อยคำ spec 11/ADR-048 → PR ปิดรอบ) ไม่ลงที่นี่:
+- ต้องยืนยันกับ LINE จริง (smoke test LINE-11): Add friend option และ `liff.getFriendship` บน browser ภายนอก
+- ลูกค้าเห็น
+  - **(qa #817) สมัครด้วย LINE เปิดสองแท็บพร้อมกัน แท็บที่สองได้ `line_error=failed` (ข้อมูลถูก ไม่มีบัญชีซ้ำ)**
+  - **ยืนยัน OTP แล้วสร้าง customer ล้ม 5xx → กดยืนยันซ้ำได้ `LINE_EMAIL_NOT_ALLOWED` (ข้อความแก้แล้ว; ทางกู้ = ล็อกอิน LINE ใหม่)**
+  - (review #818) ชื่อแท็บหน้า LINE ตอน `intent=link` ยังเป็น "เข้าสู่ระบบด้วย LINE" · (qa #819 — N1) ฟอร์มสมัครของ portal ไม่มีปุ่ม LINE (ใช้ปุ่มเดียวบนหน้า)
+- backend / concurrency
+  - (review #816, #810 nit 3) `setAuthAppMetadataStep` ของ Medusa read-modify-write ไม่มี lock — สมัคร customer + affiliate พร้อมกันบน identity LINE เดียวอาจ lost update
+    (ทดสอบแล้วไม่เกิด); `POST /store/customers` ไม่ถือ `auth-link:<identity>`
+  - (review #814) `create-affiliate-account` ใช้ `setAuthAppMetadataStep` (compensation ลบ key ไม่ได้) — ปลอดภัยเพราะเป็น step สุดท้าย;
+    เพิ่ม step ต่อท้าย → เปลี่ยนเป็น `setAuthAppMetadataKeyStep`
+  - (review #816/#819) อีเมลซ้ำกรณีกลับกัน (affiliate LINE อีเมล X แล้ว emailpass X สมัคร) ได้ 400 `invalid_data` ไม่มี code —
+    prefix `AFFILIATE_EMAIL_EXISTS` ยังไม่มี integration ยืนยันข้อความจริง
+  - (review #820) integration `POST /auth/<actor>/line` ยิงพร้อมกัน (มีแค่ unit) ·
+    (review #820 nit) catch ตอน create identity จำกัดเฉพาะ `INVALID_DATA` · (review #805 nit) เช็ก `aud === channel_id` ซ้ำ
+  - (review #816) ย้าย helper line-email (`lock-busy`, schema) จาก `api/store/customers/line-email/` ไปที่กลาง (มีผู้ใช้ 2 ที่แล้ว)
+- storefront hygiene (review #821): `authHeaders` ใน `affiliate-portal.ts` → `getAffiliateAuthHeaders` · `getLineLinkStatus` ใช้ wrapper เหมือน link/unlink ·
+  คอมเมนต์ CORE-102 ใน `cookies.ts` ผิดที่ · `eslint-disable` ที่ไม่ใช้ใน `line-link/index.tsx`
+- ops: `check:go-live` มองไม่เห็น `NEXT_PUBLIC_LIFF_STUB` ที่ฝังใน image storefront (เขียนเตือนใน `production.md` แล้ว) ·
+  `notification-local` (dev/test) พิมพ์ `to` (อีเมล) ลง log — ของ Medusa
+- e2e/CI hygiene: (LINE-N2) fixture `step` (`e2e/support/fixtures.ts`) ถ่าย screenshot ท้ายทุก step — step ที่จบด้วยการเปลี่ยนหน้าเสี่ยงค้าง (ต้นเหตุ flaky line-6c) → ทบทวน fixture
+- flaky CI (retry ผ่าน, PR ไม่แตะ): `e2e/flash-sale-fs14.spec.ts:203` AC-20 375px ราคา flash ในกรอบการ์ด (CI #819 — ยังไม่แก้)
 
 **ปิดรอบ 59 (review/qa/CI #779–#799 — ยังไม่มี task, owner ตัดสิน)** — ข้อที่ลูกค้าเห็น (ตัวหนา) ขึ้นก่อน; ข้อที่แก้แล้วในรอบ (open redirect → SEC-3,
 cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train #795, ถ้อยคำ AC-304/AC-320/กฎ 38c2/31a/ADR-047 → PR ปิดรอบ) ไม่ลงที่นี่:
@@ -420,10 +427,8 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
-- ไม่มีคำถามค้างของรอบ 60 (ณ 2026-12-12) — ADR-048 accepted (owner 2026-12-12)
-- คำตัดสินรอบ 60 ที่ตอบแล้ว (owner 2026-12-12 — spec 11 หัวข้อ "คำตัดสิน owner"): Q-R60-1..4, Q-R60-5 = (ก) identity เดียว, Q-R60-6 = ยืนยันอีเมลในรอบนี้ (OTP 6 หลัก ไม่มีลิงก์),
-  Q-R60-7 = backlog, Q-R60-8 = ไม่ได้, Q-R60-9/D8 = Add friend option On (aggressive) + บันทึกสถานะเพื่อน, Q-R60-10 = (ก), D4 = LIFF app ตัวเดียว, D5 = npm `@line/liff`,
-  ออกแบบใหม่ = LIFF SDK อย่างเดียว (ตัด OAuth redirect)
+- ไม่มีคำถามค้างของรอบ 60 (ณ 2026-12-13) — งานของ owner: ตั้งค่า LINE console + smoke test LINE จริง แล้วสั่ง release (เลข release ตัดสินตอนนั้น)
+- คำถาม/คำตัดสินที่ตอบแล้วของรอบ 60 (Q-R60-1..10, ADR-048, ~~Q-R60-C1~~ = pending 10 นาที → LINE-N3, ~~Q-R60-C2~~ = ยังไม่ release): history หัวข้อ "รอบ 60"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 59 (Q-R57-C1..C3, Q-R59-1..6, ADR-047 + ภาคผนวก, ถ้อยคำกฎ 38c2, Q-R59-C1 = v0.8.0, Q-R59-C2 = พักรอบ 60): history หัวข้อ "รอบ 59"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 58 (Q-R58-1 = ก + ADR-045 accepted, Q-R58-2 = ใส่ → PAY-33, PAY-34/CORE-116/CORE-117 เพิ่มระหว่างรอบ, release v0.7.1): history หัวข้อ "รอบ 58"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 57 (ADR-043 + ภาคผนวก ก/ข, Q-R57-1..7, ADR-044 Q-R57-A1, บรรทัด `CLAUDE.md`, release v0.6.0): history หัวข้อ "รอบ 57"
@@ -470,7 +475,8 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 | 17 | build image storefront ด้วย `NEXT_PUBLIC_BASE_URL` = โดเมนจริง https + ลิงก์ Profile affiliate ขึ้นต้นด้วยโดเมนนั้น | AF-28 ☑ #650 |
 
 เพิ่มเติม (ไม่ใช่ task): ข้อ 5–6 ตามคำถามด้านบน · smoke test บน production (`check:go-live` + `tools/ops/smoke-*.sh`) ·
-ตั้ง `OPS_ALERT_EMAIL`, `EVOUCHER_ADMIN_EMAIL`, `RESEND_API_KEY` · วัด OPS-26 ซ้ำบน staging (ต้องมี ADR-027 ก่อน)
+ตั้ง `OPS_ALERT_EMAIL`, `EVOUCHER_ADMIN_EMAIL`, `RESEND_API_KEY` · วัด OPS-26 ซ้ำบน staging (ต้องมี ADR-027 ก่อน) ·
+LINE Login (รอบ 60): ค่า LINE console + env LINE + smoke test LINE จริงตาม `production.md` (LINE-11; ห้ามตั้ง `LINE_API_BASE_URL`/`NEXT_PUBLIC_LIFF_STUB` บน prod)
 
 ## Milestone ภาพรวม
 
@@ -506,7 +512,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 | รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | 🚀 | 18 🚀 (#733–#757; เอกสาร #710, #750, #752) | ADR-043 (+ ภาคผนวก ก/ข)/044 accepted 2026-12-02; train R57-a 🚀 v0.6.0; ที่เหลือ 🚀 v0.7.0 (#760) |
 | รอบ 58 บั๊กลูกค้าเห็นจาก backlog | 01, 06, 09 | 🚀 | 8 🚀 (#764–#773; เอกสาร #762, #763, #768, #772, #774) | ADR-045 (+ ภาคผนวก ก/ข) accepted 2026-12-07; v0.7.1 (#775) |
 | รอบ 59 รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน | 01, 02, 03, 06, 07, 09 | 🚀 | 16 🚀 + 3 ✕ (#779–#799; เอกสาร #777, #778, #790, #794, #801) | ADR-047 (+ ภาคผนวก) accepted 2026-12-08; ✕ PAY-35a/35b, FS-45; v0.8.0 (#802) |
-| รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☐ | 15 ☐ | ADR-048 accepted 2026-12-12 |
+| รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☑ | 17 ☑ + 1 ◐ (#805–#821; เอกสาร #804) | ADR-048 accepted 2026-12-12; LINE-N3 ◐; ยังไม่ release — รอ smoke test LINE จริง (Q-R60-C2) |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 
@@ -540,6 +546,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 | "รอบ 57 — ฟอร์ม react-hook-form + error รายช่อง, affiliate เลือกรายสินค้า" (SFUI-26a..26o, AF-29..31, บทเรียน, คำตัดสิน owner) | [`history.md`](roadmap/history.md) หัวข้อชื่อเดียวกัน |
 | "รอบ 58 — บั๊กลูกค้าเห็น 4 ข้อจาก backlog" (PAY-32..34, CORE-115..117, SFUI-27/28, คำตัดสิน owner) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 58 — บั๊กลูกค้าเห็นจาก backlog" |
 | "รอบ 59" (SFUI-29/30, CORE-118..120, PAY-36..38c, EV-29a/b, EV-30, SEC-3, "รอบ 59 — qa ตะกร้าผสม", คำตัดสิน Q-R57-C1..C3/Q-R59-1..6) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 59 — รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน" |
+| "รอบ 60 — LINE Login ผ่าน LIFF SDK" (ตาราง LINE-1..11, N1–N3, คำตัดสิน Q-R60-1..10/C1/C2) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 60 — LINE Login ผ่าน LIFF SDK (browser + LINE app)" |
 | "Backlog follow-up" / "หัวข้อ Backlog" | [`followups-archive.md`](roadmap/followups-archive.md) |
 | "follow-up ที่รอ planner รอบถัดไป (ปิดรอบ 30/31–39)" | [`followups-archive.md`](roadmap/followups-archive.md) ชื่อหัวข้อเดิม |
 

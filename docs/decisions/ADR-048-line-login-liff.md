@@ -78,14 +78,17 @@ Status: accepted (owner 2026-12-12, รอบ 60) — spec `docs/spec/11-line-lo
 - ตัวเลขการเดา OTP 6 หลัก (10⁶ ค่า): ต่อ identity ต่ออีเมล ≤ 5 คำขอ/24 ชม. × ผิดได้ 5 ครั้ง = 25 ครั้ง; ถ้าจำกัดแค่ต่อ identity ผู้มีบัญชี LINE N บัญชีจะเดาได้ 25N ครั้ง จึงเพิ่มเพดานต่ออีเมล
   ข้าม identity (≤ 3 identity ต่ออีเมลใน 24 ชม.) นับและสร้างแถวภายใน lock `auth-link:<identity>` แล้ว `line-email:<HMAC(อีเมล)>` ที่ acquire ด้วย `acquireLockStep` สองครั้งเรียงกัน
   (แบบ array ครั้งเดียวของ 2.23.1 ถ้าได้ key แรกแล้วรอ key ที่สองหมดเวลา step FAILED ไม่ compensate → key แรกค้างจน ttl; ชื่อ key ใช้ HMAC กุญแจย่อยจาก `JWT_SECRET` ไม่ใช่อีเมลดิบ — review #811;
-  ไม่มีงานใดถือ `line-email:*` แล้วรอ `auth-link:*` จึงไม่เกิดวงรอ); OTP ที่ส่งอีเมลเก็บใน `notification.data` เป็น ciphertext แบบ EV-4 (กุญแจย่อย `HMAC(JWT_SECRET, "line-otp-enc-v1")`) — DB ที่หลุดอ่าน OTP จากแถว notification ไม่ได้ — ไม่มี lock ต่ออีเมล คำขอพร้อมกันจาก N identity
-  จะอ่านค่านับก่อนแถวกันเองถูกสร้างและผ่านหมด (กลับไปเป็น 25N) → ≤ 75 ครั้งต่ออีเมลต่อวัน = โอกาสเดาถูก ≈ 7.5×10⁻⁵ ต่อวัน ไม่ขึ้นกับจำนวนบัญชีของผู้โจมตี; ผลข้างเคียงที่ยอมรับ: ผู้โจมตี 3 identity
+  ไม่มีงานใดถือ `line-email:*` แล้วรอ `auth-link:*` จึงไม่เกิดวงรอ); OTP ที่ส่งอีเมลเก็บใน `notification.data` เป็น ciphertext แบบ EV-4 (กุญแจย่อย `HMAC(JWT_SECRET, "line-otp-enc-v1")`) — DB ที่หลุดอ่าน OTP จากแถว notification ไม่ได้ · ถ้าไม่มี lock ต่ออีเมล คำขอพร้อมกันจาก N identity
+  จะอ่านค่านับก่อนแถวของกันและกันถูกสร้างและผ่านหมด (กลับไปเป็น 25N) — มี lock แล้วจึง ≤ 75 ครั้งต่ออีเมลต่อวัน = โอกาสเดาถูก ≈ 7.5×10⁻⁵ ต่อวัน ไม่ขึ้นกับจำนวนบัญชีของผู้โจมตี; ผลข้างเคียงที่ยอมรับ: ผู้โจมตี 3 identity
   กันอีเมลเหยื่อไม่ให้ขอ OTP ได้ 24 ชม. (DoS ชั่วคราว — เจ้าของยังสมัครด้วยอีเมล/รหัสผ่านได้); `request_count` นับในกรอบ 24 ชม. จึงไม่ล็อกถาวร
 - กุญแจ HMAC = กุญแจย่อย `HMAC(JWT_SECRET, "line-otp-v1")` — hash ธรรมดาของ 10⁶ ค่าถูกไล่หาได้ทันทีจากข้อมูล DB ที่หลุด; ใช้กุญแจย่อยเพื่อไม่ใช้กุญแจเดียวกับที่เซ็น JWT ตรงๆ และเปลี่ยนรุ่นได้ด้วย label;
   ไม่เพิ่ม secret ใหม่ (ถ้า `JWT_SECRET` หลุด token ทั้งระบบก็ปลอมได้อยู่แล้ว); หมุน `JWT_SECRET` → OTP ที่ค้างใช้ไม่ได้ ≤ 15 นาที (บันทึกใน `production.md`)
 - `confirm` คืนแถวที่ไม่ verified แทนการ throw: ใน 2.23.1 `confirmAuthVerification` ใช้ `@InjectManager()` และ `update` เปิด transaction เอง (`auth-module.js:695-701`, `medusa-internal-service.js:410+`)
   การ throw จึงไม่ rollback ตัวนับอยู่แล้ว — เลือกคืนแถวเพื่อไม่พึ่งพฤติกรรม transaction ของ Medusa และเผื่อถูกเรียกใต้ transaction ของผู้เรียกในอนาคต
-- พึ่ง interface ของ verification provider ใน 2.23.1 (`request`/`confirm`, `authVerificationService`) และ filter `entity_id` + `$gte` ของ `listAndCountAuthVerifications` — ตอน bump Medusa ต้องรัน AC-346/350/353
+- พึ่ง interface ของ verification provider ใน 2.23.1 (`request`/`confirm`, `authVerificationService`), filter `entity_id` + `$gte` ของ `listAndCountAuthVerifications` และ method
+  `updateAuthVerifications` (`MedusaService` ของ Auth module สร้างให้ แต่ `IAuthModuleService` ไม่ประกาศ — compensation ของ `confirm-line-email` ใช้คืน `verified_at = null`) —
+  ตอน bump Medusa ต้องรัน AC-346/350/353/357 + integration "ตั้งอีเมลล้มหลัง verify → compensation คืน `verified_at = null`" (`integration-tests/http/line-email-confirm.spec.ts`)
+  และ compensation ของ link ใน DB (`line-link.spec.ts` — LINE-N1) (review #813)
 - provider `line` กับ `confirm-line-email` เขียน `user_metadata` ทั้งก้อนทั้งคู่ — provider ถือ lock `auth-link:<auth_identity_id>` เดียวกันตอนอัปเดต identity เดิม และ merge เฉพาะ key ของตัวเอง
   (spec 11 กฎ 4a; ห้ามเรียก `authenticate("line")` ขณะถือ lock นี้ — ไม่ reentrant); `confirm-line-email` ตั้ง `email`/`email_source` **หลัง** provider ยืนยันรหัสแล้วเท่านั้น (step สุดท้าย; ล้ม → compensation คืน `verified_at = null`) — ห้ามตั้งก่อนแล้วถอยคืน เพราะ `POST /store/customers` อ่าน DB โดยไม่ถือ lock จึงเห็นอีเมลที่ยังไม่ยืนยัน (review #813, spec 11 AC-357)
 - การขอรหัสทำให้ผู้มีบัญชี LINE สั่งให้ร้านส่งอีเมลไปที่อยู่ใดก็ได้ (ไม่เหมือน reset-password ที่ส่งเฉพาะอีเมลที่มีบัญชี) — จำกัด ≤ 3 ที่อยู่ต่อ identity, ห่าง ≥ 120 วิ, ≤ 5 ครั้งต่อที่อยู่ใน 24 ชม.,
@@ -94,4 +97,12 @@ Status: accepted (owner 2026-12-12, รอบ 60) — spec `docs/spec/11-line-lo
   (บรรเทา: ส่งใน POST body, `liff.logout()` บน browser ภายนอกหลังแลก/ล้ม, ไม่ log)
 - `validateCustomerAccountCreation` ข้ามการเทียบเมื่อ identity ไม่มีอีเมล → guard ของเรา (spec 11 กฎ 7d) ต้องอยู่ตราบที่ Medusa ยังทำแบบนี้ (ตรวจตอน bump)
 - `setAuthAppMetadataStep({ value: null })` ไม่ลบ key → step ลบ key ของเรา (spec 11 กฎ 11)
+- ข้อเท็จจริงของ Medusa 2.23.1 ที่พบระหว่างทำ (ตรวจซ้ำตอน bump):
+  - `updateAuthIdentities` **merge** JSON ของ `app_metadata` — ลบ key ต้องส่ง `{ [key]: undefined }`; `delete obj[key]` แล้ว update ทั้งก้อนได้ key เดิมกลับมา
+  - ผลคือ compensation ของ `setAuthAppMetadataStep` ลบ key ไม่ได้ → link ใช้ step ของเรา `setAuthAppMetadataKeyStep` (`workflows/steps/auth-app-metadata-key.ts`, LINE-N1 review #810);
+    `create-affiliate-account` ยังใช้ของ Medusa เพราะเป็น step สุดท้าย — เพิ่ม step ต่อท้ายเมื่อไรต้องเปลี่ยน (review #814)
+  - `setAuthAppMetadataStep` เป็น read-modify-write ไม่มี lock — สมัคร customer + affiliate พร้อมกันบน identity LINE เดียวอาจ lost update (ทดสอบแล้วไม่เกิด; backlog — review #816)
+  - `acquireLockStep` แบบ array ที่ได้ key แรกแล้วรอ key ถัดไปหมดเวลา step FAILED โดยไม่ compensate → key แรกค้างจน ttl — ทุก workflow ของเราแยก acquire ทีละ key (review #811, LINE-N1)
+  - provider `create` identity ชน unique `(entity_id, provider)` เมื่อ id_token เดียวกันยิงพร้อมกัน → provider อ่าน identity ที่อีกคำขอสร้างแล้วอัปเดตใต้ lock (LINE-N2)
+  - provider ที่มี method `validateCallback` ถูก `deriveFlow` นับเป็น `flow: "redirect"` ใน `GET /auth/<actor>/providers` — ไม่ใช้ (spec 11 กฎ 2, review #805)
 - login ขึ้นกับ uptime ของ `api.line.me` (timeout 10 วิ); ถ้าภายหลังใช้ `@medusajs/auth-oidc` กับ IdP อื่น ต้องตรวจ license และ alg ก่อน
