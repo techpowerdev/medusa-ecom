@@ -202,5 +202,68 @@ medusaIntegrationTestRunner({
         expect(await notifications("new@example.com")).toHaveLength(0)
       })
     })
+
+    describe("AC-358 create-affiliate-account ถือ `auth-link:<identity>` (LINE-N4, กฎ 21)", () => {
+      it("(1) ยิงพร้อมกัน 2 สายด้วย token เดียวกัน → 200 หนึ่งสาย อีกสาย 400 invalid_data; affiliate 1 แถวและ key ตรงกับแถวนั้น", async () => {
+        const email = "race-aff@example.com"
+        const token = await lineToken("affiliate", "U-n4-race", email)
+
+        const results = await Promise.all([
+          register(token, { name: "Race A", code: "race-a" }),
+          register(token, { name: "Race B", code: "race-b" }),
+        ])
+
+        expect(results.map((r) => r.status).sort()).toEqual([200, 400])
+        const ok = results.find((r) => r.status === 200)!
+        const rejected = results.find((r) => r.status === 400)!
+        expect(rejected.data).toEqual(
+          expect.objectContaining({ type: "invalid_data", message: "Request already authenticated as an affiliate." })
+        )
+        const rows = await affiliates().listAffiliates({ email })
+        expect(rows).toHaveLength(1)
+        expect(rows[0].id).toBe(ok.data.affiliate.id)
+        expect((await identityOf("U-n4-race")).app_metadata?.affiliate_id).toBe(rows[0].id)
+      })
+
+      it("(2) identity ที่มี customer_id แล้ว → 200 และ customer_id ค่าเดิมยังอยู่", async () => {
+        const sub = "U-n4-cust"
+        const email = "n4-cust@example.com"
+        const customerToken = await lineToken("customer", sub, email)
+        expect((await settle(api.post("/store/customers", { email }, store(customerToken)))).status).toBe(200)
+        const customerId = (await identityOf(sub)).app_metadata?.customer_id
+        expect(customerId).toEqual(expect.any(String))
+
+        const res = await register(await lineToken("affiliate", sub), { name: "N4 Cust", code: "n4-cust" })
+
+        expect(res.status).toBe(200)
+        expect((await identityOf(sub)).app_metadata).toEqual({ customer_id: customerId, affiliate_id: res.data.affiliate.id })
+      })
+
+      it("(3) test ถือ lock `auth-link:<identity>` → 400 LINE_LINK_BUSY (≥ 4.5 วิ) ไม่สร้าง affiliate; ปล่อยแล้ว token เดิม → 200", async () => {
+        const sub = "U-n4-busy"
+        const token = await lineToken("affiliate", sub, "n4-busy@example.com")
+        const key = `auth-link:${(await identityOf(sub)).id}`
+        const locking = getContainer().resolve(Modules.LOCKING)
+        await locking.acquire(key, { ownerId: "line-n4-test", expire: 30 })
+
+        let busy: Res
+        let elapsed: number
+        try {
+          const started = Date.now()
+          busy = await register(token, { name: "Busy", code: "n4-busy" })
+          elapsed = Date.now() - started
+        } finally {
+          await locking.release(key, { ownerId: "line-n4-test" })
+        }
+
+        expect(busy).toEqual({ status: 400, data: failed("LINE_LINK_BUSY") })
+        expect(elapsed).toBeGreaterThanOrEqual(4500)
+        expect(await affiliates().listAffiliates({ email: "n4-busy@example.com" })).toHaveLength(0)
+        expect((await identityOf(sub)).app_metadata ?? {}).not.toHaveProperty("affiliate_id")
+
+        const created = await register(token, { name: "Busy", code: "n4-busy" })
+        expect(created.status).toBe(200)
+      })
+    })
   },
 })
