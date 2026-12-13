@@ -31,6 +31,8 @@ follow-up เก่า (Backlog follow-up + ปิดรอบ 30/31–39) อ�
 22. รอบ 58 — บั๊กลูกค้าเห็นจาก backlog (ย้ายจาก ROADMAP ตอนปิดรอบ 58, 2026-12-08) — ตาราง 8 task พร้อม PR, ไฟล์ร่วม, คำตัดสิน owner (ADR-045, Q-R58-1/2, release v0.7.1)
 23. รอบ 59 — รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน (ย้ายจาก ROADMAP ตอนปิดรอบ 59, 2026-12-09) — ตาราง 16 task + 3 ✕ พร้อม PR/train,
     ไฟล์ร่วม, ข้อสังเกต qa ตะกร้าผสม, flaky, คำตัดสิน owner (Q-R57-C1..C3, Q-R59-1..6, ADR-047)
+24. รอบ 60 — LINE Login ผ่าน LIFF SDK (browser + LINE app) (ย้ายจาก ROADMAP ตอนปิดรอบ 60, 2026-12-13) — ตาราง 17 task + LINE-N3 พร้อม PR, ไฟล์ร่วม, flaky,
+    ถ้อยคำที่แก้ใน PR ปิดรอบ, คำตัดสิน owner (Q-R60-1..10, Q-R60-C1/C2, ADR-048)
 
 ## บันทึกสถานะและประวัติรายรอบ (เดิมอยู่หัวไฟล์ ROADMAP)
 
@@ -1315,3 +1317,50 @@ Depends "เอกสาร" = #777 + #778, "เอกสาร 2" = #790 (SEC-3
 - ชุดที่ 3: PAY-38c ตรวจซ้ำระหว่างแสดง QR (ADR-047 ภาคผนวก — ถ้อยคำ "race ที่ owner ยอมรับ" ของ QR ที่เปิดอยู่ยกเลิก) · ~~Q-R59-6~~ = ก ตรวจไม่ได้ติดกัน 3 ครั้ง (~45 วิ)
   → ซ่อน QR + พยายามยกเลิก PI + `STOCK_CHECK_QR_FAILED_MESSAGE` (spec 06 กฎข้อ 38i(6))
 - session หลักตัดสิน (แจ้ง owner): ถ้อยคำกฎ 38c2 ตามพฤติกรรมจริง (พร้อมเพย์ก่อน QR → reset notice ไม่สร้าง QR ใหม่ — ตรงกฎ 38i(4)) แก้ใน PR ปิดรอบ
+
+## รอบ 60 — LINE Login ผ่าน LIFF SDK (browser + LINE app) (ย้ายจาก ROADMAP ตอนปิดรอบ 60, 2026-12-13)
+
+เปิด 2026-12-12 (owner สั่ง; ไม่แตะแอดมิน) · ปิด 2026-12-13 ที่ develop `e6ca1239` · spec 11, ADR-048 accepted 2026-12-12 · AC-321–AC-357 ·
+Depends "spec" = #804 (spec 11 + ADR-048) · LIFF app ตัวเดียว (endpoint `/th`), npm `@line/liff` 2.32.0, OTP 6 หลัก, Add friend option = On (aggressive) + บันทึกสถานะเพื่อน
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| LINE-1 | 11 | provider `line` (id_token → verify, lock กฎ 4a, สถานะเพื่อน) | spec | — | ☑ #805 |
+| LINE-2 | 11 | ลงทะเบียน + `authMethodsPerActor` + boot guard + verify จำลอง + guard `POST /store/customers` | LINE-1 | — | ☑ #806 |
+| LINE-3a | 11 | verification provider `line_otp` (OTP 6 หลัก, HMAC กุญแจย่อย, จำกัดผิด, กรอบ 24 ชม.) | LINE-2 | — | ☑ #807 |
+| LINE-3b | 11 | ขอ OTP: route + เพดานต่อ identity/ต่ออีเมล + subscriber + ปิด request ของ Medusa | LINE-3a | — | ☑ #811 |
+| LINE-3c | 11 | ยืนยัน OTP + ปิด confirm ของ Medusa (+ AC-357 ตั้งอีเมลหลัง verify — review #813) | LINE-3b | — | ☑ #813 |
+| LINE-4 | 11, 05 | affiliate: แหล่งอีเมล + ยืนยัน + ตรวจซ้ำ | LINE-3c | — | ☑ #816 |
+| LINE-5a | 11 | เชื่อม LINE + สถานะ (customer + affiliate) | LINE-2 | — | ☑ #808 |
+| LINE-5b | 11 | ยกเลิกเชื่อม (customer + affiliate) | LINE-5a | — | ☑ #810 |
+| LINE-6a | 11 | `@line/liff` + หน้า LINE ร้าน + ปุ่ม + login + ทางล้ม + CI | LINE-2 | ✓ | ☑ #809 |
+| LINE-6c | 11 | `liff.state` บน `/th` + เครื่องใช้ร่วม + `getFriendship` + SDK โหลดเฉพาะหน้า LINE | LINE-6a | ✓ | ☑ #812 |
+| LINE-6b | 11 | สมัครด้วย LINE: สร้างทันที/ยืนยัน OTP/บัญชีซ้ำ | LINE-3c, LINE-6c | ✓ | ☑ #817 |
+| LINE-7 | 11 | โปรไฟล์ customer: เชื่อม/ยกเลิก | LINE-5b, LINE-6b | ✓ | ☑ #818 |
+| LINE-8a | 11 | portal: หน้า LINE + หน้ากรอกข้อมูลสมัคร | LINE-4, LINE-6b | ✓ | ☑ #819 |
+| LINE-8b | 11 | portal: เชื่อม/ยกเลิกใน Profile + รวมปุ่ม LINE เป็น component เดียว | LINE-5b, LINE-8a | ✓ | ☑ #821 |
+| LINE-11 | 11 | `production.md`: ค่า LINE console, smoke test, go-live + `check:go-live` | LINE-2, LINE-6a | — | ☑ #815 |
+| LINE-N1 | 11 | follow-up #805/#808/#810/#811: compensation link ลบ key จริง, lock แยก step, `LINE_AUTH_BUSY` → `LINE_LINK_BUSY` | LINE-5b | — | ☑ #814 |
+| LINE-N2 | 11 | follow-up: e2e AC-342 flaky (redirect ของ stub ใน step ถัดไป) + provider create identity ชนกัน | LINE-6c, LINE-N1 | — | ☑ #820 |
+| LINE-N3 | 11 | follow-up Q-R60-C1: cookie pending ของการสมัครด้วย LINE 1800 → 600 วิ | LINE-6b, LINE-8a | — | ☑ #822 (merge หลังเปิด PR ปิดรอบ) |
+
+- merge: ทุกตัวตรง ไม่มี train — ลำดับ #805 → #806 → #807 → #808 → #809 → #810 → #811 → #812 → #813 → #814 → #815 → #816 → #817 → #818 → #819 → #820 → #821 → #822 (LINE-N3) · เอกสาร #804 + PR ปิดรอบ 60 #823
+- ไฟล์ร่วม: `src/api/middlewares.ts` LINE-2/3b/3c/4/5a/5b · `medusa-config.ts` LINE-2 → 3a · `lib/data/line-auth.ts` LINE-6a → 6c → 6b → 8a · `ci.yml` LINE-6a · `production.md` LINE-11
+- evidence: `docs/evidence/line-login/<TASK>/` (task ที่มี UI)
+- flaky ใน CI รอบนี้ (retry ผ่าน): `e2e/line-6c-liff-state.spec.ts:85` (ต้นเหตุ: screenshot ท้าย step ของ fixture `step` ถ่ายพร้อม `location.replace` ของ stub — แก้ใน LINE-N2) ·
+  `e2e/flash-sale-fs14.spec.ts:203` AC-20 375px ราคา flash ในกรอบการ์ด (CI #819 — ยังไม่แก้, ลง backlog "ปิดรอบ 60")
+- PR ปิดรอบ 60 แก้ถ้อยคำตามโค้ด: spec 11 Non-functional (provider ใช้ `locking.execute` ไม่ใช่ `acquireLockStep` — #805), กฎ 2/AC-321 (`flow: "redirect"` จาก `validateCallback` — #805),
+  กฎ 4a (create ชน — N2), กฎ 17 asset `public/images/line/` (#809, #818), workflow unlink lock สอง step (#810), แถว LINE-7 path `modules/line/components/line-link` (#821),
+  รายการ error เพิ่ม `LINE_AUTH_BUSY` (401 ไม่มี code), ตาราง "What Medusa gives" (`setAuthAppMetadataStep`) · ADR-048: รายการ test ตอน bump (AC-357 + compensation `updateAuthVerifications`)
+  + ข้อเท็จจริง Medusa 2.23.1 ที่พบระหว่างทำ (#810/#811/#813/#814/#816/N2)
+- บทเรียนรอบ 60 → `CLAUDE.md` หัวข้อ "บทเรียนที่ต้องไม่ทำผิดซ้ำ" (task id follow-up `<PREFIX>-N<เลข>`, ตรวจ develop ขยับก่อน merge, merge JSON ของ `updateAuthIdentities`,
+  ตรวจก่อนเขียน, `acquireLockStep` แบบ array, log ผ่าน stdout ใน jest worker, cookie pending)
+
+### คำตัดสิน owner รอบ 60
+- 2026-12-12: Q-R60-1..4, Q-R60-5 = (ก) identity เดียว, Q-R60-6 = ยืนยันอีเมลในรอบนี้ (OTP 6 หลัก ไม่มีลิงก์), Q-R60-7 = backlog, Q-R60-8 = ไม่ได้,
+  Q-R60-9/D8 = Add friend option On (aggressive) + บันทึกสถานะเพื่อน, Q-R60-10 = (ก), D4 = LIFF app ตัวเดียว, D5 = npm `@line/liff`, ออกแบบใหม่ = LIFF SDK อย่างเดียว (ตัด OAuth redirect),
+  ADR-048 accepted (spec 11 หัวข้อ "คำตัดสิน owner")
+- 2026-12-13 (ระหว่างรอบ, review #811): OTP ใน `notification.data` เป็น ciphertext แบบ EV-4 (spec 11 กฎ 7c)
+- 2026-12-13 ปิดรอบ: ~~Q-R60-C1~~ = ลดอายุ cookie pending เหลือ 10 นาที → LINE-N3 · ~~Q-R60-C2~~ = **ยังไม่ release** (รอ smoke test กับ LINE จริง หรือรวมรอบถัดไป)
+- backlog ที่ owner ตัดสินแล้วว่าไม่ทำรอบ 60: ปุ่มชวนเพิ่มเพื่อน OA ซ้ำ (`liff.requestFriendship`), webhook `follow`/`unfollow`, แจ้งเตือนทาง LINE (voucher/ผลซื้อกลุ่ม/แจ้งชำระ),
+  ตั้งรหัสผ่านให้บัญชี LINE อย่างเดียว (Q-R60-7)

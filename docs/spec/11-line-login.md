@@ -1,5 +1,6 @@
 # 11 LINE Login + auto login ใน LIFF — customer และ affiliate
-Status: accepted (รอบ 60 — owner สั่ง 2026-12-12; ADR-048 accepted 2026-12-12)
+Status: done (ปิดรอบ 60 2026-12-13 — 18 task ☑ #805–#822, เอกสาร #804, #823; ADR-048 accepted 2026-12-12) · LINE-N3 (follow-up Q-R60-C1) ☑ #822 ·
+smoke test กับ LINE จริง (`production.md` — LINE-11) ยังไม่ทำ · ยังไม่ release (owner 2026-12-13 Q-R60-C2)
 Goal (owner's words): "เพิ่มการสมัคร/ล็อกอินด้วย LINE Login (เว็บ browser) และ auto login ใน LIFF (เปิดผ่าน LINE OA) สำหรับ customer และ affiliate
 ตาม best practice ของ Medusa v2 — ไม่แตะแอดมิน (actor `user` ยังใช้ emailpass อย่างเดียว)"
 Out of scope: LINE Messaging API / push / แจ้งเตือนผ่าน OA, webhook `follow`/`unfollow`, ปุ่มชวนเพิ่มเพื่อนซ้ำ (ทำแค่ Add friend option + บันทึกสถานะเพื่อน — กฎ 15), หน้า/ข้อมูล LINE ในแอดมิน,
@@ -24,6 +25,8 @@ Out of scope: LINE Messaging API / push / แจ้งเตือนผ่า�
   (อีเมลยังเป็นช่องทางหลักเสมอ); ไม่ทำ messaging · backlog: ปุ่มชวนเพิ่มเพื่อนซ้ำในหน้าบัญชี/หน้าสั่งซื้อสำเร็จ, webhook `follow`/`unfollow`, แจ้งเตือนทาง LINE (voucher, ผลซื้อกลุ่ม, แจ้งชำระเงิน)
 - **Q-R60-10 = (ก)**: ปุ่มตาม LINE Login button guideline (asset ทางการ) + `Button` ของ shadcn (กฎ 17)
 - **การออกแบบ (owner 2026-12-12 รอบสอง)**: ใช้ **LIFF SDK อย่างเดียว** ทั้งบน browser และใน LINE app — ไม่มี OAuth redirect ฝั่ง server (ADR-048 D1/D7)
+- **ปิดรอบ 60 (owner 2026-12-13)**: Q-R60-C1 = ลดอายุ cookie pending ของการสมัครด้วย LINE เหลือ 10 นาที (review #819 — เครื่องใช้ร่วม) → LINE-N3 ·
+  Q-R60-C2 = **ยังไม่ release** รอบนี้ (รอ smoke test กับ LINE จริงตาม `production.md` หรือรวม release รอบถัดไป)
 
 ## What Medusa already gives us
 | Need | Medusa provides | Use as-is / extend / custom |
@@ -34,7 +37,7 @@ Out of scope: LINE Messaging API / push / แจ้งเตือนผ่า�
 | จำกัด provider ต่อ actor | `http.authMethodsPerActor` — `defineConfig` ตั้ง `user: ["emailpass"]` ให้เองเมื่อไม่กำหนด (`utils/dist/common/define-config.js:514-517`) | use as-is — ตั้ง `customer`/`affiliate`; AC-324 เป็น regression |
 | ค่าเริ่มต้น MFA | `applyDefaultAuthMfaOptions` เติม `mfa.encryption_key` ให้ config ที่เรากำหนด (`define-config.js:131-150, :423`) | use as-is — ใส่แค่ `emailpass` + `line` ใน `providers` |
 | state ของ OAuth / Cache module | Auth module เรียก Cache module เฉพาะใน `setState`/`getState` และ MFA challenge (`auth/dist/services/auth-module.js:453, 528-544`) | **ไม่ใช้** — provider ไม่มี state จึงไม่ต้องเพิ่ม `cache-redis` |
-| ผูก identity กับ actor | `app_metadata.<actor>_id`, `setAuthAppMetadataStep` | use as-is สำหรับ link; **custom step ลบ key** สำหรับ unlink (`value: null` เหลือ key `null` → link/สมัครครั้งต่อไป throw "already exists") |
+| ผูก identity กับ actor | `app_metadata.<actor>_id`, `setAuthAppMetadataStep` | use as-is ใน `create-affiliate-account` (เป็น step สุดท้ายจึงไม่มี step ใดล้มตามหลังให้ต้อง compensate — ถ้าเพิ่ม step ต่อท้ายต้องเปลี่ยนเป็น `setAuthAppMetadataKeyStep`, review #814); **custom step** `steps/auth-app-metadata-key.ts` สำหรับ link (`setAuthAppMetadataKeyStep`) และ unlink (`removeAuthAppMetadataKeyStep`) — `value: null` เหลือ key `null` → link/สมัครครั้งต่อไป throw "already exists" และ compensation ของ `setAuthAppMetadataStep` 2.23.1 ลบ key ไม่ได้เพราะ `updateAuthIdentities` merge JSON (LINE-N1) |
 | สร้าง customer + ตรวจอีเมล | `POST /store/customers` → `createCustomerAccountWorkflow` → `validateCustomerAccountCreation` (core-flows `customer/steps/validate-customer-account-creation.js`): ไม่มีอีเมล → `invalid_data`; อีเมล ≠ `user_metadata.email` ของ provider identity (trim + lowercase) → `unauthorized`; ซ้ำ `has_account` → `duplicate_error` — **ข้ามการเทียบเมื่อ identity ไม่มีอีเมล** | use as-is + guard ช่องโหว่ "identity LINE ไม่มีอีเมล" (กฎ 7d) |
 | ออก/ยืนยันรหัส | Auth verification: `requestVerificationWorkflow` (event `auth.verification_requested` พร้อม `code`), `confirmAuthVerification`, `listAuthVerifications`/`listAndCountAuthVerifications`; **รองรับ verification provider แบบ custom** — `options.verification.providers[{ resolve, id, options }]` โหลดด้วย `moduleProviderLoader` + `verificationRegistrationFn` (class ต้องมี static `identifier`, สร้างด้วย `(cradle, options)`; `validateVerificationProviderConfigs` บังคับ `resolve` ยกเว้น id `token`) — `auth/dist/loaders/providers.js:46-58, 76-84, 111-115`; ต้นแบบ interface `request`/`confirm` และการใช้ `authVerificationService` คือ `providers/verification/token.js` | **custom verification provider `line_otp`** (OTP 6 หลัก, ผูก identity, จำกัดผิด — กฎ 7c) เรียกผ่าน workflow ของ Medusa · provider `token` เดิม (รหัส 43 ตัว, หาแถวจาก `token_hash` อย่างเดียว) **ไม่ใช้** · **ไม่ใช้** `http.authVerificationsPerActor` (gate ด้วย `entity_id` ของ provider identity = LINE `sub` — `api/auth/utils/validate-verification.js`) |
 | สร้าง affiliate | `POST /affiliate/register` + `createAffiliateAccountWorkflow` ของเรา (spec 05) | extend — แหล่งอีเมล + ตรวจซ้ำใน workflow ของเรา (กฎ 9) |
@@ -59,7 +62,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   `acquireLockStep("auth-link:<actor_type>:<actor_id>")` → `acquireLockStep("auth-link:<auth_identity_id>")` (สอง step เรียงลำดับตายตัว — แบบ array ได้ key แรกแล้วรอ key ที่สองหมดเวลา
   จะค้าง key แรกจน ttl, LINE-N1) → `validateLinkableStep` → `setAuthAppMetadataKeyStep` (custom; compensation ลบ key ด้วย `{ [key]: undefined }` — `setAuthAppMetadataStep` ของ Medusa 2.23.1
   ลบไม่ได้เพราะ `updateAuthIdentities` merge JSON, LINE-N1) → `releaseLockStep` × 2; provider ตอบ `LINE_AUTH_BUSY` (ถือ `auth-link:<auth_identity_id>` ไม่ได้ — รอ lock หมดเวลา log `lock_timeout` หรือ Locking ล่ม log `lock_unavailable`) → 400 `LINE_LINK_BUSY`
-- `unlink-line-identity`: lock `auth-link:<actor_type>:<actor_id>` → `validateUnlinkableStep` → `removeAuthAppMetadataKeyStep` (custom; compensation คืนค่าเดิม) → release
+- `unlink-line-identity`: `acquireLockStep("auth-link:<actor_type>:<actor_id>")` → `validateLineUnlinkableStep` (คืน `auth_identity_id` ของ identity `line`) → `acquireLockStep("auth-link:<auth_identity_id>")`
+  (step แยก ลำดับเดียวกับ link — กันการเชื่อม actor ชนิดอื่นบน identity เดียวกันพร้อมกันทับ `app_metadata`, review #810) → `removeAuthAppMetadataKeyStep` (custom; compensation คืนค่าเดิม) → `releaseLockStep` × 2
 - `request-line-email-verification`: normalize อีเมลก่อน (ยาว ≤ 254 + `isEmail`) → `acquireLockStep` **สองครั้งเรียงกัน** `auth-link:<auth_identity_id>` แล้ว `line-email:<HMAC(อีเมลที่ normalize แล้ว)>`
   (กุญแจย่อย `HMAC(JWT_SECRET, "line-email-lock-v1")` — ข้อความ error ของ Locking มีชื่อ key จึงห้ามอีเมลดิบ (กฎ 6) และ hash เปล่าเดากลับจากรายชื่ออีเมลได้; แยก step เพราะ `acquireLockStep` แบบ array ของ 2.23.1
   ที่ได้ key แรกแล้วรอ key ที่สองจนหมดเวลาจะ FAILED โดยไม่ compensate → `auth-link:<identity>` ค้างจน ttl — แยกแล้ว compensation ของ step แรกปล่อยให้ (review #811); ไม่มี workflow ใดถือ `line-email:*` แล้วรอ `auth-link:*` จึงไม่เกิดวงรอ;
@@ -95,7 +99,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   - middleware: `POST /store/customers` (กฎ 7d), `POST /auth/verification/request` และ `POST /auth/verification/confirm` ของ Medusa (กฎ 7e)
 - error ของเรา (ADR-028: 400 `invalid_data` + `code`): `LINE_EMAIL_NOT_VERIFIED`, `LINE_EMAIL_INVALID`, `LINE_EMAIL_VERIFICATION_INVALID`, `LINE_EMAIL_VERIFICATION_LOCKED`, `LINE_EMAIL_VERIFICATION_EXPIRED`,
   `LINE_EMAIL_VERIFICATION_LIMIT`, `LINE_EMAIL_NOT_ALLOWED`, `LINE_EMAIL_ACCOUNT_EXISTS` (affiliate), `LINE_ALREADY_LINKED`, `LINE_ID_TOKEN_INVALID`, `LINE_UNLINK_LAST_METHOD`, `LINE_LINK_BUSY` (รอ lock `auth-link:*` หมดเวลา — ลองใหม่ได้) ·
-  ของ Medusa (ไม่มี code): `duplicate_error`/`unauthorized` ของ `validateCustomerAccountCreation`
+  ของ Medusa (ไม่มี code): `duplicate_error`/`unauthorized` ของ `validateCustomerAccountCreation` · `POST /auth/<actor>/line` ที่ provider ถือ lock `auth-link:<identity>` ไม่ได้ (กฎ 4a, LINE-N1)
+  → 401 `unauthorized` ข้อความของค่าคงที่ `LINE_AUTH_BUSY` (`"LINE authentication is busy, please try again"` — `modules/line-auth/errors.ts`; route ของ Medusa ใส่ code ไม่ได้) — storefront จับด้วย `UNCODED_MEDUSA_ERRORS.LINE_AUTH_BUSY` แสดงให้ลองใหม่ (ไม่ใช่ `failed`)
 - admin: none
 
 ## Admin UI (widgets/pages) and Storefront pages
@@ -108,7 +113,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 1. provider `line` ลงทะเบียนใน Auth module คู่กับ `emailpass` เฉพาะเมื่อตั้ง `LINE_CHANNEL_ID`; `http.authMethodsPerActor` = `{ customer: ["emailpass","line"], affiliate: ["emailpass","line"] }`
    (`user` ปล่อยค่าเริ่มต้น `["emailpass"]` ของ `defineConfig`); ไม่ตั้ง LINE → ไม่มี `line`
 2. provider รับเฉพาะ `authenticate` ที่ body มี `id_token` (string 1–4096 ตัว) และ `friend_flag` (boolean, ไม่บังคับ — ค่าอื่นถูกเพิกเฉย) — ไม่มี redirect/state/callback: ไม่มี `id_token` → `success: false`; `validateCallback` → `success: false`;
-   `register` และ `update` → throw
+   `register` และ `update` → throw · ผลข้างเคียงที่ยอมรับ (review #805): Medusa 2.23.1 ตัดสิน `flow` จากการที่ provider มี method `validateCallback` (`auth/dist/services/auth-provider.js` `deriveFlow`)
+   จึง `GET /auth/<actor>/providers` รายงาน `line` เป็น `flow: "redirect"` ทั้งที่ไม่มี redirect — storefront ไม่ใช้ route นี้ (ปุ่ม LINE ลิงก์ไปหน้ากฎ 12 ตรง) ห้ามใช้ `flow` ตัดสินวิธีล็อกอิน LINE
 3. ตรวจ id_token ด้วย `POST ${LINE_API_BASE_URL}/oauth2/v2.1/verify` (`id_token`, `client_id` = `LINE_CHANNEL_ID`) เท่านั้น — ใช้ `sub`, `email`, `name`, `picture` จาก response;
    non-2xx/timeout 10 วิ → `success: false` ข้อความ `"Authentication failed"`; ไม่ decode id_token เอง
 4. identity: LINE user หนึ่งคน = auth identity เดียว (Q-R60-5) `entity_id` = `sub`; ทุก login อัปเดต `name`, `picture`; LINE ส่งอีเมลที่ผ่าน `isEmail` → ตั้ง `email` (`normalizeEmail`) +
@@ -116,7 +122,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
    - 4a กัน lost update กับ `setLineIdentityEmailStep` (ทั้งคู่เขียน `user_metadata` ทั้งก้อน — การ merge key อย่างเดียวไม่พอเพราะยังเป็น read-modify-write): identity ที่มีอยู่แล้ว provider
      ถือ lock `auth-link:<auth_identity_id>` (key เดียวกับ workflow) ผ่าน Locking module ที่ Auth module inject (`auth-module.js:39` `locking`) → อ่าน `user_metadata` ใหม่ใน lock →
      merge เฉพาะ key ที่ provider เป็นเจ้าของ (`name`, `picture`, `email`/`email_source` เฉพาะเมื่อ LINE ส่งอีเมล, `line_friend`/`line_friend_checked_at` เฉพาะเมื่อมี `friend_flag` — กฎ 15) → เขียน → ปล่อย lock; เลือก lock เพราะเป็นทางเดียวที่ปิด race ได้จริง
-     โดยไม่เพิ่ม infra (builder ยืนยันว่า container ของ provider resolve `locking` ได้ — ถ้าไม่ได้ให้หยุดและรายงาน planner); identity ใหม่ (สร้างครั้งแรก) ไม่ต้อง lock;
+     โดยไม่เพิ่ม infra (builder ยืนยันว่า container ของ provider resolve `locking` ได้ — ถ้าไม่ได้ให้หยุดและรายงาน planner); identity ใหม่ (สร้างครั้งแรก) ไม่ต้อง lock — แต่ถ้า create ชน unique `(entity_id, provider)` เพราะคำขออื่นสร้างไปก่อน (id_token เดียวกันพร้อมกัน)
+     → อ่าน identity นั้นแล้วอัปเดตใต้ lock แบบ identity เดิม (LINE-N2; ถือ lock ไม่ได้ → `LINE_AUTH_BUSY` ซึ่งเกิดหลัง verify ผ่านเท่านั้น);
      **ห้ามเรียก `authModule.authenticate("line", …)` ขณะถือ lock `auth-link:<auth_identity_id>`** (lock ไม่ reentrant → deadlock จน timeout) — workflow ที่ต้องแลก id_token ทำก่อน acquire lock
 5. `LINE_API_BASE_URL` (ค่าเริ่มต้น `https://api.line.me`) override ได้เฉพาะนอก production หรือ `ALLOW_TEST_PROVIDERS=true` (ADR-010); production ที่ override โดยไม่มี flag → บูตไม่ขึ้น
 6. log ของ flow นี้มีเฉพาะประเภทเหตุ (`id_token_missing`, `verify_rejected`, `verify_timeout`, `otp_mismatch`, `otp_locked`, …) — ห้ามมี id_token, OTP, อีเมล, ชื่อ (ต่อกฎ PII spec 07)
@@ -180,7 +187,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
     `autoComplete="one-time-code"`, `pattern="[0-9]{6}"`; schema ตัดช่องว่างแล้วต้องเป็นเลข 6 หลัก; `line-complete-submit`, `line-complete-resend`); RHF + `zod/mini` schema เดียว client/server (ADR-043);
     affiliate เพิ่ม `name` (prefill ชื่อ LINE)/`code` ตาม `lib/forms/affiliate.ts`; disabled + loading ระหว่างส่ง; error ราย field ตาม spec 09 (`LINE_EMAIL_VERIFICATION_LIMIT` ที่ช่องอีเมล;
     `_INVALID`/`_EXPIRED` ที่ช่องรหัส; `_LOCKED` ที่ช่องรหัสพร้อมบอกให้กด `line-complete-resend`)
-17. ปุ่ม LINE: `Button` ของ shadcn (`asChild` + `<a>` ไปหน้ากฎ 12) สี/โลโก้ตาม LINE Login button guideline (asset ใน `apps/storefront/public/line/`); แสดงเมื่อ `NEXT_PUBLIC_LINE_LOGIN_ENABLED=true`
+17. ปุ่ม LINE: `Button` ของ shadcn (`asChild` + `<a>` ไปหน้ากฎ 12) สี/โลโก้ตาม LINE Login button guideline (asset ใน `apps/storefront/public/images/line/` — ต้องอยู่ใต้ `images/` ที่ middleware ข้าม ไม่งั้นถูก redirect เติม `/<cc>`; component เดียว `modules/line/components/line-button`
+    ใช้ร่วมร้าน/portal/เชื่อมบัญชี — LINE-8b; review #809, qa #818); แสดงเมื่อ `NEXT_PUBLIC_LINE_LOGIN_ENABLED=true`
 18. ส่วน LINE ในโปรไฟล์: ไม่ผูก → `line-link-button` (หน้า LINE `intent=link`); ผูกแล้ว + `password_login` → `line-unlink-button` + `AlertDialog`; ผูกแล้วไม่มีรหัสผ่าน → `line-unlink-blocked`;
     `password_login = false` → ซ่อนส่วนเปลี่ยนรหัสผ่าน; `line-link-scope-note` อธิบายว่าการเชื่อมมีผลกับบัญชีนี้เท่านั้น (ร้านกับ portal เชื่อมแยกกัน) (affiliate prefix `affiliate-`)
 19. ไม่มี guest: LINE login ไม่สร้าง cart และไม่เปลี่ยน authenticate ของ store route ใด
@@ -192,7 +200,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
     - 20d token ของ customer ใช้ `/affiliate/*` ไม่ได้ และกลับกัน แม้ identity LINE ผูกทั้งคู่ (actor_type ใน token แยก — spec 05 กฎ 18)
 
 ## Acceptance criteria (Given/When/Then, numbered AC-1..n)
-- AC-321 (LINE-1, กฎ 2) ☑ unit: `authenticate` ไม่มี `id_token` → `success: false` ไม่เรียก `fetch` ไม่มี `location`; `validateCallback` → `success: false`; `register`, `update` → throw
+- AC-321 (LINE-1, กฎ 2) ☑ unit: `authenticate` ไม่มี `id_token` → `success: false` ไม่เรียก `fetch` ไม่มี `location`; `validateCallback` (override เพื่อปฏิเสธ callback — ทำให้ `flow` ของ
+  `GET /auth/<actor>/providers` เป็น `"redirect"` ตามกฎ 2 ซึ่งไม่ทดสอบ/ไม่ใช้) → `success: false`; `register`, `update` → throw
 - AC-322 (LINE-1, กฎ 3, 4) ☑ unit (mock `fetch`): `{ id_token }` → verify ด้วย `id_token` + `client_id` → identity ใหม่ `entity_id = sub`, `user_metadata.email` ตัวเล็ก + `email_source: "line"`;
   ซ้ำ → `update` identity เดิม; verify 400/timeout → `success: false`, `error = "Authentication failed"`; อีเมลจาก LINE ที่ไม่ผ่าน `isEmail` → ไม่ตั้ง
 - AC-323 (LINE-1, กฎ 2, 6) ☑ unit: `id_token` ว่าง/4097 ตัว/ไม่ใช่ string → `success: false` ไม่เรียก LINE; ทุกเคส AC-321–323, 348 ข้อความเข้า logger ไม่มี id_token, อีเมล, ชื่อของ fixture
@@ -281,7 +290,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - concurrency: link/unlink/ขอ/ยืนยันอีเมลใช้ lock `auth-link:*` (ลำดับตายตัว); ขอ OTP ถือ `auth-link:<identity>` แล้ว `line-email:<HMAC(อีเมล)>` (`acquireLockStep` สองครั้งเรียงกัน) ทำให้เพดานข้าม identity
   (กฎ 7b(2)) ไม่หลุดเมื่อยิงพร้อมกัน — ลำดับ lock ทั้งระบบ: `auth-link:<actor>:<id>` → `auth-link:<identity>` → `line-email:<HMAC(อีเมล)>`; provider `line` ใช้ lock เดียวกันตอนอัปเดต identity (กฎ 4a — ไม่ซ้อน); ตัวนับ `attempts` ถูก serialize ด้วย lock ของ workflow;
   สร้าง customer ซ้ำกันด้วยการตรวจของ Medusa + unique `email`/`has_account` + `setAuthAppMetadataStep` ที่ throw เมื่อมี key
-- lock ทุกจุดของ spec นี้ (request, confirm, link, unlink และ provider ตามกฎ 4a) ต้องตั้ง `timeout` (5 วิ) และ `ttl` ใน `acquireLockStep` — ค่าเริ่มต้น `timeout` คือ 0
+- lock ทุกจุดของ spec นี้ต้องตั้ง `timeout` (5 วิ) และอายุ lock: workflow (request, confirm, link, unlink) ตั้ง `timeout` + `ttl` ใน `acquireLockStep`; provider `line` (กฎ 4a — ไม่ใช่ workflow)
+  ใช้ `locking.execute(key, job, { timeout: 5, expire: 30 })` ของ Locking module (review #805) — ค่าเริ่มต้น `timeout` ของ `acquireLockStep` คือ 0
   (`core-flows/dist/locking/steps/acquire-lock.js`: ชน lock แล้ว throw ทันทีไม่รอ) ซึ่งทำให้คำขอพร้อมกันได้ error ของ lock แทน code ของเรา (AC-350 เคสยิงพร้อมกันจะล้ม/flaky);
   lock ที่หมดเวลารอ map เป็น code ที่ storefront แสดงผลได้ (ลองใหม่) ไม่ใช่ 500 — review #804
 - workflow ที่ถือ lock ของ spec นี้ต้องตั้ง `executeOnSubWorkflow: true` ใน `acquireLockStep`/`releaseLockStep` เพราะ `acquireLockStep` คืน `StepResponse.skip()` เมื่อรันเป็น
@@ -317,7 +327,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-6a | ☑ `@line/liff` 2.32.0 + `liff-client`/`liff-stub` + หน้า LINE ร้าน + ปุ่ม + login บัญชีที่ผูกแล้ว + ทางล้ม/ลองใหม่ + CI + env storefront | `apps/storefront/package.json`, `lib/line/{liff-client,liff-stub}.ts`, `app/[countryCode]/(main)/line/[[...path]]`, `modules/line/*`, `lib/data/line-auth.ts`, `ci.yml`, e2e | ~350 | AC-334–335 | LINE-2 | ✓ ∥ |
 | LINE-6c | ☑ รับ `liff.state` บน `/[cc]` + เครื่องใช้ร่วม (signout เมื่อไม่ตรง) + `getFriendship` → `friend_flag` + ตรวจว่า SDK โหลดเฉพาะหน้า LINE | `app/[countryCode]/(main)/page.tsx` (component), `lib/data/line-auth.ts`, `lib/line/liff-client.ts`, `lib/data/customer.ts`, e2e + unit static | ~400 | AC-342, 343, 349, 355 | LINE-6a | ✓ |
 | LINE-6b | ☑ สมัครด้วย LINE: สร้างทันที / ยืนยัน OTP / บัญชีซ้ำ / LINE ใหม่บนเครื่องที่มี session อื่น | `account/line/complete`, `lib/forms/line.ts`, `lib/util/medusa-api-error.ts`, e2e | ~400 | AC-336–338, 352 | LINE-3c, LINE-6c | ✓ |
-| LINE-7 | ☑ โปรไฟล์ customer: เชื่อม/ยกเลิก + scope note | `modules/account/components/line-link`, e2e | ~250 | AC-339 | LINE-5b, LINE-6b | ✓ ∥ |
+| LINE-7 | ☑ โปรไฟล์ customer: เชื่อม/ยกเลิก + scope note | `modules/line/components/line-link` (เดิม `modules/account/components/line-link` — ย้ายใน LINE-8b), e2e | ~250 | AC-339 | LINE-5b, LINE-6b | ✓ ∥ |
 | LINE-8a | ☑ portal: หน้า LINE (LIFF ID เดียวกัน) + `affiliate/line/complete` + กรณีผสม | `app/[countryCode]/affiliate/line/*`, `lib/data/affiliate-portal.ts`, e2e | ~400 | AC-340, 344, 351, AC-355 (portal) | LINE-4, LINE-6b | ✓ ∥ |
 | LINE-8b | ☑ portal: เชื่อม/ยกเลิกใน Profile | หน้า Profile, e2e | ~200 | AC-341 | LINE-5b, LINE-8a | ✓ |
 | LINE-N1 | ☑ follow-up review #805/#808/#810/#811: compensation ของ link ลบ key จริง (step ร่วม `steps/auth-app-metadata-key.ts`), lock ของ link แยกสอง step (ไม่ค้าง key แรก), provider `line` แยก lock ไม่ว่าง (`LINE_AUTH_BUSY` → `LINE_LINK_BUSY`, log `lock_timeout`/`lock_unavailable`), unit regex lock กับ provider จริง (ตัดทาง `Timed-out`), `deriveLineSubKey` ตัวเดียว + trim `LINE_CHANNEL_ID` + ข้อความกุญแจ OTP ชี้ `JWT_SECRET` | `workflows/{link-auth-identity,unlink-line-identity,steps/auth-app-metadata-key}.ts`, `modules/line-auth/{service,errors}.ts`, `api/line-link.ts`, `lib/auth-providers.ts`, unit + integration `line-link.spec.ts` | ~350 | กฎ 4a, 6, 10, Non-functional (lock); AC-332 (test เพิ่ม: provider busy, partial lock, compensation ใน DB) | LINE-5b | — |
@@ -332,5 +342,6 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - integration หนัก: LINE-2/3a/3b/3c/4/5a/5b รันในเครื่องทีละไฟล์ตาม CLAUDE.md
 
 ## Open questions
-none — ตัดสินครบแล้ว เหลือ owner accept ADR-048
-- งานของ owner (ไม่ใช่คำถาม): ค่า LINE console ตามหัวข้อ "Env" (LIFF app ตัวเดียว endpoint `/th`, scope, Add friend option = On (aggressive), Linked OA, Email address permission, Published, ลิงก์ rich menu)
+none — ตัดสินครบแล้ว (ADR-048 accepted 2026-12-12; Q-R60-C1/C2 owner 2026-12-13) · follow-up ที่ยังไม่มี task อยู่ใน ROADMAP backlog "ปิดรอบ 60"
+- งานของ owner (ไม่ใช่คำถาม): ค่า LINE console ตามหัวข้อ "Env" (LIFF app ตัวเดียว endpoint `/th`, scope, Add friend option = On (aggressive), Linked OA, Email address permission, Published, ลิงก์ rich menu) แล้ว smoke test กับ LINE จริงตาม `production.md` — ยืนยัน Add friend option และ `getFriendship` บน browser ภายนอก
+  (ยังไม่ยืนยันในรอบ 60 — ADR-048 Context)

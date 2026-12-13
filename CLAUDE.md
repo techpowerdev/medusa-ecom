@@ -125,7 +125,7 @@ pnpm --filter storefront build && pnpm --filter storefront start
   แล้วรอจนกว่าจะ merge จริง (เช็กด้วย `gh pr view <n> --json state`) ห้ามแตก branch จาก PR ที่ยังไม่ merge
   และห้ามอ่าน spec จาก branch ที่ยังไม่ merge แทน
 
-## บทเรียนที่ต้องไม่ทำผิดซ้ำ (จากรอบ 2026-10-25/26 ถึงรอบ 42)
+## บทเรียนที่ต้องไม่ทำผิดซ้ำ (จากรอบ 2026-10-25/26 ถึงรอบ 60)
 **การ merge และ CI (session หลัก)**
 - ก่อน merge **ทุก** job (`gh pr checks <n> --watch`) ต้องเป็น `SUCCESS` หรือ `SKIPPED` ตามที่ `classify-changes.sh`
   ตัดสิน — ห้ามมี FAILURE/CANCELLED/ค่าว่าง (conclusion ว่างใน `statusCheckRollup` = ยังรันอยู่ ไม่ใช่ผ่าน)
@@ -139,6 +139,7 @@ pnpm --filter storefront build && pnpm --filter storefront start
   — CI ไม่รันบน push ไป `develop` แล้ว (ทดสอบ tree เดียวกับ PR ที่ sync แล้วซ้ำ) ด่าน "develop เขียว" จึงคือ PR ที่ sync
   กับ develop ล่าสุดและ CI เขียว; ถ้าสิ่งที่ develop เปลี่ยนนับจาก merge-base เป็นเอกสารล้วนตามนิยามของ
   `tools/ci/classify-changes.sh` (`code=false`; `docs/ops/**` ไม่นับเป็นเอกสาร) ไม่ต้อง sync ใหม่
+  — อย่าเชื่อคำว่า "sync แล้ว develop ไม่ขยับ" จาก builder: session หลักรัน `git fetch && git rev-list --count <branch>..origin/develop` เองก่อน merge ทุกครั้ง (≠ 0 = ต้อง sync; รอบ 60)
 - PR สองตัวที่เขียวแยกกันอาจพังเมื่อรวมกัน (เช่น test สร้าง cart แบบ guest × PR ที่บังคับ login) → หลัง merge ตัวหนึ่ง
   ให้ merge `origin/develop` เข้า PR ถัดไปแล้วรอ CI ใหม่บน base ล่าสุด โดยเฉพาะเมื่อ PR ที่เพิ่ง merge เปลี่ยนกติกากลาง
   (auth, middleware, error handler, hook) — `gh pr merge` ไม่ re-run CI ให้
@@ -179,6 +180,7 @@ pnpm --filter storefront build && pnpm --filter storefront start
   ./node_modules/.bin/jest --forceExit <path เต็ม>` และเช็กด้วย `--listTests` ก่อนว่าได้ 1 ไฟล์ (รอบ 42 มี agent รันชุดเต็ม ~45 นาทีโดยไม่ตั้งใจ 2 ครั้ง)
 - ห้าม `playwright install` เวอร์ชันอื่น/ลบ browser ใน `~/Library/Caches/ms-playwright` (ใช้ร่วมทุก agent — รอบ 42 Chromium หายกลางงาน)
 - ถ้าเรียก skill ของ Medusa ไม่ได้ ให้ตรวจ API จาก source ใน `node_modules` แทน และระบุใน PR body
+- task id ของ follow-up ต้องเป็น `<PREFIX>-N<เลข>` (เช่น `LINE-N1`) ตาม `e2e/support/evidence-rules.ts` — ตั้ง `LINE-F1` แล้ว CI แดง (#814)
 - PR ที่ไม่ได้ติ๊กแถว task ตอน merge (เลี่ยง CI รอบเพิ่ม) ต้องระบุชัดว่า PR ไหนรับไปติ๊ก (PR ถัดไปหรือ PR ปิดรอบ) และ PR ปิดรอบไล่ตรวจทุกแถว
 - เมื่อ owner ตัดสินจนถ้อยคำ AC เปลี่ยน ให้ระบุให้ชัดว่า builder หรือ planner เป็นคนแก้ spec (กัน conflict); AC ที่อยู่ติดกันใน spec
   (เช่น AC-189/190/191) จะ conflict เมื่อหลาย PR ติ๊กพร้อมกัน — ตอน sync/train เก็บทุกฝั่ง
@@ -199,6 +201,17 @@ pnpm --filter storefront build && pnpm --filter storefront start
   ให้สร้างข้อมูลที่ test ต้องใช้ใน `beforeEach` (หรือสร้างใน test นั้นเอง)
 - อย่าปล่อย error ของ axios หลุดออกจาก test (object มี circular reference → serialize เป็น JSON ไม่ได้ ทำให้ jest worker crash)
   ให้ catch แล้วห่อเป็น `Error` ธรรมดาที่มีเฉพาะ status/body เช่น `` new Error(`${status} ${JSON.stringify(data)}`) ``
+- integration ที่ดัก log ผ่าน stdout/`console` ผ่านในเครื่อง (in-band) แต่ล้มใน jest worker ของ CI (#811 — transport Console ของ winston จับ `console.log`
+  ไว้ตอนสร้าง) → ดักที่ `Transport.prototype.log` ของ winston แบบ `line-email-request.spec.ts` และรันแบบ worker เหมือน CI ก่อน push
+- Medusa 2.23.1: `updateAuthIdentities` **merge** JSON ของ `app_metadata` — ลบ key ต้องส่ง `{ [key]: undefined }` (`delete` แล้ว update ทั้งก้อนได้ key คืน)
+  → compensation ของ `setAuthAppMetadataStep` ลบ key ไม่ได้ ใช้ `setAuthAppMetadataKeyStep` ของเรา (`workflows/steps/auth-app-metadata-key.ts` — ADR-048)
+- `acquireLockStep` แบบ array ที่ได้ key แรกแล้วรอ key ถัดไปจนหมดเวลา → step FAILED ไม่ compensate key แรกค้างจน ttl → acquire ทีละ key เป็น step แยก
+  ตามลำดับตายตัว (spec 11 Non-functional, LINE-N1)
+- workflow ที่เขียนข้อมูลก่อนตรวจรหัส/สิทธิ์แล้วค่อยถอยคืนตอนล้ม เปิด race ให้ request อื่น (ที่ไม่ถือ lock เดียวกัน) เห็นค่าที่ยังไม่ยืนยัน (#813 — AC-357)
+  → ตรวจก่อน แล้วเขียนเป็น step สุดท้าย
+- cookie สถานะชั่วคราว (เช่น pending ของการสมัครด้วย LINE) ต้องล้างทุกครั้งที่ตั้ง/ล้าง session และอายุสั้น — เครื่องใช้ร่วมทำให้คนถัดไปเห็นสถานะเดิม (qa/review #819, LINE-N3)
+- e2e: step ของ fixture `step` (`e2e/support/fixtures.ts`) ถ่าย screenshot ท้าย step — step ที่จบด้วยการเปลี่ยนหน้า (`location.replace`/redirect) ค้างได้
+  → ให้การรอ redirect อยู่ใน step ถัดไป (LINE-N2 flaky `line-6c`)
 - ก่อน push งานที่แก้หน้าใดของ storefront/admin ต้องรัน e2e **ทุก** spec ที่อ้างหน้านั้น (grep path/testid ใน `apps/storefront/e2e/`)
   ไม่ใช่แค่ spec ของ task (CORE-85: AC-48 ของ `thai-ui-cart-order` ล้มใน CI)
 - e2e ที่ assert ข้อความ error ต้องสร้างค่าที่คาดจาก code จริง และ assert ว่าไม่เท่ากับข้อความ fallback (CORE-83 D1)
