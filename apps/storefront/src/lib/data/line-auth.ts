@@ -11,7 +11,7 @@ import { lineLoginDestination } from "@lib/util/line-login"
 import { lineFormErrorOf } from "@lib/util/line-form-error"
 import { LINE_SIGNUP_RETRY_MESSAGE, lineLoginErrorHref } from "@lib/util/line-login-messages"
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
-import { isUncodedMedusaError, MedusaApiError } from "@lib/util/medusa-api-error"
+import { isUncodedMedusaError, lineErrorCode, MedusaApiError } from "@lib/util/medusa-api-error"
 import { normalizeEmail } from "@lib/util/normalize-email"
 
 import { getLinePendingToken, removeLinePendingToken, setLinePendingToken } from "./cookies"
@@ -186,6 +186,8 @@ export async function confirmLineEmailCode(_state: unknown, formData: FormData):
   if (!parsed.success) return { state: "invalid", fieldErrors: toFieldErrors(parsed.error) }
 
   const token = await pendingTokenOrExpire(countryCode)
+  const returnTo = formData.get(RETURN_TO_PARAM)
+  const destination = lineLoginDestination(countryCode, [], typeof returnTo === "string" ? returnTo : null)
   let email: string
   try {
     email = (
@@ -196,14 +198,83 @@ export async function confirmLineEmailCode(_state: unknown, formData: FormData):
       )
     ).email
   } catch (error) {
+    // LINE-N8 (กฎ 24, Q-R61-5 = ก): ยืนยันไปแล้วรอบก่อนแต่สร้าง customer ล้ม/response หาย — กดซ้ำได้ INVALID (OTP ใช้แล้ว — กฎ 7c)
+    // หรือ NOT_ALLOWED (identity มีอีเมลแล้ว — กฎ 7a) → กู้ต่อจาก identity ล่าสุด; กู้ไม่ได้ (เช่นรหัสผิดจริง) → ข้อความเดิมของ code นั้น
+    if (RECOVERABLE_CONFIRM_CODES.has(lineErrorCode(error))) {
+      const recovered = await recoverConfirmedLineSignup(token, countryCode, destination)
+      if (recovered) return recovered
+    }
     const result = await lineFormError(error, countryCode, "otp_confirm_failed")
     return "fieldErrors" in result ? { state: "invalid", fieldErrors: result.fieldErrors } : { state: "error", error: result.error }
   }
 
-  const returnTo = formData.get(RETURN_TO_PARAM)
-  const destination = lineLoginDestination(countryCode, [], typeof returnTo === "string" ? returnTo : null)
   const result = await signUpWithLine({ token, email, name: lineIdentityFromToken(token).name, countryCode, destination })
   if (result.state === "error") return { state: "error", error: LINE_SIGNUP_RETRY_MESSAGE }
   await removeLinePendingToken()
   redirect(result.redirectTo)
+}
+
+const RECOVERABLE_CONFIRM_CODES = new Set<string | null>(["LINE_EMAIL_VERIFICATION_INVALID", "LINE_EMAIL_NOT_ALLOWED"])
+
+/** `actor_id` ใน payload ของ JWT ของ Medusa — ไม่มี/ว่าง/token ผิดรูป → null */
+const actorIdFromToken = (token: string): string | null => {
+  try {
+    const actorId = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"))?.actor_id
+    return typeof actorId === "string" && actorId ? actorId : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * LINE-N8 (spec 11 กฎ 24): refresh pending token ครั้งเดียว (`POST /auth/token/refresh` โหลด identity ใหม่จาก DB) แล้ว
+ * 24a มี `actor_id` → ตั้ง session (กฎ 13b) ลบ pending → ปลายทาง; 24b มีอีเมลที่ยืนยันแล้ว → สร้าง customer ด้วย token ใหม่;
+ * 24c refresh 401 → `expired`; อื่นๆ (ไม่มีทั้ง `actor_id` และอีเมล/refresh ล้ม) → `undefined` ให้ผู้เรียกแสดงข้อความเดิมของ code นั้น
+ * log มีแค่ประเภทเหตุ (กฎ 6)
+ */
+async function recoverConfirmedLineSignup(
+  token: string,
+  countryCode: string,
+  destination: string
+): Promise<LineCodeFormState | undefined> {
+  let fresh: string
+  try {
+    fresh = (await medusaFetch<{ token: string }>("/auth/token/refresh", undefined, { authorization: `Bearer ${token}` })).token
+  } catch (error) {
+    const status = error instanceof MedusaApiError ? error.status : undefined
+    console.warn("LINE signup failed", { reason: "otp_confirm_recover_failed", step: "refresh", status })
+    if (status === 401) {
+      await removeLinePendingToken()
+      redirect(lineLoginErrorHref(countryCode, "expired"))
+    }
+    return undefined
+  }
+
+  let redirectTo: string
+  if (actorIdFromToken(fresh)) {
+    try {
+      await establishCustomerSession(fresh, null)
+      redirectTo = destination
+    } catch {
+      // customer มีแล้ว — ล็อกอินด้วย LINE อีกครั้งได้บัญชีนี้ (แบบ session_failed ของ signUpWithLine)
+      console.warn("LINE signup failed", { reason: "otp_confirm_recover_failed", step: "session" })
+      redirectTo = lineLoginErrorHref(countryCode, "failed")
+    }
+  } else {
+    const { email, name } = lineIdentityFromToken(fresh)
+    if (!email) {
+      console.warn("LINE signup failed", { reason: "otp_confirm_recover_failed", step: "no_email" })
+      return undefined
+    }
+    const result = await signUpWithLine({ token: fresh, email, name, countryCode, destination })
+    if (result.state === "error") {
+      console.warn("LINE signup failed", { reason: "otp_confirm_recover_failed", step: "signup" })
+      return { state: "error", error: LINE_SIGNUP_RETRY_MESSAGE }
+    }
+    redirectTo = result.redirectTo
+  }
+
+  if (redirectTo === destination) console.warn("LINE login", { reason: "otp_confirm_recovered" })
+  await removeLinePendingToken()
+  redirect(redirectTo)
 }

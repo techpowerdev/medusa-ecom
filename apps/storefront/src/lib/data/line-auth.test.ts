@@ -369,7 +369,7 @@ describe("ฟอร์ม line/complete", () => {
     it("สร้างล้ม (ลองใหม่ได้) → error ระดับฟอร์ม คง _line_pending", async () => {
       medusaFetch.mockResolvedValue({ email: "typed@example.com" })
       signUpWithLine.mockResolvedValue({ state: "error" })
-      // review #817: OTP ใช้ไปแล้ว (กดยืนยันซ้ำได้ LINE_EMAIL_NOT_ALLOWED) → บอกให้ล็อกอินด้วย LINE ใหม่ ไม่ใช่ข้อความ generic
+      // review #817: OTP ใช้ไปแล้ว (กดยืนยันซ้ำได้ LINE_EMAIL_VERIFICATION_INVALID — กฎ 7c; LINE-N8 กู้ต่อให้) → บอกให้ล็อกอินด้วย LINE ใหม่ ไม่ใช่ข้อความ generic
       await expect(confirm({ code: "123456" })).resolves.toEqual({ state: "error", error: LINE_SIGNUP_RETRY_MESSAGE })
       expect(LINE_SIGNUP_RETRY_MESSAGE).toContain("LINE")
       expect(removeLinePendingToken).not.toHaveBeenCalled()
