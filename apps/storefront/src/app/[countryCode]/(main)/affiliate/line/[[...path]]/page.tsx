@@ -1,6 +1,8 @@
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 
+import { getAffiliate } from "@lib/data/affiliate-portal"
+import { affiliateLineLinkLoginHref } from "@lib/util/line-link"
 import { isLineLoginEnabled } from "@lib/util/line-login"
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
 import LineLogin from "@modules/line/components/line-login"
@@ -25,6 +27,12 @@ export default async function AffiliateLinePage({ params, searchParams }: Props)
 
   const { countryCode, path } = await params
   const query = await searchParams
+  const intent = single(query.intent)
+
+  // LINE-8b (แบบ LINE-7 ของร้าน): เชื่อม LINE ต้องมี session portal — ไม่มี/หมดอายุ → login portal ก่อนเรียก LIFF แล้วกลับมาเชื่อมต่อ
+  if (intent === "link" && !(await getAffiliate())) {
+    redirect(affiliateLineLinkLoginHref(countryCode))
+  }
 
   return (
     <div className="w-full flex justify-center px-8 py-12">
@@ -32,7 +40,7 @@ export default async function AffiliateLinePage({ params, searchParams }: Props)
         actor="affiliate"
         countryCode={countryCode}
         path={path ?? []}
-        intent={single(query.intent)}
+        intent={intent}
         returnTo={single(query[RETURN_TO_PARAM])}
       />
     </div>

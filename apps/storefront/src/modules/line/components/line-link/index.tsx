@@ -1,6 +1,5 @@
 "use client"
 
-import Image from "next/image"
 import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 
@@ -14,25 +13,29 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Button as ShadcnButton } from "@/components/ui/button"
 import { type LineLinkStatus, unlinkLineAccount } from "@lib/data/line-link"
 import {
   LINE_LINK_MESSAGES,
+  LINE_LINK_SCOPE_NOTES,
   LINE_LINK_SUCCESS_MESSAGE,
   LINE_UNLINK_SUCCESS_MESSAGE,
+  type LineLinkActor,
   type LineLinkFailure,
   type LineLinkFlash,
   lineLinkHref,
 } from "@lib/util/line-link"
 import ErrorMessage from "@modules/checkout/components/error-message"
+import LineButton from "@modules/line/components/line-button"
 
 // LINE-7 (spec 11 กฎ 18, 20; Q-R60-2): ส่วน LINE ในโปรไฟล์ customer
 // ไม่ผูก → `line-link-button` (หน้า LINE `intent=link` — หน้านั้นเชื่อมแล้วกลับมาพร้อม `line=linked`/`line_error=<code>`)
 // ผูกแล้ว + มีรหัสผ่าน → `line-unlink-button` + AlertDialog ยืนยัน; ผูกแล้วไม่มีรหัสผ่าน → `line-unlink-blocked` (กฎ 11)
 // `line-link-scope-note`: เชื่อมที่ร้านมีผลกับบัญชีร้านเท่านั้น — portal แอฟฟิลิเอตเชื่อมแยก (กฎ 20)
-// ปุ่ม LINE ใช้สี/โลโก้ตาม guideline แบบเดียวกับ `line-login-button` (กฎ 17)
+// ปุ่ม LINE ใช้สี/โลโก้ตาม guideline แบบเดียวกับ `line-login-button` (กฎ 17 — `LineButton` ตัวเดียวกัน, LINE-8b)
+// LINE-8b: `actor="affiliate"` = Profile ของ portal — testid prefix `affiliate-` (กฎ 18), หน้า LINE ของ portal, scope note ของ portal,
+// ยกเลิกด้วย `/affiliate/me/line` (session `_affiliate_jwt`)
 
-type Props = { countryCode: string; status: LineLinkStatus; flash: LineLinkFlash | null }
+type Props = { countryCode: string; status: LineLinkStatus; flash: LineLinkFlash | null; actor?: LineLinkActor }
 
 type Notice = { state: "success"; message: string } | { state: "error"; reason: LineLinkFailure }
 
@@ -44,7 +47,9 @@ const fromFlash = (flash: LineLinkFlash | null, linked: boolean): Notice | null 
       ? { state: "error", reason: flash.reason }
       : null
 
-const LineLink = ({ countryCode, status, flash }: Props) => {
+const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => {
+  // กฎ 18: testid ของ portal ขึ้นต้นด้วย `affiliate-`
+  const tid = (id: string) => (actor === "affiliate" ? `affiliate-${id}` : id)
   const router = useRouter()
   const pathname = usePathname()
   const [notice, setNotice] = useState<Notice | null>(() => fromFlash(flash, status.linked))
@@ -72,7 +77,7 @@ const LineLink = ({ countryCode, status, flash }: Props) => {
     setPending(true)
     setDialogError(null)
     try {
-      const result = await unlinkLineAccount()
+      const result = await unlinkLineAccount(actor)
       if (result.state === "error") {
         setDialogError(result.reason)
         return
@@ -89,39 +94,22 @@ const LineLink = ({ countryCode, status, flash }: Props) => {
   }
 
   return (
-    <div className="flex flex-col gap-y-4 text-xs leading-5 font-normal w-full" data-testid="line-link-section">
+    <div className="flex flex-col gap-y-4 text-xs leading-5 font-normal w-full" data-testid={tid("line-link-section")}>
       <div className="flex items-end justify-between gap-x-4">
         <div className="flex flex-col">
           {/* eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์ */}
           <span className="uppercase text-foreground">LINE</span>
-          <span className="font-semibold" data-testid="line-link-status" data-linked={String(status.linked)}>
+          <span className="font-semibold" data-testid={tid("line-link-status")} data-linked={String(status.linked)}>
             {/* eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์ */}
             {status.linked ? "เชื่อมบัญชี LINE แล้ว" : "ยังไม่ได้เชื่อมบัญชี LINE"}
           </span>
         </div>
         <div className="shrink-0">
           {!status.linked && (
-            <ShadcnButton
-              asChild
-              className="relative gap-0 overflow-hidden bg-line text-white before:pointer-events-none before:absolute before:inset-0 before:bg-black before:opacity-0 hover:bg-line hover:before:opacity-10 active:before:opacity-30"
-            >
-              <a href={lineLinkHref(countryCode)} data-testid="line-link-button">
-                <Image
-                  src="/images/line/line-icon.png"
-                  alt=""
-                  width={36}
-                  height={36}
-                  className="relative -ml-4 size-9 shrink-0"
-                  unoptimized
-                />
-                <span aria-hidden="true" className="relative -my-2 w-px shrink-0 self-stretch bg-black/8" />
-                {/* eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์ */}
-                <span className="relative pl-4 pr-1 whitespace-nowrap">เชื่อม LINE</span>
-              </a>
-            </ShadcnButton>
+            <LineButton href={lineLinkHref(countryCode, actor)} testId={tid("line-link-button")} label="เชื่อม LINE" />
           )}
           {status.linked && status.passwordLogin && (
-            <Button variant="outline" type="button" onClick={() => onOpenChange(true)} data-testid="line-unlink-button">
+            <Button variant="outline" type="button" onClick={() => onOpenChange(true)} data-testid={tid("line-unlink-button")}>
               ยกเลิกการเชื่อม
             </Button>
           )}
@@ -130,27 +118,26 @@ const LineLink = ({ countryCode, status, flash }: Props) => {
 
       {status.linked && !status.passwordLogin && (
         // eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์
-        <p className="text-muted-foreground" data-testid="line-unlink-blocked">
+        <p className="text-muted-foreground" data-testid={tid("line-unlink-blocked")}>
           บัญชีนี้เข้าสู่ระบบด้วย LINE อย่างเดียว จึงยกเลิกการเชื่อมไม่ได้
         </p>
       )}
 
-      {/* eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์ */}
-      <p className="text-muted-foreground" data-testid="line-link-scope-note">
-        การเชื่อม LINE ที่นี่มีผลกับบัญชีร้านค้านี้เท่านั้น หากคุณเป็นแอฟฟิลิเอต ต้องเชื่อม LINE ที่หน้าโปรไฟล์แอฟฟิลิเอตแยกต่างหาก
+      <p className="text-muted-foreground" data-testid={tid("line-link-scope-note")}>
+        {LINE_LINK_SCOPE_NOTES[actor]}
       </p>
 
       {notice?.state === "success" && (
-        <Alert data-testid="line-link-success">
+        <Alert data-testid={tid("line-link-success")}>
           <AlertDescription>{notice.message}</AlertDescription>
         </Alert>
       )}
       {notice?.state === "error" && (
-        <ErrorMessage error={LINE_LINK_MESSAGES[notice.reason]} data-testid="line-link-error" />
+        <ErrorMessage error={LINE_LINK_MESSAGES[notice.reason]} data-testid={tid("line-link-error")} />
       )}
 
       <AlertDialog open={open} onOpenChange={onOpenChange}>
-        <AlertDialogContent data-testid="line-unlink-dialog">
+        <AlertDialogContent data-testid={tid("line-unlink-dialog")}>
           <AlertDialogHeader>
             {/* eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์ */}
             <AlertDialogTitle>ยกเลิกการเชื่อมบัญชี LINE?</AlertDialogTitle>
@@ -159,14 +146,14 @@ const LineLink = ({ countryCode, status, flash }: Props) => {
               หลังยกเลิก คุณจะเข้าสู่ระบบด้วย LINE ไม่ได้จนกว่าจะเชื่อมอีกครั้ง และยังเข้าสู่ระบบด้วยอีเมลและรหัสผ่านได้ตามเดิม
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {dialogError && <ErrorMessage error={LINE_LINK_MESSAGES[dialogError]} data-testid="line-unlink-error" />}
+          {dialogError && <ErrorMessage error={LINE_LINK_MESSAGES[dialogError]} data-testid={tid("line-unlink-error")} />}
           <AlertDialogFooter>
             <Button
               variant="outline"
               type="button"
               disabled={pending}
               onClick={() => onOpenChange(false)}
-              data-testid="line-unlink-cancel"
+              data-testid={tid("line-unlink-cancel")}
             >
               ไม่ยกเลิก
             </Button>
@@ -175,7 +162,7 @@ const LineLink = ({ countryCode, status, flash }: Props) => {
               type="button"
               isLoading={pending}
               onClick={confirmUnlink}
-              data-testid="line-unlink-confirm"
+              data-testid={tid("line-unlink-confirm")}
             >
               ยกเลิกการเชื่อม
             </Button>

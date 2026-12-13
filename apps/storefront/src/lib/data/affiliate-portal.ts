@@ -12,6 +12,7 @@ import {
   isAffiliateReservedCodeError,
 } from "@lib/util/affiliate-register-error"
 import { lineFormErrorOf } from "@lib/util/line-form-error"
+import { affiliateLineLinkReturnTo } from "@lib/util/line-link"
 import { lineLoginDestination } from "@lib/util/line-login"
 import { affiliateLineLoginErrorHref, LINE_EMAIL_ERROR_MESSAGES, type LineLoginPageError } from "@lib/util/line-login-messages"
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
@@ -237,7 +238,8 @@ export async function affiliateLogin(_state: AffiliateAuthState, formData: FormD
     }
   }
   await setSession(token)
-  redirect(portalPath(formData))
+  // LINE-8b: มาจากหน้า LINE ของ portal `intent=link` (ไม่มี session) → กลับไปเชื่อมต่อ; ค่าอื่นไม่รับ (allow-list)
+  redirect(affiliateLineLinkReturnTo(text(formData, RETURN_TO_PARAM)) ?? portalPath(formData))
 }
 
 /**
