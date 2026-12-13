@@ -61,8 +61,8 @@ export const LINE_EMAIL_ERROR_FIELD: Record<keyof typeof LINE_EMAIL_ERROR_MESSAG
 }
 
 /**
- * review #817: ยืนยัน OTP แล้วแต่สร้างบัญชีล้ม (5xx) — OTP ถูกใช้ไปแล้ว ยืนยันซ้ำได้ LINE_EMAIL_NOT_ALLOWED จึงให้ล็อกอินด้วย LINE ใหม่
- * (identity มีอีเมลที่ยืนยันแล้ว → สร้างบัญชีทันที — กฎ 13c)
+ * review #817: ยืนยัน OTP แล้วแต่สร้างบัญชีล้ม (5xx) — OTP ถูกใช้ไปแล้ว (ยืนยันซ้ำได้ LINE_EMAIL_VERIFICATION_INVALID — กฎ 7c) จึงให้ล็อกอินด้วย LINE ใหม่
+ * (identity มีอีเมลที่ยืนยันแล้ว → สร้างบัญชีทันที — กฎ 13c); LINE-N8 (กฎ 24): กดยืนยันซ้ำก็กู้ต่อให้ด้วย refresh pending token
  */
 export const LINE_SIGNUP_RETRY_MESSAGE =
   "ยืนยันอีเมลแล้ว แต่สร้างบัญชีไม่สำเร็จ กรุณาเข้าสู่ระบบด้วย LINE อีกครั้ง ระบบจะสร้างบัญชีให้โดยไม่ต้องยืนยันอีเมลซ้ำ"

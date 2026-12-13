@@ -1,0 +1,44 @@
+# LINE-N6 — ผล test (spec 11 AC-361, branch test/LINE-N6-line-auth-concurrent, ฐาน develop a903542f)
+# รันในเครื่อง 2026-12-14: integration ทีละไฟล์ (jest --listTests = 1 ไฟล์), Node 22.23.4, Postgres medusa-ecom-postgres-1, locking in-memory (ค่าเริ่มต้นนอก production)
+# test อย่างเดียว — ไม่แก้โค้ด; บน develop ไม่พบพฤติกรรมที่ขัด AC-361
+
+## 1. integration-tests/http/line-auth.spec.ts ทั้งไฟล์ (รัน 3 รอบติดกัน ผ่านทุกรอบ — แสดงรอบที่ 3)
+PASS integration-tests/http/line-auth.spec.ts (22.519 s)
+    AC-324 authMethodsPerActor — แอดมินคง emailpass (กฎ 1)
+      ✓ POST|GET /auth/user/line → 400 not_allowed (538 ms)
+      ✓ token customer จาก LINE เรียก POST /auth/line/user → ≥ 400 จำนวน user ไม่เปลี่ยน (603 ms)
+      ✓ POST /auth/user/emailpass ของแอดมิน → 200; POST /auth/customer/emailpass → 200 (953 ms)
+    AC-325 POST /auth/customer/line (กฎ 2, 3)
+      ✓ id_token ที่ mock ยอมรับ → 200 token actor_id ว่าง, auth_provider line (328 ms)
+      ✓ mock ตอบ 400 (หมดอายุ / aud ไม่ตรง) → 401 (201 ms)
+      ✓ POST /auth/customer/line/callback → 401 (410 ms)
+    AC-361 POST /auth/<actor>/line ยิงพร้อมกัน (กฎ 2, 4a)
+      ✓ (1) sub ใหม่ token เดียวกัน /auth/customer/line 5 สาย → identity เดียว, token 200 ทุกตัว auth_identity_id เดียวกัน (435 ms)
+      ✓ (2) ผสม /auth/customer/line 3 สาย + /auth/affiliate/line 2 สาย → identity เดียว (777 ms)
+      ✓ (3) identity เดิมที่อีเมลยืนยันแล้ว + LINE ไม่ส่งอีเมล 5 สาย (friend_flag สลับ) → อีเมลคงเดิม ไม่มี key หาย (582 ms)
+    AC-328 guard 7d ที่ POST /store/customers
+      ✓ identity LINE ไม่มีอีเมล → 400 LINE_EMAIL_NOT_VERIFIED ไม่มี customer; ตั้งอีเมลใน DB แล้ว token เดิม → 200 (487 ms)
+      ✓ token emailpass ที่ยังไม่มี customer → 200 (เดิม) (322 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       11 passed, 11 total
+Snapshots:   0 total
+Time:        22.785 s
+รอบ 1: Tests:       11 passed, 11 total
+รอบ 2: Tests:       11 passed, 11 total
+
+## 2. mutation ชั่วคราวใน src/modules/line-auth/service.ts (คืนค่าเดิมแล้ว ไม่อยู่ใน PR) — ยืนยันว่า test ใหม่จับบั๊กได้
+### A: ตัด fallback ของ LINE-N2 (create ชน unique แล้ว throw ทันที) → (1), (2) ล้ม
+      ✕ (1) sub ใหม่ token เดียวกัน /auth/customer/line 5 สาย → identity เดียว, token 200 ทุกตัว auth_identity_id เดียวกัน (471 ms)
+      ✕ (2) ผสม /auth/customer/line 3 สาย + /auth/affiliate/line 2 สาย → identity เดียว (340 ms)
+      ✓ (3) identity เดิมที่อีเมลยืนยันแล้ว + LINE ไม่ส่งอีเมล 5 สาย (friend_flag สลับ) → อีเมลคงเดิม ไม่มี key หาย (268 ms)
+Tests:       2 failed, 8 skipped, 1 passed, 11 total
+### C: provider เขียน email = null ทุก login (ทับอีเมลที่ยืนยันแล้ว) → (3) ล้ม
+      ✓ (1) sub ใหม่ token เดียวกัน /auth/customer/line 5 สาย → identity เดียว, token 200 ทุกตัว auth_identity_id เดียวกัน (1203 ms)
+      ✓ (2) ผสม /auth/customer/line 3 สาย + /auth/affiliate/line 2 สาย → identity เดียว (1060 ms)
+      ✕ (3) identity เดิมที่อีเมลยืนยันแล้ว + LINE ไม่ส่งอีเมล 5 สาย (friend_flag สลับ) → อีเมลคงเดิม ไม่มี key หาย (532 ms)
+Tests:       1 failed, 8 skipped, 2 passed, 11 total
+### B (ข้อสังเกต): เขียน user_metadata = owned โดยไม่ merge กับค่าใน lock → ยังผ่าน เพราะ update ของ Auth module merge JSON ของ user_metadata เอง (พฤติกรรมเดียวกับ app_metadata ใน CLAUDE.md)
+Tests:       8 skipped, 3 passed, 11 total
+
+## 3. pnpm lint && pnpm typecheck → exit 0

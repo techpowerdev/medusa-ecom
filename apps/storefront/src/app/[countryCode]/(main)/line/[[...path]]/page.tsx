@@ -11,17 +11,21 @@ import LineLogin from "@modules/line/components/line-login"
 // LINE-6a (spec 11 กฎ 12, ADR-048 D4): หน้า LINE ร้าน `/<cc>/line/[[...path]]` อยู่ใต้ endpoint ของ LIFF app (`/th`) — เรียก liff.init
 // และใช้ URL ของหน้าเป็น redirectUri ของ liff.login ได้; `path` = ปลายทางหลังล็อกอิน (deep link `https://liff.line.me/<id>/line/<path>`)
 // ปิด LINE (NEXT_PUBLIC_LINE_LOGIN_ENABLED ≠ true) → 404
-export const metadata: Metadata = {
-  title: "เข้าสู่ระบบด้วย LINE",
-  robots: { index: false, follow: false },
-}
-
 type Props = {
   params: Promise<{ countryCode: string; path?: string[] }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
 const single = (value: string | string[] | undefined) => (typeof value === "string" ? value : null)
+
+// LINE-N7 (spec 11 กฎ 23): ชื่อแท็บตาม intent — `link` = เชื่อมบัญชี, อื่น/ไม่มี = เข้าสู่ระบบ; noindex ทุกกรณี
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const intent = single((await searchParams).intent)
+  return {
+    title: intent === "link" ? "เชื่อมบัญชี LINE" : "เข้าสู่ระบบด้วย LINE",
+    robots: { index: false, follow: false },
+  }
+}
 
 export default async function LinePage({ params, searchParams }: Props) {
   if (!isLineLoginEnabled()) notFound()

@@ -66,12 +66,12 @@
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
 | OPS-N1 | 07 | fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + unit ด้วย page ปลอม (กฎข้อ 32) | PR เอกสาร | — | ☑ #825 |
-| FS-N1 | 03 | ยืนยันสาเหตุ #819 → `/store` คงราคา flash ระหว่างรอชุดใหม่ + test fs14 วัดแบบ retry (กฎข้อ 53) | PR เอกสาร | ✓ | ☐ ∥ |
-| LINE-N4 | 11 | `create-affiliate-account` ถือ `auth-link:<identity>` + `setAuthAppMetadataKeyStep` | PR เอกสาร | — | ☑ |
-| LINE-N5 | 11 | `POST /store/customers` ถือ `auth-link:<identity>` (middleware — ADR-049) | LINE-N4 | — | ☐ |
-| LINE-N6 | 11 | integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | PR เอกสาร | — | ☐ ∥ |
-| LINE-N7 | 11 | storefront hygiene (review #818/#821) + ชื่อแท็บ `intent=link` | PR เอกสาร | — | ☐ ∥ |
-| LINE-N8 | 11 | OTP แล้วสร้าง customer ล้ม → ยืนยันซ้ำกู้ต่อด้วย refresh pending token (Q-R61-3 = ข) | PR เอกสาร | ✓ | ☐ ∥ |
+| FS-N1 | 03 | ยืนยันสาเหตุ #819 → `/store` คงราคา flash ระหว่างรอชุดใหม่ + test fs14 วัดแบบ retry (กฎข้อ 53) | PR เอกสาร | ✓ | ☑ #829 |
+| LINE-N4 | 11 | `create-affiliate-account` ถือ `auth-link:<identity>` + `setAuthAppMetadataKeyStep` | PR เอกสาร | — | ☑ #827 |
+| LINE-N5 | 11 | `POST /store/customers` ถือ `auth-link:<identity>` (middleware — ADR-049) | LINE-N4 | — | ☑ |
+| LINE-N6 | 11 | integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | PR เอกสาร | — | ☑ #826 ∥ |
+| LINE-N7 | 11 | storefront hygiene (review #818/#821) + ชื่อแท็บ `intent=link` | PR เอกสาร | — | ☑ #828 ∥ |
+| LINE-N8 | 11 | OTP แล้วสร้าง customer ล้ม → ยืนยันซ้ำกู้ต่อด้วย refresh pending token (Q-R61-3 = ข, Q-R61-5 = ก) | PR เอกสาร | ✓ | ☑ #830 ∥ |
 
 - ไฟล์ไม่ทับกัน (รายการไฟล์ต่อ task อยู่ในตาราง Tasks ของแต่ละ spec) ยกเว้นติ๊ก AC/แถวใน spec 11 · integration หนัก: LINE-N4/N5/N6 ทีละไฟล์
 - รอบถัดไป/หลังกลุ่ม B: กลุ่ม C (ย้าย helper line-email ไปที่กลาง + integration `AFFILIATE_EMAIL_EXISTS`) · ทางเดียวกับ LINE-N8 ของ portal (backlog)
@@ -444,7 +444,8 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 ## คำถามที่รอ owner
 
 - **รอบ 61**: ไม่มีคำถามค้าง — owner ตัดสิน 2026-12-14: ~~Q-R61-1~~ = (ก) แก้หน้า `/store` + test → FS-N1 · ~~Q-R61-2~~ = (ก) ไม่แก้ (backlog) ·
-  ~~Q-R61-3~~ = (ข) storefront สร้าง customer ต่อ → LINE-N8 · ~~Q-R61-4~~ = (ก) ADR-049 accepted → LINE-N5 (ตัวเลือกเดิมอยู่ใน Open questions ของ spec 03/11)
+  ~~Q-R61-3~~ = (ข) storefront สร้าง customer ต่อ → LINE-N8 · ~~Q-R61-4~~ = (ก) ADR-049 accepted → LINE-N5 ·
+  ~~Q-R61-5~~ = (ก) LINE-N8 กู้ทั้งเมื่อ confirm ได้ `LINE_EMAIL_VERIFICATION_INVALID` (ของจริงเมื่อกดซ้ำ — กฎ 7c) และ `LINE_EMAIL_NOT_ALLOWED` (ตัวเลือกเดิมอยู่ใน Open questions ของ spec 03/11)
 - ไม่มีคำถามค้างของรอบ 60 (ณ 2026-12-13) — งานของ owner: ตั้งค่า LINE console + smoke test LINE จริง แล้วสั่ง release (เลข release ตัดสินตอนนั้น)
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 60 (Q-R60-1..10, ADR-048, ~~Q-R60-C1~~ = pending 10 นาที → LINE-N3, ~~Q-R60-C2~~ = ยังไม่ release): history หัวข้อ "รอบ 60"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 59 (Q-R57-C1..C3, Q-R59-1..6, ADR-047 + ภาคผนวก, ถ้อยคำกฎ 38c2, Q-R59-C1 = v0.8.0, Q-R59-C2 = พักรอบ 60): history หัวข้อ "รอบ 59"

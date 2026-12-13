@@ -211,20 +211,29 @@ test("AC-20: 375×812 ราคา flash อยู่ในกรอบการ
     await expect(x.getByTestId("flash-original-price")).toBeVisible({
       timeout: 15_000,
     })
-    // วัดการ์ดและราคาในจังหวะเดียวกัน (ผลค้นหาของ /store อาจ render ใหม่และสลับตำแหน่งการ์ดระหว่างวัดแยกครั้ง)
-    // ไม่มี element = ล้มเพราะ toBeVisible ด้านบนแล้ว
-    const overflow = await x.evaluate((el) => {
-      const c = el.getBoundingClientRect()
-      return ["flash-price", "flash-original-price"].flatMap((id) => {
-        const b = el
-          .querySelector(`[data-testid="${id}"]`)!
-          .getBoundingClientRect()
-        return b.left < c.left - 0.5 || b.right > c.right + 0.5
-          ? [`${id} [${b.left}-${b.right}] นอกการ์ด [${c.left}-${c.right}]`]
-          : []
-      })
-    })
-    expect(overflow).toEqual([])
+    // FS-N1 (spec 03 กฎข้อ 53a): วัดการ์ดและราคาในจังหวะเดียวกันและวัดซ้ำจนผ่าน — ผลค้นหาของ /store render ใหม่/สลับตำแหน่งการ์ดได้
+    // ระหว่างวัด และ evaluate resolve locator ใหม่ทุกครั้ง: ไม่มี element ณ จังหวะวัด = ผลวัดที่ไม่ผ่าน (retry) ไม่ใช่ TypeError
+    await expect
+      .poll(
+        () =>
+          x.evaluate((el) => {
+            const c = el.getBoundingClientRect()
+            return ["flash-price", "flash-original-price"].flatMap((id) => {
+              const price = el.querySelector(`[data-testid="${id}"]`)
+              if (!price) {
+                return [`ไม่พบ ${id} ในการ์ด`]
+              }
+              const b = price.getBoundingClientRect()
+              return b.left < c.left - 0.5 || b.right > c.right + 0.5
+                ? [
+                    `${id} [${b.left}-${b.right}] นอกการ์ด [${c.left}-${c.right}]`,
+                  ]
+                : []
+            })
+          }),
+        { timeout: 15_000 }
+      )
+      .toEqual([])
   }
 
   await step("/store", async () => {
@@ -266,9 +275,9 @@ test("AC-20: rail หน้าแรก การ์ด X แสดงราค�
         timeout: Math.max(createdAt + FRESH_WITHIN_MS - Date.now(), 5_000),
       })
       await expect(
-        page.getByTestId("product-rail-view-all").and(
-          page.locator(`a[href="/${CC}/collections/${collectionHandle}"]`)
-        )
+        page
+          .getByTestId("product-rail-view-all")
+          .and(page.locator(`a[href="/${CC}/collections/${collectionHandle}"]`))
       ).toHaveCount(1)
     }
   )
