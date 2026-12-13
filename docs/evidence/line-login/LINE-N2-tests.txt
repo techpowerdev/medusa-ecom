@@ -1,0 +1,106 @@
+# LINE-N2 — ผล test (spec 11, branch fix/LINE-N2-liff-state-flaky-link-busy, ฐาน develop 9a28ed75)
+# รันในเครื่อง 2026-12-13: backend :9166 (medusa start จาก build production), storefront :8166 (next start, NEXT_PUBLIC_LIFF_STUB=true), verify จำลอง :4166
+
+## 1. e2e AC-342 บน develop ก่อนแก้ (repeat-each 30, workers 5) — ล้ม 7/30 ที่ screenshot ท้าย step แรก
+   7     Error: page.screenshot: Test ended.
+   1   23 passed (2.2m)
+   1   7 failed
+
+## 1b. trace ของรอบที่ล้ม (develop): body ของ step แรกจบ (Evaluate = releaseLiffRedirect) แล้ว Screenshot ท้าย step ไม่จบ 30 วิ; page snapshot ตอนล้ม = PDP
+   Navigate 9474ms → toBeVisible(line-loading) 9569 → evidence screenshot 9610 → Evaluate(release) 9614 → Screenshot 9614 … (ไม่จบ) → Test timeout 39255
+
+## 2. e2e AC-342 หลังแก้ (repeat-each 30, workers 5)
+
+  30 passed (29.7s)
+
+## 3. e2e line-6c-liff-state.spec.ts ทั้งไฟล์ (repeat-each 10, workers 5)
+
+  90 passed (45.3s)
+
+## 4. e2e ที่เกี่ยว: line-6a-login, line-6b-signup, line-6c-liff-state (+ unit project line-6c-liff-loading 4 passed)
+  ✓   3 [chromium] › e2e/line-6b-signup.spec.ts:75:7 › AC-336: LINE ใหม่ที่ LINE ส่งอีเมล → สร้างบัญชีทันที › หน้า LINE → /th/account บัญชีใหม่ (ไม่มีฟอร์ม) โปรไฟล์แสดงอีเมลจาก LINE; ไม่มี _line_pending (1.3s)
+  ✓   1 [chromium] › e2e/line-6a-login.spec.ts:58:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › login → ปุ่ม LINE → liff.login 1 ครั้ง (redirectUri = หน้า LINE) → กลับ return_to แบบล็อกอินแล้ว + liff.logout (1.6s)
+  ✓   5 [chromium] › e2e/line-6a-login.spec.ts:105:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › return_to=//evil.example → หลังล็อกอินไป /th/account (ไม่ออกนอกร้าน) (710ms)
+  ✓   6 [chromium] › e2e/line-6a-login.spec.ts:127:7 › AC-335: ทางล้มและลองใหม่ › ยกเลิก liff.login → line-login-error + line-retry-button และ liff.login รวม 1 ครั้ง (308ms)
+  ✓   4 [chromium] › e2e/line-6b-signup.spec.ts:93:7 › AC-337: LINE ใหม่ที่ไม่ส่งอีเมล → กรอกอีเมล + ยืนยัน OTP 6 หลัก › ฟอร์ม line/complete: error ราย field ไทย → ขอรหัส → รหัสผิด → OTP จริง → /th/account อีเมลนั้น (1.3s)
+  ✓   8 [chromium] › e2e/line-6b-signup.spec.ts:158:7 › AC-337: LINE ใหม่ที่ไม่ส่งอีเมล → กรอกอีเมล + ยืนยัน OTP 6 หลัก › /th/account/line/complete ไม่มี pending → หน้า login + line-login-error (expired) (251ms)
+  ✓   2 [chromium] › e2e/line-6c-liff-state.spec.ts:83:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout (3.0s)
+  ✓   7 [chromium] › e2e/line-6a-login.spec.ts:152:7 › AC-335: ทางล้มและลองใหม่ › verify ปฏิเสธ → error + liff.logout ไม่มี _medusa_jwt; ลองใหม่ (browser ภายนอก) → logout แล้ว login อีก 1 ครั้ง (436ms)
+  ✓  11 [chromium] › e2e/line-6a-login.spec.ts:182:7 › AC-335: ทางล้มและลองใหม่ › ใน LINE app: verify ปฏิเสธ → error; ลองใหม่ = reload ไม่มี liff.login (382ms)
+  ✓  10 [chromium] › e2e/line-6c-liff-state.spec.ts:129:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin (937ms)
+  ✓   9 [chromium] › e2e/line-6b-signup.spec.ts:167:7 › AC-338: LINE อีเมลตรง customer emailpass → ไม่สร้างซ้ำ ไม่ auto-link › หน้า login + line-login-error ข้อความ email_exists และ customer อีเมลนั้น = 1 (1.1s)
+  ✓  12 [chromium] › e2e/line-6a-login.spec.ts:201:7 › AC-335: ทางล้มและลองใหม่ › LINE ที่ยังไม่ผูก customer และไม่ส่งอีเมล → ทางสมัคร (LINE-6b) ไม่มี _medusa_jwt (597ms)
+  ✓  14 [chromium] › e2e/line-6b-signup.spec.ts:191:7 › AC-352: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ทางสมัคร ไม่ใช่บัญชี A › LINE ใหม่มีอีเมล → /th/account เป็นบัญชีใหม่ (646ms)
+  ✓  15 [chromium] › e2e/line-6a-login.spec.ts:216:9 › AC-335: ทางล้มและลองใหม่ › ปิด JavaScript › หน้า LINE แสดง line-js-required และฟอร์มอีเมล/รหัสผ่านที่ /th/account ยังล็อกอินได้ (647ms)
+  ✓  16 [chromium] › e2e/line-6b-signup.spec.ts:204:7 › AC-352: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ทางสมัคร ไม่ใช่บัญชี A › LINE ใหม่ไม่มีอีเมล → line-complete-form และไม่มี session ของ A (444ms)
+  ✓  13 [chromium] › e2e/line-6c-liff-state.spec.ts:146:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด (4.4s)
+  ✓  17 [chromium] › e2e/line-6c-liff-state.spec.ts:199:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A (1.0s)
+  ✓  18 [chromium] › e2e/line-6c-liff-state.spec.ts:223:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A (926ms)
+  ✓  19 [chromium] › e2e/line-6c-liff-state.spec.ts:237:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A (807ms)
+  ✓  20 [chromium] › e2e/line-6c-liff-state.spec.ts:270:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true (383ms)
+  ✓  21 [chromium] › e2e/line-6c-liff-state.spec.ts:292:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag (378ms)
+  ✓  22 [chromium] › e2e/line-6c-liff-state.spec.ts:292:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag (3.4s)
+  22 passed (16.0s)
+
+## 5. integration line-link.spec.ts ก่อนแก้ (-t LINE-N2): LINE ใหม่ ล้ม — code ที่ได้ LINE_ID_TOKEN_INVALID
+      ✕ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ใหม่) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (604 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ที่มี identity แล้ว) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (1450 ms)
+      ✕ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ใหม่) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (332 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ที่มี identity แล้ว) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (1245 ms)
+    Expected value: "LINE_ID_TOKEN_INVALID"
+    Expected value: "LINE_ID_TOKEN_INVALID"
+Tests:       2 failed, 28 skipped, 2 passed, 32 total
+   ต้นเหตุ (log ชั่วคราวใน resolveLineIdentityStep): result.error = "Provider identity with entity_id: U-n2-same-new, provider: line, already exists." × 3
+
+## 6. integration หลังแก้ (worker mode, JWT_SECRET=test, medusa-ecom-postgres-1)
+### line-link.spec.ts
+    ✓ กฎ 20d: token customer ใช้ /affiliate/me/line ไม่ได้ และ token affiliate ใช้ /store/customers/me/line ไม่ได้ (401) (431 ms)
+    ✓ กฎ 20 / D3: LINE เดียวผูกทั้ง customer และ affiliate ได้ (identity เดียว key แยก) (426 ms)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (289 ms)
+      ✓ emailpass เชื่อม → 200 แล้ว POST /auth/<actor>/line ได้ actor นี้, GET = { linked: true, password_login: true } (469 ms)
+      ✓ verify ปฏิเสธ → 400 LINE_ID_TOKEN_INVALID ไม่ผูก (297 ms)
+      ✓ LINE ผูก actor อื่นแล้ว หรือ actor มี LINE อยู่แล้ว → 400 LINE_ALREADY_LINKED (453 ms)
+      ✓ สอง request พร้อมกัน (LINE สองคน actor เดียว) → 200 หนึ่ง 400 หนึ่ง (634 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ใหม่) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (999 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ที่มี identity แล้ว) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (1296 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock (5529 ms)
+      ✓ LINE-N1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (5418 ms)
+      ✓ LINE-N1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (5509 ms)
+      ✓ LINE-N1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (379 ms)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (151 ms)
+      ✓ emailpass เชื่อม → 200 แล้ว POST /auth/<actor>/line ได้ actor นี้, GET = { linked: true, password_login: true } (320 ms)
+      ✓ verify ปฏิเสธ → 400 LINE_ID_TOKEN_INVALID ไม่ผูก (283 ms)
+      ✓ LINE ผูก actor อื่นแล้ว หรือ actor มี LINE อยู่แล้ว → 400 LINE_ALREADY_LINKED (405 ms)
+      ✓ สอง request พร้อมกัน (LINE สองคน actor เดียว) → 200 หนึ่ง 400 หนึ่ง (631 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ใหม่) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (987 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ที่มี identity แล้ว) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (1277 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock (5520 ms)
+      ✓ LINE-N1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (5405 ms)
+      ✓ LINE-N1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (5466 ms)
+      ✓ LINE-N1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (328 ms)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (155 ms)
+      ✓ emailpass + LINE → DELETE 200 ลบ key ของ actor นี้ คง key ของ actor อื่นบน identity เดียวกัน, login LINE ได้ actor_id ว่าง, เชื่อมใหม่ 200 (470 ms)
+      ✓ LINE อย่างเดียว → 400 LINE_UNLINK_LAST_METHOD ยังเชื่อมอยู่, password_login = false (321 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY ยังเชื่อมอยู่ และไม่ค้าง lock (5472 ms)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (171 ms)
+      ✓ emailpass + LINE → DELETE 200 ลบ key ของ actor นี้ คง key ของ actor อื่นบน identity เดียวกัน, login LINE ได้ actor_id ว่าง, เชื่อมใหม่ 200 (434 ms)
+      ✓ LINE อย่างเดียว → 400 LINE_UNLINK_LAST_METHOD ยังเชื่อมอยู่, password_login = false (305 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY ยังเชื่อมอยู่ และไม่ค้าง lock (5433 ms)
+Tests:       32 passed, 32 total
+### line-auth.spec.ts
+      ✓ POST|GET /auth/user/line → 400 not_allowed (284 ms)
+      ✓ token customer จาก LINE เรียก POST /auth/line/user → ≥ 400 จำนวน user ไม่เปลี่ยน (272 ms)
+      ✓ POST /auth/user/emailpass ของแอดมิน → 200; POST /auth/customer/emailpass → 200 (457 ms)
+      ✓ id_token ที่ mock ยอมรับ → 200 token actor_id ว่าง, auth_provider line (184 ms)
+      ✓ mock ตอบ 400 (หมดอายุ / aud ไม่ตรง) → 401 (145 ms)
+      ✓ POST /auth/customer/line/callback → 401 (147 ms)
+      ✓ identity LINE ไม่มีอีเมล → 400 LINE_EMAIL_NOT_VERIFIED ไม่มี customer; ตั้งอีเมลใน DB แล้ว token เดิม → 200 (178 ms)
+      ✓ token emailpass ที่ยังไม่มี customer → 200 (เดิม) (222 ms)
+Tests:       8 passed, 8 total
+### line-link.spec.ts -t 'LINE-N2|พร้อมกัน' ซ้ำ 5 รอบ: 6 passed ทุกรอบ
+
+## 7. unit backend (ทั้งชุด)
+Test Suites: 155 passed, 155 total
+Tests:       3082 passed, 3082 total
+
+## 8. pnpm lint && pnpm typecheck: ผ่าน (exit 0); backend build + storefront build ผ่าน

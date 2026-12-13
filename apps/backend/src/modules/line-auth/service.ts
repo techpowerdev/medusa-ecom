@@ -90,16 +90,18 @@ class LineAuthProviderService extends AbstractAuthModuleProvider {
     const owned = this.ownedMetadata_(payload, body.friend_flag)
     const entity_id = payload.sub as string
 
-    let existing: AuthIdentityDTO
-    try {
-      existing = await authIdentityService.retrieve({ entity_id })
-    } catch (error) {
-      if ((error as MedusaError).type !== MedusaError.Types.NOT_FOUND) {
-        throw error
-      }
+    let existing = await this.findIdentity_(entity_id, authIdentityService)
+    if (!existing) {
       // identity ใหม่ — ยังไม่มีใครเขียน user_metadata จึงไม่ต้อง lock (กฎ 4a)
-      const authIdentity = await authIdentityService.create({ entity_id, user_metadata: owned })
-      return { success: true, authIdentity }
+      try {
+        const authIdentity = await authIdentityService.create({ entity_id, user_metadata: owned })
+        return { success: true, authIdentity }
+      } catch (error) {
+        // LINE-N2: token เดียวกันพร้อมกัน → อีกคำขอสร้าง identity ไปก่อน (unique ของ provider_identity) → ทำแบบ identity เดิม
+        // ยังไม่มี identity = ล้มด้วยเหตุอื่น ส่งต่อ (Auth module ตอบ success: false เอง)
+        existing = await this.findIdentity_(entity_id, authIdentityService)
+        if (!existing) throw error
+      }
     }
 
     // กฎ 4a: key เดียวกับ workflow (link / confirm-line-email) — อ่าน user_metadata ใหม่ใน lock แล้ว merge เฉพาะ key ของ provider
@@ -127,6 +129,16 @@ class LineAuthProviderService extends AbstractAuthModuleProvider {
       return { success: false, error: LINE_AUTH_BUSY }
     }
     return { success: true, authIdentity }
+  }
+
+  // identity ของ LINE user นี้ หรือ null ถ้ายังไม่มี
+  protected async findIdentity_(entity_id: string, svc: AuthIdentityProviderService): Promise<AuthIdentityDTO | null> {
+    try {
+      return await svc.retrieve({ entity_id })
+    } catch (error) {
+      if ((error as MedusaError).type !== MedusaError.Types.NOT_FOUND) throw error
+      return null
+    }
   }
 
   // กฎ 3: POST verify ด้วย id_token + client_id, timeout 10 วิ; ล้ม → null (log เฉพาะประเภทเหตุ — กฎ 6)
