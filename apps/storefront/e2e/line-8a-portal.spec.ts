@@ -219,20 +219,59 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
   })
 })
 
-// review #819: portal ยังไม่มีการเชื่อม LINE (LINE-8b) — `intent=link` บนหน้า LINE ของ portal ต้องล้มก่อนโหลด LIFF
-// (กันการ resolve ร่วมกับ LINE-7 ที่ทำให้หน้า portal เรียก linkLineAccount ของ customer)
-test("หน้า LINE ของ portal + intent=link → line-login-error ทันที ไม่โหลด LIFF ไม่แลก id_token", async ({ page, context, step }) => {
+// review #819 → LINE-8b: หน้า LINE ของ portal + `intent=link` เชื่อมกับ affiliate ของ session portal เท่านั้น (route `/affiliate/me/line`)
+// ไม่ใช่ customer ของ session ร้านในเครื่องเดียวกัน (route `/store/customers/me/line`) — ไม่มี session portal → login portal ก่อนโหลด LIFF
+test("หน้า LINE ของ portal + intent=link: เชื่อมกับ affiliate (ไม่ใช่ customer ของ session ร้าน); ไม่มี session portal → login portal ไม่โหลด LIFF", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+}) => {
+  const admin = await adminHeaders(request)
+  const key = await publishableKey(request, admin)
+  const customer = await createCustomer(request, key)
+  await context.addCookies([{ name: "_medusa_jwt", value: customer.token, url: baseURL! }])
   await probeLiffLoaded(context)
-  await installLiffStub(context, { inClient: true, idToken: lineUser("ลิงก์ portal", uniqueEmail("link")).idToken })
+  const line = lineUser("ลิงก์ portal", uniqueEmail("link"))
+  await installLiffStub(context, { inClient: false, idToken: line.idToken, login: "success" })
+  const customerLinked = async () => {
+    const res = await request.get(`${BACKEND_URL}/store/customers/me/line`, {
+      headers: { authorization: `Bearer ${customer.token}`, "x-publishable-api-key": key },
+    })
+    expect(res.status(), "อ่านสถานะ LINE ของ customer ได้").toBe(200)
+    return (await res.json()).linked as boolean
+  }
 
-  await step("intent=link → ข้อความล้ม (failed) และปุ่มลองใหม่ ไม่มี session", async () => {
+  await step("มีแค่ session ร้าน → หน้า login ของ portal พร้อม return_to; ไม่โหลด LIFF ไม่แลก id_token; customer ไม่ถูกเชื่อม", async () => {
     await page.goto(`/${CC}/affiliate/line?intent=link`)
-    await expect(page.getByTestId("line-login-error-wrapper")).toHaveAttribute("data-reason", "failed", { timeout: 30_000 })
-    await expect(page.getByTestId("line-retry-button")).toBeVisible()
-    await expect(page.getByTestId("line-back-to-profile")).toHaveCount(0)
+    await expect(page.getByTestId("affiliate-login-page")).toBeVisible({ timeout: 30_000 })
+    const url = new URL(page.url())
+    expect(url.pathname).toBe(`/${CC}/affiliate/login`)
+    expect(url.searchParams.get("return_to")).toBe(`/${CC}/affiliate/line?intent=link`)
     expect(await liffLoadedPages(page), "ไม่โหลด LIFF").toEqual([])
     expect(await liffCalls(page), "ไม่เรียก LIFF").toEqual([])
     expect(await cookieOf(context, AFFILIATE_JWT), "ไม่มี _affiliate_jwt").toBeUndefined()
+    expect(await jwtCookie(context), "session ร้านเดิม").toBe(customer.token)
+    expect(await customerLinked(), "customer ไม่ถูกเชื่อม").toBe(false)
+  })
+
+  await step("มี session portal → เชื่อมกับ affiliate แล้วกลับ Profile ของ portal; customer ยังไม่เชื่อม และ session ทั้งสองไม่เปลี่ยน", async () => {
+    const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-l8b-route" })
+    const auth = await request.post(`${BACKEND_URL}/auth/affiliate/emailpass`, {
+      data: { email: affiliate.email, password: affiliate.password },
+    })
+    expect(auth.status(), "login affiliate ผ่าน API").toBe(200)
+    const affiliateToken = (await auth.json()).token as string
+    await context.addCookies([{ name: AFFILIATE_JWT, value: affiliateToken, url: baseURL! }])
+    await page.goto(`/${CC}/affiliate/line?intent=link`)
+    await expect(page).toHaveURL((u) => u.pathname === `/${CC}/affiliate/profile`, { timeout: 30_000 })
+    await expect(page.getByTestId("affiliate-line-link-status")).toHaveAttribute("data-linked", "true", { timeout: 15_000 })
+    const res = await request.get(`${BACKEND_URL}/affiliate/me/line`, { headers: { authorization: `Bearer ${affiliateToken}` } })
+    expect(await res.json(), "affiliate เชื่อมแล้ว").toEqual({ linked: true, password_login: true })
+    expect(await customerLinked(), "customer ไม่ถูกเชื่อม (ไม่ได้เรียก route ของ customer)").toBe(false)
+    expect((await cookieOf(context, AFFILIATE_JWT))?.value, "session portal เดิม (ไม่ออก token ใหม่)").toBe(affiliateToken)
+    expect(await jwtCookie(context), "session ร้านเดิม").toBe(customer.token)
     expect(await cookieOf(context, PENDING_COOKIE), "ไม่มี _line_affiliate_pending").toBeUndefined()
   })
 })

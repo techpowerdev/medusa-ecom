@@ -88,6 +88,22 @@ describe("affiliateLogin (กฎ 94 แถว 26i login)", () => {
     await expect(affiliateLogin(null, form({ email: "ann@example.com", password: "pw" }))).rejects.toThrow("NEXT_REDIRECT")
     expect(redirectTo).toHaveBeenCalledWith("/th/affiliate")
   })
+
+  // LINE-8b: หน้า LINE ของ portal `intent=link` โดยไม่มี session → login แล้วกลับมาเชื่อมต่อ; `return_to` อื่น (allow-list) → /<cc>/affiliate เดิม
+  it("LINE-8b: return_to = หน้า LINE ของ portal intent=link → redirect กลับไปเชื่อม; ค่าอื่น → /<cc>/affiliate", async () => {
+    clientFetch.mockImplementation(async (p: string) => (p.startsWith("/auth/") ? { token: "tok" } : { affiliate: {} }))
+    const { affiliateLogin } = await import("@lib/data/affiliate-portal")
+    await expect(
+      affiliateLogin(null, form({ email: "ann@example.com", password: "pw", return_to: "/th/affiliate/line?intent=link" }))
+    ).rejects.toThrow("NEXT_REDIRECT")
+    expect(redirectTo).toHaveBeenLastCalledWith("/th/affiliate/line?intent=link")
+    for (const bad of ["//evil.example", "/th/affiliate/line?intent=login", "/th/account"]) {
+      await expect(affiliateLogin(null, form({ email: "ann@example.com", password: "pw", return_to: bad }))).rejects.toThrow(
+        "NEXT_REDIRECT"
+      )
+      expect(redirectTo).toHaveBeenLastCalledWith("/th/affiliate")
+    }
+  })
 })
 
 describe("affiliateRegister (กฎ 94 แถว 26i สมัคร)", () => {

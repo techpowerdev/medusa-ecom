@@ -1,0 +1,39 @@
+# LINE-8b — portal: เชื่อม/ยกเลิก LINE ใน Profile + ปุ่ม LINE รวมเป็น component เดียว (spec 11 AC-341) — ผล test ในเครื่อง 2026-12-13T01:54Z
+# backend medusa start (production build) :9167 (DB medusa_builder_line8b, ไม่มี Redis), verify จำลอง tools/line-mock :4167,
+# storefront next build+start :8167 (NEXT_PUBLIC_LINE_LOGIN_ENABLED=true, NEXT_PUBLIC_LIFF_STUB=true แบบ CI); base = develop 7fbdbc85
+
+## vitest (unit ที่เกี่ยวข้อง: util line-link, server action line-link (actor), component LineLink จริง + AlertDialog, affiliateLogin return_to)
+ Test Files  4 passed (4)
+      Tests  79 passed (79)
+
+## vitest ทั้งชุด storefront
+ Test Files  225 passed (225)
+      Tests  3176 passed (3176)
+
+## playwright --project=unit (static guards)
+  366 passed (7.9s)
+
+## pnpm lint && pnpm typecheck
+  lint: 0 errors (warnings เดิมของ repo; ไฟล์ที่แตะไม่มี warning ใหม่ — 5 unused eslint-disable ใน line-link/index.tsx มีตั้งแต่ LINE-7)
+  typecheck: backend + storefront Done
+  next build (env แบบ CI e2e): สำเร็จ
+
+## computed style ของปุ่ม LINE (CLAUDE.md: วัดค่าที่ render จริง) — base build (7fbdbc85) เทียบ build ของ PR นี้
+# line-login-button (/th/account), affiliate-line-login-button (/th/affiliate/login), line-link-button (/th/account/profile) × viewport 1280/375
+# 23 property ของปุ่ม + ลูกทุกตัว (icon, เส้นคั่น, ข้อความ) + ::before → diff: IDENTICAL (ไม่มีค่าต่าง)
+
+## e2e LINE (chromium, retries=0): line-8b-portal-profile-link, line-8a-portal (test intent=link ที่ปรับ), line-7, line-6a, line-6b, line-6c-liff-state
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:224:5 › หน้า LINE ของ portal + intent=link: เชื่อมกับ affiliate (ไม่ใช่ customer ของ session ร้าน); ไม่มี session portal → login portal ไม่โหลด LIFF
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:90:7 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อม (intent=link) → เชื่อมแล้ว + scope note → ออกจากระบบ → login LINE ของ portal ได้บัญชีเดิม → ยกเลิก + ยืนยัน → ยกเลิกแล้ว
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ALREADY_LINKED → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ID_TOKEN_INVALID → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:208:5 › กฎ 20: LINE ที่ผูก customer อยู่แล้วเชื่อมกับ affiliate ได้ (actor คนละชนิดบน identity เดียว) — customer ไม่ถูกแตะ
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:235:5 › ไม่มี session portal: หน้า LINE ของ portal intent=link → login portal (ไม่เรียก LIFF) แล้วกลับมาเชื่อมได้
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:264:5 › AC-341: affiliate ที่ใช้ LINE อย่างเดียว → affiliate-line-unlink-blocked ไม่มีปุ่มยกเลิก
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:347:5 › ปุ่ม LINE ทุกจุด (ร้าน/portal × ล็อกอิน/เชื่อม) หน้าตาเท่าเดิม
+  ทั้ง 6 ไฟล์ (รวม line-6a/6b/6c/7/8a ที่ไม่ได้แสดงรายชื่อ): 46 passed (22.5s), 0 failed
+
+## e2e ที่อ้างหน้าที่แก้ (Profile/login/หน้า LINE ของ portal, โปรไฟล์/หน้า login ของร้าน: af-28, affiliate-*, core-22/23/23b/23c/103, sfui-*, store-content, thai-ui-account) — 33 ไฟล์
+# รอบแรก: 118 passed, 2 skipped (ตามเงื่อนไข skip ใน spec), 10 failed — 4 ตัว ENOENT ไฟล์ trace (รัน --project=unit พร้อมกันจนลบ test-results/), 6 ตัวที่ /store และ /search
+# (search index "product" ของ DB ในเครื่องยังไม่ migrate — ไม่เกี่ยวกับ PR นี้) → db:migrate + restart backend แล้วรันไฟล์ที่ล้มซ้ำ:
+  rerun 7 ไฟล์ (affiliate-portal, core-103, core-22, sfui-19, sfui-21-heading, sfui-25a, store-content): 37 passed, 2 skipped (1.4m), 0 failed

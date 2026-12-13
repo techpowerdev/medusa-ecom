@@ -11,7 +11,7 @@ import { STORE_NAME } from "@lib/store-content"
 import { getLineLinkStatus } from "@lib/data/line-link"
 import { isLineLoginEnabled } from "@lib/util/line-login"
 import { readLineLinkFlash } from "@lib/util/line-link"
-import LineLink from "@modules/account/components/line-link"
+import LineLink from "@modules/line/components/line-link"
 
 export const metadata: Metadata = {
   title: "โปรไฟล์",

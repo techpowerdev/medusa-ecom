@@ -19,6 +19,17 @@ export const getAuthHeaders = async (): Promise<
 }
 
 // CORE-102 (review #691 nit 2): marker ที่ `app/api/session-expired/route.ts` ตั้งเมื่อตรวจซ้ำแล้ว token ไม่ใช่ 401
+// LINE-8b: header ของ session portal (`_affiliate_jwt` — AF-8a) สำหรับ action ที่ใช้ร่วมกับร้าน (`line-link.ts`)
+// ไม่มี token → `{}` (ผู้เรียกไม่ตกไปใช้ `_medusa_jwt`)
+export const getAffiliateAuthHeaders = async (): Promise<{ authorization: string } | Record<string, never>> => {
+  try {
+    const token = (await nextCookies()).get("_affiliate_jwt")?.value
+    return token ? { authorization: `Bearer ${token}` } : {}
+  } catch {
+    return {}
+  }
+}
+
 export const hasSessionCheckMarker = async (): Promise<boolean> => {
   try {
     const cookies = await nextCookies()

@@ -21,13 +21,19 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 // LINE-6b: LINE ยังไม่มีบัญชี → server action สมัคร (13c) แล้วคืนปลายทาง (`line/complete` หรือหน้า login `line_error`) — ไปแบบเดียวกับสำเร็จ
 // LINE-8a: `actor="affiliate"` = หน้า LINE ของ portal (LIFF ID เดียวกัน) — แลกที่ `/auth/affiliate/line` ลิงก์อีเมลไปหน้า login ของ portal
 // LINE-7: `intent=link` → เชื่อม LINE กับ customer ที่ล็อกอินอยู่ (กฎ 10, 12c) ด้วย id_token + friend_flag แล้วกลับโปรไฟล์ (`line=linked`/`line_error=<code>`)
-// — เฉพาะหน้าร้าน (`actor="customer"`); portal + `intent=link` ล้มก่อนโหลด LIFF จนกว่า LINE-8b
+// LINE-8b: portal + `intent=link` → เชื่อมกับ affiliate ที่ล็อกอินอยู่ (`/affiliate/me/line` ด้วย `_affiliate_jwt` เดิม — ไม่ล็อกอินแทน/ไม่สลับ session,
+// ไม่แตะ session ของร้าน) แล้วกลับ Profile ของ portal; หน้า (server) ตรวจ session ของ actor ก่อนโหลด LIFF
 
 type Props = { countryCode: string; path: string[]; intent: string | null; returnTo: string | null; actor?: LineActor }
 
 const ACTOR_PAGE = {
-  customer: { exchange: loginWithLine, title: "เข้าสู่ระบบด้วย LINE", emailLogin: "/account" },
-  affiliate: { exchange: loginAffiliateWithLine, title: "เข้าสู่ระบบแอฟฟิลิเอตด้วย LINE", emailLogin: "/affiliate/login" },
+  customer: { exchange: loginWithLine, title: "เข้าสู่ระบบด้วย LINE", emailLogin: "/account", profile: "/account/profile" },
+  affiliate: {
+    exchange: loginAffiliateWithLine,
+    title: "เข้าสู่ระบบแอฟฟิลิเอตด้วย LINE",
+    emailLogin: "/affiliate/login",
+    profile: "/affiliate/profile",
+  },
 } as const
 
 type Failure = Extract<LineLoginFailure, "cancelled" | "failed" | "busy">
@@ -47,7 +53,7 @@ const takeLoginAttempt = () => {
 const LineLogin = ({ countryCode, path, intent, returnTo, actor = "customer" }: Props) => {
   const page = ACTOR_PAGE[actor]
   const exchange = page.exchange
-  const linking = actor === "customer" && intent === "link"
+  const linking = intent === "link"
   const [status, setStatus] = useState<Status | null>(null)
   const liffRef = useRef<LiffClient | null>(null)
   const started = useRef(false)
@@ -91,7 +97,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo, actor = "customer" }: 
       const friendFlag = await readFriendFlag(liff)
       if (linking) {
         // ผลทั้งสำเร็จและล้มแสดงที่โปรไฟล์ — 12d/12g: ไม่ทิ้ง token ของ LINE ใน browser ภายนอกทั้งสองทาง
-        const { redirectTo } = await linkLineAccount({ idToken, countryCode, friendFlag })
+        const { redirectTo } = await linkLineAccount({ idToken, countryCode, friendFlag, actor })
         if (!liff.isInClient()) liff.logout()
         window.location.replace(redirectTo)
         return
@@ -104,7 +110,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo, actor = "customer" }: 
     }
 
     run().catch(() => fail("failed"))
-  }, [countryCode, path, intent, returnTo, fail, login, exchange, linking])
+  }, [countryCode, path, intent, returnTo, fail, login, exchange, linking, actor])
 
   const retry = () => {
     const liff = liffRef.current
@@ -145,7 +151,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo, actor = "customer" }: 
       )}
       <Button asChild variant="link">
         {linking ? (
-          <LocalizedClientLink href="/account/profile" data-testid="line-back-to-profile">
+          <LocalizedClientLink href={page.profile} data-testid="line-back-to-profile">
             กลับไปหน้าโปรไฟล์
           </LocalizedClientLink>
         ) : (

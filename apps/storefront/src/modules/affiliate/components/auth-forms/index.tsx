@@ -11,6 +11,7 @@ import {
   affiliateRegisterSchema,
 } from "@lib/forms/affiliate"
 import { useActionForm } from "@lib/hooks/use-action-form"
+import { RETURN_TO_PARAM } from "@lib/util/login-return"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import PasswordInput from "@modules/common/components/password-input"
@@ -34,7 +35,8 @@ const ariaOf = (fieldState: ControllerFieldState, errorId: string) => ({
   "aria-describedby": fieldState.invalid ? errorId : undefined,
 })
 
-export default function AffiliateAuthForms({ countryCode }: { countryCode: string }) {
+// LINE-8b: `returnTo` = หน้า LINE ของ portal `intent=link` (ตรวจแล้วที่หน้า login) — ส่งต่อใน hidden input ของฟอร์ม login เท่านั้น
+export default function AffiliateAuthForms({ countryCode, returnTo }: { countryCode: string; returnTo?: string | null }) {
   const id = useId()
   const login = useActionForm({
     schema: affiliateLoginSchema,
@@ -64,6 +66,7 @@ export default function AffiliateAuthForms({ countryCode }: { countryCode: strin
           เข้าสู่ระบบแอฟฟิลิเอต
         </h1>
         <input type="hidden" name="countryCode" value={countryCode} />
+        {returnTo && <input type="hidden" name={RETURN_TO_PARAM} value={returnTo} />}
         <Controller
           name="email"
           control={login.form.control}
