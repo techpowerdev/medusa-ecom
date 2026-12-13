@@ -38,3 +38,10 @@ test-results/sfui-24c-line-rows-AC-202--d0cdb-ม่มีแถวส่วน�
 
 ## 6. pnpm lint && pnpm typecheck
 lint: 0 errors (warning เดิม) · typecheck: ผ่าน
+
+## 7. แก้ตาม review #829 (2026-12-14)
+- step คำตอบ B ที่มาช้า: ปล่อยด้วยข้อมูลว่าง → X คง ฿800, Z null; mutation ตัด guard (alive + s.key === key) → test A→B→C ล้ม
+- listVariantIdsByProduct คืน {} → fresh = {} (ไม่ยิง action, ไม่ค้างราคาที่คงไว้); mutation กลับเป็น return เดิม → test แรกล้ม
+- unit storefront: Tests  3180 passed (3180)
+- e2e fs14 ทั้งไฟล์: 5 passed (1.2m) · :203 + :294 --repeat-each=20: 40 passed (2.1m)
+- lint 0 error · typecheck ผ่าน

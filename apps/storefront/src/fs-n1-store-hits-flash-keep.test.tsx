@@ -168,9 +168,16 @@ describe("FS-N1 การ์ด /store คงราคา flash ระหว่�
     expect(regularPrice("x")).not.toBeNull()
     expect(flashPrice("z")).toBe("฿800")
 
+    // ชุดใหม่ที่ไม่พบสินค้าใน /store/products → ไม่ยิงข้อมูล flash และไม่ค้างราคาที่คงไว้
+    await show(["z", "w"])
+    expect(flashPrice("z")).toBe("฿800")
+    await settle(listCalls[3], {})
+    expect(flashPrice("z")).toBeNull()
+    expect(flashCalls).toHaveLength(2)
+
     await show([])
     expect(container.querySelector('[data-testid="flash-price"]')).toBeNull()
-    expect(listCalls).toHaveLength(3)
+    expect(listCalls).toHaveLength(4)
     expect(flashCalls).toHaveLength(2)
   })
 
@@ -196,8 +203,9 @@ describe("FS-N1 การ์ด /store คงราคา flash ระหว่�
     expect(flashPrice("x")).toBe("฿800")
     expect(flashPrice("z")).toBeNull()
 
-    // คำตอบของ B ที่มาช้าไม่ถูกใช้
-    await settle(flashCalls[1], flashData(["x", "y"]))
+    // คำตอบของ B ที่มาช้าไม่ถูกใช้ (ข้อมูลว่าง — ถ้าถูกใช้ X จะหลุดราคาที่คงไว้)
+    await settle(flashCalls[1], flashData([]))
+    expect(flashPrice("x")).toBe("฿800")
     expect(flashPrice("z")).toBeNull()
 
     await settle(flashCalls[2], flashData(["z"]))

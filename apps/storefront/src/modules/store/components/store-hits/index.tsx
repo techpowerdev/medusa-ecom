@@ -160,14 +160,20 @@ function useHitFlashPrices(regionId: string, productIds: string[]) {
     let alive = true
     // FS-18 (กฎข้อ 23c): ยิงข้อมูล flash ด้วย variant ของชุดนี้เท่านั้น 1 ครั้ง; ชุดที่ถูกแทนแล้ว (alive = false) ไม่ยิง/ไม่ใช้ผล
     listVariantIdsByProduct(idsKey.split(",")).then(async (byProduct) => {
-      if (!alive || !Object.keys(byProduct).length) {
+      if (!alive) {
         return
       }
-      const data = await getActiveFlashSales(
-        regionId,
-        Object.values(byProduct).flat()
-      )
-      const fresh = cardFlashPrices(data, byProduct, Date.now())
+      // ไม่พบสินค้าของชุดนี้ → รู้แล้วว่าไม่มีราคา flash (ไม่ยิง action เปล่า และไม่ค้างราคาที่คงไว้)
+      const fresh = Object.keys(byProduct).length
+        ? cardFlashPrices(
+            await getActiveFlashSales(
+              regionId,
+              Object.values(byProduct).flat()
+            ),
+            byProduct,
+            Date.now()
+          )
+        : NO_PRICES
       if (alive) {
         setState((s) => (s.key === key ? { ...s, fresh } : s))
       }
@@ -175,7 +181,7 @@ function useHitFlashPrices(regionId: string, productIds: string[]) {
     return () => {
       alive = false
     }
-  }, [regionId, idsKey, key])
+  }, [regionId, key])
 
   return state.key === key ? state.fresh ?? state.kept : NO_PRICES
 }
