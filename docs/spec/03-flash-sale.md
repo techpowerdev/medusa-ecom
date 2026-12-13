@@ -1067,6 +1067,66 @@ Goal (owner's words): การ์ด group buy หน้าแรกแสด�
 - ตัวเลือกที่เสนอ: ก คงราคา + การ์ดกลุ่มบอกว่าแฟลชเซลถูกกว่า · ข ซ่อนการ์ดกลุ่มระหว่าง flash · **ค ไม่แก้ (owner เลือก)** · ง เปลี่ยนกติกาเงิน
 - ผล: ทั้งสองการ์ดคงตามเดิม; ถ้าไม่ต้องการให้ลูกค้าเห็นสองราคา admin เลี่ยงตั้งสินค้าเดียวกันในแคมเปญ flash และ group buy ที่ช่วงเวลาซ้อนกัน (ไม่มี guard ในระบบ)
 
+## Follow-up รอบ 61 — FS-N1 flaky `flash-sale-fs14.spec.ts:203` (AC-20 375px) (owner อนุมัติรอบ 61 กลุ่ม A 2026-12-14)
+Status: draft — **รอ Q-R61-1** (แก้หน้าด้วยหรือแก้ test อย่างเดียว) · ตรวจบน develop `969c53b8` · ใช้เลขกฎข้อ 53 (ว่างจากรอบ 59) · AC-364–365
+Goal (owner's words — ผ่าน session หลัก): แก้ flaky `e2e/flash-sale-fs14.spec.ts:203` (CI #819) — หาสาเหตุจริงจากโค้ด ถ้าเป็นบั๊กของหน้าให้ระบุ
+Out of scope: ลำดับผลค้นหาของ backend (tie ของคะแนน), flaky ตัวอื่นใน backlog
+
+### สิ่งที่พบจากโค้ด (planner — ยังไม่ได้เห็น log/trace ของ #819 เพราะ planner ไม่มี `gh`)
+- test (`e2e/flash-sale-fs14.spec.ts:209-228`) รอ `flash-original-price` ของการ์ด X visible แล้วค่อย `x.evaluate(...)` ซึ่งใช้
+  `el.querySelector('[data-testid="flash-price"]')!` — comment บรรทัด 215 สมมติว่า "ไม่มี element = ล้มเพราะ toBeVisible ด้านบนแล้ว" แต่ evaluate เป็นการ resolve locator **ครั้งใหม่**
+  ถ้าราคา flash หายไประหว่างสองจังหวะ evaluate จะ throw `TypeError` (null) ไม่ใช่ล้มที่ assertion ของ overflow
+- หน้า `/store` (`modules/store/components/store-hits/index.tsx:130-157` `useHitFlashPrices`) — **ราคา flash หายชั่วคราวได้จริง (พฤติกรรมของหน้า ลูกค้าเห็น)**: เมื่อชุด hit เปลี่ยน
+  (`idsKey = productIds.join(",")` — รวมถึงแค่**สลับลำดับ** X,Y → Y,X หรือ hit ใหม่ที่มีสินค้าเดิมอยู่) input ของ `useCardFlashPrices` เป็น `NO_HITS` ทันที → `useCardFlashPrices`
+  (`products/components/flash-sale/index.tsx:133`) คืน `NO_PRICES` → **ทุกการ์ดกลับเป็นราคาปกติ** จนกว่า server action 2 ตัว (`listVariantIdsByProduct` แล้ว `getActiveFlashSales`) ตอบ
+  → การ์ด X กระพริบ ฿800/฿1,000 → ฿1,000 → ฿800 (ตั้งใจของ FS-18 กฎข้อ 23c คือ "ไม่ส่งชุด variant เก่า" — ไม่ได้ต้องการให้ราคาที่รู้แล้วหาย)
+- test เองบันทึกว่าผลค้นหาของ `/store` render ใหม่และสลับตำแหน่งการ์ดได้ (comment `:214`; CORE-75 `docs/evidence/core/CORE-75-tests.txt:74` "fs14 375px race การ์ด re-render")
+- `/search` และ PLP render ราคา flash ฝั่ง server (`search/page.tsx` ใช้ `getCardFlashPrices`) — ไม่มีกลไกนี้ จึงคาดว่า step ที่ล้มคือ "/store"
+- **ต้องยืนยันก่อนแก้** (ขั้นแรกของ FS-N1): error จริงของ #819 จาก `gh run view <run> --log-failed` และ HTML report ใน artifact `e2e-evidence-<shard>` (เก็บ 14 วัน — หมดราว 2026-12-27);
+  ตรงกับ `TypeError`/`Cannot read properties of null` ใน step "/store" → ทำตามกฎข้อ 53; **ไม่ตรง → หยุดและรายงาน planner** (ห้ามแก้แบบเดา)
+
+### What Medusa already gives us (รอบ 61)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ราคา flash บนการ์ด `/store` | — (ของเรา: FS-14/FS-18 `useHitFlashPrices` + `useCardFlashPrices`) | extend hook เดิม |
+
+### Data model / Workflows / API routes / Admin UI
+none
+
+### Business rules (รอบ 61)
+53. (FS-N1 — ถ้า Q-R61-1 = ก) `/store` ระหว่างรอข้อมูล flash ของชุด hit ใหม่: สินค้าที่อยู่ทั้งในชุดก่อนหน้าและชุดใหม่คงราคา flash (หรือป้าย sold out) ที่ได้ล่าสุด; สินค้าที่เพิ่งเข้ามาแสดงราคาปกติ
+    จนข้อมูลมา; เมื่อข้อมูลชุดใหม่มา → ใช้ข้อมูลชุดใหม่ทั้งหมด (สินค้าที่ไม่อยู่ใน flash แล้ว → ราคาปกติ); ชุดใหม่ว่าง → ไม่มีราคา flash · กฎข้อ 23c คงเดิม (ไม่ยิงด้วยชุด variant เก่า,
+    ยิง 1 ครั้งต่อชุดใหม่) · ไม่มี state/abstraction ใหม่นอก `store-hits/index.tsx` (กรองค่าเดิมด้วย id ของชุดปัจจุบัน)
+    - 53a test 375px วัดใน `expect(...).toPass` / `expect.poll`: element ราคาไม่มี ณ จังหวะวัด = ผลวัดที่ไม่ผ่าน (retry) ไม่ใช่ `TypeError`; ลบ non-null assertion และ comment ที่สมมติผิด
+
+### Acceptance criteria (รอบ 61)
+- AC-364 (FS-N1, กฎข้อ 53 — เฉพาะ Q-R61-1 = ก) unit Vitest ใหม่ `src/fs-n1-store-hits-flash-keep.test.tsx` (render `StoreHits` ของจริง, mock `useHits`/`useInstantSearch`/`useSearchSettled`,
+  `listVariantIdsByProduct`, `getActiveFlashSales` แบบ promise ที่ test ปล่อยเอง): ชุด [X, Y] ได้ราคา flash ของ X แล้ว → rerender เป็น [Y, X] ขณะ action ยังไม่ตอบ → การ์ด X ยังมี `flash-price` "฿800";
+  rerender เป็น [X, Z] → X คง `flash-price`, Z แสดง `price`; ปล่อยข้อมูลชุดใหม่ที่ไม่มี X ใน flash → X ไม่มี `flash-price`; ชุดว่าง → ไม่มี `flash-price`; `getActiveFlashSales` ถูกเรียกด้วย variant
+  ของชุดล่าสุดเท่านั้น (กฎข้อ 23c) — **ล้มบน develop** ก่อน
+- AC-365 (FS-N1, กฎข้อ 53a) e2e `e2e/flash-sale-fs14.spec.ts`: test 375px ไม่มี `!` บน `querySelector` และการวัดอยู่ใน retry; รัน `--repeat-each=20` บน prod build ในเครื่องผ่าน 20/20
+  (บันทึกใน `docs/evidence/flash-sale/FS-N1-tests.txt`) และ AC-25 (`:285`) ยังได้ request ข้อมูล flash 1 ครั้งต่อชุดใหม่
+
+### Test plan (รอบ 61)
+| ระดับ | ไฟล์ | AC |
+|---|---|---|
+| ยืนยันสาเหตุ | log + HTML report ของ #819 (บันทึกใน PR body + `FS-N1-tests.txt`) | — |
+| unit Vitest | ใหม่ `src/fs-n1-store-hits-flash-keep.test.tsx` | AC-364 |
+| e2e | `e2e/flash-sale-fs14.spec.ts` (+ regression: spec ที่อ้าง `/store`/`store-search-input` — grep `e2e/`) | AC-365 |
+
+### Tasks (รอบ 61)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| FS-N1 | ☐ ยืนยันสาเหตุจาก #819 → (ก) `/store` คงราคา flash ของสินค้าที่ยังอยู่ระหว่างรอชุดใหม่ + test วัดแบบ retry (กฎข้อ 53) / (ข) test อย่างเดียว (กฎข้อ 53a) | `apps/storefront/src/modules/store/components/store-hits/index.tsx` (เฉพาะ ก), ใหม่ `src/fs-n1-store-hits-flash-keep.test.tsx` (เฉพาะ ก), `e2e/flash-sale-fs14.spec.ts` | ~30 + ~150 test | AC-364 (ก), AC-365 | PR เอกสารรอบ 61, Q-R61-1 | ✓ ถ้า (ก) — qa ดูการ์ด `/store` 375/1280 ขณะค้นซ้ำ (หน้าเปลี่ยนพฤติกรรม); (ข) — |
+
+∥ ทุก task ของรอบ 61 · ไม่มี task อื่นแตะ `store-hits/index.tsx`/`flash-sale-fs14.spec.ts`
+
+### Open questions (รอบ 61)
+- **Q-R61-1** (block FS-N1) กลไกที่พบ: ราคา flash บนการ์ด `/store` หายเป็นราคาปกติชั่วคราวทุกครั้งที่ชุดผลค้นหาเปลี่ยน (แม้แค่สลับลำดับ) — ลูกค้าเห็นการกระพริบ; ทำให้ test 375px ล้มแบบ `TypeError`:
+  (ก) **[แนะนำ]** แก้หน้า (คงราคาของสินค้าที่ยังอยู่ — กฎข้อ 53) + แก้ test (53a) — ปิดทั้งการกระพริบที่ลูกค้าเห็นและ flaky;
+  (ข) แก้ test อย่างเดียว (53a) — คงการกระพริบไว้ (เดิมเป็นแบบนี้ตั้งแต่ FS-18)
+  — builder ยืนยันสาเหตุจาก log/trace ของ #819 ได้ก่อน owner ตอบ (ไม่ block ขั้นยืนยัน)
+
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน
 - ~~Q1~~ ตัดสินแล้ว (owner, 2026-10-25): flash promotion ที่ยังไม่ได้บันทึก flash config (FS-5) ไม่มี exclusivity rule

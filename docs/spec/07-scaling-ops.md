@@ -1289,6 +1289,59 @@ TDD: AC-311 (1) ล้มบน develop ก่อน · regression: `src/core-10
 ### Open questions (รอบ 59)
 none
 
+## รอบ 61 — OPS-N1 fixture `step` ของ e2e ไม่ค้าง/ไม่บัง error (2026-12-14 — owner อนุมัติรอบ 61 กลุ่ม A)
+Status: accepted (owner 2026-12-14) · ตรวจบน develop `969c53b8` · เลขกฎต่อจากกฎข้อ 31 (รอบ 59) · AC-363
+Goal (owner's words — ผ่าน session หลัก): ทำให้ CI นิ่ง — ทบทวน fixture `step` ที่ถ่าย screenshot ท้ายทุก step (ต้นเหตุ flaky line-6c, LINE-N2)
+Out of scope: flaky อื่นใน backlog (pay-19/pay-27/promptpay-race — คงอยู่ใน ROADMAP backlog), fixture `evidence` (ภาพ evidence ต้องได้จริง — คงให้ล้มเมื่อถ่ายไม่ได้), flaky fs14 → spec 03 FS-N1
+
+### สาเหตุ (`apps/storefront/e2e/support/fixtures.ts:27-44`, `playwright.config.ts`)
+- `step` ถ่าย `page.screenshot()` ใน `finally` ทุก step โดย**ไม่ตั้ง `timeout`** และ config ไม่มี `actionTimeout` → screenshot ที่ชนการเปลี่ยนหน้า (`location.replace` ของ stub LIFF — LINE-N2)
+  รอได้จนหมดเวลาของ test ทั้งตัว
+- screenshot ที่ throw ใน `finally` **แทนที่ error ของ body** → report แสดง error ของ screenshot ไม่ใช่สาเหตุจริง; page ที่ปิดแล้ว (`isClosed`) ก็ throw แบบเดียวกัน
+- LINE-N2 แก้ที่ test (ย้ายการรอ redirect ไป step ถัดไป) — test ใหม่ที่จบ step ด้วยการเปลี่ยนหน้ายังเสี่ยง (บทเรียน CLAUDE.md "e2e: step ของ fixture `step` …")
+
+### What Medusa already gives us (รอบ 61)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ภาพท้าย step ใน report | — (Playwright: `test.step`, `page.screenshot({ timeout })`, `testInfo.attach`) | extend fixture `step` ของเรา (CORE-5) |
+
+### Data model / Workflows / API routes / Admin UI / Storefront
+none (แก้ `e2e/support/fixtures.ts` อย่างเดียว)
+
+### Business rules (รอบ 61)
+32. (OPS-N1) fixture `step` (`e2e/support/fixtures.ts`): ภาพท้าย step เป็น best-effort — ไม่ทำให้ test ค้าง/ล้ม และไม่บัง error ของ body:
+    - 32a ถ่ายด้วย `page.screenshot({ timeout: 5_000 })` (ค่าคงที่ตัวเดียวในไฟล์); `page.isClosed()` หรือ `about:blank` → ไม่ถ่าย
+    - 32b ถ่ายไม่สำเร็จ → แนบ `step-<nn> <title> (ไม่มีภาพ)` แบบ `text/plain` = `error.name` + ข้อความที่ตัดเหลือ ≤ 200 ตัว (ไม่มี body ของ response/รหัส — กฎข้อ 30d4) แล้วไปต่อ
+    - 32c body throw → error เดิมของ body ถูก throw ออกจาก `step` เสมอ (ทั้งเมื่อภาพสำเร็จและไม่สำเร็จ); body ผ่าน + ภาพไม่สำเร็จ → step ผ่าน
+    - 32d fixture `evidence` ไม่เปลี่ยน (ภาพ evidence ล้ม = test ล้ม)
+    - 32e หลัง OPS-N1 merge บทเรียน CLAUDE.md ข้อ "e2e: step ของ fixture `step` …" ยังคง (ภาพของ step ที่จบด้วยการเปลี่ยนหน้าอาจเป็น "(ไม่มีภาพ)") — session หลักปรับถ้อยคำใน PR ปิดรอบ 61
+
+### Acceptance criteria (รอบ 61)
+- AC-363 (OPS-N1, กฎข้อ 32) unit Playwright ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` (โปรเจกต์ `test:e2e:unit`; page จริงที่ `about:blank` + `page.setContent`, แทน `page.screenshot` ด้วย stub ใน test):
+  (1) stub ตรวจว่าได้ `{ timeout: ≤ 5000 }` แล้ว reject `TimeoutError` → `step` ผ่าน, attachment ชื่อลงท้าย `(ไม่มีภาพ)` ชนิด `text/plain` ยาว ≤ 300 ตัว และ step ถัดไปทำงาน;
+  (2) body throw `Error("body-A")` + stub reject `Error("shot-B")` → `step` reject ด้วยข้อความ `body-A`; (3) body throw `Error("body-A")` + stub สำเร็จ → reject `body-A` และมี attachment `image/png`;
+  (4) `page.close()` ใน body แล้ว body จบปกติ → `step` ผ่าน ไม่เรียก stub; (5) unit เดิมใน `e2e/*.unit.spec.ts` (เช่น `evidence-budget`, `sec-2-*`) ผ่าน
+  และ `e2e/line-6c-liff-state.spec.ts` ผ่าน (regression — ใน CI)
+
+### Non-functional (รอบ 61)
+- เวลา: step ที่ภาพค้างเสียเวลา ≤ 5 วิ แทนที่จะกินเวลาทั้ง test; ไม่เพิ่ม dependency/infra; attachment ไม่มีข้อมูลลูกค้า (สแกน SEC-2b เดิมครอบ)
+
+### Test plan (รอบ 61)
+| ระดับ | ไฟล์ | AC |
+|---|---|---|
+| unit Playwright (`test:e2e:unit`) | ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` | AC-363 |
+| e2e เดิม | ทุก spec ใช้ `step` — CI ชุดเต็ม | AC-363 (5) |
+
+### Tasks (รอบ 61)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| OPS-N1 | ☐ (e2e/CI) fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + ถ่ายไม่ได้แนบ "(ไม่มีภาพ)" (กฎข้อ 32) | `apps/storefront/e2e/support/fixtures.ts`, ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` | ~25 + ~120 test | AC-363 | PR เอกสารรอบ 61 | — |
+
+∥ ทุก task ของรอบ 61 (FS-N1 แก้ `flash-sale-fs14.spec.ts` ไม่แตะ fixture; ถ้า FS-N1 merge ก่อนก็ไม่ชน) · `fixtures.ts` ถูก import โดยทุก e2e → CI รัน e2e ครบทุก shard
+
+### Open questions (รอบ 61)
+none
+
 ## Open questions (รอบ 35)
 - **Q-O6** [**ตอบแล้ว: ก — owner 2026-11-18** (placeholder inline เฉพาะบรรทัด build); ไม่เปลี่ยนคำตัดสินข้อ ก] (พบระหว่างวางแผน: `medusa build` โหลด `medusa-config.ts` → guard ของ ADR-010/OPS-7/OPS-21 throw เมื่อ `NODE_ENV=production` แต่ stage build ของ Dockerfile ไม่มี env → image build ล้มถ้าตั้งแค่ `NODE_ENV`):
   (ก) **[แนะนำ]** placeholder inline เฉพาะบรรทัด build ของ Dockerfile (กฎ b; ไม่มี `ALLOW_TEST_PROVIDERS`) — ไม่แตะโค้ด app/guard/ADR; ผลกระทบ: guard env ตัวใหม่ในอนาคตต้องเพิ่ม placeholder ที่ Dockerfile ด้วย (ลืม → job `docker-worker-mode` แดงทันที ไม่หลุดเงียบ), บรรทัด build ยาวขึ้น ~5 ตัวแปร
