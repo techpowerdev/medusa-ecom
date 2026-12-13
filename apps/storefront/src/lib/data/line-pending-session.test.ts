@@ -30,3 +30,16 @@ describe("ร้าน: setAuthToken / removeAuthToken ล้าง `_line_pendi
     expect(expired("_line_pending")).toBe(true)
   })
 })
+
+// LINE-N3 (owner Q-R60-C1, spec 11 กฎ 13c): อายุ cookie pending 600 วิ (10 นาที) ทั้งสอง actor — ลดช่องเสี่ยงหน้าสมัครค้างบนเครื่องใช้ร่วม
+describe("setLinePendingToken: maxAge 600 วิ", () => {
+  it.each([
+    ["customer", "_line_pending"],
+    ["affiliate", "_line_affiliate_pending"],
+  ] as const)("%s → %s httpOnly maxAge 600", async (actor, name) => {
+    const { setLinePendingToken } = await import("@lib/data/cookies")
+    await setLinePendingToken("tok", actor)
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(set).toHaveBeenCalledWith(name, "tok", expect.objectContaining({ maxAge: 600, httpOnly: true, sameSite: "lax" }))
+  })
+})
