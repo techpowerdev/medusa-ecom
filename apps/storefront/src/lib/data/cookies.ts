@@ -65,6 +65,9 @@ export const getCacheOptions = async (
 // the storefront would see a logged-out, cartless visitor and render a 404 for
 // the checkout page instead of resuming the order. "lax" is sent on top-level
 // GET navigations while still blocking cross-site subrequests.
+// LINE-8a (qa #819 D1, spec 11 กฎ 13a): ตั้งหรือล้าง session ของ customer ทุกทาง (login อีเมล/LINE, สมัคร, signout, กฎ 13a,
+// session หมดอายุ) ลบ `_line_pending` ด้วย — ไม่งั้นบนเครื่องใช้ร่วม คนถัดไปเปิด `account/line/complete` แล้วสมัครบน identity LINE ของคนก่อนได้
+// (ทางสมัครด้วย LINE ตั้ง pending **หลัง** ล้าง session — `startLineSignup`)
 export const setAuthToken = async (token: string) => {
   const cookies = await nextCookies()
   cookies.set("_medusa_jwt", token, {
@@ -73,6 +76,7 @@ export const setAuthToken = async (token: string) => {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
   })
+  await removeLinePendingToken()
 }
 
 export const removeAuthToken = async () => {
@@ -80,6 +84,7 @@ export const removeAuthToken = async () => {
   cookies.set("_medusa_jwt", "", {
     maxAge: -1,
   })
+  await removeLinePendingToken()
 }
 
 // LINE-6b (spec 11 กฎ 13c): token ของ identity LINE ที่ยังไม่มี customer ระหว่างสมัคร (`account/line/complete`) — httpOnly 1800 วิ

@@ -183,6 +183,8 @@ const login = async (email: string, password: string) =>
     })
   ).token
 
+// LINE-8a (qa #819 D1, spec 11 กฎ 13a): ตั้ง/ล้าง session ของ portal ทุกทางลบ `_line_affiliate_pending` ด้วย — กันคนถัดไปบนเครื่องใช้ร่วม
+// เปิด `affiliate/line/complete` แล้วสมัครบน identity LINE ของคนก่อน (ทางสมัครด้วย LINE ตั้ง pending หลัง `clearSession`)
 const setSession = async (token: string) => {
   ;(await nextCookies()).set(AFFILIATE_JWT, token, {
     maxAge: 60 * 60 * 24 * 7,
@@ -190,6 +192,12 @@ const setSession = async (token: string) => {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
   })
+  await removeLinePendingToken("affiliate")
+}
+
+const clearSession = async () => {
+  ;(await nextCookies()).delete(AFFILIATE_JWT)
+  await removeLinePendingToken("affiliate")
 }
 
 // review #755: countryCode มาจาก FormData (ส่งได้แบบไม่มี JS) — ต้องเป็นรหัสประเทศ 2 ตัว (กัน open redirect เช่น `/evil.com` → `//evil.com/affiliate`)
@@ -291,7 +299,7 @@ export async function affiliateRegister(_state: AffiliateAuthState, formData: Fo
 }
 
 export async function affiliateLogout(formData: FormData) {
-  ;(await nextCookies()).delete(AFFILIATE_JWT)
+  await clearSession()
   redirect(`${portalPath(formData)}/login`)
 }
 
@@ -337,7 +345,7 @@ export async function loginAffiliateWithLine(input: LineLoginInput): Promise<Lin
   } catch (error) {
     if (statusOf(error) === 401 && COUNTRY_CODE_RE.test(cc)) {
       // กฎ 13a: LINE ยังไม่มี affiliate → session portal เดิมในเครื่องไม่ใช่ของคนนี้; 13c: ไปสมัคร
-      ;(await nextCookies()).delete(AFFILIATE_JWT)
+      await clearSession()
       await setLinePendingToken(token, "affiliate")
       console.warn("LINE affiliate login", { reason: "signup_required" })
       return { state: "redirect", redirectTo: completePath(cc, destination) }

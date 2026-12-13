@@ -14,7 +14,11 @@ const cookieSet = vi.fn()
 vi.mock("server-only", () => ({}))
 vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: (...a: unknown[]) => medusaFetch(...a) }))
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: (...a: unknown[]) => clientFetch(...a) } } }))
-vi.mock("@lib/data/cookies", () => ({ getAuthHeaders: async () => ({ authorization: "Bearer customer_jwt" }) }))
+// LINE-8a: affiliate-portal ลบ pending ของ LINE เมื่อตั้ง/ล้าง session (qa #819 D1)
+vi.mock("@lib/data/cookies", () => ({
+  getAuthHeaders: async () => ({ authorization: "Bearer customer_jwt" }),
+  removeLinePendingToken: vi.fn(),
+}))
 vi.mock("next/headers", () => ({ cookies: async () => ({ set: cookieSet, get: () => undefined, delete: vi.fn() }) }))
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {

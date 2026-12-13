@@ -129,3 +129,29 @@ line-8a-portal.spec.ts:
   ✓  53 [chromium] › e2e/line-8a-portal.spec.ts:294:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
   ✓  55 [chromium] › e2e/line-8a-portal.spec.ts:345:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
   ✓  56 [chromium] › e2e/line-8a-portal.spec.ts:365:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+
+## รอบแก้ตาม qa #819 (D1 เครื่องใช้ร่วม — pending ของ LINE ค้างหลังคนถัดไปล็อกอิน/ออก) — 2026-12-13
+Red vitest (ก่อนแก้):
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > qa #819 D1: login สำเร็จ → ลบ pending ของ affiliate (สมัครค้างของคนก่อนบนเครื่องเดียวกัน)
+ FAIL  src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > login ด้วยอีเมล/รหัสผ่านสำเร็จ → ลบ pending
+ FAIL  src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > ออกจากระบบ → ลบ `_affiliate_jwt` และ pending
+ FAIL  src/lib/data/line-pending-session.test.ts > ร้าน: setAuthToken / removeAuthToken ล้าง `_line_pending` > ตั้ง session ใหม่ (login อีเมล/LINE/สมัคร) → ลบ pending
+ FAIL  src/lib/data/line-pending-session.test.ts > ร้าน: setAuthToken / removeAuthToken ล้าง `_line_pending` > ออกจากระบบ/ล้าง session (signout, กฎ 13a, session หมดอายุ) → ลบ pending
+      Tests  5 failed | 18 passed (23)
+Red e2e บนโค้ดเดิม (cookies.ts/affiliate-portal.ts ของ cac92f9e): qa #819 D1 portal + ร้าน → 2 failed ('ไม่มี _line_affiliate_pending', 'ไม่มี _line_pending')
+Green: vitest 225 files / 3154 passed; tsc ผ่าน; next build (env แบบ CI) ผ่าน; e2e --project=unit 366 passed; evidence-budget passed
+e2e 16 ไฟล์ (line-8a, line-7, line-6a/6b/6c, affiliate portal เดิม, af-28, sfui-26o, sfui-9e, core-73, core-97, core-103) → 88 passed; core-102 → 8 passed
+line-8a-portal.spec.ts:
+  ✓  57 [chromium] › e2e/line-8a-portal.spec.ts:104:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending
+  ✓  58 [chromium] › e2e/line-8a-portal.spec.ts:143:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending
+  ✓  59 [chromium] › e2e/line-8a-portal.spec.ts:177:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+  ✓  61 [chromium] › e2e/line-8a-portal.spec.ts:191:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+  ✓  63 [chromium] › e2e/line-8a-portal.spec.ts:224:5 › หน้า LINE ของ portal + intent=link → line-login-error ทันที ไม่โหลด LIFF ไม่แลก id_token
+  ✓  65 [chromium] › e2e/line-8a-portal.spec.ts:241:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว
+  ✓  66 [chromium] › e2e/line-8a-portal.spec.ts:268:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+  ✓  69 [chromium] › e2e/line-8a-portal.spec.ts:295:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
+  ✓  71 [chromium] › e2e/line-8a-portal.spec.ts:346:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  73 [chromium] › e2e/line-8a-portal.spec.ts:366:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  74 [chromium] › e2e/line-8a-portal.spec.ts:390:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+  ✓  75 [chromium] › e2e/line-8a-portal.spec.ts:417:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired

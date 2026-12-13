@@ -77,6 +77,13 @@ describe("loginAffiliateWithLine (กฎ 12c, 13a–13c)", () => {
     expect(cookieSet.mock.calls.some(([name]) => name === "_medusa_jwt")).toBe(false)
   })
 
+  it("qa #819 D1: login สำเร็จ → ลบ pending ของ affiliate (สมัครค้างของคนก่อนบนเครื่องเดียวกัน)", async () => {
+    medusaFetch.mockResolvedValue({ token: "tok" })
+    clientFetch.mockResolvedValue({ affiliate: { id: "aff_1" } })
+    await run()
+    expect(removePending).toHaveBeenCalledWith("affiliate")
+  })
+
   it("ไม่มี path → return_to; ค่าไม่ปลอดภัย/หน้า LINE ของ portal → /<cc>/affiliate", async () => {
     medusaFetch.mockResolvedValue({ token: "tok" })
     clientFetch.mockResolvedValue({ affiliate: { id: "aff_1" } })
@@ -268,5 +275,26 @@ describe("affiliateRegister (emailpass) — อีเมลชน affiliate ท�
       error: AFFILIATE_EMAIL_EXISTS_MESSAGE,
       values: { name: "แอน", code: "ann-1", email: "a@x.com" },
     })
+  })
+})
+
+describe("qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate", () => {
+  it("login ด้วยอีเมล/รหัสผ่านสำเร็จ → ลบ pending", async () => {
+    clientFetch.mockResolvedValueOnce({ token: "tok" }).mockResolvedValueOnce({ affiliate: { id: "aff_1" } })
+    const { affiliateLogin } = await import("@lib/data/affiliate-portal")
+    const f = new FormData()
+    for (const [k, v] of Object.entries({ countryCode: "th", email: "a@x.com", password: "pw" })) f.set(k, v)
+    await expect(affiliateLogin(null, f)).rejects.toThrow("NEXT_REDIRECT")
+    expect(sessionSetTo("tok")).toBe(true)
+    expect(removePending).toHaveBeenCalledWith("affiliate")
+  })
+
+  it("ออกจากระบบ → ลบ `_affiliate_jwt` และ pending", async () => {
+    const { affiliateLogout } = await import("@lib/data/affiliate-portal")
+    const f = new FormData()
+    f.set("countryCode", "th")
+    await expect(affiliateLogout(f)).rejects.toThrow("NEXT_REDIRECT")
+    expect(cookieDelete).toHaveBeenCalledWith("_affiliate_jwt")
+    expect(removePending).toHaveBeenCalledWith("affiliate")
   })
 })

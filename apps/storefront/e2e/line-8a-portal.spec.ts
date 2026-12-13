@@ -11,6 +11,7 @@ import { createActiveAffiliate } from "./support/affiliate"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   callsNamed,
+  createLineCustomer,
   installLiffStub,
   lineIdentityMetadata,
   liffCalls,
@@ -379,6 +380,66 @@ test.describe("AC-355 (portal): สถานะเพื่อน OA ส่ง�
       const metadata = await lineIdentityMetadata(affiliate.sub)
       expect(metadata, "identity ยังอยู่").not.toBeNull()
       expect(metadata && "line_friend" in metadata, "ไม่มี line_friend").toBe(false)
+    })
+  })
+})
+
+// qa #819 D1 (spec 11 กฎ 13a, 13c — เครื่องใช้ร่วม): A ทิ้งหน้าสมัครด้วย LINE ไว้ → B ล็อกอินด้วย LINE ของตัวเองบนเครื่องเดียวกัน → B ออกจากระบบ
+// → เปิดหน้า complete ต้องไปหน้า login `line_error=expired` (pending ของ A ถูกลบตอน B ตั้ง/ล้าง session) ไม่ใช่ฟอร์มสมัครของ A
+test.describe("qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป", () => {
+  test("portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired", async ({ page, context, request, step }) => {
+    const b = await createLineAffiliate(request, "d1p")
+    await installLiffStub(page, { inClient: false, idToken: lineUser("เอ ค้างสมัคร", uniqueEmail("d1pa")).idToken, login: "success" })
+
+    await step("A ไปถึงหน้าสมัครของ portal แล้วทิ้งไว้", async () => {
+      await portalLineLogin(page)
+      await expectCompleteForm(page, context)
+    })
+
+    const pageB = await context.newPage()
+    await installLiffStub(pageB, { inClient: false, idToken: b.idToken, login: "success" })
+    await step("B ล็อกอิน portal ด้วย LINE บนเครื่องเดียวกัน → pending ของ A หาย", async () => {
+      await portalLineLogin(pageB)
+      await expect(pageB).toHaveURL((url) => url.pathname === `/${CC}/affiliate`, { timeout: 30_000 })
+      await expectPortalSessionOf(context, b.email)
+    })
+
+    await step("B ออกจากระบบ → เปิดหน้า complete → หน้า login ของ portal line_error=expired", async () => {
+      await pageB.getByTestId("affiliate-logout").click()
+      await expect(pageB).toHaveURL((url) => url.pathname === `/${CC}/affiliate/login`, { timeout: 15_000 })
+      await pageB.goto(`/${CC}/affiliate/line/complete`)
+      await expect(pageB.getByTestId("affiliate-line-login-error-wrapper")).toHaveAttribute("data-reason", "expired", { timeout: 15_000 })
+      await expect(pageB.getByTestId("affiliate-line-complete-form")).toHaveCount(0)
+      expect(await cookieOf(context, PENDING_COOKIE), "ไม่มี _line_affiliate_pending").toBeUndefined()
+    })
+  })
+
+  test("ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired", async ({ page, context, request, step }) => {
+    const key = await publishableKey(request, await adminHeaders(request))
+    const b = await createLineCustomer(request, key)
+    // A: LINE ไม่ส่งอีเมล → หน้าสมัครของร้าน (ฟอร์มอีเมล)
+    await installLiffStub(page, { inClient: false, idToken: lineUser("เอ ค้างสมัครร้าน").idToken, login: "success" })
+
+    await step("A ไปถึง account/line/complete แล้วทิ้งไว้", async () => {
+      await page.goto(`/${CC}/line?intent=login`)
+      await expect(page.getByTestId("line-complete-form")).toBeVisible({ timeout: 30_000 })
+      expect(await cookieOf(context, "_line_pending"), "มี _line_pending ของ A").toBeDefined()
+    })
+
+    const pageB = await context.newPage()
+    await installLiffStub(pageB, { inClient: false, idToken: b.idToken, login: "success" })
+    await step("B ล็อกอินร้านด้วย LINE บนเครื่องเดียวกัน → pending ของ A หาย", async () => {
+      await pageB.goto(`/${CC}/line?intent=login`)
+      await expect(pageB).toHaveURL((url) => url.pathname === `/${CC}/account`, { timeout: 30_000 })
+      expect(await cookieOf(context, "_line_pending"), "ไม่มี _line_pending").toBeUndefined()
+    })
+
+    await step("B ออกจากระบบ → เปิดหน้า complete → หน้า login line_error=expired", async () => {
+      await pageB.getByTestId("logout-button").filter({ visible: true }).click()
+      await expect.poll(async () => jwtCookie(context), { timeout: 15_000 }).toBeUndefined()
+      await pageB.goto(`/${CC}/account/line/complete`)
+      await expect(pageB.getByTestId("line-login-error-wrapper")).toHaveAttribute("data-reason", "expired", { timeout: 15_000 })
+      await expect(pageB.getByTestId("line-complete-form")).toHaveCount(0)
     })
   })
 })
