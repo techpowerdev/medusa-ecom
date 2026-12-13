@@ -1,5 +1,5 @@
 # 11 LINE Login + auto login ใน LIFF — customer และ affiliate
-Status: in-progress (เปิดรอบ 61 2026-12-14 — LINE-N4..N8 หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์; ADR-049 accepted 2026-12-14) · รอบ 60 done 2026-12-13 — 18 task ☑ #805–#822, เอกสาร #804, #823; ADR-048 accepted 2026-12-12 · LINE-N3 (follow-up Q-R60-C1) ☑ #822 ·
+Status: done (ปิดรอบ 61 2026-12-14 — LINE-N4 ☑ #827, LINE-N5..N8 ☑ #831/#826/#828/#830 ใน train #832, เอกสาร #824 — หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์; ADR-049 accepted 2026-12-14) · รอบ 60 done 2026-12-13 — 18 task ☑ #805–#822, เอกสาร #804, #823; ADR-048 accepted 2026-12-12 · LINE-N3 (follow-up Q-R60-C1) ☑ #822 ·
 smoke test กับ LINE จริง (`production.md` — LINE-11) ยังไม่ทำ · ยังไม่ release (owner 2026-12-13 Q-R60-C2)
 Goal (owner's words): "เพิ่มการสมัคร/ล็อกอินด้วย LINE Login (เว็บ browser) และ auto login ใน LIFF (เปิดผ่าน LINE OA) สำหรับ customer และ affiliate
 ตาม best practice ของ Medusa v2 — ไม่แตะแอดมิน (actor `user` ยังใช้ emailpass อย่างเดียว)"
@@ -342,12 +342,12 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - integration หนัก: LINE-2/3a/3b/3c/4/5a/5b รันในเครื่องทีละไฟล์ตาม CLAUDE.md
 
 ## Open questions
-รอบ 60: none — ตัดสินครบแล้ว (ADR-048 accepted 2026-12-12; Q-R60-C1/C2 owner 2026-12-13) · รอบ 61: none — owner ตัดสิน Q-R61-2/3/4 แล้ว 2026-12-14 (หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์) · follow-up ที่ยังไม่มี task อยู่ใน ROADMAP backlog "ปิดรอบ 60"
+รอบ 60: none — ตัดสินครบแล้ว (ADR-048 accepted 2026-12-12; Q-R60-C1/C2 owner 2026-12-13) · รอบ 61: none — owner ตัดสิน Q-R61-2/3/4/5 แล้ว 2026-12-14 (หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์) · follow-up ที่ยังไม่มี task อยู่ใน ROADMAP backlog "ปิดรอบ 60" และ "ปิดรอบ 61"
 - งานของ owner (ไม่ใช่คำถาม): ค่า LINE console ตามหัวข้อ "Env" (LIFF app ตัวเดียว endpoint `/th`, scope, Add friend option = On (aggressive), Linked OA, Email address permission, Published, ลิงก์ rich menu) แล้ว smoke test กับ LINE จริงตาม `production.md` — ยืนยัน Add friend option และ `getFriendship` บน browser ภายนอก
   (ยังไม่ยืนยันในรอบ 60 — ADR-048 Context)
 
 ## Follow-up รอบ 61 (owner อนุมัติ 2026-12-14 — backlog "ปิดรอบ 60" กลุ่ม B, D และ E ข้อ OTP)
-Status: in-progress · ตรวจบน develop `969c53b8` · เลขกฎต่อจากกฎ 20 · AC-358–362, AC-366 · ADR-049 accepted (owner 2026-12-14 Q-R61-4 = ก)
+Status: done (ปิดรอบ 61 2026-12-14 — ☑ LINE-N4 #827, LINE-N5 #831, LINE-N6 #826, LINE-N7 #828, LINE-N8 #830; N5–N8 merge ใน train #832) · ตรวจบน develop `969c53b8` · เลขกฎต่อจากกฎ 20 · AC-358–362, AC-366 · ADR-049 accepted (owner 2026-12-14 Q-R61-4 = ก)
 Goal (owner's words — ผ่าน session หลัก 2026-12-14): รอบ 61 จาก backlog "ปิดรอบ 60" — B. backend auth/LINE, D. storefront hygiene (review #821, #818), E. OTP แล้วสร้าง customer 5xx (Q-R61-3 = ข)
 — กลุ่ม A (e2e/CI) อยู่ใน spec 07 (OPS-N1) และ spec 03 (FS-N1)
 Out of scope: กลุ่ม C — ย้าย helper line-email (`lock-busy.ts`, schema) จาก `api/store/customers/line-email/` ไปที่กลาง + integration ข้อความ `AFFILIATE_EMAIL_EXISTS`
@@ -403,30 +403,30 @@ none — ไม่มี model/route ใหม่; error code ใช้ของ
     - 24d เรียก refresh ครั้งเดียวต่อการกด (เฉพาะสอง code ข้างบน); code อื่นของ confirm (`…_EXPIRED`, `…_LOCKED`, `LINE_LINK_BUSY` ฯลฯ) ทำแบบเดิมไม่ refresh; log มีแค่ประเภทเหตุ (`otp_confirm_recovered`, `otp_confirm_recover_failed`) ไม่มีอีเมล/token (กฎ 6)
 
 ### Acceptance criteria (รอบ 61)
-- AC-358 (LINE-N4, กฎ 21) ☑ integration `integration-tests/http/affiliate-line.spec.ts`:
+- AC-358 (LINE-N4, กฎ 21) ☑ #827 integration `integration-tests/http/affiliate-line.spec.ts`:
   (1) identity LINE มีอีเมล ยิง `POST /affiliate/register` 2 สายพร้อมกันด้วย token เดียวกัน → 200 หนึ่งสาย อีกสาย 400 `invalid_data` (ไม่ใช่ 5xx), affiliate อีเมลนั้น = 1 แถว และ `app_metadata.affiliate_id` = id ของแถวนั้น;
   (2) identity ที่มี `customer_id` แล้ว → register 200 และ `customer_id` ค่าเดิมยังอยู่; (3) test ถือ lock `auth-link:<identity>` เอง (Locking module จาก container) → register 400 code `LINE_LINK_BUSY`
   ใช้เวลา ≥ 4.5 วิ ไม่มี affiliate ใหม่ → ปล่อย lock → token เดิม register 200; (4) unit static `src/__tests__/line-n4-affiliate-key-step.unit.spec.ts`: `workflows/create-affiliate-account.ts` import
   `setAuthAppMetadataKeyStep` และไม่มีคำว่า `setAuthAppMetadataStep`; (5) AC-330/331 และ `affiliate-auth.spec.ts` เดิมผ่านโดยไม่แก้ expectation
-- AC-359 (LINE-N5, กฎ 22) ☑ integration ใหม่ `integration-tests/http/line-signup-lock.spec.ts`:
+- AC-359 (LINE-N5, กฎ 22) ☑ #831 integration ใหม่ `integration-tests/http/line-signup-lock.spec.ts`:
   (1) identity LINE มีอีเมล + test ถือ `auth-link:<identity>` → `POST /store/customers` → 400 code `LINE_LINK_BUSY` ใช้เวลา ≥ 4.5 วิ ไม่มี customer → ปล่อย → 200;
   (2) หลัง response ทุกแบบ — 200, `duplicate_error` (fixture customer emailpass อีเมลเดียวกัน), 401 `unauthorized` (อีเมลไม่ตรง) — test `acquire` key เดียวกันได้ทันที (≤ 1 วิ หลัง response);
   (3) identity LINE ไม่มีอีเมล + test ถือ lock → 400 `LINE_EMAIL_NOT_VERIFIED` ภายใน < 2 วิ (ไม่รอ lock); (4) identity emailpass อย่างเดียว + test ถือ `auth-link:<identity นั้น>` → 200 ภายใน < 2 วิ (ไม่ lock);
   (5) `line-auth.spec.ts`/`line-email-confirm.spec.ts` (AC-327, 328, 346 (7), 357) เดิมผ่านโดยไม่แก้ expectation
-- AC-360 (LINE-N5 ต่อจาก LINE-N4, กฎ 21–22, ADR-049) ☑ integration ไฟล์เดียวกัน: 10 รอบ (identity LINE ใหม่ที่มีอีเมลทุกรอบ) ยิง `POST /store/customers` (token customer) พร้อม `POST /affiliate/register` (token affiliate
+- AC-360 (LINE-N5 ต่อจาก LINE-N4, กฎ 21–22, ADR-049) ☑ #831 integration ไฟล์เดียวกัน: 10 รอบ (identity LINE ใหม่ที่มีอีเมลทุกรอบ) ยิง `POST /store/customers` (token customer) พร้อม `POST /affiliate/register` (token affiliate
   ของ identity เดียวกัน) → ทุกรอบทั้งสองสาย 200 และ `app_metadata` มีทั้ง `customer_id` และ `affiliate_id` ตรงกับ actor ที่สร้าง
-- AC-361 (LINE-N6, กฎ 4a, 2) ☑ integration `integration-tests/http/line-auth.spec.ts` (test อย่างเดียว — ถ้าพบพฤติกรรมไม่ตรง ให้หยุดและรายงาน planner ไม่แก้โค้ดใน PR นี้):
+- AC-361 (LINE-N6, กฎ 4a, 2) ☑ #826 integration `integration-tests/http/line-auth.spec.ts` (test อย่างเดียว — ถ้าพบพฤติกรรมไม่ตรง ให้หยุดและรายงาน planner ไม่แก้โค้ดใน PR นี้):
   (1) LINE `sub` ใหม่ id_token เดียวกันยิง `POST /auth/customer/line` 5 สายพร้อมกัน → ทุกสาย 200 หรือ 401 ที่ `message` = ค่าคงที่ `LINE_AUTH_BUSY` (ไม่มี 5xx/ข้อความอื่น), ≥ 1 สาย 200,
   `provider_identity` (`provider = "line"`, `entity_id = sub`) = 1 แถว, ทุก token ที่ได้ 200 มี `auth_identity_id` เดียวกัน; (2) แบบ (1) แต่ผสม `/auth/customer/line` 3 สาย + `/auth/affiliate/line` 2 สาย → identity เดียว;
   (3) identity เดิมที่ `user_metadata.email` ยืนยันแล้ว (`email_source: "verified"`) + mock LINE ไม่ส่งอีเมล ยิง 5 สาย (`friend_flag` สลับ true/false) → `email`/`email_source` คงเดิม,
   `line_friend` เป็นหนึ่งในค่าที่ส่ง, `line_friend_checked_at` มีค่า, `name` = ชื่อจาก mock (ไม่มี key หาย)
-- AC-362 (LINE-N7, กฎ 23) ☑ unit Vitest (storefront):
+- AC-362 (LINE-N7, กฎ 23) ☑ #828 unit Vitest (storefront):
   (1) static `src/line-n7-affiliate-headers.test.ts`: `lib/data/affiliate-portal.ts` ไม่มีการประกาศ `authHeaders` (`const`/`function`) และเรียก `getAffiliateAuthHeaders` ≥ 1;
   `lib/data/line-link.ts` ใน `getLineLinkStatus` เรียก `affiliateHeaders(` (ไม่เรียก `getAffiliateAuthHeaders` ตรง); `line-link.test.ts` เดิมผ่านโดยไม่แก้ expectation;
   (2) `generateMetadata` ของ `app/[countryCode]/(main)/line/[[...path]]/page.tsx` และ `.../affiliate/line/[[...path]]/page.tsx`: `{ intent: "link" }` → title ตามกฎ 23, `{}`/`{ intent: "login" }`/`{ intent: ["link","x"] }`
   → title เดิม, `robots.index === false` ทุกกรณี; (3) `pnpm --filter storefront exec eslint --report-unused-disable-directives-severity error src/modules/line/components/line-link/index.tsx` exit 0;
   (4) e2e เดิมที่อ้างหน้า LINE/โปรไฟล์/portal ผ่าน: `e2e/line-*.spec.ts`, `e2e/affiliate-portal*.spec.ts`
-- AC-366 (LINE-N8, กฎ 24) ☑ unit Vitest ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts` (mock `medusaFetch`, cookies, `redirect` แบบ `line-signup.test.ts`) — **ล้มบน develop** ก่อน:
+- AC-366 (LINE-N8, กฎ 24) ☑ #830 unit Vitest ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts` (mock `medusaFetch`, cookies, `redirect` แบบ `line-signup.test.ts`) — **ล้มบน develop** ก่อน:
   (1)–(3) ทำทั้งเมื่อ confirm ได้ `LINE_EMAIL_VERIFICATION_INVALID` และ `LINE_EMAIL_NOT_ALLOWED` (Q-R61-5 = ก):
   (1) confirm → 400 code นั้น, refresh → token ที่ `actor_id = "cus_1"` → ตั้ง session ด้วย token นั้น, ลบ pending, `redirect` ไปปลายทาง, ไม่เรียก `POST /store/customers`;
   (2) refresh → token ไม่มี `actor_id` แต่มี `user_metadata.email` → `POST /store/customers` ด้วยอีเมลนั้นและ `authorization` = token ใหม่ → สำเร็จ = ลบ pending + `redirect`;
@@ -465,10 +465,10 @@ integration รันในเครื่องทีละไฟล์ (CLAUDE
 ### Tasks (รอบ 61)
 | Task | งาน | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| LINE-N4 | ☑ `create-affiliate-account` ถือ `auth-link:<identity>` + ตรวจ key ใต้ lock + `setAuthAppMetadataKeyStep` + map busy ที่ route (กฎ 21) | `src/workflows/create-affiliate-account.ts` (รวม `validateAffiliateKeyUnsetStep`), `src/api/affiliate/register/route.ts`, `integration-tests/http/affiliate-line.spec.ts`, ใหม่ `src/__tests__/line-n4-affiliate-key-step.unit.spec.ts` | ~60 + ~150 test | AC-358 | PR เอกสารรอบ 61 | — ∥ |
-| LINE-N5 | ☑ `POST /store/customers` ถือ `auth-link:<identity>` ของ identity LINE ด้วย middleware (กฎ 22, ADR-049) | `src/api/store/customers/line-signup-guard.ts`, ใหม่ `integration-tests/http/line-signup-lock.spec.ts` | ~60 + ~200 test | AC-359, AC-360 | LINE-N4 | — |
-| LINE-N6 | ☑ integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | `integration-tests/http/line-auth.spec.ts` | ~150 test | AC-361 | PR เอกสารรอบ 61 | — ∥ |
-| LINE-N7 | ☑ storefront hygiene: `getAffiliateAuthHeaders` ใน `affiliate-portal.ts`, `getLineLinkStatus` ใช้ `affiliateHeaders()`, ย้ายคอมเมนต์ CORE-102 ใน `cookies.ts` ไปเหนือ `hasSessionCheckMarker`, ลบ `eslint-disable` ที่ไม่ใช้, ชื่อแท็บ `intent=link` (กฎ 23) | `src/lib/data/{affiliate-portal,line-link,cookies}.ts`, `src/modules/line/components/line-link/index.tsx`, `src/app/[countryCode]/(main)/line/[[...path]]/page.tsx`, `src/app/[countryCode]/(main)/affiliate/line/[[...path]]/page.tsx`, ใหม่ `src/line-n7-*.test.ts` | ~60 + ~120 test | AC-362 | PR เอกสารรอบ 61 | — (ชื่อแท็บตรวจด้วย unit; ไม่มีการเปลี่ยนที่เห็นในหน้า) ∥ |
+| LINE-N4 | ☑ #827 `create-affiliate-account` ถือ `auth-link:<identity>` + ตรวจ key ใต้ lock + `setAuthAppMetadataKeyStep` + map busy ที่ route (กฎ 21) | `src/workflows/create-affiliate-account.ts` (รวม `validateAffiliateKeyUnsetStep`), `src/api/affiliate/register/route.ts`, `integration-tests/http/affiliate-line.spec.ts`, ใหม่ `src/__tests__/line-n4-affiliate-key-step.unit.spec.ts` | ~60 + ~150 test | AC-358 | PR เอกสารรอบ 61 | — ∥ |
+| LINE-N5 | ☑ #831 `POST /store/customers` ถือ `auth-link:<identity>` ของ identity LINE ด้วย middleware (กฎ 22, ADR-049) | `src/api/store/customers/line-signup-guard.ts`, ใหม่ `integration-tests/http/line-signup-lock.spec.ts` | ~60 + ~200 test | AC-359, AC-360 | LINE-N4 | — |
+| LINE-N6 | ☑ #826 integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | `integration-tests/http/line-auth.spec.ts` | ~150 test | AC-361 | PR เอกสารรอบ 61 | — ∥ |
+| LINE-N7 | ☑ #828 storefront hygiene: `getAffiliateAuthHeaders` ใน `affiliate-portal.ts`, `getLineLinkStatus` ใช้ `affiliateHeaders()`, ย้ายคอมเมนต์ CORE-102 ใน `cookies.ts` ไปเหนือ `hasSessionCheckMarker`, ลบ `eslint-disable` ที่ไม่ใช้, ชื่อแท็บ `intent=link` (กฎ 23) | `src/lib/data/{affiliate-portal,line-link,cookies}.ts`, `src/modules/line/components/line-link/index.tsx`, `src/app/[countryCode]/(main)/line/[[...path]]/page.tsx`, `src/app/[countryCode]/(main)/affiliate/line/[[...path]]/page.tsx`, ใหม่ `src/line-n7-*.test.ts` | ~60 + ~120 test | AC-362 | PR เอกสารรอบ 61 | — (ชื่อแท็บตรวจด้วย unit; ไม่มีการเปลี่ยนที่เห็นในหน้า) ∥ |
 | LINE-N8 | ☑ #830 OTP ยืนยันแล้วแต่สร้าง customer ล้ม → กดยืนยันซ้ำแล้วกู้ต่อด้วย refresh pending token (กฎ 24, Q-R61-3 = ข) | `apps/storefront/src/lib/data/line-auth.ts` (`confirmLineEmailCode`), ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts`, ใหม่ `e2e/line-n8-otp-confirm-recover.spec.ts` | ~50 + ~250 test | AC-366 | PR เอกสารรอบ 61 | ✓ qa (ลูกค้าเห็นผลเปลี่ยน: จากข้อความ error เป็นเข้าบัญชีได้; evidence `docs/evidence/line-login/LINE-N8/`) ∥ |
 
 - ลำดับ: {LINE-N4, LINE-N6, LINE-N7, LINE-N8} ∥ (และ ∥ OPS-N1 spec 07, FS-N1 spec 03) → LINE-N5 (หลัง LINE-N4 merge; ADR-049 accepted แล้ว)

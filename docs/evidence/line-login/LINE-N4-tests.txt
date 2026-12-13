@@ -6,6 +6,7 @@ unit src/__tests__/line-n4-affiliate-key-step.unit.spec.ts — 2 failed (import 
 integration affiliate-line.spec.ts — 2 failed | 7 passed:
   (1) สายที่สองได้ 400 "Affiliate with email: ..., already exists." จาก unique email แทนการตรวจ key ใต้ lock
   (3) register สำเร็จทันทีทั้งที่ test ถือ lock auth-link:<identity> (ไม่มี lock)
+  (2) identity ที่มี customer_id แล้ว → ผ่านบน develop อยู่แล้วก่อนแก้ (เป็น test กันถอยหลังของกฎ 21b — ไม่ใช่ red; เพิ่มใน PR ปิดรอบ 61 ตาม review #827)
 
 ## Green: unit (TEST_TYPE=unit)
     ✓ import setAuthAppMetadataKeyStep จาก steps/auth-app-metadata-key (1 ms)
