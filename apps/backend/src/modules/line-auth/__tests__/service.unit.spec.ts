@@ -315,6 +315,43 @@ describe("LineAuthProviderService (LINE-1)", () => {
     })
   })
 
+  // LINE-N2 (qa #818): token เดียวกันพร้อมกัน — ทุกคำขอไม่เจอ identity แล้ว create; ตัวที่แพ้ชน unique ของ provider_identity
+  describe("LINE-N2 สร้าง identity ใหม่ชนกัน", () => {
+    const duplicate = () =>
+      new MedusaError(MedusaError.Types.INVALID_DATA, `Provider identity with entity_id: ${SUB}, provider: line, already exists.`)
+
+    it("create ชน (อีกคำขอสร้างไปแล้ว) → อัปเดต identity นั้นใน lock แบบ identity เดิม → success", async () => {
+      const svc = makeIdentityService()
+      svc.create.mockImplementationOnce(async () => {
+        svc.retrieve.mockResolvedValue(identityWith({ name: "จากคำขอแรก" }) as any)
+        throw duplicate()
+      })
+      const res = await provider.authenticate(input({ id_token: ID_TOKEN }), svc)
+      expect(res.success).toBe(true)
+      expect(locking.execute).toHaveBeenCalledWith(`auth-link:${IDENTITY_ID}`, expect.any(Function), { timeout: 5, expire: 30 })
+      expect(svc.update).toHaveBeenCalledWith(SUB, {
+        user_metadata: { name: LINE_NAME, picture: PICTURE, email: "line.user@example.com", email_source: "line" },
+      })
+    })
+
+    it("create ชนแล้วรอ lock ของ identity นั้นหมดเวลา → LINE_AUTH_BUSY (หลัง verify ผ่านเท่านั้น)", async () => {
+      const svc = makeIdentityService()
+      svc.create.mockImplementationOnce(async () => {
+        svc.retrieve.mockResolvedValue(identityWith({}) as any)
+        throw duplicate()
+      })
+      locking.execute.mockRejectedValue(new Error(LOCK_TIMED_OUT))
+      expect(await provider.authenticate(input({ id_token: ID_TOKEN }), svc)).toEqual({ success: false, error: LINE_AUTH_BUSY })
+    })
+
+    it("create ล้มแต่ยังไม่มี identity (ไม่ใช่การชน) → throw error เดิม", async () => {
+      const svc = makeIdentityService()
+      svc.create.mockRejectedValue(new Error("db down"))
+      await expect(provider.authenticate(input({ id_token: ID_TOKEN }), svc)).rejects.toThrow("db down")
+      expect(locking.execute).not.toHaveBeenCalled()
+    })
+  })
+
   it("error ระหว่างทำงานใน lock ไม่ถูกกลืนเป็น lock_timeout", async () => {
     const svc = makeIdentityService([{}])
     svc.update.mockRejectedValue(new Error("db down"))

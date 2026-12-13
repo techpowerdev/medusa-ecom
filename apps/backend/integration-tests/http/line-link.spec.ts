@@ -140,6 +140,29 @@ medusaIntegrationTestRunner({
         expect(linked).toHaveLength(1)
       })
 
+      // LINE-N2 (qa #818): id_token เดียวกันยิงพร้อมกัน 3 ครั้ง — ได้ 200 หนึ่งครั้ง ที่เหลือเป็น code ของการชน (ไม่ใช่ LINE_ID_TOKEN_INVALID)
+      // ทั้ง LINE ที่ยังไม่เคยล็อกอิน (provider สร้าง identity พร้อมกัน) และที่มี identity แล้ว (provider อัปเดตใต้ lock)
+      it.each([
+        ["LINE ใหม่", false],
+        ["LINE ที่มี identity แล้ว", true],
+      ])("LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (%s) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY", async (_, existing) => {
+        const sub = `U-n2-same-${existing ? "existing" : "new"}`
+        const actor = await create(`linen2-same-${existing ? "existing" : "new"}`)
+        if (existing) {
+          expect((await settle(api.post(`/auth/${actorType}/line`, { id_token: lineIdToken({ sub }) }))).status).toBe(200)
+        }
+        const results = await Promise.all([1, 2, 3].map(() => link(actor, { sub, name: "Same Token" })))
+
+        expect(results.map((r) => r.status).sort()).toEqual([200, 400, 400])
+        for (const res of results.filter((r) => r.status === 400)) {
+          expect(res.data).toEqual(expect.objectContaining({ type: "invalid_data" }))
+          expect(["LINE_ALREADY_LINKED", "LINE_LINK_BUSY"]).toContain(res.data.code)
+        }
+        const identities = await auth().listProviderIdentities({ provider: "line", entity_id: sub }, { relations: ["auth_identity"] })
+        expect(identities).toHaveLength(1)
+        expect(identities[0].auth_identity!.app_metadata).toEqual({ [`${actorType}_id`]: actor.id })
+      })
+
       it("รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock", async () => {
         const actor = await create("line5a-busy")
         const locking = getContainer().resolve(Modules.LOCKING)
