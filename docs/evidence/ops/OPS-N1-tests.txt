@@ -1,0 +1,20 @@
+# OPS-N1 — evidence ของ AC-363 (spec 07 กฎข้อ 32) — fixture step: ภาพท้าย step แบบ best-effort
+# base: origin/develop a903542f, Node v22.23.4, ไม่มี browser/server (โปรเจกต์ unit)
+
+## Red (ก่อนแก้ fixtures.ts): 7 failed — TypeError: runStepWithScreenshot is not a function
+
+## Green: pnpm exec playwright test --project=unit e2e/ops-n1-step-fixture.unit.spec.ts
+Running 7 tests using 1 worker
+  ✓  1 [unit] › e2e/ops-n1-step-fixture.unit.spec.ts:49:5 › (1) screenshot หมดเวลา → step ผ่าน แนบ (ไม่มีภาพ) แบบ text/plain และส่ง timeout ≤ 5000 (6ms)
+  ✓  2 [unit] › e2e/ops-n1-step-fixture.unit.spec.ts:72:5 › (2) body throw + screenshot ล้ม → error ของ body ไม่ถูกบัง (3ms)
+  ✓  3 [unit] › e2e/ops-n1-step-fixture.unit.spec.ts:94:5 › (3) body throw + screenshot สำเร็จ → reject body-A และแนบ image/png (4ms)
+  ✓  4 [unit] › e2e/ops-n1-step-fixture.unit.spec.ts:113:5 › (4) page ปิดแล้ว → ไม่ถ่ายและไม่แนบ (1ms)
+  ✓  5 [unit] › e2e/ops-n1-step-fixture.unit.spec.ts:124:5 › (5) url เป็น about:blank → ไม่ถ่ายและไม่แนบ (0ms)
+  ✓  6 [unit] › e2e/ops-n1-step-fixture.unit.spec.ts:141:5 › (6) body ผ่าน + screenshot สำเร็จ → แนบ image/png ชื่อ step-<nn> <title> (3ms)
+  ✓  7 [unit] › e2e/ops-n1-step-fixture.unit.spec.ts:150:5 › (7) fixture step ใน fixtures.ts เรียก runStepWithScreenshot (0ms)
+  7 passed (648ms)
+
+## regression AC-363 (8): pnpm --filter storefront test:e2e:unit (unit Playwright ทั้งหมด)
+  373 passed (11.1s)
+
+## e2e/line-6c-liff-state.spec.ts และ e2e ทุก spec ที่ใช้ step → CI shard storefront-e2e (ต้องใช้ backend+storefront)

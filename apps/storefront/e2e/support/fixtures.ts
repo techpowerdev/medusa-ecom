@@ -9,6 +9,55 @@ export const BACKEND_URL =
   process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL ??
   "http://localhost:9000"
 
+/** OPS-N1 (spec 07 กฎข้อ 32a): ภาพท้าย step ห้ามรอนานกว่านี้ (ไม่มี actionTimeout ใน config → ไม่ตั้งเท่ากับรอจนหมดเวลาของ test) */
+const STEP_SCREENSHOT_TIMEOUT_MS = 5_000
+const STEP_NO_SHOT_DETAIL_MAX = 200
+
+/** ส่วนของ Playwright `Page` ที่ step ใช้ — แยกไว้ให้ unit test ด้วย page ปลอมได้ (ไม่ต้องมี browser) */
+export type StepPage = {
+  url(): string
+  isClosed(): boolean
+  screenshot(options: { timeout: number }): Promise<Buffer>
+}
+
+/**
+ * รัน body ของ step แล้วแนบภาพท้าย step แบบ best-effort (spec 07 กฎข้อ 32):
+ * ถ่ายไม่ได้ → แนบ `<name> (ไม่มีภาพ)` (text/plain: ชื่อ error + ข้อความสั้น) แล้วไปต่อ; body throw → throw error ของ body เสมอ
+ */
+export const runStepWithScreenshot = async ({
+  page,
+  attach,
+  name,
+  body,
+}: {
+  page: StepPage
+  attach: (name: string, options: { body: string | Buffer; contentType: string }) => Promise<void>
+  name: string
+  body: () => Promise<void>
+}) => {
+  try {
+    await body()
+  } finally {
+    if (!page.isClosed() && page.url() !== "about:blank") {
+      let png: Buffer | undefined
+      let failure: string | undefined
+      try {
+        png = await page.screenshot({ timeout: STEP_SCREENSHOT_TIMEOUT_MS })
+      } catch (error) {
+        const e = error instanceof Error ? error : new Error(String(error))
+        failure = `${e.name}: ${e.message}`.slice(0, STEP_NO_SHOT_DETAIL_MAX)
+      }
+      try {
+        await (png
+          ? attach(name, { body: png, contentType: "image/png" })
+          : attach(`${name} (ไม่มีภาพ)`, { body: failure ?? "", contentType: "text/plain" }))
+      } catch {
+        // แนบไม่ได้ไม่ใช่สาเหตุให้ step ล้ม และต้องไม่บัง error ของ body
+      }
+    }
+  }
+}
+
 type Fixtures = {
   /** test.step ที่แนบ screenshot ของ page หลังจบ step เสมอ (รวมกรณี fail) ลงใน HTML report เท่านั้น ไม่เขียนลง docs/evidence */
   step: (title: string, body: () => Promise<void>) => Promise<void>
@@ -28,18 +77,14 @@ export const test = base.extend<Fixtures & Options>({
     let n = 0
     await provide(async (title, body) => {
       const index = String(++n).padStart(2, "0")
-      await base.step(title, async () => {
-        try {
-          await body()
-        } finally {
-          if (page.url() !== "about:blank") {
-            await testInfo.attach(`step-${index} ${title}`, {
-              body: await page.screenshot(),
-              contentType: "image/png",
-            })
-          }
-        }
-      })
+      await base.step(title, () =>
+        runStepWithScreenshot({
+          page,
+          attach: (name, options) => testInfo.attach(name, options),
+          name: `step-${index} ${title}`,
+          body,
+        })
+      )
     })
   },
 
