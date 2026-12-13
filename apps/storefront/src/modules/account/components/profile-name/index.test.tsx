@@ -54,6 +54,17 @@ const click = async (testId: string, within: HTMLElement = container) => {
 const errorMessageText = () => $("error-message")?.textContent?.trim() ?? ""
 
 describe("ProfileName (SFUI-26c)", () => {
+  // LINE-7 (qa #818): บัญชีที่สมัครด้วย LINE ไม่มีนามสกุล (spec 11 กฎ 7f) — ห้ามแสดง "null"/"undefined" ต่อท้ายชื่อ
+  it.each([
+    [{ first_name: "ลูกค้า LINE", last_name: null }, "ลูกค้า LINE"],
+    [{ first_name: "ลูกค้า LINE", last_name: "" }, "ลูกค้า LINE"],
+    [{ first_name: null, last_name: "ใจดี" }, "ใจดี"],
+    [{ first_name: "สมชาย", last_name: "ใจดี" }, "สมชาย ใจดี"],
+  ])("current-info ของชื่อ %j → %s", async (name, expected) => {
+    await act(async () => root.render(<ProfileName customer={name as unknown as HttpTypes.StoreCustomer} />))
+    expect($("current-info")?.textContent).toBe(expected)
+  })
+
   it("ค่าเริ่มต้น = ชื่อปัจจุบัน, label มี * แบบ aria-hidden, ไม่มี aria-invalid", async () => {
     await act(async () => root.render(<ProfileName customer={customer} />))
     expect(input("first-name-input").value).toBe("สมชาย")
