@@ -401,7 +401,7 @@ none — ไม่มี model/route ใหม่; error code ใช้ของ
     - 24d เรียก refresh ครั้งเดียวต่อการกด; code อื่นของ confirm ทำแบบเดิม; log มีแค่ประเภทเหตุ (`otp_confirm_recovered`, `otp_confirm_recover_failed`) ไม่มีอีเมล/token (กฎ 6)
 
 ### Acceptance criteria (รอบ 61)
-- AC-358 (LINE-N4, กฎ 21) integration `integration-tests/http/affiliate-line.spec.ts`:
+- AC-358 (LINE-N4, กฎ 21) ☑ integration `integration-tests/http/affiliate-line.spec.ts`:
   (1) identity LINE มีอีเมล ยิง `POST /affiliate/register` 2 สายพร้อมกันด้วย token เดียวกัน → 200 หนึ่งสาย อีกสาย 400 `invalid_data` (ไม่ใช่ 5xx), affiliate อีเมลนั้น = 1 แถว และ `app_metadata.affiliate_id` = id ของแถวนั้น;
   (2) identity ที่มี `customer_id` แล้ว → register 200 และ `customer_id` ค่าเดิมยังอยู่; (3) test ถือ lock `auth-link:<identity>` เอง (Locking module จาก container) → register 400 code `LINE_LINK_BUSY`
   ใช้เวลา ≥ 4.5 วิ ไม่มี affiliate ใหม่ → ปล่อย lock → token เดิม register 200; (4) unit static `src/__tests__/line-n4-affiliate-key-step.unit.spec.ts`: `workflows/create-affiliate-account.ts` import
@@ -460,7 +460,7 @@ integration รันในเครื่องทีละไฟล์ (CLAUDE
 ### Tasks (รอบ 61)
 | Task | งาน | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| LINE-N4 | ☐ `create-affiliate-account` ถือ `auth-link:<identity>` + ตรวจ key ใต้ lock + `setAuthAppMetadataKeyStep` + map busy ที่ route (กฎ 21) | `src/workflows/create-affiliate-account.ts` (รวม `validateAffiliateKeyUnsetStep`), `src/api/affiliate/register/route.ts`, `integration-tests/http/affiliate-line.spec.ts`, ใหม่ `src/__tests__/line-n4-affiliate-key-step.unit.spec.ts` | ~60 + ~150 test | AC-358 | PR เอกสารรอบ 61 | — ∥ |
+| LINE-N4 | ☑ `create-affiliate-account` ถือ `auth-link:<identity>` + ตรวจ key ใต้ lock + `setAuthAppMetadataKeyStep` + map busy ที่ route (กฎ 21) | `src/workflows/create-affiliate-account.ts` (รวม `validateAffiliateKeyUnsetStep`), `src/api/affiliate/register/route.ts`, `integration-tests/http/affiliate-line.spec.ts`, ใหม่ `src/__tests__/line-n4-affiliate-key-step.unit.spec.ts` | ~60 + ~150 test | AC-358 | PR เอกสารรอบ 61 | — ∥ |
 | LINE-N5 | ☐ `POST /store/customers` ถือ `auth-link:<identity>` ของ identity LINE ด้วย middleware (กฎ 22, ADR-049) | `src/api/store/customers/line-signup-guard.ts`, ใหม่ `integration-tests/http/line-signup-lock.spec.ts` | ~60 + ~200 test | AC-359, AC-360 | LINE-N4 | — |
 | LINE-N6 | ☑ integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | `integration-tests/http/line-auth.spec.ts` | ~150 test | AC-361 | PR เอกสารรอบ 61 | — ∥ |
 | LINE-N7 | ☐ storefront hygiene: `getAffiliateAuthHeaders` ใน `affiliate-portal.ts`, `getLineLinkStatus` ใช้ `affiliateHeaders()`, ย้ายคอมเมนต์ CORE-102 ใน `cookies.ts` ไปเหนือ `hasSessionCheckMarker`, ลบ `eslint-disable` ที่ไม่ใช้, ชื่อแท็บ `intent=link` (กฎ 23) | `src/lib/data/{affiliate-portal,line-link,cookies}.ts`, `src/modules/line/components/line-link/index.tsx`, `src/app/[countryCode]/(main)/line/[[...path]]/page.tsx`, `src/app/[countryCode]/(main)/affiliate/line/[[...path]]/page.tsx`, ใหม่ `src/line-n7-*.test.ts` | ~60 + ~120 test | AC-362 | PR เอกสารรอบ 61 | — (ชื่อแท็บตรวจด้วย unit; ไม่มีการเปลี่ยนที่เห็นในหน้า) ∥ |

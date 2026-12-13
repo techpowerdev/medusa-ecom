@@ -1,0 +1,52 @@
+# LINE-N4 — create-affiliate-account ถือ auth-link:<identity> + validateAffiliateKeyUnsetStep + setAuthAppMetadataKeyStep (spec 11 กฎ 21, AC-358)
+# base: origin/develop a903542f, วันที่ 2026-12-14, node v22.23.4
+
+## Red (ก่อนแก้ workflow/route)
+unit src/__tests__/line-n4-affiliate-key-step.unit.spec.ts — 2 failed (import setAuthAppMetadataStep ของ Medusa)
+integration affiliate-line.spec.ts — 2 failed | 7 passed:
+  (1) สายที่สองได้ 400 "Affiliate with email: ..., already exists." จาก unique email แทนการตรวจ key ใต้ lock
+  (3) register สำเร็จทันทีทั้งที่ test ถือ lock auth-link:<identity> (ไม่มี lock)
+
+## Green: unit (TEST_TYPE=unit)
+    ✓ import setAuthAppMetadataKeyStep จาก steps/auth-app-metadata-key (1 ms)
+    ✓ ไม่มีคำว่า setAuthAppMetadataStep ในไฟล์
+Test Suites: 1 passed, 1 total
+Tests:       2 passed, 2 total
+
+## Green: integration affiliate-line.spec.ts (AC-358 (1)–(3), AC-330/331 เดิม)
+      ✓ LINE ส่งอีเมล → 200 อีเมลของ LINE (ตัวเล็ก) และผูก affiliate_id (436 ms)
+      ✓ `email` ใน body → 400 ไม่สร้าง affiliate (spec 05 กฎ 13) (448 ms)
+      ✓ ไม่มีอีเมล → LINE_EMAIL_NOT_VERIFIED; ยืนยันผ่าน /affiliate/line-email/{request,confirm} แล้ว → 200 อีเมลที่ยืนยัน (364 ms)
+      ✓ อีเมลซ้ำ affiliate emailpass เดิม → LINE_EMAIL_ACCOUNT_EXISTS ไม่สร้าง ไม่ auto-link (Q-R60-2) (235 ms)
+      ✓ /affiliate/line-email/* ไม่มี token หรือ token customer → 401 (spec 05 กฎ 18, กฎ 20d) (180 ms)
+      ✓ อีเมลที่ยืนยันตอนสมัคร customer ใช้สมัคร affiliate ได้โดยไม่ขอรหัสใหม่; token แยก actor (932 ms)
+      ✓ (1) ยิงพร้อมกัน 2 สายด้วย token เดียวกัน → 200 หนึ่งสาย อีกสาย 400 invalid_data; affiliate 1 แถวและ key ตรงกับแถวนั้น (561 ms)
+      ✓ (2) identity ที่มี customer_id แล้ว → 200 และ customer_id ค่าเดิมยังอยู่ (286 ms)
+      ✓ (3) test ถือ lock `auth-link:<identity>` → 400 LINE_LINK_BUSY (≥ 4.5 วิ) ไม่สร้าง affiliate; ปล่อยแล้ว token เดิม → 200 (5490 ms)
+Test Suites: 1 passed, 1 total
+Tests:       9 passed, 9 total
+
+## Green: integration affiliate-auth.spec.ts (AC-358 (5) — ไม่แก้ expectation)
+      ✓ registers an affiliate as pending without creating a customer (620 ms)
+      ✓ logs in at /auth/affiliate/emailpass and reads /affiliate/me (1774 ms)
+      ✓ returns has_payout_info for payout_info {"bank_name": "x"} as true without payout_info (AC-39) (809 ms)
+      ✓ returns has_payout_info for payout_info null as false without payout_info (AC-39) (589 ms)
+      ✓ returns has_payout_info for payout_info {} as false without payout_info (AC-39) (529 ms)
+      ✓ rejects registering twice with the same auth identity (660 ms)
+      ✓ rejects a duplicate affiliate code (553 ms)
+      ✓ rejects a reserved affiliate code and accepts a similar non-reserved code (AC-53) (804 ms)
+      ✓ rejects an email field in the register body and creates no affiliate (AC-15) (388 ms)
+      ✓ requires authentication to register an affiliate (246 ms)
+      ✓ returns 401 on /affiliate/me without a token (361 ms)
+      ✓ returns 401 on /affiliate/me for a customer token (420 ms)
+      ✓ does not let a customer token register as an affiliate (279 ms)
+Test Suites: 1 passed, 1 total
+Tests:       13 passed, 13 total
+
+## backend unit ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 156 passed, 156 total
+Tests:       3084 passed, 3084 total
+
+## lint / typecheck / build
+pnpm lint && pnpm typecheck: ผ่าน (exit 0)
+pnpm --filter backend build: ผ่าน
