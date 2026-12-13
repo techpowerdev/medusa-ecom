@@ -4,13 +4,12 @@ import type { Hit } from "instantsearch.js"
 import { useEffect, useRef, useState } from "react"
 import { useHits, useInstantSearch } from "react-instantsearch"
 
+import { getActiveFlashSales } from "@lib/data/flash-sales"
 import { listVariantIdsByProduct } from "@lib/data/products"
 import useSearchSettled from "@lib/hooks/use-search-settled"
+import { type CardFlash, cardFlashPrices } from "@lib/util/flash-sale"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import {
-  CardFlashView,
-  useCardFlashPrices,
-} from "@modules/products/components/flash-sale"
+import { CardFlashView } from "@modules/products/components/flash-sale"
 import Thumbnail from "@modules/products/components/thumbnail"
 import SkeletonProductGrid from "@modules/skeletons/templates/skeleton-product-grid"
 import SearchPagination from "./pagination"
@@ -121,20 +120,37 @@ const StoreHits = ({ hitsPerPage, currencyCode, regionId }: StoreHitsProps) => {
   )
 }
 
-const NO_HITS: Record<string, string[]> = {}
+const NO_PRICES: Record<string, CardFlash> = {}
+
+const pick = (prices: Record<string, CardFlash>, productIds: string[]) =>
+  Object.fromEntries(
+    productIds.filter((id) => prices[id]).map((id) => [id, prices[id]])
+  )
 
 /**
  * FS-14 (spec 03 กฎข้อ 19): hit ของ search index ไม่มี variant id → หา variant id ของการ์ดในหน้าด้วย `GET /store/products`
- * หนึ่ง request ต่อชุด hit แล้วดึงราคา flash; ระหว่างรอการ์ดแสดงราคาจาก index ตามปกติ
+ * หนึ่ง request ต่อชุด hit แล้วดึงราคา flash
+ * FS-N1 (กฎข้อ 53): ระหว่างรอข้อมูลของชุดใหม่ การ์ดที่ยังอยู่คงราคาที่แสดงอยู่ (∩ id ของชุดปัจจุบัน) สินค้าที่เพิ่งเข้ามาแสดงราคาปกติ;
+ * ข้อมูลชุดใหม่มา → ใช้ทั้งหมด — ไม่ใช้ `useCardFlashPrices` เพราะ hook นั้นไม่บอกว่า `prices` ที่คืนเป็นของชุดไหน
+ * (ระหว่างรอคืนผลของ request ก่อน → สินค้าที่หลุดจากชุดก่อนได้ราคาของชุดที่เก่ากว่า)
  */
 function useHitFlashPrices(regionId: string, productIds: string[]) {
-  // FS-18 (กฎข้อ 23c, qa #148 O-3): เก็บ variant id คู่กับชุด hit ที่ใช้หา — ระหว่างรอชุดใหม่ไม่ส่งชุดเก่าต่อ
-  // (เดิมค้นไม่พบแล้วค้นใหม่ ชุดเก่ากลับมาเป็น input ของ useCardFlashPrices และยิงข้อมูล flash ซ้ำด้วย variant เก่า)
-  const [resolved, setResolved] = useState<{
-    idsKey: string
-    byProduct: Record<string, string[]>
-  }>({ idsKey: "", byProduct: NO_HITS })
   const idsKey = productIds.join(",")
+  const key = `${regionId}|${idsKey}`
+  // kept = ราคาที่การ์ดแสดงอยู่ตอนชุดเปลี่ยน; fresh = ข้อมูลของชุดนี้ (null = ยังไม่ตอบ)
+  const [state, setState] = useState<{
+    key: string
+    kept: Record<string, CardFlash>
+    fresh: Record<string, CardFlash> | null
+  }>({ key, kept: NO_PRICES, fresh: null })
+
+  if (state.key !== key) {
+    setState({
+      key,
+      kept: pick(state.fresh ?? state.kept, productIds),
+      fresh: null,
+    })
+  }
 
   useEffect(() => {
     // ไม่มี hit → ไม่ยิง server action เปล่า
@@ -142,18 +158,26 @@ function useHitFlashPrices(regionId: string, productIds: string[]) {
       return
     }
     let alive = true
-    listVariantIdsByProduct(idsKey.split(",")).then(
-      (byProduct) => alive && setResolved({ idsKey, byProduct })
-    )
+    // FS-18 (กฎข้อ 23c): ยิงข้อมูล flash ด้วย variant ของชุดนี้เท่านั้น 1 ครั้ง; ชุดที่ถูกแทนแล้ว (alive = false) ไม่ยิง/ไม่ใช้ผล
+    listVariantIdsByProduct(idsKey.split(",")).then(async (byProduct) => {
+      if (!alive || !Object.keys(byProduct).length) {
+        return
+      }
+      const data = await getActiveFlashSales(
+        regionId,
+        Object.values(byProduct).flat()
+      )
+      const fresh = cardFlashPrices(data, byProduct, Date.now())
+      if (alive) {
+        setState((s) => (s.key === key ? { ...s, fresh } : s))
+      }
+    })
     return () => {
       alive = false
     }
-  }, [idsKey])
+  }, [regionId, idsKey, key])
 
-  return useCardFlashPrices(
-    regionId,
-    idsKey && resolved.idsKey === idsKey ? resolved.byProduct : NO_HITS
-  )
+  return state.key === key ? state.fresh ?? state.kept : NO_PRICES
 }
 
 export default StoreHits

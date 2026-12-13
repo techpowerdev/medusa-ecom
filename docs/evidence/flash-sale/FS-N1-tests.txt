@@ -1,0 +1,40 @@
+# FS-N1 (spec 03 กฎข้อ 53/53a, AC-364/365) — ผลทดสอบ 2026-12-14
+
+## 1. ยืนยันสาเหตุ flaky จาก CI ของ #819 (run 49049757258, job storefront-e2e (shard 4/6), head 9b81a002)
+`gh run view 49049757258 --log` — ล้มครั้งแรก retry ผ่าน (1 flaky):
+ 1) [chromium] › e2e/flash-sale-fs14.spec.ts:203:5 › AC-20: 375×812 ราคา flash อยู่ในกรอบการ์ดบน /store, /search และ PLP › /store 
+   Error: locator.evaluate: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')
+       at expectPricesInsideCard (apps/storefront/e2e/flash-sale-fs14.spec.ts:216:30)
+→ ตรงกับที่ spec คาด: TypeError null จาก `querySelector(...)!` ใน step "/store" (ราคา flash หายชั่วคราวเมื่อชุด hit เปลี่ยน)
+
+## 2. unit Vitest ใหม่ (AC-364) — ล้มบน develop a903542f ก่อนแก้ (X ไม่มี flash-price ระหว่างรอชุดใหม่: expected null to be '฿800') แล้วผ่านหลังแก้
+ ✓ src/fs-n1-store-hits-flash-keep.test.tsx > FS-N1 การ์ด /store คงราคา flash ระหว่างรอชุดใหม่ (กฎข้อ 53) > สลับลำดับ/เปลี่ยนชุด → สินค้าที่ยังอยู่คงราคา, ใหม่ราคาปกติ, ข้อมูลชุดใหม่แทนทั้งหมด, ชุดว่างไม่มีราคา flash 85ms
+ ✓ src/fs-n1-store-hits-flash-keep.test.tsx > FS-N1 การ์ด /store คงราคา flash ระหว่างรอชุดใหม่ (กฎข้อ 53) > ลำดับเร็ว A[X,Z] → B[X,Y] → C[X,Z]: ระหว่างรอ C การ์ด Z ไม่ได้ราคาของ A, X คงราคา 11ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+
+## 3. unit storefront ทั้งชุด
+ Test Files  226 passed (226)
+      Tests  3180 passed (3180)
+
+## 4. e2e บน prod build ในเครื่อง (medusa build/start NODE_ENV=production + next build/start) — AC-365
+### e2e/flash-sale-fs14.spec.ts ทั้งไฟล์
+  ✓  1 [chromium] › e2e/flash-sale-fs14.spec.ts:165:5 › AC-20: /store (search hit) การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (611ms)
+  ✓  2 [chromium] › e2e/flash-sale-fs14.spec.ts:188:5 › AC-20: /search?q=<ชื่อ X> การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (296ms)
+  ✓  3 [chromium] › e2e/flash-sale-fs14.spec.ts:203:5 › AC-20: 375×812 ราคา flash อยู่ในกรอบการ์ดบน /store, /search และ PLP (850ms)
+  ✓  4 [chromium] › e2e/flash-sale-fs14.spec.ts:260:5 › AC-20: rail หน้าแรก การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (50.2s)
+  ✓  5 [chromium] › e2e/flash-sale-fs14.spec.ts:294:5 › AC-25: /store ค้นใหม่ → ข้อมูล flash ยิงด้วย variant ของผลค้นล่าสุดเท่านั้น 1 ครั้ง (4.1s)
+  5 passed (57.1s)
+### --repeat-each=20 ของ :203 (375px) และ :294 (AC-25 — request ข้อมูล flash 1 ครั้งต่อชุดใหม่)
+npx playwright test e2e/flash-sale-fs14.spec.ts:203 e2e/flash-sale-fs14.spec.ts:294 --repeat-each=20 --workers=1
+  40 passed (2.5m)
+
+## 5. regression e2e: ทุก spec ที่อ้างหน้า /store (grep `/store`/store-search-input/products-list/products-error/no-products) 31 ไฟล์ 86 test
+Error: expect(locator).toBeVisible() failed
+test-results/sfui-24c-line-rows-AC-202--d0cdb-ม่มีแถวส่วนลด-GB-อัตโนมัติ--chromium/test-failed-1.png
+1 failed
+85 passed (8.0m)
+ล้ม 1: e2e/sfui-24c-line-rows.spec.ts:272 (AC-202 e, GB + Stripe) รอ order-pay-paid — ต้องใช้ Stripe webhook (`stripe listen`) ซึ่งเครื่องนี้ไม่ได้เปิด; spec นี้ไม่เปิดหน้า /store (match grep จาก path API `/store/...`) — ให้ CI ตัดสิน
+
+## 6. pnpm lint && pnpm typecheck
+lint: 0 errors (warning เดิม) · typecheck: ผ่าน
