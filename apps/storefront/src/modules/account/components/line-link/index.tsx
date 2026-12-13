@@ -1,8 +1,8 @@
 "use client"
 
 import Image from "next/image"
-import { useRouter } from "next/navigation"
-import { useRef, useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -36,8 +36,9 @@ type Props = { countryCode: string; status: LineLinkStatus; flash: LineLinkFlash
 
 type Notice = { state: "success"; message: string } | { state: "error"; reason: LineLinkFailure }
 
-const fromFlash = (flash: LineLinkFlash | null): Notice | null =>
-  flash?.state === "linked"
+// qa #818: `line=linked` แสดงเฉพาะเมื่อเชื่อมจริง (ปลอมผ่าน URL ไม่ได้)
+const fromFlash = (flash: LineLinkFlash | null, linked: boolean): Notice | null =>
+  flash?.state === "linked" && linked
     ? { state: "success", message: LINE_LINK_SUCCESS_MESSAGE }
     : flash?.state === "error"
       ? { state: "error", reason: flash.reason }
@@ -45,12 +46,19 @@ const fromFlash = (flash: LineLinkFlash | null): Notice | null =>
 
 const LineLink = ({ countryCode, status, flash }: Props) => {
   const router = useRouter()
-  const [notice, setNotice] = useState<Notice | null>(() => fromFlash(flash))
+  const pathname = usePathname()
+  const [notice, setNotice] = useState<Notice | null>(() => fromFlash(flash, status.linked))
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const [dialogError, setDialogError] = useState<LineLinkFailure | null>(null)
   // กันกดยืนยันซ้ำก่อน state disabled ถูก render
   const submitting = useRef(false)
+
+  // แสดงผลจากหน้า LINE ครั้งเดียว — ลบ `line`/`line_error` ออกจาก URL (reload ไม่แสดงซ้ำ); notice อยู่ใน state ต่อ
+  const hasFlash = flash !== null
+  useEffect(() => {
+    if (hasFlash) router.replace(pathname, { scroll: false })
+  }, [hasFlash, pathname, router])
 
   const onOpenChange = (next: boolean) => {
     if (submitting.current) return

@@ -83,6 +83,11 @@ test.describe("AC-339: customer emailpass เชื่อม/ยกเลิก 
       await expect(page.getByTestId("line-link-status")).toHaveAttribute("data-linked", "false")
       await expectThai(page, ["line-link-status", "line-link-button", "line-link-scope-note"])
       await expect(page.getByTestId("line-unlink-button")).toHaveCount(0)
+      // qa #818: line=linked ใน URL ตอนยังไม่เชื่อม → ไม่แสดงข้อความสำเร็จ และ query ถูกลบออก
+      await page.goto(`${PROFILE}?line=linked`)
+      await expect(page).toHaveURL((u) => u.pathname === PROFILE && u.search === "", { timeout: 15_000 })
+      await expect(page.getByTestId("line-link-status")).toHaveAttribute("data-linked", "false")
+      await expect(page.getByTestId("line-link-success")).toHaveCount(0)
       // สีพื้นตาม LINE Login button guideline (token --color-line) แบบเดียวกับ line-login-button
       await expect(page.getByTestId("line-link-button")).toHaveCSS("background-color", "rgb(6, 199, 85)")
       const url = new URL((await page.getByTestId("line-link-button").getAttribute("href")) ?? "", baseURL)
@@ -93,17 +98,19 @@ test.describe("AC-339: customer emailpass เชื่อม/ยกเลิก 
 
     await step("กด line-link-button → stub login → กลับโปรไฟล์ เชื่อมแล้ว + ข้อความสำเร็จ + scope note", async () => {
       await page.getByTestId("line-link-button").click()
-      await expect(page).toHaveURL((u) => u.pathname === PROFILE && u.searchParams.get("line") === "linked", {
-        timeout: 30_000,
-      })
+      await expect(page.getByTestId("line-link-success")).toHaveText(LINE_LINK_SUCCESS_MESSAGE, { timeout: 30_000 })
       await expect(page.getByTestId("line-link-status")).toHaveAttribute("data-linked", "true")
-      await expect(page.getByTestId("line-link-success")).toHaveText(LINE_LINK_SUCCESS_MESSAGE)
+      // แสดงแล้วลบ line=linked ออกจาก URL — reload ไม่แสดงซ้ำ (qa #818)
+      await expect(page).toHaveURL((u) => u.pathname === PROFILE && u.search === "", { timeout: 15_000 })
       await expect(page.getByTestId("line-link-scope-note")).toBeVisible()
       await expect(page.getByTestId("line-unlink-button")).toBeVisible()
       await expect(page.getByTestId("line-link-button")).toHaveCount(0)
       await expectSessionOf(context, key, customer.email)
       expect(await linkStatus(request, key, customer.token)).toEqual({ linked: true, password_login: true })
       await evidence("02-profile-line-linked")
+      await page.reload()
+      await expect(page.getByTestId("line-link-status")).toHaveAttribute("data-linked", "true")
+      await expect(page.getByTestId("line-link-success")).toHaveCount(0)
     })
 
     await step("หน้า LINE: liff.login 1 ครั้ง (redirectUri = หน้า LINE) แล้ว liff.logout; friend_flag ถูกบันทึก (กฎ 15)", async () => {
@@ -165,9 +172,6 @@ test.describe("AC-339: customer emailpass เชื่อม/ยกเลิก 
       await step(`หน้า LINE intent=link → กลับโปรไฟล์ line_error=${reason}`, async () => {
         await page.goto(PROFILE)
         await page.getByTestId("line-link-button").click()
-        await expect(page).toHaveURL((u) => u.pathname === PROFILE && u.searchParams.get("line_error") === reason, {
-          timeout: 30_000,
-        })
         await expectLinkError(page, reason)
         await expect(page.getByTestId("line-link-status")).toHaveAttribute("data-linked", "false")
         expect((await linkStatus(request, key, customer.token)).linked, "ยังไม่เชื่อม").toBe(false)
@@ -175,6 +179,36 @@ test.describe("AC-339: customer emailpass เชื่อม/ยกเลิก 
       })
     })
   }
+})
+
+test("review/qa #818: เปิดหน้า LINE intent=link โดยไม่มี session → login ก่อน (ไม่เรียก LIFF) แล้วกลับมาเชื่อมได้", async ({
+  page,
+  context,
+  request,
+  step,
+}) => {
+  const key = await pk(request)
+  const customer = await createCustomer(request, key)
+  const line = newLineUser()
+  await installLiffStub(context, { inClient: false, idToken: line.idToken, login: "success" })
+
+  await step("ไม่มี _medusa_jwt → หน้า login พร้อม return_to = หน้า LINE intent=link; ไม่มีการเรียก LIFF", async () => {
+    await page.goto(`/${CC}/line?intent=link`)
+    await expect(page.getByTestId("login-page")).toBeVisible({ timeout: 30_000 })
+    const url = new URL(page.url())
+    expect(url.pathname).toBe(`/${CC}/account`)
+    expect(url.searchParams.get("return_to")).toBe(`/${CC}/line?intent=link`)
+    expect(await liffCalls(page), "ไม่เรียก LIFF ก่อนมี session").toEqual([])
+  })
+
+  await step("ล็อกอินด้วยอีเมล → กลับหน้า LINE → เชื่อมแล้วกลับโปรไฟล์", async () => {
+    await page.getByTestId("email-input").fill(customer.email)
+    await page.getByTestId("password-input").fill(customer.password)
+    await page.getByTestId("sign-in-button").click()
+    await expect(page.getByTestId("line-link-success")).toHaveText(LINE_LINK_SUCCESS_MESSAGE, { timeout: 30_000 })
+    await expect(page.getByTestId("line-link-status")).toHaveAttribute("data-linked", "true")
+    expect(await linkStatus(request, key, customer.token)).toEqual({ linked: true, password_login: true })
+  })
 })
 
 test("AC-339: customer ที่ใช้ LINE อย่างเดียว → line-unlink-blocked ไม่มีปุ่มยกเลิกและส่วนเปลี่ยนรหัสผ่าน", async ({
@@ -196,6 +230,8 @@ test("AC-339: customer ที่ใช้ LINE อย่างเดียว �
     await expect(page.getByTestId("line-unlink-button")).toHaveCount(0)
     await expect(page.getByTestId("line-link-button")).toHaveCount(0)
     await expect(page.getByTestId("account-password-editor")).toHaveCount(0)
+    // qa #818: บัญชีจาก LINE ไม่มีนามสกุล — ชื่อในโปรไฟล์ไม่มี "null"
+    await expect(page.getByTestId("account-name-editor").getByTestId("current-info")).toHaveText("ลูกค้า LINE")
     expect(await linkStatus(request, key, customer.token)).toEqual({ linked: true, password_login: false })
     await evidence("05-profile-line-only-blocked")
   })

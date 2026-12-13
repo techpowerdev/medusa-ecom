@@ -10,8 +10,12 @@ import { LINE_LINK_MESSAGES, LINE_LINK_SUCCESS_MESSAGE, LINE_UNLINK_SUCCESS_MESS
 
 const unlinkLineAccount = vi.fn()
 const refresh = vi.fn()
+const replace = vi.fn()
 vi.mock("@lib/data/line-link", () => ({ unlinkLineAccount: (...a: unknown[]) => unlinkLineAccount(...a) }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh, replace }),
+  usePathname: () => "/th/account/profile",
+}))
 
 import LineLink from "./index"
 
@@ -21,6 +25,7 @@ let root: Root
 beforeEach(() => {
   unlinkLineAccount.mockReset()
   refresh.mockReset()
+  replace.mockReset()
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -96,13 +101,25 @@ describe("เชื่อมแล้ว ไม่มีรหัสผ่าน
 })
 
 describe("ผลจากหน้า LINE (query line / line_error)", () => {
-  it("linked → ข้อความสำเร็จ", async () => {
+  it("linked + เชื่อมจริง → ข้อความสำเร็จ แล้วลบ query ออกจาก URL (reload ไม่แสดงซ้ำ)", async () => {
     await render({ status: { linked: true, passwordLogin: true }, flash: { state: "linked" } })
     expect(text("line-link-success")).toBe(LINE_LINK_SUCCESS_MESSAGE)
+    expect(replace).toHaveBeenCalledWith("/th/account/profile", { scroll: false })
+  })
+
+  it("qa #818: line=linked แต่ยังไม่เชื่อมจริง → ไม่แสดงข้อความสำเร็จ (ปลอมผ่าน URL ไม่ได้)", async () => {
+    await render({ status: { linked: false, passwordLogin: true }, flash: { state: "linked" } })
+    expect(byTestId("line-link-success")).toBeNull()
+  })
+
+  it("ไม่มี query → ไม่เรียก router.replace", async () => {
+    await render()
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it.each(["LINE_ALREADY_LINKED", "LINE_ID_TOKEN_INVALID", "LINE_LINK_BUSY", "failed"] as const)("%s → ข้อความไทยของ code", async (reason) => {
     await render({ flash: { state: "error", reason } })
     expect(text("line-link-error")).toBe(LINE_LINK_MESSAGES[reason])
+    expect(replace).toHaveBeenCalledWith("/th/account/profile", { scroll: false })
   })
 })

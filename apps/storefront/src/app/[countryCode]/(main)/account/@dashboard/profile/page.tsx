@@ -25,10 +25,12 @@ type Props = {
 
 export default async function Profile({ params, searchParams }: Props) {
   const { countryCode } = await params
-  const customer = await retrieveCustomer()
-  const regions = await listRegions()
-  // LINE-7 (spec 11 กฎ 17, 18): ส่วน LINE แสดงเมื่อเปิด LINE login และอ่านสถานะได้
-  const lineStatus = isLineLoginEnabled() ? await getLineLinkStatus() : null
+  // LINE-7 (spec 11 กฎ 17, 18): ส่วน LINE แสดงเมื่อเปิด LINE login และอ่านสถานะได้ — อ่านพร้อมกัน (review #818)
+  const [customer, regions, lineStatus] = await Promise.all([
+    retrieveCustomer(),
+    listRegions(),
+    isLineLoginEnabled() ? getLineLinkStatus() : null,
+  ])
 
   if (!customer || !regions) {
     notFound()

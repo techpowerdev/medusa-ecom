@@ -122,3 +122,43 @@
 eslint: 0 problems
 apps/storefront typecheck: Done
 apps/backend typecheck: Done
+
+# ---- แก้ตาม review/qa #818 — ผล test ในเครื่อง 2026-12-13T00:16Z (stack เดิม :9164/:8164/:4164, build ใหม่) ----
+
+## vitest ที่เกี่ยว (line-link util/server action/component, profile-name)
+ Test Files  4 passed (4)
+      Tests  47 passed (47)
+
+## vitest ทั้งชุด storefront
+ Test Files  223 passed (223)
+      Tests  3123 passed (3123)
+
+## playwright --project=unit
+  366 passed (2.4s)
+
+## e2e line-7-profile-link + line-6a-login (workers=1)
+  ✓   1 [chromium] › e2e/line-6a-login.spec.ts:58:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › login → ปุ่ม LINE → liff.login 1 ครั้ง (redirectUri = หน้า LINE) → กลับ return_to แบบล็อกอินแล้ว + liff.logout (966ms)
+  ✓   2 [chromium] › e2e/line-6a-login.spec.ts:105:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › return_to=//evil.example → หลังล็อกอินไป /th/account (ไม่ออกนอกร้าน) (526ms)
+  ✓   3 [chromium] › e2e/line-6a-login.spec.ts:127:7 › AC-335: ทางล้มและลองใหม่ › ยกเลิก liff.login → line-login-error + line-retry-button และ liff.login รวม 1 ครั้ง (266ms)
+  ✓   4 [chromium] › e2e/line-6a-login.spec.ts:152:7 › AC-335: ทางล้มและลองใหม่ › verify ปฏิเสธ → error + liff.logout ไม่มี _medusa_jwt; ลองใหม่ (browser ภายนอก) → logout แล้ว login อีก 1 ครั้ง (365ms)
+  ✓   5 [chromium] › e2e/line-6a-login.spec.ts:182:7 › AC-335: ทางล้มและลองใหม่ › ใน LINE app: verify ปฏิเสธ → error; ลองใหม่ = reload ไม่มี liff.login (343ms)
+  ✓   6 [chromium] › e2e/line-6a-login.spec.ts:201:7 › AC-335: ทางล้มและลองใหม่ › LINE ที่ยังไม่ผูก customer และไม่ส่งอีเมล → ทางสมัคร (LINE-6b) ไม่มี _medusa_jwt (295ms)
+  ✓   7 [chromium] › e2e/line-6a-login.spec.ts:216:9 › AC-335: ทางล้มและลองใหม่ › ปิด JavaScript › หน้า LINE แสดง line-js-required และฟอร์มอีเมล/รหัสผ่านที่ /th/account ยังล็อกอินได้ (507ms)
+  ✓   8 [chromium] › e2e/line-7-profile-link.spec.ts:66:7 › AC-339: customer emailpass เชื่อม/ยกเลิก LINE ที่โปรไฟล์ › เชื่อม (intent=link) → เชื่อมแล้ว + scope note → logout → login LINE ได้บัญชีเดิม → ยกเลิก + ยืนยัน → ยกเลิกแล้ว (1.9s)
+  ✓   9 [chromium] › e2e/line-7-profile-link.spec.ts:157:9 › AC-339: customer emailpass เชื่อม/ยกเลิก LINE ที่โปรไฟล์ › เชื่อมล้มด้วย LINE_ALREADY_LINKED → โปรไฟล์แสดงข้อความไทยของ code และยังไม่เชื่อม (712ms)
+  ✓  10 [chromium] › e2e/line-7-profile-link.spec.ts:157:9 › AC-339: customer emailpass เชื่อม/ยกเลิก LINE ที่โปรไฟล์ › เชื่อมล้มด้วย LINE_ID_TOKEN_INVALID → โปรไฟล์แสดงข้อความไทยของ code และยังไม่เชื่อม (628ms)
+  ✓  11 [chromium] › e2e/line-7-profile-link.spec.ts:184:5 › review/qa #818: เปิดหน้า LINE intent=link โดยไม่มี session → login ก่อน (ไม่เรียก LIFF) แล้วกลับมาเชื่อมได้ (708ms)
+  ✓  12 [chromium] › e2e/line-7-profile-link.spec.ts:214:5 › AC-339: customer ที่ใช้ LINE อย่างเดียว → line-unlink-blocked ไม่มีปุ่มยกเลิกและส่วนเปลี่ยนรหัสผ่าน (360ms)
+  12 passed (8.2s)
+
+## e2e ที่อ้างหน้าโปรไฟล์/บัญชี/หน้า LINE (22 ไฟล์ รวม core-103 return_to)
+  ✘  15 [chromium] › e2e/line-6c-liff-state.spec.ts:83:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout (1.0m)
+  -  92 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  -  93 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  1 failed
+  2 skipped
+  91 passed (1.6m)
+# ✘ line-6c-liff-state.spec.ts:83 = flaky เดิม (ค้างที่ step แรกบนหน้า /th รอ line-loading — ไม่ผ่านโค้ดที่ PR นี้แก้ ซึ่งมีผลเฉพาะ intent=link และหน้าโปรไฟล์); รันซ้ำ --repeat-each=3: 25 passed, 2 failed (เคสเดิม :83 เท่านั้น)
+# skipped 2 = sfui-19 AC-57 ต้องใช้ Stripe test key จริง
+
+## tsc --noEmit (storefront) ผ่าน; next build ผ่าน; eslint ไฟล์ที่แก้ 0 error
