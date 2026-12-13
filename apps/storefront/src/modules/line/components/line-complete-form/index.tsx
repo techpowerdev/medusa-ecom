@@ -6,6 +6,7 @@ import { Controller } from "react-hook-form"
 import { Button } from "@/components/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { confirmAffiliateLineEmailCode, requestAffiliateLineEmailCode } from "@lib/data/affiliate-portal"
 import {
   type LineCodeFormState,
   type LineEmailFormState,
@@ -22,6 +23,7 @@ import {
   toOtpDigits,
 } from "@lib/forms/line"
 import { useActionForm } from "@lib/hooks/use-action-form"
+import type { LineActor } from "@lib/util/line-login"
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
@@ -30,23 +32,45 @@ import RequiredMark from "@modules/common/components/required-mark"
 // LINE-6b (spec 11 กฎ 7, 13c, 16; ADR-043): สมัครด้วย LINE เมื่อ LINE ไม่ส่งอีเมล — ขั้นอีเมล (ขอ OTP) → ขั้นรหัส (ยืนยัน OTP 6 หลัก → สร้างบัญชี)
 // สองฟอร์ม RHF + zod/mini (schema เดียวกับ server action); token อยู่ใน cookie httpOnly `_line_pending` ฝั่ง server เท่านั้น
 // ปุ่ม `line-complete-resend` = ส่งฟอร์มอีเมลซ้ำ (attribute `form`) → error เพดานแสดงที่ช่องอีเมล (กฎ 16); กันกดซ้ำผ่าน useActionForm
+// LINE-8a: `actor="affiliate"` = ขั้นยืนยันอีเมลของ portal (`/affiliate/line-email/*`, `_line_affiliate_pending`) — ยืนยันแล้วกลับหน้า complete
+// ไปขั้นชื่อ + รหัสแนะนำ (AffiliateLineRegisterForm)
 
-type Props = { countryCode: string; returnTo: string | null }
+type Props = { countryCode: string; returnTo: string | null; actor?: LineActor }
 
-const LineCompleteForm = ({ countryCode, returnTo }: Props) => {
+const ACTOR_FORM = {
+  customer: {
+    testId: "line-complete-form",
+    request: requestLineEmailCode,
+    confirm: confirmLineEmailCode,
+    title: "สมัครสมาชิกด้วย LINE",
+    intro: "บัญชี LINE ของคุณไม่ได้แจ้งอีเมลให้ร้าน กรุณากรอกอีเมลเพื่อรับรหัสยืนยัน 6 หลัก เราใช้อีเมลนี้ส่งข้อมูลคำสั่งซื้อของคุณ",
+    submit: "ยืนยันและสมัครสมาชิก",
+  },
+  affiliate: {
+    testId: "affiliate-line-complete-form",
+    request: requestAffiliateLineEmailCode,
+    confirm: confirmAffiliateLineEmailCode,
+    title: "สมัครแอฟฟิลิเอตด้วย LINE",
+    intro: "บัญชี LINE ของคุณไม่ได้แจ้งอีเมล กรุณากรอกอีเมลเพื่อรับรหัสยืนยัน 6 หลัก อีเมลนี้จะเป็นอีเมลของบัญชีแอฟฟิลิเอต",
+    submit: "ยืนยันอีเมล",
+  },
+} as const
+
+const LineCompleteForm = ({ countryCode, returnTo, actor = "customer" }: Props) => {
+  const copy = ACTOR_FORM[actor]
   const emailFormId = useId()
   const emailId = useId()
   const codeId = useId()
 
   const email = useActionForm({
     schema: lineEmailSchema,
-    action: requestLineEmailCode,
+    action: copy.request,
     initialState: null as LineEmailFormState,
     defaultValues: { email: "" },
   })
   const code = useActionForm({
     schema: lineCodeSchema,
-    action: confirmLineEmailCode,
+    action: copy.confirm,
     initialState: null as LineCodeFormState,
     defaultValues: { code: "" },
   })
@@ -68,13 +92,10 @@ const LineCompleteForm = ({ countryCode, returnTo }: Props) => {
   const codeSent = email.state?.state === "code_sent" ? email.state.email : null
 
   return (
-    <div className="w-full max-w-sm flex flex-col gap-6" data-testid="line-complete-form">
+    <div className="w-full max-w-sm flex flex-col gap-6" data-testid={copy.testId}>
       <div className="flex flex-col gap-2 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight">สมัครสมาชิกด้วย LINE</h1>
-        <p className="text-sm leading-6 text-foreground">
-          บัญชี LINE ของคุณไม่ได้แจ้งอีเมลให้ร้าน กรุณากรอกอีเมลเพื่อรับรหัสยืนยัน 6 หลัก
-          เราใช้อีเมลนี้ส่งข้อมูลคำสั่งซื้อของคุณ
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">{copy.title}</h1>
+        <p className="text-sm leading-6 text-foreground">{copy.intro}</p>
       </div>
 
       <form id={emailFormId} className="flex flex-col gap-4" {...email.formProps} data-testid="line-complete-email-form">
@@ -179,7 +200,7 @@ const LineCompleteForm = ({ countryCode, returnTo }: Props) => {
             data-testid="line-complete-submit-error"
           />
           <SubmitButton className="w-full" isLoading={code.isPending} disabled={email.isPending} data-testid="line-complete-submit">
-            ยืนยันและสมัครสมาชิก
+            {copy.submit}
           </SubmitButton>
           <Button
             type="submit"

@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
+import { loginAffiliateWithLine } from "@lib/data/affiliate-portal"
 import { loginWithLine } from "@lib/data/line-auth"
 import { linkLineAccount } from "@lib/data/line-link"
 import { type LiffClient, loadLiff, readFriendFlag } from "@lib/line/liff-client"
-import { lineRedirectUri } from "@lib/util/line-login"
+import { type LineActor, lineRedirectUri } from "@lib/util/line-login"
 import { LINE_LOGIN_MESSAGES, type LineLoginFailure } from "@lib/util/line-login-messages"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -18,9 +19,16 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 // 12g ล้ม → line-login-error + line-retry-button; browser ภายนอก logout ทันที; ไม่ login ซ้ำอัตโนมัติ (กันวน)
 // LINE-6c: getFriendship (กฎ 15 — timeout 3 วิ ล้มแล้วล็อกอินต่อ) ส่ง friend_flag ไปพร้อม id_token; เครื่องใช้ร่วม (13a) อยู่ใน server action
 // LINE-6b: LINE ยังไม่มีบัญชี → server action สมัคร (13c) แล้วคืนปลายทาง (`line/complete` หรือหน้า login `line_error`) — ไปแบบเดียวกับสำเร็จ
+// LINE-8a: `actor="affiliate"` = หน้า LINE ของ portal (LIFF ID เดียวกัน) — แลกที่ `/auth/affiliate/line` ลิงก์อีเมลไปหน้า login ของ portal
 // LINE-7: `intent=link` → เชื่อม LINE กับ customer ที่ล็อกอินอยู่ (กฎ 10, 12c) ด้วย id_token + friend_flag แล้วกลับโปรไฟล์ (`line=linked`/`line_error=<code>`)
+// — เฉพาะหน้าร้าน (`actor="customer"`); portal + `intent=link` ล้มก่อนโหลด LIFF จนกว่า LINE-8b
 
-type Props = { countryCode: string; path: string[]; intent: string | null; returnTo: string | null }
+type Props = { countryCode: string; path: string[]; intent: string | null; returnTo: string | null; actor?: LineActor }
+
+const ACTOR_PAGE = {
+  customer: { exchange: loginWithLine, title: "เข้าสู่ระบบด้วย LINE", emailLogin: "/account" },
+  affiliate: { exchange: loginAffiliateWithLine, title: "เข้าสู่ระบบแอฟฟิลิเอตด้วย LINE", emailLogin: "/affiliate/login" },
+} as const
 
 type Failure = Extract<LineLoginFailure, "cancelled" | "failed" | "busy">
 type Status = { state: "loading" } | { state: "error"; reason: Failure }
@@ -36,7 +44,10 @@ const takeLoginAttempt = () => {
   return Number.isFinite(at) && at > 0 && Date.now() - at < LOGIN_ATTEMPT_TTL_MS
 }
 
-const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
+const LineLogin = ({ countryCode, path, intent, returnTo, actor = "customer" }: Props) => {
+  const page = ACTOR_PAGE[actor]
+  const exchange = page.exchange
+  const linking = actor === "customer" && intent === "link"
   const [status, setStatus] = useState<Status | null>(null)
   const liffRef = useRef<LiffClient | null>(null)
   const started = useRef(false)
@@ -60,7 +71,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
     setStatus({ state: "loading" })
 
     const run = async () => {
-      if (intent !== null && intent !== "login" && intent !== "link") return fail("failed")
+      if (intent !== null && intent !== "login" && !linking) return fail("failed")
 
       const liff = await loadLiff()
       await liff.init({ liffId: process.env.NEXT_PUBLIC_LINE_LIFF_ID ?? "" })
@@ -78,14 +89,14 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
       if (!idToken) return fail("failed")
 
       const friendFlag = await readFriendFlag(liff)
-      if (intent === "link") {
+      if (linking) {
         // ผลทั้งสำเร็จและล้มแสดงที่โปรไฟล์ — 12d/12g: ไม่ทิ้ง token ของ LINE ใน browser ภายนอกทั้งสองทาง
         const { redirectTo } = await linkLineAccount({ idToken, countryCode, friendFlag })
         if (!liff.isInClient()) liff.logout()
         window.location.replace(redirectTo)
         return
       }
-      const result = await loginWithLine({ idToken, countryCode, path, returnTo, friendFlag })
+      const result = await exchange({ idToken, countryCode, path, returnTo, friendFlag })
       if (result.state === "error") return fail(result.reason)
 
       if (!liff.isInClient()) liff.logout()
@@ -93,7 +104,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
     }
 
     run().catch(() => fail("failed"))
-  }, [countryCode, path, intent, returnTo, fail, login])
+  }, [countryCode, path, intent, returnTo, fail, login, exchange, linking])
 
   const retry = () => {
     const liff = liffRef.current
@@ -107,11 +118,9 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
     login(liff)
   }
 
-  const linking = intent === "link"
-
   return (
     <div className="w-full max-w-sm flex flex-col items-center gap-6" data-testid="line-login-page">
-      <h1 className="text-3xl font-semibold tracking-tight">{linking ? "เชื่อมบัญชี LINE" : "เข้าสู่ระบบด้วย LINE"}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{linking ? "เชื่อมบัญชี LINE" : page.title}</h1>
       {/* 12f: ปุ่ม/หน้า LINE ต้องมี JavaScript — ล็อกอินด้วยอีเมลยังใช้ได้ */}
       <noscript>
         <p className="text-center text-sm leading-6 text-foreground" data-testid="line-js-required">
@@ -140,7 +149,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
             กลับไปหน้าโปรไฟล์
           </LocalizedClientLink>
         ) : (
-          <LocalizedClientLink href="/account" data-testid="line-email-login-link">
+          <LocalizedClientLink href={page.emailLogin} data-testid="line-email-login-link">
             เข้าสู่ระบบด้วยอีเมล
           </LocalizedClientLink>
         )}

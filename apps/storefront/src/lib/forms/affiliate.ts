@@ -44,5 +44,12 @@ export const affiliateRegisterSchema = z.object({
   password: requiredPassword("รหัสผ่าน"),
 })
 
+// LINE-8a (spec 11 กฎ 16): สมัคร affiliate ด้วย LINE — อีเมลมาจาก identity LINE (spec 05 กฎ 13 ไม่รับใน body) ไม่มีรหัสผ่าน
+export const affiliateLineRegisterSchema = z.object({
+  name: requiredText("ชื่อ"),
+  code,
+})
+
 export type AffiliateLoginValues = z.input<typeof affiliateLoginSchema>
 export type AffiliateRegisterValues = z.input<typeof affiliateRegisterSchema>
+export type AffiliateLineRegisterValues = z.input<typeof affiliateLineRegisterSchema>

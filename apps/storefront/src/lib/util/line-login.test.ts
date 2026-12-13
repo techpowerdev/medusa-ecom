@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { lineLoginDestination, lineLoginHref, lineRedirectUri } from "./line-login"
+import { affiliateLineLoginHref, lineLoginDestination, lineLoginHref, lineRedirectUri } from "./line-login"
 
 // LINE-6a (spec 11 กฎ 12e, 17): ปลายทางหลังล็อกอินด้วย LINE + ลิงก์ของปุ่ม + redirectUri ของ liff.login
 describe("lineLoginDestination (กฎ 12e)", () => {
@@ -25,6 +25,29 @@ describe("lineLoginDestination (กฎ 12e)", () => {
 
   it("รหัสประเทศผิดรูป → /account (middleware เติมประเทศเอง)", () => {
     expect(lineLoginDestination("../x", [], "/th/store")).toBe("/account")
+  })
+})
+
+describe("lineLoginDestination ของ portal (LINE-8a กฎ 12e)", () => {
+  it("path → /<cc>/affiliate/<path>; ไม่มี → return_to; ไม่ผ่าน/หน้า LINE ของ portal → /<cc>/affiliate", () => {
+    expect(lineLoginDestination("th", ["programs"], "/th/store", "affiliate")).toBe("/th/affiliate/programs")
+    expect(lineLoginDestination("th", [], "/th/affiliate/payouts", "affiliate")).toBe("/th/affiliate/payouts")
+    expect(lineLoginDestination("th", [], "//evil.example", "affiliate")).toBe("/th/affiliate")
+    expect(lineLoginDestination("th", ["", "evil.example"], null, "affiliate")).toBe("/th/affiliate")
+    expect(lineLoginDestination("th", ["line"], null, "affiliate")).toBe("/th/affiliate")
+    expect(lineLoginDestination("th", [], "/th/affiliate/line/complete", "affiliate")).toBe("/th/affiliate")
+    expect(lineLoginDestination("../x", [], null, "affiliate")).toBe("/affiliate")
+    // หน้า login ของ portal ไม่เป็นปลายทาง; query ปกติผ่าน; path ร้าน/อักขระพิเศษไม่ผ่าน
+    expect(lineLoginDestination("th", [], "/th/affiliate/login", "affiliate")).toBe("/th/affiliate")
+    expect(lineLoginDestination("th", [], "/th/affiliate?tab=upcoming&page=2", "affiliate")).toBe("/th/affiliate?tab=upcoming&page=2")
+    expect(lineLoginDestination("th", [], "/th/store", "affiliate")).toBe("/th/affiliate")
+    expect(lineLoginDestination("th", ["%2F%2Fevil"], null, "affiliate")).toBe("/th/affiliate")
+  })
+})
+
+describe("affiliateLineLoginHref (กฎ 17 — portal)", () => {
+  it("ลิงก์ไปหน้า LINE ของ portal intent=login", () => {
+    expect(affiliateLineLoginHref("th")).toBe("/th/affiliate/line?intent=login")
   })
 })
 

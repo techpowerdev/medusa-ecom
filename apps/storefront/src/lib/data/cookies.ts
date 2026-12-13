@@ -65,6 +65,9 @@ export const getCacheOptions = async (
 // the storefront would see a logged-out, cartless visitor and render a 404 for
 // the checkout page instead of resuming the order. "lax" is sent on top-level
 // GET navigations while still blocking cross-site subrequests.
+// LINE-8a (qa #819 D1, spec 11 กฎ 13a): ตั้งหรือล้าง session ของ customer ทุกทาง (login อีเมล/LINE, สมัคร, signout, กฎ 13a,
+// session หมดอายุ) ลบ `_line_pending` ด้วย — ไม่งั้นบนเครื่องใช้ร่วม คนถัดไปเปิด `account/line/complete` แล้วสมัครบน identity LINE ของคนก่อนได้
+// (ทางสมัครด้วย LINE ตั้ง pending **หลัง** ล้าง session — `startLineSignup`)
 export const setAuthToken = async (token: string) => {
   const cookies = await nextCookies()
   cookies.set("_medusa_jwt", token, {
@@ -73,6 +76,7 @@ export const setAuthToken = async (token: string) => {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
   })
+  await removeLinePendingToken()
 }
 
 export const removeAuthToken = async () => {
@@ -80,15 +84,18 @@ export const removeAuthToken = async () => {
   cookies.set("_medusa_jwt", "", {
     maxAge: -1,
   })
+  await removeLinePendingToken()
 }
 
 // LINE-6b (spec 11 กฎ 13c): token ของ identity LINE ที่ยังไม่มี customer ระหว่างสมัคร (`account/line/complete`) — httpOnly 1800 วิ
 // แยกจาก `_medusa_jwt` (ไม่ใช่ session ของ customer) ลบเมื่อสร้างบัญชีแล้ว/อีเมลซ้ำ/token หมดอายุ
-const LINE_PENDING_COOKIE = "_line_pending"
+// LINE-8a: portal ใช้ cookie แยก `_line_affiliate_pending` (ไม่ใช่ `_affiliate_jwt`) — สมัครร้านกับ portal พร้อมกันไม่ทับกัน
+const LINE_PENDING_COOKIES = { customer: "_line_pending", affiliate: "_line_affiliate_pending" } as const
+type LinePendingActor = keyof typeof LINE_PENDING_COOKIES
 
-export const setLinePendingToken = async (token: string) => {
+export const setLinePendingToken = async (token: string, actor: LinePendingActor = "customer") => {
   const cookies = await nextCookies()
-  cookies.set(LINE_PENDING_COOKIE, token, {
+  cookies.set(LINE_PENDING_COOKIES[actor], token, {
     maxAge: 1800,
     httpOnly: true,
     sameSite: "lax",
@@ -96,14 +103,14 @@ export const setLinePendingToken = async (token: string) => {
   })
 }
 
-export const getLinePendingToken = async (): Promise<string | undefined> => {
+export const getLinePendingToken = async (actor: LinePendingActor = "customer"): Promise<string | undefined> => {
   const cookies = await nextCookies()
-  return cookies.get(LINE_PENDING_COOKIE)?.value || undefined
+  return cookies.get(LINE_PENDING_COOKIES[actor])?.value || undefined
 }
 
-export const removeLinePendingToken = async () => {
+export const removeLinePendingToken = async (actor: LinePendingActor = "customer") => {
   const cookies = await nextCookies()
-  cookies.set(LINE_PENDING_COOKIE, "", { maxAge: -1 })
+  cookies.set(LINE_PENDING_COOKIES[actor], "", { maxAge: -1 })
 }
 
 export type PendingCustomer = {

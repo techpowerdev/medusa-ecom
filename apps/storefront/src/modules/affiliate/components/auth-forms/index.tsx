@@ -15,6 +15,7 @@ import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import PasswordInput from "@modules/common/components/password-input"
 import RequiredMark from "@modules/common/components/required-mark"
+import LineLoginButton from "@modules/line/components/line-login-button"
 import { useId } from "react"
 import { Controller, type ControllerFieldState } from "react-hook-form"
 
@@ -118,6 +119,10 @@ export default function AffiliateAuthForms({ countryCode }: { countryCode: strin
         <SubmitButton className="w-full mt-4" isLoading={login.isPending} data-testid="affiliate-login-submit">
           เข้าสู่ระบบ
         </SubmitButton>
+        {/* LINE-8a (spec 11 กฎ 17): ปุ่ม LINE ของ portal — เข้าสู่ระบบหรือสมัครด้วย LINE (ไม่มีบัญชี → หน้าสมัคร) */}
+        <div className="w-full mt-2 empty:hidden">
+          <LineLoginButton countryCode={countryCode} actor="affiliate" />
+        </div>
       </form>
 
       <form {...register.formProps} className="flex flex-col gap-4">

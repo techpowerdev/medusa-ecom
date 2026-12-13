@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import { GENERIC_ERROR_MESSAGE } from "@lib/util/error-message"
 import { typeMismatchMessage } from "@lib/util/field-validation"
+import { isAffiliateEmailExistsError } from "@lib/util/affiliate-register-error"
 import {
+  AFFILIATE_LINE_LOGIN_MESSAGES,
+  affiliateLineLoginErrorHref,
   LINE_EMAIL_ERROR_FIELD,
   LINE_EMAIL_ERROR_MESSAGES,
   LINE_LOGIN_MESSAGES,
@@ -14,6 +17,24 @@ import { LINE_ERROR_CODES, MedusaApiError, isUncodedMedusaError, lineErrorCode }
 
 const apiError = (over: Partial<{ status: number; type: string | null; code: string | null; message: string }> = {}) =>
   new MedusaApiError({ status: 400, type: "invalid_data", code: null, message: "x", ...over })
+
+describe("LINE-8a: อีเมลซ้ำตอนสมัคร affiliate (กฎ 8, 14; review #816)", () => {
+  it("AFFILIATE_EMAIL_EXISTS = unique `email` ของ model Affiliate (400 invalid_data ไม่มี code); unique `code` ไม่ใช่", () => {
+    const dup = apiError({ message: "Affiliate with email: a@x.com, already exists." })
+    expect(isUncodedMedusaError(dup, "AFFILIATE_EMAIL_EXISTS")).toBe(true)
+    expect(isAffiliateEmailExistsError(dup)).toBe(true)
+    expect(isAffiliateEmailExistsError(apiError({ code: "LINE_EMAIL_ACCOUNT_EXISTS" }))).toBe(true)
+    expect(isAffiliateEmailExistsError(apiError({ message: "Affiliate with code: ann, already exists." }))).toBe(false)
+    expect(isAffiliateEmailExistsError({ ...dup, status: 422 })).toBe(false)
+    expect(isAffiliateEmailExistsError(apiError({ code: "LINE_EMAIL_NOT_VERIFIED" }))).toBe(false)
+  })
+
+  it("ข้อความของหน้า login portal อ้าง Profile ของ portal (ไทย) และ href ไปหน้า login ของ portal", () => {
+    expect(AFFILIATE_LINE_LOGIN_MESSAGES.email_exists).not.toBe(LINE_LOGIN_MESSAGES.email_exists)
+    expect(AFFILIATE_LINE_LOGIN_MESSAGES.email_exists).toMatch(/แอฟฟิลิเอต/)
+    expect(affiliateLineLoginErrorHref("th", "email_exists")).toBe("/th/affiliate/login?line_error=email_exists")
+  })
+})
 
 describe("UNCODED_MEDUSA_ERRORS ของ LINE", () => {
   it("CUSTOMER_EMAIL_HAS_ACCOUNT = duplicate_error ของ validateCustomerAccountCreation (422)", () => {

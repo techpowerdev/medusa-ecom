@@ -50,6 +50,8 @@ vi.mock("@lib/data/cookies", () => ({
   setAuthToken: (...a: unknown[]) => setAuthToken(...a),
   getCacheTag: vi.fn(async () => "customers"),
   getCartId: vi.fn(async () => undefined),
+  // LINE-8a: affiliate-portal ลบ pending ของ LINE เมื่อตั้ง/ล้าง session (qa #819 D1)
+  removeLinePendingToken: vi.fn(),
 }))
 vi.mock("@lib/data/cart", () => ({ addToCart: vi.fn() }))
 vi.mock("@lib/data/active-cart", () => ({ restoreActiveCart: vi.fn() }))

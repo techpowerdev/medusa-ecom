@@ -1,15 +1,27 @@
 "use server"
 
 import { sdk } from "@lib/config"
-import { affiliateLoginSchema, affiliateRegisterSchema } from "@lib/forms/affiliate"
+import { affiliateLineRegisterSchema, affiliateLoginSchema, affiliateRegisterSchema } from "@lib/forms/affiliate"
 import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
+import { lineCodeSchema, lineEmailSchema } from "@lib/forms/line"
 import type { PortalTab } from "@lib/util/affiliate-portal"
-import { affiliateRegisterError, isAffiliateReservedCodeError } from "@lib/util/affiliate-register-error"
-import { isUncodedMedusaError } from "@lib/util/medusa-api-error"
+import {
+  AFFILIATE_EMAIL_EXISTS_MESSAGE,
+  affiliateRegisterError,
+  isAffiliateEmailExistsError,
+  isAffiliateReservedCodeError,
+} from "@lib/util/affiliate-register-error"
+import { lineFormErrorOf } from "@lib/util/line-form-error"
+import { lineLoginDestination } from "@lib/util/line-login"
+import { affiliateLineLoginErrorHref, LINE_EMAIL_ERROR_MESSAGES, type LineLoginPageError } from "@lib/util/line-login-messages"
+import { RETURN_TO_PARAM } from "@lib/util/login-return"
+import { isUncodedMedusaError, lineErrorCode, MedusaApiError } from "@lib/util/medusa-api-error"
 import { normalizeEmail } from "@lib/util/normalize-email"
 import { cookies as nextCookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { cache } from "react"
+import { getLinePendingToken, removeLinePendingToken, setLinePendingToken } from "./cookies"
+import type { LineCodeFormState, LineEmailFormState, LineLoginInput, LineLoginResult } from "./line-auth"
 import { medusaFetch } from "./medusa-fetch"
 
 // AF-8a (spec 05 กฎ 17): portal เรียก `/affiliate/*` จาก server side ของ Next เท่านั้น
@@ -171,6 +183,8 @@ const login = async (email: string, password: string) =>
     })
   ).token
 
+// LINE-8a (qa #819 D1, spec 11 กฎ 13a): ตั้ง/ล้าง session ของ portal ทุกทางลบ `_line_affiliate_pending` ด้วย — กันคนถัดไปบนเครื่องใช้ร่วม
+// เปิด `affiliate/line/complete` แล้วสมัครบน identity LINE ของคนก่อน (ทางสมัครด้วย LINE ตั้ง pending หลัง `clearSession`)
 const setSession = async (token: string) => {
   ;(await nextCookies()).set(AFFILIATE_JWT, token, {
     maxAge: 60 * 60 * 24 * 7,
@@ -178,6 +192,12 @@ const setSession = async (token: string) => {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
   })
+  await removeLinePendingToken("affiliate")
+}
+
+const clearSession = async () => {
+  ;(await nextCookies()).delete(AFFILIATE_JWT)
+  await removeLinePendingToken("affiliate")
 }
 
 // review #755: countryCode มาจาก FormData (ส่งได้แบบไม่มี JS) — ต้องเป็นรหัสประเทศ 2 ตัว (กัน open redirect เช่น `/evil.com` → `//evil.com/affiliate`)
@@ -260,6 +280,10 @@ export async function affiliateRegister(_state: AffiliateAuthState, formData: Fo
     if (isAffiliateReservedCodeError(error)) {
       return { fieldErrors: { code: affiliateRegisterError(error, "") }, values }
     }
+    // LINE-8a (review #816): อีเมลชน affiliate ที่สมัครด้วย LINE (unique ของ model — ไม่มี code)
+    if (isAffiliateEmailExistsError(error)) {
+      return { error: AFFILIATE_EMAIL_EXISTS_MESSAGE, values }
+    }
     return {
       error: affiliateRegisterError(error, "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว หรืออีเมลนี้สมัครแอฟฟิลิเอตไว้แล้ว"),
       values,
@@ -275,6 +299,168 @@ export async function affiliateRegister(_state: AffiliateAuthState, formData: Fo
 }
 
 export async function affiliateLogout(formData: FormData) {
-  ;(await nextCookies()).delete(AFFILIATE_JWT)
+  await clearSession()
   redirect(`${portalPath(formData)}/login`)
+}
+
+// ---------- LINE-8a (spec 11 กฎ 12–16, 20; ADR-048 D3/D4): portal ด้วย LINE ----------
+// LIFF app ตัวเดียวกับร้าน — หน้า `/<cc>/affiliate/line/[[...path]]` แลก id_token ที่ `POST /auth/affiliate/line` (actor `affiliate` แยกจาก customer)
+// LINE ยังไม่มี affiliate → token ใน `_line_affiliate_pending` แล้วไป `affiliate/line/complete` เสมอ (กฎ 13c): identity มีอีเมล → ชื่อ + รหัสแนะนำ;
+// ไม่มี → ขอ/ยืนยัน OTP ที่ `/affiliate/line-email/*` (LINE-4) ก่อน; อีเมลซ้ำ → หน้า login ของ portal `line_error=email_exists` (ไม่ auto-link — กฎ 20b)
+// ไม่แตะ `_medusa_jwt`/cart ของร้าน; log มีเฉพาะประเภทเหตุ (กฎ 6)
+
+const ID_TOKEN_MAX_LENGTH = 4096
+
+const completePath = (countryCode: string, destination: string) =>
+  `/${countryCode}/affiliate/line/complete${
+    destination === `/${countryCode}/affiliate` ? "" : `?${new URLSearchParams({ [RETURN_TO_PARAM]: destination })}`
+  }`
+
+export async function loginAffiliateWithLine(input: LineLoginInput): Promise<LineLoginResult> {
+  const { idToken, countryCode, path, returnTo, friendFlag } = input
+  if (typeof idToken !== "string" || !idToken || idToken.length > ID_TOKEN_MAX_LENGTH) {
+    console.warn("LINE affiliate login failed", { reason: "id_token_missing" })
+    return { state: "error", reason: "failed" }
+  }
+
+  let token: string
+  try {
+    // กฎ 15: friend_flag เฉพาะ boolean (ค่าจาก client — ข้อมูลประกอบเท่านั้น ไม่ log)
+    const body = typeof friendFlag === "boolean" ? { id_token: idToken, friend_flag: friendFlag } : { id_token: idToken }
+    token = (await medusaFetch<{ token: string }>("/auth/affiliate/line", body, {})).token
+  } catch (error) {
+    const busy = isUncodedMedusaError(error, "LINE_AUTH_BUSY")
+    console.warn("LINE affiliate login failed", {
+      reason: busy ? "auth_busy" : error instanceof MedusaApiError ? "verify_rejected" : "auth_unreachable",
+    })
+    return { state: "error", reason: busy ? "busy" : "failed" }
+  }
+
+  const cc = String(countryCode)
+  const segments = Array.isArray(path) && path.every((s) => typeof s === "string") ? path : []
+  const destination = lineLoginDestination(cc, segments, typeof returnTo === "string" ? returnTo : null, "affiliate")
+
+  try {
+    await portalFetch("/affiliate/me", { authorization: `Bearer ${token}` })
+  } catch (error) {
+    if (statusOf(error) === 401 && COUNTRY_CODE_RE.test(cc)) {
+      // กฎ 13a: LINE ยังไม่มี affiliate → session portal เดิมในเครื่องไม่ใช่ของคนนี้; 13c: ไปสมัคร
+      await clearSession()
+      await setLinePendingToken(token, "affiliate")
+      console.warn("LINE affiliate login", { reason: "signup_required" })
+      return { state: "redirect", redirectTo: completePath(cc, destination) }
+    }
+    console.warn("LINE affiliate login failed", { reason: "affiliate_lookup_failed", status: statusOf(error) })
+    return { state: "error", reason: "failed" }
+  }
+
+  // กฎ 13a/13b: token ใหม่ทับ session portal เดิมเสมอ (affiliate ไม่มี cart ให้โอน)
+  await setSession(token)
+  return { state: "success", redirectTo: destination }
+}
+
+const lineCountry = (formData: FormData) => {
+  const value = text(formData, "country_code")
+  return COUNTRY_CODE_RE.test(value) ? value : "th"
+}
+
+const expireLineSignup = async (countryCode: string, reason: LineLoginPageError = "expired"): Promise<never> => {
+  await removeLinePendingToken("affiliate")
+  redirect(affiliateLineLoginErrorHref(countryCode, reason))
+}
+
+const pendingAffiliateToken = async (countryCode: string) =>
+  (await getLinePendingToken("affiliate")) ?? (await expireLineSignup(countryCode))
+
+const lineFormError = async (error: unknown, countryCode: string, context: string) => {
+  const result = lineFormErrorOf(error, context)
+  return "expired" in result ? expireLineSignup(countryCode) : result
+}
+
+/** ขั้นอีเมล + ขอรหัสใหม่ (portal): `POST /affiliate/line-email/request` */
+export async function requestAffiliateLineEmailCode(_state: unknown, formData: FormData): Promise<LineEmailFormState> {
+  const countryCode = lineCountry(formData)
+  const raw = text(formData, "email")
+  const parsed = lineEmailSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) return { state: "invalid", fieldErrors: toFieldErrors(parsed.error), email: raw }
+
+  const token = await pendingAffiliateToken(countryCode)
+  const email = normalizeEmail(parsed.data.email)
+  try {
+    await medusaFetch("/affiliate/line-email/request", { email }, { authorization: `Bearer ${token}` })
+  } catch (error) {
+    const result = await lineFormError(error, countryCode, "otp_request_failed")
+    return "fieldErrors" in result
+      ? { state: "invalid", fieldErrors: result.fieldErrors, email: raw }
+      : { state: "error", error: result.error, email: raw }
+  }
+  return { state: "code_sent", email }
+}
+
+/**
+ * ขั้นรหัส (portal): ยืนยัน OTP → refresh token (token ใหม่มีอีเมลที่ยืนยันใน `user_metadata`) เก็บเป็น pending ใหม่
+ * → กลับหน้า complete ซึ่งแสดงขั้นชื่อ + รหัสแนะนำ (อีเมลที่ใช้สมัคร backend อ่านจาก DB — spec 11 กฎ 9)
+ */
+export async function confirmAffiliateLineEmailCode(_state: unknown, formData: FormData): Promise<LineCodeFormState> {
+  const countryCode = lineCountry(formData)
+  const parsed = lineCodeSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) return { state: "invalid", fieldErrors: toFieldErrors(parsed.error) }
+
+  const token = await pendingAffiliateToken(countryCode)
+  const authorization = { authorization: `Bearer ${token}` }
+  try {
+    await medusaFetch("/affiliate/line-email/confirm", { code: parsed.data.code }, authorization)
+  } catch (error) {
+    const result = await lineFormError(error, countryCode, "otp_confirm_failed")
+    return "fieldErrors" in result ? { state: "invalid", fieldErrors: result.fieldErrors } : { state: "error", error: result.error }
+  }
+
+  try {
+    const { token: fresh } = await medusaFetch<{ token: string }>("/auth/token/refresh", undefined, authorization)
+    await setLinePendingToken(fresh, "affiliate")
+  } catch {
+    // อีเมลยืนยันแล้ว — ล็อกอินด้วย LINE ใหม่ได้ token ที่มีอีเมล (ไปขั้นชื่อ + รหัสแนะนำ)
+    console.warn("LINE signup failed", { reason: "token_refresh_failed" })
+    return expireLineSignup(countryCode, "failed")
+  }
+  const returnTo = formData.get(RETURN_TO_PARAM)
+  const destination = lineLoginDestination(countryCode, [], typeof returnTo === "string" ? returnTo : null, "affiliate")
+  redirect(completePath(countryCode, destination))
+}
+
+/** สมัคร affiliate ด้วย LINE: `POST /affiliate/register` { name, code } (อีเมลจาก identity — spec 05 กฎ 13) → session portal */
+export async function registerAffiliateWithLine(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
+  const countryCode = lineCountry(formData)
+  const values = { name: text(formData, "name"), code: text(formData, "code") }
+  const parsed = affiliateLineRegisterSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values }
+
+  const token = await pendingAffiliateToken(countryCode)
+  const authorization = { authorization: `Bearer ${token}` }
+  try {
+    await medusaFetch("/affiliate/register", { name: values.name, code: values.code }, authorization)
+  } catch (error) {
+    if (statusOf(error) === 401) return expireLineSignup(countryCode)
+    if (isAffiliateReservedCodeError(error)) return { fieldErrors: { code: affiliateRegisterError(error, "") }, values }
+    // กฎ 8, 14, 20b: อีเมลมีบัญชี affiliate แล้ว → ไม่สร้าง ไม่ auto-link → ล็อกอินด้วยรหัสผ่านแล้วเชื่อมที่ Profile
+    if (isAffiliateEmailExistsError(error)) {
+      console.warn("LINE signup failed", { reason: "email_exists" })
+      return expireLineSignup(countryCode, "email_exists")
+    }
+    const code = lineErrorCode(error)
+    console.warn("LINE signup failed", { reason: "affiliate_register_failed", code: code ?? undefined })
+    return { error: code ? LINE_EMAIL_ERROR_MESSAGES[code] : "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว กรุณาเลือกรหัสอื่น", values }
+  }
+
+  try {
+    const { token: fresh } = await medusaFetch<{ token: string }>("/auth/token/refresh", undefined, authorization)
+    await setSession(fresh)
+  } catch {
+    // บัญชีสร้างแล้ว — ล็อกอินด้วย LINE อีกครั้งได้บัญชีนี้
+    console.warn("LINE signup failed", { reason: "session_failed" })
+    return expireLineSignup(countryCode, "failed")
+  }
+  await removeLinePendingToken("affiliate")
+  const returnTo = formData.get(RETURN_TO_PARAM)
+  redirect(lineLoginDestination(countryCode, [], typeof returnTo === "string" ? returnTo : null, "affiliate"))
 }

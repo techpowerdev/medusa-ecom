@@ -12,6 +12,11 @@ vi.mock("@lib/data/line-auth", () => ({
   requestLineEmailCode: (...a: unknown[]) => requestLineEmailCode(...a),
   confirmLineEmailCode: vi.fn(async () => null),
 }))
+// LINE-8a: ฟอร์มเลือก action ตาม actor — ของ portal ไม่ถูกเรียกใน test นี้ (ค่าเริ่มต้น actor = customer)
+vi.mock("@lib/data/affiliate-portal", () => ({
+  requestAffiliateLineEmailCode: vi.fn(async () => null),
+  confirmAffiliateLineEmailCode: vi.fn(async () => null),
+}))
 
 import LineCompleteForm from "./index"
 

@@ -227,7 +227,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-338 (LINE-6b, กฎ 8, 14) ☑ e2e: LINE อีเมลตรง customer emailpass → หน้า login + `line-login-error` ข้อความ `email_exists` (≠ fallback) และ customer อีเมลนั้น = 1
 - AC-339 (LINE-7, กฎ 18) ☑ e2e: emailpass เชื่อม (`line-link-button` → หน้า LINE `intent=link`) → `line-link-status` เชื่อมแล้ว และมี `line-link-scope-note` → logout → login LINE ได้บัญชีเดิม →
   `line-unlink-button` + ยืนยัน → ยกเลิกแล้ว; LINE อย่างเดียว → `line-unlink-blocked`, ไม่มีปุ่มยกเลิกและส่วนเปลี่ยนรหัสผ่าน
-- AC-340 (LINE-8a, กฎ 13c, 16, 20b) e2e: portal LINE ใหม่มีอีเมล → `affiliate-line-complete-form` (ชื่อ prefill, ไม่มีขั้นอีเมล) กรอก `code` → portal สถานะ pending; ไม่มีอีเมล → ยืนยัน OTP ก่อน; คำสงวน → error เดิม
+- AC-340 (LINE-8a, กฎ 13c, 16, 20b) ☑ e2e: portal LINE ใหม่มีอีเมล → `affiliate-line-complete-form` (ชื่อ prefill, ไม่มีขั้นอีเมล) กรอก `code` → portal สถานะ pending; ไม่มีอีเมล → ยืนยัน OTP ก่อน; คำสงวน → error เดิม
   (spec 05 กฎ 45); ผูกแล้ว → portal ทันที; อีเมลตรง affiliate emailpass → หน้า login ของ portal + `affiliate-line-login-error` ข้อความ `email_exists`; ไม่มี `_medusa_jwt`
 - AC-341 (LINE-8b, กฎ 18) e2e: affiliate emailpass เชื่อม/ยกเลิกที่ Profile (มี `affiliate-line-link-scope-note`); LINE อย่างเดียว → `affiliate-line-unlink-blocked`
 - AC-342 (LINE-6c, กฎ 12a–12d) ☑ e2e (stub LIFF แบบใน LINE app — `isInClient = true`, `init` จำลอง secondary redirect): เปิด `/th?liff.state=%2Fline%2Fproducts%2F<handle>` → `line-loading` →
@@ -235,7 +235,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-343 (LINE-6c, กฎ 12a, 12h) ☑ e2e + unit: `/th`, `/th/products/<handle>`, `/th/account` (มี `line-login-button`) ไม่โหลด LIFF (`window.__LIFF_LOADED__` ไม่ถูกตั้ง — `liff-client.ts` ตั้งหลัง import);
   `/th?liff.state=…` และ `/th/line` โหลด; unit static: `@line/liff` ถูก import ที่ `lib/line/liff-client.ts` ไฟล์เดียวแบบ `import()`; Dockerfile/compose production และ job ที่ build image
   สำหรับ release/deploy ใน `.github/workflows/*` ไม่มี `NEXT_PUBLIC_LIFF_STUB` (มีได้เฉพาะ job e2e)
-- AC-344 (LINE-8a, กฎ 12) e2e: เปิด `/th?liff.state=%2Faffiliate%2Fline%2Fproducts` + affiliate ผูกแล้ว → `/th/affiliate/line/products` → `/th/affiliate/products` login แล้ว (LIFF ID เดียวกับร้าน);
+- AC-344 (LINE-8a, กฎ 12) ☑ e2e: เปิด `/th?liff.state=%2Faffiliate%2Fline%2Fprograms` + affiliate ผูกแล้ว → `/th/affiliate/line/programs` → `/th/affiliate/programs` login แล้ว (LIFF ID เดียวกับร้าน);
   LINE ใหม่ → `affiliate-line-complete-form`; ไม่มี `_medusa_jwt`
 - AC-345 (LINE-11) ☑ unit: ทุกชื่อในหัวข้อ "Env" อยู่ใน `docs/ops/production.md`; ชื่อ backend ใน `apps/backend/.env.example`, storefront ใน `apps/storefront/.env.example`; `production.md` มีค่า LINE console ตามหัวข้อ
   "Env" (endpoint `/th` ตัวเดียว, deep link สองแบบ, scope, Linked OA), คำเตือนว่าหมุน `JWT_SECRET` แล้ว OTP ที่ค้างใช้ไม่ได้ (≤ 15 นาที), ขั้นตรวจว่าอีเมลถูกกันอยู่ (query แถว `auth_verification` ที่ `entity_type = 'line_email'` และ `entity_id` = อีเมล ดู `auth_identity_id`, `requested_at`,
@@ -263,7 +263,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   identity LINE 3 ตัวขออีเมลเดียวกันภายใน 24 ชม. → สำเร็จ, ตัวที่ 4 → 400 `LINE_EMAIL_VERIFICATION_LIMIT` notification ไม่เพิ่ม; identity LINE ที่ไม่เคยขอ 5 ตัวยิง request อีเมลเดียวกัน
   **พร้อมกัน** → สำเร็จ ≤ 3 ที่เหลือ 400 `LINE_EMAIL_VERIFICATION_LIMIT` และ notification ถึงอีเมลนั้น ≤ 3; แถวของ identity อื่นที่ `requested_at` เก่ากว่า 24 ชม. ไม่นับ;
   identity emailpass หรือ identity LINE ที่ผูก customer แล้ว → 400 `LINE_EMAIL_NOT_ALLOWED`
-- AC-351 (LINE-8a, กฎ 20c) e2e: customer emailpass `a@x.com` ที่ไม่มี affiliate → portal ด้วย LINE อีเมล `a@x.com` → สมัคร affiliate สำเร็จ; customer `a@x.com` ยังล็อกอินร้านด้วยรหัสผ่านได้ และ identity LINE ไม่มี `customer_id`
+- AC-351 (LINE-8a, กฎ 20c) ☑ e2e: customer emailpass `a@x.com` ที่ไม่มี affiliate → portal ด้วย LINE อีเมล `a@x.com` → สมัคร affiliate สำเร็จ; customer `a@x.com` ยังล็อกอินร้านด้วยรหัสผ่านได้ และ identity LINE ไม่มี `customer_id`
 - AC-352 (LINE-6b, กฎ 13a) ☑ e2e: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ไปทางสมัคร (`/th/account` บัญชีใหม่ หรือ `line-complete-form`) ไม่ใช่บัญชี A
 - AC-353 (LINE-3a, กฎ 7c) ☑ unit (mock `authVerificationService`): `request` ไม่มี `auth_identity_id` → throw; มี → `code` เป็นเลข 6 หลักจาก `crypto.randomInt`, `provider_metadata` ไม่มี OTP ดิบ, `otp_hmac` =
   HMAC-SHA256 ของ `"<identity>:<email>:<otp>"` ด้วย `hmac_key` = HMAC(`JWT_SECRET`, `"line-otp-v1"`) (≠ sha256 ของ OTP และ ≠ HMAC ด้วย `JWT_SECRET` ตรง), `attempts = 0`, `superseded = false`,
@@ -274,7 +274,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - AC-354 (LINE-1, กฎ 15) ☑ unit: `{ id_token, friend_flag: true }` → `user_metadata.line_friend = true` และ `line_friend_checked_at` = เวลาของ clock ที่ mock; ครั้งต่อมา `friend_flag: false` → `false` + เวลาใหม่;
   ไม่ส่ง/`"yes"`/`null` → สอง key คงค่าเดิม และ login สำเร็จ; key อื่น (`email`, `email_source`) ไม่ถูกแตะ; logger ไม่มีค่า `friend_flag`
 - AC-355 (LINE-6c, กฎ 15) ☑ e2e: stub `getFriendship` คืน `{ friendFlag: true }` → login แล้ว identity มี `line_friend = true` (อ่านผ่าน integration helper/admin query); stub `getFriendship` throw หรือค้างเกิน 3 วิ →
-  login สำเร็จตามปกติ และ request ไป `/auth/customer/line` ไม่มี `friend_flag`; หน้า portal ส่งค่าเหมือนกัน (ส่วน portal ตรวจใน LINE-8a — หน้า portal ยังไม่มีใน LINE-6c)
+  login สำเร็จตามปกติ และ request ไป `/auth/customer/line` ไม่มี `friend_flag`; หน้า portal ส่งค่าเหมือนกัน (ส่วน portal ตรวจใน LINE-8a — หน้า portal ยังไม่มีใน LINE-6c; ☑ LINE-8a)
 - AC-356 (LINE-11, กฎ 15) ☑ unit (ต่อ AC-345): `production.md` มี Add friend option = On (aggressive), scope `profile` และขั้น smoke test "`getFriendship` บน browser ภายนอกและใน LINE app (เพื่อน/ไม่เป็นเพื่อน/บล็อก)"
 
 ## Non-functional (concurrency, idempotency, scale, observability)
@@ -318,7 +318,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 | LINE-6c | ☑ รับ `liff.state` บน `/[cc]` + เครื่องใช้ร่วม (signout เมื่อไม่ตรง) + `getFriendship` → `friend_flag` + ตรวจว่า SDK โหลดเฉพาะหน้า LINE | `app/[countryCode]/(main)/page.tsx` (component), `lib/data/line-auth.ts`, `lib/line/liff-client.ts`, `lib/data/customer.ts`, e2e + unit static | ~400 | AC-342, 343, 349, 355 | LINE-6a | ✓ |
 | LINE-6b | ☑ สมัครด้วย LINE: สร้างทันที / ยืนยัน OTP / บัญชีซ้ำ / LINE ใหม่บนเครื่องที่มี session อื่น | `account/line/complete`, `lib/forms/line.ts`, `lib/util/medusa-api-error.ts`, e2e | ~400 | AC-336–338, 352 | LINE-3c, LINE-6c | ✓ |
 | LINE-7 | ☑ โปรไฟล์ customer: เชื่อม/ยกเลิก + scope note | `modules/account/components/line-link`, e2e | ~250 | AC-339 | LINE-5b, LINE-6b | ✓ ∥ |
-| LINE-8a | ☐ portal: หน้า LINE (LIFF ID เดียวกัน) + `affiliate/line/complete` + กรณีผสม | `app/[countryCode]/affiliate/line/*`, `lib/data/affiliate-portal.ts`, e2e | ~400 | AC-340, 344, 351, AC-355 (portal) | LINE-4, LINE-6b | ✓ ∥ |
+| LINE-8a | ☑ portal: หน้า LINE (LIFF ID เดียวกัน) + `affiliate/line/complete` + กรณีผสม | `app/[countryCode]/affiliate/line/*`, `lib/data/affiliate-portal.ts`, e2e | ~400 | AC-340, 344, 351, AC-355 (portal) | LINE-4, LINE-6b | ✓ ∥ |
 | LINE-8b | ☐ portal: เชื่อม/ยกเลิกใน Profile | หน้า Profile, e2e | ~200 | AC-341 | LINE-5b, LINE-8a | ✓ |
 | LINE-N1 | ☑ follow-up review #805/#808/#810/#811: compensation ของ link ลบ key จริง (step ร่วม `steps/auth-app-metadata-key.ts`), lock ของ link แยกสอง step (ไม่ค้าง key แรก), provider `line` แยก lock ไม่ว่าง (`LINE_AUTH_BUSY` → `LINE_LINK_BUSY`, log `lock_timeout`/`lock_unavailable`), unit regex lock กับ provider จริง (ตัดทาง `Timed-out`), `deriveLineSubKey` ตัวเดียว + trim `LINE_CHANNEL_ID` + ข้อความกุญแจ OTP ชี้ `JWT_SECRET` | `workflows/{link-auth-identity,unlink-line-identity,steps/auth-app-metadata-key}.ts`, `modules/line-auth/{service,errors}.ts`, `api/line-link.ts`, `lib/auth-providers.ts`, unit + integration `line-link.spec.ts` | ~350 | กฎ 4a, 6, 10, Non-functional (lock); AC-332 (test เพิ่ม: provider busy, partial lock, compensation ใน DB) | LINE-5b | — |
 | LINE-N2 | ☑ follow-up รอบ 60: e2e AC-342 flaky — ปล่อย redirect ของ stub ใน step ถัดไป (screenshot ท้าย step ถ่ายพร้อม `location.replace` แล้วค้างจน timeout; โค้ดแอปไม่ผิด); provider `line` สร้าง identity ใหม่ชนกันเมื่อ id_token เดียวกันยิงพร้อมกัน (unique ของ `provider_identity`) → อ่าน identity ที่อีกคำขอสร้างแล้วอัปเดตใต้ lock แบบ identity เดิม (เชื่อม LINE พร้อมกันได้ `LINE_ALREADY_LINKED`/`LINE_LINK_BUSY` ไม่ใช่ `LINE_ID_TOKEN_INVALID`; busy เกิดหลัง verify ผ่านเท่านั้น) | `apps/storefront/e2e/line-6c-liff-state.spec.ts`, `modules/line-auth/service.ts`, unit + integration `line-link.spec.ts` | ~120 | กฎ 4a, 10, Non-functional (lock); AC-332, AC-342 (test เพิ่ม: token เดียวกันพร้อมกัน 3 ครั้ง) | LINE-6c, LINE-N1 | — |

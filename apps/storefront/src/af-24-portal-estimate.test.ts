@@ -9,6 +9,8 @@ import type { PortalProduct } from "@lib/data/affiliate-portal"
 // AF-24 (spec 05 กฎ 48, AC-56): การ์ดแสดงยอดประมาณการจาก API (ราคาก่อน VAT) ไม่คำนวณเองที่ storefront
 // และ Earnings บอกว่ายอดรอตรวจสอบหักรายการยกเลิก/คืนเงินแล้ว (กฎ 48b)
 const fetchMock = vi.fn()
+// LINE-8a: affiliate-portal.ts ใช้ cookie pending ของ LINE จาก `@lib/data/cookies` (server-only)
+vi.mock("server-only", () => ({}))
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: (...a: unknown[]) => fetchMock(...a) } } }))
 // CORE-84: medusa-fetch (server-only) ถูก import โดย data function ของ affiliate/group buy — test นี้ไม่เรียก
 vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: vi.fn() }))

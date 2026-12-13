@@ -7,16 +7,11 @@ import { redirect } from "next/navigation"
 
 import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
 import { lineCodeSchema, lineEmailSchema } from "@lib/forms/line"
-import { GENERIC_ERROR_MESSAGE } from "@lib/util/error-message"
 import { lineLoginDestination } from "@lib/util/line-login"
-import {
-  LINE_EMAIL_ERROR_FIELD,
-  LINE_EMAIL_ERROR_MESSAGES,
-  LINE_SIGNUP_RETRY_MESSAGE,
-  lineLoginErrorHref,
-} from "@lib/util/line-login-messages"
+import { lineFormErrorOf } from "@lib/util/line-form-error"
+import { LINE_SIGNUP_RETRY_MESSAGE, lineLoginErrorHref } from "@lib/util/line-login-messages"
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
-import { isUncodedMedusaError, lineErrorCode, MedusaApiError } from "@lib/util/medusa-api-error"
+import { isUncodedMedusaError, MedusaApiError } from "@lib/util/medusa-api-error"
 import { normalizeEmail } from "@lib/util/normalize-email"
 
 import { getLinePendingToken, removeLinePendingToken, setLinePendingToken } from "./cookies"
@@ -156,15 +151,12 @@ async function lineFormError(
   countryCode: string,
   context: string
 ): Promise<{ fieldErrors: FieldErrorMap } | { error: string }> {
-  if (error instanceof MedusaApiError && error.status === 401) {
+  const result = lineFormErrorOf(error, context)
+  if ("expired" in result) {
     await removeLinePendingToken()
     redirect(lineLoginErrorHref(countryCode, "expired"))
   }
-  const code = lineErrorCode(error)
-  console.warn("LINE signup failed", { reason: context, code: code ?? undefined })
-  if (!code) return { error: GENERIC_ERROR_MESSAGE }
-  const field = LINE_EMAIL_ERROR_FIELD[code]
-  return field ? { fieldErrors: { [field]: LINE_EMAIL_ERROR_MESSAGES[code] } } : { error: LINE_EMAIL_ERROR_MESSAGES[code] }
+  return result
 }
 
 /** ขั้นอีเมล + ปุ่มขอรหัสใหม่: `POST /store/customers/line-email/request` ด้วย token ของ `_line_pending` */

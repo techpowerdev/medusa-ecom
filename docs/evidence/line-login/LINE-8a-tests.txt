@@ -1,0 +1,157 @@
+# LINE-8a — portal ด้วย LINE (spec 11 AC-340, AC-344, AC-351, AC-355 ส่วน portal)
+# ผลรันในเครื่อง 2026-12-13 (node 22, backend :9165 medusa develop, storefront :8165 next build+start ด้วย env แบบ CI:
+# NEXT_PUBLIC_LINE_LOGIN_ENABLED=true NEXT_PUBLIC_LIFF_STUB=true, verify จำลอง tools/line-mock :4165, DB medusa_builder_line8a)
+
+## Red (ก่อนเขียนโค้ด) — vitest: affiliate-line.test.ts, line-login.test.ts, line-errors.test.ts
+⎯⎯⎯⎯⎯⎯ Failed Tests 22 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > affiliate ที่ผูกแล้ว → `_affiliate_jwt` + ปลายทาง path ของ portal; ไม่แตะ session customer
+ FAIL  src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > ไม่มี path → return_to; ค่าไม่ปลอดภัย/หน้า LINE ของ portal → /<cc>/affiliate
+ FAIL  src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 15: friend_flag ส่งเฉพาะ boolean
+ FAIL  src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 13a/13c: LINE ยังไม่มี affiliate (401 ที่ /affiliate/me) → ล้าง `_affiliate_jwt`, token ลง pending ของ affiliate → affiliate/line/complete
+ FAIL  src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > verify ปฏิเสธ → failed; provider ถือ lock ไม่ได้ (LINE_AUTH_BUSY) → busy; id_token ว่าง → failed ไม่เรียก backend
+ FAIL  src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > /affiliate/me ตอบ 5xx → failed ไม่ตั้ง session
+ FAIL  src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > สำเร็จ → /affiliate/register (ไม่ส่งอีเมล) → refresh → `_affiliate_jwt` → ลบ pending → portal
+ FAIL  src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > schema ไม่ผ่าน → fieldErrors ไม่เรียก backend
+ FAIL  src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > รหัสคำสงวน → ใต้ช่อง code ข้อความเดิม (spec 05 กฎ 45)
+ FAIL  src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > อีเมลซ้ำ (LINE_EMAIL_ACCOUNT_EXISTS) → ลบ pending → หน้า login ของ portal line_error=email_exists
+ FAIL  src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > อีเมลซ้ำ (unique ของ model ไม่มี code (review #816)) → ลบ pending → หน้า login ของ portal line_error=email_exists
+ FAIL  src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > รหัสแนะนำซ้ำ (unique ของ code ไม่มี code) → ไม่ใช่อีเมลซ้ำ: error ระดับฟอร์ม
+ FAIL  src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code
+ FAIL  src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > ไม่มี pending หรือ token หมดอายุ (401) → หน้า login ของ portal line_error=expired
+ FAIL  src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ขอรหัส → /affiliate/line-email/request ด้วย token pending ของ affiliate; LIMIT → ช่องอีเมล
+ FAIL  src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ยืนยันรหัสสำเร็จ → refresh token (อีเมลที่ยืนยันอยู่ใน token ใหม่) → pending ใหม่ → กลับหน้า complete (ขั้นชื่อ + รหัสแนะนำ)
+ FAIL  src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > รหัสผิด → ช่องรหัส; LINE_LINK_BUSY → ระดับฟอร์ม; 401 → expired
+ FAIL  src/lib/data/affiliate-line.test.ts > affiliateRegister (emailpass) — อีเมลชน affiliate ที่สมัครด้วย LINE (review #816 กรณีกลับกัน) > 400 invalid_data ไม่มี code 'Affiliate with email: …' → ข้อความอีเมลมีบัญชีแล้ว
+ FAIL  src/lib/util/line-errors.test.ts > LINE-8a: อีเมลซ้ำตอนสมัคร affiliate (กฎ 8, 14; review #816) > AFFILIATE_EMAIL_EXISTS = unique `email` ของ model Affiliate (400 invalid_data ไม่มี code); unique `code` ไม่ใช่
+ FAIL  src/lib/util/line-errors.test.ts > LINE-8a: อีเมลซ้ำตอนสมัคร affiliate (กฎ 8, 14; review #816) > ข้อความของหน้า login portal อ้าง Profile ของ portal (ไทย) และ href ไปหน้า login ของ portal
+ FAIL  src/lib/util/line-login.test.ts > lineLoginDestination ของ portal (LINE-8a กฎ 12e) > path → /<cc>/affiliate/<path>; ไม่มี → return_to; ไม่ผ่าน/หน้า LINE ของ portal → /<cc>/affiliate
+ FAIL  src/lib/util/line-login.test.ts > affiliateLineLoginHref (กฎ 17 — portal) > ลิงก์ไปหน้า LINE ของ portal intent=login
+ Test Files  3 failed (3)
+      Tests  22 failed | 31 passed (53)
+
+## Red ของ e2e (รอบแรก) — หน้า LINE ของ portal ถูก mount ซ้ำเมื่อ server action ตั้ง _affiliate_jwt (layout เปลี่ยนโครงสร้าง)
+AC-344: init ของ LIFF 3 ครั้ง (คาด 2); AC-355: getFriendship 2 ครั้ง (คาด 1) → แก้ affiliate/layout.tsx ให้ children อยู่ตำแหน่งเดิม
+
+## Green — vitest (ไฟล์ของ task)
+ ✓ src/lib/util/line-login.test.ts > lineLoginDestination (กฎ 12e) > path ไม่ว่าง → /<cc>/<path> (มาก่อน return_to)
+ ✓ src/lib/util/line-login.test.ts > lineLoginDestination (กฎ 12e) > ไม่มี path → return_to ที่ปลอดภัย
+ ✓ src/lib/util/line-login.test.ts > lineLoginDestination (กฎ 12e) > ค่าที่ไม่ผ่าน readReturnTo → /<cc>/account
+ ✓ src/lib/util/line-login.test.ts > lineLoginDestination (กฎ 12e) > รหัสประเทศผิดรูป → /account (middleware เติมประเทศเอง)
+ ✓ src/lib/util/line-login.test.ts > lineLoginDestination ของ portal (LINE-8a กฎ 12e) > path → /<cc>/affiliate/<path>; ไม่มี → return_to; ไม่ผ่าน/หน้า LINE ของ portal → /<cc>/affiliate
+ ✓ src/lib/util/line-login.test.ts > affiliateLineLoginHref (กฎ 17 — portal) > ลิงก์ไปหน้า LINE ของ portal intent=login
+ ✓ src/lib/util/line-login.test.ts > lineLoginHref (กฎ 17) > ลิงก์ไปหน้า LINE intent=login พร้อม return_to เมื่อปลอดภัย
+ ✓ src/lib/util/line-login.test.ts > lineRedirectUri (กฎ 12b) > URL ปัจจุบันของหน้าโดยตัด query ที่ LINE/LIFF เติมตอนกลับจาก login
+ ✓ src/lib/util/line-errors.test.ts > LINE-8a: อีเมลซ้ำตอนสมัคร affiliate (กฎ 8, 14; review #816) > AFFILIATE_EMAIL_EXISTS = unique `email` ของ model Affiliate (400 invalid_data ไม่มี code); unique `code` ไม่ใช่
+ ✓ src/lib/util/line-errors.test.ts > LINE-8a: อีเมลซ้ำตอนสมัคร affiliate (กฎ 8, 14; review #816) > ข้อความของหน้า login portal อ้าง Profile ของ portal (ไทย) และ href ไปหน้า login ของ portal
+ ✓ src/lib/util/line-errors.test.ts > UNCODED_MEDUSA_ERRORS ของ LINE > CUSTOMER_EMAIL_HAS_ACCOUNT = duplicate_error ของ validateCustomerAccountCreation (422)
+ ✓ src/lib/util/line-errors.test.ts > UNCODED_MEDUSA_ERRORS ของ LINE > LINE_AUTH_BUSY = 401 ของ POST /auth/customer/line เมื่อ provider ถือ lock ไม่ได้
+ ✓ src/lib/util/line-errors.test.ts > lineErrorCode > 400 invalid_data + LINE_EMAIL_NOT_VERIFIED → code
+ ✓ src/lib/util/line-errors.test.ts > lineErrorCode > 400 invalid_data + LINE_EMAIL_INVALID → code
+ ✓ src/lib/util/line-errors.test.ts > lineErrorCode > 400 invalid_data + LINE_EMAIL_VERIFICATION_INVALID → code
+ ✓ src/lib/util/line-errors.test.ts > lineErrorCode > 400 invalid_data + LINE_EMAIL_VERIFICATION_LOCKED → code
+ ✓ src/lib/util/line-errors.test.ts > lineErrorCode > 400 invalid_data + LINE_EMAIL_VERIFICATION_EXPIRED → code
+ ✓ src/lib/util/line-errors.test.ts > lineErrorCode > 400 invalid_data + LINE_EMAIL_VERIFICATION_LIMIT → code
+ ✓ src/lib/util/line-errors.test.ts > lineErrorCode > 400 invalid_data + LINE_EMAIL_NOT_ALLOWED → code
+ ✓ src/lib/util/line-errors.test.ts > lineErrorCode > 400 invalid_data + LINE_LINK_BUSY → code
+ ✓ src/lib/util/line-errors.test.ts > lineErrorCode > code ที่ไม่รู้จัก / status ต่าง / ไม่ใช่ MedusaApiError → null
+ ✓ src/lib/util/line-errors.test.ts > ข้อความของฟอร์ม line/complete (กฎ 16) > ทุก code มีข้อความไทยที่ไม่ใช่ fallback และไม่ซ้ำกัน
+ ✓ src/lib/util/line-errors.test.ts > ข้อความของฟอร์ม line/complete (กฎ 16) > ช่องที่แสดง: LIMIT/INVALID(อีเมล) ที่ช่องอีเมล; INVALID/EXPIRED/LOCKED ที่ช่องรหัส; อื่นๆ ระดับฟอร์ม
+ ✓ src/lib/util/line-errors.test.ts > ข้อความของฟอร์ม line/complete (กฎ 16) > LOCKED บอกให้ขอรหัสใหม่
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > email_exists → แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > failed → แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > expired → แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > null → ไม่แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > "" → ไม่แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > "cancelled" → ไม่แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > "busy" → ไม่แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > "no_account" → ไม่แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > "<script>" → ไม่แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > "EMAIL_EXISTS" → ไม่แสดง
+ ✓ src/lib/util/line-errors.test.ts > readLineLoginError (หน้า login — กฎ 14) > email_exists = ข้อความตามกฎ 14
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > affiliate ที่ผูกแล้ว → `_affiliate_jwt` + ปลายทาง path ของ portal; ไม่แตะ session customer
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > ไม่มี path → return_to; ค่าไม่ปลอดภัย/หน้า LINE ของ portal → /<cc>/affiliate
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 15: friend_flag ส่งเฉพาะ boolean
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 13a/13c: LINE ยังไม่มี affiliate (401 ที่ /affiliate/me) → ล้าง `_affiliate_jwt`, token ลง pending ของ affiliate → affiliate/line/complete
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > verify ปฏิเสธ → failed; provider ถือ lock ไม่ได้ (LINE_AUTH_BUSY) → busy; id_token ว่าง → failed ไม่เรียก backend
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > /affiliate/me ตอบ 5xx → failed ไม่ตั้ง session
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > สำเร็จ → /affiliate/register (ไม่ส่งอีเมล) → refresh → `_affiliate_jwt` → ลบ pending → portal
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > schema ไม่ผ่าน → fieldErrors ไม่เรียก backend
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > รหัสคำสงวน → ใต้ช่อง code ข้อความเดิม (spec 05 กฎ 45)
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > อีเมลซ้ำ (LINE_EMAIL_ACCOUNT_EXISTS) → ลบ pending → หน้า login ของ portal line_error=email_exists
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > อีเมลซ้ำ (unique ของ model ไม่มี code (review #816)) → ลบ pending → หน้า login ของ portal line_error=email_exists
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > รหัสแนะนำซ้ำ (unique ของ code ไม่มี code) → ไม่ใช่อีเมลซ้ำ: error ระดับฟอร์ม
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > ไม่มี pending หรือ token หมดอายุ (401) → หน้า login ของ portal line_error=expired
+ ✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ขอรหัส → /affiliate/line-email/request ด้วย token pending ของ affiliate; LIMIT → ช่องอีเมล
+ ✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ยืนยันรหัสสำเร็จ → refresh token (อีเมลที่ยืนยันอยู่ใน token ใหม่) → pending ใหม่ → กลับหน้า complete (ขั้นชื่อ + รหัสแนะนำ)
+ ✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > รหัสผิด → ช่องรหัส; LINE_LINK_BUSY → ระดับฟอร์ม; 401 → expired
+ ✓ src/lib/data/affiliate-line.test.ts > affiliateRegister (emailpass) — อีเมลชน affiliate ที่สมัครด้วย LINE (review #816 กรณีกลับกัน) > 400 invalid_data ไม่มี code 'Affiliate with email: …' → ข้อความอีเมลมีบัญชีแล้ว
+ Test Files  3 passed (3)
+      Tests  53 passed (53)
+
+## vitest ทั้ง storefront
+ Test Files  1 failed | 220 passed (221)
+      Tests  3101 passed (3101)
+
+## e2e: e2e/line-8a-portal.spec.ts (chromium)
+  ✓  1 [chromium] › e2e/line-8a-portal.spec.ts:101:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending
+  ✓  2 [chromium] › e2e/line-8a-portal.spec.ts:140:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending
+  ✓  3 [chromium] › e2e/line-8a-portal.spec.ts:174:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+  ✓  4 [chromium] › e2e/line-8a-portal.spec.ts:188:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+  ✓  5 [chromium] › e2e/line-8a-portal.spec.ts:220:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว
+  ✓  6 [chromium] › e2e/line-8a-portal.spec.ts:247:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+  ✓  7 [chromium] › e2e/line-8a-portal.spec.ts:274:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
+  ✓  8 [chromium] › e2e/line-8a-portal.spec.ts:325:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  9 [chromium] › e2e/line-8a-portal.spec.ts:345:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+  9 passed
+
+## e2e regression (spec ที่อ้างหน้าที่แก้: portal login/register/layout, line-6a/6b/6c, sfui ฟอร์ม/ปุ่ม/ฟอนต์, core-103, sec-3) — 25 ไฟล์ 109 test
+108 passed; 1 failed = sfui-19-button-size พร้อมเพย์ (ENOENT ของไฟล์ trace เพราะรัน --project=unit พร้อมกันซึ่งล้าง test-results/) → รันเดี่ยวซ้ำ: 1 passed
+
+## e2e --project=unit (static/pure)
+366 passed (หลังเพิ่ม line-register-form ใน allow-list ของ sfui-13/sfui-26 — ตาราง spec 09 กฎ 94)
+
+## lint / typecheck / build (storefront)
+eslint . → 0 error; tsc --noEmit → ผ่าน; next build (env แบบ CI) → ผ่าน (route /[countryCode]/affiliate/line/[[...path]], /[countryCode]/affiliate/line/complete)
+
+## รอบแก้ตาม review #819 + sync develop หลัง merge #818 (LINE-7) — 2026-12-13
+resolve line-login: linking = actor === "customer" && intent === "link"; portal + intent=link ล้มก่อนโหลด LIFF; layout return เดียว; AC-344 ถ้อยคำใช้ programs
+vitest storefront: 224 files / 3149 passed; tsc ผ่าน; eslint 0 error; next build (env แบบ CI) ผ่าน; e2e --project=unit: 366 passed
+e2e (chromium) 13 ไฟล์: line-8a-portal, line-7-profile-link, line-6a-login, line-6b-signup, line-6c-liff-state, affiliate-portal, affiliate-portal-pages, affiliate-portal-polish, affiliate-header-overflow, affiliate-profile-overflow, af-28-profile-link, sfui-26o-affiliate-no-js, sfui-9e-font → 66 passed
+line-8a-portal.spec.ts:
+  ✓  41 [chromium] › e2e/line-8a-portal.spec.ts:103:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending
+  ✓  43 [chromium] › e2e/line-8a-portal.spec.ts:142:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending
+  ✓  45 [chromium] › e2e/line-8a-portal.spec.ts:176:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+  ✓  46 [chromium] › e2e/line-8a-portal.spec.ts:190:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+  ✓  49 [chromium] › e2e/line-8a-portal.spec.ts:223:5 › หน้า LINE ของ portal + intent=link → line-login-error ทันที ไม่โหลด LIFF ไม่แลก id_token
+  ✓  50 [chromium] › e2e/line-8a-portal.spec.ts:240:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว
+  ✓  52 [chromium] › e2e/line-8a-portal.spec.ts:267:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+  ✓  53 [chromium] › e2e/line-8a-portal.spec.ts:294:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
+  ✓  55 [chromium] › e2e/line-8a-portal.spec.ts:345:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  56 [chromium] › e2e/line-8a-portal.spec.ts:365:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+
+## รอบแก้ตาม qa #819 (D1 เครื่องใช้ร่วม — pending ของ LINE ค้างหลังคนถัดไปล็อกอิน/ออก) — 2026-12-13
+Red vitest (ก่อนแก้):
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > qa #819 D1: login สำเร็จ → ลบ pending ของ affiliate (สมัครค้างของคนก่อนบนเครื่องเดียวกัน)
+ FAIL  src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > login ด้วยอีเมล/รหัสผ่านสำเร็จ → ลบ pending
+ FAIL  src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > ออกจากระบบ → ลบ `_affiliate_jwt` และ pending
+ FAIL  src/lib/data/line-pending-session.test.ts > ร้าน: setAuthToken / removeAuthToken ล้าง `_line_pending` > ตั้ง session ใหม่ (login อีเมล/LINE/สมัคร) → ลบ pending
+ FAIL  src/lib/data/line-pending-session.test.ts > ร้าน: setAuthToken / removeAuthToken ล้าง `_line_pending` > ออกจากระบบ/ล้าง session (signout, กฎ 13a, session หมดอายุ) → ลบ pending
+      Tests  5 failed | 18 passed (23)
+Red e2e บนโค้ดเดิม (cookies.ts/affiliate-portal.ts ของ cac92f9e): qa #819 D1 portal + ร้าน → 2 failed ('ไม่มี _line_affiliate_pending', 'ไม่มี _line_pending')
+Green: vitest 225 files / 3154 passed; tsc ผ่าน; next build (env แบบ CI) ผ่าน; e2e --project=unit 366 passed; evidence-budget passed
+e2e 16 ไฟล์ (line-8a, line-7, line-6a/6b/6c, affiliate portal เดิม, af-28, sfui-26o, sfui-9e, core-73, core-97, core-103) → 88 passed; core-102 → 8 passed
+line-8a-portal.spec.ts:
+  ✓  57 [chromium] › e2e/line-8a-portal.spec.ts:104:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending
+  ✓  58 [chromium] › e2e/line-8a-portal.spec.ts:143:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending
+  ✓  59 [chromium] › e2e/line-8a-portal.spec.ts:177:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+  ✓  61 [chromium] › e2e/line-8a-portal.spec.ts:191:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+  ✓  63 [chromium] › e2e/line-8a-portal.spec.ts:224:5 › หน้า LINE ของ portal + intent=link → line-login-error ทันที ไม่โหลด LIFF ไม่แลก id_token
+  ✓  65 [chromium] › e2e/line-8a-portal.spec.ts:241:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว
+  ✓  66 [chromium] › e2e/line-8a-portal.spec.ts:268:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+  ✓  69 [chromium] › e2e/line-8a-portal.spec.ts:295:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
+  ✓  71 [chromium] › e2e/line-8a-portal.spec.ts:346:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  73 [chromium] › e2e/line-8a-portal.spec.ts:366:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  74 [chromium] › e2e/line-8a-portal.spec.ts:390:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+  ✓  75 [chromium] › e2e/line-8a-portal.spec.ts:417:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
