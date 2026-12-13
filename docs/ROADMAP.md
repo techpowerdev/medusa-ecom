@@ -66,8 +66,8 @@
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
 | OPS-N1 | 07 | fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + unit ด้วย page ปลอม (กฎข้อ 32) | PR เอกสาร | — | ☑ #825 |
-| FS-N1 | 03 | ยืนยันสาเหตุ #819 → `/store` คงราคา flash ระหว่างรอชุดใหม่ + test fs14 วัดแบบ retry (กฎข้อ 53) | PR เอกสาร | ✓ | ☐ ∥ |
-| LINE-N4 | 11 | `create-affiliate-account` ถือ `auth-link:<identity>` + `setAuthAppMetadataKeyStep` | PR เอกสาร | — | ☑ |
+| FS-N1 | 03 | ยืนยันสาเหตุ #819 → `/store` คงราคา flash ระหว่างรอชุดใหม่ + test fs14 วัดแบบ retry (กฎข้อ 53) | PR เอกสาร | ✓ | ☑ #829 |
+| LINE-N4 | 11 | `create-affiliate-account` ถือ `auth-link:<identity>` + `setAuthAppMetadataKeyStep` | PR เอกสาร | — | ☑ #827 |
 | LINE-N5 | 11 | `POST /store/customers` ถือ `auth-link:<identity>` (middleware — ADR-049) | LINE-N4 | — | ☐ |
 | LINE-N6 | 11 | integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | PR เอกสาร | — | ☑ #826 ∥ |
 | LINE-N7 | 11 | storefront hygiene (review #818/#821) + ชื่อแท็บ `intent=link` | PR เอกสาร | — | ☑ #828 ∥ |

@@ -1105,12 +1105,12 @@ none
     - 53a test 375px วัดใน `expect(...).toPass` / `expect.poll`: element ราคาไม่มี ณ จังหวะวัด = ผลวัดที่ไม่ผ่าน (retry) ไม่ใช่ `TypeError`; ลบ non-null assertion และ comment ที่สมมติผิด
 
 ### Acceptance criteria (รอบ 61)
-- AC-364 (FS-N1, กฎข้อ 53) unit Vitest ใหม่ `src/fs-n1-store-hits-flash-keep.test.tsx` (render `StoreHits` ของจริง, mock `useHits`/`useInstantSearch`/`useSearchSettled`,
+- ☑ AC-364 (FS-N1, กฎข้อ 53) unit Vitest ใหม่ `src/fs-n1-store-hits-flash-keep.test.tsx` (render `StoreHits` ของจริง, mock `useHits`/`useInstantSearch`/`useSearchSettled`,
   `listVariantIdsByProduct`, `getActiveFlashSales` แบบ promise ที่ test ปล่อยเอง): ชุด [X, Y] ได้ราคา flash ของ X แล้ว → rerender เป็น [Y, X] ขณะ action ยังไม่ตอบ → การ์ด X ยังมี `flash-price` "฿800";
   rerender เป็น [X, Z] → X คง `flash-price`, Z แสดง `price`; ปล่อยข้อมูลชุดใหม่ที่ไม่มี X ใน flash → X ไม่มี `flash-price`; ชุดว่าง → ไม่มี `flash-price`; `getActiveFlashSales` ถูกเรียกด้วย variant
   ของชุดล่าสุดเท่านั้น (กฎข้อ 23c); ลำดับเร็ว A[X,Z] (Z ใน flash) → B[X,Y] (ปล่อย `listVariantIdsByProduct` ของ B แต่ค้าง `getActiveFlashSales` ของ B) → C[X,Z] → ระหว่างที่ action ของ C ยังค้าง
   การ์ด Z **ไม่มี** `flash-price` (ไม่ได้ราคาของ A) และ X คงราคา — **ล้มบน develop** ก่อน
-- AC-365 (FS-N1, กฎข้อ 53a) e2e `e2e/flash-sale-fs14.spec.ts`: test 375px ไม่มี `!` บน `querySelector` และการวัดอยู่ใน retry; รัน `--repeat-each=20` บน prod build ในเครื่องผ่าน 20/20
+- ☑ AC-365 (FS-N1, กฎข้อ 53a) e2e `e2e/flash-sale-fs14.spec.ts`: test 375px ไม่มี `!` บน `querySelector` และการวัดอยู่ใน retry; รัน `--repeat-each=20` บน prod build ในเครื่องผ่าน 20/20
   (บันทึกใน `docs/evidence/flash-sale/FS-N1-tests.txt`) และ AC-25 (`:285`) ยังได้ request ข้อมูล flash 1 ครั้งต่อชุดใหม่
 
 ### Test plan (รอบ 61)
@@ -1123,7 +1123,7 @@ none
 ### Tasks (รอบ 61)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N1 | ☐ ยืนยันสาเหตุจาก #819 → `/store` คงราคา flash ของสินค้าที่ยังอยู่ระหว่างรอชุดใหม่ (กฎข้อ 53) + test วัดแบบ retry (กฎข้อ 53a) | `apps/storefront/src/modules/store/components/store-hits/index.tsx`, `src/modules/products/components/flash-sale/index.tsx` (เฉพาะถ้าต้องแก้ `useCardFlashPrices` ตามกฎข้อ 53 — ผู้ใช้อื่นต้องได้ผลเท่าเดิม), ใหม่ `src/fs-n1-store-hits-flash-keep.test.tsx`, `e2e/flash-sale-fs14.spec.ts` | ~40 + ~180 test | AC-364, AC-365 | PR เอกสารรอบ 61 | ✓ qa ดูการ์ด `/store` 375/1280 ขณะค้นซ้ำ/พิมพ์ต่อ (หน้าเปลี่ยนพฤติกรรม) |
+| FS-N1 | ☑ ยืนยันสาเหตุจาก #819 → `/store` คงราคา flash ของสินค้าที่ยังอยู่ระหว่างรอชุดใหม่ (กฎข้อ 53) + test วัดแบบ retry (กฎข้อ 53a) | `apps/storefront/src/modules/store/components/store-hits/index.tsx`, `src/modules/products/components/flash-sale/index.tsx` (เฉพาะถ้าต้องแก้ `useCardFlashPrices` ตามกฎข้อ 53 — ผู้ใช้อื่นต้องได้ผลเท่าเดิม), ใหม่ `src/fs-n1-store-hits-flash-keep.test.tsx`, `e2e/flash-sale-fs14.spec.ts` | ~40 + ~180 test | AC-364, AC-365 | PR เอกสารรอบ 61 | ✓ qa ดูการ์ด `/store` 375/1280 ขณะค้นซ้ำ/พิมพ์ต่อ (หน้าเปลี่ยนพฤติกรรม) |
 
 ∥ ทุก task ของรอบ 61 · ไม่มี task อื่นแตะ `store-hits/index.tsx`/`flash-sale-fs14.spec.ts`
 
