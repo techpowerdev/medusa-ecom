@@ -1344,7 +1344,7 @@ Depends "spec" = #804 (spec 11 + ADR-048) · LIFF app ตัวเดียว (
 | LINE-N2 | 11 | follow-up: e2e AC-342 flaky (redirect ของ stub ใน step ถัดไป) + provider create identity ชนกัน | LINE-6c, LINE-N1 | — | ☑ #820 |
 | LINE-N3 | 11 | follow-up Q-R60-C1: cookie pending ของการสมัครด้วย LINE 1800 → 600 วิ | LINE-6b, LINE-8a | — | ☑ #822 (merge หลังเปิด PR ปิดรอบ) |
 
-- merge: ทุกตัวตรง ไม่มี train — ลำดับ #805 → #806 → #807 → #808 → #809 → #810 → #811 → #812 → #813 → #814 → #815 → #816 → #817 → #818 → #819 → #820 → #821 · เอกสาร #804 + PR ปิดรอบ 60
+- merge: ทุกตัวตรง ไม่มี train — ลำดับ #805 → #806 → #807 → #808 → #809 → #810 → #811 → #812 → #813 → #814 → #815 → #816 → #817 → #818 → #819 → #820 → #821 → #822 (LINE-N3) · เอกสาร #804 + PR ปิดรอบ 60 #823
 - ไฟล์ร่วม: `src/api/middlewares.ts` LINE-2/3b/3c/4/5a/5b · `medusa-config.ts` LINE-2 → 3a · `lib/data/line-auth.ts` LINE-6a → 6c → 6b → 8a · `ci.yml` LINE-6a · `production.md` LINE-11
 - evidence: `docs/evidence/line-login/<TASK>/` (task ที่มี UI)
 - flaky ใน CI รอบนี้ (retry ผ่าน): `e2e/line-6c-liff-state.spec.ts:85` (ต้นเหตุ: screenshot ท้าย step ของ fixture `step` ถ่ายพร้อม `location.replace` ของ stub — แก้ใน LINE-N2) ·
