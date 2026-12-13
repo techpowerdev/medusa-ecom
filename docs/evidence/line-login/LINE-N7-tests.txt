@@ -1,0 +1,39 @@
+LINE-N7 (spec 11 กฎ 23, AC-362) — ผลทดสอบ 2026-12-14 บน worktree branch chore/LINE-N7-storefront-hygiene (ฐาน origin/develop a903542f)
+
+## Red (ก่อนแก้โค้ด): src/line-n7-affiliate-headers.test.ts — 12 failed (12) ด้วยสาเหตุที่ตั้งใจ
+   authHeaders ยังประกาศอยู่, getLineLinkStatus เรียก getAffiliateAuthHeaders ตรง, คอมเมนต์ CORE-102 อยู่เหนือ getAffiliateAuthHeaders,
+   eslint unused disable 5 จุด (บรรทัด 100,103,120,142,144), generateMetadata is not a function (2 หน้า)
+
+## AC-362 (1)(2)(3) unit Vitest: src/line-n7-affiliate-headers.test.ts
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (1) ตัวอ่าน header ของ session portal > affiliate-portal.ts ไม่ประกาศ authHeaders และใช้ getAffiliateAuthHeaders 3ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (1) ตัวอ่าน header ของ session portal > getLineLinkStatus ใช้ affiliateHeaders( ไม่เรียก getAffiliateAuthHeaders ตรง 1ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (1) ตัวอ่าน header ของ session portal > cookies.ts: คอมเมนต์ CORE-102 อยู่เหนือ hasSessionCheckMarker ไม่ใช่เหนือ getAffiliateAuthHeaders 1ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (3) line-link/index.tsx ไม่มี eslint-disable ที่ไม่ใช้ > eslint แบบ reportUnusedDisableDirectives = error ไม่มีข้อความ 1878ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (2) generateMetadata หน้า LINE ของ ร้าน > intent=link → ชื่อแท็บเชื่อมบัญชี, robots noindex 11ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (2) generateMetadata หน้า LINE ของ ร้าน > ค่าอื่น {} → ชื่อเดิม, robots noindex 0ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (2) generateMetadata หน้า LINE ของ ร้าน > ค่าอื่น {"intent":"login"} → ชื่อเดิม, robots noindex 0ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (2) generateMetadata หน้า LINE ของ ร้าน > ค่าอื่น {"intent":["link","x"]} → ชื่อเดิม, robots noindex 0ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (2) generateMetadata หน้า LINE ของ portal > intent=link → ชื่อแท็บเชื่อมบัญชี, robots noindex 2ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (2) generateMetadata หน้า LINE ของ portal > ค่าอื่น {} → ชื่อเดิม, robots noindex 0ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (2) generateMetadata หน้า LINE ของ portal > ค่าอื่น {"intent":"login"} → ชื่อเดิม, robots noindex 0ms
+ ✓ src/line-n7-affiliate-headers.test.ts > AC-362 (2) generateMetadata หน้า LINE ของ portal > ค่าอื่น {"intent":["link","x"]} → ชื่อเดิม, robots noindex 0ms
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+
+## AC-362 (1) line-link.test.ts เดิม (ไม่แก้ expectation)
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+
+## AC-362 (3) pnpm --filter storefront exec eslint --report-unused-disable-directives-severity error src/modules/line/components/line-link/index.tsx
+exit=0
+
+## storefront unit ทั้งชุด (vitest run)
+ Test Files  226 passed (226)
+      Tests  3190 passed (3190)
+
+## AC-362 (4) e2e chromium (backend :9171 production build, storefront :8171, LINE mock, LIFF stub — ชุดเดียวกับ CI)
+  58 passed (33.2s)
+   ไฟล์: e2e/line-6a-login, line-6b-signup, line-6c-liff-state, line-7-profile-link, line-8a-portal, line-8b-portal-profile-link, affiliate-portal, affiliate-portal-pages, affiliate-portal-polish (.spec.ts)
+   + unit project e2e/line-6c-liff-loading.unit.spec.ts: 4 passed
+
+## pnpm lint && pnpm typecheck: lint 0 errors (warning เดิมของ repo; ไฟล์ที่แตะ 0 warning), typecheck Done ทั้ง backend/storefront

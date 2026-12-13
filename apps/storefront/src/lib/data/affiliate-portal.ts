@@ -21,7 +21,7 @@ import { normalizeEmail } from "@lib/util/normalize-email"
 import { cookies as nextCookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { cache } from "react"
-import { getLinePendingToken, removeLinePendingToken, setLinePendingToken } from "./cookies"
+import { getAffiliateAuthHeaders, getLinePendingToken, removeLinePendingToken, setLinePendingToken } from "./cookies"
 import type { LineCodeFormState, LineEmailFormState, LineLoginInput, LineLoginResult } from "./line-auth"
 import { medusaFetch } from "./medusa-fetch"
 
@@ -98,9 +98,10 @@ const text = (formData: FormData, name: string) => {
 
 const statusOf = (error: unknown) => (error as { status?: unknown } | null)?.status
 
-const authHeaders = async (): Promise<{ authorization: string } | null> => {
-  const token = (await nextCookies()).get(AFFILIATE_JWT)?.value
-  return token ? { authorization: `Bearer ${token}` } : null
+/** LINE-N7 (spec 11 กฎ 23): header ของ session portal อ่านผ่าน `getAffiliateAuthHeaders` ตัวเดียว — ไม่มี session → null */
+const portalHeaders = async (): Promise<{ authorization: string } | null> => {
+  const headers = await getAffiliateAuthHeaders()
+  return "authorization" in headers ? { authorization: headers.authorization } : null
 }
 
 const portalFetch = <T>(path: string, headers: { authorization: string }, query?: Record<string, unknown>) =>
@@ -120,13 +121,13 @@ const fetchMe = cache(async (authorization: string): Promise<PortalAffiliate | n
 
 /** affiliate ของ session ปัจจุบัน — ไม่มี/หมดอายุ (401) → null */
 export async function getAffiliate(): Promise<PortalAffiliate | null> {
-  const headers = await authHeaders()
+  const headers = await portalHeaders()
   return headers ? fetchMe(headers.authorization) : null
 }
 
 /** `GET /affiliate/products` — หนึ่งรายการต่อสินค้าตามกฎ 29 (dedupe/paging ทำที่ API) */
 export async function listAffiliateProducts(status: PortalTab, page: number) {
-  const headers = await authHeaders()
+  const headers = await portalHeaders()
   if (!headers) {
     return null
   }
@@ -139,7 +140,7 @@ export async function listAffiliateProducts(status: PortalTab, page: number) {
 
 /** AF-8b: route ของ portal ที่ API ตอบ 403 ตามสถานะ (Q6) → null ให้หน้าแสดง `affiliate-status-notice` */
 const portalGet = async <T>(path: string, query?: Record<string, unknown>): Promise<T | null> => {
-  const headers = await authHeaders()
+  const headers = await portalHeaders()
   if (!headers) {
     return null
   }

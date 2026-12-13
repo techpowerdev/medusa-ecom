@@ -10,17 +10,21 @@ import LineLogin from "@modules/line/components/line-login"
 // LINE-8a (spec 11 กฎ 12, ADR-048 D4): หน้า LINE ของ portal `/<cc>/affiliate/line/[[...path]]` — LIFF app ตัวเดียวกับร้าน (endpoint `/th`)
 // deep link `https://liff.line.me/<id>/affiliate/line[/<path>]`; `path` = ปลายทางใน portal หลังล็อกอิน (`/<cc>/affiliate/<path>`)
 // ปิด LINE (NEXT_PUBLIC_LINE_LOGIN_ENABLED ≠ true) → 404
-export const metadata: Metadata = {
-  title: "เข้าสู่ระบบแอฟฟิลิเอตด้วย LINE",
-  robots: { index: false, follow: false },
-}
-
 type Props = {
   params: Promise<{ countryCode: string; path?: string[] }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
 const single = (value: string | string[] | undefined) => (typeof value === "string" ? value : null)
+
+// LINE-N7 (spec 11 กฎ 23): ชื่อแท็บตาม intent — `link` = เชื่อมบัญชี, อื่น/ไม่มี = เข้าสู่ระบบ; noindex ทุกกรณี
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const intent = single((await searchParams).intent)
+  return {
+    title: intent === "link" ? "เชื่อมบัญชี LINE ของแอฟฟิลิเอต" : "เข้าสู่ระบบแอฟฟิลิเอตด้วย LINE",
+    robots: { index: false, follow: false },
+  }
+}
 
 export default async function AffiliateLinePage({ params, searchParams }: Props) {
   if (!isLineLoginEnabled()) notFound()

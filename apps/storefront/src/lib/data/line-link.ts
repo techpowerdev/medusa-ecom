@@ -33,8 +33,8 @@ const affiliateHeaders = async () => {
 /** `GET …/me/line` — อ่านสด (เปลี่ยนจากหน้า LINE/ปุ่มยกเลิก); ไม่มี session/ล้ม → null */
 export async function getLineLinkStatus(actor: LineLinkActor = "customer"): Promise<LineLinkStatus | null> {
   if (!isLineLinkActor(actor)) return null
-  const headers = actor === "affiliate" ? await getAffiliateAuthHeaders() : await getAuthHeaders()
-  if (!("authorization" in headers)) return null
+  const headers = actor === "affiliate" ? await affiliateHeaders() : await getAuthHeaders()
+  if (!headers || !("authorization" in headers)) return null
   try {
     const status = await sdk.client.fetch<{ linked: boolean; password_login: boolean }>(PATHS[actor], {
       method: "GET",

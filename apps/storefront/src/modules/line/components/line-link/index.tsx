@@ -97,10 +97,8 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
     <div className="flex flex-col gap-y-4 text-xs leading-5 font-normal w-full" data-testid={tid("line-link-section")}>
       <div className="flex items-end justify-between gap-x-4">
         <div className="flex flex-col">
-          {/* eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์ */}
           <span className="uppercase text-foreground">LINE</span>
           <span className="font-semibold" data-testid={tid("line-link-status")} data-linked={String(status.linked)}>
-            {/* eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์ */}
             {status.linked ? "เชื่อมบัญชี LINE แล้ว" : "ยังไม่ได้เชื่อมบัญชี LINE"}
           </span>
         </div>
@@ -117,7 +115,6 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
       </div>
 
       {status.linked && !status.passwordLogin && (
-        // eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์
         <p className="text-muted-foreground" data-testid={tid("line-unlink-blocked")}>
           บัญชีนี้เข้าสู่ระบบด้วย LINE อย่างเดียว จึงยกเลิกการเชื่อมไม่ได้
         </p>
@@ -139,9 +136,7 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
       <AlertDialog open={open} onOpenChange={onOpenChange}>
         <AlertDialogContent data-testid={tid("line-unlink-dialog")}>
           <AlertDialogHeader>
-            {/* eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์ */}
             <AlertDialogTitle>ยกเลิกการเชื่อมบัญชี LINE?</AlertDialogTitle>
-            {/* eslint-disable-next-line no-restricted-syntax -- LINE เป็นชื่อแบรนด์ */}
             <AlertDialogDescription>
               หลังยกเลิก คุณจะเข้าสู่ระบบด้วย LINE ไม่ได้จนกว่าจะเชื่อมอีกครั้ง และยังเข้าสู่ระบบด้วยอีเมลและรหัสผ่านได้ตามเดิม
             </AlertDialogDescription>
