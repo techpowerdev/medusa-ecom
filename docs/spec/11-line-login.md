@@ -391,14 +391,16 @@ none — ไม่มี model/route ใหม่; error code ใช้ของ
 23. (LINE-N7) storefront: header ของ session portal มีตัวอ่านเดียว `getAffiliateAuthHeaders` (`lib/data/cookies.ts`) — `lib/data/affiliate-portal.ts` ไม่มีตัวอ่าน cookie `_affiliate_jwt` สำหรับ header ของตัวเอง
     (คง null-check เดิมด้วย `"authorization" in headers`); `getLineLinkStatus` ใช้ `affiliateHeaders()` ตัวเดียวกับ `linkLineAccount`/`unlinkLineAccount`; ชื่อแท็บ (`generateMetadata`) ของหน้า LINE:
     `intent=link` → ร้าน "เชื่อมบัญชี LINE", portal "เชื่อมบัญชี LINE ของแอฟฟิลิเอต"; ค่าอื่น/ไม่มี → ชื่อเดิม ("เข้าสู่ระบบด้วย LINE", "เข้าสู่ระบบแอฟฟิลิเอตด้วย LINE"); `robots` noindex ทุกกรณี
-24. (LINE-N8 — owner 2026-12-14 Q-R61-3 = ข; storefront อย่างเดียว ไม่แตะ backend) ขั้นรหัสของ `account/line/complete` (`confirmLineEmailCode` ใน `lib/data/line-auth.ts`): confirm ตอบ
-    400 `invalid_data` code `LINE_EMAIL_NOT_ALLOWED` (identity มีอีเมลแล้วหรือผูก customer แล้ว — กฎ 7a; เกิดเมื่อยืนยันสำเร็จแต่สร้าง customer ล้มแล้วผู้ใช้กดยืนยันซ้ำ) →
+24. (LINE-N8 — owner 2026-12-14 Q-R61-3 = ข, Q-R61-5 = ก; storefront อย่างเดียว ไม่แตะ backend) ขั้นรหัสของ `account/line/complete` (`confirmLineEmailCode` ใน `lib/data/line-auth.ts`): confirm ตอบ
+    400 `invalid_data` code `LINE_EMAIL_VERIFICATION_INVALID` (ยืนยันสำเร็จแต่สร้าง customer ล้มแล้วผู้ใช้กดยืนยันซ้ำ — OTP ใช้แล้ว กฎ 7c: `findActiveLineEmailVerificationStep`
+    ไม่พบแถว active จึงตอบ INVALID ก่อนถึงกฎ 7a; รวมรหัสผิดจริงด้วย) หรือ `LINE_EMAIL_NOT_ALLOWED` (identity มีอีเมลแล้วหรือผูก customer แล้ว — กฎ 7a) →
     `POST /auth/token/refresh` ด้วย pending token (route ของ Medusa โหลด `provider_identities` ใหม่จาก DB — `api/auth/token/refresh/route.js:13,48`) แล้ว:
     - 24a token ใหม่มี `actor_id` (สร้าง customer สำเร็จแล้วแต่ response หาย) → ขั้นหลัง login เดิม (กฎ 13b — ตั้ง session, ลบ pending) → ปลายทาง
     - 24b ไม่มี `actor_id` และ `lineIdentityFromToken(token ใหม่).email` มีค่า → `signUpWithLine` ด้วยอีเมลนั้น + token ใหม่ (ไม่ต้องกรอกรหัสใหม่) → สำเร็จ = ลบ pending → ปลายทาง; ล้ม → error เดิม
       `LINE_SIGNUP_RETRY_MESSAGE` (pending คงอยู่ กดซ้ำได้)
-    - 24c refresh ล้ม 401 → `line_error=expired` (กฎ 14 เดิม); ไม่มีอีเมลใน token ใหม่หรือ refresh ล้มแบบอื่น → แสดงข้อความของ `LINE_EMAIL_NOT_ALLOWED` แบบเดิม (ไม่วน)
-    - 24d เรียก refresh ครั้งเดียวต่อการกด; code อื่นของ confirm ทำแบบเดิม; log มีแค่ประเภทเหตุ (`otp_confirm_recovered`, `otp_confirm_recover_failed`) ไม่มีอีเมล/token (กฎ 6)
+    - 24c refresh ล้ม 401 → `line_error=expired` (กฎ 14 เดิม); ไม่มีทั้ง `actor_id` และอีเมลใน token ใหม่ (เช่นรหัสผิดจริง) หรือ refresh ล้มแบบอื่น → แสดงข้อความเดิมของ code ที่ confirm ตอบ
+      (`LINE_EMAIL_VERIFICATION_INVALID` ที่ช่องรหัส / `LINE_EMAIL_NOT_ALLOWED` ระดับฟอร์ม — ผ่าน `lineFormErrorOf`) ไม่วน
+    - 24d เรียก refresh ครั้งเดียวต่อการกด (เฉพาะสอง code ข้างบน); code อื่นของ confirm (`…_EXPIRED`, `…_LOCKED`, `LINE_LINK_BUSY` ฯลฯ) ทำแบบเดิมไม่ refresh; log มีแค่ประเภทเหตุ (`otp_confirm_recovered`, `otp_confirm_recover_failed`) ไม่มีอีเมล/token (กฎ 6)
 
 ### Acceptance criteria (รอบ 61)
 - AC-358 (LINE-N4, กฎ 21) ☑ integration `integration-tests/http/affiliate-line.spec.ts`:
@@ -424,19 +426,22 @@ none — ไม่มี model/route ใหม่; error code ใช้ของ
   (2) `generateMetadata` ของ `app/[countryCode]/(main)/line/[[...path]]/page.tsx` และ `.../affiliate/line/[[...path]]/page.tsx`: `{ intent: "link" }` → title ตามกฎ 23, `{}`/`{ intent: "login" }`/`{ intent: ["link","x"] }`
   → title เดิม, `robots.index === false` ทุกกรณี; (3) `pnpm --filter storefront exec eslint --report-unused-disable-directives-severity error src/modules/line/components/line-link/index.tsx` exit 0;
   (4) e2e เดิมที่อ้างหน้า LINE/โปรไฟล์/portal ผ่าน: `e2e/line-*.spec.ts`, `e2e/affiliate-portal*.spec.ts`
-- AC-366 (LINE-N8, กฎ 24) unit Vitest ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts` (mock `medusaFetch`, cookies, `redirect` แบบ `line-signup.test.ts`) — **ล้มบน develop** ก่อน:
-  (1) confirm → 400 `LINE_EMAIL_NOT_ALLOWED`, refresh → token ที่ `actor_id = "cus_1"` → ตั้ง session ด้วย token นั้น, ลบ pending, `redirect` ไปปลายทาง, ไม่เรียก `POST /store/customers`;
+- AC-366 (LINE-N8, กฎ 24) ☑ unit Vitest ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts` (mock `medusaFetch`, cookies, `redirect` แบบ `line-signup.test.ts`) — **ล้มบน develop** ก่อน:
+  (1)–(3) ทำทั้งเมื่อ confirm ได้ `LINE_EMAIL_VERIFICATION_INVALID` และ `LINE_EMAIL_NOT_ALLOWED` (Q-R61-5 = ก):
+  (1) confirm → 400 code นั้น, refresh → token ที่ `actor_id = "cus_1"` → ตั้ง session ด้วย token นั้น, ลบ pending, `redirect` ไปปลายทาง, ไม่เรียก `POST /store/customers`;
   (2) refresh → token ไม่มี `actor_id` แต่มี `user_metadata.email` → `POST /store/customers` ด้วยอีเมลนั้นและ `authorization` = token ใหม่ → สำเร็จ = ลบ pending + `redirect`;
   `POST /store/customers` 500 → state `error` = `LINE_SIGNUP_RETRY_MESSAGE` และ pending ไม่ถูกลบ;
-  (3) refresh 401 → `redirect` ไป `line_error=expired`; refresh ได้ token ไม่มีอีเมล / refresh 500 → state `error` = `LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_NOT_ALLOWED`
-  (ข้อความเดียวกับที่ develop แสดงเมื่อ confirm ได้ code นี้ — ผ่าน `lineFormErrorOf`, `lib/util/line-form-error.ts:12-18`, `line-login-messages.ts:46`; กฎ 24c) และเรียก refresh 1 ครั้ง;
-  (4) เคสใหม่ในไฟล์เดียวกัน: confirm ได้ code อื่น (`LINE_EMAIL_VERIFICATION_INVALID`, `LINE_LINK_BUSY`) → ไม่เรียก refresh และได้ผลเท่ากับ `lineFormErrorOf` ของ code นั้น (พฤติกรรมเดิม);
+  (3) refresh 401 → `redirect` ไป `line_error=expired`; refresh ได้ token ไม่มีอีเมล / refresh 500 / network → ผลเท่ากับที่ develop แสดงเมื่อ confirm ได้ code นั้น
+  (ผ่าน `lineFormErrorOf`, `lib/util/line-form-error.ts:12-18`: INVALID = `fieldErrors.code`, NOT_ALLOWED = state `error` ข้อความ `line-login-messages.ts:46`; กฎ 24c) และเรียก refresh 1 ครั้ง;
+  (4) รหัสผิดจริง (INVALID + token ใหม่ไม่มีอีเมล/`actor_id`) → `fieldErrors.code` = `LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_VERIFICATION_INVALID` (refresh 1 ครั้ง);
+  confirm ได้ code อื่น (`LINE_EMAIL_VERIFICATION_EXPIRED`, `LINE_EMAIL_VERIFICATION_LOCKED`, `LINE_LINK_BUSY`) → ไม่เรียก refresh และได้ผลเท่ากับ `lineFormErrorOf` ของ code นั้น (พฤติกรรมเดิม);
   (5) ข้อความ log ไม่มีอีเมล/token ของ fixture; (6) `line-auth.test.ts` และ `line-signup.test.ts` เดิมผ่าน**โดยไม่แก้** (รวมเคส confirm สำเร็จแต่ `signUpWithLine` ล้ม → `LINE_SIGNUP_RETRY_MESSAGE` ที่ `:372-374`)
   และ e2e เดิม `e2e/line-6b-signup.spec.ts` (AC-337) ผ่าน;
   (7) e2e ใหม่ `e2e/line-n8-otp-confirm-recover.spec.ts` (stub LIFF + mock verify แบบ `line-6b-signup.spec.ts`; อ่าน cookie `_line_pending` และ OTP จาก notification ด้วยวิธีเดียวกับไฟล์นั้น):
   LINE ใหม่ไม่มีอีเมล → `line-complete-form` ส่งอีเมล → test เรียก `POST /store/customers/line-email/confirm` ตรงด้วย pending token + OTP (จำลอง confirm สำเร็จแต่สร้าง customer ไม่ได้)
   → กรอก OTP เดิมใน `line-complete-code-input` แล้วกด `line-complete-submit` → ถึง `/th/account` โปรไฟล์แสดงอีเมลนั้น, customer อีเมลนั้น = 1, ไม่มี cookie `_line_pending`
-  และไม่มี `line-complete-code-input-error` (กฎ 24b — ล้มบน develop ด้วยข้อความ `LINE_EMAIL_NOT_ALLOWED`); title ของ step/ข้อความ `expect` ไม่มี token/OTP/อีเมล (spec 07 กฎข้อ 30d4)
+  และไม่มีทั้ง `line-complete-code-input-error` และ `line-complete-submit-error` (กฎ 24b — ล้มบน develop: confirm ซ้ำได้ `LINE_EMAIL_VERIFICATION_INVALID`
+  แสดงที่ `line-complete-code-input-error` — ยืนยันด้วยการรันจริง LINE-N8); title ของ step/ข้อความ `expect` ไม่มี token/OTP/อีเมล (spec 07 กฎข้อ 30d4)
 
 ### Non-functional (รอบ 61)
 - ลำดับ lock ทั้งระบบไม่เปลี่ยน: `auth-link:<actor>:<id>` → `auth-link:<identity>` → `line-email:<HMAC>`; ทางสมัคร (customer — กฎ 22, affiliate — กฎ 21) ถือ `auth-link:<identity>` key เดียว
@@ -464,7 +469,7 @@ integration รันในเครื่องทีละไฟล์ (CLAUDE
 | LINE-N5 | ☐ `POST /store/customers` ถือ `auth-link:<identity>` ของ identity LINE ด้วย middleware (กฎ 22, ADR-049) | `src/api/store/customers/line-signup-guard.ts`, ใหม่ `integration-tests/http/line-signup-lock.spec.ts` | ~60 + ~200 test | AC-359, AC-360 | LINE-N4 | — |
 | LINE-N6 | ☑ integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | `integration-tests/http/line-auth.spec.ts` | ~150 test | AC-361 | PR เอกสารรอบ 61 | — ∥ |
 | LINE-N7 | ☑ storefront hygiene: `getAffiliateAuthHeaders` ใน `affiliate-portal.ts`, `getLineLinkStatus` ใช้ `affiliateHeaders()`, ย้ายคอมเมนต์ CORE-102 ใน `cookies.ts` ไปเหนือ `hasSessionCheckMarker`, ลบ `eslint-disable` ที่ไม่ใช้, ชื่อแท็บ `intent=link` (กฎ 23) | `src/lib/data/{affiliate-portal,line-link,cookies}.ts`, `src/modules/line/components/line-link/index.tsx`, `src/app/[countryCode]/(main)/line/[[...path]]/page.tsx`, `src/app/[countryCode]/(main)/affiliate/line/[[...path]]/page.tsx`, ใหม่ `src/line-n7-*.test.ts` | ~60 + ~120 test | AC-362 | PR เอกสารรอบ 61 | — (ชื่อแท็บตรวจด้วย unit; ไม่มีการเปลี่ยนที่เห็นในหน้า) ∥ |
-| LINE-N8 | ☐ OTP ยืนยันแล้วแต่สร้าง customer ล้ม → กดยืนยันซ้ำแล้วกู้ต่อด้วย refresh pending token (กฎ 24, Q-R61-3 = ข) | `apps/storefront/src/lib/data/line-auth.ts` (`confirmLineEmailCode`), ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts`, ใหม่ `e2e/line-n8-otp-confirm-recover.spec.ts` | ~50 + ~250 test | AC-366 | PR เอกสารรอบ 61 | ✓ qa (ลูกค้าเห็นผลเปลี่ยน: จากข้อความ error เป็นเข้าบัญชีได้; evidence `docs/evidence/line-login/LINE-N8/`) ∥ |
+| LINE-N8 | ☑ #830 OTP ยืนยันแล้วแต่สร้าง customer ล้ม → กดยืนยันซ้ำแล้วกู้ต่อด้วย refresh pending token (กฎ 24, Q-R61-3 = ข) | `apps/storefront/src/lib/data/line-auth.ts` (`confirmLineEmailCode`), ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts`, ใหม่ `e2e/line-n8-otp-confirm-recover.spec.ts` | ~50 + ~250 test | AC-366 | PR เอกสารรอบ 61 | ✓ qa (ลูกค้าเห็นผลเปลี่ยน: จากข้อความ error เป็นเข้าบัญชีได้; evidence `docs/evidence/line-login/LINE-N8/`) ∥ |
 
 - ลำดับ: {LINE-N4, LINE-N6, LINE-N7, LINE-N8} ∥ (และ ∥ OPS-N1 spec 07, FS-N1 spec 03) → LINE-N5 (หลัง LINE-N4 merge; ADR-049 accepted แล้ว)
 - ไฟล์ไม่ทับกันระหว่าง task ของรอบ 61 (backend: N4 `create-affiliate-account`/`affiliate/register`, N5 `line-signup-guard.ts`, N6 `line-auth.spec.ts`; storefront: N7 `lib/data/{affiliate-portal,line-link,cookies}.ts`, หน้า LINE,
@@ -474,7 +479,7 @@ integration รันในเครื่องทีละไฟล์ (CLAUDE
 - รอบถัดไป/หลังกลุ่ม B (ไม่ใช่ task รอบนี้): กลุ่ม C ย้าย `lock-busy.ts`/`mapLockFailure`/schema ไปที่กลาง (ผู้ใช้หลัง N4 = 4 ที่) + integration `AFFILIATE_EMAIL_EXISTS`
 
 ### Open questions (รอบ 61)
-none — คำตัดสิน owner 2026-12-14: ~~Q-R61-2~~ = (ก) ไม่แก้ (คงใน backlog) · ~~Q-R61-3~~ = (ข) → LINE-N8 กฎ 24 · ~~Q-R61-4~~ = (ก) → ADR-049 accepted, LINE-N5 (คำถามเดิมด้านล่าง)
+none — คำตัดสิน owner 2026-12-14: ~~Q-R61-2~~ = (ก) ไม่แก้ (คงใน backlog) · ~~Q-R61-3~~ = (ข) → LINE-N8 กฎ 24 · ~~Q-R61-4~~ = (ก) → ADR-049 accepted, LINE-N5 · ~~Q-R61-5~~ = (ก) → กฎ 24 กู้ทั้ง INVALID และ NOT_ALLOWED (คำถามเดิมด้านล่าง)
 - ~~**Q-R61-2**~~ (กลุ่ม E — qa #817; ลูกค้าเห็น) สมัครด้วย LINE เปิดสองแท็บพร้อมกัน แท็บที่สองได้ `line_error=failed` (ข้อมูลถูก ไม่มีบัญชีซ้ำ):
   (ก) **[แนะนำ]** ไม่แก้ — เกิดเฉพาะเปิดสองแท็บพร้อมกันตอนสมัครครั้งแรก, ข้อมูลถูก, ลูกค้ากด "ลองใหม่"/ล็อกอิน LINE อีกครั้งแล้วเข้าบัญชีได้;
   (ข) แท็บที่สองเมื่อสร้างไม่สำเร็จ ให้ refresh token ของ pending ก่อน — ถ้า identity มี customer แล้วเข้า session ต่อเลย (storefront `lib/data/line-auth.ts` + e2e; ~150 LOC);
@@ -485,3 +490,6 @@ none — คำตัดสิน owner 2026-12-14: ~~Q-R61-2~~ = (ก) ไม�
   (ค) backend: confirm idempotent — แถวที่ verified แล้วของผู้เรียกเดียวกันภายในอายุ OTP ตอบ 200 `{ email }` ซ้ำได้ (แก้กฎ 7a/7c + AC-346 (3))
 - ~~**Q-R61-4**~~ (block LINE-N5) ยอมรับ ADR-049 ไหม: (ก) **[แนะนำ]** ตัวเลือก 1 — middleware ถือ lock รอบ route ของ Medusa เฉพาะ identity LINE; (ข) ตัวเลือก 2 — override route `POST /store/customers`; (ค) ตัวเลือก 4 — ไม่ทำ (ตัด LINE-N5)
   (ตัวเลือก 3 ใช้ไม่ได้ — ADR-049)
+- ~~**Q-R61-5**~~ (LINE-N8 พบระหว่าง build 2026-12-14) กฎ 24 สันนิษฐานว่ากดยืนยันซ้ำได้ `LINE_EMAIL_NOT_ALLOWED` แต่ backend จริงตอบ `LINE_EMAIL_VERIFICATION_INVALID` (กฎ 7c "ใช้แล้ว → INVALID",
+  AC-346 (3); `findActiveLineEmailVerificationStep` ตอบ INVALID ก่อนถึงกฎ 7a): (ก) storefront อย่างเดียว — กู้เมื่อได้ INVALID ด้วย (refresh เพิ่ม 1 ครั้งต่อการกรอกรหัสผิด) แก้กฎ 24/24d + AC-366;
+  (ข) backend ตรวจกฎ 7a ก่อนหาแถว OTP (ขัดกฎ 7c/AC-346 (3)); (ค) กู้ที่ `requestLineEmailCode` ด้วย — owner 2026-12-14 = **(ก)**
