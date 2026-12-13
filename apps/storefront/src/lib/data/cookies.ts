@@ -98,16 +98,18 @@ export const removeAuthToken = async () => {
   await removeLinePendingToken()
 }
 
-// LINE-6b (spec 11 กฎ 13c): token ของ identity LINE ที่ยังไม่มี customer ระหว่างสมัคร (`account/line/complete`) — httpOnly 1800 วิ
+// LINE-6b (spec 11 กฎ 13c): token ของ identity LINE ที่ยังไม่มี customer ระหว่างสมัคร (`account/line/complete`) — httpOnly 600 วิ
+// LINE-N3 (owner Q-R60-C1): 600 วิ (เดิม 1800) ลดช่องเสี่ยงหน้าสมัครค้างบนเครื่องใช้ร่วม; OTP (15 นาที) ที่กรอกเกิน 10 นาที → `line_error=expired` ล็อกอิน LINE ใหม่ (ตั้งใจ)
 // แยกจาก `_medusa_jwt` (ไม่ใช่ session ของ customer) ลบเมื่อสร้างบัญชีแล้ว/อีเมลซ้ำ/token หมดอายุ
 // LINE-8a: portal ใช้ cookie แยก `_line_affiliate_pending` (ไม่ใช่ `_affiliate_jwt`) — สมัครร้านกับ portal พร้อมกันไม่ทับกัน
 const LINE_PENDING_COOKIES = { customer: "_line_pending", affiliate: "_line_affiliate_pending" } as const
 type LinePendingActor = keyof typeof LINE_PENDING_COOKIES
+const LINE_PENDING_MAX_AGE_SECONDS = 600
 
 export const setLinePendingToken = async (token: string, actor: LinePendingActor = "customer") => {
   const cookies = await nextCookies()
   cookies.set(LINE_PENDING_COOKIES[actor], token, {
-    maxAge: 1800,
+    maxAge: LINE_PENDING_MAX_AGE_SECONDS,
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

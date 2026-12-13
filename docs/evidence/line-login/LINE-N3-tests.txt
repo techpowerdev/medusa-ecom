@@ -1,0 +1,44 @@
+# LINE-N3 — อายุ cookie pending ของการสมัครด้วย LINE 1800 → 600 วิ (spec 11 กฎ 13c, owner Q-R60-C1)
+# base: origin/develop e6ca1239, วันที่ 2026-12-13, node v22.23.4
+
+## Red (ก่อนแก้ cookies.ts): unit ใหม่ล้มเพราะ maxAge 1800
+src/lib/data/line-pending-session.test.ts — Tests 2 failed | 2 passed (4)  (expected maxAge 600, received 1800 ทั้ง customer/affiliate)
+
+## Green: unit ที่เกี่ยวข้อง (line-pending-session, line-auth, affiliate-line)
+ ✓ src/lib/data/line-pending-session.test.ts > ร้าน: setAuthToken / removeAuthToken ล้าง `_line_pending` > ตั้ง session ใหม่ (login อีเมล/LINE/สมัคร) → ลบ pending 3ms
+ ✓ src/lib/data/line-pending-session.test.ts > ร้าน: setAuthToken / removeAuthToken ล้าง `_line_pending` > ออกจากระบบ/ล้าง session (signout, กฎ 13a, session หมดอายุ) → ลบ pending 0ms
+ ✓ src/lib/data/line-pending-session.test.ts > setLinePendingToken: maxAge 600 วิ > customer → _line_pending httpOnly maxAge 600 0ms
+ ✓ src/lib/data/line-pending-session.test.ts > setLinePendingToken: maxAge 600 วิ > affiliate → _line_affiliate_pending httpOnly maxAge 600 0ms
+ Test Files  3 passed (3)
+      Tests  66 passed (66)
+
+## storefront unit ทั้งชุด (pnpm --filter storefront test:unit)
+ Test Files  225 passed (225)
+      Tests  3178 passed (3178)
+
+## typecheck / lint / build
+tsc --noEmit: ผ่าน (0 error)
+eslint: ✖ 30 problems (0 errors, 30 warnings) — warning เดิมของ develop ไม่มีในไฟล์ที่ PR นี้แตะ
+next build (NEXT_PUBLIC_LIFF_STUB=true, backend :9168): exit 0
+
+## e2e (storefront :8168 / backend :9168 / LINE mock :4168) — e2e/line-6b-signup.spec.ts e2e/line-8a-portal.spec.ts
+  [chromium] › line-6b-signup.spec.ts:75:7 › AC-336: LINE ใหม่ที่ LINE ส่งอีเมล → สร้างบัญชีทันที › หน้า LINE → /th/account บัญชีใหม่ (ไม่มีฟอร์ม) โปรไฟล์แสดงอีเมลจาก LINE; ไม่มี _line_pending
+  [chromium] › line-6b-signup.spec.ts:93:7 › AC-337: LINE ใหม่ที่ไม่ส่งอีเมล → กรอกอีเมล + ยืนยัน OTP 6 หลัก › ฟอร์ม line/complete: error ราย field ไทย → ขอรหัส → รหัสผิด → OTP จริง → /th/account อีเมลนั้น
+  [chromium] › line-6b-signup.spec.ts:158:7 › AC-337: LINE ใหม่ที่ไม่ส่งอีเมล → กรอกอีเมล + ยืนยัน OTP 6 หลัก › /th/account/line/complete ไม่มี pending → หน้า login + line-login-error (expired)
+  [chromium] › line-6b-signup.spec.ts:167:7 › AC-338: LINE อีเมลตรง customer emailpass → ไม่สร้างซ้ำ ไม่ auto-link › หน้า login + line-login-error ข้อความ email_exists และ customer อีเมลนั้น = 1
+  [chromium] › line-6b-signup.spec.ts:191:7 › AC-352: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ทางสมัคร ไม่ใช่บัญชี A › LINE ใหม่มีอีเมล → /th/account เป็นบัญชีใหม่
+  [chromium] › line-6b-signup.spec.ts:204:7 › AC-352: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ทางสมัคร ไม่ใช่บัญชี A › LINE ใหม่ไม่มีอีเมล → line-complete-form และไม่มี session ของ A
+  [chromium] › line-8a-portal.spec.ts:104:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending
+  [chromium] › line-8a-portal.spec.ts:143:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending
+  [chromium] › line-8a-portal.spec.ts:177:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+  [chromium] › line-8a-portal.spec.ts:191:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+  [chromium] › line-8a-portal.spec.ts:224:5 › หน้า LINE ของ portal + intent=link: เชื่อมกับ affiliate (ไม่ใช่ customer ของ session ร้าน); ไม่มี session portal → login portal ไม่โหลด LIFF
+  [chromium] › line-8a-portal.spec.ts:280:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว
+  [chromium] › line-8a-portal.spec.ts:307:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+  [chromium] › line-8a-portal.spec.ts:334:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
+  [chromium] › line-8a-portal.spec.ts:385:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  [chromium] › line-8a-portal.spec.ts:405:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+  [chromium] › line-8a-portal.spec.ts:429:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+  [chromium] › line-8a-portal.spec.ts:456:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+Total: 18 tests in 2 files
+  18 passed (8.8s)
