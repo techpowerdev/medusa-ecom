@@ -113,3 +113,19 @@ AC-344: init ของ LIFF 3 ครั้ง (คาด 2); AC-355: getFriendsh
 
 ## lint / typecheck / build (storefront)
 eslint . → 0 error; tsc --noEmit → ผ่าน; next build (env แบบ CI) → ผ่าน (route /[countryCode]/affiliate/line/[[...path]], /[countryCode]/affiliate/line/complete)
+
+## รอบแก้ตาม review #819 + sync develop หลัง merge #818 (LINE-7) — 2026-12-13
+resolve line-login: linking = actor === "customer" && intent === "link"; portal + intent=link ล้มก่อนโหลด LIFF; layout return เดียว; AC-344 ถ้อยคำใช้ programs
+vitest storefront: 224 files / 3149 passed; tsc ผ่าน; eslint 0 error; next build (env แบบ CI) ผ่าน; e2e --project=unit: 366 passed
+e2e (chromium) 13 ไฟล์: line-8a-portal, line-7-profile-link, line-6a-login, line-6b-signup, line-6c-liff-state, affiliate-portal, affiliate-portal-pages, affiliate-portal-polish, affiliate-header-overflow, affiliate-profile-overflow, af-28-profile-link, sfui-26o-affiliate-no-js, sfui-9e-font → 66 passed
+line-8a-portal.spec.ts:
+  ✓  41 [chromium] › e2e/line-8a-portal.spec.ts:103:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending
+  ✓  43 [chromium] › e2e/line-8a-portal.spec.ts:142:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending
+  ✓  45 [chromium] › e2e/line-8a-portal.spec.ts:176:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+  ✓  46 [chromium] › e2e/line-8a-portal.spec.ts:190:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+  ✓  49 [chromium] › e2e/line-8a-portal.spec.ts:223:5 › หน้า LINE ของ portal + intent=link → line-login-error ทันที ไม่โหลด LIFF ไม่แลก id_token
+  ✓  50 [chromium] › e2e/line-8a-portal.spec.ts:240:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว
+  ✓  52 [chromium] › e2e/line-8a-portal.spec.ts:267:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+  ✓  53 [chromium] › e2e/line-8a-portal.spec.ts:294:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
+  ✓  55 [chromium] › e2e/line-8a-portal.spec.ts:345:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  56 [chromium] › e2e/line-8a-portal.spec.ts:365:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag

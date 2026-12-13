@@ -57,7 +57,8 @@ const ProfileName: React.FC<MyInformationProps> = ({ customer }) => {
     <form {...formProps} onReset={() => form.reset(current())} className="w-full overflow-visible">
       <AccountInfo
         label="ชื่อ"
-        currentInfo={`${customer.first_name} ${customer.last_name}`}
+        // LINE-7 (qa #818): บัญชีที่สมัครด้วย LINE ไม่มีนามสกุล — ไม่ต่อ "null"
+        currentInfo={[customer.first_name, customer.last_name].filter(Boolean).join(" ")}
         isSuccess={successState}
         isError={!!state?.error}
         errorMessage={state?.error || undefined}

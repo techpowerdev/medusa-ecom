@@ -14,7 +14,9 @@ import {
   installLiffStub,
   lineIdentityMetadata,
   liffCalls,
+  liffLoadedPages,
   mockIdToken,
+  probeLiffLoaded,
   waitLineOtp,
 } from "./support/line"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey } from "./support/medusa"
@@ -213,6 +215,24 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
       expect(await cookieOf(context, AFFILIATE_JWT), "ไม่มี _affiliate_jwt").toBeUndefined()
       expect(await cookieOf(context, PENDING_COOKIE), "ไม่มี _line_affiliate_pending").toBeUndefined()
     })
+  })
+})
+
+// review #819: portal ยังไม่มีการเชื่อม LINE (LINE-8b) — `intent=link` บนหน้า LINE ของ portal ต้องล้มก่อนโหลด LIFF
+// (กันการ resolve ร่วมกับ LINE-7 ที่ทำให้หน้า portal เรียก linkLineAccount ของ customer)
+test("หน้า LINE ของ portal + intent=link → line-login-error ทันที ไม่โหลด LIFF ไม่แลก id_token", async ({ page, context, step }) => {
+  await probeLiffLoaded(context)
+  await installLiffStub(context, { inClient: true, idToken: lineUser("ลิงก์ portal", uniqueEmail("link")).idToken })
+
+  await step("intent=link → ข้อความล้ม (failed) และปุ่มลองใหม่ ไม่มี session", async () => {
+    await page.goto(`/${CC}/affiliate/line?intent=link`)
+    await expect(page.getByTestId("line-login-error-wrapper")).toHaveAttribute("data-reason", "failed", { timeout: 30_000 })
+    await expect(page.getByTestId("line-retry-button")).toBeVisible()
+    await expect(page.getByTestId("line-back-to-profile")).toHaveCount(0)
+    expect(await liffLoadedPages(page), "ไม่โหลด LIFF").toEqual([])
+    expect(await liffCalls(page), "ไม่เรียก LIFF").toEqual([])
+    expect(await cookieOf(context, AFFILIATE_JWT), "ไม่มี _affiliate_jwt").toBeUndefined()
+    expect(await cookieOf(context, PENDING_COOKIE), "ไม่มี _line_affiliate_pending").toBeUndefined()
   })
 })
 

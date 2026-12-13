@@ -22,18 +22,7 @@ export default async function AffiliatePortalLayout({
     console.error("[affiliate-portal] /affiliate/me ล้ม", error)
     return <PortalError />
   }
-  if (!affiliate) {
-    // LINE-8a: `children` อยู่ตำแหน่งเดียวกับตอน login แล้ว (ลูกตัวที่ 2 ของ Fragment) — server action ของหน้า LINE ของ portal ตั้ง `_affiliate_jwt`
-    // แล้ว Next render layout ใหม่; ถ้าโครงสร้างเปลี่ยน หน้า LINE ถูก mount ใหม่แล้วแลก id_token/เรียก LIFF ซ้ำ
-    return (
-      <>
-        {null}
-        {children}
-      </>
-    )
-  }
-
-  return (
+  const header = affiliate ? (
     <>
       <div className="content-container pt-12 flex flex-col gap-y-4">
         {/* SFUI-25a (spec 09 กฎ 91a): < sm หัวเป็นคอลัมน์ ปุ่มออกจากระบบอยู่ใต้ชื่อ ขอบข้อความตรงกัน (-ml-4 ชดเชย padding ของ ghost — วิธีของกฎ 84) */}
@@ -60,6 +49,14 @@ export default async function AffiliatePortalLayout({
         </div>
         <PortalNav countryCode={countryCode} />
       </div>
+    </>
+  ) : null
+
+  // LINE-8a: return เดียว — `children` อยู่ตำแหน่งเดิมทั้งก่อน/หลัง login (server action ของหน้า LINE ของ portal ตั้ง `_affiliate_jwt`
+  // แล้ว Next render layout ใหม่; ถ้าโครงสร้างเปลี่ยน หน้า LINE ถูก mount ใหม่แล้วแลก id_token/เรียก LIFF ซ้ำ)
+  return (
+    <>
+      {header}
       {children}
     </>
   )
