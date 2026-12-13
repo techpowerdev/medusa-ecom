@@ -138,7 +138,7 @@ const countryOf = (formData: FormData) => {
   return COUNTRY_RE.test(value) ? value : "th"
 }
 
-/** token ของ `_line_pending` — ไม่มี (หมดอายุ 1800 วิ/ไม่เคยมี) → หน้า login `line_error=expired` (กฎ 14) */
+/** token ของ `_line_pending` — ไม่มี (หมดอายุ 600 วิ/ไม่เคยมี) → หน้า login `line_error=expired` (กฎ 14) */
 async function pendingTokenOrExpire(countryCode: string) {
   const token = await getLinePendingToken()
   if (!token) redirect(lineLoginErrorHref(countryCode, "expired"))

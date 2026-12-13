@@ -8,7 +8,7 @@ import { RETURN_TO_PARAM } from "@lib/util/login-return"
 import LineCompleteForm from "@modules/line/components/line-complete-form"
 
 // LINE-6b (spec 11 กฎ 13c, 14, 16): `/<cc>/account/line/complete` — สมัครด้วย LINE เมื่อ LINE ไม่ส่งอีเมล (ยังไม่มี session จึงอยู่ใน slot @login)
-// ไม่มี cookie `_line_pending` (หมดอายุ 1800 วิ/เปิดตรง) → หน้า login `line_error=expired`; ปิด LINE → 404
+// ไม่มี cookie `_line_pending` (หมดอายุ 600 วิ/เปิดตรง) → หน้า login `line_error=expired`; ปิด LINE → 404
 export const metadata: Metadata = {
   title: "สมัครสมาชิกด้วย LINE",
   robots: { index: false, follow: false },
