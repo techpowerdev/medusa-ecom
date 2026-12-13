@@ -1320,7 +1320,7 @@ none (แก้ `e2e/support/fixtures.ts` อย่างเดียว)
     - 32e หลัง OPS-N1 merge บทเรียน CLAUDE.md ข้อ "e2e: step ของ fixture `step` …" ยังคง (ภาพของ step ที่จบด้วยการเปลี่ยนหน้าอาจเป็น "(ไม่มีภาพ)") — session หลักปรับถ้อยคำใน PR ปิดรอบ 61
 
 ### Acceptance criteria (รอบ 61)
-- AC-363 (OPS-N1, กฎข้อ 32) unit Playwright ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` (โปรเจกต์ `unit` — `test:e2e:unit`; **ไม่ใช้ fixture `page`/browser** — เรียก `runStepWithScreenshot`
+- AC-363 (OPS-N1 #825, กฎข้อ 32) unit Playwright ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` (โปรเจกต์ `unit` — `test:e2e:unit`; **ไม่ใช้ fixture `page`/browser** — เรียก `runStepWithScreenshot`
   ด้วย page ปลอม `{ url, isClosed, screenshot }` + `attach` ที่บันทึกการเรียก; page ปลอมตั้ง `url()` = `"http://shop.test/th"` ยกเว้นเคส (5)):
   (1) `screenshot` ปลอมตรวจว่าได้ `{ timeout: ≤ 5000 }` แล้ว reject `TimeoutError` → ฟังก์ชัน resolve, `attach` ถูกเรียก 1 ครั้ง ชื่อลงท้าย `(ไม่มีภาพ)` ชนิด `text/plain` body ยาว ≤ 300 ตัว;
   (2) body throw `Error("body-A")` + `screenshot` reject `Error("shot-B")` → reject ด้วยข้อความ `body-A`; (3) body throw `Error("body-A")` + `screenshot` resolve buffer → reject `body-A`
@@ -1340,7 +1340,7 @@ none (แก้ `e2e/support/fixtures.ts` อย่างเดียว)
 ### Tasks (รอบ 61)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| OPS-N1 | ☐ (e2e/CI) fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + ถ่ายไม่ได้แนบ "(ไม่มีภาพ)" + แยก `runStepWithScreenshot` ให้ test ด้วย page ปลอม (กฎข้อ 32) | `apps/storefront/e2e/support/fixtures.ts`, ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` | ~40 + ~120 test | AC-363 | PR เอกสารรอบ 61 | — |
+| OPS-N1 | ☑ #825 (e2e/CI) fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + ถ่ายไม่ได้แนบ "(ไม่มีภาพ)" + แยก `runStepWithScreenshot` ให้ test ด้วย page ปลอม (กฎข้อ 32) | `apps/storefront/e2e/support/fixtures.ts`, ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` | ~40 + ~120 test | AC-363 | PR เอกสารรอบ 61 | — |
 
 ∥ ทุก task ของรอบ 61 (FS-N1 แก้ `flash-sale-fs14.spec.ts` ไม่แตะ fixture; ถ้า FS-N1 merge ก่อนก็ไม่ชน) · `fixtures.ts` ถูก import โดยทุก e2e → CI รัน e2e ครบทุก shard
 
