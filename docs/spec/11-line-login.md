@@ -342,7 +342,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 - integration หนัก: LINE-2/3a/3b/3c/4/5a/5b รันในเครื่องทีละไฟล์ตาม CLAUDE.md
 
 ## Open questions
-รอบ 60: none — ตัดสินครบแล้ว (ADR-048 accepted 2026-12-12; Q-R60-C1/C2 owner 2026-12-13) · รอบ 61: none — owner ตัดสิน Q-R61-2/3/4 แล้ว 2026-12-14 (หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์) · follow-up ที่ยังไม่มี task อยู่ใน ROADMAP backlog "ปิดรอบ 60"
+รอบ 60: none — ตัดสินครบแล้ว (ADR-048 accepted 2026-12-12; Q-R60-C1/C2 owner 2026-12-13) · รอบ 61: none — owner ตัดสิน Q-R61-2/3/4/5 แล้ว 2026-12-14 (หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์) · follow-up ที่ยังไม่มี task อยู่ใน ROADMAP backlog "ปิดรอบ 60" และ "ปิดรอบ 61"
 - งานของ owner (ไม่ใช่คำถาม): ค่า LINE console ตามหัวข้อ "Env" (LIFF app ตัวเดียว endpoint `/th`, scope, Add friend option = On (aggressive), Linked OA, Email address permission, Published, ลิงก์ rich menu) แล้ว smoke test กับ LINE จริงตาม `production.md` — ยืนยัน Add friend option และ `getFriendship` บน browser ภายนอก
   (ยังไม่ยืนยันในรอบ 60 — ADR-048 Context)
 

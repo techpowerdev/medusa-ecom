@@ -123,6 +123,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
   - (review #827) Redis ล่มตอน `/affiliate/register` ได้ 500 (เหมือน link/unlink) · (review #831) error อื่นของ lock สมัคร customer ได้ 500 (ตาม spec)
   - (review #826) AC-361 (3) ไม่จับการถอด lock (Auth module merge `user_metadata` เอง) — อย่านับเป็นหลักฐานกฎ 4a ส่วน lock
 - storefront / test hygiene
+  - (review #829) ราคาที่คงไว้ (`kept` ใน `store-hits/index.tsx:150`) ข้ามการเปลี่ยน `regionId` (`pick` ไม่ดู region — เหมือน hook เดิม)
   - (re-review #829) ลบ `idsKey` จาก deps → warning ใหม่ `react-hooks/exhaustive-deps` ที่ `store-hits/index.tsx:184` (ใส่กลับ) · warning `react-hooks/refs` เดิมใน `StoreHits`
   - (review #830) คอมเมนต์ `line-login-messages.ts:64`, `line-auth.test.ts:367` อ้าง `LINE_EMAIL_NOT_ALLOWED` (จริง `…_VERIFICATION_INVALID`) · กฎ 24a `establishCustomerSession` throw ไม่มี unit
   - (review #828) `getAffiliateAuthHeaders` try/catch รอบ `cookies()` อาจกลืน error ตอน prerender (`cookies.ts:23-29`) → `unstable_rethrow` ถ้าเกิด · test ESLint ใน Vitest ~2 วิ
