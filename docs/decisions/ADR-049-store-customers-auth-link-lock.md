@@ -1,6 +1,6 @@
 # ADR-049 ถือ lock `auth-link:<identity>` รอบ `POST /store/customers` ของ Medusa ด้วย middleware
 
-Status: proposed (planner 2026-12-14, รอบ 61 — Q-R61-4) — spec `docs/spec/11-line-login.md` หัวข้อ "Follow-up รอบ 61" กฎ 22, task LINE-N5
+Status: accepted (owner 2026-12-14, รอบ 61 — Q-R61-4 = ก ตัวเลือก 1) — spec `docs/spec/11-line-login.md` หัวข้อ "Follow-up รอบ 61" กฎ 22, task LINE-N5
 
 ## Context
 - LINE user หนึ่งคน = auth identity เดียวที่ผูกได้ทั้ง `customer_id` และ `affiliate_id` (ADR-048 D3, Q-R60-5) — ทุกทางที่เขียน `auth_identity.app_metadata` ต้องไม่ทับกัน
@@ -19,7 +19,10 @@ Status: proposed (planner 2026-12-14, รอบ 61 — Q-R61-4) — spec `docs/s
    `locking.execute("auth-link:<id>", job, { timeout: 5, expire: 30 })` โดย `job` เรียก `next()` แล้ว resolve เมื่อ response `finish` หรือ `close`;
    รอ lock ไม่ได้ → `next(error)` 400 `LINE_LINK_BUSY` ก่อนถึง route ของ Medusa
    - ข้อดี: route/validator/response ของ Medusa คงเดิมทั้งหมด; ไม่ copy โค้ด Medusa; key และ timeout เดียวกับทางอื่น; lock ต่ออายุเองระหว่างรอ response
-   - ข้อเสีย: lock ผูกกับวงจร response ไม่ใช่ workflow — ต้องปล่อยทั้งตอน `finish` และ `close` (client ตัดการเชื่อมต่อ) และกันปล่อยซ้ำ; error หลัง `next()` ถูกเรียกแล้วห้ามเรียก `next` ซ้ำ (log อย่างเดียว)
+   - ข้อเสีย: lock ผูกกับวงจร response ไม่ใช่ workflow — ต้องปล่อยทั้งตอน `finish` และ `close` (client ตัดการเชื่อมต่อ) และกันปล่อยซ้ำ; error หลัง `next()` ถูกเรียกแล้ว (renewal abort,
+     ปล่อย lock ล้ม) ต้อง **catch ภายใน middleware เองทุกตัว** (log อย่างเดียว) — middleware ของ Medusa ถูกห่อด้วย `wrapHandler` (`@medusajs/framework/dist/http/utils/wrap-handler.js`)
+     ที่ await middleware แล้วเรียก `next(err)` เมื่อ promise reject → ถ้าปล่อยให้ reject ออกไปจะเกิด `next` ซ้ำหลัง response
+   - รอ lock ไม่ได้มีสองรูป: timeout ของ `execute` (ข้อความ `LOCK_TIMED_OUT` "Timed-out acquiring lock.") และ Locking ล่ม/acquire ล้ม (`LOCK_FAILURE`) — map ทั้งสองเป็น 400 `LINE_LINK_BUSY`
 2. **override route `POST /store/customers`** ด้วย route ของเราที่รัน workflow ห่อ (`acquireLockStep` → `createCustomerAccountWorkflow.runAsStep` → `releaseLockStep`)
    - ข้อดี: lock อยู่ใน workflow มี compensation ตามแบบ Medusa
    - ข้อเสีย: ต้องเขียน route ของ Medusa ซ้ำ (validator `StoreCreateCustomer`, `additional_data`, refetch + `fields`) — ขัด CLAUDE.md ข้อห้าม 1 และต้องตามทุกครั้งที่ bump Medusa
@@ -27,7 +30,7 @@ Status: proposed (planner 2026-12-14, รอบ 61 — Q-R61-4) — spec `docs/s
    - ข้อเสีย: identity ติด lock จนหมดอายุหลังสมัครทุกครั้ง → login LINE ครั้งแรกหลังสมัครรอจนได้ `LINE_AUTH_BUSY`; `createHook` มี handler ได้ตัวเดียว
 4. **ไม่ทำ** (ยอมรับความเสี่ยงเดิม — โอกาสต่ำ, ผลคือ key หาย ผู้ใช้ล็อกอินแล้วได้ `actor_id = ""` ต้องติดต่อร้าน)
 
-## Decision (เสนอ)
+## Decision (owner 2026-12-14 — Q-R61-4 = ก)
 ตัวเลือก 1 โดย:
 - lock เฉพาะเมื่อ identity (อ่านจาก DB ใน guard เดิม — ไม่อ่านซ้ำ) มี provider `line` — identity emailpass อย่างเดียวคงพฤติกรรมเดิม (ไม่เพิ่มทางล้มให้การสมัครหลัก; ความเสี่ยงเดียวกันของ
   emailpass ที่เป็นทั้ง customer และ affiliate มีมาก่อนและไม่อยู่ในขอบเขต)
@@ -40,4 +43,4 @@ Status: proposed (planner 2026-12-14, รอบ 61 — Q-R61-4) — spec `docs/s
 - login LINE ของ identity นั้นที่ยิงระหว่างสมัครรอได้ ≤ 5 วิ (provider ถือ key เดียวกัน — กฎ 4a) เกินนั้นได้ `LINE_AUTH_BUSY` (ลองใหม่ได้)
 - Locking ล่ม → สมัคร customer ด้วย LINE ได้ 400 `LINE_LINK_BUSY` (เดิมสมัครได้) — สอดคล้องกับทาง link/OTP ที่ล้มแบบเดียวกันอยู่แล้ว
 - ตอน bump Medusa: ถ้า `createCustomerAccountWorkflow` เริ่มถือ lock ของตัวเองหรือมี hook หลัง set ให้ทบทวน ADR นี้ (เพิ่มในเช็กลิสต์ bump ของ spec 07 ตอนปิดรอบ 61)
-- ถ้าเลือกตัวเลือก 4: ลบ LINE-N5 + AC-359/360 ออกจากรอบ 61 (LINE-N4 ยังทำได้ — lock ฝั่ง affiliate ไม่ต้องมี ADR)
+- ตัวเลือก 2–4 ไม่ใช้ (owner 2026-12-14)

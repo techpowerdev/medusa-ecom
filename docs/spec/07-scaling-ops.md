@@ -1310,18 +1310,23 @@ none (แก้ `e2e/support/fixtures.ts` อย่างเดียว)
 
 ### Business rules (รอบ 61)
 32. (OPS-N1) fixture `step` (`e2e/support/fixtures.ts`): ภาพท้าย step เป็น best-effort — ไม่ทำให้ test ค้าง/ล้ม และไม่บัง error ของ body:
-    - 32a ถ่ายด้วย `page.screenshot({ timeout: 5_000 })` (ค่าคงที่ตัวเดียวในไฟล์); `page.isClosed()` หรือ `about:blank` → ไม่ถ่าย
+    - 32a ถ่ายด้วย `page.screenshot({ timeout: 5_000 })` (ค่าคงที่ตัวเดียวในไฟล์); `page.isClosed()` หรือ `page.url() === "about:blank"` → ไม่ถ่ายและไม่แนบอะไร (เดิม)
+    - 32a1 ตรรกะของ step (รัน body → ถ่าย/แนบ → throw error ของ body) แยกเป็นฟังก์ชันที่ export จาก `fixtures.ts` ไฟล์เดียวกัน เช่น
+      `runStepWithScreenshot({ page, attach, name, body })` ที่ `page` ใช้แค่ `url()`/`isClosed()`/`screenshot(opts)` และ `attach(name, { body, contentType })` — fixture `step` เรียกฟังก์ชันนี้
+      (ผู้ใช้จริงในโค้ด ไม่ใช่ abstraction ลอย) เพื่อให้ unit test ด้วย page ปลอมได้โดยไม่ต้องมี browser (job `lint-typecheck` ไม่มี Chromium — `.github/workflows/ci.yml:45-73`)
     - 32b ถ่ายไม่สำเร็จ → แนบ `step-<nn> <title> (ไม่มีภาพ)` แบบ `text/plain` = `error.name` + ข้อความที่ตัดเหลือ ≤ 200 ตัว (ไม่มี body ของ response/รหัส — กฎข้อ 30d4) แล้วไปต่อ
     - 32c body throw → error เดิมของ body ถูก throw ออกจาก `step` เสมอ (ทั้งเมื่อภาพสำเร็จและไม่สำเร็จ); body ผ่าน + ภาพไม่สำเร็จ → step ผ่าน
     - 32d fixture `evidence` ไม่เปลี่ยน (ภาพ evidence ล้ม = test ล้ม)
     - 32e หลัง OPS-N1 merge บทเรียน CLAUDE.md ข้อ "e2e: step ของ fixture `step` …" ยังคง (ภาพของ step ที่จบด้วยการเปลี่ยนหน้าอาจเป็น "(ไม่มีภาพ)") — session หลักปรับถ้อยคำใน PR ปิดรอบ 61
 
 ### Acceptance criteria (รอบ 61)
-- AC-363 (OPS-N1, กฎข้อ 32) unit Playwright ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` (โปรเจกต์ `test:e2e:unit`; page จริงที่ `about:blank` + `page.setContent`, แทน `page.screenshot` ด้วย stub ใน test):
-  (1) stub ตรวจว่าได้ `{ timeout: ≤ 5000 }` แล้ว reject `TimeoutError` → `step` ผ่าน, attachment ชื่อลงท้าย `(ไม่มีภาพ)` ชนิด `text/plain` ยาว ≤ 300 ตัว และ step ถัดไปทำงาน;
-  (2) body throw `Error("body-A")` + stub reject `Error("shot-B")` → `step` reject ด้วยข้อความ `body-A`; (3) body throw `Error("body-A")` + stub สำเร็จ → reject `body-A` และมี attachment `image/png`;
-  (4) `page.close()` ใน body แล้ว body จบปกติ → `step` ผ่าน ไม่เรียก stub; (5) unit เดิมใน `e2e/*.unit.spec.ts` (เช่น `evidence-budget`, `sec-2-*`) ผ่าน
-  และ `e2e/line-6c-liff-state.spec.ts` ผ่าน (regression — ใน CI)
+- AC-363 (OPS-N1, กฎข้อ 32) unit Playwright ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` (โปรเจกต์ `unit` — `test:e2e:unit`; **ไม่ใช้ fixture `page`/browser** — เรียก `runStepWithScreenshot`
+  ด้วย page ปลอม `{ url, isClosed, screenshot }` + `attach` ที่บันทึกการเรียก; page ปลอมตั้ง `url()` = `"http://shop.test/th"` ยกเว้นเคส (5)):
+  (1) `screenshot` ปลอมตรวจว่าได้ `{ timeout: ≤ 5000 }` แล้ว reject `TimeoutError` → ฟังก์ชัน resolve, `attach` ถูกเรียก 1 ครั้ง ชื่อลงท้าย `(ไม่มีภาพ)` ชนิด `text/plain` body ยาว ≤ 300 ตัว;
+  (2) body throw `Error("body-A")` + `screenshot` reject `Error("shot-B")` → reject ด้วยข้อความ `body-A`; (3) body throw `Error("body-A")` + `screenshot` resolve buffer → reject `body-A`
+  และ `attach` ได้ `image/png`; (4) `isClosed()` = true → resolve ไม่เรียก `screenshot`/`attach`; (5) `url()` = `"about:blank"` → ไม่เรียก `screenshot`/`attach`;
+  (6) body ผ่าน + `screenshot` resolve → `attach` ได้ `image/png` ชื่อ `step-<nn> <title>` (เท่ากับรูปแบบเดิม); (7) static: fixture `step` ใน `fixtures.ts` เรียก `runStepWithScreenshot`;
+  (8) unit เดิมใน `e2e/*.unit.spec.ts` (เช่น `evidence-budget`, `sec-2-*`) ผ่าน และ `e2e/line-6c-liff-state.spec.ts` ผ่าน (regression — shard e2e ใน CI)
 
 ### Non-functional (รอบ 61)
 - เวลา: step ที่ภาพค้างเสียเวลา ≤ 5 วิ แทนที่จะกินเวลาทั้ง test; ไม่เพิ่ม dependency/infra; attachment ไม่มีข้อมูลลูกค้า (สแกน SEC-2b เดิมครอบ)
@@ -1329,13 +1334,13 @@ none (แก้ `e2e/support/fixtures.ts` อย่างเดียว)
 ### Test plan (รอบ 61)
 | ระดับ | ไฟล์ | AC |
 |---|---|---|
-| unit Playwright (`test:e2e:unit`) | ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` | AC-363 |
-| e2e เดิม | ทุก spec ใช้ `step` — CI ชุดเต็ม | AC-363 (5) |
+| unit Playwright โปรเจกต์ `unit` (`test:e2e:unit` — ไม่มี browser, รันใน job `lint-typecheck`) | ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` (page ปลอม) | AC-363 (1)–(7) |
+| e2e เดิม | ทุก spec ใช้ `step` — CI ชุดเต็ม (shard e2e) | AC-363 (8) |
 
 ### Tasks (รอบ 61)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| OPS-N1 | ☐ (e2e/CI) fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + ถ่ายไม่ได้แนบ "(ไม่มีภาพ)" (กฎข้อ 32) | `apps/storefront/e2e/support/fixtures.ts`, ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` | ~25 + ~120 test | AC-363 | PR เอกสารรอบ 61 | — |
+| OPS-N1 | ☐ (e2e/CI) fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + ถ่ายไม่ได้แนบ "(ไม่มีภาพ)" + แยก `runStepWithScreenshot` ให้ test ด้วย page ปลอม (กฎข้อ 32) | `apps/storefront/e2e/support/fixtures.ts`, ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` | ~40 + ~120 test | AC-363 | PR เอกสารรอบ 61 | — |
 
 ∥ ทุก task ของรอบ 61 (FS-N1 แก้ `flash-sale-fs14.spec.ts` ไม่แตะ fixture; ถ้า FS-N1 merge ก่อนก็ไม่ชน) · `fixtures.ts` ถูก import โดยทุก e2e → CI รัน e2e ครบทุก shard
 

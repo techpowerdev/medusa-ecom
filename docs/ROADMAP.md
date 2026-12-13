@@ -10,9 +10,9 @@
   v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55" ถึง "รอบ 59")
 - **ยังไม่ release (→ release ถัดไป)**: รอบ 60 LINE Login (17 task ☑ #805–#821 + เอกสาร #804 + PR ปิดรอบ #823; LINE-N3 ☑ #822) — owner 2026-12-13 Q-R60-C2:
   **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** หรือรวม release รอบถัดไป · owner **ยังไม่ go-live**
-- **รอบปัจจุบัน**: **รอบ 61** (owner อนุมัติ 2026-12-14) — CI นิ่ง (OPS-N1, FS-N1) + LINE backend/storefront (LINE-N4..N7) ตารางด้านล่าง ·
+- **รอบปัจจุบัน**: **รอบ 61** (owner อนุมัติ 2026-12-14) — CI นิ่ง (OPS-N1, FS-N1) + LINE backend/storefront (LINE-N4..N8) ตารางด้านล่าง ·
   รอบ 60 ปิดแล้ว 2026-12-13 (history หัวข้อ "รอบ 60") · รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner**: Q-R61-1..4 (หัวข้อ "คำถามที่รอ owner") · ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
+- **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: smoke test LINE จริง (owner) → release (เลขรอ owner) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
   BullMQ 6 หยุดทุก instance + snapshot, downgrade ไม่ได้) → go-live (checklist ข้อ 1–17) → **v1.0.0**
@@ -61,19 +61,20 @@
 - backlog ที่ owner ตัดสินแล้ว (2026-12-12): ปุ่มชวนเพิ่มเพื่อน OA ซ้ำ (`liff.requestFriendship`) · webhook `follow`/`unfollow` · แจ้งเตือนทาง LINE
   (voucher, ผลซื้อกลุ่ม, แจ้งชำระเงิน) · ตั้งรหัสผ่านให้บัญชี LINE อย่างเดียว (Q-R60-7)
 
-## รอบ 61 — CI นิ่ง + LINE hygiene (owner อนุมัติ 2026-12-14; จาก backlog "ปิดรอบ 60" กลุ่ม A, B, D)
+## รอบ 61 — CI นิ่ง + LINE hygiene (owner อนุมัติ 2026-12-14; จาก backlog "ปิดรอบ 60" กลุ่ม A, B, D + E ข้อ OTP)
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
-| OPS-N1 | 07 | fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body (กฎข้อ 32) | PR เอกสาร | — | ☐ ∥ |
-| FS-N1 | 03 | flaky fs14 375px: ยืนยันสาเหตุจาก #819 → แก้ test (+ หน้า `/store` ถ้า Q-R61-1 = ก) | PR เอกสาร, Q-R61-1 | ✓ ถ้า ก | ☐ ∥ |
+| OPS-N1 | 07 | fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + unit ด้วย page ปลอม (กฎข้อ 32) | PR เอกสาร | — | ☐ ∥ |
+| FS-N1 | 03 | ยืนยันสาเหตุ #819 → `/store` คงราคา flash ระหว่างรอชุดใหม่ + test fs14 วัดแบบ retry (กฎข้อ 53) | PR เอกสาร | ✓ | ☐ ∥ |
 | LINE-N4 | 11 | `create-affiliate-account` ถือ `auth-link:<identity>` + `setAuthAppMetadataKeyStep` | PR เอกสาร | — | ☐ ∥ |
-| LINE-N5 | 11 | `POST /store/customers` ถือ `auth-link:<identity>` (middleware — ADR-049) | LINE-N4, Q-R61-4 | — | ☐ |
+| LINE-N5 | 11 | `POST /store/customers` ถือ `auth-link:<identity>` (middleware — ADR-049) | LINE-N4 | — | ☐ |
 | LINE-N6 | 11 | integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | PR เอกสาร | — | ☐ ∥ |
 | LINE-N7 | 11 | storefront hygiene (review #818/#821) + ชื่อแท็บ `intent=link` | PR เอกสาร | — | ☐ ∥ |
+| LINE-N8 | 11 | OTP แล้วสร้าง customer ล้ม → ยืนยันซ้ำกู้ต่อด้วย refresh pending token (Q-R61-3 = ข) | PR เอกสาร | — (unit) | ☐ ∥ |
 
 - ไฟล์ไม่ทับกัน (รายการไฟล์ต่อ task อยู่ในตาราง Tasks ของแต่ละ spec) ยกเว้นติ๊ก AC/แถวใน spec 11 · integration หนัก: LINE-N4/N5/N6 ทีละไฟล์
-- รอบถัดไป/หลังกลุ่ม B: กลุ่ม C (ย้าย helper line-email ไปที่กลาง + integration `AFFILIATE_EMAIL_EXISTS`) · กลุ่ม E รอ Q-R61-2/3
+- รอบถัดไป/หลังกลุ่ม B: กลุ่ม C (ย้าย helper line-email ไปที่กลาง + integration `AFFILIATE_EMAIL_EXISTS`) · ทางเดียวกับ LINE-N8 ของ portal (backlog)
 - release: รอบ 60 + 61 ยังไม่ release (Q-R60-C2 — รอ smoke test LINE จริง)
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
@@ -129,8 +130,8 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 อายุ pending → LINE-N3, ถ้อยคำ spec 11/ADR-048 → PR ปิดรอบ) ไม่ลงที่นี่:
 - ต้องยืนยันกับ LINE จริง (smoke test LINE-11): Add friend option และ `liff.getFriendship` บน browser ภายนอก
 - ลูกค้าเห็น
-  - **(qa #817) สมัครด้วย LINE เปิดสองแท็บพร้อมกัน แท็บที่สองได้ `line_error=failed` (ข้อมูลถูก ไม่มีบัญชีซ้ำ)** → คำถาม Q-R61-2
-  - **ยืนยัน OTP แล้วสร้าง customer ล้ม 5xx → กดยืนยันซ้ำได้ `LINE_EMAIL_NOT_ALLOWED` (ข้อความแก้แล้ว; ทางกู้ = ล็อกอิน LINE ใหม่)** → คำถาม Q-R61-3
+  - **(qa #817) สมัครด้วย LINE เปิดสองแท็บพร้อมกัน แท็บที่สองได้ `line_error=failed` (ข้อมูลถูก ไม่มีบัญชีซ้ำ)** — owner 2026-12-14 Q-R61-2 = ไม่แก้ (คงใน backlog)
+  - ~~**ยืนยัน OTP แล้วสร้าง customer ล้ม 5xx → กดยืนยันซ้ำได้ `LINE_EMAIL_NOT_ALLOWED` (ข้อความแก้แล้ว; ทางกู้ = ล็อกอิน LINE ใหม่)**~~ → รอบ 61 LINE-N8 (ร้าน; portal ยังค้าง)
   - ~~(review #818) ชื่อแท็บหน้า LINE ตอน `intent=link` ยังเป็น "เข้าสู่ระบบด้วย LINE"~~ → รอบ 61 LINE-N7 · (qa #819 nit 1) ฟอร์มสมัครของ portal ไม่มีปุ่ม LINE (ใช้ปุ่มเดียวบนหน้า)
 - backend / concurrency
   - ~~(review #816, #810 nit 3) `setAuthAppMetadataStep` ของ Medusa read-modify-write ไม่มี lock — สมัคร customer + affiliate พร้อมกันบน identity LINE เดียวอาจ lost update
@@ -442,11 +443,8 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
-- **รอบ 61** (planner 2026-12-14 — รายละเอียด/ตัวเลือกอยู่ใน Open questions ของ spec):
-  - **Q-R61-1** (block FS-N1; spec 03) ราคา flash บนการ์ด `/store` กระพริบเป็นราคาปกติทุกครั้งที่ชุดผลค้นหาเปลี่ยน (ต้นเหตุที่โค้ดรองรับของ flaky fs14): (ก) **[แนะนำ]** แก้หน้า + test · (ข) แก้ test อย่างเดียว
-  - **Q-R61-2** (กลุ่ม E; spec 11) สมัคร LINE สองแท็บ แท็บสอง `line_error=failed`: (ก) **[แนะนำ]** ไม่แก้ · (ข) แท็บสองเข้า session ต่อ · (ค) ข้อความเฉพาะ
-  - **Q-R61-3** (กลุ่ม E; spec 11) OTP แล้วสร้าง customer 5xx → ยืนยันซ้ำได้ `LINE_EMAIL_NOT_ALLOWED`: (ก) ไม่แก้ · (ข) **[แนะนำ]** storefront สร้าง customer ต่อ · (ค) backend confirm idempotent
-  - **Q-R61-4** (block LINE-N5) ยอมรับ ADR-049 (lock `auth-link:<identity>` รอบ `POST /store/customers` ด้วย middleware): (ก) **[แนะนำ]** ยอมรับ · (ข) override route · (ค) ไม่ทำ
+- **รอบ 61**: ไม่มีคำถามค้าง — owner ตัดสิน 2026-12-14: ~~Q-R61-1~~ = (ก) แก้หน้า `/store` + test → FS-N1 · ~~Q-R61-2~~ = (ก) ไม่แก้ (backlog) ·
+  ~~Q-R61-3~~ = (ข) storefront สร้าง customer ต่อ → LINE-N8 · ~~Q-R61-4~~ = (ก) ADR-049 accepted → LINE-N5 (ตัวเลือกเดิมอยู่ใน Open questions ของ spec 03/11)
 - ไม่มีคำถามค้างของรอบ 60 (ณ 2026-12-13) — งานของ owner: ตั้งค่า LINE console + smoke test LINE จริง แล้วสั่ง release (เลข release ตัดสินตอนนั้น)
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 60 (Q-R60-1..10, ADR-048, ~~Q-R60-C1~~ = pending 10 นาที → LINE-N3, ~~Q-R60-C2~~ = ยังไม่ release): history หัวข้อ "รอบ 60"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 59 (Q-R57-C1..C3, Q-R59-1..6, ADR-047 + ภาคผนวก, ถ้อยคำกฎ 38c2, Q-R59-C1 = v0.8.0, Q-R59-C2 = พักรอบ 60): history หัวข้อ "รอบ 59"
@@ -533,7 +531,7 @@ LINE Login (รอบ 60): ค่า LINE console + env LINE + smoke test LINE �
 | รอบ 58 บั๊กลูกค้าเห็นจาก backlog | 01, 06, 09 | 🚀 | 8 🚀 (#764–#773; เอกสาร #762, #763, #768, #772, #774) | ADR-045 (+ ภาคผนวก ก/ข) accepted 2026-12-07; v0.7.1 (#775) |
 | รอบ 59 รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน | 01, 02, 03, 06, 07, 09 | 🚀 | 16 🚀 + 3 ✕ (#779–#799; เอกสาร #777, #778, #790, #794, #801) | ADR-047 (+ ภาคผนวก) accepted 2026-12-08; ✕ PAY-35a/35b, FS-45; v0.8.0 (#802) |
 | รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☑ | 18 ☑ (#805–#822; เอกสาร #804, #823) | ADR-048 accepted 2026-12-12; LINE-N3 ☑ #822; ยังไม่ release — รอ smoke test LINE จริง (Q-R60-C2) |
-| รอบ 61 CI นิ่ง + LINE hygiene | 03, 07, 11 | ◐ | 6 ☐ | ADR-049 proposed (Q-R61-4); Q-R61-1 block FS-N1 |
+| รอบ 61 CI นิ่ง + LINE hygiene | 03, 07, 11 | ◐ | 7 ☐ | ADR-049 accepted 2026-12-14; Q-R61-1..4 ตัดสินแล้ว |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 
