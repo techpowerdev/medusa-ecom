@@ -3,6 +3,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { createAdminUser } from "../helpers/admin"
 import { registerCustomer } from "../helpers/customer"
 import { lineIdToken, useLineMock } from "../helpers/line"
+import { LINE_AUTH_BUSY } from "../../src/modules/line-auth/errors"
 
 jest.setTimeout(120 * 1000)
 
@@ -112,6 +113,80 @@ medusaIntegrationTestRunner({
       it("POST /auth/customer/line/callback → 401", async () => {
         const res = await settle(api.post("/auth/customer/line/callback", { id_token: lineIdToken({ sub: "U-cb" }) }))
         expect(res.status).toBe(401)
+      })
+    })
+
+    // LINE-N6 (AC-361; กฎ 2, 4a, LINE-N2): id_token เดียวกันยิงพร้อมกัน — ผลที่ยอมรับ = 200 หรือ 401 `LINE_AUTH_BUSY` เท่านั้น
+    describe("AC-361 POST /auth/<actor>/line ยิงพร้อมกัน (กฎ 2, 4a)", () => {
+      const expectOnlyOkOrBusy = (results: Res[]) => {
+        for (const r of results) {
+          if (r.status !== 200) {
+            expect({ status: r.status, message: r.data?.message }).toEqual({ status: 401, message: LINE_AUTH_BUSY })
+          }
+        }
+        const ok = results.filter((r) => r.status === 200)
+        expect(ok.length).toBeGreaterThanOrEqual(1)
+        return ok
+      }
+      const lineRows = (sub: string) => auth().listProviderIdentities({ provider: "line", entity_id: sub })
+
+      it("(1) sub ใหม่ token เดียวกัน /auth/customer/line 5 สาย → identity เดียว, token 200 ทุกตัว auth_identity_id เดียวกัน", async () => {
+        const id_token = lineIdToken({ sub: "U-n6-race", name: "Race", email: "n6-race@example.com" })
+
+        const results = await Promise.all(
+          Array.from({ length: 5 }, () => settle(api.post("/auth/customer/line", { id_token })))
+        )
+
+        const ok = expectOnlyOkOrBusy(results)
+        const rows = await lineRows("U-n6-race")
+        expect(rows).toHaveLength(1)
+        const ids = new Set(ok.map((r) => claims(r.data.token).auth_identity_id))
+        expect([...ids]).toEqual([rows[0].auth_identity_id])
+      })
+
+      it("(2) ผสม /auth/customer/line 3 สาย + /auth/affiliate/line 2 สาย → identity เดียว", async () => {
+        const id_token = lineIdToken({ sub: "U-n6-mixed", name: "Mixed" })
+        const actors = ["customer", "affiliate", "customer", "affiliate", "customer"]
+
+        const results = await Promise.all(
+          actors.map((actor) => settle(api.post(`/auth/${actor}/line`, { id_token })))
+        )
+
+        const ok = expectOnlyOkOrBusy(results)
+        const rows = await lineRows("U-n6-mixed")
+        expect(rows).toHaveLength(1)
+        const ids = new Set(ok.map((r) => claims(r.data.token).auth_identity_id))
+        expect([...ids]).toEqual([rows[0].auth_identity_id])
+      })
+
+      it("(3) identity เดิมที่อีเมลยืนยันแล้ว + LINE ไม่ส่งอีเมล 5 สาย (friend_flag สลับ) → อีเมลคงเดิม ไม่มี key หาย", async () => {
+        const first = await lineLogin({ sub: "U-n6-verified", name: "Before" })
+        expect(first.status).toBe(200)
+        const [identity] = await lineRows("U-n6-verified")
+        await auth().updateProviderIdentities([
+          {
+            id: identity.id,
+            user_metadata: { ...identity.user_metadata, email: "n6-verified@example.com", email_source: "verified" },
+          },
+        ])
+        const before = (await lineRows("U-n6-verified"))[0].user_metadata!
+
+        const id_token = lineIdToken({ sub: "U-n6-verified", name: "After" })
+        const flags = [true, false, true, false, true]
+        const results = await Promise.all(
+          flags.map((friend_flag) => settle(api.post("/auth/customer/line", { id_token, friend_flag })))
+        )
+
+        expectOnlyOkOrBusy(results)
+        const rows = await lineRows("U-n6-verified")
+        expect(rows).toHaveLength(1)
+        const after = rows[0].user_metadata!
+        expect(after).toEqual(
+          expect.objectContaining({ email: "n6-verified@example.com", email_source: "verified", name: "After" })
+        )
+        expect(flags).toContain(after.line_friend)
+        expect(typeof after.line_friend_checked_at).toBe("string")
+        expect(Object.keys(after)).toEqual(expect.arrayContaining(Object.keys(before)))
       })
     })
 
