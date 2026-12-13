@@ -428,10 +428,15 @@ none — ไม่มี model/route ใหม่; error code ใช้ของ
   (1) confirm → 400 `LINE_EMAIL_NOT_ALLOWED`, refresh → token ที่ `actor_id = "cus_1"` → ตั้ง session ด้วย token นั้น, ลบ pending, `redirect` ไปปลายทาง, ไม่เรียก `POST /store/customers`;
   (2) refresh → token ไม่มี `actor_id` แต่มี `user_metadata.email` → `POST /store/customers` ด้วยอีเมลนั้นและ `authorization` = token ใหม่ → สำเร็จ = ลบ pending + `redirect`;
   `POST /store/customers` 500 → state `error` = `LINE_SIGNUP_RETRY_MESSAGE` และ pending ไม่ถูกลบ;
-  (3) refresh 401 → `redirect` ไป `line_error=expired`; refresh ได้ token ไม่มีอีเมล / refresh 500 → state `error` ข้อความเดียวกับที่ develop แสดงตอนนี้
-  (`LINE_SIGNUP_RETRY_MESSAGE` — `line-auth.test.ts:372-374`; test เดิมนั้นปรับให้ mock refresh ล้ม) และเรียก refresh 1 ครั้ง;
-  (4) confirm ได้ code อื่น (`LINE_EMAIL_VERIFICATION_INVALID`, `LINE_LINK_BUSY`) → ไม่เรียก refresh (พฤติกรรมเดิม — `line-auth.test.ts:297` ส่วน `LINE_LINK_BUSY`); (5) ข้อความ log ไม่มีอีเมล/token ของ fixture;
-  (6) e2e เดิม `e2e/line-6b-signup.spec.ts` (AC-337) ผ่าน (regression)
+  (3) refresh 401 → `redirect` ไป `line_error=expired`; refresh ได้ token ไม่มีอีเมล / refresh 500 → state `error` = `LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_NOT_ALLOWED`
+  (ข้อความเดียวกับที่ develop แสดงเมื่อ confirm ได้ code นี้ — ผ่าน `lineFormErrorOf`, `lib/util/line-form-error.ts:12-18`, `line-login-messages.ts:46`; กฎ 24c) และเรียก refresh 1 ครั้ง;
+  (4) เคสใหม่ในไฟล์เดียวกัน: confirm ได้ code อื่น (`LINE_EMAIL_VERIFICATION_INVALID`, `LINE_LINK_BUSY`) → ไม่เรียก refresh และได้ผลเท่ากับ `lineFormErrorOf` ของ code นั้น (พฤติกรรมเดิม);
+  (5) ข้อความ log ไม่มีอีเมล/token ของ fixture; (6) `line-auth.test.ts` และ `line-signup.test.ts` เดิมผ่าน**โดยไม่แก้** (รวมเคส confirm สำเร็จแต่ `signUpWithLine` ล้ม → `LINE_SIGNUP_RETRY_MESSAGE` ที่ `:372-374`)
+  และ e2e เดิม `e2e/line-6b-signup.spec.ts` (AC-337) ผ่าน;
+  (7) e2e ใหม่ `e2e/line-n8-otp-confirm-recover.spec.ts` (stub LIFF + mock verify แบบ `line-6b-signup.spec.ts`; อ่าน cookie `_line_pending` และ OTP จาก notification ด้วยวิธีเดียวกับไฟล์นั้น):
+  LINE ใหม่ไม่มีอีเมล → `line-complete-form` ส่งอีเมล → test เรียก `POST /store/customers/line-email/confirm` ตรงด้วย pending token + OTP (จำลอง confirm สำเร็จแต่สร้าง customer ไม่ได้)
+  → กรอก OTP เดิมใน `line-complete-code-input` แล้วกด `line-complete-submit` → ถึง `/th/account` โปรไฟล์แสดงอีเมลนั้น, customer อีเมลนั้น = 1, ไม่มี cookie `_line_pending`
+  และไม่มี `line-complete-code-input-error` (กฎ 24b — ล้มบน develop ด้วยข้อความ `LINE_EMAIL_NOT_ALLOWED`); title ของ step/ข้อความ `expect` ไม่มี token/OTP/อีเมล (spec 07 กฎข้อ 30d4)
 
 ### Non-functional (รอบ 61)
 - ลำดับ lock ทั้งระบบไม่เปลี่ยน: `auth-link:<actor>:<id>` → `auth-link:<identity>` → `line-email:<HMAC>`; ทางสมัคร (customer — กฎ 22, affiliate — กฎ 21) ถือ `auth-link:<identity>` key เดียว
@@ -447,7 +452,8 @@ none — ไม่มี model/route ใหม่; error code ใช้ของ
 | integration http | ใหม่ `line-signup-lock.spec.ts` | AC-359, AC-360 |
 | integration http | `line-auth.spec.ts` | AC-361 |
 | unit Vitest + eslint | `src/line-n7-affiliate-headers.test.ts`, test `generateMetadata` (ไฟล์ใหม่ข้างหน้า หรือรวมใน `src/line-n7-*.test.ts`) | AC-362 |
-| unit Vitest | ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts` (+ e2e เดิม line-6b) | AC-366 |
+| unit Vitest | ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts` (+ unit เดิม `line-auth.test.ts`/`line-signup.test.ts` ไม่แก้) | AC-366 (1)–(6) |
+| e2e | ใหม่ `e2e/line-n8-otp-confirm-recover.spec.ts` (+ เดิม `line-6b-signup.spec.ts`) | AC-366 (6), (7) |
 
 integration รันในเครื่องทีละไฟล์ (CLAUDE.md) · test ที่ถือ lock เองใช้ Locking module จาก container ของ `medusaIntegrationTestRunner` (provider เดียวกับ backend ใน test) และปล่อยใน `finally`
 
@@ -458,11 +464,11 @@ integration รันในเครื่องทีละไฟล์ (CLAUDE
 | LINE-N5 | ☐ `POST /store/customers` ถือ `auth-link:<identity>` ของ identity LINE ด้วย middleware (กฎ 22, ADR-049) | `src/api/store/customers/line-signup-guard.ts`, ใหม่ `integration-tests/http/line-signup-lock.spec.ts` | ~60 + ~200 test | AC-359, AC-360 | LINE-N4 | — |
 | LINE-N6 | ☐ integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | `integration-tests/http/line-auth.spec.ts` | ~150 test | AC-361 | PR เอกสารรอบ 61 | — ∥ |
 | LINE-N7 | ☐ storefront hygiene: `getAffiliateAuthHeaders` ใน `affiliate-portal.ts`, `getLineLinkStatus` ใช้ `affiliateHeaders()`, ย้ายคอมเมนต์ CORE-102 ใน `cookies.ts` ไปเหนือ `hasSessionCheckMarker`, ลบ `eslint-disable` ที่ไม่ใช้, ชื่อแท็บ `intent=link` (กฎ 23) | `src/lib/data/{affiliate-portal,line-link,cookies}.ts`, `src/modules/line/components/line-link/index.tsx`, `src/app/[countryCode]/(main)/line/[[...path]]/page.tsx`, `src/app/[countryCode]/(main)/affiliate/line/[[...path]]/page.tsx`, ใหม่ `src/line-n7-*.test.ts` | ~60 + ~120 test | AC-362 | PR เอกสารรอบ 61 | — (ชื่อแท็บตรวจด้วย unit; ไม่มีการเปลี่ยนที่เห็นในหน้า) ∥ |
-| LINE-N8 | ☐ OTP ยืนยันแล้วแต่สร้าง customer ล้ม → กดยืนยันซ้ำแล้วกู้ต่อด้วย refresh pending token (กฎ 24, Q-R61-3 = ข) | `apps/storefront/src/lib/data/line-auth.ts` (`confirmLineEmailCode`), `src/lib/data/line-auth.test.ts` (ปรับเคส `:297`, `:372`), ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts` | ~50 + ~150 test | AC-366 | PR เอกสารรอบ 61 | — (ทางล้มเกิดใน server action ฝั่ง server จำลองใน e2e ไม่ได้ → ตรวจด้วย unit; หน้าไม่มี element ใหม่ — e2e line-6b เดิมเป็น regression) ∥ |
+| LINE-N8 | ☐ OTP ยืนยันแล้วแต่สร้าง customer ล้ม → กดยืนยันซ้ำแล้วกู้ต่อด้วย refresh pending token (กฎ 24, Q-R61-3 = ข) | `apps/storefront/src/lib/data/line-auth.ts` (`confirmLineEmailCode`), ใหม่ `src/lib/data/line-n8-confirm-recover.test.ts`, ใหม่ `e2e/line-n8-otp-confirm-recover.spec.ts` | ~50 + ~250 test | AC-366 | PR เอกสารรอบ 61 | ✓ qa (ลูกค้าเห็นผลเปลี่ยน: จากข้อความ error เป็นเข้าบัญชีได้; evidence `docs/evidence/line-login/LINE-N8/`) ∥ |
 
 - ลำดับ: {LINE-N4, LINE-N6, LINE-N7, LINE-N8} ∥ (และ ∥ OPS-N1 spec 07, FS-N1 spec 03) → LINE-N5 (หลัง LINE-N4 merge; ADR-049 accepted แล้ว)
 - ไฟล์ไม่ทับกันระหว่าง task ของรอบ 61 (backend: N4 `create-affiliate-account`/`affiliate/register`, N5 `line-signup-guard.ts`, N6 `line-auth.spec.ts`; storefront: N7 `lib/data/{affiliate-portal,line-link,cookies}.ts`, หน้า LINE,
-  `line-link/index.tsx`, N8 `lib/data/line-auth.ts` (N7 ไม่แตะ — ถ้า N7 ต้องแตะ `line-auth.ts` ให้ตัวที่ merge ทีหลัง sync) — OPS-N1 แตะแค่ `e2e/support/fixtures.ts`, FS-N1 แตะ `store-hits` + `flash-sale-fs14.spec.ts`) ยกเว้นการติ๊ก AC/แถวใน spec นี้ (sync เก็บทุกฝั่ง)
+  `line-link/index.tsx`, N8 `lib/data/line-auth.ts` + e2e ไฟล์ใหม่ของตัวเอง (N7 ไม่แตะทั้งสอง และไม่แก้ `line-6b-signup.spec.ts` — ถ้า N7 ต้องแตะ `line-auth.ts` ให้ตัวที่ merge ทีหลัง sync) — OPS-N1 แตะแค่ `e2e/support/fixtures.ts`, FS-N1 แตะ `store-hits` + `flash-sale-fs14.spec.ts`) ยกเว้นการติ๊ก AC/แถวใน spec นี้ (sync เก็บทุกฝั่ง)
 - `src/api/middlewares.ts` ไม่ต้องแก้ (N5 เพิ่ม middleware ใน array ของ `line-signup-guard.ts` ที่ลงทะเบียนอยู่แล้ว)
 - integration หนัก: N4/N5/N6 รันในเครื่องทีละไฟล์; AC-360 วนรอบ 10 ครั้ง (~30 วิ)
 - รอบถัดไป/หลังกลุ่ม B (ไม่ใช่ task รอบนี้): กลุ่ม C ย้าย `lock-busy.ts`/`mapLockFailure`/schema ไปที่กลาง (ผู้ใช้หลัง N4 = 4 ที่) + integration `AFFILIATE_EMAIL_EXISTS`

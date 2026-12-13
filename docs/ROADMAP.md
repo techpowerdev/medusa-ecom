@@ -71,7 +71,7 @@
 | LINE-N5 | 11 | `POST /store/customers` ถือ `auth-link:<identity>` (middleware — ADR-049) | LINE-N4 | — | ☐ |
 | LINE-N6 | 11 | integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | PR เอกสาร | — | ☐ ∥ |
 | LINE-N7 | 11 | storefront hygiene (review #818/#821) + ชื่อแท็บ `intent=link` | PR เอกสาร | — | ☐ ∥ |
-| LINE-N8 | 11 | OTP แล้วสร้าง customer ล้ม → ยืนยันซ้ำกู้ต่อด้วย refresh pending token (Q-R61-3 = ข) | PR เอกสาร | — (unit) | ☐ ∥ |
+| LINE-N8 | 11 | OTP แล้วสร้าง customer ล้ม → ยืนยันซ้ำกู้ต่อด้วย refresh pending token (Q-R61-3 = ข) | PR เอกสาร | ✓ | ☐ ∥ |
 
 - ไฟล์ไม่ทับกัน (รายการไฟล์ต่อ task อยู่ในตาราง Tasks ของแต่ละ spec) ยกเว้นติ๊ก AC/แถวใน spec 11 · integration หนัก: LINE-N4/N5/N6 ทีละไฟล์
 - รอบถัดไป/หลังกลุ่ม B: กลุ่ม C (ย้าย helper line-email ไปที่กลาง + integration `AFFILIATE_EMAIL_EXISTS`) · ทางเดียวกับ LINE-N8 ของ portal (backlog)

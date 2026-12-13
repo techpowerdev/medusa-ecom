@@ -1123,7 +1123,7 @@ none
 ### Tasks (รอบ 61)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N1 | ☐ ยืนยันสาเหตุจาก #819 → `/store` คงราคา flash ของสินค้าที่ยังอยู่ระหว่างรอชุดใหม่ (กฎข้อ 53) + test วัดแบบ retry (กฎข้อ 53a) | `apps/storefront/src/modules/store/components/store-hits/index.tsx`, ใหม่ `src/fs-n1-store-hits-flash-keep.test.tsx`, `e2e/flash-sale-fs14.spec.ts` | ~40 + ~180 test | AC-364, AC-365 | PR เอกสารรอบ 61 | ✓ qa ดูการ์ด `/store` 375/1280 ขณะค้นซ้ำ/พิมพ์ต่อ (หน้าเปลี่ยนพฤติกรรม) |
+| FS-N1 | ☐ ยืนยันสาเหตุจาก #819 → `/store` คงราคา flash ของสินค้าที่ยังอยู่ระหว่างรอชุดใหม่ (กฎข้อ 53) + test วัดแบบ retry (กฎข้อ 53a) | `apps/storefront/src/modules/store/components/store-hits/index.tsx`, `src/modules/products/components/flash-sale/index.tsx` (เฉพาะถ้าต้องแก้ `useCardFlashPrices` ตามกฎข้อ 53 — ผู้ใช้อื่นต้องได้ผลเท่าเดิม), ใหม่ `src/fs-n1-store-hits-flash-keep.test.tsx`, `e2e/flash-sale-fs14.spec.ts` | ~40 + ~180 test | AC-364, AC-365 | PR เอกสารรอบ 61 | ✓ qa ดูการ์ด `/store` 375/1280 ขณะค้นซ้ำ/พิมพ์ต่อ (หน้าเปลี่ยนพฤติกรรม) |
 
 ∥ ทุก task ของรอบ 61 · ไม่มี task อื่นแตะ `store-hits/index.tsx`/`flash-sale-fs14.spec.ts`
 
