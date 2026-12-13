@@ -8,13 +8,13 @@
 
 - **release ล่าสุด**: v0.8.0 (2026-12-10, #802 `75ccd5a9`, tag `v0.8.0`) — รอบ 59 ทั้ง 16 task · ก่อนหน้า v0.7.1 (#775 — รอบ 58), v0.7.0 (#760 — รอบ 57 ที่เหลือ), v0.6.0 (#738 — รอบ 56 + train R57-a) ·
   v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55" ถึง "รอบ 59")
-- **ยังไม่ release (→ release ถัดไป)**: รอบ 60 LINE Login (17 task ☑ #805–#821 + เอกสาร #804 + PR ปิดรอบ; LINE-N3 ◐) — owner 2026-12-13 Q-R60-C2:
+- **ยังไม่ release (→ release ถัดไป)**: รอบ 60 LINE Login (17 task ☑ #805–#821 + เอกสาร #804 + PR ปิดรอบ #823; LINE-N3 ☑ #822) — owner 2026-12-13 Q-R60-C2:
   **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** หรือรวม release รอบถัดไป · owner **ยังไม่ go-live**
-- **รอบปัจจุบัน**: ไม่มี — **รอบ 60 ปิดแล้ว 2026-12-13** (ตาราง: history หัวข้อ "รอบ 60") เหลือ LINE-N3 (ตารางด้านล่าง) ·
+- **รอบปัจจุบัน**: ไม่มี — **รอบ 60 ปิดแล้ว 2026-12-13** (ตาราง: history หัวข้อ "รอบ 60") LINE-N3 ☑ #822 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
-- **ขั้นต่อไป**: merge LINE-N3 → smoke test LINE → release (เลขรอ owner) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
+- **ขั้นต่อไป**: smoke test LINE จริง (owner) → release (เลขรอ owner) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
   BullMQ 6 หยุดทุก instance + snapshot, downgrade ไม่ได้) → go-live (checklist ข้อ 1–17) → **v1.0.0**
 
 ### Release
@@ -35,7 +35,7 @@
 | v0.7.0 | 🚀 | 2026-12-02 | #760 (`9979c69a`), tag `v0.7.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.7.0) | รอบ 57 ที่เหลือ: train R57-b #747 (SFUI-26h #739, 26i #743), train R57-c #748 (AF-31 #740, 26g #742, 26l #741, 26b #746, 26c #745, 26d #744), train R57-d #753 (26e #749, 26f #751), train R57-e #758 (26n #754, 26o #755, 26m #756, 26k #757) + เอกสาร #750, #752 + #759 ปิดรอบ 57 |
 | v0.7.1 | 🚀 | 2026-12-08 | #775 (`e9689fed`), tag `v0.7.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.7.1) | รอบ 58: PAY-32 #767, PAY-33 #769, PAY-34 #770, CORE-115 #764, CORE-116 #771, CORE-117 #773, SFUI-27 #765, SFUI-28 #766 + เอกสาร #762, #763, #768, #772 + #774 ปิดรอบ 58 |
 | v0.8.0 | 🚀 | 2026-12-10 | #802 (`75ccd5a9`), tag `v0.8.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.8.0) | รอบ 59: SFUI-29/30, CORE-118–120, PAY-36/37, PAY-38a1–c, EV-29a/b, EV-30, SEC-3 (#779–#799) + เอกสาร #777, #778, #790, #794 + #801 ปิดรอบ 59 |
-| (ถัดไป) | ☐ ยังไม่ release (Q-R60-C2) | — | — | รอบ 60 LINE Login: LINE-1..11, N1, N2 (#805–#821) + เอกสาร #804 + ปิดรอบ + LINE-N3 — รอ smoke test LINE จริง |
+| (ถัดไป) | ☐ ยังไม่ release (Q-R60-C2) | — | — | รอบ 60 LINE Login: LINE-1..11, N1, N2 (#805–#821) + เอกสาร #804 + ปิดรอบ #823 + LINE-N3 #822 — รอ smoke test LINE จริง |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
 | หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 8 task (รวม OPS-41; 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56) |
@@ -53,7 +53,7 @@
 
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
-| LINE-N3 | 11 | cookie pending ของการสมัครด้วย LINE 1800 → 600 วิ (Q-R60-C1) | LINE-6b, LINE-8a | — | ◐ PR แยก |
+| LINE-N3 | 11 | cookie pending ของการสมัครด้วย LINE 1800 → 600 วิ (Q-R60-C1) | LINE-6b, LINE-8a | — | ☑ #822 |
 
 - งาน owner ก่อน release (Q-R60-C2): ค่า LINE console ตาม spec 11 หัวข้อ "Env" (LIFF app ตัวเดียว endpoint `/th`, scope `openid profile email`,
   Add friend option = On (aggressive), Linked OA, Email address permission, ลิงก์ rich menu `/line` และ `/affiliate/line`) → smoke test ตาม `production.md`
@@ -116,7 +116,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 - ลูกค้าเห็น
   - **(qa #817) สมัครด้วย LINE เปิดสองแท็บพร้อมกัน แท็บที่สองได้ `line_error=failed` (ข้อมูลถูก ไม่มีบัญชีซ้ำ)**
   - **ยืนยัน OTP แล้วสร้าง customer ล้ม 5xx → กดยืนยันซ้ำได้ `LINE_EMAIL_NOT_ALLOWED` (ข้อความแก้แล้ว; ทางกู้ = ล็อกอิน LINE ใหม่)**
-  - (review #818) ชื่อแท็บหน้า LINE ตอน `intent=link` ยังเป็น "เข้าสู่ระบบด้วย LINE" · (qa #819 — N1) ฟอร์มสมัครของ portal ไม่มีปุ่ม LINE (ใช้ปุ่มเดียวบนหน้า)
+  - (review #818) ชื่อแท็บหน้า LINE ตอน `intent=link` ยังเป็น "เข้าสู่ระบบด้วย LINE" · (qa #819 nit 1) ฟอร์มสมัครของ portal ไม่มีปุ่ม LINE (ใช้ปุ่มเดียวบนหน้า)
 - backend / concurrency
   - (review #816, #810 nit 3) `setAuthAppMetadataStep` ของ Medusa read-modify-write ไม่มี lock — สมัคร customer + affiliate พร้อมกันบน identity LINE เดียวอาจ lost update
     (ทดสอบแล้วไม่เกิด); `POST /store/customers` ไม่ถือ `auth-link:<identity>`
@@ -512,7 +512,7 @@ LINE Login (รอบ 60): ค่า LINE console + env LINE + smoke test LINE �
 | รอบ 57 ฟอร์ม RHF + affiliate `product_ids` | 05, 09 | 🚀 | 18 🚀 (#733–#757; เอกสาร #710, #750, #752) | ADR-043 (+ ภาคผนวก ก/ข)/044 accepted 2026-12-02; train R57-a 🚀 v0.6.0; ที่เหลือ 🚀 v0.7.0 (#760) |
 | รอบ 58 บั๊กลูกค้าเห็นจาก backlog | 01, 06, 09 | 🚀 | 8 🚀 (#764–#773; เอกสาร #762, #763, #768, #772, #774) | ADR-045 (+ ภาคผนวก ก/ข) accepted 2026-12-07; v0.7.1 (#775) |
 | รอบ 59 รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน | 01, 02, 03, 06, 07, 09 | 🚀 | 16 🚀 + 3 ✕ (#779–#799; เอกสาร #777, #778, #790, #794, #801) | ADR-047 (+ ภาคผนวก) accepted 2026-12-08; ✕ PAY-35a/35b, FS-45; v0.8.0 (#802) |
-| รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☑ | 17 ☑ + 1 ◐ (#805–#821; เอกสาร #804) | ADR-048 accepted 2026-12-12; LINE-N3 ◐; ยังไม่ release — รอ smoke test LINE จริง (Q-R60-C2) |
+| รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☑ | 18 ☑ (#805–#822; เอกสาร #804, #823) | ADR-048 accepted 2026-12-12; LINE-N3 ☑ #822; ยังไม่ release — รอ smoke test LINE จริง (Q-R60-C2) |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 

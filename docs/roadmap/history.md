@@ -1342,7 +1342,7 @@ Depends "spec" = #804 (spec 11 + ADR-048) · LIFF app ตัวเดียว (
 | LINE-11 | 11 | `production.md`: ค่า LINE console, smoke test, go-live + `check:go-live` | LINE-2, LINE-6a | — | ☑ #815 |
 | LINE-N1 | 11 | follow-up #805/#808/#810/#811: compensation link ลบ key จริง, lock แยก step, `LINE_AUTH_BUSY` → `LINE_LINK_BUSY` | LINE-5b | — | ☑ #814 |
 | LINE-N2 | 11 | follow-up: e2e AC-342 flaky (redirect ของ stub ใน step ถัดไป) + provider create identity ชนกัน | LINE-6c, LINE-N1 | — | ☑ #820 |
-| LINE-N3 | 11 | follow-up Q-R60-C1: cookie pending ของการสมัครด้วย LINE 1800 → 600 วิ | LINE-6b, LINE-8a | — | ◐ PR แยก (ณ วันปิดรอบ) |
+| LINE-N3 | 11 | follow-up Q-R60-C1: cookie pending ของการสมัครด้วย LINE 1800 → 600 วิ | LINE-6b, LINE-8a | — | ☑ #822 (merge หลังเปิด PR ปิดรอบ) |
 
 - merge: ทุกตัวตรง ไม่มี train — ลำดับ #805 → #806 → #807 → #808 → #809 → #810 → #811 → #812 → #813 → #814 → #815 → #816 → #817 → #818 → #819 → #820 → #821 · เอกสาร #804 + PR ปิดรอบ 60
 - ไฟล์ร่วม: `src/api/middlewares.ts` LINE-2/3b/3c/4/5a/5b · `medusa-config.ts` LINE-2 → 3a · `lib/data/line-auth.ts` LINE-6a → 6c → 6b → 8a · `ci.yml` LINE-6a · `production.md` LINE-11
