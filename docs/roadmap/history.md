@@ -33,6 +33,8 @@ follow-up เก่า (Backlog follow-up + ปิดรอบ 30/31–39) อ�
     ไฟล์ร่วม, ข้อสังเกต qa ตะกร้าผสม, flaky, คำตัดสิน owner (Q-R57-C1..C3, Q-R59-1..6, ADR-047)
 24. รอบ 60 — LINE Login ผ่าน LIFF SDK (browser + LINE app) (ย้ายจาก ROADMAP ตอนปิดรอบ 60, 2026-12-13) — ตาราง 17 task + LINE-N3 พร้อม PR, ไฟล์ร่วม, flaky,
     ถ้อยคำที่แก้ใน PR ปิดรอบ, คำตัดสิน owner (Q-R60-1..10, Q-R60-C1/C2, ADR-048)
+25. รอบ 61 — CI นิ่ง + LINE hygiene (ย้ายจาก ROADMAP ตอนปิดรอบ 61, 2026-12-14) — ตาราง 7 task พร้อม PR/train, CI ระหว่างรอบ, แก้ใน PR ปิดรอบ,
+    คำตัดสิน owner (Q-R61-1..5, ADR-049)
 
 ## บันทึกสถานะและประวัติรายรอบ (เดิมอยู่หัวไฟล์ ROADMAP)
 
@@ -1364,3 +1366,35 @@ Depends "spec" = #804 (spec 11 + ADR-048) · LIFF app ตัวเดียว (
 - 2026-12-13 ปิดรอบ: ~~Q-R60-C1~~ = ลดอายุ cookie pending เหลือ 10 นาที → LINE-N3 · ~~Q-R60-C2~~ = **ยังไม่ release** (รอ smoke test กับ LINE จริง หรือรวมรอบถัดไป)
 - backlog ที่ owner ตัดสินแล้วว่าไม่ทำรอบ 60: ปุ่มชวนเพิ่มเพื่อน OA ซ้ำ (`liff.requestFriendship`), webhook `follow`/`unfollow`, แจ้งเตือนทาง LINE (voucher/ผลซื้อกลุ่ม/แจ้งชำระ),
   ตั้งรหัสผ่านให้บัญชี LINE อย่างเดียว (Q-R60-7)
+
+## รอบ 61 — CI นิ่ง + LINE hygiene (ย้ายจาก ROADMAP ตอนปิดรอบ 61, 2026-12-14)
+
+เปิด 2026-12-14 (owner อนุมัติ — จาก backlog "ปิดรอบ 60" กลุ่ม A, B, D + E ข้อ OTP) · ปิด 2026-12-14 ที่ develop `b94be70d` · spec 03 (FS-N1), 07 (OPS-N1), 11 (LINE-N4..N8) ·
+ADR-049 accepted 2026-12-14 · AC-358–366 · Depends "PR เอกสาร" = #824 · ยังไม่ release (รวมกับรอบ 60 — รอ smoke test LINE จริง, เสนอ v0.9.0)
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| OPS-N1 | 07 | fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + unit ด้วย page ปลอม (กฎข้อ 32) | PR เอกสาร | — | ☑ #825 |
+| FS-N1 | 03 | ยืนยันสาเหตุ #819 → `/store` คงราคา flash ระหว่างรอชุดใหม่ + test fs14 วัดแบบ retry (กฎข้อ 53) | PR เอกสาร | ✓ | ☑ #829 (train #832) |
+| LINE-N4 | 11 | `create-affiliate-account` ถือ `auth-link:<identity>` + `setAuthAppMetadataKeyStep` | PR เอกสาร | — | ☑ #827 |
+| LINE-N5 | 11 | `POST /store/customers` ถือ `auth-link:<identity>` (middleware — ADR-049) | LINE-N4 | — | ☑ #831 (train #832) |
+| LINE-N6 | 11 | integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | PR เอกสาร | — | ☑ #826 (train #832) |
+| LINE-N7 | 11 | storefront hygiene (review #818/#821) + ชื่อแท็บ `intent=link` | PR เอกสาร | — | ☑ #828 (train #832) |
+| LINE-N8 | 11 | OTP แล้วสร้าง customer ล้ม → ยืนยันซ้ำกู้ต่อด้วย refresh pending token (Q-R61-3 = ข, Q-R61-5 = ก) | PR เอกสาร | ✓ | ☑ #830 (train #832) |
+
+- merge: #824 (spec + ADR-049) → #825 (OPS-N1) → #827 (LINE-N4) → train #832 (LINE-N6 #826, LINE-N7 #828, FS-N1 #829, LINE-N8 #830, LINE-N5 #831) · PR ปิดรอบ 61
+- evidence: `docs/evidence/line-login/LINE-N4..N8-tests.txt` + `LINE-N8/` (qa), `docs/evidence/flash-sale/FS-N1-tests.txt` + `FS-N1/` (qa)
+- ระหว่างรอบ: LINE-N8 หยุดถาม owner (Q-R61-5) เพราะ spec สมมติว่ากดยืนยันซ้ำได้ `LINE_EMAIL_NOT_ALLOWED` แต่ backend จริงตอบ `LINE_EMAIL_VERIFICATION_INVALID` (กฎ 7c)
+- CI: `gh run rerun` run เก่าของ #829 ทำให้ run ของ head ใหม่ถูก cancel (concurrency group) · job ล้มที่ `playwright install-deps` เพราะ apt `packages.microsoft.com` ตอบ 403 (infra) →
+  rerun เฉพาะ job ของ head ปัจจุบัน · shell ของ agent เริ่มที่ Node 20 (pnpm 12 ต้อง Node 22) · builder FS-N1 เปิด container `medusa-ecom-redis-1` ไว้
+- PR ปิดรอบ 61 แก้: evidence `LINE-N5-tests.txt` (AC-360 ล้มเมื่อไม่มี middleware — reviewer #831 ยืนยัน red; ฉบับเดิมอ้างว่าผ่านก่อนแก้),
+  `LINE-N4-tests.txt` (AC-358 (2) ผ่านบน develop อยู่แล้ว — test กันถอยหลัง), เลข PR ในแถว AC/Task ของ spec 03/07/11
+- บทเรียนรอบ 61 → `CLAUDE.md` หัวข้อ "บทเรียนที่ต้องไม่ทำผิดซ้ำ" (rerun run เก่าแล้ว cancel head ใหม่, apt 403, Node 22 ใน PATH, ถ้อยคำ fixture `step` ตามกฎ 32e spec 07,
+  planner ตรวจพฤติกรรม backend กับโค้ด/test จริงก่อนเขียน spec)
+- follow-up → ROADMAP backlog "ปิดรอบ 61" (รวม LINE-N9, FS-N2, กลุ่ม C, portal ทางเดียวกับ LINE-N8)
+
+### คำตัดสิน owner รอบ 61 (2026-12-14)
+- ~~Q-R61-1~~ = (ก) แก้หน้า `/store` + test → FS-N1 · ~~Q-R61-2~~ = (ก) ไม่แก้ สมัคร LINE สองแท็บ (คงใน backlog "ปิดรอบ 60") ·
+  ~~Q-R61-3~~ = (ข) storefront สร้าง customer ต่อ → LINE-N8 · ~~Q-R61-4~~ = (ก) ADR-049 accepted → LINE-N5 ·
+  ~~Q-R61-5~~ = (ก) LINE-N8 กู้ทั้งเมื่อ confirm ได้ `LINE_EMAIL_VERIFICATION_INVALID` (เริ่มกู้เมื่อได้ INVALID) และ `LINE_EMAIL_NOT_ALLOWED`
+- release: ยังไม่ release (ต่อจาก Q-R60-C2 — รอ smoke test LINE จริง)

@@ -125,7 +125,7 @@ pnpm --filter storefront build && pnpm --filter storefront start
   แล้วรอจนกว่าจะ merge จริง (เช็กด้วย `gh pr view <n> --json state`) ห้ามแตก branch จาก PR ที่ยังไม่ merge
   และห้ามอ่าน spec จาก branch ที่ยังไม่ merge แทน
 
-## บทเรียนที่ต้องไม่ทำผิดซ้ำ (จากรอบ 2026-10-25/26 ถึงรอบ 60)
+## บทเรียนที่ต้องไม่ทำผิดซ้ำ (จากรอบ 2026-10-25/26 ถึงรอบ 61)
 **การ merge และ CI (session หลัก)**
 - ก่อน merge **ทุก** job (`gh pr checks <n> --watch`) ต้องเป็น `SUCCESS` หรือ `SKIPPED` ตามที่ `classify-changes.sh`
   ตัดสิน — ห้ามมี FAILURE/CANCELLED/ค่าว่าง (conclusion ว่างใน `statusCheckRollup` = ยังรันอยู่ ไม่ใช่ผ่าน)
@@ -146,6 +146,8 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - `develop` แดง (= CI ของ PR ที่ sync กับ develop ล่าสุดล้มด้วยสาเหตุที่ไม่ใช่โค้ดของ PR นั้น หรือ run ของ `main` ล้ม —
   develop ไม่มี run ของตัวเองแล้ว) → หยุด merge ทุกอย่างแล้วทำ hotfix ก่อน อ่าน log จริงก่อนโทษ PR (เช่น `heap out of memory`/exit 134 คือ
   jest หน่วยความจำเต็ม ไม่ใช่ test ล้ม)
+- `gh run rerun` run เก่าของ branch เดียวกัน **cancel run ของ head ใหม่** (concurrency group) → หลัง push ใหม่ห้าม rerun run ของ head เก่า (รอบ 61 #829);
+  job ล้มที่ `playwright install-deps` เพราะ apt `packages.microsoft.com` ตอบ 403 = infra ไม่ใช่ test → rerun เฉพาะ job ของ head ปัจจุบัน และแจ้ง owner
 - conflict ที่ `medusa-config.ts` / `src/api/middlewares.ts` ให้เก็บทั้งสองฝั่ง แล้วรัน `test:unit` + `build` + `typecheck`
   ก่อน push (เคย resolve ผิดจน module หลุด)
 
@@ -158,6 +160,9 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - qa/reviewer/builder ใช้ Postgres ผ่าน container `medusa-ecom-postgres-1` เท่านั้น ห้าม DROP/สร้าง DB ใน container อื่นหรือ DB ที่ไม่ใช่ของตัวเอง
   — drop เฉพาะ DB ที่ชื่อมี task id ของตัวเอง (เคย DROP ผิด container)
 - planner หลายตัวพร้อมกัน → ระบุไฟล์/เลข ADR ที่แต่ละตัวใช้ให้ชัด (เคยได้ ADR เลขเดียวกันสองฉบับ)
+- planner: spec ที่อ้างพฤติกรรมของ backend (status/error code ที่ตอบ) ต้องตรวจกับโค้ด/test จริงก่อนเขียน (รอบ 61: spec สมมติกดยืนยันซ้ำได้
+  `LINE_EMAIL_NOT_ALLOWED` แต่จริงได้ `…_VERIFICATION_INVALID` — builder LINE-N8 ต้องหยุดถาม owner)
+- shell ของ agent เริ่มที่ Node 20 → ใส่ `~/.nvm/versions/node/v22.23.4/bin` ไว้หน้า `PATH` ก่อนเรียก pnpm (pnpm 12 ไม่รองรับ Node 20 — รอบ 61)
 - qa เขียน `REPORT.md` ไม่ได้ (harness) → qa ส่งเนื้อหากลับ session หลัก commit ลง branch ของ PR
 - ห้ามเปิด/อ่าน/`cat`/`grep`/`head` ไฟล์ `.env*` จริงทุกรูปแบบ แม้กรองเหลือแค่ชื่อตัวแปร — ดูชื่อตัวแปรจาก `.env.template`/`medusa-config.ts` (รอบ 40 secret เคยหลุดเข้า log)
 - ห้าม `git stash` (stash ใช้ร่วมกันทุก worktree — เคยสลับงานระหว่าง builder สองตัว)
@@ -210,8 +215,9 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - workflow ที่เขียนข้อมูลก่อนตรวจรหัส/สิทธิ์แล้วค่อยถอยคืนตอนล้ม เปิด race ให้ request อื่น (ที่ไม่ถือ lock เดียวกัน) เห็นค่าที่ยังไม่ยืนยัน (#813 — AC-357)
   → ตรวจก่อน แล้วเขียนเป็น step สุดท้าย
 - cookie สถานะชั่วคราว (เช่น pending ของการสมัครด้วย LINE) ต้องล้างทุกครั้งที่ตั้ง/ล้าง session และอายุสั้น — เครื่องใช้ร่วมทำให้คนถัดไปเห็นสถานะเดิม (qa/review #819, LINE-N3)
-- e2e: step ของ fixture `step` (`e2e/support/fixtures.ts`) ถ่าย screenshot ท้าย step — step ที่จบด้วยการเปลี่ยนหน้า (`location.replace`/redirect) ค้างได้
-  → ให้การรอ redirect อยู่ใน step ถัดไป (LINE-N2 flaky `line-6c`)
+- e2e: step ของ fixture `step` (`e2e/support/fixtures.ts`) ถ่าย screenshot ท้าย step แบบ best-effort (timeout 5 วิ, ถ่ายไม่ได้แนบ "(ไม่มีภาพ)", ไม่บัง error
+  ของ body — OPS-N1, spec 07 กฎ 32) → step ที่จบด้วยการเปลี่ยนหน้า (`location.replace`/redirect) ไม่ค้างแล้ว แต่ภาพของ step นั้นอาจเป็น "(ไม่มีภาพ)"
+  → ยังให้การรอ redirect อยู่ใน step ถัดไป (LINE-N2 flaky `line-6c`)
 - ก่อน push งานที่แก้หน้าใดของ storefront/admin ต้องรัน e2e **ทุก** spec ที่อ้างหน้านั้น (grep path/testid ใน `apps/storefront/e2e/`)
   ไม่ใช่แค่ spec ของ task (CORE-85: AC-48 ของ `thai-ui-cart-order` ล้มใน CI)
 - e2e ที่ assert ข้อความ error ต้องสร้างค่าที่คาดจาก code จริง และ assert ว่าไม่เท่ากับข้อความ fallback (CORE-83 D1)

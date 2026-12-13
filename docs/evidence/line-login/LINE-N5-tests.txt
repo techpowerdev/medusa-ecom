@@ -4,7 +4,9 @@
 ## Red (ก่อนเพิ่ม middleware)
 integration line-signup-lock.spec.ts — 1 failed | 4 passed:
   AC-359 (1) ได้ 200 สร้าง customer ทันทีทั้งที่ test ถือ lock auth-link:<identity> (ไม่มี lock)
-  (AC-359 (2)/(3)/(4) และ AC-360 ผ่านตั้งแต่ก่อนแก้ — เป็น guard ว่า lock ถูกปล่อย/ไม่ lock เกินขอบเขต; race ของ AC-360 ไม่เกิดในเครื่องตามที่ ADR-049 ระบุ)
+  (AC-359 (2)/(3)/(4) ผ่านตั้งแต่ก่อนแก้ — เป็น guard ว่า lock ถูกปล่อย/ไม่ lock เกินขอบเขต)
+  แก้ใน PR ปิดรอบ 61: ฉบับเดิมของบรรทัดนี้ (และ PR body #831) อ้างว่า AC-360 ผ่านก่อนแก้ — ไม่ถูก: reviewer #831 รัน AC-360 บนโค้ดที่ถอด middleware
+  ออกแล้ว **ล้ม** (red จริง) ดังนั้น AC-360 เป็นหลักฐานของ middleware ด้วย ไม่ใช่แค่ guard; ตัวเลข "1 failed | 4 passed" ด้านบนคือผลที่ builder เห็นตอนนั้น
 
 ## Green: integration line-signup-lock.spec.ts
       ✓ (1) test ถือ lock → 400 LINE_LINK_BUSY ≥ 4.5 วิ ไม่มี customer; ปล่อยแล้ว → 200 (5456 ms)

@@ -1290,7 +1290,7 @@ TDD: AC-311 (1) ล้มบน develop ก่อน · regression: `src/core-10
 none
 
 ## รอบ 61 — OPS-N1 fixture `step` ของ e2e ไม่ค้าง/ไม่บัง error (2026-12-14 — owner อนุมัติรอบ 61 กลุ่ม A)
-Status: accepted (owner 2026-12-14) · ตรวจบน develop `969c53b8` · เลขกฎต่อจากกฎข้อ 31 (รอบ 59) · AC-363
+Status: done (ปิดรอบ 61 2026-12-14 — OPS-N1 ☑ #825) · accepted (owner 2026-12-14) · ตรวจบน develop `969c53b8` · เลขกฎต่อจากกฎข้อ 31 (รอบ 59) · AC-363
 Goal (owner's words — ผ่าน session หลัก): ทำให้ CI นิ่ง — ทบทวน fixture `step` ที่ถ่าย screenshot ท้ายทุก step (ต้นเหตุ flaky line-6c, LINE-N2)
 Out of scope: flaky อื่นใน backlog (pay-19/pay-27/promptpay-race — คงอยู่ใน ROADMAP backlog), fixture `evidence` (ภาพ evidence ต้องได้จริง — คงให้ล้มเมื่อถ่ายไม่ได้), flaky fs14 → spec 03 FS-N1
 
@@ -1317,10 +1317,10 @@ none (แก้ `e2e/support/fixtures.ts` อย่างเดียว)
     - 32b ถ่ายไม่สำเร็จ → แนบ `step-<nn> <title> (ไม่มีภาพ)` แบบ `text/plain` = `error.name` + ข้อความที่ตัดเหลือ ≤ 200 ตัว (ไม่มี body ของ response/รหัส — กฎข้อ 30d4) แล้วไปต่อ
     - 32c body throw → error เดิมของ body ถูก throw ออกจาก `step` เสมอ (ทั้งเมื่อภาพสำเร็จและไม่สำเร็จ); body ผ่าน + ภาพไม่สำเร็จ → step ผ่าน
     - 32d fixture `evidence` ไม่เปลี่ยน (ภาพ evidence ล้ม = test ล้ม)
-    - 32e หลัง OPS-N1 merge บทเรียน CLAUDE.md ข้อ "e2e: step ของ fixture `step` …" ยังคง (ภาพของ step ที่จบด้วยการเปลี่ยนหน้าอาจเป็น "(ไม่มีภาพ)") — session หลักปรับถ้อยคำใน PR ปิดรอบ 61
+    - 32e หลัง OPS-N1 merge บทเรียน CLAUDE.md ข้อ "e2e: step ของ fixture `step` …" ยังคง (ภาพของ step ที่จบด้วยการเปลี่ยนหน้าอาจเป็น "(ไม่มีภาพ)") — session หลักปรับถ้อยคำใน PR ปิดรอบ 61 (ปรับแล้ว)
 
 ### Acceptance criteria (รอบ 61)
-- AC-363 (OPS-N1 #825, กฎข้อ 32) unit Playwright ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` (โปรเจกต์ `unit` — `test:e2e:unit`; **ไม่ใช้ fixture `page`/browser** — เรียก `runStepWithScreenshot`
+- AC-363 (OPS-N1, กฎข้อ 32) ☑ #825 unit Playwright ใหม่ `e2e/ops-n1-step-fixture.unit.spec.ts` (โปรเจกต์ `unit` — `test:e2e:unit`; **ไม่ใช้ fixture `page`/browser** — เรียก `runStepWithScreenshot`
   ด้วย page ปลอม `{ url, isClosed, screenshot }` + `attach` ที่บันทึกการเรียก; page ปลอมตั้ง `url()` = `"http://shop.test/th"` ยกเว้นเคส (5)):
   (1) `screenshot` ปลอมตรวจว่าได้ `{ timeout: ≤ 5000 }` แล้ว reject `TimeoutError` → ฟังก์ชัน resolve, `attach` ถูกเรียก 1 ครั้ง ชื่อลงท้าย `(ไม่มีภาพ)` ชนิด `text/plain` body ยาว ≤ 300 ตัว;
   (2) body throw `Error("body-A")` + `screenshot` reject `Error("shot-B")` → reject ด้วยข้อความ `body-A`; (3) body throw `Error("body-A")` + `screenshot` resolve buffer → reject `body-A`

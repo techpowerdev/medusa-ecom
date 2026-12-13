@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-14 (เปิดรอบ 61 — CI นิ่ง + LINE hygiene) · ก่อนหน้า 2026-12-13 (ปิดรอบ 60 — ยังไม่ release) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-14 (ปิดรอบ 61 — CI นิ่ง + LINE hygiene, ยังไม่ release) · ก่อนหน้า 2026-12-13 (ปิดรอบ 60 — ยังไม่ release) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -8,13 +8,13 @@
 
 - **release ล่าสุด**: v0.8.0 (2026-12-10, #802 `75ccd5a9`, tag `v0.8.0`) — รอบ 59 ทั้ง 16 task · ก่อนหน้า v0.7.1 (#775 — รอบ 58), v0.7.0 (#760 — รอบ 57 ที่เหลือ), v0.6.0 (#738 — รอบ 56 + train R57-a) ·
   v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55" ถึง "รอบ 59")
-- **ยังไม่ release (→ release ถัดไป)**: รอบ 60 LINE Login (17 task ☑ #805–#821 + เอกสาร #804 + PR ปิดรอบ #823; LINE-N3 ☑ #822) — owner 2026-12-13 Q-R60-C2:
-  **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** หรือรวม release รอบถัดไป · owner **ยังไม่ go-live**
-- **รอบปัจจุบัน**: **รอบ 61** (owner อนุมัติ 2026-12-14) — CI นิ่ง (OPS-N1, FS-N1) + LINE backend/storefront (LINE-N4..N8) ตารางด้านล่าง ·
-  รอบ 60 ปิดแล้ว 2026-12-13 (history หัวข้อ "รอบ 60") · รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
+- **ยังไม่ release (→ release ถัดไป, เสนอ v0.9.0)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824 + PR ปิดรอบ) —
+  owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** · owner **ยังไม่ go-live**
+- **รอบปัจจุบัน**: ไม่มี — **รอบ 61 ปิดแล้ว 2026-12-14** (develop `b94be70d`; history หัวข้อ "รอบ 61") · รอบ 60 ปิด 2026-12-13 ·
+  รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
+- **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
-- **ขั้นต่อไป**: smoke test LINE จริง (owner) → release (เลขรอ owner) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
+- **ขั้นต่อไป**: smoke test LINE จริง (owner) → release (เสนอ v0.9.0 — เลขรอ owner) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
   BullMQ 6 หยุดทุก instance + snapshot, downgrade ไม่ได้) → go-live (checklist ข้อ 1–17) → **v1.0.0**
 
 ### Release
@@ -35,7 +35,7 @@
 | v0.7.0 | 🚀 | 2026-12-02 | #760 (`9979c69a`), tag `v0.7.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.7.0) | รอบ 57 ที่เหลือ: train R57-b #747 (SFUI-26h #739, 26i #743), train R57-c #748 (AF-31 #740, 26g #742, 26l #741, 26b #746, 26c #745, 26d #744), train R57-d #753 (26e #749, 26f #751), train R57-e #758 (26n #754, 26o #755, 26m #756, 26k #757) + เอกสาร #750, #752 + #759 ปิดรอบ 57 |
 | v0.7.1 | 🚀 | 2026-12-08 | #775 (`e9689fed`), tag `v0.7.1`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.7.1) | รอบ 58: PAY-32 #767, PAY-33 #769, PAY-34 #770, CORE-115 #764, CORE-116 #771, CORE-117 #773, SFUI-27 #765, SFUI-28 #766 + เอกสาร #762, #763, #768, #772 + #774 ปิดรอบ 58 |
 | v0.8.0 | 🚀 | 2026-12-10 | #802 (`75ccd5a9`), tag `v0.8.0`, [GitHub Release](https://github.com/techpowerdev/medusa-ecom/releases/tag/v0.8.0) | รอบ 59: SFUI-29/30, CORE-118–120, PAY-36/37, PAY-38a1–c, EV-29a/b, EV-30, SEC-3 (#779–#799) + เอกสาร #777, #778, #790, #794 + #801 ปิดรอบ 59 |
-| (ถัดไป) | ☐ ยังไม่ release (Q-R60-C2) | — | — | รอบ 60 LINE Login: LINE-1..11, N1, N2 (#805–#821) + เอกสาร #804 + ปิดรอบ #823 + LINE-N3 #822 — รอ smoke test LINE จริง |
+| (ถัดไป — เสนอ v0.9.0) | ☐ ยังไม่ release (Q-R60-C2) | — | — | รอบ 60 LINE Login: LINE-1..11, N1, N2 (#805–#821) + เอกสาร #804 + ปิดรอบ #823 + LINE-N3 #822 · รอบ 61: OPS-N1 #825, LINE-N4 #827, train #832 (LINE-N5..N8, FS-N1 #826–#831) + เอกสาร #824 + ปิดรอบ — รอ smoke test LINE จริง |
 | go-live | ☐ owner ยังไม่ go-live | — | — | Go-live checklist ข้อ 1–17 (OPS-40 🚀 v0.4.0) |
 | v1.0.0 | ☐ | — | — | release แรกที่เปิดร้านจริง: Go-live checklist ครบ + smoke test บน production ผ่าน (Q-R43-จ owner 2026-11-25) |
 | หลัง go-live | ☐ รอ owner สั่ง | — | — | รอบ 43 อีก 8 task (รวม OPS-41; 5 ตัวย้ายไปรอบ 55, CORE-99 ย้ายไปรอบ 56) |
@@ -49,33 +49,14 @@
 - `docs/spec/*.md` คง ☑ = merge เข้า develop แล้ว **ไม่ sync ☑→🚀** — ROADMAP เป็นที่เดียวที่บอกสถานะ release (owner 2026-11-12)
 - task ที่ merge หลัง v0.8.0 (รอบ 60, 61) ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
 
-## รอบ 60 — งาน owner ก่อน release (ปิด 2026-12-13; ตาราง 18 task ☑ #805–#822 อยู่ใน history หัวข้อ "รอบ 60")
+## รอบ 60–61 — งาน owner ก่อน release (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61")
 
-| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
-|---|---|---|---|---|---|
-| LINE-N3 | 11 | cookie pending ของการสมัครด้วย LINE 1800 → 600 วิ (Q-R60-C1) | LINE-6b, LINE-8a | — | ☑ #822 |
-
+- รอบ 61 (7 task ☑): OPS-N1 #825, FS-N1 #829, LINE-N4 #827, LINE-N5 #831, LINE-N6 #826, LINE-N7 #828, LINE-N8 #830 · merge #824 → #825 → #827 → train #832 (#826, #828–#831)
 - งาน owner ก่อน release (Q-R60-C2): ค่า LINE console ตาม spec 11 หัวข้อ "Env" (LIFF app ตัวเดียว endpoint `/th`, scope `openid profile email`,
   Add friend option = On (aggressive), Linked OA, Email address permission, ลิงก์ rich menu `/line` และ `/affiliate/line`) → smoke test ตาม `production.md`
   (browser ภายนอก + LINE app iOS/Android, ร้าน + portal; ยืนยัน Add friend option และ `getFriendship` บน browser ภายนอก)
 - backlog ที่ owner ตัดสินแล้ว (2026-12-12): ปุ่มชวนเพิ่มเพื่อน OA ซ้ำ (`liff.requestFriendship`) · webhook `follow`/`unfollow` · แจ้งเตือนทาง LINE
   (voucher, ผลซื้อกลุ่ม, แจ้งชำระเงิน) · ตั้งรหัสผ่านให้บัญชี LINE อย่างเดียว (Q-R60-7)
-
-## รอบ 61 — CI นิ่ง + LINE hygiene (owner อนุมัติ 2026-12-14; จาก backlog "ปิดรอบ 60" กลุ่ม A, B, D + E ข้อ OTP)
-
-| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
-|---|---|---|---|---|---|
-| OPS-N1 | 07 | fixture `step`: screenshot timeout 5 วิ + ไม่บัง error ของ body + unit ด้วย page ปลอม (กฎข้อ 32) | PR เอกสาร | — | ☑ #825 |
-| FS-N1 | 03 | ยืนยันสาเหตุ #819 → `/store` คงราคา flash ระหว่างรอชุดใหม่ + test fs14 วัดแบบ retry (กฎข้อ 53) | PR เอกสาร | ✓ | ☑ #829 |
-| LINE-N4 | 11 | `create-affiliate-account` ถือ `auth-link:<identity>` + `setAuthAppMetadataKeyStep` | PR เอกสาร | — | ☑ #827 |
-| LINE-N5 | 11 | `POST /store/customers` ถือ `auth-link:<identity>` (middleware — ADR-049) | LINE-N4 | — | ☑ |
-| LINE-N6 | 11 | integration `POST /auth/<actor>/line` ยิงพร้อมกัน (test อย่างเดียว) | PR เอกสาร | — | ☑ #826 ∥ |
-| LINE-N7 | 11 | storefront hygiene (review #818/#821) + ชื่อแท็บ `intent=link` | PR เอกสาร | — | ☑ #828 ∥ |
-| LINE-N8 | 11 | OTP แล้วสร้าง customer ล้ม → ยืนยันซ้ำกู้ต่อด้วย refresh pending token (Q-R61-3 = ข, Q-R61-5 = ก) | PR เอกสาร | ✓ | ☑ #830 ∥ |
-
-- ไฟล์ไม่ทับกัน (รายการไฟล์ต่อ task อยู่ในตาราง Tasks ของแต่ละ spec) ยกเว้นติ๊ก AC/แถวใน spec 11 · integration หนัก: LINE-N4/N5/N6 ทีละไฟล์
-- รอบถัดไป/หลังกลุ่ม B: กลุ่ม C (ย้าย helper line-email ไปที่กลาง + integration `AFFILIATE_EMAIL_EXISTS`) · ทางเดียวกับ LINE-N8 ของ portal (backlog)
-- release: รอบ 60 + 61 ยังไม่ release (Q-R60-C2 — รอ smoke test LINE จริง)
 
 ## รอบ 43 (ปิดรอบ 42 2026-11-24; owner ตอบ Q-R43 2026-11-25)
 
@@ -121,10 +102,32 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
-ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55"/"รอบ 56"/"รอบ 57"/"รอบ 58"/"รอบ 59"/"รอบ 60" และ
-`docs/evidence/{r51,r52,r54,r55,r56,storefront-forms-r57,r58,r59,line-login,affiliate,core,payments,group-buying,medusa-upgrade}/<TASK>/` ·
-บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01), รอบ 55, รอบ 56, รอบ 57 (2026-12-02), รอบ 58 (2026-12-08), รอบ 59 (2026-12-09)
-และรอบ 60 (2026-12-13) ไม่มีโค้ดใน PR ปิดรอบ
+ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55"/"รอบ 56"/"รอบ 57"/"รอบ 58"/"รอบ 59"/"รอบ 60"/"รอบ 61" และ
+`docs/evidence/{r51,r52,r54,r55,r56,storefront-forms-r57,r58,r59,line-login,flash-sale,affiliate,core,payments,group-buying,medusa-upgrade}/<TASK>/` ·
+บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01), รอบ 55, รอบ 56, รอบ 57 (2026-12-02), รอบ 58 (2026-12-08), รอบ 59 (2026-12-09),
+รอบ 60 (2026-12-13) และรอบ 61 (2026-12-14) ไม่มีโค้ดใน PR ปิดรอบ
+
+**ปิดรอบ 61 (review/qa/CI #825–#831 — ยังไม่มี task, owner ตัดสิน)** — ข้อที่ลูกค้าเห็น (ตัวหนา) ขึ้นก่อน; ข้อที่แก้ใน PR ปิดรอบ (evidence LINE-N4/N5,
+ถ้อยคำบทเรียน fixture `step` ตามกฎ 32e spec 07) ไม่ลงที่นี่:
+- ลูกค้าเห็น
+  - **(รอบถัดไป) portal ทางเดียวกับ LINE-N8: `affiliate/line/complete` ยืนยัน OTP แล้วสมัคร affiliate ล้ม → กดยืนยันซ้ำยังไม่กู้ต่อ (ร้านแก้แล้วใน #830)**
+  - **(qa #830) ฟอร์ม `line/complete` ที่ 1280px เยื้องขวา (layout เดิม)**
+  - **(review #830) กดยืนยัน OTP พร้อมกันสองครั้ง → ครั้งที่สองได้ `LINE_SIGNUP_RETRY_MESSAGE` (ข้อมูลถูก — lock ของ LINE-N5 กันซ้ำ)**
+  - **(qa #829 O-2) campaign หมดอายุระหว่างอยู่ `/store` → ราคา flash ที่คงไว้ค้างจนชุด hit ใหม่มา (ตามกฎ 53 spec 03; checkout คิดราคาที่ backend)**
+- follow-up ที่ตั้ง id แล้ว (ยังไม่มี AC — owner สั่งเมื่อพร้อม)
+  - **LINE-N9** (review #831) unit ของ middleware lock สมัคร customer ด้วย mock `execute` + `res` เป็น EventEmitter: error หลัง `next()` (กฎ 22c), client ตัดระหว่างรอ lock (กฎ 22d)
+  - **FS-N2** (qa #829 O-1) server action flash ล้มระหว่างค้นใหม่ใน `/store` → `pageerror "Failed to fetch"` (promise ไม่มี catch — มีบน develop เดิม)
+- กลุ่ม C (รอบถัดไป — ต่อจาก "ปิดรอบ 60"): ย้าย helper line-email (`lock-busy`, schema) ไปที่กลาง + `mapLockFailure` ซ้ำ (`api/line-link.ts:32` — #827) ·
+  integration `AFFILIATE_EMAIL_EXISTS` · รวม decode JWT ที่ซ้ำ: `actorIdFromToken` (`lib/data/line-auth.ts:219-227`) กับ `lineIdentityFromToken` (`line-signup.ts:17-28`) (#830)
+- backend / concurrency
+  - (review #827) Redis ล่มตอน `/affiliate/register` ได้ 500 (เหมือน link/unlink) · (review #831) error อื่นของ lock สมัคร customer ได้ 500 (ตาม spec)
+  - (review #826) AC-361 (3) ไม่จับการถอด lock (Auth module merge `user_metadata` เอง) — อย่านับเป็นหลักฐานกฎ 4a ส่วน lock
+- storefront / test hygiene
+  - (re-review #829) ลบ `idsKey` จาก deps → warning ใหม่ `react-hooks/exhaustive-deps` ที่ `store-hits/index.tsx:184` (ใส่กลับ) · warning `react-hooks/refs` เดิมใน `StoreHits`
+  - (review #830) คอมเมนต์ `line-login-messages.ts:64`, `line-auth.test.ts:367` อ้าง `LINE_EMAIL_NOT_ALLOWED` (จริง `…_VERIFICATION_INVALID`) · กฎ 24a `establishCustomerSession` throw ไม่มี unit
+  - (review #828) `getAffiliateAuthHeaders` try/catch รอบ `cookies()` อาจกลืน error ตอน prerender (`cookies.ts:23-29`) → `unstable_rethrow` ถ้าเกิด · test ESLint ใน Vitest ~2 วิ
+  - (review #826) ชื่อ test `line-auth.spec.ts:133` "token 200 ทุกตัว" → "ทุก token ที่ได้ 200 มี auth_identity_id เดียวกัน" · (review #827) `let busy/elapsed` ไม่มีค่าเริ่มต้น
+  - (review #825) unit (2) ไม่ตรวจแนบ "(ไม่มีภาพ)" เมื่อ body throw + ถ่ายไม่ได้พร้อมกัน (`ops-n1-step-fixture.unit.spec.ts:72`) · call log ของ Playwright ใน attachment อาจมี URL หน้า (`fixtures.ts:48`)
 
 **ปิดรอบ 60 (review/qa/CI #805–#821 — ยังไม่มี task, owner ตัดสิน; ข้อที่ขีดฆ่าย้ายเข้ารอบ 61 — owner 2026-12-14)** — ข้อที่แก้แล้วในรอบ (lock/compensation → LINE-N1, flaky line-6c + create ชน → LINE-N2,
 อายุ pending → LINE-N3, ถ้อยคำ spec 11/ADR-048 → PR ปิดรอบ) ไม่ลงที่นี่:
@@ -443,10 +446,9 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
-- **รอบ 61**: ไม่มีคำถามค้าง — owner ตัดสิน 2026-12-14: ~~Q-R61-1~~ = (ก) แก้หน้า `/store` + test → FS-N1 · ~~Q-R61-2~~ = (ก) ไม่แก้ (backlog) ·
-  ~~Q-R61-3~~ = (ข) storefront สร้าง customer ต่อ → LINE-N8 · ~~Q-R61-4~~ = (ก) ADR-049 accepted → LINE-N5 ·
-  ~~Q-R61-5~~ = (ก) LINE-N8 กู้ทั้งเมื่อ confirm ได้ `LINE_EMAIL_VERIFICATION_INVALID` (ของจริงเมื่อกดซ้ำ — กฎ 7c) และ `LINE_EMAIL_NOT_ALLOWED` (ตัวเลือกเดิมอยู่ใน Open questions ของ spec 03/11)
-- ไม่มีคำถามค้างของรอบ 60 (ณ 2026-12-13) — งานของ owner: ตั้งค่า LINE console + smoke test LINE จริง แล้วสั่ง release (เลข release ตัดสินตอนนั้น)
+- ไม่มีคำถามค้างของรอบ 60–61 (ณ 2026-12-14) — งานของ owner: ตั้งค่า LINE console + smoke test LINE จริง แล้วสั่ง release (เสนอ v0.9.0 — เลขตัดสินตอนนั้น)
+  และเลือก task รอบถัดไปจาก backlog "ปิดรอบ 61" (กลุ่ม C, portal ทางเดียวกับ LINE-N8, LINE-N9, FS-N2)
+- คำถาม/คำตัดสินที่ตอบแล้วของรอบ 61 (Q-R61-1..5, ADR-049): history หัวข้อ "รอบ 61"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 60 (Q-R60-1..10, ADR-048, ~~Q-R60-C1~~ = pending 10 นาที → LINE-N3, ~~Q-R60-C2~~ = ยังไม่ release): history หัวข้อ "รอบ 60"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 59 (Q-R57-C1..C3, Q-R59-1..6, ADR-047 + ภาคผนวก, ถ้อยคำกฎ 38c2, Q-R59-C1 = v0.8.0, Q-R59-C2 = พักรอบ 60): history หัวข้อ "รอบ 59"
 - คำถาม/คำตัดสินที่ตอบแล้วของรอบ 58 (Q-R58-1 = ก + ADR-045 accepted, Q-R58-2 = ใส่ → PAY-33, PAY-34/CORE-116/CORE-117 เพิ่มระหว่างรอบ, release v0.7.1): history หัวข้อ "รอบ 58"
@@ -532,7 +534,7 @@ LINE Login (รอบ 60): ค่า LINE console + env LINE + smoke test LINE �
 | รอบ 58 บั๊กลูกค้าเห็นจาก backlog | 01, 06, 09 | 🚀 | 8 🚀 (#764–#773; เอกสาร #762, #763, #768, #772, #774) | ADR-045 (+ ภาคผนวก ก/ข) accepted 2026-12-07; v0.7.1 (#775) |
 | รอบ 59 รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน | 01, 02, 03, 06, 07, 09 | 🚀 | 16 🚀 + 3 ✕ (#779–#799; เอกสาร #777, #778, #790, #794, #801) | ADR-047 (+ ภาคผนวก) accepted 2026-12-08; ✕ PAY-35a/35b, FS-45; v0.8.0 (#802) |
 | รอบ 60 LINE Login ผ่าน LIFF SDK | 11, 05 | ☑ | 18 ☑ (#805–#822; เอกสาร #804, #823) | ADR-048 accepted 2026-12-12; LINE-N3 ☑ #822; ยังไม่ release — รอ smoke test LINE จริง (Q-R60-C2) |
-| รอบ 61 CI นิ่ง + LINE hygiene | 03, 07, 11 | ◐ | 7 ☐ | ADR-049 accepted 2026-12-14; Q-R61-1..4 ตัดสินแล้ว |
+| รอบ 61 CI นิ่ง + LINE hygiene | 03, 07, 11 | ☑ | 7 ☑ (#825–#831; train #832; เอกสาร #824 + ปิดรอบ) | ADR-049 accepted 2026-12-14; Q-R61-1..5 ตัดสินแล้ว; ยังไม่ release — รอ smoke test LINE จริง (Q-R60-C2) |
 
 จำนวน task นับจากตารางใน history.md ณ 2026-11-24 (รอบ 44–51 ณ 2026-11-30, รอบ 52–53 ณ 2026-12-01) และตารางรอบ 43 ด้านบน ณ 2026-11-25 (task ที่อยู่หลาย milestone นับที่ milestone หลักของ spec)
 
@@ -567,6 +569,7 @@ LINE Login (รอบ 60): ค่า LINE console + env LINE + smoke test LINE �
 | "รอบ 58 — บั๊กลูกค้าเห็น 4 ข้อจาก backlog" (PAY-32..34, CORE-115..117, SFUI-27/28, คำตัดสิน owner) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 58 — บั๊กลูกค้าเห็นจาก backlog" |
 | "รอบ 59" (SFUI-29/30, CORE-118..120, PAY-36..38c, EV-29a/b, EV-30, SEC-3, "รอบ 59 — qa ตะกร้าผสม", คำตัดสิน Q-R57-C1..C3/Q-R59-1..6) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 59 — รหัสผ่าน/เบอร์ + บั๊กลูกค้าเห็น + ตะกร้าผสม + ตรวจสต็อกก่อนตัดเงิน" |
 | "รอบ 60 — LINE Login ผ่าน LIFF SDK" (ตาราง LINE-1..11, N1–N3, คำตัดสิน Q-R60-1..10/C1/C2) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 60 — LINE Login ผ่าน LIFF SDK (browser + LINE app)" |
+| "รอบ 61 — CI นิ่ง + LINE hygiene" (ตาราง OPS-N1, FS-N1, LINE-N4..N8, คำตัดสิน Q-R61-1..5) | [`history.md`](roadmap/history.md) หัวข้อ "รอบ 61 — CI นิ่ง + LINE hygiene" |
 | "Backlog follow-up" / "หัวข้อ Backlog" | [`followups-archive.md`](roadmap/followups-archive.md) |
 | "follow-up ที่รอ planner รอบถัดไป (ปิดรอบ 30/31–39)" | [`followups-archive.md`](roadmap/followups-archive.md) ชื่อหัวข้อเดิม |
 
