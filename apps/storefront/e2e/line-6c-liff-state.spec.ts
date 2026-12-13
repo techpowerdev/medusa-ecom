@@ -104,10 +104,12 @@ test.describe("AC-342: deep link ของ LIFF เข้าที่ endpoint /
       await expect(overlay.getByTestId("line-loading")).toBeVisible({ timeout: 30_000 })
       await expectThai(page, ["line-loading"])
       await evidence("01-liff-state-loading")
-      await releaseLiffRedirect(page)
     })
 
     await step("ไปถึง PDP ล็อกอินแล้ว ผ่านหน้า LINE ของ path นั้น", async () => {
+      // LINE-N2: ปล่อย redirect ใน step นี้ (ไม่ใช่ท้าย step ก่อน) — screenshot ท้าย step ของ fixture `step` ที่ถ่ายพร้อม
+      // location.replace ของ stub ค้างจน test timeout (trace: body ของ step แรกจบแล้ว แต่ Screenshot ไม่จบ 30 วิ ขณะหน้าไปถึง PDP)
+      await releaseLiffRedirect(page)
       await expect(page).toHaveURL((url) => url.pathname === `/${CC}/products/${PRODUCT_HANDLE}`, { timeout: 30_000 })
       await expect(page.getByTestId("product-container")).toBeVisible({ timeout: 15_000 })
       await expectSessionOf(context, key, customer.email)
