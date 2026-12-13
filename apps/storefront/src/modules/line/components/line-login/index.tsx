@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { loginWithLine } from "@lib/data/line-auth"
+import { linkLineAccount } from "@lib/data/line-link"
 import { type LiffClient, loadLiff, readFriendFlag } from "@lib/line/liff-client"
 import { lineRedirectUri } from "@lib/util/line-login"
 import { LINE_LOGIN_MESSAGES, type LineLoginFailure } from "@lib/util/line-login-messages"
@@ -17,6 +18,7 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 // 12g ล้ม → line-login-error + line-retry-button; browser ภายนอก logout ทันที; ไม่ login ซ้ำอัตโนมัติ (กันวน)
 // LINE-6c: getFriendship (กฎ 15 — timeout 3 วิ ล้มแล้วล็อกอินต่อ) ส่ง friend_flag ไปพร้อม id_token; เครื่องใช้ร่วม (13a) อยู่ใน server action
 // LINE-6b: LINE ยังไม่มีบัญชี → server action สมัคร (13c) แล้วคืนปลายทาง (`line/complete` หรือหน้า login `line_error`) — ไปแบบเดียวกับสำเร็จ
+// LINE-7: `intent=link` → เชื่อม LINE กับ customer ที่ล็อกอินอยู่ (กฎ 10, 12c) ด้วย id_token + friend_flag แล้วกลับโปรไฟล์ (`line=linked`/`line_error=<code>`)
 
 type Props = { countryCode: string; path: string[]; intent: string | null; returnTo: string | null }
 
@@ -58,8 +60,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
     setStatus({ state: "loading" })
 
     const run = async () => {
-      // intent=link เป็นของ LINE-7 — หน้านี้ทำเฉพาะล็อกอิน
-      if (intent !== null && intent !== "login") return fail("failed")
+      if (intent !== null && intent !== "login" && intent !== "link") return fail("failed")
 
       const liff = await loadLiff()
       await liff.init({ liffId: process.env.NEXT_PUBLIC_LINE_LIFF_ID ?? "" })
@@ -77,6 +78,13 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
       if (!idToken) return fail("failed")
 
       const friendFlag = await readFriendFlag(liff)
+      if (intent === "link") {
+        // ผลทั้งสำเร็จและล้มแสดงที่โปรไฟล์ — 12d/12g: ไม่ทิ้ง token ของ LINE ใน browser ภายนอกทั้งสองทาง
+        const { redirectTo } = await linkLineAccount({ idToken, countryCode, friendFlag })
+        if (!liff.isInClient()) liff.logout()
+        window.location.replace(redirectTo)
+        return
+      }
       const result = await loginWithLine({ idToken, countryCode, path, returnTo, friendFlag })
       if (result.state === "error") return fail(result.reason)
 
@@ -99,9 +107,11 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
     login(liff)
   }
 
+  const linking = intent === "link"
+
   return (
     <div className="w-full max-w-sm flex flex-col items-center gap-6" data-testid="line-login-page">
-      <h1 className="text-3xl font-semibold tracking-tight">เข้าสู่ระบบด้วย LINE</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{linking ? "เชื่อมบัญชี LINE" : "เข้าสู่ระบบด้วย LINE"}</h1>
       {/* 12f: ปุ่ม/หน้า LINE ต้องมี JavaScript — ล็อกอินด้วยอีเมลยังใช้ได้ */}
       <noscript>
         <p className="text-center text-sm leading-6 text-foreground" data-testid="line-js-required">
@@ -111,7 +121,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
       {status?.state === "loading" && (
         <p className="flex items-center gap-2 text-sm leading-6 text-foreground" data-testid="line-loading">
           <Spinner aria-label="กำลังโหลด" />
-          กำลังเข้าสู่ระบบด้วย LINE...
+          {linking ? "กำลังเชื่อมบัญชี LINE..." : "กำลังเข้าสู่ระบบด้วย LINE..."}
         </p>
       )}
       {status?.state === "error" && (
@@ -125,9 +135,15 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
         </>
       )}
       <Button asChild variant="link">
-        <LocalizedClientLink href="/account" data-testid="line-email-login-link">
-          เข้าสู่ระบบด้วยอีเมล
-        </LocalizedClientLink>
+        {linking ? (
+          <LocalizedClientLink href="/account/profile" data-testid="line-back-to-profile">
+            กลับไปหน้าโปรไฟล์
+          </LocalizedClientLink>
+        ) : (
+          <LocalizedClientLink href="/account" data-testid="line-email-login-link">
+            เข้าสู่ระบบด้วยอีเมล
+          </LocalizedClientLink>
+        )}
       </Button>
     </div>
   )
