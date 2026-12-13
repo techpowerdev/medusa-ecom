@@ -1,5 +1,6 @@
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
+import { LINE_LINK_BUSY, LOCK_FAILURE } from "../../../modules/line-auth/errors"
 import { createAffiliateAccountWorkflow } from "../../../workflows/create-affiliate-account"
 import { refetchAffiliate } from "../helpers"
 import { PostAffiliateRegisterSchemaType } from "../validators"
@@ -17,9 +18,15 @@ export async function POST(
     )
   }
 
-  const { result } = await createAffiliateAccountWorkflow(req.scope).run({
-    input: { authIdentityId: req.auth_context.auth_identity_id, ...req.validatedBody },
-  })
+  // spec 11 กฎ 21c (LINE-N4): รอ lock `auth-link:<identity>` เกิน 5 วิ/Locking ล่ม → LINE_LINK_BUSY (ลองใหม่ได้) ไม่ใช่ 500
+  const { result } = await createAffiliateAccountWorkflow(req.scope)
+    .run({ input: { authIdentityId: req.auth_context.auth_identity_id, ...req.validatedBody } })
+    .catch((error: unknown) => {
+      if (LOCK_FAILURE.test((error as Error)?.message ?? "")) {
+        throw new MedusaError(MedusaError.Types.INVALID_DATA, "Registration is in progress, please try again", LINE_LINK_BUSY)
+      }
+      throw error
+    })
 
   res.json({ affiliate: await refetchAffiliate(result.id, req.scope) })
 }
