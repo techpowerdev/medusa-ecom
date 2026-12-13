@@ -23,7 +23,14 @@ export default async function AffiliatePortalLayout({
     return <PortalError />
   }
   if (!affiliate) {
-    return children
+    // LINE-8a: `children` อยู่ตำแหน่งเดียวกับตอน login แล้ว (ลูกตัวที่ 2 ของ Fragment) — server action ของหน้า LINE ของ portal ตั้ง `_affiliate_jwt`
+    // แล้ว Next render layout ใหม่; ถ้าโครงสร้างเปลี่ยน หน้า LINE ถูก mount ใหม่แล้วแลก id_token/เรียก LIFF ซ้ำ
+    return (
+      <>
+        {null}
+        {children}
+      </>
+    )
   }
 
   return (

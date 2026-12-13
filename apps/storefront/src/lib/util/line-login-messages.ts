@@ -24,6 +24,17 @@ export const readLineLoginError = (value: string | null | undefined): LineLoginP
 export const lineLoginErrorHref = (countryCode: string, reason: LineLoginPageError) =>
   `/${countryCode}/account?${LINE_ERROR_PARAM}=${reason}`
 
+// LINE-8a (กฎ 14, 20b): หน้า login ของ portal (`/<cc>/affiliate/login?line_error=`) — อีเมลซ้ำอ้าง Profile ของ portal
+export const AFFILIATE_LINE_LOGIN_MESSAGES: Record<LineLoginPageError, string> = {
+  ...LINE_LOGIN_MESSAGES,
+  email_exists:
+    "อีเมลนี้มีบัญชีแอฟฟิลิเอตอยู่แล้ว กรุณาเข้าสู่ระบบแอฟฟิลิเอตด้วยอีเมลและรหัสผ่าน แล้วเชื่อม LINE ที่หน้าโปรไฟล์ของแอฟฟิลิเอต",
+}
+
+/** หน้า login ของ portal พร้อม `line_error` */
+export const affiliateLineLoginErrorHref = (countryCode: string, reason: LineLoginPageError) =>
+  `/${countryCode}/affiliate/login?${LINE_ERROR_PARAM}=${reason}`
+
 /** ข้อความของ code จาก route LINE (key = `LINE_ERROR_CODES` ใน medusa-api-error.ts — ไม่ import เพื่อให้ไฟล์นี้ไม่มี import) */
 export const LINE_EMAIL_ERROR_MESSAGES = {
   LINE_EMAIL_INVALID: "กรุณากรอกอีเมลให้ถูกต้อง",

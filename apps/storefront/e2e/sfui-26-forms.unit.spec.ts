@@ -40,6 +40,8 @@ const FORM_FILES = [
   "src/modules/group-buy/components/group-page/group-join.tsx",
   // LINE-6b (spec 11 กฎ 16): ฟอร์มสมัครด้วย LINE (ขั้นอีเมล + ขั้นรหัส)
   "src/modules/line/components/line-complete-form/index.tsx",
+  // LINE-8a (spec 11 กฎ 16): ขั้นชื่อ + รหัสแนะนำของการสมัคร affiliate ด้วย LINE
+  "src/modules/affiliate/components/line-register-form/index.tsx",
 ]
 
 const allowed = (file: string) =>

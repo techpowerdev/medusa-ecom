@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
+import { loginAffiliateWithLine } from "@lib/data/affiliate-portal"
 import { loginWithLine } from "@lib/data/line-auth"
 import { type LiffClient, loadLiff, readFriendFlag } from "@lib/line/liff-client"
-import { lineRedirectUri } from "@lib/util/line-login"
+import { type LineActor, lineRedirectUri } from "@lib/util/line-login"
 import { LINE_LOGIN_MESSAGES, type LineLoginFailure } from "@lib/util/line-login-messages"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -17,8 +18,14 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 // 12g ล้ม → line-login-error + line-retry-button; browser ภายนอก logout ทันที; ไม่ login ซ้ำอัตโนมัติ (กันวน)
 // LINE-6c: getFriendship (กฎ 15 — timeout 3 วิ ล้มแล้วล็อกอินต่อ) ส่ง friend_flag ไปพร้อม id_token; เครื่องใช้ร่วม (13a) อยู่ใน server action
 // LINE-6b: LINE ยังไม่มีบัญชี → server action สมัคร (13c) แล้วคืนปลายทาง (`line/complete` หรือหน้า login `line_error`) — ไปแบบเดียวกับสำเร็จ
+// LINE-8a: `actor="affiliate"` = หน้า LINE ของ portal (LIFF ID เดียวกัน) — แลกที่ `/auth/affiliate/line` ลิงก์อีเมลไปหน้า login ของ portal
 
-type Props = { countryCode: string; path: string[]; intent: string | null; returnTo: string | null }
+type Props = { countryCode: string; path: string[]; intent: string | null; returnTo: string | null; actor?: LineActor }
+
+const ACTOR_PAGE = {
+  customer: { exchange: loginWithLine, title: "เข้าสู่ระบบด้วย LINE", emailLogin: "/account" },
+  affiliate: { exchange: loginAffiliateWithLine, title: "เข้าสู่ระบบแอฟฟิลิเอตด้วย LINE", emailLogin: "/affiliate/login" },
+} as const
 
 type Failure = Extract<LineLoginFailure, "cancelled" | "failed" | "busy">
 type Status = { state: "loading" } | { state: "error"; reason: Failure }
@@ -34,7 +41,9 @@ const takeLoginAttempt = () => {
   return Number.isFinite(at) && at > 0 && Date.now() - at < LOGIN_ATTEMPT_TTL_MS
 }
 
-const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
+const LineLogin = ({ countryCode, path, intent, returnTo, actor = "customer" }: Props) => {
+  const page = ACTOR_PAGE[actor]
+  const exchange = page.exchange
   const [status, setStatus] = useState<Status | null>(null)
   const liffRef = useRef<LiffClient | null>(null)
   const started = useRef(false)
@@ -77,7 +86,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
       if (!idToken) return fail("failed")
 
       const friendFlag = await readFriendFlag(liff)
-      const result = await loginWithLine({ idToken, countryCode, path, returnTo, friendFlag })
+      const result = await exchange({ idToken, countryCode, path, returnTo, friendFlag })
       if (result.state === "error") return fail(result.reason)
 
       if (!liff.isInClient()) liff.logout()
@@ -85,7 +94,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
     }
 
     run().catch(() => fail("failed"))
-  }, [countryCode, path, intent, returnTo, fail, login])
+  }, [countryCode, path, intent, returnTo, fail, login, exchange])
 
   const retry = () => {
     const liff = liffRef.current
@@ -101,7 +110,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
 
   return (
     <div className="w-full max-w-sm flex flex-col items-center gap-6" data-testid="line-login-page">
-      <h1 className="text-3xl font-semibold tracking-tight">เข้าสู่ระบบด้วย LINE</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{page.title}</h1>
       {/* 12f: ปุ่ม/หน้า LINE ต้องมี JavaScript — ล็อกอินด้วยอีเมลยังใช้ได้ */}
       <noscript>
         <p className="text-center text-sm leading-6 text-foreground" data-testid="line-js-required">
@@ -125,7 +134,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo }: Props) => {
         </>
       )}
       <Button asChild variant="link">
-        <LocalizedClientLink href="/account" data-testid="line-email-login-link">
+        <LocalizedClientLink href={page.emailLogin} data-testid="line-email-login-link">
           เข้าสู่ระบบด้วยอีเมล
         </LocalizedClientLink>
       </Button>

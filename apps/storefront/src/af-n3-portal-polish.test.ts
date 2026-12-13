@@ -8,6 +8,8 @@ import { pageOutOfRange } from "@lib/util/affiliate-portal"
 // AF-N3 (spec 05 กฎ 40, AC-47): สกุลเงินของ Earnings, เครื่องหมาย − ของยอดติดลบ, component คัดลอก/แชร์เดียว,
 // หน้าเกินจำนวนของ Programs/Payouts
 const fetchMock = vi.fn()
+// LINE-8a: affiliate-portal.ts ใช้ cookie pending ของ LINE จาก `@lib/data/cookies` (server-only)
+vi.mock("server-only", () => ({}))
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: (...a: unknown[]) => fetchMock(...a) } } }))
 // CORE-84: medusa-fetch (server-only) ถูก import โดย data function ของ affiliate/group buy — test นี้ไม่เรียก
 vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: vi.fn() }))

@@ -84,11 +84,13 @@ export const removeAuthToken = async () => {
 
 // LINE-6b (spec 11 กฎ 13c): token ของ identity LINE ที่ยังไม่มี customer ระหว่างสมัคร (`account/line/complete`) — httpOnly 1800 วิ
 // แยกจาก `_medusa_jwt` (ไม่ใช่ session ของ customer) ลบเมื่อสร้างบัญชีแล้ว/อีเมลซ้ำ/token หมดอายุ
-const LINE_PENDING_COOKIE = "_line_pending"
+// LINE-8a: portal ใช้ cookie แยก `_line_affiliate_pending` (ไม่ใช่ `_affiliate_jwt`) — สมัครร้านกับ portal พร้อมกันไม่ทับกัน
+const LINE_PENDING_COOKIES = { customer: "_line_pending", affiliate: "_line_affiliate_pending" } as const
+type LinePendingActor = keyof typeof LINE_PENDING_COOKIES
 
-export const setLinePendingToken = async (token: string) => {
+export const setLinePendingToken = async (token: string, actor: LinePendingActor = "customer") => {
   const cookies = await nextCookies()
-  cookies.set(LINE_PENDING_COOKIE, token, {
+  cookies.set(LINE_PENDING_COOKIES[actor], token, {
     maxAge: 1800,
     httpOnly: true,
     sameSite: "lax",
@@ -96,14 +98,14 @@ export const setLinePendingToken = async (token: string) => {
   })
 }
 
-export const getLinePendingToken = async (): Promise<string | undefined> => {
+export const getLinePendingToken = async (actor: LinePendingActor = "customer"): Promise<string | undefined> => {
   const cookies = await nextCookies()
-  return cookies.get(LINE_PENDING_COOKIE)?.value || undefined
+  return cookies.get(LINE_PENDING_COOKIES[actor])?.value || undefined
 }
 
-export const removeLinePendingToken = async () => {
+export const removeLinePendingToken = async (actor: LinePendingActor = "customer") => {
   const cookies = await nextCookies()
-  cookies.set(LINE_PENDING_COOKIE, "", { maxAge: -1 })
+  cookies.set(LINE_PENDING_COOKIES[actor], "", { maxAge: -1 })
 }
 
 export type PendingCustomer = {

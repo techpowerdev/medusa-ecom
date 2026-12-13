@@ -44,6 +44,10 @@ const UNCODED_MEDUSA_ERRORS = {
   // LINE-N1: provider `line` ถือ lock `auth-link:<identity>` ไม่ได้ → route `POST /auth/customer/line` ของ Medusa ตอบ 401 พร้อม `error`
   // ของ provider (ข้อความของเรา — `apps/backend/src/modules/line-auth/errors.ts` LINE_AUTH_BUSY) → storefront บอกให้ลองใหม่
   LINE_AUTH_BUSY: { status: 401, type: "unauthorized", message: "LINE authentication is busy, please try again" },
+  // LINE-8a (spec 11 กฎ 8, 14; review #816): `POST /affiliate/register` ที่อีเมลชน unique `email` ของ model Affiliate (สายที่แพ้ race
+  // หรือ emailpass ชน affiliate ที่สมัครด้วย LINE) — `dbErrorMapper` ของ Medusa: "Affiliate with email: <อีเมล>, already exists."
+  // (unique `code` ได้ "Affiliate with code: …" — ไม่ใช่เคสนี้)
+  AFFILIATE_EMAIL_EXISTS: { status: 400, type: "invalid_data", prefix: "Affiliate with email: " },
 } as const
 
 /** error ของ Medusa core ที่ไม่มี code ตามรายการข้อยกเว้น; อื่นๆ (ไม่ใช่ object, status/type ต่าง) → false */

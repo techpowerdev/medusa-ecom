@@ -85,6 +85,8 @@ const INVENTORY = [
   "affiliate/components/auth-forms/index.tsx",
   // LINE-6b (spec 11 กฎ 16 — แถวในตารางกฎ 94)
   "line/components/line-complete-form/index.tsx",
+  // LINE-8a (spec 11 กฎ 16)
+  "affiliate/components/line-register-form/index.tsx",
 ].map((f) => `src/modules/${f}`)
 
 /**
@@ -178,6 +180,8 @@ const UI_INPUT_FORM_FILES = [
   "src/modules/group-buy/components/group-page/group-join.tsx",
   // LINE-6b (spec 11 กฎ 16)
   "src/modules/line/components/line-complete-form/index.tsx",
+  // LINE-8a (spec 11 กฎ 16)
+  "src/modules/affiliate/components/line-register-form/index.tsx",
 ]
 
 test("AC-271 (กฎ 26): <input>/<select>/<textarea> ของ JSX (ไม่ใช่ hidden) ตรงคู่ ไฟล์ + element ของ allow-list (element ละหนึ่งตัวพอดี)", () => {
@@ -304,6 +308,8 @@ const FORMS_94: Form94[] = ([
   { files: ["group-buy/components/group-page/group-join.tsx"], hook: "useForm" },
   // LINE-6b (spec 11 กฎ 16): สองฟอร์มในไฟล์เดียว (ขั้นอีเมล/ขั้นรหัส) — useActionForm ทั้งคู่
   { files: ["line/components/line-complete-form/index.tsx"], hook: "useActionForm" },
+  // LINE-8a (spec 11 กฎ 16): ชื่อ + รหัสแนะนำของการสมัคร affiliate ด้วย LINE
+  { files: ["affiliate/components/line-register-form/index.tsx"], hook: "useActionForm" },
 ] as Form94[]).map((form) => ({ ...form, files: form.files.map((f) => `src/modules/${f}`) }))
 
 /** ชื่อที่ import (ชื่อต้นทาง) จาก module ที่ resolve แล้ว (`react-hook-form` = ชื่อ package) */

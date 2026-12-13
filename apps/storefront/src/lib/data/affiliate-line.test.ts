@@ -1,0 +1,272 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { AFFILIATE_EMAIL_EXISTS_MESSAGE, AFFILIATE_RESERVED_CODE_MESSAGE } from "@lib/util/affiliate-register-error"
+import { LINE_EMAIL_ERROR_MESSAGES } from "@lib/util/line-login-messages"
+import { MedusaApiError } from "@lib/util/medusa-api-error"
+
+// LINE-8a (spec 11 กฎ 12c–12e, 13a–13c, 14, 20; spec 05 กฎ 12–13): portal ด้วย LINE — แลก id_token ที่ `/auth/affiliate/line`,
+// LINE ยังไม่มี affiliate → `_line_affiliate_pending` แล้วไป `affiliate/line/complete` (ชื่อ + รหัสแนะนำ; ไม่มีอีเมล = OTP ก่อน);
+// อีเมลซ้ำ (code `LINE_EMAIL_ACCOUNT_EXISTS` หรือ unique ของ model ที่ไม่มี code — review #816) → หน้า login ของ portal `line_error=email_exists`
+const medusaFetch = vi.fn()
+const clientFetch = vi.fn()
+const cookieSet = vi.fn()
+const cookieDelete = vi.fn()
+const setPending = vi.fn()
+const getPending = vi.fn()
+const removePending = vi.fn()
+const redirectTo = vi.fn()
+
+vi.mock("server-only", () => ({}))
+vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: (...a: unknown[]) => medusaFetch(...a) }))
+vi.mock("@lib/config", () => ({ sdk: { client: { fetch: (...a: unknown[]) => clientFetch(...a) } } }))
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ set: cookieSet, get: () => undefined, delete: cookieDelete }),
+}))
+vi.mock("@lib/data/cookies", () => ({
+  setLinePendingToken: (...a: unknown[]) => setPending(...a),
+  getLinePendingToken: (...a: unknown[]) => getPending(...a),
+  removeLinePendingToken: (...a: unknown[]) => removePending(...a),
+}))
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    redirectTo(url)
+    throw Object.assign(new Error("NEXT_REDIRECT"), { url })
+  },
+}))
+
+const apiError = (over: Partial<{ status: number; type: string | null; code: string | null; message: string }> = {}) =>
+  new MedusaApiError({ status: 400, type: "invalid_data", code: null, message: "x", ...over })
+
+const form = (values: Record<string, string>) => {
+  const f = new FormData()
+  for (const [k, v] of Object.entries({ country_code: "th", ...values })) f.set(k, v)
+  return f
+}
+
+const redirected = async (promise: Promise<unknown>) => {
+  await expect(promise).rejects.toThrow("NEXT_REDIRECT")
+  return redirectTo.mock.calls.at(-1)?.[0]
+}
+
+/** ตั้ง `_affiliate_jwt` ด้วย token นี้ */
+const sessionSetTo = (token: string) =>
+  cookieSet.mock.calls.some(([name, value]) => name === "_affiliate_jwt" && value === token)
+
+beforeEach(() => {
+  for (const fn of [medusaFetch, clientFetch, cookieSet, cookieDelete, setPending, getPending, removePending, redirectTo]) {
+    fn.mockReset()
+  }
+  vi.spyOn(console, "warn").mockImplementation(() => {})
+})
+
+describe("loginAffiliateWithLine (กฎ 12c, 13a–13c)", () => {
+  const input = { idToken: "mock.token", countryCode: "th", path: [] as string[], returnTo: null }
+  const run = async (extra: Record<string, unknown> = {}) => {
+    const { loginAffiliateWithLine } = await import("@lib/data/affiliate-portal")
+    return loginAffiliateWithLine({ ...input, ...extra } as Parameters<typeof loginAffiliateWithLine>[0])
+  }
+
+  it("affiliate ที่ผูกแล้ว → `_affiliate_jwt` + ปลายทาง path ของ portal; ไม่แตะ session customer", async () => {
+    medusaFetch.mockResolvedValue({ token: "tok" })
+    clientFetch.mockResolvedValue({ affiliate: { id: "aff_1" } })
+    await expect(run({ path: ["programs"] })).resolves.toEqual({ state: "success", redirectTo: "/th/affiliate/programs" })
+    expect(medusaFetch).toHaveBeenCalledWith("/auth/affiliate/line", { id_token: "mock.token" }, {})
+    expect(clientFetch.mock.calls[0][0]).toBe("/affiliate/me")
+    expect(clientFetch.mock.calls[0][1].headers).toEqual({ authorization: "Bearer tok" })
+    expect(sessionSetTo("tok")).toBe(true)
+    expect(cookieSet.mock.calls.some(([name]) => name === "_medusa_jwt")).toBe(false)
+  })
+
+  it("ไม่มี path → return_to; ค่าไม่ปลอดภัย/หน้า LINE ของ portal → /<cc>/affiliate", async () => {
+    medusaFetch.mockResolvedValue({ token: "tok" })
+    clientFetch.mockResolvedValue({ affiliate: { id: "aff_1" } })
+    await expect(run({ returnTo: "/th/affiliate/payouts" })).resolves.toEqual({
+      state: "success",
+      redirectTo: "/th/affiliate/payouts",
+    })
+    await expect(run({ returnTo: "//evil.example" })).resolves.toEqual({ state: "success", redirectTo: "/th/affiliate" })
+    await expect(run({ path: ["line"] })).resolves.toEqual({ state: "success", redirectTo: "/th/affiliate" })
+  })
+
+  it("กฎ 15: friend_flag ส่งเฉพาะ boolean", async () => {
+    medusaFetch.mockResolvedValue({ token: "tok" })
+    clientFetch.mockResolvedValue({ affiliate: { id: "aff_1" } })
+    await run({ friendFlag: true })
+    expect(medusaFetch).toHaveBeenLastCalledWith("/auth/affiliate/line", { id_token: "mock.token", friend_flag: true }, {})
+    await run({ friendFlag: "yes" })
+    expect(medusaFetch).toHaveBeenLastCalledWith("/auth/affiliate/line", { id_token: "mock.token" }, {})
+  })
+
+  it("กฎ 13a/13c: LINE ยังไม่มี affiliate (401 ที่ /affiliate/me) → ล้าง `_affiliate_jwt`, token ลง pending ของ affiliate → affiliate/line/complete", async () => {
+    medusaFetch.mockResolvedValue({ token: "tok" })
+    clientFetch.mockRejectedValue(Object.assign(new Error("Unauthorized"), { status: 401 }))
+    await expect(run()).resolves.toEqual({ state: "redirect", redirectTo: "/th/affiliate/line/complete" })
+    expect(cookieDelete).toHaveBeenCalledWith("_affiliate_jwt")
+    expect(setPending).toHaveBeenCalledWith("tok", "affiliate")
+    expect(sessionSetTo("tok")).toBe(false)
+    // return_to ที่ไม่ใช่ค่าเริ่มต้นติดไปกับหน้าสมัคร
+    await expect(run({ returnTo: "/th/affiliate/payouts" })).resolves.toEqual({
+      state: "redirect",
+      redirectTo: "/th/affiliate/line/complete?return_to=%2Fth%2Faffiliate%2Fpayouts",
+    })
+  })
+
+  it("verify ปฏิเสธ → failed; provider ถือ lock ไม่ได้ (LINE_AUTH_BUSY) → busy; id_token ว่าง → failed ไม่เรียก backend", async () => {
+    medusaFetch.mockRejectedValueOnce(apiError({ status: 401, type: "unauthorized", message: "Authentication failed" }))
+    await expect(run()).resolves.toEqual({ state: "error", reason: "failed" })
+    medusaFetch.mockRejectedValueOnce(
+      apiError({ status: 401, type: "unauthorized", message: "LINE authentication is busy, please try again" })
+    )
+    await expect(run()).resolves.toEqual({ state: "error", reason: "busy" })
+    medusaFetch.mockClear()
+    await expect(run({ idToken: "" })).resolves.toEqual({ state: "error", reason: "failed" })
+    expect(medusaFetch).not.toHaveBeenCalled()
+  })
+
+  it("/affiliate/me ตอบ 5xx → failed ไม่ตั้ง session", async () => {
+    medusaFetch.mockResolvedValue({ token: "tok" })
+    clientFetch.mockRejectedValue(Object.assign(new Error("boom"), { status: 500 }))
+    await expect(run()).resolves.toEqual({ state: "error", reason: "failed" })
+    expect(cookieSet).not.toHaveBeenCalled()
+  })
+})
+
+describe("registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13)", () => {
+  const run = async (values: Record<string, string> = { name: "แอน LINE", code: "ann-line" }) => {
+    const { registerAffiliateWithLine } = await import("@lib/data/affiliate-portal")
+    return registerAffiliateWithLine(null, form(values))
+  }
+
+  beforeEach(() => getPending.mockResolvedValue("pending-tok"))
+
+  it("สำเร็จ → /affiliate/register (ไม่ส่งอีเมล) → refresh → `_affiliate_jwt` → ลบ pending → portal", async () => {
+    medusaFetch.mockResolvedValueOnce({ affiliate: { id: "aff_1" } }).mockResolvedValueOnce({ token: "fresh" })
+    expect(await redirected(run())).toBe("/th/affiliate")
+    expect(getPending).toHaveBeenCalledWith("affiliate")
+    expect(medusaFetch).toHaveBeenNthCalledWith(
+      1,
+      "/affiliate/register",
+      { name: "แอน LINE", code: "ann-line" },
+      { authorization: "Bearer pending-tok" }
+    )
+    expect(medusaFetch).toHaveBeenNthCalledWith(2, "/auth/token/refresh", undefined, { authorization: "Bearer pending-tok" })
+    expect(sessionSetTo("fresh")).toBe(true)
+    expect(removePending).toHaveBeenCalledWith("affiliate")
+  })
+
+  it("schema ไม่ผ่าน → fieldErrors ไม่เรียก backend", async () => {
+    const state = await run({ name: "", code: "A B" })
+    expect(Object.keys(state?.fieldErrors ?? {}).sort()).toEqual(["code", "name"])
+    expect(medusaFetch).not.toHaveBeenCalled()
+  })
+
+  it("รหัสคำสงวน → ใต้ช่อง code ข้อความเดิม (spec 05 กฎ 45)", async () => {
+    medusaFetch.mockRejectedValueOnce(apiError({ code: "AFFILIATE_CODE_RESERVED" }))
+    expect(await run({ name: "แอน", code: "admin" })).toEqual({
+      fieldErrors: { code: AFFILIATE_RESERVED_CODE_MESSAGE },
+      values: { name: "แอน", code: "admin" },
+    })
+  })
+
+  it.each([
+    ["LINE_EMAIL_ACCOUNT_EXISTS", apiError({ code: "LINE_EMAIL_ACCOUNT_EXISTS" })],
+    ["unique ของ model ไม่มี code (review #816)", apiError({ message: "Affiliate with email: a@x.com, already exists." })],
+  ])("อีเมลซ้ำ (%s) → ลบ pending → หน้า login ของ portal line_error=email_exists", async (_name, error) => {
+    medusaFetch.mockRejectedValueOnce(error)
+    expect(await redirected(run())).toBe("/th/affiliate/login?line_error=email_exists")
+    expect(removePending).toHaveBeenCalledWith("affiliate")
+    expect(cookieSet).not.toHaveBeenCalled()
+  })
+
+  it("รหัสแนะนำซ้ำ (unique ของ code ไม่มี code) → ไม่ใช่อีเมลซ้ำ: error ระดับฟอร์ม", async () => {
+    medusaFetch.mockRejectedValueOnce(apiError({ message: "Affiliate with code: ann-line, already exists." }))
+    const state = await run()
+    expect(redirectTo).not.toHaveBeenCalled()
+    expect(state?.error).toBeTruthy()
+    expect(state?.error).not.toBe(AFFILIATE_EMAIL_EXISTS_MESSAGE)
+  })
+
+  it("LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code", async () => {
+    medusaFetch.mockRejectedValueOnce(apiError({ code: "LINE_EMAIL_NOT_VERIFIED" }))
+    expect((await run())?.error).toBe(LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_NOT_VERIFIED)
+  })
+
+  it("ไม่มี pending หรือ token หมดอายุ (401) → หน้า login ของ portal line_error=expired", async () => {
+    getPending.mockResolvedValueOnce(undefined)
+    expect(await redirected(run())).toBe("/th/affiliate/login?line_error=expired")
+    medusaFetch.mockRejectedValueOnce(apiError({ status: 401, type: "unauthorized" }))
+    expect(await redirected(run())).toBe("/th/affiliate/login?line_error=expired")
+  })
+})
+
+describe("ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4)", () => {
+  beforeEach(() => getPending.mockResolvedValue("pending-tok"))
+
+  it("ขอรหัส → /affiliate/line-email/request ด้วย token pending ของ affiliate; LIMIT → ช่องอีเมล", async () => {
+    const { requestAffiliateLineEmailCode } = await import("@lib/data/affiliate-portal")
+    medusaFetch.mockResolvedValueOnce({ requested: true })
+    expect(await requestAffiliateLineEmailCode(null, form({ email: " Ann@Example.COM " }))).toEqual({
+      state: "code_sent",
+      email: "ann@example.com",
+    })
+    expect(medusaFetch).toHaveBeenCalledWith(
+      "/affiliate/line-email/request",
+      { email: "ann@example.com" },
+      { authorization: "Bearer pending-tok" }
+    )
+    medusaFetch.mockRejectedValueOnce(apiError({ code: "LINE_EMAIL_VERIFICATION_LIMIT" }))
+    expect(await requestAffiliateLineEmailCode(null, form({ email: "ann@example.com" }))).toEqual({
+      state: "invalid",
+      fieldErrors: { email: LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_VERIFICATION_LIMIT },
+      email: "ann@example.com",
+    })
+  })
+
+  it("ยืนยันรหัสสำเร็จ → refresh token (อีเมลที่ยืนยันอยู่ใน token ใหม่) → pending ใหม่ → กลับหน้า complete (ขั้นชื่อ + รหัสแนะนำ)", async () => {
+    const { confirmAffiliateLineEmailCode } = await import("@lib/data/affiliate-portal")
+    medusaFetch.mockResolvedValueOnce({ email: "ann@example.com" }).mockResolvedValueOnce({ token: "fresh" })
+    expect(await redirected(confirmAffiliateLineEmailCode(null, form({ code: "123 456" })))).toBe("/th/affiliate/line/complete")
+    expect(medusaFetch).toHaveBeenNthCalledWith(
+      1,
+      "/affiliate/line-email/confirm",
+      { code: "123456" },
+      { authorization: "Bearer pending-tok" }
+    )
+    expect(setPending).toHaveBeenCalledWith("fresh", "affiliate")
+  })
+
+  it("รหัสผิด → ช่องรหัส; LINE_LINK_BUSY → ระดับฟอร์ม; 401 → expired", async () => {
+    const { confirmAffiliateLineEmailCode } = await import("@lib/data/affiliate-portal")
+    medusaFetch.mockRejectedValueOnce(apiError({ code: "LINE_EMAIL_VERIFICATION_INVALID" }))
+    expect(await confirmAffiliateLineEmailCode(null, form({ code: "000000" }))).toEqual({
+      state: "invalid",
+      fieldErrors: { code: LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_VERIFICATION_INVALID },
+    })
+    medusaFetch.mockRejectedValueOnce(apiError({ code: "LINE_LINK_BUSY" }))
+    expect(await confirmAffiliateLineEmailCode(null, form({ code: "000000" }))).toEqual({
+      state: "error",
+      error: LINE_EMAIL_ERROR_MESSAGES.LINE_LINK_BUSY,
+    })
+    medusaFetch.mockRejectedValueOnce(apiError({ status: 401, type: "unauthorized" }))
+    expect(await redirected(confirmAffiliateLineEmailCode(null, form({ code: "000000" })))).toBe(
+      "/th/affiliate/login?line_error=expired"
+    )
+    expect(removePending).toHaveBeenCalledWith("affiliate")
+  })
+})
+
+describe("affiliateRegister (emailpass) — อีเมลชน affiliate ที่สมัครด้วย LINE (review #816 กรณีกลับกัน)", () => {
+  it("400 invalid_data ไม่มี code 'Affiliate with email: …' → ข้อความอีเมลมีบัญชีแล้ว", async () => {
+    medusaFetch.mockResolvedValueOnce({ token: "tok" })
+    medusaFetch.mockRejectedValueOnce(apiError({ message: "Affiliate with email: a@x.com, already exists." }))
+    const { affiliateRegister } = await import("@lib/data/affiliate-portal")
+    const f = new FormData()
+    for (const [k, v] of Object.entries({ countryCode: "th", name: "แอน", code: "ann-1", email: "a@x.com", password: "pw" })) {
+      f.set(k, v)
+    }
+    expect(await affiliateRegister(null, f)).toEqual({
+      error: AFFILIATE_EMAIL_EXISTS_MESSAGE,
+      values: { name: "แอน", code: "ann-1", email: "a@x.com" },
+    })
+  })
+})

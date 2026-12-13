@@ -1,7 +1,7 @@
 import Image from "next/image"
 
 import { Button } from "@/components/ui/button"
-import { isLineLoginEnabled, lineLoginHref } from "@lib/util/line-login"
+import { affiliateLineLoginHref, isLineLoginEnabled, type LineActor, lineLoginHref } from "@lib/util/line-login"
 
 // LINE-6a (spec 11 กฎ 17, Q-R60-10): ปุ่มตาม LINE Login button guideline — พื้น #06C755 (token `--color-line` ใน globals.css), hover ทับดำ 10%, กด ทับดำ 30%,
 // (ชั้นทับสีอยู่ใต้ icon/ข้อความตามลำดับชั้นของ guideline) icon ทางการ (`public/images/line/line-icon.png` = `line_64.png` จาก LINE_Login_Button_Image.zip; อยู่ใต้ `images/` ที่ middleware ข้าม —
@@ -9,9 +9,10 @@ import { isLineLoginEnabled, lineLoginHref } from "@lib/util/line-login"
 // `Button` ของ shadcn แบบ `asChild` + `<a>` ไปหน้า LINE (โหลดหน้าใหม่ทั้งหน้า — LIFF ต้อง init ในหน้าของตัวเอง);
 // ขนาด/padding ของปุ่มคงค่า default ของ shadcn (spec 09 กฎ 59) — icon ชิดซ้ายด้วย margin ของ icon เอง; ระยะข้อความ ≥ ความกว้าง icon ตาม guideline
 // แสดงเมื่อ build ตั้ง NEXT_PUBLIC_LINE_LOGIN_ENABLED=true
-type Props = { countryCode: string; returnTo?: string | null }
+// LINE-8a: `actor="affiliate"` = ปุ่มของ portal (`affiliate-line-login-button`) ไปหน้า LINE ของ portal
+type Props = { countryCode: string; returnTo?: string | null; actor?: LineActor }
 
-const LineLoginButton = ({ countryCode, returnTo }: Props) => {
+const LineLoginButton = ({ countryCode, returnTo, actor = "customer" }: Props) => {
   if (!isLineLoginEnabled()) return null
 
   return (
@@ -19,7 +20,10 @@ const LineLoginButton = ({ countryCode, returnTo }: Props) => {
       asChild
       className="relative w-full gap-0 overflow-hidden bg-line text-white before:pointer-events-none before:absolute before:inset-0 before:bg-black before:opacity-0 hover:bg-line hover:before:opacity-10 active:before:opacity-30"
     >
-      <a href={lineLoginHref(countryCode, returnTo)} data-testid="line-login-button">
+      <a
+        href={actor === "affiliate" ? affiliateLineLoginHref(countryCode) : lineLoginHref(countryCode, returnTo)}
+        data-testid={actor === "affiliate" ? "affiliate-line-login-button" : "line-login-button"}
+      >
         <Image
           src="/images/line/line-icon.png"
           alt=""
