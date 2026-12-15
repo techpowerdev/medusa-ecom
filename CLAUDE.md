@@ -130,7 +130,7 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - ก่อน merge **ทุก** job (`gh pr checks <n> --watch`) ต้องเป็น `SUCCESS` หรือ `SKIPPED` ตามที่ `classify-changes.sh`
   ตัดสิน — ห้ามมี FAILURE/CANCELLED/ค่าว่าง (conclusion ว่างใน `statusCheckRollup` = ยังรันอยู่ ไม่ใช่ผ่าน)
   ถ้า job ค้างสถานะ pending/in_progress ทั้งที่ conclusion เป็น success ให้ยืนยันด้วย `gh run view <run> --json status,conclusion` ว่า run เป็น
-  `completed`/`success` ก่อน merge (รอบ 42 #551 job `changes` ค้างแบบนี้)
+  `completed`/`success` ก่อน merge (รอบ 42 #551 job `changes` ค้างแบบนี้) — merge ผ่าน train ดูข้อยกเว้นด้านล่าง
 - `gh pr checks <n> --watch` อาจจบก่อนทุก job เสร็จ → ตรวจซ้ำจนไม่มี IN_PROGRESS/QUEUED/conclusion ว่าง ก่อนถือว่าเขียว
 - `storefront-e2e` เป็น job รวมของ 6 shard (`storefront-e2e (shard i/6)` — ADR-037, ชื่อ check เดิม) และ CI retry test ที่ล้ม 1 ครั้ง: ก่อน merge อ่าน job summary ของ
   `storefront-e2e` — flaky ในไฟล์ `apps/storefront/e2e/**` ที่ PR แตะทำให้ job ล้มเอง (แก้แค่ `e2e/support/*` หรือโค้ดหน้าแล้ว flaky จะไม่ล้ม — อ่าน summary เอง) ส่วน flaky อื่นให้ระบุในข้อความแจ้ง owner
@@ -148,8 +148,9 @@ pnpm --filter storefront build && pnpm --filter storefront start
   jest หน่วยความจำเต็ม ไม่ใช่ test ล้ม)
 - `gh run rerun` run เก่าของ branch เดียวกัน **cancel run ของ head ใหม่** (concurrency group) → หลัง push ใหม่ห้าม rerun run ของ head เก่า (รอบ 61 #829);
   job ล้มที่ `playwright install-deps` เพราะ apt `packages.microsoft.com` ตอบ 403 = infra ไม่ใช่ test → rerun เฉพาะ job ของ head ปัจจุบัน และแจ้ง owner
-- merge ผ่าน train (owner อนุญาตถาวร) → ด่านคือ CI ของ PR train (ทุก job `SUCCESS`/`SKIPPED` + อ่าน flaky summary); check ของ PR ย่อยที่ถูก cancel
-  เพื่อหลีกทาง train ไม่นับ แต่ต้องระบุในข้อความแจ้ง owner ทุกครั้งว่า PR ย่อยไหนค้างสถานะ CANCELLED และ merge ผ่าน train ไหน (owner 2026-12-15 — #831 ใน train #832)
+- ข้อยกเว้นของข้อแรก — merge ผ่าน train (owner อนุญาตถาวร) → ด่านคือ CI ของ PR train (ทุก job `SUCCESS`/`SKIPPED` + อ่าน flaky summary); check ของ PR ย่อยที่ถูก cancel
+  เพื่อหลีกทาง train ไม่นับ แต่ต้องระบุในข้อความแจ้ง owner ทุกครั้งว่า PR ย่อยไหนค้างสถานะ CANCELLED และ merge ผ่าน train ไหน (owner 2026-12-15 — #831 ใน train #832);
+  ก่อน merge train ยืนยันว่า head ล่าสุดของทุก PR ย่อยอยู่ใน head ของ train ที่ CI เขียว (`git merge-base --is-ancestor <sub-head> <train-head>`) — กัน commit ที่ push เข้า PR ย่อยหลังรวม train หลุดโดยไม่ผ่าน CI
 - conflict ที่ `medusa-config.ts` / `src/api/middlewares.ts` ให้เก็บทั้งสองฝั่ง แล้วรัน `test:unit` + `build` + `typecheck`
   ก่อน push (เคย resolve ผิดจน module หลุด)
 
