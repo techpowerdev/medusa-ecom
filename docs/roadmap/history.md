@@ -35,6 +35,7 @@ follow-up เก่า (Backlog follow-up + ปิดรอบ 30/31–39) อ�
     ถ้อยคำที่แก้ใน PR ปิดรอบ, คำตัดสิน owner (Q-R60-1..10, Q-R60-C1/C2, ADR-048)
 25. รอบ 61 — CI นิ่ง + LINE hygiene (ย้ายจาก ROADMAP ตอนปิดรอบ 61, 2026-12-14) — ตาราง 7 task พร้อม PR/train, CI ระหว่างรอบ, แก้ใน PR ปิดรอบ,
     คำตัดสิน owner (Q-R61-1..5, ADR-049)
+26. รอบ 62 — portal กู้ต่อ LINE + hygiene (ย้ายจาก ROADMAP ตอนปิดรอบ 62, 2026-12-15) — ตาราง 4 task พร้อม PR/train, แก้ใน PR ปิดรอบ, คำตัดสิน owner
 
 ## บันทึกสถานะและประวัติรายรอบ (เดิมอยู่หัวไฟล์ ROADMAP)
 
@@ -1398,3 +1399,26 @@ ADR-049 accepted 2026-12-14 · AC-358–366 · Depends "PR เอกสาร" =
   ~~Q-R61-3~~ = (ข) storefront สร้าง customer ต่อ → LINE-N8 · ~~Q-R61-4~~ = (ก) ADR-049 accepted → LINE-N5 ·
   ~~Q-R61-5~~ = (ก) LINE-N8 กู้ทั้งเมื่อ confirm ได้ `LINE_EMAIL_VERIFICATION_INVALID` (เริ่มกู้เมื่อได้ INVALID) และ `LINE_EMAIL_NOT_ALLOWED`
 - release: ยังไม่ release (ต่อจาก Q-R60-C2 — รอ smoke test LINE จริง)
+
+## รอบ 62 — portal กู้ต่อ LINE + hygiene (ย้ายจาก ROADMAP ตอนปิดรอบ 62, 2026-12-15)
+
+เปิด 2026-12-15 (owner อนุมัติ — จาก backlog "ปิดรอบ 61") · ปิด 2026-12-15 ที่ develop `c73f5fd2` · spec 03 (FS-N2), 11 (LINE-N9..N11) ·
+ไม่มี ADR ใหม่ · AC-367–372 · Depends "—" = เฉพาะ PR เอกสาร #835 · ยังไม่ release (รวมกับรอบ 60–61 — รอ smoke test LINE จริง, เสนอ v0.9.0)
+
+| Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|
+| LINE-N9 | 11 | unit middleware lock สมัคร customer (กฎ 22c/22d, map busy) — test อย่างเดียว | — | — | ☑ #836 |
+| LINE-N10 | 11 | portal: กดยืนยัน OTP/สมัครซ้ำหลังสำเร็จแต่ response หาย → กู้ต่อ (กฎ 25) | — | ✓ | ☑ #838 (train #840) |
+| LINE-N11 | 11 | `account/line/complete` วางฟอร์มแนวเดียวกับฟอร์ม login (กฎ 26) | — | ✓ | ☑ #837 (train #840) |
+| FS-N2 | 03 | `/store` action flash ล้ม → ไม่มี unhandled rejection + ราคาปกติ + deps `idsKey` (กฎข้อ 54) | — | ✓ | ☑ #839 (train #840) |
+
+- merge: #835 (spec) → #836 (LINE-N9, merge ตรง) → train #840 (LINE-N11 #837, LINE-N10 #838, FS-N2 #839) · PR ปิดรอบ 62 · ไม่มี PR ย่อยค้าง/CANCELLED
+- evidence: `docs/evidence/line-login/LINE-N9..N11-tests.txt` + `LINE-N10/`, `LINE-N11/` (qa), `docs/evidence/flash-sale/FS-N2-tests.txt` + `FS-N2/` (qa) — qa ไม่พบ defect
+- ตัดสินโดย planner (owner ไม่เปลี่ยนก่อน merge): กฎ 25b กู้ขั้นสมัครด้วย · กฎ 26 แนวเดียวกับฟอร์ม login · กฎข้อ 54b ราคาปกติเมื่อ action ล้ม
+- PR ปิดรอบ 62 แก้: เลข PR ในแถว AC/Task ของ spec 03/11 · Out of scope ของ spec 11 รอบ 62 ระบุว่า reload แล้ว "ขอรหัสใหม่" ได้ `LINE_EMAIL_NOT_ALLOWED`
+  ไม่อยู่ในทางกู้ของกฎ 25 (review #835 nit 1, สอดคล้อง Q-R61-5)
+- ไม่มีเหตุการณ์ผิดพลาด → ไม่มีบทเรียนใหม่ใน `CLAUDE.md`
+- follow-up → ROADMAP backlog "ปิดรอบ 62"
+
+### คำตัดสิน owner รอบ 62 (2026-12-15)
+- อนุมัติรอบ 62 (4 task จาก backlog "ปิดรอบ 61") · ไม่มีคำถามค้าง · release: ยังไม่ release (ต่อจาก Q-R60-C2 — v0.9.0 รวมรอบ 60–62 รอ smoke test LINE จริง)

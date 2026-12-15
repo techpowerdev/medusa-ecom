@@ -1135,7 +1135,7 @@ none — ~~Q-R61-1~~ = (ก) owner 2026-12-14 (คำถามเดิมด้
   — builder ยืนยันสาเหตุจาก log/trace ของ #819 ได้ก่อน owner ตอบ (ไม่ block ขั้นยืนยัน)
 
 ## Follow-up รอบ 62 — FS-N2 server action flash ล้มระหว่างค้นใหม่ใน `/store` (owner อนุมัติ 2026-12-15 — backlog "ปิดรอบ 61")
-Status: draft (2026-12-15) · ตรวจบน develop `0fc0b9dc` · กฎข้อ 54 · AC-371–372 · ไม่มี ADR ใหม่
+Status: done (ปิดรอบ 62 2026-12-15 — FS-N2 ☑ #839 ใน train #840; เอกสาร #835) · ตรวจบน develop `0fc0b9dc` · กฎข้อ 54 · AC-371–372 · ไม่มี ADR ใหม่
 Goal (owner's words — ผ่าน session หลัก 2026-12-15): FS-N2 (qa #829 O-1) server action flash ล้มระหว่างค้นใหม่ใน `/store` → `pageerror "Failed to fetch"` — กำหนดพฤติกรรมที่ถูก
 (ไม่มี unhandled rejection, การ์ดคงราคาตามกฎข้อ 53 หรือราคาปกติ — ตัดสินพร้อมเหตุผล) + hygiene ในไฟล์เดียวกัน
 Out of scope: warning `react-hooks/refs` ใน `StoreHits` (อ่าน `settled.current` ตอน render — แก้ต้องเปลี่ยนกลไก skeleton ตอนเปลี่ยนหน้าของ CORE-15 ไม่ใช่ hygiene — คงใน backlog);
@@ -1171,14 +1171,14 @@ none
       โดยจำนวนครั้งที่ยิงต่อชุดเท่าเดิม (AC-25)
 
 ### Acceptance criteria (รอบ 62)
-- ☑ AC-371 (FS-N2, กฎข้อ 54) unit Vitest ใหม่ `apps/storefront/src/fs-n2-store-hits-action-error.test.tsx` (แบบ `fs-n1-store-hits-flash-keep.test.tsx` — render `StoreHits` ของจริง, deferred ที่ test resolve/reject เอง;
+- ☑ #839 AC-371 (FS-N2, กฎข้อ 54) unit Vitest ใหม่ `apps/storefront/src/fs-n2-store-hits-action-error.test.tsx` (แบบ `fs-n1-store-hits-flash-keep.test.tsx` — render `StoreHits` ของจริง, deferred ที่ test resolve/reject เอง;
   ดัก `unhandledrejection`/`process.on("unhandledRejection")` แล้ว assert ว่าว่างหลัง flush) — **ล้มบน develop** ก่อน:
   (1) ชุด [X, Y] ได้ราคา flash ของ X → ชุด [X, Z] → `listVariantIdsByProduct` ของชุดใหม่ reject `TypeError("Failed to fetch")` → ไม่มี unhandled rejection, การ์ด X และ Z แสดง `price` ไม่มี `flash-price`,
   `getActiveFlashSales` ไม่ถูกเรียกด้วย variant ของชุดใหม่; (2) แบบเดียวกันแต่ `listVariantIdsByProduct` resolve แล้ว `getActiveFlashSales` reject → ผลเดียวกัน;
   (3) ชุด A ค้าง → เปลี่ยนเป็นชุด B → reject ของ A → ไม่มี unhandled rejection และ state ของ B ไม่เปลี่ยน (X คงราคาตามกฎข้อ 53 จนข้อมูลของ B มา);
   (4) `fs-n1-store-hits-flash-keep.test.tsx` (AC-364) ผ่าน**โดยไม่แก้**;
   (5) `pnpm --filter storefront exec eslint src/modules/store/components/store-hits/index.tsx` ไม่มี `react-hooks/exhaustive-deps`
-- ☑ AC-372 (FS-N2, กฎข้อ 54a/54b) e2e ใหม่ `apps/storefront/e2e/fs-n2-store-action-error.spec.ts` (ข้อมูล flash สร้างเองแบบ `e2e/flash-sale-fs14.spec.ts`; 1280px): เปิด `/th/store` จนการ์ดสินค้า flash แสดง `flash-price`
+- ☑ #839 AC-372 (FS-N2, กฎข้อ 54a/54b) e2e ใหม่ `apps/storefront/e2e/fs-n2-store-action-error.spec.ts` (ข้อมูล flash สร้างเองแบบ `e2e/flash-sale-fs14.spec.ts`; 1280px): เปิด `/th/store` จนการ์ดสินค้า flash แสดง `flash-price`
   → `page.route` ให้ POST ที่มี header `next-action` ถูก `abort("failed")` → พิมพ์คำค้นใหม่ใน `store-search-input` ที่ได้ชุด hit ใหม่ที่ยังมีสินค้านั้น → ไม่มี `pageerror` ตลอด test (ล้มบน develop:
   `Failed to fetch`), `products-list` แสดง และการ์ดนั้นแสดง `price` ไม่มี `flash-price` (`expect.poll`); `e2e/flash-sale-fs14.spec.ts` เดิมผ่าน
 
@@ -1191,7 +1191,7 @@ none
 ### Tasks (รอบ 62)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N2 | ☑ `/store` action ข้อมูล flash reject → ไม่มี unhandled rejection + ราคาปกติ (กฎข้อ 54) + deps `idsKey` | `apps/storefront/src/modules/store/components/store-hits/index.tsx`, ใหม่ `src/fs-n2-store-hits-action-error.test.tsx`, ใหม่ `e2e/fs-n2-store-action-error.spec.ts` | ~15 + ~220 test | AC-371, AC-372 | PR เอกสารรอบ 62 | ✓ qa (การ์ด `/store` 375/1280 ขณะ action ล้ม — หน้าเปลี่ยนพฤติกรรม; evidence `docs/evidence/flash-sale/FS-N2/`) |
+| FS-N2 | ☑ #839 `/store` action ข้อมูล flash reject → ไม่มี unhandled rejection + ราคาปกติ (กฎข้อ 54) + deps `idsKey` | `apps/storefront/src/modules/store/components/store-hits/index.tsx`, ใหม่ `src/fs-n2-store-hits-action-error.test.tsx`, ใหม่ `e2e/fs-n2-store-action-error.spec.ts` | ~15 + ~220 test | AC-371, AC-372 | PR เอกสารรอบ 62 | ✓ qa (การ์ด `/store` 375/1280 ขณะ action ล้ม — หน้าเปลี่ยนพฤติกรรม; evidence `docs/evidence/flash-sale/FS-N2/`) |
 
 ∥ LINE-N9/N10/N11 (spec 11 รอบ 62) · ไม่มี task อื่นของรอบ 62 แตะ `store-hits/index.tsx`/`e2e/flash-sale-fs14.spec.ts`
 
