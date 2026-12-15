@@ -9,6 +9,7 @@ import LineCompleteForm from "@modules/line/components/line-complete-form"
 
 // LINE-6b (spec 11 กฎ 13c, 14, 16): `/<cc>/account/line/complete` — สมัครด้วย LINE เมื่อ LINE ไม่ส่งอีเมล (ยังไม่มี session จึงอยู่ใน slot @login)
 // ไม่มี cookie `_line_pending` (หมดอายุ 600 วิ/เปิดตรง) → หน้า login `line_error=expired`; ปิด LINE → 404
+// LINE-N11 (กฎ 26): class รากเดียวกับ LoginTemplate → ฟอร์มอยู่ตำแหน่ง/ความกว้างเดียวกับฟอร์ม login ในคอลัมน์ขวาของ AccountLayout
 export const metadata: Metadata = {
   title: "สมัครสมาชิกด้วย LINE",
   robots: { index: false, follow: false },
@@ -27,7 +28,7 @@ export default async function LineCompletePage({ params, searchParams }: Props) 
 
   const returnTo = (await searchParams)[RETURN_TO_PARAM]
   return (
-    <div className="w-full flex justify-center px-8 py-12">
+    <div className="w-full flex flex-col items-start px-8 py-8">
       {/* return_to ตรวจซ้ำใน server action (lineLoginDestination) — ไม่เชื่อค่าจาก URL */}
       <LineCompleteForm countryCode={countryCode} returnTo={typeof returnTo === "string" ? returnTo : null} />
     </div>

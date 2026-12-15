@@ -585,7 +585,7 @@ none — storefront + test อย่างเดียว; error/route เดิ
   แล้วกด `affiliate-line-complete-submit` → ถึง `/th/affiliate` เห็น `affiliate-header-name`, ไม่มี `affiliate-line-complete-error`, affiliate อีเมลนั้น = 1 แถว (admin API ผ่าน `adminHeaders`), ไม่มี cookie `_line_affiliate_pending`
   (ล้มบน develop: `affiliate-line-complete-error`); 375px และ 1280px; title ของ step/ข้อความ `expect` ไม่มี token/OTP/อีเมล (spec 07 กฎข้อ 30d4);
   (c) e2e เดิม `e2e/line-8a-portal.spec.ts` ผ่าน
-- AC-370 (LINE-N11, กฎ 26) e2e ใหม่ `apps/storefront/e2e/line-n11-complete-layout.spec.ts` (ตั้ง cookie `_line_pending`/`_line_affiliate_pending` ค่าใดก็ได้ด้วย `context.addCookies` — หน้าเช็กแค่มี cookie
+- AC-370 (LINE-N11, กฎ 26) ☑ e2e ใหม่ `apps/storefront/e2e/line-n11-complete-layout.spec.ts` (ตั้ง cookie `_line_pending`/`_line_affiliate_pending` ค่าใดก็ได้ด้วย `context.addCookies` — หน้าเช็กแค่มี cookie
   และเลือกขั้นจากอีเมลใน token: ค่าที่ไม่ใช่ JWT = ขั้นอีเมล) ที่ 1280px และ 375px:
   (1) `boundingBox().x` ของ `line-complete-form` บน `/th/account/line/complete` ต่างจาก `login-page` บน `/th/account` (ไม่มี session) ≤ 1px และความกว้างเท่ากัน ≤ 1px (ล้มบน develop ที่ 1280);
   (2) `/th/affiliate/line/complete`: กลางของ `affiliate-line-complete-form` ห่างจากกลาง `document.documentElement.clientWidth` ≤ 1px ที่ 1280 (กันถอย — ผ่านบน develop);
@@ -608,7 +608,7 @@ none — storefront + test อย่างเดียว; error/route เดิ
 |---|---|---|---|---|---|---|
 | LINE-N9 | unit ของ `lockLineSignup`/`guardLineSignupEmail` (test อย่างเดียว — กฎ 22) | ใหม่ `apps/backend/src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts` | ~200 test | AC-367 | PR เอกสารรอบ 62 | — ∥ |
 | LINE-N10 | portal กู้ต่อเมื่อกดยืนยัน OTP/สมัครซ้ำหลังสำเร็จแต่ response หาย (กฎ 25) | `apps/storefront/src/lib/data/affiliate-portal.ts` (`confirmAffiliateLineEmailCode`, `registerAffiliateWithLine` + helper ในไฟล์), ใหม่ `src/lib/data/line-n10-portal-recover.test.ts`, ใหม่ `e2e/line-n10-portal-otp-recover.spec.ts` | ~70 + ~320 test | AC-368, AC-369 | PR เอกสารรอบ 62 | ✓ qa (ลูกค้าเห็นผลเปลี่ยน: จาก error เป็นเข้าขั้นถัดไป/เข้า portal; evidence `docs/evidence/line-login/LINE-N10/`) ∥ |
-| LINE-N11 | หน้า `account/line/complete` วางฟอร์มตำแหน่งเดียวกับฟอร์ม login (กฎ 26) | `apps/storefront/src/app/[countryCode]/(main)/account/@login/line/complete/page.tsx`, ใหม่ `e2e/line-n11-complete-layout.spec.ts` | ~5 + ~90 test | AC-370 | PR เอกสารรอบ 62 | ✓ qa (375/1280 ร้าน + portal; evidence `docs/evidence/line-login/LINE-N11/`) ∥ |
+| LINE-N11 | ☑ หน้า `account/line/complete` วางฟอร์มตำแหน่งเดียวกับฟอร์ม login (กฎ 26) | `apps/storefront/src/app/[countryCode]/(main)/account/@login/line/complete/page.tsx`, ใหม่ `e2e/line-n11-complete-layout.spec.ts` | ~5 + ~90 test | AC-370 | PR เอกสารรอบ 62 | ✓ qa (375/1280 ร้าน + portal; evidence `docs/evidence/line-login/LINE-N11/`) ∥ |
 
 - ลำดับ: ทั้งสามตัว ∥ กัน และ ∥ FS-N2 (spec 03) — ไฟล์โค้ด/test ไม่ทับกัน (N9 backend test ไฟล์ใหม่; N10 `affiliate-portal.ts` + ไฟล์ใหม่; N11 `account/@login/line/complete/page.tsx` + ไฟล์ใหม่;
   FS-N2 `store-hits/index.tsx` + ไฟล์ใหม่); ไฟล์ร่วมมีแค่การติ๊ก AC/แถวใน spec นี้ (AC-367–370 ติดกัน — sync เก็บทุกฝั่ง)
