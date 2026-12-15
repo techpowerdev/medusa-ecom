@@ -552,7 +552,7 @@ none — storefront + test อย่างเดียว; error/route เดิ
     (เหตุผลที่ไม่เลือก "กลางจอ": ต้องดึงหน้าออกจาก grid ของ `AccountLayout` — แก้ layout ร่วมหรือใช้ margin ติดลบผูกกับ 240px)
 
 ### Acceptance criteria (รอบ 62)
-- AC-367 (LINE-N9, กฎ 22) unit backend ใหม่ `apps/backend/src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts` (test อย่างเดียว — ถ้าพบพฤติกรรมไม่ตรงกฎ 22 ให้หยุดและรายงาน planner
+- AC-367 (LINE-N9, กฎ 22) ☑ unit backend ใหม่ `apps/backend/src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts` (test อย่างเดียว — ถ้าพบพฤติกรรมไม่ตรงกฎ 22 ให้หยุดและรายงาน planner
   ไม่แก้ `line-signup-guard.ts` ใน PR นี้) · `req.scope.resolve` mock คืน Auth (`retrieveAuthIdentity`), Locking (`execute` ที่ test คุมเอง), logger; `res` = `EventEmitter` ที่มี `destroyed`/`writableFinished`;
   ผ่าน `guardLineSignupEmail` ของจริงก่อน `lockLineSignup` (WeakMap เดียวกัน):
   (1) identity emailpass อย่างเดียว / ไม่มี `auth_identity_id` → `next()` 1 ครั้งไม่มีอาร์กิวเมนต์ และไม่เรียก `execute`;
@@ -606,7 +606,7 @@ none — storefront + test อย่างเดียว; error/route เดิ
 ### Tasks (รอบ 62)
 | Task | งาน | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| LINE-N9 | unit ของ `lockLineSignup`/`guardLineSignupEmail` (test อย่างเดียว — กฎ 22) | ใหม่ `apps/backend/src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts` | ~200 test | AC-367 | PR เอกสารรอบ 62 | — ∥ |
+| LINE-N9 | ☑ unit ของ `lockLineSignup`/`guardLineSignupEmail` (test อย่างเดียว — กฎ 22) | ใหม่ `apps/backend/src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts` | ~200 test | AC-367 | PR เอกสารรอบ 62 | — ∥ |
 | LINE-N10 | portal กู้ต่อเมื่อกดยืนยัน OTP/สมัครซ้ำหลังสำเร็จแต่ response หาย (กฎ 25) | `apps/storefront/src/lib/data/affiliate-portal.ts` (`confirmAffiliateLineEmailCode`, `registerAffiliateWithLine` + helper ในไฟล์), ใหม่ `src/lib/data/line-n10-portal-recover.test.ts`, ใหม่ `e2e/line-n10-portal-otp-recover.spec.ts` | ~70 + ~320 test | AC-368, AC-369 | PR เอกสารรอบ 62 | ✓ qa (ลูกค้าเห็นผลเปลี่ยน: จาก error เป็นเข้าขั้นถัดไป/เข้า portal; evidence `docs/evidence/line-login/LINE-N10/`) ∥ |
 | LINE-N11 | หน้า `account/line/complete` วางฟอร์มตำแหน่งเดียวกับฟอร์ม login (กฎ 26) | `apps/storefront/src/app/[countryCode]/(main)/account/@login/line/complete/page.tsx`, ใหม่ `e2e/line-n11-complete-layout.spec.ts` | ~5 + ~90 test | AC-370 | PR เอกสารรอบ 62 | ✓ qa (375/1280 ร้าน + portal; evidence `docs/evidence/line-login/LINE-N11/`) ∥ |
 
