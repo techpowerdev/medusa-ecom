@@ -1,5 +1,5 @@
 # 11 LINE Login + auto login ใน LIFF — customer และ affiliate
-Status: done (ปิดรอบ 61 2026-12-14 — LINE-N4 ☑ #827, LINE-N5..N8 ☑ #831/#826/#828/#830 ใน train #832, เอกสาร #824 — หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์; ADR-049 accepted 2026-12-14) · รอบ 60 done 2026-12-13 — 18 task ☑ #805–#822, เอกสาร #804, #823; ADR-048 accepted 2026-12-12 · LINE-N3 (follow-up Q-R60-C1) ☑ #822 ·
+Status: รอบ 62 draft 2026-12-15 (LINE-N9..N11 — หัวข้อ "Follow-up รอบ 62" ท้ายไฟล์) · done (ปิดรอบ 61 2026-12-14 — LINE-N4 ☑ #827, LINE-N5..N8 ☑ #831/#826/#828/#830 ใน train #832, เอกสาร #824 — หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์; ADR-049 accepted 2026-12-14) · รอบ 60 done 2026-12-13 — 18 task ☑ #805–#822, เอกสาร #804, #823; ADR-048 accepted 2026-12-12 · LINE-N3 (follow-up Q-R60-C1) ☑ #822 ·
 smoke test กับ LINE จริง (`production.md` — LINE-11) ยังไม่ทำ · ยังไม่ release (owner 2026-12-13 Q-R60-C2)
 Goal (owner's words): "เพิ่มการสมัคร/ล็อกอินด้วย LINE Login (เว็บ browser) และ auto login ใน LIFF (เปิดผ่าน LINE OA) สำหรับ customer และ affiliate
 ตาม best practice ของ Medusa v2 — ไม่แตะแอดมิน (actor `user` ยังใช้ emailpass อย่างเดียว)"
@@ -493,3 +493,127 @@ none — คำตัดสิน owner 2026-12-14: ~~Q-R61-2~~ = (ก) ไม�
 - ~~**Q-R61-5**~~ (LINE-N8 พบระหว่าง build 2026-12-14) กฎ 24 สันนิษฐานว่ากดยืนยันซ้ำได้ `LINE_EMAIL_NOT_ALLOWED` แต่ backend จริงตอบ `LINE_EMAIL_VERIFICATION_INVALID` (กฎ 7c "ใช้แล้ว → INVALID",
   AC-346 (3); `findActiveLineEmailVerificationStep` ตอบ INVALID ก่อนถึงกฎ 7a): (ก) storefront อย่างเดียว — กู้เมื่อได้ INVALID ด้วย (refresh เพิ่ม 1 ครั้งต่อการกรอกรหัสผิด) แก้กฎ 24/24d + AC-366;
   (ข) backend ตรวจกฎ 7a ก่อนหาแถว OTP (ขัดกฎ 7c/AC-346 (3)); (ค) กู้ที่ `requestLineEmailCode` ด้วย — owner 2026-12-14 = **(ก)**
+
+## Follow-up รอบ 62 (owner อนุมัติ 2026-12-15 — backlog "ปิดรอบ 61")
+Status: draft (2026-12-15) · ตรวจบน develop `0fc0b9dc` · เลขกฎต่อจากกฎ 24 · AC-367–370 · ไม่มี ADR ใหม่ (ไม่มีทางเลือกเชิงสถาปัตยกรรม — ทำตามแบบกฎ 24/ADR-049 เดิม)
+Goal (owner's words — ผ่าน session หลัก 2026-12-15): รอบ 62 จาก backlog "ปิดรอบ 61" — A. portal ทางเดียวกับ LINE-N8, C. LINE-N9 unit ของ middleware lock สมัคร customer,
+D(2) ฟอร์ม `line/complete` ที่ 1280px เยื้องขวา — D(1) FS-N2 อยู่ใน spec 03 หัวข้อ "Follow-up รอบ 62"
+Out of scope: กลุ่ม C (ย้าย helper line-email, `mapLockFailure` ซ้ำ, integration `AFFILIATE_EMAIL_EXISTS`, รวม decode JWT `actorIdFromToken`/`lineIdentityFromToken`) — owner ให้ทำหลัง smoke test LINE;
+backend ทุกไฟล์ (LINE-N9 เป็น test อย่างเดียว); portal: refresh หลังยืนยัน OTP **สำเร็จ**แล้วล้ม (`token_refresh_failed` → `line_error=failed` คงเดิม — ล็อกอิน LINE ใหม่ได้ identity ที่มีอีเมลแล้วไปขั้นชื่อ + รหัสแนะนำ);
+กดยืนยัน OTP พร้อมกันสองครั้ง (review #830 — คงใน backlog); ตำแหน่งฟอร์มของ portal (ตรงกลางหน้าอยู่แล้ว — LINE-N11 แค่กันถอย)
+
+### สิ่งที่พบจากโค้ด (planner — develop `0fc0b9dc`)
+- portal **ไม่ได้**สร้าง affiliate ตอนยืนยัน OTP (ต่างจากร้าน): `confirmAffiliateLineEmailCode` (`lib/data/affiliate-portal.ts:407-432`) ยืนยัน → refresh → pending ใหม่ → กลับ `affiliate/line/complete`
+  ซึ่งเลือกขั้นจากอีเมลใน pending token (`app/.../affiliate/line/complete/page.tsx:38-46`) → ขั้นชื่อ + รหัสแนะนำ (`registerAffiliateWithLine` `:435-469`) จึงมีสองจุดที่ "สำเร็จแล้วแต่ response หาย" ทำให้ค้าง:
+  - (P1) ขั้นรหัส: confirm สำเร็จฝั่ง backend แต่ storefront ได้ error (network/timeout) → กดยืนยันซ้ำได้ 400 `LINE_EMAIL_VERIFICATION_INVALID` (OTP ใช้แล้ว — กฎ 7c) ที่ช่องรหัส;
+    reload ยังเป็นขั้นอีเมล (pending token เดิมไม่มีอีเมล) และขอรหัสใหม่ได้ `LINE_EMAIL_NOT_ALLOWED` (กฎ 7a) — ทางออกเดียวคือล็อกอิน LINE ใหม่
+  - (P2) ขั้นชื่อ + รหัสแนะนำ: `/affiliate/register` สำเร็จแต่ response หาย → กดซ้ำได้ 400 `invalid_data` **ไม่มี code** ข้อความ "Request already authenticated as an affiliate."
+    (`validateAffiliateKeyUnsetStep` — กฎ 21a; route guard `:14-19` ไม่ทำงานเพราะ pending token ไม่มี `actor_id`) → storefront ตกกิ่ง generic `:453-455`
+    "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว…" (ผิดความจริง — สมัครแล้ว)
+  - `/affiliate/register` ที่ล้ม 5xx ก่อนสร้าง (ไม่สำเร็จจริง) กดซ้ำได้อยู่แล้ว — backend อ่านอีเมลจาก DB (กฎ 9)
+- token ที่ refresh ของ actor `affiliate` มี `actor_id` เมื่อ identity มี `app_metadata.affiliate_id` (route refresh ของ Medusa ออก token จาก identity ใน DB — แบบกฎ 24); portal ตรวจ affiliate ด้วย
+  `GET /affiliate/me` อยู่แล้ว (`loginAffiliateWithLine` `:346-358`) จึง**ไม่ต้อง decode JWT เพิ่ม** (การรวม decode เป็นกลุ่ม C)
+- unit เดิม `affiliate-line.test.ts` mock `medusaFetch` แบบ `mockRejectedValueOnce` → call ถัดไป (refresh ใหม่) ได้ `undefined` → ผลของ refresh ที่ไม่มี `token` เป็น string ต้องนับเป็น "refresh ล้ม" (กฎ 25c)
+- ร้าน `account/line/complete` อยู่ใน slot `@login` ของ `account/layout.tsx` → `AccountLayout` (`modules/account/templates/account-layout.tsx:20`) เป็น grid `small:grid-cols-[240px_1fr]`
+  ที่คอลัมน์ซ้ายว่างเมื่อไม่มี session; หน้า complete ใช้ `w-full flex justify-center px-8 py-12` → ฟอร์มอยู่กลางคอลัมน์ขวา (ที่ 1280 กลางฟอร์ม ≈ x 760 vs กลางจอ 640 — ภาพ
+  `docs/evidence/line-login/LINE-N8/03-ac366-code-step-desktop1280.png`) ส่วนหน้า login ใน slot เดียวกัน (`login-template.tsx:63` `w-full flex flex-col items-start px-8 py-8`) วางฟอร์มชิดซ้ายของคอลัมน์ขวา
+  (กลางฟอร์ม ≈ 616 ใกล้กลางจอ) · portal `affiliate/line/complete` อยู่ใต้ `affiliate/layout.tsx` ที่ไม่มี grid → ฟอร์มอยู่กลางจอ (ไม่เยื้อง — อ่านจากโค้ด; LINE-N11 วัดยืนยัน)
+- `lockLineSignup` (`api/store/customers/line-signup-guard.ts:53-87`) ตรงกับกฎ 22 ตามที่อ่าน — ยังไม่มี unit (LINE-N9)
+- คอมเมนต์ที่ backlog ระบุว่าอ้าง `LINE_EMAIL_NOT_ALLOWED` ผิด (`line-login-messages.ts:64`, `line-auth.test.ts:372`) **แก้แล้วบน develop** (อ้าง `LINE_EMAIL_VERIFICATION_INVALID`) — ไม่มี task
+
+### What Medusa already gives us (รอบ 62)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| token ที่มีข้อมูล identity ล่าสุด (portal) | `POST /auth/token/refresh` (actor `affiliate`) | use as-is — แบบกฎ 24 |
+| ตรวจว่า token เป็น affiliate แล้ว | — (route ของเรา `GET /affiliate/me` — spec 05) | use as-is (ทางเดียวกับ `loginAffiliateWithLine`) |
+| layout หน้า login/บัญชี | `AccountLayout`/`LoginTemplate` ของ Next.js Starter | use as-is — หน้า complete ใช้ class ราก**เดียวกับ** `LoginTemplate` (ไม่แก้ layout ที่ใช้ร่วม) |
+| ทดสอบ middleware | jest + mock (ไม่มีของ Medusa สำหรับ unit middleware) | custom test เท่านั้น |
+
+### Data model / Workflows / API routes / Admin UI
+none — storefront + test อย่างเดียว; error/route เดิมทั้งหมด
+
+### Business rules (รอบ 62)
+25. (LINE-N10 — portal ทางเดียวกับกฎ 24; storefront อย่างเดียว `lib/data/affiliate-portal.ts`)
+    - 25a ขั้นรหัส (`confirmAffiliateLineEmailCode`): confirm ตอบ 400 `invalid_data` code `LINE_EMAIL_VERIFICATION_INVALID` หรือ `LINE_EMAIL_NOT_ALLOWED` → `POST /auth/token/refresh`
+      ด้วย pending token ของ affiliate **ครั้งเดียว** แล้วตัดสินตาม 25c ข้อ (1) → (2) → (3)
+    - 25b ขั้นชื่อ + รหัสแนะนำ (`registerAffiliateWithLine`): `/affiliate/register` ล้มด้วย 400 `invalid_data` ที่ `lineErrorCode` = null และไม่ใช่คำสงวน (`isAffiliateReservedCodeError`) หรืออีเมลซ้ำ
+      (`isAffiliateEmailExistsError`) — คือกิ่งที่ develop แสดงข้อความ generic (รวม P2) → refresh ครั้งเดียว แล้วตัดสินตาม 25c ข้อ (1) และ (3) เท่านั้น (ไม่ใช้ข้อ 2 — อยู่ขั้นชื่อแล้ว);
+      ไม่เทียบข้อความ "Request already authenticated…" (เป็น error ของเราที่ไม่มี code — ไม่เพิ่มรายการ `UNCODED_MEDUSA_ERRORS` ซึ่งไว้สำหรับ Medusa core ตาม ADR-028)
+    - 25c ตัดสินผลจาก token ใหม่: (1) `GET /affiliate/me` ด้วย token ใหม่ 200 → `setSession(token ใหม่)` → ลบ pending ของ affiliate → redirect ปลายทาง (`lineLoginDestination` + `return_to` ของฟอร์ม);
+      (2) `/affiliate/me` ตอบ 401 และ `lineIdentityFromToken(token ใหม่).email` มีค่า → `setLinePendingToken(token ใหม่, "affiliate")` → redirect `completePath` (ขั้นชื่อ + รหัสแนะนำ — เท่ากับทางสำเร็จเดิม;
+      ไม่ตั้ง session); (3) refresh ตอบ 401 → `expireLineSignup(cc)` (`line_error=expired`); refresh ล้มแบบอื่น/network/ผลไม่มี `token` เป็น string ไม่ว่าง, `/affiliate/me` ล้มที่ไม่ใช่ 401,
+      หรือไม่ผ่าน (1)/(2) → ผลเดิมของ error ต้นทาง (25a: `lineFormError` ของ code นั้น — INVALID ที่ช่องรหัส, NOT_ALLOWED ระดับฟอร์ม; 25b: `{ error: <ข้อความ generic เดิม>, values }`) ไม่วน
+    - 25d error อื่นทำแบบเดิมไม่ refresh: confirm code อื่น (`…_EXPIRED`, `…_LOCKED`, `LINE_LINK_BUSY`, 401) · register 401, คำสงวน, อีเมลซ้ำ, error ที่มี code ของ LINE, status อื่นที่ไม่ใช่ 400;
+      log เฉพาะประเภทเหตุ `otp_confirm_recovered`/`otp_confirm_recover_failed` (25a) และ `affiliate_register_recovered`/`affiliate_register_recover_failed` (25b) — ไม่มีอีเมล/token (กฎ 6)
+    - 25e helper กู้ต่อเป็นฟังก์ชันที่ไม่ export ในไฟล์เดียวกัน (ผู้ใช้ 2 ที่ในไฟล์นี้); ไม่ decode JWT เพื่อหา `actor_id` (ใช้ `/affiliate/me`); ไม่แตะ `lib/data/line-auth.ts`
+26. (LINE-N11 — qa #830) หน้า `account/line/complete` ของร้าน (`app/[countryCode]/(main)/account/@login/line/complete/page.tsx`) ใช้ class รากเดียวกับ `LoginTemplate`
+    (`w-full flex flex-col items-start px-8 py-8`) → ฟอร์ม `line-complete-form` อยู่ตำแหน่งเดียวกับฟอร์ม login (`login-page`) ทุกความกว้าง — ผู้ใช้มาจากหน้า login/หน้า LINE จึงไม่กระโดดซ้ายขวา;
+    ไม่แก้ `AccountLayout`/`LoginTemplate` (ใช้ร่วมกับหน้าบัญชี/หน้า login — กระทบ e2e layout หลายไฟล์) และไม่สร้าง component ใหม่ (ผู้ใช้ที่เดียว) · portal ไม่เปลี่ยน
+    (เหตุผลที่ไม่เลือก "กลางจอ": ต้องดึงหน้าออกจาก grid ของ `AccountLayout` — แก้ layout ร่วมหรือใช้ margin ติดลบผูกกับ 240px)
+
+### Acceptance criteria (รอบ 62)
+- AC-367 (LINE-N9, กฎ 22) unit backend ใหม่ `apps/backend/src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts` (test อย่างเดียว — ถ้าพบพฤติกรรมไม่ตรงกฎ 22 ให้หยุดและรายงาน planner
+  ไม่แก้ `line-signup-guard.ts` ใน PR นี้) · `req.scope.resolve` mock คืน Auth (`retrieveAuthIdentity`), Locking (`execute` ที่ test คุมเอง), logger; `res` = `EventEmitter` ที่มี `destroyed`/`writableFinished`;
+  ผ่าน `guardLineSignupEmail` ของจริงก่อน `lockLineSignup` (WeakMap เดียวกัน):
+  (1) identity emailpass อย่างเดียว / ไม่มี `auth_identity_id` → `next()` 1 ครั้งไม่มีอาร์กิวเมนต์ และไม่เรียก `execute`;
+  (2) identity LINE มีอีเมล → `execute` ถูกเรียกด้วย key `auth-link:<id>` และ `{ timeout: 5, expire: 30 }`; job เรียก `next()` 1 ครั้ง; promise ของ job ยังไม่ settle จนกว่า `res` emit `finish` — และกรณีแยก emit `close` ก่อน
+    `finish` (client ตัดหลังส่งต่อ) → settle ครั้งเดียว ไม่ throw; promise ที่ middleware คืน resolve;
+  (3) (กฎ 22c ก่อน `next()`) `execute` reject โดยไม่เรียก job ด้วย `Error("Timed-out acquiring lock.")` → `next` 1 ครั้งด้วย error `type` `invalid_data` code `LINE_LINK_BUSY` + logger.warn `[line-signup] lock_timeout`;
+    ด้วย `Error("Failed to acquire lock for key auth-link:x")` → เหมือนกันแต่ log `lock_unavailable`; ด้วย `Error("boom")` → `next` 1 ครั้งด้วย error object เดิม (ทาง 500 ตามกฎ 22c);
+  (4) (กฎ 22c หลัง `next()`) `execute` เรียก job (job เรียก `next()`) แล้ว reject (จำลอง renewal abort) → promise ที่ middleware คืน **resolve** (ไม่ reject), `next` ถูกเรียกรวม 1 ครั้ง (จาก job, ไม่มีอาร์กิวเมนต์),
+    logger.warn `[line-signup] signup_lock_lost` และไม่มี log ที่มีอีเมล/token ของ fixture;
+  (5) (กฎ 22d) client ตัดระหว่างรอ lock: `res.destroyed = true` (และกรณีแยก `writableFinished = true`) ก่อน `execute` เรียก job → job resolve ทันที, **ไม่เรียก `next`**, middleware resolve;
+  (6) guard 7d: identity LINE ไม่มีอีเมล → `next` ด้วย code `LINE_EMAIL_NOT_VERIFIED` และ `lockLineSignup` ต่อจากนั้นไม่เรียก `execute` (กฎ 22b)
+- AC-368 (LINE-N10, กฎ 25) unit Vitest ใหม่ `apps/storefront/src/lib/data/line-n10-portal-recover.test.ts` (mock แบบ `affiliate-line.test.ts`: `medusaFetch`, `sdk.client.fetch` ของ `/affiliate/me`, cookies, `redirect`) — **ล้มบน develop** ก่อน:
+  (1) ทั้ง confirm ได้ `LINE_EMAIL_VERIFICATION_INVALID` และ `LINE_EMAIL_NOT_ALLOWED`: refresh → `{ token: fresh }` + `/affiliate/me` 200 → `_affiliate_jwt` = fresh, ลบ pending (`"affiliate"`), `redirect` `/th/affiliate`
+    (และปลายทางตาม `return_to` ที่ปลอดภัยเมื่อส่งมา), ไม่เรียก `/affiliate/register`;
+  (2) refresh → fresh ที่ `user_metadata.email` มีค่า + `/affiliate/me` 401 → `setLinePendingToken(fresh, "affiliate")`, `redirect` `/th/affiliate/line/complete` (คง `return_to`), ไม่ตั้ง `_affiliate_jwt`, ไม่ลบ pending;
+  (3) refresh 401 → `redirect` `/th/affiliate/login?line_error=expired` + ลบ pending; refresh 500 / network / resolve เป็น `undefined` / fresh ไม่มีอีเมลและ `/affiliate/me` 401 / `/affiliate/me` 500 →
+    ผลเท่ากับ develop ของ code นั้น (INVALID = `{ state: "invalid", fieldErrors: { code: LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_VERIFICATION_INVALID } }`, NOT_ALLOWED = `{ state: "error", error: LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_NOT_ALLOWED }`)
+    และ refresh ถูกเรียก 1 ครั้ง;
+  (4) confirm ได้ `LINE_EMAIL_VERIFICATION_EXPIRED`/`_LOCKED`/`LINE_LINK_BUSY` → ไม่เรียก refresh ผลเท่า develop;
+  (5) register: `/affiliate/register` 400 `invalid_data` ไม่มี code ข้อความ "Request already authenticated as an affiliate." → refresh → `/affiliate/me` 200 → `_affiliate_jwt` = fresh, ลบ pending, `redirect` ปลายทาง;
+    `/affiliate/me` 401 หรือ refresh ล้ม → `{ error: <ข้อความ generic เดิม>, values }` และ refresh 1 ครั้ง; "Affiliate with code: …" (รหัสซ้ำ) + `/affiliate/me` 401 → ข้อความ generic เดิม;
+    register 401 / `AFFILIATE_CODE_RESERVED` / อีเมลซ้ำทั้งสองแบบ / `LINE_EMAIL_NOT_VERIFIED` → ไม่เรียก refresh ผลเท่า develop;
+  (6) `console.warn` ทุกครั้งไม่มีอีเมล/token ของ fixture; (7) `affiliate-line.test.ts` และ `line-n8-confirm-recover.test.ts` เดิมผ่าน**โดยไม่แก้**
+- AC-369 (LINE-N10, กฎ 25) e2e ใหม่ `apps/storefront/e2e/line-n10-portal-otp-recover.spec.ts` (stub LIFF + mock verify แบบ `line-8a-portal.spec.ts`; อ่าน cookie `_line_affiliate_pending` และ OTP จาก notification
+  ด้วยวิธีเดียวกับ `line-n8-otp-confirm-recover.spec.ts`):
+  (a) LINE ใหม่ไม่มีอีเมล → `/th/affiliate/line` → `affiliate-line-complete-form` ส่งอีเมล → test เรียก `POST /affiliate/line-email/confirm` ตรงด้วย pending token + OTP (จำลอง response หาย)
+  → กรอก OTP เดิมใน `line-complete-code-input` แล้วกด `line-complete-submit` → เห็น `affiliate-line-register-form` และ `affiliate-line-complete-email` = อีเมลนั้น ไม่มี `line-complete-code-input-error`/`line-complete-submit-error`
+  (ล้มบน develop: ได้ `line-complete-code-input-error`);
+  (b) ต่อจาก (a): test เรียก `POST /affiliate/register` ตรงด้วย pending token ปัจจุบัน (อ่าน cookie ใหม่) + ชื่อ/รหัส → 200 (จำลอง response หาย) → กรอก `affiliate-line-complete-name`/`affiliate-line-complete-code`
+  แล้วกด `affiliate-line-complete-submit` → ถึง `/th/affiliate` เห็น `affiliate-header-name`, ไม่มี `affiliate-line-complete-error`, affiliate อีเมลนั้น = 1 แถว (admin API ผ่าน `adminHeaders`), ไม่มี cookie `_line_affiliate_pending`
+  (ล้มบน develop: `affiliate-line-complete-error`); 375px และ 1280px; title ของ step/ข้อความ `expect` ไม่มี token/OTP/อีเมล (spec 07 กฎข้อ 30d4);
+  (c) e2e เดิม `e2e/line-8a-portal.spec.ts` ผ่าน
+- AC-370 (LINE-N11, กฎ 26) e2e ใหม่ `apps/storefront/e2e/line-n11-complete-layout.spec.ts` (ตั้ง cookie `_line_pending`/`_line_affiliate_pending` ค่าใดก็ได้ด้วย `context.addCookies` — หน้าเช็กแค่มี cookie
+  และเลือกขั้นจากอีเมลใน token: ค่าที่ไม่ใช่ JWT = ขั้นอีเมล) ที่ 1280px และ 375px:
+  (1) `boundingBox().x` ของ `line-complete-form` บน `/th/account/line/complete` ต่างจาก `login-page` บน `/th/account` (ไม่มี session) ≤ 1px และความกว้างเท่ากัน ≤ 1px (ล้มบน develop ที่ 1280);
+  (2) `/th/affiliate/line/complete`: กลางของ `affiliate-line-complete-form` ห่างจากกลาง `document.documentElement.clientWidth` ≤ 1px ที่ 1280 (กันถอย — ผ่านบน develop);
+  (3) ทั้งสองหน้าไม่มี scroll แนวนอน (`scrollWidth ≤ clientWidth`); (4) e2e เดิมที่อ้างหน้านี้ผ่าน: `e2e/line-6b-signup.spec.ts`, `e2e/line-n8-otp-confirm-recover.spec.ts`, `e2e/line-6c-liff-state.spec.ts`
+
+### Non-functional (รอบ 62)
+- LINE-N10 เพิ่ม request ต่อการกดที่ล้มในกิ่ง 25a/25b สูงสุด 2 ครั้ง (refresh + `/affiliate/me`) — ไม่วนซ้ำ; ไม่มี lock/infra ใหม่; backend ยังตัดสินสิทธิ์เอง (`/affiliate/register` อ่าน identity ใต้ lock — กฎ 21)
+- log มีแค่ประเภทเหตุ (กฎ 6)
+
+### Test plan (รอบ 62)
+| ระดับ | ไฟล์ | AC |
+|---|---|---|
+| unit backend | ใหม่ `src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts` | AC-367 |
+| unit Vitest | ใหม่ `src/lib/data/line-n10-portal-recover.test.ts` (+ เดิม `affiliate-line.test.ts`, `line-n8-confirm-recover.test.ts` ไม่แก้) | AC-368 |
+| e2e | ใหม่ `e2e/line-n10-portal-otp-recover.spec.ts` (+ เดิม `line-8a-portal.spec.ts`) | AC-369 |
+| e2e | ใหม่ `e2e/line-n11-complete-layout.spec.ts` (+ เดิม `line-6b-signup`, `line-n8-otp-confirm-recover`, `line-6c-liff-state`) | AC-370 |
+
+### Tasks (รอบ 62)
+| Task | งาน | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|---|---|---|---|---|---|---|
+| LINE-N9 | unit ของ `lockLineSignup`/`guardLineSignupEmail` (test อย่างเดียว — กฎ 22) | ใหม่ `apps/backend/src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts` | ~200 test | AC-367 | PR เอกสารรอบ 62 | — ∥ |
+| LINE-N10 | portal กู้ต่อเมื่อกดยืนยัน OTP/สมัครซ้ำหลังสำเร็จแต่ response หาย (กฎ 25) | `apps/storefront/src/lib/data/affiliate-portal.ts` (`confirmAffiliateLineEmailCode`, `registerAffiliateWithLine` + helper ในไฟล์), ใหม่ `src/lib/data/line-n10-portal-recover.test.ts`, ใหม่ `e2e/line-n10-portal-otp-recover.spec.ts` | ~70 + ~320 test | AC-368, AC-369 | PR เอกสารรอบ 62 | ✓ qa (ลูกค้าเห็นผลเปลี่ยน: จาก error เป็นเข้าขั้นถัดไป/เข้า portal; evidence `docs/evidence/line-login/LINE-N10/`) ∥ |
+| LINE-N11 | หน้า `account/line/complete` วางฟอร์มตำแหน่งเดียวกับฟอร์ม login (กฎ 26) | `apps/storefront/src/app/[countryCode]/(main)/account/@login/line/complete/page.tsx`, ใหม่ `e2e/line-n11-complete-layout.spec.ts` | ~5 + ~90 test | AC-370 | PR เอกสารรอบ 62 | ✓ qa (375/1280 ร้าน + portal; evidence `docs/evidence/line-login/LINE-N11/`) ∥ |
+
+- ลำดับ: ทั้งสามตัว ∥ กัน และ ∥ FS-N2 (spec 03) — ไฟล์โค้ด/test ไม่ทับกัน (N9 backend test ไฟล์ใหม่; N10 `affiliate-portal.ts` + ไฟล์ใหม่; N11 `account/@login/line/complete/page.tsx` + ไฟล์ใหม่;
+  FS-N2 `store-hits/index.tsx` + ไฟล์ใหม่); ไฟล์ร่วมมีแค่การติ๊ก AC/แถวใน spec นี้ (AC-367–370 ติดกัน — sync เก็บทุกฝั่ง)
+- N10 ไม่แก้ `line-8a-portal.spec.ts`/`affiliate-line.test.ts`; N11 ไม่แก้ `line-6b-signup.spec.ts` (ถ้าต้องแก้ ให้ระบุใน PR และตัวที่ merge ทีหลัง sync)
+- ก่อน push: N10 รัน `e2e/line-8a-portal.spec.ts`, `e2e/line-8b-portal-profile-link.spec.ts` + ไฟล์ใหม่; N11 รัน spec ที่อ้าง `/account/line/complete` และ `login-page` ที่ 1280 (grep `e2e/`)
+
+### Open questions (รอบ 62)
+none — ตัดสินโดย planner (owner เปลี่ยนได้ก่อน merge): กฎ 25b กู้ขั้นสมัครด้วย (จุด P2 คือ "สมัคร affiliate ล้มแล้วกดซ้ำ" ตามถ้อยคำ backlog); กฎ 26 ตำแหน่ง = แนวเดียวกับฟอร์ม login
