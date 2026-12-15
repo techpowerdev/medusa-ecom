@@ -159,29 +159,35 @@ function useHitFlashPrices(regionId: string, productIds: string[]) {
     }
     let alive = true
     // FS-18 (กฎข้อ 23c): ยิงข้อมูล flash ด้วย variant ของชุดนี้เท่านั้น 1 ครั้ง; ชุดที่ถูกแทนแล้ว (alive = false) ไม่ยิง/ไม่ใช้ผล
-    listVariantIdsByProduct(idsKey.split(",")).then(async (byProduct) => {
-      if (!alive) {
-        return
-      }
-      // ไม่พบสินค้าของชุดนี้ → รู้แล้วว่าไม่มีราคา flash (ไม่ยิง action เปล่า และไม่ค้างราคาที่คงไว้)
-      const fresh = Object.keys(byProduct).length
-        ? cardFlashPrices(
-            await getActiveFlashSales(
-              regionId,
-              Object.values(byProduct).flat()
-            ),
-            byProduct,
-            Date.now()
-          )
-        : NO_PRICES
-      if (alive) {
-        setState((s) => (s.key === key ? { ...s, fresh } : s))
-      }
-    })
+    listVariantIdsByProduct(idsKey.split(","))
+      .then(async (byProduct) => {
+        if (!alive) {
+          return null
+        }
+        // ไม่พบสินค้าของชุดนี้ → รู้แล้วว่าไม่มีราคา flash (ไม่ยิง action เปล่า และไม่ค้างราคาที่คงไว้)
+        return Object.keys(byProduct).length
+          ? cardFlashPrices(
+              await getActiveFlashSales(
+                regionId,
+                Object.values(byProduct).flat()
+              ),
+              byProduct,
+              Date.now()
+            )
+          : NO_PRICES
+      })
+      // FS-N2 (กฎข้อ 54): การเรียก action จาก browser ล้ม (เช่น Failed to fetch) = ไม่มีราคา flash เหมือน backend ล่ม
+      // → ทุกการ์ดราคาปกติ ไม่คงราคาที่ยืนยันไม่ได้ และไม่ปล่อย unhandled rejection; ชุดที่ถูกแทนแล้วไม่แตะ state
+      .catch(() => NO_PRICES)
+      .then((fresh) => {
+        if (alive && fresh) {
+          setState((s) => (s.key === key ? { ...s, fresh } : s))
+        }
+      })
     return () => {
       alive = false
     }
-  }, [regionId, key])
+  }, [regionId, idsKey, key])
 
   return state.key === key ? state.fresh ?? state.kept : NO_PRICES
 }

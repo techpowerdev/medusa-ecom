@@ -60,7 +60,7 @@ Depends "—" = เฉพาะ PR เอกสารรอบ 62 · ทุก�
 | LINE-N9 | 11 | unit middleware lock สมัคร customer (กฎ 22c/22d, map busy) — test อย่างเดียว | — | — | ☐ |
 | LINE-N10 | 11 | portal: กดยืนยัน OTP/สมัครซ้ำหลังสำเร็จแต่ response หาย → กู้ต่อ (กฎ 25) | — | ✓ | ☐ |
 | LINE-N11 | 11 | `account/line/complete` วางฟอร์มแนวเดียวกับฟอร์ม login (กฎ 26) | — | ✓ | ☐ |
-| FS-N2 | 03 | `/store` action flash ล้ม → ไม่มี unhandled rejection + ราคาปกติ + deps `idsKey` (กฎข้อ 54) | — | ✓ | ☐ |
+| FS-N2 | 03 | `/store` action flash ล้ม → ไม่มี unhandled rejection + ราคาปกติ + deps `idsKey` (กฎข้อ 54) | — | ✓ | ☑ |
 
 - ไฟล์: N9 backend test ใหม่ · N10 `lib/data/affiliate-portal.ts` · N11 `account/@login/line/complete/page.tsx` · FS-N2 `store-hits/index.tsx` (+ test/e2e ใหม่ของแต่ละตัว)
 - ตัดสินโดย planner (owner เปลี่ยนได้ก่อน merge): กฎ 25b กู้ขั้นสมัครด้วย · กฎ 26 แนวเดียวกับฟอร์ม login · กฎข้อ 54b ราคาปกติเมื่อ action ล้ม
