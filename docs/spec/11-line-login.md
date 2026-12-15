@@ -564,7 +564,7 @@ none — storefront + test อย่างเดียว; error/route เดิ
     logger.warn `[line-signup] signup_lock_lost` และไม่มี log ที่มีอีเมล/token ของ fixture;
   (5) (กฎ 22d) client ตัดระหว่างรอ lock: `res.destroyed = true` (และกรณีแยก `writableFinished = true`) ก่อน `execute` เรียก job → job resolve ทันที, **ไม่เรียก `next`**, middleware resolve;
   (6) guard 7d: identity LINE ไม่มีอีเมล → `next` ด้วย code `LINE_EMAIL_NOT_VERIFIED` และ `lockLineSignup` ต่อจากนั้นไม่เรียก `execute` (กฎ 22b)
-- AC-368 (LINE-N10, กฎ 25) unit Vitest ใหม่ `apps/storefront/src/lib/data/line-n10-portal-recover.test.ts` (mock แบบ `affiliate-line.test.ts`: `medusaFetch`, `sdk.client.fetch` ของ `/affiliate/me`, cookies, `redirect`) — **ล้มบน develop** ก่อน:
+- AC-368 (LINE-N10, กฎ 25) ☑ unit Vitest ใหม่ `apps/storefront/src/lib/data/line-n10-portal-recover.test.ts` (mock แบบ `affiliate-line.test.ts`: `medusaFetch`, `sdk.client.fetch` ของ `/affiliate/me`, cookies, `redirect`) — **ล้มบน develop** ก่อน:
   (1) ทั้ง confirm ได้ `LINE_EMAIL_VERIFICATION_INVALID` และ `LINE_EMAIL_NOT_ALLOWED`: refresh → `{ token: fresh }` + `/affiliate/me` 200 → `_affiliate_jwt` = fresh, ลบ pending (`"affiliate"`), `redirect` `/th/affiliate`
     (และปลายทางตาม `return_to` ที่ปลอดภัยเมื่อส่งมา), ไม่เรียก `/affiliate/register`;
   (2) refresh → fresh ที่ `user_metadata.email` มีค่า + `/affiliate/me` 401 → `setLinePendingToken(fresh, "affiliate")`, `redirect` `/th/affiliate/line/complete` (คง `return_to`), ไม่ตั้ง `_affiliate_jwt`, ไม่ลบ pending;
@@ -576,7 +576,7 @@ none — storefront + test อย่างเดียว; error/route เดิ
     `/affiliate/me` 401 หรือ refresh ล้ม → `{ error: <ข้อความ generic เดิม>, values }` และ refresh 1 ครั้ง; "Affiliate with code: …" (รหัสซ้ำ) + `/affiliate/me` 401 → ข้อความ generic เดิม;
     register 401 / `AFFILIATE_CODE_RESERVED` / อีเมลซ้ำทั้งสองแบบ / `LINE_EMAIL_NOT_VERIFIED` → ไม่เรียก refresh ผลเท่า develop;
   (6) `console.warn` ทุกครั้งไม่มีอีเมล/token ของ fixture; (7) `affiliate-line.test.ts` และ `line-n8-confirm-recover.test.ts` เดิมผ่าน**โดยไม่แก้**
-- AC-369 (LINE-N10, กฎ 25) e2e ใหม่ `apps/storefront/e2e/line-n10-portal-otp-recover.spec.ts` (stub LIFF + mock verify แบบ `line-8a-portal.spec.ts`; อ่าน cookie `_line_affiliate_pending` และ OTP จาก notification
+- AC-369 (LINE-N10, กฎ 25) ☑ e2e ใหม่ `apps/storefront/e2e/line-n10-portal-otp-recover.spec.ts` (stub LIFF + mock verify แบบ `line-8a-portal.spec.ts`; อ่าน cookie `_line_affiliate_pending` และ OTP จาก notification
   ด้วยวิธีเดียวกับ `line-n8-otp-confirm-recover.spec.ts`):
   (a) LINE ใหม่ไม่มีอีเมล → `/th/affiliate/line` → `affiliate-line-complete-form` ส่งอีเมล → test เรียก `POST /affiliate/line-email/confirm` ตรงด้วย pending token + OTP (จำลอง response หาย)
   → กรอก OTP เดิมใน `line-complete-code-input` แล้วกด `line-complete-submit` → เห็น `affiliate-line-register-form` และ `affiliate-line-complete-email` = อีเมลนั้น ไม่มี `line-complete-code-input-error`/`line-complete-submit-error`
@@ -607,7 +607,7 @@ none — storefront + test อย่างเดียว; error/route เดิ
 | Task | งาน | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
 | LINE-N9 | ☑ unit ของ `lockLineSignup`/`guardLineSignupEmail` (test อย่างเดียว — กฎ 22) | ใหม่ `apps/backend/src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts` | ~200 test | AC-367 | PR เอกสารรอบ 62 | — ∥ |
-| LINE-N10 | portal กู้ต่อเมื่อกดยืนยัน OTP/สมัครซ้ำหลังสำเร็จแต่ response หาย (กฎ 25) | `apps/storefront/src/lib/data/affiliate-portal.ts` (`confirmAffiliateLineEmailCode`, `registerAffiliateWithLine` + helper ในไฟล์), ใหม่ `src/lib/data/line-n10-portal-recover.test.ts`, ใหม่ `e2e/line-n10-portal-otp-recover.spec.ts` | ~70 + ~320 test | AC-368, AC-369 | PR เอกสารรอบ 62 | ✓ qa (ลูกค้าเห็นผลเปลี่ยน: จาก error เป็นเข้าขั้นถัดไป/เข้า portal; evidence `docs/evidence/line-login/LINE-N10/`) ∥ |
+| LINE-N10 | ☑ portal กู้ต่อเมื่อกดยืนยัน OTP/สมัครซ้ำหลังสำเร็จแต่ response หาย (กฎ 25) | `apps/storefront/src/lib/data/affiliate-portal.ts` (`confirmAffiliateLineEmailCode`, `registerAffiliateWithLine` + helper ในไฟล์), ใหม่ `src/lib/data/line-n10-portal-recover.test.ts`, ใหม่ `e2e/line-n10-portal-otp-recover.spec.ts` | ~70 + ~320 test | AC-368, AC-369 | PR เอกสารรอบ 62 | ✓ qa (ลูกค้าเห็นผลเปลี่ยน: จาก error เป็นเข้าขั้นถัดไป/เข้า portal; evidence `docs/evidence/line-login/LINE-N10/`) ∥ |
 | LINE-N11 | ☑ หน้า `account/line/complete` วางฟอร์มตำแหน่งเดียวกับฟอร์ม login (กฎ 26) | `apps/storefront/src/app/[countryCode]/(main)/account/@login/line/complete/page.tsx`, ใหม่ `e2e/line-n11-complete-layout.spec.ts` | ~5 + ~90 test | AC-370 | PR เอกสารรอบ 62 | ✓ qa (375/1280 ร้าน + portal; evidence `docs/evidence/line-login/LINE-N11/`) ∥ |
 
 - ลำดับ: ทั้งสามตัว ∥ กัน และ ∥ FS-N2 (spec 03) — ไฟล์โค้ด/test ไม่ทับกัน (N9 backend test ไฟล์ใหม่; N10 `affiliate-portal.ts` + ไฟล์ใหม่; N11 `account/@login/line/complete/page.tsx` + ไฟล์ใหม่;
