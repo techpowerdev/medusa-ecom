@@ -148,6 +148,8 @@ pnpm --filter storefront build && pnpm --filter storefront start
   jest หน่วยความจำเต็ม ไม่ใช่ test ล้ม)
 - `gh run rerun` run เก่าของ branch เดียวกัน **cancel run ของ head ใหม่** (concurrency group) → หลัง push ใหม่ห้าม rerun run ของ head เก่า (รอบ 61 #829);
   job ล้มที่ `playwright install-deps` เพราะ apt `packages.microsoft.com` ตอบ 403 = infra ไม่ใช่ test → rerun เฉพาะ job ของ head ปัจจุบัน และแจ้ง owner
+- merge ผ่าน train (owner อนุญาตถาวร) → ด่านคือ CI ของ PR train (ทุก job `SUCCESS`/`SKIPPED` + อ่าน flaky summary); check ของ PR ย่อยที่ถูก cancel
+  เพื่อหลีกทาง train ไม่นับ แต่ต้องระบุในข้อความแจ้ง owner ทุกครั้งว่า PR ย่อยไหนค้างสถานะ CANCELLED และ merge ผ่าน train ไหน (owner 2026-12-15 — #831 ใน train #832)
 - conflict ที่ `medusa-config.ts` / `src/api/middlewares.ts` ให้เก็บทั้งสองฝั่ง แล้วรัน `test:unit` + `build` + `typecheck`
   ก่อน push (เคย resolve ผิดจน module หลุด)
 
