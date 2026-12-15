@@ -1,6 +1,8 @@
-LINE-N9 (spec 11 กฎ 22b/22c/22d, AC-367) — ผลทดสอบ 2026-12-15 บน worktree branch test/LINE-N9-signup-lock-unit (ฐาน origin/develop 61f6ff7c)
+LINE-N9 (spec 11 กฎ 22a/22b/22c/22d, AC-367) — ผลทดสอบ 2026-12-15 บน worktree branch test/LINE-N9-signup-lock-unit (ฐาน origin/develop 61f6ff7c)
 task เป็น test อย่างเดียว: ไม่แก้ apps/backend/src/api/store/customers/line-signup-guard.ts — test ผ่านบนโค้ดเดิมทุกข้อ (ไม่พบพฤติกรรมไม่ตรงกฎ 22)
 next นับแยกต่อ middleware: guardNext (guardLineSignupEmail) กับ lockNext (lockLineSignup) เป็น jest.fn คนละตัว (nit review #835)
+แก้ตาม review #836 nit 1: เพิ่ม test identity ที่มีทั้ง line (ไม่มีอีเมล) + emailpass ต้องถูก lock (กฎ 22a) — mutation ของ reviewer
+(`line-signup-guard.ts:42` `if (line)` → `if (line && line.user_metadata?.email)`) เดิมผ่าน 11/11 ตอนนี้ล้ม (M27 ด้านล่าง)
 
 ## AC-367 unit: src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts
 PASS src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts
@@ -10,6 +12,7 @@ PASS src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts
       ✓ ไม่มี auth_identity_id: guard ไม่อ่าน identity, next() 1 ครั้งต่อ middleware, ไม่เรียก execute
     (2) identity LINE มีอีเมล → ถือ lock จน response จบ
       ✓ execute ด้วย key auth-link:<id> + { timeout: 5, expire: 30 }; job next() 1 ครั้ง; ไม่ settle จนกว่า finish
+      ✓ identity มีทั้ง line (ไม่มีอีเมล) และ emailpass → guard next() ไม่มีอาร์กิวเมนต์ และยังถือ lock auth-link:<id> (กฎ 22a)
       ✓ client ตัดหลังส่งต่อ: close ก่อน finish → settle ครั้งเดียว ไม่ throw, middleware resolve
     (3) กฎ 22c — รอ lock ไม่ได้ก่อน next()
       ✓ execute reject "Timed-out acquiring lock." → next 1 ครั้งด้วย invalid_data LINE_LINK_BUSY + warn "lock_timeout"
@@ -24,123 +27,134 @@ PASS src/api/store/customers/__tests__/line-signup-guard.unit.spec.ts
       ✓ identity LINE ไม่มีอีเมล → guard next ด้วย LINE_EMAIL_NOT_VERIFIED; lockLineSignup ต่อจากนั้นไม่เรียก execute
 
 Test Suites: 1 passed, 1 total
-Tests:       11 passed, 11 total
+Tests:       12 passed, 12 total
 Snapshots:   0 total
 
 ## พิสูจน์ว่า assertion จับโค้ดผิดได้ (mutation ชั่วคราวทีละจุดบน line-signup-guard.ts แล้วคืนไฟล์เดิม — git diff ของไฟล์โค้ดว่าง)
-## ผล: 26/26 mutation ทำให้ test ล้ม (สคริปต์ที่ใช้อยู่ใน scratchpad ไม่ commit)
+## ผล: 27/27 mutation ทำให้ test ล้ม (สคริปต์ที่ใช้อยู่ใน scratchpad ไม่ commit)
 
 M1 guard ตั้ง WeakMap ให้ทุก identity (ไม่เช็ก line)
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ identity emailpass อย่างเดียว: guard next() 1 ครั้ง, lock next() 1 ครั้ง ไม่มีอาร์กิวเมนต์, ไม่เรียก execute
 
 M2 lock ไม่เรียก next() เมื่อไม่ใช่ LINE
-  exit=1 (จับได้) Tests: 3 failed, 8 passed, 11 total
+  exit=1 (จับได้) Tests: 3 failed, 9 passed, 12 total
     ✕ identity emailpass อย่างเดียว: guard next() 1 ครั้ง, lock next() 1 ครั้ง ไม่มีอาร์กิวเมนต์, ไม่เรียก execute
     ✕ ไม่มี auth_identity_id: guard ไม่อ่าน identity, next() 1 ครั้งต่อ middleware, ไม่เรียก execute
     ✕ identity LINE ไม่มีอีเมล → guard next ด้วย LINE_EMAIL_NOT_VERIFIED; lockLineSignup ต่อจากนั้นไม่เรียก execute
 
 M3 key ผิด auth-lock:
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 2 failed, 10 passed, 12 total
     ✕ execute ด้วย key auth-link:<id> + { timeout: 5, expire: 30 }; job next() 1 ครั้ง; ไม่ settle จนกว่า finish
+    ✕ identity มีทั้ง line (ไม่มีอีเมล) และ emailpass → guard next() ไม่มีอาร์กิวเมนต์ และยังถือ lock auth-link:<id> (กฎ 22a)
 
 M4 timeout 10
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 2 failed, 10 passed, 12 total
     ✕ execute ด้วย key auth-link:<id> + { timeout: 5, expire: 30 }; job next() 1 ครั้ง; ไม่ settle จนกว่า finish
+    ✕ identity มีทั้ง line (ไม่มีอีเมล) และ emailpass → guard next() ไม่มีอาร์กิวเมนต์ และยังถือ lock auth-link:<id> (กฎ 22a)
 
 M5 expire 60
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 2 failed, 10 passed, 12 total
     ✕ execute ด้วย key auth-link:<id> + { timeout: 5, expire: 30 }; job next() 1 ครั้ง; ไม่ settle จนกว่า finish
+    ✕ identity มีทั้ง line (ไม่มีอีเมล) และ emailpass → guard next() ไม่มีอาร์กิวเมนต์ และยังถือ lock auth-link:<id> (กฎ 22a)
 
 M6 ไม่ฟัง finish
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 2 failed, 10 passed, 12 total
     ✕ execute ด้วย key auth-link:<id> + { timeout: 5, expire: 30 }; job next() 1 ครั้ง; ไม่ settle จนกว่า finish
+    ✕ identity มีทั้ง line (ไม่มีอีเมล) และ emailpass → guard next() ไม่มีอาร์กิวเมนต์ และยังถือ lock auth-link:<id> (กฎ 22a)
 
 M7 ไม่ฟัง close
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ client ตัดหลังส่งต่อ: close ก่อน finish → settle ครั้งเดียว ไม่ throw, middleware resolve
 
 M8 ไม่เช็ก destroyed
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ res.destroyed = true ก่อน execute เรียก job → job resolve ทันที, ไม่เรียก next, middleware resolve
 
 M9 ไม่เช็ก writableFinished
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ res.writableFinished = true ก่อน execute เรียก job → job resolve ทันที, ไม่เรียก next, middleware resolve
 
 M10 job ไม่เรียก next()
-  exit=1 (จับได้) Tests: 3 failed, 8 passed, 11 total
+  exit=1 (จับได้) Tests: 4 failed, 8 passed, 12 total
     ✕ execute ด้วย key auth-link:<id> + { timeout: 5, expire: 30 }; job next() 1 ครั้ง; ไม่ settle จนกว่า finish
+    ✕ identity มีทั้ง line (ไม่มีอีเมล) และ emailpass → guard next() ไม่มีอาร์กิวเมนต์ และยังถือ lock auth-link:<id> (กฎ 22a)
     ✕ client ตัดหลังส่งต่อ: close ก่อน finish → settle ครั้งเดียว ไม่ throw, middleware resolve
     ✕ job เรียก next() แล้ว execute reject (renewal abort) → middleware resolve, next รวม 1 ครั้ง, warn signup_lock_lost, ไม่ log อีเมล/token
 
 M11 job resolve ทันทีหลัง next (ไม่ถือ lock)
-  exit=1 (จับได้) Tests: 2 failed, 9 passed, 11 total
+  exit=1 (จับได้) Tests: 3 failed, 9 passed, 12 total
     ✕ execute ด้วย key auth-link:<id> + { timeout: 5, expire: 30 }; job next() 1 ครั้ง; ไม่ settle จนกว่า finish
+    ✕ identity มีทั้ง line (ไม่มีอีเมล) และ emailpass → guard next() ไม่มีอาร์กิวเมนต์ และยังถือ lock auth-link:<id> (กฎ 22a)
     ✕ client ตัดหลังส่งต่อ: close ก่อน finish → settle ครั้งเดียว ไม่ throw, middleware resolve
 
 M12 ไม่แยกกรณี started (next(error) ซ้ำหลัง route)
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ job เรียก next() แล้ว execute reject (renewal abort) → middleware resolve, next รวม 1 ครั้ง, warn signup_lock_lost, ไม่ log อีเมล/token
 
 M13 started แล้วไม่ return (ตกไป next(error))
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ job เรียก next() แล้ว execute reject (renewal abort) → middleware resolve, next รวม 1 ครั้ง, warn signup_lock_lost, ไม่ log อีเมล/token
 
 M14 started แล้ว rethrow (promise reject)
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ job เรียก next() แล้ว execute reject (renewal abort) → middleware resolve, next รวม 1 ครั้ง, warn signup_lock_lost, ไม่ log อีเมล/token
 
 M15 log signup_lock_lost พร้อม body
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ job เรียก next() แล้ว execute reject (renewal abort) → middleware resolve, next รวม 1 ครั้ง, warn signup_lock_lost, ไม่ log อีเมล/token
 
 M16 ไม่ map LOCK_FAILURE
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ execute reject "Failed to acquire lock for key auth-link:x" → next 1 ครั้งด้วย invalid_data LINE_LINK_BUSY + warn "lock_unavailable"
 
 M17 ไม่ map LOCK_TIMED_OUT
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ execute reject "Timed-out acquiring lock." → next 1 ครั้งด้วย invalid_data LINE_LINK_BUSY + warn "lock_timeout"
 
 M18 สลับชื่อ log lock_timeout/lock_unavailable
-  exit=1 (จับได้) Tests: 2 failed, 9 passed, 11 total
+  exit=1 (จับได้) Tests: 2 failed, 10 passed, 12 total
     ✕ execute reject "Timed-out acquiring lock." → next 1 ครั้งด้วย invalid_data LINE_LINK_BUSY + warn "lock_timeout"
     ✕ execute reject "Failed to acquire lock for key auth-link:x" → next 1 ครั้งด้วย invalid_data LINE_LINK_BUSY + warn "lock_unavailable"
 
 M19 busy error type NOT_ALLOWED
-  exit=1 (จับได้) Tests: 2 failed, 9 passed, 11 total
+  exit=1 (จับได้) Tests: 2 failed, 10 passed, 12 total
     ✕ execute reject "Timed-out acquiring lock." → next 1 ครั้งด้วย invalid_data LINE_LINK_BUSY + warn "lock_timeout"
     ✕ execute reject "Failed to acquire lock for key auth-link:x" → next 1 ครั้งด้วย invalid_data LINE_LINK_BUSY + warn "lock_unavailable"
 
 M20 busy error ไม่มี code
-  exit=1 (จับได้) Tests: 2 failed, 9 passed, 11 total
+  exit=1 (จับได้) Tests: 2 failed, 10 passed, 12 total
     ✕ execute reject "Timed-out acquiring lock." → next 1 ครั้งด้วย invalid_data LINE_LINK_BUSY + warn "lock_timeout"
     ✕ execute reject "Failed to acquire lock for key auth-link:x" → next 1 ครั้งด้วย invalid_data LINE_LINK_BUSY + warn "lock_unavailable"
 
 M21 error อื่นห่อเป็น error ใหม่ (ไม่ใช่ object เดิม)
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ execute reject Error('boom') → next 1 ครั้งด้วย error object เดิม (ทาง 500)
 
 M22 error อื่นถูก map เป็น LINE_LINK_BUSY
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ execute reject Error('boom') → next 1 ครั้งด้วย error object เดิม (ทาง 500)
 
 M23 guard ไม่ตอบ LINE_EMAIL_NOT_VERIFIED
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ identity LINE ไม่มีอีเมล → guard next ด้วย LINE_EMAIL_NOT_VERIFIED; lockLineSignup ต่อจากนั้นไม่เรียก execute
 
 M24 guard ตั้ง WeakMap ก่อนตรวจอีเมล (lock ทั้งที่ guard ปฏิเสธ)
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ identity LINE ไม่มีอีเมล → guard next ด้วย LINE_EMAIL_NOT_VERIFIED; lockLineSignup ต่อจากนั้นไม่เรียก execute
 
 M25 guard อ่าน identity แม้ไม่มี auth_identity_id
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ ไม่มี auth_identity_id: guard ไม่อ่าน identity, next() 1 ครั้งต่อ middleware, ไม่เรียก execute
 
 M26 guard error code ผิด
-  exit=1 (จับได้) Tests: 1 failed, 10 passed, 11 total
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
     ✕ identity LINE ไม่มีอีเมล → guard next ด้วย LINE_EMAIL_NOT_VERIFIED; lockLineSignup ต่อจากนั้นไม่เรียก execute
 
-## test:unit ทั้งชุด backend: Test Suites: 157 passed, 157 total · Tests: 3095 passed, 3095 total
+M27 (review #836 nit 1) guard ตั้ง WeakMap เฉพาะ line ที่มีอีเมล — identity line ไม่มีอีเมล + emailpass ไม่ถูก lock
+  exit=1 (จับได้) Tests: 1 failed, 11 passed, 12 total
+    ✕ identity มีทั้ง line (ไม่มีอีเมล) และ emailpass → guard next() ไม่มีอาร์กิวเมนต์ และยังถือ lock auth-link:<id> (กฎ 22a)
+
+
+## test:unit ทั้งชุด backend: Test Suites: 157 passed, 157 total · Tests: 3096 passed, 3096 total
 ## pnpm lint: exit 0 (0 error) · pnpm typecheck: exit 0

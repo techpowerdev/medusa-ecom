@@ -122,6 +122,34 @@ describe("line-signup-guard (spec 11 กฎ 22, AC-367)", () => {
       expect(ctx.logger.warn).not.toHaveBeenCalled()
     })
 
+    it("identity มีทั้ง line (ไม่มีอีเมล) และ emailpass → guard next() ไม่มีอาร์กิวเมนต์ และยังถือ lock auth-link:<id> (กฎ 22a)", async () => {
+      const { state, impl } = trackedExecute()
+      const ctx = setup({
+        authIdentityId: IDENTITY_ID,
+        providers: [
+          { provider: "line", user_metadata: { name: "x" } },
+          { provider: "emailpass", user_metadata: null },
+        ],
+        execute: impl,
+      })
+      await runGuard(ctx)
+      expect(ctx.guardNext).toHaveBeenCalledTimes(1)
+      expect(ctx.guardNext.mock.calls[0]).toEqual([])
+
+      const mw = lockLineSignup(ctx.req, ctx.res, ctx.lockNext)
+      await flush()
+      expect(ctx.execute).toHaveBeenCalledTimes(1)
+      expect(ctx.execute.mock.calls[0][0]).toBe(`auth-link:${IDENTITY_ID}`)
+      expect(ctx.execute.mock.calls[0][2]).toEqual({ timeout: 5, expire: 30 })
+      expect(ctx.lockNext).toHaveBeenCalledTimes(1)
+      expect(ctx.lockNext.mock.calls[0]).toEqual([])
+      expect(state.settled).toBe(0)
+
+      ctx.res.emit("finish")
+      await expect(mw).resolves.toBeUndefined()
+      expect(state.settled).toBe(1)
+    })
+
     it("client ตัดหลังส่งต่อ: close ก่อน finish → settle ครั้งเดียว ไม่ throw, middleware resolve", async () => {
       const { state, impl } = trackedExecute()
       const ctx = setup({ authIdentityId: IDENTITY_ID, providers: lineWithEmail, execute: impl })
