@@ -58,7 +58,7 @@ Depends "—" = เฉพาะ PR เอกสารรอบ 62 · ทุก�
 | Task | spec | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|
 | LINE-N9 | 11 | unit middleware lock สมัคร customer (กฎ 22c/22d, map busy) — test อย่างเดียว | — | — | ☐ |
-| LINE-N10 | 11 | portal: กดยืนยัน OTP/สมัครซ้ำหลังสำเร็จแต่ response หาย → กู้ต่อ (กฎ 25) | — | ✓ | ☐ |
+| LINE-N10 | 11 | portal: กดยืนยัน OTP/สมัครซ้ำหลังสำเร็จแต่ response หาย → กู้ต่อ (กฎ 25) | — | ✓ | ☑ |
 | LINE-N11 | 11 | `account/line/complete` วางฟอร์มแนวเดียวกับฟอร์ม login (กฎ 26) | — | ✓ | ☐ |
 | FS-N2 | 03 | `/store` action flash ล้ม → ไม่มี unhandled rejection + ราคาปกติ + deps `idsKey` (กฎข้อ 54) | — | ✓ | ☐ |
 

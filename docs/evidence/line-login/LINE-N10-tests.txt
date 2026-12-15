@@ -1,0 +1,136 @@
+# LINE-N10 — portal `affiliate/line/complete` กู้ต่อเมื่อยืนยัน OTP/สมัคร affiliate สำเร็จแล้วแต่ response หาย (spec 11 กฎ 25, AC-368/369)
+# base: origin/develop 61f6ff7c, วันที่ 2026-12-15, node v22.23.4
+# รันในเครื่อง: backend build+start :9211 (DB medusa_line_n10, Redis db 10), storefront build+start :8211, LINE verify mock :4211
+
+## Red (affiliate-portal.ts ของ develop + test ใหม่)
+src/lib/data/line-n10-portal-recover.test.ts — Tests 29 failed | 9 passed (38)
+  (9 ที่ผ่าน = error ที่ไม่กู้ตามกฎ 25d: confirm EXPIRED/LOCKED/LINK_BUSY, register 401/คำสงวน/อีเมลซ้ำ 2 แบบ/LINE_EMAIL_NOT_VERIFIED/500 — พฤติกรรมเดิมโดยตั้งใจ)
+e2e/line-n10-portal-otp-recover.spec.ts (storefront build จาก develop) — 2 failed (375px, 1280px) ที่ step (a):
+  expect(getByTestId('line-complete-code-input-error')).toHaveCount(0) — Received: 1
+  step (b) แยกตรวจบน develop (ข้าม step จำลองของ (a) ชั่วคราว ไม่ commit): expect(getByTestId('affiliate-line-complete-error')).toHaveCount(0) — Received: 1
+
+## Green: unit ใหม่ + unit เดิมที่ไม่แก้ (affiliate-line.test.ts, line-n8-confirm-recover.test.ts, core-73-register-existing-email.test.ts)
+✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > affiliate ที่ผูกแล้ว → `_affiliate_jwt` + ปลายทาง path ของ portal; ไม่แตะ session customer 74ms
+✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > qa #819 D1: login สำเร็จ → ลบ pending ของ affiliate (สมัครค้างของคนก่อนบนเครื่องเดียวกัน) 0ms
+✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > ไม่มี path → return_to; ค่าไม่ปลอดภัย/หน้า LINE ของ portal → /<cc>/affiliate 0ms
+✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 15: friend_flag ส่งเฉพาะ boolean 0ms
+✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 13a/13c: LINE ยังไม่มี affiliate (401 ที่ /affiliate/me) → ล้าง `_affiliate_jwt`, token ลง pending ของ affiliate → affiliate/line/complete 0ms
+✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > verify ปฏิเสธ → failed; provider ถือ lock ไม่ได้ (LINE_AUTH_BUSY) → busy; id_token ว่าง → failed ไม่เรียก backend 0ms
+✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > /affiliate/me ตอบ 5xx → failed ไม่ตั้ง session 0ms
+✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > สำเร็จ → /affiliate/register (ไม่ส่งอีเมล) → refresh → `_affiliate_jwt` → ลบ pending → portal 15ms
+✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > schema ไม่ผ่าน → fieldErrors ไม่เรียก backend 1ms
+✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > รหัสคำสงวน → ใต้ช่อง code ข้อความเดิม (spec 05 กฎ 45) 0ms
+✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > อีเมลซ้ำ (LINE_EMAIL_ACCOUNT_EXISTS) → ลบ pending → หน้า login ของ portal line_error=email_exists 0ms
+✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > อีเมลซ้ำ (unique ของ model ไม่มี code (review #816)) → ลบ pending → หน้า login ของ portal line_error=email_exists 0ms
+✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > รหัสแนะนำซ้ำ (unique ของ code ไม่มี code) → ไม่ใช่อีเมลซ้ำ: error ระดับฟอร์ม 0ms
+✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code 0ms
+✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > ไม่มี pending หรือ token หมดอายุ (401) → หน้า login ของ portal line_error=expired 0ms
+✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ขอรหัส → /affiliate/line-email/request ด้วย token pending ของ affiliate; LIMIT → ช่องอีเมล 1ms
+✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ยืนยันรหัสสำเร็จ → refresh token (อีเมลที่ยืนยันอยู่ใน token ใหม่) → pending ใหม่ → กลับหน้า complete (ขั้นชื่อ + รหัสแนะนำ) 0ms
+✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > รหัสผิด → ช่องรหัส; LINE_LINK_BUSY → ระดับฟอร์ม; 401 → expired 0ms
+✓ src/lib/data/affiliate-line.test.ts > affiliateRegister (emailpass) — อีเมลชน affiliate ที่สมัครด้วย LINE (review #816 กรณีกลับกัน) > 400 invalid_data ไม่มี code 'Affiliate with email: …' → ข้อความอีเมลมีบัญชีแล้ว 0ms
+✓ src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > login ด้วยอีเมล/รหัสผ่านสำเร็จ → ลบ pending 0ms
+✓ src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > ออกจากระบบ → ลบ `_affiliate_jwt` และ pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (1) refresh → token ใหม่ + /affiliate/me 200 → `_affiliate_jwt` = token ใหม่, ลบ pending, ไป portal; ไม่สมัครซ้ำ 95ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (1) return_to ที่ปลอดภัย → ปลายทางนั้น; ไม่ปลอดภัย → /th/affiliate 2ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_VERIFICATION_INVALID (กฎ 24) > (1) 24a token ใหม่มี actor_id → ตั้ง session ด้วย token นั้น ลบ pending ไปปลายทาง ไม่สร้าง customer 212ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_VERIFICATION_INVALID (กฎ 24) > (2) 24b ไม่มี actor_id แต่มีอีเมล → POST /store/customers ด้วยอีเมลนั้น + token ใหม่ → ลบ pending ไปปลายทาง 2ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_VERIFICATION_INVALID (กฎ 24) > (2) 24b POST /store/customers 500 → LINE_SIGNUP_RETRY_MESSAGE คง pending 1ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_VERIFICATION_INVALID (กฎ 24) > (3) 24c refresh 401 → line_error=expired 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_VERIFICATION_INVALID (กฎ 24) > (3) 24c token ใหม่ไม่มีอีเมล → ข้อความเดิมของ code นั้น refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_VERIFICATION_INVALID (กฎ 24) > (3) 24c refresh 500 → ข้อความเดิมของ code นั้น refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_VERIFICATION_INVALID (กฎ 24) > (3) 24c refresh network → ข้อความเดิมของ code นั้น refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_VERIFICATION_INVALID (กฎ 24) > (5) log มีแค่ประเภทเหตุ ไม่มีอีเมล/token ของ fixture 1ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_NOT_ALLOWED (กฎ 24) > (1) 24a token ใหม่มี actor_id → ตั้ง session ด้วย token นั้น ลบ pending ไปปลายทาง ไม่สร้าง customer 1ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_NOT_ALLOWED (กฎ 24) > (2) 24b ไม่มี actor_id แต่มีอีเมล → POST /store/customers ด้วยอีเมลนั้น + token ใหม่ → ลบ pending ไปปลายทาง 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_NOT_ALLOWED (กฎ 24) > (2) 24b POST /store/customers 500 → LINE_SIGNUP_RETRY_MESSAGE คง pending 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_NOT_ALLOWED (กฎ 24) > (3) 24c refresh 401 → line_error=expired 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_NOT_ALLOWED (กฎ 24) > (3) 24c token ใหม่ไม่มีอีเมล → ข้อความเดิมของ code นั้น refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_NOT_ALLOWED (กฎ 24) > (3) 24c refresh 500 → ข้อความเดิมของ code นั้น refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_NOT_ALLOWED (กฎ 24) > (3) 24c refresh network → ข้อความเดิมของ code นั้น refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — LINE-N8 กู้ต่อหลัง LINE_EMAIL_NOT_ALLOWED (กฎ 24) > (5) log มีแค่ประเภทเหตุ ไม่มีอีเมล/token ของ fixture 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — code อื่นไม่กู้ (กฎ 24d) > (4) INVALID จากรหัสผิดจริง (token ใหม่ไม่มีอีเมล/actor) → error ที่ช่องรหัสแบบเดิม refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — code อื่นไม่กู้ (กฎ 24d) > (4) confirm ได้ LINE_EMAIL_VERIFICATION_EXPIRED → ไม่ refresh และได้ผลเท่ากับ lineFormErrorOf (พฤติกรรมเดิม) 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — code อื่นไม่กู้ (กฎ 24d) > (4) confirm ได้ LINE_EMAIL_VERIFICATION_LOCKED → ไม่ refresh และได้ผลเท่ากับ lineFormErrorOf (พฤติกรรมเดิม) 0ms
+✓ src/lib/data/line-n8-confirm-recover.test.ts > confirmLineEmailCode — code อื่นไม่กู้ (กฎ 24d) > (4) confirm ได้ LINE_LINK_BUSY → ไม่ refresh และได้ผลเท่ากับ lineFormErrorOf (พฤติกรรมเดิม) 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (2) token ใหม่มีอีเมล + /affiliate/me 401 → pending ใหม่ → ขั้นชื่อ + รหัสแนะนำ (คง return_to); ไม่ตั้ง session ไม่ลบ pending 154ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh 401 → หน้า login ของ portal line_error=expired + ลบ pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh network → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh resolve undefined → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh token ว่าง → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) token ใหม่ไม่มีอีเมล + /affiliate/me 401 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 1ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) /affiliate/me 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (1) refresh → token ใหม่ + /affiliate/me 200 → `_affiliate_jwt` = token ใหม่, ลบ pending, ไป portal; ไม่สมัครซ้ำ 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (1) return_to ที่ปลอดภัย → ปลายทางนั้น; ไม่ปลอดภัย → /th/affiliate 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (2) token ใหม่มีอีเมล + /affiliate/me 401 → pending ใหม่ → ขั้นชื่อ + รหัสแนะนำ (คง return_to); ไม่ตั้ง session ไม่ลบ pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh 401 → หน้า login ของ portal line_error=expired + ลบ pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh network → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh resolve undefined → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 1ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh token ว่าง → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) token ใหม่ไม่มีอีเมล + /affiliate/me 401 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) /affiliate/me 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode code อื่นไม่กู้ (กฎ 25d) > (4) LINE_EMAIL_VERIFICATION_EXPIRED → ไม่ refresh ผลเท่า develop 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode code อื่นไม่กู้ (กฎ 25d) > (4) LINE_EMAIL_VERIFICATION_LOCKED → ไม่ refresh ผลเท่า develop 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode code อื่นไม่กู้ (กฎ 25d) > (4) LINE_LINK_BUSY → ไม่ refresh ผลเท่า develop 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) 400 ไม่มี code 'already authenticated' → refresh → /affiliate/me 200 → `_affiliate_jwt`, ลบ pending, ไป portal 1ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) return_to ที่ปลอดภัย → ปลายทางนั้น 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh 401 → expired + ลบ pending 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) /affiliate/me 401 (ไม่ใช้ข้อ 2 แม้มีอีเมล) → ข้อความ generic เดิม + values, refresh 1 ครั้ง 1ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh 500 → ข้อความ generic เดิม + values, refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh network → ข้อความ generic เดิม + values, refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh resolve undefined → ข้อความ generic เดิม + values, refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) /affiliate/me 500 → ข้อความ generic เดิม + values, refresh 1 ครั้ง 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) รหัสซ้ำ 'Affiliate with code: …' + /affiliate/me 401 → ข้อความ generic เดิม 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) 401 → expired ไม่ refresh 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) AFFILIATE_CODE_RESERVED → ใต้ช่อง code ไม่ refresh 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) อีเมลซ้ำ LINE_EMAIL_ACCOUNT_EXISTS → email_exists ไม่ refresh 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) อีเมลซ้ำ unique email ไม่มี code → email_exists ไม่ refresh 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code ไม่ refresh 0ms
+✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > status อื่นที่ไม่ใช่ 400 (500) → ข้อความ generic ไม่ refresh 0ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > มี customer อยู่แล้ว + รหัสถูก → ไม่ตั้ง cookie ไม่สร้าง customer และคืน email_exists พร้อมค่าที่กรอก 55ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > มีบัญชีแล้ว + รหัสผิด → ข้อความเดียวกัน (ไม่บอกว่ารหัสถูก/ผิด) 1ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > identity มีอยู่แต่ยังไม่มี customer (affiliate) → สร้าง customer และเข้าสู่ระบบตามเดิม (regression) 1ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > อีเมลใหม่ → สมัครและเข้าสู่ระบบตามเดิม 0ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > login (ไม่ใช่ signup) ของลูกค้าที่มีอยู่ยังเข้าสู่ระบบได้ 0ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73: component register แสดง register-email-exists + register-login-link > reason email_exists → ข้อความ + ลิงก์เข้าสู่ระบบ และคงอีเมลที่กรอก 264ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73: component register แสดง register-email-exists + register-login-link > error อื่น → register-error เดิม ไม่มี register-email-exists 2ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73 F-1: normalize อีเมลก่อนส่ง auth ของ Medusa > signup ด้วยตัวพิมพ์ใหญ่ของอีเมลลูกค้าเดิม → register/login ด้วยอีเมลตัวเล็ก และได้ email_exists 0ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73 F-1: normalize อีเมลก่อนส่ง auth ของ Medusa > signup อีเมลใหม่ตัวพิมพ์ปน → สร้าง customer ด้วยอีเมลตัวเล็ก 1ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73 F-1: normalize อีเมลก่อนส่ง auth ของ Medusa > login ด้วยตัวพิมพ์ใหญ่ของบัญชีตัวเล็ก → login ด้วยอีเมลตัวเล็ก 0ms
+✓ src/core-73-register-existing-email.test.ts > CORE-73 F-1: normalize อีเมลก่อนส่ง auth ของ Medusa > affiliate portal login/register ส่งอีเมลตัวเล็ก (identity emailpass ชุดเดียวกับลูกค้า) 4ms
+Test Files  4 passed (4)
+Tests  90 passed (90)
+
+## unit ทั้งชุดของ storefront (vitest run)
+Test Files  229 passed (229)
+Tests  3250 passed (3250)
+
+## e2e (chromium, retries=0): ไฟล์ใหม่ + spec ทุกตัวที่อ้างหน้า affiliate/line (line-8a-portal, line-8b-portal-profile-link)
+✓   3 [chromium] › e2e/line-8a-portal.spec.ts:104:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending (6.5s)
+✓   1 [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:45:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ขั้นชื่อ + รหัสแนะนำ; สมัครซ้ำ → portal (375px) (9.1s)
+✓   4 [chromium] › e2e/line-8a-portal.spec.ts:143:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending (4.4s)
+✓   2 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:90:7 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อม (intent=link) → เชื่อมแล้ว + scope note → ออกจากระบบ → login LINE ของ portal ได้บัญชีเดิม → ยกเลิก + ยืนยัน → ยกเลิกแล้ว (11.0s)
+✓   6 [chromium] › e2e/line-8a-portal.spec.ts:177:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร) (1.1s)
+✓   5 [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:45:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ขั้นชื่อ + รหัสแนะนำ; สมัครซ้ำ → portal (1280px) (5.7s)
+✓   7 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ALREADY_LINKED → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม (4.3s)
+✓   8 [chromium] › e2e/line-8a-portal.spec.ts:191:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session (3.9s)
+✓   9 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ID_TOKEN_INVALID → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม (1.4s)
+✓  10 [chromium] › e2e/line-8a-portal.spec.ts:224:5 › หน้า LINE ของ portal + intent=link: เชื่อมกับ affiliate (ไม่ใช่ customer ของ session ร้าน); ไม่มี session portal → login portal ไม่โหลด LIFF (1.9s)
+✓  11 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:208:5 › กฎ 20: LINE ที่ผูก customer อยู่แล้วเชื่อมกับ affiliate ได้ (actor คนละชนิดบน identity เดียว) — customer ไม่ถูกแตะ (2.4s)
+✓  12 [chromium] › e2e/line-8a-portal.spec.ts:280:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว (2.0s)
+✓  14 [chromium] › e2e/line-8a-portal.spec.ts:307:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt (1.6s)
+✓  13 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:235:5 › ไม่มี session portal: หน้า LINE ของ portal intent=link → login portal (ไม่เรียก LIFF) แล้วกลับมาเชื่อมได้ (3.5s)
+✓  16 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:264:5 › AC-341: affiliate ที่ใช้ LINE อย่างเดียว → affiliate-line-unlink-blocked ไม่มีปุ่มยกเลิก (1.1s)
+✓  15 [chromium] › e2e/line-8a-portal.spec.ts:334:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id (2.7s)
+✓  18 [chromium] › e2e/line-8a-portal.spec.ts:385:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true (1.1s)
+✓  17 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:347:5 › ปุ่ม LINE ทุกจุด (ร้าน/portal × ล็อกอิน/เชื่อม) หน้าตาเท่าเดิม (2.9s)
+✓  19 [chromium] › e2e/line-8a-portal.spec.ts:405:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag (1.4s)
+✓  20 [chromium] › e2e/line-8a-portal.spec.ts:429:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired (1.3s)
+✓  21 [chromium] › e2e/line-8a-portal.spec.ts:456:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired (1.3s)
+21 passed (30.6s)
+
+## lint / typecheck
+pnpm lint — 0 errors (warning เดิมของ develop ไม่มีในไฟล์ที่แตะ)
+pnpm typecheck — ผ่าน (backend + storefront)
