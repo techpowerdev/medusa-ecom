@@ -368,7 +368,7 @@ medusaIntegrationTestRunner({
 
         const alerts = await opsAlerts()
         expect(alerts).toHaveLength(1)
-        expect(alerts[0].idempotency_key).toBe(`xendit-payout:${payoutId}:duplicate_risk`)
+        expect(alerts[0].idempotency_key).toBe(`xendit-payout:${payoutId}:duplicate_risk:second_id`)
         expect(alerts[0].data).toEqual(expect.objectContaining({ payout_id: payoutId, affiliate_id: affiliate.id }))
         expect(JSON.stringify(alerts[0].data)).toContain("เสี่ยงจ่ายซ้ำ")
         expectNoPii(alerts[0])
@@ -452,6 +452,43 @@ medusaIntegrationTestRunner({
         expect(await opsAlerts()).toHaveLength(1)
       })
 
+      it("blocker review #859: มี alert 409 (duplicate_risk:conflict_409) อยู่ก่อน → failed + SUCCEEDED ยังได้ alert ใหม่ 1 รายการ", async () => {
+        const { payoutId } = await seedRequested()
+        // mock บันทึก payout แล้วตอบ 409 DUPLICATE_ERROR → approve คง processing (id ว่าง) + alert conflict_409
+        await getMock().failNext({ when: "after", status: 409, error_code: "DUPLICATE_ERROR" })
+        expect((await call(api.post(`/admin/affiliate/payouts/${payoutId}/approve`, {}, { headers: admin }))).status).toBe(200)
+        expect(await alertsOf(payoutId, "duplicate_risk:conflict_409")).toHaveLength(1)
+
+        const [sent] = await getMock().findByReference(payoutId)
+        await getMock().setStatus(sent.payout_id, "FAILED", { failure_code: "TRANSFER_ERROR" })
+        expect((await payoutRow(payoutId)).status).toBe("failed")
+        await getMock().setStatus(sent.payout_id, "SUCCEEDED")
+        expect((await payoutRow(payoutId)).status).toBe("failed")
+
+        const later = await alertsOf(payoutId, "duplicate_risk:failed_succeeded")
+        expect(later).toHaveLength(1)
+        expect(String(later[0].data.note)).toContain("เสี่ยงจ่ายซ้ำ: entry ถูกคืนแล้ว")
+        expect((await opsAlerts()).filter((a) => a.data.reason === "duplicate_risk")).toHaveLength(2)
+      })
+
+      it("processing + GET REVERSED (พลาด SUCCEEDED) → reversed, entry → paid, paid_at + reference, alert reversed (review #859)", async () => {
+        const { affiliate, payoutId } = await seedProcessing()
+        const xenditId = (await payoutRow(payoutId)).xendit_payout_id as string
+        await getMock().setStatus(xenditId, "REVERSED", { webhook: false })
+
+        expect((await webhook(event(payoutId, xenditId, "REVERSED"))).status).toBe(200)
+        const row = await payoutRow(payoutId)
+        expect(row).toEqual(expect.objectContaining({ status: "reversed", xendit_status: "REVERSED", reference: xenditId }))
+        expect(row.paid_at).toBeTruthy()
+        expect(await entryStatuses(affiliate.id)).toEqual({
+          "ann_o1:300": "paid",
+          "ann_o2:250": "paid",
+          "ann_o1:-20": "reversed",
+        })
+        expect(await alertsOf(payoutId, "reversed")).toHaveLength(1)
+        expect(await opsAlerts()).toHaveLength(1)
+      })
+
       it("AC-383: FAILED/INSUFFICIENT_BALANCE → failed + alert insufficient_balance", async () => {
         await getMock().configure({ balance: 100 })
         const { affiliate, payoutId } = await seedProcessing()
@@ -489,7 +526,7 @@ medusaIntegrationTestRunner({
         expect(res.webhook).toEqual({ status: 200 })
         expect(await payoutRow(payoutId)).toEqual(failed)
 
-        const alerts = await alertsOf(payoutId, "duplicate_risk")
+        const alerts = await alertsOf(payoutId, "duplicate_risk:failed_succeeded")
         expect(alerts).toHaveLength(1)
         expect(alerts[0].data).toEqual(
           expect.objectContaining({ code: "XENDIT_PAYOUT_DUPLICATE_RISK", reason: "duplicate_risk", status: "failed", xendit_payout_id: xenditId })
@@ -508,7 +545,7 @@ medusaIntegrationTestRunner({
         expect(await payoutRow(payoutId)).toEqual(before)
         expect(before.xendit_payout_id).toBeNull()
 
-        const alerts = await alertsOf(payoutId, "unexpected_status")
+        const alerts = await alertsOf(payoutId, "unexpected_status:requested_SUCCEEDED")
         expect(alerts).toHaveLength(1)
         expect(alerts[0].data).toEqual(
           expect.objectContaining({

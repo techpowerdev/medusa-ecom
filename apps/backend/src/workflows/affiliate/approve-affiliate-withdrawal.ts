@@ -201,14 +201,18 @@ export const sendXenditPayoutStep = createStep(
 
 /**
  * กฎ 11, 13b, 15: เสี่ยงจ่ายซ้ำ (ไม่ throw — แจ้งล้มไม่กระทบผลโอน)
- * ค่าเริ่มต้น = 409 DUPLICATE_ERROR ตอนส่ง create; XP-6a ใช้กับ webhook ที่ได้ id อื่นของ payout ที่มี id แล้ว (ส่ง detail เอง)
+ * ค่าเริ่มต้น = 409 DUPLICATE_ERROR ตอนส่ง create; XP-6a/6b ใช้กับ webhook (ส่ง detail เอง)
+ * key = `xendit-payout:<id>:duplicate_risk:<subtype>` — subtype แยกเหตุการณ์ (OPS-45) ไม่งั้น alert 409 กลืน failed + SUCCEEDED ทีหลัง (review #859)
  */
+export type DuplicateRiskSubtype = "conflict_409" | "second_id" | "failed_succeeded"
+
 export async function alertDuplicateRisk(
   container: Parameters<typeof sendOpsAlert>[0],
   payoutId: string,
   affiliateId: string,
   logger: { error: (msg: string) => void },
-  detail: { status: string; error_code?: string; xendit_payout_id?: string; note: string } = {
+  detail: { subtype: DuplicateRiskSubtype; status: string; error_code?: string; xendit_payout_id?: string; note: string } = {
+    subtype: "conflict_409",
     status: "processing",
     error_code: "DUPLICATE_ERROR",
     note: "เสี่ยงจ่ายซ้ำ: Xendit ตอบ 409 DUPLICATE_ERROR ของ payout นี้ ตรวจใน dashboard ด้วย reference_id = payout id",
@@ -218,7 +222,7 @@ export async function alertDuplicateRisk(
     await sendOpsAlert(container, {
       code: "XENDIT_PAYOUT_DUPLICATE_RISK",
       template: EmailTemplates.XENDIT_PAYOUT_ALERT,
-      idempotency_key: `xendit-payout:${payoutId}:duplicate_risk`,
+      idempotency_key: `xendit-payout:${payoutId}:duplicate_risk:${detail.subtype}`,
       resource_type: "affiliate_payout",
       resource_id: payoutId,
       data: {

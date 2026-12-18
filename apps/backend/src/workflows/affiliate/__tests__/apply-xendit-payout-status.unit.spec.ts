@@ -6,6 +6,7 @@ describe("planXenditTransition (กฎ 14)", () => {
     expect(planXenditTransition("processing", { status: "SUCCEEDED", failure_code: null })).toEqual({
       status: "paid",
       xendit_status: "SUCCEEDED",
+      mark_entries_paid: true,
     })
   })
 
@@ -59,6 +60,19 @@ describe("planXenditTransition (กฎ 14)", () => {
     })
   })
 
+  it("processing + REVERSED (พลาด SUCCEEDED) → reversed + entry → paid + paid_at/reference + alert reversed (review #859)", () => {
+    expect(planXenditTransition("processing", { status: "REVERSED", failure_code: null })).toEqual({
+      status: "reversed",
+      xendit_status: "REVERSED",
+      alert: "reversed",
+      mark_entries_paid: true,
+    })
+  })
+
+  it("processing + SUCCEEDED → paid ตั้ง mark_entries_paid", () => {
+    expect(planXenditTransition("processing", { status: "SUCCEEDED", failure_code: null }).mark_entries_paid).toBe(true)
+  })
+
   it("failed + SUCCEEDED → ไม่เปลี่ยน + alert duplicate_risk (entry ถูกคืนแล้ว)", () => {
     expect(planXenditTransition("failed", { status: "SUCCEEDED", failure_code: null })).toEqual({ alert: "duplicate_risk" })
   })
@@ -72,7 +86,6 @@ describe("planXenditTransition (กฎ 14)", () => {
     ["paid", "ROUTING"],
     ["failed", "REVERSED"],
     ["reversed", "SUCCEEDED"],
-    ["processing", "REVERSED"],
   ])("%s + %s (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status", (current, status) => {
     expect(planXenditTransition(current, { status, failure_code: null })).toEqual({ alert: "unexpected_status" })
   })

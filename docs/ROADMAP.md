@@ -66,7 +66,7 @@ affiliate ถอนค่าคอมเอง → แอดมินอนุ�
 | XP-5a | อนุมัติ + ส่งโอน | XP-1, XP-2, XP-4, XP-N1 | — | ☑ |
 | XP-5b | ปฏิเสธ + กัน mark paid/cancel ของ xendit | XP-4 (∥ XP-5a) | — | ☑ |
 | XP-6a | webhook + state machine (ผูก id ไม่ส่ง create) | XP-5a | — | ☑ |
-| XP-6b | ops alert + reversed + PII spy | XP-6a | — | ☐☑ |
+| XP-6b | ops alert + reversed + PII spy | XP-6a | — | ☑ |
 | XP-7 | job กู้ + ส่งซ้ำมีเพดาน 1 ชม. + resolve | XP-6b | — | ☐ |
 | XP-8a | admin ค่าธรรมเนียม + drawer ข้อมูลรับเงิน | XP-3, XP-3b | ✓ | ☑ |
 | XP-8b | admin ตาราง Payouts Approve/Reject + mock ใน CI e2e | XP-5a, XP-5b | ✓ | ☐ |
