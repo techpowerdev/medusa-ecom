@@ -107,6 +107,10 @@ export type ProgramBody = Omit<
 export const createProgram = (body: ProgramBody) =>
   sdk.client.fetch<{ program: Program }>("/admin/affiliate/programs", { method: "POST", body })
 
+// AF-N4 (spec 05 กฎ 56): ค่าล่าสุดของโปรแกรมก่อนเปิดฟอร์มแก้ — update แทนที่ scope ทั้งก้อน แถวของตาราง (staleTime) อาจเก่ากว่า DB
+export const retrieveProgram = (id: string) =>
+  sdk.client.fetch<{ program: Program }>(`/admin/affiliate/programs/${id}`).then((r) => r.program)
+
 export const updateProgram = (id: string, body: Partial<ProgramBody>) =>
   sdk.client.fetch<{ program: Program }>(`/admin/affiliate/programs/${id}`, { method: "POST", body })
 
