@@ -107,6 +107,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
 | AF-N4 | bug เงิน: `scope` ของโปรแกรม affiliate แทนที่ทั้งก้อน (เดิม merge → `all: true` ค้าง ค่าคอมคิดทั้งร้าน) + ฟอร์ม admin เปิดแก้ด้วยค่าล่าสุด — spec 05 กฎ 56, AC-391 | — | — | ☑ |
+| AF-N5 | การแก้โปรแกรม affiliate พร้อมกัน: lock ต่อโปรแกรม + `expected_updated_at` → 409 + toast ของฟอร์มแก้ และ API ปฏิเสธ `scope` ว่าง — spec 05 กฎ 57–58, AC-392–393 | AF-N4 | ✓ | ☑ |
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 

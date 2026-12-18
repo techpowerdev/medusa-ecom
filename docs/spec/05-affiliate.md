@@ -853,6 +853,38 @@ Out of scope: แก้ entry ที่คิดไปแล้ว (กฎ 5 —
 |----|------|------|------|----|---------|------|------|
 | AF-N4 | ☑ — `scope` ของโปรแกรมแทนที่ทั้งก้อนทั้ง update และ compensation (กฎ 56) + ฟอร์ม admin เปิดแก้ด้วยค่าล่าสุด (กฎ 56b) | `src/workflows/affiliate/affiliate-program.ts` (+ unit), `integration-tests/http/affiliate-program-scope-replace.spec.ts` (ใหม่), `src/admin/components/affiliate/programs-table.tsx`, `src/admin/lib/affiliate.ts` | S | AC-391 | — | — | — |
 
+## Follow-up AF-N5 (2026-12-19 — การแก้โปรแกรมพร้อมกัน + scope ว่าง)
+Status: done (session หลักเปิด 2026-12-19 จาก review/qa ของ AF-N4 #852 — base `develop`) · ต่อจากกฎ 56b, AC-391 (AC-392 ขึ้นไป สูงกว่าทุก branch ณ วันเปิด: develop AC-372, `feature/xendit-payout` AC-390, #852 AC-391)
+ที่มา: (1) review #852 — `update-affiliate-program` อ่าน `previous` (ค่าที่ใช้คืนตอน compensation) โดยไม่มี lock จึงอ่านก่อนอีก request เขียนได้ และแอดมิน 2 คนที่เปิด Drawer ค้าง
+กด Save ทีหลังทับค่าของอีกคนทั้งก้อน (scope แทนที่ทั้งก้อน — กฎ 56) โดยไม่รู้ตัว; (2) qa #852 — API รับ `scope` ว่าง (`{}`, `{ all: false }`) ทั้งที่ฟอร์มกันไว้ → โปรแกรมที่ไม่มีสินค้าใดได้ค่าคอม
+Out of scope: lock ของการลบโปรแกรม (ลบได้เฉพาะ draft — ไม่มี entry อ้าง)
+
+### Business rules (AF-N5)
+57. (AF-N5) การแก้โปรแกรม (`POST /admin/affiliate/programs/:id`) ทำ**ใต้ lock ต่อโปรแกรม** key `affiliate-program:<id>` (`affiliateProgramLockKey`) เป็น step แยก
+    (`acquireLockStep` ก่อน `validate-affiliate-scope-products` → `update-affiliate-program` → `releaseLockStep`; ล้มกลางทาง → compensation คืนค่าเดิมก่อนปล่อย lock)
+    body รับ `expected_updated_at` (ISO date, ไม่บังคับ): ส่งมาและไม่ตรง `updated_at` ปัจจุบัน (เทียบระดับ ms เท่าที่ API ส่งออก) → **409** `{ type: "conflict", code: "AFFILIATE_PROGRAM_CHANGED" }`
+    (`modules/affiliate/errors.ts` + `BUSINESS_CONFLICT_CODES`) ก่อนเขียนใดๆ — ตรวจใน step `update-affiliate-program` ใต้ lock เดียวกับการเขียน; ไม่ส่ง = ไม่ตรวจ (ผู้เรียก API เดิม)
+    (a) ฟอร์มแก้โปรแกรมของ admin (Drawer — โหลดค่าล่าสุดตอนเปิดตามกฎ 56b) ส่ง `updated_at` ที่โหลดมาเป็น `expected_updated_at` เสมอ; ได้ 409 → toast `programForm.conflict`
+        (i18n en/th: "ถูกแก้โดยผู้อื่น ปิดแล้วเปิดแก้ใหม่เพื่อโหลดค่าล่าสุด") แทนข้อความของ API, Drawer ยังเปิด (การแก้ไม่หาย) และโหลดรายการใหม่ — FetchError ของ JS SDK ไม่เก็บ `code` จึงตัดสินจาก status 409 (`isConflict` ใน `src/admin/lib/fetch-error.ts`)
+58. (AF-N5) `scope` ว่างถูกปฏิเสธ **400** ทั้งสร้างและแก้: ต้อง `all: true` หรือมีอย่างน้อยหนึ่ง id ใน `variant_ids`/`product_ids`/`collection_ids`/`category_ids`
+    (`{}`, `{ all: false }`, ทุกรายการว่าง → 400; refine ของ `ProgramScope` ใน `src/api/admin/affiliate/validators.ts`) — ตรงกับกฎของฟอร์ม (variant อย่างเดียวผ่าน — Q16);
+    ตรวจแล้ว integration/e2e เดิมไม่มีที่สร้าง scope ว่างผ่าน API
+
+### Acceptance criteria (AF-N5)
+- ☑ AC-392 (AF-N5, กฎ 57) integration http ใหม่ `integration-tests/http/affiliate-program-concurrency.spec.ts`: (1) ยิง update 2 ครั้งพร้อมกันด้วย `expected_updated_at` เดียวกัน → 200 หนึ่งครั้ง + 409 `AFFILIATE_PROGRAM_CHANGED`
+  หนึ่งครั้ง และค่าที่เก็บ = ของ request ที่ได้ 200 (red บน #852: 200 + 200); (2) update สำเร็จแล้วส่ง `expected_updated_at` เดิม (ค่าเก่า) → 409 ไม่เขียน (name/scope คงเดิม) ส่วน `updated_at` ล่าสุด → 200;
+  (3) ไม่ส่ง `expected_updated_at` → 200 (ไม่ตรวจ); (4) `expected_updated_at` ไม่ใช่วันที่ → 400; unit: `BUSINESS_CONFLICT_CODES` มี `AFFILIATE_PROGRAM_CHANGED`, `isConflict` (FetchError 409 เท่านั้น),
+  body ของฟอร์มแก้ + `expected_updated_at` ผ่าน validator ของ update; (กฎ 57a) e2e ใหม่ `e2e/af-n5-program-conflict.spec.ts`: เปิด Drawer ค้าง อีกคนแก้ผ่าน API แล้ว Save → POST มี `expected_updated_at`
+  = `updated_at` ที่โหลด ได้ 409 + toast `programForm.conflict` Drawer ยังเปิดและค่าของอีกคนไม่ถูกทับ; ปิดแล้วเปิดแก้ใหม่ → Save 200 (red ก่อนแก้ฟอร์ม: 200 ทับค่า);
+  AC-391 (`affiliate-program-scope-replace.spec.ts`), AC-274/AC-275, AC-7 (`affiliate-admin.spec.ts`) และ e2e admin ของฟอร์มโปรแกรม (AC-277, AC-42, AC-49 ฯลฯ) ยังผ่าน
+- ☑ AC-393 (AF-N5, กฎ 58) integration เดียวกัน: สร้างด้วย `{}`, `{ all: false }`, `all: false` + ทุกรายการว่าง → 400 และไม่มีโปรแกรมถูกสร้าง; แก้ด้วยค่าเดียวกัน → 400 และ `scope` เดิมคงอยู่;
+  `{ all: true }`, variant อย่างเดียว, collection หนึ่งรายการ → สร้างได้ (red บน #852: 200)
+
+### Tasks (AF-N5)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| AF-N5 | ☑ — lock ต่อโปรแกรม + `expected_updated_at` → 409 `AFFILIATE_PROGRAM_CHANGED` (กฎ 57) + toast ของฟอร์มแก้ (กฎ 57a) + validator กัน scope ว่าง (กฎ 58) | `src/workflows/affiliate/affiliate-program.ts`, `src/api/admin/affiliate/validators.ts`, `src/modules/affiliate/errors.ts`, `src/api/error-handler.ts`, `src/admin/components/affiliate/program-form.tsx`, `src/admin/lib/{affiliate,fetch-error}.ts`, `src/admin/i18n/json/{en,th}/ecom-affiliate.json`, `integration-tests/http/affiliate-program-concurrency.spec.ts` (ใหม่), `e2e/af-n5-program-conflict.spec.ts` (ใหม่) | S | AC-392, AC-393 | AF-N4 | ✓ (toast) | AF-N4 (`affiliate-program.ts`, `program-form.tsx`) |
+
 ## Open questions (รอบ 32 — 2026-11-17)
 - ~~**Q21**~~ ✅ **owner ตอบ ก 2026-11-17** → `hold_days` และ `attribution_window_days` ≤ 36500 รวมใน GB-17 (spec 04 กฎข้อ 40 (ข), AC-60 (c)); คำถามเดิม:
   (planner รอบ 32 พบระหว่างตรวจ GB-17 — spec 04 กฎข้อ 40; ตรวจ develop `a9fec926`) `hold_days` ที่ผ่าน validator (`apps/backend/src/api/admin/affiliate/validators.ts:31` `.int().min(0)`) แต่ใหญ่เกินประมาณ 99,979,000 วัน ((8.64e15 − เวลาปัจจุบัน ~1.79e12 ms) ÷ 86,400,000)
