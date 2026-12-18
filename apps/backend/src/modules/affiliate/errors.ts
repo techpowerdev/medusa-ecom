@@ -17,3 +17,10 @@ export const AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM = "AFFILIATE_WITHDRAWAL_ABOVE_MA
 // 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 5: มีคำขอ requested/processing ค้าง / ยอดหรือค่าธรรมเนียมเปลี่ยนจากที่แสดง
 export const AFFILIATE_WITHDRAWAL_IN_PROGRESS = "AFFILIATE_WITHDRAWAL_IN_PROGRESS"
 export const AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED = "AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED"
+
+// spec 12 (XP-5b) — 400 NOT_ALLOWED
+// กฎ 1: mark paid/cancel ทำได้เฉพาะ payout manual (`draft`) — payout xendit ทุกสถานะ → code นี้
+export const AFFILIATE_PAYOUT_NOT_MANUAL = "AFFILIATE_PAYOUT_NOT_MANUAL"
+export const AFFILIATE_PAYOUT_NOT_MANUAL_MESSAGE = "Only manual draft payouts can be marked paid or cancelled"
+// กฎ 9: approve/reject ได้เฉพาะ payout xendit สถานะ `requested`
+export const AFFILIATE_PAYOUT_NOT_REQUESTED = "AFFILIATE_PAYOUT_NOT_REQUESTED"

@@ -160,6 +160,10 @@ export type AdminCreatePayout = z.infer<typeof AdminCreatePayout>
 export const AdminMarkPayoutPaid = z.object({ reference: z.string().trim().min(1).optional() }).strict()
 export type AdminMarkPayoutPaid = z.infer<typeof AdminMarkPayoutPaid>
 
+// spec 12 XP-5b: เหตุผลไม่บังคับ แต่ถ้าส่งต้อง trim แล้วยาว 1–500
+export const AdminRejectPayout = z.object({ reason: z.string().trim().min(1).max(500).optional() }).strict()
+export type AdminRejectPayout = z.infer<typeof AdminRejectPayout>
+
 export const AdminAffiliateSummaryParams = z.object({
   affiliate_id: id.optional(),
   from: z.coerce.date().optional(),
