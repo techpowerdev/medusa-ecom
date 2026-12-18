@@ -74,6 +74,8 @@ export const affiliateKeys = {
   list: (resource: string) => ["affiliate", resource] as const,
   /** mutationKey ของ action ต่อ payout (cancel, mark paid) — ADM-8b: ตารางนับด้วย useIsMutating เพื่อกันสอง action ชนกัน */
   payoutAction: (id: string) => ["affiliate", "payouts", "action", id] as const,
+  /** XP-8a (spec 12 กฎ 22): ค่าตั้งของ affiliate (ค่าธรรมเนียมถอน) */
+  settings: () => ["affiliate", "settings"] as const,
 }
 
 export const listAffiliateResource = <K extends string, T>(
@@ -143,3 +145,11 @@ export const listAffiliateNames = (query: { id: string[]; limit: number; offset:
     "/admin/affiliate/affiliates",
     { query },
   )
+
+// XP-8a (spec 12 กฎ 22): ค่าธรรมเนียมถอน — string ทศนิยม หรือ null = ยังไม่ตั้ง (ปิดการถอน)
+export type AffiliateSettings = { withdrawal_fee: string | null }
+
+export const getAffiliateSettings = () => sdk.client.fetch<AffiliateSettings>("/admin/affiliate/settings")
+
+export const updateAffiliateSettings = (body: { withdrawal_fee: string }) =>
+  sdk.client.fetch<AffiliateSettings>("/admin/affiliate/settings", { method: "POST", body })

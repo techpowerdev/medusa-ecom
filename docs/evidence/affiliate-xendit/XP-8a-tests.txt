@@ -1,0 +1,63 @@
+# XP-8a (spec 12 AC-385, กฎ 7, 22) — 2026-12-19, feat/XP-8a-admin-fee-payout-info
+
+## unit: TEST_TYPE=unit jest --verbose affiliate-account affiliate-settings
+PASS src/admin/lib/__tests__/affiliate-settings.unit.spec.ts
+  withdrawalFeeSchema
+    ✓ รับ " 15 " → ส่ง "15"
+    ✓ รับ "0" → ส่ง "0"
+    ✓ รับ "499.99" → ส่ง "499.99"
+    ✓ รับ "12.5" → ส่ง "12.5"
+    ✓ นอกช่วง "500" → error ช่วง
+    ✓ นอกช่วง "500.00" → error ช่วง
+    ✓ นอกช่วง "1000" → error ช่วง
+    ✓ นอกช่วง "0500" → error ช่วง
+    ✓ รูปแบบผิด "" → error รูปแบบ
+    ✓ รูปแบบผิด "-1" → error รูปแบบ
+    ✓ รูปแบบผิด "1.234" → error รูปแบบ
+    ✓ รูปแบบผิด "abc" → error รูปแบบ
+    ✓ รูปแบบผิด "1e2" → error รูปแบบ
+    ✓ รูปแบบผิด "15." → error รูปแบบ
+    ✓ รูปแบบผิด ".5" → error รูปแบบ
+    ✓ th: ข้อความ error เป็นไทย
+PASS src/admin/lib/__tests__/affiliate-account.unit.spec.ts
+  affiliateAction
+    ✓ maps each status to its single action and target status
+  payoutInfoSchema
+    ✓ trims the three fields, strips - and spaces from account_number and returns only those keys
+    ✓ rejects account_number "123-456-789"
+    ✓ rejects account_number "1234567890123"
+    ✓ rejects account_number "123456789A"
+    ✓ requires every field after trimming, with one message per field
+  payoutInfoForm
+    ✓ prefills from stored payout_info and falls back to empty strings
+    ✓ prefills account_type and bank_code
+  payoutInfoSchema — account type และ bank code
+    ✓ Bank account + bank code → ส่ง account_type และ bank_code; ไม่เลือกธนาคาร → ไม่ส่ง bank_code
+    ✓ bank code ที่ไม่อยู่ในรายการ Xendit → error
+    ✓ PromptPay mobile: ^0\d{9}$ และไม่ส่ง bank_code แม้ค้างในฟอร์ม
+    ✓ PromptPay national ID: 13 หลัก + check digit
+    ✓ account type ที่ไม่รู้จัก → error
+Test Suites: 2 passed, 2 total
+Tests:       29 passed, 29 total
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
+
+## unit ทั้ง backend: pnpm --filter backend test:unit
+Test Suites: 165 passed, 165 total
+Tests:       3345 passed, 3345 total
+
+## e2e: playwright test e2e/xp-8a-payout-settings.spec.ts e2e/affiliate-admin-affiliates.spec.ts (chromium, retries=0, backend :9271 medusa develop)
+[chromium] › affiliate-admin-affiliates.spec.ts:43:5 › AC-43: approve ยิงครั้งเดียว, suspend ผ่าน prompt, reactivate และบันทึก/ล้างข้อมูลรับเงิน
+[chromium] › affiliate-admin-affiliates.spec.ts:162:7 › AF-15 › AC-46: แท็บอื่นระงับ affiliate แล้วหน้าเดิมกด approve → 409 → toast และแถวแสดง suspended หลัง refetch
+[chromium] › xp-8a-payout-settings.spec.ts:46:5 › AC-385: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500 ไม่ส่ง
+[chromium] › xp-8a-payout-settings.spec.ts:97:5 › AC-385: drawer ข้อมูลรับเงิน — Bank account + bank code, PromptPay mobile ไม่มีช่องธนาคาร, เลขผิดไม่ส่ง
+  4 passed (15.4s)
+
+## e2e ทุก spec ที่อ้างหน้า admin affiliate (grep testid/path ใน e2e/ — 20 ไฟล์ ยกเว้น portal)
+admin-create-double-submit admin-dialog-title admin-form-discard-prompt admin-i18n-affiliate admin-list-create-action admin-modal-return-focus
+admin-program-form-edit admin-program-form-errors admin-row-menu-escape admin-row-menu-return-focus admin-table-long-text af-31-program-products
+affiliate-admin-forms affiliate-admin-names affiliate-admin-payout-create affiliate-admin-payouts affiliate-admin-programs affiliate-admin-row-actions
+affiliate-admin-search affiliate-admin-tables
+  92 passed (4.3m)
+
+## lint/typecheck/build
+pnpm lint: 0 errors · pnpm typecheck: ผ่าน · NODE_ENV=production pnpm --filter backend build: Backend + Frontend build completed successfully
