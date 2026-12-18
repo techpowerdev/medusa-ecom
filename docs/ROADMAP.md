@@ -50,6 +50,26 @@
 - `docs/spec/*.md` คง ☑ = merge เข้า develop แล้ว **ไม่ sync ☑→🚀** — ROADMAP เป็นที่เดียวที่บอกสถานะ release (owner 2026-11-12)
 - task ที่ merge หลัง v0.8.0 (รอบ 60–62) ใช้ ☑ จนถึง release ถัดไป · บันทึกประวัติคงสัญลักษณ์ ณ วันที่บันทึก
 
+## feature/xendit-payout — ยังไม่ merge (owner 2026-12-19)
+
+affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 proposed) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + XP-M1 ผ่าน ·
+ทดสอบด้วย `tools/xendit-mock` (owner ยังไม่มีบัญชี Xendit) · คำถาม Q-XP-1..7 อยู่ท้าย spec 12
+
+| Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|
+| XP-1 | module `xendit-payout` (client) + env/guard/go-live | ADR-050, PR spec 12 | — | ☐ |
+| XP-2 | Xendit จำลอง `tools/xendit-mock` + helper | PR spec 12 (∥ XP-1) | — | ☐ |
+| XP-3 | สถานะ/field ใหม่ของ payout + SQL จอง entry + `payout_info` แบบ Xendit | XP-1 | — | ☐ |
+| XP-4 | portal API ยอดถอนได้ + ขอถอน | XP-3 | — | ☐ |
+| XP-5 | อนุมัติ/ปฏิเสธ + ส่งโอน | XP-1, XP-2, XP-4 | — | ☐ |
+| XP-6 | webhook + state machine + ops alert | XP-5 | — | ☐ |
+| XP-7 | job กู้ payout ค้าง | XP-6 | — | ☐ |
+| XP-8a | admin drawer ข้อมูลรับเงิน | XP-3 | ✓ | ☐ |
+| XP-8b | admin ตาราง Payouts Approve/Reject + mock ใน CI e2e | XP-5 | ✓ | ☐ |
+| XP-9 | portal การ์ดถอน + สถานะไทย | XP-4, XP-6, XP-8b | ✓ | ☐ |
+| XP-10 | `production.md` Xendit + go-live ข้อใหม่ | XP-6 | — | ☐ |
+| XP-M1 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop) | XP-1..10, Q-XP-1 | ✓ | ☐ |
+
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
 
 - รอบ 62 (4 task ☑): LINE-N9 #836, LINE-N10 #838, LINE-N11 #837, FS-N2 #839 · merge #835 → #836 → train #840 (#837–#839) · ปิดที่ develop `c73f5fd2`
