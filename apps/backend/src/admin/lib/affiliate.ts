@@ -1,12 +1,15 @@
 import { affiliateOptionsQuery, AffiliateOptionParams } from "./affiliate-payout"
 import { sdk } from "./client"
+import type { MaskedPayoutDestination } from "../../modules/affiliate/utils/payout-info"
 
 // รูปร่าง response ของ admin API affiliate (src/api/admin/affiliate/*, AF-5/AF-9)
 export type ProgramStatus = "draft" | "published" | "ended"
 // spec 10 กฎ 7 (AI18N-4): สถานะเป็น type union ที่ตั้งชื่อ — unit อ่าน literal ด้วย TS compiler API เพื่อตรวจว่ามี key แปลครบ
 export type AffiliateStatus = "pending" | "active" | "suspended"
 export type CommissionEntryStatus = "pending" | "approved" | "reversed" | "paid"
-export type PayoutStatus = "draft" | "paid"
+// XP-8b (spec 12 Data model): manual = draft → paid; xendit = requested → processing → paid/failed/rejected/reversed
+export type PayoutStatus = "draft" | "requested" | "processing" | "paid" | "failed" | "rejected" | "reversed"
+export type PayoutMethod = "manual" | "xendit"
 
 export type ProgramScope = {
   all?: boolean
@@ -64,6 +67,13 @@ export type Payout = {
   status: PayoutStatus
   paid_at: string | null
   reference: string | null
+  /** XP-8b (spec 12): payout ก่อน XP-3 ไม่มี field นี้ใน response เดิม = manual */
+  method?: PayoutMethod
+  fee?: number | string | null
+  net_amount?: number | string | null
+  /** กฎ 17: admin API คืนแบบ mask เท่านั้น — snapshot ตอนอนุมัติครั้งแรก (null ก่อนอนุมัติ) */
+  destination?: MaskedPayoutDestination | null
+  failure_code?: string | null
 }
 
 export type ListResponse<K extends string, T> = { [key in K]: T[] } & {
@@ -130,6 +140,13 @@ export const createPayout = (body: { affiliate_id: string; period_from: Date; pe
 export const markPayoutPaid = (id: string, body: { reference?: string }) =>
   sdk.client.fetch<{ payout: Payout }>(`/admin/affiliate/payouts/${id}/mark-paid`, { method: "POST", body })
 
+// XP-8b (spec 12 กฎ 9): อนุมัติ (ส่งโอนผ่าน Xendit) / ปฏิเสธคำขอถอน `requested` ผ่าน route ของ XP-5a/XP-5b
+export const approvePayout = (id: string) =>
+  sdk.client.fetch<{ payout: Payout }>(`/admin/affiliate/payouts/${id}/approve`, { method: "POST", body: {} })
+
+export const rejectPayout = (id: string, body: { reason?: string }) =>
+  sdk.client.fetch<{ payout: Payout }>(`/admin/affiliate/payouts/${id}/reject`, { method: "POST", body })
+
 // AF-12b (กฎ 37b): อนุมัติ/ระงับ affiliate และแก้ข้อมูลรับเงินผ่าน POST /admin/affiliate/affiliates/:id (AF-5)
 export type AdminAffiliate = Affiliate & { payout_info: Record<string, unknown> | null }
 
@@ -144,6 +161,10 @@ export const updateAffiliate = (
 ) => sdk.client.fetch<{ affiliate: AdminAffiliate }>(`/admin/affiliate/affiliates/${id}`, { method: "POST", body })
 
 // AF-14 (กฎ 38): ชื่อ/อีเมลของ affiliate ตาม id[] ของแถวในหน้า (query จาก affiliateNamesQuery)
+// XP-8b (กฎ 8): ปลายทางที่จะส่ง Xendit ของ payout ที่ยังไม่มี snapshot = payout_info ปัจจุบัน (UI แสดงแบบ mask เท่านั้น)
+export const getAffiliatePayoutInfo = (id: string) =>
+  sdk.client.fetch<{ affiliate: Pick<AdminAffiliate, "id" | "payout_info"> }>(`/admin/affiliate/affiliates/${id}`)
+
 export const listAffiliateNames = (query: { id: string[]; limit: number; offset: number; fields: string }) =>
   sdk.client.fetch<ListResponse<"affiliates", Pick<Affiliate, "id" | "name" | "email">>>(
     "/admin/affiliate/affiliates",

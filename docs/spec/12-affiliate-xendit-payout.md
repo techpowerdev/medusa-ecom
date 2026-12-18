@@ -19,6 +19,8 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
 7. **Q-XP-3 = (ก)** dialog ยืนยันของ portal แสดงปลายทางแบบ mask (ธนาคาร/PromptPay + 4 ตัวท้าย) — ข้อยกเว้นของ spec 05 Q5 (กฎ 6)
 8. **Q-XP-4 = (ก)** `REVERSED` หลังโอนสำเร็จ → payout `reversed` + แจ้ง ops แอดมินจัดการเอง entry คง `paid` (กฎ 14, 15)
 9. **Q-XP-5 = (ก)** ปลายทาง = บัญชีธนาคาร + PromptPay เบอร์มือถือ + PromptPay เลขบัตรประชาชน (กฎ 7)
+10. **ตาราง Payouts ของ admin ใช้บรรทัดย่อยแทนคอลัมน์ Method/Fee/Net** (owner 2026-12-19, จาก review/qa ของ XP-8b #860 — builder XP-8b แก้ spec): 3 คอลัมน์ใหม่ทำตารางล้นที่ 1280
+    (spec 08 กฎ 45, AC-46/AC-50) → method อยู่ใต้ป้ายสถานะ, ค่าธรรมเนียม (−) และยอดสุทธิอยู่ใต้ยอดขอถอน; บรรทัดย่อยไม่ขยายคอลัมน์ (ยาวกว่าค่าหลัก = ตัด + ค่าเต็มใน `title`)
 
 ## ผลค้นคว้า Xendit (2026-12-19 — แหล่งอ้างอิงใน ADR-050)
 - **รองรับ payout THB**: Payout Coverage มี Thailand/THB (instant, B2C), rail "Local - PromptPay", ETA ~15 นาที, เพดาน 2,000,000 ต่อรายการ; account type ของ THB = `BANK_ACCOUNT` (ค่าเริ่มต้น),
@@ -117,7 +119,9 @@ updated_by?: text                      // admin user id ที่บันทึ
     ก่อนส่ง, error `affiliate-withdrawal-fee-error`), กันกดซ้ำ `createSingleFlight`
   - drawer ข้อมูลรับเงิน (`payout-info-drawer.tsx`): `Select` `affiliate-payout-info-account-type` (Bank account / PromptPay mobile / PromptPay national ID) + `Select` `affiliate-payout-info-bank-code`
     (แสดงเมื่อ Bank account; ตัวเลือกจากค่าคงที่ของ backend ที่ export ร่วม) — ตรวจรูปแบบเลขตามกฎ 7 ก่อนส่ง (`affiliate-payout-info-error`)
-  - ตาราง Payouts (`payouts-table.tsx`): คอลัมน์ Method, Fee, Net; `StatusBadge` ตามสถานะใหม่; แถว `requested` มี menuitem "Approve & transfer" และ "Reject" ใน `ActionMenu`
+  - ตาราง Payouts (`payouts-table.tsx`, คำตัดสิน owner ข้อ 10): ป้ายสถานะ (`Badge` 2xsmall — `affiliate-payout-status`) ตามสถานะใหม่ + บรรทัดย่อย method (`affiliate-payout-method`)
+    และ `failure_code` ของ `failed` (`affiliate-payout-failure-code`); ใต้ Amount มีค่าธรรมเนียม (`affiliate-payout-fee`) และยอดสุทธิ (`affiliate-payout-net`) ของแถว xendit — บรรทัดย่อยไม่ขยายคอลัมน์
+    (ป้าย "Fee"/"Net" + ค่าเต็มใน `title`) ตารางไม่ล้นที่ 1280 ด้วยยอด 5–6 หลักทั้ง en/th; แถว `requested` มี menuitem "Approve & transfer" และ "Reject" ใน `ActionMenu`
     (`affiliate-payout-row-actions` เดิม) — Approve ยืนยันด้วย `usePrompt` ที่บอกยอดสุทธิ + ปลายทางแบบ mask; Reject ด้วย `Prompt` + ช่องเหตุผล (`affiliate-payout-reject-reason`)
     แบบ `mark-paid-prompt.tsx`; แถว `processing`/`failed`/`rejected`/`reversed` ไม่มี Mark paid/Cancel; `failed` แสดง `failure_code`; กันกดซ้ำ `createSingleFlight` (spec 05 กฎ 37)
   - ไม่สร้าง component ใหม่ใน `components/common/` (ใช้ที่เดียว)
@@ -264,9 +268,10 @@ updated_by?: text                      // admin user id ที่บันทึ
 - AC-385 (XP-8a, กฎ 7, 22) ☑ e2e admin `e2e/xp-8a-payout-settings.spec.ts` (`lng=en`, `loginAdmin`): ส่วน "Withdrawal fee" แสดง "Not set" → edit ใส่ `15` → save (dblclick = 1 request) → `affiliate-withdrawal-fee` แสดง 15
   โดยไม่ reload; `500` → `affiliate-withdrawal-fee-error` และไม่มี request; drawer ข้อมูลรับเงิน: Bank account + bank code + เลข 10 หลัก → บันทึก → `GET` admin ได้ค่า; PromptPay mobile ไม่มีช่อง bank code;
   เลขผิดรูปแบบ → `affiliate-payout-info-error` และไม่มี request; e2e admin affiliate เดิม (AC-43, AC-46) ผ่าน; i18n parity en/th ผ่าน
-- AC-386 (XP-8b, กฎ 1, 9) e2e admin `e2e/xp-8b-payout-approve.spec.ts` (backend ชี้ mock): แถว `requested` มี menuitem "Approve & transfer"/"Reject" และไม่มี "Mark paid"; Approve → prompt แสดงยอดสุทธิ + `•••• 1234`
+- AC-386 (XP-8b, กฎ 1, 9) ☑ e2e admin `e2e/xp-8b-payout-approve.spec.ts` (backend ชี้ mock): แถว `requested` มี menuitem "Approve & transfer"/"Reject" และไม่มี "Mark paid"; Approve → prompt แสดงยอดสุทธิ + `•••• 1234`
   → ยืนยัน (dblclick) → `POST …/approve` 1 ครั้ง แถวเป็น processing โดยไม่ reload; ยกเลิก prompt → ไม่มี request; Reject + เหตุผล → แถว rejected; mock ตอบ 400 → toast error + แถวยัง requested;
-  แถว `draft` ยังมี Mark paid/Cancel ตามเดิม (AC-44, AC-26 ผ่าน)
+  แถว `draft` ยังมี Mark paid/Cancel ตามเดิม (AC-44, AC-26 ผ่าน); payout_info ยังไม่พร้อมโอน → toast และไม่เปิด prompt (ไม่มี request);
+  ยอด 5–6 หลักทุกสถานะของ xendit + งวด 45 วัน + `failure_code` ยาว → ตารางไม่ล้นแนวนอนที่ 1280 ทั้ง en/th (คำตัดสินข้อ 10, spec 08 กฎ 45)
 - AC-387 (XP-9, กฎ 3–6, 14) ☑ ส่วน portal (XP-9) · ☐ ข้อย่อย "admin approve ผ่าน API + mock `SUCCEEDED` → reload แล้วแถวเป็น โอนแล้ว" ปิดใน **XP-N2** (XP-9 ตั้งสถานะใน DB ตามกฎ 14 ชั่วคราว
   เพราะ approve (XP-5a)/webhook (XP-6a) ยังไม่ merge — review #857) e2e `e2e/xp-9-portal-withdraw.spec.ts` (mock + webhook ผ่าน endpoint ควบคุม): Ann มียอด ฿530, ค่าธรรมเนียม 15 → `affiliate-withdraw-amount`/`-fee`/`-net` = ฿530/฿15/฿515 (ค่าจาก API);
   กด `affiliate-withdraw-button` → `affiliate-withdraw-confirm` แสดงสามยอด + `affiliate-withdraw-destination` มี `•••• 7890` และไม่มีเลขเต็ม → ยืนยัน (dblclick = POST 1 ครั้ง) → แถวใหม่สถานะ "รอแอดมินอนุมัติ"
@@ -317,7 +322,7 @@ Xendit จริงไม่ถูกเรียกใน CI เลย (ไม�
 | XP-6b | ☑ ops alert ทุกเหตุของกฎ 15 (ยกเว้น `unconfirmed`/`stuck`) + `reversed` + PII spy | `apply-xendit-payout-status.ts`, `src/lib/ops-alert.ts` (ถ้าต้องเพิ่ม type), integration | ~80 + ~180 test | AC-383 | XP-6a | — |
 | XP-7 | ☑ job `xendit-payout-reconcile` + `resend-xendit-payout` + เพดาน + `POST …/resolve` | `src/jobs/xendit-payout-reconcile.ts`, `src/workflows/affiliate/resend-xendit-payout.ts`, `payouts/[id]/resolve/route.ts`, `src/api/admin/affiliate/{middlewares,validators}.ts` (route resolve), integration | ~180 + ~220 test | AC-384 | XP-6b | — |
 | XP-8a | ☑ admin: ส่วนค่าธรรมเนียม + drawer ข้อมูลรับเงิน (account type + bank code) | `src/admin/components/affiliate/{withdrawal-fee-section,payout-info-drawer}.tsx`, `src/admin/routes/affiliate/page.tsx`, `src/admin/lib/affiliate.ts`, i18n `ecom-affiliate` en/th, e2e | ~220 + ~150 test | AC-385 | XP-3, XP-3b (∥ XP-4..7) | ✓ |
-| XP-8b | admin: ตาราง Payouts สถานะใหม่ + Approve/Reject | `payouts-table.tsx`, `reject-prompt.tsx` (ใหม่ แบบ `mark-paid-prompt.tsx`), `lib/affiliate.ts`, i18n, e2e, `ci.yml` (เริ่ม mock ใน e2e — ตัวแรกที่ต้องใช้) | ~250 + ~150 test | AC-386 | XP-5a, XP-5b (∥ XP-6/7); ชน `lib/affiliate.ts`/i18n/`page.tsx` กับ XP-8a (ตัวหลัง sync) | ✓ |
+| XP-8b | ☑ admin: ตาราง Payouts สถานะใหม่ + Approve/Reject | `payouts-table.tsx`, `reject-prompt.tsx` (ใหม่ แบบ `mark-paid-prompt.tsx`), `lib/affiliate.ts`, i18n, e2e, `ci.yml` (เริ่ม mock ใน e2e — ตัวแรกที่ต้องใช้) | ~250 + ~150 test | AC-386 | XP-5a, XP-5b (∥ XP-6/7); ชน `lib/affiliate.ts`/i18n/`page.tsx` กับ XP-8a (ตัวหลัง sync) | ✓ |
 | XP-9 | ☑ portal: การ์ดถอน + dialog (ปลายทาง mask) + สถานะไทยในแถว payout | `app/[countryCode]/(main)/affiliate/payouts/page.tsx`, `modules/affiliate/components/withdraw-card/**` (ใหม่), `lib/data/affiliate-portal.ts`, ESLint path ไทย, Vitest, e2e | ~250 + ~150 test | AC-387, AC-388 | XP-4, XP-6a, XP-8b (`ci.yml` เริ่ม mock) | ✓ |
 | XP-N2 | e2e AC-387 ข้อย่อย approve/webhook: เปลี่ยนการตั้งสถานะใน DB ของ `xp-9-portal-withdraw.spec.ts` (processing/paid/failed) เป็น `POST /admin/affiliate/payouts/:id/approve` + Xendit จำลอง `SUCCEEDED`/`FAILED` ผ่าน webhook จริง (พบใน review #857) | `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~60 test | AC-387 (ข้อย่อย approve/webhook) | XP-6a, XP-8b (`ci.yml` เริ่ม mock) | ✓ |
 | XP-10 | เอกสาร ops: `production.md` หัวข้อ Xendit + runbook `unconfirmed`/resolve + ขั้นตั้งค่าธรรมเนียมในหน้า admin + go-live ข้อใหม่ | `docs/ops/production.md`, static unit | ~80 + ~60 test | AC-389 | XP-7, XP-3b (∥ XP-8/9) | — |

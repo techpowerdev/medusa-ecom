@@ -398,6 +398,17 @@ jobs:
             cat /tmp/line-mock.log
             exit 1
           fi
+      # XP-8b: Xendit payout v3 จำลอง (tools/xendit-mock — key/token จาก env ของ job) ต้องพร้อมก่อน e2e ที่อนุมัติคำขอถอน
+      - name: Start Xendit mock
+        env:
+          XENDIT_MOCK_PORT: "4301"
+        run: |
+          nohup node tools/xendit-mock/server.mjs > /tmp/xendit-mock.log 2>&1 < /dev/null &
+          if ! timeout 30 sh -c "until grep -q 'xendit-mock listening' /tmp/xendit-mock.log; do sleep 1; done"; then
+            echo "::error::Xendit จำลองไม่พร้อมภายใน 30 วินาที (XP-8b)"
+            cat /tmp/xendit-mock.log
+            exit 1
+          fi
       - name: Start backend and capture publishable key
         run: |
           # OPS-27 (spec 07 AC-42): ไม่ตั้ง NODE_ENV = medusa build ได้ admin แบบ development — ตั้งเฉพาะบรรทัดนี้ (job env ไม่มี NODE_ENV)
