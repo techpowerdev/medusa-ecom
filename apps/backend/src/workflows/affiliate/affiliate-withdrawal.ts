@@ -11,6 +11,7 @@ import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
 import {
   AFFILIATE_PAYOUT_INFO_REQUIRED,
+  AFFILIATE_PAYOUT_NOT_REQUESTED,
   AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM,
   AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED,
   AFFILIATE_WITHDRAWAL_BELOW_MINIMUM,
@@ -27,7 +28,7 @@ import {
 } from "../../modules/affiliate/utils/withdrawal-fee"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
-import { createAffiliatePayoutStep } from "./affiliate-payout"
+import { createAffiliatePayoutStep, getAffiliatePayoutAffiliateStep } from "./affiliate-payout"
 
 // spec 12 (XP-4, ADR-050): affiliate ขอถอนยอดที่ approved ผ่าน Xendit — เงินเป็น BigNumber/MathBN ตลอดทาง (กฎ 3: ห้ามแปลงเป็น number)
 export const WITHDRAWAL_CURRENCY = "thb"
@@ -196,6 +197,62 @@ export const requestAffiliateWithdrawalWorkflow = createWorkflow(
     const payout = createAffiliatePayoutStep(draft)
 
     releaseLockStep({ key })
+    return new WorkflowResponse(payout)
+  }
+)
+
+// ---------------------------------------------------------------------------
+// spec 12 XP-5b: แอดมินปฏิเสธคำขอถอน (กฎ 2, 9) — payout → rejected คืน entry ให้ถอนใหม่ได้ทันที (SQL กฎ 2) โดยไม่แตะ entry
+
+export type RejectAffiliateWithdrawalInput = {
+  id: string
+  /** trim แล้วจาก validator (1–500) — ไม่ส่ง = null */
+  reason?: string | null
+}
+
+/** กฎ 9: reject ได้เฉพาะ xendit `requested` — ตรวจแล้วเขียนใน step เดียว (step สุดท้ายที่เขียน, ใต้สอง lock) */
+export const rejectAffiliateWithdrawalStep = createStep(
+  "reject-affiliate-withdrawal",
+  async (input: RejectAffiliateWithdrawalInput, { container }) => {
+    const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
+    const payout = await service.retrieveAffiliatePayout(input.id, { select: ["id", "method", "status"] })
+    if (payout.method !== "xendit" || payout.status !== "requested") {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Only requested withdrawals can be rejected",
+        AFFILIATE_PAYOUT_NOT_REQUESTED
+      )
+    }
+    const updated = await service.updateAffiliatePayouts({
+      id: input.id,
+      status: "rejected",
+      rejection_reason: input.reason ?? null,
+    })
+    return new StepResponse(updated, input.id)
+  },
+  async (id, { container }) => {
+    if (!id) {
+      return
+    }
+    const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
+    await service.updateAffiliatePayouts({ id, status: "requested", rejection_reason: null })
+  }
+)
+
+export const rejectAffiliateWithdrawalWorkflow = createWorkflow(
+  "reject-affiliate-withdrawal",
+  function (input: RejectAffiliateWithdrawalInput) {
+    // lock ลำดับตายตัว affiliate → payout-paid ทีละ step (spec 05 กฎ 25, LINE-N1) — key เดียวกับ request/manual/mark-paid/cancel
+    const affiliateId = getAffiliatePayoutAffiliateStep({ id: input.id })
+    const affiliateKey = transform({ affiliateId }, ({ affiliateId }) => withdrawalLockKey(affiliateId))
+    const paidKey = transform({ input }, ({ input }) => `affiliate-payout-paid:${input.id}`)
+    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
+    acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
+
+    const payout = rejectAffiliateWithdrawalStep(input)
+
+    const keys = transform({ affiliateKey, paidKey }, ({ affiliateKey, paidKey }) => [paidKey, affiliateKey])
+    releaseLockStep({ key: keys })
     return new WorkflowResponse(payout)
   }
 )

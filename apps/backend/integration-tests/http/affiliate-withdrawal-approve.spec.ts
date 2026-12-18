@@ -228,6 +228,38 @@ medusaIntegrationTestRunner({
         expect((await payoutRow(payoutId)).status).toBe("processing")
       })
 
+      it("approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853)", async () => {
+        const { headers, payoutId } = await seedRequested()
+        // mock หน่วงคำตอบ create (ยังไม่เกิน timeout) ให้ approve ถือ lock นานพอที่ reject จะซ้อนแน่นอน
+        await getMock().failNext({ when: "after", delay_ms: 800 })
+
+        const [approved, rejected] = await Promise.all([
+          approve(payoutId),
+          call(api.post(`/admin/affiliate/payouts/${payoutId}/reject`, { reason: "race" }, { headers: admin })),
+        ])
+        expect([approved.status, rejected.status].sort()).toEqual([200, 400])
+        const loser = approved.status === 200 ? rejected : approved
+        expect(loser.data.code).toBe("AFFILIATE_PAYOUT_NOT_REQUESTED")
+
+        const row = await payoutRow(payoutId)
+        const creates = (await getMock().stats()).creates[payoutId] ?? 0
+        expect(creates).toBeLessThanOrEqual(1)
+        const quote = await call(api.get("/affiliate/me/withdrawable", { headers }))
+        if (approved.status === 200) {
+          // เงินถูกส่งโอนแล้ว → payout ต้องไม่เป็น rejected และ entry ยังถูกจอง (ถอนซ้ำไม่ได้)
+          expect(row.status).toBe("processing")
+          expect(creates).toBe(1)
+          expect(row.xendit_payout_id).toBeTruthy()
+          expect(quote.data.open_payout_id).toBe(payoutId)
+          expect(MathBN.eq(quote.data.amount, 0)).toBe(true)
+        } else {
+          expect(row.status).toBe("rejected")
+          expect(creates).toBe(0)
+          expect(quote.data.open_payout_id).toBeNull()
+          expect(MathBN.eq(quote.data.amount, 550)).toBe(true)
+        }
+      })
+
       it("approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit", async () => {
         const ann = await service.createAffiliates({
           email: "bob@example.com",

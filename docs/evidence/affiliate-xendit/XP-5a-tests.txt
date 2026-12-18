@@ -24,22 +24,30 @@ Tests:       9 failed, 1 passed, 10 total
 Tests:       1 failed, 30 skipped, 31 total
     TypeError: Cannot read properties of null (reading 'subject')
 
-## GREEN — integration http: DB_HOST=localhost REDIS_URL=redis://localhost:6379/12 TEST_TYPE=integration:http jest --forceExit integration-tests/http/affiliate-withdrawal-approve.spec.ts
-PASS integration-tests/http/affiliate-withdrawal-approve.spec.ts (13.357 s)
-      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (440 ms)
-      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (406 ms)
-      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1768 ms)
-      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (294 ms)
-      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (212 ms)
-      ✓ ไม่มี token admin → 401 (205 ms)
-      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (247 ms)
-      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (227 ms)
-      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1710 ms)
+## GREEN — integration http (หลัง sync origin/feature/xendit-payout ที่มี XP-5b #853): DB_HOST=localhost REDIS_URL=redis://localhost:6379/12 TEST_TYPE=integration:http jest --forceExit integration-tests/http/affiliate-withdrawal-approve.spec.ts
+PASS integration-tests/http/affiliate-withdrawal-approve.spec.ts (14.355 s)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (545 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (493 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1783 ms)
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1451 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (257 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (334 ms)
+      ✓ ไม่มี token admin → 401 (195 ms)
+      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (220 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (237 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1699 ms)
       ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (276 ms)
 Test Suites: 1 passed, 1 total
-Tests:       10 passed, 10 total
+Tests:       11 passed, 11 total
 
 ## mutation: ปิด acquireLockStep ทั้งสองตัวชั่วคราว → test 'approve พร้อมกัน' ล้ม (Expected [200,400] ได้ค่าอื่น) แล้วคืนโค้ด — ยืนยันว่า test พิสูจน์ lock จริง
+
+## mutation (review #853): ย้ายการตรวจสถานะของ reject ไปเป็น step ก่อน acquireLockStep (และตัดการตรวจใน step ใต้ lock) ชั่วคราว
+## → test "approve ∥ reject" ล้มทั้ง 2 รอบ (ได้ 200 ทั้งคู่: เงินถูกส่งแต่ payout เป็น rejected) แล้วคืนโค้ด
+      ✕ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1339 ms)
+Tests:       1 failed, 10 skipped, 11 total
+      ✕ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1312 ms)
+Tests:       1 failed, 10 skipped, 11 total
 
 ## GREEN — unit: TEST_TYPE=unit jest --verbose approve-affiliate-withdrawal.unit templates.unit
 PASS src/workflows/affiliate/__tests__/approve-affiliate-withdrawal.unit.spec.ts
@@ -54,4 +62,4 @@ Tests:       34 passed, 34 total
 Test Suites: 168 passed, 168 total
 Tests:       3363 passed, 3363 total
 
-## pnpm lint && pnpm typecheck → exit 0; pnpm --filter backend build → exit 0
+## pnpm lint && pnpm typecheck → exit 0 (ก่อนและหลัง sync); pnpm --filter backend build → exit 0

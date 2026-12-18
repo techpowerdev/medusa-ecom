@@ -1,0 +1,193 @@
+# XP-5b (spec 12 AC-381; กฎ 1, 2, 9) — 2026-12-19, feat/XP-5b-reject-guards
+
+## RED (ก่อนเขียนโค้ด): TEST_TYPE=integration:http jest integration-tests/http/affiliate-withdrawal-reject.spec.ts
+# mark-paid/cancel ของ xendit ได้ข้อความเดิม ('Payout is already paid' / 'Only draft payouts can be cancelled') ไม่มี code; route reject ยังไม่มี → 404
+FAIL integration-tests/http/affiliate-withdrawal-reject.spec.ts (12.158 s)
+      ✕ mark-paid ของ xendit requested → 400 AFFILIATE_PAYOUT_NOT_MANUAL (458 ms)
+      ✕ mark-paid ของ xendit processing → 400 AFFILIATE_PAYOUT_NOT_MANUAL (486 ms)
+      ✕ mark-paid ของ xendit paid → 400 AFFILIATE_PAYOUT_NOT_MANUAL (163 ms)
+      ✕ mark-paid ของ xendit failed → 400 AFFILIATE_PAYOUT_NOT_MANUAL (273 ms)
+      ✕ mark-paid ของ xendit rejected → 400 AFFILIATE_PAYOUT_NOT_MANUAL (156 ms)
+      ✕ mark-paid ของ xendit reversed → 400 AFFILIATE_PAYOUT_NOT_MANUAL (166 ms)
+      ✕ DELETE (cancel) ของ xendit requested → 400 AFFILIATE_PAYOUT_NOT_MANUAL (176 ms)
+      ✕ DELETE (cancel) ของ xendit processing → 400 AFFILIATE_PAYOUT_NOT_MANUAL (165 ms)
+      ✕ DELETE (cancel) ของ xendit paid → 400 AFFILIATE_PAYOUT_NOT_MANUAL (159 ms)
+      ✕ DELETE (cancel) ของ xendit failed → 400 AFFILIATE_PAYOUT_NOT_MANUAL (149 ms)
+      ✕ DELETE (cancel) ของ xendit rejected → 400 AFFILIATE_PAYOUT_NOT_MANUAL (170 ms)
+      ✕ DELETE (cancel) ของ xendit reversed → 400 AFFILIATE_PAYOUT_NOT_MANUAL (158 ms)
+      ✓ manual draft ยัง mark paid และ cancel ได้ (AC-7, AC-19) (152 ms)
+      ✕ AC-381: reject { reason: 'บัญชีปิด' } → rejected และ entry ถอนใหม่ได้ (withdrawable = ยอดเดิม) (211 ms)
+      ✕ ไม่ส่ง reason ได้ → rejection_reason = null; reason ถูก trim (169 ms)
+      ✕ reject xendit processing → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (131 ms)
+      ✕ reject xendit paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (139 ms)
+      ✕ reject xendit failed → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (140 ms)
+      ✕ reject xendit rejected → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (152 ms)
+      ✕ reject xendit reversed → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (130 ms)
+      ✕ reject manual draft → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (141 ms)
+      ✕ reject manual paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (136 ms)
+      ✕ reason 501 ตัว → 400 invalid_data (136 ms)
+      ✕ reason ว่างหลัง trim → 400 invalid_data (130 ms)
+      ✕ field อื่น (.strict) → 400 invalid_data (165 ms)
+      ✕ reason 500 ตัวพอดี → ผ่าน (139 ms)
+      ✓ payout ไม่มีอยู่ → 404 (141 ms)
+      ✓ ไม่มี token admin → 401 ทั้ง approve/reject; token affiliate ก็ไม่ได้ (159 ms)
+    - Expected  - 3
+    + Received  + 2
+    - ObjectContaining {
+    -   "code": "AFFILIATE_PAYOUT_NOT_MANUAL",
+    -   "message": "Only manual draft payouts can be marked paid or cancelled",
+    + Object {
+    +   "message": "Payout is already paid",
+    - Expected  - 3
+    + Received  + 2
+    - ObjectContaining {
+    -   "code": "AFFILIATE_PAYOUT_NOT_MANUAL",
+    -   "message": "Only manual draft payouts can be marked paid or cancelled",
+    + Object {
+    +   "message": "Payout is already paid",
+    - Expected  - 3
+    + Received  + 2
+    - ObjectContaining {
+    -   "code": "AFFILIATE_PAYOUT_NOT_MANUAL",
+    -   "message": "Only manual draft payouts can be marked paid or cancelled",
+    + Object {
+    +   "message": "Payout is already paid",
+    - Expected  - 3
+    + Received  + 2
+    - ObjectContaining {
+    -   "code": "AFFILIATE_PAYOUT_NOT_MANUAL",
+    -   "message": "Only manual draft payouts can be marked paid or cancelled",
+    + Object {
+    +   "message": "Payout is already paid",
+    - Expected  - 3
+    + Received  + 2
+    - ObjectContaining {
+    -   "code": "AFFILIATE_PAYOUT_NOT_MANUAL",
+    -   "message": "Only manual draft payouts can be marked paid or cancelled",
+    + Object {
+    +   "message": "Payout is already paid",
+    - Expected  - 3
+    + Received  + 2
+    - ObjectContaining {
+    -   "code": "AFFILIATE_PAYOUT_NOT_MANUAL",
+    -   "message": "Only manual draft payouts can be marked paid or cancelled",
+    + Object {
+    +   "message": "Payout is already paid",
+    - Expected  - 3
+    + Received  + 2
+    - ObjectContaining {
+    -   "code": "AFFILIATE_PAYOUT_NOT_MANUAL",
+    -   "message": "Only manual draft payouts can be marked paid or cancelled",
+    + Object {
+    +   "message": "Only draft payouts can be cancelled",
+    - Expected  - 3
+    + Received  + 2
+
+## GREEN: affiliate-withdrawal-reject.spec.ts
+PASS integration-tests/http/affiliate-withdrawal-reject.spec.ts (11.803 s)
+      ✓ mark-paid ของ xendit requested → 400 AFFILIATE_PAYOUT_NOT_MANUAL (383 ms)
+      ✓ mark-paid ของ xendit processing → 400 AFFILIATE_PAYOUT_NOT_MANUAL (338 ms)
+      ✓ mark-paid ของ xendit paid → 400 AFFILIATE_PAYOUT_NOT_MANUAL (161 ms)
+      ✓ mark-paid ของ xendit failed → 400 AFFILIATE_PAYOUT_NOT_MANUAL (188 ms)
+      ✓ mark-paid ของ xendit rejected → 400 AFFILIATE_PAYOUT_NOT_MANUAL (168 ms)
+      ✓ mark-paid ของ xendit reversed → 400 AFFILIATE_PAYOUT_NOT_MANUAL (192 ms)
+      ✓ DELETE (cancel) ของ xendit requested → 400 AFFILIATE_PAYOUT_NOT_MANUAL (168 ms)
+      ✓ DELETE (cancel) ของ xendit processing → 400 AFFILIATE_PAYOUT_NOT_MANUAL (157 ms)
+      ✓ DELETE (cancel) ของ xendit paid → 400 AFFILIATE_PAYOUT_NOT_MANUAL (173 ms)
+      ✓ DELETE (cancel) ของ xendit failed → 400 AFFILIATE_PAYOUT_NOT_MANUAL (173 ms)
+      ✓ DELETE (cancel) ของ xendit rejected → 400 AFFILIATE_PAYOUT_NOT_MANUAL (177 ms)
+      ✓ DELETE (cancel) ของ xendit reversed → 400 AFFILIATE_PAYOUT_NOT_MANUAL (195 ms)
+      ✓ manual draft ยัง mark paid และ cancel ได้ (AC-7, AC-19) (216 ms)
+      ✓ AC-381: reject { reason: 'บัญชีปิด' } → rejected และ entry ถอนใหม่ได้ (withdrawable = ยอดเดิม) (218 ms)
+      ✓ ไม่ส่ง reason ได้ → rejection_reason = null; reason ถูก trim (202 ms)
+      ✓ reject xendit processing → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (184 ms)
+      ✓ reject xendit paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (207 ms)
+      ✓ reject xendit failed → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (163 ms)
+      ✓ reject xendit rejected → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (154 ms)
+      ✓ reject xendit reversed → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (174 ms)
+      ✓ reject manual draft → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (164 ms)
+      ✓ reject manual paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED โดยสถานะไม่เปลี่ยน (164 ms)
+      ✓ reason 501 ตัว → 400 invalid_data (157 ms)
+      ✓ reason ว่างหลัง trim → 400 invalid_data (156 ms)
+      ✓ field อื่น (.strict) → 400 invalid_data (159 ms)
+      ✓ reason 500 ตัวพอดี → ผ่าน (175 ms)
+      ✓ payout ไม่มีอยู่ → 404 (166 ms)
+      ✓ ไม่มี token admin → 401 ทั้ง approve/reject; token affiliate ก็ไม่ได้ (163 ms)
+Test Suites: 1 passed, 1 total
+Tests:       28 passed, 28 total
+
+## regression ทาง manual (ไม่แก้ expectation): affiliate-admin.spec.ts
+PASS integration-tests/http/affiliate-admin.spec.ts (15.437 s)
+    ✓ requires an admin user (278 ms)
+      ✓ creates a draft program, lists, publishes and ends it (401 ms)
+      ✓ rejects an invalid window or rate (158 ms)
+      ✓ accepts attribution_window_days and hold_days = 36500 (AC-60) (168 ms)
+      ✓ deletes only draft programs (167 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (182 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (191 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (171 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (182 ms)
+      ✓ lists by status, approves, suspends and sets payout_info (162 ms)
+      ✓ filters by id or id[] (AC-45) (183 ms)
+      ✓ filters by q on name or email, case-insensitive (AC-21) (170 ms)
+      ✓ filters by q on code, trims q and treats % _ \ literally (AC-48) (217 ms)
+      ✓ pages affiliates with identical created_at without duplicates or gaps (231 ms)
+      ✓ filters by several statuses and orders by name across pages (AC-29) (157 ms)
+      ✓ stores account_number without dashes or spaces (146 ms)
+      ✓ rejects payout_info with 9 digits (400) and keeps the stored value (167 ms)
+      ✓ rejects payout_info with 13 digits (400) and keeps the stored value (152 ms)
+      ✓ rejects payout_info with letters (400) and keeps the stored value (158 ms)
+      ✓ rejects payout_info with an extra key (400) and keeps the stored value (148 ms)
+      ✓ rejects payout_info with a missing field (400) and keeps the stored value (159 ms)
+      ✓ rejects payout_info with a blank field after trim (400) and keeps the stored value (156 ms)
+      ✓ rejects payout_info with a non-string field (400) and keeps the stored value (185 ms)
+      ✓ clears payout_info with null (173 ms)
+      ✓ returns 409 AFFILIATE_STATUS_CHANGED when expected_status is stale and changes nothing (181 ms)
+      ✓ lets only one of two concurrent approvals with the same expected_status through (169 ms)
+      ✓ lists ledger entries filtered by affiliate and status (172 ms)
+      ✓ creates a draft payout of approved + reversed entries, then marks it paid (196 ms)
+      ✓ rolls entries back to approved when marking the payout paid fails (216 ms)
+      ✓ exposes ledger and payouts through Query (158 ms)
+      ✓ serializes concurrent payout creation so entries are paid out once (484 ms)
+      ✓ does not create a payout when the net is zero or negative (Q8) (193 ms)
+      ✓ cancels a draft payout and returns its entries to the pool (AC-19) (198 ms)
+      ✓ refuses to cancel a paid payout and leaves it unchanged (AC-19) (204 ms)
+      ✓ holds the affiliate payout lock through cancel compensation (AC-27) (1425 ms)
+      ✓ rejects cancelling a payout without an admin token (AC-27) (284 ms)
+      ✓ selects entries by rule 19 across payout rounds (AC-20) (198 ms)
+      ✓ filters payable entries in the database (rule 19) (161 ms)
+      ✓ summarizes the ledger per affiliate and status (171 ms)
+      ✓ AC-58: nets pending reversals like the portal earnings (322 ms)
+Test Suites: 1 passed, 1 total
+Tests:       40 passed, 40 total
+
+## regression ขอถอน (XP-4): affiliate-withdrawal-request.spec.ts
+PASS integration-tests/http/affiliate-withdrawal-request.spec.ts (12.575 s)
+      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร) (396 ms)
+      ✓ PromptPay MOBILE_NO → label พร้อมเพย์ + 4 ตัวท้าย (324 ms)
+      ✓ payout_info ไม่มี bank_code → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (187 ms)
+      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (157 ms)
+      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid (185 ms)
+      ✓ Ann suspended → 403 ทั้ง GET และ POST (161 ms)
+      ✓ Ann pending → 403 ทั้ง GET และ POST (151 ms)
+      ✓ ไม่มี token / token customer → 401 (289 ms)
+      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS (196 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (192 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (196 ms)
+      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (208 ms)
+      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (181 ms)
+      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (178 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400 (167 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15"} → 400 (162 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","amount":"1"} → 400 (172 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15"} → 400 (160 ms)
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (180 ms)
+      ✓ AC-32: POST /affiliate/me/payouts ยัง 404 (160 ms)
+      ✓ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id> (502 ms)
+      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (1369 ms)
+      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน (200 ms)
+Test Suites: 1 passed, 1 total
+Tests:       23 passed, 23 total
+
+## unit: pnpm --filter backend test:unit → Test Suites: 167 passed; Tests: 3359 passed
+## pnpm lint (0 errors) && pnpm typecheck ผ่าน; pnpm --filter backend build ผ่าน
