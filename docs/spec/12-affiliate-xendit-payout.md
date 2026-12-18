@@ -194,11 +194,11 @@ updated_by?: text                      // admin user id ที่บันทึ
     `request-affiliate-withdrawal` อ่านค่าใต้ lock `affiliate-payout:<affiliate_id>` แล้วเทียบ `expected_fee` (กฎ 5); payout snapshot ค่า ณ ตอนขอ — เปลี่ยนค่าภายหลังไม่กระทบ payout ที่ขอแล้ว
 
 ## Acceptance criteria (Given/When/Then, numbered)
-- AC-373 (XP-1, กฎ 11, 17) unit `src/modules/xendit-payout/__tests__/client.unit.spec.ts` (mock `fetch`): `createPayout` ยิง `POST {base}/v3/payouts` header `authorization: Basic base64(key + ":")`,
+- AC-373 (XP-1, กฎ 11, 17) ☑ unit `src/modules/xendit-payout/__tests__/client.unit.spec.ts` (mock `fetch`): `createPayout` ยิง `POST {base}/v3/payouts` header `authorization: Basic base64(key + ":")`,
   `api-version: 2025-09-01`, `idempotency-key = payout.id`; payout `net_amount = "485.50"` → จำนวน `48550` (integer); `"1.005"` → throw ก่อนยิง; 400/401/403/404 → error ถาวรมี `error_code`;
   409 `DUPLICATE_ERROR`/500/503/429/timeout 15 วิ (fake timer)/network → ผลไม่แน่ชัด (409 แยกชนิดได้); `getPayout(id)` ยิง `GET {base}/v3/payouts/{id}`; ทุก error message และทุก log (spy logger)
   ไม่มีเลขบัญชี/ชื่อบัญชีของ input; `verifyCallbackToken` ถูก → true, ผิด/ยาวต่าง/ว่าง/token ไม่ตั้ง → false ไม่ throw; client ไม่มี method ค้นด้วย `reference_id`
-- AC-374 (XP-1, กฎ 19, 20) unit config/guard: ไม่ตั้ง `XENDIT_SECRET_KEY` → ไม่มี module `xendit_payout` ใน config; ตั้ง → มี; production + `XENDIT_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS` → throw
+- AC-374 (XP-1, กฎ 19, 20) ☑ unit config/guard: ไม่ตั้ง `XENDIT_SECRET_KEY` → ไม่มี module `xendit_payout` ใน config; ตั้ง → มี; production + `XENDIT_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS` → throw
   ข้อความมีชื่อตัวแปร (มี → ผ่าน); key ตั้งแต่ไม่มี `XENDIT_WEBHOOK_TOKEN` → throw; `check:go-live`: key `xnd_development_…` → FAIL, `XENDIT_API_BASE_URL` ตั้ง → FAIL,
   `xnd_production_…` + token → ไม่มี FAIL ของ env Xendit; `.env.example` มีทั้ง 3 ชื่อและไม่มี `AFFILIATE_WITHDRAWAL_FEE_THB`
 - AC-375 (XP-2, กฎ 11, 13) ☑ mock `tools/xendit-mock/server.mjs` (unit/contract ของ mock ใน backend jest): POST ซ้ำ key + body เดิม → payout id เดิม; key เดิม body ต่าง → 409 `DUPLICATE_ERROR`;

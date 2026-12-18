@@ -57,6 +57,20 @@ export const checkBootEnv = (env: Env): string[] => {
       "ห้ามตั้ง LINE_API_BASE_URL ใน production — ใช้ได้เฉพาะ CI/ทดสอบ (ALLOW_TEST_PROVIDERS=true) เพื่อชี้ verify จำลอง"
     )
   }
+  // spec 12 กฎ 20 (ADR-050, ADR-010): base URL ของ Xendit (mock) แบบเดียวกับ LINE_API_BASE_URL
+  if (env.XENDIT_API_BASE_URL && testProvidersGuarded(env)) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "ห้ามตั้ง XENDIT_API_BASE_URL ใน production — ใช้ได้เฉพาะ CI/ทดสอบ (ALLOW_TEST_PROVIDERS=true) เพื่อชี้ Xendit จำลอง"
+    )
+  }
+  // spec 12 กฎ 20: เปิดโอนผ่าน Xendit แต่ไม่มี token = webhook ตอบ 401 ทุกครั้ง → payout ค้าง processing (ทุก env)
+  if (env.XENDIT_SECRET_KEY?.trim() && !env.XENDIT_WEBHOOK_TOKEN?.trim()) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "ตั้ง XENDIT_SECRET_KEY แล้วต้องตั้ง XENDIT_WEBHOOK_TOKEN ด้วย — token ยืนยัน webhook /hooks/xendit/payout (x-callback-token)"
+    )
+  }
   const warnings = problems.map(([, warning]) => warning)
   if (isProduction(env)) {
     // AC-36 (OPS-21): กุญแจ e-voucher ผิด = import/reveal/อีเมล voucher ล้มตอนใช้งาน จึงหยุดตั้งแต่บูต (throw ข้อความมีชื่อตัวแปร ไม่มีค่ากุญแจ)
