@@ -175,12 +175,20 @@ export const sendXenditPayoutStep = createStep(
   }
 )
 
-/** กฎ 11, 15: 409 DUPLICATE_ERROR = มีรายการของ key นี้ที่ body ต่าง → เสี่ยงจ่ายซ้ำ (ไม่ throw — แจ้งล้มไม่กระทบผลโอน) */
-async function alertDuplicateRisk(
+/**
+ * กฎ 11, 13b, 15: เสี่ยงจ่ายซ้ำ (ไม่ throw — แจ้งล้มไม่กระทบผลโอน)
+ * ค่าเริ่มต้น = 409 DUPLICATE_ERROR ตอนส่ง create; XP-6a ใช้กับ webhook ที่ได้ id อื่นของ payout ที่มี id แล้ว (ส่ง detail เอง)
+ */
+export async function alertDuplicateRisk(
   container: Parameters<typeof sendOpsAlert>[0],
   payoutId: string,
   affiliateId: string,
-  logger: { error: (msg: string) => void }
+  logger: { error: (msg: string) => void },
+  detail: { status: string; error_code?: string; xendit_payout_id?: string; note: string } = {
+    status: "processing",
+    error_code: "DUPLICATE_ERROR",
+    note: "เสี่ยงจ่ายซ้ำ: Xendit ตอบ 409 DUPLICATE_ERROR ของ payout นี้ ตรวจใน dashboard ด้วย reference_id = payout id",
+  }
 ) {
   try {
     await sendOpsAlert(container, {
@@ -193,9 +201,7 @@ async function alertDuplicateRisk(
         payout_id: payoutId,
         affiliate_id: affiliateId,
         reason: "duplicate_risk",
-        status: "processing",
-        error_code: "DUPLICATE_ERROR",
-        note: "เสี่ยงจ่ายซ้ำ: Xendit ตอบ 409 DUPLICATE_ERROR ของ payout นี้ ตรวจใน dashboard ด้วย reference_id = payout id",
+        ...detail,
       },
     })
   } catch {

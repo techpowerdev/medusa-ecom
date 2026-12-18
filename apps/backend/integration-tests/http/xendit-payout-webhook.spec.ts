@@ -1,0 +1,370 @@
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/utils"
+import winston from "winston"
+import { createAdminUser } from "../helpers/admin"
+import { affiliateHeaders } from "../helpers/affiliate"
+import { useXenditMock, XENDIT_TEST_SECRET_KEY, XENDIT_TEST_WEBHOOK_TOKEN } from "../helpers/xendit"
+import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
+import AffiliateModuleService from "../../src/modules/affiliate/service"
+import { toXenditPayoutRequest } from "../../src/modules/xendit-payout/request"
+
+jest.setTimeout(180 * 1000)
+
+// กฎ 11: timeout = ผลไม่แน่ชัด — ตั้งสั้นให้ test ไม่ต้องรอ 15 วิ (medusa-config อ่านตอนบูต)
+process.env.XENDIT_HTTP_TIMEOUT_MS = "1500"
+const getMock = useXenditMock()
+
+type HttpResult = { status: number; data: any }
+
+const OPS_EMAIL = "ops-xp6a@example.com"
+// ข้อมูลรับเงินปลอม — ใช้ตรวจว่าไม่หลุดออก log/response (กฎ 17)
+const ACCOUNT_NUMBER = "1234567890"
+const ACCOUNT_NAME = "Somchai Xpsixaholder"
+const bankInfo = (accountNumber = ACCOUNT_NUMBER) => ({
+  bank_name: "Kasikornbank",
+  bank_code: "TH_KBANK",
+  account_number: accountNumber,
+  account_name: ACCOUNT_NAME,
+})
+
+/** จับทุกบรรทัด log ของ winston (แบบ line-email-request.spec.ts — ผ่านทั้ง in-band และ jest worker ของ CI) */
+async function captureLogs<T>(fn: () => Promise<T>): Promise<{ result: T; logs: string[] }> {
+  const logs: string[] = []
+  const spies: jest.SpyInstance[] = []
+  for (const Transport of [winston.transports.Console, winston.transports.Stream]) {
+    const original = Transport.prototype.log!
+    spies.push(
+      jest.spyOn(Transport.prototype, "log").mockImplementation(function (this: unknown, info: any, next: () => void) {
+        logs.push(String(info?.[Symbol.for("message")] ?? JSON.stringify(info)))
+        return original.call(this, info, next)
+      })
+    )
+  }
+  try {
+    return { result: await fn(), logs }
+  } finally {
+    spies.forEach((s) => s.mockRestore())
+  }
+}
+
+// spec 12 XP-6a (AC-382; กฎ 12c, 13, 14): webhook ของ Xendit → apply-xendit-payout-status (สถานะจาก GET ไม่ใช่ payload)
+medusaIntegrationTestRunner({
+  testSuite: ({ api, getContainer }) => {
+    let service: AffiliateModuleService
+    let admin: Record<string, string>
+    const savedOpsEmail = process.env.OPS_ALERT_EMAIL
+
+    beforeAll(() => {
+      process.env.OPS_ALERT_EMAIL = OPS_EMAIL
+    })
+    afterAll(() => {
+      if (savedOpsEmail === undefined) delete process.env.OPS_ALERT_EMAIL
+      else process.env.OPS_ALERT_EMAIL = savedOpsEmail
+    })
+
+    beforeEach(async () => {
+      service = getContainer().resolve(AFFILIATE_MODULE)
+      admin = (await createAdminUser(getContainer())).headers
+      await getMock().configure({ webhook_url: `${api.defaults.baseURL}/hooks/xendit/payout` })
+    })
+
+    // ห้ามปล่อย error ของ axios หลุด (circular) — ห่อเหลือ status/body
+    const call = (promise: Promise<any>): Promise<HttpResult> =>
+      promise
+        .catch((e) => {
+          if (!e.response) {
+            throw new Error(String(e?.message))
+          }
+          return e.response
+        })
+        .then((r) => ({ status: r.status as number, data: r.data }))
+
+    const webhook = (body: unknown, token: string | null = XENDIT_TEST_WEBHOOK_TOKEN) =>
+      call(
+        api.post("/hooks/xendit/payout", body, {
+          headers: token === null ? {} : { "x-callback-token": token },
+        })
+      )
+
+    /** webhook v3 ที่เราสร้างเอง (payload อาจไม่ตรงกับ GET — ระบบต้องเชื่อ GET) */
+    const event = (referenceId: string, xenditId: string, status: string, failure_code?: string) => ({
+      event: status === "SUCCEEDED" ? "v3_payout.succeeded" : "v3_payout.failed",
+      business_id: "xendit-mock-business",
+      created: new Date().toISOString(),
+      data: { payout_id: xenditId, reference_id: referenceId, status, ...(failure_code ? { failure_code } : {}) },
+    })
+
+    /** affiliate active + entry ฿300 + ฿250 + reversed −฿20 (line เดียวกับ o1) + ค่าธรรมเนียม 15 → ขอถอน ฿530 สุทธิ ฿515 */
+    const seedRequested = async (code = "ann", accountNumber = ACCOUNT_NUMBER) => {
+      expect((await call(api.post("/admin/affiliate/settings", { withdrawal_fee: "15" }, { headers: admin }))).status).toBe(200)
+      const affiliate = await service.createAffiliates({
+        email: `${code}@example.com`,
+        name: code,
+        code,
+        status: "active",
+        payout_info: bankInfo(accountNumber),
+      })
+      const rows: [string, number, "approved" | "reversed"][] = [
+        ["o1", 300, "approved"],
+        ["o2", 250, "approved"],
+        ["o1", -20, "reversed"],
+      ]
+      await service.createAffiliateCommissionEntries(
+        rows.map(([order, amount, status]) => ({
+          affiliate_id: affiliate.id,
+          program_id: "affprog_xp6a",
+          order_id: `${code}_${order}`,
+          line_item_id: `${code}_${order}_line`,
+          amount,
+          currency: "thb",
+          status,
+        }))
+      )
+      const headers = affiliateHeaders(getContainer(), affiliate.id)
+      const res = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15" }, { headers }))
+      expect(res.status).toBe(200)
+      return { affiliate, headers, payoutId: res.data.payout.id as string }
+    }
+
+    const seedProcessing = async (code?: string, accountNumber?: string) => {
+      const seeded = await seedRequested(code, accountNumber)
+      const res = await call(api.post(`/admin/affiliate/payouts/${seeded.payoutId}/approve`, {}, { headers: admin }))
+      expect(res.status).toBe(200)
+      return seeded
+    }
+
+    const payoutRow = async (id: string) => {
+      const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
+      const {
+        data: [row],
+      } = await query.graph({
+        entity: "affiliate_payout",
+        fields: ["id", "status", "reference", "paid_at", "xendit_payout_id", "xendit_status", "failure_code", "entry_ids"],
+        filters: { id },
+      })
+      return row as Record<string, any>
+    }
+
+    const entryStatuses = async (affiliateId: string) =>
+      Object.fromEntries(
+        (await service.listAffiliateCommissionEntries({ affiliate_id: affiliateId }, { select: ["order_id", "status", "amount"] })).map(
+          (e) => [`${e.order_id}:${Number(e.amount)}`, e.status]
+        )
+      )
+
+    const opsAlerts = async () =>
+      (await getContainer()
+        .resolve(Modules.NOTIFICATION)
+        .listNotifications({ to: OPS_EMAIL }, { select: ["id", "data", "idempotency_key"] as any })) as unknown as {
+        id: string
+        data: Record<string, unknown>
+        idempotency_key: string
+      }[]
+
+    const expectNoPii = (value: unknown) => {
+      const json = typeof value === "string" ? value : JSON.stringify(value)
+      expect(json).not.toContain(ACCOUNT_NUMBER)
+      expect(json).not.toContain(ACCOUNT_NAME)
+    }
+
+    describe("ตรวจ x-callback-token (กฎ 13a)", () => {
+      it("AC-382: ไม่มี/ผิด token → 401, payout ไม่เปลี่ยน และ mock ไม่ถูกเรียก GET", async () => {
+        const { payoutId } = await seedProcessing()
+        const before = await payoutRow(payoutId)
+        const xenditId = before.xendit_payout_id as string
+        const gets = (await getMock().stats()).gets
+
+        for (const token of [null, "wrong-token", ""]) {
+          const res = await webhook(event(payoutId, xenditId, "SUCCEEDED"), token)
+          expect(res.status).toBe(401)
+        }
+        // token ถูกแต่ตั้งผ่าน mock ด้วย token ผิด (Xendit ปลอม)
+        const forged = await getMock().setStatus(xenditId, "SUCCEEDED", { token: "forged" })
+        expect(forged.webhook).toEqual({ status: 401 })
+
+        expect(await payoutRow(payoutId)).toEqual(before)
+        expect((await getMock().stats()).gets).toBe(gets)
+      })
+    })
+
+    describe("state machine (กฎ 14)", () => {
+      it("AC-382: SUCCEEDED → paid, reference = xendit_payout_id, entry approved → paid (reversed คงเดิม), Earnings ย้ายเข้า paid; webhook ซ้ำ = no-op", async () => {
+        const { affiliate, headers, payoutId } = await seedProcessing()
+        const xenditId = (await payoutRow(payoutId)).xendit_payout_id as string
+
+        const { result, logs } = await captureLogs(() => getMock().setStatus(xenditId, "SUCCEEDED"))
+        expect(result.webhook).toEqual({ status: 200 })
+        expectNoPii(logs.join("\n"))
+
+        const row = await payoutRow(payoutId)
+        expect(row).toEqual(
+          expect.objectContaining({ status: "paid", reference: xenditId, xendit_payout_id: xenditId, xendit_status: "SUCCEEDED" })
+        )
+        expect(row.paid_at).toBeTruthy()
+        expect(await entryStatuses(affiliate.id)).toEqual({
+          "ann_o1:300": "paid",
+          "ann_o2:250": "paid",
+          "ann_o1:-20": "reversed",
+        })
+        const earnings = await call(api.get("/affiliate/me/earnings", { headers }))
+        const paid = earnings.data.totals.find((t: any) => t.status === "paid")
+        expect(MathBN.eq(paid.amount, 550)).toBe(true)
+        expect(earnings.data.totals.find((t: any) => t.status === "approved")).toBeUndefined()
+
+        // ซ้ำ → 200 ไม่เปลี่ยนเพิ่ม
+        const again = await webhook(event(payoutId, xenditId, "SUCCEEDED"))
+        expect(again.status).toBe(200)
+        expect(await payoutRow(payoutId)).toEqual(row)
+        expect((await getMock().stats()).creates).toEqual({ [payoutId]: 1 })
+      })
+
+      it("AC-382: FAILED → failed + failure_code, ยอดถอนได้กลับเป็นยอดเดิม และขอถอนใหม่ได้", async () => {
+        const { affiliate, headers, payoutId } = await seedProcessing()
+        const xenditId = (await payoutRow(payoutId)).xendit_payout_id as string
+
+        const res = await getMock().setStatus(xenditId, "FAILED", { failure_code: "INVALID_DESTINATION" })
+        expect(res.webhook).toEqual({ status: 200 })
+
+        const row = await payoutRow(payoutId)
+        expect(row).toEqual(expect.objectContaining({ status: "failed", failure_code: "INVALID_DESTINATION", xendit_status: "FAILED" }))
+        expect(row.paid_at).toBeNull()
+        expect((await entryStatuses(affiliate.id))["ann_o1:300"]).toBe("approved")
+
+        const quote = await call(api.get("/affiliate/me/withdrawable", { headers }))
+        expect(MathBN.eq(quote.data.amount, 530)).toBe(true)
+        expect(quote.data.open_payout_id ?? null).toBeNull()
+        const again = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15" }, { headers }))
+        expect(again.status).toBe(200)
+      })
+
+      it("AC-382: payload บอก SUCCEEDED แต่ GET = FAILED → failed (เชื่อ GET)", async () => {
+        const { payoutId } = await seedProcessing()
+        const xenditId = (await payoutRow(payoutId)).xendit_payout_id as string
+        await getMock().setStatus(xenditId, "FAILED", { failure_code: "REJECTED_BY_CHANNEL", webhook: false })
+
+        const res = await webhook(event(payoutId, xenditId, "SUCCEEDED"))
+        expect(res.status).toBe(200)
+        expect(await payoutRow(payoutId)).toEqual(expect.objectContaining({ status: "failed", failure_code: "REJECTED_BY_CHANNEL" }))
+      })
+
+      it("AC-382: webhook failed มาหลัง paid (GET = SUCCEEDED) → ยัง paid", async () => {
+        const { payoutId } = await seedProcessing()
+        const xenditId = (await payoutRow(payoutId)).xendit_payout_id as string
+        await getMock().setStatus(xenditId, "SUCCEEDED")
+        const paid = await payoutRow(payoutId)
+        expect(paid.status).toBe("paid")
+
+        const res = await webhook(event(payoutId, xenditId, "FAILED", "TRANSFER_ERROR"))
+        expect(res.status).toBe(200)
+        expect(await payoutRow(payoutId)).toEqual(paid)
+      })
+
+      it("สถานะกลางทาง (ROUTING) → บันทึก xendit_status เท่านั้น", async () => {
+        const { payoutId } = await seedProcessing()
+        const xenditId = (await payoutRow(payoutId)).xendit_payout_id as string
+        await getMock().setStatus(xenditId, "ROUTING", { webhook: false })
+
+        expect((await webhook(event(payoutId, xenditId, "ROUTING"))).status).toBe(200)
+        expect(await payoutRow(payoutId)).toEqual(expect.objectContaining({ status: "processing", xendit_status: "ROUTING" }))
+      })
+    })
+
+    describe("ผูก xendit_payout_id (กฎ 12c, 13b)", () => {
+      it("AC-382: reference ไม่รู้จัก → 200 ignored และไม่เรียก GET", async () => {
+        const gets = (await getMock().stats()).gets
+        const res = await webhook(event("affpay_unknown", "po-unknown", "SUCCEEDED"))
+        expect(res.status).toBe(200)
+        expect(res.data).toEqual({ received: true, ignored: true })
+        expect((await getMock().stats()).gets).toBe(gets)
+      })
+
+      it("AC-382: payout processing ที่ xendit_payout_id = null (fail-next หลังบันทึก) + webhook SUCCEEDED → ผูก id, paid, create เพิ่ม 0", async () => {
+        const { payoutId } = await seedRequested()
+        await getMock().failNext({ when: "after", status: 503 })
+        expect((await call(api.post(`/admin/affiliate/payouts/${payoutId}/approve`, {}, { headers: admin }))).status).toBe(200)
+        expect((await payoutRow(payoutId)).xendit_payout_id).toBeNull()
+
+        const [sent] = await getMock().findByReference(payoutId)
+        const res = await getMock().setStatus(sent.payout_id, "SUCCEEDED")
+        expect(res.webhook).toEqual({ status: 200 })
+
+        expect(await payoutRow(payoutId)).toEqual(
+          expect.objectContaining({ status: "paid", xendit_payout_id: sent.payout_id, reference: sent.payout_id })
+        )
+        expect((await getMock().stats()).creates).toEqual({ [payoutId]: 1 })
+      })
+
+      it("AC-382: data.payout_id ของ payout อื่น (reference ไม่ตรงเมื่อ GET) → ไม่บันทึก id และไม่เปลี่ยนสถานะ", async () => {
+        const ann = await seedRequested("ann")
+        await getMock().failNext({ when: "after", status: 503 })
+        expect((await call(api.post(`/admin/affiliate/payouts/${ann.payoutId}/approve`, {}, { headers: admin }))).status).toBe(200)
+        const ben = await seedProcessing("ben", "2234567890")
+        const benXenditId = (await payoutRow(ben.payoutId)).xendit_payout_id as string
+        await getMock().setStatus(benXenditId, "SUCCEEDED", { webhook: false })
+
+        const res = await webhook(event(ann.payoutId, benXenditId, "SUCCEEDED"))
+        expect(res.status).toBe(200)
+        expect(await payoutRow(ann.payoutId)).toEqual(expect.objectContaining({ status: "processing", xendit_payout_id: null }))
+        expect((await payoutRow(ben.payoutId)).status).toBe("processing")
+      })
+
+      it("payout มี id แล้วได้ id อื่นที่ reference ตรง → ไม่เปลี่ยน + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี)", async () => {
+        const { affiliate, payoutId } = await seedProcessing()
+        const before = await payoutRow(payoutId)
+
+        // Xendit มีรายการที่สองของ reference เดียวกัน (idempotency key อื่น) — สร้างตรงที่ mock
+        const body = toXenditPayoutRequest({
+          id: payoutId,
+          net_amount: "515",
+          currency_code: "thb",
+          destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME },
+        })
+        const created = await fetch(`${getMock().baseUrl}/v3/payouts`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Basic ${Buffer.from(`${XENDIT_TEST_SECRET_KEY}:`).toString("base64")}`,
+            "api-version": "2025-09-01",
+            "idempotency-key": `${payoutId}-second`,
+          },
+          body: JSON.stringify(body),
+        })
+        expect(created.status).toBe(200)
+        const second = (await created.json()) as { payout_id: string }
+
+        const { result: res, logs } = await captureLogs(() => getMock().setStatus(second.payout_id, "SUCCEEDED"))
+        expect(res.webhook).toEqual({ status: 200 })
+        expectNoPii(logs.join("\n"))
+        expect(await payoutRow(payoutId)).toEqual(before)
+
+        const alerts = await opsAlerts()
+        expect(alerts).toHaveLength(1)
+        expect(alerts[0].idempotency_key).toBe(`xendit-payout:${payoutId}:duplicate_risk`)
+        expect(alerts[0].data).toEqual(expect.objectContaining({ payout_id: payoutId, affiliate_id: affiliate.id }))
+        expect(JSON.stringify(alerts[0].data)).toContain("เสี่ยงจ่ายซ้ำ")
+        expectNoPii(alerts[0])
+      })
+    })
+
+    describe("lock (หัวข้อ Workflows, Non-functional)", () => {
+      it("AC-382: lock ถูกถือค้าง → 503 และ payout ไม่เปลี่ยน; ปล่อยแล้ว Xendit ส่งซ้ำได้ผล", async () => {
+        const { payoutId } = await seedProcessing()
+        const xenditId = (await payoutRow(payoutId)).xendit_payout_id as string
+        await getMock().setStatus(xenditId, "SUCCEEDED", { webhook: false })
+
+        const locking = getContainer().resolve(Modules.LOCKING)
+        const key = `affiliate-payout-paid:${payoutId}`
+        await locking.acquire(key, { ownerId: "xp6a-test", expire: 30 })
+        try {
+          const res = await webhook(event(payoutId, xenditId, "SUCCEEDED"))
+          expect(res.status).toBe(503)
+          expect((await payoutRow(payoutId)).status).toBe("processing")
+        } finally {
+          await locking.release(key, { ownerId: "xp6a-test" })
+        }
+        expect((await webhook(event(payoutId, xenditId, "SUCCEEDED"))).status).toBe(200)
+        expect((await payoutRow(payoutId)).status).toBe("paid")
+      })
+    })
+  },
+})

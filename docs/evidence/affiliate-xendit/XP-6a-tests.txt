@@ -1,0 +1,46 @@
+# XP-6a (spec 12 AC-382; กฎ 12c, 13, 14) — 2026-12-19, feat/XP-6a-webhook (stack บน #854 XP-5a)
+
+## RED (ก่อนเขียนโค้ด) — integration http xendit-payout-webhook.spec.ts (route /hooks/xendit/payout ยังไม่มี → 404)
+      ✕ AC-382: ไม่มี/ผิด token → 401, payout ไม่เปลี่ยน และ mock ไม่ถูกเรียก GET (701 ms)
+      ✕ AC-382: SUCCEEDED → paid, reference = xendit_payout_id, entry approved → paid (reversed คงเดิม), Earnings ย้ายเข้า paid; webhook ซ้ำ = no-op (698 ms)
+      ✕ AC-382: FAILED → failed + failure_code, ยอดถอนได้กลับเป็นยอดเดิม และขอถอนใหม่ได้ (241 ms)
+      ✕ AC-382: payload บอก SUCCEEDED แต่ GET = FAILED → failed (เชื่อ GET) (450 ms)
+      ✕ AC-382: webhook failed มาหลัง paid (GET = SUCCEEDED) → ยัง paid (471 ms)
+      ✕ สถานะกลางทาง (ROUTING) → บันทึก xendit_status เท่านั้น (281 ms)
+      ✕ AC-382: reference ไม่รู้จัก → 200 ignored และไม่เรียก GET (237 ms)
+      ✕ AC-382: payout processing ที่ xendit_payout_id = null (fail-next หลังบันทึก) + webhook SUCCEEDED → ผูก id, paid, create เพิ่ม 0 (189 ms)
+      ✕ AC-382: data.payout_id ของ payout อื่น (reference ไม่ตรงเมื่อ GET) → ไม่บันทึก id และไม่เปลี่ยนสถานะ (258 ms)
+      ✕ payout มี id แล้วได้ id อื่นที่ reference ตรง → ไม่เปลี่ยน + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (200 ms)
+      ✕ AC-382: lock ถูกถือค้าง → 503 และ payout ไม่เปลี่ยน; ปล่อยแล้ว Xendit ส่งซ้ำได้ผล (194 ms)
+Tests:       11 failed, 11 total
+    Expected: 401
+    Received: 404
+    Expected: 200
+    Received: 404
+    Expected: "paid"
+    Received: "processing"
+
+## RED — unit apply-xendit-payout-status.unit.spec.ts (module ยังไม่มี)
+    Cannot find module '../apply-xendit-payout-status' — Test Suites: 1 failed, Tests: 0 total
+
+## GREEN — integration http: DB_HOST=localhost REDIS_URL=redis://localhost:6379/12 TEST_TYPE=integration:http jest --forceExit integration-tests/http/xendit-payout-webhook.spec.ts
+PASS integration-tests/http/xendit-payout-webhook.spec.ts (20.001 s)
+      ✓ AC-382: ไม่มี/ผิด token → 401, payout ไม่เปลี่ยน และ mock ไม่ถูกเรียก GET (676 ms)
+      ✓ AC-382: SUCCEEDED → paid, reference = xendit_payout_id, entry approved → paid (reversed คงเดิม), Earnings ย้ายเข้า paid; webhook ซ้ำ = no-op (1223 ms)
+      ✓ AC-382: FAILED → failed + failure_code, ยอดถอนได้กลับเป็นยอดเดิม และขอถอนใหม่ได้ (903 ms)
+      ✓ AC-382: payload บอก SUCCEEDED แต่ GET = FAILED → failed (เชื่อ GET) (442 ms)
+      ✓ AC-382: webhook failed มาหลัง paid (GET = SUCCEEDED) → ยัง paid (487 ms)
+      ✓ สถานะกลางทาง (ROUTING) → บันทึก xendit_status เท่านั้น (358 ms)
+      ✓ AC-382: reference ไม่รู้จัก → 200 ignored และไม่เรียก GET (178 ms)
+      ✓ AC-382: payout processing ที่ xendit_payout_id = null (fail-next หลังบันทึก) + webhook SUCCEEDED → ผูก id, paid, create เพิ่ม 0 (541 ms)
+      ✓ AC-382: data.payout_id ของ payout อื่น (reference ไม่ตรงเมื่อ GET) → ไม่บันทึก id และไม่เปลี่ยนสถานะ (712 ms)
+      ✓ payout มี id แล้วได้ id อื่นที่ reference ตรง → ไม่เปลี่ยน + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (409 ms)
+      ✓ AC-382: lock ถูกถือค้าง → 503 และ payout ไม่เปลี่ยน; ปล่อยแล้ว Xendit ส่งซ้ำได้ผล (5529 ms)
+Tests:       11 passed, 11 total
+
+## GREEN — regression integration affiliate-withdrawal-approve.spec.ts (XP-5a; แก้ alertDuplicateRisk ให้รับ detail)
+Tests:       11 passed, 11 total
+
+## GREEN — unit apply-xendit-payout-status.unit.spec.ts: Tests: 19 passed, 19 total
+## pnpm --filter backend test:unit: Test Suites: 169 passed, 169 total · Tests: 3382 passed, 3382 total
+## pnpm lint: 0 errors (warning เดิม) · pnpm typecheck: ผ่าน · pnpm --filter backend build: ผ่าน
