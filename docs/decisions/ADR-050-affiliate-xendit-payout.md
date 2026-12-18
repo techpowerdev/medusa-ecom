@@ -1,6 +1,6 @@
 # ADR-050 affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit Payouts (module ของเราเอง, แอดมินอนุมัติทุกรายการ)
 
-สถานะ: proposed (planner 2026-12-19 — รวมคำตัดสิน owner 2026-12-19 ข้อ 1–4 และ Q-XP-2..5 + แก้ตาม review #842 แล้ว; รอ owner ยอมรับ)
+สถานะ: accepted (owner 2026-12-19) — เดิม proposed (planner 2026-12-19 — รวมคำตัดสิน owner 2026-12-19 ข้อ 1–4 และ Q-XP-2..5 + แก้ตาม review #842 แล้ว)
 เกี่ยวข้อง: spec 12 (`docs/spec/12-affiliate-xendit-payout.md`), spec 05 (กฎ 5, 8, 19, 25, Q5, Q8, Q18, Q20), ADR-005 (payout แบบ manual), ADR-010 (prod guard),
 ADR-028 (error code), ADR-048 (pattern provider ภายนอก + mock ใน CI)
 branch: งานทั้งหมดอยู่บน `feature/xendit-payout` (owner 2026-12-19) — merge เข้า develop เมื่อ owner สั่งเท่านั้น

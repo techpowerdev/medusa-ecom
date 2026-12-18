@@ -52,7 +52,7 @@
 
 ## feature/xendit-payout — ยังไม่ merge (owner 2026-12-19)
 
-affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 proposed) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + XP-11 ผ่าน ·
+affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 accepted 2026-12-19) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + XP-11 ผ่าน ·
 ทดสอบด้วย `tools/xendit-mock` (owner ยังไม่มีบัญชี Xendit) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
