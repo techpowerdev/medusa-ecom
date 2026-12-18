@@ -23,7 +23,7 @@ import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import type { XenditPayoutError } from "../../modules/xendit-payout/errors"
 import type { XenditPayoutDestination } from "../../modules/xendit-payout/request"
 import type XenditPayoutModuleService from "../../modules/xendit-payout/service"
-import { getAffiliatePayoutAffiliateStep } from "./affiliate-payout"
+import { getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
 import { withdrawalLockKey } from "./affiliate-withdrawal"
 
 // spec 12 XP-5a (กฎ 8–12, ADR-050 D2/D5): แอดมินอนุมัติคำขอถอน → ส่งคำสั่งโอนไป Xendit (เงินออกจริง)
@@ -35,7 +35,8 @@ export type ApproveAffiliateWithdrawalInput = {
   approved_by: string
 }
 
-export const payoutPaidLockKey = (payoutId: string) => `affiliate-payout-paid:${payoutId}`
+// re-export เพื่อผู้ใช้เดิมของไฟล์นี้ (ตัวจริงอยู่ affiliate-payout.ts)
+export { payoutPaidLockKey }
 
 const invalid = (code: string, message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message, code)
 
