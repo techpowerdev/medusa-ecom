@@ -169,11 +169,18 @@
       "period": "Period",
       "paid_at": "Paid at",
       "reference": "Reference",
-      "id": "Payout"
+      "id": "Payout",
+      "fee": "Fee",
+      "net": "Net"
     },
     "status": {
       "draft": "draft",
-      "paid": "paid"
+      "paid": "paid",
+      "requested": "requested",
+      "processing": "processing",
+      "failed": "failed",
+      "rejected": "rejected",
+      "reversed": "reversed"
     },
     "markPaid": "Mark paid",
     "cancelled": "Payout cancelled",
@@ -182,6 +189,21 @@
       "description": "The payout is removed and its entries can be picked up by the next payout.",
       "confirm": "Cancel payout",
       "cancel": "Keep payout"
+    },
+    "method": {
+      "manual": "Manual",
+      "xendit": "Xendit"
+    },
+    "approve": "Approve & transfer",
+    "reject": "Reject",
+    "approved": "Transfer sent to Xendit",
+    "rejected": "Withdrawal rejected",
+    "errors": {
+      "xenditRejected": "Xendit rejected the transfer ({{code}}). The withdrawal is back to requested.",
+      "notRequested": "This withdrawal is no longer awaiting approval. The list has been refreshed.",
+      "notActive": "The affiliate is not active — reject this withdrawal instead.",
+      "payoutInfoRequired": "The affiliate's payout info is not ready for transfer. Update it before approving.",
+      "unavailable": "Withdrawals via Xendit are not available."
     }
   },
   "markPaid": {
@@ -224,6 +246,23 @@
     "errors": {
       "format": "Enter an amount with at most 2 decimal places",
       "range": "Must be at least 0 and less than 500"
+    }
+  },
+  "approvePrompt": {
+    "title": "Approve and transfer this withdrawal?",
+    "description": "Transfer {{amount}} to {{destination}} via Xendit. This cannot be undone.",
+    "confirm": "Approve & transfer",
+    "cancel": "Keep requested",
+    "noDestination": "No payout info ready for transfer"
+  },
+  "rejectPrompt": {
+    "title": "Reject this withdrawal?",
+    "description": "The {{amount}} request is rejected and the affiliate can request a withdrawal again.",
+    "reason": "Reason (optional)",
+    "dismiss": "Keep requested",
+    "confirm": "Reject withdrawal",
+    "errors": {
+      "tooLong": "At most {{max}} characters"
     }
   }
 }

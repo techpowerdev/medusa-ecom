@@ -1,0 +1,150 @@
+// XP-8b (spec 12 กฎ 1, 9, 17; AC-386): ตาราง Payouts — action ตาม method/สถานะ, body ของ reject, ปลายทางแบบ mask และข้อความ error ตามรหัส
+import { readFileSync } from "fs"
+import { join } from "path"
+
+import { getI18n } from "react-i18next"
+
+import { AdminRejectPayout } from "../../../api/admin/affiliate/validators"
+import { THAI } from "../../__tests__/i18n-check"
+import {
+  canCancelPayout,
+  canMarkPaid,
+  canReviewWithdrawal,
+  destinationLabel,
+  maskPayoutInfo,
+  PAYOUT_ACTION_ERRORS,
+  payoutActionErrorMessage,
+  payoutStatusColor,
+  rejectBody,
+} from "../affiliate-payout"
+import type { PayoutStatus } from "../affiliate"
+
+const STATUSES: PayoutStatus[] = ["draft", "requested", "processing", "paid", "failed", "rejected", "reversed"]
+
+afterEach(async () => {
+  await getI18n().changeLanguage("en")
+})
+
+describe("action ต่อแถวตาม method + สถานะ (กฎ 1, 9)", () => {
+  it("Mark paid/Cancel เฉพาะ manual draft — payout xendit ทุกสถานะไม่มี", () => {
+    for (const status of STATUSES) {
+      expect(canMarkPaid({ status, method: "manual" })).toBe(status === "draft")
+      expect(canCancelPayout({ status, method: "manual" })).toBe(status === "draft")
+      expect(canMarkPaid({ status, method: "xendit" })).toBe(false)
+      expect(canCancelPayout({ status, method: "xendit" })).toBe(false)
+    }
+  })
+
+  it("Approve/Reject เฉพาะ xendit requested", () => {
+    for (const status of STATUSES) {
+      expect(canReviewWithdrawal({ status, method: "xendit" })).toBe(status === "requested")
+      expect(canReviewWithdrawal({ status, method: "manual" })).toBe(false)
+    }
+  })
+})
+
+describe("rejectBody (validator `reason` trim 1–500 ไม่บังคับ)", () => {
+  it("ส่งเหตุผลที่ trim แล้ว และผ่าน validator", () => {
+    const result = rejectBody("  บัญชีปิด ")
+    expect(result).toEqual({ body: { reason: "บัญชีปิด" } })
+    expect(AdminRejectPayout.safeParse("body" in result && result.body).success).toBe(true)
+  })
+
+  it("ว่าง/ช่องว่างล้วน → ไม่ส่ง key", () => {
+    for (const value of ["", "   "]) {
+      const result = rejectBody(value)
+      expect(result).toEqual({ body: {} })
+      expect(AdminRejectPayout.safeParse({}).success).toBe(true)
+    }
+  })
+
+  it("500 ตัวผ่าน, 501 ตัว → error (ตรงกับ validator) โดยไม่ส่ง", () => {
+    expect(rejectBody("ก".repeat(500))).toEqual({ body: { reason: "ก".repeat(500) } })
+    expect(rejectBody("ก".repeat(501))).toEqual({ error: "At most 500 characters" })
+    expect(AdminRejectPayout.safeParse({ reason: "ก".repeat(501) }).success).toBe(false)
+  })
+
+  it("error เป็นไทยเมื่อ lng=th", async () => {
+    await getI18n().changeLanguage("th")
+    const result = rejectBody("x".repeat(501))
+    expect("error" in result && result.error).toMatch(THAI)
+  })
+})
+
+describe("ปลายทางแบบ mask (กฎ 17)", () => {
+  const BANK = { account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_number: "0123451234", account_name: "Ann" }
+
+  it("maskPayoutInfo เหลือ 4 ตัวท้าย ไม่มีเลขเต็ม; ไม่มี account_type = BANK_ACCOUNT", () => {
+    expect(maskPayoutInfo(BANK)).toEqual({ account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_last4: "1234", account_name: "Ann" })
+    const { account_type: _omit, ...legacy } = BANK
+    expect(maskPayoutInfo(legacy)?.account_type).toBe("BANK_ACCOUNT")
+    expect(JSON.stringify(maskPayoutInfo(BANK))).not.toContain(BANK.account_number)
+    expect(maskPayoutInfo(null)).toBeNull()
+    expect(maskPayoutInfo({ bank_name: "x" })).toBeNull()
+  })
+
+  it("destinationLabel: ธนาคารตามภาษา + •••• 4 ตัวท้าย, PromptPay ตามชนิด, null → ไม่มีข้อมูล", async () => {
+    const bank = maskPayoutInfo(BANK)
+    expect(destinationLabel(bank)).toBe("Kasikornbank •••• 1234")
+    expect(destinationLabel({ account_type: "MOBILE_NO", account_last4: "5678", account_name: "Ann" })).toBe("PromptPay mobile •••• 5678")
+    expect(destinationLabel({ account_type: "NATIONAL_ID", account_last4: "9012", account_name: "Ann" })).toBe(
+      "PromptPay national ID •••• 9012"
+    )
+    expect(destinationLabel(null)).toBe("No payout info ready for transfer")
+    await getI18n().changeLanguage("th")
+    expect(destinationLabel(bank)).toBe("กสิกรไทย •••• 1234")
+    expect(destinationLabel(null)).toMatch(THAI)
+  })
+})
+
+describe("สีของสถานะ", () => {
+  it("ทุกสถานะมีสี (paid เขียว, failed/reversed แดง)", () => {
+    for (const status of STATUSES) {
+      expect(payoutStatusColor(status)).toBeTruthy()
+    }
+    expect(payoutStatusColor("paid")).toBe("green")
+    expect(payoutStatusColor("failed")).toBe("red")
+    expect(payoutStatusColor("reversed")).toBe("red")
+  })
+})
+
+describe("payoutActionErrorMessage — ข้อความตามรหัส error (ADR-028)", () => {
+  // FetchError ของ JS SDK 2.23.1 เก็บเฉพาะ message (ไม่มี `code` ของ body) จึงจับคู่ด้วยข้อความคงที่ของ backend
+  // → contract test: ข้อความทุกตัวต้องยังอยู่ใน source ของ workflow ที่ throw (แก้ข้อความ backend แล้ว test นี้แดง)
+  const workflows = ["approve-affiliate-withdrawal.ts", "affiliate-withdrawal.ts"]
+    .map((f) => readFileSync(join(__dirname, "../../../workflows/affiliate", f), "utf8"))
+    .join("\n")
+
+  it("ข้อความ backend ทุกตัวที่จับคู่ยังอยู่ใน workflow", () => {
+    expect(PAYOUT_ACTION_ERRORS.length).toBeGreaterThanOrEqual(6)
+    for (const { message, prefix } of PAYOUT_ACTION_ERRORS) {
+      // prefix = ข้อความ template ที่ต่อท้ายด้วยรหัสของ Xendit
+      expect(workflows).toContain(prefix ? `\`${message}` : `"${message}"`)
+    }
+  })
+
+  it("รหัสที่รู้จัก → ข้อความ i18n; อื่น → message เดิม", async () => {
+    const msg = (m: string) => payoutActionErrorMessage(new Error(m))
+    expect(msg("Xendit rejected the payout: API_VALIDATION_ERROR")).toBe(
+      "Xendit rejected the transfer (API_VALIDATION_ERROR). The withdrawal is back to requested."
+    )
+    expect(msg("Only requested withdrawals can be approved")).toBe(
+      "This withdrawal is no longer awaiting approval. The list has been refreshed."
+    )
+    expect(msg("Only requested withdrawals can be rejected")).toBe(msg("Only requested withdrawals can be approved"))
+    expect(msg("Affiliate is not active")).toBe("The affiliate is not active — reject this withdrawal instead.")
+    expect(msg("Something else")).toBe("Something else")
+
+    await getI18n().changeLanguage("th")
+    for (const m of [
+      "Xendit rejected the payout: API_VALIDATION_ERROR",
+      "Only requested withdrawals can be approved",
+      "Affiliate is not active",
+      "Payout information is not ready for transfer",
+      "Withdrawals are not available",
+    ]) {
+      expect(msg(m)).toMatch(THAI)
+    }
+    expect(msg("Xendit rejected the payout: API_VALIDATION_ERROR")).toContain("API_VALIDATION_ERROR")
+  })
+})

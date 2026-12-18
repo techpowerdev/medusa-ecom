@@ -311,6 +311,11 @@ jobs:
       NEXT_PUBLIC_LINE_LOGIN_ENABLED: "true"
       NEXT_PUBLIC_LINE_LIFF_ID: e2e-liff-id
       NEXT_PUBLIC_LIFF_STUB: "true"
+      # XP-8b (spec 12 กฎ 19–21, ADR-050): backend โอนถอนผ่าน Xendit จำลอง (step "Start Xendit mock") — key ทดสอบของ mock ไม่ใช่ key จริง
+      # (ไม่ใช่ secret; XENDIT_API_BASE_URL มีได้เพราะ ALLOW_TEST_PROVIDERS=true — ห้ามตั้งใน image production/workflow release)
+      XENDIT_SECRET_KEY: xnd_development_xendit_mock_only
+      XENDIT_WEBHOOK_TOKEN: e2e-xendit-webhook-token
+      XENDIT_API_BASE_URL: http://127.0.0.1:4301
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -391,6 +396,17 @@ jobs:
           if ! timeout 30 sh -c "until grep -q 'line-mock listening' /tmp/line-mock.log; do sleep 1; done"; then
             echo "::error::verify จำลองของ LINE ไม่พร้อมภายใน 30 วินาที (LINE-6a)"
             cat /tmp/line-mock.log
+            exit 1
+          fi
+      # XP-8b: Xendit payout v3 จำลอง (tools/xendit-mock — key/token จาก env ของ job) ต้องพร้อมก่อน e2e ที่อนุมัติคำขอถอน
+      - name: Start Xendit mock
+        env:
+          XENDIT_MOCK_PORT: "4301"
+        run: |
+          nohup node tools/xendit-mock/server.mjs > /tmp/xendit-mock.log 2>&1 < /dev/null &
+          if ! timeout 30 sh -c "until grep -q 'xendit-mock listening' /tmp/xendit-mock.log; do sleep 1; done"; then
+            echo "::error::Xendit จำลองไม่พร้อมภายใน 30 วินาที (XP-8b)"
+            cat /tmp/xendit-mock.log
             exit 1
           fi
       - name: Start backend and capture publishable key

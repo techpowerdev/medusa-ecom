@@ -715,3 +715,27 @@ describe("SEC-2 ci.yml สแกน secret ใน artifact ของ e2e ก่�
     expect(violations(mutate((steps) => void delete steps[scanIdxOf(steps)].if))).toEqual(["secret-scan ไม่ใช่ if: ${{ !cancelled() }}"])
   })
 })
+
+// XP-8b (spec 12 Tasks, AC-386): job e2e เริ่ม Xendit จำลองก่อน start backend และ backend ชี้ไปที่ mock ด้วย key ทดสอบ (ไม่ใช่ key จริง)
+describe("XP-8b ci.yml เริ่ม xendit-mock ใน storefront-e2e", () => {
+  const job = jobs["storefront-e2e-shard"] as Job & { env?: Record<string, string> }
+  const steps = stepsOf("storefront-e2e-shard")
+  const mockIdx = steps.findIndex((s) => /tools\/xendit-mock\/server\.mjs/.test(s.run ?? ""))
+  const backendIdx = steps.findIndex((s) => /medusa start/.test(s.run ?? ""))
+
+  it("env ของ job: key ทดสอบของ mock + token + base URL ที่ port เดียวกับ mock", () => {
+    expect(job.env?.XENDIT_SECRET_KEY).toBe("xnd_development_xendit_mock_only")
+    expect(job.env?.XENDIT_WEBHOOK_TOKEN).toBeTruthy()
+    expect(job.env?.ALLOW_TEST_PROVIDERS).toBe("true")
+    const port = steps[mockIdx]?.env?.XENDIT_MOCK_PORT
+    expect(port).toMatch(/^\d+$/)
+    expect(job.env?.XENDIT_API_BASE_URL).toBe(`http://127.0.0.1:${port}`)
+  })
+
+  it("step เริ่ม mock อยู่ก่อน start backend รันทุกครั้ง และรอบรรทัด listening", () => {
+    expect(mockIdx).toBeGreaterThanOrEqual(0)
+    expect(mockIdx).toBeLessThan(backendIdx)
+    expectUnconditional(steps[mockIdx])
+    expect(steps[mockIdx].run).toMatch(/xendit-mock listening/)
+  })
+})

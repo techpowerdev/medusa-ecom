@@ -1,18 +1,27 @@
 import { ActionMenu } from "@medusajs/dashboard/components"
 import { useDate } from "@medusajs/dashboard/hooks"
 import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
-import { CheckCircle, EllipsisHorizontal, XCircle } from "@medusajs/icons"
-import { Badge, createDataTableColumnHelper, IconButton, toast, usePrompt } from "@medusajs/ui"
+import { PaperPlane, CheckCircle, EllipsisHorizontal, XCircle, XMark } from "@medusajs/icons"
+import { createDataTableColumnHelper, IconButton, StatusBadge, toast, usePrompt } from "@medusajs/ui"
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { affiliateKeys, cancelPayout, Payout } from "../../lib/affiliate"
-import { canCancelPayout, canMarkPaid } from "../../lib/affiliate-payout"
+import { affiliateKeys, approvePayout, cancelPayout, getAffiliatePayoutInfo, Payout } from "../../lib/affiliate"
+import {
+  canCancelPayout,
+  canMarkPaid,
+  canReviewWithdrawal,
+  destinationLabel,
+  maskPayoutInfo,
+  payoutActionErrorMessage,
+  payoutStatusColor,
+} from "../../lib/affiliate-payout"
 import { createSingleFlight } from "../../lib/single-flight"
 import { useRemountMenu } from "../common/use-remount-menu"
 import { AffiliateCell, AffiliateListTable, useAffiliateList, useAffiliateNames } from "./list-table"
 import { MarkPaidPrompt } from "./mark-paid-prompt"
 import { PayoutFormModal } from "./payout-form"
+import { RejectPrompt } from "./reject-prompt"
 
 const columnHelper = createDataTableColumnHelper<Payout>()
 
@@ -22,12 +31,22 @@ const columnHelper = createDataTableColumnHelper<Payout>()
  * → ระหว่างอันใดอันหนึ่งกำลังส่ง (รวม refetch หลังสำเร็จ) ทั้ง Mark paid และ Cancel disabled; นับจาก mutation cache ของ Tanstack
  * จึงไม่หายแม้ cell ถูก mount ใหม่ (review #316) — กล่อง mark paid อยู่นอกตาราง (render ใน cell แล้ว Escape ครั้งแรกไม่ปิด)
  */
-const PayoutActions = ({ payout, onMarkPaid }: { payout: Payout; onMarkPaid: (p: Payout) => void }) => {
+const PayoutActions = ({
+  payout,
+  onMarkPaid,
+  onReject,
+}: {
+  payout: Payout
+  onMarkPaid: (p: Payout) => void
+  onReject: (p: Payout) => void
+}) => {
   const { t } = useTranslation("ecom-affiliate")
   const prompt = usePrompt()
   const queryClient = useQueryClient()
   // กล่องยืนยันเปิดอยู่หรือ request ยังไม่จบ → กด Cancel ซ้ำถูกข้าม (กฎ 4)
   const [cancelOnce] = useState(createSingleFlight)
+  // XP-8b (spec 12 กฎ 9): โหลดปลายทาง → กล่องยืนยัน → request — กดซ้ำ/dblclick ระหว่างนั้นถูกข้าม (POST approve ครั้งเดียว)
+  const [approveOnce] = useState(createSingleFlight)
   // เปิดกล่อง mark paid จาก menuitem: remount เมนู (กฎ 27b) + focus ปุ่ม … ตัวใหม่ให้กล่องคืน focus เมื่อปิด (spec 08 กฎ 51)
   const { menuKey, remountMenu, trigger } = useRemountMenu()
 
@@ -48,6 +67,60 @@ const PayoutActions = ({ payout, onMarkPaid }: { payout: Payout; onMarkPaid: (p:
     },
   })
 
+  const approve = useMutation({
+    mutationKey,
+    mutationFn: approvePayout,
+    onSuccess: () => {
+      toast.success(t("payouts.approved"))
+      return refetch()
+    },
+    // Xendit ปฏิเสธ (payout กลับ requested) / ถูกอนุมัติหรือปฏิเสธไปแล้ว → ข้อความตามรหัส แล้วโหลดสถานะจริง
+    onError: (e: Error) => {
+      toast.error(payoutActionErrorMessage(e))
+      return refetch()
+    },
+  })
+
+  /**
+   * กฎ 8, 17: ปลายทางที่จะโอน = snapshot ของ payout (อนุมัติซ้ำหลัง Xendit ปฏิเสธ) หรือ payout_info ปัจจุบัน (ครั้งแรก)
+   * แสดงแบบ mask เท่านั้น — โหลดสดทุกครั้งที่เปิดกล่อง (แอดมินอาจเพิ่งแก้ข้อมูลรับเงิน)
+   */
+  const destinationOf = async () =>
+    payout.destination ??
+    maskPayoutInfo(
+      (
+        await queryClient.fetchQuery({
+          queryKey: [...affiliateKeys.list("affiliates"), "payout-info", payout.affiliate_id],
+          queryFn: () => getAffiliatePayoutInfo(payout.affiliate_id),
+          staleTime: 0,
+        })
+      ).affiliate.payout_info
+    )
+
+  const confirmApprove = () =>
+    approveOnce(async () => {
+      const destination = await destinationOf().catch((e: Error) => {
+        toast.error(e.message)
+        return undefined
+      })
+      if (destination === undefined) {
+        return
+      }
+      const ok = await prompt({
+        title: t("approvePrompt.title"),
+        description: t("approvePrompt.description", {
+          amount: getLocaleAmount(castNumber(payout.net_amount ?? payout.amount), payout.currency),
+          destination: destinationLabel(destination),
+        }),
+        confirmText: t("approvePrompt.confirm"),
+        cancelText: t("approvePrompt.cancel"),
+        variant: "confirmation",
+      })
+      if (ok) {
+        await approve.mutateAsync(payout.id).catch(() => undefined)
+      }
+    })
+
   const confirmCancel = () =>
     cancelOnce(async () => {
       const ok = await prompt({
@@ -62,6 +135,25 @@ const PayoutActions = ({ payout, onMarkPaid }: { payout: Payout; onMarkPaid: (p:
     })
 
   const actions = [
+    ...(canReviewWithdrawal(payout)
+      ? [
+          {
+            label: t("payouts.approve"),
+            icon: <PaperPlane />,
+            disabled: busy,
+            onClick: confirmApprove,
+          },
+          {
+            label: t("payouts.reject"),
+            icon: <XMark />,
+            disabled: busy,
+            onClick: () => {
+              remountMenu()
+              onReject(payout)
+            },
+          },
+        ]
+      : []),
     ...(canMarkPaid(payout)
       ? [
           {
@@ -107,6 +199,7 @@ export const PayoutsTable = () => {
   // `opened` เป็น key ให้ฟอร์ม/กล่องยืนยัน mount ใหม่ทุกครั้งที่เปิด (ค่าเริ่มต้นสด)
   const [creating, setCreating] = useState<number>()
   const [markingPaid, setMarkingPaid] = useState<{ payout: Payout; opened: number }>()
+  const [rejecting, setRejecting] = useState<{ payout: Payout; opened: number }>()
 
   // `cell` ต้องคงที่ข้าม render: สร้างใหม่ = React mount `PayoutActions` ทุกแถวใหม่ (state ของแถวหาย และเมนูที่เปิดอยู่ปิดเอง)
   const actionsColumn = useMemo(
@@ -119,6 +212,7 @@ export const PayoutsTable = () => {
           <PayoutActions
             payout={row.original}
             onMarkPaid={(payout) => setMarkingPaid((m) => m ?? { payout, opened: Date.now() })}
+            onReject={(payout) => setRejecting((r) => r ?? { payout, opened: Date.now() })}
           />
         ),
       }),
@@ -130,10 +224,22 @@ export const PayoutsTable = () => {
     () => [
       columnHelper.accessor("status", {
         header: t("payouts.columns.status"),
-        cell: ({ getValue }) => (
-          <Badge size="2xsmall" color={getValue() === "paid" ? "green" : "orange"}>
-            {t(`payouts.status.${getValue()}`, { defaultValue: getValue() })}
-          </Badge>
+        // XP-8b: สถานะใหม่ของ spec 12 + method ใต้ป้าย (payout ก่อน XP-3 ไม่มี method = manual); `failed` แสดงรหัสของ Xendit (failure_code)
+        // method/fee/net อยู่ใต้ค่าในคอลัมน์เดิม ไม่แยกคอลัมน์: 3 คอลัมน์ใหม่ (~210px) ทำตารางล้นที่ 1280/1440 (spec 08 กฎ 45, AC-46/AC-50)
+        cell: ({ getValue, row }) => (
+          <div className="flex flex-col items-start">
+            <StatusBadge color={payoutStatusColor(getValue())} data-testid="affiliate-payout-status">
+              {t(`payouts.status.${getValue()}`, { defaultValue: getValue() })}
+            </StatusBadge>
+            <span className="txt-compact-xsmall text-ui-fg-subtle" data-testid="affiliate-payout-method">
+              {t(`payouts.method.${row.original.method ?? "manual"}`)}
+            </span>
+            {getValue() === "failed" && row.original.failure_code && (
+              <span className="txt-compact-xsmall text-ui-fg-subtle" data-testid="affiliate-payout-failure-code">
+                {row.original.failure_code}
+              </span>
+            )}
+          </div>
         ),
       }),
       actionsColumn,
@@ -157,10 +263,29 @@ export const PayoutsTable = () => {
       // spec 08 กฎ 45 (ADM-41): Amount/Period/Paid at เป็นคอลัมน์ auto (`size: undefined` — ไม่งั้นได้ width 150 ค่าเริ่มต้นของ tanstack)
       // รับความกว้างส่วนเกินที่จอกว้างแทนคอลัมน์ Payout (กฎ 41c) — ข้อความสั้นไม่ถูกตัด; ถ้าทุกคอลัมน์มี width Chrome แจกส่วนเกิน
       // ตามสัดส่วนโดยไม่สน maxSize ของคอลัมน์ข้อความ
+      // XP-8b: ค่าธรรมเนียม/ยอดสุทธิ (เฉพาะ xendit — manual เป็น null) เป็นบรรทัดย่อยใต้ยอดขอถอน
       columnHelper.accessor((row) => getLocaleAmount(castNumber(row.amount), row.currency), {
         id: "amount",
         header: t("payouts.columns.amount"),
         size: undefined,
+        cell: ({ getValue, row }) => {
+          const { fee, net_amount, currency } = row.original
+          return (
+            <div className="flex flex-col">
+              <span>{getValue()}</span>
+              {fee != null && (
+                <span className="txt-compact-xsmall text-ui-fg-subtle" data-testid="affiliate-payout-fee">
+                  {t("payouts.columns.fee")} {getLocaleAmount(castNumber(fee), currency)}
+                </span>
+              )}
+              {net_amount != null && (
+                <span className="txt-compact-xsmall text-ui-fg-subtle" data-testid="affiliate-payout-net">
+                  {t("payouts.columns.net")} {getLocaleAmount(castNumber(net_amount), currency)}
+                </span>
+              )}
+            </div>
+          )
+        },
       }),
       columnHelper.accessor(
         (row) => `${getFullDate({ date: row.period_from })} – ${getFullDate({ date: row.period_to })}`,
@@ -211,6 +336,9 @@ export const PayoutsTable = () => {
           payout={markingPaid.payout}
           onClose={() => setMarkingPaid(undefined)}
         />
+      )}
+      {rejecting && (
+        <RejectPrompt key={rejecting.opened} payout={rejecting.payout} onClose={() => setRejecting(undefined)} />
       )}
     </>
   )
