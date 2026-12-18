@@ -1,0 +1,41 @@
+# XP-2 — Xendit จำลอง (tools/xendit-mock/server.mjs) + helper integration (AC-375)
+# วันที่: 2026-12-19 · node v22.23.4 · branch feat/XP-2-xendit-mock (base feature/xendit-payout efb0af57)
+
+## Red (ก่อนมี server.mjs)
+TEST_TYPE=unit jest src/__tests__/xendit-mock.unit.spec.ts
+→ Tests: 17 failed, 17 total (xendit-mock exited with code 1 — ยังไม่มี tools/xendit-mock/server.mjs)
+
+## Green
+$ cd apps/backend && TEST_TYPE=unit jest --verbose src/__tests__/xendit-mock.unit.spec.ts
+PASS src/__tests__/xendit-mock.unit.spec.ts
+  tools/xendit-mock (AC-375)
+    ✓ POST ซ้ำด้วย key + body เดิม → payout id เดิม และนับ create ต่อ key (15 ms)
+    ✓ key เดิม body ต่าง → 409 DUPLICATE_ERROR และไม่สร้างรายการใหม่ (5 ms)
+    ✓ บัญชีทดสอบ INVALID_DESTINATION → GET ได้ status/failure_code ตาม test mode (3 ms)
+    ✓ บัญชีทดสอบ REJECTED_BY_CHANNEL → GET ได้ status/failure_code ตาม test mode (2 ms)
+    ✓ บัญชีทดสอบ TEMPORARY_TRANSFER_ERROR → GET ได้ status/failure_code ตาม test mode (1 ms)
+    ✓ บัญชีทดสอบ บัญชีอื่น → GET ได้ status/failure_code ตาม test mode (2 ms)
+    ✓ ยอดคงเหลือไม่พอ → GET ได้ FAILED/INSUFFICIENT_BALANCE; พอ → SUCCEEDED และหักยอด (2 ms)
+    ✓ ขาด field บังคับ / จำนวนไม่ใช่จำนวนเต็ม → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✓ ไม่มี/ผิด Basic auth → 401 INVALID_API_KEY; api-version ผิด → 400 (2 ms)
+    ✓ GET id ที่ไม่มี → 404; GET ?reference_id= → 404 (Xendit ไม่มี endpoint ค้นด้วย reference) (2 ms)
+    ✓ fail-next after → บันทึก payout แล้วตอบ 503; POST ซ้ำ key เดิมได้ payout เดิม (4 ms)
+    ✓ fail-next before → ตอบ 503 โดยไม่บันทึก; request ถัดไปปกติ (3 ms)
+    ✓ fail-next แบบหน่วง (delay_ms) → ตอบช้าแต่บันทึกแล้ว; status อื่น (429) ได้ error_code ตรงชนิด (307 ms)
+    ✓ fail-next on get → GET ถัดไปตอบ 503 (9 ms)
+    ✓ control เปลี่ยนสถานะ (รวม REVERSED) → GET เห็นค่าใหม่ และยิง webhook v3 พร้อม x-callback-token (32 ms)
+    ✓ control FAILED + failure_code, ACCEPTED คงสถานะ (ไม่ settle ตามเลขบัญชี), token/webhook=false ปรับได้ (5 ms)
+    ✓ control กับ id ที่ไม่มี → 404 (2 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       17 passed, 17 total
+Snapshots:   0 total
+Time:        0.702 s, estimated 1 s
+Ran all test suites matching /src\/__tests__\/xendit-mock.unit.spec.ts/i.
+
+## unit ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 158 passed, 158 total
+Tests:       3113 passed, 3113 total
+
+## pnpm lint && pnpm typecheck → exit 0 (warning เดิมของไฟล์อื่น ไม่มีของ XP-2)
+## pnpm --filter backend build → exit 0
