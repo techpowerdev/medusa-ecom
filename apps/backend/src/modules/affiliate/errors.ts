@@ -30,3 +30,18 @@ export const AFFILIATE_PAYOUT_NOT_REQUESTED = "AFFILIATE_PAYOUT_NOT_REQUESTED"
 export const AFFILIATE_NOT_ACTIVE = "AFFILIATE_NOT_ACTIVE"
 // กฎ 11: Xendit ปฏิเสธถาวร (HTTP 400/401/403/404 หรือแปลง request ไม่ได้) — payout กลับ requested
 export const XENDIT_PAYOUT_REJECTED = "XENDIT_PAYOUT_REJECTED"
+
+/**
+ * XP-8b (ADR-028): ข้อความคงที่ที่ workflow approve/reject throw คู่กับรหัส — FetchError ของ JS SDK 2.23.1 เก็บเฉพาะ `message`
+ * (ไม่มี `code` ของ body) หน้า admin จึงหารหัสจากข้อความนี้แล้วแสดงข้อความ i18n ตามรหัส
+ * แก้ข้อความใน workflow ต้องแก้ที่นี่ด้วย (unit `affiliate-withdrawal-review` ตรวจว่าข้อความยังอยู่ใน source ของ workflow)
+ * `prefix` = ข้อความขึ้นต้น ตามด้วยรหัสของ Xendit
+ */
+export const PAYOUT_ACTION_ERROR_MESSAGES: readonly { code: string; message: string; prefix?: boolean }[] = [
+  { code: XENDIT_PAYOUT_REJECTED, message: "Xendit rejected the payout: ", prefix: true },
+  { code: AFFILIATE_PAYOUT_NOT_REQUESTED, message: "Only requested withdrawals can be approved" },
+  { code: AFFILIATE_PAYOUT_NOT_REQUESTED, message: "Only requested withdrawals can be rejected" },
+  { code: AFFILIATE_NOT_ACTIVE, message: "Affiliate is not active" },
+  { code: AFFILIATE_PAYOUT_INFO_REQUIRED, message: "Payout information is not ready for transfer" },
+  { code: AFFILIATE_WITHDRAWAL_UNAVAILABLE, message: "Withdrawals are not available" },
+]

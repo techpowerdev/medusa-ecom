@@ -1,5 +1,6 @@
 import { getI18n } from "react-i18next"
 import { z } from "zod"
+import { PAYOUT_ACTION_ERROR_MESSAGES } from "../../modules/affiliate/errors"
 import { maskPayoutDestination, type MaskedPayoutDestination } from "../../modules/affiliate/utils/payout-info"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
 import type { XenditPayoutDestination } from "../../modules/xendit-payout/request"
@@ -21,19 +22,18 @@ export const canMarkPaid = (payout: PayoutAction) => isManualDraft(payout)
 // spec 12 กฎ 9 (XP-8b): Approve & transfer / Reject เฉพาะคำขอถอน xendit ที่ `requested`
 export const canReviewWithdrawal = (payout: PayoutAction) => payout.method === "xendit" && payout.status === "requested"
 
-/** XP-8b: สีของ StatusBadge ตามสถานะ (ค่าที่ไม่รู้จัก = grey) */
-export const payoutStatusColor = (status: PayoutStatus): "green" | "red" | "blue" | "orange" | "grey" =>
-  (
-    ({
-      draft: "orange",
-      requested: "orange",
-      processing: "blue",
-      paid: "green",
-      failed: "red",
-      rejected: "grey",
-      reversed: "red",
-    }) as const
-  )[status] ?? "grey"
+/** XP-8b: สีของป้ายสถานะ (ค่าที่ไม่รู้จัก = สีของ rejected) */
+const STATUS_COLORS = {
+  draft: "orange",
+  requested: "orange",
+  processing: "blue",
+  paid: "green",
+  failed: "red",
+  rejected: "grey",
+  reversed: "red",
+} as const satisfies Record<PayoutStatus, "green" | "red" | "blue" | "orange" | "grey">
+
+export const payoutStatusColor = (status: PayoutStatus) => STATUS_COLORS[status] ?? STATUS_COLORS.rejected
 
 // validator ของ reject = `reason` trim 1–500 ไม่บังคับ (XP-5b) — ว่างไม่ส่ง key, เกินตรวจก่อนส่ง (ไม่มี request)
 export const REJECT_REASON_MAX = 500
@@ -77,28 +77,24 @@ export const destinationLabel = (destination: MaskedPayoutDestination | null | u
   return `${name} •••• ${destination.account_last4}`
 }
 
-/**
- * ADR-028: error ของ approve/reject ตามรหัส — FetchError ของ JS SDK 2.23.1 เก็บเฉพาะ `message` ของ body (ไม่มี `code`)
- * จึงจับคู่ด้วยข้อความคงที่ที่ workflow throw คู่กับรหัสนั้น (unit ตรวจว่าข้อความยังอยู่ใน source ของ workflow)
- */
-export const PAYOUT_ACTION_ERRORS: readonly { code: string; message: string; prefix?: boolean; key: string }[] = [
-  { code: "XENDIT_PAYOUT_REJECTED", message: "Xendit rejected the payout: ", prefix: true, key: "xenditRejected" },
-  { code: "AFFILIATE_PAYOUT_NOT_REQUESTED", message: "Only requested withdrawals can be approved", key: "notRequested" },
-  { code: "AFFILIATE_PAYOUT_NOT_REQUESTED", message: "Only requested withdrawals can be rejected", key: "notRequested" },
-  { code: "AFFILIATE_NOT_ACTIVE", message: "Affiliate is not active", key: "notActive" },
-  { code: "AFFILIATE_PAYOUT_INFO_REQUIRED", message: "Payout information is not ready for transfer", key: "payoutInfoRequired" },
-  { code: "AFFILIATE_WITHDRAWAL_UNAVAILABLE", message: "Withdrawals are not available", key: "unavailable" },
-]
+// ADR-028: รหัส error ของ approve/reject → key ข้อความ (`payouts.errors.*`) — ข้อความ backend ที่ใช้หารหัสอยู่ใน modules/affiliate/errors.ts
+const PAYOUT_ERROR_KEYS: Record<string, string> = {
+  XENDIT_PAYOUT_REJECTED: "xenditRejected",
+  AFFILIATE_PAYOUT_NOT_REQUESTED: "notRequested",
+  AFFILIATE_NOT_ACTIVE: "notActive",
+  AFFILIATE_PAYOUT_INFO_REQUIRED: "payoutInfoRequired",
+  AFFILIATE_WITHDRAWAL_UNAVAILABLE: "unavailable",
+}
 
 export const payoutActionErrorMessage = (error: Error): string => {
-  const known = PAYOUT_ACTION_ERRORS.find(({ message, prefix }) =>
+  const known = PAYOUT_ACTION_ERROR_MESSAGES.find(({ message, prefix }) =>
     prefix ? error.message.startsWith(message) : error.message === message
   )
   if (!known) {
     return error.message
   }
   const detail = known.prefix ? error.message.slice(known.message.length) : undefined
-  return t("ecom-affiliate", `payouts.errors.${known.key}`, { code: detail })
+  return t("ecom-affiliate", `payouts.errors.${PAYOUT_ERROR_KEYS[known.code]}`, { code: detail })
 }
 
 /** ADM-9 (spec 08 กฎ 5): ค่าเริ่มต้นของฟอร์ม = เดือนก่อนหน้าตามเวลาเครื่องของแอดมิน `[วันที่ 1 00:00, วันที่ 1 ของเดือนนี้ 00:00)` */

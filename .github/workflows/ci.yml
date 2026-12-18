@@ -311,10 +311,10 @@ jobs:
       NEXT_PUBLIC_LINE_LOGIN_ENABLED: "true"
       NEXT_PUBLIC_LINE_LIFF_ID: e2e-liff-id
       NEXT_PUBLIC_LIFF_STUB: "true"
-      # XP-8b (spec 12 กฎ 19–21, ADR-050): backend โอนถอนผ่าน Xendit จำลอง (step "Start Xendit mock") — key ทดสอบของ mock ไม่ใช่ key จริง
-      # (ไม่ใช่ secret; XENDIT_API_BASE_URL มีได้เพราะ ALLOW_TEST_PROVIDERS=true — ห้ามตั้งใน image production/workflow release)
+      # XP-9 (spec 12 กฎ 19, 20): เปิดการถอนผ่าน Xendit ให้ e2e portal (`enabled` ต้องมี module xendit_payout) — ค่าปลอมของ Xendit จำลอง
+      # ไม่ใช่ secret; XENDIT_API_BASE_URL ชี้ Xendit จำลองเสมอ (ไม่มีทางเรียก Xendit จริง) — XP-8b เริ่ม tools/xendit-mock ที่ port นี้
       XENDIT_SECRET_KEY: xnd_development_xendit_mock_only
-      XENDIT_WEBHOOK_TOKEN: e2e-xendit-webhook-token
+      XENDIT_WEBHOOK_TOKEN: xendit-mock-callback-token
       XENDIT_API_BASE_URL: http://127.0.0.1:4301
     steps:
       - uses: actions/checkout@v4

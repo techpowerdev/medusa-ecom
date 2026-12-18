@@ -2,7 +2,7 @@ import { ActionMenu } from "@medusajs/dashboard/components"
 import { useDate } from "@medusajs/dashboard/hooks"
 import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
 import { PaperPlane, CheckCircle, EllipsisHorizontal, XCircle, XMark } from "@medusajs/icons"
-import { createDataTableColumnHelper, IconButton, StatusBadge, toast, usePrompt } from "@medusajs/ui"
+import { Badge, createDataTableColumnHelper, IconButton, toast, usePrompt } from "@medusajs/ui"
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -228,14 +228,20 @@ export const PayoutsTable = () => {
         // method/fee/net อยู่ใต้ค่าในคอลัมน์เดิม ไม่แยกคอลัมน์: 3 คอลัมน์ใหม่ (~210px) ทำตารางล้นที่ 1280/1440 (spec 08 กฎ 45, AC-46/AC-50)
         cell: ({ getValue, row }) => (
           <div className="flex flex-col items-start">
-            <StatusBadge color={payoutStatusColor(getValue())} data-testid="affiliate-payout-status">
+            {/* Badge 2xsmall เดิม (ไม่ใช่ StatusBadge ที่มีจุดนำหน้า): ป้ายที่ยาวที่สุด "processing" ต้องไม่ดันตารางล้นที่ 1280 (กฎ 45) */}
+            <Badge size="2xsmall" color={payoutStatusColor(getValue())} data-testid="affiliate-payout-status">
               {t(`payouts.status.${getValue()}`, { defaultValue: getValue() })}
-            </StatusBadge>
+            </Badge>
             <span className="txt-compact-xsmall text-ui-fg-subtle" data-testid="affiliate-payout-method">
               {t(`payouts.method.${row.original.method ?? "manual"}`)}
             </span>
             {getValue() === "failed" && row.original.failure_code && (
-              <span className="txt-compact-xsmall text-ui-fg-subtle" data-testid="affiliate-payout-failure-code">
+              // รหัสยาว (เช่น TEMPORARY_TRANSFER_ERROR) ถูกตัดที่ความกว้างป้าย — รหัสเต็มใน title
+              <span
+                className="txt-compact-xsmall text-ui-fg-subtle max-w-[64px] truncate"
+                title={row.original.failure_code}
+                data-testid="affiliate-payout-failure-code"
+              >
                 {row.original.failure_code}
               </span>
             )}

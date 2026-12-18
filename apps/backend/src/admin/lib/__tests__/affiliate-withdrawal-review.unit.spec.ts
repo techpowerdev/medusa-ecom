@@ -5,6 +5,7 @@ import { join } from "path"
 import { getI18n } from "react-i18next"
 
 import { AdminRejectPayout } from "../../../api/admin/affiliate/validators"
+import { PAYOUT_ACTION_ERROR_MESSAGES } from "../../../modules/affiliate/errors"
 import { THAI } from "../../__tests__/i18n-check"
 import {
   canCancelPayout,
@@ -12,7 +13,6 @@ import {
   canReviewWithdrawal,
   destinationLabel,
   maskPayoutInfo,
-  PAYOUT_ACTION_ERRORS,
   payoutActionErrorMessage,
   payoutStatusColor,
   rejectBody,
@@ -116,8 +116,8 @@ describe("payoutActionErrorMessage — ข้อความตามรหั�
     .join("\n")
 
   it("ข้อความ backend ทุกตัวที่จับคู่ยังอยู่ใน workflow", () => {
-    expect(PAYOUT_ACTION_ERRORS.length).toBeGreaterThanOrEqual(6)
-    for (const { message, prefix } of PAYOUT_ACTION_ERRORS) {
+    expect(PAYOUT_ACTION_ERROR_MESSAGES.length).toBeGreaterThanOrEqual(6)
+    for (const { message, prefix } of PAYOUT_ACTION_ERROR_MESSAGES) {
       // prefix = ข้อความ template ที่ต่อท้ายด้วยรหัสของ Xendit
       expect(workflows).toContain(prefix ? `\`${message}` : `"${message}"`)
     }
