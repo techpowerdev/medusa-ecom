@@ -3,6 +3,10 @@ import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/frame
 import { createStep, createWorkflow, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import winston from "winston"
 import { createAdminUser } from "../helpers/admin"
+import { affiliateHeaders } from "../helpers/affiliate"
+import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
+import type AffiliateModuleService from "../../src/modules/affiliate/service"
+import { XENDIT_PAYOUT_MODULE } from "../../src/modules/xendit-payout"
 import { WITHDRAWAL_FEE_INVALID_LOG } from "../../src/modules/affiliate/utils/withdrawal-fee"
 import {
   upsertAffiliateSettingStep,
@@ -144,6 +148,35 @@ medusaIntegrationTestRunner({
         spies.forEach((s) => s.mockRestore())
       }
       expect(logged.some((line) => line.includes(WITHDRAWAL_FEE_INVALID_LOG))).toBe(true)
+    })
+
+    // XP-4 (AC-378, กฎ 19): ไฟล์นี้ไม่ตั้ง XENDIT_SECRET_KEY → module xendit_payout ไม่ลงทะเบียน แม้ตั้งค่าธรรมเนียมแล้วก็ถอนไม่ได้
+    it("ไม่ตั้ง XENDIT_SECRET_KEY + ตั้งค่าธรรมเนียมแล้ว → withdrawable enabled=false และ POST withdrawals → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
+      expect(getContainer().hasRegistration(XENDIT_PAYOUT_MODULE)).toBe(false)
+      expect((await postFee({ withdrawal_fee: "15" })).status).toBe(200)
+      const service: AffiliateModuleService = getContainer().resolve(AFFILIATE_MODULE)
+      const ann = await service.createAffiliates({
+        email: "ann@example.com",
+        name: "ann",
+        code: "ann",
+        status: "active",
+        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KBANK", account_number: "1234567890", account_name: "Ann" },
+      })
+      await service.createAffiliateCommissionEntries([
+        { affiliate_id: ann.id, program_id: "affprog_x", order_id: "o1", line_item_id: "o1_line", amount: 600, currency: "thb", status: "approved" },
+      ])
+      const affHeaders = affiliateHeaders(getContainer(), ann.id)
+
+      const withdrawable = await call(api.get("/affiliate/me/withdrawable", { headers: affHeaders }))
+      expect(withdrawable.status).toBe(200)
+      expect(withdrawable.data).toEqual(expect.objectContaining({ enabled: false, fee: "15", payout_ready: true }))
+
+      const post = await call(
+        api.post("/affiliate/me/withdrawals", { expected_amount: "600", expected_fee: "15" }, { headers: affHeaders })
+      )
+      expect(post.status).toBe(400)
+      expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
+      expect(await service.listAffiliatePayouts({ affiliate_id: ann.id })).toHaveLength(0)
     })
 
     it("แก้ metadata ของ store ผ่าน POST /admin/stores/:id → ค่าธรรมเนียมไม่เปลี่ยน", async () => {

@@ -61,7 +61,7 @@ affiliate ถอนค่าคอมเอง → แอดมินอนุ�
 | XP-2 | Xendit จำลอง `tools/xendit-mock` + helper | PR spec 12 (∥ XP-1) | — | ☑ |
 | XP-3 | สถานะ/field ใหม่ของ payout + SQL จอง entry + `payout_info` แบบ Xendit | XP-1 | — | ☑ |
 | XP-3b | ค่าธรรมเนียมถอน: ตาราง `affiliate_setting` (แถวเดียว) + admin API | XP-3 | — | ☑ |
-| XP-4 | portal API ยอดถอนได้ + ขอถอน | XP-3, XP-3b | — | ☐ |
+| XP-4 | portal API ยอดถอนได้ + ขอถอน | XP-3, XP-3b | — | ☑ |
 | XP-5a | อนุมัติ + ส่งโอน | XP-1, XP-2, XP-4 | — | ☐ |
 | XP-5b | ปฏิเสธ + กัน mark paid/cancel ของ xendit | XP-4 (∥ XP-5a) | — | ☐ |
 | XP-6a | webhook + state machine (ผูก id ไม่ส่ง create) | XP-5a | — | ☐ |

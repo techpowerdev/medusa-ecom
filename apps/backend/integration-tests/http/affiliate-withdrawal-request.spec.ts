@@ -1,0 +1,425 @@
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/utils"
+import { createCustomerAccountWorkflow } from "@medusajs/medusa/core-flows"
+import winston from "winston"
+import { createAdminUser } from "../helpers/admin"
+import { affiliateHeaders } from "../helpers/affiliate"
+import { useXenditMock } from "../helpers/xendit"
+import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
+import AffiliateModuleService from "../../src/modules/affiliate/service"
+import { WITHDRAWAL_FEE_INVALID_LOG } from "../../src/modules/affiliate/utils/withdrawal-fee"
+
+jest.setTimeout(180 * 1000)
+
+// module xendit_payout ลงทะเบียนตาม XENDIT_SECRET_KEY (กฎ 19) — mock ตั้ง env ก่อน runner บูต
+useXenditMock()
+
+type HttpResult = { status: number; data: any }
+
+const DAY = 24 * 60 * 60 * 1000
+// ข้อมูลรับเงินปลอม — ใช้ตรวจว่าไม่หลุดออก response ของ portal (กฎ 6, 17)
+const ACCOUNT_NUMBER = "1234567890"
+const ACCOUNT_NAME = "Somchai Xp4holder"
+const BANK_INFO = {
+  bank_name: "Kasikornbank",
+  bank_code: "TH_KBANK",
+  account_number: ACCOUNT_NUMBER,
+  account_name: ACCOUNT_NAME,
+}
+
+// spec 12 XP-4 (AC-378, AC-379; กฎ 3–6, 12d, 18, 19, 22): portal ขอถอน — GET /affiliate/me/withdrawable + POST /affiliate/me/withdrawals
+medusaIntegrationTestRunner({
+  testSuite: ({ api, getContainer, dbConnection }) => {
+    let service: AffiliateModuleService
+    let admin: Record<string, string>
+
+    beforeEach(async () => {
+      service = getContainer().resolve(AFFILIATE_MODULE)
+      admin = (await createAdminUser(getContainer())).headers
+    })
+
+    // ห้ามปล่อย error ของ axios หลุด (circular) — ห่อเหลือ status/body
+    const call = (promise: Promise<any>): Promise<HttpResult> =>
+      promise
+        .catch((e) => {
+          if (!e.response) {
+            throw new Error(String(e?.message))
+          }
+          return e.response
+        })
+        .then((r) => ({ status: r.status as number, data: r.data }))
+
+    const setFee = async (fee: string) => {
+      const res = await call(api.post("/admin/affiliate/settings", { withdrawal_fee: fee }, { headers: admin }))
+      expect(res.status).toBe(200)
+    }
+
+    const entry = (affiliateId: string, orderId: string, amount: number | string, extra: Record<string, unknown> = {}) => ({
+      affiliate_id: affiliateId,
+      program_id: "affprog_xp4",
+      order_id: orderId,
+      line_item_id: `${orderId}_line`,
+      amount: amount as number,
+      currency: "thb",
+      status: "approved" as const,
+      ...extra,
+    })
+
+    /** Ann active: approved ฿300 + ฿250 + reversed −฿20 ของ line ที่ approved = ฿530 (AC-378) */
+    const seedAnn = async (
+      options: { status?: "active" | "pending" | "suspended"; payout_info?: Record<string, unknown> | null } = {}
+    ) => {
+      const ann = await service.createAffiliates({
+        email: "ann@example.com",
+        name: "ann",
+        code: "ann",
+        status: options.status ?? "active",
+        payout_info: options.payout_info === undefined ? BANK_INFO : options.payout_info,
+      })
+      const entries = await service.createAffiliateCommissionEntries([
+        entry(ann.id, "o1", 300),
+        entry(ann.id, "o2", 250),
+        entry(ann.id, "o1", -20, { status: "reversed" }),
+      ])
+      return { ann, entries, headers: affiliateHeaders(getContainer(), ann.id) }
+    }
+
+    const getWithdrawable = (headers: Record<string, string>) => call(api.get("/affiliate/me/withdrawable", { headers }))
+    const postWithdrawal = (headers: Record<string, string>, body: unknown = { expected_amount: "530", expected_fee: "15" }) =>
+      call(api.post("/affiliate/me/withdrawals", body, { headers }))
+
+    const payoutsOf = async (affiliateId: string) => {
+      const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
+      const { data } = await query.graph({
+        entity: "affiliate_payout",
+        fields: ["id", "status", "method", "amount", "fee", "net_amount", "entry_ids"],
+        filters: { affiliate_id: affiliateId },
+      })
+      return data
+    }
+
+    const expectNoPii = (body: unknown) => {
+      const json = JSON.stringify(body)
+      expect(json).not.toContain(ACCOUNT_NUMBER)
+      expect(json).not.toContain(ACCOUNT_NAME)
+    }
+
+    describe("GET /affiliate/me/withdrawable (กฎ 3, 6, 19, 22)", () => {
+      it("AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร)", async () => {
+        await setFee("15")
+        const { headers } = await seedAnn()
+
+        const res = await getWithdrawable(headers)
+        expect(res.status).toBe(200)
+        const body = res.data
+        expect(body).toEqual(
+          expect.objectContaining({
+            enabled: true,
+            currency_code: "thb",
+            payout_ready: true,
+            open_payout_id: null,
+            destination_hint: { label: "กสิกรไทย", account_last4: "7890" },
+          })
+        )
+        expect(MathBN.eq(body.amount, 530)).toBe(true)
+        expect(MathBN.eq(body.fee, 15)).toBe(true)
+        expect(MathBN.eq(body.net_amount, 515)).toBe(true)
+        expect(MathBN.eq(body.minimum, 500)).toBe(true)
+        expect(body).not.toHaveProperty("payout_info")
+        expectNoPii(body)
+      })
+
+      it("PromptPay MOBILE_NO → label พร้อมเพย์ + 4 ตัวท้าย", async () => {
+        await setFee("15")
+        const { headers } = await seedAnn({
+          payout_info: { bank_name: "PromptPay", account_type: "MOBILE_NO", account_number: "0812345678", account_name: ACCOUNT_NAME },
+        })
+        const res = await getWithdrawable(headers)
+        expect(res.data.destination_hint).toEqual({ label: "พร้อมเพย์", account_last4: "5678" })
+        expect(res.data.payout_ready).toBe(true)
+        expect(JSON.stringify(res.data)).not.toContain("0812345678")
+      })
+
+      it("payout_info ไม่มี bank_code → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
+        await setFee("15")
+        const { headers } = await seedAnn({
+          payout_info: { bank_name: "Kasikornbank", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME },
+        })
+        const res = await getWithdrawable(headers)
+        expect(res.data).toEqual(expect.objectContaining({ enabled: true, payout_ready: false, destination_hint: null }))
+        expectNoPii(res.data)
+
+        const post = await postWithdrawal(headers)
+        expect(post.status).toBe(400)
+        expect(post.data.code).toBe("AFFILIATE_PAYOUT_INFO_REQUIRED")
+        expectNoPii(post.data)
+      })
+
+      it("ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
+        const { headers } = await seedAnn()
+        const res = await getWithdrawable(headers)
+        expect(res.status).toBe(200)
+        expect(res.data.enabled).toBe(false)
+
+        const post = await postWithdrawal(headers)
+        expect(post.status).toBe(400)
+        expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
+        expect(await payoutsOf((await service.listAffiliates({ code: "ann" }))[0].id)).toHaveLength(0)
+      })
+
+      it("AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid", async () => {
+        await setFee("15")
+        const { headers } = await seedAnn()
+        await dbConnection.raw(
+          `UPDATE affiliate_setting SET withdrawal_fee = 900, raw_withdrawal_fee = '{"value":"900","precision":20}'::jsonb`
+        )
+
+        const logged: string[] = []
+        const spies: jest.SpyInstance[] = []
+        for (const Transport of [winston.transports.Console, winston.transports.Stream]) {
+          const original = Transport.prototype.log!
+          spies.push(
+            jest.spyOn(Transport.prototype, "log").mockImplementation(function (this: unknown, info: any, next: () => void) {
+              logged.push(String(info?.[Symbol.for("message")] ?? JSON.stringify(info)))
+              return original.call(this, info, next)
+            })
+          )
+        }
+        let res: HttpResult
+        try {
+          res = await getWithdrawable(headers)
+        } finally {
+          spies.forEach((s) => s.mockRestore())
+        }
+        expect(res.status).toBe(200)
+        expect(res.data.enabled).toBe(false)
+        expect(logged.some((line) => line.includes(WITHDRAWAL_FEE_INVALID_LOG))).toBe(true)
+      })
+
+      it.each(["suspended", "pending"] as const)("Ann %s → 403 ทั้ง GET และ POST", async (status) => {
+        await setFee("15")
+        const { ann, headers } = await seedAnn({ status })
+        expect((await getWithdrawable(headers)).status).toBe(403)
+        expect((await postWithdrawal(headers)).status).toBe(403)
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("ไม่มี token / token customer → 401", async () => {
+        await setFee("15")
+        await seedAnn()
+        expect((await call(api.get("/affiliate/me/withdrawable"))).status).toBe(401)
+        expect((await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15" }))).status).toBe(401)
+
+        const customer = { email: "xp4-cust@example.com", password: "cust-password" }
+        const { authIdentity } = await getContainer().resolve(Modules.AUTH).register("emailpass", { body: customer })
+        await createCustomerAccountWorkflow(getContainer()).run({
+          input: { authIdentityId: authIdentity!.id, customerData: { email: customer.email } },
+        })
+        const { data } = await api.post("/auth/customer/emailpass", customer)
+        const headers = { authorization: `Bearer ${data.token}` }
+        expect((await getWithdrawable(headers)).status).toBe(401)
+        expect((await postWithdrawal(headers)).status).toBe(401)
+      })
+    })
+
+    describe("POST /affiliate/me/withdrawals (กฎ 3–5)", () => {
+      it("AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS", async () => {
+        await setFee("15")
+        const { ann, entries, headers } = await seedAnn()
+
+        const res = await postWithdrawal(headers)
+        expect(res.status).toBe(200)
+        const payout = res.data.payout
+        expect(payout).toEqual(
+          expect.objectContaining({ affiliate_id: ann.id, method: "xendit", status: "requested", currency: "thb" })
+        )
+        expect(MathBN.eq(payout.amount, 530)).toBe(true)
+        expect(MathBN.eq(payout.fee, 15)).toBe(true)
+        expect(MathBN.eq(payout.net_amount, 515)).toBe(true)
+        expect(payout.requested_at).toBeTruthy()
+        // portal allow-list (กฎ 18)
+        for (const key of ["destination", "xendit_payout_id", "rejection_reason", "entry_ids", "reference"]) {
+          expect(payout).not.toHaveProperty(key)
+        }
+        expectNoPii(res.data)
+
+        const [stored] = await payoutsOf(ann.id)
+        expect([...(stored.entry_ids as string[])].sort()).toEqual(entries.map((e) => e.id).sort())
+
+        await setFee("20")
+        const [after] = await payoutsOf(ann.id)
+        expect(MathBN.eq(after.fee as any, 15)).toBe(true)
+
+        const again = await postWithdrawal(headers, { expected_amount: "0", expected_fee: "20" })
+        expect(again.status).toBe(409)
+        expect(again.data).toEqual(expect.objectContaining({ type: "conflict", code: "AFFILIATE_WITHDRAWAL_IN_PROGRESS" }))
+
+        const withdrawable = await getWithdrawable(headers)
+        expect(withdrawable.data.open_payout_id).toBe(payout.id)
+        expect(await payoutsOf(ann.id)).toHaveLength(1)
+      })
+
+      it.each([
+        [{ expected_amount: "529", expected_fee: "15" }],
+        [{ expected_amount: "530", expected_fee: "10" }],
+      ])("ยอดไม่ตรง %j → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน)", async (body) => {
+        await setFee("15")
+        const { ann, headers } = await seedAnn()
+        const res = await postWithdrawal(headers, body)
+        expect(res.status).toBe(409)
+        expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED")
+        expect(res.data.message).toContain("530")
+        expect(res.data.message).toContain("15")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM", async () => {
+        await setFee("15")
+        const ann = await service.createAffiliates({
+          email: "ann@example.com",
+          name: "ann",
+          code: "ann",
+          status: "active",
+          payout_info: BANK_INFO,
+        })
+        await service.createAffiliateCommissionEntries([entry(ann.id, "o1", 300), entry(ann.id, "o2", "199.99")])
+        const headers = affiliateHeaders(getContainer(), ann.id)
+
+        const withdrawable = await getWithdrawable(headers)
+        expect(MathBN.eq(withdrawable.data.amount, "499.99")).toBe(true)
+
+        const res = await postWithdrawal(headers, { expected_amount: "499.99", expected_fee: "15" })
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_BELOW_MINIMUM")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM", async () => {
+        await setFee("15")
+        const ann = await service.createAffiliates({
+          email: "ann@example.com",
+          name: "ann",
+          code: "ann",
+          status: "active",
+          payout_info: BANK_INFO,
+        })
+        await service.createAffiliateCommissionEntries([entry(ann.id, "o1", "2000015.01")])
+        const res = await postWithdrawal(affiliateHeaders(getContainer(), ann.id), {
+          expected_amount: "2000015.01",
+          expected_fee: "15",
+        })
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM")
+      })
+
+      it("entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
+        await setFee("15")
+        const ann = await service.createAffiliates({
+          email: "ann@example.com",
+          name: "ann",
+          code: "ann",
+          status: "active",
+          payout_info: BANK_INFO,
+        })
+        await service.createAffiliateCommissionEntries([entry(ann.id, "o1", 600, { currency: "usd" })])
+        const res = await postWithdrawal(affiliateHeaders(getContainer(), ann.id), {
+          expected_amount: "600",
+          expected_fee: "15",
+        })
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it.each([
+        [{ expected_amount: "530" }],
+        [{ expected_amount: 530, expected_fee: "15" }],
+        [{ expected_amount: "530", expected_fee: "15", amount: "1" }],
+        [{ expected_amount: "abc", expected_fee: "15" }],
+      ])("body ไม่ถูกต้อง %j → 400", async (body) => {
+        await setFee("15")
+        const { ann, headers } = await seedAnn()
+        expect((await postWithdrawal(headers, body)).status).toBe(400)
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("AC-32: POST /affiliate/me/payouts ยัง 404", async () => {
+        await setFee("15")
+        const { headers } = await seedAnn()
+        expect((await call(api.post("/affiliate/me/payouts", {}, { headers }))).status).toBe(404)
+      })
+    })
+
+    describe("ถอนซ้ำไม่ได้ (AC-379, กฎ 12d)", () => {
+      it("POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id>", async () => {
+        await setFee("15")
+        const { ann, headers } = await seedAnn()
+        const locking = getContainer().resolve(Modules.LOCKING)
+        const acquired: string[] = []
+        const original = locking.acquire.bind(locking)
+        const spy = jest.spyOn(locking, "acquire").mockImplementation(async (keys: string | string[], args?: any) => {
+          acquired.push(...(Array.isArray(keys) ? keys : [keys]))
+          return original(keys, args)
+        })
+        let results: HttpResult[]
+        try {
+          results = await Promise.all([postWithdrawal(headers), postWithdrawal(headers)])
+        } finally {
+          spy.mockRestore()
+        }
+        expect(results.map((r) => r.status).sort()).toEqual([200, 409])
+        expect(results.find((r) => r.status === 409)!.data.code).toBe("AFFILIATE_WITHDRAWAL_IN_PROGRESS")
+        expect(acquired).toContain(`affiliate-payout:${ann.id}`)
+        const payouts = await payoutsOf(ann.id)
+        expect(payouts.filter((p) => p.status === "requested")).toHaveLength(1)
+      })
+
+      it("ขอถอนพร้อมกับแอดมินสร้าง payout manual → ไม่มี entry ใดอยู่ใน payout ที่จองมากกว่า 1 ใบ", async () => {
+        await setFee("15")
+        const { ann, headers } = await seedAnn()
+        const [withdrawal, manual] = await Promise.all([
+          postWithdrawal(headers),
+          call(
+            api.post(
+              "/admin/affiliate/payouts",
+              {
+                affiliate_id: ann.id,
+                period_from: new Date(Date.now() - 30 * DAY).toISOString(),
+                period_to: new Date(Date.now() + DAY).toISOString(),
+              },
+              { headers: admin }
+            )
+          ),
+        ])
+        expect([withdrawal.status, manual.status].filter((s) => s === 200).length).toBeGreaterThanOrEqual(1)
+
+        const reserved = (await payoutsOf(ann.id)).filter((p) => !["failed", "rejected"].includes(p.status as string))
+        const ids = reserved.flatMap((p) => p.entry_ids as string[])
+        expect(new Set(ids).size).toBe(ids.length)
+        expect(ids).toHaveLength(3)
+      })
+    })
+
+    describe("GET /affiliate/me/payouts allow-list (AC-379, กฎ 18)", () => {
+      it("แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน", async () => {
+        await setFee("15")
+        const { headers } = await seedAnn()
+        expect((await postWithdrawal(headers)).status).toBe(200)
+
+        const res = await call(api.get("/affiliate/me/payouts", { headers }))
+        expect(res.status).toBe(200)
+        const [row] = res.data.payouts
+        expect(row).toEqual(
+          expect.objectContaining({ method: "xendit", status: "requested", failure_code: null })
+        )
+        expect(MathBN.eq(row.fee, 15)).toBe(true)
+        expect(MathBN.eq(row.net_amount, 515)).toBe(true)
+        expect(row.requested_at).toBeTruthy()
+        for (const key of ["destination", "xendit_payout_id", "xendit_status", "rejection_reason", "entry_ids", "reference"]) {
+          expect(row).not.toHaveProperty(key)
+        }
+        expectNoPii(res.data)
+      })
+    })
+  },
+})
