@@ -9,6 +9,7 @@ import type { BigNumberInput } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
+import { AFFILIATE_PAYOUT_NOT_MANUAL, AFFILIATE_PAYOUT_NOT_MANUAL_MESSAGE } from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
 import { buildPayout } from "../../modules/affiliate/utils/payout"
 
@@ -86,12 +87,20 @@ export const createAffiliatePayoutStep = createStep(
   }
 )
 
+/** spec 12 กฎ 1: mark paid/cancel เป็นทาง manual เท่านั้น — ตรวจก่อนการตรวจ `draft` เดิม (payout xendit ทุกสถานะ) */
+const assertManualPayout = (payout: { method?: string | null }) => {
+  if (payout.method !== "manual") {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, AFFILIATE_PAYOUT_NOT_MANUAL_MESSAGE, AFFILIATE_PAYOUT_NOT_MANUAL)
+  }
+}
+
 // Ledger rule 5: entries move forward only (approved → paid); reversed entries keep their status
 export const markAffiliatePayoutEntriesPaidStep = createStep(
   "mark-affiliate-payout-entries-paid",
   async (input: { id: string }, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
-    const payout = await service.retrieveAffiliatePayout(input.id, { select: ["id", "status", "entry_ids"] })
+    const payout = await service.retrieveAffiliatePayout(input.id, { select: ["id", "method", "status", "entry_ids"] })
+    assertManualPayout(payout)
     if (payout.status !== "draft") {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Payout is already paid")
     }
@@ -158,7 +167,8 @@ export const cancelAffiliatePayoutStep = createStep(
   "cancel-affiliate-payout",
   async (input: CancelAffiliatePayoutInput, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
-    const payout = await service.retrieveAffiliatePayout(input.id, { select: ["id", "status"] })
+    const payout = await service.retrieveAffiliatePayout(input.id, { select: ["id", "method", "status"] })
+    assertManualPayout(payout)
     if (payout.status !== "draft") {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Only draft payouts can be cancelled")
     }
