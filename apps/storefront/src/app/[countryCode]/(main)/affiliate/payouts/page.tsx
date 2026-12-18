@@ -1,7 +1,8 @@
 import { Metadata } from "next"
 import { redirect } from "next/navigation"
 
-import { getAffiliate, listAffiliatePayouts } from "@lib/data/affiliate-portal"
+import { Badge } from "@/components/ui/badge"
+import { getAffiliate, getAffiliateWithdrawable, listAffiliatePayouts } from "@lib/data/affiliate-portal"
 import { pageOutOfRange, portalPage } from "@lib/util/affiliate-portal"
 import { formatDate } from "@lib/util/date"
 import { convertToLocale } from "@lib/util/money"
@@ -9,10 +10,10 @@ import PageOutOfRange from "@modules/affiliate/components/page-out-of-range"
 import Pager from "@modules/affiliate/components/pager"
 import PortalError from "@modules/affiliate/components/portal-error"
 import StatusNotice from "@modules/affiliate/components/status-notice"
+import WithdrawCard from "@modules/affiliate/components/withdraw-card"
+import { formatMoney, payoutFailureMessage, payoutStatusLabel } from "@modules/affiliate/components/withdraw-card/messages"
 
 export const metadata: Metadata = { title: "การจ่ายเงินแอฟฟิลิเอต", robots: { index: false } }
-
-const STATUS_LABEL = { draft: "รอจ่าย", paid: "จ่ายแล้ว" } as const
 
 type Props = {
   params: Promise<{ countryCode: string }>
@@ -20,6 +21,7 @@ type Props = {
 }
 
 // AF-8b (กฎ 33): payout ของตัวเองจาก `GET /affiliate/me/payouts` — งวด, ยอด, สถานะ, วันที่จ่าย (ไม่มี reference ตาม Q14)
+// XP-9 (spec 12 กฎ 6, 14): การ์ดถอนจาก `GET /affiliate/me/withdrawable` เหนือตาราง + ป้ายสถานะไทยทุกค่า + fee/net ของแถว xendit
 export default async function AffiliatePayoutsPage({ params, searchParams }: Props) {
   const { countryCode } = await params
   const affiliate = await getAffiliate()
@@ -28,10 +30,17 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
   }
   const page = portalPage((await searchParams).page)
   // AF-8c กฎ 36b: backend ไม่ตอบ/5xx → affiliate-portal-error (null = 403 ตามสถานะ → status notice)
-  const result = await listAffiliatePayouts(page).catch((error: unknown) => {
-    console.error("[affiliate-portal] /affiliate/me/payouts ล้ม", error)
-    return undefined
-  })
+  const [result, withdrawable] = await Promise.all([
+    listAffiliatePayouts(page).catch((error: unknown) => {
+      console.error("[affiliate-portal] /affiliate/me/payouts ล้ม", error)
+      return undefined
+    }),
+    // review #857: ยอดถอนได้ล่ม → ซ่อนการ์ดอย่างเดียว ประวัติ payout ยังแสดง
+    getAffiliateWithdrawable().catch((error: unknown) => {
+      console.error("[affiliate-portal] /affiliate/me/withdrawable ล้ม", error)
+      return null
+    }),
+  ])
   if (result === undefined) {
     return <PortalError />
   }
@@ -39,6 +48,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
   return (
     <div className="content-container py-8 flex flex-col gap-y-6" data-testid="affiliate-payouts-page">
       <h1 className="text-3xl font-semibold tracking-tight">การจ่ายเงิน</h1>
+      {withdrawable?.enabled && <WithdrawCard withdrawable={withdrawable} />}
       {!result ? (
         <StatusNotice status={affiliate.status} />
       ) : result.payouts.length ? (
@@ -48,7 +58,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
               <th>งวด</th>
               <th>ยอด</th>
               <th>สถานะ</th>
-              <th>วันที่จ่าย</th>
+              <th className="whitespace-nowrap">วันที่จ่าย</th>
             </tr>
           </thead>
           <tbody>
@@ -57,8 +67,26 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                 <td>
                   {formatDate(p.period_from)} – {formatDate(p.period_to)}
                 </td>
-                <td>{convertToLocale({ amount: p.amount, currency_code: p.currency })}</td>
-                <td>{STATUS_LABEL[p.status]}</td>
+                <td>
+                  {convertToLocale({ amount: p.amount, currency_code: p.currency })}
+                  {p.method === "xendit" && (
+                    <span className="block text-xs text-muted-foreground">
+                      ค่าธรรมเนียม <span data-testid="affiliate-payout-fee">{formatMoney(p.fee, p.currency)}</span>
+                      {" · "}เข้าบัญชี <span data-testid="affiliate-payout-net">{formatMoney(p.net_amount, p.currency)}</span>
+                    </span>
+                  )}
+                </td>
+                <td>
+                  {/* qa #857: ป้ายไม่ตัดบรรทัดกลางคำ (Badge ของ shadcn เป็น nowrap อยู่แล้ว) — e2e ตรวจว่า 375 ไม่ล้นแนวนอน */}
+                  <Badge variant="secondary" data-testid="affiliate-payout-status" data-status={p.status}>
+                    {payoutStatusLabel(p)}
+                  </Badge>
+                  {payoutFailureMessage(p) && (
+                    <span className="block text-xs text-muted-foreground" data-testid="affiliate-payout-failure">
+                      {payoutFailureMessage(p)}
+                    </span>
+                  )}
+                </td>
                 <td>{p.paid_at ? formatDate(p.paid_at) : "–"}</td>
               </tr>
             ))}

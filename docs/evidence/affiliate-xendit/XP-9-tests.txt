@@ -1,0 +1,62 @@
+# XP-9 (spec 12 AC-387, AC-388, กฎ 3–6, 14) — 2026-12-19, feat/XP-9-portal-withdraw (รวมแก้ตาม review/qa #857)
+
+## Vitest (unit): vitest run --reporter=verbose src/modules/affiliate/components/withdraw-card src/xp-9-portal-withdraw.test.ts
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mgetAffiliateWithdrawable[2m > [22mGET /affiliate/me/withdrawable ด้วย session ของ portal (no-store)[32m 106[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mgetAffiliateWithdrawable[2m > [22m403 ตามสถานะ affiliate → null (ไม่แสดงการ์ด)[32m 1[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22mPOST /affiliate/me/withdrawals ด้วย expected_amount/expected_fee ตรงตัว (string) → success[32m 1[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22m409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED → reason amount_changed[32m 1[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22m409 AFFILIATE_WITHDRAWAL_IN_PROGRESS → reason in_progress[32m 0[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22m400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM → reason below_minimum[32m 0[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22m400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM → reason above_maximum[32m 0[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22m400 AFFILIATE_PAYOUT_INFO_REQUIRED → reason payout_info_required[32m 0[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22m400 AFFILIATE_WITHDRAWAL_UNAVAILABLE → reason unavailable[32m 1[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22m403 null → reason not_active[32m 0[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22m500 null → reason failed[32m 1[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22m400 SOMETHING_ELSE → reason failed[32m 1[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22mnetwork error → failed; ไม่มี session → failed ไม่เรียก API[32m 0[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mrequestAffiliateWithdrawal (กฎ 5)[2m > [22mค่าที่ไม่ใช่ string ทศนิยม → failed ไม่เรียก API[32m 0[2mms[22m[39m
+ [32m✓[39m src/xp-9-portal-withdraw.test.ts[2m > [22mหน้า Payouts (review #857 nit)[2m > [22m/affiliate/me/withdrawable ล่ม (5xx) → ซ่อนการ์ดอย่างเดียว ประวัติ payout ยังแสดง (ไม่ใช่ affiliate-portal-error)[33m 680[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mการ์ดถอน (กฎ 6)[2m > [22mAC-388: ใช้ยอดจาก API ตรงตัว — amount 530 / fee 15 / net_amount 999 แสดง ฿999 (ไม่คำนวณเอง)[32m 51[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mการ์ดถอน (กฎ 6)[2m > [22mAC-388: enabled=false → ไม่ render การ์ด[32m 1[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mการ์ดถอน (กฎ 6)[2m > [22mAC-388: ยอด ฿499.99 → notice ต่ำกว่าขั้นต่ำ ไม่มีปุ่ม[32m 4[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mการ์ดถอน (กฎ 6)[2m > [22mยอด 0 (ถอนไปแล้ว) → แสดงเฉพาะยอดถอนได้ ไม่แสดงยอดสุทธิติดลบจาก API[32m 2[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mการ์ดถอน (กฎ 6)[2m > [22mreview #857: มี notice (affiliate ใหม่ ยอด 0 ไม่มีบัญชี) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี[32m 2[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mการ์ดถอน (กฎ 6)[2m > [22mreview #857: มี notice (ยอด 10 (ต่ำกว่าค่าธรรมเนียม) มีบัญชี) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี[32m 1[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mการ์ดถอน (กฎ 6)[2m > [22mreview #857: มี notice (ยอด 600 ไม่มีบัญชี) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี[32m 1[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mการ์ดถอน (กฎ 6)[2m > [22mAC-388: ไม่มีข้อมูลบัญชีพร้อม → notice ติดต่อร้าน ไม่มีปุ่ม[32m 1[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mการ์ดถอน (กฎ 6)[2m > [22mAC-387: มีคำขอค้าง → notice คำขอค้าง ไม่มีปุ่ม[32m 2[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdecimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float)[2m > [22m499.99 < 500 = true[32m 0[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdecimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float)[2m > [22m500 < 500 = false[32m 0[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdecimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float)[2m > [22m500.00 < 500 = false[32m 0[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdecimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float)[2m > [22m500.01 < 500 = false[32m 0[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdecimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float)[2m > [22m1000 < 500 = false[32m 0[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdecimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float)[2m > [22m0 < 500 = true[32m 0[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdecimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float)[2m > [22m0099 < 500 = true[32m 0[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdialog ยืนยัน (กฎ 5, 6)[2m > [22mAC-387: แสดงสามยอด + ปลายทาง mask → ยืนยัน (คลิกซ้ำ) เรียก action ครั้งเดียวด้วยค่าที่แสดง แล้ว refresh[32m 122[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdialog ยืนยัน (กฎ 5, 6)[2m > [22mAC-388: 409 ยอดเปลี่ยน → ข้อความไทยใน dialog + refresh ข้อมูล; ยอดใหม่จาก props แสดงใน dialog[32m 29[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mdialog ยืนยัน (กฎ 5, 6)[2m > [22mข้อความ error ทุกรหัสเป็นภาษาไทย[32m 0[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mสถานะ payout ในแถว (กฎ 14)[2m > [22mป้ายไทยครบทุกสถานะ[32m 0[2mms[22m[39m
+ [32m✓[39m src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx[2m > [22mสถานะ payout ในแถว (กฎ 14)[2m > [22mเหตุของ failed จาก failure_code[32m 0[2mms[22m[39m
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m36 passed[39m[22m[90m (36)[39m
+
+## Vitest ทั้งชุดของ storefront: vitest run (env สะอาดแบบ CI)
+ Test Files  232 passed (232)
+      Tests  3292 passed (3292)
+
+## Playwright project unit (static ทั้งชุด รวม sfui-7 pristine ของ card.tsx, sfui-21, sfui-baseline, evidence-rules/budget)
+  374 passed
+
+## Playwright e2e (เครื่อง: backend :9311 + XENDIT_SECRET_KEY ค่าจำลอง, storefront build :8311, --workers=1) — spec ของ task + ทุก spec ที่อ้างหน้า /affiliate/payouts + xp-8a (ค่าธรรมเนียม global)
+  ✓  1 [chromium] › e2e/affiliate-portal-pages.spec.ts:68:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile
+  ✓  2 [chromium] › e2e/affiliate-portal-pages.spec.ts:172:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้
+  ✓  3 [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย −
+  ✓  4 [chromium] › e2e/xp-8a-payout-settings.spec.ts:46:5 › AC-385: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500 ไม่ส่ง
+  ✓  5 [chromium] › e2e/xp-8a-payout-settings.spec.ts:97:5 › AC-385: drawer ข้อมูลรับเงิน — Bank account + bank code, PromptPay mobile ไม่มีช่องธนาคาร, เลขผิดไม่ส่ง
+  ✓  6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:171:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+  ✓  7 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:265:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง
+  7 passed
+  + รัน xp-9 เดี่ยวบน DB ที่ไม่มีแถว affiliate_setting → afterAll ลบแถวคืน (count = 0)
+
+## pnpm lint && pnpm typecheck
+exit 0 (0 errors; warning เดิมของ repo)
