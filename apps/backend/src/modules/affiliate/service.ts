@@ -4,6 +4,7 @@ import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/knex"
 import Affiliate from "./models/affiliate"
 import AffiliateAttribution from "./models/affiliate-attribution"
 import AffiliateProgram from "./models/affiliate-program"
+import AffiliateSetting from "./models/affiliate-setting"
 import CommissionEntry from "./models/commission-entry"
 import Payout from "./models/payout"
 import { AffiliateTokenPayload, signAffiliateToken, verifyAffiliateToken } from "./utils/token"
@@ -45,6 +46,7 @@ class AffiliateModuleService extends MedusaService({
   AffiliateAttribution,
   AffiliateCommissionEntry: CommissionEntry,
   AffiliatePayout: Payout,
+  AffiliateSetting,
 }) {
   protected readonly options_: AffiliateModuleOptions
 

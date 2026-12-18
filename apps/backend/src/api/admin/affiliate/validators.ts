@@ -8,6 +8,7 @@ import {
   PAYOUT_ACCOUNT_NAME_MAX,
   PAYOUT_ACCOUNT_TYPES,
 } from "../../../modules/affiliate/utils/payout-info"
+import { isValidWithdrawalFeeInput, WITHDRAWAL_FEE_MAX } from "../../../modules/affiliate/utils/withdrawal-fee"
 import { XENDIT_TH_BANK_CODES } from "../../../modules/xendit-payout/banks"
 
 // Stable pagination: newest first by default, limit capped at 200
@@ -165,3 +166,13 @@ export const AdminAffiliateSummaryParams = z.object({
   to: z.coerce.date().optional(),
 })
 export type AdminAffiliateSummaryParams = z.infer<typeof AdminAffiliateSummaryParams>
+
+// spec 12 กฎ 22 (XP-3b): string ทศนิยม ≤ 2 ตำแหน่ง ใน [0, 500) (เทียบด้วย MathBN) — number ไม่รับ
+export const AdminUpdateAffiliateSettings = z
+  .object({
+    withdrawal_fee: z.string().refine(isValidWithdrawalFeeInput, {
+      message: `withdrawal_fee must be a decimal string (max 2 places) from 0 to less than ${WITHDRAWAL_FEE_MAX}`,
+    }),
+  })
+  .strict()
+export type AdminUpdateAffiliateSettings = z.infer<typeof AdminUpdateAffiliateSettings>
