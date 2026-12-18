@@ -167,9 +167,12 @@ updated_by?: text                      // admin user id ที่บันทึ
 14. state machine (สถานะ Xendit จาก `GET` → ของเรา; เดินหน้าอย่างเดียว; ซ้ำ = no-op):
     `processing` + `SUCCEEDED` → `paid` (`paid_at` = เวลาประมวลผล, `reference` = `xendit_payout_id`, entry `approved → paid`) ·
     `processing` + `FAILED`/`REJECTED`/`COMPLIANCE_REJECTED`/`CANCELLED`/`EXPIRED` → `failed` (`failure_code`; entry คืนตามกฎ 2) ·
-    `paid` + `REVERSED` → `reversed` (entry คง `paid` — Q-XP-4 = ก; ops alert ตามกฎ 15) · สถานะอื่น (`ACCEPTED`, `REQUESTED`, `PENDING_COMPLIANCE*`, `ROUTING`, `READY`, `LOCKED`) → บันทึก `xendit_status` เท่านั้น ·
-    `failed` + `SUCCEEDED` → ไม่เปลี่ยน + ops alert **"เสี่ยงจ่ายซ้ำ: entry ถูกคืนแล้วและอาจถูกถอน/จ่ายซ้ำ"** พร้อม id ของ payout ใหม่ที่ใช้ entry เดียวกัน (ถ้ามี) · คู่อื่น (เช่น `requested` + ใดๆ) → ไม่เปลี่ยน + ops alert
-15. ops alert (`sendOpsAlert`, `idempotency_key` = `xendit-payout:<payout_id>:<เหตุ>`): `insufficient_balance`, `reversed`, `mismatch`, `duplicate_risk` (กฎ 11, 13b, 14), `unconfirmed` (กฎ 16b),
+    `paid` + `REVERSED` → `reversed` (entry คง `paid` — Q-XP-4 = ก; ops alert ตามกฎ 15) ·
+    `processing` + `REVERSED` (webhook `SUCCEEDED` หาย — review #859) → ทำเหมือน `processing → paid → reversed`: `reversed` + `paid_at`/`reference` แบบทาง paid, entry `approved → paid` (Q-XP-4 = ก), ops alert `reversed` · สถานะอื่น (`ACCEPTED`, `REQUESTED`, `PENDING_COMPLIANCE*`, `ROUTING`, `READY`, `LOCKED`) → บันทึก `xendit_status` เท่านั้น ·
+    `failed` + `SUCCEEDED` → ไม่เปลี่ยน + ops alert **"เสี่ยงจ่ายซ้ำ: entry ถูกคืนแล้วและอาจถูกถอน/จ่ายซ้ำ"** พร้อม id ของ payout ใหม่ที่ใช้ entry เดียวกัน (ถ้ามี) · คู่อื่น (เช่น `requested` + ใดๆ) → ไม่เปลี่ยน + ops alert `unexpected_status`
+15. ops alert (`sendOpsAlert`, `idempotency_key` = `xendit-payout:<payout_id>:<เหตุ>[:<เหตุการณ์ย่อย>]` — key ผูกกับเหตุการณ์ ไม่ให้ alert หนึ่งกลืนอีกเหตุ): `insufficient_balance`, `reversed`, `mismatch`,
+    `duplicate_risk` แยกเหตุการณ์ย่อยใน key: `duplicate_risk:conflict_409` (กฎ 11), `duplicate_risk:second_id` (กฎ 13b), `duplicate_risk:failed_succeeded` (กฎ 14) — `code`/`data.reason` = `duplicate_risk`,
+    `unexpected_status:<สถานะของเรา>_<สถานะ Xendit>` (คู่อื่นของกฎ 14; code `XENDIT_PAYOUT_UNEXPECTED_STATUS`), `unconfirmed` (กฎ 16b),
     `stuck` (`processing` เกิน 48 ชม.) — เนื้อหามีแค่ payout id, affiliate id, `failure_code`/สถานะ/เหตุ (ไม่มีเลขบัญชี/ชื่อบัญชี)
 16. job `xendit-payout-reconcile` ทุก 15 นาที — payout `xendit` + `processing` ที่ `updated_at` เก่ากว่า 10 นาที ทีละรายการ (ขอ lock ไม่ได้ → ข้ามรอบนี้ แบบ spec 05 กฎ 32a):
     (a) มี `xendit_payout_id` → `apply-xendit-payout-status` (GET อย่างเดียว);

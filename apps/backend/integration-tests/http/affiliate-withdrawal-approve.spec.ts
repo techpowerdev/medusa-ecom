@@ -476,7 +476,7 @@ medusaIntegrationTestRunner({
 
         const alerts = await opsAlerts()
         expect(alerts).toHaveLength(1)
-        expect(alerts[0].idempotency_key).toBe(`xendit-payout:${payoutId}:duplicate_risk`)
+        expect(alerts[0].idempotency_key).toBe(`xendit-payout:${payoutId}:duplicate_risk:conflict_409`)
         expect(alerts[0].data).toEqual(expect.objectContaining({ payout_id: payoutId, affiliate_id: ann.id }))
         expect(JSON.stringify(alerts[0].data)).toContain("เสี่ยงจ่ายซ้ำ")
         expectNoPii(alerts[0])

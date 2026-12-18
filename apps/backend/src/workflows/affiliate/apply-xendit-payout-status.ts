@@ -39,6 +39,8 @@ export type XenditTransitionPlan = {
   xendit_status?: string
   failure_code?: string
   alert?: XenditAlertReason
+  /** โอนสำเร็จแล้ว (SUCCEEDED หรือ REVERSED จาก processing): entry approved → paid + paid_at/reference */
+  mark_entries_paid?: boolean
 }
 
 // กฎ 14: สถานะปลายทางของ Xendit ที่ถือว่าโอนไม่สำเร็จ
@@ -48,6 +50,7 @@ const XENDIT_FAILED_STATUSES = new Set(["FAILED", "REJECTED", "COMPLIANCE_REJECT
  * กฎ 14 (pure): เดินหน้าอย่างเดียว, ซ้ำ/สลับลำดับ = no-op (ผลว่าง)
  * processing + SUCCEEDED → paid · processing + สถานะล้ม → failed (failure_code จาก Xendit หรือชื่อสถานะ; INSUFFICIENT_BALANCE → alert) ·
  * processing + สถานะกลางทาง → บันทึก xendit_status · paid + REVERSED → reversed + alert (entry คง paid — Q-XP-4 = ก) ·
+ * processing + REVERSED (webhook SUCCEEDED หาย) → เหมือน processing → paid → reversed: entry → paid + alert reversed ·
  * failed + SUCCEEDED → ไม่เปลี่ยน + alert duplicate_risk · ซ้ำ (paid + SUCCEEDED, failed + สถานะล้ม, reversed + REVERSED) → no-op ·
  * คู่อื่น → ไม่เปลี่ยน + alert unexpected_status
  */
@@ -59,7 +62,7 @@ export function planXenditTransition(
   switch (current) {
     case "processing":
       if (status === "SUCCEEDED") {
-        return { status: "paid", xendit_status: status }
+        return { status: "paid", xendit_status: status, mark_entries_paid: true }
       }
       if (XENDIT_FAILED_STATUSES.has(status)) {
         const failure_code = xendit.failure_code ?? status
@@ -71,7 +74,7 @@ export function planXenditTransition(
         }
       }
       if (status === "REVERSED") {
-        return { alert: "unexpected_status" }
+        return { status: "reversed", xendit_status: status, alert: "reversed", mark_entries_paid: true }
       }
       return { xendit_status: status }
     case "paid":
@@ -100,13 +103,15 @@ export async function alertXenditPayout(
     xendit_payout_id: string
     failure_code?: string | null
     note: string
-  }
+  },
+  /** ต่อท้าย key เพื่อแยกเหตุการณ์ (เช่น unexpected_status:<ของเรา>_<Xendit>) */
+  keySuffix?: string
 ) {
   try {
     await sendOpsAlert(container, {
       code: `XENDIT_PAYOUT_${alert.reason.toUpperCase()}`,
       template: EmailTemplates.XENDIT_PAYOUT_ALERT,
-      idempotency_key: `xendit-payout:${alert.payout_id}:${alert.reason}`,
+      idempotency_key: `xendit-payout:${alert.payout_id}:${alert.reason}${keySuffix ? `:${keySuffix}` : ""}`,
       resource_type: "affiliate_payout",
       resource_id: alert.payout_id,
       data: alert,
@@ -169,6 +174,7 @@ export const linkXenditPayoutIdStep = createStep(
     if (payout.xendit_payout_id && payout.xendit_payout_id !== xendit.payout_id) {
       logger.warn(`xendit_payout_duplicate_risk payout=${payout.id} xendit_payout_id=${xendit.payout_id}`)
       await alertDuplicateRisk(container, payout.id, payout.affiliate_id, logger, {
+        subtype: "second_id",
         status: payout.status,
         xendit_payout_id: xendit.payout_id,
         note: `เสี่ยงจ่ายซ้ำ: Xendit มีสองรายการต่อ payout เดียว (ผูกไว้แล้ว ${payout.xendit_payout_id}) ตรวจใน dashboard ด้วย reference_id = payout id`,
@@ -200,13 +206,13 @@ export const planXenditTransitionStep = createStep(
 )
 
 /**
- * ทำเฉพาะแผน → paid: entry `approved → paid` ใน entry_ids (reversed คงเดิม — ledger กฎ 5)
+ * ทำเฉพาะแผนที่โอนสำเร็จ (mark_entries_paid — paid หรือ processing → reversed): entry `approved → paid` ใน entry_ids (reversed คงเดิม — ledger กฎ 5)
  * ไม่ใช้ markAffiliatePayoutEntriesPaidStep (ทาง manual — throw เมื่อไม่ใช่ draft); compensation paid → approved
  */
 export const markXenditPayoutEntriesPaidStep = createStep(
   "mark-xendit-payout-entries-paid",
   async (input: { payout_id: string; plan: XenditTransitionPlan }, { container }) => {
-    if (input.plan.status !== "paid") {
+    if (!input.plan.mark_entries_paid) {
       return new StepResponse<string[], string[]>([], [])
     }
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
@@ -261,7 +267,7 @@ export const setXenditPayoutStatusStep = createStep(
       id: input.payout_id,
       xendit_status: plan.xendit_status,
       ...(plan.status ? { status: plan.status } : {}),
-      ...(plan.status === "paid" ? { paid_at: new Date(), reference: input.xendit_payout_id } : {}),
+      ...(plan.mark_entries_paid ? { paid_at: new Date(), reference: input.xendit_payout_id } : {}),
       ...(plan.status === "failed" ? { failure_code: plan.failure_code } : {}),
     } as unknown as UpdatePayoutData)
     logger.info(
@@ -321,6 +327,7 @@ export const alertXenditPayoutStep = createStep(
         .map((p) => p.id)
       const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
       await alertDuplicateRisk(container, payout.id, payout.affiliate_id, logger, {
+        subtype: "failed_succeeded",
         status: payout.status,
         xendit_payout_id: input.xendit.payout_id,
         note:
@@ -329,12 +336,17 @@ export const alertXenditPayoutStep = createStep(
       })
       return new StepResponse(reason)
     }
-    await alertXenditPayout(container, {
-      ...base,
-      reason,
-      failure_code: payout.failure_code ?? input.xendit.failure_code ?? null,
-      note: ALERT_NOTES[reason],
-    })
+    await alertXenditPayout(
+      container,
+      {
+        ...base,
+        reason,
+        failure_code: payout.failure_code ?? input.xendit.failure_code ?? null,
+        note: ALERT_NOTES[reason],
+      },
+      // คู่ผิดปกติแต่ละคู่เป็นเหตุการณ์ต่างกัน (status ไม่เปลี่ยนในทางนี้ — payout.status = สถานะตอนตัดสิน)
+      reason === "unexpected_status" ? `${payout.status}_${input.xendit.status}` : undefined
+    )
     return new StepResponse(reason)
   }
 )

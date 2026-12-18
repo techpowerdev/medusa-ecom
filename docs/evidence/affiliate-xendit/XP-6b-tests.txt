@@ -140,3 +140,82 @@ Tests:       3 failed, 15 passed, 18 total
 ## ชุดอื่น
 - pnpm --filter backend test:unit: Test Suites 169 passed, Tests 3391 passed
 - pnpm lint && pnpm typecheck: ผ่าน (0 error)
+
+# รอบแก้ review #859 (REQUEST CHANGES) — subtype ใน key duplicate_risk/unexpected_status + processing + REVERSED
+
+## RED — unit
+    ✕ processing + SUCCEEDED → paid + บันทึก xendit_status (2 ms)
+    ✕ processing + REVERSED (พลาด SUCCEEDED) → reversed + entry → paid + paid_at/reference + alert reversed (review #859) (1 ms)
+    ✕ processing + SUCCEEDED → paid ตั้ง mark_entries_paid
+Tests:       3 failed, 26 passed, 29 total
+
+## RED — integration xendit-payout-webhook.spec.ts
+      ✕ payout มี id แล้วได้ id อื่นที่ reference ตรง → ไม่เปลี่ยน + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (179 ms)
+      ✕ blocker review #859: มี alert 409 (duplicate_risk:conflict_409) อยู่ก่อน → failed + SUCCEEDED ยังได้ alert ใหม่ 1 รายการ (189 ms)
+      ✕ processing + GET REVERSED (พลาด SUCCEEDED) → reversed, entry → paid, paid_at + reference, alert reversed (review #859) (187 ms)
+      ✕ AC-383: failed + GET SUCCEEDED → ไม่เปลี่ยน + alert duplicate_risk ที่มีคำว่าเสี่ยงจ่ายซ้ำ + id ของ payout ใหม่ที่ใช้ entry เดียวกัน (219 ms)
+      ✕ requested + สถานะใดๆ (คู่อื่น) → ไม่เปลี่ยน ไม่ผูก id + alert unexpected_status (213 ms)
+Tests:       5 failed, 15 passed, 20 total
+
+## GREEN — unit
+    ✓ processing + SUCCEEDED → paid + บันทึก xendit_status (1 ms)
+    ✓ processing + FAILED → failed + failure_code (ไม่มีรหัสจาก Xendit = ใช้สถานะ) (1 ms)
+    ✓ processing + REJECTED → failed + failure_code (ไม่มีรหัสจาก Xendit = ใช้สถานะ)
+    ✓ processing + COMPLIANCE_REJECTED → failed + failure_code (ไม่มีรหัสจาก Xendit = ใช้สถานะ)
+    ✓ processing + CANCELLED → failed + failure_code (ไม่มีรหัสจาก Xendit = ใช้สถานะ)
+    ✓ processing + EXPIRED → failed + failure_code (ไม่มีรหัสจาก Xendit = ใช้สถานะ)
+    ✓ processing + ACCEPTED → บันทึก xendit_status เท่านั้น (1 ms)
+    ✓ processing + REQUESTED → บันทึก xendit_status เท่านั้น
+    ✓ processing + PENDING_COMPLIANCE_ASSESSMENT → บันทึก xendit_status เท่านั้น
+    ✓ processing + ROUTING → บันทึก xendit_status เท่านั้น
+    ✓ processing + READY → บันทึก xendit_status เท่านั้น
+    ✓ processing + LOCKED → บันทึก xendit_status เท่านั้น
+    ✓ paid + SUCCEEDED → ไม่เปลี่ยน ไม่ alert (ซ้ำ/สลับลำดับ = no-op)
+    ✓ failed + FAILED → ไม่เปลี่ยน ไม่ alert (ซ้ำ/สลับลำดับ = no-op)
+    ✓ failed + EXPIRED → ไม่เปลี่ยน ไม่ alert (ซ้ำ/สลับลำดับ = no-op) (1 ms)
+    ✓ reversed + REVERSED → ไม่เปลี่ยน ไม่ alert (ซ้ำ/สลับลำดับ = no-op)
+    ✓ processing + FAILED/INSUFFICIENT_BALANCE → failed + alert insufficient_balance
+    ✓ paid + REVERSED → reversed + alert reversed (entry คง paid — Q-XP-4 = ก)
+    ✓ processing + REVERSED (พลาด SUCCEEDED) → reversed + entry → paid + paid_at/reference + alert reversed (review #859)
+    ✓ processing + SUCCEEDED → paid ตั้ง mark_entries_paid
+    ✓ failed + SUCCEEDED → ไม่เปลี่ยน + alert duplicate_risk (entry ถูกคืนแล้ว)
+    ✓ requested + SUCCEEDED (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status
+    ✓ requested + ACCEPTED (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status
+    ✓ rejected + FAILED (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status
+    ✓ draft + SUCCEEDED (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status
+    ✓ paid + FAILED (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status
+    ✓ paid + ROUTING (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status
+    ✓ failed + REVERSED (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status (1 ms)
+    ✓ reversed + SUCCEEDED (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status
+Tests:       29 passed, 29 total
+
+## GREEN — integration xendit-payout-webhook.spec.ts
+      ✓ AC-382: ไม่มี/ผิด token → 401, payout ไม่เปลี่ยน และ mock ไม่ถูกเรียก GET (443 ms)
+      ✓ AC-382: SUCCEEDED → paid, reference = xendit_payout_id, entry approved → paid (reversed คงเดิม), Earnings ย้ายเข้า paid; webhook ซ้ำ = no-op (441 ms)
+      ✓ AC-382: FAILED → failed + failure_code, ยอดถอนได้กลับเป็นยอดเดิม และขอถอนใหม่ได้ (229 ms)
+      ✓ AC-382: payload บอก SUCCEEDED แต่ GET = FAILED → failed (เชื่อ GET) (217 ms)
+      ✓ AC-382: webhook failed มาหลัง paid (GET = SUCCEEDED) → ยัง paid (221 ms)
+      ✓ สถานะกลางทาง (ROUTING) → บันทึก xendit_status เท่านั้น (198 ms)
+      ✓ AC-382: reference ไม่รู้จัก → 200 ignored และไม่เรียก GET (144 ms)
+      ✓ AC-382: payout processing ที่ xendit_payout_id = null (fail-next หลังบันทึก) + webhook SUCCEEDED → ผูก id, paid, create เพิ่ม 0 (205 ms)
+      ✓ AC-382: data.payout_id ของ payout อื่น (reference ไม่ตรงเมื่อ GET) → ไม่บันทึก id และไม่เปลี่ยนสถานะ (386 ms)
+      ✓ payout มี id แล้วได้ id อื่นที่ reference ตรง → ไม่เปลี่ยน + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (238 ms)
+      ✓ AC-383: GET destination_amount ≠ payout → ไม่เปลี่ยน + alert mismatch 1 รายการ (webhook ซ้ำไม่เพิ่ม) (229 ms)
+      ✓ AC-383: payout processing ที่ยังไม่มี id + GET destination_amount ไม่ตรง (฿514.99) → ไม่ผูก id ไม่เปลี่ยน + alert mismatch (246 ms)
+      ✓ AC-383: payout processing ที่ยังไม่มี id + GET สกุลเงินไม่ใช่ THB (ยอดสตางค์ตรง) → ไม่ผูก id ไม่เปลี่ยน + alert mismatch (277 ms)
+      ✓ AC-383: paid + REVERSED → reversed, entry คง paid, alert reversed 1 รายการ (webhook ซ้ำไม่เพิ่ม) (287 ms)
+      ✓ blocker review #859: มี alert 409 (duplicate_risk:conflict_409) อยู่ก่อน → failed + SUCCEEDED ยังได้ alert ใหม่ 1 รายการ (311 ms)
+      ✓ processing + GET REVERSED (พลาด SUCCEEDED) → reversed, entry → paid, paid_at + reference, alert reversed (review #859) (301 ms)
+      ✓ AC-383: FAILED/INSUFFICIENT_BALANCE → failed + alert insufficient_balance (336 ms)
+      ✓ AC-383: failed + GET SUCCEEDED → ไม่เปลี่ยน + alert duplicate_risk ที่มีคำว่าเสี่ยงจ่ายซ้ำ + id ของ payout ใหม่ที่ใช้ entry เดียวกัน (285 ms)
+      ✓ requested + สถานะใดๆ (คู่อื่น) → ไม่เปลี่ยน ไม่ผูก id + alert unexpected_status (291 ms)
+      ✓ AC-382: lock ถูกถือค้าง → 503 และ payout ไม่เปลี่ยน; ปล่อยแล้ว Xendit ส่งซ้ำได้ผล (5612 ms)
+Tests:       20 passed, 20 total
+
+## GREEN — integration affiliate-withdrawal-approve.spec.ts (key 409 = duplicate_risk:conflict_409)
+apps/backend/integration-tests/http/affiliate-withdrawal-approve.spec.ts
+Tests:       13 passed, 13 total
+
+## ชุดอื่น
+- pnpm --filter backend test:unit: Test Suites 169 passed, Tests 3392 passed
+- lint (0 error) + typecheck ผ่าน
