@@ -47,6 +47,19 @@ const FIELDS = [
 const UNKNOWN_IDS_SHOWN = 20
 
 /**
+ * AF-N4 (spec 05 กฎ 56): scope = แทนที่ทั้งก้อน — Medusa 2.23.1 `updateX` เรียก MikroORM
+ * `assign(entity, data, { mergeObjectProperties: true })` จึง merge JSON กับค่าเดิม (เช่น `all: true` ค้างหลังเปลี่ยนเป็น
+ * `product_ids` → ค่าคอมคิดทั้งร้าน); key เดิมที่ไม่อยู่ในค่าใหม่ต้องส่งเป็น `undefined` จึงถูกลบ
+ * (ค่าใน scope เป็น boolean/array ทั้งหมด — array ถูกแทนที่ทั้งก้อนอยู่แล้ว ไม่มี object ซ้อน)
+ */
+export const replaceScope = (current: unknown, next: ProgramScope): ProgramScope => {
+  if (!current || typeof current !== "object" || Array.isArray(current)) {
+    return next
+  }
+  return { ...Object.fromEntries(Object.keys(current).map((key) => [key, undefined])), ...next }
+}
+
+/**
  * AF-29 (spec 05 กฎ 54b–c): อ่านอย่างเดียว (ไม่มี compensation) — ตรวจเฉพาะ product id ที่เพิ่มใหม่
  * (สร้าง = ทุกตัว; แก้ = ตัวที่ไม่อยู่ใน scope.product_ids ที่เก็บไว้) ด้วย Query ชุดละ ≤ 1,000 id
  * id ที่ไม่พบ (รวมที่ soft-delete) → INVALID_DATA (400) ก่อน step สร้าง/แก้
@@ -121,7 +134,8 @@ export const updateAffiliateProgramStep = createStep(
       throw new MedusaError(MedusaError.Types.INVALID_DATA, "ends_at must be after starts_at")
     }
 
-    const program = await service.updateAffiliatePrograms(input)
+    const update = input.scope === undefined ? input : { ...input, scope: replaceScope(previous.scope, input.scope) }
+    const program = await service.updateAffiliatePrograms(update)
     return new StepResponse(program, previous)
   },
   async (previous, { container }) => {
@@ -129,7 +143,12 @@ export const updateAffiliateProgramStep = createStep(
       return
     }
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
-    await service.updateAffiliatePrograms(previous)
+    // คืน scope เดิมทั้งก้อน (กฎ 56) — ค่าปัจจุบันอาจมี key ที่ค่าเดิมไม่มี
+    const current = await service.retrieveAffiliateProgram(previous.id, { select: ["id", "scope"] })
+    await service.updateAffiliatePrograms({
+      ...previous,
+      scope: replaceScope(current.scope, previous.scope as ProgramScope),
+    })
   }
 )
 

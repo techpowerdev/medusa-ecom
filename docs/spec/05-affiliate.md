@@ -823,6 +823,30 @@ qa (AF-31): ฟอร์มโปรแกรม 1280 — เลือก/ลบ
 ### Open questions (รอบ 57)
 ไม่มีคำถามค้าง — ~~Q-R57-A1~~ (owner 2026-12-02): รับ ADR-044 D2–D4 **ยกเว้นเพดาน 100 สินค้า → ไม่จำกัดจำนวน** (กฎ 53a–b, 54, 55b; AC-273–AC-277 กรณีจำนวนมาก)
 
+## Follow-up AF-N4 (2026-12-19 — bug เงิน: `scope` ของโปรแกรม merge กับค่าเดิม)
+Status: done (session หลักเปิด 2026-12-19 — base `develop` เพราะอยู่ในโค้ดที่ release แล้ว) · ต่อจากกฎ 55, AC-278 (เลข AC-391 สูงกว่าทั้ง develop (AC-372) และ `feature/xendit-payout` (ถึง AC-390) — กันชนตอนรวม branch)
+ที่มา: `updateAffiliateProgramStep` เรียก `updateAffiliatePrograms(input)` — ใน Medusa 2.23.1 `MikroOrmBaseRepository.update` ใช้ `assign(entity, data, { mergeObjectProperties: true })`
+จึง **merge** JSON `scope` กับค่าเดิม: แอดมินเปลี่ยน `{ all: true }` → `{ product_ids: [P] }` ได้ `{ all: true, product_ids: [P] }` → `isLineItemInScope` เห็น `all` → ค่าคอมคิดทั้งร้าน (จ่ายเกิน);
+red จริงบน develop `5314cb2b`: order สินค้า P + Q ได้ entry 2 แถว (฿100 + ฿100) แทน 1 แถว (`docs/evidence/affiliate/AF-N4-tests.txt`)
+Out of scope: แก้ entry ที่คิดไปแล้ว (กฎ 5 — ops ตรวจย้อนหลังเอง) · `payout_info` ของ `update-affiliate.ts` (แก้ใน XP-N1 #850 บน `feature/xendit-payout` — spec 12 กฎ 23)
+
+### Business rules (AF-N4)
+56. (AF-N4) `scope` ของโปรแกรม = **แทนที่ทั้งก้อน** เมื่อ `POST /admin/affiliate/programs/:id` ส่ง `scope` (ไม่ส่ง = คงเดิม): step `update-affiliate-program` ส่ง key ของ `scope` เดิมที่ไม่อยู่ในค่าใหม่เป็น
+    `undefined` (helper `replaceScope` ใน `src/workflows/affiliate/affiliate-program.ts` — แบบเดียวกับ `app_metadata` ของ `updateAuthIdentities` ใน CLAUDE.md) — ค่าใน `scope` เป็น boolean/array (array ถูกแทนที่ทั้งก้อนอยู่แล้ว ไม่มี object ซ้อน);
+    compensation อ่าน `scope` ปัจจุบันแล้วคืน `scope` เดิมทั้งก้อนด้วยวิธีเดียวกัน; `scope` ที่เก็บหลังบันทึก = ค่าที่ส่งตรงตัว
+
+### Acceptance criteria (AF-N4)
+- ☑ AC-391 (AF-N4, กฎ 56) integration http ใหม่ `integration-tests/http/affiliate-program-scope-replace.spec.ts`: (1) โปรแกรม published active `{ all: true }` → update `{ product_ids: [P] }`
+  → `scope` ที่เก็บ = `{ product_ids: [P] }` และ order (affiliate token) ของ P + Q มี `CommissionEntry` เฉพาะ line P (฿100 ตามกฎ 3) — line Q ไม่มี entry (ค่าคอม 0);
+  (2) `{ product_ids: [P], category_ids: [C] }` → `{ all: true }` → เก็บ `{ all: true }`; (3) `{ product_ids: [P, Q] }` → `{ variant_ids: [Vq] }` → เก็บ `{ variant_ids: [Vq] }`;
+  (4) update ที่ไม่ส่ง `scope` → `scope` คงเดิม; (5) compensation (workflow ทดสอบ = `updateAffiliateProgramStep` + step ที่ล้ม): `{ product_ids: [P] }` → `{ all: true }` แล้วล้ม → เก็บ `{ product_ids: [P] }`;
+  unit `src/workflows/affiliate/__tests__/replace-scope.unit.spec.ts`: key เดิมที่ไม่อยู่ในค่าใหม่เป็น `undefined`, ค่าเดิมที่ไม่ใช่ object → คืนค่าใหม่ตรงตัว; AC-274/AC-275 (`affiliate-program-product-ids.spec.ts`) ยังผ่าน
+
+### Tasks (AF-N4)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| AF-N4 | ☑ — `scope` ของโปรแกรมแทนที่ทั้งก้อนทั้ง update และ compensation (กฎ 56) | `src/workflows/affiliate/affiliate-program.ts` (+ unit), `integration-tests/http/affiliate-program-scope-replace.spec.ts` (ใหม่) | S | AC-391 | — | — | — |
+
 ## Open questions (รอบ 32 — 2026-11-17)
 - ~~**Q21**~~ ✅ **owner ตอบ ก 2026-11-17** → `hold_days` และ `attribution_window_days` ≤ 36500 รวมใน GB-17 (spec 04 กฎข้อ 40 (ข), AC-60 (c)); คำถามเดิม:
   (planner รอบ 32 พบระหว่างตรวจ GB-17 — spec 04 กฎข้อ 40; ตรวจ develop `a9fec926`) `hold_days` ที่ผ่าน validator (`apps/backend/src/api/admin/affiliate/validators.ts:31` `.int().min(0)`) แต่ใหญ่เกินประมาณ 99,979,000 วัน ((8.64e15 − เวลาปัจจุบัน ~1.79e12 ms) ÷ 86,400,000)

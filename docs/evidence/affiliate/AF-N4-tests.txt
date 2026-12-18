@@ -1,0 +1,67 @@
+# AF-N4 — test results (spec 05 กฎ 56, AC-391)
+worktree base: origin/develop 5314cb2b · Medusa 2.23.1 · integration รันทีละไฟล์ (Redis db 13)
+
+## RED (ก่อนแก้ affiliate-program.ts): integration http affiliate-program-scope-replace.spec.ts
+(ตอนรัน red test ยังชื่อ AC-378 — เปลี่ยนเป็น AC-391 หลังตรวจเลข AC ของ feature/xendit-payout; เนื้อ test เดิม)
+    ✕ AC-391 (1) all → product_ids: stored scope is replaced and a product outside product_ids earns 0 (319 ms)
+    ✕ AC-391 (2) product_ids + category_ids → all: old keys do not linger (309 ms)
+    ✕ AC-391 (3) product_ids → variant_ids: the stored scope equals what was sent (182 ms)
+    ✓ AC-391 (4) an update without scope keeps the stored scope (177 ms)
+    ✕ AC-391 (5) compensation restores the previous scope as a whole (191 ms)
+Tests:       4 failed, 1 passed, 5 total
+
+### key ที่ค้างจากค่าเดิม (diff ของ jest)
+  ●  › AC-391 (1) all → product_ids: stored scope is replaced and a product outside product_ids earns 0
+    +   "all": true,
+  ●  › AC-391 (2) product_ids + category_ids → all: old keys do not linger
+    +   "category_ids": Array [
+    +     "pcat_afn4",
+    +   ],
+    +   "product_ids": Array [
+    +     "prod_01MA5FKTQKXCJW4APA6HY7TXAA",
+    +   ],
+  ●  › AC-391 (3) product_ids → variant_ids: the stored scope equals what was sent
+    +   "product_ids": Array [
+    +     "prod_01MA5FKTQKXCJW4APA6HY7TXAA",
+    +     "prod_01MA5FKTQKA0EMZM27S7TZF50M",
+    +   ],
+  ●  › AC-391 (5) compensation restores the previous scope as a whole
+    +   "all": true,
+
+## RED — ผลทางเงิน (ชั่วคราว: ตัด assertion ของ scope ใน (1) ออก รันเฉพาะ (1) แล้วคืนไฟล์)
+order สินค้า P + Q หลังเปลี่ยน scope all → product_ids [P]: คาด entry เฉพาะ line P แต่ได้ 2 entry
+    +     "amount": 100,
+    +     "line_item_id": "ordli_01MA5FMBT2JGK24HRQ2EP3850W",
+          "amount": 100,
+          "line_item_id": "ordli_01MA5FMBT2M8PB91BJ6TMM2P9E",
+Tests:       1 failed, 4 skipped, 5 total
+
+## GREEN: integration http affiliate-program-scope-replace.spec.ts
+    ✓ AC-391 (1) all → product_ids: stored scope is replaced and a product outside product_ids earns 0 (828 ms)
+    ✓ AC-391 (2) product_ids + category_ids → all: old keys do not linger (323 ms)
+    ✓ AC-391 (3) product_ids → variant_ids: the stored scope equals what was sent (177 ms)
+    ✓ AC-391 (4) an update without scope keeps the stored scope (176 ms)
+    ✓ AC-391 (5) compensation restores the previous scope as a whole (183 ms)
+Tests:       5 passed, 5 total
+
+## GREEN (regression): integration http affiliate-program-product-ids.spec.ts (AC-274/AC-275)
+    ✓ AC-275: a variant added after saving the program earns commission and shows on the portal; other products do not (1424 ms)
+      ✓ (1) creates a program with existing product_ids and returns them (245 ms)
+      ✓ (2) rejects an unknown product id with 400 invalid_data and creates nothing (411 ms)
+      ✓ (3) rejects an update that adds an unknown id and keeps the stored scope (159 ms)
+      ✓ (4) rejects duplicate ids with 400 invalid_data (146 ms)
+      ✓ (4) rejects an empty string with 400 invalid_data (160 ms)
+      ✓ (5) a soft-deleted product fails a new program but an update keeping it passes (rule 54c) (250 ms)
+      ✓ (6) accepts all 1100 ids, finds an unknown id in the second batch and rejects 10,000 unknown ids with 400 (1800 ms)
+      ✓ AC-275: the portal lists all 1100 products of a product_ids program, batched over 1,000 (5541 ms)
+Tests:       9 passed, 9 total
+
+## GREEN (regression): integration http affiliate-admin.spec.ts
+Tests:       40 passed, 40 total
+
+## unit: pnpm --filter backend test:unit (รวม replace-scope.unit.spec.ts 6 test)
+Test Suites: 158 passed, 158 total
+Tests:       3102 passed, 3102 total
+
+## pnpm lint && pnpm typecheck && pnpm --filter backend build
+lint: exit 0 (0 errors; warning เดิมของ storefront) · typecheck: exit 0 · build: exit 0
