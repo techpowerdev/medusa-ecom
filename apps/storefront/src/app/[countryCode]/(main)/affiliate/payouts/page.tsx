@@ -35,12 +35,13 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
       console.error("[affiliate-portal] /affiliate/me/payouts ล้ม", error)
       return undefined
     }),
+    // review #857: ยอดถอนได้ล่ม → ซ่อนการ์ดอย่างเดียว ประวัติ payout ยังแสดง
     getAffiliateWithdrawable().catch((error: unknown) => {
       console.error("[affiliate-portal] /affiliate/me/withdrawable ล้ม", error)
-      return undefined
+      return null
     }),
   ])
-  if (result === undefined || withdrawable === undefined) {
+  if (result === undefined) {
     return <PortalError />
   }
 
@@ -57,7 +58,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
               <th>งวด</th>
               <th>ยอด</th>
               <th>สถานะ</th>
-              <th>วันที่จ่าย</th>
+              <th className="whitespace-nowrap">วันที่จ่าย</th>
             </tr>
           </thead>
           <tbody>
@@ -76,8 +77,8 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                   )}
                 </td>
                 <td>
-                  {/* ข้อความไทยยาวต้องตัดบรรทัดได้ในจอ 375 (Badge ของ shadcn เป็น nowrap) */}
-                  <Badge variant="secondary" className="whitespace-normal" data-testid="affiliate-payout-status" data-status={p.status}>
+                  {/* qa #857: ป้ายไม่ตัดบรรทัดกลางคำ (Badge ของ shadcn เป็น nowrap อยู่แล้ว) — e2e ตรวจว่า 375 ไม่ล้นแนวนอน */}
+                  <Badge variant="secondary" data-testid="affiliate-payout-status" data-status={p.status}>
                     {payoutStatusLabel(p)}
                   </Badge>
                   {payoutFailureMessage(p) && (

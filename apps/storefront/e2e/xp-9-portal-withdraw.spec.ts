@@ -13,7 +13,7 @@ import { THAI, expectThai } from "./support/thai-text"
 // กันกดซ้ำ, ยอดเปลี่ยนระหว่างเปิด dialog (409) และป้ายสถานะไทยของแถว payout
 // backend ต้องตั้ง XENDIT_SECRET_KEY (module xendit_payout ลงทะเบียน → `enabled`) — คำขอถอนไม่เรียก Xendit
 // สถานะหลังอนุมัติ (processing/paid/failed) ตั้งใน DB ตรง: approve (XP-5a) และ webhook (XP-6a) ยังไม่ merge ใน feature branch
-// — เปลี่ยนเป็น approve ผ่าน admin API + mock `SUCCEEDED` เมื่อ XP-6a/XP-8b merge (follow-up ใน PR)
+// — เปลี่ยนเป็น approve ผ่าน admin API + mock `SUCCEEDED` ใน XP-N2 (spec 12) หลัง XP-6a/XP-8b merge
 // เลขบัญชีเป็นเลขปลอม และไม่อยู่ใน title ของ step (กฎ 17)
 test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-9" }, viewport: { width: 375, height: 812 } })
 
@@ -114,6 +114,37 @@ async function setPayoutState(payoutId: string, status: "processing" | "paid" | 
   })
 }
 
+/**
+ * review #857: ค่าธรรมเนียมเป็นค่า global ของร้าน — คืนค่าเดิมหลังจบไฟล์ (ไม่มีแถวเดิม = ลบแถว → ปิดการถอน)
+ * ไม่งั้นการ์ดถอนโผล่ใน e2e portal ตัวอื่นที่รันต่อใน shard เดียวกัน
+ */
+let feeBefore: { exists: boolean; withdrawal_fee: string | null; raw_withdrawal_fee: unknown } | undefined
+
+test.beforeAll(async () => {
+  feeBefore = await db(async (c) => {
+    const { rows } = await c.query(
+      `select withdrawal_fee::text, raw_withdrawal_fee from affiliate_setting where scope = 'global' and deleted_at is null`
+    )
+    return rows[0] ? { exists: true, ...rows[0] } : { exists: false, withdrawal_fee: null, raw_withdrawal_fee: null }
+  })
+})
+
+test.afterAll(async () => {
+  if (!feeBefore) return
+  const before = feeBefore
+  await db(async (c) => {
+    if (!before.exists) {
+      await c.query(`delete from affiliate_setting where scope = 'global'`)
+    } else {
+      await c.query(
+        `update affiliate_setting set withdrawal_fee = $1::numeric, raw_withdrawal_fee = $2, updated_at = now()
+           where scope = 'global' and deleted_at is null`,
+        [before.withdrawal_fee, before.raw_withdrawal_fee === null ? null : JSON.stringify(before.raw_withdrawal_fee)]
+      )
+    }
+  })
+})
+
 async function login(page: Page, who: { email: string; password: string }) {
   await page.goto(`/${CC}/affiliate/login`)
   await page.getByTestId("affiliate-login-email").fill(who.email)
@@ -197,6 +228,16 @@ test("AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แส�
     expect(JSON.parse(actions[0])).toEqual([{ expected_amount: "530", expected_fee: "15" }])
     await expectThai(page, ["affiliate-withdraw-notice", "affiliate-payout-status"])
     await noHorizontalOverflow(page)
+    // qa #857: ป้ายสถานะและหัว "วันที่จ่าย" อยู่บรรทัดเดียว (ไม่ตัดกลางคำ) และข้อความไม่ถูกตัดหาย
+    const oneLine = (selector: string) =>
+      page.locator(selector).first().evaluate((el) => {
+        const line = parseFloat(getComputedStyle(el).lineHeight)
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return { lines: Math.round(range.getBoundingClientRect().height / line), clipped: el.scrollWidth > el.clientWidth }
+      })
+    expect(await oneLine('[data-testid="affiliate-payout-status"]')).toEqual({ lines: 1, clipped: false })
+    expect(await oneLine('[data-testid="affiliate-payouts-page"] th:nth-child(4)')).toEqual({ lines: 1, clipped: false })
     await evidence("03-withdraw-requested-375")
   })
 

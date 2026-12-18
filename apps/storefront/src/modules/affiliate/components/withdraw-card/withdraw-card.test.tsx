@@ -89,6 +89,19 @@ describe("การ์ดถอน (กฎ 6)", () => {
     expect(byTestId("affiliate-withdraw-net")).toBeNull()
   })
 
+  it.each([
+    ["affiliate ใหม่ ยอด 0 ไม่มีบัญชี", { amount: "0", net_amount: "-15", payout_ready: false, destination_hint: null }],
+    ["ยอด 10 (ต่ำกว่าค่าธรรมเนียม) มีบัญชี", { amount: "10", net_amount: "-5" }],
+    ["ยอด 600 ไม่มีบัญชี", { amount: "600", net_amount: "585", payout_ready: false, destination_hint: null }],
+  ])("review #857: มี notice (%s) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี", (_n, over) => {
+    render(quote(over as Partial<PortalWithdrawable>))
+    expect(byTestId("affiliate-withdraw-notice")).not.toBeNull()
+    expect(byTestId("affiliate-withdraw-amount")).not.toBeNull()
+    expect(byTestId("affiliate-withdraw-fee")).toBeNull()
+    expect(byTestId("affiliate-withdraw-net")).toBeNull()
+    expect(document.body.textContent).not.toMatch(/-฿|−฿|฿-/)
+  })
+
   it("AC-388: ไม่มีข้อมูลบัญชีพร้อม → notice ติดต่อร้าน ไม่มีปุ่ม", () => {
     render(quote({ payout_ready: false, destination_hint: null }))
     expect(byTestId("affiliate-withdraw-button")).toBeNull()

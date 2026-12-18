@@ -31,7 +31,7 @@ import {
 
 type Props = { withdrawable: PortalWithdrawable }
 
-/** `amountOnly` = ถอนไม่ได้เพราะยอดไม่ถึงขั้นต่ำ/มีคำขอค้าง — ไม่แสดงค่าธรรมเนียม/ยอดเข้าบัญชี (ยอด 0 จะได้ยอดสุทธิติดลบจาก API) */
+/** `amountOnly` = มี notice (ถอนไม่ได้ด้วยเหตุใดก็ตาม) — ไม่แสดงค่าธรรมเนียม/ยอดเข้าบัญชี (ยอดต่ำกว่าค่าธรรมเนียมได้ยอดสุทธิติดลบจาก API — review #857) */
 function Amounts({ q, prefix, amountOnly = false }: { q: PortalWithdrawable; prefix: string; amountOnly?: boolean }) {
   const rows = (
     [
@@ -102,7 +102,7 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
         <CardTitle>ถอนค่าคอมมิชชัน</CardTitle>
       </CardHeader>
       <CardContent>
-        <Amounts q={q} prefix="affiliate-withdraw" amountOnly={notice === "below_minimum" || notice === "in_progress"} />
+        <Amounts q={q} prefix="affiliate-withdraw" amountOnly={notice !== null} />
       </CardContent>
       <CardFooter>
         {notice ? (
