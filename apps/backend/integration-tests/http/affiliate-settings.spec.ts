@@ -179,6 +179,38 @@ medusaIntegrationTestRunner({
       expect(await service.listAffiliatePayouts({ affiliate_id: ann.id })).toHaveLength(0)
     })
 
+    // XP-5a (กฎ 19): approve ของคำขอที่ค้างอยู่ก็ถูกปิดเมื่อไม่ตั้ง XENDIT_SECRET_KEY — payout ไม่เปลี่ยน
+    it("ไม่ตั้ง XENDIT_SECRET_KEY → POST /admin/affiliate/payouts/:id/approve → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
+      expect(getContainer().hasRegistration(XENDIT_PAYOUT_MODULE)).toBe(false)
+      const service: AffiliateModuleService = getContainer().resolve(AFFILIATE_MODULE)
+      const ann = await service.createAffiliates({
+        email: "ann@example.com",
+        name: "ann",
+        code: "ann",
+        status: "active",
+        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KBANK", account_number: "1234567890", account_name: "Ann" },
+      })
+      const payout = await service.createAffiliatePayouts({
+        affiliate_id: ann.id,
+        amount: 600,
+        fee: 15,
+        net_amount: 585,
+        currency: "thb",
+        method: "xendit",
+        status: "requested",
+        period_from: new Date(Date.now() - 60_000),
+        period_to: new Date(),
+        requested_at: new Date(),
+        entry_ids: [],
+      })
+
+      const res = await call(api.post(`/admin/affiliate/payouts/${payout.id}/approve`, {}, { headers }))
+      expect(res.status).toBe(400)
+      expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
+      const [after] = await service.listAffiliatePayouts({ id: payout.id }, { select: ["status", "approved_by"] })
+      expect(after).toEqual(expect.objectContaining({ status: "requested", approved_by: null }))
+    })
+
     it("แก้ metadata ของ store ผ่าน POST /admin/stores/:id → ค่าธรรมเนียมไม่เปลี่ยน", async () => {
       expect((await postFee({ withdrawal_fee: "15" })).status).toBe(200)
       const [store] = await getContainer().resolve(Modules.STORE).listStores({}, { take: 1 })
