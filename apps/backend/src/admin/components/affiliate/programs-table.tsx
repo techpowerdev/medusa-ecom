@@ -5,7 +5,7 @@ import { Badge, createDataTableColumnHelper, IconButton, toast, usePrompt } from
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { affiliateKeys, deleteProgram, Program } from "../../lib/affiliate"
+import { affiliateKeys, deleteProgram, Program, retrieveProgram } from "../../lib/affiliate"
 import { canDeleteProgram } from "../../lib/affiliate-program-form"
 import { createSingleFlight } from "../../lib/single-flight"
 import { useRemountMenu } from "../common/use-remount-menu"
@@ -102,6 +102,20 @@ export const ProgramsTable = () => {
   const list = useAffiliateList<Program>("programs", "programs")
   // modal: undefined = ปิด, null = สร้าง, Program = แก้; `opened` เป็น key ให้ฟอร์ม mount ใหม่ทุกครั้งที่เปิด
   const [modal, setModal] = useState<{ program: Program | null; opened: number }>()
+  const queryClient = useQueryClient()
+  // AF-N4 (spec 05 กฎ 56): ฟอร์มส่ง scope ทั้งก้อน (รวม variant_ids ที่ UI แก้ไม่ได้ — Q16) และ API แทนที่ทั้งก้อน
+  // → เปิดแก้ด้วยค่าล่าสุดจาก GET (staleTime: 0) ไม่ใช่แถวของตารางที่อาจเก่ากว่า DB (staleTime ของ QueryClient ของ dashboard)
+  // ไม่งั้น Save ส่ง scope เก่ากลับไปลบค่าที่เปลี่ยนหลังโหลดรายการ; กดซ้ำระหว่างรอถูกข้าม
+  const [editOnce] = useState(createSingleFlight)
+  const openEdit = (row: Program) =>
+    editOnce(() =>
+      queryClient
+        .fetchQuery({ queryKey: [...affiliateKeys.list("programs"), "detail", row.id], queryFn: () => retrieveProgram(row.id), staleTime: 0 })
+        .then(
+          (program) => setModal({ program, opened: Date.now() }),
+          (e: Error) => toast.error(e.message),
+        ),
+    )
 
   // `cell` ต้องคงที่ข้าม render: สร้างใหม่ = React mount แถวใหม่และเมนูที่เปิดอยู่ปิดเองตอน refetch
   // (usePrompt/useDate คืนฟังก์ชันใหม่ทุก render จึงไม่อยู่ใน deps ของคอลัมน์นี้ — nit #163)
@@ -112,7 +126,7 @@ export const ProgramsTable = () => {
         // spec 08 กฎ 37: ไม่ห่อด้วย tooltip ของ TruncatedCell — tooltip ที่เปิดเมื่อ focus กลับมาที่ trigger กิน Escape แรกของ ActionMenu
         meta: { ___truncateTooltip: false },
         cell: ({ row }) => (
-          <ProgramActions row={row.original} onEdit={(p) => setModal({ program: p, opened: Date.now() })} />
+          <ProgramActions row={row.original} onEdit={openEdit} />
         ),
       }),
     [],
