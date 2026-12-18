@@ -13,6 +13,7 @@ export const XENDIT_TEST_ACCOUNTS = {
   INVALID_DESTINATION: "121212",
   REJECTED_BY_CHANNEL: "999999",
   TEMPORARY_TRANSFER_ERROR: "123456",
+  TRANSFER_ERROR: "98018521",
 } as const
 
 const SERVER = path.resolve(__dirname, "../../../../tools/xendit-mock/server.mjs")
@@ -36,7 +37,8 @@ export type XenditMock = {
   baseUrl: string
   child: ChildProcess
   stop: () => Promise<void>
-  reset: () => Promise<void>
+  /** ล้าง payout/สถิติ/fail-next/balance; `keep_webhook: true` คง webhook_url + callback_token */
+  reset: (options?: { keep_webhook?: boolean }) => Promise<void>
   configure: (config: { webhook_url?: string | null; callback_token?: string; balance?: number | null }) => Promise<void>
   failNext: (options: FailNextOptions) => Promise<void>
   setStatus: (
@@ -89,7 +91,7 @@ export const startXenditMock = (
             child.once("exit", () => done())
             child.kill()
           }),
-        reset: () => control(baseUrl, "POST", "/reset", {}),
+        reset: (opts = {}) => control(baseUrl, "POST", "/reset", opts),
         configure: (config) => control(baseUrl, "POST", "/config", config),
         failNext: (opts) => control(baseUrl, "POST", "/fail-next", opts),
         setStatus: (payoutId, status, opts = {}) =>
@@ -109,7 +111,12 @@ export const startXenditMock = (
 
 /**
  * ตั้ง XENDIT_SECRET_KEY + XENDIT_WEBHOOK_TOKEN + XENDIT_API_BASE_URL ก่อน runner บูต และปิด mock หลังจบไฟล์
- * คืน getter ของ mock (ใช้ได้หลัง beforeAll) — ตั้ง URL webhook ของ backend ด้วย `mock().configure({ webhook_url })` เมื่อรู้ port
+ * คืน getter ของ mock (ใช้ได้หลัง beforeAll)
+ * - ก่อนทุก test helper เรียก `reset({ keep_webhook: true })` ให้เอง (คู่กับ medusaIntegrationTestRunner ที่ reset DB ทุก test —
+ *   payout ใน mock ต้องไม่ค้างข้าม test) แต่คง webhook_url ไว้
+ * - ตั้ง URL webhook ของ backend ครั้งเดียวด้วย `mock().configure({ webhook_url: `${api.defaults.baseURL}/hooks/xendit/payout` })`
+ *   (ใน beforeEach ของ testSuite ก็ได้ — ค่าเดิมซ้ำไม่มีผล); ถ้าเรียก `reset()` เองโดยไม่ keep_webhook ต้อง configure ใหม่
+ * - จำลอง timeout ด้วย `failNext({ delay_ms })` > timeout ของ client — ตั้ง `XENDIT_HTTP_TIMEOUT_MS` (XP-1) ให้สั้นในไฟล์ test เพื่อไม่ต้องรอ 15 วิ
  */
 export function useXenditMock() {
   let mock: XenditMock | undefined
@@ -120,6 +127,9 @@ export function useXenditMock() {
     process.env.XENDIT_SECRET_KEY = XENDIT_TEST_SECRET_KEY
     process.env.XENDIT_WEBHOOK_TOKEN = XENDIT_TEST_WEBHOOK_TOKEN
     process.env.XENDIT_API_BASE_URL = mock.baseUrl
+  })
+  beforeEach(async () => {
+    await mock?.reset({ keep_webhook: true })
   })
   afterAll(async () => {
     await mock?.stop()

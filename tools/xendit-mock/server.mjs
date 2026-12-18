@@ -6,8 +6,11 @@
 // API (ตาม https://docs.xendit.co/apidocs/create-payout-v3.md; ต้องมี `authorization: Basic base64(XENDIT_MOCK_SECRET_KEY + ":")` + `api-version: 2025-09-01`):
 // - POST /v3/payouts — ตรวจ field บังคับ + จำนวนเป็นจำนวนเต็ม (ไม่งั้น 400 API_VALIDATION_ERROR; รหัสธนาคาร/routing ไม่ตรวจ — ยืนยันใน XP-11)
 //   `idempotency-key` เดิม + body เดิม → payout เดิม; body ต่าง → 409 DUPLICATE_ERROR; ตอบ status ACCEPTED
-// - GET /v3/payouts/:id — ครั้งแรกที่อ่าน ACCEPTED จะ settle ตามเลขบัญชีทดสอบ: 121212 → FAILED/INVALID_DESTINATION,
-//   999999 → FAILED/REJECTED_BY_CHANNEL, 123456 → FAILED/TEMPORARY_TRANSFER_ERROR, ยอดเกิน balance → FAILED/INSUFFICIENT_BALANCE, อื่น → SUCCEEDED
+//   ไม่มี quote_id → บังคับ source_currency + destination_currency; INDIVIDUAL บังคับ given_name + surname, BUSINESS บังคับ business_name;
+//   ตรวจ enum (recipient.type, relationship, source_of_fund, purpose_code, สกุล, routing_type_1) + maxLength (ชื่อ 50, account_holder_name/reference_id 255,
+//   idempotency-key 100); ยอดส่งได้ฝั่งเดียว (source_amount หรือ destination_amount) เป็นจำนวนเต็มบวก; quote_id ใดๆ → 404 DATA_NOT_FOUND (mock ไม่มี quote)
+// - GET /v3/payouts/:id — (mock บังคับ api-version ด้วยโดยตั้งใจ — docs ระบุว่าไม่บังคับสำหรับ GET; เข้มกว่าของจริง) ครั้งแรกที่อ่าน ACCEPTED จะ settle ตามเลขบัญชีทดสอบ: 121212 → FAILED/INVALID_DESTINATION,
+//   999999 → FAILED/REJECTED_BY_CHANNEL, 98018521 → FAILED/TRANSFER_ERROR, 123456 → FAILED/TEMPORARY_TRANSFER_ERROR, ยอดเกิน balance → FAILED/INSUFFICIENT_BALANCE, อื่น → SUCCEEDED
 // - GET /v3/payouts?reference_id=… → 404 DATA_NOT_FOUND (Xendit ไม่มี endpoint ค้นด้วย reference)
 // endpoint ควบคุม (ไม่มี auth):
 // - POST /__control/config { webhook_url?, callback_token?, balance? (สตางค์; null = ไม่จำกัด) }
@@ -16,7 +19,8 @@
 // - POST /__control/fail-next { when: "after"|"before" (ค่าเริ่มต้น after), status?, delay_ms?, on: "create"|"get"|"any" (ค่าเริ่มต้น create), error_code? }
 //   ใช้กับ request ถัดไปหนึ่งครั้ง; after = บันทึก payout แล้วค่อยหน่วง/ล้ม (จำลอง "Xendit รับแล้วแต่เราไม่ได้คำตอบ")
 // - GET /__control/stats → { creates: { [idempotency-key]: จำนวน POST ที่ได้รับ }, total_creates, gets, payouts }
-// - GET /__control/payouts?reference_id= → { payouts } · POST /__control/reset
+// - GET /__control/payouts?reference_id= → { payouts } · POST /__control/reset { keep_webhook? } (true = คง webhook_url/callback_token)
+// - จำลอง timeout: fail-next { delay_ms } มากกว่า timeout ของ client (ตั้งให้สั้นใน test ผ่าน XENDIT_HTTP_TIMEOUT_MS ของ XP-1 — ค่าเริ่มต้น 15 วิ)
 //
 // env: XENDIT_MOCK_SECRET_KEY (ค่าเดียวกับ XENDIT_SECRET_KEY ของ backend), XENDIT_MOCK_CALLBACK_TOKEN (= XENDIT_WEBHOOK_TOKEN),
 //      XENDIT_MOCK_WEBHOOK_URL (ไม่บังคับ), XENDIT_MOCK_PORT (ค่าเริ่มต้น 4301; 0 = port ว่างใดก็ได้)
@@ -33,7 +37,9 @@ const defaults = () => ({
   callback_token: process.env.XENDIT_MOCK_CALLBACK_TOKEN ?? process.env.XENDIT_WEBHOOK_TOKEN ?? "",
   balance: null,
 })
+const CURRENCIES = ["USD", "SGD", "IDR", "PHP", "MYR", "THB", "VND", "HKD", "MXN", "CNY", "KRW", "AUD", "EUR"]
 const TEST_ACCOUNTS = {
+  98018521: "TRANSFER_ERROR",
   121212: "INVALID_DESTINATION",
   999999: "REJECTED_BY_CHANNEL",
   123456: "TEMPORARY_TRANSFER_ERROR",
@@ -68,14 +74,43 @@ const REQUIRED = [
   "recipient.account_details.account_number",
   "recipient.account_details.routing_type_1",
   "recipient.account_details.routing_value_1",
-  "payout_details.destination_currency",
+  "payout_details",
   "source_of_fund",
   "purpose_code",
 ]
+// enum ตาม OpenAPI ของ create-payout-v3 (ตรวจชนิด routing เท่านั้น — ค่า routing_value/รหัสธนาคารไทยรอ XP-11)
+const ENUMS = {
+  "recipient.type": ["INDIVIDUAL", "BUSINESS"],
+  "recipient.relationship": [
+    "BRANCH_REPRESENTATIVE_OFFICE", "BUSINESS_PARTNER", "CHILDREN", "CREDITOR", "CUSTOMER", "DEBTOR", "EMPLOYEE", "EX_SPOUSE",
+    "FRANCHISEE_FRANCHISOR", "GRANDPARENTS", "HOLDING_COMPANY", "MAID", "OWNSELF", "PARENTS", "RELATIVE", "SIBLING", "SPOUSE",
+    "SUBSIDIARY_COMPANY", "SUPPLIER", "FRIEND", "GOVERNMENT_BODY", "EDUCATION_INSTITUTION", "NON_GOVERNMENT_BODY", "OTHER",
+  ],
+  source_of_fund: ["INVESTMENT", "PERSONAL_SAVINGS", "BUSINESS_REVENUE", "LEGACY", "BUSINESS_ARRANGEMENT", "LOAN", "SALARY", "OTHER"],
+  purpose_code: [
+    "SELF", "FAMILY", "EDUCATION", "MEDICAL", "HOTEL", "TRAVEL", "UTILITIES", "LOAN_REPAYMENT", "TAX_PAYMENT", "RESIDENCE_PURCHASE",
+    "RESIDENCE_RENT", "INSURANCE", "MUTUAL_FUND", "SHARES_INVESTMENT", "DONATION", "ADVERTISING", "ROYALTY_FEES", "BROKER_FEES",
+    "ADVISORS", "OFFICE", "CONSTRUCTION", "SHIPMENT", "EXPORT", "DELIVERY", "TRADES", "SALARY", "REFUND", "OTHER",
+  ],
+  "payout_details.source_currency": CURRENCIES,
+  "payout_details.destination_currency": CURRENCIES,
+  "recipient.account_details.routing_type_1": [
+    "SWIFT", "IBAN", "SORT_CODE", "ABA", "BSB", "WALLET", "CLABE", "MOBILE_NO", "BUSINESS_REG_NO", "NATIONAL_ID",
+  ],
+}
+const MAX_LENGTH = {
+  reference_id: 255,
+  "recipient.business_name": 50,
+  "recipient.given_name": 50,
+  "recipient.surname": 50,
+  "recipient.account_details.account_holder_name": 255,
+}
 
 let state
-const reset = () => {
-  state = { config: defaults(), payouts: new Map(), byKey: new Map(), creates: {}, totalCreates: 0, gets: 0, failNext: null }
+const reset = ({ keep_webhook = false } = {}) => {
+  const config = defaults()
+  if (keep_webhook && state) Object.assign(config, { webhook_url: state.config.webhook_url, callback_token: state.config.callback_token })
+  state = { config, payouts: new Map(), byKey: new Map(), creates: {}, totalCreates: 0, gets: 0, failNext: null }
 }
 reset()
 
@@ -97,11 +132,24 @@ const error = (res, status, code = ERROR_CODES[status] ?? "SERVER_ERROR", extra 
 
 function validate(body) {
   if (!body || typeof body !== "object") return ["body"]
-  const errors = REQUIRED.filter((p) => {
+  const missing = (p) => {
     const v = pick(body, p)
     return v === undefined || v === null || v === ""
-  })
+  }
+  const required = [...REQUIRED]
+  const type = pick(body, "recipient.type")
+  if (type === "INDIVIDUAL") required.push("recipient.given_name", "recipient.surname")
+  if (type === "BUSINESS") required.push("recipient.business_name")
   const details = body.payout_details ?? {}
+  // ไม่มี quote_id → ต้องมีสกุลทั้งสองฝั่ง (ห้ามเติมค่าให้เอง)
+  if (details.quote_id === undefined) required.push("payout_details.source_currency", "payout_details.destination_currency")
+  const errors = required.filter(missing)
+  for (const [p, values] of Object.entries(ENUMS)) if (!missing(p) && !values.includes(pick(body, p))) errors.push(p)
+  for (const [p, max] of Object.entries(MAX_LENGTH)) {
+    const v = pick(body, p)
+    if (v !== undefined && (typeof v !== "string" || v.length > max)) errors.push(p)
+  }
+  if (details.quote_id !== undefined) return errors
   const amounts = ["source_amount", "destination_amount"].filter((k) => details[k] !== undefined)
   if (amounts.length !== 1) errors.push("payout_details.destination_amount")
   for (const k of amounts) if (!Number.isSafeInteger(details[k]) || details[k] <= 0) errors.push(`payout_details.${k}`)
@@ -151,8 +199,11 @@ async function createPayout(req, res, raw) {
   } catch {
     return error(res, 400, "API_VALIDATION_ERROR", { errors: [{ path: "body" }] })
   }
+  if (key && key.length > 100) return error(res, 400, "API_VALIDATION_ERROR", { errors: [{ path: "idempotency-key" }] })
   const invalid = validate(body)
   if (invalid.length) return error(res, 400, "API_VALIDATION_ERROR", { errors: invalid.map((path) => ({ path })) })
+  // mock ไม่มี Create Quote → quote_id ใดๆ = ไม่พบ (แบบ Http404DataNotFound_QuoteId)
+  if (body.payout_details.quote_id !== undefined) return error(res, 404, "DATA_NOT_FOUND")
   let payout
   const existing = key ? state.byKey.get(key) : undefined
   if (existing) {
@@ -166,7 +217,7 @@ async function createPayout(req, res, raw) {
       status: "ACCEPTED",
       reference_id: body.reference_id,
       type: "B2C",
-      source_currency: details.source_currency ?? details.destination_currency,
+      source_currency: details.source_currency,
       source_amount: details.source_amount ?? details.destination_amount,
       destination_currency: details.destination_currency,
       destination_amount: details.destination_amount ?? details.source_amount,
@@ -240,7 +291,7 @@ async function route(req, res, raw) {
 
   if (parts[0] === "__control") {
     const path = parts.slice(1).join("/")
-    if (req.method === "POST" && path === "reset") return reset(), send(res, 200, { ok: true })
+    if (req.method === "POST" && path === "reset") return reset(json()), send(res, 200, { ok: true })
     if (req.method === "POST" && path === "config") {
       const input = json()
       for (const k of ["webhook_url", "callback_token", "balance"]) if (k in input) state.config[k] = input[k]

@@ -6,6 +6,7 @@ import {
   XENDIT_TEST_ACCOUNTS,
   XENDIT_TEST_SECRET_KEY,
   XENDIT_TEST_WEBHOOK_TOKEN,
+  useXenditMock,
   type XenditMock,
 } from "../../integration-tests/helpers/xendit"
 
@@ -32,11 +33,65 @@ const payoutBody = (referenceId: string, accountNumber = "1234567890", amount: u
   },
   payout_details: { source_currency: "THB", destination_currency: "THB", destination_amount: amount },
   source_of_fund: "BUSINESS_REVENUE",
-  purpose_code: "COMMISSION",
+  purpose_code: "OTHER",
   description: "affiliate withdrawal",
 })
 
 type Json = Record<string, any>
+
+// field บังคับตาม OpenAPI `CreatePayoutRequest` / `Recipient` / `RecipientAccountDetails` / `PayoutDetails` (docs.xendit.co create-payout-v3)
+const REQUIRED_PATHS = [
+  "reference_id",
+  "recipient",
+  "recipient.type",
+  "recipient.relationship",
+  "recipient.address",
+  "recipient.account_details",
+  "recipient.account_details.currency",
+  "recipient.account_details.account_country",
+  "recipient.account_details.account_holder_name",
+  "recipient.account_details.account_number",
+  "recipient.account_details.routing_type_1",
+  "recipient.account_details.routing_value_1",
+  "payout_details",
+  "payout_details.source_currency",
+  "payout_details.destination_currency",
+  "payout_details.destination_amount",
+  "source_of_fund",
+  "purpose_code",
+  // conditional: INDIVIDUAL ต้องมี given_name + surname
+  "recipient.given_name",
+  "recipient.surname",
+]
+
+const mutate = (path: string, value: unknown) => {
+  const body = payoutBody("v") as Json
+  const keys = path.split(".")
+  const parent = keys.slice(0, -1).reduce((o, k) => o[k], body)
+  if (value === undefined) delete parent[keys[keys.length - 1]]
+  else parent[keys[keys.length - 1]] = value
+  return body
+}
+
+// ค่าที่ Xendit จริงตอบ 400 (enum / conditional / maxLength / ยอด)
+const INVALID_CASES: [string, Json][] = [
+  ["recipient.type นอก enum", mutate("recipient.type", "PERSON")],
+  ["recipient.relationship นอก enum", mutate("recipient.relationship", "AFFILIATE")],
+  ["source_of_fund นอก enum", mutate("source_of_fund", "COMMISSION")],
+  ["purpose_code นอก enum", mutate("purpose_code", "COMMISSION")],
+  ["source_currency นอก enum", mutate("payout_details.source_currency", "XXX")],
+  ["destination_currency นอก enum", mutate("payout_details.destination_currency", "thb")],
+  ["routing_type_1 นอก enum", mutate("recipient.account_details.routing_type_1", "BANK_CODE")],
+  ["BUSINESS ไม่มี business_name", mutate("recipient.type", "BUSINESS")],
+  ["given_name ยาวเกิน 50", mutate("recipient.given_name", "a".repeat(51))],
+  ["surname ยาวเกิน 50", mutate("recipient.surname", "a".repeat(51))],
+  ["account_holder_name ยาวเกิน 255", mutate("recipient.account_details.account_holder_name", "a".repeat(256))],
+  ["reference_id ยาวเกิน 255", mutate("reference_id", "a".repeat(256))],
+  ["ส่งทั้ง source_amount และ destination_amount", mutate("payout_details.source_amount", 48550)],
+  ["ยอดไม่ใช่จำนวนเต็ม", mutate("payout_details.destination_amount", 485.5)],
+  ["ยอดเป็น string", mutate("payout_details.destination_amount", "48550")],
+  ["ยอดเป็น 0", mutate("payout_details.destination_amount", 0)],
+]
 
 describe("tools/xendit-mock (AC-375)", () => {
   let mock: XenditMock
@@ -119,6 +174,7 @@ describe("tools/xendit-mock (AC-375)", () => {
     ["INVALID_DESTINATION", XENDIT_TEST_ACCOUNTS.INVALID_DESTINATION, "FAILED", "INVALID_DESTINATION"],
     ["REJECTED_BY_CHANNEL", XENDIT_TEST_ACCOUNTS.REJECTED_BY_CHANNEL, "FAILED", "REJECTED_BY_CHANNEL"],
     ["TEMPORARY_TRANSFER_ERROR", XENDIT_TEST_ACCOUNTS.TEMPORARY_TRANSFER_ERROR, "FAILED", "TEMPORARY_TRANSFER_ERROR"],
+    ["TRANSFER_ERROR", XENDIT_TEST_ACCOUNTS.TRANSFER_ERROR, "FAILED", "TRANSFER_ERROR"],
     ["บัญชีอื่น", "1234567890", "SUCCEEDED", undefined],
   ])("บัญชีทดสอบ %s → GET ได้ status/failure_code ตาม test mode", async (_scenario, account, status, failureCode) => {
     const created = await create(`k-${account}`, payoutBody(`ref-${account}`, account))
@@ -139,19 +195,43 @@ describe("tools/xendit-mock (AC-375)", () => {
     expect(res.body).toMatchObject({ status: "FAILED", failure_code: "INSUFFICIENT_BALANCE" })
   })
 
-  it("ขาด field บังคับ / จำนวนไม่ใช่จำนวนเต็ม → 400 API_VALIDATION_ERROR และไม่บันทึก", async () => {
-    const missing = payoutBody("v-1") as Json
-    delete missing.recipient.account_details.account_number
-    const r1 = await create("v-1", missing)
-    expect(r1.status).toBe(400)
-    expect(r1.body.error_code).toBe("API_VALIDATION_ERROR")
-    expect(JSON.stringify(r1.body)).not.toContain("Ann Tester")
-    const r2 = await create("v-2", payoutBody("v-2", "1234567890", 485.5))
-    expect(r2.status).toBe(400)
-    expect(r2.body.error_code).toBe("API_VALIDATION_ERROR")
-    const r3 = await create("v-3", payoutBody("v-3", "1234567890", "48550"))
-    expect(r3.status).toBe(400)
+  it.each(REQUIRED_PATHS)("ขาด field บังคับ %s → 400 API_VALIDATION_ERROR และไม่บันทึก", async (path) => {
+    const res = await create("v-missing", mutate(path, undefined))
+    expect(res.status).toBe(400)
+    expect(res.body.error_code).toBe("API_VALIDATION_ERROR")
+    expect(JSON.stringify(res.body)).not.toContain("Ann Tester")
     expect((await mock.stats()).payouts).toBe(0)
+  })
+
+  it.each(INVALID_CASES)("%s → 400 API_VALIDATION_ERROR และไม่บันทึก", async (_case, body) => {
+    const res = await create("v-invalid", body)
+    expect(res.status).toBe(400)
+    expect(res.body.error_code).toBe("API_VALIDATION_ERROR")
+    expect((await mock.stats()).payouts).toBe(0)
+  })
+
+  it("BUSINESS + business_name (ไม่มี given_name/surname) และ source_amount อย่างเดียว → 200", async () => {
+    const body = mutate("recipient.type", "BUSINESS")
+    body.recipient.business_name = "Ann Co"
+    delete body.recipient.given_name
+    delete body.recipient.surname
+    body.payout_details = { source_currency: "THB", destination_currency: "THB", source_amount: 48550 }
+    const res = await create("v-business", body)
+    expect(res.status).toBe(200)
+    expect(res.body.destination_amount).toBe(48550)
+  })
+
+  it("quote_id (mock ไม่มี quote) → 404 DATA_NOT_FOUND และไม่บันทึก", async () => {
+    const body = payoutBody("v-quote") as Json
+    body.payout_details = { quote_id: "quote-x" }
+    const res = await create("v-quote", body)
+    expect(res.status).toBe(404)
+    expect(res.body.error_code).toBe("DATA_NOT_FOUND")
+    expect((await mock.stats()).payouts).toBe(0)
+  })
+
+  it("idempotency-key ยาวเกิน 100 → 400", async () => {
+    expect((await create("k".repeat(101), payoutBody("v-key"))).status).toBe(400)
   })
 
   it("ไม่มี/ผิด Basic auth → 401 INVALID_API_KEY; api-version ผิด → 400", async () => {
@@ -246,5 +326,47 @@ describe("tools/xendit-mock (AC-375)", () => {
       body: JSON.stringify({ status: "SUCCEEDED" }),
     })
     expect(res.status).toBe(404)
+  })
+
+  it("reset({ keep_webhook: true }) ล้าง payout/สถิติ/balance แต่คง webhook_url; reset() ล้าง webhook_url ด้วย", async () => {
+    await mock.configure({ balance: 1 })
+    await create("rs-1", payoutBody("rs-1"))
+    await mock.reset({ keep_webhook: true })
+    expect(await mock.stats()).toMatchObject({ payouts: 0, total_creates: 0 })
+    const created = await create("rs-2", payoutBody("rs-2"))
+    expect((await get(`/v3/payouts/${created.body.payout_id}`)).body.status).toBe("SUCCEEDED")
+    expect((await mock.setStatus(created.body.payout_id, "REVERSED")).webhook).toEqual({ status: 200 })
+    await mock.reset()
+    const again = await create("rs-3", payoutBody("rs-3"))
+    expect((await mock.setStatus(again.body.payout_id, "SUCCEEDED")).webhook).toBeNull()
+  })
+})
+
+describe("useXenditMock (helper ของ integration)", () => {
+  const mock = useXenditMock()
+
+  it("ตั้ง env ของ backend ให้ชี้ mock และสร้าง payout ได้", async () => {
+    expect(process.env.XENDIT_API_BASE_URL).toBe(mock().baseUrl)
+    expect(process.env.XENDIT_SECRET_KEY).toBe(XENDIT_TEST_SECRET_KEY)
+    expect(process.env.XENDIT_WEBHOOK_TOKEN).toBe(XENDIT_TEST_WEBHOOK_TOKEN)
+    await mock().configure({ webhook_url: "http://127.0.0.1:1/hooks/xendit/payout" })
+    await fetch(`${mock().baseUrl}/v3/payouts`, {
+      method: "POST",
+      headers: { authorization: AUTH, "api-version": "2025-09-01", "content-type": "application/json" },
+      body: JSON.stringify(payoutBody("helper-1")),
+    })
+    expect((await mock().stats()).payouts).toBe(1)
+  })
+
+  it("beforeEach ของ helper ล้าง state ระหว่าง test แต่คง webhook_url ที่ตั้งไว้", async () => {
+    expect((await mock().stats()).payouts).toBe(0)
+    const res = await fetch(`${mock().baseUrl}/v3/payouts`, {
+      method: "POST",
+      headers: { authorization: AUTH, "api-version": "2025-09-01", "content-type": "application/json" },
+      body: JSON.stringify(payoutBody("helper-2")),
+    })
+    const { payout_id } = (await res.json()) as Json
+    // webhook_url ยังอยู่ → mock พยายามยิง (port 1 ปิดอยู่ → error) ไม่ใช่ null
+    expect((await mock().setStatus(payout_id, "SUCCEEDED")).webhook).toHaveProperty("error")
   })
 })
