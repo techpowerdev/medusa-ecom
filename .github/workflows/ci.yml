@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-    branches: [develop, main]
+    # feature/** = feature branch ระยะยาวที่ owner สั่งแยกไว้ (เช่น feature/xendit-payout) — PR ย่อยเข้า branch นั้นต้องผ่าน CI เหมือนเข้า develop
+    branches: [develop, main, "feature/**"]
   # ไม่รันบน push ไป develop: ทุก PR sync กับ develop ล่าสุดและผ่าน CI ก่อน merge ทีละตัว
   # run หลัง merge จึงทดสอบ tree เดียวกันซ้ำ; push ไป main (release) ยังรันครบทุก job
   push:
