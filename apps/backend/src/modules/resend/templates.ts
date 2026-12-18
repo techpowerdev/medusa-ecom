@@ -25,6 +25,8 @@ export const EmailTemplates = {
   REFUND_FAILED: "refund-failed",
   // LINE-3b (spec 11 กฎ 7c, ADR-048 D9): OTP 6 หลักยืนยันอีเมลของบัญชี LINE
   LINE_EMAIL_OTP: "line-email-otp",
+  // XP-5a (spec 12 กฎ 15): อีเมลถึง OPS_ALERT_EMAIL เรื่อง payout ผ่าน Xendit (เหตุอยู่ใน data.reason — XP-6b/XP-7 ใช้ร่วม)
+  XENDIT_PAYOUT_ALERT: "xendit-payout-alert",
 } as const
 
 /** EV-4: code/PIN ใน notification.data เป็น ciphertext — provider ส่งฟังก์ชันถอดรหัสมาตอน render */
@@ -478,6 +480,31 @@ const renderRefundFailed = (data: Record<string, unknown>): RenderedEmail => {
   return { subject, html: layout(subject, body) }
 }
 
+// XP-5a (spec 12 กฎ 15, 17): ข้อมูลจาก sendOpsAlert — มีแค่ id/เหตุ/สถานะ/รหัส ไม่มีเลขบัญชี/ชื่อบัญชี
+const XENDIT_PAYOUT_ALERT_ROWS: [string, string][] = [
+  ["Payout", "payout_id"],
+  ["Affiliate", "affiliate_id"],
+  ["Reason", "reason"],
+  ["Status", "status"],
+  ["Xendit payout", "xendit_payout_id"],
+  ["Failure code", "failure_code"],
+  ["Error code", "error_code"],
+  ["Note", "note"],
+]
+
+const renderXenditPayoutAlert = (data: Record<string, unknown>): RenderedEmail => {
+  const code = String(data.code ?? "XENDIT_PAYOUT_ALERT")
+  const subject = `[ด่วน] ${code}: payout ${String(data.payout_id ?? "")}`
+  const rows = XENDIT_PAYOUT_ALERT_ROWS.filter(([, key]) => data[key] !== undefined && data[key] !== null && data[key] !== "")
+    .map(([label, key]) => `<li>${label}: <b>${escapeHtml(data[key])}</b></li>`)
+    .join("")
+  const body =
+    `<h1 style="font-size:20px">การโอนถอนค่าคอมผ่าน Xendit ต้องตรวจสอบ</h1>` +
+    `<ul>${rows}</ul>` +
+    `<p>ตรวจใน dashboard ของ Xendit ด้วย reference_id = payout id ก่อนทำรายการใดๆ</p>`
+  return { subject, html: layout(subject, body) }
+}
+
 // LINE-3b: ข้อมูลจาก src/subscribers/line-email-verification.ts — รหัสอย่างเดียว ไม่มีลิงก์ ไม่ใส่รหัสในหัวเรื่อง
 // `code` เป็น ciphertext (แบบ EV-4) — ถอดตอน render เท่านั้น ไม่มี OTP ดิบใน DB/log
 const renderLineEmailOtp = (data: Record<string, unknown>, ctx: RenderContext = {}): RenderedEmail => {
@@ -514,6 +541,7 @@ const renderers: Record<string, (data: Record<string, unknown>, ctx?: RenderCont
   [EmailTemplates.GROUP_BUY_PAYMENT_CHECK_GAVE_UP]: renderGroupBuyPaymentCheckGaveUp,
   [EmailTemplates.REFUND_FAILED]: renderRefundFailed,
   [EmailTemplates.LINE_EMAIL_OTP]: renderLineEmailOtp,
+  [EmailTemplates.XENDIT_PAYOUT_ALERT]: renderXenditPayoutAlert,
 }
 
 export const renderEmailTemplate = (

@@ -160,6 +160,10 @@ export type AdminCreatePayout = z.infer<typeof AdminCreatePayout>
 export const AdminMarkPayoutPaid = z.object({ reference: z.string().trim().min(1).optional() }).strict()
 export type AdminMarkPayoutPaid = z.infer<typeof AdminMarkPayoutPaid>
 
+// spec 12 XP-5a: body ว่าง — approved_by มาจาก actor ของ request (กฎ 10)
+export const AdminApprovePayout = z.object({}).strict()
+export type AdminApprovePayout = z.infer<typeof AdminApprovePayout>
+
 export const AdminAffiliateSummaryParams = z.object({
   affiliate_id: id.optional(),
   from: z.coerce.date().optional(),

@@ -63,7 +63,7 @@ affiliate ถอนค่าคอมเอง → แอดมินอนุ�
 | XP-3b | ค่าธรรมเนียมถอน: ตาราง `affiliate_setting` (แถวเดียว) + admin API | XP-3 | — | ☑ |
 | XP-4 | portal API ยอดถอนได้ + ขอถอน | XP-3, XP-3b | — | ☑ |
 | XP-N1 | `payout_info` ของ admin update แทนที่ทั้งก้อน (ไม่ merge) — follow-up จาก XP-8a | — (ก่อน XP-5a) | — | ☑ |
-| XP-5a | อนุมัติ + ส่งโอน | XP-1, XP-2, XP-4, XP-N1 | — | ☐ |
+| XP-5a | อนุมัติ + ส่งโอน | XP-1, XP-2, XP-4, XP-N1 | — | ☑ |
 | XP-5b | ปฏิเสธ + กัน mark paid/cancel ของ xendit | XP-4 (∥ XP-5a) | — | ☐ |
 | XP-6a | webhook + state machine (ผูก id ไม่ส่ง create) | XP-5a | — | ☐ |
 | XP-6b | ops alert + reversed + PII spy | XP-6a | — | ☐ |

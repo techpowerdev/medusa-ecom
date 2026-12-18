@@ -1,0 +1,57 @@
+# XP-5a (spec 12 AC-380; กฎ 8–12, 15, 17, 19) — 2026-12-19, feat/XP-5a-approve-send
+
+## RED (ก่อนเขียนโค้ด) — integration http affiliate-withdrawal-approve.spec.ts (route ยังไม่มี → 404)
+## หมายเหตุ: 'ไม่มี token admin → 401' ผ่านตั้งแต่ red เพราะ /admin/* บังคับ auth ของ Medusa อยู่แล้ว
+      ✕ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (355 ms)
+      ✕ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (342 ms)
+      ✕ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (203 ms)
+      ✕ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (167 ms)
+      ✕ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (213 ms)
+      ✓ ไม่มี token admin → 401 (168 ms)
+      ✕ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (160 ms)
+      ✕ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (197 ms)
+      ✕ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (194 ms)
+      ✕ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (169 ms)
+Tests:       9 failed, 1 passed, 10 total
+  ●  › อนุมัติสำเร็จ (กฎ 8, 10, 11) › AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+
+## RED — unit templates.unit.spec.ts -t xendit (template ยังไม่มี)
+      ✕ renders the code, payout/affiliate ids, reason and note (escaped) and skips empty rows
+Tests:       1 failed, 30 skipped, 31 total
+    TypeError: Cannot read properties of null (reading 'subject')
+
+## GREEN — integration http: DB_HOST=localhost REDIS_URL=redis://localhost:6379/12 TEST_TYPE=integration:http jest --forceExit integration-tests/http/affiliate-withdrawal-approve.spec.ts
+PASS integration-tests/http/affiliate-withdrawal-approve.spec.ts (13.357 s)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (440 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (406 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1768 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (294 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (212 ms)
+      ✓ ไม่มี token admin → 401 (205 ms)
+      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (247 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (227 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1710 ms)
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (276 ms)
+Test Suites: 1 passed, 1 total
+Tests:       10 passed, 10 total
+
+## mutation: ปิด acquireLockStep ทั้งสองตัวชั่วคราว → test 'approve พร้อมกัน' ล้ม (Expected [200,400] ได้ค่าอื่น) แล้วคืนโค้ด — ยืนยันว่า test พิสูจน์ lock จริง
+
+## GREEN — unit: TEST_TYPE=unit jest --verbose approve-affiliate-withdrawal.unit templates.unit
+PASS src/workflows/affiliate/__tests__/approve-affiliate-withdrawal.unit.spec.ts
+    ✓ ไม่มี account_type = BANK_ACCOUNT, เก็บ bank_code และไม่เก็บ bank_name (1 ms)
+    ✓ PromptPay ไม่มี bank_code (1 ms)
+    ✓ key เดียวกับ mark-paid/cancel (spec 05 กฎ 25)
+PASS src/modules/resend/__tests__/templates.unit.spec.ts
+Test Suites: 2 passed, 2 total
+Tests:       34 passed, 34 total
+
+## pnpm --filter backend test:unit (ชุดเต็ม)
+Test Suites: 168 passed, 168 total
+Tests:       3363 passed, 3363 total
+
+## pnpm lint && pnpm typecheck → exit 0; pnpm --filter backend build → exit 0
