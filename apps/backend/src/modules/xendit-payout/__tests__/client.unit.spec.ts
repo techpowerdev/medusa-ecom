@@ -209,6 +209,21 @@ describe("AC-373 xendit-payout client", () => {
       expect(error.status).toBeUndefined()
     })
 
+    it("timeout ตั้งได้ด้วย option http_timeout_ms (integration จำลอง timeout เร็ว)", async () => {
+      jest.useFakeTimers()
+      fetchMock.mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })))
+          })
+      )
+      const pending = captureError(service({ http_timeout_ms: 200 }).createPayout(payout()))
+      await jest.advanceTimersByTimeAsync(199)
+      expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(false)
+      await jest.advanceTimersByTimeAsync(1)
+      expect((await pending).reason).toBe("timeout")
+    })
+
     it("network error → ผลไม่แน่ชัด", async () => {
       fetchMock.mockRejectedValue(new TypeError("fetch failed"))
       const error = await captureError(service().createPayout(payout()))
@@ -322,6 +337,39 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
       source_of_fund: "BUSINESS_REVENUE",
       purpose_code: "OTHER",
     })
+  })
+
+  it("ค่า enum ทุกตัวอยู่ใน OpenAPI ของ Create Payout v3 (docs 2026-12-19) และมี field บังคับครบ", () => {
+    const enums = {
+      EntityType: ["INDIVIDUAL", "BUSINESS"],
+      Relationship: ["BUSINESS_PARTNER", "CUSTOMER", "EMPLOYEE", "SUPPLIER", "OTHER"],
+      SourceOfFund: ["INVESTMENT", "PERSONAL_SAVINGS", "BUSINESS_REVENUE", "LEGACY", "BUSINESS_ARRANGEMENT", "LOAN", "SALARY", "OTHER"],
+      PurposeCode: ["ADVERTISING", "ROYALTY_FEES", "BROKER_FEES", "SALARY", "REFUND", "OTHER"],
+      RoutingType1: ["SWIFT", "IBAN", "SORT_CODE", "ABA", "BSB", "WALLET", "CLABE", "MOBILE_NO", "BUSINESS_REG_NO", "NATIONAL_ID"],
+    }
+    for (const destination of [
+      payout().destination,
+      { account_type: "MOBILE_NO" as const, account_number: "0812345678", account_name: "Somchai" },
+      { account_type: "NATIONAL_ID" as const, account_number: "1101700203451", account_name: "Somchai" },
+    ]) {
+      const r = toXenditPayoutRequest(payout({ destination }))
+      expect(Object.keys(r)).toEqual(expect.arrayContaining(["reference_id", "recipient", "payout_details", "source_of_fund", "purpose_code"]))
+      expect(Object.keys(r.recipient)).toEqual(expect.arrayContaining(["type", "relationship", "account_details", "address"]))
+      expect(r.recipient.type).toBe("INDIVIDUAL")
+      expect(r.recipient.given_name).toBeTruthy()
+      expect(r.recipient).not.toHaveProperty("business_name")
+      expect(enums.EntityType).toContain(r.recipient.type)
+      expect(enums.Relationship).toContain(r.recipient.relationship)
+      expect(enums.SourceOfFund).toContain(r.source_of_fund)
+      expect(enums.PurposeCode).toContain(r.purpose_code)
+      expect(r.purpose_code).not.toBe("COMMISSION")
+      expect(enums.RoutingType1).toContain(r.recipient.account_details.routing_type_1)
+      // source_currency บังคับเมื่อไม่มี quote_id; source_amount ต้องว่างเมื่อส่ง destination_amount
+      expect(r.payout_details).toEqual({ source_currency: "THB", destination_currency: "THB", destination_amount: expect.any(Number) })
+      expect(r.recipient.account_details).toEqual(
+        expect.objectContaining({ currency: "THB", account_country: "TH", account_holder_name: expect.any(String), account_number: expect.any(String), routing_value_1: expect.any(String) })
+      )
+    }
   })
 
   it.each([["MOBILE_NO", "0812345678"], ["NATIONAL_ID", "1101700203451"]] as const)(

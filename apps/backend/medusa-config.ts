@@ -102,6 +102,10 @@ module.exports = defineConfig({
               secret_key: process.env.XENDIT_SECRET_KEY.trim(),
               webhook_token: process.env.XENDIT_WEBHOOK_TOKEN?.trim(),
               ...(process.env.XENDIT_API_BASE_URL ? { api_base_url: process.env.XENDIT_API_BASE_URL } : {}),
+              // จำนวนเต็มบวกเท่านั้น; ไม่ตั้ง/ผิดรูป = ค่าเริ่มต้น 15 วิ ของ client (กฎ 11)
+              ...(/^[1-9]\d*$/.test(process.env.XENDIT_HTTP_TIMEOUT_MS ?? '')
+                ? { http_timeout_ms: Number(process.env.XENDIT_HTTP_TIMEOUT_MS) }
+                : {}),
             },
           },
         ]

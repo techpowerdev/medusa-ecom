@@ -15,6 +15,8 @@ export type XenditPayoutModuleOptions = {
   webhook_token?: string
   /** ค่าเริ่มต้น https://api.xendit.co — ทดสอบเท่านั้น (ชี้ tools/xendit-mock; boot guard ใน prod-guards.ts — กฎ 20) */
   api_base_url?: string
+  /** timeout ของ HTTP (ms) ค่าเริ่มต้น 15,000 ตามกฎ 11 — env XENDIT_HTTP_TIMEOUT_MS ใช้ให้ integration จำลอง timeout เร็ว */
+  http_timeout_ms?: number
 }
 
 /** ส่วนของ payout จาก Xendit ที่ระบบใช้ (ไม่ส่ง recipient/เลขบัญชีต่อ — กฎ 17) */
@@ -29,8 +31,8 @@ export type XenditPayout = {
 
 const DEFAULT_API_BASE_URL = "https://api.xendit.co"
 const API_VERSION = "2025-09-01"
-// กฎ 11: เกินนี้ = ผลไม่แน่ชัด (Xendit อาจรับคำสั่งแล้ว)
-const REQUEST_TIMEOUT_MS = 15_000
+// กฎ 11: เกินนี้ = ผลไม่แน่ชัด (Xendit อาจรับคำสั่งแล้ว) — override ด้วย option http_timeout_ms
+const DEFAULT_TIMEOUT_MS = 15_000
 const PERMANENT_STATUSES = new Set([400, 401, 403, 404])
 // รับเฉพาะรูปแบบรหัส — กันข้อความอื่น (ที่อาจมีข้อมูลบัญชี) หลุดไป log/error
 const CODE_PATTERN = /^[A-Z0-9_]{1,64}$/
@@ -97,7 +99,7 @@ class XenditPayoutModuleService extends MedusaService({}) {
 
     // AbortController + setTimeout (ไม่ใช้ AbortSignal.timeout) เพื่อให้ fake timer ของ test ควบคุมได้
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+    const timer = setTimeout(() => controller.abort(), this.options_.http_timeout_ms || DEFAULT_TIMEOUT_MS)
     let response: Response
     try {
       response = await fetch(`${base}${path}`, {

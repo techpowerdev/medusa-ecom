@@ -9,7 +9,14 @@ import { goLiveFailures } from "../scripts/check-go-live"
 type ModuleEntry = { resolve?: string; options?: Record<string, unknown> } | boolean
 type LoadedConfig = { modules?: Record<string, ModuleEntry> }
 
-const ENV_KEYS = ["NODE_ENV", "ALLOW_TEST_PROVIDERS", "XENDIT_SECRET_KEY", "XENDIT_WEBHOOK_TOKEN", "XENDIT_API_BASE_URL"] as const
+const ENV_KEYS = [
+  "NODE_ENV",
+  "ALLOW_TEST_PROVIDERS",
+  "XENDIT_SECRET_KEY",
+  "XENDIT_WEBHOOK_TOKEN",
+  "XENDIT_API_BASE_URL",
+  "XENDIT_HTTP_TIMEOUT_MS",
+] as const
 type Env = Partial<Record<(typeof ENV_KEYS)[number], string>>
 
 // production ที่ตั้ง env ของ OPS-7/OPS-21 ครบ — ให้เหลือเฉพาะเงื่อนไขของ Xendit ที่ทดสอบ
@@ -69,6 +76,18 @@ describe("AC-374 medusa-config: module xendit_payout ตาม XENDIT_SECRET_KEY
     })
   })
 
+  it("XENDIT_HTTP_TIMEOUT_MS (จำนวนเต็มบวก) ส่งเป็น http_timeout_ms; ค่าไม่ถูกต้อง → ไม่ส่ง (ค่าเริ่มต้น 15 วิ)", () => {
+    const base = { XENDIT_SECRET_KEY: "xnd_development_xendit_mock_only", XENDIT_WEBHOOK_TOKEN: "token-from-env" }
+    const options = (timeout: string) => {
+      const entry = loadConfig({ ...base, XENDIT_HTTP_TIMEOUT_MS: timeout }).modules?.xendit_payout
+      return typeof entry === "object" ? entry.options : undefined
+    }
+    expect(options("2000")).toEqual(expect.objectContaining({ http_timeout_ms: 2000 }))
+    for (const bad of ["", "abc", "0", "-5", "1.5"]) {
+      expect(options(bad)).not.toHaveProperty("http_timeout_ms")
+    }
+  })
+
   it("ตั้ง key แต่ไม่มี token → บูตไม่ขึ้น", () => {
     expect(() => loadConfig({ XENDIT_SECRET_KEY: "xnd_development_from_env" })).toThrow("XENDIT_WEBHOOK_TOKEN")
   })
@@ -81,6 +100,17 @@ describe("AC-374 boot guard ของ env Xendit (กฎ 20, ADR-010)", () => {
 
   it("production + XENDIT_API_BASE_URL + ALLOW_TEST_PROVIDERS=true → บูตได้", () => {
     expect(() => checkBootEnv({ ...PROD, XENDIT_API_BASE_URL: MOCK_URL, ALLOW_TEST_PROVIDERS: "true" })).not.toThrow()
+  })
+
+  it("key ทดสอบของ helper mock (xnd_development_xendit_mock_only) + token + base URL ของ mock บูตได้นอก production", () => {
+    expect(() =>
+      checkBootEnv({
+        NODE_ENV: "test",
+        XENDIT_SECRET_KEY: "xnd_development_xendit_mock_only",
+        XENDIT_WEBHOOK_TOKEN: "t",
+        XENDIT_API_BASE_URL: MOCK_URL,
+      })
+    ).not.toThrow()
   })
 
   it("นอก production ตั้ง XENDIT_API_BASE_URL ได้โดยไม่มี flag", () => {
@@ -153,7 +183,7 @@ describe("AC-374 .env.example มีชื่อ env ของ Xendit", () => {
   const envExample = readFileSync(path.resolve(__dirname, "../../.env.example"), "utf8")
   const declares = (name: string) => new RegExp(`^#?\\s*${name}=`, "m").test(envExample)
 
-  it.each([["XENDIT_SECRET_KEY"], ["XENDIT_WEBHOOK_TOKEN"], ["XENDIT_API_BASE_URL"]])("มี %s", (name) => {
+  it.each([["XENDIT_SECRET_KEY"], ["XENDIT_WEBHOOK_TOKEN"], ["XENDIT_API_BASE_URL"], ["XENDIT_HTTP_TIMEOUT_MS"]])("มี %s", (name) => {
     expect(declares(name)).toBe(true)
   })
 
