@@ -18,6 +18,7 @@ import {
   GetAffiliateProductsSchema,
   isReservedAffiliateCode,
   PostAffiliateRegisterSchema,
+  PostAffiliateWithdrawalSchema,
   RESERVED_CODE_MESSAGE,
 } from "./validators"
 
@@ -84,6 +85,17 @@ export const affiliatePortalMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/affiliate/me/payouts",
     middlewares: [requireAffiliateStatus("active", "suspended"), query(GetAffiliateListSchema)],
+  },
+  // spec 12 XP-4 (กฎ 5, 6): ถอนผ่าน Xendit เฉพาะ active (pending/suspended → 403)
+  {
+    method: ["GET"],
+    matcher: "/affiliate/me/withdrawable",
+    middlewares: [requireAffiliateStatus("active")],
+  },
+  {
+    method: ["POST"],
+    matcher: "/affiliate/me/withdrawals",
+    middlewares: [requireAffiliateStatus("active"), validateAndTransformBody(PostAffiliateWithdrawalSchema)],
   },
   {
     method: ["GET"],

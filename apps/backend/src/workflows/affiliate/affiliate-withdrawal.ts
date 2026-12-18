@@ -1,0 +1,201 @@
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys, MathBN, MedusaError } from "@medusajs/framework/utils"
+import {
+  createStep,
+  createWorkflow,
+  StepResponse,
+  transform,
+  WorkflowResponse,
+} from "@medusajs/framework/workflows-sdk"
+import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
+import { AFFILIATE_MODULE } from "../../modules/affiliate"
+import {
+  AFFILIATE_PAYOUT_INFO_REQUIRED,
+  AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM,
+  AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED,
+  AFFILIATE_WITHDRAWAL_BELOW_MINIMUM,
+  AFFILIATE_WITHDRAWAL_IN_PROGRESS,
+  AFFILIATE_WITHDRAWAL_UNAVAILABLE,
+} from "../../modules/affiliate/errors"
+import AffiliateModuleService from "../../modules/affiliate/service"
+import { buildPayout } from "../../modules/affiliate/utils/payout"
+import { isXenditPayoutReady } from "../../modules/affiliate/utils/payout-info"
+import {
+  AFFILIATE_SETTING_SCOPE,
+  readWithdrawalFee,
+  type StoredAffiliateSetting,
+} from "../../modules/affiliate/utils/withdrawal-fee"
+import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
+import { findXenditThBank } from "../../modules/xendit-payout/banks"
+import { createAffiliatePayoutStep } from "./affiliate-payout"
+
+// spec 12 (XP-4, ADR-050): affiliate ขอถอนยอดที่ approved ผ่าน Xendit — เงินเป็น BigNumber/MathBN ตลอดทาง (กฎ 3: ห้ามแปลงเป็น number)
+export const WITHDRAWAL_CURRENCY = "thb"
+/** กฎ 4: ขั้นต่ำคิดจากยอดขอถอน (ก่อนหักค่าธรรมเนียม — owner ข้อ 3) */
+export const WITHDRAWAL_MINIMUM = "500"
+/** กฎ 4: เพดานต่อรายการของ Xendit TH คิดจากยอดสุทธิ — เกินให้แอดมินจ่ายทาง manual */
+export const WITHDRAWAL_MAXIMUM_NET = "2000000"
+export const PROMPTPAY_LABEL = "พร้อมเพย์"
+/** payout xendit ที่ยังค้าง — มีแล้วขอใหม่ไม่ได้ (กฎ 5) */
+const OPEN_STATUSES = ["requested", "processing"]
+
+/** key เดียวกับ create-affiliate-payout (manual) — คำขอถอนกับ payout manual ของ affiliate เดียวกันทำทีละรายการ (กฎ 12a, 12d) */
+export const withdrawalLockKey = (affiliateId: string) => `affiliate-payout:${affiliateId}`
+
+export type DestinationHint = { label: string; account_last4: string }
+
+/** กฎ 6 (Q-XP-3 = ก): ปลายทางแบบ mask เท่านั้น — payout_info ไม่พร้อม (กฎ 7) → null; ไม่คืนเลขเต็ม/ชื่อบัญชี */
+export const toDestinationHint = (payoutInfo: unknown): DestinationHint | null => {
+  if (!isXenditPayoutReady(payoutInfo)) {
+    return null
+  }
+  const { account_type = "BANK_ACCOUNT", bank_code, account_number } = payoutInfo as Record<string, string>
+  return {
+    label: account_type === "BANK_ACCOUNT" ? findXenditThBank(bank_code)!.name_th : PROMPTPAY_LABEL,
+    account_last4: account_number.slice(-4),
+  }
+}
+
+export type WithdrawalQuote = {
+  /** กฎ 19, 22: module xendit_payout ลงทะเบียน (ตั้ง XENDIT_SECRET_KEY) และตั้งค่าธรรมเนียมแล้ว */
+  enabled: boolean
+  amount: string
+  fee: string | null
+  net_amount: string | null
+  currency_code: string
+  minimum: string
+  payout_ready: boolean
+  destination_hint: DestinationHint | null
+  open_payout_id: string | null
+  /** ใช้ภายใน (ไม่ส่งให้ portal) */
+  entry_ids: string[]
+  period_from: Date
+  period_to: Date
+}
+
+/** ยอดเงินเป็น string ทศนิยมเต็ม (ไม่ผ่าน float) */
+const money = (value: Parameters<typeof MathBN.convert>[0]) => MathBN.convert(value).toFixed()
+
+/**
+ * ยอดถอนได้ ณ เวลา `now` (กฎ 3, 6, 7, 19, 22) — อ่านอย่างเดียวภายใน module affiliate
+ * GET /affiliate/me/withdrawable ใช้แสดง และ validateWithdrawalStep ใช้ตรวจใต้ lock
+ */
+export async function quoteWithdrawal(
+  container: MedusaContainer,
+  affiliateId: string,
+  now: Date = new Date()
+): Promise<WithdrawalQuote> {
+  const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+
+  const affiliate = await service.retrieveAffiliate(affiliateId, { select: ["id", "payout_info"] })
+  const [setting] = await service.listAffiliateSettings(
+    { scope: AFFILIATE_SETTING_SCOPE },
+    { select: ["withdrawal_fee", "raw_withdrawal_fee"], take: 1 }
+  )
+  const fee = readWithdrawalFee(setting as StoredAffiliateSetting | undefined, logger)
+  const [open] = await service.listAffiliatePayouts(
+    { affiliate_id: affiliateId, method: "xendit", status: OPEN_STATUSES as ("requested" | "processing")[] },
+    { select: ["id"], take: 1 }
+  )
+
+  const entries = await service.listPayableCommissionEntries({ affiliate_id: affiliateId, period_to: now })
+  const draft = buildPayout(entries, { exact: true })
+  const amount = draft ? draft.amount : MathBN.convert(0)
+  const entry_ids = draft?.entry_ids ?? []
+
+  // กฎ 3: period_from = created_at ต่ำสุดของ entry ในคำขอ
+  const [first] = entry_ids.length
+    ? await service.listAffiliateCommissionEntries(
+        { id: entry_ids },
+        { select: ["created_at"], order: { created_at: "ASC" }, take: 1 }
+      )
+    : []
+
+  return {
+    enabled: container.hasRegistration(XENDIT_PAYOUT_MODULE) && fee !== null,
+    amount: money(amount),
+    fee,
+    net_amount: fee === null ? null : money(MathBN.sub(amount, fee)),
+    currency_code: draft?.currency ?? WITHDRAWAL_CURRENCY,
+    minimum: WITHDRAWAL_MINIMUM,
+    payout_ready: isXenditPayoutReady(affiliate.payout_info),
+    destination_hint: toDestinationHint(affiliate.payout_info),
+    open_payout_id: open?.id ?? null,
+    entry_ids,
+    period_from: first ? new Date(first.created_at) : now,
+    period_to: now,
+  }
+}
+
+export type RequestAffiliateWithdrawalInput = {
+  affiliate_id: string
+  /** ค่าที่ portal แสดงก่อนยืนยัน (กฎ 5) */
+  expected_amount: string
+  expected_fee: string
+}
+
+const invalid = (code: string, message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message, code)
+const conflict = (code: string, message: string) => new MedusaError(MedusaError.Types.CONFLICT, message, code)
+
+/** กฎ 5: ตรวจตามลำดับ (อ่านอย่างเดียว — รันใต้ lock ก่อนเขียน payout ซึ่งเป็น step สุดท้าย) */
+export const validateWithdrawalStep = createStep(
+  "validate-withdrawal",
+  async (input: RequestAffiliateWithdrawalInput, { container }) => {
+    const quote = await quoteWithdrawal(container, input.affiliate_id)
+
+    if (!quote.enabled || quote.fee === null || quote.net_amount === null) {
+      throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, "Withdrawals are not available")
+    }
+    if (!quote.payout_ready) {
+      throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, "Payout information is not ready for transfer")
+    }
+    if (quote.open_payout_id) {
+      throw conflict(AFFILIATE_WITHDRAWAL_IN_PROGRESS, "A withdrawal request is already in progress")
+    }
+    if (!MathBN.eq(quote.amount, input.expected_amount) || !MathBN.eq(quote.fee, input.expected_fee)) {
+      throw conflict(
+        AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED,
+        `Withdrawable amount changed: amount ${quote.amount}, fee ${quote.fee}`
+      )
+    }
+    if (quote.currency_code !== WITHDRAWAL_CURRENCY) {
+      throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, "Withdrawals are only available in THB")
+    }
+    if (MathBN.lt(quote.amount, WITHDRAWAL_MINIMUM)) {
+      throw invalid(AFFILIATE_WITHDRAWAL_BELOW_MINIMUM, `Minimum withdrawal is ${WITHDRAWAL_MINIMUM}`)
+    }
+    if (MathBN.gt(quote.net_amount, WITHDRAWAL_MAXIMUM_NET)) {
+      throw invalid(AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM, `Maximum net withdrawal is ${WITHDRAWAL_MAXIMUM_NET}`)
+    }
+
+    return new StepResponse({
+      affiliate_id: input.affiliate_id,
+      period_from: quote.period_from,
+      period_to: quote.period_to,
+      amount: quote.amount,
+      currency: quote.currency_code,
+      entry_ids: quote.entry_ids,
+      method: "xendit" as const,
+      status: "requested" as const,
+      fee: quote.fee,
+      net_amount: quote.net_amount,
+      requested_at: quote.period_to,
+    })
+  }
+)
+
+export const requestAffiliateWithdrawalWorkflow = createWorkflow(
+  "request-affiliate-withdrawal",
+  function (input: RequestAffiliateWithdrawalInput) {
+    const key = transform({ input }, ({ input }) => withdrawalLockKey(input.affiliate_id))
+    acquireLockStep({ key, timeout: 5, ttl: 30 })
+
+    const draft = validateWithdrawalStep(input)
+    // step สุดท้ายที่เขียน (compensation ลบแถว — ของเดิม)
+    const payout = createAffiliatePayoutStep(draft)
+
+    releaseLockStep({ key })
+    return new WorkflowResponse(payout)
+  }
+)

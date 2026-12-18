@@ -5,3 +5,15 @@ export const AFFILIATE_STATUS_CHANGED = "AFFILIATE_STATUS_CHANGED"
 // 400 INVALID_DATA (spec 05 กฎ 45): code คำสงวนตอน POST /affiliate/register — ไม่ใช่ 409 จึงไม่อยู่ใน BUSINESS_CONFLICT_CODES
 // CORE-84 (spec 01 กฎข้อ 140, ADR-028): storefront ตัดสินจาก code นี้แทนข้อความ
 export const AFFILIATE_CODE_RESERVED = "AFFILIATE_CODE_RESERVED"
+
+// spec 12 (XP-4, ADR-028) — affiliate ขอถอนผ่าน Xendit: 400 INVALID_DATA
+// กฎ 3, 19, 22: ปิดการถอน (ไม่ตั้ง XENDIT_SECRET_KEY / ยังไม่ตั้งค่าธรรมเนียม) หรือสกุลของ entry ไม่ใช่ thb
+export const AFFILIATE_WITHDRAWAL_UNAVAILABLE = "AFFILIATE_WITHDRAWAL_UNAVAILABLE"
+// กฎ 7: payout_info ยังไม่พร้อมโอนผ่าน Xendit
+export const AFFILIATE_PAYOUT_INFO_REQUIRED = "AFFILIATE_PAYOUT_INFO_REQUIRED"
+// กฎ 4: ยอดขอถอน < ฿500 / ยอดสุทธิ > 2,000,000
+export const AFFILIATE_WITHDRAWAL_BELOW_MINIMUM = "AFFILIATE_WITHDRAWAL_BELOW_MINIMUM"
+export const AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM = "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM"
+// 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 5: มีคำขอ requested/processing ค้าง / ยอดหรือค่าธรรมเนียมเปลี่ยนจากที่แสดง
+export const AFFILIATE_WITHDRAWAL_IN_PROGRESS = "AFFILIATE_WITHDRAWAL_IN_PROGRESS"
+export const AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED = "AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED"

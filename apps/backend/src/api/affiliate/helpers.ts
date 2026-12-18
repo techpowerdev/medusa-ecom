@@ -60,3 +60,33 @@ export const PORTAL_PROGRAM_FIELDS = [
   "cap_per_order",
   "hold_days",
 ]
+
+// field ของ payout ที่ affiliate เห็น (spec 05 AC-32: ไม่มี reference/entry_ids; spec 12 กฎ 18: เพิ่ม method/fee/net_amount/failure_code/requested_at
+// — ไม่มี destination, xendit_*, rejection_reason)
+export const PORTAL_PAYOUT_FIELDS = [
+  "id",
+  "affiliate_id",
+  "amount",
+  "currency",
+  "period_from",
+  "period_to",
+  "status",
+  "method",
+  "fee",
+  "net_amount",
+  "failure_code",
+  "requested_at",
+  "paid_at",
+  "created_at",
+]
+
+export const refetchPortalPayout = async (id: string, scope: MedusaContainer) => {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+  const {
+    data: [payout],
+  } = await query.graph(
+    { entity: "affiliate_payout", fields: PORTAL_PAYOUT_FIELDS, filters: { id } },
+    { throwIfKeyNotFound: true }
+  )
+  return payout
+}
