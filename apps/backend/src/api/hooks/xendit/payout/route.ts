@@ -10,6 +10,8 @@ import { applyXenditPayoutStatusWorkflow } from "../../../../workflows/affiliate
 // แต่ตรวจ x-callback-token แบบ constant time ก่อนทำอะไร; สถานะตัดสินจาก GET ใน workflow ไม่ใช่ payload; ทางนี้ไม่ส่ง create (กฎ 12c)
 // ไม่ log body ของ webhook (กฎ 17)
 
+// ตรวจ body เองใน handler (asId) แทน zod ผ่าน validateAndTransformBody ของ middlewares.ts โดยตั้งใจ: middleware รันก่อน handler
+// = ก่อนตรวจ x-callback-token → request ที่ไม่มี token จะได้ 400 (บอกรูปร่าง body ที่ระบบรับ) แทน 401 ขัดกฎ 13a; body ผิดรูปหลังผ่าน token → ignored
 type XenditWebhookBody = { data?: { payout_id?: unknown; reference_id?: unknown } }
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,255}$/

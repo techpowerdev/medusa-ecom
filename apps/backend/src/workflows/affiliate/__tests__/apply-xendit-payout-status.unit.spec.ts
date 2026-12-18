@@ -34,13 +34,46 @@ describe("planXenditTransition (กฎ 14)", () => {
 
   it.each([
     ["paid", "SUCCEEDED"],
-    ["paid", "FAILED"],
     ["failed", "FAILED"],
-    ["failed", "SUCCEEDED"],
+    ["failed", "EXPIRED"],
+    ["reversed", "REVERSED"],
+  ])("%s + %s → ไม่เปลี่ยน ไม่ alert (ซ้ำ/สลับลำดับ = no-op)", (current, status) => {
+    expect(planXenditTransition(current, { status, failure_code: null })).toEqual({})
+  })
+
+  // XP-6b (กฎ 14, 15)
+  it("processing + FAILED/INSUFFICIENT_BALANCE → failed + alert insufficient_balance", () => {
+    expect(planXenditTransition("processing", { status: "FAILED", failure_code: "INSUFFICIENT_BALANCE" })).toEqual({
+      status: "failed",
+      xendit_status: "FAILED",
+      failure_code: "INSUFFICIENT_BALANCE",
+      alert: "insufficient_balance",
+    })
+  })
+
+  it("paid + REVERSED → reversed + alert reversed (entry คง paid — Q-XP-4 = ก)", () => {
+    expect(planXenditTransition("paid", { status: "REVERSED", failure_code: null })).toEqual({
+      status: "reversed",
+      xendit_status: "REVERSED",
+      alert: "reversed",
+    })
+  })
+
+  it("failed + SUCCEEDED → ไม่เปลี่ยน + alert duplicate_risk (entry ถูกคืนแล้ว)", () => {
+    expect(planXenditTransition("failed", { status: "SUCCEEDED", failure_code: null })).toEqual({ alert: "duplicate_risk" })
+  })
+
+  it.each([
     ["requested", "SUCCEEDED"],
+    ["requested", "ACCEPTED"],
     ["rejected", "FAILED"],
     ["draft", "SUCCEEDED"],
-  ])("%s + %s → ไม่เปลี่ยน (ซ้ำ/สลับลำดับ = no-op; alert ของคู่ผิดปกติอยู่ใน XP-6b)", (current, status) => {
-    expect(planXenditTransition(current, { status, failure_code: null })).toEqual({})
+    ["paid", "FAILED"],
+    ["paid", "ROUTING"],
+    ["failed", "REVERSED"],
+    ["reversed", "SUCCEEDED"],
+    ["processing", "REVERSED"],
+  ])("%s + %s (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status", (current, status) => {
+    expect(planXenditTransition(current, { status, failure_code: null })).toEqual({ alert: "unexpected_status" })
   })
 })
