@@ -1,6 +1,6 @@
 # ADR-050 affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit Payouts (module ของเราเอง, แอดมินอนุมัติทุกรายการ)
 
-สถานะ: proposed (planner 2026-12-19 — รวมคำตัดสิน owner 2026-12-19 ข้อ 1–4 แล้ว; รอ owner ยอมรับ)
+สถานะ: proposed (planner 2026-12-19 — รวมคำตัดสิน owner 2026-12-19 ข้อ 1–4 และ Q-XP-2..5 + แก้ตาม review #842 แล้ว; รอ owner ยอมรับ)
 เกี่ยวข้อง: spec 12 (`docs/spec/12-affiliate-xendit-payout.md`), spec 05 (กฎ 5, 8, 19, 25, Q5, Q8, Q18, Q20), ADR-005 (payout แบบ manual), ADR-010 (prod guard),
 ADR-028 (error code), ADR-048 (pattern provider ภายนอก + mock ใน CI)
 branch: งานทั้งหมดอยู่บน `feature/xendit-payout` (owner 2026-12-19) — merge เข้า develop เมื่อ owner สั่งเท่านั้น
@@ -40,11 +40,12 @@ branch: งานทั้งหมดอยู่บน `feature/xendit-payout`
 - payout เก็บ `amount` (ยอดขอถอน = Σ entry ตามกฎ 19), `fee`, `net_amount = amount − fee` (MathBN) — entry ทั้งหมดเป็น `paid` เต็มจำนวนเมื่อโอนสำเร็จ;
   ค่าธรรมเนียมไม่ใช่ entry ใหม่ใน ledger (กฎ 5 ไม่เปลี่ยน) โอนไป Xendit = `net_amount`; ร้านจ่ายค่าธรรมเนียมจริงให้ Xendit จากยอดคงเหลือ
 - ที่มาของค่าธรรมเนียม:
-  1. **[แนะนำ]** ค่าคงที่ใน env `AFFILIATE_WITHDRAWAL_FEE_THB` (ตั้งตามราคาในสัญญา Xendit) — แสดงก่อนยืนยันได้แน่นอน, test ได้, ไม่มี API ค่าธรรมเนียม local payout
-     ใน docs ที่พบ (quote ของ v3 ใช้กับ FX), ราคาเปลี่ยน = แก้ env + restart; production ต้องตั้งเมื่อเปิด Xendit (guard)
-  2. ตั้งใน admin — ต้องมีที่เก็บ setting ใหม่ (model/route/UI) เพื่อค่าที่เปลี่ยนนานครั้ง — over-engineering ตอนนี้
+  1. ค่าคงที่ใน env — planner เสนอ แต่ owner ไม่เลือก (เปลี่ยนราคาต้องแก้ env + restart)
+  2. **[เลือก — owner Q-XP-2 = ข, 2026-12-19]** ตั้งในหน้า admin แก้ได้เฉพาะแอดมิน ค่าใน `[0, 500)` — ที่เก็บ: `store.metadata.affiliate_withdrawal_fee` ของ Store module
+     (ร้านเดียว; บันทึกผ่าน `updateStoresWorkflow` ของ Medusa โดยคง key อื่น) ผ่าน route `POST /admin/affiliate/settings` ที่ตรวจช่วงค่า — ไม่สร้าง model/module setting ใหม่
+     (ในโปรเจกต์ยังไม่มีที่เก็บ setting อื่น; ข้อห้าม 1/3) ฝั่งอ่านตรวจซ้ำ ค่าผิด (เช่นถูกแก้ผ่านหน้า Store ของ Medusa) = "ยังไม่ตั้ง" → ปิดการถอน
   3. ดึงจาก Xendit ต่อรายการ — ไม่มี endpoint ที่ยืนยันได้ และค่าธรรมเนียมที่รู้หลังโอนแสดงก่อนยืนยันไม่ได้
-  ค่าที่ snapshot ลง payout ตอนขอ (เปลี่ยน env ภายหลังไม่กระทบรายการที่ขอแล้ว); โอนล้ม/ถูก reject → ไม่เก็บค่าธรรมเนียม (entry กลับมาถอนใหม่ได้เต็ม)
+  ค่าที่ snapshot ลง payout ตอนขอ (เปลี่ยนค่าภายหลังไม่กระทบรายการที่ขอแล้ว; คำขอส่ง `expected_fee` กันค่าเปลี่ยนระหว่างดู); โอนล้ม/ถูก reject → ไม่เก็บค่าธรรมเนียม (entry กลับมาถอนใหม่ได้เต็ม)
 
 ### D4 ข้อมูลบัญชีรับเงิน
 1. **[เลือก]** ขยาย `payout_info` JSON เดิม (แอดมินกรอกเหมือนเดิม — spec 05 Q5/Q18) เพิ่ม `account_type` (`BANK_ACCOUNT` ค่าเริ่มต้น | `MOBILE_NO` | `NATIONAL_ID` — ค่าที่ Xendit
@@ -59,22 +60,29 @@ entry กลับมาถอนได้, แอดมินแก้ข้อ
 - idempotency key ของ Xendit = `payout.id` และ `reference_id` = `payout.id`; ปลายทางที่ส่งถูก snapshot ลง `payout.destination` ครั้งแรกที่อนุมัติและไม่เปลี่ยนอีก →
   ส่งซ้ำ (retry/อนุมัติซ้ำหลัง compensation/job กู้) ได้ body เดิมเสมอ → Xendit คืน payout เดิม
 - lock: ทุก workflow ที่เปลี่ยนสถานะ payout แบบ Xendit ถือ `affiliate-payout:<affiliate_id>` แล้ว `affiliate-payout-paid:<payout_id>` (ลำดับตายตัวของ spec 05 กฎ 25, step แยก — LINE-N1)
-- webhook เป็นแค่ตัวกระตุ้น: ตรวจ `x-callback-token` แล้วอ่านสถานะจริงจาก `GET /v3/payouts/{id}` ก่อนเปลี่ยนสถานะ (กันลำดับสลับ/payload ปลอมที่หลุด token) — state machine เดินหน้าอย่างเดียว
+- webhook เป็นแค่ตัวกระตุ้น: ตรวจ `x-callback-token` แล้วอ่านสถานะจริงจาก `GET /v3/payouts/{data.payout_id}` ก่อนเปลี่ยนสถานะ (กันลำดับสลับ/payload ปลอมที่หลุด token) — state machine เดินหน้าอย่างเดียว
+- **การส่ง create ซ้ำมีเพดาน (review #842)**: Xendit v3 ไม่มี endpoint ค้นด้วย `reference_id` (มีแค่ create / get by id / cancel) ดังนั้นเมื่อ approve ได้ผลไม่แน่ชัด (timeout/5xx หลัง Xendit รับแล้ว)
+  เราไม่รู้ id: (ก) webhook ใช้ `data.payout_id` → `GET` → ตรวจ `reference_id`/ยอด/สกุล → เก็บ id **ไม่ส่ง create**; (ข) job ส่ง create ซ้ำ (key/body เดิม) ได้เฉพาะภายใน `XENDIT_RESEND_WINDOW`
+  นับจาก `approved_at` = 1 ชม. (ระวังไว้ก่อน — ต้องต่ำกว่าอายุ idempotency key ที่ยืนยันใน XP-11) เลยเพดาน → หยุดส่ง + ops alert ให้แอดมินค้นใน dashboard ของ Xendit แล้วผูก id
+  หรือยืนยันว่าไม่มีรายการผ่าน admin API `resolve` — ไม่พึ่งอายุ key ที่ไม่รู้ค่า
+- `409 DUPLICATE_ERROR` ถือเป็น "ผลไม่แน่ชัด + เสี่ยงจ่ายซ้ำ" (ไม่คืนเป็น `requested`) เพราะแปลว่ามี payout ของ key นี้อยู่แล้ว
 - job กู้ทุก 15 นาทีสำหรับ `processing` ที่ค้าง (webhook หาย/timeout ตอนสร้าง)
 
 ### D6 ไม่มีบัญชี Xendit (owner 2026-12-19 ข้อ 4)
 - ทุก task พัฒนาและทดสอบกับ `tools/xendit-mock/server.mjs` (แบบ `tools/line-mock`) ที่ทำตามสัญญาใน docs (v3 + idempotency + test scenarios + webhook)
 - การแปลง payout → request ของ Xendit อยู่ฟังก์ชันเดียว (`toXenditPayoutRequest`) และรายการ `bank_code` อยู่ค่าคงที่เดียว → ส่วนที่ต้องแก้หลังเจอ test mode จริงแคบ
-- **เงื่อนไขก่อน merge `feature/xendit-payout` → develop**: XP-M1 (manual, owner มีบัญชีแล้ว) ทดสอบกับ Xendit test mode จริง — โอน THB เข้าบัญชีธนาคาร + PromptPay เบอร์มือถือ,
-  webhook จริง, ยืนยัน field บังคับ/รหัสธนาคาร/`routing_type` และอายุ idempotency key — ผลต่างจาก mock ต้องแก้ใน PR ก่อน merge; และเพิ่ม go-live checklist "โอนจริงยอดต่ำสุด 1 รายการ"
+- **เงื่อนไขก่อน merge `feature/xendit-payout` → develop**: XP-11 (manual, owner มีบัญชีแล้ว) ทดสอบกับ Xendit test mode จริง — โอน THB เข้าบัญชีธนาคาร + PromptPay เบอร์มือถือ/เลขบัตร,
+  webhook จริง, ยืนยัน field บังคับ/รหัสธนาคาร/`routing_type` และอายุ idempotency key (≥ `XENDIT_RESEND_WINDOW`) — ผลต่างจาก mock ต้องแก้ใน PR ก่อน merge; และเพิ่ม go-live checklist "โอนจริงยอดต่ำสุด 1 รายการ"
+  (ใช้ id `XP-11` เพราะ `TASK_ID` ของ `e2e/support/evidence-rules.ts` ไม่รับ `XP-M1` — review #842)
 
 ## ผลที่ตามมา
 + ทาง manual เดิม (draft → mark paid / cancel) ไม่เปลี่ยน; ทางใหม่ใช้ `affiliate_payout` ตัวเดิม → portal/รายงานเห็นรายการเดียวกัน
 + ไม่มี infra ใหม่ (ใช้ Locking, scheduled job, Notification สำหรับ ops alert เดิม); dependency ใหม่ = none
-− เงินออกจริง: ความผิดพลาดของรหัสธนาคาร/field บังคับจะเห็นตอน XP-M1 เท่านั้น (mock ตรวจได้แค่ตาม docs)
-− `REVERSED` หลัง `paid` (ธนาคารตีกลับ) — entry เป็น `paid` แล้ว ย้อนไม่ได้ตามกฎ 5 → v1 แจ้ง ops และแอดมินจัดการเอง (spec 12 Open question)
+− เงินออกจริง: ความผิดพลาดของรหัสธนาคาร/field บังคับจะเห็นตอน XP-11 เท่านั้น (mock ตรวจได้แค่ตาม docs)
+− `REVERSED` หลัง `paid` (ธนาคารตีกลับ) — owner Q-XP-4 = ก: payout `reversed` + แจ้ง ops แอดมินจัดการเอง entry คง `paid` (กฎ 5 ของ spec 05 ไม่เปลี่ยน)
 − เก็บเลขบัญชีเต็มใน `payout.destination` (เพื่อส่งซ้ำได้ body เดิม) — ความอ่อนไหวเท่า `payout_info` เดิม: ไม่ออก portal, admin API แสดงแบบ mask, ไม่ลง log
-− spec 05 Q5 (portal ไม่ส่งข้อมูลบัญชีเลย) — ถ้า owner ยอมให้แสดงแบบ mask ก่อนยืนยัน ต้องบันทึกเป็นข้อยกเว้น (spec 12 Open question)
+− spec 05 Q5 (portal ไม่ส่งข้อมูลบัญชีเลย) — owner Q-XP-3 = ก: ข้อยกเว้นเดียว = ธนาคาร/"พร้อมเพย์" + 4 ตัวท้ายใน `GET /affiliate/me/withdrawable` เพื่อแสดงใน dialog ยืนยัน
+− payout ที่ผลไม่แน่ชัดเกินเพดานส่งซ้ำต้องมีคนตรวจใน dashboard ของ Xendit (เกิดเมื่อ timeout + webhook ไม่มาใน 1 ชม.) — ยอมรับเพื่อไม่เสี่ยงโอนซ้ำ
 
 ## แหล่งอ้างอิง (เข้าถึง 2026-12-19)
 - Payout coverage: https://docs.xendit.co/docs/overview-payouts-coverage.md · Thailand: https://docs.xendit.co/docs/payouts-thailand
@@ -82,5 +90,5 @@ entry กลับมาถอนได้, แอดมินแก้ข้อ
 - Webhook v3: https://docs.xendit.co/apidocs/payout-v3-webhook.md · Handling webhooks (`x-callback-token`, ลำดับสลับ): https://docs.xendit.co/docs/handling-webhooks.md
 - Webhook retry: https://docs.xendit.co/apidocs/webhook-behavior.md · Status lifecycle: https://docs.xendit.co/docs/payout-status-lifecycle.md
 - Test scenarios: https://docs.xendit.co/docs/test-scenarios-payouts.md · บัญชีต่อประเทศ/ยอดคงเหลือต้องพอ: https://help.xendit.co/hc/en-us/articles/360028006891-Can-I-send-Disbursement-via-API-
-- รายการรหัสธนาคารไทยแบบเก่า (v2, `TH_` prefix — ใช้เป็นค่าเริ่มต้นของ mock เท่านั้น ต้องยืนยันใน XP-M1): https://docs.xendit.co/xendisburse/channel-codes/
+- รายการรหัสธนาคารไทยแบบเก่า (v2, `TH_` prefix — ใช้เป็นค่าเริ่มต้นของ mock เท่านั้น ต้องยืนยันใน XP-11): https://docs.xendit.co/xendisburse/channel-codes/
 - Medusa integrations: https://medusajs.com/integrations · npm: https://registry.npmjs.org/-/v1/search?text=medusa%20xendit
