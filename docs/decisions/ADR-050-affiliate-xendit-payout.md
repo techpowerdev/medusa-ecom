@@ -41,9 +41,12 @@ branch: งานทั้งหมดอยู่บน `feature/xendit-payout`
   ค่าธรรมเนียมไม่ใช่ entry ใหม่ใน ledger (กฎ 5 ไม่เปลี่ยน) โอนไป Xendit = `net_amount`; ร้านจ่ายค่าธรรมเนียมจริงให้ Xendit จากยอดคงเหลือ
 - ที่มาของค่าธรรมเนียม:
   1. ค่าคงที่ใน env — planner เสนอ แต่ owner ไม่เลือก (เปลี่ยนราคาต้องแก้ env + restart)
-  2. **[เลือก — owner Q-XP-2 = ข, 2026-12-19]** ตั้งในหน้า admin แก้ได้เฉพาะแอดมิน ค่าใน `[0, 500)` — ที่เก็บ: `store.metadata.affiliate_withdrawal_fee` ของ Store module
-     (ร้านเดียว; บันทึกผ่าน `updateStoresWorkflow` ของ Medusa โดยคง key อื่น) ผ่าน route `POST /admin/affiliate/settings` ที่ตรวจช่วงค่า — ไม่สร้าง model/module setting ใหม่
-     (ในโปรเจกต์ยังไม่มีที่เก็บ setting อื่น; ข้อห้าม 1/3) ฝั่งอ่านตรวจซ้ำ ค่าผิด (เช่นถูกแก้ผ่านหน้า Store ของ Medusa) = "ยังไม่ตั้ง" → ปิดการถอน
+  2. **[เลือก — owner Q-XP-2 = ข, 2026-12-19]** ตั้งในหน้า admin แก้ได้เฉพาะแอดมิน ค่าใน `[0, 500)` ผ่าน `POST /admin/affiliate/settings`
+     ที่เก็บ (owner 2026-12-19 รอบสอง — **ไม่ใช้ `store.metadata`** เพราะข้อมูลอาจหาย: หน้า Store ของ Medusa ส่ง metadata ทั้งก้อน `updateStoresStep` 2.23.1 ไม่ merge):
+     - **[เลือก]** model ใหม่ `AffiliateSetting` ใน module `affiliate` เดิม — **ตารางแถวเดียว** (`scope` unique ค่า `"global"`) column ชนิดตรง `withdrawal_fee: bigNumber` + `updated_by`;
+       แก้ใต้ lock `affiliate-settings` แบบ upsert; อ่านผ่าน service ของ affiliate ใน step (module เดียวกัน)
+     - key/value (`key`, `value` text) — ไม่เลือก: เงินต้องเก็บเป็น string แล้ว parse เอง เสีย type `bigNumber`/MathBN และยังมี setting แค่ตัวเดียว (ห้าม over-engineering)
+     - module setting ใหม่ — ไม่เลือก: มีผู้ใช้ที่เดียว
   3. ดึงจาก Xendit ต่อรายการ — ไม่มี endpoint ที่ยืนยันได้ และค่าธรรมเนียมที่รู้หลังโอนแสดงก่อนยืนยันไม่ได้
   ค่าที่ snapshot ลง payout ตอนขอ (เปลี่ยนค่าภายหลังไม่กระทบรายการที่ขอแล้ว; คำขอส่ง `expected_fee` กันค่าเปลี่ยนระหว่างดู); โอนล้ม/ถูก reject → ไม่เก็บค่าธรรมเนียม (entry กลับมาถอนใหม่ได้เต็ม)
 

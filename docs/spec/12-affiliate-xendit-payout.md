@@ -14,7 +14,8 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
 4. **ยังไม่มีบัญชี Xendit** → พัฒนา/ทดสอบด้วย Xendit จำลอง (`tools/xendit-mock`) ทั้งในเครื่องและ CI; ทดสอบกับ Xendit test mode จริงเป็นขั้น manual **XP-11 ก่อน merge
    `feature/xendit-payout` → develop** + รายการใน go-live checklist (กฎ 21)
 5. งานทั้งหมดบน `feature/xendit-payout`: PR ย่อยเปิดเข้า branch นี้ (CI รันกับ `feature/**` แล้ว — `ci.yml`); รวมเข้า develop เมื่อ owner สั่งเท่านั้น
-6. **Q-XP-2 = (ข) ค่าธรรมเนียมตั้งในหน้า admin** (ไม่ใช่ env) แก้ได้เฉพาะแอดมิน ค่าใน `[0, 500)` payout snapshot ค่า ณ ตอนขอถอน — เก็บใน `store.metadata` ของ Store module (กฎ 22)
+6. **Q-XP-2 = (ข) ค่าธรรมเนียมตั้งในหน้า admin** (ไม่ใช่ env) แก้ได้เฉพาะแอดมิน ค่าใน `[0, 500)` payout snapshot ค่า ณ ตอนขอถอน — **เก็บในตารางใหม่ `affiliate_setting` ของ module `affiliate`** ไม่ใช้ `store.metadata` (owner 2026-12-19 รอบสอง: metadata อาจหาย
+   เช่นถูกหน้า Store ของ Medusa เขียนทับ) (กฎ 22)
 7. **Q-XP-3 = (ก)** dialog ยืนยันของ portal แสดงปลายทางแบบ mask (ธนาคาร/PromptPay + 4 ตัวท้าย) — ข้อยกเว้นของ spec 05 Q5 (กฎ 6)
 8. **Q-XP-4 = (ก)** `REVERSED` หลังโอนสำเร็จ → payout `reversed` + แจ้ง ops แอดมินจัดการเอง entry คง `paid` (กฎ 14, 15)
 9. **Q-XP-5 = (ก)** ปลายทาง = บัญชีธนาคาร + PromptPay เบอร์มือถือ + PromptPay เลขบัตรประชาชน (กฎ 7)
@@ -34,7 +35,7 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
 |---|---|---|
 | โอนเงินออกให้บุคคลที่สาม | ไม่มี — Payment Module/provider (`payment-stripe`) ผูกกับ payment collection ของ order, refund คืนวิธีจ่ายเดิมเท่านั้น | **custom** module `xendit-payout` (ADR-050 D1) |
 | plugin Xendit | ไม่มีใน medusajs.com/integrations และ npm (2026-12-19) | — |
-| ที่เก็บค่าตั้งของร้าน (ค่าธรรมเนียมถอน) | Store module: `store.metadata` + `updateStoresWorkflow` (core-flows; seed ใช้อยู่แล้ว `src/scripts/seed.ts`); ร้านเดียว | **use** — key `affiliate_withdrawal_fee` ผ่าน route ของเราที่ตรวจช่วงค่า (กฎ 22); ไม่สร้าง model/module setting ใหม่ (ในโปรเจกต์ยังไม่มีที่เก็บ setting อื่น) |
+| ที่เก็บค่าตั้งของร้าน (ค่าธรรมเนียมถอน) | Store module มี `store.metadata` แต่หน้า Store ของ Medusa ส่ง metadata ทั้งก้อน (`updateStoresStep` 2.23.1 ไม่ merge) → key ของเราหายได้ | **custom** — model `AffiliateSetting` แถวเดียวใน module `affiliate` เดิม (กฎ 22, ADR-050 D3) ไม่สร้าง module ใหม่ |
 | ledger/payout/entry ที่จ่ายได้ | module `affiliate` ของเรา: `listPayableCommissionEntries` (กฎ 19), `buildPayout` (Q8) | **extend** — สถานะ/field ใหม่ของ `affiliate_payout` (กฎ 2), ผลรวมแบบ BigNumber (กฎ 3) |
 | lock | Locking module + `acquireLockStep`/`releaseLockStep` | use as-is — key `affiliate-payout:<affiliate_id>` → `affiliate-payout-paid:<payout_id>` (spec 05 กฎ 25) |
 | route ไม่ผ่าน auth ของ Medusa สำหรับ webhook | custom API route นอก `/store`,`/admin` (`src/api/hooks/...`) | custom route `POST /hooks/xendit/payout` ยืนยันด้วย `x-callback-token` (กฎ 13) |
@@ -60,16 +61,23 @@ net_amount?: bigNumber       // xendit: amount − fee (MathBN); manual = null
 destination?: json           // snapshot ปลายทางครั้งแรกที่อนุมัติ ไม่เปลี่ยนอีก (กฎ 8) — { account_type, bank_code?, account_number, account_name }
 xendit_payout_id?: text (unique where not null), xendit_status?: text, failure_code?: text, rejection_reason?: text
 requested_at?: dateTime, approved_at?: dateTime, approved_by?: text   // admin user id ("system" สงวนไว้สำหรับโหมดอัตโนมัติในอนาคต)
+resend_stopped_at?: dateTime // ตั้งเมื่อหยุดส่ง create ซ้ำ (กฎ 16b: 401/403/404 ตอนส่งซ้ำ หรือเลยเพดาน) — ตั้งแล้ว job ไม่ส่ง create อีก และ resolve ได้ทันที (16c)
 index (method, status, updated_at)
 ```
 `payout_info` (JSON เดิมของ `affiliate`, ไม่มี migration): เพิ่ม key ไม่บังคับ `account_type` (`BANK_ACCOUNT` | `MOBILE_NO` | `NATIONAL_ID`, ไม่มี = `BANK_ACCOUNT`) และ `bank_code` (กฎ 7)
-`store.metadata.affiliate_withdrawal_fee` (Store module ของ Medusa, ไม่มี migration): string ทศนิยม ≤ 2 ตำแหน่ง (เช่น `"15"`, `"12.50"`) (กฎ 22)
+`affiliate_setting` (model ใหม่ `AffiliateSetting` ใน module `affiliate`, migration ใหม่; `MedusaService({ …, AffiliateSetting })` — key ตรงชื่อ model + test `query.graph` entity `affiliate_setting`) (กฎ 22):
+```
+id: model.id({ prefix: "affset" }).primaryKey()
+scope: text unique, default "global"   // แถวเดียวทั้งร้าน — unique กันแถวที่สองระดับ DB แม้ lock ถูกข้าม
+withdrawal_fee?: bigNumber             // null = ยังไม่ตั้ง → ปิดการถอน
+updated_by?: text                      // admin user id ที่บันทึกล่าสุด; updated_at/created_at ของ model
+```
 
 ## Workflows (name, steps, compensation)
 ทุก workflow ที่เปลี่ยนสถานะ payout แบบ `xendit` (ยกเว้น request ที่ยังไม่มี payout): `getAffiliatePayoutAffiliateStep` (อ่านไม่ถือ lock — ของเดิม) → `acquireLockStep(affiliate-payout:<affiliate_id>)` →
 `acquireLockStep(affiliate-payout-paid:<payout_id>)` (สอง step แยก — LINE-N1) → … → `releaseLockStep` × 2
-- `update-affiliate-settings` (admin): `validateWithdrawalFeeStep` (กฎ 22) → `updateStoresWorkflow` ของ Medusa (as step) ด้วย metadata = metadata เดิมทั้งก้อน + key ใหม่ (ไม่ทับ key อื่น)
-  — compensation ของ Medusa
+- `update-affiliate-settings` (admin): `acquireLockStep(affiliate-settings)` → `upsertAffiliateSettingStep` (หาแถว `scope = "global"` → ไม่มีสร้าง / มีแก้ `withdrawal_fee` + `updated_by`;
+  compensation: สร้างใหม่ → ลบแถว, แก้ → คืนค่าเดิม) → `releaseLockStep` — ค่าเดิมซ้ำ = ผลเดิม (idempotent); แถวที่สองชน unique `scope` → error ไม่ใช่แถวซ้ำ
 - `request-affiliate-withdrawal` (portal): lock `affiliate-payout:<affiliate_id>` → `validateWithdrawalStep` (กฎ 3–5, 7, 19, 22 อ่านอย่างเดียว) → `createAffiliatePayoutStep` เดิม
   (`method: "xendit"`, `status: "requested"`, `fee`, `net_amount`, `requested_at`; compensation ลบแถว — ของเดิม) → release
 - `approve-affiliate-withdrawal` (admin; `approved_by` เป็น input — กฎ 10): สอง lock → `validateApprovableStep` (กฎ 9) → `markWithdrawalProcessingStep` (`processing`, `approved_at`, `approved_by`,
@@ -165,12 +173,12 @@ index (method, status, updated_at)
     `stuck` (`processing` เกิน 48 ชม.) — เนื้อหามีแค่ payout id, affiliate id, `failure_code`/สถานะ/เหตุ (ไม่มีเลขบัญชี/ชื่อบัญชี)
 16. job `xendit-payout-reconcile` ทุก 15 นาที — payout `xendit` + `processing` ที่ `updated_at` เก่ากว่า 10 นาที ทีละรายการ (ขอ lock ไม่ได้ → ข้ามรอบนี้ แบบ spec 05 กฎ 32a):
     (a) มี `xendit_payout_id` → `apply-xendit-payout-status` (GET อย่างเดียว);
-    (b) ไม่มี id และ `now − approved_at < XENDIT_RESEND_WINDOW` (ค่าคงที่ในโค้ด **1 ชม.** จนกว่า XP-11 ยืนยันอายุ idempotency key — ต้องต่ำกว่าอายุ key ที่ยืนยันแล้วเสมอ) → `resend-xendit-payout`
+    (b) ไม่มี id, `resend_stopped_at = null` และ `now − approved_at < XENDIT_RESEND_WINDOW` (ค่าคงที่ในโค้ด **1 ชม.** จนกว่า XP-11 ยืนยันอายุ idempotency key — ต้องต่ำกว่าอายุ key ที่ยืนยันแล้วเสมอ) → `resend-xendit-payout`
         (key/body เดิม — Xendit คืน payout เดิมถ้ารับไปแล้ว); ผลไม่แน่ชัดอีก → รอรอบถัดไป; **400** (validation ของ body เดิมทุกตัวอักษร — ถ้าครั้งแรกเข้าแล้วจะได้ payout เดิมไม่ใช่ 400) → `failed` + `failure_code = XENDIT_<error_code>`;
-        **401/403/404 ในทางส่งซ้ำ → ห้าม `failed`** (ไม่ได้พิสูจน์ว่า Xendit ไม่มีรายการ — คืน entry แล้วอาจโอนซ้ำ) → คง `processing`, หยุดส่งซ้ำ + ops alert `unconfirmed` → แอดมินใช้ resolve (16c);
+        **401/403/404 ในทางส่งซ้ำ → ห้าม `failed`** (ไม่ได้พิสูจน์ว่า Xendit ไม่มีรายการ — คืน entry แล้วอาจโอนซ้ำ) → คง `processing`, ตั้ง `resend_stopped_at = now` (หยุดส่งซ้ำถาวร แม้ยังไม่ครบเพดาน) + ops alert `unconfirmed` → แอดมินใช้ resolve (16c);
         (ทาง approve ครั้งแรกตามกฎ 11 คงเดิม — ยังไม่เคยส่งสำเร็จ จึงคืน `requested` ได้);
-        ไม่มี id และเลยเพดาน → **ไม่ส่ง create** + ops alert `unconfirmed` ครั้งเดียว ("ตรวจใน dashboard ของ Xendit ด้วย reference_id = payout id แล้วใช้ resolve") — payout คง `processing` (entry ยังถูกจอง);
-    (c) resolve (admin API, เฉพาะ `processing` + `xendit_payout_id = null` + เลยเพดาน ไม่งั้น 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE`): `{ xendit_payout_id }` → `apply-xendit-payout-status` (ตรวจตามกฎ 13b
+        ไม่มี id และเลยเพดาน (หรือ `resend_stopped_at` ตั้งแล้ว) → **ไม่ส่ง create**, ตั้ง `resend_stopped_at` ถ้ายังว่าง + ops alert `unconfirmed` ครั้งเดียว ("ตรวจใน dashboard ของ Xendit ด้วย reference_id = payout id แล้วใช้ resolve") — payout คง `processing` (entry ยังถูกจอง);
+    (c) resolve (admin API, เฉพาะ `processing` + `xendit_payout_id = null` + (เลยเพดาน **หรือ** `resend_stopped_at` ตั้งแล้ว) ไม่งั้น 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE`): `{ xendit_payout_id }` → `apply-xendit-payout-status` (ตรวจตามกฎ 13b
         ไม่ตรง → 400 `XENDIT_PAYOUT_MISMATCH`); `{ not_found_at_xendit: true }` → `failed` + `failure_code = NOT_FOUND_AT_XENDIT` (แอดมินยืนยันว่าไม่มีรายการใน dashboard); runbook ใน `production.md` (XP-10)
 17. PII: เลขบัญชีเต็มอยู่ได้เฉพาะ `payout_info`, `payout.destination` และ request ที่ส่ง Xendit — ห้ามอยู่ใน log, ops alert, error message, response ของ portal และ response admin ของ payout (mask เหลือ 4 ตัวท้าย);
     ไม่ log body ของ Xendit (request/response/webhook)
@@ -179,11 +187,11 @@ index (method, status, updated_at)
 20. prod guard (ADR-010): `NODE_ENV=production` + `XENDIT_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS=true` → throw ตอนบูต; ตั้ง `XENDIT_SECRET_KEY` แต่ขาด `XENDIT_WEBHOOK_TOKEN` → throw ตอนบูต (ทุก env);
     `check:go-live` FAIL เมื่อ key ไม่ขึ้นต้น `xnd_production_`, ตั้ง `XENDIT_API_BASE_URL`, key ตั้งแต่ขาด token, หรือ key ตั้งแต่ค่าธรรมเนียม (กฎ 22) ยังไม่ตั้ง
 21. ก่อน merge `feature/xendit-payout` → develop: XP-11 ผ่าน (ผลใน `docs/evidence/affiliate-xendit/XP-11/REPORT.md`) และ `production.md` มี go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง"
-22. ค่าธรรมเนียมถอน (Q-XP-2 = ข): เก็บที่ `store.metadata.affiliate_withdrawal_fee` ของร้าน (store แถวเดียวของ Medusa) — แก้ได้ผ่าน `POST /admin/affiliate/settings` เท่านั้น (admin auth):
-    string ทศนิยม ≤ 2 ตำแหน่ง, `0 ≤ ค่า < 500` ไม่งั้น 400 `invalid_data`; บันทึกด้วย `updateStoresWorkflow` โดยคง key อื่นของ `metadata` เดิมครบ; ฝั่งอ่านตรวจซ้ำ — `utils/withdrawal-fee.ts` เป็น pure parse/validate เท่านั้น (ไม่ resolve service ของ Store module
-    จากใน module `affiliate`); การอ่าน `store.metadata` ทำใน step/route ผ่าน `query.graph` (entity `store`) —
-    ค่าว่าง/ผิดรูปแบบ/นอกช่วง (เช่นถูกแก้ผ่านหน้า Store ของ Medusa) = "ยังไม่ตั้ง" → `enabled=false`, POST withdrawals → 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE` + log warn
-    `affiliate_withdrawal_fee_invalid`; payout snapshot ค่า ณ ตอนขอ — เปลี่ยนค่าภายหลังไม่กระทบ payout ที่ขอแล้ว
+22. ค่าธรรมเนียมถอน (Q-XP-2 = ข, ที่เก็บตาม owner 2026-12-19 รอบสอง): `affiliate_setting.withdrawal_fee` (bigNumber) แถว `scope = "global"` — แก้ได้ผ่าน `POST /admin/affiliate/settings`
+    เท่านั้น (admin auth; `updated_by` = `req.auth_context.actor_id`): body เป็น string ทศนิยม ≤ 2 ตำแหน่ง, `0 ≤ ค่า < 500` (เทียบด้วย `MathBN`) ไม่งั้น 400 `invalid_data` และค่าเดิมไม่เปลี่ยน;
+    แก้พร้อมกันถือ lock `affiliate-settings` (ผลสุดท้าย = request ที่ได้ lock ทีหลัง ไม่มีแถวซ้ำ); อ่านผ่าน service ของ `affiliate` ใน step (module เดียวกัน) — ไม่มีแถวหรือ `withdrawal_fee = null`
+    = "ยังไม่ตั้ง" → `enabled=false`, POST withdrawals → 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE`; ค่าที่อ่านได้นอกช่วง (แก้ DB ตรง) ถือว่ายังไม่ตั้ง + log warn `affiliate_withdrawal_fee_invalid`;
+    `request-affiliate-withdrawal` อ่านค่าใต้ lock `affiliate-payout:<affiliate_id>` แล้วเทียบ `expected_fee` (กฎ 5); payout snapshot ค่า ณ ตอนขอ — เปลี่ยนค่าภายหลังไม่กระทบ payout ที่ขอแล้ว
 
 ## Acceptance criteria (Given/When/Then, numbered)
 - AC-373 (XP-1, กฎ 11, 17) unit `src/modules/xendit-payout/__tests__/client.unit.spec.ts` (mock `fetch`): `createPayout` ยิง `POST {base}/v3/payouts` header `authorization: Basic base64(key + ":")`,
@@ -202,9 +210,11 @@ index (method, status, updated_at)
   AC-19, AC-20, AC-28 ของ spec 05 ผ่านโดยไม่แก้ค่าที่คาด; `POST /admin/affiliate/affiliates/:id` `payout_info` แบบ bank + `bank_code` ในรายการ → 200; `bank_code` นอกรายการ → 400, `MOBILE_NO` + `"0812345678"` → 200 /
   `"812345678"` → 400, `NATIONAL_ID` เลข check digit ถูก → 200 / ผิด → 400, PromptPay + `bank_code` → 400; AC-46 เดิมผ่าน; unit `isXenditPayoutReady` ครบทุกแขนงของกฎ 7 (แถวเดิมไม่มี `bank_code` → false);
   unit `buildPayout` ของ entry `0.1 × 3` + `0.2` ได้ยอด BigNumber `= 0.5` (`MathBN.eq`) และทางถอนไม่เรียก `toNumber()` (static grep ในไฟล์ workflow ถอน)
-- AC-377 (XP-3b, กฎ 22) integration http `affiliate-settings.spec.ts`: `GET /admin/affiliate/settings` ตอนยังไม่ตั้ง → `{ withdrawal_fee: null }`; ตั้ง `store.metadata.other = "x"` ไว้ก่อน แล้ว POST `"15"` → 200
-  และ `GET` ได้ `"15"`, `store.metadata.other` ยัง `"x"`; `"0"`, `"499.99"` → 200; `"500"`, `"-1"`, `"1.234"`, `"abc"`, `15` (number) → 400 และค่าเดิมไม่เปลี่ยน; ไม่มี token admin → 401;
-  ตั้ง `metadata.affiliate_withdrawal_fee = "900"` ตรงผ่าน Store API ของ Medusa → `GET /affiliate/me/withdrawable` `enabled=false` และมี log warn `affiliate_withdrawal_fee_invalid`
+- AC-377 (XP-3b, กฎ 22) integration http `affiliate-settings.spec.ts`: `GET /admin/affiliate/settings` ตอนยังไม่ตั้ง → `{ withdrawal_fee: null }`; POST `"15"` → 200, `GET` ได้ `"15"`,
+  `query.graph({ entity: "affiliate_setting" })` มี 1 แถว `scope = "global"`, `updated_by` = admin id; POST `"20"` → ยัง 1 แถว ค่า 20; `"0"`, `"499.99"` → 200; `"500"`, `"-1"`, `"1.234"`, `"abc"`, `15` (number)
+  → 400 และค่าเดิมไม่เปลี่ยน; ไม่มี token admin → 401; POST พร้อมกัน 2 ครั้ง (`"10"`, `"12"`) → ทั้งคู่ 200, มี 1 แถว ค่าเป็นหนึ่งในสองค่า; แก้ `withdrawal_fee` ใน DB เป็น 900 ตรง →
+  `GET /affiliate/me/withdrawable` `enabled=false` และมี log warn `affiliate_withdrawal_fee_invalid`; แก้ metadata ของ store ผ่าน `POST /admin/stores/:id` → ค่าธรรมเนียมไม่เปลี่ยน; unit: ชื่อ method
+  `listAffiliateSettings`/`updateAffiliateSettings` มีใน service (key ของ `MedusaService` ตรงชื่อ model)
 - AC-378 (XP-4, กฎ 3–6) integration http `affiliate-withdrawal-request.spec.ts` (ค่าธรรมเนียม `"15"`): Ann `active` มี entry approved ฿300 + ฿250 (+ reversed ของ line ที่ approved −฿20) และ payout_info
   bank `bank_code` ในรายการ เลข `1234567890` → `GET /affiliate/me/withdrawable` = `{ enabled: true, amount: 530, fee: 15, net_amount: 515, minimum: 500, payout_ready: true, open_payout_id: null,
   destination_hint: { label: <ชื่อไทยของธนาคาร>, account_last4: "7890" } }` (ตัวเลขเทียบ `MathBN`); POST `{ expected_amount: "530", expected_fee: "15" }` → 200 payout `method=xendit`, `status=requested`,
@@ -231,10 +241,11 @@ index (method, status, updated_at)
   `paid` + mock `REVERSED` → `reversed`, entry คง `paid`, alert `reversed` 1 รายการ (webhook ซ้ำไม่เพิ่ม); `FAILED`/`INSUFFICIENT_BALANCE` → alert `insufficient_balance`; `failed` + GET `SUCCEEDED` → ไม่เปลี่ยน
   + alert `duplicate_risk` ที่ข้อความมีคำว่าเสี่ยงจ่ายซ้ำ; spy transport ของ winston (แบบ `line-email-request.spec.ts`) + notification ที่สร้าง: ไม่มีเลขบัญชี/ชื่อบัญชีของ Ann ตลอดทั้งไฟล์ test
 - AC-384 (XP-7, กฎ 16) integration (เรียก job ตรง, ควบคุมเวลา): (1) `processing` มี id + mock `SUCCEEDED` → `paid`; (2) ไม่มี id, `approved_at` 30 นาทีก่อน (เก่ากว่า 10 นาที) → job ส่ง create ซ้ำ
-  ด้วย key เดิม (mock มี payout 1 รายการต่อ key) แล้วได้ id + สถานะตาม mock; (3) ไม่มี id, `approved_at` 2 ชม.ก่อน → **mock นับ create เพิ่ม 0**, payout ยัง `processing`, alert `unconfirmed` 1 ครั้ง (รัน job ซ้ำไม่เพิ่ม);
+  ด้วย key เดิม (mock มี payout 1 รายการต่อ key) แล้วได้ id + สถานะตาม mock; (3) ไม่มี id, `approved_at` 2 ชม.ก่อน → **mock นับ create เพิ่ม 0**, payout ยัง `processing` + `resend_stopped_at` ไม่ว่าง, alert `unconfirmed` 1 ครั้ง (รัน job ซ้ำไม่เพิ่ม);
   (4) `updated_at` < 10 นาที → ไม่แตะ; (5) lock ถูกถือ → ข้ามและจบ < 10 วิ; (6) `processing` อายุ > 48 ชม. → alert `stuck` 1 ครั้งต่อ payout; (7) resolve `{ xendit_payout_id }` ของรายการใน (3) → ผูก id + สถานะตาม GET,
-  id ที่ reference ไม่ตรง → 400 `XENDIT_PAYOUT_MISMATCH`; `{ not_found_at_xendit: true }` → `failed` + `NOT_FOUND_AT_XENDIT` และ entry ถอนใหม่ได้; resolve payout ที่ยังในเพดานหรือมี id แล้ว → 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE`;
-  (8) ไม่มี id ภายในเพดาน + mock ตอบ create ซ้ำด้วย 401/403/404 (ผ่าน `fail-next`) → payout ยัง `processing`, entry ยังถูกจอง (withdrawable ไม่เพิ่ม), alert `unconfirmed` 1 ครั้ง และรอบถัดไปไม่ส่ง create อีก;
+  id ที่ reference ไม่ตรง → 400 `XENDIT_PAYOUT_MISMATCH`; `{ not_found_at_xendit: true }` → `failed` + `NOT_FOUND_AT_XENDIT` และ entry ถอนใหม่ได้; resolve payout ที่ยังในเพดานและ `resend_stopped_at = null` หรือมี id แล้ว → 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE`;
+  (8) ไม่มี id ภายในเพดาน + mock ตอบ create ซ้ำด้วย 401/403/404 (ผ่าน `fail-next`) → payout ยัง `processing`, `resend_stopped_at` ไม่ว่าง, entry ยังถูกจอง (withdrawable ไม่เพิ่ม), alert `unconfirmed` 1 ครั้ง และรันรอบถัดไป (ยังไม่ครบ 1 ชม.) mock นับ create เพิ่ม 0;
+  resolve payout นี้ทันที (ยังไม่ครบ 1 ชม.) ด้วย `{ not_found_at_xendit: true }` → 200 `failed`; อีก payout ที่ถูกหยุดแบบเดียวกัน resolve ด้วย `{ xendit_payout_id }` ที่ reference ตรง → ผูก id + สถานะตาม GET;
   mock ตอบ 400 → `failed` + `failure_code = XENDIT_<error_code>`;
   unit: `XENDIT_RESEND_WINDOW` = 1 ชม. และมี comment อ้าง XP-11
 - AC-385 (XP-8a, กฎ 7, 22) e2e admin `e2e/xp-8a-payout-settings.spec.ts` (`lng=en`, `loginAdmin`): ส่วน "Withdrawal fee" แสดง "Not set" → edit ใส่ `15` → save (dblclick = 1 request) → `affiliate-withdrawal-fee` แสดง 15
@@ -250,7 +261,7 @@ index (method, status, updated_at)
   ข้อความไทยว่ายอดเปลี่ยน + ยอดใหม่หลัง refresh ข้อมูล; `failed` + `INVALID_DESTINATION` → แถวแสดง "ข้อมูลบัญชีไม่ถูกต้อง"; unit Vitest: render การ์ดด้วย response mock `amount 530 / fee 15 / net_amount 999`
   → แสดง ฿999 (ใช้ค่าจาก API ไม่คำนวณเอง) และ `enabled=false` ไม่ render การ์ด
 - AC-389 (XP-10, กฎ 16c, 20, 21) static backend unit `src/__tests__/xendit-ops-docs.unit.spec.ts`: `docs/ops/production.md` มีหัวข้อ "Xendit payout" ที่มีชื่อ env ทั้ง 3, URL webhook `/hooks/xendit/payout`, event `v3_payout.*`,
-  คำเตือน `XENDIT_API_BASE_URL` ห้ามตั้งบน staging/prod, ขั้นตั้งค่าธรรมเนียมในหน้า admin + คำเตือนว่าหน้า Store ของ Medusa ลบ key `affiliate_withdrawal_fee` ได้ (ปิดการถอน → ตั้งใหม่), runbook payout `unconfirmed` (ค้นใน dashboard ด้วย reference → `POST …/resolve`) และ go-live ข้อใหม่ "โอนถอนจริง";
+  คำเตือน `XENDIT_API_BASE_URL` ห้ามตั้งบน staging/prod, ขั้นตั้งค่าธรรมเนียมในหน้า admin, runbook payout `unconfirmed` (ค้นใน dashboard ด้วย reference → `POST …/resolve`) และ go-live ข้อใหม่ "โอนถอนจริง";
   `check:go-live` FAIL เมื่อ key ตั้งแต่ยังไม่ตั้งค่าธรรมเนียม; `ops-runbook.unit.spec.ts` เดิมผ่าน
 
 ## Non-functional (concurrency, idempotency, scale, observability)
@@ -279,7 +290,7 @@ Xendit จริงไม่ถูกเรียกใน CI เลย (ไม�
 | XP-1 | module `xendit-payout` (client `fetch` create/get + `toXenditPayoutRequest` + `banks.ts`) + ลงทะเบียนตาม env + guard/`check:go-live` (env) + `.env.example` | `src/modules/xendit-payout/**`, `medusa-config.ts`, `src/lib/prod-guards.ts`, `src/scripts/check-go-live.ts`, `.env.example`, unit | ~200 + ~180 test | AC-373, AC-374 | ADR-050 accepted, PR spec นี้ | — |
 | XP-2 | Xendit จำลอง `tools/xendit-mock/server.mjs` + helper integration | `tools/xendit-mock/server.mjs`, `integration-tests/helpers/xendit.ts`, unit contract | ~250 + ~120 test | AC-375 | PR spec นี้ (∥ XP-1) | — |
 | XP-3 | data model payout (สถานะ/field ใหม่ + migration + index) + SQL กฎ 2 + `buildPayout` BigNumber + validator `payout_info` + `isXenditPayoutReady` + admin GET mask | `src/modules/affiliate/models/payout.ts`, `migrations/`, `service.ts`, `utils/{payout,payout-info}.ts`, `src/api/admin/affiliate/validators.ts`, admin payouts route, integration | ~180 + ~200 test | AC-376 | XP-1 (`XENDIT_TH_BANK_CODES`) — ∥ XP-2 | — |
-| XP-3b | ค่าตั้งค่าธรรมเนียม: `GET/POST /admin/affiliate/settings` + workflow `update-affiliate-settings` (`updateStoresWorkflow`) + step อ่านค่าผ่าน `query.graph` + util parse/validate + `check:go-live` ข้อค่าธรรมเนียม | `src/workflows/affiliate/affiliate-settings.ts`, `src/api/admin/affiliate/settings/route.ts`, `src/api/admin/affiliate/{middlewares,validators}.ts`, `src/modules/affiliate/utils/withdrawal-fee.ts` (pure — ไม่ resolve Store module), `check-go-live.ts`, integration | ~120 + ~150 test | AC-377 | PR spec นี้ (∥ XP-1/2/3; ชนไฟล์ ตัวที่ merge ทีหลัง sync: `check-go-live.ts` กับ XP-1, `src/api/admin/affiliate/validators.ts` กับ XP-3) | — |
+| XP-3b | ค่าธรรมเนียมถอน: model `AffiliateSetting` (แถวเดียว `scope` unique) + migration + key ใน `MedusaService` + workflow `update-affiliate-settings` (lock + upsert) + `GET/POST /admin/affiliate/settings` + `check:go-live` ข้อค่าธรรมเนียม | `src/modules/affiliate/models/affiliate-setting.ts` (ใหม่), `src/modules/affiliate/migrations/` (ใหม่), `src/modules/affiliate/service.ts`, `src/modules/affiliate/utils/withdrawal-fee.ts` (parse/validate), `src/workflows/affiliate/affiliate-settings.ts`, `src/api/admin/affiliate/settings/route.ts`, `src/api/admin/affiliate/{middlewares,validators}.ts`, `src/scripts/check-go-live.ts`, integration (`query.graph`) | ~150 + ~180 test | AC-377 | **XP-3** (แตะ `service.ts`, `migrations/` + `.snapshot-affiliate.json`, admin `validators.ts` เดียวกัน — migration ต้องสร้างต่อจากของ XP-3 จึงไม่ทำขนาน); `check-go-live.ts` ชนกับ XP-1 (ตัวหลัง sync) | — |
 | XP-4 | portal API: `GET /affiliate/me/withdrawable`, `POST /affiliate/me/withdrawals` + workflow `request-affiliate-withdrawal` + allow-list payouts + error codes | `src/workflows/affiliate/affiliate-withdrawal.ts` (ใหม่), `src/api/affiliate/me/{withdrawable,withdrawals}/route.ts`, `src/api/affiliate/{middlewares,validators}.ts`, `me/payouts/route.ts`, `modules/affiliate/errors.ts`, integration | ~220 + ~180 test (ถ้าเกินแยก allow-list + AC-379 เป็น XP-4b) | AC-378, AC-379 | XP-3, XP-3b | — |
 | XP-5a | workflow approve + `sendXenditPayoutStep` + `POST …/approve` | `affiliate-withdrawal.ts`, `src/api/admin/affiliate/payouts/[id]/approve/route.ts`, admin middlewares, integration | ~180 + ~200 test | AC-380 | XP-1, XP-2, XP-4 | — |
 | XP-5b | workflow reject + `POST …/reject` + guard method ของ mark-paid/cancel (กฎ 1) | `affiliate-withdrawal.ts`, `payouts/[id]/reject/route.ts`, `affiliate-payout.ts`, admin validators, integration | ~100 + ~150 test | AC-381 | XP-4 (∥ XP-5a; ชน `affiliate-withdrawal.ts`/middlewares ตัวหลัง sync) | — |
@@ -289,9 +300,9 @@ Xendit จริงไม่ถูกเรียกใน CI เลย (ไม�
 | XP-8a | admin: ส่วนค่าธรรมเนียม + drawer ข้อมูลรับเงิน (account type + bank code) | `src/admin/components/affiliate/{withdrawal-fee-section,payout-info-drawer}.tsx`, `src/admin/routes/affiliate/page.tsx`, `src/admin/lib/affiliate.ts`, i18n `ecom-affiliate` en/th, e2e | ~220 + ~150 test | AC-385 | XP-3, XP-3b (∥ XP-4..7) | ✓ |
 | XP-8b | admin: ตาราง Payouts สถานะใหม่ + Approve/Reject | `payouts-table.tsx`, `reject-prompt.tsx` (ใหม่ แบบ `mark-paid-prompt.tsx`), `lib/affiliate.ts`, i18n, e2e, `ci.yml` (เริ่ม mock ใน e2e — ตัวแรกที่ต้องใช้) | ~250 + ~150 test | AC-386 | XP-5a, XP-5b (∥ XP-6/7); ชน `lib/affiliate.ts`/i18n/`page.tsx` กับ XP-8a (ตัวหลัง sync) | ✓ |
 | XP-9 | portal: การ์ดถอน + dialog (ปลายทาง mask) + สถานะไทยในแถว payout | `app/[countryCode]/(main)/affiliate/payouts/page.tsx`, `modules/affiliate/components/withdraw-card/**` (ใหม่), `lib/data/affiliate-portal.ts`, ESLint path ไทย, Vitest, e2e | ~250 + ~150 test | AC-387, AC-388 | XP-4, XP-6a, XP-8b (`ci.yml` เริ่ม mock) | ✓ |
-| XP-10 | เอกสาร ops: `production.md` หัวข้อ Xendit + runbook `unconfirmed`/resolve + คำเตือนว่าแก้ metadata จากหน้า Store ของ Medusa (`updateStoresStep` 2.23.1 ส่ง metadata ตรงไม่ merge) ลบ key ค่าธรรมเนียมได้ → ระบบปิดการถอน (ล้มแบบปลอดภัย) → ตั้งใหม่ในหน้าตั้งค่า affiliate + go-live ข้อใหม่ | `docs/ops/production.md`, static unit | ~80 + ~60 test | AC-389 | XP-7, XP-3b (∥ XP-8/9) | — |
+| XP-10 | เอกสาร ops: `production.md` หัวข้อ Xendit + runbook `unconfirmed`/resolve + ขั้นตั้งค่าธรรมเนียมในหน้า admin + go-live ข้อใหม่ | `docs/ops/production.md`, static unit | ~80 + ~60 test | AC-389 | XP-7, XP-3b (∥ XP-8/9) | — |
 | XP-11 | **manual (owner + session หลัก)** — Xendit test mode จริง: โอน THB เข้าบัญชีธนาคาร + PromptPay mobile/national ID, webhook จริงถึง `/hooks/xendit/payout`, ยืนยัน field บังคับ/รหัสธนาคาร/`routing_type`/**อายุ idempotency key (≥ `XENDIT_RESEND_WINDOW`)**/ค่าธรรมเนียมจริง; ส่วนต่างจาก mock → PR แก้ `toXenditPayoutRequest`/`banks.ts`/mock/เพดานก่อน; evidence `docs/evidence/affiliate-xendit/XP-11/REPORT.md` | — | — | กฎ 21 | XP-1..10 + Q-XP-1 (บัญชี Xendit) | ✓ |
-ลำดับ: (XP-1 ∥ XP-2 ∥ XP-3b) → XP-3 → XP-4 → (XP-5a ∥ XP-5b) → XP-6a → XP-6b → XP-7; XP-8a หลัง XP-3 + XP-3b; XP-8b หลัง XP-5a + XP-5b; XP-9 หลัง XP-6a + XP-8b; XP-10 หลัง XP-7 ·
+ลำดับ: (XP-1 ∥ XP-2) → XP-3 → XP-3b → XP-4 → (XP-5a ∥ XP-5b) → XP-6a → XP-6b → XP-7; XP-8a หลัง XP-3 + XP-3b; XP-8b หลัง XP-5a + XP-5b; XP-9 หลัง XP-6a + XP-8b; XP-10 หลัง XP-7 ·
 XP-11 = ประตูก่อน merge เข้า develop · integration หนัก (XP-3..7) — จำกัดพร้อมกันตามเครื่อง · port ของ mock ต่อ agent ต้องไม่ซ้ำ (helper ใช้ port ว่าง)
 
 ## Open questions (เรียงตามที่ block งาน)
