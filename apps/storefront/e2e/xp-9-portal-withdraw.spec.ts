@@ -1,0 +1,304 @@
+import { APIRequestContext, Page } from "@playwright/test"
+import crypto from "node:crypto"
+import { Client } from "pg"
+
+import { WITHDRAW_ERROR_MESSAGES } from "../src/modules/affiliate/components/withdraw-card/messages"
+import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
+import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/medusa"
+import { isServerAction } from "./support/server-action"
+import { THAI, expectThai } from "./support/thai-text"
+
+// XP-9 (spec 12 กฎ 3–6, 14; AC-387, AC-388): การ์ดถอนในหน้า Payouts ของ portal — ยอดจาก API, dialog ยืนยันพร้อมปลายทางแบบ mask,
+// กันกดซ้ำ, ยอดเปลี่ยนระหว่างเปิด dialog (409) และป้ายสถานะไทยของแถว payout
+// backend ต้องตั้ง XENDIT_SECRET_KEY (module xendit_payout ลงทะเบียน → `enabled`) — คำขอถอนไม่เรียก Xendit
+// สถานะหลังอนุมัติ (processing/paid/failed) ตั้งใน DB ตรง: approve (XP-5a) และ webhook (XP-6a) ยังไม่ merge ใน feature branch
+// — เปลี่ยนเป็น approve ผ่าน admin API + mock `SUCCEEDED` เมื่อ XP-6a/XP-8b merge (follow-up ใน PR)
+// เลขบัญชีเป็นเลขปลอม และไม่อยู่ใน title ของ step (กฎ 17)
+test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-9" }, viewport: { width: 375, height: 812 } })
+
+const DAY = 24 * 60 * 60 * 1000
+const BANK_ACCOUNT = "1234567890"
+
+/** ค่าธรรมเนียม 15 (ค่าเดียวกับ XP-8a — ตั้งซ้ำได้) */
+async function setFee(request: APIRequestContext, admin: Headers) {
+  await ok(
+    await request.post(`${BACKEND_URL}/admin/affiliate/settings`, { headers: admin, data: { withdrawal_fee: "15" } }),
+    "ตั้งค่าธรรมเนียม"
+  )
+}
+
+async function createProgram(request: APIRequestContext, admin: Headers) {
+  const { program } = await ok(
+    await request.post(`${BACKEND_URL}/admin/affiliate/programs`, {
+      headers: admin,
+      data: {
+        name: `E2E XP-9 ${crypto.randomBytes(3).toString("hex")}`,
+        starts_at: new Date(Date.now() - 30 * DAY).toISOString(),
+        ends_at: new Date(Date.now() + DAY).toISOString(),
+        commission_value: 10,
+        // variant ที่ไม่มีจริง: ไม่แย่งการ์ดสินค้าของ e2e อื่น
+        scope: { variant_ids: [`variant_e2e_xp9_${crypto.randomBytes(3).toString("hex")}`] },
+        status: "published",
+      },
+    }),
+    "สร้างโปรแกรม"
+  )
+  return program.id as string
+}
+
+/** affiliate active + payout_info ธนาคารที่พร้อมโอน (กฎ 7) เมื่อ `ready` */
+async function affiliateWithBalance(
+  request: APIRequestContext,
+  admin: Headers,
+  programId: string,
+  amounts: string[],
+  { ready = true }: { ready?: boolean } = {}
+) {
+  const who = await createActiveAffiliate(request, admin, { prefix: "e2e-xp9" })
+  if (ready) {
+    await ok(
+      await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${who.id}`, {
+        headers: admin,
+        data: {
+          payout_info: { bank_name: "กสิกรไทย", account_name: "E2E XP-9", account_number: BANK_ACCOUNT, bank_code: "TH_KBANK" },
+        },
+      }),
+      "ตั้งข้อมูลรับเงิน"
+    )
+  }
+  const entryIds: string[] = []
+  for (const amount of amounts) {
+    entryIds.push(await insertApprovedEntry(who.id, programId, `order_e2e_xp9_${crypto.randomBytes(6).toString("hex")}`, new Date(Date.now() - DAY), amount))
+  }
+  return { ...who, entryIds }
+}
+
+async function db<T>(fn: (client: Client) => Promise<T>) {
+  const client = new Client({ connectionString: process.env.DATABASE_URL })
+  await client.connect()
+  try {
+    return await fn(client)
+  } finally {
+    await client.end()
+  }
+}
+
+/** payout xendit ล่าสุดของ affiliate */
+const latestPayoutId = (affiliateId: string) =>
+  db(async (c) => {
+    const { rows } = await c.query(
+      `select id from affiliate_payout where affiliate_id = $1 and method = 'xendit' and deleted_at is null order by created_at desc limit 1`,
+      [affiliateId]
+    )
+    return rows[0]?.id as string | undefined
+  })
+
+/**
+ * จำลองผลของ approve (XP-5a) + webhook (XP-6a) ใน DB ตาม state machine กฎ 14 — paid: entry approved → paid; failed: entry คืนตามกฎ 2
+ */
+async function setPayoutState(payoutId: string, status: "processing" | "paid" | "failed", failureCode?: string) {
+  await db(async (c) => {
+    await c.query(
+      `update affiliate_payout set status = $2, failure_code = $3, paid_at = coalesce($4, paid_at),
+         approved_at = coalesce(approved_at, now()), updated_at = now() where id = $1`,
+      [payoutId, status, failureCode ?? null, status === "paid" ? new Date() : null]
+    )
+    if (status === "paid") {
+      await c.query(
+        `update affiliate_commission_entry set status = 'paid', updated_at = now()
+           where id = any((select entry_ids from affiliate_payout where id = $1)::text[]) and status = 'approved'`,
+        [payoutId]
+      )
+    }
+  })
+}
+
+async function login(page: Page, who: { email: string; password: string }) {
+  await page.goto(`/${CC}/affiliate/login`)
+  await page.getByTestId("affiliate-login-email").fill(who.email)
+  await page.getByTestId("affiliate-login-password").fill(who.password)
+  await page.getByTestId("affiliate-login-submit").click()
+  await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate(\\?|$)`))
+}
+
+const noHorizontalOverflow = async (page: Page) =>
+  expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+      message: "หน้าไม่ล้นแนวนอน",
+    })
+    .toBeLessThanOrEqual(0)
+
+/** รอ animation ของ dialog (overlay อยู่นอก content) จบก่อนถ่าย evidence */
+const animationsDone = (page: Page) =>
+  page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
+
+/** server action ขอถอน (body มี expected_amount) */
+const isWithdrawAction = (request: Parameters<typeof isServerAction>[0]) =>
+  isServerAction(request, (body) => body.includes("expected_amount"))
+
+test("AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว", async ({
+  page,
+  request,
+  step,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  const admin = await adminHeaders(request)
+  await setFee(request, admin)
+  const programId = await createProgram(request, admin)
+  const ann = await affiliateWithBalance(request, admin, programId, ["300", "230"])
+  const card = page.getByTestId("affiliate-withdraw-card")
+  const dialog = page.getByTestId("affiliate-withdraw-confirm")
+  const row = page.getByTestId("affiliate-payout-row")
+
+  await step("หน้า Payouts (375): การ์ดแสดงยอดถอนได้ ฿530, ค่าธรรมเนียม ฿15, ยอดเข้าบัญชี ฿515 จาก API", async () => {
+    await login(page, ann)
+    await page.goto(`/${CC}/affiliate/payouts`)
+    await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿530")
+    await expect(card.getByTestId("affiliate-withdraw-fee")).toHaveText("฿15")
+    await expect(card.getByTestId("affiliate-withdraw-net")).toHaveText("฿515")
+    await expect(card).toHaveText(THAI)
+    await noHorizontalOverflow(page)
+    await evidence("01-withdraw-card-375")
+  })
+
+  await step("กดขอถอน → dialog แสดงสามยอด + ปลายทางแบบ mask (4 ตัวท้าย) ไม่มีเลขเต็ม", async () => {
+    await card.getByTestId("affiliate-withdraw-button").click()
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByTestId("affiliate-withdraw-confirm-amount")).toHaveText("฿530")
+    await expect(dialog.getByTestId("affiliate-withdraw-confirm-fee")).toHaveText("฿15")
+    await expect(dialog.getByTestId("affiliate-withdraw-confirm-net")).toHaveText("฿515")
+    await expect(dialog.getByTestId("affiliate-withdraw-destination")).toHaveText("กสิกรไทย •••• 7890")
+    expect(await page.locator("body").textContent()).not.toContain(BANK_ACCOUNT)
+    await expect(dialog).toHaveText(THAI)
+    await noHorizontalOverflow(page)
+    await animationsDone(page)
+    await evidence("02-withdraw-confirm-375")
+  })
+
+  await step("ยืนยันด้วย dblclick → ส่งคำขอครั้งเดียว → แถวใหม่ 'รอแอดมินอนุมัติ' + การ์ดแสดง notice คำขอค้าง", async () => {
+    const actions: string[] = []
+    page.on("request", (req) => {
+      if (isWithdrawAction(req)) actions.push(req.postData() ?? "")
+    })
+    await dialog.getByTestId("affiliate-withdraw-submit").dblclick()
+    await expect(dialog).toBeHidden({ timeout: 30_000 })
+    await expect(row).toHaveCount(1)
+    await expect(row.getByTestId("affiliate-payout-status")).toHaveText("รอแอดมินอนุมัติ")
+    await expect(row.getByTestId("affiliate-payout-fee")).toHaveText("฿15")
+    await expect(row.getByTestId("affiliate-payout-net")).toHaveText("฿515")
+    await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "in_progress")
+    await expect(card.getByTestId("affiliate-withdraw-button")).toHaveCount(0)
+    await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿0")
+    await expect(card.getByTestId("affiliate-withdraw-net")).toHaveCount(0)
+    expect(actions).toHaveLength(1)
+    // ส่ง string ที่แสดงกลับตรงตัว (กฎ 5)
+    expect(JSON.parse(actions[0])).toEqual([{ expected_amount: "530", expected_fee: "15" }])
+    await expectThai(page, ["affiliate-withdraw-notice", "affiliate-payout-status"])
+    await noHorizontalOverflow(page)
+    await evidence("03-withdraw-requested-375")
+  })
+
+  await step("อนุมัติแล้ว (processing) → reload แถวเป็น 'กำลังโอน'; โอนสำเร็จ (paid) → 'โอนแล้ว'", async () => {
+    const payoutId = await latestPayoutId(ann.id)
+    expect(payoutId, "มี payout xendit ของ Ann").toBeTruthy()
+    await setPayoutState(payoutId!, "processing")
+    await page.reload()
+    await expect(row.getByTestId("affiliate-payout-status")).toHaveText("กำลังโอน")
+    await setPayoutState(payoutId!, "paid")
+    await page.reload()
+    await expect(row.getByTestId("affiliate-payout-status")).toHaveText("โอนแล้ว")
+    // entry ถูกจ่ายแล้ว → ยอดถอนได้ 0 ต่ำกว่าขั้นต่ำ
+    await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "below_minimum")
+  })
+
+  await step("desktop 1280: การ์ดและตารางไม่ล้นแนวนอน", async () => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(card).toBeVisible()
+    await noHorizontalOverflow(page)
+    await evidence("04-withdraw-paid-desktop")
+  })
+})
+
+test("AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง", async ({
+  page,
+  browser,
+  request,
+  step,
+  evidence,
+}) => {
+  test.setTimeout(150_000)
+  const admin = await adminHeaders(request)
+  await setFee(request, admin)
+  const programId = await createProgram(request, admin)
+  const card = page.getByTestId("affiliate-withdraw-card")
+  const dialog = page.getByTestId("affiliate-withdraw-confirm")
+  const row = page.getByTestId("affiliate-payout-row")
+
+  await step("ยอด ฿499.99 → notice ต่ำกว่าขั้นต่ำ ไม่มีปุ่ม", async () => {
+    const low = await affiliateWithBalance(request, admin, programId, ["400", "99.99"])
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 } })
+    const other = await context.newPage()
+    try {
+      await login(other, low)
+      await other.goto(`/${CC}/affiliate/payouts`)
+      const lowCard = other.getByTestId("affiliate-withdraw-card")
+      await expect(lowCard.getByTestId("affiliate-withdraw-amount")).toHaveText("฿499.99")
+      await expect(lowCard.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "below_minimum")
+      await expect(lowCard.getByTestId("affiliate-withdraw-notice")).toHaveText(THAI)
+      await expect(lowCard.getByTestId("affiliate-withdraw-button")).toHaveCount(0)
+    } finally {
+      await context.close()
+    }
+  })
+
+  await step("ไม่มีข้อมูลบัญชีที่พร้อม → notice ติดต่อร้าน ไม่มีปุ่ม", async () => {
+    const noInfo = await affiliateWithBalance(request, admin, programId, ["600"], { ready: false })
+    await login(page, noInfo)
+    await page.goto(`/${CC}/affiliate/payouts`)
+    await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "payout_info")
+    await expect(card.getByTestId("affiliate-withdraw-notice")).toContainText("ติดต่อร้าน")
+    await expect(card.getByTestId("affiliate-withdraw-button")).toHaveCount(0)
+  })
+
+  const carl = await affiliateWithBalance(request, admin, programId, ["530"])
+
+  await step("เปิด dialog แล้วยอดเปลี่ยน (entry ใหม่ ฿100) → ยืนยัน → ข้อความยอดเปลี่ยน + dialog แสดงยอดใหม่ ฿630", async () => {
+    await page.context().clearCookies()
+    await login(page, carl)
+    await page.goto(`/${CC}/affiliate/payouts`)
+    await card.getByTestId("affiliate-withdraw-button").click()
+    await expect(dialog.getByTestId("affiliate-withdraw-confirm-amount")).toHaveText("฿530")
+    await insertApprovedEntry(carl.id, programId, `order_e2e_xp9_${crypto.randomBytes(6).toString("hex")}`, new Date(Date.now() - DAY), "100")
+    await dialog.getByTestId("affiliate-withdraw-submit").click()
+    const error = dialog.getByTestId("affiliate-withdraw-error")
+    await expect(error).toHaveText(WITHDRAW_ERROR_MESSAGES.amount_changed, { timeout: 30_000 })
+    expect(WITHDRAW_ERROR_MESSAGES.amount_changed).not.toBe(WITHDRAW_ERROR_MESSAGES.failed)
+    await expect(dialog.getByTestId("affiliate-withdraw-confirm-amount")).toHaveText("฿630")
+    await expect(dialog.getByTestId("affiliate-withdraw-confirm-net")).toHaveText("฿615")
+    await expect(row).toHaveCount(0)
+    await animationsDone(page)
+    await evidence("05-withdraw-amount-changed-375")
+  })
+
+  await step("ยืนยันอีกครั้งด้วยยอดใหม่ → คำขอสำเร็จ", async () => {
+    await dialog.getByTestId("affiliate-withdraw-submit").click()
+    await expect(dialog).toBeHidden({ timeout: 30_000 })
+    await expect(row.getByTestId("affiliate-payout-status")).toHaveText("รอแอดมินอนุมัติ")
+  })
+
+  await step("failed + INVALID_DESTINATION → แถว 'โอนไม่สำเร็จ' + 'ข้อมูลบัญชีไม่ถูกต้อง'; ยอดกลับมาให้ขอถอนใหม่ได้", async () => {
+    const payoutId = await latestPayoutId(carl.id)
+    expect(payoutId, "มี payout xendit ของ Carl").toBeTruthy()
+    await setPayoutState(payoutId!, "processing")
+    await setPayoutState(payoutId!, "failed", "INVALID_DESTINATION")
+    await page.reload()
+    await expect(row.getByTestId("affiliate-payout-status")).toHaveText("โอนไม่สำเร็จ")
+    await expect(row.getByTestId("affiliate-payout-failure")).toContainText("ข้อมูลบัญชีไม่ถูกต้อง")
+    // กฎ 2: failed คืน entry ให้ถอนใหม่ได้ทันที
+    await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿630")
+    await expect(card.getByTestId("affiliate-withdraw-button")).toBeVisible()
+    await noHorizontalOverflow(page)
+  })
+})

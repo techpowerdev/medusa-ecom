@@ -1,0 +1,78 @@
+import type { PortalPayout, PortalWithdrawable, WithdrawFailure } from "@lib/data/affiliate-portal"
+import { convertToLocale } from "@lib/util/money"
+
+// XP-9 (spec 12 กฎ 5, 6, 14; ADR-014): ข้อความไทยของการถอนและสถานะ payout ใน portal
+
+/** ข้อความ error ตามเหตุที่ `requestAffiliateWithdrawal` คืน (มาจาก `code` ของ XP-4 — ADR-028) */
+export const WITHDRAW_ERROR_MESSAGES: Record<WithdrawFailure, string> = {
+  amount_changed: "ยอดที่ถอนได้เปลี่ยนไปแล้ว กรุณาตรวจสอบยอดใหม่ก่อนยืนยันอีกครั้ง",
+  in_progress: "มีคำขอถอนที่รอดำเนินการอยู่แล้ว",
+  below_minimum: "ยอดที่ถอนได้ต่ำกว่าขั้นต่ำ",
+  above_maximum: "ยอดสุทธิเกินเพดานการโอนต่อครั้ง กรุณาติดต่อร้าน",
+  payout_info_required: "ยังไม่มีข้อมูลบัญชีรับเงินที่พร้อมโอน กรุณาติดต่อร้าน",
+  unavailable: "ขณะนี้ยังถอนเงินไม่ได้ กรุณาลองใหม่ภายหลัง",
+  not_active: "บัญชีของคุณถอนเงินไม่ได้ในขณะนี้",
+  failed: "ขอถอนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+}
+
+export type WithdrawNoticeReason = "in_progress" | "payout_info" | "below_minimum"
+
+/** แสดงเงินจาก API (string ทศนิยม/number) — จัดรูปแบบเท่านั้น ไม่คำนวณ (กฎ 6) */
+export const formatMoney = (value: string | number | null, currency: string) =>
+  value === null ? "–" : convertToLocale({ amount: Number(value), currency_code: currency })
+
+/** a < b ของ string ทศนิยมไม่ติดลบ แบบตรงตัว (ไม่ผ่าน float) */
+export const decimalLessThan = (a: string, b: string) => {
+  const [ai, af = ""] = a.split(".")
+  const [bi, bf = ""] = b.split(".")
+  const width = Math.max(af.length, bf.length)
+  const int = (s: string) => s.replace(/^0+(?=\d)/, "")
+  const x = int(ai) + af.padEnd(width, "0")
+  const y = int(bi) + bf.padEnd(width, "0")
+  return x.length !== y.length ? x.length < y.length : x < y
+}
+
+/** สถานะที่ถอนไม่ได้ (กฎ 4, 5, 7) — null = แสดงปุ่มถอน */
+export const withdrawNoticeReason = (q: PortalWithdrawable): WithdrawNoticeReason | null =>
+  q.open_payout_id
+    ? "in_progress"
+    : !q.payout_ready || !q.destination_hint
+      ? "payout_info"
+      : decimalLessThan(q.amount, q.minimum)
+        ? "below_minimum"
+        : null
+
+export const withdrawNoticeMessage = (reason: WithdrawNoticeReason, q: PortalWithdrawable) =>
+  reason === "in_progress"
+    ? "คุณมีคำขอถอนที่รอดำเนินการอยู่ ขอถอนใหม่ได้เมื่อคำขอเดิมเสร็จสิ้น"
+    : reason === "payout_info"
+      ? "ยังไม่มีข้อมูลบัญชีรับเงินที่พร้อมโอน กรุณาติดต่อร้านเพื่อเพิ่มข้อมูลบัญชี"
+      : `ถอนได้เมื่อยอดถึงขั้นต่ำ ${formatMoney(q.minimum, q.currency_code)}`
+
+/** "กสิกรไทย •••• 7890" / "พร้อมเพย์ •••• 5678" — ไม่มีเลขเต็ม (กฎ 6) */
+export const destinationText = (hint: NonNullable<PortalWithdrawable["destination_hint"]>) =>
+  `${hint.label} •••• ${hint.account_last4}`
+
+const XENDIT_STATUS_LABEL: Record<PortalPayout["status"], string> = {
+  draft: "รอจ่าย",
+  requested: "รอแอดมินอนุมัติ",
+  processing: "กำลังโอน",
+  paid: "โอนแล้ว",
+  failed: "โอนไม่สำเร็จ",
+  rejected: "ถูกปฏิเสธ",
+  reversed: "ถูกตีกลับ",
+}
+
+/** ป้ายสถานะไทยของแถว payout — manual คงข้อความเดิมของ spec 05 (รอจ่าย/จ่ายแล้ว) */
+export const payoutStatusLabel = (p: Pick<PortalPayout, "status" | "method">) =>
+  p.method !== "xendit" && p.status === "paid" ? "จ่ายแล้ว" : XENDIT_STATUS_LABEL[p.status]
+
+const DESTINATION_FAILURES = new Set(["INVALID_DESTINATION", "ACCOUNT_NAME_MISMATCH"])
+
+/** เหตุของแถว `failed` (spec 12 หัวข้อ Storefront) — สถานะอื่น → null */
+export const payoutFailureMessage = (p: Pick<PortalPayout, "status" | "failure_code">) =>
+  p.status !== "failed"
+    ? null
+    : p.failure_code && DESTINATION_FAILURES.has(p.failure_code)
+      ? "ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน"
+      : "โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้"

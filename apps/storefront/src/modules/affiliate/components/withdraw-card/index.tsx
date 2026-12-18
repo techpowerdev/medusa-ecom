@@ -1,0 +1,157 @@
+"use client"
+
+import { useRouter } from "next/navigation"
+import { useRef, useState } from "react"
+
+import { Button } from "@/components/button"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { type PortalWithdrawable, requestAffiliateWithdrawal, type WithdrawFailure } from "@lib/data/affiliate-portal"
+import ErrorMessage from "@modules/checkout/components/error-message"
+
+import {
+  destinationText,
+  formatMoney,
+  WITHDRAW_ERROR_MESSAGES,
+  withdrawNoticeMessage,
+  withdrawNoticeReason,
+} from "./messages"
+
+// XP-9 (spec 12 กฎ 3–6; Q-XP-3 = ก): การ์ดถอนของหน้า Payouts — ยอด/ค่าธรรมเนียม/ยอดเข้าบัญชีจาก `GET /affiliate/me/withdrawable` ตรงตัว
+// (ไม่คำนวณเงินที่ storefront) → AlertDialog ยืนยันพร้อมปลายทางแบบ mask → POST ด้วยค่าที่แสดง; กันกดซ้ำด้วย ref + disabled ระหว่างส่ง
+// `enabled=false` (ปิดการถอน — กฎ 19, 22) → ไม่ render การ์ด
+
+type Props = { withdrawable: PortalWithdrawable }
+
+/** `amountOnly` = ถอนไม่ได้เพราะยอดไม่ถึงขั้นต่ำ/มีคำขอค้าง — ไม่แสดงค่าธรรมเนียม/ยอดเข้าบัญชี (ยอด 0 จะได้ยอดสุทธิติดลบจาก API) */
+function Amounts({ q, prefix, amountOnly = false }: { q: PortalWithdrawable; prefix: string; amountOnly?: boolean }) {
+  const rows = (
+    [
+      ["amount", "ยอดที่ถอนได้", q.amount],
+      ["fee", "ค่าธรรมเนียมโอน", q.fee],
+      ["net", "ยอดเข้าบัญชี", q.net_amount],
+    ] as const
+  ).slice(0, amountOnly ? 1 : 3)
+  return (
+    <dl className="flex flex-col gap-y-2 text-sm">
+      {rows.map(([key, label, value]) => (
+        <div key={key} className="flex items-baseline justify-between gap-x-4">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className={key === "net" ? "font-semibold" : undefined} data-testid={`${prefix}-${key}`}>
+            {formatMoney(value, q.currency_code)}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+const WithdrawCard = ({ withdrawable: q }: Props) => {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<WithdrawFailure | null>(null)
+  // กันกดยืนยันซ้ำก่อน state disabled ถูก render
+  const submitting = useRef(false)
+
+  if (!q.enabled) {
+    return null
+  }
+  const notice = withdrawNoticeReason(q)
+
+  const onOpenChange = (next: boolean) => {
+    if (submitting.current) return
+    setError(null)
+    setOpen(next)
+  }
+
+  const confirm = async () => {
+    if (submitting.current || q.fee === null) return
+    submitting.current = true
+    setPending(true)
+    setError(null)
+    try {
+      const result = await requestAffiliateWithdrawal({ expected_amount: q.amount, expected_fee: q.fee })
+      if (result.state === "error") {
+        setError(result.reason)
+        // ยอดเปลี่ยน/มีคำขอค้าง ฯลฯ → โหลดยอดล่าสุด (dialog แสดงยอดใหม่จาก props)
+        router.refresh()
+        return
+      }
+      setOpen(false)
+      router.refresh()
+    } catch {
+      setError("failed")
+    } finally {
+      submitting.current = false
+      setPending(false)
+    }
+  }
+
+  return (
+    <Card className="w-full max-w-md" data-testid="affiliate-withdraw-card">
+      <CardHeader>
+        <CardTitle>ถอนค่าคอมมิชชัน</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Amounts q={q} prefix="affiliate-withdraw" amountOnly={notice === "below_minimum" || notice === "in_progress"} />
+      </CardContent>
+      <CardFooter>
+        {notice ? (
+          <Alert data-testid="affiliate-withdraw-notice" data-reason={notice}>
+            <AlertDescription>{withdrawNoticeMessage(notice, q)}</AlertDescription>
+          </Alert>
+        ) : (
+          <Button type="button" className="w-full" onClick={() => onOpenChange(true)} data-testid="affiliate-withdraw-button">
+            ขอถอนเงิน
+          </Button>
+        )}
+      </CardFooter>
+
+      <AlertDialog open={open} onOpenChange={onOpenChange}>
+        <AlertDialogContent data-testid="affiliate-withdraw-confirm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>ยืนยันการขอถอนเงิน</AlertDialogTitle>
+            <AlertDialogDescription>
+              ถอนได้ทั้งยอดเท่านั้น ร้านจะตรวจสอบและโอนเข้าบัญชีหลังแอดมินอนุมัติ
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Amounts q={q} prefix="affiliate-withdraw-confirm" />
+          {q.destination_hint && (
+            <p className="text-sm">
+              <span className="text-muted-foreground">โอนเข้า </span>
+              <span className="font-semibold" data-testid="affiliate-withdraw-destination">
+                {destinationText(q.destination_hint)}
+              </span>
+            </p>
+          )}
+          {error && <ErrorMessage error={WITHDRAW_ERROR_MESSAGES[error]} data-testid="affiliate-withdraw-error" />}
+          <AlertDialogFooter>
+            <Button
+              variant="outline"
+              type="button"
+              disabled={pending}
+              onClick={() => onOpenChange(false)}
+              data-testid="affiliate-withdraw-cancel"
+            >
+              ยกเลิก
+            </Button>
+            <Button type="button" isLoading={pending} onClick={confirm} data-testid="affiliate-withdraw-submit">
+              ยืนยันการถอน
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
+  )
+}
+
+export default WithdrawCard
