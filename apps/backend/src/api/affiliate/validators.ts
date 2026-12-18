@@ -41,3 +41,13 @@ export const GetAffiliateListSchema = z
   })
   .strict()
 export type GetAffiliateListSchemaType = z.infer<typeof GetAffiliateListSchema>
+
+// spec 12 XP-4 (กฎ 5): ยอดที่ portal แสดงก่อนยืนยัน — string ทศนิยม (เทียบด้วย MathBN ใน workflow) ไม่รับ number
+const MONEY_STRING = /^\d+(\.\d+)?$/
+export const PostAffiliateWithdrawalSchema = z
+  .object({
+    expected_amount: z.string().regex(MONEY_STRING),
+    expected_fee: z.string().regex(MONEY_STRING),
+  })
+  .strict()
+export type PostAffiliateWithdrawalSchemaType = z.infer<typeof PostAffiliateWithdrawalSchema>

@@ -105,8 +105,8 @@ test("AC-43: approve ยิงครั้งเดียว, suspend ผ่า�
   })
 
   const info = { bank_name: "Kasikorn Bank", account_name: "Ann E2E", account_number: "123-4-56789-0" }
-  // กฎ 39a: เก็บเลขบัญชีที่ตัด - และช่องว่างแล้ว
-  const stored = { ...info, account_number: "1234567890" }
+  // กฎ 39a: เก็บเลขบัญชีที่ตัด - และช่องว่างแล้ว; XP-8a (spec 12 กฎ 7): ฟอร์มส่ง account_type (ค่าเริ่มต้น Bank account) เสมอ
+  const stored = { ...info, account_number: "1234567890", account_type: "BANK_ACCOUNT" }
 
   await step("ช่องว่าง/เลขบัญชี 9 หลัก → ไม่ส่ง; กรอก 3 ช่องแล้ว dblclick Save → POST 1 ครั้ง และ payout_info ตรงกัน", async () => {
     await (await action("Payout info")).click()

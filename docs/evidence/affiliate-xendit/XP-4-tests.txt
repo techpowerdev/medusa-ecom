@@ -1,0 +1,214 @@
+# XP-4 (spec 12 AC-378, AC-379 + ข้อย่อย AC-376/AC-377; กฎ 3–6, 12d, 18, 19, 22) — 2026-12-19, feat/XP-4-portal-withdrawal
+
+## unit: TEST_TYPE=unit jest --verbose affiliate-withdrawal.unit error-handler.unit
+PASS src/api/__tests__/error-handler.unit.spec.ts
+  businessErrorHandler
+    ✓ covers our 409 codes (spec 03 PROMOTION_NOT_COMBINABLE, FLASH_*, PROMOTION_ENDED; spec 02 void + reserved + resend lock; spec 04 GB_*; spec 06 PAY-6 + PAY-9; spec 05 AF-15; spec 12 XP-4) (3 ms)
+    ✓ no route under src/api answers 409 by itself (11 ms)
+    ✓ answers PROMOTION_NOT_COMBINABLE as 409 conflict with our code and message
+    ✓ answers FLASH_LIMIT_EXCEEDED as 409 conflict with our code and message
+    ✓ answers FLASH_SOLD_OUT as 409 conflict with our code and message (1 ms)
+    ✓ answers PROMOTION_ENDED as 409 conflict with our code and message
+    ✓ answers EVOUCHER_CODE_NOT_AVAILABLE as 409 conflict with our code and message
+    ✓ answers EVOUCHER_CODE_RESERVED as 409 conflict with our code and message
+    ✓ answers EVOUCHER_RESEND_IN_PROGRESS as 409 conflict with our code and message
+    ✓ answers GB_ALREADY_IN_OTHER_GROUP as 409 conflict with our code and message (1 ms)
+    ✓ answers GB_GROUP_FULL as 409 conflict with our code and message
+    ✓ answers GB_MAX_TOTAL_ORDERS_REACHED as 409 conflict with our code and message
+    ✓ answers GB_UNITS_LIMIT_EXCEEDED as 409 conflict with our code and message
+    ✓ answers GB_ITEMS_NOT_ELIGIBLE as 409 conflict with our code and message
+    ✓ answers GB_CART_ALREADY_JOINED as 409 conflict with our code and message
+    ✓ answers PAYMENT_ALREADY_COMPLETED as 409 conflict with our code and message
+    ✓ answers PAYMENT_COLLECTION_RESET as 409 conflict with our code and message
+    ✓ answers AFFILIATE_STATUS_CHANGED as 409 conflict with our code and message
+    ✓ answers AFFILIATE_WITHDRAWAL_IN_PROGRESS as 409 conflict with our code and message
+    ✓ answers AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED as 409 conflict with our code and message
+    ✓ answers CART_COMPLETION_IN_PROGRESS as 409 conflict with our code and message
+    ✓ decides by our code, not by the error type
+    ✓ keeps the code after the workflow engine serialized the error (plain object, not MedusaError)
+    Medusa's 'cart is already being completed' 409 (CORE-76)
+      ✓ MedusaError from the complete route → 409 with code CART_COMPLETION_IN_PROGRESS and the original message
+      ✓ serialized → 409 with code CART_COMPLETION_IN_PROGRESS and the original message
+      ✓ same message with another type is not mapped (falls back to Medusa) (1 ms)
+      ✓ message equals the CONFLICT thrown by @medusajs/medusa POST /store/carts/:id/complete
+    errors that are not ours → same response as Medusa's errorHandler (AC-12 c)
+      ✓ CONFLICT without code
+      ✓ CONFLICT with a code that is not ours (1 ms)
+      ✓ serialized CONFLICT without code
+      ✓ NOT_FOUND
+      ✓ INVALID_DATA
+      ✓ NOT_ALLOWED with a code
+      ✓ UNAUTHORIZED
+      ✓ plain Error
+      ✓ zod issues (1 ms)
+      ✓ http-errors
+PASS src/workflows/affiliate/__tests__/affiliate-withdrawal.unit.spec.ts
+  affiliate-withdrawal (spec 12 XP-4)
+    ✓ ../affiliate-withdrawal.ts ไม่เรียก toNumber()/Number()/parseFloat (6 ms)
+    ✓ ../../../api/affiliate/me/withdrawable/route.ts ไม่เรียก toNumber()/Number()/parseFloat
+    ✓ ../../../api/affiliate/me/withdrawals/route.ts ไม่เรียก toNumber()/Number()/parseFloat (1 ms)
+    ✓ lock key = affiliate-payout:<affiliate_id> (เดียวกับ payout manual — AC-379)
+    toDestinationHint (กฎ 6)
+      ✓ บัญชีธนาคาร → ชื่อไทยของธนาคาร + 4 ตัวท้าย ไม่มีเลขเต็ม/ชื่อบัญชี (1 ms)
+      ✓ PromptPay เบอร์มือถือ / เลขบัตรประชาชน → พร้อมเพย์
+      ✓ ไม่มี bank_code (แถวเดิม) → null
+      ✓ bank_code นอกรายการ → null
+      ✓ ไม่มีชื่อบัญชี → null (1 ms)
+      ✓ null → null
+Test Suites: 2 passed, 2 total
+Tests:       47 passed, 47 total
+
+## unit ทั้งชุด: pnpm --filter backend test:unit
+Test Suites: 165 passed, 165 total
+Tests:       3326 passed, 3326 total
+
+## integration http (ทีละไฟล์, Redis db 12): integration-tests/http/affiliate-withdrawal-request.spec.ts
+PASS integration-tests/http/affiliate-withdrawal-request.spec.ts (12.661 s)
+      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร) (365 ms)
+      ✓ PromptPay MOBILE_NO → label พร้อมเพย์ + 4 ตัวท้าย (341 ms)
+      ✓ payout_info ไม่มี bank_code → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (207 ms)
+      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (187 ms)
+      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid (214 ms)
+      ✓ Ann suspended → 403 ทั้ง GET และ POST (187 ms)
+      ✓ Ann pending → 403 ทั้ง GET และ POST (194 ms)
+      ✓ ไม่มี token / token customer → 401 (287 ms)
+      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS (215 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (206 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (175 ms)
+      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (194 ms)
+      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (182 ms)
+      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (172 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400 (154 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15"} → 400 (166 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","amount":"1"} → 400 (175 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15"} → 400 (159 ms)
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (198 ms)
+      ✓ AC-32: POST /affiliate/me/payouts ยัง 404 (170 ms)
+      ✓ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id> (540 ms)
+      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (1358 ms)
+      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน (258 ms)
+Test Suites: 1 passed, 1 total
+Tests:       23 passed, 23 total
+
+## integration http (ทีละไฟล์, Redis db 12): integration-tests/http/affiliate-settings.spec.ts
+PASS integration-tests/http/affiliate-settings.spec.ts (10.993 s)
+    ✓ ยังไม่ตั้ง → GET { withdrawal_fee: null } (502 ms)
+    ✓ POST "15" → 1 แถว scope global + updated_by = admin; POST "20" → ยัง 1 แถว (496 ms)
+    ✓ ขอบล่าง/บน "0" → 200 (148 ms)
+    ✓ ขอบล่าง/บน "499.99" → 200 (173 ms)
+    ✓ "500" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (167 ms)
+    ✓ "-1" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (155 ms)
+    ✓ "1.234" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (157 ms)
+    ✓ "abc" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (171 ms)
+    ✓ 15 → 400 invalid_data และค่าเดิมไม่เปลี่ยน (235 ms)
+    ✓ field อื่นใน body → 400 (.strict()) (278 ms)
+    ✓ ไม่มี token admin → 401 ทั้ง GET และ POST (148 ms)
+    ✓ POST พร้อมกัน "10" กับ "12" → ทั้งคู่ 200, 1 แถว ค่าเป็นหนึ่งในสองค่า (470 ms)
+    ✓ แก้ใน DB ตรงเป็น 900 → ถือว่ายังไม่ตั้ง (null) + log warn affiliate_withdrawal_fee_invalid (197 ms)
+    ✓ ไม่ตั้ง XENDIT_SECRET_KEY + ตั้งค่าธรรมเนียมแล้ว → withdrawable enabled=false และ POST withdrawals → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (232 ms)
+    ✓ แก้ metadata ของ store ผ่าน POST /admin/stores/:id → ค่าธรรมเนียมไม่เปลี่ยน (288 ms)
+      ✓ สร้างใหม่แล้วล้ม → ลบแถวจริง (hard delete) แล้วสร้างแถว global ใหม่ได้ (348 ms)
+      ✓ แก้แล้วล้ม → คืนทั้ง withdrawal_fee และ updated_by เดิม (221 ms)
+      ✓ แถวที่สอง scope global ชน unique ระดับ DB (158 ms)
+Test Suites: 1 passed, 1 total
+Tests:       18 passed, 18 total
+
+## integration http (ทีละไฟล์, Redis db 12): integration-tests/http/affiliate-admin.spec.ts
+PASS integration-tests/http/affiliate-admin.spec.ts (16.169 s)
+    ✓ requires an admin user (266 ms)
+      ✓ creates a draft program, lists, publishes and ends it (406 ms)
+      ✓ rejects an invalid window or rate (155 ms)
+      ✓ accepts attribution_window_days and hold_days = 36500 (AC-60) (213 ms)
+      ✓ deletes only draft programs (166 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (214 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (267 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (182 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (171 ms)
+      ✓ lists by status, approves, suspends and sets payout_info (184 ms)
+      ✓ filters by id or id[] (AC-45) (194 ms)
+      ✓ filters by q on name or email, case-insensitive (AC-21) (173 ms)
+      ✓ filters by q on code, trims q and treats % _ \ literally (AC-48) (216 ms)
+      ✓ pages affiliates with identical created_at without duplicates or gaps (249 ms)
+      ✓ filters by several statuses and orders by name across pages (AC-29) (173 ms)
+      ✓ stores account_number without dashes or spaces (160 ms)
+      ✓ rejects payout_info with 9 digits (400) and keeps the stored value (155 ms)
+      ✓ rejects payout_info with 13 digits (400) and keeps the stored value (160 ms)
+      ✓ rejects payout_info with letters (400) and keeps the stored value (187 ms)
+      ✓ rejects payout_info with an extra key (400) and keeps the stored value (144 ms)
+      ✓ rejects payout_info with a missing field (400) and keeps the stored value (155 ms)
+      ✓ rejects payout_info with a blank field after trim (400) and keeps the stored value (149 ms)
+      ✓ rejects payout_info with a non-string field (400) and keeps the stored value (154 ms)
+      ✓ clears payout_info with null (166 ms)
+      ✓ returns 409 AFFILIATE_STATUS_CHANGED when expected_status is stale and changes nothing (156 ms)
+      ✓ lets only one of two concurrent approvals with the same expected_status through (165 ms)
+      ✓ lists ledger entries filtered by affiliate and status (149 ms)
+      ✓ creates a draft payout of approved + reversed entries, then marks it paid (181 ms)
+      ✓ rolls entries back to approved when marking the payout paid fails (163 ms)
+      ✓ exposes ledger and payouts through Query (256 ms)
+      ✓ serializes concurrent payout creation so entries are paid out once (634 ms)
+      ✓ does not create a payout when the net is zero or negative (Q8) (342 ms)
+      ✓ cancels a draft payout and returns its entries to the pool (AC-19) (202 ms)
+      ✓ refuses to cancel a paid payout and leaves it unchanged (AC-19) (242 ms)
+      ✓ holds the affiliate payout lock through cancel compensation (AC-27) (1461 ms)
+      ✓ rejects cancelling a payout without an admin token (AC-27) (206 ms)
+      ✓ selects entries by rule 19 across payout rounds (AC-20) (237 ms)
+      ✓ filters payable entries in the database (rule 19) (181 ms)
+      ✓ summarizes the ledger per affiliate and status (157 ms)
+      ✓ AC-58: nets pending reversals like the portal earnings (334 ms)
+Test Suites: 1 passed, 1 total
+Tests:       40 passed, 40 total
+
+## integration http (ทีละไฟล์, Redis db 12): integration-tests/http/affiliate-portal.spec.ts
+PASS integration-tests/http/affiliate-portal.spec.ts (11.604 s)
+      ✓ returns 401 without a token (195 ms)
+      ✓ returns 401 without a token when the path differs only in case (267 ms)
+      ✓ returns 401 for a customer token (299 ms)
+      ✓ pending reaches only /affiliate/me (291 ms)
+      ✓ suspended reads me, earnings and payouts but not programs or products (313 ms)
+      ✓ active reaches every portal route (322 ms)
+      ✓ AC-13: an upcoming program lists its collection's products; draft programs never show (330 ms)
+      ✓ rule 16 / Q2: active scope is the union of variants, collections and direct categories (284 ms)
+      ✓ pages through unique products ordered by their program's starts_at (332 ms)
+      ✓ AC-34: one card per product with the rate it really earns (rule 29) (320 ms)
+      ✓ AC-34: variants earning different rates show the highest with rate_varies (299 ms)
+      ✓ rejects an unknown status (283 ms)
+      ✓ lists published programs that are active or upcoming with their state (304 ms)
+      ✓ pages programs and payouts with limit/offset (324 ms)
+      ✓ returns only the caller's earnings totals by status within [from, to) and own payouts (419 ms)
+      ✓ AC-57: nets reversals of still-pending lines into pending and keeps the grand total (443 ms)
+Test Suites: 1 passed, 1 total
+Tests:       16 passed, 16 total
+
+## pnpm lint && pnpm typecheck && pnpm --filter backend build: 0 errors (warning เดิมของ develop 4 ตัว ไม่มีของไฟล์ XP-4)
+
+## แก้ตาม review #848 (re-run หลังแก้): race กับ manual assert ทั้งสองฝั่ง + entry จองใน payout เดียว, fixture ทศนิยม 0.1+0.1+600.1 / fee 15.2, regex unary +, manual ส่ง status draft เอง
+## mutation (แก้ไฟล์ affiliate-withdrawal.ts ชั่วคราวแล้วคืน — ไฟล์ตรงกับ commit)
+### mutation 1a (review): money = String(+MathBN.convert(value).toFixed() + 0.1 - 0.1)
+#### unit static
+    ✕ ../affiliate-withdrawal.ts ไม่เรียก toNumber()/Number()/parseFloat/unary + (1 ms)
+Tests:       1 failed, 9 passed, 10 total
+#### integration -t "ยอดทศนิยม"
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (399 ms)
+Tests:       22 skipped, 1 passed, 23 total
+### mutation 1b: net_amount = String(+amount - +fee) (float)
+#### unit static
+    ✕ ../affiliate-withdrawal.ts ไม่เรียก toNumber()/Number()/parseFloat/unary + (1 ms)
+Tests:       1 failed, 9 passed, 10 total
+#### integration -t "ยอดทศนิยม"
+      ✕ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (413 ms)
+Tests:       1 failed, 22 skipped, 23 total
+### mutation 1c: amount = ผลบวก float ของ entry (s + +e.amount)
+#### unit static
+    ✕ ../affiliate-withdrawal.ts ไม่เรียก toNumber()/Number()/parseFloat/unary + (2 ms)
+Tests:       1 failed, 9 passed, 10 total
+#### integration -t "ยอดทศนิยม"
+      ✕ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (336 ms)
+Tests:       1 failed, 22 skipped, 23 total
+### mutation 2: ตัด acquireLockStep (ไม่มี lock)
+#### unit static
+Tests:       10 passed, 10 total
+#### integration -t "ขอถอนพร้อมกับแอดมิน|POST พร้อมกัน"
+      ✕ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id> (355 ms)
+      ✕ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (896 ms)
+Tests:       2 failed, 21 skipped, 23 total
+หมายเหตุ mutation 1a: 600.3 + 0.1 − 0.1 ใน float ได้ 600.3 พอดี integration จึงไม่จับ แต่ unit static (unary +) จับ; 1b/1c จับทั้ง unit และ integration

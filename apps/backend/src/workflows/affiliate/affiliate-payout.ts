@@ -5,6 +5,7 @@ import {
   transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
+import type { BigNumberInput } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
@@ -48,18 +49,32 @@ export const prepareAffiliatePayoutStep = createStep(
       )
     }
 
-    return new StepResponse({ ...input, ...draft })
+    // manual ส่ง status เองอย่างชัดเจน (ไม่พึ่ง validator ของ route — review #848)
+    return new StepResponse({ ...input, ...draft, status: "draft" as const })
   }
 )
 
+// spec 12 XP-4: ผู้เรียกระบุ status เสมอ (manual = draft, ขอถอน = requested + method/fee/net_amount/requested_at; ยอดเป็น string ทศนิยม — MathBN)
+export type CreateAffiliatePayoutStepInput = CreateAffiliatePayoutInput & {
+  amount: BigNumberInput
+  currency: string
+  entry_ids: string[]
+  method?: "manual" | "xendit"
+  status: "draft" | "requested"
+  fee?: BigNumberInput
+  net_amount?: BigNumberInput
+  requested_at?: Date
+}
+
+type CreatePayoutData = Exclude<Parameters<AffiliateModuleService["createAffiliatePayouts"]>[0], unknown[]>
+
 export const createAffiliatePayoutStep = createStep(
   "create-affiliate-payout",
-  async (
-    input: CreateAffiliatePayoutInput & { amount: number; currency: string; entry_ids: string[] },
-    { container }
-  ) => {
+  async (input: CreateAffiliatePayoutStepInput, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
-    const payout = await service.createAffiliatePayouts({ ...input, status: "draft" })
+    // type ที่ MedusaService สร้างจาก model.bigNumber() คือ number แต่ runtime รับ BigNumberInput (string) — ไม่ผ่าน float
+    const data = input as unknown as CreatePayoutData
+    const payout = await service.createAffiliatePayouts(data)
     return new StepResponse(payout, payout.id)
   },
   async (id, { container }) => {

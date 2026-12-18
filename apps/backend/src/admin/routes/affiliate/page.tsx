@@ -15,6 +15,7 @@ import {
 } from "../../components/affiliate/list-table"
 import { PayoutsTable } from "../../components/affiliate/payouts-table"
 import { ProgramsTable } from "../../components/affiliate/programs-table"
+import { WithdrawalFeeSection } from "../../components/affiliate/withdrawal-fee-section"
 import { Container } from "../../components/common/container"
 import { Header } from "../../components/common/header"
 import { CommissionEntry } from "../../lib/affiliate"
@@ -84,7 +85,16 @@ const TABS = [
   { value: "programs", content: <ProgramsTable /> },
   { value: "affiliates", content: <AffiliatesTable /> },
   { value: "ledger", content: <LedgerTable /> },
-  { value: "payouts", content: <PayoutsTable /> },
+  // XP-8a (spec 12 "Admin UI"): ส่วน Withdrawal fee อยู่เหนือตาราง Payouts
+  {
+    value: "payouts",
+    content: (
+      <div className="divide-y">
+        <WithdrawalFeeSection />
+        <PayoutsTable />
+      </div>
+    ),
+  },
 ]
 
 // ADM-43 (spec 08 กฎ 47c): แท็บที่เลือกอยู่ใน URL (`?tab=<key>`) — reload/แชร์ลิงก์กลับแท็บเดิม; ไม่มี/ค่าผิด → Programs

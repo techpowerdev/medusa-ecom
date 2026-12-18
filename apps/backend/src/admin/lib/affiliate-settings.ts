@@ -1,0 +1,22 @@
+import { z } from "zod"
+import { t } from "../i18n/t"
+
+// XP-8a (spec 12 กฎ 22): ตรวจค่าธรรมเนียมถอนก่อนส่ง — string ทศนิยม ≤ 2 ตำแหน่ง ใน [0, 500) แบบเดียวกับ validator ของ API (XP-3b)
+// ไม่ import `utils/withdrawal-fee.ts` ของ backend เพราะใช้ MathBN จาก @medusajs/framework (ไม่เข้า admin bundle);
+// เทียบช่วงจากส่วนจำนวนเต็มของ string (ไม่แปลงเป็น float) — `< 500` เท่ากับส่วนจำนวนเต็ม `< 500`
+const FEE_PATTERN = /^\d+(\.\d{1,2})?$/
+const WITHDRAWAL_FEE_MAX = 500
+
+export const withdrawalFeeSchema = z.object({
+  withdrawal_fee: z
+    .string()
+    .trim()
+    .refine((value) => FEE_PATTERN.test(value), {
+      error: () => t("ecom-affiliate", "withdrawalFee.errors.format"),
+      abort: true,
+    })
+    .refine((value) => Number(value.split(".")[0]) < WITHDRAWAL_FEE_MAX, {
+      error: () => t("ecom-affiliate", "withdrawalFee.errors.range"),
+    }),
+})
+export type WithdrawalFeeForm = z.input<typeof withdrawalFeeSchema>

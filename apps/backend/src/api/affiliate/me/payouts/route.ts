@@ -1,18 +1,7 @@
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { PORTAL_PAYOUT_FIELDS } from "../../helpers"
 import { GetAffiliateListSchemaType } from "../../validators"
-
-const PAYOUT_FIELDS = [
-  "id",
-  "affiliate_id",
-  "amount",
-  "currency",
-  "period_from",
-  "period_to",
-  "status",
-  "paid_at",
-  "created_at",
-]
 
 // payout ของตัวเองเท่านั้น (อ่านอย่างเดียว; Q6) ใหม่สุดก่อน
 export async function GET(
@@ -23,7 +12,7 @@ export async function GET(
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data: payouts, metadata } = await query.graph({
     entity: "affiliate_payout",
-    fields: PAYOUT_FIELDS,
+    fields: PORTAL_PAYOUT_FIELDS,
     filters: { affiliate_id: req.auth_context.actor_id },
     pagination: { skip: offset, take: limit, order: { created_at: "DESC", id: "DESC" } },
   })
