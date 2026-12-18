@@ -61,6 +61,20 @@ const PAYOUT_FIELDS = [
   "reference",
   "entry_ids",
   "created_at",
+  // spec 12 (XP-3): destination คืนแบบ mask เท่านั้น (toAdminPayout — กฎ 17)
+  "method",
+  "fee",
+  "net_amount",
+  "destination",
+  "xendit_payout_id",
+  "xendit_status",
+  "failure_code",
+  "rejection_reason",
+  "requested_at",
+  "approved_at",
+  "approved_by",
+  "resend_stopped_at",
+  "updated_at",
 ]
 
 // AF-29 (spec 05 กฎ 54a): scope.product_ids ไม่จำกัดจำนวน — 10,000 id ≈ 340 KB เกินค่าเริ่มต้น 100kb ของ body-parser

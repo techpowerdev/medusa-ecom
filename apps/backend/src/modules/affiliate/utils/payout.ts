@@ -10,13 +10,22 @@ export type PayoutCandidateEntry = {
 
 export type PayoutDraft = { amount: number; currency: string; entry_ids: string[] }
 
+type ExactAmount = ReturnType<typeof MathBN.convert>
+/** spec 12 กฎ 3: ทางถอนใช้ยอดแบบ BigNumber ตลอด — ห้ามแปลงเป็น number */
+export type ExactPayoutDraft = { amount: ExactAmount; currency: string; entry_ids: string[] }
+
 const PAYABLE = ["approved", "reversed"]
 
 /**
  * Q8: payout = Σ approved + Σ reversed of entries not yet in any payout (caller filters those out).
  * Net ≤ 0 → null: no payout, the entries carry over to the next round.
  */
-export const buildPayout = (entries: PayoutCandidateEntry[]): PayoutDraft | null => {
+export function buildPayout(entries: PayoutCandidateEntry[]): PayoutDraft | null
+export function buildPayout(entries: PayoutCandidateEntry[], options: { exact: true }): ExactPayoutDraft | null
+export function buildPayout(
+  entries: PayoutCandidateEntry[],
+  options?: { exact?: boolean }
+): PayoutDraft | ExactPayoutDraft | null {
   const payable = entries.filter((e) => PAYABLE.includes(e.status))
   const currencies = new Set(payable.map((e) => e.currency))
   if (currencies.size > 1) {
@@ -31,9 +40,7 @@ export const buildPayout = (entries: PayoutCandidateEntry[]): PayoutDraft | null
     return null
   }
 
-  return {
-    amount: amount.toNumber(),
-    currency: payable[0].currency,
-    entry_ids: payable.map((e) => e.id),
-  }
+  const rest = { currency: payable[0].currency, entry_ids: payable.map((e) => e.id) }
+  // ทาง manual (spec 05) คงเป็น number ตามเดิม; { exact: true } = ทางถอน (spec 12 กฎ 3)
+  return options?.exact ? { amount, ...rest } : { amount: amount.toNumber(), ...rest }
 }

@@ -64,6 +64,7 @@ class AffiliateModuleService extends MedusaService({
 
   // Rule 19: approved/reversed entries created before period_to that are not in any live payout
   // (a cancelled payout is soft-deleted, so its entries count as free again). Not cut by period_from.
+  // spec 12 กฎ 2 (XP-3): payout xendit ที่ failed/rejected ไม่จอง entry — คืนให้ถอน/สร้าง payout ใหม่ได้ทันที
   // owner 2026-10-26 (AF-4): a reversed entry is payable only once the source entry of the same order/line is
   // approved or paid — a reversal of a still-pending entry offsets it and never reaches a payout.
   @InjectManager()
@@ -85,7 +86,8 @@ class AffiliateModuleService extends MedusaService({
          ))
          AND NOT EXISTS (
            SELECT 1 FROM affiliate_payout p
-           WHERE p.deleted_at IS NULL AND p.affiliate_id = e.affiliate_id AND e.id = ANY (p.entry_ids)
+           WHERE p.deleted_at IS NULL AND p.status NOT IN ('failed', 'rejected')
+             AND p.affiliate_id = e.affiliate_id AND e.id = ANY (p.entry_ids)
          )
        ORDER BY e.created_at, e.id`,
       [filters.affiliate_id, filters.period_to]

@@ -1,4 +1,5 @@
 import { AuthenticatedMedusaRequest, MedusaResponse, refetchEntity } from "@medusajs/framework/http"
+import { toAdminPayout } from "../../../../../../modules/affiliate/utils/payout-info"
 import { markAffiliatePayoutPaidWorkflow } from "../../../../../../workflows/affiliate/affiliate-payout"
 import { AdminMarkPayoutPaid } from "../../../validators"
 
@@ -16,5 +17,5 @@ export async function POST(
     scope: req.scope,
     fields: req.queryConfig.fields,
   })
-  res.json({ payout })
+  res.json({ payout: toAdminPayout(payout) })
 }
