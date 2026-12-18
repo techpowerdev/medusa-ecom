@@ -4,8 +4,8 @@ import { scheduledJobsDisabled } from "../lib/scheduled-jobs"
 import { AFFILIATE_MODULE } from "../modules/affiliate"
 import type AffiliateModuleService from "../modules/affiliate/service"
 import { XENDIT_PAYOUT_MODULE } from "../modules/xendit-payout"
-import { applyXenditPayoutStatusWorkflow } from "../workflows/affiliate/apply-xendit-payout-status"
-import { alertXenditPayoutOps, resendXenditPayoutWorkflow } from "../workflows/affiliate/resend-xendit-payout"
+import { alertXenditPayout, applyXenditPayoutStatusWorkflow } from "../workflows/affiliate/apply-xendit-payout-status"
+import { resendXenditPayoutWorkflow } from "../workflows/affiliate/resend-xendit-payout"
 
 // spec 12 XP-7 (กฎ 15, 16; ADR-050 D5): ตามสถานะ payout Xendit ที่ค้าง processing (webhook หาย / timeout ตอนสร้าง)
 // - มี xendit_payout_id → apply-xendit-payout-status (GET อย่างเดียว)
@@ -74,7 +74,7 @@ export async function reconcileXenditPayouts(container: MedusaContainer, now: Da
     { select, order: { approved_at: "ASC" }, take: XENDIT_RECONCILE_BATCH }
   )) as unknown as ProcessingPayout[]
   for (const payout of stuck) {
-    await alertXenditPayoutOps(container, {
+    await alertXenditPayout(container, {
       payout_id: payout.id,
       affiliate_id: payout.affiliate_id,
       reason: "stuck",

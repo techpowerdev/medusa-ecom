@@ -8,7 +8,6 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
-import { sendOpsAlert } from "../../lib/ops-alert"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
 import {
   AFFILIATE_PAYOUT_NOT_RESOLVABLE,
@@ -16,11 +15,10 @@ import {
   XENDIT_PAYOUT_MISMATCH,
 } from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
-import { EmailTemplates } from "../../modules/resend/templates"
 import { getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
 import { withdrawalLockKey } from "./affiliate-withdrawal"
 import { sendXenditPayoutStep, type SendXenditPayoutResult } from "./approve-affiliate-withdrawal"
-import { applyXenditPayoutStatusWorkflow, setXenditPayoutStatusStep } from "./apply-xendit-payout-status"
+import { alertXenditPayout, applyXenditPayoutStatusWorkflow, setXenditPayoutStatusStep } from "./apply-xendit-payout-status"
 
 // spec 12 XP-7 (กฎ 12c, 16b, 16c; ADR-050 D5): ส่ง create ซ้ำของ payout ที่ผลไม่แน่ชัด (job เท่านั้น) ภายในเพดาน + resolve ของแอดมิน
 // สถานะหลังได้ id ตัดสินโดย apply-xendit-payout-status (XP-6a/6b) — ไฟล์นี้ไม่มี state machine ของตัวเอง
@@ -98,39 +96,6 @@ const unconfirmedNote = (cause: string) =>
   UNCONFIRMED_NOTES[cause] ??
   `ส่งคำสั่งซ้ำแล้ว Xendit ตอบ ${cause} — ไม่ได้พิสูจน์ว่าไม่มีรายการ จึงคง processing และหยุดส่งซ้ำ ตรวจใน dashboard ของ Xendit ด้วย reference_id = payout id แล้วใช้ resolve`
 
-/**
- * กฎ 15: ops alert ของ XP-7 — key `xendit-payout:<payout_id>:<เหตุ>[:<subtype>]` (เหตุต่างกันแจ้งแยกได้); ไม่มีข้อมูลบัญชี (กฎ 17); ไม่ throw
- */
-export async function alertXenditPayoutOps(
-  container: Parameters<typeof sendOpsAlert>[0],
-  alert: {
-    payout_id: string
-    affiliate_id: string
-    reason: "unconfirmed" | "stuck"
-    subtype?: string
-    status: string
-    xendit_payout_id?: string | null
-    xendit_status?: string | null
-    note: string
-  }
-) {
-  const { subtype, ...data } = alert
-  try {
-    await sendOpsAlert(container, {
-      code: `XENDIT_PAYOUT_${alert.reason.toUpperCase()}`,
-      template: EmailTemplates.XENDIT_PAYOUT_ALERT,
-      idempotency_key: `xendit-payout:${alert.payout_id}:${alert.reason}${subtype ? `:${subtype}` : ""}`,
-      resource_type: "affiliate_payout",
-      resource_id: alert.payout_id,
-      data: { ...data, ...(subtype ? { cause: subtype } : {}) },
-    })
-  } catch {
-    container
-      .resolve(ContainerRegistrationKeys.LOGGER)
-      .error(`xendit_payout_alert_failed payout=${alert.payout_id} reason=${alert.reason}`)
-  }
-}
-
 const PAYOUT_STATE_FIELDS = ["id", "affiliate_id", "method", "status", "xendit_payout_id", "approved_at", "resend_stopped_at"]
 
 /** อ่านใต้ lock ทั้งสอง: ยังเป็น payout ที่ต้องส่งซ้ำไหม (send) / เลยเพดานแล้ว (stop) / ไม่ต้องทำอะไร (none) — อ่านอย่างเดียว */
@@ -161,15 +126,19 @@ export const stopXenditResendStep = createStep(
     }
     await service.updateAffiliatePayouts({ id: payout.id, resend_stopped_at: new Date(input.now) })
     logger.warn(`xendit_payout_resend_stopped payout=${payout.id} cause=${input.cause}`)
-    await alertXenditPayoutOps(container, {
-      payout_id: payout.id,
-      affiliate_id: payout.affiliate_id,
-      reason: "unconfirmed",
-      subtype: input.cause,
-      status: payout.status,
-      xendit_payout_id: null,
-      note: unconfirmedNote(input.cause),
-    })
+    // กฎ 15: key `xendit-payout:<id>:unconfirmed:<cause>` (เหตุต่างกันแจ้งแยกได้ — แบบ duplicate_risk ของ XP-6b)
+    await alertXenditPayout(
+      container,
+      {
+        payout_id: payout.id,
+        affiliate_id: payout.affiliate_id,
+        reason: "unconfirmed",
+        status: payout.status,
+        xendit_payout_id: null,
+        note: unconfirmedNote(input.cause),
+      },
+      input.cause
+    )
     return new StepResponse<string | null, string | null>(payout.id, payout.id)
   },
   async (id, { container }) => {

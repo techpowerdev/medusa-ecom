@@ -98,9 +98,12 @@ export async function alertXenditPayout(
   alert: {
     payout_id: string
     affiliate_id: string
-    reason: XenditAlertReason | "mismatch"
+    /** `unconfirmed`/`stuck` = job/resend ของ XP-7 (กฎ 15, 16b) */
+    reason: XenditAlertReason | "mismatch" | "unconfirmed" | "stuck"
     status: string
-    xendit_payout_id: string
+    /** null = ยังไม่รู้ id ฝั่ง Xendit (unconfirmed — กฎ 16b) */
+    xendit_payout_id: string | null
+    xendit_status?: string | null
     failure_code?: string | null
     note: string
   },
