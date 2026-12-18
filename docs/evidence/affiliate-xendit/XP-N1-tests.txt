@@ -1,0 +1,44 @@
+# XP-N1 (spec 12 AC-390, กฎ 23) — 2026-12-19, fix/XP-N1-payout-info-replace
+# เลขบัญชี/เบอร์ในผลลัพธ์ถูกตัดออก (กฎ 17) — แสดงเฉพาะชื่อ key ที่ค้าง
+
+## RED (ก่อนแก้ update-affiliate.ts): integration http affiliate-payout-info-replace.spec.ts
+    ✕ MOBILE_NO → bank without account_type: stored value has no account_type (= BANK_ACCOUNT) (306 ms)
+    ✕ bank → PromptPay: old bank_code does not linger and the value is ready (278 ms)
+    ✕ bank with bank_code → bank without bank_code: bank_code is removed (manual only) (183 ms)
+    ✓ null clears payout_info, then a new value is stored as sent (202 ms)
+    ✓ a body without payout_info keeps the stored payout_info (173 ms)
+    ✓ a partial payout_info is rejected (400) and the stored value is unchanged (172 ms)
+    ✕ compensation restores the previous payout_info as a whole (177 ms)
+Tests:       4 failed, 3 passed, 7 total
+### key ที่ค้างจากค่าเดิม (diff ของ jest, ตัดค่าเลข)
++   "account_type": "MOBILE_NO",
++   "bank_code": "TH_KBANK",
++   "bank_code": "TH_KBANK",
++   "bank_code": "TH_KBANK",
+
+## GREEN: integration http affiliate-payout-info-replace.spec.ts (Redis db 10)
+    ✓ MOBILE_NO → bank without account_type: stored value has no account_type (= BANK_ACCOUNT) (340 ms)
+    ✓ bank → PromptPay: old bank_code does not linger and the value is ready (567 ms)
+    ✓ bank with bank_code → bank without bank_code: bank_code is removed (manual only) (302 ms)
+    ✓ null clears payout_info, then a new value is stored as sent (186 ms)
+    ✓ a body without payout_info keeps the stored payout_info (159 ms)
+    ✓ a partial payout_info is rejected (400) and the stored value is unchanged (152 ms)
+    ✓ compensation restores the previous payout_info as a whole (198 ms)
+Tests:       7 passed, 7 total
+
+## unit: replace-payout-info.unit.spec.ts
+    ✓ marks keys missing from the new value as undefined (1 ms)
+    ✓ returns the new value as is when there is nothing to merge with, or when clearing
+Tests:       2 passed, 2 total
+
+## integration เดิม (ทีละไฟล์)
+### affiliate-admin.spec.ts
+Tests:       40 passed, 40 total
+### affiliate-withdrawal-model.spec.ts
+Tests:       28 passed, 28 total
+
+## pnpm --filter backend test:unit
+Test Suites: 165 passed, 165 total
+Tests:       3316 passed, 3316 total
+
+## pnpm lint && pnpm typecheck → exit 0; pnpm --filter backend build → exit 0
