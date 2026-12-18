@@ -286,6 +286,28 @@ describe("renderEmailTemplate", () => {
     })
   })
 
+  // XP-5a (spec 12 กฎ 15): อีเมล ops ของ payout Xendit — id/เหตุ/รหัสเท่านั้น (ไม่มีข้อมูลบัญชี — กฎ 17)
+  describe("xendit-payout-alert", () => {
+    it("renders the code, payout/affiliate ids, reason and note (escaped) and skips empty rows", () => {
+      const email = renderEmailTemplate(EmailTemplates.XENDIT_PAYOUT_ALERT, {
+        code: "XENDIT_PAYOUT_DUPLICATE_RISK",
+        payout_id: "affpay_<1>",
+        affiliate_id: "aff_1",
+        reason: "duplicate_risk",
+        status: "processing",
+        error_code: "DUPLICATE_ERROR",
+        note: "เสี่ยงจ่ายซ้ำ",
+      })
+      expect(email!.subject).toContain("XENDIT_PAYOUT_DUPLICATE_RISK")
+      expect(email!.subject).toContain("affpay_<1>")
+      for (const text of ["affpay_&lt;1&gt;", "aff_1", "duplicate_risk", "processing", "DUPLICATE_ERROR", "เสี่ยงจ่ายซ้ำ"]) {
+        expect(email!.html).toContain(text)
+      }
+      expect(email!.html).not.toContain("affpay_<1>")
+      expect(email!.html).not.toContain("Failure code:")
+    })
+  })
+
   // GB-4 (spec 04 กฎข้อ 9): อีเมลถึงสมาชิกกลุ่ม — ข้อความไทย (ADR-014)
   describe("group buy emails (GB-4)", () => {
     const data = {

@@ -1,0 +1,117 @@
+# XP-5a (spec 12 AC-380; กฎ 8–12, 15, 17, 19) — 2026-12-19, feat/XP-5a-approve-send
+
+## RED (ก่อนเขียนโค้ด) — integration http affiliate-withdrawal-approve.spec.ts (route ยังไม่มี → 404)
+## หมายเหตุ: 'ไม่มี token admin → 401' ผ่านตั้งแต่ red เพราะ /admin/* บังคับ auth ของ Medusa อยู่แล้ว
+      ✕ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (355 ms)
+      ✕ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (342 ms)
+      ✕ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (203 ms)
+      ✕ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (167 ms)
+      ✕ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (213 ms)
+      ✓ ไม่มี token admin → 401 (168 ms)
+      ✕ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (160 ms)
+      ✕ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (197 ms)
+      ✕ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (194 ms)
+      ✕ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (169 ms)
+Tests:       9 failed, 1 passed, 10 total
+  ●  › อนุมัติสำเร็จ (กฎ 8, 10, 11) › AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+
+## RED — unit templates.unit.spec.ts -t xendit (template ยังไม่มี)
+      ✕ renders the code, payout/affiliate ids, reason and note (escaped) and skips empty rows
+Tests:       1 failed, 30 skipped, 31 total
+    TypeError: Cannot read properties of null (reading 'subject')
+
+## GREEN — integration http (หลัง sync origin/feature/xendit-payout ที่มี XP-5b #853): DB_HOST=localhost REDIS_URL=redis://localhost:6379/12 TEST_TYPE=integration:http jest --forceExit integration-tests/http/affiliate-withdrawal-approve.spec.ts
+PASS integration-tests/http/affiliate-withdrawal-approve.spec.ts (14.355 s)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (545 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (493 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1783 ms)
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1451 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (257 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (334 ms)
+      ✓ ไม่มี token admin → 401 (195 ms)
+      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (220 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (237 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1699 ms)
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (276 ms)
+Test Suites: 1 passed, 1 total
+Tests:       11 passed, 11 total
+
+## mutation: ปิด acquireLockStep ทั้งสองตัวชั่วคราว → test 'approve พร้อมกัน' ล้ม (Expected [200,400] ได้ค่าอื่น) แล้วคืนโค้ด — ยืนยันว่า test พิสูจน์ lock จริง
+
+## mutation (review #853): ย้ายการตรวจสถานะของ reject ไปเป็น step ก่อน acquireLockStep (และตัดการตรวจใน step ใต้ lock) ชั่วคราว
+## → test "approve ∥ reject" ล้มทั้ง 2 รอบ (ได้ 200 ทั้งคู่: เงินถูกส่งแต่ payout เป็น rejected) แล้วคืนโค้ด
+      ✕ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1339 ms)
+Tests:       1 failed, 10 skipped, 11 total
+      ✕ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1312 ms)
+Tests:       1 failed, 10 skipped, 11 total
+
+## GREEN — unit: TEST_TYPE=unit jest --verbose approve-affiliate-withdrawal.unit templates.unit
+PASS src/workflows/affiliate/__tests__/approve-affiliate-withdrawal.unit.spec.ts
+    ✓ ไม่มี account_type = BANK_ACCOUNT, เก็บ bank_code และไม่เก็บ bank_name (1 ms)
+    ✓ PromptPay ไม่มี bank_code (1 ms)
+    ✓ key เดียวกับ mark-paid/cancel (spec 05 กฎ 25)
+PASS src/modules/resend/__tests__/templates.unit.spec.ts
+Test Suites: 2 passed, 2 total
+Tests:       34 passed, 34 total
+
+## pnpm --filter backend test:unit (ชุดเต็ม)
+Test Suites: 168 passed, 168 total
+Tests:       3363 passed, 3363 total
+
+## pnpm lint && pnpm typecheck → exit 0 (ก่อนและหลัง sync); pnpm --filter backend build → exit 0
+
+# รอบแก้ review #854 (REQUEST CHANGES) — 2026-12-19
+
+## integration affiliate-withdrawal-approve.spec.ts (เพิ่ม 2 test: บันทึก xendit_payout_id ล้ม / ปล่อย lock ล้ม)
+PASS integration-tests/http/affiliate-withdrawal-approve.spec.ts (31.041 s)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (1064 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (953 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1937 ms)
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1588 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (1237 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (761 ms)
+      ✓ ไม่มี token admin → 401 (364 ms)
+      ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (547 ms)
+      ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (562 ms)
+      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (587 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (734 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1867 ms)
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (348 ms)
+Test Suites: 1 passed, 1 total
+Tests:       13 passed, 13 total
+
+## mutation A: catch ของการบันทึก xendit_payout_id เปลี่ยนเป็น `throw error` → test "บันทึก xendit_payout_id ลง DB ล้ม" ล้ม (คืนโค้ดแล้ว)
+FAIL integration-tests/http/affiliate-withdrawal-approve.spec.ts (42.347 s)
+      ✕ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (4070 ms)
+      ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (1885 ms)
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 11 skipped, 1 passed, 13 total
+
+## mutation B: ถอด continueOnPermanentFailure ของ releaseLockStep → test "ปล่อย lock ล้ม" ล้ม (คืนโค้ดแล้ว)
+FAIL integration-tests/http/affiliate-withdrawal-approve.spec.ts (43.415 s)
+      ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (2642 ms)
+      ✕ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (1810 ms)
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 11 skipped, 1 passed, 13 total
+
+## กฎ 19: affiliate-settings.spec.ts (runner ไม่ตั้ง XENDIT_SECRET_KEY) เพิ่ม approve → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE
+PASS integration-tests/http/affiliate-settings.spec.ts (13.254 s)
+    ✓ ไม่ตั้ง XENDIT_SECRET_KEY → POST /admin/affiliate/payouts/:id/approve → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (144 ms)
+Test Suites: 1 passed, 1 total
+Tests:       19 passed, 19 total
+
+## refactor payoutPaidLockKey ตัวเดียว (mark-paid/cancel/reject/approve) — รันไฟล์ที่ใช้ key นี้ซ้ำ
+PASS integration-tests/http/affiliate-withdrawal-reject.spec.ts (19.905 s)
+Tests:       28 passed, 28 total
+PASS integration-tests/http/affiliate-admin.spec.ts (32.62 s)
+Tests:       40 passed, 40 total
+
+## pnpm lint && pnpm typecheck → exit 0
+
+## pnpm --filter backend test:unit (ชุดเต็ม รอบแก้ review)
+Test Suites: 168 passed, 168 total
+Tests:       3363 passed, 3363 total

@@ -160,9 +160,18 @@ export type AdminCreatePayout = z.infer<typeof AdminCreatePayout>
 export const AdminMarkPayoutPaid = z.object({ reference: z.string().trim().min(1).optional() }).strict()
 export type AdminMarkPayoutPaid = z.infer<typeof AdminMarkPayoutPaid>
 
+// spec 12 XP-5a: body ว่าง — approved_by มาจาก actor ของ request (กฎ 10)
+export const AdminApprovePayout = z.object({}).strict()
+export type AdminApprovePayout = z.infer<typeof AdminApprovePayout>
 // spec 12 XP-5b: เหตุผลไม่บังคับ แต่ถ้าส่งต้อง trim แล้วยาว 1–500
 export const AdminRejectPayout = z.object({ reason: z.string().trim().min(1).max(500).optional() }).strict()
 export type AdminRejectPayout = z.infer<typeof AdminRejectPayout>
+// spec 12 XP-7 (กฎ 16c): ระบุ id ของรายการที่พบใน dashboard ของ Xendit หรือยืนยันว่าไม่มี — อย่างใดอย่างหนึ่งเท่านั้น
+export const AdminResolvePayout = z.union([
+  z.object({ xendit_payout_id: z.string().trim().min(1).max(255) }).strict(),
+  z.object({ not_found_at_xendit: z.literal(true) }).strict(),
+])
+export type AdminResolvePayout = z.infer<typeof AdminResolvePayout>
 
 export const AdminAffiliateSummaryParams = z.object({
   affiliate_id: id.optional(),
