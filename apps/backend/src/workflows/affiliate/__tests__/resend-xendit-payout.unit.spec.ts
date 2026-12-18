@@ -29,13 +29,19 @@ describe("XENDIT_RESEND_WINDOW (กฎ 16b)", () => {
 })
 
 describe("isXenditPayoutResolvable (กฎ 16c)", () => {
-  it("processing + xendit + ไม่มี id + (เลยเพดาน หรือ resend_stopped_at ตั้งแล้ว)", () => {
-    expect(isXenditPayoutResolvable(base, at(XENDIT_RESEND_WINDOW_MS))).toBe(true)
-    expect(isXenditPayoutResolvable({ ...base, resend_stopped_at: at(1) }, at(60_000))).toBe(true)
-    expect(isXenditPayoutResolvable(base, at(30 * 60_000))).toBe(false)
-    expect(isXenditPayoutResolvable({ ...base, xendit_payout_id: "po-1" }, at(2 * XENDIT_RESEND_WINDOW_MS))).toBe(false)
-    expect(isXenditPayoutResolvable({ ...base, status: "failed" }, at(2 * XENDIT_RESEND_WINDOW_MS))).toBe(false)
-    expect(isXenditPayoutResolvable({ ...base, method: "manual" }, at(2 * XENDIT_RESEND_WINDOW_MS))).toBe(false)
+  it("{ xendit_payout_id }: processing + xendit + ไม่มี id + (เลยเพดาน หรือ resend_stopped_at ตั้งแล้ว)", () => {
+    expect(isXenditPayoutResolvable(base, at(XENDIT_RESEND_WINDOW_MS), "link")).toBe(true)
+    expect(isXenditPayoutResolvable({ ...base, resend_stopped_at: at(1) }, at(60_000), "link")).toBe(true)
+    expect(isXenditPayoutResolvable(base, at(30 * 60_000), "link")).toBe(false)
+    expect(isXenditPayoutResolvable({ ...base, xendit_payout_id: "po-1" }, at(2 * XENDIT_RESEND_WINDOW_MS), "link")).toBe(false)
+    expect(isXenditPayoutResolvable({ ...base, status: "failed" }, at(2 * XENDIT_RESEND_WINDOW_MS), "link")).toBe(false)
+    expect(isXenditPayoutResolvable({ ...base, method: "manual" }, at(2 * XENDIT_RESEND_WINDOW_MS), "link")).toBe(false)
+  })
+
+  it("{ not_found_at_xendit }: เฉพาะเมื่อ resend_stopped_at ตั้งแล้ว (job หยุดใต้ lock) — เลยเพดานตามนาฬิกาอย่างเดียวไม่พอ (review #861)", () => {
+    expect(isXenditPayoutResolvable({ ...base, resend_stopped_at: at(1) }, at(60_000), "not_found")).toBe(true)
+    expect(isXenditPayoutResolvable(base, at(2 * XENDIT_RESEND_WINDOW_MS), "not_found")).toBe(false)
+    expect(isXenditPayoutResolvable({ ...base, resend_stopped_at: at(1), xendit_payout_id: "po-1" }, at(1), "not_found")).toBe(false)
   })
 })
 

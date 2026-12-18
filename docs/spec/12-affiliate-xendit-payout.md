@@ -181,8 +181,11 @@ updated_by?: text                      // admin user id ที่บันทึ
         **401/403/404 ในทางส่งซ้ำ → ห้าม `failed`** (ไม่ได้พิสูจน์ว่า Xendit ไม่มีรายการ — คืน entry แล้วอาจโอนซ้ำ) → คง `processing`, ตั้ง `resend_stopped_at = now` (หยุดส่งซ้ำถาวร แม้ยังไม่ครบเพดาน) + ops alert `unconfirmed` → แอดมินใช้ resolve (16c);
         (ทาง approve ครั้งแรกตามกฎ 11 คงเดิม — ยังไม่เคยส่งสำเร็จ จึงคืน `requested` ได้);
         ไม่มี id และเลยเพดาน (หรือ `resend_stopped_at` ตั้งแล้ว) → **ไม่ส่ง create**, ตั้ง `resend_stopped_at` ถ้ายังว่าง + ops alert `unconfirmed` ครั้งเดียว ("ตรวจใน dashboard ของ Xendit ด้วย reference_id = payout id แล้วใช้ resolve") — payout คง `processing` (entry ยังถูกจอง);
-    (c) resolve (admin API, เฉพาะ `processing` + `xendit_payout_id = null` + (เลยเพดาน **หรือ** `resend_stopped_at` ตั้งแล้ว) ไม่งั้น 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE`): `{ xendit_payout_id }` → `apply-xendit-payout-status` (ตรวจตามกฎ 13b
-        ไม่ตรง → 400 `XENDIT_PAYOUT_MISMATCH`); `{ not_found_at_xendit: true }` → `failed` + `failure_code = NOT_FOUND_AT_XENDIT` (แอดมินยืนยันว่าไม่มีรายการใน dashboard); runbook ใน `production.md` (XP-10)
+    (c) resolve (admin API, เฉพาะ `processing` + `xendit_payout_id = null` ไม่งั้น 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE`): `{ xendit_payout_id }` ได้เมื่อเลยเพดาน **หรือ** `resend_stopped_at` ตั้งแล้ว
+        → `apply-xendit-payout-status` (ตรวจตามกฎ 13b; ไม่ตรง หรือ GET ได้ 404/400 → 400 `XENDIT_PAYOUT_MISMATCH`; GET ได้ 401/403/5xx/timeout = error ของระบบ ไม่ใช่ MISMATCH);
+        `{ not_found_at_xendit: true }` ได้**เฉพาะเมื่อ `resend_stopped_at` ตั้งแล้ว** (job ตั้งใต้ lock เมื่อเลยเพดานหรือได้ 401/403/404 — กันการ resolve ขณะ job อาจยังส่ง create อยู่; เลยเพดานตามนาฬิกาแต่ job ยังไม่หยุด → 400
+        `AFFILIATE_PAYOUT_NOT_RESOLVABLE` — review #861 ตัดสินโดย session หลัก) → `failed` + `failure_code = NOT_FOUND_AT_XENDIT` (แอดมินยืนยันว่าไม่มีรายการใน dashboard); runbook ใน `production.md` (XP-10)
+        · เพดาน (b) ตัดสินด้วยเวลา ณ ตอนตรวจใต้ lock ของแต่ละรายการ ไม่ใช่เวลาต้นรอบของ job (review #861)
 17. PII: เลขบัญชีเต็มอยู่ได้เฉพาะ `payout_info`, `payout.destination` และ request ที่ส่ง Xendit — ห้ามอยู่ใน log, ops alert, error message, response ของ portal และ response admin ของ payout (mask เหลือ 4 ตัวท้าย);
     ไม่ log body ของ Xendit (request/response/webhook)
 18. portal payouts: แถวของ affiliate อื่นไม่เห็น (เดิม); field ตามหัวข้อ API; สถานะไทยตาม UI

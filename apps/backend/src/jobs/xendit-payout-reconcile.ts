@@ -39,6 +39,7 @@ export async function reconcileXenditPayouts(container: MedusaContainer, now: Da
   if (!container.hasRegistration(XENDIT_PAYOUT_MODULE)) {
     return
   }
+  const startedAt = Date.now()
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
   const select = ["id", "affiliate_id", "status", "xendit_payout_id", "xendit_status", "resend_stopped_at"]
@@ -61,7 +62,9 @@ export async function reconcileXenditPayouts(container: MedusaContainer, now: Da
           input: { payout_id: payout.id, xendit_payout_id: payout.xendit_payout_id },
         })
       } else {
-        await resendXenditPayoutWorkflow(container).run({ input: { id: payout.id, now: now.toISOString() } })
+        // เวลาของรายการนี้ = เวลาต้นรอบ + เวลาที่ผ่านไปในรอบ — เพดานต้องไม่ใช้เวลาต้นรอบกับทั้ง batch (review #861)
+        const itemNow = new Date(now.getTime() + (Date.now() - startedAt))
+        await resendXenditPayoutWorkflow(container).run({ input: { id: payout.id, now: itemNow.toISOString() } })
       }
     } catch (error) {
       logger.warn(`xendit_payout_reconcile_skipped payout=${payout.id} error=${errorName(error)}`)

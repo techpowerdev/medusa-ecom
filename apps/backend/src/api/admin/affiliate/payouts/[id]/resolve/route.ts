@@ -15,10 +15,11 @@ export async function POST(req: AuthenticatedMedusaRequest<AdminResolvePayout>, 
   try {
     await resolveXenditPayoutWorkflow(req.scope).run({ input })
   } catch (error) {
-    // GET ของ id ที่แอดมินระบุ ได้ 400/401/403/404 (ไม่มีรายการนี้ที่ Xendit) → ไม่ตรงกับ payout
+    // GET ของ id ที่แอดมินระบุได้ 404/400 (ไม่มีรายการนี้ที่ Xendit / id ผิดรูป) → ไม่ตรงกับ payout
+    // 401/403 (key ของเราเสีย) / 5xx / timeout = error ของระบบ ไม่บอกแอดมินว่า id ผิด (review #861)
     // (error ผ่าน serializeError ของ workflow engine — ตรวจจาก property ไม่ใช้ instanceof)
-    const e = error as { name?: unknown; kind?: unknown } | undefined
-    if (e?.name === "XenditPayoutError" && e.kind === "rejected") {
+    const e = error as { name?: unknown; status?: unknown } | undefined
+    if (e?.name === "XenditPayoutError" && (e.status === 404 || e.status === 400)) {
       throw xenditPayoutMismatch()
     }
     throw error

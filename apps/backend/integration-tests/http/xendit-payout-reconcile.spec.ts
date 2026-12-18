@@ -305,6 +305,24 @@ medusaIntegrationTestRunner({
         expect(await getMock().findByReference(payoutId)).toHaveLength(1)
       })
 
+      it("review #861: เพดานตัดสินด้วยเวลาตอนตรวจใต้ lock ไม่ใช่เวลาต้นรอบ — รายการแรกช้าจนรายการที่สองเลยเพดานกลางรอบ → หยุดด้วย window, create เพิ่ม 0", async () => {
+        const slow = await seedUnconfirmed("ann")
+        const late = await seedUnconfirmed("bob")
+        const DELTA = 15 * MINUTE
+        // ต้นรอบ (now = เวลาจริง + DELTA) late ยังเหลือเวลาในเพดาน 1 วิ; slow ใช้เวลา ≥ 1.5 วิ (create หน่วงเกิน timeout ของ client)
+        await service.updateAffiliatePayouts({ id: late.payoutId, approved_at: new Date(Date.now() + DELTA - HOUR + 1_000) })
+        await getMock().failNext({ when: "after", delay_ms: 3_000 })
+
+        await job(DELTA)
+
+        expect(await createsOf(slow.payoutId)).toBe(2)
+        expect(await createsOf(late.payoutId)).toBe(1)
+        const row = await payoutRow(late.payoutId)
+        expect(row).toEqual(expect.objectContaining({ status: "processing", xendit_payout_id: null }))
+        expect(row.resend_stopped_at).toBeTruthy()
+        expect((await opsAlerts()).map((a) => a.idempotency_key)).toContain(`xendit-payout:${late.payoutId}:unconfirmed:window`)
+      })
+
       it("ผลไม่แน่ชัดอีก (503 ก่อนบันทึก) → คง processing ไม่หยุด แล้วรอบถัดไปส่งซ้ำได้ id", async () => {
         const { payoutId } = await seedUnconfirmed()
         await getMock().failNext({ when: "before", status: 503 })
@@ -449,14 +467,36 @@ medusaIntegrationTestRunner({
         expect(await createsOf(payoutId)).toBe(1)
       })
 
-      it("เลยเพดานแม้ resend_stopped_at ยังว่าง (job ยังไม่รัน) → resolve ได้", async () => {
+      it("review #861: เลยเพดานแต่ resend_stopped_at ยังว่าง (job ยังไม่หยุด) → not_found 400 NOT_RESOLVABLE; { xendit_payout_id } ยังผูกได้", async () => {
         const { payoutId } = await seedUnconfirmed()
         await service.updateAffiliatePayouts({ id: payoutId, approved_at: new Date(Date.now() - 2 * HOUR) })
         expect((await payoutRow(payoutId)).resend_stopped_at).toBeNull()
 
-        const res = await resolve(payoutId, { not_found_at_xendit: true })
-        expect(res.status).toBe(200)
-        expect(res.data.payout.status).toBe("failed")
+        const notFound = await resolve(payoutId, { not_found_at_xendit: true })
+        expect(notFound.status).toBe(400)
+        expect(notFound.data.code).toBe("AFFILIATE_PAYOUT_NOT_RESOLVABLE")
+        expect((await payoutRow(payoutId)).status).toBe("processing")
+
+        const [atXendit] = await getMock().findByReference(payoutId)
+        const linked = await resolve(payoutId, { xendit_payout_id: atXendit.payout_id })
+        expect(linked.status).toBe(200)
+        expect(linked.data.payout).toEqual(expect.objectContaining({ status: "paid", xendit_payout_id: atXendit.payout_id }))
+        expect(await createsOf(payoutId)).toBe(1)
+      })
+
+      it("review #861: GET ของ id ที่แอดมินระบุได้ 401/403/5xx → ไม่ตอบ XENDIT_PAYOUT_MISMATCH (key/ระบบเสีย ไม่ใช่ id ผิด) และ payout ไม่เปลี่ยน", async () => {
+        const { payoutId } = await seedUnconfirmed()
+        await job(2 * HOUR)
+        const before = await payoutRow(payoutId)
+        const [atXendit] = await getMock().findByReference(payoutId)
+
+        for (const status of [401, 403, 503]) {
+          await getMock().failNext({ on: "get", status })
+          const res = await resolve(payoutId, { xendit_payout_id: atXendit.payout_id })
+          expect(res.status).not.toBe(200)
+          expect(res.data.code).not.toBe("XENDIT_PAYOUT_MISMATCH")
+          expect(await payoutRow(payoutId)).toEqual(before)
+        }
       })
 
       it("AC-384 (7): ยังในเพดาน + resend_stopped_at ว่าง หรือมี id แล้ว หรือไม่ใช่ processing → 400 AFFILIATE_PAYOUT_NOT_RESOLVABLE", async () => {

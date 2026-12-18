@@ -45,15 +45,20 @@ export function canResendXenditPayout(payout: ResendState, now: Date): boolean {
   return now.getTime() - new Date(payout.approved_at).getTime() < XENDIT_RESEND_WINDOW_MS
 }
 
-/** กฎ 16c: processing + xendit + ไม่มี id + (เลยเพดาน หรือ resend_stopped_at ตั้งแล้ว) */
-export function isXenditPayoutResolvable(payout: ResendState, now: Date): boolean {
-  return (
-    payout.method === "xendit" &&
-    payout.status === "processing" &&
-    !payout.xendit_payout_id &&
-    !canResendXenditPayout(payout, now)
-  )
+/**
+ * กฎ 16c: processing + xendit + ไม่มี id และ
+ * - "link" (`{ xendit_payout_id }` — GET + ตรวจ 13b ก่อนผูก): เลยเพดาน หรือ resend_stopped_at ตั้งแล้ว
+ * - "not_found" (`{ not_found_at_xendit }` — คืน entry): **resend_stopped_at ต้องตั้งแล้วเท่านั้น** (job หยุดใต้ lock แล้ว จึงไม่มี create ที่ยังวิ่งอยู่ — review #861)
+ */
+export function isXenditPayoutResolvable(payout: ResendState, now: Date, mode: "link" | "not_found"): boolean {
+  if (payout.method !== "xendit" || payout.status !== "processing" || payout.xendit_payout_id) {
+    return false
+  }
+  return mode === "not_found" ? !!payout.resend_stopped_at : !canResendXenditPayout(payout, now)
 }
+
+/** เวลาที่ใช้ตัดสินเพดาน = เวลาจริง ณ ตอนตรวจใต้ lock (ไม่ย้อนหลังกว่าที่ผู้เรียกส่งมา — test ส่งเวลาอนาคตได้) (review #861) */
+const decisionTime = (now: string) => new Date(Math.max(new Date(now).getTime(), Date.now()))
 
 export type ResendCheck = "send" | "stop" | "none"
 
@@ -107,7 +112,7 @@ export const checkXenditResendStep = createStep(
     if (payout.method !== "xendit" || payout.status !== "processing" || payout.xendit_payout_id || payout.resend_stopped_at) {
       return new StepResponse<ResendCheck>("none")
     }
-    return new StepResponse<ResendCheck>(canResendXenditPayout(payout, new Date(input.now)) ? "send" : "stop")
+    return new StepResponse<ResendCheck>(canResendXenditPayout(payout, decisionTime(input.now)) ? "send" : "stop")
   }
 )
 
@@ -210,13 +215,13 @@ export type ResolveXenditPayoutInput =
 /** กฎ 16c: ตรวจใต้ lock ว่า resolve ได้ (อ่านอย่างเดียว) ไม่งั้น 400 AFFILIATE_PAYOUT_NOT_RESOLVABLE */
 export const validateXenditResolvableStep = createStep(
   "validate-xendit-resolvable",
-  async (input: { id: string; now: string }, { container }) => {
+  async (input: { id: string; now: string; mode: "link" | "not_found" }, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
     const payout = (await service.retrieveAffiliatePayout(input.id, { select: PAYOUT_STATE_FIELDS })) as unknown as ResendState
-    if (!isXenditPayoutResolvable(payout, new Date(input.now))) {
+    if (!isXenditPayoutResolvable(payout, decisionTime(input.now), input.mode)) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
-        "Only processing Xendit payouts without a Xendit payout id that are past the resend window or stopped can be resolved",
+        "Only processing Xendit payouts without a Xendit payout id can be resolved: linking needs the resend window to have passed or resending to be stopped; not found needs resending to be stopped",
         AFFILIATE_PAYOUT_NOT_RESOLVABLE
       )
     }
@@ -258,7 +263,13 @@ export const resolveXenditPayoutWorkflow = createWorkflow(
     acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
     acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
 
-    validateXenditResolvableStep({ id: input.id, now: input.now })
+    validateXenditResolvableStep(
+      transform({ input }, ({ input }) => ({
+        id: input.id,
+        now: input.now,
+        mode: input.xendit_payout_id ? ("link" as const) : ("not_found" as const),
+      }))
+    )
 
     when("resolve-xendit-payout-link", { input }, ({ input }) => !!input.xendit_payout_id).then(() => {
       const target = transform({ input }, ({ input }) => ({ payout_id: input.id, xendit_payout_id: input.xendit_payout_id as string }))
