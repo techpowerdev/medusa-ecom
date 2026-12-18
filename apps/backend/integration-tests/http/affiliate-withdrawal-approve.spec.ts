@@ -325,6 +325,58 @@ medusaIntegrationTestRunner({
       })
     })
 
+    // review #854: สองทางที่กันไม่ให้คืน requested หลังคำสั่งโอนถึง Xendit แล้ว (คืน requested → reject → entry คืน → ถอน/จ่ายซ้ำ)
+    describe("หลัง Xendit รับคำสั่งแล้ว ห้ามย้อนกลับเป็น requested (กฎ 11, 12)", () => {
+      it("บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400", async () => {
+        const { headers, payoutId } = await seedRequested()
+        const original = service.updateAffiliatePayouts.bind(service)
+        const spy = jest.spyOn(service, "updateAffiliatePayouts").mockImplementation(async (...args: any[]) => {
+          if (args[0] && typeof args[0] === "object" && "xendit_payout_id" in args[0]) {
+            throw new Error("xp5a forced db failure")
+          }
+          return (original as any)(...args)
+        })
+        let res: HttpResult
+        try {
+          res = await approve(payoutId)
+        } finally {
+          spy.mockRestore()
+        }
+        expect(res.status).toBe(200)
+        const row = await payoutRow(payoutId)
+        expect(row.status).toBe("processing")
+        expect(row.xendit_payout_id).toBeNull()
+        expect(row.approved_by).toBe(adminId)
+        expect((await getMock().stats()).creates).toEqual({ [payoutId]: 1 })
+        const quote = await call(api.get("/affiliate/me/withdrawable", { headers }))
+        expect(quote.data.open_payout_id).toBe(payoutId)
+        expect(MathBN.eq(quote.data.amount, 0)).toBe(true)
+
+        const rejected = await call(api.post(`/admin/affiliate/payouts/${payoutId}/reject`, {}, { headers: admin }))
+        expect(rejected.status).toBe(400)
+        expect(rejected.data.code).toBe("AFFILIATE_PAYOUT_NOT_REQUESTED")
+      })
+
+      it("ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate)", async () => {
+        const { payoutId } = await seedRequested()
+        const locking = getContainer().resolve(Modules.LOCKING)
+        const spy = jest.spyOn(locking, "release").mockImplementation(async () => {
+          throw new Error("xp5a forced release failure")
+        })
+        let res: HttpResult
+        try {
+          res = await approve(payoutId)
+        } finally {
+          spy.mockRestore()
+        }
+        expect(res.status).toBe(200)
+        const row = await payoutRow(payoutId)
+        expect(row.status).toBe("processing")
+        expect(row.xendit_payout_id).toBeTruthy()
+        expect((await getMock().stats()).creates).toEqual({ [payoutId]: 1 })
+      })
+    })
+
     describe("Xendit ปฏิเสธถาวร (กฎ 8, 11)", () => {
       it("AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก", async () => {
         const { ann, headers, payoutId } = await seedRequested()

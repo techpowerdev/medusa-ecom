@@ -28,7 +28,7 @@ import {
 } from "../../modules/affiliate/utils/withdrawal-fee"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
-import { createAffiliatePayoutStep, getAffiliatePayoutAffiliateStep } from "./affiliate-payout"
+import { createAffiliatePayoutStep, getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
 
 // spec 12 (XP-4, ADR-050): affiliate ขอถอนยอดที่ approved ผ่าน Xendit — เงินเป็น BigNumber/MathBN ตลอดทาง (กฎ 3: ห้ามแปลงเป็น number)
 export const WITHDRAWAL_CURRENCY = "thb"
@@ -245,7 +245,7 @@ export const rejectAffiliateWithdrawalWorkflow = createWorkflow(
     // lock ลำดับตายตัว affiliate → payout-paid ทีละ step (spec 05 กฎ 25, LINE-N1) — key เดียวกับ request/manual/mark-paid/cancel
     const affiliateId = getAffiliatePayoutAffiliateStep({ id: input.id })
     const affiliateKey = transform({ affiliateId }, ({ affiliateId }) => withdrawalLockKey(affiliateId))
-    const paidKey = transform({ input }, ({ input }) => `affiliate-payout-paid:${input.id}`)
+    const paidKey = transform({ input }, ({ input }) => payoutPaidLockKey(input.id))
     acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
     acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
 
