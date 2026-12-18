@@ -834,18 +834,24 @@ Out of scope: แก้ entry ที่คิดไปแล้ว (กฎ 5 —
 56. (AF-N4) `scope` ของโปรแกรม = **แทนที่ทั้งก้อน** เมื่อ `POST /admin/affiliate/programs/:id` ส่ง `scope` (ไม่ส่ง = คงเดิม): step `update-affiliate-program` ส่ง key ของ `scope` เดิมที่ไม่อยู่ในค่าใหม่เป็น
     `undefined` (helper `replaceScope` ใน `src/workflows/affiliate/affiliate-program.ts` — แบบเดียวกับ `app_metadata` ของ `updateAuthIdentities` ใน CLAUDE.md) — ค่าใน `scope` เป็น boolean/array (array ถูกแทนที่ทั้งก้อนอยู่แล้ว ไม่มี object ซ้อน);
     compensation อ่าน `scope` ปัจจุบันแล้วคืน `scope` เดิมทั้งก้อนด้วยวิธีเดียวกัน; `scope` ที่เก็บหลังบันทึก = ค่าที่ส่งตรงตัว
+    (b) ผู้เรียกต้องส่ง `scope` ครบทุก key ที่ต้องการคง — ฟอร์มแก้โปรแกรมของ admin ส่ง `scope` ทั้งก้อนเสมอ (รวม `variant_ids` ที่ UI แก้ไม่ได้ — Q16, กฎ 37a/55c)
+        จึงต้อง**โหลดค่าล่าสุด**ก่อนเปิดฟอร์ม: เมนู Edit ของตาราง Programs เรียก `GET /admin/affiliate/programs/:id` (`queryClient.fetchQuery` `staleTime: 0`)
+        แล้วเปิด Drawer ด้วยค่านั้น — ไม่ใช้แถวของตาราง (QueryClient ของ dashboard มี staleTime จึงอาจเก่ากว่า DB เช่น `variant_ids` ที่ตั้งผ่าน API หลังโหลดรายการ
+        ซึ่งเดิมรอดเพราะ backend merge); กด Edit ซ้ำระหว่างรอถูกข้าม (single-flight), GET ล้ม → toast error ไม่เปิดฟอร์ม
 
 ### Acceptance criteria (AF-N4)
 - ☑ AC-391 (AF-N4, กฎ 56) integration http ใหม่ `integration-tests/http/affiliate-program-scope-replace.spec.ts`: (1) โปรแกรม published active `{ all: true }` → update `{ product_ids: [P] }`
   → `scope` ที่เก็บ = `{ product_ids: [P] }` และ order (affiliate token) ของ P + Q มี `CommissionEntry` เฉพาะ line P (฿100 ตามกฎ 3) — line Q ไม่มี entry (ค่าคอม 0);
   (2) `{ product_ids: [P], category_ids: [C] }` → `{ all: true }` → เก็บ `{ all: true }`; (3) `{ product_ids: [P, Q] }` → `{ variant_ids: [Vq] }` → เก็บ `{ variant_ids: [Vq] }`;
   (4) update ที่ไม่ส่ง `scope` → `scope` คงเดิม; (5) compensation (workflow ทดสอบ = `updateAffiliateProgramStep` + step ที่ล้ม): `{ product_ids: [P] }` → `{ all: true }` แล้วล้ม → เก็บ `{ product_ids: [P] }`;
-  unit `src/workflows/affiliate/__tests__/replace-scope.unit.spec.ts`: key เดิมที่ไม่อยู่ในค่าใหม่เป็น `undefined`, ค่าเดิมที่ไม่ใช่ object → คืนค่าใหม่ตรงตัว; AC-274/AC-275 (`affiliate-program-product-ids.spec.ts`) ยังผ่าน
+  unit `src/workflows/affiliate/__tests__/replace-scope.unit.spec.ts`: key เดิมที่ไม่อยู่ในค่าใหม่เป็น `undefined`, ค่าเดิมที่ไม่ใช่ object → คืนค่าใหม่ตรงตัว; AC-274/AC-275 (`affiliate-program-product-ids.spec.ts`) ยังผ่าน;
+  (กฎ 56b) e2e เดิม**ไม่แก้**: AC-277 (4) `e2e/af-31-program-products.spec.ts` (ตั้ง `variant_ids` ผ่าน API หลังโหลดตาราง → เปิดแก้ เปลี่ยนชื่อ Save → `variant_ids` คงเดิม — ล้มใน CI ของ #852 ก่อนแก้ฟอร์ม),
+  AC-277 (7) (body ของ Save ยังมี `scope.product_ids`), AC-42 `affiliate-admin-programs.spec.ts` และ e2e admin ที่เปิด/ปิดฟอร์มแก้โปรแกรม (focus/Escape/dblclick) ผ่าน
 
 ### Tasks (AF-N4)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| AF-N4 | ☑ — `scope` ของโปรแกรมแทนที่ทั้งก้อนทั้ง update และ compensation (กฎ 56) | `src/workflows/affiliate/affiliate-program.ts` (+ unit), `integration-tests/http/affiliate-program-scope-replace.spec.ts` (ใหม่) | S | AC-391 | — | — | — |
+| AF-N4 | ☑ — `scope` ของโปรแกรมแทนที่ทั้งก้อนทั้ง update และ compensation (กฎ 56) + ฟอร์ม admin เปิดแก้ด้วยค่าล่าสุด (กฎ 56b) | `src/workflows/affiliate/affiliate-program.ts` (+ unit), `integration-tests/http/affiliate-program-scope-replace.spec.ts` (ใหม่), `src/admin/components/affiliate/programs-table.tsx`, `src/admin/lib/affiliate.ts` | S | AC-391 | — | — | — |
 
 ## Open questions (รอบ 32 — 2026-11-17)
 - ~~**Q21**~~ ✅ **owner ตอบ ก 2026-11-17** → `hold_days` และ `attribution_window_days` ≤ 36500 รวมใน GB-17 (spec 04 กฎข้อ 40 (ข), AC-60 (c)); คำถามเดิม:

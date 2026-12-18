@@ -59,9 +59,58 @@ Tests:       9 passed, 9 total
 ## GREEN (regression): integration http affiliate-admin.spec.ts
 Tests:       40 passed, 40 total
 
+## รอบ 2 (หลัง CI ของ #852) — ฟอร์ม admin เปิดแก้ด้วยค่าล่าสุด (spec 05 กฎ 56b)
+### RED: CI #852 storefront-e2e shard 1 (ก่อนแก้ฟอร์ม; backend แทนที่ scope แล้ว)
+  ✘ e2e/af-31-program-products.spec.ts:106 AC-277 (4) เปิดแก้ → Save → product_ids/variant_ids คงเดิม
+    > 187 | expect(program.scope.variant_ids).toEqual(variantIds)
+    Expected: ["variant_…"]  Received: undefined   (ล้มทั้งรอบแรกและ retry)
+  สาเหตุ: Drawer แก้ใช้แถวของตาราง (โหลดก่อนตั้ง variant_ids ผ่าน API — staleTime ของ QueryClient) → Save ส่ง scope เก่าที่ไม่มี variant_ids
+  เดิมรอดเพราะ backend merge; หลังกฎ 56 ถูกแทนที่
+
+### GREEN: e2e admin ในเครื่อง (backend production build :9291, DB medusa_afn4, Redis db 13; ทุก spec ที่เปิดฟอร์ม/เมนูของ program)
+  ✓   2 [chromium] › e2e/admin-modal-return-focus.spec.ts:92:7 › AC-39b: Create partner — Escape (ไม่ dirty) ปิดแล้ว focus กลับปุ่มที่เปิด (2.9s)
+  ✓   1 [chromium] › e2e/admin-dialog-title.spec.ts:60:7 › AC-36: ฟอร์ม Create partner — dialog มี accessible name และไม่มี console error DialogTitle (3.0s)
+  ✓   3 [chromium] › e2e/admin-form-discard-prompt.spec.ts:79:7 › AC-32: ฟอร์มสร้าง partner — dirty + Escape ถามก่อน (ยกเลิกค่าคงอยู่ / ยืนยันปิดและเปิดใหม่ว่าง); ไม่ dirty ปิดทันที (4.4s)
+  ✓   4 [chromium] › e2e/admin-i18n-affiliate.spec.ts:93:7 › lng=th › AC-11: เมนู/แท็บ/heading/error ฟอร์มโปรแกรม/menuitem Approve เป็นค่า th ของ ecom-affiliate (4.6s)
+  ✓   5 [chromium] › e2e/admin-modal-return-focus.spec.ts:92:7 › AC-39b: Create program — Escape (ไม่ dirty) ปิดแล้ว focus กลับปุ่มที่เปิด (2.0s)
+  ✓   6 [chromium] › e2e/admin-dialog-title.spec.ts:60:7 › AC-36: ฟอร์ม Create program — dialog มี accessible name และไม่มี console error DialogTitle (2.1s)
+  ✓   9 [chromium] › e2e/admin-modal-return-focus.spec.ts:92:7 › AC-39b: Create payout — Escape (ไม่ dirty) ปิดแล้ว focus กลับปุ่มที่เปิด (2.3s)
+  ✓  10 [chromium] › e2e/admin-dialog-title.spec.ts:60:7 › AC-36: ฟอร์ม Create payout — dialog มี accessible name และไม่มี console error DialogTitle (2.2s)
+  ✓   7 [chromium] › e2e/admin-form-discard-prompt.spec.ts:79:7 › AC-32: ฟอร์มสร้างแคมเปญ — dirty + Escape ถามก่อน (ยกเลิกค่าคงอยู่ / ยืนยันปิดและเปิดใหม่ว่าง); ไม่ dirty ปิดทันที (4.0s)
+  ✓   8 [chromium] › e2e/admin-i18n-affiliate.spec.ts:107:7 › lng=en › AC-11: element เดียวกันเป็นค่า en (ข้อความเดิม) ไม่มีอักษรไทย (4.2s)
+  ✓  12 [chromium] › e2e/admin-dialog-title.spec.ts:60:7 › AC-36: ฟอร์ม Create campaign — dialog มี accessible name และไม่มี console error DialogTitle (2.5s)
+  ✓  11 [chromium] › e2e/admin-modal-return-focus.spec.ts:92:7 › AC-39b: Create campaign — Escape (ไม่ dirty) ปิดแล้ว focus กลับปุ่มที่เปิด (2.7s)
+  ✓  14 [chromium] › e2e/admin-program-form-edit.spec.ts:25:5 › AC-49a/48c: ends_at < starts_at กด Save → error ใต้ ends_at และ focus ที่ ends_at; เลื่อน starts_at ให้ถูก → error หายโดยไม่กด Save (3.0s)
+  ✓  13 [chromium] › e2e/admin-form-discard-prompt.spec.ts:79:7 › AC-32: ฟอร์มสร้าง program — dirty + Escape ถามก่อน (ยกเลิกค่าคงอยู่ / ยืนยันปิดและเปิดใหม่ว่าง); ไม่ dirty ปิดทันที (3.6s)
+  ✓  15 [chromium] › e2e/admin-program-form-errors.spec.ts:15:5 › AC-47: ฟอร์ม Create program ว่าง + ends_at < starts_at กด Save ครั้งเดียว → error ใต้ name, commission, ends_at และ scope พร้อมกัน ไม่มี POST (2.9s)
+  ✓  16 [chromium] › e2e/admin-modal-return-focus.spec.ts:105:5 › AC-39b: Create pool (หน้า variant ที่ยังไม่มี pool) — Escape ปิดแล้ว focus กลับปุ่ม (4.1s)
+  ✓  17 [chromium] › e2e/admin-program-form-edit.spec.ts:63:5 › AC-49b: แก้ไข program เปิดใน Drawer — Escape ขณะ dirty ถาม prompt, dblclick Save ยิง POST 1 ครั้ง (3.4s)
+  ✓  18 [chromium] › e2e/admin-form-discard-prompt.spec.ts:122:5 › AC-32: Drawer แก้ partner — กรอกแล้วคลิกปุ่ม close ของ Drawer → alertdialog; Escape 2 ครั้งติดกันที่ฟอร์มสร้าง → alertdialog ตัวเดียว; บันทึกสำเร็จไม่ถาม (4.2s)
+  ✓  20 [chromium] › e2e/admin-modal-return-focus.spec.ts:132:5 › AC-39b: Create partner — บันทึกสำเร็จแล้ว focus กลับปุ่ม Create partner (2.2s)
+  ✓  19 [chromium] › e2e/admin-row-menu-escape.spec.ts:69:5 › AC-38: e-voucher partners — Escape ครั้งเดียวปิดเมนูต่อแถว (4.1s)
+  ✓  23 [chromium] › e2e/admin-modal-return-focus.spec.ts:163:7 › AC-39b: Create partner — dirty + Escape → Leave แล้ว focus กลับปุ่มที่เปิด (2.4s)
+  ✓  22 [chromium] › e2e/admin-form-discard-prompt.spec.ts:184:5 › AC-32: ฟอร์ม payout dirty + Combobox ขยาย → Escape ไม่มี alertdialog และ dialog ยังเปิด (กฎ 31d) (2.7s)
+  ✓  21 [chromium] › e2e/admin-program-form-edit.spec.ts:156:5 › qa #499 O-1 (กฎ 38): ปิด Drawer แก้ไข (Cancel ไม่ dirty / Escape / Leave ของ prompt / Save สำเร็จ) → focus กลับปุ่ม … ของแถว ไม่ใช่ BODY (4.3s)
+  ✓  25 [chromium] › e2e/admin-modal-return-focus.spec.ts:163:7 › AC-39b: Create program — dirty + Escape → Leave แล้ว focus กลับปุ่มที่เปิด (2.0s)
+  ✓  24 [chromium] › e2e/admin-row-menu-escape.spec.ts:93:5 › AC-38: e-voucher codes — Escape ครั้งเดียวปิดเมนูต่อแถว (4.5s)
+  ✓  27 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:38:5 › AC-52: partners — Edit จากเมนู … ปิดด้วย Cancel / Escape / Save สำเร็จ → focus ที่ปุ่ม … ของแถว (4.4s)
+  ✓  26 [chromium] › e2e/admin-form-discard-prompt.spec.ts:231:5 › AC-32: ฟอร์มสร้าง partner — กด Save แล้ว Escape ทันที → ไม่มี alertdialog ระหว่างบันทึก และหลังบันทึกสำเร็จฟอร์มปิดโดยไม่มี prompt ค้าง (5.7s)
+  ✓  29 [chromium] › e2e/admin-row-menu-escape.spec.ts:103:5 › AC-38: affiliate programs — Escape ครั้งเดียวปิดเมนูต่อแถว (4.0s)
+  ✓  30 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:88:5 › AC-52: affiliates — Payout info จากเมนู … ปิดด้วย Escape (Drawer ไม่มีปุ่ม Cancel) / Save สำเร็จ → focus ที่ปุ่ม … ของแถว (3.0s)
+  ✓  28 [chromium] › e2e/af-31-program-products.spec.ts:106:5 › AC-277 (1)–(7): เลือก/ลบสินค้าใน picker, Save ส่ง product_ids, เปิดแก้แสดงชื่อ, scope ว่าง error, กดซ้ำ 1 POST, สินค้าที่ถูกลบ (7.0s)
+  ✓  32 [chromium] › e2e/admin-row-menu-escape.spec.ts:130:5 › AC-38: affiliate affiliates — Escape ครั้งเดียวปิดเมนูต่อแถว (4.1s)
+  ✓  31 [chromium] › e2e/affiliate-admin-programs.spec.ts:26:5 › AC-42: สร้างด้วย dblclick ยิง POST ครั้งเดียว, แก้ commission คง variant_ids, status ตามกฎ 20, ลบเฉพาะ draft ผ่าน prompt (6.0s)
+  ✓  33 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:129:5 › AC-52: payouts — Mark paid จากเมนู … ปิดด้วย Keep as draft / Escape → focus ที่ปุ่ม … ของแถว; ยืนยันสำเร็จ → แถว paid ไม่มีปุ่ม … (กฎ 10) (3.7s)
+  ✓  35 [chromium] › e2e/admin-row-menu-escape.spec.ts:143:5 › AC-38: affiliate payouts — Escape ครั้งเดียวปิดเมนูต่อแถว (4.0s)
+  ✓  36 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:56:5 › AC-13: menuitem Approve กดซ้ำระหว่างรอ response → POST 1 ครั้ง และ badge เป็น active โดยไม่ reload (3.9s)
+  ✓  34 [chromium] › e2e/af-31-program-products.spec.ts:236:5 › AC-277 (8): โปรแกรมที่มี 120 สินค้า → 120 selected, หน้าละ 10 ถึงหน้า 12, query ≤ 20 id, ลบ 1 + เลือกทั้งหน้า 20 → 139 (7.1s)
+  ✓  37 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:116:5 › AC-13: Cancel ของ payout กำลังส่ง → เปิดเมนูแถวเดียวกัน menuitem Mark paid disabled จนการยกเลิกจบ (3.1s)
+  ✓  38 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:198:5 › AC-13: Delete โปรแกรม draft — คลิกซ้ำใน tick เดียวได้ prompt เดียว, ระหว่าง DELETE ค้าง Edit/Delete disabled, DELETE 1 ครั้ง (1.8s)
+  38 passed (40.3s)
+
 ## unit: pnpm --filter backend test:unit (รวม replace-scope.unit.spec.ts 6 test)
 Test Suites: 158 passed, 158 total
 Tests:       3102 passed, 3102 total
 
-## pnpm lint && pnpm typecheck && pnpm --filter backend build
-lint: exit 0 (0 errors; warning เดิมของ storefront) · typecheck: exit 0 · build: exit 0
+## pnpm lint && pnpm typecheck && pnpm --filter backend build (production) + playwright --project=unit evidence
+lint: exit 0 (0 errors; warning เดิมของ storefront) · typecheck: exit 0 · build: exit 0 · evidence-budget: 31 passed
