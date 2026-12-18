@@ -68,7 +68,7 @@ affiliate ถอนค่าคอมเอง → แอดมินอนุ�
 | XP-6a | webhook + state machine (ผูก id ไม่ส่ง create) | XP-5a | — | ☐ |
 | XP-6b | ops alert + reversed + PII spy | XP-6a | — | ☐ |
 | XP-7 | job กู้ + ส่งซ้ำมีเพดาน 1 ชม. + resolve | XP-6b | — | ☐ |
-| XP-8a | admin ค่าธรรมเนียม + drawer ข้อมูลรับเงิน | XP-3, XP-3b | ✓ | ☐ |
+| XP-8a | admin ค่าธรรมเนียม + drawer ข้อมูลรับเงิน | XP-3, XP-3b | ✓ | ☑ |
 | XP-8b | admin ตาราง Payouts Approve/Reject + mock ใน CI e2e | XP-5a, XP-5b | ✓ | ☐ |
 | XP-9 | portal การ์ดถอน + สถานะไทย | XP-4, XP-6a, XP-8b | ✓ | ☐ |
 | XP-10 | `production.md` Xendit + runbook resolve + go-live ข้อใหม่ | XP-7, XP-3b | — | ☐ |
