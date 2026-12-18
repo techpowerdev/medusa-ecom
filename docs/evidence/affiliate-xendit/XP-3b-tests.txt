@@ -1,0 +1,83 @@
+# XP-3b (spec 12 AC-377, กฎ 22) — 2026-12-19, feat/XP-3b-affiliate-settings
+
+## unit: TEST_TYPE=unit jest --verbose withdrawal-fee affiliate-setting.unit
+PASS src/__tests__/check-go-live-withdrawal-fee.unit.spec.ts
+  check:go-live ค่าธรรมเนียมถอน (กฎ 22)
+    ✓ เปิด Xendit + ไม่มีแถว affiliate_setting → FAIL (2 ms)
+    ✓ เปิด Xendit + withdrawal_fee = null → FAIL
+    ✓ เปิด Xendit + ค่านอกช่วง (900) → FAIL
+    ✓ เปิด Xendit + ตั้งค่า 15 → ไม่มี FAIL ของค่าธรรมเนียม
+    ✓ ไม่ตั้ง XENDIT_SECRET_KEY (ทาง manual) → ไม่ตรวจค่าธรรมเนียม (1 ms)
+    ✓ ข้อความ FAIL ไม่มีคำว่า XENDIT ตัวใหญ่ (ไม่ปนกับข้อ env ของ XP-1)
+PASS src/modules/affiliate/utils/__tests__/withdrawal-fee.unit.spec.ts
+  isValidWithdrawalFeeInput (กฎ 22)
+    ✓ "0" → valid (2 ms)
+    ✓ "15" → valid
+    ✓ "20" → valid
+    ✓ "499.99" → valid
+    ✓ "0.5" → valid
+    ✓ "10.10" → valid
+    ✓ "0.00" → valid
+    ✓ "500" → invalid
+    ✓ "500.00" → invalid
+    ✓ "-1" → invalid (1 ms)
+    ✓ "1.234" → invalid
+    ✓ "abc" → invalid
+    ✓ "" → invalid
+    ✓ " 15" → invalid
+    ✓ "1e2" → invalid
+    ✓ "15." → invalid
+    ✓ ".5" → invalid
+    ✓ "Infinity" → invalid
+    ✓ "NaN" → invalid
+    ✓ 15 → invalid
+    ✓ null → invalid
+    ✓ undefined → invalid
+  readWithdrawalFee (กฎ 22)
+    ✓ ไม่มีแถว / withdrawal_fee = null → null (ยังไม่ตั้ง) ไม่ log (1 ms)
+    ✓ ค่าในช่วง → string จาก raw (ไม่ผ่าน float)
+    ✓ ค่านอกช่วง 900 (แก้ DB ตรง) → null + log warn
+    ✓ ค่านอกช่วง 500 (แก้ DB ตรง) → null + log warn
+    ✓ ค่านอกช่วง -1 (แก้ DB ตรง) → null + log warn
+    ✓ ค่านอกช่วง 1.234 (แก้ DB ตรง) → null + log warn
+PASS src/modules/affiliate/__tests__/affiliate-setting.unit.spec.ts
+  AffiliateModuleService — AffiliateSetting
+    ✓ has listAffiliateSettings (2 ms)
+    ✓ has updateAffiliateSettings
+    ✓ has createAffiliateSettings
+    ✓ has deleteAffiliateSettings (1 ms)
+Test Suites: 3 passed, 3 total
+Tests:       38 passed, 38 total
+Snapshots:   0 total
+Time:        1.076 s, estimated 2 s
+Ran all test suites matching /withdrawal-fee|affiliate-setting.unit/i.
+
+## integration:http (ทีละไฟล์): integration-tests/http/affiliate-settings.spec.ts
+PASS integration-tests/http/affiliate-settings.spec.ts (9.978 s)
+    ✓ ยังไม่ตั้ง → GET { withdrawal_fee: null } (299 ms)
+    ✓ POST "15" → 1 แถว scope global + updated_by = admin; POST "20" → ยัง 1 แถว (358 ms)
+    ✓ ขอบล่าง/บน "0" → 200 (164 ms)
+    ✓ ขอบล่าง/บน "499.99" → 200 (164 ms)
+    ✓ "500" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (170 ms)
+    ✓ "-1" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (158 ms)
+    ✓ "1.234" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (168 ms)
+    ✓ "abc" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (157 ms)
+    ✓ 15 → 400 invalid_data และค่าเดิมไม่เปลี่ยน (165 ms)
+    ✓ field อื่นใน body → 400 (.strict()) (147 ms)
+    ✓ ไม่มี token admin → 401 ทั้ง GET และ POST (145 ms)
+    ✓ POST พร้อมกัน "10" กับ "12" → ทั้งคู่ 200, 1 แถว ค่าเป็นหนึ่งในสองค่า (493 ms)
+    ✓ แก้ใน DB ตรงเป็น 900 → ถือว่ายังไม่ตั้ง (null) + log warn affiliate_withdrawal_fee_invalid (228 ms)
+    ✓ แก้ metadata ของ store ผ่าน POST /admin/stores/:id → ค่าธรรมเนียมไม่เปลี่ยน (187 ms)
+      ✓ สร้างใหม่แล้วล้ม → ลบแถวจริง (hard delete) แล้วสร้างแถว global ใหม่ได้ (208 ms)
+      ✓ แก้แล้วล้ม → คืนทั้ง withdrawal_fee และ updated_by เดิม (178 ms)
+      ✓ แถวที่สอง scope global ชน unique ระดับ DB (177 ms)
+Test Suites: 1 passed, 1 total
+Tests:       17 passed, 17 total
+
+## integration:modules: src/modules/affiliate/__tests__/indexes.spec.ts (migration ใหม่รันผ่าน) — Tests: 2 passed
+
+## unit ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 164 passed, 164 total
+Tests:       3314 passed, 3314 total
+
+## pnpm lint && pnpm typecheck — ผ่าน (0 error); pnpm --filter backend build — ผ่าน

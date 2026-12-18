@@ -15,6 +15,7 @@ import {
   AdminListPayouts,
   AdminMarkPayoutPaid,
   AdminUpdateAffiliate,
+  AdminUpdateAffiliateSettings,
   AdminUpdateAffiliateProgram,
 } from "./validators"
 
@@ -149,6 +150,11 @@ export const adminAffiliateMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/admin/affiliate/payouts/:id/mark-paid",
     middlewares: [validateAndTransformBody(AdminMarkPayoutPaid), retrieve(PAYOUT_FIELDS)],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/affiliate/settings",
+    middlewares: [validateAndTransformBody(AdminUpdateAffiliateSettings)],
   },
   {
     method: ["GET"],
