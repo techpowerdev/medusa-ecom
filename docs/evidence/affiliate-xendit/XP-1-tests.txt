@@ -1,28 +1,28 @@
-# XP-1 (spec 12 AC-373, AC-374) — TEST_TYPE=unit jest --silent --verbose (2026-12-19, feat/XP-1-xendit-client)
-(node:69130) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+# XP-1 (spec 12 AC-373, AC-374) — TEST_TYPE=unit jest --silent --verbose (2026-12-19, feat/XP-1-xendit-client, แก้ตาม review #844 r2)
+(node:86896) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 exit listeners added to [process]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
 (Use `node --trace-warnings ...` to show where the warning was created)
 PASS src/__tests__/xendit-payout-env.unit.spec.ts
   AC-374 medusa-config: module xendit_payout ตาม XENDIT_SECRET_KEY (กฎ 19)
-    ✓ XENDIT_SECRET_KEY="" → ไม่มี module xendit_payout (156 ms)
-    ✓ XENDIT_SECRET_KEY="  " → ไม่มี module xendit_payout (98 ms)
-    ✓ ตั้ง key + token → มี module พร้อม options จาก env (ไม่มี api_base_url ถ้าไม่ตั้ง) (121 ms)
-    ✓ XENDIT_API_BASE_URL ส่งเป็น api_base_url นอก production (84 ms)
-    ✓ XENDIT_HTTP_TIMEOUT_MS (จำนวนเต็มบวก) ส่งเป็น http_timeout_ms; ค่าไม่ถูกต้อง → ไม่ส่ง (ค่าเริ่มต้น 15 วิ) (511 ms)
-    ✓ ตั้ง key แต่ไม่มี token → บูตไม่ขึ้น (76 ms)
+    ✓ XENDIT_SECRET_KEY="" → ไม่มี module xendit_payout (164 ms)
+    ✓ XENDIT_SECRET_KEY="  " → ไม่มี module xendit_payout (84 ms)
+    ✓ ตั้ง key + token → มี module พร้อม options จาก env (ไม่มี api_base_url ถ้าไม่ตั้ง) (92 ms)
+    ✓ XENDIT_API_BASE_URL ส่งเป็น api_base_url นอก production (81 ms)
+    ✓ XENDIT_HTTP_TIMEOUT_MS (จำนวนเต็มบวก) ส่งเป็น http_timeout_ms; ค่าไม่ถูกต้อง → ไม่ส่ง (ค่าเริ่มต้น 15 วิ) (552 ms)
+    ✓ ตั้ง key แต่ไม่มี token → บูตไม่ขึ้น (74 ms)
   AC-374 boot guard ของ env Xendit (กฎ 20, ADR-010)
-    ✓ production + XENDIT_API_BASE_URL ไม่มี ALLOW_TEST_PROVIDERS → throw ระบุชื่อตัวแปร (1 ms)
+    ✓ production + XENDIT_API_BASE_URL ไม่มี ALLOW_TEST_PROVIDERS → throw ระบุชื่อตัวแปร
     ✓ production + XENDIT_API_BASE_URL + ALLOW_TEST_PROVIDERS=true → บูตได้
     ✓ key ทดสอบของ helper mock (xnd_development_xendit_mock_only) + token + base URL ของ mock บูตได้นอก production
     ✓ นอก production ตั้ง XENDIT_API_BASE_URL ได้โดยไม่มี flag
     ✓ NODE_ENV=production: ตั้ง XENDIT_SECRET_KEY แต่ขาด XENDIT_WEBHOOK_TOKEN → throw (1 ms)
     ✓ NODE_ENV=test: ตั้ง XENDIT_SECRET_KEY แต่ขาด XENDIT_WEBHOOK_TOKEN → throw
     ✓ NODE_ENV=development: ตั้ง XENDIT_SECRET_KEY แต่ขาด XENDIT_WEBHOOK_TOKEN → throw
-    ✓ ไม่ตั้ง XENDIT_SECRET_KEY → ไม่บังคับ token (ปิดการถอนผ่าน Xendit) (1 ms)
-    ✓ ข้อความ error ไม่มีค่า key
+    ✓ ไม่ตั้ง XENDIT_SECRET_KEY → ไม่บังคับ token (ปิดการถอนผ่าน Xendit)
+    ✓ ข้อความ error ไม่มีค่า key (1 ms)
   AC-374 check:go-live กับ env Xendit (กฎ 20)
     ✓ ไม่ตั้ง env Xendit เลย → ไม่มี FAIL ของ Xendit (ทาง manual)
-    ✓ key xnd_development_… → FAIL
-    ✓ XENDIT_API_BASE_URL ตั้ง → FAIL (ค่าว่างผ่าน) (1 ms)
+    ✓ key xnd_development_… → FAIL (2 ms)
+    ✓ XENDIT_API_BASE_URL ตั้ง → FAIL (ค่าว่างผ่าน)
     ✓ key ตั้งแต่ขาด token → FAIL
     ✓ xnd_production_… + token → ไม่มี FAIL ของ env Xendit
   AC-374 .env.example มีชื่อ env ของ Xendit
@@ -31,31 +31,33 @@ PASS src/__tests__/xendit-payout-env.unit.spec.ts
     ✓ มี XENDIT_API_BASE_URL
     ✓ มี XENDIT_HTTP_TIMEOUT_MS
     ✓ ไม่มี AFFILIATE_WITHDRAWAL_FEE_THB (ค่าธรรมเนียมตั้งในหน้า admin — กฎ 22)
-    ✓ XENDIT_API_BASE_URL ถูกคอมเมนต์ไว้ (ทดสอบเท่านั้น)
+    ✓ XENDIT_API_BASE_URL ถูกคอมเมนต์ไว้ (ทดสอบเท่านั้น) (1 ms)
 
 PASS src/modules/xendit-payout/__tests__/client.unit.spec.ts
   AC-373 xendit-payout client
     ✓ client ไม่มี method ค้นด้วย reference_id (Xendit v3 ไม่มี endpoint นี้ — กฎ 12c)
     createPayout
-      ✓ ยิง POST {base}/v3/payouts พร้อม Basic auth, api-version, idempotency-key = payout.id และจำนวนเป็นสตางค์ (1 ms)
+      ✓ ยิง POST {base}/v3/payouts พร้อม Basic auth, api-version, idempotency-key = payout.id และจำนวนเป็นสตางค์ (2 ms)
       ✓ base URL ค่าเริ่มต้น https://api.xendit.co และตัด / ท้าย (1 ms)
       ✓ net_amount 1.005 แปลงเป็นสตางค์ไม่ลงตัว → throw ก่อนยิง
       ✓ net_amount 0.001 แปลงเป็นสตางค์ไม่ลงตัว → throw ก่อนยิง
-      ✓ HTTP 400 → error ถาวร (rejected) มี error_code API_VALIDATION_ERROR
-      ✓ HTTP 401 → error ถาวร (rejected) มี error_code INVALID_API_KEY (1 ms)
+      ✓ HTTP 400 → error ถาวร (rejected) มี error_code API_VALIDATION_ERROR (2 ms)
+      ✓ HTTP 401 → error ถาวร (rejected) มี error_code INVALID_API_KEY
       ✓ HTTP 403 → error ถาวร (rejected) มี error_code REQUEST_FORBIDDEN_ERROR
-      ✓ HTTP 404 → error ถาวร (rejected) มี error_code DATA_NOT_FOUND
+      ✓ HTTP 404 → error ถาวร (rejected) มี error_code DATA_NOT_FOUND (1 ms)
       ✓ 409 DUPLICATE_ERROR → ผลไม่แน่ชัด แยกชนิดได้ด้วย duplicate
       ✓ HTTP 500 → ผลไม่แน่ชัด (ไม่ใช่ duplicate)
       ✓ HTTP 503 → ผลไม่แน่ชัด (ไม่ใช่ duplicate)
       ✓ HTTP 429 → ผลไม่แน่ชัด (ไม่ใช่ duplicate)
       ✓ error_code ที่ไม่ใช่รูปแบบรหัส (อาจมีข้อมูลอื่น) ไม่ถูกเก็บ
       ✓ timeout 15 วิ → ผลไม่แน่ชัด (fake timer) (1 ms)
-      ✓ timeout ตั้งได้ด้วย option http_timeout_ms (integration จำลอง timeout เร็ว)
+      ✓ timeout ตั้งได้ด้วย option http_timeout_ms (integration จำลอง timeout เร็ว) (1 ms)
+      ✓ timeout ครอบถึงการอ่าน body: header มาแล้วแต่ body ค้าง → abort ที่ 15 วิ = ผลไม่แน่ชัด
+      ✓ 2xx ที่ reference_id ไม่ตรง payout.id → ผลไม่แน่ชัด และไม่คืน id ของ Xendit
       ✓ network error → ผลไม่แน่ชัด
       ✓ 200 แต่ body อ่านไม่ได้ → ผลไม่แน่ชัด (Xendit อาจรับแล้ว)
     getPayout
-      ✓ ยิง GET {base}/v3/payouts/{id} พร้อม auth + api-version และคืนสถานะ/ยอด/failure_code
+      ✓ ยิง GET {base}/v3/payouts/{id} พร้อม auth + api-version และคืนสถานะ/ยอด/failure_code (1 ms)
       ✓ id มีอักขระพิเศษถูก encode (ไม่หลุด path)
       ✓ 404 → rejected มี error_code
       ✓ 503 → ผลไม่แน่ชัด
@@ -63,7 +65,7 @@ PASS src/modules/xendit-payout/__tests__/client.unit.spec.ts
       ✓ token ถูก → true
       ✓ ผิด → false ไม่ throw
       ✓ ยาวต่าง → false ไม่ throw
-      ✓ ว่าง → false ไม่ throw
+      ✓ ว่าง → false ไม่ throw (1 ms)
       ✓ undefined → false ไม่ throw
       ✓ array → false ไม่ throw
       ✓ ไม่ตั้ง webhook_token (undefined) → false ทุกค่า
@@ -79,22 +81,31 @@ PASS src/modules/xendit-payout/__tests__/client.unit.spec.ts
     ✓ net_amount 485.5 → 48550 สตางค์ (จำนวนเต็ม) (1 ms)
     ✓ รับ BigNumber-like ({ value }) ได้
     ✓ 1.005 (ไม่ลงตัว) → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
-    ✓ 0 → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
+    ✓ 0 → throw โดย message ไม่มีข้อมูลบัญชี
     ✓ ติดลบ → throw โดย message ไม่มีข้อมูลบัญชี
     ✓ สกุล usd → throw โดย message ไม่มีข้อมูลบัญชี
-    ✓ bank_code นอกรายการ → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ bank_code นอกรายการ → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
     ✓ bank ไม่มี bank_code → throw โดย message ไม่มีข้อมูลบัญชี
-    ✓ account_type ไม่รู้จัก → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
-    ✓ ชื่อบัญชีว่าง → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ account_type ไม่รู้จัก → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ ชื่อบัญชีว่าง → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
+    ✓ error จากการแปลง request = XenditPayoutError ชนิด rejected (ถาวร) reason invalid_request
+    ชื่อผู้รับ (schema v3: given_name/surname บังคับ ≤ 50, account_holder_name ≤ 255 — review #844)
+      ✓ คำเดียว "Ann" → surname ไม่ว่าง (= given_name)
+      ✓ หลายคำ → surname = คำที่เหลือต่อกัน; account_holder_name = ชื่อเต็มที่ trim (ไม่แก้ช่องว่างข้างใน)
+      ✓ คำแรก 60 ตัว / surname ยาว → ตัดเหลือ ≤ 50 แต่ account_holder_name เท่าชื่อเต็ม
+      ✓ ภาษาไทยยาว → ≤ 50 code point โดยตัดที่ขอบ grapheme (สระ/วรรณยุกต์ไม่ขาดจากพยัญชนะ)
+      ✓ ชื่อไทยปกติ → given_name/surname ตามคำ
+      ✓ ชื่อเต็ม 255 ตัวผ่าน; 256 ตัว → throw rejected ก่อนยิง และ message ไม่มีชื่อ (1 ms)
   banks.ts XENDIT_TH_BANK_CODES (กฎ 7)
     ✓ รหัสไม่ซ้ำ ขึ้นต้น TH_ มีชื่อไทย/อังกฤษ และ SWIFT 8 หรือ 11 ตัว (1 ms)
     ✓ findXenditThBank: รหัสในรายการ → entry; อื่น/ชื่อ property ของ Object → undefined
 
 Test Suites: 2 passed, 2 total
-Tests:       75 passed, 75 total
+Tests:       84 passed, 84 total
 Snapshots:   0 total
-Time:        1.969 s, estimated 2 s
+Time:        2.022 s
 # ชุด unit เต็มของ backend: pnpm --filter backend test:unit
 Test Suites: 159 passed, 159 total
-Tests:       3171 passed, 3171 total
+Tests:       3180 passed, 3180 total
 # lint (0 error) + typecheck ผ่าน; medusa build ผ่าน
+# contract กับ tools/xendit-mock ของ #843 (cdff75f3, test ชั่วคราวไม่ commit): ชื่อหลายคำ/คำเดียว "Ann"/คำแรก 60 ตัว/ไทยยาว/ไทยมีคำนำหน้า/ชื่อเต็ม 255 ตัว → 200 ทั้ง 6 กรณี

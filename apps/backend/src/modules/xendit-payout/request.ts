@@ -1,10 +1,13 @@
 import type { BigNumberInput } from "@medusajs/framework/types"
-import { MathBN, MedusaError } from "@medusajs/framework/utils"
+import { MathBN } from "@medusajs/framework/utils"
 import { findXenditThBank } from "./banks"
+import { XenditPayoutError } from "./errors"
 
 // spec 12 กฎ 11 (ADR-050 D6): การแปลง payout → body ของ `POST /v3/payouts` อยู่ฟังก์ชันนี้ที่เดียว
 // field บังคับตาม OpenAPI ของ docs (CreatePayoutRequest, Recipient, RecipientAccountDetails — 2026-12-19);
 // routing ของไทย, รูปแบบเบอร์ PromptPay, address, purpose_code ยังยืนยันไม่ได้ → ตรวจกับ test mode จริงใน XP-11 แล้วแก้ที่นี่ + banks.ts
+// XP-11 ต้องยืนยันเรื่องชื่อด้วย: ชื่อคำเดียวส่ง surname = given_name ได้ไหม, ชื่ออักษรไทยควรอยู่ที่ given_name/surname หรือ
+// given_name_non_roman/surname_non_roman, และคำนำหน้า (นาย/นางสาว) ในชื่อบัญชี (ตอนนี้ถูกนับเป็นคำแรก = given_name)
 export type XenditAccountType = "BANK_ACCOUNT" | "MOBILE_NO" | "NATIONAL_ID"
 
 /** snapshot ปลายทางของ payout (`affiliate_payout.destination` — กฎ 8) */
@@ -28,7 +31,7 @@ export type XenditCreatePayoutRequest = {
   recipient: {
     type: "INDIVIDUAL"
     given_name: string
-    surname?: string
+    surname: string
     relationship: string
     address: { country: "TH" }
     account_details: {
@@ -47,8 +50,29 @@ export type XenditCreatePayoutRequest = {
 
 const PROMPTPAY_ROUTING_VALUE = "TH_PROMPTPAY"
 
-// ข้อความ error ไม่มีค่าใดของปลายทาง (กฎ 17)
-const invalid = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, `Cannot build Xendit payout request: ${message}`)
+// แปลงไม่ได้ = ถาวร (ยังไม่ได้ยิง — workflow compensate คืน `requested` ได้); ข้อความไม่มีค่าใดของปลายทาง (กฎ 17)
+const invalid = (note: string) => new XenditPayoutError("create", { kind: "rejected", reason: "invalid_request", note })
+
+// maxLength ของ OpenAPI v3 (นับเป็น code point แบบ JSON schema)
+const NAME_PART_MAX = 50
+const HOLDER_NAME_MAX = 255
+const codePoints = (value: string) => Array.from(value).length
+// Intl.Segmenter มีใน Node 22 แต่ lib ของ tsconfig (ES2021) ยังไม่มี type — ประกาศเฉพาะส่วนที่ใช้
+type GraphemeSegmenter = { segment(input: string): Iterable<{ segment: string }> }
+const { Segmenter } = Intl as unknown as {
+  Segmenter: new (locale: string, options: { granularity: "grapheme" }) => GraphemeSegmenter
+}
+const graphemes = new Segmenter("th", { granularity: "grapheme" })
+
+/** ตัดให้ ≤ max code point ที่ขอบ grapheme — สระ/วรรณยุกต์ไทยไม่หลุดจากพยัญชนะ */
+const truncate = (value: string, max: number) => {
+  let out = ""
+  for (const { segment } of graphemes.segment(value)) {
+    if (codePoints(out) + codePoints(segment) > max) break
+    out += segment
+  }
+  return out.trimEnd()
+}
 
 /** บาท → สตางค์ด้วย MathBN; ต้องเป็นจำนวนเต็มบวก (กฎ 11) ไม่งั้น throw ก่อนเรียก Xendit */
 const toMinorUnits = (amount: BigNumberInput): number => {
@@ -86,13 +110,20 @@ export function toXenditPayoutRequest(payout: XenditPayoutSource): XenditCreateP
   if (!accountName || !payout.destination.account_number) {
     throw invalid("account_name and account_number are required")
   }
-  const [givenName, ...rest] = accountName.split(/\s+/)
+  // account_holder_name = ชื่อเต็มตามที่บันทึก (ห้ามตัด/แก้ — ธนาคารใช้ตรวจชื่อ กัน ACCOUNT_NAME_MISMATCH) ยาวเกิน schema = ถาวร
+  if (codePoints(accountName) > HOLDER_NAME_MAX) {
+    throw invalid("account_name exceeds 255 characters")
+  }
+  // given_name/surname บังคับเมื่อ INDIVIDUAL และ ≤ 50 — ข้อมูลประกอบตัวตน ไม่ใช่ค่าที่ใช้จับคู่บัญชี จึงตัดได้
+  const [first, ...rest] = accountName.split(/\s+/)
+  const givenName = truncate(first, NAME_PART_MAX)
+  const surname = rest.length ? truncate(rest.join(" "), NAME_PART_MAX) : givenName
   return {
     reference_id: payout.id,
     recipient: {
       type: "INDIVIDUAL",
       given_name: givenName,
-      ...(rest.length ? { surname: rest.join(" ") } : {}),
+      surname,
       relationship: "BUSINESS_PARTNER",
       address: { country: "TH" },
       account_details: {

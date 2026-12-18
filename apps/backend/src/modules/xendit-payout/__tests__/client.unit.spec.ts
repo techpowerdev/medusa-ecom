@@ -145,7 +145,8 @@ describe("AC-373 xendit-payout client", () => {
 
     it.each([["1.005"], ["0.001"]])("net_amount %s แปลงเป็นสตางค์ไม่ลงตัว → throw ก่อนยิง", async (net) => {
       const error = await captureError(service().createPayout(payout({ net_amount: net })))
-      expect(error).toBeInstanceOf(Error)
+      expect(error).toBeInstanceOf(XenditPayoutError)
+      expect(error.kind).toBe("rejected")
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
@@ -222,6 +223,32 @@ describe("AC-373 xendit-payout client", () => {
       expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(false)
       await jest.advanceTimersByTimeAsync(1)
       expect((await pending).reason).toBe("timeout")
+    })
+
+    it("timeout ครอบถึงการอ่าน body: header มาแล้วแต่ body ค้าง → abort ที่ 15 วิ = ผลไม่แน่ชัด", async () => {
+      jest.useFakeTimers()
+      fetchMock.mockImplementation(async (_url: string, init: RequestInit) => ({
+        ok: true,
+        status: 200,
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })))
+          }),
+      }))
+      const pending = captureError(service().createPayout(payout()))
+      await jest.advanceTimersByTimeAsync(15_000)
+      const error = await pending
+      expect(error.kind).toBe("uncertain")
+      expect(error.reason).toBe("timeout")
+    })
+
+    it("2xx ที่ reference_id ไม่ตรง payout.id → ผลไม่แน่ชัด และไม่คืน id ของ Xendit", async () => {
+      fetchMock.mockResolvedValue(json(200, xenditPayout({ reference_id: "affpay_OTHER" })))
+      const error = await captureError(service().createPayout(payout()))
+      expect(error).toBeInstanceOf(XenditPayoutError)
+      expect(error.kind).toBe("uncertain")
+      expect(error.reason).toBe("invalid_response")
+      expect(error.message).not.toContain(XENDIT_ID)
     })
 
     it("network error → ผลไม่แน่ชัด", async () => {
@@ -357,6 +384,7 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
       expect(Object.keys(r.recipient)).toEqual(expect.arrayContaining(["type", "relationship", "account_details", "address"]))
       expect(r.recipient.type).toBe("INDIVIDUAL")
       expect(r.recipient.given_name).toBeTruthy()
+      expect(r.recipient.surname).toBeTruthy()
       expect(r.recipient).not.toHaveProperty("business_name")
       expect(enums.EntityType).toContain(r.recipient.type)
       expect(enums.Relationship).toContain(r.recipient.relationship)
@@ -386,9 +414,9 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
         routing_type_1: accountType,
         routing_value_1: "TH_PROMPTPAY",
       })
-      // ชื่อคำเดียว → given_name อย่างเดียว
+      // ชื่อคำเดียว → surname = given_name (surname บังคับเมื่อ INDIVIDUAL — review #844)
       expect(request.recipient.given_name).toBe("Somchai")
-      expect(request.recipient).not.toHaveProperty("surname")
+      expect(request.recipient.surname).toBe("Somchai")
     }
   )
 
@@ -423,9 +451,82 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
         message = (error as Error).message
         throw error
       }
-    }).toThrow()
+    }).toThrow(XenditPayoutError)
     expect(message).not.toContain(ACCOUNT_NUMBER)
     expect(message).not.toContain("สมหญิง")
+  })
+
+  it("error จากการแปลง request = XenditPayoutError ชนิด rejected (ถาวร) reason invalid_request", () => {
+    try {
+      toXenditPayoutRequest(payout({ net_amount: "1.005" }))
+      throw new Error("expected throw")
+    } catch (error) {
+      expect(error).toBeInstanceOf(XenditPayoutError)
+      expect((error as XenditPayoutError).kind).toBe("rejected")
+      expect((error as XenditPayoutError).reason).toBe("invalid_request")
+      expect((error as XenditPayoutError).status).toBeUndefined()
+    }
+  })
+
+  describe("ชื่อผู้รับ (schema v3: given_name/surname บังคับ ≤ 50, account_holder_name ≤ 255 — review #844)", () => {
+    const named = (account_name: string) =>
+      toXenditPayoutRequest(payout({ destination: { account_type: "MOBILE_NO", account_number: "0812345678", account_name } }))
+    // maxLength ของ JSON schema นับเป็น code point
+    const len = (value?: string) => Array.from(value ?? "").length
+
+    it("คำเดียว \"Ann\" → surname ไม่ว่าง (= given_name)", () => {
+      const { recipient } = named("Ann")
+      expect(recipient.given_name).toBe("Ann")
+      expect(recipient.surname).toBe("Ann")
+      expect(recipient.account_details.account_holder_name).toBe("Ann")
+    })
+
+    it("หลายคำ → surname = คำที่เหลือต่อกัน; account_holder_name = ชื่อเต็มที่ trim (ไม่แก้ช่องว่างข้างใน)", () => {
+      const { recipient } = named("  Ann  Marie Smith ")
+      expect(recipient.given_name).toBe("Ann")
+      expect(recipient.surname).toBe("Marie Smith")
+      expect(recipient.account_details.account_holder_name).toBe("Ann  Marie Smith")
+    })
+
+    it("คำแรก 60 ตัว / surname ยาว → ตัดเหลือ ≤ 50 แต่ account_holder_name เท่าชื่อเต็ม", () => {
+      const full = `${"A".repeat(60)} ${"B".repeat(30)} ${"C".repeat(30)}`
+      const { recipient } = named(full)
+      expect(recipient.given_name).toBe("A".repeat(50))
+      expect(len(recipient.surname)).toBeLessThanOrEqual(50)
+      expect(recipient.surname).toBe(`${"B".repeat(30)} ${"C".repeat(19)}`)
+      expect(recipient.account_details.account_holder_name).toBe(full)
+    })
+
+    it("ภาษาไทยยาว → ≤ 50 code point โดยตัดที่ขอบ grapheme (สระ/วรรณยุกต์ไม่ขาดจากพยัญชนะ)", () => {
+      // "กี้" = 1 grapheme แต่ 3 code point — ตัดที่ code point ที่ 50 ตรงๆ จะได้ "…ก" ที่สระ/วรรณยุกต์หลุด
+      const word = "กี้".repeat(20)
+      const { recipient } = named(`${word} ${word}`)
+      expect(recipient.given_name).toBe("กี้".repeat(16))
+      expect(recipient.surname).toBe("กี้".repeat(16))
+      expect(len(recipient.given_name)).toBeLessThanOrEqual(50)
+      expect(recipient.account_details.account_holder_name).toBe(`${word} ${word}`)
+    })
+
+    it("ชื่อไทยปกติ → given_name/surname ตามคำ", () => {
+      const { recipient } = named("สมหญิง ทดสอบบัญชี")
+      expect(recipient.given_name).toBe("สมหญิง")
+      expect(recipient.surname).toBe("ทดสอบบัญชี")
+    })
+
+    it("ชื่อเต็ม 255 ตัวผ่าน; 256 ตัว → throw rejected ก่อนยิง และ message ไม่มีชื่อ", () => {
+      expect(named(`${"N".repeat(100)} ${"M".repeat(154)}`).recipient.account_details.account_holder_name).toHaveLength(255)
+      const long = `สมหญิง ${"ก".repeat(250)}`
+      let caught: unknown
+      try {
+        named(long)
+      } catch (error) {
+        caught = error
+      }
+      expect(caught).toBeInstanceOf(XenditPayoutError)
+      expect((caught as XenditPayoutError).kind).toBe("rejected")
+      expect((caught as Error).message).not.toContain("สมหญิง")
+      expect((caught as Error).message).not.toContain("กกกก")
+    })
   })
 })
 

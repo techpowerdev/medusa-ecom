@@ -50,15 +50,25 @@ class XenditPayoutModuleService extends MedusaService({}) {
     this.options_ = options
   }
 
-  /** POST /v3/payouts — idempotency-key = reference_id = payout.id (กฎ 11, 12b) */
+  /**
+   * POST /v3/payouts — idempotency-key = reference_id = payout.id (กฎ 11, 12b)
+   * throw `XenditPayoutError` เสมอ:
+   * - `kind: "rejected"` = ถาวร (Xendit ไม่ได้รับคำสั่ง): HTTP 400/401/403/404 หรือ `reason: "invalid_request"`
+   *   (แปลง payout → request ไม่ได้ เช่น ยอดไม่ลงตัวสตางค์/ปลายทางผิด — ไม่ได้ยิง)
+   * - `kind: "uncertain"` = Xendit อาจรับแล้ว: timeout/network/5xx/429/409 (`duplicate`) หรือ 2xx ที่ response ไม่ถูกต้อง
+   *   (รวม `reference_id` ไม่ตรง payout.id — ไม่เชื่อ id ที่ได้)
+   */
   async createPayout(payout: XenditPayoutSource): Promise<XenditPayout> {
-    // แปลงก่อนเรียก: ยอดไม่ลงตัว/ปลายทางไม่ถูกต้อง → throw โดยไม่ยิง
+    // แปลงก่อนเรียก: ยอดไม่ลงตัว/ปลายทางไม่ถูกต้อง → throw (rejected) โดยไม่ยิง
     const body = toXenditPayoutRequest(payout)
     const result = await this.request_("create", payout.id, "/v3/payouts", {
       method: "POST",
       headers: { "content-type": "application/json", "idempotency-key": payout.id },
       body: JSON.stringify(body),
     })
+    if (result.reference_id !== payout.id) {
+      throw this.fail_("create", payout.id, "uncertain", "invalid_response", 200, undefined, "reference_id mismatch")
+    }
     this.logger_.info(`xendit_payout_created payout=${payout.id} xendit_payout_id=${result.payout_id} status=${result.status}`)
     return result
   }
@@ -86,21 +96,14 @@ class XenditPayoutModuleService extends MedusaService({}) {
     init: { method: string; headers?: Record<string, string>; body?: string }
   ): Promise<XenditPayout> {
     const base = (this.options_.api_base_url || DEFAULT_API_BASE_URL).replace(/\/+$/, "")
-    const fail = (kind: XenditPayoutErrorKind, reason: XenditPayoutError["reason"], status?: number, error_code?: string) => {
-      const error = new XenditPayoutError(operation, { kind, reason, status, error_code })
-      // log เฉพาะ id/สถานะ/รหัส ไม่มี body (กฎ 17)
-      this.logger_.warn(
-        `xendit_payout_${operation}_failed ref=${subject} kind=${kind} reason=${reason}` +
-          (status !== undefined ? ` status=${status}` : "") +
-          (error_code ? ` error_code=${error_code}` : "")
-      )
-      return error
-    }
+    const fail = (kind: XenditPayoutErrorKind, reason: XenditPayoutError["reason"], status?: number, error_code?: string) =>
+      this.fail_(operation, subject, kind, reason, status, error_code)
 
     // AbortController + setTimeout (ไม่ใช้ AbortSignal.timeout) เพื่อให้ fake timer ของ test ควบคุมได้
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.options_.http_timeout_ms || DEFAULT_TIMEOUT_MS)
     let response: Response
+    let data: Record<string, unknown> | undefined
     try {
       response = await fetch(`${base}${path}`, {
         method: init.method,
@@ -113,16 +116,19 @@ class XenditPayoutModuleService extends MedusaService({}) {
         signal: controller.signal,
       })
     } catch {
-      throw fail("uncertain", controller.signal.aborted ? "timeout" : "network")
-    } finally {
       clearTimeout(timer)
+      throw fail("uncertain", controller.signal.aborted ? "timeout" : "network")
     }
-
-    let data: Record<string, unknown> | undefined
+    // timeout ครอบถึงอ่าน body เสร็จ (header มาแล้วแต่ body ค้าง = ผลไม่แน่ชัดเมื่อครบเวลา — กฎ 11)
     try {
       data = (await response.json()) as Record<string, unknown>
     } catch {
+      if (controller.signal.aborted) {
+        throw fail("uncertain", "timeout")
+      }
       data = undefined
+    } finally {
+      clearTimeout(timer)
     }
 
     if (!response.ok) {
@@ -146,6 +152,25 @@ class XenditPayoutModuleService extends MedusaService({}) {
       destination_amount: data.destination_amount,
       failure_code: asCode(data.failure_code) ?? null,
     }
+  }
+
+  protected fail_(
+    operation: "create" | "get",
+    subject: string,
+    kind: XenditPayoutErrorKind,
+    reason: XenditPayoutError["reason"],
+    status?: number,
+    error_code?: string,
+    note?: string
+  ): XenditPayoutError {
+    // log เฉพาะ id/สถานะ/รหัส ไม่มี body (กฎ 17)
+    this.logger_.warn(
+      `xendit_payout_${operation}_failed ref=${subject} kind=${kind} reason=${reason}` +
+        (status !== undefined ? ` status=${status}` : "") +
+        (error_code ? ` error_code=${error_code}` : "") +
+        (note ? ` note=${note.replace(/\s+/g, "_")}` : "")
+    )
+    return new XenditPayoutError(operation, { kind, reason, status, error_code, note })
   }
 }
 
