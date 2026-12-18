@@ -343,6 +343,43 @@ medusaIntegrationTestRunner({
         expect(await payoutsOf(ann.id)).toHaveLength(0)
       })
 
+      it("ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float", async () => {
+        await setFee("15.2")
+        const ann = await service.createAffiliates({
+          email: "ann@example.com",
+          name: "ann",
+          code: "ann",
+          status: "active",
+          payout_info: BANK_INFO,
+        })
+        await service.createAffiliateCommissionEntries([
+          entry(ann.id, "o1", "0.1"),
+          entry(ann.id, "o2", "0.1"),
+          entry(ann.id, "o3", "600.1"),
+        ])
+        const headers = affiliateHeaders(getContainer(), ann.id)
+
+        const quote = (await getWithdrawable(headers)).data
+        // float: ผลบวกทุกลำดับ = 600.3000000000001 และ 600.3 − 15.2 = 585.0999999999999 → string ต้องตรงตัว
+        expect([quote.amount, quote.fee, quote.net_amount]).toEqual(["600.3", "15.2", "585.1"])
+
+        const res = await postWithdrawal(headers, { expected_amount: "600.3", expected_fee: "15.2" })
+        expect(res.status).toBe(200)
+        const [stored] = await getContainer()
+          .resolve(ContainerRegistrationKeys.QUERY)
+          .graph({
+            entity: "affiliate_payout",
+            fields: ["raw_amount", "raw_fee", "raw_net_amount"],
+            filters: { id: res.data.payout.id },
+          })
+          .then((r) => r.data)
+        expect([stored.raw_amount, stored.raw_fee, stored.raw_net_amount].map((raw: any) => raw.value)).toEqual([
+          "600.3",
+          "15.2",
+          "585.1",
+        ])
+      })
+
       it("AC-32: POST /affiliate/me/payouts ยัง 404", async () => {
         await setFee("15")
         const { headers } = await seedAnn()
@@ -374,29 +411,55 @@ medusaIntegrationTestRunner({
         expect(payouts.filter((p) => p.status === "requested")).toHaveLength(1)
       })
 
-      it("ขอถอนพร้อมกับแอดมินสร้าง payout manual → ไม่มี entry ใดอยู่ใน payout ที่จองมากกว่า 1 ใบ", async () => {
+      it("ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว", async () => {
         await setFee("15")
-        const { ann, headers } = await seedAnn()
-        const [withdrawal, manual] = await Promise.all([
-          postWithdrawal(headers),
-          call(
-            api.post(
-              "/admin/affiliate/payouts",
-              {
-                affiliate_id: ann.id,
-                period_from: new Date(Date.now() - 30 * DAY).toISOString(),
-                period_to: new Date(Date.now() + DAY).toISOString(),
-              },
-              { headers: admin }
-            )
-          ),
-        ])
-        expect([withdrawal.status, manual.status].filter((s) => s === 200).length).toBeGreaterThanOrEqual(1)
+        const { ann, entries, headers } = await seedAnn()
+        // หน่วงการอ่าน entry ที่จ่ายได้ให้สอง request อ่านซ้อนกันแน่นอนถ้าไม่มี lock (ตัด lock แล้ว test นี้ต้องล้ม — review #848)
+        const original = service.listPayableCommissionEntries.bind(service)
+        const slow = jest.spyOn(service, "listPayableCommissionEntries").mockImplementation(async (...args: any[]) => {
+          const rows = await (original as any)(...args)
+          await new Promise((r) => setTimeout(r, 500))
+          return rows
+        })
+        let withdrawal: HttpResult
+        let manual: HttpResult
+        try {
+          ;[withdrawal, manual] = await Promise.all([
+            postWithdrawal(headers),
+            call(
+              api.post(
+                "/admin/affiliate/payouts",
+                {
+                  affiliate_id: ann.id,
+                  period_from: new Date(Date.now() - 30 * DAY).toISOString(),
+                  period_to: new Date(Date.now() + DAY).toISOString(),
+                },
+                { headers: admin }
+              )
+            ),
+          ])
+        } finally {
+          slow.mockRestore()
+        }
+
+        if (withdrawal.status === 200) {
+          // ขอถอนได้ lock ก่อน → manual ไม่เหลือ entry ให้จ่าย
+          expect(withdrawal.data.payout).toEqual(expect.objectContaining({ method: "xendit", status: "requested" }))
+          expect(manual.status).toBe(400)
+          expect(manual.data.message).toContain("Nothing to pay")
+        } else {
+          // manual ได้ lock ก่อน → ยอดถอนได้เหลือ 0 ไม่ตรงกับที่แสดง
+          expect(manual.status).toBe(200)
+          expect(manual.data.payout).toEqual(expect.objectContaining({ method: "manual", status: "draft" }))
+          expect(withdrawal.status).toBe(409)
+          expect(withdrawal.data.code).toBe("AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED")
+        }
 
         const reserved = (await payoutsOf(ann.id)).filter((p) => !["failed", "rejected"].includes(p.status as string))
-        const ids = reserved.flatMap((p) => p.entry_ids as string[])
-        expect(new Set(ids).size).toBe(ids.length)
-        expect(ids).toHaveLength(3)
+        expect(reserved).toHaveLength(1)
+        for (const e of entries) {
+          expect(reserved.filter((p) => (p.entry_ids as string[]).includes(e.id))).toHaveLength(1)
+        }
       })
     })
 

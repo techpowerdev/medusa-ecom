@@ -49,17 +49,18 @@ export const prepareAffiliatePayoutStep = createStep(
       )
     }
 
-    return new StepResponse({ ...input, ...draft })
+    // manual ส่ง status เองอย่างชัดเจน (ไม่พึ่ง validator ของ route — review #848)
+    return new StepResponse({ ...input, ...draft, status: "draft" as const })
   }
 )
 
-// spec 12 XP-4: ทางขอถอนส่ง method/status/fee/net_amount/requested_at มาเอง (ยอดเป็น string ทศนิยม — MathBN) — ไม่ส่ง = manual draft เดิม
+// spec 12 XP-4: ผู้เรียกระบุ status เสมอ (manual = draft, ขอถอน = requested + method/fee/net_amount/requested_at; ยอดเป็น string ทศนิยม — MathBN)
 export type CreateAffiliatePayoutStepInput = CreateAffiliatePayoutInput & {
   amount: BigNumberInput
   currency: string
   entry_ids: string[]
   method?: "manual" | "xendit"
-  status?: "draft" | "requested"
+  status: "draft" | "requested"
   fee?: BigNumberInput
   net_amount?: BigNumberInput
   requested_at?: Date
@@ -72,7 +73,7 @@ export const createAffiliatePayoutStep = createStep(
   async (input: CreateAffiliatePayoutStepInput, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
     // type ที่ MedusaService สร้างจาก model.bigNumber() คือ number แต่ runtime รับ BigNumberInput (string) — ไม่ผ่าน float
-    const data = { status: "draft", ...input } as unknown as CreatePayoutData
+    const data = input as unknown as CreatePayoutData
     const payout = await service.createAffiliatePayouts(data)
     return new StepResponse(payout, payout.id)
   },

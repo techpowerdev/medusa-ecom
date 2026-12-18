@@ -9,11 +9,13 @@ describe("affiliate-withdrawal (spec 12 XP-4)", () => {
     "../affiliate-withdrawal.ts",
     "../../../api/affiliate/me/withdrawable/route.ts",
     "../../../api/affiliate/me/withdrawals/route.ts",
-  ])("%s ไม่เรียก toNumber()/Number()/parseFloat", (file) => {
+  ])("%s ไม่เรียก toNumber()/Number()/parseFloat/unary +", (file) => {
     const source = readFileSync(path.resolve(__dirname, file), "utf8")
     expect(source).not.toMatch(/\.toNumber\s*\(/)
     expect(source).not.toMatch(/\bNumber\s*\(/)
     expect(source).not.toMatch(/\bparseFloat\s*\(/)
+    // unary plus แปลงเป็น number (เช่น `+x`, `(+a)`, `s + +e.amount`, `return +a`) — review #848; ไม่จับ `a + b`/`+=`
+    expect(source).not.toMatch(/(?:[=(,:?[!&|{+\-*/]|\breturn)\s*\+(?!\+)\s*[\w$("'`]/)
   })
 
   it("lock key = affiliate-payout:<affiliate_id> (เดียวกับ payout manual — AC-379)", () => {
