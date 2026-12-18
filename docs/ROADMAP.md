@@ -57,7 +57,7 @@ affiliate ถอนค่าคอมเอง → แอดมินอนุ�
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
-| XP-1 | module `xendit-payout` (client) + env/guard/go-live | ADR-050, PR spec 12 | — | ☐ |
+| XP-1 | module `xendit-payout` (client) + env/guard/go-live | ADR-050, PR spec 12 | — | ☑ |
 | XP-2 | Xendit จำลอง `tools/xendit-mock` + helper | PR spec 12 (∥ XP-1) | — | ☐ |
 | XP-3 | สถานะ/field ใหม่ของ payout + SQL จอง entry + `payout_info` แบบ Xendit | XP-1 | — | ☐ |
 | XP-3b | ค่าธรรมเนียมถอน: ตาราง `affiliate_setting` (แถวเดียว) + admin API | XP-3 | — | ☐ |

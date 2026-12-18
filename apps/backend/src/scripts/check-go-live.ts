@@ -20,6 +20,17 @@ export async function goLiveFailures(container: MedusaContainer, env: Env): Prom
   if (env.NEXT_PUBLIC_LIFF_STUB) {
     failures.push("NEXT_PUBLIC_LIFF_STUB ต้องไม่ถูกตั้งใน production — LIFF จำลองของ CI e2e; build image storefront ใหม่โดยไม่ตั้งค่านี้ (spec 11 กฎ 12h)")
   }
+  // XP-1 (spec 12 กฎ 20): ไม่ตั้ง XENDIT_SECRET_KEY = ปิดการถอนผ่าน Xendit (ทาง manual) จึงไม่ FAIL
+  if (env.XENDIT_API_BASE_URL) {
+    failures.push("XENDIT_API_BASE_URL ต้องไม่ถูกตั้งใน production — ใช้ได้เฉพาะ CI/ทดสอบเพื่อชี้ Xendit จำลอง (spec 12 กฎ 20)")
+  }
+  const xenditKey = env.XENDIT_SECRET_KEY?.trim()
+  if (xenditKey && !xenditKey.startsWith("xnd_production_")) {
+    failures.push("XENDIT_SECRET_KEY ต้องเป็น live key (ขึ้นต้นด้วย xnd_production_) — key ทดสอบโอนเงินจริงไม่ได้ (spec 12 กฎ 20)")
+  }
+  if (xenditKey && !env.XENDIT_WEBHOOK_TOKEN?.trim()) {
+    failures.push("ตั้ง XENDIT_SECRET_KEY แล้วต้องตั้ง XENDIT_WEBHOOK_TOKEN (webhook /hooks/xendit/payout — spec 12 กฎ 20)")
+  }
   if (!env.STRIPE_API_KEY || /^(sk|rk)_test_/.test(env.STRIPE_API_KEY)) {
     failures.push("STRIPE_API_KEY ต้องเป็น live key (ไม่ว่างและไม่ขึ้นต้นด้วย sk_test_/rk_test_)")
   }
