@@ -1,3 +1,4 @@
+import { MathBN } from "@medusajs/framework/utils"
 import { buildPayout, PayoutCandidateEntry } from "../payout"
 
 const entry = (overrides: Partial<PayoutCandidateEntry> = {}): PayoutCandidateEntry => ({
@@ -53,5 +54,33 @@ describe("buildPayout", () => {
     expect(() =>
       buildPayout([entry(), entry({ id: "affcom_2", currency: "usd" })])
     ).toThrow(/currency/)
+  })
+
+  // spec 12 กฎ 3 (XP-3, AC-376): ทางถอนรับยอดเป็น BigNumber — ไม่ผ่าน number/float
+  describe("{ exact: true }", () => {
+    it("returns the amount as a BigNumber (0.1 × 3 + 0.2 = 0.5)", () => {
+      const draft = buildPayout(
+        [
+          entry({ amount: 0.1 }),
+          entry({ id: "affcom_2", amount: 0.1 }),
+          entry({ id: "affcom_3", amount: 0.1 }),
+          entry({ id: "affcom_4", amount: 0.2 }),
+        ],
+        { exact: true }
+      )
+      expect(typeof draft?.amount).not.toEqual("number")
+      expect(MathBN.eq(draft!.amount, "0.5")).toBe(true)
+      expect(draft?.currency).toEqual("thb")
+      expect(draft?.entry_ids).toEqual(["affcom_1", "affcom_2", "affcom_3", "affcom_4"])
+    })
+
+    it("keeps the same rules: null when the net is not positive, one currency only", () => {
+      expect(
+        buildPayout([entry(), entry({ id: "affcom_2", amount: -100, status: "reversed" })], { exact: true })
+      ).toBeNull()
+      expect(() =>
+        buildPayout([entry(), entry({ id: "affcom_2", currency: "usd" })], { exact: true })
+      ).toThrow(/currency/)
+    })
   })
 })

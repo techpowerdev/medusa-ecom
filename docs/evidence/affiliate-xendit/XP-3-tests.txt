@@ -1,0 +1,225 @@
+# XP-3 (spec 12 AC-376) — 2026-12-19, feat/XP-3-payout-model
+
+## unit: TEST_TYPE=unit jest --verbose src/modules/affiliate/utils/__tests__/payout
+PASS src/modules/affiliate/utils/__tests__/payout.unit.spec.ts
+  buildPayout
+    ✓ sums approved entries (AC-7) (1 ms)
+    ✓ nets reversed entries against approved ones (1 ms)
+    ✓ ignores pending and paid entries
+    ✓ returns null when the net is zero or negative (carried over)
+    ✓ avoids floating point drift
+    ✓ rejects entries in more than one currency (2 ms)
+    { exact: true }
+      ✓ returns the amount as a BigNumber (0.1 × 3 + 0.2 = 0.5)
+      ✓ keeps the same rules: null when the net is not positive, one currency only (1 ms)
+
+PASS src/modules/affiliate/utils/__tests__/payout-info.unit.spec.ts
+  isThaiNationalId
+    ✓ accepts a valid check digit (#0)
+    ✓ accepts a valid check digit (#1) (1 ms)
+    ✓ accepts a valid check digit (#2)
+    ✓ rejects check digit ผิด
+    ✓ rejects 12 หลัก
+    ✓ rejects 14 หลัก
+    ✓ rejects มีตัวอักษร
+    ✓ rejects ว่าง
+  isXenditPayoutReady
+    ✓ true: bank ไม่ระบุ account_type + bank_code ในรายการ
+    ✓ true: bank ระบุ BANK_ACCOUNT
+    ✓ true: bank 12 หลัก (1 ms)
+    ✓ true: MOBILE_NO 0 + 9 หลัก
+    ✓ true: NATIONAL_ID check digit ถูก
+    ✓ true: account_name ยาว 255
+    ✓ false: null
+    ✓ false: undefined
+    ✓ false: ไม่ใช่ object
+    ✓ false: แถวเดิมไม่มี bank_code
+    ✓ false: bank_code นอกรายการ
+    ✓ false: bank 9 หลัก
+    ✓ false: bank 13 หลัก
+    ✓ false: account_name ว่าง
+    ✓ false: account_name ไม่มี
+    ✓ false: account_name ยาวเกิน 255
+    ✓ false: account_type ไม่รู้จัก (1 ms)
+    ✓ false: MOBILE_NO ไม่ขึ้นต้น 0
+    ✓ false: MOBILE_NO 11 หลัก
+    ✓ false: MOBILE_NO มี bank_code
+    ✓ false: NATIONAL_ID check digit ผิด
+    ✓ false: NATIONAL_ID 12 หลัก
+    ✓ false: NATIONAL_ID มี bank_code
+    ✓ false: account_number ไม่ใช่ string (1 ms)
+  maskPayoutDestination
+    ✓ keeps only the last 4 digits
+    ✓ omits bank_code for PromptPay and never returns the full number (1 ms)
+    ✓ returns null for an empty destination
+
+Test Suites: 2 passed, 2 total
+Tests:       43 passed, 43 total
+Snapshots:   0 total
+Time:        0.817 s, estimated 1 s
+Ran all test suites matching /src\/modules\/affiliate\/utils\/__tests__\/payout/i.
+
+## integration:http (ทีละไฟล์) integration-tests/http/affiliate-withdrawal-model.spec.ts
+  console.warn
+  console.warn
+  console.info
+    Note: If the index "IDX_user_email" fails to create, then delete any existing users with duplicate emails before retrying the migration.
+PASS integration-tests/http/affiliate-withdrawal-model.spec.ts (11.246 s)
+    listPayableCommissionEntries (กฎ 2)
+      ✓ returns entries of a failed xendit payout (279 ms)
+      ✓ returns entries of a rejected xendit payout (267 ms)
+      ✓ keeps entries of a requested (xendit) payout reserved (150 ms)
+      ✓ keeps entries of a processing (xendit) payout reserved (168 ms)
+      ✓ keeps entries of a paid (xendit) payout reserved (149 ms)
+      ✓ keeps entries of a reversed (xendit) payout reserved (166 ms)
+      ✓ keeps entries of a draft (manual) payout reserved (150 ms)
+      ✓ keeps entries of a paid (manual) payout reserved (141 ms)
+      ✓ lets a manual payout pick up entries released by a failed xendit payout (201 ms)
+    affiliate_payout model (Data model)
+      ✓ defaults new rows to method manual with no xendit fields (154 ms)
+      ✓ stores fee and net_amount exactly as big numbers (144 ms)
+      ✓ rejects a second payout with the same xendit_payout_id (166 ms)
+    admin payouts API
+      ✓ masks destination in list and detail responses (กฎ 17) (185 ms)
+      ✓ filters by the new status and method values (173 ms)
+    POST /admin/affiliate/affiliates/:id payout_info (กฎ 7)
+      ✓ accepts bank + bank_code ในรายการ (200) (164 ms)
+      ✓ accepts BANK_ACCOUNT ระบุชัด (200) (181 ms)
+      ✓ accepts MOBILE_NO 0 + 9 หลัก (มีขีด) (200) (157 ms)
+      ✓ accepts NATIONAL_ID check digit ถูก (200) (162 ms)
+      ✓ accepts account_name 255 ตัว (200) (156 ms)
+      ✓ rejects bank_code นอกรายการ (400) and keeps the stored value (141 ms)
+      ✓ rejects MOBILE_NO 9 หลัก (400) and keeps the stored value (159 ms)
+      ✓ rejects MOBILE_NO 10 หลักไม่ขึ้นต้น 0 (400) and keeps the stored value (153 ms)
+      ✓ rejects NATIONAL_ID check digit ผิด (400) and keeps the stored value (147 ms)
+      ✓ rejects MOBILE_NO + bank_code (400) and keeps the stored value (155 ms)
+      ✓ rejects NATIONAL_ID + bank_code (400) and keeps the stored value (151 ms)
+      ✓ rejects account_type ไม่รู้จัก (400) and keeps the stored value (153 ms)
+      ✓ rejects account_name 256 ตัว (400) and keeps the stored value (153 ms)
+      ✓ rejects bank_name หาย (AC-46 เดิม) (400) and keeps the stored value (147 ms)
+Test Suites: 1 passed, 1 total
+Tests:       28 passed, 28 total
+
+## integration:http (ทีละไฟล์) integration-tests/http/affiliate-admin.spec.ts
+  console.warn
+  console.warn
+  console.info
+    Note: If the index "IDX_user_email" fails to create, then delete any existing users with duplicate emails before retrying the migration.
+PASS integration-tests/http/affiliate-admin.spec.ts (15.044 s)
+    ✓ requires an admin user (246 ms)
+    programs CRUD
+      ✓ creates a draft program, lists, publishes and ends it (366 ms)
+      ✓ rejects an invalid window or rate (154 ms)
+      ✓ accepts attribution_window_days and hold_days = 36500 (AC-60) (159 ms)
+      ✓ deletes only draft programs (176 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (185 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (187 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (159 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (193 ms)
+    affiliates
+      ✓ lists by status, approves, suspends and sets payout_info (171 ms)
+      ✓ filters by id or id[] (AC-45) (188 ms)
+      ✓ filters by q on name or email, case-insensitive (AC-21) (169 ms)
+      ✓ filters by q on code, trims q and treats % _ \ literally (AC-48) (203 ms)
+      ✓ pages affiliates with identical created_at without duplicates or gaps (210 ms)
+      ✓ filters by several statuses and orders by name across pages (AC-29) (180 ms)
+    payout_info and expected_status (AC-46)
+      ✓ stores account_number without dashes or spaces (179 ms)
+      ✓ rejects payout_info with 9 digits (400) and keeps the stored value (161 ms)
+      ✓ rejects payout_info with 13 digits (400) and keeps the stored value (154 ms)
+      ✓ rejects payout_info with letters (400) and keeps the stored value (141 ms)
+      ✓ rejects payout_info with an extra key (400) and keeps the stored value (151 ms)
+      ✓ rejects payout_info with a missing field (400) and keeps the stored value (150 ms)
+      ✓ rejects payout_info with a blank field after trim (400) and keeps the stored value (150 ms)
+      ✓ rejects payout_info with a non-string field (400) and keeps the stored value (163 ms)
+      ✓ clears payout_info with null (155 ms)
+      ✓ returns 409 AFFILIATE_STATUS_CHANGED when expected_status is stale and changes nothing (171 ms)
+      ✓ lets only one of two concurrent approvals with the same expected_status through (166 ms)
+    ledger, payouts and summary (AC-7)
+      ✓ lists ledger entries filtered by affiliate and status (163 ms)
+      ✓ creates a draft payout of approved + reversed entries, then marks it paid (201 ms)
+      ✓ rolls entries back to approved when marking the payout paid fails (208 ms)
+      ✓ exposes ledger and payouts through Query (149 ms)
+      ✓ serializes concurrent payout creation so entries are paid out once (472 ms)
+      ✓ does not create a payout when the net is zero or negative (Q8) (154 ms)
+      ✓ cancels a draft payout and returns its entries to the pool (AC-19) (199 ms)
+      ✓ refuses to cancel a paid payout and leaves it unchanged (AC-19) (208 ms)
+      ✓ holds the affiliate payout lock through cancel compensation (AC-27) (1415 ms)
+      ✓ rejects cancelling a payout without an admin token (AC-27) (194 ms)
+      ✓ selects entries by rule 19 across payout rounds (AC-20) (177 ms)
+      ✓ filters payable entries in the database (rule 19) (157 ms)
+      ✓ summarizes the ledger per affiliate and status (150 ms)
+      ✓ AC-58: nets pending reversals like the portal earnings (306 ms)
+Test Suites: 1 passed, 1 total
+Tests:       40 passed, 40 total
+
+## integration:http (ทีละไฟล์) integration-tests/http/affiliate-portal.spec.ts
+  console.warn
+  console.info
+    Note: If the index "IDX_user_email" fails to create, then delete any existing users with duplicate emails before retrying the migration.
+PASS integration-tests/http/affiliate-portal.spec.ts (11.903 s)
+    AC-18: every /affiliate/* route except register needs an affiliate token
+      ✓ returns 401 without a token (213 ms)
+      ✓ returns 401 without a token when the path differs only in case (264 ms)
+      ✓ returns 401 for a customer token (307 ms)
+    Q6: access by affiliate status
+      ✓ pending reaches only /affiliate/me (299 ms)
+      ✓ suspended reads me, earnings and payouts but not programs or products (304 ms)
+      ✓ active reaches every portal route (292 ms)
+    GET /affiliate/products
+      ✓ AC-13: an upcoming program lists its collection's products; draft programs never show (315 ms)
+      ✓ rule 16 / Q2: active scope is the union of variants, collections and direct categories (316 ms)
+      ✓ pages through unique products ordered by their program's starts_at (340 ms)
+      ✓ AC-34: one card per product with the rate it really earns (rule 29) (309 ms)
+      ✓ AC-34: variants earning different rates show the highest with rate_varies (291 ms)
+      ✓ rejects an unknown status (276 ms)
+    GET /affiliate/me/programs, earnings, payouts
+      ✓ lists published programs that are active or upcoming with their state (288 ms)
+      ✓ pages programs and payouts with limit/offset (326 ms)
+      ✓ returns only the caller's earnings totals by status within [from, to) and own payouts (415 ms)
+      ✓ AC-57: nets reversals of still-pending lines into pending and keeps the grand total (410 ms)
+Test Suites: 1 passed, 1 total
+Tests:       16 passed, 16 total
+
+## integration:http (ทีละไฟล์) integration-tests/http/affiliate-reversal.spec.ts
+  console.warn
+  console.info
+    Note: If the index "IDX_user_email" fails to create, then delete any existing users with duplicate emails before retrying the migration.
+PASS integration-tests/http/affiliate-reversal.spec.ts (31.103 s)
+    ✓ AC-29: attribution racing a cancel of the same order nets 0 and leaves no unreversed pending entry (1448 ms)
+    AC-5 reversal
+      ✓ a full refund appends a reversed −฿100 entry with matures_at null; net is 0 and the entry is untouched (813 ms)
+      ✓ AC-31: a partial refund reverses nothing; refunding the rest reverses every line to net 0; redelivery adds nothing (1090 ms)
+      ✓ a refunded payment without an order is a no-op (no lock, no entry) (154 ms)
+      ✓ order.canceled reverses the whole commission (623 ms)
+      ✓ AC-30: returning 1 of 4 reverses −฿25, returning the other 3 reverses −฿75 and the line nets 0 (994 ms)
+      ✓ AC-30: one return with 1 received + 1 dismissed (damaged) of 4 reverses −฿50 (801 ms)
+      ✓ AC-29: the reversal of a cancel reads the order only while holding affiliate-attribution:<order_id> (614 ms)
+    AC-6 maturity
+      ✓ hold_days=14: the entry stays pending before 14 days and becomes approved only after (517 ms)
+      ✓ a matured entry whose line is fully reversed is not approved (Q8) (658 ms)
+      ✓ approves matured entries in batches (817 ms)
+      ✓ the daily job approves entries that matured by now (496 ms)
+      ✓ AC-36: a canceled order whose reversal was lost is reversed instead of approved, once; others still approve (1019 ms)
+    AC-38 maturity nits
+      ✓ skips an order whose affiliate-attribution lock is held (warn, < 10s), then approves it once released (5685 ms)
+      ✓ a locked canceled order (lost event) is not reversed while locked, then reversed and the lock released (5883 ms)
+      ✓ a canceled order already at net 0 logs info affiliate_cancel_reconcile_noop and adds no reversal (807 ms)
+    payout with reversals
+      ✓ a full reversal before the hold ends does not reduce the payout (961 ms)
+      ✓ a reversal after approval is deducted from the payout (630 ms)
+      ✓ AC-28: payouts pick a reversal only once its source line is approved or paid (entry_ids asserted) (177 ms)
+Test Suites: 1 passed, 1 total
+Tests:       19 passed, 19 total
+
+## integration:modules src/modules/affiliate/__tests__/indexes.spec.ts (migration จริงของ module)
+PASS src/modules/affiliate/__tests__/indexes.spec.ts
+    ✓ has a non-partial order_id index on affiliate_commission_entry (201 ms)
+    ✓ serves ledger lookups by order_id of any status with an index condition (73 ms)
+Tests:       2 passed, 2 total
+
+## test:unit ทั้งชุด (backend)
+Test Suites: 161 passed, 161 total
+Tests:       3276 passed, 3276 total
+
+## pnpm lint && pnpm typecheck: ผ่าน (0 errors); pnpm --filter backend build: ผ่าน

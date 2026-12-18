@@ -1,16 +1,43 @@
 import { model } from "@medusajs/framework/utils"
 
-const Payout = model.define("affiliate_payout", {
-  id: model.id({ prefix: "affpay" }).primaryKey(),
-  affiliate_id: model.text().index(),
-  amount: model.bigNumber(),
-  currency: model.text(),
-  period_from: model.dateTime(),
-  period_to: model.dateTime(),
-  status: model.enum(["draft", "paid"]).default("draft"),
-  paid_at: model.dateTime().nullable(),
-  reference: model.text().nullable(),
-  entry_ids: model.array(),
-})
+// spec 12 Data model (XP-3): method manual = ทางเดิม (draft → paid); xendit = affiliate ขอถอนเอง (requested → processing → paid/failed/…)
+// failed/rejected คืน entry ให้ถอนใหม่ได้ (กฎ 2 — SQL ของ listPayableCommissionEntries)
+export const PAYOUT_STATUSES = ["draft", "requested", "processing", "paid", "failed", "rejected", "reversed"] as const
+export const PAYOUT_METHODS = ["manual", "xendit"] as const
+
+const Payout = model
+  .define("affiliate_payout", {
+    id: model.id({ prefix: "affpay" }).primaryKey(),
+    affiliate_id: model.text().index(),
+    amount: model.bigNumber(),
+    currency: model.text(),
+    period_from: model.dateTime(),
+    period_to: model.dateTime(),
+    status: model.enum([...PAYOUT_STATUSES]).default("draft"),
+    method: model.enum([...PAYOUT_METHODS]).default("manual"),
+    // xendit: snapshot ค่าธรรมเนียม ณ ตอนขอ และ amount − fee (MathBN) — manual = null (กฎ 3, 22)
+    fee: model.bigNumber().nullable(),
+    net_amount: model.bigNumber().nullable(),
+    // snapshot ปลายทางครั้งแรกที่อนุมัติ ไม่เปลี่ยนอีก (กฎ 8) — เลขเต็ม: admin API คืนแบบ mask เท่านั้น (กฎ 17)
+    destination: model.json().nullable(),
+    xendit_payout_id: model.text().nullable(),
+    xendit_status: model.text().nullable(),
+    failure_code: model.text().nullable(),
+    rejection_reason: model.text().nullable(),
+    requested_at: model.dateTime().nullable(),
+    approved_at: model.dateTime().nullable(),
+    // admin user id ("system" สงวนไว้สำหรับโหมดอัตโนมัติในอนาคต — กฎ 10)
+    approved_by: model.text().nullable(),
+    // ตั้งเมื่อหยุดส่ง create ซ้ำ (กฎ 16b)
+    resend_stopped_at: model.dateTime().nullable(),
+    paid_at: model.dateTime().nullable(),
+    reference: model.text().nullable(),
+    entry_ids: model.array(),
+  })
+  .indexes([
+    { on: ["xendit_payout_id"], unique: true, where: "xendit_payout_id IS NOT NULL" },
+    // job xendit-payout-reconcile (กฎ 16): method = xendit AND status = processing AND updated_at < …
+    { on: ["method", "status", "updated_at"] },
+  ])
 
 export default Payout
