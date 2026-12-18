@@ -1,0 +1,89 @@
+# XP-2 — Xendit จำลอง (tools/xendit-mock/server.mjs) + helper integration (AC-375)
+# วันที่: 2026-12-19 · node v22.23.4 · branch feat/XP-2-xendit-mock (base feature/xendit-payout efb0af57)
+# รอบแก้ review #843: ตรวจ field บังคับแบบ conditional + enum + maxLength ตาม OpenAPI create-payout-v3, บัญชี TRANSFER_ERROR, reset keep_webhook + beforeEach ใน useXenditMock
+
+## Red
+- รอบแรก (ก่อนมี server.mjs): Tests: 17 failed, 17 total (xendit-mock exited with code 1)
+- รอบแก้ review (ก่อนแก้ server.mjs/helper): Tests: 20 failed, 39 passed, 59 total
+  (ขาด source_currency/given_name/surname, enum ผิด 7 แบบ, BUSINESS ไม่มี business_name, maxLength 4 แบบ, quote_id, idempotency-key > 100,
+  TRANSFER_ERROR, reset keep_webhook, beforeEach ของ helper)
+
+## Mutation (ลบ field ออกจาก REQUIRED ของ server.mjs ทีละตัว แล้วคืน)
+- "recipient.address" → 1 failed · "recipient.account_details.routing_value_1" → 1 failed · "source_of_fund" → 1 failed
+
+## Green
+$ cd apps/backend && TEST_TYPE=unit jest --verbose src/__tests__/xendit-mock.unit.spec.ts
+PASS src/__tests__/xendit-mock.unit.spec.ts
+  tools/xendit-mock (AC-375)
+    ✓ POST ซ้ำด้วย key + body เดิม → payout id เดิม และนับ create ต่อ key (16 ms)
+    ✓ key เดิม body ต่าง → 409 DUPLICATE_ERROR และไม่สร้างรายการใหม่ (5 ms)
+    ✓ บัญชีทดสอบ INVALID_DESTINATION → GET ได้ status/failure_code ตาม test mode (2 ms)
+    ✓ บัญชีทดสอบ REJECTED_BY_CHANNEL → GET ได้ status/failure_code ตาม test mode (2 ms)
+    ✓ บัญชีทดสอบ TEMPORARY_TRANSFER_ERROR → GET ได้ status/failure_code ตาม test mode (1 ms)
+    ✓ บัญชีทดสอบ TRANSFER_ERROR → GET ได้ status/failure_code ตาม test mode (2 ms)
+    ✓ บัญชีทดสอบ บัญชีอื่น → GET ได้ status/failure_code ตาม test mode (1 ms)
+    ✓ ยอดคงเหลือไม่พอ → GET ได้ FAILED/INSUFFICIENT_BALANCE; พอ → SUCCEEDED และหักยอด (3 ms)
+    ✓ ขาด field บังคับ reference_id → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✓ ขาด field บังคับ recipient.type → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient.relationship → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient.address → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✓ ขาด field บังคับ recipient.account_details → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✓ ขาด field บังคับ recipient.account_details.currency → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient.account_details.account_country → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient.account_details.account_holder_name → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient.account_details.account_number → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient.account_details.routing_type_1 → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient.account_details.routing_value_1 → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✓ ขาด field บังคับ payout_details → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ payout_details.source_currency → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ payout_details.destination_currency → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ payout_details.destination_amount → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ source_of_fund → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ purpose_code → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient.given_name → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ขาด field บังคับ recipient.surname → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ recipient.type นอก enum → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ recipient.relationship นอก enum → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ source_of_fund นอก enum → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ purpose_code นอก enum → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ source_currency นอก enum → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✓ destination_currency นอก enum → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ routing_type_1 นอก enum → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ BUSINESS ไม่มี business_name → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ given_name ยาวเกิน 50 → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ surname ยาวเกิน 50 → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ account_holder_name ยาวเกิน 255 → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ reference_id ยาวเกิน 255 → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✓ ส่งทั้ง source_amount และ destination_amount → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ยอดไม่ใช่จำนวนเต็ม → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ยอดเป็น string → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ ยอดเป็น 0 → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✓ BUSINESS + business_name (ไม่มี given_name/surname) และ source_amount อย่างเดียว → 200 (1 ms)
+    ✓ quote_id (mock ไม่มี quote) → 404 DATA_NOT_FOUND และไม่บันทึก (1 ms)
+    ✓ idempotency-key ยาวเกิน 100 → 400 (1 ms)
+    ✓ ไม่มี/ผิด Basic auth → 401 INVALID_API_KEY; api-version ผิด → 400 (1 ms)
+    ✓ GET id ที่ไม่มี → 404; GET ?reference_id= → 404 (Xendit ไม่มี endpoint ค้นด้วย reference) (2 ms)
+    ✓ fail-next after → บันทึก payout แล้วตอบ 503; POST ซ้ำ key เดิมได้ payout เดิม (2 ms)
+    ✓ fail-next before → ตอบ 503 โดยไม่บันทึก; request ถัดไปปกติ (2 ms)
+    ✓ fail-next แบบหน่วง (delay_ms) → ตอบช้าแต่บันทึกแล้ว; status อื่น (429) ได้ error_code ตรงชนิด (307 ms)
+    ✓ fail-next on get → GET ถัดไปตอบ 503 (13 ms)
+    ✓ control เปลี่ยนสถานะ (รวม REVERSED) → GET เห็นค่าใหม่ และยิง webhook v3 พร้อม x-callback-token (32 ms)
+    ✓ control FAILED + failure_code, ACCEPTED คงสถานะ (ไม่ settle ตามเลขบัญชี), token/webhook=false ปรับได้ (7 ms)
+    ✓ control กับ id ที่ไม่มี → 404 (2 ms)
+    ✓ reset({ keep_webhook: true }) ล้าง payout/สถิติ/balance แต่คง webhook_url; reset() ล้าง webhook_url ด้วย (8 ms)
+  useXenditMock (helper ของ integration)
+    ✓ ตั้ง env ของ backend ให้ชี้ mock และสร้าง payout ได้ (7 ms)
+    ✓ beforeEach ของ helper ล้าง state ระหว่าง test แต่คง webhook_url ที่ตั้งไว้ (4 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       59 passed, 59 total
+Snapshots:   0 total
+Time:        0.798 s, estimated 1 s
+Ran all test suites matching /src\/__tests__\/xendit-mock.unit.spec.ts/i.
+
+## unit ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 158 passed, 158 total
+Tests:       3155 passed, 3155 total
+
+## pnpm lint && pnpm typecheck → exit 0 (warning เดิมของไฟล์อื่น ไม่มีของ XP-2)

@@ -92,6 +92,24 @@ module.exports = defineConfig({
         ],
       },
     },
+    // XP-1 (spec 12 กฎ 19, 20; ADR-050 D1): client Xendit payout เฉพาะเมื่อตั้ง XENDIT_SECRET_KEY (ช่องว่างล้วน = ไม่ตั้ง)
+    // ขาด XENDIT_WEBHOOK_TOKEN / XENDIT_API_BASE_URL ใน prod → checkBootEnv throw ก่อนถึงตรงนี้
+    ...(process.env.XENDIT_SECRET_KEY?.trim()
+      ? [
+          {
+            resolve: './src/modules/xendit-payout',
+            options: {
+              secret_key: process.env.XENDIT_SECRET_KEY.trim(),
+              webhook_token: process.env.XENDIT_WEBHOOK_TOKEN?.trim(),
+              ...(process.env.XENDIT_API_BASE_URL ? { api_base_url: process.env.XENDIT_API_BASE_URL } : {}),
+              // จำนวนเต็มบวกเท่านั้น; ไม่ตั้ง/ผิดรูป = ค่าเริ่มต้น 15 วิ ของ client (กฎ 11)
+              ...(/^[1-9]\d*$/.test(process.env.XENDIT_HTTP_TIMEOUT_MS ?? '')
+                ? { http_timeout_ms: Number(process.env.XENDIT_HTTP_TIMEOUT_MS) }
+                : {}),
+            },
+          },
+        ]
+      : []),
     // LINE-2 (spec 11 กฎ 1, ADR-048): Auth module = emailpass + provider `line` เมื่อตั้ง LINE_CHANNEL_ID (ไม่ตั้ง = ค่าเริ่มต้นของ Medusa)
     ...buildAuthModules(process.env),
     // CORE-7 (ADR-008): Translation module (เนื้อหาหลายภาษา) เป็นค่าเริ่มต้นของ defineConfig ตั้งแต่ 2.22.7 — ไม่ต้องใส่ entry/flag (OPS-44)
