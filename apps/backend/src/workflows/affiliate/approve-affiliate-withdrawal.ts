@@ -119,7 +119,22 @@ export const markWithdrawalProcessingStep = createStep(
 const isXenditError = (error: unknown): error is XenditPayoutError =>
   !!error && typeof error === "object" && (error as { name?: unknown }).name === "XenditPayoutError"
 
-export type SendXenditPayoutResult = { outcome: "accepted" | "uncertain"; xendit_payout_id: string | null }
+export type SendXenditPayoutResult = {
+  outcome: "accepted" | "uncertain" | "rejected"
+  xendit_payout_id: string | null
+  /** เฉพาะ outcome "rejected" (โหมด resend): HTTP status ของ Xendit (ไม่มี = แปลง request ไม่ได้ ไม่ได้ยิง) + รหัส */
+  http_status?: number
+  error_code?: string
+}
+
+export type SendXenditPayoutInput = {
+  id: string
+  /**
+   * "throw" (ค่าเริ่มต้น — approve): ปฏิเสธถาวร → throw ให้ compensation คืน requested
+   * "return" (XP-7 resend-xendit-payout — กฎ 16b): คืน outcome "rejected" + status ให้ workflow ตัดสินเอง (400 → failed, อื่น → หยุดส่งซ้ำ)
+   */
+  on_rejected?: "throw" | "return"
+}
 
 /**
  * กฎ 11, 12: ส่ง create ไป Xendit จาก snapshot ใน DB (reference_id = idempotency-key = payout.id) — step สุดท้ายของ workflow ที่ส่ง create
@@ -131,7 +146,7 @@ export type SendXenditPayoutResult = { outcome: "accepted" | "uncertain"; xendit
  */
 export const sendXenditPayoutStep = createStep(
   "send-xendit-payout",
-  async (input: { id: string }, { container }) => {
+  async (input: SendXenditPayoutInput, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
     const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
     const xendit: XenditPayoutModuleService = container.resolve(XENDIT_PAYOUT_MODULE)
@@ -149,6 +164,14 @@ export const sendXenditPayoutStep = createStep(
         destination: payout.destination as unknown as XenditPayoutDestination,
       })
     } catch (error) {
+      if (isXenditError(error) && error.kind === "rejected" && input.on_rejected === "return") {
+        return new StepResponse<SendXenditPayoutResult>({
+          outcome: "rejected",
+          xendit_payout_id: null,
+          ...(error.status !== undefined ? { http_status: error.status } : {}),
+          ...(error.error_code ? { error_code: error.error_code } : {}),
+        })
+      }
       if (isXenditError(error) && error.kind === "rejected") {
         // ข้อความมีแค่รหัส (ไม่มี body ของ Xendit/ข้อมูลบัญชี — กฎ 17)
         throw invalid(XENDIT_PAYOUT_REJECTED, `Xendit rejected the payout: ${error.error_code ?? error.reason}`)

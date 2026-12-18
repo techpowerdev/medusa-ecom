@@ -16,6 +16,7 @@ import {
   AdminListPayouts,
   AdminMarkPayoutPaid,
   AdminRejectPayout,
+  AdminResolvePayout,
   AdminUpdateAffiliate,
   AdminUpdateAffiliateSettings,
   AdminUpdateAffiliateProgram,
@@ -162,6 +163,11 @@ export const adminAffiliateMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/admin/affiliate/payouts/:id/reject",
     middlewares: [validateAndTransformBody(AdminRejectPayout), retrieve(PAYOUT_FIELDS)],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/affiliate/payouts/:id/resolve",
+    middlewares: [validateAndTransformBody(AdminResolvePayout), retrieve(PAYOUT_FIELDS)],
   },
   {
     method: ["POST"],

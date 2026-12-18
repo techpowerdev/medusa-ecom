@@ -389,13 +389,13 @@ schedule/retry/timeout ของ workflow จะซ้ำหรือหาย
   4. ไม่ล้าง Redis ในขาไป (ล้างแล้ว retry/timeout ของ workflow ที่ค้าง, event ที่ยังไม่ประมวลผล เช่นอีเมล order และ session ของทุกคนหาย) แต่**ต้องตรวจหลังบูต**
      เพราะ CI เริ่มจาก Redis ว่างเสมอ จึงไม่เคยทดสอบการย้ายข้อมูลเดิม — กลไกของ 2.23.x (`workflow-orchestrator-storage.ts`):
      - queue `medusa-workflows`: `removeAllRepeatableJobs` ลบ repeatable ทั้งหมดตอนบูต; queue `workflows-cleaner`: ลบทั้งหมดยกเว้น `clear-expired-executions` แล้ว `upsertJobScheduler` ตัวนั้นใหม่
-     - queue `medusa-workflows-jobs` (scheduled job ใน `src/jobs/` ทั้ง 4 ตัว) ไม่ถูกล้าง แต่ถูกย้ายแบบทับที่: `schedule()` เรียก `upsertJobScheduler("schedule_job-<name>")`
+     - queue `medusa-workflows-jobs` (scheduled job ใน `src/jobs/` ทั้ง 5 ตัว) ไม่ถูกล้าง แต่ถูกย้ายแบบทับที่: `schedule()` เรียก `upsertJobScheduler("schedule_job-<name>")`
        ด้วย id เดียวกับ key repeatable ที่ 2.22.x เขียนไว้ และ `addJobScheduler-11.lua` ของ BullMQ 6.7.6 ลบ delayed job `repeat:<id>:<millis>` ตัวเก่าแล้วเขียน hash ใหม่ (มี field `ic`)
      - job ที่ค้างด้วย id `:` ยังหาเจอผ่าน `getLegacyJobId`
 
      ตรวจด้วย `redis-cli` (compose: `docker compose -f docker-compose.prod.yml exec -T redis redis-cli …`; prefix เริ่มต้น `bull` — เราไม่ตั้ง prefix)
      - `ZRANGE bull:medusa-workflows-jobs:repeat 0 -1` = `schedule_job-affiliate-maturity`, `schedule_job-evoucher-daily`, `schedule_job-group-buy-deadline`,
-       `schedule_job-refund-failure-scan` ครบ 4 ตัวและไม่มีอย่างอื่น
+       `schedule_job-refund-failure-scan`, `schedule_job-xendit-payout-reconcile` ครบ 5 ตัวและไม่มีอย่างอื่น
      - `HGET bull:medusa-workflows-jobs:repeat:schedule_job-group-buy-deadline ic` ไม่ว่าง (BullMQ 6 เขียน `ic` เฉพาะ Job Scheduler)
      - `ZRANGE bull:workflows-cleaner:repeat 0 -1` = `clear-expired-executions` ตัวเดียว
      - `ZRANGE bull:medusa-workflows:repeat 0 -1` ว่าง
