@@ -2,7 +2,7 @@ import { APIRequestContext, Page } from "@playwright/test"
 import crypto from "node:crypto"
 import { Client } from "pg"
 
-import { ADMIN_UI_OPTIONS, adminText, loginAdmin, rowAction } from "./support/admin"
+import { ADMIN_UI_OPTIONS, ADMIN_UI_OPTIONS_TH, adminText, loginAdmin, rowAction } from "./support/admin"
 import { createActiveAffiliate, insertDraftPayouts } from "./support/affiliate"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
@@ -46,8 +46,15 @@ async function setBankPayoutInfo(request: APIRequestContext, admin: Headers, aff
  * ยอด 530 − ค่าธรรมเนียม 15 = สุทธิ 515 (entry_ids ว่าง: ใช้ดู/อนุมัติ/ปฏิเสธเท่านั้น — workflow approve ไม่อ่าน entry)
  */
 async function insertRequestedPayout(affiliateId: string) {
+  return insertXenditPayout(affiliateId, { status: "requested", amount: "530", fee: "15", periodDays: 30 })
+}
+
+/** payout xendit สถานะใดก็ได้ (ยอด/ค่าธรรมเนียมเป็น string ทศนิยม; net = amount − fee คำนวณใน SQL ด้วย numeric) */
+async function insertXenditPayout(
+  affiliateId: string,
+  { status, amount, fee, periodDays, failureCode = null }: { status: string; amount: string; fee: string; periodDays: number; failureCode?: string | null },
+) {
   const id = `affpay_e2e${crypto.randomBytes(12).toString("hex").slice(0, 23)}`
-  const raw = (value: string) => JSON.stringify({ value, precision: 20 })
   const now = new Date()
   const db = new Client({ connectionString: process.env.DATABASE_URL })
   await db.connect()
@@ -55,14 +62,27 @@ async function insertRequestedPayout(affiliateId: string) {
     await db.query(
       `insert into affiliate_payout
          (id, affiliate_id, amount, raw_amount, fee, raw_fee, net_amount, raw_net_amount, currency, period_from, period_to,
-          status, method, entry_ids, requested_at, created_at, updated_at)
-       values ($1, $2, 530, $3, 15, $4, 515, $5, 'thb', $6, $7, 'requested', 'xendit', '{}', $7, $7, $7)`,
-      [id, affiliateId, raw("530"), raw("15"), raw("515"), new Date(now.getTime() - 30 * DAY), now],
+          status, method, entry_ids, failure_code, paid_at, requested_at, created_at, updated_at)
+       values ($1, $2, $3::numeric, jsonb_build_object('value', $3::text, 'precision', 20),
+               $4::numeric, jsonb_build_object('value', $4::text, 'precision', 20),
+               $3::numeric - $4::numeric, jsonb_build_object('value', ($3::numeric - $4::numeric)::text, 'precision', 20),
+               'thb', $5, $6, $7, 'xendit', '{}', $8, case when $7 = 'paid' then $6::timestamptz end, $6, $6, $6)`,
+      [id, affiliateId, amount, fee, new Date(now.getTime() - periodDays * DAY), now, status, failureCode],
     )
   } finally {
     await db.end()
   }
   return id
+}
+
+async function deletePayouts(ids: string[]) {
+  const db = new Client({ connectionString: process.env.DATABASE_URL })
+  await db.connect()
+  try {
+    await db.query(`delete from affiliate_payout where id = any($1)`, [ids])
+  } finally {
+    await db.end()
+  }
 }
 
 async function mockControl(path: string, body: unknown) {
@@ -247,4 +267,83 @@ test("AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตา�
     expect((await payoutOf(request, admin, payoutId)).status).toBe("requested")
     await evidence("06-xendit-rejected-toast")
   })
+
+  await step("affiliate ที่ไม่มีข้อมูลรับเงินพร้อมโอน → Approve แสดง toast และไม่เปิดกล่อง/ไม่มี request", async () => {
+    const bare = await createActiveAffiliate(request, admin, { prefix: "e2e-xp8b" })
+    const bareId = await insertRequestedPayout(bare.id)
+    const posts = countPosts(page, `/admin/affiliate/payouts/${bareId}/approve`)
+    await page.reload()
+    const bareRow = page.getByTestId("affiliate-payouts-table").getByRole("row").filter({ hasText: bareId })
+    await (await rowAction(bareRow, TRIGGER, en("payouts.approve"))).click()
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: en("payouts.errors.payoutInfoRequired") })).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    expect(posts).toHaveLength(0)
+  })
 })
+
+// D1 (qa XP-8b, spec 08 กฎ 45 / AC-46, AC-50; owner 2026-12-19 ใช้บรรทัดย่อยแทนคอลัมน์): ยอด 5–6 หลักทุกสถานะของ xendit
+// + งวด 45 วัน + failure_code ยาว ต้องไม่ทำตาราง Payouts ล้นแนวนอนที่ 1280 ทั้ง en และ th (บรรทัดย่อยไม่ขยายคอลัมน์)
+for (const lng of ["en", "th"] as const) {
+  test.describe(`D1 ${lng}`, () => {
+    test.use({ ...(lng === "en" ? ADMIN_UI_OPTIONS : ADMIN_UI_OPTIONS_TH), viewport: { width: 1280, height: 800 } })
+
+    test(`AC-386: ยอด 5–6 หลักทุกสถานะ (${lng}) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title`, async ({
+      page,
+      request,
+      step,
+      evidence,
+    }) => {
+      test.setTimeout(120_000)
+      const admin = await adminHeaders(request)
+      // คอลัมน์อื่นเต็มเพดานด้วย: ชื่อ affiliate ยาว (ตัดที่ 126px), reference ยาว (124px), งวด 45 วัน, paid_at ของแถว paid
+      const affiliate = await createActiveAffiliate(request, admin, {
+        prefix: "e2e-xp8b",
+        name: `E2E XP-8b ${"Longname".repeat(6)}`,
+      })
+      const ids: string[] = await insertDraftPayouts(affiliate.id, 1, new Date(Date.now() - 60_000), {
+        reference: `XP8B-${"REF".repeat(30)}`,
+        periodDays: 45,
+      })
+      for (const [status, amount, failureCode] of [
+        ["requested", "123456.78", null],
+        ["processing", "98765.43", null],
+        ["failed", "12345.50", "TEMPORARY_TRANSFER_ERROR"],
+        ["paid", "54321.99", null],
+        ["rejected", "10000.00", null],
+        ["reversed", "77777.77", null],
+      ] as const) {
+        ids.push(await insertXenditPayout(affiliate.id, { status, amount, fee: "15.5", periodDays: 45, failureCode }))
+      }
+      try {
+        const table = page.getByTestId("affiliate-payouts-table")
+        await step("เปิดแท็บ Payouts — แถวของ test อยู่หน้าแรก", async () => {
+          await openPayouts(page)
+          for (const id of ids) await expect(table.getByRole("row").filter({ hasText: id })).toBeVisible()
+        })
+
+        await step("ตารางไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1 ของกล่องเลื่อน DataTable)", async () => {
+          const o = await table.evaluate((el) => {
+            let box: HTMLElement | null = el.querySelector("table")?.parentElement ?? null
+            for (; box && box !== el; box = box.parentElement) {
+              if (["auto", "scroll"].includes(getComputedStyle(box).overflowX)) break
+            }
+            return box && box !== el ? { scrollWidth: box.scrollWidth, clientWidth: box.clientWidth } : null
+          })
+          expect(o, "กล่องเลื่อนของ DataTable").not.toBeNull()
+          expect(o!.scrollWidth, JSON.stringify(o)).toBeLessThanOrEqual(o!.clientWidth + 1)
+        })
+
+        await step("ค่าเต็มของบรรทัดย่อยอยู่ใน title (แม้ถูกตัด)", async () => {
+          const row = table.getByRole("row").filter({ hasText: ids[1] })
+          await expect(row.getByTestId("affiliate-payout-net")).toHaveAttribute("title", /123,441\.28/)
+          await expect(row.getByTestId("affiliate-payout-fee")).toHaveAttribute("title", /15\.50/)
+          const failed = table.getByRole("row").filter({ hasText: ids[3] })
+          await expect(failed.getByTestId("affiliate-payout-failure-code")).toHaveAttribute("title", "TEMPORARY_TRANSFER_ERROR")
+          await evidence(`07-five-digit-amounts-${lng}-1280`)
+        })
+      } finally {
+        await deletePayouts(ids)
+      }
+    })
+  })
+}

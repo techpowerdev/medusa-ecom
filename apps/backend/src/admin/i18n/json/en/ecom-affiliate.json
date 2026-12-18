@@ -203,7 +203,8 @@
       "notRequested": "This withdrawal is no longer awaiting approval. The list has been refreshed.",
       "notActive": "The affiliate is not active — reject this withdrawal instead.",
       "payoutInfoRequired": "The affiliate's payout info is not ready for transfer. Update it before approving.",
-      "unavailable": "Withdrawals via Xendit are not available."
+      "unavailable": "Withdrawals via Xendit are not available.",
+      "payoutInfoLoad": "Could not load the affiliate's payout info. Try again."
     }
   },
   "markPaid": {

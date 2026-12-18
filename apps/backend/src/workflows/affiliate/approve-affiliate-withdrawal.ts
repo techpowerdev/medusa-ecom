@@ -11,10 +11,15 @@ import { sendOpsAlert } from "../../lib/ops-alert"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
 import {
   AFFILIATE_NOT_ACTIVE,
+  AFFILIATE_NOT_ACTIVE_MESSAGE,
   AFFILIATE_PAYOUT_INFO_REQUIRED,
+  AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE,
   AFFILIATE_PAYOUT_NOT_REQUESTED,
   AFFILIATE_WITHDRAWAL_UNAVAILABLE,
+  AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE,
+  PAYOUT_NOT_APPROVABLE_MESSAGE,
   XENDIT_PAYOUT_REJECTED,
+  XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX,
 } from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
 import { isXenditPayoutReady } from "../../modules/affiliate/utils/payout-info"
@@ -58,7 +63,7 @@ export const validateApprovableStep = createStep(
   "validate-approvable-withdrawal",
   async (input: ApproveAffiliateWithdrawalInput, { container }) => {
     if (!container.hasRegistration(XENDIT_PAYOUT_MODULE)) {
-      throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, "Withdrawals are not available")
+      throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE)
     }
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
     const payout = await service.retrieveAffiliatePayout(input.id, {
@@ -67,19 +72,19 @@ export const validateApprovableStep = createStep(
     if (payout.method !== "xendit" || payout.status !== "requested") {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
-        "Only requested withdrawals can be approved",
+        PAYOUT_NOT_APPROVABLE_MESSAGE,
         AFFILIATE_PAYOUT_NOT_REQUESTED
       )
     }
     const affiliate = await service.retrieveAffiliate(payout.affiliate_id, { select: ["id", "status", "payout_info"] })
     if (affiliate.status !== "active") {
-      throw invalid(AFFILIATE_NOT_ACTIVE, "Affiliate is not active")
+      throw invalid(AFFILIATE_NOT_ACTIVE, AFFILIATE_NOT_ACTIVE_MESSAGE)
     }
     if (payout.destination) {
       return new StepResponse<MarkProcessingInput>({ ...input, destination: null })
     }
     if (!isXenditPayoutReady(affiliate.payout_info)) {
-      throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, "Payout information is not ready for transfer")
+      throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE)
     }
     return new StepResponse<MarkProcessingInput>({
       ...input,
@@ -151,7 +156,7 @@ export const sendXenditPayoutStep = createStep(
     } catch (error) {
       if (isXenditError(error) && error.kind === "rejected") {
         // ข้อความมีแค่รหัส (ไม่มี body ของ Xendit/ข้อมูลบัญชี — กฎ 17)
-        throw invalid(XENDIT_PAYOUT_REJECTED, `Xendit rejected the payout: ${error.error_code ?? error.reason}`)
+        throw invalid(XENDIT_PAYOUT_REJECTED, `${XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX}${error.error_code ?? error.reason}`)
       }
       const reason = isXenditError(error) ? error.reason : "unexpected"
       logger.warn(`xendit_payout_uncertain payout=${payout.id} reason=${reason}`)

@@ -4,7 +4,7 @@ import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
 import { PaperPlane, CheckCircle, EllipsisHorizontal, XCircle, XMark } from "@medusajs/icons"
 import { Badge, createDataTableColumnHelper, IconButton, toast, usePrompt } from "@medusajs/ui"
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query"
-import { useMemo, useState } from "react"
+import { ReactNode, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { affiliateKeys, approvePayout, cancelPayout, getAffiliatePayoutInfo, Payout } from "../../lib/affiliate"
 import {
@@ -17,6 +17,7 @@ import {
   payoutStatusColor,
 } from "../../lib/affiliate-payout"
 import { createSingleFlight } from "../../lib/single-flight"
+import { isXenditPayoutReady } from "../../../modules/affiliate/utils/payout-info"
 import { useRemountMenu } from "../common/use-remount-menu"
 import { AffiliateCell, AffiliateListTable, useAffiliateList, useAffiliateNames } from "./list-table"
 import { MarkPaidPrompt } from "./mark-paid-prompt"
@@ -24,6 +25,15 @@ import { PayoutFormModal } from "./payout-form"
 import { RejectPrompt } from "./reject-prompt"
 
 const columnHelper = createDataTableColumnHelper<Payout>()
+
+const SUB_LINE = "txt-compact-xsmall text-ui-fg-subtle block truncate"
+
+/**
+ * XP-8b D1 (spec 08 กฎ 45; owner 2026-12-19 ใช้บรรทัดย่อยแทนคอลัมน์ Method/Fee/Net): บรรทัดย่อยใต้ค่าหลักของ cell
+ * `w-0 min-w-full` = ไม่นับในความกว้างของคอลัมน์ (min-width แบบ % ไม่มีผลตอนคำนวณความกว้างตามเนื้อหา) แต่ใช้ความกว้างเท่าค่าหลัก
+ * — ข้อความที่ยาวกว่าถูกตัด (ค่าเต็มใน title)
+ */
+const SubLines = ({ children }: { children: ReactNode }) => <div className="w-0 min-w-full">{children}</div>
 
 /**
  * ADM-8b (spec 08 AC-13, กฎ 4, 10): Mark paid/Cancel ต่อแถวใน ActionMenu — ถือ prompt/mutation ยกเลิกของแถวเอง (แบบ `*Actions` ของ dashboard)
@@ -85,25 +95,32 @@ const PayoutActions = ({
    * กฎ 8, 17: ปลายทางที่จะโอน = snapshot ของ payout (อนุมัติซ้ำหลัง Xendit ปฏิเสธ) หรือ payout_info ปัจจุบัน (ครั้งแรก)
    * แสดงแบบ mask เท่านั้น — โหลดสดทุกครั้งที่เปิดกล่อง (แอดมินอาจเพิ่งแก้ข้อมูลรับเงิน)
    */
-  const destinationOf = async () =>
-    payout.destination ??
-    maskPayoutInfo(
-      (
-        await queryClient.fetchQuery({
-          queryKey: [...affiliateKeys.list("affiliates"), "payout-info", payout.affiliate_id],
-          queryFn: () => getAffiliatePayoutInfo(payout.affiliate_id),
-          staleTime: 0,
-        })
-      ).affiliate.payout_info
-    )
+  const destinationOf = async () => {
+    if (payout.destination) {
+      return payout.destination
+    }
+    const { affiliate } = await queryClient.fetchQuery({
+      queryKey: [...affiliateKeys.list("affiliates"), "payout-info", payout.affiliate_id],
+      queryFn: () => getAffiliatePayoutInfo(payout.affiliate_id),
+      staleTime: 0,
+      // ไม่เก็บ payout_info เต็มไว้ใน cache หลังใช้ (UI ใช้แบบ mask เท่านั้น — กฎ 17)
+      gcTime: 0,
+    })
+    // กฎ 7: ยังไม่พร้อมโอน (เช่น ไม่มี bank_code) → ไม่เปิดกล่อง (backend จะตอบ AFFILIATE_PAYOUT_INFO_REQUIRED อยู่แล้ว)
+    return isXenditPayoutReady(affiliate.payout_info) ? maskPayoutInfo(affiliate.payout_info) : null
+  }
 
   const confirmApprove = () =>
     approveOnce(async () => {
-      const destination = await destinationOf().catch((e: Error) => {
-        toast.error(e.message)
+      const destination = await destinationOf().catch(() => {
+        toast.error(t("payouts.errors.payoutInfoLoad"))
         return undefined
       })
       if (destination === undefined) {
+        return
+      }
+      if (!destination) {
+        toast.error(t("payouts.errors.payoutInfoRequired"))
         return
       }
       const ok = await prompt({
@@ -232,19 +249,17 @@ export const PayoutsTable = () => {
             <Badge size="2xsmall" color={payoutStatusColor(getValue())} data-testid="affiliate-payout-status">
               {t(`payouts.status.${getValue()}`, { defaultValue: getValue() })}
             </Badge>
-            <span className="txt-compact-xsmall text-ui-fg-subtle" data-testid="affiliate-payout-method">
-              {t(`payouts.method.${row.original.method ?? "manual"}`)}
-            </span>
-            {getValue() === "failed" && row.original.failure_code && (
-              // รหัสยาว (เช่น TEMPORARY_TRANSFER_ERROR) ถูกตัดที่ความกว้างป้าย — รหัสเต็มใน title
-              <span
-                className="txt-compact-xsmall text-ui-fg-subtle max-w-[64px] truncate"
-                title={row.original.failure_code}
-                data-testid="affiliate-payout-failure-code"
-              >
-                {row.original.failure_code}
+            {/* บรรทัดย่อยไม่ขยายคอลัมน์ (SubLines) — method ที่ยาวกว่าป้ายถูกตัด, failure_code เต็มอยู่ใน title */}
+            <SubLines>
+              <span className={SUB_LINE} title={t(`payouts.method.${row.original.method ?? "manual"}`)} data-testid="affiliate-payout-method">
+                {t(`payouts.method.${row.original.method ?? "manual"}`)}
               </span>
-            )}
+              {getValue() === "failed" && row.original.failure_code && (
+                <span className={SUB_LINE} title={row.original.failure_code} data-testid="affiliate-payout-failure-code">
+                  {row.original.failure_code}
+                </span>
+              )}
+            </SubLines>
           </div>
         ),
       }),
@@ -276,18 +291,30 @@ export const PayoutsTable = () => {
         size: undefined,
         cell: ({ getValue, row }) => {
           const { fee, net_amount, currency } = row.original
+          const feeText = fee == null ? null : getLocaleAmount(castNumber(fee), currency)
+          const netText = net_amount == null ? null : getLocaleAmount(castNumber(net_amount), currency)
+          // D1 (qa XP-8b): ป้าย "Fee"/"Net" อยู่ใน title — บรรทัดที่เห็นเป็น "−ค่าธรรมเนียม" และยอดสุทธิใต้เส้นแบบบรรทัดผลลบ ตัวเล็กซึ่งไม่ยาวกว่ายอดขอถอน
+          // (สุทธิ ≤ ยอด) และไม่ขยายคอลัมน์ (SubLines) — ยอด 5–6 หลักไม่ทำตารางล้นที่ 1280 (spec 08 กฎ 45)
           return (
             <div className="flex flex-col">
               <span>{getValue()}</span>
-              {fee != null && (
-                <span className="txt-compact-xsmall text-ui-fg-subtle" data-testid="affiliate-payout-fee">
-                  {t("payouts.columns.fee")} {getLocaleAmount(castNumber(fee), currency)}
-                </span>
-              )}
-              {net_amount != null && (
-                <span className="txt-compact-xsmall text-ui-fg-subtle" data-testid="affiliate-payout-net">
-                  {t("payouts.columns.net")} {getLocaleAmount(castNumber(net_amount), currency)}
-                </span>
+              {(feeText || netText) && (
+                <SubLines>
+                  {feeText && (
+                    <span className={SUB_LINE} title={`${t("payouts.columns.fee")} ${feeText}`} data-testid="affiliate-payout-fee">
+                      −{feeText}
+                    </span>
+                  )}
+                  {netText && (
+                    <span
+                      className="txt-compact-xsmall text-ui-fg-base border-ui-border-base block truncate border-t"
+                      title={`${t("payouts.columns.net")} ${netText}`}
+                      data-testid="affiliate-payout-net"
+                    >
+                      {netText}
+                    </span>
+                  )}
+                </SubLines>
               )}
             </div>
           )

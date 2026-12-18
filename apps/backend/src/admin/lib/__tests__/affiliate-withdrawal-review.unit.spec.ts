@@ -110,17 +110,37 @@ describe("สีของสถานะ", () => {
 
 describe("payoutActionErrorMessage — ข้อความตามรหัส error (ADR-028)", () => {
   // FetchError ของ JS SDK 2.23.1 เก็บเฉพาะ message (ไม่มี `code` ของ body) จึงจับคู่ด้วยข้อความคงที่ของ backend
-  // → contract test: ข้อความทุกตัวต้องยังอยู่ใน source ของ workflow ที่ throw (แก้ข้อความ backend แล้ว test นี้แดง)
-  const workflows = ["approve-affiliate-withdrawal.ts", "affiliate-withdrawal.ts"]
-    .map((f) => readFileSync(join(__dirname, "../../../workflows/affiliate", f), "utf8"))
-    .join("\n")
+  // → workflow ต้อง throw ด้วย constant เดียวกับตาราง (ไม่ใช่ literal ซ้ำ) และ constant อยู่คู่กับรหัสที่ถูกต้อง
+  const workflow = (f: string) => readFileSync(join(__dirname, "../../../workflows/affiliate", f), "utf8")
 
-  it("ข้อความ backend ทุกตัวที่จับคู่ยังอยู่ใน workflow", () => {
-    expect(PAYOUT_ACTION_ERROR_MESSAGES.length).toBeGreaterThanOrEqual(6)
-    for (const { message, prefix } of PAYOUT_ACTION_ERROR_MESSAGES) {
-      // prefix = ข้อความ template ที่ต่อท้ายด้วยรหัสของ Xendit
-      expect(workflows).toContain(prefix ? `\`${message}` : `"${message}"`)
+  it("workflow throw ด้วย constant ข้อความคู่กับรหัสเดียวกับตาราง (ไม่มี literal ซ้ำ)", () => {
+    const approve = workflow("approve-affiliate-withdrawal.ts")
+    const reject = workflow("affiliate-withdrawal.ts")
+    const pairs: [string, string, string][] = [
+      [approve, "AFFILIATE_WITHDRAWAL_UNAVAILABLE", "AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE"],
+      [approve, "AFFILIATE_NOT_ACTIVE", "AFFILIATE_NOT_ACTIVE_MESSAGE"],
+      [approve, "AFFILIATE_PAYOUT_INFO_REQUIRED", "AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE"],
+      [approve, "XENDIT_PAYOUT_REJECTED", "XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX"],
+      [reject, "AFFILIATE_PAYOUT_INFO_REQUIRED", "AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE"],
+    ]
+    for (const [src, code, constant] of pairs) {
+      expect(src).toMatch(new RegExp(`invalid\\(${code}, \`?\\$?\\{?${constant}`))
     }
+    expect(approve).toMatch(/PAYOUT_NOT_APPROVABLE_MESSAGE,\s*AFFILIATE_PAYOUT_NOT_REQUESTED/)
+    expect(reject).toMatch(/PAYOUT_NOT_REJECTABLE_MESSAGE,\s*AFFILIATE_PAYOUT_NOT_REQUESTED/)
+    for (const { message } of PAYOUT_ACTION_ERROR_MESSAGES) {
+      expect(approve + reject).not.toContain(message.trim())
+    }
+  })
+
+  it("ตารางข้อความครอบคลุมรหัสที่ map ไว้ทั้งหมด", () => {
+    expect([...new Set(PAYOUT_ACTION_ERROR_MESSAGES.map((m) => m.code))].sort()).toEqual([
+      "AFFILIATE_NOT_ACTIVE",
+      "AFFILIATE_PAYOUT_INFO_REQUIRED",
+      "AFFILIATE_PAYOUT_NOT_REQUESTED",
+      "AFFILIATE_WITHDRAWAL_UNAVAILABLE",
+      "XENDIT_PAYOUT_REJECTED",
+    ])
   })
 
   it("รหัสที่รู้จัก → ข้อความ i18n; อื่น → message เดิม", async () => {

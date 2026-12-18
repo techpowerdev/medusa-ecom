@@ -19,6 +19,8 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
 7. **Q-XP-3 = (ก)** dialog ยืนยันของ portal แสดงปลายทางแบบ mask (ธนาคาร/PromptPay + 4 ตัวท้าย) — ข้อยกเว้นของ spec 05 Q5 (กฎ 6)
 8. **Q-XP-4 = (ก)** `REVERSED` หลังโอนสำเร็จ → payout `reversed` + แจ้ง ops แอดมินจัดการเอง entry คง `paid` (กฎ 14, 15)
 9. **Q-XP-5 = (ก)** ปลายทาง = บัญชีธนาคาร + PromptPay เบอร์มือถือ + PromptPay เลขบัตรประชาชน (กฎ 7)
+10. **ตาราง Payouts ของ admin ใช้บรรทัดย่อยแทนคอลัมน์ Method/Fee/Net** (owner 2026-12-19, จาก review/qa ของ XP-8b #860 — builder XP-8b แก้ spec): 3 คอลัมน์ใหม่ทำตารางล้นที่ 1280
+    (spec 08 กฎ 45, AC-46/AC-50) → method อยู่ใต้ป้ายสถานะ, ค่าธรรมเนียม (−) และยอดสุทธิอยู่ใต้ยอดขอถอน; บรรทัดย่อยไม่ขยายคอลัมน์ (ยาวกว่าค่าหลัก = ตัด + ค่าเต็มใน `title`)
 
 ## ผลค้นคว้า Xendit (2026-12-19 — แหล่งอ้างอิงใน ADR-050)
 - **รองรับ payout THB**: Payout Coverage มี Thailand/THB (instant, B2C), rail "Local - PromptPay", ETA ~15 นาที, เพดาน 2,000,000 ต่อรายการ; account type ของ THB = `BANK_ACCOUNT` (ค่าเริ่มต้น),
@@ -117,7 +119,9 @@ updated_by?: text                      // admin user id ที่บันทึ
     ก่อนส่ง, error `affiliate-withdrawal-fee-error`), กันกดซ้ำ `createSingleFlight`
   - drawer ข้อมูลรับเงิน (`payout-info-drawer.tsx`): `Select` `affiliate-payout-info-account-type` (Bank account / PromptPay mobile / PromptPay national ID) + `Select` `affiliate-payout-info-bank-code`
     (แสดงเมื่อ Bank account; ตัวเลือกจากค่าคงที่ของ backend ที่ export ร่วม) — ตรวจรูปแบบเลขตามกฎ 7 ก่อนส่ง (`affiliate-payout-info-error`)
-  - ตาราง Payouts (`payouts-table.tsx`): คอลัมน์ Method, Fee, Net; `StatusBadge` ตามสถานะใหม่; แถว `requested` มี menuitem "Approve & transfer" และ "Reject" ใน `ActionMenu`
+  - ตาราง Payouts (`payouts-table.tsx`, คำตัดสิน owner ข้อ 10): ป้ายสถานะ (`Badge` 2xsmall — `affiliate-payout-status`) ตามสถานะใหม่ + บรรทัดย่อย method (`affiliate-payout-method`)
+    และ `failure_code` ของ `failed` (`affiliate-payout-failure-code`); ใต้ Amount มีค่าธรรมเนียม (`affiliate-payout-fee`) และยอดสุทธิ (`affiliate-payout-net`) ของแถว xendit — บรรทัดย่อยไม่ขยายคอลัมน์
+    (ป้าย "Fee"/"Net" + ค่าเต็มใน `title`) ตารางไม่ล้นที่ 1280 ด้วยยอด 5–6 หลักทั้ง en/th; แถว `requested` มี menuitem "Approve & transfer" และ "Reject" ใน `ActionMenu`
     (`affiliate-payout-row-actions` เดิม) — Approve ยืนยันด้วย `usePrompt` ที่บอกยอดสุทธิ + ปลายทางแบบ mask; Reject ด้วย `Prompt` + ช่องเหตุผล (`affiliate-payout-reject-reason`)
     แบบ `mark-paid-prompt.tsx`; แถว `processing`/`failed`/`rejected`/`reversed` ไม่มี Mark paid/Cancel; `failed` แสดง `failure_code`; กันกดซ้ำ `createSingleFlight` (spec 05 กฎ 37)
   - ไม่สร้าง component ใหม่ใน `components/common/` (ใช้ที่เดียว)
@@ -260,7 +264,8 @@ updated_by?: text                      // admin user id ที่บันทึ
   เลขผิดรูปแบบ → `affiliate-payout-info-error` และไม่มี request; e2e admin affiliate เดิม (AC-43, AC-46) ผ่าน; i18n parity en/th ผ่าน
 - AC-386 (XP-8b, กฎ 1, 9) ☑ e2e admin `e2e/xp-8b-payout-approve.spec.ts` (backend ชี้ mock): แถว `requested` มี menuitem "Approve & transfer"/"Reject" และไม่มี "Mark paid"; Approve → prompt แสดงยอดสุทธิ + `•••• 1234`
   → ยืนยัน (dblclick) → `POST …/approve` 1 ครั้ง แถวเป็น processing โดยไม่ reload; ยกเลิก prompt → ไม่มี request; Reject + เหตุผล → แถว rejected; mock ตอบ 400 → toast error + แถวยัง requested;
-  แถว `draft` ยังมี Mark paid/Cancel ตามเดิม (AC-44, AC-26 ผ่าน)
+  แถว `draft` ยังมี Mark paid/Cancel ตามเดิม (AC-44, AC-26 ผ่าน); payout_info ยังไม่พร้อมโอน → toast และไม่เปิด prompt (ไม่มี request);
+  ยอด 5–6 หลักทุกสถานะของ xendit + งวด 45 วัน + `failure_code` ยาว → ตารางไม่ล้นแนวนอนที่ 1280 ทั้ง en/th (คำตัดสินข้อ 10, spec 08 กฎ 45)
 - AC-387 (XP-9, กฎ 3–6, 14) e2e `e2e/xp-9-portal-withdraw.spec.ts` (mock + webhook ผ่าน endpoint ควบคุม): Ann มียอด ฿530, ค่าธรรมเนียม 15 → `affiliate-withdraw-amount`/`-fee`/`-net` = ฿530/฿15/฿515 (ค่าจาก API);
   กด `affiliate-withdraw-button` → `affiliate-withdraw-confirm` แสดงสามยอด + `affiliate-withdraw-destination` มี `•••• 7890` และไม่มีเลขเต็ม → ยืนยัน (dblclick = POST 1 ครั้ง) → แถวใหม่สถานะ "รอแอดมินอนุมัติ"
   + การ์ดแสดง notice คำขอค้าง; admin approve ผ่าน API + mock `SUCCEEDED` → reload แล้วแถวเป็น "โอนแล้ว"; ข้อความทุกส่วนมีอักษรไทย; 375×812 ไม่ล้นแนวนอน
