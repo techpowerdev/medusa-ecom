@@ -6,13 +6,13 @@
 // API (ตาม https://docs.xendit.co/apidocs/create-payout-v3.md; ต้องมี `authorization: Basic base64(XENDIT_MOCK_SECRET_KEY + ":")` + `api-version: 2025-09-01`):
 // - POST /v3/payouts — ตรวจ field บังคับ + จำนวนเป็นจำนวนเต็ม (ไม่งั้น 400 API_VALIDATION_ERROR `{ error_code, message, errors: [<string>] }` แบบ Xendit จริง —
 //   ข้อความอ้างชื่อ field ไม่มีค่าที่ส่ง; รหัสธนาคาร SWIFT ไม่ตรวจ; ไม่บังคับ recipient.address.city/street_line_1 (รอ spec 13 KYC))
-//   PromptPay (XP-N16 กฎ 39 — Xendit test mode จริง 2026-12-20): routing_type_1 MOBILE_NO/NATIONAL_ID → routing_value_1 ต้องเป็นตัวเลขล้วน
-//   ("<type> routing value must contain only digits") และเท่ากับ account_number (ข้อความ PROXY_MISMATCH)
+//   routing_type_1 รับ SWIFT เท่านั้น (XP-N17 กฎ 41e — ปลายทางถอนเหลือบัญชีธนาคาร): ค่าอื่น (เช่น PromptPay) → 400 API_VALIDATION_ERROR
+//   — เป็นด่านกันโค้ดของเราส่ง PromptPay หลุด **ไม่ใช่พฤติกรรมของ Xendit** (ของจริงรับ routing type อื่นด้วย — ดู RoutingType1 ของ OpenAPI)
 //   `idempotency-key` เดิม + body เดิม → payout เดิม; body ต่าง → 409 DUPLICATE_ERROR; ตอบ status ACCEPTED
 //   ไม่มี quote_id → บังคับ source_currency + destination_currency; INDIVIDUAL บังคับ given_name + surname, BUSINESS บังคับ business_name;
 //   ตรวจ enum (recipient.type, relationship, source_of_fund, purpose_code, สกุล, routing_type_1) + maxLength (ชื่อ 50, account_holder_name/reference_id 255,
 //   idempotency-key 100); ยอดส่งได้ฝั่งเดียว (source_amount หรือ destination_amount) เป็นจำนวนเต็มบวก; quote_id ใดๆ → 404 DATA_NOT_FOUND (mock ไม่มี quote)
-//   เพดานต่อรายการ (XP-N14 กฎ 37g — amount_limits.maximum ของ payouts_channels TH): ยอด (สตางค์) เกิน SWIFT 70,000,000 / MOBILE_NO,NATIONAL_ID 200,000,000
+//   เพดานต่อรายการ (XP-N14 กฎ 37g — amount_limits.maximum ของ payouts_channels TH): ยอด (สตางค์) เกิน SWIFT 70,000,000
 //   → 400 INVALID_VALUE_ERROR (ข้อความ Http400InvalidValueError_AmountTooHigh) ไม่บันทึก — XP-11 ยืนยันกับของจริง (sync 400 หรือ FAILED/DESTINATION_MAXIMUM_LIMIT)
 // - GET /v3/payouts/:id — (mock บังคับ api-version ด้วยโดยตั้งใจ — docs ระบุว่าไม่บังคับสำหรับ GET; เข้มกว่าของจริง) ครั้งแรกที่อ่าน ACCEPTED จะ settle ตามเลขบัญชีทดสอบ: 121212 → FAILED/INVALID_DESTINATION,
 //   999999 → FAILED/REJECTED_BY_CHANNEL, 98018521 → FAILED/TRANSFER_ERROR, 123456 → FAILED/TEMPORARY_TRANSFER_ERROR, ยอดเกิน balance → FAILED/INSUFFICIENT_BALANCE, อื่น → SUCCEEDED
@@ -99,9 +99,8 @@ const ENUMS = {
   ],
   "payout_details.source_currency": CURRENCIES,
   "payout_details.destination_currency": CURRENCIES,
-  "recipient.account_details.routing_type_1": [
-    "SWIFT", "IBAN", "SORT_CODE", "ABA", "BSB", "WALLET", "CLABE", "MOBILE_NO", "BUSINESS_REG_NO", "NATIONAL_ID",
-  ],
+  // กฎ 41e: ด่านของ mock (ไม่ใช่ enum ของ Xendit) — ปลายทางถอนของเราเป็นบัญชีธนาคาร (SWIFT) อย่างเดียว
+  "recipient.account_details.routing_type_1": ["SWIFT"],
 }
 const MAX_LENGTH = {
   reference_id: 255,
@@ -111,15 +110,10 @@ const MAX_LENGTH = {
   "recipient.account_details.account_holder_name": 255,
 }
 
-// เพดานยอดต่อรายการตาม routing_type_1 (สตางค์) — กฎ 37g
-const MAXIMUM_AMOUNT = { SWIFT: 70_000_000, MOBILE_NO: 200_000_000, NATIONAL_ID: 200_000_000 }
+// เพดานยอดต่อรายการของ SWIFT (สตางค์) — กฎ 37g
+const MAXIMUM_AMOUNT = 70_000_000
 const AMOUNT_TOO_HIGH =
   "The transfer amount requested is higher than the prescribed maximum for the region. Amend the transfer amount before retrying."
-
-// ข้อความจริงของ Xendit test mode (2026-12-20) สำหรับ proxy routing (PromptPay) — กฎ 39
-const PROXY_ROUTING_TYPES = ["MOBILE_NO", "NATIONAL_ID"]
-const PROXY_MISMATCH =
-  "recipient.account_details.account_number must match recipient.account_details.routing_value_1 for proxy routing types when provided"
 
 let state
 const reset = ({ keep_webhook = false } = {}) => {
@@ -165,12 +159,6 @@ function validate(body) {
   for (const [p, max] of Object.entries(MAX_LENGTH)) {
     const v = pick(body, p)
     if (v !== undefined && (typeof v !== "string" || v.length > max)) errors.push(`${p} must be a string of at most ${max} characters`)
-  }
-  const account = body.recipient?.account_details ?? {}
-  if (PROXY_ROUTING_TYPES.includes(account.routing_type_1) && !missing("recipient.account_details.routing_value_1")) {
-    if (typeof account.routing_value_1 !== "string" || !/^\d+$/.test(account.routing_value_1))
-      errors.push(`${account.routing_type_1} routing value must contain only digits`)
-    else if (account.account_number !== undefined && account.account_number !== account.routing_value_1) errors.push(PROXY_MISMATCH)
   }
   if (details.quote_id !== undefined) return errors
   const amounts = ["source_amount", "destination_amount"].filter((k) => details[k] !== undefined)
@@ -229,9 +217,8 @@ async function createPayout(req, res, raw) {
   if (invalid.length) return error(res, 400, "API_VALIDATION_ERROR", { errors: invalid })
   // mock ไม่มี Create Quote → quote_id ใดๆ = ไม่พบ (แบบ Http404DataNotFound_QuoteId)
   if (body.payout_details.quote_id !== undefined) return error(res, 404, "DATA_NOT_FOUND")
-  const maximum = MAXIMUM_AMOUNT[body.recipient.account_details.routing_type_1]
   const amount = body.payout_details.destination_amount ?? body.payout_details.source_amount
-  if (maximum !== undefined && amount > maximum)
+  if (amount > MAXIMUM_AMOUNT)
     return send(res, 400, { error_code: "INVALID_VALUE_ERROR", message: AMOUNT_TOO_HIGH })
   let payout
   const existing = key ? state.byKey.get(key) : undefined

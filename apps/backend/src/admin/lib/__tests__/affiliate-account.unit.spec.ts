@@ -104,8 +104,9 @@ describe("payoutInfoForm", () => {
 
   // XP-8a (spec 12 กฎ 7): แถวที่บันทึกด้วย account type/bank code เปิดมาเห็นค่าเดิม; type ที่ไม่รู้จัก → Bank account
   it("prefills account_type and bank_code", () => {
+    // XP-N17 (กฎ 41a, 41g): PromptPay เดิมใน DB → ฟอร์มเริ่มเป็นบัญชีธนาคาร (แอดมินกรอกใหม่)
     expect(payoutInfoForm({ account_type: "MOBILE_NO", bank_name: "PP", account_name: "A", account_number: "0812345678" })).toMatchObject({
-      account_type: "MOBILE_NO",
+      account_type: "BANK_ACCOUNT",
       bank_code: "",
     })
     expect(payoutInfoForm({ account_type: "x", bank_code: "TH_KKB" })).toMatchObject({
@@ -141,24 +142,9 @@ describe("payoutInfoSchema — account type และ bank code", () => {
     })
   })
 
-  it("PromptPay mobile: ^0\\d{9}$ และไม่ส่ง bank_code แม้ค้างในฟอร์ม", () => {
-    expect(
-      payoutInfoSchema.parse({ ...base, account_type: "MOBILE_NO", bank_code: "TH_KKB", account_number: "081-234-5678" }),
-    ).toEqual({ ...base, account_type: "MOBILE_NO", account_number: "0812345678" })
-    expect(errorsOf({ ...base, account_type: "MOBILE_NO", bank_code: "", account_number: "1812345678" })).toEqual({
-      account_number: "Must be a 10-digit mobile number starting with 0",
-    })
-  })
-
-  it("PromptPay national ID: 13 หลัก + check digit", () => {
-    expect(payoutInfoSchema.parse({ ...base, account_type: "NATIONAL_ID", bank_code: "", account_number: "1-1037-00000-00-3" })).toEqual({
-      ...base,
-      account_type: "NATIONAL_ID",
-      account_number: "1103700000003",
-    })
-    expect(errorsOf({ ...base, account_type: "NATIONAL_ID", bank_code: "", account_number: "1103700000002" })).toEqual({
-      account_number: "Must be a valid 13-digit national ID",
-    })
+  // XP-N17 (AC-427, กฎ 41a): PromptPay ถูกตัด — schema ปฏิเสธแบบเดียวกับ API (ส่วนที่เหลือของ drawer/i18n = XP-N18)
+  it.each([["MOBILE_NO", "0812345678"], ["NATIONAL_ID", "1103700000003"]])("PromptPay %s → error ที่ account_type", (type, number) => {
+    expect(errorsOf({ ...base, account_type: type, bank_code: "", account_number: number })).toHaveProperty("account_type")
   })
 
   it("account type ที่ไม่รู้จัก → error", () => {

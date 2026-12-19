@@ -31,14 +31,13 @@ import {
 } from "../../modules/affiliate/utils/withdrawal-fee"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
-import { maximumNetFor } from "../../modules/xendit-payout/limits"
+import { XENDIT_TH_MAXIMUM_NET } from "../../modules/xendit-payout/limits"
 import { createAffiliatePayoutStep, getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
 
 // spec 12 (XP-4, ADR-050): affiliate ขอถอนยอดที่ approved ผ่าน Xendit — เงินเป็น BigNumber/MathBN ตลอดทาง (กฎ 3: ห้ามแปลงเป็น number)
 export const WITHDRAWAL_CURRENCY = "thb"
 /** กฎ 4: ขั้นต่ำคิดจากยอดขอถอน (ก่อนหักค่าธรรมเนียม — owner ข้อ 3) */
 export const WITHDRAWAL_MINIMUM = "500"
-export const PROMPTPAY_LABEL = "พร้อมเพย์"
 /** payout xendit ที่ยังค้าง — มีแล้วขอใหม่ไม่ได้ (กฎ 5) */
 const OPEN_STATUSES = ["requested", "processing"]
 
@@ -47,14 +46,14 @@ export const withdrawalLockKey = (affiliateId: string) => `affiliate-payout:${af
 
 export type DestinationHint = { label: string; account_last4: string }
 
-/** กฎ 6 (Q-XP-3 = ก): ปลายทางแบบ mask เท่านั้น — payout_info ไม่พร้อม (กฎ 7) → null; ไม่คืนเลขเต็ม/ชื่อบัญชี */
+/** กฎ 6 (Q-XP-3 = ก), 41d: ชื่อธนาคาร + 4 ตัวท้ายเท่านั้น — payout_info ไม่พร้อม (กฎ 7, 41) → null; ไม่คืนเลขเต็ม/ชื่อบัญชี */
 export const toDestinationHint = (payoutInfo: unknown): DestinationHint | null => {
   if (!isXenditPayoutReady(payoutInfo)) {
     return null
   }
-  const { account_type = "BANK_ACCOUNT", bank_code, account_number } = payoutInfo as Record<string, string>
+  const { bank_code, account_number } = payoutInfo as Record<string, string>
   return {
-    label: account_type === "BANK_ACCOUNT" ? findXenditThBank(bank_code)!.name_th : PROMPTPAY_LABEL,
+    label: findXenditThBank(bank_code)!.name_th,
     account_last4: account_number.slice(-4),
   }
 }
@@ -143,7 +142,7 @@ export async function quoteWithdrawal(
     net_amount: fee === null ? null : money(MathBN.sub(amount, fee)),
     currency_code: draft?.currency ?? WITHDRAWAL_CURRENCY,
     minimum: WITHDRAWAL_MINIMUM,
-    maximum_net: maximumNetFor(ready ? (affiliate.payout_info as Record<string, unknown>).account_type : undefined),
+    maximum_net: XENDIT_TH_MAXIMUM_NET,
     payout_ready: ready,
     destination_hint: toDestinationHint(affiliate.payout_info),
     open_payout_id: open?.id ?? null,
