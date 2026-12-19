@@ -352,18 +352,24 @@ test.describe("XP-N14 เพดานตามปลายทาง", () => {
     const row = page.getByTestId("affiliate-payouts-table").getByRole("row").filter({ hasText: payoutId })
     const dialog = page.getByRole("alertdialog")
     const posts = countPosts(page, `/admin/affiliate/payouts/${payoutId}/approve`)
-    // ข้อความที่คาดสร้างจาก i18n + เพดานธนาคาร (ไม่ใช่ข้อความดิบของ API — CORE-83 D1)
-    const expected = en("payouts.errors.aboveMaximum").replace("{{code}}", "700000")
     const raw = "Net amount exceeds the transfer limit of this destination: 700000"
-    expect(expected).not.toBe(raw)
 
     await step("Approve → ยืนยัน → toast เกินเพดาน, แถวยัง requested, ไม่ส่งคำสั่งโอน", async () => {
       await openPayouts(page)
+      // ข้อความที่คาดสร้างจาก i18n + เพดานธนาคาร (ไม่ใช่ข้อความดิบของ API — CORE-83 D1); XP-N15 (AC-415): เพดานจัดรูปแบบแบบ
+      // getLocaleAmount ของ dashboard (Intl locale ของ browser, narrowSymbol) — ตัวเดียวกับเงินในตาราง Payouts ไม่ใช่ "700000" ดิบ
+      const maximum = await page.evaluate(() =>
+        new Intl.NumberFormat([], { style: "currency", currencyDisplay: "narrowSymbol", currency: "thb" }).format(700000)
+      )
+      expect(maximum).not.toContain("700000")
+      const expected = en("payouts.errors.aboveMaximum").replace("{{amount}}", maximum)
+      expect(expected).not.toBe(raw)
       await (await rowAction(row, TRIGGER, en("payouts.approve"))).click()
       await expect(dialog).toBeVisible()
       await dialog.getByRole("button", { name: en("approvePrompt.confirm") }).click()
       await expect(page.locator("[data-sonner-toast]").filter({ hasText: expected })).toBeVisible({ timeout: 30_000 })
       await expect(page.locator("[data-sonner-toast]").filter({ hasText: raw })).toHaveCount(0)
+      await expect(page.locator("[data-sonner-toast]").filter({ hasText: "700000" })).toHaveCount(0)
       await expect(row.getByTestId("affiliate-payout-status")).toHaveText(en("payouts.status.requested"))
       expect(posts).toHaveLength(1)
       const payout = await payoutOf(request, admin, payoutId)

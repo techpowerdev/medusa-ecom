@@ -1,0 +1,104 @@
+XP-N15 (spec 12 AC-415; กฎ 38, 37e, 35) — toast เพดานของ admin จัดรูปแบบด้วย getLocaleAmount + error portal ไม่ตัด "ตรวจ / สอบ" ข้ามบรรทัดที่ 375
+ฐาน: origin/feature/xendit-payout 642ae825 · Node 22.23.4 · Xendit จำลองเท่านั้น · Stripe key ปลอมแบบ CI · DB medusa_xpn15 · Redis db 9 · port 9431/8431/4431
+
+== RED: unit admin (jest) affiliate-withdrawal-review.unit.spec.ts ก่อนแก้ (i18n ยังเป็น {{code}} + เลขดิบ) ==
+  ✕ en = payouts.errors.aboveMaximum แทนเพดานที่จัดรูปแบบ และไม่เท่าข้อความดิบ; th เป็นไทยและมีเพดาน (5 ms)
+  ✕ AC-415 (en): ไม่มีเลขดิบ 700000 และไม่ซ้ำหน่วย (THB/บาท) เมื่อ formatter มีสัญลักษณ์แล้ว
+  ✕ AC-415 (th): ไม่มีเลขดิบ 700000 และไม่ซ้ำหน่วย (THB/บาท) เมื่อ formatter มีสัญลักษณ์แล้ว (1 ms)
+  Expected substring: "{{amount}}"
+  Received string:    "The net amount exceeds the transfer limit of this destination ({{code}} THB). Reject this withdrawal or change the payout info."
+  Expected substring: "฿700,000.00"
+  Received string:    "The net amount exceeds the transfer limit of this destination (700000 THB). Reject this withdrawal or change the payout info."
+  Expected substring: "฿700,000.00"
+  Received string:    "ยอดสุทธิเกินเพดานการโอนต่อครั้งของปลายทางนี้ (700000 บาท) กรุณาปฏิเสธคำขอถอนนี้หรือเปลี่ยนข้อมูลรับเงิน"
+  Tests:       3 failed, 14 passed, 17 total
+
+== RED: Vitest withdraw-card.test.tsx ก่อนแก้ (ไม่มี U+2060) ==
+  × AC-415 (XP-N15, กฎ 38): amount_changed มี U+2060 ระหว่าง "ตรวจ" กับ "สอบ" (ไม่ตัดบรรทัดกลางคำ) และข้อความที่อ่านได้ตามกฎ 35 3ms
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+== RED: e2e xp-9-portal-withdraw.spec.ts -g "AC-388|AC-402" (375) ก่อนแก้ — "ตรวจสอบ" กิน 2 บรรทัด ==
+  ✘  1 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:278:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง 
+  ✘  2 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:449:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ 
+  Error: คำว่า ตรวจสอบ อยู่บรรทัดเดียว
+  Expected: 1
+  Received: 2
+  Error: คำว่า ตรวจสอบ อยู่บรรทัดเดียว
+  Expected: 1
+  Received: 2
+  2 failed
+
+== GREEN: unit backend (pnpm --filter backend test:unit) ==
+  Test Suites: 177 passed, 177 total
+  Tests:       3548 passed, 3548 total
+
+== GREEN: Vitest storefront (vitest run ทั้งชุด) ==
+  Test Files  232 passed (232)
+  Tests  3317 passed (3317)
+
+== GREEN: e2e ทุก spec ที่อ้าง testid affiliate-withdraw-/affiliate-payout-row-actions (--workers=1) ==
+  ✓   1 [unit] › e2e/sfui-21-consistency.unit.spec.ts:50:5 › AC-65 (1): ตัวตรวจ h1 (positive/negative control)
+  ✓   2 [unit] › e2e/sfui-21-consistency.unit.spec.ts:67:5 › AC-65 (1): ทุก <h1 ใน src/** (ยกเว้น hero) ใช้ text-3xl font-semibold tracking-tight เท่านั้น (กฎ 77)
+  ✓   3 [unit] › e2e/sfui-21-consistency.unit.spec.ts:128:5 › AC-66 (1): container ของช่องในไฟล์ข้อ 32 ไม่มี gap-2/gap-x-*/gap-y-* (กฎ 73 — gap-4)
+  ✓   4 [unit] › e2e/sfui-21-consistency.unit.spec.ts:146:5 › AC-66 (1): SelectTrigger ใน src/modules/** ไม่มี className ขนาด (กฎ 75)
+  ✓   5 [unit] › e2e/sfui-21-consistency.unit.spec.ts:163:5 › AC-66 (1): ปุ่มปิด overlay ในไฟล์ข้อ 35 = DialogClose/SheetClose asChild → Button ghost icon (กฎ 76)
+  ✓   6 [unit] › e2e/sfui-21-consistency.unit.spec.ts:224:5 › AC-69 (1): ตัวตรวจ Choice Card (positive/negative control)
+  ✓   7 [unit] › e2e/sfui-21-consistency.unit.spec.ts:239:5 › AC-69 (1): shipping ไม่มี OPTION_CLASS, payment-container ไม่มี OptionDot/การซ่อน indicator (กฎ 80)
+  ✓   8 [unit] › e2e/sfui-21-consistency.unit.spec.ts:247:5 › AC-69 (1): ทุก RadioGroupItem ในสองไฟล์อยู่ใน FieldLabel → Field orientation=horizontal และไม่มี className (กฎ 80)
+  ✓   9 [unit] › e2e/sfui-21-consistency.unit.spec.ts:308:5 › AC-70 (1): ตัวหา tag ของ testid (positive/negative control)
+  ✓  10 [unit] › e2e/sfui-21-consistency.unit.spec.ts:320:5 › AC-70 (1): alert ของ CLI อยู่ใน shadcn-ui.json, ไม่มี text-rose- ใน src/**, ErrorMessage = Alert destructive + AlertDescription (กฎ 64, 74)
+  ✓  11 [unit] › e2e/sfui-21-consistency.unit.spec.ts:329:5 › AC-70 (1): testid แบบ (a) ของ 21d อยู่บน <ErrorMessage, แบบ (b) อยู่บน <FieldError, cart item ไม่ import ErrorMessage (กฎ 74)
+  ✓  12 [unit] › e2e/sfui-21-consistency.unit.spec.ts:397:5 › AC-71 (1): ตัวตรวจ text-destructive + testid (positive/negative control)
+  ✓  13 [unit] › e2e/sfui-21-consistency.unit.spec.ts:408:5 › AC-71 (1): testid แบบ (a) ของ 21e บน <ErrorMessage, cart-error-notice บน <Alert ไม่ destructive, แบบ (b) บน <FieldError (กฎ 74)
+  ✓  14 [unit] › e2e/sfui-21-consistency.unit.spec.ts:426:5 › AC-407: affiliate-withdraw-confirm-notice บน <Alert variant=destructive, affiliate-withdraw-error บน <ErrorMessage
+  ✓  15 [unit] › e2e/sfui-21-consistency.unit.spec.ts:445:5 › AC-71 (1): ไม่มี element ที่มีทั้ง text-destructive และ data-testid นอกแถว 'ไม่รวม' ของกฎ 74c
+  ✓  16 [unit] › e2e/sfui-21-consistency.unit.spec.ts:476:5 › AC-67 (1): ตัวหา <button ดิบ (positive/negative control)
+  ✓  17 [unit] › e2e/sfui-21-consistency.unit.spec.ts:487:5 › AC-67 (1): ไม่มี JSX <button ดิบใน src/modules/**, src/app/** นอก allow-list ของกฎ 79
+  ✓  18 [unit] › e2e/sfui-21-consistency.unit.spec.ts:515:5 › AC-73 (static): ลิงก์ในกล่องส่งฟรี = Button asChild (ghost/secondary, size default) ครอบ LocalizedClientLink ไม่มี className ทับ (กฎ 83)
+  ✓  19 [unit] › e2e/sfui-21-consistency.unit.spec.ts:549:5 › AC-74 (static): className ของปุ่มในตารางกฎ 84 = token margin ของแถวนั้นพอดี (ไม่มี token อื่น)
+  ✓  20 [chromium] › e2e/admin-row-menu-escape.spec.ts:69:5 › AC-38: e-voucher partners — Escape ครั้งเดียวปิดเมนูต่อแถว
+  ✓  21 [chromium] › e2e/admin-row-menu-escape.spec.ts:93:5 › AC-38: e-voucher codes — Escape ครั้งเดียวปิดเมนูต่อแถว
+  ✓  22 [chromium] › e2e/admin-row-menu-escape.spec.ts:103:5 › AC-38: affiliate programs — Escape ครั้งเดียวปิดเมนูต่อแถว
+  ✓  23 [chromium] › e2e/admin-row-menu-escape.spec.ts:130:5 › AC-38: affiliate affiliates — Escape ครั้งเดียวปิดเมนูต่อแถว
+  ✓  24 [chromium] › e2e/admin-row-menu-escape.spec.ts:143:5 › AC-38: affiliate payouts — Escape ครั้งเดียวปิดเมนูต่อแถว
+  ✓  25 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:38:5 › AC-52: partners — Edit จากเมนู … ปิดด้วย Cancel / Escape / Save สำเร็จ → focus ที่ปุ่ม … ของแถว
+  ✓  26 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:88:5 › AC-52: affiliates — Payout info จากเมนู … ปิดด้วย Escape (Drawer ไม่มีปุ่ม Cancel) / Save สำเร็จ → focus ที่ปุ่ม … ของแถว
+  ✓  27 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:129:5 › AC-52: payouts — Mark paid จากเมนู … ปิดด้วย Keep as draft / Escape → focus ที่ปุ่ม … ของแถว; ยืนยันสำเร็จ → แถว paid ไม่มีปุ่ม … (กฎ 10)
+  ✓  28 [chromium] › e2e/admin-table-long-text.spec.ts:224:5 › AC-40a: e-voucher partners — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม
+  ✓  29 [chromium] › e2e/admin-table-long-text.spec.ts:240:5 › AC-40a: affiliate programs — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม
+  ✓  30 [chromium] › e2e/admin-table-long-text.spec.ts:300:7 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › AC-42a1: payouts 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", ปุ่ม … ในจอ
+  ✓  31 [chromium] › e2e/admin-table-long-text.spec.ts:325:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: programs — ชื่อยาว ≤ 250px, ปุ่ม … ในจอ
+  ✓  32 [chromium] › e2e/admin-table-long-text.spec.ts:341:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: affiliates — ชื่อและอีเมลยาว ≤ 250px, ปุ่ม … ในจอ
+  ✓  33 [chromium] › e2e/admin-table-long-text.spec.ts:356:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: payouts — Affiliate และ Reference ยาว ≤ 250px, ปุ่ม … ในจอ
+  ✓  34 [chromium] › e2e/admin-table-long-text.spec.ts:377:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: e-voucher partners (regression) — ชื่อและ support contact ยาว ≤ 250px, ปุ่ม … ในจอ
+  ✓  35 [chromium] › e2e/admin-table-long-text.spec.ts:442:7 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › AC-43a1: Ledger 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", เห็น Status
+  ✓  36 [chromium] › e2e/admin-table-long-text.spec.ts:465:9 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-43a2: Ledger 1920 — คอลัมน์ Affiliate ≤ 250px, เห็น Status
+  ✓  37 [chromium] › e2e/admin-table-long-text.spec.ts:572:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1280×800 › AC-46: payouts 1280 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม
+  ✓  38 [chromium] › e2e/admin-table-long-text.spec.ts:572:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1440×900 › AC-46: payouts 1440 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม
+  ✓  39 [chromium] › e2e/admin-table-long-text.spec.ts:594:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1920×1080 › AC-50: payouts 1920 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม
+  ✓  40 [chromium] › e2e/admin-table-long-text.spec.ts:594:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1440×900 › AC-50: payouts 1440 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม
+  ✓  41 [chromium] › e2e/admin-table-long-text.spec.ts:594:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1280×800 › AC-50: payouts 1280 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม
+  ✓  42 [chromium] › e2e/affiliate-admin-payout-create.spec.ts:54:5 › AC-44: ฟอร์มสร้าง payout ค่าเริ่มต้นเดือนก่อน, dblclick ยิง POST ครั้งเดียว, ไม่มี entry → toast, mark paid พร้อม/ไม่พร้อม reference
+  ✓  43 [chromium] › e2e/affiliate-admin-payouts.spec.ts:29:5 › AC-26: เฉพาะ payout draft มีปุ่มยกเลิก, ยกเลิกกล่องยืนยันไม่ยิง request, ยืนยันแล้วยิง DELETE ครั้งเดียว
+  ✓  44 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:56:5 › AC-13: menuitem Approve กดซ้ำระหว่างรอ response → POST 1 ครั้ง และ badge เป็น active โดยไม่ reload
+  ✓  45 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:116:5 › AC-13: Cancel ของ payout กำลังส่ง → เปิดเมนูแถวเดียวกัน menuitem Mark paid disabled จนการยกเลิกจบ
+  ✓  46 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:198:5 › AC-13: Delete โปรแกรม draft — คลิกซ้ำใน tick เดียวได้ prompt เดียว, ระหว่าง DELETE ค้าง Edit/Delete disabled, DELETE 1 ครั้ง
+  ✓  47 [chromium] › e2e/xp-8b-payout-approve.spec.ts:146:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload
+  ✓  48 [chromium] › e2e/xp-8b-payout-approve.spec.ts:248:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request
+  ✓  49 [chromium] › e2e/xp-8b-payout-approve.spec.ts:285:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested
+  ✓  50 [chromium] › e2e/xp-8b-payout-approve.spec.ts:334:7 › XP-N14 เพดานตามปลายทาง › AC-414: คำขอ PromptPay สุทธิ ฿1,000,000 → เปลี่ยนข้อมูลรับเงินเป็นธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested
+  ✓  51 [chromium] › e2e/xp-8b-payout-approve.spec.ts:389:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+  ✓  52 [chromium] › e2e/xp-8b-payout-approve.spec.ts:389:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+  ✓  53 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:184:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+  ✓  54 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:278:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง
+  ✓  55 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:366:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม
+  ✓  56 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:401:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี
+  ✓  57 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:424:7 › XP-N14 เพดานตามชนิดปลายทาง › AC-413: PromptPay MOBILE_NO ยอด ฿1,000,000 ค่าธรรมเนียม 15 → มีปุ่มถอน ไม่มี notice
+  ✓  58 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:449:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ
+  58 passed (1.6m)
+
+== GREEN: storefront test:e2e:unit ==
+  377 passed
+
+== pnpm lint && pnpm typecheck ==
+  ผ่าน (exit 0)
