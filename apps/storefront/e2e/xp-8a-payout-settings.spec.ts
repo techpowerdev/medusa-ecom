@@ -227,9 +227,8 @@ test("AC-385: drawer ข้อมูลรับเงิน — Bank account + 
     await field("save").click()
     await expect(drawer).toBeHidden()
     const promptpay = { ...bank, account_type: "MOBILE_NO", account_number: "0812345678" }
-    // body ไม่มี bank_code — แต่ API รวม JSON ของ payout_info กับค่าเดิม (bank_code เดิมค้าง → ไม่พร้อมโอนตามกฎ 7) จึงตรวจ GET แค่ส่วนที่ส่ง
-    // จนกว่า follow-up ของ backend (แทนที่ payout_info ทั้งก้อน) จะแก้ แล้วค่อยเปลี่ยนเป็น toEqual
+    // body ไม่มี bank_code และ API แทนที่ payout_info ทั้งก้อน (XP-N1, กฎ 23) → GET ต้องเท่ากับที่ส่งพอดี ไม่มี bank_code เดิมค้าง (AC-403)
     await expect.poll(() => posts.slice(1)).toEqual([{ payout_info: promptpay }])
-    expect(await payoutInfoOf(request, admin, ann.id)).toMatchObject(promptpay)
+    expect(await payoutInfoOf(request, admin, ann.id)).toEqual(promptpay)
   })
 })

@@ -148,6 +148,14 @@ medusaIntegrationTestRunner({
         }[]
       ).filter((a) => a.idempotency_key === `xendit-payout:${payoutId}:duplicate_risk:conflict_409`)
 
+    /** XP-N9 AC-403 (3): ทุก notification (ไม่กรองผู้รับ) ที่ key ขึ้นต้น `xendit-payout:<id>:unconfirmed` (รวม `:window`/`:stopped` ฯลฯ) */
+    const unconfirmedAlerts = async (payoutId: string) =>
+      (
+        (await getContainer()
+          .resolve(Modules.NOTIFICATION)
+          .listNotifications({}, { select: ["id", "idempotency_key"] as any })) as unknown as { idempotency_key: string | null }[]
+      ).filter((a) => a.idempotency_key?.startsWith(`xendit-payout:${payoutId}:unconfirmed`))
+
     const withdrawable = async (headers: Record<string, string>) => (await call(api.get("/affiliate/me/withdrawable", { headers }))).data
 
     const resolve = (payoutId: string, body: unknown) =>
@@ -205,6 +213,7 @@ medusaIntegrationTestRunner({
 
         expect(await createsOf(payoutId)).toBe(creates)
         expect(await payoutRow(payoutId)).toEqual(expect.objectContaining({ status: "processing", xendit_payout_id: null }))
+        expect(await unconfirmedAlerts(payoutId)).toHaveLength(0)
       })
 
       it("AC-394 (2)/(2b): approve ได้ 503 → resend ได้ 409 → ตั้งสอง field, รอบถัดไป create เพิ่ม 0; ตั้ง fail-next 400 แล้วรัน job → ยัง processing ไม่ failed", async () => {

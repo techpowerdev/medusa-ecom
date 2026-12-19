@@ -325,8 +325,16 @@ describe("AC-394 runbook ของ payout ที่เคยได้ 409 (ก�
   })
 
   it("SQL รัดตาม review #868 r2: WHERE ครบทุกเงื่อนไข, SET เฉพาะ xendit_conflict_at, ต้องได้ UPDATE 1 (0 = หยุดตรวจใหม่)", () => {
-    const sql = clearStep.match(/```sql\n([\s\S]*?)```/)?.[1] ?? ""
-    const statement = sql.replace(/--[^\n]*/g, "").replace(/\s+/g, " ")
+    // XP-N9 กฎ 32 (AC-404): block แรก BEGIN + UPDATE ไม่มี COMMIT → ตรวจ `UPDATE 1` → block ที่สอง `COMMIT;` อย่างเดียว
+    const blocks = [...clearStep.matchAll(/```sql\n([\s\S]*?)```/g)]
+    expect(blocks.length).toBeGreaterThanOrEqual(2)
+    const strip = (sql: string) => sql.replace(/--[^\n]*/g, "").replace(/\s+/g, " ").trim()
+    const statement = strip(blocks[0][1])
+    expect(statement.startsWith("BEGIN;")).toBe(true)
+    expect(statement).not.toContain("COMMIT")
+    expect(strip(blocks[1][1])).toBe("COMMIT;")
+    const between = clearStep.slice(blocks[0].index! + blocks[0][0].length, blocks[1].index!)
+    expect(between).toContain("`UPDATE 1`")
     expect(statement).toContain("UPDATE affiliate_payout SET xendit_conflict_at = NULL WHERE")
     for (const cond of [
       "id = '<payout_id>'",
@@ -340,7 +348,6 @@ describe("AC-394 runbook ของ payout ที่เคยได้ 409 (ก�
     }
     // SET มีแค่ column เดียว
     expect(statement).toMatch(/SET xendit_conflict_at = NULL WHERE/)
-    expect(statement).toMatch(/BEGIN;[\s\S]*COMMIT;/)
     expect(clearStep).toContain("`UPDATE 1`")
     expect(clearStep).toMatch(/`UPDATE 0`[^\n]*(ROLLBACK)[^\n]*หยุด/)
   })

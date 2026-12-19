@@ -1,0 +1,79 @@
+# XP-N9 — dialog ถอนปิดปุ่มเมื่อถอนไม่ได้ + hygiene test + runbook แยก COMMIT (spec 12 กฎ 31–32, AC-402–404) — 2026-12-19
+
+## Red (ก่อนแก้โค้ด)
+Vitest withdraw-card.test.tsx: 3 failed | 29 passed — AC-402 (below_minimum/in_progress/above_maximum): expected undefined to be '<reason>' (ไม่มี affiliate-withdraw-confirm-notice)
+static xendit-ops-docs.unit.spec.ts (SQL Q-XP-8): 1 failed — expect(blocks.length) >= 2, received 1 (block เดียวมี COMMIT)
+integration conflict-guard AC-394 (2): assertion ใหม่ 'ไม่มี alert unconfirmed' ผ่านบนโค้ดเดิม (โค้ดถูกอยู่แล้ว — AC-403 เป็น hygiene ของ test)
+
+## Green — Vitest withdraw-card.test.tsx
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-388: ใช้ยอดจาก API ตรงตัว — amount 530 / fee 15 / net_amount 999 แสดง ฿999 (ไม่คำนวณเอง) 28ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-388: enabled=false → ไม่ render การ์ด 1ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-388: ยอด ฿499.99 → notice ต่ำกว่าขั้นต่ำ ไม่มีปุ่ม 4ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > ยอด 0 (ถอนไปแล้ว) → แสดงเฉพาะยอดถอนได้ ไม่แสดงยอดสุทธิติดลบจาก API 2ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > review #857: มี notice (affiliate ใหม่ ยอด 0 ไม่มีบัญชี) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี 1ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > review #857: มี notice (ยอด 10 (ต่ำกว่าค่าธรรมเนียม) มีบัญชี) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี 1ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > review #857: มี notice (ยอด 600 ไม่มีบัญชี) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี 1ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-388: ไม่มีข้อมูลบัญชีพร้อม → notice ติดต่อร้าน ไม่มีปุ่ม 1ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-387: มีคำขอค้าง → notice คำขอค้าง ไม่มีปุ่ม 1ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > AC-397: net_amount 2000000.01 > maximum_net 2000000 → notice above_maximum ไม่มีปุ่ม 1ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > AC-397: net_amount 2000000 ≤ เพดาน → ปุ่มแสดง 1ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > AC-397: net_amount 2000000.00 ≤ เพดาน → ปุ่มแสดง 1ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > AC-397: net_amount 1999999.99 ≤ เพดาน → ปุ่มแสดง 1ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > ลำดับเหตุ: คำขอค้าง มาก่อนเกินเพดาน 0ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > ลำดับเหตุ: ไม่มีข้อมูลบัญชี มาก่อนเกินเพดาน 0ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > ลำดับเหตุ: ต่ำกว่าขั้นต่ำ (maximum_net 100) มาก่อนเกินเพดาน 0ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > net_amount null (ต่ำกว่าขั้นต่ำจาก API) → below_minimum ไม่เทียบเพดาน 2ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 499.99 < 500 = true 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 500 < 500 = false 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 500.00 < 500 = false 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 500.01 < 500 = false 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 1000 < 500 = false 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 0 < 500 = true 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 0099 < 500 = true 0ms
+ ✓ withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-387: แสดงสามยอด + ปลายทาง mask → ยืนยัน (คลิกซ้ำ) เรียก action ครั้งเดียวด้วยค่าที่แสดง แล้ว refresh 59ms
+ ✓ withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-388: 409 ยอดเปลี่ยน → ข้อความไทยใน dialog + refresh ข้อมูล; ยอดใหม่จาก props แสดงใน dialog 13ms
+ ✓ withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-402: dialog เปิดค้าง → refresh ได้ below_minimum → submit disabled + notice ใน dialog ไม่มียอดสุทธิ 9ms
+ ✓ withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-402: dialog เปิดค้าง → refresh ได้ in_progress → submit disabled + notice ใน dialog ไม่มียอดสุทธิ 8ms
+ ✓ withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-402: dialog เปิดค้าง → refresh ได้ above_maximum → submit disabled + notice ใน dialog ไม่มียอดสุทธิ 7ms
+ ✓ withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > ข้อความ error ทุกรหัสเป็นภาษาไทย 0ms
+ ✓ withdraw-card.test.tsx > สถานะ payout ในแถว (กฎ 14) > ป้ายไทยครบทุกสถานะ 0ms
+ ✓ withdraw-card.test.tsx > สถานะ payout ในแถว (กฎ 14) > เหตุของ failed จาก failure_code 0ms
+      Tests  32 passed (32)
+
+## Green — static xendit-ops-docs.unit.spec.ts + affiliate-account.unit.spec.ts
+PASS src/__tests__/xendit-ops-docs.unit.spec.ts
+PASS src/admin/lib/__tests__/affiliate-account.unit.spec.ts
+Tests:       56 passed, 56 total
+
+## Green — integration http xendit-payout-conflict-guard.spec.ts (รันเดี่ยว)
+    ✓ AC-394 (8): GET /affiliate/me/payouts ไม่มี key xendit_conflict_at (กฎ 24g) (201 ms)
+      ✓ AC-394 (1)/(1b): approve ได้ 409 DUPLICATE_ERROR → 200 processing ไม่มี id, admin เห็น xendit_conflict_at + resend_stopped_at, alert conflict_409 1 รายการ (371 ms)
+      ✓ AC-394 (1)/(1b): approve ได้ 409 IDEMPOTENCY_KEY_CONFLICT → 200 processing ไม่มี id, admin เห็น xendit_conflict_at + resend_stopped_at, alert conflict_409 1 รายการ (331 ms)
+      ✓ AC-394 (2): job รอบถัดไปภายในเพดานหลัง approve ได้ 409 → create เพิ่ม 0 และไม่มี alert unconfirmed (210 ms)
+      ✓ AC-394 (2)/(2b): approve ได้ 503 → resend ได้ 409 → ตั้งสอง field, รอบถัดไป create เพิ่ม 0; ตั้ง fail-next 400 แล้วรัน job → ยัง processing ไม่ failed (230 ms)
+      ✓ AC-394 (6): ตั้ง xendit_conflict_at ตรงใน DB ให้ payout ที่ยังในเพดาน + resend_stopped_at ว่าง → job ไม่ส่ง create และ not_found ได้ NOT_RESOLVABLE (เงื่อนไขเดิมก่อน) (200 ms)
+      ✓ AC-394 (3)/(4): not_found → 400 AFFILIATE_PAYOUT_XENDIT_CONFLICT (entry ยังจอง, create เพิ่ม 0); แล้ว { xendit_payout_id } ของ key นี้ → 200 ผูก id + สถานะตาม GET (229 ms)
+      ✓ AC-394 (4b): payout ที่เคย 409 ผูก id แล้ว + Xendit แจ้ง FAILED (webhook) → failed + failure_code ตาม GET และ entry คืน (225 ms)
+      ✓ AC-394 (5): payout ที่ไม่เคย 409 + resend_stopped_at ตั้ง → not_found ยัง 200 failed + NOT_FOUND_AT_XENDIT (207 ms)
+      ✓ AC-394 (7): ล้าง xendit_conflict_at ตาม runbook Q-XP-8 (UPDATE 1 แถว, resend_stopped_at คงเดิม) → not_found 200 failed + NOT_FOUND_AT_XENDIT (248 ms)
+Tests:       10 passed, 10 total
+
+## e2e (chromium, --workers=1, backend medusa start + storefront build, Xendit จำลอง)
+  ✓  1 [chromium] › e2e/xp-8a-payout-settings.spec.ts:47:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n (3.0s)
+  ✓  2 [chromium] › e2e/xp-8a-payout-settings.spec.ts:157:5 › AC-385: drawer ข้อมูลรับเงิน — Bank account + bank code, PromptPay mobile ไม่มีช่องธนาคาร, เลขผิดไม่ส่ง (3.6s)
+  ✓  3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:161:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (2.0s)
+  ✓  4 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:255:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (2.8s)
+  ✓  5 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:341:7 › XP-N7 เพดานยอดสุทธิ › AC-397: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (สุทธิ ฿2,000,085 เกินเพดาน ฿2,000,000) → notice above_maximum แทนปุ่ม (805ms)
+  ✓  6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:374:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (686ms)
+  ✓  7 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:397:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.2s)
+  7 passed (16.3s)
+  ✓  1 [chromium] › e2e/affiliate-portal-pages.spec.ts:68:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile (1.5s)
+  ✓  2 [chromium] › e2e/affiliate-portal-pages.spec.ts:172:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้ (832ms)
+  ✓  3 [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย − (1.0s)
+  3 passed (3.9s)
+playwright project unit (evidence rules): 376 passed (3.1s)
+
+## ชุดเต็มในเครื่อง
+backend test:unit: Tests:       3515 passed, 3515 total (Test Suites: 173 passed, 173 total)
+storefront test:unit: Tests 3303 passed (3303) / Test Files 232 passed (232)
+pnpm lint: 0 errors (warning เดิม ไม่มีในไฟล์ที่แก้) · pnpm typecheck: ผ่าน · backend build (NODE_ENV=production) + storefront build: ผ่าน
