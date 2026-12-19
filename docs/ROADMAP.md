@@ -52,9 +52,10 @@
 
 ## feature/xendit-payout — ยังไม่ merge (owner 2026-12-19)
 
-affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 accepted 2026-12-19) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + ครบกฎ 21 ของ spec 12 (XP-N5 + XP-N8 + XP-11) ·
-ทดสอบด้วย `tools/xendit-mock` (owner ยังไม่มีบัญชี Xendit) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842 ·
-follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (session หลัก 2026-12-19) — ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-11 (spec 12 กฎ 21; XP-N8 ตาม Q-XP-9 = ก)
+affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 accepted 2026-12-19) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + ครบกฎ 21 ของ spec 12 (XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-11) ·
+ทดสอบด้วย `tools/xendit-mock` (owner มีบัญชี Xendit test mode แล้ว 2026-12-20 — live รอ KYC) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · Q-XP-10 = ก (2026-12-20) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842 ·
+follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (session หลัก 2026-12-19) + XP-N13/N14 (planner 2026-12-20 จาก Xendit test mode จริง) —
+ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-11 (spec 12 กฎ 21; XP-N8 ตาม Q-XP-9 = ก, XP-N13/N14 ตาม Q-XP-10 = ก)
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
@@ -84,7 +85,9 @@ follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (
 | XP-N10 | dialog ถอน: ข้อความเดียวต่อเหตุ + ซ่อนปลายทาง; admin prompt "••••" ไม่แยกบรรทัดจาก 4 ตัวท้าย — AC-407–408 (ไม่ใช่ประตู) | — (∥ N11) | ✓ | ☑ |
 | XP-N11 | test backend ที่ขาด: `destination_preview` หลัง 400, `order` ของ job, stuck tie-break — AC-409 (ไม่ใช่ประตู) | — (∥ N10) | — | ☑ |
 | XP-N12 | ข้อความ `amount_changed` ไม่ชวนให้ยืนยัน, comment `banks.ts`, Status spec 12 — AC-410 (ไม่ใช่ประตู) | — | — | ☑ |
-| XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop) | XP-1..10, Q-XP-1 | ✓ | ☐ |
+| XP-N13 | **(เงิน)** รหัสธนาคาร 4 ตัวตรง `channel_code` ของ Xendit + fixture `payouts_channels` — AC-411 (ประตู — Q-XP-10 = ก) | — | — | ☐ |
+| XP-N14 | **(เงิน)** เพดานสุทธิตามปลายทาง ธนาคาร 700,000 / PromptPay 2,000,000 (portal, approve, admin toast, mock) — AC-412–414 (เสนอเป็นประตู) | XP-N13 | ✓ | ☐ |
+| XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop; รหัส + เพดาน v2 ยืนยันแล้ว 2026-12-20) | XP-1..10, Q-XP-1 | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
 
