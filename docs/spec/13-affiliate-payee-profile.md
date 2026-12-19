@@ -1,6 +1,6 @@
 # 13 ข้อมูลผู้รับเงิน/KYC ของ affiliate (ฟอร์มสมัคร + ที่อยู่ + เอกสาร + การตรวจของแอดมิน) — เงื่อนไขของการโอนผ่าน Xendit
 Status: draft (planner 2026-12-20; แก้ตามคำตอบ owner Q-KYC-0..5, 7, 8 + review #898 วันเดียวกัน) · ADR-051, ADR-052, ADR-053 = proposed · branch `feature/xendit-payout`
-(ต่อจาก spec 12 — ไม่ merge เข้า develop จนกว่า owner สั่ง) · AC ของ spec นี้ AC-417–AC-426, AC-428, AC-429 (AC-427 อยู่ spec 12 — XP-N17; AC-416 = XP-N16) ·
+(ต่อจาก spec 12 — ไม่ merge เข้า develop จนกว่า owner สั่ง) · AC ของ spec นี้ AC-417–AC-426, AC-428–AC-430 (AC-427 อยู่ spec 12 — XP-N17a/b; AC-416 = XP-N16) ·
 กฎของ spec 12 ที่แตะ: กฎ 21 (ประตู), 40 (KYC), 41 (ตัด PromptPay — XP-N17)
 
 Goal (owner's words, 2026-12-20): "ที่อยู่ = ก: เก็บที่อยู่จริงของ affiliate และให้เก็บข้อมูลครบตามฟอร์มต้นแบบ" — ฟอร์ม "สมัครสมาชิกโปรแกรม KhumKha Affiliate":
@@ -16,7 +16,7 @@ Goal (owner's words, 2026-12-20): "ที่อยู่ = ก: เก็บท�
 2. **Q-KYC-1 = ข: รวมในฟอร์มสมัครเดียว** — การสมัคร affiliate (เดิมมีแค่ชื่อ/รหัสแนะนำ/อีเมล/รหัสผ่าน) เปลี่ยนเป็นฟอร์มต้นแบบทั้งหน้า: ช่อง * บังคับตอนสมัคร; ที่อยู่/บัญชี/เอกสาร
    กรอกตอนสมัครหรือเพิ่ม/แก้ภายหลังในหน้าโปรไฟล์ของ portal → spec 05 Q5 และ Out of scope ของ spec 12 แก้แล้วใน PR spec นี้
 3. **Q-KYC-2 = ก** — ถอนผ่าน Xendit ได้เมื่อแอดมินตรวจแล้ว (`verified`) และกลับเป็นรอตรวจทุกครั้งที่ affiliate แก้ข้อมูล/บัญชี/เอกสาร (KYC-7b1/7b2 เป็นงานบังคับ)
-4. **Q-KYC-3 = ข: ตัด PromptPay ออกทั้งระบบ** — รับเงินผ่านบัญชีธนาคารอย่างเดียว (spec 12 กฎ 41, task XP-N17)
+4. **Q-KYC-3 = ข: ตัด PromptPay ออกจากปลายทางการถอน** — รับเงินผ่านบัญชีธนาคารอย่างเดียว (spec 12 กฎ 41, task XP-N17a/b); PromptPay ของ checkout ลูกค้า (Stripe) คงอยู่
 5. **Q-KYC-4 = ค: บังคับกรอกก่อนใช้หน้าอื่น** — ข้อเสนอที่ใช้ในกฎ 19: บังคับ**ช่อง * ** ก่อนเข้าหน้าอื่นของ portal; ส่วน "เพิ่มภายหลัง" ยังเพิ่มภายหลังได้แต่ถอนไม่ได้จนครบ + verified (Q-KYC-9 ยืนยันการตีความ)
 6. **Q-KYC-5 = ก** — หน้า `/[cc]/affiliate/terms` ที่มี version (เนื้อหา placeholder จน owner ส่ง) + บันทึก version ที่ยอมรับ (กฎ 16)
 7. **Q-KYC-7 = ก** — ไม่เข้ารหัสเลขบัตรประชาชนระดับแอป (ADR-052 D3) · **Q-KYC-8 = ก** — ไม่กันเลขบัตรซ้ำข้าม affiliate
@@ -26,7 +26,7 @@ Goal (owner's words, 2026-12-20): "ที่อยู่ = ก: เก็บท�
 
 Out of scope: นิติบุคคล (เฉพาะโครงที่ขยายได้ — ADR-051 D3), PromptPay (ตัดแล้ว — คำตัดสินข้อ 4), ตรวจเลขบัตรกับกรมการปกครอง/บริการ KYC ภายนอก, OCR, กันเลขบัตรซ้ำ,
 ส่ง `details.*` ให้ Xendit (ADR-051 D4), อีเมลแจ้งเมื่อแก้บัญชี/ผลตรวจ, งานลบเอกสารอัตโนมัติ (รอ Q-KYC-6 → KYC-9), affiliate ดาวน์โหลดเอกสารของตัวเอง (ADR-052 D4),
-อัปโหลดเอกสารแบบไม่มี JavaScript (กฎ 6)
+อัปโหลดเอกสารแบบไม่มี JavaScript (กฎ 6), PromptPay ของ checkout ลูกค้า (Stripe — spec 06; ไม่เกี่ยวกับปลายทางถอนและไม่ถูกตัด)
 
 ## What Medusa already gives us
 | Need | Medusa provides | Use as-is / extend / custom |
@@ -66,8 +66,9 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 `payout_info`: ไม่เปลี่ยน schema; `account_type` เหลือ `BANK_ACCOUNT` อย่างเดียว (spec 12 กฎ 41)
 
 ## Workflows (name, steps, compensation)
-- `create-affiliate-account` (เดิม — KYC-3): validate body ครบ (กฎ 18) → สร้าง `affiliate` (`name` = `first_name + " " + last_name`) → `createPayeeProfileStep` (compensation ลบแถว) →
-  `setPayoutInfoStep` เมื่อมี `bank` (compensation คืน `null`) → `setAuthAppMetadataKeyStep` **สุดท้าย** (เดิม — ADR-048/LINE-N4)
+- `create-affiliate-account` (`src/workflows/create-affiliate-account.ts` เดิม — KYC-3): validate body ครบ (กฎ 18) → สร้าง `affiliate` (`name` = `first_name + " " + last_name` สำหรับ body ใหม่ /
+  `name` ที่ส่งมาสำหรับ body เดิมช่วงเปลี่ยนผ่าน) → `createPayeeProfileStep` เฉพาะ body ใหม่ (compensation ลบแถว) → `setPayoutInfoStep` เมื่อมี `bank` (compensation คืน `null`) →
+  `setAuthAppMetadataKeyStep` **สุดท้าย** (เดิม — ADR-048/LINE-N4)
 - `upsert-affiliate-payee-profile` (portal; KYC-3): `acquireLockStep(affiliate-payout:<affiliate_id>)` → `validatePayeeEditableStep` (กฎ 11, 12 — อ่านอย่างเดียว) →
   `upsertPayeeProfileStep` (แก้ field + `verification_status = "pending_review"`, ล้าง `verified_*`/`rejection_reason`, `submitted_at = now` — กฎ 20; compensation คืนค่าเดิมทุก field) →
   `setPayoutInfoStep` เมื่อมี `bank` (`update-affiliate` เดิม แทนที่ทั้งก้อน — spec 12 กฎ 23; compensation ของเดิมคืนทั้งก้อน) → `releaseLockStep`; ตรวจครบก่อนเขียน แล้วเขียนเป็น step ท้าย (บทเรียน #813)
@@ -81,8 +82,9 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 - `approve-affiliate-withdrawal` (spec 12; KYC-5): `validateApprovableStep` ตรวจกฎ 8; `markWithdrawalProcessingStep` snapshot `destination` = ของเดิม + `recipient` (กฎ 9) — compensation คงเดิม
 
 ## API routes (store / admin), auth, request/response shape
-- สมัคร (KYC-3): `POST /affiliate/register` (`allowUnregistered` เดิม) body (`.strict()`) `{ code, first_name, last_name, phone, contact_email, accept_terms_version, account_type?, national_id?,
-  address?, bank? }` (**ไม่มี `name`** อีก — `name` คำนวณ; ไม่มี `email` ตามกฎ 13 ของ spec 05) → `{ affiliate }` เดิม; เอกสารอัปโหลดหลังได้ token ผ่าน route เอกสาร (กฎ 6)
+- สมัคร: `POST /affiliate/register` (`allowUnregistered` เดิม) body (`.strict()`) ใหม่ `{ code, first_name, last_name, phone, contact_email, accept_terms_version, account_type?, national_id?,
+  address?, bank? }` (`name` คำนวณ; ไม่มี `email` ตามกฎ 13 ของ spec 05) → `{ affiliate }` เดิม; เอกสารอัปโหลดหลังได้ token ผ่าน route เอกสาร (กฎ 6) ·
+  **ช่วงเปลี่ยนผ่าน (กฎ 18)**: KYC-3 รับทั้ง body เดิม `{ name, code }` และ body ใหม่ (union แบบ strict แต่ละรูป ผสมกันไม่ได้); KYC-6a2 ปิด body เดิม
 - portal (`authenticate("affiliate", ["session","bearer"])` เดิม; สถานะตามกฎ 12):
   - `GET /affiliate/me` (เดิม) เพิ่ม `payee_required_complete: boolean` (กฎ 19)
   - `GET /affiliate/me/payee` → `{ payee: { account_type, first_name, last_name, national_id_last4, phone, contact_email, address_line, province, district, subdistrict, postal_code,
@@ -174,7 +176,11 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
     version เปลี่ยน → `missing` มี `terms` (ถอนไม่ได้) จนยอมรับใหม่ในหน้าโปรไฟล์ (Q-KYC-13 ยืนยัน)
 17. ไฟล์ของ `file-local`: `private_upload_dir` ไม่อยู่ใต้ `static` ของ backend (ตั้งใน `lib/infra-modules.ts`); S3: CDN/bucket policy ไม่เสิร์ฟ key ที่ขึ้นต้น `affiliate-kyc-` (ขั้นตอนใน `production.md` — KYC-8)
 18. สมัคร (`POST /affiliate/register` — Q-KYC-1 = ข): ช่อง * ตามกฎ 2 + `code` (spec 05 กฎ 14, 45) ขาด/ผิด → 400 และไม่มีแถว `affiliate`/profile และ identity ไม่ถูกผูก
-    (ตรวจทั้งหมดก่อนเขียน); `national_id`/`address`/`bank` ส่งได้ (กฎ 3–5); `name` ใน body → 400 (strict) — `Affiliate.name` = `first_name + " " + last_name`
+    (ตรวจทั้งหมดก่อนเขียน); `national_id`/`address`/`bank` ส่งได้ (กฎ 3–5); `Affiliate.name` = `first_name + " " + last_name` ·
+    **ช่วงเปลี่ยนผ่าน (session หลัก 2026-12-20 — review #898 รอบสอง)** กันไม่ให้ test/e2e เดิมที่สมัครด้วย `{ name, code }` แดงระหว่าง KYC-3 ถึง KYC-6a2:
+    (a) ตั้งแต่ KYC-3: body เดิม `{ name, code }` ยังได้ 200 ตามพฤติกรรมเดิม (สร้าง affiliate **ไม่มี** profile = ช่อง * ไม่ครบ — กฎ 7/19) และ body ใหม่ตามข้างบน; key ผสมสองรูป
+    (เช่น `name` + `first_name`) → 400; (b) KYC-6a: storefront (ฟอร์มสมัคร emailpass + LINE) ส่ง body ใหม่; (c) **KYC-6a2**: ย้าย helper/test ทุกไฟล์ที่สมัคร affiliate ไป body ใหม่
+    แล้วปิด body เดิม (`name` ใน body → 400 strict); (d) ตั้งแต่ KYC-6c2 (guard กฎ 19 — ต้องหลัง KYC-6a2) helper ของ e2e/integration สร้าง affiliate ที่ช่อง * ครบเสมอ (ไม่ถูก redirect)
 19. บังคับกรอก (Q-KYC-4 = ค ตามข้อเสนอ): `GET /affiliate/me` `payee_required_complete` = มีแถว profile และช่อง * + terms ปัจจุบันครบ; layout ของ portal: `false` → ทุกหน้าใต้ `/affiliate/*`
     (ยกเว้น `profile`, `terms`, `login`, `register`, `line/*`) redirect ไป `/affiliate/profile` พร้อม notice `affiliate-payee-required` (affiliate เดิมกรอกครั้งแรกที่นี่); backend ไม่บล็อก route อ่าน
     (ข้อมูลของตัวเอง) — การถอนถูกกันด้วยกฎ 8 อยู่แล้ว
@@ -195,11 +201,13 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
   unit `redact-pii`: บรรทัดที่มี key ทั้ง 5 ของกฎ 13 ถูก redact; integration modules: `query.graph` entity `affiliate_payee_profile` คืนแถว (default `verification_status = "pending_review"`),
   แถวที่สองของ `affiliate_id` เดิม → error unique
 - AC-419 (KYC-3, กฎ 2–5, 11–13, 18, 20) integration http `affiliate-register.spec.ts` + `affiliate-payee.spec.ts`: register ครบช่อง * + terms → 200, `affiliate.name` = "ชื่อ นามสกุล", `GET /affiliate/me/payee`
-  มี profile `pending_review`; ขาด `phone`/terms/รหัสสงวน → 400 และไม่มีแถว affiliate/profile และ `app_metadata.affiliate_id` ไม่ถูกตั้ง; body มี `name` → 400; register พร้อม `bank` → `payout_info` 5 key ตามกฎ 5;
+  มี profile `pending_review`; ขาด `phone`/terms/รหัสสงวน → 400 และไม่มีแถว affiliate/profile และ `app_metadata.affiliate_id` ไม่ถูกตั้ง; body ผสม `name` + `first_name` → 400;
+  **body เดิม `{ name, code }` → 200 ตามเดิม ไม่มีแถว profile และ `GET /affiliate/me` `payee_required_complete=false` (ช่วงเปลี่ยนผ่าน — กฎ 18a)**; integration เดิมทุกไฟล์ที่สมัครด้วย body เดิม
+  (`affiliate-{admin,attribution,auth,line,portal,program-product-ids,program-scope-replace}`, `core-80-normalize-email`, `core-81-lowercase-emails`, `line-link`, `line-signup-lock`) ผ่านโดยไม่แก้; register พร้อม `bank` → `payout_info` 5 key ตามกฎ 5;
   `POST /affiliate/me/payee` profile `verified` แก้ `address_line` → 200 และ `verification.status = "pending_review"`; `address` ตำบลไม่อยู่ใต้อำเภอ → 400 `AFFILIATE_PAYEE_ADDRESS_INVALID` ค่าเดิมไม่เปลี่ยน;
   `JSON.stringify(body)` ของ GET ไม่มีเลขบัตรเต็ม/เลขบัญชีเต็ม; `suspended` POST → 403, GET → 200; มี payout xendit `requested` → POST 409 `AFFILIATE_PAYEE_LOCKED` ค่าไม่เปลี่ยน;
   affiliate สองคนไม่เห็นข้อมูลกัน; POST สองครั้งพร้อมกัน → แถวเดียว ค่าเท่ากับ request หนึ่งในสอง; unit: compensation ของ `upsertPayeeProfileStep` คืนค่าเดิมทุก field เมื่อ `setPayoutInfoStep` throw;
-  AC-12/15/16/53 ของ spec 05 ผ่านด้วย body ใหม่ (ค่าที่คาดของ `name` เปลี่ยนตามกฎ 18 ใน PR นี้)
+  AC-12/15/16/53 ของ spec 05 ผ่านทั้ง body เดิมและ body ใหม่ (เพิ่มเคส body ใหม่ใน `affiliate-auth.spec.ts`)
 - AC-420 (KYC-4, กฎ 6, 13, 14, 17) integration http `affiliate-payee-document.spec.ts`: PNG สังเคราะห์ 1 KB → 200 `{ document: { kind: "id_card", mime: "image/png", uploaded_at } }` ไม่มี `url`/`file`/`key`;
   `GET /admin/affiliate/affiliates/:id/payee/documents/id_card` (admin) → 200 bytes เท่าที่อัป, `cache-control` = `no-store`, `x-content-type-options` = `nosniff`; ไม่มี token admin → 401;
   PDF ขนาด **10,485,760 ไบต์พอดี** → 200 mime `application/pdf` และ admin stream ได้ไฟล์ขนาดเท่ากัน; GIF, ข้อความที่ตั้งชื่อ `.png`, 10,485,761 ไบต์ → 400 `AFFILIATE_PAYEE_DOCUMENT_INVALID`
@@ -217,7 +225,14 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
   e2e `kyc-6a-affiliate-register.spec.ts` (1280×800, 375×812): `/affiliate/login` มี `affiliate-register-link` → `/affiliate/register`; `affiliate-payee-first-name` และ `affiliate-payee-last-name`
   เป็นสองช่องแยก มี label ของตัวเองและเครื่องหมายบังคับทั้งคู่, เว้น `affiliate-payee-last-name` → error ใต้ช่องนั้น; กรอกช่อง * + ติ๊ก `affiliate-payee-terms` → เข้า portal;
   `affiliate-payee-email` ค่าเริ่มต้นเท่าอีเมลบัญชีที่พิมพ์; เบอร์ผิด → error ใต้ช่อง (อักษรไทย) ไม่มี request; `affiliate-payee-terms-link` ชี้ `/th/affiliate/terms` ที่มี `affiliate-terms-version`;
-  375 `scrollWidth ≤ 375`; ปุ่มส่ง disabled ระหว่างส่ง (คลิกสองครั้ง = POST register เดียว); สมัครด้วย LINE stub (`line/complete`) ต้องกรอกช่อง * เดียวกัน; AC-54 ของ spec 05 ผ่านที่หน้าใหม่
+  375 `scrollWidth ≤ 375`; ปุ่มส่ง disabled ระหว่างส่ง (คลิกสองครั้ง = POST register เดียว); สมัครด้วย LINE stub (`line/complete`) ต้องกรอกช่อง * เดียวกัน; request ที่ storefront ส่งไป
+  `POST /affiliate/register` เป็น body ใหม่ (ไม่มี `name` — ตรวจด้วย `page.route` แบบ continue); AC-54 ของ spec 05 ผ่านที่หน้าใหม่; e2e เดิมที่กรอกฟอร์มสมัครเดิม (`affiliate-portal`, `sfui-11b`,
+  `sfui-12c`, `sfui-23`, `sfui-26`, `sfui-26n`, `sfui-26o`, `line-8a`, `line-8b`, `line-n10`) และ static `sfui-21-consistency.unit.spec.ts`/`support/sfui-baseline.json` ปรับไปหน้า `/affiliate/register`
+  ในแถวนี้หรือ KYC-6a2 (ตัวใดตัวหนึ่ง — ระบุใน PR) และผ่าน
+- AC-430 (KYC-6a2, กฎ 18 c) ปิดช่วงเปลี่ยนผ่าน: integration `affiliate-auth.spec.ts`: body เดิม `{ name, code }` → 400 `invalid_data` (strict) ไม่มีแถว affiliate และ identity ไม่ถูกผูก;
+  helper `apps/storefront/e2e/support/affiliate.ts` และ helper integration ที่สมัคร affiliate ส่ง body ใหม่ (ช่อง * ครบ + `accept_terms_version` ปัจจุบัน); static: ไม่มี `name:` ใน body ของ
+  `/affiliate/register` ใน `apps/backend/integration-tests/**` และ `apps/storefront/e2e/**` (grep `affiliate/register` แล้วตรวจ body); **ทุกไฟล์ test ที่สมัคร affiliate ผ่าน** — integration 11 ไฟล์ของ AC-419,
+  e2e ทุกไฟล์ที่ใช้ `e2e/support/affiliate.ts` หรือยิง `/affiliate/register` (รายการใน PR จาก grep)
 - AC-423 (KYC-6b, กฎ 4, 5, 15) Vitest `PayeeAddressFields`/`PayeeBankFields`: เปลี่ยนจังหวัดแล้วค่าอำเภอ/ตำบล/รหัสถูกล้าง; ตำบลที่มีรหัสเดียวเลือกให้; ตัวเลือกธนาคารมาจาก props (ไม่ import ค่าคงที่ backend);
   e2e (ต่อ `kyc-6a-affiliate-register.spec.ts`): สมัครพร้อมที่อยู่ กทม → พระนคร → พระบรมมหาราชวัง → `affiliate-payee-postal-code` = 10200 และบัญชี กสิกรไทย → admin API เห็น `payout_info.bank_code` `TH_KKB`
   และ profile มี `subdistrict_id` ตรง
@@ -230,10 +245,11 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 - AC-426 (KYC-8, กฎ 17) static `src/__tests__/xendit-ops-docs.unit.spec.ts` (เพิ่ม): `production.md` หัวข้อ "ไฟล์ (S3) และ CDN" มี `affiliate-kyc-` + ข้อห้าม CDN เสิร์ฟ key ที่ขึ้นต้นด้วยค่านี้ + ข้อความว่า
   `file-s3` ตั้ง `Cache-Control: public, max-age=31536000` ให้ทุก object, Go-live checklist มีข้อตรวจ key นี้ผ่าน CDN ได้ 403/404 และข้อจำกัด body ที่ reverse proxy (route อัปโหลด/หน้าสมัคร/โปรไฟล์เท่านั้น
   ที่เกิน 1 MB — ADR-052 D2); หัวข้อ Xendit มีข้อสังเกต webhook URL ต้องเป็นโดเมนจริง (`trycloudflare`/ngrok ถูกปฏิเสธ — ใช้ named tunnel)
-- AC-428 (KYC-6c, กฎ 6, 11, 19, 20) e2e `kyc-6c-payee-profile.spec.ts`: affiliate เดิม (ไม่มี profile) เปิด `/th/affiliate/programs` → redirect `/th/affiliate/profile` + `affiliate-payee-required`;
+- AC-428 (KYC-6c1 ทุกข้อยกเว้น guard; KYC-6c2 = ข้อ redirect/guard + ข้อ "ทุกไฟล์ e2e ที่เข้า portal ผ่าน"; กฎ 6, 11, 19, 20) e2e `kyc-6c-payee-profile.spec.ts`: affiliate เดิม (ไม่มี profile) เปิด `/th/affiliate/programs` → redirect `/th/affiliate/profile` + `affiliate-payee-required`;
   กรอกช่อง * + terms → เปิด programs ได้; อัป PNG สังเคราะห์ใน `affiliate-payee-id-card-file` → `affiliate-payee-id-card-status` มีวันที่ ไม่มีรูป/ลิงก์ในหน้า; GIF → error ไทยใต้ช่อง;
   > 10 MB → error ฝั่ง client ไม่มี request; ไฟล์ 10,485,760 ไบต์พอดีผ่าน server action ได้ (ไม่ถูกตัดที่ middleware ของ Next); หลังแก้ → `affiliate-payee-verification` = รอตรวจ;
-  profile ไม่ครบ → การ์ดถอนมี `affiliate-withdraw-payee-link`; มีคำขอ `requested` → กดบันทึก → ข้อความ locked ภาษาไทย; สมัครหน้าใหม่พร้อมไฟล์บัตร (มี JS) → หลังเข้า portal สถานะเอกสารมีวันที่
+  profile ไม่ครบ → การ์ดถอนมี `affiliate-withdraw-payee-link`; มีคำขอ `requested` → กดบันทึก → ข้อความ locked ภาษาไทย; สมัครหน้าใหม่พร้อมไฟล์บัตร (มี JS) → หลังเข้า portal สถานะเอกสารมีวันที่;
+  **ทุกไฟล์ e2e ที่สมัคร/ใช้ affiliate แล้วเข้า portal ผ่าน** (helper ของ AC-430 สร้างช่อง * ครบ จึงไม่ถูก redirect — รายการใน PR จาก grep `e2e/support/affiliate.ts`/`/affiliate/` ใน `apps/storefront/e2e/`)
 - AC-429 (KYC-7b2, กฎ 20) e2e admin `kyc-7b2-admin-verify.spec.ts` (`lng=en`): drawer แสดง `affiliate-payee-verification` "Pending review"; Verify → ยืนยัน → "Verified" และ portal `affiliate-payee-verification`
   = ตรวจแล้ว; Reject + เหตุผล → portal แสดงเหตุผล; affiliate แก้ระหว่างเปิด drawer → Verify → toast i18n (ไม่ใช่ข้อความดิบ) และสถานะยัง Pending review; ปุ่มกดซ้ำได้ request เดียว; i18n parity en/th
 
@@ -253,7 +269,8 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 | unit (backend jest) | AC-417 (dataset, NOTICE), AC-418 (validator, missing, redact), AC-419 (compensation), AC-420 (config file-local), AC-421 (request mapping, mock) |
 | integration http (ทีละไฟล์) / modules | AC-417, AC-418 (`query.graph`), AC-419, AC-420, AC-421, AC-425 |
 | Vitest storefront | AC-422, AC-423 |
-| e2e portal + qa | AC-422, AC-423, AC-428 (+ e2e เดิมของ spec 12 ผ่าน helper — AC-421) |
+| e2e portal + qa | AC-422, AC-423, AC-428 (+ e2e เดิมของ spec 12 ผ่าน helper — AC-421; e2e เดิมที่สมัคร affiliate — AC-430) |
+| integration (ย้าย body สมัคร) | AC-430 |
 | e2e admin + qa | AC-424, AC-429 |
 | static docs | AC-426 |
 | manual (XP-11 รอบใหม่ — owner + session หลัก) | โอนจริงด้วยชื่อ/ที่อยู่จาก profile (ธนาคาร); ชื่อ/ที่อยู่อักษรไทยใน `given_name`/`street_line_1` ผ่านไหม |
@@ -263,25 +280,29 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 |---|---|---|---|---|---|---|
 | KYC-1 | dataset ที่อยู่ไทย: script + JSON vendored + NOTICE + util lookup/ตรวจ chain + route `GET /affiliate/th-address` + middleware สิทธิ์ตามสถานะ (กฎ 12 — `pending` เข้าได้) | `tools/th-address/build.mjs`, `apps/backend/src/modules/affiliate/data/{th-address.json,NOTICE}`, `utils/th-address.ts` + unit, `src/api/affiliate/th-address/route.ts`, `src/api/affiliate/middlewares.ts`, integration | ~170 + ~120 test (+ JSON) | AC-417 | ADR-053 accepted, PR spec นี้ | — |
 | KYC-2 | model `AffiliatePayeeProfile` (รวม `verification_status`) + migration + key ใน `MedusaService` + validator/normalize (กฎ 1–4) + `getPayeeMissing` (กฎ 7) + key ของ `redactPii` | `models/payee-profile.ts`, `migrations/` + snapshot, `service.ts`, `utils/payee-profile.ts` + unit, `src/lib/redact-pii.ts` + unit, integration modules | ~190 + ~200 test | AC-418 | ADR-051 accepted, KYC-1 | — |
-| KYC-3 | สมัครด้วย body ใหม่ (กฎ 18 — workflow สมัครสร้าง profile) + `GET/POST /affiliate/me/payee` + workflow upsert (lock, กฎ 11, รีเซ็ตการตรวจ กฎ 20) + ส่วน `bank` → `payout_info` + error codes + `payee_required_complete` ของ `/affiliate/me` | `src/workflows/affiliate/{create-affiliate-account,payee-profile}.ts`, `src/api/affiliate/{register,me,me/payee}/route.ts`, `src/api/affiliate/{middlewares,validators}.ts`, `modules/affiliate/errors.ts`, integration `affiliate-auth`/`affiliate-payee` | ~230 + ~170 test | AC-419 | KYC-2 | — |
+| KYC-3 | สมัครด้วย body ใหม่ **และยังรับ body เดิม `{ name, code }`** (กฎ 18a — ช่วงเปลี่ยนผ่าน; workflow สมัครสร้าง profile เฉพาะ body ใหม่) + `GET/POST /affiliate/me/payee` + workflow upsert (lock, กฎ 11, รีเซ็ตการตรวจ กฎ 20) + ส่วน `bank` → `payout_info` + error codes + `payee_required_complete` ของ `/affiliate/me` — test เดิมไม่ต้องแก้ | `src/workflows/create-affiliate-account.ts`, `src/workflows/affiliate/payee-profile.ts` (ใหม่), `src/api/affiliate/{register,me,me/payee}/route.ts`, `src/api/affiliate/{middlewares,validators}.ts`, `modules/affiliate/errors.ts`, integration `affiliate-auth`/`affiliate-payee` | ~230 + ~170 test | AC-419 | KYC-2 | — |
 | KYC-4 | เอกสาร: config `file-local` private + route อัปโหลด (base64, magic/ขนาด, private, ชื่อไม่มี `/`, แทนที่+ลบเดิม) + route stream ของแอดมิน | `src/lib/infra-modules.ts` + `medusa-config.infra.unit.spec.ts`, `.gitignore`, `src/workflows/affiliate/payee-document.ts`, `src/api/affiliate/me/payee/documents/[kind]/route.ts`, `src/api/admin/affiliate/affiliates/[id]/payee/documents/[kind]/route.ts`, middlewares (sizeLimit), integration | ~200 + ~180 test | AC-420 | KYC-3 (ไฟล์ workflow/middlewares ร่วม), ADR-052 accepted | — |
-| KYC-5 | **(เงิน — โอนได้จริง)** snapshot `recipient` + mapping ชื่อ/ที่อยู่ใน `toXenditPayoutRequest` + ประตูความครบใน withdrawable/POST/approve + mock บังคับ address (กฎ 21) + helper สร้าง profile ใน integration **และ e2e** (`e2e/support/affiliate-payee.ts`) แทนที่ setup เดิมทุกไฟล์ | `modules/xendit-payout/request.ts` + `client.unit.spec.ts`, `workflows/affiliate/{affiliate-withdrawal,approve-affiliate-withdrawal}.ts` + unit, `api/affiliate/me/withdrawable/route.ts`, `tools/xendit-mock/server.mjs` + unit, `integration-tests/helpers/`, integration `affiliate-withdrawal-*`/`xendit-payout-*`, `apps/storefront/e2e/support/affiliate-payee.ts`, e2e `xp-8a`/`xp-8b`/`xp-9` (setup) | ~130 + ~260 test | AC-421 | KYC-2, KYC-3, **XP-N17** (`request.ts`/mock/helper ร่วม — ตัวหลัง sync) | — (e2e เดิมรันใน CI) |
-| KYC-6a | หน้า `/affiliate/register` ฟอร์มต้นแบบ (บัญชี + ประเภท + ข้อมูลส่วนตัว + ติดต่อ + terms) + ฟอร์มสมัคร LINE + หน้า `/affiliate/terms` + ลิงก์จาก login | `apps/storefront/src/app/[countryCode]/(main)/affiliate/{register,terms}/page.tsx`, `modules/affiliate/components/{register-form/**,auth-forms,line-register-form}`, `lib/forms/affiliate.ts`, `lib/data/affiliate-portal.ts`, Vitest, e2e | ~300 + ~120 test | AC-422 | KYC-3 | ✓ |
+| KYC-5 | **(เงิน — โอนได้จริง)** snapshot `recipient` + mapping ชื่อ/ที่อยู่ใน `toXenditPayoutRequest` + ประตูความครบใน withdrawable/POST/approve + mock บังคับ address (กฎ 21) + helper สร้าง profile ใน integration **และ e2e** (`e2e/support/affiliate-payee.ts`) แทนที่ setup เดิมทุกไฟล์ | `modules/xendit-payout/request.ts` + `client.unit.spec.ts`, `workflows/affiliate/{affiliate-withdrawal,approve-affiliate-withdrawal}.ts` + unit, `api/affiliate/me/withdrawable/route.ts`, `tools/xendit-mock/server.mjs` + unit, `integration-tests/helpers/`, integration `affiliate-withdrawal-*`/`xendit-payout-*`, `apps/storefront/e2e/support/affiliate-payee.ts`, e2e `xp-8a`/`xp-8b`/`xp-9` (setup) | ~130 + ~260 test | AC-421 | KYC-2, KYC-3, **XP-N17b** (`request.ts`/mock/helper ร่วม — ตัวหลัง sync) | — (e2e เดิมรันใน CI) |
+| KYC-6a | หน้า `/affiliate/register` ฟอร์มต้นแบบ (บัญชี + ประเภท + ข้อมูลส่วนตัว + ติดต่อ + terms) + ฟอร์มสมัคร LINE ส่ง body ใหม่ + หน้า `/affiliate/terms` + ลิงก์จาก login (backend ยังรับ body เดิม → e2e เดิมที่ยิง API ไม่แดง; e2e ที่กรอกฟอร์มเดิมปรับในแถวนี้หรือ 6a2) | `apps/storefront/src/app/[countryCode]/(main)/affiliate/{register,terms}/page.tsx`, `modules/affiliate/components/{register-form/**,auth-forms,line-register-form}`, `lib/forms/affiliate.ts`, `lib/data/affiliate-portal.ts`, Vitest, e2e | ~300 + ~120 test | AC-422 | KYC-3 | ✓ |
+| KYC-6a2 | ปิดช่วงเปลี่ยนผ่าน: ย้าย helper/test ที่สมัคร affiliate ทั้งหมดไป body ใหม่ (integration 11 ไฟล์, `e2e/support/affiliate.ts`, e2e ที่กรอกฟอร์มเดิมที่ 6a ยังไม่ย้าย, `sfui-21`/`sfui-baseline.json`) แล้ว backend ปฏิเสธ body เดิม (กฎ 18c) + แก้ spec 05 หัวข้อ API ของ register | `src/api/affiliate/validators.ts`, `integration-tests/helpers/` + integration `affiliate-{admin,attribution,auth,line,portal,program-product-ids,program-scope-replace}`, `core-80-normalize-email`, `core-81-lowercase-emails`, `line-link`, `line-signup-lock`, `apps/storefront/e2e/support/affiliate.ts` + e2e `affiliate-portal`, `affiliate-admin-*`, `admin-i18n-affiliate`, `sfui-11b/12c/23/26/26n/26o`, `line-8a/8b`, `line-n10`, `xp-8a` | ~20 + ~300 test (แทนค่า body — เกิน ~400 → แยก integration/e2e เป็นสอง PR) | AC-430 | KYC-6a | — (e2e เดิมรันใน CI) |
 | KYC-6b | component `PayeeAddressFields` (cascade) + `PayeeBankFields` ใส่ในหน้าสมัคร | `modules/affiliate/components/payee-fields/**` + Vitest, `register-form`, `lib/data/affiliate-portal.ts` (th-address, banks), e2e | ~220 + ~120 test | AC-423 | KYC-6a, KYC-1 | ✓ |
-| KYC-6c | หน้าโปรไฟล์แก้ข้อมูล + อัปโหลดเอกสาร (หน้าสมัครและโปรไฟล์) + `next.config` body limit + guard ใน layout (กฎ 19) + สถานะการตรวจ + ลิงก์ในการ์ดถอน | `app/[countryCode]/(main)/affiliate/{profile/page.tsx,layout.tsx}`, `modules/affiliate/components/{payee-form,payee-documents}/**`, `next.config.*`, `withdraw-card/{index.tsx,messages.ts}` + test, e2e | ~280 + ~150 test | AC-428 | KYC-6b, KYC-4, KYC-5 | ✓ |
+| KYC-6c1 | หน้าโปรไฟล์แก้ข้อมูล + อัปโหลดเอกสาร (หน้าสมัครและโปรไฟล์) + `next.config` body limit + สถานะการตรวจ + ลิงก์ในการ์ดถอน | `app/[countryCode]/(main)/affiliate/profile/page.tsx`, `modules/affiliate/components/{payee-form,payee-documents}/**`, `next.config.*`, `withdraw-card/{index.tsx,messages.ts}` + test, e2e | ~250 + ~130 test | AC-428 (ยกเว้นข้อ guard) | KYC-6b, KYC-4, KYC-5 | ✓ |
+| KYC-6c2 | guard กรอกช่อง * ก่อนใช้หน้าอื่น (กฎ 19) ใน layout — ก่อน push รัน e2e **ทุกไฟล์** ที่เข้า portal (helper ของ KYC-6a2 สร้างช่อง * ครบแล้ว; ไฟล์ที่สร้าง affiliate เองนอก helper ย้ายมาใช้ helper ในแถวนี้) | `app/[countryCode]/(main)/affiliate/layout.tsx`, `lib/data/affiliate-portal.ts`, e2e `kyc-6c-payee-profile.spec.ts` + e2e ที่สร้าง affiliate นอก helper | ~40 + ~120 test | AC-428 (ข้อ guard + "ทุกไฟล์ e2e ที่เข้า portal ผ่าน") | KYC-6c1, **KYC-6a2** | ✓ |
 | KYC-7a | admin drawer "Payee profile" (อ่าน) + route `GET /admin/affiliate/affiliates/:id/payee` + ปุ่มเปิดเอกสาร + i18n | `src/api/admin/affiliate/affiliates/[id]/payee/route.ts`, `src/admin/components/affiliate/payee-drawer.tsx` (ใหม่), `affiliates-table` (menuitem), `src/admin/lib/affiliate.ts`, i18n `ecom-affiliate` en/th, integration, e2e | ~220 + ~120 test | AC-424 | KYC-4 (∥ KYC-5/6) | ✓ |
 | KYC-7b1 | backend การตรวจ: verify/reject routes + workflow (lock + `expected_updated_at`) + `missing: verification` เข้าในประตูถอน + รีเซ็ตเมื่อแอดมินแก้ `payout_info` + helper e2e/integration verify | `src/workflows/affiliate/payee-verification.ts`, `src/api/admin/affiliate/affiliates/[id]/payee/{verify,reject}/route.ts`, admin `{middlewares,validators}.ts`, `workflows/affiliate/update-affiliate.ts`, `utils/payee-profile.ts`, helpers, integration | ~180 + ~200 test | AC-425 | KYC-5, KYC-7a | — |
-| KYC-7b2 | admin UI Verify/Reject + ป้าย Pending review ในตาราง + portal แสดงสถานะ/เหตุผล | `payee-drawer.tsx`, `affiliates-table`, `src/admin/lib/affiliate.ts`, i18n, `apps/storefront` profile (สถานะ — ถ้า KYC-6c ยังไม่ทำ), e2e | ~200 + ~120 test | AC-429 | KYC-7b1, KYC-6c | ✓ |
+| KYC-7b2 | admin UI Verify/Reject + ป้าย Pending review ในตาราง + portal แสดงสถานะ/เหตุผล | `payee-drawer.tsx`, `affiliates-table`, `src/admin/lib/affiliate.ts`, i18n, `apps/storefront` profile (แสดงสถานะ/เหตุผล), e2e | ~200 + ~120 test | AC-429 | KYC-7b1, KYC-6c1 | ✓ |
 | KYC-8 | เอกสาร ops: `production.md` — key `affiliate-kyc-` ห้ามผ่าน CDN + Cache-Control ของ `file-s3` + เพดาน body ที่ reverse proxy + go-live + webhook Xendit ต้องโดเมนจริง + static | `docs/ops/production.md`, `src/__tests__/xendit-ops-docs.unit.spec.ts` | ~50 + ~40 test | AC-426 | KYC-4 (∥ KYC-5..7) | — |
 | KYC-9 | (backlog — ไม่ใช่ประตู) ลบเอกสาร/ข้อมูลตามระยะเก็บ — ยังไม่มี AC | job + runbook | — | — | **Q-KYC-6** | — |
 
-ลำดับ: XP-N16 → XP-N17 (spec 12) · KYC-1 → KYC-2 → KYC-3 → KYC-4 → (KYC-5 ∥ KYC-6a ∥ KYC-7a ∥ KYC-8) → KYC-6b → KYC-6c → KYC-7b1 → KYC-7b2 → XP-11 รอบใหม่ ·
-ไฟล์ร่วม: `src/api/affiliate/middlewares.ts` (KYC-1/3/4 — ตามลำดับ), `modules/affiliate/errors.ts` (KYC-3/5/7b1), `lib/data/affiliate-portal.ts` (KYC-6a/6b/6c), `withdraw-card` (KYC-6c ↔ spec 12),
-`request.ts` + mock + e2e helper (KYC-5 ↔ XP-N16/N17 — ตัวหลัง sync แล้วรัน `client.unit.spec.ts` + `xendit-mock.unit.spec.ts` + e2e `xp-*`), migration ของ module `affiliate` (KYC-2 เท่านั้น)
-· **ประตูก่อน merge `feature/xendit-payout` → develop (Q-KYC-0 = ใช่ — spec 12 กฎ 21)**: KYC-1..KYC-8 ทุกแถว (ยกเว้น KYC-9) + XP-N16 + XP-N17 แล้ว XP-11 ผ่านด้วยชื่อ/ที่อยู่จาก profile
+ลำดับ: XP-N16 → XP-N17a → XP-N17b (spec 12) · KYC-1 → KYC-2 → KYC-3 → KYC-4 → (KYC-5 ∥ KYC-6a ∥ KYC-7a ∥ KYC-8) → KYC-6a2 → KYC-6b → KYC-6c1 → KYC-6c2 → KYC-7b1 → KYC-7b2
+→ XP-11 รอบใหม่ (KYC-7b2 ต้องหลัง KYC-6c1 — สถานะในหน้าโปรไฟล์) ·
+ไฟล์ร่วม: `src/api/affiliate/middlewares.ts` (KYC-1/3/4 — ตามลำดับ), `modules/affiliate/errors.ts` (KYC-3/5/7b1), `lib/data/affiliate-portal.ts` (KYC-6a/6b/6c1/6c2), `withdraw-card` (KYC-6c1 ↔ spec 12),
+`src/api/affiliate/validators.ts` + helper สมัคร (KYC-3 ↔ KYC-6a2), `e2e/support/affiliate.ts` (KYC-6a2 ↔ KYC-6c2 ↔ KYC-5 helper payee),
+`request.ts` + mock + e2e helper (KYC-5 ↔ XP-N16/N17a/b — ตัวหลัง sync แล้วรัน `client.unit.spec.ts` + `xendit-mock.unit.spec.ts` + e2e `xp-*`), migration ของ module `affiliate` (KYC-2 เท่านั้น)
+· **ประตูก่อน merge `feature/xendit-payout` → develop (Q-KYC-0 = ใช่ — spec 12 กฎ 21)**: KYC-1..KYC-8 ทุกแถว (ยกเว้น KYC-9) + XP-N16 + XP-N17a/b แล้ว XP-11 ผ่านด้วยชื่อ/ที่อยู่จาก profile
 
 ## Open questions (เรียงตามที่ block งาน)
-1. **Q-KYC-9 ตีความ Q-KYC-4 = ค** (block กฎ 19 ใน KYC-6c): (ก) บังคับเฉพาะช่อง * + terms ก่อนเข้าหน้าอื่น; ที่อยู่/บัญชี/เอกสารเพิ่มภายหลัง (ถอนไม่ได้จนครบ + verified) (ข) บังคับครบทุกส่วนรวมเอกสาร
+1. **Q-KYC-9 ตีความ Q-KYC-4 = ค** (block กฎ 19 ใน KYC-6c2): (ก) บังคับเฉพาะช่อง * + terms ก่อนเข้าหน้าอื่น; ที่อยู่/บัญชี/เอกสารเพิ่มภายหลัง (ถอนไม่ได้จนครบ + verified) (ข) บังคับครบทุกส่วนรวมเอกสาร
    ก่อนเข้าหน้าอื่น — **แนะนำ (ก)** (ตรงกับ "เพิ่มภายหลังได้" ของต้นแบบ)
 2. **Q-KYC-11 แอดมินแก้ `payout_info` หลังมี self-service** (block KYC-7b1): (ก) แก้ได้ และต้อง verify ใหม่ตามกฎ 20 (ข) แอดมินแก้ไม่ได้ (ปิด drawer เหลืออ่าน) — **แนะนำ (ก)**
 3. **Q-KYC-10 อีเมลติดต่อ** (ไม่ block): ค่าเริ่มต้นในฟอร์ม = อีเมลบัญชี แก้ได้ — **แนะนำ ใช่**

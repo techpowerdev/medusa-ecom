@@ -105,7 +105,7 @@ Payout
 - Store (public): `GET /store/affiliate/r/:code?to=/path` → ตั้ง cookie, 302 ไปยัง path
 - Affiliate portal (actor `affiliate`, `authenticate("affiliate", ["session","bearer"])`):
   `POST /affiliate/register` (หลัง `/auth/affiliate/emailpass/register`; `allowUnregistered: true`;
-  body = `{ name, code }` เท่านั้น; สร้าง affiliate สถานะ `pending` และตั้ง `app_metadata.affiliate_id`;
+  body = `{ name, code }` เท่านั้น (**branch `feature/xendit-payout`: เปลี่ยนเป็น body ของฟอร์มสมัครตาม spec 13 กฎ 18 — ช่วงเปลี่ยนผ่านรับทั้งสองแบบจน KYC-6a2**); สร้าง affiliate สถานะ `pending` และตั้ง `app_metadata.affiliate_id`;
   ถ้า token มี `actor_id` แล้ว → 400), `GET /affiliate/me`,
   `GET /affiliate/me/programs?limit&offset` (โปรแกรม published ที่ active/upcoming; paging: `limit` ≤ 100 ค่าเริ่มต้น 50, เกิน 100 → 400; response มี `count`, `limit`, `offset`),
   `GET /affiliate/me/earnings?from&to`,

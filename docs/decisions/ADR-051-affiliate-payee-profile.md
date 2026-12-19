@@ -7,7 +7,7 @@ branch: `feature/xendit-payout` (เงื่อนไขของการโ�
 ## บริบท
 - XP-11 (Xendit test mode จริง 2026-12-20): `POST /v3/payouts` ได้ 400 `API_VALIDATION_ERROR` ทุกครั้งที่ `recipient.address` มีแค่ `{ country: "TH" }` — ต้องมี `city` + `street_line_1`;
   เติมที่อยู่แล้ว SWIFT `KASITHBK`/`SICOTHBK` → SUCCEEDED ใน ~3 นาที → **โอนผ่าน Xendit ไม่ได้เลยถ้าไม่มีที่อยู่จริงของผู้รับ**
-- `toXenditPayoutRequest` (`modules/xendit-payout/request.ts:118-120`) เดา `given_name`/`surname` จากการแยก `account_name` ด้วยช่องว่าง (ผิดเมื่อมีคำนำหน้า/ชื่อคำเดียว)
+- `toXenditPayoutRequest` (`modules/xendit-payout/request.ts:125-127` ที่ head `25ff1569`) เดา `given_name`/`surname` จากการแยก `account_name` ด้วยช่องว่าง (ผิดเมื่อมีคำนำหน้า/ชื่อคำเดียว)
 - owner (2026-12-20) เลือก "ก: เก็บที่อยู่จริงของ affiliate" และให้เก็บข้อมูลครบตามฟอร์มต้นแบบ "สมัครสมาชิกโปรแกรม KhumKha Affiliate":
   ประเภทบัญชี (บุคคลธรรมดา/นิติบุคคล — ทำเฉพาะบุคคลธรรมดา แต่ขยายได้), ชื่อ-นามสกุลตามบัตร*, เลขบัตรประชาชน, ที่อยู่ตามบัตร (จังหวัด → อำเภอ → ตำบล → รหัสไปรษณีย์),
   รูปบัตรประชาชน, เบอร์โทร* (+66), อีเมลติดต่อ*, บัญชีธนาคาร (ชื่อบัญชี, ธนาคาร, เลขที่, รูปสมุดบัญชี), checkbox ยอมรับข้อตกลงโปรแกรม
@@ -27,11 +27,13 @@ branch: `feature/xendit-payout` (เงื่อนไขของการโ�
 ### D2 บัญชีธนาคารอยู่ที่ `payout_info` เดิม (ไม่ซ้ำใน profile)
 - ส่วน "บัญชีธนาคาร" ของฟอร์มเขียน `payout_info` แบบ `BANK_ACCOUNT` (แทนที่ทั้งก้อน — spec 12 กฎ 23) ผ่าน workflow เดียวกับ profile
   → `isXenditPayoutReady`, snapshot `destination`, mask และ test ของ spec 12 ใช้ต่อได้ไม่ต้องรื้อ; profile เก็บเฉพาะรูปสมุดบัญชี
-- PromptPay ถูกตัดทั้งระบบ (owner 2026-12-20 Q-KYC-3 = ข — spec 12 กฎ 41, XP-N17) → `payout_info` เป็นบัญชีธนาคารอย่างเดียว; แอดมินยังแก้ใน drawer ได้ แต่ต้อง verify ใหม่ (spec 13 กฎ 20)
+- ปลายทางถอนแบบ PromptPay ถูกตัด (owner 2026-12-20 Q-KYC-3 = ข — spec 12 กฎ 41, XP-N17a/b; PromptPay ของ checkout ลูกค้าผ่าน Stripe ไม่เกี่ยว) → `payout_info` เป็นบัญชีธนาคารอย่างเดียว; แอดมินยังแก้ใน drawer ได้ แต่ต้อง verify ใหม่ (spec 13 กฎ 20)
 
 ### D2b ฟอร์มสมัครเดียว (owner 2026-12-20 Q-KYC-1 = ข)
-- `POST /affiliate/register` รับช่อง * ของ profile (+ ที่อยู่/บัญชีถ้ามี) และ workflow สมัครสร้าง `affiliate` + profile (+ `payout_info`) ก่อน `setAuthAppMetadataKeyStep` (step สุดท้ายตามเดิม);
-  `Affiliate.name` = ชื่อ + นามสกุล (ไม่รับ `name` ใน body); เอกสารอัปโหลดหลังได้ token; แก้ภายหลังในหน้าโปรไฟล์
+- `POST /affiliate/register` รับช่อง * ของ profile (+ ที่อยู่/บัญชีถ้ามี) และ workflow สมัคร (`src/workflows/create-affiliate-account.ts`) สร้าง `affiliate` + profile (+ `payout_info`)
+  ก่อน `setAuthAppMetadataKeyStep` (step สุดท้ายตามเดิม); `Affiliate.name` = ชื่อ + นามสกุล; เอกสารอัปโหลดหลังได้ token; แก้ภายหลังในหน้าโปรไฟล์
+- **ช่วงเปลี่ยนผ่าน** (session หลัก 2026-12-20, review #898 รอบสอง): KYC-3 รับทั้ง body เดิม `{ name, code }` (affiliate ไม่มี profile) และ body ใหม่ → test 11 ไฟล์ integration + e2e ที่สมัครแบบเดิม
+  ไม่แดงระหว่างทาง; KYC-6a2 ย้าย helper/test ไป body ใหม่แล้วปิด body เดิม; guard กรอกก่อนใช้หน้าอื่น (KYC-6c2) ทำหลัง 6a2 เท่านั้น
 - ชื่อ-นามสกุลเก็บและกรอกแยกสองช่อง (owner อนุมัติ 2026-12-20 — ต่างจากต้นแบบที่มีช่องเดียว)
 
 ### D2c การตรวจของแอดมิน (owner 2026-12-20 Q-KYC-2 = ก)
@@ -60,6 +62,6 @@ branch: `feature/xendit-payout` (เงื่อนไขของการโ�
 ## ผลที่ตามมา
 - module `affiliate` มี model เพิ่ม 1 ตัว + migration; `MedusaService({ …, AffiliatePayeeProfile })` (key ตรงชื่อ model + test `query.graph` — CLAUDE.md)
 - portal เปิด route เขียนข้อมูลของตัวเอง → spec 05 Q5/Q6 และ Out of scope ของ spec 12 แก้แล้วใน PR spec 13 (owner Q-KYC-1 = ข)
-- body ของ `POST /affiliate/register` เปลี่ยน (ไม่มี `name`) → test เดิมของ spec 05 (AC-12/15/16/53/54) ปรับใน KYC-3/KYC-6a; affiliate เดิมกรอกช่อง * ที่หน้าโปรไฟล์ก่อนใช้หน้าอื่น (spec 13 กฎ 19)
+- body ของ `POST /affiliate/register` เปลี่ยน (ไม่มี `name`) → test เดิมของ spec 05 (AC-12/15/16/53/54) และทุก test ที่สมัคร affiliate ย้ายใน KYC-6a2 (AC-430); affiliate เดิมกรอกช่อง * ที่หน้าโปรไฟล์ก่อนใช้หน้าอื่น (spec 13 กฎ 19)
 - payout `processing` ในเครื่องที่ `destination` ไม่มี `recipient` (ข้อมูลทดสอบก่อนนี้) → แปลง request ไม่ได้ = ถาวร (`invalid_request`) — ไม่มีข้อมูลจริงเพราะ branch ยังไม่ deploy
 - ความเสี่ยงบัญชีถูกยึดแล้วเปลี่ยนบัญชีรับเงิน: กันด้วยการล็อกแก้ระหว่างมีคำขอค้าง (spec 13 กฎ 11) + การตรวจใหม่ทุกครั้งที่แก้ (D2c)
