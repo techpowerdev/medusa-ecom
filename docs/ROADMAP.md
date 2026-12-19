@@ -93,7 +93,7 @@ Q-KYC-2 = ก (แอดมิน verify ก่อนถอน), Q-KYC-3 = ข (
 | XP-N15 | toast เกินเพดานของ admin แสดงเงินด้วย `getLocaleAmount` + error portal ไม่ตัด "ตรวจ / สอบ" ข้ามบรรทัดที่ 375 — AC-415 (ไม่ใช่ประตู) | XP-N14 | ✓ | ☑ |
 | XP-N16 | **(เงิน)** PromptPay ส่ง `routing_value_1` = เลขปลายทาง (ไม่ใช่ `TH_PROMPTPAY`) + log `errors[]` ของ Xendit ที่กรองแล้ว + mock ตามของจริง — AC-416 (เสนอเป็นประตู — รอ session หลัก/owner) | XP-N14 | — | ☑ |
 | XP-N17 | **(เงิน)** ตัดปลายทางถอน PromptPay ฝั่ง backend + mock + static (spec 12 กฎ 41, AC-427 — ประตู; checkout PromptPay ของ Stripe คงอยู่) | XP-N16 | — | ☑ |
-| XP-N18 | ตัดปลายทางถอน PromptPay ฝั่ง admin drawer + portal + e2e (กฎ 41, AC-427 — ประตู) | XP-N17 | ✓ | ☐ |
+| XP-N18 | ตัดปลายทางถอน PromptPay ฝั่ง admin drawer + portal + e2e (กฎ 41, AC-427 — ประตู) | XP-N17 | ✓ | ☑ |
 | KYC-1 | dataset ที่อยู่ไทย (ADR-053) + `GET /affiliate/th-address` + สิทธิ์ `pending` — spec 13, AC-417 | ADR-053, PR spec 13 | — | ☐ |
 | KYC-2 | model `AffiliatePayeeProfile` (+ `verification_status`) + validator + `getPayeeMissing` + redact — AC-418 | ADR-051, KYC-1 | — | ☐ |
 | KYC-3 | สมัครด้วย body ใหม่ (ยังรับ body เดิมช่วงเปลี่ยนผ่าน) + `GET/POST /affiliate/me/payee` + lock + รีเซ็ตการตรวจ + บัญชี → `payout_info` — AC-419 | KYC-2 | — | ☐ |
