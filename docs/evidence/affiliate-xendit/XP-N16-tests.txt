@@ -1,0 +1,78 @@
+XP-N16 (spec 12 กฎ 39, AC-416) — PromptPay routing_value_1 = เลขปลายทาง + log errors[] ของ Xendit ที่กรองแล้ว + mock ตามของจริง
+รันในเครื่อง 2026-12-20 (Node 22, mock เท่านั้น — ไม่เรียก Xendit จริง)
+
+== RED (ก่อนแก้โค้ด): unit client.unit.spec.ts + xendit-mock.unit.spec.ts ==
+      ✕ AC-416: 400 ที่มี errors[] → log xendit_payout_create_failed มีข้อความที่กรองแล้ว ไม่มีค่าบัญชี; error message ไม่มี errors
+      ✕ AC-416: errors[] เกิน 5 ข้อ → log 5 ข้อแรก; ไม่มี errors/ไม่ใช่ array → ไม่มี errors= ใน log (1 ms)
+    ✕ AC-416 MOBILE_NO routing_value_1 "TH_PROMPTPAY" (รูปแบบเดิม) → 400 API_VALIDATION_ERROR errors[] ข้อความจริง และไม่บันทึก (1 ms)
+    ✕ AC-416 NATIONAL_ID routing_value_1 "TH_PROMPTPAY" (รูปแบบเดิม) → 400 API_VALIDATION_ERROR errors[] ข้อความจริง และไม่บันทึก (1 ms)
+    ✕ AC-416 NATIONAL_ID routing_value_1 ตัวเลขแต่ไม่เท่ากับ account_number → 400 errors[] ข้อความจริง (1 ms)
+    ✕ AC-416 PromptPay MOBILE_NO ที่มี - หรือช่องว่าง → account_number = routing_value_1 = ตัวเลขล้วน (1 ms)
+    ✕ AC-416 PromptPay MOBILE_NO ที่ไม่ใช่ตัวเลขล้วน → throw rejected invalid_request ก่อนยิง และ message ไม่มีค่าปลายทาง
+    ✕ AC-416 PromptPay MOBILE_NO: routing_type_1 = account type, routing_value_1 = account_number (ตัวเลขล้วน), ไม่มี bank (2 ms)
+    ✕ AC-416 PromptPay NATIONAL_ID ที่มี - หรือช่องว่าง → account_number = routing_value_1 = ตัวเลขล้วน
+    ✕ AC-416 PromptPay NATIONAL_ID ที่ไม่ใช่ตัวเลขล้วน → throw rejected invalid_request ก่อนยิง และ message ไม่มีค่าปลายทาง
+    ✕ AC-416 PromptPay NATIONAL_ID: routing_type_1 = account type, routing_value_1 = account_number (ตัวเลขล้วน), ไม่มี bank
+    ✕ AC-416 error validation ทุกแบบคืน errors[] เป็น array ของ string (รูปแบบเดียวกับ Xendit) ไม่มีค่าที่ส่ง (1 ms)
+    ✕ ขาด field บังคับ payout_details → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ payout_details.destination_amount → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ payout_details.destination_currency → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ payout_details.source_currency → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ purpose_code → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.account_details → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.account_details.account_country → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✕ ขาด field บังคับ recipient.account_details.account_holder_name → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.account_details.account_number → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.account_details.currency → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.account_details.routing_type_1 → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.account_details.routing_value_1 → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.address → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✕ ขาด field บังคับ recipient.given_name → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.relationship → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.surname → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ recipient.type → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+    ✕ ขาด field บังคับ reference_id → 400 API_VALIDATION_ERROR และไม่บันทึก (2 ms)
+    ✕ ขาด field บังคับ source_of_fund → 400 API_VALIDATION_ERROR และไม่บันทึก (1 ms)
+Tests:       32 failed, 113 passed, 145 total
+(ขาด field บังคับ ×20 ล้มเพราะ mock เดิมคืน errors เป็น object { path } ไม่ใช่ string)
+
+== RED (integration): affiliate-withdrawal-approve.spec.ts กับ mock ใหม่ + request.ts เดิม ==
+      ✕ PromptPay สุทธิ ฿1,000,000 → แอดมินเปลี่ยนเป็นธนาคาร → approve 400 ABOVE_MAXIMUM (คง requested, ไม่เรียก Xendit); เปลี่ยนกลับ → 200 processing (279 ms)
+Tests:       1 failed, 16 passed, 17 total
+    Expected: 200 / Received: 400
+xendit_payout_create_failed ref=<payout> kind=rejected reason=http status=400 error_code=API_VALIDATION_ERROR errors=[\"MOBILE_NO routing value must contain only digits\"]
+
+== GREEN: unit (หลัง merge origin/feature/xendit-payout 8eb3346b) ==
+    ✓ AC-416 MOBILE_NO routing_value_1 "TH_PROMPTPAY" (รูปแบบเดิม) → 400 API_VALIDATION_ERROR errors[] ข้อความจริง และไม่บันทึก (9 ms)
+    ✓ AC-416 NATIONAL_ID routing_value_1 "TH_PROMPTPAY" (รูปแบบเดิม) → 400 API_VALIDATION_ERROR errors[] ข้อความจริง และไม่บันทึก (6 ms)
+    ✓ AC-416 NATIONAL_ID routing_value_1 ตัวเลขแต่ไม่เท่ากับ account_number → 400 errors[] ข้อความจริง (8 ms)
+    ✓ AC-416 MOBILE_NO routing_value_1 = account_number (ตัวเลขล้วน) → 200 ACCEPTED → SUCCEEDED (ไม่บังคับ address.city/street_line_1) (10 ms)
+    ✓ AC-416 NATIONAL_ID routing_value_1 = account_number (ตัวเลขล้วน) → 200 ACCEPTED → SUCCEEDED (ไม่บังคับ address.city/street_line_1) (12 ms)
+    ✓ AC-416 error validation ทุกแบบคืน errors[] เป็น array ของ string (รูปแบบเดียวกับ Xendit) ไม่มีค่าที่ส่ง (5 ms)
+      ✓ AC-416: 400 ที่มี errors[] → log xendit_payout_create_failed มีข้อความที่กรองแล้ว ไม่มีค่าบัญชี; error message ไม่มี errors
+      ✓ AC-416: errors[] เกิน 5 ข้อ → log 5 ข้อแรก; ชื่อไทย/ไม่ใช่ string → [redacted]; ไม่ใช่ array → ไม่มี errors= ใน log
+    ✓ AC-416 PromptPay MOBILE_NO: routing_type_1 = account type, routing_value_1 = account_number (ตัวเลขล้วน), ไม่มี bank
+    ✓ AC-416 PromptPay NATIONAL_ID: routing_type_1 = account type, routing_value_1 = account_number (ตัวเลขล้วน), ไม่มี bank
+    ✓ AC-416 PromptPay MOBILE_NO ที่มี - หรือช่องว่าง → account_number = routing_value_1 = ตัวเลขล้วน
+    ✓ AC-416 PromptPay NATIONAL_ID ที่มี - หรือช่องว่าง → account_number = routing_value_1 = ตัวเลขล้วน (1 ms)
+    ✓ AC-416 PromptPay MOBILE_NO ที่ไม่ใช่ตัวเลขล้วน → throw rejected invalid_request ก่อนยิง และ message ไม่มีค่าปลายทาง
+    ✓ AC-416 PromptPay NATIONAL_ID ที่ไม่ใช่ตัวเลขล้วน → throw rejected invalid_request ก่อนยิง และ message ไม่มีค่าปลายทาง
+Test Suites: 2 passed, 2 total
+Tests:       145 passed, 145 total
+
+== GREEN: integration ทีละไฟล์ ==
+integration-tests/http/affiliate-withdrawal-approve.spec.ts
+Tests:       17 passed, 17 total
+integration-tests/http/affiliate-withdrawal-request.spec.ts
+Tests:       34 passed, 34 total
+
+== backend test:unit ทั้งชุด (ก่อน merge #896 — #896 ไม่แตะไฟล์ของ task นี้) ==
+Test Suites: 177 passed, 177 total
+Tests:       3558 passed, 3558 total
+
+== pnpm lint && pnpm typecheck (ก่อนและหลัง merge origin/feature/xendit-payout) ==
+exit 0 ทั้งสองครั้ง
+
+== storefront test:e2e:unit evidence (evidence-rules/budget) ==
+31 passed
