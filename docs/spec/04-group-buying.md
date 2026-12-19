@@ -1214,7 +1214,7 @@ none
 
 ## Follow-up GB-N8 (2026-12-19 — ช่องวันที่ใน body ของ admin group buy รับเฉพาะวันเวลา ISO)
 Status: accepted (owner ตอบ Q-AFN7-1 = (ก) 2026-12-19 ใน spec 05 หัวข้อ "Follow-up AF-N7" — base `develop`) · ต่อจากกฎข้อ 60, AC-234 · **AC-406** (สูงกว่าทุก branch ณ วันเปิด: develop AC-405,
-`feature/xendit-payout` AC-404; feature branch ใช้ AC-407 ขึ้นไป) · ตรวจบน develop `4d71fc02`
+`feature/xendit-payout` AC-404; feature branch ใช้ AC-407 ขึ้นไป) · ตรวจบน develop `d0c11f52`
 ที่มา: `src/api/admin/group-buy/validators.ts:30–31` (`AdminCreateGroupBuyCampaign`) ยังใช้ `z.coerce.date()` — `starts_at: z.coerce.date().nullish()`, `ends_at: z.coerce.date()`
 → `0`/`true`/ตัวเลขผ่านเป็นวันที่ (1970) และ `ends_at: null` ผ่านเป็น epoch (`new Date(null)`) — สร้างแคมเปญ `draft` ที่ `ends_at` 1970 ได้ 200 (activate ไม่ได้ตามกฎข้อ 10 แต่ข้อมูลเสีย);
 `starts_at: 0` ได้วันเริ่ม 1970 (= เริ่มแล้ว) แทนที่จะ 400

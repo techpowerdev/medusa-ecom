@@ -918,7 +918,7 @@ Out of scope: บังคับส่ง `expected_updated_at` (ไม่ส่
 
 ## Follow-up AF-N7 (2026-12-19 — ช่องวันที่ใน body ของ admin affiliate รับเฉพาะวันเวลา ISO)
 Status: draft (owner ตอบ Q-AFN6-1 = (ก) 2026-12-19 — base `develop`) · ต่อจากกฎ 59, AC-398 (AC-405 สงวนไว้ — สูงกว่าทุก branch ณ วันเปิด:
-develop AC-398, `feature/xendit-payout` AC-404; feature branch ใช้ AC-406 ขึ้นไป)
+develop AC-398, `feature/xendit-payout` AC-404; feature branch ใช้ AC-407 ขึ้นไป — AC-406 = GB-N8 spec 04)
 ที่มา: `src/api/admin/affiliate/validators.ts` (develop `4d71fc02`) ยังใช้ `z.coerce.date()` กับ body 4 ช่อง — `starts_at`/`ends_at` ของ `programFields` (บรรทัด 39–40;
 ใช้ทั้ง `AdminCreateAffiliateProgram` บรรทัด 50 และ `AdminUpdateAffiliateProgram` บรรทัด 59 ผ่าน `.partial()`) และ `period_from`/`period_to` ของ `AdminCreatePayout`
 (บรรทัด 130–131) → `null`/`0`/`false` ผ่านเป็น epoch 1970 และตัวเลขใดๆ เป็นวันที่ (เช่นสร้างโปรแกรม `starts_at: null` ได้ window เริ่ม 1970; แก้โปรแกรม `starts_at: null`
