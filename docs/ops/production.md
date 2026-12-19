@@ -266,7 +266,7 @@ affiliate กดขอถอนค่าคอมเองใน portal → แ�
 env ทดสอบเท่านั้น:
 - `XENDIT_API_BASE_URL` (ค่าเริ่มต้น `https://api.xendit.co`) — ชี้ไป Xendit จำลอง (`tools/xendit-mock`) ของ CI/ในเครื่อง; **ห้ามตั้งบน staging/prod** ที่ใช้ Xendit จริง
   (production ที่ตั้งโดยไม่มี `ALLOW_TEST_PROVIDERS=true` = บูตไม่ขึ้น และ `check:go-live` ล้มเมื่อมีค่า — กฎ 20)
-- `XENDIT_HTTP_TIMEOUT_MS` (ค่าเริ่มต้น 15000) — timeout ของ HTTP ไป Xendit ใช้ใน test ที่จำลอง timeout; prod ไม่ต้องตั้ง (timeout = ผลไม่แน่ชัด กฎ 11)
+- `XENDIT_HTTP_TIMEOUT_MS` (ค่าเริ่มต้นและเพดาน 15000 — ตั้งได้ไม่เกิน 15000 ค่าที่มากกว่าถูกตัดเหลือ 15000 เพื่อให้ ttl ของ lock ครอบเวลาเรียก Xendit) — timeout ของ HTTP ไป Xendit ใช้ใน test ที่จำลอง timeout; prod ไม่ต้องตั้ง (timeout = ผลไม่แน่ชัด กฎ 11)
 
 ค่าธรรมเนียมถอน**ไม่ใช่ env** — ตั้งในหน้า admin (หัวข้อถัดไป); key/token ทั้งหมดมาจาก secret manager เท่านั้น ห้ามลง repo/ticket
 
@@ -354,23 +354,25 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
 #### ล้าง `xendit_conflict_at` (Q-XP-8)
 ทางเดียวที่ปลดการกันของ payout ที่เคยได้ 409 (owner Q-XP-8 = ก — ไม่มี API) ใช้**เฉพาะเมื่อ Xendit support ยืนยันเป็นลายลักษณ์อักษร**ว่าไม่มีรายการของ reference_id = payout id; ทีมพัฒนาทำใน DB ตรงทีละแถว:
 1. เปิด ticket ก่อนทำ: payout id, เลขเคสของ Xendit + หลักฐานคำยืนยัน, ผู้ทำ และค่าก่อนแก้ (`status`, `xendit_payout_id`, `xendit_conflict_at`, `resend_stopped_at` จาก `GET /admin/affiliate/payouts/<payout_id>`)
-2. รัน SQL นี้ทีละ payout:
+2. รัน SQL นี้ทีละ payout (block นี้ไม่มี `COMMIT` — วางทั้ง block ใน psql แล้ว transaction ยังเปิดอยู่):
    ```sql
    BEGIN;
    UPDATE affiliate_payout SET xendit_conflict_at = NULL
    WHERE id = '<payout_id>' AND method = 'xendit' AND status = 'processing' AND xendit_payout_id IS NULL
      AND xendit_conflict_at IS NOT NULL AND resend_stopped_at IS NOT NULL;
-   -- ต้องได้ UPDATE 1 จึง COMMIT
+   ```
+   ตรวจผลที่ psql ตอบ: ต้องได้ `UPDATE 1` จึงรัน block ถัดไป:
+   ```sql
    COMMIT;
    ```
-   ต้องได้ `UPDATE 1` จึง `COMMIT`; ได้ `UPDATE 0` → `ROLLBACK` แล้วหยุด ตรวจสถานะ payout ใหม่ (อาจถูกผูก id/เปลี่ยนสถานะ หรือ `resend_stopped_at` ว่าง) ก่อนทำอะไรต่อ
+   ได้ `UPDATE 0` → `ROLLBACK` แล้วหยุด ตรวจสถานะ payout ใหม่ (อาจถูกผูก id/เปลี่ยนสถานะ หรือ `resend_stopped_at` ว่าง) ก่อนทำอะไรต่อ
    **ห้ามล้าง `resend_stopped_at`** (ล้างแล้ว job กลับมาส่งคำสั่งซ้ำ) และห้ามแก้ column อื่น
 3. ยืนยันด้วย `GET /admin/affiliate/payouts/<payout_id>`: `xendit_conflict_at` = `null`, `resend_stopped_at` ค่าเดิม, `status` = `processing` แล้วบันทึกค่าหลังแก้ใน ticket
 4. แอดมินจึงใช้ `{ "not_found_at_xendit": true }` ตามข้อ 2 ของ runbook ข้างบน
 
 ### ข้อจำกัดที่ ops ต้องรู้
-- lock ต่อ payout มี ttl 30 วิ — ถ้า Xendit ตอบช้ามาก lock อาจหมดก่อน workflow จบ (กันซ้ำชั้นถัดไปด้วย idempotency key = payout id); webhook ที่ชน lock ได้ 503 แล้ว Xendit ส่งซ้ำเอง
-- job อ่านทีละไม่เกิน 100 รายการต่อรอบ เรียงรายการที่ไม่ขยับนานที่สุดก่อน — ถ้ามีรายการที่ `GET` ล้มถาวรเกิน 100 รายการ (log `xendit_payout_reconcile_skipped payout=<id> error=<ชื่อ>` ซ้ำทุกรอบ) รายการใหม่จะไม่ถูกตาม → ตรวจ key/สถานะ Xendit
+- lock ต่อ payout ของ workflow ที่เรียก Xendit (อนุมัติ, ส่งซ้ำ, resolve, ตามสถานะ) มี ttl 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) ครอบ รอ lock + เรียก Xendit 2 ครั้งที่ timeout เพดาน + เผื่อ (ไม่ต่ออายุ — กันซ้ำชั้นถัดไปด้วย idempotency key = payout id); webhook ที่ชน lock ได้ 503 แล้ว Xendit ส่งซ้ำเอง — process ตายขณะถือ lock → webhook ได้ 503 นานสุด 90 วิ แล้ว Xendit ส่งซ้ำเอง
+- job อ่านทีละไม่เกิน 100 รายการต่อรอบ เรียงรายการที่ยังไม่เคยตรวจก่อน แล้วตามเวลาที่ตรวจล่าสุด (`reconcile_checked_at` — กฎ 29 spec 12) รายการที่ `GET` ล้มจะถูกบันทึกเวลาตรวจแล้วไปต่อท้ายคิว จึงไม่บังรายการใหม่ แต่ถ้ามีรายการล้มจำนวนมาก แต่ละรายการจะถูกตามช้าลง — log `xendit_payout_reconcile_skipped payout=<id> error=<ชื่อ>` ซ้ำทุกรอบสำหรับรายการเดิม → ตรวจ key/สถานะ Xendit
 - ย้อน migration ของ module `affiliate` (`Migration20261218191237`) ล้มถ้ามี payout สถานะใหม่ (`requested`/`processing`/`failed`/`rejected`/`reversed`) เพราะ `down()` คืน check constraint `draft`/`paid` — ห้ามย้อนหลังเปิดถอนผ่าน Xendit แล้ว (ย้อนโค้ดได้แต่คง schema)
 
 ## Go-live checklist

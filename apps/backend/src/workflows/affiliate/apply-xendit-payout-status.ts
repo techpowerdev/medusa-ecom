@@ -16,7 +16,7 @@ import type XenditPayoutModuleService from "../../modules/xendit-payout/service"
 import type { XenditPayout } from "../../modules/xendit-payout/service"
 import { getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
 import { withdrawalLockKey } from "./affiliate-withdrawal"
-import { alertDuplicateRisk } from "./approve-affiliate-withdrawal"
+import { alertDuplicateRisk, XENDIT_PAYOUT_LOCK_TTL_S } from "./approve-affiliate-withdrawal"
 
 // spec 12 XP-6a (กฎ 12c, 13, 14; ADR-050 D5): นำสถานะจาก Xendit มาใช้กับ payout — ผู้เรียก: webhook (และ job/resolve ของ XP-7)
 // สถานะตัดสินจาก GET เท่านั้น (ไม่ใช่ payload) และ **ไม่มี create** ในทางนี้ (กฎ 12c); ตรวจทั้งหมดก่อนเขียน
@@ -361,8 +361,8 @@ export const applyXenditPayoutStatusWorkflow = createWorkflow(
     const affiliateId = getAffiliatePayoutAffiliateStep({ id: input.payout_id })
     const affiliateKey = transform({ affiliateId }, ({ affiliateId }) => withdrawalLockKey(affiliateId))
     const paidKey = transform({ input }, ({ input }) => payoutPaidLockKey(input.payout_id))
-    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
-    acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
+    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: XENDIT_PAYOUT_LOCK_TTL_S }).config({ name: "acquire-affiliate-payout-lock" })
+    acquireLockStep({ key: paidKey, timeout: 5, ttl: XENDIT_PAYOUT_LOCK_TTL_S }).config({ name: "acquire-affiliate-payout-paid-lock" })
 
     const xendit = fetchXenditPayoutStep({ xendit_payout_id: input.xendit_payout_id })
     const link = linkXenditPayoutIdStep({ payout_id: input.payout_id, xendit })

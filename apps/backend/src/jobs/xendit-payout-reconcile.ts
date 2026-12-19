@@ -17,7 +17,7 @@ import { resendXenditPayoutWorkflow } from "../workflows/affiliate/resend-xendit
 export const XENDIT_RECONCILE_STALE_MS = 10 * 60_000
 /** กฎ 15: processing นานกว่านี้นับจาก approved_at → alert stuck */
 export const XENDIT_PAYOUT_STUCK_MS = 48 * 60 * 60_000
-/** ต่อรอบ (ทุก 15 นาที) — ถอนได้ทีละคำขอต่อ affiliate จึงไม่ควรถึง; ที่เหลือรอบหน้า (เรียง updated_at เก่าก่อน) */
+/** stale ต่อรอบ (ทุก 15 นาที) — ที่เหลือรอบหน้า (เรียง reconcile_checked_at: ไม่เคยตรวจก่อน แล้วตรวจนานสุดก่อน — กฎ 29); stuck ไล่ทีละ batch จนครบ */
 export const XENDIT_RECONCILE_BATCH = 100
 
 type ProcessingPayout = {
@@ -27,14 +27,21 @@ type ProcessingPayout = {
   xendit_payout_id: string | null
   xendit_status: string | null
   resend_stopped_at: Date | null
+  approved_at: Date | null
 }
+
+export type ReconcileXenditPayoutsOptions = { /** ค่าเริ่มต้น XENDIT_RECONCILE_BATCH — test ใช้ค่าเล็ก */ batch?: number }
 
 const errorName = (error: unknown) => {
   const e = error as { code?: unknown; name?: unknown } | undefined
   return String(e?.code ?? e?.name ?? "unknown")
 }
 
-export async function reconcileXenditPayouts(container: MedusaContainer, now: Date = new Date()): Promise<void> {
+export async function reconcileXenditPayouts(
+  container: MedusaContainer,
+  now: Date = new Date(),
+  { batch = XENDIT_RECONCILE_BATCH }: ReconcileXenditPayoutsOptions = {}
+): Promise<void> {
   // กฎ 19: ไม่ตั้ง XENDIT_SECRET_KEY = ไม่มี module → ไม่มีอะไรให้ตาม
   if (!container.hasRegistration(XENDIT_PAYOUT_MODULE)) {
     return
@@ -42,7 +49,7 @@ export async function reconcileXenditPayouts(container: MedusaContainer, now: Da
   const startedAt = Date.now()
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
-  const select = ["id", "affiliate_id", "status", "xendit_payout_id", "xendit_status", "resend_stopped_at"]
+  const select = ["id", "affiliate_id", "status", "xendit_payout_id", "xendit_status", "resend_stopped_at", "approved_at"]
 
   const stale = (await service.listAffiliatePayouts(
     {
@@ -52,10 +59,18 @@ export async function reconcileXenditPayouts(container: MedusaContainer, now: Da
       // ไม่มี id + หยุดส่งแล้ว = รอแอดมิน resolve — ไม่อ่าน (กันกินโควตา batch ทุกรอบเพราะ updated_at ไม่ขยับ)
       $or: [{ xendit_payout_id: { $ne: null } }, { resend_stopped_at: null }],
     },
-    { select, order: { updated_at: "ASC" }, take: XENDIT_RECONCILE_BATCH }
+    // กฎ 29a: NULLS FIRST ต้องระบุชัด (ASC ของ Postgres = NULLS LAST) — order ส่งผ่าน DAL ไป MikroORM (QueryOrder "ASC NULLS FIRST")
+    { select, order: { reconcile_checked_at: "ASC NULLS FIRST", id: "ASC" }, take: batch }
   )) as unknown as ProcessingPayout[]
 
   for (const payout of stale) {
+    // กฎ 29a: ขยับคิวก่อนตรวจ (สำเร็จหรือล้ม) — เขียนเฉพาะ field นี้: job ไม่ถือ lock ห้ามเขียนทั้ง object ทับสิ่งที่ webhook/resend เพิ่งเขียน
+    try {
+      await service.updateAffiliatePayouts({ id: payout.id, reconcile_checked_at: now })
+    } catch {
+      logger.error(`xendit_payout_reconcile_mark_failed payout=${payout.id}`)
+      continue
+    }
     try {
       if (payout.xendit_payout_id) {
         await applyXenditPayoutStatusWorkflow(container).run({
@@ -72,22 +87,33 @@ export async function reconcileXenditPayouts(container: MedusaContainer, now: Da
   }
 
   // กฎ 15: processing > 48 ชม. (อ่านหลังตามสถานะแล้ว) — key ผูก payout จึงแจ้งครั้งเดียวต่อ payout
-  const stuck = (await service.listAffiliatePayouts(
-    { method: "xendit", status: "processing", approved_at: { $lt: new Date(now.getTime() - XENDIT_PAYOUT_STUCK_MS) } },
-    { select, order: { approved_at: "ASC" }, take: XENDIT_RECONCILE_BATCH }
-  )) as unknown as ProcessingPayout[]
-  for (const payout of stuck) {
-    await alertXenditPayout(container, {
-      payout_id: payout.id,
-      affiliate_id: payout.affiliate_id,
-      reason: "stuck",
-      status: payout.status,
-      xendit_payout_id: payout.xendit_payout_id,
-      xendit_status: payout.xendit_status,
-      note: "payout ค้าง processing เกิน 48 ชม. — ตรวจใน dashboard ของ Xendit ด้วย reference_id = payout id",
-    })
-  }
-  logger.info(`xendit-payout-reconcile: checked ${stale.length} processing payouts, ${stuck.length} stuck`)
+  // กฎ 29b: ไล่ทุกแถวแบบ keyset (approved_at, id) ทีละ batch — alert idempotent ด้วย key เดิม
+  const stuckBefore = new Date(now.getTime() - XENDIT_PAYOUT_STUCK_MS)
+  let stuckCount = 0
+  let last: ProcessingPayout | undefined
+  do {
+    const after = last
+      ? [{ $or: [{ approved_at: { $gt: last.approved_at } }, { approved_at: last.approved_at, id: { $gt: last.id } }] }]
+      : []
+    const page = (await service.listAffiliatePayouts(
+      { method: "xendit", status: "processing", $and: [{ approved_at: { $lt: stuckBefore } }, ...after] },
+      { select, order: { approved_at: "ASC", id: "ASC" }, take: batch }
+    )) as unknown as ProcessingPayout[]
+    for (const payout of page) {
+      await alertXenditPayout(container, {
+        payout_id: payout.id,
+        affiliate_id: payout.affiliate_id,
+        reason: "stuck",
+        status: payout.status,
+        xendit_payout_id: payout.xendit_payout_id,
+        xendit_status: payout.xendit_status,
+        note: "payout ค้าง processing เกิน 48 ชม. — ตรวจใน dashboard ของ Xendit ด้วย reference_id = payout id",
+      })
+    }
+    stuckCount += page.length
+    last = page.length === batch ? page[page.length - 1] : undefined
+  } while (last)
+  logger.info(`xendit-payout-reconcile: checked ${stale.length} processing payouts, ${stuckCount} stuck`)
 }
 
 export default async function xenditPayoutReconcileJob(container: MedusaContainer) {

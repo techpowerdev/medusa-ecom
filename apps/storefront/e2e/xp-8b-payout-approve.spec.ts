@@ -119,6 +119,17 @@ async function openPayouts(page: Page) {
   await expect(page.getByTestId("affiliate-payouts-table").locator("tbody tr").first()).toBeVisible({ timeout: 30_000 })
 }
 
+/** XP-N8 (กฎ 30): request ของ browser ที่ path ขึ้นต้นด้วย prefix (นับเฉพาะช่วงที่ active — prompt อนุมัติต้องไม่ดึง payout_info เต็ม) */
+function watchRequests(page: Page, prefix: string) {
+  const seen: string[] = []
+  const state = { active: false }
+  page.on("request", (req) => {
+    const path = new URL(req.url()).pathname
+    if (state.active && path.startsWith(prefix)) seen.push(path)
+  })
+  return { seen, state }
+}
+
 /** POST ไปยัง path ของ payout นี้ (นับ request จริงของ browser) */
 function countPosts(page: Page, path: string) {
   const posts: string[] = []
@@ -146,6 +157,7 @@ test("AC-386: แถว requested มี Approve & transfer/Reject ไม่ม�
   const [draftId] = await insertDraftPayouts(affiliate.id, 1, new Date(Date.now() - 1000))
   const approvePath = `/admin/affiliate/payouts/${payoutId}/approve`
   const posts = countPosts(page, approvePath)
+  const affiliateReads = watchRequests(page, "/admin/affiliate/affiliates/")
   const table = page.getByTestId("affiliate-payouts-table")
   const row = (id: string) => table.getByRole("row").filter({ hasText: id })
   const dialog = page.getByRole("alertdialog")
@@ -164,6 +176,13 @@ test("AC-386: แถว requested มี Approve & transfer/Reject ไม่ม�
     for (const id of ["affiliate-payout-fee", "affiliate-payout-net"]) {
       await expect(row(payoutId).getByTestId(id)).toHaveAttribute("role", "presentation")
     }
+    // XP-N8 (AC-401, XP-N6 N1): a11y tree ของบรรทัดย่อยมีป้าย en + ค่าเพียงครั้งเดียว (ไม่ซ้ำจาก title)
+    await expect(row(payoutId).getByTestId("affiliate-payout-fee")).toMatchAriaSnapshot(
+      `- text: ${en("payouts.columns.fee")} −฿15.00`,
+    )
+    await expect(row(payoutId).getByTestId("affiliate-payout-net")).toMatchAriaSnapshot(
+      `- text: ${en("payouts.columns.net")} ฿515.00`,
+    )
     await expect(row(draftId).getByTestId("affiliate-payout-method")).toHaveText(en("payouts.method.manual"))
     await expect(row(draftId).getByTestId("affiliate-payout-net")).toHaveCount(0)
     await rowAction(row(payoutId), TRIGGER, en("payouts.approve"))
@@ -188,6 +207,8 @@ test("AC-386: แถว requested มี Approve & transfer/Reject ไม่ม�
   })
 
   await step("Approve → กล่องยืนยันแสดงยอดสุทธิและปลายทางแบบ mask (4 ตัวท้าย) → Keep requested = ไม่มี request", async () => {
+    // AC-401 (กฎ 30): ตลอด step นี้ไม่มี request ไป /admin/affiliate/affiliates/ (ปลายทาง mask มาจาก GET payout)
+    affiliateReads.state.active = true
     await (await rowAction(row(payoutId), TRIGGER, en("payouts.approve"))).click()
     await expect(dialog).toBeVisible()
     await expect(dialog).toContainText("515")
@@ -200,6 +221,8 @@ test("AC-386: แถว requested มี Approve & transfer/Reject ไม่ม�
     await expect(dialog).toBeHidden()
     await page.waitForTimeout(500)
     expect(posts).toHaveLength(0)
+    affiliateReads.state.active = false
+    expect(affiliateReads.seen).toEqual([])
   })
 
   await step("Approve → ยืนยันด้วย dblclick → POST approve 1 ครั้ง แถวเป็น processing โดยไม่ reload", async () => {
