@@ -41,6 +41,23 @@ const PERMANENT_STATUSES = new Set([400, 401, 403, 404])
 const CODE_PATTERN = /^[A-Z0-9_]{1,64}$/
 const asCode = (value: unknown) => (typeof value === "string" && CODE_PATTERN.test(value) ? value : undefined)
 
+// กฎ 39 (XP-N16): errors[] ของ Xendit (array ของ string อ้างชื่อ field) ลง log ได้เมื่อกรองแล้ว (กฎ 17) — ข้อที่มีเลขยาว ≥ 6 หลัก
+// (นับข้าม `-`/ช่องว่าง), `@` หรืออักขระนอก ASCII ที่พิมพ์ได้ (เช่น ชื่อไทย) → "[redacted]"; ตัดข้อละ 200 ตัว, ไม่เกิน 5 ข้อ; ไม่ใช่ array → ไม่ log
+const LOG_ERRORS_MAX = 5
+const LOG_ERROR_LENGTH_MAX = 200
+const safeErrors = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value) || !value.length) {
+    return undefined
+  }
+  return value
+    .slice(0, LOG_ERRORS_MAX)
+    .map((item) =>
+      typeof item !== "string" || /\d(?:[-\s]?\d){5,}/.test(item) || item.includes("@") || !/^[\x20-\x7e]*$/.test(item)
+        ? "[redacted]"
+        : item.slice(0, LOG_ERROR_LENGTH_MAX)
+    )
+}
+
 const sha256 = (value: string) => createHash("sha256").update(value).digest()
 
 class XenditPayoutModuleService extends MedusaService({}) {
@@ -103,8 +120,13 @@ class XenditPayoutModuleService extends MedusaService({}) {
     init: { method: string; headers?: Record<string, string>; body?: string }
   ): Promise<{ payout: XenditPayout; status: number }> {
     const base = (this.options_.api_base_url || DEFAULT_API_BASE_URL).replace(/\/+$/, "")
-    const fail = (kind: XenditPayoutErrorKind, reason: XenditPayoutError["reason"], status?: number, error_code?: string) =>
-      this.fail_(operation, subject, kind, reason, status, error_code)
+    const fail = (
+      kind: XenditPayoutErrorKind,
+      reason: XenditPayoutError["reason"],
+      status?: number,
+      error_code?: string,
+      errors?: string[]
+    ) => this.fail_(operation, subject, kind, reason, status, error_code, undefined, errors)
 
     // AbortController + setTimeout (ไม่ใช้ AbortSignal.timeout) เพื่อให้ fake timer ของ test ควบคุมได้
     const controller = new AbortController()
@@ -141,7 +163,7 @@ class XenditPayoutModuleService extends MedusaService({}) {
 
     if (!response.ok) {
       const kind = PERMANENT_STATUSES.has(response.status) ? "rejected" : "uncertain"
-      throw fail(kind, "http", response.status, asCode(data?.error_code))
+      throw fail(kind, "http", response.status, asCode(data?.error_code), safeErrors(data?.errors))
     }
     if (
       !data ||
@@ -172,14 +194,16 @@ class XenditPayoutModuleService extends MedusaService({}) {
     reason: XenditPayoutError["reason"],
     status?: number,
     error_code?: string,
-    note?: string
+    note?: string,
+    errors?: string[]
   ): XenditPayoutError {
-    // log เฉพาะ id/สถานะ/รหัส ไม่มี body (กฎ 17)
+    // log เฉพาะ id/สถานะ/รหัส + errors[] ที่กรองแล้ว ไม่มี body (กฎ 17, 39) — errors ไม่เข้า error message (ไปถึง admin)
     this.logger_.warn(
       `xendit_payout_${operation}_failed ref=${subject} kind=${kind} reason=${reason}` +
         (status !== undefined ? ` status=${status}` : "") +
         (error_code ? ` error_code=${error_code}` : "") +
-        (note ? ` note=${note.replace(/\s+/g, "_")}` : "")
+        (note ? ` note=${note.replace(/\s+/g, "_")}` : "") +
+        (errors ? ` errors=${JSON.stringify(errors)}` : "")
     )
     return new XenditPayoutError(operation, { kind, reason, status, error_code, note })
   }

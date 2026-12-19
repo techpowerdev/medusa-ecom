@@ -5,7 +5,10 @@ import { XenditPayoutError } from "./errors"
 
 // spec 12 กฎ 11 (ADR-050 D6): การแปลง payout → body ของ `POST /v3/payouts` อยู่ฟังก์ชันนี้ที่เดียว
 // field บังคับตาม OpenAPI ของ docs (CreatePayoutRequest, Recipient, RecipientAccountDetails — 2026-12-19);
-// routing ของไทย, รูปแบบเบอร์ PromptPay, address, purpose_code ยังยืนยันไม่ได้ → ตรวจกับ test mode จริงใน XP-11 แล้วแก้ที่นี่ + banks.ts
+// ยืนยันกับ test mode จริงแล้ว (XP-11 probe 2026-12-20, api-version 2025-09-01 — กฎ 39, XP-N16): ธนาคาร `SWIFT` + รหัส SWIFT ใช้ได้;
+// PromptPay (`MOBILE_NO`/`NATIONAL_ID`) routing_value_1 = เลขปลายทางตัวเลขล้วน และต้องเท่ากับ account_number (ค่าคงที่ "TH_PROMPTPAY" → 400
+// "MOBILE_NO routing value must contain only digits"; ค่าต่างกัน → 400 "…account_number must match …routing_value_1 for proxy routing types…")
+// ยังไม่ยืนยัน/ยังไม่ทำ: `recipient.address` ต้องมี city + street_line_1 (รอ spec 13 KYC — ห้ามเติมที่อยู่ปลอม), purpose_code → XP-11
 // XP-11 ต้องยืนยันเรื่องชื่อด้วย: ชื่อคำเดียวส่ง surname = given_name ได้ไหม, ชื่ออักษรไทยควรอยู่ที่ given_name/surname หรือ
 // given_name_non_roman/surname_non_roman, และคำนำหน้า (นาย/นางสาว) ในชื่อบัญชี (ตอนนี้ถูกนับเป็นคำแรก = given_name)
 export type XenditAccountType = "BANK_ACCOUNT" | "MOBILE_NO" | "NATIONAL_ID"
@@ -48,8 +51,6 @@ export type XenditCreatePayoutRequest = {
   purpose_code: string
 }
 
-const PROMPTPAY_ROUTING_VALUE = "TH_PROMPTPAY"
-
 // แปลงไม่ได้ = ถาวร (ยังไม่ได้ยิง — workflow compensate คืน `requested` ได้); ข้อความไม่มีค่าใดของปลายทาง (กฎ 17)
 const invalid = (note: string) => new XenditPayoutError("create", { kind: "rejected", reason: "invalid_request", note })
 
@@ -83,6 +84,7 @@ const toMinorUnits = (amount: BigNumberInput): number => {
   return minor.toNumber()
 }
 
+/** account_number + routing ของปลายทาง — PromptPay ใช้เลขที่ตัด `-`/ช่องว่างแล้ว (แบบ `normalizeAccountNumber`) ทั้งสอง field (กฎ 39) */
 const routingOf = (destination: XenditPayoutDestination) => {
   switch (destination.account_type) {
     case "BANK_ACCOUNT": {
@@ -90,11 +92,16 @@ const routingOf = (destination: XenditPayoutDestination) => {
       if (!bank) {
         throw invalid("bank_code is not a supported Thai bank")
       }
-      return { routing_type_1: "SWIFT" as const, routing_value_1: bank.swift }
+      return { account_number: destination.account_number, routing_type_1: "SWIFT" as const, routing_value_1: bank.swift }
     }
     case "MOBILE_NO":
-    case "NATIONAL_ID":
-      return { routing_type_1: destination.account_type, routing_value_1: PROMPTPAY_ROUTING_VALUE }
+    case "NATIONAL_ID": {
+      const digits = destination.account_number?.replace(/[-\s]/g, "") ?? ""
+      if (!/^\d+$/.test(digits)) {
+        throw invalid("PromptPay account_number must contain only digits")
+      }
+      return { account_number: digits, routing_type_1: destination.account_type, routing_value_1: digits }
+    }
     default:
       throw invalid("unsupported account_type")
   }
@@ -130,7 +137,6 @@ export function toXenditPayoutRequest(payout: XenditPayoutSource): XenditCreateP
         currency: "THB",
         account_country: "TH",
         account_holder_name: accountName,
-        account_number: payout.destination.account_number,
         ...routing,
       },
     },
