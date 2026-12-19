@@ -72,6 +72,8 @@ const WithdrawalFeeDrawer = ({ current, onClose }: { current: string | null; onC
                         symbol="฿"
                         code="thb"
                         decimalsLimit={2}
+                        // D1 (qa #870): ปิด abbreviation ของ react-currency-input-field — ไม่งั้น "0.1k" = 100, "15k" = 15,000
+                        disableAbbreviations
                         onValueChange={(_value, _name, values) => onChange(values?.value ?? "")}
                         data-testid="affiliate-withdrawal-fee-input"
                       />

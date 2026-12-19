@@ -295,20 +295,27 @@ export const PayoutsTable = () => {
           const netText = net_amount == null ? null : getLocaleAmount(castNumber(net_amount), currency)
           // D1 (qa XP-8b): ป้าย "Fee"/"Net" อยู่ใน title — บรรทัดที่เห็นเป็น "−ค่าธรรมเนียม" และยอดสุทธิใต้เส้นแบบบรรทัดผลลบ ตัวเล็กซึ่งไม่ยาวกว่ายอดขอถอน
           // (สุทธิ ≤ ยอด) และไม่ขยายคอลัมน์ (SubLines) — ยอด 5–6 หลักไม่ทำตารางล้นที่ 1280 (spec 08 กฎ 45)
-          // XP-N6 (spec 12 กฎ 27c): ป้ายแบบ sr-only นำหน้าค่าให้ screen reader — ความกว้างที่เห็นเท่าเดิม
+          // XP-N6 (spec 12 กฎ 27c): ป้ายแบบ sr-only นำหน้าค่าให้ screen reader — ความกว้างที่เห็นเท่าเดิม; role="presentation" กัน Chrome
+          // ใช้ title เป็นชื่อของ span (อ่านซ้ำ — qa #870 N1) โดยยังคง title เป็น tooltip ค่าเต็มของบรรทัดที่ถูกตัด
           return (
             <div className="flex flex-col">
               <span>{getValue()}</span>
               {(feeText || netText) && (
                 <SubLines>
                   {feeText && (
-                    <span className={SUB_LINE} title={`${t("payouts.columns.fee")} ${feeText}`} data-testid="affiliate-payout-fee">
+                    <span
+                      className={SUB_LINE}
+                      role="presentation"
+                      title={`${t("payouts.columns.fee")} ${feeText}`}
+                      data-testid="affiliate-payout-fee"
+                    >
                       <span className="sr-only">{t("payouts.columns.fee")} </span>−{feeText}
                     </span>
                   )}
                   {netText && (
                     <span
                       className="txt-compact-xsmall text-ui-fg-base border-ui-border-base block truncate border-t"
+                      role="presentation"
                       title={`${t("payouts.columns.net")} ${netText}`}
                       data-testid="affiliate-payout-net"
                     >
