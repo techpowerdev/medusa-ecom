@@ -293,7 +293,7 @@ medusaIntegrationTestRunner({
       })
     })
 
-    // กฎ 7 (Q-XP-5 = ก): validator payout_info รับ account_type + bank_code
+    // กฎ 7 + กฎ 41 (XP-N17): validator payout_info รับ account_type (BANK_ACCOUNT เท่านั้น) + bank_code
     describe("POST /admin/affiliate/affiliates/:id payout_info (กฎ 7)", () => {
       const post = (id: string, body: unknown) =>
         call(api.post(`/admin/affiliate/affiliates/${id}`, body, { headers }))
@@ -314,16 +314,6 @@ medusaIntegrationTestRunner({
           { ...bank, account_type: "BANK_ACCOUNT", account_number: "1234567890" },
         ],
         [
-          "MOBILE_NO 0 + 9 หลัก (มีขีด)",
-          { ...promptpay, account_type: "MOBILE_NO", account_number: "081-234-5678" },
-          { ...promptpay, account_type: "MOBILE_NO", account_number: "0812345678" },
-        ],
-        [
-          "NATIONAL_ID check digit ถูก",
-          { ...promptpay, account_type: "NATIONAL_ID", account_number: "1-1017-00230-70-8" },
-          { ...promptpay, account_type: "NATIONAL_ID", account_number: "1101700230708" },
-        ],
-        [
           "account_name 255 ตัว",
           { ...bank, account_name: "ก".repeat(255) },
           { ...bank, account_name: "ก".repeat(255), account_number: "1234567890" },
@@ -337,11 +327,10 @@ medusaIntegrationTestRunner({
 
       it.each([
         ["bank_code นอกรายการ", { ...bank, bank_code: "TH_NOPE" }],
-        ["MOBILE_NO 9 หลัก", { ...promptpay, account_type: "MOBILE_NO", account_number: "812345678" }],
-        ["MOBILE_NO 10 หลักไม่ขึ้นต้น 0", { ...promptpay, account_type: "MOBILE_NO", account_number: "8123456789" }],
-        ["NATIONAL_ID check digit ผิด", { ...promptpay, account_type: "NATIONAL_ID", account_number: "1234567890122" }],
+        // AC-427 (กฎ 41a): ปลายทาง PromptPay ถูกตัด — เลขถูกรูปแบบเดิมก็ไม่รับ
+        ["AC-427 MOBILE_NO (เบอร์ถูกรูปแบบ)", { ...promptpay, account_type: "MOBILE_NO", account_number: "081-234-5678" }],
+        ["AC-427 NATIONAL_ID (check digit ถูก)", { ...promptpay, account_type: "NATIONAL_ID", account_number: "1-1017-00230-70-8" }],
         ["MOBILE_NO + bank_code", { ...promptpay, account_type: "MOBILE_NO", account_number: "0812345678", bank_code: "TH_KKB" }],
-        ["NATIONAL_ID + bank_code", { ...promptpay, account_type: "NATIONAL_ID", account_number: "1101700230708", bank_code: "TH_KKB" }],
         ["account_type ไม่รู้จัก", { ...bank, account_type: "EWALLET" }],
         ["account_name 256 ตัว", { ...bank, account_name: "ก".repeat(256) }],
         ["bank_name หาย (AC-46 เดิม)", { account_name: "Ann", account_type: "MOBILE_NO", account_number: "0812345678" }],

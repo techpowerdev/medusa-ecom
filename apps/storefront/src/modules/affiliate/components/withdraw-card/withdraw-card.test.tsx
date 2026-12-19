@@ -325,7 +325,8 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
 
   it("AC-407 (4)/กฎ 34: dialog ปกติแสดงปลายทาง — destinationText คั่น •••• กับ 4 ตัวท้ายด้วย NBSP", () => {
     expect(destinationText({ label: "กสิกรไทย", account_last4: "7890" })).toBe(`กสิกรไทย ••••${NBSP}7890`)
-    expect(destinationText({ label: "พร้อมเพย์", account_last4: "5678" })).toBe(`พร้อมเพย์ ••••${NBSP}5678`)
+    // XP-N18 (spec 12 กฎ 41d): label = ชื่อธนาคารเท่านั้น (ไม่มีปลายทาง PromptPay)
+    expect(destinationText({ label: "ไทยพาณิชย์", account_last4: "5678" })).toBe(`ไทยพาณิชย์ ••••${NBSP}5678`)
     expect(destinationText({ label: "กสิกรไทย", account_last4: "7890" })).not.toMatch(/•••• \d/)
     render(quote())
     click("affiliate-withdraw-button")

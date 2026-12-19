@@ -63,20 +63,16 @@ export const approveDestinationOf = async (
 }
 
 /**
- * "<ธนาคาร> ••••⍽1234" / "PromptPay mobile ••••⍽5678" — ชื่อธนาคารตามภาษาของ admin; null = ยังไม่มีข้อมูลที่โอนได้
+ * "<ธนาคาร> ••••⍽1234" — ชื่อธนาคารตามภาษาของ admin; null = ยังไม่มีข้อมูลที่โอนได้
+ * XP-N18 (spec 12 กฎ 41d, 41g): ไม่มีแขนง PromptPay — snapshot เก่าที่ไม่ใช่บัญชีธนาคาร/ธนาคารไม่อยู่ในรายการ = ไม่มีข้อมูลที่โอนได้เช่นกัน
  * ⍽ = U+00A0: "••••" กับ 4 ตัวท้ายไม่ตัดแยกบรรทัด (spec 12 กฎ 34)
  */
 export const destinationLabel = (destination: MaskedPayoutDestination | null | undefined): string => {
-  if (!destination) {
+  const bank = destination?.account_type === "BANK_ACCOUNT" ? findXenditThBank(destination.bank_code) : undefined
+  if (!destination || !bank) {
     return t("ecom-affiliate", "approvePrompt.noDestination")
   }
-  const bank = destination.account_type === "BANK_ACCOUNT" ? findXenditThBank(destination.bank_code) : undefined
-  const thai = getI18n()?.resolvedLanguage === "th"
-  const name = bank
-    ? thai
-      ? bank.name_th
-      : bank.name_en
-    : t("ecom-affiliate", `payoutInfo.accountTypes.${destination.account_type}`)
+  const name = getI18n()?.resolvedLanguage === "th" ? bank.name_th : bank.name_en
   return `${name} ••••\u00a0${destination.account_last4}`
 }
 

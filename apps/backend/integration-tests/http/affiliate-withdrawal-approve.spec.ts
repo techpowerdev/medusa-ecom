@@ -385,68 +385,77 @@ medusaIntegrationTestRunner({
       })
     })
 
-    // XP-N14 (AC-412, กฎ 37d): เพดานของปลายทางที่จะโอน ตรวจใต้ lock ก่อนเขียน — เกิน → คง requested ไม่เรียก Xendit
-    describe("เพดานยอดสุทธิตามปลายทาง (AC-412)", () => {
-      const PROMPTPAY_INFO = {
-        bank_name: "PromptPay",
-        account_type: "MOBILE_NO",
-        account_number: "0812345678",
-        account_name: ACCOUNT_NAME,
-      }
+    // XP-N14 (AC-412, กฎ 37d) → XP-N17 (AC-427, กฎ 41c, 41g): ปลายทางเหลือบัญชีธนาคาร เพดานค่าเดียว 700,000 ตรวจใต้ lock ก่อนเขียน
+    // payout requested ที่ destination เป็น PromptPay (snapshot ก่อน XP-N17 — ไม่มี data migration) ใส่ผ่าน service ตรง
+    describe("ปลายทาง PromptPay เดิมและเพดานยอดสุทธิ (AC-412, AC-427)", () => {
+      const PROMPTPAY_DESTINATION = { account_type: "MOBILE_NO", account_number: "0812345678", account_name: ACCOUNT_NAME }
 
-      it("PromptPay สุทธิ ฿1,000,000 → แอดมินเปลี่ยนเป็นธนาคาร → approve 400 ABOVE_MAXIMUM (คง requested, ไม่เรียก Xendit); เปลี่ยนกลับ → 200 processing", async () => {
-        expect((await call(api.post("/admin/affiliate/settings", { withdrawal_fee: "15" }, { headers: admin }))).status).toBe(200)
-        const ann = await service.createAffiliates({
-          email: "ann@example.com",
-          name: "ann",
-          code: "ann",
-          status: "active",
-          payout_info: PROMPTPAY_INFO,
+      it("AC-427 destination PromptPay เดิม → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout เลย ไม่เรียก Xendit; reject ได้", async () => {
+        const { payoutId } = await seedRequested()
+        await service.updateAffiliatePayouts({ id: payoutId, destination: PROMPTPAY_DESTINATION as never })
+
+        // review #899: ตรวจชนิดปลายทางก่อนเขียน — ไม่มีการเขียน processing แล้ว compensate (บทเรียน #813)
+        const writes: unknown[] = []
+        const original = service.updateAffiliatePayouts.bind(service)
+        const spy = jest.spyOn(service, "updateAffiliatePayouts").mockImplementation(async (...args: any[]) => {
+          writes.push(args[0])
+          return (original as any)(...args)
         })
-        await service.createAffiliateCommissionEntries([
-          {
-            affiliate_id: ann.id,
-            program_id: "affprog_xp5a",
-            order_id: "o1",
-            line_item_id: "o1_line",
-            amount: "1000015" as unknown as number,
-            currency: "thb",
-            status: "approved" as const,
-          },
-        ])
-        const headers = affiliateHeaders(getContainer(), ann.id)
-        const requested = await call(
-          api.post("/affiliate/me/withdrawals", { expected_amount: "1000015", expected_fee: "15" }, { headers })
-        )
-        expect(requested.status).toBe(200)
-        const payoutId = requested.data.payout.id as string
+        let res: HttpResult
+        try {
+          res = await approve(payoutId)
+        } finally {
+          spy.mockRestore()
+        }
+        expect(writes).toEqual([])
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("XENDIT_PAYOUT_REJECTED")
+        expect(res.data.message).toContain("invalid_request")
+        expect(JSON.stringify(res.data)).not.toContain(PROMPTPAY_DESTINATION.account_number)
+        expectNoPii(res.data)
 
-        const setInfo = async (payout_info: Record<string, unknown>) =>
-          expect(
-            (await call(api.post(`/admin/affiliate/affiliates/${ann.id}`, { payout_info }, { headers: admin }))).status
-          ).toBe(200)
+        const row = await payoutRow(payoutId)
+        expect(row.status).toBe("requested")
+        expect(row.approved_by).toBeNull()
+        expect(row.xendit_payout_id).toBeNull()
+        expect((await getMock().stats()).total_creates).toBe(0)
 
-        await setInfo(BANK_INFO)
+        const rejected = await call(api.post(`/admin/affiliate/payouts/${payoutId}/reject`, {}, { headers: admin }))
+        expect(rejected.status).toBe(200)
+        expect((await payoutRow(payoutId)).status).toBe("rejected")
+      })
+
+      it("AC-427 destination PromptPay เดิม สุทธิ ฿1,000,000 → 400 ABOVE_MAXIMUM 700000 (ไม่มีเพดาน 2,000,000) คง requested ไม่เรียก Xendit", async () => {
+        const { payoutId } = await seedRequested()
+        await service.updateAffiliatePayouts({
+          id: payoutId,
+          net_amount: "1000000" as unknown as number,
+          destination: PROMPTPAY_DESTINATION as never,
+        })
+
         const res = await approve(payoutId)
         expect(res.status).toBe(400)
         expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM")
         expect(res.data.message).toContain("700000")
         expectNoPii(res.data)
+        expect((await payoutRow(payoutId)).status).toBe("requested")
+        expect((await getMock().stats()).total_creates).toBe(0)
+      })
 
-        const detail = await call(api.get(`/admin/affiliate/payouts/${payoutId}`, { headers: admin }))
-        expect(detail.status).toBe(200)
-        expect(detail.data.payout).toEqual(
-          expect.objectContaining({ status: "requested", destination: null, approved_at: null })
-        )
-        expect((await getMock().stats()).creates[payoutId] ?? 0).toBe(0)
+      it("AC-427 payout_info PromptPay ใน DB (ไม่มี destination) → approve 400 AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เรียก Xendit", async () => {
+        const { ann, payoutId } = await seedRequested()
+        await service.updateAffiliates({
+          id: ann.id,
+          // update ของ module merge JSON — ส่ง bank_code: undefined ให้ key เดิมถูกลบ (แบบ replacePayoutInfo — XP-N1)
+          payout_info: { bank_name: "PromptPay", ...PROMPTPAY_DESTINATION, bank_code: undefined },
+        })
+        expect((await service.retrieveAffiliate(ann.id)).payout_info).not.toHaveProperty("bank_code")
 
-        await setInfo(PROMPTPAY_INFO)
-        const ok = await approve(payoutId)
-        expect(ok.status).toBe(200)
-        const row = await payoutRow(payoutId)
-        expect(row.status).toBe("processing")
-        expect(MathBN.eq(row.net_amount, "1000000")).toBe(true)
-        expect((await getMock().stats()).creates[payoutId]).toBe(1)
+        const res = await approve(payoutId)
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_PAYOUT_INFO_REQUIRED")
+        expect((await payoutRow(payoutId)).status).toBe("requested")
+        expect((await getMock().stats()).total_creates).toBe(0)
       })
     })
 

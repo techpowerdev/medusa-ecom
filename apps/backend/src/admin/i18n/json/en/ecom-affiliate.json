@@ -116,13 +116,12 @@
       "bank_name": "Bank name",
       "account_name": "Account name",
       "account_number": "Account number",
-      "account_type": "Account type",
       "bank_code": "Bank (for Xendit transfers)"
     },
     "clear": "Clear",
     "clearPrompt": {
       "title": "Clear payout info of {{name}}?",
-      "description": "The account type, bank, bank name, account name and account number are removed.",
+      "description": "The bank, bank name, account name and account number are removed.",
       "confirm": "Clear"
     },
     "fillAll": "Fill in all payout fields",
@@ -130,14 +129,7 @@
       "required": "Required",
       "accountNumber": "Must be 10–12 digits",
       "bankCode": "Select a bank from the list",
-      "mobile": "Must be a 10-digit mobile number starting with 0",
-      "nationalId": "Must be a valid 13-digit national ID",
       "accountNameLength": "Must be at most 255 characters"
-    },
-    "accountTypes": {
-      "BANK_ACCOUNT": "Bank account",
-      "MOBILE_NO": "PromptPay mobile",
-      "NATIONAL_ID": "PromptPay national ID"
     },
     "bankCodePlaceholder": "Select a bank"
   },

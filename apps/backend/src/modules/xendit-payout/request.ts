@@ -5,13 +5,12 @@ import { XenditPayoutError } from "./errors"
 
 // spec 12 กฎ 11 (ADR-050 D6): การแปลง payout → body ของ `POST /v3/payouts` อยู่ฟังก์ชันนี้ที่เดียว
 // field บังคับตาม OpenAPI ของ docs (CreatePayoutRequest, Recipient, RecipientAccountDetails — 2026-12-19);
-// ยืนยันกับ test mode จริงแล้ว (XP-11 probe 2026-12-20, api-version 2025-09-01 — กฎ 39, XP-N16): ธนาคาร `SWIFT` + รหัส SWIFT ใช้ได้;
-// PromptPay (`MOBILE_NO`/`NATIONAL_ID`) routing_value_1 = เลขปลายทางตัวเลขล้วน และต้องเท่ากับ account_number (ค่าคงที่ "TH_PROMPTPAY" → 400
-// "MOBILE_NO routing value must contain only digits"; ค่าต่างกัน → 400 "…account_number must match …routing_value_1 for proxy routing types…")
+// ยืนยันกับ test mode จริงแล้ว (XP-11 probe 2026-12-20, api-version 2025-09-01 — กฎ 39, XP-N16): ธนาคาร `SWIFT` + รหัส SWIFT ใช้ได้
+// กฎ 41 (XP-N17): ปลายทางถอนเหลือบัญชีธนาคารอย่างเดียว — PromptPay ถูกตัด; snapshot เดิมที่เป็นชนิดอื่น → invalid_request (ถาวร)
 // ยังไม่ยืนยัน/ยังไม่ทำ: `recipient.address` ต้องมี city + street_line_1 (รอ spec 13 KYC — ห้ามเติมที่อยู่ปลอม), purpose_code → XP-11
 // XP-11 ต้องยืนยันเรื่องชื่อด้วย: ชื่อคำเดียวส่ง surname = given_name ได้ไหม, ชื่ออักษรไทยควรอยู่ที่ given_name/surname หรือ
 // given_name_non_roman/surname_non_roman, และคำนำหน้า (นาย/นางสาว) ในชื่อบัญชี (ตอนนี้ถูกนับเป็นคำแรก = given_name)
-export type XenditAccountType = "BANK_ACCOUNT" | "MOBILE_NO" | "NATIONAL_ID"
+export type XenditAccountType = "BANK_ACCOUNT"
 
 /** snapshot ปลายทางของ payout (`affiliate_payout.destination` — กฎ 8) */
 export type XenditPayoutDestination = {
@@ -42,7 +41,7 @@ export type XenditCreatePayoutRequest = {
       account_country: "TH"
       account_holder_name: string
       account_number: string
-      routing_type_1: "SWIFT" | "MOBILE_NO" | "NATIONAL_ID"
+      routing_type_1: "SWIFT"
       routing_value_1: string
     }
   }
@@ -84,27 +83,16 @@ const toMinorUnits = (amount: BigNumberInput): number => {
   return minor.toNumber()
 }
 
-/** account_number + routing ของปลายทาง — PromptPay ใช้เลขที่ตัด `-`/ช่องว่างแล้ว (แบบ `normalizeAccountNumber`) ทั้งสอง field (กฎ 39) */
+/** account_number + routing ของปลายทาง — บัญชีธนาคารเท่านั้น (กฎ 41b); ชนิดอื่น (snapshot PromptPay เดิม — กฎ 41g) → invalid_request */
 const routingOf = (destination: XenditPayoutDestination) => {
-  switch (destination.account_type) {
-    case "BANK_ACCOUNT": {
-      const bank = findXenditThBank(destination.bank_code)
-      if (!bank) {
-        throw invalid("bank_code is not a supported Thai bank")
-      }
-      return { account_number: destination.account_number, routing_type_1: "SWIFT" as const, routing_value_1: bank.swift }
-    }
-    case "MOBILE_NO":
-    case "NATIONAL_ID": {
-      const digits = destination.account_number?.replace(/[-\s]/g, "") ?? ""
-      if (!/^\d+$/.test(digits)) {
-        throw invalid("PromptPay account_number must contain only digits")
-      }
-      return { account_number: digits, routing_type_1: destination.account_type, routing_value_1: digits }
-    }
-    default:
-      throw invalid("unsupported account_type")
+  if (destination.account_type !== "BANK_ACCOUNT") {
+    throw invalid("unsupported account_type")
   }
+  const bank = findXenditThBank(destination.bank_code)
+  if (!bank) {
+    throw invalid("bank_code is not a supported Thai bank")
+  }
+  return { account_number: destination.account_number, routing_type_1: "SWIFT" as const, routing_value_1: bank.swift }
 }
 
 export function toXenditPayoutRequest(payout: XenditPayoutSource): XenditCreatePayoutRequest {
