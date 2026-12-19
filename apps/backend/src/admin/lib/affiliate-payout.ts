@@ -61,7 +61,10 @@ export const approveDestinationOf = async (
   return fresh.destination ?? fresh.destination_preview ?? null
 }
 
-/** "<ธนาคาร> •••• 1234" / "PromptPay mobile •••• 5678" — ชื่อธนาคารตามภาษาของ admin; null = ยังไม่มีข้อมูลที่โอนได้ */
+/**
+ * "<ธนาคาร> ••••⍽1234" / "PromptPay mobile ••••⍽5678" — ชื่อธนาคารตามภาษาของ admin; null = ยังไม่มีข้อมูลที่โอนได้
+ * ⍽ = U+00A0: "••••" กับ 4 ตัวท้ายไม่ตัดแยกบรรทัด (spec 12 กฎ 34)
+ */
 export const destinationLabel = (destination: MaskedPayoutDestination | null | undefined): string => {
   if (!destination) {
     return t("ecom-affiliate", "approvePrompt.noDestination")
@@ -73,7 +76,7 @@ export const destinationLabel = (destination: MaskedPayoutDestination | null | u
       ? bank.name_th
       : bank.name_en
     : t("ecom-affiliate", `payoutInfo.accountTypes.${destination.account_type}`)
-  return `${name} •••• ${destination.account_last4}`
+  return `${name} ••••\u00a0${destination.account_last4}`
 }
 
 // ADR-028: รหัส error ของ approve/reject → key ข้อความ (`payouts.errors.*`) — ข้อความ backend ที่ใช้หารหัสอยู่ใน modules/affiliate/errors.ts

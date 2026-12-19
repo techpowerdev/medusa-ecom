@@ -213,6 +213,8 @@ test("AC-386: แถว requested มี Approve & transfer/Reject ไม่ม�
     await expect(dialog).toBeVisible()
     await expect(dialog).toContainText("515")
     await expect(dialog).toContainText("Kasikornbank •••• 1234")
+    // AC-408 (XP-N10 กฎ 34): "••••" กับ 4 ตัวท้ายคั่นด้วย U+00A0 — อ่าน textContent ตรง (toContainText normalize whitespace)
+    expect(await dialog.evaluate((el) => el.textContent ?? "")).toContain(`••••${String.fromCharCode(0xa0)}1234`)
     // เลขเต็มไม่อยู่ในกล่อง (กฎ 17) — มีเลขเกิน 4 ตัวติดกันไม่ได้นอกจากยอดเงิน
     expect(await dialog.textContent()).not.toMatch(/\d{6,}/)
     await page.waitForTimeout(300) // ให้ animation ของกล่องจบก่อนถ่าย evidence

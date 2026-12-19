@@ -421,6 +421,27 @@ test("AC-71 (1): testid แบบ (a) ของ 21e บน <ErrorMessage, cart-e
   expect(bad).toEqual([])
 })
 
+// XP-N10 (spec 12 กฎ 33(b), AC-407; ข้อยกเว้น spec 09 กฎ 74(a)): notice ใน dialog ถอนประกอบ <Alert variant="destructive"> ตรง (ต้องมี data-reason บน root)
+// error ของการถอนยังเป็น <ErrorMessage และ ErrorMessage ไม่รับ prop data-reason (ไม่เพิ่ม prop)
+test("AC-407: affiliate-withdraw-confirm-notice บน <Alert variant=destructive, affiliate-withdraw-error บน <ErrorMessage", () => {
+  const file = M("affiliate/components/withdraw-card/index.tsx")
+  const sf = parseTsx(file)
+  const found: string[] = []
+  const visit = (n: ts.Node) => {
+    const el = openingOf(n)
+    const init = el && attrOf(el, sf, "data-testid")?.initializer
+    if (el && init && ts.isStringLiteral(init) && init.text === "affiliate-withdraw-confirm-notice") {
+      const v = attrOf(el, sf, "variant")?.initializer
+      found.push(`${el.tagName.getText(sf)} ${v && ts.isStringLiteral(v) ? v.text : null}`)
+    }
+    n.forEachChild(visit)
+  }
+  visit(sf)
+  expect(found).toEqual(["Alert destructive"])
+  expect(tagsWithTestId(file, "affiliate-withdraw-error", sf)).toEqual(["ErrorMessage"])
+  expect(readSource(ERROR_MESSAGE)).not.toContain("data-reason")
+})
+
 test("AC-71 (1): ไม่มี element ที่มีทั้ง text-destructive และ data-testid นอกแถว 'ไม่รวม' ของกฎ 74c", () => {
   const files = sourceFiles().filter((f) => /^src\/(modules|app)\//.test(f) && f.endsWith(".tsx"))
   expect(files.flatMap((f) => destructiveTestIdViolations(f, DESTRUCTIVE_EXCLUDED))).toEqual([])

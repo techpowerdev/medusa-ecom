@@ -44,6 +44,17 @@ export const withdrawNoticeReason = (q: PortalWithdrawable): WithdrawNoticeReaso
           ? "above_maximum"
           : null
 
+/** กฎ 33(a) (XP-N10): error ที่ความหมายเดียวกับ notice — dialog แสดงแค่ notice เมื่อคู่กัน (ข้อความเดียวต่อเหตุ) */
+const ERROR_NOTICE: Partial<Record<WithdrawFailure, WithdrawNoticeReason>> = {
+  in_progress: "in_progress",
+  below_minimum: "below_minimum",
+  above_maximum: "above_maximum",
+  payout_info_required: "payout_info",
+}
+
+export const errorDuplicatesNotice = (error: WithdrawFailure, notice: WithdrawNoticeReason | null) =>
+  notice !== null && ERROR_NOTICE[error] === notice
+
 export const withdrawNoticeMessage = (reason: WithdrawNoticeReason, q: PortalWithdrawable) =>
   reason === "in_progress"
     ? "คุณมีคำขอถอนที่รอดำเนินการอยู่ ขอถอนใหม่ได้เมื่อคำขอเดิมเสร็จสิ้น"
@@ -53,9 +64,11 @@ export const withdrawNoticeMessage = (reason: WithdrawNoticeReason, q: PortalWit
         ? WITHDRAW_ERROR_MESSAGES.above_maximum
         : `ถอนได้เมื่อยอดถึงขั้นต่ำ ${formatMoney(q.minimum, q.currency_code)}`
 
-/** "กสิกรไทย •••• 7890" / "พร้อมเพย์ •••• 5678" — ไม่มีเลขเต็ม (กฎ 6) */
+const NBSP = "\u00a0"
+
+/** "กสิกรไทย ••••⍽7890" / "พร้อมเพย์ ••••⍽5678" (⍽ = U+00A0 ไม่ตัดบรรทัด — กฎ 34, owner 2026-12-19) — ไม่มีเลขเต็ม (กฎ 6) */
 export const destinationText = (hint: NonNullable<PortalWithdrawable["destination_hint"]>) =>
-  `${hint.label} •••• ${hint.account_last4}`
+  `${hint.label} ••••${NBSP}${hint.account_last4}`
 
 const XENDIT_STATUS_LABEL: Record<PortalPayout["status"], string> = {
   draft: "รอจ่าย",
