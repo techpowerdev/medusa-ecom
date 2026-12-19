@@ -1,10 +1,10 @@
 # 12 Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit
-Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน; portal ใช้ U+00A0 ตามกฎ 34 ด้วย (owner) วันเดียวกัน; follow-up XP-N12 + กฎ 35 + AC-410 วันเดียวกัน; follow-up XP-N13/N14 + กฎ 36–37 + AC-411–414 (planner 2026-12-20 จาก `GET /payouts_channels?currency=THB` ของ Xendit test mode จริง — owner อนุมัติ XP-N13 2026-12-20); follow-up XP-N15 + กฎ 38 + AC-415 (session หลัก 2026-12-20 จาก qa #894 N1/N2 — builder XP-N15 เพิ่ม)) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) · · ผล probe `POST /v3/payouts` 2026-12-20 + กฎ 40 (ประตู KYC — spec 13, planner 2026-12-20; กฎ 39 สงวนให้ XP-N16)
+Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน; portal ใช้ U+00A0 ตามกฎ 34 ด้วย (owner) วันเดียวกัน; follow-up XP-N12 + กฎ 35 + AC-410 วันเดียวกัน; follow-up XP-N13/N14 + กฎ 36–37 + AC-411–414 (planner 2026-12-20 จาก `GET /payouts_channels?currency=THB` ของ Xendit test mode จริง — owner อนุมัติ XP-N13 2026-12-20); follow-up XP-N15 + กฎ 38 + AC-415 (session หลัก 2026-12-20 จาก qa #894 N1/N2 — builder XP-N15 เพิ่ม)) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) · ผล probe `POST /v3/payouts` 2026-12-20 + กฎ 40 (KYC — spec 13) + กฎ 41/AC-427 (ตัด PromptPay — XP-N17) + กฎ 21 (ประตูรวม KYC, XP-N16, XP-N17) ตามคำตอบ owner Q-KYC-0..5 (planner 2026-12-20)
 ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390, AC-394–AC-397, AC-399–AC-404 และ AC-407–AC-415 (AC-391–393 อยู่ spec 05; AC-398 สงวนให้ AF-N6 ฝั่ง develop; AC-405 อยู่ develop (AF-N7);
-AC-406 สงวนให้ GB-N8 ฝั่ง develop) — AC สูงสุดทั้งโปรเจกต์ = **AC-426** (AC-416 สงวนให้ XP-N16, AC-417–AC-426 อยู่ spec 13) (2026-12-20; ก่อนหน้า develop AC-407, feature AC-414)
+AC-406 สงวนให้ GB-N8 ฝั่ง develop) + AC-416 (XP-N16), AC-427 (XP-N17) — AC สูงสุดทั้งโปรเจกต์ = **AC-429** (AC-417–AC-426, AC-428, AC-429 อยู่ spec 13) (2026-12-20; ก่อนหน้า develop AC-407, feature AC-414)
 Goal (owner's words, 2026-12-19): "affiliate กดขอถอนเองใน portal (ยอดที่ `approved` ตามกฎเดิม) → โอนเข้าบัญชีธนาคาร/e-wallet ของ affiliate ผ่าน Xendit → webhook ยืนยันแล้ว mark paid;
 ทาง manual เดิม (แอดมินสร้าง payout + mark paid) ต้องยังใช้ได้"
-Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), affiliate แก้ข้อมูลบัญชีเอง (เปลี่ยนตาม spec 13 เมื่อ Q-KYC-1 = ก — แก้ข้อนี้ใน KYC-3), ถอนบางส่วน (ถอนได้ทั้งยอดที่ถอนได้เท่านั้น), affiliate ยกเลิกคำขอเอง,
+Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), ~~affiliate แก้ข้อมูลบัญชีเอง~~ (เปลี่ยนแล้ว — owner 2026-12-20 Q-KYC-1 = ข: affiliate กรอก/แก้บัญชีธนาคารเองในฟอร์มสมัครและหน้าโปรไฟล์ แอดมินตรวจก่อนถอน — spec 13), PromptPay (ตัดแล้ว — กฎ 41), ถอนบางส่วน (ถอนได้ทั้งยอดที่ถอนได้เท่านั้น), affiliate ยกเลิกคำขอเอง,
 อีเมล/LINE แจ้ง affiliate เมื่อโอนสำเร็จ/ล้ม (portal แสดงสถานะ — Q-XP-7), สกุลอื่นนอก THB, Xendit ฝั่งรับเงิน, ตรวจชื่อบัญชีก่อนโอน (ไม่มี API — ADR-050 D4), ถอนเงินจากยอดคงเหลือ Xendit เข้าบัญชีร้าน,
 UI ของการแก้ payout ที่ยืนยันกับ Xendit ไม่ได้ (กฎ 16c — v1 ทำผ่าน admin API + runbook), คืน entry เมื่อธนาคารตีกลับ (Q-XP-4)
 
@@ -19,7 +19,7 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
    เช่นถูกหน้า Store ของ Medusa เขียนทับ) (กฎ 22)
 7. **Q-XP-3 = (ก)** dialog ยืนยันของ portal แสดงปลายทางแบบ mask (ธนาคาร/PromptPay + 4 ตัวท้าย) — ข้อยกเว้นของ spec 05 Q5 (กฎ 6)
 8. **Q-XP-4 = (ก)** `REVERSED` หลังโอนสำเร็จ → payout `reversed` + แจ้ง ops แอดมินจัดการเอง entry คง `paid` (กฎ 14, 15)
-9. **Q-XP-5 = (ก)** ปลายทาง = บัญชีธนาคาร + PromptPay เบอร์มือถือ + PromptPay เลขบัตรประชาชน (กฎ 7)
+9. ~~**Q-XP-5 = (ก)** ปลายทาง = บัญชีธนาคาร + PromptPay เบอร์มือถือ + PromptPay เลขบัตรประชาชน (กฎ 7)~~ → **แทนด้วย Q-KYC-3 = ข (owner 2026-12-20): บัญชีธนาคารอย่างเดียว** (กฎ 41)
 10. **ตาราง Payouts ของ admin ใช้บรรทัดย่อยแทนคอลัมน์ Method/Fee/Net** (owner 2026-12-19, จาก review/qa ของ XP-8b #860 — builder XP-8b แก้ spec): 3 คอลัมน์ใหม่ทำตารางล้นที่ 1280
     (spec 08 กฎ 45, AC-46/AC-50) → method อยู่ใต้ป้ายสถานะ, ค่าธรรมเนียม (−) และยอดสุทธิอยู่ใต้ยอดขอถอน; บรรทัดย่อยไม่ขยายคอลัมน์ (ยาวกว่าค่าหลัก = ตัด + ค่าเต็มใน `title`)
 11. **Q-XP-8 = (ก)** (owner 2026-12-19, review PR #868): payout ที่เคยได้ 409 แต่ Xendit support ยืนยันเป็นลายลักษณ์อักษรว่าไม่มีรายการ → ไม่มีทางใน API; ทีมพัฒนาล้าง `xendit_conflict_at`
@@ -87,7 +87,7 @@ xendit_conflict_at?: dateTime // XP-N5: เวลาที่ create ได้ H
 reconcile_checked_at?: dateTime // XP-N8: job ตั้งก่อนตรวจรายการนั้นทุกรอบ (สำเร็จหรือล้ม) — ใช้เรียงคิวของ job ไม่ให้หัวคิวค้าง (กฎ 29); ไม่อยู่ใน response ของ portal
 index (method, status, updated_at)
 ```
-`payout_info` (JSON เดิมของ `affiliate`, ไม่มี migration): เพิ่ม key ไม่บังคับ `account_type` (`BANK_ACCOUNT` | `MOBILE_NO` | `NATIONAL_ID`, ไม่มี = `BANK_ACCOUNT`) และ `bank_code` (กฎ 7)
+`payout_info` (JSON เดิมของ `affiliate`, ไม่มี migration): เพิ่ม key ไม่บังคับ `account_type` (`BANK_ACCOUNT` | `MOBILE_NO` | `NATIONAL_ID`, ไม่มี = `BANK_ACCOUNT`) และ `bank_code` (กฎ 7) — ตั้งแต่ XP-N17 เหลือ `BANK_ACCOUNT` อย่างเดียว (กฎ 41)
 `affiliate_setting` (model ใหม่ `AffiliateSetting` ใน module `affiliate`, migration ใหม่; `MedusaService({ …, AffiliateSetting })` — key ตรงชื่อ model + test `query.graph` entity `affiliate_setting`) (กฎ 22):
 ```
 id: model.id({ prefix: "affset" }).primaryKey()
@@ -227,7 +227,9 @@ updated_by?: text                      // admin user id ที่บันทึ
 19. ไม่ตั้ง `XENDIT_SECRET_KEY` → module ไม่ลงทะเบียน; `GET /affiliate/me/withdrawable` คืน `enabled=false`; POST withdrawals/approve → 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE`; webhook → 401; ทาง manual ทำงานปกติ
 20. prod guard (ADR-010): `NODE_ENV=production` + `XENDIT_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS=true` → throw ตอนบูต; ตั้ง `XENDIT_SECRET_KEY` แต่ขาด `XENDIT_WEBHOOK_TOKEN` → throw ตอนบูต (ทุก env);
     `check:go-live` FAIL เมื่อ key ไม่ขึ้นต้น `xnd_production_`, ตั้ง `XENDIT_API_BASE_URL`, key ตั้งแต่ขาด token, หรือ key ตั้งแต่ค่าธรรมเนียม (กฎ 22) ยังไม่ตั้ง
-21. ก่อน merge `feature/xendit-payout` → develop: XP-N5 merge แล้ว (กฎ 24), XP-N8 merge แล้ว (กฎ 28–30; Q-XP-9 = ก — คำตัดสินข้อ 12), XP-N13 + XP-N14 merge แล้ว (กฎ 36–37; Q-XP-10 = ก owner 2026-12-20), XP-11 ผ่าน (ผลใน `docs/evidence/affiliate-xendit/XP-11/REPORT.md`) และ `production.md` มี go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" · ประตู KYC เพิ่มตามกฎ 40 (ร่าง — Q-KYC-0)
+21. ก่อน merge `feature/xendit-payout` → develop: XP-N5 merge แล้ว (กฎ 24), XP-N8 merge แล้ว (กฎ 28–30; Q-XP-9 = ก — คำตัดสินข้อ 12), XP-N13 + XP-N14 merge แล้ว (กฎ 36–37; Q-XP-10 = ก owner 2026-12-20), XP-11 ผ่าน (ผลใน `docs/evidence/affiliate-xendit/XP-11/REPORT.md`) และ `production.md` มี go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" ·
+    **เพิ่ม (owner 2026-12-20 Q-KYC-0 = ใช่)**: XP-N16 (กฎ 39) + XP-N17 (กฎ 41) + KYC-1..KYC-8 ทุกแถวของ spec 13 (รวม KYC-7b1/7b2 — Q-KYC-2 = ก; ยกเว้น KYC-9) merge แล้ว
+    และ XP-11 รอบใหม่โอนสำเร็จด้วยชื่อ/ที่อยู่จาก profile ที่แอดมิน verified (กฎ 40)
 22. ค่าธรรมเนียมถอน (Q-XP-2 = ข, ที่เก็บตาม owner 2026-12-19 รอบสอง): `affiliate_setting.withdrawal_fee` (bigNumber) แถว `scope = "global"` — แก้ได้ผ่าน `POST /admin/affiliate/settings`
     เท่านั้น (admin auth; `updated_by` = `req.auth_context.actor_id`): body เป็น string ทศนิยม ≤ 2 ตำแหน่ง, `0 ≤ ค่า < 500` (เทียบด้วย `MathBN`) ไม่งั้น 400 `invalid_data` และค่าเดิมไม่เปลี่ยน;
     แก้พร้อมกันถือ lock `affiliate-settings` (ผลสุดท้าย = request ที่ได้ lock ทีหลัง ไม่มีแถวซ้ำ); อ่านผ่าน service ของ `affiliate` ใน step (module เดียวกัน) — ไม่มีแถวหรือ `withdrawal_fee = null`
@@ -373,10 +375,26 @@ updated_by?: text                      // admin user id ที่บันทึ
         → ใส่ U+2060 WORD JOINER ระหว่างพยางค์ (`messages.ts` เขียนเป็น escape `\u2060` ไม่ใส่อักขระดิบ); ข้อความที่อ่านได้ตามกฎ 35 ไม่เปลี่ยน (ไม่มีคำว่า "ยืนยัน")
         ไม่แก้ `src/components/ui/*` (ADR-030, spec 09 กฎ 2–3) · ทางที่ไม่เลือก: ครอบคำด้วย `<span>` `whitespace-nowrap` (ข้อความเป็นสตริง ต้องเปลี่ยนชนิดเป็น JSX ทั้งตาราง)
         และเปลี่ยนถ้อยคำ (ขัดกฎ 35)
-40. (spec 13 — planner 2026-12-20; กฎ 38 = PR #896, กฎ 39 = XP-N16 PR แยก) ข้อมูลผู้รับเงิน/KYC เป็นเงื่อนไขของการโอน: Xendit บังคับ `recipient.address.city` + `street_line_1`
-    (หัวข้อผลค้นคว้า 2026-12-20 (1)) → (a) ความพร้อมถอน (กฎ 5, 6 `payout_ready`, 9) = กฎ 7 **และ** spec 13 กฎ 7–8; (b) snapshot `destination` (กฎ 8) มี `recipient` ตาม spec 13 กฎ 9;
-    (c) `toXenditPayoutRequest` (กฎ 11) ใช้ชื่อ/ที่อยู่ตาม spec 13 กฎ 10 — เลิกแยกชื่อจาก `account_name`; (d) PII ตามกฎ 17 ขยายด้วย spec 13 กฎ 13;
-    (e) **ประตูก่อน merge เข้า develop (ร่าง — Q-KYC-0 ของ spec 13)**: KYC-1..KYC-6b, KYC-7a, KYC-8 (+ KYC-7b ถ้า Q-KYC-2 = ก/ค) merge แล้ว และ XP-11 รอบใหม่โอนสำเร็จด้วยชื่อ/ที่อยู่จาก profile
+40. (spec 13 — planner 2026-12-20) ข้อมูลผู้รับเงิน/KYC เป็นเงื่อนไขของการโอน: Xendit บังคับ `recipient.address.city` + `street_line_1`
+    (หัวข้อผลค้นคว้า 2026-12-20 (1)) → (a) ความพร้อมถอน (กฎ 5, 6 `payout_ready`, 9) = กฎ 7 **และ** spec 13 กฎ 7–8 (รวมแอดมิน verified — spec 13 กฎ 20); (b) snapshot `destination` (กฎ 8)
+    มี `recipient` ตาม spec 13 กฎ 9; (c) `toXenditPayoutRequest` (กฎ 11) ใช้ชื่อ/ที่อยู่ตาม spec 13 กฎ 10 — เลิกแยกชื่อจาก `account_name`; (d) PII ตามกฎ 17 ขยายด้วย spec 13 กฎ 13;
+    (e) **ประตูก่อน merge เข้า develop (owner 2026-12-20 Q-KYC-0 = ใช่)** ตามกฎ 21
+41. (XP-N17 — owner 2026-12-20 Q-KYC-3 = ข) **ตัด PromptPay ออกทั้งระบบ — รับเงินผ่านบัญชีธนาคารอย่างเดียว**:
+    (a) `PAYOUT_ACCOUNT_TYPES` = `["BANK_ACCOUNT"]`; validator admin `payout_info` รับ `account_type` ไม่มี หรือ `"BANK_ACCOUNT"` เท่านั้น (`MOBILE_NO`/`NATIONAL_ID` → 400 `invalid_data`);
+        `isXenditPayoutReady` ของ `payout_info` ที่ `account_type` อื่น → false; ลบ `isPromptPayMobile` และแขนง PromptPay ของ `isAccountNumberOfType` (คง `isThaiNationalId` — spec 13 ใช้)
+    (b) `toXenditPayoutRequest`: `routingOf` เหลือแขนง `BANK_ACCOUNT` (SWIFT); ลบ routing PromptPay ของกฎ 39 (XP-N16) — ส่วน log `errors[]` ของกฎ 39 คงเดิม; destination ชนิดอื่น → `invalid_request` (ถาวร)
+    (c) `limits.ts`: เพดานเดียว `"700000"` (`maximumNetFor` คืนค่าเดียวหรือแทนด้วยค่าคงที่ — builder เลือก, ไม่มี `"2000000"` ใน `apps/backend/src`); `maximum_net` ของ withdrawable = `"700000"` เสมอ;
+        กฎ 37(a)(b)(d) ส่วน "ตามชนิดปลายทาง" ถูกแทน (ข้อความ notice/ toast ของกฎ 37(e)(f), 38 คงเดิม)
+    (d) portal: `destination_hint.label` = ชื่อธนาคารเท่านั้น (ลบ "พร้อมเพย์" ของกฎ 6); admin: drawer ข้อมูลรับเงินลบ `Select` `affiliate-payout-info-account-type` (เหลือธนาคาร),
+        `destinationLabel` ลบแขนง PromptPay (กฎ 34 คง U+00A0), i18n key ของ PromptPay ลบทั้ง en/th
+    (e) mock `tools/xendit-mock`: ลบเพดาน/การตรวจที่ใช้กับ `MOBILE_NO`/`NATIONAL_ID` เท่านั้น; `routing_type_1` อื่นนอก `SWIFT` → 400 `API_VALIDATION_ERROR` (`errors` string ตามกฎ 39)
+        — เป็นด่านกันโค้ดของเราส่ง PromptPay หลุด ไม่ใช่พฤติกรรมของ Xendit (comment ในไฟล์บอกไว้)
+    (f) test/fixture/e2e ที่ใช้ PromptPay (เช่น AC-376 ข้อ PromptPay, AC-385, AC-390, AC-403 (1), AC-408, AC-412–AC-414 ข้อ PromptPay, AC-416 ข้อ routing, `xp-8a`/`xp-8b`/`xp-9`):
+        ลบเคส PromptPay หรือเปลี่ยนเป็นเคส "ส่ง PromptPay ได้ 400/ไม่พร้อม"; AC เดิมอ่านโดยตัดข้อย่อย PromptPay ออก (ไม่แก้ถ้อยคำเดิม — อ้างกฎนี้)
+    (g) ข้อมูลเดิม: ยังไม่ go-live ไม่มีข้อมูลจริง → ไม่มี data migration; DB ในเครื่อง/ทดสอบที่ `payout_info` เป็น PromptPay = ไม่พร้อมโอน (แอดมินกรอกบัญชีธนาคารใหม่);
+        payout `requested` ที่ `destination` เป็น PromptPay → approve ได้ `invalid_request` แล้วกลับ `requested` → แอดมิน Reject; ไม่เพิ่ม runbook
+    กฎที่ถูกแทน: คำตัดสิน owner ข้อ 9 (Q-XP-5), กฎ 6 (ป้าย "พร้อมเพย์"), กฎ 7 (แขนง `MOBILE_NO`/`NATIONAL_ID`), กฎ 37 ส่วนเพดาน PromptPay 2,000,000 (a, b, d, g), กฎ 39 ส่วน routing PromptPay;
+    หัวข้อผลค้นคว้าเรื่อง PromptPay คงไว้เป็นประวัติ
 
 ## Acceptance criteria (Given/When/Then, numbered)
 - AC-373 (XP-1, กฎ 11, 17) ☑ unit `src/modules/xendit-payout/__tests__/client.unit.spec.ts` (mock `fetch`): `createPayout` ยิง `POST {base}/v3/payouts` header `authorization: Basic base64(key + ":")`,
@@ -575,6 +593,13 @@ updated_by?: text                      // admin user id ที่บันทึ
   (AC-414 แก้): toast = ข้อความ en แทน `{{amount}}` ด้วยรูปแบบเดียวกับ `getLocaleAmount` ใน browser และไม่มี toast ที่มี "700000"; Vitest `withdraw-card.test.tsx` (เพิ่ม): `amount_changed` มี
   `ตรวจ\u2060สอบ` และเมื่อตัด U+2060 = ข้อความของกฎ 35, `unavailable` มี `ภาย\u2060หลัง`; e2e `xp-9-portal-withdraw.spec.ts` (เพิ่ม, 375): error `amount_changed` ใน dialog ของ AC-388 และ
   AC-402 — คำว่า "ตรวจสอบ" มี top ของ `Range.getClientRects()` ค่าเดียว (ล้มก่อนแก้: 2 บรรทัด); AC-410, AC-388, AC-402, AC-414 เดิมผ่าน
+- AC-427 (XP-N17, กฎ 41) integration http `affiliate-payout-info-replace.spec.ts`/`affiliate-withdrawal-model.spec.ts` (แก้): `POST /admin/affiliate/affiliates/:id` `payout_info` `account_type: "MOBILE_NO"` หรือ
+  `"NATIONAL_ID"` → 400 `invalid_data` ค่าเดิมไม่เปลี่ยน; ธนาคาร (ไม่ส่ง `account_type` / `"BANK_ACCOUNT"`) → 200; unit `payout-info.unit.spec.ts`: `isXenditPayoutReady` ของ PromptPay ที่ใส่ใน DB ตรง → false;
+  unit `client.unit.spec.ts`: destination `MOBILE_NO` → throw `invalid_request` ก่อนยิง (`fetch` ไม่ถูกเรียก), body ของธนาคารไม่เปลี่ยน (AC-411 (3) ผ่าน), log `errors[]` ของ AC-416 ยังผ่าน;
+  unit `limits.unit.spec.ts`: เพดาน = `"700000"` เท่ากับ `amount_limits.maximum` ของทุกธนาคารใน fixture AC-411; integration `affiliate-withdrawal-request.spec.ts`: `maximum_net = "700000"` เสมอ;
+  unit mock: `routing_type_1 "MOBILE_NO"` → 400 `API_VALIDATION_ERROR` `errors` เป็น array ของ string; static: ไม่มี `"MOBILE_NO"`, `"NATIONAL_ID"`, `TH_PROMPTPAY`, `"2000000"`, `"พร้อมเพย์"` ใน
+  `apps/backend/src` (ยกเว้น fixture `th-payout-channels.json` และ test ของกฎนี้) และ `apps/storefront/src`, `apps/storefront/e2e` (ยกเว้น test ของกฎนี้);
+  e2e `xp-8a-payout-settings.spec.ts` (แก้, `lng=en`): drawer ข้อมูลรับเงินไม่มี `affiliate-payout-info-account-type`; e2e `xp-8a`/`xp-8b`/`xp-9` ที่เหลือผ่านโดยไม่มีเคส PromptPay
 
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: lock ตามหัวข้อ Workflows (timeout 5 วิ, ttl 30 วิ — 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) สำหรับ workflow ที่เรียก Xendit ใต้ lock — กฎ 28 XP-N8; step แยกต่อ key — LINE-N1);
@@ -664,6 +689,12 @@ qa = — เพราะเปลี่ยนเฉพาะสตริงข�
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
 | XP-N15 | ☑ toast เกินเพดานของ admin แสดงเพดานด้วย `getLocaleAmount` (ไม่ใช่เลขดิบ ไม่ซ้ำหน่วย) + ข้อความ error ของ portal ไม่ตัด "ตรวจ / สอบ" (และ "ภาย / หลัง") ข้ามบรรทัดที่ 375 ด้วย U+2060 (กฎ 38); ปรับถ้อยคำกฎ 37e — ก่อน push รัน e2e ทุก spec ที่อ้าง `affiliate-withdraw-`/`affiliate-payout-row-actions` | `apps/backend/src/admin/lib/affiliate-payout.ts` + `__tests__/affiliate-withdrawal-review.unit.spec.ts`, i18n `ecom-affiliate` en/th, `apps/storefront/src/modules/affiliate/components/withdraw-card/{messages.ts,withdraw-card.test.tsx}`, e2e `xp-8b-payout-approve.spec.ts`, `xp-9-portal-withdraw.spec.ts`, spec นี้, ROADMAP | ~15 + ~80 test | AC-415 | XP-N14 | ✓ (toast admin + error ใน dialog portal ที่ 375) |
+
+**follow-up รอบเจ็ด (planner 2026-12-20 — owner Q-KYC-3 = ข ตัด PromptPay)** — **ประตูก่อน merge เข้า develop** (กฎ 21); ทำหลัง XP-N16 (แตะ `request.ts`/mock เดียวกัน) และก่อน KYC-5 ของ spec 13
+(KYC-5 แก้ `request.ts`/mock/helper e2e ต่อ); ถ้าเกิน ~400 LOC แยกเป็น XP-N17a (backend + mock + integration/unit) และ XP-N17b (admin drawer + portal label + e2e)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
+|---|---|---|---|---|---|---|
+| XP-N17 | **(เงิน)** ตัด PromptPay ทั้งระบบ (กฎ 41): validator/`isXenditPayoutReady`/`PAYOUT_ACCOUNT_TYPES`, `request.ts` routing, `limits.ts` เพดานเดียว 700,000, portal label, admin drawer + `destinationLabel` + i18n, mock, test/fixture/e2e ที่ใช้ PromptPay — ก่อน push รัน e2e ทุก spec ที่อ้าง `affiliate-payout-info-`/`affiliate-withdraw-`/`affiliate-payout-row-actions` | `apps/backend/src/modules/affiliate/utils/payout-info.ts` + unit, `src/api/admin/affiliate/validators.ts`, `src/modules/xendit-payout/{request,limits}.ts` + unit, `src/workflows/affiliate/affiliate-withdrawal.ts`, `src/admin/components/affiliate/payout-info-drawer.tsx`, `src/admin/lib/{affiliate-account,affiliate-payout}.ts` + unit, i18n `ecom-affiliate` en/th, `tools/xendit-mock/server.mjs` + unit, integration `affiliate-*`/`xendit-payout-*`, `apps/storefront/src/modules/affiliate/components/withdraw-card/**`, e2e `xp-8a`/`xp-8b`/`xp-9` | ~80 ลบ + ~250 test (แก้/ลบ) | AC-427 | XP-N16 | ✓ (drawer admin + portal) |
 
 ไม่รับเป็น task (ตรวจแล้ว): mock `description` maxLength 100 — `toXenditPayoutRequest` ไม่ส่ง `description` · request workflow ไม่ตรวจ `active` ซ้ำใต้ lock — ตั้งใจ (กฎ 9 ตรวจตอนอนุมัติ) ·
 GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/request ไม่คุ้มแยก path · ~~prompt อนุมัติ mask ฝั่ง client~~ → รับเป็น XP-N8 กฎ 30 (review #860) ·

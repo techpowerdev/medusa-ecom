@@ -1,6 +1,6 @@
 # ADR-051 ข้อมูลผู้รับเงินของ affiliate (payee profile) แยก model ใน module `affiliate` — บุคคลธรรมดาก่อน ขยายนิติบุคคลได้
 
-สถานะ: proposed (planner 2026-12-20)
+สถานะ: proposed (planner 2026-12-20; แก้ตามคำตอบ owner Q-KYC-1/2/3 + review #898 วันเดียวกัน)
 เกี่ยวข้อง: spec 13 (`docs/spec/13-affiliate-payee-profile.md`), spec 12 (กฎ 7, 8, 11, 17, 21, 23, 40), spec 05 (กฎ 8, Q5, Q6), ADR-050, ADR-052, ADR-053
 branch: `feature/xendit-payout` (เงื่อนไขของการโอน Xendit — ดูบริบท)
 
@@ -27,7 +27,16 @@ branch: `feature/xendit-payout` (เงื่อนไขของการโ�
 ### D2 บัญชีธนาคารอยู่ที่ `payout_info` เดิม (ไม่ซ้ำใน profile)
 - ส่วน "บัญชีธนาคาร" ของฟอร์มเขียน `payout_info` แบบ `BANK_ACCOUNT` (แทนที่ทั้งก้อน — spec 12 กฎ 23) ผ่าน workflow เดียวกับ profile
   → `isXenditPayoutReady`, snapshot `destination`, mask และ test ของ spec 12 ใช้ต่อได้ไม่ต้องรื้อ; profile เก็บเฉพาะรูปสมุดบัญชี
-- PromptPay (`MOBILE_NO`/`NATIONAL_ID`) ที่แอดมินตั้งใน drawer ยังเป็นค่าของ `payout_info` ตัวเดียวกัน — ใครบันทึกทีหลังชนะ (Q-KYC-3)
+- PromptPay ถูกตัดทั้งระบบ (owner 2026-12-20 Q-KYC-3 = ข — spec 12 กฎ 41, XP-N17) → `payout_info` เป็นบัญชีธนาคารอย่างเดียว; แอดมินยังแก้ใน drawer ได้ แต่ต้อง verify ใหม่ (spec 13 กฎ 20)
+
+### D2b ฟอร์มสมัครเดียว (owner 2026-12-20 Q-KYC-1 = ข)
+- `POST /affiliate/register` รับช่อง * ของ profile (+ ที่อยู่/บัญชีถ้ามี) และ workflow สมัครสร้าง `affiliate` + profile (+ `payout_info`) ก่อน `setAuthAppMetadataKeyStep` (step สุดท้ายตามเดิม);
+  `Affiliate.name` = ชื่อ + นามสกุล (ไม่รับ `name` ใน body); เอกสารอัปโหลดหลังได้ token; แก้ภายหลังในหน้าโปรไฟล์
+- ชื่อ-นามสกุลเก็บและกรอกแยกสองช่อง (owner อนุมัติ 2026-12-20 — ต่างจากต้นแบบที่มีช่องเดียว)
+
+### D2c การตรวจของแอดมิน (owner 2026-12-20 Q-KYC-2 = ก)
+- `verification_status` (`pending_review` | `verified` | `rejected`) อยู่ใน profile ตั้งแต่ migration แรก; ทุกการเขียนของ affiliate (และการแก้ `payout_info` ของแอดมิน) รีเซ็ตเป็น `pending_review`;
+  verify ส่ง `expected_updated_at` กันอนุมัติข้อมูลที่เพิ่งเปลี่ยน; ถอนได้เมื่อ `verified` เท่านั้น — ไม่ส่งอีเมลแจ้งเมื่อแก้บัญชีใน v1
 
 ### D3 นิติบุคคลภายหลัง (ขยายได้โดยไม่รื้อ)
 - `account_type` enum `individual` | `business` ใน model ตั้งแต่แรก (default `individual`); v1 validator รับเฉพาะ `individual` (`business` → 400 `AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED`)
@@ -46,11 +55,11 @@ branch: `feature/xendit-payout` (เงื่อนไขของการโ�
   (`destination.recipient`) ไม่อ่าน profile สดตอน resend — แก้ profile หลังอนุมัติไม่เปลี่ยน body
 
 ### D6 ความพร้อมก่อนถอน
-- ถอนผ่าน Xendit ได้เมื่อ profile ครบตาม spec 13 กฎ 7 (+ ผลตรวจของแอดมินถ้า Q-KYC-2 = ก) — ทาง manual (spec 05) ไม่ขึ้นกับ profile
+- ถอนผ่าน Xendit ได้เมื่อ profile ครบตาม spec 13 กฎ 7 รวม `verified` — ทาง manual (spec 05) ไม่ขึ้นกับ profile
 
 ## ผลที่ตามมา
 - module `affiliate` มี model เพิ่ม 1 ตัว + migration; `MedusaService({ …, AffiliatePayeeProfile })` (key ตรงชื่อ model + test `query.graph` — CLAUDE.md)
-- portal เปิด route เขียนข้อมูลของตัวเอง → ขัด spec 05 Q5 ("admin เป็นผู้กรอก") และ Out of scope ของ spec 12 ("affiliate แก้ข้อมูลบัญชีเอง") → มีผลเมื่อ owner ตอบ Q-KYC-1 = ก
-  (PR ของ KYC-3 แก้ spec 05 Q5/Q6 และ spec 12 Out of scope)
+- portal เปิด route เขียนข้อมูลของตัวเอง → spec 05 Q5/Q6 และ Out of scope ของ spec 12 แก้แล้วใน PR spec 13 (owner Q-KYC-1 = ข)
+- body ของ `POST /affiliate/register` เปลี่ยน (ไม่มี `name`) → test เดิมของ spec 05 (AC-12/15/16/53/54) ปรับใน KYC-3/KYC-6a; affiliate เดิมกรอกช่อง * ที่หน้าโปรไฟล์ก่อนใช้หน้าอื่น (spec 13 กฎ 19)
 - payout `processing` ในเครื่องที่ `destination` ไม่มี `recipient` (ข้อมูลทดสอบก่อนนี้) → แปลง request ไม่ได้ = ถาวร (`invalid_request`) — ไม่มีข้อมูลจริงเพราะ branch ยังไม่ deploy
-- ความเสี่ยงบัญชีถูกยึดแล้วเปลี่ยนบัญชีรับเงิน: กันด้วยการล็อกแก้ระหว่างมีคำขอค้าง (spec 13 กฎ 11) + การตรวจของแอดมิน (Q-KYC-2)
+- ความเสี่ยงบัญชีถูกยึดแล้วเปลี่ยนบัญชีรับเงิน: กันด้วยการล็อกแก้ระหว่างมีคำขอค้าง (spec 13 กฎ 11) + การตรวจใหม่ทุกครั้งที่แก้ (D2c)

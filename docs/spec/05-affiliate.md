@@ -596,9 +596,11 @@ follow-up review AF-2 (#66, 2026-10-26): fail-fast `AFFILIATE_TOKEN_SECRET` ใ�
   ~~partial refund ของ line → reversal = `−entry.amount × ยอดที่คืน / base ของ line`~~ (แทนด้วยกฎ 28 ตามที่ #90 ทำ, 2026-10-26: refund บางส่วนที่ไม่ใช่ return
   ไม่ reverse; return ใช้สัดส่วนจำนวนชิ้น)
 - Q4 affiliate เปลี่ยน `code` เองไม่ได้ใน v1; คำสงวน `admin, affiliate, store, auth, api, app, www, support, shop, r` (บังคับตาม AF-21, กฎ 45; `r` ถูก regex กันอยู่แล้ว)
-- Q5 portal ไม่ส่ง `payout_info` ออกเลย แสดงเพียง boolean `has_payout_info`; admin เป็นผู้กรอก
-- Q6 `pending` เข้าได้เฉพาะ `/affiliate/me`; `suspended` เข้า `/affiliate/me`, earnings, payouts แบบอ่านอย่างเดียว;
-  `/affiliate/products` และ programs เฉพาะ `active` อื่น ๆ → 403
+- Q5 portal ไม่ส่ง `payout_info` ออกเลย แสดงเพียง boolean `has_payout_info`; ~~admin เป็นผู้กรอก~~ → (owner 2026-12-20 Q-KYC-1 = ข, branch `feature/xendit-payout`)
+  affiliate กรอก/แก้บัญชีธนาคารเองในฟอร์มสมัครและหน้าโปรไฟล์ (เขียน `payout_info` — spec 13 กฎ 5) แอดมินตรวจก่อนถอน (spec 13 กฎ 20) และยังแก้ใน drawer ได้; portal ยังไม่ส่ง `payout_info` เต็ม
+  (เฉพาะ 4 ตัวท้าย — spec 13 กฎ 13)
+- Q6 `pending` เข้าได้เฉพาะ `/affiliate/me` (+ `/affiliate/me/payee*` และ `/affiliate/th-address` — spec 13 กฎ 12, branch `feature/xendit-payout`); `suspended` เข้า `/affiliate/me`, earnings, payouts แบบอ่านอย่างเดียว
+  (+ อ่าน `/affiliate/me/payee`); `/affiliate/products` และ programs เฉพาะ `active` อื่น ๆ → 403
 - Q7 หลายโปรแกรม active ครอบ line เดียวกัน: ต่อ line เลือกอัตราสูงสุด เสมอกันเลือก `starts_at` ล่าสุด;
   attribution เก็บ `program_id` ของโปรแกรมที่ให้ค่าคอมรวมมากที่สุด
 - Q8 maturity job อนุมัติ entry ที่ยอดสุทธิของ line (รวม reversal) > 0; payout = Σ `approved` + Σ `reversed` **ที่ผ่านกฎ 19** (ต้นทางของ line
