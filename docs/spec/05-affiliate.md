@@ -885,6 +885,37 @@ Out of scope: lock ของการลบโปรแกรม (ลบได�
 |----|------|------|------|----|---------|------|------|
 | AF-N5 | ☑ — lock ต่อโปรแกรม + `expected_updated_at` → 409 `AFFILIATE_PROGRAM_CHANGED` (กฎ 57) + toast ของฟอร์มแก้ (กฎ 57a) + validator กัน scope ว่าง (กฎ 58) | `src/workflows/affiliate/affiliate-program.ts`, `src/api/admin/affiliate/validators.ts`, `src/modules/affiliate/errors.ts`, `src/api/error-handler.ts`, `src/admin/components/affiliate/program-form.tsx`, `src/admin/lib/{affiliate,fetch-error}.ts`, `src/admin/i18n/json/{en,th}/ecom-affiliate.json`, `integration-tests/http/affiliate-program-concurrency.spec.ts` (ใหม่), `e2e/af-n5-program-conflict.spec.ts` (ใหม่) | S | AC-392, AC-393 | AF-N4 | ✓ (toast) | AF-N4 (`affiliate-program.ts`, `program-form.tsx`) |
 
+## Follow-up AF-N6 (2026-12-19 — `expected_updated_at` ที่ไม่ใช่วันเวลาได้ 409 แทน 400)
+Status: draft (session หลักเปิด 2026-12-19 จาก qa/review ของ AF-N5 #858 — base `develop`) · ต่อจากกฎ 58, AC-393 (AC-398 สงวนไว้ — สูงกว่าทุก branch ณ วันเปิด:
+develop AC-393, `feature/xendit-payout` AC-397; feature branch ใช้ AC-399 ขึ้นไป)
+ที่มา: `AdminUpdateAffiliateProgram` ใช้ `expected_updated_at: z.coerce.date().optional()` (`src/api/admin/affiliate/validators.ts`, zod 4.6.7) — coerce เรียก `new Date(value)`
+จึงรับ `null`/`0`/`false` เป็น epoch (`1970-01-01T00:00:00.000Z`) และตัวเลขใดๆ เป็นวันที่ → step `update-affiliate-program` เทียบไม่ตรง `updated_at` → **409** `AFFILIATE_PROGRAM_CHANGED`
+(บอกผู้เรียกว่า "มีคนแก้ไปแล้ว" ทั้งที่ส่งค่าผิดรูป) แทน 400; มีแค่ `""`/string ที่ parse ไม่ได้ที่ได้ 400 อยู่แล้ว (AC-392 (4) ทดสอบแค่ `"not-a-date"`)
+Out of scope: บังคับส่ง `expected_updated_at` (ไม่ส่ง = ไม่ตรวจตามกฎ 57 — เปลี่ยนเป็นบังคับต้องให้ owner ตัดสิน) · `starts_at`/`ends_at`/`period_*`/query `from`/`to` ที่ใช้ `z.coerce.date` เหมือนกัน (Q-AFN6-1)
+
+### Business rules (AF-N6)
+59. (AF-N6) `expected_updated_at` ของ `POST /admin/affiliate/programs/:id` รับเฉพาะ **string วันเวลา ISO 8601** (รูปเดียวกับ `updated_at` ที่ API ส่งออก เช่น `2026-12-19T03:04:05.678Z`;
+    มี offset ได้ — `z.iso.datetime({ offset: true })` ของ zod 4 แล้ว transform เป็น `Date`) — ค่าอื่นทุกชนิด (`null`, ตัวเลขรวม `0`, boolean, `""`, string ที่ไม่ใช่วันเวลา ISO
+    เช่น `"not-a-date"`/`"2026-12-19"` ไม่มีเวลา, object/array) → **400** `invalid_data` จาก validator ก่อนเข้า workflow (ไม่ acquire lock ไม่เขียน)
+    ไม่ส่ง field (`undefined`) = ไม่ตรวจ เหมือนกฎ 57; ค่าที่ถูกต้อง = พฤติกรรมเดิมของกฎ 57 ทุกข้อ (ตรง → 200, ไม่ตรง → 409); type ที่ workflow รับยังเป็น `Date` (ไม่แก้ `affiliate-program.ts`)
+
+### Acceptance criteria (AF-N6)
+- ☐ AC-398 (AF-N6, กฎ 59) integration `integration-tests/http/affiliate-program-concurrency.spec.ts` (เพิ่มใน describe "optimistic concurrency"): update ด้วย `expected_updated_at`
+  แต่ละค่า `null`, `0`, `1734567890000`, `true`, `""`, `"not-a-date"`, `"2026-12-19"`, `{}` → **400** (ไม่ใช่ 409) และ `name`/`updated_at` ของโปรแกรมใน DB คงเดิม (red บน develop: `null`/`0`/ตัวเลข/`true` ได้ 409);
+  `updated_at` ปัจจุบันที่ API ส่งออก → 200 และค่าเดียวกันแปลงเป็น offset `+07:00` (เวลาเดียวกัน) → 200; AC-392 (1)–(4) และ AC-393 ในไฟล์เดียวกันยังผ่าน;
+  unit `src/admin/lib/__tests__/affiliate-program-form.unit.spec.ts` "is accepted by the update validator together with expected_updated_at" (body ของฟอร์มแก้ → `Date`) ยังผ่าน;
+  e2e `e2e/af-n5-program-conflict.spec.ts` (AC-392 กฎ 57a) ยังผ่านใน CI (ฟอร์มส่ง `updated_at` ของ API ตรงตัว — ไม่ต้องรันในเครื่อง)
+
+### Tasks (AF-N6)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| AF-N6 | ☐ — validator ของ `expected_updated_at` รับเฉพาะ string วันเวลา ISO → ค่าอื่น 400 แทน 409 (กฎ 59) | `src/api/admin/affiliate/validators.ts`, `integration-tests/http/affiliate-program-concurrency.spec.ts` | S | AC-398 | — | — | — |
+
+### Open questions (AF-N6)
+- **Q-AFN6-1** (ไม่ block AF-N6) `starts_at`/`ends_at` ของสร้าง/แก้โปรแกรม และ `period_from`/`period_to` ของ `POST /admin/affiliate/payouts` ใช้ `z.coerce.date()` เหมือนกัน
+  → `null`/ตัวเลขผ่านเป็น epoch/วันที่ (เช่นสร้างโปรแกรม `starts_at: null` ได้ window เริ่ม 1970) ทางเลือก: (ก) **[แนะนำ]** task follow-up แยกใช้กฎเดียวกับกฎ 59 กับ body ทุกช่องวันที่ของ
+  spec 05 (~20 LOC + เคส integration; ฟอร์ม admin ส่ง ISO อยู่แล้ว) — ช่องใน query (`from`/`to` ของ summary) เป็น string เสมอจึงไม่มีปัญหา null; (ข) คงไว้ (admin เท่านั้น ฟอร์มกันอยู่แล้ว)
+
 ## Open questions (รอบ 32 — 2026-11-17)
 - ~~**Q21**~~ ✅ **owner ตอบ ก 2026-11-17** → `hold_days` และ `attribution_window_days` ≤ 36500 รวมใน GB-17 (spec 04 กฎข้อ 40 (ข), AC-60 (c)); คำถามเดิม:
   (planner รอบ 32 พบระหว่างตรวจ GB-17 — spec 04 กฎข้อ 40; ตรวจ develop `a9fec926`) `hold_days` ที่ผ่าน validator (`apps/backend/src/api/admin/affiliate/validators.ts:31` `.int().min(0)`) แต่ใหญ่เกินประมาณ 99,979,000 วัน ((8.64e15 − เวลาปัจจุบัน ~1.79e12 ms) ÷ 86,400,000)
