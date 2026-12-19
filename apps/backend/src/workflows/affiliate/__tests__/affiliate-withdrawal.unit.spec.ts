@@ -1,6 +1,7 @@
 import { readFileSync } from "fs"
 import path from "path"
-import { PROMPTPAY_LABEL, toDestinationHint, withdrawalLockKey } from "../affiliate-withdrawal"
+import * as withdrawal from "../affiliate-withdrawal"
+import { toDestinationHint, withdrawalLockKey } from "../affiliate-withdrawal"
 
 // spec 12 XP-4: ตัวช่วย pure ของทางขอถอน + static check เงิน (AC-376 ข้อย่อย, AC-378 กฎ 3)
 describe("affiliate-withdrawal (spec 12 XP-4)", () => {
@@ -32,13 +33,11 @@ describe("affiliate-withdrawal (spec 12 XP-4)", () => {
       expect(JSON.stringify(hint)).not.toContain("Somchai")
     })
 
-    it("PromptPay เบอร์มือถือ / เลขบัตรประชาชน → พร้อมเพย์", () => {
-      expect(
-        toDestinationHint({ account_type: "MOBILE_NO", account_number: "0812345678", account_name: "Somchai" })
-      ).toEqual({ label: PROMPTPAY_LABEL, account_last4: "5678" })
-      expect(
-        toDestinationHint({ account_type: "NATIONAL_ID", account_number: "1101700230708", account_name: "Somchai" })
-      ).toEqual({ label: PROMPTPAY_LABEL, account_last4: "0708" })
+    // AC-427 (กฎ 41d, 41g): ป้าย = ชื่อธนาคารเท่านั้น — payout_info PromptPay เดิมไม่พร้อม → null; ไม่มีป้าย "พร้อมเพย์" แล้ว
+    it("PromptPay เบอร์มือถือ / เลขบัตรประชาชน (ข้อมูลเดิม) → null และไม่มี PROMPTPAY_LABEL", () => {
+      expect(toDestinationHint({ account_type: "MOBILE_NO", account_number: "0812345678", account_name: "Somchai" })).toBeNull()
+      expect(toDestinationHint({ account_type: "NATIONAL_ID", account_number: "1101700230708", account_name: "Somchai" })).toBeNull()
+      expect("PROMPTPAY_LABEL" in withdrawal).toBe(false)
     })
 
     it.each([

@@ -103,8 +103,8 @@ const requiredText = z.string().trim().min(1)
 const bankCodes = XENDIT_TH_BANK_CODES.map((bank) => bank.code) as [string, ...string[]]
 
 // AF-15 (กฎ 39a, owner Q18/Q20): null หรือช่องเหล่านี้เท่านั้น; account_number เก็บค่าที่ตัด `-`/ช่องว่างแล้ว
-// spec 12 กฎ 7 (XP-3): account_type ไม่มี = BANK_ACCOUNT (10–12 หลัก); bank_code ไม่บังคับ (ไม่มี = ไม่พร้อมโอนผ่าน Xendit แต่ manual ใช้ได้)
-// แต่ต้องอยู่ในรายการ และห้ามมากับ PromptPay; MOBILE_NO = ^0\d{9}$, NATIONAL_ID = 13 หลัก + check digit
+// spec 12 กฎ 7 (XP-3) + กฎ 41a (XP-N17): account_type ไม่มี หรือ BANK_ACCOUNT เท่านั้น (10–12 หลัก — PromptPay ถูกตัด → 400);
+// bank_code ไม่บังคับ (ไม่มี = ไม่พร้อมโอนผ่าน Xendit แต่ manual ใช้ได้) แต่ต้องอยู่ในรายการ
 // account_name ≤ 255 ตาม account_holder_name ของ Xendit (review #844); ข้อความ error ไม่สะท้อนเลขที่ส่งมา (กฎ 17)
 const PayoutInfo = z
   .object({
@@ -118,17 +118,8 @@ const PayoutInfo = z
   })
   .strict()
   .superRefine((info, ctx) => {
-    const type = info.account_type ?? "BANK_ACCOUNT"
-    if (type !== "BANK_ACCOUNT" && info.bank_code !== undefined) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["bank_code"], message: "bank_code is only for BANK_ACCOUNT" })
-    }
-    if (!isAccountNumberOfType(type, info.account_number)) {
-      const message = {
-        BANK_ACCOUNT: "account_number must be 10-12 digits",
-        MOBILE_NO: "account_number must be a 10-digit mobile number starting with 0",
-        NATIONAL_ID: "account_number must be a valid 13-digit Thai national ID",
-      }[type]
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["account_number"], message })
+    if (!isAccountNumberOfType(info.account_type ?? "BANK_ACCOUNT", info.account_number)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["account_number"], message: "account_number must be 10-12 digits" })
     }
   })
 

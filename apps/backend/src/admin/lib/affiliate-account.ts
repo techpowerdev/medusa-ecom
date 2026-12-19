@@ -66,20 +66,11 @@ const required = z
   .trim()
   .min(1, { error: () => t("ecom-affiliate", "payoutInfo.errors.required") })
 
-// key เป็น literal ต่อ type (spec 10 กฎ 4a — unit ตรวจว่ามี key จริง)
-const accountNumberError = (type: PayoutAccountType) => {
-  switch (type) {
-    case "MOBILE_NO":
-      return t("ecom-affiliate", "payoutInfo.errors.mobile")
-    case "NATIONAL_ID":
-      return t("ecom-affiliate", "payoutInfo.errors.nationalId")
-    default:
-      return t("ecom-affiliate", "payoutInfo.errors.accountNumber")
-  }
-}
+// key เป็น literal (spec 10 กฎ 4a — unit ตรวจว่ามี key จริง); บัญชีธนาคารชนิดเดียว (spec 12 กฎ 41a)
+const accountNumberError = () => t("ecom-affiliate", "payoutInfo.errors.accountNumber")
 
 /** validator ฝั่ง admin: trim ทุกช่อง และ 3 ช่องข้อความต้องไม่ว่าง; account_number ตัด `-`/ช่องว่างแล้วต้องตรงรูปแบบของ type
- * (บัญชีธนาคาร 10–12 หลัก — AF-15 กฎ 39a, PromptPay ตามกฎ 7 ของ spec 12) — ตรงกับ validator ของ API */
+ * (บัญชีธนาคาร 10–12 หลัก — AF-15 กฎ 39a) — ตรงกับ validator ของ API */
 export const payoutInfoSchema = z
   .object({
     account_type: z.enum(PAYOUT_ACCOUNT_TYPES).default("BANK_ACCOUNT"),
@@ -101,7 +92,7 @@ export const payoutInfoSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["account_number"],
-        message: accountNumberError(info.account_type),
+        message: accountNumberError(),
       })
     }
   })
