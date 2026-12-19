@@ -184,7 +184,7 @@ test("AC-385: drawer ข้อมูลรับเงิน — Bank account + 
     await (await rowAction(row, "affiliate-row-actions", "Payout info")).click()
     await expect(drawer).toBeVisible()
     await expect(field("account-type")).toHaveText("Bank account")
-    await choose("bank-code", "TH_KBANK")
+    await choose("bank-code", "TH_KKB")
     await expect(field("bank-code")).toHaveText("Kasikornbank")
     await field("bank_name").fill(bank.bank_name)
     await field("account_name").fill(bank.account_name)
@@ -193,7 +193,7 @@ test("AC-385: drawer ข้อมูลรับเงิน — Bank account + 
     await evidence("03-payout-info-bank")
     await field("save").dblclick()
     await expect(drawer).toBeHidden()
-    const stored = { ...bank, account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK" }
+    const stored = { ...bank, account_type: "BANK_ACCOUNT", bank_code: "TH_KKB" }
     await expect.poll(() => posts).toEqual([{ payout_info: stored }])
     expect(await payoutInfoOf(request, admin, ann.id)).toEqual(stored)
     // กฎ 17: เลขบัญชีเต็มแสดงเฉพาะใน drawer แก้ไข

@@ -31,14 +31,13 @@ import {
 } from "../../modules/affiliate/utils/withdrawal-fee"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
+import { maximumNetFor } from "../../modules/xendit-payout/limits"
 import { createAffiliatePayoutStep, getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
 
 // spec 12 (XP-4, ADR-050): affiliate ขอถอนยอดที่ approved ผ่าน Xendit — เงินเป็น BigNumber/MathBN ตลอดทาง (กฎ 3: ห้ามแปลงเป็น number)
 export const WITHDRAWAL_CURRENCY = "thb"
 /** กฎ 4: ขั้นต่ำคิดจากยอดขอถอน (ก่อนหักค่าธรรมเนียม — owner ข้อ 3) */
 export const WITHDRAWAL_MINIMUM = "500"
-/** กฎ 4: เพดานต่อรายการของ Xendit TH คิดจากยอดสุทธิ — เกินให้แอดมินจ่ายทาง manual */
-export const WITHDRAWAL_MAXIMUM_NET = "2000000"
 export const PROMPTPAY_LABEL = "พร้อมเพย์"
 /** payout xendit ที่ยังค้าง — มีแล้วขอใหม่ไม่ได้ (กฎ 5) */
 const OPEN_STATUSES = ["requested", "processing"]
@@ -68,6 +67,8 @@ export type WithdrawalQuote = {
   net_amount: string | null
   currency_code: string
   minimum: string
+  /** กฎ 4, 37b: เพดานยอดสุทธิตามชนิดปลายทางของ payout_info ปัจจุบัน (ไม่พร้อม → ค่าของ BANK_ACCOUNT) — เกินให้แอดมินจ่ายทาง manual */
+  maximum_net: string
   payout_ready: boolean
   destination_hint: DestinationHint | null
   open_payout_id: string | null
@@ -134,6 +135,7 @@ export async function quoteWithdrawal(
       )
     : []
 
+  const ready = isXenditPayoutReady(affiliate.payout_info)
   return {
     enabled: container.hasRegistration(XENDIT_PAYOUT_MODULE) && fee !== null,
     amount: money(amount),
@@ -141,7 +143,8 @@ export async function quoteWithdrawal(
     net_amount: fee === null ? null : money(MathBN.sub(amount, fee)),
     currency_code: draft?.currency ?? WITHDRAWAL_CURRENCY,
     minimum: WITHDRAWAL_MINIMUM,
-    payout_ready: isXenditPayoutReady(affiliate.payout_info),
+    maximum_net: maximumNetFor(ready ? (affiliate.payout_info as Record<string, unknown>).account_type : undefined),
+    payout_ready: ready,
     destination_hint: toDestinationHint(affiliate.payout_info),
     open_payout_id: open?.id ?? null,
     entry_ids,
@@ -184,8 +187,12 @@ export const validateWithdrawalStep = createStep(
     if (MathBN.lt(quote.amount, WITHDRAWAL_MINIMUM)) {
       throw invalid(AFFILIATE_WITHDRAWAL_BELOW_MINIMUM, `Minimum withdrawal is ${WITHDRAWAL_MINIMUM}`)
     }
-    if (MathBN.gt(quote.net_amount, WITHDRAWAL_MAXIMUM_NET)) {
-      throw invalid(AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM, `Maximum net withdrawal is ${WITHDRAWAL_MAXIMUM_NET}`)
+    // กฎ 37c: เพดานของชนิดปลายทางใน payout_info ที่อ่านใต้ lock
+    if (MathBN.gt(quote.net_amount, quote.maximum_net)) {
+      throw invalid(
+        AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM,
+        `Maximum net withdrawal for this destination is ${quote.maximum_net}`
+      )
     }
 
     return new StepResponse({

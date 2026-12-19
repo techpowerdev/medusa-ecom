@@ -9,6 +9,8 @@
 //   ไม่มี quote_id → บังคับ source_currency + destination_currency; INDIVIDUAL บังคับ given_name + surname, BUSINESS บังคับ business_name;
 //   ตรวจ enum (recipient.type, relationship, source_of_fund, purpose_code, สกุล, routing_type_1) + maxLength (ชื่อ 50, account_holder_name/reference_id 255,
 //   idempotency-key 100); ยอดส่งได้ฝั่งเดียว (source_amount หรือ destination_amount) เป็นจำนวนเต็มบวก; quote_id ใดๆ → 404 DATA_NOT_FOUND (mock ไม่มี quote)
+//   เพดานต่อรายการ (XP-N14 กฎ 37g — amount_limits.maximum ของ payouts_channels TH): ยอด (สตางค์) เกิน SWIFT 70,000,000 / MOBILE_NO,NATIONAL_ID 200,000,000
+//   → 400 INVALID_VALUE_ERROR (ข้อความ Http400InvalidValueError_AmountTooHigh) ไม่บันทึก — XP-11 ยืนยันกับของจริง (sync 400 หรือ FAILED/DESTINATION_MAXIMUM_LIMIT)
 // - GET /v3/payouts/:id — (mock บังคับ api-version ด้วยโดยตั้งใจ — docs ระบุว่าไม่บังคับสำหรับ GET; เข้มกว่าของจริง) ครั้งแรกที่อ่าน ACCEPTED จะ settle ตามเลขบัญชีทดสอบ: 121212 → FAILED/INVALID_DESTINATION,
 //   999999 → FAILED/REJECTED_BY_CHANNEL, 98018521 → FAILED/TRANSFER_ERROR, 123456 → FAILED/TEMPORARY_TRANSFER_ERROR, ยอดเกิน balance → FAILED/INSUFFICIENT_BALANCE, อื่น → SUCCEEDED
 // - GET /v3/payouts?reference_id=… → 404 DATA_NOT_FOUND (Xendit ไม่มี endpoint ค้นด้วย reference)
@@ -105,6 +107,11 @@ const MAX_LENGTH = {
   "recipient.surname": 50,
   "recipient.account_details.account_holder_name": 255,
 }
+
+// เพดานยอดต่อรายการตาม routing_type_1 (สตางค์) — กฎ 37g
+const MAXIMUM_AMOUNT = { SWIFT: 70_000_000, MOBILE_NO: 200_000_000, NATIONAL_ID: 200_000_000 }
+const AMOUNT_TOO_HIGH =
+  "The transfer amount requested is higher than the prescribed maximum for the region. Amend the transfer amount before retrying."
 
 let state
 const reset = ({ keep_webhook = false } = {}) => {
@@ -204,6 +211,10 @@ async function createPayout(req, res, raw) {
   if (invalid.length) return error(res, 400, "API_VALIDATION_ERROR", { errors: invalid.map((path) => ({ path })) })
   // mock ไม่มี Create Quote → quote_id ใดๆ = ไม่พบ (แบบ Http404DataNotFound_QuoteId)
   if (body.payout_details.quote_id !== undefined) return error(res, 404, "DATA_NOT_FOUND")
+  const maximum = MAXIMUM_AMOUNT[body.recipient.account_details.routing_type_1]
+  const amount = body.payout_details.destination_amount ?? body.payout_details.source_amount
+  if (maximum !== undefined && amount > maximum)
+    return send(res, 400, { error_code: "INVALID_VALUE_ERROR", message: AMOUNT_TOO_HIGH })
   let payout
   const existing = key ? state.byKey.get(key) : undefined
   if (existing) {

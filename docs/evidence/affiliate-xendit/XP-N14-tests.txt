@@ -1,0 +1,171 @@
+XP-N14 (spec 12 AC-412, AC-413, AC-414; กฎ 37, 4, 5, 26, 31, 33) — เพดานยอดสุทธิตามชนิดปลายทาง (ธนาคาร 700,000 / PromptPay 2,000,000)
+ฐาน: origin/fix/XP-N13-bank-codes 2ad5dbb9 (stack บน #893) · Node 22.23.4 · Xendit จำลองเท่านั้น (ไม่เรียก Xendit จริง) · DB medusa_xpn14 · Redis db 13 · port 9401/8401/4401
+
+== RED: unit (backend jest) ก่อนเขียนโค้ด — limits.ts ยังไม่มี / workflow + admin + mock เดิม ==
+  ● limits.unit.spec.ts — Cannot find module '../limits'
+  ● tools/xendit-mock (AC-375) › SWIFT ยอดเท่าเพดาน → 200; เกิน 1 สตางค์ → 400 INVALID_VALUE_ERROR และไม่บันทึก
+  ● tools/xendit-mock (AC-375) › MOBILE_NO ยอดเท่าเพดาน → 200; เกิน 1 สตางค์ → 400 INVALID_VALUE_ERROR และไม่บันทึก
+  ● payoutActionErrorMessage › workflow throw ด้วย constant ข้อความคู่กับรหัสเดียวกับตาราง (ไม่มี literal ซ้ำ)
+  ● payoutActionErrorMessage › ตารางข้อความครอบคลุมรหัสที่ map ไว้ทั้งหมด
+  ● payoutActionErrorMessage › รหัสที่รู้จัก → ข้อความ i18n; อื่น → message เดิม
+  ● payoutActionErrorMessage — เกินเพดานของปลายทาง (AC-414) › en = payouts.errors.aboveMaximum แทนค่า 700000 …
+  ● validateApprovable เพดานยอดสุทธิตามปลายทาง › destination ธนาคาร + net 700000.01 แม้ payout_info ปัจจุบันเป็น PromptPay → throw
+  ● validateApprovable เพดานยอดสุทธิตามปลายทาง › destination ธนาคาร + net 700000 → ผ่าน
+  ● validateApprovable เพดานยอดสุทธิตามปลายทาง › ไม่มี destination: payout_info ธนาคาร + net 700000.01 → throw; PromptPay → ผ่าน
+  ● validateApprovable เพดานยอดสุทธิตามปลายทาง › ตรวจหลัง AFFILIATE_NOT_ACTIVE และ AFFILIATE_PAYOUT_INFO_REQUIRED
+Test Suites: 4 failed, 4 total
+Tests:       10 failed, 80 passed, 90 total
+
+== RED: integration http affiliate-withdrawal-request.spec.ts บนโค้ดเดิม (WITHDRAWAL_MAXIMUM_NET "2000000") ==
+      ✕ ยอด 0 → amount "0", net_amount null (ไม่ติดลบ), maximum_net "700000" (ธนาคาร — XP-N14) (180 ms)
+      ✕ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (178 ms)
+      ✕ ยอด ฿530 → net_amount "515" + maximum_net "700000" (AC-378 เดิม; ธนาคาร — XP-N14) (179 ms)
+      ✕ ธนาคาร: maximum_net "700000"; สุทธิ 700,000 → POST 200 (177 ms)
+      ✕ ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout (163 ms)
+      ✕ payout_info ไม่พร้อม (ไม่มี bank_code) → maximum_net "700000" (173 ms)
+Tests:       6 failed, 28 passed, 34 total
+  (PromptPay MOBILE_NO/NATIONAL_ID ผ่านบนโค้ดเดิมตามคาด — เพดานเดิม 2,000,000)
+
+== RED: integration http affiliate-withdrawal-approve.spec.ts -t AC-412 บนโค้ดเดิม ==
+      ✕ PromptPay สุทธิ ฿1,000,000 → แอดมินเปลี่ยนเป็นธนาคาร → approve 400 ABOVE_MAXIMUM (คง requested, ไม่เรียก Xendit); เปลี่ยนกลับ → 200 processing (569 ms)
+    Expected: 400
+    Received: 200
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 16 skipped, 17 total
+
+== RED: Vitest withdraw-card.test.tsx ก่อนแก้ messages.ts ==
+ ❯ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx (45 tests | 4 failed) 928ms
+     × AC-397: net_amount 2000000.01 > maximum_net 2000000 → notice above_maximum ไม่มีปุ่ม 15ms
+     × maximum_net 700000 + net 700000.01 → notice above_maximum มีเพดาน ฿700,000 เป็นไทย และไม่ใช่ข้อความ error จาก POST 9ms
+     × maximum_net 2000000 + net 2000000.01 → ข้อความมีเพดาน ฿2,000,000 7ms
+     × dialog (กฎ 31): notice ข้อความเดียวกับการ์ด; คู่ error above_maximum + notice above_maximum ไม่แสดง error (AC-407 (2)) 209ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > AC-397: net_amount 2000000.01 > maximum_net 2000000 → notice above_maximum ไม่มีปุ่ม
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > เพดานตามชนิดปลายทาง (AC-413) > maximum_net 700000 + net 700000.01 → notice above_maximum มีเพดาน ฿700,000 เป็นไทย และไม่ใช่ข้อความ error จาก POST
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > เพดานตามชนิดปลายทาง (AC-413) > maximum_net 2000000 + net 2000000.01 → ข้อความมีเพดาน ฿2,000,000
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > เพดานตามชนิดปลายทาง (AC-413) > dialog (กฎ 31): notice ข้อความเดียวกับการ์ด; คู่ error above_maximum + notice above_maximum ไม่แสดง error (AC-407 (2))
+ Test Files  1 failed (1)
+      Tests  4 failed | 41 passed (45)
+
+== GREEN: unit (backend jest) ไฟล์ที่แตะ + i18n parity ==
+PASS src/__tests__/xendit-mock.unit.spec.ts
+    ✓ ยอดคงเหลือไม่พอ → GET ได้ FAILED/INSUFFICIENT_BALANCE; พอ → SUCCEEDED และหักยอด (15 ms)
+    ✓ SWIFT ยอดเท่าเพดาน → 200; เกิน 1 สตางค์ → 400 INVALID_VALUE_ERROR และไม่บันทึก (19 ms)
+    ✓ MOBILE_NO ยอดเท่าเพดาน → 200; เกิน 1 สตางค์ → 400 INVALID_VALUE_ERROR และไม่บันทึก (10 ms)
+    ✓ control FAILED + failure_code, ACCEPTED คงสถานะ (ไม่ settle ตามเลขบัญชี), token/webhook=false ปรับได้ (8 ms)
+PASS src/workflows/affiliate/__tests__/affiliate-withdrawal.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/approve-matured-entries.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/attribute-order.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/apply-xendit-payout-status.unit.spec.ts
+    ✓ processing + FAILED → failed + failure_code (ไม่มีรหัสจาก Xendit = ใช้สถานะ)
+    ✓ failed + FAILED → ไม่เปลี่ยน ไม่ alert (ซ้ำ/สลับลำดับ = no-op)
+    ✓ processing + FAILED/INSUFFICIENT_BALANCE → failed + alert insufficient_balance
+    ✓ rejected + FAILED (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status
+    ✓ paid + FAILED (คู่อื่น) → ไม่เปลี่ยน + alert unexpected_status
+PASS src/workflows/affiliate/__tests__/replace-scope.unit.spec.ts
+PASS src/modules/xendit-payout/__tests__/client.unit.spec.ts
+      ✓ AC-399: http_timeout_ms เกินเพดาน (60,000) → ตัดเหลือ 15,000 ms (ttl ของ lock ครอบเสมอ — กฎ 28b) (4 ms)
+PASS src/admin/lib/__tests__/affiliate-withdrawal-review.unit.spec.ts
+    ✓ en = payouts.errors.aboveMaximum แทนค่า 700000 และไม่เท่าข้อความดิบ; th เป็นไทยและมีเพดาน
+PASS src/workflows/affiliate/__tests__/xendit-payout-lock.unit.spec.ts
+    ✓ XENDIT_PAYOUT_LOCK_TTL_S ครอบ รอ lock 5 วิ + HTTP สองครั้งที่เพดาน + เผื่อ 30 วิ
+PASS src/modules/xendit-payout/__tests__/banks.unit.spec.ts
+PASS src/modules/xendit-payout/__tests__/limits.unit.spec.ts
+    ✓ static: ไม่มี WITHDRAWAL_MAXIMUM_NET (เพดานค่าเดียวเดิม) ใน apps/backend/src (26 ms)
+PASS src/workflows/affiliate/__tests__/resend-xendit-payout.unit.spec.ts
+    ✓ { xendit_payout_id }: processing + xendit + ไม่มี id + (เลยเพดาน หรือ resend_stopped_at ตั้งแล้ว) (1 ms)
+    ✓ { not_found_at_xendit }: เฉพาะเมื่อ resend_stopped_at ตั้งแล้ว (job หยุดใต้ lock) — เลยเพดานตามนาฬิกาอย่างเดียวไม่พอ (review #861)
+    ✓ ภายในเพดาน ไม่เคย 409 → send; เลยเพดาน → stop (2 ms)
+    ✓ xendit_conflict_at ตั้ง (แม้ resend_stopped_at ว่าง — เขียนได้ไม่ครบ) → none ทั้งในและเลยเพดาน
+    ✓ เลยเพดาน → หยุด (window); ไม่เข้าเงื่อนไข → none
+PASS src/workflows/affiliate/__tests__/replace-payout-info.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/approve-affiliate-withdrawal.unit.spec.ts
+PASS src/admin/__tests__/i18n.unit.spec.ts (5.558 s)
+Test Suites: 15 passed, 15 total
+Tests:       536 passed, 536 total
+
+== GREEN: integration http affiliate-withdrawal-request.spec.ts (ทีละไฟล์) ==
+      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร) (500 ms)
+      ✓ PromptPay MOBILE_NO → label พร้อมเพย์ + 4 ตัวท้าย (538 ms)
+      ✓ payout_info ไม่มี bank_code → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (224 ms)
+      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (188 ms)
+      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid (296 ms)
+      ✓ Ann suspended → 403 ทั้ง GET และ POST (228 ms)
+      ✓ Ann pending → 403 ทั้ง GET และ POST (239 ms)
+      ✓ ไม่มี token / token customer → 401 (360 ms)
+      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS (321 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (212 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (190 ms)
+      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (195 ms)
+      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (210 ms)
+      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (187 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400 (210 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15"} → 400 (176 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","amount":"1"} → 400 (171 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15"} → 400 (172 ms)
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (214 ms)
+      ✓ AC-32: POST /affiliate/me/payouts ยัง 404 (164 ms)
+      ✓ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id> (504 ms)
+      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (1395 ms)
+      ✓ ยอด 0 → amount "0", net_amount null (ไม่ติดลบ), maximum_net "700000" (ธนาคาร — XP-N14) (240 ms)
+      ✓ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (225 ms)
+      ✓ ยอด ฿530 → net_amount "515" + maximum_net "700000" (AC-378 เดิม; ธนาคาร — XP-N14) (190 ms)
+      ✓ entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE (218 ms)
+      ✓ POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at (182 ms)
+      ✓ reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null (198 ms)
+      ✓ ธนาคาร: maximum_net "700000"; สุทธิ 700,000 → POST 200 (203 ms)
+      ✓ ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout (203 ms)
+      ✓ PromptPay MOBILE_NO: maximum_net "2000000" และสุทธิ 700,000.01 → POST 200 (382 ms)
+      ✓ PromptPay NATIONAL_ID: maximum_net "2000000" และสุทธิ 700,000.01 → POST 200 (279 ms)
+      ✓ payout_info ไม่พร้อม (ไม่มี bank_code) → maximum_net "700000" (182 ms)
+      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน (248 ms)
+Tests:       34 passed, 34 total
+
+== GREEN: integration http affiliate-withdrawal-approve.spec.ts (ทีละไฟล์) ==
+      ✓ requested + payout_info ธนาคารพร้อมโอน → ปลายทางแบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม (314 ms)
+      ✓ payout_info ไม่มี bank_code → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม (349 ms)
+      ✓ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview (192 ms)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (210 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (224 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1731 ms)
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1166 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (339 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (336 ms)
+      ✓ ไม่มี token admin → 401 (271 ms)
+      ✓ PromptPay สุทธิ ฿1,000,000 → แอดมินเปลี่ยนเป็นธนาคาร → approve 400 ABOVE_MAXIMUM (คง requested, ไม่เรียก Xendit); เปลี่ยนกลับ → 200 processing (360 ms)
+      ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (594 ms)
+      ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (392 ms)
+      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว destination_preview = null (AC-409) และ approve ใหม่ → body เท่าครั้งแรก (351 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (362 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1870 ms)
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (502 ms)
+Tests:       17 passed, 17 total
+
+== GREEN: Vitest storefront ==
+withdraw-card.test.tsx: Test Files  1 passed (1) / Tests  45 passed (45)
+ทั้งชุด: Test Files  232 passed (232) / Tests  3316 passed (3316)
+
+== GREEN: backend test:unit ทั้งชุด ==
+Test Suites: 177 passed, 177 total
+Tests:       3546 passed, 3546 total
+
+== e2e ในเครื่อง (chromium, --workers=1; backend build production + storefront build, Xendit จำลอง port 4401) ==
+[1/12] [chromium] › e2e/xp-8b-payout-approve.spec.ts:146:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload
+[2/12] [chromium] › e2e/xp-8b-payout-approve.spec.ts:248:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request
+[3/12] [chromium] › e2e/xp-8b-payout-approve.spec.ts:285:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested
+[4/12] [chromium] › e2e/xp-8b-payout-approve.spec.ts:334:7 › XP-N14 เพดานตามปลายทาง › AC-414: คำขอ PromptPay สุทธิ ฿1,000,000 → เปลี่ยนข้อมูลรับเงินเป็นธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested
+[5/12] [chromium] › e2e/xp-8b-payout-approve.spec.ts:383:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+[6/12] [chromium] › e2e/xp-8b-payout-approve.spec.ts:383:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+[7/12] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:161:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+[8/12] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:255:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง
+[9/12] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:341:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม
+[10/12] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:376:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี
+[11/12] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:399:7 › XP-N14 เพดานตามชนิดปลายทาง › AC-413: PromptPay MOBILE_NO ยอด ฿1,000,000 ค่าธรรมเนียม 15 → มีปุ่มถอน ไม่มี notice
+[12/12] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:424:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ
+  12 passed (26.6s)
+-- spec อื่นที่อ้าง affiliate-withdraw-/affiliate-payout-row-actions --
+admin-row-menu-escape, admin-row-menu-return-focus, admin-table-long-text, affiliate-admin-payout-create, affiliate-admin-payouts, affiliate-admin-row-actions: 27 passed (1.2m)
+sfui-21-consistency.unit.spec.ts (project unit): 19 passed
+
+== lint / typecheck ==
+pnpm lint: 0 errors (warning step-id validate-approvable-withdrawal มีอยู่เดิมบนฐาน) · pnpm typecheck: ผ่าน · NODE_ENV=production pnpm --filter backend build: ผ่าน

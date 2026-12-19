@@ -5,7 +5,7 @@ import { join } from "path"
 import { getI18n } from "react-i18next"
 
 import { AdminRejectPayout } from "../../../api/admin/affiliate/validators"
-import { PAYOUT_ACTION_ERROR_MESSAGES } from "../../../modules/affiliate/errors"
+import { PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX, PAYOUT_ACTION_ERROR_MESSAGES } from "../../../modules/affiliate/errors"
 import { THAI } from "../../__tests__/i18n-check"
 import {
   approveDestinationOf,
@@ -72,7 +72,7 @@ describe("rejectBody (validator `reason` trim 1–500 ไม่บังคั�
 })
 
 describe("ปลายทางแบบ mask (กฎ 17)", () => {
-  const bank = { account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_last4: "1234", account_name: "Ann" } as const
+  const bank = { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_last4: "1234", account_name: "Ann" } as const
 
   describe("AC-401 approveDestinationOf (XP-N8 กฎ 30): ปลายทางของ prompt อนุมัติจาก API แบบ mask", () => {
     const detail = (payout: Partial<AdminPayoutDetail["payout"]>) => async () => ({ payout }) as AdminPayoutDetail
@@ -151,6 +151,7 @@ describe("payoutActionErrorMessage — ข้อความตามรหั�
       [approve, "AFFILIATE_NOT_ACTIVE", "AFFILIATE_NOT_ACTIVE_MESSAGE"],
       [approve, "AFFILIATE_PAYOUT_INFO_REQUIRED", "AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE"],
       [approve, "XENDIT_PAYOUT_REJECTED", "XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX"],
+      [approve, "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM", "PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX"],
       [reject, "AFFILIATE_PAYOUT_INFO_REQUIRED", "AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE"],
     ]
     for (const [src, code, constant] of pairs) {
@@ -168,6 +169,7 @@ describe("payoutActionErrorMessage — ข้อความตามรหั�
       "AFFILIATE_NOT_ACTIVE",
       "AFFILIATE_PAYOUT_INFO_REQUIRED",
       "AFFILIATE_PAYOUT_NOT_REQUESTED",
+      "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM",
       "AFFILIATE_WITHDRAWAL_UNAVAILABLE",
       "XENDIT_PAYOUT_REJECTED",
     ])
@@ -192,9 +194,31 @@ describe("payoutActionErrorMessage — ข้อความตามรหั�
       "Affiliate is not active",
       "Payout information is not ready for transfer",
       "Withdrawals are not available",
+      `${PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX}700000`,
     ]) {
       expect(msg(m)).toMatch(THAI)
     }
     expect(msg("Xendit rejected the payout: API_VALIDATION_ERROR")).toContain("API_VALIDATION_ERROR")
+  })
+})
+
+// XP-N14 (AC-414, กฎ 37e): approve เกินเพดานของปลายทาง → ข้อความ i18n ที่แทรกเพดาน (ไม่ใช่ข้อความดิบของ backend)
+describe("payoutActionErrorMessage — เกินเพดานของปลายทาง (AC-414)", () => {
+  const en = JSON.parse(readFileSync(join(__dirname, "../../i18n/json/en/ecom-affiliate.json"), "utf8"))
+  const th = JSON.parse(readFileSync(join(__dirname, "../../i18n/json/th/ecom-affiliate.json"), "utf8"))
+
+  it("en = payouts.errors.aboveMaximum แทนค่า 700000 และไม่เท่าข้อความดิบ; th เป็นไทยและมีเพดาน", async () => {
+    const raw = `${PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX}700000`
+    const template: string = en.payouts.errors.aboveMaximum
+    expect(template).toContain("{{code}}")
+    const msg = payoutActionErrorMessage(new Error(raw))
+    expect(msg).toBe(template.replace("{{code}}", "700000"))
+    expect(msg).not.toBe(raw)
+
+    expect(th.payouts.errors.aboveMaximum).toContain("{{code}}")
+    await getI18n().changeLanguage("th")
+    const thMsg = payoutActionErrorMessage(new Error(raw))
+    expect(thMsg).toMatch(THAI)
+    expect(thMsg).toContain("700000")
   })
 })

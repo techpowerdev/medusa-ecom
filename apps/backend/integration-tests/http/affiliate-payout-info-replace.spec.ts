@@ -51,7 +51,7 @@ medusaIntegrationTestRunner({
 
     const mobile = { bank_name: "PromptPay", account_name: "Ann", account_type: "MOBILE_NO", account_number: "0812345678" }
     // เลขบัญชีธนาคาร 10 หลักขึ้นต้น 0 — ถ้า account_type MOBILE_NO เดิมค้างจะถูกอ่านเป็นเบอร์ PromptPay (โอนผิดปลายทาง)
-    const bank = { bank_name: "KBank", account_name: "Ann", account_number: "0123456789", bank_code: "TH_KBANK" }
+    const bank = { bank_name: "KBank", account_name: "Ann", account_number: "0123456789", bank_code: "TH_KKB" }
 
     it("MOBILE_NO → bank without account_type: stored value has no account_type (= BANK_ACCOUNT)", async () => {
       const ann = await createAffiliate(mobile)
@@ -97,7 +97,7 @@ medusaIntegrationTestRunner({
 
     it("a partial payout_info is rejected (400) and the stored value is unchanged", async () => {
       const ann = await createAffiliate(mobile)
-      const res = await post(ann.id, { payout_info: { account_number: "0123456789", bank_code: "TH_KBANK" } })
+      const res = await post(ann.id, { payout_info: { account_number: "0123456789", bank_code: "TH_KKB" } })
       expect(res.status).toEqual(400)
       expect(res.data.type).toEqual("invalid_data")
       expect(await stored(ann.id)).toEqual(mobile)

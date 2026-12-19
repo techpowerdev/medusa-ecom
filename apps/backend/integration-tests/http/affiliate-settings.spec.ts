@@ -160,7 +160,7 @@ medusaIntegrationTestRunner({
         name: "ann",
         code: "ann",
         status: "active",
-        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KBANK", account_number: "1234567890", account_name: "Ann" },
+        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KKB", account_number: "1234567890", account_name: "Ann" },
       })
       await service.createAffiliateCommissionEntries([
         { affiliate_id: ann.id, program_id: "affprog_x", order_id: "o1", line_item_id: "o1_line", amount: 600, currency: "thb", status: "approved" },
@@ -188,7 +188,7 @@ medusaIntegrationTestRunner({
         name: "ann",
         code: "ann",
         status: "active",
-        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KBANK", account_number: "1234567890", account_name: "Ann" },
+        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KKB", account_number: "1234567890", account_name: "Ann" },
       })
       const payout = await service.createAffiliatePayouts({
         affiliate_id: ann.id,

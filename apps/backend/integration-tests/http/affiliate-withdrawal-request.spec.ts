@@ -27,7 +27,7 @@ const ACCOUNT_NUMBER = "1234567890"
 const ACCOUNT_NAME = "Somchai Xp4holder"
 const BANK_INFO = {
   bank_name: "Kasikornbank",
-  bank_code: "TH_KBANK",
+  bank_code: "TH_KKB",
   account_number: ACCOUNT_NUMBER,
   account_name: ACCOUNT_NAME,
 }
@@ -493,13 +493,13 @@ medusaIntegrationTestRunner({
         return { ann, entries, headers: affiliateHeaders(getContainer(), ann.id) }
       }
 
-      it("ยอด 0 → amount \"0\", net_amount null (ไม่ติดลบ), maximum_net \"2000000\"", async () => {
+      it("ยอด 0 → amount \"0\", net_amount null (ไม่ติดลบ), maximum_net \"700000\" (ธนาคาร — XP-N14)", async () => {
         await setFee("15")
         const { headers } = await seedEntries([])
         const res = await getWithdrawable(headers)
         expect(res.status).toBe(200)
         expect(res.data).toEqual(
-          expect.objectContaining({ enabled: true, amount: "0", fee: "15", net_amount: null, maximum_net: "2000000" })
+          expect.objectContaining({ enabled: true, amount: "0", fee: "15", net_amount: null, maximum_net: "700000" })
         )
       })
 
@@ -507,7 +507,7 @@ medusaIntegrationTestRunner({
         await setFee("15")
         const { ann, headers } = await seedEntries([["o1", 300], ["o2", "199.99"]])
         const res = await getWithdrawable(headers)
-        expect(res.data).toEqual(expect.objectContaining({ amount: "499.99", net_amount: null, maximum_net: "2000000" }))
+        expect(res.data).toEqual(expect.objectContaining({ amount: "499.99", net_amount: null, maximum_net: "700000" }))
 
         const post = await postWithdrawal(headers, { expected_amount: "499.99", expected_fee: "15" })
         expect(post.status).toBe(400)
@@ -515,11 +515,11 @@ medusaIntegrationTestRunner({
         expect(await payoutsOf(ann.id)).toHaveLength(0)
       })
 
-      it("ยอด ฿530 → net_amount \"515\" + maximum_net \"2000000\" (AC-378 เดิม)", async () => {
+      it("ยอด ฿530 → net_amount \"515\" + maximum_net \"700000\" (AC-378 เดิม; ธนาคาร — XP-N14)", async () => {
         await setFee("15")
         const { headers } = await seedAnn()
         const res = await getWithdrawable(headers)
-        expect(res.data).toEqual(expect.objectContaining({ amount: "530", net_amount: "515", maximum_net: "2000000" }))
+        expect(res.data).toEqual(expect.objectContaining({ amount: "530", net_amount: "515", maximum_net: "700000" }))
       })
 
       it("entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
@@ -587,6 +587,75 @@ medusaIntegrationTestRunner({
           filters: { affiliate_id: ann.id },
         })
         expect(stored).toEqual({ id, status: "requested", rejection_reason: null })
+      })
+    })
+
+    // XP-N14 (AC-412, กฎ 37 a–c, 4, 5): เพดานยอดสุทธิตามชนิดปลายทางของ payout_info — ธนาคาร 700,000 / PromptPay 2,000,000
+    describe("XP-N14 เพดานตามชนิดปลายทาง (AC-412)", () => {
+      const PROMPTPAY = (account_type: "MOBILE_NO" | "NATIONAL_ID") => ({
+        bank_name: "PromptPay",
+        account_type,
+        account_number: account_type === "MOBILE_NO" ? "0812345678" : "1101700230708",
+        account_name: ACCOUNT_NAME,
+      })
+      const seedAmount = async (amount: string, payout_info: Record<string, unknown>) => {
+        const ann = await service.createAffiliates({
+          email: "ann@example.com",
+          name: "ann",
+          code: "ann",
+          status: "active",
+          payout_info,
+        })
+        await service.createAffiliateCommissionEntries([entry(ann.id, "o1", amount)])
+        return { ann, headers: affiliateHeaders(getContainer(), ann.id) }
+      }
+
+      it("ธนาคาร: maximum_net \"700000\"; สุทธิ 700,000 → POST 200", async () => {
+        await setFee("15")
+        const { ann, headers } = await seedAmount("700015", BANK_INFO)
+        const res = await getWithdrawable(headers)
+        expect(res.data).toEqual(expect.objectContaining({ maximum_net: "700000", net_amount: "700000" }))
+
+        const post = await postWithdrawal(headers, { expected_amount: "700015", expected_fee: "15" })
+        expect(post.status).toBe(200)
+        const [payout] = await payoutsOf(ann.id)
+        expect(payout).toEqual(expect.objectContaining({ status: "requested", method: "xendit" }))
+        expect(MathBN.eq(payout.net_amount, "700000")).toBe(true)
+      })
+
+      it("ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout", async () => {
+        await setFee("15")
+        const { ann, headers } = await seedAmount("700015.01", BANK_INFO)
+        const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15" })
+        expect(post.status).toBe(400)
+        expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM")
+        expect(post.data.message).toContain("700000")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it.each(["MOBILE_NO", "NATIONAL_ID"] as const)(
+        "PromptPay %s: maximum_net \"2000000\" และสุทธิ 700,000.01 → POST 200",
+        async (accountType) => {
+          await setFee("15")
+          const { ann, headers } = await seedAmount("700015.01", PROMPTPAY(accountType))
+          const res = await getWithdrawable(headers)
+          expect(res.data.maximum_net).toBe("2000000")
+
+          const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15" })
+          expect(post.status).toBe(200)
+          expect(await payoutsOf(ann.id)).toHaveLength(1)
+        }
+      )
+
+      it("payout_info ไม่พร้อม (ไม่มี bank_code) → maximum_net \"700000\"", async () => {
+        await setFee("15")
+        const { headers } = await seedAmount("700015.01", {
+          bank_name: "Kasikornbank",
+          account_number: ACCOUNT_NUMBER,
+          account_name: ACCOUNT_NAME,
+        })
+        const res = await getWithdrawable(headers)
+        expect(res.data).toEqual(expect.objectContaining({ payout_ready: false, maximum_net: "700000" }))
       })
     })
 

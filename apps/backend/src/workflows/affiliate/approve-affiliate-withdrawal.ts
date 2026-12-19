@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MathBN, MedusaError } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -16,8 +16,10 @@ import {
   AFFILIATE_PAYOUT_INFO_REQUIRED,
   AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE,
   AFFILIATE_PAYOUT_NOT_REQUESTED,
+  AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM,
   AFFILIATE_WITHDRAWAL_UNAVAILABLE,
   AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE,
+  PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX,
   PAYOUT_NOT_APPROVABLE_MESSAGE,
   XENDIT_PAYOUT_REJECTED,
   XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX,
@@ -27,6 +29,7 @@ import { isXenditPayoutReady } from "../../modules/affiliate/utils/payout-info"
 import { EmailTemplates } from "../../modules/resend/templates"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import type { XenditPayoutError } from "../../modules/xendit-payout/errors"
+import { maximumNetFor } from "../../modules/xendit-payout/limits"
 import type { XenditPayoutDestination } from "../../modules/xendit-payout/request"
 import type XenditPayoutModuleService from "../../modules/xendit-payout/service"
 import { getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
@@ -66,40 +69,49 @@ export const toPayoutDestination = (payoutInfo: Record<string, unknown>): Xendit
 
 type MarkProcessingInput = ApproveAffiliateWithdrawalInput & { destination: XenditPayoutDestination | null }
 
-/** กฎ 9, 19: ตรวจใต้ lock ทั้งสองตัวก่อนเขียนใดๆ — คืนปลายทางที่จะ snapshot (null = payout มี destination แล้ว ห้ามเขียนทับ — กฎ 8) */
-export const validateApprovableStep = createStep(
-  "validate-approvable-withdrawal",
-  async (input: ApproveAffiliateWithdrawalInput, { container }) => {
-    if (!container.hasRegistration(XENDIT_PAYOUT_MODULE)) {
-      throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE)
-    }
-    const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
-    const payout = await service.retrieveAffiliatePayout(input.id, {
-      select: ["id", "affiliate_id", "method", "status", "destination"],
-    })
-    if (payout.method !== "xendit" || payout.status !== "requested") {
-      throw new MedusaError(
-        MedusaError.Types.NOT_ALLOWED,
-        PAYOUT_NOT_APPROVABLE_MESSAGE,
-        AFFILIATE_PAYOUT_NOT_REQUESTED
-      )
-    }
-    const affiliate = await service.retrieveAffiliate(payout.affiliate_id, { select: ["id", "status", "payout_info"] })
-    if (affiliate.status !== "active") {
-      throw invalid(AFFILIATE_NOT_ACTIVE, AFFILIATE_NOT_ACTIVE_MESSAGE)
-    }
-    if (payout.destination) {
-      return new StepResponse<MarkProcessingInput>({ ...input, destination: null })
-    }
-    if (!isXenditPayoutReady(affiliate.payout_info)) {
-      throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE)
-    }
-    return new StepResponse<MarkProcessingInput>({
-      ...input,
-      destination: toPayoutDestination(affiliate.payout_info as Record<string, unknown>),
-    })
+/**
+ * กฎ 9, 19, 37d: ตรวจใต้ lock ทั้งสองตัวก่อนเขียนใดๆ — คืนปลายทางที่จะ snapshot (null = payout มี destination แล้ว ห้ามเขียนทับ — กฎ 8)
+ * export handler แยกเพื่อ unit test (แบบ sendXenditPayout)
+ */
+export async function validateApprovableWithdrawal(
+  input: ApproveAffiliateWithdrawalInput,
+  { container }: { container: MedusaContainer }
+): Promise<StepResponse<MarkProcessingInput>> {
+  if (!container.hasRegistration(XENDIT_PAYOUT_MODULE)) {
+    throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE)
   }
-)
+  const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
+  const payout = await service.retrieveAffiliatePayout(input.id, {
+    select: ["id", "affiliate_id", "method", "status", "destination", "net_amount", "raw_net_amount"],
+  })
+  if (payout.method !== "xendit" || payout.status !== "requested") {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      PAYOUT_NOT_APPROVABLE_MESSAGE,
+      AFFILIATE_PAYOUT_NOT_REQUESTED
+    )
+  }
+  const affiliate = await service.retrieveAffiliate(payout.affiliate_id, { select: ["id", "status", "payout_info"] })
+  if (affiliate.status !== "active") {
+    throw invalid(AFFILIATE_NOT_ACTIVE, AFFILIATE_NOT_ACTIVE_MESSAGE)
+  }
+  if (!payout.destination && !isXenditPayoutReady(affiliate.payout_info)) {
+    throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE)
+  }
+  const destination = payout.destination
+    ? null
+    : toPayoutDestination(affiliate.payout_info as Record<string, unknown>)
+  // กฎ 37d: เพดานของปลายทางที่จะโอนจริง (payout.destination ก่อน — กฎ 8) ตรวจก่อนเขียน; เกิน → คง requested ไม่เรียก Xendit
+  const target = (payout.destination ?? destination) as { account_type?: unknown }
+  const maximum = maximumNetFor(target.account_type)
+  const rawNet = (payout as unknown as { raw_net_amount?: { value: string } }).raw_net_amount
+  if (MathBN.gt(rawNet?.value ?? (payout.net_amount as unknown as string), maximum)) {
+    throw invalid(AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM, `${PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX}${maximum}`)
+  }
+  return new StepResponse<MarkProcessingInput>({ ...input, destination })
+}
+
+export const validateApprovableStep = createStep("validate-approvable-withdrawal", validateApprovableWithdrawal)
 
 type UpdatePayoutData = Extract<Parameters<AffiliateModuleService["updateAffiliatePayouts"]>[0], { id?: string }>
 

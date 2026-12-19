@@ -108,9 +108,9 @@ describe("payoutInfoForm", () => {
       account_type: "MOBILE_NO",
       bank_code: "",
     })
-    expect(payoutInfoForm({ account_type: "x", bank_code: "TH_KBANK" })).toMatchObject({
+    expect(payoutInfoForm({ account_type: "x", bank_code: "TH_KKB" })).toMatchObject({
       account_type: "BANK_ACCOUNT",
-      bank_code: "TH_KBANK",
+      bank_code: "TH_KKB",
     })
   })
 })
@@ -126,8 +126,8 @@ describe("payoutInfoSchema — account type และ bank code", () => {
   // ฟอร์มส่ง account_type เสมอ (API แทนที่ payout_info ทั้งก้อน — XP-N1 กฎ 23) และไม่ส่ง bank_code ที่ไม่ได้เลือก
   it("Bank account + bank code → ส่ง account_type และ bank_code; ไม่เลือกธนาคาร → ไม่ส่ง bank_code", () => {
     expect(
-      payoutInfoSchema.parse({ ...base, account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_number: "123-456-7890" }),
-    ).toEqual({ ...base, account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_number: "1234567890" })
+      payoutInfoSchema.parse({ ...base, account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: "123-456-7890" }),
+    ).toEqual({ ...base, account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: "1234567890" })
     expect(payoutInfoSchema.parse({ ...base, account_type: "BANK_ACCOUNT", bank_code: "", account_number: "1234567890" })).toEqual({
       ...base,
       account_type: "BANK_ACCOUNT",
@@ -143,7 +143,7 @@ describe("payoutInfoSchema — account type และ bank code", () => {
 
   it("PromptPay mobile: ^0\\d{9}$ และไม่ส่ง bank_code แม้ค้างในฟอร์ม", () => {
     expect(
-      payoutInfoSchema.parse({ ...base, account_type: "MOBILE_NO", bank_code: "TH_KBANK", account_number: "081-234-5678" }),
+      payoutInfoSchema.parse({ ...base, account_type: "MOBILE_NO", bank_code: "TH_KKB", account_number: "081-234-5678" }),
     ).toEqual({ ...base, account_type: "MOBILE_NO", account_number: "0812345678" })
     expect(errorsOf({ ...base, account_type: "MOBILE_NO", bank_code: "", account_number: "1812345678" })).toEqual({
       account_number: "Must be a 10-digit mobile number starting with 0",
