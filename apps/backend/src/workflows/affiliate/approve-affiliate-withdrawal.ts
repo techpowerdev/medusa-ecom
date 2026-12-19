@@ -29,7 +29,7 @@ import { isXenditPayoutReady } from "../../modules/affiliate/utils/payout-info"
 import { EmailTemplates } from "../../modules/resend/templates"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import type { XenditPayoutError } from "../../modules/xendit-payout/errors"
-import { maximumNetFor } from "../../modules/xendit-payout/limits"
+import { XENDIT_TH_MAXIMUM_NET } from "../../modules/xendit-payout/limits"
 import type { XenditPayoutDestination } from "../../modules/xendit-payout/request"
 import type XenditPayoutModuleService from "../../modules/xendit-payout/service"
 import { getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
@@ -101,9 +101,8 @@ export async function validateApprovableWithdrawal(
   const destination = payout.destination
     ? null
     : toPayoutDestination(affiliate.payout_info as Record<string, unknown>)
-  // กฎ 37d: เพดานของปลายทางที่จะโอนจริง (payout.destination ก่อน — กฎ 8) ตรวจก่อนเขียน; เกิน → คง requested ไม่เรียก Xendit
-  const target = (payout.destination ?? destination) as { account_type?: unknown }
-  const maximum = maximumNetFor(target.account_type)
+  // กฎ 37d, 41c: เพดานค่าเดียว ตรวจก่อนเขียน; เกิน → คง requested ไม่เรียก Xendit
+  const maximum = XENDIT_TH_MAXIMUM_NET
   const rawNet = (payout as unknown as { raw_net_amount?: { value: string } }).raw_net_amount
   if (MathBN.gt(rawNet?.value ?? (payout.net_amount as unknown as string), maximum)) {
     throw invalid(AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM, `${PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX}${maximum}`)

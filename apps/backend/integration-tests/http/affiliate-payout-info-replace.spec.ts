@@ -49,6 +49,7 @@ medusaIntegrationTestRunner({
 
     const stored = async (id: string) => (await service.retrieveAffiliate(id)).payout_info
 
+    // ค่า PromptPay เดิมใน DB (ก่อน XP-N17 — กฎ 41g: ไม่มี data migration) ใส่ผ่าน service ตรง; API ไม่รับแล้ว (AC-427)
     const mobile = { bank_name: "PromptPay", account_name: "Ann", account_type: "MOBILE_NO", account_number: "0812345678" }
     // เลขบัญชีธนาคาร 10 หลักขึ้นต้น 0 — ถ้า account_type MOBILE_NO เดิมค้างจะถูกอ่านเป็นเบอร์ PromptPay (โอนผิดปลายทาง)
     const bank = { bank_name: "KBank", account_name: "Ann", account_number: "0123456789", bank_code: "TH_KKB" }
@@ -62,11 +63,25 @@ medusaIntegrationTestRunner({
       expect(isXenditPayoutReady(await stored(ann.id))).toBe(true)
     })
 
-    it("bank → PromptPay: old bank_code does not linger and the value is ready", async () => {
+    // AC-427 (กฎ 41a): PromptPay → 400 invalid_data ค่าเดิมไม่เปลี่ยน; ธนาคาร (ไม่ส่ง account_type / "BANK_ACCOUNT") → 200
+    it.each([
+      ["MOBILE_NO", mobile],
+      ["NATIONAL_ID", { ...mobile, account_type: "NATIONAL_ID", account_number: "1101700230708" }],
+    ])("AC-427 bank → PromptPay %s: 400 invalid_data and the stored bank value is unchanged", async (_, payout_info) => {
       const ann = await createAffiliate(bank)
-      const res = await post(ann.id, { payout_info: mobile })
+      const res = await post(ann.id, { payout_info })
+      expect(res.status).toEqual(400)
+      expect(res.data.type).toEqual("invalid_data")
+      expect(JSON.stringify(res.data)).not.toContain(payout_info.account_number)
+      expect(await stored(ann.id)).toEqual(bank)
+    })
+
+    it("AC-427 legacy PromptPay in DB is not ready; bank with account_type BANK_ACCOUNT → 200 and ready", async () => {
+      const ann = await createAffiliate(mobile)
+      expect(isXenditPayoutReady(await stored(ann.id))).toBe(false)
+      const res = await post(ann.id, { payout_info: { ...bank, account_type: "BANK_ACCOUNT" } })
       expect(res.status).toEqual(200)
-      expect(await stored(ann.id)).toEqual(mobile)
+      expect(await stored(ann.id)).toEqual({ ...bank, account_type: "BANK_ACCOUNT" })
       expect(isXenditPayoutReady(await stored(ann.id))).toBe(true)
     })
 

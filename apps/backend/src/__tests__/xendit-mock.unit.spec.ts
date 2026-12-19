@@ -195,24 +195,15 @@ describe("tools/xendit-mock (AC-375)", () => {
     expect(res.body).toMatchObject({ status: "FAILED", failure_code: "INSUFFICIENT_BALANCE" })
   })
 
-  // XP-N14 (AC-414, กฎ 37g): เพดานต่อรายการตาม routing_type_1 (สตางค์) — เกิน → 400 INVALID_VALUE_ERROR ไม่บันทึก แต่นับ create ของ key
-  it.each([
-    ["SWIFT", "KASITHBK", 70_000_000],
-    ["MOBILE_NO", "0812345678", 200_000_000],
-  ])("%s ยอดเท่าเพดาน → 200; เกิน 1 สตางค์ → 400 INVALID_VALUE_ERROR และไม่บันทึก", async (routingType, routingValue, max) => {
-    const body = (key: string, amount: number) => {
-      // PromptPay: routing_value_1 = account_number (XP-N16 กฎ 39)
-      const b = payoutBody(key, routingType === "SWIFT" ? "1234567890" : routingValue, amount) as Json
-      b.recipient.account_details.routing_type_1 = routingType
-      b.recipient.account_details.routing_value_1 = routingValue
-      return b
-    }
-    const ok = await create(`cap-ok-${routingType}`, body(`cap-ok-${routingType}`, max))
+  // XP-N14 (AC-414, กฎ 37g) + XP-N17 (กฎ 41e): เพดานต่อรายการของ SWIFT (สตางค์) — เกิน → 400 INVALID_VALUE_ERROR ไม่บันทึก แต่นับ create ของ key
+  it("SWIFT ยอดเท่าเพดาน → 200; เกิน 1 สตางค์ → 400 INVALID_VALUE_ERROR และไม่บันทึก", async () => {
+    const max = 70_000_000
+    const ok = await create("cap-ok", payoutBody("cap-ok", "1234567890", max))
     expect(ok.status).toBe(200)
     expect((await mock.stats()).payouts).toBe(1)
 
-    const key = `cap-over-${routingType}`
-    const over = await create(key, body(key, max + 1))
+    const key = "cap-over"
+    const over = await create(key, payoutBody(key, "1234567890", max + 1))
     expect(over.status).toBe(400)
     expect(over.body).toEqual({
       error_code: "INVALID_VALUE_ERROR",
@@ -224,45 +215,25 @@ describe("tools/xendit-mock (AC-375)", () => {
     expect(stats.creates[key]).toBe(1)
   })
 
-  // XP-N16 (AC-416, กฎ 39): ผล Xendit test mode จริง 2026-12-20 — routing_value_1 ของ PromptPay ต้องเป็นตัวเลขล้วนและเท่ากับ account_number
-  const promptpay = (key: string, routingType: string, accountNumber: string, routingValue: string) => {
-    const b = payoutBody(key, accountNumber) as Json
+  // XP-N17 (AC-427, กฎ 41e): ปลายทางถอนเหลือบัญชีธนาคาร — routing_type_1 นอก SWIFT (เช่น PromptPay) → 400 ไม่บันทึก
+  // เป็นด่านของ mock กันโค้ดของเราส่ง PromptPay หลุด ไม่ใช่พฤติกรรมของ Xendit (ของจริงรับ MOBILE_NO/NATIONAL_ID — กฎ 39 เดิม)
+  const routedAs = (key: string, routingType: string, number: string) => {
+    const b = payoutBody(key, number) as Json
     b.recipient.account_details.routing_type_1 = routingType
-    b.recipient.account_details.routing_value_1 = routingValue
+    b.recipient.account_details.routing_value_1 = number
     return b
   }
 
   it.each([["MOBILE_NO", "0812345678"], ["NATIONAL_ID", "1101700203451"]])(
-    "AC-416 %s routing_value_1 \"TH_PROMPTPAY\" (รูปแบบเดิม) → 400 API_VALIDATION_ERROR errors[] ข้อความจริง และไม่บันทึก",
+    "AC-427 routing_type_1 %s (routing_value_1 = account_number) → 400 API_VALIDATION_ERROR errors[] string และไม่บันทึก",
     async (routingType, number) => {
-      const res = await create(`pp-old-${routingType}`, promptpay(`pp-old-${routingType}`, routingType, number, "TH_PROMPTPAY"))
+      const res = await create(`pp-${routingType}`, routedAs(`pp-${routingType}`, routingType, number))
       expect(res.status).toBe(400)
       expect(res.body.error_code).toBe("API_VALIDATION_ERROR")
-      expect(res.body.errors).toEqual([`${routingType} routing value must contain only digits`])
+      expect(Array.isArray(res.body.errors) && res.body.errors.length > 0).toBe(true)
+      for (const e of res.body.errors) expect(typeof e).toBe("string")
+      expect(JSON.stringify(res.body)).not.toContain(number)
       expect((await mock.stats()).payouts).toBe(0)
-    }
-  )
-
-  it("AC-416 NATIONAL_ID routing_value_1 ตัวเลขแต่ไม่เท่ากับ account_number → 400 errors[] ข้อความจริง", async () => {
-    const res = await create("pp-mismatch", promptpay("pp-mismatch", "NATIONAL_ID", "0812345678", "1101700203451"))
-    expect(res.status).toBe(400)
-    expect(res.body).toMatchObject({
-      error_code: "API_VALIDATION_ERROR",
-      errors: [
-        "recipient.account_details.account_number must match recipient.account_details.routing_value_1 for proxy routing types when provided",
-      ],
-    })
-    expect(JSON.stringify(res.body)).not.toContain("0812345678")
-    expect((await mock.stats()).payouts).toBe(0)
-  })
-
-  it.each([["MOBILE_NO", "0812345678"], ["NATIONAL_ID", "1101700203451"]])(
-    "AC-416 %s routing_value_1 = account_number (ตัวเลขล้วน) → 200 ACCEPTED → SUCCEEDED (ไม่บังคับ address.city/street_line_1)",
-    async (routingType, number) => {
-      const res = await create(`pp-ok-${routingType}`, promptpay(`pp-ok-${routingType}`, routingType, number, number))
-      expect(res.status).toBe(200)
-      expect(res.body.status).toBe("ACCEPTED")
-      expect((await get(`/v3/payouts/${res.body.payout_id}`)).body.status).toBe("SUCCEEDED")
     }
   )
 

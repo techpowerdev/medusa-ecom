@@ -1,0 +1,91 @@
+XP-N17 (spec 12 กฎ 41 a–c, e, g; AC-427 ส่วน backend/mock/static) — ตัดปลายทางถอน PromptPay ฝั่ง backend + mock
+รันในเครื่อง 2026-12-20 (Node 22, Xendit mock เท่านั้น — ไม่เรียก Xendit จริง; Stripe key ปลอมแบบ CI)
+PromptPay ของ checkout ลูกค้า (Stripe) ไม่ถูกแตะ
+
+== RED (unit ก่อนแก้โค้ด) ==
+FAIL src/__tests__/xendit-no-promptpay.unit.spec.ts
+  ● AC-427 ไฟล์ปลายทางถอนไม่มีชนิดปลายทาง PromptPay (กฎ 41) › apps/backend/src/modules/affiliate/utils/payout-info.ts ไม่มี token "MOBILE_NO"/"NATIONAL_ID"
+  ● AC-427 ไฟล์ปลายทางถอนไม่มีชนิดปลายทาง PromptPay (กฎ 41) › apps/backend/src/modules/xendit-payout/request.ts ไม่มี token "MOBILE_NO"/"NATIONAL_ID"
+  ● AC-427 ไฟล์ปลายทางถอนไม่มีชนิดปลายทาง PromptPay (กฎ 41) › apps/backend/src/modules/xendit-payout/limits.ts ไม่มี token "MOBILE_NO"/"NATIONAL_ID"
+FAIL src/modules/affiliate/utils/__tests__/payout-info.unit.spec.ts
+  ● isXenditPayoutReady › false: PromptPay MOBILE_NO ใน DB ตรง
+  ● isXenditPayoutReady › false: PromptPay NATIONAL_ID ใน DB ตรง
+  ● PAYOUT_ACCOUNT_TYPES (กฎ 41a) › = ["BANK_ACCOUNT"] และไม่มี isPromptPayMobile
+FAIL src/modules/xendit-payout/__tests__/limits.unit.spec.ts
+  ● XENDIT_TH_MAXIMUM_NET (AC-427, กฎ 41c) › = "700000" (string ค่าเดียว ไม่แยกตามชนิดปลายทาง)
+  ● XENDIT_TH_MAXIMUM_NET (AC-427, กฎ 41c) › เท่ากับ amount_limits.maximum ใน fixture ของทุกธนาคารของเรา
+  ● XENDIT_TH_MAXIMUM_NET (AC-427, กฎ 41c) › static: ไม่มีเพดาน PromptPay "2000000" ใน apps/backend/src
+PASS src/workflows/affiliate/__tests__/replace-payout-info.unit.spec.ts
+FAIL src/__tests__/xendit-mock.unit.spec.ts
+  ● tools/xendit-mock (AC-375) › AC-427 routing_type_1 MOBILE_NO (routing_value_1 = account_number) → 400 API_VALIDATION_ERROR errors[] string และไม่บันทึก
+  ● tools/xendit-mock (AC-375) › AC-427 routing_type_1 NATIONAL_ID (routing_value_1 = account_number) → 400 API_VALIDATION_ERROR errors[] string และไม่บันทึก
+FAIL src/modules/xendit-payout/__tests__/client.unit.spec.ts
+  ● AC-373 xendit-payout client › createPayout › AC-427 destination MOBILE_NO → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีค่าปลายทาง
+  ● AC-373 xendit-payout client › createPayout › AC-427 destination NATIONAL_ID → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีค่าปลายทาง
+FAIL src/workflows/affiliate/__tests__/affiliate-withdrawal.unit.spec.ts
+  ● affiliate-withdrawal (spec 12 XP-4) › toDestinationHint (กฎ 6) › PromptPay เบอร์มือถือ / เลขบัตรประชาชน (ข้อมูลเดิม) → null และไม่มี PROMPTPAY_LABEL
+FAIL src/workflows/affiliate/__tests__/approve-affiliate-withdrawal.unit.spec.ts
+  ● validateApprovableWithdrawal (validateApprovableStep) เพดานยอดสุทธิ › AC-427 destination PromptPay เดิม (กฎ 41g) + net 700000.01 → throw AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (ไม่มีเพดาน 2,000,000 แล้ว)
+  ● validateApprovableWithdrawal (validateApprovableStep) เพดานยอดสุทธิ › ไม่มี destination: payout_info ธนาคาร + net 700000.01 → throw; payout_info PromptPay (DB ตรง) → AFFILIATE_PAYOUT_INFO_REQUIRED
+Test Suites: 7 failed, 1 passed, 8 total
+Tests:       16 failed, 188 passed, 204 total
+
+== RED (integration ก่อนแก้โค้ด, เฉพาะ -t "AC-427" ทีละไฟล์) ==
+== affiliate-payout-info-replace (-t AC-427)
+FAIL integration-tests/http/affiliate-payout-info-replace.spec.ts (8.941 s)
+  ●  › AC-427 bank → PromptPay MOBILE_NO: 400 invalid_data and the stored bank value is unchanged
+  ●  › AC-427 bank → PromptPay NATIONAL_ID: 400 invalid_data and the stored bank value is unchanged
+  ●  › AC-427 legacy PromptPay in DB is not ready; bank with account_type BANK_ACCOUNT → 200 and ready
+Tests:       3 failed, 6 skipped, 9 total
+== affiliate-withdrawal-model (-t AC-427)
+FAIL integration-tests/http/affiliate-withdrawal-model.spec.ts (7.564 s)
+  ●  › POST /admin/affiliate/affiliates/:id payout_info (กฎ 7) › rejects AC-427 MOBILE_NO (เบอร์ถูกรูปแบบ) (400) and keeps the stored value
+  ●  › POST /admin/affiliate/affiliates/:id payout_info (กฎ 7) › rejects AC-427 NATIONAL_ID (check digit ถูก) (400) and keeps the stored value
+Tests:       2 failed, 22 skipped, 24 total
+== affiliate-withdrawal-request (-t AC-427)
+FAIL integration-tests/http/affiliate-withdrawal-request.spec.ts (9.119 s)
+  ●  › GET /affiliate/me/withdrawable (กฎ 3, 6, 19, 22) › AC-427 PromptPay MOBILE_NO ใน DB → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED
+  ●  › XP-N14/XP-N17 เพดานยอดสุทธิ (AC-412, AC-427) › AC-427 PromptPay MOBILE_NO ใน DB: maximum_net "700000" และสุทธิ 700,000.01 → POST 400 ไม่สร้าง payout
+  ●  › XP-N14/XP-N17 เพดานยอดสุทธิ (AC-412, AC-427) › AC-427 PromptPay NATIONAL_ID ใน DB: maximum_net "700000" และสุทธิ 700,000.01 → POST 400 ไม่สร้าง payout
+Tests:       3 failed, 28 skipped, 3 passed, 34 total
+== affiliate-withdrawal-approve (-t AC-427)
+FAIL integration-tests/http/affiliate-withdrawal-approve.spec.ts
+  ●  › ปลายทาง PromptPay เดิมและเพดานยอดสุทธิ (AC-412, AC-427) › AC-427 destination PromptPay เดิม → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) คง requested ไม่เรียก Xendit; reject ได้ (Expected 400, Received 200)
+  ●  › ปลายทาง PromptPay เดิมและเพดานยอดสุทธิ (AC-412, AC-427) › AC-427 destination PromptPay เดิม สุทธิ ฿1,000,000 → 400 ABOVE_MAXIMUM 700000 (ไม่มีเพดาน 2,000,000) คง requested ไม่เรียก Xendit (Expected 400, Received 200)
+  ●  › ปลายทาง PromptPay เดิมและเพดานยอดสุทธิ (AC-412, AC-427) › AC-427 payout_info PromptPay ใน DB (ไม่มี destination) → approve 400 AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เรียก Xendit (Expected 400, Received 200)
+Tests:       3 failed, 16 skipped, 19 total
+
+== GREEN (unit ไฟล์ของ task) ==
+PASS src/__tests__/xendit-mock.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/replace-payout-info.unit.spec.ts
+PASS src/modules/xendit-payout/__tests__/limits.unit.spec.ts
+PASS src/modules/xendit-payout/__tests__/client.unit.spec.ts
+PASS src/admin/lib/__tests__/affiliate-account.unit.spec.ts
+PASS src/modules/affiliate/utils/__tests__/payout-info.unit.spec.ts
+PASS src/__tests__/xendit-no-promptpay.unit.spec.ts
+PASS src/admin/lib/__tests__/affiliate-withdrawal-review.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/approve-affiliate-withdrawal.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/affiliate-withdrawal.unit.spec.ts
+Tests:       240 passed, 240 total
+
+== GREEN (integration ทีละไฟล์ ทั้งไฟล์) ==
+== affiliate-payout-info-replace
+PASS integration-tests/http/affiliate-payout-info-replace.spec.ts (8.569 s)
+Tests:       9 passed, 9 total
+== affiliate-withdrawal-model
+PASS integration-tests/http/affiliate-withdrawal-model.spec.ts (10.364 s)
+Tests:       24 passed, 24 total
+== affiliate-withdrawal-request
+PASS integration-tests/http/affiliate-withdrawal-request.spec.ts (14.378 s)
+Tests:       34 passed, 34 total
+== affiliate-withdrawal-approve
+PASS integration-tests/http/affiliate-withdrawal-approve.spec.ts (15.153 s)
+Tests:       19 passed, 19 total
+
+== GREEN (backend unit ชุดเต็ม) ==
+Test Suites: 178 passed, 178 total
+Tests:       3555 passed, 3555 total
+
+== อื่นๆ ==
+pnpm lint: 0 errors (warning เดิม) · pnpm typecheck: ผ่าน · pnpm --filter backend build: ผ่าน
+e2e ที่คาดว่าแดงจนถึง XP-N18 (ตั้ง/เลือก PromptPay): xp-8a-payout-settings AC-385, xp-8b-payout-approve AC-414, xp-9-portal-withdraw AC-413
