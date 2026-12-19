@@ -1,7 +1,7 @@
 # 12 Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit
-Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) ·
-ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390, AC-394–AC-397, AC-399–AC-404 และ AC-407–AC-409 (AC-391–393 อยู่ spec 05; AC-398 สงวนให้ AF-N6 ฝั่ง develop; AC-405 อยู่ develop (AF-N7);
-AC-406 สงวนให้ GB-N8 ฝั่ง develop) — AC สูงสุดทั้งโปรเจกต์ = **AC-409** (2026-12-19)
+Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน; portal ใช้ U+00A0 ตามกฎ 34 ด้วย (owner) วันเดียวกัน; follow-up XP-N12 + กฎ 35 + AC-410 วันเดียวกัน) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) ·
+ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390, AC-394–AC-397, AC-399–AC-404 และ AC-407–AC-410 (AC-391–393 อยู่ spec 05; AC-398 สงวนให้ AF-N6 ฝั่ง develop; AC-405 อยู่ develop (AF-N7);
+AC-406 สงวนให้ GB-N8 ฝั่ง develop) — AC สูงสุดทั้งโปรเจกต์ = **AC-410** (2026-12-19)
 Goal (owner's words, 2026-12-19): "affiliate กดขอถอนเองใน portal (ยอดที่ `approved` ตามกฎเดิม) → โอนเข้าบัญชีธนาคาร/e-wallet ของ affiliate ผ่าน Xendit → webhook ยืนยันแล้ว mark paid;
 ทาง manual เดิม (แอดมินสร้าง payout + mark paid) ต้องยังใช้ได้"
 Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), affiliate แก้ข้อมูลบัญชีเอง, ถอนบางส่วน (ถอนได้ทั้งยอดที่ถอนได้เท่านั้น), affiliate ยกเลิกคำขอเอง,
@@ -310,6 +310,8 @@ updated_by?: text                      // admin user id ที่บันทึ
     ผู้ใช้ `destinationLabel` มีที่เดียวคือ prompt Approve (`payouts-table.tsx:119`) — ตาราง Payouts ไม่แสดงปลายทาง (ตรวจแล้ว);
     **portal ด้วย (owner 2026-12-19):** `destinationText` (`withdraw-card/messages.ts`) ใช้ U+00A0 ระหว่าง "••••" กับ 4 ตัวท้ายเช่นเดียวกัน (`` `${label} ••••${NBSP}${last4}` ``)
     ให้สอดคล้องกับ admin; ช่องว่างระหว่างป้ายกับ "••••" คงเดิม
+35. (XP-N12, qa #889 N1) ข้อความ error `amount_changed` (`WITHDRAW_ERROR_MESSAGES` ใน `withdraw-card/messages.ts`) ไม่ชวนให้ "ยืนยันอีกครั้ง" — หลัง refresh ยอดใหม่อาจถอนไม่ได้
+    (notice `below_minimum`/`above_maximum` + ปุ่มยืนยันถูกปิดตามกฎ 31) → ข้อความ = "ยอดที่ถอนได้เปลี่ยนไปแล้ว กรุณาตรวจสอบยอดใหม่" (ไม่มีคำว่า "ยืนยัน"); การแสดงคู่กับ notice ตามกฎ 33(a) คงเดิม
 
 ## Acceptance criteria (Given/When/Then, numbered)
 - AC-373 (XP-1, กฎ 11, 17) ☑ unit `src/modules/xendit-payout/__tests__/client.unit.spec.ts` (mock `fetch`): `createPayout` ยิง `POST {base}/v3/payouts` header `authorization: Basic base64(key + ":")`,
@@ -474,6 +476,7 @@ updated_by?: text                      // admin user id ที่บันทึ
   call ของ stuck ได้ `order` `toEqual({ approved_at: "ASC", id: "ASC" })` — PR แสดงว่าเปลี่ยน order ของ stale เป็น `updated_at` แล้ว test ล้ม; (3) integration `xendit-payout-reconcile.spec.ts` (เพิ่ม แบบเคส
   stuck ของ AC-400 `:302-318`): payout `processing` 3 รายการตั้ง `approved_at` ค่าเดียวกัน (> 48 ชม. ก่อน `now`) ผ่าน `updateAffiliatePayouts` (แบบ `:386`) + `{ batch: 2 }` → รอบเดียว alert `stuck`
   ครบ 3 รายการ (หน้าที่สองได้มาจาก tie-break `id > last.id` เท่านั้น — `xendit-payout-reconcile.ts:96`); รอบถัดไปไม่เพิ่ม; AC-380, AC-400, AC-401 เดิมผ่าน
+- AC-410 (XP-N12, กฎ 35) ☑ Vitest `withdraw-card.test.tsx` (เพิ่ม): `WITHDRAW_ERROR_MESSAGES.amount_changed` มี "ยอดที่ถอนได้เปลี่ยนไปแล้ว" และไม่ match `/ยืนยัน/`; AC-388, AC-402, AC-407 (3) (เทียบกับค่าคงที่ ไม่ใช่ข้อความตรงตัว) เดิมผ่าน
 
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: lock ตามหัวข้อ Workflows (timeout 5 วิ, ttl 30 วิ — 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) สำหรับ workflow ที่เรียก Xendit ใต้ lock — กฎ 28 XP-N8; step แยกต่อ key — LINE-N1);
@@ -492,7 +495,7 @@ updated_by?: text                      // admin user id ที่บันทึ
 | unit (backend jest) | AC-373, AC-374, AC-375 (contract ของ mock), AC-376 (`isXenditPayoutReady`, `buildPayout`), AC-379 (spy lock), AC-384 (ค่าเพดาน), AC-389, AC-394 (resolvable + static runbook), AC-395 (client log, truncate, static), AC-396 (schema, i18n), AC-399, AC-400 (job mark ล้ม), AC-401 (static), AC-404, AC-408 (`destinationLabel`), AC-409 (2) |
 | integration http (ทีละไฟล์ในเครื่อง; mock เริ่มเป็น process ลูกแบบ `integration-tests/helpers/line.ts`) | AC-376–AC-384, AC-390, AC-394, AC-395, AC-400, AC-401, AC-403 (3), AC-409 (1)(3) |
 | e2e admin + qa | AC-385, AC-386, AC-396, AC-401 (prompt + aria), AC-403 (1), AC-408 (prompt) |
-| e2e portal + qa (CI เริ่ม `tools/xendit-mock` แบบ line-mock ใน job `storefront-e2e`) | AC-387, AC-388, AC-397, AC-402 (+ Vitest), AC-403 (2), AC-407 (+ Vitest) |
+| e2e portal + qa (CI เริ่ม `tools/xendit-mock` แบบ line-mock ใน job `storefront-e2e`) | AC-387, AC-388, AC-397, AC-402 (+ Vitest), AC-403 (2), AC-407 (+ Vitest), AC-410 (Vitest) |
 | manual ก่อน merge เข้า develop (owner มีบัญชี) | XP-11 |
 Xendit จริงไม่ถูกเรียกใน CI เลย (ไม่มี secret Xendit ใน repo/CI)
 
@@ -544,6 +547,12 @@ XP-N8 เป็นงานเงิน/ops และเป็นประตู
 |---|---|---|---|---|---|---|
 | XP-N10 | ☑ UI: dialog ถอนแสดงข้อความเดียวต่อเหตุ + notice แบบ destructive + ซ่อนปลายทางเมื่อถอนไม่ได้ (กฎ 33), `destinationLabel` ของ admin ใช้ U+00A0 ระหว่าง "••••" กับ 4 ตัวท้าย (กฎ 34) — ก่อน push รัน e2e ทุก spec ที่อ้างหน้า `/affiliate/payouts` และ prompt Approve (grep testid `affiliate-withdraw-`/`affiliate-payout-row-actions` ใน `apps/storefront/e2e/`) | `apps/storefront/src/modules/affiliate/components/withdraw-card/{index.tsx,messages.ts,withdraw-card.test.tsx}`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts`, `apps/storefront/e2e/sfui-21-consistency.unit.spec.ts` (static กฎ 74), `apps/backend/src/admin/lib/affiliate-payout.ts` + `__tests__/affiliate-withdrawal-review.unit.spec.ts`, `apps/storefront/e2e/xp-8b-payout-approve.spec.ts` | ~30 + ~130 test | AC-407, AC-408 | — (∥ XP-N11) | ✓ (portal dialog + admin prompt) |
 | XP-N11 | ☑ test backend ที่ขาด: `destination_preview = null` หลัง Xendit 400, unit ตรึง `order` ของ job, stuck keyset กรณี `approved_at` เท่ากัน (ไม่แก้โค้ด — ถ้า test ใหม่ล้มบนโค้ดปัจจุบันให้หยุดรายงาน session หลัก) | `apps/backend/integration-tests/http/{affiliate-withdrawal-approve,xendit-payout-reconcile}.spec.ts`, `apps/backend/src/jobs/__tests__/xendit-payout-reconcile.unit.spec.ts` | ~110 test | AC-409 | — (∥ XP-N10) | — |
+
+**follow-up รอบสี่ (session หลัก 2026-12-19 จาก qa/review #888–#889 ของ train #890)** — ถ้อยคำ/comment/เอกสาร ไม่กระทบเงิน ไม่บังคับก่อน merge เข้า develop (กฎ 21 ไม่เปลี่ยน);
+qa = — เพราะเปลี่ยนเฉพาะสตริงของข้อความ error ที่ e2e/Vitest เดิมเทียบกับค่าคงที่ (AC-402, AC-407 (3)) จึงครอบคลุมการแสดงผลอยู่แล้ว
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
+|---|---|---|---|---|---|---|
+| XP-N12 | ☑ ข้อความ `amount_changed` ไม่ชวนให้ยืนยัน (กฎ 35), comment `banks.ts` ระบุ U+00A0 (กฎ 34), บรรทัด Status บันทึกคำตัดสิน portal NBSP | `apps/storefront/src/modules/affiliate/components/withdraw-card/{messages.ts,withdraw-card.test.tsx}`, `apps/backend/src/modules/xendit-payout/banks.ts` (comment), spec นี้ | ~5 + ~5 test | AC-410 | — | — (สตริงเท่านั้น) |
 
 ไม่รับเป็น task (ตรวจแล้ว): mock `description` maxLength 100 — `toXenditPayoutRequest` ไม่ส่ง `description` · request workflow ไม่ตรวจ `active` ซ้ำใต้ lock — ตั้งใจ (กฎ 9 ตรวจตอนอนุมัติ) ·
 GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/request ไม่คุ้มแยก path · ~~prompt อนุมัติ mask ฝั่ง client~~ → รับเป็น XP-N8 กฎ 30 (review #860) ·
