@@ -22,6 +22,10 @@ const id = z.string().min(1)
 // GB-17 (spec 04 กฎข้อ 40 (ข), spec 05 Q21): 100 ปี — เพดานทางเทคนิคกัน matures_at เป็น Invalid Date (ต่ำกว่า int4)
 const MAX_DAYS = 36500
 
+// AF-N6/AF-N7 (spec 05 กฎ 59–60): วันเวลาใน body รับเฉพาะ string ISO 8601 ที่มี Z หรือ offset แบบมี colon (เช่น +07:00) แล้วแปลงเป็น Date
+// — z.coerce.date() เคยรับ null/ตัวเลข/boolean เป็น epoch/วันที่ และวันที่ล้วน/ไม่มี offset ที่ตีความกำกวม
+const isoDateTime = z.iso.datetime({ offset: true }).transform((value) => new Date(value))
+
 const ProgramScope = z
   .object({
     all: z.boolean().optional(),
@@ -45,8 +49,8 @@ const ProgramScope = z
 
 const programFields = {
   name: z.string().trim().min(1),
-  starts_at: z.coerce.date(),
-  ends_at: z.coerce.date(),
+  starts_at: isoDateTime,
+  ends_at: isoDateTime,
   announce_text: z.string().nullish(),
   commission_value: z.number().positive().max(100),
   scope: ProgramScope,
@@ -69,7 +73,8 @@ export const AdminUpdateAffiliateProgram = z
   .object({ ...programFields, status: z.enum(["draft", "published", "ended"]) })
   .partial()
   // AF-N5 (spec 05 กฎ 57): updated_at ที่ฟอร์มโหลดมา — ไม่ตรงค่าปัจจุบัน → 409 AFFILIATE_PROGRAM_CHANGED (ไม่ส่ง = ไม่ตรวจ)
-  .extend({ expected_updated_at: z.coerce.date().optional() })
+  // AF-N6 (กฎ 59): รับเฉพาะ string วันเวลา ISO — coerce เคยรับ null/ตัวเลขเป็น epoch → 409 แทน 400
+  .extend({ expected_updated_at: isoDateTime.optional() })
   .strict()
 export type AdminUpdateAffiliateProgram = z.infer<typeof AdminUpdateAffiliateProgram>
 
@@ -156,8 +161,8 @@ export const AdminListPayouts = listParams().extend({
 export const AdminCreatePayout = z
   .object({
     affiliate_id: id,
-    period_from: z.coerce.date(),
-    period_to: z.coerce.date(),
+    period_from: isoDateTime,
+    period_to: isoDateTime,
   })
   .strict()
   .refine((p) => p.period_from < p.period_to, {
