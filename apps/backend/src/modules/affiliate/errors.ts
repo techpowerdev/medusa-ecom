@@ -14,7 +14,7 @@ export const AFFILIATE_CODE_RESERVED = "AFFILIATE_CODE_RESERVED"
 export const AFFILIATE_WITHDRAWAL_UNAVAILABLE = "AFFILIATE_WITHDRAWAL_UNAVAILABLE"
 // กฎ 7: payout_info ยังไม่พร้อมโอนผ่าน Xendit
 export const AFFILIATE_PAYOUT_INFO_REQUIRED = "AFFILIATE_PAYOUT_INFO_REQUIRED"
-// กฎ 4, 37: ยอดขอถอน < ฿500 / ยอดสุทธิ > เพดานของชนิดปลายทาง (`maximumNetFor` — ธนาคาร 700,000 / PromptPay 2,000,000)
+// กฎ 4, 37, 41c: ยอดขอถอน < ฿500 / ยอดสุทธิ > เพดาน (`XENDIT_TH_MAXIMUM_NET` — 700,000)
 export const AFFILIATE_WITHDRAWAL_BELOW_MINIMUM = "AFFILIATE_WITHDRAWAL_BELOW_MINIMUM"
 export const AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM = "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM"
 // 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 5: มีคำขอ requested/processing ค้าง / ยอดหรือค่าธรรมเนียมเปลี่ยนจากที่แสดง

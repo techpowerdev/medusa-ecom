@@ -144,15 +144,20 @@ medusaIntegrationTestRunner({
         expectNoPii(body)
       })
 
-      it("PromptPay MOBILE_NO → label พร้อมเพย์ + 4 ตัวท้าย", async () => {
+      // AC-427 (กฎ 41d, 41g): payout_info PromptPay เดิมใน DB = ไม่พร้อมโอน → ไม่มีป้าย "พร้อมเพย์" และ POST ไม่ได้
+      it("AC-427 PromptPay MOBILE_NO ใน DB → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
         await setFee("15")
-        const { headers } = await seedAnn({
+        const { ann, headers } = await seedAnn({
           payout_info: { bank_name: "PromptPay", account_type: "MOBILE_NO", account_number: "0812345678", account_name: ACCOUNT_NAME },
         })
         const res = await getWithdrawable(headers)
-        expect(res.data.destination_hint).toEqual({ label: "พร้อมเพย์", account_last4: "5678" })
-        expect(res.data.payout_ready).toBe(true)
+        expect(res.data).toEqual(expect.objectContaining({ payout_ready: false, destination_hint: null, maximum_net: "700000" }))
         expect(JSON.stringify(res.data)).not.toContain("0812345678")
+
+        const post = await postWithdrawal(headers)
+        expect(post.status).toBe(400)
+        expect(post.data.code).toBe("AFFILIATE_PAYOUT_INFO_REQUIRED")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
       })
 
       it("payout_info ไม่มี bank_code → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
@@ -590,8 +595,8 @@ medusaIntegrationTestRunner({
       })
     })
 
-    // XP-N14 (AC-412, กฎ 37 a–c, 4, 5): เพดานยอดสุทธิตามชนิดปลายทางของ payout_info — ธนาคาร 700,000 / PromptPay 2,000,000
-    describe("XP-N14 เพดานตามชนิดปลายทาง (AC-412)", () => {
+    // XP-N14 (AC-412, กฎ 37 b, c, 4, 5) → XP-N17 (AC-427, กฎ 41c): เพดานยอดสุทธิค่าเดียว 700,000 (ปลายทางเหลือบัญชีธนาคาร)
+    describe("XP-N14/XP-N17 เพดานยอดสุทธิ (AC-412, AC-427)", () => {
       const PROMPTPAY = (account_type: "MOBILE_NO" | "NATIONAL_ID") => ({
         bank_name: "PromptPay",
         account_type,
@@ -634,16 +639,16 @@ medusaIntegrationTestRunner({
       })
 
       it.each(["MOBILE_NO", "NATIONAL_ID"] as const)(
-        "PromptPay %s: maximum_net \"2000000\" และสุทธิ 700,000.01 → POST 200",
+        "AC-427 PromptPay %s ใน DB: maximum_net \"700000\" และสุทธิ 700,000.01 → POST 400 ไม่สร้าง payout",
         async (accountType) => {
           await setFee("15")
           const { ann, headers } = await seedAmount("700015.01", PROMPTPAY(accountType))
           const res = await getWithdrawable(headers)
-          expect(res.data.maximum_net).toBe("2000000")
+          expect(res.data.maximum_net).toBe("700000")
 
           const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15" })
-          expect(post.status).toBe(200)
-          expect(await payoutsOf(ann.id)).toHaveLength(1)
+          expect(post.status).toBe(400)
+          expect(await payoutsOf(ann.id)).toHaveLength(0)
         }
       )
 

@@ -100,12 +100,22 @@ describe("ข้อความ lib ของ affiliate ตามภาษา (A
     expect(src).not.toContain("e.message")
   })
 
-  it("prompt Clear บอกว่าลบประเภทบัญชีและธนาคารด้วย", () => {
+  // XP-N18 (spec 12 กฎ 41d): drawer ไม่มีช่องประเภทบัญชีแล้ว — prompt ไม่พูดถึง และ key ของประเภทบัญชี/PromptPay ถูกลบทั้ง en/th
+  it("prompt Clear บอกว่าลบธนาคารด้วย และไม่พูดถึงประเภทบัญชี", () => {
     const en = resources.en[NS].payoutInfo.clearPrompt.description
-    expect(en).toContain("account type")
     expect(en).toContain("bank")
-    expect(th("payoutInfo.clearPrompt.description")).toContain(th("payoutInfo.fields.account_type"))
+    expect(en).not.toContain("account type")
     expect(th("payoutInfo.clearPrompt.description")).toContain("ธนาคาร")
+    expect(th("payoutInfo.clearPrompt.description")).not.toContain("ประเภทบัญชี")
+  })
+
+  it("AC-427: ไม่มี key ประเภทบัญชี/PromptPay ใน payoutInfo ทั้ง en/th", () => {
+    for (const lng of ["en", "th"] as const) {
+      const payoutInfo = (resources as Resources)[lng][NS].payoutInfo as Record<string, Record<string, unknown>>
+      expect(payoutInfo.accountTypes).toBeUndefined()
+      expect(Object.keys(payoutInfo.fields)).not.toContain("account_type")
+      expect(Object.keys(payoutInfo.errors)).toEqual(expect.not.arrayContaining(["mobile", "nationalId"]))
+    }
   })
 })
 

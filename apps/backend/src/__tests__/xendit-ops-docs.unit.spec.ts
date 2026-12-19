@@ -111,12 +111,12 @@ describe("AC-389 ขั้นตั้งค่าธรรมเนียมแ
     }
   })
 
-  it("อนุมัติ: ข้อมูลรับเงิน (account type + bank) แล้ว Approve & transfer / Reject", () => {
+  // XP-N18 (spec 12 กฎ 41d): drawer ไม่มี Account type แล้ว — บัญชีธนาคารอย่างเดียว เอกสารไม่พูดถึง PromptPay ในขั้นนี้
+  it("อนุมัติ: ข้อมูลรับเงิน (bank) แล้ว Approve & transfer / Reject", () => {
+    expect(approve).not.toMatch(/Account type|PromptPay|พร้อมเพย์/)
     for (const word of [
       i18n.affiliates.actions.payoutInfo,
-      i18n.payoutInfo.fields.account_type,
       i18n.payoutInfo.fields.bank_code,
-      ...Object.values(i18n.payoutInfo.accountTypes as Record<string, string>),
       i18n.payouts.approve,
       i18n.payouts.reject,
       "`XENDIT_PAYOUT_REJECTED`",
