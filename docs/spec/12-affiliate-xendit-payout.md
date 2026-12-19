@@ -1,5 +1,5 @@
 # 12 Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit
-Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) ·
+Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) ·
 ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390, AC-394–AC-397 และ AC-399–AC-404 (AC-391–393 อยู่ spec 05; AC-398 สงวนให้ AF-N6 ฝั่ง develop) — AC สูงสุดทั้งโปรเจกต์ = **AC-404** (2026-12-19)
 Goal (owner's words, 2026-12-19): "affiliate กดขอถอนเองใน portal (ยอดที่ `approved` ตามกฎเดิม) → โอนเข้าบัญชีธนาคาร/e-wallet ของ affiliate ผ่าน Xendit → webhook ยืนยันแล้ว mark paid;
 ทาง manual เดิม (แอดมินสร้าง payout + mark paid) ต้องยังใช้ได้"
@@ -23,6 +23,8 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
     (spec 08 กฎ 45, AC-46/AC-50) → method อยู่ใต้ป้ายสถานะ, ค่าธรรมเนียม (−) และยอดสุทธิอยู่ใต้ยอดขอถอน; บรรทัดย่อยไม่ขยายคอลัมน์ (ยาวกว่าค่าหลัก = ตัด + ค่าเต็มใน `title`)
 11. **Q-XP-8 = (ก)** (owner 2026-12-19, review PR #868): payout ที่เคยได้ 409 แต่ Xendit support ยืนยันเป็นลายลักษณ์อักษรว่าไม่มีรายการ → ไม่มีทางใน API; ทีมพัฒนาล้าง `xendit_conflict_at`
     ใน DB ตาม runbook พร้อมบันทึกเลขเคสของ Xendit แล้วแอดมินใช้ `not_found_at_xendit` ตามปกติ (กฎ 24(f))
+12. **Q-XP-9 = (ก) ใช่** (owner 2026-12-19): XP-N8 (ttl ของ lock ที่ครอบเวลาเรียก Xendit, คิวของ job reconcile, ปลายทาง mask จาก API — กฎ 28–30)
+    เป็นประตูก่อน merge `feature/xendit-payout` → develop คู่กับ XP-N5 และ XP-11 (กฎ 21)
 
 ## ผลค้นคว้า Xendit (2026-12-19 — แหล่งอ้างอิงใน ADR-050)
 - **รองรับ payout THB**: Payout Coverage มี Thailand/THB (instant, B2C), rail "Local - PromptPay", ETA ~15 นาที, เพดาน 2,000,000 ต่อรายการ; account type ของ THB = `BANK_ACCOUNT` (ค่าเริ่มต้น),
@@ -211,7 +213,7 @@ updated_by?: text                      // admin user id ที่บันทึ
 19. ไม่ตั้ง `XENDIT_SECRET_KEY` → module ไม่ลงทะเบียน; `GET /affiliate/me/withdrawable` คืน `enabled=false`; POST withdrawals/approve → 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE`; webhook → 401; ทาง manual ทำงานปกติ
 20. prod guard (ADR-010): `NODE_ENV=production` + `XENDIT_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS=true` → throw ตอนบูต; ตั้ง `XENDIT_SECRET_KEY` แต่ขาด `XENDIT_WEBHOOK_TOKEN` → throw ตอนบูต (ทุก env);
     `check:go-live` FAIL เมื่อ key ไม่ขึ้นต้น `xnd_production_`, ตั้ง `XENDIT_API_BASE_URL`, key ตั้งแต่ขาด token, หรือ key ตั้งแต่ค่าธรรมเนียม (กฎ 22) ยังไม่ตั้ง
-21. ก่อน merge `feature/xendit-payout` → develop: XP-N5 merge แล้ว (กฎ 24), XP-11 ผ่าน (ผลใน `docs/evidence/affiliate-xendit/XP-11/REPORT.md`) และ `production.md` มี go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง"
+21. ก่อน merge `feature/xendit-payout` → develop: XP-N5 merge แล้ว (กฎ 24), XP-N8 merge แล้ว (กฎ 28–30; Q-XP-9 = ก — คำตัดสินข้อ 12), XP-11 ผ่าน (ผลใน `docs/evidence/affiliate-xendit/XP-11/REPORT.md`) และ `production.md` มี go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง"
 22. ค่าธรรมเนียมถอน (Q-XP-2 = ข, ที่เก็บตาม owner 2026-12-19 รอบสอง): `affiliate_setting.withdrawal_fee` (bigNumber) แถว `scope = "global"` — แก้ได้ผ่าน `POST /admin/affiliate/settings`
     เท่านั้น (admin auth; `updated_by` = `req.auth_context.actor_id`): body เป็น string ทศนิยม ≤ 2 ตำแหน่ง, `0 ≤ ค่า < 500` (เทียบด้วย `MathBN`) ไม่งั้น 400 `invalid_data` และค่าเดิมไม่เปลี่ยน;
     แก้พร้อมกันถือ lock `affiliate-settings` (ผลสุดท้าย = request ที่ได้ lock ทีหลัง ไม่มีแถวซ้ำ); อ่านผ่าน service ของ `affiliate` ใน step (module เดียวกัน) — ไม่มีแถวหรือ `withdrawal_fee = null`
@@ -474,7 +476,7 @@ Xendit จริงไม่ถูกเรียกใน CI เลย (ไม�
 | XP-10 | ☑ เอกสาร ops: `production.md` หัวข้อ Xendit + runbook `unconfirmed`/resolve + ขั้นตั้งค่าธรรมเนียมในหน้า admin + go-live ข้อใหม่ | `docs/ops/production.md`, static unit | ~80 + ~60 test | AC-389 | XP-7, XP-3b (∥ XP-8/9) | — |
 | XP-11 | **manual (owner + session หลัก)** — Xendit test mode จริง: โอน THB เข้าบัญชีธนาคาร + PromptPay mobile/national ID, webhook จริงถึง `/hooks/xendit/payout`, ยืนยัน field บังคับ/รหัสธนาคาร/`routing_type`/**อายุ idempotency key (≥ `XENDIT_RESEND_WINDOW`)**/ค่าธรรมเนียมจริง; ส่วนต่างจาก mock → PR แก้ `toXenditPayoutRequest`/`banks.ts`/mock/เพดานก่อน; evidence `docs/evidence/affiliate-xendit/XP-11/REPORT.md` | — | — | กฎ 21 | XP-1..10 + Q-XP-1 (บัญชี Xendit) | ✓ |
 ลำดับ: (XP-1 ∥ XP-2) → XP-3 → XP-3b → XP-4 (+ XP-N1) → (XP-5a ∥ XP-5b) → XP-6a → XP-6b → XP-7; XP-8a หลัง XP-3 + XP-3b; XP-8b หลัง XP-5a + XP-5b; XP-9 หลัง XP-6a + XP-8b; XP-10 หลัง XP-7 ·
-XP-11 = ประตูก่อน merge เข้า develop · integration หนัก (XP-3..7) — จำกัดพร้อมกันตามเครื่อง · port ของ mock ต่อ agent ต้องไม่ซ้ำ (helper ใช้ port ว่าง)
+XP-11 (+ XP-N5, XP-N8 — กฎ 21) = ประตูก่อน merge เข้า develop · integration หนัก (XP-3..7) — จำกัดพร้อมกันตามเครื่อง · port ของ mock ต่อ agent ต้องไม่ซ้ำ (helper ใช้ port ว่าง)
 
 **follow-up หลัง XP-10 (planner 2026-12-19 จากโน้ต review/qa #842–#867 — ตรวจกับโค้ดที่ `a73ba8e1` แล้ว)** — XP-N5 เป็นประตูก่อน merge เข้า develop เหมือน XP-11 (เงินจริง);
 XP-N3/N6/N7 เป็น hygiene ไม่บังคับก่อน merge (แนะนำให้เสร็จก่อน)
@@ -488,7 +490,7 @@ XP-N3/N6/N7 เป็น hygiene ไม่บังคับก่อน merge (
 **follow-up รอบสอง (planner 2026-12-19 จาก review/qa #848–#872 — ตรวจกับโค้ดที่ `4956665d` แล้ว)** — ทำขนานได้ แต่มี**ไฟล์ร่วม 2 ไฟล์ที่แก้คนละหัวข้อ** (review #875): `docs/ops/production.md` (XP-N8 แก้หัวข้อ env/lock ของ Xendit `:269`, `:372` — กฎ 28d;
 XP-N9 แก้ runbook "ล้าง `xendit_conflict_at` (Q-XP-8)" `:357-366` — กฎ 32) และ `apps/backend/src/__tests__/xendit-ops-docs.unit.spec.ts` (XP-N8 เพิ่ม `it` ของ lock/env — AC-399; XP-N9 แก้ `it` ของ SQL Q-XP-8
 `:327-346` — AC-404) → ตัวที่ merge ทีหลัง/ตอนรวม train merge `origin/feature/xendit-payout` แล้ว resolve โดยเก็บทั้งสองฝั่ง และรัน `xendit-ops-docs.unit.spec.ts` ก่อน push;
-XP-N8 เป็นงานเงิน/ops (ประตูก่อน merge เข้า develop หรือไม่ = Q-XP-9)
+XP-N8 เป็นงานเงิน/ops และเป็นประตูก่อน merge เข้า develop คู่กับ XP-N5/XP-11 (Q-XP-9 = ก, owner 2026-12-19 — กฎ 21); XP-N9 ไม่บังคับก่อน merge
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
 | XP-N8 | **เงิน/ops** ttl ของ lock ที่ครอบเวลาเรียก Xendit + clamp timeout (กฎ 28), job เรียงคิวด้วย `reconcile_checked_at` + `stuck` ไล่ทุกแถว (กฎ 29), `destination_preview` ของ admin payout แทนการดึง `payout_info` เต็มใน prompt อนุมัติ (กฎ 30) + `toMatchAriaSnapshot` ของบรรทัดย่อย Fee/Net (XP-N6 N1 — ไฟล์ e2e เดียวกัน) | `src/workflows/affiliate/{approve-affiliate-withdrawal,resend-xendit-payout,apply-xendit-payout-status}.ts` + unit ใหม่ `__tests__/xendit-payout-lock.unit.spec.ts`, `src/modules/xendit-payout/service.ts` + `__tests__/client.unit.spec.ts`, `src/jobs/xendit-payout-reconcile.ts`, `src/modules/affiliate/models/payout.ts`, `migrations/` + `.snapshot-affiliate.json`, `src/api/admin/affiliate/payouts/[id]/route.ts`, `src/admin/components/affiliate/payouts-table.tsx`, `src/admin/lib/{affiliate,affiliate-payout}.ts` + `__tests__/affiliate-withdrawal-review.unit.spec.ts`, integration `xendit-payout-reconcile.spec.ts` + `affiliate-withdrawal-approve.spec.ts`, e2e `apps/storefront/e2e/xp-8b-payout-approve.spec.ts`, **ไฟล์ร่วมกับ XP-N9 (คนละหัวข้อ)**: `docs/ops/production.md` (`:269`, `:372` — กฎ 28d) + `apps/backend/src/__tests__/xendit-ops-docs.unit.spec.ts` (`it` ของ lock/env) | ~145 + ~270 test (เกิน ~400 → แยกกฎ 30 + aria เป็น PR ที่สองของ task นี้) | AC-399, AC-400, AC-401 | — (∥ XP-N9) | ✓ (prompt อนุมัติ) |
@@ -506,10 +508,9 @@ entry หลายสกุล → code — มีแล้ว (XP-N3 `buildPayo
    **แนะนำ**: เริ่มสมัครเลย (KYC ใช้เวลา) ถาม sales ให้ยืนยัน local THB payout ผ่าน v3, field บังคับ และอายุ idempotency key
 2. **Q-XP-6 ขั้นต่ำคิดจากยอดสุทธิไหม** (ไม่ block): (ก) ฿500 ก่อนหักค่าธรรมเนียม (คำตัดสินปัจจุบัน) (ข) ยอดสุทธิ ≥ ฿500 — **แนะนำ (ก)**: affiliate เข้าใจง่ายจากยอดในหน้า Earnings, ค่าธรรมเนียม < 500 ทำให้ยอดสุทธิ > 0 เสมอ
 3. **Q-XP-7 แจ้ง affiliate เมื่อโอนสำเร็จ/ล้ม** (ไม่ block): (ก) portal อย่างเดียวใน v1 (ข) อีเมลผ่าน Notification module — **แนะนำ (ก)** แล้วทำ (ข) เป็น task ถัดไปถ้า affiliate ถามบ่อย
-4. **Q-XP-9 XP-N8 เป็นประตูก่อน merge `feature/xendit-payout` → develop ไหม** (ไม่ block การเริ่ม XP-N8/N9; กระทบกฎ 21): (ก) ใช่ — เพิ่มใน กฎ 21 คู่กับ XP-N5/XP-11
-   (ข) ไม่ — ทำเมื่อพร้อม — **แนะนำ (ก)**: lock หมดอายุกลาง resend เปิดทางให้ webhook/approve อื่นเขียนสถานะ payout เดียวกันพร้อมกัน (เงินจริง) และงานเล็ก;
-   และความเสียหายไม่จบที่ช่วงหมดอายุ — `acquireLockStep` ของเราไม่ส่ง `ownerId` จึงได้ owner `"*"` ทุกตัว (`locking-redis` `acquire_`) และสคริปต์ release เทียบแค่ owner →
-   workflow ที่ lock หมดอายุไปแล้วจะ DEL lock ที่ workflow อื่นเพิ่งได้ไปตอน `releaseLockStep` (review #875)
 - ตอบแล้ว (owner 2026-12-19 → หัวข้อคำตัดสิน ข้อ 6–9): ~~Q-XP-2~~ = ข (ตั้งใน admin), ~~Q-XP-3~~ = ก, ~~Q-XP-4~~ = ก, ~~Q-XP-5~~ = ก ·
   ~~Q-XP-8~~ (ทางออกของ payout ที่เคย 409 แต่ Xendit support ยืนยันว่าไม่มีรายการ) = **ก** (owner 2026-12-19, PR #868): ไม่มีทางใน API — ทีมพัฒนาล้าง `xendit_conflict_at` ใน DB ตาม runbook
-  พร้อมบันทึกเลขเคสของ Xendit แล้วแอดมินใช้ not_found ตามปกติ (กฎ 24(f), คำตัดสินข้อ 11)
+  พร้อมบันทึกเลขเคสของ Xendit แล้วแอดมินใช้ not_found ตามปกติ (กฎ 24(f), คำตัดสินข้อ 11) ·
+  ~~Q-XP-9~~ (XP-N8 เป็นประตูก่อน merge `feature/xendit-payout` → develop ไหม) = **ก ใช่** (owner 2026-12-19): เพิ่มในกฎ 21 คู่กับ XP-N5/XP-11 (คำตัดสินข้อ 12) —
+  เหตุผล: lock หมดอายุกลาง resend เปิดทางให้ webhook/approve อื่นเขียนสถานะ payout เดียวกันพร้อมกัน และ `releaseLockStep` ของ workflow ที่ lock หมดอายุแล้ว DEL lock ของ workflow อื่นได้
+  (owner `"*"` — review #875)

@@ -53,8 +53,8 @@
 ## feature/xendit-payout — ยังไม่ merge (owner 2026-12-19)
 
 affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 accepted 2026-12-19) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + XP-11 ผ่าน ·
-ทดสอบด้วย `tools/xendit-mock` (owner ยังไม่มีบัญชี Xendit) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8 = ก (2026-12-19) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842 ·
-follow-up XP-N3/N5/N6/N7 + XP-N8/N9 (planner 2026-12-19) — ประตูก่อน merge เข้า develop = XP-N5 + XP-11 (spec 12 กฎ 21; XP-N8 ด้วยไหม = Q-XP-9)
+ทดสอบด้วย `tools/xendit-mock` (owner ยังไม่มีบัญชี Xendit) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842 ·
+follow-up XP-N3/N5/N6/N7 + XP-N8/N9 (planner 2026-12-19) — ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-11 (spec 12 กฎ 21; XP-N8 ตาม Q-XP-9 = ก)
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
