@@ -317,6 +317,32 @@ medusaIntegrationTestRunner({
         }
       })
 
+      it("AC-409 (3): stuck approved_at เท่ากัน 3 รายการ + batch 2 → alert ครบ 3 ในรอบเดียว (หน้าที่สองจาก tie-break id) รอบถัดไปไม่เพิ่ม", async () => {
+        const ids: string[] = []
+        for (const code of ["xpg", "xph", "xpi"]) {
+          const { payoutId } = await seedProcessing(code)
+          await getMock().setStatus((await payoutRow(payoutId)).xendit_payout_id as string, "ROUTING", { webhook: false })
+          ids.push(payoutId)
+        }
+        // approved_at ค่าเดียวกันทุกแถว → keyset หน้าที่สองต้องมาจาก (approved_at = last, id > last.id) เท่านั้น
+        const approvedAt = new Date(Date.now() - HOUR)
+        for (const id of ids) {
+          await service.updateAffiliatePayouts({ id, approved_at: approvedAt })
+        }
+        for (const id of ids) {
+          expect(new Date((await payoutRow(id)).approved_at).getTime()).toBe(approvedAt.getTime())
+        }
+
+        await job(48 * HOUR, { batch: 2 })
+        for (const id of ids) {
+          expect(await alertsOf(id, "stuck")).toHaveLength(1)
+        }
+        await job(49 * HOUR, { batch: 2 })
+        for (const id of ids) {
+          expect(await alertsOf(id, "stuck")).toHaveLength(1)
+        }
+      })
+
       it("AC-400: GET /affiliate/me/payouts ไม่มี key reconcile_checked_at", async () => {
         const { headers, payoutId } = await seedProcessing()
         await job(15 * MINUTE)
