@@ -34,7 +34,7 @@ async function setBankPayoutInfo(request: APIRequestContext, admin: Headers, aff
         account_name: "E2E XP8B",
         account_number: `09${crypto.randomInt(1e4).toString().padStart(4, "0")}1234`,
         account_type: "BANK_ACCOUNT",
-        bank_code: "TH_KBANK",
+        bank_code: "TH_KKB",
       },
     },
   })

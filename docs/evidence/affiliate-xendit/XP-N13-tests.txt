@@ -1,0 +1,76 @@
+XP-N13 (spec 12 AC-411; กฎ 36, 7) — รหัสธนาคาร 4 ตัวตรง channel_code ของ Xendit + fixture payouts_channels
+ฐาน: origin/feature/xendit-payout 5f964c4c · Node 22.23.4 · Xendit จำลองเท่านั้น (ไม่เรียก Xendit จริง) · Redis db 11
+fixture: apps/backend/src/modules/xendit-payout/__tests__/fixtures/th-payout-channels.json (32 channel, เฉพาะ channel_code + amount_limits จากผล GET /payouts_channels?currency=THB test mode 2026-12-20)
+
+== RED #1: banks.unit.spec.ts ก่อนแก้อะไร (banks.ts + fixture ของ test ยังใช้รหัสเดิม) ==
+    ✕ (1) code ที่ไม่อยู่ใน fixture = [TH_KBANK, TH_BAAC, TH_KKP, TH_IBANK]
+    ✕ (2) findXenditThBank("TH_KKB") → Received: undefined
+    ✕ (3) XenditPayoutError: ... bank_code is not a supported Thai bank
+    ✕ (4) isXenditPayoutReady(TH_KBANK) Expected: false Received: true
+    ✕ (5) static พบรหัสเดิมใน 18 ไฟล์ (banks.ts + unit 5 + integration 9 + e2e 3)
+Tests:       5 failed, 5 total
+
+== RED #2: banks.unit.spec.ts (ฉบับสุดท้าย) บน banks.ts เดิมของ origin (ไฟล์ test อื่นแทนค่าแล้ว) ==
+    ✕ (1) ทุก code อยู่ใน fixture payouts_channels และเป็น 16 รหัสที่ยืนยันแล้ว (2 ms)
+    ✕ (2) findXenditThBank ใช้รหัสใหม่ และรหัสเดิมไม่มี alias (1 ms)
+    ✕ (3) request ไป Xendit ส่ง SWIFT ไม่ส่ง code ภายใน
+    ✕ (4) isXenditPayoutReady: รหัสเดิมไม่พร้อม รหัสใหม่พร้อม (1 ms)
+    ✕ (5) static: ไม่มีรหัสเดิมในโค้ด/test/e2e/tools (165 ms)
+    Received: undefined
+    XenditPayoutError: Xendit create payout rejected: invalid_request bank_code is not a supported Thai bank
+Tests:       5 failed, 5 total
+
+== GREEN: banks.unit.spec.ts ==
+    ✓ (1) ทุก code อยู่ใน fixture payouts_channels และเป็น 16 รหัสที่ยืนยันแล้ว (1 ms)
+    ✓ (2) findXenditThBank ใช้รหัสใหม่ และรหัสเดิมไม่มี alias
+    ✓ (3) request ไป Xendit ส่ง SWIFT ไม่ส่ง code ภายใน (1 ms)
+    ✓ (4) isXenditPayoutReady: รหัสเดิมไม่พร้อม รหัสใหม่พร้อม
+    ✓ (5) static: ไม่มีรหัสเดิมในโค้ด/test/e2e/tools (83 ms)
+Tests:       5 passed, 5 total
+
+== unit: pnpm --filter backend test:unit ==
+Test Suites: 176 passed, 176 total
+Tests:       3536 passed, 3536 total
+
+== integration (ทีละไฟล์): integration-tests/http/affiliate-payout-info-replace.spec.ts ==
+    ✓ MOBILE_NO → bank without account_type: stored value has no account_type (= BANK_ACCOUNT) (585 ms)
+    ✓ bank → PromptPay: old bank_code does not linger and the value is ready (381 ms)
+    ✓ bank with bank_code → bank without bank_code: bank_code is removed (manual only) (242 ms)
+    ✓ null clears payout_info, then a new value is stored as sent (249 ms)
+    ✓ a body without payout_info keeps the stored payout_info (196 ms)
+    ✓ a partial payout_info is rejected (400) and the stored value is unchanged (198 ms)
+    ✓ compensation restores the previous payout_info as a whole (208 ms)
+Tests:       7 passed, 7 total
+
+== integration (ทีละไฟล์): integration-tests/http/affiliate-withdrawal-approve.spec.ts ==
+      ✓ requested + payout_info ธนาคารพร้อมโอน → ปลายทางแบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม (438 ms)
+      ✓ payout_info ไม่มี bank_code → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม (507 ms)
+      ✓ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview (218 ms)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (250 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (288 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1830 ms)
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1294 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (426 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (544 ms)
+      ✓ ไม่มี token admin → 401 (250 ms)
+      ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (270 ms)
+      ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (309 ms)
+      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว destination_preview = null (AC-409) และ approve ใหม่ → body เท่าครั้งแรก (324 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (242 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1746 ms)
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (352 ms)
+Tests:       16 passed, 16 total
+
+== e2e (Playwright chromium, backend build production :9391 + Xendit จำลอง :4391): e2e/xp-8a-payout-settings.spec.ts e2e/xp-8b-payout-approve.spec.ts ==
+  ✓  1 [chromium] › e2e/xp-8a-payout-settings.spec.ts:47:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n (3.0s)
+  ✓  2 [chromium] › e2e/xp-8b-payout-approve.spec.ts:146:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (4.1s)
+  ✓  4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:248:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.1s)
+  ✓  3 [chromium] › e2e/xp-8a-payout-settings.spec.ts:157:5 › AC-385: drawer ข้อมูลรับเงิน — Bank account + bank code, PromptPay mobile ไม่มีช่องธนาคาร, เลขผิดไม่ส่ง (3.8s)
+  ✓  5 [chromium] › e2e/xp-8b-payout-approve.spec.ts:285:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.7s)
+  ✓  6 [chromium] › e2e/xp-8b-payout-approve.spec.ts:336:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.5s)
+  ✓  7 [chromium] › e2e/xp-8b-payout-approve.spec.ts:336:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.6s)
+  7 passed (13.0s)
+e2e/xp-9-portal-withdraw.spec.ts (แทนค่า fixture 1 จุด) ต้องใช้ storefront build — รอ CI
+
+== pnpm lint && pnpm typecheck ==
+lint exit 0 (0 errors), typecheck exit 0

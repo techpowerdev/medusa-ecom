@@ -72,7 +72,7 @@ describe("rejectBody (validator `reason` trim 1–500 ไม่บังคั�
 })
 
 describe("ปลายทางแบบ mask (กฎ 17)", () => {
-  const bank = { account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_last4: "1234", account_name: "Ann" } as const
+  const bank = { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_last4: "1234", account_name: "Ann" } as const
 
   describe("AC-401 approveDestinationOf (XP-N8 กฎ 30): ปลายทางของ prompt อนุมัติจาก API แบบ mask", () => {
     const detail = (payout: Partial<AdminPayoutDetail["payout"]>) => async () => ({ payout }) as AdminPayoutDetail

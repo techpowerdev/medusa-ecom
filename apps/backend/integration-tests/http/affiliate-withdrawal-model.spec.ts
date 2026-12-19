@@ -218,7 +218,7 @@ medusaIntegrationTestRunner({
     describe("admin payouts API", () => {
       const destination = {
         account_type: "BANK_ACCOUNT",
-        bank_code: "TH_KBANK",
+        bank_code: "TH_KKB",
         account_number: "1234567890",
         account_name: "Ann A.",
       }
@@ -245,7 +245,7 @@ medusaIntegrationTestRunner({
         const payout = await seedXenditPayout()
         const masked = {
           account_type: "BANK_ACCOUNT",
-          bank_code: "TH_KBANK",
+          bank_code: "TH_KKB",
           account_last4: "7890",
           account_name: "Ann A.",
         }
@@ -302,7 +302,7 @@ medusaIntegrationTestRunner({
         bank_name: "กสิกรไทย",
         account_name: "Ann A.",
         account_number: "123-4-56789-0",
-        bank_code: "TH_KBANK",
+        bank_code: "TH_KKB",
       }
       const promptpay = { bank_name: "PromptPay", account_name: "Ann A." }
 
@@ -340,8 +340,8 @@ medusaIntegrationTestRunner({
         ["MOBILE_NO 9 หลัก", { ...promptpay, account_type: "MOBILE_NO", account_number: "812345678" }],
         ["MOBILE_NO 10 หลักไม่ขึ้นต้น 0", { ...promptpay, account_type: "MOBILE_NO", account_number: "8123456789" }],
         ["NATIONAL_ID check digit ผิด", { ...promptpay, account_type: "NATIONAL_ID", account_number: "1234567890122" }],
-        ["MOBILE_NO + bank_code", { ...promptpay, account_type: "MOBILE_NO", account_number: "0812345678", bank_code: "TH_KBANK" }],
-        ["NATIONAL_ID + bank_code", { ...promptpay, account_type: "NATIONAL_ID", account_number: "1101700230708", bank_code: "TH_KBANK" }],
+        ["MOBILE_NO + bank_code", { ...promptpay, account_type: "MOBILE_NO", account_number: "0812345678", bank_code: "TH_KKB" }],
+        ["NATIONAL_ID + bank_code", { ...promptpay, account_type: "NATIONAL_ID", account_number: "1101700230708", bank_code: "TH_KKB" }],
         ["account_type ไม่รู้จัก", { ...bank, account_type: "EWALLET" }],
         ["account_name 256 ตัว", { ...bank, account_name: "ก".repeat(256) }],
         ["bank_name หาย (AC-46 เดิม)", { account_name: "Ann", account_type: "MOBILE_NO", account_number: "0812345678" }],

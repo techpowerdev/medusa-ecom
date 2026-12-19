@@ -23,7 +23,7 @@ const ACCOUNT_NUMBER = "1234567890"
 const ACCOUNT_NAME = "Somchai Xpsixaholder"
 const bankInfo = (accountNumber = ACCOUNT_NUMBER) => ({
   bank_name: "Kasikornbank",
-  bank_code: "TH_KBANK",
+  bank_code: "TH_KKB",
   account_number: accountNumber,
   account_name: ACCOUNT_NAME,
 })
@@ -191,7 +191,7 @@ medusaIntegrationTestRunner({
         id: payoutId,
         net_amount: netAmount,
         currency_code: "thb",
-        destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME },
+        destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME },
       })
       const body = currency
         ? { ...request, payout_details: { ...request.payout_details, source_currency: currency, destination_currency: currency } }

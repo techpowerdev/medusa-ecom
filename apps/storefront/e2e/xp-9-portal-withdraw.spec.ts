@@ -62,7 +62,7 @@ async function affiliateWithBalance(
       await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${who.id}`, {
         headers: admin,
         data: {
-          payout_info: { bank_name: "กสิกรไทย", account_name: "E2E XP-9", account_number: BANK_ACCOUNT, bank_code: "TH_KBANK" },
+          payout_info: { bank_name: "กสิกรไทย", account_name: "E2E XP-9", account_number: BANK_ACCOUNT, bank_code: "TH_KKB" },
         },
       }),
       "ตั้งข้อมูลรับเงิน"

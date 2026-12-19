@@ -22,7 +22,7 @@ const ACCOUNT_NUMBER = "1234567890"
 const ACCOUNT_NAME = "Somchai Xpfiveaholder"
 const BANK_INFO = {
   bank_name: "Kasikornbank",
-  bank_code: "TH_KBANK",
+  bank_code: "TH_KKB",
   account_number: ACCOUNT_NUMBER,
   account_name: ACCOUNT_NAME,
 }
@@ -225,7 +225,7 @@ medusaIntegrationTestRunner({
         expect(res.data.payout).toEqual(expect.objectContaining({ id: payoutId, status: "processing" }))
         // admin response: destination แบบ mask (เลขเหลือ 4 ตัวท้าย; ชื่อบัญชีแสดงได้ในฝั่ง admin — หัวข้อ API) (กฎ 17)
         expect(JSON.stringify(res.data)).not.toContain(ACCOUNT_NUMBER)
-        expect(res.data.payout.destination).toEqual(expect.objectContaining({ account_last4: "7890", bank_code: "TH_KBANK" }))
+        expect(res.data.payout.destination).toEqual(expect.objectContaining({ account_last4: "7890", bank_code: "TH_KKB" }))
 
         const row = await payoutRow(payoutId)
         expect(row.status).toBe("processing")
@@ -233,7 +233,7 @@ medusaIntegrationTestRunner({
         expect(row.approved_at).toBeTruthy()
         expect(row.destination).toEqual({
           account_type: "BANK_ACCOUNT",
-          bank_code: "TH_KBANK",
+          bank_code: "TH_KKB",
           account_number: ACCOUNT_NUMBER,
           account_name: ACCOUNT_NAME,
         })
@@ -476,7 +476,7 @@ medusaIntegrationTestRunner({
         expect(detail.status).toBe(200)
         expect(detail.data.payout.status).toBe("requested")
         expect(detail.data.payout.destination).toEqual(
-          expect.objectContaining({ bank_code: "TH_KBANK", account_last4: ACCOUNT_NUMBER.slice(-4) })
+          expect.objectContaining({ bank_code: "TH_KKB", account_last4: ACCOUNT_NUMBER.slice(-4) })
         )
         expect(detail.data.payout).toHaveProperty("destination_preview", null)
         expect(JSON.stringify(detail.data)).not.toContain(ACCOUNT_NUMBER)
@@ -491,7 +491,7 @@ medusaIntegrationTestRunner({
         expect((await getMock().stats()).creates).toEqual({ [payoutId]: 2 })
         const row = await payoutRow(payoutId)
         expect(row.xendit_payout_id).toBe(sent[0].payout_id)
-        expect(row.destination).toEqual(expect.objectContaining({ account_number: ACCOUNT_NUMBER, bank_code: "TH_KBANK" }))
+        expect(row.destination).toEqual(expect.objectContaining({ account_number: ACCOUNT_NUMBER, bank_code: "TH_KKB" }))
       })
     })
 

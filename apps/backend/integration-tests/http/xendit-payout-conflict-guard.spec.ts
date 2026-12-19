@@ -69,7 +69,7 @@ medusaIntegrationTestRunner({
         name: code,
         code,
         status: "active",
-        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KBANK", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME },
+        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KKB", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME },
       })
       const rows: [string, number, "approved" | "reversed"][] = [
         ["o1", 300, "approved"],
