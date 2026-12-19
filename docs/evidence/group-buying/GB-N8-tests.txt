@@ -1,0 +1,55 @@
+# GB-N8 evidence (spec 04 กฎข้อ 61, AC-406) — base origin/develop e528e12b
+
+## RED — AC-406 บน develop (validator ยังเป็น z.coerce.date) ก่อนแก้โค้ด
+        ✕ rejects every non-ISO starts_at and ends_at (and ends_at null) with 400 invalid_data; nothing is created (840 ms)
+        ✓ starts_at null or omitted → 200 with a Medusa campaign that has no start (422 ms)
+        ✓ ISO Z and the same instant at +07:00 → 200 with identical Medusa campaign dates (368 ms)
+        ✓ ends_at not after starts_at → 400 as before (202 ms)
+Tests:       1 failed, 54 skipped, 3 passed, 58 total
+    - Array []
+    + Array [
+    +   "starts_at 0 → 200 ",
+    +   "starts_at a millisecond timestamp → 200 ",
+    +   "starts_at true → 200 ",
+    +   "starts_at a date only → 200 ",
+    +   "starts_at a date-time without offset → 200 ",
+    +   "starts_at an offset without colon → 200 ",
+    +   "ends_at 0 → 200 ",
+    +   "ends_at a millisecond timestamp → 200 ",
+    +   "ends_at true → 200 ",
+    +   "ends_at a date only → 200 ",
+    +   "ends_at a date-time without offset → 200 ",
+    +   "ends_at an offset without colon → 200 ",
+    +   "ends_at null → 200 ",
+    + ]
+
+## GREEN — integration http ทีละไฟล์ (--listTests = 1 ไฟล์ต่อรอบ)
+### integration-tests/http/group-buy-campaigns.spec.ts
+      ISO date-times in the create body (AC-406)
+        ✓ rejects every non-ISO starts_at and ends_at (and ends_at null) with 400 invalid_data; nothing is created (294 ms)
+        ✓ starts_at null or omitted → 200 with a Medusa campaign that has no start (438 ms)
+        ✓ ISO Z and the same instant at +07:00 → 200 with identical Medusa campaign dates (286 ms)
+        ✓ ends_at not after starts_at → 400 as before (205 ms)
+Test Suites: 1 passed, 1 total
+Tests:       58 passed, 58 total
+### integration-tests/http/group-buy-promotion-lock.spec.ts
+Test Suites: 1 passed, 1 total
+Tests:       30 passed, 30 total
+### integration-tests/http/affiliate-admin-dates.spec.ts
+Test Suites: 1 passed, 1 total
+Tests:       60 passed, 60 total
+### integration-tests/http/affiliate-program-concurrency.spec.ts
+Test Suites: 1 passed, 1 total
+Tests:       22 passed, 22 total
+
+## unit (pnpm --filter backend test:unit)
+Test Suites: 158 passed, 158 total
+Tests:       3111 passed, 3111 total
+group-buy-form.unit.spec.ts: body รูป JSON (asSent) ทุกเคสที่เรียก AdminCreateGroupBuyCampaign.safeParse + เคส starts_at null + static coerce.date (เจาะจง schema)
+
+## pnpm lint
+exit 0 (0 errors; warnings เดิมของ storefront ไม่เกี่ยวกับ task)
+## pnpm typecheck
+exit 0 (backend + admin + storefront)
+## pnpm --filter backend build
+exit 0

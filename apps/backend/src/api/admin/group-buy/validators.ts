@@ -6,6 +6,7 @@ import {
 } from "@medusajs/medusa/api/admin/promotions/validators"
 import { SINGLE_PRODUCT_MESSAGE, singleProductIdOf } from "../../../modules/group_buy/utils/single-product"
 import { INT4_MAX } from "../../../lib/int4"
+import { isoDateTime } from "../../../lib/iso-datetime"
 import { isMaxUnitsWithinMaxQuantity, MAX_UNITS_MESSAGE } from "../../../modules/group_buy/utils/max-units"
 
 // GB-17 (กฎข้อ 40): ทุก field ที่ใช้ตัวนี้ลง column integer (int4)
@@ -27,8 +28,9 @@ const configFields = {
 export const AdminCreateGroupBuyCampaign = z
   .object({
     ...configFields,
-    starts_at: z.coerce.date().nullish(),
-    ends_at: z.coerce.date(),
+    // GB-N8 (กฎข้อ 61): ISO มี offset เท่านั้น; starts_at null/ไม่ส่ง = เริ่มทันทีเมื่อ active (กฎข้อ 10), ends_at บังคับ
+    starts_at: isoDateTime.nullish(),
+    ends_at: isoDateTime,
     application_method: AdminCreateApplicationMethod.refine((m) => m.target_type === "items", {
       message: "application_method.target_type must be items",
       path: ["target_type"],
