@@ -52,7 +52,8 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
 
 ## Env (ชื่อเท่านั้น)
 - backend: `XENDIT_SECRET_KEY` (key สิทธิ์ `MONEY-OUT` อย่างเดียว; ไม่ตั้ง = ปิดการถอนผ่าน Xendit — กฎ 19), `XENDIT_WEBHOOK_TOKEN` · ทดสอบเท่านั้น: `XENDIT_API_BASE_URL`
-  (ค่าเริ่มต้น `https://api.xendit.co`; ชี้ mock), `XENDIT_HTTP_TIMEOUT_MS` (จำนวนเต็มบวก ms ค่าเริ่มต้น 15000 ตามกฎ 11 — integration ตั้งสั้นเพื่อจำลอง timeout; prod ไม่ต้องตั้ง; XP-1 #844)
+  (ค่าเริ่มต้น `https://api.xendit.co`; ชี้ mock), `XENDIT_HTTP_TIMEOUT_MS` (จำนวนเต็มบวก ms ค่าเริ่มต้น 15000 ตามกฎ 11 — integration ตั้งสั้นเพื่อจำลอง timeout; prod ไม่ต้องตั้ง; XP-1 #844;
+  **XP-N8 กฎ 28b: ตั้งได้แค่สั้นลง** — ค่าเกิน 15000 ถูก client ตัดเหลือ 15000 (`XENDIT_HTTP_TIMEOUT_MAX_MS`) เพื่อให้ ttl ของ lock 90 วิครอบเวลาเรียก Xendit เสมอ)
   — ค่าธรรมเนียมถอน**ไม่ใช่ env** (กฎ 22)
 - Xendit dashboard (owner, ตอน XP-11/go-live): webhook URL `${BACKEND_URL}/hooks/xendit/payout` ทุก event `v3_payout.*`; ยอดคงเหลือ THB เพียงพอ
 
@@ -259,18 +260,25 @@ updated_by?: text                      // admin user id ที่บันทึ
     `XENDIT_PAYOUT_LOCK_TTL_S × 1000 ≥ 5 × 1000 (timeout ของ lock) + 2 × XENDIT_HTTP_TIMEOUT_MAX_MS + 30_000` (30 วิ = เผื่อ DB + ops alert);
     (b) `XENDIT_HTTP_TIMEOUT_MAX_MS = 15_000` (= ค่าเริ่มต้นเดิม export จาก module `xendit-payout`) — client ใช้ `min(http_timeout_ms, XENDIT_HTTP_TIMEOUT_MAX_MS)` (env `XENDIT_HTTP_TIMEOUT_MS` ตั้งได้แค่สั้นลง;
     ตอนนี้รับจำนวนเต็มบวกใดก็ได้ `medusa-config.ts:106-107`); (c) workflow อื่นที่ใช้ key เดียวกันแต่ไม่เรียก Xendit (request `affiliate-withdrawal.ts:211`, reject `:267-268`, manual `affiliate-payout.ts`) คง `ttl: 30`;
-    ผลข้างเคียงที่ยอมรับ: process ตายขณะถือ lock → webhook ได้ 503 นานขึ้นถึง 90 วิ (Xendit retry); ops alert ใต้ lock (`sendOpsAlert` → provider อีเมล) ไม่มีเพดานเวลาของเรา — ครอบด้วยส่วนเผื่อ 30 วิ ไม่แก้ในข้อนี้
+    ผลข้างเคียงที่ยอมรับ: process ตายขณะถือ lock → webhook ได้ 503 นานขึ้นถึง 90 วิ (Xendit retry); ops alert ใต้ lock (`sendOpsAlert` → provider อีเมล) ไม่มีเพดานเวลาของเรา — ครอบด้วยส่วนเผื่อ 30 วิ ไม่แก้ในข้อนี้;
+    (d) `docs/ops/production.md` หัวข้อ Xendit ต้องตรงกับโค้ด (review #875): `:269` บอกว่า `XENDIT_HTTP_TIMEOUT_MS` ตั้งได้ไม่เกิน 15000 (ค่าที่มากกว่าถูกตัด) และ `:372` เปลี่ยน "lock ต่อ payout มี ttl 30 วิ"
+    เป็น ttl 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) ของ workflow ที่เรียก Xendit + ผลข้างเคียง "process ตายขณะถือ lock → webhook ได้ 503 นานสุด 90 วิ แล้ว Xendit ส่งซ้ำเอง"
 29. (XP-N8) job `xendit-payout-reconcile` ไม่ให้หัวคิวค้าง: ตอนนี้ดึง stale เรียง `updated_at ASC` ทีละ `XENDIT_RECONCILE_BATCH = 100` (`xendit-payout-reconcile.ts:21,47-56`) และเมื่อรายการล้ม
     (GET ล้ม — `fetchXenditPayoutStep` throw ก่อนเขียนใดๆ `apply-xendit-payout-status.ts:130-136`; lock ไม่ว่าง; resend ได้ผลไม่แน่ชัด → `decideResend` คืน `none` `resend-xendit-payout.ts:108`) job แค่ log
     (`xendit-payout-reconcile.ts:69-71`) ไม่เขียนแถว → `updated_at` ไม่ขยับ: ถ้ามีแถวที่ล้มซ้ำ ≥ 100 แถว แถวที่เหลือไม่ถูกตรวจเลย; `stuck` (`:75-89`) เรียง `approved_at ASC` take 100 → แถวที่ 101+
     ไม่ได้ alert ตลอดไป (100 แถวแรกถูก dedupe ด้วย key ทุกรอบ) →
-    (a) job ตั้ง `reconcile_checked_at = now` (Data model) ของรายการ**ก่อน**เรียก workflow ของรายการนั้น (update เฉพาะ column นี้; เขียนล้ม → log `xendit_payout_reconcile_mark_failed payout=<id>` แล้วข้ามรายการนั้น)
-    และเรียง stale ด้วย `reconcile_checked_at ASC NULLS FIRST, id ASC` — เงื่อนไข stale (`updated_at` เก่ากว่า 10 นาที) และ `$or` เดิมคงเดิม (การเขียนนี้ขยับ `updated_at` ด้วย: รายการถูกตรวจทุกรอบ 15 นาทีเท่าเดิม);
+    (a) job ตั้ง `reconcile_checked_at = now` (Data model) ของรายการ**ก่อน**เรียก workflow ของรายการนั้น — เขียนด้วย `updateAffiliatePayouts({ id, reconcile_checked_at })` **เท่านั้น** ห้าม retrieve แล้วเขียนกลับทั้ง object
+    (job ไม่ถือ lock — เขียนทั้ง object ทับ `status`/`xendit_payout_id` ที่ webhook/resend ใต้ lock เพิ่งเขียนได้ = lost update); เขียนล้ม → log `xendit_payout_reconcile_mark_failed payout=<id>` แล้วข้ามรายการนั้น;
+    เรียง stale ด้วย `reconcile_checked_at ASC NULLS FIRST, id ASC` — ต้องระบุ `NULLS FIRST` ชัด (Postgres ASC ค่าเริ่มต้นเป็น NULLS LAST → แถวที่ไม่เคยตรวจจะไปท้ายคิว); builder ตรวจก่อนว่า `order` ของ
+    `listAffiliatePayouts` (DAL ของ Medusa 2.23.1 / MikroORM) ส่ง nulls ordering ได้ (เช่น `"ASC NULLS FIRST"`) — ไม่ได้ → ทางสำรองตามลำดับ: (1) ดึงแถว `reconcile_checked_at IS NULL` (`id ASC`) ก่อน
+    แล้วเติมด้วยแถวที่ไม่ null (`reconcile_checked_at ASC, id ASC`) จนครบ batch — สอง query ผ่าน service เดิม (2) SQL ตรงใน service ของ module `affiliate` แบบ `listPayableCommissionEntries`
+    เรียง `COALESCE(reconcile_checked_at, '-infinity'), id`; ระบุทางที่ใช้ใน PR — เงื่อนไข stale (`updated_at` เก่ากว่า 10 นาที) และ `$or` เดิมคงเดิม (การเขียนนี้ขยับ `updated_at` ด้วย: รายการถูกตรวจทุกรอบ 15 นาทีเท่าเดิม);
     batch ส่งเป็น option ของ `reconcileXenditPayouts` ได้ (ค่าเริ่มต้น 100 — ให้ test ใช้ค่าเล็ก); (b) `stuck` ไล่ทุกแถว (keyset ทีละ batch เรียง `approved_at, id`) ไม่หยุดที่ batch แรก — alert idempotent ด้วย key เดิม;
     ทางที่ไม่เลือก: ไล่ stale ทุกแถวในรอบเดียว (แถวละ ≤ 35 วิเมื่อ Xendit ช้า → รอบยาวเกิน 15 นาทีได้)
 30. (XP-N8, review #860 — เดิมอยู่ "ไม่รับเป็น task") prompt อนุมัติไม่ดึง `payout_info` เต็มมา browser: ตอนนี้ `payouts-table.tsx:98-110` เรียก `GET /admin/affiliate/affiliates/:id`
     (`src/admin/lib/affiliate.ts:168-169`) แล้ว mask ฝั่ง client → `GET /admin/affiliate/payouts/:id` คืน `destination_preview` = `maskPayoutDestination` (`modules/affiliate/utils/payout-info.ts:73`)
-    ของ `payout_info` ปัจจุบันของ affiliate เมื่อ `method = xendit` + `status = requested` + `destination = null` + `isXenditPayoutReady` ผ่าน; กรณีอื่น `null` (key มีเสมอใน route นี้; list ไม่มี key นี้ —
+    ของ `payout_info` ปัจจุบันของ affiliate เมื่อ `method = xendit` + `status = requested` + `destination = null` + `isXenditPayoutReady` ผ่าน; กรณีอื่น `null` (key มีเสมอใน route นี้ — คำนวณจาก field ที่ route อ่านเองแยกจาก `refetchEntity` ของ `req.queryConfig.fields`
+    (`method`, `status`, `destination`, `affiliate_id` ของ payout + `payout_info` ของ affiliate) ไม่ขึ้นกับ `fields` ที่ client ขอ; list ไม่มี key นี้ —
     ไม่ query affiliate ต่อแถว); prompt: `payout.destination` มีแล้ว → ใช้เลย; ไม่มี → `GET /admin/affiliate/payouts/:id` สด (`staleTime: 0`) ใช้ `destination ?? destination_preview`; `null` → toast
     `payouts.errors.payoutInfoRequired` ไม่เปิด prompt (AC-386 เดิม); ลบ `getAffiliatePayoutInfo`/`maskPayoutInfo` ฝั่ง admin ถ้าไม่มีผู้ใช้อื่น; drawer ข้อมูลรับเงินยังเห็น `payout_info` เต็มตามเดิม (แก้ข้อมูล — กฎ 17 ไม่เปลี่ยน)
 31. (XP-N9, qa #872 N1) portal: dialog `affiliate-withdraw-confirm` ที่เปิดค้างแล้วข้อมูลถูก refresh (หลัง POST ได้ error เช่น `AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED` — `withdraw-card/index.tsx:83-87`)
@@ -396,9 +404,11 @@ updated_by?: text                      // admin user id ที่บันทึ
 - AC-399 (XP-N8, กฎ 28) ☐ unit `src/workflows/affiliate/__tests__/xendit-payout-lock.unit.spec.ts` (ใหม่): `XENDIT_PAYOUT_LOCK_TTL_S * 1000 >= 5_000 + 2 * XENDIT_HTTP_TIMEOUT_MAX_MS + 30_000`;
   static: ทุก `acquireLockStep(` ใน `approve-affiliate-withdrawal.ts` (2 ที่), `resend-xendit-payout.ts` (4 ที่) และ `apply-xendit-payout-status.ts` (2 ที่) ใช้ `ttl: XENDIT_PAYOUT_LOCK_TTL_S` และไม่มี
   `ttl: <ตัวเลข>` ในสามไฟล์นี้; `affiliate-withdrawal.ts` และ `affiliate-payout.ts` ยัง `ttl: 30`; client unit (fake timer, `client.unit.spec.ts`): `http_timeout_ms: 60_000` → abort ที่ 15,000 ms
-  (ผลไม่แน่ชัด `reason: "timeout"`) และยังไม่ abort ที่ 14,999 ms; `http_timeout_ms: 200` → 200 ms (เดิม); AC-380, AC-384, AC-394 เดิมผ่าน
+  (ผลไม่แน่ชัด `reason: "timeout"`) และยังไม่ abort ที่ 14,999 ms; `http_timeout_ms: 200` → 200 ms (เดิม); static `src/__tests__/xendit-ops-docs.unit.spec.ts` (เพิ่ม — กฎ 28d):
+  หัวข้อ Xendit ของ `production.md` ไม่มี "ttl 30 วิ", มี `90` คู่กับ `XENDIT_PAYOUT_LOCK_TTL_S` และ `503`, บรรทัดของ `XENDIT_HTTP_TIMEOUT_MS` มี `15000` พร้อมคำว่าเพดาน/ไม่เกิน; AC-380, AC-384, AC-394 เดิมผ่าน
 - AC-400 (XP-N8, กฎ 29) ☐ integration http `xendit-payout-reconcile.spec.ts` (เพิ่ม; เรียก `reconcileXenditPayouts(container, now, { batch: 2 })` ควบคุมเวลาแบบ AC-384): payout A, B `processing`
-  ผูก `xendit_payout_id` ที่ mock ไม่มี (GET ล้มทุกครั้ง) และ `updated_at` เก่ากว่า C; C ผูก id ของ mock ที่สถานะ `SUCCEEDED` — รอบ 1 → A, B มี `reconcile_checked_at`, C ยัง `processing`;
+  ผูก `xendit_payout_id` ที่ mock ไม่มี (GET ล้มทุกครั้ง — mock 404 `server.mjs:247`) และ `updated_at` เก่ากว่า C (เงื่อนไขที่ทำให้ test ล้มบนโค้ดเดิม); C ผูก id ของ mock ที่สถานะ `SUCCEEDED`;
+  **สร้าง A, B ก่อน C** (id เป็น ULID เรียงตามเวลา — รอบแรก `reconcile_checked_at` เป็น null ทั้งหมด ลำดับตัดสินด้วย `id ASC`) — รอบ 1 → A, B มี `reconcile_checked_at`, C ยัง `processing`;
   รอบ 2 (+15 นาที) → C `paid`; รอบ 3 (+30 นาที) → `reconcile_checked_at` ของ A, B ขยับ; job ไม่ throw ทุกรอบ; `stuck`: payout `processing` อายุ > 48 ชม. 3 รายการ + batch 2 → รอบเดียวได้ alert `stuck`
   3 รายการ (รอบถัดไปไม่เพิ่ม); unit job: เขียน `reconcile_checked_at` ล้ม (mock service) → log `xendit_payout_reconcile_mark_failed payout=<id>` และไม่เรียก workflow ของรายการนั้น แต่รายการถัดไปยังทำ;
   `GET /affiliate/me/payouts` ไม่มี key `reconcile_checked_at`; AC-384 เดิมผ่าน
@@ -422,8 +432,8 @@ updated_by?: text                      // admin user id ที่บันทึ
   `` `UPDATE 1` ``; ข้อความ `UPDATE 0` → `ROLLBACK` + หยุด คงเดิม; `SET xendit_conflict_at = NULL` ทั้งไฟล์ยังมีที่เดียว และไม่มี SQL ตั้ง `resend_stopped_at` (เดิม); AC-389, AC-394 (static) เดิมผ่าน
 
 ## Non-functional (concurrency, idempotency, scale, observability)
-- concurrency: lock ตามหัวข้อ Workflows (timeout 5 วิ, ttl 30 วิ เท่าของเดิม; step แยกต่อ key — LINE-N1); webhook/job ขอ lock ไม่ได้ → 503/ข้าม ไม่รอนาน ·
-  XP-N8: workflow ที่เรียก Xendit ใต้ lock ใช้ ttl `XENDIT_PAYOUT_LOCK_TTL_S` (90 วิ) ที่ครอบเวลาถือ lock สูงสุด (กฎ 28); job เรียงคิวด้วย `reconcile_checked_at` (กฎ 29)
+- concurrency: lock ตามหัวข้อ Workflows (timeout 5 วิ, ttl 30 วิ — 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) สำหรับ workflow ที่เรียก Xendit ใต้ lock — กฎ 28 XP-N8; step แยกต่อ key — LINE-N1);
+  webhook/job ขอ lock ไม่ได้ → 503/ข้าม ไม่รอนาน · job เรียงคิวด้วย `reconcile_checked_at` (กฎ 29 XP-N8)
 - idempotency / กันโอนซ้ำ: Xendit idempotency key = payout id; ส่ง create ได้เฉพาะ approve และ job ภายใน `XENDIT_RESEND_WINDOW` (1 ชม. — ต้อง < อายุ key ที่ XP-11 ยืนยัน; ถ้า XP-11 พบอายุสั้นกว่า
   ให้ลดค่าใน PR ก่อน merge); webhook/resolve ใช้ GET อย่างเดียว; เลยเพดาน = หยุด + คนตรวจ; webhook ซ้ำ/สลับลำดับ = no-op ด้วย state machine + สถานะจาก `GET`
 - เงิน: `MathBN` ทุกจุด (amount/fee/net เป็น BigNumber ตั้งแต่ผลรวม, ×100 → สตางค์, เทียบยอดจาก Xendit); storefront ไม่คำนวณเงิน
@@ -475,11 +485,14 @@ XP-N3/N6/N7 เป็น hygiene ไม่บังคับก่อน merge (
 | XP-N6 | ☑ hygiene admin: `CurrencyInput` ค่าธรรมเนียม + ข้อความช่วงของค่าติดลบ + toast i18n ตอนบันทึกล้ม, drawer ข้อมูลรับเงิน (toast เฉพาะช่องว่าง, `account_name` ≤ 255, prompt Clear), `sr-only` ป้าย Fee/Net | `src/admin/components/affiliate/{withdrawal-fee-section,payout-info-drawer,payouts-table}.tsx`, `src/admin/lib/{affiliate-settings,affiliate-account}.ts` + unit, i18n `ecom-affiliate` en/th, e2e `xp-8a`/`xp-8b` | ~90 + ~120 test | AC-396 | — (∥ XP-N3/N5/N7) | ✓ |
 | XP-N7 | ☑ portal: notice `above_maximum` แทนปุ่มเมื่อยอดสุทธิเกินเพดาน (ใช้ `maximum_net` จาก XP-N3) | `modules/affiliate/components/withdraw-card/{index.tsx,messages.ts,withdraw-card.test.tsx}`, `lib/data/affiliate-portal.ts` (type), e2e `xp-9-portal-withdraw.spec.ts` | ~30 + ~80 test | AC-397 | **XP-N3** (`maximum_net`) | ✓ |
 
-**follow-up รอบสอง (planner 2026-12-19 จาก review/qa #848–#872 — ตรวจกับโค้ดที่ `4956665d` แล้ว)** — สองแถวไม่ชนไฟล์กัน ทำขนานได้; XP-N8 เป็นงานเงิน/ops (ประตูก่อน merge เข้า develop หรือไม่ = Q-XP-9)
+**follow-up รอบสอง (planner 2026-12-19 จาก review/qa #848–#872 — ตรวจกับโค้ดที่ `4956665d` แล้ว)** — ทำขนานได้ แต่มี**ไฟล์ร่วม 2 ไฟล์ที่แก้คนละหัวข้อ** (review #875): `docs/ops/production.md` (XP-N8 แก้หัวข้อ env/lock ของ Xendit `:269`, `:372` — กฎ 28d;
+XP-N9 แก้ runbook "ล้าง `xendit_conflict_at` (Q-XP-8)" `:357-366` — กฎ 32) และ `apps/backend/src/__tests__/xendit-ops-docs.unit.spec.ts` (XP-N8 เพิ่ม `it` ของ lock/env — AC-399; XP-N9 แก้ `it` ของ SQL Q-XP-8
+`:327-346` — AC-404) → ตัวที่ merge ทีหลัง/ตอนรวม train merge `origin/feature/xendit-payout` แล้ว resolve โดยเก็บทั้งสองฝั่ง และรัน `xendit-ops-docs.unit.spec.ts` ก่อน push;
+XP-N8 เป็นงานเงิน/ops (ประตูก่อน merge เข้า develop หรือไม่ = Q-XP-9)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| XP-N8 | **เงิน/ops** ttl ของ lock ที่ครอบเวลาเรียก Xendit + clamp timeout (กฎ 28), job เรียงคิวด้วย `reconcile_checked_at` + `stuck` ไล่ทุกแถว (กฎ 29), `destination_preview` ของ admin payout แทนการดึง `payout_info` เต็มใน prompt อนุมัติ (กฎ 30) + `toMatchAriaSnapshot` ของบรรทัดย่อย Fee/Net (XP-N6 N1 — ไฟล์ e2e เดียวกัน) | `src/workflows/affiliate/{approve-affiliate-withdrawal,resend-xendit-payout,apply-xendit-payout-status}.ts` + unit ใหม่ `__tests__/xendit-payout-lock.unit.spec.ts`, `src/modules/xendit-payout/service.ts` + `__tests__/client.unit.spec.ts`, `src/jobs/xendit-payout-reconcile.ts`, `src/modules/affiliate/models/payout.ts`, `migrations/` + `.snapshot-affiliate.json`, `src/api/admin/affiliate/payouts/[id]/route.ts`, `src/admin/components/affiliate/payouts-table.tsx`, `src/admin/lib/{affiliate,affiliate-payout}.ts` + `__tests__/affiliate-withdrawal-review.unit.spec.ts`, integration `xendit-payout-reconcile.spec.ts` + `affiliate-withdrawal-approve.spec.ts`, e2e `apps/storefront/e2e/xp-8b-payout-approve.spec.ts` | ~140 + ~260 test (เกิน ~400 → แยกกฎ 30 + aria เป็น PR ที่สองของ task นี้) | AC-399, AC-400, AC-401 | — (∥ XP-N9) | ✓ (prompt อนุมัติ) |
-| XP-N9 | UI/test/docs: dialog ถอนปิดปุ่มยืนยันเมื่อถอนไม่ได้ (กฎ 31), e2e `xp-8a` `toEqual` + ลบ comment ล้าสมัย, e2e `xp-9` ข้อ ฿0, assertion "ไม่มี alert unconfirmed" ของ AC-394 (2), runbook แยก `COMMIT;` (กฎ 32) | `apps/storefront/src/modules/affiliate/components/withdraw-card/{index.tsx,withdraw-card.test.tsx}`, `apps/storefront/e2e/{xp-9-portal-withdraw,xp-8a-payout-settings}.spec.ts`, `apps/backend/src/admin/lib/__tests__/affiliate-account.unit.spec.ts` (comment), `apps/backend/integration-tests/http/xendit-payout-conflict-guard.spec.ts`, `docs/ops/production.md`, `apps/backend/src/__tests__/xendit-ops-docs.unit.spec.ts` | ~30 + ~120 test | AC-402, AC-403, AC-404 | — (∥ XP-N8) | ✓ (portal dialog) |
+| XP-N8 | **เงิน/ops** ttl ของ lock ที่ครอบเวลาเรียก Xendit + clamp timeout (กฎ 28), job เรียงคิวด้วย `reconcile_checked_at` + `stuck` ไล่ทุกแถว (กฎ 29), `destination_preview` ของ admin payout แทนการดึง `payout_info` เต็มใน prompt อนุมัติ (กฎ 30) + `toMatchAriaSnapshot` ของบรรทัดย่อย Fee/Net (XP-N6 N1 — ไฟล์ e2e เดียวกัน) | `src/workflows/affiliate/{approve-affiliate-withdrawal,resend-xendit-payout,apply-xendit-payout-status}.ts` + unit ใหม่ `__tests__/xendit-payout-lock.unit.spec.ts`, `src/modules/xendit-payout/service.ts` + `__tests__/client.unit.spec.ts`, `src/jobs/xendit-payout-reconcile.ts`, `src/modules/affiliate/models/payout.ts`, `migrations/` + `.snapshot-affiliate.json`, `src/api/admin/affiliate/payouts/[id]/route.ts`, `src/admin/components/affiliate/payouts-table.tsx`, `src/admin/lib/{affiliate,affiliate-payout}.ts` + `__tests__/affiliate-withdrawal-review.unit.spec.ts`, integration `xendit-payout-reconcile.spec.ts` + `affiliate-withdrawal-approve.spec.ts`, e2e `apps/storefront/e2e/xp-8b-payout-approve.spec.ts`, **ไฟล์ร่วมกับ XP-N9 (คนละหัวข้อ)**: `docs/ops/production.md` (`:269`, `:372` — กฎ 28d) + `apps/backend/src/__tests__/xendit-ops-docs.unit.spec.ts` (`it` ของ lock/env) | ~145 + ~270 test (เกิน ~400 → แยกกฎ 30 + aria เป็น PR ที่สองของ task นี้) | AC-399, AC-400, AC-401 | — (∥ XP-N9) | ✓ (prompt อนุมัติ) |
+| XP-N9 | UI/test/docs: dialog ถอนปิดปุ่มยืนยันเมื่อถอนไม่ได้ (กฎ 31), e2e `xp-8a` `toEqual` + ลบ comment ล้าสมัย, e2e `xp-9` ข้อ ฿0, assertion "ไม่มี alert unconfirmed" ของ AC-394 (2), runbook แยก `COMMIT;` (กฎ 32) | `apps/storefront/src/modules/affiliate/components/withdraw-card/{index.tsx,withdraw-card.test.tsx}`, `apps/storefront/e2e/{xp-9-portal-withdraw,xp-8a-payout-settings}.spec.ts`, `apps/backend/src/admin/lib/__tests__/affiliate-account.unit.spec.ts` (comment), `apps/backend/integration-tests/http/xendit-payout-conflict-guard.spec.ts`, **ไฟล์ร่วมกับ XP-N8 (คนละหัวข้อ)**: `docs/ops/production.md` (runbook Q-XP-8 `:357-366` เท่านั้น) + `apps/backend/src/__tests__/xendit-ops-docs.unit.spec.ts` (`it` ของ SQL Q-XP-8 `:327-346`) | ~30 + ~120 test | AC-402, AC-403, AC-404 | — (∥ XP-N8) | ✓ (portal dialog) |
 
 ไม่รับเป็น task (ตรวจแล้ว): mock `description` maxLength 100 — `toXenditPayoutRequest` ไม่ส่ง `description` · request workflow ไม่ตรวจ `active` ซ้ำใต้ lock — ตั้งใจ (กฎ 9 ตรวจตอนอนุมัติ) ·
 GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/request ไม่คุ้มแยก path · ~~prompt อนุมัติ mask ฝั่ง client~~ → รับเป็น XP-N8 กฎ 30 (review #860) ·
@@ -494,7 +507,9 @@ entry หลายสกุล → code — มีแล้ว (XP-N3 `buildPayo
 2. **Q-XP-6 ขั้นต่ำคิดจากยอดสุทธิไหม** (ไม่ block): (ก) ฿500 ก่อนหักค่าธรรมเนียม (คำตัดสินปัจจุบัน) (ข) ยอดสุทธิ ≥ ฿500 — **แนะนำ (ก)**: affiliate เข้าใจง่ายจากยอดในหน้า Earnings, ค่าธรรมเนียม < 500 ทำให้ยอดสุทธิ > 0 เสมอ
 3. **Q-XP-7 แจ้ง affiliate เมื่อโอนสำเร็จ/ล้ม** (ไม่ block): (ก) portal อย่างเดียวใน v1 (ข) อีเมลผ่าน Notification module — **แนะนำ (ก)** แล้วทำ (ข) เป็น task ถัดไปถ้า affiliate ถามบ่อย
 4. **Q-XP-9 XP-N8 เป็นประตูก่อน merge `feature/xendit-payout` → develop ไหม** (ไม่ block การเริ่ม XP-N8/N9; กระทบกฎ 21): (ก) ใช่ — เพิ่มใน กฎ 21 คู่กับ XP-N5/XP-11
-   (ข) ไม่ — ทำเมื่อพร้อม — **แนะนำ (ก)**: lock หมดอายุกลาง resend เปิดทางให้ webhook/approve อื่นเขียนสถานะ payout เดียวกันพร้อมกัน (เงินจริง) และงานเล็ก
+   (ข) ไม่ — ทำเมื่อพร้อม — **แนะนำ (ก)**: lock หมดอายุกลาง resend เปิดทางให้ webhook/approve อื่นเขียนสถานะ payout เดียวกันพร้อมกัน (เงินจริง) และงานเล็ก;
+   และความเสียหายไม่จบที่ช่วงหมดอายุ — `acquireLockStep` ของเราไม่ส่ง `ownerId` จึงได้ owner `"*"` ทุกตัว (`locking-redis` `acquire_`) และสคริปต์ release เทียบแค่ owner →
+   workflow ที่ lock หมดอายุไปแล้วจะ DEL lock ที่ workflow อื่นเพิ่งได้ไปตอน `releaseLockStep` (review #875)
 - ตอบแล้ว (owner 2026-12-19 → หัวข้อคำตัดสิน ข้อ 6–9): ~~Q-XP-2~~ = ข (ตั้งใน admin), ~~Q-XP-3~~ = ก, ~~Q-XP-4~~ = ก, ~~Q-XP-5~~ = ก ·
   ~~Q-XP-8~~ (ทางออกของ payout ที่เคย 409 แต่ Xendit support ยืนยันว่าไม่มีรายการ) = **ก** (owner 2026-12-19, PR #868): ไม่มีทางใน API — ทีมพัฒนาล้าง `xendit_conflict_at` ใน DB ตาม runbook
   พร้อมบันทึกเลขเคสของ Xendit แล้วแอดมินใช้ not_found ตามปกติ (กฎ 24(f), คำตัดสินข้อ 11)
