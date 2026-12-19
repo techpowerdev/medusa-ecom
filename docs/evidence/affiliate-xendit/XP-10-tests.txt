@@ -1,0 +1,72 @@
+# XP-10 (spec 12 AC-389; กฎ 15, 16, 20, 21, 22; ADR-050) — 2026-12-19, feat/XP-10-ops-docs (base feature/xendit-payout c534d1aa)
+# งานเอกสาร: docs/ops/production.md หัวข้อ "Xendit payout" + Prod guards + Go-live ข้อ 19; static unit src/__tests__/xendit-ops-docs.unit.spec.ts
+# ไม่มีเลขบัญชี/ชื่อบัญชี/secret ในไฟล์นี้ (กฎ 17)
+
+## RED (ก่อนเขียนเอกสาร) — xendit-ops-docs.unit.spec.ts
+# 3 ข้อผ่านตั้งแต่ red: อ่านเหตุ alert จากโค้ด (sanity ของ test), check:go-live ค่าธรรมเนียม (โค้ดจาก XP-3b — AC-389 ขอให้ยืนยัน), เลขยาว (หัวข้อยังว่าง — แก้ให้ต้องมีหัวข้อแล้วตอน green)
+    ✕ มีหัวข้อ "Xendit payout" และหัวข้อย่อยครบ (2 ms)
+    ✕ XENDIT_SECRET_KEY อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✕ XENDIT_WEBHOOK_TOKEN อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✕ XENDIT_API_BASE_URL อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✕ XENDIT_HTTP_TIMEOUT_MS อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✕ XENDIT_API_BASE_URL มีคำเตือนห้ามตั้งบน staging/prod (1 ms)
+    ✕ webhook URL /hooks/xendit/payout, event v3_payout.* และ token x-callback-token
+    ✕ หัวข้อ Prod guards มี guard ของ Xendit (กฎ 20)
+    ✓ ไม่มีเลขยาวที่อาจเป็นเลขบัญชี/เลขบัตรจริง (กฎ 17)
+    ✕ ค่าธรรมเนียม: label จริงของ admin, ช่วง [0, 500), ไม่ใช่ env และห้ามแก้ DB ตรง
+    ✕ อนุมัติ: ข้อมูลรับเงิน (account type + bank) แล้ว Approve & transfer / Reject
+    ✓ อ่านเหตุจากโค้ดได้ครบ
+    ✕ ทุกเหตุมี code ของ alert (XENDIT_PAYOUT_<เหตุ>) และ key ในหัวข้อ alert
+    ✕ ทุก cause ของ unconfirmed ที่ decideResend ให้ได้อยู่ในเอกสาร (1 ms)
+    ✕ reversed: entry คง paid แอดมินจัดการเอง (Q-XP-4); stuck = 48 ชม.
+    ✕ เพดานส่งซ้ำในเอกสารตรงกับโค้ด (1 ชม.) และ XP-11 ต้องยืนยันอายุ idempotency key ≥ เพดาน
+    ✕ ค้นใน dashboard ของ Xendit ด้วย reference = payout id ก่อน แล้วจึง POST …/resolve (1 ms)
+    ✕ not_found_at_xendit ใช้ได้เฉพาะหลัง resend_stopped_at ตั้ง (รอ alert unconfirmed ก่อน) — ไม่งั้น AFFILIATE_PAYOUT_NOT_RESOLVABLE
+    ✕ ถอด XENDIT_SECRET_KEY แล้ว job return ทันที (ไม่มีการตาม) และ 409 ตอนส่งซ้ำ = ส่งซ้ำทุกรอบจนเพดาน
+    ✕ go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" ต่อท้ายรายการเดิม
+    ✓ check:go-live FAIL เมื่อตั้ง key แต่ยังไม่ตั้งค่าธรรมเนียม — ข้อความชี้หน้า admin (1 ms)
+Tests:       18 failed, 3 passed, 21 total
+
+## GREEN — xendit-ops-docs.unit.spec.ts (--verbose)
+  AC-389 หัวข้อ Xendit payout: env, webhook, prod guard
+    ✓ มีหัวข้อ "Xendit payout" และหัวข้อย่อยครบ (1 ms)
+    ✓ XENDIT_SECRET_KEY อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_WEBHOOK_TOKEN อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example (1 ms)
+    ✓ XENDIT_API_BASE_URL อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_HTTP_TIMEOUT_MS อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_API_BASE_URL มีคำเตือนห้ามตั้งบน staging/prod
+    ✓ webhook URL /hooks/xendit/payout, event v3_payout.* และ token x-callback-token
+    ✓ หัวข้อ Prod guards มี guard ของ Xendit (กฎ 20) (1 ms)
+    ✓ ไม่มีเลขยาวที่อาจเป็นเลขบัญชี/เลขบัตรจริง (กฎ 17)
+  AC-389 ขั้นตั้งค่าธรรมเนียมและอนุมัติในหน้า admin
+    ✓ ค่าธรรมเนียม: label จริงของ admin, ช่วง [0, 500), ไม่ใช่ env และห้ามแก้ DB ตรง
+    ✓ อนุมัติ: ข้อมูลรับเงิน (account type + bank) แล้ว Approve & transfer / Reject (1 ms)
+  AC-389 ops alert แต่ละเหตุ (กฎ 15) และสิ่งที่แอดมินต้องทำ
+    ✓ อ่านเหตุจากโค้ดได้ครบ (2 ms)
+    ✓ ทุกเหตุมี code ของ alert (XENDIT_PAYOUT_<เหตุ>) และ key ในหัวข้อ alert
+    ✓ ทุก cause ของ unconfirmed ที่ decideResend ให้ได้อยู่ในเอกสาร
+    ✓ reversed: entry คง paid แอดมินจัดการเอง (Q-XP-4); stuck = 48 ชม.
+  AC-389 runbook payout unconfirmed (กฎ 16b, 16c)
+    ✓ เพดานส่งซ้ำในเอกสารตรงกับโค้ด (1 ชม.) และ XP-11 ต้องยืนยันอายุ idempotency key ≥ เพดาน (1 ms)
+    ✓ ค้นใน dashboard ของ Xendit ด้วย reference = payout id ก่อน แล้วจึง POST …/resolve
+    ✓ not_found_at_xendit ใช้ได้เฉพาะหลัง resend_stopped_at ตั้ง (รอ alert unconfirmed ก่อน) — ไม่งั้น AFFILIATE_PAYOUT_NOT_RESOLVABLE
+    ✓ ถอด XENDIT_SECRET_KEY แล้ว job return ทันที (ไม่มีการตาม) และ 409 ตอนส่งซ้ำ = ส่งซ้ำทุกรอบจนเพดาน
+  AC-389 go-live (กฎ 20, 21)
+    ✓ go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" ต่อท้ายรายการเดิม
+    ✓ check:go-live FAIL เมื่อตั้ง key แต่ยังไม่ตั้งค่าธรรมเนียม — ข้อความชี้หน้า admin (1 ms)
+Tests:       21 passed, 21 total
+
+## GREEN — static เอกสารที่เกี่ยวข้อง (ops-runbook เดิมผ่านตาม AC-389, LINE docs, go-live ค่าธรรมเนียม, env Xendit)
+PASS src/__tests__/ops-runbook.unit.spec.ts
+PASS src/__tests__/check-go-live-withdrawal-fee.unit.spec.ts
+PASS src/__tests__/line-env-docs.unit.spec.ts
+PASS src/__tests__/xendit-ops-docs.unit.spec.ts
+PASS src/__tests__/xendit-payout-env.unit.spec.ts
+Test Suites: 5 passed, 5 total
+Tests:       135 passed, 135 total
+
+## backend test:unit ทั้งชุด
+Test Suites: 173 passed, 173 total
+Tests:       3451 passed, 3451 total
+
+## pnpm lint && pnpm typecheck — ผ่าน (0 errors; storefront warning เดิม 25 รายการ)

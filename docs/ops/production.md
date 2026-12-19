@@ -107,6 +107,8 @@ backend ที่ `NODE_ENV=production` (image ตั้งให้แล้ว
 - ขาด `AFFILIATE_TOKEN_SECRET` (secret ของ cookie `aff`, spec 05 กฎ 22)
 - `STOREFRONT_URL` ไม่ใช่ URL `http(s)://` ที่ parse ได้ (ลิงก์ชำระเงินในอีเมล group buy ของ GB-4)
 - ตั้ง `LINE_API_BASE_URL` (verify จำลองของ LINE, spec 11 กฎ 5) — ยกเว้นตั้ง `ALLOW_TEST_PROVIDERS=true`; staging/prod ที่ใช้ LINE จริงห้ามตั้งเลย (หัวข้อ "LINE Login (spec 11, ADR-048)")
+- ตั้ง `XENDIT_API_BASE_URL` (Xendit จำลอง, spec 12 กฎ 20) — ยกเว้นตั้ง `ALLOW_TEST_PROVIDERS=true`; staging/prod ที่ใช้ Xendit จริงห้ามตั้งเลย (หัวข้อ "Xendit payout")
+- ตั้ง `XENDIT_SECRET_KEY` แต่ขาด `XENDIT_WEBHOOK_TOKEN` (ทุก `NODE_ENV` — webhook `/hooks/xendit/payout` ยืนยันตัวตนไม่ได้)
 
 นอก production `AFFILIATE_TOKEN_SECRET` และ `STOREFRONT_URL` ที่ว่างจะ log warning ครั้งเดียวตอนบูต (ไม่ log ต่อ request)
 production ที่ไม่ตั้ง `EVOUCHER_ADMIN_EMAIL` หรือ `OPS_ALERT_EMAIL` ยังบูตได้ แต่ log warning ตัวละครั้งตอนบูต และอีเมลแจ้งเตือนถูกข้าม (spec 02 กฎข้อ 9, ADR-015)
@@ -248,6 +250,95 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
 7. เครื่องใช้ร่วม: ล็อกอินร้านด้วยบัญชี A (อีเมล) แล้วเปิด deep link ด้วย LINE ของบัญชี B → ต้องเป็นบัญชี B และ cart ของ A ไม่ติดมา
 8. log ของ server/worker ช่วงทดสอบไม่มี id_token, OTP, อีเมล หรือชื่อ LINE (กฎ 6)
 
+## Xendit payout
+affiliate กดขอถอนค่าคอมเองใน portal → แอดมินอนุมัติในหน้า admin → โอนเข้าบัญชีธนาคาร/พร้อมเพย์ของ affiliate ผ่าน Xendit Payouts v3 → webhook/job ยืนยันผลแล้ว payout เป็น `paid`
+(spec 12, ADR-050); ทาง manual เดิม (สร้าง payout `draft` + Mark paid) ใช้ได้ตามเดิมเสมอ
+ไม่ตั้ง `XENDIT_SECRET_KEY` = ไม่มี module `xendit_payout`: portal ซ่อนการ์ดถอน, ขอถอน/อนุมัติได้ 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE`, webhook ตอบ 401 (กฎ 19)
+**ถอด `XENDIT_SECRET_KEY` ขณะยังมี payout `processing`** = job `xendit-payout-reconcile` return ทันทีทุกรอบ (ไม่มีการตาม/ส่งซ้ำ/alert `stuck`) และ webhook ตอบ 401 จน Xendit เลิกส่ง (6 ครั้งใน 24 ชม.)
+— payout ค้าง `processing` และ entry ถูกจองไว้จนกว่าจะใส่ key กลับ → ก่อนถอด key ให้ไม่มี payout `requested`/`processing` เหลือ (Reject รายการที่ยังไม่อนุมัติ, รอรายการที่โอนอยู่จบ)
+
+### Env ของ Xendit
+| ที่ | ชื่อ | ค่า prod |
+|---|---|---|
+| backend (server + worker) | `XENDIT_SECRET_KEY` | secret key ของ Xendit ที่มีสิทธิ์ `MONEY-OUT` อย่างเดียว ขึ้นต้น `xnd_production_` (`check:go-live` ตรวจ); ว่าง = ปิดการถอนผ่าน Xendit |
+| backend (server + worker) | `XENDIT_WEBHOOK_TOKEN` | token ยืนยัน webhook จาก Xendit dashboard — backend เทียบกับ header `x-callback-token` แบบ constant time; ตั้ง key แต่ขาดตัวนี้ = บูตไม่ขึ้น |
+
+env ทดสอบเท่านั้น:
+- `XENDIT_API_BASE_URL` (ค่าเริ่มต้น `https://api.xendit.co`) — ชี้ไป Xendit จำลอง (`tools/xendit-mock`) ของ CI/ในเครื่อง; **ห้ามตั้งบน staging/prod** ที่ใช้ Xendit จริง
+  (production ที่ตั้งโดยไม่มี `ALLOW_TEST_PROVIDERS=true` = บูตไม่ขึ้น และ `check:go-live` ล้มเมื่อมีค่า — กฎ 20)
+- `XENDIT_HTTP_TIMEOUT_MS` (ค่าเริ่มต้น 15000) — timeout ของ HTTP ไป Xendit ใช้ใน test ที่จำลอง timeout; prod ไม่ต้องตั้ง (timeout = ผลไม่แน่ชัด กฎ 11)
+
+ค่าธรรมเนียมถอน**ไม่ใช่ env** — ตั้งในหน้า admin (หัวข้อถัดไป); key/token ทั้งหมดมาจาก secret manager เท่านั้น ห้ามลง repo/ticket
+
+### Xendit dashboard
+owner ตั้งใน Xendit dashboard (บัญชีไทย, ตอน XP-11 แล้วทำซ้ำกับ live ตอน go-live):
+- webhook ของ Payouts v3: URL `${BACKEND_URL}/hooks/xendit/payout` (เช่น `https://api.example.com/hooks/xendit/payout`) สมัครทุก event `v3_payout.*`
+  (สถานะตัดสินจาก `GET /v3/payouts/{id}` ไม่ใช่ payload จึงรับได้ทุก event); ค่า token ยืนยัน webhook ของ dashboard → `XENDIT_WEBHOOK_TOKEN`
+- webhook ตอบ 200 = รับแล้ว (`ignored: true` = `reference_id` ไม่ใช่ payout ของเรา), 401 = token ไม่ตรง/ไม่ได้ตั้ง key, 503 = lock ไม่ว่าง/DB/Xendit ล่ม (Xendit ส่งซ้ำเอง)
+- ยอดคงเหลือ THB ในบัญชี Xendit ต้องพอทั้งยอดโอนและค่าธรรมเนียมของ Xendit — ไม่พอ = payout `failed` + alert `insufficient_balance`
+- ยืนยันใน XP-11 ก่อน merge `feature/xendit-payout` เข้า develop: อายุ idempotency key ของ Xendit ต้อง ≥ เพดานส่งซ้ำ `XENDIT_RESEND_WINDOW_MS` (1 ชม. ใน `resend-xendit-payout.ts`)
+  ถ้าสั้นกว่า ลดค่านั้นก่อน merge (กฎ 16b) รวมถึงรหัสธนาคาร/`routing_type` และ field บังคับของ recipient (spec 12 XP-11)
+
+### ตั้งค่าธรรมเนียมถอน (หน้า admin)
+ค่าธรรมเนียมต่อการถอนหนึ่งครั้ง (affiliate เป็นผู้จ่าย หักจากยอดขอถอน: ยอดเข้าบัญชี = ยอดขอถอน − ค่าธรรมเนียม) เก็บในตาราง `affiliate_setting` แถวเดียว — ไม่ใช่ env และไม่ใช่ `store.metadata` (กฎ 22)
+1. admin → เมนู Affiliate → แท็บ Payouts → ส่วน "Withdrawal fee" (ยังไม่ตั้งแสดง "Not set" = ปิดการถอน: portal ไม่แสดงการ์ดถอน)
+2. กด Edit → ใส่ค่าเป็นบาท ทศนิยมไม่เกิน 2 ตำแหน่ง ในช่วง `[0, 500)` (0 ได้ = ร้านออกค่าธรรมเนียมเอง) → Save
+3. ค่าใหม่มีผลกับคำขอถอนหลังจากนี้เท่านั้น — payout ที่ขอแล้ว snapshot ค่าเดิมไว้; affiliate ที่เปิด dialog ค้างไว้ตอนเปลี่ยนค่าจะได้ 409 `AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED` แล้วเห็นยอดใหม่
+- API เดียวกับหน้า: `GET`/`POST /admin/affiliate/settings` (body `{ "withdrawal_fee": "15" }`) — ค่านอกช่วง = 400 `invalid_data` ค่าเดิมไม่เปลี่ยน
+- ห้ามแก้ DB ตรง: ระบบอ่าน `raw_withdrawal_fee` ก่อน `withdrawal_fee` (แก้คอลัมน์เดียวไม่มีผล) และค่านอกช่วงถูกถือว่า "ยังไม่ตั้ง" + log warn `affiliate_withdrawal_fee_invalid` (ปิดการถอนทั้งร้าน)
+- `check:go-live` FAIL เมื่อตั้ง `XENDIT_SECRET_KEY` แล้วแต่ยังไม่ตั้งค่าธรรมเนียม (หรือค่านอกช่วง)
+
+### อนุมัติ/ปฏิเสธคำขอถอน
+ก่อนมีคำขอ: affiliate ต้องมีข้อมูลรับเงินที่พร้อมโอน — admin → Affiliate → แท็บ Affiliates → แถวของ affiliate → Payout info → เลือก Account type
+(Bank account + Bank (for Xendit transfers) + เลขบัญชี 10–12 หลัก / PromptPay mobile `0` + 9 หลัก / PromptPay national ID 13 หลัก) + ชื่อบัญชี (กฎ 7);
+ข้อมูลเดิมที่ไม่มีธนาคารสำหรับ Xendit = ไม่พร้อม (portal บอกให้ติดต่อร้าน — ทาง manual ยังใช้ได้)
+1. admin → Affiliate → แท็บ Payouts → แถวสถานะ `requested` → เมนูของแถว → "Approve & transfer" → prompt แสดงยอดสุทธิ + ปลายทางแบบ mask (4 ตัวท้าย) → ยืนยัน
+   - สำเร็จ = payout `processing` (ส่งคำสั่งโอนแล้ว) → webhook/job เปลี่ยนเป็น `paid` เอง (ปกติ ~15 นาที) แถว `processing`/`failed`/`rejected`/`reversed` ไม่มี Mark paid/Cancel
+   - ได้ error `XENDIT_PAYOUT_REJECTED` (Xendit ปฏิเสธถาวร 400/401/403/404 พร้อม `error_code`) = payout กลับเป็น `requested` ไม่มีการโอน:
+     401/403 = key ผิด/ไม่มีสิทธิ์ `MONEY-OUT` → แก้ env แล้วอนุมัติใหม่; 400/404 = ข้อมูลปลายทางไม่ผ่าน → **Reject** แล้วให้ affiliate ขอใหม่หลังแก้ Payout info
+     (ปลายทางของ payout ถูก snapshot ตอนอนุมัติครั้งแรกและไม่เปลี่ยนอีก — กฎ 8 — อนุมัติซ้ำจึงส่งปลายทางเดิม)
+   - `AFFILIATE_NOT_ACTIVE` = affiliate ถูกระงับหลังขอถอน → Reject; `AFFILIATE_PAYOUT_INFO_REQUIRED` = ข้อมูลรับเงินไม่พร้อม → แก้ Payout info ก่อนอนุมัติ
+   - timeout/5xx/429 ตอนอนุมัติ = ผลไม่แน่ชัด: payout คง `processing` แบบยังไม่มี id ของ Xendit → job ส่งคำสั่งเดิมซ้ำ (idempotency key = payout id) ภายใน 1 ชม. หลังอนุมัติ
+2. ไม่อนุมัติ → "Reject" (ใส่เหตุผลได้) → payout `rejected` entry คืนให้ affiliate ขอถอนใหม่ได้ทันที
+- อนุมัติผ่าน API (`POST /admin/affiliate/payouts/<payout_id>/approve`) ให้ใช้ token ของแอดมินที่ login (`approved_by` = id ของผู้ใช้); ยิงด้วย secret API key จะได้ id ของ API key แทน (review #854)
+- portal ของ affiliate แสดงสถานะไทย; `failed` คืน entry ให้ถอนใหม่ได้ (กฎ 2) — ไม่มีอีเมลแจ้ง affiliate ใน v1 (Q-XP-7)
+
+### ops alert ของ Xendit payout
+alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "Alerts") มีแค่ payout id, affiliate id, สถานะ, `failure_code` และ id ของ Xendit — ไม่มีเลข/ชื่อบัญชี (กฎ 17);
+`idempotency_key` = `xendit-payout:<payout_id>:<เหตุ>[:<เหตุการณ์ย่อย>]` จึงแจ้งครั้งเดียวต่อเหตุการณ์ (เหตุต่างกันแจ้งแยก) ทุกเหตุให้เริ่มจากค้นใน Xendit dashboard ด้วย reference_id = payout id
+| code | key (เหตุ) | ความหมาย | แอดมินทำอะไร |
+|---|---|---|---|
+| `XENDIT_PAYOUT_INSUFFICIENT_BALANCE` | `insufficient_balance` | Xendit โอนไม่สำเร็จเพราะยอดคงเหลือไม่พอ — payout `failed` entry คืนแล้ว | เติมยอด THB ในบัญชี Xendit; affiliate ขอถอนใหม่ได้เอง แล้วอนุมัติตามปกติ |
+| `XENDIT_PAYOUT_REVERSED` | `reversed` | ธนาคารตีกลับหลังโอนสำเร็จ (`REVERSED`) — payout `reversed`, entry คง `paid` (Q-XP-4 = ก) ระบบไม่คืนยอดให้ถอนใหม่ | แอดมินจัดการเองกับ affiliate (ตรวจปลายทางกับ affiliate แล้วจ่ายทาง manual หรือปรับยอดตามที่ตกลง) |
+| `XENDIT_PAYOUT_MISMATCH` | `mismatch` | ข้อมูลจาก `GET` ไม่ตรงกับ payout (`reference_id`/สกุล/ยอด — ระบุชื่อ field) — ไม่เปลี่ยนสถานะ | ตรวจรายการใน dashboard ว่าเป็นของ payout นี้จริงไหม; ห้ามผูก id ที่ไม่ตรงด้วยมือ แจ้งทีมพัฒนาพร้อม payout id |
+| `XENDIT_PAYOUT_DUPLICATE_RISK` | `duplicate_risk:conflict_409` | ส่งคำสั่งแล้ว Xendit ตอบ 409 `DUPLICATE_ERROR` (key เดิมแต่ body ต่าง) — payout คง `processing` | ตรวจใน dashboard ว่ามีรายการของ reference นี้กี่รายการ/สถานะอะไร ก่อนทำอะไรต่อ (ดู runbook `unconfirmed` ข้อ 409) |
+| `XENDIT_PAYOUT_DUPLICATE_RISK` | `duplicate_risk:second_id` | Xendit มีสองรายการต่อ payout เดียว (webhook ของ id อื่นที่ reference ตรง) — ไม่เปลี่ยนสถานะ | ตรวจทั้งสองรายการใน dashboard; ถ้าโอนสำเร็จทั้งคู่ = จ่ายซ้ำ ติดต่อ affiliate ขอคืน/หักรอบถัดไป |
+| `XENDIT_PAYOUT_DUPLICATE_RISK` | `duplicate_risk:failed_succeeded` | Xendit แจ้ง `SUCCEEDED` หลัง payout เป็น `failed` (entry คืนไปแล้ว อาจถูกถอน/จ่ายซ้ำ — alert ระบุ payout ใหม่ที่ใช้ entry เดียวกันถ้ามี) | ถ้ามี payout ใหม่ที่ยัง `requested` → Reject; ถ้าจ่ายซ้ำแล้ว ติดต่อ affiliate; ไม่แก้สถานะใน DB ตรง |
+| `XENDIT_PAYOUT_UNEXPECTED_STATUS` | `unexpected_status:<สถานะของเรา>_<สถานะ Xendit>` | คู่สถานะที่ state machine ไม่รองรับ (เช่น `paid` + `FAILED`) — ไม่เปลี่ยนสถานะ | ตรวจใน dashboard ว่าผลจริงคืออะไร แล้วแจ้งทีมพัฒนาพร้อม payout id + คู่สถานะใน key |
+| `XENDIT_PAYOUT_UNCONFIRMED` | `unconfirmed:window` / `unconfirmed:http_401` / `unconfirmed:http_403` / `unconfirmed:http_404` / `unconfirmed:invalid_request` | ยืนยันผลกับ Xendit ไม่ได้และระบบหยุดส่งคำสั่งซ้ำถาวรแล้ว (`resend_stopped_at` ตั้ง) — เลยเพดาน 1 ชม. หรือส่งซ้ำแล้วได้ 401/403/404 หรือแปลง request ไม่ได้; payout คง `processing` entry ยังจอง | ทำตาม runbook "payout `unconfirmed` — resolve" ข้างล่าง |
+| `XENDIT_PAYOUT_STUCK` | `stuck` | payout `processing` นานเกิน 48 ชม. นับจากอนุมัติ (แจ้งครั้งเดียวต่อ payout) | ตรวจใน dashboard: มี id แล้วแต่สถานะไม่จบ = ติดต่อ Xendit; ไม่มี id = ทำตาม runbook `unconfirmed` |
+
+### payout `unconfirmed` — resolve
+ใช้เมื่อ payout `processing` ไม่มี id ของ Xendit (`xendit_payout_id` ว่าง — ส่งคำสั่งแล้วไม่รู้ผล) และได้ alert `XENDIT_PAYOUT_UNCONFIRMED` แล้ว (ไม่มี UI ใน v1 — ใช้ admin API, กฎ 16c; ห้ามส่งคำสั่งโอนใหม่เองใน dashboard)
+พฤติกรรมของ job `xendit-payout-reconcile` (ทุก 15 นาที แตะเฉพาะ payout ที่ไม่ขยับเกิน 10 นาที): ภายใน 1 ชม. หลังอนุมัติ ส่งคำสั่งเดิมซ้ำ (key/body เดิม — ถ้า Xendit รับไปแล้วจะได้รายการเดิม ไม่โอนซ้ำ);
+เลย 1 ชม. หรือได้ 401/403/404 → หยุดส่งซ้ำถาวร ตั้ง `resend_stopped_at` + alert `unconfirmed` ครั้งเดียว; ส่งซ้ำได้ 400 → payout `failed` (`failure_code` = `XENDIT_<error_code>`) entry คืน
+- ส่งซ้ำแล้วได้ 409 `DUPLICATE_ERROR` = ผลไม่แน่ชัด: job ส่งซ้ำทุกรอบ (ทุก 15 นาที) จนเลยเพดาน 1 ชม. แล้วจึงหยุด + `unconfirmed:window`; alert `duplicate_risk:conflict_409` มาครั้งเดียวตั้งแต่ 409 ครั้งแรก — ระหว่างนั้นอย่า resolve แบบ not found
+ขั้นตอน:
+1. หา payout id จาก alert (`affpay_…`) แล้วค้นใน Xendit dashboard (Payouts) ด้วย reference_id = payout id **ก่อนเสมอ** — ห้ามตัดสินจากหน้า admin หรือ log อย่างเดียว
+2. เรียก admin API ด้วย token ของแอดมินที่ login (`POST /auth/user/emailpass` → `Authorization: Bearer <token>`; ใส่รหัสผ่านผ่าน `read -s` ไม่ให้ค้างใน shell history) —
+   `POST /admin/affiliate/payouts/<payout_id>/resolve` (log `xendit_payout_resolved` บันทึกผู้เรียก) ตามผลข้อ 1:
+   - **พบรายการ** → body `{ "xendit_payout_id": "<po-…>" }` (id ของรายการนั้น ขึ้นต้น `po-`) — ระบบ `GET` รายการแล้วตรวจ reference/ยอด/สกุลก่อนผูก (ไม่ส่งคำสั่งโอน):
+     `SUCCEEDED` → `paid`, สถานะล้ม → `failed` (entry คืน), ยังไม่จบ → ผูก id แล้ว job ตามต่อ; ไม่ตรงหรือ Xendit ไม่พบ id นี้ = 400 `XENDIT_PAYOUT_MISMATCH` (ไม่มีอะไรเปลี่ยน);
+     ใช้ได้เมื่อเลยเพดาน 1 ชม. หรือหยุดส่งซ้ำแล้ว; 401/403/5xx/timeout = error ของระบบ (ตรวจ key/สถานะ Xendit แล้วลองใหม่)
+   - **ไม่พบรายการใดเลย** → body `{ "not_found_at_xendit": true }` ใช้ได้เฉพาะเมื่อ `resend_stopped_at` ตั้งแล้ว (= รอให้ได้ alert `XENDIT_PAYOUT_UNCONFIRMED` ก่อน — job ตั้งใต้ lock ตอนหยุดส่ง จึงไม่มีคำสั่งที่ยังวิ่งอยู่) ไม่งั้น 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE`
+     → payout `failed` + `failure_code` = `NOT_FOUND_AT_XENDIT` และ entry คืนให้ affiliate ถอนใหม่ได้ — ถ้าภายหลังรายการโผล่และสำเร็จ จะได้ alert `duplicate_risk:failed_succeeded`
+3. payout ที่ไม่ใช่ `processing` หรือมี id ของ Xendit แล้ว = 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE` (job/webhook ตามเอง)
+
+### ข้อจำกัดที่ ops ต้องรู้
+- lock ต่อ payout มี ttl 30 วิ — ถ้า Xendit ตอบช้ามาก lock อาจหมดก่อน workflow จบ (กันซ้ำชั้นถัดไปด้วย idempotency key = payout id); webhook ที่ชน lock ได้ 503 แล้ว Xendit ส่งซ้ำเอง
+- job อ่านทีละไม่เกิน 100 รายการต่อรอบ เรียงรายการที่ไม่ขยับนานที่สุดก่อน — ถ้ามีรายการที่ `GET` ล้มถาวรเกิน 100 รายการ (log `xendit_payout_reconcile_skipped payout=<id> error=<ชื่อ>` ซ้ำทุกรอบ) รายการใหม่จะไม่ถูกตาม → ตรวจ key/สถานะ Xendit
+- ย้อน migration ของ module `affiliate` (`Migration20261218191237`) ล้มถ้ามี payout สถานะใหม่ (`requested`/`processing`/`failed`/`rejected`/`reversed`) เพราะ `down()` คืน check constraint `draft`/`paid` — ห้ามย้อนหลังเปิดถอนผ่าน Xendit แล้ว (ย้อนโค้ดได้แต่คง schema)
+
 ## Go-live checklist
 ทำครบทุกข้อก่อนเปิดร้านจริง และรันข้อ 4 ซ้ำหลังแก้ตั้งค่า payment ใน admin ทุกครั้ง (D1 ไม่กัน admin เปิด manual payment เองภายหลัง)
 1. env ของ server และ worker ครบตามหัวข้อ "Prod guards" และ `docs/spec/07-scaling-ops.md` ข้อ 9 (`TZ=UTC`, `EVOUCHER_ENCRYPTION_KEY`, `EVOUCHER_ADMIN_EMAIL`, `OPS_ALERT_EMAIL` ฯลฯ — `docker-compose.prod.yml` ส่งให้ทั้ง migrate/server/worker)
@@ -313,6 +404,10 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
     `LINE_API_BASE_URL` และ `NEXT_PUBLIC_LIFF_STUB` ต้องไม่มีค่าบน server/worker (`check:go-live` ล้มเมื่อมีค่า) และไม่ถูกส่งเป็น build arg ของ image storefront
     (`check:go-live` มองไม่เห็น build arg — กันด้วย unit static ของ LINE-6c (`apps/storefront/e2e/line-6c-liff-loading.unit.spec.ts` — `Dockerfile`, `docker-compose.prod.yml`, `.github/workflows/*` ไม่ตั้งค่านี้) และ smoke test ข้อ 2 ที่ใช้ LINE จริง);
     ทำ "Smoke test กับ LINE จริง" ครบทุกข้อ (browser ภายนอก + LINE app iOS/Android, ร้าน + portal) แล้วบันทึกผลสถานะเพื่อน (`getFriendship`) บน browser ภายนอก
+19. Xendit payout (spec 12 กฎ 20, 21 — ข้ามได้ถ้ายังไม่เปิดถอนผ่าน Xendit: ไม่ตั้ง `XENDIT_SECRET_KEY`): XP-11 ผ่านแล้ว (`docs/evidence/affiliate-xendit/XP-11/REPORT.md` —
+    รวมอายุ idempotency key ≥ 1 ชม.); ตั้ง env, webhook และค่าธรรมเนียมตามหัวข้อ "Xendit payout" (`check:go-live` ล้มเมื่อ key ไม่ขึ้นต้น `xnd_production_`, ขาด token,
+    ตั้ง `XENDIT_API_BASE_URL` หรือยังไม่ตั้งค่าธรรมเนียม); แล้ว**โอนถอนจริง ฿500 1 รายการ**ด้วย live key: affiliate ทดสอบ (บัญชีของร้าน/ทีม) ขอถอน → Approve & transfer →
+    เงินเข้าบัญชีปลายทางจริง และ webhook ถึง (`v3_payout.*` ใน Xendit dashboard ตอบ 200, payout เป็น `paid` โดยไม่ต้องรอ job) — บันทึกผลโดยไม่ใส่เลขบัญชี
 
 ## หลัง go-live
 - widget `order-refund-blocked` (PAY-10) ขึ้นบนสุดของหน้า order ผ่าน system default layout ของ zone `order.details` (migration script
