@@ -254,7 +254,7 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
 affiliate กดขอถอนค่าคอมเองใน portal → แอดมินอนุมัติในหน้า admin → โอนเข้าบัญชีธนาคาร/พร้อมเพย์ของ affiliate ผ่าน Xendit Payouts v3 → webhook/job ยืนยันผลแล้ว payout เป็น `paid`
 (spec 12, ADR-050); ทาง manual เดิม (สร้าง payout `draft` + Mark paid) ใช้ได้ตามเดิมเสมอ
 ไม่ตั้ง `XENDIT_SECRET_KEY` = ไม่มี module `xendit_payout`: portal ซ่อนการ์ดถอน, ขอถอน/อนุมัติได้ 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE`, webhook ตอบ 401 (กฎ 19)
-**ถอด `XENDIT_SECRET_KEY` ขณะยังมี payout `processing`** = job `xendit-payout-reconcile` return ทันทีทุกรอบ (ไม่มีการตาม/ส่งซ้ำ/alert `stuck`) และ webhook ตอบ 401 จน Xendit เลิกส่ง (6 ครั้งใน 24 ชม.)
+**ถอด `XENDIT_SECRET_KEY` ขณะยังมี payout `processing`** = job `xendit-payout-reconcile` return ทันทีทุกรอบ (ไม่มีการตาม/ส่งซ้ำ/alert `stuck`) และ webhook ตอบ 401 จน Xendit เลิกส่งซ้ำ (retry 6 ครั้งใน 24 ชม. ตามเอกสาร Xendit — ยืนยันใน XP-11)
 — payout ค้าง `processing` และ entry ถูกจองไว้จนกว่าจะใส่ key กลับ → ก่อนถอด key ให้ไม่มี payout `requested`/`processing` เหลือ (Reject รายการที่ยังไม่อนุมัติ, รอรายการที่โอนอยู่จบ)
 
 ### Env ของ Xendit
@@ -293,7 +293,8 @@ owner ตั้งใน Xendit dashboard (บัญชีไทย, ตอน X
 (Bank account + Bank (for Xendit transfers) + เลขบัญชี 10–12 หลัก / PromptPay mobile `0` + 9 หลัก / PromptPay national ID 13 หลัก) + ชื่อบัญชี (กฎ 7);
 ข้อมูลเดิมที่ไม่มีธนาคารสำหรับ Xendit = ไม่พร้อม (portal บอกให้ติดต่อร้าน — ทาง manual ยังใช้ได้)
 1. admin → Affiliate → แท็บ Payouts → แถวสถานะ `requested` → เมนูของแถว → "Approve & transfer" → prompt แสดงยอดสุทธิ + ปลายทางแบบ mask (4 ตัวท้าย) → ยืนยัน
-   - สำเร็จ = payout `processing` (ส่งคำสั่งโอนแล้ว) → webhook/job เปลี่ยนเป็น `paid` เอง (ปกติ ~15 นาที) แถว `processing`/`failed`/`rejected`/`reversed` ไม่มี Mark paid/Cancel
+   - สำเร็จ = payout `processing` (ส่งคำสั่งโอนแล้ว) → webhook เปลี่ยนเป็น `paid` เองทันทีที่ Xendit แจ้งผล (ETA การโอนของ Xendit ~15 นาที — ยืนยันใน XP-11);
+     webhook หาย → job สำรอง `xendit-payout-reconcile` ตามให้ในรอบถัดไป (ทุก 15 นาที แตะเฉพาะรายการที่ไม่ขยับเกิน 10 นาที); แถว `processing`/`failed`/`rejected`/`reversed` ไม่มี Mark paid/Cancel
    - ได้ error `XENDIT_PAYOUT_REJECTED` (Xendit ปฏิเสธถาวร 400/401/403/404 พร้อม `error_code`) = payout กลับเป็น `requested` ไม่มีการโอน:
      401/403 = key ผิด/ไม่มีสิทธิ์ `MONEY-OUT` → แก้ env แล้วอนุมัติใหม่; 400/404 = ข้อมูลปลายทางไม่ผ่าน → **Reject** แล้วให้ affiliate ขอใหม่หลังแก้ Payout info
      (ปลายทางของ payout ถูก snapshot ตอนอนุมัติครั้งแรกและไม่เปลี่ยนอีก — กฎ 8 — อนุมัติซ้ำจึงส่งปลายทางเดิม)
@@ -311,7 +312,7 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
 | `XENDIT_PAYOUT_INSUFFICIENT_BALANCE` | `insufficient_balance` | Xendit โอนไม่สำเร็จเพราะยอดคงเหลือไม่พอ — payout `failed` entry คืนแล้ว | เติมยอด THB ในบัญชี Xendit; affiliate ขอถอนใหม่ได้เอง แล้วอนุมัติตามปกติ |
 | `XENDIT_PAYOUT_REVERSED` | `reversed` | ธนาคารตีกลับหลังโอนสำเร็จ (`REVERSED`) — payout `reversed`, entry คง `paid` (Q-XP-4 = ก) ระบบไม่คืนยอดให้ถอนใหม่ | แอดมินจัดการเองกับ affiliate (ตรวจปลายทางกับ affiliate แล้วจ่ายทาง manual หรือปรับยอดตามที่ตกลง) |
 | `XENDIT_PAYOUT_MISMATCH` | `mismatch` | ข้อมูลจาก `GET` ไม่ตรงกับ payout (`reference_id`/สกุล/ยอด — ระบุชื่อ field) — ไม่เปลี่ยนสถานะ | ตรวจรายการใน dashboard ว่าเป็นของ payout นี้จริงไหม; ห้ามผูก id ที่ไม่ตรงด้วยมือ แจ้งทีมพัฒนาพร้อม payout id |
-| `XENDIT_PAYOUT_DUPLICATE_RISK` | `duplicate_risk:conflict_409` | ส่งคำสั่งแล้ว Xendit ตอบ 409 `DUPLICATE_ERROR` (key เดิมแต่ body ต่าง) — payout คง `processing` | ตรวจใน dashboard ว่ามีรายการของ reference นี้กี่รายการ/สถานะอะไร ก่อนทำอะไรต่อ (ดู runbook `unconfirmed` ข้อ 409) |
+| `XENDIT_PAYOUT_DUPLICATE_RISK` | `duplicate_risk:conflict_409` | ส่งคำสั่งแล้ว Xendit ตอบ 409 `DUPLICATE_ERROR` = Xendit **มีรายการของ idempotency key นี้ (= payout id) อยู่แล้ว** — payout คง `processing` | **ห้ามใช้ `not_found_at_xendit` กับ payout นี้ไม่ว่ากรณีใด**; รอ alert `unconfirmed` แล้วค้นใน dashboard ด้วย reference_id = payout id: เจอ → resolve ผูก `{ "xendit_payout_id" }`; ไม่เจอ → ติดต่อ Xendit support พร้อม payout id และคง `processing` (ไม่คืน entry) |
 | `XENDIT_PAYOUT_DUPLICATE_RISK` | `duplicate_risk:second_id` | Xendit มีสองรายการต่อ payout เดียว (webhook ของ id อื่นที่ reference ตรง) — ไม่เปลี่ยนสถานะ | ตรวจทั้งสองรายการใน dashboard; ถ้าโอนสำเร็จทั้งคู่ = จ่ายซ้ำ ติดต่อ affiliate ขอคืน/หักรอบถัดไป |
 | `XENDIT_PAYOUT_DUPLICATE_RISK` | `duplicate_risk:failed_succeeded` | Xendit แจ้ง `SUCCEEDED` หลัง payout เป็น `failed` (entry คืนไปแล้ว อาจถูกถอน/จ่ายซ้ำ — alert ระบุ payout ใหม่ที่ใช้ entry เดียวกันถ้ามี) | ถ้ามี payout ใหม่ที่ยัง `requested` → Reject; ถ้าจ่ายซ้ำแล้ว ติดต่อ affiliate; ไม่แก้สถานะใน DB ตรง |
 | `XENDIT_PAYOUT_UNEXPECTED_STATUS` | `unexpected_status:<สถานะของเรา>_<สถานะ Xendit>` | คู่สถานะที่ state machine ไม่รองรับ (เช่น `paid` + `FAILED`) — ไม่เปลี่ยนสถานะ | ตรวจใน dashboard ว่าผลจริงคืออะไร แล้วแจ้งทีมพัฒนาพร้อม payout id + คู่สถานะใน key |
@@ -322,7 +323,10 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
 ใช้เมื่อ payout `processing` ไม่มี id ของ Xendit (`xendit_payout_id` ว่าง — ส่งคำสั่งแล้วไม่รู้ผล) และได้ alert `XENDIT_PAYOUT_UNCONFIRMED` แล้ว (ไม่มี UI ใน v1 — ใช้ admin API, กฎ 16c; ห้ามส่งคำสั่งโอนใหม่เองใน dashboard)
 พฤติกรรมของ job `xendit-payout-reconcile` (ทุก 15 นาที แตะเฉพาะ payout ที่ไม่ขยับเกิน 10 นาที): ภายใน 1 ชม. หลังอนุมัติ ส่งคำสั่งเดิมซ้ำ (key/body เดิม — ถ้า Xendit รับไปแล้วจะได้รายการเดิม ไม่โอนซ้ำ);
 เลย 1 ชม. หรือได้ 401/403/404 → หยุดส่งซ้ำถาวร ตั้ง `resend_stopped_at` + alert `unconfirmed` ครั้งเดียว; ส่งซ้ำได้ 400 → payout `failed` (`failure_code` = `XENDIT_<error_code>`) entry คืน
-- ส่งซ้ำแล้วได้ 409 `DUPLICATE_ERROR` = ผลไม่แน่ชัด: job ส่งซ้ำทุกรอบ (ทุก 15 นาที) จนเลยเพดาน 1 ชม. แล้วจึงหยุด + `unconfirmed:window`; alert `duplicate_risk:conflict_409` มาครั้งเดียวตั้งแต่ 409 ครั้งแรก — ระหว่างนั้นอย่า resolve แบบ not found
+- ส่งซ้ำแล้วได้ 409 `DUPLICATE_ERROR` = ผลไม่แน่ชัด: job ส่งซ้ำทุกรอบ (ทุก 15 นาที) จนเลยเพดาน 1 ชม. แล้วจึงหยุด + `unconfirmed:window`; alert `duplicate_risk:conflict_409` มาครั้งเดียวตั้งแต่ 409 ครั้งแรก
+- **payout ที่เคยได้ 409 (alert `duplicate_risk:conflict_409`) ห้ามใช้ `not_found_at_xendit` ไม่ว่ากรณีใด** แม้ได้ `unconfirmed` แล้ว — 409 พิสูจน์ว่า Xendit มีรายการของ key = payout id อยู่แล้ว
+  ค้นไม่เจอ (เมนู/โหมด test-live ผิด ฯลฯ) → ติดต่อ Xendit support พร้อม payout id ให้หา id ของรายการแล้ว resolve ผูก `{ "xendit_payout_id" }`; ระหว่างนั้นคง `processing` (ไม่คืน entry)
+  ไม่มีอีเมล alert (ไม่ตั้ง `OPS_ALERT_EMAIL`) → ค้น log ด้วย `xendit_payout_create_failed ref=<payout_id>` ที่มี `status=409` ก่อนใช้ not_found ทุกครั้ง
 ขั้นตอน:
 1. หา payout id จาก alert (`affpay_…`) แล้วค้นใน Xendit dashboard (Payouts) ด้วย reference_id = payout id **ก่อนเสมอ** — ห้ามตัดสินจากหน้า admin หรือ log อย่างเดียว
 2. เรียก admin API ด้วย token ของแอดมินที่ login (`POST /auth/user/emailpass` → `Authorization: Bearer <token>`; ใส่รหัสผ่านผ่าน `read -s` ไม่ให้ค้างใน shell history) —
@@ -330,7 +334,7 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
    - **พบรายการ** → body `{ "xendit_payout_id": "<po-…>" }` (id ของรายการนั้น ขึ้นต้น `po-`) — ระบบ `GET` รายการแล้วตรวจ reference/ยอด/สกุลก่อนผูก (ไม่ส่งคำสั่งโอน):
      `SUCCEEDED` → `paid`, สถานะล้ม → `failed` (entry คืน), ยังไม่จบ → ผูก id แล้ว job ตามต่อ; ไม่ตรงหรือ Xendit ไม่พบ id นี้ = 400 `XENDIT_PAYOUT_MISMATCH` (ไม่มีอะไรเปลี่ยน);
      ใช้ได้เมื่อเลยเพดาน 1 ชม. หรือหยุดส่งซ้ำแล้ว; 401/403/5xx/timeout = error ของระบบ (ตรวจ key/สถานะ Xendit แล้วลองใหม่)
-   - **ไม่พบรายการใดเลย** → body `{ "not_found_at_xendit": true }` ใช้ได้เฉพาะเมื่อ `resend_stopped_at` ตั้งแล้ว (= รอให้ได้ alert `XENDIT_PAYOUT_UNCONFIRMED` ก่อน — job ตั้งใต้ lock ตอนหยุดส่ง จึงไม่มีคำสั่งที่ยังวิ่งอยู่) ไม่งั้น 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE`
+   - **ไม่พบรายการใดเลย** และ payout นี้ไม่เคยได้ 409 (`duplicate_risk:conflict_409` — ข้อห้ามข้างบน) → body `{ "not_found_at_xendit": true }` ใช้ได้เฉพาะเมื่อ `resend_stopped_at` ตั้งแล้ว (= รอให้ได้ alert `XENDIT_PAYOUT_UNCONFIRMED` ก่อน — job ตั้งใต้ lock ตอนหยุดส่ง จึงไม่มีคำสั่งที่ยังวิ่งอยู่) ไม่งั้น 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE`
      → payout `failed` + `failure_code` = `NOT_FOUND_AT_XENDIT` และ entry คืนให้ affiliate ถอนใหม่ได้ — ถ้าภายหลังรายการโผล่และสำเร็จ จะได้ alert `duplicate_risk:failed_succeeded`
 3. payout ที่ไม่ใช่ `processing` หรือมี id ของ Xendit แล้ว = 400 `AFFILIATE_PAYOUT_NOT_RESOLVABLE` (job/webhook ตามเอง)
 

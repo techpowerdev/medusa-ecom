@@ -28,6 +28,15 @@ function literalUnion(source: string, pattern: RegExp): string[] {
   return match ? [...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]) : []
 }
 
+/** แถวของตาราง alert ที่ code + key ตรง → cell ทั้งแถว (ไม่มี → []) */
+function alertRow(body: string, code: string, key: string): string[] {
+  const row = body
+    .split(/\r?\n/)
+    .map((l) => l.split("|").map((c) => c.trim()))
+    .find((cells) => cells[1] === `\`${code}\`` && cells[2] === key)
+  return row ?? []
+}
+
 const has = (body: string, word: string) => `${word}: ${body.includes(word)}`
 const yes = (word: string) => `${word}: true`
 
@@ -158,6 +167,37 @@ describe("AC-389 ops alert แต่ละเหตุ (กฎ 15) และส�
     }
   })
 
+  it("แต่ละแถวของตารางมี key ตรงกับเหตุในโค้ด (key ผิด = แถวหาย)", () => {
+    for (const reason of ["insufficient_balance", "reversed", "mismatch", "stuck"]) {
+      const row = alertRow(alerts, `XENDIT_PAYOUT_${reason.toUpperCase()}`, `\`${reason}\``)
+      expect(`${reason}: ${row.length}`).toBe(`${reason}: 6`)
+    }
+    for (const subtype of subtypes) {
+      expect(alertRow(alerts, "XENDIT_PAYOUT_DUPLICATE_RISK", `\`duplicate_risk:${subtype}\``)).toHaveLength(6)
+    }
+    expect(
+      alertRow(alerts, "XENDIT_PAYOUT_UNEXPECTED_STATUS", "`unexpected_status:<สถานะของเรา>_<สถานะ Xendit>`")
+    ).toHaveLength(6)
+  })
+
+  it("สิ่งที่แอดมินต้องทำของเหตุที่เสี่ยงจ่ายซ้ำ (second_id, failed_succeeded, mismatch)", () => {
+    const action = (code: string, key: string) => alertRow(alerts, code, key)[4] ?? ""
+    const secondId = action("XENDIT_PAYOUT_DUPLICATE_RISK", "`duplicate_risk:second_id`")
+    expect(secondId).toContain("ถ้าโอนสำเร็จทั้งคู่ = จ่ายซ้ำ")
+    expect(secondId).toContain("ติดต่อ affiliate")
+    const failedSucceeded = action("XENDIT_PAYOUT_DUPLICATE_RISK", "`duplicate_risk:failed_succeeded`")
+    expect(failedSucceeded).toContain("ยัง `requested` → Reject")
+    expect(failedSucceeded).toContain("ไม่แก้สถานะใน DB ตรง")
+    expect(action("XENDIT_PAYOUT_MISMATCH", "`mismatch`")).toContain("ห้ามผูก id ที่ไม่ตรงด้วยมือ")
+  })
+
+  it("conflict_409: ห้าม not_found_at_xendit ไม่ว่ากรณีใด — เจอผูก id, ไม่เจอติดต่อ Xendit support ไม่คืน entry", () => {
+    const action = alertRow(alerts, "XENDIT_PAYOUT_DUPLICATE_RISK", "`duplicate_risk:conflict_409`")[4] ?? ""
+    for (const word of ["ห้ามใช้ `not_found_at_xendit`", "ไม่ว่ากรณีใด", '{ "xendit_payout_id" }', "Xendit support", "ไม่คืน entry"]) {
+      expect(has(action, word)).toBe(yes(word))
+    }
+  })
+
   it("reversed: entry คง paid แอดมินจัดการเอง (Q-XP-4); stuck = 48 ชม.", () => {
     const reversed = alerts.split(/\r?\n/).find((l) => l.includes("`XENDIT_PAYOUT_REVERSED`")) ?? ""
     expect(reversed).toContain("Q-XP-4")
@@ -196,6 +236,32 @@ describe("AC-389 runbook payout unconfirmed (กฎ 16b, 16c)", () => {
     expect(unconfirmed).toContain("`XENDIT_PAYOUT_MISMATCH`")
   })
 
+  it("ห้ามส่งคำสั่งโอนใหม่เองใน dashboard และขั้น 1 ค้น dashboard ก่อนเสมอ", () => {
+    expect(unconfirmed).toContain("ห้ามส่งคำสั่งโอนใหม่เองใน dashboard")
+    const step1 = unconfirmed.split(/\r?\n(?=\d+\. )/).find((i) => i.startsWith("1. ")) ?? ""
+    expect(step1).toContain("reference_id = payout id **ก่อนเสมอ**")
+  })
+
+  it("payout ที่เคยได้ 409 ห้ามใช้ not_found_at_xendit ไม่ว่ากรณีใด (กฎ 11 — Xendit มีรายการของ key แล้ว)", () => {
+    const rule = lines.find((l) => l.includes("conflict_409") && l.includes("ห้ามใช้ `not_found_at_xendit` ไม่ว่ากรณีใด")) ?? ""
+    expect(rule).toContain("แม้ได้ `unconfirmed` แล้ว")
+    const next = lines.slice(lines.indexOf(rule) + 1, lines.indexOf(rule) + 3).join("\n")
+    expect(next).toContain("Xendit support")
+    expect(next).toContain("ไม่คืน entry")
+    expect(next).toContain("`xendit_payout_create_failed ref=<payout_id>`")
+    expect(next).toContain("`status=409`")
+    const notFound = lines.find((l) => l.includes('{ "not_found_at_xendit": true }') && l.includes("resend_stopped_at")) ?? ""
+    expect(notFound).toContain("ไม่เคยได้ 409 (`duplicate_risk:conflict_409`")
+  })
+
+  it("พฤติกรรมของ Xendit ที่ยังไม่ยืนยันระบุ XP-11 และแยก webhook กับรอบ job สำรอง", () => {
+    const retry = xendit.split(/\r?\n/).find((l) => l.includes("6 ครั้งใน 24 ชม.")) ?? ""
+    expect(retry).toContain("ยืนยันใน XP-11")
+    const paid = approve.split(/\r?\n/).findIndex((l) => l.includes("webhook เปลี่ยนเป็น `paid` เองทันที"))
+    expect(paid).toBeGreaterThanOrEqual(0)
+    expect(approve.split(/\r?\n/)[paid + 1]).toContain("job สำรอง `xendit-payout-reconcile`")
+  })
+
   it("ถอด XENDIT_SECRET_KEY แล้ว job return ทันที (ไม่มีการตาม) และ 409 ตอนส่งซ้ำ = ส่งซ้ำทุกรอบจนเพดาน", () => {
     const removeKey = xendit.split(/\r?\n/).find((l) => l.includes("ถอด `XENDIT_SECRET_KEY`")) ?? ""
     expect(removeKey).toContain("`xendit-payout-reconcile`")
@@ -222,6 +288,7 @@ describe("AC-389 go-live (กฎ 20, 21)", () => {
 
   it('go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" ต่อท้ายรายการเดิม', () => {
     const item = items.find((i) => i.includes("โอนถอนจริง")) ?? ""
+    expect(item.startsWith("19. Xendit payout")).toBe(true)
     for (const word of ["฿500", "webhook", "check:go-live", "Xendit payout", "XP-11"]) {
       expect(has(item, word)).toBe(yes(word))
     }
