@@ -72,7 +72,7 @@ export const withdrawNoticeMessage = (reason: WithdrawNoticeReason, q: PortalWit
 
 const NBSP = "\u00a0"
 
-/** "กสิกรไทย ••••⍽7890" / "พร้อมเพย์ ••••⍽5678" (⍽ = U+00A0 ไม่ตัดบรรทัด — กฎ 34, owner 2026-12-19) — ไม่มีเลขเต็ม (กฎ 6) */
+/** "กสิกรไทย ••••⍽7890" — label = ชื่อธนาคาร (กฎ 41d) (⍽ = U+00A0 ไม่ตัดบรรทัด — กฎ 34, owner 2026-12-19) — ไม่มีเลขเต็ม (กฎ 6) */
 export const destinationText = (hint: NonNullable<PortalWithdrawable["destination_hint"]>) =>
   `${hint.label} ••••${NBSP}${hint.account_last4}`
 

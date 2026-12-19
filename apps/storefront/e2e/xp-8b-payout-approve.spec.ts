@@ -327,11 +327,12 @@ test("AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตา�
   })
 })
 
-// XP-N14 (spec 12 กฎ 37d–e, AC-414): approve เกินเพดานของปลายทาง → toast ข้อความ i18n ที่แทรกเพดาน และแถวยัง requested
+// XP-N14 (spec 12 กฎ 37d–e, AC-414): approve เกินเพดานของปลายทาง (เพดานเดียว — กฎ 41c) → toast ข้อความ i18n ที่แทรกเพดาน และแถวยัง requested
 test.describe("XP-N14 เพดานตามปลายทาง", () => {
   test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-N14" } })
 
-  test("AC-414: คำขอ PromptPay สุทธิ ฿1,000,000 → เปลี่ยนข้อมูลรับเงินเป็นธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested", async ({
+  // XP-N18 (กฎ 41f): ไม่มีปลายทาง PromptPay แล้ว — คำขอสุทธิเกินเพดานเดียว 700,000 ของบัญชีธนาคาร
+  test("AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested", async ({
     page,
     request,
     step,
@@ -340,15 +341,8 @@ test.describe("XP-N14 เพดานตามปลายทาง", () => {
     test.setTimeout(120_000)
     const admin = await adminHeaders(request)
     const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-xp8b" })
-    const promptpay = await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${affiliate.id}`, {
-      headers: admin,
-      data: {
-        payout_info: { bank_name: "PromptPay", account_name: "E2E XP8B", account_number: "0812345678", account_type: "MOBILE_NO" },
-      },
-    })
-    expect(promptpay.status(), "ตั้งข้อมูลรับเงิน PromptPay").toBe(200)
-    const payoutId = await insertXenditPayout(affiliate.id, { status: "requested", amount: "1000015", fee: "15", periodDays: 30 })
     await setBankPayoutInfo(request, admin, affiliate.id)
+    const payoutId = await insertXenditPayout(affiliate.id, { status: "requested", amount: "1000015", fee: "15", periodDays: 30 })
     const row = page.getByTestId("affiliate-payouts-table").getByRole("row").filter({ hasText: payoutId })
     const dialog = page.getByRole("alertdialog")
     const posts = countPosts(page, `/admin/affiliate/payouts/${payoutId}/approve`)

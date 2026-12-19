@@ -215,6 +215,21 @@ describe("AC-373 xendit-payout client", () => {
       expect(error.error_code).toBeUndefined()
     })
 
+    // XP-N17 (AC-427, กฎ 41b): ปลายทางเหลือบัญชีธนาคาร — snapshot PromptPay เดิม (กฎ 41g) → throw rejected invalid_request ก่อนยิง
+    it.each([["MOBILE_NO", "0812345678"], ["NATIONAL_ID", "1101700203451"]])(
+      "AC-427 destination %s → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีค่าปลายทาง",
+      async (accountType, number) => {
+        const destination = { account_type: accountType, account_number: number, account_name: "Somchai" } as unknown as XenditPayoutSource["destination"]
+        expect(() => toXenditPayoutRequest(payout({ destination }))).toThrow(XenditPayoutError)
+        const error = await captureError(service().createPayout(payout({ destination })))
+        expect(error).toBeInstanceOf(XenditPayoutError)
+        expect(error.kind).toBe("rejected")
+        expect(error.reason).toBe("invalid_request")
+        expect(error.message).not.toContain(number)
+        expect(fetchMock).not.toHaveBeenCalled()
+      }
+    )
+
     // XP-N16 (AC-416, กฎ 39): log ของ create ล้มมี errors[] ของ Xendit ที่กรองแล้ว (กฎ 17) — ไม่มีเลขยาว ≥ 6 หลัก/อีเมล/ชื่อ
     it("AC-416: 400 ที่มี errors[] → log xendit_payout_create_failed มีข้อความที่กรองแล้ว ไม่มีค่าบัญชี; error message ไม่มี errors", async () => {
       const real = "MOBILE_NO routing value must contain only digits"
@@ -470,11 +485,7 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
       PurposeCode: ["ADVERTISING", "ROYALTY_FEES", "BROKER_FEES", "SALARY", "REFUND", "OTHER"],
       RoutingType1: ["SWIFT", "IBAN", "SORT_CODE", "ABA", "BSB", "WALLET", "CLABE", "MOBILE_NO", "BUSINESS_REG_NO", "NATIONAL_ID"],
     }
-    for (const destination of [
-      payout().destination,
-      { account_type: "MOBILE_NO" as const, account_number: "0812345678", account_name: "Somchai" },
-      { account_type: "NATIONAL_ID" as const, account_number: "1101700203451", account_name: "Somchai" },
-    ]) {
+    for (const destination of [payout().destination]) {
       const r = toXenditPayoutRequest(payout({ destination }))
       expect(Object.keys(r)).toEqual(expect.arrayContaining(["reference_id", "recipient", "payout_details", "source_of_fund", "purpose_code"]))
       expect(Object.keys(r.recipient)).toEqual(expect.arrayContaining(["type", "relationship", "account_details", "address"]))
@@ -495,54 +506,6 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
       )
     }
   })
-
-  // XP-N16 (AC-416, กฎ 39): Xendit test mode จริง 2026-12-20 — routing_value_1 ของ PromptPay = เลขปลายทาง (ตัวเลขล้วน) และต้องเท่ากับ account_number
-  // ("TH_PROMPTPAY" → 400 "MOBILE_NO routing value must contain only digits")
-  it.each([["MOBILE_NO", "0812345678"], ["NATIONAL_ID", "1101700203451"]] as const)(
-    "AC-416 PromptPay %s: routing_type_1 = account type, routing_value_1 = account_number (ตัวเลขล้วน), ไม่มี bank",
-    (accountType, number) => {
-      const request = toXenditPayoutRequest(
-        payout({ destination: { account_type: accountType, account_number: number, account_name: "Somchai" } })
-      )
-      expect(request.recipient.account_details).toEqual({
-        currency: "THB",
-        account_country: "TH",
-        account_holder_name: "Somchai",
-        account_number: number,
-        routing_type_1: accountType,
-        routing_value_1: number,
-      })
-      expect(request.recipient.account_details.routing_value_1).toMatch(/^\d+$/)
-      // ชื่อคำเดียว → surname = given_name (surname บังคับเมื่อ INDIVIDUAL — review #844)
-      expect(request.recipient.given_name).toBe("Somchai")
-      expect(request.recipient.surname).toBe("Somchai")
-    }
-  )
-
-  it.each([
-    ["MOBILE_NO", "081-234-5678", "0812345678"],
-    ["NATIONAL_ID", "1 1017 00203 45 1", "1101700203451"],
-  ] as const)("AC-416 PromptPay %s ที่มี - หรือช่องว่าง → account_number = routing_value_1 = ตัวเลขล้วน", (accountType, raw, digits) => {
-    const { account_details } = toXenditPayoutRequest(
-      payout({ destination: { account_type: accountType, account_number: raw, account_name: "Somchai" } })
-    ).recipient
-    expect(account_details.account_number).toBe(digits)
-    expect(account_details.routing_value_1).toBe(digits)
-  })
-
-  it.each([["MOBILE_NO"], ["NATIONAL_ID"]] as const)(
-    "AC-416 PromptPay %s ที่ไม่ใช่ตัวเลขล้วน → throw rejected invalid_request ก่อนยิง และ message ไม่มีค่าปลายทาง",
-    (accountType) => {
-      try {
-        toXenditPayoutRequest(payout({ destination: { account_type: accountType, account_number: "08123x5678", account_name: "Somchai" } }))
-        throw new Error("expected throw")
-      } catch (error) {
-        expect(error).toBeInstanceOf(XenditPayoutError)
-        expect((error as XenditPayoutError).reason).toBe("invalid_request")
-        expect((error as Error).message).not.toContain("08123x5678")
-      }
-    }
-  )
 
   it.each([
     ["10", 1000],
@@ -565,7 +528,7 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
     ["bank_code นอกรายการ", { destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_NOPE", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME } }],
     ["bank ไม่มี bank_code", { destination: { account_type: "BANK_ACCOUNT", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME } }],
     ["account_type ไม่รู้จัก", { destination: { account_type: "EWALLET", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME } }],
-    ["ชื่อบัญชีว่าง", { destination: { account_type: "MOBILE_NO", account_number: "0812345678", account_name: "  " } }],
+    ["ชื่อบัญชีว่าง", { destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: ACCOUNT_NUMBER, account_name: "  " } }],
   ] as [string, Partial<XenditPayoutSource>][])("%s → throw โดย message ไม่มีข้อมูลบัญชี", (_label, overrides) => {
     let message = ""
     expect(() => {
@@ -594,7 +557,7 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
 
   describe("ชื่อผู้รับ (schema v3: given_name/surname บังคับ ≤ 50, account_holder_name ≤ 255 — review #844)", () => {
     const named = (account_name: string) =>
-      toXenditPayoutRequest(payout({ destination: { account_type: "MOBILE_NO", account_number: "0812345678", account_name } }))
+      toXenditPayoutRequest(payout({ destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: ACCOUNT_NUMBER, account_name } }))
     // maxLength ของ JSON schema นับเป็น code point
     const len = (value?: string) => Array.from(value ?? "").length
 
