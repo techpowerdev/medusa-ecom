@@ -60,7 +60,8 @@ export const AdminUpdateAffiliateProgram = z
   .object({ ...programFields, status: z.enum(["draft", "published", "ended"]) })
   .partial()
   // AF-N5 (spec 05 กฎ 57): updated_at ที่ฟอร์มโหลดมา — ไม่ตรงค่าปัจจุบัน → 409 AFFILIATE_PROGRAM_CHANGED (ไม่ส่ง = ไม่ตรวจ)
-  .extend({ expected_updated_at: z.coerce.date().optional() })
+  // AF-N6 (กฎ 59): รับเฉพาะ string วันเวลา ISO (offset ต้องมี colon เช่น +07:00) — coerce เคยรับ null/ตัวเลขเป็น epoch → 409 แทน 400
+  .extend({ expected_updated_at: z.iso.datetime({ offset: true }).transform((value) => new Date(value)).optional() })
   .strict()
 export type AdminUpdateAffiliateProgram = z.infer<typeof AdminUpdateAffiliateProgram>
 
