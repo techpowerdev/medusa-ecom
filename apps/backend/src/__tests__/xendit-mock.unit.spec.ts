@@ -201,7 +201,8 @@ describe("tools/xendit-mock (AC-375)", () => {
     ["MOBILE_NO", "0812345678", 200_000_000],
   ])("%s ยอดเท่าเพดาน → 200; เกิน 1 สตางค์ → 400 INVALID_VALUE_ERROR และไม่บันทึก", async (routingType, routingValue, max) => {
     const body = (key: string, amount: number) => {
-      const b = payoutBody(key, "1234567890", amount) as Json
+      // PromptPay: routing_value_1 = account_number (XP-N16 กฎ 39)
+      const b = payoutBody(key, routingType === "SWIFT" ? "1234567890" : routingValue, amount) as Json
       b.recipient.account_details.routing_type_1 = routingType
       b.recipient.account_details.routing_value_1 = routingValue
       return b
@@ -223,11 +224,64 @@ describe("tools/xendit-mock (AC-375)", () => {
     expect(stats.creates[key]).toBe(1)
   })
 
+  // XP-N16 (AC-416, กฎ 39): ผล Xendit test mode จริง 2026-12-20 — routing_value_1 ของ PromptPay ต้องเป็นตัวเลขล้วนและเท่ากับ account_number
+  const promptpay = (key: string, routingType: string, accountNumber: string, routingValue: string) => {
+    const b = payoutBody(key, accountNumber) as Json
+    b.recipient.account_details.routing_type_1 = routingType
+    b.recipient.account_details.routing_value_1 = routingValue
+    return b
+  }
+
+  it.each([["MOBILE_NO", "0812345678"], ["NATIONAL_ID", "1101700203451"]])(
+    "AC-416 %s routing_value_1 \"TH_PROMPTPAY\" (รูปแบบเดิม) → 400 API_VALIDATION_ERROR errors[] ข้อความจริง และไม่บันทึก",
+    async (routingType, number) => {
+      const res = await create(`pp-old-${routingType}`, promptpay(`pp-old-${routingType}`, routingType, number, "TH_PROMPTPAY"))
+      expect(res.status).toBe(400)
+      expect(res.body.error_code).toBe("API_VALIDATION_ERROR")
+      expect(res.body.errors).toEqual([`${routingType} routing value must contain only digits`])
+      expect((await mock.stats()).payouts).toBe(0)
+    }
+  )
+
+  it("AC-416 NATIONAL_ID routing_value_1 ตัวเลขแต่ไม่เท่ากับ account_number → 400 errors[] ข้อความจริง", async () => {
+    const res = await create("pp-mismatch", promptpay("pp-mismatch", "NATIONAL_ID", "0812345678", "1101700203451"))
+    expect(res.status).toBe(400)
+    expect(res.body).toMatchObject({
+      error_code: "API_VALIDATION_ERROR",
+      errors: [
+        "recipient.account_details.account_number must match recipient.account_details.routing_value_1 for proxy routing types when provided",
+      ],
+    })
+    expect(JSON.stringify(res.body)).not.toContain("0812345678")
+    expect((await mock.stats()).payouts).toBe(0)
+  })
+
+  it.each([["MOBILE_NO", "0812345678"], ["NATIONAL_ID", "1101700203451"]])(
+    "AC-416 %s routing_value_1 = account_number (ตัวเลขล้วน) → 200 ACCEPTED → SUCCEEDED (ไม่บังคับ address.city/street_line_1)",
+    async (routingType, number) => {
+      const res = await create(`pp-ok-${routingType}`, promptpay(`pp-ok-${routingType}`, routingType, number, number))
+      expect(res.status).toBe(200)
+      expect(res.body.status).toBe("ACCEPTED")
+      expect((await get(`/v3/payouts/${res.body.payout_id}`)).body.status).toBe("SUCCEEDED")
+    }
+  )
+
+  it("AC-416 error validation ทุกแบบคืน errors[] เป็น array ของ string (รูปแบบเดียวกับ Xendit) ไม่มีค่าที่ส่ง", async () => {
+    const res = await create("v-shape", mutate("recipient.account_details.routing_type_1", "BANK_CODE"))
+    expect(res.status).toBe(400)
+    expect(res.body.error_code).toBe("API_VALIDATION_ERROR")
+    expect(Array.isArray(res.body.errors) && res.body.errors.length > 0).toBe(true)
+    for (const e of res.body.errors) expect(typeof e).toBe("string")
+    expect(JSON.stringify(res.body.errors)).not.toContain("BANK_CODE")
+    expect(JSON.stringify(res.body.errors)).not.toContain("1234567890")
+  })
+
   it.each(REQUIRED_PATHS)("ขาด field บังคับ %s → 400 API_VALIDATION_ERROR และไม่บันทึก", async (path) => {
     const res = await create("v-missing", mutate(path, undefined))
     expect(res.status).toBe(400)
     expect(res.body.error_code).toBe("API_VALIDATION_ERROR")
     expect(JSON.stringify(res.body)).not.toContain("Ann Tester")
+    expect(res.body.errors).toEqual(expect.arrayContaining([expect.any(String)]))
     expect((await mock.stats()).payouts).toBe(0)
   })
 

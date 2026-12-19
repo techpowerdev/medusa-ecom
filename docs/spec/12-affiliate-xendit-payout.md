@@ -40,6 +40,11 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
   ของเราผิด 4 ตัว (กฎ 36) และ `amount_limits.maximum` ต่อรายการ = **700,000 ทุกธนาคาร / 2,000,000 เฉพาะ `TH_PROMPTPAY`** (`minimum` 1, `minimum_increment` 0.01) — เดิมเราใช้ 2,000,000
   ทุกปลายทาง (กฎ 37); ยังต้องยืนยันใน XP-11: v3 ใช้เพดานเดียวกับ v2 ไหม และยอดเกินเพดานได้ 400 `INVALID_VALUE_ERROR` (sync) หรือรับแล้ว `FAILED` + `DESTINATION_MAXIMUM_LIMIT`
   (OpenAPI v3 มีทั้งสองแบบ); v3 ของไทยยังส่งธนาคารด้วย `routing_type_1: "SWIFT"` ได้ไหม (ตอนนี้ไม่ส่ง channel code — กฎ 36(a))
+- **ยืนยันแล้ว 2026-12-20 (XP-11 — session หลัก probe `POST /v3/payouts`, `api-version: 2025-09-01`, test mode)**: ธนาคาร `routing_type_1: "SWIFT"` + รหัส SWIFT ของ `banks.ts` ถูกต้อง;
+  PromptPay `routing_value_1: "TH_PROMPTPAY"` → 400 `API_VALIDATION_ERROR` `errors: ["MOBILE_NO routing value must contain only digits"]`; ตัวเลขแต่ไม่เท่า `account_number` → 400
+  `["recipient.account_details.account_number must match recipient.account_details.routing_value_1 for proxy routing types when provided"]`; `routing_value_1` = `account_number` = เบอร์ `08xxxxxxxx`
+  หรือเลขบัตร 13 หลัก (ตัวเลขล้วน) → `ACCEPTED` → `SUCCEEDED` (กฎ 39, XP-N16); รูปแบบ error = `{ error_code, message, errors: [<string>] }` (ข้อความอ้างชื่อ field ไม่มีค่าที่ส่ง);
+  `recipient.address` ต้องมี `city` + `street_line_1` — **นอก scope** (รอ spec 13 KYC; ห้ามเติมที่อยู่ปลอม)
 - **ยืนยันแล้ว 2026-12-20 (XP-11 — session หลัก probe `POST /v3/payouts` ด้วย test key ของ owner)**:
   (1) `recipient.address` บังคับ `city` + `street_line_1` — `{ country: "TH" }` อย่างเดียว (`request.ts:128`) ได้ 400 `API_VALIDATION_ERROR` ทุกกรณี; เติมที่อยู่แล้ว SWIFT `KASITHBK`/`SICOTHBK`
   → `ACCEPTED` → `SUCCEEDED` ใน ~3 นาที และ webhook `v3_payout.*` ถึงจริง → ต้องมีที่อยู่จริงของ affiliate = **spec 13** (ประตู — กฎ 40)
@@ -375,6 +380,16 @@ updated_by?: text                      // admin user id ที่บันทึ
         → ใส่ U+2060 WORD JOINER ระหว่างพยางค์ (`messages.ts` เขียนเป็น escape `\u2060` ไม่ใส่อักขระดิบ); ข้อความที่อ่านได้ตามกฎ 35 ไม่เปลี่ยน (ไม่มีคำว่า "ยืนยัน")
         ไม่แก้ `src/components/ui/*` (ADR-030, spec 09 กฎ 2–3) · ทางที่ไม่เลือก: ครอบคำด้วย `<span>` `whitespace-nowrap` (ข้อความเป็นสตริง ต้องเปลี่ยนชนิดเป็น JSX ทั้งตาราง)
         และเปลี่ยนถ้อยคำ (ขัดกฎ 35)
+39. (XP-N16, Xendit test mode จริง 2026-12-20 — หัวข้อผลค้นคว้า; owner สั่ง 2026-12-20) routing ของ PromptPay และ log ของ error จาก Xendit:
+    (a) `toXenditPayoutRequest` (`request.ts`): `MOBILE_NO`/`NATIONAL_ID` → `account_number` = `routing_value_1` = เลขปลายทางที่ตัด `-`/ช่องว่าง (แบบ `normalizeAccountNumber`) ต้องเป็นตัวเลขล้วน
+        ไม่งั้น throw `invalid_request` ก่อนยิง (ข้อความไม่มีค่า — กฎ 17); ลบค่าคงที่ `"TH_PROMPTPAY"` (นั่นคือ `channel_code` ของ `payouts_channels` ไม่ใช่ routing value); ธนาคารไม่เปลี่ยน (`SWIFT`)
+    (b) log `xendit_payout_<create|get>_failed` เพิ่ม `errors=<JSON>` จาก `errors[]` ของ response ที่ไม่ใช่ 2xx เมื่อเป็น array — ข้อยกเว้นเดียวของ "ไม่ log body" ในกฎ 17: แต่ละข้อที่ไม่ใช่ string,
+        มีเลขยาว ≥ 6 หลัก (นับข้าม `-`/ช่องว่าง), มี `@` หรือมีอักขระนอก ASCII ที่พิมพ์ได้ (เช่น ชื่อไทย) → `"[redacted]"`; ตัดข้อละ ≤ 200 ตัว และไม่เกิน 5 ข้อ; ไม่ใส่ใน error message
+        (ไปถึง admin/workflow) — ให้ ops เห็นเหตุของ 400 โดยไม่ต้องเปิด dashboard Xendit
+    (c) mock `tools/xendit-mock`: `routing_type_1` `MOBILE_NO`/`NATIONAL_ID` → `routing_value_1` ไม่ใช่ตัวเลขล้วน → 400 `API_VALIDATION_ERROR` `errors: ["<routing_type_1> routing value must contain only digits"]`;
+        ตัวเลขแต่ไม่เท่า `account_number` → `errors` ข้อความ mismatch ของหัวข้อผลค้นคว้า; error validation อื่นของ mock คืน `errors[]` เป็น string อ้างชื่อ field (ไม่มีค่าที่ส่ง); **ไม่**บังคับ address
+        (ข้อความของ `NATIONAL_ID` ยืนยันจากของจริงเฉพาะทางสำเร็จ — ข้อความ error ใช้รูปแบบเดียวกับ `MOBILE_NO`)
+    ทางที่ไม่เลือก: log `errors[]` ทั้งก้อนไม่กรอง (ขัดกฎ 17 ถ้า Xendit ใส่ค่าที่ส่งมาในอนาคต) · เติม address จำลอง (ขัดข้อเท็จจริง/KYC — spec 13)
 40. (spec 13 — planner 2026-12-20) ข้อมูลผู้รับเงิน/KYC เป็นเงื่อนไขของการโอน: Xendit บังคับ `recipient.address.city` + `street_line_1`
     (หัวข้อผลค้นคว้า 2026-12-20 (1)) → (a) ความพร้อมถอน (กฎ 5, 6 `payout_ready`, 9) = กฎ 7 **และ** spec 13 กฎ 7–8 (รวมแอดมิน verified — spec 13 กฎ 20); (b) snapshot `destination` (กฎ 8)
     มี `recipient` ตาม spec 13 กฎ 9; (c) `toXenditPayoutRequest` (กฎ 11) ใช้ชื่อ/ที่อยู่ตาม spec 13 กฎ 10 — เลิกแยกชื่อจาก `account_name`; (d) PII ตามกฎ 17 ขยายด้วย spec 13 กฎ 13;
@@ -593,6 +608,13 @@ updated_by?: text                      // admin user id ที่บันทึ
   (AC-414 แก้): toast = ข้อความ en แทน `{{amount}}` ด้วยรูปแบบเดียวกับ `getLocaleAmount` ใน browser และไม่มี toast ที่มี "700000"; Vitest `withdraw-card.test.tsx` (เพิ่ม): `amount_changed` มี
   `ตรวจ\u2060สอบ` และเมื่อตัด U+2060 = ข้อความของกฎ 35, `unavailable` มี `ภาย\u2060หลัง`; e2e `xp-9-portal-withdraw.spec.ts` (เพิ่ม, 375): error `amount_changed` ใน dialog ของ AC-388 และ
   AC-402 — คำว่า "ตรวจสอบ" มี top ของ `Range.getClientRects()` ค่าเดียว (ล้มก่อนแก้: 2 บรรทัด); AC-410, AC-388, AC-402, AC-414 เดิมผ่าน
+- AC-416 (XP-N16, กฎ 39, 11, 17) ☑ unit `src/modules/xendit-payout/__tests__/client.unit.spec.ts` (แก้/เพิ่ม): `toXenditPayoutRequest` ของ `MOBILE_NO` `0812345678` และ `NATIONAL_ID` 13 หลัก →
+  `routing_value_1` = `account_number` = เลขนั้น (`/^\d+$/`, เดิม `"TH_PROMPTPAY"`); เลขที่มี `-`/ช่องว่าง → ทั้งสอง field เป็นตัวเลขล้วน; มีตัวอักษร → `XenditPayoutError` `invalid_request` ไม่มีค่าใน message;
+  `createPayout` ได้ 400 ที่มี `errors[]` → warn `xendit_payout_create_failed` มี `errors=` ที่ข้อความจริงคงอยู่ ข้อที่มีเลขบัญชี/เบอร์มีขีด/อีเมล/ชื่อไทย/ไม่ใช่ string = `"[redacted]"`, ตัด 200 ตัว,
+  ≤ 5 ข้อ, `errors` ไม่ใช่ array → ไม่มี `errors=`, error message ไม่มีข้อความ errors (spy logger + ตรวจ PII ท้ายไฟล์เดิม); unit `src/__tests__/xendit-mock.unit.spec.ts` (เพิ่ม): `MOBILE_NO`/`NATIONAL_ID`
+  `routing_value_1 "TH_PROMPTPAY"` → 400 `errors` = `["<type> routing value must contain only digits"]` ไม่บันทึก; ตัวเลขไม่เท่า `account_number` → `errors` ข้อความ mismatch; เท่ากัน → 200 `ACCEPTED` → `SUCCEEDED`
+  (body มีแค่ `address.country`); error validation ทุกแบบ `errors[]` เป็น string ไม่มีค่าที่ส่ง; integration `affiliate-withdrawal-approve.spec.ts` (เดิม AC-412 — approve PromptPay `MOBILE_NO` → 200
+  `processing`) ล้มกับ mock ใหม่ + `request.ts` เดิม (400, log `errors=["MOBILE_NO routing value must contain only digits"]`) และผ่านหลังแก้; AC-373, AC-375, AC-412, AC-414 เดิมผ่าน
 - AC-427 (XP-N17, กฎ 41) integration http `affiliate-payout-info-replace.spec.ts`/`affiliate-withdrawal-model.spec.ts` (แก้): `POST /admin/affiliate/affiliates/:id` `payout_info` `account_type: "MOBILE_NO"` หรือ
   `"NATIONAL_ID"` → 400 `invalid_data` ค่าเดิมไม่เปลี่ยน; ธนาคาร (ไม่ส่ง `account_type` / `"BANK_ACCOUNT"`) → 200; unit `payout-info.unit.spec.ts`: `isXenditPayoutReady` ของ PromptPay ที่ใส่ใน DB ตรง → false;
   unit `client.unit.spec.ts`: destination `MOBILE_NO` → throw `invalid_request` ก่อนยิง (`fetch` ไม่ถูกเรียก), body ของธนาคารไม่เปลี่ยน (AC-411 (3) ผ่าน), log `errors[]` ของ AC-416 ยังผ่าน;
@@ -615,8 +637,8 @@ updated_by?: text                      // admin user id ที่บันทึ
 ## Test plan: unit / integration / e2e, mapped to AC numbers
 | ระดับ | AC |
 |---|---|
-| unit (backend jest) | AC-373, AC-374, AC-375 (contract ของ mock), AC-376 (`isXenditPayoutReady`, `buildPayout`), AC-379 (spy lock), AC-384 (ค่าเพดาน), AC-389, AC-394 (resolvable + static runbook), AC-395 (client log, truncate, static), AC-396 (schema, i18n), AC-399, AC-400 (job mark ล้ม), AC-401 (static), AC-404, AC-408 (`destinationLabel`), AC-409 (2), AC-411 (รหัส + fixture + static), AC-412 (`maximumNetFor`, `validateApprovableStep`, static), AC-414 (`payoutActionErrorMessage`, contract mock), AC-415 (toast เพดานจัดรูปแบบ en/th) |
-| integration http (ทีละไฟล์ในเครื่อง; mock เริ่มเป็น process ลูกแบบ `integration-tests/helpers/line.ts`) | AC-376–AC-384, AC-390, AC-394, AC-395, AC-400, AC-401, AC-403 (3), AC-409 (1)(3), AC-412 |
+| unit (backend jest) | AC-373, AC-374, AC-375 (contract ของ mock), AC-376 (`isXenditPayoutReady`, `buildPayout`), AC-379 (spy lock), AC-384 (ค่าเพดาน), AC-389, AC-394 (resolvable + static runbook), AC-395 (client log, truncate, static), AC-396 (schema, i18n), AC-399, AC-400 (job mark ล้ม), AC-401 (static), AC-404, AC-408 (`destinationLabel`), AC-409 (2), AC-411 (รหัส + fixture + static), AC-412 (`maximumNetFor`, `validateApprovableStep`, static), AC-414 (`payoutActionErrorMessage`, contract mock), AC-415 (toast เพดานจัดรูปแบบ en/th), AC-416 (routing PromptPay, log `errors[]` กรองแล้ว, contract mock) |
+| integration http (ทีละไฟล์ในเครื่อง; mock เริ่มเป็น process ลูกแบบ `integration-tests/helpers/line.ts`) | AC-376–AC-384, AC-390, AC-394, AC-395, AC-400, AC-401, AC-403 (3), AC-409 (1)(3), AC-412, AC-416 (approve PromptPay กับ mock ใหม่) |
 | e2e admin + qa | AC-385, AC-386, AC-396, AC-401 (prompt + aria), AC-403 (1), AC-408 (prompt), AC-414 (toast เกินเพดาน), AC-415 (toast เพดานจัดรูปแบบ) |
 | e2e portal + qa (CI เริ่ม `tools/xendit-mock` แบบ line-mock ใน job `storefront-e2e`) | AC-387, AC-388, AC-397, AC-402 (+ Vitest), AC-403 (2), AC-407 (+ Vitest), AC-410 (Vitest), AC-413 (+ Vitest), AC-415 (คำไม่ตัดกลางที่ 375 + Vitest) |
 | manual ก่อน merge เข้า develop (owner มีบัญชี) | XP-11 |
@@ -642,7 +664,7 @@ Xendit จริงไม่ถูกเรียกใน CI เลย (ไม�
 | XP-N2 | ☑ e2e AC-387 ข้อย่อย approve/webhook: เปลี่ยนการตั้งสถานะใน DB ของ `xp-9-portal-withdraw.spec.ts` (processing/paid/failed) เป็น `POST /admin/affiliate/payouts/:id/approve` + Xendit จำลอง `SUCCEEDED`/`FAILED` ผ่าน webhook จริง (พบใน review #857) | `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~60 test | AC-387 (ข้อย่อย approve/webhook) | XP-6a, XP-8b (`ci.yml` เริ่ม mock) | ✓ |
 | XP-N4 | ☑ ตาราง Payouts admin: Period สองบรรทัดให้ไม่ล้นที่ 1280 ในกรณีวันเวลายาวสุด + e2e D1 ตรึงข้อมูลเลวสุดแบบ deterministic (e2e D1 en ล้มใน CI ของ train #866 — #867) | `payouts-table.tsx`, `e2e/xp-8b-payout-approve.spec.ts` | ~20 + ~60 test | AC-386 | XP-8b | ✓ |
 | XP-10 | ☑ เอกสาร ops: `production.md` หัวข้อ Xendit + runbook `unconfirmed`/resolve + ขั้นตั้งค่าธรรมเนียมในหน้า admin + go-live ข้อใหม่ | `docs/ops/production.md`, static unit | ~80 + ~60 test | AC-389 | XP-7, XP-3b (∥ XP-8/9) | — |
-| XP-11 | **manual (owner + session หลัก)** — Xendit test mode จริง: โอน THB เข้าบัญชีธนาคาร + PromptPay mobile/national ID, webhook จริงถึง `/hooks/xendit/payout`, ยืนยัน field บังคับ/`routing_type` (ธนาคารยังส่ง SWIFT ได้ไหม — กฎ 36a)/**อายุ idempotency key (≥ `XENDIT_RESEND_WINDOW`)**/ค่าธรรมเนียมจริง/**เพดานของ v3 เท่ากับ v2** (ธนาคาร 700,000, PromptPay 2,000,000) และผลของยอดเกินเพดาน (400 `INVALID_VALUE_ERROR` หรือ `FAILED` + `DESTINATION_MAXIMUM_LIMIT` — กฎ 37g); **ยืนยันแล้ว 2026-12-20 (API v2 `payouts_channels`)**: รหัสธนาคาร (แก้ใน XP-N13) + เพดาน v2 (แก้ใน XP-N14) — เรียกซ้ำแล้วเทียบกับ fixture ของ AC-411; ส่วนต่างจาก mock → PR แก้ `toXenditPayoutRequest`/`banks.ts`/mock/เพดานก่อน; evidence `docs/evidence/affiliate-xendit/XP-11/REPORT.md` | — | — | กฎ 21 | XP-1..10 + Q-XP-1 (บัญชี Xendit) | ✓ |
+| XP-11 | **manual (owner + session หลัก)** — Xendit test mode จริง: โอน THB เข้าบัญชีธนาคาร + PromptPay mobile/national ID, webhook จริงถึง `/hooks/xendit/payout`, ยืนยัน field บังคับ/`routing_type` (ธนาคารยังส่ง SWIFT ได้ไหม — กฎ 36a)/**อายุ idempotency key (≥ `XENDIT_RESEND_WINDOW`)**/ค่าธรรมเนียมจริง/**เพดานของ v3 เท่ากับ v2** (ธนาคาร 700,000, PromptPay 2,000,000) และผลของยอดเกินเพดาน (400 `INVALID_VALUE_ERROR` หรือ `FAILED` + `DESTINATION_MAXIMUM_LIMIT` — กฎ 37g); **ยืนยันแล้ว 2026-12-20 (API v2 `payouts_channels`)**: รหัสธนาคาร (แก้ใน XP-N13) + เพดาน v2 (แก้ใน XP-N14) — เรียกซ้ำแล้วเทียบกับ fixture ของ AC-411; **ยืนยันแล้ว 2026-12-20 (probe `POST /v3/payouts`)**: ธนาคาร `SWIFT` ใช้ได้ + routing ของ PromptPay (แก้ใน XP-N16 — กฎ 39); `recipient.address` ต้องมี `city` + `street_line_1` (ยังไม่แก้ — รอ spec 13 KYC); ส่วนต่างจาก mock → PR แก้ `toXenditPayoutRequest`/`banks.ts`/mock/เพดานก่อน; evidence `docs/evidence/affiliate-xendit/XP-11/REPORT.md` | — | — | กฎ 21 | XP-1..10 + Q-XP-1 (บัญชี Xendit) | ✓ |
 ลำดับ: (XP-1 ∥ XP-2) → XP-3 → XP-3b → XP-4 (+ XP-N1) → (XP-5a ∥ XP-5b) → XP-6a → XP-6b → XP-7; XP-8a หลัง XP-3 + XP-3b; XP-8b หลัง XP-5a + XP-5b; XP-9 หลัง XP-6a + XP-8b; XP-10 หลัง XP-7 ·
 XP-11 (+ XP-N5, XP-N8, XP-N13, XP-N14 — กฎ 21) = ประตูก่อน merge เข้า develop · integration หนัก (XP-3..7) — จำกัดพร้อมกันตามเครื่อง · port ของ mock ต่อ agent ต้องไม่ซ้ำ (helper ใช้ port ว่าง)
 
@@ -690,7 +712,13 @@ qa = — เพราะเปลี่ยนเฉพาะสตริงข�
 |---|---|---|---|---|---|---|
 | XP-N15 | ☑ toast เกินเพดานของ admin แสดงเพดานด้วย `getLocaleAmount` (ไม่ใช่เลขดิบ ไม่ซ้ำหน่วย) + ข้อความ error ของ portal ไม่ตัด "ตรวจ / สอบ" (และ "ภาย / หลัง") ข้ามบรรทัดที่ 375 ด้วย U+2060 (กฎ 38); ปรับถ้อยคำกฎ 37e — ก่อน push รัน e2e ทุก spec ที่อ้าง `affiliate-withdraw-`/`affiliate-payout-row-actions` | `apps/backend/src/admin/lib/affiliate-payout.ts` + `__tests__/affiliate-withdrawal-review.unit.spec.ts`, i18n `ecom-affiliate` en/th, `apps/storefront/src/modules/affiliate/components/withdraw-card/{messages.ts,withdraw-card.test.tsx}`, e2e `xp-8b-payout-approve.spec.ts`, `xp-9-portal-withdraw.spec.ts`, spec นี้, ROADMAP | ~15 + ~80 test | AC-415 | XP-N14 | ✓ (toast admin + error ใน dialog portal ที่ 375) |
 
-**follow-up รอบเจ็ด (planner 2026-12-20 — owner Q-KYC-3 = ข ตัด PromptPay)** — **ประตูก่อน merge เข้า develop** (กฎ 21); ทำหลัง XP-N16 (แตะ `request.ts`/mock เดียวกัน) และก่อน KYC-5 ของ spec 13
+**follow-up รอบเจ็ด (session หลัก 2026-12-20 จากผล probe `POST /v3/payouts` ของ XP-11 — owner สั่ง; builder XP-N16 เพิ่มแถวนี้)** — **เงิน/การโอนจริง**: ไม่แก้ = โอน PromptPay ทุกรายการถูก Xendit ปฏิเสธ 400;
+(owner 2026-12-20 Q-KYC-0 = ใช่ → เป็นประตูตามกฎ 21) เดิมเสนอให้เป็นประตูก่อน merge `feature/xendit-payout` → develop คู่กับ XP-11 (session หลัก/owner ตัดสิน — PR นี้ไม่แก้กฎ 21)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
+|---|---|---|---|---|---|---|
+| XP-N16 | ☑ **(เงิน)** PromptPay ส่ง `routing_value_1` = `account_number` (ตัวเลขล้วน) แทน `"TH_PROMPTPAY"` + log `errors[]` ของ Xendit ที่กรองแล้ว + mock ปฏิเสธรูปแบบเดิมด้วยข้อความจริงและคืน `errors[]` เป็น string (กฎ 39) | `apps/backend/src/modules/xendit-payout/{request,service}.ts` + `__tests__/client.unit.spec.ts`, `tools/xendit-mock/server.mjs` + `src/__tests__/xendit-mock.unit.spec.ts`, spec นี้, ROADMAP | ~45 + ~130 test | AC-416 | XP-N14 | — (ไม่มี UI) |
+
+**follow-up รอบแปด (planner 2026-12-20 — owner Q-KYC-3 = ข ตัด PromptPay)** — **ประตูก่อน merge เข้า develop** (กฎ 21); ทำหลัง XP-N16 (แตะ `request.ts`/mock เดียวกัน) และก่อน KYC-5 ของ spec 13
 (KYC-5 แก้ `request.ts`/mock/helper e2e ต่อ); ถ้าเกิน ~400 LOC แยกเป็น XP-N17a (backend + mock + integration/unit) และ XP-N17b (admin drawer + portal label + e2e)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
