@@ -1,3 +1,4 @@
+import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
 import { getI18n } from "react-i18next"
 import { z } from "zod"
 import { PAYOUT_ACTION_ERROR_MESSAGES } from "../../modules/affiliate/errors"
@@ -97,6 +98,10 @@ export const payoutActionErrorMessage = (error: Error): string => {
     return error.message
   }
   const detail = known.prefix ? error.message.slice(known.message.length) : undefined
+  // XP-N15 (spec 12 กฎ 37e, 38): เพดานจาก backend เป็นเลขดิบ ("700000") → เงินแบบตาราง Payouts (THB เท่านั้น — กฎ 4)
+  if (known.code === "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM" && detail) {
+    return t("ecom-affiliate", "payouts.errors.aboveMaximum", { amount: getLocaleAmount(castNumber(detail), "thb") })
+  }
   return t("ecom-affiliate", `payouts.errors.${PAYOUT_ERROR_KEYS[known.code]}`, { code: detail })
 }
 
