@@ -26,6 +26,13 @@ const ProgramScope = z
     category_ids: z.array(id).optional(),
   })
   .strict()
+  // AF-N5 (spec 05 กฎ 58): scope ว่าง (`{}`, `{ all: false }`, รายการว่างทุก key) = โปรแกรมที่ไม่มีสินค้าใดได้ค่าคอม → 400 ทั้งสร้าง/แก้
+  .refine(
+    (scope) =>
+      scope.all === true ||
+      [scope.variant_ids, scope.product_ids, scope.collection_ids, scope.category_ids].some((ids) => !!ids?.length),
+    { message: "scope must set all: true or list at least one variant, product, collection or category" }
+  )
 
 const programFields = {
   name: z.string().trim().min(1),
@@ -52,6 +59,8 @@ export type AdminCreateAffiliateProgram = z.infer<typeof AdminCreateAffiliatePro
 export const AdminUpdateAffiliateProgram = z
   .object({ ...programFields, status: z.enum(["draft", "published", "ended"]) })
   .partial()
+  // AF-N5 (spec 05 กฎ 57): updated_at ที่ฟอร์มโหลดมา — ไม่ตรงค่าปัจจุบัน → 409 AFFILIATE_PROGRAM_CHANGED (ไม่ส่ง = ไม่ตรวจ)
+  .extend({ expected_updated_at: z.coerce.date().optional() })
   .strict()
 export type AdminUpdateAffiliateProgram = z.infer<typeof AdminUpdateAffiliateProgram>
 

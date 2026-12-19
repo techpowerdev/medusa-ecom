@@ -1,7 +1,7 @@
 import { errorHandler, type MedusaErrorHandlerFunction } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { PROMOTION_NOT_COMBINABLE } from "../lib/promotion-exclusivity"
-import { AFFILIATE_STATUS_CHANGED } from "../modules/affiliate/errors"
+import { AFFILIATE_PROGRAM_CHANGED, AFFILIATE_STATUS_CHANGED } from "../modules/affiliate/errors"
 import {
   EVOUCHER_CODE_NOT_AVAILABLE,
   EVOUCHER_CODE_RESERVED,
@@ -29,6 +29,7 @@ export const BUSINESS_CONFLICT_CODES: ReadonlySet<string> = new Set([
   PAYMENT_ALREADY_COMPLETED, // PAY-6 (spec 06 กฎข้อ 7A)
   PAYMENT_COLLECTION_RESET, // PAY-9 (spec 06 กฎข้อ 11)
   AFFILIATE_STATUS_CHANGED, // AF-15 (spec 05 กฎ 39b)
+  AFFILIATE_PROGRAM_CHANGED, // AF-N5 (spec 05 กฎ 57)
   CART_COMPLETION_IN_PROGRESS, // CORE-76 (spec 01 กฎข้อ 134 a2) — Medusa ไม่ใส่ code ให้ จึงจับจากข้อความ (codeOf)
 ])
 

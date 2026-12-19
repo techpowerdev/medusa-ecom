@@ -29,6 +29,8 @@ export type Program = {
   hold_days: number
   cap_per_order: number | string | null
   scope: ProgramScope
+  /** AF-N5 (spec 05 กฎ 57a): ฟอร์มแก้ส่งกลับเป็น `expected_updated_at` */
+  updated_at: string
 }
 
 export type Affiliate = {
@@ -93,7 +95,7 @@ export const cancelPayout = (id: string) =>
 // ADM-9 (spec 08 กฎ 5): วันเวลาเป็น Date จาก DatePicker — JSON เป็น ISO UTC
 export type ProgramBody = Omit<
   Program,
-  "id" | "status" | "commission_value" | "cap_per_order" | "starts_at" | "ends_at"
+  "id" | "status" | "commission_value" | "cap_per_order" | "starts_at" | "ends_at" | "updated_at"
 > & {
   status: ProgramStatus
   commission_value: number
@@ -109,7 +111,8 @@ export const createProgram = (body: ProgramBody) =>
 export const retrieveProgram = (id: string) =>
   sdk.client.fetch<{ program: Program }>(`/admin/affiliate/programs/${id}`).then((r) => r.program)
 
-export const updateProgram = (id: string, body: Partial<ProgramBody>) =>
+// AF-N5 (spec 05 กฎ 57): expected_updated_at = updated_at ที่ฟอร์มโหลดมา — ไม่ตรง → 409
+export const updateProgram = (id: string, body: Partial<ProgramBody> & { expected_updated_at?: string }) =>
   sdk.client.fetch<{ program: Program }>(`/admin/affiliate/programs/${id}`, { method: "POST", body })
 
 export const deleteProgram = (id: string) =>

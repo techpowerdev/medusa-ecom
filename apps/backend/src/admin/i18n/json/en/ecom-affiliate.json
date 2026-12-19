@@ -50,6 +50,7 @@
     "editTitle": "Edit program",
     "created": "Program created",
     "updated": "Program updated",
+    "conflict": "This program was changed by someone else. Close and open Edit again to load the latest values.",
     "fields": {
       "name": "Name *",
       "starts_at": "Starts at *",

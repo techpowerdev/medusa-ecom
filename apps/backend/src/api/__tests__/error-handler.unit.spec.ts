@@ -30,7 +30,7 @@ const run = (handler: (...args: any[]) => unknown, error: unknown): Sent => {
 const medusa = medusaErrorHandler()
 
 describe("businessErrorHandler", () => {
-  it("covers our 409 codes (spec 03 PROMOTION_NOT_COMBINABLE, FLASH_*, PROMOTION_ENDED; spec 02 void + reserved + resend lock; spec 04 GB_*; spec 06 PAY-6 + PAY-9; spec 05 AF-15)", () => {
+  it("covers our 409 codes (spec 03 PROMOTION_NOT_COMBINABLE, FLASH_*, PROMOTION_ENDED; spec 02 void + reserved + resend lock; spec 04 GB_*; spec 06 PAY-6 + PAY-9; spec 05 AF-15 + AF-N5)", () => {
     expect([...BUSINESS_CONFLICT_CODES].sort()).toEqual(
       [
         "EVOUCHER_CODE_NOT_AVAILABLE",
@@ -49,6 +49,7 @@ describe("businessErrorHandler", () => {
         "GB_ITEMS_NOT_ELIGIBLE",
         "GB_CART_ALREADY_JOINED",
         "AFFILIATE_STATUS_CHANGED",
+        "AFFILIATE_PROGRAM_CHANGED", // AF-N5 (spec 05 กฎ 57)
         "CART_COMPLETION_IN_PROGRESS",
       ].sort()
     )
