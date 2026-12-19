@@ -1212,6 +1212,74 @@ none
 ### Open questions (รอบ 56)
 none
 
+## Follow-up GB-N8 (2026-12-19 — ช่องวันที่ใน body ของ admin group buy รับเฉพาะวันเวลา ISO)
+Status: accepted (owner ตอบ Q-AFN7-1 = (ก) 2026-12-19 ใน spec 05 หัวข้อ "Follow-up AF-N7" — base `develop`) · ต่อจากกฎข้อ 60, AC-234 · **AC-406** (สูงกว่าทุก branch ณ วันเปิด: develop AC-405,
+`feature/xendit-payout` AC-404; feature branch ใช้ AC-407 ขึ้นไป) · ตรวจบน develop `4d71fc02`
+ที่มา: `src/api/admin/group-buy/validators.ts:30–31` (`AdminCreateGroupBuyCampaign`) ยังใช้ `z.coerce.date()` — `starts_at: z.coerce.date().nullish()`, `ends_at: z.coerce.date()`
+→ `0`/`true`/ตัวเลขผ่านเป็นวันที่ (1970) และ `ends_at: null` ผ่านเป็น epoch (`new Date(null)`) — สร้างแคมเปญ `draft` ที่ `ends_at` 1970 ได้ 200 (activate ไม่ได้ตามกฎข้อ 10 แต่ข้อมูลเสีย);
+`starts_at: 0` ได้วันเริ่ม 1970 (= เริ่มแล้ว) แทนที่จะ 400
+ช่องวันที่ใน body ของ `src/api/admin/group-buy/**` (grep ครบ): มีแค่ 2 ช่องนี้ของ `POST /admin/group-buy/campaigns` — `AdminUpdateGroupBuyCampaign` (`validators.ts:63`) ใช้ `configFields` (`:14–24`)
+ไม่มีวันที่ (ช่วงเวลาแก้ที่ Medusa campaign — `POST /admin/campaigns/:id` ของ Medusa, นอก scope), `AdminSetGroupBuyCampaignStatus`/`AdminCreateGroupBuyGroup` ไม่มีวันที่, `*_at` ใน `middlewares.ts:32–71` เป็นชื่อ field ของ query ไม่ใช่ body
+ความหมายของ `starts_at` ว่าง (ตรวจโค้ด): `null`/ไม่ส่ง → workflow ตั้ง `starts_at: null` ของ Medusa campaign (`src/workflows/group-buy/campaign.ts:260`) → `assertCampaignInWindow`
+ไม่มีขอบเริ่ม (`src/modules/group_buy/utils/group-creation.ts:29`; ใช้ทั้ง join/สร้างกลุ่มและ `isCampaignLive` ของหน้าสาธารณะ `utils/public-campaign.ts:52–55`) = **"เริ่มทันทีเมื่อ admin ตั้ง `active`"** (กฎข้อ 10 "`starts_at` null หรือ `<= now`")
+ผู้ส่งจริง: ฟอร์ม admin ใช้ schema ของตัวเอง (`src/admin/lib/group-buy-form.ts:73–74` `z.date().nullable()` + `buildBody` `:159–196`) **ไม่ import validator ของ backend ตอน runtime**
+→ body มี `Date` หรือ `null` (ช่องเริ่มว่าง) ส่งผ่าน `sdk.client.fetch` (`src/admin/lib/group-buy.ts:65`) ซึ่ง `JSON.stringify` → ISO `Z` / `null` — ผ่านกฎใหม่โดยไม่แก้ฟอร์ม;
+มีเพียง unit `src/admin/lib/__tests__/group-buy-form.unit.spec.ts:41,68` ที่ป้อน body (มี `Date`) ให้ `AdminCreateGroupBuyCampaign.safeParse` ตรงๆ → จะล้มถ้าไม่แปลงเป็นรูป JSON ก่อน;
+integration (`group-buy-*.spec.ts` ทุกไฟล์ที่ยิง route นี้ เช่น `group-buy-campaigns.spec.ts:101–102`) และ e2e (`e2e/support/group-buy.ts:58,142,211`, `e2e/group-buy-admin-*.spec.ts`,
+`admin-*.spec.ts`, `core-30-login-return.spec.ts:76`, `sfui-21e-action-errors.spec.ts:130`) ส่ง `.toISOString()`/string ISO `Z` อยู่แล้ว; test ที่เรียก `createGroupBuyCampaignWorkflow` ตรง
+(ไม่ผ่าน validator) ไม่กระทบ; `tools/**`/`src/scripts/**` ไม่ยิง route นี้
+Out of scope: `POST /admin/campaigns/:id` ของ Medusa (validator ของ Medusa — ไม่แก้), query `from`/`to` (spec 05 AF-N7 Out of scope), ฟอร์ม admin (ไม่แก้)
+
+### What Medusa already gives us (GB-N8)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ตรวจ body ก่อนเข้า route | `validateAndTransformBody` + zod จาก `@medusajs/framework/zod` (`z.iso.datetime`) | ใช้ตามเดิม — เปลี่ยนแค่ schema ของ 2 ช่อง |
+| วันเริ่ม/จบของแคมเปญ | Medusa campaign (`starts_at` nullable, `ends_at`) ผ่าน link ของ GB-2a | ใช้ตามเดิม — ความหมาย `starts_at: null` คงเดิม |
+| schema วันเวลา ISO ที่ใช้ร่วม | ไม่มี helper ที่ Medusa export สำหรับ "ISO มี offset เท่านั้น" | custom — ย้าย `isoDateTime` ของ AF-N7 ไปที่กลาง (ผู้ใช้ที่ 2 — กฎข้อ 61c) |
+
+### Data model / Workflows
+none (type ที่ workflow รับยังเป็น `Date`; `CreateGroupBuyCampaignInput` รับ `Date | string | null` อยู่แล้ว — `campaign.ts:49–50`)
+
+### Business rules (GB-N8)
+61. (GB-N8 — owner Q-AFN7-1 = (ก) 2026-12-19) `starts_at`/`ends_at` ใน body ของ `POST /admin/group-buy/campaigns` ใช้กฎเดียวกับ spec 05 กฎ 59/60: รับเฉพาะ **string วันเวลา ISO 8601 ที่มี `Z`
+    หรือ offset แบบมี colon** (`z.iso.datetime({ offset: true })` แล้ว transform เป็น `Date`) — ค่าอื่น (ตัวเลขรวม `0`, boolean, `""`, วันที่ล้วน `"2026-12-19"`, วันเวลาไม่มี offset
+    `"2026-12-19T10:00:00"`, offset ไม่มี colon `+0700`, object) → **400** `invalid_data` ก่อนเข้า workflow (ไม่สร้างแคมเปญ/ต้นแบบ/Medusa campaign, ไม่ lock)
+    (a) `starts_at` คงความหมายเดิม: `null` หรือไม่ส่ง → ผ่าน (`.nullish()`) และสร้าง Medusa campaign ที่ `starts_at: null` = เริ่มทันทีเมื่อ `active` (กฎข้อ 10); `ends_at` บังคับ —
+        `null`/ไม่ส่ง → 400; refine `starts_at < ends_at` (`validators.ts:51–54`) และ refine ของกฎข้อ 46 ตรวจหลังแปลงเป็น `Date` เหมือนเดิม
+    (b) ไม่แก้ฟอร์ม admin (ส่ง ISO `Z`/`null` อยู่แล้ว) — unit ที่ป้อน body ของฟอร์ม (มี `Date`) ให้ validator ตรงๆ ต้องแปลงเป็นรูปที่ส่งจริงก่อน (`JSON.parse(JSON.stringify(body))`)
+        เหมือน spec 05 กฎ 60b
+    (c) schema ใช้ร่วม: ย้าย `isoDateTime` จาก `src/api/admin/affiliate/validators.ts:16–18` ไป `src/lib/iso-datetime.ts` (export `isoDateTime`; ข้าง `src/lib/int4.ts` ที่ validator ทั้งสองใช้ร่วมอยู่แล้ว)
+        — group buy เป็นผู้ใช้จริงที่ 2 (CLAUDE.md ข้อ 3); affiliate import จากที่ใหม่โดยพฤติกรรมไม่เปลี่ยน (AC-398/AC-405 ผ่านโดยไม่แก้ test); ไฟล์นี้ import zod ของ
+        `@medusajs/framework/zod` จึง**ห้าม import จาก `src/admin/**`** (bundle ของ admin)
+
+### Acceptance criteria (GB-N8)
+- AC-406 (GB-N8, กฎข้อ 61) integration http เพิ่มใน `integration-tests/http/group-buy-campaigns.spec.ts` (describe ของการสร้าง — ใช้ `campaignInput`/`headers` เดิม):
+  (1) แต่ละค่า `0`, `1734567890000`, `true`, `""`, `"2026-12-19"`, `"2026-12-19T10:00:00"`, `"2026-12-19T10:00:00+0700"`, `{}` ที่ `starts_at` → **400** `invalid_data`
+      (red บน develop: `0`/ตัวเลข/`true` ได้ 200 วันเริ่ม 1970);
+  (2) ค่าชุดเดียวกัน **และ `null`** ที่ `ends_at` (`starts_at` เป็น `null` เพื่อไม่ให้ refine ข้ามช่องตอบ 400 แทน) → **400** (red บน develop: `null`/`0`/ตัวเลข/`true` ได้ 200 วันจบ 1970);
+  หลัง (1)–(2) `GET /admin/group-buy/campaigns` มี `count` เท่าก่อนยิง และ `listCampaigns` ของ Medusa promotion module ไม่มี campaign ใหม่;
+  (3) ค่าถูก: `starts_at: null` และไม่ส่ง `starts_at` → 200 และ Medusa campaign ที่ link มี `starts_at` เป็น `null`; ISO `Z` (`toISOString()`) และเวลาเดียวกันแบบ `+07:00` → 200
+      และ `starts_at`/`ends_at` ของ Medusa campaign เท่ากัน (ms เดียวกัน); ส่งครบแต่ `ends_at` ≤ `starts_at` → 400 เหมือนเดิม;
+  unit `src/admin/lib/__tests__/group-buy-form.unit.spec.ts` ทุกเคสที่เรียก `AdminCreateGroupBuyCampaign.safeParse` ผ่านด้วย body รูป JSON (กฎข้อ 61b) และเพิ่มเคสฟอร์มที่ช่องเริ่มว่าง (`starts_at: null`) ผ่าน validator;
+  unit/integration ของ AF-N6/AF-N7 (AC-398, AC-405) ผ่านโดยไม่แก้ค่าที่คาด หลังย้าย `isoDateTime` (กฎข้อ 61c); static: `src/api/admin/group-buy/validators.ts` และ `src/api/admin/affiliate/validators.ts`
+  ไม่มี `coerce.date` ใน schema ของ body (query `from`/`to` ของ summary คงเดิม); integration/e2e เดิมของ group buy admin (`group-buy-campaigns`, `group-buy-promotion-lock`,
+  `group-buy-admin-form`, `group-buy-admin-dates`, `admin-create-double-submit`) ยังผ่านใน CI
+
+### Test plan (GB-N8)
+| ระดับ | AC |
+|---|---|
+| integration http (`group-buy-campaigns.spec.ts`) | AC-406 (1)–(3) |
+| unit (`group-buy-form.unit.spec.ts`, affiliate unit เดิม) | AC-406 (unit, กฎข้อ 61b–c) |
+| e2e | ไม่มีใหม่ — e2e admin group buy เดิมผ่านใน CI |
+
+### Tasks (GB-N8)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| GB-N8 | `starts_at`/`ends_at` ใน body ของ `POST /admin/group-buy/campaigns` รับเฉพาะวันเวลา ISO มี offset (`starts_at` ยังรับ `null`) → ค่าอื่น 400; ย้าย `isoDateTime` ไป `src/lib/iso-datetime.ts` (กฎข้อ 61) | `src/lib/iso-datetime.ts` (ใหม่), `src/api/admin/group-buy/validators.ts`, `src/api/admin/affiliate/validators.ts` (import), `integration-tests/http/group-buy-campaigns.spec.ts`, `src/admin/lib/__tests__/group-buy-form.unit.spec.ts` | S (~10 LOC + ~80 test) | AC-406 | — | — (ไม่แก้ฟอร์ม) | `affiliate/validators.ts` (ไฟล์เดียวกับ AF-N7 ที่ merge แล้ว; ถ้า `feature/xendit-payout` แตะไฟล์นี้ ให้ใช้ `isoDateTime` จากที่ใหม่ตอน sync) |
+
+### Open questions (GB-N8)
+none
+
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
   และต้นแบบ `GBT-*` ยังแก้ได้ (มีผลเฉพาะกลุ่มใหม่ — Q5): (ก) **[Recommended]** ตามนี้ — middleware กัน admin route (ADR-026 ทางเลือก 1) ~70 LOC;

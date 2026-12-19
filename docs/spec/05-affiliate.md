@@ -959,7 +959,7 @@ Out of scope: query `from`/`to` ของ `GET /admin/affiliate/summary` (`valid
 | AF-N7 | ☑ — `starts_at`/`ends_at`/`period_from`/`period_to` ใน body ของ admin affiliate รับเฉพาะวันเวลา ISO มี offset → ค่าอื่น 400 (กฎ 60) | `src/api/admin/affiliate/validators.ts`, `integration-tests/http/affiliate-admin-dates.spec.ts` (ใหม่), `src/admin/lib/__tests__/affiliate-{program-form,payout}.unit.spec.ts` | S | AC-405 | — | — (ไม่แก้ฟอร์ม) | — |
 
 ### Open questions (AF-N7)
-- **Q-AFN7-1** (ไม่ block AF-N7) `POST`/แก้แคมเปญ group buy ของ admin (`src/api/admin/group-buy/validators.ts:30–31`) ใช้ `z.coerce.date()` เหมือนกัน → `ends_at: 0`/`true` ผ่านเป็น 1970
+- ~~**Q-AFN7-1**~~ ✅ **owner ตอบ (ก) 2026-12-19** → GB-N8 (spec 04 กฎข้อ 61, AC-406); คำถามเดิม: (ไม่ block AF-N7) `POST`/แก้แคมเปญ group buy ของ admin (`src/api/admin/group-buy/validators.ts:30–31`) ใช้ `z.coerce.date()` เหมือนกัน → `ends_at: 0`/`true` ผ่านเป็น 1970
   และ `starts_at: 0` ได้วันเริ่ม 1970 (`starts_at` เป็น `.nullish()` — `null`/ไม่ส่งผ่านโดยไม่ coerce และส่งต่อเป็นวันเริ่มของ Medusa campaign ซึ่ง nullable — ต้องคงไว้) ทางเลือก: (ก) **[แนะนำ]** task follow-up spec 04 ใช้กฎเดียวกับกฎ 60 โดย `starts_at` รับ ISO หรือ `null`
   (~10 LOC + เคส integration); (ข) คงไว้ (admin เท่านั้น ฟอร์มส่ง ISO)
 
