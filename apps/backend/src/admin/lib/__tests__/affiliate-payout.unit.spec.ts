@@ -58,7 +58,10 @@ describe("toPayoutBody", () => {
   it("sends the Dates from DatePicker and passes the AF-5 validator", () => {
     const result = toPayoutBody(form)
     expect(result).toEqual({ body: form })
-    expect(AdminCreatePayout.safeParse("body" in result && result.body).success).toBe(true)
+    // AF-N7 (spec 05 กฎ 60b): validator รับเฉพาะ string วันเวลา ISO — Date ผ่าน JSON ก่อน เหมือนที่ sdk.client.fetch ส่งจริง
+    const sent = JSON.parse(JSON.stringify("body" in result && result.body))
+    expect(sent.period_from).toEqual("2026-08-31T17:00:00.000Z")
+    expect(AdminCreatePayout.safeParse(sent).success).toBe(true)
   })
 
   it("requires an affiliate", () => {

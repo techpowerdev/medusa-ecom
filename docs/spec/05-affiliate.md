@@ -887,7 +887,7 @@ Out of scope: lock ของการลบโปรแกรม (ลบได�
 
 ## Follow-up AF-N6 (2026-12-19 — `expected_updated_at` ที่ไม่ใช่วันเวลาได้ 409 แทน 400)
 Status: draft (session หลักเปิด 2026-12-19 จาก qa/review ของ AF-N5 #858 — base `develop`) · ต่อจากกฎ 58, AC-393 (AC-398 สงวนไว้ — สูงกว่าทุก branch ณ วันเปิด:
-develop AC-393, `feature/xendit-payout` AC-397; feature branch ใช้ AC-399 ขึ้นไป)
+develop AC-393, `feature/xendit-payout` AC-397; ~~feature branch ใช้ AC-399 ขึ้นไป~~ — ล้าสมัย: เลข AC ล่าสุดดูหัวข้อ "Follow-up AF-N7")
 ที่มา: `AdminUpdateAffiliateProgram` ใช้ `expected_updated_at: z.coerce.date().optional()` (`src/api/admin/affiliate/validators.ts`, zod 4.6.7) — coerce เรียก `new Date(value)`
 จึงรับ `null`/`0`/`false` เป็น epoch (`1970-01-01T00:00:00.000Z`) และตัวเลขใดๆ เป็นวันที่ → step `update-affiliate-program` เทียบไม่ตรง `updated_at` → **409** `AFFILIATE_PROGRAM_CHANGED`
 (บอกผู้เรียกว่า "มีคนแก้ไปแล้ว" ทั้งที่ส่งค่าผิดรูป) แทน 400; string วันที่ล้วนที่ `new Date` parse ได้ (เช่น `"2026-12-19"`) ก็ได้ 409 เช่นกัน มีแค่ `""`/string ที่ parse ไม่ได้ (และ object) ที่ได้ 400 อยู่แล้ว (AC-392 (4) ทดสอบแค่ `"not-a-date"`)
@@ -943,7 +943,7 @@ Out of scope: query `from`/`to` ของ `GET /admin/affiliate/summary` (`valid
         เพราะ validator ไม่รับ object `Date` อีก (HTTP JSON ไม่มี `Date`)
 
 ### Acceptance criteria (AF-N7)
-- ☐ AC-405 (AF-N7, กฎ 60) integration http ใหม่ `integration-tests/http/affiliate-admin-dates.spec.ts`: แต่ละค่า `null`, `0`, `1734567890000`, `true`, `""`, `"2026-12-19"`,
+- ☑ AC-405 (AF-N7, กฎ 60) integration http ใหม่ `integration-tests/http/affiliate-admin-dates.spec.ts`: แต่ละค่า `null`, `0`, `1734567890000`, `true`, `""`, `"2026-12-19"`,
   `"2026-12-19T10:00:00"`, `"2026-12-19T10:00:00+0700"`, `{}` →
   (1) สร้างโปรแกรมโดยใส่ค่านั้นที่ `starts_at` (และอีกรอบที่ `ends_at`) → **400** และ `GET /admin/affiliate/programs` ไม่มีโปรแกรมใหม่ (red บน develop: `starts_at` = `null`/`0`/ตัวเลข/`true` ได้ 200 window เริ่ม 1970; ช่อง `ends_at` บางค่าได้ 400 จาก refine ข้ามช่องอยู่แล้ว — ยัง assert ครบทุกค่า);
   (2) แก้โปรแกรมที่มีอยู่ด้วย `{ starts_at: <ค่า> }` (และ `{ ends_at: <ค่า> }`) → **400** และ `starts_at`/`ends_at`/`updated_at` ใน DB คงเดิม;
@@ -956,7 +956,7 @@ Out of scope: query `from`/`to` ของ `GET /admin/affiliate/summary` (`valid
 ### Tasks (AF-N7)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| AF-N7 | ☐ — `starts_at`/`ends_at`/`period_from`/`period_to` ใน body ของ admin affiliate รับเฉพาะวันเวลา ISO มี offset → ค่าอื่น 400 (กฎ 60) | `src/api/admin/affiliate/validators.ts`, `integration-tests/http/affiliate-admin-dates.spec.ts` (ใหม่), `src/admin/lib/__tests__/affiliate-{program-form,payout}.unit.spec.ts` | S | AC-405 | — | — (ไม่แก้ฟอร์ม) | — |
+| AF-N7 | ☑ — `starts_at`/`ends_at`/`period_from`/`period_to` ใน body ของ admin affiliate รับเฉพาะวันเวลา ISO มี offset → ค่าอื่น 400 (กฎ 60) | `src/api/admin/affiliate/validators.ts`, `integration-tests/http/affiliate-admin-dates.spec.ts` (ใหม่), `src/admin/lib/__tests__/affiliate-{program-form,payout}.unit.spec.ts` | S | AC-405 | — | — (ไม่แก้ฟอร์ม) | — |
 
 ### Open questions (AF-N7)
 - **Q-AFN7-1** (ไม่ block AF-N7) `POST`/แก้แคมเปญ group buy ของ admin (`src/api/admin/group-buy/validators.ts:30–31`) ใช้ `z.coerce.date()` เหมือนกัน → `ends_at: 0`/`true` ผ่านเป็น 1970
