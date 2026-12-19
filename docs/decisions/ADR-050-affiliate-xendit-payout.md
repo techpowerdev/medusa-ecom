@@ -77,6 +77,7 @@ entry กลับมาถอนได้, แอดมินแก้ข้อ
 - **เงื่อนไขก่อน merge `feature/xendit-payout` → develop**: XP-11 (manual, owner มีบัญชีแล้ว) ทดสอบกับ Xendit test mode จริง — โอน THB เข้าบัญชีธนาคาร + PromptPay เบอร์มือถือ/เลขบัตร,
   webhook จริง, ยืนยัน field บังคับ/รหัสธนาคาร/`routing_type` และอายุ idempotency key (≥ `XENDIT_RESEND_WINDOW`) — ผลต่างจาก mock ต้องแก้ใน PR ก่อน merge; และเพิ่ม go-live checklist "โอนจริงยอดต่ำสุด 1 รายการ"
   (ใช้ id `XP-11` เพราะ `TASK_ID` ของ `e2e/support/evidence-rules.ts` ไม่รับ `XP-M1` — review #842)
+- ภาคผนวก (2026-12-19): ประตูก่อน merge ทั้งหมดอยู่ที่กฎ 21 ของ spec 12 — นอกจาก XP-11 ต้องมี XP-N5 (กันส่งซ้ำหลัง 409) และ XP-N8 (ttl ของ lock ที่ครอบเวลาเรียก Xendit — owner Q-XP-9 = ก)
 
 ## ผลที่ตามมา
 + ทาง manual เดิม (draft → mark paid / cancel) ไม่เปลี่ยน; ทางใหม่ใช้ `affiliate_payout` ตัวเดิม → portal/รายงานเห็นรายการเดียวกัน
