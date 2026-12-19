@@ -72,7 +72,7 @@ affiliate ถอนค่าคอมเอง → แอดมินอนุ�
 | XP-8b | admin ตาราง Payouts Approve/Reject + mock ใน CI e2e | XP-5a, XP-5b | ✓ | ☑ |
 | XP-9 | portal การ์ดถอน + สถานะไทย | XP-4, XP-6a, XP-8b | ✓ | ☑ |
 | XP-N2 | e2e AC-387 ข้อย่อย approve/webhook จริง แทนการตั้งสถานะใน DB — follow-up จาก XP-9 (#857) | XP-6a, XP-8b | ✓ | ☐ |
-| XP-10 | `production.md` Xendit + runbook resolve + go-live ข้อใหม่ | XP-7, XP-3b | — | ☐ |
+| XP-10 | `production.md` Xendit + runbook resolve + go-live ข้อใหม่ | XP-7, XP-3b | — | ☑ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop) | XP-1..10, Q-XP-1 | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
