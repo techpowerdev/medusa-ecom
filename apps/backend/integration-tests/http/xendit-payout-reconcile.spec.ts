@@ -84,7 +84,8 @@ medusaIntegrationTestRunner({
         })
         .then((r) => ({ status: r.status as number, data: r.data }))
 
-    const job = (deltaMs: number) => reconcileXenditPayouts(getContainer(), new Date(Date.now() + deltaMs))
+    const job = (deltaMs: number, options?: { batch?: number }) =>
+      reconcileXenditPayouts(getContainer(), new Date(Date.now() + deltaMs), options)
 
     /** affiliate active + entry ฿300 + ฿250 + reversed −฿20 + ค่าธรรมเนียม 15 → ขอถอน ฿530 สุทธิ ฿515 */
     const seedRequested = async (code = "ann") => {
@@ -161,6 +162,14 @@ medusaIntegrationTestRunner({
       })
       return row as Record<string, any>
     }
+
+    /** XP-N8: แยกจาก payoutRow — test เดิมเทียบ payoutRow ก่อน/หลัง job (job เขียน field นี้ทุกรอบ) */
+    const checkedAt = async (id: string) =>
+      (
+        await getContainer()
+          .resolve(ContainerRegistrationKeys.QUERY)
+          .graph({ entity: "affiliate_payout", fields: ["reconcile_checked_at"], filters: { id } })
+      ).data[0]?.reconcile_checked_at as Date | string | null
 
     const createsOf = async (payoutId: string) => (await getMock().stats()).creates[payoutId] ?? 0
 
@@ -255,6 +264,70 @@ medusaIntegrationTestRunner({
         expect(stuck).toHaveLength(1)
         expect(stuck[0].data).toEqual(expect.objectContaining({ payout_id: payoutId, affiliate_id: affiliate.id, reason: "stuck" }))
         expect(await payoutRow(payoutId)).toEqual(expect.objectContaining({ status: "processing", xendit_status: "ROUTING" }))
+      })
+    })
+
+    describe("job: คิวไม่ค้างที่หัว (XP-N8 กฎ 29)", () => {
+      it("AC-400: A, B GET ล้มทุกรอบ + batch 2 → รอบ 2 ถึง C (reconcile_checked_at null มาก่อน) และ A, B ถูกตรวจซ้ำรอบ 3", async () => {
+        // สร้าง A, B ก่อน C: updated_at และ id ของ A, B เก่ากว่า C — โค้ดเดิม (updated_at ASC) วนอยู่ที่ A, B
+        const ids: string[] = []
+        for (const code of ["xpa", "xpb"]) {
+          const { payoutId } = await seedProcessing(code)
+          // id ที่ mock ไม่มี → GET ได้ 404 ทุกครั้ง (fetchXenditPayoutStep throw ก่อนเขียน)
+          await service.updateAffiliatePayouts({ id: payoutId, xendit_payout_id: `po-missing-${code}` })
+          ids.push(payoutId)
+        }
+        const [a, b] = ids
+        const c = (await seedProcessing("xpc")).payoutId
+        await getMock().setStatus((await payoutRow(c)).xendit_payout_id as string, "SUCCEEDED", { webhook: false })
+
+        await expect(job(15 * MINUTE, { batch: 2 })).resolves.toBeUndefined()
+        // batch 2 ถูกใช้ไปกับ A, B → C ยังไม่ถูกตรวจ
+        expect((await payoutRow(c)).status).toBe("processing")
+        expect(await checkedAt(c)).toBeNull()
+        const round1 = { a: await checkedAt(a), b: await checkedAt(b) }
+        expect(round1.a).toBeTruthy()
+        expect(round1.b).toBeTruthy()
+
+        await expect(job(30 * MINUTE, { batch: 2 })).resolves.toBeUndefined()
+        expect((await payoutRow(c)).status).toBe("paid")
+
+        await expect(job(45 * MINUTE, { batch: 2 })).resolves.toBeUndefined()
+        for (const [id, before] of [[a, round1.a], [b, round1.b]] as const) {
+          expect((await payoutRow(id)).status).toBe("processing")
+          expect(new Date((await checkedAt(id))!).getTime()).toBeGreaterThan(new Date(before!).getTime())
+        }
+      })
+
+      it("AC-400: stuck ไล่ทุกแถว — processing > 48 ชม. 3 รายการ + batch 2 → alert 3 รายการในรอบเดียว (รอบถัดไปไม่เพิ่ม)", async () => {
+        const ids: string[] = []
+        for (const code of ["xpd", "xpe", "xpf"]) {
+          const { payoutId } = await seedProcessing(code)
+          await getMock().setStatus((await payoutRow(payoutId)).xendit_payout_id as string, "ROUTING", { webhook: false })
+          ids.push(payoutId)
+        }
+
+        await job(49 * HOUR, { batch: 2 })
+        for (const id of ids) {
+          expect(await alertsOf(id, "stuck")).toHaveLength(1)
+        }
+        await job(50 * HOUR, { batch: 2 })
+        for (const id of ids) {
+          expect(await alertsOf(id, "stuck")).toHaveLength(1)
+        }
+      })
+
+      it("AC-400: GET /affiliate/me/payouts ไม่มี key reconcile_checked_at", async () => {
+        const { headers, payoutId } = await seedProcessing()
+        await job(15 * MINUTE)
+        expect(await checkedAt(payoutId)).toBeTruthy()
+
+        const res = await call(api.get("/affiliate/me/payouts", { headers }))
+        expect(res.status).toBe(200)
+        expect(res.data.payouts.length).toBeGreaterThan(0)
+        for (const p of res.data.payouts) {
+          expect(p).not.toHaveProperty("reconcile_checked_at")
+        }
       })
     })
 

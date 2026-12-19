@@ -20,7 +20,7 @@ import {
 import AffiliateModuleService from "../../modules/affiliate/service"
 import { getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
 import { withdrawalLockKey } from "./affiliate-withdrawal"
-import { sendXenditPayoutStep, type SendXenditPayoutResult } from "./approve-affiliate-withdrawal"
+import { sendXenditPayoutStep, type SendXenditPayoutResult, XENDIT_PAYOUT_LOCK_TTL_S } from "./approve-affiliate-withdrawal"
 import { alertXenditPayout, applyXenditPayoutStatusWorkflow, setXenditPayoutStatusStep } from "./apply-xendit-payout-status"
 
 // spec 12 XP-7 (กฎ 12c, 16b, 16c; ADR-050 D5): ส่ง create ซ้ำของ payout ที่ผลไม่แน่ชัด (job เท่านั้น) ภายในเพดาน + resolve ของแอดมิน
@@ -204,8 +204,8 @@ export const resendXenditPayoutWorkflow = createWorkflow(
     const affiliateId = getAffiliatePayoutAffiliateStep({ id: input.id })
     const affiliateKey = transform({ affiliateId }, ({ affiliateId }) => withdrawalLockKey(affiliateId))
     const paidKey = transform({ input }, ({ input }) => payoutPaidLockKey(input.id))
-    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
-    acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
+    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: XENDIT_PAYOUT_LOCK_TTL_S }).config({ name: "acquire-affiliate-payout-lock" })
+    acquireLockStep({ key: paidKey, timeout: 5, ttl: XENDIT_PAYOUT_LOCK_TTL_S }).config({ name: "acquire-affiliate-payout-paid-lock" })
 
     const check = checkXenditResendStep(input)
     const sent = when("resend-xendit-payout-send", { check }, ({ check }) => check === "send").then(() =>
@@ -303,8 +303,8 @@ export const resolveXenditPayoutWorkflow = createWorkflow(
     const affiliateId = getAffiliatePayoutAffiliateStep({ id: input.id })
     const affiliateKey = transform({ affiliateId }, ({ affiliateId }) => withdrawalLockKey(affiliateId))
     const paidKey = transform({ input }, ({ input }) => payoutPaidLockKey(input.id))
-    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
-    acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
+    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: XENDIT_PAYOUT_LOCK_TTL_S }).config({ name: "acquire-affiliate-payout-lock" })
+    acquireLockStep({ key: paidKey, timeout: 5, ttl: XENDIT_PAYOUT_LOCK_TTL_S }).config({ name: "acquire-affiliate-payout-paid-lock" })
 
     validateXenditResolvableStep(
       transform({ input }, ({ input }) => ({
