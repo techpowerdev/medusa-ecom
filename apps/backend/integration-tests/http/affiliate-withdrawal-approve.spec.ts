@@ -385,6 +385,71 @@ medusaIntegrationTestRunner({
       })
     })
 
+    // XP-N14 (AC-412, กฎ 37d): เพดานของปลายทางที่จะโอน ตรวจใต้ lock ก่อนเขียน — เกิน → คง requested ไม่เรียก Xendit
+    describe("เพดานยอดสุทธิตามปลายทาง (AC-412)", () => {
+      const PROMPTPAY_INFO = {
+        bank_name: "PromptPay",
+        account_type: "MOBILE_NO",
+        account_number: "0812345678",
+        account_name: ACCOUNT_NAME,
+      }
+
+      it("PromptPay สุทธิ ฿1,000,000 → แอดมินเปลี่ยนเป็นธนาคาร → approve 400 ABOVE_MAXIMUM (คง requested, ไม่เรียก Xendit); เปลี่ยนกลับ → 200 processing", async () => {
+        expect((await call(api.post("/admin/affiliate/settings", { withdrawal_fee: "15" }, { headers: admin }))).status).toBe(200)
+        const ann = await service.createAffiliates({
+          email: "ann@example.com",
+          name: "ann",
+          code: "ann",
+          status: "active",
+          payout_info: PROMPTPAY_INFO,
+        })
+        await service.createAffiliateCommissionEntries([
+          {
+            affiliate_id: ann.id,
+            program_id: "affprog_xp5a",
+            order_id: "o1",
+            line_item_id: "o1_line",
+            amount: "1000015" as unknown as number,
+            currency: "thb",
+            status: "approved" as const,
+          },
+        ])
+        const headers = affiliateHeaders(getContainer(), ann.id)
+        const requested = await call(
+          api.post("/affiliate/me/withdrawals", { expected_amount: "1000015", expected_fee: "15" }, { headers })
+        )
+        expect(requested.status).toBe(200)
+        const payoutId = requested.data.payout.id as string
+
+        const setInfo = async (payout_info: Record<string, unknown>) =>
+          expect(
+            (await call(api.post(`/admin/affiliate/affiliates/${ann.id}`, { payout_info }, { headers: admin }))).status
+          ).toBe(200)
+
+        await setInfo(BANK_INFO)
+        const res = await approve(payoutId)
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM")
+        expect(res.data.message).toContain("700000")
+        expectNoPii(res.data)
+
+        const detail = await call(api.get(`/admin/affiliate/payouts/${payoutId}`, { headers: admin }))
+        expect(detail.status).toBe(200)
+        expect(detail.data.payout).toEqual(
+          expect.objectContaining({ status: "requested", destination: null, approved_at: null })
+        )
+        expect((await getMock().stats()).creates[payoutId] ?? 0).toBe(0)
+
+        await setInfo(PROMPTPAY_INFO)
+        const ok = await approve(payoutId)
+        expect(ok.status).toBe(200)
+        const row = await payoutRow(payoutId)
+        expect(row.status).toBe("processing")
+        expect(MathBN.eq(row.net_amount, "1000000")).toBe(true)
+        expect((await getMock().stats()).creates[payoutId]).toBe(1)
+      })
+    })
+
     // review #854: สองทางที่กันไม่ให้คืน requested หลังคำสั่งโอนถึง Xendit แล้ว (คืน requested → reject → entry คืน → ถอน/จ่ายซ้ำ)
     describe("หลัง Xendit รับคำสั่งแล้ว ห้ามย้อนกลับเป็น requested (กฎ 11, 12)", () => {
       it("บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400", async () => {

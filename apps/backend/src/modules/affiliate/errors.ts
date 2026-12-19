@@ -14,7 +14,7 @@ export const AFFILIATE_CODE_RESERVED = "AFFILIATE_CODE_RESERVED"
 export const AFFILIATE_WITHDRAWAL_UNAVAILABLE = "AFFILIATE_WITHDRAWAL_UNAVAILABLE"
 // กฎ 7: payout_info ยังไม่พร้อมโอนผ่าน Xendit
 export const AFFILIATE_PAYOUT_INFO_REQUIRED = "AFFILIATE_PAYOUT_INFO_REQUIRED"
-// กฎ 4: ยอดขอถอน < ฿500 / ยอดสุทธิ > 2,000,000
+// กฎ 4, 37: ยอดขอถอน < ฿500 / ยอดสุทธิ > เพดานของชนิดปลายทาง (`maximumNetFor` — ธนาคาร 700,000 / PromptPay 2,000,000)
 export const AFFILIATE_WITHDRAWAL_BELOW_MINIMUM = "AFFILIATE_WITHDRAWAL_BELOW_MINIMUM"
 export const AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM = "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM"
 // 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 5: มีคำขอ requested/processing ค้าง / ยอดหรือค่าธรรมเนียมเปลี่ยนจากที่แสดง
@@ -53,6 +53,8 @@ export const PAYOUT_NOT_REJECTABLE_MESSAGE = "Only requested withdrawals can be 
 export const AFFILIATE_NOT_ACTIVE_MESSAGE = "Affiliate is not active"
 export const AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE = "Payout information is not ready for transfer"
 export const AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE = "Withdrawals are not available"
+// XP-N14 กฎ 37d: approve เกินเพดานของปลายทางที่จะโอน — ตามด้วยเพดาน (เช่น "700000")
+export const PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX = "Net amount exceeds the transfer limit of this destination: "
 
 /**
  * FetchError ของ JS SDK 2.23.1 เก็บเฉพาะ `message` (ไม่มี `code` ของ body) หน้า admin จึงหารหัสจากข้อความ (ตารางนี้) แล้วแสดงข้อความ i18n ตามรหัส
@@ -65,4 +67,5 @@ export const PAYOUT_ACTION_ERROR_MESSAGES: readonly { code: string; message: str
   { code: AFFILIATE_NOT_ACTIVE, message: AFFILIATE_NOT_ACTIVE_MESSAGE },
   { code: AFFILIATE_PAYOUT_INFO_REQUIRED, message: AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE },
   { code: AFFILIATE_WITHDRAWAL_UNAVAILABLE, message: AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE },
+  { code: AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM, message: PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX, prefix: true },
 ]

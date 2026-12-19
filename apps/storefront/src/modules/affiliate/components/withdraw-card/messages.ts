@@ -62,7 +62,8 @@ export const withdrawNoticeMessage = (reason: WithdrawNoticeReason, q: PortalWit
     : reason === "payout_info"
       ? "ยังไม่มีข้อมูลบัญชีรับเงินที่พร้อมโอน กรุณาติดต่อร้านเพื่อเพิ่มข้อมูลบัญชี"
       : reason === "above_maximum"
-        ? WITHDRAW_ERROR_MESSAGES.above_maximum
+        ? // XP-N14 กฎ 37f: เพดานตามชนิดปลายทางจาก maximum_net ของ API (ไม่ hard-code); error จาก POST คงข้อความเดิมไม่มีตัวเลข
+          `ยอดสุทธิเกินเพดานการโอนต่อครั้งของบัญชีนี้ (สูงสุด ${formatMoney(q.maximum_net, q.currency_code)}) กรุณาติดต่อร้าน`
         : `ถอนได้เมื่อยอดถึงขั้นต่ำ ${formatMoney(q.minimum, q.currency_code)}`
 
 const NBSP = "\u00a0"

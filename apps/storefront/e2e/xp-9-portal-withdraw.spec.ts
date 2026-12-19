@@ -2,7 +2,7 @@ import { APIRequestContext, Page } from "@playwright/test"
 import crypto from "node:crypto"
 import { Client } from "pg"
 
-import { WITHDRAW_ERROR_MESSAGES } from "../src/modules/affiliate/components/withdraw-card/messages"
+import { formatMoney, WITHDRAW_ERROR_MESSAGES } from "../src/modules/affiliate/components/withdraw-card/messages"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/medusa"
@@ -48,22 +48,22 @@ async function createProgram(request: APIRequestContext, admin: Headers) {
   return program.id as string
 }
 
-/** affiliate active + payout_info ธนาคารที่พร้อมโอน (กฎ 7) เมื่อ `ready` */
+const BANK_INFO = { bank_name: "กสิกรไทย", account_name: "E2E XP-9", account_number: BANK_ACCOUNT, bank_code: "TH_KKB" }
+
+/** affiliate active + payout_info ที่พร้อมโอน (กฎ 7 — ค่าเริ่มต้นธนาคาร) เมื่อ `ready` */
 async function affiliateWithBalance(
   request: APIRequestContext,
   admin: Headers,
   programId: string,
   amounts: string[],
-  { ready = true }: { ready?: boolean } = {}
+  { ready = true, payoutInfo = BANK_INFO }: { ready?: boolean; payoutInfo?: Record<string, string> } = {}
 ) {
   const who = await createActiveAffiliate(request, admin, { prefix: "e2e-xp9" })
   if (ready) {
     await ok(
       await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${who.id}`, {
         headers: admin,
-        data: {
-          payout_info: { bank_name: "กสิกรไทย", account_name: "E2E XP-9", account_number: BANK_ACCOUNT, bank_code: "TH_KKB" },
-        },
+        data: { payout_info: payoutInfo },
       }),
       "ตั้งข้อมูลรับเงิน"
     )
@@ -338,7 +338,7 @@ test("AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้
 test.describe("XP-N7 เพดานยอดสุทธิ", () => {
   test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-N7" } })
 
-  test("AC-397: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (สุทธิ ฿2,000,085 เกินเพดาน ฿2,000,000) → notice above_maximum แทนปุ่ม", async ({
+  test("AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม", async ({
     page,
     request,
     step,
@@ -356,7 +356,9 @@ test.describe("XP-N7 เพดานยอดสุทธิ", () => {
       await page.goto(`/${CC}/affiliate/payouts`)
       await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿2,000,100")
       await expect(notice).toHaveAttribute("data-reason", "above_maximum")
-      await expect(notice).toHaveText(WITHDRAW_ERROR_MESSAGES.above_maximum)
+      // XP-N14 กฎ 37f: เพดานของบัญชีธนาคารจาก maximum_net ของ API
+      await expect(notice).toContainText(formatMoney("700000", "thb"))
+      await expect(notice).not.toHaveText(WITHDRAW_ERROR_MESSAGES.above_maximum)
       await expectThai(page, ["affiliate-withdraw-notice"])
       await expect(card.getByTestId("affiliate-withdraw-button")).toHaveCount(0)
       await noHorizontalOverflow(page)
@@ -386,6 +388,31 @@ test.describe("XP-N7 เพดานยอดสุทธิ", () => {
       await expect(card).not.toContainText(/[-−]฿/)
       await expect(card.getByTestId("affiliate-withdraw-net")).toHaveCount(0)
       await noHorizontalOverflow(page)
+    })
+  })
+})
+
+// XP-N14 (spec 12 กฎ 37, AC-413): เพดานตามชนิดปลายทาง — PromptPay 2,000,000 (ธนาคาร 700,000 อยู่ในข้อ AC-397 ด้านบน)
+test.describe("XP-N14 เพดานตามชนิดปลายทาง", () => {
+  test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-N14" } })
+
+  test("AC-413: PromptPay MOBILE_NO ยอด ฿1,000,000 ค่าธรรมเนียม 15 → มีปุ่มถอน ไม่มี notice", async ({ page, request, step, evidence }) => {
+    const admin = await adminHeaders(request)
+    await setFee(request, admin)
+    const programId = await createProgram(request, admin)
+    const ann = await affiliateWithBalance(request, admin, programId, ["1000000"], {
+      payoutInfo: { bank_name: "PromptPay", account_type: "MOBILE_NO", account_number: "0812345678", account_name: "E2E XP-9" },
+    })
+    const card = page.getByTestId("affiliate-withdraw-card")
+
+    await step("เข้า Payouts (375) → ยอดสุทธิ ฿999,985 ต่ำกว่าเพดาน PromptPay → ปุ่มถอน ไม่ล้นแนวนอน", async () => {
+      await login(page, ann)
+      await page.goto(`/${CC}/affiliate/payouts`)
+      await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿1,000,000")
+      await expect(card.getByTestId("affiliate-withdraw-button")).toBeVisible()
+      await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveCount(0)
+      await noHorizontalOverflow(page)
+      await evidence("01-promptpay-1m-withdraw-button-375")
     })
   })
 })
@@ -428,7 +455,8 @@ test.describe("XP-N9 dialog ถอนเมื่อถอนไม่ได้�
       await submit.click()
       await expect(dialog.getByTestId("affiliate-withdraw-error")).toHaveText(WITHDRAW_ERROR_MESSAGES.amount_changed, { timeout: 30_000 })
       await expect(confirmNotice).toHaveAttribute("data-reason", "above_maximum")
-      await expect(confirmNotice).toHaveText(WITHDRAW_ERROR_MESSAGES.above_maximum)
+      // XP-N14 กฎ 37f: notice ใน dialog บอกเพดานของบัญชีธนาคาร (ข้อความเดียวกับการ์ด)
+      await expect(confirmNotice).toContainText(formatMoney("700000", "thb"))
       await expect(confirmNotice).toHaveText(THAI)
       await expect(dialog.getByTestId("affiliate-withdraw-confirm-amount")).toHaveText("฿2,000,530")
       await expect(dialog.getByTestId("affiliate-withdraw-confirm-net")).toHaveCount(0)

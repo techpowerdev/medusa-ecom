@@ -327,6 +327,53 @@ test("AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตา�
   })
 })
 
+// XP-N14 (spec 12 กฎ 37d–e, AC-414): approve เกินเพดานของปลายทาง → toast ข้อความ i18n ที่แทรกเพดาน และแถวยัง requested
+test.describe("XP-N14 เพดานตามปลายทาง", () => {
+  test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-N14" } })
+
+  test("AC-414: คำขอ PromptPay สุทธิ ฿1,000,000 → เปลี่ยนข้อมูลรับเงินเป็นธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested", async ({
+    page,
+    request,
+    step,
+    evidence,
+  }) => {
+    test.setTimeout(120_000)
+    const admin = await adminHeaders(request)
+    const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-xp8b" })
+    const promptpay = await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${affiliate.id}`, {
+      headers: admin,
+      data: {
+        payout_info: { bank_name: "PromptPay", account_name: "E2E XP8B", account_number: "0812345678", account_type: "MOBILE_NO" },
+      },
+    })
+    expect(promptpay.status(), "ตั้งข้อมูลรับเงิน PromptPay").toBe(200)
+    const payoutId = await insertXenditPayout(affiliate.id, { status: "requested", amount: "1000015", fee: "15", periodDays: 30 })
+    await setBankPayoutInfo(request, admin, affiliate.id)
+    const row = page.getByTestId("affiliate-payouts-table").getByRole("row").filter({ hasText: payoutId })
+    const dialog = page.getByRole("alertdialog")
+    const posts = countPosts(page, `/admin/affiliate/payouts/${payoutId}/approve`)
+    // ข้อความที่คาดสร้างจาก i18n + เพดานธนาคาร (ไม่ใช่ข้อความดิบของ API — CORE-83 D1)
+    const expected = en("payouts.errors.aboveMaximum").replace("{{code}}", "700000")
+    const raw = "Net amount exceeds the transfer limit of this destination: 700000"
+    expect(expected).not.toBe(raw)
+
+    await step("Approve → ยืนยัน → toast เกินเพดาน, แถวยัง requested, ไม่ส่งคำสั่งโอน", async () => {
+      await openPayouts(page)
+      await (await rowAction(row, TRIGGER, en("payouts.approve"))).click()
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole("button", { name: en("approvePrompt.confirm") }).click()
+      await expect(page.locator("[data-sonner-toast]").filter({ hasText: expected })).toBeVisible({ timeout: 30_000 })
+      await expect(page.locator("[data-sonner-toast]").filter({ hasText: raw })).toHaveCount(0)
+      await expect(row.getByTestId("affiliate-payout-status")).toHaveText(en("payouts.status.requested"))
+      expect(posts).toHaveLength(1)
+      const payout = await payoutOf(request, admin, payoutId)
+      expect(payout.status).toBe("requested")
+      expect(payout.destination).toBeNull()
+      await evidence("01-above-maximum-toast")
+    })
+  })
+})
+
 // D1 (qa XP-8b, spec 08 กฎ 45 / AC-46, AC-50; owner 2026-12-19 ใช้บรรทัดย่อยแทนคอลัมน์): ยอด 5–6 หลักทุกสถานะของ xendit
 // + งวด 45 วัน + failure_code ยาว ต้องไม่ทำตาราง Payouts ล้นแนวนอนที่ 1280 ทั้ง en และ th (บรรทัดย่อยไม่ขยายคอลัมน์)
 for (const lng of ["en", "th"] as const) {

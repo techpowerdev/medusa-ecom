@@ -20,6 +20,7 @@ import WithdrawCard from "./index"
 import {
   decimalLessThan,
   destinationText,
+  formatMoney,
   payoutFailureMessage,
   payoutStatusLabel,
   WITHDRAW_ERROR_MESSAGES,
@@ -134,7 +135,10 @@ describe("เพดานยอดสุทธิ (กฎ 26, AC-397)", () => {
     expect(withdrawNoticeReason(quote({ net_amount: "2000000.01" }))).toBe("above_maximum")
     expect(byTestId("affiliate-withdraw-button")).toBeNull()
     expect(byTestId("affiliate-withdraw-notice")?.dataset.reason).toBe("above_maximum")
-    expect(text("affiliate-withdraw-notice")).toBe("ยอดสุทธิเกินเพดานการโอนต่อครั้ง กรุณาติดต่อร้าน")
+    // XP-N14 กฎ 37f: ข้อความบอกเพดานจาก maximum_net ของ API
+    expect(text("affiliate-withdraw-notice")).toBe(
+      `ยอดสุทธิเกินเพดานการโอนต่อครั้งของบัญชีนี้ (สูงสุด ${formatMoney("2000000", "thb")}) กรุณาติดต่อร้าน`
+    )
     expect(byTestId("affiliate-withdraw-net")).toBeNull()
   })
 
@@ -155,6 +159,49 @@ describe("เพดานยอดสุทธิ (กฎ 26, AC-397)", () => {
 
   it("net_amount null (ต่ำกว่าขั้นต่ำจาก API) → below_minimum ไม่เทียบเพดาน", () => {
     expect(withdrawNoticeReason(quote({ amount: "10", net_amount: null }))).toBe("below_minimum")
+  })
+})
+
+// XP-N14 (AC-413, กฎ 37f, 26, 31, 33): notice above_maximum บอกเพดานตามชนิดปลายทางจาก maximum_net ของ API (ไม่ hard-code)
+describe("เพดานตามชนิดปลายทาง (AC-413)", () => {
+  it("maximum_net 700000 + net 700000.01 → notice above_maximum มีเพดาน ฿700,000 เป็นไทย และไม่ใช่ข้อความ error จาก POST", () => {
+    render(quote({ amount: "700015.01", maximum_net: "700000", net_amount: "700000.01" }))
+    expect(byTestId("affiliate-withdraw-button")).toBeNull()
+    const notice = byTestId("affiliate-withdraw-notice")
+    expect(notice?.dataset.reason).toBe("above_maximum")
+    expect(notice?.textContent).toContain(formatMoney("700000", "thb"))
+    expect(notice?.textContent).toMatch(THAI)
+    expect(notice?.textContent?.trim()).not.toBe(WITHDRAW_ERROR_MESSAGES.above_maximum)
+  })
+
+  it("maximum_net 700000 + net 700000 → ปุ่มแสดง", () => {
+    render(quote({ amount: "700015", maximum_net: "700000", net_amount: "700000" }))
+    expect(byTestId("affiliate-withdraw-button")).not.toBeNull()
+    expect(byTestId("affiliate-withdraw-notice")).toBeNull()
+  })
+
+  it("maximum_net 2000000 + net 2000000.01 → ข้อความมีเพดาน ฿2,000,000", () => {
+    render(quote({ amount: "2000015.01", maximum_net: "2000000", net_amount: "2000000.01" }))
+    expect(text("affiliate-withdraw-notice")).toContain(formatMoney("2000000", "thb"))
+  })
+
+  it("dialog (กฎ 31): notice ข้อความเดียวกับการ์ด; คู่ error above_maximum + notice above_maximum ไม่แสดง error (AC-407 (2))", async () => {
+    const over = { amount: "700015.01", maximum_net: "700000", net_amount: "700000.01" }
+    render(quote(over))
+    const cardText = text("affiliate-withdraw-notice")
+    act(() => root.unmount())
+    root = createRoot(container)
+
+    requestAffiliateWithdrawal.mockResolvedValue({ state: "error", reason: "above_maximum" })
+    render(quote({ maximum_net: "700000" }))
+    click("affiliate-withdraw-button")
+    await act(async () => byTestId("affiliate-withdraw-submit")!.click())
+    render(quote(over))
+    const notice = byTestId("affiliate-withdraw-confirm-notice")
+    expect(notice?.dataset.reason).toBe("above_maximum")
+    expect(notice?.textContent?.trim()).toBe(cardText)
+    expect(notice?.textContent).toContain(formatMoney("700000", "thb"))
+    expect(byTestId("affiliate-withdraw-error")).toBeNull()
   })
 })
 

@@ -195,6 +195,34 @@ describe("tools/xendit-mock (AC-375)", () => {
     expect(res.body).toMatchObject({ status: "FAILED", failure_code: "INSUFFICIENT_BALANCE" })
   })
 
+  // XP-N14 (AC-414, กฎ 37g): เพดานต่อรายการตาม routing_type_1 (สตางค์) — เกิน → 400 INVALID_VALUE_ERROR ไม่บันทึก แต่นับ create ของ key
+  it.each([
+    ["SWIFT", "KASITHBK", 70_000_000],
+    ["MOBILE_NO", "0812345678", 200_000_000],
+  ])("%s ยอดเท่าเพดาน → 200; เกิน 1 สตางค์ → 400 INVALID_VALUE_ERROR และไม่บันทึก", async (routingType, routingValue, max) => {
+    const body = (key: string, amount: number) => {
+      const b = payoutBody(key, "1234567890", amount) as Json
+      b.recipient.account_details.routing_type_1 = routingType
+      b.recipient.account_details.routing_value_1 = routingValue
+      return b
+    }
+    const ok = await create(`cap-ok-${routingType}`, body(`cap-ok-${routingType}`, max))
+    expect(ok.status).toBe(200)
+    expect((await mock.stats()).payouts).toBe(1)
+
+    const key = `cap-over-${routingType}`
+    const over = await create(key, body(key, max + 1))
+    expect(over.status).toBe(400)
+    expect(over.body).toEqual({
+      error_code: "INVALID_VALUE_ERROR",
+      message:
+        "The transfer amount requested is higher than the prescribed maximum for the region. Amend the transfer amount before retrying.",
+    })
+    const stats = await mock.stats()
+    expect(stats.payouts).toBe(1)
+    expect(stats.creates[key]).toBe(1)
+  })
+
   it.each(REQUIRED_PATHS)("ขาด field บังคับ %s → 400 API_VALIDATION_ERROR และไม่บันทึก", async (path) => {
     const res = await create("v-missing", mutate(path, undefined))
     expect(res.status).toBe(400)
