@@ -159,6 +159,11 @@ test("AC-386: แถว requested มี Approve & transfer/Reject ไม่ม�
     // XP-N6 (กฎ 27c, AC-396): ป้าย Fee/Net เป็น sr-only นำหน้าค่า (ความกว้างที่เห็นเท่าเดิม — D1 ด้านล่างยังตรวจไม่ล้น)
     await expect(row(payoutId).getByTestId("affiliate-payout-fee").locator(".sr-only")).toHaveText(en("payouts.columns.fee"))
     await expect(row(payoutId).getByTestId("affiliate-payout-net").locator(".sr-only")).toHaveText(en("payouts.columns.net"))
+    // N1 (qa #870): Chrome ใช้ title เป็นชื่อของ span → screen reader อ่านซ้ำกับ sr-only; role="presentation" ตัด node นั้นออกจาก a11y tree
+    // แต่คง title ไว้ให้ tooltip ค่าเต็มของบรรทัดที่ถูกตัด (D1 ด้านล่างยังตรวจ title)
+    for (const id of ["affiliate-payout-fee", "affiliate-payout-net"]) {
+      await expect(row(payoutId).getByTestId(id)).toHaveAttribute("role", "presentation")
+    }
     await expect(row(draftId).getByTestId("affiliate-payout-method")).toHaveText(en("payouts.method.manual"))
     await expect(row(draftId).getByTestId("affiliate-payout-net")).toHaveCount(0)
     await rowAction(row(payoutId), TRIGGER, en("payouts.approve"))

@@ -385,3 +385,45 @@ admin-create-double-submit, admin-dialog-title, admin-form-discard-prompt, admin
 
 ## pnpm lint && pnpm typecheck
 lint: 0 errors (storefront 25 warnings เดิม); typecheck: Done (backend + admin tsconfig + storefront)
+
+## แก้ตาม qa/review #870 (D1 abbreviation, D2 ข้อความ, N1 role=presentation, nit toast หลัง animation) — 2026-12-19
+red ก่อนแก้: xp-8a พิมพ์ 0.1k → Expected "0.1" Received "100"; xp-8b role Expected "presentation" Received ""; unit 10 ข้อ (ข้อความ required/number)
+### unit: TEST_TYPE=unit jest src/admin
+    ✓ รับ " 15 " → ส่ง "15" (2 ms)
+    ✓ รับ "0" → ส่ง "0"
+    ✓ รับ "499.99" → ส่ง "499.99"
+    ✓ รับ "12.5" → ส่ง "12.5"
+    ✓ นอกช่วง "500" → error ช่วง (1 ms)
+    ✓ นอกช่วง "500.00" → error ช่วง
+    ✓ นอกช่วง "1000" → error ช่วง (1 ms)
+    ✓ นอกช่วง "0500" → error ช่วง
+    ✓ ติดลบ "-1" → error ช่วง
+    ✓ ติดลบ "-0.5" → error ช่วง
+    ✓ ติดลบ "-500" → error ช่วง
+    ✓ ทศนิยมเกิน 2 ตำแหน่ง "1.234" → error รูปแบบทศนิยม
+    ✓ ทศนิยมเกิน 2 ตำแหน่ง "-1.234" → error รูปแบบทศนิยม
+    ✓ ว่าง "" → error ต้องกรอก (1 ms)
+    ✓ ว่าง "  " → error ต้องกรอก
+    ✓ ไม่ใช่ตัวเลข "-" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "1." → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "15." → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข ".5" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "abc" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "1e2" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "--1" → error รูปแบบตัวเลข (1 ms)
+    ✓ ไม่ใช่ตัวเลข "0.1k" → error รูปแบบตัวเลข
+    ✓ th: ข้อความ error เป็นไทย
+Test Suites: 32 passed, 32 total
+Tests:       1074 passed, 1074 total
+### e2e xp-8a + xp-8b (--workers=1)
+  ✓  1 [chromium] › e2e/xp-8a-payout-settings.spec.ts:47:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n (2.7s)
+  ✓  2 [chromium] › e2e/xp-8a-payout-settings.spec.ts:157:5 › AC-385: drawer ข้อมูลรับเงิน — Bank account + bank code, PromptPay mobile ไม่มีช่องธนาคาร, เลขผิดไม่ส่ง (3.5s)
+  ✓  3 [chromium] › e2e/xp-8b-payout-approve.spec.ts:135:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (3.7s)
+  ✓  4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:223:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.0s)
+  ✓  5 [chromium] › e2e/xp-8b-payout-approve.spec.ts:260:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.6s)
+  ✓  6 [chromium] › e2e/xp-8b-payout-approve.spec.ts:311:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  ✓  7 [chromium] › e2e/xp-8b-payout-approve.spec.ts:311:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  7 passed (17.9s)
+### e2e admin-i18n-affiliate + admin-table-long-text
+  16 passed (27.8s)
+lint 0 errors, typecheck ผ่าน

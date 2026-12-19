@@ -249,7 +249,9 @@
     "errors": {
       "format": "Enter an amount with at most 2 decimal places",
       "range": "Must be at least 0 and less than 500",
-      "saveFailed": "Couldn't save the withdrawal fee. Try again."
+      "saveFailed": "Couldn't save the withdrawal fee. Try again.",
+      "required": "Enter a withdrawal fee",
+      "number": "Enter a number, e.g. 15 or 15.50"
     }
   },
   "approvePrompt": {

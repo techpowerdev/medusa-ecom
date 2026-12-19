@@ -112,6 +112,15 @@ test("AC-385, AC-396: ตั้งค่าธรรมเนียมถอน 
   await step("XP-N6: พิมพ์ 1.234 → ช่องเป็น 1.23 (decimalsLimit 2) → Save ส่ง { withdrawal_fee: \"1.23\" } 1 ครั้ง และแสดง 1.23", async () => {
     await section.getByTestId("affiliate-withdrawal-fee-edit").click()
     await expect(drawer).toBeVisible()
+    // XP-N6 D1 (qa #870): abbreviation ของ CurrencyInput ต้องปิด — "0.1k" ต้องไม่กลายเป็น 100, "15k" ไม่เป็น 15,000
+    for (const [typed, shown] of [
+      ["0.1k", "0.1"],
+      ["15k", "15"],
+      ["1a2b", "12"],
+    ]) {
+      await type(typed)
+      await expect(input).toHaveValue(shown)
+    }
     await type("1.234")
     await expect(input).toHaveValue("1.23")
     await expect(error).toHaveCount(0)
@@ -201,9 +210,9 @@ test("AC-385: drawer ข้อมูลรับเงิน — Bank account + 
     await field("account_number").fill("1812345678")
     await field("save").click()
     await expect(drawer.getByTestId("affiliate-payout-info-error")).toHaveCount(1)
-    // XP-N6 (กฎ 27b): ช่องครบแต่ผิดรูปแบบ → error ใต้ช่องอย่างเดียว ไม่มี toast "Fill in all payout fields"
-    await expect(page.locator("[data-sonner-toast]").filter({ hasText: en("payoutInfo.fillAll") })).toHaveCount(0)
     await animationsSettled(drawer)
+    // XP-N6 (กฎ 27b): ช่องครบแต่ผิดรูปแบบ → error ใต้ช่องอย่างเดียว ไม่มี toast "Fill in all payout fields" (ตรวจหลัง animation จบ)
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: en("payoutInfo.fillAll") })).toHaveCount(0)
     await evidence("04-payout-info-promptpay-error")
     expect(posts).toHaveLength(1)
 
