@@ -918,7 +918,7 @@ Out of scope: บังคับส่ง `expected_updated_at` (ไม่ส่
 
 ## Follow-up AF-N7 (2026-12-19 — ช่องวันที่ใน body ของ admin affiliate รับเฉพาะวันเวลา ISO)
 Status: draft (owner ตอบ Q-AFN6-1 = (ก) 2026-12-19 — base `develop`) · ต่อจากกฎ 59, AC-398 (AC-405 สงวนไว้ — สูงกว่าทุก branch ณ วันเปิด:
-develop AC-398, `feature/xendit-payout` AC-404; feature branch ใช้ AC-406 ขึ้นไป)
+develop AC-398, `feature/xendit-payout` AC-404; feature branch ใช้ AC-407 ขึ้นไป — AC-406 = GB-N8 spec 04)
 ที่มา: `src/api/admin/affiliate/validators.ts` (develop `4d71fc02`) ยังใช้ `z.coerce.date()` กับ body 4 ช่อง — `starts_at`/`ends_at` ของ `programFields` (บรรทัด 39–40;
 ใช้ทั้ง `AdminCreateAffiliateProgram` บรรทัด 50 และ `AdminUpdateAffiliateProgram` บรรทัด 59 ผ่าน `.partial()`) และ `period_from`/`period_to` ของ `AdminCreatePayout`
 (บรรทัด 130–131) → `null`/`0`/`false` ผ่านเป็น epoch 1970 และตัวเลขใดๆ เป็นวันที่ (เช่นสร้างโปรแกรม `starts_at: null` ได้ window เริ่ม 1970; แก้โปรแกรม `starts_at: null`
@@ -959,7 +959,7 @@ Out of scope: query `from`/`to` ของ `GET /admin/affiliate/summary` (`valid
 | AF-N7 | ☑ — `starts_at`/`ends_at`/`period_from`/`period_to` ใน body ของ admin affiliate รับเฉพาะวันเวลา ISO มี offset → ค่าอื่น 400 (กฎ 60) | `src/api/admin/affiliate/validators.ts`, `integration-tests/http/affiliate-admin-dates.spec.ts` (ใหม่), `src/admin/lib/__tests__/affiliate-{program-form,payout}.unit.spec.ts` | S | AC-405 | — | — (ไม่แก้ฟอร์ม) | — |
 
 ### Open questions (AF-N7)
-- **Q-AFN7-1** (ไม่ block AF-N7) `POST`/แก้แคมเปญ group buy ของ admin (`src/api/admin/group-buy/validators.ts:30–31`) ใช้ `z.coerce.date()` เหมือนกัน → `ends_at: 0`/`true` ผ่านเป็น 1970
+- ~~**Q-AFN7-1**~~ ✅ **owner ตอบ (ก) 2026-12-19** → GB-N8 (spec 04 กฎข้อ 61, AC-406); คำถามเดิม: (ไม่ block AF-N7) `POST`/แก้แคมเปญ group buy ของ admin (`src/api/admin/group-buy/validators.ts:30–31`) ใช้ `z.coerce.date()` เหมือนกัน → `ends_at: 0`/`true` ผ่านเป็น 1970
   และ `starts_at: 0` ได้วันเริ่ม 1970 (`starts_at` เป็น `.nullish()` — `null`/ไม่ส่งผ่านโดยไม่ coerce และส่งต่อเป็นวันเริ่มของ Medusa campaign ซึ่ง nullable — ต้องคงไว้) ทางเลือก: (ก) **[แนะนำ]** task follow-up spec 04 ใช้กฎเดียวกับกฎ 60 โดย `starts_at` รับ ISO หรือ `null`
   (~10 LOC + เคส integration); (ข) คงไว้ (admin เท่านั้น ฟอร์มส่ง ISO)
 
