@@ -64,3 +64,44 @@ describe("AC-400 xendit-payout-reconcile: เขียน reconcile_checked_at �
     expect(run).toHaveBeenCalledWith({ input: { payout_id: "affpay_B", xendit_payout_id: "po-affpay_B" } })
   })
 })
+
+// XP-N11 (spec 12 กฎ 29, AC-409 (2)): ตรึง order/take ของทั้งสอง query — stale ไม่ให้หัวคิวค้าง, stuck keyset (approved_at, id)
+describe("AC-409 xendit-payout-reconcile: order และ take ของ query", () => {
+  const service = {
+    listAffiliatePayouts: jest.fn(async () => []),
+    updateAffiliatePayouts: jest.fn(),
+  }
+  const logger = { error: jest.fn(), warn: jest.fn(), info: jest.fn() }
+  const container = {
+    hasRegistration: (key: string) => key === XENDIT_PAYOUT_MODULE,
+    resolve: (key: string) =>
+      ({ [ContainerRegistrationKeys.LOGGER]: logger, [AFFILIATE_MODULE]: service })[key],
+  } as unknown as MedusaContainer
+  const now = new Date("2026-12-19T10:00:00Z")
+
+  const callsOf = (kind: "stale" | "stuck") =>
+    (service.listAffiliatePayouts.mock.calls as unknown as [Record<string, unknown>, Record<string, unknown>][]).filter(
+      ([filters]) => ("updated_at" in filters) === (kind === "stale")
+    )
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  it.each([
+    ["ค่าเริ่มต้น (take 100)", undefined, 100],
+    ["{ batch: 2 } (take 2)", { batch: 2 }, 2],
+  ])("%s → stale เรียง reconcile_checked_at NULLS FIRST + id, stuck เรียง approved_at + id, take ตาม batch", async (_label, options, take) => {
+    await reconcileXenditPayouts(container, now, options)
+
+    const stale = callsOf("stale")
+    expect(stale).toHaveLength(1)
+    expect(stale[0][1].order).toEqual({ reconcile_checked_at: "ASC NULLS FIRST", id: "ASC" })
+    expect(stale[0][1].take).toBe(take)
+
+    const stuck = callsOf("stuck")
+    expect(stuck).toHaveLength(1)
+    expect(stuck[0][1].order).toEqual({ approved_at: "ASC", id: "ASC" })
+    expect(stuck[0][1].take).toBe(take)
+  })
+})

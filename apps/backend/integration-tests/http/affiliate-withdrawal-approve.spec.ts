@@ -438,7 +438,7 @@ medusaIntegrationTestRunner({
     })
 
     describe("Xendit ปฏิเสธถาวร (กฎ 8, 11)", () => {
-      it("AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก", async () => {
+      it("AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว destination_preview = null (AC-409) และ approve ใหม่ → body เท่าครั้งแรก", async () => {
         const { ann, headers, payoutId } = await seedRequested()
         // "after" = mock บันทึก body ไว้แล้วค่อยตอบ 400 — ครั้งถัดไป body ต่างจะได้ 409 DUPLICATE_ERROR, body เดิมได้ payout เดิม
         await getMock().failNext({ when: "after", status: 400, error_code: "API_VALIDATION_ERROR" })
@@ -470,6 +470,17 @@ medusaIntegrationTestRunner({
           )
         )
         expect(updated.status).toBe(200)
+
+        // AC-409 (1), กฎ 30: requested แต่มี destination แล้ว (snapshot ครั้งแรก) → ไม่ preview payout_info ใหม่ (TH_SCB พร้อมโอน)
+        const detail = await call(api.get(`/admin/affiliate/payouts/${payoutId}`, { headers: admin }))
+        expect(detail.status).toBe(200)
+        expect(detail.data.payout.status).toBe("requested")
+        expect(detail.data.payout.destination).toEqual(
+          expect.objectContaining({ bank_code: "TH_KBANK", account_last4: ACCOUNT_NUMBER.slice(-4) })
+        )
+        expect(detail.data.payout).toHaveProperty("destination_preview", null)
+        expect(JSON.stringify(detail.data)).not.toContain(ACCOUNT_NUMBER)
+        expect(JSON.stringify(detail.data)).not.toContain(NEW_ACCOUNT_NUMBER)
 
         const again = await approve(payoutId)
         expect(again.status).toBe(200)
