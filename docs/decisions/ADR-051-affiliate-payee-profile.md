@@ -27,7 +27,7 @@ branch: `feature/xendit-payout` (เงื่อนไขของการโ�
 ### D2 บัญชีธนาคารอยู่ที่ `payout_info` เดิม (ไม่ซ้ำใน profile)
 - ส่วน "บัญชีธนาคาร" ของฟอร์มเขียน `payout_info` แบบ `BANK_ACCOUNT` (แทนที่ทั้งก้อน — spec 12 กฎ 23) ผ่าน workflow เดียวกับ profile
   → `isXenditPayoutReady`, snapshot `destination`, mask และ test ของ spec 12 ใช้ต่อได้ไม่ต้องรื้อ; profile เก็บเฉพาะรูปสมุดบัญชี
-- ปลายทางถอนแบบ PromptPay ถูกตัด (owner 2026-12-20 Q-KYC-3 = ข — spec 12 กฎ 41, XP-N17a/b; PromptPay ของ checkout ลูกค้าผ่าน Stripe ไม่เกี่ยว) → `payout_info` เป็นบัญชีธนาคารอย่างเดียว; แอดมินยังแก้ใน drawer ได้ แต่ต้อง verify ใหม่ (spec 13 กฎ 20)
+- ปลายทางถอนแบบ PromptPay ถูกตัด (owner 2026-12-20 Q-KYC-3 = ข — spec 12 กฎ 41, XP-N17/N18; PromptPay ของ checkout ลูกค้าผ่าน Stripe ไม่เกี่ยว) → `payout_info` เป็นบัญชีธนาคารอย่างเดียว; แอดมินยังแก้ใน drawer ได้ แต่ต้อง verify ใหม่ (spec 13 กฎ 20)
 
 ### D2b ฟอร์มสมัครเดียว (owner 2026-12-20 Q-KYC-1 = ข)
 - `POST /affiliate/register` รับช่อง * ของ profile (+ ที่อยู่/บัญชีถ้ามี) และ workflow สมัคร (`src/workflows/create-affiliate-account.ts`) สร้าง `affiliate` + profile (+ `payout_info`)
