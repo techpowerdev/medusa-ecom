@@ -285,8 +285,18 @@ owner ตั้งใน Xendit dashboard (บัญชีไทย, ตอน X
 2. กด Edit → ใส่ค่าเป็นบาท ทศนิยมไม่เกิน 2 ตำแหน่ง ในช่วง `[0, 500)` (0 ได้ = ร้านออกค่าธรรมเนียมเอง) → Save
 3. ค่าใหม่มีผลกับคำขอถอนหลังจากนี้เท่านั้น — payout ที่ขอแล้ว snapshot ค่าเดิมไว้; affiliate ที่เปิด dialog ค้างไว้ตอนเปลี่ยนค่าจะได้ 409 `AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED` แล้วเห็นยอดใหม่
 - API เดียวกับหน้า: `GET`/`POST /admin/affiliate/settings` (body `{ "withdrawal_fee": "15" }`) — ค่านอกช่วง = 400 `invalid_data` ค่าเดิมไม่เปลี่ยน
-- ห้ามแก้ DB ตรง: ระบบอ่าน `raw_withdrawal_fee` ก่อน `withdrawal_fee` (แก้คอลัมน์เดียวไม่มีผล) และค่านอกช่วงถูกถือว่า "ยังไม่ตั้ง" + log warn `affiliate_withdrawal_fee_invalid` (ปิดการถอนทั้งร้าน)
+- ทางปกติคือหน้า admin/API ข้างบนเท่านั้น — แก้ DB ตรงเฉพาะเมื่อจำเป็นตามหัวข้อย่อยถัดไป; ค่านอกช่วงถูกถือว่า "ยังไม่ตั้ง" + log warn `affiliate_withdrawal_fee_invalid` (ปิดการถอนทั้งร้าน)
 - `check:go-live` FAIL เมื่อตั้ง `XENDIT_SECRET_KEY` แล้วแต่ยังไม่ตั้งค่าธรรมเนียม (หรือค่านอกช่วง)
+
+#### แก้ค่าธรรมเนียมใน DB ตรง (ไม่ใช่ทางปกติ)
+ใช้เมื่อเข้าหน้า admin ไม่ได้เท่านั้น (ทางปกติ = หน้า admin หรือ `POST /admin/affiliate/settings`) ระบบอ่าน `raw_withdrawal_fee` ก่อน `withdrawal_fee`
+→ ต้องแก้**ทั้งสองคอลัมน์**ใน UPDATE เดียว (แก้แค่ `withdrawal_fee` ไม่มีผล; แก้แค่ `raw_withdrawal_fee` ทำให้สองคอลัมน์ไม่ตรงกัน) ค่าต้องอยู่ในช่วง `[0, 500)` ทศนิยม ≤ 2 ตำแหน่ง
+และ `value` ใน JSON เป็น string ตรงกับค่าในคอลัมน์ (ตัวอย่างตั้ง 15 บาท):
+```sql
+UPDATE affiliate_setting SET withdrawal_fee = 15, raw_withdrawal_fee = '{"value":"15","precision":20}'::jsonb, updated_at = now() WHERE scope = 'global';
+```
+หลังแก้ตรวจที่หน้า admin ว่า "Withdrawal fee" แสดงค่าใหม่ (ยังเป็น "Not set" = ค่านอกช่วง — ดู log `affiliate_withdrawal_fee_invalid`); ไม่มีแถว `scope = 'global'` → ตั้งผ่านหน้า admin
+(UPDATE ไม่สร้างแถว) — payout ที่ขอแล้วยังใช้ค่าที่ snapshot ไว้เหมือนทางปกติ
 
 ### อนุมัติ/ปฏิเสธคำขอถอน
 ก่อนมีคำขอ: affiliate ต้องมีข้อมูลรับเงินที่พร้อมโอน — admin → Affiliate → แท็บ Affiliates → แถวของ affiliate → Payout info → เลือก Account type

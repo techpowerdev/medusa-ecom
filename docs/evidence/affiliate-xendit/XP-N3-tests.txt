@@ -1,0 +1,172 @@
+# XP-N3 (spec 12 AC-395) — TEST_TYPE=unit jest --silent --verbose (2026-12-19, feat/XP-N3-backend-hygiene)
+PASS src/__tests__/xendit-ops-docs.unit.spec.ts
+  AC-389 หัวข้อ Xendit payout: env, webhook, prod guard
+    ✓ มีหัวข้อ "Xendit payout" และหัวข้อย่อยครบ (2 ms)
+    ✓ XENDIT_SECRET_KEY อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example (1 ms)
+    ✓ XENDIT_WEBHOOK_TOKEN อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_API_BASE_URL อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_HTTP_TIMEOUT_MS อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_API_BASE_URL มีคำเตือนห้ามตั้งบน staging/prod (1 ms)
+    ✓ webhook URL /hooks/xendit/payout, event v3_payout.* และ token x-callback-token
+    ✓ หัวข้อ Prod guards มี guard ของ Xendit (กฎ 20)
+    ✓ ไม่มีเลขยาวที่อาจเป็นเลขบัญชี/เลขบัตรจริง (กฎ 17)
+  AC-389 ขั้นตั้งค่าธรรมเนียมและอนุมัติในหน้า admin
+    ✓ ค่าธรรมเนียม: label จริงของ admin, ช่วง [0, 500), ไม่ใช่ env และห้ามแก้ DB ตรง (1 ms)
+    ✓ อนุมัติ: ข้อมูลรับเงิน (account type + bank) แล้ว Approve & transfer / Reject
+  AC-389 ops alert แต่ละเหตุ (กฎ 15) และสิ่งที่แอดมินต้องทำ
+    ✓ อ่านเหตุจากโค้ดได้ครบ (1 ms)
+    ✓ ทุกเหตุมี code ของ alert (XENDIT_PAYOUT_<เหตุ>) และ key ในหัวข้อ alert
+    ✓ ทุก cause ของ unconfirmed ที่ decideResend ให้ได้อยู่ในเอกสาร
+    ✓ แต่ละแถวของตารางมี key ตรงกับเหตุในโค้ด (key ผิด = แถวหาย) (1 ms)
+    ✓ สิ่งที่แอดมินต้องทำของเหตุที่เสี่ยงจ่ายซ้ำ (second_id, failed_succeeded, mismatch)
+    ✓ conflict_409: ห้าม not_found_at_xendit ไม่ว่ากรณีใด — เจอผูก id, ไม่เจอติดต่อ Xendit support ไม่คืน entry
+    ✓ reversed: entry คง paid แอดมินจัดการเอง (Q-XP-4); stuck = 48 ชม.
+  AC-389 runbook payout unconfirmed (กฎ 16b, 16c)
+    ✓ เพดานส่งซ้ำในเอกสารตรงกับโค้ด (1 ชม.) และ XP-11 ต้องยืนยันอายุ idempotency key ≥ เพดาน
+    ✓ ค้นใน dashboard ของ Xendit ด้วย reference = payout id ก่อน แล้วจึง POST …/resolve
+    ✓ not_found_at_xendit ใช้ได้เฉพาะหลัง resend_stopped_at ตั้ง (รอ alert unconfirmed ก่อน) — ไม่งั้น AFFILIATE_PAYOUT_NOT_RESOLVABLE
+    ✓ ห้ามส่งคำสั่งโอนใหม่เองใน dashboard และขั้น 1 ค้น dashboard ก่อนเสมอ
+    ✓ payout ที่เคยได้ 409 ห้ามใช้ not_found_at_xendit ไม่ว่ากรณีใด (กฎ 11 — Xendit มีรายการของ key แล้ว)
+    ✓ พฤติกรรมของ Xendit ที่ยังไม่ยืนยันระบุ XP-11 และแยก webhook กับรอบ job สำรอง
+    ✓ ถอด XENDIT_SECRET_KEY แล้ว job return ทันที (ไม่มีการตาม) และ 409 ตอนส่งซ้ำ = ส่งซ้ำทุกรอบจนเพดาน
+  AC-389 go-live (กฎ 20, 21)
+    ✓ go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" ต่อท้ายรายการเดิม (2 ms)
+    ✓ check:go-live FAIL เมื่อตั้ง key แต่ยังไม่ตั้งค่าธรรมเนียม — ข้อความชี้หน้า admin
+  AC-395 runbook แก้ค่าธรรมเนียมใน DB ตรง
+    ✓ เป็นหัวข้อย่อยของการตั้งค่าธรรมเนียม และบอกว่าทางปกติคือหน้า admin
+    ✓ SQL แก้ทั้ง withdrawal_fee และ raw_withdrawal_fee ใน UPDATE เดียว
+    ✓ ไม่เหลือข้อความ "ห้ามแก้ DB ตรง" ที่ขัดกับ runbook
+
+PASS src/workflows/affiliate/__tests__/affiliate-withdrawal.unit.spec.ts
+  affiliate-withdrawal (spec 12 XP-4)
+    ✓ ../affiliate-withdrawal.ts ไม่เรียก toNumber()/Number()/parseFloat/unary + (1 ms)
+    ✓ ../../../api/affiliate/me/withdrawable/route.ts ไม่เรียก toNumber()/Number()/parseFloat/unary + (1 ms)
+    ✓ ../../../api/affiliate/me/withdrawals/route.ts ไม่เรียก toNumber()/Number()/parseFloat/unary +
+    ✓ lock key = affiliate-payout:<affiliate_id> (เดียวกับ payout manual — AC-379)
+    toDestinationHint (กฎ 6)
+      ✓ บัญชีธนาคาร → ชื่อไทยของธนาคาร + 4 ตัวท้าย ไม่มีเลขเต็ม/ชื่อบัญชี (1 ms)
+      ✓ PromptPay เบอร์มือถือ / เลขบัตรประชาชน → พร้อมเพย์
+      ✓ ไม่มี bank_code (แถวเดิม) → null
+      ✓ bank_code นอกรายการ → null
+      ✓ ไม่มีชื่อบัญชี → null
+      ✓ null → null
+
+PASS src/modules/xendit-payout/__tests__/client.unit.spec.ts
+  AC-373 xendit-payout client
+    ✓ client ไม่มี method ค้นด้วย reference_id (Xendit v3 ไม่มี endpoint นี้ — กฎ 12c) (1 ms)
+    createPayout
+      ✓ ยิง POST {base}/v3/payouts พร้อม Basic auth, api-version, idempotency-key = payout.id และจำนวนเป็นสตางค์ (2 ms)
+      ✓ base URL ค่าเริ่มต้น https://api.xendit.co และตัด / ท้าย (1 ms)
+      ✓ net_amount 1.005 แปลงเป็นสตางค์ไม่ลงตัว → throw ก่อนยิง
+      ✓ net_amount 0.001 แปลงเป็นสตางค์ไม่ลงตัว → throw ก่อนยิง
+      ✓ HTTP 400 → error ถาวร (rejected) มี error_code API_VALIDATION_ERROR (1 ms)
+      ✓ HTTP 401 → error ถาวร (rejected) มี error_code INVALID_API_KEY (2 ms)
+      ✓ HTTP 403 → error ถาวร (rejected) มี error_code REQUEST_FORBIDDEN_ERROR (1 ms)
+      ✓ HTTP 404 → error ถาวร (rejected) มี error_code DATA_NOT_FOUND
+      ✓ 409 DUPLICATE_ERROR → ผลไม่แน่ชัด แยกชนิดได้ด้วย duplicate
+      ✓ HTTP 500 → ผลไม่แน่ชัด (ไม่ใช่ duplicate)
+      ✓ HTTP 503 → ผลไม่แน่ชัด (ไม่ใช่ duplicate)
+      ✓ HTTP 429 → ผลไม่แน่ชัด (ไม่ใช่ duplicate)
+      ✓ error_code ที่ไม่ใช่รูปแบบรหัส (อาจมีข้อมูลอื่น) ไม่ถูกเก็บ (1 ms)
+      ✓ timeout 15 วิ → ผลไม่แน่ชัด (fake timer) (1 ms)
+      ✓ timeout ตั้งได้ด้วย option http_timeout_ms (integration จำลอง timeout เร็ว)
+      ✓ timeout ครอบถึงการอ่าน body: header มาแล้วแต่ body ค้าง → abort ที่ 15 วิ = ผลไม่แน่ชัด (1 ms)
+      ✓ 2xx ที่ reference_id ไม่ตรง payout.id → ผลไม่แน่ชัด และไม่คืน id ของ Xendit
+      ✓ AC-395: 2xx อื่น (201) ที่ reference_id ไม่ตรง → log status จริง (201) ไม่ใช่ 200 คงที่
+      ✓ network error → ผลไม่แน่ชัด
+      ✓ 200 แต่ body อ่านไม่ได้ → ผลไม่แน่ชัด (Xendit อาจรับแล้ว) (1 ms)
+    getPayout
+      ✓ ยิง GET {base}/v3/payouts/{id} พร้อม auth + api-version และคืนสถานะ/ยอด/failure_code
+      ✓ id มีอักขระพิเศษถูก encode (ไม่หลุด path)
+      ✓ 404 → rejected มี error_code
+      ✓ 503 → ผลไม่แน่ชัด
+    verifyCallbackToken
+      ✓ token ถูก → true
+      ✓ ผิด → false ไม่ throw (1 ms)
+      ✓ ยาวต่าง → false ไม่ throw
+      ✓ ว่าง → false ไม่ throw
+      ✓ undefined → false ไม่ throw
+      ✓ array → false ไม่ throw
+      ✓ ไม่ตั้ง webhook_token (undefined) → false ทุกค่า
+      ✓ ไม่ตั้ง webhook_token ("") → false ทุกค่า
+  AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชันเดียวที่แปลง payout → request)
+    ✓ บัญชีธนาคาร: reference_id = payout.id, THB, ยอดเป็นสตางค์ (MathBN), recipient ครบ field บังคับของ v3
+    ✓ ค่า enum ทุกตัวอยู่ใน OpenAPI ของ Create Payout v3 (docs 2026-12-19) และมี field บังคับครบ (2 ms)
+    ✓ PromptPay MOBILE_NO: routing_type_1 = account type, ไม่มี bank
+    ✓ PromptPay NATIONAL_ID: routing_type_1 = account type, ไม่มี bank
+    ✓ net_amount 10 → 1000 สตางค์ (จำนวนเต็ม)
+    ✓ net_amount 0.1 → 10 สตางค์ (จำนวนเต็ม)
+    ✓ net_amount 1999999.99 → 199999999 สตางค์ (จำนวนเต็ม)
+    ✓ net_amount 485.5 → 48550 สตางค์ (จำนวนเต็ม)
+    ✓ รับ BigNumber-like ({ value }) ได้
+    ✓ 1.005 (ไม่ลงตัว) → throw โดย message ไม่มีข้อมูลบัญชี (2 ms)
+    ✓ 0 → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
+    ✓ ติดลบ → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ สกุล usd → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ bank_code นอกรายการ → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ bank ไม่มี bank_code → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ account_type ไม่รู้จัก → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
+    ✓ ชื่อบัญชีว่าง → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ error จากการแปลง request = XenditPayoutError ชนิด rejected (ถาวร) reason invalid_request
+    ชื่อผู้รับ (schema v3: given_name/surname บังคับ ≤ 50, account_holder_name ≤ 255 — review #844)
+      ✓ คำเดียว "Ann" → surname ไม่ว่าง (= given_name)
+      ✓ หลายคำ → surname = คำที่เหลือต่อกัน; account_holder_name = ชื่อเต็มที่ trim (ไม่แก้ช่องว่างข้างใน)
+      ✓ คำแรก 60 ตัว / surname ยาว → ตัดเหลือ ≤ 50 แต่ account_holder_name เท่าชื่อเต็ม
+      ✓ ภาษาไทยยาว → ≤ 50 code point โดยตัดที่ขอบ grapheme (สระ/วรรณยุกต์ไม่ขาดจากพยัญชนะ) (1 ms)
+      ✓ AC-395: คำแรกมี emoji ZWJ จนเกิน 50 code point → given_name ≤ 50 และไม่ตัดกลาง grapheme
+      ✓ ชื่อไทยปกติ → given_name/surname ตามคำ
+      ✓ ชื่อเต็ม 255 ตัวผ่าน; 256 ตัว → throw rejected ก่อนยิง และ message ไม่มีชื่อ
+  banks.ts XENDIT_TH_BANK_CODES (กฎ 7)
+    ✓ รหัสไม่ซ้ำ ขึ้นต้น TH_ มีชื่อไทย/อังกฤษ และ SWIFT 8 หรือ 11 ตัว (1 ms)
+    ✓ findXenditThBank: รหัสในรายการ → entry; อื่น/ชื่อ property ของ Object → undefined
+
+Test Suites: 3 passed, 3 total
+Tests:       100 passed, 100 total
+Snapshots:   0 total
+Time:        4.555 s
+
+# XP-N3 — TEST_TYPE=integration:http jest --forceExit integration-tests/http/affiliate-withdrawal-request.spec.ts (ทีละไฟล์)
+PASS integration-tests/http/affiliate-withdrawal-request.spec.ts (14.082 s)
+    GET /affiliate/me/withdrawable (กฎ 3, 6, 19, 22)
+      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร) (387 ms)
+      ✓ PromptPay MOBILE_NO → label พร้อมเพย์ + 4 ตัวท้าย (323 ms)
+      ✓ payout_info ไม่มี bank_code → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (183 ms)
+      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (176 ms)
+      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid (205 ms)
+      ✓ Ann suspended → 403 ทั้ง GET และ POST (192 ms)
+      ✓ Ann pending → 403 ทั้ง GET และ POST (210 ms)
+      ✓ ไม่มี token / token customer → 401 (285 ms)
+    POST /affiliate/me/withdrawals (กฎ 3–5)
+      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS (204 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (159 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (177 ms)
+      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (173 ms)
+      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (180 ms)
+      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (162 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400 (156 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15"} → 400 (154 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","amount":"1"} → 400 (201 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15"} → 400 (225 ms)
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (208 ms)
+      ✓ AC-32: POST /affiliate/me/payouts ยัง 404 (204 ms)
+    ถอนซ้ำไม่ได้ (AC-379, กฎ 12d)
+      ✓ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id> (558 ms)
+      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (1364 ms)
+    XP-N3 (AC-395, กฎ 3, 14, 25)
+      ✓ ยอด 0 → amount "0", net_amount null (ไม่ติดลบ), maximum_net "2000000" (527 ms)
+      ✓ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (196 ms)
+      ✓ ยอด ฿530 → net_amount "515" + maximum_net "2000000" (AC-378 เดิม) (185 ms)
+      ✓ entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE (193 ms)
+      ✓ POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at (188 ms)
+      ✓ reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null (228 ms)
+    GET /affiliate/me/payouts allow-list (AC-379, กฎ 18)
+      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน (250 ms)
+Test Suites: 1 passed, 1 total
+Tests:       29 passed, 29 total
+Time:        14.225 s
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
+
+# pnpm --filter backend test:unit (ทั้งชุด)
+Test Suites: 173 passed, 173 total
+Tests:       3469 passed, 3469 total
+# pnpm lint && pnpm typecheck → exit 0 (0 errors); pnpm --filter backend build → exit 0

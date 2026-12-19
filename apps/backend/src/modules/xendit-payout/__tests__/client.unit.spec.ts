@@ -251,6 +251,17 @@ describe("AC-373 xendit-payout client", () => {
       expect(error.message).not.toContain(XENDIT_ID)
     })
 
+    it("AC-395: 2xx อื่น (201) ที่ reference_id ไม่ตรง → log status จริง (201) ไม่ใช่ 200 คงที่", async () => {
+      fetchMock.mockResolvedValue(json(201, xenditPayout({ reference_id: "affpay_OTHER" })))
+      const error = await captureError(service().createPayout(payout()))
+      expect(error.reason).toBe("invalid_response")
+      expect(error.status).toBe(201)
+      const warned = logger.warn.mock.calls.map((call) => String(call[0]))
+      expect(warned).toEqual([expect.stringContaining("xendit_payout_create_failed")])
+      expect(warned[0]).toContain("status=201")
+      expect(warned[0]).not.toContain("status=200")
+    })
+
     it("network error → ผลไม่แน่ชัด", async () => {
       fetchMock.mockRejectedValue(new TypeError("fetch failed"))
       const error = await captureError(service().createPayout(payout()))
@@ -505,6 +516,19 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
       expect(recipient.surname).toBe("กี้".repeat(16))
       expect(len(recipient.given_name)).toBeLessThanOrEqual(50)
       expect(recipient.account_details.account_holder_name).toBe(`${word} ${word}`)
+    })
+
+    it("AC-395: คำแรกมี emoji ZWJ จนเกิน 50 code point → given_name ≤ 50 และไม่ตัดกลาง grapheme", () => {
+      // 👨‍👩‍👧 = 1 grapheme แต่ 5 code point (ZWJ สองตัว) — 9 ตัว + "A" × 6 = 51 code point
+      const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"
+      const first = `${"A".repeat(6)}${family.repeat(9)}`
+      expect(len(first)).toBe(51)
+      const { recipient } = named(`${first} Smith`)
+      expect(len(recipient.given_name)).toBeLessThanOrEqual(50)
+      // ตัด emoji ตัวสุดท้ายทั้งตัว — ไม่มี ZWJ ห้อยท้ายหรือคนครึ่งครอบครัว
+      expect(recipient.given_name).toBe(`${"A".repeat(6)}${family.repeat(8)}`)
+      expect(recipient.surname).toBe("Smith")
+      expect(recipient.account_details.account_holder_name).toBe(`${first} Smith`)
     })
 
     it("ชื่อไทยปกติ → given_name/surname ตามคำ", () => {
