@@ -75,6 +75,28 @@ async function insertXenditPayout(
   return id
 }
 
+/**
+ * XP-N4 (train #866): ความกว้างของคอลัมน์ Period/Paid at ขึ้นกับวันเวลาที่ render — ตรึงเป็นข้อความที่ยาวที่สุดแบบ deterministic
+ * (เวลาเครื่อง admin = Asia/Bangkok — ADMIN_UI_OPTIONS): งวด "Nov 28, 2026 – Dec 28, 2026", paid_at "Dec 28, 2026 10:58 PM" (วันสองหลัก, ชั่วโมงสองหลัก)
+ */
+const WORST_PERIOD_FROM = new Date("2026-11-28T00:00:00+07:00")
+const WORST_PERIOD_TO = new Date("2026-12-28T00:00:00+07:00")
+const WORST_PAID_AT = new Date("2026-12-28T22:58:00+07:00")
+
+async function pinWorstCaseDates(ids: string[]) {
+  const db = new Client({ connectionString: process.env.DATABASE_URL })
+  await db.connect()
+  try {
+    await db.query(
+      `update affiliate_payout set period_from = $2, period_to = $3, paid_at = case when status = 'paid' then $4::timestamptz end
+       where id = any($1)`,
+      [ids, WORST_PERIOD_FROM, WORST_PERIOD_TO, WORST_PAID_AT],
+    )
+  } finally {
+    await db.end()
+  }
+}
+
 async function deletePayouts(ids: string[]) {
   const db = new Client({ connectionString: process.env.DATABASE_URL })
   await db.connect()
@@ -286,7 +308,7 @@ for (const lng of ["en", "th"] as const) {
     }) => {
       test.setTimeout(120_000)
       const admin = await adminHeaders(request)
-      // คอลัมน์อื่นเต็มเพดานด้วย: ชื่อ affiliate ยาว (ตัดที่ 126px), reference ยาว (124px), งวด 45 วัน, paid_at ของแถว paid
+      // คอลัมน์อื่นเต็มเพดานด้วย: ชื่อ affiliate ยาว (ตัดที่ 126px), reference ยาว (124px), งวด/paid_at ข้อความยาวสุด (pinWorstCaseDates)
       const affiliate = await createActiveAffiliate(request, admin, {
         prefix: "e2e-xp8b",
         name: `E2E XP-8b ${"Longname".repeat(6)}`,
@@ -299,12 +321,13 @@ for (const lng of ["en", "th"] as const) {
         ["requested", "123456.78", null],
         ["processing", "98765.43", null],
         ["failed", "12345.50", "TEMPORARY_TRANSFER_ERROR"],
-        ["paid", "54321.99", null],
+        ["paid", "888888.88", null],
         ["rejected", "10000.00", null],
         ["reversed", "77777.77", null],
       ] as const) {
         ids.push(await insertXenditPayout(affiliate.id, { status, amount, fee: "15.5", periodDays: 45, failureCode }))
       }
+      await pinWorstCaseDates(ids)
       try {
         const table = page.getByTestId("affiliate-payouts-table")
         await step("เปิดแท็บ Payouts — แถวของ test อยู่หน้าแรก", async () => {
@@ -322,6 +345,24 @@ for (const lng of ["en", "th"] as const) {
           })
           expect(o, "กล่องเลื่อนของ DataTable").not.toBeNull()
           expect(o!.scrollWidth, JSON.stringify(o)).toBeLessThanOrEqual(o!.clientWidth + 1)
+        })
+
+        // XP-N4 (train #866): ผ่านในเครื่องแต่ล้นใน CI 2px — font ของ Linux runner กว้างกว่า macOS จึงต้องมีที่ว่างเหลือ ไม่ใช่แค่พอดี
+        // วัดความกว้างขั้นต่ำ (table `width: min-content`) ต้องเหลือ ≥ 32px จากกล่อง (ก่อนแก้: en 1045 > 1036; หลังแก้ ~959)
+        await step("ความกว้างขั้นต่ำของตารางเหลือที่ว่าง ≥ 32px จากกล่อง (เผื่อ font ต่างเครื่อง)", async () => {
+          const m = await table.evaluate((el) => {
+            const t = el.querySelector("table") as HTMLTableElement
+            const prev = t.style.width
+            t.style.width = "min-content"
+            const min = t.getBoundingClientRect().width
+            t.style.width = prev
+            let box: HTMLElement | null = t.parentElement
+            for (; box && box !== el; box = box.parentElement) {
+              if (["auto", "scroll"].includes(getComputedStyle(box).overflowX)) break
+            }
+            return { min: Math.ceil(min), box: (box && box !== el ? box : el).clientWidth }
+          })
+          expect(m.min, JSON.stringify(m)).toBeLessThanOrEqual(m.box - 32)
         })
 
         await step("ค่าเต็มของบรรทัดย่อยอยู่ใน title (แม้ถูกตัด)", async () => {
