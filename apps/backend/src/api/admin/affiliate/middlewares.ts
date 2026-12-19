@@ -78,6 +78,8 @@ const PAYOUT_FIELDS = [
   "approved_at",
   "approved_by",
   "resend_stopped_at",
+  // XP-N5 (กฎ 24g): admin เท่านั้น — ไม่อยู่ใน allow-list ของ portal
+  "xendit_conflict_at",
   "updated_at",
 ]
 

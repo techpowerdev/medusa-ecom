@@ -75,7 +75,7 @@ follow-up XP-N3/N5/N6/N7 (planner 2026-12-19) — ประตูก่อน me
 | XP-N2 | e2e AC-387 ข้อย่อย approve/webhook จริง แทนการตั้งสถานะใน DB — follow-up จาก XP-9 (#857) | XP-6a, XP-8b | ✓ | ☑ |
 | XP-N4 | ตาราง Payouts admin ไม่ล้นที่ 1280 เมื่อวันเวลายาวสุด (Period สองบรรทัด) — follow-up จาก train #866 | XP-8b | ✓ | ☑ |
 | XP-10 | `production.md` Xendit + runbook resolve + go-live ข้อใหม่ | XP-7, XP-3b | — | ☑ |
-| XP-N5 | **(เงิน)** เคยได้ 409 (ทุกรหัส) → หยุดส่งซ้ำ + โค้ดไม่ปิดเป็น failed เอง (`xendit_conflict_at`) — AC-394, ประตูก่อน merge เข้า develop | — | — | ☐ |
+| XP-N5 | **(เงิน)** เคยได้ 409 (ทุกรหัส) → หยุดส่งซ้ำ + โค้ดไม่ปิดเป็น failed เอง (`xendit_conflict_at`) — AC-394, ประตูก่อน merge เข้า develop | — | — | ☑ |
 | XP-N3 | hygiene backend: withdrawable ไม่ติดลบ + `maximum_net`, หลายสกุลมี code, log/test — AC-395 | — (∥ N5/N6) | — | ☐ |
 | XP-N6 | hygiene admin: `CurrencyInput`, toast i18n, drawer ข้อมูลรับเงิน, `sr-only` Fee/Net — AC-396 | — (∥) | ✓ | ☐ |
 | XP-N7 | portal: notice ยอดสุทธิเกินเพดานแทนปุ่ม — AC-397 | XP-N3 | ✓ | ☐ |

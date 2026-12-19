@@ -1,0 +1,267 @@
+# XP-N5 (spec 12 AC-394; กฎ 11, 16b, 16c, 24 (a)–(h); Q-XP-8 (ก); ADR-050) — 2026-12-19, feat/XP-N5-conflict-guard (ฐาน origin/feature/xendit-payout 9ed0365d)
+# เลขบัญชี/ชื่อบัญชีในไฟล์ test เป็นค่าปลอม; ไม่มีค่าเหล่านั้นในไฟล์นี้ (กฎ 17)
+
+## RED (ก่อนเขียนโค้ด) — unit approve-affiliate-withdrawal / resend-xendit-payout / client
+Tests:       19 failed, 76 passed, 95 total
+
+## RED — static xendit-ops-docs.unit.spec.ts (ก่อนแก้ production.md)
+Tests:       9 failed, 25 passed, 34 total
+
+## RED — integration xendit-payout-conflict-guard.spec.ts (โค้ด workflow/errors เดิม, มี field + migration แล้ว)
+    ✕ AC-394 (8): GET /affiliate/me/payouts ไม่มี key xendit_conflict_at (กฎ 24g) (257 ms)
+      ✕ AC-394 (1)/(1b): approve ได้ 409 DUPLICATE_ERROR → 200 processing ไม่มี id, admin เห็น xendit_conflict_at + resend_stopped_at, alert conflict_409 1 รายการ (468 ms)
+      ✕ AC-394 (1)/(1b): approve ได้ 409 IDEMPOTENCY_KEY_CONFLICT → 200 processing ไม่มี id, admin เห็น xendit_conflict_at + resend_stopped_at, alert conflict_409 1 รายการ (373 ms)
+      ✕ AC-394 (2): job รอบถัดไปภายในเพดานหลัง approve ได้ 409 → create เพิ่ม 0 และไม่มี alert unconfirmed (322 ms)
+      ✕ AC-394 (2)/(2b): approve ได้ 503 → resend ได้ 409 → ตั้งสอง field, รอบถัดไป create เพิ่ม 0; ตั้ง fail-next 400 แล้วรัน job → ยัง processing ไม่ failed (245 ms)
+      ✕ AC-394 (6): ตั้ง xendit_conflict_at ตรงใน DB ให้ payout ที่ยังในเพดาน + resend_stopped_at ว่าง → job ไม่ส่ง create และ not_found ได้ NOT_RESOLVABLE (เงื่อนไขเดิมก่อน) (293 ms)
+      ✕ AC-394 (3)/(4): not_found → 400 AFFILIATE_PAYOUT_XENDIT_CONFLICT (entry ยังจอง, create เพิ่ม 0); แล้ว { xendit_payout_id } ของ key นี้ → 200 ผูก id + สถานะตาม GET (269 ms)
+      ✕ AC-394 (4b): payout ที่เคย 409 ผูก id แล้ว + Xendit แจ้ง FAILED (webhook) → failed + failure_code ตาม GET และ entry คืน (217 ms)
+      ✓ AC-394 (5): payout ที่ไม่เคย 409 + resend_stopped_at ตั้ง → not_found ยัง 200 failed + NOT_FOUND_AT_XENDIT (290 ms)
+      ✕ AC-394 (7): ล้าง xendit_conflict_at ตาม runbook Q-XP-8 (UPDATE 1 แถว, resend_stopped_at คงเดิม) → not_found 200 failed + NOT_FOUND_AT_XENDIT (267 ms)
+Tests:       9 failed, 1 passed, 10 total
+
+## GREEN — integration xendit-payout-conflict-guard.spec.ts
+    ✓ AC-394 (8): GET /affiliate/me/payouts ไม่มี key xendit_conflict_at (กฎ 24g) (458 ms)
+      ✓ AC-394 (1)/(1b): approve ได้ 409 DUPLICATE_ERROR → 200 processing ไม่มี id, admin เห็น xendit_conflict_at + resend_stopped_at, alert conflict_409 1 รายการ (817 ms)
+      ✓ AC-394 (1)/(1b): approve ได้ 409 IDEMPOTENCY_KEY_CONFLICT → 200 processing ไม่มี id, admin เห็น xendit_conflict_at + resend_stopped_at, alert conflict_409 1 รายการ (677 ms)
+      ✓ AC-394 (2): job รอบถัดไปภายในเพดานหลัง approve ได้ 409 → create เพิ่ม 0 และไม่มี alert unconfirmed (532 ms)
+      ✓ AC-394 (2)/(2b): approve ได้ 503 → resend ได้ 409 → ตั้งสอง field, รอบถัดไป create เพิ่ม 0; ตั้ง fail-next 400 แล้วรัน job → ยัง processing ไม่ failed (318 ms)
+      ✓ AC-394 (6): ตั้ง xendit_conflict_at ตรงใน DB ให้ payout ที่ยังในเพดาน + resend_stopped_at ว่าง → job ไม่ส่ง create และ not_found ได้ NOT_RESOLVABLE (เงื่อนไขเดิมก่อน) (232 ms)
+      ✓ AC-394 (3)/(4): not_found → 400 AFFILIATE_PAYOUT_XENDIT_CONFLICT (entry ยังจอง, create เพิ่ม 0); แล้ว { xendit_payout_id } ของ key นี้ → 200 ผูก id + สถานะตาม GET (253 ms)
+      ✓ AC-394 (4b): payout ที่เคย 409 ผูก id แล้ว + Xendit แจ้ง FAILED (webhook) → failed + failure_code ตาม GET และ entry คืน (306 ms)
+      ✓ AC-394 (5): payout ที่ไม่เคย 409 + resend_stopped_at ตั้ง → not_found ยัง 200 failed + NOT_FOUND_AT_XENDIT (273 ms)
+      ✓ AC-394 (7): ล้าง xendit_conflict_at ตาม runbook Q-XP-8 (UPDATE 1 แถว, resend_stopped_at คงเดิม) → not_found 200 failed + NOT_FOUND_AT_XENDIT (239 ms)
+Tests:       10 passed, 10 total
+
+## GREEN — integration xendit-payout-reconcile.spec.ts (เดิม; reconcile แก้ค่าที่คาดของเคส 409 ตาม spec)
+      ✓ AC-384 (1): processing มี id + mock SUCCEEDED → paid ด้วย GET อย่างเดียว (create เพิ่ม 0) (356 ms)
+      ✓ AC-384 (4): updated_at ไม่ถึง 10 นาที → ไม่แตะ (ไม่ GET/ไม่ create) (295 ms)
+      ✓ AC-384 (5): lock ของ payout ถูกถือ → ข้ามและจบ < 10 วิ, payout ไม่เปลี่ยน (5344 ms)
+      ✓ AC-384 (6): processing อายุ > 48 ชม. → alert stuck 1 ครั้งต่อ payout (รันซ้ำไม่เพิ่ม) (290 ms)
+      ✓ AC-384 (2): ไม่มี id, approved_at 30 นาทีก่อน → ส่งซ้ำด้วย key/body เดิม (mock มี 1 รายการ) แล้วได้ id + สถานะตาม mock (222 ms)
+      ✓ AC-384 (3): ไม่มี id, approved_at 2 ชม.ก่อน → create เพิ่ม 0, processing + resend_stopped_at + alert unconfirmed 1 ครั้ง (รันซ้ำไม่เพิ่ม) (210 ms)
+      ✓ job สองรอบซ้อนกัน (สอง instance) → ส่งซ้ำครั้งเดียว (lock ต่อ payout + ตรวจใต้ lock) (501 ms)
+      ✓ review #861: เพดานตัดสินด้วยเวลาตอนตรวจใต้ lock ไม่ใช่เวลาต้นรอบ — รายการแรกช้าจนรายการที่สองเลยเพดานกลางรอบ → หยุดด้วย window, create เพิ่ม 0 (1868 ms)
+      ✓ ผลไม่แน่ชัดอีก (503 ก่อนบันทึก) → คง processing ไม่หยุด แล้วรอบถัดไปส่งซ้ำได้ id (239 ms)
+      ✓ ส่งซ้ำได้ 409 DUPLICATE_ERROR → คง processing + alert duplicate_risk และหยุดส่งซ้ำทันที (XP-N5 กฎ 24b) (207 ms)
+      ✓ AC-384: ส่งซ้ำได้ 400 → failed + failure_code = XENDIT_<error_code> และ entry คืน (200 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 401 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (269 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 403 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (257 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 404 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (208 ms)
+      ✓ AC-384 (8): payout ที่ถูกหยุดด้วย 403 → resolve { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET (create เพิ่ม 0) (227 ms)
+      ✓ AC-384 (7): รายการที่เลยเพดาน → { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET, create เพิ่ม 0 (214 ms)
+      ✓ AC-384 (7): id ของรายการที่ reference ไม่ตรง → 400 XENDIT_PAYOUT_MISMATCH และ payout ไม่เปลี่ยน; id ที่ Xendit ไม่มี → 400 XENDIT_PAYOUT_MISMATCH (256 ms)
+      ✓ AC-384 (7): { not_found_at_xendit: true } → failed + NOT_FOUND_AT_XENDIT และ entry ถอนใหม่ได้ (213 ms)
+      ✓ review #861: เลยเพดานแต่ resend_stopped_at ยังว่าง (job ยังไม่หยุด) → not_found 400 NOT_RESOLVABLE; { xendit_payout_id } ยังผูกได้ (207 ms)
+      ✓ review #861: GET ของ id ที่แอดมินระบุได้ 401/403/5xx → ไม่ตอบ XENDIT_PAYOUT_MISMATCH (key/ระบบเสีย ไม่ใช่ id ผิด) และ payout ไม่เปลี่ยน (200 ms)
+      ✓ AC-384 (7): ยังในเพดาน + resend_stopped_at ว่าง หรือมี id แล้ว หรือไม่ใช่ processing → 400 AFFILIATE_PAYOUT_NOT_RESOLVABLE (452 ms)
+      ✓ body ต้องเป็นอย่างใดอย่างหนึ่งเท่านั้น (.strict()) และต้องเป็น admin (287 ms)
+Tests:       22 passed, 22 total
+
+## GREEN — integration affiliate-withdrawal-approve.spec.ts (เดิม; reconcile แก้ค่าที่คาดของเคส 409 ตาม spec)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (448 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (317 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1732 ms)
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1120 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (339 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (179 ms)
+      ✓ ไม่มี token admin → 401 (173 ms)
+      ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (197 ms)
+      ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (189 ms)
+      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (229 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (199 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1706 ms)
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (280 ms)
+Tests:       13 passed, 13 total
+
+## GREEN — integration xendit-payout-webhook.spec.ts (เดิม; reconcile แก้ค่าที่คาดของเคส 409 ตาม spec)
+      ✓ AC-382: ไม่มี/ผิด token → 401, payout ไม่เปลี่ยน และ mock ไม่ถูกเรียก GET (460 ms)
+      ✓ AC-382: SUCCEEDED → paid, reference = xendit_payout_id, entry approved → paid (reversed คงเดิม), Earnings ย้ายเข้า paid; webhook ซ้ำ = no-op (443 ms)
+      ✓ AC-382: FAILED → failed + failure_code, ยอดถอนได้กลับเป็นยอดเดิม และขอถอนใหม่ได้ (254 ms)
+      ✓ AC-382: payload บอก SUCCEEDED แต่ GET = FAILED → failed (เชื่อ GET) (200 ms)
+      ✓ AC-382: webhook failed มาหลัง paid (GET = SUCCEEDED) → ยัง paid (205 ms)
+      ✓ สถานะกลางทาง (ROUTING) → บันทึก xendit_status เท่านั้น (251 ms)
+      ✓ AC-382: reference ไม่รู้จัก → 200 ignored และไม่เรียก GET (207 ms)
+      ✓ AC-382: payout processing ที่ xendit_payout_id = null (fail-next หลังบันทึก) + webhook SUCCEEDED → ผูก id, paid, create เพิ่ม 0 (294 ms)
+      ✓ AC-382: data.payout_id ของ payout อื่น (reference ไม่ตรงเมื่อ GET) → ไม่บันทึก id และไม่เปลี่ยนสถานะ (274 ms)
+      ✓ payout มี id แล้วได้ id อื่นที่ reference ตรง → ไม่เปลี่ยน + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (226 ms)
+      ✓ AC-383: GET destination_amount ≠ payout → ไม่เปลี่ยน + alert mismatch 1 รายการ (webhook ซ้ำไม่เพิ่ม) (228 ms)
+      ✓ AC-383: payout processing ที่ยังไม่มี id + GET destination_amount ไม่ตรง (฿514.99) → ไม่ผูก id ไม่เปลี่ยน + alert mismatch (213 ms)
+      ✓ AC-383: payout processing ที่ยังไม่มี id + GET สกุลเงินไม่ใช่ THB (ยอดสตางค์ตรง) → ไม่ผูก id ไม่เปลี่ยน + alert mismatch (221 ms)
+      ✓ AC-383: paid + REVERSED → reversed, entry คง paid, alert reversed 1 รายการ (webhook ซ้ำไม่เพิ่ม) (260 ms)
+      ✓ blocker review #859: มี alert 409 (duplicate_risk:conflict_409) อยู่ก่อน → failed + SUCCEEDED ยังได้ alert ใหม่ 1 รายการ (334 ms)
+      ✓ processing + GET REVERSED (พลาด SUCCEEDED) → reversed, entry → paid, paid_at + reference, alert reversed (review #859) (204 ms)
+      ✓ AC-383: FAILED/INSUFFICIENT_BALANCE → failed + alert insufficient_balance (219 ms)
+      ✓ AC-383: failed + GET SUCCEEDED → ไม่เปลี่ยน + alert duplicate_risk ที่มีคำว่าเสี่ยงจ่ายซ้ำ + id ของ payout ใหม่ที่ใช้ entry เดียวกัน (234 ms)
+      ✓ requested + สถานะใดๆ (คู่อื่น) → ไม่เปลี่ยน ไม่ผูก id + alert unexpected_status (185 ms)
+      ✓ AC-382: lock ถูกถือค้าง → 503 และ payout ไม่เปลี่ยน; ปล่อยแล้ว Xendit ส่งซ้ำได้ผล (5376 ms)
+Tests:       20 passed, 20 total
+
+## GREEN — integration affiliate-withdrawal-model.spec.ts (เดิม; reconcile แก้ค่าที่คาดของเคส 409 ตาม spec)
+      ✓ returns entries of a failed xendit payout (271 ms)
+      ✓ returns entries of a rejected xendit payout (261 ms)
+      ✓ keeps entries of a requested (xendit) payout reserved (197 ms)
+      ✓ keeps entries of a processing (xendit) payout reserved (215 ms)
+      ✓ keeps entries of a paid (xendit) payout reserved (205 ms)
+      ✓ keeps entries of a reversed (xendit) payout reserved (148 ms)
+      ✓ keeps entries of a draft (manual) payout reserved (143 ms)
+      ✓ keeps entries of a paid (manual) payout reserved (140 ms)
+      ✓ lets a manual payout pick up entries released by a failed xendit payout (181 ms)
+      ✓ defaults new rows to method manual with no xendit fields (148 ms)
+      ✓ stores fee and net_amount exactly as big numbers (199 ms)
+      ✓ rejects a second payout with the same xendit_payout_id (149 ms)
+      ✓ masks destination in list and detail responses (กฎ 17) (159 ms)
+      ✓ filters by the new status and method values (156 ms)
+      ✓ accepts bank + bank_code ในรายการ (200) (141 ms)
+      ✓ accepts BANK_ACCOUNT ระบุชัด (200) (158 ms)
+      ✓ accepts MOBILE_NO 0 + 9 หลัก (มีขีด) (200) (154 ms)
+      ✓ accepts NATIONAL_ID check digit ถูก (200) (140 ms)
+      ✓ accepts account_name 255 ตัว (200) (137 ms)
+      ✓ rejects bank_code นอกรายการ (400) and keeps the stored value (144 ms)
+      ✓ rejects MOBILE_NO 9 หลัก (400) and keeps the stored value (136 ms)
+      ✓ rejects MOBILE_NO 10 หลักไม่ขึ้นต้น 0 (400) and keeps the stored value (137 ms)
+      ✓ rejects NATIONAL_ID check digit ผิด (400) and keeps the stored value (140 ms)
+      ✓ rejects MOBILE_NO + bank_code (400) and keeps the stored value (155 ms)
+      ✓ rejects NATIONAL_ID + bank_code (400) and keeps the stored value (251 ms)
+      ✓ rejects account_type ไม่รู้จัก (400) and keeps the stored value (146 ms)
+      ✓ rejects account_name 256 ตัว (400) and keeps the stored value (149 ms)
+      ✓ rejects bank_name หาย (AC-46 เดิม) (400) and keeps the stored value (144 ms)
+Tests:       28 passed, 28 total
+
+## GREEN — unit ที่แตะ (verbose)
+    ✓ มีหัวข้อ "Xendit payout" และหัวข้อย่อยครบ (1 ms)
+    ✓ XENDIT_SECRET_KEY อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_WEBHOOK_TOKEN อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example (1 ms)
+    ✓ XENDIT_API_BASE_URL อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_HTTP_TIMEOUT_MS อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_API_BASE_URL มีคำเตือนห้ามตั้งบน staging/prod
+    ✓ webhook URL /hooks/xendit/payout, event v3_payout.* และ token x-callback-token (1 ms)
+    ✓ หัวข้อ Prod guards มี guard ของ Xendit (กฎ 20)
+    ✓ ไม่มีเลขยาวที่อาจเป็นเลขบัญชี/เลขบัตรจริง (กฎ 17)
+    ✓ ค่าธรรมเนียม: label จริงของ admin, ช่วง [0, 500), ไม่ใช่ env และห้ามแก้ DB ตรง
+    ✓ อนุมัติ: ข้อมูลรับเงิน (account type + bank) แล้ว Approve & transfer / Reject
+    ✓ อ่านเหตุจากโค้ดได้ครบ
+    ✓ ทุกเหตุมี code ของ alert (XENDIT_PAYOUT_<เหตุ>) และ key ในหัวข้อ alert (1 ms)
+    ✓ ทุก cause ของ unconfirmed ที่ decideResend ให้ได้อยู่ในเอกสาร
+    ✓ แต่ละแถวของตารางมี key ตรงกับเหตุในโค้ด (key ผิด = แถวหาย)
+    ✓ สิ่งที่แอดมินต้องทำของเหตุที่เสี่ยงจ่ายซ้ำ (second_id, failed_succeeded, mismatch)
+    ✓ conflict_409: ห้าม not_found_at_xendit ไม่ว่ากรณีใด — เจอผูก id, ไม่เจอติดต่อ Xendit support ไม่คืน entry (1 ms)
+    ✓ reversed: entry คง paid แอดมินจัดการเอง (Q-XP-4); stuck = 48 ชม.
+    ✓ เพดานส่งซ้ำในเอกสารตรงกับโค้ด (1 ชม.) และ XP-11 ต้องยืนยันอายุ idempotency key ≥ เพดาน
+    ✓ ค้นใน dashboard ของ Xendit ด้วย reference = payout id ก่อน แล้วจึง POST …/resolve
+    ✓ not_found_at_xendit ใช้ได้เฉพาะหลัง resend_stopped_at ตั้ง (รอ alert unconfirmed ก่อน) — ไม่งั้น AFFILIATE_PAYOUT_NOT_RESOLVABLE
+    ✓ ห้ามส่งคำสั่งโอนใหม่เองใน dashboard และขั้น 1 ค้น dashboard ก่อนเสมอ
+    ✓ payout ที่เคยได้ 409 ห้ามใช้ not_found_at_xendit ไม่ว่ากรณีใด (กฎ 11, 24 — Xendit มีรายการของ key แล้ว) และโค้ดกันด้วย AFFILIATE_PAYOUT_XENDIT_CONFLICT (2 ms)
+    ✓ พฤติกรรมของ Xendit ที่ยังไม่ยืนยันระบุ XP-11 และแยก webhook กับรอบ job สำรอง
+    ✓ ถอด XENDIT_SECRET_KEY แล้ว job return ทันที (ไม่มีการตาม) และ 409 = หยุดส่งซ้ำทันที (XP-N5 กฎ 24b — ไม่ใช่ส่งซ้ำทุกรอบจนเพดาน)
+    ✓ แถว conflict_409 และ runbook unconfirmed อ้าง AFFILIATE_PAYOUT_XENDIT_CONFLICT, xendit_conflict_at, xendit_payout_conflict_mark_failed
+    ✓ ไม่มีคำสั่งค้น log xendit_payout_create_failed และไม่มี 'ส่งซ้ำทุกรอบ' คู่กับ 409 (1 ms)
+    ✓ alert conflict_409 มาแต่ xendit_conflict_at ว่าง (บันทึกล้ม) = ถือว่าเคย 409 ห้าม not_found และตรวจว่า payout ถูกปิด failed ไปแล้วหรือยัง
+    ✓ ขั้นล้าง xendit_conflict_at (Q-XP-8): เฉพาะ Xendit support ยืนยันเป็นลายลักษณ์อักษร + เลขเคสใน ticket ก่อนทำ
+    ✓ SQL รัดตาม review #868 r2: WHERE ครบทุกเงื่อนไข, SET เฉพาะ xendit_conflict_at, ต้องได้ UPDATE 1 (0 = หยุดตรวจใหม่)
+    ✓ ห้ามล้าง resend_stopped_at และห้ามแก้ column อื่น — ไม่มี SQL ใดใน production.md ตั้ง resend_stopped_at หรือ xendit_conflict_at นอกขั้นนี้
+    ✓ ยืนยันด้วย GET /admin/affiliate/payouts/:id หลังล้างก่อนใช้ not_found
+    ✓ go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" ต่อท้ายรายการเดิม
+    ✓ check:go-live FAIL เมื่อตั้ง key แต่ยังไม่ตั้งค่าธรรมเนียม — ข้อความชี้หน้า admin
+    ✓ = 1 ชม. (ต่ำกว่าอายุ idempotency key ที่ XP-11 ต้องยืนยัน) (1 ms)
+    ✓ ส่งซ้ำได้เฉพาะ now − approved_at < 1 ชม. และ resend_stopped_at ว่าง (1 ms)
+    ✓ { xendit_payout_id }: processing + xendit + ไม่มี id + (เลยเพดาน หรือ resend_stopped_at ตั้งแล้ว)
+    ✓ { not_found_at_xendit }: เฉพาะเมื่อ resend_stopped_at ตั้งแล้ว (job หยุดใต้ lock) — เลยเพดานตามนาฬิกาอย่างเดียวไม่พอ (review #861)
+    ✓ xendit_conflict_at ตั้ง: not_found → conflict หลังเงื่อนไขเดิมผ่าน; ไม่ผ่านเงื่อนไขเดิม → not_resolvable ก่อน
+    ✓ xendit_conflict_at ตั้ง: link ไม่ได้รับผล (ผูก id ได้ตามกฎ 16c เดิม)
+    ✓ ภายในเพดาน ไม่เคย 409 → send; เลยเพดาน → stop
+    ✓ xendit_conflict_at ตั้ง (แม้ resend_stopped_at ว่าง — เขียนได้ไม่ครบ) → none ทั้งในและเลยเพดาน (1 ms)
+    ✓ ส่งสำเร็จได้ id → apply-xendit-payout-status
+    ✓ 400 → failed + XENDIT_<error_code>
+    ✓ 401 → ห้าม failed: หยุดส่งซ้ำ + unconfirmed
+    ✓ 403 → ห้าม failed: หยุดส่งซ้ำ + unconfirmed
+    ✓ 404 → ห้าม failed: หยุดส่งซ้ำ + unconfirmed
+    ✓ แปลง request ไม่ได้ (ไม่มี HTTP status) → หยุด ไม่ failed
+    ✓ ผลไม่แน่ชัด → ไม่ทำอะไร (รอบหน้า)
+    ✓ เลยเพดาน → หยุด (window); ไม่เข้าเงื่อนไข → none
+    ✓ ไม่มี account_type = BANK_ACCOUNT, เก็บ bank_code และไม่เก็บ bank_name (1 ms)
+    ✓ PromptPay ไม่มี bank_code
+    ✓ key เดียวกับ mark-paid/cancel (spec 05 กฎ 25)
+    ✓ 409 DUPLICATE_ERROR → update เดียวตั้งสอง field ก่อน alert conflict_409 (error_code จริงหรือ NONE), outcome uncertain (2 ms)
+    ✓ 409 IDEMPOTENCY_KEY_CONFLICT → update เดียวตั้งสอง field ก่อน alert conflict_409 (error_code จริงหรือ NONE), outcome uncertain
+    ✓ 409 undefined → update เดียวตั้งสอง field ก่อน alert conflict_409 (error_code จริงหรือ NONE), outcome uncertain (3 ms)
+    ✓ 409 ซ้ำ: field ที่ตั้งแล้วไม่ถูกเขียนทับ (ตั้งเฉพาะที่ว่าง); ตั้งครบแล้ว → ไม่ update แต่ยัง alert (8 ms)
+    ✓ updateAffiliatePayouts throw → ไม่ throw, log xendit_payout_conflict_mark_failed, ยัง alert, outcome uncertain
+    ✓ 503 (ไม่ใช่ 409) → ไม่แตะสอง field และไม่ alert
+    ✓ 429 (ไม่ใช่ 409) → ไม่แตะสอง field และไม่ alert
+    ✓ client ไม่มี method ค้นด้วย reference_id (Xendit v3 ไม่มี endpoint นี้ — กฎ 12c)
+      ✓ ยิง POST {base}/v3/payouts พร้อม Basic auth, api-version, idempotency-key = payout.id และจำนวนเป็นสตางค์ (4 ms)
+      ✓ base URL ค่าเริ่มต้น https://api.xendit.co และตัด / ท้าย
+      ✓ net_amount 1.005 แปลงเป็นสตางค์ไม่ลงตัว → throw ก่อนยิง (1 ms)
+      ✓ net_amount 0.001 แปลงเป็นสตางค์ไม่ลงตัว → throw ก่อนยิง
+      ✓ HTTP 400 → error ถาวร (rejected) มี error_code API_VALIDATION_ERROR
+      ✓ HTTP 401 → error ถาวร (rejected) มี error_code INVALID_API_KEY
+      ✓ HTTP 403 → error ถาวร (rejected) มี error_code REQUEST_FORBIDDEN_ERROR
+      ✓ HTTP 404 → error ถาวร (rejected) มี error_code DATA_NOT_FOUND (1 ms)
+      ✓ 409 DUPLICATE_ERROR → ผลไม่แน่ชัด แยกชนิดได้ด้วย duplicate (2 ms)
+      ✓ 409 error_code IDEMPOTENCY_KEY_CONFLICT → duplicate (ไม่ผูก DUPLICATE_ERROR) (1 ms)
+      ✓ 409 error_code undefined → duplicate (ไม่ผูก DUPLICATE_ERROR)
+      ✓ 409 ที่ body ไม่ใช่ JSON → duplicate
+      ✓ HTTP 500 → ผลไม่แน่ชัด (ไม่ใช่ duplicate)
+      ✓ HTTP 503 → ผลไม่แน่ชัด (ไม่ใช่ duplicate) (1 ms)
+      ✓ HTTP 429 → ผลไม่แน่ชัด (ไม่ใช่ duplicate)
+      ✓ error_code ที่ไม่ใช่รูปแบบรหัส (อาจมีข้อมูลอื่น) ไม่ถูกเก็บ
+      ✓ timeout 15 วิ → ผลไม่แน่ชัด (fake timer) (1 ms)
+      ✓ timeout ตั้งได้ด้วย option http_timeout_ms (integration จำลอง timeout เร็ว) (1 ms)
+      ✓ timeout ครอบถึงการอ่าน body: header มาแล้วแต่ body ค้าง → abort ที่ 15 วิ = ผลไม่แน่ชัด
+      ✓ 2xx ที่ reference_id ไม่ตรง payout.id → ผลไม่แน่ชัด และไม่คืน id ของ Xendit
+      ✓ network error → ผลไม่แน่ชัด
+      ✓ 200 แต่ body อ่านไม่ได้ → ผลไม่แน่ชัด (Xendit อาจรับแล้ว)
+      ✓ ยิง GET {base}/v3/payouts/{id} พร้อม auth + api-version และคืนสถานะ/ยอด/failure_code (1 ms)
+      ✓ id มีอักขระพิเศษถูก encode (ไม่หลุด path)
+      ✓ 404 → rejected มี error_code
+      ✓ 503 → ผลไม่แน่ชัด
+      ✓ token ถูก → true
+      ✓ ผิด → false ไม่ throw
+      ✓ ยาวต่าง → false ไม่ throw (1 ms)
+      ✓ ว่าง → false ไม่ throw
+      ✓ undefined → false ไม่ throw
+      ✓ array → false ไม่ throw
+      ✓ ไม่ตั้ง webhook_token (undefined) → false ทุกค่า
+      ✓ ไม่ตั้ง webhook_token ("") → false ทุกค่า
+    ✓ บัญชีธนาคาร: reference_id = payout.id, THB, ยอดเป็นสตางค์ (MathBN), recipient ครบ field บังคับของ v3
+    ✓ ค่า enum ทุกตัวอยู่ใน OpenAPI ของ Create Payout v3 (docs 2026-12-19) และมี field บังคับครบ (1 ms)
+    ✓ PromptPay MOBILE_NO: routing_type_1 = account type, ไม่มี bank (1 ms)
+    ✓ PromptPay NATIONAL_ID: routing_type_1 = account type, ไม่มี bank
+    ✓ net_amount 10 → 1000 สตางค์ (จำนวนเต็ม)
+    ✓ net_amount 0.1 → 10 สตางค์ (จำนวนเต็ม)
+    ✓ net_amount 1999999.99 → 199999999 สตางค์ (จำนวนเต็ม)
+    ✓ net_amount 485.5 → 48550 สตางค์ (จำนวนเต็ม)
+    ✓ รับ BigNumber-like ({ value }) ได้
+    ✓ 1.005 (ไม่ลงตัว) → throw โดย message ไม่มีข้อมูลบัญชี (2 ms)
+    ✓ 0 → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ ติดลบ → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
+    ✓ สกุล usd → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ bank_code นอกรายการ → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
+    ✓ bank ไม่มี bank_code → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ account_type ไม่รู้จัก → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ ชื่อบัญชีว่าง → throw โดย message ไม่มีข้อมูลบัญชี (1 ms)
+    ✓ error จากการแปลง request = XenditPayoutError ชนิด rejected (ถาวร) reason invalid_request
+      ✓ คำเดียว "Ann" → surname ไม่ว่าง (= given_name)
+      ✓ หลายคำ → surname = คำที่เหลือต่อกัน; account_holder_name = ชื่อเต็มที่ trim (ไม่แก้ช่องว่างข้างใน)
+      ✓ คำแรก 60 ตัว / surname ยาว → ตัดเหลือ ≤ 50 แต่ account_holder_name เท่าชื่อเต็ม
+      ✓ ภาษาไทยยาว → ≤ 50 code point โดยตัดที่ขอบ grapheme (สระ/วรรณยุกต์ไม่ขาดจากพยัญชนะ)
+      ✓ ชื่อไทยปกติ → given_name/surname ตามคำ (1 ms)
+      ✓ ชื่อเต็ม 255 ตัวผ่าน; 256 ตัว → throw rejected ก่อนยิง และ message ไม่มีชื่อ
+    ✓ รหัสไม่ซ้ำ ขึ้นต้น TH_ มีชื่อไทย/อังกฤษ และ SWIFT 8 หรือ 11 ตัว (1 ms)
+    ✓ findXenditThBank: รหัสในรายการ → entry; อื่น/ชื่อ property ของ Object → undefined
+    ✓ 409 + undefined → true
+    ✓ 409 + DUPLICATE_ERROR → true
+    ✓ 409 + IDEMPOTENCY_KEY_CONFLICT → true (1 ms)
+    ✓ 409 + SOMETHING_ELSE → true
+    ✓ 400 → false
+    ✓ 429 → false
+    ✓ 503 → false
+    ✓ ไม่มี HTTP status (timeout) → false
+Tests:       129 passed, 129 total
+
+## GREEN — pnpm --filter backend test:unit (ทั้งชุด)
+Test Suites: 173 passed, 173 total
+Tests:       3493 passed, 3493 total
+
+## pnpm lint && pnpm typecheck → exit 0; pnpm --filter backend build → exit 0

@@ -1,3 +1,4 @@
+import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -141,72 +142,110 @@ export type SendXenditPayoutInput = {
   on_rejected?: "throw" | "return"
 }
 
+type ConflictState = { id: string; xendit_conflict_at?: Date | string | null; resend_stopped_at?: Date | string | null }
+
+/**
+ * XP-N5 กฎ 24a: 409 → update เดียว ตั้ง xendit_conflict_at + resend_stopped_at เฉพาะ field ที่ยังว่าง (409 ซ้ำไม่เขียนทับ) ใต้สอง lock ของผู้เรียก
+ * เขียนล้ม → log error แล้วไปต่อ (ไม่ throw — คำสั่งอาจถึง Xendit แล้ว ห้ามคืน requested); runbook ถือว่าเคย 409 จาก alert/log นี้
+ */
+async function markXenditConflict(
+  service: AffiliateModuleService,
+  payout: ConflictState,
+  logger: { error: (msg: string) => void }
+) {
+  const now = new Date()
+  const data = {
+    ...(payout.xendit_conflict_at ? {} : { xendit_conflict_at: now }),
+    ...(payout.resend_stopped_at ? {} : { resend_stopped_at: now }),
+  }
+  if (!Object.keys(data).length) {
+    return
+  }
+  try {
+    await service.updateAffiliatePayouts({ id: payout.id, ...data } as unknown as UpdatePayoutData)
+  } catch {
+    logger.error(`xendit_payout_conflict_mark_failed payout=${payout.id}`)
+  }
+}
+
+const conflictAlertDetail = (errorCode?: string) => ({
+  subtype: "conflict_409" as const,
+  status: "processing",
+  error_code: errorCode ?? "NONE",
+  note:
+    "เสี่ยงจ่ายซ้ำ: Xendit ตอบ HTTP 409 ของ payout นี้ (มีรายการของ idempotency key = payout id แล้ว) — หยุดส่งคำสั่งซ้ำแล้ว ห้าม not_found_at_xendit; ตรวจใน dashboard ด้วย reference_id = payout id แล้ว resolve ผูก xendit_payout_id",
+})
+
 /**
  * กฎ 11, 12: ส่ง create ไป Xendit จาก snapshot ใน DB (reference_id = idempotency-key = payout.id) — step สุดท้ายของ workflow ที่ส่ง create
  * - สำเร็จ → บันทึก xendit_payout_id/xendit_status
  * - ปฏิเสธถาวร (kind "rejected" รวม invalid_request) → throw XENDIT_PAYOUT_REJECTED (compensation ก่อนหน้าคืน requested)
  * - ผลไม่แน่ชัด (kind "uncertain" หรือ error อื่น) → ไม่ throw: คง processing + xendit_payout_id = null ห้ามคืน entry;
- *   409 DUPLICATE_ERROR → ops alert duplicate_risk
- * ไม่มี compensation (ไม่มี compensation ใดเรียก Xendit)
+ *   HTTP 409 (ทุก error_code — XP-N5 กฎ 24a) → ตั้ง xendit_conflict_at + resend_stopped_at (ที่ยังว่าง) ใน update เดียว แล้ว ops alert duplicate_risk
+ * ไม่มี compensation (ไม่มี compensation ใดเรียก Xendit หรือล้างสอง field ของ 409)
+ * export handler แยกเพื่อ unit test (แบบ release-allocated-evoucher-codes)
  */
-export const sendXenditPayoutStep = createStep(
-  "send-xendit-payout",
-  async (input: SendXenditPayoutInput, { container }) => {
-    const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
-    const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
-    const xendit: XenditPayoutModuleService = container.resolve(XENDIT_PAYOUT_MODULE)
-    const payout = await service.retrieveAffiliatePayout(input.id, {
-      select: ["id", "affiliate_id", "net_amount", "raw_net_amount", "currency", "destination"],
+export async function sendXenditPayout(
+  input: SendXenditPayoutInput,
+  { container }: { container: MedusaContainer }
+): Promise<StepResponse<SendXenditPayoutResult>> {
+  const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const xendit: XenditPayoutModuleService = container.resolve(XENDIT_PAYOUT_MODULE)
+  const payout = await service.retrieveAffiliatePayout(input.id, {
+    select: ["id", "affiliate_id", "net_amount", "raw_net_amount", "currency", "destination", "xendit_conflict_at", "resend_stopped_at"],
+  })
+  const rawNet = (payout as unknown as { raw_net_amount?: { value: string } }).raw_net_amount
+
+  let created: Awaited<ReturnType<XenditPayoutModuleService["createPayout"]>>
+  try {
+    created = await xendit.createPayout({
+      id: payout.id,
+      net_amount: rawNet?.value ?? (payout.net_amount as unknown as string),
+      currency_code: payout.currency,
+      destination: payout.destination as unknown as XenditPayoutDestination,
     })
-    const rawNet = (payout as unknown as { raw_net_amount?: { value: string } }).raw_net_amount
-
-    let created: Awaited<ReturnType<XenditPayoutModuleService["createPayout"]>>
-    try {
-      created = await xendit.createPayout({
-        id: payout.id,
-        net_amount: rawNet?.value ?? (payout.net_amount as unknown as string),
-        currency_code: payout.currency,
-        destination: payout.destination as unknown as XenditPayoutDestination,
+  } catch (error) {
+    if (isXenditError(error) && error.kind === "rejected" && input.on_rejected === "return") {
+      return new StepResponse<SendXenditPayoutResult>({
+        outcome: "rejected",
+        xendit_payout_id: null,
+        ...(error.status !== undefined ? { http_status: error.status } : {}),
+        ...(error.error_code ? { error_code: error.error_code } : {}),
       })
-    } catch (error) {
-      if (isXenditError(error) && error.kind === "rejected" && input.on_rejected === "return") {
-        return new StepResponse<SendXenditPayoutResult>({
-          outcome: "rejected",
-          xendit_payout_id: null,
-          ...(error.status !== undefined ? { http_status: error.status } : {}),
-          ...(error.error_code ? { error_code: error.error_code } : {}),
-        })
-      }
-      if (isXenditError(error) && error.kind === "rejected") {
-        // ข้อความมีแค่รหัส (ไม่มี body ของ Xendit/ข้อมูลบัญชี — กฎ 17)
-        throw invalid(XENDIT_PAYOUT_REJECTED, `${XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX}${error.error_code ?? error.reason}`)
-      }
-      const reason = isXenditError(error) ? error.reason : "unexpected"
-      logger.warn(`xendit_payout_uncertain payout=${payout.id} reason=${reason}`)
-      if (isXenditError(error) && error.duplicate) {
-        await alertDuplicateRisk(container, payout.id, payout.affiliate_id, logger)
-      }
-      return new StepResponse<SendXenditPayoutResult>({ outcome: "uncertain", xendit_payout_id: null })
     }
-
-    try {
-      await service.updateAffiliatePayouts({
-        id: payout.id,
-        xendit_payout_id: created.payout_id,
-        xendit_status: created.status,
-      })
-    } catch (error) {
-      // Xendit รับคำสั่งแล้ว — ห้าม throw (จะคืน requested); webhook/job ผูก id ทีหลัง (กฎ 13b)
-      logger.warn(`xendit_payout_link_failed payout=${payout.id} xendit_payout_id=${created.payout_id}`)
-      return new StepResponse<SendXenditPayoutResult>({ outcome: "uncertain", xendit_payout_id: null })
+    if (isXenditError(error) && error.kind === "rejected") {
+      // ข้อความมีแค่รหัส (ไม่มี body ของ Xendit/ข้อมูลบัญชี — กฎ 17)
+      throw invalid(XENDIT_PAYOUT_REJECTED, `${XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX}${error.error_code ?? error.reason}`)
     }
-    return new StepResponse<SendXenditPayoutResult>({ outcome: "accepted", xendit_payout_id: created.payout_id })
+    const reason = isXenditError(error) ? error.reason : "unexpected"
+    logger.warn(`xendit_payout_uncertain payout=${payout.id} reason=${reason}`)
+    if (isXenditError(error) && error.duplicate) {
+      await markXenditConflict(service, payout as unknown as ConflictState, logger)
+      await alertDuplicateRisk(container, payout.id, payout.affiliate_id, logger, conflictAlertDetail(error.error_code))
+    }
+    return new StepResponse<SendXenditPayoutResult>({ outcome: "uncertain", xendit_payout_id: null })
   }
-)
+
+  try {
+    await service.updateAffiliatePayouts({
+      id: payout.id,
+      xendit_payout_id: created.payout_id,
+      xendit_status: created.status,
+    })
+  } catch (error) {
+    // Xendit รับคำสั่งแล้ว — ห้าม throw (จะคืน requested); webhook/job ผูก id ทีหลัง (กฎ 13b)
+    logger.warn(`xendit_payout_link_failed payout=${payout.id} xendit_payout_id=${created.payout_id}`)
+    return new StepResponse<SendXenditPayoutResult>({ outcome: "uncertain", xendit_payout_id: null })
+  }
+  return new StepResponse<SendXenditPayoutResult>({ outcome: "accepted", xendit_payout_id: created.payout_id })
+}
+
+export const sendXenditPayoutStep = createStep("send-xendit-payout", sendXenditPayout)
 
 /**
  * กฎ 11, 13b, 15: เสี่ยงจ่ายซ้ำ (ไม่ throw — แจ้งล้มไม่กระทบผลโอน)
- * ค่าเริ่มต้น = 409 DUPLICATE_ERROR ตอนส่ง create; XP-6a/6b ใช้กับ webhook (ส่ง detail เอง)
+ * conflict_409 = HTTP 409 ตอนส่ง create (XP-N5 — conflictAlertDetail); XP-6a/6b ใช้กับ webhook (ส่ง detail เอง)
  * key = `xendit-payout:<id>:duplicate_risk:<subtype>` — subtype แยกเหตุการณ์ (OPS-45) ไม่งั้น alert 409 กลืน failed + SUCCEEDED ทีหลัง (review #859)
  */
 export type DuplicateRiskSubtype = "conflict_409" | "second_id" | "failed_succeeded"
@@ -216,12 +255,7 @@ export async function alertDuplicateRisk(
   payoutId: string,
   affiliateId: string,
   logger: { error: (msg: string) => void },
-  detail: { subtype: DuplicateRiskSubtype; status: string; error_code?: string; xendit_payout_id?: string; note: string } = {
-    subtype: "conflict_409",
-    status: "processing",
-    error_code: "DUPLICATE_ERROR",
-    note: "เสี่ยงจ่ายซ้ำ: Xendit ตอบ 409 DUPLICATE_ERROR ของ payout นี้ ตรวจใน dashboard ด้วย reference_id = payout id",
-  }
+  detail: { subtype: DuplicateRiskSubtype; status: string; error_code?: string; xendit_payout_id?: string; note: string }
 ) {
   try {
     await sendOpsAlert(container, {
