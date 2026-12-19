@@ -74,7 +74,7 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
   }
 
   const confirm = async () => {
-    if (submitting.current || q.fee === null) return
+    if (submitting.current || q.fee === null || notice !== null) return
     submitting.current = true
     setPending(true)
     setError(null)
@@ -124,7 +124,13 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
               ถอนได้ทั้งยอดเท่านั้น ร้านจะตรวจสอบและโอนเข้าบัญชีหลังแอดมินอนุมัติ
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <Amounts q={q} prefix="affiliate-withdraw-confirm" />
+          {/* กฎ 31 (XP-N9): dialog เปิดค้างแล้วข้อมูลถูก refresh จนถอนไม่ได้ → แสดงเหตุ + ยอดถอนได้อย่างเดียว และปิดปุ่มยืนยัน */}
+          <Amounts q={q} prefix="affiliate-withdraw-confirm" amountOnly={notice !== null} />
+          {notice && (
+            <Alert data-testid="affiliate-withdraw-confirm-notice" data-reason={notice}>
+              <AlertDescription>{withdrawNoticeMessage(notice, q)}</AlertDescription>
+            </Alert>
+          )}
           {q.destination_hint && (
             <p className="text-sm">
               <span className="text-muted-foreground">โอนเข้า </span>
@@ -144,7 +150,13 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
             >
               ยกเลิก
             </Button>
-            <Button type="button" isLoading={pending} onClick={confirm} data-testid="affiliate-withdraw-submit">
+            <Button
+              type="button"
+              isLoading={pending}
+              disabled={notice !== null}
+              onClick={confirm}
+              data-testid="affiliate-withdraw-submit"
+            >
               ยืนยันการถอน
             </Button>
           </AlertDialogFooter>

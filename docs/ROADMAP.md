@@ -80,7 +80,7 @@ follow-up XP-N3/N5/N6/N7 + XP-N8/N9 (planner 2026-12-19) — ประตูก�
 | XP-N6 | hygiene admin: `CurrencyInput`, toast i18n, drawer ข้อมูลรับเงิน, `sr-only` Fee/Net — AC-396 | — (∥) | ✓ | ☑ |
 | XP-N7 | portal: notice ยอดสุทธิเกินเพดานแทนปุ่ม — AC-397 | XP-N3 | ✓ | ☑ |
 | XP-N8 | **(เงิน/ops)** ttl lock ครอบเวลาเรียก Xendit, job ไม่ค้างหัวคิว, prompt อนุมัติใช้ปลายทาง mask จาก API — AC-399–401 | — (∥ N9; ไฟล์ร่วม `production.md` คนละหัวข้อ) | ✓ | ☑ |
-| XP-N9 | dialog ถอนปิดปุ่มเมื่อถอนไม่ได้ + hygiene e2e/integration + runbook แยก `COMMIT;` — AC-402–404 | — (∥ N8; ไฟล์ร่วม `production.md` คนละหัวข้อ) | ✓ | ☐ |
+| XP-N9 | dialog ถอนปิดปุ่มเมื่อถอนไม่ได้ + hygiene e2e/integration + runbook แยก `COMMIT;` — AC-402–404 | — (∥ N8; ไฟล์ร่วม `production.md` คนละหัวข้อ) | ✓ | ☑ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop) | XP-1..10, Q-XP-1 | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")

@@ -22,6 +22,7 @@ import {
   payoutFailureMessage,
   payoutStatusLabel,
   WITHDRAW_ERROR_MESSAGES,
+  withdrawNoticeMessage,
   withdrawNoticeReason,
 } from "./messages"
 
@@ -202,6 +203,38 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
     render(quote({ amount: "630", net_amount: "615" }))
     expect(byTestId("affiliate-withdraw-confirm")?.querySelector('[data-testid="affiliate-withdraw-confirm-amount"]')?.textContent).toBe("฿630")
     expect(text("affiliate-withdraw-error")).toBe(WITHDRAW_ERROR_MESSAGES.amount_changed)
+  })
+
+  // XP-N9 กฎ 31 (qa #872 N1): dialog เปิดค้างแล้วข้อมูลถูก refresh จนถอนไม่ได้ → ปุ่มยืนยัน disabled + notice ใน dialog
+  it.each([
+    ["below_minimum", { amount: "490", net_amount: "475" }],
+    ["in_progress", { open_payout_id: "affpay_1" }],
+    ["above_maximum", { amount: "2000016.01", net_amount: "2000000.01" }],
+  ])("AC-402: dialog เปิดค้าง → refresh ได้ %s → submit disabled + notice ใน dialog ไม่มียอดสุทธิ", async (reason, over) => {
+    render(quote())
+    click("affiliate-withdraw-button")
+    expect(byTestId("affiliate-withdraw-confirm-notice")).toBeNull()
+
+    const next = quote(over as Partial<PortalWithdrawable>)
+    expect(withdrawNoticeReason(next)).toBe(reason)
+    render(next)
+    const dialog = byTestId("affiliate-withdraw-confirm")!
+    expect(dialog).not.toBeNull()
+    const notice = dialog.querySelector('[data-testid="affiliate-withdraw-confirm-notice"]') as HTMLElement | null
+    expect(notice?.dataset.reason).toBe(reason)
+    expect(notice?.textContent?.trim()).toBe(withdrawNoticeMessage(withdrawNoticeReason(next)!, next))
+    expect(notice?.textContent).toMatch(THAI)
+    expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-amount"]')).not.toBeNull()
+    expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-fee"]')).toBeNull()
+    expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-net"]')).toBeNull()
+
+    const submit = byTestId("affiliate-withdraw-submit") as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+    await act(async () => submit.dispatchEvent(new MouseEvent("click", { bubbles: true })))
+    expect(requestAffiliateWithdrawal).not.toHaveBeenCalled()
+
+    click("affiliate-withdraw-cancel")
+    expect(byTestId("affiliate-withdraw-confirm")).toBeNull()
   })
 
   it("ข้อความ error ทุกรหัสเป็นภาษาไทย", () => {

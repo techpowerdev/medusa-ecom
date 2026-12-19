@@ -354,16 +354,18 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
 #### ล้าง `xendit_conflict_at` (Q-XP-8)
 ทางเดียวที่ปลดการกันของ payout ที่เคยได้ 409 (owner Q-XP-8 = ก — ไม่มี API) ใช้**เฉพาะเมื่อ Xendit support ยืนยันเป็นลายลักษณ์อักษร**ว่าไม่มีรายการของ reference_id = payout id; ทีมพัฒนาทำใน DB ตรงทีละแถว:
 1. เปิด ticket ก่อนทำ: payout id, เลขเคสของ Xendit + หลักฐานคำยืนยัน, ผู้ทำ และค่าก่อนแก้ (`status`, `xendit_payout_id`, `xendit_conflict_at`, `resend_stopped_at` จาก `GET /admin/affiliate/payouts/<payout_id>`)
-2. รัน SQL นี้ทีละ payout:
+2. รัน SQL นี้ทีละ payout (block นี้ไม่มี `COMMIT` — วางทั้ง block ใน psql แล้ว transaction ยังเปิดอยู่):
    ```sql
    BEGIN;
    UPDATE affiliate_payout SET xendit_conflict_at = NULL
    WHERE id = '<payout_id>' AND method = 'xendit' AND status = 'processing' AND xendit_payout_id IS NULL
      AND xendit_conflict_at IS NOT NULL AND resend_stopped_at IS NOT NULL;
-   -- ต้องได้ UPDATE 1 จึง COMMIT
+   ```
+   ตรวจผลที่ psql ตอบ: ต้องได้ `UPDATE 1` จึงรัน block ถัดไป:
+   ```sql
    COMMIT;
    ```
-   ต้องได้ `UPDATE 1` จึง `COMMIT`; ได้ `UPDATE 0` → `ROLLBACK` แล้วหยุด ตรวจสถานะ payout ใหม่ (อาจถูกผูก id/เปลี่ยนสถานะ หรือ `resend_stopped_at` ว่าง) ก่อนทำอะไรต่อ
+   ได้ `UPDATE 0` → `ROLLBACK` แล้วหยุด ตรวจสถานะ payout ใหม่ (อาจถูกผูก id/เปลี่ยนสถานะ หรือ `resend_stopped_at` ว่าง) ก่อนทำอะไรต่อ
    **ห้ามล้าง `resend_stopped_at`** (ล้างแล้ว job กลับมาส่งคำสั่งซ้ำ) และห้ามแก้ column อื่น
 3. ยืนยันด้วย `GET /admin/affiliate/payouts/<payout_id>`: `xendit_conflict_at` = `null`, `resend_stopped_at` ค่าเดิม, `status` = `processing` แล้วบันทึกค่าหลังแก้ใน ticket
 4. แอดมินจึงใช้ `{ "not_found_at_xendit": true }` ตามข้อ 2 ของ runbook ข้างบน
