@@ -62,3 +62,59 @@ Tests:       20 passed, 20 total
 ## lint + typecheck
 pnpm lint: exit 0 (0 errors; warning เดิม)
 pnpm typecheck: exit 0
+
+## PR ที่สองของ XP-N8: กฎ 30 + aria (AC-401) — feat/XP-N8b-approve-preview (stack บน PR แรก)
+
+## RED — integration affiliate-withdrawal-approve.spec.ts -t AC-401 (route เดิมไม่มี destination_preview)
+      ✕ requested + payout_info ธนาคารพร้อมโอน → ปลายทางแบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม (364 ms)
+      ✕ payout_info ไม่มี bank_code → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม (348 ms)
+      ✕ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview (181 ms)
+Tests:       3 failed, 13 skipped, 16 total
+
+## RED — unit admin affiliate-withdrawal-review.unit.spec.ts (ยังไม่มี approveDestinationOf, ยังมี getAffiliatePayoutInfo)
+  ● ปลายทางแบบ mask (กฎ 17) › AC-401 approveDestinationOf (XP-N8 กฎ 30): ปลายทางของ prompt อนุมัติจาก API แบบ mask › payout มี destination แล้ว → ใช้เลย ไม่ GET
+  ● ปลายทางแบบ mask (กฎ 17) › AC-401 approveDestinationOf (XP-N8 กฎ 30): ปลายทางของ prompt อนุมัติจาก API แบบ mask › ไม่มี → GET /admin/affiliate/payouts/:id สด ใช้ destination ?? destination_preview; null → null
+  ● ปลายทางแบบ mask (กฎ 17) › AC-401 approveDestinationOf (XP-N8 กฎ 30): ปลายทางของ prompt อนุมัติจาก API แบบ mask › static: src/admin/** ไม่ดึง payout_info เต็ม (ไม่มี getAffiliatePayoutInfo)
+Tests:       3 failed, 11 passed, 14 total
+
+## RED — e2e xp-8b-payout-approve.spec.ts (build admin เดิม): prompt อนุมัติยิง GET /admin/affiliate/affiliates/:id
+  ✘  1 [chromium] › e2e/xp-8b-payout-approve.spec.ts:146:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (3.4s)
+    Error: expect(received).toEqual(expected) // deep equality
+  1 failed
+
+## GREEN — integration affiliate-withdrawal-approve.spec.ts (ทั้งไฟล์)
+      ✓ requested + payout_info ธนาคารพร้อมโอน → ปลายทางแบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม (368 ms)
+      ✓ payout_info ไม่มี bank_code → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม (327 ms)
+      ✓ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview (172 ms)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (204 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (210 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1758 ms)
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1168 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (238 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (191 ms)
+      ✓ ไม่มี token admin → 401 (172 ms)
+      ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (198 ms)
+      ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (192 ms)
+      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (219 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (194 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1706 ms)
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (241 ms)
+Tests:       16 passed, 16 total
+
+## GREEN — unit backend ทั้งชุด (หลังกฎ 30)
+Test Suites: 175 passed, 175 total
+Tests:       3527 passed, 3527 total
+
+## GREEN — e2e xp-8b-payout-approve.spec.ts (--workers=1, backend build production + Xendit จำลอง)
+  ✓  1 [chromium] › e2e/xp-8b-payout-approve.spec.ts:146:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (3.9s)
+  ✓  2 [chromium] › e2e/xp-8b-payout-approve.spec.ts:246:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.0s)
+  ✓  3 [chromium] › e2e/xp-8b-payout-approve.spec.ts:283:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.6s)
+  ✓  4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:334:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  ✓  5 [chromium] › e2e/xp-8b-payout-approve.spec.ts:334:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.5s)
+  5 passed (11.9s)
+
+## GREEN — e2e ทุก spec ที่อ้างตาราง/เมนู Payouts ของ admin (14 ไฟล์, --workers=1)
+files: xp-8b-payout-approve admin-create-double-submit admin-dialog-title admin-form-discard-prompt admin-modal-return-focus admin-i18n-affiliate admin-table-long-text affiliate-admin-payouts admin-list-create-action admin-row-menu-return-focus affiliate-admin-payout-create admin-row-menu-escape affiliate-admin-row-actions affiliate-admin-forms
+  86 passed (3.4m)
+
+## lint + typecheck (backend + storefront): exit 0 (0 errors)

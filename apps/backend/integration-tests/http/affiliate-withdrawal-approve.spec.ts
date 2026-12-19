@@ -156,6 +156,66 @@ medusaIntegrationTestRunner({
       expect(json).not.toContain(ACCOUNT_NAME)
     }
 
+    describe("AC-401 destination_preview ของ GET /admin/affiliate/payouts/:id (XP-N8 กฎ 30, 17)", () => {
+      const getPayout = (id: string, query = "") => call(api.get(`/admin/affiliate/payouts/${id}${query}`, { headers: admin }))
+
+      it("requested + payout_info ธนาคารพร้อมโอน → ปลายทางแบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม", async () => {
+        const { payoutId } = await seedRequested()
+        const expected = {
+          account_type: "BANK_ACCOUNT",
+          bank_code: BANK_INFO.bank_code,
+          account_last4: ACCOUNT_NUMBER.slice(-4),
+          account_name: ACCOUNT_NAME,
+        }
+        for (const query of ["", "?fields=id"]) {
+          const res = await getPayout(payoutId, query)
+          expect(res.status).toBe(200)
+          expect(res.data.payout.destination_preview).toEqual(expected)
+          expect(JSON.stringify(res.data)).not.toContain(ACCOUNT_NUMBER)
+        }
+      })
+
+      it("payout_info ไม่มี bank_code → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม", async () => {
+        const { ann, payoutId } = await seedRequested()
+        await service.updateAffiliates({ id: ann.id, payout_info: { ...BANK_INFO, bank_code: null } })
+        let res = await getPayout(payoutId)
+        expect(res.status).toBe(200)
+        expect(res.data.payout).toHaveProperty("destination_preview", null)
+
+        await service.updateAffiliates({ id: ann.id, payout_info: BANK_INFO })
+        expect((await approve(payoutId)).status).toBe(200)
+        res = await getPayout(payoutId)
+        expect(res.data.payout).toHaveProperty("destination_preview", null)
+        expect(res.data.payout.destination).toEqual(expect.objectContaining({ account_last4: ACCOUNT_NUMBER.slice(-4) }))
+        expect(JSON.stringify(res.data)).not.toContain(ACCOUNT_NUMBER)
+      })
+
+      it("payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview", async () => {
+        const bob = await service.createAffiliates({ email: "bob@example.com", name: "bob", code: "bob", status: "active", payout_info: BANK_INFO })
+        await service.createAffiliateCommissionEntries([
+          { affiliate_id: bob.id, program_id: "affprog_xp5a", order_id: "o9", line_item_id: "o9_line", amount: 700, currency: "thb", status: "approved" },
+        ])
+        const created = await call(
+          api.post(
+            "/admin/affiliate/payouts",
+            { affiliate_id: bob.id, period_from: new Date(Date.now() - 30 * DAY).toISOString(), period_to: new Date(Date.now() + DAY).toISOString() },
+            { headers: admin }
+          )
+        )
+        expect(created.status).toBe(200)
+        const draft = await getPayout(created.data.payout.id)
+        expect(draft.data.payout).toHaveProperty("destination_preview", null)
+
+        await seedRequested()
+        const list = await call(api.get("/admin/affiliate/payouts", { headers: admin }))
+        expect(list.status).toBe(200)
+        expect(list.data.payouts.length).toBe(2)
+        for (const payout of list.data.payouts) {
+          expect(payout).not.toHaveProperty("destination_preview")
+        }
+      })
+    })
+
     describe("อนุมัติสำเร็จ (กฎ 8, 10, 11)", () => {
       it("AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100", async () => {
         const { payoutId } = await seedRequested()

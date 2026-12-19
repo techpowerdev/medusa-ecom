@@ -1,5 +1,5 @@
 // XP-8b (spec 12 กฎ 1, 9, 17; AC-386): ตาราง Payouts — action ตาม method/สถานะ, body ของ reject, ปลายทางแบบ mask และข้อความ error ตามรหัส
-import { readFileSync } from "fs"
+import { readdirSync, readFileSync } from "fs"
 import { join } from "path"
 
 import { getI18n } from "react-i18next"
@@ -8,16 +8,16 @@ import { AdminRejectPayout } from "../../../api/admin/affiliate/validators"
 import { PAYOUT_ACTION_ERROR_MESSAGES } from "../../../modules/affiliate/errors"
 import { THAI } from "../../__tests__/i18n-check"
 import {
+  approveDestinationOf,
   canCancelPayout,
   canMarkPaid,
   canReviewWithdrawal,
   destinationLabel,
-  maskPayoutInfo,
   payoutActionErrorMessage,
   payoutStatusColor,
   rejectBody,
 } from "../affiliate-payout"
-import type { PayoutStatus } from "../affiliate"
+import type { AdminPayoutDetail, PayoutStatus } from "../affiliate"
 
 const STATUSES: PayoutStatus[] = ["draft", "requested", "processing", "paid", "failed", "rejected", "reversed"]
 
@@ -72,19 +72,40 @@ describe("rejectBody (validator `reason` trim 1–500 ไม่บังคั�
 })
 
 describe("ปลายทางแบบ mask (กฎ 17)", () => {
-  const BANK = { account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_number: "0123451234", account_name: "Ann" }
+  const bank = { account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_last4: "1234", account_name: "Ann" } as const
 
-  it("maskPayoutInfo เหลือ 4 ตัวท้าย ไม่มีเลขเต็ม; ไม่มี account_type = BANK_ACCOUNT", () => {
-    expect(maskPayoutInfo(BANK)).toEqual({ account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_last4: "1234", account_name: "Ann" })
-    const { account_type: _omit, ...legacy } = BANK
-    expect(maskPayoutInfo(legacy)?.account_type).toBe("BANK_ACCOUNT")
-    expect(JSON.stringify(maskPayoutInfo(BANK))).not.toContain(BANK.account_number)
-    expect(maskPayoutInfo(null)).toBeNull()
-    expect(maskPayoutInfo({ bank_name: "x" })).toBeNull()
+  describe("AC-401 approveDestinationOf (XP-N8 กฎ 30): ปลายทางของ prompt อนุมัติจาก API แบบ mask", () => {
+    const detail = (payout: Partial<AdminPayoutDetail["payout"]>) => async () => ({ payout }) as AdminPayoutDetail
+    const preview = { ...bank, account_last4: "5678" }
+
+    it("payout มี destination แล้ว → ใช้เลย ไม่ GET", async () => {
+      const fetchPayout = jest.fn()
+      expect(await approveDestinationOf({ id: "affpay_1", destination: bank }, fetchPayout)).toEqual(bank)
+      expect(fetchPayout).not.toHaveBeenCalled()
+    })
+
+    it("ไม่มี → GET /admin/affiliate/payouts/:id สด ใช้ destination ?? destination_preview; null → null", async () => {
+      const fetchPayout = jest.fn(detail({ destination: null, destination_preview: preview }))
+      expect(await approveDestinationOf({ id: "affpay_1", destination: null }, fetchPayout)).toEqual(preview)
+      expect(fetchPayout).toHaveBeenCalledWith("affpay_1")
+      // อนุมัติไปแล้วระหว่างนั้น (มี snapshot) → snapshot ก่อน
+      expect(await approveDestinationOf({ id: "affpay_1" }, detail({ destination: bank, destination_preview: null }))).toEqual(bank)
+      expect(await approveDestinationOf({ id: "affpay_1" }, detail({ destination: null, destination_preview: null }))).toBeNull()
+    })
+
+    it("static: src/admin/** ไม่ดึง payout_info เต็ม (ไม่มี getAffiliatePayoutInfo)", () => {
+      const root = join(__dirname, "../..")
+      const files = (readdirSync(root, { recursive: true }) as string[]).filter(
+        (f) => /\.(ts|tsx)$/.test(f) && !f.includes("__tests__")
+      )
+      expect(files.length).toBeGreaterThan(10)
+      for (const file of files) {
+        expect(`${file}: ${readFileSync(join(root, file), "utf8").includes("getAffiliatePayoutInfo")}`).toBe(`${file}: false`)
+      }
+    })
   })
 
   it("destinationLabel: ธนาคารตามภาษา + •••• 4 ตัวท้าย, PromptPay ตามชนิด, null → ไม่มีข้อมูล", async () => {
-    const bank = maskPayoutInfo(BANK)
     expect(destinationLabel(bank)).toBe("Kasikornbank •••• 1234")
     expect(destinationLabel({ account_type: "MOBILE_NO", account_last4: "5678", account_name: "Ann" })).toBe("PromptPay mobile •••• 5678")
     expect(destinationLabel({ account_type: "NATIONAL_ID", account_last4: "9012", account_name: "Ann" })).toBe(

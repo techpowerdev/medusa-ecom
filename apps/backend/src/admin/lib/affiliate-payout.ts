@@ -1,11 +1,10 @@
 import { getI18n } from "react-i18next"
 import { z } from "zod"
 import { PAYOUT_ACTION_ERROR_MESSAGES } from "../../modules/affiliate/errors"
-import { maskPayoutDestination, type MaskedPayoutDestination } from "../../modules/affiliate/utils/payout-info"
+import type { MaskedPayoutDestination } from "../../modules/affiliate/utils/payout-info"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
-import type { XenditPayoutDestination } from "../../modules/xendit-payout/request"
 import { t } from "../i18n/t"
-import type { Affiliate, Payout, PayoutStatus } from "./affiliate"
+import type { AdminPayoutDetail, Affiliate, Payout, PayoutStatus } from "./affiliate"
 import { fieldErrorMap } from "./form-validation"
 
 type PayoutAction = Pick<Payout, "status" | "method">
@@ -47,19 +46,19 @@ export const rejectBody = (reason: string): { body: { reason?: string } } | { er
 }
 
 /**
- * กฎ 8, 17: ปลายทางที่จะส่ง Xendit ของ payout ที่ยังไม่มี snapshot = payout_info ปัจจุบันของ affiliate — UI ได้เฉพาะแบบ mask
- * (ไม่มี account_type = BANK_ACCOUNT ตามกฎ 7); ไม่มีเลขบัญชี = null
+ * กฎ 8, 17, 30 (XP-N8): ปลายทางของ prompt อนุมัติ — snapshot ของ payout (อนุมัติซ้ำหลัง Xendit ปฏิเสธ) ใช้เลย;
+ * ไม่มี → GET /admin/affiliate/payouts/:id สด แล้วใช้ `destination ?? destination_preview` (backend mask แล้ว ไม่ดึง payout_info เต็ม)
+ * null = ยังไม่พร้อมโอน (กฎ 7)
  */
-export const maskPayoutInfo = (info: Record<string, unknown> | null | undefined): MaskedPayoutDestination | null => {
-  if (!info || typeof info.account_number !== "string" || !info.account_number) {
-    return null
+export const approveDestinationOf = async (
+  payout: Pick<Payout, "id" | "destination">,
+  fetchPayout: (id: string) => Promise<AdminPayoutDetail>
+): Promise<MaskedPayoutDestination | null> => {
+  if (payout.destination) {
+    return payout.destination
   }
-  return maskPayoutDestination({
-    account_type: (info.account_type ?? "BANK_ACCOUNT") as XenditPayoutDestination["account_type"],
-    ...(typeof info.bank_code === "string" ? { bank_code: info.bank_code } : {}),
-    account_number: info.account_number,
-    account_name: String(info.account_name ?? ""),
-  } as XenditPayoutDestination)
+  const { payout: fresh } = await fetchPayout(payout.id)
+  return fresh.destination ?? fresh.destination_preview ?? null
 }
 
 /** "<ธนาคาร> •••• 1234" / "PromptPay mobile •••• 5678" — ชื่อธนาคารตามภาษาของ admin; null = ยังไม่มีข้อมูลที่โอนได้ */
