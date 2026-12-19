@@ -912,9 +912,56 @@ Out of scope: บังคับส่ง `expected_updated_at` (ไม่ส่
 | AF-N6 | ☑ — validator ของ `expected_updated_at` รับเฉพาะ string วันเวลา ISO → ค่าอื่น 400 แทน 409 (กฎ 59) | `src/api/admin/affiliate/validators.ts`, `integration-tests/http/affiliate-program-concurrency.spec.ts` | S | AC-398 | — | — | — |
 
 ### Open questions (AF-N6)
-- **Q-AFN6-1** (ไม่ block AF-N6) `starts_at`/`ends_at` ของสร้าง/แก้โปรแกรม และ `period_from`/`period_to` ของ `POST /admin/affiliate/payouts` ใช้ `z.coerce.date()` เหมือนกัน
+- ~~**Q-AFN6-1**~~ ✅ **owner ตอบ (ก) 2026-12-19** → AF-N7 (กฎ 60, AC-405); คำถามเดิม: (ไม่ block AF-N6) `starts_at`/`ends_at` ของสร้าง/แก้โปรแกรม และ `period_from`/`period_to` ของ `POST /admin/affiliate/payouts` ใช้ `z.coerce.date()` เหมือนกัน
   → `null`/ตัวเลขผ่านเป็น epoch/วันที่ (เช่นสร้างโปรแกรม `starts_at: null` ได้ window เริ่ม 1970) ทางเลือก: (ก) **[แนะนำ]** task follow-up แยกใช้กฎเดียวกับกฎ 59 กับ body ทุกช่องวันที่ของ
   spec 05 (~20 LOC + เคส integration; ฟอร์ม admin ส่ง ISO อยู่แล้ว) — ช่องใน query (`from`/`to` ของ summary) เป็น string เสมอจึงไม่มีปัญหา null; (ข) คงไว้ (admin เท่านั้น ฟอร์มกันอยู่แล้ว)
+
+## Follow-up AF-N7 (2026-12-19 — ช่องวันที่ใน body ของ admin affiliate รับเฉพาะวันเวลา ISO)
+Status: draft (owner ตอบ Q-AFN6-1 = (ก) 2026-12-19 — base `develop`) · ต่อจากกฎ 59, AC-398 (AC-405 สงวนไว้ — สูงกว่าทุก branch ณ วันเปิด:
+develop AC-398, `feature/xendit-payout` AC-404; feature branch ใช้ AC-406 ขึ้นไป)
+ที่มา: `src/api/admin/affiliate/validators.ts` (develop `4d71fc02`) ยังใช้ `z.coerce.date()` กับ body 4 ช่อง — `starts_at`/`ends_at` ของ `programFields` (บรรทัด 39–40;
+ใช้ทั้ง `AdminCreateAffiliateProgram` บรรทัด 50 และ `AdminUpdateAffiliateProgram` บรรทัด 59 ผ่าน `.partial()`) และ `period_from`/`period_to` ของ `AdminCreatePayout`
+(บรรทัด 130–131) → `null`/`0`/`false` ผ่านเป็น epoch 1970 และตัวเลขใดๆ เป็นวันที่ (เช่นสร้างโปรแกรม `starts_at: null` ได้ window เริ่ม 1970; แก้โปรแกรม `starts_at: null`
+ย้ายวันเริ่มไป 1970 — workflow ตรวจแค่ `starts_at < ends_at` ที่ `src/workflows/affiliate/affiliate-program.ts:151–154`)
+ทั้ง 4 ช่องเป็น `model.dateTime()` ไม่ nullable (`modules/affiliate/models/affiliate-program.ts:7–8`, `models/payout.ts:8–9`) — `null` ไม่เคยมีความหมาย (ไม่มี "ไม่มีวันจบ")
+ผู้ส่งจริงส่ง ISO อยู่แล้ว (ตรวจ develop): ฟอร์ม admin ส่ง `Date` จาก `DatePicker` ของ `@medusajs/ui` (`program-form.tsx`, `payout-form.tsx:155`; body type `Date` ที่
+`src/admin/lib/affiliate.ts:103–104,128`) ผ่าน `sdk.client.fetch` ซึ่ง `JSON.stringify` → `Date.toJSON()` = `YYYY-MM-DDTHH:mm:ss.sssZ`; ฟอร์มแก้ส่งเฉพาะวันที่ที่เปลี่ยน
+(`omitUnchangedDates` — `src/admin/lib/affiliate-program-form.ts:188–194`); integration/e2e ที่ยิง route เหล่านี้ใช้ `.toISOString()`/string ISO (`affiliate-admin.spec.ts:47–48,533–534,837–838`,
+`e2e/af-31-program-products.spec.ts:67–68`)
+Out of scope: query `from`/`to` ของ `GET /admin/affiliate/summary` (`validators.ts:145–146`) และของ portal `src/api/affiliate/validators.ts:32` (query เป็น string เสมอ ไม่มี `null`/ตัวเลข — owner
+สั่งเฉพาะ body) · นอก affiliate: `src/api/admin/group-buy/validators.ts:30–31` (`starts_at` `.nullish()` = ไม่กำหนดวันเริ่ม, `ends_at`) ใช้ `z.coerce.date()` เหมือนกัน — รายงานไว้ ไม่รวม (Q-AFN7-1)
+· validator ของ payout บน `feature/xendit-payout` (ถ้ามีช่องวันที่ใหม่ให้ใช้กฎนี้ตอน sync)
+
+### Business rules (AF-N7)
+60. (AF-N7) ช่องวันที่ใน body ของ admin route affiliate — `starts_at`/`ends_at` ของ `POST /admin/affiliate/programs` และ `POST /admin/affiliate/programs/:id`,
+    `period_from`/`period_to` ของ `POST /admin/affiliate/payouts` — ใช้กฎเดียวกับกฎ 59: รับเฉพาะ **string วันเวลา ISO 8601 ที่มี `Z` หรือ offset แบบมี colon**
+    (`z.iso.datetime({ offset: true })` แล้ว transform เป็น `Date`; ใช้ schema ตัวเดียวร่วมกับ `expected_updated_at` ในไฟล์เดียวกัน) — ค่าอื่น (`null`, ตัวเลขรวม `0`, boolean, `""`,
+    วันที่ล้วน `"2026-12-19"`, วันเวลาไม่มี offset `"2026-12-19T10:00:00"`, offset ไม่มี colon `+0700`, object) → **400** `invalid_data` ก่อนเข้า workflow (ไม่สร้าง/ไม่แก้/ไม่ lock)
+    (a) ความหมายเดิมคง: สร้าง = ทั้ง 4 ช่องบังคับ (ขาด → 400 เหมือนเดิม); แก้โปรแกรม = ไม่ส่ง (`undefined`) = ไม่แก้ช่องนั้น; `starts_at < ends_at` (กฎ 10) /
+        `period_from < period_to` ยังตรวจหลังแปลงเป็น `Date` เหมือนเดิม; type ที่ workflow รับยังเป็น `Date` (ไม่แก้ workflow)
+    (b) ไม่แก้ฟอร์ม admin (ส่ง ISO `Z` อยู่แล้ว) — unit ที่ป้อน body ของฟอร์ม (มี `Date`) ให้ validator ตรงๆ ต้องแปลงเป็นรูปที่ส่งจริงก่อน (`JSON.parse(JSON.stringify(body))`)
+        เพราะ validator ไม่รับ object `Date` อีก (HTTP JSON ไม่มี `Date`)
+
+### Acceptance criteria (AF-N7)
+- ☐ AC-405 (AF-N7, กฎ 60) integration http ใหม่ `integration-tests/http/affiliate-admin-dates.spec.ts`: แต่ละค่า `null`, `0`, `1734567890000`, `true`, `""`, `"2026-12-19"`,
+  `"2026-12-19T10:00:00"`, `"2026-12-19T10:00:00+0700"`, `{}` →
+  (1) สร้างโปรแกรมโดยใส่ค่านั้นที่ `starts_at` (และอีกรอบที่ `ends_at`) → **400** และ `GET /admin/affiliate/programs` ไม่มีโปรแกรมใหม่ (red บน develop: `starts_at` = `null`/`0`/ตัวเลข/`true` ได้ 200 window เริ่ม 1970; ช่อง `ends_at` บางค่าได้ 400 จาก refine ข้ามช่องอยู่แล้ว — ยัง assert ครบทุกค่า);
+  (2) แก้โปรแกรมที่มีอยู่ด้วย `{ starts_at: <ค่า> }` (และ `{ ends_at: <ค่า> }`) → **400** และ `starts_at`/`ends_at`/`updated_at` ใน DB คงเดิม;
+  (3) สร้าง payout ด้วยค่านั้นที่ `period_from` (และ `period_to`) ของ affiliate ที่มีอยู่ → **400** และ `GET /admin/affiliate/payouts` ไม่มี payout ใหม่;
+  ค่าถูก: ISO `Z` (`toISOString()`) และเวลาเดียวกันแบบ `+07:00` → สร้างโปรแกรม/แก้โปรแกรม/สร้าง payout ได้ 200 และค่าที่เก็บเท่ากัน (ms เดียวกัน); แก้โปรแกรมโดยไม่ส่งวันที่ → 200 วันที่เดิมคง;
+  ส่งครบแต่ `ends_at` ≤ `starts_at` / `period_to` ≤ `period_from` → 400 เหมือนเดิม; unit `src/admin/lib/__tests__/affiliate-program-form.unit.spec.ts` (ทุกเคสที่เรียก
+  `AdminCreateAffiliateProgram`/`AdminUpdateAffiliateProgram.safeParse`) และ `affiliate-payout.unit.spec.ts` "sends the Dates from DatePicker and passes the AF-5 validator" ผ่านด้วย body รูป JSON (กฎ 60b);
+  AC-391/392/393/398, `affiliate-admin.spec.ts` และ e2e admin ของฟอร์มโปรแกรม/payout (`affiliate-admin-programs`, `affiliate-admin-payout-create`, `admin-program-form-edit`, `af-n5-program-conflict`) ยังผ่านใน CI
+
+### Tasks (AF-N7)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| AF-N7 | ☐ — `starts_at`/`ends_at`/`period_from`/`period_to` ใน body ของ admin affiliate รับเฉพาะวันเวลา ISO มี offset → ค่าอื่น 400 (กฎ 60) | `src/api/admin/affiliate/validators.ts`, `integration-tests/http/affiliate-admin-dates.spec.ts` (ใหม่), `src/admin/lib/__tests__/affiliate-{program-form,payout}.unit.spec.ts` | S | AC-405 | — | — (ไม่แก้ฟอร์ม) | — |
+
+### Open questions (AF-N7)
+- **Q-AFN7-1** (ไม่ block AF-N7) `POST`/แก้แคมเปญ group buy ของ admin (`src/api/admin/group-buy/validators.ts:30–31`) ใช้ `z.coerce.date()` เหมือนกัน → `ends_at: 0`/`true` ผ่านเป็น 1970
+  และ `starts_at: 0` ได้วันเริ่ม 1970 (`starts_at` เป็น `.nullish()` — `null`/ไม่ส่งผ่านโดยไม่ coerce และส่งต่อเป็นวันเริ่มของ Medusa campaign ซึ่ง nullable — ต้องคงไว้) ทางเลือก: (ก) **[แนะนำ]** task follow-up spec 04 ใช้กฎเดียวกับกฎ 60 โดย `starts_at` รับ ISO หรือ `null`
+  (~10 LOC + เคส integration); (ข) คงไว้ (admin เท่านั้น ฟอร์มส่ง ISO)
 
 ## Open questions (รอบ 32 — 2026-11-17)
 - ~~**Q21**~~ ✅ **owner ตอบ ก 2026-11-17** → `hold_days` และ `attribution_window_days` ≤ 36500 รวมใน GB-17 (spec 04 กฎข้อ 40 (ข), AC-60 (c)); คำถามเดิม:
