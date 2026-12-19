@@ -1,4 +1,4 @@
-import { affiliateAction, payoutInfoForm, payoutInfoSchema } from "../affiliate-account"
+import { affiliateAction, hasEmptyPayoutField, payoutInfoForm, payoutInfoSchema } from "../affiliate-account"
 
 // AF-12b (spec 05 กฎ 37b): ปุ่มตามสถานะ affiliate และ validator ของฟอร์มข้อมูลรับเงิน 3 ช่อง
 describe("affiliateAction", () => {
@@ -48,6 +48,39 @@ describe("payoutInfoSchema", () => {
     })
     const result = payoutInfoSchema.safeParse({ bank_name: "K", account_name: "A", account_number: "" })
     expect(result.success ? [] : result.error.issues).toHaveLength(1)
+  })
+})
+
+// XP-N6 (กฎ 27b, AC-396): account_name ≤ 255 code point เท่า validator ของ API — นับ code point ไม่ใช่ UTF-16 unit
+describe("payoutInfoSchema — account_name ≤ 255 code point", () => {
+  const base = { bank_name: "K", account_number: "1234567890" }
+
+  it("255 code point ผ่าน (emoji 1 ตัว = 1 code point แม้เป็น 2 UTF-16 unit)", () => {
+    expect(payoutInfoSchema.safeParse({ ...base, account_name: "😀".repeat(255) }).success).toBe(true)
+    expect(payoutInfoSchema.safeParse({ ...base, account_name: "a".repeat(255) }).success).toBe(true)
+  })
+
+  it("256 code point → error ใต้ช่อง account_name", () => {
+    for (const account_name of ["😀".repeat(256), "a".repeat(256)]) {
+      const result = payoutInfoSchema.safeParse({ ...base, account_name })
+      expect(result.success ? [] : result.error.issues.map((i) => [i.path[0], i.message])).toEqual([
+        ["account_name", "Must be at most 255 characters"],
+      ])
+    }
+  })
+})
+
+// XP-N6 (กฎ 27b): toast "Fill in all payout fields" เฉพาะเมื่อมีช่องบังคับว่าง (หลัง trim) — ผิดรูปแบบอย่างเดียวไม่ toast
+describe("hasEmptyPayoutField", () => {
+  const filled = payoutInfoForm({ bank_name: "K", account_name: "A", account_number: "12" })
+
+  it("ครบทุกช่อง (แม้เลขผิดรูปแบบ/ไม่เลือกธนาคาร) → false", () => {
+    expect(hasEmptyPayoutField(filled)).toBe(false)
+  })
+
+  it.each(["bank_name", "account_name", "account_number"] as const)("%s ว่างหรือมีแต่ช่องว่าง → true", (key) => {
+    expect(hasEmptyPayoutField({ ...filled, [key]: "" })).toBe(true)
+    expect(hasEmptyPayoutField({ ...filled, [key]: "  " })).toBe(true)
   })
 })
 

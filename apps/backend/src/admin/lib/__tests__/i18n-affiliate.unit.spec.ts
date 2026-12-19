@@ -80,6 +80,33 @@ describe("ข้อความ lib ของ affiliate ตามภาษา (A
     ;(["pending", "active", "suspended"] as const).forEach((s) => expect(affiliateAction(s).label).toMatch(THAI))
     issues().forEach((i) => expect(i.message).toMatch(THAI))
   })
+
+  // XP-N6 (กฎ 27, AC-396): ข้อความใหม่ของ admin ค่าธรรมเนียม/ข้อมูลรับเงิน
+  it("account_name ยาวเกิน → payoutInfo.errors.accountNameLength (en/th)", async () => {
+    const message = () =>
+      payoutInfoSchema.safeParse({ bank_name: "K", account_name: "a".repeat(256), account_number: "1234567890" }).error!.issues[0]
+        .message
+    expect(message()).toBe("Must be at most 255 characters")
+    await getI18n().changeLanguage("th")
+    expect(message()).toBe(th("payoutInfo.errors.accountNameLength"))
+    expect(message()).toMatch(THAI)
+  })
+
+  it("withdrawalFee.errors.saveFailed มีทั้ง en/th และ component ใช้ key นี้แทน e.message", () => {
+    expect(resources.en[NS].withdrawalFee.errors.saveFailed).toBeTruthy()
+    expect(th("withdrawalFee.errors.saveFailed")).toMatch(THAI)
+    const src = read("components/affiliate/withdrawal-fee-section.tsx")
+    expect(src).toContain('toast.error(t("withdrawalFee.errors.saveFailed"))')
+    expect(src).not.toContain("e.message")
+  })
+
+  it("prompt Clear บอกว่าลบประเภทบัญชีและธนาคารด้วย", () => {
+    const en = resources.en[NS].payoutInfo.clearPrompt.description
+    expect(en).toContain("account type")
+    expect(en).toContain("bank")
+    expect(th("payoutInfo.clearPrompt.description")).toContain(th("payoutInfo.fields.account_type"))
+    expect(th("payoutInfo.clearPrompt.description")).toContain("ธนาคาร")
+  })
 })
 
 describe("enum/ค่าคงที่ของกลุ่ม affiliate มี key ครบ (AC-3, กฎ 7)", () => {
