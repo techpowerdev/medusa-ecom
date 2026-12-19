@@ -215,6 +215,50 @@ describe("AC-373 xendit-payout client", () => {
       expect(error.error_code).toBeUndefined()
     })
 
+    // XP-N16 (AC-416, กฎ 39): log ของ create ล้มมี errors[] ของ Xendit ที่กรองแล้ว (กฎ 17) — ไม่มีเลขยาว ≥ 6 หลัก/อีเมล/ชื่อ
+    it("AC-416: 400 ที่มี errors[] → log xendit_payout_create_failed มีข้อความที่กรองแล้ว ไม่มีค่าบัญชี; error message ไม่มี errors", async () => {
+      const real = "MOBILE_NO routing value must contain only digits"
+      fetchMock.mockResolvedValue(
+        json(400, {
+          error_code: "API_VALIDATION_ERROR",
+          message: `bad ${ACCOUNT_NUMBER}`,
+          errors: [
+            real,
+            `account_number ${ACCOUNT_NUMBER} is invalid`,
+            "account 081-234-5678 is invalid",
+            "contact ann.tester@example.com",
+            "x".repeat(500),
+          ],
+        })
+      )
+      const error = await captureError(service().createPayout(payout()))
+      expect(error.kind).toBe("rejected")
+      expect(error.message).not.toContain(real)
+      const warned = logger.warn.mock.calls.map((call) => String(call[0]))
+      expect(warned).toHaveLength(1)
+      expect(warned[0]).toContain("xendit_payout_create_failed")
+      expect(warned[0]).toContain(`errors=${JSON.stringify([real, "[redacted]", "[redacted]", "[redacted]", "x".repeat(200)])}`)
+      expect(warned[0]).not.toContain("0812345678")
+      expect(warned[0]).not.toContain("081-234-5678")
+      expect(warned[0]).not.toContain("@")
+      expect(warned[0]).not.toContain("x".repeat(201))
+    })
+
+    it("AC-416: errors[] เกิน 5 ข้อ → log 5 ข้อแรก; ชื่อไทย/ไม่ใช่ string → [redacted]; ไม่ใช่ array → ไม่มี errors= ใน log", async () => {
+      fetchMock.mockResolvedValueOnce(json(400, { error_code: "API_VALIDATION_ERROR", errors: ["a", "b", "c", "d", "e", "f"] }))
+      await captureError(service().createPayout(payout()))
+      fetchMock.mockResolvedValueOnce(
+        json(400, { error_code: "API_VALIDATION_ERROR", errors: [`holder ${ACCOUNT_NAME} mismatch`, { path: "recipient" }] })
+      )
+      await captureError(service().createPayout(payout()))
+      fetchMock.mockResolvedValueOnce(json(400, { error_code: "API_VALIDATION_ERROR", errors: "recipient invalid" }))
+      await captureError(service().createPayout(payout()))
+      const warned = logger.warn.mock.calls.map((call) => String(call[0]))
+      expect(warned[0]).toContain(`errors=${JSON.stringify(["a", "b", "c", "d", "e"])}`)
+      expect(warned[1]).toContain(`errors=${JSON.stringify(["[redacted]", "[redacted]"])}`)
+      expect(warned[2]).not.toContain("errors=")
+    })
+
     it("timeout 15 วิ → ผลไม่แน่ชัด (fake timer)", async () => {
       jest.useFakeTimers()
       fetchMock.mockImplementation(
@@ -452,8 +496,10 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
     }
   })
 
+  // XP-N16 (AC-416, กฎ 39): Xendit test mode จริง 2026-12-20 — routing_value_1 ของ PromptPay = เลขปลายทาง (ตัวเลขล้วน) และต้องเท่ากับ account_number
+  // ("TH_PROMPTPAY" → 400 "MOBILE_NO routing value must contain only digits")
   it.each([["MOBILE_NO", "0812345678"], ["NATIONAL_ID", "1101700203451"]] as const)(
-    "PromptPay %s: routing_type_1 = account type, ไม่มี bank",
+    "AC-416 PromptPay %s: routing_type_1 = account type, routing_value_1 = account_number (ตัวเลขล้วน), ไม่มี bank",
     (accountType, number) => {
       const request = toXenditPayoutRequest(
         payout({ destination: { account_type: accountType, account_number: number, account_name: "Somchai" } })
@@ -464,11 +510,37 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
         account_holder_name: "Somchai",
         account_number: number,
         routing_type_1: accountType,
-        routing_value_1: "TH_PROMPTPAY",
+        routing_value_1: number,
       })
+      expect(request.recipient.account_details.routing_value_1).toMatch(/^\d+$/)
       // ชื่อคำเดียว → surname = given_name (surname บังคับเมื่อ INDIVIDUAL — review #844)
       expect(request.recipient.given_name).toBe("Somchai")
       expect(request.recipient.surname).toBe("Somchai")
+    }
+  )
+
+  it.each([
+    ["MOBILE_NO", "081-234-5678", "0812345678"],
+    ["NATIONAL_ID", "1 1017 00203 45 1", "1101700203451"],
+  ] as const)("AC-416 PromptPay %s ที่มี - หรือช่องว่าง → account_number = routing_value_1 = ตัวเลขล้วน", (accountType, raw, digits) => {
+    const { account_details } = toXenditPayoutRequest(
+      payout({ destination: { account_type: accountType, account_number: raw, account_name: "Somchai" } })
+    ).recipient
+    expect(account_details.account_number).toBe(digits)
+    expect(account_details.routing_value_1).toBe(digits)
+  })
+
+  it.each([["MOBILE_NO"], ["NATIONAL_ID"]] as const)(
+    "AC-416 PromptPay %s ที่ไม่ใช่ตัวเลขล้วน → throw rejected invalid_request ก่อนยิง และ message ไม่มีค่าปลายทาง",
+    (accountType) => {
+      try {
+        toXenditPayoutRequest(payout({ destination: { account_type: accountType, account_number: "08123x5678", account_name: "Somchai" } }))
+        throw new Error("expected throw")
+      } catch (error) {
+        expect(error).toBeInstanceOf(XenditPayoutError)
+        expect((error as XenditPayoutError).reason).toBe("invalid_request")
+        expect((error as Error).message).not.toContain("08123x5678")
+      }
     }
   )
 

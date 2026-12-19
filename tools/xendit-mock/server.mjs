@@ -4,7 +4,10 @@
 // ไม่ log body ของ request/response/webhook (กฎ 17 — มีเลขบัญชี)
 //
 // API (ตาม https://docs.xendit.co/apidocs/create-payout-v3.md; ต้องมี `authorization: Basic base64(XENDIT_MOCK_SECRET_KEY + ":")` + `api-version: 2025-09-01`):
-// - POST /v3/payouts — ตรวจ field บังคับ + จำนวนเป็นจำนวนเต็ม (ไม่งั้น 400 API_VALIDATION_ERROR; รหัสธนาคาร/routing ไม่ตรวจ — ยืนยันใน XP-11)
+// - POST /v3/payouts — ตรวจ field บังคับ + จำนวนเป็นจำนวนเต็ม (ไม่งั้น 400 API_VALIDATION_ERROR `{ error_code, message, errors: [<string>] }` แบบ Xendit จริง —
+//   ข้อความอ้างชื่อ field ไม่มีค่าที่ส่ง; รหัสธนาคาร SWIFT ไม่ตรวจ; ไม่บังคับ recipient.address.city/street_line_1 (รอ spec 13 KYC))
+//   PromptPay (XP-N16 กฎ 39 — Xendit test mode จริง 2026-12-20): routing_type_1 MOBILE_NO/NATIONAL_ID → routing_value_1 ต้องเป็นตัวเลขล้วน
+//   ("<type> routing value must contain only digits") และเท่ากับ account_number (ข้อความ PROXY_MISMATCH)
 //   `idempotency-key` เดิม + body เดิม → payout เดิม; body ต่าง → 409 DUPLICATE_ERROR; ตอบ status ACCEPTED
 //   ไม่มี quote_id → บังคับ source_currency + destination_currency; INDIVIDUAL บังคับ given_name + surname, BUSINESS บังคับ business_name;
 //   ตรวจ enum (recipient.type, relationship, source_of_fund, purpose_code, สกุล, routing_type_1) + maxLength (ชื่อ 50, account_holder_name/reference_id 255,
@@ -113,6 +116,11 @@ const MAXIMUM_AMOUNT = { SWIFT: 70_000_000, MOBILE_NO: 200_000_000, NATIONAL_ID:
 const AMOUNT_TOO_HIGH =
   "The transfer amount requested is higher than the prescribed maximum for the region. Amend the transfer amount before retrying."
 
+// ข้อความจริงของ Xendit test mode (2026-12-20) สำหรับ proxy routing (PromptPay) — กฎ 39
+const PROXY_ROUTING_TYPES = ["MOBILE_NO", "NATIONAL_ID"]
+const PROXY_MISMATCH =
+  "recipient.account_details.account_number must match recipient.account_details.routing_value_1 for proxy routing types when provided"
+
 let state
 const reset = ({ keep_webhook = false } = {}) => {
   const config = defaults()
@@ -137,8 +145,9 @@ function send(res, status, body) {
 const error = (res, status, code = ERROR_CODES[status] ?? "SERVER_ERROR", extra = {}) =>
   send(res, status, { error_code: code, message: `xendit-mock ${code}`, ...extra })
 
+// คืนรายการข้อความ error (string) แบบ errors[] ของ Xendit — อ้างชื่อ field เท่านั้น ไม่ใส่ค่าที่ส่งมา
 function validate(body) {
-  if (!body || typeof body !== "object") return ["body"]
+  if (!body || typeof body !== "object") return ["body must be an object"]
   const missing = (p) => {
     const v = pick(body, p)
     return v === undefined || v === null || v === ""
@@ -150,16 +159,24 @@ function validate(body) {
   const details = body.payout_details ?? {}
   // ไม่มี quote_id → ต้องมีสกุลทั้งสองฝั่ง (ห้ามเติมค่าให้เอง)
   if (details.quote_id === undefined) required.push("payout_details.source_currency", "payout_details.destination_currency")
-  const errors = required.filter(missing)
-  for (const [p, values] of Object.entries(ENUMS)) if (!missing(p) && !values.includes(pick(body, p))) errors.push(p)
+  const errors = required.filter(missing).map((p) => `${p} is required`)
+  for (const [p, values] of Object.entries(ENUMS))
+    if (!missing(p) && !values.includes(pick(body, p))) errors.push(`${p} must be one of the allowed values`)
   for (const [p, max] of Object.entries(MAX_LENGTH)) {
     const v = pick(body, p)
-    if (v !== undefined && (typeof v !== "string" || v.length > max)) errors.push(p)
+    if (v !== undefined && (typeof v !== "string" || v.length > max)) errors.push(`${p} must be a string of at most ${max} characters`)
+  }
+  const account = body.recipient?.account_details ?? {}
+  if (PROXY_ROUTING_TYPES.includes(account.routing_type_1) && !missing("recipient.account_details.routing_value_1")) {
+    if (typeof account.routing_value_1 !== "string" || !/^\d+$/.test(account.routing_value_1))
+      errors.push(`${account.routing_type_1} routing value must contain only digits`)
+    else if (account.account_number !== undefined && account.account_number !== account.routing_value_1) errors.push(PROXY_MISMATCH)
   }
   if (details.quote_id !== undefined) return errors
   const amounts = ["source_amount", "destination_amount"].filter((k) => details[k] !== undefined)
-  if (amounts.length !== 1) errors.push("payout_details.destination_amount")
-  for (const k of amounts) if (!Number.isSafeInteger(details[k]) || details[k] <= 0) errors.push(`payout_details.${k}`)
+  if (amounts.length !== 1) errors.push("payout_details must contain exactly one of source_amount or destination_amount")
+  for (const k of amounts)
+    if (!Number.isSafeInteger(details[k]) || details[k] <= 0) errors.push(`payout_details.${k} must be a positive integer`)
   return errors
 }
 
@@ -204,11 +221,12 @@ async function createPayout(req, res, raw) {
   try {
     body = JSON.parse(raw)
   } catch {
-    return error(res, 400, "API_VALIDATION_ERROR", { errors: [{ path: "body" }] })
+    return error(res, 400, "API_VALIDATION_ERROR", { errors: ["body must be valid JSON"] })
   }
-  if (key && key.length > 100) return error(res, 400, "API_VALIDATION_ERROR", { errors: [{ path: "idempotency-key" }] })
+  if (key && key.length > 100)
+    return error(res, 400, "API_VALIDATION_ERROR", { errors: ["idempotency-key must be at most 100 characters"] })
   const invalid = validate(body)
-  if (invalid.length) return error(res, 400, "API_VALIDATION_ERROR", { errors: invalid.map((path) => ({ path })) })
+  if (invalid.length) return error(res, 400, "API_VALIDATION_ERROR", { errors: invalid })
   // mock ไม่มี Create Quote → quote_id ใดๆ = ไม่พบ (แบบ Http404DataNotFound_QuoteId)
   if (body.payout_details.quote_id !== undefined) return error(res, 404, "DATA_NOT_FOUND")
   const maximum = MAXIMUM_AMOUNT[body.recipient.account_details.routing_type_1]
