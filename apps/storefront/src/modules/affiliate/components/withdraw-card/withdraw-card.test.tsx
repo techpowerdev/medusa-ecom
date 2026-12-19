@@ -337,6 +337,13 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
     expect(WITHDRAW_ERROR_MESSAGES.amount_changed).not.toMatch(/ยืนยัน/)
   })
 
+  it("AC-415 (XP-N15, กฎ 38): amount_changed มี U+2060 ระหว่าง \"ตรวจ\" กับ \"สอบ\" (ไม่ตัดบรรทัดกลางคำ) และข้อความที่อ่านได้ตามกฎ 35", () => {
+    expect(WITHDRAW_ERROR_MESSAGES.amount_changed).toMatch(/ตรวจ\u2060สอบ/)
+    expect(WITHDRAW_ERROR_MESSAGES.amount_changed.replace(/\u2060/g, "")).toBe("ยอดที่ถอนได้เปลี่ยนไปแล้ว กรุณาตรวจสอบยอดใหม่")
+    // ข้อความอื่นที่ตัดกลางคำได้ที่ความกว้าง dialog 375 (probe XP-N15: "ภาย / หลัง") — วิธีเดียวกัน
+    expect(WITHDRAW_ERROR_MESSAGES.unavailable).toMatch(/ภาย\u2060หลัง/)
+  })
+
   it("ข้อความ error ทุกรหัสเป็นภาษาไทย", () => {
     for (const message of Object.values(WITHDRAW_ERROR_MESSAGES)) expect(message).toMatch(THAI)
   })
