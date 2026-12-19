@@ -1,4 +1,4 @@
-import { APIRequestContext, Page } from "@playwright/test"
+import { APIRequestContext, Locator, Page } from "@playwright/test"
 import crypto from "node:crypto"
 import { Client } from "pg"
 
@@ -149,6 +149,29 @@ const noHorizontalOverflow = async (page: Page) =>
       message: "หน้าไม่ล้นแนวนอน",
     })
     .toBeLessThanOrEqual(0)
+
+/**
+ * XP-N15 (spec 12 กฎ 38, AC-415): จำนวนบรรทัดที่คำ (regex) ใน element กินอยู่ — วัดจาก Range.getClientRects ของ browser จริง
+ * (top ต่างกัน = ถูกตัดข้ามบรรทัด); 0 = ไม่พบคำ
+ */
+const wordLineCount = (locator: Locator, pattern: RegExp) =>
+  locator.evaluate((el, source) => {
+    const re = new RegExp(source)
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const match = re.exec(node.textContent ?? "")
+      if (match) {
+        const range = document.createRange()
+        range.setStart(node, match.index)
+        range.setEnd(node, match.index + match[0].length)
+        return new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size
+      }
+    }
+    return 0
+  }, pattern.source)
+
+/** "ตรวจสอบ" ใน amount_changed (ยอม U+2060 WORD JOINER ระหว่าง "ตรวจ" กับ "สอบ") */
+const CHECK_WORD = /ตรวจ\u2060?สอบ/
 
 /** รอ animation ของ dialog (overlay อยู่นอก content) จบก่อนถ่าย evidence */
 const animationsDone = (page: Page) =>
@@ -306,6 +329,8 @@ test("AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้
     const error = dialog.getByTestId("affiliate-withdraw-error")
     await expect(error).toHaveText(WITHDRAW_ERROR_MESSAGES.amount_changed, { timeout: 30_000 })
     expect(WITHDRAW_ERROR_MESSAGES.amount_changed).not.toBe(WITHDRAW_ERROR_MESSAGES.failed)
+    // XP-N15 (AC-415): ที่ 375 "ตรวจสอบ" ไม่ถูกตัดเป็น "ตรวจ / สอบ"
+    expect(await wordLineCount(error, CHECK_WORD), "คำว่า ตรวจสอบ อยู่บรรทัดเดียว").toBe(1)
     await expect(dialog.getByTestId("affiliate-withdraw-confirm-amount")).toHaveText("฿630")
     await expect(dialog.getByTestId("affiliate-withdraw-confirm-net")).toHaveText("฿615")
     await expect(row).toHaveCount(0)
@@ -455,6 +480,8 @@ test.describe("XP-N9 dialog ถอนเมื่อถอนไม่ได้�
       await submit.click()
       await expect(dialog.getByTestId("affiliate-withdraw-error")).toHaveText(WITHDRAW_ERROR_MESSAGES.amount_changed, { timeout: 30_000 })
       await expect(confirmNotice).toHaveAttribute("data-reason", "above_maximum")
+      // XP-N15 (AC-415, qa #894 N2): error คู่กับ notice ใน dialog ที่ 375 — "ตรวจสอบ" อยู่บรรทัดเดียว
+      expect(await wordLineCount(dialog.getByTestId("affiliate-withdraw-error"), CHECK_WORD), "คำว่า ตรวจสอบ อยู่บรรทัดเดียว").toBe(1)
       // XP-N14 กฎ 37f: notice ใน dialog บอกเพดานของบัญชีธนาคาร (ข้อความเดียวกับการ์ด)
       await expect(confirmNotice).toContainText(formatMoney("700000", "thb"))
       await expect(confirmNotice).toHaveText(THAI)

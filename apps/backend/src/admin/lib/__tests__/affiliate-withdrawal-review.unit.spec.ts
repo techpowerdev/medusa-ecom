@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from "fs"
 import { join } from "path"
 
+import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
 import { getI18n } from "react-i18next"
 
 import { AdminRejectPayout } from "../../../api/admin/affiliate/validators"
@@ -202,23 +203,35 @@ describe("payoutActionErrorMessage — ข้อความตามรหั�
   })
 })
 
-// XP-N14 (AC-414, กฎ 37e): approve เกินเพดานของปลายทาง → ข้อความ i18n ที่แทรกเพดาน (ไม่ใช่ข้อความดิบของ backend)
-describe("payoutActionErrorMessage — เกินเพดานของปลายทาง (AC-414)", () => {
+// XP-N14 (AC-414, กฎ 37e) + XP-N15 (AC-415, กฎ 38): approve เกินเพดานของปลายทาง → ข้อความ i18n ที่แทรกเพดานแบบเงินของตาราง Payouts
+// (`getLocaleAmount(castNumber(...), "thb")` ของ dashboard) ไม่ใช่เลขดิบของ backend และไม่ซ้ำหน่วย
+describe("payoutActionErrorMessage — เกินเพดานของปลายทาง (AC-414, AC-415)", () => {
   const en = JSON.parse(readFileSync(join(__dirname, "../../i18n/json/en/ecom-affiliate.json"), "utf8"))
   const th = JSON.parse(readFileSync(join(__dirname, "../../i18n/json/th/ecom-affiliate.json"), "utf8"))
+  const raw = `${PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX}700000`
 
-  it("en = payouts.errors.aboveMaximum แทนค่า 700000 และไม่เท่าข้อความดิบ; th เป็นไทยและมีเพดาน", async () => {
-    const raw = `${PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX}700000`
+  it("en = payouts.errors.aboveMaximum แทนเพดานที่จัดรูปแบบ และไม่เท่าข้อความดิบ; th เป็นไทยและมีเพดาน", async () => {
+    const formatted = getLocaleAmount(castNumber("700000"), "thb")
     const template: string = en.payouts.errors.aboveMaximum
-    expect(template).toContain("{{code}}")
+    expect(template).toContain("{{amount}}")
     const msg = payoutActionErrorMessage(new Error(raw))
-    expect(msg).toBe(template.replace("{{code}}", "700000"))
+    expect(msg).toBe(template.replace("{{amount}}", formatted))
     expect(msg).not.toBe(raw)
 
-    expect(th.payouts.errors.aboveMaximum).toContain("{{code}}")
+    expect(th.payouts.errors.aboveMaximum).toContain("{{amount}}")
     await getI18n().changeLanguage("th")
     const thMsg = payoutActionErrorMessage(new Error(raw))
     expect(thMsg).toMatch(THAI)
-    expect(thMsg).toContain("700000")
+    expect(thMsg).toContain(formatted)
+  })
+
+  it.each(["en", "th"])("AC-415 (%s): ไม่มีเลขดิบ 700000 และไม่ซ้ำหน่วย (THB/บาท) เมื่อ formatter มีสัญลักษณ์แล้ว", async (lng) => {
+    await getI18n().changeLanguage(lng)
+    const formatted = getLocaleAmount(castNumber("700000"), "thb")
+    expect(formatted).not.toContain("700000")
+    const msg = payoutActionErrorMessage(new Error(raw))
+    expect(msg).toContain(formatted)
+    expect(msg).not.toContain("700000")
+    expect(msg).not.toMatch(/THB|บาท/)
   })
 })
