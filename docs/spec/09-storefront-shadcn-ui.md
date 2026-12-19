@@ -913,6 +913,8 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
         (lucide, ไม่ส่ง `size-*`) → `<AlertDescription>{ข้อความ}</AlertDescription>` (ไม่มี `AlertTitle`); `ErrorMessage` ของ `checkout/components/error-message` (prop เดิม `error`/`id`/`data-testid`,
         `error` ว่าง → ไม่ render) เปลี่ยนไส้เป็นโครงนี้ และ**ใช้เฉพาะ error ระดับฟอร์ม/การกระทำ/ขั้น**; จุด hard-code แบบ (a) เปลี่ยนไปใช้ `ErrorMessage` —
         ยกเว้น `cart-error-notice` ที่ประกอบ `Alert` (variant `default`) + `AlertDescription` ตรงใน component เดิม (โทนกลาง ไม่ใช่ destructive)
+        และ `affiliate-withdraw-confirm-notice` (spec 12 กฎ 33(b), XP-N10) ที่ประกอบโครง (a) (`Alert variant="destructive"` + `CircleAlert` + `AlertDescription`) ตรงใน
+        `affiliate/components/withdraw-card/index.tsx` เพราะต้องมี `data-reason` บน root ซึ่ง `ErrorMessage` ไม่รับ — ไม่เพิ่ม prop ให้ `ErrorMessage`
     (b) **ในแถว/เซลล์/ใต้ตัวเลือก (inline)** = `FieldError` ของ `@/components/ui/field` ใช้ตรง (`<FieldError data-testid="<เดิม>">{ข้อความ}</FieldError>` — `text-sm text-destructive`, `role="alert"`, ไม่มีกรอบ;
         className layout ได้ เช่น `basis-full order-last`) — ไม่ผ่าน `ErrorMessage`
     (c) ตาราง testid (จากโค้ดจริง ณ `523056bb` — 12 ไฟล์ที่ import `ErrorMessage` + hard-code; testid ใหม่ที่ไม่อยู่ในตารางนี้ → reviewer ถาม planner):
@@ -947,6 +949,9 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
     | `flash-customer-limit-reached` (ใต้ตัวเลือกจำนวน; `flash-customer-limit` ข้างกันเป็นข้อความปกติ ไม่เปลี่ยน) | `products/components/flash-sale/customer-limit.tsx:31-33` | ~~(b) (21e)~~ **ไม่รวม** ตั้งแต่รอบ 52 FS-37 — ข้อความสถานะสี muted (ยังซื้อได้ราคาปกติ; spec 03 กฎข้อ 42d) |
     | `cart-flash-exceeds-remaining`, `cart-flash-exceeds-customer-limit` (ในแถวตะกร้า) | `cart/components/flash-exceeds-remaining/index.tsx:15-16,39-40` | (b) (21e) |
     | `group-leave-error` (ในแถวคำสั่งซื้อกลุ่ม) | `group-buy/components/account-group-orders/leave-button.tsx:72` | (b) — ผูกกับแถว (21e) |
+    | `affiliate-withdraw-error` (ผ่าน `ErrorMessage`) | `affiliate/components/withdraw-card/index.tsx` | (a) — error ของการกระทำ "ขอถอนเงิน" (spec 12 XP-9) |
+    | `affiliate-withdraw-confirm-notice` (hard-code `Alert variant="destructive"` + `data-reason` — ข้อยกเว้นใน (a)) | `affiliate/components/withdraw-card/index.tsx` | (a) — เหตุที่ยืนยันการถอนไม่ได้ใน dialog (spec 12 กฎ 31, 33 — XP-N10) |
+    | `affiliate-withdraw-notice` (บนการ์ด — `Alert` variant `default`) | `affiliate/components/withdraw-card/index.tsx` | **ไม่รวม** — notice ของสถานะ (ถอนไม่ได้ตอนนี้) ไม่ใช่ผลของการกระทำ (spec 12 กฎ 33(b)) |
     | `products-error`, `search-drawer-error`, `nav-cart-dropdown-error`, `group-orders-error`, `affiliate-portal-error`, `verify-account-error` | `store-hits`, `layout/search`, `cart-dropdown`, `account-group-orders/index.tsx:28`, `affiliate/portal-error`, `account/verify-account` | **ไม่รวม** — ข้อความแทนเนื้อหาของส่วน/หน้าเมื่อโหลดไม่ได้ (empty state) ไม่ใช่ error ของฟอร์มหรือการกระทำ |
     | `overview-orders-error` (ส่วน "คำสั่งซื้อล่าสุด" ของ overview บัญชี — CORE-110, spec 01 กฎข้อ 171) | `account/components/overview/index.tsx` | **ไม่รวม** — ข้อความแทนเนื้อหาเมื่อ `listOrders`/GB-8 โหลดไม่ได้ style เดียวกับ `group-orders-error` (AC-242) |
     | `checkout-refunded-notice`, `payment-session-reset-notice` (`role="alert"` สีปกติ มีปุ่ม/ลิงก์ในบรรทัด) | `checkout/components/payment-button/index.tsx:89`, `checkout/components/payment/index.tsx:377` | **ไม่รวม** — notice ของสถานะ ไม่ใช่ error; มีปุ่มการกระทำในบรรทัด (layout เฉพาะ — PAY-16/FS-22) |
