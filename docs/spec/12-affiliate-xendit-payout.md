@@ -1,6 +1,6 @@
 # 12 Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit
 Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) ·
-ต่อจาก spec 05 (กฎ 1–55, AC สูงสุดทั้งโปรเจกต์ = AC-372)
+ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390 และ AC-394–AC-397 (AC-391–393 อยู่ spec 05) — AC สูงสุดทั้งโปรเจกต์ = **AC-397** (2026-12-19)
 Goal (owner's words, 2026-12-19): "affiliate กดขอถอนเองใน portal (ยอดที่ `approved` ตามกฎเดิม) → โอนเข้าบัญชีธนาคาร/e-wallet ของ affiliate ผ่าน Xendit → webhook ยืนยันแล้ว mark paid;
 ทาง manual เดิม (แอดมินสร้าง payout + mark paid) ต้องยังใช้ได้"
 Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), affiliate แก้ข้อมูลบัญชีเอง, ถอนบางส่วน (ถอนได้ทั้งยอดที่ถอนได้เท่านั้น), affiliate ยกเลิกคำขอเอง,
@@ -21,6 +21,8 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
 9. **Q-XP-5 = (ก)** ปลายทาง = บัญชีธนาคาร + PromptPay เบอร์มือถือ + PromptPay เลขบัตรประชาชน (กฎ 7)
 10. **ตาราง Payouts ของ admin ใช้บรรทัดย่อยแทนคอลัมน์ Method/Fee/Net** (owner 2026-12-19, จาก review/qa ของ XP-8b #860 — builder XP-8b แก้ spec): 3 คอลัมน์ใหม่ทำตารางล้นที่ 1280
     (spec 08 กฎ 45, AC-46/AC-50) → method อยู่ใต้ป้ายสถานะ, ค่าธรรมเนียม (−) และยอดสุทธิอยู่ใต้ยอดขอถอน; บรรทัดย่อยไม่ขยายคอลัมน์ (ยาวกว่าค่าหลัก = ตัด + ค่าเต็มใน `title`)
+11. **Q-XP-8 = (ก)** (owner 2026-12-19, review PR #868): payout ที่เคยได้ 409 แต่ Xendit support ยืนยันเป็นลายลักษณ์อักษรว่าไม่มีรายการ → ไม่มีทางใน API; ทีมพัฒนาล้าง `xendit_conflict_at`
+    ใน DB ตาม runbook พร้อมบันทึกเลขเคสของ Xendit แล้วแอดมินใช้ `not_found_at_xendit` ตามปกติ (กฎ 24(f))
 
 ## ผลค้นคว้า Xendit (2026-12-19 — แหล่งอ้างอิงใน ADR-050)
 - **รองรับ payout THB**: Payout Coverage มี Thailand/THB (instant, B2C), rail "Local - PromptPay", ETA ~15 นาที, เพดาน 2,000,000 ต่อรายการ; account type ของ THB = `BANK_ACCOUNT` (ค่าเริ่มต้น),
@@ -65,7 +67,7 @@ destination?: json           // snapshot ปลายทางครั้งแ
 xendit_payout_id?: text (unique where not null), xendit_status?: text, failure_code?: text, rejection_reason?: text
 requested_at?: dateTime, approved_at?: dateTime, approved_by?: text   // admin user id ("system" สงวนไว้สำหรับโหมดอัตโนมัติในอนาคต)
 resend_stopped_at?: dateTime // ตั้งเมื่อหยุดส่ง create ซ้ำ (กฎ 16b: 401/403/404 ตอนส่งซ้ำ หรือเลยเพดาน) — ตั้งแล้ว job ไม่ส่ง create อีก และ resolve ได้ทันที (16c)
-xendit_conflict_at?: dateTime // XP-N5: เวลาที่ create ได้ 409 DUPLICATE_ERROR ครั้งแรก (approve หรือ resend) — เขียนครั้งเดียว ไม่มีทางล้างในโค้ด; ตั้งแล้ว resolve `not_found_at_xendit` ไม่ได้ (กฎ 24)
+xendit_conflict_at?: dateTime // XP-N5: เวลาที่ create ได้ HTTP 409 (ทุก error_code) ครั้งแรก (approve หรือ resend) — เขียนครั้งเดียว ไม่มีทางล้างในโค้ด (ล้างได้ตาม runbook Q-XP-8 เท่านั้น); ตั้งแล้วโค้ดไม่ปิดเป็น failed เอง (กฎ 24)
 index (method, status, updated_at)
 ```
 `payout_info` (JSON เดิมของ `affiliate`, ไม่มี migration): เพิ่ม key ไม่บังคับ `account_type` (`BANK_ACCOUNT` | `MOBILE_NO` | `NATIONAL_ID`, ไม่มี = `BANK_ACCOUNT`) และ `bank_code` (กฎ 7)
@@ -95,10 +97,13 @@ updated_by?: text                      // admin user id ที่บันทึ
   (compensation คืนสถานะเดิม) → ops alert ตามกฎ 15 (หลังสุด) → release
 - `resend-xendit-payout` (job เท่านั้น — กฎ 16b): สอง lock → ตรวจ `processing` + `xendit_payout_id = null` + ภายในเพดาน → `sendXenditPayoutStep` ตัวเดียวกับ approve (key/body เดิม) →
   ได้ id → ต่อด้วย `apply-xendit-payout-status`
-- XP-N5 (กฎ 24): `sendXenditPayoutStep` แขนง 409 `DUPLICATE_ERROR` (ทั้ง approve และ resend) ตั้ง `xendit_conflict_at = now` ถ้ายังว่าง **ก่อน** ส่ง alert `duplicate_risk:conflict_409`
-  (ใต้สอง lock เดิม; ไม่ throw — เขียนล้ม → log error `xendit_payout_conflict_mark_failed payout=<id>` แล้วไปต่อ เพราะคำสั่งอาจถึง Xendit แล้ว ห้ามคืน `requested`);
-  ไม่มี compensation ใดล้างค่านี้ (`markWithdrawalProcessingStep` คืนเฉพาะ `status`/`approved_*` เท่าเดิม) · `resolve-xendit-payout` → `validateXenditResolvableStep` แบบ `not_found`
-  ตรวจเพิ่มหลังเงื่อนไขเดิม: `xendit_conflict_at` ไม่ว่าง → 400 `AFFILIATE_PAYOUT_XENDIT_CONFLICT` (ก่อนเขียนใดๆ); แบบ `link` ไม่เปลี่ยน
+- XP-N5 (กฎ 24): `sendXenditPayoutStep` แขนง create ได้ **HTTP 409 ทุก `error_code`** (รวมไม่มีรหัส/body อ่านไม่ได้; ทั้ง approve และ resend) → update เดียว: `xendit_conflict_at = now`
+  และ `resend_stopped_at = now` (เฉพาะ field ที่ยังว่าง — หยุดส่งซ้ำทันที) **ก่อน** ส่ง alert `duplicate_risk:conflict_409` (ใต้สอง lock เดิม; ไม่ throw — เขียนล้ม → log error
+  `xendit_payout_conflict_mark_failed payout=<id>` แล้วยังส่ง alert และคืน outcome `uncertain` เพราะคำสั่งอาจถึง Xendit แล้ว ห้ามคืน `requested`);
+  `XenditPayoutError.duplicate` (`modules/xendit-payout/errors.ts:35`) เปลี่ยนเป็น `status === 409` (ไม่ผูก `DUPLICATE_ERROR`) — alert ใช้เงื่อนไขเดียวกัน (data `error_code` = รหัสจริงหรือ `"NONE"`);
+  ไม่มี compensation ใดล้างสอง field นี้ (`markWithdrawalProcessingStep` คืนเฉพาะ `status`/`approved_*` เท่าเดิม) · `checkXenditResendStep` คืน `"none"` เมื่อ `xendit_conflict_at` ตั้ง (ซ้ำกับ
+  `resend_stopped_at` โดยตั้งใจ — กันกรณีเขียนได้ไม่ครบ) · `resolve-xendit-payout` → `validateXenditResolvableStep` แบบ `not_found` ตรวจเพิ่มหลังเงื่อนไขเดิม: `xendit_conflict_at` ไม่ว่าง
+  → 400 `AFFILIATE_PAYOUT_XENDIT_CONFLICT` (ก่อนเขียนใดๆ); แบบ `link` ไม่เปลี่ยน
 - เดิมไม่เปลี่ยนพฤติกรรม: `create-affiliate-payout` (manual → `draft`), `mark-affiliate-payout-paid` / `cancel-affiliate-payout` (เฉพาะ manual `draft` — เพิ่มการตรวจ method ตามกฎ 1)
 
 ## API routes (store / admin), auth, request/response shape
@@ -166,7 +171,8 @@ updated_by?: text                      // admin user id ที่บันทึ
 10. โหมดอัตโนมัติ (อนาคต): `approve-affiliate-withdrawal` รับ `approved_by` ไม่อ่าน actor จาก request เอง — v1 มีผู้เรียกเดียวคือ admin route (`approved_by = req.auth_context.actor_id`)
 11. ส่งไป Xendit: `reference_id` และ `idempotency-key` = `payout.id`; จำนวน = `net_amount × 100` ด้วย `MathBN` ต้องเป็นจำนวนเต็ม (ไม่งั้น throw ก่อนเรียก); การแปลงอยู่ใน `toXenditPayoutRequest` ฟังก์ชันเดียว;
     error ถาวร = HTTP 400/401/403/404 → `XENDIT_PAYOUT_REJECTED` + `error_code` ของ Xendit (ไม่มี body/PII) → compensation คืน `requested`;
-    **ผลไม่แน่ชัด** (Xendit อาจรับคำสั่งแล้ว) = timeout 15 วิ / network / 5xx / 429 / 409 `DUPLICATE_ERROR` → คงไว้ `processing` + `xendit_payout_id = null` (409 → ops alert "เสี่ยงจ่ายซ้ำ" ทันที)
+    **ผลไม่แน่ชัด** (Xendit อาจรับคำสั่งแล้ว) = timeout 15 วิ / network / 5xx / 429 / 409 → คงไว้ `processing` + `xendit_payout_id = null` (409 ทุก `error_code` → ops alert "เสี่ยงจ่ายซ้ำ" ทันที
+    + หยุดส่งซ้ำ — กฎ 24, XP-N5)
 12. ถอนซ้ำไม่ได้: (a) ถือ lock ตามหัวข้อ Workflows; (b) idempotency key เดียวต่อ payout; (c) **ส่ง create ได้จากสองที่เท่านั้น**: workflow อนุมัติ (ครั้งแรก/อนุมัติใหม่หลัง error ถาวร) และ
     `resend-xendit-payout` ภายในเพดานของกฎ 16b — webhook, `apply-xendit-payout-status` และ resolve **ห้ามส่ง create**; (d) entry อยู่ใน payout ที่จองได้ทีละใบ (กฎ 2)
 13. webhook `POST /hooks/xendit/payout`: (a) ไม่มี/ไม่ตรง `x-callback-token` → 401 ไม่อ่าน DB/ไม่เรียก Xendit; `XENDIT_WEBHOOK_TOKEN` ไม่ตั้ง → 401 ทุก request; `data.reference_id` ไม่ใช่ payout `xendit`
@@ -187,7 +193,7 @@ updated_by?: text                      // admin user id ที่บันทึ
 16. job `xendit-payout-reconcile` ทุก 15 นาที — payout `xendit` + `processing` ที่ `updated_at` เก่ากว่า 10 นาที ทีละรายการ (ขอ lock ไม่ได้ → ข้ามรอบนี้ แบบ spec 05 กฎ 32a):
     (a) มี `xendit_payout_id` → `apply-xendit-payout-status` (GET อย่างเดียว);
     (b) ไม่มี id, `resend_stopped_at = null` และ `now − approved_at < XENDIT_RESEND_WINDOW` (ค่าคงที่ในโค้ด **1 ชม.** จนกว่า XP-11 ยืนยันอายุ idempotency key — ต้องต่ำกว่าอายุ key ที่ยืนยันแล้วเสมอ) → `resend-xendit-payout`
-        (key/body เดิม — Xendit คืน payout เดิมถ้ารับไปแล้ว); ผลไม่แน่ชัดอีก → รอรอบถัดไป; **400** (validation ของ body เดิมทุกตัวอักษร — ถ้าครั้งแรกเข้าแล้วจะได้ payout เดิมไม่ใช่ 400) → `failed` + `failure_code = XENDIT_<error_code>`;
+        (key/body เดิม — Xendit คืน payout เดิมถ้ารับไปแล้ว); ผลไม่แน่ชัดอีก → รอรอบถัดไป (ยกเว้น 409 → หยุดทันที กฎ 24 — XP-N5); **400** (validation ของ body เดิมทุกตัวอักษร — ถ้าครั้งแรกเข้าแล้วจะได้ payout เดิมไม่ใช่ 400) → `failed` + `failure_code = XENDIT_<error_code>`;
         **401/403/404 ในทางส่งซ้ำ → ห้าม `failed`** (ไม่ได้พิสูจน์ว่า Xendit ไม่มีรายการ — คืน entry แล้วอาจโอนซ้ำ) → คง `processing`, ตั้ง `resend_stopped_at = now` (หยุดส่งซ้ำถาวร แม้ยังไม่ครบเพดาน) + ops alert `unconfirmed` → แอดมินใช้ resolve (16c);
         (ทาง approve ครั้งแรกตามกฎ 11 คงเดิม — ยังไม่เคยส่งสำเร็จ จึงคืน `requested` ได้);
         ไม่มี id และเลยเพดาน (หรือ `resend_stopped_at` ตั้งแล้ว) → **ไม่ส่ง create**, ตั้ง `resend_stopped_at` ถ้ายังว่าง + ops alert `unconfirmed` ครั้งเดียว ("ตรวจใน dashboard ของ Xendit ด้วย reference_id = payout id แล้วใช้ resolve") — payout คง `processing` (entry ยังถูกจอง);
@@ -213,20 +219,31 @@ updated_by?: text                      // admin user id ที่บันทึ
     เพื่อให้ข้อมูลเดิมของทาง manual ที่ไม่มี `account_type` ยังใช้ได้และฟอร์ม/client เดิมไม่ต้องเปลี่ยน — ความเสี่ยงมาจากค่าเดิมค้าง ไม่ใช่ค่า default); compensation ของ `update-affiliate`
     คืน `payout_info` เดิมทั้งก้อน (รวม `null`) — ต้นเหตุ: `updateX` ของ `MedusaService` (2.23.1) เรียก MikroORM `assign(..., { mergeObjectProperties: true })` ที่ merge JSON
     → ส่ง key เดิมที่ไม่อยู่ในค่าใหม่เป็น `undefined` (แบบ `app_metadata` ใน CLAUDE.md); XP-5a snapshot ปลายทางจาก `payout_info` จึงต้องได้ค่านี้ก่อน
-24. (XP-N5, review #864 — เงินจริง) payout ที่ create เคยได้ 409 `DUPLICATE_ERROR` (ADR-050: Xendit มีรายการของ key = payout id แล้ว) ห้ามปิดเป็น `failed` ด้วย `not_found_at_xendit`
-    **ในโค้ด** ไม่พึ่ง runbook/log: (a) 409 ทั้งทาง approve และ resend ตั้ง `xendit_conflict_at` (ครั้งแรกเท่านั้น — 409 ซ้ำไม่เขียนทับ) ใต้สอง lock ก่อน ops alert;
-    (b) resolve `{ not_found_at_xendit: true }` ของ payout ที่ `xendit_conflict_at` ไม่ว่าง → 400 `AFFILIATE_PAYOUT_XENDIT_CONFLICT` ข้อความ
-    `"This payout got 409 DUPLICATE_ERROR from Xendit: link it with xendit_payout_id or contact Xendit support"` — payout คง `processing`, entry ยังจอง; ตรวจหลังเงื่อนไข `AFFILIATE_PAYOUT_NOT_RESOLVABLE` เดิม
-    (payout ที่ resolve ไม่ได้อยู่แล้วยังได้ code เดิม); (c) `{ xendit_payout_id }` ยังใช้ได้ตามกฎ 16c; (d) ไม่มี API ล้าง `xendit_conflict_at` ใน v1 (ทางออกเมื่อ Xendit support ยืนยันว่าไม่มีรายการ — Q-XP-8);
-    (e) `xendit_conflict_at` อยู่ใน response admin ของ payout ไม่อยู่ใน portal; (f) runbook `production.md` อ้างการกันในโค้ดแทนการค้น log `xendit_payout_create_failed … status=409`
-    และบอกว่า alert `conflict_409` มาแต่ `xendit_conflict_at` ว่าง (เขียนล้ม — log `xendit_payout_conflict_mark_failed`) = ถือว่าเคย 409 ห้าม not_found
+24. (XP-N5, review #864/#868 — เงินจริง) invariant: payout ที่ create เคยได้ **HTTP 409 (ทุก `error_code` — create ใช้ idempotency key = payout id จึงแปลว่า Xendit มีรายการของ key นี้แล้ว
+    ไม่ว่ารหัสใด; ADR-050)** โค้ดห้ามปิดเป็น `failed`/คืน entry เอง ยกเว้นตามสถานะจริงจาก Xendit ของรายการที่ผูก id แล้ว — ไม่พึ่ง runbook/log:
+    (a) 409 ทั้งทาง approve และ resend ตั้ง `xendit_conflict_at` + `resend_stopped_at` (ค่าที่ยังว่างเท่านั้น — 409 ซ้ำไม่เขียนทับ) ใต้สอง lock ก่อน ops alert `duplicate_risk:conflict_409` (alert ทุก 409 เช่นกัน);
+    (b) **หยุดส่ง create ซ้ำทันทีหลัง 409** (job ข้ามเพราะ `resend_stopped_at`/`xendit_conflict_at`) — ส่ง body ซ้ำก็ได้ 409 อีก และปิดทาง resend ได้ 400 → `failed` ของกฎ 16b
+    (body ที่ต่างจากครั้งแรก เช่น `toXenditPayoutRequest` เปลี่ยนระหว่าง deploy อาจได้ 400 ก่อนตรวจ key — review #868);
+    (c) resolve `{ not_found_at_xendit: true }` ของ payout ที่ `xendit_conflict_at` ไม่ว่าง → 400 `AFFILIATE_PAYOUT_XENDIT_CONFLICT` ข้อความ
+    `"This payout got HTTP 409 from Xendit: link it with xendit_payout_id or contact Xendit support"` — payout คง `processing`, entry ยังจอง; ตรวจหลังเงื่อนไข `AFFILIATE_PAYOUT_NOT_RESOLVABLE` เดิม
+    (payout ที่ resolve ไม่ได้อยู่แล้วยังได้ code เดิม; หลัง (a) `resend_stopped_at` ตั้งแล้ว จึงได้ code ใหม่ทันที);
+    (d) ทางที่ตั้ง `failed` ในโค้ดมีสามทาง (ตรวจ `a73ba8e1`) และผลกับ payout ที่ conflict: resend 400 (`resend-xendit-payout.ts` `decideResend`) → **ไม่เกิด** ตาม (b);
+    resolve not_found (`resolve-xendit-payout`) → **400** ตาม (c); `apply-xendit-payout-status` (webhook / job ข้อ 16a / resolve แบบ link) `processing` + GET `FAILED`/`REJECTED`/… → `failed` + คืน entry
+    **คงเดิม** — เชื่อได้เพราะเป็นสถานะจาก `GET /v3/payouts/{id}` ของรายการที่ผ่านกฎ 13b (`reference_id` = payout id, ยอด, สกุล) ซึ่งคือรายการของ key นี้เอง (รายการที่สองของ payout เดียว →
+    `duplicate_risk:second_id` ไม่เปลี่ยนสถานะ ตามเดิม); ทาง manual mark paid/cancel/reject ใช้กับ `processing` ของ xendit ไม่ได้อยู่แล้ว (กฎ 1, 9);
+    (e) `{ xendit_payout_id }` ยังใช้ได้ตามกฎ 16c (ได้ทันทีเพราะ `resend_stopped_at` ตั้งแล้ว);
+    (f) ทางออกเมื่อ Xendit support ยืนยันเป็นลายลักษณ์อักษรว่าไม่มีรายการ = **Q-XP-8 (ก) owner 2026-12-19**: ไม่มี API — ทีมพัฒนาล้าง `xendit_conflict_at` ใน DB ตรงตาม runbook พร้อมบันทึกเลขเคส
+    ของ Xendit แล้วแอดมินใช้ not_found ตามปกติ;
+    (g) `xendit_conflict_at` อยู่ใน response admin ของ payout ไม่อยู่ใน portal; (h) runbook `production.md` อ้างการกันในโค้ดแทนการค้น log `xendit_payout_create_failed … status=409`,
+    บอกว่าหลัง 409 ระบบหยุดส่งซ้ำทันที (แทนข้อความเดิม "ส่งซ้ำทุกรอบจนเพดาน"), alert `conflict_409` มาแต่ `xendit_conflict_at` ว่าง (เขียนล้ม — log `xendit_payout_conflict_mark_failed`)
+    = ถือว่าเคย 409 ห้าม not_found และมีขั้นตอน (f) (SQL `UPDATE … SET xendit_conflict_at = NULL WHERE id = '<payout_id>'` ทีละแถว + บันทึกเลขเคส/ผู้ทำใน ticket ก่อนทำ)
 25. (XP-N3, review #848/#857) `GET /affiliate/me/withdrawable`: (a) `amount < minimum` → `net_amount = null` (ไม่คืนยอดสุทธิติดลบ เช่น ยอด 0 ค่าธรรมเนียม 15 เดิมได้ `-15`) — ตัดสินที่ route GET เท่านั้น
     `quoteWithdrawal`/`validateWithdrawalStep` คงเดิม (POST ยอดต่ำยังได้ `AFFILIATE_WITHDRAWAL_BELOW_MINIMUM` ไม่ใช่ `UNAVAILABLE`); `amount ≥ minimum` คงเดิม; (b) เพิ่ม `maximum_net` = `WITHDRAWAL_MAXIMUM_NET`
     เป็น string (portal ใช้ตัดสินปุ่ม — กฎ 26); (c) entry หลายสกุลปน → GET และ POST 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE` (มี `code` — เดิม `buildPayout` throw `invalid_data` ไม่มี code)
     — ทาง manual (`create-affiliate-payout`) คงเดิม
 26. (XP-N7, qa #857 N2) portal: `net_amount > maximum_net` (เทียบ string ทศนิยมแบบ `decimalLessThan` เดิม ไม่ผ่าน float) → `affiliate-withdraw-notice` `data-reason="above_maximum"`
     ข้อความไทย "ยอดสุทธิเกินเพดานการโอนต่อครั้ง กรุณาติดต่อร้าน" แทนปุ่ม; ลำดับเหตุ: คำขอค้าง → ข้อมูลบัญชี → ต่ำกว่าขั้นต่ำ → เกินเพดาน
-27. (XP-N6, review/qa #849, #860) admin: (a) ช่องค่าธรรมเนียมใช้ `CurrencyInput` ของ `@medusajs/ui` (ค่าในฟอร์มยังเป็น string ผ่าน zod เดิม ห้ามแปลงเป็น number) และค่าติดลบได้ข้อความช่วง
+27. (XP-N6, review/qa #849, #860) admin: (a) ช่องค่าธรรมเนียมใช้ `CurrencyInput` ของ `@medusajs/ui` + `decimalsLimit={2}` (พิมพ์ทศนิยมเกิน 2 ตำแหน่งไม่ได้; ค่าในฟอร์มยังเป็น string ผ่าน zod เดิม ห้ามแปลงเป็น number) และค่าติดลบได้ข้อความช่วง
     (`withdrawalFee.errors.range`) ไม่ใช่ข้อความรูปแบบ; บันทึกล้มแสดง toast ข้อความ i18n `withdrawalFee.errors.saveFailed` (ไม่แสดง `e.message` ดิบ เช่น "Failed to fetch");
     (b) drawer ข้อมูลรับเงิน: toast `payoutInfo.fillAll` เฉพาะเมื่อมีช่องบังคับว่าง — ผิดรูปแบบอย่างเดียวแสดงแค่ error ใต้ช่อง; `account_name` > 255 code point → error ใต้ช่อง
     (`payoutInfo.errors.accountNameLength`) ไม่มี request (เท่า validator ของ API); prompt Clear บอกว่าลบประเภทบัญชีและธนาคารด้วย; (c) ตาราง Payouts: บรรทัดย่อย fee/net มีข้อความ
@@ -310,15 +327,24 @@ updated_by?: text                      // admin user id ที่บันทึ
   (ไม่มี `account_type`) และ `isXenditPayoutReady` = true; เดิมธนาคาร → PromptPay → ไม่มี `bank_code` ค้าง (พร้อมโอน); ธนาคารมี `bank_code` → ไม่มี `bank_code` → ถูกลบ (ไม่พร้อม — manual ใช้ได้);
   `null` ล้างแล้วตั้งใหม่ได้; body ไม่มี `payout_info` (เปลี่ยน status) → ค่าเดิมคงอยู่; `payout_info` ไม่ครบช่อง → 400 `invalid_data` ค่าเดิมไม่เปลี่ยน; workflow ที่ step หลัง `update-affiliate`
   ล้ม → compensation คืนค่าเดิมทั้งก้อน (รวม `null`); unit `replacePayoutInfo`; `affiliate-admin.spec.ts` (AC-46) และ `affiliate-withdrawal-model.spec.ts` (AC-376) เดิมผ่าน
-- AC-394 (XP-N5, กฎ 11, 16c, 24) ☐ integration http `xendit-payout-conflict-guard.spec.ts` (mock, เรียก job ตรงควบคุมเวลาแบบ AC-384): (1) approve ขณะ `fail-next { when: "after", status: 409,
-  error_code: "DUPLICATE_ERROR" }` → 200 `processing`, `xendit_payout_id = null`, `GET /admin/affiliate/payouts/:id` มี `xendit_conflict_at` ไม่ว่าง, alert `duplicate_risk:conflict_409` 1 รายการ;
-  (2) job ส่งซ้ำภายในเพดานแล้วได้ 409 อีก → `xendit_conflict_at` เท่าค่าเดิม; payout ที่ approve ได้ผลไม่แน่ชัดแบบ 503 (ไม่มี 409) แล้ว resend ได้ 409 → `xendit_conflict_at` ถูกตั้ง;
-  (3) payout จาก (1) หลัง job ตั้ง `resend_stopped_at` (เลยเพดาน) → resolve `{ not_found_at_xendit: true }` → 400 code `AFFILIATE_PAYOUT_XENDIT_CONFLICT`, payout ยัง `processing`, `failure_code = null`,
+- AC-394 (XP-N5, กฎ 11, 16b, 16c, 24) ☐ integration http `xendit-payout-conflict-guard.spec.ts` (mock, เรียก job ตรงควบคุมเวลาแบบ AC-384):
+  (1) approve ขณะ `fail-next { when: "after", status: 409, error_code: "DUPLICATE_ERROR" }` → 200 `processing`, `xendit_payout_id = null`, `GET /admin/affiliate/payouts/:id` มี `xendit_conflict_at`
+  และ `resend_stopped_at` ไม่ว่าง, alert `duplicate_risk:conflict_409` 1 รายการ; (1b) เหมือน (1) แต่ `error_code: "IDEMPOTENCY_KEY_CONFLICT"` (รหัสอื่น — ต้องส่งชัดเพราะ mock map 409 → `DUPLICATE_ERROR`
+  เป็นค่าเริ่มต้น `server.mjs:52`) → ผลเท่า (1);
+  (2) job รอบถัดไปภายในเพดาน (`approved_at` 30 นาทีก่อน) → mock นับ create เพิ่ม 0 (หยุดส่งซ้ำทันทีหลัง 409); payout ที่ approve ได้ 503 (ไม่มี 409) แล้ว resend ได้ 409 → `xendit_conflict_at`
+  และ `resend_stopped_at` ถูกตั้ง, รอบถัดไป create เพิ่ม 0; (2b) **ทาง 400 ปิดแล้ว**: payout จาก (2) ตั้ง `fail-next { status: 400 }` แล้วรัน job → payout ยัง `processing`, `failure_code = null`,
+  withdrawable ไม่เพิ่ม, mock นับ create เพิ่ม 0;
+  (3) payout จาก (1) → resolve `{ not_found_at_xendit: true }` (ทันที — `resend_stopped_at` ตั้งแล้ว) → 400 code `AFFILIATE_PAYOUT_XENDIT_CONFLICT`, payout ยัง `processing`, `failure_code = null`,
   `GET /affiliate/me/withdrawable` ของ affiliate ได้ `amount` เท่าก่อน resolve (entry ยังจอง), mock นับ create เพิ่ม 0; (4) payout เดียวกัน resolve `{ xendit_payout_id }` = id ที่ mock บันทึกไว้ของ key นี้
-  → 200 ผูก id + สถานะตาม GET; (5) payout ที่ไม่เคย 409 + `resend_stopped_at` ตั้ง → not_found ยัง 200 `failed` + `NOT_FOUND_AT_XENDIT` (AC-384 (7)(8) เดิมผ่านโดยไม่แก้ค่าที่คาด);
-  (6) payout ที่เคย 409 แต่ยังในเพดาน + `resend_stopped_at = null` → not_found ได้ `AFFILIATE_PAYOUT_NOT_RESOLVABLE` (เงื่อนไขเดิมก่อน); (7) `GET /affiliate/me/payouts` ไม่มี key `xendit_conflict_at`;
-  unit: ฟังก์ชันตรวจ resolvable คืนผลแยก `conflict` เมื่อ `xendit_conflict_at` ตั้ง (mode `not_found`) และไม่กระทบ mode `link`; static `xendit-ops-docs.unit.spec.ts`: แถว `duplicate_risk:conflict_409`
-  และ runbook `unconfirmed` มี `AFFILIATE_PAYOUT_XENDIT_CONFLICT`, `xendit_conflict_at`, `xendit_payout_conflict_mark_failed` และ**ไม่มี**คำสั่งค้น log `xendit_payout_create_failed ref=<payout_id>`
+  → 200 ผูก id + สถานะตาม GET; (4b) payout conflict อีกตัวที่ผูก id แล้ว + mock ตั้งสถานะ `FAILED` ผ่าน endpoint ควบคุม (webhook) → `failed` + `failure_code` ตาม GET และ entry คืน
+  (กฎ 24(d) — สถานะจริงจาก Xendit ยังเชื่อได้); (5) payout ที่ไม่เคย 409 + `resend_stopped_at` ตั้ง → not_found ยัง 200 `failed` + `NOT_FOUND_AT_XENDIT` (AC-384 (7)(8) เดิมผ่านโดยไม่แก้ค่าที่คาด);
+  (6) ตั้ง `xendit_conflict_at` ตรงใน DB ให้ payout ที่ยังในเพดาน + `resend_stopped_at = null` → job ไม่ส่ง create (เพิ่ม 0) และ not_found ได้ `AFFILIATE_PAYOUT_NOT_RESOLVABLE` (เงื่อนไขเดิมก่อน);
+  (7) payout ที่เคย 409 อีกตัว (สร้างแบบ (1), ยังไม่ผูก id) ล้าง `xendit_conflict_at` ใน DB ตาม runbook Q-XP-8 → not_found 200 `failed` + `NOT_FOUND_AT_XENDIT`; (8) `GET /affiliate/me/payouts` ไม่มี key `xendit_conflict_at`;
+  unit: `XenditPayoutError.duplicate` = true สำหรับ 409 ไม่มี `error_code`/รหัสอื่น/`DUPLICATE_ERROR` และ false สำหรับ 400/429/503 (client unit: 409 body ไม่ใช่ JSON → duplicate); ฟังก์ชันตรวจ resolvable
+  คืนผลแยก `conflict` เมื่อ `xendit_conflict_at` ตั้ง (mode `not_found`) และไม่กระทบ mode `link`; `checkXenditResendStep` คืน `"none"` เมื่อ `xendit_conflict_at` ตั้ง; `sendXenditPayoutStep` แขนง 409
+  เมื่อ `updateAffiliatePayouts` throw → step ไม่ throw, log `xendit_payout_conflict_mark_failed payout=<id>`, ยังส่ง alert `duplicate_risk:conflict_409`, outcome `uncertain`; static
+  `xendit-ops-docs.unit.spec.ts`: แถว `duplicate_risk:conflict_409` และ runbook `unconfirmed` มี `AFFILIATE_PAYOUT_XENDIT_CONFLICT`, `xendit_conflict_at`, `xendit_payout_conflict_mark_failed`, ขั้นล้างค่า
+  ใน DB พร้อมเลขเคสของ Xendit (Q-XP-8), **ไม่มี**คำสั่งค้น log `xendit_payout_create_failed ref=<payout_id>` และไม่มีข้อความ "ส่งซ้ำทุกรอบ" คู่กับ 409
 - AC-395 (XP-N3, กฎ 25, 3, 14) ☐ integration http `affiliate-withdrawal-request.spec.ts` (เพิ่ม, ค่าธรรมเนียม `"15"`): ยอด 0 → `GET /affiliate/me/withdrawable` `amount = "0"`, `net_amount = null`;
   ยอด ฿499.99 → `net_amount = null` และ POST `{ expected_amount: "499.99", expected_fee: "15" }` → 400 `AFFILIATE_WITHDRAWAL_BELOW_MINIMUM`; ยอด ฿530 → `net_amount = "515"` (AC-378 เดิม);
   ทุก response GET มี `maximum_net = "2000000"`; entry `thb` + `usd` ปน → GET และ POST 400 code `AFFILIATE_WITHDRAWAL_UNAVAILABLE`; POST สำเร็จ → payout `period_from` = `created_at` ต่ำสุดของ entry ใน
@@ -328,7 +354,7 @@ updated_by?: text                      // admin user id ที่บันทึ
   ใน DB ตรงต้องแก้ทั้ง `withdrawal_fee` และ `raw_withdrawal_fee` (ทางปกติ = หน้า admin)
 - AC-396 (XP-N6, กฎ 27) ☐ unit (backend jest) `withdrawalFeeSchema`: `"-1"` → ข้อความช่วง; `payoutInfoSchema`: `account_name` 255 code point ผ่าน, 256 → `payoutInfo.errors.accountNameLength`; i18n parity en/th
   ผ่าน และ `payoutInfo.clearPrompt.description` (en) มีคำ "account type" และ "bank"; e2e admin `e2e/xp-8a-payout-settings.spec.ts` (เพิ่ม, `lng=en`): ช่อง `affiliate-withdrawal-fee-input` (ใน `CurrencyInput`)
-  ใส่ `15` → save → แสดง 15 (AC-385 เดิม); พิมพ์ `1.234` → ไม่มี request ที่ `withdrawal_fee` มีทศนิยม 3 ตำแหน่ง; route `POST /admin/affiliate/settings` ถูก abort → toast เท่าข้อความ en ของ
+  (`decimalsLimit={2}`) ใส่ `15` → save → แสดง 15 (AC-385 เดิม); พิมพ์ `1.234` → ค่าในช่องเป็น `1.23` และ save ส่ง request 1 ครั้งด้วย body `{ withdrawal_fee: "1.23" }` → 200 แสดง 1.23; route `POST /admin/affiliate/settings` ถูก abort → toast เท่าข้อความ en ของ
   `withdrawalFee.errors.saveFailed` (อ่านจาก `src/admin/i18n/json/en`) และไม่เท่า "Failed to fetch"; drawer ข้อมูลรับเงินช่องครบแต่เลขผิดรูปแบบ → `affiliate-payout-info-error` และไม่มี toast
   `payoutInfo.fillAll`; ช่องว่าง → toast `payoutInfo.fillAll` (เดิม); e2e `e2e/xp-8b-payout-approve.spec.ts` (เพิ่ม): `affiliate-payout-fee`/`affiliate-payout-net` มีข้อความป้าย en ของ
   `payouts.columns.fee`/`net` ใน element `sr-only` และเคสไม่ล้นที่ 1280 ทั้ง en/th (AC-386, XP-N4) ยังผ่าน
@@ -384,7 +410,7 @@ XP-11 = ประตูก่อน merge เข้า develop · integration �
 XP-N3/N6/N7 เป็น hygiene ไม่บังคับก่อน merge (แนะนำให้เสร็จก่อน)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| XP-N5 | **เงินจริง** กัน `not_found_at_xendit` ในโค้ดเมื่อ payout เคยได้ 409: field `xendit_conflict_at` + migration, ตั้งในแขนง 409 ของ `sendXenditPayoutStep`, ตรวจใน `validateXenditResolvableStep`, code ใหม่, admin field list, runbook (review #864) | `models/payout.ts`, `migrations/` + `.snapshot-affiliate.json`, `workflows/affiliate/{approve-affiliate-withdrawal,resend-xendit-payout}.ts`, `modules/affiliate/errors.ts`, `api/admin/affiliate/middlewares.ts`, `docs/ops/production.md`, `src/__tests__/xendit-ops-docs.unit.spec.ts`, integration ใหม่ | ~90 + ~200 test | AC-394 | — (∥ XP-N3/N6/N7; ชน `production.md` + `xendit-ops-docs.unit.spec.ts` กับ XP-N3 ตัวหลัง sync) | — |
+| XP-N5 | **เงินจริง** payout ที่เคยได้ HTTP 409 (ทุกรหัส) โค้ดไม่ปิดเป็น `failed` เอง: field `xendit_conflict_at` + migration, `duplicate` = ทุก 409, แขนง 409 ของ `sendXenditPayoutStep` ตั้ง `xendit_conflict_at` + `resend_stopped_at` (หยุดส่งซ้ำทันที), `checkXenditResendStep` ข้าม, `validateXenditResolvableStep` กัน not_found, code ใหม่, admin field list, runbook + ขั้น Q-XP-8 (review #864, #868) — แก้ค่าที่คาดของ `xendit-payout-reconcile.spec.ts:342-352` ("ไม่หยุดส่ง" → `resend_stopped_at` ไม่ว่าง) และ static `xendit-ops-docs.unit.spec.ts:245-272` | `models/payout.ts`, `migrations/` + `.snapshot-affiliate.json`, `modules/xendit-payout/errors.ts` + client unit, `workflows/affiliate/{approve-affiliate-withdrawal,resend-xendit-payout}.ts` + unit, `modules/affiliate/errors.ts`, `api/admin/affiliate/middlewares.ts`, `docs/ops/production.md`, `src/__tests__/xendit-ops-docs.unit.spec.ts`, integration ใหม่ + `xendit-payout-reconcile.spec.ts` | ~110 + ~280 test | AC-394 | — (∥ XP-N3/N6/N7; ชน `production.md` + `xendit-ops-docs.unit.spec.ts` กับ XP-N3 ตัวหลัง sync) | — |
 | XP-N3 | hygiene backend: withdrawable `net_amount` null ใต้ขั้นต่ำ + `maximum_net`, entry หลายสกุลมี code, log status จริงของ reference ไม่ตรง, test `period_from`/compensation reject/truncate emoji, runbook แก้ค่าธรรมเนียมใน DB | `api/affiliate/me/withdrawable/route.ts`, `workflows/affiliate/affiliate-withdrawal.ts`, `modules/xendit-payout/{service,request}.ts` + unit, `docs/ops/production.md`, `xendit-ops-docs.unit.spec.ts`, integration `affiliate-withdrawal-request.spec.ts` | ~50 + ~200 test | AC-395 | — (∥ XP-N5/N6) | — |
 | XP-N6 | hygiene admin: `CurrencyInput` ค่าธรรมเนียม + ข้อความช่วงของค่าติดลบ + toast i18n ตอนบันทึกล้ม, drawer ข้อมูลรับเงิน (toast เฉพาะช่องว่าง, `account_name` ≤ 255, prompt Clear), `sr-only` ป้าย Fee/Net | `src/admin/components/affiliate/{withdrawal-fee-section,payout-info-drawer,payouts-table}.tsx`, `src/admin/lib/{affiliate-settings,affiliate-account}.ts` + unit, i18n `ecom-affiliate` en/th, e2e `xp-8a`/`xp-8b` | ~90 + ~120 test | AC-396 | — (∥ XP-N3/N5/N7) | ✓ |
 | XP-N7 | portal: notice `above_maximum` แทนปุ่มเมื่อยอดสุทธิเกินเพดาน (ใช้ `maximum_net` จาก XP-N3) | `modules/affiliate/components/withdraw-card/{index.tsx,messages.ts,withdraw-card.test.tsx}`, `lib/data/affiliate-portal.ts` (type), e2e `xp-9-portal-withdraw.spec.ts` | ~30 + ~80 test | AC-397 | **XP-N3** (`maximum_net`) | ✓ |
@@ -398,8 +424,6 @@ GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/req
    **แนะนำ**: เริ่มสมัครเลย (KYC ใช้เวลา) ถาม sales ให้ยืนยัน local THB payout ผ่าน v3, field บังคับ และอายุ idempotency key
 2. **Q-XP-6 ขั้นต่ำคิดจากยอดสุทธิไหม** (ไม่ block): (ก) ฿500 ก่อนหักค่าธรรมเนียม (คำตัดสินปัจจุบัน) (ข) ยอดสุทธิ ≥ ฿500 — **แนะนำ (ก)**: affiliate เข้าใจง่ายจากยอดในหน้า Earnings, ค่าธรรมเนียม < 500 ทำให้ยอดสุทธิ > 0 เสมอ
 3. **Q-XP-7 แจ้ง affiliate เมื่อโอนสำเร็จ/ล้ม** (ไม่ block): (ก) portal อย่างเดียวใน v1 (ข) อีเมลผ่าน Notification module — **แนะนำ (ก)** แล้วทำ (ข) เป็น task ถัดไปถ้า affiliate ถามบ่อย
-4. **Q-XP-8 ทางออกของ payout ที่เคย 409 แต่ Xendit support ยืนยันเป็นลายลักษณ์อักษรว่าไม่มีรายการ** (ไม่ block XP-N5 — XP-N5 ทำตามคำแนะนำได้เลย): หลัง XP-N5 payout นี้ปิดเป็น `failed` ไม่ได้
-   (คง `processing`, entry จอง, affiliate ถอนยอดนั้นไม่ได้) — (ก) ไม่มีทางใน API: runbook ให้ทีมพัฒนาล้าง `xendit_conflict_at` ใน DB ตรงพร้อมบันทึกเลขเคสของ Xendit แล้วแอดมินใช้ not_found ตามปกติ
-   (ข) เพิ่ม body `{ not_found_at_xendit: true, xendit_support_case: "<เลขเคส>" }` ให้แอดมินข้ามการกันเองพร้อม log ผู้เรียก — **แนะนำ (ก)**: เกิดได้ยากมาก (409 = Xendit ยืนยันว่ามีรายการ),
-   ทางข้ามใน API ทำให้การกันในโค้ดถูกข้ามได้ด้วยคลิกเดียว; ถ้าเลือก (ข) เพิ่มเป็น task XP-N8 หลัง XP-N5
-- ตอบแล้ว (owner 2026-12-19 → หัวข้อคำตัดสิน ข้อ 6–9): ~~Q-XP-2~~ = ข (ตั้งใน admin), ~~Q-XP-3~~ = ก, ~~Q-XP-4~~ = ก, ~~Q-XP-5~~ = ก
+- ตอบแล้ว (owner 2026-12-19 → หัวข้อคำตัดสิน ข้อ 6–9): ~~Q-XP-2~~ = ข (ตั้งใน admin), ~~Q-XP-3~~ = ก, ~~Q-XP-4~~ = ก, ~~Q-XP-5~~ = ก ·
+  ~~Q-XP-8~~ (ทางออกของ payout ที่เคย 409 แต่ Xendit support ยืนยันว่าไม่มีรายการ) = **ก** (owner 2026-12-19, PR #868): ไม่มีทางใน API — ทีมพัฒนาล้าง `xendit_conflict_at` ใน DB ตาม runbook
+  พร้อมบันทึกเลขเคสของ Xendit แล้วแอดมินใช้ not_found ตามปกติ (กฎ 24(f), คำตัดสินข้อ 11)
