@@ -3,7 +3,7 @@
 // ยังยืนยันจากภายนอกไม่ได้ (ตาราง Airtable ในหน้า docs) — ตรวจกับ Xendit test mode จริงใน XP-11 แล้วแก้ที่ไฟล์นี้ + request.ts เท่านั้น
 export type XenditThBank = {
   code: string
-  /** ชื่อสั้นภาษาไทย (portal แสดง "<name_th> •••• 1234" — กฎ 6) */
+  /** ชื่อสั้นภาษาไทย (portal แสดง "<name_th> •••• 1234" โดยช่องว่างหน้า 4 ตัวท้ายเป็น U+00A0 — กฎ 6, 34) */
   name_th: string
   name_en: string
   swift: string

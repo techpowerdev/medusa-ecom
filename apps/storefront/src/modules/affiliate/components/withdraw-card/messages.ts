@@ -5,7 +5,8 @@ import { convertToLocale } from "@lib/util/money"
 
 /** ข้อความ error ตามเหตุที่ `requestAffiliateWithdrawal` คืน (มาจาก `code` ของ XP-4 — ADR-028) */
 export const WITHDRAW_ERROR_MESSAGES: Record<WithdrawFailure, string> = {
-  amount_changed: "ยอดที่ถอนได้เปลี่ยนไปแล้ว กรุณาตรวจสอบยอดใหม่ก่อนยืนยันอีกครั้ง",
+  // XP-N12 กฎ 35: ไม่ชวนให้ยืนยัน — ยอดใหม่อาจถอนไม่ได้ (notice + ปุ่มปิด กฎ 31)
+  amount_changed: "ยอดที่ถอนได้เปลี่ยนไปแล้ว กรุณาตรวจสอบยอดใหม่",
   in_progress: "มีคำขอถอนที่รอดำเนินการอยู่แล้ว",
   below_minimum: "ยอดที่ถอนได้ต่ำกว่าขั้นต่ำ",
   above_maximum: "ยอดสุทธิเกินเพดานการโอนต่อครั้ง กรุณาติดต่อร้าน",

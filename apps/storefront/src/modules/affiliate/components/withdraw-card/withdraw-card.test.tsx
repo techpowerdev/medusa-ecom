@@ -285,6 +285,11 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
     expect(text("affiliate-withdraw-destination")).toBe(`กสิกรไทย ••••${NBSP}7890`)
   })
 
+  it("AC-410 (XP-N12, กฎ 35): error amount_changed ไม่ชวนให้ยืนยัน — refresh แล้วอาจถอนไม่ได้และปุ่มถูกปิด (กฎ 31)", () => {
+    expect(WITHDRAW_ERROR_MESSAGES.amount_changed).toMatch(/ยอดที่ถอนได้เปลี่ยนไปแล้ว/)
+    expect(WITHDRAW_ERROR_MESSAGES.amount_changed).not.toMatch(/ยืนยัน/)
+  })
+
   it("ข้อความ error ทุกรหัสเป็นภาษาไทย", () => {
     for (const message of Object.values(WITHDRAW_ERROR_MESSAGES)) expect(message).toMatch(THAI)
   })
