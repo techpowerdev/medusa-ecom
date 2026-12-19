@@ -372,7 +372,7 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
 
 ### ข้อจำกัดที่ ops ต้องรู้
 - lock ต่อ payout ของ workflow ที่เรียก Xendit (อนุมัติ, ส่งซ้ำ, resolve, ตามสถานะ) มี ttl 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) ครอบ รอ lock + เรียก Xendit 2 ครั้งที่ timeout เพดาน + เผื่อ (ไม่ต่ออายุ — กันซ้ำชั้นถัดไปด้วย idempotency key = payout id); webhook ที่ชน lock ได้ 503 แล้ว Xendit ส่งซ้ำเอง — process ตายขณะถือ lock → webhook ได้ 503 นานสุด 90 วิ แล้ว Xendit ส่งซ้ำเอง
-- job อ่านทีละไม่เกิน 100 รายการต่อรอบ เรียงรายการที่ไม่ขยับนานที่สุดก่อน — ถ้ามีรายการที่ `GET` ล้มถาวรเกิน 100 รายการ (log `xendit_payout_reconcile_skipped payout=<id> error=<ชื่อ>` ซ้ำทุกรอบ) รายการใหม่จะไม่ถูกตาม → ตรวจ key/สถานะ Xendit
+- job อ่านทีละไม่เกิน 100 รายการต่อรอบ เรียงรายการที่ยังไม่เคยตรวจก่อน แล้วตามเวลาที่ตรวจล่าสุด (`reconcile_checked_at` — กฎ 29 spec 12) รายการที่ `GET` ล้มจะถูกบันทึกเวลาตรวจแล้วไปต่อท้ายคิว จึงไม่บังรายการใหม่ แต่ถ้ามีรายการล้มจำนวนมาก แต่ละรายการจะถูกตามช้าลง — log `xendit_payout_reconcile_skipped payout=<id> error=<ชื่อ>` ซ้ำทุกรอบสำหรับรายการเดิม → ตรวจ key/สถานะ Xendit
 - ย้อน migration ของ module `affiliate` (`Migration20261218191237`) ล้มถ้ามี payout สถานะใหม่ (`requested`/`processing`/`failed`/`rejected`/`reversed`) เพราะ `down()` คืน check constraint `draft`/`paid` — ห้ามย้อนหลังเปิดถอนผ่าน Xendit แล้ว (ย้อนโค้ดได้แต่คง schema)
 
 ## Go-live checklist
