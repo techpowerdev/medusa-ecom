@@ -293,7 +293,7 @@ owner ตั้งใน Xendit dashboard (บัญชีไทย, ตอน X
 → ต้องแก้**ทั้งสองคอลัมน์**ใน UPDATE เดียว (แก้แค่ `withdrawal_fee` ไม่มีผล; แก้แค่ `raw_withdrawal_fee` ทำให้สองคอลัมน์ไม่ตรงกัน) ค่าต้องอยู่ในช่วง `[0, 500)` ทศนิยม ≤ 2 ตำแหน่ง
 และ `value` ใน JSON เป็น string ตรงกับค่าในคอลัมน์ (ตัวอย่างตั้ง 15 บาท):
 ```sql
-UPDATE affiliate_setting SET withdrawal_fee = 15, raw_withdrawal_fee = '{"value":"15","precision":20}'::jsonb, updated_at = now() WHERE scope = 'global';
+UPDATE affiliate_setting SET withdrawal_fee = 15, raw_withdrawal_fee = '{"value":"15","precision":20}'::jsonb, updated_at = now() WHERE scope = 'global' AND deleted_at IS NULL;
 ```
 หลังแก้ตรวจที่หน้า admin ว่า "Withdrawal fee" แสดงค่าใหม่ (ยังเป็น "Not set" = ค่านอกช่วง — ดู log `affiliate_withdrawal_fee_invalid`); ไม่มีแถว `scope = 'global'` → ตั้งผ่านหน้า admin
 (UPDATE ไม่สร้างแถว) — payout ที่ขอแล้วยังใช้ค่าที่ snapshot ไว้เหมือนทางปกติ
