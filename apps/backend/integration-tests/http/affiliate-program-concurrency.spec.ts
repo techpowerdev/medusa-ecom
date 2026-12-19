@@ -101,6 +101,39 @@ medusaIntegrationTestRunner({
         const res = await update(program.id, { name: "x", expected_updated_at: "not-a-date" })
         expect(res.status).toEqual(400)
       })
+
+      // AF-N6 (spec 05 กฎ 59, AC-398): รับเฉพาะ string วันเวลา ISO — ค่าอื่น 400 ก่อนเข้า workflow (ไม่ใช่ 409)
+      it.each([
+        ["null", null],
+        ["0", 0],
+        ["a number", 1734567890000],
+        ["true", true],
+        ['""', ""],
+        ['"not-a-date"', "not-a-date"],
+        ['"2026-12-19" (date only)', "2026-12-19"],
+        ["{}", {}],
+      ])("rejects expected_updated_at %s with 400 and does not write (AC-398)", async (_name, value) => {
+        const program = await create()
+        const res = await update(program.id, { name: "should-not-write", expected_updated_at: value })
+        expect(res.status).toEqual(400)
+        expect(res.data.type).toEqual("invalid_data")
+        const stored = await service.retrieveAffiliateProgram(program.id, { select: ["id", "name", "updated_at"] })
+        expect(stored.name).toEqual("AFN5")
+        expect(new Date(stored.updated_at).toISOString()).toEqual(program.updated_at)
+      })
+
+      it("accepts the current updated_at as returned by the API and the same instant with a +07:00 offset (AC-398)", async () => {
+        const program = await create()
+        const exact = await update(program.id, { name: "exact", expected_updated_at: program.updated_at })
+        expect(exact.status).toEqual(200)
+
+        const current = exact.data.program!.updated_at
+        const bangkok = new Date(new Date(current).getTime() + 7 * 60 * 60 * 1000).toISOString().replace("Z", "+07:00")
+        expect(new Date(bangkok).getTime()).toEqual(new Date(current).getTime())
+        const offset = await update(program.id, { name: "offset", expected_updated_at: bangkok })
+        expect(offset.status).toEqual(200)
+        expect(offset.data.program!.name).toEqual("offset")
+      })
     })
 
     describe("empty scope (กฎ 58, AC-393)", () => {

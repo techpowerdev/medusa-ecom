@@ -1,0 +1,57 @@
+# AF-N6 — test results (spec 05 กฎ 59, AC-398)
+worktree base: origin/develop d7a3b674 · Medusa 2.23.1 · zod 4.6.7 · integration รันทีละไฟล์ (Redis db 12)
+
+## RED (ก่อนแก้ validator — z.coerce.date()): integration http affiliate-program-concurrency.spec.ts
+(null/0/ตัวเลข/true/"2026-12-19" ได้ 409 แทน 400; ""/"not-a-date"/{} ได้ 400 อยู่แล้ว)
+      ✓ two updates sent with the same expected_updated_at → one 200 and one 409 AFFILIATE_PROGRAM_CHANGED (900 ms)
+      ✓ a stale expected_updated_at is rejected without writing; the latest updated_at is accepted (452 ms)
+      ✓ an update without expected_updated_at is not checked (API callers that do not send it) (221 ms)
+      ✓ rejects an expected_updated_at that is not a date (400) (207 ms)
+      ✕ rejects expected_updated_at null with 400 and does not write (AC-398) (272 ms)
+      ✕ rejects expected_updated_at 0 with 400 and does not write (AC-398) (207 ms)
+      ✕ rejects expected_updated_at a number with 400 and does not write (AC-398) (192 ms)
+      ✕ rejects expected_updated_at true with 400 and does not write (AC-398) (184 ms)
+      ✓ rejects expected_updated_at "" with 400 and does not write (AC-398) (163 ms)
+      ✓ rejects expected_updated_at "not-a-date" with 400 and does not write (AC-398) (184 ms)
+      ✕ rejects expected_updated_at "2026-12-19" (date only) with 400 and does not write (AC-398) (251 ms)
+      ✓ rejects expected_updated_at {} with 400 and does not write (AC-398) (178 ms)
+      ✓ accepts the current updated_at as returned by the API and the same instant with a +07:00 offset (AC-398) (198 ms)
+    Expected: 400
+    Received: 409   (x5)
+Tests:       5 failed, 17 passed, 22 total
+
+## GREEN (z.iso.datetime({ offset: true }) + transform เป็น Date): integration http affiliate-program-concurrency.spec.ts
+      ✓ two updates sent with the same expected_updated_at → one 200 and one 409 AFFILIATE_PROGRAM_CHANGED (762 ms)
+      ✓ a stale expected_updated_at is rejected without writing; the latest updated_at is accepted (359 ms)
+      ✓ an update without expected_updated_at is not checked (API callers that do not send it) (189 ms)
+      ✓ rejects an expected_updated_at that is not a date (400) (147 ms)
+      ✓ rejects expected_updated_at null with 400 and does not write (AC-398) (184 ms)
+      ✓ rejects expected_updated_at 0 with 400 and does not write (AC-398) (161 ms)
+      ✓ rejects expected_updated_at a number with 400 and does not write (AC-398) (161 ms)
+      ✓ rejects expected_updated_at true with 400 and does not write (AC-398) (145 ms)
+      ✓ rejects expected_updated_at "" with 400 and does not write (AC-398) (204 ms)
+      ✓ rejects expected_updated_at "not-a-date" with 400 and does not write (AC-398) (161 ms)
+      ✓ rejects expected_updated_at "2026-12-19" (date only) with 400 and does not write (AC-398) (157 ms)
+      ✓ rejects expected_updated_at {} with 400 and does not write (AC-398) (158 ms)
+      ✓ accepts the current updated_at as returned by the API and the same instant with a +07:00 offset (AC-398) (184 ms)
+      ✓ create with {} → 400 and no program is stored (157 ms)
+      ✓ create with { all: false } → 400 and no program is stored (169 ms)
+      ✓ create with all false with empty lists → 400 and no program is stored (144 ms)
+      ✓ update with {} → 400 and the stored scope is unchanged (200 ms)
+      ✓ update with { all: false } → 400 and the stored scope is unchanged (168 ms)
+      ✓ update with all false with empty lists → 400 and the stored scope is unchanged (162 ms)
+      ✓ accepts a non-empty scope: all true (164 ms)
+      ✓ accepts a non-empty scope: variants only (set via API — Q16) (157 ms)
+      ✓ accepts a non-empty scope: one collection (191 ms)
+Tests:       22 passed, 22 total
+
+## unit backend (pnpm --filter backend test:unit) — รวม affiliate-program-form.unit.spec.ts
+PASS src/admin/lib/__tests__/affiliate-program-form.unit.spec.ts
+Test Suites: 158 passed, 158 total
+Tests:       3109 passed, 3109 total
+
+## pnpm lint && pnpm typecheck
+lint: exit 0 (0 errors; storefront warnings เดิม 25)
+typecheck: exit 0 (backend tsc + admin tsconfig, storefront)
+
+## e2e e2e/af-n5-program-conflict.spec.ts — ให้ CI รัน (ฟอร์มส่ง updated_at ของ API ตรงตัว)
