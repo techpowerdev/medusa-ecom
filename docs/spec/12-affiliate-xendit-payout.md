@@ -1,10 +1,10 @@
 # 12 Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit
-Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน; portal ใช้ U+00A0 ตามกฎ 34 ด้วย (owner) วันเดียวกัน; follow-up XP-N12 + กฎ 35 + AC-410 วันเดียวกัน; follow-up XP-N13/N14 + กฎ 36–37 + AC-411–414 (planner 2026-12-20 จาก `GET /payouts_channels?currency=THB` ของ Xendit test mode จริง — owner อนุมัติ XP-N13 2026-12-20)) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) ·
+Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน; portal ใช้ U+00A0 ตามกฎ 34 ด้วย (owner) วันเดียวกัน; follow-up XP-N12 + กฎ 35 + AC-410 วันเดียวกัน; follow-up XP-N13/N14 + กฎ 36–37 + AC-411–414 (planner 2026-12-20 จาก `GET /payouts_channels?currency=THB` ของ Xendit test mode จริง — owner อนุมัติ XP-N13 2026-12-20); ผล probe `POST /v3/payouts` 2026-12-20 + กฎ 40 (ประตู KYC — spec 13, planner 2026-12-20; กฎ 39 + AC-416 สงวนให้ XP-N16)) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) ·
 ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390, AC-394–AC-397, AC-399–AC-404 และ AC-407–AC-414 (AC-391–393 อยู่ spec 05; AC-398 สงวนให้ AF-N6 ฝั่ง develop; AC-405 อยู่ develop (AF-N7);
 AC-406 สงวนให้ GB-N8 ฝั่ง develop) — AC สูงสุดทั้งโปรเจกต์ = **AC-414** (2026-12-20; ก่อนหน้า develop AC-407, feature AC-410)
 Goal (owner's words, 2026-12-19): "affiliate กดขอถอนเองใน portal (ยอดที่ `approved` ตามกฎเดิม) → โอนเข้าบัญชีธนาคาร/e-wallet ของ affiliate ผ่าน Xendit → webhook ยืนยันแล้ว mark paid;
 ทาง manual เดิม (แอดมินสร้าง payout + mark paid) ต้องยังใช้ได้"
-Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), affiliate แก้ข้อมูลบัญชีเอง, ถอนบางส่วน (ถอนได้ทั้งยอดที่ถอนได้เท่านั้น), affiliate ยกเลิกคำขอเอง,
+Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), affiliate แก้ข้อมูลบัญชีเอง (เปลี่ยนตาม spec 13 เมื่อ Q-KYC-1 = ก — แก้ข้อนี้ใน KYC-3), ถอนบางส่วน (ถอนได้ทั้งยอดที่ถอนได้เท่านั้น), affiliate ยกเลิกคำขอเอง,
 อีเมล/LINE แจ้ง affiliate เมื่อโอนสำเร็จ/ล้ม (portal แสดงสถานะ — Q-XP-7), สกุลอื่นนอก THB, Xendit ฝั่งรับเงิน, ตรวจชื่อบัญชีก่อนโอน (ไม่มี API — ADR-050 D4), ถอนเงินจากยอดคงเหลือ Xendit เข้าบัญชีร้าน,
 UI ของการแก้ payout ที่ยืนยันกับ Xendit ไม่ได้ (กฎ 16c — v1 ทำผ่าน admin API + runbook), คืน entry เมื่อธนาคารตีกลับ (Q-XP-4)
 
@@ -40,6 +40,14 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
   ของเราผิด 4 ตัว (กฎ 36) และ `amount_limits.maximum` ต่อรายการ = **700,000 ทุกธนาคาร / 2,000,000 เฉพาะ `TH_PROMPTPAY`** (`minimum` 1, `minimum_increment` 0.01) — เดิมเราใช้ 2,000,000
   ทุกปลายทาง (กฎ 37); ยังต้องยืนยันใน XP-11: v3 ใช้เพดานเดียวกับ v2 ไหม และยอดเกินเพดานได้ 400 `INVALID_VALUE_ERROR` (sync) หรือรับแล้ว `FAILED` + `DESTINATION_MAXIMUM_LIMIT`
   (OpenAPI v3 มีทั้งสองแบบ); v3 ของไทยยังส่งธนาคารด้วย `routing_type_1: "SWIFT"` ได้ไหม (ตอนนี้ไม่ส่ง channel code — กฎ 36(a))
+- **ยืนยันแล้ว 2026-12-20 (XP-11 — session หลัก probe `POST /v3/payouts` ด้วย test key ของ owner)**:
+  (1) `recipient.address` บังคับ `city` + `street_line_1` — `{ country: "TH" }` อย่างเดียว (`request.ts:128`) ได้ 400 `API_VALIDATION_ERROR` ทุกกรณี; เติมที่อยู่แล้ว SWIFT `KASITHBK`/`SICOTHBK`
+  → `ACCEPTED` → `SUCCEEDED` ใน ~3 นาที และ webhook `v3_payout.*` ถึงจริง → ต้องมีที่อยู่จริงของ affiliate = **spec 13** (ประตู — กฎ 40)
+  (2) PromptPay: `routing_value_1` = เบอร์/เลขบัตรเอง (ตัวเลขล้วน `08xxxxxxxx` ผ่าน) ไม่ใช่ `"TH_PROMPTPAY"` (`request.ts:51,97`) และ `account_number` ต้องเท่ากับ `routing_value_1` → แก้แล้ว
+  MOBILE_NO/NATIONAL_ID → SUCCEEDED (แก้ในโค้ด = **XP-N16 — PR แยก**, กฎ 39 / AC-416)
+  (3) โค้ดเก็บแค่ `error_code` ไม่เก็บ `errors[]` (ชื่อ field ที่ผิด — ไม่มีค่าบัญชี) → ops ไม่รู้สาเหตุ (XP-N16); OpenAPI v3 ไม่มี schema ของ `errors[]` (ดึง 2026-12-20)
+  (4) response/GET v3 ไม่มี field ค่าธรรมเนียม; สถานะกลางทาง `REQUESTED` (โค้ดรองรับเป็นกลางทางแล้ว — กฎ 14); อายุ idempotency key กำลังทดสอบ (ผลภายหลัง)
+  (5) webhook: test mode ปฏิเสธ URL ของ `trycloudflare.com`/ngrok ("อาจมี IP ส่วนตัว") แต่รับโดเมนของ owner ผ่าน Cloudflare named tunnel → เขียนใน `production.md` (spec 13 KYC-8)
 
 ## What Medusa already gives us
 | Need | Medusa provides | Use as-is / extend / custom |
@@ -219,7 +227,7 @@ updated_by?: text                      // admin user id ที่บันทึ
 19. ไม่ตั้ง `XENDIT_SECRET_KEY` → module ไม่ลงทะเบียน; `GET /affiliate/me/withdrawable` คืน `enabled=false`; POST withdrawals/approve → 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE`; webhook → 401; ทาง manual ทำงานปกติ
 20. prod guard (ADR-010): `NODE_ENV=production` + `XENDIT_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS=true` → throw ตอนบูต; ตั้ง `XENDIT_SECRET_KEY` แต่ขาด `XENDIT_WEBHOOK_TOKEN` → throw ตอนบูต (ทุก env);
     `check:go-live` FAIL เมื่อ key ไม่ขึ้นต้น `xnd_production_`, ตั้ง `XENDIT_API_BASE_URL`, key ตั้งแต่ขาด token, หรือ key ตั้งแต่ค่าธรรมเนียม (กฎ 22) ยังไม่ตั้ง
-21. ก่อน merge `feature/xendit-payout` → develop: XP-N5 merge แล้ว (กฎ 24), XP-N8 merge แล้ว (กฎ 28–30; Q-XP-9 = ก — คำตัดสินข้อ 12), XP-N13 + XP-N14 merge แล้ว (กฎ 36–37; Q-XP-10 = ก owner 2026-12-20), XP-11 ผ่าน (ผลใน `docs/evidence/affiliate-xendit/XP-11/REPORT.md`) และ `production.md` มี go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง"
+21. ก่อน merge `feature/xendit-payout` → develop: XP-N5 merge แล้ว (กฎ 24), XP-N8 merge แล้ว (กฎ 28–30; Q-XP-9 = ก — คำตัดสินข้อ 12), XP-N13 + XP-N14 merge แล้ว (กฎ 36–37; Q-XP-10 = ก owner 2026-12-20), XP-11 ผ่าน (ผลใน `docs/evidence/affiliate-xendit/XP-11/REPORT.md`) และ `production.md` มี go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" · ประตู KYC เพิ่มตามกฎ 40 (ร่าง — Q-KYC-0)
 22. ค่าธรรมเนียมถอน (Q-XP-2 = ข, ที่เก็บตาม owner 2026-12-19 รอบสอง): `affiliate_setting.withdrawal_fee` (bigNumber) แถว `scope = "global"` — แก้ได้ผ่าน `POST /admin/affiliate/settings`
     เท่านั้น (admin auth; `updated_by` = `req.auth_context.actor_id`): body เป็น string ทศนิยม ≤ 2 ตำแหน่ง, `0 ≤ ค่า < 500` (เทียบด้วย `MathBN`) ไม่งั้น 400 `invalid_data` และค่าเดิมไม่เปลี่ยน;
     แก้พร้อมกันถือ lock `affiliate-settings` (ผลสุดท้าย = request ที่ได้ lock ทีหลัง ไม่มีแถวซ้ำ); อ่านผ่าน service ของ `affiliate` ใน step (module เดียวกัน) — ไม่มีแถวหรือ `withdrawal_fee = null`
@@ -357,6 +365,10 @@ updated_by?: text                      // admin user id ที่บันทึ
         200,000,000) → 400 `INVALID_VALUE_ERROR` ข้อความของ `Http400InvalidValueError_AmountTooHigh` (OpenAPI v3 ที่ดึง 2026-12-19) และไม่บันทึก payout; ตรวจหลัง validate เดิม ก่อนหา key ซ้ำ —
         XP-11 ยืนยันแบบจริง (sync 400 หรือ `FAILED` + `DESTINATION_MAXIMUM_LIMIT`); ทั้งสองแบบโค้ดรองรับแล้ว (400 = ถาวร กฎ 11; `FAILED` → `failed` กฎ 14) จึงแก้แค่ mock ถ้าต่าง
     ทางที่ไม่เลือก: เพดานเดียว 700,000 ทุกปลายทาง (ง่ายกว่า แต่ตัดยอด PromptPay 700,000–2,000,000 ที่ Xendit รับได้)
+40. (spec 13 — planner 2026-12-20; กฎ 38 = PR #896, กฎ 39 = XP-N16 PR แยก) ข้อมูลผู้รับเงิน/KYC เป็นเงื่อนไขของการโอน: Xendit บังคับ `recipient.address.city` + `street_line_1`
+    (หัวข้อผลค้นคว้า 2026-12-20 (1)) → (a) ความพร้อมถอน (กฎ 5, 6 `payout_ready`, 9) = กฎ 7 **และ** spec 13 กฎ 7–8; (b) snapshot `destination` (กฎ 8) มี `recipient` ตาม spec 13 กฎ 9;
+    (c) `toXenditPayoutRequest` (กฎ 11) ใช้ชื่อ/ที่อยู่ตาม spec 13 กฎ 10 — เลิกแยกชื่อจาก `account_name`; (d) PII ตามกฎ 17 ขยายด้วย spec 13 กฎ 13;
+    (e) **ประตูก่อน merge เข้า develop (ร่าง — Q-KYC-0 ของ spec 13)**: KYC-1..KYC-6b, KYC-7a, KYC-8 (+ KYC-7b ถ้า Q-KYC-2 = ก/ค) merge แล้ว และ XP-11 รอบใหม่โอนสำเร็จด้วยชื่อ/ที่อยู่จาก profile
 
 ## Acceptance criteria (Given/When/Then, numbered)
 - AC-373 (XP-1, กฎ 11, 17) ☑ unit `src/modules/xendit-payout/__tests__/client.unit.spec.ts` (mock `fetch`): `createPayout` ยิง `POST {base}/v3/payouts` header `authorization: Basic base64(key + ":")`,

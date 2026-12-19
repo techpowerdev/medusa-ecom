@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-20 (feature/xendit-payout: ร่าง spec 13 KYC) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -55,7 +55,9 @@
 affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 accepted 2026-12-19) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + ครบกฎ 21 ของ spec 12 (XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-11) ·
 ทดสอบด้วย `tools/xendit-mock` (owner มีบัญชี Xendit test mode แล้ว 2026-12-20 — live รอ KYC) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · Q-XP-10 = ก (2026-12-20) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842 ·
 follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (session หลัก 2026-12-19) + XP-N13/N14 (planner 2026-12-20 จาก Xendit test mode จริง) —
-ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-11 (spec 12 กฎ 21; XP-N8 ตาม Q-XP-9 = ก, XP-N13/N14 ตาม Q-XP-10 = ก)
+ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-11 (spec 12 กฎ 21; XP-N8 ตาม Q-XP-9 = ก, XP-N13/N14 ตาม Q-XP-10 = ก) ·
+XP-11 (2026-12-20) พบ Xendit บังคับที่อยู่ผู้รับ → ข้อมูลผู้รับเงิน/KYC = spec 13 + ADR-051/052/053 (proposed) ร่างเป็นประตูเพิ่ม (spec 12 กฎ 40, Q-KYC-0) · XP-N16 (PromptPay routing + `errors[]` — กฎ 39, AC-416) owner สั่งเริ่ม 2026-12-20 แถวเพิ่มใน PR ของ XP-N16 ·
+รอ owner: Q-KYC-0..8 (ท้าย spec 13) — ที่ block ก่อน: Q-KYC-1 (ใครกรอก), Q-KYC-2 (แอดมินตรวจเอกสาร), Q-KYC-3 (PromptPay)
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
@@ -87,7 +89,17 @@ follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (
 | XP-N12 | ข้อความ `amount_changed` ไม่ชวนให้ยืนยัน, comment `banks.ts`, Status spec 12 — AC-410 (ไม่ใช่ประตู) | — | — | ☑ |
 | XP-N13 | **(เงิน)** รหัสธนาคาร 4 ตัวตรง `channel_code` ของ Xendit + fixture `payouts_channels` — AC-411 (ประตู — Q-XP-10 = ก) | — | — | ☑ |
 | XP-N14 | **(เงิน)** เพดานสุทธิตามปลายทาง ธนาคาร 700,000 / PromptPay 2,000,000 (portal, approve, admin toast, mock) — AC-412–414 (ประตู — Q-XP-10 = ก) | XP-N13 | ✓ | ☑ |
-| XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop; รหัส + เพดาน v2 ยืนยันแล้ว 2026-12-20) | XP-1..10, Q-XP-1 | ✓ | ☐ |
+| KYC-1 | dataset ที่อยู่ไทย (ADR-053) + `GET /affiliate/th-address` — spec 13, AC-417 | ADR-053, PR spec 13 | — | ☐ |
+| KYC-2 | model `AffiliatePayeeProfile` + validator + `getPayeeMissing` + redact — AC-418 | ADR-051, KYC-1, Q-KYC-7 | — | ☐ |
+| KYC-3 | portal API `GET/POST /affiliate/me/payee` + lock + บัญชี → `payout_info` — AC-419 | KYC-2, Q-KYC-1, Q-KYC-3 | — | ☐ |
+| KYC-4 | เอกสาร private (File Module) + route อัปโหลด/stream admin — AC-420 | KYC-3, ADR-052 | — | ☐ |
+| KYC-5 | **(เงิน)** snapshot ผู้รับ + ชื่อ/ที่อยู่ใน request + ประตูความครบ + mock บังคับ address — AC-421 | KYC-2, KYC-3, XP-N16 | — | ☐ |
+| KYC-6a | portal หน้า `/affiliate/payee` ฟอร์ม + cascade ที่อยู่ — AC-422 | KYC-1, KYC-3, Q-KYC-1, Q-KYC-5 | ✓ | ☐ |
+| KYC-6b | portal อัปโหลดเอกสาร + redirect หลังสมัคร + ลิงก์ในการ์ดถอน — AC-423 | KYC-4, KYC-5, KYC-6a | ✓ | ☐ |
+| KYC-7a | admin drawer "Payee profile" (อ่าน + เปิดเอกสาร) — AC-424 | KYC-4 | ✓ | ☐ |
+| KYC-7b | การตรวจเอกสารของแอดมิน (verify/reject) — AC-425 | KYC-7a, KYC-5, Q-KYC-2 = ก/ค | ✓ | ☐ |
+| KYC-8 | `production.md`: prefix `affiliate-kyc/` ห้ามผ่าน CDN + go-live + webhook ต้องโดเมนจริง — AC-426 | KYC-4 | — | ☐ |
+| XP-11 | manual กับ Xendit test mode จริง (ประตู; รหัส + เพดาน v2 ยืนยันแล้ว; probe 2026-12-20 พบ address บังคับ → รอบใหม่หลัง KYC) | XP-1..10, Q-XP-1, KYC (กฎ 40) | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
 
