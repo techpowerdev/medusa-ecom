@@ -86,7 +86,7 @@ follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (
 | XP-N11 | test backend ที่ขาด: `destination_preview` หลัง 400, `order` ของ job, stuck tie-break — AC-409 (ไม่ใช่ประตู) | — (∥ N10) | — | ☑ |
 | XP-N12 | ข้อความ `amount_changed` ไม่ชวนให้ยืนยัน, comment `banks.ts`, Status spec 12 — AC-410 (ไม่ใช่ประตู) | — | — | ☑ |
 | XP-N13 | **(เงิน)** รหัสธนาคาร 4 ตัวตรง `channel_code` ของ Xendit + fixture `payouts_channels` — AC-411 (ประตู — Q-XP-10 = ก) | — | — | ☑ |
-| XP-N14 | **(เงิน)** เพดานสุทธิตามปลายทาง ธนาคาร 700,000 / PromptPay 2,000,000 (portal, approve, admin toast, mock) — AC-412–414 (ประตู — Q-XP-10 = ก) | XP-N13 | ✓ | ☐ |
+| XP-N14 | **(เงิน)** เพดานสุทธิตามปลายทาง ธนาคาร 700,000 / PromptPay 2,000,000 (portal, approve, admin toast, mock) — AC-412–414 (ประตู — Q-XP-10 = ก) | XP-N13 | ✓ | ☑ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop; รหัส + เพดาน v2 ยืนยันแล้ว 2026-12-20) | XP-1..10, Q-XP-1 | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")

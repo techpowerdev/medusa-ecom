@@ -206,6 +206,7 @@
       "notActive": "The affiliate is not active — reject this withdrawal instead.",
       "payoutInfoRequired": "The affiliate's payout info is not ready for transfer. Update it before approving.",
       "unavailable": "Withdrawals via Xendit are not available.",
+      "aboveMaximum": "The net amount exceeds the transfer limit of this destination ({{code}} THB). Reject this withdrawal or change the payout info.",
       "payoutInfoLoad": "Could not load the affiliate's payout info. Try again."
     }
   },

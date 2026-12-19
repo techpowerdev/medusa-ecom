@@ -86,6 +86,7 @@ const PAYOUT_ERROR_KEYS: Record<string, string> = {
   AFFILIATE_NOT_ACTIVE: "notActive",
   AFFILIATE_PAYOUT_INFO_REQUIRED: "payoutInfoRequired",
   AFFILIATE_WITHDRAWAL_UNAVAILABLE: "unavailable",
+  AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM: "aboveMaximum",
 }
 
 export const payoutActionErrorMessage = (error: Error): string => {
