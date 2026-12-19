@@ -78,7 +78,7 @@ follow-up XP-N3/N5/N6/N7 (planner 2026-12-19) — ประตูก่อน me
 | XP-N5 | **(เงิน)** เคยได้ 409 (ทุกรหัส) → หยุดส่งซ้ำ + โค้ดไม่ปิดเป็น failed เอง (`xendit_conflict_at`) — AC-394, ประตูก่อน merge เข้า develop | — | — | ☐ |
 | XP-N3 | hygiene backend: withdrawable ไม่ติดลบ + `maximum_net`, หลายสกุลมี code, log/test — AC-395 | — (∥ N5/N6) | — | ☑ |
 | XP-N6 | hygiene admin: `CurrencyInput`, toast i18n, drawer ข้อมูลรับเงิน, `sr-only` Fee/Net — AC-396 | — (∥) | ✓ | ☐ |
-| XP-N7 | portal: notice ยอดสุทธิเกินเพดานแทนปุ่ม — AC-397 | XP-N3 | ✓ | ☐ |
+| XP-N7 | portal: notice ยอดสุทธิเกินเพดานแทนปุ่ม — AC-397 | XP-N3 | ✓ | ☑ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop) | XP-1..10, Q-XP-1 | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")

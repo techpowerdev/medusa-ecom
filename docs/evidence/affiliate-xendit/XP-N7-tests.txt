@@ -1,0 +1,53 @@
+# XP-N7 — portal notice above_maximum (spec 12 กฎ 26, AC-397) — 2026-12-19, stack บน XP-N3 (#869)
+
+## Red (ก่อนแก้โค้ด)
+Vitest withdraw-card.test.tsx: 1 failed | 28 passed — AC-397: expected null to be 'above_maximum'
+e2e xp-9 AC-397 (messages.ts เดิม): ✘ toHaveAttribute data-reason=above_maximum — element(s) not found
+
+## Green — Vitest withdraw-card.test.tsx
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-388: ใช้ยอดจาก API ตรงตัว — amount 530 / fee 15 / net_amount 999 แสดง ฿999 (ไม่คำนวณเอง) 29ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-388: enabled=false → ไม่ render การ์ด 1ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-388: ยอด ฿499.99 → notice ต่ำกว่าขั้นต่ำ ไม่มีปุ่ม 4ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > ยอด 0 (ถอนไปแล้ว) → แสดงเฉพาะยอดถอนได้ ไม่แสดงยอดสุทธิติดลบจาก API 2ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > review #857: มี notice (affiliate ใหม่ ยอด 0 ไม่มีบัญชี) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี 2ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > review #857: มี notice (ยอด 10 (ต่ำกว่าค่าธรรมเนียม) มีบัญชี) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี 1ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > review #857: มี notice (ยอด 600 ไม่มีบัญชี) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี 1ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-388: ไม่มีข้อมูลบัญชีพร้อม → notice ติดต่อร้าน ไม่มีปุ่ม 1ms
+ ✓ withdraw-card.test.tsx > การ์ดถอน (กฎ 6) > AC-387: มีคำขอค้าง → notice คำขอค้าง ไม่มีปุ่ม 1ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > AC-397: net_amount 2000000.01 > maximum_net 2000000 → notice above_maximum ไม่มีปุ่ม 1ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > AC-397: net_amount 2000000 ≤ เพดาน → ปุ่มแสดง 1ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > AC-397: net_amount 2000000.00 ≤ เพดาน → ปุ่มแสดง 1ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > AC-397: net_amount 1999999.99 ≤ เพดาน → ปุ่มแสดง 4ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > ลำดับเหตุ: คำขอค้าง มาก่อนเกินเพดาน 0ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > ลำดับเหตุ: ไม่มีข้อมูลบัญชี มาก่อนเกินเพดาน 0ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > ลำดับเหตุ: ต่ำกว่าขั้นต่ำ (maximum_net 100) มาก่อนเกินเพดาน 0ms
+ ✓ withdraw-card.test.tsx > เพดานยอดสุทธิ (กฎ 26, AC-397) > net_amount null (ต่ำกว่าขั้นต่ำจาก API) → below_minimum ไม่เทียบเพดาน 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 499.99 < 500 = true 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 500 < 500 = false 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 500.00 < 500 = false 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 500.01 < 500 = false 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 1000 < 500 = false 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 0 < 500 = true 0ms
+ ✓ withdraw-card.test.tsx > decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float) > 0099 < 500 = true 0ms
+ ✓ withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-387: แสดงสามยอด + ปลายทาง mask → ยืนยัน (คลิกซ้ำ) เรียก action ครั้งเดียวด้วยค่าที่แสดง แล้ว refresh 83ms
+ ✓ withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-388: 409 ยอดเปลี่ยน → ข้อความไทยใน dialog + refresh ข้อมูล; ยอดใหม่จาก props แสดงใน dialog 17ms
+ ✓ withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > ข้อความ error ทุกรหัสเป็นภาษาไทย 0ms
+ ✓ withdraw-card.test.tsx > สถานะ payout ในแถว (กฎ 14) > ป้ายไทยครบทุกสถานะ 0ms
+ ✓ withdraw-card.test.tsx > สถานะ payout ในแถว (กฎ 14) > เหตุของ failed จาก failure_code 0ms
+ Test Files  1 passed (1)
+      Tests  29 passed (29)
+
+## Storefront unit ทั้งชุด (pnpm --filter storefront test:unit)
+ Test Files  232 passed (232)
+      Tests  3300 passed (3300)
+
+## e2e (chromium, --workers=1): xp-9-portal-withdraw + affiliate-portal-pages (ทุก spec ที่อ้างหน้า portal Payouts)
+  ✓  1 [chromium] › e2e/affiliate-portal-pages.spec.ts:68:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile (7.3s)
+  ✓  2 [chromium] › e2e/affiliate-portal-pages.spec.ts:172:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้ (2.1s)
+  ✓  3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:161:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (2.6s)
+  ✓  4 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:255:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (3.9s)
+  ✓  5 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:341:7 › XP-N7 เพดานยอดสุทธิ › AC-397: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (สุทธิ ฿2,000,085 เกินเพดาน ฿2,000,000) → notice above_maximum แทนปุ่ม (1.2s)
+  5 passed (18.1s)
+
+## lint/typecheck
+pnpm lint: 0 errors (warning เดิม ไม่มีในไฟล์ที่แก้); pnpm typecheck: ผ่าน; evidence-budget: 1 passed
