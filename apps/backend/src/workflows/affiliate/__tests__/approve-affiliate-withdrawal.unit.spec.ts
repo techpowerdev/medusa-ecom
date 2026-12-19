@@ -168,6 +168,21 @@ describe("validateApprovableWithdrawal (validateApprovableStep) เพดาน�
     await expect(run()).rejects.toMatchObject({ code: "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM" })
   })
 
+  // review #899 (บทเรียน #813 — ตรวจก่อน เขียนทีหลัง): ชนิดปลายทางตรวจใต้ lock ก่อน mark processing — ไม่เขียนแล้วค่อย compensate
+  it.each([["MOBILE_NO"], ["NATIONAL_ID"], [undefined]])(
+    "AC-427 destination account_type %s (snapshot เดิม — กฎ 41g) ยอดในเพดาน → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน",
+    async (accountType) => {
+      const { bank_name: _bankName, ...legacy } = PROMPTPAY
+      service.retrieveAffiliatePayout.mockResolvedValue(payout("100", { ...legacy, account_type: accountType }))
+      service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active", payout_info: BANK })
+      await expect(run()).rejects.toMatchObject({
+        type: "invalid_data",
+        code: "XENDIT_PAYOUT_REJECTED",
+        message: "Xendit rejected the payout: invalid_request",
+      })
+    }
+  )
+
   it("ไม่มี destination: payout_info ธนาคาร + net 700000.01 → throw; payout_info PromptPay (DB ตรง) → AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
     service.retrieveAffiliatePayout.mockResolvedValue(payout("700000.01", null))
     service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active", payout_info: BANK })

@@ -390,11 +390,24 @@ medusaIntegrationTestRunner({
     describe("ปลายทาง PromptPay เดิมและเพดานยอดสุทธิ (AC-412, AC-427)", () => {
       const PROMPTPAY_DESTINATION = { account_type: "MOBILE_NO", account_number: "0812345678", account_name: ACCOUNT_NAME }
 
-      it("AC-427 destination PromptPay เดิม → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) คง requested ไม่เรียก Xendit; reject ได้", async () => {
+      it("AC-427 destination PromptPay เดิม → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout เลย ไม่เรียก Xendit; reject ได้", async () => {
         const { payoutId } = await seedRequested()
         await service.updateAffiliatePayouts({ id: payoutId, destination: PROMPTPAY_DESTINATION as never })
 
-        const res = await approve(payoutId)
+        // review #899: ตรวจชนิดปลายทางก่อนเขียน — ไม่มีการเขียน processing แล้ว compensate (บทเรียน #813)
+        const writes: unknown[] = []
+        const original = service.updateAffiliatePayouts.bind(service)
+        const spy = jest.spyOn(service, "updateAffiliatePayouts").mockImplementation(async (...args: any[]) => {
+          writes.push(args[0])
+          return (original as any)(...args)
+        })
+        let res: HttpResult
+        try {
+          res = await approve(payoutId)
+        } finally {
+          spy.mockRestore()
+        }
+        expect(writes).toEqual([])
         expect(res.status).toBe(400)
         expect(res.data.code).toBe("XENDIT_PAYOUT_REJECTED")
         expect(res.data.message).toContain("invalid_request")

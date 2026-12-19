@@ -89,3 +89,56 @@ Tests:       3555 passed, 3555 total
 == อื่นๆ ==
 pnpm lint: 0 errors (warning เดิม) · pnpm typecheck: ผ่าน · pnpm --filter backend build: ผ่าน
 e2e ที่คาดว่าแดงจนถึง XP-N18 (ตั้ง/เลือก PromptPay): xp-8a-payout-settings AC-385, xp-8b-payout-approve AC-414, xp-9-portal-withdraw AC-413
+
+== แก้ตาม review #899 (REQUEST CHANGES) ==
+1) static ใช้ regex ตาม AC-427 (["']MOBILE_NO["'], ["']NATIONAL_ID["'], \bTH_PROMPTPAY\b, พร้อมเพย์) + positive control ต่อ pattern
+2) validateApprovableWithdrawal ตรวจชนิดปลายทางของ snapshot (ต้อง BANK_ACCOUNT) ใต้ lock ก่อนเขียนใดๆ → 400 XENDIT_PAYOUT_REJECTED (invalid_request) — code เดิม
+3) nit: comment PromptPay ใน admin/lib/affiliate-account.ts ลบแล้ว
+
+== RED รอบ 2 (static): เติม { a: "TH_PROMPTPAY", b: "พร้อมเพย์", c: 'MOBILE_NO' } ท้าย request.ts ชั่วคราว (test เดิมของ head 472f79de ผ่าน — review #899)
+FAIL src/__tests__/xendit-no-promptpay.unit.spec.ts
+  ● AC-427 ไฟล์ปลายทางถอนไม่มีปลายทาง PromptPay (กฎ 41) › apps/backend/src/modules/xendit-payout/request.ts ไม่มี "MOBILE_NO"/'NATIONAL_ID'/TH_PROMPTPAY/พร้อมเพย์
+    +   "MOBILE_NO",
+    +   "TH_PROMPTPAY",
+    +   "พร้อมเพย์",
+Tests:       1 failed, 16 passed, 17 total
+
+== หลังคืน request.ts (static ใหม่ + positive control)
+PASS src/__tests__/xendit-no-promptpay.unit.spec.ts
+Tests:       17 passed, 17 total
+
+== RED รอบ 2 (unit validateApprovableWithdrawal ก่อนแก้ workflow)
+FAIL src/workflows/affiliate/__tests__/approve-affiliate-withdrawal.unit.spec.ts
+  ● validateApprovableWithdrawal (validateApprovableStep) เพดานยอดสุทธิ › AC-427 destination account_type MOBILE_NO (snapshot เดิม — กฎ 41g) ยอดในเพดาน → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน
+  ● validateApprovableWithdrawal (validateApprovableStep) เพดานยอดสุทธิ › AC-427 destination account_type NATIONAL_ID (snapshot เดิม — กฎ 41g) ยอดในเพดาน → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน
+  ● validateApprovableWithdrawal (validateApprovableStep) เพดานยอดสุทธิ › AC-427 destination account_type undefined (snapshot เดิม — กฎ 41g) ยอดในเพดาน → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน
+Tests:       3 failed, 14 passed, 17 total
+
+== RED รอบ 2 (integration approve -t AC-427 ก่อนแก้ workflow)
+FAIL integration-tests/http/affiliate-withdrawal-approve.spec.ts (7.754 s)
+  ●  › ปลายทาง PromptPay เดิมและเพดานยอดสุทธิ (AC-412, AC-427) › AC-427 destination PromptPay เดิม → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout เลย ไม่เรียก Xendit; reject ได้
+    - Expected  -  1
+    + Received  + 14
+Tests:       1 failed, 16 skipped, 2 passed, 19 total
+
+== GREEN รอบ 2 (unit ไฟล์ของ task)
+PASS src/modules/affiliate/utils/__tests__/payout-info.unit.spec.ts
+PASS src/__tests__/xendit-no-promptpay.unit.spec.ts
+PASS src/admin/lib/__tests__/affiliate-account.unit.spec.ts
+PASS src/__tests__/xendit-mock.unit.spec.ts
+PASS src/modules/xendit-payout/__tests__/client.unit.spec.ts
+PASS src/modules/xendit-payout/__tests__/limits.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/approve-affiliate-withdrawal.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/affiliate-withdrawal.unit.spec.ts
+Tests:       235 passed, 235 total
+
+== GREEN รอบ 2 (integration ทีละไฟล์)
+PASS integration-tests/http/affiliate-withdrawal-approve.spec.ts (17.641 s)
+Tests:       19 passed, 19 total
+PASS integration-tests/http/affiliate-withdrawal-request.spec.ts (24.131 s)
+Tests:       34 passed, 34 total
+
+== GREEN รอบ 2 (backend unit ชุดเต็ม) ==
+Test Suites: 178 passed, 178 total
+Tests:       3569 passed, 3569 total
+pnpm lint: 0 errors · pnpm typecheck: ผ่าน
