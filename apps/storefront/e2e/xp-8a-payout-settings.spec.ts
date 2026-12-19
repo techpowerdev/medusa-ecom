@@ -6,7 +6,7 @@ import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
 // XP-8a (spec 12 กฎ 7, 22, AC-385): admin ตั้งค่าธรรมเนียมถอน (ส่วน "Withdrawal fee" เหนือตาราง Payouts) และ drawer ข้อมูลรับเงิน
-// ที่มี account type + bank code — ตรวจรูปแบบก่อนส่ง (ไม่ผ่าน = ไม่มี request), dblclick Save = 1 request
+// ที่มี bank code (บัญชีธนาคารอย่างเดียว — ไม่มีช่องประเภทบัญชี, กฎ 41 XP-N18) — ตรวจรูปแบบก่อนส่ง (ไม่ผ่าน = ไม่มี request), dblclick Save = 1 request
 // admin ล็อก lng=en; หา element ด้วย data-testid (menuitem ของ ActionMenu หาด้วย role + ชื่อ — ADR-018)
 // เลขบัญชีในไฟล์นี้เป็นเลขปลอม และไม่อยู่ใน title ของ step (กฎ 17)
 test.use({
@@ -154,7 +154,8 @@ test("AC-385, AC-396: ตั้งค่าธรรมเนียมถอน 
   })
 })
 
-test("AC-385: drawer ข้อมูลรับเงิน — Bank account + bank code, PromptPay mobile ไม่มีช่องธนาคาร, เลขผิดไม่ส่ง", async ({
+// XP-N18 (กฎ 41d, AC-427): ไม่มีตัวเลือกประเภทบัญชี (PromptPay ถูกตัด) — ฟอร์มยังส่ง account_type BANK_ACCOUNT
+test("AC-385/AC-427: drawer ข้อมูลรับเงิน — bank code ไม่มีช่องประเภทบัญชี, เลขผิดไม่ส่ง, แก้แล้วแทนที่ทั้งก้อน", async ({
   page,
   request,
   step,
@@ -177,13 +178,13 @@ test("AC-385: drawer ข้อมูลรับเงิน — Bank account + 
   }
   const bank = { bank_name: "Kasikorn Bank", account_name: "Ann XP8a", account_number: "1234567890" }
 
-  await step("เปิด drawer ข้อมูลรับเงิน → Bank account เป็นค่าเริ่มต้น เลือกธนาคาร + เลข 10 หลัก → dblclick Save = POST 1 ครั้ง", async () => {
+  await step("เปิด drawer ข้อมูลรับเงิน → ไม่มีช่องประเภทบัญชี เลือกธนาคาร + เลข 10 หลัก → dblclick Save = POST 1 ครั้ง", async () => {
     await loginAdmin(page)
     await page.goto(`${BACKEND_URL}/app/affiliate?tab=affiliates`)
     await expect(row.getByTestId("affiliate-status")).toHaveText("active", { timeout: 30_000 })
     await (await rowAction(row, "affiliate-row-actions", "Payout info")).click()
     await expect(drawer).toBeVisible()
-    await expect(field("account-type")).toHaveText("Bank account")
+    await expect(field("account-type")).toHaveCount(0)
     await choose("bank-code", "TH_KKB")
     await expect(field("bank-code")).toHaveText("Kasikornbank")
     await field("bank_name").fill(bank.bank_name)
@@ -200,20 +201,18 @@ test("AC-385: drawer ข้อมูลรับเงิน — Bank account + 
     await expect(page.locator("body")).not.toContainText(bank.account_number)
   })
 
-  await step("เปลี่ยนเป็น PromptPay mobile → ไม่มีช่องธนาคาร; เลขผิดรูปแบบ → error และไม่มี request; เบอร์ถูก → บันทึก", async () => {
+  await step("เลขบัญชีผิดรูปแบบ → error และไม่มี request; ช่องว่าง → toast; เปลี่ยนธนาคาร + เลขถูก → บันทึกแทนที่ทั้งก้อน", async () => {
     await (await rowAction(row, "affiliate-row-actions", "Payout info")).click()
     await expect(drawer).toBeVisible()
     await expect(field("bank-code")).toHaveText("Kasikornbank")
-    await choose("account-type", "MOBILE_NO")
-    await expect(field("account-type")).toHaveText("PromptPay mobile")
-    await expect(field("bank-code")).toHaveCount(0)
-    await field("account_number").fill("1812345678")
+    await expect(field("account-type")).toHaveCount(0)
+    await field("account_number").fill("123456789")
     await field("save").click()
     await expect(drawer.getByTestId("affiliate-payout-info-error")).toHaveCount(1)
     await animationsSettled(drawer)
     // XP-N6 (กฎ 27b): ช่องครบแต่ผิดรูปแบบ → error ใต้ช่องอย่างเดียว ไม่มี toast "Fill in all payout fields" (ตรวจหลัง animation จบ)
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: en("payoutInfo.fillAll") })).toHaveCount(0)
-    await evidence("04-payout-info-promptpay-error")
+    await evidence("04-payout-info-account-number-error")
     expect(posts).toHaveLength(1)
 
     // ช่องว่าง → toast "Fill in all payout fields" (เดิม)
@@ -222,13 +221,14 @@ test("AC-385: drawer ข้อมูลรับเงิน — Bank account + 
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: en("payoutInfo.fillAll") })).toBeVisible()
     expect(posts).toHaveLength(1)
 
-    await field("account_number").fill("081-234-5678")
+    await choose("bank-code", "TH_SCB")
+    await field("account_number").fill("123-456-7890-1")
     await expect(drawer.getByTestId("affiliate-payout-info-error")).toHaveCount(0)
     await field("save").click()
     await expect(drawer).toBeHidden()
-    const promptpay = { ...bank, account_type: "MOBILE_NO", account_number: "0812345678" }
-    // body ไม่มี bank_code และ API แทนที่ payout_info ทั้งก้อน (XP-N1, กฎ 23) → GET ต้องเท่ากับที่ส่งพอดี ไม่มี bank_code เดิมค้าง (AC-403)
-    await expect.poll(() => posts.slice(1)).toEqual([{ payout_info: promptpay }])
-    expect(await payoutInfoOf(request, admin, ann.id)).toEqual(promptpay)
+    const scb = { ...bank, account_type: "BANK_ACCOUNT", bank_code: "TH_SCB", account_number: "12345678901" }
+    // API แทนที่ payout_info ทั้งก้อน (XP-N1, กฎ 23) → GET ต้องเท่ากับที่ส่งพอดี ไม่มีค่าเดิมค้าง (AC-403)
+    await expect.poll(() => posts.slice(1)).toEqual([{ payout_info: scb }])
+    expect(await payoutInfoOf(request, admin, ann.id)).toEqual(scb)
   })
 })

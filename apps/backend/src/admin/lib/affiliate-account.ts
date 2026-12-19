@@ -31,7 +31,8 @@ export const affiliateAction = (status: Affiliate["status"]): AffiliateAction =>
 }
 
 // owner Q18: ช่องข้อความของข้อมูลรับเงิน (label = `payoutInfo.fields.<key>`)
-// XP-8a (spec 12 กฎ 7, Q-XP-5 = ก): + account type และ bank code (Select) — ตัวเลือกจากค่าคงที่ของ backend ตัวเดียวกับ validator ของ API
+// XP-8a (spec 12 กฎ 7): + bank code (Select) — ตัวเลือกจากค่าคงที่ของ backend ตัวเดียวกับ validator ของ API;
+// account_type ไม่มีช่องในฟอร์ม (เหลือ BANK_ACCOUNT — กฎ 41) แต่ยังส่งเสมอ
 export const PAYOUT_INFO_FIELDS = ["bank_name", "account_name", "account_number"] as const
 export type PayoutAccountType = (typeof PAYOUT_ACCOUNT_TYPES)[number]
 export type PayoutInfoFormValues = Record<(typeof PAYOUT_INFO_FIELDS)[number], string> & {
@@ -66,12 +67,11 @@ const required = z
   .trim()
   .min(1, { error: () => t("ecom-affiliate", "payoutInfo.errors.required") })
 
-// key เป็น literal ต่อ type (spec 10 กฎ 4a — unit ตรวจว่ามี key จริง)
-// XP-N17 (กฎ 41a): เหลือ BANK_ACCOUNT ชนิดเดียว — แขนง PromptPay ลบเพื่อให้ typecheck ผ่าน; ส่วนที่เหลือของ drawer/i18n = XP-N18
+// XP-N17/N18 (กฎ 41a, d): เหลือ BANK_ACCOUNT ชนิดเดียว — ข้อความเดียวของเลขบัญชี
 const accountNumberError = () => t("ecom-affiliate", "payoutInfo.errors.accountNumber")
 
 /** validator ฝั่ง admin: trim ทุกช่อง และ 3 ช่องข้อความต้องไม่ว่าง; account_number ตัด `-`/ช่องว่างแล้วต้องตรงรูปแบบของ type
- * (บัญชีธนาคาร 10–12 หลัก — AF-15 กฎ 39a, PromptPay ตามกฎ 7 ของ spec 12) — ตรงกับ validator ของ API */
+ * (บัญชีธนาคาร 10–12 หลัก — AF-15 กฎ 39a; spec 12 กฎ 41 ไม่มี PromptPay) — ตรงกับ validator ของ API */
 export const payoutInfoSchema = z
   .object({
     account_type: z.enum(PAYOUT_ACCOUNT_TYPES).default("BANK_ACCOUNT"),

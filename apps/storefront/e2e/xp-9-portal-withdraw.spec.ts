@@ -50,20 +50,20 @@ async function createProgram(request: APIRequestContext, admin: Headers) {
 
 const BANK_INFO = { bank_name: "กสิกรไทย", account_name: "E2E XP-9", account_number: BANK_ACCOUNT, bank_code: "TH_KKB" }
 
-/** affiliate active + payout_info ที่พร้อมโอน (กฎ 7 — ค่าเริ่มต้นธนาคาร) เมื่อ `ready` */
+/** affiliate active + payout_info บัญชีธนาคารที่พร้อมโอน (กฎ 7, 41) เมื่อ `ready` */
 async function affiliateWithBalance(
   request: APIRequestContext,
   admin: Headers,
   programId: string,
   amounts: string[],
-  { ready = true, payoutInfo = BANK_INFO }: { ready?: boolean; payoutInfo?: Record<string, string> } = {}
+  { ready = true }: { ready?: boolean } = {}
 ) {
   const who = await createActiveAffiliate(request, admin, { prefix: "e2e-xp9" })
   if (ready) {
     await ok(
       await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${who.id}`, {
         headers: admin,
-        data: { payout_info: payoutInfo },
+        data: { payout_info: BANK_INFO },
       }),
       "ตั้งข้อมูลรับเงิน"
     )
@@ -417,30 +417,7 @@ test.describe("XP-N7 เพดานยอดสุทธิ", () => {
   })
 })
 
-// XP-N14 (spec 12 กฎ 37, AC-413): เพดานตามชนิดปลายทาง — PromptPay 2,000,000 (ธนาคาร 700,000 อยู่ในข้อ AC-397 ด้านบน)
-test.describe("XP-N14 เพดานตามชนิดปลายทาง", () => {
-  test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-N14" } })
-
-  test("AC-413: PromptPay MOBILE_NO ยอด ฿1,000,000 ค่าธรรมเนียม 15 → มีปุ่มถอน ไม่มี notice", async ({ page, request, step, evidence }) => {
-    const admin = await adminHeaders(request)
-    await setFee(request, admin)
-    const programId = await createProgram(request, admin)
-    const ann = await affiliateWithBalance(request, admin, programId, ["1000000"], {
-      payoutInfo: { bank_name: "PromptPay", account_type: "MOBILE_NO", account_number: "0812345678", account_name: "E2E XP-9" },
-    })
-    const card = page.getByTestId("affiliate-withdraw-card")
-
-    await step("เข้า Payouts (375) → ยอดสุทธิ ฿999,985 ต่ำกว่าเพดาน PromptPay → ปุ่มถอน ไม่ล้นแนวนอน", async () => {
-      await login(page, ann)
-      await page.goto(`/${CC}/affiliate/payouts`)
-      await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿1,000,000")
-      await expect(card.getByTestId("affiliate-withdraw-button")).toBeVisible()
-      await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveCount(0)
-      await noHorizontalOverflow(page)
-      await evidence("01-promptpay-1m-withdraw-button-375")
-    })
-  })
-})
+// XP-N14 (AC-413) เคส PromptPay 2,000,000 ถูกลบโดย XP-N18 (spec 12 กฎ 41c, 41f) — ปลายทางเหลือบัญชีธนาคาร เพดานเดียว 700,000 (AC-397 ด้านบน)
 
 // XP-N9 (spec 12 กฎ 31, AC-402): dialog เปิดค้างแล้วข้อมูลถูก refresh จนถอนไม่ได้ → ปุ่มยืนยัน disabled + notice ใน dialog
 test.describe("XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว", () => {
