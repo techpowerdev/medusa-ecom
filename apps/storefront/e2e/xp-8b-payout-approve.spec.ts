@@ -6,6 +6,7 @@ import { ADMIN_UI_OPTIONS, ADMIN_UI_OPTIONS_TH, adminText, loginAdmin, rowAction
 import { createActiveAffiliate, insertDraftPayouts } from "./support/affiliate"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
+import { XENDIT_MOCK_URL, xenditMockControl } from "./support/xendit"
 
 // XP-8b (spec 12 กฎ 1, 9, 17; AC-386): ตาราง Payouts — แถวคำขอถอน `requested` (method xendit) มี "Approve & transfer"/"Reject"
 // และไม่มี Mark paid/Cancel; Approve ยืนยันด้วยกล่องที่บอกยอดสุทธิ + ปลายทางแบบ mask แล้ว POST …/approve ครั้งเดียว (dblclick)
@@ -18,7 +19,6 @@ test.use({
   evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-8b" },
 })
 
-const XENDIT_MOCK_URL = process.env.XENDIT_API_BASE_URL
 const TRIGGER = "affiliate-payout-row-actions"
 const NS = "ecom-affiliate"
 const en = (key: string) => adminText("en", NS, key)
@@ -83,15 +83,6 @@ async function deletePayouts(ids: string[]) {
   } finally {
     await db.end()
   }
-}
-
-async function mockControl(path: string, body: unknown) {
-  const res = await fetch(`${XENDIT_MOCK_URL}/__control${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  })
-  expect(res.status, `xendit mock ${path}`).toBe(200)
 }
 
 async function payoutOf(request: APIRequestContext, admin: Headers, id: string) {
@@ -258,7 +249,7 @@ test("AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตา�
     await openPayouts(page)
     await (await rowAction(row, TRIGGER, en("payouts.approve"))).click()
     await expect(dialog).toBeVisible()
-    await mockControl("/fail-next", { when: "before", status: 400, on: "create" })
+    await xenditMockControl("/fail-next", { when: "before", status: 400, on: "create" })
     await dialog.getByRole("button", { name: en("approvePrompt.confirm") }).click()
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: expected })).toBeVisible({ timeout: 30_000 })
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: raw })).toHaveCount(0)

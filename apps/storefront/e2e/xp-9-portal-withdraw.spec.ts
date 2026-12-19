@@ -8,12 +8,13 @@ import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/medusa"
 import { isServerAction } from "./support/server-action"
 import { THAI, expectThai } from "./support/thai-text"
+import { settleXenditPayout } from "./support/xendit"
 
 // XP-9 (spec 12 กฎ 3–6, 14; AC-387, AC-388): การ์ดถอนในหน้า Payouts ของ portal — ยอดจาก API, dialog ยืนยันพร้อมปลายทางแบบ mask,
 // กันกดซ้ำ, ยอดเปลี่ยนระหว่างเปิด dialog (409) และป้ายสถานะไทยของแถว payout
 // backend ต้องตั้ง XENDIT_SECRET_KEY (module xendit_payout ลงทะเบียน → `enabled`) — คำขอถอนไม่เรียก Xendit
-// สถานะหลังอนุมัติ (processing/paid/failed) ตั้งใน DB ตรง: approve (XP-5a) และ webhook (XP-6a) ยังไม่ merge ใน feature branch
-// — เปลี่ยนเป็น approve ผ่าน admin API + mock `SUCCEEDED` ใน XP-N2 (spec 12) หลัง XP-6a/XP-8b merge
+// XP-N2: สถานะหลังคำขอถอนมาจากทางจริง — admin approve ผ่าน API (XP-5a → processing) แล้ว Xendit จำลอง (`XENDIT_API_BASE_URL`,
+// ci.yml step "Start Xendit mock") ตั้ง SUCCEEDED/FAILED และส่ง webhook จริงถึง `/hooks/xendit/payout` (XP-6a → paid/failed)
 // เลขบัญชีเป็นเลขปลอม และไม่อยู่ใน title ของ step (กฎ 17)
 test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-9" }, viewport: { width: 375, height: 812 } })
 
@@ -94,24 +95,13 @@ const latestPayoutId = (affiliateId: string) =>
     return rows[0]?.id as string | undefined
   })
 
-/**
- * จำลองผลของ approve (XP-5a) + webhook (XP-6a) ใน DB ตาม state machine กฎ 14 — paid: entry approved → paid; failed: entry คืนตามกฎ 2
- */
-async function setPayoutState(payoutId: string, status: "processing" | "paid" | "failed", failureCode?: string) {
-  await db(async (c) => {
-    await c.query(
-      `update affiliate_payout set status = $2, failure_code = $3, paid_at = coalesce($4, paid_at),
-         approved_at = coalesce(approved_at, now()), updated_at = now() where id = $1`,
-      [payoutId, status, failureCode ?? null, status === "paid" ? new Date() : null]
-    )
-    if (status === "paid") {
-      await c.query(
-        `update affiliate_commission_entry set status = 'paid', updated_at = now()
-           where id = any((select entry_ids from affiliate_payout where id = $1)::text[]) and status = 'approved'`,
-        [payoutId]
-      )
-    }
-  })
+/** admin อนุมัติคำขอถอนผ่าน API (XP-5a) → ส่งโอนไป Xendit จำลอง แล้ว payout เป็น processing */
+async function approve(request: APIRequestContext, admin: Headers, payoutId: string) {
+  const { payout } = await ok(
+    await request.post(`${BACKEND_URL}/admin/affiliate/payouts/${payoutId}/approve`, { headers: admin, data: {} }),
+    "อนุมัติคำขอถอน"
+  )
+  expect(payout.status, "payout หลังอนุมัติ").toBe("processing")
 }
 
 /**
@@ -241,13 +231,13 @@ test("AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แส�
     await evidence("03-withdraw-requested-375")
   })
 
-  await step("อนุมัติแล้ว (processing) → reload แถวเป็น 'กำลังโอน'; โอนสำเร็จ (paid) → 'โอนแล้ว'", async () => {
+  await step("admin approve ผ่าน API (processing) → reload แถวเป็น 'กำลังโอน'; Xendit จำลอง SUCCEEDED + webhook → 'โอนแล้ว'", async () => {
     const payoutId = await latestPayoutId(ann.id)
     expect(payoutId, "มี payout xendit ของ Ann").toBeTruthy()
-    await setPayoutState(payoutId!, "processing")
+    await approve(request, admin, payoutId!)
     await page.reload()
     await expect(row.getByTestId("affiliate-payout-status")).toHaveText("กำลังโอน")
-    await setPayoutState(payoutId!, "paid")
+    await settleXenditPayout(payoutId!, "SUCCEEDED")
     await page.reload()
     await expect(row.getByTestId("affiliate-payout-status")).toHaveText("โอนแล้ว")
     // entry ถูกจ่ายแล้ว → ยอดถอนได้ 0 ต่ำกว่าขั้นต่ำ
@@ -329,11 +319,11 @@ test("AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้
     await expect(row.getByTestId("affiliate-payout-status")).toHaveText("รอแอดมินอนุมัติ")
   })
 
-  await step("failed + INVALID_DESTINATION → แถว 'โอนไม่สำเร็จ' + 'ข้อมูลบัญชีไม่ถูกต้อง'; ยอดกลับมาให้ขอถอนใหม่ได้", async () => {
+  await step("admin approve + Xendit จำลอง FAILED/INVALID_DESTINATION + webhook → แถว 'โอนไม่สำเร็จ' + 'ข้อมูลบัญชีไม่ถูกต้อง'; ยอดกลับมาให้ขอถอนใหม่ได้", async () => {
     const payoutId = await latestPayoutId(carl.id)
     expect(payoutId, "มี payout xendit ของ Carl").toBeTruthy()
-    await setPayoutState(payoutId!, "processing")
-    await setPayoutState(payoutId!, "failed", "INVALID_DESTINATION")
+    await approve(request, admin, payoutId!)
+    await settleXenditPayout(payoutId!, "FAILED", "INVALID_DESTINATION")
     await page.reload()
     await expect(row.getByTestId("affiliate-payout-status")).toHaveText("โอนไม่สำเร็จ")
     await expect(row.getByTestId("affiliate-payout-failure")).toContainText("ข้อมูลบัญชีไม่ถูกต้อง")
