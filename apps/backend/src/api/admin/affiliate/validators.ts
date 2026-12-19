@@ -1,6 +1,7 @@
 import { z } from "@medusajs/framework/zod"
 import { createFindParams } from "@medusajs/medusa/api/utils/validators"
 import { isAccountNumber, normalizeAccountNumber } from "../../../modules/affiliate/utils/account-number"
+import { isoDateTime } from "../../../lib/iso-datetime"
 
 // Stable pagination: newest first by default, limit capped at 200
 const listParams = () =>
@@ -12,10 +13,6 @@ const id = z.string().min(1)
 
 // GB-17 (spec 04 กฎข้อ 40 (ข), spec 05 Q21): 100 ปี — เพดานทางเทคนิคกัน matures_at เป็น Invalid Date (ต่ำกว่า int4)
 const MAX_DAYS = 36500
-
-// AF-N6/AF-N7 (spec 05 กฎ 59–60): วันเวลาใน body รับเฉพาะ string ISO 8601 ที่มี Z หรือ offset แบบมี colon (เช่น +07:00) แล้วแปลงเป็น Date
-// — z.coerce.date() เคยรับ null/ตัวเลข/boolean เป็น epoch/วันที่ และวันที่ล้วน/ไม่มี offset ที่ตีความกำกวม
-const isoDateTime = z.iso.datetime({ offset: true }).transform((value) => new Date(value))
 
 const ProgramScope = z
   .object({

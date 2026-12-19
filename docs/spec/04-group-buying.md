@@ -1253,7 +1253,7 @@ none (type ที่ workflow รับยังเป็น `Date`; `CreateGrou
         `@medusajs/framework/zod` จึง**ห้าม import จาก `src/admin/**`** (bundle ของ admin)
 
 ### Acceptance criteria (GB-N8)
-- AC-406 (GB-N8, กฎข้อ 61) integration http เพิ่มใน `integration-tests/http/group-buy-campaigns.spec.ts` (describe ของการสร้าง — ใช้ `campaignInput`/`headers` เดิม):
+- ☑ AC-406 (GB-N8, กฎข้อ 61) integration http เพิ่มใน `integration-tests/http/group-buy-campaigns.spec.ts` (describe ของการสร้าง — ใช้ `campaignInput`/`headers` เดิม):
   (1) แต่ละค่า `0`, `1734567890000`, `true`, `""`, `"2026-12-19"`, `"2026-12-19T10:00:00"`, `"2026-12-19T10:00:00+0700"`, `{}` ที่ `starts_at` → **400** `invalid_data`
       (red บน develop: `0`/ตัวเลข/`true` ได้ 200 วันเริ่ม 1970);
   (2) ค่าชุดเดียวกัน **และ `null`** ที่ `ends_at` (`starts_at` เป็น `null` เพื่อไม่ให้ refine ข้ามช่องตอบ 400 แทน) → **400** (red บน develop: `null`/`0`/ตัวเลข/`true` ได้ 200 วันจบ 1970);
@@ -1275,7 +1275,7 @@ none (type ที่ workflow รับยังเป็น `Date`; `CreateGrou
 ### Tasks (GB-N8)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| GB-N8 | `starts_at`/`ends_at` ใน body ของ `POST /admin/group-buy/campaigns` รับเฉพาะวันเวลา ISO มี offset (`starts_at` ยังรับ `null`) → ค่าอื่น 400; ย้าย `isoDateTime` ไป `src/lib/iso-datetime.ts` (กฎข้อ 61) | `src/lib/iso-datetime.ts` (ใหม่), `src/api/admin/group-buy/validators.ts`, `src/api/admin/affiliate/validators.ts` (import), `integration-tests/http/group-buy-campaigns.spec.ts`, `src/admin/lib/__tests__/group-buy-form.unit.spec.ts` | S (~10 LOC + ~80 test) | AC-406 | — | — (ไม่แก้ฟอร์ม) | `affiliate/validators.ts` (ไฟล์เดียวกับ AF-N7 ที่ merge แล้ว; ถ้า `feature/xendit-payout` แตะไฟล์นี้ ให้ใช้ `isoDateTime` จากที่ใหม่ตอน sync) |
+| GB-N8 | ☑ — `starts_at`/`ends_at` ใน body ของ `POST /admin/group-buy/campaigns` รับเฉพาะวันเวลา ISO มี offset (`starts_at` ยังรับ `null`) → ค่าอื่น 400; ย้าย `isoDateTime` ไป `src/lib/iso-datetime.ts` (กฎข้อ 61) | `src/lib/iso-datetime.ts` (ใหม่), `src/api/admin/group-buy/validators.ts`, `src/api/admin/affiliate/validators.ts` (import), `integration-tests/http/group-buy-campaigns.spec.ts`, `src/admin/lib/__tests__/group-buy-form.unit.spec.ts` | S (~10 LOC + ~80 test) | AC-406 | — | — (ไม่แก้ฟอร์ม) | `affiliate/validators.ts` (ไฟล์เดียวกับ AF-N7 ที่ merge แล้ว; ถ้า `feature/xendit-payout` แตะไฟล์นี้ ให้ใช้ `isoDateTime` จากที่ใหม่ตอน sync) |
 
 ### Open questions (GB-N8)
 none
