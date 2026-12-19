@@ -36,10 +36,32 @@ const bodyOf = (f: CampaignForm) => {
   return result.body
 }
 
+// GB-N8 (spec 04 กฎข้อ 61b): sdk.client.fetch ส่ง body เป็น JSON (Date → ISO Z) — validator ของ backend รับเฉพาะ string ISO
+const asSent = (body: unknown) => JSON.parse(JSON.stringify(body))
+
 describe("toCampaignBody", () => {
   it("builds a body that the admin create validator accepts", () => {
-    const parsed = AdminCreateGroupBuyCampaign.safeParse(bodyOf(form()))
+    const parsed = AdminCreateGroupBuyCampaign.safeParse(asSent(bodyOf(form())))
     expect(parsed.success).toBe(true)
+  })
+
+  // GB-N8 (กฎข้อ 61a): ช่องเริ่มว่าง → starts_at null ผ่าน validator (เริ่มทันทีเมื่อ active)
+  it("builds a body with an empty start (starts_at null) that the admin create validator accepts", () => {
+    const parsed = AdminCreateGroupBuyCampaign.safeParse(asSent(bodyOf(form({ starts_at: null }))))
+    expect(parsed.success).toBe(true)
+    expect(parsed.data?.starts_at).toBeNull()
+    expect(parsed.data?.ends_at).toEqual(ict("2026-11-12T00:00"))
+  })
+
+  // GB-N8 (AC-406 static): schema ของ body ไม่ใช้ coerce.date — affiliate เหลือเฉพาะ query from/to ของ summary (นอก scope)
+  it("has no coerce.date in the admin create body schemas of group buy and affiliate", () => {
+    const read = (dir: string) =>
+      readFileSync(join(__dirname, "..", "..", "..", "api", "admin", dir, "validators.ts"), "utf8")
+    expect(read("group-buy")).not.toMatch(/coerce\.date/)
+    const affiliate = read("affiliate")
+    const summary = affiliate.match(/export const AdminAffiliateSummaryParams = z\.object\(\{[\s\S]*?\n\}\)/)?.[0] ?? ""
+    expect(summary).toMatch(/coerce\.date/)
+    expect(affiliate.replace(summary, "")).not.toMatch(/coerce\.date/)
   })
 
   // GB-6e (spec 04 กฎข้อ 30, AC-50): 1 แคมเปญ = 1 สินค้า → target_rules มี values ค่าเดียว
@@ -65,7 +87,7 @@ describe("toCampaignBody", () => {
         target_rules: [{ attribute: "items.product.id", operator: "in", values: ["prod_a"] }],
       })
     )
-    expect(AdminCreateGroupBuyCampaign.safeParse(body).success).toBe(true)
+    expect(AdminCreateGroupBuyCampaign.safeParse(asSent(body)).success).toBe(true)
   })
 
   it("rejects a form without a product with a product field error (gb-product-required-error)", () => {

@@ -19,6 +19,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 import WithdrawCard from "./index"
 import {
   decimalLessThan,
+  destinationText,
   payoutFailureMessage,
   payoutStatusLabel,
   WITHDRAW_ERROR_MESSAGES,
@@ -27,6 +28,8 @@ import {
 } from "./messages"
 
 const THAI = /[฀-๿]/
+// กฎ 34 (owner 2026-12-19): "••••" กับ 4 ตัวท้ายคั่นด้วย U+00A0 ไม่ตัดบรรทัดแยกกัน
+const NBSP = String.fromCharCode(0xa0)
 
 let container: HTMLDivElement
 let root: Root
@@ -179,7 +182,7 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
     expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-amount"]')?.textContent).toBe("฿530")
     expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-fee"]')?.textContent).toBe("฿15")
     expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-net"]')?.textContent).toBe("฿515")
-    expect(text("affiliate-withdraw-destination")).toBe("กสิกรไทย •••• 7890")
+    expect(text("affiliate-withdraw-destination")).toBe(`กสิกรไทย ••••${NBSP}7890`)
 
     click("affiliate-withdraw-submit")
     click("affiliate-withdraw-submit")
@@ -210,7 +213,10 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
     ["below_minimum", { amount: "490", net_amount: "475" }],
     ["in_progress", { open_payout_id: "affpay_1" }],
     ["above_maximum", { amount: "2000016.01", net_amount: "2000000.01" }],
-  ])("AC-402: dialog เปิดค้าง → refresh ได้ %s → submit disabled + notice ใน dialog ไม่มียอดสุทธิ", async (reason, over) => {
+    // AC-407 (1): เหตุ payout_info สองแบบ
+    ["payout_info", { payout_ready: false, destination_hint: null }],
+    ["payout_info", { payout_ready: false }],
+  ])("AC-402/AC-407: dialog เปิดค้าง → refresh ได้ %s → submit disabled + notice ใน dialog ไม่มียอดสุทธิ", async (reason, over) => {
     render(quote())
     click("affiliate-withdraw-button")
     expect(byTestId("affiliate-withdraw-confirm-notice")).toBeNull()
@@ -227,6 +233,10 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
     expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-amount"]')).not.toBeNull()
     expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-fee"]')).toBeNull()
     expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-net"]')).toBeNull()
+    // AC-407 (1), กฎ 33(b)(c): notice เป็นกล่อง destructive มี icon และไม่แสดงปลายทาง
+    expect(dialog.querySelector('[data-testid="affiliate-withdraw-destination"]')).toBeNull()
+    expect(notice?.className).toContain("text-destructive")
+    expect(notice?.querySelector("svg")).not.toBeNull()
 
     const submit = byTestId("affiliate-withdraw-submit") as HTMLButtonElement
     expect(submit.disabled).toBe(true)
@@ -235,6 +245,44 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
 
     click("affiliate-withdraw-cancel")
     expect(byTestId("affiliate-withdraw-confirm")).toBeNull()
+  })
+
+  // XP-N10 กฎ 33(a) (qa #877 N1): error ที่ความหมายซ้ำกับ notice ปัจจุบันไม่แสดงซ้อน — ข้อความเดียวต่อเหตุ
+  it.each([
+    ["in_progress", "in_progress", { open_payout_id: "affpay_1" }],
+    ["below_minimum", "below_minimum", { amount: "490", net_amount: "475" }],
+    ["above_maximum", "above_maximum", { amount: "2000016.01", net_amount: "2000000.01" }],
+    ["payout_info_required", "payout_info", { payout_ready: false, destination_hint: null }],
+  ])("AC-407 (2): error %s → refresh ได้ notice %s → ไม่มี affiliate-withdraw-error", async (reason, noticeReason, over) => {
+    requestAffiliateWithdrawal.mockResolvedValue({ state: "error", reason })
+    render(quote())
+    click("affiliate-withdraw-button")
+    await act(async () => byTestId("affiliate-withdraw-submit")!.click())
+    expect(text("affiliate-withdraw-error")).toBe(WITHDRAW_ERROR_MESSAGES[reason as keyof typeof WITHDRAW_ERROR_MESSAGES])
+
+    render(quote(over as Partial<PortalWithdrawable>))
+    expect(byTestId("affiliate-withdraw-confirm-notice")?.dataset.reason).toBe(noticeReason)
+    expect(byTestId("affiliate-withdraw-error")).toBeNull()
+  })
+
+  it("AC-407 (3): error amount_changed → refresh ได้ above_maximum → แสดงทั้ง error และ notice (คนละความหมาย)", async () => {
+    requestAffiliateWithdrawal.mockResolvedValue({ state: "error", reason: "amount_changed" })
+    render(quote())
+    click("affiliate-withdraw-button")
+    await act(async () => byTestId("affiliate-withdraw-submit")!.click())
+
+    render(quote({ amount: "2000016.01", net_amount: "2000000.01" }))
+    expect(text("affiliate-withdraw-error")).toBe(WITHDRAW_ERROR_MESSAGES.amount_changed)
+    expect(byTestId("affiliate-withdraw-confirm-notice")?.dataset.reason).toBe("above_maximum")
+  })
+
+  it("AC-407 (4)/กฎ 34: dialog ปกติแสดงปลายทาง — destinationText คั่น •••• กับ 4 ตัวท้ายด้วย NBSP", () => {
+    expect(destinationText({ label: "กสิกรไทย", account_last4: "7890" })).toBe(`กสิกรไทย ••••${NBSP}7890`)
+    expect(destinationText({ label: "พร้อมเพย์", account_last4: "5678" })).toBe(`พร้อมเพย์ ••••${NBSP}5678`)
+    expect(destinationText({ label: "กสิกรไทย", account_last4: "7890" })).not.toMatch(/•••• \d/)
+    render(quote())
+    click("affiliate-withdraw-button")
+    expect(text("affiliate-withdraw-destination")).toBe(`กสิกรไทย ••••${NBSP}7890`)
   })
 
   it("ข้อความ error ทุกรหัสเป็นภาษาไทย", () => {

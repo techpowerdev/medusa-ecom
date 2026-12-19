@@ -1,5 +1,6 @@
 "use client"
 
+import { CircleAlert } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 
@@ -19,6 +20,7 @@ import ErrorMessage from "@modules/checkout/components/error-message"
 
 import {
   destinationText,
+  errorDuplicatesNotice,
   formatMoney,
   WITHDRAW_ERROR_MESSAGES,
   withdrawNoticeMessage,
@@ -126,12 +128,15 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
           </AlertDialogHeader>
           {/* กฎ 31 (XP-N9): dialog เปิดค้างแล้วข้อมูลถูก refresh จนถอนไม่ได้ → แสดงเหตุ + ยอดถอนได้อย่างเดียว และปิดปุ่มยืนยัน */}
           <Amounts q={q} prefix="affiliate-withdraw-confirm" amountOnly={notice !== null} />
+          {/* กฎ 33(b) (XP-N10): notice ใน dialog = ผลของการกระทำ → Alert destructive ประกอบตรง (ข้อยกเว้น spec 09 กฎ 74(a) — data-reason บน root) */}
           {notice && (
-            <Alert data-testid="affiliate-withdraw-confirm-notice" data-reason={notice}>
+            <Alert variant="destructive" data-testid="affiliate-withdraw-confirm-notice" data-reason={notice}>
+              <CircleAlert />
               <AlertDescription>{withdrawNoticeMessage(notice, q)}</AlertDescription>
             </Alert>
           )}
-          {q.destination_hint && (
+          {/* กฎ 33(c): ถอนไม่ได้แล้ว → ไม่แสดงปลายทาง */}
+          {!notice && q.destination_hint && (
             <p className="text-sm">
               <span className="text-muted-foreground">โอนเข้า </span>
               <span className="font-semibold" data-testid="affiliate-withdraw-destination">
@@ -139,7 +144,8 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
               </span>
             </p>
           )}
-          {error && <ErrorMessage error={WITHDRAW_ERROR_MESSAGES[error]} data-testid="affiliate-withdraw-error" />}
+          {/* กฎ 33(a): error ที่ความหมายซ้ำกับ notice ไม่แสดงซ้อน (ไม่ล้าง state — ข้อมูลอาจ refresh อีกจนไม่มี notice) */}
+          {error && !errorDuplicatesNotice(error, notice) && <ErrorMessage error={WITHDRAW_ERROR_MESSAGES[error]} data-testid="affiliate-withdraw-error" />}
           <AlertDialogFooter>
             <Button
               variant="outline"

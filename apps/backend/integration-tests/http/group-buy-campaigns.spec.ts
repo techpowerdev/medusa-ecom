@@ -345,6 +345,99 @@ medusaIntegrationTestRunner({
         expect(response.status).toEqual(400)
       })
 
+      // GB-N8 (spec 04 กฎข้อ 61, AC-406): starts_at/ends_at ใน body รับเฉพาะ string วันเวลา ISO ที่มี Z หรือ offset แบบมี colon
+      describe("ISO date-times in the create body (AC-406)", () => {
+        const BAD_VALUES: [string, unknown][] = [
+          ["0", 0],
+          ["a millisecond timestamp", 1734567890000],
+          ["true", true],
+          ["an empty string", ""],
+          ["a date only", "2026-12-19"],
+          ["a date-time without offset", "2026-12-19T10:00:00"],
+          ["an offset without colon", "2026-12-19T10:00:00+0700"],
+          ["an object", {}],
+        ]
+
+        const post = (body: Record<string, unknown>) =>
+          api
+            .post("/admin/group-buy/campaigns", body, headers)
+            .then((r) => ({ status: r.status, data: r.data }))
+            .catch((e) => ({ status: e.response?.status, data: e.response?.data }))
+
+        const medusaCampaignIds = async () =>
+          (await getContainer().resolve(Modules.PROMOTION).listCampaigns({}, { select: ["id"] })).map((c) => c.id)
+
+        const linkedCampaign = async (id: string) => {
+          const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
+          const { data } = await query.graph({
+            entity: "group_buy_campaign",
+            fields: ["id", "campaign.starts_at", "campaign.ends_at"],
+            filters: { id },
+          })
+          const campaign = must(must(data[0], `group_buy_campaign ${id}`).campaign, "campaign link")
+          return {
+            starts_at: campaign.starts_at === null ? null : new Date(campaign.starts_at).getTime(),
+            ends_at: new Date(must(campaign.ends_at, "ends_at")).getTime(),
+          }
+        }
+
+        it("rejects every non-ISO starts_at and ends_at (and ends_at null) with 400 invalid_data; nothing is created", async () => {
+          await createViaApi()
+          const countBefore = (await api.get("/admin/group-buy/campaigns", headers)).data.count
+          const medusaBefore = await medusaCampaignIds()
+
+          const failures: string[] = []
+          const expect400 = async (label: string, body: Record<string, unknown>) => {
+            const res = await post(body)
+            if (res.status !== 400 || res.data?.type !== "invalid_data") {
+              failures.push(`${label} → ${res.status} ${res.data?.type ?? ""}`)
+            }
+          }
+          for (const [label, value] of BAD_VALUES) {
+            await expect400(`starts_at ${label}`, { ...campaignInput(), starts_at: value })
+          }
+          for (const [label, value] of [...BAD_VALUES, ["null", null] as [string, unknown]]) {
+            await expect400(`ends_at ${label}`, { ...campaignInput(), starts_at: null, ends_at: value })
+          }
+          expect(failures).toEqual([])
+
+          expect((await api.get("/admin/group-buy/campaigns", headers)).data.count).toEqual(countBefore)
+          expect((await medusaCampaignIds()).sort()).toEqual(medusaBefore.sort())
+        })
+
+        it("starts_at null or omitted → 200 with a Medusa campaign that has no start", async () => {
+          const withNull = await createViaApi({ starts_at: null })
+          expect((await linkedCampaign(withNull.id)).starts_at).toBeNull()
+
+          const { starts_at: _omitted, ...withoutStart } = campaignInput()
+          const res = await post(withoutStart)
+          expect(res.status).toEqual(200)
+          expect((await linkedCampaign(res.data.campaign.id)).starts_at).toBeNull()
+        })
+
+        it("ISO Z and the same instant at +07:00 → 200 with identical Medusa campaign dates", async () => {
+          const starts = Date.now() - HOUR
+          const ends = Date.now() + 10 * HOUR
+          const ict = (ms: number) => new Date(ms + 7 * HOUR).toISOString().replace("Z", "+07:00")
+
+          const utc = await createViaApi({
+            starts_at: new Date(starts).toISOString(),
+            ends_at: new Date(ends).toISOString(),
+          })
+          const thai = await createViaApi({ starts_at: ict(starts), ends_at: ict(ends) })
+
+          expect(await linkedCampaign(utc.id)).toEqual({ starts_at: starts, ends_at: ends })
+          expect(await linkedCampaign(thai.id)).toEqual({ starts_at: starts, ends_at: ends })
+        })
+
+        it("ends_at not after starts_at → 400 as before", async () => {
+          const at = new Date(Date.now() + HOUR).toISOString()
+          expect((await post({ ...campaignInput(), starts_at: at, ends_at: at })).status).toEqual(400)
+          const earlier = new Date(Date.now()).toISOString()
+          expect((await post({ ...campaignInput(), starts_at: at, ends_at: earlier })).status).toEqual(400)
+        })
+      })
+
       // GB-2c (กฎข้อ 12, AC-20c): ต้นแบบ is_tax_inclusive ค่าเริ่มต้น true; admin ส่ง false ได้; ไม่ใช่ boolean → 400
       it("template is_tax_inclusive defaults to true, keeps false, and rejects a non-boolean (AC-20c)", async () => {
         const byDefault = await createViaApi()

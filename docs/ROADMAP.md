@@ -81,8 +81,8 @@ follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) — ปร
 | XP-N7 | portal: notice ยอดสุทธิเกินเพดานแทนปุ่ม — AC-397 | XP-N3 | ✓ | ☑ |
 | XP-N8 | **(เงิน/ops)** ttl lock ครอบเวลาเรียก Xendit, job ไม่ค้างหัวคิว, prompt อนุมัติใช้ปลายทาง mask จาก API — AC-399–401 | — (∥ N9; ไฟล์ร่วม `production.md` คนละหัวข้อ) | ✓ | ☑ |
 | XP-N9 | dialog ถอนปิดปุ่มเมื่อถอนไม่ได้ + hygiene e2e/integration + runbook แยก `COMMIT;` — AC-402–404 | — (∥ N8; ไฟล์ร่วม `production.md` คนละหัวข้อ) | ✓ | ☑ |
-| XP-N10 | dialog ถอน: ข้อความเดียวต่อเหตุ + ซ่อนปลายทาง; admin prompt "••••" ไม่แยกบรรทัดจาก 4 ตัวท้าย — AC-407–408 (ไม่ใช่ประตู) | — (∥ N11) | ✓ | ☐ |
-| XP-N11 | test backend ที่ขาด: `destination_preview` หลัง 400, `order` ของ job, stuck tie-break — AC-409 (ไม่ใช่ประตู) | — (∥ N10) | — | ☐ |
+| XP-N10 | dialog ถอน: ข้อความเดียวต่อเหตุ + ซ่อนปลายทาง; admin prompt "••••" ไม่แยกบรรทัดจาก 4 ตัวท้าย — AC-407–408 (ไม่ใช่ประตู) | — (∥ N11) | ✓ | ☑ |
+| XP-N11 | test backend ที่ขาด: `destination_preview` หลัง 400, `order` ของ job, stuck tie-break — AC-409 (ไม่ใช่ประตู) | — (∥ N10) | — | ☑ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop) | XP-1..10, Q-XP-1 | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
@@ -145,6 +145,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | AF-N5 | การแก้โปรแกรม affiliate พร้อมกัน: lock ต่อโปรแกรม + `expected_updated_at` → 409 + toast ของฟอร์มแก้ และ API ปฏิเสธ `scope` ว่าง — spec 05 กฎ 57–58, AC-392–393 | AF-N4 | ✓ | ☑ |
 | AF-N6 | `expected_updated_at` ของการแก้โปรแกรมรับเฉพาะวันเวลา ISO → `null`/ตัวเลข/ค่าผิดรูปได้ 400 แทน 409 — spec 05 กฎ 59, AC-398 | — | — | ☑ |
 | AF-N7 | วันที่ใน body ของ admin affiliate (`starts_at`/`ends_at`, `period_from`/`period_to`) รับเฉพาะ ISO มี offset → ค่าอื่น 400 — spec 05 กฎ 60, AC-405 | — | — | ☑ |
+| GB-N8 | วันที่ใน body ของ `POST /admin/group-buy/campaigns` รับเฉพาะ ISO มี offset (`starts_at` ยังรับ `null`) → ค่าอื่น 400 — spec 04 กฎข้อ 61, AC-406 | — | — | ☑ |
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
