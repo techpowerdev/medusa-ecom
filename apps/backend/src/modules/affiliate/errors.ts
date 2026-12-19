@@ -41,6 +41,10 @@ export const AFFILIATE_PAYOUT_NOT_RESOLVABLE = "AFFILIATE_PAYOUT_NOT_RESOLVABLE"
 export const XENDIT_PAYOUT_MISMATCH = "XENDIT_PAYOUT_MISMATCH"
 // กฎ 16c: แอดมินยืนยันว่าไม่มีรายการใน dashboard ของ Xendit
 export const NOT_FOUND_AT_XENDIT = "NOT_FOUND_AT_XENDIT"
+// XP-N5 กฎ 24c: resolve not_found ของ payout ที่เคยได้ 409 (`xendit_conflict_at` ไม่ว่าง) — Xendit มีรายการของ key นี้แล้ว
+export const AFFILIATE_PAYOUT_XENDIT_CONFLICT = "AFFILIATE_PAYOUT_XENDIT_CONFLICT"
+export const AFFILIATE_PAYOUT_XENDIT_CONFLICT_MESSAGE =
+  "This payout got HTTP 409 from Xendit: link it with xendit_payout_id or contact Xendit support"
 
 // XP-8b (ADR-028): ข้อความคงที่ที่ workflow approve/reject throw คู่กับรหัส — workflow ใช้ constant เหล่านี้ตรงๆ
 export const XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX = "Xendit rejected the payout: "

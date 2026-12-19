@@ -27,13 +27,26 @@ describe("withdrawalFeeSchema", () => {
     expect(errorOf(input)).toEqual(["Must be at least 0 and less than 500"])
   })
 
-  it.each(["", "-1", "1.234", "abc", "1e2", "15.", ".5"])("รูปแบบผิด %p → error รูปแบบ", (input) => {
+  // XP-N6 (กฎ 27a, AC-396): ค่าติดลบ (CurrencyInput พิมพ์ "-" ได้) = นอกช่วง ไม่ใช่รูปแบบผิด
+  it.each(["-1", "-0.5", "-500"])("ติดลบ %p → error ช่วง", (input) => {
+    expect(errorOf(input)).toEqual(["Must be at least 0 and less than 500"])
+  })
+
+  it.each(["1.234", "-1.234"])("ทศนิยมเกิน 2 ตำแหน่ง %p → error รูปแบบทศนิยม", (input) => {
     expect(errorOf(input)).toEqual(["Enter an amount with at most 2 decimal places"])
+  })
+
+  // XP-N6 D2 (qa #870): ข้อความตรงกรณี — ว่าง = ต้องกรอก, ไม่ใช่ตัวเลข = รูปแบบตัวเลข (ไม่ใช่ข้อความทศนิยม)
+  it.each(["", "  "])("ว่าง %p → error ต้องกรอก", (input) => {
+    expect(errorOf(input)).toEqual(["Enter a withdrawal fee"])
+  })
+
+  it.each(["-", "1.", "15.", ".5", "abc", "1e2", "--1", "0.1k"])("ไม่ใช่ตัวเลข %p → error รูปแบบตัวเลข", (input) => {
+    expect(errorOf(input)).toEqual(["Enter a number, e.g. 15 or 15.50"])
   })
 
   it("th: ข้อความ error เป็นไทย", async () => {
     await getI18n().changeLanguage("th")
-    expect(errorOf("500")![0]).toMatch(THAI)
-    expect(errorOf("1.234")![0]).toMatch(THAI)
+    for (const input of ["500", "1.234", "", "-"]) expect(errorOf(input)![0]).toMatch(THAI)
   })
 })

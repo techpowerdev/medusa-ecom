@@ -1,7 +1,12 @@
 import { z } from "zod"
 import { t } from "../i18n/t"
 import { normalizeAccountNumber } from "../../modules/affiliate/utils/account-number"
-import { isAccountNumberOfType, PAYOUT_ACCOUNT_TYPES } from "../../modules/affiliate/utils/payout-info"
+import {
+  accountNameLength,
+  isAccountNumberOfType,
+  PAYOUT_ACCOUNT_NAME_MAX,
+  PAYOUT_ACCOUNT_TYPES,
+} from "../../modules/affiliate/utils/payout-info"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
 import type { Affiliate } from "./affiliate"
 
@@ -34,8 +39,8 @@ export type PayoutInfoFormValues = Record<(typeof PAYOUT_INFO_FIELDS)[number], s
   /** "" = ยังไม่เลือก (ไม่พร้อมโอนผ่าน Xendit แต่ทาง manual ใช้ได้ — กฎ 7) */
   bank_code: string
 }
-/** body ที่ส่ง API: ส่ง account_type เสมอ (API รวม JSON ของ payout_info กับค่าเดิม — ไม่ส่ง = type เดิมค้าง เช่น เลขบัญชีธนาคารถูกอ่านเป็นเบอร์ PromptPay)
- * และส่ง bank_code เฉพาะบัญชีธนาคารที่เลือกแล้ว */
+/** body ที่ส่ง API: ส่ง account_type เสมอ และส่ง bank_code เฉพาะบัญชีธนาคารที่เลือกแล้ว — API แทนที่ payout_info ทั้งก้อน
+ * (spec 12 กฎ 23, XP-N1) จึงไม่มีค่าเดิมค้าง */
 export type PayoutInfo = Record<(typeof PAYOUT_INFO_FIELDS)[number], string> & {
   account_type: PayoutAccountType
   bank_code?: string
@@ -85,7 +90,10 @@ export const payoutInfoSchema = z
         error: () => t("ecom-affiliate", "payoutInfo.errors.bankCode"),
       }),
     bank_name: required,
-    account_name: required,
+    // XP-N6 (กฎ 27b): ≤ 255 code point เท่า validator ของ API — เกินแล้วไม่มี request
+    account_name: required.refine((value) => accountNameLength(value) <= PAYOUT_ACCOUNT_NAME_MAX, {
+      error: () => t("ecom-affiliate", "payoutInfo.errors.accountNameLength"),
+    }),
     account_number: required.transform(normalizeAccountNumber),
   })
   .superRefine((info, ctx) => {
@@ -100,3 +108,7 @@ export const payoutInfoSchema = z
   .transform(({ account_type, bank_code, ...text }): PayoutInfo =>
     account_type === "BANK_ACCOUNT" && bank_code ? { ...text, account_type, bank_code } : { ...text, account_type },
   )
+
+/** XP-N6 (กฎ 27b): มีช่องข้อความบังคับว่าง (หลัง trim) — drawer toast `payoutInfo.fillAll` เฉพาะกรณีนี้ (ผิดรูปแบบอย่างเดียว = error ใต้ช่องพอ) */
+export const hasEmptyPayoutField = (values: PayoutInfoFormValues) =>
+  PAYOUT_INFO_FIELDS.some((key) => !values[key]?.trim())

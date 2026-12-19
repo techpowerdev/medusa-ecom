@@ -30,6 +30,9 @@ const Payout = model
     approved_by: model.text().nullable(),
     // ตั้งเมื่อหยุดส่ง create ซ้ำ (กฎ 16b)
     resend_stopped_at: model.dateTime().nullable(),
+    // XP-N5 (กฎ 24): create ครั้งใดเคยได้ HTTP 409 (ทุก error_code) — เขียนครั้งเดียว ไม่มีโค้ดล้าง (ล้างได้ตาม runbook Q-XP-8 เท่านั้น)
+    // ตั้งแล้ว job ไม่ส่ง create อีก และ resolve not_found ได้ AFFILIATE_PAYOUT_XENDIT_CONFLICT
+    xendit_conflict_at: model.dateTime().nullable(),
     paid_at: model.dateTime().nullable(),
     reference: model.text().nullable(),
     entry_ids: model.array(),

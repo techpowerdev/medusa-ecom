@@ -6,6 +6,7 @@ import { type Resolver, useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { AdminAffiliate } from "../../lib/affiliate"
 import {
+  hasEmptyPayoutField,
   PAYOUT_INFO_FIELDS,
   PayoutInfo,
   PayoutInfoFormValues,
@@ -72,8 +73,11 @@ export const PayoutInfoDrawer = ({ affiliate, onClose, save }: Props) => {
   const submit = form.handleSubmit(
     // resolver เป็น raw → parse อีกครั้งเพื่อได้ค่าที่ trim/normalize แล้ว (แบบ ADM-3/ADM-7)
     (values) => send(payoutInfoSchema.parse(values)),
+    // XP-N6 (กฎ 27b): toast เฉพาะเมื่อมีช่องบังคับว่าง — ผิดรูปแบบอย่างเดียวแสดงแค่ error ใต้ช่อง
     () => {
-      toast.error(t("payoutInfo.fillAll"))
+      if (hasEmptyPayoutField(form.getValues())) {
+        toast.error(t("payoutInfo.fillAll"))
+      }
     }
   )
 

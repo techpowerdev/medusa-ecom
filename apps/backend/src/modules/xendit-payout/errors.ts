@@ -11,7 +11,10 @@ export class XenditPayoutError extends Error {
   readonly reason: XenditPayoutErrorReason
   readonly status?: number
   readonly error_code?: string
-  /** 409 DUPLICATE_ERROR: มี payout ของ idempotency key นี้อยู่แล้ว (body ต่าง) — เสี่ยงจ่ายซ้ำ (กฎ 11, ADR-050 D5) */
+  /**
+   * HTTP 409 ทุก error_code (รวมไม่มีรหัส/body อ่านไม่ได้): create ใช้ idempotency key = payout id จึงแปลว่า Xendit มีรายการของ key นี้แล้ว
+   * — เสี่ยงจ่ายซ้ำ (กฎ 11, 24 — XP-N5; ADR-050 D5)
+   */
   readonly duplicate: boolean
 
   constructor(
@@ -32,6 +35,6 @@ export class XenditPayoutError extends Error {
     this.reason = detail.reason
     this.status = detail.status
     this.error_code = detail.error_code
-    this.duplicate = detail.status === 409 && detail.error_code === "DUPLICATE_ERROR"
+    this.duplicate = detail.status === 409
   }
 }

@@ -15,7 +15,7 @@ export const WITHDRAW_ERROR_MESSAGES: Record<WithdrawFailure, string> = {
   failed: "ขอถอนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
 }
 
-export type WithdrawNoticeReason = "in_progress" | "payout_info" | "below_minimum"
+export type WithdrawNoticeReason = "in_progress" | "payout_info" | "below_minimum" | "above_maximum"
 
 /** แสดงเงินจาก API (string ทศนิยม/number) — จัดรูปแบบเท่านั้น ไม่คำนวณ (กฎ 6) */
 export const formatMoney = (value: string | number | null, currency: string) =>
@@ -32,7 +32,7 @@ export const decimalLessThan = (a: string, b: string) => {
   return x.length !== y.length ? x.length < y.length : x < y
 }
 
-/** สถานะที่ถอนไม่ได้ (กฎ 4, 5, 7) — null = แสดงปุ่มถอน */
+/** สถานะที่ถอนไม่ได้ (กฎ 4, 5, 7, 26) — null = แสดงปุ่มถอน; ลำดับ: คำขอค้าง → ข้อมูลบัญชี → ต่ำกว่าขั้นต่ำ → เกินเพดาน */
 export const withdrawNoticeReason = (q: PortalWithdrawable): WithdrawNoticeReason | null =>
   q.open_payout_id
     ? "in_progress"
@@ -40,14 +40,18 @@ export const withdrawNoticeReason = (q: PortalWithdrawable): WithdrawNoticeReaso
       ? "payout_info"
       : decimalLessThan(q.amount, q.minimum)
         ? "below_minimum"
-        : null
+        : q.net_amount !== null && decimalLessThan(q.maximum_net, q.net_amount)
+          ? "above_maximum"
+          : null
 
 export const withdrawNoticeMessage = (reason: WithdrawNoticeReason, q: PortalWithdrawable) =>
   reason === "in_progress"
     ? "คุณมีคำขอถอนที่รอดำเนินการอยู่ ขอถอนใหม่ได้เมื่อคำขอเดิมเสร็จสิ้น"
     : reason === "payout_info"
       ? "ยังไม่มีข้อมูลบัญชีรับเงินที่พร้อมโอน กรุณาติดต่อร้านเพื่อเพิ่มข้อมูลบัญชี"
-      : `ถอนได้เมื่อยอดถึงขั้นต่ำ ${formatMoney(q.minimum, q.currency_code)}`
+      : reason === "above_maximum"
+        ? WITHDRAW_ERROR_MESSAGES.above_maximum
+        : `ถอนได้เมื่อยอดถึงขั้นต่ำ ${formatMoney(q.minimum, q.currency_code)}`
 
 /** "กสิกรไทย •••• 7890" / "พร้อมเพย์ •••• 5678" — ไม่มีเลขเต็ม (กฎ 6) */
 export const destinationText = (hint: NonNullable<PortalWithdrawable["destination_hint"]>) =>

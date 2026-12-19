@@ -61,13 +61,14 @@ class XenditPayoutModuleService extends MedusaService({}) {
   async createPayout(payout: XenditPayoutSource): Promise<XenditPayout> {
     // แปลงก่อนเรียก: ยอดไม่ลงตัว/ปลายทางไม่ถูกต้อง → throw (rejected) โดยไม่ยิง
     const body = toXenditPayoutRequest(payout)
-    const result = await this.request_("create", payout.id, "/v3/payouts", {
+    const { payout: result, status } = await this.request_("create", payout.id, "/v3/payouts", {
       method: "POST",
       headers: { "content-type": "application/json", "idempotency-key": payout.id },
       body: JSON.stringify(body),
     })
     if (result.reference_id !== payout.id) {
-      throw this.fail_("create", payout.id, "uncertain", "invalid_response", 200, undefined, "reference_id mismatch")
+      // status จริงของ 2xx (เช่น 201) — XP-N3 AC-395
+      throw this.fail_("create", payout.id, "uncertain", "invalid_response", status, undefined, "reference_id mismatch")
     }
     this.logger_.info(`xendit_payout_created payout=${payout.id} xendit_payout_id=${result.payout_id} status=${result.status}`)
     return result
@@ -75,7 +76,10 @@ class XenditPayoutModuleService extends MedusaService({}) {
 
   /** GET /v3/payouts/{id} — แหล่งความจริงของสถานะ (กฎ 13) */
   async getPayout(xenditPayoutId: string): Promise<XenditPayout> {
-    return this.request_("get", xenditPayoutId, `/v3/payouts/${encodeURIComponent(xenditPayoutId)}`, { method: "GET" })
+    const { payout } = await this.request_("get", xenditPayoutId, `/v3/payouts/${encodeURIComponent(xenditPayoutId)}`, {
+      method: "GET",
+    })
+    return payout
   }
 
   /** header x-callback-token ของ webhook เทียบ webhook_token แบบ constant time; ไม่ตั้ง token/ค่าไม่ใช่ string → false (กฎ 13a) */
@@ -94,7 +98,7 @@ class XenditPayoutModuleService extends MedusaService({}) {
     subject: string,
     path: string,
     init: { method: string; headers?: Record<string, string>; body?: string }
-  ): Promise<XenditPayout> {
+  ): Promise<{ payout: XenditPayout; status: number }> {
     const base = (this.options_.api_base_url || DEFAULT_API_BASE_URL).replace(/\/+$/, "")
     const fail = (kind: XenditPayoutErrorKind, reason: XenditPayoutError["reason"], status?: number, error_code?: string) =>
       this.fail_(operation, subject, kind, reason, status, error_code)
@@ -145,12 +149,15 @@ class XenditPayoutModuleService extends MedusaService({}) {
       throw fail("uncertain", "invalid_response", response.status)
     }
     return {
-      payout_id: data.payout_id,
-      reference_id: data.reference_id,
-      status: data.status,
-      destination_currency: String(data.destination_currency ?? ""),
-      destination_amount: data.destination_amount,
-      failure_code: asCode(data.failure_code) ?? null,
+      status: response.status,
+      payout: {
+        payout_id: data.payout_id,
+        reference_id: data.reference_id,
+        status: data.status,
+        destination_currency: String(data.destination_currency ?? ""),
+        destination_amount: data.destination_amount,
+        failure_code: asCode(data.failure_code) ?? null,
+      },
     }
   }
 

@@ -1,0 +1,429 @@
+# XP-N6 (spec 12 AC-396, กฎ 27) — 2026-12-19, feat/XP-N6-admin-hygiene
+
+## unit: TEST_TYPE=unit jest --verbose affiliate-account affiliate-settings i18n-affiliate i18n.unit
+PASS src/admin/lib/__tests__/affiliate-account.unit.spec.ts
+  affiliateAction
+    ✓ maps each status to its single action and target status (6 ms)
+  payoutInfoSchema
+    ✓ trims the three fields, strips - and spaces from account_number and returns only those keys (2 ms)
+    ✓ rejects account_number "123-456-789" (1 ms)
+    ✓ rejects account_number "1234567890123"
+    ✓ rejects account_number "123456789A"
+    ✓ requires every field after trimming, with one message per field (1 ms)
+  payoutInfoSchema — account_name ≤ 255 code point
+    ✓ 255 code point ผ่าน (emoji 1 ตัว = 1 code point แม้เป็น 2 UTF-16 unit) (1 ms)
+    ✓ 256 code point → error ใต้ช่อง account_name
+  hasEmptyPayoutField
+    ✓ ครบทุกช่อง (แม้เลขผิดรูปแบบ/ไม่เลือกธนาคาร) → false
+    ✓ bank_name ว่างหรือมีแต่ช่องว่าง → true
+    ✓ account_name ว่างหรือมีแต่ช่องว่าง → true
+    ✓ account_number ว่างหรือมีแต่ช่องว่าง → true
+  payoutInfoForm
+    ✓ prefills from stored payout_info and falls back to empty strings (1 ms)
+    ✓ prefills account_type and bank_code
+  payoutInfoSchema — account type และ bank code
+    ✓ Bank account + bank code → ส่ง account_type และ bank_code; ไม่เลือกธนาคาร → ไม่ส่ง bank_code
+    ✓ bank code ที่ไม่อยู่ในรายการ Xendit → error
+    ✓ PromptPay mobile: ^0\d{9}$ และไม่ส่ง bank_code แม้ค้างในฟอร์ม (1 ms)
+    ✓ PromptPay national ID: 13 หลัก + check digit
+    ✓ account type ที่ไม่รู้จัก → error
+PASS src/admin/lib/__tests__/affiliate-settings.unit.spec.ts
+  withdrawalFeeSchema
+    ✓ รับ " 15 " → ส่ง "15" (4 ms)
+    ✓ รับ "0" → ส่ง "0"
+    ✓ รับ "499.99" → ส่ง "499.99" (1 ms)
+    ✓ รับ "12.5" → ส่ง "12.5"
+    ✓ นอกช่วง "500" → error ช่วง (1 ms)
+    ✓ นอกช่วง "500.00" → error ช่วง
+    ✓ นอกช่วง "1000" → error ช่วง (1 ms)
+    ✓ นอกช่วง "0500" → error ช่วง
+    ✓ ติดลบ "-1" → error ช่วง
+    ✓ ติดลบ "-0.5" → error ช่วง
+    ✓ ติดลบ "-500" → error ช่วง
+    ✓ รูปแบบผิด "" → error รูปแบบ
+    ✓ รูปแบบผิด "1.234" → error รูปแบบ
+    ✓ รูปแบบผิด "-1.234" → error รูปแบบ
+    ✓ รูปแบบผิด "abc" → error รูปแบบ
+    ✓ รูปแบบผิด "1e2" → error รูปแบบ (1 ms)
+    ✓ รูปแบบผิด "15." → error รูปแบบ
+    ✓ รูปแบบผิด ".5" → error รูปแบบ
+    ✓ รูปแบบผิด "--1" → error รูปแบบ
+    ✓ th: ข้อความ error เป็นไทย
+PASS src/admin/lib/__tests__/i18n-affiliate.unit.spec.ts
+  ข้อความ lib ของ affiliate ตามภาษา (AC-4a, กฎ 4, 8, 11)
+    ✓ toPayoutBody ไม่เลือก affiliate: en = ข้อความเดิม, th = ค่าไทย, de → en (4 ms)
+    ✓ error ของ toPayoutBody/PAYOUT_PARSE_OPTIONS เป็นไทยเมื่อ lng=th (1 ms)
+    ✓ toProgramBody: ข้อความประกอบด้วย {{label}} — en เท่าเดิมทุกตัวอักษร, th มีอักษรไทยทุกข้อ (7 ms)
+    ✓ affiliateAction / payoutInfoSchema: en เท่าเดิม, th มีอักษรไทย (3 ms)
+    ✓ account_name ยาวเกิน → payoutInfo.errors.accountNameLength (en/th)
+    ✓ withdrawalFee.errors.saveFailed มีทั้ง en/th และ component ใช้ key นี้แทน e.message
+    ✓ prompt Clear บอกว่าลบประเภทบัญชีและธนาคารด้วย
+  enum/ค่าคงที่ของกลุ่ม affiliate มี key ครบ (AC-3, กฎ 7)
+    ✓ lib/affiliate.ts ProgramStatus → programs.status.* (11 ms)
+    ✓ lib/affiliate.ts AffiliateStatus → affiliates.status.* (3 ms)
+    ✓ lib/affiliate.ts CommissionEntryStatus → ledger.status.* (4 ms)
+    ✓ lib/affiliate.ts PayoutStatus → payouts.status.* (3 ms)
+    ✓ Resource ของ list-table → list.loadError.* (4 ms)
+    ✓ แท็บของหน้า affiliate → tabs.* (1 ms)
+    ✓ ช่องของฟอร์ม → payoutInfo.fields.* / programForm.fields.* / payoutForm.fields.* (3 ms)
+    ✓ ผลค้นหาว่างของตารางใช้ general.noResults* ของ Medusa
+    ✓ th: toast หลัง mark paid ไม่ซ้ำกับปุ่มยืนยัน
+    ✓ ค่า en ของสถานะ = ค่าดิบเดิม (badge แสดงค่า enum ตรงๆ ก่อนแปล) (1 ms)
+PASS src/admin/__tests__/i18n.unit.spec.ts
+  โครง src/admin/i18n (AC-1, กฎ 1–2)
+    ✓ default export มี en/th และแต่ละภาษามี namespace ตรง 4 ตัว ไม่มี translation (2 ms)
+    ✓ json/en/ecom-common.json มีอยู่และ parse ได้ (1 ms)
+    ✓ json/en/ecom-group-buy.json มีอยู่และ parse ได้
+    ✓ json/en/ecom-evoucher.json มีอยู่และ parse ได้ (1 ms)
+    ✓ json/en/ecom-affiliate.json มีอยู่และ parse ได้ (1 ms)
+    ✓ json/th/ecom-common.json มีอยู่และ parse ได้
+    ✓ json/th/ecom-group-buy.json มีอยู่และ parse ได้ (1 ms)
+    ✓ json/th/ecom-evoucher.json มีอยู่และ parse ได้
+    ✓ json/th/ecom-affiliate.json มีอยู่และ parse ได้
+    ✓ import JSON ด้วย with { type: "json" } (กฎ 1) (1 ms)
+  parity en/th (AC-2, กฎ 5)
+    ✓ ecom-common: key/{{var}} ตรงกันและค่า th มีอักษรไทย
+    ✓ ecom-group-buy: key/{{var}} ตรงกันและค่า th มีอักษรไทย (1 ms)
+    ✓ ecom-evoucher: key/{{var}} ตรงกันและค่า th มีอักษรไทย (1 ms)
+    ✓ ecom-affiliate: key/{{var}} ตรงกันและค่า th มีอักษรไทย (2 ms)
+    ✓ fixture: ลบ key จาก th → คืน key นั้น; plural en _one/_other กับ th _other เท่ากัน; {{var}} ต่างกัน → ล้ม
+  key ที่ใช้ในโค้ดมีจริง (AC-3, กฎ 4a, 6, 7)
+    ✓ i18n/index.ts (40 ms)
+    ✓ i18n/t.ts (22 ms)
+    ✓ lib/affiliate-account.ts (23 ms)
+    ✓ lib/affiliate-names.ts (19 ms)
+    ✓ lib/affiliate-payout.ts (21 ms)
+    ✓ lib/affiliate-program-form.ts (21 ms)
+    ✓ lib/affiliate-settings.ts (18 ms)
+    ✓ lib/affiliate.ts (20 ms)
+    ✓ lib/client.ts (18 ms)
+    ✓ lib/combobox-escape.ts (18 ms)
+    ✓ lib/evoucher-allocate.ts (19 ms)
+    ✓ lib/evoucher-partner-form.ts (20 ms)
+    ✓ lib/evoucher-pool-delete.ts (18 ms)
+    ✓ lib/evoucher-pool-form.ts (18 ms)
+    ✓ lib/evoucher-pool-prerequisites.ts (18 ms)
+    ✓ lib/evoucher-query.ts (17 ms)
+    ✓ lib/evoucher-resend.ts (18 ms)
+    ✓ lib/evoucher-status.ts (18 ms)
+    ✓ lib/evoucher.ts (19 ms)
+    ✓ lib/fetch-error.ts (18 ms)
+    ✓ lib/flash-sale-form.ts (18 ms)
+    ✓ lib/form-validation.ts (17 ms)
+    ✓ lib/group-buy-campaign.ts (18 ms)
+    ✓ lib/group-buy-form.ts (21 ms)
+    ✓ lib/group-buy.ts (18 ms)
+    ✓ lib/order-refund-blocked.ts (18 ms)
+    ✓ lib/page-offset.ts (18 ms)
+    ✓ lib/product-picker.ts (19 ms)
+    ✓ lib/single-flight.ts (18 ms)
+    ✓ widgets/flash-sale-options.tsx (22 ms)
+    ✓ widgets/order-evouchers.tsx (19 ms)
+    ✓ widgets/order-refund-blocked.tsx (17 ms)
+    ✓ widgets/variant-evoucher-pool.tsx (21 ms)
+    ✓ components/affiliate/affiliates-table.tsx (21 ms)
+    ✓ components/affiliate/list-table.tsx (18 ms)
+    ✓ components/affiliate/mark-paid-prompt.tsx (19 ms)
+    ✓ components/affiliate/payout-form.tsx (22 ms)
+    ✓ components/affiliate/payout-info-drawer.tsx (22 ms)
+    ✓ components/affiliate/payouts-table.tsx (28 ms)
+    ✓ components/affiliate/program-form.tsx (23 ms)
+    ✓ components/affiliate/programs-table.tsx (21 ms)
+    ✓ components/affiliate/reject-prompt.tsx (21 ms)
+    ✓ components/affiliate/withdrawal-fee-section.tsx (54 ms)
+    ✓ components/common/container.tsx (21 ms)
+    ✓ components/common/header.tsx (19 ms)
+    ✓ components/common/number-input.tsx (18 ms)
+    ✓ components/common/page-offset-gate.tsx (17 ms)
+    ✓ components/common/product-picker.tsx (18 ms)
+    ✓ components/common/use-confirm-discard.ts (19 ms)
+    ✓ components/common/use-page-offset.ts (18 ms)
+    ✓ components/common/use-pagination-translations.ts (17 ms)
+    ✓ components/common/use-remount-menu.ts (19 ms)
+    ✓ components/common/use-restore-opener-focus.ts (18 ms)
+    ✓ components/evoucher/codes-table.tsx (19 ms)
+    ✓ components/evoucher/import-codes.tsx (18 ms)
+    ✓ components/evoucher/partners-section.tsx (20 ms)
+    ✓ components/evoucher/pool-delete.tsx (18 ms)
+    ✓ components/evoucher/pools-table.tsx (19 ms)
+    ✓ components/group-buy/create-campaign.tsx (21 ms)
+    ✓ components/group-buy/group-members.tsx (20 ms)
+    ✓ components/group-buy/groups-section.tsx (19 ms)
+    ✓ routes/affiliate/page.tsx (19 ms)
+    ✓ routes/evouchers/page.tsx (17 ms)
+    ✓ routes/group-buying/page.tsx (19 ms)
+    ✓ routes/group-buying/[id]/page.tsx (20 ms)
+    ✓ routes/evouchers/pools/[id]/page.tsx (18 ms)
+    ✓ prompt ออกจากฟอร์มใช้ key ของ Medusa และ Leave/Continue editing ของ ecom-common (18 ms)
+    ✓ fixture: key ไม่มีอยู่ → คืน key นั้น; ns translation นอกรายการ/หลาย namespace → ล้ม (118 ms)
+    ✓ fixture: helper key แบบ template ข้าม, แบบ identifier รายงาน (35 ms)
+    ✓ fixture enum (กฎ 7): ค่าใหม่ใน array/union ที่ไม่มี key → คืนค่านั้น (1 ms)
+  t ตอนรัน + instance แยก (AC-4, กฎ 4, 8, 11, 16)
+    ✓ (a) ecom-common: en = ข้อความเดิม, th = ค่าไทย, de → en (1 ms)
+    ✓ (a) fieldErrorMap รับ function ต่อช่องและเรียกตอน parse (กฎ 4d)
+    ✓ (b) instance กลางของ i18next ไม่ถูก init — optionalInt ของ dashboard ได้ข้อความว่าง (1139 ms)
+    ✓ (c) require ทุก lib/*.ts (ยกเว้น client.ts) และ i18n/t.ts ก่อน init ไม่ throw (214 ms)
+    ✓ (c) fixture: module ที่เรียก helper t ระดับบนสุด → throw ก่อน init (10 ms)
+  guard static (AC-5, กฎ 9, 14)
+    ✓ I18N_PENDING: ทุกไฟล์มีอยู่จริงและไม่ซ้ำ
+    ✓ lib/affiliate-account.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (3 ms)
+    ✓ lib/affiliate-names.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/affiliate-payout.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (2 ms)
+    ✓ lib/affiliate-program-form.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (2 ms)
+    ✓ lib/affiliate-settings.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/affiliate.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (6 ms)
+    ✓ lib/client.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/combobox-escape.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/evoucher-allocate.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/evoucher-partner-form.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/evoucher-pool-delete.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/evoucher-pool-form.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/evoucher-pool-prerequisites.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/evoucher-query.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/evoucher-resend.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/evoucher-status.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/evoucher.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/fetch-error.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/flash-sale-form.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/form-validation.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/group-buy-campaign.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/group-buy-form.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/group-buy.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/order-refund-blocked.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/page-offset.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/product-picker.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ lib/single-flight.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ widgets/flash-sale-options.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (3 ms)
+    ✓ widgets/order-evouchers.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ widgets/order-refund-blocked.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ widgets/variant-evoucher-pool.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (2 ms)
+    ✓ components/affiliate/affiliates-table.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (4 ms)
+    ✓ components/affiliate/list-table.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (3 ms)
+    ✓ components/affiliate/mark-paid-prompt.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (14 ms)
+    ✓ components/affiliate/payout-form.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (5 ms)
+    ✓ components/affiliate/payout-info-drawer.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (3 ms)
+    ✓ components/affiliate/payouts-table.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (3 ms)
+    ✓ components/affiliate/program-form.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (3 ms)
+    ✓ components/affiliate/programs-table.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (3 ms)
+    ✓ components/affiliate/reject-prompt.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ components/affiliate/withdrawal-fee-section.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ components/common/container.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ components/common/header.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ components/common/number-input.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ components/common/page-offset-gate.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ components/common/product-picker.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ components/common/use-confirm-discard.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ components/common/use-page-offset.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ components/common/use-pagination-translations.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ components/common/use-remount-menu.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ components/common/use-restore-opener-focus.ts ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ components/evoucher/codes-table.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ components/evoucher/import-codes.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ components/evoucher/partners-section.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (2 ms)
+    ✓ components/evoucher/pool-delete.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ components/evoucher/pools-table.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ components/group-buy/create-campaign.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (2 ms)
+    ✓ components/group-buy/group-members.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ components/group-buy/groups-section.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ routes/affiliate/page.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด
+    ✓ routes/evouchers/page.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ routes/group-buying/page.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (3 ms)
+    ✓ routes/group-buying/[id]/page.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (2 ms)
+    ✓ routes/evouchers/pools/[id]/page.tsx ไม่มีข้อความ UI ฮาร์ดโค้ด / ไม่เรียก t ตอนโหลด (1 ms)
+    ✓ lib/affiliate-account.ts ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ lib/affiliate-names.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/affiliate-payout.ts ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ lib/affiliate-program-form.ts ไม่มี t ซ้อนชื่อกับ helper (3 ms)
+    ✓ lib/affiliate-settings.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/affiliate.ts ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ lib/client.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/combobox-escape.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/evoucher-allocate.ts ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ lib/evoucher-partner-form.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/evoucher-pool-delete.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/evoucher-pool-form.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/evoucher-pool-prerequisites.ts ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ lib/evoucher-query.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/evoucher-resend.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/evoucher-status.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/evoucher.ts ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ lib/fetch-error.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/flash-sale-form.ts ไม่มี t ซ้อนชื่อกับ helper (2 ms)
+    ✓ lib/form-validation.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/group-buy-campaign.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/group-buy-form.ts ไม่มี t ซ้อนชื่อกับ helper (4 ms)
+    ✓ lib/group-buy.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/order-refund-blocked.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/page-offset.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/product-picker.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ lib/single-flight.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ widgets/flash-sale-options.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ widgets/order-evouchers.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ widgets/order-refund-blocked.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ widgets/variant-evoucher-pool.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/affiliate/affiliates-table.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/affiliate/list-table.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/affiliate/mark-paid-prompt.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/affiliate/payout-form.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/affiliate/payout-info-drawer.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/affiliate/payouts-table.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/affiliate/program-form.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/affiliate/programs-table.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/affiliate/reject-prompt.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/affiliate/withdrawal-fee-section.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/common/container.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/common/header.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/common/number-input.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/common/page-offset-gate.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/common/product-picker.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/common/use-confirm-discard.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/common/use-page-offset.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/common/use-pagination-translations.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/common/use-remount-menu.ts ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/common/use-restore-opener-focus.ts ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/evoucher/codes-table.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/evoucher/import-codes.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/evoucher/partners-section.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/evoucher/pool-delete.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/evoucher/pools-table.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/group-buy/create-campaign.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ components/group-buy/group-members.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ components/group-buy/groups-section.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ routes/affiliate/page.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ routes/evouchers/page.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ routes/group-buying/page.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ routes/group-buying/[id]/page.tsx ไม่มี t ซ้อนชื่อกับ helper
+    ✓ routes/evouchers/pools/[id]/page.tsx ไม่มี t ซ้อนชื่อกับ helper (1 ms)
+    ✓ fixture: helper t ซ้อนกับ t ของ useTranslation → ล้ม; alias หรือไม่มี t อื่น → ผ่าน
+    ✓ widgets/flash-sale-options.tsx: DataTable.Pagination/Table.Pagination มี translations (2 ms)
+    ✓ widgets/order-evouchers.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ widgets/order-refund-blocked.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ widgets/variant-evoucher-pool.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/affiliate/affiliates-table.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ components/affiliate/list-table.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ components/affiliate/mark-paid-prompt.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/affiliate/payout-form.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ components/affiliate/payout-info-drawer.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/affiliate/payouts-table.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/affiliate/program-form.tsx: DataTable.Pagination/Table.Pagination มี translations (2 ms)
+    ✓ components/affiliate/programs-table.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ components/affiliate/reject-prompt.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/affiliate/withdrawal-fee-section.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/common/container.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ components/common/header.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ components/common/number-input.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/common/page-offset-gate.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ components/common/product-picker.tsx: DataTable.Pagination/Table.Pagination มี translations (2 ms)
+    ✓ components/evoucher/codes-table.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/evoucher/import-codes.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ components/evoucher/partners-section.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/evoucher/pool-delete.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ components/evoucher/pools-table.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/group-buy/create-campaign.tsx: DataTable.Pagination/Table.Pagination มี translations (2 ms)
+    ✓ components/group-buy/group-members.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ components/group-buy/groups-section.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ routes/affiliate/page.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ routes/evouchers/page.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ routes/group-buying/page.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ routes/group-buying/[id]/page.tsx: DataTable.Pagination/Table.Pagination มี translations
+    ✓ routes/evouchers/pools/[id]/page.tsx: DataTable.Pagination/Table.Pagination มี translations (1 ms)
+    ✓ fixture: Pagination ไม่มี translations (หรือ spread แทน) → ล้ม; มี translations → ผ่าน
+    ✓ usePaginationTranslations: ครบ 5 key ของ Medusa และค่า en เท่าค่าเริ่มต้นของ Table.Pagination ใน @medusajs/ui (58 ms)
+    ✓ i18n/index.ts ไม่เรียก t ตอนโหลด (f)
+    ✓ i18n/t.ts ไม่เรียก t ตอนโหลด (f) (1 ms)
+    ✓ ไฟล์ใน I18N_PENDING ยังมีข้อความฮาร์ดโค้ด (แปลแล้วต้องลบออกจากรายการ)
+    ✓ fixture (a) ถูกจับ: components/x.tsx const C = () => <Text>Hello world</Text>
+    ✓ fixture (b) ถูกจับ: components/x.tsx const actions = [{ label: "Edit", onClick }]
+    ✓ fixture (b) ถูกจับ: components/x.tsx const C = () => <Header heading="Could not load codes" />
+    ✓ fixture (b) ถูกจับ: components/x.tsx const C = () => <Header heading={ok ? "Codes" : "Could not load codes"} /> (1 ms)
+    ✓ fixture (c) ถูกจับ: components/x.tsx const f = () => toast.success("Saved")
+    ✓ fixture (c) ถูกจับ: components/x.tsx const f = () => { throw new FormError("Name is required") }
+    ✓ fixture (d) ถูกจับ: lib/x.ts export const s = z.string().min(1, "Select a partner")
+    ✓ fixture (d) ถูกจับ: lib/x.ts export const s = z.string().refine(fn, { message: "Name is required" })
+    ✓ fixture (d) ถูกจับ: lib/x.ts export const m = fieldErrorMap({ starts_at: "Invalid date" })
+    ✓ fixture (e) ถูกจับ: lib/x.ts const INVALID_DATE = "Invalid date"
+    ✓ fixture (e) ถูกจับ: lib/x.ts export const required = (label: string) => `${label} is required`
+    ✓ fixture (e) ถูกจับ: lib/x.ts export function activeChangeType(type?: string) { if (!type) return "order change"; return type }
+    ✓ fixture (f) ถูกจับ: components/x.tsx const X = t("ecom-common", "a")
+    ✓ fixture (f) ถูกจับ: components/x.tsx const { t } = useTranslation("ecom-common")
+    ✓ fixture (f) ถูกจับ: routes/x/page.tsx import { t as tNs } from "../../i18n/t"
+    ✓ fixture (g) ถูกจับ: routes/x/page.tsx export const config = defineRouteConfig({ label: LABEL, translationNs: NS })
+    ✓ RETURN_ALLOWLIST ผูกกับไฟล์: ไฟล์มีอยู่และค่าเป็น literal ในไฟล์นั้น; ไฟล์อื่นคืนค่าเดียวกัน → (e)
+    ✓ fixture (c) new Error ในไฟล์ที่แสดงต่อผู้ใช้ถูกจับ ไฟล์อื่นไม่จับ
+    ✓ fixture (f) ทำงานกับไฟล์ใน PENDING ด้วย
+    ✓ fixture ไม่ถูกจับ: components/x.tsx const C = () => { const { t } = useTranslation("ecom-common"); return <Text>{t("x")}</Text> }
+    ✓ fixture ไม่ถูกจับ: lib/x.ts export const s = z.string().min(1, { error: () => t("ecom-evoucher", "x") })
+    ✓ fixture ไม่ถูกจับ: components/x.tsx NumberInput.displayName = "NumberInput"
+    ✓ fixture ไม่ถูกจับ: lib/x.ts export const send = () => request({ method: "POST" }) (1 ms)
+    ✓ fixture ไม่ถูกจับ: components/x.tsx const C = () => <Button variant="secondary" data-testid="gb-save">{t("actions.save", { ns: "translation" })}</Button>
+    ✓ fixture ไม่ถูกจับ: routes/x/page.tsx export const config = defineRouteConfig({ label: "nav.label", translationNs: "ecom-common", icon: Users })
+    ✓ fixture ไม่ถูกจับ: components/x.tsx const C = () => <Text>THB</Text>
+    ✓ fixture ไม่ถูกจับ: lib/x.ts export const path = (id: string) => `/admin/group-buy/campaigns/${id}/groups`
+Test Suites: 4 passed, 4 total
+Tests:       340 passed, 340 total
+
+## unit ทั้งชุด backend: pnpm --filter backend test:unit
+Test Suites: 173 passed, 173 total
+Tests:       3477 passed, 3477 total
+
+## e2e (chromium, backend build production + Xendit จำลอง): xp-8a, xp-8b + xp-9 (--workers=1)
+  ✓  1 [chromium] › e2e/xp-8a-payout-settings.spec.ts:47:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n (2.7s)
+  ✓  2 [chromium] › e2e/xp-8a-payout-settings.spec.ts:148:5 › AC-385: drawer ข้อมูลรับเงิน — Bank account + bank code, PromptPay mobile ไม่มีช่องธนาคาร, เลขผิดไม่ส่ง (3.9s)
+  2 passed (7.1s)
+  ✓  1 [chromium] › e2e/xp-8b-payout-approve.spec.ts:135:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (4.0s)
+  ✓  2 [chromium] › e2e/xp-8b-payout-approve.spec.ts:218:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.1s)
+  ✓  3 [chromium] › e2e/xp-8b-payout-approve.spec.ts:255:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.7s)
+  ✓  4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:306:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.8s)
+  ✓  5 [chromium] › e2e/xp-8b-payout-approve.spec.ts:306:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.8s)
+  ✓  6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:161:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (1.9s)
+  ✓  7 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:255:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (2.8s)
+  7 passed (17.7s)
+
+## e2e ทุก spec อื่นที่อ้างหน้า affiliate admin (drawer ข้อมูลรับเงิน/ตาราง Payouts/ค่าธรรมเนียม) — 14 ไฟล์, --workers=2
+admin-create-double-submit, admin-dialog-title, admin-form-discard-prompt, admin-i18n-affiliate, admin-list-create-action, admin-modal-return-focus, admin-row-menu-escape, admin-row-menu-return-focus, admin-table-long-text, affiliate-admin-affiliates, affiliate-admin-forms, affiliate-admin-payout-create, affiliate-admin-row-actions, affiliate-portal-pages
+  84 passed (2.1m)
+
+## pnpm lint && pnpm typecheck
+lint: 0 errors (storefront 25 warnings เดิม); typecheck: Done (backend + admin tsconfig + storefront)
+
+## แก้ตาม qa/review #870 (D1 abbreviation, D2 ข้อความ, N1 role=presentation, nit toast หลัง animation) — 2026-12-19
+red ก่อนแก้: xp-8a พิมพ์ 0.1k → Expected "0.1" Received "100"; xp-8b role Expected "presentation" Received ""; unit 10 ข้อ (ข้อความ required/number)
+### unit: TEST_TYPE=unit jest src/admin
+    ✓ รับ " 15 " → ส่ง "15" (2 ms)
+    ✓ รับ "0" → ส่ง "0"
+    ✓ รับ "499.99" → ส่ง "499.99"
+    ✓ รับ "12.5" → ส่ง "12.5"
+    ✓ นอกช่วง "500" → error ช่วง (1 ms)
+    ✓ นอกช่วง "500.00" → error ช่วง
+    ✓ นอกช่วง "1000" → error ช่วง (1 ms)
+    ✓ นอกช่วง "0500" → error ช่วง
+    ✓ ติดลบ "-1" → error ช่วง
+    ✓ ติดลบ "-0.5" → error ช่วง
+    ✓ ติดลบ "-500" → error ช่วง
+    ✓ ทศนิยมเกิน 2 ตำแหน่ง "1.234" → error รูปแบบทศนิยม
+    ✓ ทศนิยมเกิน 2 ตำแหน่ง "-1.234" → error รูปแบบทศนิยม
+    ✓ ว่าง "" → error ต้องกรอก (1 ms)
+    ✓ ว่าง "  " → error ต้องกรอก
+    ✓ ไม่ใช่ตัวเลข "-" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "1." → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "15." → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข ".5" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "abc" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "1e2" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "--1" → error รูปแบบตัวเลข (1 ms)
+    ✓ ไม่ใช่ตัวเลข "0.1k" → error รูปแบบตัวเลข
+    ✓ th: ข้อความ error เป็นไทย
+Test Suites: 32 passed, 32 total
+Tests:       1074 passed, 1074 total
+### e2e xp-8a + xp-8b (--workers=1)
+  ✓  1 [chromium] › e2e/xp-8a-payout-settings.spec.ts:47:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n (2.7s)
+  ✓  2 [chromium] › e2e/xp-8a-payout-settings.spec.ts:157:5 › AC-385: drawer ข้อมูลรับเงิน — Bank account + bank code, PromptPay mobile ไม่มีช่องธนาคาร, เลขผิดไม่ส่ง (3.5s)
+  ✓  3 [chromium] › e2e/xp-8b-payout-approve.spec.ts:135:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (3.7s)
+  ✓  4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:223:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.0s)
+  ✓  5 [chromium] › e2e/xp-8b-payout-approve.spec.ts:260:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.6s)
+  ✓  6 [chromium] › e2e/xp-8b-payout-approve.spec.ts:311:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  ✓  7 [chromium] › e2e/xp-8b-payout-approve.spec.ts:311:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  7 passed (17.9s)
+### e2e admin-i18n-affiliate + admin-table-long-text
+  16 passed (27.8s)
+lint 0 errors, typecheck ผ่าน

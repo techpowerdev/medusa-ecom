@@ -1,7 +1,7 @@
 import { Form, KeyboundForm, SectionRow } from "@medusajs/dashboard/components"
 import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Button, Drawer, Input, toast } from "@medusajs/ui"
+import { Button, CurrencyInput, Drawer, toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
@@ -32,8 +32,9 @@ const WithdrawalFeeDrawer = ({ current, onClose }: { current: string | null; onC
       queryClient.setQueryData(affiliateKeys.settings(), settings)
       toast.success(t("withdrawalFee.updated"))
     },
-    onError: (e: Error) => {
-      toast.error(e.message)
+    // XP-N6 (กฎ 27a): ข้อความ i18n แทนข้อความ error ดิบ (เช่น "Failed to fetch")
+    onError: () => {
+      toast.error(t("withdrawalFee.errors.saveFailed"))
     },
   })
 
@@ -59,11 +60,23 @@ const WithdrawalFeeDrawer = ({ current, onClose }: { current: string | null; onC
               <Form.Field
                 control={form.control}
                 name="withdrawal_fee"
-                render={({ field }) => (
+                render={({ field: { onChange, ...field } }) => (
                   <Form.Item>
                     <Form.Label>{t("withdrawalFee.label")} *</Form.Label>
                     <Form.Control>
-                      <Input {...field} size="small" inputMode="decimal" data-testid="affiliate-withdrawal-fee-input" />
+                      {/* XP-N6 (กฎ 27a): CurrencyInput ของ @medusajs/ui — ทศนิยมไม่เกิน 2 ตำแหน่งตั้งแต่ตอนพิมพ์; ค่าในฟอร์มยังเป็น string
+                          (แบบ quantity-price-form ของ dashboard) แล้ว zod เดิมตรวจช่วง/รูปแบบ */}
+                      <CurrencyInput
+                        {...field}
+                        size="small"
+                        symbol="฿"
+                        code="thb"
+                        decimalsLimit={2}
+                        // D1 (qa #870): ปิด abbreviation ของ react-currency-input-field — ไม่งั้น "0.1k" = 100, "15k" = 15,000
+                        disableAbbreviations
+                        onValueChange={(_value, _name, values) => onChange(values?.value ?? "")}
+                        data-testid="affiliate-withdrawal-fee-input"
+                      />
                     </Form.Control>
                     <Form.ErrorMessage data-testid="affiliate-withdrawal-fee-error" />
                   </Form.Item>

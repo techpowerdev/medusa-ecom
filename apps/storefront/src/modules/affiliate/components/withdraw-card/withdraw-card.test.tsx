@@ -17,7 +17,13 @@ vi.mock("@lib/data/affiliate-portal", () => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
 
 import WithdrawCard from "./index"
-import { decimalLessThan, payoutFailureMessage, payoutStatusLabel, WITHDRAW_ERROR_MESSAGES } from "./messages"
+import {
+  decimalLessThan,
+  payoutFailureMessage,
+  payoutStatusLabel,
+  WITHDRAW_ERROR_MESSAGES,
+  withdrawNoticeReason,
+} from "./messages"
 
 const THAI = /[฀-๿]/
 
@@ -48,6 +54,7 @@ const quote = (over: Partial<PortalWithdrawable> = {}): PortalWithdrawable => ({
   net_amount: "515",
   currency_code: "thb",
   minimum: "500",
+  maximum_net: "2000000",
   payout_ready: true,
   destination_hint: { label: "กสิกรไทย", account_last4: "7890" },
   open_payout_id: null,
@@ -114,6 +121,36 @@ describe("การ์ดถอน (กฎ 6)", () => {
     expect(byTestId("affiliate-withdraw-button")).toBeNull()
     expect(byTestId("affiliate-withdraw-notice")?.dataset.reason).toBe("in_progress")
     expect(text("affiliate-withdraw-notice")).toMatch(THAI)
+  })
+})
+
+describe("เพดานยอดสุทธิ (กฎ 26, AC-397)", () => {
+  it("AC-397: net_amount 2000000.01 > maximum_net 2000000 → notice above_maximum ไม่มีปุ่ม", () => {
+    render(quote({ amount: "2000000.01", fee: "0", net_amount: "2000000.01" }))
+    expect(withdrawNoticeReason(quote({ net_amount: "2000000.01" }))).toBe("above_maximum")
+    expect(byTestId("affiliate-withdraw-button")).toBeNull()
+    expect(byTestId("affiliate-withdraw-notice")?.dataset.reason).toBe("above_maximum")
+    expect(text("affiliate-withdraw-notice")).toBe("ยอดสุทธิเกินเพดานการโอนต่อครั้ง กรุณาติดต่อร้าน")
+    expect(byTestId("affiliate-withdraw-net")).toBeNull()
+  })
+
+  it.each([["2000000"], ["2000000.00"], ["1999999.99"]])("AC-397: net_amount %s ≤ เพดาน → ปุ่มแสดง", (net) => {
+    render(quote({ amount: "2000015", net_amount: net }))
+    expect(withdrawNoticeReason(quote({ net_amount: net }))).toBeNull()
+    expect(byTestId("affiliate-withdraw-button")).not.toBeNull()
+    expect(byTestId("affiliate-withdraw-notice")).toBeNull()
+  })
+
+  it.each([
+    ["คำขอค้าง", { open_payout_id: "affpay_1" }, "in_progress"],
+    ["ไม่มีข้อมูลบัญชี", { payout_ready: false, destination_hint: null }, "payout_info"],
+    ["ต่ำกว่าขั้นต่ำ (maximum_net 100)", { amount: "400", net_amount: "385", maximum_net: "100" }, "below_minimum"],
+  ])("ลำดับเหตุ: %s มาก่อนเกินเพดาน", (_n, over, reason) => {
+    expect(withdrawNoticeReason(quote({ net_amount: "3000000", ...(over as Partial<PortalWithdrawable>) }))).toBe(reason)
+  })
+
+  it("net_amount null (ต่ำกว่าขั้นต่ำจาก API) → below_minimum ไม่เทียบเพดาน", () => {
+    expect(withdrawNoticeReason(quote({ amount: "10", net_amount: null }))).toBe("below_minimum")
   })
 })
 

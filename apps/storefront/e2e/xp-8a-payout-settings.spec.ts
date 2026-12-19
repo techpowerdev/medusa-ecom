@@ -1,7 +1,7 @@
 import { APIRequestContext } from "@playwright/test"
 import crypto from "node:crypto"
 
-import { ADMIN_UI_OPTIONS, animationsSettled, loginAdmin, rowAction } from "./support/admin"
+import { ADMIN_UI_OPTIONS, adminText, animationsSettled, loginAdmin, rowAction } from "./support/admin"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -16,6 +16,7 @@ test.use({
 })
 
 const SETTINGS_PATH = "/admin/affiliate/settings"
+const en = (key: string) => adminText("en", "ecom-affiliate", key)
 
 async function createActiveAffiliate(request: APIRequestContext, admin: Headers) {
   const code = `e2e-xp8a-${Date.now().toString(36)}${crypto.randomInt(1e6)}`
@@ -43,7 +44,12 @@ async function payoutInfoOf(request: APIRequestContext, admin: Headers, id: stri
   return (await res.json()).affiliate.payout_info as Record<string, string> | null
 }
 
-test("AC-385: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500 ไม่ส่ง", async ({ page, request, step, evidence }) => {
+test("AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n", async ({
+  page,
+  request,
+  step,
+  evidence,
+}) => {
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
   const posts: unknown[] = []
@@ -69,20 +75,30 @@ test("AC-385: ตั้งค่าธรรมเนียมถอน — Not 
     await evidence("01-withdrawal-fee-section")
   })
 
-  await step("ใส่ 500 → error ใต้ช่องและไม่มี request; ใส่ 15 แล้ว dblclick Save → POST 1 ครั้ง และแสดง 15 โดยไม่ reload", async () => {
+  const input = drawer.getByTestId("affiliate-withdrawal-fee-input")
+  const error = drawer.getByTestId("affiliate-withdrawal-fee-error")
+  // ช่องเป็น CurrencyInput (กฎ 27a) — พิมพ์ทีละตัวแบบผู้ใช้
+  const type = async (text: string) => {
+    await input.clear()
+    await input.pressSequentially(text)
+  }
+
+  await step("ใส่ 500 / -1 → error ช่วงใต้ช่องและไม่มี request; ใส่ 15 แล้ว dblclick Save → POST 1 ครั้ง และแสดง 15 โดยไม่ reload", async () => {
     await page.evaluate(() => ((window as unknown as { __xp8a: boolean }).__xp8a = true))
     await section.getByTestId("affiliate-withdrawal-fee-edit").click()
     await expect(drawer).toBeVisible()
-    await drawer.getByTestId("affiliate-withdrawal-fee-input").fill("500")
+    await type("500")
     await drawer.getByTestId("affiliate-withdrawal-fee-save").click()
-    await expect(drawer.getByTestId("affiliate-withdrawal-fee-error")).toBeVisible()
-    await drawer.getByTestId("affiliate-withdrawal-fee-input").fill("1.234")
+    await expect(error).toHaveText(en("withdrawalFee.errors.range"))
+    // XP-N6 (กฎ 27a): ค่าติดลบได้ข้อความช่วง ไม่ใช่ข้อความรูปแบบ
+    await type("-1")
+    await expect(input).toHaveValue("-1")
     await drawer.getByTestId("affiliate-withdrawal-fee-save").click()
-    await expect(drawer.getByTestId("affiliate-withdrawal-fee-error")).toBeVisible()
+    await expect(error).toHaveText(en("withdrawalFee.errors.range"))
     expect(posts).toEqual([])
     await evidence("02-withdrawal-fee-error")
 
-    await drawer.getByTestId("affiliate-withdrawal-fee-input").fill("15")
+    await type("15")
     await drawer.getByTestId("affiliate-withdrawal-fee-save").dblclick()
     await expect(drawer).toBeHidden()
     await expect(value).toContainText("15")
@@ -91,6 +107,50 @@ test("AC-385: ตั้งค่าธรรมเนียมถอน — Not 
     expect(await page.evaluate(() => (window as unknown as { __xp8a?: boolean }).__xp8a)).toBe(true)
     const after = await request.get(`${BACKEND_URL}${SETTINGS_PATH}`, { headers: admin })
     expect((await after.json()).withdrawal_fee).toBe("15")
+  })
+
+  await step("XP-N6: พิมพ์ 1.234 → ช่องเป็น 1.23 (decimalsLimit 2) → Save ส่ง { withdrawal_fee: \"1.23\" } 1 ครั้ง และแสดง 1.23", async () => {
+    await section.getByTestId("affiliate-withdrawal-fee-edit").click()
+    await expect(drawer).toBeVisible()
+    // XP-N6 D1 (qa #870): abbreviation ของ CurrencyInput ต้องปิด — "0.1k" ต้องไม่กลายเป็น 100, "15k" ไม่เป็น 15,000
+    for (const [typed, shown] of [
+      ["0.1k", "0.1"],
+      ["15k", "15"],
+      ["1a2b", "12"],
+    ]) {
+      await type(typed)
+      await expect(input).toHaveValue(shown)
+    }
+    await type("1.234")
+    await expect(input).toHaveValue("1.23")
+    await expect(error).toHaveCount(0)
+    const saved = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === SETTINGS_PATH)
+    await drawer.getByTestId("affiliate-withdrawal-fee-save").click()
+    expect((await saved).status()).toBe(200)
+    await expect(drawer).toBeHidden()
+    await expect(value).toContainText("1.23")
+    expect(posts).toEqual([{ withdrawal_fee: "15" }, { withdrawal_fee: "1.23" }])
+    const after = await request.get(`${BACKEND_URL}${SETTINGS_PATH}`, { headers: admin })
+    expect((await after.json()).withdrawal_fee).toBe("1.23")
+  })
+
+  await step("XP-N6: POST ถูก abort → toast ข้อความ i18n (ไม่ใช่ \"Failed to fetch\") และ drawer ยังเปิด", async () => {
+    await page.route(`${BACKEND_URL}${SETTINGS_PATH}`, (route) =>
+      route.request().method() === "POST" ? route.abort() : route.fallback(),
+    )
+    await section.getByTestId("affiliate-withdrawal-fee-edit").click()
+    await expect(drawer).toBeVisible()
+    await type("20")
+    await drawer.getByTestId("affiliate-withdrawal-fee-save").click()
+    const toast = page.locator("[data-sonner-toast]")
+    await expect(toast.filter({ hasText: en("withdrawalFee.errors.saveFailed") })).toBeVisible()
+    await expect(toast.filter({ hasText: "Failed to fetch" })).toHaveCount(0)
+    expect(en("withdrawalFee.errors.saveFailed")).not.toBe("Failed to fetch")
+    await expect(drawer).toBeVisible()
+    await evidence("05-withdrawal-fee-save-failed")
+    await page.unroute(`${BACKEND_URL}${SETTINGS_PATH}`)
+    const after = await request.get(`${BACKEND_URL}${SETTINGS_PATH}`, { headers: admin })
+    expect((await after.json()).withdrawal_fee).toBe("1.23")
   })
 })
 
@@ -151,7 +211,15 @@ test("AC-385: drawer ข้อมูลรับเงิน — Bank account + 
     await field("save").click()
     await expect(drawer.getByTestId("affiliate-payout-info-error")).toHaveCount(1)
     await animationsSettled(drawer)
+    // XP-N6 (กฎ 27b): ช่องครบแต่ผิดรูปแบบ → error ใต้ช่องอย่างเดียว ไม่มี toast "Fill in all payout fields" (ตรวจหลัง animation จบ)
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: en("payoutInfo.fillAll") })).toHaveCount(0)
     await evidence("04-payout-info-promptpay-error")
+    expect(posts).toHaveLength(1)
+
+    // ช่องว่าง → toast "Fill in all payout fields" (เดิม)
+    await field("account_number").fill("")
+    await field("save").click()
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: en("payoutInfo.fillAll") })).toBeVisible()
     expect(posts).toHaveLength(1)
 
     await field("account_number").fill("081-234-5678")

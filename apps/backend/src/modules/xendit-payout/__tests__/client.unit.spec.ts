@@ -176,6 +176,30 @@ describe("AC-373 xendit-payout client", () => {
       expect(error.duplicate).toBe(true)
     })
 
+    // XP-N5 (AC-394, กฎ 24): create ใช้ idempotency key = payout id → 409 ทุกรหัส = Xendit มีรายการของ key นี้แล้ว
+    it.each([["IDEMPOTENCY_KEY_CONFLICT"], [undefined]])("409 error_code %s → duplicate (ไม่ผูก DUPLICATE_ERROR)", async (code) => {
+      fetchMock.mockResolvedValue(json(409, code ? { error_code: code, message: "x" } : { message: "x" }))
+      const error = await captureError(service().createPayout(payout()))
+      expect(error.kind).toBe("uncertain")
+      expect(error.status).toBe(409)
+      expect(error.duplicate).toBe(true)
+    })
+
+    it("409 ที่ body ไม่ใช่ JSON → duplicate", async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => {
+          throw new SyntaxError("Unexpected token")
+        },
+      } as unknown as Response)
+      const error = await captureError(service().createPayout(payout()))
+      expect(error.kind).toBe("uncertain")
+      expect(error.status).toBe(409)
+      expect(error.error_code).toBeUndefined()
+      expect(error.duplicate).toBe(true)
+    })
+
     it.each([[500], [503], [429]])("HTTP %s → ผลไม่แน่ชัด (ไม่ใช่ duplicate)", async (status) => {
       fetchMock.mockResolvedValue(json(status, { error_code: "SERVER_ERROR", message: "x" }))
       const error = await captureError(service().createPayout(payout()))
@@ -249,6 +273,17 @@ describe("AC-373 xendit-payout client", () => {
       expect(error.kind).toBe("uncertain")
       expect(error.reason).toBe("invalid_response")
       expect(error.message).not.toContain(XENDIT_ID)
+    })
+
+    it("AC-395: 2xx อื่น (201) ที่ reference_id ไม่ตรง → log status จริง (201) ไม่ใช่ 200 คงที่", async () => {
+      fetchMock.mockResolvedValue(json(201, xenditPayout({ reference_id: "affpay_OTHER" })))
+      const error = await captureError(service().createPayout(payout()))
+      expect(error.reason).toBe("invalid_response")
+      expect(error.status).toBe(201)
+      const warned = logger.warn.mock.calls.map((call) => String(call[0]))
+      expect(warned).toEqual([expect.stringContaining("xendit_payout_create_failed")])
+      expect(warned[0]).toContain("status=201")
+      expect(warned[0]).not.toContain("status=200")
     })
 
     it("network error → ผลไม่แน่ชัด", async () => {
@@ -507,6 +542,19 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
       expect(recipient.account_details.account_holder_name).toBe(`${word} ${word}`)
     })
 
+    it("AC-395: คำแรกมี emoji ZWJ จนเกิน 50 code point → given_name ≤ 50 และไม่ตัดกลาง grapheme", () => {
+      // 👨‍👩‍👧 = 1 grapheme แต่ 5 code point (ZWJ สองตัว) — 9 ตัว + "A" × 6 = 51 code point
+      const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"
+      const first = `${"A".repeat(6)}${family.repeat(9)}`
+      expect(len(first)).toBe(51)
+      const { recipient } = named(`${first} Smith`)
+      expect(len(recipient.given_name)).toBeLessThanOrEqual(50)
+      // ตัด emoji ตัวสุดท้ายทั้งตัว — ไม่มี ZWJ ห้อยท้ายหรือคนครึ่งครอบครัว
+      expect(recipient.given_name).toBe(`${"A".repeat(6)}${family.repeat(8)}`)
+      expect(recipient.surname).toBe("Smith")
+      expect(recipient.account_details.account_holder_name).toBe(`${first} Smith`)
+    })
+
     it("ชื่อไทยปกติ → given_name/surname ตามคำ", () => {
       const { recipient } = named("สมหญิง ทดสอบบัญชี")
       expect(recipient.given_name).toBe("สมหญิง")
@@ -548,5 +596,23 @@ describe("banks.ts XENDIT_TH_BANK_CODES (กฎ 7)", () => {
     expect(findXenditThBank("TH_NOPE")).toBeUndefined()
     expect(findXenditThBank("toString")).toBeUndefined()
     expect(findXenditThBank(undefined)).toBeUndefined()
+  })
+})
+
+// XP-N5 (AC-394, กฎ 24): duplicate = HTTP 409 ทุก error_code (รวมไม่มีรหัส) — ไม่ใช่ status อื่น
+describe("XenditPayoutError.duplicate", () => {
+  const make = (status: number, error_code?: string) =>
+    new XenditPayoutError("create", { kind: status === 400 ? "rejected" : "uncertain", reason: "http", status, error_code })
+
+  it.each([[undefined], ["DUPLICATE_ERROR"], ["IDEMPOTENCY_KEY_CONFLICT"], ["SOMETHING_ELSE"]])("409 + %s → true", (code) => {
+    expect(make(409, code).duplicate).toBe(true)
+  })
+
+  it.each([[400], [429], [503]])("%i → false", (status) => {
+    expect(make(status, "DUPLICATE_ERROR").duplicate).toBe(false)
+  })
+
+  it("ไม่มี HTTP status (timeout) → false", () => {
+    expect(new XenditPayoutError("create", { kind: "uncertain", reason: "timeout" }).duplicate).toBe(false)
   })
 })

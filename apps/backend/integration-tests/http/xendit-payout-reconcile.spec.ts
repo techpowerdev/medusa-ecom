@@ -339,15 +339,15 @@ medusaIntegrationTestRunner({
         expect(await getMock().findByReference(payoutId)).toHaveLength(1)
       })
 
-      it("ส่งซ้ำได้ 409 DUPLICATE_ERROR → คง processing + alert duplicate_risk, ไม่หยุดส่ง", async () => {
+      it("ส่งซ้ำได้ 409 DUPLICATE_ERROR → คง processing + alert duplicate_risk และหยุดส่งซ้ำทันที (XP-N5 กฎ 24b)", async () => {
         const { payoutId } = await seedUnconfirmed()
         await getMock().failNext({ when: "before", status: 409, error_code: "DUPLICATE_ERROR" })
 
         await job(20 * MINUTE)
 
-        expect(await payoutRow(payoutId)).toEqual(
-          expect.objectContaining({ status: "processing", xendit_payout_id: null, resend_stopped_at: null })
-        )
+        const row = await payoutRow(payoutId)
+        expect(row).toEqual(expect.objectContaining({ status: "processing", xendit_payout_id: null, failure_code: null }))
+        expect(row.resend_stopped_at).toBeTruthy()
         expect(await alertsOf(payoutId, "duplicate_risk")).toHaveLength(1)
       })
 

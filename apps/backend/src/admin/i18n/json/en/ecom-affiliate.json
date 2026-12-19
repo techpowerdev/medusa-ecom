@@ -122,7 +122,7 @@
     "clear": "Clear",
     "clearPrompt": {
       "title": "Clear payout info of {{name}}?",
-      "description": "Bank name, account name and account number are removed.",
+      "description": "The account type, bank, bank name, account name and account number are removed.",
       "confirm": "Clear"
     },
     "fillAll": "Fill in all payout fields",
@@ -131,7 +131,8 @@
       "accountNumber": "Must be 10–12 digits",
       "bankCode": "Select a bank from the list",
       "mobile": "Must be a 10-digit mobile number starting with 0",
-      "nationalId": "Must be a valid 13-digit national ID"
+      "nationalId": "Must be a valid 13-digit national ID",
+      "accountNameLength": "Must be at most 255 characters"
     },
     "accountTypes": {
       "BANK_ACCOUNT": "Bank account",
@@ -247,7 +248,10 @@
     "updated": "Withdrawal fee updated",
     "errors": {
       "format": "Enter an amount with at most 2 decimal places",
-      "range": "Must be at least 0 and less than 500"
+      "range": "Must be at least 0 and less than 500",
+      "saveFailed": "Couldn't save the withdrawal fee. Try again.",
+      "required": "Enter a withdrawal fee",
+      "number": "Enter a number, e.g. 15 or 15.50"
     }
   },
   "approvePrompt": {

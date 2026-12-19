@@ -242,16 +242,17 @@ describe("AC-389 runbook payout unconfirmed (กฎ 16b, 16c)", () => {
     expect(step1).toContain("reference_id = payout id **ก่อนเสมอ**")
   })
 
-  it("payout ที่เคยได้ 409 ห้ามใช้ not_found_at_xendit ไม่ว่ากรณีใด (กฎ 11 — Xendit มีรายการของ key แล้ว)", () => {
+  it("payout ที่เคยได้ 409 ห้ามใช้ not_found_at_xendit ไม่ว่ากรณีใด (กฎ 11, 24 — Xendit มีรายการของ key แล้ว) และโค้ดกันด้วย AFFILIATE_PAYOUT_XENDIT_CONFLICT", () => {
     const rule = lines.find((l) => l.includes("conflict_409") && l.includes("ห้ามใช้ `not_found_at_xendit` ไม่ว่ากรณีใด")) ?? ""
     expect(rule).toContain("แม้ได้ `unconfirmed` แล้ว")
+    expect(rule).toContain("`xendit_conflict_at`")
+    expect(rule).toContain("`AFFILIATE_PAYOUT_XENDIT_CONFLICT`")
     const next = lines.slice(lines.indexOf(rule) + 1, lines.indexOf(rule) + 3).join("\n")
     expect(next).toContain("Xendit support")
     expect(next).toContain("ไม่คืน entry")
-    expect(next).toContain("`xendit_payout_create_failed ref=<payout_id>`")
-    expect(next).toContain("`status=409`")
     const notFound = lines.find((l) => l.includes('{ "not_found_at_xendit": true }') && l.includes("resend_stopped_at")) ?? ""
     expect(notFound).toContain("ไม่เคยได้ 409 (`duplicate_risk:conflict_409`")
+    expect(notFound).toContain("`AFFILIATE_PAYOUT_XENDIT_CONFLICT`")
   })
 
   it("พฤติกรรมของ Xendit ที่ยังไม่ยืนยันระบุ XP-11 และแยก webhook กับรอบ job สำรอง", () => {
@@ -262,13 +263,100 @@ describe("AC-389 runbook payout unconfirmed (กฎ 16b, 16c)", () => {
     expect(approve.split(/\r?\n/)[paid + 1]).toContain("job สำรอง `xendit-payout-reconcile`")
   })
 
-  it("ถอด XENDIT_SECRET_KEY แล้ว job return ทันที (ไม่มีการตาม) และ 409 ตอนส่งซ้ำ = ส่งซ้ำทุกรอบจนเพดาน", () => {
+  it("ถอด XENDIT_SECRET_KEY แล้ว job return ทันที (ไม่มีการตาม) และ 409 = หยุดส่งซ้ำทันที (XP-N5 กฎ 24b — ไม่ใช่ส่งซ้ำทุกรอบจนเพดาน)", () => {
     const removeKey = xendit.split(/\r?\n/).find((l) => l.includes("ถอด `XENDIT_SECRET_KEY`")) ?? ""
     expect(removeKey).toContain("`xendit-payout-reconcile`")
     expect(removeKey).toContain("return ทันที")
-    const conflict = lines.find((l) => l.includes("409") && l.includes("ทุกรอบ")) ?? ""
-    expect(conflict).toContain("เพดาน")
-    expect(conflict).toContain("duplicate_risk:conflict_409")
+    const conflict = lines.find((l) => l.includes("409") && l.includes("หยุดส่งซ้ำทันที")) ?? ""
+    for (const word of ["`xendit_conflict_at`", "`resend_stopped_at`", "duplicate_risk:conflict_409", "ทุก `error_code`"]) {
+      expect(has(conflict, word)).toBe(yes(word))
+    }
+  })
+})
+
+// XP-N5 (AC-394, กฎ 24h, Q-XP-8 (ก)): runbook อ้างการกันในโค้ด แทนการค้น log; ล้าง xendit_conflict_at ใน DB ได้ทางเดียวตามขั้นที่รัดไว้ (review #868 r2)
+describe("AC-394 runbook ของ payout ที่เคยได้ 409 (กฎ 24h)", () => {
+  const conflictRow = alertRow(alerts, "XENDIT_PAYOUT_DUPLICATE_RISK", "`duplicate_risk:conflict_409`").join(" | ")
+  const runbook = unconfirmed
+  const lines = runbook.split(/\r?\n/)
+  const clearStep = section(doc, "ล้าง `xendit_conflict_at` (Q-XP-8)")
+
+  it("แถว conflict_409 และ runbook unconfirmed อ้าง AFFILIATE_PAYOUT_XENDIT_CONFLICT, xendit_conflict_at, xendit_payout_conflict_mark_failed", () => {
+    for (const word of ["`AFFILIATE_PAYOUT_XENDIT_CONFLICT`", "`xendit_conflict_at`", "ทุก `error_code`", "หยุดส่งคำสั่งซ้ำทันที"]) {
+      expect(has(conflictRow, word)).toBe(yes(word))
+    }
+    for (const word of ["`AFFILIATE_PAYOUT_XENDIT_CONFLICT`", "`xendit_conflict_at`", "`xendit_payout_conflict_mark_failed payout=<payout_id>`"]) {
+      expect(has(runbook, word)).toBe(yes(word))
+    }
+  })
+
+  it("ไม่มีคำสั่งค้น log xendit_payout_create_failed และไม่มี 'ส่งซ้ำทุกรอบ' คู่กับ 409", () => {
+    for (const body of [xendit, alerts, runbook]) {
+      expect(body).not.toContain("`xendit_payout_create_failed ref=<payout_id>`")
+      expect(body).not.toContain("xendit_payout_create_failed ref=")
+    }
+    for (const line of `${alerts}\n${runbook}`.split(/\r?\n/).filter((l) => l.includes("409"))) {
+      expect(line).not.toContain("ส่งซ้ำทุกรอบ")
+      expect(line).not.toMatch(/ส่งซ้ำ[^.;]*ทุกรอบ/)
+    }
+  })
+
+  it("alert conflict_409 มาแต่ xendit_conflict_at ว่าง (บันทึกล้ม) = ถือว่าเคย 409 ห้าม not_found และตรวจว่า payout ถูกปิด failed ไปแล้วหรือยัง", () => {
+    const markFailed = lines.find((l) => l.includes("`xendit_payout_conflict_mark_failed payout=<payout_id>`")) ?? ""
+    expect(markFailed).toContain("`xendit_conflict_at` ว่าง")
+    expect(markFailed).toContain("ถือว่าเคยได้ 409")
+    expect(markFailed).toContain("ห้าม `not_found_at_xendit`")
+    const idx = lines.indexOf(markFailed)
+    const detail = lines.slice(idx, idx + 3).join("\n")
+    expect(detail).toContain("`GET /admin/affiliate/payouts/<payout_id>`")
+    expect(detail).toContain("`failed`")
+    expect(detail).toContain("`NOT_FOUND_AT_XENDIT`")
+  })
+
+  it("ขั้นล้าง xendit_conflict_at (Q-XP-8): เฉพาะ Xendit support ยืนยันเป็นลายลักษณ์อักษร + เลขเคสใน ticket ก่อนทำ", () => {
+    expect(clearStep).not.toBe("")
+    for (const word of ["Q-XP-8", "Xendit support", "ลายลักษณ์อักษร", "เลขเคส", "ticket", "ค่าก่อนแก้", "ค่าหลังแก้", "ทีละแถว"]) {
+      expect(has(clearStep, word)).toBe(yes(word))
+    }
+    // ticket ก่อน SQL
+    expect(clearStep.indexOf("เลขเคส")).toBeLessThan(clearStep.indexOf("UPDATE affiliate_payout"))
+    // runbook unconfirmed ชี้มาที่ขั้นนี้
+    expect(runbook).toContain("ล้าง `xendit_conflict_at` (Q-XP-8)")
+  })
+
+  it("SQL รัดตาม review #868 r2: WHERE ครบทุกเงื่อนไข, SET เฉพาะ xendit_conflict_at, ต้องได้ UPDATE 1 (0 = หยุดตรวจใหม่)", () => {
+    const sql = clearStep.match(/```sql\n([\s\S]*?)```/)?.[1] ?? ""
+    const statement = sql.replace(/--[^\n]*/g, "").replace(/\s+/g, " ")
+    expect(statement).toContain("UPDATE affiliate_payout SET xendit_conflict_at = NULL WHERE")
+    for (const cond of [
+      "id = '<payout_id>'",
+      "method = 'xendit'",
+      "status = 'processing'",
+      "xendit_payout_id IS NULL",
+      "xendit_conflict_at IS NOT NULL",
+      "resend_stopped_at IS NOT NULL",
+    ]) {
+      expect(has(statement, cond)).toBe(yes(cond))
+    }
+    // SET มีแค่ column เดียว
+    expect(statement).toMatch(/SET xendit_conflict_at = NULL WHERE/)
+    expect(statement).toMatch(/BEGIN;[\s\S]*COMMIT;/)
+    expect(clearStep).toContain("`UPDATE 1`")
+    expect(clearStep).toMatch(/`UPDATE 0`[^\n]*(ROLLBACK)[^\n]*หยุด/)
+  })
+
+  it("ห้ามล้าง resend_stopped_at และห้ามแก้ column อื่น — ไม่มี SQL ใดใน production.md ตั้ง resend_stopped_at หรือ xendit_conflict_at นอกขั้นนี้", () => {
+    expect(clearStep).toContain("**ห้ามล้าง `resend_stopped_at`**")
+    expect(doc).not.toMatch(/SET[^;]*resend_stopped_at\s*=/i)
+    const setsConflict = doc.match(/SET\s+xendit_conflict_at\s*=\s*NULL/gi) ?? []
+    expect(setsConflict).toHaveLength(1)
+  })
+
+  it("ยืนยันด้วย GET /admin/affiliate/payouts/:id หลังล้างก่อนใช้ not_found", () => {
+    const verify = clearStep.indexOf("`GET /admin/affiliate/payouts/<payout_id>`", clearStep.indexOf("UPDATE affiliate_payout"))
+    const notFound = clearStep.indexOf('{ "not_found_at_xendit": true }')
+    expect(verify).toBeGreaterThan(0)
+    expect(notFound).toBeGreaterThan(verify)
   })
 })
 
@@ -304,5 +392,29 @@ describe("AC-389 go-live (กฎ 20, 21)", () => {
       XENDIT_WEBHOOK_TOKEN: "token-from-env",
     })
     expect(failures.filter((f) => f.includes("ค่าธรรมเนียมถอน"))).toHaveLength(1)
+  })
+})
+
+// XP-N3 (spec 12 AC-395, กฎ 22): แก้ค่าธรรมเนียมใน DB ตรง (ไม่ใช่ทางปกติ) ต้องแก้ทั้งสองคอลัมน์ — ระบบอ่าน raw ก่อน
+describe("AC-395 runbook แก้ค่าธรรมเนียมใน DB ตรง", () => {
+  const dbFix = section(doc, "แก้ค่าธรรมเนียมใน DB ตรง (ไม่ใช่ทางปกติ)")
+
+  it("เป็นหัวข้อย่อยของการตั้งค่าธรรมเนียม และบอกว่าทางปกติคือหน้า admin", () => {
+    expect(dbFix).not.toBe("")
+    expect(fee).toContain(dbFix.trim())
+    expect(has(dbFix, "หน้า admin")).toBe(yes("หน้า admin"))
+  })
+
+  it("SQL แก้ทั้ง withdrawal_fee และ raw_withdrawal_fee ใน UPDATE เดียว", () => {
+    const sql = dbFix.match(/UPDATE affiliate_setting[^;]*;/)?.[0] ?? ""
+    expect(sql).toMatch(/SET withdrawal_fee = /)
+    expect(sql).toMatch(/raw_withdrawal_fee = '\{"value":"[^"]+","precision":20\}'::jsonb/)
+    expect(sql).toContain("scope = 'global'")
+    expect(dbFix).toContain("`withdrawal_fee`")
+    expect(dbFix).toContain("`raw_withdrawal_fee`")
+  })
+
+  it("ไม่เหลือข้อความ \"ห้ามแก้ DB ตรง\" ที่ขัดกับ runbook", () => {
+    expect(fee).not.toContain("ห้ามแก้ DB ตรง")
   })
 })
