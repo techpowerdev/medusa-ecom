@@ -251,7 +251,7 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
 8. log ของ server/worker ช่วงทดสอบไม่มี id_token, OTP, อีเมล หรือชื่อ LINE (กฎ 6)
 
 ## Xendit payout
-affiliate กดขอถอนค่าคอมเองใน portal → แอดมินอนุมัติในหน้า admin → โอนเข้าบัญชีธนาคาร/พร้อมเพย์ของ affiliate ผ่าน Xendit Payouts v3 → webhook/job ยืนยันผลแล้ว payout เป็น `paid`
+affiliate กดขอถอนค่าคอมเองใน portal → แอดมินอนุมัติในหน้า admin → โอนเข้าบัญชีธนาคารของ affiliate ผ่าน Xendit Payouts v3 (ไม่รับพร้อมเพย์ — spec 12 กฎ 41) → webhook/job ยืนยันผลแล้ว payout เป็น `paid`
 (spec 12, ADR-050); ทาง manual เดิม (สร้าง payout `draft` + Mark paid) ใช้ได้ตามเดิมเสมอ
 ไม่ตั้ง `XENDIT_SECRET_KEY` = ไม่มี module `xendit_payout`: portal ซ่อนการ์ดถอน, ขอถอน/อนุมัติได้ 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE`, webhook ตอบ 401 (กฎ 19)
 **ถอด `XENDIT_SECRET_KEY` ขณะยังมี payout `processing`** = job `xendit-payout-reconcile` return ทันทีทุกรอบ (ไม่มีการตาม/ส่งซ้ำ/alert `stuck`) และ webhook ตอบ 401 จน Xendit เลิกส่งซ้ำ (retry 6 ครั้งใน 24 ชม. ตามเอกสาร Xendit — ยืนยันใน XP-11)
@@ -299,8 +299,8 @@ UPDATE affiliate_setting SET withdrawal_fee = 15, raw_withdrawal_fee = '{"value"
 (UPDATE ไม่สร้างแถว) — payout ที่ขอแล้วยังใช้ค่าที่ snapshot ไว้เหมือนทางปกติ
 
 ### อนุมัติ/ปฏิเสธคำขอถอน
-ก่อนมีคำขอ: affiliate ต้องมีข้อมูลรับเงินที่พร้อมโอน — admin → Affiliate → แท็บ Affiliates → แถวของ affiliate → Payout info → เลือก Account type
-(Bank account + Bank (for Xendit transfers) + เลขบัญชี 10–12 หลัก / PromptPay mobile `0` + 9 หลัก / PromptPay national ID 13 หลัก) + ชื่อบัญชี (กฎ 7);
+ก่อนมีคำขอ: affiliate ต้องมีข้อมูลรับเงินที่พร้อมโอน — admin → Affiliate → แท็บ Affiliates → แถวของ affiliate → Payout info → เลือก
+Bank (for Xendit transfers) + เลขบัญชี 10–12 หลัก + ชื่อบัญชี (กฎ 7 — บัญชีธนาคารอย่างเดียว, กฎ 41);
 ข้อมูลเดิมที่ไม่มีธนาคารสำหรับ Xendit = ไม่พร้อม (portal บอกให้ติดต่อร้าน — ทาง manual ยังใช้ได้)
 1. admin → Affiliate → แท็บ Payouts → แถวสถานะ `requested` → เมนูของแถว → "Approve & transfer" → prompt แสดงยอดสุทธิ + ปลายทางแบบ mask (4 ตัวท้าย) → ยืนยัน
    - สำเร็จ = payout `processing` (ส่งคำสั่งโอนแล้ว) → webhook เปลี่ยนเป็น `paid` เองทันทีที่ Xendit แจ้งผล (ETA การโอนของ Xendit ~15 นาที — ยืนยันใน XP-11);

@@ -107,23 +107,26 @@ describe("ปลายทางแบบ mask (กฎ 17)", () => {
   })
 
   // XP-N10 กฎ 34 (qa #879 N1): "••••" กับ 4 ตัวท้ายคั่นด้วย U+00A0 — prompt ภาษา en ชื่อธนาคารยาวไม่ตัดแยกบรรทัด
-  it("AC-408: destinationLabel: ธนาคารตามภาษา + ••••NBSP 4 ตัวท้าย, PromptPay ตามชนิด, null → ไม่มีข้อมูล", async () => {
+  // XP-N18 (กฎ 41d, 41g): ไม่มีแขนง PromptPay — snapshot เก่าที่ไม่ใช่บัญชีธนาคาร/ไม่รู้จักธนาคาร = ไม่มีข้อมูลที่โอนได้
+  it("AC-408/AC-427: destinationLabel: ธนาคารตามภาษา + ••••NBSP 4 ตัวท้าย, ไม่ใช่ธนาคาร/null → ไม่มีข้อมูล", async () => {
     const NBSP = String.fromCharCode(0xa0)
-    const labels = [
-      destinationLabel(bank),
-      destinationLabel({ account_type: "MOBILE_NO", account_last4: "5678", account_name: "Ann" }),
-      destinationLabel({ account_type: "NATIONAL_ID", account_last4: "9012", account_name: "Ann" }),
-    ]
-    expect(labels).toEqual([
-      `Kasikornbank ••••${NBSP}1234`,
-      `PromptPay mobile ••••${NBSP}5678`,
-      `PromptPay national ID ••••${NBSP}9012`,
-    ])
+    const labels = [destinationLabel(bank), destinationLabel({ ...bank, bank_code: "TH_SCB", account_last4: "5678" })]
+    expect(labels).toEqual([`Kasikornbank ••••${NBSP}1234`, `Siam Commercial Bank ••••${NBSP}5678`])
+    for (const legacy of [
+      { account_type: "MOBILE_NO", account_last4: "5678", account_name: "Ann" },
+      { account_type: "NATIONAL_ID", account_last4: "9012", account_name: "Ann" },
+      { ...bank, bank_code: "TH_XXX" },
+    ]) {
+      expect(destinationLabel(legacy)).toBe("No payout info ready for transfer")
+    }
     expect(destinationLabel(null)).toBe("No payout info ready for transfer")
     await getI18n().changeLanguage("th")
     labels.push(destinationLabel(bank))
-    expect(labels[3]).toBe(`กสิกรไทย ••••${NBSP}1234`)
+    expect(labels[2]).toBe(`กสิกรไทย ••••${NBSP}1234`)
     for (const label of labels) expect(label).not.toMatch(/•••• \d/)
+    expect(destinationLabel({ account_type: "MOBILE_NO", account_last4: "5678", account_name: "Ann" })).toBe(
+      destinationLabel(null)
+    )
     expect(destinationLabel(null)).toMatch(THAI)
   })
 })
