@@ -32,6 +32,8 @@ const params = Promise.resolve({ countryCode: "th" })
 const mockApi = (byUrl: Record<string, unknown>) =>
   fetchMock.mockImplementation(async (url: string) => {
     if (url === "/affiliate/me") return { affiliate: ann }
+    // XP-9: หน้า Payouts ดึงยอดถอนได้ด้วย — ปิดการถอน (ไม่ render การ์ด) ให้ test เดิมตรวจเฉพาะรายการ
+    if (url === "/affiliate/me/withdrawable") return { enabled: false }
     if (url in byUrl) return byUrl[url]
     throw new Error(`unexpected ${url}`)
   })

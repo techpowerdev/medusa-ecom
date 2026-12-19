@@ -24,3 +24,38 @@ export const AFFILIATE_PAYOUT_NOT_MANUAL = "AFFILIATE_PAYOUT_NOT_MANUAL"
 export const AFFILIATE_PAYOUT_NOT_MANUAL_MESSAGE = "Only manual draft payouts can be marked paid or cancelled"
 // กฎ 9: approve/reject ได้เฉพาะ payout xendit สถานะ `requested`
 export const AFFILIATE_PAYOUT_NOT_REQUESTED = "AFFILIATE_PAYOUT_NOT_REQUESTED"
+
+// spec 12 (XP-5a) — 400 INVALID_DATA
+// กฎ 9: affiliate ต้องยัง active ตอนอนุมัติ (ไม่งั้นแอดมิน Reject)
+export const AFFILIATE_NOT_ACTIVE = "AFFILIATE_NOT_ACTIVE"
+// กฎ 11: Xendit ปฏิเสธถาวร (HTTP 400/401/403/404 หรือแปลง request ไม่ได้) — payout กลับ requested
+export const XENDIT_PAYOUT_REJECTED = "XENDIT_PAYOUT_REJECTED"
+
+// spec 12 (XP-7) — 400 INVALID_DATA
+// กฎ 16c: resolve ได้เฉพาะ processing + ไม่มี xendit_payout_id + (เลยเพดานส่งซ้ำ หรือ resend_stopped_at ตั้งแล้ว)
+export const AFFILIATE_PAYOUT_NOT_RESOLVABLE = "AFFILIATE_PAYOUT_NOT_RESOLVABLE"
+// กฎ 13b, 16c: รายการของ Xendit ที่แอดมินระบุไม่ตรง reference/ยอด/สกุล หรือไม่มีที่ Xendit
+export const XENDIT_PAYOUT_MISMATCH = "XENDIT_PAYOUT_MISMATCH"
+// กฎ 16c: แอดมินยืนยันว่าไม่มีรายการใน dashboard ของ Xendit
+export const NOT_FOUND_AT_XENDIT = "NOT_FOUND_AT_XENDIT"
+
+// XP-8b (ADR-028): ข้อความคงที่ที่ workflow approve/reject throw คู่กับรหัส — workflow ใช้ constant เหล่านี้ตรงๆ
+export const XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX = "Xendit rejected the payout: "
+export const PAYOUT_NOT_APPROVABLE_MESSAGE = "Only requested withdrawals can be approved"
+export const PAYOUT_NOT_REJECTABLE_MESSAGE = "Only requested withdrawals can be rejected"
+export const AFFILIATE_NOT_ACTIVE_MESSAGE = "Affiliate is not active"
+export const AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE = "Payout information is not ready for transfer"
+export const AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE = "Withdrawals are not available"
+
+/**
+ * FetchError ของ JS SDK 2.23.1 เก็บเฉพาะ `message` (ไม่มี `code` ของ body) หน้า admin จึงหารหัสจากข้อความ (ตารางนี้) แล้วแสดงข้อความ i18n ตามรหัส
+ * `prefix` = ข้อความขึ้นต้น ตามด้วยรหัสของ Xendit
+ */
+export const PAYOUT_ACTION_ERROR_MESSAGES: readonly { code: string; message: string; prefix?: boolean }[] = [
+  { code: XENDIT_PAYOUT_REJECTED, message: XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX, prefix: true },
+  { code: AFFILIATE_PAYOUT_NOT_REQUESTED, message: PAYOUT_NOT_APPROVABLE_MESSAGE },
+  { code: AFFILIATE_PAYOUT_NOT_REQUESTED, message: PAYOUT_NOT_REJECTABLE_MESSAGE },
+  { code: AFFILIATE_NOT_ACTIVE, message: AFFILIATE_NOT_ACTIVE_MESSAGE },
+  { code: AFFILIATE_PAYOUT_INFO_REQUIRED, message: AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE },
+  { code: AFFILIATE_WITHDRAWAL_UNAVAILABLE, message: AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE },
+]

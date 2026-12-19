@@ -63,14 +63,15 @@ affiliate ถอนค่าคอมเอง → แอดมินอนุ�
 | XP-3b | ค่าธรรมเนียมถอน: ตาราง `affiliate_setting` (แถวเดียว) + admin API | XP-3 | — | ☑ |
 | XP-4 | portal API ยอดถอนได้ + ขอถอน | XP-3, XP-3b | — | ☑ |
 | XP-N1 | `payout_info` ของ admin update แทนที่ทั้งก้อน (ไม่ merge) — follow-up จาก XP-8a | — (ก่อน XP-5a) | — | ☑ |
-| XP-5a | อนุมัติ + ส่งโอน | XP-1, XP-2, XP-4, XP-N1 | — | ☐ |
+| XP-5a | อนุมัติ + ส่งโอน | XP-1, XP-2, XP-4, XP-N1 | — | ☑ |
 | XP-5b | ปฏิเสธ + กัน mark paid/cancel ของ xendit | XP-4 (∥ XP-5a) | — | ☑ |
-| XP-6a | webhook + state machine (ผูก id ไม่ส่ง create) | XP-5a | — | ☐ |
-| XP-6b | ops alert + reversed + PII spy | XP-6a | — | ☐ |
-| XP-7 | job กู้ + ส่งซ้ำมีเพดาน 1 ชม. + resolve | XP-6b | — | ☐ |
+| XP-6a | webhook + state machine (ผูก id ไม่ส่ง create) | XP-5a | — | ☑ |
+| XP-6b | ops alert + reversed + PII spy | XP-6a | — | ☑ |
+| XP-7 | job กู้ + ส่งซ้ำมีเพดาน 1 ชม. + resolve | XP-6b | — | ☑ |
 | XP-8a | admin ค่าธรรมเนียม + drawer ข้อมูลรับเงิน | XP-3, XP-3b | ✓ | ☑ |
-| XP-8b | admin ตาราง Payouts Approve/Reject + mock ใน CI e2e | XP-5a, XP-5b | ✓ | ☐ |
-| XP-9 | portal การ์ดถอน + สถานะไทย | XP-4, XP-6a, XP-8b | ✓ | ☐ |
+| XP-8b | admin ตาราง Payouts Approve/Reject + mock ใน CI e2e | XP-5a, XP-5b | ✓ | ☑ |
+| XP-9 | portal การ์ดถอน + สถานะไทย | XP-4, XP-6a, XP-8b | ✓ | ☑ |
+| XP-N2 | e2e AC-387 ข้อย่อย approve/webhook จริง แทนการตั้งสถานะใน DB — follow-up จาก XP-9 (#857) | XP-6a, XP-8b | ✓ | ☐ |
 | XP-10 | `production.md` Xendit + runbook resolve + go-live ข้อใหม่ | XP-7, XP-3b | — | ☐ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop) | XP-1..10, Q-XP-1 | ✓ | ☐ |
 

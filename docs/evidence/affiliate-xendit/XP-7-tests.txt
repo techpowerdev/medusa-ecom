@@ -1,0 +1,114 @@
+# XP-7 (spec 12 AC-384; กฎ 12c, 15, 16, 16b, 16c; ADR-050 D5) — 2026-12-19, feat/XP-7-reconcile (stack บน #859 XP-6b → #855 → #854)
+# เลขบัญชี/ชื่อบัญชีในไฟล์ test เป็นค่าปลอม; ไม่มีค่าเหล่านั้นในไฟล์นี้ (กฎ 17)
+
+## RED (ก่อนเขียนโค้ด — stub ว่าง) — unit resend-xendit-payout.unit.spec.ts
+Tests:       11 failed, 11 total
+
+## RED — integration xendit-payout-reconcile.spec.ts (job stub ว่าง, ไม่มี route resolve)
+      ✕ AC-384 (1): processing มี id + mock SUCCEEDED → paid ด้วย GET อย่างเดียว (create เพิ่ม 0) (356 ms)
+      ✓ AC-384 (4): updated_at ไม่ถึง 10 นาที → ไม่แตะ (ไม่ GET/ไม่ create) (466 ms)
+      ✓ AC-384 (5): lock ของ payout ถูกถือ → ข้ามและจบ < 10 วิ, payout ไม่เปลี่ยน (246 ms)
+      ✕ AC-384 (6): processing อายุ > 48 ชม. → alert stuck 1 ครั้งต่อ payout (รันซ้ำไม่เพิ่ม) (269 ms)
+      ✕ AC-384 (2): ไม่มี id, approved_at 30 นาทีก่อน → ส่งซ้ำด้วย key/body เดิม (mock มี 1 รายการ) แล้วได้ id + สถานะตาม mock (273 ms)
+      ✕ AC-384 (3): ไม่มี id, approved_at 2 ชม.ก่อน → create เพิ่ม 0, processing + resend_stopped_at + alert unconfirmed 1 ครั้ง (รันซ้ำไม่เพิ่ม) (236 ms)
+      ✕ ผลไม่แน่ชัดอีก (503 ก่อนบันทึก) → คง processing ไม่หยุด แล้วรอบถัดไปส่งซ้ำได้ id (236 ms)
+      ✕ ส่งซ้ำได้ 409 DUPLICATE_ERROR → คง processing + alert duplicate_risk, ไม่หยุดส่ง (197 ms)
+      ✕ AC-384: ส่งซ้ำได้ 400 → failed + failure_code = XENDIT_<error_code> และ entry คืน (284 ms)
+      ✕ AC-384 (8): ส่งซ้ำได้ 401 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (316 ms)
+      ✕ AC-384 (8): ส่งซ้ำได้ 403 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (251 ms)
+      ✕ AC-384 (8): ส่งซ้ำได้ 404 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (184 ms)
+      ✕ AC-384 (8): payout ที่ถูกหยุดด้วย 403 → resolve { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET (create เพิ่ม 0) (165 ms)
+      ✕ AC-384 (7): รายการที่เลยเพดาน → { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET, create เพิ่ม 0 (168 ms)
+      ✕ AC-384 (7): id ของรายการที่ reference ไม่ตรง → 400 XENDIT_PAYOUT_MISMATCH และ payout ไม่เปลี่ยน; id ที่ Xendit ไม่มี → 400 XENDIT_PAYOUT_MISMATCH (205 ms)
+      ✕ AC-384 (7): { not_found_at_xendit: true } → failed + NOT_FOUND_AT_XENDIT และ entry ถอนใหม่ได้ (183 ms)
+      ✕ เลยเพดานแม้ resend_stopped_at ยังว่าง (job ยังไม่รัน) → resolve ได้ (189 ms)
+      ✕ AC-384 (7): ยังในเพดาน + resend_stopped_at ว่าง หรือมี id แล้ว หรือไม่ใช่ processing → 400 AFFILIATE_PAYOUT_NOT_RESOLVABLE (224 ms)
+      ✕ body ต้องเป็นอย่างใดอย่างหนึ่งเท่านั้น (.strict()) และต้องเป็น admin (195 ms)
+Tests:       17 failed, 2 passed, 19 total
+
+## GREEN — integration xendit-payout-reconcile.spec.ts (หลัง merge origin/feat/XP-6b-alerts a1357f18)
+      ✓ AC-384 (1): processing มี id + mock SUCCEEDED → paid ด้วย GET อย่างเดียว (create เพิ่ม 0) (411 ms)
+      ✓ AC-384 (4): updated_at ไม่ถึง 10 นาที → ไม่แตะ (ไม่ GET/ไม่ create) (336 ms)
+      ✓ AC-384 (5): lock ของ payout ถูกถือ → ข้ามและจบ < 10 วิ, payout ไม่เปลี่ยน (5393 ms)
+      ✓ AC-384 (6): processing อายุ > 48 ชม. → alert stuck 1 ครั้งต่อ payout (รันซ้ำไม่เพิ่ม) (261 ms)
+      ✓ AC-384 (2): ไม่มี id, approved_at 30 นาทีก่อน → ส่งซ้ำด้วย key/body เดิม (mock มี 1 รายการ) แล้วได้ id + สถานะตาม mock (233 ms)
+      ✓ AC-384 (3): ไม่มี id, approved_at 2 ชม.ก่อน → create เพิ่ม 0, processing + resend_stopped_at + alert unconfirmed 1 ครั้ง (รันซ้ำไม่เพิ่ม) (238 ms)
+      ✓ job สองรอบซ้อนกัน (สอง instance) → ส่งซ้ำครั้งเดียว (lock ต่อ payout + ตรวจใต้ lock) (532 ms)
+      ✓ ผลไม่แน่ชัดอีก (503 ก่อนบันทึก) → คง processing ไม่หยุด แล้วรอบถัดไปส่งซ้ำได้ id (279 ms)
+      ✓ ส่งซ้ำได้ 409 DUPLICATE_ERROR → คง processing + alert duplicate_risk, ไม่หยุดส่ง (225 ms)
+      ✓ AC-384: ส่งซ้ำได้ 400 → failed + failure_code = XENDIT_<error_code> และ entry คืน (234 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 401 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (233 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 403 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (229 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 404 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (239 ms)
+      ✓ AC-384 (8): payout ที่ถูกหยุดด้วย 403 → resolve { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET (create เพิ่ม 0) (217 ms)
+      ✓ AC-384 (7): รายการที่เลยเพดาน → { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET, create เพิ่ม 0 (222 ms)
+      ✓ AC-384 (7): id ของรายการที่ reference ไม่ตรง → 400 XENDIT_PAYOUT_MISMATCH และ payout ไม่เปลี่ยน; id ที่ Xendit ไม่มี → 400 XENDIT_PAYOUT_MISMATCH (263 ms)
+      ✓ AC-384 (7): { not_found_at_xendit: true } → failed + NOT_FOUND_AT_XENDIT และ entry ถอนใหม่ได้ (226 ms)
+      ✓ เลยเพดานแม้ resend_stopped_at ยังว่าง (job ยังไม่รัน) → resolve ได้ (197 ms)
+      ✓ AC-384 (7): ยังในเพดาน + resend_stopped_at ว่าง หรือมี id แล้ว หรือไม่ใช่ processing → 400 AFFILIATE_PAYOUT_NOT_RESOLVABLE (275 ms)
+      ✓ body ต้องเป็นอย่างใดอย่างหนึ่งเท่านั้น (.strict()) และต้องเป็น admin (225 ms)
+Tests:       20 passed, 20 total
+
+## mutation A: ส่ง create ซ้ำนอกเพดาน (XENDIT_RESEND_WINDOW_MS × 100 ใน canResendXenditPayout) → test ล้ม
+      ✕ AC-384 (3): ไม่มี id, approved_at 2 ชม.ก่อน → create เพิ่ม 0, processing + resend_stopped_at + alert unconfirmed 1 ครั้ง (รันซ้ำไม่เพิ่ม) (193 ms)
+      ✕ AC-384 (7): รายการที่เลยเพดาน → { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET, create เพิ่ม 0 (209 ms)
+      ✕ AC-384 (7): id ของรายการที่ reference ไม่ตรง → 400 XENDIT_PAYOUT_MISMATCH และ payout ไม่เปลี่ยน; id ที่ Xendit ไม่มี → 400 XENDIT_PAYOUT_MISMATCH (242 ms)
+      ✕ AC-384 (7): { not_found_at_xendit: true } → failed + NOT_FOUND_AT_XENDIT และ entry ถอนใหม่ได้ (203 ms)
+      ✕ เลยเพดานแม้ resend_stopped_at ยังว่าง (job ยังไม่รัน) → resolve ได้ (205 ms)
+Tests:       5 failed, 15 passed, 20 total
+    ✕ ส่งซ้ำได้เฉพาะ now − approved_at < 1 ชม. และ resend_stopped_at ว่าง (1 ms)
+    ✕ processing + xendit + ไม่มี id + (เลยเพดาน หรือ resend_stopped_at ตั้งแล้ว) (1 ms)
+Tests:       2 failed, 9 passed, 11 total
+
+## mutation B: ส่งซ้ำได้ 404 → failed (decideResend) → test ล้ม
+      ✕ AC-384 (8): ส่งซ้ำได้ 404 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (212 ms)
+Tests:       1 failed, 19 passed, 20 total
+    ✕ 404 → ห้าม failed: หยุดส่งซ้ำ + unconfirmed (1 ms)
+Tests:       1 failed, 10 passed, 11 total
+
+## regression — integration ไฟล์ที่ใช้ sendXenditPayoutStep / apply-xendit-payout-status (ทีละไฟล์)
+affiliate-withdrawal-approve.spec.ts: Tests:       13 passed, 13 total
+xendit-payout-webhook.spec.ts: Tests:       20 passed, 20 total
+
+## unit backend ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 170 passed, 170 total
+Tests:       3404 passed, 3404 total
+
+## lint + typecheck + build: pnpm lint (0 errors), pnpm typecheck ผ่าน, pnpm --filter backend build ผ่าน
+
+## แก้ตาม review #861 (REQUEST CHANGES) — 2026-12-19
+### RED บนโค้ดเดิม — integration (-t "review #861")
+      ✕ review #861: เพดานตัดสินด้วยเวลาตอนตรวจใต้ lock ไม่ใช่เวลาต้นรอบ — รายการแรกช้าจนรายการที่สองเลยเพดานกลางรอบ → หยุดด้วย window, create เพิ่ม 0 (2274 ms)
+      ✕ review #861: เลยเพดานแต่ resend_stopped_at ยังว่าง (job ยังไม่หยุด) → not_found 400 NOT_RESOLVABLE; { xendit_payout_id } ยังผูกได้ (795 ms)
+      ✕ review #861: GET ของ id ที่แอดมินระบุได้ 401/403/5xx → ไม่ตอบ XENDIT_PAYOUT_MISMATCH (key/ระบบเสีย ไม่ใช่ id ผิด) และ payout ไม่เปลี่ยน (274 ms)
+Tests:       3 failed, 19 skipped, 22 total
+### RED บนโค้ดเดิม — unit isXenditPayoutResolvable not_found: 1 failed, 11 passed, 12 total
+### GREEN — integration xendit-payout-reconcile.spec.ts
+      ✓ AC-384 (1): processing มี id + mock SUCCEEDED → paid ด้วย GET อย่างเดียว (create เพิ่ม 0) (593 ms)
+      ✓ AC-384 (4): updated_at ไม่ถึง 10 นาที → ไม่แตะ (ไม่ GET/ไม่ create) (405 ms)
+      ✓ AC-384 (5): lock ของ payout ถูกถือ → ข้ามและจบ < 10 วิ, payout ไม่เปลี่ยน (5572 ms)
+      ✓ AC-384 (6): processing อายุ > 48 ชม. → alert stuck 1 ครั้งต่อ payout (รันซ้ำไม่เพิ่ม) (718 ms)
+      ✓ AC-384 (2): ไม่มี id, approved_at 30 นาทีก่อน → ส่งซ้ำด้วย key/body เดิม (mock มี 1 รายการ) แล้วได้ id + สถานะตาม mock (439 ms)
+      ✓ AC-384 (3): ไม่มี id, approved_at 2 ชม.ก่อน → create เพิ่ม 0, processing + resend_stopped_at + alert unconfirmed 1 ครั้ง (รันซ้ำไม่เพิ่ม) (288 ms)
+      ✓ job สองรอบซ้อนกัน (สอง instance) → ส่งซ้ำครั้งเดียว (lock ต่อ payout + ตรวจใต้ lock) (516 ms)
+      ✓ review #861: เพดานตัดสินด้วยเวลาตอนตรวจใต้ lock ไม่ใช่เวลาต้นรอบ — รายการแรกช้าจนรายการที่สองเลยเพดานกลางรอบ → หยุดด้วย window, create เพิ่ม 0 (1834 ms)
+      ✓ ผลไม่แน่ชัดอีก (503 ก่อนบันทึก) → คง processing ไม่หยุด แล้วรอบถัดไปส่งซ้ำได้ id (616 ms)
+      ✓ ส่งซ้ำได้ 409 DUPLICATE_ERROR → คง processing + alert duplicate_risk, ไม่หยุดส่ง (282 ms)
+      ✓ AC-384: ส่งซ้ำได้ 400 → failed + failure_code = XENDIT_<error_code> และ entry คืน (209 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 401 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (390 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 403 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (336 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 404 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (299 ms)
+      ✓ AC-384 (8): payout ที่ถูกหยุดด้วย 403 → resolve { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET (create เพิ่ม 0) (284 ms)
+      ✓ AC-384 (7): รายการที่เลยเพดาน → { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET, create เพิ่ม 0 (329 ms)
+      ✓ AC-384 (7): id ของรายการที่ reference ไม่ตรง → 400 XENDIT_PAYOUT_MISMATCH และ payout ไม่เปลี่ยน; id ที่ Xendit ไม่มี → 400 XENDIT_PAYOUT_MISMATCH (376 ms)
+      ✓ AC-384 (7): { not_found_at_xendit: true } → failed + NOT_FOUND_AT_XENDIT และ entry ถอนใหม่ได้ (371 ms)
+      ✓ review #861: เลยเพดานแต่ resend_stopped_at ยังว่าง (job ยังไม่หยุด) → not_found 400 NOT_RESOLVABLE; { xendit_payout_id } ยังผูกได้ (451 ms)
+      ✓ review #861: GET ของ id ที่แอดมินระบุได้ 401/403/5xx → ไม่ตอบ XENDIT_PAYOUT_MISMATCH (key/ระบบเสีย ไม่ใช่ id ผิด) และ payout ไม่เปลี่ยน (326 ms)
+      ✓ AC-384 (7): ยังในเพดาน + resend_stopped_at ว่าง หรือมี id แล้ว หรือไม่ใช่ processing → 400 AFFILIATE_PAYOUT_NOT_RESOLVABLE (461 ms)
+      ✓ body ต้องเป็นอย่างใดอย่างหนึ่งเท่านั้น (.strict()) และต้องเป็น admin (346 ms)
+Tests:       22 passed, 22 total
+### GREEN — unit resend-xendit-payout.unit.spec.ts: 12 passed, 12 total
+### unit backend ทั้งชุด
+Test Suites: 170 passed, 170 total
+Tests:       3405 passed, 3405 total
+### lint (0 errors) + typecheck ผ่าน

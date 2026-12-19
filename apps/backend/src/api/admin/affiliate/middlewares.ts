@@ -6,6 +6,7 @@ import {
 import { tiebreakById } from "../../../lib/tiebreak-by-id"
 import {
   AdminAffiliateSummaryParams,
+  AdminApprovePayout,
   AdminCreateAffiliateProgram,
   AdminCreatePayout,
   AdminGetAffiliateParams,
@@ -15,6 +16,7 @@ import {
   AdminListPayouts,
   AdminMarkPayoutPaid,
   AdminRejectPayout,
+  AdminResolvePayout,
   AdminUpdateAffiliate,
   AdminUpdateAffiliateSettings,
   AdminUpdateAffiliateProgram,
@@ -154,8 +156,18 @@ export const adminAffiliateMiddlewares: MiddlewareRoute[] = [
   },
   {
     method: ["POST"],
+    matcher: "/admin/affiliate/payouts/:id/approve",
+    middlewares: [validateAndTransformBody(AdminApprovePayout), retrieve(PAYOUT_FIELDS)],
+  },
+  {
+    method: ["POST"],
     matcher: "/admin/affiliate/payouts/:id/reject",
     middlewares: [validateAndTransformBody(AdminRejectPayout), retrieve(PAYOUT_FIELDS)],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/affiliate/payouts/:id/resolve",
+    middlewares: [validateAndTransformBody(AdminResolvePayout), retrieve(PAYOUT_FIELDS)],
   },
   {
     method: ["POST"],

@@ -1,0 +1,216 @@
+// @vitest-environment jsdom
+import { act } from "react"
+import { createRoot, type Root } from "react-dom/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import type { PortalPayout, PortalWithdrawable } from "@lib/data/affiliate-portal"
+
+// XP-9 (spec 12 กฎ 3–6, 14; AC-387, AC-388): การ์ดถอนของ portal — render component จริง (Card/AlertDialog ของ shadcn จริง)
+// mock เฉพาะ server action + router
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const requestAffiliateWithdrawal = vi.fn()
+const refresh = vi.fn()
+vi.mock("@lib/data/affiliate-portal", () => ({
+  requestAffiliateWithdrawal: (...a: unknown[]) => requestAffiliateWithdrawal(...a),
+}))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
+
+import WithdrawCard from "./index"
+import { decimalLessThan, payoutFailureMessage, payoutStatusLabel, WITHDRAW_ERROR_MESSAGES } from "./messages"
+
+const THAI = /[฀-๿]/
+
+let container: HTMLDivElement
+let root: Root
+
+beforeEach(() => {
+  requestAffiliateWithdrawal.mockReset()
+  refresh.mockReset()
+  container = document.createElement("div")
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
+// AlertDialog render ผ่าน portal ที่ document.body
+const byTestId = (id: string) => document.body.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
+const text = (id: string) => byTestId(id)?.textContent?.trim()
+
+const quote = (over: Partial<PortalWithdrawable> = {}): PortalWithdrawable => ({
+  enabled: true,
+  amount: "530",
+  fee: "15",
+  net_amount: "515",
+  currency_code: "thb",
+  minimum: "500",
+  payout_ready: true,
+  destination_hint: { label: "กสิกรไทย", account_last4: "7890" },
+  open_payout_id: null,
+  ...over,
+})
+
+const render = (withdrawable: PortalWithdrawable) => act(() => root.render(<WithdrawCard withdrawable={withdrawable} />))
+
+const click = (id: string) => act(() => byTestId(id)!.dispatchEvent(new MouseEvent("click", { bubbles: true })))
+
+describe("การ์ดถอน (กฎ 6)", () => {
+  it("AC-388: ใช้ยอดจาก API ตรงตัว — amount 530 / fee 15 / net_amount 999 แสดง ฿999 (ไม่คำนวณเอง)", () => {
+    render(quote({ net_amount: "999" }))
+    expect(text("affiliate-withdraw-amount")).toBe("฿530")
+    expect(text("affiliate-withdraw-fee")).toBe("฿15")
+    expect(text("affiliate-withdraw-net")).toBe("฿999")
+    expect(byTestId("affiliate-withdraw-card")?.textContent).toMatch(THAI)
+  })
+
+  it("AC-388: enabled=false → ไม่ render การ์ด", () => {
+    render(quote({ enabled: false, fee: null, net_amount: null }))
+    expect(byTestId("affiliate-withdraw-card")).toBeNull()
+    expect(container.innerHTML).toBe("")
+  })
+
+  it("AC-388: ยอด ฿499.99 → notice ต่ำกว่าขั้นต่ำ ไม่มีปุ่ม", () => {
+    render(quote({ amount: "499.99", net_amount: "484.99" }))
+    expect(byTestId("affiliate-withdraw-button")).toBeNull()
+    expect(byTestId("affiliate-withdraw-notice")?.dataset.reason).toBe("below_minimum")
+    expect(text("affiliate-withdraw-notice")).toMatch(THAI)
+    expect(text("affiliate-withdraw-notice")).toContain("฿500")
+    expect(text("affiliate-withdraw-amount")).toBe("฿499.99")
+  })
+
+  it("ยอด 0 (ถอนไปแล้ว) → แสดงเฉพาะยอดถอนได้ ไม่แสดงยอดสุทธิติดลบจาก API", () => {
+    render(quote({ amount: "0", net_amount: "-15" }))
+    expect(text("affiliate-withdraw-amount")).toBe("฿0")
+    expect(byTestId("affiliate-withdraw-fee")).toBeNull()
+    expect(byTestId("affiliate-withdraw-net")).toBeNull()
+  })
+
+  it.each([
+    ["affiliate ใหม่ ยอด 0 ไม่มีบัญชี", { amount: "0", net_amount: "-15", payout_ready: false, destination_hint: null }],
+    ["ยอด 10 (ต่ำกว่าค่าธรรมเนียม) มีบัญชี", { amount: "10", net_amount: "-5" }],
+    ["ยอด 600 ไม่มีบัญชี", { amount: "600", net_amount: "585", payout_ready: false, destination_hint: null }],
+  ])("review #857: มี notice (%s) → แสดงเฉพาะยอดถอนได้ ไม่มีค่าธรรมเนียม/ยอดเข้าบัญชี", (_n, over) => {
+    render(quote(over as Partial<PortalWithdrawable>))
+    expect(byTestId("affiliate-withdraw-notice")).not.toBeNull()
+    expect(byTestId("affiliate-withdraw-amount")).not.toBeNull()
+    expect(byTestId("affiliate-withdraw-fee")).toBeNull()
+    expect(byTestId("affiliate-withdraw-net")).toBeNull()
+    expect(document.body.textContent).not.toMatch(/-฿|−฿|฿-/)
+  })
+
+  it("AC-388: ไม่มีข้อมูลบัญชีพร้อม → notice ติดต่อร้าน ไม่มีปุ่ม", () => {
+    render(quote({ payout_ready: false, destination_hint: null }))
+    expect(byTestId("affiliate-withdraw-button")).toBeNull()
+    expect(byTestId("affiliate-withdraw-notice")?.dataset.reason).toBe("payout_info")
+    expect(text("affiliate-withdraw-notice")).toContain("ติดต่อร้าน")
+  })
+
+  it("AC-387: มีคำขอค้าง → notice คำขอค้าง ไม่มีปุ่ม", () => {
+    render(quote({ open_payout_id: "affpay_1" }))
+    expect(byTestId("affiliate-withdraw-button")).toBeNull()
+    expect(byTestId("affiliate-withdraw-notice")?.dataset.reason).toBe("in_progress")
+    expect(text("affiliate-withdraw-notice")).toMatch(THAI)
+  })
+})
+
+describe("decimalLessThan (กฎ 4 — เทียบขั้นต่ำแบบตรงตัว ไม่ผ่าน float)", () => {
+  it.each([
+    ["499.99", "500", true],
+    ["500", "500", false],
+    ["500.00", "500", false],
+    ["500.01", "500", false],
+    ["1000", "500", false],
+    ["0", "500", true],
+    ["0099", "500", true],
+  ])("%s < %s = %s", (a, b, expected) => {
+    expect(decimalLessThan(a, b)).toBe(expected)
+  })
+})
+
+describe("dialog ยืนยัน (กฎ 5, 6)", () => {
+  it("AC-387: แสดงสามยอด + ปลายทาง mask → ยืนยัน (คลิกซ้ำ) เรียก action ครั้งเดียวด้วยค่าที่แสดง แล้ว refresh", async () => {
+    let resolve!: (v: unknown) => void
+    requestAffiliateWithdrawal.mockReturnValue(new Promise((r) => (resolve = r)))
+    render(quote())
+    click("affiliate-withdraw-button")
+    const dialog = byTestId("affiliate-withdraw-confirm")!
+    expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-amount"]')?.textContent).toBe("฿530")
+    expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-fee"]')?.textContent).toBe("฿15")
+    expect(dialog.querySelector('[data-testid="affiliate-withdraw-confirm-net"]')?.textContent).toBe("฿515")
+    expect(text("affiliate-withdraw-destination")).toBe("กสิกรไทย •••• 7890")
+
+    click("affiliate-withdraw-submit")
+    click("affiliate-withdraw-submit")
+    expect(requestAffiliateWithdrawal).toHaveBeenCalledTimes(1)
+    expect(requestAffiliateWithdrawal).toHaveBeenCalledWith({ expected_amount: "530", expected_fee: "15" })
+    expect((byTestId("affiliate-withdraw-submit") as HTMLButtonElement).disabled).toBe(true)
+
+    await act(async () => resolve({ state: "success" }))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(byTestId("affiliate-withdraw-confirm")).toBeNull()
+  })
+
+  it("AC-388: 409 ยอดเปลี่ยน → ข้อความไทยใน dialog + refresh ข้อมูล; ยอดใหม่จาก props แสดงใน dialog", async () => {
+    requestAffiliateWithdrawal.mockResolvedValue({ state: "error", reason: "amount_changed" })
+    render(quote())
+    click("affiliate-withdraw-button")
+    await act(async () => byTestId("affiliate-withdraw-submit")!.click())
+    expect(text("affiliate-withdraw-error")).toBe(WITHDRAW_ERROR_MESSAGES.amount_changed)
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    render(quote({ amount: "630", net_amount: "615" }))
+    expect(byTestId("affiliate-withdraw-confirm")?.querySelector('[data-testid="affiliate-withdraw-confirm-amount"]')?.textContent).toBe("฿630")
+    expect(text("affiliate-withdraw-error")).toBe(WITHDRAW_ERROR_MESSAGES.amount_changed)
+  })
+
+  it("ข้อความ error ทุกรหัสเป็นภาษาไทย", () => {
+    for (const message of Object.values(WITHDRAW_ERROR_MESSAGES)) expect(message).toMatch(THAI)
+  })
+})
+
+describe("สถานะ payout ในแถว (กฎ 14)", () => {
+  const row = (over: Partial<PortalPayout>): PortalPayout => ({
+    id: "affpay_1",
+    amount: 530,
+    currency: "thb",
+    period_from: "2026-12-01T00:00:00Z",
+    period_to: "2026-12-19T00:00:00Z",
+    status: "requested",
+    paid_at: null,
+    method: "xendit",
+    fee: 15,
+    net_amount: 515,
+    failure_code: null,
+    requested_at: "2026-12-19T00:00:00Z",
+    ...over,
+  })
+
+  it("ป้ายไทยครบทุกสถานะ", () => {
+    expect(payoutStatusLabel(row({ status: "requested" }))).toBe("รอแอดมินอนุมัติ")
+    expect(payoutStatusLabel(row({ status: "processing" }))).toBe("กำลังโอน")
+    expect(payoutStatusLabel(row({ status: "paid" }))).toBe("โอนแล้ว")
+    expect(payoutStatusLabel(row({ status: "failed" }))).toBe("โอนไม่สำเร็จ")
+    expect(payoutStatusLabel(row({ status: "rejected" }))).toBe("ถูกปฏิเสธ")
+    expect(payoutStatusLabel(row({ status: "reversed" }))).toBe("ถูกตีกลับ")
+    // manual (spec 05 เดิม)
+    expect(payoutStatusLabel(row({ method: "manual", status: "draft" }))).toBe("รอจ่าย")
+    expect(payoutStatusLabel(row({ method: "manual", status: "paid" }))).toBe("จ่ายแล้ว")
+  })
+
+  it("เหตุของ failed จาก failure_code", () => {
+    expect(payoutFailureMessage(row({ status: "failed", failure_code: "INVALID_DESTINATION" }))).toBe(
+      "ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน"
+    )
+    expect(payoutFailureMessage(row({ status: "failed", failure_code: "ACCOUNT_NAME_MISMATCH" }))).toBe(
+      "ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน"
+    )
+    expect(payoutFailureMessage(row({ status: "failed", failure_code: "REJECTED_BY_CHANNEL" }))).toBe(
+      "โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้"
+    )
+    expect(payoutFailureMessage(row({ status: "paid" }))).toBeNull()
+  })
+})

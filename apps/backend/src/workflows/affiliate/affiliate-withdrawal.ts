@@ -11,12 +11,15 @@ import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
 import {
   AFFILIATE_PAYOUT_INFO_REQUIRED,
+  AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE,
   AFFILIATE_PAYOUT_NOT_REQUESTED,
   AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM,
   AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED,
   AFFILIATE_WITHDRAWAL_BELOW_MINIMUM,
   AFFILIATE_WITHDRAWAL_IN_PROGRESS,
   AFFILIATE_WITHDRAWAL_UNAVAILABLE,
+  AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE,
+  PAYOUT_NOT_REJECTABLE_MESSAGE,
 } from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
 import { buildPayout } from "../../modules/affiliate/utils/payout"
@@ -28,7 +31,7 @@ import {
 } from "../../modules/affiliate/utils/withdrawal-fee"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
-import { createAffiliatePayoutStep, getAffiliatePayoutAffiliateStep } from "./affiliate-payout"
+import { createAffiliatePayoutStep, getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
 
 // spec 12 (XP-4, ADR-050): affiliate ขอถอนยอดที่ approved ผ่าน Xendit — เงินเป็น BigNumber/MathBN ตลอดทาง (กฎ 3: ห้ามแปลงเป็น number)
 export const WITHDRAWAL_CURRENCY = "thb"
@@ -146,10 +149,10 @@ export const validateWithdrawalStep = createStep(
     const quote = await quoteWithdrawal(container, input.affiliate_id)
 
     if (!quote.enabled || quote.fee === null || quote.net_amount === null) {
-      throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, "Withdrawals are not available")
+      throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE)
     }
     if (!quote.payout_ready) {
-      throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, "Payout information is not ready for transfer")
+      throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE)
     }
     if (quote.open_payout_id) {
       throw conflict(AFFILIATE_WITHDRAWAL_IN_PROGRESS, "A withdrawal request is already in progress")
@@ -219,7 +222,7 @@ export const rejectAffiliateWithdrawalStep = createStep(
     if (payout.method !== "xendit" || payout.status !== "requested") {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
-        "Only requested withdrawals can be rejected",
+        PAYOUT_NOT_REJECTABLE_MESSAGE,
         AFFILIATE_PAYOUT_NOT_REQUESTED
       )
     }
@@ -245,7 +248,7 @@ export const rejectAffiliateWithdrawalWorkflow = createWorkflow(
     // lock ลำดับตายตัว affiliate → payout-paid ทีละ step (spec 05 กฎ 25, LINE-N1) — key เดียวกับ request/manual/mark-paid/cancel
     const affiliateId = getAffiliatePayoutAffiliateStep({ id: input.id })
     const affiliateKey = transform({ affiliateId }, ({ affiliateId }) => withdrawalLockKey(affiliateId))
-    const paidKey = transform({ input }, ({ input }) => `affiliate-payout-paid:${input.id}`)
+    const paidKey = transform({ input }, ({ input }) => payoutPaidLockKey(input.id))
     acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
     acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
 

@@ -152,6 +152,9 @@ export const setAffiliatePayoutPaidStep = createStep(
   }
 )
 
+/** spec 05 กฎ 25: key ที่สองของ payout — mark-paid/cancel/approve/reject/webhook ต้องใช้ตัวนี้ตัวเดียว (สะกดต่าง = lock ไม่กันกัน) */
+export const payoutPaidLockKey = (payoutId: string) => `affiliate-payout-paid:${payoutId}`
+
 // Rule 25: read affiliate_id before taking any lock so cancel can lock the same key as create
 export const getAffiliatePayoutAffiliateStep = createStep(
   "get-affiliate-payout-affiliate",
@@ -202,7 +205,7 @@ export const createAffiliatePayoutWorkflow = createWorkflow(
 export const markAffiliatePayoutPaidWorkflow = createWorkflow(
   "mark-affiliate-payout-paid",
   function (input: MarkAffiliatePayoutPaidInput) {
-    const key = transform({ input }, ({ input }) => `affiliate-payout-paid:${input.id}`)
+    const key = transform({ input }, ({ input }) => payoutPaidLockKey(input.id))
     acquireLockStep({ key, timeout: 5, ttl: 30 })
 
     markAffiliatePayoutEntriesPaidStep({ id: input.id })
@@ -221,7 +224,7 @@ export const cancelAffiliatePayoutWorkflow = createWorkflow(
     // payout-paid key = mark-paid's key so a payout cannot be cancelled while it is being paid
     const affiliateId = getAffiliatePayoutAffiliateStep(input)
     const affiliateKey = transform({ affiliateId }, ({ affiliateId }) => `affiliate-payout:${affiliateId}`)
-    const paidKey = transform({ input }, ({ input }) => `affiliate-payout-paid:${input.id}`)
+    const paidKey = transform({ input }, ({ input }) => payoutPaidLockKey(input.id))
     acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
     acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
 

@@ -73,9 +73,42 @@ export type PortalPayout = {
   currency: string
   period_from: string
   period_to: string
-  status: "draft" | "paid"
+  /** spec 12 (XP-3): manual = draft|paid; xendit = requested → processing → paid|failed, rejected, paid → reversed */
+  status: "draft" | "requested" | "processing" | "paid" | "failed" | "rejected" | "reversed"
   paid_at: string | null
+  /** spec 12 (XP-4 allow-list): fee/net_amount มีเฉพาะแถว xendit */
+  method: "manual" | "xendit"
+  fee: number | null
+  net_amount: number | null
+  failure_code: string | null
+  requested_at: string | null
 }
+
+/** spec 12 กฎ 6: `GET /affiliate/me/withdrawable` — ยอดเป็น string ทศนิยมตรงตัวจาก API (ไม่แปลงผ่าน float ก่อนส่งกลับ) */
+export type PortalWithdrawable = {
+  enabled: boolean
+  amount: string
+  fee: string | null
+  net_amount: string | null
+  currency_code: string
+  minimum: string
+  payout_ready: boolean
+  destination_hint: { label: string; account_last4: string } | null
+  open_payout_id: string | null
+}
+
+/** spec 12 กฎ 5 (ADR-028): เหตุที่ขอถอนไม่สำเร็จ — ตัดสินจาก `code` ของ error (ข้อความไทยอยู่ที่การ์ดถอน) */
+export type WithdrawFailure =
+  | "amount_changed"
+  | "in_progress"
+  | "below_minimum"
+  | "above_maximum"
+  | "payout_info_required"
+  | "unavailable"
+  | "not_active"
+  | "failed"
+
+export type WithdrawResult = { state: "success" } | { state: "error"; reason: WithdrawFailure }
 
 export type PortalEarningsTotal = { currency: string; status: string; amount: number; count: number }
 
@@ -175,6 +208,54 @@ export async function listAffiliatePayouts(page: number) {
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
   })
+}
+
+/** spec 12 กฎ 6: ยอดถอนได้ + ค่าธรรมเนียม + ปลายทางแบบ mask (403 ตามสถานะ → null) */
+export async function getAffiliateWithdrawable() {
+  return portalGet<PortalWithdrawable>("/affiliate/me/withdrawable")
+}
+
+const WITHDRAW_FAILURES: Record<string, WithdrawFailure> = {
+  AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED: "amount_changed",
+  AFFILIATE_WITHDRAWAL_IN_PROGRESS: "in_progress",
+  AFFILIATE_WITHDRAWAL_BELOW_MINIMUM: "below_minimum",
+  AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM: "above_maximum",
+  AFFILIATE_PAYOUT_INFO_REQUIRED: "payout_info_required",
+  AFFILIATE_WITHDRAWAL_UNAVAILABLE: "unavailable",
+}
+
+const DECIMAL = /^\d+(\.\d+)?$/
+
+/**
+ * spec 12 กฎ 5: ขอถอนทั้งยอด — `expected_amount`/`expected_fee` = string ที่ portal แสดง ส่งกลับตรงตัว (ไม่ผ่าน float)
+ * medusaFetch เพื่อได้ `code` (ADR-028); 403 = affiliate ไม่ active (Q6)
+ */
+export async function requestAffiliateWithdrawal(input: {
+  expected_amount: string
+  expected_fee: string
+}): Promise<WithdrawResult> {
+  const failed = { state: "error", reason: "failed" } as const
+  const { expected_amount, expected_fee } = input ?? {}
+  if (typeof expected_amount !== "string" || typeof expected_fee !== "string" || !DECIMAL.test(expected_amount) || !DECIMAL.test(expected_fee)) {
+    return failed
+  }
+  const headers = await portalHeaders()
+  if (!headers) {
+    return failed
+  }
+  try {
+    await medusaFetch("/affiliate/me/withdrawals", { expected_amount, expected_fee }, headers)
+    return { state: "success" }
+  } catch (error) {
+    const reason =
+      error instanceof MedusaApiError
+        ? error.status === 403
+          ? "not_active"
+          : (error.code && WITHDRAW_FAILURES[error.code]) || "failed"
+        : "failed"
+    console.warn("[affiliate-portal] ขอถอนไม่สำเร็จ", { reason })
+    return { state: "error", reason }
+  }
 }
 
 const login = async (email: string, password: string) =>
