@@ -249,6 +249,23 @@ describe("AC-373 xendit-payout client", () => {
       expect((await pending).reason).toBe("timeout")
     })
 
+    it("AC-399: http_timeout_ms เกินเพดาน (60,000) → ตัดเหลือ 15,000 ms (ttl ของ lock ครอบเสมอ — กฎ 28b)", async () => {
+      jest.useFakeTimers()
+      fetchMock.mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })))
+          })
+      )
+      const pending = captureError(service({ http_timeout_ms: 60_000 }).createPayout(payout()))
+      await jest.advanceTimersByTimeAsync(14_999)
+      expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(false)
+      await jest.advanceTimersByTimeAsync(1)
+      const error = await pending
+      expect(error.kind).toBe("uncertain")
+      expect(error.reason).toBe("timeout")
+    })
+
     it("timeout ครอบถึงการอ่าน body: header มาแล้วแต่ body ค้าง → abort ที่ 15 วิ = ผลไม่แน่ชัด", async () => {
       jest.useFakeTimers()
       fetchMock.mockImplementation(async (_url: string, init: RequestInit) => ({

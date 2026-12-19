@@ -6,6 +6,8 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { goLiveFailures } from "../scripts/check-go-live"
 import { decideResend, XENDIT_RESEND_WINDOW_MS } from "../workflows/affiliate/resend-xendit-payout"
 import { XENDIT_PAYOUT_STUCK_MS } from "../jobs/xendit-payout-reconcile"
+import { XENDIT_PAYOUT_LOCK_TTL_S } from "../workflows/affiliate/approve-affiliate-withdrawal"
+import { XENDIT_HTTP_TIMEOUT_MAX_MS } from "../modules/xendit-payout/service"
 
 const repoRoot = path.resolve(__dirname, "../../../..")
 const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8")
@@ -325,8 +327,16 @@ describe("AC-394 runbook ของ payout ที่เคยได้ 409 (ก�
   })
 
   it("SQL รัดตาม review #868 r2: WHERE ครบทุกเงื่อนไข, SET เฉพาะ xendit_conflict_at, ต้องได้ UPDATE 1 (0 = หยุดตรวจใหม่)", () => {
-    const sql = clearStep.match(/```sql\n([\s\S]*?)```/)?.[1] ?? ""
-    const statement = sql.replace(/--[^\n]*/g, "").replace(/\s+/g, " ")
+    // XP-N9 กฎ 32 (AC-404): block แรก BEGIN + UPDATE ไม่มี COMMIT → ตรวจ `UPDATE 1` → block ที่สอง `COMMIT;` อย่างเดียว
+    const blocks = [...clearStep.matchAll(/```sql\n([\s\S]*?)```/g)]
+    expect(blocks.length).toBeGreaterThanOrEqual(2)
+    const strip = (sql: string) => sql.replace(/--[^\n]*/g, "").replace(/\s+/g, " ").trim()
+    const statement = strip(blocks[0][1])
+    expect(statement.startsWith("BEGIN;")).toBe(true)
+    expect(statement).not.toContain("COMMIT")
+    expect(strip(blocks[1][1])).toBe("COMMIT;")
+    const between = clearStep.slice(blocks[0].index! + blocks[0][0].length, blocks[1].index!)
+    expect(between).toContain("`UPDATE 1`")
     expect(statement).toContain("UPDATE affiliate_payout SET xendit_conflict_at = NULL WHERE")
     for (const cond of [
       "id = '<payout_id>'",
@@ -340,7 +350,6 @@ describe("AC-394 runbook ของ payout ที่เคยได้ 409 (ก�
     }
     // SET มีแค่ column เดียว
     expect(statement).toMatch(/SET xendit_conflict_at = NULL WHERE/)
-    expect(statement).toMatch(/BEGIN;[\s\S]*COMMIT;/)
     expect(clearStep).toContain("`UPDATE 1`")
     expect(clearStep).toMatch(/`UPDATE 0`[^\n]*(ROLLBACK)[^\n]*หยุด/)
   })
@@ -416,5 +425,21 @@ describe("AC-395 runbook แก้ค่าธรรมเนียมใน DB 
 
   it("ไม่เหลือข้อความ \"ห้ามแก้ DB ตรง\" ที่ขัดกับ runbook", () => {
     expect(fee).not.toContain("ห้ามแก้ DB ตรง")
+  })
+})
+
+// XP-N8 (spec 12 AC-399, กฎ 28d): ttl ของ lock และเพดาน timeout ในเอกสาร ops ตรงกับโค้ด
+describe("AC-399 หัวข้อ Xendit: ttl ของ lock และเพดาน XENDIT_HTTP_TIMEOUT_MS", () => {
+  it("ไม่มี ttl 30 วิ; ttl ของ lock = XENDIT_PAYOUT_LOCK_TTL_S พร้อมผลข้างเคียง webhook 503", () => {
+    expect(xendit).not.toContain("ttl 30 วิ")
+    const line = xendit.split(/\r?\n/).find((l) => l.includes("XENDIT_PAYOUT_LOCK_TTL_S")) ?? ""
+    expect(has(line, `${XENDIT_PAYOUT_LOCK_TTL_S} วิ`)).toBe(yes(`${XENDIT_PAYOUT_LOCK_TTL_S} วิ`))
+    expect(has(line, "503")).toBe(yes("503"))
+  })
+
+  it("บรรทัด XENDIT_HTTP_TIMEOUT_MS บอกเพดาน 15000 (ค่าที่มากกว่าถูกตัด)", () => {
+    const line = env.split(/\r?\n/).find((l) => l.includes("`XENDIT_HTTP_TIMEOUT_MS`")) ?? ""
+    expect(has(line, String(XENDIT_HTTP_TIMEOUT_MAX_MS))).toBe(yes(String(XENDIT_HTTP_TIMEOUT_MAX_MS)))
+    expect(/เพดาน|ไม่เกิน/.test(line)).toBe(true)
   })
 })

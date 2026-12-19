@@ -44,6 +44,13 @@ export type ApproveAffiliateWithdrawalInput = {
 // re-export เพื่อผู้ใช้เดิมของไฟล์นี้ (ตัวจริงอยู่ affiliate-payout.ts)
 export { payoutPaidLockKey }
 
+/**
+ * กฎ 28 (XP-N8): ttl (วินาที) ของสอง lock ใน workflow ที่เรียก Xendit ขณะถือ lock (approve, resend, resolve, apply-xendit-payout-status)
+ * acquireLockStep ตั้งอายุครั้งเดียวไม่ต่อ → ต้องครอบ รอ lock ตัวที่สอง 5 วิ + HTTP 2 ครั้งที่เพดาน (create + GET) + เผื่อ DB/ops alert 30 วิ
+ * workflow ที่ใช้ key เดียวกันแต่ไม่เรียก Xendit คง ttl 30
+ */
+export const XENDIT_PAYOUT_LOCK_TTL_S = 90
+
 const invalid = (code: string, message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message, code)
 
 /** กฎ 8: ปลายทางที่ส่ง Xendit มาจาก payout_info ที่พร้อมแล้ว (กฎ 7) — เก็บเฉพาะ key ที่ request ใช้ */
@@ -283,8 +290,8 @@ export const approveAffiliateWithdrawalWorkflow = createWorkflow(
     const affiliateId = getAffiliatePayoutAffiliateStep({ id: input.id })
     const affiliateKey = transform({ affiliateId }, ({ affiliateId }) => withdrawalLockKey(affiliateId))
     const paidKey = transform({ input }, ({ input }) => payoutPaidLockKey(input.id))
-    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
-    acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
+    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: XENDIT_PAYOUT_LOCK_TTL_S }).config({ name: "acquire-affiliate-payout-lock" })
+    acquireLockStep({ key: paidKey, timeout: 5, ttl: XENDIT_PAYOUT_LOCK_TTL_S }).config({ name: "acquire-affiliate-payout-paid-lock" })
 
     const approval = validateApprovableStep(input)
     markWithdrawalProcessingStep(approval)

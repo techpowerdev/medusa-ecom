@@ -123,7 +123,7 @@ describe("payoutInfoSchema — account type และ bank code", () => {
     return result.success ? {} : Object.fromEntries(result.error.issues.map((i) => [i.path[0], i.message]))
   }
 
-  // API รวม JSON ของ payout_info กับค่าเดิม → ส่ง account_type เสมอ (ไม่งั้น type PromptPay เดิมค้างกับเลขบัญชีธนาคาร)
+  // ฟอร์มส่ง account_type เสมอ (API แทนที่ payout_info ทั้งก้อน — XP-N1 กฎ 23) และไม่ส่ง bank_code ที่ไม่ได้เลือก
   it("Bank account + bank code → ส่ง account_type และ bank_code; ไม่เลือกธนาคาร → ไม่ส่ง bank_code", () => {
     expect(
       payoutInfoSchema.parse({ ...base, account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_number: "123-456-7890" }),

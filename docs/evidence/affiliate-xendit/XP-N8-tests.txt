@@ -1,0 +1,120 @@
+# XP-N8 (spec 12 AC-399, AC-400; กฎ 28, 29) — 2026-12-19, feat/XP-N8-lock-reconcile (ฐาน origin/feature/xendit-payout ab7a763c)
+# PR แรกของ XP-N8: กฎ 28 (ttl lock + clamp timeout) + กฎ 29 (คิวของ job) — กฎ 30 + aria อยู่ PR ที่สอง (feat/XP-N8b-approve-preview)
+# เลขบัญชี/ชื่อบัญชีในไฟล์ test เป็นค่าปลอม; ไม่มีค่าเหล่านั้นในไฟล์นี้ (กฎ 17)
+
+## RED — unit (lock ttl, client clamp, ops docs, job mark ล้ม) ก่อนเขียนโค้ด
+  ● AC-400 xendit-payout-reconcile: เขียน reconcile_checked_at ล้ม › log xendit_payout_reconcile_mark_failed + ไม่เรียก workflow ของรายการนั้น แต่รายการถัดไปยังทำ
+  ● AC-399 ttl ของ lock ใน workflow ที่เรียก Xendit (กฎ 28) › XENDIT_PAYOUT_LOCK_TTL_S ครอบ รอ lock 5 วิ + HTTP สองครั้งที่เพดาน + เผื่อ 30 วิ
+  ● AC-399 ttl ของ lock ใน workflow ที่เรียก Xendit (กฎ 28) › approve-affiliate-withdrawal.ts: acquireLockStep ทั้ง 2 ที่ใช้ ttl: XENDIT_PAYOUT_LOCK_TTL_S และไม่มี ttl ตัวเลข
+  ● AC-399 ttl ของ lock ใน workflow ที่เรียก Xendit (กฎ 28) › resend-xendit-payout.ts: acquireLockStep ทั้ง 4 ที่ใช้ ttl: XENDIT_PAYOUT_LOCK_TTL_S และไม่มี ttl ตัวเลข
+  ● AC-399 ttl ของ lock ใน workflow ที่เรียก Xendit (กฎ 28) › apply-xendit-payout-status.ts: acquireLockStep ทั้ง 2 ที่ใช้ ttl: XENDIT_PAYOUT_LOCK_TTL_S และไม่มี ttl ตัวเลข
+  ● AC-399 หัวข้อ Xendit: ttl ของ lock และเพดาน XENDIT_HTTP_TIMEOUT_MS › ไม่มี ttl 30 วิ; ttl ของ lock = XENDIT_PAYOUT_LOCK_TTL_S พร้อมผลข้างเคียง webhook 503
+  ● AC-399 หัวข้อ Xendit: ttl ของ lock และเพดาน XENDIT_HTTP_TIMEOUT_MS › บรรทัด XENDIT_HTTP_TIMEOUT_MS บอกเพดาน 15000 (ค่าที่มากกว่าถูกตัด)
+  ● AC-373 xendit-payout client › createPayout › AC-399: http_timeout_ms เกินเพดาน (60,000) → ตัดเหลือ 15,000 ms (ttl ของ lock ครอบเสมอ — กฎ 28b)
+Tests:       8 failed, 110 passed, 118 total
+
+## RED — integration xendit-payout-reconcile.spec.ts -t AC-400 (โค้ด job เดิม: batch ถูกละเลย, เรียง updated_at)
+      ✕ AC-400: A, B GET ล้มทุกรอบ + batch 2 → รอบ 2 ถึง C (reconcile_checked_at null มาก่อน) และ A, B ถูกตรวจซ้ำรอบ 3 (553 ms)
+      ✓ AC-400: stuck ไล่ทุกแถว — processing > 48 ชม. 3 รายการ + batch 2 → alert 3 รายการในรอบเดียว (รอบถัดไปไม่เพิ่ม) (675 ms)
+      ✕ AC-400: GET /affiliate/me/payouts ไม่มี key reconcile_checked_at (225 ms)
+    Expected: "processing"
+Tests:       2 failed, 22 skipped, 1 passed, 25 total
+# หมายเหตุ: เคส stuck ผ่านบนโค้ดเดิมเพราะ take 100 ≥ 3 รายการ (option batch ยังไม่มี) — test นี้ล็อกพฤติกรรมไล่ทุกแถวเมื่อ batch เล็ก
+
+## GREEN — unit backend ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 175 passed, 175 total
+Tests:       3525 passed, 3525 total
+
+## GREEN — integration xendit-payout-reconcile.spec.ts (ทั้งไฟล์ รวม AC-384 เดิม)
+      ✓ AC-384 (1): processing มี id + mock SUCCEEDED → paid ด้วย GET อย่างเดียว (create เพิ่ม 0) (502 ms)
+      ✓ AC-384 (4): updated_at ไม่ถึง 10 นาที → ไม่แตะ (ไม่ GET/ไม่ create) (489 ms)
+      ✓ AC-384 (5): lock ของ payout ถูกถือ → ข้ามและจบ < 10 วิ, payout ไม่เปลี่ยน (5352 ms)
+      ✓ AC-384 (6): processing อายุ > 48 ชม. → alert stuck 1 ครั้งต่อ payout (รันซ้ำไม่เพิ่ม) (394 ms)
+      ✓ AC-400: A, B GET ล้มทุกรอบ + batch 2 → รอบ 2 ถึง C (reconcile_checked_at null มาก่อน) และ A, B ถูกตรวจซ้ำรอบ 3 (514 ms)
+      ✓ AC-400: stuck ไล่ทุกแถว — processing > 48 ชม. 3 รายการ + batch 2 → alert 3 รายการในรอบเดียว (รอบถัดไปไม่เพิ่ม) (394 ms)
+      ✓ AC-400: GET /affiliate/me/payouts ไม่มี key reconcile_checked_at (195 ms)
+      ✓ AC-384 (2): ไม่มี id, approved_at 30 นาทีก่อน → ส่งซ้ำด้วย key/body เดิม (mock มี 1 รายการ) แล้วได้ id + สถานะตาม mock (226 ms)
+      ✓ AC-384 (3): ไม่มี id, approved_at 2 ชม.ก่อน → create เพิ่ม 0, processing + resend_stopped_at + alert unconfirmed 1 ครั้ง (รันซ้ำไม่เพิ่ม) (226 ms)
+      ✓ job สองรอบซ้อนกัน (สอง instance) → ส่งซ้ำครั้งเดียว (lock ต่อ payout + ตรวจใต้ lock) (492 ms)
+      ✓ review #861: เพดานตัดสินด้วยเวลาตอนตรวจใต้ lock ไม่ใช่เวลาต้นรอบ — รายการแรกช้าจนรายการที่สองเลยเพดานกลางรอบ → หยุดด้วย window, create เพิ่ม 0 (1837 ms)
+      ✓ ผลไม่แน่ชัดอีก (503 ก่อนบันทึก) → คง processing ไม่หยุด แล้วรอบถัดไปส่งซ้ำได้ id (286 ms)
+      ✓ ส่งซ้ำได้ 409 DUPLICATE_ERROR → คง processing + alert duplicate_risk และหยุดส่งซ้ำทันที (XP-N5 กฎ 24b) (226 ms)
+      ✓ AC-384: ส่งซ้ำได้ 400 → failed + failure_code = XENDIT_<error_code> และ entry คืน (200 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 401 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (240 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 403 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (235 ms)
+      ✓ AC-384 (8): ส่งซ้ำได้ 404 (บันทึกแล้วล้ม) → ห้าม failed: processing + resend_stopped_at + alert unconfirmed 1 ครั้ง, entry ยังจอง, รอบถัดไป create เพิ่ม 0; resolve not_found ทันที → failed (257 ms)
+      ✓ AC-384 (8): payout ที่ถูกหยุดด้วย 403 → resolve { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET (create เพิ่ม 0) (218 ms)
+      ✓ AC-384 (7): รายการที่เลยเพดาน → { xendit_payout_id } ที่ reference ตรง → ผูก id + สถานะตาม GET, create เพิ่ม 0 (206 ms)
+      ✓ AC-384 (7): id ของรายการที่ reference ไม่ตรง → 400 XENDIT_PAYOUT_MISMATCH และ payout ไม่เปลี่ยน; id ที่ Xendit ไม่มี → 400 XENDIT_PAYOUT_MISMATCH (321 ms)
+      ✓ AC-384 (7): { not_found_at_xendit: true } → failed + NOT_FOUND_AT_XENDIT และ entry ถอนใหม่ได้ (214 ms)
+      ✓ review #861: เลยเพดานแต่ resend_stopped_at ยังว่าง (job ยังไม่หยุด) → not_found 400 NOT_RESOLVABLE; { xendit_payout_id } ยังผูกได้ (192 ms)
+      ✓ review #861: GET ของ id ที่แอดมินระบุได้ 401/403/5xx → ไม่ตอบ XENDIT_PAYOUT_MISMATCH (key/ระบบเสีย ไม่ใช่ id ผิด) และ payout ไม่เปลี่ยน (213 ms)
+      ✓ AC-384 (7): ยังในเพดาน + resend_stopped_at ว่าง หรือมี id แล้ว หรือไม่ใช่ processing → 400 AFFILIATE_PAYOUT_NOT_RESOLVABLE (274 ms)
+      ✓ body ต้องเป็นอย่างใดอย่างหนึ่งเท่านั้น (.strict()) และต้องเป็น admin (188 ms)
+Tests:       25 passed, 25 total
+
+## GREEN — integration xendit-payout-conflict-guard.spec.ts (ใช้ job/timeout — regression)
+Tests:       10 passed, 10 total
+
+## GREEN — integration xendit-payout-webhook.spec.ts (ใช้ job/timeout — regression)
+Tests:       20 passed, 20 total
+
+## lint + typecheck
+pnpm lint: exit 0 (0 errors; warning เดิม)
+pnpm typecheck: exit 0
+
+## PR ที่สองของ XP-N8: กฎ 30 + aria (AC-401) — feat/XP-N8b-approve-preview (stack บน PR แรก)
+
+## RED — integration affiliate-withdrawal-approve.spec.ts -t AC-401 (route เดิมไม่มี destination_preview)
+      ✕ requested + payout_info ธนาคารพร้อมโอน → ปลายทางแบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม (364 ms)
+      ✕ payout_info ไม่มี bank_code → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม (348 ms)
+      ✕ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview (181 ms)
+Tests:       3 failed, 13 skipped, 16 total
+
+## RED — unit admin affiliate-withdrawal-review.unit.spec.ts (ยังไม่มี approveDestinationOf, ยังมี getAffiliatePayoutInfo)
+  ● ปลายทางแบบ mask (กฎ 17) › AC-401 approveDestinationOf (XP-N8 กฎ 30): ปลายทางของ prompt อนุมัติจาก API แบบ mask › payout มี destination แล้ว → ใช้เลย ไม่ GET
+  ● ปลายทางแบบ mask (กฎ 17) › AC-401 approveDestinationOf (XP-N8 กฎ 30): ปลายทางของ prompt อนุมัติจาก API แบบ mask › ไม่มี → GET /admin/affiliate/payouts/:id สด ใช้ destination ?? destination_preview; null → null
+  ● ปลายทางแบบ mask (กฎ 17) › AC-401 approveDestinationOf (XP-N8 กฎ 30): ปลายทางของ prompt อนุมัติจาก API แบบ mask › static: src/admin/** ไม่ดึง payout_info เต็ม (ไม่มี getAffiliatePayoutInfo)
+Tests:       3 failed, 11 passed, 14 total
+
+## RED — e2e xp-8b-payout-approve.spec.ts (build admin เดิม): prompt อนุมัติยิง GET /admin/affiliate/affiliates/:id
+  ✘  1 [chromium] › e2e/xp-8b-payout-approve.spec.ts:146:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (3.4s)
+    Error: expect(received).toEqual(expected) // deep equality
+  1 failed
+
+## GREEN — integration affiliate-withdrawal-approve.spec.ts (ทั้งไฟล์)
+      ✓ requested + payout_info ธนาคารพร้อมโอน → ปลายทางแบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม (368 ms)
+      ✓ payout_info ไม่มี bank_code → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม (327 ms)
+      ✓ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview (172 ms)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (204 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (210 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1758 ms)
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1168 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (238 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (191 ms)
+      ✓ ไม่มี token admin → 401 (172 ms)
+      ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (198 ms)
+      ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (192 ms)
+      ✓ AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว approve ใหม่ → body เท่าครั้งแรก (219 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (194 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1706 ms)
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (241 ms)
+Tests:       16 passed, 16 total
+
+## GREEN — unit backend ทั้งชุด (หลังกฎ 30)
+Test Suites: 175 passed, 175 total
+Tests:       3527 passed, 3527 total
+
+## GREEN — e2e xp-8b-payout-approve.spec.ts (--workers=1, backend build production + Xendit จำลอง)
+  ✓  1 [chromium] › e2e/xp-8b-payout-approve.spec.ts:146:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (3.9s)
+  ✓  2 [chromium] › e2e/xp-8b-payout-approve.spec.ts:246:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.0s)
+  ✓  3 [chromium] › e2e/xp-8b-payout-approve.spec.ts:283:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.6s)
+  ✓  4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:334:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  ✓  5 [chromium] › e2e/xp-8b-payout-approve.spec.ts:334:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.5s)
+  5 passed (11.9s)
+
+## GREEN — e2e ทุก spec ที่อ้างตาราง/เมนู Payouts ของ admin (14 ไฟล์, --workers=1)
+files: xp-8b-payout-approve admin-create-double-submit admin-dialog-title admin-form-discard-prompt admin-modal-return-focus admin-i18n-affiliate admin-table-long-text affiliate-admin-payouts admin-list-create-action admin-row-menu-return-focus affiliate-admin-payout-create admin-row-menu-escape affiliate-admin-row-actions affiliate-admin-forms
+  86 passed (3.4m)
+
+## lint + typecheck (backend + storefront): exit 0 (0 errors)

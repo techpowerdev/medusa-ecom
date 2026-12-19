@@ -369,4 +369,84 @@ test.describe("XP-N7 เพดานยอดสุทธิ", () => {
       await noHorizontalOverflow(page)
     })
   })
+
+  // XP-N9 AC-403 (2): ปิด assertion ข้อ ฿0 ของ AC-397
+  test("AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี", async ({ page, request, step }) => {
+    const admin = await adminHeaders(request)
+    await setFee(request, admin)
+    const programId = await createProgram(request, admin)
+    const ann = await affiliateWithBalance(request, admin, programId, [])
+    const card = page.getByTestId("affiliate-withdraw-card")
+
+    await step("เข้า Payouts (375) → ยอดถอนได้ ฿0 ไม่มี -฿/−฿ และไม่มียอดเข้าบัญชี", async () => {
+      await login(page, ann)
+      await page.goto(`/${CC}/affiliate/payouts`)
+      await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿0")
+      await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "below_minimum")
+      await expect(card).not.toContainText(/[-−]฿/)
+      await expect(card.getByTestId("affiliate-withdraw-net")).toHaveCount(0)
+      await noHorizontalOverflow(page)
+    })
+  })
+})
+
+// XP-N9 (spec 12 กฎ 31, AC-402): dialog เปิดค้างแล้วข้อมูลถูก refresh จนถอนไม่ได้ → ปุ่มยืนยัน disabled + notice ใน dialog
+test.describe("XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว", () => {
+  test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-N9" } })
+
+  test("AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ", async ({
+    page,
+    request,
+    step,
+    evidence,
+  }) => {
+    test.setTimeout(120_000)
+    const admin = await adminHeaders(request)
+    await setFee(request, admin)
+    const programId = await createProgram(request, admin)
+    const ann = await affiliateWithBalance(request, admin, programId, ["530"])
+    const card = page.getByTestId("affiliate-withdraw-card")
+    const dialog = page.getByTestId("affiliate-withdraw-confirm")
+    const submit = dialog.getByTestId("affiliate-withdraw-submit")
+    const confirmNotice = dialog.getByTestId("affiliate-withdraw-confirm-notice")
+    const actions: string[] = []
+    page.on("request", (req) => {
+      if (isWithdrawAction(req)) actions.push(req.postData() ?? "")
+    })
+
+    await step("เปิด dialog ยอด ฿530 → ยังไม่มี notice ใน dialog ปุ่มยืนยันกดได้", async () => {
+      await login(page, ann)
+      await page.goto(`/${CC}/affiliate/payouts`)
+      await card.getByTestId("affiliate-withdraw-button").click()
+      await expect(dialog.getByTestId("affiliate-withdraw-confirm-net")).toHaveText("฿515")
+      await expect(confirmNotice).toHaveCount(0)
+      await expect(submit).toBeEnabled()
+    })
+
+    await step("entry ใหม่ ฿2,000,000 → ยืนยัน → ข้อความยอดเปลี่ยน แล้ว dialog แสดง notice เกินเพดาน ปุ่มยืนยัน disabled", async () => {
+      await insertApprovedEntry(ann.id, programId, `order_e2e_xp9_${crypto.randomBytes(6).toString("hex")}`, new Date(Date.now() - DAY), "2000000")
+      await submit.click()
+      await expect(dialog.getByTestId("affiliate-withdraw-error")).toHaveText(WITHDRAW_ERROR_MESSAGES.amount_changed, { timeout: 30_000 })
+      await expect(confirmNotice).toHaveAttribute("data-reason", "above_maximum")
+      await expect(confirmNotice).toHaveText(WITHDRAW_ERROR_MESSAGES.above_maximum)
+      await expect(confirmNotice).toHaveText(THAI)
+      await expect(dialog.getByTestId("affiliate-withdraw-confirm-amount")).toHaveText("฿2,000,530")
+      await expect(dialog.getByTestId("affiliate-withdraw-confirm-net")).toHaveCount(0)
+      await expect(submit).toBeDisabled()
+      expect(actions).toHaveLength(1)
+      await noHorizontalOverflow(page)
+      await animationsDone(page)
+      await evidence("01-confirm-notice-above-maximum-375")
+    })
+
+    await step("คลิกปุ่มยืนยันที่ disabled → ไม่มีคำขอถอนเพิ่ม; ยกเลิกปิด dialog ได้", async () => {
+      await submit.click({ force: true })
+      await page.waitForTimeout(500)
+      expect(actions).toHaveLength(1)
+      await dialog.getByTestId("affiliate-withdraw-cancel").click()
+      await expect(dialog).toBeHidden()
+      await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "above_maximum")
+      await expect(page.getByTestId("affiliate-payout-row")).toHaveCount(0)
+    })
+  })
 })

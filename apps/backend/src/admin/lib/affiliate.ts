@@ -163,10 +163,12 @@ export const updateAffiliate = (
   },
 ) => sdk.client.fetch<{ affiliate: AdminAffiliate }>(`/admin/affiliate/affiliates/${id}`, { method: "POST", body })
 
+// XP-N8 (spec 12 กฎ 30): payout ตัวเดียว + destination_preview = ปลายทางที่จะ snapshot ถ้าอนุมัติตอนนี้ (mask — ไม่ดึง payout_info เต็ม)
+export type AdminPayoutDetail = { payout: Payout & { destination_preview: MaskedPayoutDestination | null } }
+
+export const getPayout = (id: string) => sdk.client.fetch<AdminPayoutDetail>(`/admin/affiliate/payouts/${id}`)
+
 // AF-14 (กฎ 38): ชื่อ/อีเมลของ affiliate ตาม id[] ของแถวในหน้า (query จาก affiliateNamesQuery)
-// XP-8b (กฎ 8): ปลายทางที่จะส่ง Xendit ของ payout ที่ยังไม่มี snapshot = payout_info ปัจจุบัน (UI แสดงแบบ mask เท่านั้น)
-export const getAffiliatePayoutInfo = (id: string) =>
-  sdk.client.fetch<{ affiliate: Pick<AdminAffiliate, "id" | "payout_info"> }>(`/admin/affiliate/affiliates/${id}`)
 
 export const listAffiliateNames = (query: { id: string[]; limit: number; offset: number; fields: string }) =>
   sdk.client.fetch<ListResponse<"affiliates", Pick<Affiliate, "id" | "name" | "email">>>(
