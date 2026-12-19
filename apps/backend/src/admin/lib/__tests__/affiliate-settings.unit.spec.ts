@@ -27,7 +27,12 @@ describe("withdrawalFeeSchema", () => {
     expect(errorOf(input)).toEqual(["Must be at least 0 and less than 500"])
   })
 
-  it.each(["", "-1", "1.234", "abc", "1e2", "15.", ".5"])("รูปแบบผิด %p → error รูปแบบ", (input) => {
+  // XP-N6 (กฎ 27a, AC-396): ค่าติดลบ (CurrencyInput พิมพ์ "-" ได้) = นอกช่วง ไม่ใช่รูปแบบผิด
+  it.each(["-1", "-0.5", "-500"])("ติดลบ %p → error ช่วง", (input) => {
+    expect(errorOf(input)).toEqual(["Must be at least 0 and less than 500"])
+  })
+
+  it.each(["", "1.234", "-1.234", "abc", "1e2", "15.", ".5", "--1"])("รูปแบบผิด %p → error รูปแบบ", (input) => {
     expect(errorOf(input)).toEqual(["Enter an amount with at most 2 decimal places"])
   })
 
