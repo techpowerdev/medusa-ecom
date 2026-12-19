@@ -401,12 +401,12 @@ updated_by?: text                      // admin user id ที่บันทึ
 - AC-397 (XP-N7, กฎ 26) ☑ Vitest `withdraw-card.test.tsx` (เพิ่ม): `net_amount "2000000.01"`, `maximum_net "2000000"` → `withdrawNoticeReason` = `above_maximum` และไม่ render `affiliate-withdraw-button`;
   `net_amount "2000000"` → ปุ่มแสดง; e2e `e2e/xp-9-portal-withdraw.spec.ts` (เพิ่ม): Ann ยอด ฿2,000,100 ค่าธรรมเนียม 15 → `affiliate-withdraw-notice` `data-reason="above_maximum"` ข้อความมีอักษรไทย
   และไม่มี `affiliate-withdraw-button`; ยอด ฿0 → การ์ดไม่มีข้อความที่ขึ้นต้นด้วย "-" หรือ "−" ตามด้วย "฿" (ยอดสุทธิไม่ render — e2e ข้อนี้ยังไม่มี assertion ปิดใน AC-403 (2)); 375×812 ไม่ล้นแนวนอน
-- AC-399 (XP-N8, กฎ 28) ☐ unit `src/workflows/affiliate/__tests__/xendit-payout-lock.unit.spec.ts` (ใหม่): `XENDIT_PAYOUT_LOCK_TTL_S * 1000 >= 5_000 + 2 * XENDIT_HTTP_TIMEOUT_MAX_MS + 30_000`;
+- AC-399 (XP-N8, กฎ 28) ☑ unit `src/workflows/affiliate/__tests__/xendit-payout-lock.unit.spec.ts` (ใหม่): `XENDIT_PAYOUT_LOCK_TTL_S * 1000 >= 5_000 + 2 * XENDIT_HTTP_TIMEOUT_MAX_MS + 30_000`;
   static: ทุก `acquireLockStep(` ใน `approve-affiliate-withdrawal.ts` (2 ที่), `resend-xendit-payout.ts` (4 ที่) และ `apply-xendit-payout-status.ts` (2 ที่) ใช้ `ttl: XENDIT_PAYOUT_LOCK_TTL_S` และไม่มี
   `ttl: <ตัวเลข>` ในสามไฟล์นี้; `affiliate-withdrawal.ts` และ `affiliate-payout.ts` ยัง `ttl: 30`; client unit (fake timer, `client.unit.spec.ts`): `http_timeout_ms: 60_000` → abort ที่ 15,000 ms
   (ผลไม่แน่ชัด `reason: "timeout"`) และยังไม่ abort ที่ 14,999 ms; `http_timeout_ms: 200` → 200 ms (เดิม); static `src/__tests__/xendit-ops-docs.unit.spec.ts` (เพิ่ม — กฎ 28d):
   หัวข้อ Xendit ของ `production.md` ไม่มี "ttl 30 วิ", มี `90` คู่กับ `XENDIT_PAYOUT_LOCK_TTL_S` และ `503`, บรรทัดของ `XENDIT_HTTP_TIMEOUT_MS` มี `15000` พร้อมคำว่าเพดาน/ไม่เกิน; AC-380, AC-384, AC-394 เดิมผ่าน
-- AC-400 (XP-N8, กฎ 29) ☐ integration http `xendit-payout-reconcile.spec.ts` (เพิ่ม; เรียก `reconcileXenditPayouts(container, now, { batch: 2 })` ควบคุมเวลาแบบ AC-384): payout A, B `processing`
+- AC-400 (XP-N8, กฎ 29) ☑ integration http `xendit-payout-reconcile.spec.ts` (เพิ่ม; เรียก `reconcileXenditPayouts(container, now, { batch: 2 })` ควบคุมเวลาแบบ AC-384): payout A, B `processing`
   ผูก `xendit_payout_id` ที่ mock ไม่มี (GET ล้มทุกครั้ง — mock 404 `server.mjs:247`) และ `updated_at` เก่ากว่า C (เงื่อนไขที่ทำให้ test ล้มบนโค้ดเดิม); C ผูก id ของ mock ที่สถานะ `SUCCEEDED`;
   **สร้าง A, B ก่อน C** (id เป็น ULID เรียงตามเวลา — รอบแรก `reconcile_checked_at` เป็น null ทั้งหมด ลำดับตัดสินด้วย `id ASC`) — รอบ 1 → A, B มี `reconcile_checked_at`, C ยัง `processing`;
   รอบ 2 (+15 นาที) → C `paid`; รอบ 3 (+30 นาที) → `reconcile_checked_at` ของ A, B ขยับ; job ไม่ throw ทุกรอบ; `stuck`: payout `processing` อายุ > 48 ชม. 3 รายการ + batch 2 → รอบเดียวได้ alert `stuck`

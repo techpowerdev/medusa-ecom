@@ -266,7 +266,7 @@ affiliate กดขอถอนค่าคอมเองใน portal → แ�
 env ทดสอบเท่านั้น:
 - `XENDIT_API_BASE_URL` (ค่าเริ่มต้น `https://api.xendit.co`) — ชี้ไป Xendit จำลอง (`tools/xendit-mock`) ของ CI/ในเครื่อง; **ห้ามตั้งบน staging/prod** ที่ใช้ Xendit จริง
   (production ที่ตั้งโดยไม่มี `ALLOW_TEST_PROVIDERS=true` = บูตไม่ขึ้น และ `check:go-live` ล้มเมื่อมีค่า — กฎ 20)
-- `XENDIT_HTTP_TIMEOUT_MS` (ค่าเริ่มต้น 15000) — timeout ของ HTTP ไป Xendit ใช้ใน test ที่จำลอง timeout; prod ไม่ต้องตั้ง (timeout = ผลไม่แน่ชัด กฎ 11)
+- `XENDIT_HTTP_TIMEOUT_MS` (ค่าเริ่มต้นและเพดาน 15000 — ตั้งได้ไม่เกิน 15000 ค่าที่มากกว่าถูกตัดเหลือ 15000 เพื่อให้ ttl ของ lock ครอบเวลาเรียก Xendit) — timeout ของ HTTP ไป Xendit ใช้ใน test ที่จำลอง timeout; prod ไม่ต้องตั้ง (timeout = ผลไม่แน่ชัด กฎ 11)
 
 ค่าธรรมเนียมถอน**ไม่ใช่ env** — ตั้งในหน้า admin (หัวข้อถัดไป); key/token ทั้งหมดมาจาก secret manager เท่านั้น ห้ามลง repo/ticket
 
@@ -369,7 +369,7 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
 4. แอดมินจึงใช้ `{ "not_found_at_xendit": true }` ตามข้อ 2 ของ runbook ข้างบน
 
 ### ข้อจำกัดที่ ops ต้องรู้
-- lock ต่อ payout มี ttl 30 วิ — ถ้า Xendit ตอบช้ามาก lock อาจหมดก่อน workflow จบ (กันซ้ำชั้นถัดไปด้วย idempotency key = payout id); webhook ที่ชน lock ได้ 503 แล้ว Xendit ส่งซ้ำเอง
+- lock ต่อ payout ของ workflow ที่เรียก Xendit (อนุมัติ, ส่งซ้ำ, resolve, ตามสถานะ) มี ttl 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) ครอบ รอ lock + เรียก Xendit 2 ครั้งที่ timeout เพดาน + เผื่อ (ไม่ต่ออายุ — กันซ้ำชั้นถัดไปด้วย idempotency key = payout id); webhook ที่ชน lock ได้ 503 แล้ว Xendit ส่งซ้ำเอง — process ตายขณะถือ lock → webhook ได้ 503 นานสุด 90 วิ แล้ว Xendit ส่งซ้ำเอง
 - job อ่านทีละไม่เกิน 100 รายการต่อรอบ เรียงรายการที่ไม่ขยับนานที่สุดก่อน — ถ้ามีรายการที่ `GET` ล้มถาวรเกิน 100 รายการ (log `xendit_payout_reconcile_skipped payout=<id> error=<ชื่อ>` ซ้ำทุกรอบ) รายการใหม่จะไม่ถูกตาม → ตรวจ key/สถานะ Xendit
 - ย้อน migration ของ module `affiliate` (`Migration20261218191237`) ล้มถ้ามี payout สถานะใหม่ (`requested`/`processing`/`failed`/`rejected`/`reversed`) เพราะ `down()` คืน check constraint `draft`/`paid` — ห้ามย้อนหลังเปิดถอนผ่าน Xendit แล้ว (ย้อนโค้ดได้แต่คง schema)
 

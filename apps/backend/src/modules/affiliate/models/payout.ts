@@ -33,6 +33,8 @@ const Payout = model
     // XP-N5 (กฎ 24): create ครั้งใดเคยได้ HTTP 409 (ทุก error_code) — เขียนครั้งเดียว ไม่มีโค้ดล้าง (ล้างได้ตาม runbook Q-XP-8 เท่านั้น)
     // ตั้งแล้ว job ไม่ส่ง create อีก และ resolve not_found ได้ AFFILIATE_PAYOUT_XENDIT_CONFLICT
     xendit_conflict_at: model.dateTime().nullable(),
+    // XP-N8 (กฎ 29): job xendit-payout-reconcile ตั้งก่อนตรวจทุกรอบ — เรียงคิว (null ก่อน) ไม่ให้รายการที่ล้มซ้ำค้างหัวคิว
+    reconcile_checked_at: model.dateTime().nullable(),
     paid_at: model.dateTime().nullable(),
     reference: model.text().nullable(),
     entry_ids: model.array(),
