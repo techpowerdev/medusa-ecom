@@ -105,15 +105,24 @@ describe("ปลายทางแบบ mask (กฎ 17)", () => {
     })
   })
 
-  it("destinationLabel: ธนาคารตามภาษา + •••• 4 ตัวท้าย, PromptPay ตามชนิด, null → ไม่มีข้อมูล", async () => {
-    expect(destinationLabel(bank)).toBe("Kasikornbank •••• 1234")
-    expect(destinationLabel({ account_type: "MOBILE_NO", account_last4: "5678", account_name: "Ann" })).toBe("PromptPay mobile •••• 5678")
-    expect(destinationLabel({ account_type: "NATIONAL_ID", account_last4: "9012", account_name: "Ann" })).toBe(
-      "PromptPay national ID •••• 9012"
-    )
+  // XP-N10 กฎ 34 (qa #879 N1): "••••" กับ 4 ตัวท้ายคั่นด้วย U+00A0 — prompt ภาษา en ชื่อธนาคารยาวไม่ตัดแยกบรรทัด
+  it("AC-408: destinationLabel: ธนาคารตามภาษา + ••••NBSP 4 ตัวท้าย, PromptPay ตามชนิด, null → ไม่มีข้อมูล", async () => {
+    const NBSP = String.fromCharCode(0xa0)
+    const labels = [
+      destinationLabel(bank),
+      destinationLabel({ account_type: "MOBILE_NO", account_last4: "5678", account_name: "Ann" }),
+      destinationLabel({ account_type: "NATIONAL_ID", account_last4: "9012", account_name: "Ann" }),
+    ]
+    expect(labels).toEqual([
+      `Kasikornbank ••••${NBSP}1234`,
+      `PromptPay mobile ••••${NBSP}5678`,
+      `PromptPay national ID ••••${NBSP}9012`,
+    ])
     expect(destinationLabel(null)).toBe("No payout info ready for transfer")
     await getI18n().changeLanguage("th")
-    expect(destinationLabel(bank)).toBe("กสิกรไทย •••• 1234")
+    labels.push(destinationLabel(bank))
+    expect(labels[3]).toBe(`กสิกรไทย ••••${NBSP}1234`)
+    for (const label of labels) expect(label).not.toMatch(/•••• \d/)
     expect(destinationLabel(null)).toMatch(THAI)
   })
 })

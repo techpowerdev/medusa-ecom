@@ -1,0 +1,103 @@
+# XP-N10 (spec 12 AC-407, AC-408; กฎ 33, 34 + owner 2026-12-19 portal NBSP) — 2026-12-19, feat/XP-N10-withdraw-dialog-nbsp (ฐาน origin/feature/xendit-payout 115875f8)
+# Xendit จำลอง (tools/xendit-mock) เท่านั้น; ไม่มีเลขบัญชีเต็ม/อีเมล/token ในไฟล์นี้
+
+## RED — ก่อนแก้โค้ด (Vitest withdraw-card, static sfui-21, unit admin destinationLabel)
+     × AC-387: แสดงสามยอด + ปลายทาง mask → ยืนยัน (คลิกซ้ำ) เรียก action ครั้งเดียวด้วยค่าที่แสดง แล้ว refresh 60ms
+     × AC-402/AC-407: dialog เปิดค้าง → refresh ได้ below_minimum → submit disabled + notice ใน dialog ไม่มียอดสุทธิ 12ms
+     × AC-402/AC-407: dialog เปิดค้าง → refresh ได้ in_progress → submit disabled + notice ใน dialog ไม่มียอดสุทธิ 8ms
+     × AC-402/AC-407: dialog เปิดค้าง → refresh ได้ above_maximum → submit disabled + notice ใน dialog ไม่มียอดสุทธิ 7ms
+     × AC-402/AC-407: dialog เปิดค้าง → refresh ได้ payout_info → submit disabled + notice ใน dialog ไม่มียอดสุทธิ 9ms
+     × AC-402/AC-407: dialog เปิดค้าง → refresh ได้ payout_info → submit disabled + notice ใน dialog ไม่มียอดสุทธิ 7ms
+     × AC-407 (2): error in_progress → refresh ได้ notice in_progress → ไม่มี affiliate-withdraw-error 14ms
+     × AC-407 (2): error below_minimum → refresh ได้ notice below_minimum → ไม่มี affiliate-withdraw-error 10ms
+     × AC-407 (2): error above_maximum → refresh ได้ notice above_maximum → ไม่มี affiliate-withdraw-error 10ms
+     × AC-407 (2): error payout_info_required → refresh ได้ notice payout_info → ไม่มี affiliate-withdraw-error 9ms
+     × AC-407 (4)/กฎ 34: dialog ปกติแสดงปลายทาง — destinationText คั่น •••• กับ 4 ตัวท้ายด้วย NBSP 1ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-387: แสดงสามยอด + ปลายทาง mask → ยืนยัน (คลิกซ้ำ) เรียก action ครั้งเดียวด้วยค่าที่แสดง แล้ว refresh
+AssertionError: expected 'กสิกรไทย •••• 7890' to be 'กสิกรไทย •••• 7890' // Object.is equality
+Expected: "กสิกรไทย •••• 7890"
+Received: "กสิกรไทย •••• 7890"
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-402/AC-407: dialog เปิดค้าง → refresh ได้ below_minimum → submit disabled + notice ใน dialog ไม่มียอดสุทธิ
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-402/AC-407: dialog เปิดค้าง → refresh ได้ in_progress → submit disabled + notice ใน dialog ไม่มียอดสุทธิ
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-402/AC-407: dialog เปิดค้าง → refresh ได้ above_maximum → submit disabled + notice ใน dialog ไม่มียอดสุทธิ
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-402/AC-407: dialog เปิดค้าง → refresh ได้ payout_info → submit disabled + notice ใน dialog ไม่มียอดสุทธิ
+AssertionError: expected <span class="font-semibold" …(1)></span> to be null
+- Expected:
++ Received:
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-402/AC-407: dialog เปิดค้าง → refresh ได้ payout_info → submit disabled + notice ใน dialog ไม่มียอดสุทธิ
+AssertionError: expected 'relative grid w-full grid-cols-[0_1fr…' to contain 'text-destructive'
+Expected: "text-destructive"
+Received: "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current bg-card text-card-foreground"
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-407 (2): error in_progress → refresh ได้ notice in_progress → ไม่มี affiliate-withdraw-error
+AssertionError: expected <div data-slot="alert" …(3)>…(2)</div> to be null
+- Expected:
++ Received:
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-407 (2): error below_minimum → refresh ได้ notice below_minimum → ไม่มี affiliate-withdraw-error
+AssertionError: expected <div data-slot="alert" …(3)>…(2)</div> to be null
+- Expected:
++ Received:
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-407 (2): error above_maximum → refresh ได้ notice above_maximum → ไม่มี affiliate-withdraw-error
+AssertionError: expected <div data-slot="alert" …(3)>…(2)</div> to be null
+- Expected:
++ Received:
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-407 (2): error payout_info_required → refresh ได้ notice payout_info → ไม่มี affiliate-withdraw-error
+AssertionError: expected <div data-slot="alert" …(3)>…(2)</div> to be null
+- Expected:
++ Received:
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > dialog ยืนยัน (กฎ 5, 6) > AC-407 (4)/กฎ 34: dialog ปกติแสดงปลายทาง — destinationText คั่น •••• กับ 4 ตัวท้ายด้วย NBSP
+AssertionError: expected 'กสิกรไทย •••• 7890' to be 'กสิกรไทย •••• 7890' // Object.is equality
+Expected: "กสิกรไทย •••• 7890"
+Received: "กสิกรไทย •••• 7890"
+      Tests  11 failed | 29 passed (40)
+    +   "Alert null",
+      ]
+      438 |   }
+      439 |   visit(sf)
+    > 440 |   expect(found).toEqual(["Alert destructive"])
+          |                 ^
+      441 |   expect(tagsWithTestId(file, "affiliate-withdraw-error", sf)).toEqual(["ErrorMessage"])
+      442 |   expect(readSource(ERROR_MESSAGE)).not.toContain("data-reason")
+      443 | })
+        at apps/storefront/e2e/sfui-21-consistency.unit.spec.ts:440:17
+  1 failed
+    [unit] › e2e/sfui-21-consistency.unit.spec.ts:426:5 › AC-407: affiliate-withdraw-confirm-notice บน <Alert variant=destructive, affiliate-withdraw-error บน <ErrorMessage 
+  18 passed (1.6s)
+    - Expected  - 3
+    + Received  + 3
+Tests:       1 failed, 13 passed, 14 total
+
+## GREEN — หลังแก้
+### Vitest storefront (ทั้งชุด)
+ Test Files  232 passed (232)
+      Tests  3311 passed (3311)
+### Playwright project=unit (ทั้งชุด รวม sfui-21-consistency.unit.spec.ts)
+ Test Files  232 passed (232)
+      Tests  3311 passed (3311)
+  377 passed (3.9s)
+Test Suites: 32 passed, 32 total
+Tests:       1076 passed, 1076 total
+### backend jest unit (ทั้งชุด — รวม affiliate-withdrawal-review.unit.spec.ts AC-408)
+Test Suites: 175 passed, 175 total
+Tests:       3527 passed, 3527 total
+
+## e2e chromium --workers=1 (backend :9451 prod build + storefront :8451 + xendit-mock :4451)
+### xp-9-portal-withdraw.spec.ts + xp-8b-payout-approve.spec.ts
+  ✓   1 [chromium] › e2e/xp-8b-payout-approve.spec.ts:146:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (3.9s)
+  ✓   2 [chromium] › e2e/xp-8b-payout-approve.spec.ts:248:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.0s)
+  ✓   3 [chromium] › e2e/xp-8b-payout-approve.spec.ts:285:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.5s)
+  ✓   4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:336:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  ✓   5 [chromium] › e2e/xp-8b-payout-approve.spec.ts:336:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  ✓   6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:161:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (1.8s)
+  ✓   7 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:255:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (2.5s)
+  ✓   8 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:341:7 › XP-N7 เพดานยอดสุทธิ › AC-397: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (สุทธิ ฿2,000,085 เกินเพดาน ฿2,000,000) → notice above_maximum แทนปุ่ม (747ms)
+  ✓   9 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:374:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (664ms)
+  ✓  10 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:397:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.0s)
+  10 passed (19.9s)
+### spec ที่อ้างหน้า /affiliate/payouts + Payouts ของ admin (grep testid affiliate-withdraw-/affiliate-payout-row-actions/approvePrompt)
+# admin-create-double-submit, admin-row-menu-escape, admin-row-menu-return-focus, admin-table-long-text, affiliate-admin-forms, affiliate-admin-payouts,
+# affiliate-admin-names, affiliate-admin-payout-create, affiliate-admin-row-actions, affiliate-portal-polish, affiliate-portal-pages
+  62 passed (2.5m)
+
+## lint + typecheck
+pnpm lint && pnpm typecheck → exit 0

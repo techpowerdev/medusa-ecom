@@ -432,6 +432,11 @@ test.describe("XP-N9 dialog ถอนเมื่อถอนไม่ได้�
       await expect(confirmNotice).toHaveText(THAI)
       await expect(dialog.getByTestId("affiliate-withdraw-confirm-amount")).toHaveText("฿2,000,530")
       await expect(dialog.getByTestId("affiliate-withdraw-confirm-net")).toHaveCount(0)
+      // AC-407 (XP-N10 กฎ 33(b)(c)): ไม่แสดงปลายทางเมื่อถอนไม่ได้ และ notice สีเดียวกับ error (เทียบ description กับ description)
+      await expect(dialog.getByTestId("affiliate-withdraw-destination")).toHaveCount(0)
+      const descColor = (testId: string) =>
+        dialog.getByTestId(testId).locator("[data-slot=alert-description]").evaluate((el) => getComputedStyle(el).color)
+      expect(await descColor("affiliate-withdraw-confirm-notice")).toBe(await descColor("affiliate-withdraw-error"))
       await expect(submit).toBeDisabled()
       expect(actions).toHaveLength(1)
       await noHorizontalOverflow(page)

@@ -81,7 +81,7 @@ follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) — ปร
 | XP-N7 | portal: notice ยอดสุทธิเกินเพดานแทนปุ่ม — AC-397 | XP-N3 | ✓ | ☑ |
 | XP-N8 | **(เงิน/ops)** ttl lock ครอบเวลาเรียก Xendit, job ไม่ค้างหัวคิว, prompt อนุมัติใช้ปลายทาง mask จาก API — AC-399–401 | — (∥ N9; ไฟล์ร่วม `production.md` คนละหัวข้อ) | ✓ | ☑ |
 | XP-N9 | dialog ถอนปิดปุ่มเมื่อถอนไม่ได้ + hygiene e2e/integration + runbook แยก `COMMIT;` — AC-402–404 | — (∥ N8; ไฟล์ร่วม `production.md` คนละหัวข้อ) | ✓ | ☑ |
-| XP-N10 | dialog ถอน: ข้อความเดียวต่อเหตุ + ซ่อนปลายทาง; admin prompt "••••" ไม่แยกบรรทัดจาก 4 ตัวท้าย — AC-407–408 (ไม่ใช่ประตู) | — (∥ N11) | ✓ | ☐ |
+| XP-N10 | dialog ถอน: ข้อความเดียวต่อเหตุ + ซ่อนปลายทาง; admin prompt "••••" ไม่แยกบรรทัดจาก 4 ตัวท้าย — AC-407–408 (ไม่ใช่ประตู) | — (∥ N11) | ✓ | ☑ |
 | XP-N11 | test backend ที่ขาด: `destination_preview` หลัง 400, `order` ของ job, stuck tie-break — AC-409 (ไม่ใช่ประตู) | — (∥ N10) | — | ☑ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop) | XP-1..10, Q-XP-1 | ✓ | ☐ |
 
