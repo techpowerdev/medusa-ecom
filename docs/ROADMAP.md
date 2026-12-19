@@ -72,6 +72,7 @@ affiliate ถอนค่าคอมเอง → แอดมินอนุ�
 | XP-8b | admin ตาราง Payouts Approve/Reject + mock ใน CI e2e | XP-5a, XP-5b | ✓ | ☑ |
 | XP-9 | portal การ์ดถอน + สถานะไทย | XP-4, XP-6a, XP-8b | ✓ | ☑ |
 | XP-N2 | e2e AC-387 ข้อย่อย approve/webhook จริง แทนการตั้งสถานะใน DB — follow-up จาก XP-9 (#857) | XP-6a, XP-8b | ✓ | ☑ |
+| XP-N4 | ตาราง Payouts admin ไม่ล้นที่ 1280 เมื่อวันเวลายาวสุด (Period สองบรรทัด) — follow-up จาก train #866 | XP-8b | ✓ | ☑ |
 | XP-10 | `production.md` Xendit + runbook resolve + go-live ข้อใหม่ | XP-7, XP-3b | — | ☑ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตูก่อน merge เข้า develop) | XP-1..10, Q-XP-1 | ✓ | ☐ |
 
