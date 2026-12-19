@@ -12,7 +12,7 @@ Goal (owner's words, 2026-12-20): "ที่อยู่ = ก: เก็บท�
 → ไม่มีที่อยู่จริง = โอนไม่ได้เลย; ข้อเท็จจริงอื่นอยู่ spec 12 หัวข้อ "ผลค้นคว้า Xendit"
 
 ## คำตัดสิน owner (2026-12-20)
-1. **Q-KYC-0 = ใช่** — งาน KYC ทั้งชุด (KYC-1..KYC-8 ยกเว้น KYC-9) + XP-N16 + XP-N17 เป็นประตูก่อน merge `feature/xendit-payout` → develop (spec 12 กฎ 21)
+1. **Q-KYC-0 = ใช่** — งาน KYC ทั้งชุด (KYC-1..KYC-8 ยกเว้น KYC-9) + XP-N16 + XP-N17 + XP-N18 เป็นประตูก่อน merge `feature/xendit-payout` → develop (spec 12 กฎ 21)
 2. **Q-KYC-1 = ข: รวมในฟอร์มสมัครเดียว** — การสมัคร affiliate (เดิมมีแค่ชื่อ/รหัสแนะนำ/อีเมล/รหัสผ่าน) เปลี่ยนเป็นฟอร์มต้นแบบทั้งหน้า: ช่อง * บังคับตอนสมัคร; ที่อยู่/บัญชี/เอกสาร
    กรอกตอนสมัครหรือเพิ่ม/แก้ภายหลังในหน้าโปรไฟล์ของ portal → spec 05 Q5 และ Out of scope ของ spec 12 แก้แล้วใน PR spec นี้
 3. **Q-KYC-2 = ก** — ถอนผ่าน Xendit ได้เมื่อแอดมินตรวจแล้ว (`verified`) และกลับเป็นรอตรวจทุกครั้งที่ affiliate แก้ข้อมูล/บัญชี/เอกสาร (KYC-7b1/7b2 เป็นงานบังคับ)
@@ -142,7 +142,7 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
    `phone` (รับ `0XXXXXXXXX`/`XXXXXXXXX`/`+66XXXXXXXXX` ตัด `-`/ช่องว่าง → เก็บ `+66` + 8–9 หลักที่ไม่ขึ้นต้น 0; อื่น → 400 `AFFILIATE_PAYEE_INVALID`),
    `contact_email` (รูปแบบอีเมล ≤ 254) และยอมรับข้อตกลง (กฎ 16); แก้ภายหลัง (`POST /affiliate/me/payee`): field ที่ไม่ส่ง = คงเดิม, ส่ง `null` กับช่อง * → 400;
    affiliate ที่ยังไม่มีแถว profile (สมัครด้วย body เดิมช่วงเปลี่ยนผ่าน — กฎ 18a): `POST /affiliate/me/payee` ครั้งแรกสร้างแถวได้เฉพาะเมื่อส่งช่อง * ครบ + `accept_terms_version` = version ปัจจุบัน (กฎ 16)
-   ไม่งั้น 400 `AFFILIATE_PAYEE_INVALID` และไม่มีแถว (helper ของ KYC-5/KYC-6c1/6c2 สร้างแถวแรกผ่าน route นี้)
+   ไม่งั้น 400 และไม่มีแถว — ช่อง * ขาด/ผิด → `AFFILIATE_PAYEE_INVALID`, terms ขาด/ไม่ตรง version → `AFFILIATE_PAYEE_TERMS_REQUIRED` (กฎ 16) (helper ของ KYC-5/KYC-6c1/6c2 สร้างแถวแรกผ่าน route นี้)
 3. `national_id`: ตัด `-`/ช่องว่าง → 13 หลัก + check digit (`isThaiNationalId` เดิมของ `payout-info.ts`) ไม่งั้น 400 `AFFILIATE_PAYEE_INVALID`
 4. ที่อยู่ = ก้อนเดียว (`address`): `address_line` trim 1–255 code point (เพดาน `street_line_1`) และ `subdistrict_id` อยู่ใต้ `district_id` อยู่ใต้ `province_id` และ `postal_code` ∈ รหัสของตำบลนั้น
    ตาม dataset (ADR-053) — ขาด/ไม่สอดคล้อง → 400 `AFFILIATE_PAYEE_ADDRESS_INVALID` (ไม่บันทึกบางส่วน); `address: null` = ล้างที่อยู่
@@ -300,7 +300,7 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 → XP-11 รอบใหม่ (KYC-7b2 ต้องหลัง KYC-6c1 — สถานะในหน้าโปรไฟล์) ·
 ไฟล์ร่วม: `src/api/affiliate/middlewares.ts` (KYC-1/3/4 — ตามลำดับ), `modules/affiliate/errors.ts` (KYC-3/5/7b1), `lib/data/affiliate-portal.ts` (KYC-6a/6b/6c1/6c2), `withdraw-card` (KYC-6c1 ↔ spec 12),
 `src/api/affiliate/validators.ts` + helper สมัคร (KYC-3 ↔ KYC-6a2), `e2e/support/affiliate.ts` (KYC-6a2 ↔ KYC-6c2 ↔ KYC-5 helper payee),
-`request.ts` + mock + e2e helper (KYC-5 ↔ XP-N16/N17a/b — ตัวหลัง sync แล้วรัน `client.unit.spec.ts` + `xendit-mock.unit.spec.ts` + e2e `xp-*`), migration ของ module `affiliate` (KYC-2 เท่านั้น)
+`request.ts` + mock + e2e helper (KYC-5 ↔ XP-N16/N17/N18 — ตัวหลัง sync แล้วรัน `client.unit.spec.ts` + `xendit-mock.unit.spec.ts` + e2e `xp-*`), migration ของ module `affiliate` (KYC-2 เท่านั้น)
 · **ประตูก่อน merge `feature/xendit-payout` → develop (Q-KYC-0 = ใช่ — spec 12 กฎ 21)**: KYC-1..KYC-8 ทุกแถว (ยกเว้น KYC-9) + XP-N16 + XP-N17/N18 แล้ว XP-11 ผ่านด้วยชื่อ/ที่อยู่จาก profile
 
 ## Open questions (เรียงตามที่ block งาน)
