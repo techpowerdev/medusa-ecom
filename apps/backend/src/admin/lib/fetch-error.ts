@@ -6,3 +6,7 @@ import { FetchError } from "@medusajs/js-sdk"
  */
 export const isUnauthorized = (error: unknown): error is FetchError =>
   error instanceof FetchError && error.status === 401
+
+/** AF-N5 (spec 05 กฎ 57a): 409 ของการแก้โปรแกรม (AFFILIATE_PROGRAM_CHANGED) — FetchError ของ JS SDK ไม่เก็บ `code` จึงตัดสินจาก status */
+export const isConflict = (error: unknown): error is FetchError =>
+  error instanceof FetchError && error.status === 409

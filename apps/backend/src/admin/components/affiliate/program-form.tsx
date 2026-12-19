@@ -7,6 +7,7 @@ import { useForm, type FieldErrors, type Resolver, type UseFormReturn } from "re
 import { useTranslation } from "react-i18next"
 import { sdk } from "../../lib/client"
 import { affiliateKeys, createProgram, Program, ProgramBody, updateProgram } from "../../lib/affiliate"
+import { isConflict } from "../../lib/fetch-error"
 import {
   allowedProgramStatuses,
   emptyProgramForm,
@@ -271,14 +272,18 @@ export const ProgramFormModal = ({ program, onClose }: { program?: Program; onCl
 
   const save = useMutation({
     mutationFn: (body: ProgramBody) =>
-      program ? updateProgram(program.id, omitUnchangedDates(body, program)) : createProgram(body),
+      program
+        ? // AF-N5 (spec 05 กฎ 57a): ส่ง updated_at ที่โหลดมาตอนเปิด Drawer — แอดมินอีกคนบันทึกก่อน → 409
+          updateProgram(program.id, { ...omitUnchangedDates(body, program), expected_updated_at: program.updated_at })
+        : createProgram(body),
     onSuccess: () => {
       toast.success(program ? t("programForm.updated") : t("programForm.created"))
       onClose()
       return refetch()
     },
     onError: (e: Error) => {
-      toast.error(e.message)
+      // กฎ 57a: 409 = มีคนแก้ก่อน → บอกให้ปิดแล้วเปิดแก้ใหม่ (Drawer โหลดค่าล่าสุด — กฎ 56b) แทนข้อความอังกฤษจาก API
+      toast.error(isConflict(e) ? t("programForm.conflict") : e.message)
       return refetch()
     },
   })

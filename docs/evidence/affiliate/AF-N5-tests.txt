@@ -1,0 +1,80 @@
+# AF-N5 — test results (spec 05 กฎ 57–58, AC-392–393)
+worktree base: origin/fix/AF-N4-program-scope-replace 364a49cd (stack บน #852) · Medusa 2.23.1 · integration รันทีละไฟล์ (DB medusa_afn5, Redis db 14)
+
+## RED 1 (ก่อนแก้โค้ด): integration http affiliate-program-concurrency.spec.ts
+(กรณี optimistic ล้มเพราะ validator .strict() ยังไม่รู้จัก expected_updated_at → 400; กรณี scope ว่างล้มเพราะ API ตอบ 200)
+      ✕ two updates sent with the same expected_updated_at → one 200 and one 409 AFFILIATE_PROGRAM_CHANGED (310 ms)
+      ✕ a stale expected_updated_at is rejected without writing; the latest updated_at is accepted (297 ms)
+      ✓ an update without expected_updated_at is not checked (API callers that do not send it) (215 ms)
+      ✓ rejects an expected_updated_at that is not a date (400) (222 ms)
+      ✕ create with {} → 400 and no program is stored (158 ms)
+      ✕ create with { all: false } → 400 and no program is stored (157 ms)
+      ✕ create with all false with empty lists → 400 and no program is stored (152 ms)
+      ✕ update with {} → 400 and the stored scope is unchanged (163 ms)
+      ✕ update with { all: false } → 400 and the stored scope is unchanged (169 ms)
+      ✕ update with all false with empty lists → 400 and the stored scope is unchanged (157 ms)
+      ✓ accepts a non-empty scope: all true (145 ms)
+      ✓ accepts a non-empty scope: variants only (set via API — Q16) (143 ms)
+      ✓ accepts a non-empty scope: one collection (141 ms)
+Tests:       8 failed, 5 passed, 13 total
+
+## RED 2 (validator รับ expected_updated_at แล้วแต่ workflow ยังไม่ตรวจ/ไม่มี lock) — race จริง: ทั้งสองได้ 200
+      ✕ two updates sent with the same expected_updated_at → one 200 and one 409 AFFILIATE_PROGRAM_CHANGED (313 ms)
+      ✕ a stale expected_updated_at is rejected without writing; the latest updated_at is accepted (362 ms)
+      ✓ an update without expected_updated_at is not checked (API callers that do not send it) (192 ms)
+      ✓ rejects an expected_updated_at that is not a date (400) (222 ms)
+Tests:       2 failed, 9 skipped, 2 passed, 13 total
+  ●  › optimistic concurrency (กฎ 57, AC-392) › two updates sent with the same expected_updated_at → one 200 and one 409 AFFILIATE_PROGRAM_CHANGED
+      Array [
+        200,
+    -   409,
+    +   200,
+    > 58 |         expect(results.map((r) => r.status).sort()).toEqual([200, 409])
+      59 |         const won = results.find((r) => r.status === 200)!
+      60 |         const lost = results.find((r) => r.status === 409)!
+
+## RED unit (ก่อนแก้โค้ด): error-handler + fetch-error
+  ● isConflict › true เฉพาะ FetchError ที่ status 409
+  ● isConflict › false: FetchError 400
+  ● isConflict › false: FetchError 500
+  ● isConflict › false: Error ที่มี status 409 แต่ไม่ใช่ FetchError
+  ● isConflict › false: undefined
+  ● businessErrorHandler › covers our 409 codes (spec 03 PROMOTION_NOT_COMBINABLE, FLASH_*, PROMOTION_ENDED; spec 02 void + reserved + resend lock; spec 04 GB_*; spec 06 PAY-6 + PAY-9; spec 05 AF-15 + AF-N5)
+Tests:       6 failed, 41 passed, 47 total
+
+## RED e2e (ฟอร์มเดิมของ AF-N4 + backend ใหม่): e2e/af-n5-program-conflict.spec.ts
+    Expected: 409
+    Received: 200
+    test-results/af-n5-program-conflict-AC--e7791-า-เปิดแก้ใหม่แล้ว-Save-ผ่าน-chromium/test-failed-1.png
+  1 failed
+
+## GREEN: integration http affiliate-program-concurrency.spec.ts
+      ✓ two updates sent with the same expected_updated_at → one 200 and one 409 AFFILIATE_PROGRAM_CHANGED (740 ms)
+      ✓ a stale expected_updated_at is rejected without writing; the latest updated_at is accepted (467 ms)
+      ✓ an update without expected_updated_at is not checked (API callers that do not send it) (234 ms)
+      ✓ rejects an expected_updated_at that is not a date (400) (151 ms)
+      ✓ create with {} → 400 and no program is stored (158 ms)
+      ✓ create with { all: false } → 400 and no program is stored (230 ms)
+      ✓ create with all false with empty lists → 400 and no program is stored (146 ms)
+      ✓ update with {} → 400 and the stored scope is unchanged (173 ms)
+      ✓ update with { all: false } → 400 and the stored scope is unchanged (177 ms)
+      ✓ update with all false with empty lists → 400 and the stored scope is unchanged (187 ms)
+      ✓ accepts a non-empty scope: all true (149 ms)
+      ✓ accepts a non-empty scope: variants only (set via API — Q16) (142 ms)
+      ✓ accepts a non-empty scope: one collection (142 ms)
+Tests:       13 passed, 13 total
+
+## GREEN: integration ที่เกี่ยวข้อง (ทีละไฟล์)
+affiliate-program-scope-replace.spec.ts: Tests:       5 passed, 5 total
+affiliate-program-product-ids.spec.ts: Tests:       9 passed, 9 total
+affiliate-admin.spec.ts: Tests:       40 passed, 40 total
+
+## GREEN: e2e admin ของฟอร์ม/ตารางโปรแกรม (15 ไฟล์, chromium, retries=0, backend prod build :9321)
+admin-form-discard-prompt admin-dialog-title admin-create-double-submit admin-modal-return-focus admin-program-form-edit admin-i18n-affiliate admin-list-create-action admin-row-menu-escape admin-table-long-text admin-program-form-errors af-31-program-products af-n5-program-conflict affiliate-admin-forms affiliate-admin-row-actions affiliate-admin-programs
+  84 passed (3.9m)
+
+## GREEN: unit (pnpm --filter backend test:unit)
+Test Suites: 158 passed, 158 total
+Tests:       3109 passed, 3109 total
+
+## pnpm lint && pnpm typecheck: ผ่าน (0 errors; warning เดิมของ storefront)
