@@ -17,7 +17,7 @@ const DAY = 24 * 60 * 60 * 1000
 // ข้อมูลรับเงินปลอม (ไม่ใช่บัญชีจริง)
 const BANK_INFO = {
   bank_name: "Kasikornbank",
-  bank_code: "TH_KBANK",
+  bank_code: "TH_KKB",
   account_number: "1234567890",
   account_name: "Somchai Xp5bholder",
 }

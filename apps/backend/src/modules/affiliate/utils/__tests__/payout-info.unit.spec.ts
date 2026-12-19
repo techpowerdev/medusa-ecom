@@ -5,7 +5,7 @@ import {
   PAYOUT_ACCOUNT_NAME_MAX,
 } from "../payout-info"
 
-const bank = { bank_name: "กสิกรไทย", account_name: "Ann A.", account_number: "1234567890", bank_code: "TH_KBANK" }
+const bank = { bank_name: "กสิกรไทย", account_name: "Ann A.", account_number: "1234567890", bank_code: "TH_KKB" }
 
 // spec 12 กฎ 7 (Q-XP-5 = ก): payout_info พร้อมโอนผ่าน Xendit — AC-376 unit ครบทุกแขนง
 describe("isThaiNationalId", () => {
@@ -50,10 +50,10 @@ describe("isXenditPayoutReady", () => {
     ["account_type ไม่รู้จัก", { ...bank, account_type: "EWALLET" }],
     ["MOBILE_NO ไม่ขึ้นต้น 0", { account_name: "Ann", account_type: "MOBILE_NO", account_number: "812345678" }],
     ["MOBILE_NO 11 หลัก", { account_name: "Ann", account_type: "MOBILE_NO", account_number: "08123456789" }],
-    ["MOBILE_NO มี bank_code", { account_name: "Ann", account_type: "MOBILE_NO", account_number: "0812345678", bank_code: "TH_KBANK" }],
+    ["MOBILE_NO มี bank_code", { account_name: "Ann", account_type: "MOBILE_NO", account_number: "0812345678", bank_code: "TH_KKB" }],
     ["NATIONAL_ID check digit ผิด", { account_name: "Ann", account_type: "NATIONAL_ID", account_number: "1234567890122" }],
     ["NATIONAL_ID 12 หลัก", { account_name: "Ann", account_type: "NATIONAL_ID", account_number: "123456789012" }],
-    ["NATIONAL_ID มี bank_code", { account_name: "Ann", account_type: "NATIONAL_ID", account_number: "1101700230708", bank_code: "TH_KBANK" }],
+    ["NATIONAL_ID มี bank_code", { account_name: "Ann", account_type: "NATIONAL_ID", account_number: "1101700230708", bank_code: "TH_KKB" }],
     ["account_number ไม่ใช่ string", { ...bank, account_number: 1234567890 }],
   ])("false: %s", (_, info) => {
     expect(isXenditPayoutReady(info)).toBe(false)
@@ -66,11 +66,11 @@ describe("maskPayoutDestination", () => {
     expect(
       maskPayoutDestination({
         account_type: "BANK_ACCOUNT",
-        bank_code: "TH_KBANK",
+        bank_code: "TH_KKB",
         account_number: "1234567890",
         account_name: "Ann A.",
       })
-    ).toEqual({ account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_last4: "7890", account_name: "Ann A." })
+    ).toEqual({ account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_last4: "7890", account_name: "Ann A." })
   })
 
   it("omits bank_code for PromptPay and never returns the full number", () => {

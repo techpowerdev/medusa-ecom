@@ -27,7 +27,7 @@ const ACCOUNT_NUMBER = "1234567890"
 const ACCOUNT_NAME = "Somchai Xp4holder"
 const BANK_INFO = {
   bank_name: "Kasikornbank",
-  bank_code: "TH_KBANK",
+  bank_code: "TH_KKB",
   account_number: ACCOUNT_NUMBER,
   account_name: ACCOUNT_NAME,
 }

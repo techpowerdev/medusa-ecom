@@ -14,11 +14,11 @@ describe("toPayoutDestination", () => {
     expect(
       toPayoutDestination({
         bank_name: "Kasikornbank",
-        bank_code: "TH_KBANK",
+        bank_code: "TH_KKB",
         account_number: "1234567890",
         account_name: "Somchai Test",
       })
-    ).toEqual({ account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_number: "1234567890", account_name: "Somchai Test" })
+    ).toEqual({ account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: "1234567890", account_name: "Somchai Test" })
   })
 
   it("PromptPay ไม่มี bank_code", () => {
@@ -56,7 +56,7 @@ describe("sendXenditPayout แขนง 409", () => {
     net_amount: 515,
     raw_net_amount: { value: "515" },
     currency: "thb",
-    destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_KBANK", account_number: "1234567890", account_name: "Somchai Test" },
+    destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: "1234567890", account_name: "Somchai Test" },
     xendit_conflict_at: null,
     resend_stopped_at: null,
     ...overrides,

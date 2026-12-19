@@ -27,7 +27,7 @@ const payout = (overrides: Partial<XenditPayoutSource> = {}): XenditPayoutSource
   currency_code: "thb",
   destination: {
     account_type: "BANK_ACCOUNT",
-    bank_code: "TH_KBANK",
+    bank_code: "TH_KKB",
     account_number: ACCOUNT_NUMBER,
     account_name: ACCOUNT_NAME,
   },
@@ -394,7 +394,7 @@ describe("AC-373 xendit-payout client", () => {
 
 describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชันเดียวที่แปลง payout → request)", () => {
   it("บัญชีธนาคาร: reference_id = payout.id, THB, ยอดเป็นสตางค์ (MathBN), recipient ครบ field บังคับของ v3", () => {
-    const bank = findXenditThBank("TH_KBANK")!
+    const bank = findXenditThBank("TH_KKB")!
     expect(toXenditPayoutRequest(payout())).toEqual({
       reference_id: PAYOUT_ID,
       recipient: {
@@ -605,7 +605,7 @@ describe("banks.ts XENDIT_TH_BANK_CODES (กฎ 7)", () => {
       expect(bank.name_en).toMatch(/[A-Za-z]/)
       expect(bank.swift).toMatch(/^[A-Z0-9]{8}([A-Z0-9]{3})?$/)
     }
-    expect(codes).toEqual(expect.arrayContaining(["TH_BBL", "TH_KBANK", "TH_KTB", "TH_SCB", "TH_BAY", "TH_TTB"]))
+    expect(codes).toEqual(expect.arrayContaining(["TH_BBL", "TH_KKB", "TH_KTB", "TH_SCB", "TH_BAY", "TH_TTB"]))
   })
 
   it("findXenditThBank: รหัสในรายการ → entry; อื่น/ชื่อ property ของ Object → undefined", () => {

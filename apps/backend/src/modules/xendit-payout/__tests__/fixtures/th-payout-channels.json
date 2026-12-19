@@ -1,0 +1,258 @@
+[
+  {
+    "channel_code": "TH_ANZ",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_BBL",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_BAA",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_BOA",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_BAY",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_BOC",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_BT",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_BNP",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_CIMB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_CITI",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_DEUTSCHE",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_GHB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_GSB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_HKS",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_ICBC",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_IBT",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_JPM",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_KKB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_KNB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_KTB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_LHB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_MICB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_MIZUHO",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_PROMPTPAY",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 2000000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_SCB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_SC",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_SMBC",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_RBS",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_TTCR",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_TISCO",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_TTB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  },
+  {
+    "channel_code": "TH_UOB",
+    "amount_limits": {
+      "minimum": 1,
+      "maximum": 700000,
+      "minimum_increment": 0.01
+    }
+  }
+]
