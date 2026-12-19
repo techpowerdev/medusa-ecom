@@ -80,6 +80,24 @@ export type WithdrawalQuote = {
 /** ยอดเงินเป็น string ทศนิยมเต็ม (ไม่ผ่าน float) */
 const money = (value: Parameters<typeof MathBN.convert>[0]) => MathBN.convert(value).toFixed()
 
+const invalid = (code: string, message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message, code)
+const conflict = (code: string, message: string) => new MedusaError(MedusaError.Types.CONFLICT, message, code)
+
+/**
+ * XP-N3 กฎ 25c: entry หลายสกุลปน → `buildPayout` throw `invalid_data` ไม่มี code — ทางถอน (GET + POST) แปลงเป็น
+ * `AFFILIATE_WITHDRAWAL_UNAVAILABLE` (ทาง manual `create-affiliate-payout` เรียก buildPayout ตรง คงเดิม)
+ */
+const buildPayoutForWithdrawal = (entries: Parameters<typeof buildPayout>[0]) => {
+  try {
+    return buildPayout(entries, { exact: true })
+  } catch (error) {
+    if (MedusaError.isMedusaError(error) && error.type === MedusaError.Types.INVALID_DATA) {
+      throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, "Withdrawals are only available in THB")
+    }
+    throw error
+  }
+}
+
 /**
  * ยอดถอนได้ ณ เวลา `now` (กฎ 3, 6, 7, 19, 22) — อ่านอย่างเดียวภายใน module affiliate
  * GET /affiliate/me/withdrawable ใช้แสดง และ validateWithdrawalStep ใช้ตรวจใต้ lock
@@ -104,7 +122,7 @@ export async function quoteWithdrawal(
   )
 
   const entries = await service.listPayableCommissionEntries({ affiliate_id: affiliateId, period_to: now })
-  const draft = buildPayout(entries, { exact: true })
+  const draft = buildPayoutForWithdrawal(entries)
   const amount = draft ? draft.amount : MathBN.convert(0)
   const entry_ids = draft?.entry_ids ?? []
 
@@ -138,9 +156,6 @@ export type RequestAffiliateWithdrawalInput = {
   expected_amount: string
   expected_fee: string
 }
-
-const invalid = (code: string, message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message, code)
-const conflict = (code: string, message: string) => new MedusaError(MedusaError.Types.CONFLICT, message, code)
 
 /** กฎ 5: ตรวจตามลำดับ (อ่านอย่างเดียว — รันใต้ lock ก่อนเขียน payout ซึ่งเป็น step สุดท้าย) */
 export const validateWithdrawalStep = createStep(

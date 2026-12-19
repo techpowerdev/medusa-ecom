@@ -394,3 +394,27 @@ describe("AC-389 go-live (กฎ 20, 21)", () => {
     expect(failures.filter((f) => f.includes("ค่าธรรมเนียมถอน"))).toHaveLength(1)
   })
 })
+
+// XP-N3 (spec 12 AC-395, กฎ 22): แก้ค่าธรรมเนียมใน DB ตรง (ไม่ใช่ทางปกติ) ต้องแก้ทั้งสองคอลัมน์ — ระบบอ่าน raw ก่อน
+describe("AC-395 runbook แก้ค่าธรรมเนียมใน DB ตรง", () => {
+  const dbFix = section(doc, "แก้ค่าธรรมเนียมใน DB ตรง (ไม่ใช่ทางปกติ)")
+
+  it("เป็นหัวข้อย่อยของการตั้งค่าธรรมเนียม และบอกว่าทางปกติคือหน้า admin", () => {
+    expect(dbFix).not.toBe("")
+    expect(fee).toContain(dbFix.trim())
+    expect(has(dbFix, "หน้า admin")).toBe(yes("หน้า admin"))
+  })
+
+  it("SQL แก้ทั้ง withdrawal_fee และ raw_withdrawal_fee ใน UPDATE เดียว", () => {
+    const sql = dbFix.match(/UPDATE affiliate_setting[^;]*;/)?.[0] ?? ""
+    expect(sql).toMatch(/SET withdrawal_fee = /)
+    expect(sql).toMatch(/raw_withdrawal_fee = '\{"value":"[^"]+","precision":20\}'::jsonb/)
+    expect(sql).toContain("scope = 'global'")
+    expect(dbFix).toContain("`withdrawal_fee`")
+    expect(dbFix).toContain("`raw_withdrawal_fee`")
+  })
+
+  it("ไม่เหลือข้อความ \"ห้ามแก้ DB ตรง\" ที่ขัดกับ runbook", () => {
+    expect(fee).not.toContain("ห้ามแก้ DB ตรง")
+  })
+})

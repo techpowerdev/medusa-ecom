@@ -92,6 +92,8 @@ export type PortalWithdrawable = {
   net_amount: string | null
   currency_code: string
   minimum: string
+  /** XP-N3 (กฎ 25b): เพดานยอดสุทธิต่อครั้ง — portal ใช้ตัดสินปุ่ม (กฎ 26) */
+  maximum_net: string
   payout_ready: boolean
   destination_hint: { label: string; account_last4: string } | null
   open_payout_id: string | null

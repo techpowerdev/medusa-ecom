@@ -333,3 +333,40 @@ test("AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้
     await noHorizontalOverflow(page)
   })
 })
+
+// XP-N7 (spec 12 กฎ 26): evidence แยกโฟลเดอร์ของ task
+test.describe("XP-N7 เพดานยอดสุทธิ", () => {
+  test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-N7" } })
+
+  test("AC-397: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (สุทธิ ฿2,000,085 เกินเพดาน ฿2,000,000) → notice above_maximum แทนปุ่ม", async ({
+    page,
+    request,
+    step,
+    evidence,
+  }) => {
+    const admin = await adminHeaders(request)
+    await setFee(request, admin)
+    const programId = await createProgram(request, admin)
+    const ann = await affiliateWithBalance(request, admin, programId, ["2000100"])
+    const card = page.getByTestId("affiliate-withdraw-card")
+    const notice = card.getByTestId("affiliate-withdraw-notice")
+
+    await step("เข้า Payouts → notice เกินเพดาน ข้อความไทย ไม่มีปุ่ม (375)", async () => {
+      await login(page, ann)
+      await page.goto(`/${CC}/affiliate/payouts`)
+      await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿2,000,100")
+      await expect(notice).toHaveAttribute("data-reason", "above_maximum")
+      await expect(notice).toHaveText(WITHDRAW_ERROR_MESSAGES.above_maximum)
+      await expectThai(page, ["affiliate-withdraw-notice"])
+      await expect(card.getByTestId("affiliate-withdraw-button")).toHaveCount(0)
+      await noHorizontalOverflow(page)
+      await evidence("01-withdraw-above-maximum-375")
+    })
+
+    await step("desktop 1280 → notice เดิม ไม่ล้นแนวนอน", async () => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await expect(notice).toHaveAttribute("data-reason", "above_maximum")
+      await noHorizontalOverflow(page)
+    })
+  })
+})

@@ -1,4 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { createStep, createWorkflow, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/utils"
 import { createCustomerAccountWorkflow } from "@medusajs/medusa/core-flows"
 import winston from "winston"
@@ -8,6 +9,10 @@ import { useXenditMock } from "../helpers/xendit"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { WITHDRAWAL_FEE_INVALID_LOG } from "../../src/modules/affiliate/utils/withdrawal-fee"
+import {
+  rejectAffiliateWithdrawalStep,
+  type RejectAffiliateWithdrawalInput,
+} from "../../src/workflows/affiliate/affiliate-withdrawal"
 
 jest.setTimeout(180 * 1000)
 
@@ -26,6 +31,16 @@ const BANK_INFO = {
   account_number: ACCOUNT_NUMBER,
   account_name: ACCOUNT_NAME,
 }
+
+// XP-N3 (AC-395, review #853): step หลัง reject-affiliate-withdrawal ล้ม → compensation คืน requested + ล้าง rejection_reason
+const failAfterRejectStep = createStep("xp-n3-fail-after-reject", async () => {
+  throw new Error("xp-n3 forced failure")
+})
+const rejectThenFailWorkflow = createWorkflow("xp-n3-reject-then-fail", function (input: RejectAffiliateWithdrawalInput) {
+  const payout = rejectAffiliateWithdrawalStep(input)
+  failAfterRejectStep()
+  return new WorkflowResponse(payout)
+})
 
 // spec 12 XP-4 (AC-378, AC-379; กฎ 3–6, 12d, 18, 19, 22): portal ขอถอน — GET /affiliate/me/withdrawable + POST /affiliate/me/withdrawals
 medusaIntegrationTestRunner({
@@ -460,6 +475,118 @@ medusaIntegrationTestRunner({
         for (const e of entries) {
           expect(reserved.filter((p) => (p.entry_ids as string[]).includes(e.id))).toHaveLength(1)
         }
+      })
+    })
+
+    describe("XP-N3 (AC-395, กฎ 3, 14, 25)", () => {
+      const seedEntries = async (rows: Array<[string, number | string, Record<string, unknown>?]>) => {
+        const ann = await service.createAffiliates({
+          email: "ann@example.com",
+          name: "ann",
+          code: "ann",
+          status: "active",
+          payout_info: BANK_INFO,
+        })
+        const entries = rows.length
+          ? await service.createAffiliateCommissionEntries(rows.map(([order, amount, extra]) => entry(ann.id, order, amount, extra)))
+          : []
+        return { ann, entries, headers: affiliateHeaders(getContainer(), ann.id) }
+      }
+
+      it("ยอด 0 → amount \"0\", net_amount null (ไม่ติดลบ), maximum_net \"2000000\"", async () => {
+        await setFee("15")
+        const { headers } = await seedEntries([])
+        const res = await getWithdrawable(headers)
+        expect(res.status).toBe(200)
+        expect(res.data).toEqual(
+          expect.objectContaining({ enabled: true, amount: "0", fee: "15", net_amount: null, maximum_net: "2000000" })
+        )
+      })
+
+      it("ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM", async () => {
+        await setFee("15")
+        const { ann, headers } = await seedEntries([["o1", 300], ["o2", "199.99"]])
+        const res = await getWithdrawable(headers)
+        expect(res.data).toEqual(expect.objectContaining({ amount: "499.99", net_amount: null, maximum_net: "2000000" }))
+
+        const post = await postWithdrawal(headers, { expected_amount: "499.99", expected_fee: "15" })
+        expect(post.status).toBe(400)
+        expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_BELOW_MINIMUM")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("ยอด ฿530 → net_amount \"515\" + maximum_net \"2000000\" (AC-378 เดิม)", async () => {
+        await setFee("15")
+        const { headers } = await seedAnn()
+        const res = await getWithdrawable(headers)
+        expect(res.data).toEqual(expect.objectContaining({ amount: "530", net_amount: "515", maximum_net: "2000000" }))
+      })
+
+      it("entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
+        await setFee("15")
+        const { ann, headers } = await seedEntries([["o1", 600], ["o2", 100, { currency: "usd" }]])
+        const get = await getWithdrawable(headers)
+        expect(get.status).toBe(400)
+        expect(get.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
+
+        const post = await postWithdrawal(headers, { expected_amount: "700", expected_fee: "15" })
+        expect(post.status).toBe(400)
+        expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at", async () => {
+        await setFee("15")
+        const { ann, entries, headers } = await seedAnn()
+        // created_at ต่างกันชัดเจน — ต่ำสุดอยู่ที่ entry ตัวกลาง (ไม่ใช่ตัวแรกที่สร้าง)
+        const oldest = new Date(Date.now() - 10 * DAY)
+        await dbConnection.raw(`UPDATE affiliate_commission_entry SET created_at = ? WHERE id = ?`, [
+          new Date(Date.now() - 3 * DAY),
+          entries[0].id,
+        ])
+        await dbConnection.raw(`UPDATE affiliate_commission_entry SET created_at = ? WHERE id = ?`, [oldest, entries[1].id])
+
+        const res = await postWithdrawal(headers)
+        expect(res.status).toBe(200)
+
+        const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
+        const {
+          data: [stored],
+        } = await query.graph({
+          entity: "affiliate_payout",
+          fields: ["entry_ids", "period_from", "period_to", "requested_at"],
+          filters: { affiliate_id: ann.id },
+        })
+        expect([...(stored.entry_ids as string[])].sort()).toEqual(entries.map((e) => e.id).sort())
+        expect(new Date(stored.period_from as any).getTime()).toBe(oldest.getTime())
+        expect(stored.requested_at).toBeTruthy()
+        expect(new Date(stored.period_to as any).getTime()).toBe(new Date(stored.requested_at as any).getTime())
+      })
+
+      it("reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null", async () => {
+        await setFee("15")
+        const { ann, headers } = await seedAnn()
+        const res = await postWithdrawal(headers)
+        expect(res.status).toBe(200)
+        const id = res.data.payout.id as string
+
+        const { errors } = await rejectThenFailWorkflow(getContainer()).run({
+          input: { id, reason: "บัญชีไม่ตรง" },
+          throwOnError: false,
+        })
+        expect(errors.map((e) => String((e.error as Error)?.message))).toEqual(
+          expect.arrayContaining([expect.stringContaining("xp-n3 forced failure")])
+        )
+
+        const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
+        const {
+          data: [stored],
+        } = await query.graph({
+          entity: "affiliate_payout",
+          fields: ["id", "status", "rejection_reason"],
+          filters: { affiliate_id: ann.id },
+        })
+        expect(stored).toEqual({ id, status: "requested", rejection_reason: null })
       })
     })
 
