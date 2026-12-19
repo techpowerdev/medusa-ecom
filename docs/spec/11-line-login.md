@@ -151,6 +151,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
 8. บัญชีซ้ำ (Q-R60-2/8): customer → `duplicate_error` ของ Medusa (ไม่สร้าง ไม่ auto-link); affiliate → 400 `LINE_EMAIL_ACCOUNT_EXISTS` จาก workflow ของเรา
 9. `POST /affiliate/register` (spec 05 กฎ 13 คงเดิม — ไม่รับ `email` ใน body): อีเมลจาก `emailpass.entity_id` → ไม่มีจึงใช้ `user_metadata.email` ของ provider `line` (จาก LINE หรือยืนยันแล้ว — ไม่ว่าจะยืนยัน
    ตอนสมัคร customer หรือ affiliate) → ไม่มี → 400 `LINE_EMAIL_NOT_VERIFIED`; affiliate อีเมลเดียวกันมีแล้ว → 400 `LINE_EMAIL_ACCOUNT_EXISTS`
+   (branch `feature/xendit-payout`: body ของ register เปลี่ยนตาม spec 13 กฎ 18 — กฎแหล่งอีเมลข้อนี้คงเดิม)
 10. เชื่อม LINE (`POST …/me/line` `{ id_token }`): id_token ไม่ผ่านกฎ 3 → 400 `LINE_ID_TOKEN_INVALID`; identity ผูก actor ชนิดเดียวกันแล้ว หรือ actor มี identity `line` อยู่แล้ว → 400 `LINE_ALREADY_LINKED`;
     ยิงพร้อมกันสำเร็จครั้งเดียว
 11. ยกเลิกเชื่อม: actor ต้องมี identity `emailpass` ผูก actor เดียวกัน ไม่งั้น 400 `LINE_UNLINK_LAST_METHOD`; สำเร็จ = **ลบ key** `<actor>_id` (actor ชนิดอื่นบน identity เดียวกันไม่ถูกแตะ)
@@ -185,7 +186,7 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
     (docs ของ LINE) — พฤติกรรมบน browser ภายนอกยืนยันใน smoke test ของ LINE-11
 16. ฟอร์ม `line/complete`: ขั้นอีเมล (`line-complete-email-input`, `line-complete-send-code`) → ขั้นรหัส (`line-complete-code-input` แบบ `type="text"`, `inputMode="numeric"`, `maxLength={6}`,
     `autoComplete="one-time-code"`, `pattern="[0-9]{6}"`; schema ตัดช่องว่างแล้วต้องเป็นเลข 6 หลัก; `line-complete-submit`, `line-complete-resend`); RHF + `zod/mini` schema เดียว client/server (ADR-043);
-    affiliate เพิ่ม `name` (prefill ชื่อ LINE)/`code` ตาม `lib/forms/affiliate.ts`; disabled + loading ระหว่างส่ง; error ราย field ตาม spec 09 (`LINE_EMAIL_VERIFICATION_LIMIT` ที่ช่องอีเมล;
+    affiliate เพิ่ม `name` (prefill ชื่อ LINE)/`code` ตาม `lib/forms/affiliate.ts` (branch `feature/xendit-payout`: แทน `name` ด้วยช่อง * ของ spec 13 กฎ 2/18 — KYC-6a); disabled + loading ระหว่างส่ง; error ราย field ตาม spec 09 (`LINE_EMAIL_VERIFICATION_LIMIT` ที่ช่องอีเมล;
     `_INVALID`/`_EXPIRED` ที่ช่องรหัส; `_LOCKED` ที่ช่องรหัสพร้อมบอกให้กด `line-complete-resend`)
 17. ปุ่ม LINE: `Button` ของ shadcn (`asChild` + `<a>` ไปหน้ากฎ 12) สี/โลโก้ตาม LINE Login button guideline (asset ใน `apps/storefront/public/images/line/` — ต้องอยู่ใต้ `images/` ที่ middleware ข้าม ไม่งั้นถูก redirect เติม `/<cc>`; component เดียว `modules/line/components/line-button`
     ใช้ร่วมร้าน/portal/เชื่อมบัญชี — LINE-8b; review #809, qa #818); แสดงเมื่อ `NEXT_PUBLIC_LINE_LOGIN_ENABLED=true`

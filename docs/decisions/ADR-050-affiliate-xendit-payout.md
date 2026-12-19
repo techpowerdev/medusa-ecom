@@ -78,6 +78,9 @@ entry กลับมาถอนได้, แอดมินแก้ข้อ
   webhook จริง, ยืนยัน field บังคับ/รหัสธนาคาร/`routing_type` และอายุ idempotency key (≥ `XENDIT_RESEND_WINDOW`) — ผลต่างจาก mock ต้องแก้ใน PR ก่อน merge; และเพิ่ม go-live checklist "โอนจริงยอดต่ำสุด 1 รายการ"
   (ใช้ id `XP-11` เพราะ `TASK_ID` ของ `e2e/support/evidence-rules.ts` ไม่รับ `XP-M1` — review #842)
 - ภาคผนวก (2026-12-19): ประตูก่อน merge ทั้งหมดอยู่ที่กฎ 21 ของ spec 12 — นอกจาก XP-11 ต้องมี XP-N5 (กันส่งซ้ำหลัง 409) และ XP-N8 (ttl ของ lock ที่ครอบเวลาเรียก Xendit — owner Q-XP-9 = ก)
+- ภาคผนวก (2026-12-20, planner — owner Q-KYC-3 = ข): **ปลายทาง PromptPay (`MOBILE_NO`/`NATIONAL_ID`) ถูกตัด** — การถอนของ affiliate โอนเข้าบัญชีธนาคารอย่างเดียว (spec 12 กฎ 41, XP-N17/N18;
+  แทนคำตัดสิน Q-XP-5 และเพดาน PromptPay 2,000,000 ของ XP-N14) → XP-11 รอบใหม่ไม่โอน PromptPay แล้ว (ผล probe PromptPay 2026-12-20 คงเป็นประวัติใน spec 12); PromptPay ของ checkout ลูกค้า
+  (Stripe — ADR-007) ไม่เกี่ยว; Xendit บังคับที่อยู่ผู้รับ → ข้อมูลผู้รับเงิน/KYC ตาม spec 13 + ADR-051/052/053 และประตูเพิ่มในกฎ 21
 
 ## ผลที่ตามมา
 + ทาง manual เดิม (draft → mark paid / cancel) ไม่เปลี่ยน; ทางใหม่ใช้ `affiliate_payout` ตัวเดิม → portal/รายงานเห็นรายการเดียวกัน
