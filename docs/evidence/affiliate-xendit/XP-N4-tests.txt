@@ -1,0 +1,25 @@
+# XP-N4 — ตาราง Payouts ล้นที่ 1280 ใน CI ของ train #866 (run 50421285738 shard 6/6: D1 en scrollWidth 1038 > 1036) — 2026-12-19
+# สาเหตุ: ผลรวมความกว้างขั้นต่ำของตารางชิดกรอบ — Period บรรทัดเดียว ~204px + Paid at ~167px ขึ้นกับวันเวลาที่ render
+#  (วัน/ชั่วโมงสองหลักยาวสุด) และ font ของ Linux runner กว้างกว่า macOS ไม่กี่ px → CI ล้น 2px ทั้งที่ในเครื่องผ่าน
+# พิสูจน์ในเครื่อง (prod build ของ train/XP-r3, timezone Asia/Bangkok): ตรึงงวด Nov 28 – Dec 28, 2026 + paid_at Dec 28, 2026 10:58 PM + ยอด 6 หลัก
+## ก่อนแก้ (layout เดิม, ข้อมูลเลวสุด deterministic)
+PROBE en {"min":1044.890625,"ths":["Status:121",":52","Affiliate:150","Amount:103","Period:204","Paid at:167","Reference:124","Payout:124"]}
+  ✘  1 [chromium] › e2e/xp-8b-payout-approve.spec.ts:303:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.6s)
+PROBE th {"min":1023.484375,"ths":["สถานะ:120",":52","แอฟฟิลิเอต:150","จำนวนเงิน:103","งวด:195","จ่ายเมื่อ:156","เลขอ้างอิง:124","การจ่ายเงิน:124"]}
+  ✓  2 [chromium] › e2e/xp-8b-payout-approve.spec.ts:303:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.5s)
+    Error: {"scrollWidth":1045,"clientWidth":1036}
+
+## หลังแก้ (Period สองบรรทัด) — min-content en ~959 / th ~942 ของกรอบ 1036 + assertion ใหม่ เหลือที่ว่าง ≥ 32px
+  ✓  1 [chromium] › e2e/xp-8b-payout-approve.spec.ts:135:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (3.9s)
+  ✓  2 [chromium] › e2e/xp-8b-payout-approve.spec.ts:215:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.1s)
+  ✓  3 [chromium] › e2e/xp-8b-payout-approve.spec.ts:252:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.5s)
+  ✓  4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:303:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.5s)
+  ✓  5 [chromium] › e2e/xp-8b-payout-approve.spec.ts:303:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+
+## e2e ทุก spec ที่อ้างตาราง Payouts (17 ไฟล์)
+  90 passed (2.0m)
+
+## unit ทั้งชุด
+Test Suites: 173 passed, 173 total
+Tests:       3464 passed, 3464 total
+## lint (0 errors) / typecheck ผ่าน

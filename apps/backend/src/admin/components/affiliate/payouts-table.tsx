@@ -320,9 +320,21 @@ export const PayoutsTable = () => {
           )
         },
       }),
+      // XP-N4 (train #866): งวดสองบรรทัด ("<จาก> –" / "<ถึง>") — บรรทัดเดียว ~204px ทำให้ผลรวมความกว้างขั้นต่ำของตารางเกิน 1036px ที่ 1280
+      // เมื่อวันที่/เวลาเป็นข้อความยาวสุด (วันสองหลัก + paid_at ชั่วโมงสองหลัก) ร่วมกับยอด 6 หลัก (spec 08 กฎ 45) — แถวสูงไม่เพิ่ม (ชื่อ/อีเมลก็สองบรรทัด)
       columnHelper.accessor(
         (row) => `${getFullDate({ date: row.period_from })} – ${getFullDate({ date: row.period_to })}`,
-        { id: "period", header: t("payouts.columns.period"), size: undefined },
+        {
+          id: "period",
+          header: t("payouts.columns.period"),
+          size: undefined,
+          cell: ({ row }) => (
+            <div className="flex flex-col" data-testid="affiliate-payout-period">
+              <span>{getFullDate({ date: row.original.period_from })} –</span>
+              <span>{getFullDate({ date: row.original.period_to })}</span>
+            </div>
+          ),
+        },
       ),
       columnHelper.accessor("paid_at", {
         header: t("payouts.columns.paid_at"),

@@ -2,10 +2,13 @@ import {
   createStep,
   createWorkflow,
   StepResponse,
+  transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
+import { AFFILIATE_PROGRAM_CHANGED } from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
 import { ProgramScope } from "../../modules/affiliate/utils/commission"
 import { chunk, PRODUCT_ID_BATCH } from "../../modules/affiliate/utils/portal"
@@ -25,7 +28,14 @@ export type AffiliateProgramInput = {
   hold_days?: number
 }
 
-export type UpdateAffiliateProgramInput = Partial<AffiliateProgramInput> & { id: string }
+export type UpdateAffiliateProgramInput = Partial<AffiliateProgramInput> & {
+  id: string
+  /** AF-N5 (spec 05 กฎ 57): updated_at ที่ผู้แก้โหลดมา — ไม่ตรงค่าปัจจุบัน → 409 AFFILIATE_PROGRAM_CHANGED; ไม่ส่ง = ไม่ตรวจ */
+  expected_updated_at?: Date
+}
+
+/** AF-N5 (spec 05 กฎ 57): lock ต่อโปรแกรม — การแก้โปรแกรมเดียวกันทำทีละ request (อ่าน previous/ตรวจ/เขียน/compensation ใต้ lock เดียว) */
+export const affiliateProgramLockKey = (id: string) => `affiliate-program:${id}`
 
 // status moves forward only: draft → published → ended (rule 10: ended = closed early)
 const STATUS_ORDER: ProgramStatus[] = ["draft", "published", "ended"]
@@ -42,6 +52,7 @@ const FIELDS = [
   "attribution_window_days",
   "cap_per_order",
   "hold_days",
+  "updated_at",
 ]
 
 const UNKNOWN_IDS_SHOWN = 20
@@ -115,9 +126,18 @@ export const createAffiliateProgramStep = createStep(
 
 export const updateAffiliateProgramStep = createStep(
   "update-affiliate-program",
-  async (input: UpdateAffiliateProgramInput, { container }) => {
+  async ({ expected_updated_at, ...input }: UpdateAffiliateProgramInput, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
-    const previous = await service.retrieveAffiliateProgram(input.id, { select: FIELDS })
+    const { updated_at, ...previous } = await service.retrieveAffiliateProgram(input.id, { select: FIELDS })
+
+    // กฎ 57: ตรวจก่อนเขียน (อยู่ใต้ lock ของ workflow) — เทียบระดับ ms เท่ากับค่าที่ API ส่งออก (ISO)
+    if (expected_updated_at && new Date(expected_updated_at).getTime() !== new Date(updated_at).getTime()) {
+      throw new MedusaError(
+        MedusaError.Types.CONFLICT,
+        "Program was changed by someone else; reload and try again",
+        AFFILIATE_PROGRAM_CHANGED
+      )
+    }
 
     if (
       input.status &&
@@ -187,8 +207,13 @@ export const createAffiliateProgramWorkflow = createWorkflow(
 export const updateAffiliateProgramWorkflow = createWorkflow(
   "update-affiliate-program",
   function (input: UpdateAffiliateProgramInput) {
+    // กฎ 57: lock ต่อโปรแกรมเป็น step แยก (ล้มกลางทาง → compensation ของ acquireLockStep ปล่อย lock หลังคืนค่าเดิม)
+    const lockKey = transform({ input }, ({ input }) => affiliateProgramLockKey(input.id))
+    acquireLockStep({ key: lockKey, timeout: 10, ttl: 30 })
     validateAffiliateScopeProductsStep({ program_id: input.id, scope: input.scope })
-    return new WorkflowResponse(updateAffiliateProgramStep(input))
+    const program = updateAffiliateProgramStep(input)
+    releaseLockStep({ key: lockKey })
+    return new WorkflowResponse(program)
   }
 )
 

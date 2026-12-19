@@ -1,0 +1,33 @@
+# XP-N2 (spec 12 AC-387 ข้อย่อย approve/webhook) — 2026-12-19, feat/XP-N2-e2e-approve-webhook
+
+ในเครื่อง: backend `medusa start` (NODE_ENV=production build) + storefront `next build`/`next start` + `tools/xendit-mock` (env แบบ job storefront-e2e ของ ci.yml)
+
+## Red: webhook ถูกปฏิเสธ (ตั้ง callback_token ของ mock ผิดชั่วคราว) → ทั้งสอง test ล้มที่ "webhook ถึง backend และตอบ 200"
+  ✘  AC-387 … → โอนแล้ว
+  ✘  AC-388 … failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง
+  2 failed
+
+## Green: playwright test --project=chromium e2e/xp-9-portal-withdraw.spec.ts e2e/xp-8b-payout-approve.spec.ts e2e/affiliate-portal-pages.spec.ts e2e/affiliate-portal-polish.spec.ts
+Running 10 tests using 4 workers
+
+  ✓   2 [chromium] › e2e/affiliate-portal-pages.spec.ts:68:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile (2.5s)
+  ✓   1 [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย − (2.6s)
+  ✓   3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:161:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (3.3s)
+  ✓   5 [chromium] › e2e/affiliate-portal-pages.spec.ts:172:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้ (1.0s)
+  ✓   4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:113:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (4.9s)
+  ✓   6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:255:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (2.8s)
+  ✓   7 [chromium] › e2e/xp-8b-payout-approve.spec.ts:193:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.1s)
+  ✓   8 [chromium] › e2e/xp-8b-payout-approve.spec.ts:230:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.5s)
+  ✓   9 [chromium] › e2e/xp-8b-payout-approve.spec.ts:281:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  ✓  10 [chromium] › e2e/xp-8b-payout-approve.spec.ts:281:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+
+  10 passed (12.9s)
+
+## ตรวจผลใน DB หลังรัน (approve ผ่าน API → mock create 1 ครั้งต่อ payout → webhook → GET)
+ status | failure_code        | xendit_status | has xendit_payout_id
+ paid   |                     | SUCCEEDED     | t
+ failed | INVALID_DESTINATION | FAILED        | t
+
+## playwright test --project=unit: 375 passed
+## pnpm lint && pnpm typecheck: ผ่าน
+## pnpm --filter backend test:unit: Test Suites 172 passed, Tests 3430 passed

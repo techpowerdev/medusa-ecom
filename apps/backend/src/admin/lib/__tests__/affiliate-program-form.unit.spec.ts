@@ -47,6 +47,7 @@ const program: Program = {
   hold_days: 10,
   cap_per_order: 200,
   scope: { variant_ids: ["variant_a"], collection_ids: ["pcol_1"], product_ids: ["prod_1"] },
+  updated_at: "2026-10-30T09:15:42.123Z",
 }
 
 describe("toProgramBody", () => {
@@ -222,6 +223,14 @@ describe("omitUnchangedDates", () => {
     expect(body).not.toHaveProperty("ends_at")
     expect(body).toMatchObject({ name: "Renamed", commission_value: 5 })
     expect(AdminUpdateAffiliateProgram.safeParse(body).success).toBe(true)
+  })
+
+  // AF-N5 (spec 05 กฎ 57a): ฟอร์มแก้ส่ง updated_at ที่โหลดมาเป็น expected_updated_at — validator ของ update รับ (ISO string → Date)
+  it("is accepted by the update validator together with expected_updated_at", () => {
+    const body = { ...omitUnchangedDates(edited({ name: "Renamed" }), stored), expected_updated_at: program.updated_at }
+    const parsed = AdminUpdateAffiliateProgram.safeParse(body)
+    expect(parsed.success).toBe(true)
+    expect(parsed.data?.expected_updated_at).toEqual(new Date(program.updated_at))
   })
 
   it("sends only the date that was edited", () => {
