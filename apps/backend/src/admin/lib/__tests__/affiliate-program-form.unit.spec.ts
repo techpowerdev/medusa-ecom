@@ -27,6 +27,9 @@ const form = (patch: Partial<ProgramForm> = {}): ProgramForm => ({
   ...patch,
 })
 
+// AF-N7 (spec 05 กฎ 60b): validator รับเฉพาะ string วันเวลา ISO — body ที่มี Date ต้องผ่าน JSON ก่อน เหมือนที่ sdk.client.fetch ส่งจริง
+const asSent = (body: unknown) => JSON.parse(JSON.stringify(body))
+
 const bodyOf = (f: ProgramForm) => {
   const result = toProgramBody(f)
   if ("errors" in result) {
@@ -53,7 +56,7 @@ const program: Program = {
 describe("toProgramBody", () => {
   it("builds a body that the admin create validator accepts, with defaults 7/14 and empty optionals as null", () => {
     const body = bodyOf(form())
-    expect(AdminCreateAffiliateProgram.safeParse(body).success).toBe(true)
+    expect(AdminCreateAffiliateProgram.safeParse(asSent(body)).success).toBe(true)
     expect(body).toMatchObject({
       name: "Launch",
       starts_at: STARTS,
@@ -128,7 +131,7 @@ describe("toProgramBody", () => {
   it("sends selected collections and categories when not all products", () => {
     const body = bodyOf(form({ all: false, collection_ids: ["pcol_1"], category_ids: ["pcat_1"] }))
     expect(body.scope).toEqual({ all: false, collection_ids: ["pcol_1"], category_ids: ["pcat_1"], product_ids: [] })
-    expect(AdminCreateAffiliateProgram.safeParse(body).success).toBe(true)
+    expect(AdminCreateAffiliateProgram.safeParse(asSent(body)).success).toBe(true)
   })
 
   // ADM-9 (nit #163/#176): ปิด all แล้วไม่มี scope เลย = โปรแกรมที่ไม่ครอบสินค้าใด — ไม่ส่ง request
@@ -163,7 +166,7 @@ describe("toProgramBody", () => {
       product_ids: ["prod_1"],
       variant_ids: ["variant_a"],
     })
-    expect(AdminUpdateAffiliateProgram.safeParse(same).success).toBe(true)
+    expect(AdminUpdateAffiliateProgram.safeParse(asSent(same)).success).toBe(true)
 
     const all = bodyOf({ ...edited, all: true })
     expect(all.scope).toEqual({ all: true, variant_ids: ["variant_a"] })
@@ -174,7 +177,7 @@ describe("toProgramBody", () => {
     const body = bodyOf(form({ all: false, product_ids: ["prod_a", "prod_b"] }))
     expect(body.scope).toEqual({ all: false, collection_ids: [], category_ids: [], product_ids: ["prod_a", "prod_b"] })
     expect(body.scope).not.toHaveProperty("variant_ids")
-    expect(AdminCreateAffiliateProgram.safeParse(body).success).toBe(true)
+    expect(AdminCreateAffiliateProgram.safeParse(asSent(body)).success).toBe(true)
   })
 
   it("keeps product_ids in the form but does not send them when switching to all products", () => {
