@@ -12,7 +12,7 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
 2. **affiliate จ่ายค่าธรรมเนียมโอน** หักจากยอดขอถอน: ยอดเข้าบัญชี = ยอดขอถอน − ค่าธรรมเนียม; payout เก็บ `amount`, `fee`, `net_amount` (MathBN); portal แสดงก่อนยืนยัน (กฎ 3, 6)
 3. **ยอดถอนขั้นต่ำ ฿500** คิดจากยอดขอถอน (ก่อนหักค่าธรรมเนียม) (กฎ 4)
 4. **ยังไม่มีบัญชี Xendit** → พัฒนา/ทดสอบด้วย Xendit จำลอง (`tools/xendit-mock`) ทั้งในเครื่องและ CI; ทดสอบกับ Xendit test mode จริงเป็นขั้น manual **XP-11 ก่อน merge
-   `feature/xendit-payout` → develop** + รายการใน go-live checklist (กฎ 21)
+   `feature/xendit-payout` → develop** + รายการใน go-live checklist (ประตูทั้งหมดดูกฎ 21)
 5. งานทั้งหมดบน `feature/xendit-payout`: PR ย่อยเปิดเข้า branch นี้ (CI รันกับ `feature/**` แล้ว — `ci.yml`); รวมเข้า develop เมื่อ owner สั่งเท่านั้น
 6. **Q-XP-2 = (ข) ค่าธรรมเนียมตั้งในหน้า admin** (ไม่ใช่ env) แก้ได้เฉพาะแอดมิน ค่าใน `[0, 500)` payout snapshot ค่า ณ ตอนขอถอน — **เก็บในตารางใหม่ `affiliate_setting` ของ module `affiliate`** ไม่ใช้ `store.metadata` (owner 2026-12-19 รอบสอง: metadata อาจหาย
    เช่นถูกหน้า Store ของ Medusa เขียนทับ) (กฎ 22)
