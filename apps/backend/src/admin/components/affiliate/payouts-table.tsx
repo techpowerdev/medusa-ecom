@@ -6,18 +6,17 @@ import { Badge, createDataTableColumnHelper, IconButton, toast, usePrompt } from
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query"
 import { ReactNode, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { affiliateKeys, approvePayout, cancelPayout, getAffiliatePayoutInfo, Payout } from "../../lib/affiliate"
+import { affiliateKeys, approvePayout, cancelPayout, getPayout, Payout } from "../../lib/affiliate"
 import {
+  approveDestinationOf,
   canCancelPayout,
   canMarkPaid,
   canReviewWithdrawal,
   destinationLabel,
-  maskPayoutInfo,
   payoutActionErrorMessage,
   payoutStatusColor,
 } from "../../lib/affiliate-payout"
 import { createSingleFlight } from "../../lib/single-flight"
-import { isXenditPayoutReady } from "../../../modules/affiliate/utils/payout-info"
 import { useRemountMenu } from "../common/use-remount-menu"
 import { AffiliateCell, AffiliateListTable, useAffiliateList, useAffiliateNames } from "./list-table"
 import { MarkPaidPrompt } from "./mark-paid-prompt"
@@ -92,23 +91,13 @@ const PayoutActions = ({
   })
 
   /**
-   * กฎ 8, 17: ปลายทางที่จะโอน = snapshot ของ payout (อนุมัติซ้ำหลัง Xendit ปฏิเสธ) หรือ payout_info ปัจจุบัน (ครั้งแรก)
-   * แสดงแบบ mask เท่านั้น — โหลดสดทุกครั้งที่เปิดกล่อง (แอดมินอาจเพิ่งแก้ข้อมูลรับเงิน)
+   * กฎ 8, 17, 30: ปลายทางที่จะโอนแบบ mask จาก API — โหลดสดทุกครั้งที่เปิดกล่อง (แอดมินอาจเพิ่งแก้ข้อมูลรับเงิน)
+   * null (ยังไม่พร้อมโอน เช่น ไม่มี bank_code) → ไม่เปิดกล่อง (backend จะตอบ AFFILIATE_PAYOUT_INFO_REQUIRED อยู่แล้ว)
    */
-  const destinationOf = async () => {
-    if (payout.destination) {
-      return payout.destination
-    }
-    const { affiliate } = await queryClient.fetchQuery({
-      queryKey: [...affiliateKeys.list("affiliates"), "payout-info", payout.affiliate_id],
-      queryFn: () => getAffiliatePayoutInfo(payout.affiliate_id),
-      staleTime: 0,
-      // ไม่เก็บ payout_info เต็มไว้ใน cache หลังใช้ (UI ใช้แบบ mask เท่านั้น — กฎ 17)
-      gcTime: 0,
-    })
-    // กฎ 7: ยังไม่พร้อมโอน (เช่น ไม่มี bank_code) → ไม่เปิดกล่อง (backend จะตอบ AFFILIATE_PAYOUT_INFO_REQUIRED อยู่แล้ว)
-    return isXenditPayoutReady(affiliate.payout_info) ? maskPayoutInfo(affiliate.payout_info) : null
-  }
+  const destinationOf = () =>
+    approveDestinationOf(payout, (id) =>
+      queryClient.fetchQuery({ queryKey: [...affiliateKeys.list("payouts"), "detail", id], queryFn: () => getPayout(id), staleTime: 0 })
+    )
 
   const confirmApprove = () =>
     approveOnce(async () => {
