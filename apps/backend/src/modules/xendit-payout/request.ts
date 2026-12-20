@@ -1,5 +1,6 @@
 import type { BigNumberInput } from "@medusajs/framework/types"
 import { MathBN } from "@medusajs/framework/utils"
+import { hasFullAreaPrefix, isBangkokName } from "../../lib/thai-address-prefix"
 import { findXenditThBank } from "./banks"
 import { XenditPayoutError } from "./errors"
 
@@ -109,8 +110,11 @@ const toMinorUnits = (amount: BigNumberInput): number => {
   return minor.toNumber()
 }
 
-/** account_number + routing ของปลายทาง — บัญชีธนาคารเท่านั้น (กฎ 41b); ชนิดอื่น (snapshot PromptPay เดิม — กฎ 41g) → invalid_request */
-const routingOf = (destination: XenditPayoutDestination) => {
+/**
+ * account_number + routing ของปลายทาง — บัญชีธนาคารเท่านั้น (กฎ 41b); ชนิดอื่น (snapshot PromptPay เดิม — กฎ 41g) → invalid_request
+ * export ให้ validateApprovableWithdrawal ตรวจ bank_code ของ snapshot ใต้ lock ก่อน mark processing (review #917)
+ */
+export const routingOf = (destination: XenditPayoutDestination) => {
   if (destination.account_type !== "BANK_ACCOUNT") {
     throw invalid("unsupported account_type")
   }
@@ -121,7 +125,6 @@ const routingOf = (destination: XenditPayoutDestination) => {
   return { account_number: destination.account_number, routing_type_1: "SWIFT" as const, routing_value_1: bank.swift }
 }
 
-const BANGKOK = "กรุงเทพมหานคร"
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 
 /**
@@ -151,7 +154,13 @@ export const recipientOf = (destination: XenditPayoutDestination) => {
     throw invalid("recipient given_name and surname are required")
   }
   const province = text(address.province_state)
-  const bangkok = province === BANGKOK
+  // spec 13 กฎ 27b (KYC-N1): กรุงเทพฯ ตัดสินด้วยชุดชื่อเดียวกับตอนบันทึก; ค่าที่มีคำนำหน้าเต็มแล้ว (ข้อมูลก่อน KYC-N1) ไม่เติมซ้อน
+  // — ที่อยู่จาก dataset ไม่มีชื่อใดขึ้นต้นด้วยคำนำหน้าเต็ม/จังหวัดชื่อย่อ จึงได้ body เดิมทุกตัวอักษร (พิสูจน์ใน client.unit.spec ทุกแถว)
+  const bangkok = isBangkokName(province)
+  const withPrefix = (level: "subdistrict" | "district", value: string) =>
+    hasFullAreaPrefix(level, value)
+      ? value
+      : `${level === "subdistrict" ? (bangkok ? "แขวง" : "ตำบล") : bangkok ? "เขต" : "อำเภอ"}${value}`
   const subdistrict = text(address.street_line_2)
   return {
     type: "INDIVIDUAL" as const,
@@ -159,8 +168,8 @@ export const recipientOf = (destination: XenditPayoutDestination) => {
     surname,
     address: {
       street_line_1: street,
-      ...(subdistrict ? { street_line_2: `${bangkok ? "แขวง" : "ตำบล"}${subdistrict}` } : {}),
-      city: `${bangkok ? "เขต" : "อำเภอ"}${district}`,
+      ...(subdistrict ? { street_line_2: withPrefix("subdistrict", subdistrict) } : {}),
+      city: withPrefix("district", district),
       province_state: province,
       postal_code: text(address.postal_code),
       country: "TH" as const,

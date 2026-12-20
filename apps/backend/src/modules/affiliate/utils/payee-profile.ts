@@ -1,5 +1,6 @@
 import { isIP } from "net"
 import { isEmail, MedusaError } from "@medusajs/framework/utils"
+import { stripThaiAreaPrefix, type ThaiAreaLevel } from "../../../lib/thai-address-prefix"
 import { findXenditThBank } from "../../xendit-payout/banks"
 import {
   AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED,
@@ -128,7 +129,15 @@ const normalizeAddress = async (address: unknown): Promise<NormalizedPayeeProfil
     throw invalidAddress()
   }
   const isManual = manual === true
-  if (!isManual && !(await isValidThaiAddress(area.subdistrict, area.district, area.province, postal))) {
+  if (isManual) {
+    // กฎ 27a (KYC-N1): กรอกเองตัดคำนำหน้าเขตปกครอง + ชื่อกรุงเทพฯ เป็นรูปเต็ม; เหลือว่าง → AFFILIATE_PAYEE_INVALID ตาม AC-445
+    for (const level of ["subdistrict", "district", "province"] as ThaiAreaLevel[]) {
+      area[level] = stripThaiAreaPrefix(level, area[level])
+      if (!area[level]) {
+        throw invalid(`address.${level}`)
+      }
+    }
+  } else if (!(await isValidThaiAddress(area.subdistrict, area.district, area.province, postal))) {
     throw invalidAddress()
   }
   return { address_line: line, ...area, postal_code: postal, address_manual: isManual }

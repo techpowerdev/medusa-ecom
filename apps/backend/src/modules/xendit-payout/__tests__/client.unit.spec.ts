@@ -2,6 +2,8 @@ import XenditPayoutModuleService from "../service"
 import { XenditPayoutError } from "../errors"
 import { toXenditPayoutRequest, type XenditPayoutSource } from "../request"
 import { findXenditThBank, XENDIT_TH_BANK_CODES } from "../banks"
+// test เท่านั้น: ใช้ dataset ผ่าน wrapper ของ affiliate เพื่อพิสูจน์กฎ 27c (โค้ด runtime ของ module นี้ไม่ import module อื่น)
+import { loadThaiAddressData, toStoredArea } from "../../affiliate/utils/thai-address"
 
 // XP-1 (docs/spec/12-affiliate-xendit-payout.md AC-373, กฎ 11, 13, 17; ADR-050 D1/D5)
 // ข้อมูลบัญชีปลอมของ test — ใช้ตรวจว่าไม่หลุดไป error message/log
@@ -723,6 +725,71 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
       expect(caught!.reason).toBe("invalid_request")
       expect(caught!.message).not.toMatch(/สมชาย|ใจดี|พระนคร/)
       expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    // spec 13 AC-445 (KYC-N1, กฎ 27b–c): ไม่เติมคำนำหน้าซ้อน + ตัดสินกรุงเทพฯ ด้วยชุดชื่อเดียวกับตอนบันทึก
+    describe("AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27)", () => {
+      it("city/street_line_2 ที่มีคำนำหน้าเต็มอยู่แล้ว (snapshot ก่อน KYC-N1) → ไม่ซ้อน", () => {
+        const { recipient } = toXenditPayoutRequest(somchai({ street_line_2: "แขวงบางรัก", city: "เขตบางรัก" }))
+        expect(recipient.address).toEqual(
+          expect.objectContaining({ street_line_2: "แขวงบางรัก", city: "เขตบางรัก", province_state: "กรุงเทพมหานคร" })
+        )
+      })
+
+      it.each([["กทม."], ["กทม"], ["กรุงเทพ"], ["กรุงเทพฯ"]])("province %s + district บางรัก → city เขตบางรัก", (province) => {
+        const { recipient } = toXenditPayoutRequest(
+          somchai({ street_line_2: "บางรัก", city: "บางรัก", province_state: province })
+        )
+        expect(recipient.address).toEqual(expect.objectContaining({ street_line_2: "แขวงบางรัก", city: "เขตบางรัก" }))
+      })
+
+      it("ตำบลหนองบัว / อำเภอเมือง จังหวัดอื่น → คงเดิม (ไม่ซ้อน)", () => {
+        const { recipient } = toXenditPayoutRequest(
+          somchai({ street_line_2: "ตำบลหนองบัว", city: "อำเภอเมืองอุดรธานี", province_state: "อุดรธานี", postal_code: "41000" })
+        )
+        expect(recipient.address).toEqual(
+          expect.objectContaining({ street_line_2: "ตำบลหนองบัว", city: "อำเภอเมืองอุดรธานี", province_state: "อุดรธานี" })
+        )
+      })
+
+      it("ทุกแถวของ dataset (toStoredArea → map): คำนำหน้าปรากฏครั้งเดียว และ body เท่ากับสูตรก่อน KYC-N1 ทุกตัวอักษร (invariant ของ recipientOf)", async () => {
+        const geo = await loadThaiAddressData()
+        // สูตรเดิมของ KYC-5a — snapshot ที่ค้าง processing ต้องได้ body เดิม (ไม่งั้น 409 ตอนส่งซ้ำ)
+        const legacy = (area: { subdistrict: string; district: string; province: string }) => {
+          const bangkok = area.province === "กรุงเทพมหานคร"
+          return {
+            street_line_2: `${bangkok ? "แขวง" : "ตำบล"}${area.subdistrict}`,
+            city: `${bangkok ? "เขต" : "อำเภอ"}${area.district}`,
+          }
+        }
+        const once = /^(แขวง|ตำบล)(?!แขวง|ตำบล)/
+        const onceCity = /^(เขต|อำเภอ)(?!เขต|อำเภอ)/
+        const failed: string[] = []
+        let rows = 0
+        for (const p of geo.provinces()) {
+          for (const d of geo.districts(p.code)) {
+            for (const s of geo.subdistricts(d.code)) {
+              rows++
+              const area = toStoredArea({ subdistrict: s, district: d, province: p })
+              const { address } = toXenditPayoutRequest(
+                somchai({ street_line_2: area.subdistrict, city: area.district, province_state: area.province })
+              ).recipient
+              const expected = legacy(area)
+              if (
+                address.street_line_2 !== expected.street_line_2 ||
+                address.city !== expected.city ||
+                address.province_state !== area.province ||
+                !once.test(address.street_line_2 ?? "") ||
+                !onceCity.test(address.city)
+              ) {
+                failed.push(s.code)
+              }
+            }
+          }
+        }
+        expect(rows).toBeGreaterThan(7000)
+        expect(failed).toEqual([])
+      })
     })
   })
 })
