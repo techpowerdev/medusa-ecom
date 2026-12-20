@@ -71,6 +71,19 @@ export const checkBootEnv = (env: Env): string[] => {
       "ตั้ง XENDIT_SECRET_KEY แล้วต้องตั้ง XENDIT_WEBHOOK_TOKEN ด้วย — token ยืนยัน webhook /hooks/xendit/payout (x-callback-token)"
     )
   }
+  // spec 13 กฎ 17e (ADR-052 D1): ตั้ง S3_BUCKET = ใช้ r2-file ซึ่งต้องมี bucket private แยกสำหรับเอกสาร KYC (ทุก env)
+  if (env.S3_BUCKET && !env.KYC_S3_BUCKET) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "ตั้ง S3_BUCKET แล้วต้องตั้ง KYC_S3_BUCKET ด้วย — bucket private ของเอกสาร KYC/ไฟล์ export (spec 13 กฎ 17)"
+    )
+  }
+  if (env.S3_BUCKET && env.KYC_S3_BUCKET === env.S3_BUCKET) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "KYC_S3_BUCKET ต้องไม่ใช่ bucket เดียวกับ S3_BUCKET — เอกสาร KYC ห้ามอยู่ใน bucket public (spec 13 กฎ 17)"
+    )
+  }
   const warnings = problems.map(([, warning]) => warning)
   if (isProduction(env)) {
     // AC-36 (OPS-21): กุญแจ e-voucher ผิด = import/reveal/อีเมล voucher ล้มตอนใช้งาน จึงหยุดตั้งแต่บูต (throw ข้อความมีชื่อตัวแปร ไม่มีค่ากุญแจ)

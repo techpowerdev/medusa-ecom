@@ -1,6 +1,14 @@
 // OPS-2 (docs/spec/07-scaling-ops.md deliverable 3): prod ใช้ Redis modules ของ Medusa
 // (event bus, workflow engine, caching, locking) + pool size + S3 — เปิดตาม env เท่านั้น
 // dev/test/CI ต้องได้ module in-memory/local ของ Medusa ตามเดิม
+// KYC-4c (spec 13 กฎ 17, AC-420 ข้อ config/guard, ADR-052 D1): S3_BUCKET → provider r2-file สอง bucket แทน file-s3;
+// ไม่ตั้ง → file-local ที่ private_upload_dir นอก static
+import { readFileSync } from "fs"
+import path from "path"
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { checkBootEnv } from "../lib/prod-guards"
+import { goLiveFailures } from "../scripts/check-go-live"
+
 type ModuleConfig = { resolve?: string; options?: Record<string, any> }
 type LoadedConfig = {
   projectConfig: {
@@ -22,6 +30,9 @@ const ENV_KEYS = [
   "S3_REGION",
   "S3_BUCKET",
   "S3_ENDPOINT",
+  "KYC_S3_BUCKET",
+  "KYC_S3_ACCESS_KEY_ID",
+  "KYC_S3_SECRET_ACCESS_KEY",
 ] as const
 
 type Env = Partial<Record<(typeof ENV_KEYS)[number], string>>
@@ -57,9 +68,10 @@ const S3_ENV: Env = {
   S3_FILE_URL: "https://cdn.example.com",
   S3_ACCESS_KEY_ID: "key-from-env",
   S3_SECRET_ACCESS_KEY: "secret-from-env",
-  S3_REGION: "ap-southeast-1",
+  S3_REGION: "auto",
   S3_BUCKET: "shop-assets",
-  S3_ENDPOINT: "https://s3.ap-southeast-1.amazonaws.com",
+  S3_ENDPOINT: "https://account.r2.cloudflarestorage.com",
+  KYC_S3_BUCKET: "shop-kyc",
 }
 
 describe("medusa-config infra modules (OPS-2)", () => {
@@ -156,37 +168,98 @@ describe("medusa-config infra modules (OPS-2)", () => {
     expect(config.projectConfig.databaseDriverOptions?.pool).toBeUndefined()
   })
 
-  it("uses the S3 file provider when S3_BUCKET is set", () => {
+  it("AC-420 ตั้ง S3_BUCKET + KYC_S3_BUCKET → provider เดียวคือ r2-file (ไม่มี file-s3) สอง bucket ใช้ credential ของ S3_* กับ bucket private", () => {
     const config = loadConfig(S3_ENV)
 
-    expect(config.modules.file).toEqual(
-      expect.objectContaining({
-        resolve: "@medusajs/medusa/file",
+    expect(config.modules.file.resolve).toEqual("@medusajs/medusa/file")
+    expect(config.modules.file.options?.providers).toEqual([
+      {
+        resolve: "./src/modules/r2-file",
+        id: "r2",
         options: {
-          providers: [
-            {
-              resolve: "@medusajs/medusa/file-s3",
-              id: "s3",
-              options: {
-                file_url: S3_ENV.S3_FILE_URL,
-                access_key_id: S3_ENV.S3_ACCESS_KEY_ID,
-                secret_access_key: S3_ENV.S3_SECRET_ACCESS_KEY,
-                region: S3_ENV.S3_REGION,
-                bucket: S3_ENV.S3_BUCKET,
-                endpoint: S3_ENV.S3_ENDPOINT,
-              },
-            },
-          ],
+          file_url: S3_ENV.S3_FILE_URL,
+          endpoint: S3_ENV.S3_ENDPOINT,
+          region: S3_ENV.S3_REGION,
+          bucket: S3_ENV.S3_BUCKET,
+          access_key_id: S3_ENV.S3_ACCESS_KEY_ID,
+          secret_access_key: S3_ENV.S3_SECRET_ACCESS_KEY,
+          private_bucket: S3_ENV.KYC_S3_BUCKET,
+          private_access_key_id: S3_ENV.S3_ACCESS_KEY_ID,
+          private_secret_access_key: S3_ENV.S3_SECRET_ACCESS_KEY,
         },
+      },
+    ])
+    expect(JSON.stringify(config.modules.file)).not.toContain("file-s3")
+  })
+
+  it("AC-420 ตั้ง KYC_S3_ACCESS_KEY_ID/SECRET → bucket private ใช้ credential แยก", () => {
+    const config = loadConfig({
+      ...S3_ENV,
+      KYC_S3_ACCESS_KEY_ID: "kyc-key-from-env",
+      KYC_S3_SECRET_ACCESS_KEY: "kyc-secret-from-env",
+    })
+
+    expect(config.modules.file.options?.providers[0].options).toEqual(
+      expect.objectContaining({
+        access_key_id: S3_ENV.S3_ACCESS_KEY_ID,
+        private_access_key_id: "kyc-key-from-env",
+        private_secret_access_key: "kyc-secret-from-env",
       })
     )
   })
 
-  it("keeps Medusa's local file provider when S3 env is missing (dev/CI)", () => {
+  it("AC-420 ไม่ตั้ง S3_BUCKET (dev/CI) → file-local ตัวเดียวที่ private_upload_dir อยู่นอก <cwd>/static", () => {
     const config = loadConfig({})
+    const providers = config.modules.file.options?.providers ?? []
 
-    expect(config.modules.file.options?.providers).toEqual([
-      expect.objectContaining({ resolve: "@medusajs/medusa/file-local", id: "local" }),
-    ])
+    expect(providers).toHaveLength(1)
+    expect(providers[0]).toEqual(expect.objectContaining({ resolve: "@medusajs/medusa/file-local", id: "local" }))
+    const privateDir = path.resolve(providers[0].options?.private_upload_dir ?? "")
+    const staticDir = path.resolve(process.cwd(), "static")
+    expect(providers[0].options?.private_upload_dir).toBeTruthy()
+    expect(path.relative(staticDir, privateDir).startsWith("..")).toBe(true)
+    expect(privateDir).not.toEqual(staticDir)
+  })
+
+  it("AC-420 ตั้ง S3_BUCKET แต่ไม่ตั้ง KYC_S3_BUCKET → checkBootEnv throw ข้อความมีชื่อตัวแปร (ทุก env)", () => {
+    const { KYC_S3_BUCKET: _omit, ...withoutKyc } = S3_ENV
+    for (const NODE_ENV of ["development", "test", "production"]) {
+      expect(() => checkBootEnv({ ...PROD_GUARD_ENV, ...withoutKyc, NODE_ENV })).toThrow(/KYC_S3_BUCKET/)
+    }
+    expect(() => loadConfig(withoutKyc)).toThrow(/KYC_S3_BUCKET/)
+  })
+
+  it("AC-420 KYC_S3_BUCKET ซ้ำกับ S3_BUCKET → checkBootEnv throw (เอกสาร KYC ห้ามไป bucket public)", () => {
+    expect(() => checkBootEnv({ ...PROD_GUARD_ENV, ...S3_ENV, KYC_S3_BUCKET: S3_ENV.S3_BUCKET })).toThrow(
+      /KYC_S3_BUCKET/
+    )
+  })
+
+  it("ไม่ตั้ง S3_BUCKET → checkBootEnv ไม่บังคับ KYC_S3_BUCKET", () => {
+    expect(() => checkBootEnv({ ...PROD_GUARD_ENV, NODE_ENV: "development" })).not.toThrow()
+  })
+
+  it("AC-420 check:go-live: NODE_ENV=production ไม่ตั้ง S3_BUCKET → FAIL ที่ระบุ S3_BUCKET; ตั้งแล้วไม่มีข้อนี้", async () => {
+    const services: Record<string, unknown> = {
+      query: { graph: async () => ({ data: [] }) },
+      __pg_connection__: { raw: async () => ({ rows: [{ datctype: "en_US.utf8" }] }) },
+    }
+    const container = { resolve: (key: string) => services[key] } as unknown as MedusaContainer
+    const env = { NODE_ENV: "production", STRIPE_API_KEY: "sk_live_from_env" }
+
+    expect(await goLiveFailures(container, env)).toEqual([expect.stringContaining("S3_BUCKET")])
+    expect(await goLiveFailures(container, { ...env, ...S3_ENV })).toEqual([])
+  })
+
+  it("AC-420 .env.example มีชื่อ KYC_S3_* ทั้ง 3 (ชื่อเท่านั้น ไม่มีค่า)", () => {
+    const example = readFileSync(path.resolve(__dirname, "../../.env.example"), "utf8")
+    for (const name of ["KYC_S3_BUCKET", "KYC_S3_ACCESS_KEY_ID", "KYC_S3_SECRET_ACCESS_KEY"]) {
+      expect(example).toMatch(new RegExp(`^#? ?${name}=\\s*(#.*)?$`, "m"))
+    }
+  })
+
+  it(".gitignore ของ backend ไม่ให้ commit โฟลเดอร์ไฟล์ private ของ file-local", () => {
+    const ignore = readFileSync(path.resolve(__dirname, "../../.gitignore"), "utf8").split(/\r?\n/)
+    expect(ignore).toContain("/private-uploads")
   })
 })

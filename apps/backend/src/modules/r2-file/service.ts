@@ -40,6 +40,8 @@ const PRIVATE_PREFIX = "private/"
 const PUBLIC_CACHE_CONTROL = "public, max-age=31536000"
 const PRIVATE_CACHE_CONTROL = "private, no-store"
 const DEFAULT_DURATION_SECONDS = 60 * 60
+/** เพดานของ DeleteObjects ต่อ request (S3/R2) */
+const DELETE_BATCH_SIZE = 1000
 
 /** decode เนื้อไฟล์แบบ file-s3 2.23.1: base64 → ข้อความ (utf8) → binary */
 function decodeFileContent(content: string, mimeType?: string): Buffer {
@@ -86,6 +88,10 @@ class R2FileProviderService extends AbstractFileProviderService {
         "r2-file: private_access_key_id and private_secret_access_key must be set together"
       )
     }
+    // bucket เดียวกัน = เอกสาร KYC ไปอยู่ใน bucket public (custom domain) — ไม่ยอมบูต
+    if (options.private_bucket === options.bucket) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, "r2-file: private_bucket must differ from bucket")
+    }
   }
 
   constructor(_deps: Record<string, unknown>, options: R2FileProviderOptions) {
@@ -99,6 +105,9 @@ class R2FileProviderService extends AbstractFileProviderService {
         endpoint: options.endpoint,
         region: options.region ?? "auto",
         credentials: { accessKeyId, secretAccessKey },
+        // ค่าเริ่มต้นของ @aws-sdk 3.x ใส่ x-amz-checksum-crc32 ของ body ว่างใน presigned PUT → R2 ปฏิเสธไฟล์ที่อัปจริง
+        requestChecksumCalculation: "WHEN_REQUIRED",
+        responseChecksumValidation: "WHEN_REQUIRED",
       })
     const publicClient = client(options.access_key_id, options.secret_access_key)
     this.public_ = { client: publicClient, bucket: options.bucket, isPrivate: false }
@@ -148,7 +157,7 @@ class R2FileProviderService extends AbstractFileProviderService {
   /** public = url ถาวรผ่าน custom domain; private = presigned GET อายุสั้น (ไม่มี url สาธารณะ) */
   protected async urlFor(target: Target, key: string): Promise<string> {
     if (!target.isPrivate) {
-      return `${this.options_.file_url}/${encodeKey(key)}`
+      return `${this.options_.file_url.replace(/\/+$/, "")}/${encodeKey(key)}`
     }
     return getSignedUrl(target.client, new GetObjectCommand({ Bucket: target.bucket, Key: key }), {
       expiresIn: this.downloadDuration_,
@@ -209,18 +218,20 @@ class R2FileProviderService extends AbstractFileProviderService {
     }
     for (const target of [this.private_, this.public_]) {
       const keys = files.map((f) => f.fileKey).filter((key) => this.targetForKey(key) === target)
-      if (!keys.length) {
-        continue
-      }
-      const res = await target.client.send(
-        new DeleteObjectsCommand({
-          Bucket: target.bucket,
-          Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
-        })
-      )
-      if (res?.Errors?.length) {
-        // ไม่ใส่ key ใน error — key ของเอกสาร KYC ห้ามลง log (spec 13 กฎ 13)
-        throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, `r2-file: failed to delete ${res.Errors.length} file(s)`)
+      for (let i = 0; i < keys.length; i += DELETE_BATCH_SIZE) {
+        const res = await target.client.send(
+          new DeleteObjectsCommand({
+            Bucket: target.bucket,
+            Delete: { Objects: keys.slice(i, i + DELETE_BATCH_SIZE).map((Key) => ({ Key })), Quiet: true },
+          })
+        )
+        if (res?.Errors?.length) {
+          // ไม่ใส่ key ใน error — key ของเอกสาร KYC ห้ามลง log (spec 13 กฎ 13)
+          throw new MedusaError(
+            MedusaError.Types.UNEXPECTED_STATE,
+            `r2-file: failed to delete ${res.Errors.length} file(s)`
+          )
+        }
       }
     }
   }

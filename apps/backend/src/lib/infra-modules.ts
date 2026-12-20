@@ -3,9 +3,11 @@
 // - NODE_ENV=production + REDIS_URL → event bus, workflow engine, caching, locking บน Redis + session store
 //   (dev `medusa develop` = development, jest/medusa-test-utils = test → in-memory ของ Medusa ตามเดิม
 //   แม้ .env ในเครื่องจะมี REDIS_URL)
-// - S3_BUCKET → File Module ใช้ provider S3 (ไม่มี = file-local ของ Medusa)
+// - S3_BUCKET → File Module ใช้ provider r2-file ของเรา (สอง bucket บน R2 — spec 13 กฎ 17, ADR-052 D1)
+//   ไม่มี = file-local ของ Medusa โดยไฟล์ private อยู่นอก static (เสิร์ฟผ่าน /static ไม่ได้)
 // - DATABASE_POOL_MIN/MAX → pool ของ pg (ไม่ตั้ง = default ของ Medusa)
 import { MedusaError } from "@medusajs/framework/utils"
+import path from "path"
 
 type Env = Record<string, string | undefined>
 
@@ -73,28 +75,38 @@ const redisModules = (redisUrl: string) => [
   },
 ]
 
-const s3FileModule = (env: Env) => ({
-  resolve: "@medusajs/medusa/file",
+// spec 13 กฎ 17a/e: bucket private (KYC_S3_BUCKET — checkBootEnv บังคับเมื่อตั้ง S3_BUCKET) ไม่ตั้ง credential แยก = ใช้ของ S3_*
+const r2FileProvider = (env: Env) => ({
+  resolve: "./src/modules/r2-file",
+  id: "r2",
   options: {
-    providers: [
-      {
-        resolve: "@medusajs/medusa/file-s3",
-        id: "s3",
-        options: {
-          // URL สาธารณะของไฟล์ — ชี้ไปที่ CDN หน้า bucket ได้ (docs/ops/cdn.md)
-          file_url: env.S3_FILE_URL,
-          access_key_id: env.S3_ACCESS_KEY_ID,
-          secret_access_key: env.S3_SECRET_ACCESS_KEY,
-          region: env.S3_REGION,
-          bucket: env.S3_BUCKET,
-          endpoint: env.S3_ENDPOINT,
-        },
-      },
-    ],
+    // URL สาธารณะของรูปสินค้า — custom domain หน้า bucket public (docs/ops/cdn.md)
+    file_url: env.S3_FILE_URL,
+    endpoint: env.S3_ENDPOINT,
+    region: env.S3_REGION,
+    bucket: env.S3_BUCKET,
+    access_key_id: env.S3_ACCESS_KEY_ID,
+    secret_access_key: env.S3_SECRET_ACCESS_KEY,
+    private_bucket: env.KYC_S3_BUCKET,
+    private_access_key_id: env.KYC_S3_ACCESS_KEY_ID || env.S3_ACCESS_KEY_ID,
+    private_secret_access_key: env.KYC_S3_SECRET_ACCESS_KEY || env.S3_SECRET_ACCESS_KEY,
   },
+})
+
+// spec 13 กฎ 17f: ค่าเริ่มต้นของ file-local วางไฟล์ private ใน static (เปิดได้ด้วย URL) → ย้ายออกนอก static (.gitignore)
+const localFileProvider = () => ({
+  resolve: "@medusajs/medusa/file-local",
+  id: "local",
+  options: { private_upload_dir: path.join(process.cwd(), "private-uploads") },
+})
+
+// ลงทะเบียน provider ตัวเดียวเสมอ (ไม่มีสอง provider พร้อมกัน)
+const fileModule = (env: Env) => ({
+  resolve: "@medusajs/medusa/file",
+  options: { providers: [env.S3_BUCKET ? r2FileProvider(env) : localFileProvider()] },
 })
 
 export const buildInfraModules = (env: Env, redisUrl: string | undefined) => [
   ...(redisUrl ? redisModules(redisUrl) : []),
-  ...(env.S3_BUCKET ? [s3FileModule(env)] : []),
+  fileModule(env),
 ]

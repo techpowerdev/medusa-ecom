@@ -2,6 +2,8 @@
 .env
 .DS_Store
 /uploads
+# spec 13 กฎ 17f: ไฟล์ private ของ file-local (dev/CI) — นอก static
+/private-uploads
 /node_modules
 yarn-error.log
 

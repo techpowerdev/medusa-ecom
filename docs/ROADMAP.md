@@ -99,7 +99,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-2 | model `AffiliatePayeeProfile` (บัญชี/ที่อยู่ไทย/`tax_id`/terms ip-UA/การตรวจ) + validator + `getPayeeMissing` + redact — AC-418 | ADR-051, KYC-1 | — | ☐ |
 | KYC-3 | สมัครด้วย body ใหม่ (ยังรับ body เดิม) + `GET/POST /affiliate/me/payee` + lock + รีเซ็ตการตรวจ + สิทธิ์ `pending` — AC-419 | KYC-2 | — | ☐ |
 | KYC-4a | File Module provider `r2-file` (R2 public/private ตาม access) + `@aws-sdk/*` — ยังไม่ลงทะเบียน — AC-434 | ADR-052 (∥ KYC-2/3) | — | ☑ |
-| KYC-4c | config ตาม env (`r2-file` แทน `file-s3` / dev `file-local`) + guard + `docker-worker-mode` — AC-434, AC-420 | KYC-4a | — | ☐ |
+| KYC-4c | config ตาม env (`r2-file` แทน `file-s3` / dev `file-local`) + guard + `docker-worker-mode` — AC-434, AC-420 | KYC-4a | — | ☑ |
 | KYC-4b | route อัปโหลดเอกสาร + stream admin — AC-420 | KYC-3, KYC-4c | — | ☐ |
 | KYC-5a | **(เงิน)** ทางถอนอ่านบัญชี/ความครบจาก profile + ชื่อ/ที่อยู่ไทยไป Xendit + mock บังคับ address + helper integration — AC-421 | KYC-3 | — | ☐ |
 | KYC-5b | integration ที่เหลือที่ตั้ง `payout_info` → helper (stack กับ 5a) — AC-421 | KYC-5a | — | ☐ |
