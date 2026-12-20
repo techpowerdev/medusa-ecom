@@ -60,7 +60,7 @@ ADR-033 (Select ของ Radix + `Field`), ADR-014 (ข้อความไท
   1. `onSubmit` = `form.handleSubmit` → ผ่าน validation → `startTransition(() => formAction(new FormData(formElement)))` — FormData อ่านจาก DOM จึงได้ hidden input เดิม
      (`PendingAddToCartFields`, `country_code`, `notice`, `order_id` ฯลฯ); `preventDefault` ทุกครั้ง → React ไม่ reset ฟอร์ม จึง**เลิก** `submitWithoutReset`, `keepFormValues`, การคืนค่าที่กรอกเพื่อ `defaultValue` และ `onClick`/`defaultChecked` ของ `Checkbox`
   2. ฟอร์มที่เดิมมี `action={formAction}` (login, register, checkout addresses, returns) **คง** `action` ไว้ → ไม่มี JS ส่งได้ตามเดิม (bubble native จาก attribute `required`/`type`/`pattern` ที่คงไว้)
-     และผล `fieldErrors` จาก server แสดงใต้ช่องตั้งแต่ HTML ที่ server render (ก่อน hydrate); ฟอร์มที่เดิมต้องมี JS คงต้องมี JS (ไม่เพิ่ม/ลดความสามารถ) — **แก้โดยภาคผนวก ข (2026-12-02): login/สมัคร affiliate เป็น progressive**
+     และผล `fieldErrors` จาก server แสดงใต้ช่องตั้งแต่ HTML ที่ server render (ก่อน hydrate); ฟอร์มที่เดิมต้องมี JS คงต้องมี JS (ไม่เพิ่ม/ลดความสามารถ) — **แก้โดยภาคผนวก ข (2026-12-02): login/สมัคร affiliate เป็น progressive** · **ภาคผนวก ค (2026-12-20): ส่วนสมัคร affiliate กลับเป็นต้องมี JS ตั้งแต่ KYC-6b (login คง progressive)**
   3. `noValidate` บน `<form>` เฉพาะหลัง hydrate (HTML จาก server ไม่มี `novalidate` → no-JS ยังได้ validation native)
   4. `fieldErrors` จาก state → `useForm({ errors })` (memo ตาม state); หลัง action คืน `fieldErrors` focus ช่องแรกที่ผิดตามลำดับ DOM; ค่าช่องเปลี่ยนจนผ่าน schema → error ของช่องนั้นหาย
   5. กันกดซ้ำ: ส่งได้ครั้งเดียวจน `isPending` ของ action เป็น false (แทน `useSubmitOnce` — dblclick = 1 action)
@@ -175,3 +175,26 @@ D7 = ง + เกณฑ์ (spec 09 AC-281): ทุก route ที่มีฟ�
 ### ผลที่ตามมา
 + affiliate login/สมัครใช้ได้ทั้งมี/ไม่มี JS แบบเดียวกับลูกค้า; ไม่มี dependency/โค้ดกลางใหม่ (`useActionForm` รองรับ `progressive` อยู่แล้ว)
 − state ของ action affiliate มี `values` เพิ่ม (ต้องกันรหัสผ่านหลุด — unit AC-288 (3)); e2e ปิด JS ใหม่ (AC-289)
+
+## ภาคผนวก ค (2026-12-20, Q-KYC-18) — สมัคร affiliate ต้องมี JavaScript (แก้ภาคผนวก ข เฉพาะส่วนสมัคร)
+
+สถานะ: **accepted** (owner 2026-12-20 — ถามในแชทในชื่อ "Q-KYC-17"; เลขในเอกสารเป็น Q-KYC-18 เพราะ Q-KYC-17 ของ spec 13 = หักภาษี ณ ที่จ่าย) ·
+เกี่ยวข้อง: spec 09 กฎ 109, 110f, AC-286, AC-288, AC-289; spec 13 กฎ 6, คำตัดสินข้อ 21, AC-443, task KYC-6b
+
+### บริบท
+- spec 13 (Q-KYC-1 = ข) เปลี่ยนการสมัคร affiliate เป็นฟอร์มต้นแบบทั้งหน้าที่ `/[cc]/affiliate/register` — ช่องที่อยู่เป็น Combobox (Popover + Command ของ shadcn), ธนาคารเป็น `Select`,
+  ข้อตกลงเป็น `Checkbox` (Radix ทั้งหมด) และค้นที่อยู่ในฝั่ง browser (ADR-053) — ทั้งหมดทำงานไม่ได้เมื่อไม่มี JS (Radix render input ที่ส่งในฟอร์มหลัง mount เท่านั้น)
+- ภาคผนวก ข ทำให้สมัครแบบไม่มี JS ได้เพราะฟอร์มเดิมมีแค่ช่อง native 4 ช่อง; การคงไว้กับฟอร์มใหม่ต้องมีชุดช่อง native สำรองแยก (ที่อยู่, ธนาคาร, checkbox) = โค้ดซ้ำสองชุด
+
+### ทางเลือก
+- ก (owner เลือก) หน้าสมัครต้องมี JS: ไม่ `progressive` (กฎ 109 — ส่ง `method="post"` ค่าไม่ลง URL) + `<noscript>` บอกให้เปิด JavaScript
+- ข ทำชุดช่อง native สำรองให้สมัครได้ไม่มี JS — โค้ด/test ซ้ำสองชุด และค้นที่อยู่ไม่ได้ (ต้องพิมพ์เอง = `address_manual` ทุกคน)
+
+### การตัดสินใจ
+ก: ภาคผนวก ข **ส่วนสมัคร** ยกเลิกตั้งแต่ KYC-6b — ฟอร์มสมัคร affiliate (emailpass และ LINE) กลับอยู่ใต้ D4 ข้อ 2 (ต้องมี JS) + กฎ 109;
+ไม่มี JS แสดง `<noscript>` `affiliate-register-js-required` "ต้องเปิด JavaScript เพื่อสมัคร" · **คงเดิม**: login affiliate แบบไม่มี JS (ภาคผนวก ข ส่วน login),
+ฟอร์มอัปโหลดเอกสารในหน้าโปรไฟล์แบบไม่มี JS (spec 13 กฎ 6)
+
+### ผลที่ตามมา
++ ฟอร์มสมัครชุดเดียว ไม่มีชุดสำรอง; ไม่มีโค้ดกลางใหม่ (`useActionForm` ไม่ส่ง `progressive`)
+− ผู้ใช้ที่ปิด JS สมัคร affiliate ไม่ได้ (เห็นข้อความ `<noscript>`); e2e ส่วนสมัครของ `sfui-26o` (AC-289 (3)(4)) และเคสสมัครใน `sfui-26n` (AC-286) ถูกปรับใน KYC-6b (spec 13 AC-443)
