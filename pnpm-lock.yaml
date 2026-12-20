@@ -186,6 +186,9 @@ importers:
 
   apps/backend:
     dependencies:
+      '@geothai/core':
+        specifier: 5.0.1
+        version: 5.0.1
       '@hookform/resolvers':
         specifier: 6.0.0
         version: 6.0.0(@sinclair/typebox@0.34.52)(ajv@8.13.0)(react-hook-form@7.92.0(@types/react@19.0.5)(react@19.3.1))(zod@4.6.7)
@@ -1191,6 +1194,10 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@geothai/core@5.0.1':
+    resolution: {integrity: sha512-80NACwffkSYDiEqGMX4w/TqdbSyib4We58XlRU59LERDZCaArcH0C/2aN/UJ4DftN9COgQSCiA8E1L8A6g2fpA==}
+    engines: {node: '>=22.12'}
 
   '@graphql-codegen/core@7.0.0':
     resolution: {integrity: sha512-Mi+hKy8BLk0qTUDp9FiwADOfP0JJp6kusLCxo5S2Mj0yU5uqP+GvQTaJP/2Wkn0a7aMT2Ehh5KDzlfhwQORZEw==}
@@ -9679,6 +9686,8 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@geothai/core@5.0.1': {}
 
   '@graphql-codegen/core@7.0.0(graphql@17.1.0)':
     dependencies:

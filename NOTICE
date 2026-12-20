@@ -1,0 +1,23 @@
+NOTICE — ข้อมูลของบุคคลที่สามที่โปรเจกต์นี้ใช้
+
+ข้อมูลที่อยู่ไทย (ตำบล/อำเภอ/จังหวัด/รหัสไปรษณีย์)
+------------------------------------------------
+ใช้ผ่าน npm package @geothai/core (ดู docs/decisions/ADR-053-thai-address-dataset.md)
+ใน apps/backend (ตรวจที่อยู่ตอนบันทึก) และ apps/storefront (ค้นที่อยู่ในฟอร์ม)
+
+Data: GeoThai — GeoThai/data, <https://github.com/GeoThai/data>
+Copyright (c) 2026 Pongsakorn Thipayanate.
+Licensed under the Creative Commons Attribution 4.0 International License (CC-BY-4.0),
+<https://creativecommons.org/licenses/by/4.0/>.
+Code of @geothai/core: MIT License, Copyright (c) 2024-present Pongsakorn Thipayanate.
+
+GeoThai/data มาจากแหล่งต่อไปนี้ (รายละเอียดและเงื่อนไขของแต่ละแหล่งอยู่ใน NOTICE ของ @geothai/core
+และ datapackage.json ของ GeoThai/data):
+- Administrative codes and names: Department of Provincial Administration (กรมการปกครอง),
+  <https://stat.bora.dopa.go.th/>
+- Postal codes for parts of a subdistrict: Thailand Post (ไปรษณีย์ไทย), postal code booklet 2558
+- Base postal codes: thailand-geography-json,
+  <https://github.com/thailand-geography-data/thailand-geography-json> (MIT License, Copyright (c) 2023-Present Joe Takara)
+
+หน้าที่แสดงข้อมูลนี้ต้องให้เครดิต "GeoThai" (spec 13 — `affiliate-payee-address-attribution`)
+ชื่อที่เก็บดัดแปลงจาก name_th ของ dataset: อำเภอของกรุงเทพมหานครตัดคำว่า "เขต" ที่ต้นชื่อ (spec 13 กฎ 4)

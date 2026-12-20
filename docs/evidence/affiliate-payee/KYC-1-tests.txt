@@ -1,0 +1,75 @@
+# KYC-1 (spec 13 AC-417) — @geothai/core 5.0.1 wrapper ใน backend (2026-12-20, feat/KYC-1-geothai-wrapper)
+
+## Red 1 — ก่อนมี wrapper (สาเหตุ: ไม่มี module ../thai-address)
+    Cannot find module '../thai-address' from 'src/modules/affiliate/utils/__tests__/thai-address.unit.spec.ts'
+Test Suites: 1 failed, 1 total
+Tests:       0 total
+
+## Red 2 — มี wrapper แต่ยังไม่แก้ jest transformIgnorePatterns และยังไม่มี NOTICE (สาเหตุ: @geothai/core เป็น ESM-only)
+    ✕ ชุดที่อยู่รูปที่เก็บของกรุงเทพฯ → true (6 ms)
+    ✕ ส่ง name_th ดิบ "เขตพระนคร" (ไม่ใช่รูปที่เก็บ) → false
+    ✕ ใส่คำนำหน้าที่ตำบล ("แขวง…") → false — ต้องส่งค่ารูปที่เก็บ
+    ✕ รหัสไปรษณีย์ที่ไม่ใช่ของตำบลนั้น → false
+    ✕ ตำบลข้ามอำเภอ → false
+    ✕ ตำบลข้ามจังหวัด → false
+    ✕ ตำบลที่มีหลายรหัส → true ทุกรหัสของมัน
+    ✕ ตำบล "จ.ป.ร." อ.กระบุรี จ.ระนอง กับรหัสของมัน → true (ไม่ถูกตัดคำนำหน้า)
+    ✕ round trip: ทุกแถว (ตำบล × รหัสไปรษณีย์) ของ dataset ที่แปลงด้วย toStoredArea → true (1 ms)
+    ✓ ตารางกรณีร่วมมีกรณีหลัก (เขตของกรุงเทพฯ, จ.ป.ร.)
+    ✓ อำเภอในกรุงเทพฯ ตัด "เขต" ที่ต้นชื่อ
+    ✓ ตัดเฉพาะ "เขต" ที่ต้นชื่อ ไม่ตัดอักษรเดียวกันข้างใน
+    ✓ ตำบล "จ.ป.ร." คงเดิม (ไม่ตัดคำนำหน้าแบบกว้าง) (1 ms)
+    ✓ ต่างจังหวัดคง name_th ตรงตัว (อำเภอเมือง)
+    ✓ (สังเคราะห์) อำเภอนอกกรุงเทพฯ ที่ขึ้นต้นด้วย "เขต" ไม่ถูกตัด
+    ✕ เรียกพร้อมกันหลายครั้ง → loader ถูกเรียกครั้งเดียว
+    ✕ โหลดล้ม → reject และครั้งถัดไปโหลดใหม่ (ไม่ cache promise ที่ล้ม)
+    ✓ ไฟล์ใน apps/backend/src ที่อ้าง @geothai/core มีแค่ wrapper และเป็น import() แบบ dynamic (43 ms)
+    ✕ jest config มี @geothai ใน transformIgnorePatterns (397 ms)
+    ✓ pin @geothai/core ตรงตัว (ไม่มี ^/~) และเท่ากันทั้ง backend/storefront เมื่อมีทั้งสอง
+    ✕ NOTICE ของข้อมูลที่อยู่ (CC-BY-4.0, เครดิต "GeoThai") อยู่ใน repo
+Tests:       13 failed, 8 passed, 21 total
+    Rejected to value: [SyntaxError: Cannot use import statement outside a module]
+
+## Green — TEST_TYPE=unit jest --verbose src/modules/affiliate/utils/__tests__/thai-address.unit.spec.ts
+PASS src/modules/affiliate/utils/__tests__/thai-address.unit.spec.ts
+  isValidThaiAddress (wrapper ของ @geothai/core — ใช้ match())
+    ✓ ชุดที่อยู่รูปที่เก็บของกรุงเทพฯ → true (25 ms)
+    ✓ ส่ง name_th ดิบ "เขตพระนคร" (ไม่ใช่รูปที่เก็บ) → false
+    ✓ ใส่คำนำหน้าที่ตำบล ("แขวง…") → false — ต้องส่งค่ารูปที่เก็บ
+    ✓ รหัสไปรษณีย์ที่ไม่ใช่ของตำบลนั้น → false
+    ✓ ตำบลข้ามอำเภอ → false (1 ms)
+    ✓ ตำบลข้ามจังหวัด → false
+    ✓ ตำบลที่มีหลายรหัส → true ทุกรหัสของมัน
+    ✓ ตำบล "จ.ป.ร." อ.กระบุรี จ.ระนอง กับรหัสของมัน → true (ไม่ถูกตัดคำนำหน้า)
+    ✓ round trip: ทุกแถว (ตำบล × รหัสไปรษณีย์) ของ dataset ที่แปลงด้วย toStoredArea → true (15 ms)
+  toStoredArea
+    ✓ ตารางกรณีร่วมมีกรณีหลัก (เขตของกรุงเทพฯ, จ.ป.ร.)
+    ✓ อำเภอในกรุงเทพฯ ตัด "เขต" ที่ต้นชื่อ
+    ✓ ตัดเฉพาะ "เขต" ที่ต้นชื่อ ไม่ตัดอักษรเดียวกันข้างใน
+    ✓ ตำบล "จ.ป.ร." คงเดิม (ไม่ตัดคำนำหน้าแบบกว้าง)
+    ✓ ต่างจังหวัดคง name_th ตรงตัว (อำเภอเมือง)
+    ✓ (สังเคราะห์) อำเภอนอกกรุงเทพฯ ที่ขึ้นต้นด้วย "เขต" ไม่ถูกตัด (1 ms)
+  loader (await import แบบ cache promise)
+    ✓ เรียกพร้อมกันหลายครั้ง → loader ถูกเรียกครั้งเดียว
+    ✓ โหลดล้ม → reject และครั้งถัดไปโหลดใหม่ (ไม่ cache promise ที่ล้ม) (3 ms)
+  static (กฎ 4, 23a)
+    ✓ ไฟล์ใน apps/backend/src ที่อ้าง @geothai/core มีแค่ wrapper และเป็น import() แบบ dynamic (13 ms)
+    ✓ jest config มี @geothai ใน transformIgnorePatterns (339 ms)
+    ✓ pin @geothai/core ตรงตัว (ไม่มี ^/~) และเท่ากันทั้ง backend/storefront เมื่อมีทั้งสอง
+    ✓ NOTICE ของข้อมูลที่อยู่ (CC-BY-4.0, เครดิต "GeoThai") อยู่ใน repo
+
+Test Suites: 1 passed, 1 total
+Tests:       21 passed, 21 total
+Snapshots:   0 total
+Time:        0.578 s, estimated 1 s
+Ran all test suites matching /src\/modules\/affiliate\/utils\/__tests__\/thai-address.unit.spec.ts/i.
+
+## unit ทั้งชุดของ backend — TEST_TYPE=unit jest --silent --maxWorkers=2
+Test Suites: 179 passed, 179 total
+Tests:       3600 passed, 3600 total
+Time:        31.048 s
+
+## อื่นๆ
+- pnpm --filter backend typecheck / lint: ผ่าน (lint 0 error; 5 warning เดิมในไฟล์ที่ไม่ได้แตะ) · storefront lint/typecheck: ผ่าน
+- pnpm --filter backend build: สำเร็จ; .medusa/server/src/modules/affiliate/utils/thai-address.js คง await import("@geothai/core") และ node require() ไฟล์ที่ build แล้วเรียก isValidThaiAddress("จ.ป.ร.", "กระบุรี", "ระนอง", "85110") → true
+- npm view @geothai/core@5.0.1 time: 2026-12-07T16:26:18Z (เกิน 24 ชม. — minimumReleaseAge)

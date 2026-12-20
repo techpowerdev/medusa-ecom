@@ -95,7 +95,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | XP-N16 | **(เงิน)** PromptPay ส่ง `routing_value_1` = เลขปลายทาง (ไม่ใช่ `TH_PROMPTPAY`) + log `errors[]` ของ Xendit ที่กรองแล้ว + mock ตามของจริง — AC-416 (เสนอเป็นประตู — รอ session หลัก/owner) | XP-N14 | — | ☑ |
 | XP-N17 | **(เงิน)** ตัดปลายทางถอน PromptPay ฝั่ง backend + mock + static (spec 12 กฎ 41, AC-427 — ประตู; checkout PromptPay ของ Stripe คงอยู่) | XP-N16 | — | ☑ |
 | XP-N18 | ตัดปลายทางถอน PromptPay ฝั่ง admin drawer + portal + e2e (กฎ 41, AC-427 — ประตู) | XP-N17 | ✓ | ☑ |
-| KYC-1 | `@geothai/core` ใน backend: wrapper async (`match()`) ตรวจที่อยู่ + `toStoredArea` — spec 13, AC-417 | ADR-053, PR spec 13 | — | ☐ |
+| KYC-1 | `@geothai/core` ใน backend: wrapper async (`match()`) ตรวจที่อยู่ + `toStoredArea` — spec 13, AC-417 | ADR-053, PR spec 13 | — | ☑ |
 | KYC-2 | model `AffiliatePayeeProfile` (บัญชี/ที่อยู่ไทย/`tax_id`/terms ip-UA/การตรวจ) + validator + `getPayeeMissing` + redact — AC-418 | ADR-051, KYC-1 | — | ☐ |
 | KYC-3 | สมัครด้วย body ใหม่ (ยังรับ body เดิม) + `GET/POST /affiliate/me/payee` + lock + รีเซ็ตการตรวจ + สิทธิ์ `pending` — AC-419 | KYC-2 | — | ☐ |
 | KYC-4a | File Module provider `r2-file` (R2 public/private ตาม access) + `@aws-sdk/*` — ยังไม่ลงทะเบียน — AC-434 | ADR-052 (∥ KYC-2/3) | — | ☐ |

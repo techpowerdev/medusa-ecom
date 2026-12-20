@@ -17,7 +17,10 @@ module.exports = {
   modulePathIgnorePatterns: ["dist/", "<rootDir>/.medusa/"],
   // OPS-47 (spec 07 กฎข้อ 27f): @tanstack/react-table 9 (ผ่าน DataTable ของ @medusajs/ui 4.3) และ path-to-regexp 9 (express5-matchers —
   // review #688) เป็น ESM-only → ให้ swc แปลงด้วย (รูปแบบครอบ path `.pnpm/<pkg>@…` ของ pnpm) ส่วน node_modules อื่นยังไม่แปลงเหมือนเดิม
-  transformIgnorePatterns: ["/node_modules/(?!\\.pnpm/(?:@tanstack\\+|path-to-regexp@)|@tanstack/|path-to-regexp/)"],
+  // KYC-1 (spec 13 กฎ 4): @geothai/core ก็ ESM-only — wrapper `modules/affiliate/utils/thai-address.ts` โหลดด้วย import()
+  transformIgnorePatterns: [
+    "/node_modules/(?!\\.pnpm/(?:@tanstack\\+|path-to-regexp@|@geothai\\+)|@tanstack/|path-to-regexp/|@geothai/)",
+  ],
   setupFiles: ["./integration-tests/setup.js"],
 };
 
