@@ -6,6 +6,7 @@ import AffiliateAttribution from "./models/affiliate-attribution"
 import AffiliateProgram from "./models/affiliate-program"
 import AffiliateSetting from "./models/affiliate-setting"
 import CommissionEntry from "./models/commission-entry"
+import AffiliatePayeeProfile from "./models/payee-profile"
 import Payout from "./models/payout"
 import { AffiliateTokenPayload, signAffiliateToken, verifyAffiliateToken } from "./utils/token"
 
@@ -47,6 +48,8 @@ class AffiliateModuleService extends MedusaService({
   AffiliateCommissionEntry: CommissionEntry,
   AffiliatePayout: Payout,
   AffiliateSetting,
+  // spec 13 KYC-2: key = ชื่อ model → Query entity `affiliate_payee_profile`
+  AffiliatePayeeProfile,
 }) {
   protected readonly options_: AffiliateModuleOptions
 
