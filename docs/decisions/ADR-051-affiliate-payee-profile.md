@@ -40,8 +40,8 @@ branch: `feature/xendit-payout`
 - ชื่อ-นามสกุลแยกสองช่อง (owner อนุมัติ); อีเมลติดต่อไม่มีค่าเริ่มต้น (owner Q-KYC-10 = ข)
 - `tax_id` แทน `national_id`: บุคคล = เลขประจำตัวประชาชน 13 หลัก (= เลขผู้เสียภาษี); นิติบุคคลใช้ field เดียวกันเป็นเลขทะเบียน 13 หลักภายหลัง
 - หลักฐานการยอมรับข้อตกลง: `terms_version`, `terms_accepted_at`, `terms_ip`, `terms_user_agent` (แบบ Stripe `tos_acceptance`) — ip/user agent มาจาก request ของผู้ใช้ที่ storefront ส่งต่อ
-  — ค่าเริ่มต้น = ค่าแรกของ `x-forwarded-for` ซึ่ง **client ปลอมได้** (และผู้เรียก API ตรงด้วย token ของตัวเองใส่ค่าเองได้) → เป็น**หลักฐานประกอบ** ไม่ใช้ตัดสินสิทธิ์/ความปลอดภัย;
-  แหล่งที่เชื่อถือได้ (เช่น `CF-Connecting-IP` ถ้าหน้า storefront ผ่าน Cloudflare) รอ owner ตอบ spec 13 Q-KYC-16
+  — ip = header `CF-Connecting-IP` (owner 2026-12-20 Q-KYC-16: storefront production หลัง Cloudflare แบบ Proxied) ไม่มี → `null`; ไม่ใช้ `x-forwarded-for` (client ปลอมได้);
+  เงื่อนไข ops: origin รับ request ผ่าน Cloudflare เท่านั้น (Tunnel หรือ allowlist IP ของ Cloudflare); ยังเป็น**หลักฐานประกอบ** (ผู้เรียก API ตรงด้วย token ของตัวเองใส่ค่าใน body เองได้)
 
 ### D2c การตรวจของแอดมิน (owner Q-KYC-2 = ก, Q-KYC-11 = ข)
 - `verification_status` (`pending_review` | `verified` | `rejected`); ทุกการเขียนของ affiliate รีเซ็ตเป็น `pending_review`; verify ส่ง `expected_updated_at`; ถอนได้เมื่อ `verified` เท่านั้น
@@ -63,7 +63,8 @@ branch: `feature/xendit-payout`
 - spec 12 กฎ 8 ห้ามเขียน `destination` ทับ → บัญชี + ชื่อ + ที่อยู่อยู่ใน snapshot เดียวกัน (`destination` + `destination.recipient`) ไม่อ่าน profile สดตอน resend
 
 ### D6 ความพร้อมก่อนถอน
-- ถอนผ่าน Xendit ได้เมื่อ profile ครบตาม spec 13 กฎ 7 รวม `verified`; ทาง manual ไม่ขึ้นกับ profile (spec 13 Q-KYC-15)
+- ถอนผ่าน Xendit ได้เมื่อ profile ครบตาม spec 13 กฎ 7 รวม `verified`; **ทาง manual ก็ต้อง verified** (owner 2026-12-20 Q-KYC-15 — สร้าง draft และ mark paid; ไม่มี override ของแอดมิน
+  — spec 13 กฎ 25) เหตุผล: กันบัญชีถูกยึดแล้วเปลี่ยนเลขบัญชีแล้วให้แอดมินโอนมือ + ภาษีบังคับชื่อ/`tax_id`/ที่อยู่ก่อนจ่ายทุกทางอยู่แล้ว · ทางที่ไม่เลือก: manual ไม่ตรวจ (ทางสำรองเร็วกว่าแต่เปิดช่องข้างต้น)
 
 ## ผลที่ตามมา
 - module `affiliate` มี model เพิ่ม 1 ตัว + migration (KYC-2) และ migration ลบ `payout_info` (KYC-10b); `MedusaService({ …, AffiliatePayeeProfile })` + test `query.graph`

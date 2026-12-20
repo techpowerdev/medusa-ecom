@@ -599,7 +599,9 @@ follow-up review AF-2 (#66, 2026-10-26): fail-fast `AFFILIATE_TOKEN_SECRET` ใ�
 - Q5 portal ไม่ส่ง `payout_info` ออกเลย แสดงเพียง boolean `has_payout_info`; ~~admin เป็นผู้กรอก~~ → (owner 2026-12-20 Q-KYC-1 = ข, branch `feature/xendit-payout`)
   affiliate กรอก/แก้บัญชีธนาคารเองในฟอร์มสมัครและหน้าโปรไฟล์ (owner 2026-12-20 รอบสอง: **บัญชีเก็บใน `AffiliatePayeeProfile` และลบ `payout_info`** — spec 13 กฎ 5, 22; spec 12 กฎ 42)
   แอดมินตรวจก่อนถอน (spec 13 กฎ 20) และ**แก้แทนไม่ได้** (Q-KYC-11 = ข — drawer อ่านอย่างเดียวที่เห็นเลขบัญชีเต็มสำหรับทาง manual); portal เห็นเลขบัญชีเฉพาะ 4 ตัวท้าย (spec 13 กฎ 13) ·
-  กฎ 8, 34 (`has_payout_info` คำนวณจาก profile), 37b (drawer ข้อมูลรับเงิน), 39a (validator `payout_info`) และ AC-16, AC-39, AC-45, AC-46 อ่านตาม spec 13 กฎ 22 / AC-433 ตั้งแต่ KYC-10a/10b (ชื่อ `has_payout_info` คงไว้)
+  กฎ 8, 34 (`has_payout_info` คำนวณจาก profile), 37b (drawer ข้อมูลรับเงิน), 39a (validator `payout_info`) และ AC-16, AC-39, AC-45, AC-46 อ่านตาม spec 13 กฎ 22 / AC-433 ตั้งแต่ KYC-10a/10b (ชื่อ `has_payout_info` คงไว้) ·
+  (owner 2026-12-20 Q-KYC-15) สร้าง draft และ mark paid ของ payout manual (กฎ 19–25 ของ spec นี้) ต้องมี profile ครบ + verified ไม่งั้น 400 `AFFILIATE_PAYOUT_INFO_REQUIRED` ไม่มี override
+  (spec 13 กฎ 25, KYC-12a/12b); ตั้งแต่ XP-N19 payout manual หักภาษี ณ ที่จ่ายด้วย (spec 12 กฎ 43)
 - Q6 `pending` เข้าได้เฉพาะ `/affiliate/me` (+ `/affiliate/me/payee*` — spec 13 กฎ 12, branch `feature/xendit-payout`); `suspended` เข้า `/affiliate/me`, earnings, payouts แบบอ่านอย่างเดียว
   (+ อ่าน `/affiliate/me/payee`); `/affiliate/products` และ programs เฉพาะ `active` อื่น ๆ → 403
 - Q7 หลายโปรแกรม active ครอบ line เดียวกัน: ต่อ line เลือกอัตราสูงสุด เสมอกันเลือก `starts_at` ล่าสุด;

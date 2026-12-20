@@ -2,7 +2,7 @@
 Status: draft (planner 2026-12-20; แก้ตามคำตอบ owner Q-KYC-0..5, 7, 8 + review #898; **รอบสอง 2026-12-20 ตามคำตัดสิน owner หลัง #898**: บัญชีธนาคารย้ายเข้า profile + ลบ `payout_info`,
 แอดมินแก้ไม่ได้ (Q-KYC-11 = ข), อีเมลติดต่อไม่มีค่าเริ่มต้น (Q-KYC-10 = ข), บังคับทุกช่องรวมเอกสาร (Q-KYC-9), `tax_id` + `terms_ip`/`terms_user_agent`, ที่อยู่ค้นฝั่ง browser ด้วย `@geothai/core`,
 เอกสารใน R2 bucket แยก) · ADR-051, ADR-052, ADR-053 = proposed · branch `feature/xendit-payout` (ต่อจาก spec 12 — ไม่ merge เข้า develop จนกว่า owner สั่ง) ·
-AC ของ spec นี้ AC-417–AC-426, AC-428–AC-435 (AC-427 อยู่ spec 12 — XP-N17/N18; AC-416 = XP-N16) · กฎของ spec 12 ที่แตะ: 5–9, 17, 21 (ประตู), 23, 30, 40, 41, **42 (ใหม่ — ที่เก็บบัญชีย้ายมา profile)**
+AC ของ spec นี้ AC-417–AC-426, AC-428–AC-438 (AC-439–AC-441 อยู่ spec 12 — XP-N19..N21; AC-427 อยู่ spec 12 — XP-N17/N18; AC-416 = XP-N16) · กฎของ spec 12 ที่แตะ: 5–9, 17, 21 (ประตู), 23, 30, 40, 41, **42 (ใหม่ — ที่เก็บบัญชีย้ายมา profile)**
 
 Goal (owner's words, 2026-12-20): "ที่อยู่ = ก: เก็บที่อยู่จริงของ affiliate และให้เก็บข้อมูลครบตามฟอร์มต้นแบบ" — ฟอร์ม "สมัครสมาชิกโปรแกรม KhumKha Affiliate":
 ประเภทบัญชี (บุคคลธรรมดา / นิติบุคคล — **ทำเฉพาะบุคคลธรรมดา** แต่เพิ่มนิติบุคคลภายหลังได้โดยไม่รื้อ), ข้อมูลส่วนตัว (ชื่อ-นามสกุลตามบัตรประชาชน, เลขบัตรประชาชน),
@@ -32,6 +32,14 @@ Goal (owner's words, 2026-12-20): "ที่อยู่ = ก: เก็บท�
 15. **(รอบสอง) เอกสารบน production อยู่ใน Cloudflare R2 bucket ส่วนตัวแยกจากรูปสินค้า** (ปิด public ทั้งหมด) — dev/CI ใช้ `file-local` นอก `static` (ADR-052)
 16. **(รอบสาม — ปิด Q-KYC-14) custom File Module Provider `r2-file` ตัวเดียว ใช้สอง bucket**: `access: "public"` → bucket public (รูปสินค้า), private/ไม่ระบุ → bucket private (key ขึ้นต้น `private/`)
     แทน `file-s3` (ADR-052 D1; กฎ 17)
+17. **(รอบสี่ — owner "ตามที่คุณแนะนำ") Q-KYC-15 = ต้อง verified ทั้งทาง manual และ Xendit** — สร้าง draft และ mark paid ของ payout manual ต้องมี profile ครบ + `verified`; **ไม่มีปุ่ม override**
+    (กันบัญชีถูกยึดแล้วเปลี่ยนเลขบัญชี + ภาษีบังคับชื่อ/`tax_id`/ที่อยู่อยู่แล้ว) — กฎ 25, KYC-12a/12b
+18. **(รอบสี่) Q-KYC-16 = storefront production อยู่หลัง Cloudflare แบบ Proxied** → `terms_ip` = header `CF-Connecting-IP` (ไม่มี → `null`; ไม่ใช้ `x-forwarded-for`); เงื่อนไข: origin รับ request
+    ผ่าน Cloudflare เท่านั้น (Cloudflare Tunnel หรือ firewall allowlist IP ของ Cloudflare) — กฎ 16, KYC-8
+19. **(รอบสี่) Q-KYC-17 = หักภาษี ณ ที่จ่ายในระบบ อัตราตั้งค่าได้** (`withdrawal_wht_rate` ใน `AffiliateSetting`; ไม่ตั้ง = ปิดการถอน/ปิดการสร้าง payout manual) ใช้ทั้ง Xendit และ manual + export CSV
+    สำหรับ ภ.ง.ด./50 ทวิ — **กฎ/AC/task อยู่ spec 12 (กฎ 43–44, XP-N19..N21)**; ประตู = ก่อน go-live (ไม่ใช่ก่อน merge เข้า develop); อัตราก้าวหน้าต่อคนต่อปีไม่ทำ (backlog)
+20. **(รอบสี่) Q-KYC-6 = ข้อมูลภาษี** (ชื่อ, `tax_id`, ที่อยู่, ประวัติการจ่าย) **เก็บ ≥ 5 ปีหลังปิดบัญชีของปีที่จ่าย** (พ.ร.บ.การบัญชี ม.14 — ไม่ลบอัตโนมัติ); **รูปบัตร/รูปสมุดบัญชีเก็บตลอดที่เป็น
+    affiliate + 1 ปีหลังยุติ แล้วลบอัตโนมัติ** (กฎ 26, KYC-9) — ตัวเลขรอนักบัญชียืนยัน (ไม่ block)
 
 Out of scope: นิติบุคคล (เฉพาะโครงที่ขยายได้ — ADR-051 D3), PromptPay (ตัดแล้ว), ตรวจเลขบัตรกับกรมการปกครอง/บริการ KYC ภายนอก, OCR, กันเลขซ้ำ,
 ส่ง `details.*` ให้ Xendit (ADR-051 D4), อีเมลแจ้งเมื่อแก้บัญชี/ผลตรวจ, งานลบเอกสารอัตโนมัติ (รอ Q-KYC-6 → KYC-9), affiliate ดาวน์โหลดเอกสารของตัวเอง (ADR-052 D4),
@@ -74,7 +82,7 @@ terms_version: text, terms_accepted_at: dateTime, terms_ip?: text, terms_user_ag
 verification_status: enum ["pending_review", "verified", "rejected"] default "pending_review"   // กฎ 20
 verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_at: dateTime   // submitted_at = เวลาที่ affiliate แก้ล่าสุด
 ```
-`affiliate`: **ลบคอลัมน์ `payout_info`** (migration ของ KYC-10b — กฎ 22) · `affiliate_payout.destination` (JSON เดิม — spec 12 กฎ 8): snapshot จาก profile (spec 12 กฎ 42) + key `recipient` (กฎ 9):
+`affiliate`: **ลบคอลัมน์ `payout_info`** (migration ของ KYC-10b — กฎ 22) · KYC-9: `affiliate.suspended_at?: dateTime` (กฎ 26b) และ `affiliate_payee_profile.documents_purged_at?: dateTime` · `affiliate_payout.destination` (JSON เดิม — spec 12 กฎ 8): snapshot จาก profile (spec 12 กฎ 42) + key `recipient` (กฎ 9):
 `{ account_type: "BANK_ACCOUNT", bank_code, account_number, account_name, recipient: { type: "INDIVIDUAL", given_name, surname, address: { street_line_1, street_line_2, city, province_state, postal_code, country: "TH" } } }`
 
 ## Workflows (name, steps, compensation)
@@ -183,7 +191,7 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
    `terms_version` ไม่ตรงปัจจุบัน → `terms` (กฎ 16); `address` = ช่องใดว่าง (ไม่ตรวจกับ dataset — กฎ 4) · `ready_for_withdrawal` = `missing` ว่าง
 8. ประตูการถอน (spec 12 กฎ 5, 9, 40, 42): `GET /affiliate/me/withdrawable` `payout_ready = missing ว่าง`, `payee_missing = missing`; `POST /affiliate/me/withdrawals` (ตำแหน่งเดียวกับการตรวจ
    `payout_info` เดิมของ spec 12 กฎ 5) และ approve (spec 12 กฎ 9 — เมื่อ `destination` ยังว่าง) ไม่พร้อม → 400 `AFFILIATE_PAYOUT_INFO_REQUIRED`; approve ที่ `destination` มีแล้วไม่ตรวจ profile
-   (snapshot — กฎ 9); ทาง manual (spec 05) ไม่ตรวจ profile (Q-KYC-15)
+   (snapshot — กฎ 9); ทาง manual (spec 05) ตรวจตามกฎ 25 (Q-KYC-15 = ต้อง verified)
 9. snapshot ผู้รับ: ครั้งแรกที่อนุมัติ `destination` = บัญชีจาก profile (spec 12 กฎ 42) + `recipient` ตามกฎ 10 ณ ตอนนั้น (ใต้สอง lock) และไม่ถูกเขียนทับ (spec 12 กฎ 8)
 10. mapping ไป Xendit (`toXenditPayoutRequest` ที่เดียว — spec 12 กฎ 11): `recipient.type` จาก `destination.recipient.type`; `given_name` = `first_name`, `surname` = `last_name`
     (**เลิกแยกจาก `account_name`**); `account_holder_name` = `bank_account_name`; `address` = `{ street_line_1: address_line, street_line_2: "<แขวง|ตำบล><subdistrict>",
@@ -217,9 +225,10 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 16. ข้อตกลง: ค่าคงที่ `AFFILIATE_TERMS_VERSION` ใน backend (`GET /affiliate/me/payee` คืน `terms_current_version`; หน้า terms อ่านจาก route สาธารณะ `GET /store/affiliate/terms-version` หรือ build-time
     — builder เลือกทางที่ไม่ซ้ำค่า); `accept_terms_version` ต้องเท่าค่าปัจจุบัน (ค่าอื่น → 400 `AFFILIATE_PAYEE_TERMS_REQUIRED`) → บันทึก `terms_version`, `terms_accepted_at = now`,
     `terms_ip`, `terms_user_agent` (แบบ Stripe `tos_acceptance`) — ip/user agent มาจาก server action ของ storefront ที่อ่าน header ของ request ของผู้ใช้ แล้วส่งเป็น field ใน body;
-    **ค่าเริ่มต้นระหว่างรอ Q-KYC-16**: ip = ค่าแรกของ `x-forwarded-for` (ไม่มี → ไม่ส่ง) — **ค่านี้ client ปลอมได้** (ผู้ใช้ใส่ header เองและ reverse proxy ต่อท้ายไม่ใช่แทนที่) จึงเป็น
-    **หลักฐานประกอบเท่านั้น** ไม่ใช้ตัดสินสิทธิ์/ความปลอดภัย; แหล่งที่เชื่อถือได้ (เช่น `CF-Connecting-IP` ถ้าหน้า storefront ผ่าน Cloudflare) ตาม Q-KYC-16 — เปลี่ยนแหล่งที่ helper เดียวของ storefront;
-    user agent = header `user-agent` ตัดที่ 512; backend ตรวจ ip ด้วย `net.isIP` (ผิด → 400) และ user agent ≤ 512
+    **ip = header `CF-Connecting-IP` เท่านั้น** (Q-KYC-16 = Cloudflare Proxied — Cloudflare ตั้งค่านี้เองทับค่าที่ client ส่ง) ไม่มี header (dev/CI/เรียกตรง) → ไม่ส่ง = `terms_ip` เป็น `null`;
+    **ไม่ใช้ `x-forwarded-for`** (client ปลอมได้) — อ่านที่ helper เดียวของ storefront; ความถูกต้องขึ้นกับเงื่อนไข ops: origin ของ storefront รับ request ผ่าน Cloudflare เท่านั้น
+    (Cloudflare Tunnel หรือ firewall allowlist IP ของ Cloudflare — ไม่งั้นยิงตรงที่ origin แล้วปลอม header ได้) ซึ่งอยู่ใน `production.md` + Go-live checklist (KYC-8); ยังเป็นหลักฐานประกอบ
+    (ผู้เรียก API ตรงด้วย token ของตัวเองใส่ค่าใน body เองได้) ไม่ใช้ตัดสินสิทธิ์; user agent = header `user-agent` ตัดที่ 512; backend ตรวจ ip ด้วย `net.isIP` (ผิด → 400) และ user agent ≤ 512
     — ส่ง `terms_*` โดยไม่มี `accept_terms_version` → 400; version เปลี่ยน → `missing` มี `terms` จนยอมรับใหม่ในหน้าโปรไฟล์ (Q-KYC-13 = ก)
 17. ที่เก็บไฟล์ (ADR-052 D1 — ปิด Q-KYC-14): File Module ตัวหลักมี provider ตัวเดียวเลือกตาม env ใน `src/lib/infra-modules.ts`:
     (a) ตั้ง `S3_BUCKET` → **provider ของเรา `r2-file`** (`src/modules/r2-file/`, `extends AbstractFileProviderService`, `ModuleProvider(Modules.FILE, …)`) แทน `file-s3`; implement `upload`, `delete`,
@@ -259,6 +268,18 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
     รายงาน affiliate id เท่านั้น) — ที่อยู่ที่บันทึกแล้วยังใช้ได้ (กฎ 4) แอดมินแจ้ง affiliate ถ้าต้องแก้
 24. ที่อยู่กรอกเอง (`address_manual = true` — owner เลือก ข): ข้ามการตรวจชุดฝั่ง server (กฎ 4) แต่ไม่ข้ามรูปแบบ; drawer ของแอดมินแสดงป้าย `affiliate-payee-address-manual`; verify ทำได้ตามกฎ 20
     (แอดมินเทียบกับรูปบัตรเอง — ไม่มี check ในระบบ); affiliate ค้นแล้วเลือกจากรายการภายหลัง → `address_manual = false`
+25. ทาง manual ต้อง verified (Q-KYC-15 = ต้อง verified — KYC-12a): (a) `create-affiliate-payout` (`prepareAffiliatePayoutStep` ใน `workflows/affiliate/affiliate-payout.ts:34` — ใต้ lock
+    `affiliate-payout:<affiliate_id>` เดิม) และ (b) `mark-affiliate-payout-paid` (`markAffiliatePayoutEntriesPaidStep` `:98` — ก่อนเขียนใดๆ) ตรวจ `getPayeeMissing` ของ affiliate ต้องว่าง (รวม `verified`)
+    ไม่งั้น 400 `AFFILIATE_PAYOUT_INFO_REQUIRED` (code เดิมของทางถอน — admin มี toast `payouts.errors.payoutInfoRequired` อยู่แล้ว; message บอกรหัสใน `missing` ไม่มีค่าของผู้ใช้) และไม่สร้าง/ไม่เปลี่ยน payout/entry;
+    (c) mark-paid ต้องถือ lock `affiliate-payout:<affiliate_id>` ก่อน `affiliate-payout-paid:<payout_id>` (ลำดับเดียวกับ cancel — `getAffiliatePayoutAffiliateStep` → สอง step แยก) เพื่อไม่ให้ affiliate แก้ profile
+    (ถือ lock เดียวกัน — กฎ 11) ระหว่างตรวจ; (d) **ไม่มี override** ของแอดมิน (ไม่มี body/flag ข้าม); (e) `cancel` draft ไม่ตรวจ profile; (f) affiliate ที่มี draft manual อยู่แล้วแก้ profile ได้
+    (กฎ 11 ล็อกเฉพาะ payout xendit `requested`/`processing`) → mark paid ได้เมื่อแอดมิน verify ใหม่
+26. ระยะเก็บ (Q-KYC-6 — KYC-9; ตัวเลขรอนักบัญชียืนยัน ไม่ block): (a) **ข้อมูลภาษี** (ชื่อ, `tax_id`, ที่อยู่ใน profile, payout และ snapshot ภาษีของ spec 12 กฎ 43) **ไม่ลบอัตโนมัติ** — เก็บ ≥ 5 ปี
+    หลังปิดบัญชีของปีที่จ่าย (พ.ร.บ.การบัญชี ม.14); (b) **รูปบัตร/รูปสมุดบัญชี** ลบอัตโนมัติเมื่อ affiliate "ยุติ" ครบ 365 วัน — **นิยาม "ยุติ"** = `affiliate.status = "suspended"` ต่อเนื่อง
+    (นับจาก field ใหม่ `affiliate.suspended_at` ที่ตั้งตอนเปลี่ยนเป็น `suspended` และล้างเมื่อ reactivate — migration ใน KYC-9) หรือ affiliate ถูก soft-delete (นับจาก `deleted_at`) — และไม่มี payout ใดสถานะ
+    `draft`/`requested`/`processing`; (c) job `affiliate-kyc-retention` (วันละครั้ง, ทีละรายการใต้ lock `affiliate-payout:<affiliate_id>`, ขอ lock ไม่ได้ → ข้ามรอบนี้) ลบไฟล์ด้วย `deleteFilesWorkflow` (provider
+    throw เมื่อลบล้ม — กฎ 17d → ไม่ล้าง key แล้วลองรอบหน้า) แล้วล้าง `*_file_id`/`*_mime`/`*_uploaded_at` + ตั้ง `documents_purged_at` (field ใหม่ของ profile); (d) audit = log info
+    `affiliate_kyc_documents_purged affiliate=<id> kinds=<id_card,bank_book>` (ไม่มี key/ชื่อ) + นับต่อรอบ; (e) reactivate หลังลบ → `missing` มีเอกสาร → guard กฎ 19 ให้อัปใหม่ + `pending_review`
 
 ## Acceptance criteria (Given/When/Then, numbered)
 - AC-417 (KYC-1, กฎ 4, 15g, 23a) unit backend `modules/affiliate/utils/__tests__/thai-address.unit.spec.ts` (ทุก assertion `await`): `isValidThaiAddress("พระบรมมหาราชวัง", "พระนคร", "กรุงเทพมหานคร", "10200")` → true;
@@ -347,7 +368,8 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 - AC-426 (KYC-8, กฎ 17, 23c) static `src/__tests__/xendit-ops-docs.unit.spec.ts` (เพิ่ม): `production.md` หัวข้อ "ไฟล์ (S3) และ CDN" เขียนใหม่เป็น R2 สอง bucket: ชื่อ env `S3_*` + `KYC_S3_BUCKET`, `KYC_S3_ACCESS_KEY_ID`,
   `KYC_S3_SECRET_ACCESS_KEY` (กฎ 17e), ข้อห้ามเปิด r2.dev/custom domain/public access ของ bucket private, CORS ของ bucket private (origin ของ admin, method `PUT`), ทางเลือก token เดียวสองสิทธิ์หรือแยก,
   provider `r2-file` (ไม่ใช้ `file-s3`); Go-live checklist มีข้อตรวจว่า bucket private เปิดจาก URL สาธารณะไม่ได้ และข้อจำกัด body ที่ reverse proxy (route อัปโหลด/หน้าสมัคร/โปรไฟล์เท่านั้นที่เกิน 1 MB —
-  ADR-052 D2); ข้อห้าม CDN/reverse proxy หน้า storefront ทับ `Cache-Control` ของ `/_next/static/*` (กฎ 15); runbook bump `@geothai/core` (กฎ 23c); หัวข้อ Xendit มีข้อสังเกต webhook URL ต้องเป็นโดเมนจริง (`trycloudflare`/ngrok ถูกปฏิเสธ — ใช้ named tunnel)
+  ADR-052 D2); ข้อห้าม CDN/reverse proxy หน้า storefront ทับ `Cache-Control` ของ `/_next/static/*` (กฎ 15); storefront หลัง Cloudflare แบบ Proxied + origin รับ request ผ่าน
+  Cloudflare เท่านั้น (Cloudflare Tunnel หรือ firewall allowlist IP ของ Cloudflare) และ Go-live checklist มีข้อตรวจว่ายิงตรงที่ origin ไม่ได้ (กฎ 16 — `CF-Connecting-IP`); runbook bump `@geothai/core` (กฎ 23c); หัวข้อ Xendit มีข้อสังเกต webhook URL ต้องเป็นโดเมนจริง (`trycloudflare`/ngrok ถูกปฏิเสธ — ใช้ named tunnel)
 - AC-433 (KYC-10a = ข้อ admin UI/e2e/static ของ `src/admin`; KYC-10b = ที่เหลือ; กฎ 22) static `src/__tests__/no-payout-info.unit.spec.ts` (KYC-10b) ไล่ไฟล์ใน `apps/backend/src/**`,
   `apps/backend/integration-tests/**`, `apps/storefront/src/**`, `apps/storefront/e2e/**` ด้วย regex token `\b(payout_info|payoutInfo|PayoutInfo)\b` (word boundary ทำให้ชื่อที่คงไว้ `has_payout_info`,
   `hasPayoutInfo`, `payout_info_required`, `AFFILIATE_PAYOUT_INFO_REQUIRED`, `payoutInfoRequired`, `payoutInfoLoad`, `getAffiliatePayoutInfo`, `payout-info.ts` ไม่ match; **นับรวม comment และชื่อ test** — เช่น comment ใน `admin/lib/affiliate-payout.ts:51`, `storefront/.../profile/page.tsx:15`,
@@ -368,6 +390,17 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
   `delete`/`getAsBuffer`/`getDownloadStream`/`getPresignedDownloadUrl` ของ key `private/…` → bucket private, key อื่น → bucket public; `getUploadStream`/`getPresignedUploadUrl` ตาม access แบบเดียวกัน;
   R2 ตอบ error ตอน `delete` → throw; ทุก method ที่ abstract class บังคับถูก implement (เรียกแล้วไม่ได้ "must be overridden"); integration http (`file-local`, CI): `POST /admin/uploads` รูป → url อยู่ใต้ static
   public, ไฟล์ private (เช่น export สินค้า) ไปโฟลเดอร์ `private_upload_dir`; job CI `docker-worker-mode` (บูต server + worker ด้วย image production) ผ่านด้วย config ใหม่
+- AC-436 (KYC-12a, กฎ 25) integration http `affiliate-manual-payout-verified.spec.ts`: affiliate `active` มี entry approved แต่ไม่มี profile / profile ครบแต่ `pending_review` / `rejected` →
+  `POST /admin/affiliate/payouts` → 400 `AFFILIATE_PAYOUT_INFO_REQUIRED` และไม่มีแถว payout ใหม่; verify แล้ว → 200 `draft`; affiliate แก้ `phone` หลังมี draft (→ `pending_review`) → `POST …/mark-paid` → 400
+  code เดิม, payout คง `draft`, entry คง `approved`; verify ใหม่ → mark-paid 200; body มี key อื่นนอก validator เดิม (เช่น `force: true`) → 400 `invalid_data` (ไม่มี override); cancel draft ตอน `pending_review` → 200;
+  unit (spy lock): mark-paid ขอ `affiliate-payout:<affiliate_id>` ก่อน `affiliate-payout-paid:<payout_id>` เป็นสอง step; integration เดิมทุกไฟล์ที่สร้าง/mark paid payout manual
+  (`affiliate-admin`, `affiliate-admin-dates`, `affiliate-reversal`, `affiliate-withdrawal-{approve,model,reject,request}` ส่วน manual) ผ่านด้วย helper verified ของ AC-425
+- AC-437 (KYC-12b, กฎ 25) e2e admin ทุกไฟล์ที่สร้าง/mark paid payout manual (`affiliate-admin-payout-create`, `affiliate-admin-payouts`, `affiliate-admin-row-actions`, `affiliate-admin-forms`,
+  `affiliate-admin-names`, `admin-create-double-submit`, `admin-row-menu-return-focus`, `admin-table-long-text`, `affiliate-portal-pages` — รายการใน PR จาก grep `/admin/affiliate/payouts`) ใช้ helper verified และผ่าน;
+  เพิ่มเคสใน `affiliate-admin-payout-create.spec.ts` (`lng=en`): affiliate ไม่ verified → Create payout → toast i18n ของ `payoutInfoRequired` (ไม่ใช่ข้อความดิบ) และไม่มีแถวใหม่
+- AC-438 (KYC-9, กฎ 26) integration `affiliate-kyc-retention.spec.ts` (เรียก job function ตรง, เวลาจำลอง): suspended ครบ 365 วัน ไม่มี payout ค้าง → ไฟล์สองใบหายจาก `private_upload_dir`, `*_file_id = null`,
+  `documents_purged_at` ไม่ว่าง, `tax_id`/ชื่อ/ที่อยู่/payout ยังอยู่ครบ; 364 วัน → ไม่ลบ; มี payout `requested` → ไม่ลบ; reactivate (status `active`) → `suspended_at = null`; soft-deleted ครบ 365 วัน → ลบ;
+  provider ลบล้ม (mock throw) → key คงเดิม รอบหน้าลองใหม่; log มี `affiliate_kyc_documents_purged` + affiliate id ไม่มี file key/ชื่อ; หลังลบ affiliate ที่ reactivate → `missing` มี `id_card_document`
 
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: เขียน profile/เอกสาร/การตรวจ ใต้ lock `affiliate-payout:<affiliate_id>` (timeout 5 วิ, ttl 30 วิ) → ไม่ชนกับคำขอถอน; verify ใช้ `expected_updated_at` กันข้อมูลเก่า;
@@ -378,16 +411,16 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 - ประสิทธิภาพที่อยู่: ค้นใน browser ไม่มี round trip (ADR-053); chunk ข้อมูล ~538 KB raw / ~117 KB gzip prefetch ตอน idle ของหน้าที่มีฟอร์มที่อยู่ แล้ว browser cache แบบ `immutable` (กฎ 15);
   ถ้าวัดแล้วช้าจริงค่อยพิจารณาตัดข้อมูลไทยอย่างเดียวตอน build (ADR-053 ทางที่ไม่เลือก); backend โหลด dataset ครั้งเดียวต่อ process (ใช้ตอนบันทึกเท่านั้น)
 - observability: log `affiliate_payee_*` มีแค่ affiliate id/kind/ผล; ไม่มีค่าของผู้ใช้ (กฎ 13)
-- PDPA: ข้อมูลใช้เพื่อจ่ายค่าคอม + ตรวจตัวตน + หลักฐานการยอมรับข้อตกลง (ip/user agent); ที่อยู่ที่พิมพ์ค้นไม่ออกจาก browser; ระยะเก็บ/ลบรอ Q-KYC-6
+- PDPA: ข้อมูลใช้เพื่อจ่ายค่าคอม + ตรวจตัวตน + หลักฐานการยอมรับข้อตกลง (ip/user agent); ที่อยู่ที่พิมพ์ค้นไม่ออกจาก browser; ระยะเก็บ/ลบตามกฎ 26 (KYC-9)
 
 ## Test plan: unit / integration / e2e, mapped to AC numbers
 | ระดับ | AC |
 |---|---|
 | unit (backend jest) | AC-417 (wrapper async + `match()`, `toStoredArea`, static pin), AC-418 (validator, missing, redact), AC-419 (compensation), AC-420 (config ที่เก็บ KYC, guard), AC-421 (request mapping, mock), AC-433 (static) |
-| integration http (ทีละไฟล์) / modules | AC-418 (`query.graph`), AC-419, AC-420, AC-421, AC-425, AC-430, AC-433, AC-434 |
+| integration http (ทีละไฟล์) / modules | AC-418 (`query.graph`), AC-419, AC-420, AC-421, AC-425, AC-430, AC-433, AC-434, AC-436, AC-438 |
 | Vitest storefront | AC-422, AC-432 |
 | e2e portal + qa | AC-422, AC-423, AC-435 (network/cache ของ chunk), AC-428 (+ e2e เดิมของ spec 12 ผ่าน helper — AC-431; e2e เดิมที่สมัคร affiliate — AC-430) |
-| e2e admin + qa | AC-424, AC-429, AC-433 (affiliate-admin, xp-8a) |
+| e2e admin + qa | AC-424, AC-429, AC-433 (affiliate-admin, xp-8a), AC-437 (manual payout ต้อง verified) |
 | static docs | AC-426 |
 | manual (XP-11 รอบใหม่ — owner + session หลัก) | โอนจริงด้วยชื่อ/ที่อยู่ภาษาไทยจาก profile ที่ verified (ธนาคาร) — ยืนยัน mapping กฎ 10 กับ Xendit จริง |
 
@@ -413,35 +446,45 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 | KYC-8 | เอกสาร ops: `production.md` — สร้าง R2 สอง bucket (public + custom domain / private ปิด public ทั้งหมด), CORS ของ bucket private (origin admin `PUT` สำหรับ import CSV), env `S3_*` + `KYC_S3_*`, token สิทธิ์ + เพดาน body ที่ reverse proxy + ห้ามทับ cache header ของ `/_next/static` + go-live + runbook bump `@geothai/core` + webhook Xendit ต้องโดเมนจริง + static | `docs/ops/production.md`, `src/__tests__/xendit-ops-docs.unit.spec.ts` | ~60 + ~40 test | AC-426 | KYC-4a (∥ KYC-5..7) | — |
 | KYC-10a | **ลบ `payout_info` ฝั่ง admin UI** (backend ยังรับ key — merge ได้โดยลำพัง): ลบ drawer ข้อมูลรับเงิน + menuitem + `lib/affiliate-account.ts` ส่วน `payoutInfo*`/`PAYOUT_INFO_FIELDS` + type ใน `lib/affiliate.ts` + i18n section `payoutInfo`/`affiliates.actions.payoutInfo` (en/th) + ข้อความ `payouts.errors.payoutInfoRequired` ใหม่ + test/static ที่อ้าง | src: `admin/components/affiliate/{payout-info-drawer (ลบ),affiliates-table}.tsx`, `admin/lib/{affiliate-account,affiliate}.ts`, `admin/i18n/json/{en,th}/ecom-affiliate.json` · test: `admin/lib/__tests__/{affiliate-account,i18n-affiliate}.unit.spec.ts`, `admin/__tests__/medusa-ui.unit.spec.ts` (`:519`, `:568-570`), `src/__tests__/xendit-ops-docs.unit.spec.ts` (`:118-119`), `src/__tests__/xendit-no-promptpay.unit.spec.ts` (รายการไฟล์), e2e `affiliate-admin-affiliates.spec.ts`, `xp-8a-payout-settings.spec.ts` | ~-300 ลบ + ~150 แก้ test | AC-433 (ข้อ KYC-10a) | KYC-7a (drawer ใหม่ก่อนถอดเดิม), KYC-6b2 (`xp-8a` ร่วม — ตัวหลัง sync) | ✓ (ตาราง Affiliates + payouts toast) |
 | KYC-10b | **ลบ `payout_info` ฝั่ง backend**: migration drop column + snapshot, model, validator admin (400 strict), `AFFILIATE_FIELDS`, `update-affiliate` + compensation, `hasPayoutInfo` จาก profile, comment/ชื่อ test ที่เหลือ + static `no-payout-info` (allowlist) | src: `modules/affiliate/{models/affiliate.ts,migrations/ + .snapshot-affiliate.json}`, `api/admin/affiliate/{validators,middlewares,affiliates/[id]/route}.ts`, `api/affiliate/{helpers,me/route}.ts`, `workflows/affiliate/update-affiliate.ts`, `admin/lib/affiliate-payout.ts` (comment), storefront comment (`profile/page.tsx`, `lib/data/affiliate-portal.ts`, `withdraw-card.test.tsx:263`) · test: `api/affiliate/__tests__/has-payout-info.unit.spec.ts`, `workflows/affiliate/__tests__/replace-payout-info.unit.spec.ts` (ลบ), `admin/lib/__tests__/affiliate-withdrawal-review.unit.spec.ts` (ชื่อ test), `src/__tests__/{no-payout-info (ใหม่),xendit-no-promptpay}.unit.spec.ts`, integration `affiliate-admin.spec.ts` (17 จุด), `affiliate-payout-info-replace.spec.ts` (ลบ), `affiliate-auth.spec.ts` (AC-16/39), `affiliate-withdrawal-model.spec.ts` (เคส validator) | ~-200 ลบ + ~200 test (เกิน → แยก integration `affiliate-admin`/`affiliate-auth` เป็น KYC-10c) | AC-433 (ที่เหลือ) | KYC-10a, KYC-5b, KYC-5c | — |
-| KYC-9 | (backlog — ไม่ใช่ประตู) ลบเอกสาร/ข้อมูลตามระยะเก็บ — ยังไม่มี AC | job + runbook | — | — | **Q-KYC-6** | — |
+| KYC-12a | **ทาง manual ต้อง verified** (กฎ 25): ตรวจ `getPayeeMissing` ใน create draft + mark paid, mark-paid ถือ lock affiliate ก่อน payout-paid, ไม่มี override + ย้าย integration เดิมที่สร้าง/mark paid manual ไปใช้ helper verified | src: `workflows/affiliate/affiliate-payout.ts` (+ unit spy lock), `modules/affiliate/errors.ts` (message) · test: integration ใหม่ `affiliate-manual-payout-verified.spec.ts` + `affiliate-admin`, `affiliate-admin-dates`, `affiliate-reversal`, `affiliate-withdrawal-{approve,model,reject,request}` (setup manual) | ~40 + ~250 test | AC-436 | KYC-7b1 (helper verify ผ่าน API), KYC-5b | — |
+| KYC-12b | e2e admin ที่สร้าง/mark paid payout manual ใช้ helper verified + เคส toast ไม่ verified — **stack กับ KYC-12a** (หลัง 12a e2e เดิมสร้าง payout ไม่ได้) | `apps/storefront/e2e/support/*` (helper), e2e ตาม AC-437 | ~150 test | AC-437 | KYC-12a, KYC-5c | ✓ (toast) |
+| KYC-9 | (ไม่ใช่ประตูก่อน merge/go-live — ต้องเสร็จก่อน affiliate รายแรกยุติครบ 365 วัน) ระยะเก็บรูปเอกสาร (กฎ 26): `affiliate.suspended_at` (ตั้ง/ล้างใน `update-affiliate`) + `profile.documents_purged_at` + migration + job `affiliate-kyc-retention` + log audit + runbook ใน `production.md` | `models/{affiliate,payee-profile}.ts`, `migrations/` + snapshot, `workflows/affiliate/update-affiliate.ts`, `src/jobs/affiliate-kyc-retention.ts`, `workflows/affiliate/payee-document.ts` (purge), `docs/ops/production.md`, integration | ~150 + ~180 test | AC-438 | KYC-4b, KYC-10b (migration ต่อกัน) | — |
 | KYC-11 | (backlog — ไม่ใช่ประตู; ทำใน PR ที่ bump `@geothai/core` ครั้งแรก) `tools/thai-address/compare-dataset.py` (ย้ายจาก scratchpad) + fixture + test (`python3 -I`) + runbook หา affiliate ที่ที่อยู่หาย (กฎ 23b–c) | `tools/thai-address/**`, `docs/ops/production.md` | ~80 + ~60 test | — (AC ตอนตั้ง task) | KYC-1, KYC-8 | — |
 
 ลำดับ: XP-N16 → XP-N17 → XP-N18 ☑ · KYC-1 → KYC-2 → KYC-3 → (KYC-5a → KYC-5b ∥ KYC-5c — **stack: 5a ทำให้ integration/e2e ที่ตั้ง `payout_info` ถอนไม่ได้ จึงเปิด PR 5a/5b/5c พร้อมกันหรือ train เดียว**)
 ∥ (KYC-4a [∥ KYC-2/3] → KYC-4b [หลัง 3] → KYC-7a ∥ KYC-8) · KYC-6a ∥ KYC-2..5 (หลัง KYC-1) → KYC-6b → KYC-6b2 → KYC-6c1 (หลัง 4b, 5a) → KYC-6c2 · KYC-7b1 (หลัง 5c + 7a) → KYC-7b2 ·
-KYC-10a (หลัง 7a) → KYC-10b (หลัง 10a, 5b, 5c) → XP-11 รอบใหม่ · การอ้าง `payout_info`/`payoutInfo` ใน `apps/` (grep 2026-12-20 ที่ head ของ PR นี้: 57 ไฟล์) แบ่งครบใน KYC-5a/5b/5c/10a/10b
+KYC-10a (หลัง 7a) → KYC-10b (หลัง 10a, 5b, 5c) → XP-11 รอบใหม่ · KYC-7b1 → (KYC-12a + 12b stack/train เดียว) · KYC-9 หลัง KYC-10b (migration) ·
+spec 12 XP-N19..N21 (หักภาษี — ประตูก่อน go-live) หลัง KYC-5c · การอ้าง `payout_info`/`payoutInfo` ใน `apps/` (grep 2026-12-20 ที่ head ของ PR นี้: 57 ไฟล์) แบ่งครบใน KYC-5a/5b/5c/10a/10b
 + ชื่อที่คงไว้ตามกฎ 22 (storefront `has_payout_info`/`payout_info_required`/notice `"payout_info"`: `af-24-portal-estimate.test.ts`, `af-8c-portal.test.ts`, `af-n3-portal-polish.test.ts`,
 `xp-9-portal-withdraw.test.ts`, `lib/data/affiliate-portal.ts`, `withdraw-card/messages.ts` — ข้อความ notice เปลี่ยนใน KYC-6c1; admin `payouts-table.tsx` key `payoutInfoRequired`/`payoutInfoLoad`) ·
 ไฟล์ร่วม: `src/api/affiliate/middlewares.ts` (KYC-3/4b), `modules/affiliate/errors.ts` (KYC-3/5a/7b1), `lib/data/affiliate-portal.ts` (KYC-6b/6c1/6c2/10b), `withdraw-card` (KYC-6c1/10b comment),
 `src/api/affiliate/validators.ts` + helper สมัคร (KYC-3 ↔ KYC-6b2), `e2e/support/affiliate.ts` (KYC-6b2 ↔ KYC-6c2), `integration-tests/helpers/` (KYC-5a ↔ 6b2 ↔ 6c2 ↔ 7b1),
 `affiliates-table.tsx` + i18n (KYC-7a ↔ 7b2 ↔ 10a), `xp-8a-payout-settings.spec.ts` (KYC-6b2 ↔ 10a), `affiliate-withdrawal-model.spec.ts` (KYC-5b ↔ 10b), `xendit-no-promptpay.unit.spec.ts` (KYC-10a ↔ 10b),
-migration ของ module `affiliate` (KYC-2 → KYC-10b ต่อกัน — ไม่ทำขนาน), `package.json` + lockfile (KYC-1 backend ↔ KYC-6a storefront — ตัวหลัง sync) ·
-**ประตูก่อน merge `feature/xendit-payout` → develop (spec 12 กฎ 21)**: ทุกแถวข้างบน (ยกเว้น KYC-9, KYC-11) + XP-N16..N18 แล้ว XP-11 ผ่านด้วยชื่อ/ที่อยู่จาก profile ที่ verified
+migration ของ module `affiliate` (KYC-2 → KYC-10b → แล้ว KYC-9 กับ XP-N19 ทีละตัว — ไม่ทำขนาน), `workflows/affiliate/affiliate-payout.ts` (KYC-12a ↔ XP-N19),
+`workflows/affiliate/update-affiliate.ts` (KYC-10b ↔ KYC-9), `package.json` + lockfile (KYC-1 backend ↔ KYC-6a storefront — ตัวหลัง sync) ·
+**ประตูก่อน merge `feature/xendit-payout` → develop (spec 12 กฎ 21)**: ทุกแถวข้างบน (ยกเว้น KYC-9, KYC-11) + XP-N16..N18 แล้ว XP-11 ผ่านด้วยชื่อ/ที่อยู่จาก profile ที่ verified ·
+**ประตูก่อน go-live (ไม่ใช่ก่อน merge)**: XP-N19..N21 ของ spec 12 (หักภาษี ณ ที่จ่าย — `check:go-live` FAIL เมื่อยังไม่ตั้งอัตรา)
 
 ## Open questions (เรียงตามที่ block งาน)
-1. **Q-KYC-17 หักภาษี ณ ที่จ่าย** (ไม่ block งาน KYC แต่**กระทบสูตรยอดโอนของ spec 12** — รอนักบัญชี): ค่าคอมที่จ่ายบุคคลอาจต้องหักภาษี ณ ที่จ่าย (ม.50(1)) ยื่น ภ.ง.ด.1 และออกหนังสือรับรอง 50 ทวิ —
+none — owner ตัดสินครบ 2026-12-20 ("ตามที่คุณแนะนำ" — หัวข้อคำตัดสินข้อ 17–20)
+- หมายเหตุถึงนักบัญชี (ไม่ block — ปรับค่า/backlog ได้ภายหลัง): (1) ค่าคอม affiliate บุคคลหัก 3% เหมาได้ไหม หรือต้องคำนวณแบบ ม.50(1) อัตราก้าวหน้าต่อคนต่อปี (ระบบทำแบบอัตราเดียวตั้งค่าได้ —
+  spec 12 กฎ 43; ก้าวหน้า = backlog) (2) ยื่น ภ.ง.ด.1 หรือ ภ.ง.ด.3 (3) ยอดจ่ายน้อยต้องหักไหม/มีเกณฑ์ขั้นต่ำ (4) ระยะเก็บรูปเอกสาร 1 ปีหลังยุติ และข้อมูลภาษี ≥ 5 ปี (กฎ 26) ถูกต้องไหม
+- ประวัติคำถาม (ก่อนตัดสิน) — ข้อความเดิมด้านล่างคงไว้เป็นบันทึก:
+1. ~~**Q-KYC-17 หักภาษี ณ ที่จ่าย**~~ → คำตัดสินข้อ 19 (ไม่ block งาน KYC แต่**กระทบสูตรยอดโอนของ spec 12** — รอนักบัญชี): ค่าคอมที่จ่ายบุคคลอาจต้องหักภาษี ณ ที่จ่าย (ม.50(1)) ยื่น ภ.ง.ด.1 และออกหนังสือรับรอง 50 ทวิ —
    ระบบยังไม่มี (spec 12 กฎ 3: `net_amount = amount − fee` ไม่มีภาษี) · (ก) ทำในระบบ: เพิ่ม `withholding_tax` ใน payout (snapshot อัตรา/ยอด, MathBN), `net_amount = amount − fee − withholding_tax`,
    portal/admin แสดง, รายงานต่อเดือนสำหรับ ภ.ง.ด.1, ออก 50 ทวิ → spec ใหม่ + กระทบ request ของ Xendit/ขั้นต่ำ/เพดาน (spec 12 กฎ 3–4, 37) (ข) นักบัญชีทำนอกระบบ: ระบบส่งออกข้อมูล
    (ชื่อ, `tax_id`, ที่อยู่, ยอดจ่ายรายเดือน) ให้นักบัญชี — แต่ยอดที่โอนต้องหักแล้วหรือไม่ยังต้องตัดสิน (ค) ไม่หัก (ถ้านักบัญชียืนยันว่าไม่ต้อง) — **แนะนำ**: ถามนักบัญชีก่อน merge เข้า develop เพราะ (ก)
    เปลี่ยนยอดที่โอนจริง; ข้อมูลที่ต้องใช้ (ชื่อ + `tax_id` 13 หลัก + ที่อยู่) เก็บครบแล้วใน spec นี้
-2. **Q-KYC-15 ทาง manual ต้อง verified ไหม** (ไม่ block — **ยังรอ owner**): ตอนนี้ (กฎ 8) แอดมินสร้าง payout manual ได้โดยไม่ตรวจ profile — (ก) คงเดิม (แอดมินดูป้ายสถานะใน drawer เอง)
+2. ~~**Q-KYC-15 ทาง manual ต้อง verified ไหม**~~ → คำตัดสินข้อ 17 (ต้อง verified, ไม่มี override): ตอนนี้ (กฎ 8) แอดมินสร้าง payout manual ได้โดยไม่ตรวจ profile — (ก) คงเดิม (แอดมินดูป้ายสถานะใน drawer เอง)
    (ข) สร้าง payout manual ได้เฉพาะ `verified` — **แนะนำ (ก)** (manual เป็นทางสำรองเมื่อ Xendit มีปัญหา) · ผลค้นคว้า (ไม่ใช่คำปรึกษากฎหมาย): กฎหมายไม่บังคับ "verified";
    ด้านภาษีต้องมี ชื่อ + เลขผู้เสียภาษี 13 หลัก + ที่อยู่ ของผู้รับก่อนจ่าย**ทุกทาง** (หนังสือรับรอง 50 ทวิ ตามประกาศอธิบดีกรมสรรพากร ฉบับที่ 186) — ทาง manual ก็ต้องมีข้อมูลนี้
    (ช่องเหล่านี้บังคับตั้งแต่สมัครแล้ว — กฎ 2); เก็บข้อมูลภาษี ≥ 5 ปีหลังปิดบัญชี (พ.ร.บ.การบัญชี ม.14 — Q-KYC-6)
-3. **Q-KYC-16 แหล่ง ip ของการยอมรับข้อตกลงที่เชื่อถือได้** (ไม่ block — ค่าเริ่มต้นระหว่างรอ: ค่าแรกของ `x-forwarded-for` ซึ่งปลอมได้ บันทึกเป็นหลักฐานประกอบ — กฎ 16): หน้า storefront บน production
+3. ~~**Q-KYC-16 แหล่ง ip ของการยอมรับข้อตกลงที่เชื่อถือได้**~~ → คำตัดสินข้อ 18 (`CF-Connecting-IP`) (ไม่ block — ค่าเริ่มต้นระหว่างรอ: ค่าแรกของ `x-forwarded-for` ซึ่งปลอมได้ บันทึกเป็นหลักฐานประกอบ — กฎ 16): หน้า storefront บน production
    อยู่หลังอะไร — (ก) Cloudflare (proxied) → ใช้ `CF-Connecting-IP` (Cloudflare ตั้งเองทับค่าที่ client ส่ง) (ข) reverse proxy ของเราเอง (nginx ฯลฯ) ที่ตั้ง `X-Real-IP` จาก socket → ใช้ header นั้น
    (ค) ไม่ทราบ/ยังไม่ deploy → คงค่าเริ่มต้น — **แนะนำ (ก) ถ้าใช้ Cloudflare** (owner ใช้ Cloudflare tunnel อยู่แล้วตอนทดสอบ); เปลี่ยนแหล่งที่ helper เดียวของ storefront + ข้อใน `production.md`
-4. **Q-KYC-6 ระยะเวลาเก็บรูปบัตร/รูปสมุดบัญชี (PDPA)** (block KYC-9 เท่านั้น — รอ owner/นักบัญชี): **แยกจากข้อมูลภาษี** (ชื่อ, `tax_id`, ที่อยู่, ยอดจ่าย — เก็บ ≥ 5 ปีหลังปิดบัญชีตาม
+4. ~~**Q-KYC-6 ระยะเวลาเก็บรูปบัตร/รูปสมุดบัญชี (PDPA)**~~ → คำตัดสินข้อ 20 (รูป: ตลอดที่เป็น affiliate + 1 ปีหลังยุติ; ข้อมูลภาษี ≥ 5 ปี) (block KYC-9 เท่านั้น — รอ owner/นักบัญชี): **แยกจากข้อมูลภาษี** (ชื่อ, `tax_id`, ที่อยู่, ยอดจ่าย — เก็บ ≥ 5 ปีหลังปิดบัญชีตาม
    พ.ร.บ.การบัญชี ม.14 ไม่ลบก่อน) · สำหรับรูป: (ก) เก็บตลอดที่เป็น affiliate + 5 ปีหลังจ่ายครั้งสุดท้ายแล้วลบ (ข) ลบหลังแอดมินตรวจผ่าน (ค) ตามที่ปรึกษากฎหมาย — **แนะนำ**: ถามที่ปรึกษา/นักบัญชีก่อน;
    ระหว่างนี้ (ก) + ลบรูปเมื่อ affiliate ขอลบบัญชีและไม่มียอดค้าง (ข้อมูลภาษีคงไว้ตามกฎหมาย)
 - ตอบแล้ว (owner 2026-12-20 → หัวข้อคำตัดสิน): ~~Q-KYC-0~~ ใช่, ~~Q-KYC-1~~ ข, ~~Q-KYC-2~~ ก, ~~Q-KYC-3~~ ข, ~~Q-KYC-4~~ ค, ~~Q-KYC-5~~ ก, ~~Q-KYC-7~~ ก, ~~Q-KYC-8~~ ก,
-  ~~Q-KYC-9~~ ทุกช่องรวมเอกสาร, ~~Q-KYC-10~~ ข (ไม่มีค่าเริ่มต้น), ~~Q-KYC-11~~ ข (แอดมินแก้ไม่ได้), ~~Q-KYC-12~~ ชื่อ-นามสกุลแยกสองช่อง, ~~Q-KYC-13~~ ก, ~~Q-KYC-14~~ provider `r2-file` สอง bucket (คำตัดสินข้อ 16), อีเมลแจ้งเมื่อแก้บัญชี = ไม่ส่งใน v1
+  ~~Q-KYC-9~~ ทุกช่องรวมเอกสาร, ~~Q-KYC-10~~ ข (ไม่มีค่าเริ่มต้น), ~~Q-KYC-11~~ ข (แอดมินแก้ไม่ได้), ~~Q-KYC-12~~ ชื่อ-นามสกุลแยกสองช่อง, ~~Q-KYC-13~~ ก, ~~Q-KYC-14~~ provider `r2-file` สอง bucket (คำตัดสินข้อ 16), ~~Q-KYC-15~~ ต้อง verified (ข้อ 17), ~~Q-KYC-16~~ `CF-Connecting-IP` (ข้อ 18),
+  ~~Q-KYC-17~~ หักภาษีในระบบ อัตราตั้งค่าได้ (ข้อ 19), ~~Q-KYC-6~~ รูป +1 ปีหลังยุติ / ภาษี ≥ 5 ปี (ข้อ 20), อีเมลแจ้งเมื่อแก้บัญชี = ไม่ส่งใน v1
