@@ -75,6 +75,33 @@ describe("redactPii (OPS-33, AC-48a)", () => {
     expect(redactPii('{"name":"O\\"Brien","phone":null}')).toBe('{"name":"[REDACTED]","phone":null}')
   })
 
+  // spec 13 กฎ 13 (KYC-2, AC-418): ทุก field PII ของ affiliate_payee_profile + key ของ body (`bank.*`, เอกสาร) — ค่าปลอม
+  it.each([
+    "first_name",
+    "last_name",
+    "tax_id",
+    "phone",
+    "contact_email",
+    "address_line",
+    "subdistrict",
+    "district",
+    "province",
+    "postal_code",
+    "bank_account_number",
+    "bank_account_name",
+    "account_number",
+    "account_name",
+    "id_card_file_id",
+    "bank_book_file_id",
+    "content_base64",
+    "terms_ip",
+    "terms_user_agent",
+  ])("key ของ payee profile %s ถูก redact (JSON, inspect, redactValue)", (key) => {
+    expect(redactPii(`{"${key}":"secret-value-x","id":"affpayee_1"}`)).toBe(`{"${key}":"[REDACTED]","id":"affpayee_1"}`)
+    expect(redactPii(`{ ${key}: 'secret-value-x', id: 'affpayee_1' }`)).toBe(`{ ${key}: '[REDACTED]', id: 'affpayee_1' }`)
+    expect(redactValue({ [key]: "secret-value-x", id: "affpayee_1" })).toEqual({ [key]: "[REDACTED]", id: "affpayee_1" })
+  })
+
   it("key ที่ลงท้ายเหมือนกันแต่ไม่อยู่ในรายการไม่ถูกแตะ", () => {
     expect(redactPii('{"product_name":"T-Shirt","cityscape":"x"}')).toBe('{"product_name":"T-Shirt","cityscape":"x"}')
   })

@@ -32,6 +32,10 @@ export async function goLiveFailures(container: MedusaContainer, env: Env): Prom
   if (xenditKey && !env.XENDIT_WEBHOOK_TOKEN?.trim()) {
     failures.push("ตั้ง XENDIT_SECRET_KEY แล้วต้องตั้ง XENDIT_WEBHOOK_TOKEN (webhook /hooks/xendit/payout — spec 12 กฎ 20)")
   }
+  // KYC-4c (spec 13 กฎ 17e): file-local บน production = ไฟล์ไม่แชร์ระหว่าง replica และเอกสาร KYC อยู่บนดิสก์ของ container
+  if (!env.S3_BUCKET) {
+    failures.push("S3_BUCKET ต้องถูกตั้งใน production — ใช้ provider r2-file (R2 public + KYC_S3_BUCKET private) แทน file-local (spec 13 กฎ 17)")
+  }
   if (!env.STRIPE_API_KEY || /^(sk|rk)_test_/.test(env.STRIPE_API_KEY)) {
     failures.push("STRIPE_API_KEY ต้องเป็น live key (ไม่ว่างและไม่ขึ้นต้นด้วย sk_test_/rk_test_)")
   }

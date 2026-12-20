@@ -1,0 +1,66 @@
+KYC-4c — config File Module ตาม env (r2-file / file-local นอก static) + guard KYC_S3_BUCKET + check:go-live + review nits KYC-4a
+spec: docs/spec/13-affiliate-payee-profile.md (กฎ 17, AC-420 ข้อ config/guard, AC-434 ข้อ integration + docker-worker-mode) · ADR-052 D1
+base: origin/feature/xendit-payout aff3dd03 · วันที่ 2026-12-20 · Node 22.23.4
+
+== RED 1: provider r2-file (review nits ของ #904) ก่อนแก้ service.ts ==
+    ✕ presigned PUT ไม่มีพารามิเตอร์ checksum (CRC32 ของ body ว่างทำให้ R2 ปฏิเสธ import CSV) (2 ms)
+    ✕ validateOptions: private_bucket เท่ากับ bucket → throw (เอกสาร KYC ห้ามไป bucket public)
+    ✕ delete 2,500 key → DeleteObjects แบ่งชุดละไม่เกิน 1,000 key และครบทุก key (1 ms)
+    ✕ file_url ลงท้ายด้วย / → url ไม่มี // ซ้อน
+    - Expected  - 1
+    + Received  + 4
+    Expected pattern: /private_bucket/
+    Received function did not throw
+    - Expected  - 3
+    + Received  + 1
+    Expected: "https://cdn.example.test/shirt-01MA8SZA56REZRZK51K1HFBBES.png"
+    Received: "https://cdn.example.test//shirt-01MA8SZA56REZRZK51K1HFBBES.png"
+Tests:       4 failed, 37 passed, 41 total
+
+== RED 2: medusa-config.infra.unit.spec.ts ก่อนแก้ infra-modules/prod-guards/check-go-live/.env.example/.gitignore ==
+    ✕ AC-420 ตั้ง S3_BUCKET + KYC_S3_BUCKET → provider เดียวคือ r2-file (ไม่มี file-s3) สอง bucket ใช้ credential ของ S3_* กับ bucket private (88 ms)
+    ✕ AC-420 ตั้ง KYC_S3_ACCESS_KEY_ID/SECRET → bucket private ใช้ credential แยก (83 ms)
+    ✕ AC-420 ไม่ตั้ง S3_BUCKET (dev/CI) → file-local ตัวเดียวที่ private_upload_dir อยู่นอก <cwd>/static (85 ms)
+    ✕ AC-420 ตั้ง S3_BUCKET แต่ไม่ตั้ง KYC_S3_BUCKET → checkBootEnv throw ข้อความมีชื่อตัวแปร (ทุก env)
+    ✕ AC-420 KYC_S3_BUCKET ซ้ำกับ S3_BUCKET → checkBootEnv throw (เอกสาร KYC ห้ามไป bucket public) (1 ms)
+    ✕ AC-420 check:go-live: NODE_ENV=production ไม่ตั้ง S3_BUCKET → FAIL ที่ระบุ S3_BUCKET; ตั้งแล้วไม่มีข้อนี้
+    ✕ AC-420 .env.example มีชื่อ KYC_S3_* ทั้ง 3 (ชื่อเท่านั้น ไม่มีค่า) (1 ms)
+    ✕ .gitignore ของ backend ไม่ให้ commit โฟลเดอร์ไฟล์ private ของ file-local
+Tests:       8 failed, 9 passed, 17 total
+
+== RED 3: integration file-local-storage.spec.ts กับ infra-modules.ts เดิม (ไฟล์ private ของ file-local ไปอยู่ใน static) ==
+      ✓ POST /admin/uploads รูป → url อยู่ใต้ /static และไฟล์อยู่ใน <cwd>/static (805 ms)
+      ✕ ไฟล์ที่ไม่ส่ง access (private — เช่น export สินค้า) → อยู่ใน private_upload_dir นอก static และ GET /static ไม่พบ (598 ms)
+    Expected: true
+    Received: false
+Tests:       1 failed, 1 passed, 2 total
+
+== GREEN: unit ที่เกี่ยวข้อง (TEST_TYPE=unit jest r2-file service + medusa-config.infra + prod-guards) ==
+PASS src/modules/r2-file/__tests__/service.unit.spec.ts
+PASS src/__tests__/medusa-config.infra.unit.spec.ts
+PASS src/__tests__/prod-guards.unit.spec.ts
+Tests:       130 passed, 130 total
+
+== GREEN: integration http (ทีละไฟล์; --listTests = 1 ไฟล์) ==
+PASS integration-tests/http/file-local-storage.spec.ts (7.635 s)
+      ✓ POST /admin/uploads รูป → url อยู่ใต้ /static และไฟล์อยู่ใน <cwd>/static (351 ms)
+      ✓ ไฟล์ที่ไม่ส่ง access (private — เช่น export สินค้า) → อยู่ใน private_upload_dir นอก static และ GET /static ไม่พบ (345 ms)
+Tests:       2 passed, 2 total
+
+== unit ทั้งชุดของ backend (pnpm --filter backend test:unit) ==
+Test Suites: 180 passed, 180 total
+Tests:       3648 passed, 3648 total
+
+== pnpm lint: 0 errors (warning เดิมของ repo) · pnpm --filter backend typecheck: ผ่าน · pnpm --filter backend build: ผ่าน ==
+docker-worker-mode: ยืนยันใน CI ของ PR (บูต image production ที่ไม่ตั้ง S3_BUCKET → file-local + private_upload_dir)
+
+== แก้ตาม CI (#907 backend http 3/3): integration-tests/http/prod-guards.spec.ts — env ของ check:go-live มี S3_BUCKET + KYC_S3_BUCKET, เพิ่มเคส production ไม่ตั้ง S3_BUCKET → FAIL ==
+PASS integration-tests/http/prod-guards.spec.ts (15.404 s)
+    ✓ AC-10 production seed on an empty DB enables only the Stripe providers (480 ms)
+    ✓ AC-11 check:go-live passes when every item is satisfied (541 ms)
+    ✓ AC-11 check:go-live fails on sk_test_ key, ALLOW_TEST_PROVIDERS and pp_system_default (301 ms)
+    ✓ AC-11 check:go-live fails when not run with NODE_ENV=production or without STRIPE_API_KEY (284 ms)
+    ✓ KYC-4c (AC-420) check:go-live fails in production without S3_BUCKET (file-local) (210 ms)
+    ✓ AC-13 GET /store/affiliate/r/:code without a secret redirects without per-request warnings (328 ms)
+    ✓ AC-10 production seed with ALLOW_TEST_PROVIDERS=true also enables pp_system_default (653 ms)
+Tests:       7 passed, 7 total

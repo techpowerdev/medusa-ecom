@@ -350,6 +350,9 @@ describe("AC-13 / AC-17 ci.yml และ .env.example", () => {
   })
 })
 
+/** env production ที่ผ่านข้อ env ของ check:go-live (KYC-4c: ต้องตั้ง S3_BUCKET) — ใช้ทดสอบข้ออื่น */
+const GO_LIVE_ENV = { NODE_ENV: "production", STRIPE_API_KEY: "sk_live_from_env", S3_BUCKET: "shop-assets" }
+
 /** container ปลอมของ goLiveFailures: ไม่มี region และ DB ปัจจุบันมี datctype ตามที่ให้ */
 function fakeContainer(datctype: string) {
   const services: Record<string, unknown> = {
@@ -424,7 +427,7 @@ describe("AC-11 Go-live checklist ใน docs/ops/production.md", () => {
 
   // OPS-33 (spec 07 AC-48d — owner ยืนยัน 2026-11-21): pg_trgm ทิ้งอักษรไทยเมื่อ LC_CTYPE เป็น C/POSIX → ค้นไทยกลางคำ (CORE-75) ใช้ไม่ได้
   it.each([["C"], ["POSIX"]])("AC-48d check:go-live ล้มเมื่อ datctype ของ DB ปัจจุบันเป็น %s พร้อมเหตุผล", async (datctype) => {
-    const failures = await goLiveFailures(fakeContainer(datctype), { NODE_ENV: "production", STRIPE_API_KEY: "sk_live_from_env" })
+    const failures = await goLiveFailures(fakeContainer(datctype), GO_LIVE_ENV)
 
     expect(failures).toEqual([expect.stringContaining(`datctype ของฐานข้อมูลเป็น ${datctype}`)])
     expect(failures[0]).toContain("pg_trgm")
@@ -432,7 +435,7 @@ describe("AC-11 Go-live checklist ใน docs/ops/production.md", () => {
   })
 
   it.each([["en_US.utf8"], ["th_TH.UTF-8"], ["C.UTF-8"]])("AC-48d datctype %s ผ่าน", async (datctype) => {
-    expect(await goLiveFailures(fakeContainer(datctype), { NODE_ENV: "production", STRIPE_API_KEY: "sk_live_from_env" })).toEqual([])
+    expect(await goLiveFailures(fakeContainer(datctype), GO_LIVE_ENV)).toEqual([])
   })
 
   it("AC-48d ข้อ 10 ของ Go-live checklist บอกว่า check:go-live ตรวจ datctype ให้อัตโนมัติ", () => {

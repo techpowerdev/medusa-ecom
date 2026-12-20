@@ -21,6 +21,14 @@ export const AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM = "AFFILIATE_WITHDRAWAL_ABOVE_MA
 export const AFFILIATE_WITHDRAWAL_IN_PROGRESS = "AFFILIATE_WITHDRAWAL_IN_PROGRESS"
 export const AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED = "AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED"
 
+// spec 13 (KYC-2, ADR-028) — ข้อมูลผู้รับเงิน: 400 INVALID_DATA (message บอกชื่อ field ไม่มีค่าของผู้ใช้)
+// กฎ 1: account_type = business (v1 รับเฉพาะ individual)
+export const AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED = "AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED"
+// กฎ 2, 3, 5: ช่องขาด/ผิดรูปแบบ
+export const AFFILIATE_PAYEE_INVALID = "AFFILIATE_PAYEE_INVALID"
+// กฎ 4: ก้อน address ผิดรูปแบบหรือชุดตำบล/อำเภอ/จังหวัด/รหัสไม่ตรง dataset
+export const AFFILIATE_PAYEE_ADDRESS_INVALID = "AFFILIATE_PAYEE_ADDRESS_INVALID"
+
 // spec 12 (XP-5b) — 400 NOT_ALLOWED
 // กฎ 1: mark paid/cancel ทำได้เฉพาะ payout manual (`draft`) — payout xendit ทุกสถานะ → code นี้
 export const AFFILIATE_PAYOUT_NOT_MANUAL = "AFFILIATE_PAYOUT_NOT_MANUAL"

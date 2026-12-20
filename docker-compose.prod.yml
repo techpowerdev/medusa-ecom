@@ -11,7 +11,7 @@
 # prod จริง: Postgres/Redis เป็น managed service (ตั้ง DATABASE_URL/REDIS_URL), server ≥ 2 replicas
 # หลัง load balancer, worker 1 ตัว (scale ตามต้องการ)
 # OPS-2: image ตั้ง NODE_ENV=production → REDIS_URL เปิด Redis event bus/workflow engine/caching/locking
-# + session store ของ Medusa (event จาก server ถึง subscriber บน worker); ตั้ง S3_* เพื่อใช้ S3 แทน
+# + session store ของ Medusa (event จาก server ถึง subscriber บน worker); ตั้ง S3_* + KYC_S3_* เพื่อใช้ R2 (r2-file) แทน
 # file-local (ไฟล์ใน container ไม่ถูกแชร์ระหว่าง replica) — ดู docs/ops/production.md
 name: medusa-ecom-prod
 
@@ -70,6 +70,10 @@ x-backend-env: &backend-env
   S3_REGION: ${S3_REGION:-}
   S3_BUCKET: ${S3_BUCKET:-}
   S3_ENDPOINT: ${S3_ENDPOINT:-}
+  # spec 13 กฎ 17e: bucket private ของ r2-file (ตั้ง S3_BUCKET แล้วขาด KYC_S3_BUCKET = บูตไม่ขึ้น)
+  KYC_S3_BUCKET: ${KYC_S3_BUCKET:-}
+  KYC_S3_ACCESS_KEY_ID: ${KYC_S3_ACCESS_KEY_ID:-}
+  KYC_S3_SECRET_ACCESS_KEY: ${KYC_S3_SECRET_ACCESS_KEY:-}
 
 services:
   postgres:
