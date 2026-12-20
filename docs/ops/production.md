@@ -91,8 +91,17 @@ R2 → Manage R2 API Tokens → Create API token สิทธิ์ **Object Rea
 ## Reverse proxy และ Cloudflare (spec 13)
 ### เพดาน body (ADR-052 D2)
 Medusa parse body ของ route อัปโหลดเอกสาร (รับ 14 MB) **ก่อน** authenticate → กันที่ reverse proxy/load balancer หน้า server ไม่ให้ request ที่ไม่ใช่ path นี้ส่ง body ใหญ่:
-- หน้า backend: เพดาน 1 MB ทุก path ยกเว้น `/affiliate/me/payee/documents/*` (14 MB = ไฟล์ 10 MB หลัง base64 + เผื่อ) และ `/admin/uploads` (รูปสินค้าของแอดมิน — multipart ที่อ่านหลัง authenticate/authorize ของ admin; ตั้งเท่าขนาดรูปใหญ่สุดที่ร้านใช้)
-  เช่น nginx: `client_max_body_size 1m;` ที่ `server` + `location /affiliate/me/payee/documents/ { client_max_body_size 14m; }`; Cloudflare plan Free/Pro รับ body ได้ 100 MB จึงไม่ต้องตั้งเพิ่ม
+- หน้า backend: เพดาน 1 MB ทุก path ยกเว้น `/affiliate/me/payee/documents/*` (14 MB = ไฟล์ 10 MB หลัง base64 + เผื่อ) และ `POST /admin/uploads` **path ตรงตัว** (10 MB — อัปรูปสินค้าของแอดมิน:
+  Medusa authorize ก่อนแล้ว multer อ่าน multipart ลง memory; ADR-052 ภาคผนวก 2026-12-20) — `/admin/uploads/presigned-urls` (JSON เล็ก) และ path ย่อยอื่นของ `/admin/uploads/` ยังเพดาน 1 MB
+  ตัวอย่าง nginx (`location =` = ตรงตัว ไม่รวม path ย่อย; Cloudflare plan Free/Pro รับ body ได้ 100 MB จึงไม่ต้องตั้งเพิ่ม):
+  ```nginx
+  server {
+    client_max_body_size 1m;
+    location / { proxy_pass http://medusa_server; }
+    location /affiliate/me/payee/documents/ { client_max_body_size 14m; proxy_pass http://medusa_server; }
+    location = /admin/uploads { client_max_body_size 10m; proxy_pass http://medusa_server; }
+  }
+  ```
 - หน้า storefront: เพดาน 1 MB ทุก path ยกเว้นหน้าสมัคร `/<countryCode>/affiliate/register` และหน้าโปรไฟล์ `/<countryCode>/affiliate/profile` ของ portal (11 MB) — server action ของ Next POST ไปที่ path ของหน้า
   และ `next.config` ตั้งเพดาน server action 11 MB ซึ่งมีผลกับทุก action
 - เพดานจริงของไฟล์ตัดสินที่ backend (10,485,760 ไบต์หลัง decode); proxy ที่ตัด body ตอบ 413 ก่อนถึงแอป
@@ -107,6 +116,7 @@ Medusa parse body ของ route อัปโหลดเอกสาร (ร�
 - Cloudflare ตั้ง `CF-Connecting-IP` ทับค่าที่ client ส่ง **เฉพาะ request ที่ผ่าน Cloudflare** → origin ของ storefront ต้องรับ request ผ่าน Cloudflare เท่านั้น ไม่งั้นยิงตรงที่ IP ของ origin แล้วปลอม header ได้ — เลือกทางใดทางหนึ่ง:
   1. Cloudflare Tunnel (named tunnel ผ่าน `cloudflared`) — origin ไม่เปิด port 80/443 สู่ internet เลย (แนะนำ)
   2. firewall ของ origin allowlist เฉพาะช่วง IP ของ Cloudflare (<https://www.cloudflare.com/ips/>) บน port 80/443 และอัปเดตเมื่อ Cloudflare ประกาศช่วงใหม่
+  - ทางเสริม (ไม่บังคับ): เปิด Authenticated Origin Pulls (mTLS) ให้ origin รับเฉพาะ TLS ที่มี client certificate ของ Cloudflare
 - `terms_ip` เป็นหลักฐานประกอบ ไม่ใช้ตัดสินสิทธิ์ (ผู้เรียก API ตรงด้วย token ของตัวเองใส่ค่าใน body เองได้)
 
 ## Redis ของ event bus ขาด (OPS-8, ADR-012)
@@ -508,7 +518,8 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
     (FAIL เมื่อไม่ตั้ง `S3_BUCKET`); ตรวจด้วยมือว่า bucket private เปิดจาก URL สาธารณะไม่ได้: R2 → bucket private → Settings แสดง r2.dev = Disabled และไม่มี Custom Domain;
     export สินค้าในหน้า admin → ลิงก์ดาวน์โหลดเป็น presigned URL ของ `r2.cloudflarestorage.com` (ไม่ขึ้นต้นด้วย `S3_FILE_URL`) และเปิดได้, ตัด query string (ลายเซ็น) ออกแล้วเปิดซ้ำ → ต้องได้ 400/403;
     `<S3_FILE_URL>/private/<key เดียวกัน>` → ต้องได้ 404; import CSV สินค้า 1 ไฟล์ผ่าน (CORS ของ bucket private ถูก); อัปรูปสินค้า → URL ขึ้นต้นด้วย `S3_FILE_URL` และเปิดได้
-21. reverse proxy (หัวข้อ "Reverse proxy และ Cloudflare (spec 13)"): POST body 2 MB ไป path อื่นของ backend → 413; ไป `/affiliate/me/payee/documents/*` ไม่ถูกตัดที่ proxy (ได้ 401 เพราะไม่มี token — ไม่ใช่ 413);
+21. reverse proxy (หัวข้อ "Reverse proxy และ Cloudflare (spec 13)"): POST body 2 MB ไป path อื่นของ backend → 413; ไป `/affiliate/me/payee/documents/*` และ `POST /admin/uploads` ไม่ถูกตัดที่ proxy (ไม่มี auth → ได้ 401 — ไม่ใช่ 413);
+    POST body 2 MB ไป `/admin/uploads/presigned-urls` → 413 (ข้อยกเว้นเป็น path ตรงตัวเท่านั้น);
     POST body 2 MB ไปหน้าอื่นของ storefront → 413 แต่หน้าสมัคร/โปรไฟล์ของ portal ไม่ถูกตัด; `/_next/static/*` ไม่ถูกทับ: `curl -sI https://<storefront>/_next/static/chunks/<ไฟล์ใดก็ได้>.js` → `Cache-Control: public, max-age=31536000, immutable`
 22. storefront รับ request ผ่าน Cloudflare เท่านั้น (spec 13 กฎ 16 — `CF-Connecting-IP`): DNS ของโดเมนหน้าร้านเป็น Proxied และยิงตรงที่ origin ไม่ได้ —
     `curl --resolve <โดเมนหน้าร้าน>:443:<IP ของ origin> -H "CF-Connecting-IP: 203.0.113.9" https://<โดเมนหน้าร้าน>/th` ต้อง timeout/ถูกปฏิเสธ (Tunnel: origin ไม่มี port สาธารณะ; allowlist: IP ที่ไม่ใช่ Cloudflare ถูก firewall ตัด)

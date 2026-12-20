@@ -520,6 +520,25 @@ describe("AC-426 reverse proxy และ Cloudflare (ADR-052 D2, กฎ 15, 16)"
     const backend = lines.find((l) => l.includes("`/affiliate/me/payee/documents/*`")) ?? ""
     expect(backend).toContain("14 MB")
     expect(backend).toContain("1 MB")
+    // ADR-052 ภาคผนวก (review #910): POST /admin/uploads path ตรงตัว 10 MB; presigned-urls ยัง 1 MB
+    const adminUploads = lines.find((l) => l.includes("`POST /admin/uploads` **path ตรงตัว**")) ?? ""
+    expect(adminUploads).toContain("10 MB")
+    expect(proxy).toMatch(/`\/admin\/uploads\/presigned-urls`[^\n]*1 MB/)
+    const nginx = proxy.match(/```nginx\n([\s\S]*?)```/)?.[1] ?? ""
+    for (const directive of [
+      "client_max_body_size 1m;",
+      "location /affiliate/me/payee/documents/ { client_max_body_size 14m;",
+      "location = /admin/uploads { client_max_body_size 10m;",
+    ]) {
+      expect(has(nginx, directive)).toBe(yes(directive))
+    }
+    expect(nginx).not.toMatch(/location \/admin\/uploads/)
+    const adr = read("docs/decisions/ADR-052-affiliate-kyc-documents-storage.md")
+    const appendix = adr.slice(adr.indexOf("## ภาคผนวก (2026-12-20, KYC-8 review #910)"))
+    expect(adr).toContain("## ภาคผนวก (2026-12-20, KYC-8 review #910)")
+    for (const word of ["`POST /admin/uploads`", "10 MB", "`/admin/uploads/presigned-urls`", "authorize"]) {
+      expect(has(appendix, word)).toBe(yes(word))
+    }
     const storefront = lines.find((l) => l.includes("`/<countryCode>/affiliate/register`")) ?? ""
     for (const word of ["`/<countryCode>/affiliate/profile`", "11 MB", "1 MB"]) {
       expect(has(storefront, word)).toBe(yes(word))
@@ -555,6 +574,8 @@ describe("AC-426 Go-live checklist ของ KYC (กฎ 16, 17)", () => {
   it("ข้อเพดาน body ของ reverse proxy และ cache ของ /_next/static", () => {
     const item = items.find((i) => i.includes("`/affiliate/me/payee/documents/*`")) ?? ""
     expect(item).toContain("`/_next/static/*`")
+    expect(item).toMatch(/`POST \/admin\/uploads` ไม่ถูกตัดที่ proxy \(ไม่มี auth → ได้ 401/)
+    expect(item).toMatch(/`\/admin\/uploads\/presigned-urls` → 413/)
   })
 
   it("ข้อยิงตรงที่ origin ของ storefront ไม่ได้ (CF-Connecting-IP)", () => {
@@ -566,7 +587,7 @@ describe("AC-426 Go-live checklist ของ KYC (กฎ 16, 17)", () => {
 describe("AC-426 runbook bump @geothai/core (กฎ 23)", () => {
   const bump = section(doc, "bump `@geothai/core` (spec 13 กฎ 23)")
   const notice = read("NOTICE")
-  const installed = read("apps/backend/node_modules/@geothai/core/dist/index.js").match(/dataVersion = "([^"]+)"/)?.[1] ?? ""
+  const pinned = JSON.parse(read("apps/backend/package.json")).dependencies["@geothai/core"] as string
 
   it("pin เวอร์ชันเดียวกันสอง app ใน PR เดียว + compare-dataset.py (KYC-11) + NOTICE", () => {
     for (const word of ["`apps/backend/package.json`", "`apps/storefront/package.json`", "PR เดียว", "compare-dataset.py", "KYC-11", "`NOTICE`", "dataVersion"]) {
@@ -588,9 +609,10 @@ describe("AC-426 runbook bump @geothai/core (กฎ 23)", () => {
     expect(bump).toContain("affiliate id")
   })
 
-  it("NOTICE ระบุ dataVersion ของ @geothai/core ที่ติดตั้งอยู่", () => {
-    expect(installed).toMatch(/^\d{4}\.\d+\.\d+$/)
-    expect(notice).toContain(`dataVersion ${installed}`)
+  it("NOTICE ระบุเวอร์ชันที่ pin และ dataVersion ของ @geothai/core ที่ติดตั้งอยู่", async () => {
+    const { dataVersion } = await import("@geothai/core")
+    expect(dataVersion).toMatch(/^\d{4}\.\d+\.\d+$/)
+    expect(notice).toContain(`@geothai/core ${pinned} — dataVersion ${dataVersion}`)
   })
 })
 
