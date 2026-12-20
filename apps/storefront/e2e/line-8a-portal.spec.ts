@@ -8,6 +8,7 @@ import { GENERIC_ERROR_MESSAGE } from "../src/lib/util/error-message"
 import { AFFILIATE_LINE_LOGIN_MESSAGES, LINE_LOGIN_MESSAGES } from "../src/lib/util/line-login-messages"
 
 import { createActiveAffiliate } from "./support/affiliate"
+import { fillPayeeRegisterFields } from "./support/affiliate-register-form"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   callsNamed,
@@ -26,6 +27,9 @@ import { jwtCookie } from "./support/session"
 import { expectThai } from "./support/thai-text"
 
 // LINE-8a: spec 11 AC-340 (กฎ 13c, 16, 20b), AC-344 (กฎ 12), AC-351 (กฎ 20c), AC-355 ส่วน portal (กฎ 15)
+// KYC-6b1: spec 13 AC-444 — ฟอร์มสมัครด้วย LINE ใช้ช่องผู้รับเงินชุดเดียวกับหน้าสมัคร ชื่อ/นามสกุลว่างเริ่มต้น (ไม่ prefill ชื่อ LINE)
+// และส่ง body ใหม่ของ `POST /affiliate/register`; ข้อ "admin API GET …/payee" ของ AC-444: route ของแอดมินมาใน KYC-7a (#923 ยังไม่ merge)
+// → ตรวจแถว `affiliate_payee_profile` ใน DB แบบเดียวกับ kyc-6b (CI ตั้ง DATABASE_URL)
 // รันกับ build ที่ตั้ง NEXT_PUBLIC_LINE_LOGIN_ENABLED=true + NEXT_PUBLIC_LIFF_STUB=true และ backend ที่ชี้ LINE_API_BASE_URL ไป verify จำลอง (ci.yml)
 // หา element ด้วย data-testid; ข้อความ expect/title ของ step ไม่มี id_token/อีเมล/OTP (กฎ 30d4 spec 07)
 test.use({ evidenceTarget: { feature: "line-login", taskId: "LINE-8a" } })
@@ -92,16 +96,57 @@ async function expectCompleteForm(page: Page, context: BrowserContext) {
 /** ฟอร์มพร้อมรับ submit จาก JS (useActionForm ตั้ง noValidate หลัง hydrate) */
 const hydrated = (page: Page, testid: string) => expect(page.getByTestId(testid)).toHaveAttribute("novalidate", "", { timeout: 15_000 })
 
+/** กรอกรหัสแนะนำแล้วกดสมัคร (ช่องผู้รับเงินกรอกแล้วด้วย `fillRegisterForm` — ฟอร์มคงค่าหลัง error ของ server) */
 async function submitCode(page: Page, code: string) {
-  await hydrated(page, "affiliate-line-register-form")
   await page.getByTestId("affiliate-line-complete-code").fill(code)
   await page.getByTestId("affiliate-line-complete-submit").click()
+}
+
+/** KYC-6b1 (AC-444): ชื่อ/นามสกุลว่างเริ่มต้น (ไม่ prefill ชื่อ LINE) แล้วกรอกช่องผู้รับเงินครบ (ชุดเดียวกับหน้าสมัคร — ข้อมูลปลอม) */
+async function fillRegisterForm(page: Page) {
+  await hydrated(page, "affiliate-line-register-form")
+  await expect(page.getByTestId("affiliate-payee-first-name")).toHaveValue("")
+  await expect(page.getByTestId("affiliate-payee-last-name")).toHaveValue("")
+  await fillPayeeRegisterFields(page, `contact-${suffix()}@example.com`)
+}
+
+async function registerWithCode(page: Page, code: string) {
+  await fillRegisterForm(page)
+  await submitCode(page, code)
+}
+
+/** body ของ server action สมัครด้วย LINE (POST ที่มี Next-Action ไปหน้า complete) — เก็บผ่าน page.route แบบ continue */
+async function trackCompleteActions(page: Page) {
+  const bodies: string[] = []
+  await page.route(`**/${CC}/affiliate/line/complete*`, async (route) => {
+    const req = route.request()
+    if (isServerAction(req)) bodies.push(req.postData() ?? "")
+    await route.continue()
+  })
+  return bodies
+}
+
+/** request ที่ storefront (server) ส่งไป `POST /affiliate/register` มองไม่เห็นจาก browser → ตรวจผลที่ DB: แถว profile ของ affiliate ที่ code นี้ */
+async function payeeProfileOf(code: string): Promise<{ first_name: string; bank_code: string; terms_version: string } | null> {
+  const db = new Client({ connectionString: process.env.DATABASE_URL })
+  await db.connect()
+  try {
+    const { rows } = await db.query(
+      `select p.first_name, p.bank_code, p.terms_version
+         from affiliate_payee_profile p join affiliate a on a.id = p.affiliate_id
+        where a.code = $1 and p.deleted_at is null`,
+      [code]
+    )
+    return rows[0] ?? null
+  } finally {
+    await db.end()
+  }
 }
 
 const portalLineLogin = (page: Page, path = "") => page.goto(`/${CC}/affiliate/line${path}?intent=login`)
 
 test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ", () => {
-  test("LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending", async ({
+  test("LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อว่าง ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending + body ใหม่", async ({
     page,
     context,
     step,
@@ -111,6 +156,7 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
     const user = lineUser("แอน ทดสอบ LINE", email)
     const code = uniqueCode("a")
     await installLiffStub(context, { inClient: false, idToken: user.idToken, login: "success" })
+    const actions = await trackCompleteActions(page)
 
     await step("หน้า login ของ portal มีปุ่ม LINE → หน้า LINE ของ portal → หน้าสมัคร", async () => {
       await page.goto(`/${CC}/affiliate/login`)
@@ -118,13 +164,17 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
       await expect(button).toHaveAttribute("href", `/${CC}/affiliate/line?intent=login`)
       await button.click()
       await expectCompleteForm(page, context)
-      await expect(page.getByTestId("affiliate-line-complete-name")).toHaveValue(user.name)
+      // KYC-6b1 (AC-444): ไม่ prefill ชื่อ LINE — ชื่อ/นามสกุลตามบัตรว่างเริ่มต้น; ไม่มีช่องอีเมล/รหัสผ่านบัญชี
+      await expect(page.getByTestId("affiliate-payee-first-name")).toHaveValue("")
+      await expect(page.getByTestId("affiliate-payee-last-name")).toHaveValue("")
+      await expect(page.getByTestId("affiliate-line-complete-name")).toHaveCount(0)
+      await expect(page.getByTestId("affiliate-line-register-form").locator('input[type="password"]')).toHaveCount(0)
       await expect(page.getByTestId("line-complete-email-input")).toHaveCount(0)
       await evidence("01-portal-line-complete")
     })
 
-    await step("รหัสคำสงวน → ข้อความเดิมของ spec 05 กฎ 45 ใต้ช่องรหัส ยังไม่สร้าง", async () => {
-      await submitCode(page, "admin")
+    await step("กรอกช่องผู้รับเงินครบ + รหัสคำสงวน → ข้อความเดิมของ spec 05 กฎ 45 ใต้ช่องรหัส ยังไม่สร้าง", async () => {
+      await registerWithCode(page, "admin")
       await expect(page.getByTestId("affiliate-line-complete-code-error")).toHaveText(AFFILIATE_RESERVED_CODE_MESSAGE, {
         timeout: 15_000,
       })
@@ -138,9 +188,24 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
       await expectPortalSessionOf(context, email)
       await evidence("02-portal-pending")
     })
+
+    await step("AC-444: FormData ของ action เป็นชุดใหม่ (ไม่มี name, ไม่มีไฟล์) และ backend มีแถว profile (body ใหม่ — body เดิมไม่สร้างแถว)", async () => {
+      expect(actions.length, "จำนวน request ของ server action สมัคร").toBe(2)
+      // React เข้ารหัส FormData ของ action เป็น multipart ชื่อ part `_<n>_<name>`
+      const parts = [...actions[1].matchAll(/name="_\d+_([^"]+)"/g)].map((m) => m[1])
+      expect(parts).toEqual(
+        expect.arrayContaining(["first_name", "last_name", "address.subdistrict", "bank.bank_code", "accept_terms_version", "terms"])
+      )
+      expect(parts).not.toContain("name")
+      expect(actions[1]).not.toContain("filename=")
+      const row = await payeeProfileOf(code)
+      expect(row, "มีแถว profile").not.toBeNull()
+      expect(row).toMatchObject({ first_name: "ทดสอบ", bank_code: "TH_KKB" })
+      expect(row!.terms_version, "terms_version").not.toBe("")
+    })
   })
 
-  test("LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending", async ({ page, context, request, step }) => {
+  test("LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ฟอร์มสมัคร (ชื่อว่าง) → pending", async ({ page, context, request, step }) => {
     test.setTimeout(120_000)
     const admin = await adminHeaders(request)
     const email = uniqueEmail("340b")
@@ -164,11 +229,12 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
       await page.getByTestId("line-complete-submit").click()
     })
 
-    await step("หลังยืนยัน → ขั้นชื่อ + รหัสแนะนำ (ไม่มีขั้นอีเมลแล้ว) → pending ด้วยอีเมลที่ยืนยัน", async () => {
+    await step("หลังยืนยัน → ฟอร์มสมัคร (ไม่มีขั้นอีเมลแล้ว, ชื่อ/นามสกุลว่าง — ไม่ prefill ชื่อ LINE) → pending ด้วยอีเมลที่ยืนยัน", async () => {
       await expect(page.getByTestId("affiliate-line-complete-code")).toBeVisible({ timeout: 30_000 })
       await expect(page.getByTestId("line-complete-email-input")).toHaveCount(0)
-      await expect(page.getByTestId("affiliate-line-complete-name")).toHaveValue("บี ไม่มีอีเมล")
-      await submitCode(page, code)
+      await expect(page.getByTestId("affiliate-payee-first-name")).toHaveValue("")
+      await expect(page.getByTestId("affiliate-payee-last-name")).toHaveValue("")
+      await registerWithCode(page, code)
       await expectPendingPortal(page, code)
       await expectPortalSessionOf(context, email)
     })
@@ -201,7 +267,7 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
     await step("หน้า LINE → หน้าสมัคร → ส่งรหัสแนะนำ → หน้า login ของ portal พร้อมข้อความไทยของ email_exists", async () => {
       await portalLineLogin(page)
       await expectCompleteForm(page, context)
-      await submitCode(page, uniqueCode("d"))
+      await registerWithCode(page, uniqueCode("d"))
       await expect(page).toHaveURL((url) => url.pathname === `/${CC}/affiliate/login`, { timeout: 30_000 })
       await expect(page.getByTestId("affiliate-line-login-error-wrapper")).toHaveAttribute("data-reason", "email_exists")
       const text = ((await page.getByTestId("affiliate-line-login-error").textContent()) ?? "").trim()
@@ -347,7 +413,7 @@ test.describe("AC-351: customer emailpass อีเมลเดียวกั�
     await step("portal ด้วย LINE อีเมลเดียวกับ customer → สมัคร → pending", async () => {
       await portalLineLogin(page)
       await expectCompleteForm(page, context)
-      await submitCode(page, code)
+      await registerWithCode(page, code)
       await expectPendingPortal(page, code)
       await expectPortalSessionOf(context, email)
     })

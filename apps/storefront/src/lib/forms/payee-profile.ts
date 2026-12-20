@@ -82,10 +82,18 @@ export const payeePhoneSchema = z.pipe(
   z.transform((v: string) => normalizeThaiPhone(v) ?? v)
 )
 
-/** อีเมลติดต่อ (Q-KYC-10 = ข — ไม่มีค่าเริ่มต้น): รูปแบบแบบ browser หลัง trim, ≤ 254 */
+/**
+ * review #922 nit 1: backend ตรวจด้วย `isEmail` ของ `@medusajs/utils` 2.23.1 (`common/is-email.js` — storefront ไม่มี package นี้จึงคัด regex มา)
+ * ซึ่งเข้มกว่า html5Email ของ browser (โดเมนต้องมีจุดและ TLD ≥ 2 ตัวอักษร) — ไม่ตรวจที่นี่ `me@gmail` จะผ่าน client แล้วได้ error ระดับฟอร์มจาก server
+ */
+const MEDUSA_EMAIL_REGEX =
+  /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|.(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/
+const isContactEmail = (v: string) => z.regexes.html5Email.test(v) && MEDUSA_EMAIL_REGEX.test(v.toLowerCase())
+
+/** อีเมลติดต่อ (Q-KYC-10 = ข — ไม่มีค่าเริ่มต้น): รูปแบบแบบ browser และ `isEmail` ของ backend หลัง trim, ≤ 254 */
 export const payeeContactEmailSchema = z.pipe(
   requiredText(PAYEE_LABELS.contact_email).check(
-    z.refine((v) => z.regexes.html5Email.test(v.trim()), typeMismatchMessage(PAYEE_LABELS.contact_email)),
+    z.refine((v) => isContactEmail(v.trim()), typeMismatchMessage(PAYEE_LABELS.contact_email)),
     z.refine((v) => v.trim().length <= EMAIL_MAX, tooLongMessage(PAYEE_LABELS.contact_email, EMAIL_MAX))
   ),
   z.transform((v: string) => v.trim())
@@ -135,8 +143,9 @@ const documentFile = (label: string) =>
     z.superRefine((v, ctx) => {
       if (!isFile(v)) ctx.addIssue({ code: "custom", message: valueMissingMessage(label, "select") })
       else if (!DOCUMENT_TYPES.includes(v.type)) ctx.addIssue({ code: "custom", message: "ไฟล์ต้องเป็น JPG, PNG หรือ PDF" })
-      else if (v.size < 1 || v.size > PAYEE_DOCUMENT_MAX_BYTES)
-        ctx.addIssue({ code: "custom", message: "ไฟล์ต้องมีขนาดไม่เกิน 10 MB" })
+      // review #922 nit 5: ไฟล์ 0 ไบต์ได้ข้อความตรงสาเหตุ (เดิมรวมกับ "ไม่เกิน 10 MB")
+      else if (v.size < 1) ctx.addIssue({ code: "custom", message: "ไฟล์นี้ว่างเปล่า กรุณาเลือกไฟล์อื่น" })
+      else if (v.size > PAYEE_DOCUMENT_MAX_BYTES) ctx.addIssue({ code: "custom", message: "ไฟล์ต้องมีขนาดไม่เกิน 10 MB" })
     })
   )
 

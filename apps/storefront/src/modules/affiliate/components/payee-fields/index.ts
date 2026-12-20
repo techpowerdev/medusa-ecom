@@ -2,3 +2,5 @@
 export { PayeeAddressFields, usePreloadThaiAddressOnIdle } from "./payee-address-fields"
 export { PayeeDocumentFields } from "./payee-document-fields"
 export { PayeeBankFields, type PayeeBankInput, type PayeeBankOption } from "./payee-bank-fields"
+// KYC-6b1: ส่วนผู้รับเงินทั้งชุดของฟอร์มสมัคร (หน้าสมัคร + สมัครด้วย LINE)
+export { PayeeRegisterSections } from "./payee-register-sections"

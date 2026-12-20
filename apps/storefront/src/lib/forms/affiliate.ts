@@ -50,13 +50,10 @@ export const affiliateLoginSchema = z.object({
 })
 
 /**
- * KYC-6b (spec 13 กฎ 2–5, 16, 18): ฟอร์มสมัครแบบใหม่ — บัญชีเข้าใช้งาน (อีเมล/รหัสผ่าน/รหัสแนะนำ) + ข้อมูลผู้รับเงินทุกช่องบังคับ;
- * schema ตัวเดียวกับ server action (FormData ไม่มีไฟล์) — output ของช่องผู้รับเงินเป็นค่าที่ normalize แล้วส่งเป็น body ใหม่ของ `POST /affiliate/register`
+ * KYC-6b (spec 13 กฎ 1–5, 16, 18): ช่องผู้รับเงินของฟอร์มสมัคร (ทุกช่องบังคับ) — ใช้ร่วมระหว่างหน้าสมัคร (emailpass) และสมัครด้วย LINE (KYC-6b1)
+ * output = ค่าที่ normalize แล้วส่งเป็น body ใหม่ของ `POST /affiliate/register`
  */
-export const affiliateRegisterSchema = z.object({
-  code,
-  email: email("อีเมล"),
-  password: requiredPassword("รหัสผ่าน"),
+const payeeRegisterShape = {
   account_type: payeeAccountTypeSchema,
   first_name: payeeFirstNameSchema,
   last_name: payeeLastNameSchema,
@@ -68,17 +65,31 @@ export const affiliateRegisterSchema = z.object({
   terms: payeeTermsSchema,
   /** version ที่หน้าโหลดจาก `GET /store/affiliate/terms-version` (hidden) — backend ตรวจว่าเท่าค่าปัจจุบัน (กฎ 16) */
   accept_terms_version: z.string().check(z.minLength(1)),
+}
+
+/**
+ * KYC-6b (spec 13 กฎ 2–5, 16, 18): ฟอร์มสมัครแบบใหม่ — บัญชีเข้าใช้งาน (อีเมล/รหัสผ่าน/รหัสแนะนำ) + ข้อมูลผู้รับเงินทุกช่องบังคับ;
+ * schema ตัวเดียวกับ server action (FormData ไม่มีไฟล์)
+ */
+export const affiliateRegisterSchema = z.object({
+  code,
+  email: email("อีเมล"),
+  password: requiredPassword("รหัสผ่าน"),
+  ...payeeRegisterShape,
 })
 
 /** schema ของ client (zodResolver): + เอกสารสองใบที่ตรวจฝั่ง client เท่านั้น (กฎ 6 — ไม่อยู่ใน FormData ของ server action) */
 export const affiliateRegisterFormSchema = z.extend(affiliateRegisterSchema, { documents: payeeDocumentsSchema })
 
-// LINE-8a (spec 11 กฎ 16): สมัคร affiliate ด้วย LINE — อีเมลมาจาก identity LINE (spec 05 กฎ 13 ไม่รับใน body) ไม่มีรหัสผ่าน
-export const affiliateLineRegisterSchema = z.object({
-  name: requiredText("ชื่อ"),
-  code,
-})
+/**
+ * LINE-8a (spec 11 กฎ 16) + KYC-6b1 (spec 13 กฎ 18b, AC-444): สมัคร affiliate ด้วย LINE — อีเมลมาจาก identity LINE (spec 05 กฎ 13 ไม่รับใน body)
+ * ไม่มีรหัสผ่าน; รหัสแนะนำ + ช่องผู้รับเงินชุดเดียวกับหน้าสมัคร (ไม่มี `name` — `Affiliate.name` = ชื่อ + นามสกุล ที่ backend)
+ */
+export const affiliateLineRegisterSchema = z.object({ code, ...payeeRegisterShape })
+
+/** schema ของ client ของฟอร์ม LINE: + เอกสารสองใบ (ตรวจฝั่ง client เท่านั้น เหมือนหน้าสมัคร) */
+export const affiliateLineRegisterFormSchema = z.extend(affiliateLineRegisterSchema, { documents: payeeDocumentsSchema })
 
 export type AffiliateLoginValues = z.input<typeof affiliateLoginSchema>
 export type AffiliateRegisterValues = z.input<typeof affiliateRegisterFormSchema>
-export type AffiliateLineRegisterValues = z.input<typeof affiliateLineRegisterSchema>
+export type AffiliateLineRegisterValues = z.input<typeof affiliateLineRegisterFormSchema>

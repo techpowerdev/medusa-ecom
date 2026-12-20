@@ -97,6 +97,14 @@ describe("affiliateRegisterSchema — ข้อมูลผู้รับเง
     expect(errorsOf({ contact_email: "abc" }).contact_email).toMatch(THAI)
   })
 
+  it("review #922 nit 1: อีเมลติดต่อตรวจแบบ isEmail ของ backend (โดเมนต้องมี TLD ≥ 2 ตัวอักษร) → error ใต้ช่อง ไม่ใช่ระดับฟอร์ม", () => {
+    for (const contact_email of ["me@gmail", "me@gmail.c", "me@localhost"]) {
+      expect(errorsOf({ contact_email }).contact_email, contact_email).toMatch(THAI)
+    }
+    expect(errorsOf({ contact_email: "me@gmail.co" })).toEqual({})
+    expect(errorsOf({ contact_email: " Me.Contact@Example.CO.TH " })).toEqual({})
+  })
+
   it("ประเภทบัญชีนิติบุคคล → error (v1 รับเฉพาะบุคคลธรรมดา — กฎ 1)", () => {
     expect(errorsOf({ account_type: "business" }).account_type).toMatch(THAI)
   })
@@ -114,6 +122,18 @@ describe("affiliateRegisterSchema — ข้อมูลผู้รับเง
     expect(docErrors(file("image/gif"), file("image/png"))["documents.id_card"]).toMatch(THAI)
     expect(docErrors(file("image/png"), file("image/png", PAYEE_DOCUMENT_MAX_BYTES + 1))["documents.bank_book"]).toMatch(THAI)
     expect(docErrors(file("image/png"), file("image/png", 0))["documents.bank_book"]).toMatch(THAI)
+  })
+
+  it("review #922 nit 5: ไฟล์ 0 ไบต์ → ข้อความว่าไฟล์ว่าง (ไม่ใช่ \"ไม่เกิน 10 MB\"); ใหญ่เกิน → ข้อความขนาด", () => {
+    const base = { ...formDataToObject(registerFormData()), terms: true }
+    const file = (size: number) => new File([new Uint8Array(size)], "doc", { type: "image/png" })
+    const bankBookError = (bank_book: File) => {
+      const r = affiliateRegisterFormSchema.safeParse({ ...base, documents: { id_card: file(10), bank_book } })
+      return r.success ? undefined : toFieldErrors(r.error)["documents.bank_book"]
+    }
+    expect(bankBookError(file(0))).toMatch(/ว่าง/)
+    expect(bankBookError(file(0))).not.toMatch(/10 MB/)
+    expect(bankBookError(file(PAYEE_DOCUMENT_MAX_BYTES + 1))).toMatch(/10 MB/)
   })
 })
 
@@ -198,6 +218,9 @@ describe("AffiliateRegisterForm (render จริง)", () => {
     expect(byTestId("affiliate-payee-id-card-file-error")?.textContent).toMatch(/JPG|PNG|PDF/)
     expect(byTestId("affiliate-payee-bank-book-file-error")).toBeNull()
     expect(byTestId("affiliate-payee-bank-book-status")?.textContent).toMatch(THAI)
+    // review #922 nit 5: ก่อน KYC-6c1 ยังไม่มีขั้นอัปโหลด — สถานะต้องไม่สัญญาว่าจะอัปโหลดหลังสมัคร
+    expect(byTestId("affiliate-payee-bank-book-status")?.textContent).toContain("เลือกไฟล์แล้ว")
+    expect(byTestId("affiliate-payee-bank-book-status")?.textContent).not.toMatch(/หลังสมัคร/)
     expect(byTestId("affiliate-payee-id-card-file")?.getAttribute("name")).toBeNull()
     expect(byTestId("affiliate-payee-bank-book-file")?.getAttribute("name")).toBeNull()
   })

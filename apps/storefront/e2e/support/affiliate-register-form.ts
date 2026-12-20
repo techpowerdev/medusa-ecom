@@ -6,6 +6,7 @@ import { thaiTaxIdFrom } from "../../src/lib/forms/affiliate-register.fixtures"
 import { chooseOption } from "./select"
 
 // KYC-6b (spec 13 AC-422): กรอกฟอร์มสมัคร affiliate แบบใหม่ (`/affiliate/register`) ให้ครบทุกช่อง — ใช้ร่วมหลายไฟล์ e2e
+// KYC-6b1 (AC-444): ฟอร์มสมัครด้วย LINE (`affiliate/line/complete`) ใช้ `fillPayeeRegisterFields` ชุดเดียวกัน
 // ข้อมูลปลอมทั้งหมด (กฎ 13): เลขบัตรสุ่มที่ผ่าน check digit, รูป PNG สังเคราะห์; ไม่กดส่ง (ผู้เรียกกด `affiliate-register-submit` เอง)
 
 /** PNG 1×1 สังเคราะห์ — ช่องไฟล์ตรวจฝั่ง client (ชนิด/ขนาด) เท่านั้นใน KYC-6b */
@@ -43,6 +44,14 @@ export async function fillAffiliateRegisterForm(page: Page, account: RegisterAcc
   await page.getByTestId("affiliate-register-email").fill(account.email)
   await page.getByTestId("affiliate-register-password").fill(account.password)
   await page.getByTestId("affiliate-register-code").fill(account.code)
+  await fillPayeeRegisterFields(page, `contact-${account.email}`, options)
+}
+
+/**
+ * KYC-6b1 (spec 13 AC-444): ช่องผู้รับเงินชุดเดียวกันของหน้าสมัครและสมัครด้วย LINE (`PayeeRegisterSections`) — ไม่รวมช่องบัญชีเข้าใช้งาน/รหัสแนะนำ
+ * `contactEmail` = อีเมลติดต่อ (ไม่มีค่าเริ่มต้นในฟอร์ม — Q-KYC-10)
+ */
+export async function fillPayeeRegisterFields(page: Page, contactEmail: string, options: RegisterOptions = {}) {
   await page.getByTestId("affiliate-payee-first-name").fill(options.firstName ?? "ทดสอบ")
   await page.getByTestId("affiliate-payee-last-name").fill(options.lastName ?? "สมัครใหม่")
   await page.getByTestId("affiliate-payee-tax-id").fill(randomTaxId())
@@ -58,7 +67,7 @@ export async function fillAffiliateRegisterForm(page: Page, account: RegisterAcc
     await expect(page.getByTestId("affiliate-payee-postal-code")).toHaveValue("10200")
   }
   await page.getByTestId("affiliate-payee-phone").fill("0812345678")
-  await page.getByTestId("affiliate-payee-email").fill(`contact-${account.email}`)
+  await page.getByTestId("affiliate-payee-email").fill(contactEmail)
   await page.getByTestId("affiliate-payee-bank-account-name").fill("ทดสอบ สมัครใหม่")
   await chooseOption(page.getByTestId("affiliate-payee-bank-code"), options.bankCode ?? "TH_KKB")
   await page.getByTestId("affiliate-payee-bank-account-number").fill("1234567890")

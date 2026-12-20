@@ -92,6 +92,8 @@ const INVENTORY = [
   "affiliate/components/payee-fields/payee-address-fields.tsx",
   "affiliate/components/payee-fields/payee-bank-fields.tsx",
   "affiliate/components/payee-fields/payee-document-fields.tsx",
+  // KYC-6b1 (spec 13 UI): ส่วนผู้รับเงินทั้งชุดที่หน้าสมัครและสมัครด้วย LINE ใช้ร่วม (ลูก — useFormContext)
+  "affiliate/components/payee-fields/payee-register-sections.tsx",
 ].map((f) => `src/modules/${f}`)
 
 /**
@@ -192,6 +194,8 @@ const UI_INPUT_FORM_FILES = [
   // KYC-6b (spec 13 UI): ฟอร์มสมัคร affiliate + ช่องเอกสาร (`<Input type="file">` ใน Controller)
   "src/modules/affiliate/components/register-form/index.tsx",
   "src/modules/affiliate/components/payee-fields/payee-document-fields.tsx",
+  // KYC-6b1 (spec 13 UI): ส่วนผู้รับเงินร่วมของหน้าสมัคร + สมัครด้วย LINE (Controller + Field + Input)
+  "src/modules/affiliate/components/payee-fields/payee-register-sections.tsx",
 ]
 
 test("AC-271 (กฎ 26): <input>/<select>/<textarea> ของ JSX (ไม่ใช่ hidden) ตรงคู่ ไฟล์ + element ของ allow-list (element ละหนึ่งตัวพอดี)", () => {
@@ -327,6 +331,8 @@ const FORMS_94: Form94[] = ([
       "affiliate/components/payee-fields/payee-address-fields.tsx",
       "affiliate/components/payee-fields/payee-bank-fields.tsx",
       "affiliate/components/payee-fields/payee-document-fields.tsx",
+      // KYC-6b1: ส่วนผู้รับเงินร่วม (หน้าสมัคร + line-register-form)
+      "affiliate/components/payee-fields/payee-register-sections.tsx",
     ],
     hook: "useActionForm",
   },
