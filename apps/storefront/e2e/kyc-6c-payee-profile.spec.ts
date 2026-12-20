@@ -3,7 +3,7 @@ import crypto from "node:crypto"
 import { Client } from "pg"
 
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
-import { createVerifiedPayee } from "./support/affiliate-payee"
+import { createVerifiedPayee, verifyPayeeViaAdmin } from "./support/affiliate-payee"
 import { fillAffiliateRegisterForm, fillPayeeRegisterFields } from "./support/affiliate-register-form"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/medusa"
@@ -42,22 +42,13 @@ async function db<T>(fn: (client: Client) => Promise<T>) {
   }
 }
 
-/** spec 13 กฎ 20: จำลองแอดมิน verify (route verify ของแอดมินอยู่ใน KYC-7b1 — ยังไม่ merge) */
-const verifyInDb = (affiliateId: string) =>
-  db((c) =>
-    c.query(
-      `update affiliate_payee_profile set verification_status = 'verified', verified_at = now(), verified_by = 'e2e_kyc6c1', updated_at = now()
-        where affiliate_id = $1 and deleted_at is null`,
-      [affiliateId]
-    )
-  )
-
 async function login(page: Page, who: { email: string; password: string }) {
   await page.goto(`/${CC}/affiliate/login`)
   await page.getByTestId("affiliate-login-email").fill(who.email)
   await page.getByTestId("affiliate-login-password").fill(who.password)
   await page.getByTestId("affiliate-login-submit").click()
-  await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate(\\?|$)`))
+  // CORE-43: server action login ใช้หลายวินาทีตอนเครื่องโหลดสูง/เพิ่ง start — รอผลจริงแทน timeout 5 วิของ assertion
+  await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate(\\?|$)`), { timeout: 30_000 })
 }
 
 /** server action อัปเอกสาร (FormData part `kind`) — React เข้ารหัส FormData ของ action เป็น multipart ชื่อ part `_<n>_<name>` */
@@ -224,8 +215,8 @@ test("AC-428: affiliate เดิมกรอกข้อมูลผู้ร�
     await expect(page).toHaveURL(new RegExp(`${PROFILE_PATH}$`))
   })
 
-  await step("แอดมิน verify แล้ว affiliate แก้เบอร์โทร → บันทึก → กลับเป็นรอตรวจ (กฎ 20)", async () => {
-    await verifyInDb(who.id)
+  await step("แอดมิน verify (admin API ของ KYC-7b1) แล้ว affiliate แก้เบอร์โทร → บันทึก → กลับเป็นรอตรวจ (กฎ 20)", async () => {
+    await verifyPayeeViaAdmin(request, who.id)
     await page.reload()
     await expect(verification).toContainText("ตรวจแล้ว")
     await page.getByTestId("affiliate-payee-phone").fill("0898765432")
@@ -235,7 +226,7 @@ test("AC-428: affiliate เดิมกรอกข้อมูลผู้ร�
   })
 
   await step("มีคำขอถอน requested → แก้แล้วกดบันทึก → ข้อความล็อกภาษาไทย (กฎ 11)", async () => {
-    await verifyInDb(who.id)
+    await verifyPayeeViaAdmin(request, who.id)
     const programId = await createProgram(request, admin)
     await insertApprovedEntry(who.id, programId, `order_e2e_kyc6c1_${crypto.randomBytes(6).toString("hex")}`, new Date(Date.now() - DAY), "600")
     await requestWithdrawal(request, who)
