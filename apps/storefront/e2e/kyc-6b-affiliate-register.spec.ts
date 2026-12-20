@@ -1,7 +1,6 @@
 import crypto from "node:crypto"
 
 import type { APIRequestContext, Page } from "@playwright/test"
-import { Client } from "pg"
 
 import { fillAffiliateRegisterForm, pickAddress } from "./support/affiliate-register-form"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -12,7 +11,7 @@ import { THAI } from "./support/thai-text"
 // KYC-6b (spec 13 AC-422, AC-423, AC-435; คำตัดสินข้อ 21): หน้าสมัคร affiliate `/th/affiliate/register` — ฟอร์มต้นแบบทุกช่อง,
 // ค้นที่อยู่ใน browser (ไม่มี request ที่มีคำค้น), ข้อมูลที่อยู่โหลดเป็น chunk แยกตอน idle เฉพาะหน้าที่มีฟอร์มที่อยู่
 // ข้อมูลปลอมทั้งหมด (กฎ 13); title ของ step/ข้อความ expect ไม่มีค่าที่กรอก (spec 07 กฎ 30d4)
-// ข้อ "admin API GET …/payee" ของ AC-423: route ของแอดมินมาใน KYC-7a (ยังไม่ merge) → ตรวจแถว `affiliate_payee_profile` ใน DB (CI ตั้ง DATABASE_URL)
+// ข้อ "admin API GET …/payee" ของ AC-423: ตรวจผ่าน `GET /admin/affiliate/affiliates/:id/payee` (route ของ KYC-7a — KYC-7b1 เลิกอ่าน DB ตรง)
 test.use({ evidenceTarget: { feature: "affiliate-payee", taskId: "KYC-6b" } })
 
 const LOGIN_PATH = `/${CC}/affiliate/login`
@@ -29,32 +28,23 @@ async function storeGet<T>(request: APIRequestContext, path: string): Promise<T>
   return (await res.json()) as T
 }
 
-type ProfileRow = {
-  province: string
-  district: string
-  subdistrict: string
-  postal_code: string
-  address_manual: boolean
-  bank_code: string
+type AdminPayee = {
+  address: { province: string; district: string; subdistrict: string; postal_code: string; manual: boolean }
+  bank: { bank_code: string }
   terms_version: string
   terms_user_agent: string | null
 }
 
-/** แถว profile ของ affiliate ที่ code นี้ (ผลของ body ใหม่ — body เดิม `{ name, code }` ไม่สร้างแถว: กฎ 18a) */
-async function profileOf(code: string): Promise<ProfileRow | null> {
-  const db = new Client({ connectionString: process.env.DATABASE_URL })
-  await db.connect()
-  try {
-    const { rows } = await db.query<ProfileRow>(
-      `select p.province, p.district, p.subdistrict, p.postal_code, p.address_manual, p.bank_code, p.terms_version, p.terms_user_agent
-         from affiliate_payee_profile p join affiliate a on a.id = p.affiliate_id
-        where a.code = $1 and p.deleted_at is null`,
-      [code]
-    )
-    return rows[0] ?? null
-  } finally {
-    await db.end()
-  }
+/** profile ของ affiliate ที่ code นี้ผ่าน admin API (`q` ค้นอีเมล `<code>@example.com` แล้วเลือก code ตรงตัว) — ไม่มีแถว (body เดิม: กฎ 18a) → null */
+async function profileOf(request: APIRequestContext, code: string): Promise<AdminPayee | null> {
+  const headers = await adminHeaders(request)
+  const list = await request.get(`${BACKEND_URL}/admin/affiliate/affiliates`, { headers, params: { q: code, limit: 200 } })
+  expect(list.status(), "admin ค้น affiliate").toBe(200)
+  const affiliate = ((await list.json()) as { affiliates: { id: string; code: string }[] }).affiliates.find((a) => a.code === code)
+  expect(affiliate, "พบ affiliate ที่สมัคร").toBeTruthy()
+  const res = await request.get(`${BACKEND_URL}/admin/affiliate/affiliates/${affiliate!.id}/payee`, { headers })
+  expect(res.status(), "admin GET payee").toBe(200)
+  return ((await res.json()) as { payee: AdminPayee | null }).payee
 }
 
 /** นับ request ของ server action สมัคร (POST ที่มี Next-Action ไปหน้าสมัคร) และเก็บ body ผ่าน page.route แบบ continue */
@@ -154,8 +144,9 @@ for (const viewport of [
   })
 }
 
-test("AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบรมมหาราชวัง, กสิกรไทย) คลิกส่งสองครั้ง = action เดียว → portal; profile ใน DB ตรงค่าที่เลือก", async ({
+test("AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบรมมหาราชวัง, กสิกรไทย) คลิกส่งสองครั้ง = action เดียว → portal; admin API เห็นค่าที่เลือก", async ({
   page,
+  request,
   step,
   evidence,
 }) => {
@@ -188,23 +179,23 @@ test("AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบร�
     expect(actions[0]).not.toContain("filename=")
   })
 
-  await step("profile ใน DB: กรุงเทพมหานคร/พระนคร, TH_KKB, manual = false, มี terms_user_agent (body ใหม่ของ server action)", async () => {
-    const row = await profileOf(code)
+  await step("admin API GET …/payee: กรุงเทพมหานคร/พระนคร, TH_KKB, manual = false, มี terms_user_agent (body ใหม่ของ server action)", async () => {
+    const row = await profileOf(request, code)
     expect(row, "มีแถว profile").not.toBeNull()
-    expect(row).toMatchObject({
+    expect(row!.address).toMatchObject({
       province: "กรุงเทพมหานคร",
       district: "พระนคร",
       subdistrict: ADDRESS_SAMPLE,
       postal_code: "10200",
-      address_manual: false,
-      bank_code: "TH_KKB",
+      manual: false,
     })
+    expect(row!.bank.bank_code).toBe("TH_KKB")
     expect(row!.terms_user_agent ?? "", "terms_user_agent").not.toBe("")
     expect(row!.terms_user_agent!.length).toBeLessThanOrEqual(512)
   })
 })
 
-test("AC-423: สมัครด้วย \"ไม่พบที่อยู่ของฉัน\" กรอกเอง → address_manual = true", async ({ page, step }) => {
+test("AC-423: สมัครด้วย \"ไม่พบที่อยู่ของฉัน\" กรอกเอง → address_manual = true", async ({ page, request, step }) => {
   const code = uniqueCode("e2e-kyc6bm")
 
   await step("กรอกครบโดยที่อยู่กรอกเอง แล้วสมัคร → เข้า portal", async () => {
@@ -216,10 +207,10 @@ test("AC-423: สมัครด้วย \"ไม่พบที่อยู่
     await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate(\\?|$)`), { timeout: 30_000 })
   })
 
-  await step("profile ใน DB: address_manual = true", async () => {
-    const row = await profileOf(code)
-    expect(row?.address_manual).toBe(true)
-    expect(row?.province).toBe("ตาก")
+  await step("admin API GET …/payee: address.manual = true", async () => {
+    const row = await profileOf(request, code)
+    expect(row?.address.manual).toBe(true)
+    expect(row?.address.province).toBe("ตาก")
   })
 })
 
