@@ -5,6 +5,7 @@ import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { decryptSecret, parseEncryptionKey } from "../../src/modules/evoucher/utils/crypto"
 import { lineIdToken, useLineMock } from "../helpers/line"
+import { registerBody } from "../helpers/affiliate-payee"
 
 jest.setTimeout(180 * 1000)
 
@@ -79,7 +80,7 @@ medusaIntegrationTestRunner({
       it("LINE ส่งอีเมล → 200 อีเมลของ LINE (ตัวเล็ก) และผูก affiliate_id", async () => {
         const token = await lineToken("affiliate", "U-4-mail", "Line.Aff@Example.com")
 
-        const res = await register(token, { name: "Line Aff", code: "line-aff" })
+        const res = await register(token, registerBody("line-aff"))
 
         expect(res.status).toBe(200)
         expect(res.data.affiliate).toEqual(
@@ -91,7 +92,7 @@ medusaIntegrationTestRunner({
       it("`email` ใน body → 400 ไม่สร้าง affiliate (spec 05 กฎ 13)", async () => {
         const token = await lineToken("affiliate", "U-4-body", "body@example.com")
 
-        const res = await register(token, { name: "Body", code: "body", email: "other@example.com" })
+        const res = await register(token, registerBody("body", { email: "other@example.com" }))
 
         expect(res.status).toBe(400)
         expect(res.data.message).toContain("Unrecognized fields: 'email'")
@@ -102,7 +103,7 @@ medusaIntegrationTestRunner({
         const email = "typed-aff@example.com"
         const token = await lineToken("affiliate", "U-4-typed")
 
-        const before = await register(token, { name: "Typed", code: "typed" })
+        const before = await register(token, registerBody("typed"))
         expect(before).toEqual({ status: 400, data: failed("LINE_EMAIL_NOT_VERIFIED") })
         expect(await affiliates().listAffiliates({ code: "typed" })).toHaveLength(0)
 
@@ -117,7 +118,7 @@ medusaIntegrationTestRunner({
         )
 
         // token เดิม (ออกก่อนยืนยัน) — workflow อ่านอีเมลจาก DB
-        const created = await register(token, { name: "Typed", code: "typed" })
+        const created = await register(token, registerBody("typed"))
         expect(created.status).toBe(200)
         expect(created.data.affiliate.email).toBe(email)
 
@@ -131,10 +132,10 @@ medusaIntegrationTestRunner({
         const { token: emailpassToken } = await plain(async () =>
           (await api.post("/auth/affiliate/emailpass/register", { email, password: "dup-password" })).data as { token: string }
         )
-        expect((await register(emailpassToken, { name: "Dup", code: "dup-pass" })).status).toBe(200)
+        expect((await register(emailpassToken, registerBody("dup-pass"))).status).toBe(200)
         const token = await lineToken("affiliate", "U-4-dup", "Dup-Aff@Example.com")
 
-        const res = await register(token, { name: "Dup Line", code: "dup-line" })
+        const res = await register(token, registerBody("dup-line"))
 
         expect(res).toEqual({ status: 400, data: failed("LINE_EMAIL_ACCOUNT_EXISTS") })
         expect(await affiliates().listAffiliates({ email })).toHaveLength(1)
@@ -170,7 +171,7 @@ medusaIntegrationTestRunner({
 
         // เข้า portal ด้วย LINE เดียวกัน → identity เดิม สมัครได้ทันที
         const pendingAffiliate = await lineToken("affiliate", sub)
-        const created = await register(pendingAffiliate, { name: "Mixed", code: "mixed" })
+        const created = await register(pendingAffiliate, registerBody("mixed"))
         expect(created.status).toBe(200)
         expect(created.data.affiliate.email).toBe(email)
         const affiliateToken = await refresh(pendingAffiliate)
@@ -209,8 +210,8 @@ medusaIntegrationTestRunner({
         const token = await lineToken("affiliate", "U-n4-race", email)
 
         const results = await Promise.all([
-          register(token, { name: "Race A", code: "race-a" }),
-          register(token, { name: "Race B", code: "race-b" }),
+          register(token, registerBody("race-a")),
+          register(token, registerBody("race-b")),
         ])
 
         expect(results.map((r) => r.status).sort()).toEqual([200, 400])
@@ -233,7 +234,7 @@ medusaIntegrationTestRunner({
         const customerId = (await identityOf(sub)).app_metadata?.customer_id
         expect(customerId).toEqual(expect.any(String))
 
-        const res = await register(await lineToken("affiliate", sub), { name: "N4 Cust", code: "n4-cust" })
+        const res = await register(await lineToken("affiliate", sub), registerBody("n4-cust"))
 
         expect(res.status).toBe(200)
         expect((await identityOf(sub)).app_metadata).toEqual({ customer_id: customerId, affiliate_id: res.data.affiliate.id })
@@ -250,7 +251,7 @@ medusaIntegrationTestRunner({
         let elapsed: number
         try {
           const started = Date.now()
-          busy = await register(token, { name: "Busy", code: "n4-busy" })
+          busy = await register(token, registerBody("n4-busy"))
           elapsed = Date.now() - started
         } finally {
           await locking.release(key, { ownerId: "line-n4-test" })
@@ -261,7 +262,7 @@ medusaIntegrationTestRunner({
         expect(await affiliates().listAffiliates({ email: "n4-busy@example.com" })).toHaveLength(0)
         expect((await identityOf(sub)).app_metadata ?? {}).not.toHaveProperty("affiliate_id")
 
-        const created = await register(token, { name: "Busy", code: "n4-busy" })
+        const created = await register(token, registerBody("n4-busy"))
         expect(created.status).toBe(200)
       })
     })

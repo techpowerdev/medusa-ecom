@@ -5,7 +5,7 @@ const RESERVED = ["admin", "affiliate", "store", "auth", "api", "app", "www", "s
 const MESSAGE = "This referral code is reserved"
 
 const issues = (code: string) => {
-  const result = PostAffiliateRegisterSchema.safeParse({ name: "Ann", code })
+  const result = PostAffiliateRegisterSchema.safeParse({ code })
   return { success: result.success, messages: result.success ? [] : result.error.issues.map((i) => i.message) }
 }
 

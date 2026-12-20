@@ -11,7 +11,7 @@ const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}`
 
 type Result = { status: number; data: any }
 
-// spec 13 AC-419 (KYC-3, กฎ 1–5, 16, 18): สมัครด้วย body ใหม่ + ช่วงเปลี่ยนผ่าน body เดิม — ข้อมูลปลอมทั้งหมด (ip ช่วงเอกสาร RFC 5737)
+// spec 13 AC-419 (KYC-3, กฎ 1–5, 16, 18): สมัครด้วย body ใหม่ (body ที่มี `name` → 400 ตั้งแต่ KYC-6b2 กฎ 18c) — ข้อมูลปลอมทั้งหมด (ip ช่วงเอกสาร RFC 5737)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     // error ของ axios ห่อเป็น object ธรรมดา (มี circular reference — CLAUDE.md)
@@ -145,7 +145,7 @@ medusaIntegrationTestRunner({
       expect(row).toEqual(expect.objectContaining({ district: "บางรัก", address_manual: true }))
     })
 
-    it("body ผสม name + first_name → 400 และไม่เขียนใดๆ (กฎ 18a)", async () => {
+    it("body ผสม name + first_name → 400 และไม่เขียนใดๆ (กฎ 18c)", async () => {
       const token = await signUp()
 
       const res = await post("/affiliate/register", { name: "Ann", code: "payee-ann", first_name: "ทดสอบ" }, token)
@@ -162,22 +162,6 @@ medusaIntegrationTestRunner({
 
       expect(res.status).toBe(400)
       await expectNothingWritten()
-    })
-
-    it("body เดิม { name, code } → 200 ไม่มีแถว profile (กฎ 18a ช่วงเปลี่ยนผ่าน)", async () => {
-      const token = await signUp()
-
-      const res = await post("/affiliate/register", { name: "Ann", code: "payee-ann" }, token)
-
-      expect(res.status).toBe(200)
-      expect(res.data.affiliate.name).toBe("Ann")
-      const { data: profiles } = await getContainer()
-        .resolve(ContainerRegistrationKeys.QUERY)
-        .graph({ entity: "affiliate_payee_profile", fields: ["id"] })
-      expect(profiles).toHaveLength(0)
-
-      const { data: payee } = await getAs("/affiliate/me/payee", await login())
-      expect(payee.payee).toBeNull()
     })
   },
 })

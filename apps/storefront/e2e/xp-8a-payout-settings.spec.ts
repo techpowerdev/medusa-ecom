@@ -2,6 +2,7 @@ import { APIRequestContext } from "@playwright/test"
 import crypto from "node:crypto"
 
 import { ADMIN_UI_OPTIONS, adminText, animationsSettled, loginAdmin, rowAction } from "./support/admin"
+import { affiliateRegisterBody } from "./support/affiliate"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -26,7 +27,7 @@ async function createActiveAffiliate(request: APIRequestContext, admin: Headers)
   expect(reg.status(), "affiliate auth register").toBe(200)
   const created = await request.post(`${BACKEND_URL}/affiliate/register`, {
     headers: { authorization: `Bearer ${(await reg.json()).token}` },
-    data: { name: "E2E XP-8a", code },
+    data: await affiliateRegisterBody(request, code),
   })
   expect(created.status(), "affiliate register").toBe(200)
   const { affiliate } = await created.json()

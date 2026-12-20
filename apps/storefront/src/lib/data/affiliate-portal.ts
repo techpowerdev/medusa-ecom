@@ -136,7 +136,7 @@ type PortalList = { count: number; limit: number; offset: number }
 export type AffiliateAuthState = {
   error?: string
   fieldErrors?: FieldErrorMap
-  values?: Partial<Record<"name" | "code" | "email", string>>
+  values?: Partial<Record<"email", string>>
   /** KYC-6c1 (spec 13 กฎ 6): สมัครสำเร็จ + มี session แล้ว — ฟอร์มอัปเอกสารต่อแล้วปิดขั้นด้วย `finishAffiliateRegistration` */
   registered?: true
 } | null

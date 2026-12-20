@@ -17,7 +17,7 @@ import {
   GetAffiliateListSchema,
   GetAffiliateProductsSchema,
   isReservedAffiliateCode,
-  pickAffiliateRegisterSchema,
+  PostAffiliateRegisterSchema,
   PostAffiliatePayeeDocumentSchema,
   PostAffiliatePayeeSchema,
   PostAffiliateWithdrawalSchema,
@@ -38,10 +38,6 @@ const rejectReservedAffiliateCode = (req: MedusaRequest, _res: MedusaResponse, n
       : undefined
   )
 
-// spec 13 กฎ 18a: เลือก schema ตามรูปของ body (เดิม/ใหม่) ต่อ request
-const validateRegisterBody = (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) =>
-  validateAndTransformBody(pickAffiliateRegisterSchema(req.body))(req, res, next)
-
 const query = (schema: Parameters<typeof validateAndTransformQuery>[0]) =>
   validateAndTransformQuery(schema, { isList: false })
 
@@ -53,7 +49,7 @@ export const affiliatePortalMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       authenticate("affiliate", ["session", "bearer"], { allowUnregistered: true }),
       rejectReservedAffiliateCode,
-      validateRegisterBody,
+      validateAndTransformBody(PostAffiliateRegisterSchema),
     ],
   },
   // LINE-4 (spec 11 กฎ 7): identity LINE ที่ยังไม่มี affiliate ยืนยันอีเมลก่อน register — workflow ของ LINE-3b/3c

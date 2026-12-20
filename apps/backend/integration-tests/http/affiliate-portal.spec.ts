@@ -4,6 +4,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { createCustomerAccountWorkflow, createProductsWorkflow } from "@medusajs/medusa/core-flows"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
+import { registerBody } from "../helpers/affiliate-payee"
 
 process.env.STOREFRONT_URL = "https://shop.example"
 
@@ -112,7 +113,7 @@ medusaIntegrationTestRunner({
     const loginAffiliate = async (code: string, status: "pending" | "active" | "suspended") => {
       const credentials = { email: `${code}@example.com`, password: "affiliate-password" }
       const { data } = await api.post("/auth/affiliate/emailpass/register", credentials)
-      const { data: created } = await api.post("/affiliate/register", { name: code, code }, bearer(data.token))
+      const { data: created } = await api.post("/affiliate/register", registerBody(code), bearer(data.token))
       await affiliates.updateAffiliates({ id: created.affiliate.id, status })
       const { data: login } = await api.post("/auth/affiliate/emailpass", credentials)
       return { token: login.token as string, id: created.affiliate.id as string }

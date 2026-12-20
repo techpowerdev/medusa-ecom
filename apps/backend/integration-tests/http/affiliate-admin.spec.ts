@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createAdminUser } from "../helpers/admin"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
+import { registerBody } from "../helpers/affiliate-payee"
 
 jest.setTimeout(120 * 1000)
 
@@ -903,7 +904,7 @@ medusaIntegrationTestRunner({
         const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } })
         const { data: created } = await api.post(
           "/affiliate/register",
-          { name: "cal", code: "cal" },
+          registerBody("cal"),
           bearer(registered.data.token)
         )
         const calId = created.affiliate.id as string

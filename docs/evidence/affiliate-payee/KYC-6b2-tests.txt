@@ -1,0 +1,367 @@
+# KYC-6b2 — ผลทดสอบ (spec 13 กฎ 18c, AC-430) บนฐาน feature/xendit-payout c4226e30, 2026-12-20, เครื่อง builder
+
+## Red (ก่อนแก้ validator) — integration-tests/http/affiliate-auth.spec.ts
+      ✓ registers an affiliate as pending without creating a customer (516 ms)
+      ✓ logs in at /auth/affiliate/emailpass and reads /affiliate/me (583 ms)
+      ✓ returns has_payout_info for payout_info {"bank_name": "x"} as true without payout_info (AC-39) (324 ms)
+      ✓ returns has_payout_info for payout_info null as false without payout_info (AC-39) (309 ms)
+      ✓ returns has_payout_info for payout_info {} as false without payout_info (AC-39) (302 ms)
+      ✓ rejects registering twice with the same auth identity (421 ms)
+      ✓ rejects a duplicate affiliate code (383 ms)
+      ✓ rejects a reserved affiliate code and accepts a similar non-reserved code (AC-53) (230 ms)
+      ✓ rejects an email field in the register body and creates no affiliate (AC-15) (212 ms)
+      ✓ requires authentication to register an affiliate (171 ms)
+      ✕ rejects the legacy body with 400 invalid_data, creates no affiliate and binds nothing (252 ms)
+      ✓ returns 401 on /affiliate/me without a token (142 ms)
+      ✓ returns 401 on /affiliate/me for a customer token (303 ms)
+      ✓ does not let a customer token register as an affiliate (283 ms)
+    expected 400 but got 200 <body ตัดออก>
+    > 181 |           (res) => new Error(`expected 400 but got ${res.status} ${JSON.stringify(res.data)}`),
+Tests:       1 failed, 13 passed, 14 total
+
+## Green — integration http ทีละไฟล์ (--listTests = 1 ไฟล์ทุกครั้ง)
+=== integration-tests/http/affiliate-auth.spec.ts
+      ✓ registers an affiliate as pending without creating a customer (655 ms)
+      ✓ logs in at /auth/affiliate/emailpass and reads /affiliate/me (548 ms)
+      ✓ returns has_payout_info for payout_info {"bank_name": "x"} as true without payout_info (AC-39) (304 ms)
+      ✓ returns has_payout_info for payout_info null as false without payout_info (AC-39) (314 ms)
+      ✓ returns has_payout_info for payout_info {} as false without payout_info (AC-39) (345 ms)
+      ✓ rejects registering twice with the same auth identity (328 ms)
+      ✓ rejects a duplicate affiliate code (350 ms)
+      ✓ rejects a reserved affiliate code and accepts a similar non-reserved code (AC-53) (216 ms)
+      ✓ rejects an email field in the register body and creates no affiliate (AC-15) (212 ms)
+      ✓ requires authentication to register an affiliate (140 ms)
+      ✓ rejects the legacy body with 400 invalid_data, creates no affiliate and binds nothing (208 ms)
+      ✓ returns 401 on /affiliate/me without a token (132 ms)
+      ✓ returns 401 on /affiliate/me for a customer token (278 ms)
+      ✓ does not let a customer token register as an affiliate (252 ms)
+Tests:       14 passed, 14 total
+=== integration-tests/http/affiliate-register.spec.ts
+    ✓ body ใหม่ครบ → 200, name = ชื่อ นามสกุล, profile pending_review และ payee_complete = false (660 ms)
+    ✓ ขาด phone → 400 ตาม code ของกฎ และไม่เขียนใดๆ (401 ms)
+    ✓ ขาด tax_id → 400 ตาม code ของกฎ และไม่เขียนใดๆ (207 ms)
+    ✓ ขาด bank → 400 ตาม code ของกฎ และไม่เขียนใดๆ (239 ms)
+    ✓ ไม่ยอมรับข้อตกลง → 400 ตาม code ของกฎ และไม่เขียนใดๆ (561 ms)
+    ✓ version ข้อตกลงเก่า → 400 ตาม code ของกฎ และไม่เขียนใดๆ (564 ms)
+    ✓ รหัสสงวน → 400 ตาม code ของกฎ และไม่เขียนใดๆ (281 ms)
+    ✓ contact_email ว่าง → 400 ตาม code ของกฎ และไม่เขียนใดๆ (283 ms)
+    ✓ ที่อยู่ไม่ตรง dataset → 400 ตาม code ของกฎ และไม่เขียนใดๆ (252 ms)
+    ✓ terms_ip = x → 400 ตาม code ของกฎ และไม่เขียนใดๆ (314 ms)
+    ✓ account_type business → 400 ตาม code ของกฎ และไม่เขียนใดๆ (284 ms)
+    ✓ ที่อยู่ไม่ตรง dataset แต่ manual: true → 200 + address_manual = true (กฎ 24) (290 ms)
+    ✓ body ผสม name + first_name → 400 และไม่เขียนใดๆ (กฎ 18c) (245 ms)
+    ✓ body ใหม่ + name ครบทุกช่อง → 400 (ผสมสองรูปไม่ได้) (253 ms)
+Tests:       14 passed, 14 total
+=== integration-tests/http/affiliate-admin.spec.ts
+    ✓ requires an admin user (437 ms)
+      ✓ creates a draft program, lists, publishes and ends it (547 ms)
+      ✓ rejects an invalid window or rate (201 ms)
+      ✓ accepts attribution_window_days and hold_days = 36500 (AC-60) (218 ms)
+      ✓ deletes only draft programs (161 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (221 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (230 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (199 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (189 ms)
+      ✓ lists by status, approves, suspends and sets payout_info (208 ms)
+      ✓ filters by id or id[] (AC-45) (175 ms)
+      ✓ filters by q on name or email, case-insensitive (AC-21) (198 ms)
+      ✓ filters by q on code, trims q and treats % _ \ literally (AC-48) (410 ms)
+      ✓ pages affiliates with identical created_at without duplicates or gaps (317 ms)
+      ✓ filters by several statuses and orders by name across pages (AC-29) (204 ms)
+      ✓ stores account_number without dashes or spaces (227 ms)
+      ✓ rejects payout_info with 9 digits (400) and keeps the stored value (166 ms)
+      ✓ rejects payout_info with 13 digits (400) and keeps the stored value (180 ms)
+      ✓ rejects payout_info with letters (400) and keeps the stored value (162 ms)
+      ✓ rejects payout_info with an extra key (400) and keeps the stored value (162 ms)
+      ✓ rejects payout_info with a missing field (400) and keeps the stored value (149 ms)
+      ✓ rejects payout_info with a blank field after trim (400) and keeps the stored value (151 ms)
+      ✓ rejects payout_info with a non-string field (400) and keeps the stored value (212 ms)
+      ✓ clears payout_info with null (167 ms)
+      ✓ returns 409 AFFILIATE_STATUS_CHANGED when expected_status is stale and changes nothing (186 ms)
+      ✓ lets only one of two concurrent approvals with the same expected_status through (235 ms)
+      ✓ lists ledger entries filtered by affiliate and status (291 ms)
+      ✓ creates a draft payout of approved + reversed entries, then marks it paid (233 ms)
+      ✓ rolls entries back to approved when marking the payout paid fails (226 ms)
+      ✓ exposes ledger and payouts through Query (164 ms)
+      ✓ serializes concurrent payout creation so entries are paid out once (476 ms)
+      ✓ does not create a payout when the net is zero or negative (Q8) (231 ms)
+      ✓ cancels a draft payout and returns its entries to the pool (AC-19) (229 ms)
+      ✓ refuses to cancel a paid payout and leaves it unchanged (AC-19) (232 ms)
+      ✓ holds the affiliate payout lock through cancel compensation (AC-27) (1453 ms)
+      ✓ rejects cancelling a payout without an admin token (AC-27) (216 ms)
+      ✓ selects entries by rule 19 across payout rounds (AC-20) (180 ms)
+      ✓ filters payable entries in the database (rule 19) (237 ms)
+      ✓ summarizes the ledger per affiliate and status (241 ms)
+      ✓ AC-58: nets pending reversals like the portal earnings (371 ms)
+Tests:       40 passed, 40 total
+=== integration-tests/http/affiliate-attribution.spec.ts
+    ✓ AC-1: an order of ฿1,000 within an active 10% program creates a pending ฿100 entry (1108 ms)
+    ✓ AC-56: the portal estimate for ฿590 incl. 7% VAT at 10% is 55.14, the same as the real entry (1189 ms)
+    ✓ AC-2: without an active program the attribution has program_id null and no entry (799 ms)
+    ✓ AC-3: a click 10 days ago with attribution_window_days=7 is not attributed (682 ms)
+    ✓ AC-4: a collection-scoped program pays only the line in the collection (฿500 → ฿50) (744 ms)
+    ✓ AC-8: an order whose email matches the affiliate (case/spaces differ) gets no entry (832 ms)
+    ✓ AC-10: redelivering order.placed (twice concurrently, then again) keeps one attribution and one entry set (1150 ms)
+    ✓ rule 15: when creating entries fails, compensation removes the attribution so a retry can attribute (1055 ms)
+    ✓ AC-11: a forged/tampered affiliate_token creates nothing and is logged (1764 ms)
+    ✓ AC-17: an ended program inside its window gives attribution with program_id null and no entry (1037 ms)
+    ✓ an order without affiliate_token is ignored (868 ms)
+    ✓ an expired token or an affiliate that is not active creates nothing and is logged at info level (1234 ms)
+    ✓ an order canceled before order.placed is processed gets no attribution and no entry (1092 ms)
+    ✓ AC-29: attribution reads the order status only while holding affiliate-attribution:<order_id> (928 ms)
+      ✓ AC-23: with P1 (15%, 7 days) and P2 (10%, 14 days) active, a click 10 days ago is attributed to P2 at 10% (1445 ms)
+      ✓ AC-23: without an active program, a click 20 days ago is attributed with program_id null; 31 days ago is not (1227 ms)
+      ✓ AC-24: a click 6 days before order.created_at is attributed even when the event is processed 3 days late (819 ms)
+      ✓ AC-14: a share link clicked while the program is upcoming earns for an order after starts_at, not before (1353 ms)
+Tests:       18 passed, 18 total
+=== integration-tests/http/affiliate-line.spec.ts
+      ✓ LINE ส่งอีเมล → 200 อีเมลของ LINE (ตัวเล็ก) และผูก affiliate_id (445 ms)
+      ✓ `email` ใน body → 400 ไม่สร้าง affiliate (spec 05 กฎ 13) (312 ms)
+      ✓ ไม่มีอีเมล → LINE_EMAIL_NOT_VERIFIED; ยืนยันผ่าน /affiliate/line-email/{request,confirm} แล้ว → 200 อีเมลที่ยืนยัน (399 ms)
+      ✓ อีเมลซ้ำ affiliate emailpass เดิม → LINE_EMAIL_ACCOUNT_EXISTS ไม่สร้าง ไม่ auto-link (Q-R60-2) (363 ms)
+      ✓ /affiliate/line-email/* ไม่มี token หรือ token customer → 401 (spec 05 กฎ 18, กฎ 20d) (295 ms)
+      ✓ อีเมลที่ยืนยันตอนสมัคร customer ใช้สมัคร affiliate ได้โดยไม่ขอรหัสใหม่; token แยก actor (991 ms)
+      ✓ (1) ยิงพร้อมกัน 2 สายด้วย token เดียวกัน → 200 หนึ่งสาย อีกสาย 400 invalid_data; affiliate 1 แถวและ key ตรงกับแถวนั้น (501 ms)
+      ✓ (2) identity ที่มี customer_id แล้ว → 200 และ customer_id ค่าเดิมยังอยู่ (284 ms)
+      ✓ (3) test ถือ lock `auth-link:<identity>` → 400 LINE_LINK_BUSY (≥ 4.5 วิ) ไม่สร้าง affiliate; ปล่อยแล้ว token เดิม → 200 (5401 ms)
+Tests:       9 passed, 9 total
+=== integration-tests/http/affiliate-portal.spec.ts
+      ✓ returns 401 without a token (312 ms)
+      ✓ returns 401 without a token when the path differs only in case (379 ms)
+      ✓ returns 401 for a customer token (320 ms)
+      ✓ pending reaches only /affiliate/me (429 ms)
+      ✓ suspended reads me, earnings and payouts but not programs or products (344 ms)
+      ✓ active reaches every portal route (302 ms)
+      ✓ AC-13: an upcoming program lists its collection's products; draft programs never show (329 ms)
+      ✓ rule 16 / Q2: active scope is the union of variants, collections and direct categories (347 ms)
+      ✓ pages through unique products ordered by their program's starts_at (435 ms)
+      ✓ AC-34: one card per product with the rate it really earns (rule 29) (357 ms)
+      ✓ AC-34: variants earning different rates show the highest with rate_varies (291 ms)
+      ✓ rejects an unknown status (275 ms)
+      ✓ lists published programs that are active or upcoming with their state (308 ms)
+      ✓ pages programs and payouts with limit/offset (325 ms)
+      ✓ returns only the caller's earnings totals by status within [from, to) and own payouts (565 ms)
+      ✓ AC-57: nets reversals of still-pending lines into pending and keeps the grand total (420 ms)
+Tests:       16 passed, 16 total
+=== integration-tests/http/affiliate-program-product-ids.spec.ts
+    ✓ AC-275: a variant added after saving the program earns commission and shows on the portal; other products do not (2020 ms)
+      ✓ (1) creates a program with existing product_ids and returns them (405 ms)
+      ✓ (2) rejects an unknown product id with 400 invalid_data and creates nothing (662 ms)
+      ✓ (3) rejects an update that adds an unknown id and keeps the stored scope (241 ms)
+      ✓ (4) rejects duplicate ids with 400 invalid_data (209 ms)
+      ✓ (4) rejects an empty string with 400 invalid_data (206 ms)
+      ✓ (5) a soft-deleted product fails a new program but an update keeping it passes (rule 54c) (280 ms)
+      ✓ (6) accepts all 1100 ids, finds an unknown id in the second batch and rejects 10,000 unknown ids with 400 (2976 ms)
+      ✓ AC-275: the portal lists all 1100 products of a product_ids program, batched over 1,000 (8640 ms)
+Tests:       9 passed, 9 total
+=== integration-tests/http/affiliate-program-scope-replace.spec.ts
+    ✓ AC-391 (1) all → product_ids: stored scope is replaced and a product outside product_ids earns 0 (2174 ms)
+    ✓ AC-391 (2) product_ids + category_ids → all: old keys do not linger (545 ms)
+    ✓ AC-391 (3) product_ids → variant_ids: the stored scope equals what was sent (280 ms)
+    ✓ AC-391 (4) an update without scope keeps the stored scope (353 ms)
+    ✓ AC-391 (5) compensation restores the previous scope as a whole (308 ms)
+Tests:       5 passed, 5 total
+=== integration-tests/http/core-80-normalize-email.spec.ts
+      ✓ stores the identity in lowercase and logs in with any casing (708 ms)
+      ✓ rejects a second register that differs only by casing (688 ms)
+      ✓ resets the password through a mixed-case identifier (441 ms)
+      ✓ creates the store customer with a lowercase email (291 ms)
+      ✓ lowercases the email on create and update without touching other fields (161 ms)
+      ✓ stores the identity and affiliate in lowercase and logs in with any casing (317 ms)
+      ✓ keeps the admin identity as sent (191 ms)
+Tests:       7 passed, 7 total
+=== integration-tests/http/core-81-lowercase-emails.spec.ts
+      ✓ prints the rows without writing, applies through the workflow, then finds nothing (3834 ms)
+      ✓ converts affiliate identities but never admin identities (Q-C13 = ก) (16608 ms)
+      ✓ stops with a non-zero exit and changes nothing under each unique index (6177 ms)
+      ✓ counts them when checking collisions without converting them (4646 ms)
+      ✓ provider_identities: rethrows without the email (4782 ms)
+      ✓ customers: rethrows without the email (2778 ms)
+      ✓ restores every original value when the second step fails (1749 ms)
+Tests:       7 passed, 7 total
+=== integration-tests/http/line-link.spec.ts
+    ✓ กฎ 20d: token customer ใช้ /affiliate/me/line ไม่ได้ และ token affiliate ใช้ /store/customers/me/line ไม่ได้ (401) (584 ms)
+    ✓ กฎ 20 / D3: LINE เดียวผูกทั้ง customer และ affiliate ได้ (identity เดียว key แยก) (568 ms)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (2915 ms)
+      ✓ emailpass เชื่อม → 200 แล้ว POST /auth/<actor>/line ได้ actor นี้, GET = { linked: true, password_login: true } (12554 ms)
+      ✓ verify ปฏิเสธ → 400 LINE_ID_TOKEN_INVALID ไม่ผูก (4399 ms)
+      ✓ LINE ผูก actor อื่นแล้ว หรือ actor มี LINE อยู่แล้ว → 400 LINE_ALREADY_LINKED (3850 ms)
+      ✓ สอง request พร้อมกัน (LINE สองคน actor เดียว) → 200 หนึ่ง 400 หนึ่ง (5158 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ใหม่) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (2113 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ที่มี identity แล้ว) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (2575 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock (6971 ms)
+      ✓ LINE-N1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (8369 ms)
+      ✓ LINE-N1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (6504 ms)
+      ✓ LINE-N1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (4247 ms)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (1863 ms)
+      ✓ emailpass เชื่อม → 200 แล้ว POST /auth/<actor>/line ได้ actor นี้, GET = { linked: true, password_login: true } (1313 ms)
+      ✓ verify ปฏิเสธ → 400 LINE_ID_TOKEN_INVALID ไม่ผูก (748 ms)
+      ✓ LINE ผูก actor อื่นแล้ว หรือ actor มี LINE อยู่แล้ว → 400 LINE_ALREADY_LINKED (1528 ms)
+      ✓ สอง request พร้อมกัน (LINE สองคน actor เดียว) → 200 หนึ่ง 400 หนึ่ง (1065 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ใหม่) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (826 ms)
+      ✓ LINE-N2: id_token เดียวกันพร้อมกัน 3 ครั้ง (LINE ที่มี identity แล้ว) → 200 หนึ่ง ที่เหลือ LINE_ALREADY_LINKED/LINE_LINK_BUSY (1350 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY (ไม่ใช่ 500) และไม่ค้าง lock (5516 ms)
+      ✓ LINE-N1: provider รอ lock `auth-link:<identity>` หมดเวลา → 400 LINE_LINK_BUSY (ไม่ใช่ LINE_ID_TOKEN_INVALID) ไม่ผูก (5400 ms)
+      ✓ LINE-N1: ถือ `auth-link:<identity>` ไม่ได้จนหมดเวลา → 400 LINE_LINK_BUSY และ `auth-link:<actor>` ที่ได้มาแล้วถูกปล่อย (5488 ms)
+      ✓ LINE-N1: step หลังตั้ง `<actor>_id` ล้ม → compensation ลบ key ออกจาก DB จริง แล้วเชื่อมใหม่ได้ (361 ms)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (170 ms)
+      ✓ emailpass + LINE → DELETE 200 ลบ key ของ actor นี้ คง key ของ actor อื่นบน identity เดียวกัน, login LINE ได้ actor_id ว่าง, เชื่อมใหม่ 200 (603 ms)
+      ✓ LINE อย่างเดียว → 400 LINE_UNLINK_LAST_METHOD ยังเชื่อมอยู่, password_login = false (394 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY ยังเชื่อมอยู่ และไม่ค้าง lock (5647 ms)
+      ✓ ไม่มี token → 401 (ไม่มี guest) (225 ms)
+      ✓ emailpass + LINE → DELETE 200 ลบ key ของ actor นี้ คง key ของ actor อื่นบน identity เดียวกัน, login LINE ได้ actor_id ว่าง, เชื่อมใหม่ 200 (568 ms)
+      ✓ LINE อย่างเดียว → 400 LINE_UNLINK_LAST_METHOD ยังเชื่อมอยู่, password_login = false (418 ms)
+      ✓ รอ lock `auth-link:<actor>:<id>` เกิน 5 วิ → 400 LINE_LINK_BUSY ยังเชื่อมอยู่ และไม่ค้าง lock (5491 ms)
+Tests:       32 passed, 32 total
+=== integration-tests/http/line-signup-lock.spec.ts
+      ✓ (1) test ถือ lock → 400 LINE_LINK_BUSY ≥ 4.5 วิ ไม่มี customer; ปล่อยแล้ว → 200 (5451 ms)
+      ✓ (2) ปล่อย lock ภายใน 1 วิหลัง response ทุกแบบ — 200, duplicate_error, 401 unauthorized (1536 ms)
+      ✓ (3) identity LINE ไม่มีอีเมล + test ถือ lock → 400 LINE_EMAIL_NOT_VERIFIED < 2 วิ (ไม่รอ lock) (364 ms)
+      ✓ (4) identity emailpass อย่างเดียว + test ถือ lock ของ identity นั้น → 200 < 2 วิ (ไม่ lock) (300 ms)
+      ✓ 10 รอบ: ทั้งสองสาย 200 และ app_metadata มีทั้ง customer_id และ affiliate_id (689 ms)
+Tests:       5 passed, 5 total
+
+## unit backend (pnpm --filter backend test:unit)
+Test Suites: 185 passed, 185 total
+Tests:       3857 passed, 3857 total
+
+## e2e chromium (build production backend :9751 + storefront build :8751, LINE/Xendit จำลอง; ไม่มี key Stripe → 2 skipped)
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create campaign (mock สำเร็จ — แคมเปญลบผ่าน API ไม่ได้) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create partner (backend จริง — ADM-B1) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create payout (mock สำเร็จ — payout จริงต้องมี commission entry ใหม่ทุกครั้ง) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create pool บนหน้า variant (mock สำเร็จ — pool จริงสร้างได้ครั้งเดียวต่อ variant) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:315:7 › AC-44: Create program (backend จริง) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:423:7 › AC-53: Create partner (backend จริง — ADM-B1) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:423:7 › AC-53: Create payout (mock สำเร็จ — payout จริงต้องมี commission entry ใหม่ทุกครั้ง) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:423:7 › AC-53: Create pool บนหน้า variant (mock สำเร็จ — pool จริงสร้างได้ครั้งเดียวต่อ variant) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:423:7 › AC-53: Create program (backend จริง) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:500:5 › AC-44: Create pool group (ปุ่มบนหน้าแคมเปญ ไม่มี modal) — ดับเบิลคลิกเว้น 100ms = POST 1 ครั้ง; 500 แล้วกดใหม่ได้; คลิกแยกครั้งใหม่สร้างได้
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:543:5 › AC-51 (b): Create pool group — กด Enter ค้าง (keydown repeat) = POST 1 ครั้ง; คลิกแยก 2 ครั้งหลัง response = 2 group
+✓ [chromium] › e2e/admin-create-double-submit.spec.ts:590:5 › AC-44: Import codes (หน้า pool) — ดับเบิลคลิกเว้น 100ms = POST 1 ครั้ง; 500 แล้วกดใหม่ได้; เลือกไฟล์ใหม่ import ได้
+✓ [chromium] › e2e/admin-i18n-affiliate.spec.ts:108:7 › lng=en › AC-11: element เดียวกันเป็นค่า en (ข้อความเดิม) ไม่มีอักษรไทย
+✓ [chromium] › e2e/admin-i18n-affiliate.spec.ts:94:7 › lng=th › AC-11: เมนู/แท็บ/heading/error ฟอร์มโปรแกรม/menuitem Approve เป็นค่า th ของ ecom-affiliate
+✓ [chromium] › e2e/admin-row-menu-escape.spec.ts:103:5 › AC-38: affiliate programs — Escape ครั้งเดียวปิดเมนูต่อแถว
+✓ [chromium] › e2e/admin-row-menu-escape.spec.ts:130:5 › AC-38: affiliate affiliates — Escape ครั้งเดียวปิดเมนูต่อแถว
+✓ [chromium] › e2e/admin-row-menu-escape.spec.ts:143:5 › AC-38: affiliate payouts — Escape ครั้งเดียวปิดเมนูต่อแถว
+✓ [chromium] › e2e/admin-row-menu-escape.spec.ts:69:5 › AC-38: e-voucher partners — Escape ครั้งเดียวปิดเมนูต่อแถว
+✓ [chromium] › e2e/admin-row-menu-escape.spec.ts:93:5 › AC-38: e-voucher codes — Escape ครั้งเดียวปิดเมนูต่อแถว
+✓ [chromium] › e2e/admin-row-menu-return-focus.spec.ts:129:5 › AC-52: payouts — Mark paid จากเมนู … ปิดด้วย Keep as draft / Escape → focus ที่ปุ่ม … ของแถว; ยืนยันสำเร็จ → แถว paid ไม่มีปุ่ม … (กฎ 10)
+✓ [chromium] › e2e/admin-row-menu-return-focus.spec.ts:38:5 › AC-52: partners — Edit จากเมนู … ปิดด้วย Cancel / Escape / Save สำเร็จ → focus ที่ปุ่ม … ของแถว
+✓ [chromium] › e2e/admin-row-menu-return-focus.spec.ts:88:5 › AC-52: affiliates — Payout info จากเมนู … ปิดด้วย Escape (Drawer ไม่มีปุ่ม Cancel) / Save สำเร็จ → focus ที่ปุ่ม … ของแถว
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:224:5 › AC-40a: e-voucher partners — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:240:5 › AC-40a: affiliate programs — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:300:7 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › AC-42a1: payouts 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", ปุ่ม … ในจอ
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:325:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: programs — ชื่อยาว ≤ 250px, ปุ่ม … ในจอ
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:341:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: affiliates — ชื่อและอีเมลยาว ≤ 250px, ปุ่ม … ในจอ
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:356:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: payouts — Affiliate และ Reference ยาว ≤ 250px, ปุ่ม … ในจอ
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:377:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: e-voucher partners (regression) — ชื่อและ support contact ยาว ≤ 250px, ปุ่ม … ในจอ
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:442:7 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › AC-43a1: Ledger 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", เห็น Status
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:465:9 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-43a2: Ledger 1920 — คอลัมน์ Affiliate ≤ 250px, เห็น Status
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:572:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1280×800 › AC-46: payouts 1280 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:572:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1440×900 › AC-46: payouts 1440 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:594:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1280×800 › AC-50: payouts 1280 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:594:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1440×900 › AC-50: payouts 1440 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม
+✓ [chromium] › e2e/admin-table-long-text.spec.ts:594:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1920×1080 › AC-50: payouts 1920 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม
+✓ [chromium] › e2e/af-28-profile-link.spec.ts:19:5 › AC-61: ลิงก์แนะนำใน Profile ขึ้นต้นด้วย origin ของหน้า + /<countryCode>/r/<code> และคัดลอกได้ค่าเดียวกัน
+✓ [chromium] › e2e/affiliate-admin-affiliates.spec.ts:163:7 › AF-15 › AC-46: แท็บอื่นระงับ affiliate แล้วหน้าเดิมกด approve → 409 → toast และแถวแสดง suspended หลัง refetch
+✓ [chromium] › e2e/affiliate-admin-affiliates.spec.ts:44:5 › AC-43: approve ยิงครั้งเดียว, suspend ผ่าน prompt, reactivate และบันทึก/ล้างข้อมูลรับเงิน
+✓ [chromium] › e2e/affiliate-admin-names.spec.ts:31:5 › AC-45: Ledger/Payouts แสดงชื่อและอีเมลของ affiliate ด้วย request id[] 1 ครั้งต่อหน้า
+✓ [chromium] › e2e/affiliate-admin-payout-create.spec.ts:54:5 › AC-44: ฟอร์มสร้าง payout ค่าเริ่มต้นเดือนก่อน, dblclick ยิง POST ครั้งเดียว, ไม่มี entry → toast, mark paid พร้อม/ไม่พร้อม reference
+✓ [chromium] › e2e/affiliate-admin-payouts.spec.ts:29:5 › AC-26: เฉพาะ payout draft มีปุ่มยกเลิก, ยกเลิกกล่องยืนยันไม่ยิง request, ยืนยันแล้วยิง DELETE ครั้งเดียว
+✓ [chromium] › e2e/affiliate-admin-row-actions.spec.ts:116:5 › AC-13: Cancel ของ payout กำลังส่ง → เปิดเมนูแถวเดียวกัน menuitem Mark paid disabled จนการยกเลิกจบ
+✓ [chromium] › e2e/affiliate-admin-row-actions.spec.ts:198:5 › AC-13: Delete โปรแกรม draft — คลิกซ้ำใน tick เดียวได้ prompt เดียว, ระหว่าง DELETE ค้าง Edit/Delete disabled, DELETE 1 ครั้ง
+✓ [chromium] › e2e/affiliate-admin-row-actions.spec.ts:56:5 › AC-13: menuitem Approve กดซ้ำระหว่างรอ response → POST 1 ครั้ง และ badge เป็น active โดยไม่ reload
+✓ [chromium] › e2e/affiliate-admin-search.spec.ts:115:7 › ADM-43 › AC-48: แท็บ Affiliates อยู่ใน URL คงหลัง reload และค้นด้วย code ได้; tab ผิด → Programs
+✓ [chromium] › e2e/affiliate-admin-search.spec.ts:26:5 › AC-45: ค้นหาชื่อ affiliate → q ไปที่ API, เหลือ 1 แถว, อยู่ใน URL และคงหลัง reload; ล้างช่อง → แถวกลับ
+✓ [chromium] › e2e/affiliate-admin-tables.spec.ts:32:5 › AC-11: Ledger แสดง ฿1,234.50, แบ่งหน้าใน URL ต่อแท็บ และดึงชื่อ 1 request ต่อหน้า
+✓ [chromium] › e2e/affiliate-header-overflow.spec.ts:113:9 › AC-52 ที่ 375×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 375
+✓ [chromium] › e2e/affiliate-header-overflow.spec.ts:113:9 › AC-52 ที่ 639×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 639
+✓ [chromium] › e2e/affiliate-header-overflow.spec.ts:147:7 › AC-52 ที่ 1280×800 › AC-52: ที่ 1280 ชื่อสั้นและรหัสสั้นอยู่แถวเดียวกับปุ่มออกจากระบบ (หน้าตาเดิม)
+✓ [chromium] › e2e/affiliate-header-overflow.spec.ts:34:9 › AC-51 ที่ 375×812 › AC-51: ชื่อละตินยาว 76 ตัว → ทุกหน้าของ portal ไม่ล้นที่ 375
+✓ [chromium] › e2e/affiliate-header-overflow.spec.ts:34:9 › AC-51 ที่ 639×812 › AC-51: ชื่อละตินยาว 76 ตัว → ทุกหน้าของ portal ไม่ล้นที่ 639
+✓ [chromium] › e2e/affiliate-header-overflow.spec.ts:66:5 › AC-51: ที่ 1280 ชื่อสั้นอยู่แถวเดียวกับปุ่มออกจากระบบ
+✓ [chromium] › e2e/affiliate-last-click.spec.ts:22:5 › AF-3b: click Ann → add to cart → click Bob → checkout ทันที → order เป็นของ Bob (AC-21)
+✓ [chromium] › e2e/affiliate-portal-pages.spec.ts:172:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้
+✓ [chromium] › e2e/affiliate-portal-pages.spec.ts:68:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile
+✓ [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย −
+✓ [chromium] › e2e/affiliate-portal.spec.ts:171:5 › AF-8a: สมัคร affiliate ผ่าน portal → สถานะรออนุมัติ ยังไม่เห็นสินค้า
+✓ [chromium] › e2e/affiliate-portal.spec.ts:202:5 › AF-21: สมัครด้วยรหัสคำสงวน → ข้อความไทย แก้รหัสแล้วสมัครซ้ำด้วยอีเมลเดิมสำเร็จ (AC-53)
+✓ [chromium] › e2e/affiliate-portal.spec.ts:231:5 › AF-8a: customer ที่ยังไม่สมัครแอฟฟิลิเอต login portal → ข้อความไทย ไม่ตั้ง session (review #135)
+✓ [chromium] › e2e/affiliate-portal.spec.ts:254:5 › AF-8a: affiliate ที่ถูกระงับ → ข้อความระงับ ไม่เห็นสินค้า (Q6)
+✓ [chromium] › e2e/affiliate-portal.spec.ts:285:9 › AF-22 1280×800 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54)
+✓ [chromium] › e2e/affiliate-portal.spec.ts:285:9 › AF-22 375×812 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54)
+✓ [chromium] › e2e/affiliate-portal.spec.ts:320:9 › AF-22 1280×800 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54)
+✓ [chromium] › e2e/affiliate-portal.spec.ts:320:9 › AF-22 375×812 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54)
+✓ [chromium] › e2e/affiliate-portal.spec.ts:76:5 › AF-8a: login → แท็บได้ค่าคอมตอนนี้/เร็วๆ นี้ การ์ดเดียวต่อสินค้า และแชร์ลิงก์ (AC-9, AC-35)
+✓ [chromium] › e2e/affiliate-profile-overflow.spec.ts:31:7 › AC-50 ที่ 375×812 › AC-50: อีเมลยาวไม่มีช่องว่าง → ไม่มี scroll แนวนอน และอีเมลอยู่ในจอครบ
+✓ [chromium] › e2e/affiliate-profile-overflow.spec.ts:52:5 › AC-50: ที่ 1280 ป้ายอีเมล (<dt>) กับค่า (affiliate-profile-email) ยังอยู่แถวเดียวกัน
+✓ [chromium] › e2e/affiliate-tracking.spec.ts:18:5 › AF-2: คลิกลิงก์ affiliate → cookie aff → เพิ่มสินค้าลง cart → metadata.affiliate_token = ค่า cookie
+✓ [chromium] › e2e/core-73-register-existing-email.spec.ts:25:5 › AC-172: สมัครด้วยอีเมลที่มีบัญชีแล้ว → ไม่ login ให้ แสดงอีเมลนี้มีบัญชีแล้ว + ลิงก์เข้าสู่ระบบ
+✓ [chromium] › e2e/core-73-register-existing-email.spec.ts:71:5 › AC-172 (regression): อีเมลของบัญชี affiliate ที่ยังไม่มี customer → สมัครเป็นลูกค้าได้ตามเดิม
+✓ [chromium] › e2e/core-73-register-existing-email.spec.ts:88:5 › AC-172 (F-1): อีเมลตัวพิมพ์ใหญ่ของบัญชีเดิม → สมัครไม่ได้ (อีเมลนี้มีบัญชีแล้ว) และ login เข้าบัญชีเดิมได้
+✓ [chromium] › e2e/kyc-7a-admin-payee.spec.ts:77:5 › AC-424: menuitem Payee profile → drawer อ่านอย่างเดียว เลขบัญชีเต็ม, tax id 4 ตัวท้าย, ป้ายที่อยู่กรอกเอง, เอกสารเปิดผ่าน route stream
+✓ [chromium] › e2e/line-8a-portal.spec.ts:151:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อว่าง ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending + body ใหม่
+✓ [chromium] › e2e/line-8a-portal.spec.ts:211:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ฟอร์มสมัคร (ชื่อว่าง) → pending
+✓ [chromium] › e2e/line-8a-portal.spec.ts:246:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+✓ [chromium] › e2e/line-8a-portal.spec.ts:260:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+✓ [chromium] › e2e/line-8a-portal.spec.ts:293:5 › หน้า LINE ของ portal + intent=link: เชื่อมกับ affiliate (ไม่ใช่ customer ของ session ร้าน); ไม่มี session portal → login portal ไม่โหลด LIFF
+✓ [chromium] › e2e/line-8a-portal.spec.ts:349:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว
+✓ [chromium] › e2e/line-8a-portal.spec.ts:376:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+✓ [chromium] › e2e/line-8a-portal.spec.ts:403:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
+✓ [chromium] › e2e/line-8a-portal.spec.ts:454:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+✓ [chromium] › e2e/line-8a-portal.spec.ts:474:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+✓ [chromium] › e2e/line-8a-portal.spec.ts:498:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+✓ [chromium] › e2e/line-8a-portal.spec.ts:525:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ALREADY_LINKED → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม
+✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ID_TOKEN_INVALID → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม
+✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:208:5 › กฎ 20: LINE ที่ผูก customer อยู่แล้วเชื่อมกับ affiliate ได้ (actor คนละชนิดบน identity เดียว) — customer ไม่ถูกแตะ
+✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:235:5 › ไม่มี session portal: หน้า LINE ของ portal intent=link → login portal (ไม่เรียก LIFF) แล้วกลับมาเชื่อมได้
+✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:264:5 › AC-341: affiliate ที่ใช้ LINE อย่างเดียว → affiliate-line-unlink-blocked ไม่มีปุ่มยกเลิก
+✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:347:5 › ปุ่ม LINE ทุกจุด (ร้าน/portal × ล็อกอิน/เชื่อม) หน้าตาเท่าเดิม
+✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:90:7 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อม (intent=link) → เชื่อมแล้ว + scope note → ออกจากระบบ → login LINE ของ portal ได้บัญชีเดิม → ยกเลิก + ยืนยัน → ยกเลิกแล้ว
+✓ [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (1280px)
+✓ [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (375px)
+✓ [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+✓ [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+- [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+- [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+✓ [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+✓ [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 1280: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+✓ [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 390: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+✓ [chromium] › e2e/sfui-25a-manual-findings.spec.ts:106:5 › AC-81: portal affiliate ที่ 390/375 ปุ่มออกจากระบบตรงขอบชื่อ และเมนู 5 รายการบรรทัดเดียว; 1280 หัวแถวเดียว
+✓ [chromium] › e2e/sfui-25a-manual-findings.spec.ts:33:5 › AC-78: /th/account กล่องมีคำถาม? ชิดซ้ายแนวเนื้อหาที่ 390/375; 1280 คงแถวเดิม
+✓ [chromium] › e2e/sfui-25a-manual-findings.spec.ts:57:5 › AC-79: Enter ใน search drawer → /th/search?q= และ drawer ปิด; คำว่าง → ไม่ไปไหน
+✓ [chromium] › e2e/sfui-25a-manual-findings.spec.ts:78:5 › AC-80: /th/g/<token> ของแคมเปญ max_units_per_person=2 → ตัวเลือกจำนวน 2 ตัว และเพิ่มครบ 2 ชิ้นแล้วปุ่มเพิ่ม disabled
+✓ [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:112:5 › AC-443 (1): ไม่มี JS — ลิงก์สมัครจากหน้า login เปิด /th/affiliate/register ที่แสดง affiliate-register-js-required
+✓ [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:146:7 › AC-443 (3): มี JS › หน้าสมัครหลังฟอร์ม hydrate → affiliate-register-js-required = 0
+✓ [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:52:5 › AC-289 (1): login ถูกต้องแบบไม่มี JS → เข้า portal
+✓ [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:76:5 › AC-289 (2): รหัสผ่านผิดแบบไม่มี JS → affiliate-login-error, อีเมลคงค่า, รหัสผ่านว่าง, ฟอร์มสมัครไม่มี error
+✓ [chromium] › e2e/sfui-9e-font.spec.ts:37:5 › AC-21: หน้ากลุ่ม /g/<token> คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+✓ [chromium] › e2e/sfui-9e-font.spec.ts:55:5 › AC-21: คำสั่งซื้อแบบกลุ่มในหน้า account คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+✓ [chromium] › e2e/sfui-9e-font.spec.ts:69:5 › AC-21: affiliate portal (login, earnings) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+✓ [chromium] › e2e/sfui-9e-font.spec.ts:89:5 › AC-21: หน้าบัตรกำนัล (ยังไม่มีรายการ) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+✓ [chromium] › e2e/xp-8a-payout-settings.spec.ts:159:5 › AC-385/AC-427: drawer ข้อมูลรับเงิน — bank code ไม่มีช่องประเภทบัญชี, เลขผิดไม่ส่ง, แก้แล้วแทนที่ทั้งก้อน
+✓ [chromium] › e2e/xp-8a-payout-settings.spec.ts:48:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n
+✓ [chromium] › e2e/xp-8b-payout-approve.spec.ts:142:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload
+✓ [chromium] › e2e/xp-8b-payout-approve.spec.ts:244:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request
+✓ [chromium] › e2e/xp-8b-payout-approve.spec.ts:281:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested
+✓ [chromium] › e2e/xp-8b-payout-approve.spec.ts:331:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested
+✓ [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+✓ [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+✓ [chromium] › e2e/xp-9-portal-withdraw.spec.ts:177:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+✓ [chromium] › e2e/xp-9-portal-withdraw.spec.ts:271:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง
+✓ [chromium] › e2e/xp-9-portal-withdraw.spec.ts:359:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม
+✓ [chromium] › e2e/xp-9-portal-withdraw.spec.ts:394:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี
+✓ [chromium] › e2e/xp-9-portal-withdraw.spec.ts:419:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ
+รวม: 125 passed, 2 skipped (Stripe — ไม่มี key ในเครื่อง; CI รัน), 0 failed (3.1m, 33 ไฟล์)
+
+## static e2e unit (pnpm --filter storefront test:e2e:unit)
+  378 passed (3.8s)
+
+## lint/typecheck
+pnpm --filter backend lint: 0 errors; pnpm --filter backend typecheck: ผ่าน; pnpm --filter storefront lint: 0 errors; typecheck: ผ่าน
+
+## static AC-430: `name:` ใน body ของ /affiliate/register (grep apps/backend/integration-tests apps/storefront/e2e) — เหลือเฉพาะ test ที่คาด 400
+apps/backend/integration-tests/http/affiliate-auth.spec.ts:180: const result = await api.post("/affiliate/register", { name: "Ann", code: "ann" }, bearer(data.token)).then(
+apps/backend/integration-tests/http/affiliate-register.spec.ts:151: const res = await post("/affiliate/register", { name: "Ann", code: "payee-ann", first_name: "ทดสอบ" }, token)
+apps/backend/integration-tests/http/affiliate-register.spec.ts:161: const res = await post("/affiliate/register", { name: "Ann", code: "payee-ann", ...payeeBody() }, token)
