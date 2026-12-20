@@ -221,6 +221,33 @@ describe("validateApprovableWithdrawal (validateApprovableStep)", () => {
     expect(service.listAffiliatePayeeProfiles).not.toHaveBeenCalled()
   })
 
+  // review #917 (KYC-N1): bank_code ที่ routingOf ของ toXenditPayoutRequest ปฏิเสธ ตรวจใต้ lock ก่อน mark processing เช่นเดียวกับ recipient
+  it.each([
+    ["bank_code ไม่อยู่ในรายการ", { bank_code: "TH_NOPE" }],
+    ["bank_code null", { bank_code: null }],
+  ])("destination ธนาคาร %s → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile", async (_label, patch) => {
+    service.retrieveAffiliatePayout.mockResolvedValue(payout("100", { ...BANK, ...patch }))
+    await expect(run()).rejects.toMatchObject({
+      type: "invalid_data",
+      code: "XENDIT_PAYOUT_REJECTED",
+      message: "Xendit rejected the payout: invalid_request",
+    })
+    expect(service.listAffiliatePayeeProfiles).not.toHaveBeenCalled()
+  })
+
+  // review #917: error ที่ไม่ใช่ XenditPayoutError (bug/ข้อมูลผิดรูป) ไม่ถูกกลืนเป็น invalid_request — throw ต่อ
+  it("ตรวจ snapshot แล้วเจอ error ชนิดอื่น → throw error นั้นต่อ (ไม่แปลงเป็น XENDIT_PAYOUT_REJECTED)", async () => {
+    const destination = { ...BANK }
+    Object.defineProperty(destination, "recipient", {
+      enumerable: true,
+      get() {
+        throw new TypeError("unexpected snapshot read")
+      },
+    })
+    service.retrieveAffiliatePayout.mockResolvedValue(payout("100", destination))
+    await expect(run()).rejects.toThrow(TypeError)
+  })
+
   it("AC-421 ไม่มี destination + profile ครบ verified → snapshot = บัญชีจาก profile + recipient (กฎ 9)", async () => {
     service.retrieveAffiliatePayout.mockResolvedValue(payout("515", null))
     const res = await run()
