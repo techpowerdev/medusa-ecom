@@ -75,6 +75,22 @@ describe("redactPii (OPS-33, AC-48a)", () => {
     expect(redactPii('{"name":"O\\"Brien","phone":null}')).toBe('{"name":"[REDACTED]","phone":null}')
   })
 
+  // spec 13 กฎ 13 (KYC-2, AC-418): key ของข้อมูลผู้รับเงิน/เอกสาร — ค่าปลอม
+  it.each([
+    "tax_id",
+    "contact_email",
+    "address_line",
+    "bank_account_number",
+    "account_number",
+    "content_base64",
+    "terms_ip",
+    "terms_user_agent",
+  ])("key ของ payee profile %s ถูก redact (JSON, inspect, redactValue)", (key) => {
+    expect(redactPii(`{"${key}":"secret-value-x","id":"affpayee_1"}`)).toBe(`{"${key}":"[REDACTED]","id":"affpayee_1"}`)
+    expect(redactPii(`{ ${key}: 'secret-value-x', id: 'affpayee_1' }`)).toBe(`{ ${key}: '[REDACTED]', id: 'affpayee_1' }`)
+    expect(redactValue({ [key]: "secret-value-x", id: "affpayee_1" })).toEqual({ [key]: "[REDACTED]", id: "affpayee_1" })
+  })
+
   it("key ที่ลงท้ายเหมือนกันแต่ไม่อยู่ในรายการไม่ถูกแตะ", () => {
     expect(redactPii('{"product_name":"T-Shirt","cityscape":"x"}')).toBe('{"product_name":"T-Shirt","cityscape":"x"}')
   })

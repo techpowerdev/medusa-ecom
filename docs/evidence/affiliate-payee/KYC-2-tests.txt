@@ -1,0 +1,111 @@
+# KYC-2 (spec 13 AC-418) — model AffiliatePayeeProfile + validator/normalize + getPayeeMissing + redactPii (2026-12-20, feat/KYC-2-payee-profile-model)
+# ข้อมูลทดสอบปลอมทั้งหมด (เลขผู้เสียภาษีสร้างจาก checksum ใน test, ชื่อ/อีเมลสังเคราะห์) — ไม่มี PII จริง
+
+## Red 1 — unit ก่อนมี utils/payee-profile.ts และก่อนเพิ่ม key ของ redactPii
+FAIL src/modules/affiliate/utils/__tests__/payee-profile.unit.spec.ts
+    Cannot find module '../payee-profile' from 'src/modules/affiliate/utils/__tests__/payee-profile.unit.spec.ts'
+FAIL src/lib/__tests__/redact-pii.unit.spec.ts (5.718 s)
+Test Suites: 2 failed, 2 total
+Tests:       8 failed, 514 passed, 522 total
+
+## Red 2 — integration modules: มี model แต่ยังไม่มี key ใน MedusaService/migration
+FAIL src/modules/affiliate/__tests__/payee-profile.spec.ts
+    ✕ query.graph entity affiliate_payee_profile คืนแถวพร้อมค่าเริ่มต้น (631 ms)
+    ✕ แถวที่สองของ affiliate_id เดิม → error unique (308 ms)
+    TypeError: service.createAffiliatePayeeProfiles is not a function
+    TypeError: service.createAffiliatePayeeProfiles is not a function
+Test Suites: 1 failed, 1 total
+Tests:       2 failed, 2 total
+
+## Red 3 — integration http (query.graph): ถอด key AffiliatePayeeProfile ออกจาก MedusaService ชั่วคราว
+    ✕ query.graph entity affiliate_payee_profile คืนแถว (ค่าเริ่มต้น pending_review, address_manual false) (184 ms)
+    TypeError: service.createAffiliatePayeeProfiles is not a function
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 1 total
+
+## Green — unit utils/__tests__/payee-profile.unit.spec.ts (verbose)
+PASS src/modules/affiliate/utils/__tests__/payee-profile.unit.spec.ts
+  normalizeThaiPhone (กฎ 2)
+    ✓ มือถือรูปแบบที่รับ (#0) → รูป E.164 เดียวกัน (1 ms)
+    ✓ มือถือรูปแบบที่รับ (#1) → รูป E.164 เดียวกัน
+    ✓ มือถือรูปแบบที่รับ (#2) → รูป E.164 เดียวกัน
+    ✓ มือถือรูปแบบที่รับ (#3) → รูป E.164 เดียวกัน
+    ✓ เบอร์บ้าน 02 → +66 + 8 หลัก
+    ✓ รูปแบบผิด: สั้นเกิน → null
+    ✓ รูปแบบผิด: +66 ตามด้วย 0 → null
+    ✓ รูปแบบผิด: ยาวเกิน → null
+    ✓ รูปแบบผิด: มีตัวอักษร → null
+    ✓ รูปแบบผิด: ว่าง → null
+  normalizePayeeProfileInput (กฎ 1–5)
+    ✓ ครบทุกช่อง → ค่าที่เก็บ (trim, เบอร์ +66, เลขบัญชีตัด -, account_type ค่าเริ่มต้น individual) (28 ms)
+    ✓ tax_id ที่มี - และช่องว่าง ถูกตัดก่อนตรวจ
+    ✓ ที่อยู่: trim + NFC ก่อนตรวจกับ dataset และเก็บค่าที่ normalize แล้ว (1 ms)
+    ✓ แก้บางช่อง (requireAll: false) → คืนเฉพาะช่องที่ส่ง
+    ✓ account_type business → AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED (กฎ 1)
+    ✓ account_type อื่น → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ ชื่อ 51 code point → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ นามสกุลมีตัวเลข → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ ชื่อมีเลขไทย → AFFILIATE_PAYEE_INVALID ระบุชื่อ field (1 ms)
+    ✓ ชื่อว่างหลัง trim → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ tax_id checksum ผิด → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ tax_id 12 หลัก → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ phone สั้น → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ phone +66 ตามด้วย 0 → AFFILIATE_PAYEE_INVALID ระบุชื่อ field (3 ms)
+    ✓ อีเมลผิดรูปแบบ → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ อีเมลว่าง → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ อีเมลยาวเกิน 254 → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ bank รหัสนอกรายการ → AFFILIATE_PAYEE_INVALID ระบุชื่อ field (1 ms)
+    ✓ bank เลข 9 หลัก → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ bank ชื่อบัญชีว่าง → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ bank ชื่อบัญชี 256 code point → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ phone เป็น null → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ bank เป็น null → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ ชื่อ 50 code point ผ่าน
+    ✓ requireAll: ขาด first_name → AFFILIATE_PAYEE_INVALID
+    ✓ requireAll: ขาด last_name → AFFILIATE_PAYEE_INVALID (1 ms)
+    ✓ requireAll: ขาด tax_id → AFFILIATE_PAYEE_INVALID
+    ✓ requireAll: ขาด phone → AFFILIATE_PAYEE_INVALID
+    ✓ requireAll: ขาด contact_email → AFFILIATE_PAYEE_INVALID
+    ✓ requireAll: ขาด address → AFFILIATE_PAYEE_INVALID
+    ✓ requireAll: ขาด bank → AFFILIATE_PAYEE_INVALID
+    ✓ ที่อยู่ ไม่ตรง dataset (รหัสไปรษณีย์ของแขวงอื่น) → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
+    ✓ ที่อยู่ อำเภอมีคำนำหน้า เขต → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
+    ✓ ที่อยู่ รหัสไปรษณีย์ไม่ใช่ 5 หลัก → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
+    ✓ ที่อยู่ address_line ว่าง → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
+    ✓ ที่อยู่ address_line 256 code point → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
+    ✓ ที่อยู่ ตำบล 101 code point → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
+    ✓ manual: true ข้ามการตรวจกับ dataset แต่เก็บ address_manual = true (กฎ 24)
+    ✓ manual: true ยังตรวจรูปแบบ (รหัส 4 หลัก → error)
+  getPayeeMissing (กฎ 7)
+    ✓ ไม่มีแถว → ทุกรหัสตามลำดับคงที่
+    ✓ ครบ + เอกสาร 2 ใบ + verified → []
+    ✓ ครบแต่ pending_review → [verification]
+    ✓ terms version เก่า → มี terms
+    ✓ ไม่มีเอกสารบัตร → มี id_card_document
+    ✓ account_type business (แก้ DB ตรง) → มี account_type
+    ✓ bank ไม่ผ่านกฎ 5 (รหัสธนาคารถูกถอด) → bank_account
+    ✓ ที่อยู่ช่องใดว่าง → address (ไม่ตรวจกับ dataset)
+    ✓ หลายรหัสเรียงตามลำดับคงที่
+Test Suites: 1 passed, 1 total
+Tests:       58 passed, 58 total
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
+
+## Green — integration modules src/modules/affiliate/__tests__/payee-profile.spec.ts (migration จริงของ module)
+PASS src/modules/affiliate/__tests__/payee-profile.spec.ts
+    ✓ สร้างแถวได้พร้อมค่าเริ่มต้น และ alias ของ Query = affiliate_payee_profile (260 ms)
+    ✓ แถวที่สองของ affiliate_id เดิม → error unique (120 ms)
+Test Suites: 1 passed, 1 total
+Tests:       2 passed, 2 total
+
+## Green — integration http integration-tests/http/affiliate-payee-model.spec.ts (query.graph entity affiliate_payee_profile)
+PASS integration-tests/http/affiliate-payee-model.spec.ts (27.756 s)
+    ✓ query.graph entity affiliate_payee_profile คืนแถว (ค่าเริ่มต้น pending_review, address_manual false) (350 ms)
+Test Suites: 1 passed, 1 total
+Tests:       1 passed, 1 total
+
+## Green — backend unit ทั้งชุด (รวม redact-pii.unit.spec.ts ที่เพิ่ม 8 เคสของกฎ 13)
+Test Suites: 181 passed, 181 total
+Tests:       3700 passed, 3700 total
+
+## pnpm lint (0 errors; warning เดิมของ develop ไม่มีไฟล์ของ task นี้) / pnpm typecheck / build backend
+lint exit 0 · typecheck exit 0 · pnpm --filter backend build exit 0

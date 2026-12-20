@@ -18,6 +18,15 @@ export const PII_KEYS = [
   "province",
   "state",
   "postal_code",
+  // spec 13 กฎ 13 (KYC-2): ข้อมูลผู้รับเงิน/เอกสารของ affiliate
+  "tax_id",
+  "contact_email",
+  "address_line",
+  "bank_account_number",
+  "account_number",
+  "content_base64",
+  "terms_ip",
+  "terms_user_agent",
 ]
 
 // (b) ค่าของ key (ไม่สนตัวพิมพ์) ใน JSON (`"key":"v"`), JS object/util.inspect (`key: 'v'` และ `` key: `v` `` — OPS-35) และ Ruby hash ที่ Stripe ใช้ใน error
