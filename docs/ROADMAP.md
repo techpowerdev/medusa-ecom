@@ -106,7 +106,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a, KYC-4b | — | ☐ |
 | KYC-N1 | **(เงิน — ประตู)** normalize คำนำหน้าที่อยู่กรอกเอง/ชื่อกรุงเทพฯ + ไม่เติมซ้อนตอน map Xendit — AC-445 | KYC-5a | — | ☐ |
 | KYC-6a | storefront: shadcn `command` + ค้นที่อยู่ใน browser (lazy + prefetch) + component ที่อยู่/บัญชี — AC-432 | ADR-053, KYC-1 (∥ KYC-2..5) | — | ☑ |
-| KYC-6b0 | backend `GET /store/affiliate/{terms-version,banks}` (PR แรกของ stack 6b) — AC-442 | KYC-3 | — | ☐ |
+| KYC-6b0 | backend `GET /store/affiliate/{terms-version,banks}` (PR แรกของ stack 6b) — AC-442 | KYC-3 | — | ☑ |
 | KYC-6b | หน้า `/affiliate/register` ทุกช่อง (ต้องมี JS + noscript) + หน้า terms + ย้าย e2e/Vitest เดิม — AC-422, 423, 435, 443 | KYC-6b0, KYC-6a | ✓ | ☐ |
 | KYC-6b1 | ฟอร์มสมัคร LINE ใช้ช่องชุดเดียวกัน ส่ง body ใหม่ — AC-444 | KYC-6b | ✓ | ☐ |
 | KYC-6b2 | ปิดช่วงเปลี่ยนผ่าน: ย้าย test สมัครไป body ใหม่ แล้วปฏิเสธ `{ name, code }` — AC-430 | KYC-6b, KYC-6b1 | — | ☐ |
