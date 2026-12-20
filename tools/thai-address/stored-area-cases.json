@@ -1,0 +1,30 @@
+{
+  "description": "spec 13 กฎ 4, 15g (ADR-053 D3): ตารางกรณีของ toStoredArea(row) — unit ของ backend และ storefront อ่านไฟล์นี้ร่วมกัน; row = รูป Address ของ @geothai/core (name_th ตาม dataset), stored = ค่าที่เก็บ",
+  "cases": [
+    {
+      "name": "อำเภอในกรุงเทพฯ ตัด \"เขต\" ที่ต้นชื่อ",
+      "row": { "subdistrict": { "name_th": "พระบรมมหาราชวัง" }, "district": { "name_th": "เขตพระนคร" }, "province": { "name_th": "กรุงเทพมหานคร" } },
+      "stored": { "subdistrict": "พระบรมมหาราชวัง", "district": "พระนคร", "province": "กรุงเทพมหานคร" }
+    },
+    {
+      "name": "ตัดเฉพาะ \"เขต\" ที่ต้นชื่อ ไม่ตัดอักษรเดียวกันข้างใน",
+      "row": { "subdistrict": { "name_th": "อนุสาวรีย์" }, "district": { "name_th": "เขตบางเขน" }, "province": { "name_th": "กรุงเทพมหานคร" } },
+      "stored": { "subdistrict": "อนุสาวรีย์", "district": "บางเขน", "province": "กรุงเทพมหานคร" }
+    },
+    {
+      "name": "ตำบล \"จ.ป.ร.\" คงเดิม (ไม่ตัดคำนำหน้าแบบกว้าง)",
+      "row": { "subdistrict": { "name_th": "จ.ป.ร." }, "district": { "name_th": "กระบุรี" }, "province": { "name_th": "ระนอง" } },
+      "stored": { "subdistrict": "จ.ป.ร.", "district": "กระบุรี", "province": "ระนอง" }
+    },
+    {
+      "name": "ต่างจังหวัดคง name_th ตรงตัว (อำเภอเมือง)",
+      "row": { "subdistrict": { "name_th": "เขานิเวศน์" }, "district": { "name_th": "เมืองระนอง" }, "province": { "name_th": "ระนอง" } },
+      "stored": { "subdistrict": "เขานิเวศน์", "district": "เมืองระนอง", "province": "ระนอง" }
+    },
+    {
+      "name": "(สังเคราะห์) อำเภอนอกกรุงเทพฯ ที่ขึ้นต้นด้วย \"เขต\" ไม่ถูกตัด",
+      "row": { "subdistrict": { "name_th": "ทดสอบ" }, "district": { "name_th": "เขตทดสอบ" }, "province": { "name_th": "ระนอง" } },
+      "stored": { "subdistrict": "ทดสอบ", "district": "เขตทดสอบ", "province": "ระนอง" }
+    }
+  ]
+}
