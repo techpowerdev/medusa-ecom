@@ -105,12 +105,12 @@ medusaIntegrationTestRunner({
       )
     })
 
-    it("ที่อยู่ manual district เขต (เหลือว่างหลังตัด) → 400 AFFILIATE_PAYEE_INVALID ไม่มีแถว", async () => {
+    it("ที่อยู่ manual district เขต (เหลือว่างหลังตัด) → 400 AFFILIATE_PAYEE_ADDRESS_INVALID ไม่มีแถว", async () => {
       const ann = await createAffiliate("ann")
       const res = await postPayee(ann.id, payeeBody({ address: { ...PAYEE_ADDRESS, district: "เขต", manual: true } }))
 
       expect(res.status).toBe(400)
-      expect(res.data.code).toBe("AFFILIATE_PAYEE_INVALID")
+      expect(res.data.code).toBe("AFFILIATE_PAYEE_ADDRESS_INVALID")
       expect(await rowsOf(ann.id)).toHaveLength(0)
     })
 

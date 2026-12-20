@@ -752,6 +752,16 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
         )
       })
 
+      // review #920: คำนำหน้าที่สระอำแยกเป็น U+0E4D U+0E32 (NFC ไม่รวม) นับเป็นคำนำหน้าเต็มเช่นกัน — ไม่เติมซ้อน, ค่าส่งตามที่เก็บ
+      it("ตำบล/อำเภอ ที่สระอำแยก (U+0E4D U+0E32) จังหวัดอื่น → ไม่ซ้อน", () => {
+        const subdistrict = "ต\u0E4D\u0E32บลหนองบัว"
+        const city = "อ\u0E4D\u0E32เภอเมืองอุดรธานี"
+        const { recipient } = toXenditPayoutRequest(
+          somchai({ street_line_2: subdistrict, city, province_state: "อุดรธานี", postal_code: "41000" })
+        )
+        expect(recipient.address).toEqual(expect.objectContaining({ street_line_2: subdistrict, city }))
+      })
+
       it("ทุกแถวของ dataset (toStoredArea → map): คำนำหน้าปรากฏครั้งเดียว และ body เท่ากับสูตรก่อน KYC-N1 ทุกตัวอักษร (invariant ของ recipientOf)", async () => {
         const geo = await loadThaiAddressData()
         // สูตรเดิมของ KYC-5a — snapshot ที่ค้าง processing ต้องได้ body เดิม (ไม่งั้น 409 ตอนส่งซ้ำ)

@@ -109,3 +109,28 @@ Test Suites: 183 passed, 183 total
 Tests:       3822 passed, 3822 total
 
 ## pnpm lint && pnpm typecheck: exit 0 (0 error; warning เดิมเท่านั้น) · pnpm --filter backend build: exit 0
+
+## รอบแก้ตาม review #920 (2026-12-20)
+# ที่อยู่ manual ที่เหลือว่างหลังตัด → AFFILIATE_PAYEE_ADDRESS_INVALID (session หลักตัดสิน) + รวมสระอำแยก U+0E4D U+0E32 → U+0E33 ใน helper
+### RED (ก่อนแก้โค้ด) — unit payee-profile + client: 5 failed / 171
+  ● AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชันเดียวที่แปลง payout → request) › AC-421 ผู้รับจาก profile (spec 13 กฎ 10) › AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27) › ตำบล/อำเภอ ที่สระอำแยก (U+0E4D U+0E32) จังหวัดอื่น → ไม่ซ้อน
+    - Expected  - 3
+    + Received  + 7
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › district เขต (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_ADDRESS_INVALID เหมือนช่องว่าง (session หลักตัดสิน 2026-12-20, review #920)
+    Expected: "AFFILIATE_PAYEE_ADDRESS_INVALID"
+    Received: "AFFILIATE_PAYEE_INVALID"
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › subdistrict ต. (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_ADDRESS_INVALID เหมือนช่องว่าง (session หลักตัดสิน 2026-12-20, review #920)
+    Expected: "AFFILIATE_PAYEE_ADDRESS_INVALID"
+    Received: "AFFILIATE_PAYEE_INVALID"
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › province จังหวัด (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_ADDRESS_INVALID เหมือนช่องว่าง (session หลักตัดสิน 2026-12-20, review #920)
+    Expected: "AFFILIATE_PAYEE_ADDRESS_INVALID"
+    Received: "AFFILIATE_PAYEE_INVALID"
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › สระอำแบบแยก (U+0E4D U+0E32) → ตัดคำนำหน้าได้ และเก็บเป็น U+0E33
+    - Expected  - 4
+    + Received  + 7
+Tests:       5 failed, 166 passed, 171 total
+### GREEN
+unit payee-profile + client: 171 passed
+integration affiliate-payee.spec.ts: Tests:       14 passed, 14 total
+pnpm --filter backend test:unit: Tests:       3824 passed, 3824 total (Test Suites: 183 passed, 183 total)
+test invariant ทุกแถว dataset ยังผ่าน (dataset ไม่มี U+0E4D) · pnpm lint && pnpm typecheck: exit 0

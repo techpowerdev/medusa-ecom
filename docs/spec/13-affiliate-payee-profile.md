@@ -306,7 +306,7 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
     "ต.หนองบัว" ได้ "ตำบลต.หนองบัว", จังหวัด "กทม."/"กรุงเทพฯ" ได้ "ตำบล…"/"อำเภอ…" ผิด):
     (a) **ตอนบันทึก** (`address.manual = true` — validator ของ `POST /affiliate/register` และ `POST /affiliate/me/payee`): ตัดคำนำหน้าที่ต้นค่าแล้ว trim — `subdistrict`: `ตำบล`, `แขวง`, `ต.`;
         `district`: `อำเภอ`, `เขต`, `อ.`; `province`: `จังหวัด`, `จ.` — ตัดครั้งเดียว และ**ตัดรูปย่อ (`ต.`/`อ.`/`จ.`) เฉพาะเมื่อส่วนที่เหลือไม่มี `.`** (กันชื่อจริงที่เป็นอักษรย่อ เช่น "จ.ป.ร.");
-        `province` ที่ normalize แล้วอยู่ในชุด `กทม`, `กทม.`, `กรุงเทพ`, `กรุงเทพฯ`, `กรุงเทพมหานคร` → `"กรุงเทพมหานคร"`; ผลว่างหลังตัด → 400 `AFFILIATE_PAYEE_INVALID` (กฎ 4 ความยาว 1–100) ·
+        `province` ที่ normalize แล้วอยู่ในชุด `กทม`, `กทม.`, `กรุงเทพ`, `กรุงเทพฯ`, `กรุงเทพมหานคร` → `"กรุงเทพมหานคร"`; ผลว่างหลังตัด → 400 `AFFILIATE_PAYEE_ADDRESS_INVALID` เหมือนช่องว่างตามกฎ 4 (ความยาว 1–100) และ UI แสดงใต้ช่องที่อยู่ (session หลักตัดสิน 2026-12-20 จาก review #920 — เดิม `AFFILIATE_PAYEE_INVALID`); ก่อนตัดรวมสระอำแยก "ํา" (U+0E4D U+0E32) เป็น "ำ" (U+0E33) เพราะ NFC ไม่รวมให้ (review #920) ·
         ที่อยู่จากรายการ (`manual` false) ไม่ผ่านขั้นนี้ (เก็บ `toStoredArea(row)` ตามกฎ 4 อยู่แล้ว)
     (b) **ตอน map** (`toXenditPayoutRequest` — กันข้อมูล/snapshot เก่าที่บันทึกก่อน KYC-N1): ไม่เติมคำนำหน้าเมื่อค่าขึ้นต้นด้วยคำนำหน้าเต็มของระดับนั้นแล้ว (`แขวง`/`ตำบล`, `เขต`/`อำเภอ`)
         และตัดสินกรุงเทพฯ ด้วยชุดชื่อเดียวกับ (a) — ฟังก์ชันชุดชื่อ/คำนำหน้าอยู่ที่เดียวใน backend ใช้ทั้ง (a) และ (b)
@@ -467,7 +467,7 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
   `documents_purged_at` ไม่ว่าง, `tax_id`/ชื่อ/ที่อยู่/payout ยังอยู่ครบ; 364 วัน → ไม่ลบ; มี payout `requested` → ไม่ลบ; reactivate (status `active`) → `suspended_at = null`; soft-deleted ครบ 365 วัน → ลบ;
   provider ลบล้ม (mock throw) → key คงเดิม รอบหน้าลองใหม่; log มี `affiliate_kyc_documents_purged` + affiliate id ไม่มี file key/ชื่อ; หลังลบ affiliate ที่ reactivate → `missing` มี `id_card_document`
 - AC-445 (KYC-N1, กฎ 27, 10) ☑ unit `utils/__tests__/payee-profile.unit.spec.ts` (เพิ่ม): manual `{ subdistrict: "ต.หนองบัว", district: "อำเภอเมือง", province: "จ.อุดรธานี" }` → เก็บ "หนองบัว"/"เมือง"/"อุดรธานี";
-  `"แขวงบางรัก"`/`"เขตบางรัก"`/`"กทม."` → "บางรัก"/"บางรัก"/"กรุงเทพมหานคร"; `"กรุงเทพฯ"`, `"กทม"`, `"กรุงเทพ"` → "กรุงเทพมหานคร"; subdistrict `"จ.ป.ร."` คงเดิม; district `"เขต"` (เหลือว่าง) → `AFFILIATE_PAYEE_INVALID`;
+  `"แขวงบางรัก"`/`"เขตบางรัก"`/`"กทม."` → "บางรัก"/"บางรัก"/"กรุงเทพมหานคร"; `"กรุงเทพฯ"`, `"กทม"`, `"กรุงเทพ"` → "กรุงเทพมหานคร"; subdistrict `"จ.ป.ร."` คงเดิม; district `"เขต"` (เหลือว่าง) → `AFFILIATE_PAYEE_ADDRESS_INVALID` (session หลักตัดสิน 2026-12-20 จาก review #920); สระอำแยก "ตําบล…" ถูกตัดเหมือน "ตำบล…";
   `manual` false ไม่ถูกตัด; unit `modules/xendit-payout/__tests__/client.unit.spec.ts` (เพิ่ม): destination ที่ `street_line_2`/`city` เป็น "เขตบางรัก"/"แขวงบางรัก" + province "กรุงเทพมหานคร" → body `city` "เขตบางรัก",
   `street_line_2` "แขวงบางรัก" (ไม่ซ้อน); province "กทม." + district "บางรัก" → `city` "เขตบางรัก"; "ตำบลหนองบัว" จังหวัดอื่น → "ตำบลหนองบัว"; **ทุกแถวของ dataset** (`toStoredArea(row)` → map) → `city`/`street_line_2`
   ขึ้นต้นด้วยคำนำหน้าเพียงครั้งเดียว (มีแถวล้ม = ชื่อจริงขึ้นต้นด้วยคำนำหน้า → builder หยุดแจ้ง planner); integration `affiliate-payee.spec.ts` (เพิ่ม): `POST /affiliate/me/payee` manual "เขตบางรัก"

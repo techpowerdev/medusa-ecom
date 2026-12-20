@@ -275,15 +275,22 @@ describe("normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a)",
     expect((await manual({ subdistrict: "ต.จ.ป.ร." })).subdistrict).toBe("ต.จ.ป.ร.")
   })
 
-  it.each<[string, Partial<typeof ADDRESS>, string]>([
-    ["district เขต", { district: "เขต" }, "district"],
-    ["subdistrict ต.", { subdistrict: "ต. " }, "subdistrict"],
-    ["province จังหวัด", { province: "จังหวัด" }, "province"],
-  ])("%s (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_INVALID ระบุชื่อ field", async (_, over, field) => {
+  it.each<[string, Partial<typeof ADDRESS>]>([
+    ["district เขต", { district: "เขต" }],
+    ["subdistrict ต.", { subdistrict: "ต. " }],
+    ["province จังหวัด", { province: "จังหวัด" }],
+  ])("%s (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_ADDRESS_INVALID เหมือนช่องว่าง (session หลักตัดสิน 2026-12-20, review #920)", async (_, over) => {
     const err = await errorOf(() => manual(over))
     expect(err.type).toBe(MedusaError.Types.INVALID_DATA)
-    expect(err.code).toBe(AFFILIATE_PAYEE_INVALID)
-    expect(err.message).toContain(field)
+    expect(err.code).toBe(AFFILIATE_PAYEE_ADDRESS_INVALID)
+  })
+
+  // review #920: NFC ไม่รวม นิคหิต + สระอา (U+0E4D U+0E32) เป็นสระอำ (U+0E33) — helper แปลงก่อนตัดคำนำหน้า
+  it("สระอำแบบแยก (U+0E4D U+0E32) → ตัดคำนำหน้าได้ และเก็บเป็น U+0E33", async () => {
+    const split = (value: string) => value.replace(/\u0E33/g, "\u0E4D\u0E32")
+    expect(
+      await manual({ subdistrict: split("ตำบลหนองบัว"), district: split("อำเภอเมืองลำพูน"), province: split("ลำพูน"), postal_code: "51000" })
+    ).toEqual(expect.objectContaining({ subdistrict: "หนองบัว", district: "เมืองลำพูน", province: "ลำพูน" }))
   })
 
   it("manual false ไม่ถูกตัด (ค่าจากรายการตรวจกับ dataset ตรงตัว — เขตพระนคร ยังผิด)", async () => {

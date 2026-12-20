@@ -130,11 +130,12 @@ const normalizeAddress = async (address: unknown): Promise<NormalizedPayeeProfil
   }
   const isManual = manual === true
   if (isManual) {
-    // กฎ 27a (KYC-N1): กรอกเองตัดคำนำหน้าเขตปกครอง + ชื่อกรุงเทพฯ เป็นรูปเต็ม; เหลือว่าง → AFFILIATE_PAYEE_INVALID ตาม AC-445
+    // กฎ 27a (KYC-N1): กรอกเองตัดคำนำหน้าเขตปกครอง + ชื่อกรุงเทพฯ เป็นรูปเต็ม; เหลือว่าง → AFFILIATE_PAYEE_ADDRESS_INVALID
+    // เหมือนช่องว่างตามกฎ 4 (session หลักตัดสิน 2026-12-20, review #920)
     for (const level of ["subdistrict", "district", "province"] as ThaiAreaLevel[]) {
       area[level] = stripThaiAreaPrefix(level, area[level])
       if (!area[level]) {
-        throw invalid(`address.${level}`)
+        throw invalidAddress()
       }
     }
   } else if (!(await isValidThaiAddress(area.subdistrict, area.district, area.province, postal))) {
