@@ -55,11 +55,11 @@
 affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 accepted 2026-12-19) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + ครบกฎ 21 ของ spec 12 (ดูบรรทัดประตูด้านล่าง) ·
 ทดสอบด้วย `tools/xendit-mock` (owner มีบัญชี Xendit test mode แล้ว 2026-12-20 — live รอ KYC) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · Q-XP-10 = ก (2026-12-20) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842 ·
 follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (session หลัก 2026-12-19) + XP-N13/N14 (planner 2026-12-20 จาก Xendit test mode จริง) + XP-N15 (session หลัก 2026-12-20 จาก qa #894) —
-ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-N16 + XP-N17/N18 + KYC ทุกแถว (ยกเว้น KYC-9) + XP-11 รอบใหม่ (spec 12 กฎ 21; Q-KYC-0 = ใช่ 2026-12-20) ·
+ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-N16 + XP-N17/N18 + KYC ทุกแถว (ยกเว้น KYC-9 และ KYC-11) + XP-11 รอบใหม่ (spec 12 กฎ 21; Q-KYC-0 = ใช่ 2026-12-20) · ประตูก่อน go-live = XP-N19..N23 (หักภาษี) ·
 XP-11 พบ Xendit บังคับที่อยู่ผู้รับ → spec 13 + ADR-051/052/053 (proposed — owner ขออ่านก่อนอนุมัติ) · XP-11 รอบสอง: idempotency ≥ 1 ชม., ชื่อ/ที่อยู่ไทยใช้ได้ ·
 owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า profile + ลบ `payout_info` (spec 12 กฎ 42, KYC-10a/10b), แอดมินแก้ไม่ได้, บังคับทุกช่องรวมเอกสาร, `tax_id` + terms ip/UA,
 ที่อยู่ค้นใน browser ด้วย `@geothai/core`, เอกสารใน R2 bucket แยก · review #902 แก้แล้ว · owner ตัดสินครบ 2026-12-20 (ไม่มีคำถามค้าง): provider `r2-file` สอง bucket, manual ต้อง verified (KYC-12a/12b),
-`terms_ip` = `CF-Connecting-IP`, หักภาษี ณ ที่จ่ายในระบบ (spec 12 XP-N19..N21 — ประตูก่อน go-live), รูปเอกสารเก็บ +1 ปีหลังยุติ / ข้อมูลภาษี ≥ 5 ปี (KYC-9) · ข้อถามนักบัญชีเป็นหมายเหตุใน spec 13
+`terms_ip` = `CF-Connecting-IP`, หักภาษี ณ ที่จ่ายในระบบ (spec 12 XP-N19..N23 — ประตูก่อน go-live), รูปเอกสารเก็บ +1 ปีหลังยุติ / ข้อมูลภาษี ≥ 5 ปี (KYC-9) · ข้อถามนักบัญชีเป็นหมายเหตุใน spec 13
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
@@ -98,8 +98,9 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-1 | `@geothai/core` ใน backend: wrapper async (`match()`) ตรวจที่อยู่ + `toStoredArea` — spec 13, AC-417 | ADR-053, PR spec 13 | — | ☐ |
 | KYC-2 | model `AffiliatePayeeProfile` (บัญชี/ที่อยู่ไทย/`tax_id`/terms ip-UA/การตรวจ) + validator + `getPayeeMissing` + redact — AC-418 | ADR-051, KYC-1 | — | ☐ |
 | KYC-3 | สมัครด้วย body ใหม่ (ยังรับ body เดิม) + `GET/POST /affiliate/me/payee` + lock + รีเซ็ตการตรวจ + สิทธิ์ `pending` — AC-419 | KYC-2 | — | ☐ |
-| KYC-4a | File Module provider `r2-file` (R2 public/private ตาม access) แทน `file-s3` + config ตาม env + guard — AC-434 | ADR-052 (∥ KYC-2/3) | — | ☐ |
-| KYC-4b | route อัปโหลดเอกสาร + stream admin — AC-420 | KYC-3, KYC-4a | — | ☐ |
+| KYC-4a | File Module provider `r2-file` (R2 public/private ตาม access) + `@aws-sdk/*` — ยังไม่ลงทะเบียน — AC-434 | ADR-052 (∥ KYC-2/3) | — | ☐ |
+| KYC-4c | config ตาม env (`r2-file` แทน `file-s3` / dev `file-local`) + guard + `docker-worker-mode` — AC-434, AC-420 | KYC-4a | — | ☐ |
+| KYC-4b | route อัปโหลดเอกสาร + stream admin — AC-420 | KYC-3, KYC-4c | — | ☐ |
 | KYC-5a | **(เงิน)** ทางถอนอ่านบัญชี/ความครบจาก profile + ชื่อ/ที่อยู่ไทยไป Xendit + mock บังคับ address + helper integration — AC-421 | KYC-3 | — | ☐ |
 | KYC-5b | integration ที่เหลือที่ตั้ง `payout_info` → helper (stack กับ 5a) — AC-421 | KYC-5a | — | ☐ |
 | KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a | — | ☐ |
@@ -111,15 +112,17 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-7a | admin drawer "Payee profile" อ่านอย่างเดียว (เลขบัญชีเต็ม, เอกสาร) — AC-424 | KYC-4b | ✓ | ☐ |
 | KYC-7b1 | backend verify/reject + `expected_updated_at` + helper verify ผ่าน API — AC-425 | KYC-5c, KYC-7a | — | ☐ |
 | KYC-7b2 | admin UI Verify/Reject + สถานะใน portal — AC-429 | KYC-7b1, KYC-6c1 | ✓ | ☐ |
-| KYC-8 | `production.md`: R2 สอง bucket (private ปิด public) + CORS + env + เพดาน body + cache `/_next/static` + runbook bump ที่อยู่ + go-live — AC-426 | KYC-4a | — | ☐ |
+| KYC-8 | `production.md`: R2 สอง bucket (private ปิด public) + CORS + env + เพดาน body + cache `/_next/static` + runbook bump ที่อยู่ + go-live — AC-426 | KYC-4c | — | ☐ |
 | KYC-10a | ลบ `payout_info` ฝั่ง admin UI (drawer เดิม, i18n, test/e2e ที่อ้าง) — AC-433 | KYC-7a, KYC-6b2 | ✓ | ☐ |
 | KYC-10b | ลบ `payout_info` ฝั่ง backend (migration, validator, `has_payout_info` จาก profile, static allowlist) — AC-433 | KYC-10a, KYC-5b, KYC-5c | — | ☐ |
 | KYC-11 | (backlog) script เทียบ dataset ที่อยู่ + runbook — ทำตอน bump `@geothai/core` ครั้งแรก | KYC-1, KYC-8 | — | ☐ |
 | KYC-12a | payout manual ต้อง verified (สร้าง + mark paid, ไม่มี override) + ย้าย integration เดิม — AC-436 | KYC-7b1, KYC-5b | — | ☐ |
 | KYC-12b | e2e admin payout manual ใช้ helper verified + toast (stack กับ 12a) — AC-437 | KYC-12a, KYC-5c | ✓ | ☐ |
 | KYC-9 | (ไม่ใช่ประตู) ลบรูปเอกสารอัตโนมัติ 1 ปีหลังยุติ + `suspended_at` + job — AC-438 | KYC-4b, KYC-10b | — | ☐ |
-| XP-N19 | **(เงิน — ประตูก่อน go-live)** หักภาษี ณ ที่จ่าย: อัตราตั้งค่าได้ + snapshot + สูตร + `check:go-live` — spec 12 กฎ 43, AC-439 | KYC-5c, KYC-12a, KYC-10b (migration — ไม่ขนานกับ KYC-9) | — | ☐ |
-| XP-N20 | แสดงภาษีใน admin/portal — กฎ 43f, AC-440 | XP-N19 | ✓ | ☐ |
+| XP-N19 | **(เงิน — ประตูก่อน go-live)** หักภาษี ณ ที่จ่าย: อัตราตั้งค่าได้ + snapshot + สูตร + `check:go-live` — spec 12 กฎ 43, AC-439 | KYC-5c, KYC-12a/12b, KYC-10b (migration — ไม่ขนานกับ KYC-9) · train กับ N20/N22/N23 | — | ☐ |
+| XP-N20 | แสดงภาษีใน admin/portal + storefront ส่ง `expected_wht_amount` — กฎ 43f, AC-440 | XP-N19 · train เดียวกัน | ✓ | ☐ |
+| XP-N22 | ย้าย integration เดิม 11 ไฟล์ (ตั้ง rate "0" + `expected_wht_amount`) — AC-439 | XP-N19 · train เดียวกัน | — | ☐ |
+| XP-N23 | ย้าย e2e เดิม 12 ไฟล์ (ตั้ง rate "0") — AC-439 | XP-N19, XP-N20 · train เดียวกัน | — | ☐ |
 | XP-N21 | export CSV สำหรับ ภ.ง.ด./50 ทวิ — กฎ 44, AC-441 | XP-N19 | ✓ | ☐ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตู; probe 2026-12-20 พบ address บังคับ → รอบใหม่หลัง KYC ด้วย profile ที่ verified) | XP-1..10, Q-XP-1, KYC ทุกแถว (กฎ 40) | ✓ | ☐ |
 
