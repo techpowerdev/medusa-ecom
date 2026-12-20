@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-20 (feature/xendit-payout: ร่าง spec 13 KYC) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-20 (feature/xendit-payout: spec 13 KYC รอบสองตามคำตัดสิน owner) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -55,10 +55,11 @@
 affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 accepted 2026-12-19) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + ครบกฎ 21 ของ spec 12 (ดูบรรทัดประตูด้านล่าง) ·
 ทดสอบด้วย `tools/xendit-mock` (owner มีบัญชี Xendit test mode แล้ว 2026-12-20 — live รอ KYC) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · Q-XP-10 = ก (2026-12-20) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842 ·
 follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (session หลัก 2026-12-19) + XP-N13/N14 (planner 2026-12-20 จาก Xendit test mode จริง) + XP-N15 (session หลัก 2026-12-20 จาก qa #894) —
-ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-N16 + XP-N17/N18 + KYC-1..KYC-8 (ทุกแถว ยกเว้น KYC-9) + XP-11 รอบใหม่ (spec 12 กฎ 21; Q-KYC-0 = ใช่ 2026-12-20) ·
-XP-11 (2026-12-20) พบ Xendit บังคับที่อยู่ผู้รับ → ข้อมูลผู้รับเงิน/KYC = spec 13 + ADR-051/052/053 (proposed) · owner 2026-12-20: Q-KYC-1 = ข (ฟอร์มสมัครเดียว),
-Q-KYC-2 = ก (แอดมิน verify ก่อนถอน), Q-KYC-3 = ข (ตัด PromptPay → XP-N17), Q-KYC-4 = ค, Q-KYC-5 = ก, Q-KYC-7/8 = ก, ชื่อ-นามสกุลแยกสองช่อง ·
-ค้าง Q-KYC-9 (ตีความ Q-KYC-4), Q-KYC-11 (แอดมินแก้ `payout_info`), Q-KYC-10, Q-KYC-13, Q-KYC-6 (ท้าย spec 13)
+ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-N16 + XP-N17/N18 + KYC ทุกแถว (ยกเว้น KYC-9 และ KYC-11) + XP-11 รอบใหม่ (spec 12 กฎ 21; Q-KYC-0 = ใช่ 2026-12-20) · ประตูก่อน go-live = XP-N19..N23 (หักภาษี) ·
+XP-11 พบ Xendit บังคับที่อยู่ผู้รับ → spec 13 + ADR-051/052/053 (proposed — owner ขออ่านก่อนอนุมัติ) · XP-11 รอบสอง: idempotency ≥ 1 ชม., ชื่อ/ที่อยู่ไทยใช้ได้ ·
+owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า profile + ลบ `payout_info` (spec 12 กฎ 42, KYC-10a/10b), แอดมินแก้ไม่ได้, บังคับทุกช่องรวมเอกสาร, `tax_id` + terms ip/UA,
+ที่อยู่ค้นใน browser ด้วย `@geothai/core`, เอกสารใน R2 bucket แยก · review #902 แก้แล้ว · owner ตัดสินครบ 2026-12-20 (ไม่มีคำถามค้าง): provider `r2-file` สอง bucket, manual ต้อง verified (KYC-12a/12b),
+`terms_ip` = `CF-Connecting-IP`, หักภาษี ณ ที่จ่ายในระบบ (spec 12 XP-N19..N23 — ประตูก่อน go-live), รูปเอกสารเก็บ +1 ปีหลังยุติ / ข้อมูลภาษี ≥ 5 ปี (KYC-9) · ข้อถามนักบัญชีเป็นหมายเหตุใน spec 13
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
@@ -94,20 +95,35 @@ Q-KYC-2 = ก (แอดมิน verify ก่อนถอน), Q-KYC-3 = ข (
 | XP-N16 | **(เงิน)** PromptPay ส่ง `routing_value_1` = เลขปลายทาง (ไม่ใช่ `TH_PROMPTPAY`) + log `errors[]` ของ Xendit ที่กรองแล้ว + mock ตามของจริง — AC-416 (เสนอเป็นประตู — รอ session หลัก/owner) | XP-N14 | — | ☑ |
 | XP-N17 | **(เงิน)** ตัดปลายทางถอน PromptPay ฝั่ง backend + mock + static (spec 12 กฎ 41, AC-427 — ประตู; checkout PromptPay ของ Stripe คงอยู่) | XP-N16 | — | ☑ |
 | XP-N18 | ตัดปลายทางถอน PromptPay ฝั่ง admin drawer + portal + e2e (กฎ 41, AC-427 — ประตู) | XP-N17 | ✓ | ☑ |
-| KYC-1 | dataset ที่อยู่ไทย (ADR-053) + `GET /affiliate/th-address` + สิทธิ์ `pending` — spec 13, AC-417 | ADR-053, PR spec 13 | — | ☐ |
-| KYC-2 | model `AffiliatePayeeProfile` (+ `verification_status`) + validator + `getPayeeMissing` + redact — AC-418 | ADR-051, KYC-1 | — | ☐ |
-| KYC-3 | สมัครด้วย body ใหม่ (ยังรับ body เดิมช่วงเปลี่ยนผ่าน) + `GET/POST /affiliate/me/payee` + lock + รีเซ็ตการตรวจ + บัญชี → `payout_info` — AC-419 | KYC-2 | — | ☐ |
-| KYC-4 | เอกสาร private (File Module, ชื่อไม่มี `/`) + route อัปโหลด/stream admin — AC-420 | KYC-3, ADR-052 | — | ☐ |
-| KYC-5 | **(เงิน)** snapshot ผู้รับ + ชื่อ/ที่อยู่ใน request + ประตูความครบ + mock บังคับ address + helper integration/e2e — AC-421 | KYC-2, KYC-3, XP-N18 | — | ☐ |
-| KYC-6a | หน้า `/affiliate/register` ฟอร์มต้นแบบ + LINE + หน้า terms — AC-422 | KYC-3 | ✓ | ☐ |
-| KYC-6b | component ที่อยู่ (cascade) + บัญชีธนาคาร ในหน้าสมัคร — AC-423 | KYC-6a, KYC-1 | ✓ | ☐ |
-| KYC-6a2 | ปิดช่วงเปลี่ยนผ่าน: ย้าย helper/test สมัคร affiliate ไป body ใหม่ แล้วปฏิเสธ `{ name, code }` — AC-430 | KYC-6a | — | ☐ |
-| KYC-6c1 | หน้าโปรไฟล์แก้ข้อมูล + อัปโหลดเอกสาร + body limit Next + สถานะการตรวจ — AC-428 | KYC-6b, KYC-4, KYC-5 | ✓ | ☐ |
-| KYC-6c2 | guard กรอกช่อง * ก่อนใช้หน้าอื่น + e2e ทุกไฟล์ที่เข้า portal ผ่าน — AC-428 | KYC-6c1, KYC-6a2 | ✓ | ☐ |
-| KYC-7a | admin drawer "Payee profile" (อ่าน + เปิดเอกสาร) — AC-424 | KYC-4 | ✓ | ☐ |
-| KYC-7b1 | backend verify/reject + `expected_updated_at` + ประตูถอนรวม verified — AC-425 | KYC-5, KYC-7a | — | ☐ |
+| KYC-1 | `@geothai/core` ใน backend: wrapper async (`match()`) ตรวจที่อยู่ + `toStoredArea` — spec 13, AC-417 | ADR-053, PR spec 13 | — | ☐ |
+| KYC-2 | model `AffiliatePayeeProfile` (บัญชี/ที่อยู่ไทย/`tax_id`/terms ip-UA/การตรวจ) + validator + `getPayeeMissing` + redact — AC-418 | ADR-051, KYC-1 | — | ☐ |
+| KYC-3 | สมัครด้วย body ใหม่ (ยังรับ body เดิม) + `GET/POST /affiliate/me/payee` + lock + รีเซ็ตการตรวจ + สิทธิ์ `pending` — AC-419 | KYC-2 | — | ☐ |
+| KYC-4a | File Module provider `r2-file` (R2 public/private ตาม access) + `@aws-sdk/*` — ยังไม่ลงทะเบียน — AC-434 | ADR-052 (∥ KYC-2/3) | — | ☐ |
+| KYC-4c | config ตาม env (`r2-file` แทน `file-s3` / dev `file-local`) + guard + `docker-worker-mode` — AC-434, AC-420 | KYC-4a | — | ☐ |
+| KYC-4b | route อัปโหลดเอกสาร + stream admin — AC-420 | KYC-3, KYC-4c | — | ☐ |
+| KYC-5a | **(เงิน)** ทางถอนอ่านบัญชี/ความครบจาก profile + ชื่อ/ที่อยู่ไทยไป Xendit + mock บังคับ address + helper integration — AC-421 | KYC-3 | — | ☐ |
+| KYC-5b | integration ที่เหลือที่ตั้ง `payout_info` → helper (stack กับ 5a) — AC-421 | KYC-5a | — | ☐ |
+| KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a | — | ☐ |
+| KYC-6a | storefront: shadcn `command` + ค้นที่อยู่ใน browser (lazy + prefetch) + component ที่อยู่/บัญชี — AC-432 | ADR-053, KYC-1 (∥ KYC-2..5) | — | ☐ |
+| KYC-6b | หน้า `/affiliate/register` ทุกช่อง + LINE + หน้า terms — AC-422, 423, 435 | KYC-3, KYC-6a | ✓ | ☐ |
+| KYC-6b2 | ปิดช่วงเปลี่ยนผ่าน: ย้าย test สมัครไป body ใหม่ แล้วปฏิเสธ `{ name, code }` — AC-430 | KYC-6b | — | ☐ |
+| KYC-6c1 | หน้าโปรไฟล์แก้ข้อมูล + อัปเอกสาร (สมัคร/โปรไฟล์) + body limit Next + สถานะการตรวจ — AC-428 | KYC-6b, KYC-4b, KYC-5a | ✓ | ☐ |
+| KYC-6c2 | guard ครบทุกช่องรวมเอกสาร + helper สมัครพร้อมเอกสาร + e2e ทุกไฟล์ที่เข้า portal — AC-428 | KYC-6c1, KYC-6b2 | ✓ | ☐ |
+| KYC-7a | admin drawer "Payee profile" อ่านอย่างเดียว (เลขบัญชีเต็ม, เอกสาร) — AC-424 | KYC-4b | ✓ | ☐ |
+| KYC-7b1 | backend verify/reject + `expected_updated_at` + helper verify ผ่าน API — AC-425 | KYC-5c, KYC-7a | — | ☐ |
 | KYC-7b2 | admin UI Verify/Reject + สถานะใน portal — AC-429 | KYC-7b1, KYC-6c1 | ✓ | ☐ |
-| KYC-8 | `production.md`: key `affiliate-kyc-` ห้ามผ่าน CDN + เพดาน body ที่ proxy + go-live + webhook โดเมนจริง — AC-426 | KYC-4 | — | ☐ |
+| KYC-8 | `production.md`: R2 สอง bucket (private ปิด public) + CORS + env + เพดาน body + cache `/_next/static` + runbook bump ที่อยู่ + go-live — AC-426 | KYC-4c | — | ☐ |
+| KYC-10a | ลบ `payout_info` ฝั่ง admin UI (drawer เดิม, i18n, test/e2e ที่อ้าง) — AC-433 | KYC-7a, KYC-6b2 | ✓ | ☐ |
+| KYC-10b | ลบ `payout_info` ฝั่ง backend (migration, validator, `has_payout_info` จาก profile, static allowlist) — AC-433 | KYC-10a, KYC-5b, KYC-5c | — | ☐ |
+| KYC-11 | (backlog) script เทียบ dataset ที่อยู่ + runbook — ทำตอน bump `@geothai/core` ครั้งแรก | KYC-1, KYC-8 | — | ☐ |
+| KYC-12a | payout manual ต้อง verified (สร้าง + mark paid, ไม่มี override) + ย้าย integration เดิม — AC-436 | KYC-7b1, KYC-5b | — | ☐ |
+| KYC-12b | e2e admin payout manual ใช้ helper verified + toast (stack กับ 12a) — AC-437 | KYC-12a, KYC-5c | ✓ | ☐ |
+| KYC-9 | (ไม่ใช่ประตู) ลบรูปเอกสารอัตโนมัติ 1 ปีหลังยุติ + `suspended_at` + job — AC-438 | KYC-4b, KYC-10b | — | ☐ |
+| XP-N19 | **(เงิน — ประตูก่อน go-live)** หักภาษี ณ ที่จ่าย: อัตราตั้งค่าได้ + snapshot + สูตร + `check:go-live` — spec 12 กฎ 43, AC-439 | KYC-5c, KYC-12a/12b, KYC-10b (migration — ไม่ขนานกับ KYC-9) · train กับ N20/N22/N23 | — | ☐ |
+| XP-N20 | แสดงภาษีใน admin/portal + storefront ส่ง `expected_wht_amount` — กฎ 43f, AC-440 | XP-N19 · train เดียวกัน | ✓ | ☐ |
+| XP-N22 | ย้าย integration เดิม 11 ไฟล์ (ตั้ง rate "0" + `expected_wht_amount`) — AC-439 | XP-N19 · train เดียวกัน | — | ☐ |
+| XP-N23 | ย้าย e2e เดิม 12 ไฟล์ (ตั้ง rate "0") — AC-439 | XP-N19, XP-N20 · train เดียวกัน | — | ☐ |
+| XP-N21 | export CSV สำหรับ ภ.ง.ด./50 ทวิ — กฎ 44, AC-441 | XP-N19 | ✓ | ☐ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตู; probe 2026-12-20 พบ address บังคับ → รอบใหม่หลัง KYC ด้วย profile ที่ verified) | XP-1..10, Q-XP-1, KYC ทุกแถว (กฎ 40) | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
