@@ -12,7 +12,9 @@ process.env.AFFILIATE_TOKEN_SECRET = ""
 jest.setTimeout(240 * 1000)
 
 const STRIPE = ["pp_stripe_stripe", "pp_stripe-promptpay_stripe"]
-const GO_LIVE_ENV = { NODE_ENV: "production", STRIPE_API_KEY: "sk_live_from_env" }
+// KYC-4c (spec 13 กฎ 17e): check:go-live ต้องการ S3_BUCKET — checkBootEnv ต้องการ KYC_S3_BUCKET คนละ bucket (ค่าปลอม)
+const S3_ENV = { S3_BUCKET: "shop-assets", KYC_S3_BUCKET: "shop-kyc" }
+const GO_LIVE_ENV = { NODE_ENV: "production", STRIPE_API_KEY: "sk_live_from_env", ...S3_ENV }
 
 // OPS-7 (docs/spec/07-scaling-ops.md AC-10, AC-11, AC-13; ADR-010 D1)
 medusaIntegrationTestRunner({
@@ -66,6 +68,7 @@ medusaIntegrationTestRunner({
           NODE_ENV: "production",
           STRIPE_API_KEY: "sk_test_123",
           ALLOW_TEST_PROVIDERS: "true",
+          ...S3_ENV,
         })
         expect(failures).toEqual([
           expect.stringContaining("ALLOW_TEST_PROVIDERS"),
@@ -84,11 +87,17 @@ medusaIntegrationTestRunner({
     })
 
     it("AC-11 check:go-live fails when not run with NODE_ENV=production or without STRIPE_API_KEY", async () => {
-      expect(await goLiveFailures(getContainer(), { NODE_ENV: "development", STRIPE_API_KEY: "sk_live_x" })).toEqual([
+      expect(await goLiveFailures(getContainer(), { NODE_ENV: "development", STRIPE_API_KEY: "sk_live_x", ...S3_ENV })).toEqual([
         expect.stringContaining("NODE_ENV"),
       ])
-      expect(await goLiveFailures(getContainer(), { NODE_ENV: "production" })).toEqual([
+      expect(await goLiveFailures(getContainer(), { NODE_ENV: "production", ...S3_ENV })).toEqual([
         expect.stringContaining("STRIPE_API_KEY"),
+      ])
+    })
+
+    it("KYC-4c (AC-420) check:go-live fails in production without S3_BUCKET (file-local)", async () => {
+      expect(await goLiveFailures(getContainer(), { NODE_ENV: "production", STRIPE_API_KEY: "sk_live_from_env" })).toEqual([
+        expect.stringContaining("S3_BUCKET"),
       ])
     })
 

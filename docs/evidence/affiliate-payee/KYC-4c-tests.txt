@@ -53,3 +53,14 @@ Tests:       3648 passed, 3648 total
 
 == pnpm lint: 0 errors (warning เดิมของ repo) · pnpm --filter backend typecheck: ผ่าน · pnpm --filter backend build: ผ่าน ==
 docker-worker-mode: ยืนยันใน CI ของ PR (บูต image production ที่ไม่ตั้ง S3_BUCKET → file-local + private_upload_dir)
+
+== แก้ตาม CI (#907 backend http 3/3): integration-tests/http/prod-guards.spec.ts — env ของ check:go-live มี S3_BUCKET + KYC_S3_BUCKET, เพิ่มเคส production ไม่ตั้ง S3_BUCKET → FAIL ==
+PASS integration-tests/http/prod-guards.spec.ts (15.404 s)
+    ✓ AC-10 production seed on an empty DB enables only the Stripe providers (480 ms)
+    ✓ AC-11 check:go-live passes when every item is satisfied (541 ms)
+    ✓ AC-11 check:go-live fails on sk_test_ key, ALLOW_TEST_PROVIDERS and pp_system_default (301 ms)
+    ✓ AC-11 check:go-live fails when not run with NODE_ENV=production or without STRIPE_API_KEY (284 ms)
+    ✓ KYC-4c (AC-420) check:go-live fails in production without S3_BUCKET (file-local) (210 ms)
+    ✓ AC-13 GET /store/affiliate/r/:code without a secret redirects without per-request warnings (328 ms)
+    ✓ AC-10 production seed with ALLOW_TEST_PROVIDERS=true also enables pp_system_default (653 ms)
+Tests:       7 passed, 7 total
