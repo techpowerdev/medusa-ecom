@@ -12,7 +12,7 @@ export const AFFILIATE_CODE_RESERVED = "AFFILIATE_CODE_RESERVED"
 // spec 12 (XP-4, ADR-028) — affiliate ขอถอนผ่าน Xendit: 400 INVALID_DATA
 // กฎ 3, 19, 22: ปิดการถอน (ไม่ตั้ง XENDIT_SECRET_KEY / ยังไม่ตั้งค่าธรรมเนียม) หรือสกุลของ entry ไม่ใช่ thb
 export const AFFILIATE_WITHDRAWAL_UNAVAILABLE = "AFFILIATE_WITHDRAWAL_UNAVAILABLE"
-// กฎ 7: payout_info ยังไม่พร้อมโอนผ่าน Xendit
+// กฎ 7: payout_info ยังไม่พร้อมโอนผ่าน Xendit — ตั้งแต่ KYC-5a: profile ไม่พร้อมตาม spec 13 กฎ 8 (ครบ + verified); ชื่อคงเดิม (spec 12 กฎ 42f)
 export const AFFILIATE_PAYOUT_INFO_REQUIRED = "AFFILIATE_PAYOUT_INFO_REQUIRED"
 // กฎ 4, 37, 41c: ยอดขอถอน < ฿500 / ยอดสุทธิ > เพดาน (`XENDIT_TH_MAXIMUM_NET` — 700,000)
 export const AFFILIATE_WITHDRAWAL_BELOW_MINIMUM = "AFFILIATE_WITHDRAWAL_BELOW_MINIMUM"
@@ -32,6 +32,10 @@ export const AFFILIATE_PAYEE_ADDRESS_INVALID = "AFFILIATE_PAYEE_ADDRESS_INVALID"
 export const AFFILIATE_PAYEE_TERMS_REQUIRED = "AFFILIATE_PAYEE_TERMS_REQUIRED"
 // 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 11 (KYC-3): มี payout xendit requested/processing → แก้ข้อมูลผู้รับเงินไม่ได้
 export const AFFILIATE_PAYEE_LOCKED = "AFFILIATE_PAYEE_LOCKED"
+// กฎ 6 (KYC-4b): เอกสารไม่ใช่ JPEG/PNG/PDF (magic bytes), ขนาดนอก 1–10,485,760 ไบต์, base64 ผิดรูป หรือ kind อื่น
+export const AFFILIATE_PAYEE_DOCUMENT_INVALID = "AFFILIATE_PAYEE_DOCUMENT_INVALID"
+// 404 NOT_FOUND — กฎ 14 (KYC-4b): แอดมินเปิดเอกสารที่ยังไม่มี (ไม่มี profile/ยังไม่อัป/kind อื่น/ไฟล์หายจากที่เก็บ)
+export const AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND = "AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND"
 
 // spec 12 (XP-5b) — 400 NOT_ALLOWED
 // กฎ 1: mark paid/cancel ทำได้เฉพาะ payout manual (`draft`) — payout xendit ทุกสถานะ → code นี้

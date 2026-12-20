@@ -1,0 +1,95 @@
+KYC-4b — route อัปโหลดเอกสาร (base64, magic bytes/ขนาด, private, แทนที่ + ลบเดิม) + workflow + stream ของแอดมิน + bodyParser 14mb
+spec: docs/spec/13-affiliate-payee-profile.md (กฎ 6, 11–14, 17, 20; AC-420 ส่วนที่เหลือ) · ADR-052 D1/D2/D4
+base: origin/feature/xendit-payout 8d9c3e0c · วันที่ 2026-12-20 · Node 22.23.4 · ไฟล์สังเคราะห์ทั้งหมด (magic bytes + ช่องว่าง)
+
+== RED 1: unit src/workflows/affiliate/__tests__/payee-document.unit.spec.ts ก่อนมี payee-document.ts ==
+    Cannot find module '../payee-document' from 'src/workflows/affiliate/__tests__/payee-document.unit.spec.ts'
+Test Suites: 1 failed, 1 total
+
+== RED 2: integration-tests/http/affiliate-payee-document.spec.ts ก่อนมี route/middleware ==
+    ✕ PNG 1 KB → 200 document ไม่มี url/file/key; ไฟล์อยู่ใน private_upload_dir นอก static; /static ไม่พบ; GET payee มีเอกสาร (547 ms)
+    ✕ admin stream → 200 bytes เท่าที่อัป + header ตามกฎ 14; ไม่มี token admin → 401; portal ไม่มี route ดาวน์โหลด → 404 (475 ms)
+    ✕ admin: ยังไม่อัป / ไม่มี profile / kind อื่น → 404 AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND (224 ms)
+    ✕ PDF 10,485,760 ไบต์พอดี → 200 และ admin stream ได้ขนาดเท่ากัน (258 ms)
+    ✕ GIF → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (228 ms)
+    ✕ ข้อความที่ตั้งชื่อ .png → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (200 ms)
+    ✕ PDF 10,485,761 ไบต์ → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (378 ms)
+    ✕ ไฟล์ว่าง → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (272 ms)
+    ✕ base64 ไม่ถูกรูปแบบ (data URL) / ไม่ใช่ string / kind อื่น → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID (234 ms)
+    ✕ อัปใหม่ → ไฟล์เดิมหาย (fs) และ admin ได้ไฟล์ใหม่ (217 ms)
+    ✕ profile verified → อัปเอกสาร → pending_review ล้างผลตรวจ (กฎ 20) (182 ms)
+    ✕ มี payout xendit requested → 409 AFFILIATE_PAYEE_LOCKED ไม่มีไฟล์ใหม่ (กฎ 11) (164 ms)
+    ✕ suspended → 403; ยังไม่มี profile → 400 AFFILIATE_PAYEE_INVALID; ทั้งสองไม่มีไฟล์ใหม่ (กฎ 2, 12) (175 ms)
+    ✕ pending อัปได้ (กฎ 12) (175 ms)
+    ✓ log ทั้งชุดไม่มี base64 ของไฟล์และชื่อไฟล์ KYC (กฎ 13) (158 ms)
+Tests:       14 failed, 1 passed, 15 total
+    (สาเหตุ: route ยังไม่มี → 404; body 10 MB ชนเพดานค่าเริ่มต้นของ bodyParser → 413 — ข้อ log ผ่านเพราะยังไม่มีการอัป)
+
+== GREEN: unit payee-document.unit.spec.ts ==
+    ✓ ชนิดจาก magic bytes → 0 (1 ms)
+    ✓ ชนิดจาก magic bytes → 1
+    ✓ ชนิดจาก magic bytes → 2
+    ✓ ขนาด 10,485,760 ไบต์พอดีผ่าน, เกิน 1 ไบต์/ว่าง → AFFILIATE_PAYEE_DOCUMENT_INVALID (34 ms)
+    ✓ GIF → AFFILIATE_PAYEE_DOCUMENT_INVALID
+    ✓ ข้อความ → AFFILIATE_PAYEE_DOCUMENT_INVALID
+    ✓ PNG ที่ขาด byte สุดท้ายของ signature → AFFILIATE_PAYEE_DOCUMENT_INVALID
+    ✓ data URL → AFFILIATE_PAYEE_DOCUMENT_INVALID (1 ms)
+    ✓ มีอักขระนอก base64 → AFFILIATE_PAYEE_DOCUMENT_INVALID
+    ✓ ไม่ใช่ string → AFFILIATE_PAYEE_DOCUMENT_INVALID
+    ✓ ไม่ส่ง → AFFILIATE_PAYEE_DOCUMENT_INVALID
+    ✓ error message ไม่มีเนื้อไฟล์ (กฎ 13) (1 ms)
+    ✓ base64 ที่ไม่มี padding/ไม่ canonical → ส่งต่อ provider เป็น base64 canonical (file-local/r2 ตรวจ round trip)
+    ✓ สำเร็จ: อัป private ชื่อไม่มี `/`, ตั้ง id/mime/เวลา + รีเซ็ตการตรวจ, ลบไฟล์เดิมหลังบันทึก (9 ms)
+    ✓ ไม่มีไฟล์เดิม → ไม่เรียกลบ (2 ms)
+    ✓ บันทึก DB ล้ม → compensation ลบไฟล์ใหม่, ค่าเดิมคงอยู่, ไม่ลบไฟล์เดิม (25 ms)
+    ✓ ไฟล์ไม่ผ่าน → ไม่อัป ไม่ขอ lock (1 ms)
+    ✓ ลบไฟล์เดิมล้ม → request ไม่ล้ม + log warn มีแค่ affiliate/kind ไม่มี key (กฎ 13) (2 ms)
+    ✓ step ถัดไป throw → คืนค่าเดิมทุก field ที่เขียน (1 ms)
+Tests:       19 passed, 19 total
+
+== GREEN: integration (ทีละไฟล์, file-local private_upload_dir) ==
+-- integration-tests/http/affiliate-payee-document.spec.ts
+    ✓ PNG 1 KB → 200 document ไม่มี url/file/key; ไฟล์อยู่ใน private_upload_dir นอก static; /static ไม่พบ; GET payee มีเอกสาร (374 ms)
+    ✓ admin stream → 200 bytes เท่าที่อัป + header ตามกฎ 14; ไม่มี token admin → 401; portal ไม่มี route ดาวน์โหลด → 404 (565 ms)
+    ✓ admin: ยังไม่อัป / ไม่มี profile / kind อื่น / file id ที่ไม่มีไฟล์ในที่เก็บ → 404 AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND (199 ms)
+    ✓ PDF 10,485,760 ไบต์พอดี → 200 และ admin stream ได้ขนาดเท่ากัน (362 ms)
+    ✓ GIF → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (199 ms)
+    ✓ ข้อความที่ตั้งชื่อ .png → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (177 ms)
+    ✓ PDF 10,485,761 ไบต์ → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (301 ms)
+    ✓ ไฟล์ว่าง → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (225 ms)
+    ✓ base64 ไม่ถูกรูปแบบ (data URL) / ไม่ใช่ string / kind อื่น → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID (196 ms)
+    ✓ อัปใหม่ → ไฟล์เดิมหาย (fs) และ admin ได้ไฟล์ใหม่ (355 ms)
+    ✓ profile verified → อัปเอกสาร → pending_review ล้างผลตรวจ (กฎ 20) (220 ms)
+    ✓ มี payout xendit requested → 409 AFFILIATE_PAYEE_LOCKED ไม่มีไฟล์ใหม่ (กฎ 11) (233 ms)
+    ✓ suspended → 403; ยังไม่มี profile → 400 AFFILIATE_PAYEE_INVALID; ทั้งสองไม่มีไฟล์ใหม่ (กฎ 2, 12) (230 ms)
+    ✓ pending อัปได้ (กฎ 12) (197 ms)
+    ✓ log ทั้งชุดไม่มี base64 ของไฟล์และชื่อไฟล์ KYC (กฎ 13) (172 ms)
+Tests:       15 passed, 15 total
+-- integration-tests/http/affiliate-payee.spec.ts
+    ✓ ไม่มีแถว → GET คืน payee null, missing เต็ม, terms_current_version (693 ms)
+    ✓ ไม่มีแถว: ขาดช่องใด/ไม่ยอมรับข้อตกลง → 400 ไม่มีแถว; ครบ → 200 มีแถว (กฎ 2) (603 ms)
+    ✓ profile verified แก้ address_line → 200 และกลับเป็น pending_review (กฎ 20) (322 ms)
+    ✓ ส่ง phone: null → 400 ค่าเดิมไม่เปลี่ยน (218 ms)
+    ✓ GET ไม่มี tax_id เต็ม/เลขบัญชีเต็ม/ip/UA/file id (กฎ 13) (207 ms)
+    ✓ suspended: POST → 403, GET → 200; pending: POST → 200 (กฎ 12) (266 ms)
+    ✓ มี payout xendit requested → POST 409 AFFILIATE_PAYEE_LOCKED ค่าไม่เปลี่ยน (กฎ 11) (248 ms)
+    ✓ มี payout xendit processing → POST 409 AFFILIATE_PAYEE_LOCKED ค่าไม่เปลี่ยน (กฎ 11) (199 ms)
+    ✓ affiliate สองคนไม่เห็นข้อมูลกัน (242 ms)
+    ✓ POST สองครั้งพร้อมกัน → แถวเดียว ค่าเท่ากับ request หนึ่งในสอง (lock — กฎ 11) (526 ms)
+    ✓ GET /affiliate/me: payee_complete = false เมื่อไม่มีแถว (153 ms)
+    ✓ GET /affiliate/me: payee_complete = true เมื่อ missing เหลือแค่ verification (กฎ 19) (159 ms)
+Tests:       12 passed, 12 total
+-- integration-tests/http/file-local-storage.spec.ts
+      ✓ POST /admin/uploads รูป → url อยู่ใต้ /static และไฟล์อยู่ใน <cwd>/static (321 ms)
+      ✓ ไฟล์ที่ไม่ส่ง access (private — เช่น export สินค้า) → อยู่ใน private_upload_dir นอก static และ GET /static ไม่พบ (430 ms)
+Tests:       2 passed, 2 total
+
+== unit ทั้งชุดของ backend (pnpm --filter backend test:unit) ==
+Test Suites: 184 passed, 184 total
+Tests:       3792 passed, 3792 total
+
+== pnpm lint && pnpm typecheck && pnpm --filter backend build ==
+lint: 0 errors (warning เดิม 5 ข้อของ backend ไม่ใช่ไฟล์ของ task นี้) · typecheck backend + storefront ผ่าน · build backend ผ่าน
+
+== เวลาอัป 10 MB (Non-functional: lock ttl 30 วิ) ==
+file-local ในเครื่อง: PDF 10,485,760 ไบต์ อัป + stream กลับทั้งเคส ~0.6 วิ — R2 จริงวัดไม่ได้ (ไม่มีบัญชี/credential ในเครื่อง) → ค้างให้วัดตอน smoke test บน R2

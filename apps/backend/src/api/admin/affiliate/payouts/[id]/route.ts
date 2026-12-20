@@ -1,17 +1,21 @@
 import { AuthenticatedMedusaRequest, MedusaResponse, refetchEntity } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { AFFILIATE_MODULE } from "../../../../../modules/affiliate"
+import AffiliateModuleService from "../../../../../modules/affiliate/service"
+import { getPayeeMissing } from "../../../../../modules/affiliate/utils/payee-profile"
 import {
-  isXenditPayoutReady,
   maskPayoutDestination,
   type MaskedPayoutDestination,
   toAdminPayout,
+  toPayeeDestination,
 } from "../../../../../modules/affiliate/utils/payout-info"
 import { cancelAffiliatePayoutWorkflow } from "../../../../../workflows/affiliate/affiliate-payout"
-import { toPayoutDestination } from "../../../../../workflows/affiliate/approve-affiliate-withdrawal"
+import { retrievePayeeProfile } from "../../../../../workflows/affiliate/affiliate-withdrawal"
 
 /**
- * XP-N8 กฎ 30: ปลายทางที่จะ snapshot ถ้าอนุมัติตอนนี้ (mask) — ให้ prompt อนุมัติไม่ต้องดึง payout_info เต็มมา browser
- * อ่าน field ที่ต้องใช้เอง (ไม่ขึ้นกับ fields ที่ client ขอ); ไม่ใช่ xendit + requested + ยังไม่มี destination + payout_info พร้อม → null
+ * XP-N8 กฎ 30: ปลายทางที่จะ snapshot ถ้าอนุมัติตอนนี้ (mask) — ให้ prompt อนุมัติไม่ต้องดึงบัญชีเต็มมา browser
+ * อ่าน field ที่ต้องใช้เอง (ไม่ขึ้นกับ fields ที่ client ขอ); ไม่ใช่ xendit + requested + ยังไม่มี destination → null
+ * spec 12 กฎ 42b (KYC-5a): ปลายทางจาก profile — ใช้ประตูเดียวกับ approve (spec 13 กฎ 8: ครบ + verified) ไม่พร้อม → null (อนุมัติไม่ได้อยู่แล้ว)
  */
 async function destinationPreview(req: AuthenticatedMedusaRequest, id: string): Promise<MaskedPayoutDestination | null> {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
@@ -25,13 +29,12 @@ async function destinationPreview(req: AuthenticatedMedusaRequest, id: string): 
   if (!payout || payout.method !== "xendit" || payout.status !== "requested" || payout.destination) {
     return null
   }
-  const {
-    data: [affiliate],
-  } = await query.graph({ entity: "affiliate", fields: ["payout_info"], filters: { id: payout.affiliate_id } })
-  if (!affiliate || !isXenditPayoutReady(affiliate.payout_info)) {
+  const service: AffiliateModuleService = req.scope.resolve(AFFILIATE_MODULE)
+  const profile = await retrievePayeeProfile(service, payout.affiliate_id)
+  if (!profile || getPayeeMissing(profile).length) {
     return null
   }
-  return maskPayoutDestination(toPayoutDestination(affiliate.payout_info as Record<string, unknown>))
+  return maskPayoutDestination(toPayeeDestination(profile))
 }
 
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {

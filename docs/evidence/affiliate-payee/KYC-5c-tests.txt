@@ -1,0 +1,46 @@
+# KYC-5c (spec 13 AC-431; spec 12 กฎ 42) — e2e helper `e2e/support/affiliate-payee.ts` (profile ครบผ่าน portal API + อัปเอกสาร PNG สังเคราะห์ + verify ใน DB ตรงจนกว่า KYC-7b1) และ e2e `xp-8b`/`xp-9` ใช้ helper แทนการตั้งข้อมูลรับเงินเดิม (2026-12-20, feat/KYC-5c-e2e-payee — stack บน KYC-5a #915 + KYC-4b #914)
+# ข้อมูลทดสอบปลอมทั้งหมด (เลขบัญชี/เลขผู้เสียภาษีสังเคราะห์, ภาพเอกสาร 8×8 สีพื้นสร้างในโค้ด) — ไม่มี PII จริง; Xendit = mock `tools/xendit-mock` เท่านั้น
+# รันในเครื่อง: backend `medusa start` (build production) :9621, storefront `next start` :8621, Xendit mock :4621, DB medusa_kyc5c, Redis db 7; Playwright --project=chromium --retries=0 ระบุ path เต็ม
+
+## Red — e2e เดิม (ตั้งข้อมูลรับเงินผ่าน admin API) บน KYC-5a + KYC-4b ก่อนแก้: ทางถอนอ่านบัญชีจาก profile แล้ว จึงล้ม 8 / ผ่าน 3
+  1) [chromium] › e2e/xp-9-portal-withdraw.spec.ts:184:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว › หน้า Payouts (375): การ์ดแสดงยอดถอนได้ ฿530, ค่าธรรมเนียม ฿15, ยอดเข้าบัญชี ฿515 จาก API 
+    Error: expect(locator).toHaveText(expected) failed
+    Error: element(s) not found
+  2) [chromium] › e2e/xp-8b-payout-approve.spec.ts:146:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload › Approve → กล่องยืนยันแสดงยอดสุทธิและปลายทางแบบ mask (4 ตัวท้าย) → Keep requested = ไม่มี request 
+    Error: expect(locator).toBeVisible() failed
+    Error: element(s) not found
+  3) [chromium] › e2e/xp-9-portal-withdraw.spec.ts:278:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง › ยอด ฿499.99 → notice ต่ำกว่าขั้นต่ำ ไม่มีปุ่ม 
+    Error: expect(locator).toHaveAttribute(expected) failed
+  4) [chromium] › e2e/xp-8b-payout-approve.spec.ts:285:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested › mock ตั้งให้ create ถัดไปตอบ 400 → Approve → ยืนยัน → toast error และแถวยัง requested พร้อมเมนู 
+    Error: expect(locator).toBeVisible() failed
+    Error: element(s) not found
+  5) [chromium] › e2e/xp-9-portal-withdraw.spec.ts:366:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม › เข้า Payouts → notice เกินเพดาน ข้อความไทย ไม่มีปุ่ม (375) 
+    Error: expect(locator).toHaveAttribute(expected) failed
+  6) [chromium] › e2e/xp-8b-payout-approve.spec.ts:335:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested › Approve → ยืนยัน → toast เกินเพดาน, แถวยัง requested, ไม่ส่งคำสั่งโอน 
+    Error: expect(locator).toBeVisible() failed
+    Error: element(s) not found
+  7) [chromium] › e2e/xp-9-portal-withdraw.spec.ts:401:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี › เข้า Payouts (375) → ยอดถอนได้ ฿0 ไม่มี -฿/−฿ และไม่มียอดเข้าบัญชี 
+    Error: expect(locator).toHaveAttribute(expected) failed
+  8) [chromium] › e2e/xp-9-portal-withdraw.spec.ts:426:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ › เปิด dialog ยอด ฿530 → ยังไม่มี notice ใน dialog ปุ่มยืนยันกดได้ 
+    Error: locator.click: Test timeout of 120000ms exceeded.
+  8 failed
+  3 passed (2.5m)
+
+## Green — หลังใช้ createVerifiedPayee (e2e/xp-8b-payout-approve.spec.ts e2e/xp-9-portal-withdraw.spec.ts)
+  ✓   1 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:177:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (2.7s)
+  ✓   2 [chromium] › e2e/xp-8b-payout-approve.spec.ts:142:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (4.7s)
+  ✓   3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:271:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (3.3s)
+  ✓   5 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:359:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (1.0s)
+  ✓   4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:244:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.5s)
+  ✓   6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:394:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (947ms)
+  ✓   7 [chromium] › e2e/xp-8b-payout-approve.spec.ts:281:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.9s)
+  ✓   8 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:419:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.4s)
+  ✓   9 [chromium] › e2e/xp-8b-payout-approve.spec.ts:331:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested (2.0s)
+  ✓  10 [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.5s)
+  ✓  11 [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.5s)
+  11 passed (15.9s)
+
+## lint / typecheck / e2e unit (project unit)
+pnpm lint: exit 0 (0 errors; ไม่มี warning ในไฟล์ที่แก้)
+pnpm typecheck: exit 0
+pnpm --filter storefront test:e2e:unit:  377 passed (3.5s)

@@ -2,6 +2,8 @@ import XenditPayoutModuleService from "../service"
 import { XenditPayoutError } from "../errors"
 import { toXenditPayoutRequest, type XenditPayoutSource } from "../request"
 import { findXenditThBank, XENDIT_TH_BANK_CODES } from "../banks"
+// test เท่านั้น: ใช้ dataset ผ่าน wrapper ของ affiliate เพื่อพิสูจน์กฎ 27c (โค้ด runtime ของ module นี้ไม่ import module อื่น)
+import { loadThaiAddressData, toStoredArea } from "../../affiliate/utils/thai-address"
 
 // XP-1 (docs/spec/12-affiliate-xendit-payout.md AC-373, กฎ 11, 13, 17; ADR-050 D1/D5)
 // ข้อมูลบัญชีปลอมของ test — ใช้ตรวจว่าไม่หลุดไป error message/log
@@ -21,6 +23,17 @@ const makeLogger = () => ({
   log: jest.fn(),
 })
 
+// spec 13 กฎ 9–10 (KYC-5a): snapshot ผู้รับจาก profile — ชื่อ/ที่อยู่ไทยตามที่เก็บ (ยังไม่มีคำนำหน้า แขวง/เขต)
+const BANGKOK_ADDRESS = {
+  street_line_1: "99/1 หมู่บ้านทดสอบ",
+  street_line_2: "พระบรมมหาราชวัง",
+  city: "พระนคร",
+  province_state: "กรุงเทพมหานคร",
+  postal_code: "10200",
+  country: "TH" as const,
+}
+const RECIPIENT = { type: "INDIVIDUAL" as const, given_name: "สมหญิง", surname: "ทดสอบบัญชี", address: BANGKOK_ADDRESS }
+
 const payout = (overrides: Partial<XenditPayoutSource> = {}): XenditPayoutSource => ({
   id: PAYOUT_ID,
   net_amount: "485.50",
@@ -30,6 +43,7 @@ const payout = (overrides: Partial<XenditPayoutSource> = {}): XenditPayoutSource
     bank_code: "TH_KKB",
     account_number: ACCOUNT_NUMBER,
     account_name: ACCOUNT_NAME,
+    recipient: RECIPIENT,
   },
   ...overrides,
 })
@@ -461,7 +475,14 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
         given_name: "สมหญิง",
         surname: "ทดสอบบัญชี",
         relationship: "BUSINESS_PARTNER",
-        address: { country: "TH" },
+        address: {
+          street_line_1: "99/1 หมู่บ้านทดสอบ",
+          street_line_2: "แขวงพระบรมมหาราชวัง",
+          city: "เขตพระนคร",
+          province_state: "กรุงเทพมหานคร",
+          postal_code: "10200",
+          country: "TH",
+        },
         account_details: {
           currency: "THB",
           account_country: "TH",
@@ -555,70 +576,70 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
     }
   })
 
-  describe("ชื่อผู้รับ (schema v3: given_name/surname บังคับ ≤ 50, account_holder_name ≤ 255 — review #844)", () => {
-    const named = (account_name: string) =>
-      toXenditPayoutRequest(payout({ destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: ACCOUNT_NUMBER, account_name } }))
+  describe("ชื่อผู้รับ (schema v3: given_name/surname บังคับ ≤ 50, account_holder_name ≤ 255 — review #844; spec 13 กฎ 10)", () => {
+    const named = (given_name: string, surname: string, account_name = ACCOUNT_NAME) =>
+      toXenditPayoutRequest(
+        payout({
+          destination: {
+            account_type: "BANK_ACCOUNT",
+            bank_code: "TH_KKB",
+            account_number: ACCOUNT_NUMBER,
+            account_name,
+            recipient: { ...RECIPIENT, given_name, surname },
+          },
+        })
+      )
     // maxLength ของ JSON schema นับเป็น code point
     const len = (value?: string) => Array.from(value ?? "").length
 
-    it("คำเดียว \"Ann\" → surname ไม่ว่าง (= given_name)", () => {
-      const { recipient } = named("Ann")
+    it("KYC-5a: given_name/surname มาจาก recipient (ไม่แยกจาก account_name); account_holder_name = ชื่อบัญชีเต็มที่ trim", () => {
+      const { recipient } = named("Ann", "Smith", "  Ann  Marie Smith ")
       expect(recipient.given_name).toBe("Ann")
-      expect(recipient.surname).toBe("Ann")
-      expect(recipient.account_details.account_holder_name).toBe("Ann")
-    })
-
-    it("หลายคำ → surname = คำที่เหลือต่อกัน; account_holder_name = ชื่อเต็มที่ trim (ไม่แก้ช่องว่างข้างใน)", () => {
-      const { recipient } = named("  Ann  Marie Smith ")
-      expect(recipient.given_name).toBe("Ann")
-      expect(recipient.surname).toBe("Marie Smith")
+      expect(recipient.surname).toBe("Smith")
       expect(recipient.account_details.account_holder_name).toBe("Ann  Marie Smith")
     })
 
-    it("คำแรก 60 ตัว / surname ยาว → ตัดเหลือ ≤ 50 แต่ account_holder_name เท่าชื่อเต็ม", () => {
-      const full = `${"A".repeat(60)} ${"B".repeat(30)} ${"C".repeat(30)}`
-      const { recipient } = named(full)
+    it("ชื่อยาว 60 ตัว → ตัดเหลือ ≤ 50 แต่ account_holder_name เท่าชื่อเต็ม", () => {
+      const { recipient } = named("A".repeat(60), `${"B".repeat(30)} ${"C".repeat(30)}`, "Ann Smith")
       expect(recipient.given_name).toBe("A".repeat(50))
-      expect(len(recipient.surname)).toBeLessThanOrEqual(50)
       expect(recipient.surname).toBe(`${"B".repeat(30)} ${"C".repeat(19)}`)
-      expect(recipient.account_details.account_holder_name).toBe(full)
+      expect(recipient.account_details.account_holder_name).toBe("Ann Smith")
     })
 
     it("ภาษาไทยยาว → ≤ 50 code point โดยตัดที่ขอบ grapheme (สระ/วรรณยุกต์ไม่ขาดจากพยัญชนะ)", () => {
       // "กี้" = 1 grapheme แต่ 3 code point — ตัดที่ code point ที่ 50 ตรงๆ จะได้ "…ก" ที่สระ/วรรณยุกต์หลุด
       const word = "กี้".repeat(20)
-      const { recipient } = named(`${word} ${word}`)
+      const { recipient } = named(word, word)
       expect(recipient.given_name).toBe("กี้".repeat(16))
       expect(recipient.surname).toBe("กี้".repeat(16))
       expect(len(recipient.given_name)).toBeLessThanOrEqual(50)
-      expect(recipient.account_details.account_holder_name).toBe(`${word} ${word}`)
     })
 
-    it("AC-395: คำแรกมี emoji ZWJ จนเกิน 50 code point → given_name ≤ 50 และไม่ตัดกลาง grapheme", () => {
+    it("AC-395: ชื่อมี emoji ZWJ จนเกิน 50 code point → given_name ≤ 50 และไม่ตัดกลาง grapheme", () => {
       // 👨‍👩‍👧 = 1 grapheme แต่ 5 code point (ZWJ สองตัว) — 9 ตัว + "A" × 6 = 51 code point
       const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"
       const first = `${"A".repeat(6)}${family.repeat(9)}`
       expect(len(first)).toBe(51)
-      const { recipient } = named(`${first} Smith`)
+      const { recipient } = named(first, "Smith")
       expect(len(recipient.given_name)).toBeLessThanOrEqual(50)
       // ตัด emoji ตัวสุดท้ายทั้งตัว — ไม่มี ZWJ ห้อยท้ายหรือคนครึ่งครอบครัว
       expect(recipient.given_name).toBe(`${"A".repeat(6)}${family.repeat(8)}`)
       expect(recipient.surname).toBe("Smith")
-      expect(recipient.account_details.account_holder_name).toBe(`${first} Smith`)
     })
 
-    it("ชื่อไทยปกติ → given_name/surname ตามคำ", () => {
-      const { recipient } = named("สมหญิง ทดสอบบัญชี")
-      expect(recipient.given_name).toBe("สมหญิง")
-      expect(recipient.surname).toBe("ทดสอบบัญชี")
+    it.each([
+      ["given_name ว่าง", "  ", "Smith"],
+      ["surname ว่าง", "Ann", ""],
+    ])("%s → throw rejected invalid_request ก่อนยิง", (_label, given, surname) => {
+      expect(() => named(given, surname)).toThrow(XenditPayoutError)
     })
 
-    it("ชื่อเต็ม 255 ตัวผ่าน; 256 ตัว → throw rejected ก่อนยิง และ message ไม่มีชื่อ", () => {
-      expect(named(`${"N".repeat(100)} ${"M".repeat(154)}`).recipient.account_details.account_holder_name).toHaveLength(255)
+    it("ชื่อบัญชี 255 ตัวผ่าน; 256 ตัว → throw rejected ก่อนยิง และ message ไม่มีชื่อ", () => {
+      expect(named("N", "M", `${"N".repeat(100)} ${"M".repeat(154)}`).recipient.account_details.account_holder_name).toHaveLength(255)
       const long = `สมหญิง ${"ก".repeat(250)}`
       let caught: unknown
       try {
-        named(long)
+        named("สมหญิง", "ทดสอบบัญชี", long)
       } catch (error) {
         caught = error
       }
@@ -626,6 +647,159 @@ describe("AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชัน�
       expect((caught as XenditPayoutError).kind).toBe("rejected")
       expect((caught as Error).message).not.toContain("สมหญิง")
       expect((caught as Error).message).not.toContain("กกกก")
+    })
+  })
+
+  // spec 13 AC-421 (KYC-5a, กฎ 10; spec 12 กฎ 40c, 42): ชื่อ/ที่อยู่ไทยจาก snapshot ผู้รับ — Xendit บังคับ address.city + street_line_1
+  describe("AC-421 ผู้รับจาก profile (spec 13 กฎ 10)", () => {
+    const fetchMock = jest.fn()
+    const originalFetch = global.fetch
+    beforeEach(() => {
+      fetchMock.mockReset()
+      global.fetch = fetchMock as unknown as typeof fetch
+    })
+    afterAll(() => {
+      global.fetch = originalFetch
+    })
+
+    const somchai = (address: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) =>
+      payout({
+        destination: {
+          account_type: "BANK_ACCOUNT",
+          bank_code: "TH_KKB",
+          account_number: ACCOUNT_NUMBER,
+          account_name: "นาย สมชาย ใจดี",
+          recipient: { type: "INDIVIDUAL", given_name: "สมชาย", surname: "ใจดี", address: { ...BANGKOK_ADDRESS, ...address } },
+          ...extra,
+        } as XenditPayoutSource["destination"],
+      })
+
+    it("กรุงเทพฯ → given_name/surname จาก recipient, street_line_2 \"แขวง…\", city \"เขต…\", account_holder_name = ชื่อบัญชีเต็ม", () => {
+      const { recipient } = toXenditPayoutRequest(somchai())
+      expect(recipient.type).toBe("INDIVIDUAL")
+      expect(recipient.given_name).toBe("สมชาย")
+      expect(recipient.surname).toBe("ใจดี")
+      expect(recipient.address).toEqual({
+        street_line_1: "99/1 หมู่บ้านทดสอบ",
+        street_line_2: "แขวงพระบรมมหาราชวัง",
+        city: "เขตพระนคร",
+        province_state: "กรุงเทพมหานคร",
+        postal_code: "10200",
+        country: "TH",
+      })
+      expect(recipient.account_details.account_holder_name).toBe("นาย สมชาย ใจดี")
+      // ไม่ส่ง details (ADR-051 D4)
+      expect(recipient).not.toHaveProperty("details")
+    })
+
+    it("จังหวัดอื่น → street_line_2 \"ตำบล…\", city \"อำเภอ…\"", () => {
+      const { recipient } = toXenditPayoutRequest(
+        somchai({ street_line_2: "ศรีภูมิ", city: "เมืองเชียงใหม่", province_state: "เชียงใหม่", postal_code: "50200" })
+      )
+      expect(recipient.address).toEqual(
+        expect.objectContaining({ street_line_2: "ตำบลศรีภูมิ", city: "อำเภอเมืองเชียงใหม่", province_state: "เชียงใหม่", postal_code: "50200" })
+      )
+    })
+
+    it.each([
+      ["ไม่มี recipient", somchai({}, { recipient: undefined })],
+      ["city ว่าง", somchai({ city: "" })],
+      ["city เป็นช่องว่าง", somchai({ city: "  " })],
+      ["street_line_1 ว่าง", somchai({ street_line_1: "" })],
+      ["ไม่มี address", somchai({}, { recipient: { type: "INDIVIDUAL", given_name: "สมชาย", surname: "ใจดี" } })],
+      ["recipient.type ไม่ใช่ INDIVIDUAL", somchai({}, { recipient: { type: "BUSINESS", given_name: "สมชาย", surname: "ใจดี", address: BANGKOK_ADDRESS } })],
+    ])("%s → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีชื่อ/ที่อยู่", async (_label, source) => {
+      expect(() => toXenditPayoutRequest(source)).toThrow(XenditPayoutError)
+      const service = new XenditPayoutModuleService(
+        { logger: makeLogger() } as never,
+        { secret_key: SECRET_KEY, api_base_url: BASE } as never
+      )
+      let caught: XenditPayoutError | undefined
+      try {
+        await service.createPayout(source)
+      } catch (error) {
+        caught = error as XenditPayoutError
+      }
+      expect(caught).toBeInstanceOf(XenditPayoutError)
+      expect(caught!.kind).toBe("rejected")
+      expect(caught!.reason).toBe("invalid_request")
+      expect(caught!.message).not.toMatch(/สมชาย|ใจดี|พระนคร/)
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    // spec 13 AC-445 (KYC-N1, กฎ 27b–c): ไม่เติมคำนำหน้าซ้อน + ตัดสินกรุงเทพฯ ด้วยชุดชื่อเดียวกับตอนบันทึก
+    describe("AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27)", () => {
+      it("city/street_line_2 ที่มีคำนำหน้าเต็มอยู่แล้ว (snapshot ก่อน KYC-N1) → ไม่ซ้อน", () => {
+        const { recipient } = toXenditPayoutRequest(somchai({ street_line_2: "แขวงบางรัก", city: "เขตบางรัก" }))
+        expect(recipient.address).toEqual(
+          expect.objectContaining({ street_line_2: "แขวงบางรัก", city: "เขตบางรัก", province_state: "กรุงเทพมหานคร" })
+        )
+      })
+
+      it.each([["กทม."], ["กทม"], ["กรุงเทพ"], ["กรุงเทพฯ"]])("province %s + district บางรัก → city เขตบางรัก", (province) => {
+        const { recipient } = toXenditPayoutRequest(
+          somchai({ street_line_2: "บางรัก", city: "บางรัก", province_state: province })
+        )
+        expect(recipient.address).toEqual(expect.objectContaining({ street_line_2: "แขวงบางรัก", city: "เขตบางรัก" }))
+      })
+
+      it("ตำบลหนองบัว / อำเภอเมือง จังหวัดอื่น → คงเดิม (ไม่ซ้อน)", () => {
+        const { recipient } = toXenditPayoutRequest(
+          somchai({ street_line_2: "ตำบลหนองบัว", city: "อำเภอเมืองอุดรธานี", province_state: "อุดรธานี", postal_code: "41000" })
+        )
+        expect(recipient.address).toEqual(
+          expect.objectContaining({ street_line_2: "ตำบลหนองบัว", city: "อำเภอเมืองอุดรธานี", province_state: "อุดรธานี" })
+        )
+      })
+
+      // review #920: คำนำหน้าที่สระอำแยกเป็น U+0E4D U+0E32 (NFC ไม่รวม) นับเป็นคำนำหน้าเต็มเช่นกัน — ไม่เติมซ้อน, ค่าส่งตามที่เก็บ
+      it("ตำบล/อำเภอ ที่สระอำแยก (U+0E4D U+0E32) จังหวัดอื่น → ไม่ซ้อน", () => {
+        const subdistrict = "ต\u0E4D\u0E32บลหนองบัว"
+        const city = "อ\u0E4D\u0E32เภอเมืองอุดรธานี"
+        const { recipient } = toXenditPayoutRequest(
+          somchai({ street_line_2: subdistrict, city, province_state: "อุดรธานี", postal_code: "41000" })
+        )
+        expect(recipient.address).toEqual(expect.objectContaining({ street_line_2: subdistrict, city }))
+      })
+
+      it("ทุกแถวของ dataset (toStoredArea → map): คำนำหน้าปรากฏครั้งเดียว และ body เท่ากับสูตรก่อน KYC-N1 ทุกตัวอักษร (invariant ของ recipientOf)", async () => {
+        const geo = await loadThaiAddressData()
+        // สูตรเดิมของ KYC-5a — snapshot ที่ค้าง processing ต้องได้ body เดิม (ไม่งั้น 409 ตอนส่งซ้ำ)
+        const legacy = (area: { subdistrict: string; district: string; province: string }) => {
+          const bangkok = area.province === "กรุงเทพมหานคร"
+          return {
+            street_line_2: `${bangkok ? "แขวง" : "ตำบล"}${area.subdistrict}`,
+            city: `${bangkok ? "เขต" : "อำเภอ"}${area.district}`,
+          }
+        }
+        const once = /^(แขวง|ตำบล)(?!แขวง|ตำบล)/
+        const onceCity = /^(เขต|อำเภอ)(?!เขต|อำเภอ)/
+        const failed: string[] = []
+        let rows = 0
+        for (const p of geo.provinces()) {
+          for (const d of geo.districts(p.code)) {
+            for (const s of geo.subdistricts(d.code)) {
+              rows++
+              const area = toStoredArea({ subdistrict: s, district: d, province: p })
+              const { address } = toXenditPayoutRequest(
+                somchai({ street_line_2: area.subdistrict, city: area.district, province_state: area.province })
+              ).recipient
+              const expected = legacy(area)
+              if (
+                address.street_line_2 !== expected.street_line_2 ||
+                address.city !== expected.city ||
+                address.province_state !== area.province ||
+                !once.test(address.street_line_2 ?? "") ||
+                !onceCity.test(address.city)
+              ) {
+                failed.push(s.code)
+              }
+            }
+          }
+        }
+        expect(rows).toBeGreaterThan(7000)
+        expect(failed).toEqual([])
+      })
     })
   })
 })

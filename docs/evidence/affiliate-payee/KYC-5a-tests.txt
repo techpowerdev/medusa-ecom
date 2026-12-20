@@ -1,0 +1,164 @@
+# KYC-5a (spec 13 AC-421 ยกเว้น "ส่วน KYC-5b"; กฎ 5, 8–10, 21; spec 12 กฎ 42) — ทางถอนอ่านบัญชี/ความครบจาก profile + ชื่อ/ที่อยู่ไทยไป Xendit + mock บังคับ address + helper integration (2026-12-20, feat/KYC-5a-withdraw-from-profile)
+# ข้อมูลทดสอบปลอมทั้งหมด (เลขบัญชี/เลขผู้เสียภาษีสังเคราะห์, ชื่อ/ที่อยู่ตัวอย่าง) — ไม่มี PII จริง; Xendit = mock `tools/xendit-mock` เท่านั้น (ไม่เรียก api.xendit.co)
+# integration รันในเครื่องทีละไฟล์ (--listTests = 1) ด้วย TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules, DB_HOST/DB_USERNAME/DB_PASSWORD แบบ ci.yml, REDIS_URL db 12
+
+## Red 1 — unit client.unit.spec.ts ก่อนแก้ request.ts (mapping ผู้รับยังแยกชื่อจาก account_name + address { country } อย่างเดียว)
+    ✕ บัญชีธนาคาร: reference_id = payout.id, THB, ยอดเป็นสตางค์ (MathBN), recipient ครบ field บังคับของ v3
+      ✕ KYC-5a: given_name/surname มาจาก recipient (ไม่แยกจาก account_name); account_holder_name = ชื่อบัญชีเต็มที่ trim
+      ✕ ชื่อยาว 60 ตัว → ตัดเหลือ ≤ 50 แต่ account_holder_name เท่าชื่อเต็ม
+      ✕ ภาษาไทยยาว → ≤ 50 code point โดยตัดที่ขอบ grapheme (สระ/วรรณยุกต์ไม่ขาดจากพยัญชนะ)
+      ✕ AC-395: ชื่อมี emoji ZWJ จนเกิน 50 code point → given_name ≤ 50 และไม่ตัดกลาง grapheme
+      ✕ given_name ว่าง → throw rejected invalid_request ก่อนยิง
+      ✕ surname ว่าง → throw rejected invalid_request ก่อนยิง
+      ✕ กรุงเทพฯ → given_name/surname จาก recipient, street_line_2 "แขวง…", city "เขต…", account_holder_name = ชื่อบัญชีเต็ม
+      ✕ จังหวัดอื่น → street_line_2 "ตำบล…", city "อำเภอ…"
+      ✕ ไม่มี recipient → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีชื่อ/ที่อยู่
+      ✕ city ว่าง → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีชื่อ/ที่อยู่
+      ✕ city เป็นช่องว่าง → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีชื่อ/ที่อยู่
+      ✕ street_line_1 ว่าง → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีชื่อ/ที่อยู่
+      ✕ ไม่มี address → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีชื่อ/ที่อยู่
+      ✕ recipient.type ไม่ใช่ INDIVIDUAL → throw rejected invalid_request ก่อนยิง (fetch ไม่ถูกเรียก) และ message ไม่มีชื่อ/ที่อยู่
+Tests:       15 failed, 67 passed, 82 total
+
+## Red 2 — unit xendit-mock.unit.spec.ts ก่อนแก้ tools/xendit-mock/server.mjs (ยังไม่บังคับ address)
+    ✕ ขาด field บังคับ recipient.address.city → 400 API_VALIDATION_ERROR และไม่บันทึก
+    ✕ ขาด field บังคับ recipient.address.street_line_1 → 400 API_VALIDATION_ERROR และไม่บันทึก
+    ✕ AC-421 ไม่มี city → 400 API_VALIDATION_ERROR + errors (string) ระบุ path และไม่บันทึก
+    ✕ AC-421 city ว่าง → 400 API_VALIDATION_ERROR + errors (string) ระบุ path และไม่บันทึก
+    ✕ AC-421 ไม่มี street_line_1 → 400 API_VALIDATION_ERROR + errors (string) ระบุ path และไม่บันทึก
+Tests:       5 failed, 64 passed, 69 total
+
+## Red 3 — unit payout-info / approve-affiliate-withdrawal / affiliate-withdrawal ก่อนแก้ payout-info.ts + workflow (ยังอ่าน payout_info)
+  ● บัญชีจาก profile (spec 12 กฎ 42) › payeeBankOf → ก้อนบัญชีที่ isXenditPayoutReady ตรวจได้; ไม่มีแถว → null
+  ● บัญชีจาก profile (spec 12 กฎ 42) › toPayeeDestination → บัญชี + recipient (ชื่อ/ที่อยู่ตามที่เก็บ — คำนำหน้าเติมใน toXenditPayoutRequest)
+  ● บัญชีจาก profile (spec 12 กฎ 42) › maskPayoutDestination ของ snapshot ที่มี recipient → ไม่มีชื่อ/ที่อยู่ของผู้รับ (spec 12 กฎ 17)
+  ● validateApprovableWithdrawal (validateApprovableStep) › AC-421 ไม่มี destination + profile ครบ verified → snapshot = บัญชีจาก profile + recipient (กฎ 9)
+  ● validateApprovableWithdrawal (validateApprovableStep) › ไม่มี destination: profile พร้อม + net 700000.01 → throw ABOVE_MAXIMUM
+  ● affiliate-withdrawal (spec 12 XP-4) › toDestinationHint (กฎ 6, 42b — บัญชีจาก profile) › บัญชีธนาคารใน profile → ชื่อไทยของธนาคาร + 4 ตัวท้าย ไม่มีเลขเต็ม/ชื่อบัญชี
+Tests:       6 failed, 59 passed, 65 total
+
+## Red 4 — integration ใหม่ (setup ด้วย helper profile แทน payout_info) บนโค้ดฐาน origin/feature/xendit-payout 8d9c3e0c (worktree แยก ลบแล้ว)
+### affiliate-withdrawal-request.spec.ts
+      ✕ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร)
+      ✕ AC-421 profile ไม่ verified → payout_ready false, payee_missing ["verification"], POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED
+      ✕ AC-421 payout_info ธนาคารพร้อม แต่ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400 (payout_info ไม่ใช้แล้ว)
+      ✕ profile bank_code ถูกถอด (แก้ DB ตรง) → payee_missing ["bank_account"], destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED
+      ✕ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS
+      ✕ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน)
+      ✕ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน)
+      ✕ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM
+      ✕ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM
+      ✕ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE
+      ✕ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float
+      ✕ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id>
+      ✕ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว
+      ✕ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM
+      ✕ POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at
+      ✕ reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null
+      ✕ ธนาคาร: maximum_net "700000"; สุทธิ 700,000 → POST 200
+      ✕ ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout
+      ✕ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน
+Tests:       19 failed, 14 passed, 33 total
+### affiliate-withdrawal-approve.spec.ts
+      ✕ AC-421 requested + profile ครบ verified → ปลายทางจาก profile แบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม
+      ✕ AC-421 profile ไม่ verified / bank_code ถูกถอด → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม
+      ✕ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview
+      ✕ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100
+      ✕ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1)
+      ✕ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1
+      ✕ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853)
+      ✕ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit
+      ✕ ไม่มี token admin → 401
+      ✕ AC-427 destination PromptPay เดิม → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout เลย ไม่เรียก Xendit; reject ได้
+      ✕ AC-427 destination PromptPay เดิม สุทธิ ฿1,000,000 → 400 ABOVE_MAXIMUM 700000 (ไม่มีเพดาน 2,000,000) คง requested ไม่เรียก Xendit
+      ✕ AC-421 profile กลับเป็น pending_review (ไม่มี destination) → approve 400 AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เขียน ไม่เรียก Xendit
+      ✕ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400
+      ✕ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate)
+      ✕ AC-380/AC-421: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ profile แล้ว destination_preview = null (AC-409) และ approve ใหม่ → body เท่าครั้งแรกทุกตัวอักษร
+      ✕ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create
+      ✕ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ
+      ✕ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี)
+Tests:       18 failed, 1 passed, 19 total
+
+## Green — unit (pnpm --filter backend test:unit ทั้งชุด)
+Test Suites: 183 passed, 183 total
+Tests:       3794 passed, 3794 total
+PASS src/modules/xendit-payout/__tests__/client.unit.spec.ts
+PASS src/__tests__/xendit-mock.unit.spec.ts
+PASS src/modules/affiliate/utils/__tests__/payout-info.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/approve-affiliate-withdrawal.unit.spec.ts
+PASS src/workflows/affiliate/__tests__/affiliate-withdrawal.unit.spec.ts
+PASS src/modules/xendit-payout/__tests__/banks.unit.spec.ts
+
+## Green — integration (ทีละไฟล์)
+### affiliate-withdrawal-request.spec.ts
+      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร)
+      ✓ AC-421 profile ไม่ verified → payout_ready false, payee_missing ["verification"], POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED
+      ✓ AC-421 payout_info ธนาคารพร้อม แต่ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400 (payout_info ไม่ใช้แล้ว)
+      ✓ profile bank_code ถูกถอด (แก้ DB ตรง) → payee_missing ["bank_account"], destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED
+      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE
+      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid
+      ✓ Ann suspended → 403 ทั้ง GET และ POST
+      ✓ Ann pending → 403 ทั้ง GET และ POST
+      ✓ ไม่มี token / token customer → 401
+      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS
+      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน)
+      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน)
+      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM
+      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM
+      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400
+      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15"} → 400
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","amount":"1"} → 400
+      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15"} → 400
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float
+      ✓ AC-32: POST /affiliate/me/payouts ยัง 404
+      ✓ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id>
+      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว
+      ✓ ยอด 0 → amount "0", net_amount null (ไม่ติดลบ), maximum_net "700000" (ธนาคาร — XP-N14)
+      ✓ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM
+      ✓ ยอด ฿530 → net_amount "515" + maximum_net "700000" (AC-378 เดิม; ธนาคาร — XP-N14)
+      ✓ entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE
+      ✓ POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at
+      ✓ reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null
+      ✓ ธนาคาร: maximum_net "700000"; สุทธิ 700,000 → POST 200
+      ✓ ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout
+      ✓ profile ไม่พร้อม (bank_code ถูกถอด) → payout_ready false, maximum_net "700000"; POST 400 ไม่สร้าง payout
+      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน
+Tests:       33 passed, 33 total
+### affiliate-withdrawal-approve.spec.ts
+      ✓ AC-421 requested + profile ครบ verified → ปลายทางจาก profile แบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม
+      ✓ AC-421 profile ไม่ verified / bank_code ถูกถอด → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม
+      ✓ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit
+      ✓ ไม่มี token admin → 401
+      ✓ AC-427 destination PromptPay เดิม → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout เลย ไม่เรียก Xendit; reject ได้
+      ✓ AC-427 destination PromptPay เดิม สุทธิ ฿1,000,000 → 400 ABOVE_MAXIMUM 700000 (ไม่มีเพดาน 2,000,000) คง requested ไม่เรียก Xendit
+      ✓ AC-421 profile กลับเป็น pending_review (ไม่มี destination) → approve 400 AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เขียน ไม่เรียก Xendit
+      ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400
+      ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate)
+      ✓ AC-380/AC-421: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ profile แล้ว destination_preview = null (AC-409) และ approve ใหม่ → body เท่าครั้งแรกทุกตัวอักษร
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี)
+Tests:       19 passed, 19 total
+### affiliate-payee.spec.ts (KYC-3 — lock/profile ไม่กระทบ)
+Tests:       12 passed, 12 total
+
+## integration ที่ยังตั้ง payout_info เพื่อเตรียมถอน = ส่วน KYC-5b (stack — spec 13 ลำดับ "5a/5b/5c เปิดพร้อมกันหรือ train เดียว")
+# ล้มเพราะ setup (POST /affiliate/me/withdrawals → 400 AFFILIATE_PAYOUT_INFO_REQUIRED / payout_ready false) ไม่ใช่ค่าที่คาด — KYC-5b เปลี่ยน setup เป็น helper createVerifiedPayeeProfile
+affiliate-withdrawal-reject: Tests:       2 failed, 26 passed, 28 total
+affiliate-settings: Tests:       1 failed, 18 passed, 19 total
+affiliate-withdrawal-model: Tests:       24 passed, 24 total
+xendit-payout-conflict-guard: Tests:       10 failed, 10 total
+xendit-payout-reconcile: Tests:       26 failed, 26 total
+xendit-payout-webhook: Tests:       19 failed, 1 passed, 20 total
+
+## lint/typecheck/build
+pnpm lint && pnpm typecheck → exit 0 (storefront lint: warnings เดิม 0 errors)
+pnpm --filter backend build → Backend build completed successfully / Frontend build completed successfully
