@@ -4,6 +4,7 @@ import { APIRequestContext, Request } from "@playwright/test"
 
 import { AFFILIATE_RESERVED_CODE_MESSAGE } from "../src/lib/util/affiliate-register-error"
 import { createActiveAffiliate } from "./support/affiliate"
+import { fillAffiliateRegisterForm } from "./support/affiliate-register-form"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, createCustomer, publishableKey } from "./support/medusa"
 import { isServerAction, waitForServerAction } from "./support/server-action"
@@ -170,12 +171,14 @@ test("AF-8a: login → แท็บได้ค่าคอมตอนนี้
 test("AF-8a: สมัคร affiliate ผ่าน portal → สถานะรออนุมัติ ยังไม่เห็นสินค้า", async ({ page, step, evidence }) => {
   const code = `e2e-af8r-${Date.now().toString(36)}${crypto.randomInt(1e6)}`
 
-  await step("สมัครด้วยชื่อ code อีเมล รหัสผ่าน", async () => {
-    await page.goto(`/${CC}/affiliate/login`)
-    await page.getByTestId("affiliate-register-name").fill("ทดสอบ AF-8")
-    await page.getByTestId("affiliate-register-code").fill(code)
-    await page.getByTestId("affiliate-register-email").fill(`${code}@example.com`)
-    await page.getByTestId("affiliate-register-password").fill(crypto.randomBytes(12).toString("hex"))
+  // KYC-6b (spec 13): ฟอร์มสมัครอยู่หน้า /affiliate/register — กรอกครบทุกช่องด้วย helper ร่วม
+  await step("สมัครที่หน้า /affiliate/register ด้วยข้อมูลครบทุกช่อง", async () => {
+    await page.goto(`/${CC}/affiliate/register`)
+    await fillAffiliateRegisterForm(page, {
+      email: `${code}@example.com`,
+      password: crypto.randomBytes(12).toString("hex"),
+      code,
+    })
     await page.getByTestId("affiliate-register-submit").click()
   })
 
@@ -201,22 +204,21 @@ test("AF-21: สมัครด้วยรหัสคำสงวน → ข�
   const email = `${code}@example.com`
   const password = crypto.randomBytes(12).toString("hex")
   const register = async (value: string) => {
-    await page.getByTestId("affiliate-register-name").fill("ทดสอบ AF-21")
     await page.getByTestId("affiliate-register-code").fill(value)
-    await page.getByTestId("affiliate-register-email").fill(email)
-    await page.getByTestId("affiliate-register-password").fill(password)
     await page.getByTestId("affiliate-register-submit").click()
   }
 
-  await step("สมัครด้วยรหัส admin → ข้อความไทยของคำสงวน ยังอยู่หน้า login", async () => {
-    await page.goto(`/${CC}/affiliate/login`)
+  // KYC-6b: หน้าสมัคร /affiliate/register (ช่องอื่นครบด้วย helper — ค่าคงอยู่หลัง error)
+  await step("สมัครด้วยรหัส admin → ข้อความไทยของคำสงวน ยังอยู่หน้าสมัคร", async () => {
+    await page.goto(`/${CC}/affiliate/register`)
+    await fillAffiliateRegisterForm(page, { email, password, code: "admin" })
     await register("admin")
     await expect(page.getByTestId("affiliate-register-code-error")).toBeVisible()
     await expectThai(page, ["affiliate-register-code-error"])
     // CORE-84 (กฎข้อ 140): ข้อความของ code AFFILIATE_CODE_RESERVED (≠ fallback "สมัครไม่สำเร็จ…")
     await expect(page.getByTestId("affiliate-register-code-error")).toHaveText(AFFILIATE_RESERVED_CODE_MESSAGE)
     await expect(page.getByTestId("affiliate-register-error")).toHaveCount(0)
-    await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate/login(\\?|$)`))
+    await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate/register(\\?|$)`))
   })
 
   await step("แก้เป็นรหัสไม่ซ้ำ ส่งอีเมลเดิมซ้ำ → เข้า portal", async () => {
@@ -279,20 +281,24 @@ for (const viewport of [
   test.describe(`AF-22 ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport })
 
+    // KYC-6b (spec 13 AC-422 "AC-54 ของ spec 05 ผ่านที่หน้าใหม่"): ฟอร์มสมัครแบบใหม่ที่ /affiliate/register
     test("AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54)", async ({ page, step }) => {
       const code = `e2e-af22-${Date.now().toString(36)}${crypto.randomInt(1e6)}`
+      const email = `${code}@example.com`
+      const password = crypto.randomBytes(12).toString("hex")
       const values = {
-        "affiliate-register-name": "ทดสอบ AF-22",
         "affiliate-register-code": "admin",
-        "affiliate-register-email": `${code}@example.com`,
-        "affiliate-register-password": crypto.randomBytes(12).toString("hex"),
+        "affiliate-register-email": email,
+        "affiliate-register-password": password,
+        "affiliate-payee-first-name": "ทดสอบ",
+        "affiliate-payee-last-name": "เอเอฟยี่สิบสอง",
+        "affiliate-payee-postal-code": "10200",
+        "affiliate-payee-bank-account-number": "1234567890",
       }
 
-      await step("กรอกทั้งสี่ช่องด้วยรหัส admin แล้วกดสมัคร → error ไทย และทุกช่องคงค่าเดิม", async () => {
-        await page.goto(`/${CC}/affiliate/login`)
-        for (const [testId, value] of Object.entries(values)) {
-          await page.getByTestId(testId).fill(value)
-        }
+      await step("กรอกครบด้วยรหัส admin แล้วกดสมัคร → error ไทย และทุกช่องคงค่าเดิม", async () => {
+        await page.goto(`/${CC}/affiliate/register`)
+        await fillAffiliateRegisterForm(page, { email, password, code: "admin" }, { lastName: "เอเอฟยี่สิบสอง" })
         await page.getByTestId("affiliate-register-submit").click()
         // SFUI-26i (spec 09 กฎ 94): รหัสสงวนอยู่ใต้ช่องรหัสแนะนำ แทน affiliate-register-error
         await expect(page.getByTestId("affiliate-register-code-error")).toHaveText(AFFILIATE_RESERVED_CODE_MESSAGE)

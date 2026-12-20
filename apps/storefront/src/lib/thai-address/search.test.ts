@@ -76,7 +76,8 @@ describe("searchThaiAddress (กฎ 15)", () => {
     expect(results.map(label)).toContain("จ.ป.ร. › กระบุรี › ระนอง › 85110")
   })
 
-  it("ค่า 4 ช่องของทุกผล = toStoredArea(row) — กรุงเทพฯ ไม่มี \"เขต\" นำหน้าอำเภอ", async () => {
+  // review #911 nit 3: ชื่อเดิมอ้าง "= toStoredArea(row)" เกินที่ตรวจ — test นี้ตรวจเฉพาะอำเภอของกรุงเทพฯ (ตารางกรณีร่วมตรวจ toStoredArea เอง)
+  it("ผลของกรุงเทพมหานครไม่มี \"เขต\" นำหน้าอำเภอ (รูปที่เก็บของ toStoredArea)", async () => {
     for (const q of ["10200", "บางรัก", "เมือง", "1"]) {
       for (const r of await searchThaiAddress(q)) {
         if (r.province === "กรุงเทพมหานคร") expect(r.district.startsWith("เขต")).toBe(false)
@@ -143,6 +144,22 @@ describe("การโหลด (กฎ 15 การโหลด, ADR-053 D4)", 
     expect(loader).toHaveBeenCalledTimes(1)
     expect(s.isThaiAddressLoaded()).toBe(true)
     expect(results.map(label)).toEqual(["พระบรมมหาราชวัง › พระนคร › กรุงเทพมหานคร › 10200"])
+  })
+
+  // review #911 nit 2: รหัสไปรษณีย์ "ตรงทั้งหมด" เท่านั้นที่ได้อันดับแรก — ขึ้นต้นด้วยคำค้น (startsWith) ไม่นับ
+  it("อันดับ: รหัสตรงทั้งหมด > อื่น; รหัสที่แค่ขึ้นต้นด้วยคำค้นอยู่กลุ่ม \"มีคำอยู่ข้างใน\" (เรียงตามชื่อตำบล)", async () => {
+    const data = {
+      provinces: () => [{ code: "10", name_th: "กรุงเทพมหานคร" }],
+      districts: () => [{ code: "1001", name_th: "เขตพระนคร" }],
+      subdistricts: () => [
+        { name_th: "ขขข", postal_codes: ["10201"] },
+        { name_th: "กกก", postal_codes: ["11020"] },
+        { name_th: "คคค", postal_codes: ["1020"] },
+      ],
+    }
+    const s = createThaiAddressSearch(async () => data)
+    // "1020": คคค ตรงทั้งหมด (อันดับแรก); ขขข ขึ้นต้น และ กกก มีอยู่ข้างใน → กลุ่มเดียวกัน เรียงตามชื่อ (กกก ก่อน ขขข)
+    expect((await s.searchThaiAddress("1020")).map((r) => r.subdistrict)).toEqual(["คคค", "กกก", "ขขข"])
   })
 
   it("โหลดล้มไม่ cache — เรียกครั้งถัดไป loader ถูกเรียกใหม่", async () => {

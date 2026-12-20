@@ -67,6 +67,8 @@ export function PayeeBankFields({ banks }: { banks: PayeeBankOption[] }) {
                 onBlur={field.onBlur}
                 {...ariaOf(fieldState, `${id}-bank-code-error`)}
                 className="w-full"
+                // e2e support/select.ts (spec 09 กฎ 48): trigger มี data-value = ค่าปัจจุบัน
+                data-value={field.value}
                 data-testid="affiliate-payee-bank-code"
               >
                 <SelectValue placeholder="เลือกธนาคาร" />

@@ -1,6 +1,18 @@
 import * as z from "zod/mini"
 
 import { patternMismatchMessage, typeMismatchMessage, valueMissingMessage } from "@lib/util/field-validation"
+import { payeeAddressSchema } from "./payee-address"
+import {
+  payeeAccountTypeSchema,
+  payeeBankSchema,
+  payeeContactEmailSchema,
+  payeeDocumentsSchema,
+  payeeFirstNameSchema,
+  payeeLastNameSchema,
+  payeePhoneSchema,
+  payeeTaxIdSchema,
+  payeeTermsSchema,
+} from "./payee-profile"
 import { trimInvisible } from "@lib/util/trim-invisible"
 
 // SFUI-26i (spec 09 กฎ 94, 96, 97; ADR-043 D3): schema ของฟอร์ม login/สมัครของ portal affiliate — ใช้ทั้ง zodResolver (client)
@@ -37,12 +49,29 @@ export const affiliateLoginSchema = z.object({
   password: requiredPassword("รหัสผ่าน"),
 })
 
+/**
+ * KYC-6b (spec 13 กฎ 2–5, 16, 18): ฟอร์มสมัครแบบใหม่ — บัญชีเข้าใช้งาน (อีเมล/รหัสผ่าน/รหัสแนะนำ) + ข้อมูลผู้รับเงินทุกช่องบังคับ;
+ * schema ตัวเดียวกับ server action (FormData ไม่มีไฟล์) — output ของช่องผู้รับเงินเป็นค่าที่ normalize แล้วส่งเป็น body ใหม่ของ `POST /affiliate/register`
+ */
 export const affiliateRegisterSchema = z.object({
-  name: requiredText("ชื่อ"),
   code,
   email: email("อีเมล"),
   password: requiredPassword("รหัสผ่าน"),
+  account_type: payeeAccountTypeSchema,
+  first_name: payeeFirstNameSchema,
+  last_name: payeeLastNameSchema,
+  tax_id: payeeTaxIdSchema,
+  phone: payeePhoneSchema,
+  contact_email: payeeContactEmailSchema,
+  address: payeeAddressSchema,
+  bank: payeeBankSchema,
+  terms: payeeTermsSchema,
+  /** version ที่หน้าโหลดจาก `GET /store/affiliate/terms-version` (hidden) — backend ตรวจว่าเท่าค่าปัจจุบัน (กฎ 16) */
+  accept_terms_version: z.string().check(z.minLength(1)),
 })
+
+/** schema ของ client (zodResolver): + เอกสารสองใบที่ตรวจฝั่ง client เท่านั้น (กฎ 6 — ไม่อยู่ใน FormData ของ server action) */
+export const affiliateRegisterFormSchema = z.extend(affiliateRegisterSchema, { documents: payeeDocumentsSchema })
 
 // LINE-8a (spec 11 กฎ 16): สมัคร affiliate ด้วย LINE — อีเมลมาจาก identity LINE (spec 05 กฎ 13 ไม่รับใน body) ไม่มีรหัสผ่าน
 export const affiliateLineRegisterSchema = z.object({
@@ -51,5 +80,5 @@ export const affiliateLineRegisterSchema = z.object({
 })
 
 export type AffiliateLoginValues = z.input<typeof affiliateLoginSchema>
-export type AffiliateRegisterValues = z.input<typeof affiliateRegisterSchema>
+export type AffiliateRegisterValues = z.input<typeof affiliateRegisterFormSchema>
 export type AffiliateLineRegisterValues = z.input<typeof affiliateLineRegisterSchema>

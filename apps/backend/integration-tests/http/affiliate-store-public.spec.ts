@@ -47,12 +47,13 @@ medusaIntegrationTestRunner({
       }
     })
 
-    it("(3) both paths without a publishable key return 4xx without data", async () => {
+    // review #919 nit (KYC-6b): ตรึงเป็น 400 not_allowed ของ `ensurePublishableApiKeyMiddleware` (Medusa 2.23.1) แทนช่วง 4xx
+    it("(3) both paths without a publishable key return 400 not_allowed without data", async () => {
       for (const path of PATHS) {
         const res = await outcome(api.get(path))
 
-        expect(res.status).toBeGreaterThanOrEqual(400)
-        expect(res.status).toBeLessThan(500)
+        expect(res.status).toBe(400)
+        expect(res.data?.type).toBe("not_allowed")
         expect(res.data ?? {}).not.toHaveProperty("terms_version")
         expect(res.data ?? {}).not.toHaveProperty("banks")
       }

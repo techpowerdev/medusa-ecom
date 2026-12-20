@@ -34,7 +34,8 @@ vi.mock("@lib/thai-address", async (importOriginal) => {
   }
 })
 
-import { createThaiAddressSearch, preloadThaiAddress } from "@lib/thai-address"
+import { createThaiAddressSearch, preloadThaiAddress, searchThaiAddress } from "@lib/thai-address"
+import { PAYEE_ADDRESS_AREA_ERROR } from "@lib/forms/payee-address"
 
 import { PayeeAddressFields } from "./index"
 
@@ -47,7 +48,11 @@ const fakeData = {
     p === "10" ? [{ code: "1001", name_th: "เขตพระนคร" }] : [{ code: "8503", name_th: "กระบุรี" }],
   subdistricts: (d: string) =>
     d === "1001"
-      ? [{ name_th: "พระบรมมหาราชวัง", postal_codes: ["10200"] }]
+      ? [
+          { name_th: "พระบรมมหาราชวัง", postal_codes: ["10200"] },
+          { name_th: "วังบูรพาภิรมย์", postal_codes: ["10200"] },
+          { name_th: "วัดราชบพิธ", postal_codes: ["10200"] },
+        ]
       : [{ name_th: "จ.ป.ร.", postal_codes: ["85110"] }],
 }
 
@@ -197,6 +202,63 @@ describe("PayeeAddressFields — การโหลด (กฎ 15)", () => {
     for (const id of ["subdistrict", "district", "province", "postal-code"]) {
       expect(input(`affiliate-payee-${id}`).readOnly, id).toBe(false)
     }
+  })
+})
+
+describe("PayeeAddressFields — review #911 nits", () => {
+  beforeEach(() => {
+    h.loader.mockResolvedValue(fakeData)
+  })
+
+  const openAndType = async (query: string) => {
+    click(byTestId("affiliate-payee-address-search")!)
+    await flush()
+    await type(document.body.querySelector<HTMLInputElement>("[cmdk-input]")!, query)
+    await flush()
+  }
+
+  it("nit 1: รายการใน DOM เรียงตามผลของ searchThaiAddress (Command ไม่กรอง/เรียงเอง — shouldFilter={false})", async () => {
+    render()
+    await openAndType("10200")
+    const expected = (await searchThaiAddress("10200")).map((o) => `${o.subdistrict} › ${o.district} › ${o.province} › ${o.postal_code}`)
+    expect(expected.length).toBe(3)
+    expect(allByTestId("affiliate-payee-address-option").map((o) => o.textContent)).toEqual(expected)
+    // คำนำหน้าที่ wrapper ตัด ("เขต") ไม่อยู่ในข้อความของรายการ — ถ้า Command กรองเองจะไม่เหลือรายการ
+    await type(document.body.querySelector<HTMLInputElement>("[cmdk-input]")!, "เขตพระนคร")
+    await flush()
+    expect(allByTestId("affiliate-payee-address-option")).toHaveLength(3)
+  })
+
+  it("nit 4: Command มี label (ชื่อที่เข้าถึงได้ของช่องค้นหาใน popover)", async () => {
+    render()
+    await openAndType("")
+    const label = document.body.querySelector("[cmdk-label]")
+    expect(label?.textContent).toMatch(THAI)
+    const searchInput = document.body.querySelector<HTMLInputElement>("[cmdk-input]")!
+    expect(label?.getAttribute("for")).toBe(searchInput.id)
+  })
+
+  it("nit 5: เปิด popover ระหว่างโหลด → loading อยู่ในรายการของ popover (ไม่ถูก popover บัง/list ว่าง)", async () => {
+    const d = deferred<typeof fakeData>()
+    h.loader.mockReturnValue(d.promise)
+    render()
+    click(byTestId("affiliate-payee-address-search")!)
+    await flush()
+    const loading = byTestId("affiliate-payee-address-loading")
+    expect(loading?.textContent).toMatch(THAI)
+    expect(loading?.closest("[cmdk-list]")).not.toBeNull()
+    await act(async () => d.resolve(fakeData))
+    expect(byTestId("affiliate-payee-address-loading")).toBeNull()
+  })
+
+  it("nit 6: ส่งล้มแล้วกด \"ไม่พบที่อยู่ของฉัน\" → error ตรวจใหม่ตามโหมดกรอกเอง (ไม่ค้างข้อความ \"เลือกจากรายการ\")", async () => {
+    render()
+    await submit()
+    expect(byTestId("affiliate-payee-address-error")?.textContent).toBe(PAYEE_ADDRESS_AREA_ERROR)
+    click(byTestId("affiliate-payee-address-manual")!)
+    await flush()
+    expect(byTestId("affiliate-payee-subdistrict-error")?.textContent).toBe("กรุณากรอกตำบล/แขวง")
+    expect(byTestId("affiliate-payee-province-error")?.textContent).toBe("กรุณากรอกจังหวัด")
   })
 })
 

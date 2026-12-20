@@ -87,6 +87,11 @@ const INVENTORY = [
   "line/components/line-complete-form/index.tsx",
   // LINE-8a (spec 11 กฎ 16)
   "affiliate/components/line-register-form/index.tsx",
+  // KYC-6b (spec 13 UI, AC-422; review #911): ฟอร์มสมัคร affiliate (หน้า /affiliate/register) + ชุดช่องผู้รับเงิน (ลูก — useFormContext)
+  "affiliate/components/register-form/index.tsx",
+  "affiliate/components/payee-fields/payee-address-fields.tsx",
+  "affiliate/components/payee-fields/payee-bank-fields.tsx",
+  "affiliate/components/payee-fields/payee-document-fields.tsx",
 ].map((f) => `src/modules/${f}`)
 
 /**
@@ -94,8 +99,7 @@ const INVENTORY = [
  * (class ที่ยกเว้นแต่ไม่มีแล้วก็ล้ม — ให้ลบออกจากรายการนี้)
  */
 const FORM_LEVEL_EXCEPTIONS: Record<string, string[]> = {
-  // affiliate วางฟอร์ม login/สมัครข้างกันที่ small: — ระดับฟอร์ม ไม่ใช่ container ของช่อง
-  "src/modules/affiliate/components/auth-forms/index.tsx": ["small:grid-cols-2"],
+  // (KYC-6b: หน้า login ของ affiliate เหลือฟอร์มเดียว — ไม่มี small:grid-cols-2 ระดับฟอร์มแล้ว)
   // แถวสินค้าของคืนสินค้า (ชื่อสินค้า | จำนวน | เหตุผล) — layout ของแถวสินค้า ไม่ใช่คู่ช่อง
   "src/modules/returns/components/return-request-form/index.tsx": ["small:flex-row", "small:items-center"],
 }
@@ -185,6 +189,9 @@ const UI_INPUT_FORM_FILES = [
   // KYC-6a (spec 13 UI): ชุดช่องผู้รับเงิน — Controller + Field + Input ตามคู่มือ shadcn (KYC-6b ใส่ในฟอร์มสมัคร/โปรไฟล์)
   "src/modules/affiliate/components/payee-fields/payee-address-fields.tsx",
   "src/modules/affiliate/components/payee-fields/payee-bank-fields.tsx",
+  // KYC-6b (spec 13 UI): ฟอร์มสมัคร affiliate + ช่องเอกสาร (`<Input type="file">` ใน Controller)
+  "src/modules/affiliate/components/register-form/index.tsx",
+  "src/modules/affiliate/components/payee-fields/payee-document-fields.tsx",
 ]
 
 test("AC-271 (กฎ 26): <input>/<select>/<textarea> ของ JSX (ไม่ใช่ hidden) ตรงคู่ ไฟล์ + element ของ allow-list (element ละหนึ่งตัวพอดี)", () => {
@@ -313,6 +320,16 @@ const FORMS_94: Form94[] = ([
   { files: ["line/components/line-complete-form/index.tsx"], hook: "useActionForm" },
   // LINE-8a (spec 11 กฎ 16): ชื่อ + รหัสแนะนำของการสมัคร affiliate ด้วย LINE
   { files: ["affiliate/components/line-register-form/index.tsx"], hook: "useActionForm" },
+  // KYC-6b (spec 13 UI): ฟอร์มสมัคร affiliate — register-form ถือ useActionForm + FormProvider, ชุดช่องผู้รับเงินรับผ่าน useFormContext
+  {
+    files: [
+      "affiliate/components/register-form/index.tsx",
+      "affiliate/components/payee-fields/payee-address-fields.tsx",
+      "affiliate/components/payee-fields/payee-bank-fields.tsx",
+      "affiliate/components/payee-fields/payee-document-fields.tsx",
+    ],
+    hook: "useActionForm",
+  },
 ] as Form94[]).map((form) => ({ ...form, files: form.files.map((f) => `src/modules/${f}`) }))
 
 /** ชื่อที่ import (ชื่อต้นทาง) จาก module ที่ resolve แล้ว (`react-hook-form` = ชื่อ package) */

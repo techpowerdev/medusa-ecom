@@ -29,6 +29,8 @@ const FORM_FIELD_FILES = [
   "returns/components/return-request-form/index.tsx",
   "affiliate/components/auth-forms/index.tsx",
   "group-buy/components/group-page/group-join.tsx",
+  // KYC-6b (spec 13 UI): ฟอร์มสมัคร affiliate ย้ายไป register-form (หน้า /affiliate/register)
+  "affiliate/components/register-form/index.tsx",
 ].map((f) => `src/modules/${f}`)
 const PASSWORD_INPUT = "src/modules/common/components/password-input/index.tsx"
 const PROFILE_BILLING = "src/modules/account/components/profile-billing-address/index.tsx"

@@ -36,8 +36,25 @@ const AREA_FIELDS: { key: AreaKey; label: string; testid: string; inputMode?: "n
   { key: "postal_code", label: "รหัสไปรษณีย์", testid: "affiliate-payee-postal-code", inputMode: "numeric" },
 ]
 
-export const addressOptionLabel = (o: ThaiAddressOption) =>
+const addressOptionLabel = (o: ThaiAddressOption) =>
   `${o.subdistrict} › ${o.district} › ${o.province} › ${o.postal_code}`
+
+/**
+ * กฎ 15 การโหลด (1) — KYC-6b: หน้าที่มี PayeeAddressFields (สมัคร, LINE complete, โปรไฟล์) เรียก hook นี้ → prefetch ข้อมูลที่อยู่ตอน idle
+ * หลัง mount (`requestIdleCallback`; ไม่มี → `setTimeout` 1 วิ) · component เองไม่ preload (โหลดเมื่อ focus/เปิด — AC-432) ·
+ * prefetch ล้มเงียบ (promise ไม่ถูก cache) — focus ครั้งถัดไปโหลดใหม่พร้อมสถานะ loading/error ของ component
+ */
+export function usePreloadThaiAddressOnIdle() {
+  useEffect(() => {
+    const run = () => void preloadThaiAddress().catch(() => {})
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(run)
+      return () => window.cancelIdleCallback(handle)
+    }
+    const timer = setTimeout(run, 1000)
+    return () => clearTimeout(timer)
+  }, [])
+}
 
 /** aria ของ control ตามสถานะช่อง — DOM ตอนถูกเท่าเดิม (ไม่มี attribute) */
 const ariaOf = (fieldState: ControllerFieldState, errorId: string) => ({
@@ -47,7 +64,7 @@ const ariaOf = (fieldState: ControllerFieldState, errorId: string) => ({
 
 export function PayeeAddressFields() {
   const id = useId()
-  const { control, setValue, formState } = useFormContext<PayeeAddressFormValues>()
+  const { control, setValue, formState, trigger } = useFormContext<PayeeAddressFormValues>()
   const address = useWatch({ control, name: "address" })
   const manual = address.manual === true || address.manual === "true"
   const areaError = formState.errors.address?.subdistrict?.message
@@ -93,6 +110,13 @@ export function PayeeAddressFields() {
     setOpen(false)
     setQuery("")
   }
+
+  const loadingNote = (
+    <FieldDescription className={open ? "px-3 py-2" : undefined} data-testid="affiliate-payee-address-loading">
+      <Spinner aria-label="กำลังโหลด" className="mr-2 inline" />
+      กำลังโหลดรายการที่อยู่...
+    </FieldDescription>
+  )
 
   const hasArea = AREA_FIELDS.some(({ key }) => address[key] !== "")
   const selected =
@@ -160,9 +184,12 @@ export function PayeeAddressFields() {
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
-            <Command shouldFilter={false}>
+            {/* review #911 nit 4: label = ชื่อที่เข้าถึงได้ของช่องค้นหาใน popover (cmdk render <label> sr-only ผูกกับ input) */}
+            <Command shouldFilter={false} label="ค้นหาตำบล อำเภอ จังหวัด หรือรหัสไปรษณีย์">
               <CommandInput placeholder={PLACEHOLDER} value={query} onValueChange={setQuery} />
               <CommandList>
+                {/* review #911 nit 5: เปิด popover ระหว่างโหลด → loading อยู่ในรายการ (ข้อความใต้ช่องถูก popover บัง) */}
+                {open && load === "loading" && loadingNote}
                 {load === "ready" && (
                   <CommandEmpty>{query.trim() ? "ไม่พบที่อยู่ ลองพิมพ์คำอื่น" : PLACEHOLDER}</CommandEmpty>
                 )}
@@ -185,12 +212,7 @@ export function PayeeAddressFields() {
             </Command>
           </PopoverContent>
         </Popover>
-        {load === "loading" && (
-          <FieldDescription data-testid="affiliate-payee-address-loading">
-            <Spinner aria-label="กำลังโหลด" className="mr-2 inline" />
-            กำลังโหลดรายการที่อยู่...
-          </FieldDescription>
-        )}
+        {!open && load === "loading" && loadingNote}
         {load === "error" && (
           <div className="flex flex-wrap items-center gap-2">
             <FieldError data-testid="affiliate-payee-address-load-error">โหลดรายการที่อยู่ไม่สำเร็จ</FieldError>
@@ -244,7 +266,6 @@ export function PayeeAddressFields() {
           <Button
             type="button"
             variant="outline"
-           
             onClick={() => setArea({ subdistrict: "", district: "", province: "", postal_code: "" }, manual)}
             data-testid="affiliate-payee-address-clear"
           >
@@ -259,8 +280,11 @@ export function PayeeAddressFields() {
           <Button
             type="button"
             variant="link"
-           
-            onClick={() => setValue("address.manual", true, { shouldDirty: true })}
+            // review #911 nit 6: หลังส่งล้ม ตรวจทั้งก้อนใหม่ตามโหมดกรอกเอง (ไม่ค้างข้อความ "เลือกจากรายการ" ใต้ช่องตำบล)
+            onClick={() => {
+              setValue("address.manual", true, { shouldDirty: true })
+              if (formState.isSubmitted) void trigger("address")
+            }}
             data-testid="affiliate-payee-address-manual"
           >
             ไม่พบที่อยู่ของฉัน

@@ -27,11 +27,15 @@ test.use({ evidenceTarget: { feature: "storefront-forms", taskId: "SFUI-12c" } }
 type Fields = Record<string, boolean>
 const RETURN_ROW: Fields = { "return-item-quantity": false, "return-item-reason": false }
 const AFFILIATE_LOGIN: Fields = { "affiliate-login-email": true, "affiliate-login-password": true }
+// KYC-6b (spec 13 AC-422): ฟอร์มสมัครย้ายไป /affiliate/register — ช่องบัญชีเข้าใช้งานเดิม + ชื่อ/นามสกุลแยกสองช่อง (กฎ 2) และช่องผู้รับเงินที่มี label testid
 const AFFILIATE_REGISTER: Fields = {
-  "affiliate-register-name": true,
-  "affiliate-register-code": true,
   "affiliate-register-email": true,
   "affiliate-register-password": true,
+  "affiliate-register-code": true,
+  "affiliate-payee-first-name": true,
+  "affiliate-payee-last-name": true,
+  "affiliate-payee-tax-id": true,
+  "affiliate-payee-email": true,
 }
 
 type Option = [value: string, text: string, disabled: boolean]
@@ -275,19 +279,22 @@ test("AC-34 (12c): affiliate login และสมัคร — label เหน�
   await page.goto(`/${CC}/affiliate/login`)
   const forms = page.locator("form")
   const login = forms.filter({ has: page.getByTestId("affiliate-login-email") })
-  const register = forms.filter({ has: page.getByTestId("affiliate-register-email") })
+  const register = page.getByTestId("affiliate-register-form")
 
   await step("login", async () => {
     await expectLabelAbove(login, AFFILIATE_LOGIN)
     expect(await heightOf(login.getByTestId("affiliate-login-email"))).toBe("36px")
+    await expectThai(page, Object.keys(AFFILIATE_LOGIN).map((id) => `${id}-label`))
+    expect(await translatedLabels(page.locator("main"))).toEqual([])
   })
-  await step("สมัคร", async () => {
+  await step("สมัคร (หน้า /affiliate/register)", async () => {
+    await page.goto(`/${CC}/affiliate/register`)
     await expectLabelAbove(register, AFFILIATE_REGISTER)
     // baseline กฎ 10: ข้อความ label ของรหัสแนะนำคงเดิม
     expect(await labelText(register.getByTestId("affiliate-register-code-label"))).toBe("รหัสแนะนำ (a-z, 0-9, - ยาว 3-32 ตัว)")
     await expect(register.getByTestId("affiliate-register-code")).toHaveAttribute("title", "ใช้ตัวอักษร a-z ตัวเลข และขีด ยาว 3-32 ตัว")
   })
-  await expectThai(page, [...Object.keys(AFFILIATE_LOGIN), ...Object.keys(AFFILIATE_REGISTER)].map((id) => `${id}-label`))
+  await expectThai(page, Object.keys(AFFILIATE_REGISTER).map((id) => `${id}-label`))
   expect(await translatedLabels(page.locator("main"))).toEqual([])
   await evidence("03-affiliate-auth-1280")
   await expectNoOverflowAt390(page)

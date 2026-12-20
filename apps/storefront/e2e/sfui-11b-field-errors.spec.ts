@@ -129,8 +129,9 @@ test("AC-32: checkout step=address — ช่องว่างแสดง erro
 
 })
 
+// KYC-6b (spec 13 AC-422): ฟอร์มสมัครย้ายไป /affiliate/register
 test("AC-32: affiliate สมัคร — รหัสแนะนำผิด pattern → error = title ของช่อง", async ({ page }) => {
-  await page.goto(`/${CC}/affiliate/login`)
+  await page.goto(`/${CC}/affiliate/register`)
   const code = page.getByTestId("affiliate-register-code")
   await code.fill("AB")
   await page.getByTestId("affiliate-register-submit").click()
