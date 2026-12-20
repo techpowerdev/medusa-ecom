@@ -3,9 +3,11 @@ import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/
 import winston from "winston"
 import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
+import { createVerifiedPayeeProfile, PAYEE_ADDRESS } from "../helpers/affiliate-payee"
 import { useXenditMock, XENDIT_TEST_SECRET_KEY, XENDIT_TEST_WEBHOOK_TOKEN } from "../helpers/xendit"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
+import { toPayeeDestination } from "../../src/modules/affiliate/utils/payout-info"
 import { toXenditPayoutRequest } from "../../src/modules/xendit-payout/request"
 import { payoutPaidLockKey } from "../../src/workflows/affiliate/affiliate-payout"
 
@@ -21,12 +23,6 @@ const OPS_EMAIL = "ops-xp6a@example.com"
 // ข้อมูลรับเงินปลอม — ใช้ตรวจว่าไม่หลุดออก log/response (กฎ 17)
 const ACCOUNT_NUMBER = "1234567890"
 const ACCOUNT_NAME = "Somchai Xpsixaholder"
-const bankInfo = (accountNumber = ACCOUNT_NUMBER) => ({
-  bank_name: "Kasikornbank",
-  bank_code: "TH_KKB",
-  account_number: accountNumber,
-  account_name: ACCOUNT_NAME,
-})
 
 const expectNoPii = (value: unknown) => {
   const json = typeof value === "string" ? value : JSON.stringify(value)
@@ -117,7 +113,11 @@ medusaIntegrationTestRunner({
         name: code,
         code,
         status: "active",
-        payout_info: bankInfo(accountNumber),
+      })
+      // spec 13 KYC-5b (AC-421; spec 12 กฎ 42): บัญชีรับเงินมาจาก profile ครบ + verified แทน payout_info — เลข/ชื่อบัญชีเดิมเพื่อให้ expectNoPii ยังตรวจค่าจริง
+      await createVerifiedPayeeProfile(getContainer(), affiliate.id, {
+        bank_account_number: accountNumber,
+        bank_account_name: ACCOUNT_NAME,
       })
       const rows: [string, number, "approved" | "reversed"][] = [
         ["o1", 300, "approved"],
@@ -191,7 +191,15 @@ medusaIntegrationTestRunner({
         id: payoutId,
         net_amount: netAmount,
         currency_code: "thb",
-        destination: { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME },
+        // snapshot รูปเดียวกับที่ approve บันทึก (บัญชี + recipient จาก profile — spec 13 กฎ 9)
+        destination: toPayeeDestination({
+          first_name: "ทดสอบ",
+          last_name: "ระบบ",
+          ...PAYEE_ADDRESS,
+          bank_code: "TH_KKB",
+          bank_account_number: ACCOUNT_NUMBER,
+          bank_account_name: ACCOUNT_NAME,
+        }),
       })
       const body = currency
         ? { ...request, payout_details: { ...request.payout_details, source_currency: currency, destination_currency: currency } }

@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/
 import winston from "winston"
 import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
+import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import { useXenditMock } from "../helpers/xendit"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
@@ -95,7 +96,11 @@ medusaIntegrationTestRunner({
         name: code,
         code,
         status: "active",
-        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KKB", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME },
+      })
+      // spec 13 KYC-5b (AC-421; spec 12 กฎ 42): บัญชีรับเงินมาจาก profile ครบ + verified แทน payout_info — เลข/ชื่อบัญชีเดิมเพื่อให้ expectNoPii ยังตรวจค่าจริง
+      await createVerifiedPayeeProfile(getContainer(), affiliate.id, {
+        bank_account_number: ACCOUNT_NUMBER,
+        bank_account_name: ACCOUNT_NAME,
       })
       const rows: [string, number, "approved" | "reversed"][] = [
         ["o1", 300, "approved"],

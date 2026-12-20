@@ -100,11 +100,11 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-3 | สมัครด้วย body ใหม่ (ยังรับ body เดิม) + `GET/POST /affiliate/me/payee` + lock + รีเซ็ตการตรวจ + สิทธิ์ `pending` — AC-419 | KYC-2 | — | ☑ |
 | KYC-4a | File Module provider `r2-file` (R2 public/private ตาม access) + `@aws-sdk/*` — ยังไม่ลงทะเบียน — AC-434 | ADR-052 (∥ KYC-2/3) | — | ☑ |
 | KYC-4c | config ตาม env (`r2-file` แทน `file-s3` / dev `file-local`) + guard + `docker-worker-mode` — AC-434, AC-420 | KYC-4a | — | ☑ |
-| KYC-4b | route อัปโหลดเอกสาร + stream admin — AC-420 | KYC-3, KYC-4c | — | ☐ |
-| KYC-5a | **(เงิน)** ทางถอนอ่านบัญชี/ความครบจาก profile + ชื่อ/ที่อยู่ไทยไป Xendit + mock บังคับ address + helper integration — AC-421 | KYC-3 | — | ☐ |
-| KYC-5b | integration ที่เหลือที่ตั้ง `payout_info` → helper (stack กับ 5a) — AC-421 | KYC-5a | — | ☐ |
-| KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a, KYC-4b | — | ☐ |
-| KYC-N1 | **(เงิน — ประตู)** normalize คำนำหน้าที่อยู่กรอกเอง/ชื่อกรุงเทพฯ + ไม่เติมซ้อนตอน map Xendit — AC-445 | KYC-5a | — | ☐ |
+| KYC-4b | route อัปโหลดเอกสาร + stream admin — AC-420 | KYC-3, KYC-4c | — | ☑ |
+| KYC-5a | **(เงิน)** ทางถอนอ่านบัญชี/ความครบจาก profile + ชื่อ/ที่อยู่ไทยไป Xendit + mock บังคับ address + helper integration — AC-421 | KYC-3 | — | ☑ |
+| KYC-5b | integration ที่เหลือที่ตั้ง `payout_info` → helper (stack กับ 5a) — AC-421 | KYC-5a | — | ☑ |
+| KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a, KYC-4b | — | ☑ |
+| KYC-N1 | **(เงิน — ประตู)** normalize คำนำหน้าที่อยู่กรอกเอง/ชื่อกรุงเทพฯ + ไม่เติมซ้อนตอน map Xendit — AC-445 | KYC-5a | — | ☑ |
 | KYC-6a | storefront: shadcn `command` + ค้นที่อยู่ใน browser (lazy + prefetch) + component ที่อยู่/บัญชี — AC-432 | ADR-053, KYC-1 (∥ KYC-2..5) | — | ☑ |
 | KYC-6b0 | backend `GET /store/affiliate/{terms-version,banks}` (PR แรกของ stack 6b) — AC-442 | KYC-3 | — | ☑ |
 | KYC-6b | หน้า `/affiliate/register` ทุกช่อง (ต้องมี JS + noscript) + หน้า terms + ย้าย e2e/Vitest เดิม — AC-422, 423, 435, 443 | KYC-6b0, KYC-6a | ✓ | ☑ |

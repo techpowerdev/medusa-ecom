@@ -90,6 +90,30 @@ medusaIntegrationTestRunner({
       expect(new Date(after.submitted_at).getTime()).toBeGreaterThan(new Date(row.submitted_at).getTime())
     })
 
+    // spec 13 AC-445 (KYC-N1, กฎ 27a): ที่อยู่กรอกเองตัดคำนำหน้าตอนบันทึก — อ่านกลับผ่าน route ของ portal
+    it("ที่อยู่ manual เขตบางรัก/แขวงบางรัก/กทม. → GET คืน district บางรัก, province กรุงเทพมหานคร", async () => {
+      const ann = await createAffiliate("ann")
+      const address = { ...PAYEE_ADDRESS, subdistrict: "แขวงบางรัก", district: "เขตบางรัก", province: "กทม.", postal_code: "10500", manual: true }
+
+      const saved = await postPayee(ann.id, payeeBody({ address }))
+      expect(saved.status).toBe(200)
+
+      const res = await getPayee(ann.id)
+      expect(res.status).toBe(200)
+      expect(res.data.payee.address).toEqual(
+        expect.objectContaining({ subdistrict: "บางรัก", district: "บางรัก", province: "กรุงเทพมหานคร", manual: true })
+      )
+    })
+
+    it("ที่อยู่ manual district เขต (เหลือว่างหลังตัด) → 400 AFFILIATE_PAYEE_ADDRESS_INVALID ไม่มีแถว", async () => {
+      const ann = await createAffiliate("ann")
+      const res = await postPayee(ann.id, payeeBody({ address: { ...PAYEE_ADDRESS, district: "เขต", manual: true } }))
+
+      expect(res.status).toBe(400)
+      expect(res.data.code).toBe("AFFILIATE_PAYEE_ADDRESS_INVALID")
+      expect(await rowsOf(ann.id)).toHaveLength(0)
+    })
+
     it("ส่ง phone: null → 400 ค่าเดิมไม่เปลี่ยน", async () => {
       const ann = await createAffiliate("ann")
       await postPayee(ann.id, payeeBody())

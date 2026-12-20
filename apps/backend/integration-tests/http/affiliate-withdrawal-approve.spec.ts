@@ -3,9 +3,11 @@ import { ContainerRegistrationKeys, MathBN, Modules } from "@medusajs/framework/
 import winston from "winston"
 import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
+import { createVerifiedPayeeProfile, PAYEE_ACCOUNT_NUMBER, PAYEE_ADDRESS, PAYEE_BANK } from "../helpers/affiliate-payee"
 import { useXenditMock } from "../helpers/xendit"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
+import { toPayeeDestination } from "../../src/modules/affiliate/utils/payout-info"
 
 jest.setTimeout(180 * 1000)
 
@@ -18,15 +20,37 @@ type HttpResult = { status: number; data: any }
 const DAY = 24 * 60 * 60 * 1000
 const OPS_EMAIL = "ops-xp5a@example.com"
 // ข้อมูลรับเงินปลอม — ใช้ตรวจว่าไม่หลุดออก log/response/error (กฎ 17)
-const ACCOUNT_NUMBER = "1234567890"
-const ACCOUNT_NAME = "Somchai Xpfiveaholder"
+// spec 13 KYC-5a (spec 12 กฎ 42): บัญชีปลายทาง + ชื่อ/ที่อยู่ผู้รับอยู่ใน profile (helper สร้างครบ + verified)
+const ACCOUNT_NUMBER = PAYEE_ACCOUNT_NUMBER
+const ACCOUNT_NAME = PAYEE_BANK.account_name
+/** payout_info (ยังไม่ลบ — KYC-10b) ใช้เฉพาะ payout manual ของ bob */
 const BANK_INFO = {
   bank_name: "Kasikornbank",
   bank_code: "TH_KKB",
-  account_number: ACCOUNT_NUMBER,
-  account_name: ACCOUNT_NAME,
+  account_number: "5556667778",
+  account_name: "Somchai Xpfiveaholder",
 }
 const NEW_ACCOUNT_NUMBER = "9876543210"
+/** snapshot ที่คาดจาก profile ของ helper (spec 13 กฎ 9) */
+const EXPECTED_DESTINATION = {
+  account_type: "BANK_ACCOUNT",
+  bank_code: "TH_KKB",
+  account_number: ACCOUNT_NUMBER,
+  account_name: ACCOUNT_NAME,
+  recipient: {
+    type: "INDIVIDUAL",
+    given_name: "ทดสอบ",
+    surname: "ระบบ",
+    address: {
+      street_line_1: PAYEE_ADDRESS.address_line,
+      street_line_2: PAYEE_ADDRESS.subdistrict,
+      city: PAYEE_ADDRESS.district,
+      province_state: PAYEE_ADDRESS.province,
+      postal_code: PAYEE_ADDRESS.postal_code,
+      country: "TH",
+    },
+  },
+}
 
 /** จับทุกบรรทัด log ของ winston (แบบ line-email-request.spec.ts — ผ่านทั้ง in-band และ jest worker ของ CI) */
 async function captureLogs<T>(fn: () => Promise<T>): Promise<{ result: T; logs: string[] }> {
@@ -93,8 +117,8 @@ medusaIntegrationTestRunner({
         name: "ann",
         code: "ann",
         status: "active",
-        payout_info: BANK_INFO,
       })
+      await createVerifiedPayeeProfile(getContainer(), ann.id)
       await service.createAffiliateCommissionEntries(
         [
           ["o1", 300],
@@ -115,6 +139,12 @@ medusaIntegrationTestRunner({
       )
       expect(res.status).toBe(200)
       return { ann, headers, payoutId: res.data.payout.id as string }
+    }
+
+    /** profile ของ affiliate (1:1) — ใช้จำลอง affiliate แก้ข้อมูล/บัญชีหลังขอถอน */
+    const updatePayee = async (affiliateId: string, data: Record<string, unknown>) => {
+      const [profile] = await service.listAffiliatePayeeProfiles({ affiliate_id: affiliateId }, { select: ["id"], take: 1 })
+      await service.updateAffiliatePayeeProfiles({ id: profile.id, ...data } as never)
     }
 
     const payoutRow = async (id: string) => {
@@ -154,16 +184,19 @@ medusaIntegrationTestRunner({
       const json = typeof value === "string" ? value : JSON.stringify(value)
       expect(json).not.toContain(ACCOUNT_NUMBER)
       expect(json).not.toContain(ACCOUNT_NAME)
+      // spec 13 กฎ 13 (KYC-5a): ชื่อ/ที่อยู่ของผู้รับใน snapshot ไม่หลุดไป log/error/alert
+      expect(json).not.toContain(PAYEE_ADDRESS.address_line)
+      expect(json).not.toContain(PAYEE_ADDRESS.subdistrict)
     }
 
     describe("AC-401 destination_preview ของ GET /admin/affiliate/payouts/:id (XP-N8 กฎ 30, 17)", () => {
       const getPayout = (id: string, query = "") => call(api.get(`/admin/affiliate/payouts/${id}${query}`, { headers: admin }))
 
-      it("requested + payout_info ธนาคารพร้อมโอน → ปลายทางแบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม", async () => {
+      it("AC-421 requested + profile ครบ verified → ปลายทางจาก profile แบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม", async () => {
         const { payoutId } = await seedRequested()
         const expected = {
           account_type: "BANK_ACCOUNT",
-          bank_code: BANK_INFO.bank_code,
+          bank_code: PAYEE_BANK.bank_code,
           account_last4: ACCOUNT_NUMBER.slice(-4),
           account_name: ACCOUNT_NAME,
         }
@@ -175,14 +208,18 @@ medusaIntegrationTestRunner({
         }
       })
 
-      it("payout_info ไม่มี bank_code → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม", async () => {
+      it("AC-421 profile ไม่ verified / bank_code ถูกถอด → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม", async () => {
         const { ann, payoutId } = await seedRequested()
-        await service.updateAffiliates({ id: ann.id, payout_info: { ...BANK_INFO, bank_code: null } })
+        await updatePayee(ann.id, { verification_status: "pending_review" })
         let res = await getPayout(payoutId)
         expect(res.status).toBe(200)
         expect(res.data.payout).toHaveProperty("destination_preview", null)
 
-        await service.updateAffiliates({ id: ann.id, payout_info: BANK_INFO })
+        await updatePayee(ann.id, { verification_status: "verified", bank_code: "TH_NOPE" })
+        res = await getPayout(payoutId)
+        expect(res.data.payout).toHaveProperty("destination_preview", null)
+
+        await updatePayee(ann.id, { bank_code: "TH_KKB" })
         expect((await approve(payoutId)).status).toBe(200)
         res = await getPayout(payoutId)
         expect(res.data.payout).toHaveProperty("destination_preview", null)
@@ -231,16 +268,34 @@ medusaIntegrationTestRunner({
         expect(row.status).toBe("processing")
         expect(row.approved_by).toBe(adminId)
         expect(row.approved_at).toBeTruthy()
-        expect(row.destination).toEqual({
-          account_type: "BANK_ACCOUNT",
-          bank_code: "TH_KKB",
-          account_number: ACCOUNT_NUMBER,
-          account_name: ACCOUNT_NAME,
-        })
+        // AC-421 (spec 13 กฎ 9; spec 12 กฎ 42): snapshot = บัญชีจาก profile + recipient
+        expect(row.destination).toEqual(EXPECTED_DESTINATION)
+        // admin response ของ payout ไม่มี recipient (ชื่อ/ที่อยู่ — spec 13 กฎ 13)
+        expect(res.data.payout.destination).not.toHaveProperty("recipient")
+        expect(JSON.stringify(res.data)).not.toContain(PAYEE_ADDRESS.address_line)
 
         const stats = await getMock().stats()
         expect(stats.creates).toEqual({ [payoutId]: 1 })
         const [sent] = await getMock().findByReference(payoutId)
+        // AC-421 (กฎ 10): body ที่ mock ได้มีชื่อ/ที่อยู่ไทยตาม mapping (mock บังคับ city + street_line_1 — กฎ 21)
+        expect(sent.recipient).toEqual(
+          expect.objectContaining({
+            type: "INDIVIDUAL",
+            given_name: "ทดสอบ",
+            surname: "ระบบ",
+            address: {
+              street_line_1: PAYEE_ADDRESS.address_line,
+              street_line_2: "แขวงพระบรมมหาราชวัง",
+              city: "เขตพระนคร",
+              province_state: "กรุงเทพมหานคร",
+              postal_code: "10200",
+              country: "TH",
+            },
+          })
+        )
+        expect(sent.recipient.account_details).toEqual(
+          expect.objectContaining({ account_number: ACCOUNT_NUMBER, account_holder_name: ACCOUNT_NAME })
+        )
         expect(sent.destination_amount).toBe(53450)
         expect(MathBN.eq(MathBN.mult(row.net_amount, 100), sent.destination_amount)).toBe(true)
         expect(sent.destination_currency).toBe("THB")
@@ -425,6 +480,40 @@ medusaIntegrationTestRunner({
         expect((await payoutRow(payoutId)).status).toBe("rejected")
       })
 
+      // review #915 nit 1 (spec 13 กฎ 10; บทเรียน #813): snapshot ธนาคารที่ส่งไม่ได้ (ไม่มี recipient / city ว่าง) ปฏิเสธก่อนเขียนแบบเดียวกับ PromptPay เดิม
+      it.each([
+        ["ไม่มี recipient (snapshot ก่อน KYC-5a)", (d: Record<string, any>) => ({ ...d, recipient: undefined })],
+        ["recipient.address.city ว่าง", (d: Record<string, any>) => ({ ...d, recipient: { ...d.recipient, address: { ...d.recipient.address, city: "" } } })],
+      ])("AC-421 destination ธนาคาร %s → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout ไม่เรียก Xendit", async (_label, patch) => {
+        const { ann, payoutId } = await seedRequested()
+        const profile = (await service.listAffiliatePayeeProfiles({ affiliate_id: ann.id }))[0]
+        await service.updateAffiliatePayouts({ id: payoutId, destination: patch(toPayeeDestination(profile as never)) as never })
+
+        const writes: unknown[] = []
+        const original = service.updateAffiliatePayouts.bind(service)
+        const spy = jest.spyOn(service, "updateAffiliatePayouts").mockImplementation(async (...args: any[]) => {
+          writes.push(args[0])
+          return (original as any)(...args)
+        })
+        let res: HttpResult
+        try {
+          res = await approve(payoutId)
+        } finally {
+          spy.mockRestore()
+        }
+        expect(writes).toEqual([])
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("XENDIT_PAYOUT_REJECTED")
+        expect(res.data.message).toContain("invalid_request")
+        expectNoPii(res.data)
+
+        const row = await payoutRow(payoutId)
+        expect(row.status).toBe("requested")
+        expect(row.approved_by).toBeNull()
+        expect(row.xendit_payout_id).toBeNull()
+        expect((await getMock().stats()).total_creates).toBe(0)
+      })
+
       it("AC-427 destination PromptPay เดิม สุทธิ ฿1,000,000 → 400 ABOVE_MAXIMUM 700000 (ไม่มีเพดาน 2,000,000) คง requested ไม่เรียก Xendit", async () => {
         const { payoutId } = await seedRequested()
         await service.updateAffiliatePayouts({
@@ -442,19 +531,18 @@ medusaIntegrationTestRunner({
         expect((await getMock().stats()).total_creates).toBe(0)
       })
 
-      it("AC-427 payout_info PromptPay ใน DB (ไม่มี destination) → approve 400 AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เรียก Xendit", async () => {
+      // spec 13 AC-421 (กฎ 8; spec 12 กฎ 9, 42): affiliate แก้ข้อมูลหลังขอถอน → กลับ pending_review (กฎ 20) → อนุมัติไม่ได้จนแอดมิน verify ใหม่
+      it("AC-421 profile กลับเป็น pending_review (ไม่มี destination) → approve 400 AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เขียน ไม่เรียก Xendit", async () => {
         const { ann, payoutId } = await seedRequested()
-        await service.updateAffiliates({
-          id: ann.id,
-          // update ของ module merge JSON — ส่ง bank_code: undefined ให้ key เดิมถูกลบ (แบบ replacePayoutInfo — XP-N1)
-          payout_info: { bank_name: "PromptPay", ...PROMPTPAY_DESTINATION, bank_code: undefined },
-        })
-        expect((await service.retrieveAffiliate(ann.id)).payout_info).not.toHaveProperty("bank_code")
+        await updatePayee(ann.id, { verification_status: "pending_review", verified_at: null, verified_by: null })
 
         const res = await approve(payoutId)
         expect(res.status).toBe(400)
         expect(res.data.code).toBe("AFFILIATE_PAYOUT_INFO_REQUIRED")
-        expect((await payoutRow(payoutId)).status).toBe("requested")
+        expectNoPii(res.data)
+        const row = await payoutRow(payoutId)
+        expect(row.status).toBe("requested")
+        expect(row.destination).toBeNull()
         expect((await getMock().stats()).total_creates).toBe(0)
       })
     })
@@ -512,7 +600,7 @@ medusaIntegrationTestRunner({
     })
 
     describe("Xendit ปฏิเสธถาวร (กฎ 8, 11)", () => {
-      it("AC-380: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ payout_info แล้ว destination_preview = null (AC-409) และ approve ใหม่ → body เท่าครั้งแรก", async () => {
+      it("AC-380/AC-421: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ profile แล้ว destination_preview = null (AC-409) และ approve ใหม่ → body เท่าครั้งแรกทุกตัวอักษร", async () => {
         const { ann, headers, payoutId } = await seedRequested()
         // "after" = mock บันทึก body ไว้แล้วค่อยตอบ 400 — ครั้งถัดไป body ต่างจะได้ 409 DUPLICATE_ERROR, body เดิมได้ payout เดิม
         await getMock().failNext({ when: "after", status: 400, error_code: "API_VALIDATION_ERROR" })
@@ -535,17 +623,24 @@ medusaIntegrationTestRunner({
         expect(quote.data.open_payout_id).toBe(payoutId)
         expect(MathBN.eq(quote.data.amount, 0)).toBe(true)
 
-        // แอดมินแก้ข้อมูลรับเงินหลังอนุมัติครั้งแรก — ต้องไม่กระทบปลายทางของ payout นี้ (กฎ 8)
-        const updated = await call(
-          api.post(
-            `/admin/affiliate/affiliates/${ann.id}`,
-            { payout_info: { ...BANK_INFO, bank_code: "TH_SCB", account_number: NEW_ACCOUNT_NUMBER } },
-            { headers: admin }
-          )
-        )
-        expect(updated.status).toBe(200)
+        // body ครั้งแรกที่ mock บันทึก (ก่อนตอบ 400)
+        const [first] = await getMock().findByReference(payoutId)
+        expect(first.recipient.address.city).toBe("เขตพระนคร")
 
-        // AC-409 (1), กฎ 30: requested แต่มี destination แล้ว (snapshot ครั้งแรก) → ไม่ preview payout_info ใหม่ (TH_SCB พร้อมโอน)
+        // affiliate แก้บัญชี/ชื่อ/ที่อยู่หลังอนุมัติครั้งแรก (แล้วแอดมิน verify ใหม่) — ต้องไม่กระทบปลายทางของ payout นี้ (กฎ 8; spec 13 กฎ 9)
+        await updatePayee(ann.id, {
+          bank_code: "TH_SCB",
+          bank_account_number: NEW_ACCOUNT_NUMBER,
+          first_name: "เปลี่ยน",
+          last_name: "ชื่อใหม่",
+          address_line: "1 ถนนใหม่",
+          subdistrict: "ศรีภูมิ",
+          district: "เมืองเชียงใหม่",
+          province: "เชียงใหม่",
+          postal_code: "50200",
+        })
+
+        // AC-409 (1), กฎ 30: requested แต่มี destination แล้ว (snapshot ครั้งแรก) → ไม่ preview profile ใหม่ (TH_SCB พร้อมโอน)
         const detail = await call(api.get(`/admin/affiliate/payouts/${payoutId}`, { headers: admin }))
         expect(detail.status).toBe(200)
         expect(detail.data.payout.status).toBe("requested")
@@ -562,10 +657,13 @@ medusaIntegrationTestRunner({
         const sent = await getMock().findByReference(payoutId)
         expect(sent).toHaveLength(1)
         expect(sent[0].recipient.account_details.account_number).toBe(ACCOUNT_NUMBER)
+        // AC-421: ส่งซ้ำได้ body เดิมทุกตัวอักษร (mock ตอบ 409 ถ้า body ต่าง — กฎ 8) และไม่มีค่าใหม่ของ profile
+        expect(JSON.stringify(sent[0].recipient)).toBe(JSON.stringify(first.recipient))
+        expect(JSON.stringify(sent[0])).not.toMatch(/เปลี่ยน|เชียงใหม่|ถนนใหม่/)
         expect((await getMock().stats()).creates).toEqual({ [payoutId]: 2 })
         const row = await payoutRow(payoutId)
         expect(row.xendit_payout_id).toBe(sent[0].payout_id)
-        expect(row.destination).toEqual(expect.objectContaining({ account_number: ACCOUNT_NUMBER, bank_code: "TH_KKB" }))
+        expect(row.destination).toEqual(EXPECTED_DESTINATION)
       })
     })
 

@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MathBN } from "@medusajs/framework/utils"
 import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
+import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import { useXenditMock } from "../helpers/xendit"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
@@ -14,13 +15,6 @@ useXenditMock()
 type HttpResult = { status: number; data: any }
 
 const DAY = 24 * 60 * 60 * 1000
-// ข้อมูลรับเงินปลอม (ไม่ใช่บัญชีจริง)
-const BANK_INFO = {
-  bank_name: "Kasikornbank",
-  bank_code: "TH_KKB",
-  account_number: "1234567890",
-  account_name: "Somchai Xp5bholder",
-}
 const NOT_MANUAL_MESSAGE = "Only manual draft payouts can be marked paid or cancelled"
 const XENDIT_STATUSES = ["requested", "processing", "paid", "failed", "rejected", "reversed"] as const
 
@@ -54,8 +48,9 @@ medusaIntegrationTestRunner({
         name: "ann",
         code: "ann",
         status: "active",
-        payout_info: BANK_INFO,
       })
+      // spec 13 KYC-5b (AC-421; spec 12 กฎ 42): บัญชีรับเงินมาจาก profile ครบ + verified แทน payout_info
+      await createVerifiedPayeeProfile(getContainer(), ann.id)
       const entries = await service.createAffiliateCommissionEntries(
         [
           ["o1", 300],

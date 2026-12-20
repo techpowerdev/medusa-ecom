@@ -4,6 +4,7 @@ import { Client } from "pg"
 
 import { formatMoney, WITHDRAW_ERROR_MESSAGES } from "../src/modules/affiliate/components/withdraw-card/messages"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
+import { createVerifiedPayee } from "./support/affiliate-payee"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/medusa"
 import { isServerAction } from "./support/server-action"
@@ -48,9 +49,7 @@ async function createProgram(request: APIRequestContext, admin: Headers) {
   return program.id as string
 }
 
-const BANK_INFO = { bank_name: "กสิกรไทย", account_name: "E2E XP-9", account_number: BANK_ACCOUNT, bank_code: "TH_KKB" }
-
-/** affiliate active + payout_info บัญชีธนาคารที่พร้อมโอน (กฎ 7, 41) เมื่อ `ready` */
+/** affiliate active + ข้อมูลผู้รับเงินครบและ verified บัญชีธนาคารที่พร้อมโอน (กฎ 7, 41, 42 — spec 13 KYC-5c) เมื่อ `ready` */
 async function affiliateWithBalance(
   request: APIRequestContext,
   admin: Headers,
@@ -60,13 +59,7 @@ async function affiliateWithBalance(
 ) {
   const who = await createActiveAffiliate(request, admin, { prefix: "e2e-xp9" })
   if (ready) {
-    await ok(
-      await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${who.id}`, {
-        headers: admin,
-        data: { payout_info: BANK_INFO },
-      }),
-      "ตั้งข้อมูลรับเงิน"
-    )
+    await createVerifiedPayee(request, who, { bank_code: "TH_KKB", account_name: "E2E XP-9", account_number: BANK_ACCOUNT })
   }
   const entryIds: string[] = []
   for (const amount of amounts) {

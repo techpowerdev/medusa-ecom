@@ -23,30 +23,29 @@ describe("affiliate-withdrawal (spec 12 XP-4)", () => {
     expect(withdrawalLockKey("aff_1")).toBe("affiliate-payout:aff_1")
   })
 
-  describe("toDestinationHint (กฎ 6)", () => {
-    const bank = { bank_name: "x", bank_code: "TH_SCB", account_number: "1234567890", account_name: "Somchai" }
+  // spec 13 AC-421 (KYC-5a; spec 12 กฎ 6, 42b): ป้าย = ชื่อธนาคาร + 4 ตัวท้ายของ bank_account_number ใน profile
+  describe("toDestinationHint (กฎ 6, 42b — บัญชีจาก profile)", () => {
+    const profile = { bank_code: "TH_SCB", bank_account_number: "1234567890", bank_account_name: "สมชาย ใจดี" }
 
-    it("บัญชีธนาคาร → ชื่อไทยของธนาคาร + 4 ตัวท้าย ไม่มีเลขเต็ม/ชื่อบัญชี", () => {
-      const hint = toDestinationHint(bank)
+    it("บัญชีธนาคารใน profile → ชื่อไทยของธนาคาร + 4 ตัวท้าย ไม่มีเลขเต็ม/ชื่อบัญชี", () => {
+      const hint = toDestinationHint(profile)
       expect(hint).toEqual({ label: "ไทยพาณิชย์", account_last4: "7890" })
       expect(JSON.stringify(hint)).not.toContain("1234567890")
-      expect(JSON.stringify(hint)).not.toContain("Somchai")
+      expect(JSON.stringify(hint)).not.toContain("สมชาย")
     })
 
-    // AC-427 (กฎ 41d, 41g): ป้าย = ชื่อธนาคารเท่านั้น — payout_info PromptPay เดิมไม่พร้อม → null; ไม่มีป้าย "พร้อมเพย์" แล้ว
-    it("PromptPay เบอร์มือถือ / เลขบัตรประชาชน (ข้อมูลเดิม) → null และไม่มี PROMPTPAY_LABEL", () => {
-      expect(toDestinationHint({ account_type: "MOBILE_NO", account_number: "0812345678", account_name: "Somchai" })).toBeNull()
-      expect(toDestinationHint({ account_type: "NATIONAL_ID", account_number: "1101700230708", account_name: "Somchai" })).toBeNull()
+    // AC-427 (กฎ 41d): ไม่มีป้าย "พร้อมเพย์" แล้ว
+    it("ไม่มี PROMPTPAY_LABEL", () => {
       expect("PROMPTPAY_LABEL" in withdrawal).toBe(false)
     })
 
     it.each([
-      ["ไม่มี bank_code (แถวเดิม)", { ...bank, bank_code: undefined }],
-      ["bank_code นอกรายการ", { ...bank, bank_code: "TH_NOPE" }],
-      ["ไม่มีชื่อบัญชี", { ...bank, account_name: "" }],
-      ["null", null],
-    ])("%s → null", (_label, info) => {
-      expect(toDestinationHint(info)).toBeNull()
+      ["bank_code นอกรายการ (แก้ DB ตรง)", { ...profile, bank_code: "TH_NOPE" }],
+      ["เลขบัญชี 9 หลัก", { ...profile, bank_account_number: "123456789" }],
+      ["ไม่มีชื่อบัญชี", { ...profile, bank_account_name: "" }],
+      ["ไม่มีแถว profile", null],
+    ])("%s → null", (_label, row) => {
+      expect(toDestinationHint(row)).toBeNull()
     })
   })
 })

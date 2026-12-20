@@ -4,6 +4,7 @@ import { Client } from "pg"
 
 import { ADMIN_UI_OPTIONS, ADMIN_UI_OPTIONS_TH, adminText, loginAdmin, rowAction } from "./support/admin"
 import { createActiveAffiliate, insertDraftPayouts } from "./support/affiliate"
+import { createVerifiedPayee } from "./support/affiliate-payee"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 import { XENDIT_MOCK_URL, xenditMockControl } from "./support/xendit"
@@ -24,21 +25,16 @@ const NS = "ecom-affiliate"
 const en = (key: string) => adminText("en", NS, key)
 const DAY = 24 * 60 * 60 * 1000
 
-/** ข้อมูลรับเงินแบบธนาคาร (เลขปลอม 4 ตัวท้าย 1234) — admin API (XP-8a) */
-async function setBankPayoutInfo(request: APIRequestContext, admin: Headers, affiliateId: string) {
-  const res = await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${affiliateId}`, {
-    headers: admin,
-    data: {
-      payout_info: {
-        bank_name: "Kasikornbank",
-        account_name: "E2E XP8B",
-        account_number: `09${crypto.randomInt(1e4).toString().padStart(4, "0")}1234`,
-        account_type: "BANK_ACCOUNT",
-        bank_code: "TH_KKB",
-      },
-    },
+/**
+ * ข้อมูลรับเงินแบบธนาคาร (เลขปลอม 4 ตัวท้าย 1234) — profile ครบ + verified ผ่าน helper (spec 13 KYC-5c, spec 12 กฎ 42:
+ * ทางอนุมัติอ่านบัญชีจาก profile แทนข้อมูลรับเงินเดิมที่แอดมินตั้ง)
+ */
+async function setBankPayee(request: APIRequestContext, affiliate: { id: string; email: string; password: string }) {
+  await createVerifiedPayee(request, affiliate, {
+    bank_code: "TH_KKB",
+    account_name: "E2E XP8B",
+    account_number: `09${crypto.randomInt(1e4).toString().padStart(4, "0")}1234`,
   })
-  expect(res.status(), "ตั้งข้อมูลรับเงิน").toBe(200)
 }
 
 /**
@@ -152,7 +148,7 @@ test("AC-386: แถว requested มี Approve & transfer/Reject ไม่ม�
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
   const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-xp8b" })
-  await setBankPayoutInfo(request, admin, affiliate.id)
+  await setBankPayee(request, affiliate)
   const payoutId = await insertRequestedPayout(affiliate.id)
   const [draftId] = await insertDraftPayouts(affiliate.id, 1, new Date(Date.now() - 1000))
   const approvePath = `/admin/affiliate/payouts/${payoutId}/approve`
@@ -249,7 +245,7 @@ test("AC-386: Reject + เหตุผล → แถว rejected; เหตุ�
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
   const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-xp8b" })
-  await setBankPayoutInfo(request, admin, affiliate.id)
+  await setBankPayee(request, affiliate)
   const payoutId = await insertRequestedPayout(affiliate.id)
   const rejectPath = `/admin/affiliate/payouts/${payoutId}/reject`
   const bodies: unknown[] = []
@@ -291,7 +287,7 @@ test("AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตา�
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
   const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-xp8b" })
-  await setBankPayoutInfo(request, admin, affiliate.id)
+  await setBankPayee(request, affiliate)
   const payoutId = await insertRequestedPayout(affiliate.id)
   const row = page.getByTestId("affiliate-payouts-table").getByRole("row").filter({ hasText: payoutId })
   const dialog = page.getByRole("alertdialog")
@@ -341,7 +337,7 @@ test.describe("XP-N14 เพดานตามปลายทาง", () => {
     test.setTimeout(120_000)
     const admin = await adminHeaders(request)
     const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-xp8b" })
-    await setBankPayoutInfo(request, admin, affiliate.id)
+    await setBankPayee(request, affiliate)
     const payoutId = await insertXenditPayout(affiliate.id, { status: "requested", amount: "1000015", fee: "15", periodDays: 30 })
     const row = page.getByTestId("affiliate-payouts-table").getByRole("row").filter({ hasText: payoutId })
     const dialog = page.getByRole("alertdialog")
