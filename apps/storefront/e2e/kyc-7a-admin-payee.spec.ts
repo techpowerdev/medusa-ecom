@@ -16,6 +16,9 @@ test.use({
 })
 
 const TAX_ID = withCheckDigit("110170023070")
+// qa #923 D2: UA ของ in-app browser ยาวไม่มีช่องว่าง + อีเมลยาว — ต้องไม่ดัน drawer ล้นแนวนอน
+const LONG_USER_AGENT = `KYC7aAgent/1.0[FBAN/FBIOS;FBDV/iPhone15,3;FBMD/iPhone;FBSN/iOS;FBSV/17.4.1;FBSS/3;FBID/phone;FBLC/th_TH;FBOP/5;${"X".repeat(160)}]`
+const LONG_EMAIL = `e2e-kyc7a-${"a".repeat(50)}@example.com`
 
 /** affiliate (pending) ที่กรอก payee ครบผ่าน portal API — ที่อยู่กรอกเอง (manual) + อัปเฉพาะบัตรประชาชน */
 async function createAffiliateWithPayee(request: APIRequestContext) {
@@ -45,7 +48,7 @@ async function createAffiliateWithPayee(request: APIRequestContext) {
       last_name: "เจ็ดเอ",
       tax_id: TAX_ID,
       phone: "081-234-5678",
-      contact_email: "e2e-kyc7a@example.com",
+      contact_email: LONG_EMAIL,
       address: {
         address_line: "99/1 หมู่บ้านทดสอบ",
         // ชื่อไม่มีคำนำหน้า (manual ตัดคำนำหน้า ตำบล/อำเภอ/จังหวัด — spec 13 กฎ 27a)
@@ -58,7 +61,7 @@ async function createAffiliateWithPayee(request: APIRequestContext) {
       bank: { bank_code: "TH_KKB", account_number: accountNumber, account_name: "ทดสอบ เจ็ดเอ" },
       accept_terms_version: terms_current_version,
       terms_ip: "203.0.113.7",
-      terms_user_agent: "KYC7aAgent/1.0",
+      terms_user_agent: LONG_USER_AGENT,
     },
   })
   expect(saved.status(), "บันทึก payee profile").toBe(200)
@@ -67,7 +70,7 @@ async function createAffiliateWithPayee(request: APIRequestContext) {
     data: { content_base64: syntheticPngBase64([200, 220, 240]) },
   })
   expect(uploaded.status(), "อัปบัตรประชาชน").toBe(200)
-  return { id: affiliate.id as string, code, accountNumber }
+  return { id: affiliate.id as string, code, accountNumber, headers }
 }
 
 test("AC-424: menuitem Payee profile → drawer อ่านอย่างเดียว เลขบัญชีเต็ม, tax id 4 ตัวท้าย, ป้ายที่อยู่กรอกเอง, เอกสารเปิดผ่าน route stream", async ({
@@ -105,12 +108,17 @@ test("AC-424: menuitem Payee profile → drawer อ่านอย่างเ�
     await expect(drawer.getByTestId("affiliate-payee-account-number")).toHaveText(ann.accountNumber)
     await expect(drawer.getByTestId("affiliate-payee-bank")).toHaveText("Kasikornbank")
     await expect(drawer.getByTestId("affiliate-payee-terms-ip")).toHaveText("203.0.113.7")
-    await expect(drawer.getByTestId("affiliate-payee-terms-user-agent")).toHaveText("KYC7aAgent/1.0")
+    await expect(drawer.getByTestId("affiliate-payee-terms-user-agent")).toHaveText(LONG_USER_AGENT)
     await expect(drawer.getByTestId("affiliate-payee-verification")).toHaveText("Pending review")
     await expect(drawer.getByTestId("affiliate-payee-address-manual")).toBeVisible()
     await expect(drawer.getByRole("textbox"), "drawer อ่านอย่างเดียว").toHaveCount(0)
     await expect(drawer.getByRole("combobox")).toHaveCount(0)
     await expect(drawer.locator("form")).toHaveCount(0)
+    await expect(drawer.getByTestId("affiliate-payee-email")).toHaveText(LONG_EMAIL)
+    // qa #923 D2: ค่ายาวไม่มีช่องว่างไม่ทำให้ drawer เลื่อนแนวนอน
+    const body = drawer.getByTestId("affiliate-payee-drawer-body")
+    const overflow = await body.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+    expect(overflow.scroll, "drawer body ไม่ล้นแนวนอน").toBeLessThanOrEqual(overflow.client)
     await evidence("01-payee-drawer")
   })
 
@@ -136,5 +144,18 @@ test("AC-424: menuitem Payee profile → drawer อ่านอย่างเ�
   await step("Escape ปิด drawer", async () => {
     await page.keyboard.press("Escape")
     await expect(drawer).toBeHidden()
+  })
+
+  // review #923: drawer ต้องโหลดใหม่ทุกครั้งที่เปิด (staleTime 0) — ไม่งั้นได้เลขบัญชีเก่าจาก cache (staleTime ของ dashboard 90 วิ) แล้วแอดมินโอนผิดบัญชี
+  await step("affiliate แก้บัญชีผ่าน portal แล้วเปิด drawer ใหม่ทันที → เห็นเลขบัญชีใหม่", async () => {
+    const newAccount = `8${crypto.randomInt(1e8, 1e9)}`
+    const updated = await request.post(`${BACKEND_URL}/affiliate/me/payee`, {
+      headers: ann.headers,
+      data: { bank: { bank_code: "TH_SCB", account_number: newAccount, account_name: "ทดสอบ เจ็ดเอ" } },
+    })
+    expect(updated.status(), "แก้บัญชีผ่าน portal").toBe(200)
+    await (await rowAction(row, "affiliate-row-actions", "Payee profile")).click()
+    await expect(drawer.getByTestId("affiliate-payee-account-number")).toHaveText(newAccount)
+    await expect(drawer.getByTestId("affiliate-payee-bank")).toHaveText("Siam Commercial Bank")
   })
 })

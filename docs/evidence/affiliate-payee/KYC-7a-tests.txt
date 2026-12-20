@@ -91,3 +91,33 @@ Tests:       3857 passed, 3857 total
   34 passed (1.8m)
 
 ## pnpm lint && pnpm typecheck — ผ่าน (backend 0 error, warning เดิม 5); NODE_ENV=production pnpm --filter backend build — ผ่าน
+
+## รอบแก้ review #923 (blocker staleTime + nit 404) และ qa #923 D2 (UA/อีเมลยาวล้น drawer)
+### Red — integration affiliate-payee-admin.spec.ts กับ route เดิม
+    ✓ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null } (812 ms)
+    ✕ affiliate id ที่ไม่มีจริง → 404 not_found (551 ms)
+    ✓ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร (239 ms)
+    ✓ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401 (233 ms)
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13) (140 ms)
+    Expected: 404
+    Received: 200
+Tests:       1 failed, 4 passed, 5 total
+### Red — e2e kyc-7a (prod build) ก่อนใส่ break-all
+    Error: drawer body ไม่ล้นแนวนอน
+    Expected: <= 558
+    Received:    2393
+### Red — e2e kyc-7a ใส่ break-all แล้วแต่ยังไม่มี staleTime/gcTime 0 (เปิด drawer ใหม่หลังแก้บัญชีผ่าน portal ได้เลขเดิม)
+    Error: expect(locator).toHaveText(expected) failed
+    Expected: "<เลขบัญชีปลอม>"
+    Received: "<เลขบัญชีปลอม>"
+### Green — integration affiliate-payee-admin.spec.ts
+    ✓ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null } (470 ms)
+    ✓ affiliate id ที่ไม่มีจริง → 404 not_found (548 ms)
+    ✓ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร (349 ms)
+    ✓ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401 (281 ms)
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13) (162 ms)
+Tests:       5 passed, 5 total
+### Green — e2e kyc-7a-admin-payee.spec.ts (prod build, lng=en)
+  ✓  1 [chromium] › e2e/kyc-7a-admin-payee.spec.ts:76:5 › AC-424: menuitem Payee profile → drawer อ่านอย่างเดียว เลขบัญชีเต็ม, tax id 4 ตัวท้าย, ป้ายที่อยู่กรอกเอง, เอกสารเปิดผ่าน route stream (3.0s)
+  1 passed (3.8s)
+### unit admin+api: Tests: 1406 passed; pnpm lint && pnpm typecheck ผ่าน

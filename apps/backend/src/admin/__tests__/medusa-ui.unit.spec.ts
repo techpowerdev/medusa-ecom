@@ -1367,6 +1367,10 @@ describe("drawer Payee profile ของ affiliate (spec 13 KYC-7a)", () => {
     expect(importsFrom(src, "Drawer", "@medusajs/ui")).toBe(true)
     expect(importsFrom(src, "StatusBadge", "@medusajs/ui")).toBe(true)
     expect(src).toMatch(/useQuery\(\{\s*queryKey: affiliateKeys\.payee\(/)
+    // review #923: โหลดใหม่ทุกครั้งที่เปิด ไม่ใช้ cache 90 วิของ dashboard (เลขบัญชีเต็ม/สถานะการตรวจเก่า → โอนผิดบัญชี)
+    const query = src.slice(src.indexOf("useQuery({"), src.indexOf("})", src.indexOf("useQuery({")))
+    expect(query).toMatch(/staleTime: 0,/)
+    expect(query).toMatch(/gcTime: 0,/)
     expect(src).toContain('data-testid="affiliate-payee-drawer"')
   })
 

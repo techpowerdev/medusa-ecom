@@ -67,6 +67,14 @@ medusaIntegrationTestRunner({
       expect(res.data).toEqual({ payee: null, missing: [...PAYEE_MISSING_CODES], updated_at: null })
     })
 
+    // review #923 (session หลัก): affiliate id ที่ไม่มีจริง → 404 แบบ convention ของ repo (query.graph throwIfKeyNotFound); มีจริงแต่ไม่มี profile → 200 payee null (ข้างบน)
+    it("affiliate id ที่ไม่มีจริง → 404 not_found", async () => {
+      const res = await adminGet("aff_does_not_exist", await adminHeaders())
+
+      expect(res.status).toBe(404)
+      expect(res.data.type).toBe("not_found")
+    })
+
     it("profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร", async () => {
       const ann = await createAffiliate("ann")
       const saved = await call(

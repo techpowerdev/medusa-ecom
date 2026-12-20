@@ -29,12 +29,19 @@ type Props = { affiliate: AdminAffiliate; onClose: () => void }
 
 /**
  * spec 13 KYC-7a (AC-424, กฎ 13, 14, 24; คำตัดสินข้อ 11): ข้อมูลผู้รับเงินของ affiliate — **อ่านอย่างเดียว** (แอดมินแก้แทนไม่ได้)
- * Drawer แบบ state (ADR-018 Q5) + SectionRow ของ dashboard; ข้อมูลจาก route ของเรา (JS SDK + Tanstack Query) โหลดใหม่ทุกครั้งที่เปิด
+ * Drawer แบบ state (ADR-018 Q5) + SectionRow ของ dashboard; ข้อมูลจาก route ของเรา (JS SDK + Tanstack Query)
+ * โหลดใหม่ทุกครั้งที่เปิด (review #923): `staleTime: 0` (ค่าเริ่มต้นของ dashboard 90 วิ) + `gcTime: 0` (ปิดแล้วทิ้ง cache — เปิดใหม่แสดง skeleton
+ * ไม่แสดงเลขบัญชี/สถานะการตรวจชุดเก่าระหว่างโหลด) แบบ AF-N4 — ข้อมูลเก่าทำให้แอดมินโอนผิดบัญชี และ 7b2 ส่ง `updated_at` ของชุดนี้เป็น `expected_updated_at`
  * เลขบัญชีเต็มแสดงที่นี่ที่เดียว (โอนเองทาง manual — กฎ 13); เลขผู้เสียภาษีเฉพาะ 4 ตัวท้าย; เอกสารเปิดผ่าน route stream ในแท็บใหม่ (กฎ 14)
  */
 export const PayeeDrawer = ({ affiliate, onClose }: Props) => {
   const { t } = useTranslation("ecom-affiliate")
-  const payee = useQuery({ queryKey: affiliateKeys.payee(affiliate.id), queryFn: () => getAffiliatePayee(affiliate.id) })
+  const payee = useQuery({
+    queryKey: affiliateKeys.payee(affiliate.id),
+    queryFn: () => getAffiliatePayee(affiliate.id),
+    staleTime: 0,
+    gcTime: 0,
+  })
   // spec 08 กฎ 51: ปิดแล้ว focus กลับปุ่ม … ของแถว (Drawer แบบ state ไม่มี Drawer.Trigger)
   const restoreFocus = useRestoreOpenerFocus()
 
@@ -44,7 +51,7 @@ export const PayeeDrawer = ({ affiliate, onClose }: Props) => {
         <Drawer.Header>
           <Drawer.Title>{t("payee.title", { name: affiliate.name })}</Drawer.Title>
         </Drawer.Header>
-        <Drawer.Body className="flex flex-1 flex-col overflow-auto p-0">
+        <Drawer.Body className="flex flex-1 flex-col overflow-auto p-0" data-testid="affiliate-payee-drawer-body">
           {payee.isPending ? (
             <div className="flex flex-col gap-y-2 p-6">
               <Skeleton className="h-5 w-full" />
@@ -92,7 +99,12 @@ const PayeeRows = ({ affiliateId, payee, missing }: { affiliateId: string; payee
   const bank = XENDIT_TH_BANK_CODES.find((b) => b.code === payee.bank.bank_code)
   const bankName = bank ? (i18n.resolvedLanguage === "th" ? bank.name_th : bank.name_en) : (payee.bank.bank_label ?? payee.bank.bank_code)
   const { address, verification } = payee
-  const value = (testId: string, text: string | null) => <span data-testid={testId}>{text ?? t("payee.notRecorded")}</span>
+  // qa #923 D2: ค่าจากผู้ใช้อาจยาวไม่มีช่องว่าง (user agent ของ in-app browser, อีเมล) — ตัดคำได้ทุกตัวอักษร ไม่ดัน drawer ล้นแนวนอน
+  const value = (testId: string, text: string | null) => (
+    <span data-testid={testId} className="break-all">
+      {text ?? t("payee.notRecorded")}
+    </span>
+  )
 
   return (
     <div className="divide-y">
