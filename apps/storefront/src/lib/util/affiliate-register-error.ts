@@ -26,3 +26,29 @@ export const isAffiliateEmailExistsError = (error: unknown): boolean => {
   const { status, code } = (typeof error === "object" && error !== null ? error : {}) as { status?: unknown; code?: unknown }
   return (status === 400 && code === "LINE_EMAIL_ACCOUNT_EXISTS") || isUncodedMedusaError(error, "AFFILIATE_EMAIL_EXISTS")
 }
+
+// KYC-6b (spec 13 กฎ 2, 4, 16; ADR-028): error ของข้อมูลผู้รับเงินจาก body ใหม่ — ตัดสินจาก `code` (ข้อความไทยอยู่ที่นี่)
+// ที่อยู่ไม่ตรง dataset → ใต้ช่องค้นหาที่อยู่ (`address.subdistrict` — review #911 KYC-6b); version ข้อตกลงเปลี่ยนระหว่างกรอก → ใต้ checkbox;
+// AFFILIATE_PAYEE_INVALID (message บอกชื่อ field เป็นอังกฤษ — ไม่ parse) → ระดับฟอร์ม (schema ของ client ตรวจกฎเดียวกันก่อนส่งอยู่แล้ว)
+export const AFFILIATE_PAYEE_ADDRESS_INVALID_MESSAGE =
+  "ไม่พบที่อยู่นี้ในรายการ กรุณาค้นหาและเลือกตำบล/แขวงใหม่ หรือกด \"ไม่พบที่อยู่ของฉัน\" เพื่อกรอกเอง"
+export const AFFILIATE_PAYEE_TERMS_CHANGED_MESSAGE = "ข้อตกลงโปรแกรมมีการปรับปรุง กรุณาโหลดหน้าใหม่แล้วอ่านและยอมรับอีกครั้ง"
+export const AFFILIATE_PAYEE_INVALID_MESSAGE = "ข้อมูลผู้รับเงินไม่ถูกต้อง กรุณาตรวจสอบแล้วลองใหม่อีกครั้ง"
+
+const PAYEE_FIELD_ERRORS: Record<string, [field: string, message: string]> = {
+  AFFILIATE_PAYEE_ADDRESS_INVALID: ["address.subdistrict", AFFILIATE_PAYEE_ADDRESS_INVALID_MESSAGE],
+  AFFILIATE_PAYEE_TERMS_REQUIRED: ["terms", AFFILIATE_PAYEE_TERMS_CHANGED_MESSAGE],
+}
+
+/** error 400 ของข้อมูลผู้รับเงิน → `{ fieldErrors }` (ผูกช่อง) หรือ `{ error }` (ระดับฟอร์ม); ไม่ใช่ error ของผู้รับเงิน → null */
+export const affiliatePayeeError = (
+  error: unknown
+): { fieldErrors: Record<string, string> } | { error: string } | null => {
+  const { status, code } = (typeof error === "object" && error !== null ? error : {}) as { status?: unknown; code?: unknown }
+  if (status !== 400 || typeof code !== "string") return null
+  const mapped = PAYEE_FIELD_ERRORS[code]
+  if (mapped) return { fieldErrors: { [mapped[0]]: mapped[1] } }
+  return code === "AFFILIATE_PAYEE_INVALID" || code === "AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED"
+    ? { error: AFFILIATE_PAYEE_INVALID_MESSAGE }
+    : null
+}

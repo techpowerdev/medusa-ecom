@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import { VALID_REGISTER_FIELDS } from "@lib/forms/affiliate-register.fixtures"
 import { formDataToObject, toFieldErrors } from "@lib/forms/form-data"
 import { fieldErrorMessage } from "@lib/util/field-validation"
 
@@ -27,7 +28,8 @@ const errorsOf = (schema: typeof affiliateLoginSchema | typeof affiliateRegister
 }
 
 const LOGIN = { countryCode: "th", email: "ann@example.com", password: "secret" }
-const REGISTER = { countryCode: "th", name: "แอน", code: "ann-01", email: "ann@example.com", password: "secret" }
+// KYC-6b: ฟอร์มสมัครแบบใหม่ (spec 13) — ช่องบัญชีเข้าใช้งาน (อีเมล/รหัสผ่าน/รหัสแนะนำ) ตรวจที่นี่; ช่องผู้รับเงินอยู่ test ของ register-form
+const REGISTER = VALID_REGISTER_FIELDS
 
 describe("affiliateLoginSchema (กฎ 94 แถว 26i login)", () => {
   it("ครบ → ผ่าน", () => {
@@ -66,13 +68,17 @@ describe("affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร)", ()
     expect(errorsOf(affiliateRegisterSchema, REGISTER)).toEqual({})
   })
 
-  it("ชื่อช่องว่างล้วน → กรุณากรอกชื่อ (AC-268 (2))", () => {
-    expect(errorsOf(affiliateRegisterSchema, { ...REGISTER, name: "   " })).toEqual({ name: missing("ชื่อ") })
+  it("output ไม่มี key `name` (ชื่อ-นามสกุลแยกสองช่อง — spec 13 กฎ 2) และไม่มีรหัสผ่านติดไปใน body อื่น", () => {
+    const f = new FormData()
+    for (const [k, v] of Object.entries({ ...REGISTER, name: "แอน ใจดี" })) f.set(k, v)
+    const out = affiliateRegisterSchema.parse(formDataToObject(f))
+    expect(out).not.toHaveProperty("name")
+    expect(out).toMatchObject({ first_name: "แอน", last_name: "ใจดี" })
   })
 
-  it("ทุกช่องว่าง → error ทั้งสี่ช่องตาม label ของ UI", () => {
-    expect(errorsOf(affiliateRegisterSchema, { countryCode: "th", name: "", code: "", email: "", password: "" })).toEqual({
-      name: missing("ชื่อ"),
+  it("ช่องบัญชีเข้าใช้งานว่าง → error ทั้งสามช่องตาม label ของ UI", () => {
+    const errors = errorsOf(affiliateRegisterSchema, { ...REGISTER, code: "", email: "", password: "" })
+    expect({ code: errors.code, email: errors.email, password: errors.password }).toEqual({
       code: missing(AFFILIATE_CODE_LABEL),
       email: missing("อีเมล"),
       password: missing("รหัสผ่าน"),

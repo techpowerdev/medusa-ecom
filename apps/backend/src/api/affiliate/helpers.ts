@@ -138,17 +138,43 @@ type PayeeProfileRow = PayeeProfileState & {
   rejection_reason: string | null
 }
 
-export const readPayeeProfile = async (affiliateId: string, scope: MedusaContainer): Promise<PayeeProfileRow | null> => {
+// KYC-7a: field ที่ admin เห็นเพิ่ม (หัวข้อ API — admin) — portal ไม่อ่าน
+const ADMIN_PAYEE_PROFILE_FIELDS = [
+  ...PAYEE_PROFILE_FIELDS,
+  "terms_ip",
+  "terms_user_agent",
+  "verified_at",
+  "verified_by",
+  "submitted_at",
+  "updated_at",
+]
+
+type AdminPayeeProfileRow = PayeeProfileRow & {
+  terms_ip: string | null
+  terms_user_agent: string | null
+  verified_at: Date | string | null
+  verified_by: string | null
+  submitted_at: Date | string | null
+  updated_at: Date | string
+}
+
+const queryPayeeProfile = async <T>(affiliateId: string, scope: MedusaContainer, fields: string[]): Promise<T | null> => {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
   const {
     data: [row],
   } = await query.graph({
     entity: "affiliate_payee_profile",
-    fields: PAYEE_PROFILE_FIELDS,
+    fields,
     filters: { affiliate_id: affiliateId },
   })
-  return (row as PayeeProfileRow | undefined) ?? null
+  return (row as T | undefined) ?? null
 }
+
+export const readPayeeProfile = (affiliateId: string, scope: MedusaContainer) =>
+  queryPayeeProfile<PayeeProfileRow>(affiliateId, scope, PAYEE_PROFILE_FIELDS)
+
+export const readAdminPayeeProfile = (affiliateId: string, scope: MedusaContainer) =>
+  queryPayeeProfile<AdminPayeeProfileRow>(affiliateId, scope, ADMIN_PAYEE_PROFILE_FIELDS)
 
 const last4 = (value: string | null) => (value ? value.slice(-4) : null)
 
@@ -191,6 +217,34 @@ export const toPortalPayeeResponse = (row: PayeeProfileRow | null) => {
     terms_current_version: AFFILIATE_TERMS_VERSION,
     missing,
     ready_for_withdrawal: missing.length === 0,
+  }
+}
+
+/**
+ * KYC-7a `GET /admin/affiliate/affiliates/:id/payee` (หัวข้อ API — admin, กฎ 13): รูปของ portal แต่ `bank.account_number` เต็ม (แอดมินโอนเองทาง manual)
+ * แทน `account_last4`, เลขผู้เสียภาษียังเป็น `tax_id_last4`, มี `terms_ip`/`terms_user_agent` และเวลาตรวจใน `verification`; ไม่มี file id
+ */
+export const toAdminPayeeResponse = (row: AdminPayeeProfileRow | null) => {
+  const { payee, missing } = toPortalPayeeResponse(row)
+  if (!row || !payee) {
+    return { payee: null, missing, updated_at: null }
+  }
+  const { account_last4: _last4, ...bank } = payee.bank
+  return {
+    payee: {
+      ...payee,
+      bank: { ...bank, account_number: row.bank_account_number },
+      terms_ip: row.terms_ip,
+      terms_user_agent: row.terms_user_agent,
+      verification: {
+        ...payee.verification,
+        verified_at: row.verified_at,
+        verified_by: row.verified_by,
+        submitted_at: row.submitted_at,
+      },
+    },
+    missing,
+    updated_at: row.updated_at,
   }
 }
 

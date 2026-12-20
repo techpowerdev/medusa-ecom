@@ -89,6 +89,8 @@ const GAP_FILES = [
   "checkout/components/discount-code/index.tsx",
   // SFUI-23 (กฎ 81, AC-72 (1)): ฟอร์ม login/สมัครของ affiliate (inventory 38) — ตกจากข้อ 32
   "affiliate/components/auth-forms/index.tsx",
+  // KYC-6b (spec 13 UI): ฟอร์มสมัคร affiliate ย้ายไป register-form
+  "affiliate/components/register-form/index.tsx",
 ].map((f) => `src/modules/${f}`)
 
 /** ไฟล์ของตาราง inventory ข้อ 35 — ปุ่มปิด overlay */
@@ -263,7 +265,8 @@ const ALERT_21D: [string, string[]][] = [
   ["register-error", ["account/components/register/index.tsx"]],
   ["register-email-exists", ["account/components/register/index.tsx"]],
   ["affiliate-login-error", ["affiliate/components/auth-forms/index.tsx"]],
-  ["affiliate-register-error", ["affiliate/components/auth-forms/index.tsx"]],
+  // KYC-6b (spec 13 AC-422): ฟอร์มสมัครย้ายจาก auth-forms ไป register-form
+  ["affiliate-register-error", ["affiliate/components/register-form/index.tsx"]],
   ["address-error-message", ["checkout/components/addresses/index.tsx"]],
   ["address-error", ["account/components/address-card/add-address.tsx", "account/components/address-card/edit-address-modal.tsx"]],
   ["delivery-option-error-message", ["checkout/components/shipping/index.tsx"]],

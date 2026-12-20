@@ -5,6 +5,7 @@ import type { Locator, Page } from "@playwright/test"
 import { RETURN_NO_ITEM_MESSAGE } from "../src/lib/forms/return-request"
 import { AFFILIATE_RESERVED_CODE_MESSAGE } from "../src/lib/util/affiliate-register-error"
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
+import { fillAffiliateRegisterForm } from "./support/affiliate-register-form"
 import { expect, test } from "./support/fixtures"
 import {
   STOREFRONT_COUNTRY as CC,
@@ -57,16 +58,21 @@ test.describe("AC-268 (2) affiliate login/สมัคร (SFUI-26i)", () => {
 
   test("สมัครด้วยรหัสสงวน → error ใต้ช่องรหัสแนะนำ ไม่มี error ระดับฟอร์ม ค่าทุกช่องคงอยู่", async ({ page, step, evidence }) => {
     // รหัสสงวนของ backend (`RESERVED_CODES` ใน apps/backend/src/api/affiliate/validators.ts — ไม่ export ไป storefront) ผ่าน pattern ของช่อง
+    // KYC-6b (spec 13 AC-422): ฟอร์มสมัครย้ายไป /affiliate/register — กรอกช่องผู้รับเงินครบด้วย helper ร่วม
     const values = {
-      "affiliate-register-name": "ทดสอบ SFUI-26i",
       "affiliate-register-code": "admin",
       "affiliate-register-email": `e2e-sfui26i-${Date.now().toString(36)}${crypto.randomInt(1e6)}@example.com`,
       "affiliate-register-password": crypto.randomBytes(12).toString("hex"),
+      "affiliate-payee-first-name": "ทดสอบ",
     }
-    await page.goto(`/${CC}/affiliate/login`)
+    await page.goto(`/${CC}/affiliate/register`)
 
     await step("กรอกครบด้วยรหัส admin แล้วกดสมัคร → affiliate-register-code-error = ข้อความคำสงวน", async () => {
-      for (const [testId, value] of Object.entries(values)) await page.getByTestId(testId).fill(value)
+      await fillAffiliateRegisterForm(page, {
+        email: values["affiliate-register-email"],
+        password: values["affiliate-register-password"],
+        code: values["affiliate-register-code"],
+      })
       await page.getByTestId("affiliate-register-submit").click()
       const error = page.getByTestId("affiliate-register-code-error")
       await expect(error).toHaveText(AFFILIATE_RESERVED_CODE_MESSAGE)
@@ -74,7 +80,7 @@ test.describe("AC-268 (2) affiliate login/สมัคร (SFUI-26i)", () => {
       await expectDescribedByError(page.getByTestId("affiliate-register-code"), error)
       await expect(page.getByTestId("affiliate-register-error")).toHaveCount(0)
       for (const [testId, value] of Object.entries(values)) await expect(page.getByTestId(testId), testId).toHaveValue(value)
-      await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate/login(\\?|$)`))
+      await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate/register(\\?|$)`))
       await evidence("01-affiliate-register-reserved-code")
     })
 
@@ -85,20 +91,22 @@ test.describe("AC-268 (2) affiliate login/สมัคร (SFUI-26i)", () => {
     })
   })
 
-  test("สมัครด้วยชื่อช่องว่างล้วน → affiliate-register-name-error ไม่ส่ง server action", async ({ page, step }) => {
-    await page.goto(`/${CC}/affiliate/login`)
+  // KYC-6b: ช่อง "ชื่อ" เดิมแยกเป็นชื่อ/นามสกุลตามบัตร (spec 13 กฎ 2) — `affiliate-payee-first-name`
+  test("สมัครด้วยชื่อช่องว่างล้วน → affiliate-payee-first-name-error ไม่ส่ง server action", async ({ page, step }) => {
+    await page.goto(`/${CC}/affiliate/register`)
     const actions = countActions(page)
 
     await step("ชื่อ = ช่องว่าง ช่องอื่นถูกต้อง → error ใต้ช่องชื่อ focus ช่องชื่อ", async () => {
-      await page.getByTestId("affiliate-register-name").fill("   ")
-      await page.getByTestId("affiliate-register-code").fill("e2e-sfui26i-name")
-      await page.getByTestId("affiliate-register-email").fill("e2e-sfui26i-name@example.com")
-      await page.getByTestId("affiliate-register-password").fill("secret-pw")
+      await fillAffiliateRegisterForm(
+        page,
+        { email: "e2e-sfui26i-name@example.com", password: "secret-pw", code: "e2e-sfui26i-name" },
+        { firstName: "   " }
+      )
       await page.getByTestId("affiliate-register-submit").click()
-      const error = page.getByTestId("affiliate-register-name-error")
-      await expect(error).toHaveText(await missingMessage(page, "affiliate-register-name"))
-      await expectDescribedByError(page.getByTestId("affiliate-register-name"), error)
-      await expect(page.getByTestId("affiliate-register-name")).toBeFocused()
+      const error = page.getByTestId("affiliate-payee-first-name-error")
+      await expect(error).toHaveText(await missingMessage(page, "affiliate-payee-first-name"))
+      await expectDescribedByError(page.getByTestId("affiliate-payee-first-name"), error)
+      await expect(page.getByTestId("affiliate-payee-first-name")).toBeFocused()
       await expect(page.getByTestId("affiliate-register-error")).toHaveCount(0)
       expect(actions.count, "จำนวน request ของ server action").toBe(0)
     })

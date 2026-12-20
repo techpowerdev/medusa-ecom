@@ -1,0 +1,849 @@
+# KYC-6b (spec 13 AC-422, AC-423, AC-435, AC-443) — หน้า /affiliate/register ฟอร์มต้นแบบทุกช่อง + /affiliate/terms + ย้าย e2e/static/Vitest เดิม (2026-12-20, feat/KYC-6b-register-form)
+
+## Red 1 — Vitest ก่อนมีโค้ด (test ใหม่/ที่ปรับ ล้มด้วยสาเหตุที่ถูกต้อง: ไม่มี register-form, schema ยังเป็น { name, code }, server action ยังส่ง body เดิม, nit #911 ยังไม่แก้)
+     × 400 invalid_data ไม่มี code 'Affiliate with email: …' → ข้อความอีเมลมีบัญชีแล้ว
+     × ชื่อช่องว่างล้วน → fieldErrors.first_name ไม่เรียก Medusa
+     × สำเร็จ → body ใหม่ (ไม่มี name/email/password/terms; ค่าที่ normalize แล้ว + terms_user_agent ≤ 512) แล้ว redirect /<cc>/affiliate
+     × terms_ip มาจาก CF-Connecting-IP เท่านั้น — X-Forwarded-For ไม่ถูกใช้; ไม่มี header → ไม่ส่ง terms_ip/terms_user_agent
+     × 400 AFFILIATE_CODE_RESERVED → fieldErrors.code = ข้อความคำสงวน ไม่มี error ระดับฟอร์ม
+     × 400 AFFILIATE_PAYEE_ADDRESS_INVALID → fieldErrors ที่ address.subdistrict (ใต้ช่องค้นหาที่อยู่)
+     × 400 AFFILIATE_PAYEE_TERMS_REQUIRED (version เปลี่ยนระหว่างกรอก) → fieldErrors.terms
+     × 400 AFFILIATE_PAYEE_INVALID (ไม่รู้ช่อง) → error ระดับฟอร์ม
+     × 409 อื่นของ /affiliate/register (ไม่รู้ว่าช่องไหน) → error ระดับฟอร์มเดิม
+     × AC-288 (3): อีเมลมีบัญชี (IDENTITY_EXISTS + รหัสผ่านไม่ตรง) → error เดิม ไม่มีรหัสผ่าน
+     × AC-288 (3): register identity ล้มแบบอื่น / login หลังสมัครล้ม → error เดิม ไม่มีรหัสผ่าน
+     × affiliateRegister countryCode = "/evil.com" → /affiliate (ไม่มีประเทศ)
+     × affiliateRegister countryCode = "//x" → /affiliate (ไม่มีประเทศ)
+     × affiliateRegister countryCode = "th/../.." → /affiliate (ไม่มีประเทศ)
+     × affiliateRegister countryCode = "TH" → /affiliate (ไม่มีประเทศ)
+     × affiliateRegister countryCode = "" → /affiliate (ไม่มีประเทศ)
+     × affiliateRegister countryCode = "thx" → /affiliate (ไม่มีประเทศ)
+     × ครบ → ผ่าน
+     × output ไม่มี key `name` (ชื่อ-นามสกุลแยกสองช่อง — spec 13 กฎ 2) และไม่มีรหัสผ่านติดไปใน body อื่น
+     × รหัส abc ตรง pattern → ผ่าน
+     × รหัส a-1 ตรง pattern → ผ่าน
+     × รหัส aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ตรง pattern → ผ่าน
+     × identity → /affiliate/register ผ่าน medusaFetch ด้วย token ของ affiliate (ไม่ใช่ JWT ลูกค้า)
+     × 400 AFFILIATE_CODE_RESERVED → ข้อความไทยของคำสงวน แม้ข้อความอังกฤษเปลี่ยน
+     × identity มีอยู่แล้ว (IDENTITY_EXISTS) → login ด้วยรหัสผ่านเดิม; 401 อื่น → สมัครไม่สำเร็จ
+     × affiliate portal login/register ส่งอีเมลตัวเล็ก (identity emailpass ชุดเดียวกับลูกค้า)
+     × nit 4: Command มี label (ชื่อที่เข้าถึงได้ของช่องค้นหาใน popover)
+     × nit 5: เปิด popover ระหว่างโหลด → loading อยู่ในรายการของ popover (ไม่ถูก popover บัง/list ว่าง)
+     × nit 6: ส่งล้มแล้วกด "ไม่พบที่อยู่ของฉัน" → error ตรวจใหม่ตามโหมดกรอกเอง (ไม่ค้างข้อความ "เลือกจากรายการ")
+⎯⎯⎯⎯⎯⎯ Failed Tests 29 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  8 failed | 2 passed (10)
+      Tests  29 failed | 522 passed (551)
+    + FAIL src/af-22-portal-forms.test.ts / register-form/index.test.tsx — Failed to resolve import (ยังไม่มี register-form)
+
+## Red 2 — mutation ของ guard test (คืนโค้ดหลังตรวจ)
+    ถอด shouldFilter={false} ของ Command (nit #911 ข้อ 1):
+     × nit 1: รายการใน DOM เรียงตามผลของ searchThaiAddress (Command ไม่กรอง/เรียงเอง — shouldFilter={false})
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 12 passed (13)
+    อันดับรหัสไปรษณีย์ใช้ startsWith แทนตรงทั้งหมด (nit #911 ข้อ 2):
+     × อันดับ: รหัสตรงทั้งหมด > อื่น; รหัสที่แค่ขึ้นต้นด้วยคำค้นอยู่กลุ่ม "มีคำอยู่ข้างใน" (เรียงตามชื่อตำบล)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 21 passed (22)
+
+## Red 3 — e2e บน build ที่ถอด usePreloadThaiAddressOnIdle() และ <noscript> ออก (next build + start :8591, คืนโค้ดแล้ว build ใหม่)
+  ✘   5 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:233:5 › AC-435: chunk ข้อมูลที่อยู่ไม่อยู่ใน /th และหน้า login; หน้าสมัคร prefetch ตอน idle ก่อน focus ช่องค้นหา (immutable)
+  ✘   9 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:103:7 › AC-443 (4): POST urlencoded ไป /th/affiliate/register ไม่สมัคร › 200 + affiliate-register-form + affiliate-register-js-required, ไม่มี
+  ✘  12 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:112:5 › AC-443 (1): ไม่มี JS — ลิงก์สมัครจากหน้า login เปิด /th/affiliate/register ที่แสดง affiliate-register-js-required
+  3 failed
+  10 passed
+
+## Red 4 — static เดิม (playwright --project=unit) ก่อนปรับรายการ path/testid
+  6) [unit] › e2e/sfui-baseline.unit.spec.ts:53:5 › AC-5: data-testid ทุกค่าใน baseline ยังอยู่ใน src/** 
+    sfui-26-forms AC-260, sfui-13 AC-271 (กฎ 28) / AC-37 (3), sfui-21 AC-70 (1) / AC-71 (1), sfui-baseline AC-5 (affiliate-register-name) — 6 failed | 371 passed
+
+## Green — Vitest ของ task (verbose)
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > "10200" → "พระบรมมหาราชวัง › พระนคร › กรุงเทพมหานคร › 10200" อยู่ในกลุ่มอันดับต้น (รหัสตรงทั้งหมดมาก่อน)
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > "บางรัก กรุงเทพ" — ทุกคำต้องตรง (AND ข้ามช่อง): ทุกผลเป็นกรุงเทพมหานคร และมี "บางรัก" ในช่องใดช่องหนึ่ง
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > "หนองบัว 40" — ทุกผลมี "40" ในรหัสและมี "หนองบัว"
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > คำนำหน้าของคำค้นถูกตัด: "ต.หนองบัว" = "หนองบัว", "ตำบล หนองบัว" = "หนองบัว", "เขตบางรัก" = "บางรัก"
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > เริ่มค้นเมื่อมีตัวเลข ≥ 1 หรืออักษรไทย ≥ 2: "ก" → [], "" → [], "1" → มีผล
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > คืนไม่เกิน 20 รายการ
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > ช่องว่าง → fieldErrors ใต้สองช่อง ไม่เรียก Medusa
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > 401 → error ระดับฟอร์มเดิม ไม่มี fieldErrors
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > AC-288 (1): อีเมลรูปแบบผิด → fieldErrors.email + values.email ไม่มีรหัสผ่าน ไม่เรียก Medusa
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > AC-288 (3): identity ไม่มี affiliate (/affiliate/me 401) → error เดิม + values ไม่มีรหัสผ่าน
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > AC-288 (3): สำเร็จ → redirect ไป /<cc>/affiliate (เดิม)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > LINE-8b: return_to = หน้า LINE ของ portal intent=link → redirect กลับไปเชื่อม; ค่าอื่น → /<cc>/affiliate
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > ชื่อช่องว่างล้วน → fieldErrors.first_name ไม่เรียก Medusa
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > สำเร็จ → body ใหม่ (ไม่มี name/email/password/terms; ค่าที่ normalize แล้ว + terms_user_agent ≤ 512) แล้ว redirect /<cc>/affiliate
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > terms_ip มาจาก CF-Connecting-IP เท่านั้น — X-Forwarded-For ไม่ถูกใช้; ไม่มี header → ไม่ส่ง terms_ip/terms_user_agent
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 400 AFFILIATE_CODE_RESERVED → fieldErrors.code = ข้อความคำสงวน ไม่มี error ระดับฟอร์ม
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 400 AFFILIATE_PAYEE_ADDRESS_INVALID → fieldErrors ที่ address.subdistrict (ใต้ช่องค้นหาที่อยู่)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 400 AFFILIATE_PAYEE_TERMS_REQUIRED (version เปลี่ยนระหว่างกรอก) → fieldErrors.terms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 400 AFFILIATE_PAYEE_INVALID (ไม่รู้ช่อง) → error ระดับฟอร์ม
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 409 อื่นของ /affiliate/register (ไม่รู้ว่าช่องไหน) → error ระดับฟอร์มเดิม
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > AC-288 (3): อีเมลมีบัญชี (IDENTITY_EXISTS + รหัสผ่านไม่ตรง) → error เดิม ไม่มีรหัสผ่าน
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > AC-288 (3): register identity ล้มแบบอื่น / login หลังสมัครล้ม → error เดิม ไม่มีรหัสผ่าน
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "/evil.com" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "//x" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "th/../.." → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "TH" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "thx" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "/evil.com" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "//x" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "th/../.." → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "TH" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "thx" → /affiliate (ไม่มีประเทศ)
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogout countryCode = "//evil.com" → /affiliate (ไม่มีประเทศ)/login
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > ตำบลที่มีหลายรหัสไปรษณีย์ = หนึ่งรายการต่อรหัส (สวนจิตรลดา 10300/10303)
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > "จ.ป.ร." → พบตำบล "จ.ป.ร." และค่าที่เลือกคือ "จ.ป.ร." (ไม่ถูกตัด)
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > ผลของกรุงเทพมหานครไม่มี "เขต" นำหน้าอำเภอ (รูปที่เก็บของ toStoredArea)
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > อันดับ: ตำบลขึ้นต้น > อำเภอขึ้นต้น > จังหวัดขึ้นต้น > มีคำอยู่ข้างใน
+ ✓ src/lib/thai-address/search.test.ts > normalizeAddressQuery (กฎ 15b) > NFC + ตัดคำนำหน้าที่ต้นแต่ละคำ + ช่องว่างซ้ำ
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > มีตารางกรณีร่วมกับ backend
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: อำเภอในกรุงเทพฯ ตัด "เขต" ที่ต้นชื่อ
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: ตัดเฉพาะ "เขต" ที่ต้นชื่อ ไม่ตัดอักษรเดียวกันข้างใน
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: ตำบล "จ.ป.ร." คงเดิม (ไม่ตัดคำนำหน้าแบบกว้าง)
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: ต่างจังหวัดคง name_th ตรงตัว (อำเภอเมือง)
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: (สังเคราะห์) อำเภอนอกกรุงเทพฯ ที่ขึ้นต้นด้วย "เขต" ไม่ถูกตัด
+ ✓ src/lib/thai-address/search.test.ts > การโหลด (กฎ 15 การโหลด, ADR-053 D4) > preload สองครั้ง + ค้นระหว่างโหลด → loader ถูกเรียกครั้งเดียว (promise เดียว)
+ ✓ src/lib/thai-address/search.test.ts > การโหลด (กฎ 15 การโหลด, ADR-053 D4) > อันดับ: รหัสตรงทั้งหมด > อื่น; รหัสที่แค่ขึ้นต้นด้วยคำค้นอยู่กลุ่ม "มีคำอยู่ข้างใน" (เรียงตามชื่อตำบล)
+ ✓ src/lib/thai-address/search.test.ts > การโหลด (กฎ 15 การโหลด, ADR-053 D4) > โหลดล้มไม่ cache — เรียกครั้งถัดไป loader ถูกเรียกใหม่
+ ✓ src/lib/thai-address/search.test.ts > static (AC-432) > ไฟล์ใน src ที่อ้าง @geothai/core มีแค่ wrapper และเป็น import() แบบ dynamic; ไม่มีที่อ้าง @geothai/core/abolished
+ ✓ src/lib/thai-address/search.test.ts > static (AC-432) > pin @geothai/core ตรงตัวและเท่ากับ backend (กฎ 23a); cmdk 1.1.1 ตาม ADR-053 D5
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > affiliate ที่ผูกแล้ว → `_affiliate_jwt` + ปลายทาง path ของ portal; ไม่แตะ session customer
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > qa #819 D1: login สำเร็จ → ลบ pending ของ affiliate (สมัครค้างของคนก่อนบนเครื่องเดียวกัน)
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > ไม่มี path → return_to; ค่าไม่ปลอดภัย/หน้า LINE ของ portal → /<cc>/affiliate
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 15: friend_flag ส่งเฉพาะ boolean
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 13a/13c: LINE ยังไม่มี affiliate (401 ที่ /affiliate/me) → ล้าง `_affiliate_jwt`, token ลง pending ของ affiliate → affiliate/line/complete
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > verify ปฏิเสธ → failed; provider ถือ lock ไม่ได้ (LINE_AUTH_BUSY) → busy; id_token ว่าง → failed ไม่เรียก backend
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > /affiliate/me ตอบ 5xx → failed ไม่ตั้ง session
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > สำเร็จ → /affiliate/register (ไม่ส่งอีเมล) → refresh → `_affiliate_jwt` → ลบ pending → portal
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > schema ไม่ผ่าน → fieldErrors ไม่เรียก backend
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > รหัสคำสงวน → ใต้ช่อง code ข้อความเดิม (spec 05 กฎ 45)
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > อีเมลซ้ำ (LINE_EMAIL_ACCOUNT_EXISTS) → ลบ pending → หน้า login ของ portal line_error=email_exists
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > อีเมลซ้ำ (unique ของ model ไม่มี code (review #816)) → ลบ pending → หน้า login ของ portal line_error=email_exists
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > รหัสแนะนำซ้ำ (unique ของ code ไม่มี code) → ไม่ใช่อีเมลซ้ำ: error ระดับฟอร์ม
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13) > ไม่มี pending หรือ token หมดอายุ (401) → หน้า login ของ portal line_error=expired
+ ✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ขอรหัส → /affiliate/line-email/request ด้วย token pending ของ affiliate; LIMIT → ช่องอีเมล
+ ✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ยืนยันรหัสสำเร็จ → refresh token (อีเมลที่ยืนยันอยู่ใน token ใหม่) → pending ใหม่ → กลับหน้า complete (ขั้นชื่อ + รหัสแนะนำ)
+ ✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > รหัสผิด → ช่องรหัส; LINE_LINK_BUSY → ระดับฟอร์ม; 401 → expired
+ ✓ src/lib/data/affiliate-line.test.ts > affiliateRegister (emailpass) — อีเมลชน affiliate ที่สมัครด้วย LINE (review #816 กรณีกลับกัน) > 400 invalid_data ไม่มี code 'Affiliate with email: …' → ข้อความอีเมลมีบัญชีแล้ว
+ ✓ src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > login ด้วยอีเมล/รหัสผ่านสำเร็จ → ลบ pending
+ ✓ src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > ออกจากระบบ → ลบ `_affiliate_jwt` และ pending
+ ✓ src/lib/forms/affiliate.test.ts > affiliateLoginSchema (กฎ 94 แถว 26i login) > ครบ → ผ่าน
+ ✓ src/lib/forms/affiliate.test.ts > affiliateLoginSchema (กฎ 94 แถว 26i login) > ว่าง → กรุณากรอก<label> ใต้สองช่อง ข้อความไทยไม่มี * เท่ากับ fieldErrorMessage
+ ✓ src/lib/forms/affiliate.test.ts > affiliateLoginSchema (กฎ 94 แถว 26i login) > อีเมลช่องว่าง/zero-width ล้วน → กรุณากรอกอีเมล; รูปแบบผิด → typeMismatch
+ ✓ src/lib/forms/affiliate.test.ts > affiliateLoginSchema (กฎ 94 แถว 26i login) > อีเมลที่มี zero-width (เช่น U+200B นำหน้า/ต่อท้าย) → typeMismatch แบบ browser เดิม (normalizeEmail ไม่ตัด zero-width)
+ ✓ src/lib/forms/affiliate.test.ts > affiliateLoginSchema (กฎ 94 แถว 26i login) > อีเมลแบบที่ browser ยอมรับ (ไม่มี TLD, ช่องว่างหัวท้ายจาก FormData ของ server) → ผ่าน
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > ครบ → ผ่าน
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > output ไม่มี key `name` (ชื่อ-นามสกุลแยกสองช่อง — spec 13 กฎ 2) และไม่มีรหัสผ่านติดไปใน body อื่น
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > ช่องบัญชีเข้าใช้งานว่าง → error ทั้งสามช่องตาม label ของ UI
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > รหัส AB ไม่ตรง pattern → title ของช่อง
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > รหัส ab ไม่ตรง pattern → title ของช่อง
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > รหัส -abc ไม่ตรง pattern → title ของช่อง
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > รหัส abc- ไม่ตรง pattern → title ของช่อง
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > รหัส ก1234 ไม่ตรง pattern → title ของช่อง
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > รหัส aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ไม่ตรง pattern → title ของช่อง
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > รหัส abc ตรง pattern → ผ่าน
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > รหัส a-1 ตรง pattern → ผ่าน
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > รหัส aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ตรง pattern → ผ่าน
+ ✓ src/lib/forms/affiliate.test.ts > affiliateRegisterSchema (กฎ 94 แถว 26i สมัคร) > pattern ของ schema = attribute pattern เดิมของช่อง (HTML pattern จับทั้งค่า)
+ ✓ src/af-22-portal-forms.test.ts > AF-22 ฟอร์ม portal คงค่าหลัง error (กฎ 46 → spec 09 กฎ 100e) > login: ไม่มี action={ บน <form และ import useActionForm (ไม่ใช้ submitWithoutReset แล้ว)
+ ✓ src/af-22-portal-forms.test.ts > AF-22 ฟอร์ม portal คงค่าหลัง error (กฎ 46 → spec 09 กฎ 100e) > register: ไม่มี action={ บน <form และ import useActionForm (ไม่ใช้ submitWithoutReset แล้ว)
+ ✓ src/af-22-portal-forms.test.ts > AF-22 ฟอร์ม portal คงค่าหลัง error (กฎ 46 → spec 09 กฎ 100e) > ฟอร์ม login ผูก formProps ของ useActionForm (login.formProps / register.formProps) และปุ่มใช้ isPending
+ ✓ src/af-22-portal-forms.test.ts > AF-22 ฟอร์ม portal คงค่าหลัง error (กฎ 46 → spec 09 กฎ 100e) > ฟอร์ม register ผูก formProps ของ useActionForm (login.formProps / register.formProps) และปุ่มใช้ isPending
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > มี customer อยู่แล้ว + รหัสถูก → ไม่ตั้ง cookie ไม่สร้าง customer และคืน email_exists พร้อมค่าที่กรอก
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > มีบัญชีแล้ว + รหัสผิด → ข้อความเดียวกัน (ไม่บอกว่ารหัสถูก/ผิด)
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > identity มีอยู่แต่ยังไม่มี customer (affiliate) → สร้าง customer และเข้าสู่ระบบตามเดิม (regression)
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > อีเมลใหม่ → สมัครและเข้าสู่ระบบตามเดิม
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73: signup ด้วยอีเมลที่มีบัญชีแล้ว (กฎข้อ 131) > login (ไม่ใช่ signup) ของลูกค้าที่มีอยู่ยังเข้าสู่ระบบได้
+ ✓ src/core-84-gb-affiliate-codes.test.ts > group buy: join/สร้างทีมตัดสินจาก code (AC-181 b) > joinGroupBuy เรียก medusaFetch และ code ของ MedusaApiError → code นั้น แม้ข้อความเปลี่ยน
+ ✓ src/core-84-gb-affiliate-codes.test.ts > group buy: join/สร้างทีมตัดสินจาก code (AC-181 b) > 400 GB_CART_EMPTY → empty_cart (ไม่เทียบ "The cart has no items")
+ ✓ src/core-84-gb-affiliate-codes.test.ts > group buy: join/สร้างทีมตัดสินจาก code (AC-181 b) > ข้อความเดิมของ backend ที่ไม่มี code (FetchError) ไม่ถูกแปลงเป็น code อีก
+ ✓ src/core-84-gb-affiliate-codes.test.ts > group buy: join/สร้างทีมตัดสินจาก code (AC-181 b) > createGroupBuyTeam เรียก medusaFetch และ 400 GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED → ข้อความของ code นั้น
+ ✓ src/core-84-gb-affiliate-codes.test.ts > affiliate: register ตัดสินจาก code (AC-181 b) > identity → /affiliate/register ผ่าน medusaFetch ด้วย token ของ affiliate (ไม่ใช่ JWT ลูกค้า)
+ ✓ src/core-84-gb-affiliate-codes.test.ts > affiliate: register ตัดสินจาก code (AC-181 b) > 400 AFFILIATE_CODE_RESERVED → ข้อความไทยของคำสงวน แม้ข้อความอังกฤษเปลี่ยน
+ ✓ src/core-84-gb-affiliate-codes.test.ts > affiliate: register ตัดสินจาก code (AC-181 b) > ข้อความคำสงวนแบบเดิมที่ไม่มี code → ข้อความ fallback
+ ✓ src/core-84-gb-affiliate-codes.test.ts > affiliate: register ตัดสินจาก code (AC-181 b) > identity มีอยู่แล้ว (IDENTITY_EXISTS) → login ด้วยรหัสผ่านเดิม; 401 อื่น → สมัครไม่สำเร็จ
+ ✓ src/core-84-gb-affiliate-codes.test.ts > contract: code ของ backend (AC-181 b) > join.ts ใส่ code GB_CART_EMPTY ให้ cart ว่าง และ /affiliate/register ใส่ AFFILIATE_CODE_RESERVED
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > ตรวจไฟล์ source ของ lib/modules/app (ไม่ว่าง)
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > COMPARE จับ /full/.test(err.message)
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > COMPARE จับ /full/i.test(error?.message ?? "")
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > COMPARE จับ /full/.test((e as Error).message)
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > COMPARE จับ if (err.message.includes("full")) {}
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > COMPARE จับ e?.message?.includes("full")
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > COMPARE จับ error.message === "full"
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > COMPARE ไม่จับ typeof message === "string"
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > COMPARE ไม่จับ /^\d+$/.test(value)
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > COMPARE ไม่จับ toast(message)
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(checkout)/checkout/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(checkout)/layout.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(checkout)/not-found.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/addresses/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/default.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/line/complete/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/orders/[id]/pay/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/orders/details/[id]/return/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/orders/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/profile/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@dashboard/vouchers/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@login/default.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@login/line/complete/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/@login/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/account/layout.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/earnings/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/layout.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/line/[[...path]]/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/line/complete/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/login/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/payouts/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/profile/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/programs/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/register/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/affiliate/terms/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/cart/add/route.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/cart/not-found.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/cart/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/categories/[...category]/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/collections/[handle]/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/contact/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/flash-sales/[campaignId]/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/g/[token]/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/layout.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/line/[[...path]]/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/not-found.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/order/[id]/confirmed/loading.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/order/[id]/confirmed/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/privacy/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/products/[handle]/markdown/route.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/products/[handle]/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/returns/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/search/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/shipping/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/store/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/terms/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/(main)/verify-account/page.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/[countryCode]/r/[code]/route.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/api/payment-return/route.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/api/session-expired/route.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/buy/[items]/route.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/layout.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/llms.txt/route.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/not-found.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/robots.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > app/sitemap.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/button.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/sheet.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/slider.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/accordion.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/alert-dialog.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/alert.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/badge.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/button.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/card.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/checkbox.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/collapsible.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/command.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/dialog.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/field.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/input-group.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/input.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/label.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/pagination.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/popover.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/radio-group.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/select.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/separator.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/sheet.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/slider.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/spinner.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/table.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/textarea.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/toggle-group.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > components/ui/toggle.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/config.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/constants.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/active-cart.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/affiliate-portal.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/affiliate.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/cart-inventory.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/cart.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/categories.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/collections.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/cookies.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/customer-session.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/customer.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/evouchers.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/flash-card-prices.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/flash-sales.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/fulfillment.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/group-buy.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/group-join.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/line-auth.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/line-link.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/line-signup.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/locale-actions.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/locales.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/orders.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/payment.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/products.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/regions.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/returns.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/session.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/shipping-pending-options.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/store-policies.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/data/variants.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/address.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/affiliate-register.fixtures.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/affiliate.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/auth.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/checkout-address.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/discount.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/form-data.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/group-join.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/line.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/payee-address.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/payee-profile.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/profile.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/forms/return-request.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/hooks/use-action-form.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/hooks/use-in-view.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/hooks/use-search-settled.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/hooks/use-toggle-state.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/line/liff-client.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/line/liff-stub.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/search-client.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/store-content.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/thai-address/index.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/action-fallback.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/action-result.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/add-to-cart-error.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/address-lines.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/address-required.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/affiliate-portal.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/affiliate-register-error.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/affiliate.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/cart-error.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/cart-events.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/cart-quantity-options.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/catalog-cache.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/checkout-affiliate.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/checkout-error.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/compare-addresses.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/date.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/digital-checkout.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/env.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/error-message.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/evoucher.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/field-validation.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/flash-allowance.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/flash-sale.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/get-locale-header.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/get-percentage-diff.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/get-product-price.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/group-buy-orders.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/group-join-error.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/group-page.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/home-campaigns.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/hreflang.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/insufficient-inventory.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/inventory.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/isEmpty.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/line-form-error.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/line-link.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/line-login-messages.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/line-login.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/login-notice.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/login-return.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/medusa-error.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/money.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/nav-cart-state.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/normalize-email.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/order-pay.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/order-preview.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/pagination.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/payment-session.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/pdp-quantity-memo.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/pending-add-to-cart.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/place-order-outcome.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/plain-click.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/price-breakdown.fixtures.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/price-breakdown.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/product-markdown.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/product-option-filters.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/product-structured-data.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/product-variant-options.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/product.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/promptpay-finish.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/repeat.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/return-request.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/server-cart.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/shipping-options.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/shipping-pending.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/site.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/sort-products.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/stale-cart-cookie.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/store-policies.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/stripe-error.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/util/trim-invisible.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > lib/utils.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > middleware.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/account-info/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/account-nav/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/add-variant-error/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/address-book/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/address-card/add-address.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/address-card/edit-address-modal.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/login/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/order-card/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/order-overview/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/overview/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/pending-add-to-cart-fields/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/profile-billing-address/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/profile-email/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/profile-name/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/profile-password/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/profile-phone/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/register/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/components/verify-account/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/templates/account-layout.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/account/templates/login-template.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/auth-forms/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/default-link/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/line-register-form/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/page-out-of-range/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/pager/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/payee-fields/index.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/payee-fields/payee-address-fields.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/payee-fields/payee-bank-fields.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/payee-fields/payee-document-fields.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/portal-error/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/portal-nav/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/product-card/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/register-form/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/status-notice/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/withdraw-card/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/affiliate/components/withdraw-card/messages.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/components/cart-completed-notice/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/components/cart-error-notice/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/components/empty-cart-message/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/components/flash-code-notice/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/components/flash-ended-refresh/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/components/item/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/components/sign-in-prompt/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/templates/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/templates/items.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/templates/preview.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/cart/templates/summary.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/categories/templates/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/address-select/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/addresses/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/billing_address/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/discount-code/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/error-message/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/payment/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/payment-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/payment-button/reset-notice.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/payment-container/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/payment-test/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/payment-wrapper/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/payment-wrapper/payment-choice.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/payment-wrapper/stripe-wrapper.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/promptpay-payment/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/promptpay-payment/open-qr.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/promptpay-payment/order-delayed.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/promptpay-payment/qr-panel.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/refunded-go-to-cart/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/review/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/shipping/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/shipping-address/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/components/submit-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/templates/checkout-form/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/checkout/templates/checkout-summary/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/collections/templates/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/account-link/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/cart-totals/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/copy-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/countdown/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/delete-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/divider/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/email-text/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/filter-radio-group/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/interactive-link/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/line-item-options/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/line-item-unit-price/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/localized-client-link/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/password-input/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/required-mark/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/components/share-link-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/back.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/bancontact.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/chevron-down.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/chevron-up-down.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/eye-off.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/eye.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/fast-delivery.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/ideal.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/map-pin.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/package.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/paypal.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/placeholder-image.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/refresh.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/trash.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/user.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/common/icons/x.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/evoucher/components/partner-block/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/evoucher/components/voucher-card/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/evoucher/components/voucher-copy-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/group-buy/components/account-group-orders/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/group-buy/components/account-group-orders/leave-button.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/group-buy/components/group-page/group-join.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/group-buy/components/group-page/group-selection-info.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/group-buy/components/group-page/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/home/components/campaigns/create-team-button.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/home/components/campaigns/flash-campaign-card.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/home/components/campaigns/flash-campaign-products.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/home/components/campaigns/group-campaign-card.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/home/components/campaigns/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/home/components/featured-products/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/home/components/featured-products/product-rail/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/home/components/hero/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/components/cart-added-notice/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/components/cart-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/components/cart-dropdown/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/components/cart-mismatch-banner/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/components/country-select/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/components/search/drawer.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/components/search/hit.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/components/search/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/components/side-menu/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/templates/footer/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/layout/templates/nav/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/line/components/liff-state-redirect/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/line/components/line-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/line/components/line-complete-form/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/line/components/line-link/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/line/components/line-login/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/line/components/line-login-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/components/help/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/components/item/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/components/items/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/components/order-details/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/components/order-pay/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/components/order-pay/pay-buttons.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/components/payment-details/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/components/shipping-details/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/templates/order-completed-template.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/order/templates/order-details-template.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/policies/templates/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/flash-sale/customer-limit.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/flash-sale/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/flash-sale/qty-split.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/image-gallery/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/image-gallery/variant-image-gallery.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/product-actions/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/product-actions/mobile-actions.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/product-actions/option-select.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/product-preview/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/product-preview/price.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/product-price/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/product-tabs/accordion.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/product-tabs/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/related-products/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/components/thumbnail/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/templates/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/products/templates/product-info/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/returns/components/return-request-form/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/search/components/search-form/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/shipping/components/free-shipping-price-nudge/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-button/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-card-details/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-cart-item/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-cart-totals/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-code-form/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-line-item/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-order-confirmed-header/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-order-information/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-order-items/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-order-summary/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/components/skeleton-product-preview/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/templates/skeleton-cart-page/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/templates/skeleton-order-confirmed/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/templates/skeleton-product-grid/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/skeletons/templates/skeleton-related-products/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/pagination/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/refinement-list/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/refinement-list/options-picker/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/refinement-list/sort-products/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-hits/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-hits/pagination.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-hits/price.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-refinements/attributes.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-refinements/current-refinements.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-refinements/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-refinements/on-sale-toggle.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-refinements/option-refinements.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-refinements/price-range.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-refinements/refinement-group.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/components/store-search-box/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/templates/flash-campaign.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/templates/index.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > modules/store/templates/paginated-products.tsx
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > types/global.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > types/icon.ts
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > normalize ของ checkout-error ถูกลบ (ไม่มีผู้ใช้เหลือ)
+ ✓ src/core-84-gb-affiliate-codes.test.ts > static: ไม่มีการเทียบข้อความ backend นอกข้อยกเว้น (AC-181 c) > ไม่มีข้อความอังกฤษของ backend กลุ่ม group buy/affiliate ใน source และ e2e ของกลุ่ม
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73: component register แสดง register-email-exists + register-login-link > reason email_exists → ข้อความ + ลิงก์เข้าสู่ระบบ และคงอีเมลที่กรอก
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73: component register แสดง register-email-exists + register-login-link > error อื่น → register-error เดิม ไม่มี register-email-exists
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73 F-1: normalize อีเมลก่อนส่ง auth ของ Medusa > signup ด้วยตัวพิมพ์ใหญ่ของอีเมลลูกค้าเดิม → register/login ด้วยอีเมลตัวเล็ก และได้ email_exists
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73 F-1: normalize อีเมลก่อนส่ง auth ของ Medusa > signup อีเมลใหม่ตัวพิมพ์ปน → สร้าง customer ด้วยอีเมลตัวเล็ก
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73 F-1: normalize อีเมลก่อนส่ง auth ของ Medusa > login ด้วยตัวพิมพ์ใหญ่ของบัญชีตัวเล็ก → login ด้วยอีเมลตัวเล็ก
+ ✓ src/core-73-register-existing-email.test.ts > CORE-73 F-1: normalize อีเมลก่อนส่ง auth ของ Medusa > affiliate portal login/register ส่งอีเมลตัวเล็ก (identity emailpass ชุดเดียวกับลูกค้า)
+ ✓ src/modules/affiliate/components/payee-fields/payee-bank-fields.test.tsx > PayeeBankFields > มีช่องชื่อบัญชี/ธนาคาร/เลขที่บัญชี (label ไทย) และ FormData ใช้ชื่อแบบจุดของก้อน bank
+ ✓ src/modules/affiliate/components/payee-fields/payee-bank-fields.test.tsx > PayeeBankFields > ยังไม่เลือกธนาคาร → trigger แสดงข้อความชวนเลือก (ไทย)
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > ครบ → ผ่าน และ output เป็นค่าที่ normalize แล้ว (ส่ง body ใหม่ตามกฎ 18)
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ 081-234-5678 → +66812345678
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ 812345678 → +66812345678
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ +66812345678 → +66812345678
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ 02 123 4567 → +6621234567
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ 12345 → error ใต้ช่องเบอร์
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ +66081234567 → error ใต้ช่องเบอร์
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ abc → error ใต้ช่องเบอร์
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > ชื่อ/นามสกุล 51 code point หรือมีตัวเลข → error; 50 ผ่าน; ว่าง → กรุณากรอก
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > tax_id: check digit ผิด/12 หลัก → error; มีขีด/ช่องว่างตัดแล้วผ่าน
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > บัญชี: ไม่เลือกธนาคาร / เลข 9 หลัก / ชื่อบัญชีว่าง → error ใต้ช่องของก้อน bank
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > ไม่ติ๊กข้อตกลง → error ที่ terms; อีเมลติดต่อว่าง/ผิดรูปแบบ → error ที่ contact_email
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > ประเภทบัญชีนิติบุคคล → error (v1 รับเฉพาะบุคคลธรรมดา — กฎ 1)
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > schema ของ client (เอกสาร): ไม่เลือกไฟล์ / ชนิดอื่น / ใหญ่เกิน 10 MB → error; JPG/PNG/PDF ≤ 10 MB ผ่าน
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > ก่อน focus ไม่มีการ import; focus → loading แล้วหายเมื่อโหลดเสร็จ
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > preloadThaiAddress() สองครั้ง + focus ระหว่างโหลด → loader ถูกเรียกครั้งเดียว
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > import ล้ม → load-error + ลิงก์ manual ยังใช้ได้; ปุ่มลองใหม่เรียก loader อีกครั้ง
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > โหลดล้มแล้วกด "ไม่พบที่อยู่ของฉัน" → 4 ช่องแก้ได้
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > ชื่อ/นามสกุลเป็นสองช่องมี label + เครื่องหมายบังคับ; อีเมลติดต่อว่างเริ่มต้น; ลิงก์ข้อตกลงไป /th/affiliate/terms แท็บใหม่
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > ส่งฟอร์มว่าง → action ไม่ถูกเรียก, error ไทยใต้ช่อง (ชื่อ, นามสกุล, อีเมลติดต่อ, ข้อตกลง, เอกสาร)
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > ไฟล์ชนิดอื่น → error ใต้ช่องไฟล์; ไฟล์ที่ถูกต้อง → สถานะเลือกแล้ว และช่องไฟล์ไม่มี name (ไม่ส่งไฟล์ใน FormData — อัปจริงใน KYC-6c1)
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > prefetch ข้อมูลที่อยู่ตอน idle หลัง mount (กฎ 15 การโหลด (1))
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > HTML จาก server: <noscript> affiliate-register-js-required อยู่ในฟอร์มก่อนช่องแรก และ <form method="post">
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — review #911 nits > nit 1: รายการใน DOM เรียงตามผลของ searchThaiAddress (Command ไม่กรอง/เรียงเอง — shouldFilter={false})
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — review #911 nits > nit 4: Command มี label (ชื่อที่เข้าถึงได้ของช่องค้นหาใน popover)
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — review #911 nits > nit 5: เปิด popover ระหว่างโหลด → loading อยู่ในรายการของ popover (ไม่ถูก popover บัง/list ว่าง)
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — review #911 nits > nit 6: ส่งล้มแล้วกด "ไม่พบที่อยู่ของฉัน" → error ตรวจใหม่ตามโหมดกรอกเอง (ไม่ค้างข้อความ "เลือกจากรายการ")
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > เลือกรายการ → 4 ช่องอ่านอย่างเดียวมีค่า (toStoredArea: ไม่มี "เขต"), ส่งได้ manual = false; ปุ่มล้าง → ว่าง
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > "จ.ป.ร." → ค่าที่เลือกคือ "จ.ป.ร." (ไม่ถูกตัด)
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > ไม่ได้เลือก → error ใต้ช่องค้นหา `affiliate-payee-address-error` และไม่ส่ง
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > โหมด manual → 4 ช่องแก้ได้ + ข้อความแอดมินตรวจ, ค่าที่ส่ง manual = true; เลือกจากรายการภายหลัง → manual = false
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > โหมด manual ไม่ครบ → error ใต้ช่องที่ขาด
+ Test Files  10 passed (10)
+      Tests  579 passed (579)
+
+## Green — Vitest storefront ทั้งชุด
+ Test Files  237 passed (237)
+      Tests  3395 passed (3395)
+
+## Green — static (pnpm --filter storefront exec playwright test --project=unit)
+  377 passed (8.3s)
+
+## Green — integration http (review #919 nit: AC-442 (3) = 400 not_allowed)
+    ✓ (1) GET terms-version returns the current terms version
+    ✓ (2) GET banks returns code + name_th in the constant order
+    ✓ (3) both paths without a publishable key return 400 not_allowed without data
+    ✓ (4) POST to both paths is not 2xx
+Tests:       4 passed, 4 total
+
+## Green — e2e ทุก spec ที่อ้างหน้าที่แก้ (grep affiliate/login, affiliate-register-, affiliate/register, affiliate-payee-, affiliate/terms ใน e2e — 26 ไฟล์ chromium)
+   backend medusa start :9591 (NODE_ENV=production build), storefront next build + start :8591, line-mock :4591, xendit-mock :4592
+   ไฟล์: e2e/admin-i18n-affiliate.spec.ts e2e/af-28-profile-link.spec.ts e2e/affiliate-admin-affiliates.spec.ts e2e/affiliate-admin-row-actions.spec.ts e2e/affiliate-header-overflow.spec.ts e2e/affiliate-portal-pages.spec.ts e2e/affiliate-portal-polish.spec.ts e2e/affiliate-portal.spec.ts e2e/affiliate-profile-overflow.spec.ts e2e/core-103-login-return-to.spec.ts e2e/kyc-6b-affiliate-register.spec.ts e2e/line-8a-portal.spec.ts e2e/line-8b-portal-profile-link.spec.ts e2e/line-n10-portal-otp-recover.spec.ts e2e/sfui-11b-field-errors.spec.ts e2e/sfui-12c-feature-forms.spec.ts e2e/sfui-19-button-size.spec.ts e2e/sfui-21-heading.spec.ts e2e/sfui-23-followups.spec.ts e2e/sfui-25a-manual-findings.spec.ts e2e/sfui-26-feature-field-errors.spec.ts e2e/sfui-26n-form-post-no-js.spec.ts e2e/sfui-26o-affiliate-no-js.spec.ts e2e/sfui-9e-font.spec.ts e2e/xp-8a-payout-settings.spec.ts e2e/xp-9-portal-withdraw.spec.ts
+  ✓    2 [chromium] › e2e/af-28-profile-link.spec.ts:19:5 › AC-61: ลิงก์แนะนำใน Profile ขึ้นต้นด้วย origin ของหน้า + /<countryCode>/r/<code> และคัดลอกได้ค่าเดียวกัน
+  ✓    1 [chromium] › e2e/admin-i18n-affiliate.spec.ts:93:7 › lng=th › AC-11: เมนู/แท็บ/heading/error ฟอร์มโปรแกรม/menuitem Approve เป็นค่า th ของ ecom-affiliate
+  ✓    4 [chromium] › e2e/admin-i18n-affiliate.spec.ts:107:7 › lng=en › AC-11: element เดียวกันเป็นค่า en (ข้อความเดิม) ไม่มีอักษรไทย
+  ✓    3 [chromium] › e2e/affiliate-admin-affiliates.spec.ts:43:5 › AC-43: approve ยิงครั้งเดียว, suspend ผ่าน prompt, reactivate และบันทึก/ล้างข้อมูลรับเงิน
+  ✓    5 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:56:5 › AC-13: menuitem Approve กดซ้ำระหว่างรอ response → POST 1 ครั้ง และ badge เป็น active โดยไม่ reload
+  ✓    6 [chromium] › e2e/affiliate-admin-affiliates.spec.ts:162:7 › AF-15 › AC-46: แท็บอื่นระงับ affiliate แล้วหน้าเดิมกด approve → 409 → toast และแถวแสดง suspended หลัง refetch
+  ✓    8 [chromium] › e2e/affiliate-header-overflow.spec.ts:34:9 › AC-51 ที่ 375×812 › AC-51: ชื่อละตินยาว 76 ตัว → ทุกหน้าของ portal ไม่ล้นที่ 375
+  ✓    7 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:116:5 › AC-13: Cancel ของ payout กำลังส่ง → เปิดเมนูแถวเดียวกัน menuitem Mark paid disabled จนการยกเลิกจบ
+  ✓    9 [chromium] › e2e/affiliate-header-overflow.spec.ts:34:9 › AC-51 ที่ 639×812 › AC-51: ชื่อละตินยาว 76 ตัว → ทุกหน้าของ portal ไม่ล้นที่ 639
+  ✓   11 [chromium] › e2e/affiliate-header-overflow.spec.ts:66:5 › AC-51: ที่ 1280 ชื่อสั้นอยู่แถวเดียวกับปุ่มออกจากระบบ
+  ✓   10 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:198:5 › AC-13: Delete โปรแกรม draft — คลิกซ้ำใน tick เดียวได้ prompt เดียว, ระหว่าง DELETE ค้าง Edit/Delete disabled, DELETE 1 ครั้ง
+  ✓   12 [chromium] › e2e/affiliate-header-overflow.spec.ts:113:9 › AC-52 ที่ 375×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 375
+  ✓   14 [chromium] › e2e/affiliate-header-overflow.spec.ts:113:9 › AC-52 ที่ 639×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 639
+  ✓   13 [chromium] › e2e/affiliate-portal-pages.spec.ts:68:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile
+  ✓   15 [chromium] › e2e/affiliate-header-overflow.spec.ts:147:7 › AC-52 ที่ 1280×800 › AC-52: ที่ 1280 ชื่อสั้นและรหัสสั้นอยู่แถวเดียวกับปุ่มออกจากระบบ (หน้าตาเดิม)
+  ✓   16 [chromium] › e2e/affiliate-portal-pages.spec.ts:172:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้
+  ✓   17 [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย −
+  ✓   18 [chromium] › e2e/affiliate-portal.spec.ts:76:5 › AF-8a: login → แท็บได้ค่าคอมตอนนี้/เร็วๆ นี้ การ์ดเดียวต่อสินค้า และแชร์ลิงก์ (AC-9, AC-35)
+  ✓   19 [chromium] › e2e/affiliate-profile-overflow.spec.ts:31:7 › AC-50 ที่ 375×812 › AC-50: อีเมลยาวไม่มีช่องว่าง → ไม่มี scroll แนวนอน และอีเมลอยู่ในจอครบ
+  ✓   21 [chromium] › e2e/affiliate-profile-overflow.spec.ts:52:5 › AC-50: ที่ 1280 ป้ายอีเมล (<dt>) กับค่า (affiliate-profile-email) ยังอยู่แถวเดียวกัน
+  ✓   20 [chromium] › e2e/affiliate-portal.spec.ts:171:5 › AF-8a: สมัคร affiliate ผ่าน portal → สถานะรออนุมัติ ยังไม่เห็นสินค้า
+  ✓   23 [chromium] › e2e/affiliate-portal.spec.ts:202:5 › AF-21: สมัครด้วยรหัสคำสงวน → ข้อความไทย แก้รหัสแล้วสมัครซ้ำด้วยอีเมลเดิมสำเร็จ (AC-53)
+  ✓   22 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): PDP กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query)
+  ✓   24 [chromium] › e2e/affiliate-portal.spec.ts:231:5 › AF-8a: customer ที่ยังไม่สมัครแอฟฟิลิเอต login portal → ข้อความไทย ไม่ตั้ง session (review #135)
+  ✓   25 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): collection กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query)
+  ✓   26 [chromium] › e2e/affiliate-portal.spec.ts:254:5 › AF-8a: affiliate ที่ถูกระงับ → ข้อความระงับ ไม่เห็นสินค้า (Q6)
+  ✓   27 [chromium] › e2e/core-103-login-return-to.spec.ts:50:7 › AC-208 (ก): cart กดลิงก์บัญชีใน nav → login → กลับหน้าเดิม (คง query)
+  ✓   29 [chromium] › e2e/core-103-login-return-to.spec.ts:57:5 › AC-208 (ข): หน้าบัญชีย่อย + token ค้าง (401) → login พร้อม return_to ของหน้าย่อย → กลับหน้าย่อย
+  ✓   28 [chromium] › e2e/affiliate-portal.spec.ts:285:9 › AF-22 1280×800 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54)
+  ✓   30 [chromium] › e2e/core-103-login-return-to.spec.ts:82:5 › AC-208 (ค): หน้ากลุ่มที่มี query กด join (ยังไม่ login) → login → กลับหน้ากลุ่มพร้อม query เดิม
+  ✓   32 [chromium] › e2e/core-103-login-return-to.spec.ts:94:5 › AC-208 (ง): ลิงก์บัญชีบนหน้า auth (verify-account / หน้า login เอง) ไม่พก return_to ของหน้า auth
+  ✓   33 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/account/register → login แล้วอยู่ /th/account
+  ✓   34 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/account/reset-password?token=x → login แล้วอยู่ /th/account
+  ✓   31 [chromium] › e2e/affiliate-portal.spec.ts:320:9 › AF-22 1280×800 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54)
+  ✓   35 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/verify-account?token=x → login แล้วอยู่ /th/account
+  ✓   37 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/affiliate/login → login แล้วอยู่ /th/account
+  ✓   36 [chromium] › e2e/affiliate-portal.spec.ts:285:9 › AF-22 375×812 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54)
+  ✓   38 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/api/session-expired?country_code=th → login แล้วอยู่ /th/account
+  ✓   40 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=//evil.example/th → login แล้วอยู่ /th/account
+  ✓   41 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=https://evil.example/th → login แล้วอยู่ /th/account
+  ✓   39 [chromium] › e2e/affiliate-portal.spec.ts:320:9 › AF-22 375×812 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54)
+  ✓   42 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/\evil.example → login แล้วอยู่ /th/account
+  ✓   44 [chromium] › e2e/core-103-login-return-to.spec.ts:114:7 › AC-208 (จ): return_to=/th/products/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa → login แล้วอยู่ /th/account
+  ✓   43 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:78:9 › AC-422 1280×800 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง
+  ✓   45 [chromium] › e2e/line-8a-portal.spec.ts:104:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → 
+  ✓   46 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:78:9 › AC-422 375×812 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง
+  ✓   47 [chromium] › e2e/line-8a-portal.spec.ts:143:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending
+  ✓   49 [chromium] › e2e/line-8a-portal.spec.ts:177:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+  ✓   50 [chromium] › e2e/line-8a-portal.spec.ts:191:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+  ✓   48 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:157:5 › AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบรมมหาราชวัง, กสิกรไทย) คลิกส่งสองครั้ง = action เดียว → portal; profile ใน DB ตรงค่าที่เลือก
+  ✓   51 [chromium] › e2e/line-8a-portal.spec.ts:224:5 › หน้า LINE ของ portal + intent=link: เชื่อมกับ affiliate (ไม่ใช่ customer ของ session ร้าน); ไม่มี session portal → login portal ไม่โหลด LIFF
+  ✓   53 [chromium] › e2e/line-8a-portal.spec.ts:280:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affi
+  ✓   52 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:207:5 › AC-423: สมัครด้วย "ไม่พบที่อยู่ของฉัน" กรอกเอง → address_manual = true
+  ✓   54 [chromium] › e2e/line-8a-portal.spec.ts:307:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+  ✓   56 [chromium] › e2e/line-8a-portal.spec.ts:334:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี
+  ✓   57 [chromium] › e2e/line-8a-portal.spec.ts:385:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓   58 [chromium] › e2e/line-8a-portal.spec.ts:405:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓   59 [chromium] › e2e/line-8a-portal.spec.ts:429:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+  ✓   60 [chromium] › e2e/line-8a-portal.spec.ts:456:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+  ✓   55 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:233:5 › AC-435: chunk ข้อมูลที่อยู่ไม่อยู่ใน /th และหน้า login; หน้าสมัคร prefetch ตอน idle ก่อน focus ช่องค้นหา (immutable)
+  ✓   62 [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:45:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ขั้นชื่อ + รหัสแนะนำ; สมัครซ้ำ → portal (375px)
+  ✓   61 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:90:7 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อม (intent=link) → เชื่อมแล้ว + scope note → ออกจากระบบ → login LINE ของ po
+  ✓   63 [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:45:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ขั้นชื่อ + รหัสแนะนำ; สมัครซ้ำ → portal (1280px)
+  ✓   64 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ALREADY_LINKED → Profile ของ portal แสดงข้อความไทยของ code 
+  ✓   65 [chromium] › e2e/sfui-11b-field-errors.spec.ts:36:5 › AC-32: login — ช่องว่างแสดง error ใต้ช่อง ไม่ส่งฟอร์ม, อีเมลผิดรูปแบบใช้ title, กรอกถูกแล้ว error หาย
+  ✓   66 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ID_TOKEN_INVALID → Profile ของ portal แสดงข้อความไทยของ cod
+  ✓   68 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:208:5 › กฎ 20: LINE ที่ผูก customer อยู่แล้วเชื่อมกับ affiliate ได้ (actor คนละชนิดบน identity เดียว) — customer ไม่ถูกแตะ
+  ✓   69 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:235:5 › ไม่มี session portal: หน้า LINE ของ portal intent=link → login portal (ไม่เรียก LIFF) แล้วกลับมาเชื่อมได้
+  ✓   70 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:264:5 › AC-341: affiliate ที่ใช้ LINE อย่างเดียว → affiliate-line-unlink-blocked ไม่มีปุ่มยกเลิก
+  ✓   67 [chromium] › e2e/sfui-11b-field-errors.spec.ts:76:5 › AC-32: checkout step=address — ช่องว่างแสดง error, focus ช่องแรก; เลือกที่อยู่ที่บันทึกไว้แล้ว error ของช่องที่เติมหาย
+  ✓   72 [chromium] › e2e/sfui-11b-field-errors.spec.ts:133:5 › AC-32: affiliate สมัคร — รหัสแนะนำผิด pattern → error = title ของช่อง
+  ✓   71 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:347:5 › ปุ่ม LINE ทุกจุด (ร้าน/portal × ล็อกอิน/เชื่อม) หน้าตาเท่าเดิม
+  ✓   73 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:149:7 › ฟอร์มคืนสินค้า › AC-34 (12c): ทุกแถว return-item-quantity/return-item-reason มี label ของตัวเองเหนือช่อง, labels[0] ชี้ถูกแถว, id ไม่ซ้ำ
+  ✓   75 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:174:7 › ฟอร์มคืนสินค้า › AC-34 (12c, กฎ 31a): option ของ return-item-quantity/return-item-reason เท่าเดิม (option ว่างเดิม)
+  ✓   76 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:226:7 › group buy join › AC-34 (12c): group-quantity/group-address-select/group-shipping-option มี label เหนือช่อง
+  ✓   77 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:243:7 › group buy join › AC-34 (12c, กฎ 31a): option ของ select ใน group join เท่าเดิม — quantity/address ไม่มี option ว่าง, วิธีจัดส่งมีตัวเดียว
+  ✓   78 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:274:5 › AC-34 (12c): affiliate login และสมัคร — label เหนือช่อง, * ทุกช่อง (บังคับ), ไม่มี placeholder, label รหัสแนะนำคงเดิม
+  ✓   79 [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 1280: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+  ✘   80 [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 390: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+  ✓   81 [chromium] › e2e/sfui-23-followups.spec.ts:85:5 › AC-72: ฟอร์ม login/สมัคร affiliate ระยะระหว่างช่อง 16px (กฎ 81)
+  ✘   74 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✘   82 [chromium] › e2e/sfui-23-followups.spec.ts:105:5 › AC-73: popup ค่าส่งฟรีไม่ล้นจอ 375/390, ≥ 640px หน้าตาเดิม, ลิงก์เป็น Button ghost/secondary ที่มี focus ring (กฎ 82–83)
+  ✓   84 [chromium] › e2e/sfui-23-followups.spec.ts:221:5 › AC-74: ข้อความของปุ่ม ghost/link ในตารางกฎ 84 ตรงแนวคอลัมน์ (checkout review, เมนูบัญชี)
+  ✘   85 [chromium] › e2e/sfui-23-followups.spec.ts:305:5 › AC-74: register-login-link ข้อความตรงแนวข้อความ error ใน AlertDescription (1280, 375)
+  ✓   86 [chromium] › e2e/sfui-23-followups.spec.ts:322:5 › AC-75: ประโยคลิงก์สลับ login/สมัคร ขนาด 14px เดียวกับปุ่ม ไม่มี '.' เว้นด้วย padding ของปุ่ม (กฎ 85)
+  ✓   87 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:33:5 › AC-78: /th/account กล่องมีคำถาม? ชิดซ้ายแนวเนื้อหาที่ 390/375; 1280 คงแถวเดิม
+  ✓   88 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:57:5 › AC-79: Enter ใน search drawer → /th/search?q= และ drawer ปิด; คำว่าง → ไม่ไปไหน
+  ✓   89 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:78:5 › AC-80: /th/g/<token> ของแคมเปญ max_units_per_person=2 → ตัวเลือกจำนวน 2 ตัว และเพิ่มครบ 2 ชิ้นแล้วปุ่มเพิ่ม disabled
+  ✓   90 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:106:5 › AC-81: portal affiliate ที่ 390/375 ปุ่มออกจากระบบตรงขอบชื่อ และเมนู 5 รายการบรรทัดเดียว; 1280 หัวแถวเดียว
+  ✓   91 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:59:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยรหัสสงวน → error ใต้ช่องรหัสแนะนำ ไม่มี error ระดับฟอร์ม ค่าทุกช่องคงอยู่
+  ✓   92 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:95:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยชื่อช่องว่างล้วน → affiliate-payee-first-name-error ไม่ส่ง server action
+  ✓   93 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:115:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › login ช่องว่าง → error ใต้สองช่อง ไม่ส่ง server action; error ระดับฟอร์มยังขึ้นเมื่อรหัสผิด
+  ✓   94 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:156:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS เปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS on)
+  ✓   95 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:156:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS ปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS off)
+  ✓   96 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:46:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › login affiliate → POST, 200, path เดิม, URL ไม่มีอีเมล/รหัสผ่าน
+  ✓   97 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:74:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/affiliate/login → 200 + affiliate-login-page
+  ✓   98 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:82:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/account/profile (login แล้ว) → 200 + profile-page-w
+  ✓   99 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:103:7 › AC-443 (4): POST urlencoded ไป /th/affiliate/register ไม่สมัคร › 200 + affiliate-register-form + affiliate-register-js-required, ไม่มี set-cookie session
+  ✓  100 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:52:5 › AC-289 (1): login ถูกต้องแบบไม่มี JS → เข้า portal
+  ✓  101 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:76:5 › AC-289 (2): รหัสผ่านผิดแบบไม่มี JS → affiliate-login-error, อีเมลคงค่า, รหัสผ่านว่าง, ฟอร์มสมัครไม่มี error
+  ✓  102 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:112:5 › AC-443 (1): ไม่มี JS — ลิงก์สมัครจากหน้า login เปิด /th/affiliate/register ที่แสดง affiliate-register-js-required
+  ✓  103 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:148:7 › AC-443 (3): มี JS › หน้าสมัครหลังฟอร์ม hydrate → affiliate-register-js-required = 0
+  ✓  104 [chromium] › e2e/sfui-9e-font.spec.ts:37:5 › AC-21: หน้ากลุ่ม /g/<token> คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  105 [chromium] › e2e/sfui-9e-font.spec.ts:55:5 › AC-21: คำสั่งซื้อแบบกลุ่มในหน้า account คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  106 [chromium] › e2e/sfui-9e-font.spec.ts:69:5 › AC-21: affiliate portal (login, earnings) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  107 [chromium] › e2e/sfui-9e-font.spec.ts:89:5 › AC-21: หน้าบัตรกำนัล (ยังไม่มีรายการ) คงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  108 [chromium] › e2e/xp-8a-payout-settings.spec.ts:47:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n
+  ✘   83 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  -  110 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  -  111 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓  109 [chromium] › e2e/xp-8a-payout-settings.spec.ts:158:5 › AC-385/AC-427: drawer ข้อมูลรับเงิน — bank code ไม่มีช่องประเภทบัญชี, เลขผิดไม่ส่ง, แก้แล้วแทนที่ทั้งก้อน
+  ✓  113 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:184:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+  ✓  114 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:278:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถู
+  ✓  112 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+  ✓  115 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:366:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม
+  ✓  116 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:401:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี
+  ✓  117 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:426:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มย
+  5 failed
+  2 skipped
+  110 passed (3.1m)
+   หมายเหตุ: ✘ 5 ตัวข้างบน = test-results/ ถูกลบกลางทาง (ผมรัน playwright --project=unit พร้อมกัน → browserContext.close ENOENT trace) — รัน 3 ไฟล์นั้นซ้ำแบบ workers=1:
+  ✓   1 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓   2 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  -   3 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  -   4 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓   5 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+  ✓   6 [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 1280: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+  ✓   7 [chromium] › e2e/sfui-21-heading.spec.ts:27:7 › AC-65 (2) 390: h1 ทุกหน้า 32px/600 ไม่ uppercase และ letter-spacing/line-height เท่ากัน
+  ✓   8 [chromium] › e2e/sfui-23-followups.spec.ts:85:5 › AC-72: ฟอร์ม login/สมัคร affiliate ระยะระหว่างช่อง 16px (กฎ 81)
+  ✓   9 [chromium] › e2e/sfui-23-followups.spec.ts:105:5 › AC-73: popup ค่าส่งฟรีไม่ล้นจอ 375/390, ≥ 640px หน้าตาเดิม, ลิงก์เป็น Button ghost/secondary ที่มี focus ring (กฎ 82–83)
+  ✓  10 [chromium] › e2e/sfui-23-followups.spec.ts:221:5 › AC-74: ข้อความของปุ่ม ghost/link ในตารางกฎ 84 ตรงแนวคอลัมน์ (checkout review, เมนูบัญชี)
+  ✓  11 [chromium] › e2e/sfui-23-followups.spec.ts:305:5 › AC-74: register-login-link ข้อความตรงแนวข้อความ error ใน AlertDescription (1280, 375)
+  ✓  12 [chromium] › e2e/sfui-23-followups.spec.ts:322:5 › AC-75: ประโยคลิงก์สลับ login/สมัคร ขนาด 14px เดียวกับปุ่ม ไม่มี '.' เว้นด้วย padding ของปุ่ม (กฎ 85)
+  2 skipped
+  10 passed (2.3m)
+   skipped 2 = AC-57 ปุ่มจ่ายเงินกับ Stripe test จริง (เครื่องนี้ไม่ตั้ง Stripe key — รันใน CI)
+
+## Green — หลังแก้ sfui-26o รอบสุดท้าย + build ใหม่ (kyc-6b, sfui-26o, sfui-26n)
+  ✓   1 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:78:9 › AC-422 1280×800 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง
+  ✓   2 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:78:9 › AC-422 375×812 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง
+  ✓   3 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:157:5 › AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบรมมหาราชวัง, กสิกรไทย) คลิกส่งสองครั้ง = action เดียว → portal; profile ใน DB ตรงค่าที่เลือก
+  ✓   4 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:207:5 › AC-423: สมัครด้วย "ไม่พบที่อยู่ของฉัน" กรอกเอง → address_manual = true
+  ✓   5 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:233:5 › AC-435: chunk ข้อมูลที่อยู่ไม่อยู่ใน /th และหน้า login; หน้าสมัคร prefetch ตอน idle ก่อน focus ช่องค้นหา (immutable)
+  ✓   6 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:46:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › login affiliate → POST, 200, path เดิม, URL ไม่มีอีเมล/รหัสผ่าน
+  ✓   7 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:74:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/affiliate/login → 200 + affiliate-login-page
+  ✓   8 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:82:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/account/profile (login แล้ว) → 200 + profile-page-wr
+  ✓   9 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:103:7 › AC-443 (4): POST urlencoded ไป /th/affiliate/register ไม่สมัคร › 200 + affiliate-register-form + affiliate-register-js-required, ไม่มี set-cookie session,
+  ✓  10 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:52:5 › AC-289 (1): login ถูกต้องแบบไม่มี JS → เข้า portal
+  ✓  11 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:76:5 › AC-289 (2): รหัสผ่านผิดแบบไม่มี JS → affiliate-login-error, อีเมลคงค่า, รหัสผ่านว่าง, ฟอร์มสมัครไม่มี error
+  ✓  12 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:112:5 › AC-443 (1): ไม่มี JS — ลิงก์สมัครจากหน้า login เปิด /th/affiliate/register ที่แสดง affiliate-register-js-required
+  ✓  13 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:146:7 › AC-443 (3): มี JS › หน้าสมัครหลังฟอร์ม hydrate → affiliate-register-js-required = 0
+  13 passed
+
+## lint + typecheck (root: pnpm lint && pnpm typecheck)
+   exit 0 — backend 0 errors (5 warnings เดิม), storefront 0 errors (25 warnings เดิม)
+
+## หลัง merge origin/feature/xendit-payout (756e760b — train #921: KYC-4b/5a/5b/5c/N1) — backend db:migrate + build ใหม่
+  ✓   1 [chromium] › e2e/affiliate-portal.spec.ts:76:5 › AF-8a: login → แท็บได้ค่าคอมตอนนี้/เร็วๆ นี้ การ์ดเดียวต่อสินค้า และแชร์ลิงก์ (AC-9, AC-35)
+  ✓   2 [chromium] › e2e/affiliate-portal.spec.ts:171:5 › AF-8a: สมัคร affiliate ผ่าน portal → สถานะรออนุมัติ ยังไม่เห็นสินค้า
+  ✓   3 [chromium] › e2e/affiliate-portal.spec.ts:202:5 › AF-21: สมัครด้วยรหัสคำสงวน → ข้อความไทย แก้รหัสแล้วสมัครซ้ำด้วยอีเมลเดิมสำเร็จ (AC-53)
+  ✓   4 [chromium] › e2e/affiliate-portal.spec.ts:231:5 › AF-8a: customer ที่ยังไม่สมัครแอฟฟิลิเอต login portal → ข้อความไทย ไม่ตั้ง session (review #135)
+  ✓   5 [chromium] › e2e/affiliate-portal.spec.ts:254:5 › AF-8a: affiliate ที่ถูกระงับ → ข้อความระงับ ไม่เห็นสินค้า (Q6)
+  ✓   6 [chromium] › e2e/affiliate-portal.spec.ts:285:9 › AF-22 1280×800 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54)
+  ✓   7 [chromium] › e2e/affiliate-portal.spec.ts:320:9 › AF-22 1280×800 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54)
+  ✓   8 [chromium] › e2e/affiliate-portal.spec.ts:285:9 › AF-22 375×812 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54)
+  ✓   9 [chromium] › e2e/affiliate-portal.spec.ts:320:9 › AF-22 375×812 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54)
+  ✓  10 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:78:9 › AC-422 1280×800 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง
+  ✓  11 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:78:9 › AC-422 375×812 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง
+  ✓  12 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:157:5 › AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบรมมหาราชวัง, กสิกรไทย) คลิกส่งสองครั้ง = action เดียว → portal; profile ใน DB ตรงค่าที่เลือก
+  ✓  13 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:207:5 › AC-423: สมัครด้วย "ไม่พบที่อยู่ของฉัน" กรอกเอง → address_manual = true
+  ✓  14 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:233:5 › AC-435: chunk ข้อมูลที่อยู่ไม่อยู่ใน /th และหน้า login; หน้าสมัคร prefetch ตอน idle ก่อน focus ช่องค้นหา (immutable)
+  ✓  15 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:59:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยรหัสสงวน → error ใต้ช่องรหัสแนะนำ ไม่มี error ระดับฟอร์ม ค่าทุกช่องคงอยู่
+  ✓  16 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:95:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยชื่อช่องว่างล้วน → affiliate-payee-first-name-error ไม่ส่ง server action
+  ✓  17 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:115:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › login ช่องว่าง → error ใต้สองช่อง ไม่ส่ง server action; error ระดับฟอร์มยังขึ้นเมื่อรหัสผิด
+  ✓  18 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:156:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS เปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS on)
+  ✓  19 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:156:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS ปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS off)
+  ✓  20 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:46:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › login affiliate → POST, 200, path เดิม, URL ไม่มีอีเมล/รหัสผ่าน
+  ✓  21 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:74:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/affiliate/login → 200 + affiliate-login-page
+  ✓  22 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:82:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/account/profile (login แล้ว) → 200 + profile-page-wr
+  ✓  23 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:103:7 › AC-443 (4): POST urlencoded ไป /th/affiliate/register ไม่สมัคร › 200 + affiliate-register-form + affiliate-register-js-required, ไม่มี set-cookie session,
+  ✓  24 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:52:5 › AC-289 (1): login ถูกต้องแบบไม่มี JS → เข้า portal
+  ✓  25 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:76:5 › AC-289 (2): รหัสผ่านผิดแบบไม่มี JS → affiliate-login-error, อีเมลคงค่า, รหัสผ่านว่าง, ฟอร์มสมัครไม่มี error
+  ✓  26 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:112:5 › AC-443 (1): ไม่มี JS — ลิงก์สมัครจากหน้า login เปิด /th/affiliate/register ที่แสดง affiliate-register-js-required
+  ✓  27 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:146:7 › AC-443 (3): มี JS › หน้าสมัครหลังฟอร์ม hydrate → affiliate-register-js-required = 0
+  ✓  28 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:177:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+  ✓  29 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:271:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูก
+  ✓  30 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:359:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม
+  ✓  31 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:394:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี
+  ✓  32 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:419:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยื
+  32 passed
+   Vitest storefront ทั้งชุด: Test Files 237 passed · Tests 3395 passed; static --project=unit: 377 passed; pnpm lint && pnpm typecheck: exit 0

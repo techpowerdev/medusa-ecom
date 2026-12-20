@@ -1,3 +1,4 @@
+import { registerFormData } from "@lib/forms/affiliate-register.fixtures"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AFFILIATE_EMAIL_EXISTS_MESSAGE, AFFILIATE_RESERVED_CODE_MESSAGE } from "@lib/util/affiliate-register-error"
@@ -21,6 +22,7 @@ vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: (...a: unknown[]) => med
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: (...a: unknown[]) => clientFetch(...a) } } }))
 vi.mock("next/headers", () => ({
   cookies: async () => ({ set: cookieSet, get: () => undefined, delete: cookieDelete }),
+  headers: async () => ({ get: () => null }),
 }))
 vi.mock("@lib/data/cookies", () => ({
   setLinePendingToken: (...a: unknown[]) => setPending(...a),
@@ -267,14 +269,8 @@ describe("affiliateRegister (emailpass) — อีเมลชน affiliate ท�
     medusaFetch.mockResolvedValueOnce({ token: "tok" })
     medusaFetch.mockRejectedValueOnce(apiError({ message: "Affiliate with email: a@x.com, already exists." }))
     const { affiliateRegister } = await import("@lib/data/affiliate-portal")
-    const f = new FormData()
-    for (const [k, v] of Object.entries({ countryCode: "th", name: "แอน", code: "ann-1", email: "a@x.com", password: "pw" })) {
-      f.set(k, v)
-    }
-    expect(await affiliateRegister(null, f)).toEqual({
-      error: AFFILIATE_EMAIL_EXISTS_MESSAGE,
-      values: { name: "แอน", code: "ann-1", email: "a@x.com" },
-    })
+    // KYC-6b: ฟอร์มสมัครแบบใหม่ (spec 13 กฎ 18) — ต้องมี JS จึงไม่คืน values
+    expect(await affiliateRegister(null, registerFormData({ email: "a@x.com" }))).toEqual({ error: AFFILIATE_EMAIL_EXISTS_MESSAGE })
   })
 })
 
