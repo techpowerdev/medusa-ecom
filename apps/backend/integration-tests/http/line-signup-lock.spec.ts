@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { lineIdToken, useLineMock } from "../helpers/line"
+import { registerBody } from "../helpers/affiliate-payee"
 
 jest.setTimeout(300 * 1000)
 
@@ -164,7 +165,7 @@ medusaIntegrationTestRunner({
 
           const [customer, affiliate] = await Promise.all([
             signup(customerToken, email),
-            settle(api.post("/affiliate/register", { name: `Both ${i}`, code: `n5-both-${i}` }, bearer(affiliateToken))),
+            settle(api.post("/affiliate/register", registerBody(`n5-both-${i}`), bearer(affiliateToken))),
           ])
 
           expect({ i, customer: customer.status, affiliate: affiliate.status }).toEqual({ i, customer: 200, affiliate: 200 })

@@ -2,6 +2,7 @@ import { APIRequestContext } from "@playwright/test"
 import crypto from "node:crypto"
 
 import { ADMIN_UI_OPTIONS, animationsSettled, loginAdmin, rowAction } from "./support/admin"
+import { affiliateRegisterBody } from "./support/affiliate"
 import { syntheticPngBase64, withCheckDigit } from "./support/affiliate-payee"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 
@@ -28,7 +29,7 @@ async function createAffiliateWithPayee(request: APIRequestContext) {
   expect(reg.status(), "affiliate auth register").toBe(200)
   const created = await request.post(`${BACKEND_URL}/affiliate/register`, {
     headers: { authorization: `Bearer ${(await reg.json()).token}` },
-    data: { name: "E2E KYC-7a", code },
+    data: await affiliateRegisterBody(request, code),
   })
   expect(created.status(), "affiliate register").toBe(200)
   const { affiliate } = await created.json()

@@ -3,7 +3,7 @@ import { createCustomerAccountWorkflow } from "@medusajs/medusa/core-flows"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
-import { payeeBody } from "../helpers/affiliate-payee"
+import { registerBody } from "../helpers/affiliate-payee"
 
 jest.setTimeout(60 * 1000)
 
@@ -15,7 +15,7 @@ medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     const registerAffiliate = async () => {
       const { data } = await api.post("/auth/affiliate/emailpass/register", AFFILIATE)
-      return api.post("/affiliate/register", { name: "Ann", code: "ann" }, bearer(data.token))
+      return api.post("/affiliate/register", registerBody("ann"), bearer(data.token))
     }
 
     const login = async (actor: string, body: Record<string, string>) => {
@@ -32,7 +32,7 @@ medusaIntegrationTestRunner({
           expect.objectContaining({
             id: expect.any(String),
             email: AFFILIATE.email,
-            name: "Ann",
+            name: "ทดสอบ ระบบ",
             code: "ann",
             status: "pending",
           })
@@ -86,7 +86,7 @@ medusaIntegrationTestRunner({
         const token = await login("affiliate", AFFILIATE)
 
         const error = await api
-          .post("/affiliate/register", { name: "Ann again", code: "ann2" }, bearer(token))
+          .post("/affiliate/register", registerBody("ann2"), bearer(token))
           .catch((e) => e)
 
         expect(error.response.status).toEqual(400)
@@ -100,7 +100,7 @@ medusaIntegrationTestRunner({
         })
 
         const error = await api
-          .post("/affiliate/register", { name: "Bob", code: "ann" }, bearer(data.token))
+          .post("/affiliate/register", registerBody("ann"), bearer(data.token))
           .catch((e) => e)
 
         expect(error.response.status).toEqual(400)
@@ -111,7 +111,7 @@ medusaIntegrationTestRunner({
         const { data } = await api.post("/auth/affiliate/emailpass/register", AFFILIATE)
 
         const error = await api
-          .post("/affiliate/register", { name: "Ann", code: "admin" }, bearer(data.token))
+          .post("/affiliate/register", registerBody("admin"), bearer(data.token))
           .catch((e) => e)
 
         expect(error.response.status).toEqual(400)
@@ -122,7 +122,7 @@ medusaIntegrationTestRunner({
         const affiliates = getContainer().resolve<AffiliateModuleService>(AFFILIATE_MODULE)
         expect(await affiliates.listAffiliates({ code: "admin" })).toHaveLength(0)
 
-        const response = await api.post("/affiliate/register", { name: "Ann", code: "admin1" }, bearer(data.token))
+        const response = await api.post("/affiliate/register", registerBody("admin1"), bearer(data.token))
 
         expect(response.status).toEqual(200)
         expect(response.data.affiliate.code).toEqual("admin1")
@@ -133,7 +133,7 @@ medusaIntegrationTestRunner({
         const { data } = await api.post("/auth/affiliate/emailpass/register", AFFILIATE)
 
         const result = await api
-          .post("/affiliate/register", { name: "Ann", code: "ann", email: "other@example.com" }, bearer(data.token))
+          .post("/affiliate/register", registerBody("ann", { email: "other@example.com" }), bearer(data.token))
           .then(
             (res) => new Error(`expected 400 but got ${res.status} ${JSON.stringify(res.data)}`),
             (e) => ({ status: e.response?.status, body: e.response?.data })
@@ -165,78 +165,41 @@ medusaIntegrationTestRunner({
 
       it("requires authentication to register an affiliate", async () => {
         const error = await api
-          .post("/affiliate/register", { name: "Ann", code: "ann" })
+          .post("/affiliate/register", registerBody("ann"))
           .catch((e) => e)
 
         expect(error.response.status).toEqual(401)
       })
     })
 
-    // spec 13 AC-419 (KYC-3, กฎ 18a): AC-12/15/16/53 ของ spec 05 กับ body ใหม่ (ช่วงเปลี่ยนผ่าน — body เดิมอยู่ด้านบน)
-    describe("register ด้วย body ใหม่ (KYC-3)", () => {
-      // request ที่คาดว่าสำเร็จ: ล้ม → Error ธรรมดา (axios error มี circular reference)
-      const ok = (p: Promise<any>): Promise<any> =>
-        p.catch((e) => {
-          throw new Error(`${e.response?.status} ${JSON.stringify(e.response?.data)}`)
-        })
+    // spec 13 AC-430 (KYC-6b2, กฎ 18c): ปิดช่วงเปลี่ยนผ่าน — body เดิม `{ name, code }` ถูกปฏิเสธแบบ strict
+    describe("body เดิม { name, code } (AC-430)", () => {
+      it("rejects the legacy body with 400 invalid_data, creates no affiliate and binds nothing", async () => {
+        const { data } = await api.post("/auth/affiliate/emailpass/register", AFFILIATE)
 
-      const registerWithPayee = async (body: Record<string, unknown>) => {
-        const { data } = await ok(api.post("/auth/affiliate/emailpass/register", AFFILIATE))
-        return api.post("/affiliate/register", body, bearer(data.token)).then(
-          (res) => ({ status: res.status, data: res.data }),
-          (e) => ({ status: e.response?.status, data: e.response?.data })
+        const result = await api.post("/affiliate/register", { name: "Ann", code: "ann" }, bearer(data.token)).then(
+          (res) => new Error(`expected 400 but got ${res.status} ${JSON.stringify(res.data)}`),
+          (e) => ({ status: e.response?.status, body: e.response?.data })
         )
-      }
-
-      it("registers as pending without a customer and without payout_info (AC-12, AC-16)", async () => {
-        const response = await registerWithPayee({ code: "ann", ...payeeBody() })
-
-        expect(response.status).toEqual(200)
-        expect(response.data.affiliate).toEqual(
-          expect.objectContaining({ email: AFFILIATE.email, code: "ann", status: "pending", name: "ทดสอบ ระบบ" })
-        )
-        expect(response.data.affiliate.payout_info).toBeUndefined()
-        const [identity] = await getContainer()
-          .resolve(Modules.AUTH)
-          .listAuthIdentities({ app_metadata: { affiliate_id: response.data.affiliate.id } })
-        expect(identity.app_metadata).not.toHaveProperty("customer_id")
-        expect(await getContainer().resolve(Modules.CUSTOMER).listCustomers({ email: AFFILIATE.email })).toHaveLength(0)
-
-        const token = await login("affiliate", AFFILIATE)
-        const me = await ok(api.get("/affiliate/me", bearer(token)))
-        expect(me.data.affiliate.payout_info).toBeUndefined()
-      })
-
-      it("rejects an email field and binds nothing (AC-15)", async () => {
-        const result = await registerWithPayee({ code: "ann", email: "other@example.com", ...payeeBody() })
+        if (result instanceof Error) {
+          throw result
+        }
 
         expect(result.status).toEqual(400)
-        expect(result.data.type).toEqual("invalid_data")
-        expect(result.data.message).toContain("Unrecognized fields: 'email'")
+        expect(result.body.type).toEqual("invalid_data")
+        expect(result.body.message).toContain("Unrecognized fields: 'name'")
         const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
         const { data: rows } = await query.graph({ entity: "affiliate", fields: ["id"] })
         expect(rows).toHaveLength(0)
+        const { data: profiles } = await query.graph({ entity: "affiliate_payee_profile", fields: ["id"] })
+        expect(profiles).toHaveLength(0)
         const { data: identities } = await query.graph({
           entity: "auth_identity",
           fields: ["id", "app_metadata"],
           filters: { provider_identities: { entity_id: AFFILIATE.email } },
         })
+        expect(identities).toHaveLength(1)
         expect([undefined, null]).toContain(identities[0].app_metadata?.affiliate_id)
-      })
-
-      it("rejects a reserved code with AFFILIATE_CODE_RESERVED and accepts a similar code (AC-53)", async () => {
-        const { data } = await ok(api.post("/auth/affiliate/emailpass/register", AFFILIATE))
-        const error = await api
-          .post("/affiliate/register", { code: "admin", ...payeeBody() }, bearer(data.token))
-          .catch((e) => ({ status: e.response?.status, body: e.response?.data }))
-
-        expect(error.status).toEqual(400)
-        expect(error.body.code).toEqual("AFFILIATE_CODE_RESERVED")
-        expect(error.body.message).toContain("This referral code is reserved")
-
-        const response = await ok(api.post("/affiliate/register", { code: "admin1", ...payeeBody() }, bearer(data.token)))
-        expect(response.status).toEqual(200)
-        expect(response.data.affiliate.code).toEqual("admin1")
       })
     })
 
@@ -275,7 +238,7 @@ medusaIntegrationTestRunner({
         const token = await login("customer", customer)
 
         const error = await api
-          .post("/affiliate/register", { name: "Cust", code: "cust" }, bearer(token))
+          .post("/affiliate/register", registerBody("cust"), bearer(token))
           .catch((e) => e)
 
         expect(error.response.status).toEqual(401)

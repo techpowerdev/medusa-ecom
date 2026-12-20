@@ -14,6 +14,7 @@ import seedThailand from "../../src/scripts/seed"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { createAdminUser } from "../helpers/admin"
+import { registerBody } from "../helpers/affiliate-payee"
 
 // secret ของ token มาจาก env เท่านั้น (medusa-config → module option) — ตั้งก่อน runner โหลด config
 process.env.AFFILIATE_TOKEN_SECRET = "af29-integration-secret"
@@ -118,7 +119,7 @@ medusaIntegrationTestRunner({
     const loginAffiliate = async (code: string) => {
       const credentials = { email: `${code}@example.com`, password: "affiliate-password" }
       const { data } = await api.post("/auth/affiliate/emailpass/register", credentials)
-      const { data: created } = await api.post("/affiliate/register", { name: code, code }, bearer(data.token))
+      const { data: created } = await api.post("/affiliate/register", registerBody(code), bearer(data.token))
       await affiliates.updateAffiliates({ id: created.affiliate.id, status: "active" })
       const { data: login } = await api.post("/auth/affiliate/emailpass", credentials)
       return { token: login.token as string, id: created.affiliate.id as string }

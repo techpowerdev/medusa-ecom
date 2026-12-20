@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { createAdminUser } from "../helpers/admin"
+import { registerBody } from "../helpers/affiliate-payee"
 
 jest.setTimeout(120 * 1000)
 
@@ -120,7 +121,7 @@ medusaIntegrationTestRunner({
         expect(await entityIds()).toEqual([LOWER])
 
         const affiliate = await outcome(
-          api.post("/affiliate/register", { name: "Ann McAfee", code: "ann-core80" }, bearer(register.data.token))
+          api.post("/affiliate/register", registerBody("ann-core80", { first_name: "Ann", last_name: "McAfee" }), bearer(register.data.token))
         )
         expect(affiliate.status).toBe(200)
         expect(affiliate.data.affiliate).toEqual(expect.objectContaining({ email: LOWER, name: "Ann McAfee" }))

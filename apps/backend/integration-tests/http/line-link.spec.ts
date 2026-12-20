@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { registerCustomer } from "../helpers/customer"
 import { lineIdToken, useLineMock } from "../helpers/line"
+import { registerBody } from "../helpers/affiliate-payee"
 
 jest.setTimeout(120 * 1000)
 
@@ -60,7 +61,7 @@ medusaIntegrationTestRunner({
           const { data: reg } = await api.post("/auth/affiliate/emailpass/register", { email, password: PASSWORD })
           const { data } = await api.post(
             "/affiliate/register",
-            { name, code: name },
+            registerBody(name),
             { headers: { authorization: `Bearer ${reg.token}` } }
           )
           const { data: login } = await api.post("/auth/affiliate/emailpass", { email, password: PASSWORD })
