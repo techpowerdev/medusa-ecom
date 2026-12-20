@@ -1,3 +1,4 @@
+import { registerFormData } from "@lib/forms/affiliate-register.fixtures"
 import { FetchError } from "@medusajs/js-sdk"
 import { MedusaApiError } from "@lib/util/medusa-api-error"
 import { createElement } from "react"
@@ -57,7 +58,10 @@ vi.mock("@lib/data/cart", () => ({ addToCart: vi.fn() }))
 vi.mock("@lib/data/active-cart", () => ({ restoreActiveCart: vi.fn() }))
 vi.mock("@lib/util/server-cart", () => ({}))
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }))
-vi.mock("next/headers", () => ({ cookies: async () => ({ set: cookieSet, get: vi.fn(), delete: vi.fn() }) }))
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ set: cookieSet, get: vi.fn(), delete: vi.fn() }),
+  headers: async () => ({ get: () => null }),
+}))
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
   unstable_rethrow: vi.fn(),
@@ -191,8 +195,6 @@ describe("CORE-73 F-1: normalize อีเมลก่อนส่ง auth ข�
     const f = form()
     f.set("email", MIXED)
     f.set("countryCode", "th")
-    f.set("name", "ทดสอบ")
-    f.set("code", "e2e-code")
     return f
   }
 
@@ -237,7 +239,8 @@ describe("CORE-73 F-1: normalize อีเมลก่อนส่ง auth ข�
     clientFetch.mockResolvedValue({ token: "t", affiliate: { id: "aff_1" } })
     const { affiliateLogin, affiliateRegister } = await import("@lib/data/affiliate-portal")
     await affiliateLogin(null as never, mixedForm())
-    await affiliateRegister(null as never, mixedForm())
+    // KYC-6b: ฟอร์มสมัคร affiliate แบบใหม่ (spec 13 กฎ 18)
+    await affiliateRegister(null as never, registerFormData({ email: MIXED }))
     const authCalls = clientFetch.mock.calls.filter(([url]) => String(url).startsWith("/auth/affiliate/emailpass"))
     expect(authCalls.length).toBeGreaterThanOrEqual(3)
     for (const [, init] of authCalls) expect((init as { body: { email: string } }).body.email).toBe(LOWER)

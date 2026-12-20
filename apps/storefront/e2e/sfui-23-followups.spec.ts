@@ -87,14 +87,17 @@ test("AC-72: ฟอร์ม login/สมัคร affiliate ระยะระ�
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
-    await step(`${viewport.width}: row-gap ของ <form> ทั้งสอง = 16px`, async () => {
+    await step(`${viewport.width}: row-gap ของฟอร์ม login และกลุ่มช่องบัญชีของฟอร์มสมัคร = 16px`, async () => {
       await page.setViewportSize(viewport)
       await page.goto(`/${CC}/affiliate/login`)
-      for (const id of ["affiliate-login-email", "affiliate-register-email"]) {
-        const form = page.locator("form").filter({ has: page.getByTestId(id) })
-        await expect(form).toHaveCount(1)
-        expect((await css(form, ["row-gap"]))["row-gap"], id).toBe("16px")
-      }
+      const login = page.locator("form").filter({ has: page.getByTestId("affiliate-login-email") })
+      await expect(login).toHaveCount(1)
+      expect((await css(login, ["row-gap"]))["row-gap"], "affiliate-login-email").toBe("16px")
+      // KYC-6b (spec 13 UI): ฟอร์มสมัครย้ายไป /affiliate/register แบ่ง Card ตามต้นแบบ — ช่องใน Card ห่าง 16px (gap-4)
+      await page.goto(`/${CC}/affiliate/register`)
+      const account = page.locator('[data-slot="card-content"]').filter({ has: page.getByTestId("affiliate-register-email") })
+      await expect(account).toHaveCount(1)
+      expect((await css(account, ["row-gap"]))["row-gap"], "affiliate-register-email").toBe("16px")
     })
   }
 })

@@ -3,6 +3,7 @@ import path from "node:path"
 import { FetchError } from "@medusajs/js-sdk"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { registerFormData } from "@lib/forms/affiliate-register.fixtures"
 import { MedusaApiError } from "@lib/util/medusa-api-error"
 
 // CORE-84 (spec 01 กฎข้อ 140, AC-181 b กลุ่ม group buy/flash/affiliate + c, ADR-028): ตัดสิน error ด้วย code ของ `MedusaApiError`
@@ -19,7 +20,10 @@ vi.mock("@lib/data/cookies", () => ({
   getAuthHeaders: async () => ({ authorization: "Bearer customer_jwt" }),
   removeLinePendingToken: vi.fn(),
 }))
-vi.mock("next/headers", () => ({ cookies: async () => ({ set: cookieSet, get: () => undefined, delete: vi.fn() }) }))
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ set: cookieSet, get: () => undefined, delete: vi.fn() }),
+  headers: async () => ({ get: () => null }),
+}))
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw Object.assign(new Error("NEXT_REDIRECT"), { url })
@@ -77,13 +81,8 @@ describe("group buy: join/สร้างทีมตัดสินจาก co
 })
 
 describe("affiliate: register ตัดสินจาก code (AC-181 b)", () => {
-  const form = (code = "admin") => {
-    const f = new FormData()
-    for (const [k, v] of Object.entries({ countryCode: "th", email: "Ann@X.th", password: "pw", name: "Ann", code })) {
-      f.set(k, v)
-    }
-    return f
-  }
+  // KYC-6b: ฟอร์มสมัครแบบใหม่ (spec 13 กฎ 18) — body ไม่มี `name`
+  const form = (code = "admin") => registerFormData({ email: "Ann@X.th", password: "pw", code })
 
   it("identity → /affiliate/register ผ่าน medusaFetch ด้วย token ของ affiliate (ไม่ใช่ JWT ลูกค้า)", async () => {
     medusaFetch.mockImplementation(async (p: string) => (p.startsWith("/auth/") ? { token: "aff_tok" } : {}))
@@ -92,7 +91,7 @@ describe("affiliate: register ตัดสินจาก code (AC-181 b)", () =
     await expect(affiliateRegister(null as never, form("ann"))).rejects.toMatchObject({ url: "/th/affiliate" })
     expect(medusaFetch.mock.calls).toEqual([
       ["/auth/affiliate/emailpass/register", { email: "ann@x.th", password: "pw" }, {}],
-      ["/affiliate/register", { name: "Ann", code: "ann" }, { authorization: "Bearer aff_tok" }],
+      ["/affiliate/register", expect.objectContaining({ code: "ann", first_name: "แอน" }), { authorization: "Bearer aff_tok" }],
     ])
   })
 
@@ -106,7 +105,6 @@ describe("affiliate: register ตัดสินจาก code (AC-181 b)", () =
     const { affiliateRegister } = await import("@lib/data/affiliate-portal")
     expect(await affiliateRegister(null as never, form())).toEqual({
       fieldErrors: { code: AFFILIATE_RESERVED_CODE_MESSAGE },
-      values: { name: "Ann", code: "admin", email: "Ann@X.th" }, // SFUI-26o (spec 09 กฎ 110b): ค่าที่กรอกยกเว้นรหัสผ่าน
     })
   })
 
@@ -133,7 +131,6 @@ describe("affiliate: register ตัดสินจาก code (AC-181 b)", () =
     clientFetch.mockReset()
     expect(await affiliateRegister(null as never, form("ann"))).toEqual({
       error: "สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
-      values: { name: "Ann", code: "ann", email: "Ann@X.th" },
     })
     expect(clientFetch).not.toHaveBeenCalled()
   })

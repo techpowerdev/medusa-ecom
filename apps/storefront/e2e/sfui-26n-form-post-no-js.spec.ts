@@ -1,12 +1,9 @@
 import crypto from "node:crypto"
-import fs from "node:fs"
-import path from "node:path"
 
 import type { Page, Request } from "@playwright/test"
 
-import { expect, test } from "./support/fixtures"
+import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey } from "./support/medusa"
-import { REPO_ROOT } from "./support/paths"
 
 // SFUI-26n (spec 09 กฎ 109c, AC-286): ฟอร์มที่ถูก submit ก่อน hydrate / ปิด JS ต้องส่ง POST ไป path เดิม
 // ค่าที่กรอก (อีเมล รหัสผ่าน ชื่อ รหัสแนะนำ) อยู่ใน body เท่านั้น — URL ไม่มี query string (qa #743)
@@ -16,14 +13,6 @@ import { REPO_ROOT } from "./support/paths"
 test.use({ evidenceTarget: { feature: "storefront-forms-r57", taskId: "SFUI-26n" } })
 
 const LOGIN_PATH = `/${CC}/affiliate/login`
-
-/** รหัสสงวนตัวแรกของ backend (`RESERVED_CODES` ใน validators.ts — ไม่ export ไป storefront) → สมัครไม่สำเร็จไม่ว่ามี JS หรือไม่ */
-const firstReservedCode = () => {
-  const source = fs.readFileSync(path.join(REPO_ROOT, "apps/backend/src/api/affiliate/validators.ts"), "utf8")
-  const [, code] = source.match(/RESERVED_CODES\s*=\s*new Set\(\[\s*"([^"]+)"/) ?? []
-  expect(code, "อ่านรหัสสงวนตัวแรกจาก backend ได้").toBeTruthy()
-  return code!
-}
 
 const random = (prefix: string) => `${prefix}${crypto.randomBytes(6).toString("hex")}`
 
@@ -76,31 +65,7 @@ test.describe("AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST
       await evidence("01-affiliate-login-nojs-post")
     })
   })
-
-  test("สมัคร affiliate (รหัสสงวน) → POST, 200, path เดิม, URL ไม่มี name/code/email/password", async ({ page, step }) => {
-    const values = {
-      "affiliate-register-name": random("ทดสอบ26n"),
-      "affiliate-register-code": firstReservedCode(),
-      "affiliate-register-email": `${random("e2e-sfui26n-")}@example.com`,
-      "affiliate-register-password": random("pw"),
-    }
-
-    await page.goto(LOGIN_PATH)
-    await expect(page.getByTestId("affiliate-login-page")).toBeVisible()
-
-    await step("กรอกฟอร์มสมัครด้วยรหัสสงวน แล้วกด affiliate-register-submit", async () => {
-      for (const [testId, value] of Object.entries(values)) await page.getByTestId(testId).fill(value)
-      const request = await submitDocument(page, "affiliate-register-submit")
-      expect(request.method(), "request ของ document เป็น POST").toBe("POST")
-      const response = await request.response()
-      expect(response?.status(), "status ของหน้าเดิม").toBe(200)
-    })
-
-    await step("URL = path เดิม ไม่มี query string และไม่มีค่าที่กรอก", async () => {
-      expectCleanUrl(page, ["name", "code", "email", "password"], Object.values(values))
-      await expect(page.getByTestId("affiliate-login-title")).toBeVisible()
-    })
-  })
+  // KYC-6b (spec 13 AC-443 (4); spec 09 กฎ 110f): ฟอร์มสมัครย้ายไป /affiliate/register (ต้องมี JS) — เคสสมัครแทนด้วย describe AC-443 (4) ด้านล่าง
 })
 
 test.describe("AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม", () => {
@@ -129,5 +94,40 @@ test.describe("AC-286 (3): regression guard กฎ 109c — POST urlencoded ไ�
     const forms = (html.match(/<form\b[^>]*>/g) ?? []).filter((tag) => !/\srole="search"/.test(tag))
     expect(forms.length, "จำนวน <form> ในหน้า profile").toBeGreaterThanOrEqual(3)
     for (const tag of forms) expect(tag, "<form> มี method=post").toMatch(/\smethod="post"/i)
+  })
+})
+
+// KYC-6b (spec 13 AC-443 (4), กฎ 6; spec 09 กฎ 109c/110f): หน้าสมัครต้องมี JS — POST urlencoded ไม่มี Next-Action → 200 หน้าเดิม,
+// ไม่มี server action ทำงาน (ไม่มี set-cookie ของ session portal) และไม่มี affiliate ถูกสร้าง
+test.describe("AC-443 (4): POST urlencoded ไป /th/affiliate/register ไม่สมัคร", () => {
+  test("200 + affiliate-register-form + affiliate-register-js-required, ไม่มี set-cookie session, ไม่มี affiliate ของรหัสนั้น", async ({
+    request,
+  }) => {
+    const code = `e2e-kyc6b-${crypto.randomBytes(5).toString("hex")}`
+    const res = await request.post(`/${CC}/affiliate/register`, {
+      form: { email: `${random("e2e-kyc6b-")}@example.com`, password: random("pw"), code },
+      maxRedirects: 0,
+    })
+    expect(res.status(), "status").toBe(200)
+    const html = await res.text()
+    expect(html).toContain('data-testid="affiliate-register-form"')
+    expect(html).toContain('data-testid="affiliate-register-js-required"')
+    const cookies = res.headersArray().filter((h) => h.name.toLowerCase() === "set-cookie").map((h) => h.value)
+    expect(cookies.some((c) => c.startsWith("_affiliate_jwt=")), "ไม่มี set-cookie ของ session portal").toBe(false)
+
+    // admin list ไม่มี filter ตาม code (q ค้น name/email — ADM-17) → ไล่ทุกหน้า
+    const admin = await adminHeaders(request)
+    const codes: string[] = []
+    for (let offset = 0; ; offset += 200) {
+      const page = await request.get(`${BACKEND_URL}/admin/affiliate/affiliates?limit=200&offset=${offset}&fields=id,code`, {
+        headers: admin,
+      })
+      expect(page.status(), "admin list affiliates").toBe(200)
+      const body = (await page.json()) as { affiliates: { code: string }[]; count: number }
+      codes.push(...body.affiliates.map((a) => a.code))
+      if (offset + 200 >= body.count) break
+    }
+    expect(codes.length, "อ่านรายการ affiliate ได้").toBeGreaterThan(0)
+    expect(codes.includes(code), "ไม่มี affiliate ของรหัสที่ส่ง").toBe(false)
   })
 })

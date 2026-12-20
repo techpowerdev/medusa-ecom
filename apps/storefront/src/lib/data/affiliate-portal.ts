@@ -7,6 +7,7 @@ import { lineCodeSchema, lineEmailSchema } from "@lib/forms/line"
 import type { PortalTab } from "@lib/util/affiliate-portal"
 import {
   AFFILIATE_EMAIL_EXISTS_MESSAGE,
+  affiliatePayeeError,
   affiliateRegisterError,
   isAffiliateEmailExistsError,
   isAffiliateReservedCodeError,
@@ -18,7 +19,7 @@ import { affiliateLineLoginErrorHref, LINE_EMAIL_ERROR_MESSAGES, type LineLoginP
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
 import { isUncodedMedusaError, lineErrorCode, MedusaApiError } from "@lib/util/medusa-api-error"
 import { normalizeEmail } from "@lib/util/normalize-email"
-import { cookies as nextCookies } from "next/headers"
+import { cookies as nextCookies, headers as nextHeaders } from "next/headers"
 import { redirect } from "next/navigation"
 import { cache } from "react"
 import { getAffiliateAuthHeaders, getLinePendingToken, removeLinePendingToken, setLinePendingToken } from "./cookies"
@@ -161,6 +162,21 @@ export async function getAffiliate(): Promise<PortalAffiliate | null> {
 }
 
 /** `GET /affiliate/products` — หนึ่งรายการต่อสินค้าตามกฎ 29 (dedupe/paging ทำที่ API) */
+export type AffiliateBankOption = { code: string; name_th: string }
+
+/**
+ * KYC-6b (spec 13 หัวข้อ API "store สาธารณะ" — KYC-6b0): ตัวเลือกธนาคารและ version ข้อตกลงปัจจุบันของหน้าสมัคร/ข้อตกลง
+ * route `/store/*` ต้องมี publishable key (JS SDK ใส่ให้) ไม่มี auth — ไม่ cache (version เปลี่ยน = ต้องยอมรับใหม่ทันที: กฎ 16)
+ */
+export async function listAffiliateBanks(): Promise<AffiliateBankOption[]> {
+  return (await sdk.client.fetch<{ banks: AffiliateBankOption[] }>("/store/affiliate/banks", { cache: "no-store" })).banks
+}
+
+export async function getAffiliateTermsVersion(): Promise<string> {
+  return (await sdk.client.fetch<{ terms_version: string }>("/store/affiliate/terms-version", { cache: "no-store" }))
+    .terms_version
+}
+
 export async function listAffiliateProducts(status: PortalTab, page: number) {
   const headers = await portalHeaders()
   if (!headers) {
@@ -327,18 +343,33 @@ export async function affiliateLogin(_state: AffiliateAuthState, formData: FormD
 }
 
 /**
- * สมัคร: identity emailpass (`/auth/affiliate/emailpass/register`) → `POST /affiliate/register` { name, code }
- * → login ใหม่เพื่อได้ token ที่มี actor_id; อีเมลที่มี identity อยู่แล้ว (เช่น เป็น customer) ใช้รหัสผ่านเดิม login แทน
+ * KYC-6b (spec 13 กฎ 16; Q-KYC-16): ip/user agent ของการยอมรับข้อตกลง — helper เดียวที่อ่าน header ของ request ผู้ใช้
+ * ip = `CF-Connecting-IP` เท่านั้น (Cloudflare ตั้งเอง ทับค่าที่ client ส่ง; **ไม่ใช้ `x-forwarded-for`** — ปลอมได้); ไม่มี header → ไม่ส่ง (`null` ที่ backend)
+ * user agent ตัดที่ 512 code point (backend ตรวจ ≤ 512); ว่าง → ไม่ส่ง · ใช้เป็นหลักฐานประกอบ ไม่ใช่ตัดสินสิทธิ์
+ */
+const TERMS_USER_AGENT_MAX = 512
+const termsAcceptanceMeta = async (): Promise<{ terms_ip?: string; terms_user_agent?: string }> => {
+  const h = await nextHeaders()
+  const ip = h.get("cf-connecting-ip")?.trim()
+  const userAgent = Array.from(h.get("user-agent") ?? "").slice(0, TERMS_USER_AGENT_MAX).join("")
+  return { ...(ip ? { terms_ip: ip } : {}), ...(userAgent ? { terms_user_agent: userAgent } : {}) }
+}
+
+/**
+ * สมัคร (KYC-6b — spec 13 กฎ 18 body ใหม่): identity emailpass (`/auth/affiliate/emailpass/register`) → `POST /affiliate/register`
+ * `{ code, account_type, first_name, last_name, tax_id, phone, contact_email, address, bank, accept_terms_version, terms_ip?, terms_user_agent? }`
+ * (ค่าที่ schema normalize แล้ว — body ครบทุกช่องเสมอ ไม่ส่ง body ว่าง: review #912 nit 5) → login ใหม่เพื่อได้ token ที่มี actor_id;
+ * อีเมลที่มี identity อยู่แล้ว (เช่น เป็น customer) ใช้รหัสผ่านเดิม login แทน · ฟอร์มต้องมี JS (spec 09 กฎ 110f) จึงไม่คืน `values`
+ * เอกสารสองใบตรวจฝั่ง client แล้ว (ไม่อยู่ใน FormData) — อัปโหลดหลังได้ session ใน KYC-6c1
  */
 export async function affiliateRegister(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
   const parsed = affiliateRegisterSchema.safeParse(formDataToObject(formData))
-  const values = { name: text(formData, "name"), code: text(formData, "code"), email: text(formData, "email") }
   if (!parsed.success) {
-    return { fieldErrors: toFieldErrors(parsed.error), values }
+    return { fieldErrors: toFieldErrors(parsed.error) }
   }
-  const email = normalizeEmail(formData.get("email"))
-  const password = String(formData.get("password"))
-  const failed = { error: "สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", values }
+  const { email: rawEmail, password, terms: _terms, ...payee } = parsed.data
+  const email = normalizeEmail(rawEmail)
+  const failed = { error: "สมัครไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" }
 
   // CORE-84 (กฎข้อ 140, ADR-028): medusaFetch เพื่อได้ `type`/`code` ของ error; `{}` = ไม่ส่ง JWT ของลูกค้า (แบบ sdk.client.fetch เดิม)
   let token: string
@@ -351,29 +382,26 @@ export async function affiliateRegister(_state: AffiliateAuthState, formData: Fo
     try {
       token = await login(email, password)
     } catch {
-      return { error: "อีเมลนี้มีบัญชีอยู่แล้ว กรุณาใช้รหัสผ่านเดิม", values }
+      return { error: "อีเมลนี้มีบัญชีอยู่แล้ว กรุณาใช้รหัสผ่านเดิม" }
     }
   }
 
   try {
-    await medusaFetch(
-      "/affiliate/register",
-      { name: formData.get("name"), code: formData.get("code") },
-      { authorization: `Bearer ${token}` }
-    )
+    await medusaFetch("/affiliate/register", { ...payee, ...(await termsAcceptanceMeta()) }, { authorization: `Bearer ${token}` })
   } catch (error) {
     // SFUI-26i (spec 09 กฎ 94): รหัสสงวน → ใต้ช่อง `code`; อื่น (รหัสอาจถูกใช้/อีเมลสมัครแล้ว — ไม่รู้ว่าช่องไหน) → ระดับฟอร์ม
     if (isAffiliateReservedCodeError(error)) {
-      return { fieldErrors: { code: affiliateRegisterError(error, "") }, values }
+      return { fieldErrors: { code: affiliateRegisterError(error, "") } }
+    }
+    const payeeError = affiliatePayeeError(error)
+    if (payeeError) {
+      return payeeError
     }
     // LINE-8a (review #816): อีเมลชน affiliate ที่สมัครด้วย LINE (unique ของ model — ไม่มี code)
     if (isAffiliateEmailExistsError(error)) {
-      return { error: AFFILIATE_EMAIL_EXISTS_MESSAGE, values }
+      return { error: AFFILIATE_EMAIL_EXISTS_MESSAGE }
     }
-    return {
-      error: affiliateRegisterError(error, "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว หรืออีเมลนี้สมัครแอฟฟิลิเอตไว้แล้ว"),
-      values,
-    }
+    return { error: affiliateRegisterError(error, "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว หรืออีเมลนี้สมัครแอฟฟิลิเอตไว้แล้ว") }
   }
 
   try {

@@ -46,6 +46,8 @@ const FORM_FILES_94 = [
   "returns/components/return-request-form/index.tsx",
   "affiliate/components/auth-forms/index.tsx",
   "group-buy/components/group-page/group-join.tsx",
+  // KYC-6b (spec 13 UI): ฟอร์มสมัคร affiliate ย้ายไป register-form (หน้า /affiliate/register)
+  "affiliate/components/register-form/index.tsx",
 ].map((f) => `src/modules/${f}`)
 
 test("AC-22: common/components/** และไฟล์ฟอร์มกฎ 94 ไม่มี peer / peer-* ของป้ายลอยเดิม (label เหนือช่อง — SFUI-11a)", () => {
