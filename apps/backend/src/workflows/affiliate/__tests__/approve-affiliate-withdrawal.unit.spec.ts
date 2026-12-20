@@ -140,7 +140,15 @@ describe("sendXenditPayout แขนง 409", () => {
 // XP-N14 (AC-412, กฎ 37d) → XP-N17 (AC-427, กฎ 41c, 41g): เพดานยอดสุทธิค่าเดียว 700,000 ไม่ว่าปลายทางเป็นอะไร
 // spec 13 AC-421 (KYC-5a, กฎ 8–9; spec 12 กฎ 42): ความพร้อม + ปลายทางที่ snapshot อ่านจาก profile (ไม่ใช่ payout_info)
 describe("validateApprovableWithdrawal (validateApprovableStep)", () => {
-  const BANK = { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: "1234567890", account_name: "Somchai Test" }
+  // snapshot ธนาคารรูปตั้งแต่ KYC-5a (มี recipient — spec 13 กฎ 9)
+  const RECIPIENT = toPayeeDestination(PROFILE).recipient!
+  const BANK = {
+    account_type: "BANK_ACCOUNT",
+    bank_code: "TH_KKB",
+    account_number: "1234567890",
+    account_name: "Somchai Test",
+    recipient: RECIPIENT,
+  }
   const PROMPTPAY = { account_type: "MOBILE_NO", account_number: "0812345678", account_name: "Somchai Test" }
   const service = { retrieveAffiliatePayout: jest.fn(), retrieveAffiliate: jest.fn(), listAffiliatePayeeProfiles: jest.fn() }
   const container = {
@@ -194,6 +202,24 @@ describe("validateApprovableWithdrawal (validateApprovableStep)", () => {
       })
     }
   )
+
+  // review #915 nit 1 (บทเรียน #813): snapshot ธนาคารที่ toXenditPayoutRequest ปฏิเสธ (spec 13 กฎ 10) ตรวจใต้ lock ก่อน mark processing
+  // ด้วย code/ข้อความเดียวกับ snapshot PromptPay เดิม (XENDIT_PAYOUT_REJECTED invalid_request) — ไม่เขียนแล้วค่อย compensate
+  it.each([
+    ["ไม่มี recipient (snapshot ก่อน KYC-5a)", { recipient: undefined }],
+    ["recipient.type ไม่ใช่ INDIVIDUAL", { recipient: { ...RECIPIENT, type: "BUSINESS" } }],
+    ["address.city ว่าง", { recipient: { ...RECIPIENT, address: { ...RECIPIENT.address, city: " " } } }],
+    ["address.street_line_1 ว่าง", { recipient: { ...RECIPIENT, address: { ...RECIPIENT.address, street_line_1: "" } } }],
+    ["given_name ว่าง", { recipient: { ...RECIPIENT, given_name: "" } }],
+  ])("AC-421 destination ธนาคาร %s → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile", async (_label, patch) => {
+    service.retrieveAffiliatePayout.mockResolvedValue(payout("100", { ...BANK, ...patch }))
+    await expect(run()).rejects.toMatchObject({
+      type: "invalid_data",
+      code: "XENDIT_PAYOUT_REJECTED",
+      message: "Xendit rejected the payout: invalid_request",
+    })
+    expect(service.listAffiliatePayeeProfiles).not.toHaveBeenCalled()
+  })
 
   it("AC-421 ไม่มี destination + profile ครบ verified → snapshot = บัญชีจาก profile + recipient (กฎ 9)", async () => {
     service.retrieveAffiliatePayout.mockResolvedValue(payout("515", null))

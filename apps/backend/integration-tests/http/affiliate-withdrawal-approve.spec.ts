@@ -7,6 +7,7 @@ import { createVerifiedPayeeProfile, PAYEE_ACCOUNT_NUMBER, PAYEE_ADDRESS, PAYEE_
 import { useXenditMock } from "../helpers/xendit"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
+import { toPayeeDestination } from "../../src/modules/affiliate/utils/payout-info"
 
 jest.setTimeout(180 * 1000)
 
@@ -477,6 +478,40 @@ medusaIntegrationTestRunner({
         const rejected = await call(api.post(`/admin/affiliate/payouts/${payoutId}/reject`, {}, { headers: admin }))
         expect(rejected.status).toBe(200)
         expect((await payoutRow(payoutId)).status).toBe("rejected")
+      })
+
+      // review #915 nit 1 (spec 13 กฎ 10; บทเรียน #813): snapshot ธนาคารที่ส่งไม่ได้ (ไม่มี recipient / city ว่าง) ปฏิเสธก่อนเขียนแบบเดียวกับ PromptPay เดิม
+      it.each([
+        ["ไม่มี recipient (snapshot ก่อน KYC-5a)", (d: Record<string, any>) => ({ ...d, recipient: undefined })],
+        ["recipient.address.city ว่าง", (d: Record<string, any>) => ({ ...d, recipient: { ...d.recipient, address: { ...d.recipient.address, city: "" } } })],
+      ])("AC-421 destination ธนาคาร %s → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout ไม่เรียก Xendit", async (_label, patch) => {
+        const { ann, payoutId } = await seedRequested()
+        const profile = (await service.listAffiliatePayeeProfiles({ affiliate_id: ann.id }))[0]
+        await service.updateAffiliatePayouts({ id: payoutId, destination: patch(toPayeeDestination(profile as never)) as never })
+
+        const writes: unknown[] = []
+        const original = service.updateAffiliatePayouts.bind(service)
+        const spy = jest.spyOn(service, "updateAffiliatePayouts").mockImplementation(async (...args: any[]) => {
+          writes.push(args[0])
+          return (original as any)(...args)
+        })
+        let res: HttpResult
+        try {
+          res = await approve(payoutId)
+        } finally {
+          spy.mockRestore()
+        }
+        expect(writes).toEqual([])
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("XENDIT_PAYOUT_REJECTED")
+        expect(res.data.message).toContain("invalid_request")
+        expectNoPii(res.data)
+
+        const row = await payoutRow(payoutId)
+        expect(row.status).toBe("requested")
+        expect(row.approved_by).toBeNull()
+        expect(row.xendit_payout_id).toBeNull()
+        expect((await getMock().stats()).total_creates).toBe(0)
       })
 
       it("AC-427 destination PromptPay เดิม สุทธิ ฿1,000,000 → 400 ABOVE_MAXIMUM 700000 (ไม่มีเพดาน 2,000,000) คง requested ไม่เรียก Xendit", async () => {

@@ -127,8 +127,13 @@ const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 /**
  * spec 13 กฎ 10: recipient ของ Xendit จาก snapshot — คำนำหน้า "แขวง"/"เขต" เมื่อจังหวัด = กรุงเทพมหานคร ไม่งั้น "ตำบล"/"อำเภอ" (ต่อกันไม่มีช่องว่าง)
  * ไม่มี recipient / ชนิดอื่น / city หรือ street_line_1 ว่าง → invalid_request (ข้อความไม่มีค่าของผู้รับ — กฎ 17)
+ * export ให้ validateApprovableWithdrawal ตรวจ snapshot ใต้ lock ก่อน mark processing ด้วยกฎเดียวกัน (review #915 — บทเรียน #813)
+ *
+ * **invariant**: การเติมคำนำหน้า/trim/ตัดชื่อที่นี่เป็นส่วนของ body ที่ส่งด้วย idempotency-key = payout.id — ห้ามเปลี่ยนผลของ snapshot เดิม
+ * payout ที่ค้าง `processing` (ส่งซ้ำ/resend — spec 12 กฎ 11, 16b) จะได้ body ต่างจากครั้งแรก → Xendit ตอบ 409 (idempotency key ซ้ำแต่ body ต่าง —
+ * กฎ 24a หยุดส่งซ้ำ + alert) ถ้าจำเป็นต้องเปลี่ยน ให้ทำผ่าน ADR พร้อมแผนจัดการ payout ที่ค้างก่อน
  */
-const recipientOf = (destination: XenditPayoutDestination) => {
+export const recipientOf = (destination: XenditPayoutDestination) => {
   const recipient = destination.recipient as Partial<XenditPayoutRecipient> | undefined
   if (!recipient || recipient.type !== "INDIVIDUAL") {
     throw invalid("recipient is required")

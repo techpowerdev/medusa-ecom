@@ -323,7 +323,7 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
   + แถวเอกสารปลอมใน DB (file id ปลอม — ไม่ต้องมีที่เก็บไฟล์จริง จึงไม่รอ KYC-4b) + `verified` แทนการตั้ง `payout_info`; unit เดิมที่แตะ `payout_info` ของทางถอนผ่านด้วยค่าจาก profile
   (`payout-info.unit.spec.ts`, `approve-affiliate-withdrawal.unit.spec.ts`, `affiliate-withdrawal.unit.spec.ts`) ·
   **ส่วน KYC-5b**: integration ที่เหลือซึ่งตั้ง `payout_info` เพื่อเตรียมถอน — `affiliate-withdrawal-reject`, `affiliate-settings` (`:163`, `:191` assert `payout_ready: true`), `affiliate-withdrawal-model`
-  (เฉพาะ setup — เคส validator `payout_info` คงไว้จน KYC-10b), `xendit-payout-conflict-guard`, `xendit-payout-reconcile`, `xendit-payout-webhook` — ใช้ helper และผ่านโดยค่าที่คาดเดิม
+  (เฉพาะ setup — เคส validator `payout_info` คงไว้จน KYC-10b), `xendit-payout-conflict-guard`, `xendit-payout-reconcile`, `xendit-payout-webhook` — ใช้ helper และผ่านโดยค่าที่คาดเดิม; (review #915) approve ที่ `destination` ธนาคารไม่มี/ไม่ครบ `recipient` (กฎ 10) → 400 `XENDIT_PAYOUT_REJECTED` (invalid_request) ใต้ lock ก่อนเขียน ไม่เรียก Xendit (unit `approve-affiliate-withdrawal.unit.spec.ts` + integration `affiliate-withdrawal-approve.spec.ts`)
 - AC-431 (KYC-5c, spec 12 กฎ 42) e2e helper `apps/storefront/e2e/support/affiliate-payee.ts` สร้าง profile ครบผ่าน API ของ portal (`POST /affiliate/me/payee` + อัปเอกสารสังเคราะห์) แล้ว verify
   (DB ตรงจนกว่า KYC-7b1 → แทนด้วย admin API ใน KYC-7b1); e2e `xp-8b-payout-approve.spec.ts`, `xp-9-portal-withdraw.spec.ts` ใช้ helper แทนการตั้ง `payout_info` และผ่าน;
   ข้อมูลในภาพ/ข้อความ step ไม่มีเลขบัญชีเต็ม

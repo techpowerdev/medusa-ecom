@@ -31,7 +31,7 @@ import { EmailTemplates } from "../../modules/resend/templates"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import type { XenditPayoutError } from "../../modules/xendit-payout/errors"
 import { XENDIT_TH_MAXIMUM_NET } from "../../modules/xendit-payout/limits"
-import type { XenditPayoutDestination } from "../../modules/xendit-payout/request"
+import { recipientOf, type XenditPayoutDestination } from "../../modules/xendit-payout/request"
 import type XenditPayoutModuleService from "../../modules/xendit-payout/service"
 import { getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
 import { retrievePayeeProfile, withdrawalLockKey } from "./affiliate-withdrawal"
@@ -56,6 +56,16 @@ export { payoutPaidLockKey }
 export const XENDIT_PAYOUT_LOCK_TTL_S = 90
 
 const invalid = (code: string, message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message, code)
+
+/** recipientOf โยน invalid_request (XenditPayoutError) เมื่อส่งไม่ได้ — ที่นี่ต้องการแค่ผลว่าผ่านหรือไม่ */
+const hasSendableRecipient = (destination: XenditPayoutDestination) => {
+  try {
+    recipientOf(destination)
+    return true
+  } catch {
+    return false
+  }
+}
 
 type MarkProcessingInput = ApproveAffiliateWithdrawalInput & { destination: XenditPayoutDestination | null }
 
@@ -103,8 +113,9 @@ export async function validateApprovableWithdrawal(
   }
   // กฎ 41b, 41g: ส่งได้เฉพาะบัญชีธนาคาร — snapshot PromptPay เดิมปฏิเสธตรงนี้ใต้ lock ก่อนเขียนใดๆ (ไม่ mark processing แล้วค่อย
   // compensate — บทเรียน #813) ด้วย code/ข้อความเดียวกับที่ toXenditPayoutRequest ปฏิเสธ (invalid_request); ไม่เรียก Xendit
-  const snapshot = payout.destination as { account_type?: unknown } | null
-  if (snapshot && snapshot.account_type !== "BANK_ACCOUNT") {
+  // spec 13 กฎ 10 (review #915): snapshot ธนาคารที่ไม่มี recipient (ก่อน KYC-5a) หรือ recipient ไม่ครบ → ปฏิเสธเหมือนกัน ด้วย recipientOf ตัวเดียวกับ request
+  const snapshot = payout.destination as XenditPayoutDestination | null
+  if (snapshot && (snapshot.account_type !== "BANK_ACCOUNT" || !hasSendableRecipient(snapshot))) {
     throw invalid(XENDIT_PAYOUT_REJECTED, `${XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX}invalid_request`)
   }
   return new StepResponse<MarkProcessingInput>({ ...input, destination })

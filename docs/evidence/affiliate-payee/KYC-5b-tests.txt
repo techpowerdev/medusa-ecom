@@ -214,3 +214,49 @@ xendit-payout-webhook.spec.ts: Tests:       20 passed, 20 total
 
 ## lint + typecheck
 pnpm lint && pnpm typecheck → ผ่าน (0 errors; warning เดิมของ storefront)
+
+## review #915 nit 1 — validateApprovableWithdrawal ปฏิเสธ snapshot ธนาคารที่ไม่มี/ไม่ครบ recipient ก่อน mark processing (XENDIT_PAYOUT_REJECTED invalid_request)
+### Red (ก่อนแก้ approve-affiliate-withdrawal.ts)
+unit approve-affiliate-withdrawal.unit.spec.ts: Tests:       5 failed, 21 passed, 26 total
+  ✕ AC-421 destination ธนาคาร ไม่มี recipient (snapshot ก่อน KYC-5a) → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile (1 ms)
+  ✕ AC-421 destination ธนาคาร recipient.type ไม่ใช่ INDIVIDUAL → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+  ✕ AC-421 destination ธนาคาร address.city ว่าง → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile (1 ms)
+  ✕ AC-421 destination ธนาคาร address.street_line_1 ว่าง → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+  ✕ AC-421 destination ธนาคาร given_name ว่าง → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+integration affiliate-withdrawal-approve.spec.ts: Tests:       2 failed, 19 passed, 21 total  (สาเหตุ: writes ไม่ว่าง — mark processing แล้วค่อย compensate)
+  ✕ AC-421 destination ธนาคาร ไม่มี recipient (snapshot ก่อน KYC-5a) → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout ไม่เรียก Xendit (532 ms)
+  ✕ AC-421 destination ธนาคาร recipient.address.city ว่าง → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout ไม่เรียก Xendit (335 ms)
+### Green
+unit approve-affiliate-withdrawal.unit.spec.ts: Tests:       26 passed, 26 total
+  ✓ AC-421 destination ธนาคาร ไม่มี recipient (snapshot ก่อน KYC-5a) → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+  ✓ AC-421 destination ธนาคาร recipient.type ไม่ใช่ INDIVIDUAL → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+  ✓ AC-421 destination ธนาคาร address.city ว่าง → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+  ✓ AC-421 destination ธนาคาร address.street_line_1 ว่าง → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+  ✓ AC-421 destination ธนาคาร given_name ว่าง → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+integration affiliate-withdrawal-approve.spec.ts: Tests:       21 passed, 21 total
+  ✓ AC-421 requested + profile ครบ verified → ปลายทางจาก profile แบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม (401 ms)
+  ✓ AC-421 profile ไม่ verified / bank_code ถูกถอด → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม (378 ms)
+  ✓ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview (213 ms)
+  ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (251 ms)
+  ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (258 ms)
+  ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1836 ms)
+  ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1212 ms)
+  ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (242 ms)
+  ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (269 ms)
+  ✓ ไม่มี token admin → 401 (225 ms)
+  ✓ AC-427 destination PromptPay เดิม → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout เลย ไม่เรียก Xendit; reject ได้ (302 ms)
+  ✓ AC-421 destination ธนาคาร ไม่มี recipient (snapshot ก่อน KYC-5a) → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout ไม่เรียก Xendit (213 ms)
+  ✓ AC-421 destination ธนาคาร recipient.address.city ว่าง → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout ไม่เรียก Xendit (209 ms)
+  ✓ AC-427 destination PromptPay เดิม สุทธิ ฿1,000,000 → 400 ABOVE_MAXIMUM 700000 (ไม่มีเพดาน 2,000,000) คง requested ไม่เรียก Xendit (218 ms)
+  ✓ AC-421 profile กลับเป็น pending_review (ไม่มี destination) → approve 400 AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เขียน ไม่เรียก Xendit (215 ms)
+  ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (217 ms)
+  ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (209 ms)
+  ✓ AC-380/AC-421: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ profile แล้ว destination_preview = null (AC-409) และ approve ใหม่ → body เท่าครั้งแรกทุกตัวอักษร (245 ms)
+  ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (234 ms)
+  ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1740 ms)
+  ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (211 ms)
+รันซ้ำหลังแก้ xendit-payout-conflict-guard.spec.ts: Tests:       10 passed, 10 total
+รันซ้ำหลังแก้ xendit-payout-reconcile.spec.ts: Tests:       26 passed, 26 total
+รันซ้ำหลังแก้ xendit-payout-webhook.spec.ts: Tests:       20 passed, 20 total
+pnpm --filter backend test:unit: Test Suites 183 passed, Tests 3799 passed
+pnpm lint && pnpm typecheck → ผ่าน
