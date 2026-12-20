@@ -4,6 +4,7 @@ NOTICE — ข้อมูลของบุคคลที่สามที่
 ------------------------------------------------
 ใช้ผ่าน npm package @geothai/core (ดู docs/decisions/ADR-053-thai-address-dataset.md)
 ใน apps/backend (ตรวจที่อยู่ตอนบันทึก) และ apps/storefront (ค้นที่อยู่ในฟอร์ม)
+เวอร์ชันข้อมูล: @geothai/core 5.0.1 — dataVersion 2026.12.7 (แก้ทุกครั้งที่ bump — docs/ops/production.md หัวข้อ "bump `@geothai/core`")
 
 Data: GeoThai — GeoThai/data, <https://github.com/GeoThai/data>
 Copyright (c) 2026 Pongsakorn Thipayanate.

@@ -34,21 +34,90 @@
 (managed service มักจำกัด ~100 ต่อ instance เล็ก) — เช่น 2 server + 1 worker × 20 = 60
 
 ## ไฟล์ (S3) และ CDN
-ตั้ง `S3_BUCKET` → File Module ใช้ `@medusajs/medusa/file-s3` (provider id `s3`) แทน `file-local`
-ต้องตั้ง `S3_REGION`, `S3_FILE_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` และ `S3_ENDPOINT`
-(สำหรับ storage ที่รองรับ S3 เจ้าอื่น) ไม่ตั้ง `S3_BUCKET` = `file-local` (dev/CI ไม่ต้องมี credentials)
-หมายเหตุ: `file-local` เก็บไฟล์ใน container — ใช้กับหลาย replica ไม่ได้ prod ต้องใช้ S3
+ไฟล์บน production อยู่ที่ **Cloudflare R2 สอง bucket** ผ่าน File Module provider ของเรา `r2-file` (`src/modules/r2-file/` — spec 13 กฎ 17, ADR-052 D1)
+ตั้ง `S3_BUCKET` → `src/lib/infra-modules.ts` ลงทะเบียน `r2-file` เป็น provider เดียวของ File Module (ไม่ใช้ `file-s3` ของ Medusa แล้ว — R2 ไม่รองรับ object ACL)
+- `access: "public"` (รูปสินค้าจาก `/admin/uploads`) → bucket public (`S3_BUCKET`) URL = `S3_FILE_URL` + key, `Cache-Control: public, max-age=31536000` + ulid ท้าย key (ไฟล์ใหม่ = URL ใหม่ ไม่ต้อง invalidate)
+- private/ไม่ระบุ (เอกสาร KYC, export/import CSV ของ core) → bucket private (`KYC_S3_BUCKET`) key ขึ้นต้น `private/`, `Cache-Control: private, no-store`,
+  **ไม่มี URL สาธารณะ** — ดาวน์โหลดด้วย presigned GET อายุสั้น (1 ชม.); เอกสาร KYC อ่านผ่าน route ของแอดมินที่ authenticate แล้วเท่านั้น
 
-CDN หน้าไฟล์:
-1. สร้าง CDN (เช่น CloudFront) ที่มี origin เป็น bucket แล้วตั้ง `S3_FILE_URL=https://<โดเมน CDN>`
-   Medusa สร้าง URL ของไฟล์จาก `file_url` จึงได้ URL ผ่าน CDN ทันที
-2. provider ตั้ง `Cache-Control: public, max-age=31536000` ให้ทุก object และต่อท้าย key ด้วย ulid (ไฟล์ใหม่ = URL ใหม่) → cache ได้ยาวโดยไม่ต้อง invalidate
-3. ถ้า bucket ปิด ACL (Object Ownership = Bucket owner enforced) ให้ CDN อ่านผ่าน origin access control
-   (การตั้ง option `acl: false` ของ provider ยังไม่ได้ทำ — เสนอเป็น task ใหม่เมื่อเลือก provider จริง)
+| env (backend server + worker) | ค่า prod |
+|---|---|
+| `S3_BUCKET` | ชื่อ bucket public (รูปสินค้า) — production ไม่ตั้ง → `check:go-live` FAIL |
+| `S3_FILE_URL` | `https://<custom domain ของ bucket public>` (เช่น `https://assets.example.com`) ไม่มี `/` ท้าย |
+| `S3_ENDPOINT` | `https://<account_id>.r2.cloudflarestorage.com` (S3 API ของบัญชี R2) |
+| `S3_REGION` | `auto` |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | credential ของ R2 API token (หัวข้อ "token ของ R2") |
+| `KYC_S3_BUCKET` | ชื่อ bucket private — ตั้ง `S3_BUCKET` แต่ไม่ตั้ง (หรือตั้งเป็นชื่อเดียวกับ `S3_BUCKET`) → บูตไม่ขึ้นทุก env (`checkBootEnv`) |
+| `KYC_S3_ACCESS_KEY_ID` / `KYC_S3_SECRET_ACCESS_KEY` | ไม่บังคับ — ว่าง = ใช้ credential ของ `S3_*` (token เดียวสองสิทธิ์); ตั้ง = token แยกของ bucket private |
 
-CDN หน้า storefront: วาง CDN หน้า Next.js โดยเคารพ `Cache-Control` ที่ Next.js ส่ง (ISR/`revalidateTag`
-ตามค่าเริ่มต้นของ starter) ห้าม cache path ที่มี cookie ของ customer (`/account`, `/cart`, `/checkout`)
-storefront ตั้ง `images.unoptimized: true` อยู่แล้ว จึงโหลดรูปจากโดเมน CDN ได้โดยไม่ต้องเพิ่ม `remotePatterns`
+ค่าทั้งหมดมาจาก secret manager (`docker-compose.prod.yml` ส่ง `S3_*` + `KYC_S3_*` ให้ migrate/server/worker) ห้ามลง repo/ticket
+
+### สร้าง bucket บน R2
+1. Cloudflare dashboard → R2 → Create bucket สองตัว (location เดียวกัน): bucket public (เช่น `shop-assets`) และ bucket private (เช่น `shop-private`)
+2. bucket public: Settings → Custom Domains → เชื่อม custom domain (เช่น `assets.example.com`) แล้วตั้ง `S3_FILE_URL` เป็นโดเมนนั้น — Cloudflare เป็น CDN ให้เอง
+   (ไม่ใช้ r2.dev ใน prod — r2.dev มี rate limit และไม่ผ่าน cache ของ Cloudflare)
+3. bucket private (`KYC_S3_BUCKET`): **ห้ามเปิด public access ทุกรูปแบบ** — ห้ามเปิด r2.dev (Public Development URL ต้องเป็น Disabled), ห้ามเชื่อม custom domain และห้ามเปิด public access ของ bucket; เข้าถึงได้ด้วย S3 API ที่มีลายเซ็นเท่านั้น
+4. ตั้ง CORS ของ bucket private (หัวข้อถัดไป) — bucket public ไม่ต้องตั้ง CORS (browser โหลดรูปด้วย `<img>`)
+
+### CORS ของ bucket private
+import CSV ของ dashboard (`/admin/products/import`) ขอ presigned URL จาก `/admin/uploads/presigned-urls` แล้ว **browser ของแอดมิน `PUT` ไฟล์ตรงไปที่ R2**
+(ไม่มี access → ไป bucket private) → bucket private ต้องตั้ง CORS ให้ origin ของ admin (= โดเมนของ backend ที่เสิร์ฟ `/app`) `PUT` ได้ ไม่งั้น import สินค้าใน prod ล้มด้วย CORS
+R2 → bucket private → Settings → CORS Policy:
+```json
+[
+  {
+    "AllowedOrigins": ["https://api.example.com"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+แทน `https://api.example.com` ด้วยโดเมนจริงของ backend/admin (ไม่มี `/` ท้าย, ห้ามใช้ `*`) — ไม่เปิด `GET` (ดาวน์โหลด export ใช้ presigned GET แบบเปิดลิงก์ ไม่ผ่าน CORS)
+และไม่เปิด origin ของ storefront (affiliate อัปเอกสารผ่าน server action → backend ไม่อัปตรงจาก browser — ADR-052 D2)
+
+### token ของ R2
+R2 → Manage R2 API Tokens → Create API token สิทธิ์ **Object Read & Write** และจำกัดเฉพาะ bucket (Apply to specific buckets only) — ห้ามใช้ token ระดับบัญชี (Admin Read & Write)
+เลือกได้สองทาง (ADR-052 D1):
+- **token เดียว**สองสิทธิ์: จำกัดเฉพาะ bucket public + bucket private → ตั้งแค่ `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` (ไม่ตั้ง `KYC_S3_*` ของ credential)
+- token **แยก**: token แรกจำกัดเฉพาะ bucket public → `S3_*`; token ที่สองจำกัดเฉพาะ bucket private → `KYC_S3_ACCESS_KEY_ID`/`KYC_S3_SECRET_ACCESS_KEY` (หลุดหนึ่งตัวไม่เห็นอีก bucket)
+
+### dev/CI และ image production
+- ไม่ตั้ง `S3_BUCKET` (dev/CI) → `@medusajs/medusa/file-local`: รูป public อยู่ `static/`, ไฟล์ private อยู่ `private-uploads/` ของ backend (นอก `static`, อยู่ใน `.gitignore`)
+- dev: ลิงก์ดาวน์โหลด export CSV ในหน้า admin ได้ 404 (file-local ให้ URL `http://localhost:9000/static/private-…` แต่ไฟล์อยู่ `apps/backend/private-uploads/` — กฎ 17f) → เปิดไฟล์ชื่อเดียวกับท้าย URL จาก `apps/backend/private-uploads/` ตรง ๆ; prod ใช้ presigned GET ของ R2 จึงไม่เกิด
+- image production รันด้วย `USER node` และ `/app` เป็นของ root → `file-local` สร้างโฟลเดอร์ `static`/`private-uploads` ไม่ได้ (อัปโหลดล้ม) — production ต้องตั้ง `S3_BUCKET` + `KYC_S3_BUCKET` เสมอ (`check:go-live` FAIL เมื่อไม่ตั้ง `S3_BUCKET`)
+  และ `file-local` เก็บไฟล์ใน container ใช้กับหลาย replica ไม่ได้อยู่แล้ว
+
+## Reverse proxy และ Cloudflare (spec 13)
+### เพดาน body (ADR-052 D2)
+Medusa parse body ของ route อัปโหลดเอกสาร (รับ 14 MB) **ก่อน** authenticate → กันที่ reverse proxy/load balancer หน้า server ไม่ให้ request ที่ไม่ใช่ path นี้ส่ง body ใหญ่:
+- หน้า backend: เพดาน 1 MB ทุก path ยกเว้น `/affiliate/me/payee/documents/*` (14 MB = ไฟล์ 10 MB หลัง base64 + เผื่อ) และ `POST /admin/uploads` **path ตรงตัว** (10 MB — อัปรูปสินค้าของแอดมิน:
+  Medusa authorize ก่อนแล้ว multer อ่าน multipart ลง memory; ADR-052 ภาคผนวก 2026-12-20) — `/admin/uploads/presigned-urls` (JSON เล็ก) และ path ย่อยอื่นของ `/admin/uploads/` ยังเพดาน 1 MB
+  ตัวอย่าง nginx (`location =` = ตรงตัว ไม่รวม path ย่อย; Cloudflare plan Free/Pro รับ body ได้ 100 MB จึงไม่ต้องตั้งเพิ่ม):
+  ```nginx
+  server {
+    client_max_body_size 1m;
+    location / { proxy_pass http://medusa_server; }
+    location /affiliate/me/payee/documents/ { client_max_body_size 14m; proxy_pass http://medusa_server; }
+    location = /admin/uploads { client_max_body_size 10m; proxy_pass http://medusa_server; }
+  }
+  ```
+- หน้า storefront: เพดาน 1 MB ทุก path ยกเว้นหน้าสมัคร `/<countryCode>/affiliate/register` และหน้าโปรไฟล์ `/<countryCode>/affiliate/profile` ของ portal (11 MB) — server action ของ Next POST ไปที่ path ของหน้า
+  และ `next.config` ตั้งเพดาน server action 11 MB ซึ่งมีผลกับทุก action
+- เพดานจริงของไฟล์ตัดสินที่ backend (10,485,760 ไบต์หลัง decode); proxy ที่ตัด body ตอบ 413 ก่อนถึงแอป
+
+### cache ของ `/_next/static` (ADR-053)
+- **ห้าม CDN/reverse proxy ทับ `Cache-Control` ของ `/_next/static/*`** — Next ตั้ง `public, max-age=31536000, immutable` ให้ chunk ที่มี content hash (รวม chunk ข้อมูลที่อยู่ ~117 KB gzip) จึงดาวน์โหลดครั้งเดียวต่อเวอร์ชัน; Cloudflare ใช้ Browser Cache TTL = Respect Existing Headers และห้ามมี Cache Rule/`add_header`/`expires` ที่ตั้ง TTL ของ path นี้เอง
+- CDN หน้า storefront เคารพ `Cache-Control` ที่ Next.js ส่ง (ISR/`revalidateTag` ตามค่าเริ่มต้นของ starter) ห้าม cache path ที่มี cookie ของ customer (`/account`, `/cart`, `/checkout`) และ portal (`/affiliate`)
+- storefront ตั้ง `images.unoptimized: true` อยู่แล้ว จึงโหลดรูปจากโดเมน CDN ได้โดยไม่ต้องเพิ่ม `remotePatterns`
+
+### Cloudflare Proxied และ `CF-Connecting-IP` (spec 13 กฎ 16)
+- storefront production อยู่หลัง Cloudflare แบบ Proxied (เมฆสีส้ม) — `terms_ip` ของการยอมรับข้อตกลง affiliate อ่านจาก header `CF-Connecting-IP` เท่านั้น (ไม่ใช้ `x-forwarded-for`)
+- Cloudflare ตั้ง `CF-Connecting-IP` ทับค่าที่ client ส่ง **เฉพาะ request ที่ผ่าน Cloudflare** → origin ของ storefront ต้องรับ request ผ่าน Cloudflare เท่านั้น ไม่งั้นยิงตรงที่ IP ของ origin แล้วปลอม header ได้ — เลือกทางใดทางหนึ่ง:
+  1. Cloudflare Tunnel (named tunnel ผ่าน `cloudflared`) — origin ไม่เปิด port 80/443 สู่ internet เลย (แนะนำ)
+  2. firewall ของ origin allowlist เฉพาะช่วง IP ของ Cloudflare (<https://www.cloudflare.com/ips/>) บน port 80/443 และอัปเดตเมื่อ Cloudflare ประกาศช่วงใหม่
+  - ทางเสริม (ไม่บังคับ): เปิด Authenticated Origin Pulls (mTLS) ให้ origin รับเฉพาะ TLS ที่มี client certificate ของ Cloudflare
+- `terms_ip` เป็นหลักฐานประกอบ ไม่ใช้ตัดสินสิทธิ์ (ผู้เรียก API ตรงด้วย token ของตัวเองใส่ค่าใน body เองได้)
 
 ## Redis ของ event bus ขาด (OPS-8, ADR-012)
 smoke test: `tools/ops/smoke-redis-outage.sh` (AC-5 ของ spec 07) — บูต compose prod แบบแยก project, `docker pause`
@@ -275,6 +344,7 @@ owner ตั้งใน Xendit dashboard (บัญชีไทย, ตอน X
 - webhook ของ Payouts v3: URL `${BACKEND_URL}/hooks/xendit/payout` (เช่น `https://api.example.com/hooks/xendit/payout`) สมัครทุก event `v3_payout.*`
   (สถานะตัดสินจาก `GET /v3/payouts/{id}` ไม่ใช่ payload จึงรับได้ทุก event); ค่า token ยืนยัน webhook ของ dashboard → `XENDIT_WEBHOOK_TOKEN`
 - webhook ตอบ 200 = รับแล้ว (`ignored: true` = `reference_id` ไม่ใช่ payout ของเรา), 401 = token ไม่ตรง/ไม่ได้ตั้ง key, 503 = lock ไม่ว่าง/DB/Xendit ล่ม (Xendit ส่งซ้ำเอง)
+- webhook URL ต้องเป็นโดเมนจริงของเรา: Xendit ปฏิเสธ URL ชั่วคราวของ quick tunnel (`*.trycloudflare.com`) และ ngrok แม้ใน test mode → ทดสอบ XP-11/ในเครื่องให้ใช้ Cloudflare named tunnel (`cloudflared tunnel create` + DNS route บนโดเมนของเรา) หรือ staging ที่มีโดเมนจริง
 - ยอดคงเหลือ THB ในบัญชี Xendit ต้องพอทั้งยอดโอนและค่าธรรมเนียมของ Xendit — ไม่พอ = payout `failed` + alert `insufficient_balance`
 - ยืนยันใน XP-11 ก่อน merge `feature/xendit-payout` เข้า develop: อายุ idempotency key ของ Xendit ต้อง ≥ เพดานส่งซ้ำ `XENDIT_RESEND_WINDOW_MS` (1 ชม. ใน `resend-xendit-payout.ts`)
   ถ้าสั้นกว่า ลดค่านั้นก่อน merge (กฎ 16b) รวมถึงรหัสธนาคาร/`routing_type` และ field บังคับของ recipient (spec 12 XP-11)
@@ -444,6 +514,15 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
     รวมอายุ idempotency key ≥ 1 ชม.); ตั้ง env, webhook และค่าธรรมเนียมตามหัวข้อ "Xendit payout" (`check:go-live` ล้มเมื่อ key ไม่ขึ้นต้น `xnd_production_`, ขาด token,
     ตั้ง `XENDIT_API_BASE_URL` หรือยังไม่ตั้งค่าธรรมเนียม); แล้ว**โอนถอนจริง ฿500 1 รายการ**ด้วย live key: affiliate ทดสอบ (บัญชีของร้าน/ทีม) ขอถอน → Approve & transfer →
     เงินเข้าบัญชีปลายทางจริง และ webhook ถึง (`v3_payout.*` ใน Xendit dashboard ตอบ 200, payout เป็น `paid` โดยไม่ต้องรอ job) — บันทึกผลโดยไม่ใส่เลขบัญชี
+20. ไฟล์บน R2 (spec 13 กฎ 17, ADR-052 — หัวข้อ "ไฟล์ (S3) และ CDN"): ตั้ง `S3_*` และ `KYC_S3_BUCKET` (bucket private คนละตัวกับ `S3_BUCKET`) บน server/worker แล้ว `check:go-live` ผ่าน
+    (FAIL เมื่อไม่ตั้ง `S3_BUCKET`); ตรวจด้วยมือว่า bucket private เปิดจาก URL สาธารณะไม่ได้: R2 → bucket private → Settings แสดง r2.dev = Disabled และไม่มี Custom Domain;
+    export สินค้าในหน้า admin → ลิงก์ดาวน์โหลดเป็น presigned URL ของ `r2.cloudflarestorage.com` (ไม่ขึ้นต้นด้วย `S3_FILE_URL`) และเปิดได้, ตัด query string (ลายเซ็น) ออกแล้วเปิดซ้ำ → ต้องได้ 400/403;
+    `<S3_FILE_URL>/private/<key เดียวกัน>` → ต้องได้ 404; import CSV สินค้า 1 ไฟล์ผ่าน (CORS ของ bucket private ถูก); อัปรูปสินค้า → URL ขึ้นต้นด้วย `S3_FILE_URL` และเปิดได้
+21. reverse proxy (หัวข้อ "Reverse proxy และ Cloudflare (spec 13)"): POST body 2 MB ไป path อื่นของ backend → 413; ไป `/affiliate/me/payee/documents/*` และ `POST /admin/uploads` ไม่ถูกตัดที่ proxy (ไม่มี auth → ได้ 401 — ไม่ใช่ 413);
+    POST body 2 MB ไป `/admin/uploads/presigned-urls` → 413 (ข้อยกเว้นเป็น path ตรงตัวเท่านั้น);
+    POST body 2 MB ไปหน้าอื่นของ storefront → 413 แต่หน้าสมัคร/โปรไฟล์ของ portal ไม่ถูกตัด; `/_next/static/*` ไม่ถูกทับ: `curl -sI https://<storefront>/_next/static/chunks/<ไฟล์ใดก็ได้>.js` → `Cache-Control: public, max-age=31536000, immutable`
+22. storefront รับ request ผ่าน Cloudflare เท่านั้น (spec 13 กฎ 16 — `CF-Connecting-IP`): DNS ของโดเมนหน้าร้านเป็น Proxied และยิงตรงที่ origin ไม่ได้ —
+    `curl --resolve <โดเมนหน้าร้าน>:443:<IP ของ origin> -H "CF-Connecting-IP: 203.0.113.9" https://<โดเมนหน้าร้าน>/th` ต้อง timeout/ถูกปฏิเสธ (Tunnel: origin ไม่มี port สาธารณะ; allowlist: IP ที่ไม่ใช่ Cloudflare ถูก firewall ตัด)
 
 ## หลัง go-live
 - widget `order-refund-blocked` (PAY-10) ขึ้นบนสุดของหน้า order ผ่าน system default layout ของ zone `order.details` (migration script
@@ -546,6 +625,31 @@ schedule/retry/timeout ของ workflow จะซ้ำหรือหาย
   (มีผลเฉพาะที่รันแบบ production ซึ่งใช้ Redis — `medusa develop` และ jest ใช้ module in-memory ตามหัวข้อ "Redis modules")
 - ค้น job ใน BullMQ ด้วยมือ (เช่น `redis-cli`): ตั้งแต่ 2.23.x `jobId` ที่มี `:` ถูกเก็บเป็น `|` เช่น `retry:<workflow>:<transaction>:…` → `retry|<workflow>|<transaction>|…`
 - Redis ที่ใช้ TLS: `REDIS_URL` ต้องเป็น `rediss://` (หัวข้อ "Redis modules")
+
+## bump `@geothai/core` (spec 13 กฎ 23)
+ข้อมูลที่อยู่ไทย (ตำบล/อำเภอ/จังหวัด/รหัสไปรษณีย์) มาจาก `@geothai/core` (ADR-053) — backend ใช้ตรวจตอนบันทึก, storefront ใช้ค้นในฟอร์ม; ใช้ทุกครั้งที่ bump package นี้
+1. pin เวอร์ชันตรงตัวเดียวกันใน `apps/backend/package.json` และ `apps/storefront/package.json` แล้ว bump พร้อมกันใน PR เดียว (unit static ตรวจว่าเท่ากัน — สองฝั่งต่างกัน = ผลค้นกับผลตรวจไม่ตรงกัน)
+2. รัน `python3 -I tools/thai-address/compare-dataset.py <dataset เดิม> <dataset ใหม่>` (รับ path ของ dataset สองชุดเป็น argument ไม่ดาวน์โหลดเอง — script ย้ายจาก scratchpad ใน task KYC-11
+   ซึ่งต้องทำใน PR ที่ bump ครั้งแรก) แล้วแนบผลสรุปใน PR: จำนวนตำบล, แถวที่หาย, รหัสไปรษณีย์ที่เปลี่ยน
+3. แก้บรรทัด dataVersion ใน `NOTICE` ที่ root ให้ตรงค่า `dataVersion` ที่ export จาก `@geothai/core` เวอร์ชันใหม่ (unit static ตรวจว่า `NOTICE` ตรงกับ package ที่ติดตั้ง) และตรวจ NOTICE ของ package ว่าแหล่งข้อมูล/license ไม่เปลี่ยน
+4. หลัง deploy (backend ก่อนตามหัวข้อ "ลำดับ release") หา profile ที่ชุดที่อยู่ไม่อยู่ใน dataset ใหม่ — ที่อยู่ที่บันทึกแล้วยังใช้ได้ตามเดิม (ไม่ตรวจซ้ำ — กฎ 4; `missing` ไม่มี `address`
+   และสถานะการตรวจไม่เปลี่ยน) งานนี้มีไว้ให้แอดมินแจ้ง affiliate ถ้าต้องแก้ที่อยู่ให้ตรงชื่อใหม่ (ทำผ่านหน้าโปรไฟล์ของ affiliate เอง — แอดมินแก้แทนไม่ได้):
+   (ก) ชุดที่อยู่ที่ใช้อยู่ (เฉพาะ 4 ช่องของพื้นที่ ไม่มีชื่อ/บ้านเลขที่/เบอร์):
+   ```sql
+   SELECT DISTINCT subdistrict, district, province, postal_code
+   FROM affiliate_payee_profile
+   WHERE address_manual = false AND deleted_at IS NULL;
+   ```
+   (ข) ตรวจแต่ละชุดด้วย `isValidThaiAddress` ของ wrapper backend (`src/modules/affiliate/utils/thai-address.ts` — ตัวเดียวกับที่ใช้ตอนบันทึก) ด้วย script ของ KYC-11 ใน container ของ backend
+   — script รายงานเฉพาะ affiliate id ของ profile ที่ชุดไม่ผ่าน ห้ามพิมพ์ชื่อ/ที่อยู่ลง log/ticket
+   (ค) script หา affiliate id ของชุดที่ไม่ผ่านด้วย:
+   ```sql
+   SELECT affiliate_id
+   FROM affiliate_payee_profile
+   WHERE address_manual = false AND deleted_at IS NULL
+     AND (subdistrict, district, province, postal_code) IN (('<ตำบล>', '<อำเภอ>', '<จังหวัด>', '<รหัส>'));
+   ```
+   (ง) แอดมินแจ้ง affiliate ตาม affiliate id ที่ได้; profile ที่ `address_manual = true` ไม่เกี่ยว (ไม่ได้ตรวจกับ dataset)
 
 ## เงินถูกตัดแต่ไม่มี order (ADR-015)
 ที่มา: Medusa 2.22.1 ลบ payment session ได้แม้ PaymentIntent (PI) `succeeded` แล้ว (ADR-015, spec 06 กฎข้อ 7) guard บน

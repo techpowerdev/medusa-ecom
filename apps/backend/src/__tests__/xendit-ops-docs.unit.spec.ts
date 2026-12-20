@@ -389,7 +389,7 @@ describe("AC-389 go-live (กฎ 20, 21)", () => {
     for (const word of ["฿500", "webhook", "check:go-live", "Xendit payout", "XP-11"]) {
       expect(has(item, word)).toBe(yes(word))
     }
-    expect(items.indexOf(item)).toBe(items.length - 1)
+    // KYC-8 (spec 13 AC-426) ต่อข้อ 20+ หลังข้อนี้ — ข้อ 19 ยังเป็น Xendit ต่อจาก LINE
     expect(items.find((i) => i.startsWith("18. "))).toContain("LINE Login")
   })
 
@@ -441,5 +441,187 @@ describe("AC-399 หัวข้อ Xendit: ttl ของ lock และเพ�
     const line = env.split(/\r?\n/).find((l) => l.includes("`XENDIT_HTTP_TIMEOUT_MS`")) ?? ""
     expect(has(line, String(XENDIT_HTTP_TIMEOUT_MAX_MS))).toBe(yes(String(XENDIT_HTTP_TIMEOUT_MAX_MS)))
     expect(/เพดาน|ไม่เกิน/.test(line)).toBe(true)
+  })
+})
+
+// KYC-8 (docs/spec/13-affiliate-payee-profile.md AC-426; กฎ 16, 17, 23c; ADR-052 D1/D2, ADR-053): เอกสาร ops ของ R2 สอง bucket,
+// reverse proxy/Cloudflare และ runbook bump @geothai/core — ชื่อ env/identifier อ่านจากโค้ดจริง
+describe("AC-426 ไฟล์ (S3) และ CDN: R2 สอง bucket (กฎ 17)", () => {
+  const files = section(doc, "ไฟล์ (S3) และ CDN")
+  const infra = read("apps/backend/src/lib/infra-modules.ts")
+  const envNames = [...new Set([...infra.matchAll(/env\.((?:KYC_)?S3_[A-Z_]+)/g)].map((m) => m[1]))]
+  const lines = files.split(/\r?\n/)
+
+  it("ชื่อ env ทุกตัวที่ infra-modules.ts อ่าน (S3_* + KYC_S3_*) อยู่ในหัวข้อและ .env.example", () => {
+    expect(envNames).toEqual(
+      expect.arrayContaining(["S3_BUCKET", "S3_FILE_URL", "S3_ENDPOINT", "S3_REGION", "KYC_S3_BUCKET", "KYC_S3_ACCESS_KEY_ID", "KYC_S3_SECRET_ACCESS_KEY"])
+    )
+    for (const name of envNames) {
+      expect(has(files, `\`${name}\``)).toBe(yes(`\`${name}\``))
+      expect(`${name}: ${new RegExp(`^#?\\s*${name}=`, "m").test(read("apps/backend/.env.example"))}`).toBe(`${name}: true`)
+    }
+  })
+
+  it("provider r2-file (identifier จากโค้ด) ไม่ใช้ file-s3", () => {
+    const identifier = read("apps/backend/src/modules/r2-file/service.ts").match(/static identifier = "([^"]+)"/)?.[1] ?? ""
+    expect(identifier).toBe("r2-file")
+    expect(files).toContain(`\`${identifier}\``)
+    expect(files).not.toContain("@medusajs/medusa/file-s3")
+    for (const line of lines.filter((l) => l.includes("file-s3"))) {
+      expect(line).toContain("ไม่ใช้")
+    }
+  })
+
+  it("bucket private: ห้ามเปิด r2.dev, custom domain และ public access", () => {
+    const rule = lines.find((l) => l.includes("`KYC_S3_BUCKET`") && l.includes("ห้าม")) ?? ""
+    for (const word of ["r2.dev", "custom domain", "public access"]) {
+      expect(has(rule, word)).toBe(yes(word))
+    }
+  })
+
+  it("CORS ของ bucket private: origin ของ admin (https, ไม่ใช่ *), method PUT อย่างเดียว, header content-type — สำหรับ import CSV ผ่าน presigned", () => {
+    const block = files.match(/```json\n([\s\S]*?)```/)?.[1] ?? "[]"
+    const rules = JSON.parse(block) as Array<Record<string, string[]>>
+    expect(rules).toHaveLength(1)
+    expect(rules[0].AllowedMethods).toEqual(["PUT"])
+    expect(rules[0].AllowedOrigins.length).toBeGreaterThan(0)
+    for (const origin of rules[0].AllowedOrigins) {
+      expect(origin).toMatch(/^https:\/\/[^*]+$/)
+    }
+    expect(rules[0].AllowedHeaders.map((h) => h.toLowerCase())).toContain("content-type")
+    for (const word of ["import CSV", "presigned", "CORS"]) {
+      expect(has(files, word)).toBe(yes(word))
+    }
+  })
+
+  it("token ของ R2: จำกัดเฉพาะ bucket, เลือก token เดียวสองสิทธิ์หรือแยก", () => {
+    for (const word of ["Object Read & Write", "เฉพาะ bucket", "token เดียว", "แยก"]) {
+      expect(has(files, word)).toBe(yes(word))
+    }
+  })
+
+  it("dev: ลิงก์ export CSV ของ file-local ได้ 404 — เปิดไฟล์จาก private-uploads/; prod image USER node ต้องตั้ง S3", () => {
+    const dev = lines.find((l) => l.includes("`apps/backend/private-uploads/`")) ?? ""
+    expect(dev).toContain("404")
+    const image = lines.find((l) => l.includes("`USER node`")) ?? ""
+    expect(image).toContain("`check:go-live`")
+  })
+
+  it("ไม่มีค่าที่ดูเหมือน account id/key จริง (hex ≥ 32 ตัว)", () => {
+    expect(files).not.toMatch(/[0-9a-f]{32,}/i)
+  })
+})
+
+describe("AC-426 reverse proxy และ Cloudflare (ADR-052 D2, กฎ 15, 16)", () => {
+  const proxy = section(doc, "Reverse proxy และ Cloudflare (spec 13)")
+  const lines = proxy.split(/\r?\n/)
+
+  it("เพดาน body ที่ reverse proxy: backend 1 MB ยกเว้น route อัปโหลดเอกสาร 14 MB; storefront 1 MB ยกเว้นหน้าสมัคร/โปรไฟล์ 11 MB", () => {
+    const backend = lines.find((l) => l.includes("`/affiliate/me/payee/documents/*`")) ?? ""
+    expect(backend).toContain("14 MB")
+    expect(backend).toContain("1 MB")
+    // ADR-052 ภาคผนวก (review #910): POST /admin/uploads path ตรงตัว 10 MB; presigned-urls ยัง 1 MB
+    const adminUploads = lines.find((l) => l.includes("`POST /admin/uploads` **path ตรงตัว**")) ?? ""
+    expect(adminUploads).toContain("10 MB")
+    expect(proxy).toMatch(/`\/admin\/uploads\/presigned-urls`[^\n]*1 MB/)
+    const nginx = proxy.match(/```nginx\n([\s\S]*?)```/)?.[1] ?? ""
+    for (const directive of [
+      "client_max_body_size 1m;",
+      "location /affiliate/me/payee/documents/ { client_max_body_size 14m;",
+      "location = /admin/uploads { client_max_body_size 10m;",
+    ]) {
+      expect(has(nginx, directive)).toBe(yes(directive))
+    }
+    expect(nginx).not.toMatch(/location \/admin\/uploads/)
+    const adr = read("docs/decisions/ADR-052-affiliate-kyc-documents-storage.md")
+    const appendix = adr.slice(adr.indexOf("## ภาคผนวก (2026-12-20, KYC-8 review #910)"))
+    expect(adr).toContain("## ภาคผนวก (2026-12-20, KYC-8 review #910)")
+    for (const word of ["`POST /admin/uploads`", "10 MB", "`/admin/uploads/presigned-urls`", "authorize"]) {
+      expect(has(appendix, word)).toBe(yes(word))
+    }
+    const storefront = lines.find((l) => l.includes("`/<countryCode>/affiliate/register`")) ?? ""
+    for (const word of ["`/<countryCode>/affiliate/profile`", "11 MB", "1 MB"]) {
+      expect(has(storefront, word)).toBe(yes(word))
+    }
+  })
+
+  it("ห้าม CDN/reverse proxy ทับ Cache-Control ของ /_next/static/* (immutable)", () => {
+    const rule = lines.find((l) => l.includes("`/_next/static/*`") && l.includes("ห้าม")) ?? ""
+    for (const word of ["`Cache-Control`", "immutable", "Respect Existing Headers"]) {
+      expect(has(rule, word)).toBe(yes(word))
+    }
+  })
+
+  it("storefront หลัง Cloudflare แบบ Proxied + origin รับเฉพาะ Cloudflare (Tunnel หรือ allowlist IP) ไม่งั้นปลอม CF-Connecting-IP ได้", () => {
+    const rule = lines.find((l) => l.includes("`CF-Connecting-IP`") && l.includes("Proxied")) ?? ""
+    expect(rule).not.toBe("")
+    for (const word of ["Cloudflare Tunnel", "allowlist", "ปลอม"]) {
+      expect(has(proxy, word)).toBe(yes(word))
+    }
+  })
+})
+
+describe("AC-426 Go-live checklist ของ KYC (กฎ 16, 17)", () => {
+  const items = section(doc, "Go-live checklist").split(/\r?\n(?=\d+\. )/)
+
+  it("ข้อ bucket private เปิดจาก URL สาธารณะไม่ได้ + check:go-live (S3_BUCKET)", () => {
+    const item = items.find((i) => i.includes("`KYC_S3_BUCKET`")) ?? ""
+    for (const word of ["r2.dev", "`S3_FILE_URL`", "`check:go-live`", "CORS"]) {
+      expect(has(item, word)).toBe(yes(word))
+    }
+  })
+
+  it("ข้อเพดาน body ของ reverse proxy และ cache ของ /_next/static", () => {
+    const item = items.find((i) => i.includes("`/affiliate/me/payee/documents/*`")) ?? ""
+    expect(item).toContain("`/_next/static/*`")
+    expect(item).toMatch(/`POST \/admin\/uploads` ไม่ถูกตัดที่ proxy \(ไม่มี auth → ได้ 401/)
+    expect(item).toMatch(/`\/admin\/uploads\/presigned-urls` → 413/)
+  })
+
+  it("ข้อยิงตรงที่ origin ของ storefront ไม่ได้ (CF-Connecting-IP)", () => {
+    const item = items.find((i) => i.includes("`CF-Connecting-IP`")) ?? ""
+    expect(item).toContain("ยิงตรงที่ origin")
+  })
+})
+
+describe("AC-426 runbook bump @geothai/core (กฎ 23)", () => {
+  const bump = section(doc, "bump `@geothai/core` (spec 13 กฎ 23)")
+  const notice = read("NOTICE")
+  const pinned = JSON.parse(read("apps/backend/package.json")).dependencies["@geothai/core"] as string
+
+  it("pin เวอร์ชันเดียวกันสอง app ใน PR เดียว + compare-dataset.py (KYC-11) + NOTICE", () => {
+    for (const word of ["`apps/backend/package.json`", "`apps/storefront/package.json`", "PR เดียว", "compare-dataset.py", "KYC-11", "`NOTICE`", "dataVersion"]) {
+      expect(has(bump, word)).toBe(yes(word))
+    }
+  })
+
+  it("SQL หา profile ที่ address_manual = false แบบไม่ดึง PII (รายงาน affiliate id เท่านั้น) + isValidThaiAddress", () => {
+    const blocks = [...bump.matchAll(/```sql\n([\s\S]*?)```/g)].map((m) => m[1])
+    expect(blocks.length).toBeGreaterThan(0)
+    const sql = blocks.join("\n")
+    expect(sql).toContain("FROM affiliate_payee_profile")
+    expect(sql).toContain("address_manual = false")
+    expect(sql).toContain("deleted_at IS NULL")
+    for (const pii of ["tax_id", "bank_account_number", "address_line", "first_name", "phone", "contact_email"]) {
+      expect(`${pii}: ${sql.includes(pii)}`).toBe(`${pii}: false`)
+    }
+    expect(bump).toContain("`isValidThaiAddress`")
+    expect(bump).toContain("affiliate id")
+  })
+
+  it("NOTICE ระบุเวอร์ชันที่ pin และ dataVersion ของ @geothai/core ที่ติดตั้งอยู่", async () => {
+    const { dataVersion } = await import("@geothai/core")
+    expect(dataVersion).toMatch(/^\d{4}\.\d+\.\d+$/)
+    expect(notice).toContain(`@geothai/core ${pinned} — dataVersion ${dataVersion}`)
+  })
+})
+
+describe("AC-426 webhook ของ Xendit ต้องเป็นโดเมนจริง", () => {
+  it("หัวข้อ Xendit dashboard: test mode ปฏิเสธ trycloudflare/ngrok — ใช้ named tunnel", () => {
+    const dashboard = section(doc, "Xendit dashboard")
+    const line = dashboard.split(/\r?\n/).find((l) => l.includes("trycloudflare")) ?? ""
+    for (const word of ["ngrok", "named tunnel", "test mode"]) {
+      expect(has(line, word)).toBe(yes(word))
+    }
   })
 })
