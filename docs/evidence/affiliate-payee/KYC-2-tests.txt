@@ -23,7 +23,7 @@ Tests:       2 failed, 2 total
 Test Suites: 1 failed, 1 total
 Tests:       1 failed, 1 total
 
-## Green — unit utils/__tests__/payee-profile.unit.spec.ts (verbose)
+## Green — unit utils/__tests__/payee-profile.unit.spec.ts (verbose, หลังแก้ตาม review #908)
 PASS src/modules/affiliate/utils/__tests__/payee-profile.unit.spec.ts
   normalizeThaiPhone (กฎ 2)
     ✓ มือถือรูปแบบที่รับ (#0) → รูป E.164 เดียวกัน (1 ms)
@@ -39,37 +39,41 @@ PASS src/modules/affiliate/utils/__tests__/payee-profile.unit.spec.ts
   normalizePayeeProfileInput (กฎ 1–5)
     ✓ ครบทุกช่อง → ค่าที่เก็บ (trim, เบอร์ +66, เลขบัญชีตัด -, account_type ค่าเริ่มต้น individual) (28 ms)
     ✓ tax_id ที่มี - และช่องว่าง ถูกตัดก่อนตรวจ
-    ✓ ที่อยู่: trim + NFC ก่อนตรวจกับ dataset และเก็บค่าที่ normalize แล้ว (1 ms)
+    ✓ ที่อยู่: trim ก่อนตรวจกับ dataset และเก็บค่าที่ trim แล้ว
+    ✓ ที่อยู่: ทุกช่องข้อความถูก NFC ก่อนตรวจ/เก็บ
     ✓ แก้บางช่อง (requireAll: false) → คืนเฉพาะช่องที่ส่ง
-    ✓ account_type business → AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED (กฎ 1)
+    ✓ account_type business → AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED (กฎ 1) (1 ms)
     ✓ account_type อื่น → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ ชื่อ 51 code point → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ นามสกุลมีตัวเลข → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
-    ✓ ชื่อมีเลขไทย → AFFILIATE_PAYEE_INVALID ระบุชื่อ field (1 ms)
+    ✓ ชื่อมีเลขไทย → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ ชื่อว่างหลัง trim → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
-    ✓ tax_id checksum ผิด → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ tax_id checksum ผิด → AFFILIATE_PAYEE_INVALID ระบุชื่อ field (1 ms)
     ✓ tax_id 12 หลัก → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ phone สั้น → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
-    ✓ phone +66 ตามด้วย 0 → AFFILIATE_PAYEE_INVALID ระบุชื่อ field (3 ms)
+    ✓ phone +66 ตามด้วย 0 → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ อีเมลผิดรูปแบบ → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ อีเมลว่าง → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ อีเมลยาวเกิน 254 → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
-    ✓ bank รหัสนอกรายการ → AFFILIATE_PAYEE_INVALID ระบุชื่อ field (1 ms)
+    ✓ bank รหัสนอกรายการ → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ bank เลข 9 หลัก → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ bank ชื่อบัญชีว่าง → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ bank ชื่อบัญชี 256 code point → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ phone เป็น null → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ account_type เป็น null → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ bank เป็น null → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
     ✓ ชื่อ 50 code point ผ่าน
-    ✓ requireAll: ขาด first_name → AFFILIATE_PAYEE_INVALID
-    ✓ requireAll: ขาด last_name → AFFILIATE_PAYEE_INVALID (1 ms)
+    ✓ requireAll: ขาด first_name → AFFILIATE_PAYEE_INVALID (1 ms)
+    ✓ requireAll: ขาด last_name → AFFILIATE_PAYEE_INVALID
     ✓ requireAll: ขาด tax_id → AFFILIATE_PAYEE_INVALID
     ✓ requireAll: ขาด phone → AFFILIATE_PAYEE_INVALID
     ✓ requireAll: ขาด contact_email → AFFILIATE_PAYEE_INVALID
-    ✓ requireAll: ขาด address → AFFILIATE_PAYEE_INVALID
     ✓ requireAll: ขาด bank → AFFILIATE_PAYEE_INVALID
+    ✓ address เป็น null → AFFILIATE_PAYEE_ADDRESS_INVALID
+    ✓ address เป็น {} → AFFILIATE_PAYEE_ADDRESS_INVALID
+    ✓ address ไม่ส่ง (requireAll) → AFFILIATE_PAYEE_ADDRESS_INVALID
     ✓ ที่อยู่ ไม่ตรง dataset (รหัสไปรษณีย์ของแขวงอื่น) → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
-    ✓ ที่อยู่ อำเภอมีคำนำหน้า เขต → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
+    ✓ ที่อยู่ อำเภอมีคำนำหน้า เขต → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4) (1 ms)
     ✓ ที่อยู่ รหัสไปรษณีย์ไม่ใช่ 5 หลัก → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
     ✓ ที่อยู่ address_line ว่าง → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
     ✓ ที่อยู่ address_line 256 code point → AFFILIATE_PAYEE_ADDRESS_INVALID (กฎ 4)
@@ -78,16 +82,21 @@ PASS src/modules/affiliate/utils/__tests__/payee-profile.unit.spec.ts
     ✓ manual: true ยังตรวจรูปแบบ (รหัส 4 หลัก → error)
   getPayeeMissing (กฎ 7)
     ✓ ไม่มีแถว → ทุกรหัสตามลำดับคงที่
-    ✓ ครบ + เอกสาร 2 ใบ + verified → []
+    ✓ ครบ + เอกสาร 2 ใบ + verified → [] (1 ms)
     ✓ ครบแต่ pending_review → [verification]
     ✓ terms version เก่า → มี terms
     ✓ ไม่มีเอกสารบัตร → มี id_card_document
     ✓ account_type business (แก้ DB ตรง) → มี account_type
     ✓ bank ไม่ผ่านกฎ 5 (รหัสธนาคารถูกถอด) → bank_account
-    ✓ ที่อยู่ช่องใดว่าง → address (ไม่ตรวจกับ dataset)
+    ✓ ที่อยู่ช่อง address_line ว่าง → address
+    ✓ ที่อยู่ช่อง subdistrict ว่าง → address
+    ✓ ที่อยู่ช่อง district ว่าง → address
+    ✓ ที่อยู่ช่อง province ว่าง → address
+    ✓ ที่อยู่ช่อง postal_code ว่าง → address (1 ms)
+    ✓ ที่อยู่ไม่ตรวจกับ dataset ซ้ำ (กฎ 4, 23)
     ✓ หลายรหัสเรียงตามลำดับคงที่
 Test Suites: 1 passed, 1 total
-Tests:       58 passed, 58 total
+Tests:       67 passed, 67 total
 Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
 
 ## Green — integration modules src/modules/affiliate/__tests__/payee-profile.spec.ts (migration จริงของ module)
@@ -103,9 +112,50 @@ PASS integration-tests/http/affiliate-payee-model.spec.ts (27.756 s)
 Test Suites: 1 passed, 1 total
 Tests:       1 passed, 1 total
 
-## Green — backend unit ทั้งชุด (รวม redact-pii.unit.spec.ts ที่เพิ่ม 8 เคสของกฎ 13)
+## Green — backend unit ทั้งชุด (หลังแก้ตาม review #908)
 Test Suites: 181 passed, 181 total
-Tests:       3700 passed, 3700 total
+Tests:       3720 passed, 3720 total
 
 ## pnpm lint (0 errors; warning เดิมของ develop ไม่มีไฟล์ของ task นี้) / pnpm typecheck / build backend
 lint exit 0 · typecheck exit 0 · pnpm --filter backend build exit 0
+
+## แก้ตาม review #908 (REQUEST CHANGES)
+### Red — redact-pii: เพิ่มทุก field PII ของ profile ใน it.each ก่อนแก้ redact-pii.ts
+    ✕ key ของ payee profile subdistrict ถูก redact (JSON, inspect, redactValue) (1 ms)
+    ✕ key ของ payee profile district ถูก redact (JSON, inspect, redactValue)
+    ✕ key ของ payee profile bank_account_name ถูก redact (JSON, inspect, redactValue)
+    ✕ key ของ payee profile account_name ถูก redact (JSON, inspect, redactValue)
+    ✕ key ของ payee profile id_card_file_id ถูก redact (JSON, inspect, redactValue)
+    ✕ key ของ payee profile bank_book_file_id ถูก redact (JSON, inspect, redactValue)
+Tests:       6 failed, 527 passed, 533 total
+
+### Green — redact-pii
+    ✓ key ของ payee profile first_name ถูก redact (JSON, inspect, redactValue) (1 ms)
+    ✓ key ของ payee profile last_name ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile tax_id ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile phone ถูก redact (JSON, inspect, redactValue) (1 ms)
+    ✓ key ของ payee profile contact_email ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile address_line ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile subdistrict ถูก redact (JSON, inspect, redactValue) (1 ms)
+    ✓ key ของ payee profile district ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile province ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile postal_code ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile bank_account_number ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile bank_account_name ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile account_number ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile account_name ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile id_card_file_id ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile bank_book_file_id ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile content_base64 ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile terms_ip ถูก redact (JSON, inspect, redactValue)
+    ✓ key ของ payee profile terms_user_agent ถูก redact (JSON, inspect, redactValue)
+Tests:       533 passed, 533 total
+
+### Red — nits ของ validator (account_type null, address null/ขาด → ADDRESS_INVALID) ก่อนแก้โค้ด
+    ✕ account_type เป็น null → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✕ address เป็น null → AFFILIATE_PAYEE_ADDRESS_INVALID (1 ms)
+    ✕ address ไม่ส่ง (requireAll) → AFFILIATE_PAYEE_ADDRESS_INVALID (1 ms)
+Tests:       3 failed, 64 passed, 67 total
+(test NFC ใหม่ใช้ "e" + U+0301 — อักษรไทยไม่มีลำดับที่ NFC เปลี่ยน; test ที่อยู่ว่างของ getPayeeMissing แยกทุกช่องรวม postal_code)
+
+lint exit 0 · typecheck exit 0

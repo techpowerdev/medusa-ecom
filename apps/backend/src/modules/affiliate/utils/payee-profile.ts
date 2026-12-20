@@ -152,7 +152,8 @@ const normalizeBank = (bank: unknown): NormalizedPayeeProfile => {
   return { bank_code, bank_account_number: number, bank_account_name: name }
 }
 
-const REQUIRED_FIELDS = ["first_name", "last_name", "tax_id", "phone", "contact_email", "address", "bank"] as const
+// address ขาด/null ใช้ AFFILIATE_PAYEE_ADDRESS_INVALID เหมือนก้อนผิดรูปแบบ (กฎ 2 "ที่อยู่ → กฎ 4") — ตรวจใน normalizeAddress
+const REQUIRED_FIELDS = ["first_name", "last_name", "tax_id", "phone", "contact_email", "bank"] as const
 
 /**
  * กฎ 1–5: ตรวจและ normalize field ที่ส่งมา → ค่าที่เก็บ; ผิด → throw MedusaError (ไม่มีการเขียนใดๆ — ผู้เรียกตรวจก่อนเขียน)
@@ -165,7 +166,8 @@ export const normalizePayeeProfileInput = async (
 ): Promise<NormalizedPayeeProfile> => {
   const out: NormalizedPayeeProfile = {}
 
-  switch (input.account_type ?? "individual") {
+  // กฎ 2: ส่ง null → 400 (ไม่ตีความเป็นค่าเริ่มต้น)
+  switch (input.account_type === undefined ? "individual" : input.account_type) {
     case "individual":
       if (requireAll || input.account_type !== undefined) {
         out.account_type = "individual"
@@ -218,7 +220,7 @@ export const normalizePayeeProfileInput = async (
   if (input.bank !== undefined) {
     Object.assign(out, normalizeBank(input.bank))
   }
-  if (input.address !== undefined) {
+  if (input.address !== undefined || requireAll) {
     Object.assign(out, await normalizeAddress(input.address))
   }
   return out

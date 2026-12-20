@@ -18,12 +18,19 @@ export const PII_KEYS = [
   "province",
   "state",
   "postal_code",
-  // spec 13 กฎ 13 (KYC-2): ข้อมูลผู้รับเงิน/เอกสารของ affiliate
+  // spec 13 กฎ 13 (KYC-2): ข้อมูลผู้รับเงิน/เอกสารของ affiliate — field PII ของ affiliate_payee_profile + key ของ body
+  // (`name` ไม่ครอบ `account_name`/`bank_account_name` เพราะ lookbehind ของ KEY_AHEAD) — first_name/last_name/phone/province/postal_code อยู่ข้างบนแล้ว
   "tax_id",
   "contact_email",
   "address_line",
+  "subdistrict",
+  "district",
   "bank_account_number",
+  "bank_account_name",
   "account_number",
+  "account_name",
+  "id_card_file_id",
+  "bank_book_file_id",
   "content_base64",
   "terms_ip",
   "terms_user_agent",

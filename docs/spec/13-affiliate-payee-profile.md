@@ -203,8 +203,9 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 12. สิทธิ์ตามสถานะ affiliate (spec 05 Q6 — ทำใน KYC-3): `pending` และ `active` อ่าน/เขียน `/affiliate/me/payee*`; `suspended` อ่านได้ เขียน → 403; affiliate เห็นแค่ข้อมูลของตัวเอง (ไม่มี id ใน path)
 13. PII: response ของ portal ไม่มี `tax_id` เต็ม (`tax_id_last4`), ไม่มีเลขบัญชีเต็ม (`account_last4`), ไม่มี file id/URL, ไม่มี `terms_ip`/`terms_user_agent`; admin: `tax_id` mask 4 ตัวท้าย,
     เลขบัญชีเต็มเฉพาะ `GET /admin/affiliate/affiliates/:id/payee` (ทาง manual) — response admin ของ payout ยัง mask ตาม spec 12 กฎ 17 ·
-    ไม่มีค่าใดของ profile/เอกสาร (รวม base64, file key, ip, user agent) ใน log, ops alert, error message — `redactPii` เพิ่ม key `tax_id`, `contact_email`, `address_line`, `bank_account_number`,
-    `account_number` (เดิมมีหรือไม่ — ตรวจ), `content_base64`, `terms_ip`, `terms_user_agent`; evidence ใช้ข้อมูลปลอม (เลขที่ผ่าน checksum สร้างใน test, รูปสังเคราะห์) และไม่แสดง ip จริง
+    ไม่มีค่าใดของ profile/เอกสาร (รวม base64, file key, ip, user agent) ใน log, ops alert, error message — `redactPii` ครอบทุก field PII ของ profile + key ของ body: เดิมมี `first_name`, `last_name`, `phone`, `province`, `postal_code`;
+    เพิ่ม (KYC-2, review #908) `tax_id`, `contact_email`, `address_line`, `subdistrict`, `district`, `bank_account_number`, `bank_account_name`, `account_number`, `account_name`
+    (key `name` ไม่ครอบ `*_name` เพราะ lookbehind), `id_card_file_id`, `bank_book_file_id`, `content_base64`, `terms_ip`, `terms_user_agent`; evidence ใช้ข้อมูลปลอม (เลขที่ผ่าน checksum สร้างใน test, รูปสังเคราะห์) และไม่แสดง ip จริง
 14. stream เอกสารของแอดมิน: `Content-Type` = mime ที่เก็บ, `Content-Disposition: inline; filename="<kind>.<ext>"`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`;
     ไม่มีไฟล์ → 404 `AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND`; portal ไม่มี route ดาวน์โหลด
 15. ค้นที่อยู่ (ADR-053 — ทั้งหมดใน browser ไม่มี request ไป backend/ภายนอก): wrapper storefront `searchThaiAddress(q)` เป็นที่เดียวที่ import `@geothai/core` ฝั่ง storefront และโหลดด้วย
@@ -291,8 +292,9 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
 - AC-418 (KYC-2, กฎ 1–5, 7, 13, 20) ☑ unit `utils/__tests__/payee-profile.unit.spec.ts`: phone `"081-234-5678"`/`"812345678"`/`"+66812345678"` → `"+66812345678"`, `"02 123 4567"` → `"+6621234567"`,
   `"12345"`/`"+6608…"` → error; ชื่อ 51 code point/มีตัวเลข → error, 50 ผ่าน; `tax_id` checksum ผิด → error; `account_type: "business"` → `AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED`; `bank` รหัสนอกรายการ/เลข 9 หลัก → error;
   `getPayeeMissing(null)` = ลำดับเต็มตามกฎ 7; profile ครบ + เอกสาร 2 ใบ + `verified` = `[]`, เหมือนกันแต่ `pending_review` = `["verification"]`, terms version เก่า → มี `"terms"`, ไม่มีเอกสารบัตร → มี
-  `"id_card_document"`; unit `redact-pii`: บรรทัดที่มี key ทั้งหมดของกฎ 13 ถูก redact; integration modules: `query.graph` entity `affiliate_payee_profile` คืนแถว (default `verification_status = "pending_review"`,
-  `address_manual = false`), แถวที่สองของ `affiliate_id` เดิม → error unique
+  `"id_card_document"`; unit `redact-pii`: บรรทัดที่มี key ทั้งหมดของกฎ 13 ถูก redact; integration modules (`modules/affiliate/__tests__/payee-profile.spec.ts`): default `verification_status = "pending_review"`,
+  `address_manual = false`, แถวที่สองของ `affiliate_id` เดิม → error unique; integration http (`affiliate-payee-model.spec.ts` — runner ของ module ไม่ลงทะเบียน module custom กับ Query):
+  `query.graph` entity `affiliate_payee_profile` คืนแถว
 - AC-419 (KYC-3, กฎ 2–5, 11–13, 16, 18–20) integration http `affiliate-register.spec.ts` + `affiliate-payee.spec.ts`: register body ใหม่ครบ (ip/UA ปลอม) → 200, `affiliate.name` = "ชื่อ นามสกุล",
   `GET /affiliate/me/payee` มี profile `pending_review`, `bank.account_last4`, `address.manual = false`, `missing` = `["id_card_document","bank_book_document","verification"]`, `GET /affiliate/me` `payee_complete = false`;
   ขาด `phone`/`tax_id`/`bank`/terms/รหัสสงวน, `contact_email` ว่าง, ที่อยู่ไม่ตรง dataset (`manual` ไม่ส่ง), `terms_ip` = `"x"` → 400 ตาม code ของกฎ และไม่มีแถว affiliate/profile และ `app_metadata.affiliate_id` ไม่ถูกตั้ง;

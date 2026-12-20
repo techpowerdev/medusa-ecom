@@ -75,13 +75,24 @@ describe("redactPii (OPS-33, AC-48a)", () => {
     expect(redactPii('{"name":"O\\"Brien","phone":null}')).toBe('{"name":"[REDACTED]","phone":null}')
   })
 
-  // spec 13 กฎ 13 (KYC-2, AC-418): key ของข้อมูลผู้รับเงิน/เอกสาร — ค่าปลอม
+  // spec 13 กฎ 13 (KYC-2, AC-418): ทุก field PII ของ affiliate_payee_profile + key ของ body (`bank.*`, เอกสาร) — ค่าปลอม
   it.each([
+    "first_name",
+    "last_name",
     "tax_id",
+    "phone",
     "contact_email",
     "address_line",
+    "subdistrict",
+    "district",
+    "province",
+    "postal_code",
     "bank_account_number",
+    "bank_account_name",
     "account_number",
+    "account_name",
+    "id_card_file_id",
+    "bank_book_file_id",
     "content_base64",
     "terms_ip",
     "terms_user_agent",

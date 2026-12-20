@@ -105,14 +105,31 @@ describe("normalizePayeeProfileInput (กฎ 1–5)", () => {
     expect(out).toEqual({ tax_id: TAX_ID })
   })
 
-  it("ที่อยู่: trim + NFC ก่อนตรวจกับ dataset และเก็บค่าที่ normalize แล้ว", async () => {
-    // "ำ" แบบแยก (U+0E4D U+0E32) → NFC รวมเป็น U+0E33 — dataset ใช้รูป NFC
-    const decomposed = "กรุงเทพมหานคร".normalize("NFD")
+  it("ที่อยู่: trim ก่อนตรวจกับ dataset และเก็บค่าที่ trim แล้ว", async () => {
     const out = await normalizePayeeProfileInput(
-      { address: { ...ADDRESS, subdistrict: ` ${ADDRESS.subdistrict} `, province: ` ${decomposed}` } },
+      { address: { ...ADDRESS, subdistrict: ` ${ADDRESS.subdistrict} `, province: ` ${ADDRESS.province}` } },
       { requireAll: false }
     )
     expect(out).toEqual({ ...ADDRESS, address_manual: false })
+  })
+
+  it("ที่อยู่: ทุกช่องข้อความถูก NFC ก่อนตรวจ/เก็บ", async () => {
+    // อักษรไทยไม่มีลำดับที่ NFC เปลี่ยน (U+0E33 แยกเฉพาะ NFKD) จึงใช้ "e" + U+0301 → "é" (U+00E9); manual ข้ามการตรวจชุด
+    const nfd = "Cafe\u0301"
+    const nfc = "Caf\u00e9"
+    const out = await normalizePayeeProfileInput(
+      { address: { address_line: nfd, subdistrict: nfd, district: nfd, province: nfd, postal_code: "10200", manual: true } },
+      { requireAll: false }
+    )
+    expect(nfd).not.toBe(nfc)
+    expect(out).toEqual({
+      address_line: nfc,
+      subdistrict: nfc,
+      district: nfc,
+      province: nfc,
+      postal_code: "10200",
+      address_manual: true,
+    })
   })
 
   it("แก้บางช่อง (requireAll: false) → คืนเฉพาะช่องที่ส่ง", async () => {
@@ -145,6 +162,7 @@ describe("normalizePayeeProfileInput (กฎ 1–5)", () => {
     ["bank ชื่อบัญชีว่าง", { bank: { ...BANK, account_name: " " } }, "bank"],
     ["bank ชื่อบัญชี 256 code point", { bank: { ...BANK, account_name: "ก".repeat(256) } }, "bank"],
     ["phone เป็น null", { phone: null as never }, "phone"],
+    ["account_type เป็น null", { account_type: null as never }, "account_type"],
     ["bank เป็น null", { bank: null as never }, "bank"],
   ])("%s → AFFILIATE_PAYEE_INVALID ระบุชื่อ field", async (_, over, field) => {
     const err = await errorOf(() => normalizePayeeProfileInput(fullInput(over), { requireAll: true }))
@@ -158,7 +176,7 @@ describe("normalizePayeeProfileInput (กฎ 1–5)", () => {
     expect(await normalizePayeeProfileInput({ first_name: name }, { requireAll: false })).toEqual({ first_name: name })
   })
 
-  it.each(["first_name", "last_name", "tax_id", "phone", "contact_email", "address", "bank"] as const)(
+  it.each(["first_name", "last_name", "tax_id", "phone", "contact_email", "bank"] as const)(
     "requireAll: ขาด %s → AFFILIATE_PAYEE_INVALID",
     async (field) => {
       const input = fullInput()
@@ -168,6 +186,19 @@ describe("normalizePayeeProfileInput (กฎ 1–5)", () => {
       expect(err.message).toContain(field)
     }
   )
+
+  it.each<[string, unknown]>([
+    ["address เป็น null", null],
+    ["address เป็น {}", {}],
+    ["address ไม่ส่ง (requireAll)", undefined],
+  ])("%s → AFFILIATE_PAYEE_ADDRESS_INVALID", async (_, address) => {
+    const input = fullInput({ address: address as never })
+    if (address === undefined) {
+      delete input.address
+    }
+    const err = await errorOf(() => normalizePayeeProfileInput(input, { requireAll: true }))
+    expect(err.code).toBe(AFFILIATE_PAYEE_ADDRESS_INVALID)
+  })
 
   it.each<[string, Partial<typeof ADDRESS>]>([
     ["ไม่ตรง dataset (รหัสไปรษณีย์ของแขวงอื่น)", { postal_code: "10210" }],
@@ -261,8 +292,15 @@ describe("getPayeeMissing (กฎ 7)", () => {
     expect(getPayeeMissing({ ...complete, bank_code: "TH_GONE" })).toEqual(["bank_account"])
   })
 
-  it("ที่อยู่ช่องใดว่าง → address (ไม่ตรวจกับ dataset)", () => {
-    expect(getPayeeMissing({ ...complete, district: "" })).toEqual(["address"])
+  it.each(["address_line", "subdistrict", "district", "province", "postal_code"] as const)(
+    "ที่อยู่ช่อง %s ว่าง → address",
+    (field) => {
+      expect(getPayeeMissing({ ...complete, [field]: "" })).toEqual(["address"])
+      expect(getPayeeMissing({ ...complete, [field]: null })).toEqual(["address"])
+    }
+  )
+
+  it("ที่อยู่ไม่ตรวจกับ dataset ซ้ำ (กฎ 4, 23)", () => {
     expect(getPayeeMissing({ ...complete, subdistrict: "ไม่มีใน dataset" })).toEqual([])
   })
 
