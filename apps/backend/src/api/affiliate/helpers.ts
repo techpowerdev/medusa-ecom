@@ -1,6 +1,12 @@
 import { AuthenticatedMedusaRequest, MedusaNextFunction, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import {
+  AFFILIATE_TERMS_VERSION,
+  getPayeeMissing,
+  type PayeeProfileState,
+} from "../../modules/affiliate/utils/payee-profile"
+import { findXenditThBank } from "../../modules/xendit-payout/banks"
 
 // payout_info is never exposed on the portal API (spec 05 rule 8)
 export const AFFILIATE_PORTAL_FIELDS = ["id", "email", "name", "code", "status", "created_at"]
@@ -90,3 +96,104 @@ export const refetchPortalPayout = async (id: string, scope: MedusaContainer) =>
   )
   return payout
 }
+
+// ---------------------------------------------------------------------------
+// spec 13 (KYC-3): ข้อมูลผู้รับเงินของ portal — อ่านทุก field ที่ใช้คำนวณ แต่ส่งออกตามกฎ 13 เท่านั้น
+// (ไม่มี tax_id/เลขบัญชีเต็ม, file id/URL, terms_ip/terms_user_agent)
+
+const PAYEE_PROFILE_FIELDS = [
+  "account_type",
+  "first_name",
+  "last_name",
+  "tax_id",
+  "phone",
+  "contact_email",
+  "address_line",
+  "subdistrict",
+  "district",
+  "province",
+  "postal_code",
+  "address_manual",
+  "bank_code",
+  "bank_account_number",
+  "bank_account_name",
+  "id_card_file_id",
+  "id_card_mime",
+  "id_card_uploaded_at",
+  "bank_book_file_id",
+  "bank_book_mime",
+  "bank_book_uploaded_at",
+  "terms_version",
+  "terms_accepted_at",
+  "verification_status",
+  "rejection_reason",
+]
+
+type PayeeProfileRow = PayeeProfileState & {
+  address_manual: boolean
+  id_card_mime: string | null
+  id_card_uploaded_at: Date | string | null
+  bank_book_mime: string | null
+  bank_book_uploaded_at: Date | string | null
+  rejection_reason: string | null
+}
+
+export const readPayeeProfile = async (affiliateId: string, scope: MedusaContainer): Promise<PayeeProfileRow | null> => {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+  const {
+    data: [row],
+  } = await query.graph({
+    entity: "affiliate_payee_profile",
+    fields: PAYEE_PROFILE_FIELDS,
+    filters: { affiliate_id: affiliateId },
+  })
+  return (row as PayeeProfileRow | undefined) ?? null
+}
+
+const last4 = (value: string | null) => (value ? value.slice(-4) : null)
+
+const document = (fileId: string | null, mime: string | null, uploadedAt: Date | string | null) =>
+  fileId ? { mime, uploaded_at: uploadedAt } : null
+
+/** รูปของ `GET/POST /affiliate/me/payee` (หัวข้อ API) — ไม่มีแถว → payee null, missing เต็ม */
+export const toPortalPayeeResponse = (row: PayeeProfileRow | null) => {
+  const missing = getPayeeMissing(row)
+  return {
+    payee: row && {
+      account_type: row.account_type,
+      first_name: row.first_name,
+      last_name: row.last_name,
+      tax_id_last4: last4(row.tax_id),
+      phone: row.phone,
+      contact_email: row.contact_email,
+      address: {
+        address_line: row.address_line,
+        subdistrict: row.subdistrict,
+        district: row.district,
+        province: row.province,
+        postal_code: row.postal_code,
+        manual: row.address_manual,
+      },
+      documents: {
+        id_card: document(row.id_card_file_id, row.id_card_mime, row.id_card_uploaded_at),
+        bank_book: document(row.bank_book_file_id, row.bank_book_mime, row.bank_book_uploaded_at),
+      },
+      bank: {
+        bank_code: row.bank_code,
+        bank_label: findXenditThBank(row.bank_code)?.name_th ?? null,
+        account_name: row.bank_account_name,
+        account_last4: last4(row.bank_account_number),
+      },
+      terms_accepted_at: row.terms_accepted_at,
+      terms_version: row.terms_version,
+      verification: { status: row.verification_status, rejection_reason: row.rejection_reason },
+    },
+    terms_current_version: AFFILIATE_TERMS_VERSION,
+    missing,
+    ready_for_withdrawal: missing.length === 0,
+  }
+}
+
+/** กฎ 19: มีแถว และ `missing` ไม่มีรหัสอื่นนอกจาก `verification` */
+export const isPayeeComplete = (row: PayeeProfileRow | null) =>
+  !!row && getPayeeMissing(row).every((code) => code === "verification")

@@ -1,9 +1,11 @@
+import { isIP } from "net"
 import { isEmail, MedusaError } from "@medusajs/framework/utils"
 import { findXenditThBank } from "../../xendit-payout/banks"
 import {
   AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED,
   AFFILIATE_PAYEE_ADDRESS_INVALID,
   AFFILIATE_PAYEE_INVALID,
+  AFFILIATE_PAYEE_TERMS_REQUIRED,
 } from "../errors"
 import { isAccountNumber, normalizeAccountNumber } from "./account-number"
 import { accountNameLength, isThaiNationalId, isXenditPayoutReady, PAYOUT_ACCOUNT_NAME_MAX } from "./payout-info"
@@ -224,6 +226,54 @@ export const normalizePayeeProfileInput = async (
     Object.assign(out, await normalizeAddress(input.address))
   }
   return out
+}
+
+export type PayeeTermsInput = {
+  accept_terms_version?: unknown
+  terms_ip?: unknown
+  terms_user_agent?: unknown
+}
+
+export type NormalizedPayeeTerms = { terms_version: string; terms_ip: string | null; terms_user_agent: string | null }
+
+const TERMS_USER_AGENT_MAX = 512
+
+const termsRequired = () =>
+  new MedusaError(
+    MedusaError.Types.INVALID_DATA,
+    "The current affiliate terms must be accepted",
+    AFFILIATE_PAYEE_TERMS_REQUIRED
+  )
+
+/**
+ * กฎ 16: ยอมรับข้อตกลง — `accept_terms_version` ต้องเท่า AFFILIATE_TERMS_VERSION; ip ตรวจด้วย net.isIP, user agent 1–512 code point
+ * (ไม่ส่ง = null — ไม่มี header CF-Connecting-IP); ไม่ส่ง accept → null (คงค่าเดิม) ยกเว้น `requireAll` (สร้างแถว) หรือส่ง terms_* มาด้วย → 400
+ */
+export const normalizePayeeTerms = (
+  input: PayeeTermsInput,
+  { requireAll }: { requireAll: boolean }
+): NormalizedPayeeTerms | null => {
+  if (input.accept_terms_version === undefined) {
+    if (requireAll || input.terms_ip !== undefined || input.terms_user_agent !== undefined) {
+      throw termsRequired()
+    }
+    return null
+  }
+  if (input.accept_terms_version !== AFFILIATE_TERMS_VERSION) {
+    throw termsRequired()
+  }
+  if (input.terms_ip !== undefined && !(isText(input.terms_ip) && isIP(input.terms_ip) !== 0)) {
+    throw invalid("terms_ip")
+  }
+  const userAgent = input.terms_user_agent
+  if (userAgent !== undefined && !(isText(userAgent) && userAgent && codePoints(userAgent) <= TERMS_USER_AGENT_MAX)) {
+    throw invalid("terms_user_agent")
+  }
+  return {
+    terms_version: AFFILIATE_TERMS_VERSION,
+    terms_ip: (input.terms_ip as string | undefined) ?? null,
+    terms_user_agent: (userAgent as string | undefined) ?? null,
+  }
 }
 
 /** field ของแถวที่ getPayeeMissing อ่าน (รับค่าจาก DB ซึ่งอาจถูกแก้ตรง จึงเป็น string กว้าง) */

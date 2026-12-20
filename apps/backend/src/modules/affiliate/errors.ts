@@ -28,6 +28,10 @@ export const AFFILIATE_ACCOUNT_TYPE_UNSUPPORTED = "AFFILIATE_ACCOUNT_TYPE_UNSUPP
 export const AFFILIATE_PAYEE_INVALID = "AFFILIATE_PAYEE_INVALID"
 // กฎ 4: ก้อน address ผิดรูปแบบหรือชุดตำบล/อำเภอ/จังหวัด/รหัสไม่ตรง dataset
 export const AFFILIATE_PAYEE_ADDRESS_INVALID = "AFFILIATE_PAYEE_ADDRESS_INVALID"
+// กฎ 16 (KYC-3): ไม่ยอมรับข้อตกลง version ปัจจุบัน (สร้างแถว/สมัคร) หรือส่ง terms_* โดยไม่มี accept_terms_version
+export const AFFILIATE_PAYEE_TERMS_REQUIRED = "AFFILIATE_PAYEE_TERMS_REQUIRED"
+// 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 11 (KYC-3): มี payout xendit requested/processing → แก้ข้อมูลผู้รับเงินไม่ได้
+export const AFFILIATE_PAYEE_LOCKED = "AFFILIATE_PAYEE_LOCKED"
 
 // spec 12 (XP-5b) — 400 NOT_ALLOWED
 // กฎ 1: mark paid/cancel ทำได้เฉพาะ payout manual (`draft`) — payout xendit ทุกสถานะ → code นี้

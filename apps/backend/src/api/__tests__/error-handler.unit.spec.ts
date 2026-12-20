@@ -30,7 +30,7 @@ const run = (handler: (...args: any[]) => unknown, error: unknown): Sent => {
 const medusa = medusaErrorHandler()
 
 describe("businessErrorHandler", () => {
-  it("covers our 409 codes (spec 03 PROMOTION_NOT_COMBINABLE, FLASH_*, PROMOTION_ENDED; spec 02 void + reserved + resend lock; spec 04 GB_*; spec 06 PAY-6 + PAY-9; spec 05 AF-15 + AF-N5; spec 12 XP-4)", () => {
+  it("covers our 409 codes (spec 03 PROMOTION_NOT_COMBINABLE, FLASH_*, PROMOTION_ENDED; spec 02 void + reserved + resend lock; spec 04 GB_*; spec 06 PAY-6 + PAY-9; spec 05 AF-15 + AF-N5; spec 12 XP-4; spec 13 KYC-3)", () => {
     expect([...BUSINESS_CONFLICT_CODES].sort()).toEqual(
       [
         "EVOUCHER_CODE_NOT_AVAILABLE",
@@ -52,6 +52,7 @@ describe("businessErrorHandler", () => {
         "AFFILIATE_WITHDRAWAL_IN_PROGRESS", // XP-4 (spec 12 กฎ 5)
         "AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED", // XP-4 (spec 12 กฎ 5)
         "AFFILIATE_PROGRAM_CHANGED", // AF-N5 (spec 05 กฎ 57)
+        "AFFILIATE_PAYEE_LOCKED", // KYC-3 (spec 13 กฎ 11)
         "CART_COMPLETION_IN_PROGRESS",
       ].sort()
     )
