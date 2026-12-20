@@ -384,7 +384,7 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
   unit admin ที่อ้างของที่ลบ (`i18n-affiliate.unit.spec.ts` import `payoutInfoSchema`/`PAYOUT_INFO_FIELDS`, `medusa-ui.unit.spec.ts:519,568`, `affiliate-account.unit.spec.ts`) และ static backend
   (`xendit-ops-docs.unit.spec.ts:118-119` ที่อ่าน i18n key ที่ลบ, `xendit-no-promptpay.unit.spec.ts` รายการไฟล์ที่มี `payout-info-drawer.tsx`) ปรับ/ลบและผ่าน;
   `affiliate-withdrawal-review.unit.spec.ts` (static ไม่มี `getAffiliatePayoutInfo`) ยังผ่าน
-- AC-434 (KYC-4a = ข้อ unit, KYC-4c = ข้อ integration + `docker-worker-mode`; กฎ 17, ADR-052 D1) unit `src/modules/r2-file/__tests__/service.unit.spec.ts` (mock `S3Client.send` — ไม่เรียก R2 จริง): `upload({ access: "public" })` → `PutObject` ไป bucket public,
+- AC-434 (KYC-4a = ข้อ unit, KYC-4c = ข้อ integration + `docker-worker-mode`; กฎ 17, ADR-052 D1) ☑ (ส่วน unit — KYC-4a; integration + `docker-worker-mode` รอ KYC-4c) unit `src/modules/r2-file/__tests__/service.unit.spec.ts` (mock `S3Client.send` — ไม่เรียก R2 จริง): `upload({ access: "public" })` → `PutObject` ไป bucket public,
   key ไม่ขึ้นต้น `private/`, url = `S3_FILE_URL/<key>`, ไม่มี header ACL; `upload({ access: "private" })` และ `upload({})` (ไม่ส่ง access) → bucket private, key ขึ้นต้น `private/`, url ไม่ขึ้นต้นด้วย
   `S3_FILE_URL` (เป็น presigned ของ bucket private), `CacheControl` = `private, no-store`; public upload ที่ filename ขึ้นต้น `private/` หรือมี `../` → key ไม่ขึ้นต้น `private/` และไม่มี `..`;
   `delete`/`getAsBuffer`/`getDownloadStream`/`getPresignedDownloadUrl` ของ key `private/…` → bucket private, key อื่น → bucket public; `getUploadStream`/`getPresignedUploadUrl` ตาม access แบบเดียวกัน;

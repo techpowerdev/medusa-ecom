@@ -1,0 +1,95 @@
+# KYC-4a — provider r2-file (spec 13 กฎ 17, AC-434 ข้อ unit, ADR-052 D1)
+# วันที่ 2026-12-20 · base origin/feature/xendit-payout 1afeecb3 · mock S3Client.prototype.send (ไม่เรียก R2 จริง, credential ปลอม)
+
+## RED — service.ts เป็น stub ที่ extends AbstractFileProviderService (ยังไม่ override method)
+cd apps/backend && TEST_TYPE=unit jest src/modules/r2-file
+    ✓ module export ลงทะเบียน provider ของ File Module ด้วย identifier r2-file (1 ms)
+    ✕ upload access public → PutObject ไป bucket public, url = S3_FILE_URL/<key>, ไม่มี ACL, cache-control public
+    ✕ upload private → bucket private, key ขึ้นต้น private/, url เป็น presigned (ไม่ใช่ S3_FILE_URL), no-store, ไม่มี ACL
+    ✕ upload ไม่ส่ง access → bucket private, key ขึ้นต้น private/, url เป็น presigned (ไม่ใช่ S3_FILE_URL), no-store, ไม่มี ACL
+    ✕ public upload ที่ filename private/evil.png → key ไม่ขึ้นต้น private/ และไม่มี .. (1 ms)
+    ✕ public upload ที่ filename ../../private/evil.png → key ไม่ขึ้นต้น private/ และไม่มี ..
+    ✕ public upload ที่ filename /private/private/evil.png → key ไม่ขึ้นต้น private/ และไม่มี ..
+    ✕ public upload ที่ filename a/../../evil.png → key ไม่ขึ้นต้น private/ และไม่มี ..
+    ✕ private upload ที่ filename มี ../ → key ขึ้นต้น private/ ครั้งเดียวและไม่มี .. (1 ms)
+    ✓ upload ไม่มี filename → throw
+    ✕ ไม่ตั้ง credential ของ bucket private → ใช้ credential ของ bucket public
+    ✕ validateOptions: ขาด file_url → throw
+    ✕ validateOptions: ขาด bucket → throw
+    ✕ validateOptions: ขาด private_bucket → throw
+    ✕ validateOptions: ขาด access_key_id → throw
+    ✕ validateOptions: ขาด secret_access_key → throw
+    ✕ validateOptions: ขาด endpoint → throw
+    ✕ ทุก method ที่ abstract class บังคับถูก implement (ไม่ได้ 'must be overridden')
+      ✕ delete private/doc-01.pdf → kyc-bucket-test
+      ✕ delete shirt-01.png → pub-bucket-test
+      ✕ delete folder/private/x.png → pub-bucket-test (1 ms)
+      ✕ delete หลาย key → แยก DeleteObjects ตาม bucket
+      ✕ getAsBuffer / getDownloadStream private/doc-01.pdf → GetObject ที่ kyc-bucket-test
+      ✕ getAsBuffer / getDownloadStream shirt-01.png → GetObject ที่ pub-bucket-test
+      ✕ getPresignedDownloadUrl private/doc-01.pdf → presigned GET ของ kyc-bucket-test
+      ✕ getPresignedDownloadUrl shirt-01.png → presigned GET ของ pub-bucket-test
+      ✕ getUploadStream access=public → pub-bucket-test
+      ✕ getUploadStream access=private → kyc-bucket-test
+      ✕ getUploadStream access=undefined → kyc-bucket-test
+      ✕ getPresignedUploadUrl access=public → presigned PUT ของ pub-bucket-test ไม่มี ACL
+      ✕ getPresignedUploadUrl access=private → presigned PUT ของ kyc-bucket-test ไม่มี ACL
+      ✕ getPresignedUploadUrl access=undefined → presigned PUT ของ kyc-bucket-test ไม่มี ACL
+      ✕ DeleteObject reject → throw (6 ms)
+      ✓ DeleteObjects ตอบ Errors → throw (2 ms)
+Tests:       31 failed, 3 passed, 34 total
+สาเหตุที่ล้ม (จาก AbstractFileProviderService): delete must be overridden by the child class; getAsBuffer must be overridden by the child class; getDownloadStream must be overridden by the child class; getPresignedDownloadUrl must be overridden by the child class; getUploadStream must be overridden by the child class; upload must be overridden by the child class · validateOptions ไม่ throw · key/bucket ไม่ตรง
+
+## GREEN
+cd apps/backend && TEST_TYPE=unit jest src/modules/r2-file
+PASS src/modules/r2-file/__tests__/service.unit.spec.ts
+  R2FileProviderService (AC-434 unit)
+    ✓ module export ลงทะเบียน provider ของ File Module ด้วย identifier r2-file (1 ms)
+    ✓ upload access public → PutObject ไป bucket public, url = S3_FILE_URL/<key>, ไม่มี ACL, cache-control public (9 ms)
+    ✓ upload private → bucket private, key ขึ้นต้น private/, url เป็น presigned (ไม่ใช่ S3_FILE_URL), no-store, ไม่มี ACL (28 ms)
+    ✓ upload ไม่ส่ง access → bucket private, key ขึ้นต้น private/, url เป็น presigned (ไม่ใช่ S3_FILE_URL), no-store, ไม่มี ACL (2 ms)
+    ✓ public upload ที่ filename private/evil.png → key ไม่ขึ้นต้น private/ และไม่มี .. (1 ms)
+    ✓ public upload ที่ filename ../../private/evil.png → key ไม่ขึ้นต้น private/ และไม่มี .. (1 ms)
+    ✓ public upload ที่ filename /private/private/evil.png → key ไม่ขึ้นต้น private/ และไม่มี .. (1 ms)
+    ✓ public upload ที่ filename a/../../evil.png → key ไม่ขึ้นต้น private/ และไม่มี .. (1 ms)
+    ✓ private upload ที่ filename มี ../ → key ขึ้นต้น private/ ครั้งเดียวและไม่มี .. (2 ms)
+    ✓ upload ไม่มี filename → throw (1 ms)
+    ✓ ไม่ตั้ง credential ของ bucket private → ใช้ credential ของ bucket public (3 ms)
+    ✓ validateOptions: ขาด file_url → throw (1 ms)
+    ✓ validateOptions: ขาด bucket → throw (1 ms)
+    ✓ validateOptions: ขาด private_bucket → throw
+    ✓ validateOptions: ขาด access_key_id → throw (4 ms)
+    ✓ validateOptions: ขาด secret_access_key → throw (1 ms)
+    ✓ validateOptions: ขาด endpoint → throw
+    ✓ ทุก method ที่ abstract class บังคับถูก implement (ไม่ได้ 'must be overridden') (9 ms)
+    เลือก bucket จาก prefix ของ key
+      ✓ delete private/doc-01.pdf → kyc-bucket-test (1 ms)
+      ✓ delete shirt-01.png → pub-bucket-test
+      ✓ delete folder/private/x.png → pub-bucket-test
+      ✓ delete หลาย key → แยก DeleteObjects ตาม bucket (2 ms)
+      ✓ getAsBuffer / getDownloadStream private/doc-01.pdf → GetObject ที่ kyc-bucket-test (2 ms)
+      ✓ getAsBuffer / getDownloadStream shirt-01.png → GetObject ที่ pub-bucket-test (3 ms)
+      ✓ getPresignedDownloadUrl private/doc-01.pdf → presigned GET ของ kyc-bucket-test (6 ms)
+      ✓ getPresignedDownloadUrl shirt-01.png → presigned GET ของ pub-bucket-test (2 ms)
+    getUploadStream / getPresignedUploadUrl ตาม access
+      ✓ getUploadStream access=public → pub-bucket-test (3 ms)
+      ✓ getUploadStream access=private → kyc-bucket-test (3 ms)
+      ✓ getUploadStream access=undefined → kyc-bucket-test (4 ms)
+      ✓ getPresignedUploadUrl access=public → presigned PUT ของ pub-bucket-test ไม่มี ACL (2 ms)
+      ✓ getPresignedUploadUrl access=private → presigned PUT ของ kyc-bucket-test ไม่มี ACL (5 ms)
+      ✓ getPresignedUploadUrl access=undefined → presigned PUT ของ kyc-bucket-test ไม่มี ACL (1 ms)
+    delete ที่ R2 ล้มต้อง throw (ไม่กลืนแบบ file-s3)
+      ✓ DeleteObject reject → throw (1 ms)
+      ✓ DeleteObjects ตอบ Errors → throw (3 ms)
+Test Suites: 1 passed, 1 total
+Tests:       34 passed, 34 total
+Snapshots:   0 total
+Time:        2.199 s
+Ran all test suites matching /src\/modules\/r2-file/i.
+
+## unit ทั้งชุด: pnpm --filter backend test:unit
+Test Suites: 179 passed, 179 total
+Tests:       3613 passed, 3613 total
+
+## pnpm lint && pnpm typecheck → 0 error (warning เดิมของ backend 5 ตัว ไม่มีจาก r2-file) · pnpm --filter backend build → สำเร็จ
+## lockfile: เพิ่มเฉพาะ importer apps/backend → @aws-sdk/client-s3, @aws-sdk/lib-storage, @aws-sdk/s3-request-presigner 3.1156.0 (เวอร์ชันเดียวกับที่ @medusajs/file-s3 2.23.1 resolve — ไม่มี package ใหม่)
