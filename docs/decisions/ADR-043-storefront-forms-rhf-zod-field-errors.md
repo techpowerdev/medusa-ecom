@@ -60,7 +60,7 @@ ADR-033 (Select ของ Radix + `Field`), ADR-014 (ข้อความไท
   1. `onSubmit` = `form.handleSubmit` → ผ่าน validation → `startTransition(() => formAction(new FormData(formElement)))` — FormData อ่านจาก DOM จึงได้ hidden input เดิม
      (`PendingAddToCartFields`, `country_code`, `notice`, `order_id` ฯลฯ); `preventDefault` ทุกครั้ง → React ไม่ reset ฟอร์ม จึง**เลิก** `submitWithoutReset`, `keepFormValues`, การคืนค่าที่กรอกเพื่อ `defaultValue` และ `onClick`/`defaultChecked` ของ `Checkbox`
   2. ฟอร์มที่เดิมมี `action={formAction}` (login, register, checkout addresses, returns) **คง** `action` ไว้ → ไม่มี JS ส่งได้ตามเดิม (bubble native จาก attribute `required`/`type`/`pattern` ที่คงไว้)
-     และผล `fieldErrors` จาก server แสดงใต้ช่องตั้งแต่ HTML ที่ server render (ก่อน hydrate); ฟอร์มที่เดิมต้องมี JS คงต้องมี JS (ไม่เพิ่ม/ลดความสามารถ) — **แก้โดยภาคผนวก ข (2026-12-02): login/สมัคร affiliate เป็น progressive**
+     และผล `fieldErrors` จาก server แสดงใต้ช่องตั้งแต่ HTML ที่ server render (ก่อน hydrate); ฟอร์มที่เดิมต้องมี JS คงต้องมี JS (ไม่เพิ่ม/ลดความสามารถ) — **แก้โดยภาคผนวก ข (2026-12-02): login/สมัคร affiliate เป็น progressive** · **ภาคผนวก ค (2026-12-20): ส่วนสมัคร affiliate กลับเป็นต้องมี JS ตั้งแต่ KYC-6b (login คง progressive)**
   3. `noValidate` บน `<form>` เฉพาะหลัง hydrate (HTML จาก server ไม่มี `novalidate` → no-JS ยังได้ validation native)
   4. `fieldErrors` จาก state → `useForm({ errors })` (memo ตาม state); หลัง action คืน `fieldErrors` focus ช่องแรกที่ผิดตามลำดับ DOM; ค่าช่องเปลี่ยนจนผ่าน schema → error ของช่องนั้นหาย
   5. กันกดซ้ำ: ส่งได้ครั้งเดียวจน `isPending` ของ action เป็น false (แทน `useSubmitOnce` — dblclick = 1 action)
