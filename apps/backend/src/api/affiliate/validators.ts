@@ -53,6 +53,10 @@ export const pickAffiliateRegisterSchema = (body: unknown) =>
 export const PostAffiliatePayeeSchema = z.object(PAYEE_FIELDS)
 export type PostAffiliatePayeeSchemaType = z.infer<typeof PostAffiliatePayeeSchema>
 
+// spec 13 (KYC-4b, กฎ 6): POST /affiliate/me/payee/documents/:kind — ค่าตรวจที่ parsePayeeDocument (code AFFILIATE_PAYEE_DOCUMENT_INVALID)
+export const PostAffiliatePayeeDocumentSchema = z.object({ content_base64: z.unknown().optional() })
+export type PostAffiliatePayeeDocumentSchemaType = z.infer<typeof PostAffiliatePayeeDocumentSchema>
+
 // AF-7: status = active (อยู่ในช่วงเวลา) | upcoming (starts_at > now) ของโปรแกรม published (กฎ 9); page เริ่มที่ 1
 export const GetAffiliateProductsSchema = z
   .object({

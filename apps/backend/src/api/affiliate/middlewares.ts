@@ -18,6 +18,7 @@ import {
   GetAffiliateProductsSchema,
   isReservedAffiliateCode,
   pickAffiliateRegisterSchema,
+  PostAffiliatePayeeDocumentSchema,
   PostAffiliatePayeeSchema,
   PostAffiliateWithdrawalSchema,
   RESERVED_CODE_MESSAGE,
@@ -107,6 +108,13 @@ export const affiliatePortalMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/affiliate/me/payee",
     middlewares: [requireAffiliateStatus("pending", "active"), validateAndTransformBody(PostAffiliatePayeeSchema)],
+  },
+  // spec 13 KYC-4b (กฎ 6, ADR-052 D2): body base64 ของไฟล์ ≤ 10 MB → bodyParser 14mb เฉพาะ path นี้ (path อื่นคงค่าเริ่มต้น)
+  {
+    method: ["POST"],
+    matcher: "/affiliate/me/payee/documents/:kind",
+    bodyParser: { sizeLimit: "14mb" },
+    middlewares: [requireAffiliateStatus("pending", "active"), validateAndTransformBody(PostAffiliatePayeeDocumentSchema)],
   },
   {
     method: ["GET"],
