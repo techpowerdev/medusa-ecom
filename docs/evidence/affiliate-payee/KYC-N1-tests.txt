@@ -1,0 +1,111 @@
+# KYC-N1 — ผล test (spec 13 กฎ 27, AC-445 + review #917)
+# วันที่ 2026-12-20 · branch feat/KYC-N1-address-prefix (stack บน feat/KYC-5b-integration-payee + merge origin/feature/xendit-payout)
+# ข้อมูลทดสอบปลอมทั้งหมด (ที่อยู่/ชื่อสังเคราะห์ ไม่มีเลขบัญชีจริง)
+
+## RED (ก่อนแก้โค้ด) — unit payee-profile + client: 16 failed / 169
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › ต.หนองบัว / อำเภอเมือง / จ.อุดรธานี → หนองบัว / เมือง / อุดรธานี
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › แขวงบางรัก / เขตบางรัก / กทม. → บางรัก / บางรัก / กรุงเทพมหานคร
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › province กรุงเทพฯ → กรุงเทพมหานคร
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › province กทม → กรุงเทพมหานคร
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › province กรุงเทพ → กรุงเทพมหานคร
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › province จังหวัดกรุงเทพมหานคร → กรุงเทพมหานคร
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › คำนำหน้าตามด้วยช่องว่าง → trim; ตัดครั้งเดียว (ตำบลตำบลX เหลือ ตำบลX)
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › district เขต (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › subdistrict ต. (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+  ● normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a) › province จังหวัด (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+  ● AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชันเดียวที่แปลง payout → request) › AC-421 ผู้รับจาก profile (spec 13 กฎ 10) › AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27) › city/street_line_2 ที่มีคำนำหน้าเต็มอยู่แล้ว (snapshot ก่อน KYC-N1) → ไม่ซ้อน
+  ● AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชันเดียวที่แปลง payout → request) › AC-421 ผู้รับจาก profile (spec 13 กฎ 10) › AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27) › province กทม. + district บางรัก → city เขตบางรัก
+  ● AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชันเดียวที่แปลง payout → request) › AC-421 ผู้รับจาก profile (spec 13 กฎ 10) › AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27) › province กทม + district บางรัก → city เขตบางรัก
+  ● AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชันเดียวที่แปลง payout → request) › AC-421 ผู้รับจาก profile (spec 13 กฎ 10) › AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27) › province กรุงเทพ + district บางรัก → city เขตบางรัก
+  ● AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชันเดียวที่แปลง payout → request) › AC-421 ผู้รับจาก profile (spec 13 กฎ 10) › AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27) › province กรุงเทพฯ + district บางรัก → city เขตบางรัก
+  ● AC-373 toXenditPayoutRequest (กฎ 11 — ฟังก์ชันเดียวที่แปลง payout → request) › AC-421 ผู้รับจาก profile (spec 13 กฎ 10) › AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27) › ตำบลหนองบัว / อำเภอเมือง จังหวัดอื่น → คงเดิม (ไม่ซ้อน)
+Tests:       16 failed, 153 passed, 169 total
+  (หมายเหตุ: test ทุกแถว dataset ผ่านบนโค้ดเดิมโดยตั้งใจ — เป็น baseline ของ invariant ว่า body เดิมไม่เปลี่ยน)
+
+## RED (review #917) — unit approve-affiliate-withdrawal: 3 failed / 29
+  ● validateApprovableWithdrawal (validateApprovableStep) › destination ธนาคาร bank_code ไม่อยู่ในรายการ → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+    Received promise resolved instead of rejected
+  ● validateApprovableWithdrawal (validateApprovableStep) › destination ธนาคาร bank_code null → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+    Received promise resolved instead of rejected
+  ● validateApprovableWithdrawal (validateApprovableStep) › ตรวจ snapshot แล้วเจอ error ชนิดอื่น → throw error นั้นต่อ (ไม่แปลงเป็น XENDIT_PAYOUT_REJECTED)
+    Expected constructor: TypeError
+    Received constructor: MedusaError
+    Received message: "Xendit rejected the payout: invalid_request"
+Tests:       3 failed, 26 passed, 29 total
+
+## RED — integration affiliate-payee.spec.ts บนโค้ด payee-profile.ts เดิม
+    ✓ ไม่มีแถว → GET คืน payee null, missing เต็ม, terms_current_version (353 ms)
+    ✓ ไม่มีแถว: ขาดช่องใด/ไม่ยอมรับข้อตกลง → 400 ไม่มีแถว; ครบ → 200 มีแถว (กฎ 2) (375 ms)
+    ✓ profile verified แก้ address_line → 200 และกลับเป็น pending_review (กฎ 20) (240 ms)
+    ✕ ที่อยู่ manual เขตบางรัก/แขวงบางรัก/กทม. → GET คืน district บางรัก, province กรุงเทพมหานคร (169 ms)
+    ✕ ที่อยู่ manual district เขต (เหลือว่างหลังตัด) → 400 AFFILIATE_PAYEE_INVALID ไม่มีแถว (143 ms)
+    ✓ ส่ง phone: null → 400 ค่าเดิมไม่เปลี่ยน (152 ms)
+    ✓ GET ไม่มี tax_id เต็ม/เลขบัญชีเต็ม/ip/UA/file id (กฎ 13) (149 ms)
+    ✓ suspended: POST → 403, GET → 200; pending: POST → 200 (กฎ 12) (162 ms)
+    ✓ มี payout xendit requested → POST 409 AFFILIATE_PAYEE_LOCKED ค่าไม่เปลี่ยน (กฎ 11) (176 ms)
+    ✓ มี payout xendit processing → POST 409 AFFILIATE_PAYEE_LOCKED ค่าไม่เปลี่ยน (กฎ 11) (158 ms)
+    ✓ affiliate สองคนไม่เห็นข้อมูลกัน (158 ms)
+    ✓ POST สองครั้งพร้อมกัน → แถวเดียว ค่าเท่ากับ request หนึ่งในสอง (lock — กฎ 11) (488 ms)
+    ✓ GET /affiliate/me: payee_complete = false เมื่อไม่มีแถว (146 ms)
+    ✓ GET /affiliate/me: payee_complete = true เมื่อ missing เหลือแค่ verification (กฎ 19) (269 ms)
+Tests:       2 failed, 12 passed, 14 total
+
+## GREEN — unit (payee-profile, client, approve-affiliate-withdrawal)
+      AC-445 คำนำหน้าเขตปกครอง (spec 13 กฎ 27)
+        ✓ city/street_line_2 ที่มีคำนำหน้าเต็มอยู่แล้ว (snapshot ก่อน KYC-N1) → ไม่ซ้อน
+        ✓ province กทม. + district บางรัก → city เขตบางรัก
+        ✓ province กทม + district บางรัก → city เขตบางรัก (1 ms)
+        ✓ province กรุงเทพ + district บางรัก → city เขตบางรัก
+        ✓ province กรุงเทพฯ + district บางรัก → city เขตบางรัก
+        ✓ ตำบลหนองบัว / อำเภอเมือง จังหวัดอื่น → คงเดิม (ไม่ซ้อน)
+        ✓ ทุกแถวของ dataset (toStoredArea → map): คำนำหน้าปรากฏครั้งเดียว และ body เท่ากับสูตรก่อน KYC-N1 ทุกตัวอักษร (invariant ของ recipientOf) (161 ms)
+  normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a)
+    ✓ ต.หนองบัว / อำเภอเมือง / จ.อุดรธานี → หนองบัว / เมือง / อุดรธานี
+    ✓ แขวงบางรัก / เขตบางรัก / กทม. → บางรัก / บางรัก / กรุงเทพมหานคร
+    ✓ province กรุงเทพฯ → กรุงเทพมหานคร
+    ✓ province กทม → กรุงเทพมหานคร
+    ✓ province กรุงเทพ → กรุงเทพมหานคร
+    ✓ province กรุงเทพมหานคร → กรุงเทพมหานคร
+    ✓ province จังหวัดกรุงเทพมหานคร → กรุงเทพมหานคร
+    ✓ คำนำหน้าตามด้วยช่องว่าง → trim; ตัดครั้งเดียว (ตำบลตำบลX เหลือ ตำบลX) (1 ms)
+    ✓ รูปย่อที่ส่วนที่เหลือมี . ไม่ถูกตัด: subdistrict จ.ป.ร. คงเดิม
+    ✓ district เขต (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_INVALID ระบุชื่อ field
+    ✓ subdistrict ต. (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_INVALID ระบุชื่อ field (1 ms)
+    ✓ province จังหวัด (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_INVALID ระบุชื่อ field (1 ms)
+    ✓ manual false ไม่ถูกตัด (ค่าจากรายการตรวจกับ dataset ตรงตัว — เขตพระนคร ยังผิด)
+    ✓ destination ธนาคาร bank_code ไม่อยู่ในรายการ → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+    ✓ destination ธนาคาร bank_code null → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile
+    ✓ ตรวจ snapshot แล้วเจอ error ชนิดอื่น → throw error นั้นต่อ (ไม่แปลงเป็น XENDIT_PAYOUT_REJECTED) (3 ms)
+    ✓ AC-421 ไม่มี destination + profile bank_code ถูกถอด (แก้ DB ตรง) → AFFILIATE_PAYOUT_INFO_REQUIRED
+    ✓ bank_code นอกรายการ → throw โดย message ไม่มีข้อมูลบัญชี
+    ✓ bank ไม่มี bank_code → throw โดย message ไม่มีข้อมูลบัญชี
+Test Suites: 3 passed, 3 total
+Tests:       198 passed, 198 total
+
+## GREEN — integration (ทีละไฟล์)
+### affiliate-payee.spec.ts
+    ✓ ไม่มีแถว → GET คืน payee null, missing เต็ม, terms_current_version (299 ms)
+    ✓ ไม่มีแถว: ขาดช่องใด/ไม่ยอมรับข้อตกลง → 400 ไม่มีแถว; ครบ → 200 มีแถว (กฎ 2) (386 ms)
+    ✓ profile verified แก้ address_line → 200 และกลับเป็น pending_review (กฎ 20) (176 ms)
+    ✓ ที่อยู่ manual เขตบางรัก/แขวงบางรัก/กทม. → GET คืน district บางรัก, province กรุงเทพมหานคร (208 ms)
+    ✓ ที่อยู่ manual district เขต (เหลือว่างหลังตัด) → 400 AFFILIATE_PAYEE_INVALID ไม่มีแถว (160 ms)
+    ✓ ส่ง phone: null → 400 ค่าเดิมไม่เปลี่ยน (190 ms)
+    ✓ GET ไม่มี tax_id เต็ม/เลขบัญชีเต็ม/ip/UA/file id (กฎ 13) (162 ms)
+    ✓ suspended: POST → 403, GET → 200; pending: POST → 200 (กฎ 12) (205 ms)
+    ✓ มี payout xendit requested → POST 409 AFFILIATE_PAYEE_LOCKED ค่าไม่เปลี่ยน (กฎ 11) (195 ms)
+    ✓ มี payout xendit processing → POST 409 AFFILIATE_PAYEE_LOCKED ค่าไม่เปลี่ยน (กฎ 11) (192 ms)
+    ✓ affiliate สองคนไม่เห็นข้อมูลกัน (167 ms)
+    ✓ POST สองครั้งพร้อมกัน → แถวเดียว ค่าเท่ากับ request หนึ่งในสอง (lock — กฎ 11) (450 ms)
+    ✓ GET /affiliate/me: payee_complete = false เมื่อไม่มีแถว (171 ms)
+    ✓ GET /affiliate/me: payee_complete = true เมื่อ missing เหลือแค่ verification (กฎ 19) (211 ms)
+Tests:       14 passed, 14 total
+### affiliate-withdrawal-approve.spec.ts
+Tests:       21 passed, 21 total
+### affiliate-register.spec.ts
+Tests:       15 passed, 15 total
+
+## GREEN — pnpm --filter backend test:unit (ทั้งชุด)
+Test Suites: 183 passed, 183 total
+Tests:       3822 passed, 3822 total
+
+## pnpm lint && pnpm typecheck: exit 0 (0 error; warning เดิมเท่านั้น) · pnpm --filter backend build: exit 0
