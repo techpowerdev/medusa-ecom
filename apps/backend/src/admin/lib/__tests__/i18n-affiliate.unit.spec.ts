@@ -10,6 +10,7 @@ import resources from "../../i18n"
 import { affiliateAction, PAYOUT_INFO_FIELDS, payoutInfoSchema } from "../affiliate-account"
 import { PAYOUT_PARSE_OPTIONS, toPayoutBody } from "../affiliate-payout"
 import { emptyProgramForm, PROGRAM_PARSE_OPTIONS, toProgramBody } from "../affiliate-program-form"
+import { PAYEE_MISSING_CODES } from "../../../modules/affiliate/utils/payee-profile"
 
 const ADMIN_DIR = join(__dirname, "../..")
 const read = (file: string) => readFileSync(join(ADMIN_DIR, file), "utf8")
@@ -128,10 +129,27 @@ describe("enum/ค่าคงที่ของกลุ่ม affiliate มี
     ["AffiliateStatus", "affiliates.status"],
     ["CommissionEntryStatus", "ledger.status"],
     ["PayoutStatus", "payouts.status"],
+    // spec 13 KYC-7a: สถานะการตรวจ + ประเภทบัญชีของ drawer Payee profile
+    ["PayeeVerificationStatus", "payee.verification"],
+    ["PayeeAccountType", "payee.accountTypes"],
   ])("lib/affiliate.ts %s → %s.*", (typeName, prefix) => {
     const values = unionLiterals("lib/affiliate.ts", affiliateLib, typeName)
     expect(values.length).toBeGreaterThan(1)
     expect(missingEnumKeys(res, NS, prefix, values)).toEqual([])
+  })
+
+  it("รหัส missing ของ payee profile (spec 13 กฎ 7) → payee.missing.*", () => {
+    expect(missingEnumKeys(res, NS, "payee.missing", [...PAYEE_MISSING_CODES])).toEqual([])
+  })
+
+  it("KYC-7a: menuitem/ป้าย/ข้อความเอกสารของ drawer Payee profile — en ตาม spec, th มีอักษรไทย", () => {
+    const en = resources.en[NS] as Record<string, any>
+    expect(en.affiliates.actions.payee).toBe("Payee profile")
+    expect(en.payee.addressManual).toBe("Entered manually — check against ID card")
+    expect(en.payee.documents.notUploaded).toBe("Not uploaded")
+    for (const key of ["affiliates.actions.payee", "payee.addressManual", "payee.documents.notUploaded", "payee.loadError"]) {
+      expect(th(key)).toMatch(THAI)
+    }
   })
 
   it("Resource ของ list-table → list.loadError.*", () => {

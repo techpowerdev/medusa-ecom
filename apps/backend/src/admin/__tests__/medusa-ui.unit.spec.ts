@@ -1355,3 +1355,32 @@ describe("API ที่ React 19 / TanStack Table v9 เลิกใช้ (spec
     expect(adminFiles.filter((f) => pattern.test(read(f)))).toEqual([])
   })
 })
+
+// spec 13 KYC-7a (AC-424, กฎ 13, 24; คำตัดสินข้อ 11): drawer "Payee profile" อ่านอย่างเดียว — ของ Medusa ตาม ADR-018
+describe("drawer Payee profile ของ affiliate (spec 13 KYC-7a)", () => {
+  const file = "components/affiliate/payee-drawer.tsx"
+
+  it("ใช้ Drawer/StatusBadge ของ @medusajs/ui + SectionRow ของ dashboard + useDate และข้อมูลจาก useQuery(affiliateKeys.payee)", () => {
+    const src = read(file)
+    expect(importsFrom(src, "SectionRow", "@medusajs/dashboard/components")).toBe(true)
+    expect(importsFrom(src, "useDate", "@medusajs/dashboard/hooks")).toBe(true)
+    expect(importsFrom(src, "Drawer", "@medusajs/ui")).toBe(true)
+    expect(importsFrom(src, "StatusBadge", "@medusajs/ui")).toBe(true)
+    expect(src).toMatch(/useQuery\(\{\s*queryKey: affiliateKeys\.payee\(/)
+    expect(src).toContain('data-testid="affiliate-payee-drawer"')
+  })
+
+  it("ไม่มีช่องกรอก/ฟอร์ม/ปุ่มบันทึก (แอดมินแก้ข้อมูลไม่ได้ — คำตัดสินข้อ 11)", () => {
+    const src = read(file)
+    expect(src).not.toMatch(/\b(Input|Textarea|Select|Form|KeyboundForm|useForm|useMutation)\b/)
+    expect(src).not.toMatch(/method:\s*"POST"/)
+  })
+
+  it("ตาราง Affiliates มี menuitem Payee profile ที่เปิด drawer แบบ state (remountMenu ก่อนเปิด)", () => {
+    const src = read("components/affiliate/affiliates-table.tsx")
+    expect(src).toContain('label: t("affiliates.actions.payee")')
+    expect(src).toMatch(/<PayeeDrawer\b/)
+    const i = src.indexOf('label: t("affiliates.actions.payee")')
+    expect(src.slice(i, src.indexOf("}", src.indexOf("onClick", i)))).toMatch(/remountMenu\(\)/)
+  })
+})

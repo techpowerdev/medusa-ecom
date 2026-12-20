@@ -101,7 +101,8 @@
       "approve": "อนุมัติ",
       "suspend": "ระงับ",
       "reactivate": "เปิดใช้อีกครั้ง",
-      "payoutInfo": "ข้อมูลรับเงิน"
+      "payoutInfo": "ข้อมูลรับเงิน",
+      "payee": "ข้อมูลผู้รับเงิน"
     },
     "updated": "อัปเดตแอฟฟิลิเอตแล้ว",
     "suspendPrompt": {
@@ -132,6 +133,62 @@
       "accountNameLength": "ต้องไม่เกิน 255 ตัวอักษร"
     },
     "bankCodePlaceholder": "เลือกธนาคาร"
+  },
+  "payee": {
+    "title": "ข้อมูลผู้รับเงิน — {{name}}",
+    "loadError": "โหลดข้อมูลผู้รับเงินไม่สำเร็จ",
+    "empty": "affiliate ยังไม่ได้กรอกข้อมูลผู้รับเงิน",
+    "notRecorded": "ไม่มีบันทึก",
+    "fields": {
+      "accountType": "ประเภทบัญชี",
+      "name": "ชื่อ (ตามบัตรประชาชน)",
+      "taxId": "เลขประจำตัวผู้เสียภาษี",
+      "phone": "เบอร์โทร",
+      "email": "อีเมลติดต่อ",
+      "address": "ที่อยู่",
+      "bank": "ธนาคาร",
+      "accountNumber": "เลขบัญชี",
+      "accountName": "ชื่อบัญชี",
+      "termsVersion": "เวอร์ชันข้อตกลง",
+      "termsAcceptedAt": "เวลาที่ยอมรับข้อตกลง",
+      "termsIp": "ที่อยู่ IP ตอนยอมรับข้อตกลง",
+      "termsUserAgent": "เบราว์เซอร์ (user agent) ตอนยอมรับข้อตกลง",
+      "verification": "การตรวจสอบ",
+      "submittedAt": "แก้ไขล่าสุด",
+      "verifiedAt": "ตรวจแล้วเมื่อ",
+      "rejectionReason": "เหตุผลที่ไม่ผ่าน",
+      "missing": "ข้อมูลที่ยังขาด"
+    },
+    "accountTypes": {
+      "individual": "บุคคลธรรมดา",
+      "business": "นิติบุคคล"
+    },
+    "addressManual": "กรอกเอง — ตรวจกับบัตรประชาชน",
+    "documents": {
+      "id_card": "บัตรประชาชน (ด้านหน้า)",
+      "bank_book": "สมุดบัญชี",
+      "open": "เปิดดู",
+      "notUploaded": "ยังไม่อัปโหลด"
+    },
+    "verification": {
+      "pending_review": "รอตรวจ",
+      "verified": "ตรวจแล้ว",
+      "rejected": "ไม่ผ่าน"
+    },
+    "missing": {
+      "account_type": "ประเภทบัญชี",
+      "name": "ชื่อ",
+      "tax_id": "เลขประจำตัวผู้เสียภาษี",
+      "phone": "เบอร์โทร",
+      "email": "อีเมล",
+      "terms": "การยอมรับข้อตกลง",
+      "address": "ที่อยู่",
+      "id_card_document": "รูปบัตรประชาชน",
+      "bank_account": "บัญชีธนาคาร",
+      "bank_book_document": "รูปสมุดบัญชี",
+      "verification": "การตรวจของแอดมิน",
+      "none": "ครบแล้ว"
+    }
   },
   "ledger": {
     "heading": "รายการบัญชี",

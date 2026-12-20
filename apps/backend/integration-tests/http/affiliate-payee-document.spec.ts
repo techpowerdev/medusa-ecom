@@ -320,6 +320,47 @@ medusaIntegrationTestRunner({
       expect(kycFiles(privateDir)).toEqual([])
     })
 
+    // review #914 nit 3: ทางล้มหลังได้ lock (409 locked / ไม่มี profile — ตรวจใต้ lock) ต้องปล่อย lock ทันที (compensation ของ acquireLockStep)
+    // ไม่งั้นคำขอถัดไปรอ lock (timeout 5 วิ) แล้วล้มจนกว่า ttl 30 วิหมด
+    it("ทางล้มใต้ lock (409 locked, ไม่มี profile) → lock ถูกปล่อย: แก้เหตุแล้วอัปซ้ำได้ทันที 200", async () => {
+      const ann = await withProfile("ann")
+      const payout = await service().createAffiliatePayouts({
+        affiliate_id: ann.id,
+        currency: "thb",
+        period_from: new Date(Date.now() - 86_400_000),
+        period_to: new Date(),
+        amount: 600,
+        fee: 15,
+        net_amount: 585,
+        method: "xendit",
+        status: "requested",
+        entry_ids: [],
+      })
+      expect((await upload(ann.id, "id_card", png())).status).toBe(409)
+      await service().deleteAffiliatePayouts(payout.id)
+      const started = Date.now()
+      expect((await upload(ann.id, "id_card", png())).status).toBe(200)
+      expect(Date.now() - started).toBeLessThan(5_000)
+
+      const fresh = await createAffiliate("fresh")
+      expect((await upload(fresh.id, "id_card", png())).status).toBe(400)
+      expect((await call(api.post("/affiliate/me/payee", payeeBody(), headersOf(fresh.id)))).status).toBe(200)
+      expect((await upload(fresh.id, "id_card", png())).status).toBe(200)
+    })
+
+    // review #914 nit 4: sizeLimit 14mb ผูกเฉพาะ route อัปโหลด — route อื่นของ portal ยังใช้ค่าเริ่มต้นของ body-parser (100kb) → 413
+    it("body 200 KB ที่ POST /affiliate/me/payee → 413 (14mb ไม่หลุดไป path อื่น) และไม่มีแถว", async () => {
+      const fresh = await createAffiliate("fresh")
+      const res = await call(
+        api.post("/affiliate/me/payee", payeeBody({ terms_user_agent: "x".repeat(200 * 1024) }), {
+          ...headersOf(fresh.id),
+          ...BIG,
+        })
+      )
+      expect(res.status).toBe(413)
+      expect(await rowOf(fresh.id)).toBeUndefined()
+    })
+
     it("pending อัปได้ (กฎ 12)", async () => {
       const pen = await withProfile("pen", "pending")
       expect((await upload(pen.id, "id_card", png())).status).toBe(200)
