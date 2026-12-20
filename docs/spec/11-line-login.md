@@ -186,7 +186,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
     (docs ของ LINE) — พฤติกรรมบน browser ภายนอกยืนยันใน smoke test ของ LINE-11
 16. ฟอร์ม `line/complete`: ขั้นอีเมล (`line-complete-email-input`, `line-complete-send-code`) → ขั้นรหัส (`line-complete-code-input` แบบ `type="text"`, `inputMode="numeric"`, `maxLength={6}`,
     `autoComplete="one-time-code"`, `pattern="[0-9]{6}"`; schema ตัดช่องว่างแล้วต้องเป็นเลข 6 หลัก; `line-complete-submit`, `line-complete-resend`); RHF + `zod/mini` schema เดียว client/server (ADR-043);
-    affiliate เพิ่ม `name` (prefill ชื่อ LINE)/`code` ตาม `lib/forms/affiliate.ts` (branch `feature/xendit-payout`: แทน `name` ด้วยช่อง * ของ spec 13 กฎ 2/18 — KYC-6a); disabled + loading ระหว่างส่ง; error ราย field ตาม spec 09 (`LINE_EMAIL_VERIFICATION_LIMIT` ที่ช่องอีเมล;
+    affiliate เพิ่ม `name` (prefill ชื่อ LINE)/`code` ตาม `lib/forms/affiliate.ts` (branch `feature/xendit-payout`: แทน `name` ด้วยช่อง * ของ spec 13 กฎ 2/18 — KYC-6a; **แก้ 2026-12-20: ตั้งแต่ KYC-6b1 "ชื่อ"/"นามสกุล" ว่างเริ่มต้น ไม่ prefill ชื่อ LINE**
+    — ต้องเป็นชื่อตามบัตร spec 13 กฎ 2, หมายเหตุ planner ใต้คำตัดสินข้อ 21, AC-444); disabled + loading ระหว่างส่ง; error ราย field ตาม spec 09 (`LINE_EMAIL_VERIFICATION_LIMIT` ที่ช่องอีเมล;
     `_INVALID`/`_EXPIRED` ที่ช่องรหัส; `_LOCKED` ที่ช่องรหัสพร้อมบอกให้กด `line-complete-resend`)
 17. ปุ่ม LINE: `Button` ของ shadcn (`asChild` + `<a>` ไปหน้ากฎ 12) สี/โลโก้ตาม LINE Login button guideline (asset ใน `apps/storefront/public/images/line/` — ต้องอยู่ใต้ `images/` ที่ middleware ข้าม ไม่งั้นถูก redirect เติม `/<cc>`; component เดียว `modules/line/components/line-button`
     ใช้ร่วมร้าน/portal/เชื่อมบัญชี — LINE-8b; review #809, qa #818); แสดงเมื่อ `NEXT_PUBLIC_LINE_LOGIN_ENABLED=true`
@@ -239,6 +240,8 @@ none — ใช้ `auth_identity`/`provider_identity`/`auth_verification` ข�
   `line-unlink-button` + ยืนยัน → ยกเลิกแล้ว; LINE อย่างเดียว → `line-unlink-blocked`, ไม่มีปุ่มยกเลิกและส่วนเปลี่ยนรหัสผ่าน
 - AC-340 (LINE-8a, กฎ 13c, 16, 20b) ☑ e2e: portal LINE ใหม่มีอีเมล → `affiliate-line-complete-form` (ชื่อ prefill, ไม่มีขั้นอีเมล) กรอก `code` → portal สถานะ pending; ไม่มีอีเมล → ยืนยัน OTP ก่อน; คำสงวน → error เดิม
   (spec 05 กฎ 45); ผูกแล้ว → portal ทันที; อีเมลตรง affiliate emailpass → หน้า login ของ portal + `affiliate-line-login-error` ข้อความ `email_exists`; ไม่มี `_medusa_jwt`
+  · (แก้ 2026-12-20, branch `feature/xendit-payout`) ตั้งแต่ KYC-6b1 ข้อ "ชื่อ prefill" ไม่ใช้แล้ว — ฟอร์มใช้ช่องชุดของ spec 13 และชื่อ/นามสกุลว่างเริ่มต้น (spec 13 AC-444);
+    `line-8a-portal.spec.ts` (assertion prefill ที่ `:121`, `:170`) ปรับใน KYC-6b1
 - AC-341 (LINE-8b, กฎ 18) ☑ e2e: affiliate emailpass เชื่อม/ยกเลิกที่ Profile (มี `affiliate-line-link-scope-note`); LINE อย่างเดียว → `affiliate-line-unlink-blocked`
 - AC-342 (LINE-6c, กฎ 12a–12d) ☑ e2e (stub LIFF แบบใน LINE app — `isInClient = true`, `init` จำลอง secondary redirect): เปิด `/th?liff.state=%2Fline%2Fproducts%2F<handle>` → `line-loading` →
   `/th/line/products/<handle>` → `/th/products/<handle>` login แล้วโดยไม่คลิก; `liff.login` และ `liff.logout` ไม่ถูกเรียก; `liff.init` ได้ `liffId` = `NEXT_PUBLIC_LINE_LIFF_ID`; path `//evil.example` → `/th/account`
