@@ -2,6 +2,7 @@ import crypto from "node:crypto"
 
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 
+import { fillPayeeRegisterFields } from "./support/affiliate-register-form"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { installLiffStub, newLineUser, waitLineOtp } from "./support/line"
 import { STOREFRONT_COUNTRY as CC, adminHeaders } from "./support/medusa"
@@ -12,6 +13,8 @@ import { jwtCookie } from "./support/session"
 // แทนข้อความ error (develop: line-complete-code-input-error / affiliate-line-complete-error)
 // stub LIFF + verify จำลองแบบ line-8a-portal.spec.ts; pending cookie + OTP อ่านแบบ line-n8-otp-confirm-recover.spec.ts
 // title ของ step/ข้อความ expect ไม่มี token/OTP/อีเมล (spec 07 กฎ 30d4)
+// KYC-6b1 (spec 13 AC-444): ขั้นสมัครเป็นฟอร์มช่องผู้รับเงินชุดเดียวกับหน้าสมัคร — การยิง `/affiliate/register` ตรงด้วย body เดิม `{ name, code }`
+// (จำลอง response หาย) คงไว้จน KYC-6b2 (spec 13 กฎ 18a)
 test.use({ evidenceTarget: { feature: "line-login", taskId: "LINE-N10" } })
 
 const AFFILIATE_JWT = "_affiliate_jwt"
@@ -42,7 +45,7 @@ const VIEWPORTS = [
 
 test.describe("AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย", () => {
   for (const viewport of VIEWPORTS) {
-    test(`ยืนยัน OTP ซ้ำ → ขั้นชื่อ + รหัสแนะนำ; สมัครซ้ำ → portal (${viewport.name}px)`, async ({ page, context, request, step }) => {
+    test(`ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (${viewport.name}px)`, async ({ page, context, request, step }) => {
       test.setTimeout(150_000)
       await page.setViewportSize(viewport.size)
       const admin = await adminHeaders(request)
@@ -77,11 +80,11 @@ test.describe("AC-369: portal กู้ต่อเมื่อยืนยั�
         expect(res.status(), "confirm ตรงสำเร็จ").toBe(200)
       })
 
-      await step("(a) กรอก OTP เดิมแล้วกดยืนยัน → ขั้นชื่อ + รหัสแนะนำด้วยอีเมลที่ยืนยัน ไม่มี error", async () => {
+      await step("(a) กรอก OTP เดิมแล้วกดยืนยัน → ฟอร์มสมัครด้วยอีเมลที่ยืนยัน ไม่มี error", async () => {
         await hydrated(page, "line-complete-code-form")
         await page.getByTestId("line-complete-code-input").fill(otp)
         await page.getByTestId("line-complete-submit").click()
-        // รอผลของการกด: ขั้นชื่อ หรือ error ของฟอร์ม (บน develop = code-input-error ข้อความ LINE_EMAIL_VERIFICATION_INVALID)
+        // รอผลของการกด: ฟอร์มสมัคร หรือ error ของฟอร์ม (บน develop = code-input-error ข้อความ LINE_EMAIL_VERIFICATION_INVALID)
         await expect(
           page
             .getByTestId("affiliate-line-register-form")
@@ -91,7 +94,7 @@ test.describe("AC-369: portal กู้ต่อเมื่อยืนยั�
         await expect(page.getByTestId("line-complete-code-input-error")).toHaveCount(0)
         await expect(page.getByTestId("line-complete-submit-error")).toHaveCount(0)
         await expect(page.getByTestId("affiliate-line-register-form")).toBeVisible()
-        expect((await page.getByTestId("affiliate-line-complete-email").textContent()) === email, "ขั้นชื่อแสดงอีเมลที่ยืนยัน").toBe(true)
+        expect((await page.getByTestId("affiliate-line-complete-email").textContent()) === email, "ฟอร์มสมัครแสดงอีเมลที่ยืนยัน").toBe(true)
         expect(await cookieOf(context, AFFILIATE_JWT), "ยังไม่มี session portal").toBeUndefined()
       })
 
@@ -105,9 +108,9 @@ test.describe("AC-369: portal กู้ต่อเมื่อยืนยั�
         expect(res.status(), "register ตรงสำเร็จ").toBe(200)
       })
 
-      await step("(b) กรอกชื่อ + รหัสแนะนำแล้วกดสมัคร → portal ไม่มี error", async () => {
+      await step("(b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error", async () => {
         await hydrated(page, "affiliate-line-register-form")
-        await page.getByTestId("affiliate-line-complete-name").fill(name)
+        await fillPayeeRegisterFields(page, `contact-${suffix()}@example.com`)
         await page.getByTestId("affiliate-line-complete-code").fill(code)
         await page.getByTestId("affiliate-line-complete-submit").click()
         await expect(page.getByTestId("affiliate-header-name").or(page.getByTestId("affiliate-line-complete-error"))).toBeVisible({

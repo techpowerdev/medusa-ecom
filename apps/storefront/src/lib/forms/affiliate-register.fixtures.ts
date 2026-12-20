@@ -39,3 +39,14 @@ export function registerFormData(overrides: Record<string, string | null> = {}):
   for (const [k, v] of Object.entries({ ...VALID_REGISTER_FIELDS, ...overrides })) if (v !== null) f.set(k, v)
   return f
 }
+
+/**
+ * KYC-6b1 (spec 13 AC-444): FormData ของฟอร์มสมัครด้วย LINE — ช่องผู้รับเงินชุดเดียวกัน ไม่มีอีเมล/รหัสผ่าน (identity มีอีเมลแล้ว)
+ * hidden ของหน้า LINE ชื่อ `country_code` (ไม่ใช่ `countryCode` ของหน้าสมัคร)
+ */
+export function lineRegisterFormData(overrides: Record<string, string | null> = {}): FormData {
+  const { countryCode: _cc, email: _email, password: _password, ...payee } = VALID_REGISTER_FIELDS
+  const f = new FormData()
+  for (const [k, v] of Object.entries({ country_code: "th", ...payee, ...overrides })) if (v !== null) f.set(k, v)
+  return f
+}

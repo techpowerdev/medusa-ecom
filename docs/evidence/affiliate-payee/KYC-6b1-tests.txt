@@ -1,0 +1,224 @@
+# KYC-6b1 — ผลทดสอบ (spec 13 AC-444 + nits review #922 ข้อ 1, 3, 4, 5, 6)
+# branch feat/KYC-6b1-line-register-form (stack บน feat/KYC-6b-register-form fb241b8f — PR #922)
+# เครื่อง builder 2026-12-20: backend medusa develop :9701 (DB medusa_kyc6b1, Redis db 9), storefront next build + start :8701,
+# LINE verify จำลอง tools/line-mock (:4711) — ไม่มี Stripe key (ใส่ค่าปลอม sk_test_ ให้ module โหลด; spec ที่รันไม่จ่ายเงิน)
+
+## Red (ก่อนเขียนโค้ด)
+- Vitest: 37 failed — line-register-form/index.test.tsx (ไม่มีช่อง affiliate-payee-*/prefill ชื่อ), affiliate-line.test.ts + line-n10-portal-recover.test.ts
+  (action ยังส่ง { name, code } และคืน values), nit 1 (me@gmail ผ่าน), nit 5 (ไฟล์ 0 ไบต์ได้ข้อความ 10 MB, สถานะ 'จะอัปโหลดหลังสมัคร'),
+  nit 6 (CF-Connecting-IP ผิดรูปถูกส่งเป็น terms_ip)
+- e2e บน build ของ base (fb241b8f) + e2e ใหม่: 6 failed / 1 passed
+  [chromium] › e2e/line-8a-portal.spec.ts:149:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อว่าง ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending + body ใหม่ 
+  [chromium] › e2e/line-8a-portal.spec.ts:208:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ฟอร์มสมัคร (ชื่อว่าง) → pending 
+  [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:48:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (375px) 
+  [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:48:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (1280px) 
+  [chromium] › e2e/line-n11-complete-layout.spec.ts:90:9 › 1280x800 › AC-444: ขั้นสมัครด้วย LINE (ช่องผู้รับเงินชุดใหม่) อยู่ตำแหน่งและกว้างเท่าฟอร์มของหน้าสมัคร ไม่ล้นแนวนอน (1280) 
+  [chromium] › e2e/line-n11-complete-layout.spec.ts:90:9 › 375x812 › AC-444: ขั้นสมัครด้วย LINE (ช่องผู้รับเงินชุดใหม่) อยู่ตำแหน่งและกว้างเท่าฟอร์มของหน้าสมัคร ไม่ล้นแนวนอน (375) 
+  สาเหตุ: getByTestId('affiliate-payee-first-name') not found (ฟอร์ม LINE เดิมมีแค่ชื่อ + รหัส); kyc-6b:163 (nit 3 toBeDisabled) ผ่านบน base — เป็นการเพิ่ม assertion ไม่ใช่พฤติกรรมใหม่
+
+## Green — Vitest ของ task (5 ไฟล์)
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > affiliate ที่ผูกแล้ว → `_affiliate_jwt` + ปลายทาง path ของ portal; ไม่แตะ session customer 93ms
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > qa #819 D1: login สำเร็จ → ลบ pending ของ affiliate (สมัครค้างของคนก่อนบนเครื่องเดียวกัน) 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > ไม่มี path → return_to; ค่าไม่ปลอดภัย/หน้า LINE ของ portal → /<cc>/affiliate 1ms
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 15: friend_flag ส่งเฉพาะ boolean 1ms
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > กฎ 13a/13c: LINE ยังไม่มี affiliate (401 ที่ /affiliate/me) → ล้าง `_affiliate_jwt`, token ลง pending ของ affiliate → affiliate/line/complete 1ms
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > verify ปฏิเสธ → failed; provider ถือ lock ไม่ได้ (LINE_AUTH_BUSY) → busy; id_token ว่าง → failed ไม่เรียก backend 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > loginAffiliateWithLine (กฎ 12c, 13a–13c) > /affiliate/me ตอบ 5xx → failed ไม่ตั้ง session 1ms
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18) > สำเร็จ → /affiliate/register body ใหม่ (ไม่มี name/อีเมล/รหัสผ่าน, ค่า normalize แล้ว) → refresh → `_affiliate_jwt` → ลบ pending → portal 17ms
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18) > schema ไม่ผ่าน (รหัสผิดรูป, ชื่อว่าง, ไม่ติ๊กข้อตกลง) → fieldErrors ไม่เรียก backend; FormData `name` เดิมถูกละ 1ms
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18) > รหัสคำสงวน → ใต้ช่อง code ข้อความเดิม (spec 05 กฎ 45) 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18) > ที่อยู่ไม่ตรง dataset / version ข้อตกลงเปลี่ยน / ข้อมูลผู้รับเงินผิด → ช่องเดียวกับหน้าสมัคร (affiliatePayeeError) 1ms
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18) > อีเมลซ้ำ (LINE_EMAIL_ACCOUNT_EXISTS) → ลบ pending → หน้า login ของ portal line_error=email_exists 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18) > อีเมลซ้ำ (unique ของ model ไม่มี code (review #816)) → ลบ pending → หน้า login ของ portal line_error=email_exists 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18) > รหัสแนะนำซ้ำ (unique ของ code ไม่มี code) → ไม่ใช่อีเมลซ้ำ: error ระดับฟอร์ม 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18) > LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18) > ไม่มี pending หรือ token หมดอายุ (401) → หน้า login ของ portal line_error=expired 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ขอรหัส → /affiliate/line-email/request ด้วย token pending ของ affiliate; LIMIT → ช่องอีเมล 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > ยืนยันรหัสสำเร็จ → refresh token (อีเมลที่ยืนยันอยู่ใน token ใหม่) → pending ใหม่ → กลับหน้า complete (ขั้นชื่อ + รหัสแนะนำ) 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > ขอ/ยืนยัน OTP ของ portal (กฎ 7, 16 — route ของ LINE-4) > รหัสผิด → ช่องรหัส; LINE_LINK_BUSY → ระดับฟอร์ม; 401 → expired 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > affiliateRegister (emailpass) — อีเมลชน affiliate ที่สมัครด้วย LINE (review #816 กรณีกลับกัน) > 400 invalid_data ไม่มี code 'Affiliate with email: …' → ข้อความอีเมลมีบัญชีแล้ว 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > login ด้วยอีเมล/รหัสผ่านสำเร็จ → ลบ pending 0ms
+ ✓ src/lib/data/affiliate-line.test.ts > qa #819 D1: session ของ portal ทางอื่นก็ลบ pending ของ affiliate > ออกจากระบบ → ลบ `_affiliate_jwt` และ pending 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > ช่องว่าง → fieldErrors ใต้สองช่อง ไม่เรียก Medusa 121ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > 401 → error ระดับฟอร์มเดิม ไม่มี fieldErrors 1ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > AC-288 (1): อีเมลรูปแบบผิด → fieldErrors.email + values.email ไม่มีรหัสผ่าน ไม่เรียก Medusa 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > AC-288 (3): identity ไม่มี affiliate (/affiliate/me 401) → error เดิม + values ไม่มีรหัสผ่าน 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > AC-288 (3): สำเร็จ → redirect ไป /<cc>/affiliate (เดิม) 5ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateLogin (กฎ 94 แถว 26i login) > LINE-8b: return_to = หน้า LINE ของ portal intent=link → redirect กลับไปเชื่อม; ค่าอื่น → /<cc>/affiliate 4ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > ชื่อช่องว่างล้วน → fieldErrors.first_name ไม่เรียก Medusa 1ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > สำเร็จ → body ใหม่ (ไม่มี name/email/password/terms; ค่าที่ normalize แล้ว + terms_user_agent ≤ 512) แล้ว redirect /<cc>/affiliate 2ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > terms_ip มาจาก CF-Connecting-IP เท่านั้น — X-Forwarded-For ไม่ถูกใช้; ไม่มี header → ไม่ส่ง terms_ip/terms_user_agent 2ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > review #922 nit 6: CF-Connecting-IP ผิดรูป (not-an-ip) → ส่ง terms_ip เฉพาะค่าที่ net.isIP ของ backend รับ (ผิด = ไม่ส่ง) 3ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > review #922 nit 6: CF-Connecting-IP หลายค่าคั่น comma (198.51.100.7, 203.0.113.9) → ส่ง terms_ip เฉพาะค่าที่ net.isIP ของ backend รับ (ผิด = ไม่ส่ง) 2ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > review #922 nit 6: CF-Connecting-IP IPv4 เกินช่วง (999.1.1.1) → ส่ง terms_ip เฉพาะค่าที่ net.isIP ของ backend รับ (ผิด = ไม่ส่ง) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > review #922 nit 6: CF-Connecting-IP IPv6 (2001:db8::1) → ส่ง terms_ip เฉพาะค่าที่ net.isIP ของ backend รับ (ผิด = ไม่ส่ง) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 400 AFFILIATE_CODE_RESERVED → fieldErrors.code = ข้อความคำสงวน ไม่มี error ระดับฟอร์ม 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 400 AFFILIATE_PAYEE_ADDRESS_INVALID → fieldErrors ที่ address.subdistrict (ใต้ช่องค้นหาที่อยู่) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 400 AFFILIATE_PAYEE_TERMS_REQUIRED (version เปลี่ยนระหว่างกรอก) → fieldErrors.terms 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 400 AFFILIATE_PAYEE_INVALID (ไม่รู้ช่อง) → error ระดับฟอร์ม 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > 409 อื่นของ /affiliate/register (ไม่รู้ว่าช่องไหน) → error ระดับฟอร์มเดิม 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > AC-288 (3): อีเมลมีบัญชี (IDENTITY_EXISTS + รหัสผ่านไม่ตรง) → error เดิม ไม่มีรหัสผ่าน 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > affiliateRegister (KYC-6b — body ใหม่ของ spec 13 กฎ 18; ต้องมี JS จึงไม่คืน values) > AC-288 (3): register identity ล้มแบบอื่น / login หลังสมัครล้ม → error เดิม ไม่มีรหัสผ่าน 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "/evil.com" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "//x" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "th/../.." → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "TH" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogin countryCode = "thx" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "/evil.com" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "//x" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "th/../.." → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "TH" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateRegister countryCode = "thx" → /affiliate (ไม่มีประเทศ) 0ms
+ ✓ src/lib/data/affiliate-portal-field-errors.test.ts > redirect หลังสำเร็จใช้ countryCode ที่ตรวจแล้ว > affiliateLogout countryCode = "//evil.com" → /affiliate (ไม่มีประเทศ)/login 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (1) refresh → token ใหม่ + /affiliate/me 200 → `_affiliate_jwt` = token ใหม่, ลบ pending, ไป portal; ไม่สมัครซ้ำ 106ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (1) return_to ที่ปลอดภัย → ปลายทางนั้น; ไม่ปลอดภัย → /th/affiliate 1ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (2) token ใหม่มีอีเมล + /affiliate/me 401 → pending ใหม่ → ขั้นชื่อ + รหัสแนะนำ (คง return_to); ไม่ตั้ง session ไม่ลบ pending 224ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh 401 → หน้า login ของ portal line_error=expired + ลบ pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh network → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh resolve undefined → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh token ว่าง → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) token ใหม่ไม่มีอีเมล + /affiliate/me 401 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 1ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) /affiliate/me 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (1) refresh → token ใหม่ + /affiliate/me 200 → `_affiliate_jwt` = token ใหม่, ลบ pending, ไป portal; ไม่สมัครซ้ำ 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (1) return_to ที่ปลอดภัย → ปลายทางนั้น; ไม่ปลอดภัย → /th/affiliate 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (2) token ใหม่มีอีเมล + /affiliate/me 401 → pending ใหม่ → ขั้นชื่อ + รหัสแนะนำ (คง return_to); ไม่ตั้ง session ไม่ลบ pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh 401 → หน้า login ของ portal line_error=expired + ลบ pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh network → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh resolve undefined → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh token ว่าง → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) token ใหม่ไม่มีอีเมล + /affiliate/me 401 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) /affiliate/me 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode code อื่นไม่กู้ (กฎ 25d) > (4) LINE_EMAIL_VERIFICATION_EXPIRED → ไม่ refresh ผลเท่า develop 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode code อื่นไม่กู้ (กฎ 25d) > (4) LINE_EMAIL_VERIFICATION_LOCKED → ไม่ refresh ผลเท่า develop 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode code อื่นไม่กู้ (กฎ 25d) > (4) LINE_LINK_BUSY → ไม่ refresh ผลเท่า develop 7ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) 400 ไม่มี code 'already authenticated' → refresh → /affiliate/me 200 → `_affiliate_jwt`, ลบ pending, ไป portal 9ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) return_to ที่ปลอดภัย → ปลายทางนั้น 1ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh 401 → expired + ลบ pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) /affiliate/me 401 (ไม่ใช้ข้อ 2 แม้มีอีเมล) → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh 500 → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh network → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh resolve undefined → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) /affiliate/me 500 → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) รหัสซ้ำ 'Affiliate with code: …' + /affiliate/me 401 → ข้อความ generic เดิม 1ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) 401 → expired ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) AFFILIATE_CODE_RESERVED → ใต้ช่อง code ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) อีเมลซ้ำ LINE_EMAIL_ACCOUNT_EXISTS → email_exists ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) อีเมลซ้ำ unique email ไม่มี code → email_exists ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > status อื่นที่ไม่ใช่ 400 (500) → ข้อความ generic ไม่ refresh 0ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > ครบ → ผ่าน และ output เป็นค่าที่ normalize แล้ว (ส่ง body ใหม่ตามกฎ 18) 8ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ 081-234-5678 → +66812345678 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ 812345678 → +66812345678 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ +66812345678 → +66812345678 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ 02 123 4567 → +6621234567 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ 12345 → error ใต้ช่องเบอร์ 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ +66081234567 → error ใต้ช่องเบอร์ 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > เบอร์ abc → error ใต้ช่องเบอร์ 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > ชื่อ/นามสกุล 51 code point หรือมีตัวเลข → error; 50 ผ่าน; ว่าง → กรุณากรอก 2ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > tax_id: check digit ผิด/12 หลัก → error; มีขีด/ช่องว่างตัดแล้วผ่าน 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > บัญชี: ไม่เลือกธนาคาร / เลข 9 หลัก / ชื่อบัญชีว่าง → error ใต้ช่องของก้อน bank 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > ไม่ติ๊กข้อตกลง → error ที่ terms; อีเมลติดต่อว่าง/ผิดรูปแบบ → error ที่ contact_email 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > review #922 nit 1: อีเมลติดต่อตรวจแบบ isEmail ของ backend (โดเมนต้องมี TLD ≥ 2 ตัวอักษร) → error ใต้ช่อง ไม่ใช่ระดับฟอร์ม 1ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > ประเภทบัญชีนิติบุคคล → error (v1 รับเฉพาะบุคคลธรรมดา — กฎ 1) 0ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > schema ของ client (เอกสาร): ไม่เลือกไฟล์ / ชนิดอื่น / ใหญ่เกิน 10 MB → error; JPG/PNG/PDF ≤ 10 MB ผ่าน 7ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > affiliateRegisterSchema — ข้อมูลผู้รับเงิน (เหมือน AC-418 ของ backend) > review #922 nit 5: ไฟล์ 0 ไบต์ → ข้อความว่าไฟล์ว่าง (ไม่ใช่ "ไม่เกิน 10 MB"); ใหญ่เกิน → ข้อความขนาด 3ms
+ ✓ src/modules/affiliate/components/line-register-form/index.test.tsx > AffiliateLineRegisterForm (render จริง — AC-444) > ช่องชุดเดียวกับหน้าสมัคร (affiliate-payee-*) ไม่มีช่องอีเมล/รหัสผ่านบัญชี; ชื่อ/นามสกุลว่างเริ่มต้น; แสดงอีเมลของ identity 125ms
+ ✓ src/modules/affiliate/components/line-register-form/index.test.tsx > AffiliateLineRegisterForm (render จริง — AC-444) > ไม่มี <noscript> (ล็อกอินด้วย LINE ต้องมี JS อยู่แล้ว — spec 11 Out of scope) 9ms
+ ✓ src/modules/affiliate/components/line-register-form/index.test.tsx > AffiliateLineRegisterForm (render จริง — AC-444) > ส่งฟอร์มว่าง → action ไม่ถูกเรียก, error ไทยใต้ทุกช่องบังคับ 49ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > ชื่อ/นามสกุลเป็นสองช่องมี label + เครื่องหมายบังคับ; อีเมลติดต่อว่างเริ่มต้น; ลิงก์ข้อตกลงไป /th/affiliate/terms แท็บใหม่ 110ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > ส่งฟอร์มว่าง → action ไม่ถูกเรียก, error ไทยใต้ช่อง (ชื่อ, นามสกุล, อีเมลติดต่อ, ข้อตกลง, เอกสาร) 41ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > ไฟล์ชนิดอื่น → error ใต้ช่องไฟล์; ไฟล์ที่ถูกต้อง → สถานะเลือกแล้ว และช่องไฟล์ไม่มี name (ไม่ส่งไฟล์ใน FormData — อัปจริงใน KYC-6c1) 55ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > prefetch ข้อมูลที่อยู่ตอน idle หลัง mount (กฎ 15 การโหลด (1)) 23ms
+ ✓ src/modules/affiliate/components/register-form/index.test.tsx > AffiliateRegisterForm (render จริง) > HTML จาก server: <noscript> affiliate-register-js-required อยู่ในฟอร์มก่อนช่องแรก และ <form method="post"> 22ms
+ ✓ src/modules/affiliate/components/line-register-form/index.test.tsx > AffiliateLineRegisterForm (render จริง — AC-444) > กรอกครบยกเว้น ไม่ติ๊กข้อตกลง → action ไม่ถูกเรียก และ error ใต้ช่องนั้นเท่านั้น 116ms
+ ✓ src/modules/affiliate/components/line-register-form/index.test.tsx > AffiliateLineRegisterForm (render จริง — AC-444) > กรอกครบยกเว้น เว้นนามสกุล → action ไม่ถูกเรียก และ error ใต้ช่องนั้นเท่านั้น 49ms
+ ✓ src/modules/affiliate/components/line-register-form/index.test.tsx > AffiliateLineRegisterForm (render จริง — AC-444) > กรอกครบยกเว้น ไม่เลือกธนาคาร → action ไม่ถูกเรียก และ error ใต้ช่องนั้นเท่านั้น 34ms
+ ✓ src/modules/affiliate/components/line-register-form/index.test.tsx > AffiliateLineRegisterForm (render จริง — AC-444) > กรอกครบยกเว้น ไม่เลือกรูปสมุดบัญชี → action ไม่ถูกเรียก และ error ใต้ช่องนั้นเท่านั้น 43ms
+ ✓ src/modules/affiliate/components/line-register-form/index.test.tsx > AffiliateLineRegisterForm (render จริง — AC-444) > กรอกครบ → action ถูกเรียกครั้งเดียวด้วย FormData ชุดใหม่ (ไม่มี name/email/password, มี hidden country_code + version ข้อตกลง, ไม่มีไฟล์) 49ms
+ Test Files  5 passed (5)
+      Tests  122 passed (122)
+
+## Vitest storefront ทั้งชุด
+ Test Files  238 passed (238)
+      Tests  3411 passed (3411)
+
+## static (playwright --project=unit)
+  377 passed
+
+## e2e (path เต็ม, --project=chromium) — spec ของ task + ทุก spec ที่อ้างหน้า /affiliate/register และ /affiliate/line/*
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:149:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อว่าง ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending + body ใหม่
+  ✓ [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:84:9 › AC-422 1280×800 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง
+  ✓ [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:84:9 › AC-422 375×812 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:208:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ฟอร์มสมัคร (ชื่อว่าง) → pending
+  ✓ [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:163:5 › AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบรมมหาราชวัง, กสิกรไทย) คลิกส่งสองครั้ง = action เดียว → portal; profile ใน DB ตรงค่าที่เลือก
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:243:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+  ✓ [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:219:5 › AC-423: สมัครด้วย "ไม่พบที่อยู่ของฉัน" กรอกเอง → address_manual = true
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:257:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+  ✓ [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:245:5 › AC-435: chunk ข้อมูลที่อยู่ไม่อยู่ใน /th และหน้า login; หน้าสมัคร prefetch ตอน idle ก่อน focus ช่องค้นหา (immutable)
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:290:5 › หน้า LINE ของ portal + intent=link: เชื่อมกับ affiliate (ไม่ใช่ customer ของ session ร้าน); ไม่มี session portal → login portal ไม่โหลด LIFF
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:346:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว
+  ✓ [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:48:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (375px)
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:373:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:400:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
+  ✓ [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:48:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (1280px)
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:451:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:471:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:495:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+  ✓ [chromium] › e2e/line-n11-complete-layout.spec.ts:42:9 › 1280x800 › AC-370 (1)(3): ฟอร์มสมัครด้วย LINE อยู่ตำแหน่งและกว้างเท่าฟอร์ม login (1280)
+  ✓ [chromium] › e2e/line-8a-portal.spec.ts:522:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+  ✓ [chromium] › e2e/line-n11-complete-layout.spec.ts:67:9 › 1280x800 › AC-370 (2)(3): ฟอร์มสมัคร affiliate ด้วย LINE อยู่กลางจอ (1280)
+  ✓ [chromium] › e2e/line-n11-complete-layout.spec.ts:90:9 › 1280x800 › AC-444: ขั้นสมัครด้วย LINE (ช่องผู้รับเงินชุดใหม่) อยู่ตำแหน่งและกว้างเท่าฟอร์มของหน้าสมัคร ไม่ล้นแนวนอน (1280)
+  ✓ [chromium] › e2e/line-n11-complete-layout.spec.ts:42:9 › 375x812 › AC-370 (1)(3): ฟอร์มสมัครด้วย LINE อยู่ตำแหน่งและกว้างเท่าฟอร์ม login (375)
+  ✓ [chromium] › e2e/line-n11-complete-layout.spec.ts:67:9 › 375x812 › AC-370 (2)(3): ฟอร์มสมัคร affiliate ด้วย LINE อยู่กลางจอ (375)
+  ✓ [chromium] › e2e/line-n11-complete-layout.spec.ts:90:9 › 375x812 › AC-444: ขั้นสมัครด้วย LINE (ช่องผู้รับเงินชุดใหม่) อยู่ตำแหน่งและกว้างเท่าฟอร์มของหน้าสมัคร ไม่ล้นแนวนอน (375)
+  25 passed (29.4s)
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:90:7 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อม (intent=link) → เชื่อมแล้ว + scope note → ออกจากระบบ → login LINE ของ portal ได้บัญชีเดิม → ยกเลิก + ยืนยัน → ยกเลิกแล้ว
+  ✓ [chromium] › e2e/affiliate-portal.spec.ts:76:5 › AF-8a: login → แท็บได้ค่าคอมตอนนี้/เร็วๆ นี้ การ์ดเดียวต่อสินค้า และแชร์ลิงก์ (AC-9, AC-35)
+  ✓ [chromium] › e2e/affiliate-portal.spec.ts:171:5 › AF-8a: สมัคร affiliate ผ่าน portal → สถานะรออนุมัติ ยังไม่เห็นสินค้า
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ALREADY_LINKED → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ID_TOKEN_INVALID → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม
+  ✓ [chromium] › e2e/affiliate-portal.spec.ts:202:5 › AF-21: สมัครด้วยรหัสคำสงวน → ข้อความไทย แก้รหัสแล้วสมัครซ้ำด้วยอีเมลเดิมสำเร็จ (AC-53)
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:208:5 › กฎ 20: LINE ที่ผูก customer อยู่แล้วเชื่อมกับ affiliate ได้ (actor คนละชนิดบน identity เดียว) — customer ไม่ถูกแตะ
+  ✓ [chromium] › e2e/affiliate-portal.spec.ts:231:5 › AF-8a: customer ที่ยังไม่สมัครแอฟฟิลิเอต login portal → ข้อความไทย ไม่ตั้ง session (review #135)
+  ✓ [chromium] › e2e/affiliate-portal.spec.ts:254:5 › AF-8a: affiliate ที่ถูกระงับ → ข้อความระงับ ไม่เห็นสินค้า (Q6)
+  ✓ [chromium] › e2e/affiliate-portal.spec.ts:285:9 › AF-22 1280×800 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54)
+  ✓ [chromium] › e2e/affiliate-portal.spec.ts:320:9 › AF-22 1280×800 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54)
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:235:5 › ไม่มี session portal: หน้า LINE ของ portal intent=link → login portal (ไม่เรียก LIFF) แล้วกลับมาเชื่อมได้
+  ✓ [chromium] › e2e/affiliate-portal.spec.ts:285:9 › AF-22 375×812 › AF-22: สมัครด้วยรหัสคำสงวน → ทุกช่องคงค่า แก้แค่รหัสแล้วเข้า portal (AC-54)
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:264:5 › AC-341: affiliate ที่ใช้ LINE อย่างเดียว → affiliate-line-unlink-blocked ไม่มีปุ่มยกเลิก
+  ✓ [chromium] › e2e/line-8b-portal-profile-link.spec.ts:347:5 › ปุ่ม LINE ทุกจุด (ร้าน/portal × ล็อกอิน/เชื่อม) หน้าตาเท่าเดิม
+  ✓ [chromium] › e2e/sfui-11b-field-errors.spec.ts:36:5 › AC-32: login — ช่องว่างแสดง error ใต้ช่อง ไม่ส่งฟอร์ม, อีเมลผิดรูปแบบใช้ title, กรอกถูกแล้ว error หาย
+  ✓ [chromium] › e2e/affiliate-portal.spec.ts:320:9 › AF-22 375×812 › AF-22: login รหัสผ่านผิด → อีเมลคงค่า; ระหว่างส่งปุ่ม disabled และ double-click ส่ง POST ครั้งเดียว (AC-54)
+  ✓ [chromium] › e2e/sfui-11b-field-errors.spec.ts:76:5 › AC-32: checkout step=address — ช่องว่างแสดง error, focus ช่องแรก; เลือกที่อยู่ที่บันทึกไว้แล้ว error ของช่องที่เติมหาย
+  ✓ [chromium] › e2e/sfui-12c-feature-forms.spec.ts:149:7 › ฟอร์มคืนสินค้า › AC-34 (12c): ทุกแถว return-item-quantity/return-item-reason มี label ของตัวเองเหนือช่อง, labels[0] ชี้ถูกแถว, id ไม่ซ้ำ
+  ✓ [chromium] › e2e/sfui-12c-feature-forms.spec.ts:174:7 › ฟอร์มคืนสินค้า › AC-34 (12c, กฎ 31a): option ของ return-item-quantity/return-item-reason เท่าเดิม (option ว่างเดิม)
+  ✓ [chromium] › e2e/sfui-11b-field-errors.spec.ts:133:5 › AC-32: affiliate สมัคร — รหัสแนะนำผิด pattern → error = title ของช่อง
+  ✓ [chromium] › e2e/sfui-23-followups.spec.ts:85:5 › AC-72: ฟอร์ม login/สมัคร affiliate ระยะระหว่างช่อง 16px (กฎ 81)
+  ✓ [chromium] › e2e/sfui-23-followups.spec.ts:105:5 › AC-73: popup ค่าส่งฟรีไม่ล้นจอ 375/390, ≥ 640px หน้าตาเดิม, ลิงก์เป็น Button ghost/secondary ที่มี focus ring (กฎ 82–83)
+  ✓ [chromium] › e2e/sfui-12c-feature-forms.spec.ts:226:7 › group buy join › AC-34 (12c): group-quantity/group-address-select/group-shipping-option มี label เหนือช่อง
+  ✓ [chromium] › e2e/sfui-12c-feature-forms.spec.ts:243:7 › group buy join › AC-34 (12c, กฎ 31a): option ของ select ใน group join เท่าเดิม — quantity/address ไม่มี option ว่าง, วิธีจัดส่งมีตัวเดียว
+  ✓ [chromium] › e2e/sfui-23-followups.spec.ts:221:5 › AC-74: ข้อความของปุ่ม ghost/link ในตารางกฎ 84 ตรงแนวคอลัมน์ (checkout review, เมนูบัญชี)
+  ✓ [chromium] › e2e/sfui-23-followups.spec.ts:305:5 › AC-74: register-login-link ข้อความตรงแนวข้อความ error ใน AlertDescription (1280, 375)
+  ✓ [chromium] › e2e/sfui-12c-feature-forms.spec.ts:274:5 › AC-34 (12c): affiliate login และสมัคร — label เหนือช่อง, * ทุกช่อง (บังคับ), ไม่มี placeholder, label รหัสแนะนำคงเดิม
+  ✓ [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:59:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยรหัสสงวน → error ใต้ช่องรหัสแนะนำ ไม่มี error ระดับฟอร์ม ค่าทุกช่องคงอยู่
+  ✓ [chromium] › e2e/sfui-23-followups.spec.ts:322:5 › AC-75: ประโยคลิงก์สลับ login/สมัคร ขนาด 14px เดียวกับปุ่ม ไม่มี '.' เว้นด้วย padding ของปุ่ม (กฎ 85)
+  ✓ [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:46:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › login affiliate → POST, 200, path เดิม, URL ไม่มีอีเมล/รหัสผ่าน
+  ✓ [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:74:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/affiliate/login → 200 + affiliate-login-page
+  ✓ [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:82:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/account/profile (login แล้ว) → 200 + profile-page-wrapper และทุก <form> มี method="post"
+  ✓ [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:95:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยชื่อช่องว่างล้วน → affiliate-payee-first-name-error ไม่ส่ง server action
+  ✓ [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:103:7 › AC-443 (4): POST urlencoded ไป /th/affiliate/register ไม่สมัคร › 200 + affiliate-register-form + affiliate-register-js-required, ไม่มี set-cookie session, ไม่มี affiliate ของรหัสนั้น
+  ✓ [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:52:5 › AC-289 (1): login ถูกต้องแบบไม่มี JS → เข้า portal
+  ✓ [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:115:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › login ช่องว่าง → error ใต้สองช่อง ไม่ส่ง server action; error ระดับฟอร์มยังขึ้นเมื่อรหัสผิด
+  ✓ [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:156:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS เปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS on)
+  ✓ [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:156:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS ปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS off)
+  ✓ [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:76:5 › AC-289 (2): รหัสผ่านผิดแบบไม่มี JS → affiliate-login-error, อีเมลคงค่า, รหัสผ่านว่าง, ฟอร์มสมัครไม่มี error
+  ✓ [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:112:5 › AC-443 (1): ไม่มี JS — ลิงก์สมัครจากหน้า login เปิด /th/affiliate/register ที่แสดง affiliate-register-js-required
+  ✓ [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:146:7 › AC-443 (3): มี JS › หน้าสมัครหลังฟอร์ม hydrate → affiliate-register-js-required = 0
+  42 passed (38.4s)
+
+## lint / typecheck
+pnpm lint: 0 errors (warning เดิมของไฟล์อื่น — ไม่มีในไฟล์ที่แก้); pnpm typecheck: ผ่าน (storefront + backend)

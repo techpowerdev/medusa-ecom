@@ -48,6 +48,8 @@ const FORM_FILES = [
   // KYC-6b (spec 13 UI, AC-422): ฟอร์มสมัคร affiliate ย้ายจาก auth-forms มาหน้า /affiliate/register + ช่องเอกสาร (useFormContext)
   "src/modules/affiliate/components/register-form/index.tsx",
   "src/modules/affiliate/components/payee-fields/payee-document-fields.tsx",
+  // KYC-6b1 (spec 13 UI, AC-444): ส่วนผู้รับเงินร่วมของหน้าสมัคร + สมัครด้วย LINE (useFormContext)
+  "src/modules/affiliate/components/payee-fields/payee-register-sections.tsx",
 ]
 
 const allowed = (file: string) =>

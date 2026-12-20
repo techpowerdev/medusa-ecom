@@ -57,12 +57,18 @@ async function profileOf(code: string): Promise<ProfileRow | null> {
   }
 }
 
-/** นับ request ของ server action สมัคร (POST ที่มี Next-Action ไปหน้าสมัคร) และเก็บ body ผ่าน page.route แบบ continue */
-async function trackRegisterActions(page: Page) {
+/**
+ * นับ request ของ server action สมัคร (POST ที่มี Next-Action ไปหน้าสมัคร) และเก็บ body ผ่าน page.route แบบ continue
+ * `hold` = รอ promise นี้ก่อนปล่อย action ไป server (ให้ตรวจสถานะปุ่มระหว่างส่งได้แน่นอน — review #922 nit 3)
+ */
+async function trackRegisterActions(page: Page, hold?: Promise<void>) {
   const bodies: string[] = []
   await page.route(`**${REGISTER_PATH}`, async (route) => {
     const req = route.request()
-    if (isServerAction(req)) bodies.push(req.postData() ?? "")
+    if (isServerAction(req)) {
+      bodies.push(req.postData() ?? "")
+      if (hold) await hold
+    }
     await route.continue()
   })
   return bodies
@@ -160,7 +166,8 @@ test("AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบร�
   evidence,
 }) => {
   const code = uniqueCode("e2e-kyc6b")
-  const actions = await trackRegisterActions(page)
+  let release = () => {}
+  const actions = await trackRegisterActions(page, new Promise<void>((resolve) => (release = resolve)))
   const typed: string[] = []
 
   await step("เปิดหน้าสมัคร กรอกครบทุกช่อง — ระหว่างพิมพ์ค้นที่อยู่ไม่มี request ที่มีคำค้น", async () => {
@@ -177,7 +184,12 @@ test("AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบร�
   })
 
   await step("ดับเบิลคลิกปุ่มสมัคร → ปุ่ม disabled ระหว่างส่ง, server action ถูกส่งครั้งเดียว, เข้า portal", async () => {
-    await page.getByTestId("affiliate-register-submit").dblclick()
+    const submit = page.getByTestId("affiliate-register-submit")
+    await submit.dblclick()
+    // action ถูกพักไว้ที่ page.route จนกว่าจะ release — ปุ่มต้อง disabled ระหว่างนี้ (useActionForm isPending)
+    await expect.poll(() => actions.length).toBe(1)
+    await expect(submit).toBeDisabled()
+    release()
     await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate(\\?|$)`), { timeout: 30_000 })
     expect(actions.length, "จำนวน request ของ server action สมัคร").toBe(1)
     // FormData ของ action มีช่องแบบใหม่ ไม่มี `name` และไม่มีไฟล์ (อัปโหลดใน KYC-6c1)
