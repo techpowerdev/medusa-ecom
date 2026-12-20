@@ -5,7 +5,8 @@
 //
 // API (ตาม https://docs.xendit.co/apidocs/create-payout-v3.md; ต้องมี `authorization: Basic base64(XENDIT_MOCK_SECRET_KEY + ":")` + `api-version: 2025-09-01`):
 // - POST /v3/payouts — ตรวจ field บังคับ + จำนวนเป็นจำนวนเต็ม (ไม่งั้น 400 API_VALIDATION_ERROR `{ error_code, message, errors: [<string>] }` แบบ Xendit จริง —
-//   ข้อความอ้างชื่อ field ไม่มีค่าที่ส่ง; รหัสธนาคาร SWIFT ไม่ตรวจ; ไม่บังคับ recipient.address.city/street_line_1 (รอ spec 13 KYC))
+//   ข้อความอ้างชื่อ field ไม่มีค่าที่ส่ง; รหัสธนาคาร SWIFT ไม่ตรวจ; บังคับ recipient.address.city + street_line_1 ตาม Xendit จริง (XP-11 probe 2026-12-20 —
+//   spec 13 กฎ 21) ข้อความไทยรับได้)
 //   routing_type_1 รับ SWIFT เท่านั้น (XP-N17 กฎ 41e — ปลายทางถอนเหลือบัญชีธนาคาร): ค่าอื่น (เช่น PromptPay) → 400 API_VALIDATION_ERROR
 //   — เป็นด่านกันโค้ดของเราส่ง PromptPay หลุด **ไม่ใช่พฤติกรรมของ Xendit** (ของจริงรับ routing type อื่นด้วย — ดู RoutingType1 ของ OpenAPI)
 //   `idempotency-key` เดิม + body เดิม → payout เดิม; body ต่าง → 409 DUPLICATE_ERROR; ตอบ status ACCEPTED
@@ -73,6 +74,9 @@ const REQUIRED = [
   "recipient.type",
   "recipient.relationship",
   "recipient.address",
+  // spec 13 กฎ 21: Xendit จริงตอบ 400 เมื่อไม่มี (probe 2026-12-20)
+  "recipient.address.city",
+  "recipient.address.street_line_1",
   "recipient.account_details.currency",
   "recipient.account_details.account_country",
   "recipient.account_details.account_holder_name",

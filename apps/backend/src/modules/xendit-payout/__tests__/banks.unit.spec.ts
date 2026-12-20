@@ -63,6 +63,13 @@ describe("XENDIT_TH_BANK_CODES ตรง channel_code ของ Xendit (AC-411)"
         bank_code: "TH_KKB",
         account_number: ACCOUNT_NUMBER,
         account_name: ACCOUNT_NAME,
+        // spec 13 กฎ 10 (KYC-5a): snapshot ต้องมีผู้รับ + ที่อยู่ (Xendit บังคับ city + street_line_1)
+        recipient: {
+          type: "INDIVIDUAL",
+          given_name: "สมหญิง",
+          surname: "ทดสอบบัญชี",
+          address: { street_line_1: "1 ถนนทดสอบ", city: "พระนคร", province_state: "กรุงเทพมหานคร", postal_code: "10200", country: "TH" },
+        },
       },
     })
 

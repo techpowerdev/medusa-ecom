@@ -25,7 +25,8 @@ import {
   XENDIT_PAYOUT_REJECTED_MESSAGE_PREFIX,
 } from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
-import { isXenditPayoutReady } from "../../modules/affiliate/utils/payout-info"
+import { getPayeeMissing } from "../../modules/affiliate/utils/payee-profile"
+import { toPayeeDestination } from "../../modules/affiliate/utils/payout-info"
 import { EmailTemplates } from "../../modules/resend/templates"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import type { XenditPayoutError } from "../../modules/xendit-payout/errors"
@@ -33,7 +34,7 @@ import { XENDIT_TH_MAXIMUM_NET } from "../../modules/xendit-payout/limits"
 import type { XenditPayoutDestination } from "../../modules/xendit-payout/request"
 import type XenditPayoutModuleService from "../../modules/xendit-payout/service"
 import { getAffiliatePayoutAffiliateStep, payoutPaidLockKey } from "./affiliate-payout"
-import { withdrawalLockKey } from "./affiliate-withdrawal"
+import { retrievePayeeProfile, withdrawalLockKey } from "./affiliate-withdrawal"
 
 // spec 12 XP-5a (กฎ 8–12, ADR-050 D2/D5): แอดมินอนุมัติคำขอถอน → ส่งคำสั่งโอนไป Xendit (เงินออกจริง)
 // ตรวจทั้งหมดก่อน (อ่านอย่างเดียว) → เขียน processing → ส่ง Xendit เป็น step สุดท้าย (บทเรียน AC-357)
@@ -55,17 +56,6 @@ export { payoutPaidLockKey }
 export const XENDIT_PAYOUT_LOCK_TTL_S = 90
 
 const invalid = (code: string, message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message, code)
-
-/** กฎ 8: ปลายทางที่ส่ง Xendit มาจาก payout_info ที่พร้อมแล้ว (กฎ 7) — เก็บเฉพาะ key ที่ request ใช้ */
-export const toPayoutDestination = (payoutInfo: Record<string, unknown>): XenditPayoutDestination => {
-  const account_type = (payoutInfo.account_type ?? "BANK_ACCOUNT") as XenditPayoutDestination["account_type"]
-  return {
-    account_type,
-    ...(account_type === "BANK_ACCOUNT" ? { bank_code: payoutInfo.bank_code as string } : {}),
-    account_number: payoutInfo.account_number as string,
-    account_name: payoutInfo.account_name as string,
-  }
-}
 
 type MarkProcessingInput = ApproveAffiliateWithdrawalInput & { destination: XenditPayoutDestination | null }
 
@@ -91,16 +81,20 @@ export async function validateApprovableWithdrawal(
       AFFILIATE_PAYOUT_NOT_REQUESTED
     )
   }
-  const affiliate = await service.retrieveAffiliate(payout.affiliate_id, { select: ["id", "status", "payout_info"] })
+  const affiliate = await service.retrieveAffiliate(payout.affiliate_id, { select: ["id", "status"] })
   if (affiliate.status !== "active") {
     throw invalid(AFFILIATE_NOT_ACTIVE, AFFILIATE_NOT_ACTIVE_MESSAGE)
   }
-  if (!payout.destination && !isXenditPayoutReady(affiliate.payout_info)) {
-    throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE)
+  // spec 13 กฎ 8–9 (KYC-5a; spec 12 กฎ 42): destination ว่าง → profile ต้องพร้อม (ครบ + verified) แล้ว snapshot บัญชี + recipient จาก profile
+  // ใต้สอง lock; destination มีแล้ว → ไม่ตรวจ/ไม่อ่าน profile (snapshot ไม่ถูกเขียนทับ — กฎ 8)
+  let destination: XenditPayoutDestination | null = null
+  if (!payout.destination) {
+    const profile = await retrievePayeeProfile(service, payout.affiliate_id)
+    if (!profile || getPayeeMissing(profile).length) {
+      throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE)
+    }
+    destination = toPayeeDestination(profile)
   }
-  const destination = payout.destination
-    ? null
-    : toPayoutDestination(affiliate.payout_info as Record<string, unknown>)
   // กฎ 37d, 41c: เพดานค่าเดียว ตรวจก่อนเขียน; เกิน → คง requested ไม่เรียก Xendit
   const maximum = XENDIT_TH_MAXIMUM_NET
   const rawNet = (payout as unknown as { raw_net_amount?: { value: string } }).raw_net_amount

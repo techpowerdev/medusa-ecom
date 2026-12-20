@@ -5,6 +5,7 @@ import { createCustomerAccountWorkflow } from "@medusajs/medusa/core-flows"
 import winston from "winston"
 import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
+import { createVerifiedPayeeProfile, PAYEE_ACCOUNT_NUMBER, PAYEE_BANK } from "../helpers/affiliate-payee"
 import { useXenditMock } from "../helpers/xendit"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
@@ -23,13 +24,14 @@ type HttpResult = { status: number; data: any }
 
 const DAY = 24 * 60 * 60 * 1000
 // ข้อมูลรับเงินปลอม — ใช้ตรวจว่าไม่หลุดออก response ของ portal (กฎ 6, 17)
-const ACCOUNT_NUMBER = "1234567890"
-const ACCOUNT_NAME = "Somchai Xp4holder"
+// spec 13 KYC-5a (spec 12 กฎ 42): บัญชีอยู่ใน profile (helper สร้างครบ + verified) — payout_info ไม่ใช้ตัดสินการถอนแล้ว
+const ACCOUNT_NUMBER = PAYEE_ACCOUNT_NUMBER
+const ACCOUNT_NAME = PAYEE_BANK.account_name
 const BANK_INFO = {
   bank_name: "Kasikornbank",
   bank_code: "TH_KKB",
-  account_number: ACCOUNT_NUMBER,
-  account_name: ACCOUNT_NAME,
+  account_number: "5556667778",
+  account_name: "Somchai Xp4holder",
 }
 
 // XP-N3 (AC-395, review #853): step หลัง reject-affiliate-withdrawal ล้ม → compensation คืน requested + ล้าง rejection_reason
@@ -80,17 +82,42 @@ medusaIntegrationTestRunner({
       ...extra,
     })
 
+    /** affiliate + profile ครบ verified ผ่าน helper (AC-421) — `payee` = override ของ profile, `null` = ไม่มีแถว profile */
+    const createReadyAffiliate = async (
+      data: {
+        email: string
+        name: string
+        code: string
+        status: "active" | "pending" | "suspended"
+        payout_info?: Record<string, unknown>
+      },
+      payee: Record<string, unknown> | null = {}
+    ) => {
+      const affiliate = await service.createAffiliates(data as never)
+      if (payee) {
+        await createVerifiedPayeeProfile(getContainer(), affiliate.id, payee)
+      }
+      return affiliate as unknown as { id: string }
+    }
+
     /** Ann active: approved ฿300 + ฿250 + reversed −฿20 ของ line ที่ approved = ฿530 (AC-378) */
     const seedAnn = async (
-      options: { status?: "active" | "pending" | "suspended"; payout_info?: Record<string, unknown> | null } = {}
+      options: {
+        status?: "active" | "pending" | "suspended"
+        payee?: Record<string, unknown> | null
+        payout_info?: Record<string, unknown>
+      } = {}
     ) => {
-      const ann = await service.createAffiliates({
-        email: "ann@example.com",
-        name: "ann",
-        code: "ann",
-        status: options.status ?? "active",
-        payout_info: options.payout_info === undefined ? BANK_INFO : options.payout_info,
-      })
+      const ann = await createReadyAffiliate(
+        {
+          email: "ann@example.com",
+          name: "ann",
+          code: "ann",
+          status: options.status ?? "active",
+          ...(options.payout_info ? { payout_info: options.payout_info } : {}),
+        },
+        options.payee === undefined ? {} : options.payee
+      )
       const entries = await service.createAffiliateCommissionEntries([
         entry(ann.id, "o1", 300),
         entry(ann.id, "o2", 250),
@@ -144,15 +171,37 @@ medusaIntegrationTestRunner({
         expectNoPii(body)
       })
 
-      // AC-427 (กฎ 41d, 41g): payout_info PromptPay เดิมใน DB = ไม่พร้อมโอน → ไม่มีป้าย "พร้อมเพย์" และ POST ไม่ได้
-      it("AC-427 PromptPay MOBILE_NO ใน DB → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
+      // spec 13 AC-421 (กฎ 8; spec 12 กฎ 42): ความพร้อม = profile ครบ + verified
+      it("AC-421 profile ไม่ verified → payout_ready false, payee_missing [\"verification\"], POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
         await setFee("15")
-        const { ann, headers } = await seedAnn({
-          payout_info: { bank_name: "PromptPay", account_type: "MOBILE_NO", account_number: "0812345678", account_name: ACCOUNT_NAME },
-        })
+        const { ann, headers } = await seedAnn({ payee: { verification_status: "pending_review" } })
+        const res = await getWithdrawable(headers)
+        expect(res.status).toBe(200)
+        // ป้ายปลายทางมาจากก้อน bank ของ profile (กฎ 6, 42b) — ไม่ขึ้นกับการตรวจของแอดมิน
+        expect(res.data).toEqual(
+          expect.objectContaining({
+            enabled: true,
+            payout_ready: false,
+            payee_missing: ["verification"],
+            destination_hint: { label: "กสิกรไทย", account_last4: ACCOUNT_NUMBER.slice(-4) },
+          })
+        )
+        expectNoPii(res.data)
+
+        const post = await postWithdrawal(headers)
+        expect(post.status).toBe(400)
+        expect(post.data.code).toBe("AFFILIATE_PAYOUT_INFO_REQUIRED")
+        expectNoPii(post.data)
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("AC-421 payout_info ธนาคารพร้อม แต่ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400 (payout_info ไม่ใช้แล้ว)", async () => {
+        await setFee("15")
+        const { ann, headers } = await seedAnn({ payee: null, payout_info: BANK_INFO })
         const res = await getWithdrawable(headers)
         expect(res.data).toEqual(expect.objectContaining({ payout_ready: false, destination_hint: null, maximum_net: "700000" }))
-        expect(JSON.stringify(res.data)).not.toContain("0812345678")
+        expect(res.data.payee_missing).toEqual(expect.arrayContaining(["name", "bank_account", "verification"]))
+        expect(JSON.stringify(res.data)).not.toContain(BANK_INFO.account_number)
 
         const post = await postWithdrawal(headers)
         expect(post.status).toBe(400)
@@ -160,13 +209,13 @@ medusaIntegrationTestRunner({
         expect(await payoutsOf(ann.id)).toHaveLength(0)
       })
 
-      it("payout_info ไม่มี bank_code → payout_ready false, destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
+      it("profile bank_code ถูกถอด (แก้ DB ตรง) → payee_missing [\"bank_account\"], destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
         await setFee("15")
-        const { headers } = await seedAnn({
-          payout_info: { bank_name: "Kasikornbank", account_number: ACCOUNT_NUMBER, account_name: ACCOUNT_NAME },
-        })
+        const { headers } = await seedAnn({ payee: { bank_code: "TH_NOPE" } })
         const res = await getWithdrawable(headers)
-        expect(res.data).toEqual(expect.objectContaining({ enabled: true, payout_ready: false, destination_hint: null }))
+        expect(res.data).toEqual(
+          expect.objectContaining({ enabled: true, payout_ready: false, payee_missing: ["bank_account"], destination_hint: null })
+        )
         expectNoPii(res.data)
 
         const post = await postWithdrawal(headers)
@@ -295,12 +344,11 @@ medusaIntegrationTestRunner({
 
       it("ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM", async () => {
         await setFee("15")
-        const ann = await service.createAffiliates({
+        const ann = await createReadyAffiliate({
           email: "ann@example.com",
           name: "ann",
           code: "ann",
           status: "active",
-          payout_info: BANK_INFO,
         })
         await service.createAffiliateCommissionEntries([entry(ann.id, "o1", 300), entry(ann.id, "o2", "199.99")])
         const headers = affiliateHeaders(getContainer(), ann.id)
@@ -316,12 +364,11 @@ medusaIntegrationTestRunner({
 
       it("ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM", async () => {
         await setFee("15")
-        const ann = await service.createAffiliates({
+        const ann = await createReadyAffiliate({
           email: "ann@example.com",
           name: "ann",
           code: "ann",
           status: "active",
-          payout_info: BANK_INFO,
         })
         await service.createAffiliateCommissionEntries([entry(ann.id, "o1", "2000015.01")])
         const res = await postWithdrawal(affiliateHeaders(getContainer(), ann.id), {
@@ -334,12 +381,11 @@ medusaIntegrationTestRunner({
 
       it("entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
         await setFee("15")
-        const ann = await service.createAffiliates({
+        const ann = await createReadyAffiliate({
           email: "ann@example.com",
           name: "ann",
           code: "ann",
           status: "active",
-          payout_info: BANK_INFO,
         })
         await service.createAffiliateCommissionEntries([entry(ann.id, "o1", 600, { currency: "usd" })])
         const res = await postWithdrawal(affiliateHeaders(getContainer(), ann.id), {
@@ -365,12 +411,11 @@ medusaIntegrationTestRunner({
 
       it("ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float", async () => {
         await setFee("15.2")
-        const ann = await service.createAffiliates({
+        const ann = await createReadyAffiliate({
           email: "ann@example.com",
           name: "ann",
           code: "ann",
           status: "active",
-          payout_info: BANK_INFO,
         })
         await service.createAffiliateCommissionEntries([
           entry(ann.id, "o1", "0.1"),
@@ -485,12 +530,11 @@ medusaIntegrationTestRunner({
 
     describe("XP-N3 (AC-395, กฎ 3, 14, 25)", () => {
       const seedEntries = async (rows: Array<[string, number | string, Record<string, unknown>?]>) => {
-        const ann = await service.createAffiliates({
+        const ann = await createReadyAffiliate({
           email: "ann@example.com",
           name: "ann",
           code: "ann",
           status: "active",
-          payout_info: BANK_INFO,
         })
         const entries = rows.length
           ? await service.createAffiliateCommissionEntries(rows.map(([order, amount, extra]) => entry(ann.id, order, amount, extra)))
@@ -597,27 +641,18 @@ medusaIntegrationTestRunner({
 
     // XP-N14 (AC-412, กฎ 37 b, c, 4, 5) → XP-N17 (AC-427, กฎ 41c): เพดานยอดสุทธิค่าเดียว 700,000 (ปลายทางเหลือบัญชีธนาคาร)
     describe("XP-N14/XP-N17 เพดานยอดสุทธิ (AC-412, AC-427)", () => {
-      const PROMPTPAY = (account_type: "MOBILE_NO" | "NATIONAL_ID") => ({
-        bank_name: "PromptPay",
-        account_type,
-        account_number: account_type === "MOBILE_NO" ? "0812345678" : "1101700230708",
-        account_name: ACCOUNT_NAME,
-      })
-      const seedAmount = async (amount: string, payout_info: Record<string, unknown>) => {
-        const ann = await service.createAffiliates({
-          email: "ann@example.com",
-          name: "ann",
-          code: "ann",
-          status: "active",
-          payout_info,
-        })
+      const seedAmount = async (amount: string, payee: Record<string, unknown> = {}) => {
+        const ann = await createReadyAffiliate(
+          { email: "ann@example.com", name: "ann", code: "ann", status: "active" },
+          payee
+        )
         await service.createAffiliateCommissionEntries([entry(ann.id, "o1", amount)])
         return { ann, headers: affiliateHeaders(getContainer(), ann.id) }
       }
 
       it("ธนาคาร: maximum_net \"700000\"; สุทธิ 700,000 → POST 200", async () => {
         await setFee("15")
-        const { ann, headers } = await seedAmount("700015", BANK_INFO)
+        const { ann, headers } = await seedAmount("700015")
         const res = await getWithdrawable(headers)
         expect(res.data).toEqual(expect.objectContaining({ maximum_net: "700000", net_amount: "700000" }))
 
@@ -630,7 +665,7 @@ medusaIntegrationTestRunner({
 
       it("ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout", async () => {
         await setFee("15")
-        const { ann, headers } = await seedAmount("700015.01", BANK_INFO)
+        const { ann, headers } = await seedAmount("700015.01")
         const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15" })
         expect(post.status).toBe(400)
         expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM")
@@ -638,29 +673,16 @@ medusaIntegrationTestRunner({
         expect(await payoutsOf(ann.id)).toHaveLength(0)
       })
 
-      it.each(["MOBILE_NO", "NATIONAL_ID"] as const)(
-        "AC-427 PromptPay %s ใน DB: maximum_net \"700000\" และสุทธิ 700,000.01 → POST 400 ไม่สร้าง payout",
-        async (accountType) => {
-          await setFee("15")
-          const { ann, headers } = await seedAmount("700015.01", PROMPTPAY(accountType))
-          const res = await getWithdrawable(headers)
-          expect(res.data.maximum_net).toBe("700000")
-
-          const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15" })
-          expect(post.status).toBe(400)
-          expect(await payoutsOf(ann.id)).toHaveLength(0)
-        }
-      )
-
-      it("payout_info ไม่พร้อม (ไม่มี bank_code) → maximum_net \"700000\"", async () => {
+      // AC-427 (กฎ 41c): เพดานค่าเดียว — profile ไม่พร้อมก็ได้ 700000 (ปลายทาง PromptPay ไม่มีใน profile แล้ว — spec 12 กฎ 42)
+      it("profile ไม่พร้อม (bank_code ถูกถอด) → payout_ready false, maximum_net \"700000\"; POST 400 ไม่สร้าง payout", async () => {
         await setFee("15")
-        const { headers } = await seedAmount("700015.01", {
-          bank_name: "Kasikornbank",
-          account_number: ACCOUNT_NUMBER,
-          account_name: ACCOUNT_NAME,
-        })
+        const { ann, headers } = await seedAmount("700015.01", { bank_code: "TH_NOPE" })
         const res = await getWithdrawable(headers)
         expect(res.data).toEqual(expect.objectContaining({ payout_ready: false, maximum_net: "700000" }))
+
+        const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15" })
+        expect(post.status).toBe(400)
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
       })
     })
 

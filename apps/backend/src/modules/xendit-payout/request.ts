@@ -7,17 +7,36 @@ import { XenditPayoutError } from "./errors"
 // field บังคับตาม OpenAPI ของ docs (CreatePayoutRequest, Recipient, RecipientAccountDetails — 2026-12-19);
 // ยืนยันกับ test mode จริงแล้ว (XP-11 probe 2026-12-20, api-version 2025-09-01 — กฎ 39, XP-N16): ธนาคาร `SWIFT` + รหัส SWIFT ใช้ได้
 // กฎ 41 (XP-N17): ปลายทางถอนเหลือบัญชีธนาคารอย่างเดียว — PromptPay ถูกตัด; snapshot เดิมที่เป็นชนิดอื่น → invalid_request (ถาวร)
-// ยังไม่ยืนยัน/ยังไม่ทำ: `recipient.address` ต้องมี city + street_line_1 (รอ spec 13 KYC — ห้ามเติมที่อยู่ปลอม), purpose_code → XP-11
-// XP-11 ต้องยืนยันเรื่องชื่อด้วย: ชื่อคำเดียวส่ง surname = given_name ได้ไหม, ชื่ออักษรไทยควรอยู่ที่ given_name/surname หรือ
-// given_name_non_roman/surname_non_roman, และคำนำหน้า (นาย/นางสาว) ในชื่อบัญชี (ตอนนี้ถูกนับเป็นคำแรก = given_name)
+// spec 13 กฎ 10 (KYC-5a): ชื่อ/ที่อยู่ผู้รับมาจาก snapshot `recipient` (profile ของ affiliate — กฎ 9) ภาษาไทยทั้งหมด (probe 2026-12-20 รับแล้ว);
+// Xendit บังคับ `recipient.address.city` + `street_line_1` — ไม่มี → invalid_request ก่อนยิง (ห้ามเติมที่อยู่ปลอม); ไม่ส่ง `details` (ADR-051 D4)
 export type XenditAccountType = "BANK_ACCOUNT"
 
-/** snapshot ปลายทางของ payout (`affiliate_payout.destination` — กฎ 8) */
+/**
+ * snapshot ผู้รับใน `destination.recipient` (spec 13 กฎ 9) — ค่าจาก profile ตามที่เก็บ: street_line_2 = ตำบล/แขวง, city = อำเภอ/เขต (ยังไม่มีคำนำหน้า —
+ * `toXenditPayoutRequest` เติมตามกฎ 10 ที่เดียว)
+ */
+export type XenditPayoutRecipient = {
+  type: "INDIVIDUAL"
+  given_name: string
+  surname: string
+  address: {
+    street_line_1: string
+    street_line_2?: string | null
+    city: string
+    province_state: string
+    postal_code: string
+    country: "TH"
+  }
+}
+
+/** snapshot ปลายทางของ payout (`affiliate_payout.destination` — กฎ 8; ตั้งแต่ KYC-5a มี `recipient` — spec 13 กฎ 9) */
 export type XenditPayoutDestination = {
   account_type: XenditAccountType
   bank_code?: string | null
   account_number: string
   account_name: string
+  /** ไม่มี = snapshot ก่อน KYC-5a → invalid_request (spec 13 กฎ 10) */
+  recipient?: XenditPayoutRecipient
 }
 
 export type XenditPayoutSource = {
@@ -35,7 +54,14 @@ export type XenditCreatePayoutRequest = {
     given_name: string
     surname: string
     relationship: string
-    address: { country: "TH" }
+    address: {
+      street_line_1: string
+      street_line_2?: string
+      city: string
+      province_state: string
+      postal_code: string
+      country: "TH"
+    }
     account_details: {
       currency: "THB"
       account_country: "TH"
@@ -95,6 +121,48 @@ const routingOf = (destination: XenditPayoutDestination) => {
   return { account_number: destination.account_number, routing_type_1: "SWIFT" as const, routing_value_1: bank.swift }
 }
 
+const BANGKOK = "กรุงเทพมหานคร"
+const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+
+/**
+ * spec 13 กฎ 10: recipient ของ Xendit จาก snapshot — คำนำหน้า "แขวง"/"เขต" เมื่อจังหวัด = กรุงเทพมหานคร ไม่งั้น "ตำบล"/"อำเภอ" (ต่อกันไม่มีช่องว่าง)
+ * ไม่มี recipient / ชนิดอื่น / city หรือ street_line_1 ว่าง → invalid_request (ข้อความไม่มีค่าของผู้รับ — กฎ 17)
+ */
+const recipientOf = (destination: XenditPayoutDestination) => {
+  const recipient = destination.recipient as Partial<XenditPayoutRecipient> | undefined
+  if (!recipient || recipient.type !== "INDIVIDUAL") {
+    throw invalid("recipient is required")
+  }
+  const address = (recipient.address ?? {}) as Partial<XenditPayoutRecipient["address"]>
+  const street = text(address.street_line_1)
+  const district = text(address.city)
+  if (!street || !district) {
+    throw invalid("recipient address city and street_line_1 are required")
+  }
+  // given_name/surname บังคับเมื่อ INDIVIDUAL และ ≤ 50 (profile จำกัดตอนบันทึกแล้ว — ตัดเผื่อแถวที่แก้ DB ตรง)
+  const givenName = truncate(text(recipient.given_name), NAME_PART_MAX)
+  const surname = truncate(text(recipient.surname), NAME_PART_MAX)
+  if (!givenName || !surname) {
+    throw invalid("recipient given_name and surname are required")
+  }
+  const province = text(address.province_state)
+  const bangkok = province === BANGKOK
+  const subdistrict = text(address.street_line_2)
+  return {
+    type: "INDIVIDUAL" as const,
+    given_name: givenName,
+    surname,
+    address: {
+      street_line_1: street,
+      ...(subdistrict ? { street_line_2: `${bangkok ? "แขวง" : "ตำบล"}${subdistrict}` } : {}),
+      city: `${bangkok ? "เขต" : "อำเภอ"}${district}`,
+      province_state: province,
+      postal_code: text(address.postal_code),
+      country: "TH" as const,
+    },
+  }
+}
+
 export function toXenditPayoutRequest(payout: XenditPayoutSource): XenditCreatePayoutRequest {
   if (payout.currency_code?.toLowerCase() !== "thb") {
     throw invalid("currency must be thb")
@@ -109,18 +177,15 @@ export function toXenditPayoutRequest(payout: XenditPayoutSource): XenditCreateP
   if (codePoints(accountName) > HOLDER_NAME_MAX) {
     throw invalid("account_name exceeds 255 characters")
   }
-  // given_name/surname บังคับเมื่อ INDIVIDUAL และ ≤ 50 — ข้อมูลประกอบตัวตน ไม่ใช่ค่าที่ใช้จับคู่บัญชี จึงตัดได้
-  const [first, ...rest] = accountName.split(/\s+/)
-  const givenName = truncate(first, NAME_PART_MAX)
-  const surname = rest.length ? truncate(rest.join(" "), NAME_PART_MAX) : givenName
+  const { type, given_name, surname, address } = recipientOf(payout.destination)
   return {
     reference_id: payout.id,
     recipient: {
-      type: "INDIVIDUAL",
-      given_name: givenName,
+      type,
+      given_name,
       surname,
       relationship: "BUSINESS_PARTNER",
-      address: { country: "TH" },
+      address,
       account_details: {
         currency: "THB",
         account_country: "TH",
