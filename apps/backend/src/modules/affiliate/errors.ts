@@ -32,6 +32,10 @@ export const AFFILIATE_PAYEE_ADDRESS_INVALID = "AFFILIATE_PAYEE_ADDRESS_INVALID"
 export const AFFILIATE_PAYEE_TERMS_REQUIRED = "AFFILIATE_PAYEE_TERMS_REQUIRED"
 // 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 11 (KYC-3): มี payout xendit requested/processing → แก้ข้อมูลผู้รับเงินไม่ได้
 export const AFFILIATE_PAYEE_LOCKED = "AFFILIATE_PAYEE_LOCKED"
+// กฎ 6 (KYC-4b): เอกสารไม่ใช่ JPEG/PNG/PDF (magic bytes), ขนาดนอก 1–10,485,760 ไบต์, base64 ผิดรูป หรือ kind อื่น
+export const AFFILIATE_PAYEE_DOCUMENT_INVALID = "AFFILIATE_PAYEE_DOCUMENT_INVALID"
+// 404 NOT_FOUND — กฎ 14 (KYC-4b): แอดมินเปิดเอกสารที่ยังไม่มี (ไม่มี profile/ยังไม่อัป/kind อื่น/ไฟล์หายจากที่เก็บ)
+export const AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND = "AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND"
 
 // spec 12 (XP-5b) — 400 NOT_ALLOWED
 // กฎ 1: mark paid/cancel ทำได้เฉพาะ payout manual (`draft`) — payout xendit ทุกสถานะ → code นี้
