@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-20 (feature/xendit-payout: spec 13 KYC รอบสองตามคำตัดสิน owner) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-20 (feature/xendit-payout: spec 13 — สมัคร affiliate ต้องมี JS (Q-KYC-18), แยก KYC-6b1, KYC-5c รอ 4b) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -103,11 +103,12 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-4b | route อัปโหลดเอกสาร + stream admin — AC-420 | KYC-3, KYC-4c | — | ☐ |
 | KYC-5a | **(เงิน)** ทางถอนอ่านบัญชี/ความครบจาก profile + ชื่อ/ที่อยู่ไทยไป Xendit + mock บังคับ address + helper integration — AC-421 | KYC-3 | — | ☐ |
 | KYC-5b | integration ที่เหลือที่ตั้ง `payout_info` → helper (stack กับ 5a) — AC-421 | KYC-5a | — | ☐ |
-| KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a | — | ☐ |
+| KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a, KYC-4b | — | ☐ |
 | KYC-6a | storefront: shadcn `command` + ค้นที่อยู่ใน browser (lazy + prefetch) + component ที่อยู่/บัญชี — AC-432 | ADR-053, KYC-1 (∥ KYC-2..5) | — | ☑ |
-| KYC-6b | หน้า `/affiliate/register` ทุกช่อง + LINE + หน้า terms — AC-422, 423, 435 | KYC-3, KYC-6a | ✓ | ☐ |
-| KYC-6b2 | ปิดช่วงเปลี่ยนผ่าน: ย้าย test สมัครไป body ใหม่ แล้วปฏิเสธ `{ name, code }` — AC-430 | KYC-6b | — | ☐ |
-| KYC-6c1 | หน้าโปรไฟล์แก้ข้อมูล + อัปเอกสาร (สมัคร/โปรไฟล์) + body limit Next + สถานะการตรวจ — AC-428 | KYC-6b, KYC-4b, KYC-5a | ✓ | ☐ |
+| KYC-6b | หน้า `/affiliate/register` ทุกช่อง (ต้องมี JS + noscript) + หน้า terms + `/store/affiliate/{terms-version,banks}` + ย้าย e2e — AC-422, 423, 435, 442, 443 | KYC-3, KYC-6a | ✓ | ☐ |
+| KYC-6b1 | ฟอร์มสมัคร LINE ใช้ช่องชุดเดียวกัน ส่ง body ใหม่ — AC-444 | KYC-6b | ✓ | ☐ |
+| KYC-6b2 | ปิดช่วงเปลี่ยนผ่าน: ย้าย test สมัครไป body ใหม่ แล้วปฏิเสธ `{ name, code }` — AC-430 | KYC-6b, KYC-6b1 | — | ☐ |
+| KYC-6c1 | หน้าโปรไฟล์แก้ข้อมูล + อัปเอกสาร (สมัคร/LINE/โปรไฟล์) + body limit Next + สถานะการตรวจ — AC-428 | KYC-6b, KYC-6b1, KYC-4b, KYC-5a | ✓ | ☐ |
 | KYC-6c2 | guard ครบทุกช่องรวมเอกสาร + helper สมัครพร้อมเอกสาร + e2e ทุกไฟล์ที่เข้า portal — AC-428 | KYC-6c1, KYC-6b2 | ✓ | ☐ |
 | KYC-7a | admin drawer "Payee profile" อ่านอย่างเดียว (เลขบัญชีเต็ม, เอกสาร) — AC-424 | KYC-4b | ✓ | ☐ |
 | KYC-7b1 | backend verify/reject + `expected_updated_at` + helper verify ผ่าน API — AC-425 | KYC-5c, KYC-7a | — | ☐ |

@@ -1426,7 +1426,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
      (c) ผลที่คาดเมื่อส่งแบบไม่มี JS (ตรวจจาก source Next 16.3.8: `server/lib/server-action-request-meta.js` — POST `application/x-www-form-urlencoded` = `isPossibleServerAction` จึงไม่โดน 405 ใน `server/base-server.js`;
          `server/app-render/action-handler.js` `handleAction` คืน `null` เมื่อเป็น urlencoded ที่ไม่มี header `Next-Action` → render หน้าตามปกติ):
          POST ไป path เดิม → **200 หน้าเดิม** (ฟอร์มว่าง ไม่มี server action ใดทำงาน ไม่มีข้อความ error) และ URL ไม่มี query string — ฟอร์มยัง "ต้องมี JS" ตามเดิม
-         (ADR-043 D4 ข้อ 2 — ยกเว้น login/สมัคร affiliate ที่เป็น progressive ใน 26o ตามกฎ 110 / ADR-043 ภาคผนวก ข) แค่ไม่ให้ค่าออกไปนอก body ของ request; ใช้ `encType` ค่าเริ่มต้น (ผลข้อนี้ตรวจเฉพาะ urlencoded — ห้ามใส่ `multipart/form-data`)
+         (ADR-043 D4 ข้อ 2 — ยกเว้น login/สมัคร affiliate ที่เป็น progressive ใน 26o ตามกฎ 110 / ADR-043 ภาคผนวก ข; **สมัคร affiliate กลับเป็น "ต้องมี JS" ตั้งแต่ KYC-6b** — กฎ 110f, ADR-043 ภาคผนวก ค) แค่ไม่ให้ค่าออกไปนอก body ของ request; ใช้ `encType` ค่าเริ่มต้น (ผลข้อนี้ตรวจเฉพาะ urlencoded — ห้ามใส่ `multipart/form-data`)
          ผลเดียวกันใช้กับทุกหน้า (เช่น `/account/profile` ของ `profile-password`, หน้ากลุ่มของ `group-join`) — ยืนยันจาก source ข้างต้น (ไม่ขึ้นกับหน้า) + AC-286 (3) ยิง POST urlencoded ไปหน้า account + qa ตรวจ HTML ปิด JS ของ `<form>` ในหน้า profile (ฟอร์มเปลี่ยนรหัสผ่านไม่ render ในหน้า — session หลัก 2026-12-02);
          ผลนี้มาจากพฤติกรรมภายในของ Next (urlencoded ที่ไม่ใช่ server action ถูกปล่อยให้ render หน้า) → **AC-286 คือ regression guard ตอน bump Next** — ล้มหลัง bump = ทบทวนกฎ 109 ก่อน merge bump
      (d) ฟอร์ม GET ที่ตั้งใจมีเฉพาะช่องค้นหา `layout/components/search/index.tsx`, `search/components/search-form/index.tsx` (`role="search"`, ค่าเดียวคือคำค้น) — allow-list ของ AC-285; ฟอร์ม GET ใหม่ต้องแก้ allow-list ใน spec
@@ -1440,6 +1440,10 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
          control ที่ผิด `aria-invalid="true"`, ค่าที่กรอกยังอยู่ และช่องรหัสผ่านว่าง; สำเร็จ → redirect `/<cc>/affiliate` พร้อม cookie session เดิม
      (d) สองฟอร์มอยู่หน้าเดียวกัน: `useActionState` แต่ละตัวผูก action ของตัวเอง → ผลแบบไม่มี JS ของฟอร์มหนึ่งไม่แสดง error/ค่าในอีกฟอร์ม
      (e) มี JS: พฤติกรรมเดิมทุกข้อ (กฎ 100, AC-268 (2)) — ไม่แก้ e2e เดิม; หลัง 26o affiliate ไม่อยู่ใต้กฎ 109 แล้ว (static AC-285 ยังผ่านด้วย spread `formProps`)
+     (f) **แก้ 2026-12-20 (owner Q-KYC-18 — ถามในชื่อ "Q-KYC-17"; ADR-043 ภาคผนวก ค) มีผลตั้งแต่ KYC-6b ของ spec 13**: ส่วน**สมัคร**ของ (a)–(d) ยกเลิก — ฟอร์มสมัครย้ายไป
+         `/[cc]/affiliate/register` (spec 13) ซึ่งใช้ Combobox ที่อยู่/`Select` ธนาคาร/`Checkbox` ข้อตกลงของ shadcn (Radix) จึง**ต้องมี JavaScript**: ไม่ `progressive` → อยู่ใต้กฎ 109 (`method="post"`)
+         + `<noscript>` `affiliate-register-js-required` "ต้องเปิด JavaScript เพื่อสมัคร" (spec 13 กฎ 6, AC-443); ส่วน **login** ของ (a)–(c), (e) คงเดิม; (d) ไม่ใช้แล้ว (หน้า login เหลือฟอร์มเดียว)
+         · ข้อความ (a)–(d) ด้านบนคงไว้เป็นประวัติ (ใช้กับฟอร์มสมัครถึงก่อน KYC-6b) · e2e ที่ KYC-6b ปรับ: `sfui-26o` ส่วนสมัคร (AC-289 (3)(4) + step กฎ 110d ของ (2)), เคสสมัครใน `sfui-26n` (AC-286)
 ### Acceptance criteria (เลขช่วง AC-260+ ของรอบ 57; รอบ 56 ใช้ถึง AC-245)
 - AC-260 (SFUI-26a, กฎ 95) ☑ SFUI-26a — static ใหม่ `e2e/sfui-26-forms.unit.spec.ts`: `apps/storefront/package.json` มี `react-hook-form` = `"7.92.0"`, `@hookform/resolvers` = `"6.0.0"`, `zod` = `"4.6.7"` (ไม่มี `^`/`~`)
   และเท่ากับ `apps/backend/package.json`; ไม่มีไฟล์ `src/components/ui/form.tsx`; ไฟล์ใน `src/**` (ไม่ใช่ test) ที่ import `react-hook-form`/`zod`/`@hookform/resolvers` อยู่ใน `src/lib/forms/**`,
@@ -1563,6 +1567,8 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   ข้อความของ `expect(x, msg)`/title ของ step ไม่มีค่าที่กรอก (กฎ 30d4 spec 07); status ≠ 200 หรือหน้าไม่ใช่หน้าเดิม → builder หยุดแจ้ง planner (ผลของกฎ 109c มาจากการอ่าน source)
   · ไม่ assert ว่าหน้าว่างหรือมีข้อความ error (ก่อน 26o = หน้าเดิมว่าง, หลัง 26o = error ของ server action ตามกฎ 110) — ทุก assertion ของ AC นี้ต้องผ่านทั้งก่อนและหลัง 26o (26o ไม่แก้ไฟล์นี้);
   (3) regression guard ของกฎ 109c (ไม่ขึ้นกับว่าฟอร์มใด progressive): `request.post` แบบ `form` (urlencoded, ไม่มี header `Next-Action`, field `email`/`password` ค่าสุ่ม) ไป `/th/affiliate/login` และไป `/th/account/profile` ด้วย cookie ของลูกค้าที่ login (helper เดิมของ e2e) → status 200, HTML มี `data-testid="affiliate-login-page"` / testid ของ wrapper หน้าโปรไฟล์ที่มีอยู่แล้ว (`profile-page-wrapper`) และ**ทุก** `<form` ใน HTML ของหน้าโปรไฟล์ (ยกเว้น `role="search"` ตามกฎ 109d; ≥ 3 ตัว — ชื่อ เบอร์ ที่อยู่ใบเสร็จ) มี `method="post"` (session หลัก 2026-12-02: แทนการตรวจฟอร์มเปลี่ยนรหัสผ่าน เพราะ `<ProfilePassword>` ถูก comment ออกจากหน้า profile ตั้งแต่ starter (CORE-1) — `profile-password` คุมด้วย static AC-285); **AC นี้คือ regression guard ตอน bump Next** — ล้มหลัง bump = ทบทวนกฎ 109 ก่อน merge bump (ไม่แก้ test ให้ผ่าน)
+  · (แก้ 2026-12-20, Q-KYC-18 — กฎ 110f) ตั้งแต่ KYC-6b ขั้น "ฟอร์มสมัคร" ของ AC นี้ถูกแทนด้วย AC-443 (4) ของ spec 13 (ฟอร์มสมัครไม่อยู่ที่ `/th/affiliate/login` แล้ว — KYC-6b แก้ test
+    นี้ใน `sfui-26n-form-post-no-js.spec.ts`); ขั้น login และข้อ (3) คงเดิม
 - ☑ AC-287 (SFUI-26n — reviewer #754 ผ่าน) reviewer: `git diff origin/develop --stat -- apps/storefront/e2e` มีเฉพาะไฟล์ใหม่สองไฟล์ของ AC-285/286; ไม่มี `apps/backend/**`, `package.json`, lockfile, `src/components/ui/**`;
   DOM/หน้าตาของฟอร์มไม่เปลี่ยนนอกจาก attribute `method` (e2e เดิมผ่านโดยไม่แก้ — builder รันในเครื่อง: `e2e/affiliate-portal.spec.ts`, `e2e/sfui-26-feature-field-errors.spec.ts`,
   `e2e/sfui-26-account-field-errors.spec.ts`, `e2e/sfui-12a-account-forms.spec.ts`, `e2e/group-buy-join.spec.ts`, `e2e/sfui-26g-discount-field-error.spec.ts` + ทุก spec ที่ grep พบ testid ของฟอร์มที่แตะ)
@@ -1570,12 +1576,15 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   (1) `affiliateLogin` อีเมลรูปแบบผิด → `{ fieldErrors: { email }, values: { email: <ค่าที่ส่ง> } }`; Medusa ตอบ 401 → `{ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง", values: { email } }`;
   (2) `affiliateRegister` รหัสสงวน → `{ fieldErrors: { code: AFFILIATE_RESERVED_CODE_MESSAGE }, values: { name, code, email } }`; ชื่อ `"  "` → `fieldErrors.name` + `values`; อีเมลมีบัญชี → `error` ข้อความเดิม + `values`;
   (3) ทุกกิ่งของ (1)(2): `JSON.stringify(state)` ไม่มีค่ารหัสผ่านที่ส่ง และไม่มี key `password`; สำเร็จ → `redirect` ไป `/<cc>/affiliate` (เดิม)
+  · (แก้ 2026-12-20, Q-KYC-18 — กฎ 110f) (2) ใช้ถึงก่อน KYC-6b (action สมัครเปลี่ยนเป็น body ใหม่ — spec 13 AC-422); ข้อห้ามรหัสผ่านใน state ของ (3) ยังใช้กับ action สมัครใหม่
 - AC-289 (SFUI-26o, กฎ 110a, 110c–d) ☑ SFUI-26o — e2e ใหม่ `e2e/sfui-26o-affiliate-no-js.spec.ts` (context `javaScriptEnabled: false`; affiliate ทดสอบสร้างด้วย helper เดิมของ e2e affiliate):
   (1) login ถูกต้อง → URL pathname = `/th/affiliate` และหน้า portal แสดง (testid เดิมของ portal); (2) รหัสผ่านผิด → `affiliate-login-error` = `อีเมลหรือรหัสผ่านไม่ถูกต้อง`,
   `affiliate-login-email` มีค่าที่กรอก, `affiliate-login-password` ว่าง, `affiliate-register-error` และ `affiliate-register-*-error` = 0 (กฎ 110d);
   (3) สมัครด้วยรหัสสงวน → `affiliate-register-code-error` = `AFFILIATE_RESERVED_CODE_MESSAGE`, `affiliate-register-code` `aria-invalid="true"`, ชื่อ/รหัส/อีเมลมีค่าที่กรอก, รหัสผ่านว่าง, `affiliate-register-error` = 0;
   (4) สมัครด้วย `affiliate-register-name` = `"  "` (ผ่าน `required` native) → `affiliate-register-name-error` = `กรุณากรอก<label>` (คำนวณจาก `fieldErrorMessage` + label ใน DOM);
   (5) ทุกขั้น: `<form>` ใน HTML ไม่มี `novalidate`, `page.url()` ไม่มีค่าที่กรอก, ไม่มี response 5xx; ข้อความของ `expect(x, msg)`/title ของ step ไม่มีค่าที่กรอก (กฎ 30d4 spec 07)
+  · (แก้ 2026-12-20, Q-KYC-18 — กฎ 110f; มีผลตั้งแต่ KYC-6b) (3)(4) ถูกแทนด้วย AC-443 (1)–(3) ของ spec 13 (หน้าสมัครแสดง `<noscript>` — สมัครต้องมี JS); step กฎ 110d ของ (2)
+    เปลี่ยนเป็น `affiliate-register-form` และช่อง `affiliate-register-*` = 0 ในหน้า login; (1), ส่วน login ของ (2) และ (5) คงเดิม — KYC-6b แก้ `sfui-26o-affiliate-no-js.spec.ts` ตามนี้
 - ☑ AC-290 (SFUI-26o — reviewer #755 ผ่าน) reviewer: `git diff origin/develop --stat -- apps/storefront/e2e` มีเฉพาะไฟล์ใหม่ของ AC-289; ไม่มี `apps/backend/**`, `package.json`, lockfile, `src/components/ui/**`, `src/lib/hooks/use-action-form.ts`;
   e2e เดิมผ่านโดยไม่แก้ (builder รันในเครื่อง path เต็ม): `e2e/affiliate-portal.spec.ts` (+ `affiliate-portal*.spec.ts` ทุกไฟล์), `e2e/sfui-26-feature-field-errors.spec.ts`, `e2e/sfui-26n-form-post-no-js.spec.ts` (ถ้า 26n merge แล้ว),
   `e2e/sfui-12c-feature-forms.spec.ts`, `e2e/sfui-11b-field-errors.spec.ts` + ทุก spec ที่ grep พบ testid `affiliate-login-*`/`affiliate-register-*`
