@@ -1,12 +1,12 @@
 import { APIRequestContext } from "@playwright/test"
 import zlib from "node:zlib"
-import { Client } from "pg"
 
 import { BACKEND_URL, expect } from "./fixtures"
+import { adminHeaders } from "./medusa"
 
 // spec 13 KYC-5c (AC-431, spec 12 กฎ 42): ข้อมูลผู้รับเงินที่พร้อมถอน (profile ครบ + verified) สำหรับ e2e — แทนการตั้งข้อมูลรับเงินเดิมผ่าน admin API
 // สร้างผ่าน API ของ portal จริง (`POST /affiliate/me/payee` + อัปเอกสารสังเคราะห์ `POST /affiliate/me/payee/documents/:kind`)
-// แล้ว verify ด้วย DB ตรง (ยังไม่มี route verify ของแอดมิน) — KYC-7b1 จะแทนส่วน verify ด้วย admin API
+// แล้ว verify ผ่าน admin API `POST /admin/affiliate/affiliates/:id/payee/verify` (KYC-7b1 — แทนการตั้งสถานะใน DB ตรง)
 // ข้อมูลปลอมทั้งหมด (spec 13 กฎ 13): เลขผู้เสียภาษีจาก checksum, ที่อยู่ชุดที่อยู่ใน dataset, ภาพเอกสารสร้างในโค้ด (สีพื้นล้วน ไม่มีข้อความ)
 // ห้ามใส่เลขบัญชี/เลขผู้เสียภาษีใน title ของ step หรือข้อความ expect (spec 07 กฎ 30d4) — ข้อความ expect ในไฟล์นี้เป็นชื่อขั้นตอนคงที่
 
@@ -114,7 +114,7 @@ export async function createVerifiedPayee(
   const beforeVerify = await request.get(`${BACKEND_URL}/affiliate/me/payee`, { headers })
   expect(((await beforeVerify.json()) as PayeeResponse).missing, "profile ครบ เหลือแค่การตรวจ").toEqual(["verification"])
 
-  await verifyPayeeInDb(affiliate.id)
+  await verifyPayeeViaAdmin(request, affiliate.id)
 
   const after = await request.get(`${BACKEND_URL}/affiliate/me/payee`, { headers })
   const ready = (await after.json()) as PayeeResponse
@@ -122,20 +122,16 @@ export async function createVerifiedPayee(
   expect(ready.ready_for_withdrawal, "ready_for_withdrawal").toBe(true)
 }
 
-/** spec 13 กฎ 8: ตั้งสถานะ verified ใน DB ตรง (CI ตั้ง DATABASE_URL ให้ job e2e) — KYC-7b1 แทนด้วย route verify ของแอดมิน */
-async function verifyPayeeInDb(affiliateId: string) {
-  const db = new Client({ connectionString: process.env.DATABASE_URL })
-  await db.connect()
-  try {
-    const { rowCount } = await db.query(
-      `update affiliate_payee_profile
-         set verification_status = 'verified', verified_at = now(), verified_by = 'e2e_kyc5c_helper',
-             rejection_reason = null, updated_at = now()
-       where affiliate_id = $1 and deleted_at is null`,
-      [affiliateId],
-    )
-    expect(rowCount, "verify payee profile ใน DB").toBe(1)
-  } finally {
-    await db.end()
-  }
+/**
+ * spec 13 กฎ 20 (KYC-7b1): แอดมินโหลด profile (`updated_at`) แล้ว verify ด้วย `expected_updated_at` เดียวกัน — token admin ผ่าน `adminHeaders` (ADR-040)
+ * ไม่ assert body ของ response ในข้อความ expect (มีเลขบัญชีเต็ม — spec 07 กฎ 30d4)
+ */
+async function verifyPayeeViaAdmin(request: APIRequestContext, affiliateId: string) {
+  const headers = await adminHeaders(request)
+  const url = `${BACKEND_URL}/admin/affiliate/affiliates/${affiliateId}/payee`
+  const loaded = await request.get(url, { headers })
+  expect(loaded.status(), "แอดมินโหลด payee profile").toBe(200)
+  const { updated_at } = (await loaded.json()) as { updated_at: string }
+  const verified = await request.post(`${url}/verify`, { headers, data: { expected_updated_at: updated_at } })
+  expect(verified.status(), "แอดมิน verify payee profile").toBe(200)
 }

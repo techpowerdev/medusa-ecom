@@ -95,7 +95,7 @@ medusaIntegrationTestRunner({
     ) => {
       const affiliate = await service.createAffiliates(data as never)
       if (payee) {
-        await createVerifiedPayeeProfile(getContainer(), affiliate.id, payee)
+        await createVerifiedPayeeProfile(getContainer(), api, affiliate.id, payee)
       }
       return affiliate as unknown as { id: string }
     }
@@ -211,7 +211,10 @@ medusaIntegrationTestRunner({
 
       it("profile bank_code ถูกถอด (แก้ DB ตรง) → payee_missing [\"bank_account\"], destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
         await setFee("15")
-        const { headers } = await seedAnn({ payee: { bank_code: "TH_NOPE" } })
+        const { ann, headers } = await seedAnn()
+        // KYC-7b1: helper verify ผ่าน route ของแอดมิน (ซึ่งไม่ยอมให้ verify ข้อมูลไม่ครบ) → ถอดรหัสธนาคารหลัง verify แบบแก้ DB ตรง
+        const [profile] = await service.listAffiliatePayeeProfiles({ affiliate_id: ann.id })
+        await service.updateAffiliatePayeeProfiles({ id: profile.id, bank_code: "TH_NOPE" })
         const res = await getWithdrawable(headers)
         expect(res.data).toEqual(
           expect.objectContaining({ enabled: true, payout_ready: false, payee_missing: ["bank_account"], destination_hint: null })
@@ -676,7 +679,10 @@ medusaIntegrationTestRunner({
       // AC-427 (กฎ 41c): เพดานค่าเดียว — profile ไม่พร้อมก็ได้ 700000 (ปลายทาง PromptPay ไม่มีใน profile แล้ว — spec 12 กฎ 42)
       it("profile ไม่พร้อม (bank_code ถูกถอด) → payout_ready false, maximum_net \"700000\"; POST 400 ไม่สร้าง payout", async () => {
         await setFee("15")
-        const { ann, headers } = await seedAmount("700015.01", { bank_code: "TH_NOPE" })
+        const { ann, headers } = await seedAmount("700015.01")
+        // KYC-7b1: helper verify ผ่าน route ของแอดมิน → ถอดรหัสธนาคารหลัง verify แบบแก้ DB ตรง
+        const [profile] = await service.listAffiliatePayeeProfiles({ affiliate_id: ann.id })
+        await service.updateAffiliatePayeeProfiles({ id: profile.id, bank_code: "TH_NOPE" })
         const res = await getWithdrawable(headers)
         expect(res.data).toEqual(expect.objectContaining({ payout_ready: false, maximum_net: "700000" }))
 

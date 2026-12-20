@@ -98,7 +98,7 @@ medusaIntegrationTestRunner({
         status: "active",
       })
       // spec 13 KYC-5b (AC-421; spec 12 กฎ 42): บัญชีรับเงินมาจาก profile ครบ + verified แทน payout_info — เลข/ชื่อบัญชีเดิมเพื่อให้ expectNoPii ยังตรวจค่าจริง
-      await createVerifiedPayeeProfile(getContainer(), affiliate.id, {
+      await createVerifiedPayeeProfile(getContainer(), api, affiliate.id, {
         bank_account_number: ACCOUNT_NUMBER,
         bank_account_name: ACCOUNT_NAME,
       })

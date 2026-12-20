@@ -15,11 +15,13 @@ import {
   AdminListCommissionEntries,
   AdminListPayouts,
   AdminMarkPayoutPaid,
+  AdminRejectAffiliatePayee,
   AdminRejectPayout,
   AdminResolvePayout,
   AdminUpdateAffiliate,
   AdminUpdateAffiliateSettings,
   AdminUpdateAffiliateProgram,
+  AdminVerifyAffiliatePayee,
 } from "./validators"
 
 // /admin/* ถูก Medusa บังคับ auth ของ admin user อยู่แล้ว; payout_info แสดงเฉพาะฝั่ง admin (กฎ 8)
@@ -130,6 +132,17 @@ export const adminAffiliateMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/admin/affiliate/affiliates/:id",
     middlewares: [validateAndTransformBody(AdminUpdateAffiliate), retrieve(AFFILIATE_FIELDS)],
+  },
+  // spec 13 KYC-7b1 (กฎ 20): ผลการตรวจข้อมูลผู้รับเงิน — แอดมินเขียนได้เฉพาะสถานะการตรวจ (ไม่มีทางเขียน profile — คำตัดสินข้อ 11)
+  {
+    method: ["POST"],
+    matcher: "/admin/affiliate/affiliates/:id/payee/verify",
+    middlewares: [validateAndTransformBody(AdminVerifyAffiliatePayee)],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/affiliate/affiliates/:id/payee/reject",
+    middlewares: [validateAndTransformBody(AdminRejectAffiliatePayee)],
   },
   {
     method: ["GET"],

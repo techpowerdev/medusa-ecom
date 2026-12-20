@@ -118,7 +118,7 @@ medusaIntegrationTestRunner({
         code: "ann",
         status: "active",
       })
-      await createVerifiedPayeeProfile(getContainer(), ann.id)
+      await createVerifiedPayeeProfile(getContainer(), api, ann.id)
       await service.createAffiliateCommissionEntries(
         [
           ["o1", 300],
