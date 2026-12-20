@@ -1,0 +1,27 @@
+# KYC-6b0 (spec 13 AC-442) — route สาธารณะอ่านอย่างเดียว GET /store/affiliate/terms-version + GET /store/affiliate/banks (2026-12-20, feat/KYC-6b0-store-public-routes)
+# integration รันในเครื่องทีละไฟล์ (--listTests = 1) ด้วย TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules
+
+## Red — ก่อนมี route (404)
+    ✕ (1) GET terms-version returns the current terms version (385 ms)
+    ✕ (2) GET banks returns code + name_th in the constant order (398 ms)
+    ✓ (3) both paths without a publishable key return 4xx without data (167 ms)
+    ✓ (4) POST to both paths is not 2xx (165 ms)
+    Expected: 200
+    Received: 404
+    Expected: 200
+    Received: 404
+Tests:       2 failed, 2 passed, 4 total
+
+## Green — integration-tests/http/affiliate-store-public.spec.ts
+    ✓ (1) GET terms-version returns the current terms version (511 ms)
+    ✓ (2) GET banks returns code + name_th in the constant order (365 ms)
+    ✓ (3) both paths without a publishable key return 4xx without data (223 ms)
+    ✓ (4) POST to both paths is not 2xx (202 ms)
+Test Suites: 1 passed, 1 total
+Tests:       4 passed, 4 total
+
+## unit backend (pnpm --filter backend test:unit)
+Test Suites: 183 passed, 183 total
+Tests:       3773 passed, 3773 total
+
+## pnpm lint && pnpm typecheck — ผ่าน; pnpm --filter backend build — ผ่าน
