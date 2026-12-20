@@ -179,6 +179,21 @@ describe("affiliateRegister (KYC-6b — body ใหม่ของ spec 13 ก�
     expect(registerBody().terms_ip).toBe("198.51.100.7")
   })
 
+  it.each([
+    ["ผิดรูป", "not-an-ip", undefined],
+    ["หลายค่าคั่น comma", "198.51.100.7, 203.0.113.9", undefined],
+    ["IPv4 เกินช่วง", "999.1.1.1", undefined],
+    ["IPv6", "2001:db8::1", "2001:db8::1"],
+  ])("review #922 nit 6: CF-Connecting-IP %s (%s) → ส่ง terms_ip เฉพาะค่าที่ net.isIP ของ backend รับ (ผิด = ไม่ส่ง)", async (_n, header, expected) => {
+    medusaFetch.mockImplementation(okFetch)
+    clientFetch.mockResolvedValue({ token: "tok2" })
+    const { affiliateRegister } = await import("@lib/data/affiliate-portal")
+    headerValues.set("cf-connecting-ip", header)
+    await expect(affiliateRegister(null, registerFormData())).rejects.toThrow("NEXT_REDIRECT")
+    if (expected === undefined) expect(registerBody()).not.toHaveProperty("terms_ip")
+    else expect(registerBody().terms_ip).toBe(expected)
+  })
+
   it("400 AFFILIATE_CODE_RESERVED → fieldErrors.code = ข้อความคำสงวน ไม่มี error ระดับฟอร์ม", async () => {
     medusaFetch.mockImplementation(async (p: string) => {
       if (p.startsWith("/auth/")) return { token: "aff_tok" }

@@ -20,6 +20,7 @@ import { RETURN_TO_PARAM } from "@lib/util/login-return"
 import { isUncodedMedusaError, lineErrorCode, MedusaApiError } from "@lib/util/medusa-api-error"
 import { normalizeEmail } from "@lib/util/normalize-email"
 import { cookies as nextCookies, headers as nextHeaders } from "next/headers"
+import { isIP } from "node:net"
 import { redirect } from "next/navigation"
 import { cache } from "react"
 import { getAffiliateAuthHeaders, getLinePendingToken, removeLinePendingToken, setLinePendingToken } from "./cookies"
@@ -161,7 +162,6 @@ export async function getAffiliate(): Promise<PortalAffiliate | null> {
   return headers ? fetchMe(headers.authorization) : null
 }
 
-/** `GET /affiliate/products` — หนึ่งรายการต่อสินค้าตามกฎ 29 (dedupe/paging ทำที่ API) */
 export type AffiliateBankOption = { code: string; name_th: string }
 
 /**
@@ -177,6 +177,7 @@ export async function getAffiliateTermsVersion(): Promise<string> {
     .terms_version
 }
 
+/** `GET /affiliate/products` — หนึ่งรายการต่อสินค้าตามกฎ 29 (dedupe/paging ทำที่ API) */
 export async function listAffiliateProducts(status: PortalTab, page: number) {
   const headers = await portalHeaders()
   if (!headers) {
@@ -345,12 +346,14 @@ export async function affiliateLogin(_state: AffiliateAuthState, formData: FormD
 /**
  * KYC-6b (spec 13 กฎ 16; Q-KYC-16): ip/user agent ของการยอมรับข้อตกลง — helper เดียวที่อ่าน header ของ request ผู้ใช้
  * ip = `CF-Connecting-IP` เท่านั้น (Cloudflare ตั้งเอง ทับค่าที่ client ส่ง; **ไม่ใช้ `x-forwarded-for`** — ปลอมได้); ไม่มี header → ไม่ส่ง (`null` ที่ backend)
+ * ค่าที่ไม่ผ่าน `net.isIP` (แบบที่ backend ตรวจ) → ไม่ส่ง (review #922 nit 6 — ไม่งั้นทั้งการสมัครได้ 400 จาก header ที่ผู้ใช้แก้ไม่ได้)
  * user agent ตัดที่ 512 code point (backend ตรวจ ≤ 512); ว่าง → ไม่ส่ง · ใช้เป็นหลักฐานประกอบ ไม่ใช่ตัดสินสิทธิ์
  */
 const TERMS_USER_AGENT_MAX = 512
 const termsAcceptanceMeta = async (): Promise<{ terms_ip?: string; terms_user_agent?: string }> => {
   const h = await nextHeaders()
-  const ip = h.get("cf-connecting-ip")?.trim()
+  const header = h.get("cf-connecting-ip")?.trim()
+  const ip = header && isIP(header) !== 0 ? header : undefined
   const userAgent = Array.from(h.get("user-agent") ?? "").slice(0, TERMS_USER_AGENT_MAX).join("")
   return { ...(ip ? { terms_ip: ip } : {}), ...(userAgent ? { terms_user_agent: userAgent } : {}) }
 }
@@ -419,7 +422,8 @@ export async function affiliateLogout(formData: FormData) {
 
 // ---------- LINE-8a (spec 11 กฎ 12–16, 20; ADR-048 D3/D4): portal ด้วย LINE ----------
 // LIFF app ตัวเดียวกับร้าน — หน้า `/<cc>/affiliate/line/[[...path]]` แลก id_token ที่ `POST /auth/affiliate/line` (actor `affiliate` แยกจาก customer)
-// LINE ยังไม่มี affiliate → token ใน `_line_affiliate_pending` แล้วไป `affiliate/line/complete` เสมอ (กฎ 13c): identity มีอีเมล → ชื่อ + รหัสแนะนำ;
+// LINE ยังไม่มี affiliate → token ใน `_line_affiliate_pending` แล้วไป `affiliate/line/complete` เสมอ (กฎ 13c): identity มีอีเมล → ฟอร์มสมัคร
+// (รหัสแนะนำ + ข้อมูลผู้รับเงิน — KYC-6b1);
 // ไม่มี → ขอ/ยืนยัน OTP ที่ `/affiliate/line-email/*` (LINE-4) ก่อน; อีเมลซ้ำ → หน้า login ของ portal `line_error=email_exists` (ไม่ auto-link — กฎ 20b)
 // ไม่แตะ `_medusa_jwt`/cart ของร้าน; log มีเฉพาะประเภทเหตุ (กฎ 6)
 
@@ -513,7 +517,7 @@ export async function requestAffiliateLineEmailCode(_state: unknown, formData: F
 
 /**
  * ขั้นรหัส (portal): ยืนยัน OTP → refresh token (token ใหม่มีอีเมลที่ยืนยันใน `user_metadata`) เก็บเป็น pending ใหม่
- * → กลับหน้า complete ซึ่งแสดงขั้นชื่อ + รหัสแนะนำ (อีเมลที่ใช้สมัคร backend อ่านจาก DB — spec 11 กฎ 9)
+ * → กลับหน้า complete ซึ่งแสดงฟอร์มสมัคร (รหัสแนะนำ + ข้อมูลผู้รับเงิน — KYC-6b1; อีเมลที่ใช้สมัคร backend อ่านจาก DB — spec 11 กฎ 9)
  */
 export async function confirmAffiliateLineEmailCode(_state: unknown, formData: FormData): Promise<LineCodeFormState> {
   const countryCode = lineCountry(formData)
@@ -546,20 +550,28 @@ export async function confirmAffiliateLineEmailCode(_state: unknown, formData: F
   redirect(completePath(countryCode, destination))
 }
 
-/** สมัคร affiliate ด้วย LINE: `POST /affiliate/register` { name, code } (อีเมลจาก identity — spec 05 กฎ 13) → session portal */
+/**
+ * สมัคร affiliate ด้วย LINE (KYC-6b1 — spec 13 กฎ 18b): `POST /affiliate/register` body ใหม่แบบเดียวกับหน้าสมัคร
+ * `{ code, account_type, first_name, last_name, tax_id, phone, contact_email, address, bank, accept_terms_version, terms_ip?, terms_user_agent? }`
+ * (อีเมลจาก identity — spec 05 กฎ 13; ไม่มี `name`) → session portal · ฟอร์มต้องมี JS (spec 11 — LINE) จึงไม่คืน `values`
+ * เอกสารสองใบตรวจฝั่ง client แล้ว (ไม่อยู่ใน FormData) — อัปโหลดหลังสมัครใน KYC-6c1
+ */
 export async function registerAffiliateWithLine(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
   const countryCode = lineCountry(formData)
-  const values = { name: text(formData, "name"), code: text(formData, "code") }
   const parsed = affiliateLineRegisterSchema.safeParse(formDataToObject(formData))
-  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error), values }
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error) }
+  const { terms: _terms, ...body } = parsed.data
 
   const token = await pendingAffiliateToken(countryCode)
   const authorization = { authorization: `Bearer ${token}` }
   try {
-    await medusaFetch("/affiliate/register", { name: values.name, code: values.code }, authorization)
+    await medusaFetch("/affiliate/register", { ...body, ...(await termsAcceptanceMeta()) }, authorization)
   } catch (error) {
     if (statusOf(error) === 401) return expireLineSignup(countryCode)
-    if (isAffiliateReservedCodeError(error)) return { fieldErrors: { code: affiliateRegisterError(error, "") }, values }
+    if (isAffiliateReservedCodeError(error)) return { fieldErrors: { code: affiliateRegisterError(error, "") } }
+    // spec 13 กฎ 4, 16: ที่อยู่ไม่ตรง dataset / version ข้อตกลงเปลี่ยน / ข้อมูลผู้รับเงินผิด → ช่องเดียวกับหน้าสมัคร
+    const payeeError = affiliatePayeeError(error)
+    if (payeeError) return payeeError
     // กฎ 8, 14, 20b: อีเมลมีบัญชี affiliate แล้ว → ไม่สร้าง ไม่ auto-link → ล็อกอินด้วยรหัสผ่านแล้วเชื่อมที่ Profile
     if (isAffiliateEmailExistsError(error)) {
       console.warn("LINE signup failed", { reason: "email_exists" })
@@ -572,7 +584,7 @@ export async function registerAffiliateWithLine(_state: AffiliateAuthState, form
       await recoverAffiliateLineSignup(authorization, countryCode, lineDestination(formData, countryCode), "affiliate_register")
     }
     console.warn("LINE signup failed", { reason: "affiliate_register_failed", code: code ?? undefined })
-    return { error: code ? LINE_EMAIL_ERROR_MESSAGES[code] : "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว กรุณาเลือกรหัสอื่น", values }
+    return { error: code ? LINE_EMAIL_ERROR_MESSAGES[code] : "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว กรุณาเลือกรหัสอื่น" }
   }
 
   try {

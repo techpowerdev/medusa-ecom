@@ -1,7 +1,13 @@
-import { registerFormData } from "@lib/forms/affiliate-register.fixtures"
+import { FAKE_TAX_ID, lineRegisterFormData, registerFormData } from "@lib/forms/affiliate-register.fixtures"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { AFFILIATE_EMAIL_EXISTS_MESSAGE, AFFILIATE_RESERVED_CODE_MESSAGE } from "@lib/util/affiliate-register-error"
+import {
+  AFFILIATE_EMAIL_EXISTS_MESSAGE,
+  AFFILIATE_PAYEE_ADDRESS_INVALID_MESSAGE,
+  AFFILIATE_PAYEE_INVALID_MESSAGE,
+  AFFILIATE_PAYEE_TERMS_CHANGED_MESSAGE,
+  AFFILIATE_RESERVED_CODE_MESSAGE,
+} from "@lib/util/affiliate-register-error"
 import { LINE_EMAIL_ERROR_MESSAGES } from "@lib/util/line-login-messages"
 import { MedusaApiError } from "@lib/util/medusa-api-error"
 
@@ -140,22 +146,40 @@ describe("loginAffiliateWithLine (กฎ 12c, 13a–13c)", () => {
   })
 })
 
-describe("registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13)", () => {
-  const run = async (values: Record<string, string> = { name: "แอน LINE", code: "ann-line" }) => {
+describe("registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-6b1 body ใหม่ของ spec 13 กฎ 18)", () => {
+  const run = async (overrides: Record<string, string | null> = { code: "ann-line" }) => {
     const { registerAffiliateWithLine } = await import("@lib/data/affiliate-portal")
-    return registerAffiliateWithLine(null, form(values))
+    return registerAffiliateWithLine(null, lineRegisterFormData(overrides))
   }
 
   beforeEach(() => getPending.mockResolvedValue("pending-tok"))
 
-  it("สำเร็จ → /affiliate/register (ไม่ส่งอีเมล) → refresh → `_affiliate_jwt` → ลบ pending → portal", async () => {
+  it("สำเร็จ → /affiliate/register body ใหม่ (ไม่มี name/อีเมล/รหัสผ่าน, ค่า normalize แล้ว) → refresh → `_affiliate_jwt` → ลบ pending → portal", async () => {
     medusaFetch.mockResolvedValueOnce({ affiliate: { id: "aff_1" } }).mockResolvedValueOnce({ token: "fresh" })
     expect(await redirected(run())).toBe("/th/affiliate")
     expect(getPending).toHaveBeenCalledWith("affiliate")
     expect(medusaFetch).toHaveBeenNthCalledWith(
       1,
       "/affiliate/register",
-      { name: "แอน LINE", code: "ann-line" },
+      {
+        code: "ann-line",
+        account_type: "individual",
+        first_name: "แอน",
+        last_name: "ใจดี",
+        tax_id: FAKE_TAX_ID,
+        phone: "+66812345678",
+        contact_email: "ann.contact@example.com",
+        address: {
+          address_line: "99/1 ซอยสุขุมวิท 1",
+          subdistrict: "พระบรมมหาราชวัง",
+          district: "พระนคร",
+          province: "กรุงเทพมหานคร",
+          postal_code: "10200",
+          manual: false,
+        },
+        bank: { bank_code: "TH_KKB", account_number: "1234567890", account_name: "แอน ใจดี" },
+        accept_terms_version: "2026-12-20",
+      },
       { authorization: "Bearer pending-tok" }
     )
     expect(medusaFetch).toHaveBeenNthCalledWith(2, "/auth/token/refresh", undefined, { authorization: "Bearer pending-tok" })
@@ -163,18 +187,26 @@ describe("registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13)", ()
     expect(removePending).toHaveBeenCalledWith("affiliate")
   })
 
-  it("schema ไม่ผ่าน → fieldErrors ไม่เรียก backend", async () => {
-    const state = await run({ name: "", code: "A B" })
-    expect(Object.keys(state?.fieldErrors ?? {}).sort()).toEqual(["code", "name"])
+  it("schema ไม่ผ่าน (รหัสผิดรูป, ชื่อว่าง, ไม่ติ๊กข้อตกลง) → fieldErrors ไม่เรียก backend; FormData `name` เดิมถูกละ", async () => {
+    const state = await run({ code: "A B", first_name: "", terms: null, name: "แอน LINE" })
+    expect(Object.keys(state?.fieldErrors ?? {}).sort()).toEqual(["code", "first_name", "terms"])
+    expect(state).not.toHaveProperty("values")
     expect(medusaFetch).not.toHaveBeenCalled()
   })
 
   it("รหัสคำสงวน → ใต้ช่อง code ข้อความเดิม (spec 05 กฎ 45)", async () => {
     medusaFetch.mockRejectedValueOnce(apiError({ code: "AFFILIATE_CODE_RESERVED" }))
-    expect(await run({ name: "แอน", code: "admin" })).toEqual({
-      fieldErrors: { code: AFFILIATE_RESERVED_CODE_MESSAGE },
-      values: { name: "แอน", code: "admin" },
-    })
+    expect(await run({ code: "admin" })).toEqual({ fieldErrors: { code: AFFILIATE_RESERVED_CODE_MESSAGE } })
+  })
+
+  it("ที่อยู่ไม่ตรง dataset / version ข้อตกลงเปลี่ยน / ข้อมูลผู้รับเงินผิด → ช่องเดียวกับหน้าสมัคร (affiliatePayeeError)", async () => {
+    medusaFetch.mockRejectedValueOnce(apiError({ code: "AFFILIATE_PAYEE_ADDRESS_INVALID" }))
+    expect(await run()).toEqual({ fieldErrors: { "address.subdistrict": AFFILIATE_PAYEE_ADDRESS_INVALID_MESSAGE } })
+    medusaFetch.mockRejectedValueOnce(apiError({ code: "AFFILIATE_PAYEE_TERMS_REQUIRED" }))
+    expect(await run()).toEqual({ fieldErrors: { terms: AFFILIATE_PAYEE_TERMS_CHANGED_MESSAGE } })
+    medusaFetch.mockRejectedValueOnce(apiError({ code: "AFFILIATE_PAYEE_INVALID" }))
+    expect(await run()).toEqual({ error: AFFILIATE_PAYEE_INVALID_MESSAGE })
+    expect(redirectTo).not.toHaveBeenCalled()
   })
 
   it.each([

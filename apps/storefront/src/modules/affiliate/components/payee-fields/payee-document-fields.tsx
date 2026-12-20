@@ -58,7 +58,8 @@ export function PayeeDocumentFields() {
                 data-testid={`${testid}-file`}
               />
               <FieldDescription data-testid={`${testid}-status`}>
-                {field.value ? "เลือกไฟล์แล้ว — จะอัปโหลดหลังสมัครสำเร็จ" : "ยังไม่ได้เลือกไฟล์"}
+                {/* review #922 nit 5: ขั้นอัปโหลดหลังสมัครมาใน KYC-6c1 — ก่อนนั้นบอกแค่สถานะการเลือก (ไม่สัญญาว่าจะอัปโหลด) */}
+                {field.value ? "เลือกไฟล์แล้ว" : "ยังไม่ได้เลือกไฟล์"}
                 {/* eslint-disable-next-line no-restricted-syntax -- ชื่อชนิดไฟล์/หน่วยขนาด (ศัพท์เทคนิค — ADR-014 ข้อ 4) */}
                 {" "}(JPG, PNG หรือ PDF ไม่เกิน 10 MB)
               </FieldDescription>

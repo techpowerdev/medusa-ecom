@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { lineRegisterFormData } from "@lib/forms/affiliate-register.fixtures"
 import { AFFILIATE_EMAIL_EXISTS_MESSAGE, AFFILIATE_RESERVED_CODE_MESSAGE } from "@lib/util/affiliate-register-error"
 import { LINE_EMAIL_ERROR_MESSAGES } from "@lib/util/line-login-messages"
 import { MedusaApiError } from "@lib/util/medusa-api-error"
@@ -21,6 +22,7 @@ vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: (...a: unknown[]) => med
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: (...a: unknown[]) => clientFetch(...a) } } }))
 vi.mock("next/headers", () => ({
   cookies: async () => ({ set: cookieSet, get: () => undefined, delete: cookieDelete }),
+  headers: async () => ({ get: () => null }),
 }))
 vi.mock("@lib/data/cookies", () => ({
   setLinePendingToken: (...a: unknown[]) => setPending(...a),
@@ -73,7 +75,8 @@ const confirm = async (extra: Record<string, string> = {}) => {
 
 const register = async (extra: Record<string, string> = {}) => {
   const { registerAffiliateWithLine } = await import("@lib/data/affiliate-portal")
-  return registerAffiliateWithLine(null, form({ name: "แอน", code: "ann-line", ...extra }))
+  // KYC-6b1 (spec 13 AC-444): ฟอร์มสมัครด้วย LINE ส่งช่องผู้รับเงินชุดใหม่ (ไม่มี `name`)
+  return registerAffiliateWithLine(null, lineRegisterFormData({ code: "ann-line", ...extra }))
 }
 
 const warn = vi.fn()
@@ -194,7 +197,6 @@ describe("confirmAffiliateLineEmailCode code อื่นไม่กู้ (ก
 
 const ALREADY = "Request already authenticated as an affiliate."
 const GENERIC = "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว กรุณาเลือกรหัสอื่น"
-const VALUES = { name: "แอน", code: "ann-line" }
 
 describe("registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c)", () => {
   it("(5) 400 ไม่มี code 'already authenticated' → refresh → /affiliate/me 200 → `_affiliate_jwt`, ลบ pending, ไป portal", async () => {
@@ -240,10 +242,10 @@ describe("registerAffiliateWithLine กู้ต่อเมื่อสมั�
     ],
   ]
 
-  it.each(fallbacks)("(5) %s → ข้อความ generic เดิม + values, refresh 1 ครั้ง", async (_name, arrange) => {
+  it.each(fallbacks)("(5) %s → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง", async (_name, arrange) => {
     medusaFetch.mockRejectedValueOnce(apiError({ message: ALREADY }))
     arrange()
-    expect(await register()).toEqual({ error: GENERIC, values: VALUES })
+    expect(await register()).toEqual({ error: GENERIC })
     expect(calls("/auth/token/refresh")).toHaveLength(1)
     expect(sessionSet()).toBe(false)
     expect(setPending).not.toHaveBeenCalled()
@@ -255,7 +257,7 @@ describe("registerAffiliateWithLine กู้ต่อเมื่อสมั�
       .mockRejectedValueOnce(apiError({ message: "Affiliate with code: ann-line, already exists." }))
       .mockResolvedValueOnce({ token: FRESH_WITH_EMAIL })
     clientFetch.mockRejectedValue(meUnauthorized())
-    expect(await register()).toEqual({ error: GENERIC, values: VALUES })
+    expect(await register()).toEqual({ error: GENERIC })
     expect(calls("/auth/token/refresh")).toHaveLength(1)
   })
 })
@@ -269,7 +271,7 @@ describe("registerAffiliateWithLine error อื่นไม่กู้ (กฎ
 
   it("(5) AFFILIATE_CODE_RESERVED → ใต้ช่อง code ไม่ refresh", async () => {
     medusaFetch.mockRejectedValueOnce(apiError({ code: "AFFILIATE_CODE_RESERVED" }))
-    expect(await register()).toEqual({ fieldErrors: { code: AFFILIATE_RESERVED_CODE_MESSAGE }, values: VALUES })
+    expect(await register()).toEqual({ fieldErrors: { code: AFFILIATE_RESERVED_CODE_MESSAGE } })
     expect(calls("/auth/token/refresh")).toHaveLength(0)
   })
 
@@ -285,13 +287,13 @@ describe("registerAffiliateWithLine error อื่นไม่กู้ (กฎ
 
   it("(5) LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code ไม่ refresh", async () => {
     medusaFetch.mockRejectedValueOnce(codeError("LINE_EMAIL_NOT_VERIFIED"))
-    expect(await register()).toEqual({ error: LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_NOT_VERIFIED, values: VALUES })
+    expect(await register()).toEqual({ error: LINE_EMAIL_ERROR_MESSAGES.LINE_EMAIL_NOT_VERIFIED })
     expect(calls("/auth/token/refresh")).toHaveLength(0)
   })
 
   it("status อื่นที่ไม่ใช่ 400 (500) → ข้อความ generic ไม่ refresh", async () => {
     medusaFetch.mockRejectedValueOnce(apiError({ status: 500, type: "unknown_error" }))
-    expect(await register()).toEqual({ error: GENERIC, values: VALUES })
+    expect(await register()).toEqual({ error: GENERIC })
     expect(calls("/auth/token/refresh")).toHaveLength(0)
   })
 })

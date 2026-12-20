@@ -7,7 +7,13 @@ import { STOREFRONT_COUNTRY as CC } from "./support/medusa"
 // — ผู้ใช้มาจากหน้า login จึงไม่กระโดดซ้ายขวา; portal `affiliate/line/complete` อยู่กลางจอ (กันถอย)
 // วัดจาก layout ที่ browser render จริง (boundingBox/clientWidth) ไม่อ่านจากชื่อ class (บทเรียน CLAUDE.md เรื่อง computed style)
 // cookie pending ค่าใดก็ได้ (หน้าเช็กแค่มี cookie; ค่าที่ไม่ใช่ JWT = ไม่มีอีเมล → ขั้นอีเมล) ไม่มี token จริง/อีเมลใน step (spec 07 กฎ 30d4)
+// KYC-6b1 (spec 13 AC-444): ขั้นสมัคร (identity มีอีเมล) เป็นฟอร์มช่องผู้รับเงินชุดเดียวกับหน้าสมัคร → วัดว่าฟอร์มอยู่ตำแหน่ง/กว้างเท่าฟอร์มของ
+// หน้า `/affiliate/register` และไม่ล้นแนวนอน — cookie pending เป็น JWT ปลอมที่มีอีเมลใน `user_metadata` (หน้าอ่านเพื่อเลือกขั้นเท่านั้น ไม่ตรวจลายเซ็น)
 test.use({ evidenceTarget: { feature: "line-login", taskId: "LINE-N11" } })
+
+/** JWT ปลอม (ไม่มีลายเซ็นจริง) ที่ `user_metadata.email` มีค่า → หน้า complete แสดงขั้นสมัคร */
+const fakePendingWithEmail = () =>
+  `e2e.${Buffer.from(JSON.stringify({ actor_id: "", user_metadata: { email: "e2e-line-n11@example.com" } })).toString("base64url")}.n11`
 
 const VIEWPORTS = [
   { width: 1280, height: 800 },
@@ -79,6 +85,29 @@ for (const viewport of VIEWPORTS) {
         await noHorizontalScroll(page)
       })
       if (viewport.width === 1280) await evidence("ac370-affiliate-complete-1280")
+    })
+
+    test(`AC-444: ขั้นสมัครด้วย LINE (ช่องผู้รับเงินชุดใหม่) อยู่ตำแหน่งและกว้างเท่าฟอร์มของหน้าสมัคร ไม่ล้นแนวนอน (${viewport.width})`, async ({
+      page,
+      context,
+      baseURL,
+      step,
+    }) => {
+      let register = { x: 0, width: 0 }
+      await step("หน้า /affiliate/register → ตำแหน่งของ affiliate-register-form", async () => {
+        await page.goto(`/${CC}/affiliate/register`)
+        register = await box(page.getByTestId("affiliate-register-form"))
+      })
+
+      await step("หน้า affiliate/line/complete (pending มีอีเมล) → affiliate-line-register-form ตำแหน่ง/ความกว้างเดียวกัน", async () => {
+        await context.addCookies([{ name: "_line_affiliate_pending", value: fakePendingWithEmail(), url: baseURL! }])
+        await page.goto(`/${CC}/affiliate/line/complete`)
+        const form = await box(page.getByTestId("affiliate-line-register-form"))
+        await expect(page.getByTestId("affiliate-payee-first-name")).toBeVisible()
+        expect(Math.abs(form.x - register.x), "ขอบซ้ายของ affiliate-line-register-form ตรงกับฟอร์มหน้าสมัคร (≤ 1px)").toBeLessThanOrEqual(1)
+        expect(Math.abs(form.width - register.width), "ความกว้างของ affiliate-line-register-form เท่าฟอร์มหน้าสมัคร (≤ 1px)").toBeLessThanOrEqual(1)
+        await noHorizontalScroll(page)
+      })
     })
   })
 }
