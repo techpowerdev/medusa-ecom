@@ -196,6 +196,8 @@ const UI_INPUT_FORM_FILES = [
   "src/modules/affiliate/components/payee-fields/payee-document-fields.tsx",
   // KYC-6b1 (spec 13 UI): ส่วนผู้รับเงินร่วมของหน้าสมัคร + สมัครด้วย LINE (Controller + Field + Input)
   "src/modules/affiliate/components/payee-fields/payee-register-sections.tsx",
+  // KYC-6c1 (spec 13 UI "หน้าโปรไฟล์"): ฟอร์มอัปเอกสารละไฟล์ (`<Input type="file" name="file">` ใน Controller — progressive)
+  "src/modules/affiliate/components/payee-documents/index.tsx",
 ]
 
 test("AC-271 (กฎ 26): <input>/<select>/<textarea> ของ JSX (ไม่ใช่ hidden) ตรงคู่ ไฟล์ + element ของ allow-list (element ละหนึ่งตัวพอดี)", () => {

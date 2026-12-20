@@ -1,0 +1,60 @@
+# KYC-6c1 — ผลทดสอบ (spec 13 AC-428 ยกเว้นข้อ guard; กฎ 6, 11, 20; ADR-052 D2)
+# เครื่อง builder 2026-12-20 · storefront build (next start :8741) + backend build (medusa start :9741, DB medusa_kyc6c1, Redis db 11)
+# Xendit/LINE = mock ใน repo (tools/xendit-mock, tools/line-mock) · ไม่มีข้อมูลจริง (เลขผู้เสียภาษีสุ่มผ่าน checksum, PNG สังเคราะห์)
+
+## Red (ก่อนเขียนโค้ด) — Vitest 7 ไฟล์ของ task
+⎯⎯⎯⎯⎯⎯ Failed Tests 36 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  7 failed (7)
+      Tests  36 failed | 77 passed (113)
+(ล้มเพราะ: ยังไม่มี payeeProfileSchema/payeeProfileBody/payeeDocumentUploadSchema, uploadAffiliatePayeeDocument/saveAffiliatePayee/
+finishAffiliateRegistration, next.config ไม่มีเพดาน 11mb, การ์ดถอนไม่มีลิงก์ affiliate-withdraw-payee-link, ไม่มี payee-documents,
+ฟอร์มสมัคร/LINE ไม่อัปเอกสารหลังสมัคร)
+
+## Green — Vitest
+- ไฟล์ของ task: src/lib/forms/payee-profile-edit.test.ts, src/lib/data/affiliate-payee-actions.test.ts, src/next-config.test.ts,
+  withdraw-card.test.tsx, payee-documents/index.test.tsx, line-register-form/index.test.tsx, register-form/index.test.tsx
+ Test Files  7 passed (7)
+      Tests  118 passed (118)
+- ทั้ง storefront (pnpm --filter storefront test:unit)
+ Test Files  241 passed (241)
+      Tests  3456 passed (3456)
+
+## Green — Playwright project unit (static: sfui-13/sfui-26/sfui-baseline ฯลฯ)
+  378 passed (4.5s)
+
+## Green — e2e ใหม่ e2e/kyc-6c-payee-profile.spec.ts (หลัง merge KYC-7b1 #926 — verify ผ่าน admin API; --repeat-each=3, retries=0)
+✓   1 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:133:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → 
+✓   2 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:133:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → 
+✓   3 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:245:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ (1.4s)
+✓   4 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:245:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ (1.4s)
+✓   6 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:270:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง (2.6s)
+✓   5 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:270:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง (2.7s)
+✓   7 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:295:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry (2.3s)
+✓   8 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:295:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry (2.4s)
+✓   9 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:133:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → 
+✓  10 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:245:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ (840ms)
+✓  11 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:270:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง (1.5s)
+✓  12 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:295:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry (1.6s)
+12 passed (28.6s)
+
+## e2e ทุก spec ที่อ้างหน้าที่แก้ (profile, register, line/complete, payouts/การ์ดถอน) — chromium, retries=0, workers=2
+af-28-profile-link, affiliate-portal-pages, affiliate-portal-polish, affiliate-portal, affiliate-profile-overflow, kyc-6b-affiliate-register,
+kyc-6c-payee-profile, kyc-7a-admin-payee, line-6b-signup, line-8a-portal, line-8b-portal-profile-link, line-n10-portal-otp-recover,
+line-n11-complete-layout, sfui-11b-field-errors, sfui-12c-feature-forms, sfui-23-followups, sfui-26-feature-field-errors,
+sfui-26n-form-post-no-js, sfui-26o-affiliate-no-js, xp-9-portal-withdraw, xp-8b-payout-approve
+- รอบ 1 (ก่อน merge): 93 passed / 1 failed — line-8a นับ server action ของหน้า complete รวม action อัปเอกสาร → แก้ให้นับเฉพาะ action สมัคร
+  แล้ว line-8a-portal.spec.ts: 12 passed
+- รอบ 2 (หลัง merge origin/feature/xendit-payout = KYC-7b1): 94 passed / 1 failed — kyc-6c test แรกหลัง restart server: login รอ URL
+  เกิน 5 วิ (cold start) → helper login ของ spec รอ 30 วิ (แบบ CORE-43) แล้ว kyc-6c ×3 ผ่านทั้งหมด (ข้างบน)
+
+## lint / typecheck (หลัง merge)
+pnpm lint: 0 errors (warning เดิมของ repo) · pnpm typecheck: ผ่าน · Vitest storefront 241 files / 3456 passed
+
+## รอบแก้หลัง sync KYC-7b1 #926 + KYC-6b2 #927 (CI shard 4/6 ล้มที่ kyc-6c-payee-profile.spec.ts:133 — review #928 รอบ 2)
+สาเหตุ: หลัง 6b2 `createActiveAffiliate` สมัครด้วย body ใหม่ครบ → มีแถว payee profile ตั้งแต่สมัคร test "affiliate เดิม (ไม่มี profile)" จึงไม่ตรงเงื่อนไข
+แก้: option `withoutPayeeProfile: true` ของ `createActiveAffiliate` (ลบแถว `affiliate_payee_profile` ของ id นั้นผ่าน pg แบบ `setAffiliateName`) ใช้เฉพาะ test นั้น
+prod build (backend medusa start :9741 + next start :8741, DB medusa_kyc6c1, Redis db 11), chromium, retries=0, path เต็ม:
+- kyc-6c-payee-profile, xp-9-portal-withdraw, line-8b-portal-profile-link, affiliate-portal, affiliate-portal-pages, affiliate-portal-polish,
+  affiliate-profile-overflow, af-28-profile-link, line-8a-portal, xp-8b-payout-approve, kyc-6b-affiliate-register: 54 passed (11 ไฟล์)
+- kyc-6c-payee-profile.spec.ts --repeat-each=3: 12 passed
+- playwright --project=unit: 378 passed · storefront tsc: ผ่าน · eslint ไฟล์ที่แก้: ไม่มี error

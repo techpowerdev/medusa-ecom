@@ -30,8 +30,9 @@ import {
 // XP-9 (spec 12 กฎ 3–6; Q-XP-3 = ก): การ์ดถอนของหน้า Payouts — ยอด/ค่าธรรมเนียม/ยอดเข้าบัญชีจาก `GET /affiliate/me/withdrawable` ตรงตัว
 // (ไม่คำนวณเงินที่ storefront) → AlertDialog ยืนยันพร้อมปลายทางแบบ mask → POST ด้วยค่าที่แสดง; กันกดซ้ำด้วย ref + disabled ระหว่างส่ง
 // `enabled=false` (ปิดการถอน — กฎ 19, 22) → ไม่ render การ์ด
+// KYC-6c1 (spec 13 UI "การ์ดถอน", กฎ 8): เหตุข้อมูลรับเงิน → notice ให้กรอก/รอตรวจ + ลิงก์ `affiliate-withdraw-payee-link` ไปหน้าโปรไฟล์
 
-type Props = { withdrawable: PortalWithdrawable }
+type Props = { withdrawable: PortalWithdrawable; countryCode: string }
 
 /** `amountOnly` = มี notice (ถอนไม่ได้ด้วยเหตุใดก็ตาม) — ไม่แสดงค่าธรรมเนียม/ยอดเข้าบัญชี (ยอดต่ำกว่าค่าธรรมเนียมได้ยอดสุทธิติดลบจาก API — review #857) */
 function Amounts({ q, prefix, amountOnly = false }: { q: PortalWithdrawable; prefix: string; amountOnly?: boolean }) {
@@ -56,7 +57,7 @@ function Amounts({ q, prefix, amountOnly = false }: { q: PortalWithdrawable; pre
   )
 }
 
-const WithdrawCard = ({ withdrawable: q }: Props) => {
+const WithdrawCard = ({ withdrawable: q, countryCode }: Props) => {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
@@ -109,7 +110,18 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
       <CardFooter>
         {notice ? (
           <Alert data-testid="affiliate-withdraw-notice" data-reason={notice}>
-            <AlertDescription>{withdrawNoticeMessage(notice, q)}</AlertDescription>
+            <AlertDescription>
+              <p>{withdrawNoticeMessage(notice, q)}</p>
+              {notice === "payout_info" && (
+                <a
+                  href={`/${countryCode}/affiliate/profile`}
+                  className="font-medium text-foreground underline underline-offset-4"
+                  data-testid="affiliate-withdraw-payee-link"
+                >
+                  ไปที่หน้าโปรไฟล์
+                </a>
+              )}
+            </AlertDescription>
           </Alert>
         ) : (
           <Button type="button" className="w-full" onClick={() => onOpenChange(true)} data-testid="affiliate-withdraw-button">

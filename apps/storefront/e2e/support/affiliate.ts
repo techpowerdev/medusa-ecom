@@ -54,11 +54,13 @@ export async function affiliateRegisterBody(
  * (AF-19 ระบุเองเพื่อได้ชื่อละตินยาวคงที่); `code` ไม่ระบุ = `<prefix>-<suffix สุ่ม>` (AF-20 ระบุเองเพื่อได้รหัสยาว 32 ตัวคงที่)
  * KYC-6b2: สมัครด้วย body ใหม่ (`affiliateRegisterBody`) — ชื่อที่ e2e เดิมใช้มีตัวเลข (กฎ 2 ของ spec 13 ห้ามในชื่อ-นามสกุล)
  * จึงตั้ง `affiliate.name` = `name` ใน DB หลังสมัคร (ข้อมูลทดสอบเท่านั้น — CI ตั้ง DATABASE_URL แบบ `insertApprovedEntry`)
+ * KYC-6c1: `withoutPayeeProfile: true` = จำลอง affiliate เดิมที่สมัครก่อน spec 13 (ไม่มีแถว profile — กฎ 2/18a) โดยลบแถว
+ * `affiliate_payee_profile` ใน DB หลังสมัคร (body เดิม `{ name, code }` ถูกปิดใน KYC-6b2 และไม่มี API ลบ profile — แอดมินเขียน profile ไม่ได้: คำตัดสินข้อ 11)
  */
 export async function createActiveAffiliate(
   request: APIRequestContext,
   admin: Headers,
-  options: { prefix?: string; email?: string; name?: string; code?: string } = {}
+  options: { prefix?: string; email?: string; name?: string; code?: string; withoutPayeeProfile?: boolean } = {}
 ): Promise<{ id: string; code: string; email: string; password: string }> {
   const {
     prefix = "e2e-af2",
@@ -78,6 +80,7 @@ export async function createActiveAffiliate(
   expect(created.status(), "affiliate register").toBe(200)
   const { affiliate } = await created.json()
   await setAffiliateName(affiliate.id, name)
+  if (options.withoutPayeeProfile) await deletePayeeProfile(affiliate.id)
   const approved = await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${affiliate.id}`, {
     headers: admin,
     data: { status: "active" },
@@ -91,6 +94,18 @@ async function setAffiliateName(affiliateId: string, name: string) {
   await db.connect()
   try {
     await db.query(`update affiliate set name = $1 where id = $2`, [name, affiliateId])
+  } finally {
+    await db.end()
+  }
+}
+
+/** KYC-6c1: ลบแถว profile ของ affiliate นี้ (ยังไม่มีเอกสาร — สมัครผ่าน API ไม่อัปไฟล์) → `GET /affiliate/me/payee` คืน `payee: null` */
+async function deletePayeeProfile(affiliateId: string) {
+  const db = new Client({ connectionString: process.env.DATABASE_URL })
+  await db.connect()
+  try {
+    const { rowCount } = await db.query(`delete from affiliate_payee_profile where affiliate_id = $1`, [affiliateId])
+    expect(rowCount, "ลบแถว payee profile (affiliate เดิม)").toBe(1)
   } finally {
     await db.end()
   }

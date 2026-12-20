@@ -210,7 +210,7 @@ describe("AffiliateRegisterForm (render จริง)", () => {
     }
   })
 
-  it("ไฟล์ชนิดอื่น → error ใต้ช่องไฟล์; ไฟล์ที่ถูกต้อง → สถานะเลือกแล้ว และช่องไฟล์ไม่มี name (ไม่ส่งไฟล์ใน FormData — อัปจริงใน KYC-6c1)", async () => {
+  it("ไฟล์ชนิดอื่น → error ใต้ช่องไฟล์; ไฟล์ที่ถูกต้อง → สถานะเลือกแล้ว และช่องไฟล์ไม่มี name (ไม่ส่งไฟล์ใน FormData ของการสมัคร — อัปทีละไฟล์หลังสมัคร KYC-6c1)", async () => {
     render()
     await setFiles("affiliate-payee-id-card-file", [new File(["x"], "a.gif", { type: "image/gif" })])
     await setFiles("affiliate-payee-bank-book-file", [new File(["x"], "b.png", { type: "image/png" })])
@@ -218,9 +218,9 @@ describe("AffiliateRegisterForm (render จริง)", () => {
     expect(byTestId("affiliate-payee-id-card-file-error")?.textContent).toMatch(/JPG|PNG|PDF/)
     expect(byTestId("affiliate-payee-bank-book-file-error")).toBeNull()
     expect(byTestId("affiliate-payee-bank-book-status")?.textContent).toMatch(THAI)
-    // review #922 nit 5: ก่อน KYC-6c1 ยังไม่มีขั้นอัปโหลด — สถานะต้องไม่สัญญาว่าจะอัปโหลดหลังสมัคร
+    // KYC-6c1: มีขั้นอัปโหลดหลังสมัครแล้ว — สถานะบอกตามจริงว่าอัปโหลดหลังกดสมัคร (review #922 nit 5)
     expect(byTestId("affiliate-payee-bank-book-status")?.textContent).toContain("เลือกไฟล์แล้ว")
-    expect(byTestId("affiliate-payee-bank-book-status")?.textContent).not.toMatch(/หลังสมัคร/)
+    expect(byTestId("affiliate-payee-bank-book-status")?.textContent).toMatch(/หลังกดสมัคร/)
     expect(byTestId("affiliate-payee-id-card-file")?.getAttribute("name")).toBeNull()
     expect(byTestId("affiliate-payee-bank-book-file")?.getAttribute("name")).toBeNull()
   })

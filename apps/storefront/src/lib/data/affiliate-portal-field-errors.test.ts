@@ -132,13 +132,13 @@ describe("affiliateRegister (KYC-6b — body ใหม่ของ spec 13 ก�
     expect(clientFetch).not.toHaveBeenCalled()
   })
 
-  it("สำเร็จ → body ใหม่ (ไม่มี name/email/password/terms; ค่าที่ normalize แล้ว + terms_user_agent ≤ 512) แล้ว redirect /<cc>/affiliate", async () => {
+  it("สำเร็จ → body ใหม่ (ไม่มี name/email/password/terms; ค่าที่ normalize แล้ว + terms_user_agent ≤ 512) แล้วคืน { registered } (KYC-6c1 — อัปเอกสารต่อ)", async () => {
     headerValues.set("user-agent", `Mozilla/5.0 ${"x".repeat(600)}`)
     medusaFetch.mockImplementation(okFetch)
     clientFetch.mockResolvedValue({ token: "tok2" })
     const { affiliateRegister } = await import("@lib/data/affiliate-portal")
-    await expect(affiliateRegister(null, registerFormData())).rejects.toThrow("NEXT_REDIRECT")
-    expect(redirectTo).toHaveBeenCalledWith("/th/affiliate")
+    await expect(affiliateRegister(null, registerFormData())).resolves.toEqual({ registered: true })
+    expect(redirectTo).not.toHaveBeenCalled()
     const body = registerBody()
     expect(body).toEqual({
       code: "ann-01",
@@ -169,13 +169,13 @@ describe("affiliateRegister (KYC-6b — body ใหม่ของ spec 13 ก�
     const { affiliateRegister } = await import("@lib/data/affiliate-portal")
 
     headerValues.set("x-forwarded-for", "203.0.113.9")
-    await expect(affiliateRegister(null, registerFormData())).rejects.toThrow("NEXT_REDIRECT")
+    await expect(affiliateRegister(null, registerFormData())).resolves.toEqual({ registered: true })
     expect(registerBody()).not.toHaveProperty("terms_ip")
     expect(registerBody()).not.toHaveProperty("terms_user_agent")
 
     medusaFetch.mockClear()
     headerValues.set("cf-connecting-ip", "198.51.100.7")
-    await expect(affiliateRegister(null, registerFormData())).rejects.toThrow("NEXT_REDIRECT")
+    await expect(affiliateRegister(null, registerFormData())).resolves.toEqual({ registered: true })
     expect(registerBody().terms_ip).toBe("198.51.100.7")
   })
 
@@ -189,7 +189,7 @@ describe("affiliateRegister (KYC-6b — body ใหม่ของ spec 13 ก�
     clientFetch.mockResolvedValue({ token: "tok2" })
     const { affiliateRegister } = await import("@lib/data/affiliate-portal")
     headerValues.set("cf-connecting-ip", header)
-    await expect(affiliateRegister(null, registerFormData())).rejects.toThrow("NEXT_REDIRECT")
+    await expect(affiliateRegister(null, registerFormData())).resolves.toEqual({ registered: true })
     if (expected === undefined) expect(registerBody()).not.toHaveProperty("terms_ip")
     else expect(registerBody().terms_ip).toBe(expected)
   })
@@ -286,13 +286,10 @@ describe("redirect หลังสำเร็จใช้ countryCode ที่
     expect(redirectTo).toHaveBeenCalledWith("/affiliate")
   })
 
-  it.each(BAD)("affiliateRegister countryCode = %j → /affiliate (ไม่มีประเทศ)", async (countryCode) => {
-    medusaFetch.mockImplementation(async (p: string) => (p.startsWith("/auth/") ? { token: "aff_tok" } : { affiliate: {} }))
-    clientFetch.mockResolvedValue({ token: "tok2" })
-    const { affiliateRegister } = await import("@lib/data/affiliate-portal")
-    await expect(
-      affiliateRegister(null, registerFormData({ countryCode }))
-    ).rejects.toThrow("NEXT_REDIRECT")
+  // KYC-6c1: redirect หลังสมัครย้ายไป finishAffiliateRegistration (หลังอัปเอกสาร) — countryCode จาก client ตรวจแบบเดียวกัน
+  it.each(BAD)("finishAffiliateRegistration countryCode = %j → /affiliate (ไม่มีประเทศ)", async (countryCode) => {
+    const { finishAffiliateRegistration } = await import("@lib/data/affiliate-portal")
+    await expect(finishAffiliateRegistration({ countryCode, returnTo: null, uploaded: true })).rejects.toThrow("NEXT_REDIRECT")
     expect(redirectTo).toHaveBeenCalledWith("/affiliate")
   })
 

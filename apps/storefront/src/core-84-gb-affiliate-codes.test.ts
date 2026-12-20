@@ -88,7 +88,8 @@ describe("affiliate: register ตัดสินจาก code (AC-181 b)", () =
     medusaFetch.mockImplementation(async (p: string) => (p.startsWith("/auth/") ? { token: "aff_tok" } : {}))
     clientFetch.mockResolvedValue({ token: "aff_tok2" })
     const { affiliateRegister } = await import("@lib/data/affiliate-portal")
-    await expect(affiliateRegister(null as never, form("ann"))).rejects.toMatchObject({ url: "/th/affiliate" })
+    // KYC-6c1: สำเร็จคืน { registered } ให้ฟอร์มอัปเอกสารต่อ (redirect ที่ finishAffiliateRegistration)
+    await expect(affiliateRegister(null as never, form("ann"))).resolves.toEqual({ registered: true })
     expect(medusaFetch.mock.calls).toEqual([
       ["/auth/affiliate/emailpass/register", { email: "ann@x.th", password: "pw" }, {}],
       ["/affiliate/register", expect.objectContaining({ code: "ann", first_name: "แอน" }), { authorization: "Bearer aff_tok" }],
@@ -124,7 +125,8 @@ describe("affiliate: register ตัดสินจาก code (AC-181 b)", () =
       return {}
     })
     clientFetch.mockResolvedValue({ token: "login_tok" })
-    await expect(affiliateRegister(null as never, form("ann"))).rejects.toMatchObject({ url: "/th/affiliate" })
+    // KYC-6c1: สำเร็จคืน { registered } ให้ฟอร์มอัปเอกสารต่อ (redirect ที่ finishAffiliateRegistration)
+    await expect(affiliateRegister(null as never, form("ann"))).resolves.toEqual({ registered: true })
     expect(medusaFetch.mock.calls[1]).toEqual(["/affiliate/register", expect.anything(), { authorization: "Bearer login_tok" }])
 
     medusaFetch.mockReset().mockRejectedValue(new MedusaApiError({ status: 401, type: "unauthorized", message: "other" }))

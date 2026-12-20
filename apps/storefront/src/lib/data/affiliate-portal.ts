@@ -4,6 +4,16 @@ import { sdk } from "@lib/config"
 import { affiliateLineRegisterSchema, affiliateLoginSchema, affiliateRegisterSchema } from "@lib/forms/affiliate"
 import { type FieldErrorMap, formDataToObject, toFieldErrors } from "@lib/forms/form-data"
 import { lineCodeSchema, lineEmailSchema } from "@lib/forms/line"
+import { type PayeeDocumentKind, payeeDocumentUploadSchema, payeeProfileBody, payeeProfileSchema } from "@lib/forms/payee-profile"
+import {
+  PAYEE_NO_CHANGES_MESSAGE,
+  PAYEE_SAVE_FAILED_MESSAGE,
+  PAYEE_SESSION_MESSAGE,
+  payeeDocumentError,
+  payeeProfileCurrentOf,
+  type PortalPayeeResponse,
+  payeeWriteError,
+} from "@lib/util/affiliate-payee"
 import type { PortalTab } from "@lib/util/affiliate-portal"
 import {
   AFFILIATE_EMAIL_EXISTS_MESSAGE,
@@ -15,6 +25,7 @@ import {
 import { lineFormErrorOf } from "@lib/util/line-form-error"
 import { affiliateLineLinkReturnTo } from "@lib/util/line-link"
 import { lineLoginDestination } from "@lib/util/line-login"
+import { refresh } from "next/cache"
 import { affiliateLineLoginErrorHref, LINE_EMAIL_ERROR_MESSAGES, type LineLoginPageError } from "@lib/util/line-login-messages"
 import { RETURN_TO_PARAM } from "@lib/util/login-return"
 import { isUncodedMedusaError, lineErrorCode, MedusaApiError } from "@lib/util/medusa-api-error"
@@ -126,6 +137,8 @@ export type AffiliateAuthState = {
   error?: string
   fieldErrors?: FieldErrorMap
   values?: Partial<Record<"email", string>>
+  /** KYC-6c1 (spec 13 กฎ 6): สมัครสำเร็จ + มี session แล้ว — ฟอร์มอัปเอกสารต่อแล้วปิดขั้นด้วย `finishAffiliateRegistration` */
+  registered?: true
 } | null
 
 const text = (formData: FormData, name: string) => {
@@ -175,6 +188,84 @@ export async function listAffiliateBanks(): Promise<AffiliateBankOption[]> {
 export async function getAffiliateTermsVersion(): Promise<string> {
   return (await sdk.client.fetch<{ terms_version: string }>("/store/affiliate/terms-version", { cache: "no-store" }))
     .terms_version
+}
+
+/**
+ * KYC-6c1 (spec 13 หัวข้อ API portal): ข้อมูลผู้รับเงินของตัวเอง `GET /affiliate/me/payee` — ไม่มี session → null
+ * (อ่านได้ทุกสถานะ — กฎ 12; ไม่มีเลขเต็ม/ไฟล์ — กฎ 13)
+ */
+export async function getAffiliatePayee(): Promise<PortalPayeeResponse | null> {
+  return portalGet<PortalPayeeResponse>("/affiliate/me/payee")
+}
+
+export type PayeeFormState = { error?: string; fieldErrors?: FieldErrorMap; saved?: true } | null
+
+/**
+ * หน้าโปรไฟล์ — บันทึกข้อมูลผู้รับเงิน (กฎ 2, 5, 11, 16, 20): schema เดียวกับ client โดย `current` อ่านจาก GET ล่าสุด → body เฉพาะที่เปลี่ยน
+ * (ยังไม่มีแถว = body เต็ม) · ไม่มีอะไรเปลี่ยน → **ไม่ส่ง** (POST `{}` รีเซ็ตเป็น pending_review — nit #912 ข้อ 5) · ยอมรับข้อตกลงใหม่ → ip/UA (กฎ 16)
+ */
+export async function saveAffiliatePayee(_state: PayeeFormState, formData: FormData): Promise<PayeeFormState> {
+  const headers = await portalHeaders()
+  if (!headers) return { error: PAYEE_SESSION_MESSAGE }
+  let current: ReturnType<typeof payeeProfileCurrentOf>
+  try {
+    current = payeeProfileCurrentOf(await portalFetch<PortalPayeeResponse>("/affiliate/me/payee", headers))
+  } catch (error) {
+    return { error: payeeWriteError(error) ?? PAYEE_SAVE_FAILED_MESSAGE }
+  }
+  const parsed = payeeProfileSchema(current).safeParse(formDataToObject(formData))
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error) }
+  const body = payeeProfileBody(parsed.data, current)
+  if (Object.keys(body).length === 0) return { error: PAYEE_NO_CHANGES_MESSAGE }
+  if ("accept_terms_version" in body) Object.assign(body, await termsAcceptanceMeta())
+  try {
+    await medusaFetch("/affiliate/me/payee", body, headers)
+  } catch (error) {
+    const written = payeeWriteError(error)
+    if (written) return { error: written }
+    const payeeError = affiliatePayeeError(error)
+    if (payeeError) return payeeError
+    console.warn("[affiliate-portal] บันทึกข้อมูลผู้รับเงินไม่สำเร็จ", { status: statusOf(error) })
+    return { error: PAYEE_SAVE_FAILED_MESSAGE }
+  }
+  refresh()
+  return { saved: true }
+}
+
+export type PayeeDocumentState = {
+  error?: string
+  fieldErrors?: FieldErrorMap
+  uploaded?: { kind: PayeeDocumentKind; uploaded_at: string }
+} | null
+
+/**
+ * อัปเอกสารหนึ่งไฟล์ (กฎ 6; ADR-052 D2): FormData `kind` + `file` (ฟอร์มของหน้าโปรไฟล์ทำงานได้แม้ไม่มี JS / ขั้นอัปหลังสมัคร) →
+ * `POST /affiliate/me/payee/documents/:kind` body `{ content_base64 }` = base64 ล้วน (ไม่ใช่ data URL — nit #914) ด้วย session ของ portal
+ * ชนิด/ขนาดตัดสินที่ backend อีกครั้ง; ไม่ log เนื้อไฟล์/ชื่อไฟล์ (กฎ 13)
+ */
+export async function uploadAffiliatePayeeDocument(
+  _state: PayeeDocumentState,
+  formData: FormData
+): Promise<PayeeDocumentState> {
+  const parsed = payeeDocumentUploadSchema.safeParse(formDataToObject(formData))
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error) }
+  const headers = await portalHeaders()
+  if (!headers) return { error: PAYEE_SESSION_MESSAGE }
+  const { kind, file } = parsed.data
+  const content_base64 = Buffer.from(await (file as File).arrayBuffer()).toString("base64")
+  try {
+    const { document } = await medusaFetch<{ document: { kind: PayeeDocumentKind; uploaded_at: string } }>(
+      `/affiliate/me/payee/documents/${kind}`,
+      { content_base64 },
+      headers
+    )
+    refresh()
+    return { uploaded: { kind: document.kind, uploaded_at: document.uploaded_at } }
+  } catch (error) {
+    const result = payeeDocumentError(error)
+    console.warn("[affiliate-portal] อัปเอกสารไม่สำเร็จ", { kind, status: statusOf(error) })
+    return result
+  }
 }
 
 /** `GET /affiliate/products` — หนึ่งรายการต่อสินค้าตามกฎ 29 (dedupe/paging ทำที่ API) */
@@ -285,21 +376,66 @@ const login = async (email: string, password: string) =>
     })
   ).token
 
+/**
+ * KYC-6c1 (spec 13 กฎ 6 หน้าสมัคร): ขั้นอัปเอกสารหลังสมัคร — ตั้ง cookie session ใน server action ทำให้ Next render หน้าใหม่ และหน้าสมัคร/LINE complete
+ * redirect ผู้ที่ login แล้วไป portal → cookie นี้บอกหน้าว่ายังอยู่ในขั้นอัปเอกสาร (ไม่ redirect จนกว่า `finishAffiliateRegistration`)
+ * cookie สถานะชั่วคราว: อายุสั้น และล้างทุกครั้งที่ตั้ง/ล้าง session (บทเรียน LINE-N3 — เครื่องใช้ร่วม)
+ */
+const DOCUMENTS_PENDING = "_affiliate_documents_pending"
+
 // LINE-8a (qa #819 D1, spec 11 กฎ 13a): ตั้ง/ล้าง session ของ portal ทุกทางลบ `_line_affiliate_pending` ด้วย — กันคนถัดไปบนเครื่องใช้ร่วม
 // เปิด `affiliate/line/complete` แล้วสมัครบน identity LINE ของคนก่อน (ทางสมัครด้วย LINE ตั้ง pending หลัง `clearSession`)
 const setSession = async (token: string) => {
-  ;(await nextCookies()).set(AFFILIATE_JWT, token, {
+  const jar = await nextCookies()
+  jar.set(AFFILIATE_JWT, token, {
     maxAge: 60 * 60 * 24 * 7,
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
   })
+  jar.delete(DOCUMENTS_PENDING)
   await removeLinePendingToken("affiliate")
 }
 
 const clearSession = async () => {
-  ;(await nextCookies()).delete(AFFILIATE_JWT)
+  const jar = await nextCookies()
+  jar.delete(AFFILIATE_JWT)
+  jar.delete(DOCUMENTS_PENDING)
   await removeLinePendingToken("affiliate")
+}
+
+/** เริ่มขั้นอัปเอกสารหลังสมัคร (หลัง setSession) */
+const markDocumentsPending = async () => {
+  ;(await nextCookies()).set(DOCUMENTS_PENDING, "1", {
+    maxAge: 60 * 10,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  })
+}
+
+/** หน้าสมัคร/LINE complete: อยู่ในขั้นอัปเอกสารหลังสมัคร → ยังไม่ redirect ไป portal (ฟอร์มต้องอยู่ต่อจนอัปเสร็จ) */
+export async function isAffiliateDocumentsPending(): Promise<boolean> {
+  return (await nextCookies()).get(DOCUMENTS_PENDING)?.value === "1"
+}
+
+/**
+ * ปิดขั้นอัปเอกสารหลังสมัคร (กฎ 6): ลบ cookie ขั้นอัปเอกสาร → อัปครบสองใบ = ปลายทางเดิม (portal / return_to ที่ผ่าน allow-list ของ LINE);
+ * ใบใดล้ม = หน้าโปรไฟล์ + notice `affiliate-payee-document-retry` (บัญชีสร้างแล้ว — guard กฎ 19 บังคับให้อัปต่อ)
+ */
+export async function finishAffiliateRegistration(input: {
+  countryCode: string
+  returnTo: string | null
+  uploaded: boolean
+}): Promise<never> {
+  ;(await nextCookies()).delete(DOCUMENTS_PENDING)
+  const cc = typeof input?.countryCode === "string" && COUNTRY_CODE_RE.test(input.countryCode) ? input.countryCode : ""
+  const returnTo = typeof input?.returnTo === "string" ? input.returnTo : null
+  redirect(
+    input?.uploaded === true
+      ? lineLoginDestination(cc, [], returnTo, "affiliate")
+      : `${cc ? `/${cc}` : ""}/affiliate/profile?documents=retry`
+  )
 }
 
 // review #755: countryCode มาจาก FormData (ส่งได้แบบไม่มี JS) — ต้องเป็นรหัสประเทศ 2 ตัว (กัน open redirect เช่น `/evil.com` → `//evil.com/affiliate`)
@@ -363,7 +499,7 @@ const termsAcceptanceMeta = async (): Promise<{ terms_ip?: string; terms_user_ag
  * `{ code, account_type, first_name, last_name, tax_id, phone, contact_email, address, bank, accept_terms_version, terms_ip?, terms_user_agent? }`
  * (ค่าที่ schema normalize แล้ว — body ครบทุกช่องเสมอ ไม่ส่ง body ว่าง: review #912 nit 5) → login ใหม่เพื่อได้ token ที่มี actor_id;
  * อีเมลที่มี identity อยู่แล้ว (เช่น เป็น customer) ใช้รหัสผ่านเดิม login แทน · ฟอร์มต้องมี JS (spec 09 กฎ 110f) จึงไม่คืน `values`
- * เอกสารสองใบตรวจฝั่ง client แล้ว (ไม่อยู่ใน FormData) — อัปโหลดหลังได้ session ใน KYC-6c1
+ * เอกสารสองใบตรวจฝั่ง client แล้ว (ไม่อยู่ใน FormData) — สำเร็จคืน `{ registered: true }` ให้ฟอร์มอัปเอกสารทีละไฟล์ต่อ (KYC-6c1)
  */
 export async function affiliateRegister(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
   const parsed = affiliateRegisterSchema.safeParse(formDataToObject(formData))
@@ -412,7 +548,9 @@ export async function affiliateRegister(_state: AffiliateAuthState, formData: Fo
   } catch {
     return failed
   }
-  redirect(portalPath(formData))
+  // KYC-6c1 (กฎ 6): ไม่ redirect เอง — ฟอร์มอัปเอกสารทีละไฟล์ต่อด้วย session นี้แล้วเรียก finishAffiliateRegistration
+  await markDocumentsPending()
+  return { registered: true }
 }
 
 export async function affiliateLogout(formData: FormData) {
@@ -554,7 +692,8 @@ export async function confirmAffiliateLineEmailCode(_state: unknown, formData: F
  * สมัคร affiliate ด้วย LINE (KYC-6b1 — spec 13 กฎ 18b): `POST /affiliate/register` body ใหม่แบบเดียวกับหน้าสมัคร
  * `{ code, account_type, first_name, last_name, tax_id, phone, contact_email, address, bank, accept_terms_version, terms_ip?, terms_user_agent? }`
  * (อีเมลจาก identity — spec 05 กฎ 13; ไม่มี `name`) → session portal · ฟอร์มต้องมี JS (spec 11 — LINE) จึงไม่คืน `values`
- * เอกสารสองใบตรวจฝั่ง client แล้ว (ไม่อยู่ใน FormData) — อัปโหลดหลังสมัครใน KYC-6c1
+ * เอกสารสองใบตรวจฝั่ง client แล้ว (ไม่อยู่ใน FormData) — สำเร็จคืน `{ registered: true }` ให้ฟอร์มอัปเอกสารต่อ แล้วปิดขั้นด้วย
+ * `finishAffiliateRegistration` (ปลายทาง = return_to เดิม — KYC-6c1)
  */
 export async function registerAffiliateWithLine(_state: AffiliateAuthState, formData: FormData): Promise<AffiliateAuthState> {
   const countryCode = lineCountry(formData)
@@ -596,7 +735,8 @@ export async function registerAffiliateWithLine(_state: AffiliateAuthState, form
     return expireLineSignup(countryCode, "failed")
   }
   await removeLinePendingToken("affiliate")
-  redirect(lineDestination(formData, countryCode))
+  await markDocumentsPending()
+  return { registered: true }
 }
 
 const lineDestination = (formData: FormData, countryCode: string) => {

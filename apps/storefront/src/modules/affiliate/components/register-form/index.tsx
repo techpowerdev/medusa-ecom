@@ -1,6 +1,6 @@
 "use client"
 
-import { type ComponentProps, useId } from "react"
+import { type ComponentProps, useEffect, useId } from "react"
 import { Controller, type ControllerFieldState, FormProvider } from "react-hook-form"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,6 +21,7 @@ import { SubmitButton } from "@modules/checkout/components/submit-button"
 import PasswordInput from "@modules/common/components/password-input"
 import RequiredMark from "@modules/common/components/required-mark"
 
+import { UploadingLabel, useRegisterDocumentsUpload } from "../payee-documents/register-upload"
 import {
   type PayeeBankOption,
   PayeeRegisterSections,
@@ -29,7 +30,7 @@ import {
 
 // KYC-6b (spec 13 UI "หน้าสมัคร", กฎ 2–6, 15, 16, 18): ฟอร์มสมัคร affiliate ตามต้นแบบ "สมัครสมาชิกโปรแกรม KhumKha Affiliate" —
 // ทุกช่องบังคับ แบ่ง Card ตามต้นแบบ; react-hook-form + zod/mini ผ่าน useActionForm (ADR-043) — schema ของ client = schema ของ server action
-// + เอกสาร (ตรวจฝั่ง client เท่านั้น; อัปจริงใน KYC-6c1) · **ต้องมี JavaScript** (คำตัดสินข้อ 21, spec 09 กฎ 110f): ไม่ progressive →
+// + เอกสาร (ตรวจฝั่ง client; KYC-6c1: สมัครสำเร็จแล้วอัปทีละไฟล์ — useRegisterDocumentsUpload) · **ต้องมี JavaScript** (คำตัดสินข้อ 21, spec 09 กฎ 110f): ไม่ progressive →
 // `method="post"` (กฎ 109) + `<noscript>` ก่อนช่องแรก · ปุ่มส่ง disabled ระหว่างส่ง และ submit ซ้ำไม่เรียก action ซ้ำ (useActionForm)
 // testid `affiliate-register-*` ของช่องบัญชีเข้าใช้งานเดิมคงไว้ (ย้ายจาก auth-forms — หน้า login เหลือฟอร์ม login)
 // ส่วนผู้รับเงิน = PayeeRegisterSections (ใช้ร่วมกับสมัครด้วย LINE — KYC-6b1)
@@ -44,9 +45,10 @@ type Props = { countryCode: string; banks: PayeeBankOption[]; termsVersion: stri
 export default function AffiliateRegisterForm({ countryCode, banks, termsVersion }: Props) {
   const id = useId()
   usePreloadThaiAddressOnIdle()
+  const upload = useRegisterDocumentsUpload(affiliateRegister, { countryCode, returnTo: null })
   const register = useActionForm({
     schema: affiliateRegisterFormSchema,
-    action: affiliateRegister,
+    action: upload.action,
     initialState: null,
     defaultValues: {
       code: "",
@@ -66,7 +68,9 @@ export default function AffiliateRegisterForm({ countryCode, banks, termsVersion
       documents: { id_card: null, bank_book: null },
     },
   })
-  const { control } = register.form
+  const { control, getValues } = register.form
+  const { bindDocuments } = upload
+  useEffect(() => bindDocuments(() => getValues("documents")), [bindDocuments, getValues])
 
   /** ช่องข้อความหนึ่งช่องของส่วนบัญชีเข้าใช้งาน (Controller → Field → FieldLabel + RequiredMark → Input → FieldError ตามคู่มือ RHF ของ shadcn) */
   const textField = (
@@ -156,8 +160,14 @@ export default function AffiliateRegisterForm({ countryCode, banks, termsVersion
         <PayeeRegisterSections countryCode={countryCode} banks={banks} />
 
         <ErrorMessage error={register.state?.error} data-testid="affiliate-register-error" />
-        <SubmitButton className="w-full" isLoading={register.isPending} data-testid="affiliate-register-submit">
-          สมัคร
+        {/* KYC-6c1 (กฎ 6): ขั้นอัปเอกสารหลังสมัคร — ปุ่ม disabled + "กำลังอัปโหลดเอกสาร…" (Button แสดงข้อความ loading ทั่วไปแทน children) */}
+        <SubmitButton
+          className="w-full"
+          isLoading={register.isPending && !upload.uploading}
+          disabled={upload.uploading}
+          data-testid="affiliate-register-submit"
+        >
+          {upload.uploading ? <UploadingLabel /> : "สมัคร"}
         </SubmitButton>
       </form>
     </FormProvider>

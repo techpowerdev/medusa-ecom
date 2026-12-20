@@ -50,6 +50,9 @@ const FORM_FILES = [
   "src/modules/affiliate/components/payee-fields/payee-document-fields.tsx",
   // KYC-6b1 (spec 13 UI, AC-444): ส่วนผู้รับเงินร่วมของหน้าสมัคร + สมัครด้วย LINE (useFormContext)
   "src/modules/affiliate/components/payee-fields/payee-register-sections.tsx",
+  // KYC-6c1 (spec 13 UI "หน้าโปรไฟล์", AC-428): ฟอร์มแก้ข้อมูลผู้รับเงิน (useActionForm + FormProvider) + ฟอร์มอัปเอกสารละไฟล์ (progressive)
+  "src/modules/affiliate/components/payee-form/index.tsx",
+  "src/modules/affiliate/components/payee-documents/index.tsx",
 ]
 
 const allowed = (file: string) =>

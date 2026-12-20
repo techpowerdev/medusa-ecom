@@ -50,12 +50,15 @@ async function profileOf(request: APIRequestContext, code: string): Promise<Admi
 /**
  * นับ request ของ server action สมัคร (POST ที่มี Next-Action ไปหน้าสมัคร) และเก็บ body ผ่าน page.route แบบ continue
  * `hold` = รอ promise นี้ก่อนปล่อย action ไป server (ให้ตรวจสถานะปุ่มระหว่างส่งได้แน่นอน — review #922 nit 3)
+ * KYC-6c1: หลังสมัครหน้าเดียวกันยิง action อัปเอกสาร (part `kind`/`file`) และปิดขั้น — นับเฉพาะ action สมัคร (มี part `first_name`)
  */
+const isRegisterBody = (body: string) => /name="_\d+_first_name"/.test(body)
+
 async function trackRegisterActions(page: Page, hold?: Promise<void>) {
   const bodies: string[] = []
   await page.route(`**${REGISTER_PATH}`, async (route) => {
     const req = route.request()
-    if (isServerAction(req)) {
+    if (isServerAction(req, isRegisterBody)) {
       bodies.push(req.postData() ?? "")
       if (hold) await hold
     }
@@ -183,7 +186,7 @@ test("AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบร�
     release()
     await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate(\\?|$)`), { timeout: 30_000 })
     expect(actions.length, "จำนวน request ของ server action สมัคร").toBe(1)
-    // FormData ของ action มีช่องแบบใหม่ ไม่มี `name` และไม่มีไฟล์ (อัปโหลดใน KYC-6c1)
+    // FormData ของ action สมัครมีช่องแบบใหม่ ไม่มี `name` และไม่มีไฟล์ (เอกสารอัปทีละไฟล์หลังสมัคร — KYC-6c1)
     // React เข้ารหัส FormData ของ action เป็น multipart ชื่อ part `_<n>_<name>`
     const parts = [...actions[0].matchAll(/name="_\d+_([^"]+)"/g)].map((m) => m[1])
     expect(parts).toEqual(expect.arrayContaining(["first_name", "last_name", "address.subdistrict", "bank.bank_code", "terms"]))

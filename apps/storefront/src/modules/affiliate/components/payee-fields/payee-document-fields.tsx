@@ -9,8 +9,8 @@ import { PAYEE_DOCUMENT_ACCEPT, PAYEE_LABELS, type PayeeDocumentsInput } from "@
 import RequiredMark from "@modules/common/components/required-mark"
 
 // KYC-6b (spec 13 กฎ 6; ADR-052 D2, D5): ช่องเลือกเอกสาร (รูปบัตรประชาชนด้านหน้า + รูปหน้าสมุดบัญชี) ของฟอร์มสมัคร/สมัครด้วย LINE —
-// ลูกของฟอร์มที่ถือ useActionForm (useFormContext); ตรวจชนิด/ขนาดฝั่ง client เท่านั้น — ช่องไฟล์**ไม่มี `name`** จึงไม่อยู่ใน FormData
-// ของ server action (อัปโหลดจริงหลังสมัครใน KYC-6c1); หน้าโปรไฟล์ใช้ฟอร์มอัปโหลดแยกที่ทำงานได้แม้ไม่มี JS (KYC-6c1)
+// ลูกของฟอร์มที่ถือ useActionForm (useFormContext); ตรวจชนิด/ขนาดฝั่ง client — ช่องไฟล์**ไม่มี `name`** จึงไม่อยู่ใน FormData ของการสมัคร
+// (KYC-6c1: หลังสมัครสำเร็จฟอร์มอัปทีละไฟล์ผ่าน server action — `useRegisterDocumentsUpload`); หน้าโปรไฟล์ใช้ฟอร์มละไฟล์ (`payee-documents`)
 
 type PayeeDocumentFormValues = { documents: PayeeDocumentsInput }
 
@@ -58,8 +58,8 @@ export function PayeeDocumentFields() {
                 data-testid={`${testid}-file`}
               />
               <FieldDescription data-testid={`${testid}-status`}>
-                {/* review #922 nit 5: ขั้นอัปโหลดหลังสมัครมาใน KYC-6c1 — ก่อนนั้นบอกแค่สถานะการเลือก (ไม่สัญญาว่าจะอัปโหลด) */}
-                {field.value ? "เลือกไฟล์แล้ว" : "ยังไม่ได้เลือกไฟล์"}
+                {/* review #922 nit 5 + KYC-6c1: อัปโหลดจริงหลังกดสมัคร (ทีละไฟล์) — สถานะบอกตามจริง */}
+                {field.value ? "เลือกไฟล์แล้ว จะอัปโหลดหลังกดสมัคร" : "ยังไม่ได้เลือกไฟล์"}
                 {/* eslint-disable-next-line no-restricted-syntax -- ชื่อชนิดไฟล์/หน่วยขนาด (ศัพท์เทคนิค — ADR-014 ข้อ 4) */}
                 {" "}(JPG, PNG หรือ PDF ไม่เกิน 10 MB)
               </FieldDescription>

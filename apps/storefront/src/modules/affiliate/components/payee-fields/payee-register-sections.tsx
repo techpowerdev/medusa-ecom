@@ -21,8 +21,23 @@ import { PayeeDocumentFields } from "./payee-document-fields"
 // ประเภทบัญชี · ข้อมูลส่วนตัว (ตามบัตร) · ที่อยู่ + attribution · ข้อมูลติดต่อ · บัญชีธนาคาร · เอกสาร · ยอมรับข้อตกลง
 // ลูกของฟอร์มที่ถือ useActionForm (useFormContext) — หน้าสมัคร (register-form) และสมัครด้วย LINE (line-register-form) ใช้ร่วม
 // (ย้ายจาก register-form ของ KYC-6b เมื่อมีผู้ใช้ 2 ฟอร์ม); ชื่อ/นามสกุลไม่มีค่าเริ่มต้นจากที่ใด (กฎ 2 — ชื่อตามบัตร ไม่ใช่ชื่อ LINE)
+// KYC-6c1: หน้าโปรไฟล์ใช้ชุดเดียวกัน (`affiliate-payee-form`) — ไม่มีช่องไฟล์ (`documents={false}` — อัปแยกฟอร์มละไฟล์), ข้อตกลงแสดงเมื่อต้องยอมรับ
+// (`terms`), และ `saved` = profile เดิม: เลขผู้เสียภาษี/เลขบัญชีเว้นว่างได้ (= คงเดิม — portal ไม่มีเลขเต็ม: กฎ 13) พร้อมบอก 4 ตัวท้าย
 
-type Props = { countryCode: string; banks: PayeeBankOption[] }
+type Props = {
+  countryCode: string
+  banks: PayeeBankOption[]
+  /** ช่องไฟล์เอกสาร (หน้าสมัคร/LINE) — หน้าโปรไฟล์ไม่มี */
+  documents?: boolean
+  /** checkbox ยอมรับข้อตกลง — หน้าโปรไฟล์แสดงเมื่อยังไม่มี profile หรือ version เปลี่ยน */
+  terms?: boolean
+  /** profile เดิม (หน้าโปรไฟล์): 4 ตัวท้ายของค่าที่บันทึกไว้ */
+  saved?: { tax_id_last4: string | null; account_last4: string | null }
+}
+
+/** "บันทึกไว้แล้ว ลงท้าย 1234 — เว้นว่างไว้หากไม่ต้องการเปลี่ยน" */
+export const savedHint = (last4: string | null) =>
+  `บันทึกไว้แล้ว${last4 ? ` ลงท้าย ${last4}` : ""} — เว้นว่างไว้หากไม่ต้องการเปลี่ยน`
 
 type PayeeRegisterFormValues = {
   account_type: string
@@ -34,7 +49,7 @@ type PayeeRegisterFormValues = {
   terms: boolean
 }
 
-export function PayeeRegisterSections({ countryCode, banks }: Props) {
+export function PayeeRegisterSections({ countryCode, banks, documents = true, terms = true, saved }: Props) {
   const id = useId()
   const { control } = useFormContext<PayeeRegisterFormValues>()
 
@@ -43,7 +58,9 @@ export function PayeeRegisterSections({ countryCode, banks }: Props) {
     name: "first_name" | "last_name" | "tax_id" | "contact_email",
     label: string,
     testid: string,
-    input: ComponentProps<typeof Input> = {}
+    input: ComponentProps<typeof Input> = {},
+    /** profile เดิม: ช่องไม่บังคับ (เว้นว่าง = คงเดิม) + คำอธิบาย */
+    keepHint?: string
   ) => (
     <Controller
       name={name}
@@ -52,7 +69,7 @@ export function PayeeRegisterSections({ countryCode, banks }: Props) {
         <Field data-invalid={fieldState.invalid || undefined}>
           <FieldLabel htmlFor={`${id}-${name}`} data-testid={`${testid}-label`}>
             {label}
-            <RequiredMark />
+            {!keepHint && <RequiredMark />}
           </FieldLabel>
           <Input
             {...field}
@@ -60,9 +77,10 @@ export function PayeeRegisterSections({ countryCode, banks }: Props) {
             aria-describedby={fieldState.invalid ? `${id}-${name}-error` : undefined}
             {...input}
             id={`${id}-${name}`}
-            required
+            required={!keepHint}
             data-testid={testid}
           />
+          {keepHint && <FieldDescription data-testid={`${testid}-saved`}>{keepHint}</FieldDescription>}
           {fieldState.invalid && (
             <FieldError id={`${id}-${name}-error`} data-testid={`${testid}-error`}>
               {fieldState.error?.message}
@@ -121,7 +139,13 @@ export function PayeeRegisterSections({ countryCode, banks }: Props) {
             {textField("first_name", PAYEE_LABELS.first_name, "affiliate-payee-first-name", { autoComplete: "given-name" })}
             {textField("last_name", PAYEE_LABELS.last_name, "affiliate-payee-last-name", { autoComplete: "family-name" })}
           </div>
-          {textField("tax_id", PAYEE_LABELS.tax_id, "affiliate-payee-tax-id", { inputMode: "numeric", autoComplete: "off" })}
+          {textField(
+            "tax_id",
+            PAYEE_LABELS.tax_id,
+            "affiliate-payee-tax-id",
+            { inputMode: "numeric", autoComplete: "off" },
+            saved ? savedHint(saved.tax_id_last4) : undefined
+          )}
         </CardContent>
       </Card>
 
@@ -188,60 +212,64 @@ export function PayeeRegisterSections({ countryCode, banks }: Props) {
           <CardTitle>บัญชีธนาคาร</CardTitle>
         </CardHeader>
         <CardContent>
-          <PayeeBankFields banks={banks} />
+          <PayeeBankFields banks={banks} accountNumberHint={saved ? savedHint(saved.account_last4) : undefined} />
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>เอกสารยืนยันตัวตน</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <PayeeDocumentFields />
-        </CardContent>
-      </Card>
+      {documents && (
+        <Card>
+          <CardHeader>
+            <CardTitle>เอกสารยืนยันตัวตน</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PayeeDocumentFields />
+          </CardContent>
+        </Card>
+      )}
 
-      <Controller
-        name="terms"
-        control={control}
-        render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid || undefined}>
-            <Field orientation="horizontal">
-              <Checkbox
-                aria-invalid={fieldState.invalid || undefined}
-                aria-describedby={fieldState.invalid ? `${id}-terms-error` : undefined}
-                id={`${id}-terms`}
-                name={field.name}
-                checked={field.value === true}
-                onCheckedChange={(next) => field.onChange(next === true)}
-                onBlur={field.onBlur}
-                ref={field.ref}
-                data-testid="affiliate-payee-terms"
-              />
-              <FieldLabel htmlFor={`${id}-terms`}>
-                ฉันยอมรับข้อตกลงโปรแกรม{" "}
-                {/* eslint-disable-next-line no-restricted-syntax -- ชื่อโปรแกรม (แบรนด์) ตามต้นแบบ (ADR-014 ข้อ 4) */}
-                <span>KhumKha Affiliate</span>
-              </FieldLabel>
+      {terms && (
+        <Controller
+          name="terms"
+          control={control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid || undefined}>
+              <Field orientation="horizontal">
+                <Checkbox
+                  aria-invalid={fieldState.invalid || undefined}
+                  aria-describedby={fieldState.invalid ? `${id}-terms-error` : undefined}
+                  id={`${id}-terms`}
+                  name={field.name}
+                  checked={field.value === true}
+                  onCheckedChange={(next) => field.onChange(next === true)}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  data-testid="affiliate-payee-terms"
+                />
+                <FieldLabel htmlFor={`${id}-terms`}>
+                  ฉันยอมรับข้อตกลงโปรแกรม{" "}
+                  {/* eslint-disable-next-line no-restricted-syntax -- ชื่อโปรแกรม (แบรนด์) ตามต้นแบบ (ADR-014 ข้อ 4) */}
+                  <span>KhumKha Affiliate</span>
+                </FieldLabel>
+              </Field>
+              <Button asChild variant="link" className="self-start">
+                <a
+                  href={`/${countryCode}/affiliate/terms`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="affiliate-payee-terms-link"
+                >
+                  อ่านข้อตกลงโปรแกรม
+                </a>
+              </Button>
+              {fieldState.invalid && (
+                <FieldError id={`${id}-terms-error`} data-testid="affiliate-payee-terms-error">
+                  {fieldState.error?.message}
+                </FieldError>
+              )}
             </Field>
-            <Button asChild variant="link" className="self-start">
-              <a
-                href={`/${countryCode}/affiliate/terms`}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="affiliate-payee-terms-link"
-              >
-                อ่านข้อตกลงโปรแกรม
-              </a>
-            </Button>
-            {fieldState.invalid && (
-              <FieldError id={`${id}-terms-error`} data-testid="affiliate-payee-terms-error">
-                {fieldState.error?.message}
-              </FieldError>
-            )}
-          </Field>
-        )}
-      />
+          )}
+        />
+      )}
     </>
   )
 }

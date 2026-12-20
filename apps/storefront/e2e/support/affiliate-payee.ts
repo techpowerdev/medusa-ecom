@@ -126,7 +126,7 @@ export async function createVerifiedPayee(
  * spec 13 กฎ 20 (KYC-7b1): แอดมินโหลด profile (`updated_at`) แล้ว verify ด้วย `expected_updated_at` เดียวกัน — token admin ผ่าน `adminHeaders` (ADR-040)
  * ไม่ assert body ของ response ในข้อความ expect (มีเลขบัญชีเต็ม — spec 07 กฎ 30d4)
  */
-async function verifyPayeeViaAdmin(request: APIRequestContext, affiliateId: string) {
+export async function verifyPayeeViaAdmin(request: APIRequestContext, affiliateId: string) {
   const headers = await adminHeaders(request)
   const url = `${BACKEND_URL}/admin/affiliate/affiliates/${affiliateId}/payee`
   const loaded = await request.get(url, { headers })
