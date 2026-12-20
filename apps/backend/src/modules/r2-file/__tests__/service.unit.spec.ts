@@ -266,6 +266,59 @@ describe("R2FileProviderService (AC-434 unit)", () => {
     }
   )
 
+  // review nits ของ KYC-4a (#904) — รวมใน KYC-4c
+  it("presigned PUT ไม่มีพารามิเตอร์ checksum (CRC32 ของ body ว่างทำให้ R2 ปฏิเสธ import CSV)", async () => {
+    const res = await make().getPresignedUploadUrl({ filename: "import.csv", mimeType: "text/csv" })
+    const params = [...new URL(res.url).searchParams.keys()].map((k) => k.toLowerCase())
+    expect(params).toContain("x-amz-signature")
+    expect(params.filter((k) => k.includes("checksum"))).toEqual([])
+  })
+
+  it("validateOptions: private_bucket เท่ากับ bucket → throw (เอกสาร KYC ห้ามไป bucket public)", () => {
+    expect(() => R2FileProviderService.validateOptions({ ...options, private_bucket: PUBLIC_BUCKET })).toThrow(
+      /private_bucket/
+    )
+  })
+
+  it.each([["private_access_key_id"], ["private_secret_access_key"]])(
+    "validateOptions: ตั้ง %s ตัวเดียว (ไม่มีคู่) → throw",
+    (key) => {
+      const { private_access_key_id: _a, private_secret_access_key: _b, ...shared } = options
+      expect(() =>
+        R2FileProviderService.validateOptions({ ...shared, [key]: (options as Record<string, unknown>)[key] })
+      ).toThrow()
+    }
+  )
+
+  it("DeleteObjects ตอบ Errors → ข้อความ error ไม่มี key ของไฟล์", async () => {
+    sendImpl = async () => ({ Errors: [{ Key: "private/affiliate-kyc-secret.pdf", Code: "AccessDenied" }] })
+    const err = await make()
+      .delete([{ fileKey: "private/affiliate-kyc-secret.pdf" }])
+      .catch((e: Error) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).not.toContain("affiliate-kyc-secret")
+  })
+
+  it("delete 2,500 key → DeleteObjects แบ่งชุดละไม่เกิน 1,000 key และครบทุก key", async () => {
+    const keys = Array.from({ length: 2500 }, (_, i) => ({ fileKey: `private/doc-${i}.pdf` }))
+    await make().delete(keys)
+    const batches: SentCommand[] = sent.filter((c) => c instanceof DeleteObjectsCommand)
+    expect(batches.map((c) => c.input.Delete.Objects.length)).toEqual([1000, 1000, 500])
+    expect(batches.flatMap((c) => c.input.Delete.Objects.map((o: { Key: string }) => o.Key))).toEqual(
+      keys.map((k) => k.fileKey)
+    )
+  })
+
+  it("file_url ลงท้ายด้วย / → url ไม่มี // ซ้อน", async () => {
+    const res = await make({ ...options, file_url: `${FILE_URL}/` }).upload({
+      filename: "shirt.png",
+      mimeType: "image/png",
+      content,
+      access: "public",
+    })
+    expect(res.url).toBe(`${FILE_URL}/${res.key}`)
+  })
+
   it("ทุก method ที่ abstract class บังคับถูก implement (ไม่ได้ 'must be overridden')", async () => {
     const svc = make()
     const calls: Array<() => Promise<unknown>> = [
