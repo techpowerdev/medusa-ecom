@@ -28,7 +28,9 @@ branch: `feature/xendit-payout`
 - ทางที่ไม่เลือก: คง `payout_info` เป็นที่เก็บบัญชี (ฉบับแรก) — ต้องดูแลสองที่ + แอดมินแก้ได้ (ขัด D2c)
 - ยังไม่ go-live → migration ลบคอลัมน์ `affiliate.payout_info` ได้ (spec 13 กฎ 22); ข้อมูลทดสอบในเครื่อง/CI หายไปกับคอลัมน์ (ไม่ย้าย); payout ที่ snapshot `destination` แล้วไม่กระทบ
 - ทาง manual (spec 05): แอดมินอ่านบัญชีจาก drawer "Payee profile" (เลขเต็ม — ADR-052 D4) แล้วโอนเอง
-- ลำดับงาน: ทางถอนเปลี่ยนไปอ่าน profile ก่อน (KYC-5a/5b) แล้วจึงลบคอลัมน์ (KYC-10) — แต่ละ PR merge ได้โดย CI เขียว
+- ลำดับงาน: ทางถอนเปลี่ยนไปอ่าน profile ก่อน (KYC-5a/5b/5c — stack) → ถอด drawer admin (KYC-10a) → ลบคอลัมน์/validator (KYC-10b) — แต่ละขั้น merge ได้โดย CI เขียว
+- ชื่อที่ไม่ rename (ลด churn — session หลัก 2026-12-20): `has_payout_info`, `AFFILIATE_PAYOUT_INFO_REQUIRED`/`payout_info_required`, notice reason `"payout_info"`; static ตรวจ token
+  `payout_info`/`payoutInfo`/`PayoutInfo` แบบ word boundary + allowlist ทีละไฟล์ (spec 13 AC-433)
 
 ### D2b ฟอร์มสมัครเดียว (owner Q-KYC-1 = ข)
 - `POST /affiliate/register` รับทุกช่องที่เป็นข้อความ (ชื่อ, `tax_id`, เบอร์, อีเมลติดต่อ, ที่อยู่, บัญชี, ข้อตกลง) และ workflow สมัครสร้าง `affiliate` + profile ก่อน `setAuthAppMetadataKeyStep` (step สุดท้าย);
@@ -38,7 +40,8 @@ branch: `feature/xendit-payout`
 - ชื่อ-นามสกุลแยกสองช่อง (owner อนุมัติ); อีเมลติดต่อไม่มีค่าเริ่มต้น (owner Q-KYC-10 = ข)
 - `tax_id` แทน `national_id`: บุคคล = เลขประจำตัวประชาชน 13 หลัก (= เลขผู้เสียภาษี); นิติบุคคลใช้ field เดียวกันเป็นเลขทะเบียน 13 หลักภายหลัง
 - หลักฐานการยอมรับข้อตกลง: `terms_version`, `terms_accepted_at`, `terms_ip`, `terms_user_agent` (แบบ Stripe `tos_acceptance`) — ip/user agent มาจาก request ของผู้ใช้ที่ storefront ส่งต่อ
-  (ความน่าเชื่อถือ = ระดับที่ storefront ของเราประกาศ; ผู้เรียก API ตรงด้วย token ของตัวเองใส่ค่าเองได้ — ยอมรับ เพราะเป็นหลักฐานประกอบ ไม่ใช่การยืนยันตัวตน)
+  — ค่าเริ่มต้น = ค่าแรกของ `x-forwarded-for` ซึ่ง **client ปลอมได้** (และผู้เรียก API ตรงด้วย token ของตัวเองใส่ค่าเองได้) → เป็น**หลักฐานประกอบ** ไม่ใช้ตัดสินสิทธิ์/ความปลอดภัย;
+  แหล่งที่เชื่อถือได้ (เช่น `CF-Connecting-IP` ถ้าหน้า storefront ผ่าน Cloudflare) รอ owner ตอบ spec 13 Q-KYC-16
 
 ### D2c การตรวจของแอดมิน (owner Q-KYC-2 = ก, Q-KYC-11 = ข)
 - `verification_status` (`pending_review` | `verified` | `rejected`); ทุกการเขียนของ affiliate รีเซ็ตเป็น `pending_review`; verify ส่ง `expected_updated_at`; ถอนได้เมื่อ `verified` เท่านั้น
@@ -63,7 +66,7 @@ branch: `feature/xendit-payout`
 - ถอนผ่าน Xendit ได้เมื่อ profile ครบตาม spec 13 กฎ 7 รวม `verified`; ทาง manual ไม่ขึ้นกับ profile (spec 13 Q-KYC-15)
 
 ## ผลที่ตามมา
-- module `affiliate` มี model เพิ่ม 1 ตัว + migration (KYC-2) และ migration ลบ `payout_info` (KYC-10); `MedusaService({ …, AffiliatePayeeProfile })` + test `query.graph`
+- module `affiliate` มี model เพิ่ม 1 ตัว + migration (KYC-2) และ migration ลบ `payout_info` (KYC-10b); `MedusaService({ …, AffiliatePayeeProfile })` + test `query.graph`
 - spec 05 กฎ 8/34/39 และ AC-16/39/45/46, spec 12 กฎ 5–9/17/23/30/36a/41a อ่านตาม spec 12 กฎ 42 / spec 13 กฎ 22 (แก้ในเอกสารแล้วใน PR นี้)
 - test ทุกไฟล์ที่ตั้ง `payout_info` ผ่าน admin API ย้ายไป helper สร้าง profile (KYC-5a/5b) — ก้อนงาน test ใหญ่ที่สุดของชุด
 - body ของ `POST /affiliate/register` เปลี่ยน → test เดิมทุกไฟล์ที่สมัคร affiliate ย้ายใน KYC-6b2

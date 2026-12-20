@@ -92,7 +92,7 @@ xendit_conflict_at?: dateTime // XP-N5: เวลาที่ create ได้ H
 reconcile_checked_at?: dateTime // XP-N8: job ตั้งก่อนตรวจรายการนั้นทุกรอบ (สำเร็จหรือล้ม) — ใช้เรียงคิวของ job ไม่ให้หัวคิวค้าง (กฎ 29); ไม่อยู่ใน response ของ portal
 index (method, status, updated_at)
 ```
-`payout_info` (JSON เดิมของ `affiliate`, ไม่มี migration): เพิ่ม key ไม่บังคับ `account_type` (`BANK_ACCOUNT` | `MOBILE_NO` | `NATIONAL_ID`, ไม่มี = `BANK_ACCOUNT`) และ `bank_code` (กฎ 7) — ตั้งแต่ XP-N17 เหลือ `BANK_ACCOUNT` อย่างเดียว (กฎ 41) · **ตั้งแต่ KYC-5a อ่านบัญชีจาก profile และ KYC-10 ลบคอลัมน์นี้ (กฎ 42)**
+`payout_info` (JSON เดิมของ `affiliate`, ไม่มี migration): เพิ่ม key ไม่บังคับ `account_type` (`BANK_ACCOUNT` | `MOBILE_NO` | `NATIONAL_ID`, ไม่มี = `BANK_ACCOUNT`) และ `bank_code` (กฎ 7) — ตั้งแต่ XP-N17 เหลือ `BANK_ACCOUNT` อย่างเดียว (กฎ 41) · **ตั้งแต่ KYC-5a อ่านบัญชีจาก profile และ KYC-10b ลบคอลัมน์นี้ (กฎ 42)**
 `affiliate_setting` (model ใหม่ `AffiliateSetting` ใน module `affiliate`, migration ใหม่; `MedusaService({ …, AffiliateSetting })` — key ตรงชื่อ model + test `query.graph` entity `affiliate_setting`) (กฎ 22):
 ```
 id: model.id({ prefix: "affset" }).primaryKey()
@@ -189,7 +189,7 @@ updated_by?: text                      // admin user id ที่บันทึ
    หรือ (`MOBILE_NO` + `account_number` ตรง `^0\d{9}$`) หรือ (`NATIONAL_ID` + 13 หลัก + check digit ของเลขประจำตัวประชาชนไทย) — validator admin (`.strict()`) รับ `account_type`, `bank_code`
    เพิ่ม: `bank_code` ไม่อยู่ในรายการ / มากับ PromptPay / เลขไม่ตรงรูปแบบของ type → 400 `invalid_data`; แถวเดิมไม่มี `bank_code` = ไม่พร้อม (ทาง manual ใช้ได้); `bank_name` ยังบังคับ (AC-46 เดิม)
    `XENDIT_TH_BANK_CODES` = ค่าคงที่เดียวใน `src/modules/xendit-payout/banks.ts` (รหัส + ชื่อไทย/อังกฤษ) ค่าเริ่มต้นจากหน้า channel codes (ADR-050 แหล่งอ้างอิง) — รหัสยืนยันกับ Xendit test mode แล้ว 2026-12-20 (แก้ 4 ตัว — กฎ 36, XP-N13)
-   · (ตั้งแต่ KYC-5a: เงื่อนไขเดียวกันใช้กับก้อน `bank` ของ profile แทน `payout_info`; validator admin ของ `payout_info` ถูกลบใน KYC-10 — กฎ 42)
+   · (ตั้งแต่ KYC-5a: เงื่อนไขเดียวกันใช้กับก้อน `bank` ของ profile แทน `payout_info`; validator admin ของ `payout_info` ถูกลบใน KYC-10b — กฎ 42)
 8. อนุมัติ: `destination` = snapshot จาก `payout_info` (ตั้งแต่ KYC-5a: จาก profile + `recipient` — กฎ 42) ครั้งแรกที่อนุมัติ และไม่ถูกเขียนทับ (รวมหลัง compensation และการอนุมัติซ้ำ) → request ของ Xendit จาก payout เดียวกันเหมือนเดิมทุกครั้ง
 9. อนุมัติได้เฉพาะ `method = xendit` + `status = requested` (อื่น → 400 `AFFILIATE_PAYOUT_NOT_REQUESTED`); affiliate ต้องยัง `active` (ไม่งั้น 400 `AFFILIATE_NOT_ACTIVE` — แอดมิน Reject);
    `destination` ว่างและ `payout_info` ไม่พร้อม (ตั้งแต่ KYC-5a: profile ไม่พร้อมตาม spec 13 กฎ 8 — กฎ 42) → `AFFILIATE_PAYOUT_INFO_REQUIRED`; Reject ได้เฉพาะ `requested`
@@ -234,15 +234,15 @@ updated_by?: text                      // admin user id ที่บันทึ
 20. prod guard (ADR-010): `NODE_ENV=production` + `XENDIT_API_BASE_URL` ไม่มี `ALLOW_TEST_PROVIDERS=true` → throw ตอนบูต; ตั้ง `XENDIT_SECRET_KEY` แต่ขาด `XENDIT_WEBHOOK_TOKEN` → throw ตอนบูต (ทุก env);
     `check:go-live` FAIL เมื่อ key ไม่ขึ้นต้น `xnd_production_`, ตั้ง `XENDIT_API_BASE_URL`, key ตั้งแต่ขาด token, หรือ key ตั้งแต่ค่าธรรมเนียม (กฎ 22) ยังไม่ตั้ง
 21. ก่อน merge `feature/xendit-payout` → develop: XP-N5 merge แล้ว (กฎ 24), XP-N8 merge แล้ว (กฎ 28–30; Q-XP-9 = ก — คำตัดสินข้อ 12), XP-N13 + XP-N14 merge แล้ว (กฎ 36–37; Q-XP-10 = ก owner 2026-12-20), XP-11 ผ่าน (ผลใน `docs/evidence/affiliate-xendit/XP-11/REPORT.md`) และ `production.md` มี go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" ·
-    **เพิ่ม (owner 2026-12-20 Q-KYC-0 = ใช่)**: XP-N16 (กฎ 39) + XP-N17 + XP-N18 (กฎ 41) + ทุกแถวในตาราง Tasks ของ spec 13 (KYC-1, 2, 3, 4a, 4b, 5a, 5b, 6a, 6b, 6b2, 6c1, 6c2,
-    7a, 7b1, 7b2, 8, 10 — รวมการลบ `payout_info` ของกฎ 42; ยกเว้น KYC-9) merge แล้ว
+    **เพิ่ม (owner 2026-12-20 Q-KYC-0 = ใช่)**: XP-N16 (กฎ 39) + XP-N17 + XP-N18 (กฎ 41) + ทุกแถวในตาราง Tasks ของ spec 13 (KYC-1, 2, 3, 4a, 4b, 5a, 5b, 5c, 6a, 6b, 6b2, 6c1, 6c2,
+    7a, 7b1, 7b2, 8, 10a, 10b — รวมการลบ `payout_info` ของกฎ 42; ยกเว้น KYC-9, KYC-11) merge แล้ว
     และ XP-11 รอบใหม่โอนสำเร็จด้วยชื่อ/ที่อยู่จาก profile ที่แอดมิน verified (กฎ 40)
 22. ค่าธรรมเนียมถอน (Q-XP-2 = ข, ที่เก็บตาม owner 2026-12-19 รอบสอง): `affiliate_setting.withdrawal_fee` (bigNumber) แถว `scope = "global"` — แก้ได้ผ่าน `POST /admin/affiliate/settings`
     เท่านั้น (admin auth; `updated_by` = `req.auth_context.actor_id`): body เป็น string ทศนิยม ≤ 2 ตำแหน่ง, `0 ≤ ค่า < 500` (เทียบด้วย `MathBN`) ไม่งั้น 400 `invalid_data` และค่าเดิมไม่เปลี่ยน;
     แก้พร้อมกันถือ lock `affiliate-settings` (ผลสุดท้าย = request ที่ได้ lock ทีหลัง ไม่มีแถวซ้ำ); อ่านผ่าน service ของ `affiliate` ใน step (module เดียวกัน) — ไม่มีแถวหรือ `withdrawal_fee = null`
     = "ยังไม่ตั้ง" → `enabled=false`, POST withdrawals → 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE`; ค่าที่อ่านได้นอกช่วง (แก้ DB ตรง) ถือว่ายังไม่ตั้ง + log warn `affiliate_withdrawal_fee_invalid`;
     `request-affiliate-withdrawal` อ่านค่าใต้ lock `affiliate-payout:<affiliate_id>` แล้วเทียบ `expected_fee` (กฎ 5); payout snapshot ค่า ณ ตอนขอ — เปลี่ยนค่าภายหลังไม่กระทบ payout ที่ขอแล้ว
-23. (**ถูกแทนด้วยกฎ 42 ตั้งแต่ KYC-10** — `payout_info` ถูกลบ; หลัก "แทนที่ทั้งก้อน" ใช้กับก้อน `bank`/`address` ของ profile ตาม spec 13 กฎ 4–5) `payout_info` ใน `POST /admin/affiliate/affiliates/:id` (XP-N1, session หลัก 2026-12-19) = **แทนที่ทั้งก้อน** ไม่ merge กับค่าเดิม: ไม่ส่ง = คงเดิม, `null` = ล้าง, object = ค่าที่เก็บ
+23. (**ถูกแทนด้วยกฎ 42 ตั้งแต่ KYC-10b** — `payout_info` ถูกลบ; หลัก "แทนที่ทั้งก้อน" ใช้กับก้อน `bank`/`address` ของ profile ตาม spec 13 กฎ 4–5) `payout_info` ใน `POST /admin/affiliate/affiliates/:id` (XP-N1, session หลัก 2026-12-19) = **แทนที่ทั้งก้อน** ไม่ merge กับค่าเดิม: ไม่ส่ง = คงเดิม, `null` = ล้าง, object = ค่าที่เก็บ
     เท่ากับที่ส่งมาหลังผ่าน validator (กฎ 7) ทุก key — key เดิมที่ไม่อยู่ในค่าใหม่ (`account_type`, `bank_code` ฯลฯ) ถูกลบ; ไม่ส่ง `account_type` = `BANK_ACCOUNT` ตาม Data model (ไม่บังคับส่ง
     เพื่อให้ข้อมูลเดิมของทาง manual ที่ไม่มี `account_type` ยังใช้ได้และฟอร์ม/client เดิมไม่ต้องเปลี่ยน — ความเสี่ยงมาจากค่าเดิมค้าง ไม่ใช่ค่า default); compensation ของ `update-affiliate`
     คืน `payout_info` เดิมทั้งก้อน (รวม `null`) — ต้นเหตุ: `updateX` ของ `MedusaService` (2.23.1) เรียก MikroORM `assign(..., { mergeObjectProperties: true })` ที่ merge JSON
@@ -306,7 +306,7 @@ updated_by?: text                      // admin user id ที่บันทึ
     (`method`, `status`, `destination`, `affiliate_id` ของ payout + `payout_info` ของ affiliate) ไม่ขึ้นกับ `fields` ที่ client ขอ; list ไม่มี key นี้ —
     ไม่ query affiliate ต่อแถว); prompt: `payout.destination` มีแล้ว → ใช้เลย; ไม่มี → `GET /admin/affiliate/payouts/:id` สด (`staleTime: 0`) ใช้ `destination ?? destination_preview`; `null` → toast
     `payouts.errors.payoutInfoRequired` ไม่เปิด prompt (AC-386 เดิม); ลบ `getAffiliatePayoutInfo`/`maskPayoutInfo` ฝั่ง admin ถ้าไม่มีผู้ใช้อื่น; drawer ข้อมูลรับเงินยังเห็น `payout_info` เต็มตามเดิม (แก้ข้อมูล — กฎ 17 ไม่เปลี่ยน)
-    · (ตั้งแต่ KYC-5a: `destination_preview` คำนวณจาก profile ที่พร้อมตาม spec 13 กฎ 8; ตั้งแต่ KYC-10 drawer ข้อมูลรับเงินถูกแทนด้วย drawer "Payee profile" แบบอ่านอย่างเดียว — กฎ 42)
+    · (ตั้งแต่ KYC-5a: `destination_preview` คำนวณจาก profile ที่พร้อมตาม spec 13 กฎ 8; ตั้งแต่ KYC-10a drawer ข้อมูลรับเงินถูกแทนด้วย drawer "Payee profile" แบบอ่านอย่างเดียว — กฎ 42)
 31. (XP-N9, qa #872 N1) portal: dialog `affiliate-withdraw-confirm` ที่เปิดค้างแล้วข้อมูลถูก refresh (หลัง POST ได้ error เช่น `AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED` — `withdraw-card/index.tsx:83-87`)
     จน `withdrawNoticeReason(q) !== null` → ปุ่ม `affiliate-withdraw-submit` `disabled` (ตอนนี้มีแค่ `isLoading` — `:147`; คลิกไม่ส่งคำขอ), ใน dialog แสดง `affiliate-withdraw-confirm-notice`
     (`data-reason` + ข้อความเดียวกับ `withdrawNoticeMessage`) และแสดงแค่ยอดถอนได้ (แบบ `amountOnly` ของการ์ด — ไม่แสดงยอดสุทธิ); ปุ่มยกเลิกยังใช้ได้; backend ปฏิเสธถูกอยู่แล้ว (กฎ 4–5)
@@ -421,14 +421,16 @@ updated_by?: text                      // admin user id ที่บันทึ
     (b) แทนที่ในกฎเดิม (ข้อความเดิมคงไว้เป็นประวัติ อ่านแทนตามนี้ตั้งแต่ KYC-5a): กฎ 5 "`payout_info` พร้อม" → spec 13 กฎ 8 · กฎ 6 `destination_hint` → ชื่อธนาคาร + 4 ตัวท้ายของ
         `bank_account_number`, `payout_ready` → spec 13 กฎ 8 · กฎ 7 → เงื่อนไขบัญชีของก้อน `bank` · กฎ 8–9 snapshot `destination` = `{ account_type: "BANK_ACCOUNT", bank_code, account_number:
         bank_account_number, account_name: bank_account_name, recipient }` จาก profile ใต้สอง lock (spec 13 กฎ 9) · กฎ 17 ที่อยู่ของเลขบัญชีเต็ม = profile + route admin payee (spec 13 กฎ 13) ·
-        กฎ 23 (แทนที่ทั้งก้อนของ `payout_info`) → ไม่มีแล้วหลัง KYC-10; ก้อน `bank`/`address` ของ profile แทนที่ทั้งก้อน (spec 13 กฎ 4–5) · กฎ 30 `destination_preview` จาก profile;
+        กฎ 23 (แทนที่ทั้งก้อนของ `payout_info`) → ไม่มีแล้วหลัง KYC-10b; ก้อน `bank`/`address` ของ profile แทนที่ทั้งก้อน (spec 13 กฎ 4–5) · กฎ 30 `destination_preview` จาก profile;
         drawer ข้อมูลรับเงิน → drawer "Payee profile" อ่านอย่างเดียว (spec 13 KYC-7a) · กฎ 36(a) `payout_info.bank_code` → `bank_code` ของ profile · กฎ 41(a) validator admin ของ `payout_info` ถูกลบ
         (ส่ง key นี้ → 400 strict — spec 13 กฎ 22)
     (c) ทาง manual (spec 05): แอดมินอ่านบัญชีจาก drawer "Payee profile" (เลขเต็ม) — การสร้าง/mark paid ของ payout manual ไม่เปลี่ยน
     (d) AC เดิมของ spec นี้ที่ตั้ง `payout_info` ผ่าน admin API เพื่อเตรียมข้อมูล (AC-376, 378, 380–388, 394–397, 399–404, 407–416, 427) อ่านเป็น "สร้าง profile ครบ + verified ผ่าน helper"
-        (spec 13 AC-421, AC-431) โดยไม่แก้ถ้อยคำเดิม; ข้อย่อยที่ทดสอบ validator/การแทนที่ของ `payout_info` เอง (AC-376 ข้อ validator, AC-385 drawer, AC-390, AC-427 ข้อ validator/drawer)
-        ถูกแทนด้วย spec 13 AC-418/AC-419 (validator ของ `bank`) และ AC-433 (ไม่มี `payout_info`) — test ของข้อย่อยเหล่านั้นลบใน KYC-10
-    (e) ลำดับ: KYC-5a เปลี่ยนการอ่าน (ยังไม่ลบคอลัมน์) → KYC-5b ย้าย e2e → KYC-10 ลบคอลัมน์/validator/drawer — ทุก PR CI เขียวโดยลำพัง (5a+5b เป็น stack เดียว)
+        (spec 13 AC-421 = KYC-5a/5b, AC-431 = KYC-5c) โดยไม่แก้ถ้อยคำเดิม; ข้อย่อยที่ทดสอบ validator/การแทนที่ของ `payout_info` เอง (AC-376 ข้อ validator, AC-385 drawer, AC-390, AC-427 ข้อ validator/drawer)
+        ถูกแทนด้วย spec 13 AC-418/AC-419 (validator ของ `bank`) และ AC-433 (ไม่มี `payout_info`) — test ของข้อย่อยเหล่านั้นลบใน KYC-10a (UI/e2e) / KYC-10b (backend/integration)
+    (e) ลำดับ: KYC-5a เปลี่ยนการอ่าน (ยังไม่ลบคอลัมน์) + KYC-5b (integration ที่เหลือ) + KYC-5c (e2e) เป็น stack/train เดียว → KYC-10a ถอด drawer admin (backend ยังรับ key) →
+        KYC-10b ลบคอลัมน์/validator — แต่ละขั้น CI เขียวโดยลำพัง
+    (f) ชื่อที่คงไว้ไม่ rename (session หลัก 2026-12-20): `has_payout_info`, `AFFILIATE_PAYOUT_INFO_REQUIRED`/`payout_info_required`, notice reason `"payout_info"`, i18n `payouts.errors.payoutInfoRequired`/`payoutInfoLoad` (spec 13 กฎ 22)
     ทางที่ไม่เลือก: คง `payout_info` เป็นที่เก็บบัญชีคู่กับ profile (ฉบับแรกของ spec 13 — ต้องดูแลสองที่และแอดมินแก้ได้ ขัด Q-KYC-11)
 
 ## Acceptance criteria (Given/When/Then, numbered)

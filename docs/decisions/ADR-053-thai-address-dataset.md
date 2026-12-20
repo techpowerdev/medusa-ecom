@@ -1,6 +1,7 @@
 # ADR-053 ที่อยู่ไทยของ affiliate: ค้นด้วยช่องเดียวใน browser จาก `@geothai/core` เก็บชื่อภาษาไทย backend ตรวจตอนบันทึก
 
-สถานะ: proposed (planner 2026-12-20 รอบสอง — แทนฉบับแรกที่เลือก vendor JSON ของ `kongvut/thai-province-data` + dropdown แบบ cascade)
+สถานะ: proposed (planner 2026-12-20 รอบสอง — แทนฉบับแรกที่เลือก vendor JSON ของ `kongvut/thai-province-data` + dropdown แบบ cascade; แก้ตาม review #902: `match()` ของ library,
+เก็บ `name_th` ตามแถว, wrapper backend async)
 เกี่ยวข้อง: spec 13 (กฎ 4, 10, 15, 23, 24), ADR-051 D4, ADR-030 (shadcn), ADR-043 (ฟอร์ม)
 
 ## บริบท
@@ -33,18 +34,24 @@
 ### D2 ค้นที่ไหน
 1. **[เลือก] ค้นใน browser** — wrapper ฝั่ง storefront (`src/lib/thai-address/`) โหลด `@geothai/core` ด้วย `import()`; ผลทันทีไม่มี round trip; ข้อความที่ผู้ใช้พิมพ์ไม่ออกจาก browser (ดีกว่าเรื่อง PII)
 2. route `GET /affiliate/th-address?q=` ที่ backend — ทุกตัวอักษรเป็น round trip (ต้อง debounce ยังช้ากว่า) และส่งข้อความที่พิมพ์ข้ามเครือข่าย; ต้องตัดสินเรื่อง auth/rate limit ก่อนมี token → ไม่เลือก
-- **backend ตรวจอย่างเดียว** (wrapper `src/modules/affiliate/utils/thai-address.ts`: `isValidThaiAddress(subdistrict, district, province, postal_code)` + `canonicalThaiAreaName`) ตอนบันทึก — ไม่เชื่อ client;
-  ที่อยู่ที่บันทึกแล้วไม่ตรวจซ้ำ
-- **wrapper ต่อ app เป็นที่เดียวที่ import library** → เปลี่ยน library แก้ไฟล์เดียวต่อ app; ESM-only ใน backend (CJS + jest) — wrapper ใช้ `require(esm)` ของ Node 22 หรือ `import()` แบบ async (builder ยืนยันใน KYC-1)
-- logic canonical (NFC, ตัดคำนำหน้า แขวง/ตำบล/ต./เขต/อำเภอ/อ./จังหวัด/จ., ช่องว่าง) มีสองสำเนา (backend + storefront) เพราะไม่มี package ร่วม — ตรึงด้วยตารางกรณีเดียว
-  `tools/thai-address/canonical-cases.json` ที่ unit ของทั้งสอง app อ่าน; การค้น/จัดอันดับอยู่ storefront ที่เดียว
-- ทางที่ไม่เลือก: package ร่วมใน workspace (`packages/*`) — เพิ่มโครง workspace/build (transpile ใน Next, build ของ Medusa) เพื่อโค้ด ~20 บรรทัด
+- **backend ตรวจอย่างเดียว** (wrapper `src/modules/affiliate/utils/thai-address.ts`: `async isValidThaiAddress(subdistrict, district, province, postal_code)` + `toStoredArea(row)`) ตอนบันทึก —
+  ไม่เชื่อ client; ใช้ **`match()` ของ `@geothai/core`** หาแถว (ไม่สนคำนำหน้า, รับ postal code) แล้วเทียบ `toStoredArea(row)` กับค่าที่ส่งมาตรงตัว — ไม่เขียนตัวจับคู่ชื่อเอง; ที่อยู่ที่บันทึกแล้วไม่ตรวจซ้ำ
+- **wrapper ต่อ app เป็นที่เดียวที่ import library** → เปลี่ยน library แก้ไฟล์เดียวต่อ app; backend ตั้ง `"module": "Node16"` → static import ของ package ESM-only ได้ TS1479 → wrapper ใช้
+  `await import("@geothai/core")` แบบ cache promise (ฟังก์ชันจึง async) และ jest unit เพิ่ม `@geothai` ใน `transformIgnorePatterns` แบบที่ OPS-47 ทำกับ package ESM อื่น
+- **storefront ค้นเอง** ไม่ใช้ `search()` ของ library เพราะ `search()` ไม่มีแถวต่อรหัสไปรษณีย์ (ตำบลหลายรหัสต้องแยกรายการ — spec 13 กฎ 15d) และไม่ AND หลายคำข้ามช่อง ("บางรัก กรุงเทพ", "หนองบัว 40");
+  normalize (NFC, ตัดคำนำหน้า ต./ตำบล/แขวง/อ./อำเภอ/เขต/จ./จังหวัด, ช่องว่าง) ใช้กับ**ข้อความที่ผู้ใช้พิมพ์เท่านั้น** — ไม่ใช้กับค่าที่เก็บ
+- `toStoredArea` (สองสำเนา backend + storefront เพราะไม่มี package ร่วม) ตรึงด้วยตารางกรณีเดียว `tools/thai-address/stored-area-cases.json` ที่ unit ของทั้งสอง app อ่าน; backend มี round trip ทุกแถวของ dataset
+  (`isValidThaiAddress(toStoredArea(row))` = true) และ e2e สมัครด้วยที่อยู่ที่เลือก (spec 13 AC-423) ยืนยันว่าสองฝั่งตรงกัน
+- ทางที่ไม่เลือก: package ร่วมใน workspace (`packages/*`) — เพิ่มโครง workspace/build (transpile ใน Next, build ของ Medusa) เพื่อโค้ด ~10 บรรทัด ·
+  canonical แบบตัดคำนำหน้ากว้าง (ฉบับก่อน review #902) — ตัดชื่อจริงผิด เช่นตำบล "จ.ป.ร." อ.กระบุรี จ.ระนอง
 
 ### D3 รูปแบบที่เก็บ
-- เก็บชื่อไทยรูปแบบมาตรฐาน (ไม่มีคำนำหน้า, NFC) ใน `subdistrict`, `district`, `province` + `postal_code` + `address_manual` — ไม่เก็บ id ของ dataset (dataset เปลี่ยน id ไม่กระทบข้อมูลเดิม)
+- เก็บ **`name_th` ของแถวใน dataset ตรงตัว** ยกเว้นอำเภอของกรุงเทพมหานครที่ตัด "เขต" ที่ต้นชื่อ (ให้รูปเดียวกับต่างจังหวัด) ใน `subdistrict`, `district`, `province` + `postal_code` + `address_manual`
+  — ไม่ตัดคำนำหน้าอื่น; ไม่เก็บ id ของ dataset (dataset เปลี่ยน id ไม่กระทบข้อมูลเดิม)
 - mapping ไป Xendit เติมคำนำหน้า: กรุงเทพมหานคร → "แขวง"/"เขต", อื่น → "ตำบล"/"อำเภอ" (spec 13 กฎ 10)
 - attribution CC-BY-4.0: ไฟล์ `NOTICE` ใน repo + ข้อความสั้นใต้ฟอร์มที่อยู่ (`affiliate-payee-address-attribution`)
-- bump: pin เวอร์ชันเดียวกันทั้งสอง app, รัน `tools/thai-address/compare-dataset.py` (ย้ายจาก script ที่ session หลักใช้ตรวจ) แนบผลใน PR, runbook หา affiliate ที่ที่อยู่หายจาก dataset ใหม่ (spec 13 กฎ 23)
+- bump: pin เวอร์ชันเดียวกันทั้งสอง app, รัน `tools/thai-address/compare-dataset.py` (ย้ายจาก script ที่ session หลักใช้ตรวจ — task KYC-11 ทำตอน bump ครั้งแรก ไม่อยู่ใน KYC-1) แนบผลใน PR,
+  runbook หา affiliate ที่ที่อยู่หายจาก dataset ใหม่ (spec 13 กฎ 23)
 
 ### D4 การโหลดข้อมูลใน browser
 - dynamic import → chunk แยกที่มี hash → Next เสิร์ฟ `public, max-age=31536000, immutable` (ทับไม่ได้) → ดาวน์โหลดครั้งเดียวต่อเวอร์ชัน; CDN/reverse proxy หน้า storefront ต้องไม่ทับ header นี้ (`production.md` — KYC-8)
