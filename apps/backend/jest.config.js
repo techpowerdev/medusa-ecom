@@ -9,6 +9,10 @@ module.exports = {
         jsc: {
           parser: { syntax: "typescript", decorators: true },
         },
+        // KYC-3 (spec 13 กฎ 4): integration รันด้วย --experimental-vm-modules ซึ่ง jest ไม่ยอม require() package ESM-only
+        // ("Must use import to load ES Module") → คง `import("@geothai/core")` ของ wrapper ไว้เป็น dynamic import จริง
+        // (แบบ build ของ tsc "module": "Node16"); unit ไม่มี vm-modules จึงยังแปลงเป็น require + transform ตาม transformIgnorePatterns
+        module: { ignoreDynamic: String(process.env.TEST_TYPE).startsWith("integration") },
       },
     ],
   },

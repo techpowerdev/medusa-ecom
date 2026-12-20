@@ -1,6 +1,6 @@
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { hasPayoutInfo, refetchAffiliate } from "../helpers"
+import { hasPayoutInfo, isPayeeComplete, readPayeeProfile, refetchAffiliate } from "../helpers"
 
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) {
   const id = req.auth_context.actor_id
@@ -15,5 +15,10 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     { throwIfKeyNotFound: true }
   )
 
-  res.json({ affiliate: { ...affiliate, has_payout_info: hasPayoutInfo(payout_info) } })
+  // spec 13 กฎ 19 (KYC-3): storefront ใช้บังคับกรอกข้อมูลผู้รับเงินก่อนใช้หน้าอื่นของ portal
+  const payee = await readPayeeProfile(id, req.scope)
+
+  res.json({
+    affiliate: { ...affiliate, has_payout_info: hasPayoutInfo(payout_info), payee_complete: isPayeeComplete(payee) },
+  })
 }

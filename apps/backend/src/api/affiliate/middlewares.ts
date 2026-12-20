@@ -17,7 +17,8 @@ import {
   GetAffiliateListSchema,
   GetAffiliateProductsSchema,
   isReservedAffiliateCode,
-  PostAffiliateRegisterSchema,
+  pickAffiliateRegisterSchema,
+  PostAffiliatePayeeSchema,
   PostAffiliateWithdrawalSchema,
   RESERVED_CODE_MESSAGE,
 } from "./validators"
@@ -36,6 +37,10 @@ const rejectReservedAffiliateCode = (req: MedusaRequest, _res: MedusaResponse, n
       : undefined
   )
 
+// spec 13 กฎ 18a: เลือก schema ตามรูปของ body (เดิม/ใหม่) ต่อ request
+const validateRegisterBody = (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) =>
+  validateAndTransformBody(pickAffiliateRegisterSchema(req.body))(req, res, next)
+
 const query = (schema: Parameters<typeof validateAndTransformQuery>[0]) =>
   validateAndTransformQuery(schema, { isList: false })
 
@@ -47,7 +52,7 @@ export const affiliatePortalMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       authenticate("affiliate", ["session", "bearer"], { allowUnregistered: true }),
       rejectReservedAffiliateCode,
-      validateAndTransformBody(PostAffiliateRegisterSchema),
+      validateRegisterBody,
     ],
   },
   // LINE-4 (spec 11 กฎ 7): identity LINE ที่ยังไม่มี affiliate ยืนยันอีเมลก่อน register — workflow ของ LINE-3b/3c
@@ -96,6 +101,12 @@ export const affiliatePortalMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/affiliate/me/withdrawals",
     middlewares: [requireAffiliateStatus("active"), validateAndTransformBody(PostAffiliateWithdrawalSchema)],
+  },
+  // spec 13 KYC-3 (กฎ 12): pending/active เขียนข้อมูลผู้รับเงินได้, suspended อ่านอย่างเดียว (GET ทุกสถานะ — auth จาก matcher ข้างบน)
+  {
+    method: ["POST"],
+    matcher: "/affiliate/me/payee",
+    middlewares: [requireAffiliateStatus("pending", "active"), validateAndTransformBody(PostAffiliatePayeeSchema)],
   },
   {
     method: ["GET"],
