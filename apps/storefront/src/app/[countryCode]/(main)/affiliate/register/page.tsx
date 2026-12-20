@@ -1,11 +1,17 @@
 import { Metadata } from "next"
 import { redirect } from "next/navigation"
 
-import { getAffiliate, getAffiliateTermsVersion, listAffiliateBanks } from "@lib/data/affiliate-portal"
+import {
+  getAffiliate,
+  getAffiliateTermsVersion,
+  isAffiliateDocumentsPending,
+  listAffiliateBanks,
+} from "@lib/data/affiliate-portal"
 import AffiliateRegisterForm from "@modules/affiliate/components/register-form"
 
 // KYC-6b (spec 13 UI "หน้าสมัคร"; คำตัดสินข้อ 21): หน้าสมัคร affiliate แยกจากหน้า login — ต้องมี JavaScript (ฟอร์มแสดง <noscript>)
 // ตัวเลือกธนาคารและ version ข้อตกลงโหลดจาก route สาธารณะของ backend (KYC-6b0 — ไม่ copy ค่าคงที่); login แล้ว → portal
+// ยกเว้นขั้นอัปเอกสารหลังสมัคร (KYC-6c1 — cookie session ทำให้หน้า render ใหม่ระหว่างอัป; ฟอร์มต้องอยู่ต่อจน finishAffiliateRegistration)
 
 export const metadata: Metadata = {
   title: "สมัครสมาชิกโปรแกรม KhumKha Affiliate",
@@ -16,7 +22,7 @@ type Props = { params: Promise<{ countryCode: string }> }
 
 export default async function AffiliateRegisterPage({ params }: Props) {
   const { countryCode } = await params
-  if (await getAffiliate()) {
+  if ((await getAffiliate()) && !(await isAffiliateDocumentsPending())) {
     redirect(`/${countryCode}/affiliate`)
   }
   const [banks, termsVersion] = await Promise.all([listAffiliateBanks(), getAffiliateTermsVersion()])

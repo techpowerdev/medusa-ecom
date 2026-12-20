@@ -20,8 +20,12 @@ Element.prototype.scrollIntoView ??= () => {}
 Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.releasePointerCapture ??= () => {}
 
-const h = vi.hoisted(() => ({ action: vi.fn(), preload: vi.fn() }))
-vi.mock("@lib/data/affiliate-portal", () => ({ registerAffiliateWithLine: (...a: unknown[]) => h.action(...a) }))
+const h = vi.hoisted(() => ({ action: vi.fn(), preload: vi.fn(), upload: vi.fn(), finish: vi.fn() }))
+vi.mock("@lib/data/affiliate-portal", () => ({
+  registerAffiliateWithLine: (...a: unknown[]) => h.action(...a),
+  uploadAffiliatePayeeDocument: (...a: unknown[]) => h.upload(...a),
+  finishAffiliateRegistration: (...a: unknown[]) => h.finish(...a),
+}))
 vi.mock("@lib/thai-address", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@lib/thai-address")>()
   return { ...actual, preloadThaiAddress: () => h.preload() }
@@ -42,6 +46,8 @@ let root: Root
 beforeEach(() => {
   h.action.mockReset().mockResolvedValue(null)
   h.preload.mockReset().mockResolvedValue(undefined)
+  h.upload.mockReset()
+  h.finish.mockReset().mockResolvedValue(undefined)
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -55,7 +61,13 @@ afterEach(() => {
 const byTestId = (id: string) => document.body.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
 const flush = () => act(async () => {})
 const element = (
-  <AffiliateLineRegisterForm countryCode="th" returnTo={null} email={LINE_EMAIL} banks={BANKS} termsVersion="2026-12-20" />
+  <AffiliateLineRegisterForm
+    countryCode="th"
+    returnTo="/th/affiliate/payouts"
+    email={LINE_EMAIL}
+    banks={BANKS}
+    termsVersion="2026-12-20"
+  />
 )
 const render = () => act(() => root.render(element))
 const submit = async () => {
@@ -210,5 +222,47 @@ describe("AffiliateLineRegisterForm (render จริง — AC-444)", () => {
     })
     for (const key of ["name", "email", "password"]) expect(values, key).not.toHaveProperty(key)
     expect([...formData.values()].some((v) => typeof v !== "string"), "ไม่มีไฟล์ใน FormData").toBe(false)
+  })
+
+  // KYC-6c1 (spec 13 กฎ 6 หน้าสมัคร): สมัครสำเร็จ → อัปเอกสารทีละไฟล์ผ่าน server action (ปุ่มแสดง "กำลังอัปโหลดเอกสาร…") → ปิดขั้นด้วย
+  // finishAffiliateRegistration (สำเร็จทั้งสอง = portal; ใบใดล้ม = หน้าโปรไฟล์ + notice retry)
+  it("สมัครสำเร็จ → อัปเอกสาร id_card แล้ว bank_book (FormData kind + file) ระหว่างนั้นปุ่มแสดงกำลังอัปโหลด → finish uploaded=true", async () => {
+    h.action.mockResolvedValue({ registered: true })
+    let release!: () => void
+    h.upload.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve({ uploaded: { kind: "id_card", uploaded_at: "x" } })))
+    )
+    h.upload.mockResolvedValueOnce({ uploaded: { kind: "bank_book", uploaded_at: "x" } })
+    render()
+    await fillAll()
+    await submit()
+    expect(byTestId("affiliate-line-complete-submit")?.textContent).toContain("กำลังอัปโหลดเอกสาร")
+    await act(async () => release())
+    await flush()
+    expect(h.upload.mock.calls.map(([, fd]) => (fd as FormData).get("kind"))).toEqual(["id_card", "bank_book"])
+    expect((h.upload.mock.calls[0][1] as FormData).get("file")).toBeInstanceOf(File)
+    expect(h.finish).toHaveBeenCalledWith({ countryCode: "th", returnTo: "/th/affiliate/payouts", uploaded: true })
+  })
+
+  it.each([
+    ["ใบแรกได้ error", () => h.upload.mockResolvedValue({ error: "x" })],
+    ["ใบที่สอง throw (server action 500)", () => h.upload.mockResolvedValueOnce({ uploaded: {} }).mockRejectedValueOnce(new Error("500"))],
+  ])("อัปเอกสารล้ม (%s) → finish uploaded=false (หน้าโปรไฟล์ + notice retry)", async (_n, arrange) => {
+    h.action.mockResolvedValue({ registered: true })
+    arrange()
+    render()
+    await fillAll()
+    await submit()
+    await flush()
+    expect(h.finish).toHaveBeenCalledWith({ countryCode: "th", returnTo: "/th/affiliate/payouts", uploaded: false })
+  })
+
+  it("สมัครไม่สำเร็จ (error) → ไม่อัปโหลด ไม่ finish", async () => {
+    h.action.mockResolvedValue({ error: "สมัครไม่สำเร็จ" })
+    render()
+    await fillAll()
+    await submit()
+    expect(h.upload).not.toHaveBeenCalled()
+    expect(h.finish).not.toHaveBeenCalled()
   })
 })

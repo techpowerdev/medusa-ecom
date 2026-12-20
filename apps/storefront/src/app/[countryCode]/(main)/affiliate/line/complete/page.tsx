@@ -1,7 +1,12 @@
 import { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 
-import { getAffiliate, getAffiliateTermsVersion, listAffiliateBanks } from "@lib/data/affiliate-portal"
+import {
+  getAffiliate,
+  getAffiliateTermsVersion,
+  isAffiliateDocumentsPending,
+  listAffiliateBanks,
+} from "@lib/data/affiliate-portal"
 import { getLinePendingToken } from "@lib/data/cookies"
 import { lineIdentityFromToken } from "@lib/data/line-signup"
 import { isLineLoginEnabled } from "@lib/util/line-login"
@@ -28,15 +33,18 @@ export default async function AffiliateLineCompletePage({ params, searchParams }
   if (!isLineLoginEnabled()) notFound()
 
   const { countryCode } = await params
-  if (await getAffiliate()) redirect(`/${countryCode}/affiliate`)
-  const token = await getLinePendingToken("affiliate")
-  if (!token) redirect(affiliateLineLoginErrorHref(countryCode, "expired"))
+  const affiliate = await getAffiliate()
+  // KYC-6c1: ขั้นอัปเอกสารหลังสมัคร — session ใหม่ทำให้หน้า render ใหม่ระหว่างอัป (pending token ถูกลบแล้ว) → คงฟอร์มไว้ด้วยอีเมลของ affiliate
+  const uploading = affiliate !== null && (await isAffiliateDocumentsPending())
+  if (affiliate && !uploading) redirect(`/${countryCode}/affiliate`)
+  const token = uploading ? null : await getLinePendingToken("affiliate")
+  if (!uploading && !token) redirect(affiliateLineLoginErrorHref(countryCode, "expired"))
 
   const value = (await searchParams)[RETURN_TO_PARAM]
   // return_to ตรวจซ้ำใน server action (lineLoginDestination) — ไม่เชื่อค่าจาก URL
   const returnTo = typeof value === "string" ? value : null
   // ใช้เลือกขั้นและแสดงอีเมลเท่านั้น — อีเมลที่ใช้สมัคร backend อ่านจาก DB (spec 11 กฎ 9); ชื่อ LINE ไม่ใช้ (spec 13 กฎ 2 — ชื่อตามบัตร)
-  const { email } = lineIdentityFromToken(token)
+  const email = uploading ? affiliate.email : lineIdentityFromToken(token!).email
   if (!email) {
     return (
       <div className="w-full flex justify-center px-8 py-12">

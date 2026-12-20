@@ -48,7 +48,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
   return (
     <div className="content-container py-8 flex flex-col gap-y-6" data-testid="affiliate-payouts-page">
       <h1 className="text-3xl font-semibold tracking-tight">การจ่ายเงิน</h1>
-      {withdrawable?.enabled && <WithdrawCard withdrawable={withdrawable} />}
+      {withdrawable?.enabled && <WithdrawCard withdrawable={withdrawable} countryCode={countryCode} />}
       {!result ? (
         <StatusNotice status={affiliate.status} />
       ) : result.payouts.length ? (

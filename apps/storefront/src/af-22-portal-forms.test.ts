@@ -23,8 +23,9 @@ describe("AF-22 ฟอร์ม portal คงค่าหลัง error (กฎ
     const source = SOURCES[name]
     expect(source).toMatch(new RegExp(`const ${name} = useActionForm\\(`))
     expect(source).toMatch(new RegExp(`<form \\{\\.\\.\\.${name}\\.formProps\\}`))
+    // KYC-6c1: ฟอร์มสมัครปิด loading ทั่วไประหว่างขั้นอัปเอกสาร (`isPending && !upload.uploading` — ปุ่มแสดง "กำลังอัปโหลดเอกสาร…" แทน)
     expect(source).toMatch(
-      new RegExp(`<SubmitButton[^>]*isLoading=\\{${name}\\.isPending\\}[^>]*data-testid="affiliate-${name}-submit"`)
+      new RegExp(`<SubmitButton[^>]*isLoading=\\{${name}\\.isPending(?: && !upload\\.uploading)?\\}[^>]*data-testid="affiliate-${name}-submit"`)
     )
   })
 })

@@ -14,7 +14,8 @@ export const WITHDRAW_ERROR_MESSAGES: Record<WithdrawFailure, string> = {
   in_progress: "มีคำขอถอนที่รอดำเนินการอยู่แล้ว",
   below_minimum: "ยอดที่ถอนได้ต่ำกว่าขั้นต่ำ",
   above_maximum: "ยอดสุทธิเกินเพดานการโอนต่อครั้ง กรุณาติดต่อร้าน",
-  payout_info_required: "ยังไม่มีข้อมูลบัญชีรับเงินที่พร้อมโอน กรุณาติดต่อร้าน",
+  // KYC-6c1 (spec 13 UI "การ์ดถอน"): ข้อมูลผู้รับเงินอยู่ใน profile ที่ affiliate กรอกเองและแอดมินตรวจ (แอดมินแก้แทนไม่ได้ — คำตัดสินข้อ 11)
+  payout_info_required: "กรุณากรอกข้อมูลผู้รับเงินให้ครบและรอแอดมินตรวจก่อนถอน",
   unavailable: `ขณะนี้ยังถอนเงินไม่ได้ กรุณาลองใหม่ภาย${WJ}หลัง`,
   not_active: "บัญชีของคุณถอนเงินไม่ได้ในขณะนี้",
   failed: "ขอถอนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
@@ -64,7 +65,8 @@ export const withdrawNoticeMessage = (reason: WithdrawNoticeReason, q: PortalWit
   reason === "in_progress"
     ? "คุณมีคำขอถอนที่รอดำเนินการอยู่ ขอถอนใหม่ได้เมื่อคำขอเดิมเสร็จสิ้น"
     : reason === "payout_info"
-      ? "ยังไม่มีข้อมูลบัญชีรับเงินที่พร้อมโอน กรุณาติดต่อร้านเพื่อเพิ่มข้อมูลบัญชี"
+      ? // KYC-6c1: ไม่ครบ/ยังไม่ verified (spec 13 กฎ 8) — การ์ดมีลิงก์ affiliate-withdraw-payee-link ไปหน้าโปรไฟล์
+        "กรุณากรอกข้อมูลผู้รับเงินให้ครบและรอแอดมินตรวจก่อนถอน"
       : reason === "above_maximum"
         ? // XP-N14 กฎ 37f: เพดานตามชนิดปลายทางจาก maximum_net ของ API (ไม่ hard-code); error จาก POST คงข้อความเดิมไม่มีตัวเลข
           `ยอดสุทธิเกินเพดานการโอนต่อครั้งของบัญชีนี้ (สูงสุด ${formatMoney(q.maximum_net, q.currency_code)}) กรุณาติดต่อร้าน`

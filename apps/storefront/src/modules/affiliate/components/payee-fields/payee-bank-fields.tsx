@@ -3,7 +3,7 @@
 import { useId } from "react"
 import { Controller, type ControllerFieldState, useFormContext } from "react-hook-form"
 
-import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import RequiredMark from "@modules/common/components/required-mark"
@@ -21,7 +21,8 @@ const ariaOf = (fieldState: ControllerFieldState, errorId: string) => ({
   "aria-describedby": fieldState.invalid ? errorId : undefined,
 })
 
-export function PayeeBankFields({ banks }: { banks: PayeeBankOption[] }) {
+/** `accountNumberHint` (หน้าโปรไฟล์ — KYC-6c1): profile เดิม เลขบัญชีเว้นว่างได้ (= คงเดิม) + คำอธิบาย 4 ตัวท้าย */
+export function PayeeBankFields({ banks, accountNumberHint }: { banks: PayeeBankOption[]; accountNumberHint?: string }) {
   const id = useId()
   const { control } = useFormContext<PayeeBankFormValues>()
 
@@ -96,7 +97,7 @@ export function PayeeBankFields({ banks }: { banks: PayeeBankOption[] }) {
           <Field data-invalid={fieldState.invalid || undefined}>
             <FieldLabel htmlFor={`${id}-account-number`}>
               เลขที่บัญชี
-              <RequiredMark />
+              {!accountNumberHint && <RequiredMark />}
             </FieldLabel>
             <Input
               {...field}
@@ -104,9 +105,12 @@ export function PayeeBankFields({ banks }: { banks: PayeeBankOption[] }) {
               id={`${id}-account-number`}
               inputMode="numeric"
               autoComplete="off"
-              required
+              required={!accountNumberHint}
               data-testid="affiliate-payee-bank-account-number"
             />
+            {accountNumberHint && (
+              <FieldDescription data-testid="affiliate-payee-bank-account-number-saved">{accountNumberHint}</FieldDescription>
+            )}
             {fieldState.invalid && (
               <FieldError id={`${id}-account-number-error`} data-testid="affiliate-payee-bank-account-number-error">
                 {fieldState.error?.message}

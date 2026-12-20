@@ -1,6 +1,6 @@
 "use client"
 
-import { useId } from "react"
+import { useEffect, useId } from "react"
 import { Controller, FormProvider } from "react-hook-form"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,6 +21,7 @@ import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import RequiredMark from "@modules/common/components/required-mark"
 
+import { UploadingLabel, useRegisterDocumentsUpload } from "../payee-documents/register-upload"
 import {
   type PayeeBankOption,
   PayeeRegisterSections,
@@ -31,7 +32,7 @@ import {
 // identity มีอีเมลแล้ว (จาก LINE หรือยืนยัน OTP) จึงไม่มีช่องอีเมล/รหัสผ่านบัญชี: รหัสแนะนำ + ช่องผู้รับเงินชุดเดียวกับหน้าสมัคร (PayeeRegisterSections)
 // **ชื่อ/นามสกุลว่างเริ่มต้น — ไม่ prefill ชื่อ LINE** (กฎ 2 ต้องเป็นชื่อตามบัตรประชาชน); ไม่มี <noscript> (ล็อกอินด้วย LINE ต้องมี JS — spec 11)
 // RHF + zod/mini schema เดียวกับ server action; ปุ่ม disabled + loading ระหว่างส่ง (useActionForm กันส่งซ้ำ); รหัสสงวน → ใต้ช่อง code
-// เอกสารสองใบตรวจฝั่ง client เท่านั้น (อัปจริงหลังสมัครใน KYC-6c1)
+// เอกสารสองใบตรวจฝั่ง client แล้วอัปทีละไฟล์หลังสมัครสำเร็จ (KYC-6c1 — useRegisterDocumentsUpload; ปลายทาง = return_to เดิม)
 
 type Props = {
   countryCode: string
@@ -44,9 +45,10 @@ type Props = {
 const AffiliateLineRegisterForm = ({ countryCode, returnTo, email, banks, termsVersion }: Props) => {
   const id = useId()
   usePreloadThaiAddressOnIdle()
+  const upload = useRegisterDocumentsUpload(registerAffiliateWithLine, { countryCode, returnTo })
   const register = useActionForm({
     schema: affiliateLineRegisterFormSchema,
-    action: registerAffiliateWithLine,
+    action: upload.action,
     initialState: null,
     defaultValues: {
       code: "",
@@ -63,6 +65,9 @@ const AffiliateLineRegisterForm = ({ countryCode, returnTo, email, banks, termsV
       documents: { id_card: null, bank_book: null },
     },
   })
+  const { getValues } = register.form
+  const { bindDocuments } = upload
+  useEffect(() => bindDocuments(() => getValues("documents")), [bindDocuments, getValues])
 
   return (
     <div className="w-full max-w-2xl flex flex-col gap-6" data-testid="affiliate-line-complete-form">
@@ -118,8 +123,13 @@ const AffiliateLineRegisterForm = ({ countryCode, returnTo, email, banks, termsV
           <PayeeRegisterSections countryCode={countryCode} banks={banks} />
 
           <ErrorMessage error={register.state?.error} data-testid="affiliate-line-complete-error" />
-          <SubmitButton className="w-full" isLoading={register.isPending} data-testid="affiliate-line-complete-submit">
-            สมัครแอฟฟิลิเอต
+          <SubmitButton
+            className="w-full"
+            isLoading={register.isPending && !upload.uploading}
+            disabled={upload.uploading}
+            data-testid="affiliate-line-complete-submit"
+          >
+            {upload.uploading ? <UploadingLabel /> : "สมัครแอฟฟิลิเอต"}
           </SubmitButton>
         </form>
       </FormProvider>

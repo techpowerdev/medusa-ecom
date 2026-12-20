@@ -3,6 +3,8 @@ import * as z from "zod/mini"
 import { patternMismatchMessage, typeMismatchMessage, valueMissingMessage } from "@lib/util/field-validation"
 import { trimInvisible } from "@lib/util/trim-invisible"
 
+import { type PayeeAddressInput, type PayeeAddressValues, payeeAddressSchema } from "./payee-address"
+
 // KYC-6b (spec 13 กฎ 1–3, 5, 6, 16; ADR-043 D3): schema ของช่องข้อมูลผู้รับเงิน — ใช้ทั้ง zodResolver (client) และ `safeParse` ของ server action
 // กฎเดียวกับ validator ของ backend (`modules/affiliate/utils/payee-profile.ts` — คนละ app ไม่มี package ร่วม) ซึ่งตรวจซ้ำตอนบันทึก;
 // output = ค่าที่ normalize แล้ว (ส่งเป็น body ตรง) · ฟอร์มสมัคร (KYC-6b), สมัครด้วย LINE (KYC-6b1), โปรไฟล์ (KYC-6c1) ใช้ร่วม
@@ -99,26 +101,32 @@ export const payeeContactEmailSchema = z.pipe(
   z.transform((v: string) => v.trim())
 )
 
+const bankCodeSchema = z.string({ error: valueMissingMessage(PAYEE_LABELS.bank_code, "select") }).check(
+  z.minLength(1, valueMissingMessage(PAYEE_LABELS.bank_code, "select"))
+)
+
+const accountNumberSchema = z.pipe(
+  requiredText(PAYEE_LABELS.account_number).check(
+    z.refine(
+      (v) => /^\d{10,12}$/.test(stripSeparators(v)),
+      patternMismatchMessage(PAYEE_LABELS.account_number, "เลขที่บัญชีต้องเป็นตัวเลข 10–12 หลัก")
+    )
+  ),
+  z.transform((v: string) => stripSeparators(v))
+)
+
+const accountNameSchema = z.pipe(
+  requiredText(PAYEE_LABELS.account_name).check(
+    z.refine((v) => codePoints(v.trim()) <= ACCOUNT_NAME_MAX, tooLongMessage(PAYEE_LABELS.account_name, ACCOUNT_NAME_MAX))
+  ),
+  z.transform((v: string) => v.trim())
+)
+
 /** กฎ 5: ก้อน `bank` (แทนที่ทั้งก้อน) — รหัสธนาคารตรวจกับรายการที่ backend (ตัวเลือกมาจาก `GET /store/affiliate/banks`) */
 export const payeeBankSchema = z.object({
-  bank_code: z.string({ error: valueMissingMessage(PAYEE_LABELS.bank_code, "select") }).check(
-    z.minLength(1, valueMissingMessage(PAYEE_LABELS.bank_code, "select"))
-  ),
-  account_number: z.pipe(
-    requiredText(PAYEE_LABELS.account_number).check(
-      z.refine(
-        (v) => /^\d{10,12}$/.test(stripSeparators(v)),
-        patternMismatchMessage(PAYEE_LABELS.account_number, "เลขที่บัญชีต้องเป็นตัวเลข 10–12 หลัก")
-      )
-    ),
-    z.transform((v: string) => stripSeparators(v))
-  ),
-  account_name: z.pipe(
-    requiredText(PAYEE_LABELS.account_name).check(
-      z.refine((v) => codePoints(v.trim()) <= ACCOUNT_NAME_MAX, tooLongMessage(PAYEE_LABELS.account_name, ACCOUNT_NAME_MAX))
-    ),
-    z.transform((v: string) => v.trim())
-  ),
+  bank_code: bankCodeSchema,
+  account_number: accountNumberSchema,
+  account_name: accountNameSchema,
 })
 
 export const EMPTY_PAYEE_BANK = { bank_code: "", account_number: "", account_name: "" }
@@ -138,10 +146,13 @@ const DOCUMENT_TYPES = PAYEE_DOCUMENT_ACCEPT.split(",")
 
 const isFile = (v: unknown): v is File => typeof File !== "undefined" && v instanceof File
 
+/** ไม่ได้เลือกไฟล์: client = null; ฟอร์มที่ส่งแบบไม่มี JS ได้ไฟล์ว่างไม่มีชื่อจาก browser (KYC-6c1) */
+const noFileSelected = (v: unknown) => !isFile(v) || (v.size === 0 && v.name === "")
+
 const documentFile = (label: string) =>
   z.custom<File | null>().check(
     z.superRefine((v, ctx) => {
-      if (!isFile(v)) ctx.addIssue({ code: "custom", message: valueMissingMessage(label, "select") })
+      if (noFileSelected(v) || !isFile(v)) ctx.addIssue({ code: "custom", message: valueMissingMessage(label, "select") })
       else if (!DOCUMENT_TYPES.includes(v.type)) ctx.addIssue({ code: "custom", message: "ไฟล์ต้องเป็น JPG, PNG หรือ PDF" })
       // review #922 nit 5: ไฟล์ 0 ไบต์ได้ข้อความตรงสาเหตุ (เดิมรวมกับ "ไม่เกิน 10 MB")
       else if (v.size < 1) ctx.addIssue({ code: "custom", message: "ไฟล์นี้ว่างเปล่า กรุณาเลือกไฟล์อื่น" })
@@ -155,3 +166,141 @@ export const payeeDocumentsSchema = z.object({
 })
 
 export type PayeeDocumentsInput = { id_card: File | null; bank_book: File | null }
+
+// ---- หน้าโปรไฟล์ (KYC-6c1 — spec 13 UI "หน้าโปรไฟล์", กฎ 2, 5, 6, 13, 16, 20) ----
+
+export const PAYEE_DOCUMENT_KINDS = ["id_card", "bank_book"] as const
+export type PayeeDocumentKind = (typeof PAYEE_DOCUMENT_KINDS)[number]
+
+/**
+ * ฟอร์มอัปเอกสารของหน้าโปรไฟล์ (ฟอร์มละไฟล์ — progressive): FormData `kind` (hidden) + `file` — zodResolver และ `safeParse` ของ server action
+ * ชนิด/ขนาดจริงตัดสินที่ backend (magic bytes, 10,485,760 ไบต์ — ADR-052 D2) ซึ่งตรวจซ้ำเสมอ
+ */
+export const payeeDocumentUploadSchema = z.object({
+  kind: z.enum(PAYEE_DOCUMENT_KINDS),
+  file: documentFile("ไฟล์"),
+})
+
+/**
+ * ค่าปัจจุบันของ profile จาก `GET /affiliate/me/payee` ที่ใช้เทียบว่าช่องไหนเปลี่ยน — portal ไม่มีเลขผู้เสียภาษี/เลขบัญชีเต็ม (กฎ 13)
+ * จึงไม่อยู่ที่นี่ (ช่องสองช่องนี้เว้นว่าง = คงเดิม); `terms_outdated` = version ที่ยอมรับไม่ใช่ปัจจุบัน (กฎ 16 — ต้องยอมรับใหม่)
+ */
+export type PayeeProfileCurrent = {
+  first_name: string
+  last_name: string
+  phone: string
+  contact_email: string
+  address: PayeeAddressValues
+  bank: { bank_code: string; account_name: string }
+  terms_outdated: boolean
+}
+
+export type PayeeProfileFormValues = {
+  account_type: string
+  first_name: string
+  last_name: string
+  tax_id: string
+  phone: string
+  contact_email: string
+  address: PayeeAddressInput
+  bank: { bank_code: string; account_number: string; account_name: string }
+  terms: boolean | "on" | undefined
+  accept_terms_version: string
+}
+
+export type PayeeProfileOutput = {
+  account_type?: "individual"
+  first_name: string
+  last_name: string
+  tax_id?: string
+  phone: string
+  contact_email: string
+  address: PayeeAddressValues
+  bank: { bank_code: string; account_number?: string; account_name: string }
+  terms?: unknown
+  accept_terms_version: string
+}
+
+export const PAYEE_BANK_NUMBER_REQUIRED_MESSAGE = "กรุณากรอกเลขที่บัญชีอีกครั้งเมื่อแก้ไขข้อมูลบัญชีธนาคาร"
+
+/** ช่องที่เว้นว่างได้ = คงค่าเดิม (แก้ profile ที่มีอยู่) — กรอกแล้วตรวจด้วย schema เดิมของช่อง */
+const keepWhenBlank = (schema: z.ZodMiniType<string, string>) =>
+  z.pipe(
+    z.string(),
+    z.transform((v: string, ctx): string | undefined => {
+      if (trimInvisible(v) === "") return undefined
+      const result = schema.safeParse(v)
+      if (result.success) return result.data
+      for (const issue of result.error.issues) ctx.issues.push({ code: "custom", message: issue.message, input: v })
+      return z.NEVER
+    })
+  )
+
+const payeeCommonShape = {
+  first_name: payeeFirstNameSchema,
+  last_name: payeeLastNameSchema,
+  phone: payeePhoneSchema,
+  contact_email: payeeContactEmailSchema,
+  address: payeeAddressSchema,
+  /** hidden = `terms_current_version` ของ `GET /affiliate/me/payee` */
+  accept_terms_version: z.string().check(z.minLength(1)),
+}
+
+/**
+ * schema เดียวของฟอร์มข้อมูลผู้รับเงินในหน้าโปรไฟล์ — client (zodResolver, current จาก props) และ server action (current จาก GET ล่าสุด)
+ * - `current = null` (affiliate เดิม ไม่มีแถว — กฎ 2): ทุกช่องบังคับ + ยอมรับข้อตกลง เหมือนหน้าสมัคร
+ * - มี profile: เลขผู้เสียภาษี/เลขบัญชีเว้นว่าง = คงเดิม; เปลี่ยนธนาคาร/ชื่อบัญชีต้องกรอกเลขบัญชีใหม่ (ก้อน `bank` แทนที่ทั้งก้อน — กฎ 5);
+ *   ข้อตกลงต้องติ๊กใหม่เฉพาะเมื่อ version เปลี่ยน (Q-KYC-13)
+ */
+export const payeeProfileSchema = (current: PayeeProfileCurrent | null) =>
+  (current
+    ? z
+        .object({
+          ...payeeCommonShape,
+          account_type: z.optional(payeeAccountTypeSchema),
+          tax_id: keepWhenBlank(payeeTaxIdSchema),
+          bank: z.object({
+            bank_code: bankCodeSchema,
+            account_number: keepWhenBlank(accountNumberSchema),
+            account_name: accountNameSchema,
+          }),
+          terms: current.terms_outdated ? payeeTermsSchema : z.optional(z.unknown()),
+        })
+        .check(
+          z.superRefine((v, ctx) => {
+            const bankChanged = v.bank.bank_code !== current.bank.bank_code || v.bank.account_name !== current.bank.account_name
+            if (bankChanged && v.bank.account_number === undefined) {
+              ctx.addIssue({ code: "custom", path: ["bank", "account_number"], message: PAYEE_BANK_NUMBER_REQUIRED_MESSAGE })
+            }
+          })
+        )
+    : z.object({
+        ...payeeCommonShape,
+        account_type: payeeAccountTypeSchema,
+        tax_id: payeeTaxIdSchema,
+        bank: payeeBankSchema,
+        terms: payeeTermsSchema,
+      })) as unknown as z.ZodMiniType<PayeeProfileOutput, PayeeProfileFormValues>
+
+const sameAddress = (a: PayeeAddressValues, b: PayeeAddressValues) =>
+  (["address_line", "subdistrict", "district", "province", "postal_code", "manual"] as const).every((k) => a[k] === b[k])
+
+const PERSON_FIELDS = ["first_name", "last_name", "phone", "contact_email"] as const
+
+/**
+ * body ของ `POST /affiliate/me/payee` (กฎ 2: field ที่ไม่ส่ง = คงเดิม; ก้อน address/bank แทนที่ทั้งก้อน) — มี profile = เฉพาะที่เปลี่ยน
+ * ผลว่าง `{}` = ไม่มีอะไรเปลี่ยน → ผู้เรียก**ต้องไม่ส่ง** (POST `{}` รีเซ็ตเป็น pending_review — กฎ 20, nit #912 ข้อ 5)
+ */
+export function payeeProfileBody(data: PayeeProfileOutput, current: PayeeProfileCurrent | null): Record<string, unknown> {
+  const { terms: _terms, account_type: _type, ...rest } = data
+  if (!current) {
+    return { account_type: "individual", ...rest }
+  }
+  const body: Record<string, unknown> = {}
+  for (const key of PERSON_FIELDS) if (data[key] !== current[key]) body[key] = data[key]
+  if (data.tax_id) body.tax_id = data.tax_id
+  if (!sameAddress(data.address, current.address)) body.address = data.address
+  if (data.bank.account_number) body.bank = data.bank
+  if (current.terms_outdated && (data.terms === true || data.terms === "on")) body.accept_terms_version = data.accept_terms_version
+  return body
+}

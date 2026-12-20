@@ -300,12 +300,14 @@ test("AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้
     }
   })
 
-  await step("ไม่มีข้อมูลบัญชีที่พร้อม → notice ติดต่อร้าน ไม่มีปุ่ม", async () => {
+  // KYC-6c1 (spec 13 UI "การ์ดถอน"): ข้อความใหม่ให้กรอก/รอตรวจ + ลิงก์ไปหน้าโปรไฟล์ (แทน "ติดต่อร้าน")
+  await step("ไม่มีข้อมูลผู้รับเงินที่พร้อม → notice กรอกให้ครบและรอตรวจ + ลิงก์หน้าโปรไฟล์ ไม่มีปุ่ม", async () => {
     const noInfo = await affiliateWithBalance(request, admin, programId, ["600"], { ready: false })
     await login(page, noInfo)
     await page.goto(`/${CC}/affiliate/payouts`)
     await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "payout_info")
-    await expect(card.getByTestId("affiliate-withdraw-notice")).toContainText("ติดต่อร้าน")
+    await expect(card.getByTestId("affiliate-withdraw-notice")).toContainText("กรุณากรอกข้อมูลผู้รับเงินให้ครบ")
+    await expect(card.getByTestId("affiliate-withdraw-payee-link")).toHaveAttribute("href", `/${CC}/affiliate/profile`)
     await expect(card.getByTestId("affiliate-withdraw-button")).toHaveCount(0)
   })
 

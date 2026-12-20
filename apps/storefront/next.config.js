@@ -17,6 +17,12 @@ const nextConfig = {
   output: "standalone",
   // OPS-6: ไม่ให้ `next dev` สร้าง AGENTS.md/CLAUDE.md เมื่อตรวจพบ AI agent (เช่น CLAUDECODE=1)
   agentRules: false,
+  // KYC-6c1 (spec 13 กฎ 6, ADR-052 D2): อัปเอกสาร ≤ 10 MB ผ่าน server action ทีละไฟล์ (FormData) — เพดาน 11 MB ทั้ง server action
+  // และ body ที่ middleware (proxy) buffer; มีผลทุก action จึงกันที่ reverse proxy ให้เกิน 1 MB ได้เฉพาะหน้าสมัคร/โปรไฟล์ (production.md — KYC-8)
+  experimental: {
+    serverActions: { bodySizeLimit: "11mb" },
+    proxyClientMaxBodySize: "11mb",
+  },
   async headers() {
     return [
       {

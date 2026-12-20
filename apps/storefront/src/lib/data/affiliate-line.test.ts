@@ -154,9 +154,10 @@ describe("registerAffiliateWithLine (กฎ 13c, 14, 20; spec 05 กฎ 13; KYC-
 
   beforeEach(() => getPending.mockResolvedValue("pending-tok"))
 
-  it("สำเร็จ → /affiliate/register body ใหม่ (ไม่มี name/อีเมล/รหัสผ่าน, ค่า normalize แล้ว) → refresh → `_affiliate_jwt` → ลบ pending → portal", async () => {
+  it("สำเร็จ → /affiliate/register body ใหม่ (ไม่มี name/อีเมล/รหัสผ่าน, ค่า normalize แล้ว) → refresh → `_affiliate_jwt` → ลบ pending → { registered } (KYC-6c1 อัปเอกสารต่อ)", async () => {
     medusaFetch.mockResolvedValueOnce({ affiliate: { id: "aff_1" } }).mockResolvedValueOnce({ token: "fresh" })
-    expect(await redirected(run())).toBe("/th/affiliate")
+    expect(await run()).toEqual({ registered: true })
+    expect(redirectTo).not.toHaveBeenCalled()
     expect(getPending).toHaveBeenCalledWith("affiliate")
     expect(medusaFetch).toHaveBeenNthCalledWith(
       1,

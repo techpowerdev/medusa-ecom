@@ -66,7 +66,8 @@ const quote = (over: Partial<PortalWithdrawable> = {}): PortalWithdrawable => ({
   ...over,
 })
 
-const render = (withdrawable: PortalWithdrawable) => act(() => root.render(<WithdrawCard withdrawable={withdrawable} />))
+const render = (withdrawable: PortalWithdrawable) =>
+  act(() => root.render(<WithdrawCard withdrawable={withdrawable} countryCode="th" />))
 
 const click = (id: string) => act(() => byTestId(id)!.dispatchEvent(new MouseEvent("click", { bubbles: true })))
 
@@ -114,11 +115,19 @@ describe("การ์ดถอน (กฎ 6)", () => {
     expect(document.body.textContent).not.toMatch(/-฿|−฿|฿-/)
   })
 
-  it("AC-388: ไม่มีข้อมูลบัญชีพร้อม → notice ติดต่อร้าน ไม่มีปุ่ม", () => {
+  // KYC-6c1 (spec 13 UI "การ์ดถอน"): ข้อมูลผู้รับเงินไม่ครบ/ยังไม่ verified → ให้ไปกรอก/รอตรวจที่หน้าโปรไฟล์ (ไม่ใช่ติดต่อร้าน — แอดมินแก้แทนไม่ได้)
+  it("AC-388 + AC-428: ข้อมูลผู้รับเงินไม่พร้อม → notice กรอกให้ครบและรอตรวจ + ลิงก์ affiliate-withdraw-payee-link ไปหน้าโปรไฟล์ ไม่มีปุ่ม", () => {
     render(quote({ payout_ready: false, destination_hint: null }))
     expect(byTestId("affiliate-withdraw-button")).toBeNull()
     expect(byTestId("affiliate-withdraw-notice")?.dataset.reason).toBe("payout_info")
-    expect(text("affiliate-withdraw-notice")).toContain("ติดต่อร้าน")
+    expect(text("affiliate-withdraw-notice")).toContain("กรุณากรอกข้อมูลผู้รับเงินให้ครบและรอแอดมินตรวจก่อนถอน")
+    expect(byTestId("affiliate-withdraw-payee-link")?.getAttribute("href")).toBe("/th/affiliate/profile")
+    expect(text("affiliate-withdraw-payee-link")).toMatch(THAI)
+  })
+
+  it("AC-428: notice เหตุอื่น (คำขอค้าง) ไม่มีลิงก์หน้าโปรไฟล์", () => {
+    render(quote({ open_payout_id: "affpay_1" }))
+    expect(byTestId("affiliate-withdraw-payee-link")).toBeNull()
   })
 
   it("AC-387: มีคำขอค้าง → notice คำขอค้าง ไม่มีปุ่ม", () => {

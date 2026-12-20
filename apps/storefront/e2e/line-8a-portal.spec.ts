@@ -115,12 +115,15 @@ async function registerWithCode(page: Page, code: string) {
   await submitCode(page, code)
 }
 
-/** body ของ server action สมัครด้วย LINE (POST ที่มี Next-Action ไปหน้า complete) — เก็บผ่าน page.route แบบ continue */
+/**
+ * body ของ server action สมัครด้วย LINE (POST ที่มี Next-Action ไปหน้า complete) — เก็บผ่าน page.route แบบ continue
+ * KYC-6c1: หลังสมัครหน้าเดียวกันยิง action อัปเอกสาร (part `kind`/`file`) และปิดขั้น — เก็บเฉพาะ action สมัคร (มี part `first_name`)
+ */
 async function trackCompleteActions(page: Page) {
   const bodies: string[] = []
   await page.route(`**/${CC}/affiliate/line/complete*`, async (route) => {
     const req = route.request()
-    if (isServerAction(req)) bodies.push(req.postData() ?? "")
+    if (isServerAction(req, (body) => /name="_\d+_first_name"/.test(body))) bodies.push(req.postData() ?? "")
     await route.continue()
   })
   return bodies

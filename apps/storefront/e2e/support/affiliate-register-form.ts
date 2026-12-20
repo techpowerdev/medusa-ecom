@@ -9,7 +9,7 @@ import { chooseOption } from "./select"
 // KYC-6b1 (AC-444): ฟอร์มสมัครด้วย LINE (`affiliate/line/complete`) ใช้ `fillPayeeRegisterFields` ชุดเดียวกัน
 // ข้อมูลปลอมทั้งหมด (กฎ 13): เลขบัตรสุ่มที่ผ่าน check digit, รูป PNG สังเคราะห์; ไม่กดส่ง (ผู้เรียกกด `affiliate-register-submit` เอง)
 
-/** PNG 1×1 สังเคราะห์ — ช่องไฟล์ตรวจฝั่ง client (ชนิด/ขนาด) เท่านั้นใน KYC-6b */
+/** PNG 1×1 สังเคราะห์ — ผ่านการตรวจ magic bytes ของ backend (KYC-6c1 อัปจริงหลังสมัคร) */
 export const SYNTHETIC_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
   "base64"
@@ -27,6 +27,8 @@ export type RegisterOptions = {
   bankCode?: string
   /** false = ไม่ติ๊กข้อตกลง */
   acceptTerms?: boolean
+  /** false = ไม่เลือกไฟล์เอกสาร (หน้าโปรไฟล์ — KYC-6c1: เอกสารอัปแยกฟอร์มละไฟล์) */
+  documents?: boolean
 }
 
 /** ค้นที่อยู่ด้วย Combobox แล้วเลือกรายการที่มีข้อความ `optionText` */
@@ -71,8 +73,10 @@ export async function fillPayeeRegisterFields(page: Page, contactEmail: string, 
   await page.getByTestId("affiliate-payee-bank-account-name").fill("ทดสอบ สมัครใหม่")
   await chooseOption(page.getByTestId("affiliate-payee-bank-code"), options.bankCode ?? "TH_KKB")
   await page.getByTestId("affiliate-payee-bank-account-number").fill("1234567890")
-  for (const id of ["affiliate-payee-id-card-file", "affiliate-payee-bank-book-file"]) {
-    await page.getByTestId(id).setInputFiles({ name: "doc.png", mimeType: "image/png", buffer: SYNTHETIC_PNG })
+  if (options.documents !== false) {
+    for (const id of ["affiliate-payee-id-card-file", "affiliate-payee-bank-book-file"]) {
+      await page.getByTestId(id).setInputFiles({ name: "doc.png", mimeType: "image/png", buffer: SYNTHETIC_PNG })
+    }
   }
   if (options.acceptTerms !== false) await page.getByTestId("affiliate-payee-terms").click()
 }
