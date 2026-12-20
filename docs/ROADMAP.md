@@ -56,7 +56,7 @@ affiliate ถอนค่าคอมเอง → แอดมินอนุ�
 ทดสอบด้วย `tools/xendit-mock` (owner มีบัญชี Xendit test mode แล้ว 2026-12-20 — live รอ KYC) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · Q-XP-10 = ก (2026-12-20) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842 ·
 follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (session หลัก 2026-12-19) + XP-N13/N14 (planner 2026-12-20 จาก Xendit test mode จริง) + XP-N15 (session หลัก 2026-12-20 จาก qa #894) —
 ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-N16 + XP-N17/N18 + KYC ทุกแถว (ยกเว้น KYC-9 และ KYC-11) + XP-11 รอบใหม่ (spec 12 กฎ 21; Q-KYC-0 = ใช่ 2026-12-20) · ประตูก่อน go-live = XP-N19..N23 (หักภาษี) ·
-XP-11 พบ Xendit บังคับที่อยู่ผู้รับ → spec 13 + ADR-051/052/053 (proposed — owner ขออ่านก่อนอนุมัติ) · XP-11 รอบสอง: idempotency ≥ 1 ชม., ชื่อ/ที่อยู่ไทยใช้ได้ ·
+XP-11 พบ Xendit บังคับที่อยู่ผู้รับ → spec 13 + ADR-051/052/053 (accepted — owner 2026-12-20) · XP-11 รอบสอง: idempotency ≥ 1 ชม., ชื่อ/ที่อยู่ไทยใช้ได้ ·
 owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า profile + ลบ `payout_info` (spec 12 กฎ 42, KYC-10a/10b), แอดมินแก้ไม่ได้, บังคับทุกช่องรวมเอกสาร, `tax_id` + terms ip/UA,
 ที่อยู่ค้นใน browser ด้วย `@geothai/core`, เอกสารใน R2 bucket แยก · review #902 แก้แล้ว · owner ตัดสินครบ 2026-12-20 (ไม่มีคำถามค้าง): provider `r2-file` สอง bucket, manual ต้อง verified (KYC-12a/12b),
 `terms_ip` = `CF-Connecting-IP`, หักภาษี ณ ที่จ่ายในระบบ (spec 12 XP-N19..N23 — ประตูก่อน go-live), รูปเอกสารเก็บ +1 ปีหลังยุติ / ข้อมูลภาษี ≥ 5 ปี (KYC-9) · ข้อถามนักบัญชีเป็นหมายเหตุใน spec 13

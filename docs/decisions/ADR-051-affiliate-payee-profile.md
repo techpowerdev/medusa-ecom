@@ -1,6 +1,6 @@
 # ADR-051 ข้อมูลผู้รับเงินของ affiliate (payee profile) รวมบัญชีธนาคาร แยก model ใน module `affiliate` — บุคคลธรรมดาก่อน ขยายนิติบุคคลได้
 
-สถานะ: proposed (planner 2026-12-20; แก้ตามคำตอบ owner Q-KYC-1/2/3 + review #898; **รอบสอง 2026-12-20**: บัญชีธนาคารย้ายเข้า profile + ลบ `payout_info`, แอดมินแก้ไม่ได้,
+สถานะ: **accepted** (owner อนุมัติ 2026-12-20 หลังอ่าน PR #902) · ประวัติ: (planner 2026-12-20; แก้ตามคำตอบ owner Q-KYC-1/2/3 + review #898; **รอบสอง 2026-12-20**: บัญชีธนาคารย้ายเข้า profile + ลบ `payout_info`, แอดมินแก้ไม่ได้,
 `tax_id`, terms ip/user agent, ชื่อ/ที่อยู่ไทยไป Xendit)
 เกี่ยวข้อง: spec 13 (`docs/spec/13-affiliate-payee-profile.md`), spec 12 (กฎ 5–9, 17, 21, 23, 30, 40, 41, 42), spec 05 (กฎ 8, 34, 39, Q5, Q6), ADR-050, ADR-052, ADR-053
 branch: `feature/xendit-payout`

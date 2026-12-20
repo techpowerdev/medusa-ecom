@@ -1,6 +1,6 @@
 # ADR-052 เก็บเอกสารยืนยันตัวตนของ affiliate ใน R2 bucket ส่วนตัว ผ่าน File Module Provider ของเราเองที่ใช้สอง bucket (public / private) + การปกป้อง PII
 
-สถานะ: proposed (planner 2026-12-20; แก้ตาม review #898 + owner Q-KYC-7 = ก; รอบสอง: owner ให้เก็บใน Cloudflare R2 bucket แยก;
+สถานะ: **accepted** (owner อนุมัติ 2026-12-20 หลังอ่าน PR #902) · ประวัติ: (planner 2026-12-20; แก้ตาม review #898 + owner Q-KYC-7 = ก; รอบสอง: owner ให้เก็บใน Cloudflare R2 bucket แยก;
 **รอบสาม 2026-12-20**: owner ให้ใช้ custom File Module Provider — session หลักยืนยันกับ source 2.23.1 → ปิด Q-KYC-14, D1 เขียนใหม่)
 เกี่ยวข้อง: spec 13 (กฎ 6, 13, 14, 17), ADR-051, spec 07 / `docs/ops/production.md` หัวข้อ "ไฟล์ (S3) และ CDN", spec 12 กฎ 17, spec 05 กฎ 17
 

@@ -1,7 +1,7 @@
 # 13 ข้อมูลผู้รับเงิน/KYC ของ affiliate (ฟอร์มสมัคร + ที่อยู่ + บัญชีธนาคาร + เอกสาร + การตรวจของแอดมิน) — เงื่อนไขของการโอนผ่าน Xendit
 Status: draft (planner 2026-12-20; แก้ตามคำตอบ owner Q-KYC-0..5, 7, 8 + review #898; **รอบสอง 2026-12-20 ตามคำตัดสิน owner หลัง #898**: บัญชีธนาคารย้ายเข้า profile + ลบ `payout_info`,
 แอดมินแก้ไม่ได้ (Q-KYC-11 = ข), อีเมลติดต่อไม่มีค่าเริ่มต้น (Q-KYC-10 = ข), บังคับทุกช่องรวมเอกสาร (Q-KYC-9), `tax_id` + `terms_ip`/`terms_user_agent`, ที่อยู่ค้นฝั่ง browser ด้วย `@geothai/core`,
-เอกสารใน R2 bucket แยก) · ADR-051, ADR-052, ADR-053 = proposed · branch `feature/xendit-payout` (ต่อจาก spec 12 — ไม่ merge เข้า develop จนกว่า owner สั่ง) ·
+เอกสารใน R2 bucket แยก) · ADR-051, ADR-052, ADR-053 = accepted (owner 2026-12-20) · branch `feature/xendit-payout` (ต่อจาก spec 12 — ไม่ merge เข้า develop จนกว่า owner สั่ง) ·
 AC ของ spec นี้ AC-417–AC-426, AC-428–AC-438 (AC-439–AC-441 อยู่ spec 12 — XP-N19..N23; AC-427 อยู่ spec 12 — XP-N17/N18; AC-416 = XP-N16) · กฎของ spec 12 ที่แตะ: 5–9, 17, 21 (ประตู), 23, 30, 40, 41, **42 (ใหม่ — ที่เก็บบัญชีย้ายมา profile)**
 
 Goal (owner's words, 2026-12-20): "ที่อยู่ = ก: เก็บที่อยู่จริงของ affiliate และให้เก็บข้อมูลครบตามฟอร์มต้นแบบ" — ฟอร์ม "สมัครสมาชิกโปรแกรม KhumKha Affiliate":

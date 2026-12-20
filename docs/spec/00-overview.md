@@ -36,7 +36,7 @@
 | 10 | หน้า admin ของเราเป็นภาษาไทย | `10-admin-thai-i18n.md` | i18n ของ Medusa admin (`src/admin/i18n` + `useTranslation` + `translationNs`) ให้หน้า/widget ใน `src/admin/` แสดงไทย/อังกฤษตามภาษาที่ผู้ใช้เลือกใน Settings → Profile (ADR-031 — accepted 2026-11-26) |
 | 11 | LINE Login ผ่าน LIFF SDK (browser + LINE app) | `11-line-login.md` | Auth Module Provider `line` ของเรารับ id_token จาก LIFF (customer + affiliate; แอดมินคง emailpass ตามค่าเริ่มต้น `authMethodsPerActor`) + ยืนยันอีเมลด้วย OTP 6 หลักผ่าน verification provider ของเราใน Auth module (ADR-048 — accepted 2026-12-12) |
 | 12 | Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit | `12-affiliate-xendit-payout.md` | custom module `xendit-payout` (client v3) + แอดมินอนุมัติทุกรายการ (ADR-050 — accepted 2026-12-19; branch `feature/xendit-payout`) |
-| 13 | ข้อมูลผู้รับเงิน/KYC ของ affiliate | `13-affiliate-payee-profile.md` | model `AffiliatePayeeProfile` ใน module `affiliate` + เอกสารผ่าน File Module แบบ private + dataset ที่อยู่ไทย (ADR-051/052/053 — proposed) |
+| 13 | ข้อมูลผู้รับเงิน/KYC ของ affiliate | `13-affiliate-payee-profile.md` | model `AffiliatePayeeProfile` ใน module `affiliate` + เอกสารผ่าน File Module แบบ private + dataset ที่อยู่ไทย (ADR-051/052/053 — accepted) |
 
 ## Milestones (ดู `docs/ROADMAP.md`)
 M0 Scaffold → M1 ร้านค้าหลักใช้งานได้ (test mode) → M2 Payments (Stripe cards + PromptPay) →
