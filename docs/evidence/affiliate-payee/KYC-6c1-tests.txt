@@ -49,3 +49,12 @@ sfui-26n-form-post-no-js, sfui-26o-affiliate-no-js, xp-9-portal-withdraw, xp-8b-
 
 ## lint / typecheck (หลัง merge)
 pnpm lint: 0 errors (warning เดิมของ repo) · pnpm typecheck: ผ่าน · Vitest storefront 241 files / 3456 passed
+
+## รอบแก้หลัง sync KYC-7b1 #926 + KYC-6b2 #927 (CI shard 4/6 ล้มที่ kyc-6c-payee-profile.spec.ts:133 — review #928 รอบ 2)
+สาเหตุ: หลัง 6b2 `createActiveAffiliate` สมัครด้วย body ใหม่ครบ → มีแถว payee profile ตั้งแต่สมัคร test "affiliate เดิม (ไม่มี profile)" จึงไม่ตรงเงื่อนไข
+แก้: option `withoutPayeeProfile: true` ของ `createActiveAffiliate` (ลบแถว `affiliate_payee_profile` ของ id นั้นผ่าน pg แบบ `setAffiliateName`) ใช้เฉพาะ test นั้น
+prod build (backend medusa start :9741 + next start :8741, DB medusa_kyc6c1, Redis db 11), chromium, retries=0, path เต็ม:
+- kyc-6c-payee-profile, xp-9-portal-withdraw, line-8b-portal-profile-link, affiliate-portal, affiliate-portal-pages, affiliate-portal-polish,
+  affiliate-profile-overflow, af-28-profile-link, line-8a-portal, xp-8b-payout-approve, kyc-6b-affiliate-register: 54 passed (11 ไฟล์)
+- kyc-6c-payee-profile.spec.ts --repeat-each=3: 12 passed
+- playwright --project=unit: 378 passed · storefront tsc: ผ่าน · eslint ไฟล์ที่แก้: ไม่มี error

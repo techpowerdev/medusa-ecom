@@ -138,7 +138,7 @@ test("AC-428: affiliate เดิมกรอกข้อมูลผู้ร�
 }) => {
   test.setTimeout(180_000)
   const admin = await adminHeaders(request)
-  const who = await createActiveAffiliate(request, admin, { prefix: "e2e-kyc6c1" })
+  const who = await createActiveAffiliate(request, admin, { prefix: "e2e-kyc6c1", withoutPayeeProfile: true })
   const uploads = await countUploadActions(page, PROFILE_PATH)
   const verification = page.getByTestId("affiliate-payee-verification")
 
