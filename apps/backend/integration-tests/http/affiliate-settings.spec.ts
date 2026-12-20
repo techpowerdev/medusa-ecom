@@ -163,7 +163,7 @@ medusaIntegrationTestRunner({
         status: "active",
       })
       // spec 13 KYC-5b (AC-421; spec 12 กฎ 42): ความพร้อมถอนมาจาก profile ครบ + verified แทน payout_info
-      await createVerifiedPayeeProfile(getContainer(), ann.id)
+      await createVerifiedPayeeProfile(getContainer(), api, ann.id)
       await service.createAffiliateCommissionEntries([
         { affiliate_id: ann.id, program_id: "affprog_x", order_id: "o1", line_item_id: "o1_line", amount: 600, currency: "thb", status: "approved" },
       ])
@@ -192,7 +192,7 @@ medusaIntegrationTestRunner({
         status: "active",
       })
       // spec 13 KYC-5b (AC-421; spec 12 กฎ 42): ความพร้อมถอนมาจาก profile ครบ + verified แทน payout_info
-      await createVerifiedPayeeProfile(getContainer(), ann.id)
+      await createVerifiedPayeeProfile(getContainer(), api, ann.id)
       const payout = await service.createAffiliatePayouts({
         affiliate_id: ann.id,
         amount: 600,

@@ -168,6 +168,14 @@ export type AdminApprovePayout = z.infer<typeof AdminApprovePayout>
 // spec 12 XP-5b: เหตุผลไม่บังคับ แต่ถ้าส่งต้อง trim แล้วยาว 1–500
 export const AdminRejectPayout = z.object({ reason: z.string().trim().min(1).max(500).optional() }).strict()
 export type AdminRejectPayout = z.infer<typeof AdminRejectPayout>
+// spec 13 KYC-7b1 (กฎ 20): expected_updated_at = updated_at ของข้อมูลที่แอดมินเห็น (บังคับ; ISO มี offset แบบ AF-N6 — ไม่ใช่ → 400, ไม่ตรง → 409)
+// reject ต้องมีเหตุผล trim 1–500 (portal แสดงเหตุผลนี้)
+export const AdminVerifyAffiliatePayee = z.object({ expected_updated_at: isoDateTime }).strict()
+export type AdminVerifyAffiliatePayee = z.infer<typeof AdminVerifyAffiliatePayee>
+export const AdminRejectAffiliatePayee = z
+  .object({ expected_updated_at: isoDateTime, reason: z.string().trim().min(1).max(500) })
+  .strict()
+export type AdminRejectAffiliatePayee = z.infer<typeof AdminRejectAffiliatePayee>
 // spec 12 XP-7 (กฎ 16c): ระบุ id ของรายการที่พบใน dashboard ของ Xendit หรือยืนยันว่าไม่มี — อย่างใดอย่างหนึ่งเท่านั้น
 export const AdminResolvePayout = z.union([
   z.object({ xendit_payout_id: z.string().trim().min(1).max(255) }).strict(),

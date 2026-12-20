@@ -4,6 +4,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { AFFILIATE_TERMS_VERSION } from "../../src/modules/affiliate/utils/payee-profile"
+import { createAdminUser } from "./admin"
 
 /** เลข 13 หลักที่ผ่าน checksum จาก 12 หลักแรก */
 export const withCheckDigit = (first12: string) => {
@@ -42,24 +43,41 @@ export const payeeBody = (overrides: Record<string, unknown> = {}) => ({
 })
 
 // ---------------------------------------------------------------------------
-// spec 13 KYC-5a (AC-421): profile ครบ + เอกสารปลอม + verified สำหรับเตรียมการถอน — แทนการตั้ง `payout_info`
-// เอกสารเป็นแถว DB ล้วน (file id ปลอม ไม่มีไฟล์จริง — ไม่รอ KYC-4b); verified ตั้งใน DB ตรงจนกว่า KYC-7b1 (route verify ของแอดมิน)
+// spec 13 KYC-5a (AC-421) → KYC-7b1 (AC-425): profile ครบ + เอกสารปลอม + verified สำหรับเตรียมการถอน — แทนการตั้ง `payout_info`
+// เอกสารเป็นแถว DB ล้วน (file id ปลอม ไม่มีไฟล์จริง — ไม่รอ KYC-4b); verify ผ่าน route ของแอดมิน (KYC-7b1) แทนการตั้งสถานะใน DB
 
 /** เลขบัญชีที่เก็บ (normalize แล้ว) ของ PAYEE_BANK — ใช้ตรวจว่าไม่หลุดออก response/log */
 export const PAYEE_ACCOUNT_NUMBER = PAYEE_BANK.account_number.replace(/[-\s]/g, "")
 
+type Api = {
+  get: (url: string, config?: Record<string, unknown>) => Promise<{ status: number; data: any }>
+  post: (url: string, body: unknown, config?: Record<string, unknown>) => Promise<{ status: number; data: any }>
+}
+
+// error ของ axios ห่อเป็น Error ธรรมดา (circular reference — CLAUDE.md)
+const callApi = async (p: Promise<{ status: number; data: any }>) => {
+  try {
+    return await p
+  } catch (e: any) {
+    throw new Error(`${e?.response?.status} ${JSON.stringify(e?.response?.data ?? e?.message)}`)
+  }
+}
+
 /**
- * สร้างแถว `affiliate_payee_profile` ผ่าน service ของ module ตรง (ค่าตรงตามที่ validator เก็บ) — ค่าเริ่มต้นพร้อมถอน (`missing` ว่าง)
- * `overrides` ทับ field ใดก็ได้ เช่น `{ verification_status: "pending_review" }` หรือ `{ bank_code: "TH_NOPE" }` (จำลองแก้ DB ตรง)
+ * สร้างแถว `affiliate_payee_profile` ผ่าน service ของ module ตรง (ค่าตรงตามที่ validator เก็บ — เอกสารเป็น file id ปลอม) สถานะ `pending_review`
+ * แล้ว verify ผ่าน `POST /admin/affiliate/affiliates/:id/payee/verify` ด้วย admin user ของ helper → `missing` ว่าง
+ * `overrides` ทับ field ใดก็ได้ก่อน verify (เช่นเลข/ชื่อบัญชี); ระบุ `verification_status` = ไม่เรียก verify (เช่น `"pending_review"`)
+ * จำลองแก้ DB ตรงหลัง verify (เช่นรหัสธนาคารถูกถอด) → เรียก `updateAffiliatePayeeProfiles` เองหลัง helper
  */
 export const createVerifiedPayeeProfile = async (
   container: MedusaContainer,
+  api: Api,
   affiliateId: string,
   overrides: Record<string, unknown> = {}
 ) => {
   const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
   const now = new Date()
-  return service.createAffiliatePayeeProfiles({
+  const row = (await service.createAffiliatePayeeProfiles({
     affiliate_id: affiliateId,
     account_type: "individual",
     first_name: "ทดสอบ",
@@ -80,11 +98,18 @@ export const createVerifiedPayeeProfile = async (
     bank_book_uploaded_at: now,
     terms_version: AFFILIATE_TERMS_VERSION,
     terms_accepted_at: now,
-    verification_status: "verified",
-    verified_at: now,
-    verified_by: "user_kyc_helper",
+    verification_status: "pending_review",
     submitted_at: now,
     ...overrides,
     // overrides ใส่ค่าที่ validator ไม่ยอม (จำลองแก้ DB ตรง) ได้ — type ของ DML จึงไม่ใช้ตรวจตรงนี้
-  } as never) as unknown as Promise<{ id: string }>
+  } as never)) as unknown as { id: string }
+  if (overrides.verification_status !== undefined) {
+    return row
+  }
+
+  const { headers } = await createAdminUser(container, `kyc-payee-verifier-${affiliateId.toLowerCase()}@example.com`)
+  const url = `/admin/affiliate/affiliates/${affiliateId}/payee`
+  const current = await callApi(api.get(url, { headers }))
+  await callApi(api.post(`${url}/verify`, { expected_updated_at: current.data.updated_at }, { headers }))
+  return row
 }
