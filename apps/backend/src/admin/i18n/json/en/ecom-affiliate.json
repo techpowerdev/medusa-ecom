@@ -101,7 +101,8 @@
       "approve": "Approve",
       "suspend": "Suspend",
       "reactivate": "Reactivate",
-      "payoutInfo": "Payout info"
+      "payoutInfo": "Payout info",
+      "payee": "Payee profile"
     },
     "updated": "Affiliate updated",
     "suspendPrompt": {
@@ -132,6 +133,62 @@
       "accountNameLength": "Must be at most 255 characters"
     },
     "bankCodePlaceholder": "Select a bank"
+  },
+  "payee": {
+    "title": "Payee profile — {{name}}",
+    "loadError": "Could not load the payee profile",
+    "empty": "No payee details submitted yet",
+    "notRecorded": "Not recorded",
+    "fields": {
+      "accountType": "Account type",
+      "name": "Name (as on ID card)",
+      "taxId": "Tax ID",
+      "phone": "Phone",
+      "email": "Contact email",
+      "address": "Address",
+      "bank": "Bank",
+      "accountNumber": "Account number",
+      "accountName": "Account name",
+      "termsVersion": "Terms version",
+      "termsAcceptedAt": "Terms accepted at",
+      "termsIp": "Terms IP address",
+      "termsUserAgent": "Terms user agent",
+      "verification": "Verification",
+      "submittedAt": "Last submitted",
+      "verifiedAt": "Verified at",
+      "rejectionReason": "Rejection reason",
+      "missing": "Missing"
+    },
+    "accountTypes": {
+      "individual": "Individual",
+      "business": "Business"
+    },
+    "addressManual": "Entered manually — check against ID card",
+    "documents": {
+      "id_card": "ID card (front)",
+      "bank_book": "Bank book",
+      "open": "Open",
+      "notUploaded": "Not uploaded"
+    },
+    "verification": {
+      "pending_review": "Pending review",
+      "verified": "Verified",
+      "rejected": "Rejected"
+    },
+    "missing": {
+      "account_type": "Account type",
+      "name": "Name",
+      "tax_id": "Tax ID",
+      "phone": "Phone",
+      "email": "Email",
+      "terms": "Terms acceptance",
+      "address": "Address",
+      "id_card_document": "ID card document",
+      "bank_account": "Bank account",
+      "bank_book_document": "Bank book document",
+      "verification": "Admin verification",
+      "none": "Nothing missing"
+    }
   },
   "ledger": {
     "heading": "Ledger",

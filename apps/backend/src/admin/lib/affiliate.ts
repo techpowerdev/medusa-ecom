@@ -1,6 +1,7 @@
 import { affiliateOptionsQuery, AffiliateOptionParams } from "./affiliate-payout"
-import { sdk } from "./client"
+import { backendUrl, sdk } from "./client"
 import type { MaskedPayoutDestination } from "../../modules/affiliate/utils/payout-info"
+import type { PayeeMissingCode } from "../../modules/affiliate/utils/payee-profile"
 
 // รูปร่าง response ของ admin API affiliate (src/api/admin/affiliate/*, AF-5/AF-9)
 export type ProgramStatus = "draft" | "published" | "ended"
@@ -88,6 +89,8 @@ export const affiliateKeys = {
   payoutAction: (id: string) => ["affiliate", "payouts", "action", id] as const,
   /** XP-8a (spec 12 กฎ 22): ค่าตั้งของ affiliate (ค่าธรรมเนียมถอน) */
   settings: () => ["affiliate", "settings"] as const,
+  /** KYC-7a (spec 13): ข้อมูลผู้รับเงินของ affiliate หนึ่งราย (drawer Payee profile) */
+  payee: (id: string) => ["affiliate", "affiliates", "payee", id] as const,
 }
 
 export const listAffiliateResource = <K extends string, T>(
@@ -183,3 +186,47 @@ export const getAffiliateSettings = () => sdk.client.fetch<AffiliateSettings>("/
 
 export const updateAffiliateSettings = (body: { withdrawal_fee: string }) =>
   sdk.client.fetch<AffiliateSettings>("/admin/affiliate/settings", { method: "POST", body })
+
+// spec 13 KYC-7a (AC-424, กฎ 13): ข้อมูลผู้รับเงินสำหรับ drawer "Payee profile" (อ่านอย่างเดียว) — เลขบัญชีเต็ม (ทาง manual), เลขผู้เสียภาษี 4 ตัวท้าย
+export type PayeeVerificationStatus = "pending_review" | "verified" | "rejected"
+export type PayeeAccountType = "individual" | "business"
+export type PayeeDocumentKind = "id_card" | "bank_book"
+
+export type AdminPayee = {
+  account_type: PayeeAccountType
+  first_name: string
+  last_name: string
+  tax_id_last4: string | null
+  phone: string
+  contact_email: string
+  address: {
+    address_line: string
+    subdistrict: string
+    district: string
+    province: string
+    postal_code: string
+    manual: boolean
+  }
+  documents: Record<PayeeDocumentKind, { mime: string; uploaded_at: string } | null>
+  bank: { bank_code: string; bank_label: string | null; account_name: string; account_number: string }
+  terms_accepted_at: string | null
+  terms_version: string | null
+  terms_ip: string | null
+  terms_user_agent: string | null
+  verification: {
+    status: PayeeVerificationStatus
+    rejection_reason: string | null
+    verified_at: string | null
+    verified_by: string | null
+    submitted_at: string | null
+  }
+}
+
+export type AdminPayeeResponse = { payee: AdminPayee | null; missing: PayeeMissingCode[]; updated_at: string | null }
+
+export const getAffiliatePayee = (id: string) =>
+  sdk.client.fetch<AdminPayeeResponse>(`/admin/affiliate/affiliates/${encodeURIComponent(id)}/payee`)
+
+/** route stream เอกสาร (KYC-4b, กฎ 14) — เปิดในแท็บใหม่ด้วย cookie session ของแอดมิน (ไม่มี URL ของไฟล์) */
+export const payeeDocumentHref = (id: string, kind: PayeeDocumentKind) =>
+  `${backendUrl.replace(/\/+$/, "")}/admin/affiliate/affiliates/${encodeURIComponent(id)}/payee/documents/${kind}`
