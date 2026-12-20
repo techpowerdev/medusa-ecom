@@ -103,7 +103,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-4b | route อัปโหลดเอกสาร + stream admin — AC-420 | KYC-3, KYC-4c | — | ☑ |
 | KYC-5a | **(เงิน)** ทางถอนอ่านบัญชี/ความครบจาก profile + ชื่อ/ที่อยู่ไทยไป Xendit + mock บังคับ address + helper integration — AC-421 | KYC-3 | — | ☑ |
 | KYC-5b | integration ที่เหลือที่ตั้ง `payout_info` → helper (stack กับ 5a) — AC-421 | KYC-5a | — | ☐ |
-| KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a | — | ☐ |
+| KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a | — | ☑ |
 | KYC-6a | storefront: shadcn `command` + ค้นที่อยู่ใน browser (lazy + prefetch) + component ที่อยู่/บัญชี — AC-432 | ADR-053, KYC-1 (∥ KYC-2..5) | — | ☑ |
 | KYC-6b | หน้า `/affiliate/register` ทุกช่อง + LINE + หน้า terms — AC-422, 423, 435 | KYC-3, KYC-6a | ✓ | ☐ |
 | KYC-6b2 | ปิดช่วงเปลี่ยนผ่าน: ย้าย test สมัครไป body ใหม่ แล้วปฏิเสธ `{ name, code }` — AC-430 | KYC-6b | — | ☐ |
