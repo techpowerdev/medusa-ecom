@@ -1,6 +1,6 @@
 # ADR-053 ที่อยู่ไทยของ affiliate: ค้นด้วยช่องเดียวใน browser จาก `@geothai/core` เก็บชื่อภาษาไทย backend ตรวจตอนบันทึก
 
-สถานะ: proposed (planner 2026-12-20 รอบสอง — แทนฉบับแรกที่เลือก vendor JSON ของ `kongvut/thai-province-data` + dropdown แบบ cascade; แก้ตาม review #902: `match()` ของ library,
+สถานะ: **accepted** (owner อนุมัติ 2026-12-20 หลังอ่าน PR #902) · ประวัติ: (planner 2026-12-20 รอบสอง — แทนฉบับแรกที่เลือก vendor JSON ของ `kongvut/thai-province-data` + dropdown แบบ cascade; แก้ตาม review #902: `match()` ของ library,
 เก็บ `name_th` ตามแถว, wrapper backend async)
 เกี่ยวข้อง: spec 13 (กฎ 4, 10, 15, 23, 24), ADR-051 D4, ADR-030 (shadcn), ADR-043 (ฟอร์ม)
 
