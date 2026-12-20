@@ -50,7 +50,7 @@ medusaIntegrationTestRunner({
         status: "active",
       })
       // spec 13 KYC-5b (AC-421; spec 12 กฎ 42): บัญชีรับเงินมาจาก profile ครบ + verified แทน payout_info
-      await createVerifiedPayeeProfile(getContainer(), ann.id)
+      await createVerifiedPayeeProfile(getContainer(), api, ann.id)
       const entries = await service.createAffiliateCommissionEntries(
         [
           ["o1", 300],

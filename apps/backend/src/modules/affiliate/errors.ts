@@ -37,6 +37,11 @@ export const AFFILIATE_PAYEE_DOCUMENT_INVALID = "AFFILIATE_PAYEE_DOCUMENT_INVALI
 // 404 NOT_FOUND — กฎ 14 (KYC-4b): แอดมินเปิดเอกสารที่ยังไม่มี (ไม่มี profile/ยังไม่อัป/kind อื่น/ไฟล์หายจากที่เก็บ)
 export const AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND = "AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND"
 
+// กฎ 20 (KYC-7b1): แอดมิน verify ขณะ profile ยังขาดช่อง/เอกสาร (`missing` ไม่นับ verification ไม่ว่าง) — 400 INVALID_DATA
+export const AFFILIATE_PAYEE_INCOMPLETE = "AFFILIATE_PAYEE_INCOMPLETE"
+// 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 20 (KYC-7b1): expected_updated_at ของ verify/reject ไม่ตรง updated_at ของแถว (affiliate แก้หลังแอดมินโหลด)
+export const AFFILIATE_PAYEE_CHANGED = "AFFILIATE_PAYEE_CHANGED"
+
 // spec 12 (XP-5b) — 400 NOT_ALLOWED
 // กฎ 1: mark paid/cancel ทำได้เฉพาะ payout manual (`draft`) — payout xendit ทุกสถานะ → code นี้
 export const AFFILIATE_PAYOUT_NOT_MANUAL = "AFFILIATE_PAYOUT_NOT_MANUAL"

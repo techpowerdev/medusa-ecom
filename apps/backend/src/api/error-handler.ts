@@ -2,6 +2,7 @@ import { errorHandler, type MedusaErrorHandlerFunction } from "@medusajs/framewo
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { PROMOTION_NOT_COMBINABLE } from "../lib/promotion-exclusivity"
 import {
+  AFFILIATE_PAYEE_CHANGED,
   AFFILIATE_PAYEE_LOCKED,
   AFFILIATE_PROGRAM_CHANGED,
   AFFILIATE_STATUS_CHANGED,
@@ -39,6 +40,7 @@ export const BUSINESS_CONFLICT_CODES: ReadonlySet<string> = new Set([
   AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED, // XP-4 (spec 12 กฎ 5)
   AFFILIATE_PROGRAM_CHANGED, // AF-N5 (spec 05 กฎ 57)
   AFFILIATE_PAYEE_LOCKED, // KYC-3 (spec 13 กฎ 11)
+  AFFILIATE_PAYEE_CHANGED, // KYC-7b1 (spec 13 กฎ 20)
   CART_COMPLETION_IN_PROGRESS, // CORE-76 (spec 01 กฎข้อ 134 a2) — Medusa ไม่ใส่ code ให้ จึงจับจากข้อความ (codeOf)
 ])
 

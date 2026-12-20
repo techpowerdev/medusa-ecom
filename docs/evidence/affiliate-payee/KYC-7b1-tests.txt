@@ -1,0 +1,104 @@
+# KYC-7b1 (spec 13 AC-425; กฎ 7, 8, 20) — backend การตรวจข้อมูลผู้รับเงิน: POST /admin/affiliate/affiliates/:id/payee/{verify,reject} + workflow set-affiliate-payee-verification (lock affiliate-payout:<id>, expected_updated_at) + helper integration/e2e verify ผ่าน admin API (2026-12-20, feat/KYC-7b1-payee-verification บน feature/xendit-payout d7b00c2d)
+# ข้อมูลทดสอบปลอมทั้งหมด (เลขผู้เสียภาษีจาก checksum, เลขบัญชีสังเคราะห์, เอกสาร PNG สังเคราะห์) — ไม่มี PII จริง; Xendit = mock tools/xendit-mock เท่านั้น
+# รันในเครื่อง: integration ทีละไฟล์ (TEST_TYPE=integration:http, Redis db 14); e2e: backend `medusa start` (build production) :9731, storefront `next start` :8731, Xendit mock :4732, LINE mock :4731, DB medusa_kyc7b1; Playwright --project=chromium --workers=1 ระบุ path เต็ม
+
+## Red 1 — integration affiliate-payee-verification.spec.ts ก่อนมี workflow (import ไม่พบ module)
+    Cannot find module '../../src/workflows/affiliate/payee-verification' from 'integration-tests/http/affiliate-payee-verification.spec.ts'
+Test Suites: 1 failed, 1 total
+Tests:       0 total
+
+## Red 2 — workflow stub (throw) และยังไม่มี route: 19 ล้ม (route ตอบ 404) / 1 ผ่าน (เคส 404 ผ่านโดยบังเอิญเพราะ route ไม่มี)
+    ✕ pending_review → ถอนไม่ได้; verify ด้วย expected_updated_at ปัจจุบัน → verified (verified_at/by) แล้วถอนได้ (1063 ms)
+    ✕ verified แล้ว affiliate แก้ phone → กลับ pending_review (ล้าง verified_at/by) (453 ms)
+    ✕ verified แล้ว affiliate แก้ bank → กลับ pending_review (ล้าง verified_at/by) (249 ms)
+    ✕ verified แล้ว affiliate แก้ ที่อยู่ → กลับ pending_review (ล้าง verified_at/by) (290 ms)
+    ✕ verified แล้ว affiliate แก้ อัปเอกสาร → กลับ pending_review (ล้าง verified_at/by) (293 ms)
+    ✕ expected_updated_at เก่า (affiliate แก้หลังแอดมินโหลด) → 409 AFFILIATE_PAYEE_CHANGED และสถานะไม่เปลี่ยน (396 ms)
+    ✕ ขาดเอกสาร → verify 400 AFFILIATE_PAYEE_INCOMPLETE และไม่เขียน (252 ms)
+    ✕ ที่อยู่กรอกเอง (address_manual) ครบ → verify 200 (295 ms)
+    ✕ reject: ไม่มีเหตุผล / ช่องว่าง / ยาว 501 → 400; มีเหตุผล → rejected + portal เห็นเหตุผล; แก้หลัง reject → pending_review (253 ms)
+    ✕ reject ยาว 500 ตัวอักษรได้; verify หลัง reject ล้างเหตุผล (267 ms)
+    ✕ verify พร้อมกันสองครั้ง → 200 + (200 หรือ 409) เท่านั้น และผลสุดท้าย verified (273 ms)
+    ✕ verify body ไม่มี expected_updated_at → 400 invalid_data (288 ms)
+    ✕ verify body null → 400 invalid_data (289 ms)
+    ✕ verify body ตัวเลข → 400 invalid_data (242 ms)
+    ✕ verify body วันที่ล้วน → 400 invalid_data (326 ms)
+    ✕ verify body ไม่มี offset → 400 invalid_data (253 ms)
+    ✕ verify body key เกิน → 400 invalid_data (256 ms)
+    ✓ affiliate ไม่มีจริง → 404; ไม่มีแถว profile → 404; ไม่มี token admin → 401 (187 ms)
+    ✕ compensation: step หลังเขียนผลการตรวจล้ม → สถานะ/เวลาตรวจกลับเป็นค่าเดิม (212 ms)
+    ✕ helper integration (AC-421/AC-431) verify ผ่าน route นี้: verified_by = admin user ไม่ใช่ค่าที่ตั้งใน DB (180 ms)
+Test Suites: 1 failed, 1 total
+Tests:       19 failed, 1 passed, 20 total
+
+## Red 3 — ถอด compensation ของ setPayeeVerificationStep ชั่วคราว: เคส compensation ล้ม (พิสูจน์ว่า test จับ compensation ได้)
+    ✕ compensation: step หลังเขียนผลการตรวจล้ม → สถานะ/เวลาตรวจกลับเป็นค่าเดิม (1685 ms)
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 19 skipped, 20 total
+
+## Red — unit xendit-payout-lock.unit.spec.ts (payee-verification.ts ttl 30 / key withdrawalLockKey) ก่อนมี workflow: payee-verification.ts ✕
+    ✕ payee-verification.ts (ไม่เรียก Xendit) คง ttl: 30
+Tests:       1 failed, 6 passed, 7 total
+
+## Green — integration affiliate-payee-verification.spec.ts (AC-425)
+    ✓ pending_review → ถอนไม่ได้; verify ด้วย expected_updated_at ปัจจุบัน → verified (verified_at/by) แล้วถอนได้ (587 ms)
+    ✓ verified แล้ว affiliate แก้ phone → กลับ pending_review (ล้าง verified_at/by) (615 ms)
+    ✓ verified แล้ว affiliate แก้ bank → กลับ pending_review (ล้าง verified_at/by) (299 ms)
+    ✓ verified แล้ว affiliate แก้ ที่อยู่ → กลับ pending_review (ล้าง verified_at/by) (256 ms)
+    ✓ verified แล้ว affiliate แก้ อัปเอกสาร → กลับ pending_review (ล้าง verified_at/by) (307 ms)
+    ✓ expected_updated_at เก่า (affiliate แก้หลังแอดมินโหลด) → 409 AFFILIATE_PAYEE_CHANGED และสถานะไม่เปลี่ยน (310 ms)
+    ✓ ขาดเอกสาร → verify 400 AFFILIATE_PAYEE_INCOMPLETE และไม่เขียน (214 ms)
+    ✓ ที่อยู่กรอกเอง (address_manual) ครบ → verify 200 (217 ms)
+    ✓ reject: ไม่มีเหตุผล / ช่องว่าง / ยาว 501 → 400; มีเหตุผล → rejected + portal เห็นเหตุผล; แก้หลัง reject → pending_review (344 ms)
+    ✓ reject ยาว 500 ตัวอักษรได้; verify หลัง reject ล้างเหตุผล (382 ms)
+    ✓ verify พร้อมกันสองครั้ง → 200 + (200 หรือ 409) เท่านั้น และผลสุดท้าย verified (556 ms)
+    ✓ verify body ไม่มี expected_updated_at → 400 invalid_data (259 ms)
+    ✓ verify body null → 400 invalid_data (204 ms)
+    ✓ verify body ตัวเลข → 400 invalid_data (213 ms)
+    ✓ verify body วันที่ล้วน → 400 invalid_data (242 ms)
+    ✓ verify body ไม่มี offset → 400 invalid_data (251 ms)
+    ✓ verify body key เกิน → 400 invalid_data (298 ms)
+    ✓ affiliate ไม่มีจริง → 404; ไม่มีแถว profile → 404; ไม่มี token admin → 401 (188 ms)
+    ✓ compensation: step หลังเขียนผลการตรวจล้ม → สถานะ/เวลาตรวจกลับเป็นค่าเดิม (217 ms)
+    ✓ helper integration (AC-421/AC-431) verify ผ่าน route นี้: verified_by = admin user ไม่ใช่ค่าที่ตั้งใน DB (187 ms)
+Test Suites: 1 passed, 1 total
+Tests:       20 passed, 20 total
+
+## Green — integration ที่ใช้ helper createVerifiedPayeeProfile (verify ผ่าน admin API แทน DB) + affiliate-payee-admin (KYC-7a)
+affiliate-withdrawal-request.spec.ts: Tests:       33 passed, 33 total
+affiliate-withdrawal-approve.spec.ts: Tests:       21 passed, 21 total
+affiliate-withdrawal-reject.spec.ts: Tests:       28 passed, 28 total
+affiliate-settings.spec.ts: Tests:       19 passed, 19 total
+xendit-payout-reconcile.spec.ts: Tests:       26 passed, 26 total
+xendit-payout-conflict-guard.spec.ts: Tests:       10 passed, 10 total
+xendit-payout-webhook.spec.ts: Tests:       20 passed, 20 total
+affiliate-payee-admin.spec.ts: Tests:       5 passed, 5 total
+(affiliate-withdrawal-request รอบแรกล้ม 1 เคส — profile bank_code TH_NOPE ส่งเป็น override ก่อน verify → route ตอบ 400 AFFILIATE_PAYEE_INCOMPLETE ถูกต้อง; แก้ test ให้ถอดรหัสธนาคารหลัง verify แบบแก้ DB ตรง แล้วผ่าน 33/33)
+
+## Green — backend unit ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 185 passed, 185 total
+Tests:       3860 passed, 3860 total
+
+## Green — e2e ที่ใช้ helper/route ที่แก้ (kyc-6b AC-423 → admin API GET …/payee; xp-8b/xp-9 → createVerifiedPayee verify ผ่าน admin API)
+  ✓   1 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:68:9 › AC-422 1280×800 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง (1.4s)
+  ✓   2 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:68:9 › AC-422 375×812 › ลิงก์จากหน้า login, ชื่อ/นามสกุลสองช่อง, error ใต้ช่องโดยไม่ส่ง, อีเมลติดต่อว่าง, ตัวเลือกธนาคารจาก backend, ลิงก์ข้อตกลง (1.0s)
+  ✓   3 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:147:5 › AC-422/AC-423: กรอกครบ (ค้น 10200 → พระบรมมหาราชวัง, กสิกรไทย) คลิกส่งสองครั้ง = action เดียว → portal; admin API เห็นค่าที่เลือก (2.2s)
+  ✓   4 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:198:5 › AC-423: สมัครด้วย "ไม่พบที่อยู่ของฉัน" กรอกเอง → address_manual = true (1.3s)
+  ✓   5 [chromium] › e2e/kyc-6b-affiliate-register.spec.ts:224:5 › AC-435: chunk ข้อมูลที่อยู่ไม่อยู่ใน /th และหน้า login; หน้าสมัคร prefetch ตอน idle ก่อน focus ช่องค้นหา (immutable) (4.3s)
+  ✓   6 [chromium] › e2e/xp-8b-payout-approve.spec.ts:142:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (4.1s)
+  ✓   7 [chromium] › e2e/xp-8b-payout-approve.spec.ts:244:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.3s)
+  ✓   8 [chromium] › e2e/xp-8b-payout-approve.spec.ts:281:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.8s)
+  ✓   9 [chromium] › e2e/xp-8b-payout-approve.spec.ts:331:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested (2.2s)
+  ✓  10 [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.6s)
+  ✓  11 [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.6s)
+  ✓  12 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:177:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (2.1s)
+  ✓  13 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:271:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (3.2s)
+  ✓  14 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:359:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (1.2s)
+  ✓  15 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:394:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (933ms)
+  ✓  16 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:419:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.4s)
+  16 passed (35.7s)
+
+## lint + typecheck (pnpm lint && pnpm typecheck)
+apps/backend typecheck: Done
+
+## ไม่ได้ทำใน PR นี้: AC-444 (line-8a) + nit #925 ข้อ 1–2 — PR #925 (KYC-6b1) ยังไม่ merge ตอนเปิด PR นี้

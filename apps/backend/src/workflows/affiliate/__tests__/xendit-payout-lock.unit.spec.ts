@@ -31,11 +31,18 @@ describe("AC-399 ttl ของ lock ใน workflow ที่เรียก Xen
     expect(code).not.toMatch(/ttl:\s*\d/)
   })
 
-  it.each([["affiliate-withdrawal.ts"], ["affiliate-payout.ts"]])("%s (ไม่เรียก Xendit) คง ttl: 30", (file) => {
+  // KYC-7b1 (spec 13 Non-functional): verify/reject ของแอดมินถือ lock affiliate-payout:<id> ตัวเดียวกับคำขอถอน — ttl 30
+  it.each([["affiliate-withdrawal.ts"], ["affiliate-payout.ts"], ["payee-verification.ts"]])("%s (ไม่เรียก Xendit) คง ttl: 30", (file) => {
     const calls = acquireCalls(source(file))
     expect(calls.length).toBeGreaterThan(0)
     for (const call of calls) {
       expect(call).toContain("ttl: 30")
     }
+  })
+
+  it("payee-verification.ts: verify/reject ใช้ key ของ withdrawalLockKey (affiliate-payout:<id>) ตัวเดียวกับคำขอถอน/แก้ profile", () => {
+    const code = source("payee-verification.ts")
+    expect(code).toMatch(/withdrawalLockKey\(input\.affiliate_id\)/)
+    expect(acquireCalls(code)).toHaveLength(1)
   })
 })

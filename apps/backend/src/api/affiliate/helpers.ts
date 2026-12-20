@@ -7,6 +7,10 @@ import {
   type PayeeProfileState,
 } from "../../modules/affiliate/utils/payee-profile"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
+import {
+  setAffiliatePayeeVerificationWorkflow,
+  type PayeeVerificationDecision,
+} from "../../workflows/affiliate/payee-verification"
 
 // payout_info is never exposed on the portal API (spec 05 rule 8)
 export const AFFILIATE_PORTAL_FIELDS = ["id", "email", "name", "code", "status", "created_at"]
@@ -251,3 +255,22 @@ export const toAdminPayeeResponse = (row: AdminPayeeProfileRow | null) => {
 /** กฎ 19: มีแถว และ `missing` ไม่มีรหัสอื่นนอกจาก `verification` */
 export const isPayeeComplete = (row: PayeeProfileRow | null) =>
   !!row && getPayeeMissing(row).every((code) => code === "verification")
+
+/**
+ * KYC-7b1 `POST /admin/affiliate/affiliates/:id/payee/{verify,reject}` (กฎ 20): affiliate ไม่มีจริง → 404 (แบบ GET ของ KYC-7a)
+ * → workflow (lock + expected_updated_at) → response รูปเดียวกับ GET ของแอดมิน `{ payee, missing, updated_at }`
+ */
+export const respondPayeeVerification = async (
+  req: AuthenticatedMedusaRequest<{ expected_updated_at: Date }>,
+  res: MedusaResponse,
+  decision: PayeeVerificationDecision
+) => {
+  const affiliateId = req.params.id
+  await req.scope
+    .resolve(ContainerRegistrationKeys.QUERY)
+    .graph({ entity: "affiliate", fields: ["id"], filters: { id: affiliateId } }, { throwIfKeyNotFound: true })
+  await setAffiliatePayeeVerificationWorkflow(req.scope).run({
+    input: { affiliate_id: affiliateId, expected_updated_at: req.validatedBody.expected_updated_at, decision },
+  })
+  res.json(toAdminPayeeResponse(await readAdminPayeeProfile(affiliateId, req.scope)))
+}
