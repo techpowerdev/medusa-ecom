@@ -182,6 +182,9 @@ const UI_INPUT_FORM_FILES = [
   "src/modules/line/components/line-complete-form/index.tsx",
   // LINE-8a (spec 11 กฎ 16)
   "src/modules/affiliate/components/line-register-form/index.tsx",
+  // KYC-6a (spec 13 UI): ชุดช่องผู้รับเงิน — Controller + Field + Input ตามคู่มือ shadcn (KYC-6b ใส่ในฟอร์มสมัคร/โปรไฟล์)
+  "src/modules/affiliate/components/payee-fields/payee-address-fields.tsx",
+  "src/modules/affiliate/components/payee-fields/payee-bank-fields.tsx",
 ]
 
 test("AC-271 (กฎ 26): <input>/<select>/<textarea> ของ JSX (ไม่ใช่ hidden) ตรงคู่ ไฟล์ + element ของ allow-list (element ละหนึ่งตัวพอดี)", () => {

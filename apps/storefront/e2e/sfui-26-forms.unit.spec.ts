@@ -42,6 +42,9 @@ const FORM_FILES = [
   "src/modules/line/components/line-complete-form/index.tsx",
   // LINE-8a (spec 11 กฎ 16): ขั้นชื่อ + รหัสแนะนำของการสมัคร affiliate ด้วย LINE
   "src/modules/affiliate/components/line-register-form/index.tsx",
+  // KYC-6a (spec 13 UI): ชุดช่องผู้รับเงิน (ลูกของฟอร์มสมัคร/โปรไฟล์ — useFormContext) ที่ KYC-6b ใส่ในหน้า
+  "src/modules/affiliate/components/payee-fields/payee-address-fields.tsx",
+  "src/modules/affiliate/components/payee-fields/payee-bank-fields.tsx",
 ]
 
 const allowed = (file: string) =>
