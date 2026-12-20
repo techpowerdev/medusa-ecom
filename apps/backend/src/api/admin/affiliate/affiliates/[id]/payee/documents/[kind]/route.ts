@@ -1,5 +1,5 @@
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { Readable } from "stream"
 import { pipeline } from "stream/promises"
 import { AFFILIATE_MODULE } from "../../../../../../../../modules/affiliate"
@@ -54,5 +54,18 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
   })
-  await pipeline(stream, res)
+  try {
+    await pipeline(stream, res)
+  } catch (e) {
+    if (!res.headersSent) {
+      throw e
+    }
+    // review #914 nit 1: ส่ง header/byte ไปแล้ว (ที่เก็บขาดกลางทาง/ผู้ใช้ปิดแท็บ) → ปิด connection แทนการให้ error handler ส่ง JSON ซ้ำ
+    // log เฉพาะ affiliate/kind/code — ข้อความ error ของ SDK อาจมี key ของไฟล์ (กฎ 13)
+    res.destroy()
+    const code = (e as { code?: unknown } | undefined)?.code
+    req.scope
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .warn(`affiliate_payee_document_stream_failed affiliate=${id} kind=${kind} code=${typeof code === "string" ? code : "unknown"}`)
+  }
 }

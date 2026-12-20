@@ -1,0 +1,123 @@
+# KYC-7a (spec 13 AC-424) — admin drawer "Payee profile" อ่านอย่างเดียว + GET /admin/affiliate/affiliates/:id/payee + nits review #914 (2026-12-20, feat/KYC-7a-admin-payee-drawer)
+# integration รันในเครื่องทีละไฟล์ (--listTests = 1) ด้วย TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules; e2e รันกับ backend prod build (port 9671, lng=en)
+
+## Red — integration-tests/http/affiliate-payee-admin.spec.ts ก่อนมี route (404)
+    ✕ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null }
+    ✕ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร
+    ✕ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13)
+    Expected: 200 / Received: 404
+Tests:       3 failed, 1 passed, 4 total
+
+## Red — unit src/api/admin/affiliate/__tests__/payee-document-stream.unit.spec.ts (review #914 nit 1)
+    ✕ ที่เก็บไฟล์ error กลางทาง → resolve (ไม่โยนให้ error handler) และ response ถูก destroy — Received promise rejected
+    ✓ error ก่อนส่ง header (เปิด stream ไม่ได้) → ยังโยนให้ error handler ตอบ JSON
+
+## Red — unit admin (i18n-affiliate + medusa-ui) ก่อนมี drawer/i18n: 7 failed, 300 passed
+
+## Mutation (review #914 nit 3/4 — test ของพฤติกรรมเดิม พิสูจน์ว่าจับได้จริง แล้ว revert)
+- แทน acquireLockStep ด้วย step ที่ไม่มี compensation → '✕ ทางล้มใต้ lock … อัปซ้ำได้ทันที 200' (Expected 200, Received 500)
+- ใส่ bodyParser sizeLimit 14mb ให้ POST /affiliate/me/payee → '✕ body 200 KB … → 413' (Expected 413, Received 400)
+
+## Green — integration-tests/http/affiliate-payee-admin.spec.ts
+    ✓ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null } (492 ms)
+    ✓ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร (389 ms)
+    ✓ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401 (260 ms)
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13) (176 ms)
+Tests:       4 passed, 4 total
+
+## Green — integration-tests/http/affiliate-payee-document.spec.ts (+ nit 3, 4)
+    ✓ PNG 1 KB → 200 document ไม่มี url/file/key; ไฟล์อยู่ใน private_upload_dir นอก static; /static ไม่พบ; GET payee มีเอกสาร (407 ms)
+    ✓ admin stream → 200 bytes เท่าที่อัป + header ตามกฎ 14; ไม่มี token admin → 401; portal ไม่มี route ดาวน์โหลด → 404 (379 ms)
+    ✓ admin: ยังไม่อัป / ไม่มี profile / kind อื่น / file id ที่ไม่มีไฟล์ในที่เก็บ → 404 AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND (273 ms)
+    ✓ PDF 10,485,760 ไบต์พอดี → 200 และ admin stream ได้ขนาดเท่ากัน (385 ms)
+    ✓ GIF → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (233 ms)
+    ✓ ข้อความที่ตั้งชื่อ .png → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (190 ms)
+    ✓ PDF 10,485,761 ไบต์ → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (288 ms)
+    ✓ ไฟล์ว่าง → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID และไม่มีไฟล์ใหม่ในโฟลเดอร์ KYC (174 ms)
+    ✓ base64 ไม่ถูกรูปแบบ (data URL) / ไม่ใช่ string / kind อื่น → 400 AFFILIATE_PAYEE_DOCUMENT_INVALID (205 ms)
+    ✓ อัปใหม่ → ไฟล์เดิมหาย (fs) และ admin ได้ไฟล์ใหม่ (230 ms)
+    ✓ profile verified → อัปเอกสาร → pending_review ล้างผลตรวจ (กฎ 20) (194 ms)
+    ✓ มี payout xendit requested → 409 AFFILIATE_PAYEE_LOCKED ไม่มีไฟล์ใหม่ (กฎ 11) (193 ms)
+    ✓ suspended → 403; ยังไม่มี profile → 400 AFFILIATE_PAYEE_INVALID; ทั้งสองไม่มีไฟล์ใหม่ (กฎ 2, 12) (223 ms)
+    ✓ ทางล้มใต้ lock (409 locked, ไม่มี profile) → lock ถูกปล่อย: แก้เหตุแล้วอัปซ้ำได้ทันที 200 (236 ms)
+    ✓ body 200 KB ที่ POST /affiliate/me/payee → 413 (14mb ไม่หลุดไป path อื่น) และไม่มีแถว (160 ms)
+    ✓ pending อัปได้ (กฎ 12) (192 ms)
+    ✓ log ทั้งชุดไม่มี base64 ของไฟล์และชื่อไฟล์ KYC (กฎ 13) (137 ms)
+Tests:       17 passed, 17 total
+
+## Regression — integration-tests/http/affiliate-payee.spec.ts (helpers.ts แยก readPayeeProfile)
+Tests:       14 passed, 14 total
+
+## unit backend (pnpm --filter backend test:unit, ไม่มี env DB/Redis)
+Test Suites: 185 passed, 185 total
+Tests:       3857 passed, 3857 total
+
+## e2e admin (lng=en, --workers=1) — spec ใหม่ + ทุก spec ที่อ้างตาราง Affiliates/xp-8a
+  ✓   1 [chromium] › e2e/admin-i18n-affiliate.spec.ts:93:7 › lng=th › AC-11: เมนู/แท็บ/heading/error ฟอร์มโปรแกรม/menuitem Approve เป็นค่า th ของ ecom-affiliate (3.0s)
+  ✓   2 [chromium] › e2e/admin-i18n-affiliate.spec.ts:107:7 › lng=en › AC-11: element เดียวกันเป็นค่า en (ข้อความเดิม) ไม่มีอักษรไทย (2.4s)
+  ✓   3 [chromium] › e2e/admin-row-menu-escape.spec.ts:69:5 › AC-38: e-voucher partners — Escape ครั้งเดียวปิดเมนูต่อแถว (3.0s)
+  ✓   4 [chromium] › e2e/admin-row-menu-escape.spec.ts:93:5 › AC-38: e-voucher codes — Escape ครั้งเดียวปิดเมนูต่อแถว (3.0s)
+  ✓   5 [chromium] › e2e/admin-row-menu-escape.spec.ts:103:5 › AC-38: affiliate programs — Escape ครั้งเดียวปิดเมนูต่อแถว (2.8s)
+  ✓   6 [chromium] › e2e/admin-row-menu-escape.spec.ts:130:5 › AC-38: affiliate affiliates — Escape ครั้งเดียวปิดเมนูต่อแถว (2.9s)
+  ✓   7 [chromium] › e2e/admin-row-menu-escape.spec.ts:143:5 › AC-38: affiliate payouts — Escape ครั้งเดียวปิดเมนูต่อแถว (2.8s)
+  ✓   8 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:38:5 › AC-52: partners — Edit จากเมนู … ปิดด้วย Cancel / Escape / Save สำเร็จ → focus ที่ปุ่ม … ของแถว (3.9s)
+  ✓   9 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:88:5 › AC-52: affiliates — Payout info จากเมนู … ปิดด้วย Escape (Drawer ไม่มีปุ่ม Cancel) / Save สำเร็จ → focus ที่ปุ่ม … ของแถว (3.5s)
+  ✓  10 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:129:5 › AC-52: payouts — Mark paid จากเมนู … ปิดด้วย Keep as draft / Escape → focus ที่ปุ่ม … ของแถว; ยืนยันสำเร็จ → แถว paid ไม่มีปุ่ม … (
+  ✓  11 [chromium] › e2e/admin-table-long-text.spec.ts:224:5 › AC-40a: e-voucher partners — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม (3.3s)
+  ✓  12 [chromium] › e2e/admin-table-long-text.spec.ts:240:5 › AC-40a: affiliate programs — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม (3.5s)
+  ✓  13 [chromium] › e2e/admin-table-long-text.spec.ts:300:7 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › AC-42a1: payouts 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", ปุ
+  ✓  14 [chromium] › e2e/admin-table-long-text.spec.ts:325:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: programs — ชื่อยาว ≤ 250px, ปุ่ม … ในจอ (1.9s)
+  ✓  15 [chromium] › e2e/admin-table-long-text.spec.ts:341:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: affiliates — ชื่อและอีเมลยาว ≤ 250px, ปุ่ม … ในจอ (1.8s)
+  ✓  16 [chromium] › e2e/admin-table-long-text.spec.ts:356:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: payouts — Affiliate และ Reference ยาว ≤ 250px, ปุ่ม … ในจอ (2.1s)
+  ✓  17 [chromium] › e2e/admin-table-long-text.spec.ts:377:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: e-voucher partners (regression) — ชื่อและ support contact ยาว ≤ 250p
+  ✓  18 [chromium] › e2e/admin-table-long-text.spec.ts:442:7 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › AC-43a1: Ledger 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อ
+  ✓  19 [chromium] › e2e/admin-table-long-text.spec.ts:465:9 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-43a2: Ledger 1920 — คอลัมน์ Affiliate ≤ 250px, เห็น Status (2.1s
+  ✓  20 [chromium] › e2e/admin-table-long-text.spec.ts:572:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1280×800 › AC-46: payouts 1280 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็
+  ✓  21 [chromium] › e2e/admin-table-long-text.spec.ts:572:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1440×900 › AC-46: payouts 1440 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็
+  ✓  22 [chromium] › e2e/admin-table-long-text.spec.ts:594:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1920×1080 › AC-50: payouts 1920 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล
+  ✓  23 [chromium] › e2e/admin-table-long-text.spec.ts:594:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1440×900 › AC-50: payouts 1440 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้
+  ✓  24 [chromium] › e2e/admin-table-long-text.spec.ts:594:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1280×800 › AC-50: payouts 1280 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้
+  ✓  25 [chromium] › e2e/affiliate-admin-affiliates.spec.ts:43:5 › AC-43: approve ยิงครั้งเดียว, suspend ผ่าน prompt, reactivate และบันทึก/ล้างข้อมูลรับเงิน (8.5s)
+  ✓  26 [chromium] › e2e/affiliate-admin-affiliates.spec.ts:162:7 › AF-15 › AC-46: แท็บอื่นระงับ affiliate แล้วหน้าเดิมกด approve → 409 → toast และแถวแสดง suspended หลัง refetch (2.6s)
+  ✓  27 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:56:5 › AC-13: menuitem Approve กดซ้ำระหว่างรอ response → POST 1 ครั้ง และ badge เป็น active โดยไม่ reload (3.9s)
+  ✓  28 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:116:5 › AC-13: Cancel ของ payout กำลังส่ง → เปิดเมนูแถวเดียวกัน menuitem Mark paid disabled จนการยกเลิกจบ (3.3s)
+  ✓  29 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:198:5 › AC-13: Delete โปรแกรม draft — คลิกซ้ำใน tick เดียวได้ prompt เดียว, ระหว่าง DELETE ค้าง Edit/Delete disabled, DELETE 1 ครั้ง (1.9s)
+  ✓  30 [chromium] › e2e/affiliate-admin-search.spec.ts:26:5 › AC-45: ค้นหาชื่อ affiliate → q ไปที่ API, เหลือ 1 แถว, อยู่ใน URL และคงหลัง reload; ล้างช่อง → แถวกลับ (6.1s)
+  ✓  31 [chromium] › e2e/affiliate-admin-search.spec.ts:115:7 › ADM-43 › AC-48: แท็บ Affiliates อยู่ใน URL คงหลัง reload และค้นด้วย code ได้; tab ผิด → Programs (3.9s)
+  ✓  32 [chromium] › e2e/kyc-7a-admin-payee.spec.ts:73:5 › AC-424: menuitem Payee profile → drawer อ่านอย่างเดียว เลขบัญชีเต็ม, tax id 4 ตัวท้าย, ป้ายที่อยู่กรอกเอง, เอกสารเปิดผ่าน route stream (2.0s)
+  ✓  33 [chromium] › e2e/xp-8a-payout-settings.spec.ts:47:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n (2.4s)
+  ✓  34 [chromium] › e2e/xp-8a-payout-settings.spec.ts:158:5 › AC-385/AC-427: drawer ข้อมูลรับเงิน — bank code ไม่มีช่องประเภทบัญชี, เลขผิดไม่ส่ง, แก้แล้วแทนที่ทั้งก้อน (3.7s)
+  34 passed (1.8m)
+
+## pnpm lint && pnpm typecheck — ผ่าน (backend 0 error, warning เดิม 5); NODE_ENV=production pnpm --filter backend build — ผ่าน
+
+## รอบแก้ review #923 (blocker staleTime + nit 404) และ qa #923 D2 (UA/อีเมลยาวล้น drawer)
+### Red — integration affiliate-payee-admin.spec.ts กับ route เดิม
+    ✓ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null } (812 ms)
+    ✕ affiliate id ที่ไม่มีจริง → 404 not_found (551 ms)
+    ✓ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร (239 ms)
+    ✓ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401 (233 ms)
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13) (140 ms)
+    Expected: 404
+    Received: 200
+Tests:       1 failed, 4 passed, 5 total
+### Red — e2e kyc-7a (prod build) ก่อนใส่ break-all
+    Error: drawer body ไม่ล้นแนวนอน
+    Expected: <= 558
+    Received:    2393
+### Red — e2e kyc-7a ใส่ break-all แล้วแต่ยังไม่มี staleTime/gcTime 0 (เปิด drawer ใหม่หลังแก้บัญชีผ่าน portal ได้เลขเดิม)
+    Error: expect(locator).toHaveText(expected) failed
+    Expected: "<เลขบัญชีปลอม>"
+    Received: "<เลขบัญชีปลอม>"
+### Green — integration affiliate-payee-admin.spec.ts
+    ✓ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null } (470 ms)
+    ✓ affiliate id ที่ไม่มีจริง → 404 not_found (548 ms)
+    ✓ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร (349 ms)
+    ✓ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401 (281 ms)
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13) (162 ms)
+Tests:       5 passed, 5 total
+### Green — e2e kyc-7a-admin-payee.spec.ts (prod build, lng=en)
+  ✓  1 [chromium] › e2e/kyc-7a-admin-payee.spec.ts:76:5 › AC-424: menuitem Payee profile → drawer อ่านอย่างเดียว เลขบัญชีเต็ม, tax id 4 ตัวท้าย, ป้ายที่อยู่กรอกเอง, เอกสารเปิดผ่าน route stream (3.0s)
+  1 passed (3.8s)
+### unit admin+api: Tests: 1406 passed; pnpm lint && pnpm typecheck ผ่าน
