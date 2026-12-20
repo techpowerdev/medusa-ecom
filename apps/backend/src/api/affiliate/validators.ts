@@ -6,16 +6,52 @@ const RESERVED_CODES = new Set(["admin", "affiliate", "store", "auth", "api", "a
 export const RESERVED_CODE_MESSAGE = "This referral code is reserved"
 export const isReservedAffiliateCode = (code: unknown) => typeof code === "string" && RESERVED_CODES.has(code.toLowerCase())
 
-// code is the public slug in tracking links (`/r/<code>`); คง object schema เพราะ zodValidator ของ Medusa เรียก `.strict()`
+// code is the public slug in tracking links (`/r/<code>`)
+const AffiliateCodeSchema = z
+  .string()
+  .regex(/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/, "code must be a 3-32 char lowercase slug")
+  .refine((code) => !isReservedAffiliateCode(code), RESERVED_CODE_MESSAGE)
+
+// body เดิม (spec 05) — คง object schema เพราะ zodValidator ของ Medusa เรียก `.strict()`; ปิดใน KYC-6b2 (spec 13 กฎ 18c)
 export const PostAffiliateRegisterSchema = z.object({
   name: z.string().trim().min(1),
-  code: z
-    .string()
-    .regex(/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/, "code must be a 3-32 char lowercase slug")
-    .refine((code) => !isReservedAffiliateCode(code), RESERVED_CODE_MESSAGE),
+  code: AffiliateCodeSchema,
 })
 
 export type PostAffiliateRegisterSchemaType = z.infer<typeof PostAffiliateRegisterSchema>
+
+// spec 13 (KYC-3): key ของข้อมูลผู้รับเงิน — zod ตรวจแค่ชื่อ key (strict) ค่าจริงตรวจที่ normalizePayeeProfileInput/normalizePayeeTerms
+// เพื่อให้ error มี code ของกฎ (AFFILIATE_PAYEE_* — ADR-028) ทั้งช่องขาด, `null` และรูปแบบผิด
+const PAYEE_FIELDS = {
+  account_type: z.unknown().optional(),
+  first_name: z.unknown().optional(),
+  last_name: z.unknown().optional(),
+  tax_id: z.unknown().optional(),
+  phone: z.unknown().optional(),
+  contact_email: z.unknown().optional(),
+  address: z.unknown().optional(),
+  bank: z.unknown().optional(),
+  accept_terms_version: z.unknown().optional(),
+  terms_ip: z.unknown().optional(),
+  terms_user_agent: z.unknown().optional(),
+}
+
+// spec 13 หัวข้อ API: body ใหม่ของสมัคร (`name` คำนวณ; ไม่มี `email` — spec 05 กฎ 13)
+export const PostAffiliateRegisterPayeeSchema = z.object({ code: AffiliateCodeSchema, ...PAYEE_FIELDS })
+export type PostAffiliateRegisterPayeeSchemaType = z.infer<typeof PostAffiliateRegisterPayeeSchema>
+
+/**
+ * spec 13 กฎ 18a (ช่วงเปลี่ยนผ่าน KYC-3 → KYC-6b2): มี key `name` = body เดิม ไม่งั้น body ใหม่ — แต่ละรูป strict
+ * จึง body ผสม (`name` + key ของ body ใหม่) → 400 Unrecognized fields
+ */
+export const pickAffiliateRegisterSchema = (body: unknown) =>
+  typeof body === "object" && body !== null && Object.prototype.hasOwnProperty.call(body, "name")
+    ? PostAffiliateRegisterSchema
+    : PostAffiliateRegisterPayeeSchema
+
+// spec 13 (KYC-3): POST /affiliate/me/payee — field ที่ไม่ส่ง = คงเดิม (กฎ 2)
+export const PostAffiliatePayeeSchema = z.object(PAYEE_FIELDS)
+export type PostAffiliatePayeeSchemaType = z.infer<typeof PostAffiliatePayeeSchema>
 
 // AF-7: status = active (อยู่ในช่วงเวลา) | upcoming (starts_at > now) ของโปรแกรม published (กฎ 9); page เริ่มที่ 1
 export const GetAffiliateProductsSchema = z

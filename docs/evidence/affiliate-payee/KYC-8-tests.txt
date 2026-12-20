@@ -1,0 +1,85 @@
+# KYC-8 (spec 13 AC-426) — ผล test 2026-12-20
+
+## Red (ก่อนเขียนเอกสาร) — jest src/__tests__/xendit-ops-docs.unit.spec.ts
+    ✕ ชื่อ env ทุกตัวที่ infra-modules.ts อ่าน (S3_* + KYC_S3_*) อยู่ในหัวข้อและ .env.example (2 ms)
+    ✕ provider r2-file (identifier จากโค้ด) ไม่ใช้ file-s3 (1 ms)
+    ✕ bucket private: ห้ามเปิด r2.dev, custom domain และ public access
+    ✕ CORS ของ bucket private: origin ของ admin (https, ไม่ใช่ *), method PUT อย่างเดียว, header content-type — สำหรับ import CSV ผ่าน presigned
+    ✕ token ของ R2: จำกัดเฉพาะ bucket, เลือก token เดียวสองสิทธิ์หรือแยก (1 ms)
+    ✕ dev: ลิงก์ export CSV ของ file-local ได้ 404 — เปิดไฟล์จาก private-uploads/; prod image USER node ต้องตั้ง S3
+    ✕ เพดาน body ที่ reverse proxy: backend 1 MB ยกเว้น route อัปโหลดเอกสาร 14 MB; storefront 1 MB ยกเว้นหน้าสมัคร/โปรไฟล์ 11 MB
+    ✕ ห้าม CDN/reverse proxy ทับ Cache-Control ของ /_next/static/* (immutable)
+    ✕ storefront หลัง Cloudflare แบบ Proxied + origin รับเฉพาะ Cloudflare (Tunnel หรือ allowlist IP) ไม่งั้นปลอม CF-Connecting-IP ได้ (1 ms)
+    ✕ ข้อ bucket private เปิดจาก URL สาธารณะไม่ได้ + check:go-live (S3_BUCKET)
+    ✕ ข้อเพดาน body ของ reverse proxy และ cache ของ /_next/static
+    ✕ ข้อยิงตรงที่ origin ของ storefront ไม่ได้ (CF-Connecting-IP)
+    ✕ pin เวอร์ชันเดียวกันสอง app ใน PR เดียว + compare-dataset.py (KYC-11) + NOTICE
+    ✕ SQL หา profile ที่ address_manual = false แบบไม่ดึง PII (รายงาน affiliate id เท่านั้น) + isValidThaiAddress (1 ms)
+    ✕ NOTICE ระบุ dataVersion ของ @geothai/core ที่ติดตั้งอยู่
+    ✕ หัวข้อ Xendit dashboard: test mode ปฏิเสธ trycloudflare/ngrok — ใช้ named tunnel
+Tests:       16 failed, 40 passed, 56 total
+
+## Green — jest src/__tests__/xendit-ops-docs.unit.spec.ts (เฉพาะ describe ของ AC-426 + สรุป)
+  AC-426 ไฟล์ (S3) และ CDN: R2 สอง bucket (กฎ 17)
+    ✓ ชื่อ env ทุกตัวที่ infra-modules.ts อ่าน (S3_* + KYC_S3_*) อยู่ในหัวข้อและ .env.example (1 ms)
+    ✓ provider r2-file (identifier จากโค้ด) ไม่ใช้ file-s3
+    ✓ bucket private: ห้ามเปิด r2.dev, custom domain และ public access
+    ✓ CORS ของ bucket private: origin ของ admin (https, ไม่ใช่ *), method PUT อย่างเดียว, header content-type — สำหรับ import CSV ผ่าน presigned (1 ms)
+    ✓ token ของ R2: จำกัดเฉพาะ bucket, เลือก token เดียวสองสิทธิ์หรือแยก
+    ✓ dev: ลิงก์ export CSV ของ file-local ได้ 404 — เปิดไฟล์จาก private-uploads/; prod image USER node ต้องตั้ง S3
+    ✓ ไม่มีค่าที่ดูเหมือน account id/key จริง (hex ≥ 32 ตัว)
+  AC-426 reverse proxy และ Cloudflare (ADR-052 D2, กฎ 15, 16)
+    ✓ เพดาน body ที่ reverse proxy: backend 1 MB ยกเว้น route อัปโหลดเอกสาร 14 MB; storefront 1 MB ยกเว้นหน้าสมัคร/โปรไฟล์ 11 MB
+    ✓ ห้าม CDN/reverse proxy ทับ Cache-Control ของ /_next/static/* (immutable)
+    ✓ storefront หลัง Cloudflare แบบ Proxied + origin รับเฉพาะ Cloudflare (Tunnel หรือ allowlist IP) ไม่งั้นปลอม CF-Connecting-IP ได้
+  AC-426 Go-live checklist ของ KYC (กฎ 16, 17)
+    ✓ ข้อ bucket private เปิดจาก URL สาธารณะไม่ได้ + check:go-live (S3_BUCKET) (1 ms)
+    ✓ ข้อเพดาน body ของ reverse proxy และ cache ของ /_next/static
+    ✓ ข้อยิงตรงที่ origin ของ storefront ไม่ได้ (CF-Connecting-IP)
+  AC-426 runbook bump @geothai/core (กฎ 23)
+    ✓ pin เวอร์ชันเดียวกันสอง app ใน PR เดียว + compare-dataset.py (KYC-11) + NOTICE (1 ms)
+    ✓ SQL หา profile ที่ address_manual = false แบบไม่ดึง PII (รายงาน affiliate id เท่านั้น) + isValidThaiAddress
+    ✓ NOTICE ระบุ dataVersion ของ @geothai/core ที่ติดตั้งอยู่
+  AC-426 webhook ของ Xendit ต้องเป็นโดเมนจริง
+    ✓ หัวข้อ Xendit dashboard: test mode ปฏิเสธ trycloudflare/ngrok — ใช้ named tunnel (1 ms)
+Tests:       56 passed, 56 total
+
+## pnpm --filter backend test:unit
+Test Suites: 181 passed, 181 total
+Tests:       3751 passed, 3751 total
+
+## pnpm lint && pnpm typecheck
+exit 0
+
+## รอบแก้ review #910 (POST /admin/uploads 10 MB + ADR-052 ภาคผนวก, NOTICE เทียบ pin, dataVersion ผ่าน import())
+### jest src/__tests__/xendit-ops-docs.unit.spec.ts (TEST_TYPE=unit แบบ test:unit)
+  AC-426 ไฟล์ (S3) และ CDN: R2 สอง bucket (กฎ 17)
+    ✓ ชื่อ env ทุกตัวที่ infra-modules.ts อ่าน (S3_* + KYC_S3_*) อยู่ในหัวข้อและ .env.example (1 ms)
+    ✓ provider r2-file (identifier จากโค้ด) ไม่ใช้ file-s3 (1 ms)
+    ✓ bucket private: ห้ามเปิด r2.dev, custom domain และ public access
+    ✓ CORS ของ bucket private: origin ของ admin (https, ไม่ใช่ *), method PUT อย่างเดียว, header content-type — สำหรับ import CSV ผ่าน presigned
+    ✓ token ของ R2: จำกัดเฉพาะ bucket, เลือก token เดียวสองสิทธิ์หรือแยก
+    ✓ dev: ลิงก์ export CSV ของ file-local ได้ 404 — เปิดไฟล์จาก private-uploads/; prod image USER node ต้องตั้ง S3
+    ✓ ไม่มีค่าที่ดูเหมือน account id/key จริง (hex ≥ 32 ตัว)
+  AC-426 reverse proxy และ Cloudflare (ADR-052 D2, กฎ 15, 16)
+    ✓ เพดาน body ที่ reverse proxy: backend 1 MB ยกเว้น route อัปโหลดเอกสาร 14 MB; storefront 1 MB ยกเว้นหน้าสมัคร/โปรไฟล์ 11 MB (1 ms)
+    ✓ ห้าม CDN/reverse proxy ทับ Cache-Control ของ /_next/static/* (immutable)
+    ✓ storefront หลัง Cloudflare แบบ Proxied + origin รับเฉพาะ Cloudflare (Tunnel หรือ allowlist IP) ไม่งั้นปลอม CF-Connecting-IP ได้
+  AC-426 Go-live checklist ของ KYC (กฎ 16, 17)
+    ✓ ข้อ bucket private เปิดจาก URL สาธารณะไม่ได้ + check:go-live (S3_BUCKET) (1 ms)
+    ✓ ข้อเพดาน body ของ reverse proxy และ cache ของ /_next/static
+    ✓ ข้อยิงตรงที่ origin ของ storefront ไม่ได้ (CF-Connecting-IP)
+  AC-426 runbook bump @geothai/core (กฎ 23)
+    ✓ pin เวอร์ชันเดียวกันสอง app ใน PR เดียว + compare-dataset.py (KYC-11) + NOTICE
+    ✓ SQL หา profile ที่ address_manual = false แบบไม่ดึง PII (รายงาน affiliate id เท่านั้น) + isValidThaiAddress
+    ✓ NOTICE ระบุเวอร์ชันที่ pin และ dataVersion ของ @geothai/core ที่ติดตั้งอยู่ (15 ms)
+  AC-426 webhook ของ Xendit ต้องเป็นโดเมนจริง
+    ✓ หัวข้อ Xendit dashboard: test mode ปฏิเสธ trycloudflare/ngrok — ใช้ named tunnel
+Tests:       56 passed, 56 total
+
+### pnpm --filter backend test:unit
+Test Suites: 181 passed, 181 total
+Tests:       3751 passed, 3751 total
+
+### pnpm lint && pnpm typecheck
+exit 0

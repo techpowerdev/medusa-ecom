@@ -97,14 +97,14 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | XP-N18 | ตัดปลายทางถอน PromptPay ฝั่ง admin drawer + portal + e2e (กฎ 41, AC-427 — ประตู) | XP-N17 | ✓ | ☑ |
 | KYC-1 | `@geothai/core` ใน backend: wrapper async (`match()`) ตรวจที่อยู่ + `toStoredArea` — spec 13, AC-417 | ADR-053, PR spec 13 | — | ☑ |
 | KYC-2 | model `AffiliatePayeeProfile` (บัญชี/ที่อยู่ไทย/`tax_id`/terms ip-UA/การตรวจ) + validator + `getPayeeMissing` + redact — AC-418 | ADR-051, KYC-1 | — | ☑ |
-| KYC-3 | สมัครด้วย body ใหม่ (ยังรับ body เดิม) + `GET/POST /affiliate/me/payee` + lock + รีเซ็ตการตรวจ + สิทธิ์ `pending` — AC-419 | KYC-2 | — | ☐ |
+| KYC-3 | สมัครด้วย body ใหม่ (ยังรับ body เดิม) + `GET/POST /affiliate/me/payee` + lock + รีเซ็ตการตรวจ + สิทธิ์ `pending` — AC-419 | KYC-2 | — | ☑ |
 | KYC-4a | File Module provider `r2-file` (R2 public/private ตาม access) + `@aws-sdk/*` — ยังไม่ลงทะเบียน — AC-434 | ADR-052 (∥ KYC-2/3) | — | ☑ |
 | KYC-4c | config ตาม env (`r2-file` แทน `file-s3` / dev `file-local`) + guard + `docker-worker-mode` — AC-434, AC-420 | KYC-4a | — | ☑ |
 | KYC-4b | route อัปโหลดเอกสาร + stream admin — AC-420 | KYC-3, KYC-4c | — | ☐ |
 | KYC-5a | **(เงิน)** ทางถอนอ่านบัญชี/ความครบจาก profile + ชื่อ/ที่อยู่ไทยไป Xendit + mock บังคับ address + helper integration — AC-421 | KYC-3 | — | ☐ |
 | KYC-5b | integration ที่เหลือที่ตั้ง `payout_info` → helper (stack กับ 5a) — AC-421 | KYC-5a | — | ☐ |
 | KYC-5c | e2e helper profile + `xp-8b`/`xp-9` (stack กับ 5a) — AC-431 | KYC-5a | — | ☐ |
-| KYC-6a | storefront: shadcn `command` + ค้นที่อยู่ใน browser (lazy + prefetch) + component ที่อยู่/บัญชี — AC-432 | ADR-053, KYC-1 (∥ KYC-2..5) | — | ☐ |
+| KYC-6a | storefront: shadcn `command` + ค้นที่อยู่ใน browser (lazy + prefetch) + component ที่อยู่/บัญชี — AC-432 | ADR-053, KYC-1 (∥ KYC-2..5) | — | ☑ |
 | KYC-6b | หน้า `/affiliate/register` ทุกช่อง + LINE + หน้า terms — AC-422, 423, 435 | KYC-3, KYC-6a | ✓ | ☐ |
 | KYC-6b2 | ปิดช่วงเปลี่ยนผ่าน: ย้าย test สมัครไป body ใหม่ แล้วปฏิเสธ `{ name, code }` — AC-430 | KYC-6b | — | ☐ |
 | KYC-6c1 | หน้าโปรไฟล์แก้ข้อมูล + อัปเอกสาร (สมัคร/โปรไฟล์) + body limit Next + สถานะการตรวจ — AC-428 | KYC-6b, KYC-4b, KYC-5a | ✓ | ☐ |
@@ -112,7 +112,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-7a | admin drawer "Payee profile" อ่านอย่างเดียว (เลขบัญชีเต็ม, เอกสาร) — AC-424 | KYC-4b | ✓ | ☐ |
 | KYC-7b1 | backend verify/reject + `expected_updated_at` + helper verify ผ่าน API — AC-425 | KYC-5c, KYC-7a | — | ☐ |
 | KYC-7b2 | admin UI Verify/Reject + สถานะใน portal — AC-429 | KYC-7b1, KYC-6c1 | ✓ | ☐ |
-| KYC-8 | `production.md`: R2 สอง bucket (private ปิด public) + CORS + env + เพดาน body + cache `/_next/static` + runbook bump ที่อยู่ + go-live — AC-426 | KYC-4c | — | ☐ |
+| KYC-8 | `production.md`: R2 สอง bucket (private ปิด public) + CORS + env + เพดาน body + cache `/_next/static` + runbook bump ที่อยู่ + go-live — AC-426 | KYC-4c | — | ☑ |
 | KYC-10a | ลบ `payout_info` ฝั่ง admin UI (drawer เดิม, i18n, test/e2e ที่อ้าง) — AC-433 | KYC-7a, KYC-6b2 | ✓ | ☐ |
 | KYC-10b | ลบ `payout_info` ฝั่ง backend (migration, validator, `has_payout_info` จาก profile, static allowlist) — AC-433 | KYC-10a, KYC-5b, KYC-5c | — | ☐ |
 | KYC-11 | (backlog) script เทียบ dataset ที่อยู่ + runbook — ทำตอน bump `@geothai/core` ครั้งแรก | KYC-1, KYC-8 | — | ☐ |

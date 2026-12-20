@@ -1,0 +1,70 @@
+# KYC-6a (spec 13 AC-432) — storefront: shadcn command + ค้นที่อยู่ใน browser (@geothai/core 5.0.1) + PayeeAddressFields/PayeeBankFields (2026-12-20, feat/KYC-6a-payee-fields)
+
+## Red 1 — test ก่อนมีโค้ด (สาเหตุ: ไม่มี module ./index, ./payee-address, ./index ของ payee-fields)
+    FAIL  src/lib/thai-address/search.test.ts — Failed to resolve import "./index"
+    FAIL  src/lib/thai-address/schema.test.ts (ภายหลังย้ายเป็น src/lib/forms/payee-address.test.ts) — Failed to resolve import "./schema"
+    FAIL  src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx — Failed to resolve import "./index"
+    FAIL  src/modules/affiliate/components/payee-fields/payee-bank-fields.test.tsx — Failed to resolve import "./index"
+    Test Files  4 failed (4) · Tests  no tests
+
+## Red 2 — mutation หลัง green (ยืนยันว่า test จับ regression จริง แล้วคืนโค้ด)
+    ไม่ตัดคำนำหน้าคำค้น (QUERY_PREFIXES = []) + 4 ช่องที่อยู่ไม่ readOnly ในโหมดเลือก:
+     × คำนำหน้าของคำค้นถูกตัด: "ต.หนองบัว" = "หนองบัว", "ตำบล หนองบัว" = "หนองบัว", "เขตบางรัก" = "บางรัก"
+     × NFC + ตัดคำนำหน้าที่ต้นแต่ละคำ + ช่องว่างซ้ำ
+     × เลือกรายการ → 4 ช่องอ่านอย่างเดียวมีค่า (toStoredArea: ไม่มี "เขต"), ส่งได้ manual = false; ปุ่มล้าง → ว่าง
+     × โหมด manual → 4 ช่องแก้ได้ + ข้อความแอดมินตรวจ, ค่าที่ส่ง manual = true; เลือกจากรายการภายหลัง → manual = false
+    Tests  4 failed | 28 passed (32)
+
+## Red 3 — guard เดิมของ storefront (playwright --project=unit) ก่อนแก้ให้ตรงกติกา
+    sfui-19-button-size AC-55: payee-address-fields.tsx size="sm" ×3 + className font-normal → ใช้ size default
+    sfui-21-consistency AC-71 (1): affiliate-payee-address-load-error บน div text-destructive → ใช้ FieldError
+    core-84-gb-affiliate-codes AC-181 c (vitest): `.test(text)` ใน lib/thai-address/index.ts → เปลี่ยนชื่อตัวแปร
+
+## Green — Vitest ของ task (pnpm --filter storefront exec vitest run --reporter=verbose src/lib/thai-address src/lib/forms/payee-address.test.ts src/modules/affiliate/components/payee-fields)
+ ✓ src/lib/forms/payee-address.test.ts > payeeAddressSchema > เลือกจากรายการครบ → ผ่าน, trim ที่อยู่, manual = false
+ ✓ src/lib/forms/payee-address.test.ts > payeeAddressSchema > ค่าจาก FormData ("true"/"false") แปลงเป็น boolean
+ ✓ src/lib/forms/payee-address.test.ts > payeeAddressSchema > ยังไม่ได้เลือก (4 ช่องว่าง) → error เดียวที่ subdistrict (แสดงใต้ช่องค้นหา ไม่ใช่ทีละช่อง)
+ ✓ src/lib/forms/payee-address.test.ts > payeeAddressSchema > เลือกไม่ครบ (ขาดรหัส) → error เดียวที่ subdistrict
+ ✓ src/lib/forms/payee-address.test.ts > payeeAddressSchema > ที่อยู่ว่าง/เกิน 255 code point → error ที่ address_line
+ ✓ src/lib/forms/payee-address.test.ts > payeeAddressSchema > โหมดกรอกเอง: ทุกช่องบังคับแยกช่อง + รหัส 5 หลัก, ผ่านแล้ว manual = true (trim + NFC)
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > "10200" → "พระบรมมหาราชวัง › พระนคร › กรุงเทพมหานคร › 10200" อยู่ในกลุ่มอันดับต้น (รหัสตรงทั้งหมดมาก่อน)
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > "บางรัก กรุงเทพ" — ทุกคำต้องตรง (AND ข้ามช่อง): ทุกผลเป็นกรุงเทพมหานคร และมี "บางรัก" ในช่องใดช่องหนึ่ง
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > "หนองบัว 40" — ทุกผลมี "40" ในรหัสและมี "หนองบัว"
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > คำนำหน้าของคำค้นถูกตัด: "ต.หนองบัว" = "หนองบัว", "ตำบล หนองบัว" = "หนองบัว", "เขตบางรัก" = "บางรัก"
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > เริ่มค้นเมื่อมีตัวเลข ≥ 1 หรืออักษรไทย ≥ 2: "ก" → [], "" → [], "1" → มีผล
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > คืนไม่เกิน 20 รายการ
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > ตำบลที่มีหลายรหัสไปรษณีย์ = หนึ่งรายการต่อรหัส (สวนจิตรลดา 10300/10303)
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > "จ.ป.ร." → พบตำบล "จ.ป.ร." และค่าที่เลือกคือ "จ.ป.ร." (ไม่ถูกตัด)
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > ค่า 4 ช่องของทุกผล = toStoredArea(row) — กรุงเทพฯ ไม่มี "เขต" นำหน้าอำเภอ
+ ✓ src/lib/thai-address/search.test.ts > searchThaiAddress (กฎ 15) > อันดับ: ตำบลขึ้นต้น > อำเภอขึ้นต้น > จังหวัดขึ้นต้น > มีคำอยู่ข้างใน
+ ✓ src/lib/thai-address/search.test.ts > normalizeAddressQuery (กฎ 15b) > NFC + ตัดคำนำหน้าที่ต้นแต่ละคำ + ช่องว่างซ้ำ
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > มีตารางกรณีร่วมกับ backend
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: อำเภอในกรุงเทพฯ ตัด "เขต" ที่ต้นชื่อ
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: ตัดเฉพาะ "เขต" ที่ต้นชื่อ ไม่ตัดอักษรเดียวกันข้างใน
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: ตำบล "จ.ป.ร." คงเดิม (ไม่ตัดคำนำหน้าแบบกว้าง)
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: ต่างจังหวัดคง name_th ตรงตัว (อำเภอเมือง)
+ ✓ src/lib/thai-address/search.test.ts > toStoredArea (กฎ 4, 15g) > ตารางกรณีร่วม: (สังเคราะห์) อำเภอนอกกรุงเทพฯ ที่ขึ้นต้นด้วย "เขต" ไม่ถูกตัด
+ ✓ src/lib/thai-address/search.test.ts > การโหลด (กฎ 15 การโหลด, ADR-053 D4) > preload สองครั้ง + ค้นระหว่างโหลด → loader ถูกเรียกครั้งเดียว (promise เดียว)
+ ✓ src/lib/thai-address/search.test.ts > การโหลด (กฎ 15 การโหลด, ADR-053 D4) > โหลดล้มไม่ cache — เรียกครั้งถัดไป loader ถูกเรียกใหม่
+ ✓ src/lib/thai-address/search.test.ts > static (AC-432) > ไฟล์ใน src ที่อ้าง @geothai/core มีแค่ wrapper และเป็น import() แบบ dynamic; ไม่มีที่อ้าง @geothai/core/abolished
+ ✓ src/lib/thai-address/search.test.ts > static (AC-432) > pin @geothai/core ตรงตัวและเท่ากับ backend (กฎ 23a); cmdk 1.1.1 ตาม ADR-053 D5
+ ✓ src/modules/affiliate/components/payee-fields/payee-bank-fields.test.tsx > PayeeBankFields > มีช่องชื่อบัญชี/ธนาคาร/เลขที่บัญชี (label ไทย) และ FormData ใช้ชื่อแบบจุดของก้อน bank
+ ✓ src/modules/affiliate/components/payee-fields/payee-bank-fields.test.tsx > PayeeBankFields > ยังไม่เลือกธนาคาร → trigger แสดงข้อความชวนเลือก (ไทย)
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > ก่อน focus ไม่มีการ import; focus → loading แล้วหายเมื่อโหลดเสร็จ
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > preloadThaiAddress() สองครั้ง + focus ระหว่างโหลด → loader ถูกเรียกครั้งเดียว
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > import ล้ม → load-error + ลิงก์ manual ยังใช้ได้; ปุ่มลองใหม่เรียก loader อีกครั้ง
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > โหลดล้มแล้วกด "ไม่พบที่อยู่ของฉัน" → 4 ช่องแก้ได้
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > เลือกรายการ → 4 ช่องอ่านอย่างเดียวมีค่า (toStoredArea: ไม่มี "เขต"), ส่งได้ manual = false; ปุ่มล้าง → ว่าง
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > "จ.ป.ร." → ค่าที่เลือกคือ "จ.ป.ร." (ไม่ถูกตัด)
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > ไม่ได้เลือก → error ใต้ช่องค้นหา `affiliate-payee-address-error` และไม่ส่ง
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > โหมด manual → 4 ช่องแก้ได้ + ข้อความแอดมินตรวจ, ค่าที่ส่ง manual = true; เลือกจากรายการภายหลัง → manual = false
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > โหมด manual ไม่ครบ → error ใต้ช่องที่ขาด
+ Test Files  4 passed (4)
+      Tests  38 passed (38)
+
+## Regression ในเครื่อง
+    pnpm --filter storefront test:unit                 → Test Files 236 passed · Tests 3361 passed (รวมไฟล์ใหม่ของ task)
+    pnpm --filter storefront test:e2e:unit             → 377 passed (static guard: shadcn-ui.json มี command.tsx ตรงผล CLI, รายการไฟล์ฟอร์ม, ปุ่ม, error)
+    pnpm dlx shadcn@4.23.1 add command --dry-run --diff → "src/components/ui/command.tsx (skip) No changes."
+    pnpm lint && pnpm typecheck                         → exit 0 / exit 0
+    next build (storefront, env จำลอง)                  → สำเร็จ; ไม่มี chunk ใน .next/static/chunks ที่มีข้อมูลที่อยู่ (component ยังไม่ถูกใส่ในหน้าใด — KYC-6b)

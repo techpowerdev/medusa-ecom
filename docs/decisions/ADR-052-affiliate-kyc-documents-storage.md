@@ -93,3 +93,11 @@
 - production ต้องมี R2 bucket private + CORS (สำหรับ import CSV) + token ก่อน go-live; ขั้นตอนใน `production.md` (KYC-8)
 - ข้อห้าม CDN เสิร์ฟ key `affiliate-kyc-` ของฉบับแรกไม่จำเป็นแล้ว (เอกสารไม่อยู่ใน bucket public)
 - storefront `next.config` เพิ่มเพดาน body 11 MB (กันที่ reverse proxy ตาม D2)
+
+## ภาคผนวก (2026-12-20, KYC-8 review #910) — ข้อยกเว้นเพดาน body ของ `POST /admin/uploads`
+- D2 ข้อความเสี่ยง (1) เขียนว่า reverse proxy หน้า backend จำกัด 1 MB "ทุก path ยกเว้น `/affiliate/me/payee/documents/*`" — ถ้าทำตามตรงตัว แอดมินอัปรูปสินค้าเกิน 1 MB ไม่ได้
+  เพราะ `POST /admin/uploads` ของ Medusa (multipart, `multer` memoryStorage ไม่มีเพดานของตัวเอง) รับไฟล์รูปทั้งก้อนผ่าน backend (`access: "public"` → bucket public)
+- **เพิ่มข้อยกเว้น: `POST /admin/uploads` แบบ path ตรงตัว เพดาน 10 MB** (session หลักกำหนด — owner เปลี่ยนค่าได้ภายหลังโดยแก้ `production.md`)
+  เหตุผล: route นี้ authorize ของ admin ก่อน แล้ว multer จึงอ่าน body (ต่างจาก route อัปโหลดเอกสารที่ body ถูก parse ก่อน authenticate) — request ที่ไม่มี session ของแอดมินถูกปฏิเสธก่อนอ่าน body
+- **ไม่ใช่** `/admin/uploads/*`: `/admin/uploads/presigned-urls` (import CSV ขอ URL — JSON เล็ก) และ path ย่อยอื่นยังเพดาน 1 MB
+- ตัวอย่าง config (nginx `location = /admin/uploads`) และข้อตรวจ go-live อยู่ใน `production.md` หัวข้อ "Reverse proxy และ Cloudflare (spec 13)" (KYC-8)
