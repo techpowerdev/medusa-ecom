@@ -11,7 +11,7 @@ import {
   type LineLinkFailure,
 } from "../src/lib/util/line-link"
 
-import { createActiveAffiliate } from "./support/affiliate"
+import { affiliateRegisterBody, createActiveAffiliate } from "./support/affiliate"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   callsNamed,
@@ -57,7 +57,7 @@ async function createLineOnlyAffiliate(request: APIRequestContext) {
   expect(auth.status(), "แลก id_token ของ verify จำลองได้").toBe(200)
   const created = await request.post(`${BACKEND_URL}/affiliate/register`, {
     headers: { authorization: `Bearer ${(await auth.json()).token}` },
-    data: { name: "แอฟ LINE 8b", code: `e2e-l8b-${Date.now().toString(36)}${crypto.randomInt(1e6)}` },
+    data: await affiliateRegisterBody(request, `e2e-l8b-${Date.now().toString(36)}${crypto.randomInt(1e6)}`, { firstName: "แอฟ", lastName: "ไลน์" }),
   })
   expect(created.status(), "สมัคร affiliate จาก identity LINE").toBe(200)
   const again = await request.post(`${BACKEND_URL}/auth/affiliate/line`, { data: { id_token: idToken } })

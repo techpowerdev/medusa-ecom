@@ -14,6 +14,7 @@ import seedThailand from "../../src/scripts/seed"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import affiliateAttributionHandler from "../../src/subscribers/affiliate-attribution"
+import { registerBody } from "../helpers/affiliate-payee"
 
 // secret ของ token มาจาก env เท่านั้น (medusa-config → module option) — ตั้งก่อน runner โหลด config
 process.env.AFFILIATE_TOKEN_SECRET = "af3-integration-secret"
@@ -218,7 +219,7 @@ medusaIntegrationTestRunner({
       const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } })
       const { data: created } = await api.post(
         "/affiliate/register",
-        { name: "af24", code: "af24" },
+        registerBody("af24"),
         bearer(registered.token)
       )
       await affiliates.updateAffiliates({ id: created.affiliate.id, status: "active" })

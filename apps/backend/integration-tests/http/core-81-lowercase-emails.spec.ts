@@ -5,6 +5,7 @@ import { registerCustomer } from "../helpers/customer"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import lowercaseEmailsScript, { lowercaseEmails } from "../../src/scripts/lowercase-emails"
+import { registerBody } from "../helpers/affiliate-payee"
 
 jest.setTimeout(120 * 1000)
 
@@ -87,7 +88,7 @@ medusaIntegrationTestRunner({
         const { data } = await api.post("/auth/affiliate/emailpass/register", { email: "ann@example.com", password: PASSWORD })
         await api.post(
           "/affiliate/register",
-          { name: "Ann", code: "ann-core81" },
+          registerBody("ann-core81"),
           { headers: { authorization: `Bearer ${data.token}` } }
         )
         await setIdentityEmail("ann@example.com", "Ann@Example.COM")

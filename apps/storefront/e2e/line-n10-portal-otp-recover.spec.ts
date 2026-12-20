@@ -2,6 +2,7 @@ import crypto from "node:crypto"
 
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 
+import { affiliateRegisterBody } from "./support/affiliate"
 import { fillPayeeRegisterFields } from "./support/affiliate-register-form"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { installLiffStub, newLineUser, waitLineOtp } from "./support/line"
@@ -13,8 +14,8 @@ import { jwtCookie } from "./support/session"
 // แทนข้อความ error (develop: line-complete-code-input-error / affiliate-line-complete-error)
 // stub LIFF + verify จำลองแบบ line-8a-portal.spec.ts; pending cookie + OTP อ่านแบบ line-n8-otp-confirm-recover.spec.ts
 // title ของ step/ข้อความ expect ไม่มี token/OTP/อีเมล (spec 07 กฎ 30d4)
-// KYC-6b1 (spec 13 AC-444): ขั้นสมัครเป็นฟอร์มช่องผู้รับเงินชุดเดียวกับหน้าสมัคร — การยิง `/affiliate/register` ตรงด้วย body เดิม `{ name, code }`
-// (จำลอง response หาย) คงไว้จน KYC-6b2 (spec 13 กฎ 18a)
+// KYC-6b1 (spec 13 AC-444): ขั้นสมัครเป็นฟอร์มช่องผู้รับเงินชุดเดียวกับหน้าสมัคร; KYC-6b2 (กฎ 18c): การยิง `/affiliate/register` ตรง
+// (จำลอง response หาย) ส่ง body ใหม่ (`affiliateRegisterBody`)
 test.use({ evidenceTarget: { feature: "line-login", taskId: "LINE-N10" } })
 
 const AFFILIATE_JWT = "_affiliate_jwt"
@@ -51,7 +52,8 @@ test.describe("AC-369: portal กู้ต่อเมื่อยืนยั�
       const admin = await adminHeaders(request)
       const email = uniqueEmail()
       const code = uniqueCode()
-      const name = "แอฟ กู้ต่อ"
+      const [firstName, lastName] = ["แอฟ", "กู้ต่อ"]
+      const name = `${firstName} ${lastName}`
       await installLiffStub(context, { inClient: false, idToken: newLineUser().idToken, login: "success" })
 
       await step("(a) LINE ใหม่ไม่มีอีเมล → หน้า LINE ของ portal → affiliate-line-complete-form ขั้นอีเมล", async () => {
@@ -103,7 +105,7 @@ test.describe("AC-369: portal กู้ต่อเมื่อยืนยั�
         expect(pending, "อ่าน pending token ใหม่ได้").toBeTruthy()
         const res = await request.post(`${BACKEND_URL}/affiliate/register`, {
           headers: { authorization: `Bearer ${pending}` },
-          data: { name, code },
+          data: await affiliateRegisterBody(request, code, { firstName, lastName }),
         })
         expect(res.status(), "register ตรงสำเร็จ").toBe(200)
       })

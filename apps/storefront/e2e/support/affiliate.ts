@@ -2,13 +2,58 @@ import { APIRequestContext } from "@playwright/test"
 import crypto from "node:crypto"
 import { Client } from "pg"
 
+import { randomTaxId } from "./affiliate-register-form"
 import { BACKEND_URL, expect } from "./fixtures"
-import { Headers } from "./medusa"
+import { Headers, adminHeaders, publishableKey } from "./medusa"
+
+let termsVersion: Promise<string> | undefined
+
+/** version ปัจจุบันของข้อตกลง affiliate (`GET /store/affiliate/terms-version` — spec 13 กฎ 16) อ่านครั้งเดียวต่อ worker */
+export function affiliateTermsVersion(request: APIRequestContext): Promise<string> {
+  termsVersion ??= (async () => {
+    const pk = await publishableKey(request, await adminHeaders(request))
+    const res = await request.get(`${BACKEND_URL}/store/affiliate/terms-version`, { headers: { "x-publishable-api-key": pk } })
+    expect(res.status(), "GET terms-version").toBe(200)
+    return ((await res.json()) as { terms_version: string }).terms_version
+  })()
+  return termsVersion
+}
+
+/**
+ * KYC-6b2 (spec 13 กฎ 18c, AC-430): body ของ `POST /affiliate/register` ครบทุกช่อง — body เดิม `{ name, code }` ถูกปิดแล้ว
+ * ข้อมูลปลอมทั้งหมด (กฎ 13): เลขผู้เสียภาษีสุ่มที่ผ่าน check digit, เลขบัญชีสุ่ม, อีเมลติดต่อสังเคราะห์;
+ * `affiliate.name` = `<firstName> <lastName>` (ห้ามมีตัวเลข — กฎ 2)
+ */
+export async function affiliateRegisterBody(
+  request: APIRequestContext,
+  code: string,
+  { firstName = "ทดสอบ", lastName = "อีทูอี" }: { firstName?: string; lastName?: string } = {}
+) {
+  return {
+    code,
+    first_name: firstName,
+    last_name: lastName,
+    tax_id: randomTaxId(),
+    phone: "0812345678",
+    contact_email: `contact-${code}@example.com`,
+    address: {
+      address_line: "99/1 ซอยทดสอบ",
+      subdistrict: "พระบรมมหาราชวัง",
+      district: "พระนคร",
+      province: "กรุงเทพมหานคร",
+      postal_code: "10200",
+    },
+    bank: { bank_code: "TH_KKB", account_number: `9${crypto.randomInt(1e8, 1e9)}`, account_name: `${firstName} ${lastName}` },
+    accept_terms_version: await affiliateTermsVersion(request),
+  }
+}
 
 /**
  * สมัคร affiliate (actor `affiliate`) แล้วให้ admin อนุมัติเป็น active (spec 05 กฎ 7) — คืน id, code และ email/password (login portal)
  * `email` ไม่ระบุ = `<code>@example.com` (AF-18 ระบุเองเพื่อได้อีเมลยาวคงที่); `name` ไม่ระบุ = `E2E <prefix>`
  * (AF-19 ระบุเองเพื่อได้ชื่อละตินยาวคงที่); `code` ไม่ระบุ = `<prefix>-<suffix สุ่ม>` (AF-20 ระบุเองเพื่อได้รหัสยาว 32 ตัวคงที่)
+ * KYC-6b2: สมัครด้วย body ใหม่ (`affiliateRegisterBody`) — ชื่อที่ e2e เดิมใช้มีตัวเลข (กฎ 2 ของ spec 13 ห้ามในชื่อ-นามสกุล)
+ * จึงตั้ง `affiliate.name` = `name` ใน DB หลังสมัคร (ข้อมูลทดสอบเท่านั้น — CI ตั้ง DATABASE_URL แบบ `insertApprovedEntry`)
  */
 export async function createActiveAffiliate(
   request: APIRequestContext,
@@ -28,16 +73,27 @@ export async function createActiveAffiliate(
   expect(reg.status(), "affiliate auth register").toBe(200)
   const created = await request.post(`${BACKEND_URL}/affiliate/register`, {
     headers: { authorization: `Bearer ${(await reg.json()).token}` },
-    data: { name, code },
+    data: await affiliateRegisterBody(request, code),
   })
   expect(created.status(), "affiliate register").toBe(200)
   const { affiliate } = await created.json()
+  await setAffiliateName(affiliate.id, name)
   const approved = await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${affiliate.id}`, {
     headers: admin,
     data: { status: "active" },
   })
   expect(approved.status(), "admin approve affiliate").toBe(200)
   return { id: affiliate.id, code, email, password }
+}
+
+async function setAffiliateName(affiliateId: string, name: string) {
+  const db = new Client({ connectionString: process.env.DATABASE_URL })
+  await db.connect()
+  try {
+    await db.query(`update affiliate set name = $1 where id = $2`, [name, affiliateId])
+  } finally {
+    await db.end()
+  }
 }
 
 /**

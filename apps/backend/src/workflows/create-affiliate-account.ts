@@ -8,11 +8,8 @@ import { setAuthAppMetadataKeyStep } from "./steps/auth-app-metadata-key"
 import { LOCK_TIMEOUT_SECONDS, LOCK_TTL_SECONDS } from "./link-auth-identity"
 import { createPayeeProfileStep, type PayeeBody, validatePayeeRegistrationStep } from "./affiliate/payee-profile"
 
-// spec 13 กฎ 18a (KYC-3 → KYC-6b2): body เดิม `{ name, code }` (ไม่มี profile) หรือ body ใหม่ `{ code, payee }` (name คำนวณจากชื่อ-นามสกุล)
-export type CreateAffiliateAccountInput = {
-  authIdentityId: string
-  code: string
-} & ({ name: string; payee?: undefined } | { name?: undefined; payee: PayeeBody })
+// spec 13 กฎ 18: `{ code, payee }` — name คำนวณจากชื่อ-นามสกุล (body เดิม `{ name, code }` ปิดใน KYC-6b2 — กฎ 18c)
+export type CreateAffiliateAccountInput = { authIdentityId: string; code: string; payee: PayeeBody }
 
 // spec 11 กฎ 21a (LINE-N4): อ่าน identity ใต้ lock — ยิงพร้อมกันด้วย token เดียวกัน สายที่สองเห็น key ของสายแรก
 export const validateAffiliateKeyUnsetStep = createStep(
@@ -53,7 +50,7 @@ export const createAffiliateAccountWorkflow = createWorkflow(
 
     const affiliateData = transform({ input, email, payee }, ({ input, email, payee }) => ({
       email,
-      name: payee ? `${payee.first_name} ${payee.last_name}` : (input.name as string),
+      name: `${payee!.first_name} ${payee!.last_name}`,
       code: input.code,
     }))
     const affiliate = createAffiliateStep(affiliateData)

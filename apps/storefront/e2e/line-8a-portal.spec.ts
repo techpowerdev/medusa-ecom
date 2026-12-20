@@ -7,7 +7,7 @@ import { AFFILIATE_RESERVED_CODE_MESSAGE } from "../src/lib/util/affiliate-regis
 import { GENERIC_ERROR_MESSAGE } from "../src/lib/util/error-message"
 import { AFFILIATE_LINE_LOGIN_MESSAGES, LINE_LOGIN_MESSAGES } from "../src/lib/util/line-login-messages"
 
-import { createActiveAffiliate } from "./support/affiliate"
+import { affiliateRegisterBody, affiliateTermsVersion, createActiveAffiliate } from "./support/affiliate"
 import { fillPayeeRegisterFields } from "./support/affiliate-register-form"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
@@ -28,8 +28,8 @@ import { expectThai } from "./support/thai-text"
 
 // LINE-8a: spec 11 AC-340 (กฎ 13c, 16, 20b), AC-344 (กฎ 12), AC-351 (กฎ 20c), AC-355 ส่วน portal (กฎ 15)
 // KYC-6b1: spec 13 AC-444 — ฟอร์มสมัครด้วย LINE ใช้ช่องผู้รับเงินชุดเดียวกับหน้าสมัคร ชื่อ/นามสกุลว่างเริ่มต้น (ไม่ prefill ชื่อ LINE)
-// และส่ง body ใหม่ของ `POST /affiliate/register`; ข้อ "admin API GET …/payee" ของ AC-444: route ของแอดมินมาใน KYC-7a (#923 ยังไม่ merge)
-// → ตรวจแถว `affiliate_payee_profile` ใน DB แบบเดียวกับ kyc-6b (CI ตั้ง DATABASE_URL)
+// และส่ง body ใหม่ของ `POST /affiliate/register`; ข้อ "admin API GET …/payee" ของ AC-444 ตรวจผ่าน `GET /admin/affiliate/affiliates/:id/payee` (KYC-6b2)
+// KYC-6b2 (spec 13 กฎ 18c): affiliate ที่สร้างผ่าน API สมัครด้วย body ใหม่ (`affiliateRegisterBody`)
 // รันกับ build ที่ตั้ง NEXT_PUBLIC_LINE_LOGIN_ENABLED=true + NEXT_PUBLIC_LIFF_STUB=true และ backend ที่ชี้ LINE_API_BASE_URL ไป verify จำลอง (ci.yml)
 // หา element ด้วย data-testid; ข้อความ expect/title ของ step ไม่มี id_token/อีเมล/OTP (กฎ 30d4 spec 07)
 test.use({ evidenceTarget: { feature: "line-login", taskId: "LINE-8a" } })
@@ -56,10 +56,11 @@ async function createLineAffiliate(request: APIRequestContext, tag: string) {
   const user = lineUser("แอฟฟิลิเอต LINE", email)
   const auth = await request.post(`${BACKEND_URL}/auth/affiliate/line`, { data: { id_token: user.idToken } })
   expect(auth.status(), "แลก id_token ของ verify จำลองได้").toBe(200)
-  const name = `แอฟ LINE ${tag}`
+  const [firstName, lastName] = ["แอฟ", "ไลน์"]
+  const name = `${firstName} ${lastName}`
   const created = await request.post(`${BACKEND_URL}/affiliate/register`, {
     headers: { authorization: `Bearer ${(await auth.json()).token}` },
-    data: { name, code: uniqueCode(tag) },
+    data: await affiliateRegisterBody(request, uniqueCode(tag), { firstName, lastName }),
   })
   expect(created.status(), "สมัคร affiliate จาก identity LINE").toBe(200)
   return { ...user, email, affiliateName: name }
@@ -126,21 +127,22 @@ async function trackCompleteActions(page: Page) {
   return bodies
 }
 
-/** request ที่ storefront (server) ส่งไป `POST /affiliate/register` มองไม่เห็นจาก browser → ตรวจผลที่ DB: แถว profile ของ affiliate ที่ code นี้ */
-async function payeeProfileOf(code: string): Promise<{ first_name: string; bank_code: string; terms_version: string } | null> {
-  const db = new Client({ connectionString: process.env.DATABASE_URL })
-  await db.connect()
-  try {
-    const { rows } = await db.query(
-      `select p.first_name, p.bank_code, p.terms_version
-         from affiliate_payee_profile p join affiliate a on a.id = p.affiliate_id
-        where a.code = $1 and p.deleted_at is null`,
-      [code]
-    )
-    return rows[0] ?? null
-  } finally {
-    await db.end()
-  }
+/**
+ * request ที่ storefront (server) ส่งไป `POST /affiliate/register` มองไม่เห็นจาก browser → ตรวจผลผ่าน admin API (`GET /admin/affiliate/affiliates/:id/payee`
+ * ของ KYC-7a — รูปเดียวกับ `profileOf` ของ kyc-6b): `q` ค้น code (searchable) แล้วเลือกตัวที่ตรงตัว; ไม่มีแถว → null
+ */
+async function payeeProfileOf(
+  request: APIRequestContext,
+  code: string
+): Promise<{ first_name: string; bank: { bank_code: string }; terms_version: string } | null> {
+  const headers = await adminHeaders(request)
+  const list = await request.get(`${BACKEND_URL}/admin/affiliate/affiliates`, { headers, params: { q: code, limit: 200 } })
+  expect(list.status(), "admin ค้น affiliate").toBe(200)
+  const affiliate = ((await list.json()) as { affiliates: { id: string; code: string }[] }).affiliates.find((a) => a.code === code)
+  expect(affiliate, "พบ affiliate ที่สมัคร").toBeTruthy()
+  const res = await request.get(`${BACKEND_URL}/admin/affiliate/affiliates/${affiliate!.id}/payee`, { headers })
+  expect(res.status(), "admin GET payee").toBe(200)
+  return (await res.json()).payee
 }
 
 const portalLineLogin = (page: Page, path = "") => page.goto(`/${CC}/affiliate/line${path}?intent=login`)
@@ -149,6 +151,7 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
   test("LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อว่าง ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending + body ใหม่", async ({
     page,
     context,
+    request,
     step,
     evidence,
   }) => {
@@ -189,7 +192,7 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
       await evidence("02-portal-pending")
     })
 
-    await step("AC-444: FormData ของ action เป็นชุดใหม่ (ไม่มี name, ไม่มีไฟล์) และ backend มีแถว profile (body ใหม่ — body เดิมไม่สร้างแถว)", async () => {
+    await step("AC-444: FormData ของ action เป็นชุดใหม่ (ไม่มี name, ไม่มีไฟล์) และ admin API GET …/payee เห็น profile", async () => {
       expect(actions.length, "จำนวน request ของ server action สมัคร").toBe(2)
       // React เข้ารหัส FormData ของ action เป็น multipart ชื่อ part `_<n>_<name>`
       const parts = [...actions[1].matchAll(/name="_\d+_([^"]+)"/g)].map((m) => m[1])
@@ -198,10 +201,10 @@ test.describe("AC-340: portal ด้วย LINE — สมัคร/ล็อก
       )
       expect(parts).not.toContain("name")
       expect(actions[1]).not.toContain("filename=")
-      const row = await payeeProfileOf(code)
+      const row = await payeeProfileOf(request, code)
       expect(row, "มีแถว profile").not.toBeNull()
-      expect(row).toMatchObject({ first_name: "ทดสอบ", bank_code: "TH_KKB" })
-      expect(row!.terms_version, "terms_version").not.toBe("")
+      expect(row).toMatchObject({ first_name: "ทดสอบ", bank: { bank_code: "TH_KKB" } })
+      expect(row!.terms_version, "terms_version = GET /store/affiliate/terms-version").toBe(await affiliateTermsVersion(request))
     })
   })
 

@@ -125,7 +125,7 @@ type PortalList = { count: number; limit: number; offset: number }
 export type AffiliateAuthState = {
   error?: string
   fieldErrors?: FieldErrorMap
-  values?: Partial<Record<"name" | "code" | "email", string>>
+  values?: Partial<Record<"email", string>>
 } | null
 
 const text = (formData: FormData, name: string) => {

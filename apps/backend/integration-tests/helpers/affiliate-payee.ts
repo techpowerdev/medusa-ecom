@@ -41,6 +41,12 @@ export const payeeBody = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
+/**
+ * spec 13 กฎ 18c (KYC-6b2): body สมัคร `POST /affiliate/register` ที่ผ่านทุกกฎ (body เดิม `{ name, code }` ถูกปิดแล้ว)
+ * `affiliate.name` = "ทดสอบ ระบบ" เว้นแต่ทับ `first_name`/`last_name` (ห้ามมีตัวเลข — กฎ 2)
+ */
+export const registerBody = (code: string, overrides: Record<string, unknown> = {}) => ({ code, ...payeeBody(overrides) })
+
 // ---------------------------------------------------------------------------
 // spec 13 KYC-5a (AC-421): profile ครบ + เอกสารปลอม + verified สำหรับเตรียมการถอน — แทนการตั้ง `payout_info`
 // เอกสารเป็นแถว DB ล้วน (file id ปลอม ไม่มีไฟล์จริง — ไม่รอ KYC-4b); verified ตั้งใน DB ตรงจนกว่า KYC-7b1 (route verify ของแอดมิน)

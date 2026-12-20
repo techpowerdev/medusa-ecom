@@ -2,6 +2,7 @@ import { APIRequestContext, Locator, Page } from "@playwright/test"
 import crypto from "node:crypto"
 
 import { ADMIN_UI_OPTIONS, ADMIN_UI_OPTIONS_TH, adminText, closeRowMenu, loginAdmin, rowAction } from "./support/admin"
+import { affiliateRegisterBody } from "./support/affiliate"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { THAI } from "./support/thai-text"
 
@@ -27,7 +28,7 @@ async function createPendingAffiliate(request: APIRequestContext) {
   expect(reg.status(), "affiliate auth register").toBe(200)
   const created = await request.post(`${BACKEND_URL}/affiliate/register`, {
     headers: { authorization: `Bearer ${(await reg.json()).token}` },
-    data: { name: "E2E AI18N-4", code },
+    data: await affiliateRegisterBody(request, code),
   })
   expect(created.status(), "affiliate register").toBe(200)
   const { affiliate } = await created.json()
