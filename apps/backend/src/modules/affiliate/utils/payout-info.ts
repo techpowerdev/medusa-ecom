@@ -56,6 +56,55 @@ export const isXenditPayoutReady = (info: unknown): boolean => {
   return isAccountNumberOfType(account_type, account_number)
 }
 
+/**
+ * spec 12 กฎ 42 (spec 13 KYC-5a): field ของ `affiliate_payee_profile` ที่ทางถอนอ่าน — บัญชีปลายทาง (กฎ 5) + ชื่อ/ที่อยู่ผู้รับ (spec 13 กฎ 9)
+ * รับค่าจาก DB ที่อาจถูกแก้ตรง จึงเป็น string กว้าง
+ */
+export type PayeePayoutSource = {
+  first_name?: string | null
+  last_name?: string | null
+  address_line?: string | null
+  subdistrict?: string | null
+  district?: string | null
+  province?: string | null
+  postal_code?: string | null
+  bank_code: string | null
+  bank_account_number: string | null
+  bank_account_name: string | null
+}
+
+/** กฎ 42a: ก้อนบัญชีของ profile ในรูปที่ isXenditPayoutReady/snapshot ใช้ — ไม่มีแถว → null */
+export const payeeBankOf = (profile: PayeePayoutSource | null | undefined) =>
+  profile
+    ? {
+        account_type: "BANK_ACCOUNT" as const,
+        bank_code: profile.bank_code,
+        account_number: profile.bank_account_number as string,
+        account_name: profile.bank_account_name as string,
+      }
+    : null
+
+/**
+ * กฎ 8, 42b + spec 13 กฎ 9: snapshot `destination` จาก profile ที่พร้อมแล้ว (spec 13 กฎ 8 — ผู้เรียกตรวจก่อน) = บัญชี + `recipient`
+ * ที่อยู่เก็บตามที่ profile เก็บ (street_line_2 = ตำบล/แขวง, city = อำเภอ/เขต) — คำนำหน้าเติมใน toXenditPayoutRequest ที่เดียว (spec 13 กฎ 10)
+ */
+export const toPayeeDestination = (profile: PayeePayoutSource): XenditPayoutDestination => ({
+  ...payeeBankOf(profile)!,
+  recipient: {
+    type: "INDIVIDUAL",
+    given_name: profile.first_name ?? "",
+    surname: profile.last_name ?? "",
+    address: {
+      street_line_1: profile.address_line ?? "",
+      street_line_2: profile.subdistrict ?? null,
+      city: profile.district ?? "",
+      province_state: profile.province ?? "",
+      postal_code: profile.postal_code ?? "",
+      country: "TH",
+    },
+  },
+})
+
 export type MaskedPayoutDestination = {
   /** snapshot ใน DB อาจเป็นชนิดที่ถูกตัดแล้ว (PromptPay ก่อน XP-N17 — กฎ 41g) จึงไม่จำกัดเป็น XenditAccountType */
   account_type: string
@@ -64,7 +113,7 @@ export type MaskedPayoutDestination = {
   account_name: string
 }
 
-/** กฎ 17 + หัวข้อ API: admin เห็น destination เหลือ 4 ตัวท้ายเท่านั้น */
+/** กฎ 17 + หัวข้อ API: admin เห็น destination เหลือ 4 ตัวท้ายเท่านั้น — ไม่มี `recipient` (ชื่อ/ที่อยู่ดูที่ route admin payee — spec 13 กฎ 13) */
 export const maskPayoutDestination = (
   destination: XenditPayoutDestination | null | undefined
 ): MaskedPayoutDestination | null => {

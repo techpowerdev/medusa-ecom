@@ -21,7 +21,8 @@ const payoutBody = (referenceId: string, accountNumber = "1234567890", amount: u
     given_name: "Ann",
     surname: "Tester",
     relationship: "CUSTOMER",
-    address: { country: "TH" },
+    // spec 13 กฎ 21 (KYC-5a): Xendit จริงบังคับ city + street_line_1 (XP-11 probe 2026-12-20)
+    address: { street_line_1: "99/1 Test Village", city: "Phra Nakhon", country: "TH" },
     account_details: {
       currency: "THB",
       account_country: "TH",
@@ -59,6 +60,9 @@ const REQUIRED_PATHS = [
   "payout_details.destination_amount",
   "source_of_fund",
   "purpose_code",
+  // spec 13 กฎ 21: ที่อยู่ผู้รับ (ผล probe Xendit v3 จริง)
+  "recipient.address.city",
+  "recipient.address.street_line_1",
   // conditional: INDIVIDUAL ต้องมี given_name + surname
   "recipient.given_name",
   "recipient.surname",
@@ -254,6 +258,37 @@ describe("tools/xendit-mock (AC-375)", () => {
     expect(JSON.stringify(res.body)).not.toContain("Ann Tester")
     expect(res.body.errors).toEqual(expect.arrayContaining([expect.any(String)]))
     expect((await mock.stats()).payouts).toBe(0)
+  })
+
+  // spec 13 AC-421 (KYC-5a, กฎ 21): errors เป็น array ของ string ที่มีชื่อ path (รูปแบบ XP-N16 #897) ไม่มีค่าที่ส่ง
+  it.each([
+    ["ไม่มี city", "recipient.address.city", undefined],
+    ["city ว่าง", "recipient.address.city", ""],
+    ["ไม่มี street_line_1", "recipient.address.street_line_1", undefined],
+  ])("AC-421 %s → 400 API_VALIDATION_ERROR + errors (string) ระบุ path และไม่บันทึก", async (_case, path, value) => {
+    const res = await create("v-address", mutate(path, value))
+    expect(res.status).toBe(400)
+    expect(res.body.error_code).toBe("API_VALIDATION_ERROR")
+    expect(Array.isArray(res.body.errors)).toBe(true)
+    expect(res.body.errors.every((e: unknown) => typeof e === "string")).toBe(true)
+    expect(res.body.errors.some((e: string) => e.includes(path))).toBe(true)
+    expect(JSON.stringify(res.body)).not.toContain("Test Village")
+    expect((await mock.stats()).payouts).toBe(0)
+  })
+
+  it("AC-421 ที่อยู่ไทยครบ (city + street_line_1) → 2xx", async () => {
+    const body = payoutBody("v-thai") as Json
+    body.recipient.address = {
+      street_line_1: "99/1 หมู่บ้านทดสอบ",
+      street_line_2: "แขวงพระบรมมหาราชวัง",
+      city: "เขตพระนคร",
+      province_state: "กรุงเทพมหานคร",
+      postal_code: "10200",
+      country: "TH",
+    }
+    const res = await create("v-thai", body)
+    expect(res.status).toBe(200)
+    expect(res.body.status).toBe("ACCEPTED")
   })
 
   it.each(INVALID_CASES)("%s → 400 API_VALIDATION_ERROR และไม่บันทึก", async (_case, body) => {

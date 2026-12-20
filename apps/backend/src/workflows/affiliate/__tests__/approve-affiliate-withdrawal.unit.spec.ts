@@ -4,23 +4,34 @@ import { sendOpsAlert } from "../../../lib/ops-alert"
 import { AFFILIATE_MODULE } from "../../../modules/affiliate"
 import { XENDIT_PAYOUT_MODULE } from "../../../modules/xendit-payout"
 import { XenditPayoutError } from "../../../modules/xendit-payout/errors"
-import { payoutPaidLockKey, sendXenditPayout, toPayoutDestination, validateApprovableWithdrawal } from "../approve-affiliate-withdrawal"
+import { AFFILIATE_TERMS_VERSION } from "../../../modules/affiliate/utils/payee-profile"
+import { toPayeeDestination } from "../../../modules/affiliate/utils/payout-info"
+import { payoutPaidLockKey, sendXenditPayout, validateApprovableWithdrawal } from "../approve-affiliate-withdrawal"
 
 jest.mock("../../../lib/ops-alert", () => ({ sendOpsAlert: jest.fn() }))
 
-// spec 12 XP-5a กฎ 8: snapshot ปลายทางจาก payout_info — เฉพาะ key ที่ request ของ Xendit ใช้
-describe("toPayoutDestination", () => {
-  it("ไม่มี account_type = BANK_ACCOUNT, เก็บ bank_code และไม่เก็บ bank_name", () => {
-    expect(
-      toPayoutDestination({
-        bank_name: "Kasikornbank",
-        bank_code: "TH_KKB",
-        account_number: "1234567890",
-        account_name: "Somchai Test",
-      })
-    ).toEqual({ account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: "1234567890", account_name: "Somchai Test" })
-  })
-})
+/** profile ครบ + verified (spec 13 กฎ 7–8) — ค่าปลอมทั้งหมด */
+const PROFILE = {
+  account_type: "individual",
+  first_name: "สมชาย",
+  last_name: "ใจดี",
+  tax_id: "1101700230708",
+  phone: "+66812345678",
+  contact_email: "payee@example.com",
+  terms_version: AFFILIATE_TERMS_VERSION,
+  terms_accepted_at: new Date("2026-12-20T00:00:00Z"),
+  address_line: "99/1 หมู่บ้านทดสอบ",
+  subdistrict: "พระบรมมหาราชวัง",
+  district: "พระนคร",
+  province: "กรุงเทพมหานคร",
+  postal_code: "10200",
+  bank_code: "TH_KKB",
+  bank_account_number: "1234567890",
+  bank_account_name: "นาย สมชาย ใจดี",
+  id_card_file_id: "kyc-fake-id-card",
+  bank_book_file_id: "kyc-fake-bank-book",
+  verification_status: "verified",
+}
 
 describe("payoutPaidLockKey", () => {
   it("key เดียวกับ mark-paid/cancel (spec 05 กฎ 25)", () => {
@@ -126,12 +137,20 @@ describe("sendXenditPayout แขนง 409", () => {
   })
 })
 
-// XP-N14 (AC-412, กฎ 37d) → XP-N17 (AC-427, กฎ 41c, 41g): เพดานยอดสุทธิค่าเดียว 700,000 ไม่ว่าปลายทางเป็นอะไร;
-// payout_info PromptPay (ข้อมูลก่อน XP-N17) = ไม่พร้อมโอน
-describe("validateApprovableWithdrawal (validateApprovableStep) เพดานยอดสุทธิ", () => {
-  const BANK = { account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_number: "1234567890", account_name: "Somchai Test" }
-  const PROMPTPAY = { bank_name: "PromptPay", account_type: "MOBILE_NO", account_number: "0812345678", account_name: "Somchai Test" }
-  const service = { retrieveAffiliatePayout: jest.fn(), retrieveAffiliate: jest.fn() }
+// XP-N14 (AC-412, กฎ 37d) → XP-N17 (AC-427, กฎ 41c, 41g): เพดานยอดสุทธิค่าเดียว 700,000 ไม่ว่าปลายทางเป็นอะไร
+// spec 13 AC-421 (KYC-5a, กฎ 8–9; spec 12 กฎ 42): ความพร้อม + ปลายทางที่ snapshot อ่านจาก profile (ไม่ใช่ payout_info)
+describe("validateApprovableWithdrawal (validateApprovableStep)", () => {
+  // snapshot ธนาคารรูปตั้งแต่ KYC-5a (มี recipient — spec 13 กฎ 9)
+  const RECIPIENT = toPayeeDestination(PROFILE).recipient!
+  const BANK = {
+    account_type: "BANK_ACCOUNT",
+    bank_code: "TH_KKB",
+    account_number: "1234567890",
+    account_name: "Somchai Test",
+    recipient: RECIPIENT,
+  }
+  const PROMPTPAY = { account_type: "MOBILE_NO", account_number: "0812345678", account_name: "Somchai Test" }
+  const service = { retrieveAffiliatePayout: jest.fn(), retrieveAffiliate: jest.fn(), listAffiliatePayeeProfiles: jest.fn() }
   const container = {
     hasRegistration: jest.fn(() => true),
     resolve: jest.fn((key: string) => (key === AFFILIATE_MODULE ? service : undefined)),
@@ -146,25 +165,28 @@ describe("validateApprovableWithdrawal (validateApprovableStep) เพดาน�
     destination,
   })
   const run = () => validateApprovableWithdrawal({ id: "affpay_1", approved_by: "user_1" }, { container })
+  const withProfile = (profile: Record<string, unknown> | null) =>
+    service.listAffiliatePayeeProfiles.mockResolvedValue(profile ? [profile] : [])
 
-  beforeEach(() => jest.clearAllMocks())
+  beforeEach(() => {
+    jest.clearAllMocks()
+    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active" })
+    withProfile(PROFILE)
+  })
 
   it("destination ธนาคาร + net 700000.01 → throw AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM", async () => {
     service.retrieveAffiliatePayout.mockResolvedValue(payout("700000.01", BANK))
-    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active", payout_info: BANK })
     await expect(run()).rejects.toMatchObject({ code: "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM" })
   })
 
-  it("destination ธนาคาร + net 700000 → ผ่าน (ไม่ snapshot ใหม่)", async () => {
+  it("destination มีแล้ว + net 700000 → ผ่าน ไม่ snapshot ใหม่ และไม่ตรวจ profile (spec 13 กฎ 8)", async () => {
     service.retrieveAffiliatePayout.mockResolvedValue(payout("700000", BANK))
-    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active", payout_info: BANK })
+    withProfile({ ...PROFILE, verification_status: "pending_review" })
     await expect(run()).resolves.toMatchObject({ output: { destination: null } })
   })
 
   it("AC-427 destination PromptPay เดิม (กฎ 41g) + net 700000.01 → throw AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (ไม่มีเพดาน 2,000,000 แล้ว)", async () => {
-    const { bank_name: _bankName, ...legacy } = PROMPTPAY
-    service.retrieveAffiliatePayout.mockResolvedValue(payout("700000.01", legacy))
-    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active", payout_info: BANK })
+    service.retrieveAffiliatePayout.mockResolvedValue(payout("700000.01", PROMPTPAY))
     await expect(run()).rejects.toMatchObject({ code: "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM" })
   })
 
@@ -172,9 +194,7 @@ describe("validateApprovableWithdrawal (validateApprovableStep) เพดาน�
   it.each([["MOBILE_NO"], ["NATIONAL_ID"], [undefined]])(
     "AC-427 destination account_type %s (snapshot เดิม — กฎ 41g) ยอดในเพดาน → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน",
     async (accountType) => {
-      const { bank_name: _bankName, ...legacy } = PROMPTPAY
-      service.retrieveAffiliatePayout.mockResolvedValue(payout("100", { ...legacy, account_type: accountType }))
-      service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active", payout_info: BANK })
+      service.retrieveAffiliatePayout.mockResolvedValue(payout("100", { ...PROMPTPAY, account_type: accountType }))
       await expect(run()).rejects.toMatchObject({
         type: "invalid_data",
         code: "XENDIT_PAYOUT_REJECTED",
@@ -183,22 +203,84 @@ describe("validateApprovableWithdrawal (validateApprovableStep) เพดาน�
     }
   )
 
-  it("ไม่มี destination: payout_info ธนาคาร + net 700000.01 → throw; payout_info PromptPay (DB ตรง) → AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
-    service.retrieveAffiliatePayout.mockResolvedValue(payout("700000.01", null))
-    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active", payout_info: BANK })
-    await expect(run()).rejects.toMatchObject({ code: "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM" })
+  // review #915 nit 1 (บทเรียน #813): snapshot ธนาคารที่ toXenditPayoutRequest ปฏิเสธ (spec 13 กฎ 10) ตรวจใต้ lock ก่อน mark processing
+  // ด้วย code/ข้อความเดียวกับ snapshot PromptPay เดิม (XENDIT_PAYOUT_REJECTED invalid_request) — ไม่เขียนแล้วค่อย compensate
+  it.each([
+    ["ไม่มี recipient (snapshot ก่อน KYC-5a)", { recipient: undefined }],
+    ["recipient.type ไม่ใช่ INDIVIDUAL", { recipient: { ...RECIPIENT, type: "BUSINESS" } }],
+    ["address.city ว่าง", { recipient: { ...RECIPIENT, address: { ...RECIPIENT.address, city: " " } } }],
+    ["address.street_line_1 ว่าง", { recipient: { ...RECIPIENT, address: { ...RECIPIENT.address, street_line_1: "" } } }],
+    ["given_name ว่าง", { recipient: { ...RECIPIENT, given_name: "" } }],
+  ])("AC-421 destination ธนาคาร %s → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile", async (_label, patch) => {
+    service.retrieveAffiliatePayout.mockResolvedValue(payout("100", { ...BANK, ...patch }))
+    await expect(run()).rejects.toMatchObject({
+      type: "invalid_data",
+      code: "XENDIT_PAYOUT_REJECTED",
+      message: "Xendit rejected the payout: invalid_request",
+    })
+    expect(service.listAffiliatePayeeProfiles).not.toHaveBeenCalled()
+  })
 
+  // review #917 (KYC-N1): bank_code ที่ routingOf ของ toXenditPayoutRequest ปฏิเสธ ตรวจใต้ lock ก่อน mark processing เช่นเดียวกับ recipient
+  it.each([
+    ["bank_code ไม่อยู่ในรายการ", { bank_code: "TH_NOPE" }],
+    ["bank_code null", { bank_code: null }],
+  ])("destination ธนาคาร %s → throw XENDIT_PAYOUT_REJECTED invalid_request ก่อนเขียน ไม่อ่าน profile", async (_label, patch) => {
+    service.retrieveAffiliatePayout.mockResolvedValue(payout("100", { ...BANK, ...patch }))
+    await expect(run()).rejects.toMatchObject({
+      type: "invalid_data",
+      code: "XENDIT_PAYOUT_REJECTED",
+      message: "Xendit rejected the payout: invalid_request",
+    })
+    expect(service.listAffiliatePayeeProfiles).not.toHaveBeenCalled()
+  })
+
+  // review #917: error ที่ไม่ใช่ XenditPayoutError (bug/ข้อมูลผิดรูป) ไม่ถูกกลืนเป็น invalid_request — throw ต่อ
+  it("ตรวจ snapshot แล้วเจอ error ชนิดอื่น → throw error นั้นต่อ (ไม่แปลงเป็น XENDIT_PAYOUT_REJECTED)", async () => {
+    const destination = { ...BANK }
+    Object.defineProperty(destination, "recipient", {
+      enumerable: true,
+      get() {
+        throw new TypeError("unexpected snapshot read")
+      },
+    })
+    service.retrieveAffiliatePayout.mockResolvedValue(payout("100", destination))
+    await expect(run()).rejects.toThrow(TypeError)
+  })
+
+  it("AC-421 ไม่มี destination + profile ครบ verified → snapshot = บัญชีจาก profile + recipient (กฎ 9)", async () => {
+    service.retrieveAffiliatePayout.mockResolvedValue(payout("515", null))
+    const res = await run()
+    expect(res.output.destination).toEqual(toPayeeDestination(PROFILE))
+    expect(res.output.destination).toEqual(
+      expect.objectContaining({ account_number: "1234567890", recipient: expect.objectContaining({ given_name: "สมชาย" }) })
+    )
+    expect(service.listAffiliatePayeeProfiles).toHaveBeenCalledWith({ affiliate_id: "aff_1" }, expect.anything())
+  })
+
+  it.each([
+    ["profile pending_review", { ...PROFILE, verification_status: "pending_review" }],
+    ["profile ขาดเอกสาร", { ...PROFILE, bank_book_file_id: null }],
+    ["profile bank_code ถูกถอด (แก้ DB ตรง)", { ...PROFILE, bank_code: "TH_NOPE" }],
+    ["ไม่มีแถว profile", null],
+  ])("AC-421 ไม่มี destination + %s → AFFILIATE_PAYOUT_INFO_REQUIRED", async (_label, profile) => {
     service.retrieveAffiliatePayout.mockResolvedValue(payout("100", null))
-    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active", payout_info: PROMPTPAY })
+    withProfile(profile)
     await expect(run()).rejects.toMatchObject({ code: "AFFILIATE_PAYOUT_INFO_REQUIRED" })
+  })
+
+  it("ไม่มี destination: profile พร้อม + net 700000.01 → throw ABOVE_MAXIMUM", async () => {
+    service.retrieveAffiliatePayout.mockResolvedValue(payout("700000.01", null))
+    await expect(run()).rejects.toMatchObject({ code: "AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM" })
   })
 
   it("ตรวจหลัง AFFILIATE_NOT_ACTIVE และ AFFILIATE_PAYOUT_INFO_REQUIRED", async () => {
     service.retrieveAffiliatePayout.mockResolvedValue(payout("700000.01", null))
-    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "suspended", payout_info: BANK })
+    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "suspended" })
     await expect(run()).rejects.toMatchObject({ code: "AFFILIATE_NOT_ACTIVE" })
 
-    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active", payout_info: { account_number: "1" } })
+    service.retrieveAffiliate.mockResolvedValue({ id: "aff_1", status: "active" })
+    withProfile({ ...PROFILE, verification_status: "rejected" })
     await expect(run()).rejects.toMatchObject({ code: "AFFILIATE_PAYOUT_INFO_REQUIRED" })
   })
 })

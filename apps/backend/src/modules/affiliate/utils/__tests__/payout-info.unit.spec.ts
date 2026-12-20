@@ -4,6 +4,8 @@ import {
   isXenditPayoutReady,
   maskPayoutDestination,
   PAYOUT_ACCOUNT_NAME_MAX,
+  payeeBankOf,
+  toPayeeDestination,
 } from "../payout-info"
 
 const bank = { bank_name: "กสิกรไทย", account_name: "Ann A.", account_number: "1234567890", bank_code: "TH_KKB" }
@@ -92,5 +94,63 @@ describe("maskPayoutDestination", () => {
   it("returns null for an empty destination", () => {
     expect(maskPayoutDestination(null)).toBeNull()
     expect(maskPayoutDestination(undefined)).toBeNull()
+  })
+})
+
+// spec 13 AC-421 (KYC-5a, กฎ 5, 9; spec 12 กฎ 42): บัญชีปลายทางอ่านจาก profile — เงื่อนไขบัญชีเดิม (กฎ 7/41) + snapshot มี recipient
+describe("บัญชีจาก profile (spec 12 กฎ 42)", () => {
+  const profile = {
+    account_type: "individual",
+    first_name: "สมชาย",
+    last_name: "ใจดี",
+    address_line: "99/1 หมู่บ้านทดสอบ",
+    subdistrict: "พระบรมมหาราชวัง",
+    district: "พระนคร",
+    province: "กรุงเทพมหานคร",
+    postal_code: "10200",
+    bank_code: "TH_KKB",
+    bank_account_number: "1234567890",
+    bank_account_name: "นาย สมชาย ใจดี",
+  }
+
+  it("payeeBankOf → ก้อนบัญชีที่ isXenditPayoutReady ตรวจได้; ไม่มีแถว → null", () => {
+    expect(payeeBankOf(profile)).toEqual({
+      account_type: "BANK_ACCOUNT",
+      bank_code: "TH_KKB",
+      account_number: "1234567890",
+      account_name: "นาย สมชาย ใจดี",
+    })
+    expect(isXenditPayoutReady(payeeBankOf(profile))).toBe(true)
+    expect(isXenditPayoutReady(payeeBankOf({ ...profile, bank_code: "TH_NOPE" }))).toBe(false)
+    expect(payeeBankOf(null)).toBeNull()
+    expect(payeeBankOf(undefined)).toBeNull()
+  })
+
+  it("toPayeeDestination → บัญชี + recipient (ชื่อ/ที่อยู่ตามที่เก็บ — คำนำหน้าเติมใน toXenditPayoutRequest)", () => {
+    expect(toPayeeDestination(profile)).toEqual({
+      account_type: "BANK_ACCOUNT",
+      bank_code: "TH_KKB",
+      account_number: "1234567890",
+      account_name: "นาย สมชาย ใจดี",
+      recipient: {
+        type: "INDIVIDUAL",
+        given_name: "สมชาย",
+        surname: "ใจดี",
+        address: {
+          street_line_1: "99/1 หมู่บ้านทดสอบ",
+          street_line_2: "พระบรมมหาราชวัง",
+          city: "พระนคร",
+          province_state: "กรุงเทพมหานคร",
+          postal_code: "10200",
+          country: "TH",
+        },
+      },
+    })
+  })
+
+  it("maskPayoutDestination ของ snapshot ที่มี recipient → ไม่มีชื่อ/ที่อยู่ของผู้รับ (spec 12 กฎ 17)", () => {
+    const masked = maskPayoutDestination(toPayeeDestination(profile))
+    expect(masked).toEqual({ account_type: "BANK_ACCOUNT", bank_code: "TH_KKB", account_last4: "7890", account_name: "นาย สมชาย ใจดี" })
+    expect(JSON.stringify(masked)).not.toContain("หมู่บ้านทดสอบ")
   })
 })

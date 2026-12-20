@@ -216,10 +216,10 @@ describe("normalizePayeeProfileInput (กฎ 1–5)", () => {
   })
 
   it("manual: true ข้ามการตรวจกับ dataset แต่เก็บ address_manual = true (กฎ 24)", async () => {
-    const address = { ...ADDRESS, subdistrict: "ตำบลที่ไม่มีในรายการ", manual: true }
+    const address = { ...ADDRESS, subdistrict: "ชุมชนที่ไม่มีในรายการ", manual: true }
     expect(await normalizePayeeProfileInput({ address }, { requireAll: false })).toEqual({
       ...ADDRESS,
-      subdistrict: "ตำบลที่ไม่มีในรายการ",
+      subdistrict: "ชุมชนที่ไม่มีในรายการ",
       address_manual: true,
     })
   })
@@ -227,6 +227,79 @@ describe("normalizePayeeProfileInput (กฎ 1–5)", () => {
   it("manual: true ยังตรวจรูปแบบ (รหัส 4 หลัก → error)", async () => {
     const err = await errorOf(() =>
       normalizePayeeProfileInput({ address: { ...ADDRESS, postal_code: "1020", manual: true } }, { requireAll: false })
+    )
+    expect(err.code).toBe(AFFILIATE_PAYEE_ADDRESS_INVALID)
+  })
+})
+
+// spec 13 AC-445 (KYC-N1, กฎ 27a): ที่อยู่กรอกเอง — ตัดคำนำหน้าเขตปกครอง + ชื่อกรุงเทพฯ เป็นรูปเต็มตอนบันทึก
+describe("normalizePayeeProfileInput ที่อยู่ manual (กฎ 27a)", () => {
+  const manual = (over: Partial<typeof ADDRESS>) =>
+    normalizePayeeProfileInput({ address: { ...ADDRESS, ...over, manual: true } }, { requireAll: false })
+
+  it("ต.หนองบัว / อำเภอเมือง / จ.อุดรธานี → หนองบัว / เมือง / อุดรธานี", async () => {
+    expect(
+      await manual({ subdistrict: "ต.หนองบัว", district: "อำเภอเมือง", province: "จ.อุดรธานี", postal_code: "41000" })
+    ).toEqual({
+      ...ADDRESS,
+      subdistrict: "หนองบัว",
+      district: "เมือง",
+      province: "อุดรธานี",
+      postal_code: "41000",
+      address_manual: true,
+    })
+  })
+
+  it("แขวงบางรัก / เขตบางรัก / กทม. → บางรัก / บางรัก / กรุงเทพมหานคร", async () => {
+    expect(await manual({ subdistrict: "แขวงบางรัก", district: "เขตบางรัก", province: "กทม." })).toEqual(
+      expect.objectContaining({ subdistrict: "บางรัก", district: "บางรัก", province: "กรุงเทพมหานคร" })
+    )
+  })
+
+  it.each([["กรุงเทพฯ"], ["กทม"], ["กรุงเทพ"], ["กรุงเทพมหานคร"], ["จังหวัดกรุงเทพมหานคร"]])(
+    "province %s → กรุงเทพมหานคร",
+    async (province) => {
+      expect((await manual({ province })).province).toBe("กรุงเทพมหานคร")
+    }
+  )
+
+  it("คำนำหน้าตามด้วยช่องว่าง → trim; ตัดครั้งเดียว (ตำบลตำบลX เหลือ ตำบลX)", async () => {
+    expect(await manual({ subdistrict: "ตำบล หนองบัว", district: "อ. เมือง", province: "จังหวัด อุดรธานี" })).toEqual(
+      expect.objectContaining({ subdistrict: "หนองบัว", district: "เมือง", province: "อุดรธานี" })
+    )
+    expect((await manual({ subdistrict: "ตำบลตำบลทดสอบ" })).subdistrict).toBe("ตำบลทดสอบ")
+  })
+
+  it("รูปย่อที่ส่วนที่เหลือมี . ไม่ถูกตัด: subdistrict จ.ป.ร. คงเดิม", async () => {
+    expect((await manual({ subdistrict: "จ.ป.ร.", district: "กระบุรี", province: "ระนอง" })).subdistrict).toBe("จ.ป.ร.")
+    expect((await manual({ subdistrict: "ต.จ.ป.ร." })).subdistrict).toBe("ต.จ.ป.ร.")
+  })
+
+  it.each<[string, Partial<typeof ADDRESS>]>([
+    ["district เขต", { district: "เขต" }],
+    ["subdistrict ต.", { subdistrict: "ต. " }],
+    ["province จังหวัด", { province: "จังหวัด" }],
+  ])("%s (เหลือว่างหลังตัด) → AFFILIATE_PAYEE_ADDRESS_INVALID เหมือนช่องว่าง (session หลักตัดสิน 2026-12-20, review #920)", async (_, over) => {
+    const err = await errorOf(() => manual(over))
+    expect(err.type).toBe(MedusaError.Types.INVALID_DATA)
+    expect(err.code).toBe(AFFILIATE_PAYEE_ADDRESS_INVALID)
+  })
+
+  // review #920: NFC ไม่รวม นิคหิต + สระอา (U+0E4D U+0E32) เป็นสระอำ (U+0E33) — helper แปลงก่อนตัดคำนำหน้า
+  it("สระอำแบบแยก (U+0E4D U+0E32) → ตัดคำนำหน้าได้ และเก็บเป็น U+0E33", async () => {
+    const split = (value: string) => value.replace(/\u0E33/g, "\u0E4D\u0E32")
+    expect(
+      await manual({ subdistrict: split("ตำบลหนองบัว"), district: split("อำเภอเมืองลำพูน"), province: split("ลำพูน"), postal_code: "51000" })
+    ).toEqual(expect.objectContaining({ subdistrict: "หนองบัว", district: "เมืองลำพูน", province: "ลำพูน" }))
+  })
+
+  it("manual false ไม่ถูกตัด (ค่าจากรายการตรวจกับ dataset ตรงตัว — เขตพระนคร ยังผิด)", async () => {
+    expect(await normalizePayeeProfileInput({ address: { ...ADDRESS } }, { requireAll: false })).toEqual({
+      ...ADDRESS,
+      address_manual: false,
+    })
+    const err = await errorOf(() =>
+      normalizePayeeProfileInput({ address: { ...ADDRESS, district: "เขตพระนคร" } }, { requireAll: false })
     )
     expect(err.code).toBe(AFFILIATE_PAYEE_ADDRESS_INVALID)
   })

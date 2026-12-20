@@ -22,8 +22,9 @@ import {
   PAYOUT_NOT_REJECTABLE_MESSAGE,
 } from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
+import { getPayeeMissing, type PayeeMissingCode, type PayeeProfileState } from "../../modules/affiliate/utils/payee-profile"
 import { buildPayout } from "../../modules/affiliate/utils/payout"
-import { isXenditPayoutReady } from "../../modules/affiliate/utils/payout-info"
+import { isXenditPayoutReady, payeeBankOf, type PayeePayoutSource } from "../../modules/affiliate/utils/payout-info"
 import {
   AFFILIATE_SETTING_SCOPE,
   readWithdrawalFee,
@@ -46,16 +47,25 @@ export const withdrawalLockKey = (affiliateId: string) => `affiliate-payout:${af
 
 export type DestinationHint = { label: string; account_last4: string }
 
-/** กฎ 6 (Q-XP-3 = ก), 41d: ชื่อธนาคาร + 4 ตัวท้ายเท่านั้น — payout_info ไม่พร้อม (กฎ 7, 41) → null; ไม่คืนเลขเต็ม/ชื่อบัญชี */
-export const toDestinationHint = (payoutInfo: unknown): DestinationHint | null => {
-  if (!isXenditPayoutReady(payoutInfo)) {
+/**
+ * กฎ 6 (Q-XP-3 = ก), 41d, 42b: ชื่อธนาคาร + 4 ตัวท้ายของบัญชีใน profile — ก้อน bank ไม่พร้อม (กฎ 7, 41) / ไม่มีแถว → null;
+ * ไม่คืนเลขเต็ม/ชื่อบัญชี
+ */
+export const toDestinationHint = (profile: PayeePayoutSource | null | undefined): DestinationHint | null => {
+  const bank = payeeBankOf(profile)
+  if (!bank || !isXenditPayoutReady(bank)) {
     return null
   }
-  const { bank_code, account_number } = payoutInfo as Record<string, string>
   return {
-    label: findXenditThBank(bank_code)!.name_th,
-    account_last4: account_number.slice(-4),
+    label: findXenditThBank(bank.bank_code)!.name_th,
+    account_last4: bank.account_number.slice(-4),
   }
+}
+
+/** spec 12 กฎ 42: profile ของ affiliate (1:1) — ไม่มีแถว (affiliate เดิม) → null */
+export const retrievePayeeProfile = async (service: AffiliateModuleService, affiliateId: string) => {
+  const [profile] = await service.listAffiliatePayeeProfiles({ affiliate_id: affiliateId }, { take: 1 })
+  return (profile as unknown as PayeeProfileState | undefined) ?? null
 }
 
 export type WithdrawalQuote = {
@@ -66,9 +76,12 @@ export type WithdrawalQuote = {
   net_amount: string | null
   currency_code: string
   minimum: string
-  /** กฎ 4, 37b: เพดานยอดสุทธิตามชนิดปลายทางของ payout_info ปัจจุบัน (ไม่พร้อม → ค่าของ BANK_ACCOUNT) — เกินให้แอดมินจ่ายทาง manual */
+  /** กฎ 4, 37b, 41c: เพดานยอดสุทธิค่าเดียว — เกินให้แอดมินจ่ายทาง manual */
   maximum_net: string
+  /** spec 13 กฎ 8: `payee_missing` ว่าง (profile ครบ + verified) */
   payout_ready: boolean
+  /** spec 13 กฎ 7–8: รหัสที่ยังขาดของ profile (ลำดับคงที่) */
+  payee_missing: PayeeMissingCode[]
   destination_hint: DestinationHint | null
   open_payout_id: string | null
   /** ใช้ภายใน (ไม่ส่งให้ portal) */
@@ -110,7 +123,8 @@ export async function quoteWithdrawal(
   const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
 
-  const affiliate = await service.retrieveAffiliate(affiliateId, { select: ["id", "payout_info"] })
+  // spec 12 กฎ 42 (KYC-5a): บัญชี + ความพร้อมอ่านจาก profile ไม่ใช่ payout_info
+  const profile = await retrievePayeeProfile(service, affiliateId)
   const [setting] = await service.listAffiliateSettings(
     { scope: AFFILIATE_SETTING_SCOPE },
     { select: ["withdrawal_fee", "raw_withdrawal_fee"], take: 1 }
@@ -134,7 +148,7 @@ export async function quoteWithdrawal(
       )
     : []
 
-  const ready = isXenditPayoutReady(affiliate.payout_info)
+  const missing = getPayeeMissing(profile)
   return {
     enabled: container.hasRegistration(XENDIT_PAYOUT_MODULE) && fee !== null,
     amount: money(amount),
@@ -143,8 +157,9 @@ export async function quoteWithdrawal(
     currency_code: draft?.currency ?? WITHDRAWAL_CURRENCY,
     minimum: WITHDRAWAL_MINIMUM,
     maximum_net: XENDIT_TH_MAXIMUM_NET,
-    payout_ready: ready,
-    destination_hint: toDestinationHint(affiliate.payout_info),
+    payout_ready: missing.length === 0,
+    payee_missing: missing,
+    destination_hint: toDestinationHint(profile),
     open_payout_id: open?.id ?? null,
     entry_ids,
     period_from: first ? new Date(first.created_at) : now,
@@ -168,6 +183,7 @@ export const validateWithdrawalStep = createStep(
     if (!quote.enabled || quote.fee === null || quote.net_amount === null) {
       throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE)
     }
+    // spec 13 กฎ 8 (KYC-5a): profile ครบ + verified — ตำแหน่งเดียวกับการตรวจ payout_info เดิม (spec 12 กฎ 5, 42b)
     if (!quote.payout_ready) {
       throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE)
     }
@@ -186,7 +202,7 @@ export const validateWithdrawalStep = createStep(
     if (MathBN.lt(quote.amount, WITHDRAWAL_MINIMUM)) {
       throw invalid(AFFILIATE_WITHDRAWAL_BELOW_MINIMUM, `Minimum withdrawal is ${WITHDRAWAL_MINIMUM}`)
     }
-    // กฎ 37c: เพดานของชนิดปลายทางใน payout_info ที่อ่านใต้ lock
+    // กฎ 37c, 41c: เพดานยอดสุทธิ (อ่านใต้ lock)
     if (MathBN.gt(quote.net_amount, quote.maximum_net)) {
       throw invalid(
         AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM,

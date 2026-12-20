@@ -4,6 +4,7 @@ import { createStep, createWorkflow, WorkflowResponse } from "@medusajs/framewor
 import winston from "winston"
 import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
+import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { XENDIT_PAYOUT_MODULE } from "../../src/modules/xendit-payout"
@@ -160,8 +161,9 @@ medusaIntegrationTestRunner({
         name: "ann",
         code: "ann",
         status: "active",
-        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KKB", account_number: "1234567890", account_name: "Ann" },
       })
+      // spec 13 KYC-5b (AC-421; spec 12 กฎ 42): ความพร้อมถอนมาจาก profile ครบ + verified แทน payout_info
+      await createVerifiedPayeeProfile(getContainer(), ann.id)
       await service.createAffiliateCommissionEntries([
         { affiliate_id: ann.id, program_id: "affprog_x", order_id: "o1", line_item_id: "o1_line", amount: 600, currency: "thb", status: "approved" },
       ])
@@ -188,8 +190,9 @@ medusaIntegrationTestRunner({
         name: "ann",
         code: "ann",
         status: "active",
-        payout_info: { bank_name: "Kasikornbank", bank_code: "TH_KKB", account_number: "1234567890", account_name: "Ann" },
       })
+      // spec 13 KYC-5b (AC-421; spec 12 กฎ 42): ความพร้อมถอนมาจาก profile ครบ + verified แทน payout_info
+      await createVerifiedPayeeProfile(getContainer(), ann.id)
       const payout = await service.createAffiliatePayouts({
         affiliate_id: ann.id,
         amount: 600,
