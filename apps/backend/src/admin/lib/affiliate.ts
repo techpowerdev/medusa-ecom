@@ -154,7 +154,11 @@ export const rejectPayout = (id: string, body: { reason?: string }) =>
   sdk.client.fetch<{ payout: Payout }>(`/admin/affiliate/payouts/${id}/reject`, { method: "POST", body })
 
 // AF-12b (กฎ 37b): อนุมัติ/ระงับ affiliate และแก้ข้อมูลรับเงินผ่าน POST /admin/affiliate/affiliates/:id (AF-5)
-export type AdminAffiliate = Affiliate & { payout_info: Record<string, unknown> | null }
+export type AdminAffiliate = Affiliate & {
+  payout_info: Record<string, unknown> | null
+  /** spec 13 KYC-7b2: สถานะการตรวจข้อมูลผู้รับเงิน (รายการชุด field เริ่มต้นเท่านั้น; ไม่มี profile = null) — ป้าย Pending review */
+  payee_verification_status?: PayeeVerificationStatus | null
+}
 
 export const updateAffiliate = (
   id: string,
@@ -230,3 +234,16 @@ export const getAffiliatePayee = (id: string) =>
 /** route stream เอกสาร (KYC-4b, กฎ 14) — เปิดในแท็บใหม่ด้วย cookie session ของแอดมิน (ไม่มี URL ของไฟล์) */
 export const payeeDocumentHref = (id: string, kind: PayeeDocumentKind) =>
   `${backendUrl.replace(/\/+$/, "")}/admin/affiliate/affiliates/${encodeURIComponent(id)}/payee/documents/${kind}`
+
+// spec 13 KYC-7b2 (AC-429, กฎ 20): verify/reject ผ่าน route ของ KYC-7b1 — `expected_updated_at` = `updated_at` ของข้อมูลที่ drawer แสดง (ไม่ตรง → 409)
+export const verifyAffiliatePayee = (id: string, body: { expected_updated_at: string }) =>
+  sdk.client.fetch<AdminPayeeResponse>(`/admin/affiliate/affiliates/${encodeURIComponent(id)}/payee/verify`, {
+    method: "POST",
+    body,
+  })
+
+export const rejectAffiliatePayee = (id: string, body: { expected_updated_at: string; reason: string }) =>
+  sdk.client.fetch<AdminPayeeResponse>(`/admin/affiliate/affiliates/${encodeURIComponent(id)}/payee/reject`, {
+    method: "POST",
+    body,
+  })

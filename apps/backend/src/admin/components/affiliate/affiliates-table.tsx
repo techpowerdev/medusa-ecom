@@ -157,10 +157,18 @@ export const AffiliatesTable = () => {
       columnHelper.accessor("code", { header: t("affiliates.columns.code") }),
       columnHelper.accessor("status", {
         header: t("affiliates.columns.status"),
-        cell: ({ getValue }) => (
-          <Badge size="2xsmall" color={STATUS_COLOR[getValue()]} data-testid="affiliate-status">
-            {t(`affiliates.status.${getValue()}`, { defaultValue: getValue() })}
-          </Badge>
+        cell: ({ getValue, row }) => (
+          <div className="flex items-center gap-x-1">
+            <Badge size="2xsmall" color={STATUS_COLOR[getValue()]} data-testid="affiliate-status">
+              {t(`affiliates.status.${getValue()}`, { defaultValue: getValue() })}
+            </Badge>
+            {/* spec 13 KYC-7b2 (AC-429): ข้อมูลผู้รับเงินรอแอดมินตรวจ — เปิด drawer "Payee profile" เพื่อ Verify/Reject */}
+            {row.original.payee_verification_status === "pending_review" && (
+              <Badge size="2xsmall" color="orange" data-testid="affiliate-payee-pending">
+                {t("payee.verification.pending_review")}
+              </Badge>
+            )}
+          </div>
         ),
       }),
       actionsColumn,
