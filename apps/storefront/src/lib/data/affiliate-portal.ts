@@ -699,7 +699,7 @@ export async function confirmAffiliateLineEmailCode(_state: unknown, formData: F
     // LINE-N10 (กฎ 25a): ยืนยันไปแล้วรอบก่อนแต่ response หาย — กดซ้ำได้ INVALID (OTP ใช้แล้ว — กฎ 7c) หรือ NOT_ALLOWED (identity มีอีเมลแล้ว — กฎ 7a)
     // → กู้ต่อจาก identity ล่าสุด; กู้ไม่ได้ (เช่นรหัสผิดจริง) → ข้อความเดิมของ code นั้น
     if (RECOVERABLE_CONFIRM_CODES.has(lineErrorCode(error))) {
-      await recoverAffiliateLineSignup(authorization, countryCode, destination, "otp_confirm")
+      if (await recoverAffiliateLineSignup(authorization, countryCode, destination, "otp_confirm")) redirect(destination)
     }
     const result = await lineFormError(error, countryCode, "otp_confirm_failed")
     return "fieldErrors" in result ? { state: "invalid", fieldErrors: result.fieldErrors } : { state: "error", error: result.error }
@@ -747,8 +747,12 @@ export async function registerAffiliateWithLine(_state: AffiliateAuthState, form
     const code = lineErrorCode(error)
     // LINE-N10 (กฎ 25b): สมัครไปแล้วแต่ response หาย — กดซ้ำได้ 400 `invalid_data` ไม่มี code ("Request already authenticated…" — กฎ 21a)
     // → กู้ต่อด้วยข้อ (1)/(3) ของกฎ 25c; ไม่เทียบข้อความ (error ของเรา — ADR-028)
+    // LINE-N12 (กฎ 27): กู้สำเร็จไม่ redirect — ทำเหมือนสมัครสำเร็จรอบแรกให้ฟอร์มอัปเอกสารที่เลือกไว้ต่อ (รอบแรกยังไม่ได้อัป)
     if (!code && error instanceof MedusaApiError && error.status === 400 && error.type === "invalid_data") {
-      await recoverAffiliateLineSignup(authorization, countryCode, lineDestination(formData, countryCode), "affiliate_register")
+      if (await recoverAffiliateLineSignup(authorization, countryCode, lineDestination(formData, countryCode), "affiliate_register")) {
+        await markDocumentsPending()
+        return { registered: true }
+      }
     }
     console.warn("LINE signup failed", { reason: "affiliate_register_failed", code: code ?? undefined })
     return { error: code ? LINE_EMAIL_ERROR_MESSAGES[code] : "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว กรุณาเลือกรหัสอื่น" }
@@ -776,22 +780,25 @@ const RECOVERABLE_CONFIRM_CODES = new Set<string | null>(["LINE_EMAIL_VERIFICATI
 
 /**
  * LINE-N10 (spec 11 กฎ 25c): refresh pending token ครั้งเดียว (`POST /auth/token/refresh` โหลด identity ใหม่จาก DB) แล้ว
- * (1) `GET /affiliate/me` ด้วย token ใหม่ 200 → session portal (ลบ pending) → ปลายทาง;
+ * (1) `GET /affiliate/me` ด้วย token ใหม่ 200 → session portal (ลบ pending) → คืน `true` ให้ผู้เรียกไปต่อ
+ *     (ขั้นรหัส: redirect ปลายทาง; ขั้นสมัคร: ขั้นอัปเอกสารแบบสมัครสำเร็จ — กฎ 27);
  * (2) เฉพาะขั้นรหัส: `/affiliate/me` 401 + token ใหม่มีอีเมล → pending ใหม่ → ขั้นชื่อ + รหัสแนะนำ (ไม่ตั้ง session);
- * (3) refresh 401 → `expired`; อื่นๆ → คืนให้ผู้เรียกแสดงผลเดิมของ error ต้นทาง (ไม่วน) — log มีแค่ประเภทเหตุ (กฎ 6)
+ * (3) refresh 401 → `expired`; อื่นๆ → คืน `false` ให้ผู้เรียกแสดงผลเดิมของ error ต้นทาง (ไม่วน) — log มีแค่ประเภทเหตุ (กฎ 6)
  */
 async function recoverAffiliateLineSignup(
   authorization: { authorization: string },
   countryCode: string,
   destination: string,
   step: "otp_confirm" | "affiliate_register"
-): Promise<void> {
-  const failed = (stage: string, status?: unknown) =>
+): Promise<boolean> {
+  const failed = (stage: string, status?: unknown) => {
     console.warn("LINE signup failed", {
       reason: `${step}_recover_failed`,
       step: stage,
       status: typeof status === "number" ? status : undefined,
     })
+    return false
+  }
 
   let fresh: unknown
   try {
@@ -799,7 +806,7 @@ async function recoverAffiliateLineSignup(
   } catch (error) {
     failed("refresh", statusOf(error))
     if (statusOf(error) === 401) await expireLineSignup(countryCode)
-    return
+    return false
   }
   if (typeof fresh !== "string" || !fresh) return failed("refresh")
 
@@ -818,5 +825,5 @@ async function recoverAffiliateLineSignup(
 
   await setSession(fresh)
   console.warn("LINE login", { reason: `${step}_recovered` })
-  redirect(destination)
+  return true
 }
