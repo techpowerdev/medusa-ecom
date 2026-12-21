@@ -9,8 +9,14 @@ import type { BigNumberInput } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
-import { AFFILIATE_PAYOUT_NOT_MANUAL, AFFILIATE_PAYOUT_NOT_MANUAL_MESSAGE } from "../../modules/affiliate/errors"
+import {
+  AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX,
+  AFFILIATE_PAYOUT_INFO_REQUIRED,
+  AFFILIATE_PAYOUT_NOT_MANUAL,
+  AFFILIATE_PAYOUT_NOT_MANUAL_MESSAGE,
+} from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
+import { getPayeeMissing, type PayeeProfileState } from "../../modules/affiliate/utils/payee-profile"
 import { buildPayout } from "../../modules/affiliate/utils/payout"
 
 export type CreateAffiliatePayoutInput = {
@@ -27,6 +33,23 @@ export type MarkAffiliatePayoutPaidInput = {
 }
 
 /**
+ * spec 13 กฎ 25 (KYC-12a): ทาง manual ต้องมี profile ครบ + verified (`missing` ว่าง) — ไม่มี override ของแอดมิน
+ * อ่านอย่างเดียว เรียกใต้ lock `affiliate-payout:<affiliate_id>` ก่อนเขียนใดๆ (บทเรียน #813); message มีเฉพาะรหัส ไม่มีค่าของผู้ใช้
+ */
+const assertPayeeVerified = async (service: AffiliateModuleService, affiliateId: string) => {
+  // อ่านตรงแบบ retrievePayeeProfile (affiliate-withdrawal.ts import ไฟล์นี้ — import กลับจะวนตอนโหลด workflow)
+  const [profile] = await service.listAffiliatePayeeProfiles({ affiliate_id: affiliateId }, { take: 1 })
+  const missing = getPayeeMissing((profile as unknown as PayeeProfileState | undefined) ?? null)
+  if (missing.length) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `${AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX}${missing.join(", ")}`,
+      AFFILIATE_PAYOUT_INFO_REQUIRED
+    )
+  }
+}
+
+/**
  * Q8 / rule 19: approved + reversed entries (reversed only when its source line is approved/paid — owner 2026-10-26)
  * created before period_to that are not in any payout yet
  * (filtered in the DB). Entries left over from an earlier round (net ≤ 0) are picked up here — that is the carry-over.
@@ -36,6 +59,7 @@ export const prepareAffiliatePayoutStep = createStep(
   async (input: CreateAffiliatePayoutInput, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
     await service.retrieveAffiliate(input.affiliate_id, { select: ["id"] })
+    await assertPayeeVerified(service, input.affiliate_id)
 
     const entries = await service.listPayableCommissionEntries({
       affiliate_id: input.affiliate_id,
@@ -99,11 +123,15 @@ export const markAffiliatePayoutEntriesPaidStep = createStep(
   "mark-affiliate-payout-entries-paid",
   async (input: { id: string }, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
-    const payout = await service.retrieveAffiliatePayout(input.id, { select: ["id", "method", "status", "entry_ids"] })
+    const payout = await service.retrieveAffiliatePayout(input.id, {
+      select: ["id", "affiliate_id", "method", "status", "entry_ids"],
+    })
     assertManualPayout(payout)
     if (payout.status !== "draft") {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Payout is already paid")
     }
+    // spec 13 กฎ 25b: ก่อนเขียนใดๆ — affiliate แก้ profile ไม่ได้ระหว่างนี้เพราะ workflow ถือ lock affiliate-payout:<id> (กฎ 25c)
+    await assertPayeeVerified(service, payout.affiliate_id)
 
     const approved = await service.listAffiliateCommissionEntries(
       { id: payout.entry_ids as string[], status: "approved" },
@@ -205,13 +233,19 @@ export const createAffiliatePayoutWorkflow = createWorkflow(
 export const markAffiliatePayoutPaidWorkflow = createWorkflow(
   "mark-affiliate-payout-paid",
   function (input: MarkAffiliatePayoutPaidInput) {
-    const key = transform({ input }, ({ input }) => payoutPaidLockKey(input.id))
-    acquireLockStep({ key, timeout: 5, ttl: 30 })
+    // spec 13 กฎ 25c: ลำดับ lock ตายตัวแบบ cancel (affiliate → payout-paid) ทีละ key เป็น step แยก (บทเรียน LINE-N1)
+    // affiliate key = key ที่การแก้ profile/verify ถือ (กฎ 11, 20) → profile ไม่เปลี่ยนระหว่างตรวจ
+    const affiliateId = getAffiliatePayoutAffiliateStep(input)
+    const affiliateKey = transform({ affiliateId }, ({ affiliateId }) => `affiliate-payout:${affiliateId}`)
+    const paidKey = transform({ input }, ({ input }) => payoutPaidLockKey(input.id))
+    acquireLockStep({ key: affiliateKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-lock" })
+    acquireLockStep({ key: paidKey, timeout: 5, ttl: 30 }).config({ name: "acquire-affiliate-payout-paid-lock" })
 
     markAffiliatePayoutEntriesPaidStep({ id: input.id })
     const payout = setAffiliatePayoutPaidStep(input)
 
-    releaseLockStep({ key })
+    const keys = transform({ affiliateKey, paidKey }, ({ affiliateKey, paidKey }) => [paidKey, affiliateKey])
+    releaseLockStep({ key: keys })
     return new WorkflowResponse(payout)
   }
 )

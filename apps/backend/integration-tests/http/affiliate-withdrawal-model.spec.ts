@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, MathBN } from "@medusajs/framework/utils"
 import { createAdminUser } from "../helpers/admin"
+import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 
@@ -106,6 +107,8 @@ medusaIntegrationTestRunner({
 
       it("lets a manual payout pick up entries released by a failed xendit payout", async () => {
         const ann = await createAffiliate("ann")
+        // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
+        await createVerifiedPayeeProfile(getContainer(), api, ann.id)
         const entry = await seedEntry(ann.id, "o1", 600)
         await service.createAffiliatePayouts({
           ...payoutBase(ann.id),

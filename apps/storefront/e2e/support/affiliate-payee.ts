@@ -1,4 +1,5 @@
 import { APIRequestContext } from "@playwright/test"
+import crypto from "node:crypto"
 import zlib from "node:zlib"
 
 import { BACKEND_URL, expect } from "./fixtures"
@@ -84,12 +85,13 @@ type PayeeResponse = { missing: string[]; ready_for_withdrawal: boolean; terms_c
 /**
  * spec 13 กฎ 2, 6, 7, 8: affiliate (pending/active) กรอกข้อมูลผู้รับเงินครบผ่าน portal API + อัปเอกสารทั้งสองชนิด แล้วถูก verify
  * → `missing` ว่าง (`ready_for_withdrawal`) — ทางถอนอ่านบัญชีจาก profile นี้ (spec 12 กฎ 42)
- * `bank.bank_code` ไม่ระบุ = `TH_KKB` (กสิกรไทย)
+ * `bank.bank_code` ไม่ระบุ = `TH_KKB` (กสิกรไทย); `bank` ไม่ระบุ = เลขบัญชีสุ่ม 10 หลัก (KYC-12b — setup ของ payout manual ที่ไม่ได้ตรวจเลขบัญชี)
+ * spec 13 กฎ 25 (KYC-12b): payout manual (สร้าง draft/mark paid) ต้อง verified เช่นกัน — e2e ที่สร้าง/mark paid ผ่าน admin เรียก helper นี้ก่อน
  */
 export async function createVerifiedPayee(
   request: APIRequestContext,
   affiliate: { id: string; email: string; password: string },
-  bank: PayeeBank,
+  bank: PayeeBank = { account_number: `9${crypto.randomInt(1e8, 1e9)}`, account_name: "ทดสอบ อีทูอี" },
 ): Promise<void> {
   const login = await request.post(`${BACKEND_URL}/auth/affiliate/emailpass`, {
     data: { email: affiliate.email, password: affiliate.password },
@@ -143,4 +145,21 @@ export async function verifyPayeeViaAdmin(request: APIRequestContext, affiliateI
   const { updated_at } = (await loaded.json()) as { updated_at: string }
   const verified = await request.post(`${url}/verify`, { headers, data: { expected_updated_at: updated_at } })
   expect(verified.status(), "แอดมิน verify payee profile").toBe(200)
+}
+
+/**
+ * spec 13 กฎ 20, 25 (KYC-12b): แอดมิน reject profile (`expected_updated_at` เดียวกับที่โหลด) → ไม่ verified — payout manual สร้าง/mark paid ไม่ได้
+ * จนแอดมิน verify ใหม่ (`verifyPayeeViaAdmin`) — เหตุผลเป็นข้อความคงที่ ไม่มีข้อมูลผู้ใช้
+ */
+export async function rejectPayeeViaAdmin(request: APIRequestContext, affiliateId: string) {
+  const headers = await adminHeaders(request)
+  const url = `${BACKEND_URL}/admin/affiliate/affiliates/${affiliateId}/payee`
+  const loaded = await request.get(url, { headers })
+  expect(loaded.status(), "แอดมินโหลด payee profile").toBe(200)
+  const { updated_at } = (await loaded.json()) as { updated_at: string }
+  const rejected = await request.post(`${url}/reject`, {
+    headers,
+    data: { expected_updated_at: updated_at, reason: "E2E: เอกสารไม่ชัด" },
+  })
+  expect(rejected.status(), "แอดมิน reject payee profile").toBe(200)
 }

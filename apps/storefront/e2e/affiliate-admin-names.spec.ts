@@ -2,6 +2,7 @@ import { Page } from "@playwright/test"
 
 import { ADMIN_UI_OPTIONS, loginAdmin } from "./support/admin"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
+import { createVerifiedPayee } from "./support/affiliate-payee"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { adminHeaders } from "./support/medusa"
 
@@ -38,6 +39,8 @@ test("AC-45: Ledger/Payouts แสดงชื่อและอีเมลข�
   const admin = await adminHeaders(request)
   const ann = await createActiveAffiliate(request, admin, { prefix: "e2e-af14-ann", firstName: "แอน", lastName: "เอเอฟสิบสี่" })
   const bob = await createActiveAffiliate(request, admin, { prefix: "e2e-af14-bob", firstName: "บ็อบ", lastName: "เอเอฟสิบสี่" })
+  // spec 13 กฎ 25 (KYC-12b): payout manual ต้องมี payee profile ครบ + verified
+  await createVerifiedPayee(request, bob)
   const programRes = await request.post(`${BACKEND_URL}/admin/affiliate/programs`, {
     headers: admin,
     data: {

@@ -6,7 +6,11 @@ import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
 import { getI18n } from "react-i18next"
 
 import { AdminRejectPayout } from "../../../api/admin/affiliate/validators"
-import { PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX, PAYOUT_ACTION_ERROR_MESSAGES } from "../../../modules/affiliate/errors"
+import {
+  AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX,
+  PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX,
+  PAYOUT_ACTION_ERROR_MESSAGES,
+} from "../../../modules/affiliate/errors"
 import { THAI } from "../../__tests__/i18n-check"
 import {
   approveDestinationOf,
@@ -203,6 +207,44 @@ describe("payoutActionErrorMessage — ข้อความตามรหั�
       expect(msg(m)).toMatch(THAI)
     }
     expect(msg("Xendit rejected the payout: API_VALIDATION_ERROR")).toContain("API_VALIDATION_ERROR")
+  })
+})
+
+// spec 13 กฎ 25 (KYC-12a): ทาง manual ตอบ AFFILIATE_PAYOUT_INFO_REQUIRED ด้วยข้อความ prefix + รหัสใน missing
+// → map เป็น payouts.errors.payoutInfoRequired เดียวกับทางถอน (ไม่ใช่ข้อความดิบ)
+describe("payoutActionErrorMessage — manual ไม่ verified (KYC-12a)", () => {
+  it("affiliate-payout.ts throw ด้วย constant prefix คู่กับรหัส; prefix + รหัส → ข้อความเดียวกับ payoutInfoRequired", async () => {
+    await getI18n().changeLanguage("en")
+    const src = readFileSync(join(__dirname, "../../../workflows/affiliate/affiliate-payout.ts"), "utf8")
+    expect(src).toMatch(/\$\{AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX\}\$\{missing\.join\(", "\)\}`,\s*AFFILIATE_PAYOUT_INFO_REQUIRED/)
+    const raw = `${AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX}phone, verification`
+    const msg = payoutActionErrorMessage(new Error(raw))
+    expect(msg).not.toBe(raw)
+    expect(msg).toBe(payoutActionErrorMessage(new Error("Payout information is not ready for transfer")))
+  })
+})
+
+// spec 13 กฎ 25 + AC-437 (KYC-12b): ฟอร์มสร้าง payout และกล่อง mark paid (ทาง manual) แสดง error ผ่าน payoutActionErrorMessage
+// (รหัส → ข้อความ i18n) ไม่ใช่ e.message ดิบ — และข้อความ payoutInfoRequired ใช้ได้ทั้งสร้าง/mark paid/อนุมัติ
+describe("payout manual — toast error เป็นข้อความ i18n (KYC-12b)", () => {
+  const component = (f: string) => readFileSync(join(__dirname, "../../components/affiliate", f), "utf8")
+  const en = JSON.parse(readFileSync(join(__dirname, "../../i18n/json/en/ecom-affiliate.json"), "utf8"))
+  const th = JSON.parse(readFileSync(join(__dirname, "../../i18n/json/th/ecom-affiliate.json"), "utf8"))
+
+  it.each(["payout-form.tsx", "mark-paid-prompt.tsx"])("%s: onError ใช้ payoutActionErrorMessage ไม่ใช่ e.message", (f) => {
+    const src = component(f)
+    expect(src).toContain("toast.error(payoutActionErrorMessage(e))")
+    expect(src).not.toContain("toast.error(e.message)")
+  })
+
+  it("payoutInfoRequired (en/th) ไม่ผูกกับการอนุมัติ และไม่บอกให้แอดมินแก้ข้อมูลเอง (แอดมินแก้ profile ไม่ได้ — spec 13 คำตัดสินข้อ 11)", () => {
+    const [enMsg, thMsg]: string[] = [en.payouts.errors.payoutInfoRequired, th.payouts.errors.payoutInfoRequired]
+    expect(enMsg).not.toMatch(/approv|update it/i)
+    expect(thMsg).toMatch(THAI)
+    expect(thMsg).not.toMatch(/อนุมัติ|แก้ไข/)
+    // ระบุว่าต้อง verified (ทาง manual ตรวจ verification ด้วย — กฎ 25)
+    expect(enMsg).toMatch(/verif/i)
+    expect(thMsg).toContain("ตรวจ")
   })
 })
 

@@ -122,6 +122,8 @@ medusaIntegrationTestRunner({
 
       it("manual draft ยัง mark paid และ cancel ได้ (AC-7, AC-19)", async () => {
         const toPay = await seedPayout("manual", "draft")
+        // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
+        await createVerifiedPayeeProfile(getContainer(), api, toPay.affiliate_id)
         const paid = await call(
           api.post(`/admin/affiliate/payouts/${toPay.id}/mark-paid`, { reference: "TRX-1" }, { headers: admin })
         )

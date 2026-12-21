@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createAdminUser } from "../helpers/admin"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
-import { registerBody } from "../helpers/affiliate-payee"
+import { createVerifiedPayeeProfile, registerBody } from "../helpers/affiliate-payee"
 
 jest.setTimeout(120 * 1000)
 
@@ -516,6 +516,8 @@ medusaIntegrationTestRunner({
       beforeEach(async () => {
         annId = (await createAffiliate("ann")).id
         bobId = (await createAffiliate("bob")).id
+        // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
+        await createVerifiedPayeeProfile(getContainer(), api, annId)
         await service.createAffiliateCommissionEntries([
           entry(annId, 100, "approved", lastMonthMid, "o1"),
           entry(annId, 50, "approved", lastMonthMid, "o2"),
@@ -664,6 +666,7 @@ medusaIntegrationTestRunner({
 
       it("does not create a payout when the net is zero or negative (Q8)", async () => {
         const carol = (await createAffiliate("carol")).id
+        await createVerifiedPayeeProfile(getContainer(), api, carol)
         await service.createAffiliateCommissionEntries([
           entry(carol, 40, "approved", lastMonthMid, "o6"),
           entry(carol, -40, "reversed", lastMonthMid, "o6"),
