@@ -1,5 +1,5 @@
 # 11 LINE Login + auto login ใน LIFF — customer และ affiliate
-Status: รอบ 62 done (ปิดรอบ 62 2026-12-15 — LINE-N9 ☑ #836, LINE-N10 ☑ #838, LINE-N11 ☑ #837 (N10/N11 ใน train #840), เอกสาร #835 — หัวข้อ "Follow-up รอบ 62" ท้ายไฟล์) · รอบ 61 done (ปิดรอบ 61 2026-12-14 — LINE-N4 ☑ #827, LINE-N5..N8 ☑ #831/#826/#828/#830 ใน train #832, เอกสาร #824 — หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์; ADR-049 accepted 2026-12-14) · รอบ 60 done 2026-12-13 — 18 task ☑ #805–#822, เอกสาร #804, #823; ADR-048 accepted 2026-12-12 · LINE-N3 (follow-up Q-R60-C1) ☑ #822 ·
+Status: follow-up r63 (2026-12-22 — LINE-N12 ☐ รอ Q-R63-1, กฎ 27, AC-459 — หัวข้อ "Follow-up r63" ท้ายไฟล์) · รอบ 62 done (ปิดรอบ 62 2026-12-15 — LINE-N9 ☑ #836, LINE-N10 ☑ #838, LINE-N11 ☑ #837 (N10/N11 ใน train #840), เอกสาร #835 — หัวข้อ "Follow-up รอบ 62" ท้ายไฟล์) · รอบ 61 done (ปิดรอบ 61 2026-12-14 — LINE-N4 ☑ #827, LINE-N5..N8 ☑ #831/#826/#828/#830 ใน train #832, เอกสาร #824 — หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์; ADR-049 accepted 2026-12-14) · รอบ 60 done 2026-12-13 — 18 task ☑ #805–#822, เอกสาร #804, #823; ADR-048 accepted 2026-12-12 · LINE-N3 (follow-up Q-R60-C1) ☑ #822 ·
 smoke test กับ LINE จริง (`production.md` — LINE-11) ยังไม่ทำ · ยังไม่ release (owner 2026-12-13 Q-R60-C2)
 Goal (owner's words): "เพิ่มการสมัคร/ล็อกอินด้วย LINE Login (เว็บ browser) และ auto login ใน LIFF (เปิดผ่าน LINE OA) สำหรับ customer และ affiliate
 ตาม best practice ของ Medusa v2 — ไม่แตะแอดมิน (actor `user` ยังใช้ emailpass อย่างเดียว)"
@@ -548,6 +548,9 @@ none — storefront + test อย่างเดียว; error/route เดิ
       (2) `/affiliate/me` ตอบ 401 และ `lineIdentityFromToken(token ใหม่).email` มีค่า → `setLinePendingToken(token ใหม่, "affiliate")` → redirect `completePath` (ขั้นชื่อ + รหัสแนะนำ — เท่ากับทางสำเร็จเดิม;
       ไม่ตั้ง session); (3) refresh ตอบ 401 → `expireLineSignup(cc)` (`line_error=expired`); refresh ล้มแบบอื่น/network/ผลไม่มี `token` เป็น string ไม่ว่าง, `/affiliate/me` ล้มที่ไม่ใช่ 401,
       หรือไม่ผ่าน (1)/(2) → ผลเดิมของ error ต้นทาง (25a: `lineFormError` ของ code นั้น — INVALID ที่ช่องรหัส, NOT_ALLOWED ระดับฟอร์ม; 25b: `{ error: <ข้อความ generic เดิม>, values }`) ไม่วน
+      — หมายเหตุ 2026-12-22 (หลัง KYC-6c2 ของ spec 13 บน `feature/xendit-payout`): ข้อ (1) redirect ปลายทาง portal แล้ว guard กฎ 19 ของ spec 13 พาไป `/affiliate/profile?payee=required`
+      (notice `affiliate-payee-required`) เพราะยังไม่มีเอกสาร — ไฟล์ที่ผู้ใช้เลือกไว้ในฟอร์มสมัครหาย ต้องเลือกใหม่ที่หน้าโปรไฟล์ (พฤติกรรมปัจจุบันของ e2e `line-n10-portal-otp-recover.spec.ts`);
+      ปรับทางกู้ของ 25b ตามคำตอบ Q-R63-1 ใน task LINE-N12 (หัวข้อ "Follow-up r63")
     - 25d error อื่นทำแบบเดิมไม่ refresh: confirm code อื่น (`…_EXPIRED`, `…_LOCKED`, `LINE_LINK_BUSY`, 401) · register 401, คำสงวน, อีเมลซ้ำ, error ที่มี code ของ LINE, status อื่นที่ไม่ใช่ 400;
       log เฉพาะประเภทเหตุ `otp_confirm_recovered`/`otp_confirm_recover_failed` (25a) และ `affiliate_register_recovered`/`affiliate_register_recover_failed` (25b) — ไม่มีอีเมล/token (กฎ 6)
     - 25e helper กู้ต่อเป็นฟังก์ชันที่ไม่ export ในไฟล์เดียวกัน (ผู้ใช้ 2 ที่ในไฟล์นี้); ไม่ decode JWT เพื่อหา `actor_id` (ใช้ `/affiliate/me`); ไม่แตะ `lib/data/line-auth.ts`
@@ -589,6 +592,8 @@ none — storefront + test อย่างเดียว; error/route เดิ
   (b) ต่อจาก (a): test เรียก `POST /affiliate/register` ตรงด้วย pending token ปัจจุบัน (อ่าน cookie ใหม่) + ชื่อ/รหัส → 200 (จำลอง response หาย) → กรอก `affiliate-line-complete-name`/`affiliate-line-complete-code`
   แล้วกด `affiliate-line-complete-submit` → ถึง `/th/affiliate` เห็น `affiliate-header-name`, ไม่มี `affiliate-line-complete-error`, affiliate อีเมลนั้น = 1 แถว (admin API ผ่าน `adminHeaders`), ไม่มี cookie `_line_affiliate_pending`
   (ล้มบน develop: `affiliate-line-complete-error`); 375px และ 1280px; title ของ step/ข้อความ `expect` ไม่มี token/OTP/อีเมล (spec 07 กฎข้อ 30d4);
+  (หมายเหตุ 2026-12-22: หลัง KYC-6c2 ของ spec 13 ปลายทางของ (b) คือ `/th/affiliate/profile?payee=required` + `affiliate-payee-required` + `affiliate-header-name` แทน `/th/affiliate`
+  — e2e ปรับแล้วใน KYC-6c2; LINE-N12 จะเปลี่ยนข้อนี้อีกครั้งตามคำตอบ Q-R63-1)
   (c) e2e เดิม `e2e/line-8a-portal.spec.ts` ผ่าน
 - AC-370 (LINE-N11, กฎ 26) ☑ #837 e2e ใหม่ `apps/storefront/e2e/line-n11-complete-layout.spec.ts` (ตั้ง cookie `_line_pending`/`_line_affiliate_pending` ค่าใดก็ได้ด้วย `context.addCookies` — หน้าเช็กแค่มี cookie
   และเลือกขั้นจากอีเมลใน token: ค่าที่ไม่ใช่ JWT = ขั้นอีเมล) ที่ 1280px และ 375px:
@@ -622,3 +627,58 @@ none — storefront + test อย่างเดียว; error/route เดิ
 
 ### Open questions (รอบ 62)
 none — ตัดสินโดย planner (owner เปลี่ยนได้ก่อน merge): กฎ 25b กู้ขั้นสมัครด้วย (จุด P2 คือ "สมัคร affiliate ล้มแล้วกดซ้ำ" ตามถ้อยคำ backlog); กฎ 26 ตำแหน่ง = แนวเดียวกับฟอร์ม login
+
+## Follow-up r63 (owner อนุมัติรายการ 2026-12-22 — บน `feature/xendit-payout`)
+Status: draft (**LINE-N12 รอ owner ตอบ Q-R63-1**) · base `feature/xendit-payout` (ไม่ใช่ develop — ขึ้นกับ KYC-6b1/6c1/6c2 ของ spec 13 ที่ยังไม่อยู่ใน develop) · ไม่ใช่ประตูก่อน merge develop/go-live · เลขกฎต่อจากกฎ 26 · AC-459
+Goal (owner's words — ผ่าน session หลัก 2026-12-22): ทางกู้ต่อการสมัคร affiliate ด้วย LINE เมื่อ response หาย ตอนนี้พาไปอัปเอกสารซ้ำที่หน้าโปรไฟล์ → ให้อัปต่อด้วยไฟล์ที่เลือกไว้ หรืออย่างน้อยแสดง notice `affiliate-payee-document-retry`
+Out of scope: ทางกู้ 25a (ขั้นรหัส — ผู้ใช้ยังไม่เห็นฟอร์มสมัคร จึงไม่มีไฟล์ที่เลือกไว้; คงเดิม: portal → guard → โปรไฟล์); หน้าสมัคร emailpass (ไม่มีทางกู้แบบ 25); backend ทุกไฟล์
+
+### สิ่งที่พบจากโค้ด (planner — `feature/xendit-payout` 99f1303f)
+- `registerAffiliateWithLine` (`lib/data/affiliate-portal.ts:726-768`) สำเร็จ → `setSession` + ลบ pending + `markDocumentsPending()` → คืน `{ registered: true }` → `register-upload.tsx` (KYC-6c1)
+  อัปไฟล์ที่เลือกไว้ทีละใบ → `finishAffiliateRegistration` (ครบ = ปลายทาง, ใบใดล้ม = `/affiliate/profile?documents=retry`)
+- กิ่ง 25b (`:750-752`) เรียก `recoverAffiliateLineSignup(..., "affiliate_register")` ซึ่งข้อ (1) `setSession` แล้ว `redirect(destination)` (`:819-821`) → ข้ามขั้นอัปเอกสาร → guard กฎ 19 ของ spec 13 พาไป
+  `/affiliate/profile?payee=required` → ผู้ใช้ต้องเลือกไฟล์ใหม่ (e2e `line-n10-portal-otp-recover.spec.ts:115-131` ล็อกพฤติกรรมนี้)
+- response ที่หายทำให้ browser ไม่ได้ Set-Cookie ของรอบแรก → pending ยังอยู่ กดซ้ำจึงเข้ากิ่ง 25b ได้; รอบแรกที่ response หายยังไม่ได้อัปเอกสาร (อัปหลังได้ `{ registered: true }` เท่านั้น)
+
+### What Medusa already gives us (r63)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| token ใหม่จาก identity | `POST /auth/token/refresh` | use as-is (เดิมกฎ 25) |
+| อัปเอกสารหลังสมัคร | — (ของเรา: `register-upload.tsx` + `uploadAffiliatePayeeDocument` — KYC-6c1) | use as-is — ใช้ทางเดิมของการสมัครสำเร็จ |
+
+### Data model / Workflows / API routes / Admin UI
+none — storefront อย่างเดียว (`lib/data/affiliate-portal.ts`)
+
+### Business rules (r63)
+27. (LINE-N12 — ตามคำแนะนำ Q-R63-1 = ก; ถ้า owner เลือกข้ออื่นแก้กฎนี้ก่อนส่ง builder) กิ่ง 25b ที่กู้สำเร็จตาม 25c ข้อ (1) **ไม่ redirect** แต่ทำเหมือนสมัครสำเร็จรอบแรก:
+    `setSession(token ใหม่)` → ลบ pending ของ affiliate → `markDocumentsPending()` → คืน `{ registered: true }` ให้ `register-upload.tsx` อัปไฟล์ที่ผู้ใช้เลือกไว้แล้วปิดขั้นด้วย `finishAffiliateRegistration`
+    (ครบ = ปลายทาง `return_to` เดิม; ใบใดล้ม = `/affiliate/profile?documents=retry`); log `affiliate_register_recovered` เดิม · 25a ข้อ (1) และ 25c ข้อ (2)(3) ไม่เปลี่ยน;
+    helper ยังเป็นฟังก์ชันไม่ export ในไฟล์เดียวกัน (25e) — คืนผลให้ผู้เรียกตัดสินแทนการ redirect เฉพาะ step `affiliate_register`
+
+### Acceptance criteria (r63)
+- AC-459 (LINE-N12, กฎ 27 — ถ้อยคำตาม Q-R63-1 = ก): (1) Vitest `src/lib/data/line-n10-portal-recover.test.ts` (แก้ข้อ AC-368 (5) กรณี `/affiliate/me` 200): `registerAffiliateWithLine` คืน `{ registered: true }`,
+  `_affiliate_jwt` = fresh, ลบ pending (`"affiliate"`), cookie ขั้นอัปเอกสารถูกตั้ง และ**ไม่เรียก** `redirect`; ข้ออื่นของ AC-368 ผ่านโดยไม่แก้;
+  (2) e2e `line-n10-portal-otp-recover.spec.ts` (แก้ AC-369 (b)): ฟอร์มสมัคร LINE เลือกเอกสารสังเคราะห์สองใบแล้ว test เรียก `POST /affiliate/register` ตรง (จำลอง response หาย) → กด `affiliate-line-complete-submit`
+  → ถึง `/th/affiliate` (ไม่ใช่ `/affiliate/profile`) เห็น `affiliate-header-name`, ไม่มี `affiliate-payee-required`/`affiliate-payee-document-retry`, `GET /admin/affiliate/affiliates/:id/payee` มีเอกสารสองใบ,
+  ไม่มี cookie `_line_affiliate_pending`; เคสแยก: `page.route` ให้ server action อัปเอกสารใบที่สองตอบ 500 → `/th/affiliate/profile?documents=retry` + `affiliate-payee-document-retry`;
+  375px และ 1280px; title ของ step/`expect` ไม่มี token/OTP/อีเมล; (3) e2e เดิม `line-8a-portal.spec.ts`, `kyc-6c-payee-profile.spec.ts` ผ่าน
+
+### Test plan (r63)
+| ระดับ | ไฟล์ | AC |
+|---|---|---|
+| unit Vitest | `src/lib/data/line-n10-portal-recover.test.ts` (แก้เคส 25b ข้อ 1) | AC-459 (1) |
+| e2e + qa | `e2e/line-n10-portal-otp-recover.spec.ts` (+ เดิม `line-8a-portal`, `kyc-6c-payee-profile`) | AC-459 (2)(3) |
+
+### Tasks (r63)
+| Task | งาน | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|---|---|---|---|---|---|---|
+| LINE-N12 | กู้สมัคร affiliate ด้วย LINE (25b) แล้วอัปเอกสารที่เลือกไว้ต่อ แทนการพาไปหน้าโปรไฟล์ (กฎ 27) — base `feature/xendit-payout` | `apps/storefront/src/lib/data/affiliate-portal.ts` (`registerAffiliateWithLine`, `recoverAffiliateLineSignup`), `src/lib/data/line-n10-portal-recover.test.ts`, `e2e/line-n10-portal-otp-recover.spec.ts` | ~20 + ~120 test | AC-459 | **Q-R63-1** (owner) · ∥ ทุกแถว r63 ของ spec 12/13 (ไม่มีไฟล์ร่วม) | ✓ qa (ผู้ใช้เห็นผลเปลี่ยน: จากหน้าโปรไฟล์เป็นเข้า portal; evidence `docs/evidence/line-login/LINE-N12/`) |
+
+- ก่อน push: รัน e2e ทุกไฟล์ที่อ้าง `affiliate/line/complete` หรือ `affiliate-line-register-form` (grep `apps/storefront/e2e/`) + `kyc-6c-payee-profile.spec.ts`
+
+### Open questions (r63)
+1. **Q-R63-1 สมัคร affiliate ด้วย LINE แล้ว response หาย กดซ้ำ — ทำอย่างไรกับเอกสารที่เลือกไว้** (block LINE-N12):
+   (ก) กู้แล้วอัปไฟล์ที่เลือกไว้ต่อทันที (กฎ 27) — ผู้ใช้ไม่ต้องเลือกไฟล์ใหม่ ถึง portal เลย; ไฟล์ยังอยู่ใน state ของฟอร์มฝั่ง browser (ฟอร์ม LINE ต้องมี JS อยู่แล้ว)
+   (ข) กู้แล้วพาไป `/affiliate/profile?documents=retry` (notice เดียวกับอัปล้ม — บอกชัดว่าต้องอัปเอกสาร) — ผู้ใช้ต้องเลือกไฟล์ใหม่; แก้น้อยกว่า (เปลี่ยนปลายทางของ redirect)
+   (ค) คงเดิม (portal → guard → `?payee=required`) — ไม่มี task; แค่หมายเหตุใน 25c/AC-369 (ทำแล้วใน PR นี้)
+   — **แนะนำ (ก)**: เหตุการณ์นี้เกิดตอนเน็ตไม่ดี การให้เลือกไฟล์ใหม่บนมือถือ (ถ่ายรูปบัตรซ้ำ) เสี่ยงให้ผู้ใช้ทิ้งกลางทาง; ใช้ทางเดิมของการสมัครสำเร็จ ไม่มีกลไกใหม่
