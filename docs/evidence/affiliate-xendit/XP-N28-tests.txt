@@ -1,0 +1,31 @@
+# XP-N28 — integration affiliate-admin ห่อ error ของ axios เป็น Error ที่มีแค่ status/body (spec 12 AC-457)
+# รันในเครื่อง 2026-12-22 ฐาน origin/feature/xendit-payout 0e113a1f; DB_HOST/DB_USERNAME/DB_PASSWORD แบบ ci.yml, Redis db 23
+# integration ทีละไฟล์ (--listTests = 1 ไฟล์), TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules
+
+## RED — unit ก่อนสร้าง helper
+src/__tests__/plain-http-error.unit.spec.ts: Test suite failed to run
+  Cannot find module '../../integration-tests/helpers/http-error' from 'src/__tests__/plain-http-error.unit.spec.ts'
+
+## GREEN — unit
+PASS src/__tests__/plain-http-error.unit.spec.ts
+    ✓ แปลง error แบบ axios ที่มี circular reference เป็น Error ที่มีแค่ status/body (5 ms)
+    ✓ error ที่ไม่มี response (network) → message มี e.message และ response = undefined (2 ms)
+    ✓ ติดตั้ง response interceptor หนึ่งตัว: ผ่านค่าที่สำเร็จ และ reject ด้วย Error ธรรมดา (2 ms)
+    ✓ import helper และติดตั้งใน beforeAll ภายใน testSuite ครั้งเดียว
+    ✓ ไม่อ่าน headers/config ของ response (interceptor ตัดทิ้ง) (1 ms)
+Test Suites: 1 passed, 1 total
+Tests:       5 passed, 5 total
+
+## integration affiliate-admin.spec.ts — jest worker (maxWorkers 1 + workerIdleMemoryLimit แบบ CI)
+Test Suites: 1 passed, 1 total
+Tests:       35 passed, 35 total
+
+## integration affiliate-admin.spec.ts — --runInBand
+Test Suites: 1 passed, 1 total
+Tests:       35 passed, 35 total
+
+## unit ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 192 passed, 192 total
+Tests:       4024 passed, 4024 total
+
+## pnpm lint = exit 0 · pnpm typecheck = exit 0 · pnpm --filter backend build = exit 0

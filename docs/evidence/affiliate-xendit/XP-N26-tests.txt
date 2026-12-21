@@ -1,0 +1,45 @@
+XP-N26 — ผลทดสอบ (spec 12 AC-455, follow-up r63) — 2026-12-22 บน origin/feature/xendit-payout 0e113a1f
+เครื่อง: backend :9526 (NODE_ENV=production build + medusa start), storefront :8526 (next build + start), Xendit จำลอง :4526, DB medusa_xpn26,
+Redis แยก container ชั่วคราว :6526 (Redis ของโปรเจกต์มี 16 db — db 22 ที่ได้รับใช้ไม่ได้); Playwright chromium workers ค่าเริ่มต้นในเครื่อง
+
+== Red: e2e ก่อนแก้หน้า (เคสใหม่ AC-455 ล้มเพราะยอดภาษีตกไปบรรทัดถัดจากป้ายที่ 375 — ห่าง 16px) ==
+  ✓  1 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:551:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount (11.4s)
+  ✘  2 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:638:5 › AC-455: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 375 และ 1280 (6.5s)
+    Error: affiliate-payout-wht อยู่บรรทัดเดียวกับป้าย "ภาษีหัก ณ ที่จ่าย" (375)
+    Expected: <= 1
+    Received:    16
+  1 failed
+  1 passed (22.1s)
+
+== Green: e2e/xp-9-portal-withdraw.spec.ts ทั้งไฟล์ หลังแก้ ==
+  ✓  1 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:229:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (3.9s)
+  ✓  2 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:316:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (6.3s)
+  ✓  3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:406:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (2.4s)
+  ✓  4 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:441:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (2.6s)
+  ✓  5 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:466:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (3.6s)
+  ✓  6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:551:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount (3.8s)
+  ✓  7 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:638:5 › AC-455: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 375 และ 1280 (3.3s)
+  ✓  8 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:679:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ (2.8s)
+  8 passed (29.6s)
+
+== e2e storefront อื่นที่อ้างหน้า /affiliate/payouts ของ portal (affiliate-portal-pages, affiliate-portal-polish, kyc-6c-payee-profile) ==
+  ✓  1 [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย − (8.2s)
+  ✓  3 [chromium] › e2e/affiliate-portal-pages.spec.ts:70:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile (11.3s)
+  ✓  4 [chromium] › e2e/affiliate-portal-pages.spec.ts:178:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้ (6.0s)
+  ✓  2 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:145:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → ล็อกระหว่างมีคำขอถอน (21.1s)
+  ✓  5 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:291:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ (2.0s)
+  ✓  6 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:316:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง (3.0s)
+  ✓  7 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:341:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry (2.7s)
+  7 passed (32.1s)
+(spec admin ที่ grep เจอ testid prefix affiliate-payout-* อ้างหน้า admin /app/affiliate ไม่ใช่หน้าที่แก้)
+
+== storefront unit (vitest) ==
+ Test Files  243 passed (243)
+      Tests  3492 passed (3492)
+
+== storefront e2e:unit (project unit) ==
+  385 passed (18.4s)
+
+== pnpm lint && pnpm typecheck ==
+lint: exit 0 (apps/backend lint: ✖ 5 problems (0 errors, 5 warnings);apps/storefront lint: ✖ 25 problems (0 errors, 25 warnings); — warning เดิม ไม่มีในไฟล์ที่แก้)
+typecheck: exit 0 (backend + admin + storefront)

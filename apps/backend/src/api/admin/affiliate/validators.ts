@@ -54,7 +54,8 @@ const programFields = {
 export const AdminCreateAffiliateProgram = z
   .object({ ...programFields, status: z.enum(["draft", "published"]).optional() })
   .strict()
-  .refine((p) => p.starts_at < p.ends_at, {
+  // XP-N27 (spec 12 AC-456): zod 4 รัน refine ของ object แม้ช่องข้างในไม่ผ่าน — เทียบเฉพาะเมื่อแปลงเป็น Date ได้ทั้งคู่ (แบบ AdminWhtExportParams)
+  .refine((p) => !(p.starts_at instanceof Date && p.ends_at instanceof Date) || p.starts_at < p.ends_at, {
     message: "ends_at must be after starts_at",
     path: ["ends_at"],
   })
@@ -122,7 +123,8 @@ export const AdminCreatePayout = z
     period_to: isoDateTime,
   })
   .strict()
-  .refine((p) => p.period_from < p.period_to, {
+  // XP-N27 (spec 12 AC-456): เทียบเฉพาะเมื่อแปลงเป็น Date ได้ทั้งคู่ — ไม่งั้นได้ issue ช่วงวันที่ปลอมปนกับ error รูปแบบ
+  .refine((p) => !(p.period_from instanceof Date && p.period_to instanceof Date) || p.period_from < p.period_to, {
     message: "period_to must be after period_from",
     path: ["period_to"],
   })
