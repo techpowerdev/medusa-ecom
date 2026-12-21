@@ -95,6 +95,8 @@ export type PortalPayout = {
   method: "manual" | "xendit"
   fee: number | null
   net_amount: number | null
+  /** XP-N20 (spec 12 กฎ 43f): ภาษีหัก ณ ที่จ่ายของแถว — payout ก่อน XP-N19 = null */
+  wht_amount: number | null
   failure_code: string | null
   requested_at: string | null
 }
@@ -104,6 +106,10 @@ export type PortalWithdrawable = {
   enabled: boolean
   amount: string
   fee: string | null
+  /** XP-N20 (spec 12 กฎ 43b, f): อัตรา (เปอร์เซ็นต์) และภาษีหัก ณ ที่จ่ายของยอดนี้ — null = ยังไม่ตั้งอัตรา */
+  wht_rate: string | null
+  wht_amount: string | null
+  /** กฎ 43b: amount − wht_amount − fee (จาก API) */
   net_amount: string | null
   currency_code: string
   minimum: string
@@ -357,15 +363,18 @@ const DECIMAL = /^\d+(\.\d+)?$/
 
 /**
  * spec 12 กฎ 5: ขอถอนทั้งยอด — `expected_amount`/`expected_fee` = string ที่ portal แสดง ส่งกลับตรงตัว (ไม่ผ่าน float)
+ * XP-N20 (กฎ 43d): `expected_wht_amount` = ภาษีหัก ณ ที่จ่ายที่แสดง (backend บังคับ — ไม่ตรง 409 AMOUNT_CHANGED)
  * medusaFetch เพื่อได้ `code` (ADR-028); 403 = affiliate ไม่ active (Q6)
  */
 export async function requestAffiliateWithdrawal(input: {
   expected_amount: string
   expected_fee: string
+  expected_wht_amount: string
 }): Promise<WithdrawResult> {
   const failed = { state: "error", reason: "failed" } as const
-  const { expected_amount, expected_fee } = input ?? {}
-  if (typeof expected_amount !== "string" || typeof expected_fee !== "string" || !DECIMAL.test(expected_amount) || !DECIMAL.test(expected_fee)) {
+  const { expected_amount, expected_fee, expected_wht_amount } = input ?? {}
+  // server action รับค่าจาก client — ตรวจทุกช่องเป็น string ทศนิยม
+  if (![expected_amount, expected_fee, expected_wht_amount].every((value) => typeof value === "string" && DECIMAL.test(value))) {
     return failed
   }
   const headers = await portalHeaders()
@@ -373,7 +382,7 @@ export async function requestAffiliateWithdrawal(input: {
     return failed
   }
   try {
-    await medusaFetch("/affiliate/me/withdrawals", { expected_amount, expected_fee }, headers)
+    await medusaFetch("/affiliate/me/withdrawals", { expected_amount, expected_fee, expected_wht_amount }, headers)
     return { state: "success" }
   } catch (error) {
     const reason =

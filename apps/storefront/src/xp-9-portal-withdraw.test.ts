@@ -50,15 +50,16 @@ describe("getAffiliateWithdrawable", () => {
 })
 
 describe("requestAffiliateWithdrawal (กฎ 5)", () => {
-  it("POST /affiliate/me/withdrawals ด้วย expected_amount/expected_fee ตรงตัว (string) → success", async () => {
+  // XP-N20 (spec 12 กฎ 43d): ส่ง expected_wht_amount ที่แสดงด้วย (backend บังคับ)
+  it("POST /affiliate/me/withdrawals ด้วย expected_amount/expected_fee/expected_wht_amount ตรงตัว (string) → success", async () => {
     medusaFetch.mockResolvedValue({ payout: { id: "affpay_1" } })
     const { requestAffiliateWithdrawal } = await import("@lib/data/affiliate-portal")
-    await expect(requestAffiliateWithdrawal({ expected_amount: "530.10", expected_fee: "15" })).resolves.toEqual({
+    await expect(requestAffiliateWithdrawal({ expected_amount: "530.10", expected_fee: "15", expected_wht_amount: "15.90" })).resolves.toEqual({
       state: "success",
     })
     expect(medusaFetch).toHaveBeenCalledWith(
       "/affiliate/me/withdrawals",
-      { expected_amount: "530.10", expected_fee: "15" },
+      { expected_amount: "530.10", expected_fee: "15", expected_wht_amount: "15.90" },
       { authorization: "Bearer tok" }
     )
   })
@@ -76,7 +77,7 @@ describe("requestAffiliateWithdrawal (กฎ 5)", () => {
   ])("%s %s → reason %s", async (status, code, reason) => {
     medusaFetch.mockRejectedValue(apiError(status, code))
     const { requestAffiliateWithdrawal } = await import("@lib/data/affiliate-portal")
-    await expect(requestAffiliateWithdrawal({ expected_amount: "530", expected_fee: "15" })).resolves.toEqual({
+    await expect(requestAffiliateWithdrawal({ expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" })).resolves.toEqual({
       state: "error",
       reason,
     })
@@ -85,13 +86,13 @@ describe("requestAffiliateWithdrawal (กฎ 5)", () => {
   it("network error → failed; ไม่มี session → failed ไม่เรียก API", async () => {
     medusaFetch.mockRejectedValue(new TypeError("fetch failed"))
     const { requestAffiliateWithdrawal } = await import("@lib/data/affiliate-portal")
-    await expect(requestAffiliateWithdrawal({ expected_amount: "530", expected_fee: "15" })).resolves.toEqual({
+    await expect(requestAffiliateWithdrawal({ expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" })).resolves.toEqual({
       state: "error",
       reason: "failed",
     })
     jwt = undefined
     medusaFetch.mockReset()
-    await expect(requestAffiliateWithdrawal({ expected_amount: "530", expected_fee: "15" })).resolves.toEqual({
+    await expect(requestAffiliateWithdrawal({ expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" })).resolves.toEqual({
       state: "error",
       reason: "failed",
     })
@@ -101,8 +102,13 @@ describe("requestAffiliateWithdrawal (กฎ 5)", () => {
   it("ค่าที่ไม่ใช่ string ทศนิยม → failed ไม่เรียก API", async () => {
     const { requestAffiliateWithdrawal } = await import("@lib/data/affiliate-portal")
     await expect(
-      requestAffiliateWithdrawal({ expected_amount: 530 as unknown as string, expected_fee: "15" })
+      requestAffiliateWithdrawal({ expected_amount: 530 as unknown as string, expected_fee: "15", expected_wht_amount: "0" })
     ).resolves.toEqual({ state: "error", reason: "failed" })
+    for (const expected_wht_amount of [15.9 as unknown as string, "abc", undefined as unknown as string]) {
+      await expect(
+        requestAffiliateWithdrawal({ expected_amount: "530", expected_fee: "15", expected_wht_amount })
+      ).resolves.toEqual({ state: "error", reason: "failed" })
+    }
     expect(medusaFetch).not.toHaveBeenCalled()
   })
 })

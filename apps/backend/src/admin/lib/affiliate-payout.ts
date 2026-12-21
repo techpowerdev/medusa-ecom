@@ -101,6 +101,33 @@ export const payoutActionErrorMessage = (error: Error): string => {
   return t("ecom-affiliate", `payouts.errors.${PAYOUT_ERROR_KEYS[known.code]}`, { code: detail })
 }
 
+/** XP-N20 (spec 12 กฎ 43f): ตาราง Payouts ขอ snapshot ภาษีเพิ่มจากชุดเริ่มต้นของ route (ไม่ขอ `wht_payee` — PII ใช้เฉพาะ export กฎ 43e) */
+export const PAYOUTS_TABLE_FIELDS = "+wht_rate,+wht_amount"
+
+type WithholdingPayout = Pick<Payout, "amount" | "currency" | "wht_rate" | "wht_amount">
+
+/** กฎ 43f: ป้าย "Withholding tax 3%" + ยอดภาษีแบบ getLocaleAmount; null = payout ที่ไม่มี snapshot (ก่อน XP-N19) */
+export const withholdingOf = (payout: WithholdingPayout): { label: string; amount: string } | null =>
+  payout.wht_rate == null || payout.wht_amount == null
+    ? null
+    : {
+        label: t("ecom-affiliate", "payouts.withholding", { rate: payout.wht_rate }),
+        amount: getLocaleAmount(castNumber(payout.wht_amount), payout.currency),
+      }
+
+/** กฎ 43f: ประโยคสรุปภาษีของ prompt Approve/Mark paid — ยอดก่อนหัก + อัตรา + ยอดภาษี (ค่าจาก API ไม่คำนวณเอง) */
+export const withholdingSummary = (payout: WithholdingPayout): string | null => {
+  const wht = withholdingOf(payout)
+  return (
+    wht &&
+    t("ecom-affiliate", "payouts.withholdingSummary", {
+      gross: getLocaleAmount(castNumber(payout.amount), payout.currency),
+      rate: payout.wht_rate,
+      amount: wht.amount,
+    })
+  )
+}
+
 /** ADM-9 (spec 08 กฎ 5): ค่าเริ่มต้นของฟอร์ม = เดือนก่อนหน้าตามเวลาเครื่องของแอดมิน `[วันที่ 1 00:00, วันที่ 1 ของเดือนนี้ 00:00)` */
 export const defaultPayoutPeriod = (now: Date) => ({
   period_from: new Date(now.getFullYear(), now.getMonth() - 1, 1),

@@ -803,6 +803,31 @@ medusaIntegrationTestRunner({
         expect(await payoutsOf(ann.id)).toHaveLength(0)
       })
 
+      // XP-N20 (กฎ 43f): แถว payout ของ portal มี wht_amount (ไม่มี wht_payee); admin ขอ `+wht_rate,+wht_amount` ได้ (ตาราง Payouts)
+      it("portal GET /affiliate/me/payouts มี wht_amount \"30\" ไม่มี wht_payee; admin ?fields=+wht_rate,+wht_amount ได้ snapshot ภาษี", async () => {
+        await setFee("15", "3")
+        const { headers } = await seedAmount("1000")
+        const res = await postWithdrawal(headers, { expected_amount: "1000", expected_fee: "15", expected_wht_amount: "30" })
+        expect(res.status).toBe(200)
+        const id = res.data.payout.id as string
+
+        const portal = await call(api.get("/affiliate/me/payouts", { headers }))
+        expect(portal.status).toBe(200)
+        const [row] = portal.data.payouts
+        expect(row).toHaveProperty("wht_amount")
+        expect(MathBN.eq(row.wht_amount, 30)).toBe(true)
+        expect(row).not.toHaveProperty("wht_payee")
+        expect(JSON.stringify(portal.data)).not.toContain(PAYEE_TAX_ID)
+
+        const adminList = await call(api.get("/admin/affiliate/payouts?fields=+wht_rate,+wht_amount", { headers: admin }))
+        expect(adminList.status).toBe(200)
+        const adminRow = adminList.data.payouts.find((p: { id: string }) => p.id === id)
+        expect(MathBN.eq(adminRow.wht_rate, 3)).toBe(true)
+        expect(MathBN.eq(adminRow.wht_amount, 30)).toBe(true)
+        expect(MathBN.eq(adminRow.net_amount, 955)).toBe(true)
+        expect(adminRow).not.toHaveProperty("wht_payee")
+      })
+
       it("ตั้งค่าธรรมเนียมแต่ยังไม่ตั้งอัตรา → enabled false และ POST 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
         await setAffiliateSettings(api, admin, { withdrawal_fee: "15" })
         const { ann, headers } = await seedAmount("1000")

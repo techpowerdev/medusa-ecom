@@ -21,7 +21,10 @@ export const WITHDRAW_ERROR_MESSAGES: Record<WithdrawFailure, string> = {
   failed: "ขอถอนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
 }
 
-export type WithdrawNoticeReason = "in_progress" | "payout_info" | "below_minimum" | "above_maximum"
+/** XP-N20 (owner 2026-12-21): ยอดถึงขั้นต่ำแต่หักภาษีและค่าธรรมเนียมแล้วไม่เหลือ */
+export const NO_NET_MESSAGE = "หลังหักภาษี ณ ที่จ่ายและค่าธรรมเนียมแล้วไม่เหลือยอดให้โอน"
+
+export type WithdrawNoticeReason = "in_progress" | "payout_info" | "below_minimum" | "no_net" | "above_maximum"
 
 /** แสดงเงินจาก API (string ทศนิยม/number) — จัดรูปแบบเท่านั้น ไม่คำนวณ (กฎ 6) */
 export const formatMoney = (value: string | number | null, currency: string) =>
@@ -38,7 +41,10 @@ export const decimalLessThan = (a: string, b: string) => {
   return x.length !== y.length ? x.length < y.length : x < y
 }
 
-/** สถานะที่ถอนไม่ได้ (กฎ 4, 5, 7, 26) — null = แสดงปุ่มถอน; ลำดับ: คำขอค้าง → ข้อมูลบัญชี → ต่ำกว่าขั้นต่ำ → เกินเพดาน */
+/**
+ * สถานะที่ถอนไม่ได้ (กฎ 4, 5, 7, 26) — null = แสดงปุ่มถอน; ลำดับ: คำขอค้าง → ข้อมูลบัญชี → ต่ำกว่าขั้นต่ำ → ไม่เหลือยอดให้โอน → เกินเพดาน
+ * XP-N20 (owner 2026-12-21, กฎ 43c/43f): ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → API คืน net_amount null → "no_net"
+ */
 export const withdrawNoticeReason = (q: PortalWithdrawable): WithdrawNoticeReason | null =>
   q.open_payout_id
     ? "in_progress"
@@ -46,9 +52,11 @@ export const withdrawNoticeReason = (q: PortalWithdrawable): WithdrawNoticeReaso
       ? "payout_info"
       : decimalLessThan(q.amount, q.minimum)
         ? "below_minimum"
-        : q.net_amount !== null && decimalLessThan(q.maximum_net, q.net_amount)
-          ? "above_maximum"
-          : null
+        : q.net_amount === null
+          ? "no_net"
+          : decimalLessThan(q.maximum_net, q.net_amount)
+            ? "above_maximum"
+            : null
 
 /** กฎ 33(a) (XP-N10): error ที่ความหมายเดียวกับ notice — dialog แสดงแค่ notice เมื่อคู่กัน (ข้อความเดียวต่อเหตุ) */
 const ERROR_NOTICE: Partial<Record<WithdrawFailure, WithdrawNoticeReason>> = {
@@ -59,7 +67,8 @@ const ERROR_NOTICE: Partial<Record<WithdrawFailure, WithdrawNoticeReason>> = {
 }
 
 export const errorDuplicatesNotice = (error: WithdrawFailure, notice: WithdrawNoticeReason | null) =>
-  notice !== null && ERROR_NOTICE[error] === notice
+  // POST ตอบ BELOW_MINIMUM ทั้งยอดต่ำกว่าขั้นต่ำและยอดสุทธิ ≤ 0 (กฎ 43c) — ซ้ำกับ notice ทั้งสองเหตุ
+  notice !== null && (ERROR_NOTICE[error] === notice || (error === "below_minimum" && notice === "no_net"))
 
 export const withdrawNoticeMessage = (reason: WithdrawNoticeReason, q: PortalWithdrawable) =>
   reason === "in_progress"
@@ -67,10 +76,12 @@ export const withdrawNoticeMessage = (reason: WithdrawNoticeReason, q: PortalWit
     : reason === "payout_info"
       ? // KYC-6c1: ไม่ครบ/ยังไม่ verified (spec 13 กฎ 8) — การ์ดมีลิงก์ affiliate-withdraw-payee-link ไปหน้าโปรไฟล์
         "กรุณากรอกข้อมูลผู้รับเงินให้ครบและรอแอดมินตรวจก่อนถอน"
-      : reason === "above_maximum"
-        ? // XP-N14 กฎ 37f: เพดานตามชนิดปลายทางจาก maximum_net ของ API (ไม่ hard-code); error จาก POST คงข้อความเดิมไม่มีตัวเลข
-          `ยอดสุทธิเกินเพดานการโอนต่อครั้งของบัญชีนี้ (สูงสุด ${formatMoney(q.maximum_net, q.currency_code)}) กรุณาติดต่อร้าน`
-        : `ถอนได้เมื่อยอดถึงขั้นต่ำ ${formatMoney(q.minimum, q.currency_code)}`
+      : reason === "no_net"
+        ? NO_NET_MESSAGE
+        : reason === "above_maximum"
+          ? // XP-N14 กฎ 37f: เพดานตามชนิดปลายทางจาก maximum_net ของ API (ไม่ hard-code); error จาก POST คงข้อความเดิมไม่มีตัวเลข
+            `ยอดสุทธิเกินเพดานการโอนต่อครั้งของบัญชีนี้ (สูงสุด ${formatMoney(q.maximum_net, q.currency_code)}) กรุณาติดต่อร้าน`
+          : `ถอนได้เมื่อยอดถึงขั้นต่ำ ${formatMoney(q.minimum, q.currency_code)}`
 
 const NBSP = "\u00a0"
 
