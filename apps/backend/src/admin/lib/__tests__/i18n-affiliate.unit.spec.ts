@@ -88,11 +88,13 @@ describe("ข้อความ lib ของ affiliate ตามภาษา (A
   })
 
   // spec 13 AC-433 (KYC-10a, กฎ 22): drawer ข้อมูลรับเงินเดิมถูกลบ — แอดมินแก้ข้อมูลรับเงินไม่ได้ (ให้ affiliate กรอกและรอตรวจ)
-  it("AC-433: ไม่มี section payoutInfo และ affiliates.actions.payoutInfo ทั้ง en/th", () => {
+  // ชื่อ key เดิมประกอบจากส่วนย่อย — static `no-payout-info` (KYC-10b) ห้าม token เดิมทั้ง repo
+  const REMOVED_KEY = "payout" + "Info"
+  it("AC-433: ไม่มี section ข้อมูลรับเงินเดิม และ menuitem ของมันใน affiliates.actions ทั้ง en/th", () => {
     for (const lng of ["en", "th"] as const) {
       const ns = (resources as Resources)[lng][NS] as Record<string, Record<string, unknown>>
-      expect(ns).not.toHaveProperty("payoutInfo")
-      expect(ns.affiliates.actions).not.toHaveProperty("payoutInfo")
+      expect(ns).not.toHaveProperty(REMOVED_KEY)
+      expect(ns.affiliates.actions).not.toHaveProperty(REMOVED_KEY)
     }
   })
 
@@ -106,6 +108,22 @@ describe("ข้อความ lib ของ affiliate ตามภาษา (A
     expect(thMessage).toContain("ให้แอฟฟิลิเอตกรอก")
     expect(thMessage).toContain("ตรวจ")
     expect(thMessage).not.toContain("แก้ไข")
+  })
+
+  // KYC-10b (qa #937 D1/D2, กฎ 22): ข้อความอื่นต้องไม่สื่อว่าแอดมินจัดการ/เปลี่ยนข้อมูลรับเงินเอง
+  it.each(["affiliates.subHeading", "payouts.errors.aboveMaximum"])(
+    "AC-433: %s ไม่ชี้ให้แอดมินจัดการ/เปลี่ยนข้อมูลรับเงิน (en/th)",
+    (key) => {
+      const en = key.split(".").reduce<any>((node, part) => node[part], resources.en[NS])
+      expect(en).not.toMatch(/payout info/i)
+      const thMessage = th(key)
+      expect(thMessage).toMatch(THAI)
+      expect(thMessage).not.toMatch(/จัดการข้อมูลรับเงิน|เปลี่ยนข้อมูลรับเงิน/)
+    }
+  )
+  it("AC-433: aboveMaximum ชี้ให้ affiliate แก้บัญชีเองที่ portal (en/th)", () => {
+    expect(resources.en[NS].payouts.errors.aboveMaximum).toMatch(/ask the affiliate/i)
+    expect(th("payouts.errors.aboveMaximum")).toContain("ให้แอฟฟิลิเอต")
   })
 })
 

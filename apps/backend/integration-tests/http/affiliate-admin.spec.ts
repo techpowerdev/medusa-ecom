@@ -200,7 +200,7 @@ medusaIntegrationTestRunner({
     })
 
     describe("affiliates", () => {
-      it("lists by status, approves, suspends and sets payout_info", async () => {
+      it("lists by status, approves and suspends", async () => {
         const ann = await createAffiliate("ann", "pending")
         await createAffiliate("bob", "active")
 
@@ -211,15 +211,10 @@ medusaIntegrationTestRunner({
 
         const approved = await api.post(
           `/admin/affiliate/affiliates/${ann.id}`,
-          { status: "active", payout_info: { bank_name: "KBank", account_name: "Ann", account_number: "1234567890" } },
+          { status: "active" },
           { headers }
         )
-        expect(approved.data.affiliate).toEqual(
-          expect.objectContaining({
-            status: "active",
-            payout_info: { bank_name: "KBank", account_name: "Ann", account_number: "1234567890" },
-          })
-        )
+        expect(approved.data.affiliate).toEqual(expect.objectContaining({ status: "active" }))
 
         const suspended = await api.post(
           `/admin/affiliate/affiliates/${ann.id}`,
@@ -396,8 +391,8 @@ medusaIntegrationTestRunner({
       })
     })
 
-    // AF-15 (กฎ 39, AC-46): payout_info 3 ช่องแบบ strict + เลขบัญชี 10–12 หลัก (owner Q20) และ expected_status
-    describe("payout_info and expected_status (AC-46)", () => {
+    // AF-15 (กฎ 39b): expected_status · spec 13 KYC-10b (AC-433, กฎ 22): แอดมินไม่เขียนข้อมูลรับเงิน — key เดิมถูกปฏิเสธแบบ strict
+    describe("removed payee key and expected_status (AC-433, AC-46)", () => {
       const post = (id: string, body: unknown) =>
         api
           .post(`/admin/affiliate/affiliates/${id}`, body, { headers })
@@ -409,49 +404,36 @@ medusaIntegrationTestRunner({
           })
           .then((r) => ({ status: r.status as number, data: r.data }))
 
-      const valid = { bank_name: "K", account_name: "A", account_number: "123-4-56789-0" }
-
-      it("stores account_number without dashes or spaces", async () => {
-        const ann = await createAffiliate("ann")
-        const res = await post(ann.id, { payout_info: valid })
-        expect(res.status).toEqual(200)
-        expect(res.data.affiliate.payout_info).toEqual({ ...valid, account_number: "1234567890" })
-
-        const spaced = await post(ann.id, {
-          payout_info: { bank_name: " SCB ", account_name: " Ann A. ", account_number: " 123 456 789 012 " },
-        })
-        expect(spaced.status).toEqual(200)
-        expect(spaced.data.affiliate.payout_info).toEqual({
-          bank_name: "SCB",
-          account_name: "Ann A.",
-          account_number: "123456789012",
-        })
-      })
+      const REMOVED_KEY = ["payout", "info"].join("_")
 
       it.each([
-        ["9 digits", { ...valid, account_number: "123-456-789" }],
-        ["13 digits", { ...valid, account_number: "1234567890123" }],
-        ["letters", { ...valid, account_number: "123456789A" }],
-        ["an extra key", { ...valid, promptpay_id: "0812345678" }],
-        ["a missing field", { bank_name: "K", account_number: "1234567890" }],
-        ["a blank field after trim", { ...valid, account_name: "   " }],
-        ["a non-string field", { ...valid, bank_name: 1 }],
-      ])("rejects payout_info with %s (400) and keeps the stored value", async (_, payout_info) => {
-        const ann = await createAffiliate("ann")
-        await service.updateAffiliates({ id: ann.id, payout_info: { ...valid, account_number: "1234567890" } })
-        const res = await post(ann.id, { payout_info })
+        ["an object", { bank_name: "K", account_name: "A", account_number: "1234567890" }],
+        ["null", null],
+      ])("AC-433 rejects the removed key with %s (400 invalid_data) and changes nothing", async (_, value) => {
+        const ann = await createAffiliate("ann", "pending")
+        const res = await post(ann.id, { status: "active", [REMOVED_KEY]: value })
         expect(res.status).toEqual(400)
         expect(res.data.type).toEqual("invalid_data")
-        const stored = await service.retrieveAffiliate(ann.id)
-        expect(stored.payout_info).toEqual({ ...valid, account_number: "1234567890" })
+        expect((await service.retrieveAffiliate(ann.id)).status).toEqual("pending")
       })
 
-      it("clears payout_info with null", async () => {
+      it("AC-433 GET/POST /admin/affiliate/affiliates/:id do not return the removed key", async () => {
         const ann = await createAffiliate("ann")
-        await service.updateAffiliates({ id: ann.id, payout_info: { ...valid, account_number: "1234567890" } })
-        const res = await post(ann.id, { payout_info: null })
-        expect(res.status).toEqual(200)
-        expect(res.data.affiliate.payout_info).toBeNull()
+        const got = await api.get(`/admin/affiliate/affiliates/${ann.id}`, { headers })
+        expect(got.data.affiliate).toEqual(expect.objectContaining({ id: ann.id, code: "ann" }))
+        expect(got.data.affiliate).not.toHaveProperty(REMOVED_KEY)
+        const posted = await post(ann.id, { status: "suspended" })
+        expect(posted.status).toEqual(200)
+        expect(posted.data.affiliate).not.toHaveProperty(REMOVED_KEY)
+      })
+
+      it("AC-433 the affiliate table has no removed column after migrations", async () => {
+        const knex = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
+        const { rows } = await knex.raw(
+          `select column_name from information_schema.columns where table_name = 'affiliate' and column_name = ?`,
+          [REMOVED_KEY]
+        )
+        expect(rows).toEqual([])
       })
 
       it("returns 409 AFFILIATE_STATUS_CHANGED when expected_status is stale and changes nothing", async () => {

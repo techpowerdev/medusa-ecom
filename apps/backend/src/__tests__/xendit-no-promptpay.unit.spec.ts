@@ -32,7 +32,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["พร้อมเพย์", /พร้อมเพย์/],
 ]
 
-/** key ทุกระดับของ JSON แบบ path (เช่น `payoutInfo.fields.bank_code`) */
+/** key ทุกระดับของ JSON แบบ path (เช่น `payee.fields.bank_code`) */
 const keysOf = (value: unknown, prefix = ""): string[] =>
   value && typeof value === "object"
     ? Object.entries(value).flatMap(([key, child]) => [`${prefix}${key}`, ...keysOf(child, `${prefix}${key}.`)])
@@ -69,6 +69,6 @@ describe("AC-427 ไฟล์ปลายทางถอนไม่มีปล
     expect(keys.length).toBeGreaterThan(10)
     expect(keys.filter((key) => /promptpay/i.test(key))).toEqual([])
     // positive control: key ซ้อนที่มี PromptPay ถูกจับ
-    expect(keysOf({ payoutInfo: { PromptPayLabel: "x" } }).filter((key) => /promptpay/i.test(key))).toEqual(["payoutInfo.PromptPayLabel"])
+    expect(keysOf({ payee: { PromptPayLabel: "x" } }).filter((key) => /promptpay/i.test(key))).toEqual(["payee.PromptPayLabel"])
   })
 })

@@ -24,15 +24,9 @@ type HttpResult = { status: number; data: any }
 
 const DAY = 24 * 60 * 60 * 1000
 // ข้อมูลรับเงินปลอม — ใช้ตรวจว่าไม่หลุดออก response ของ portal (กฎ 6, 17)
-// spec 13 KYC-5a (spec 12 กฎ 42): บัญชีอยู่ใน profile (helper สร้างครบ + verified) — payout_info ไม่ใช้ตัดสินการถอนแล้ว
+// spec 13 KYC-5a (spec 12 กฎ 42): บัญชีอยู่ใน profile (helper สร้างครบ + verified)
 const ACCOUNT_NUMBER = PAYEE_ACCOUNT_NUMBER
 const ACCOUNT_NAME = PAYEE_BANK.account_name
-const BANK_INFO = {
-  bank_name: "Kasikornbank",
-  bank_code: "TH_KKB",
-  account_number: "5556667778",
-  account_name: "Somchai Xp4holder",
-}
 
 // XP-N3 (AC-395, review #853): step หลัง reject-affiliate-withdrawal ล้ม → compensation คืน requested + ล้าง rejection_reason
 const failAfterRejectStep = createStep("xp-n3-fail-after-reject", async () => {
@@ -89,7 +83,6 @@ medusaIntegrationTestRunner({
         name: string
         code: string
         status: "active" | "pending" | "suspended"
-        payout_info?: Record<string, unknown>
       },
       payee: Record<string, unknown> | null = {}
     ) => {
@@ -105,7 +98,6 @@ medusaIntegrationTestRunner({
       options: {
         status?: "active" | "pending" | "suspended"
         payee?: Record<string, unknown> | null
-        payout_info?: Record<string, unknown>
       } = {}
     ) => {
       const ann = await createReadyAffiliate(
@@ -114,7 +106,6 @@ medusaIntegrationTestRunner({
           name: "ann",
           code: "ann",
           status: options.status ?? "active",
-          ...(options.payout_info ? { payout_info: options.payout_info } : {}),
         },
         options.payee === undefined ? {} : options.payee
       )
@@ -167,7 +158,6 @@ medusaIntegrationTestRunner({
         expect(MathBN.eq(body.fee, 15)).toBe(true)
         expect(MathBN.eq(body.net_amount, 515)).toBe(true)
         expect(MathBN.eq(body.minimum, 500)).toBe(true)
-        expect(body).not.toHaveProperty("payout_info")
         expectNoPii(body)
       })
 
@@ -195,13 +185,13 @@ medusaIntegrationTestRunner({
         expect(await payoutsOf(ann.id)).toHaveLength(0)
       })
 
-      it("AC-421 payout_info ธนาคารพร้อม แต่ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400 (payout_info ไม่ใช้แล้ว)", async () => {
+      it("AC-421 ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400", async () => {
         await setFee("15")
-        const { ann, headers } = await seedAnn({ payee: null, payout_info: BANK_INFO })
+        const { ann, headers } = await seedAnn({ payee: null })
         const res = await getWithdrawable(headers)
         expect(res.data).toEqual(expect.objectContaining({ payout_ready: false, destination_hint: null, maximum_net: "700000" }))
         expect(res.data.payee_missing).toEqual(expect.arrayContaining(["name", "bank_account", "verification"]))
-        expect(JSON.stringify(res.data)).not.toContain(BANK_INFO.account_number)
+        expectNoPii(res.data)
 
         const post = await postWithdrawal(headers)
         expect(post.status).toBe(400)

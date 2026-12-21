@@ -1,0 +1,355 @@
+# KYC-10b — ผล test (spec 13 AC-433 ส่วนที่เหลือ, AC-448) — 2026-12-21, worktree ของ builder, Node 22
+
+## Red (ก่อนแก้โค้ด — test ใหม่ล้มด้วยสาเหตุที่ถูกต้อง)
+static no-payout-info: เจอ token ในไฟล์นอก allowlist, ไม่มี migration drop, snapshot ยังมีคอลัมน์; has-payout-info: ยังรับ JSON เดิม (ก้อน bank ที่ไม่ผ่านกฎ 5 ได้ true);
+i18n (qa #937 D1/D2): subHeading/aboveMaximum ยังสื่อว่าแอดมินจัดการข้อมูลรับเงิน
+✓ ไล่ไฟล์ครบทุก root (กัน glob ว่าง) (3 ms)
+    ✕ ไม่มี token ในไฟล์ใดนอก allowlist (61 ms)
+    ✕ allowlist ทุกไฟล์มีอยู่จริง และ migration ที่ drop คอลัมน์มีหนึ่งไฟล์ (42 ms)
+    ✕ .snapshot-affiliate.json ไม่มีคอลัมน์เดิม (1 ms)
+    ✓ positive control 0: จับได้ (1 ms)
+    ✓ positive control 1: จับได้
+    ✓ positive control 2: จับได้
+    ✓ positive control 3: จับได้
+    ✓ positive control 4: จับได้
+    ✓ positive control 5: จับได้
+    ✓ ไม่จับชื่อที่คงไว้: has_payout_info
+    ✓ ไม่จับชื่อที่คงไว้: hasPayoutInfo
+    ✓ ไม่จับชื่อที่คงไว้: payout_info_required
+    ✓ ไม่จับชื่อที่คงไว้: AFFILIATE_PAYOUT_INFO_REQUIRED
+    ✓ ไม่จับชื่อที่คงไว้: payoutInfoRequired
+    ✓ ไม่จับชื่อที่คงไว้: payoutInfoLoad
+    ✓ ไม่จับชื่อที่คงไว้: getAffiliatePayoutInfo
+    ✓ ไม่จับชื่อที่คงไว้: modules/affiliate/utils/payout-info.ts
+    ✓ literal ของ notice reason ผ่านเฉพาะไฟล์ใน allowlist
+    ✓ ก้อน bank ผ่านกฎ 5 (2 ms)
+    ✓ เลข 12 หลัก (1 ms)
+    ✕ รหัสธนาคารนอกรายการ (แก้ DB ตรง)
+    ✕ ไม่มีรหัสธนาคาร (1 ms)
+    ✕ เลขบัญชี 9 หลัก
+    ✕ ชื่อบัญชีว่าง
+    ✓ ไม่มีแถว profile (null) → null (1 ms)
+    ✓ ไม่มีแถว profile (undefined) → undefined
+Tests:       7 failed, 20 passed, 27 total
+Tests:       0 total
+    ✕ AC-433: affiliates.subHeading ไม่ชี้ให้แอดมินจัดการ/เปลี่ยนข้อมูลรับเงิน (en/th)
+    ✕ AC-433: payouts.errors.aboveMaximum ไม่ชี้ให้แอดมินจัดการ/เปลี่ยนข้อมูลรับเงิน (en/th)
+    ✕ AC-433: aboveMaximum ชี้ให้ affiliate แก้บัญชีเองที่ portal (en/th)
+Tests:       3 failed, 21 passed, 24 total
+
+## Positive control (AC-433): ใส่ field เดิมกลับใน models/affiliate.ts → static ล้ม แล้วคืนไฟล์
++   "apps/backend/src/modules/affiliate/models/affiliate.ts: payout_info",
+Tests:       1 failed, 18 passed, 19 total
+
+## Migration up/down บน DB ของ builder (medusa_kyc10b — drop แล้ว)
+Migration20261221060843: up = drop column affiliate.<เดิม> + foreign key affiliate_payee_profile.affiliate_id → affiliate.id; down = คืนคอลัมน์ jsonb null + ลบ foreign key
+## up
+info:    MODULE: affiliate
+ column_name 
+-------------
+ code
+ created_at
+ deleted_at
+ email
+ id
+ name
+ status
+ updated_at
+(8 rows)
+
+                      conname                      
+---------------------------------------------------
+ affiliate_payee_profile_account_type_check
+ affiliate_payee_profile_verification_status_check
+ affiliate_payee_profile_pkey
+ affiliate_payee_profile_affiliate_id_foreign
+(4 rows)
+
+## down (rollback affiliate)
+info:    Reverting migrations...
+info:    MODULE: affiliate
+info:      ● Reverting Migration20261221060843
+info:      ✔ Reverted Migration20261221060843
+info:    Reverted successfully
+info:    Migrations reverted
+ column_name 
+-------------
+ code
+ created_at
+ deleted_at
+ email
+ id
+ name
+ payout_info
+ status
+ updated_at
+(9 rows)
+
+                      conname                      
+---------------------------------------------------
+ affiliate_payee_profile_account_type_check
+ affiliate_payee_profile_verification_status_check
+ affiliate_payee_profile_pkey
+(3 rows)
+
+## up again
+info:    MODULE: affiliate
+ column_name 
+-------------
+ code
+ created_at
+ deleted_at
+ email
+ id
+ name
+ status
+ updated_at
+(8 rows)
+
+                      conname                      
+---------------------------------------------------
+ affiliate_payee_profile_account_type_check
+ affiliate_payee_profile_verification_status_check
+ affiliate_payee_profile_pkey
+ affiliate_payee_profile_affiliate_id_foreign
+(4 rows)
+
+## Unit (jest) ไฟล์ที่แตะ — green
+PASS src/__tests__/xendit-no-promptpay.unit.spec.ts
+PASS src/modules/affiliate/utils/__tests__/payout-info.unit.spec.ts
+PASS src/admin/__tests__/medusa-ui.unit.spec.ts
+PASS src/__tests__/no-payout-info.unit.spec.ts
+PASS src/api/affiliate/__tests__/has-payout-info.unit.spec.ts
+PASS src/admin/lib/__tests__/i18n-affiliate.unit.spec.ts
+PASS src/admin/lib/__tests__/affiliate-withdrawal-review.unit.spec.ts
+Tests:       419 passed, 419 total
+
+## Unit ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 187 passed, 187 total
+Tests:       3885 passed, 3885 total
+
+## Integration (ทีละไฟล์, --listTests = 1 ไฟล์)
+### payee-profile.spec.ts
+PASS src/modules/affiliate/__tests__/payee-profile.spec.ts
+    ✓ สร้างแถวได้พร้อมค่าเริ่มต้น และ alias ของ Query = affiliate_payee_profile (627 ms)
+    ✓ แถวที่สองของ affiliate_id เดิม → error unique (281 ms)
+    ✓ AC-448 affiliate_id ที่ไม่มีแถว affiliate → ถูกปฏิเสธ (foreign key ของ relation) (195 ms)
+Tests:       3 passed, 3 total
+### affiliate-payee-model.spec.ts
+PASS integration-tests/http/affiliate-payee-model.spec.ts (7.069 s)
+    ✓ query.graph entity affiliate_payee_profile คืนแถว (ค่าเริ่มต้น pending_review, address_manual false) (278 ms)
+    ✓ AC-448 query.graph ข้าม relation affiliate ↔ payee_profile ทั้งสองทาง (ไม่มี profile → null) (288 ms)
+Tests:       2 passed, 2 total
+### affiliate-admin.spec.ts
+PASS integration-tests/http/affiliate-admin.spec.ts (19.024 s)
+    ✓ requires an admin user (354 ms)
+      ✓ creates a draft program, lists, publishes and ends it (492 ms)
+      ✓ rejects an invalid window or rate (185 ms)
+      ✓ accepts attribution_window_days and hold_days = 36500 (AC-60) (175 ms)
+      ✓ deletes only draft programs (227 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (219 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (196 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (205 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (206 ms)
+      ✓ lists by status, approves and suspends (195 ms)
+      ✓ filters by id or id[] (AC-45) (179 ms)
+      ✓ filters by q on name or email, case-insensitive (AC-21) (187 ms)
+      ✓ filters by q on code, trims q and treats % _ \ literally (AC-48) (221 ms)
+      ✓ pages affiliates with identical created_at without duplicates or gaps (218 ms)
+      ✓ filters by several statuses and orders by name across pages (AC-29) (191 ms)
+      ✓ AC-433 rejects the removed key with an object (400 invalid_data) and changes nothing (159 ms)
+      ✓ AC-433 rejects the removed key with null (400 invalid_data) and changes nothing (159 ms)
+      ✓ AC-433 GET/POST /admin/affiliate/affiliates/:id do not return the removed key (188 ms)
+      ✓ AC-433 the affiliate table has no removed column after migrations (155 ms)
+      ✓ returns 409 AFFILIATE_STATUS_CHANGED when expected_status is stale and changes nothing (194 ms)
+      ✓ lets only one of two concurrent approvals with the same expected_status through (177 ms)
+      ✓ lists ledger entries filtered by affiliate and status (201 ms)
+      ✓ creates a draft payout of approved + reversed entries, then marks it paid (242 ms)
+      ✓ rolls entries back to approved when marking the payout paid fails (259 ms)
+      ✓ exposes ledger and payouts through Query (190 ms)
+      ✓ serializes concurrent payout creation so entries are paid out once (510 ms)
+      ✓ does not create a payout when the net is zero or negative (Q8) (246 ms)
+      ✓ cancels a draft payout and returns its entries to the pool (AC-19) (235 ms)
+      ✓ refuses to cancel a paid payout and leaves it unchanged (AC-19) (235 ms)
+      ✓ holds the affiliate payout lock through cancel compensation (AC-27) (1461 ms)
+      ✓ rejects cancelling a payout without an admin token (AC-27) (215 ms)
+      ✓ selects entries by rule 19 across payout rounds (AC-20) (228 ms)
+      ✓ filters payable entries in the database (rule 19) (342 ms)
+      ✓ summarizes the ledger per affiliate and status (230 ms)
+      ✓ AC-58: nets pending reversals like the portal earnings (464 ms)
+Tests:       35 passed, 35 total
+### affiliate-payee-admin.spec.ts
+PASS integration-tests/http/affiliate-payee-admin.spec.ts (8.262 s)
+    ✓ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null } (380 ms)
+    ✓ affiliate id ที่ไม่มีจริง → 404 not_found (346 ms)
+    ✓ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร (213 ms)
+    ✓ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401 (236 ms)
+    ✓ AC-448 GET /admin/affiliate/affiliates?fields=+payee_profile.verification_status คืนสถานะต่อแถว (ไม่มี profile → null) (279 ms)
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13) (164 ms)
+Tests:       6 passed, 6 total
+### affiliate-auth.spec.ts
+PASS integration-tests/http/affiliate-auth.spec.ts (10.998 s)
+      ✓ registers an affiliate as pending without creating a customer (447 ms)
+      ✓ logs in at /auth/affiliate/emailpass and reads /affiliate/me (463 ms)
+      ✓ AC-39 has_payout_info = true เมื่อ profile มีบัญชีผ่านกฎ 5 (สมัครครบ) และไม่ส่งข้อมูลบัญชี (338 ms)
+      ✓ AC-39 has_payout_info = false เมื่อก้อน bank ไม่ผ่านกฎ 5 (แก้ DB ตรง) (330 ms)
+      ✓ AC-39 has_payout_info = false เมื่อไม่มีแถว profile (166 ms)
+      ✓ rejects registering twice with the same auth identity (337 ms)
+      ✓ rejects a duplicate affiliate code (292 ms)
+      ✓ rejects a reserved affiliate code and accepts a similar non-reserved code (AC-53) (265 ms)
+      ✓ rejects an email field in the register body and creates no affiliate (AC-15) (291 ms)
+      ✓ requires authentication to register an affiliate (155 ms)
+      ✓ rejects the legacy body with 400 invalid_data, creates no affiliate and binds nothing (224 ms)
+      ✓ returns 401 on /affiliate/me without a token (143 ms)
+      ✓ returns 401 on /affiliate/me for a customer token (272 ms)
+      ✓ does not let a customer token register as an affiliate (283 ms)
+Tests:       14 passed, 14 total
+### affiliate-withdrawal-model.spec.ts
+PASS integration-tests/http/affiliate-withdrawal-model.spec.ts (9.527 s)
+      ✓ returns entries of a failed xendit payout (374 ms)
+      ✓ returns entries of a rejected xendit payout (287 ms)
+      ✓ keeps entries of a requested (xendit) payout reserved (200 ms)
+      ✓ keeps entries of a processing (xendit) payout reserved (167 ms)
+      ✓ keeps entries of a paid (xendit) payout reserved (165 ms)
+      ✓ keeps entries of a reversed (xendit) payout reserved (165 ms)
+      ✓ keeps entries of a draft (manual) payout reserved (172 ms)
+      ✓ keeps entries of a paid (manual) payout reserved (159 ms)
+      ✓ lets a manual payout pick up entries released by a failed xendit payout (252 ms)
+      ✓ defaults new rows to method manual with no xendit fields (169 ms)
+      ✓ stores fee and net_amount exactly as big numbers (160 ms)
+      ✓ rejects a second payout with the same xendit_payout_id (187 ms)
+      ✓ masks destination in list and detail responses (กฎ 17) (155 ms)
+      ✓ filters by the new status and method values (251 ms)
+Tests:       14 passed, 14 total
+### affiliate-withdrawal-request.spec.ts
+PASS integration-tests/http/affiliate-withdrawal-request.spec.ts (16.24 s)
+      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร) (457 ms)
+      ✓ AC-421 profile ไม่ verified → payout_ready false, payee_missing ["verification"], POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (374 ms)
+      ✓ AC-421 ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400 (196 ms)
+      ✓ profile bank_code ถูกถอด (แก้ DB ตรง) → payee_missing ["bank_account"], destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (229 ms)
+      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (211 ms)
+      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid (263 ms)
+      ✓ Ann suspended → 403 ทั้ง GET และ POST (205 ms)
+      ✓ Ann pending → 403 ทั้ง GET และ POST (209 ms)
+      ✓ ไม่มี token / token customer → 401 (325 ms)
+      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS (236 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (219 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (225 ms)
+      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (241 ms)
+      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (195 ms)
+      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (181 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400 (233 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15"} → 400 (256 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","amount":"1"} → 400 (201 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15"} → 400 (172 ms)
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (187 ms)
+      ✓ AC-32: POST /affiliate/me/payouts ยัง 404 (167 ms)
+      ✓ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id> (486 ms)
+      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (1309 ms)
+      ✓ ยอด 0 → amount "0", net_amount null (ไม่ติดลบ), maximum_net "700000" (ธนาคาร — XP-N14) (215 ms)
+      ✓ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (190 ms)
+      ✓ ยอด ฿530 → net_amount "515" + maximum_net "700000" (AC-378 เดิม; ธนาคาร — XP-N14) (287 ms)
+      ✓ entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE (267 ms)
+      ✓ POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at (210 ms)
+      ✓ reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null (242 ms)
+      ✓ ธนาคาร: maximum_net "700000"; สุทธิ 700,000 → POST 200 (206 ms)
+      ✓ ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout (187 ms)
+      ✓ profile ไม่พร้อม (bank_code ถูกถอด) → payout_ready false, maximum_net "700000"; POST 400 ไม่สร้าง payout (207 ms)
+      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน (202 ms)
+Tests:       33 passed, 33 total
+### affiliate-withdrawal-approve.spec.ts
+PASS integration-tests/http/affiliate-withdrawal-approve.spec.ts (20.637 s)
+      ✓ AC-421 requested + profile ครบ verified → ปลายทางจาก profile แบบ mask (ไม่ขึ้นกับ fields ที่ขอ) และ response ไม่มีเลขบัญชีเต็ม (440 ms)
+      ✓ AC-421 profile ไม่ verified / bank_code ถูกถอด → null; หลัง approve (มี destination) → null และ destination แบบ mask เดิม (382 ms)
+      ✓ payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview (214 ms)
+      ✓ AC-380: requested → 200 processing, approved_by = admin, create 1 ครั้ง key = payout id, จำนวน = net_amount × 100 (250 ms)
+      ✓ ขอ lock affiliate-payout:<affiliate_id> แล้ว affiliate-payout-paid:<payout_id> เป็นคนละครั้งตามลำดับ (LINE-N1) (227 ms)
+      ✓ AC-380: approve พร้อมกัน 2 ครั้ง → 1×200 + 1×400 AFFILIATE_PAYOUT_NOT_REQUESTED และ create ต่อ key = 1 (1821 ms)
+      ✓ approve ∥ reject ของ payout เดียวกัน → 1×200 + 1×400 NOT_REQUESTED, สถานะตามฝั่งที่ชนะ, create ≤ 1 (ตรวจสถานะใต้ lock — review #853) (1196 ms)
+      ✓ approve payout manual draft / paid → 400 AFFILIATE_PAYOUT_NOT_REQUESTED และไม่เรียก Xendit (248 ms)
+      ✓ Ann ถูก suspend หลังขอ → 400 AFFILIATE_NOT_ACTIVE, payout ยัง requested, ไม่เรียก Xendit (198 ms)
+      ✓ ไม่มี token admin → 401 (187 ms)
+      ✓ AC-427 destination PromptPay เดิม → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout เลย ไม่เรียก Xendit; reject ได้ (196 ms)
+      ✓ AC-421 destination ธนาคาร ไม่มี recipient (snapshot ก่อน KYC-5a) → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout ไม่เรียก Xendit (188 ms)
+      ✓ AC-421 destination ธนาคาร recipient.address.city ว่าง → approve 400 XENDIT_PAYOUT_REJECTED (invalid_request) ไม่เขียน payout ไม่เรียก Xendit (222 ms)
+      ✓ AC-427 destination PromptPay เดิม สุทธิ ฿1,000,000 → 400 ABOVE_MAXIMUM 700000 (ไม่มีเพดาน 2,000,000) คง requested ไม่เรียก Xendit (179 ms)
+      ✓ AC-421 profile กลับเป็น pending_review (ไม่มี destination) → approve 400 AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เขียน ไม่เรียก Xendit (183 ms)
+      ✓ บันทึก xendit_payout_id ลง DB ล้ม → 200 processing, id null, create 1 ครั้ง, entry ยังจอง และ reject ได้ 400 (196 ms)
+      ✓ ปล่อย lock ล้มหลังส่งโอนสำเร็จ → 200 processing + มี xendit_payout_id (ไม่ compensate) (187 ms)
+      ✓ AC-380/AC-421: mock 400 → API 400 XENDIT_PAYOUT_REJECTED, payout กลับ requested, destination คงเดิม; แก้ profile แล้ว destination_preview = null (AC-409) และ approve ใหม่ → body เท่าครั้งแรกทุกตัวอักษร (239 ms)
+      ✓ AC-380: mock บันทึกแล้วตอบ 503 → API 200 processing, xendit_payout_id null, mock มี 1 รายการ; approve ซ้ำไม่ส่ง create (211 ms)
+      ✓ AC-380: mock หน่วงเกิน timeout (บันทึกแล้ว) → API 200 processing, xendit_payout_id null, mock มี 1 รายการ (1723 ms)
+      ✓ AC-380: mock 409 DUPLICATE_ERROR → processing + ops alert duplicate_risk (ไม่มีข้อมูลบัญชี) (262 ms)
+Tests:       21 passed, 21 total
+### affiliate-register.spec.ts
+PASS integration-tests/http/affiliate-register.spec.ts (10.925 s)
+    ✓ body ใหม่ครบ → 200, name = ชื่อ นามสกุล, profile pending_review และ payee_complete = false (483 ms)
+    ✓ ขาด phone → 400 ตาม code ของกฎ และไม่เขียนใดๆ (368 ms)
+    ✓ ขาด tax_id → 400 ตาม code ของกฎ และไม่เขียนใดๆ (212 ms)
+    ✓ ขาด bank → 400 ตาม code ของกฎ และไม่เขียนใดๆ (225 ms)
+    ✓ ไม่ยอมรับข้อตกลง → 400 ตาม code ของกฎ และไม่เขียนใดๆ (260 ms)
+    ✓ version ข้อตกลงเก่า → 400 ตาม code ของกฎ และไม่เขียนใดๆ (301 ms)
+    ✓ รหัสสงวน → 400 ตาม code ของกฎ และไม่เขียนใดๆ (244 ms)
+    ✓ contact_email ว่าง → 400 ตาม code ของกฎ และไม่เขียนใดๆ (259 ms)
+    ✓ ที่อยู่ไม่ตรง dataset → 400 ตาม code ของกฎ และไม่เขียนใดๆ (240 ms)
+    ✓ terms_ip = x → 400 ตาม code ของกฎ และไม่เขียนใดๆ (232 ms)
+    ✓ account_type business → 400 ตาม code ของกฎ และไม่เขียนใดๆ (235 ms)
+    ✓ ที่อยู่ไม่ตรง dataset แต่ manual: true → 200 + address_manual = true (กฎ 24) (259 ms)
+    ✓ body ผสม name + first_name → 400 และไม่เขียนใดๆ (กฎ 18c) (273 ms)
+    ✓ body ใหม่ + name ครบทุกช่อง → 400 (ผสมสองรูปไม่ได้) (198 ms)
+Tests:       14 passed, 14 total
+(affiliate-payee-model รอบแรกล้มที่ assertion ของ test เอง — Query คืน `affiliate.id` ด้วย; แก้ค่าที่คาดแล้วรันซ้ำผ่าน 2/2 ตามด้านบน)
+
+## e2e (Playwright chromium, build production: backend :9861 + storefront :8861, Xendit/LINE mock — ไม่มี Stripe key ในเครื่อง)
+  ✓   1 [chromium] › e2e/admin-i18n-affiliate.spec.ts:94:7 › lng=th › AC-11: เมนู/แท็บ/heading/error ฟอร์มโปรแกรม/menuitem Approve เป็นค่า th ของ ecom-affiliate (3.3s)
+  ✓   2 [chromium] › e2e/admin-row-menu-escape.spec.ts:69:5 › AC-38: e-voucher partners — Escape ครั้งเดียวปิดเมนูต่อแถว (3.7s)
+  ✓   3 [chromium] › e2e/admin-i18n-affiliate.spec.ts:108:7 › lng=en › AC-11: element เดียวกันเป็นค่า en (ข้อความเดิม) ไม่มีอักษรไทย (2.6s)
+  ✓   4 [chromium] › e2e/admin-row-menu-escape.spec.ts:93:5 › AC-38: e-voucher codes — Escape ครั้งเดียวปิดเมนูต่อแถว (3.4s)
+  ✓   5 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:39:5 › AC-52: partners — Edit จากเมนู … ปิดด้วย Cancel / Escape / Save สำเร็จ → focus ที่ปุ่ม … ของแถว (3.4s)
+  ✓   6 [chromium] › e2e/admin-row-menu-escape.spec.ts:103:5 › AC-38: affiliate programs — Escape ครั้งเดียวปิดเมนูต่อแถว (3.0s)
+  ✓   7 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:90:5 › AC-52: affiliates — Payee profile จากเมนู … ปิดด้วย Escape (Drawer ไม่มีปุ่ม Cancel) → focus ที่ปุ่ม … ของแถว (1.7s)
+  ✓   8 [chromium] › e2e/admin-row-menu-escape.spec.ts:130:5 › AC-38: affiliate affiliates — Escape ครั้งเดียวปิดเมนูต่อแถว (3.5s)
+  ✓   9 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:121:5 › AC-52: payouts — Mark paid จากเมนู … ปิดด้วย Keep as draft / Escape → focus ที่ปุ่ม … ของแถว; ยืนยันสำเร็จ → แถว paid ไม่มีปุ่ม … (กฎ 10) (3.4s)
+  ✓  10 [chromium] › e2e/admin-row-menu-escape.spec.ts:145:5 › AC-38: affiliate payouts — Escape ครั้งเดียวปิดเมนูต่อแถว (3.1s)
+  ✓  11 [chromium] › e2e/admin-table-long-text.spec.ts:233:5 › AC-40a: e-voucher partners — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม (2.5s)
+  ✓  13 [chromium] › e2e/admin-table-long-text.spec.ts:249:5 › AC-40a: affiliate programs — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม (2.7s)
+  ✓  14 [chromium] › e2e/admin-table-long-text.spec.ts:309:7 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › AC-42a1: payouts 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", ปุ่ม … ในจอ (1.9s)
+  ✓  12 [chromium] › e2e/affiliate-admin-affiliates.spec.ts:45:5 › AC-43, AC-433: approve ยิงครั้งเดียว, suspend ผ่าน prompt, reactivate และเมนูไม่มีฟอร์มข้อมูลรับเงินเดิม (5.0s)
+  ✓  15 [chromium] › e2e/admin-table-long-text.spec.ts:334:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: programs — ชื่อยาว ≤ 250px, ปุ่ม … ในจอ (1.2s)
+  ✓  16 [chromium] › e2e/affiliate-admin-affiliates.spec.ts:123:7 › AF-15 › AC-46: แท็บอื่นระงับ affiliate แล้วหน้าเดิมกด approve → 409 → toast และแถวแสดง suspended หลัง refetch (2.4s)
+  ✓  17 [chromium] › e2e/admin-table-long-text.spec.ts:350:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: affiliates — ชื่อและอีเมลยาว ≤ 250px, ปุ่ม … ในจอ (1.5s)
+  ✓  19 [chromium] › e2e/admin-table-long-text.spec.ts:365:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: payouts — Affiliate และ Reference ยาว ≤ 250px, ปุ่ม … ในจอ (1.4s)
+  ✓  20 [chromium] › e2e/admin-table-long-text.spec.ts:386:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: e-voucher partners (regression) — ชื่อและ support contact ยาว ≤ 250px, ปุ่ม … ในจอ (1.2s)
+  ✓  21 [chromium] › e2e/admin-table-long-text.spec.ts:451:7 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › AC-43a1: Ledger 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", เห็น Status (1.6s)
+  ✓  22 [chromium] › e2e/admin-table-long-text.spec.ts:474:9 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-43a2: Ledger 1920 — คอลัมน์ Affiliate ≤ 250px, เห็น Status (1.7s)
+  ✓  23 [chromium] › e2e/admin-table-long-text.spec.ts:581:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1280×800 › AC-46: payouts 1280 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม (1.8s)
+  ✓  18 [chromium] › e2e/affiliate-admin-search.spec.ts:26:5 › AC-45: ค้นหาชื่อ affiliate → q ไปที่ API, เหลือ 1 แถว, อยู่ใน URL และคงหลัง reload; ล้างช่อง → แถวกลับ (8.8s)
+  ✓  24 [chromium] › e2e/admin-table-long-text.spec.ts:581:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1440×900 › AC-46: payouts 1440 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม (1.7s)
+  ✓  26 [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1920×1080 › AC-50: payouts 1920 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม (1.9s)
+  ✓  25 [chromium] › e2e/affiliate-admin-search.spec.ts:115:7 › ADM-43 › AC-48: แท็บ Affiliates อยู่ใน URL คงหลัง reload และค้นด้วย code ได้; tab ผิด → Programs (3.9s)
+  ✓  27 [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1440×900 › AC-50: payouts 1440 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม (1.8s)
+  ✓  28 [chromium] › e2e/kyc-7a-admin-payee.spec.ts:77:5 › AC-424: menuitem Payee profile → drawer อ่านอย่างเดียว เลขบัญชีเต็ม, tax id 4 ตัวท้าย, ป้ายที่อยู่กรอกเอง, เอกสารเปิดผ่าน route stream (2.5s)
+  ✓  29 [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1280×800 › AC-50: payouts 1280 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม (2.0s)
+  ✓  30 [chromium] › e2e/kyc-7b2-admin-verify.spec.ts:95:5 › AC-429: Verify → ยืนยันใน prompt → Verified (กดซ้ำได้ request เดียว), ป้ายในตารางหาย และ portal แสดงตรวจแล้ว (3.3s)
+  ✓  31 [chromium] › e2e/xp-8b-payout-approve.spec.ts:142:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (4.2s)
+  ✓  32 [chromium] › e2e/kyc-7b2-admin-verify.spec.ts:135:5 › AC-429: Reject ต้องมีเหตุผล (ว่าง = ไม่มี request) → Rejected + เหตุผล และ portal แสดงเหตุผล (3.1s)
+  ✓  33 [chromium] › e2e/xp-8b-payout-approve.spec.ts:244:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.4s)
+  ✓  34 [chromium] › e2e/kyc-7b2-admin-verify.spec.ts:176:5 › AC-429: affiliate แก้ระหว่างเปิด drawer → Verify ได้ 409 → toast i18n (ไม่ใช่ข้อความดิบ) สถานะยัง Pending review (2.9s)
+  ✓  35 [chromium] › e2e/xp-8b-payout-approve.spec.ts:281:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (3.1s)
+  ✓  36 [chromium] › e2e/xp-8b-payout-approve.spec.ts:331:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested (2.0s)
+  ✓  37 [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.4s)
+  ✓  38 [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.5s)
+  38 passed (55.1s)
+  ✓  2 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:177:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (2.6s)
+  ✓  3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:271:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (3.8s)
+  ✓  1 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:144:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → ล็อกระหว่างมีคำขอถอน (7.5s)
+  ✓  4 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:361:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (1.4s)
+  ✓  5 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:292:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ (960ms)
+  ✓  6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:396:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (988ms)
+  ✓  7 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:317:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง (1.6s)
+  ✓  8 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:421:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.4s)
+  ✓  9 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:342:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry (1.6s)
+  9 passed (12.4s)
+
+## Static อื่น
+pnpm --filter storefront test:e2e:unit: 379 passed · vitest withdraw-card: 47 passed · pnpm lint: 0 error · pnpm typecheck: ผ่าน (backend + admin + storefront)

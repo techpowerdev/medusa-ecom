@@ -278,7 +278,7 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
     ["below_minimum", { amount: "490", net_amount: "475" }],
     ["in_progress", { open_payout_id: "affpay_1" }],
     ["above_maximum", { amount: "2000016.01", net_amount: "2000000.01" }],
-    // AC-407 (1): เหตุ payout_info สองแบบ
+    // AC-407 (1): เหตุ "payout_info" สองแบบ
     ["payout_info", { payout_ready: false, destination_hint: null }],
     ["payout_info", { payout_ready: false }],
   ])("AC-402/AC-407: dialog เปิดค้าง → refresh ได้ %s → submit disabled + notice ใน dialog ไม่มียอดสุทธิ", async (reason, over) => {

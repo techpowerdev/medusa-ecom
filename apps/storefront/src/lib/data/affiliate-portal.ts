@@ -48,7 +48,7 @@ export type PortalAffiliate = {
   name: string
   code: string
   status: "pending" | "active" | "suspended"
-  /** AF-13 กฎ 34: มีข้อมูลรับเงินหรือไม่ (portal ไม่เห็น payout_info ดิบ) */
+  /** AF-13 กฎ 34: มีข้อมูลรับเงินหรือไม่ (portal ไม่เห็นข้อมูลบัญชีดิบ — backend คำนวณจาก profile: spec 13 กฎ 22) */
   has_payout_info: boolean
   /** spec 13 กฎ 19: profile ครบทุกช่องรวมเอกสารสองใบ + ข้อตกลง (ไม่นับการตรวจของแอดมิน) */
   payee_complete: boolean

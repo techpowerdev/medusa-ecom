@@ -21,7 +21,14 @@ type Resource = "programs" | "affiliates" | "entries" | "payouts"
 export const useAffiliateList = <T extends { id: string }>(
   resource: Resource,
   prefix: string,
-  { searchable = false }: { searchable?: boolean } = {},
+  {
+    searchable = false,
+    fields,
+  }: {
+    searchable?: boolean
+    /** `fields` ของ Medusa (เช่น `+payee_profile.verification_status` — spec 13 KYC-10b AC-448); ไม่ส่ง = ชุดเริ่มต้นของ route */
+    fields?: string
+  } = {},
 ) => {
   const [count, setCount] = useState<number>()
   // ADM-40 (spec 08 กฎ 44): ช่องค้นหาของ DataTable เขียน `<prefix>_q` ลง URL ทุกตัวอักษร → request ใช้ค่าที่ debounce แล้ว
@@ -35,8 +42,14 @@ export const useAffiliateList = <T extends { id: string }>(
   const offset = usePageOffset(prefix, PAGE_SIZE, { count, resetOn: typed })
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: [...affiliateKeys.list(resource), PAGE_SIZE, offset, q],
-    queryFn: () => listAffiliateResource<Resource, T>(resource, { limit: PAGE_SIZE, offset, ...(q ? { q } : {}) }),
+    queryKey: [...affiliateKeys.list(resource), PAGE_SIZE, offset, q, fields],
+    queryFn: () =>
+      listAffiliateResource<Resource, T>(resource, {
+        limit: PAGE_SIZE,
+        offset,
+        ...(q ? { q } : {}),
+        ...(fields ? { fields } : {}),
+      }),
     placeholderData: keepPreviousData,
     enabled: settled,
   })

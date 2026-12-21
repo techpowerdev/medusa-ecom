@@ -83,7 +83,7 @@
   },
   "affiliates": {
     "heading": "Affiliates",
-    "subHeading": "Approve applicants and manage payout info.",
+    "subHeading": "Approve applicants and review their payee profiles.",
     "empty": "No affiliates yet",
     "columns": {
       "name": "Name",
@@ -257,7 +257,7 @@
       "notActive": "The affiliate is not active — reject this withdrawal instead.",
       "payoutInfoRequired": "The affiliate's payee profile is incomplete or not verified yet. Ask the affiliate to complete it, then verify it before paying out.",
       "unavailable": "Withdrawals via Xendit are not available.",
-      "aboveMaximum": "The net amount exceeds the transfer limit of this destination ({{amount}}). Reject this withdrawal or change the payout info.",
+      "aboveMaximum": "The net amount exceeds the transfer limit of this destination ({{amount}}). Reject this withdrawal, or ask the affiliate to change their bank account in the portal.",
       "payoutInfoLoad": "Could not load the affiliate's payout info. Try again."
     }
   },

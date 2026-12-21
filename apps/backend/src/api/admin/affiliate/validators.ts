@@ -1,15 +1,7 @@
 import { z } from "@medusajs/framework/zod"
 import { createFindParams } from "@medusajs/medusa/api/utils/validators"
 import { PAYOUT_METHODS, PAYOUT_STATUSES } from "../../../modules/affiliate/models/payout"
-import { normalizeAccountNumber } from "../../../modules/affiliate/utils/account-number"
-import {
-  accountNameLength,
-  isAccountNumberOfType,
-  PAYOUT_ACCOUNT_NAME_MAX,
-  PAYOUT_ACCOUNT_TYPES,
-} from "../../../modules/affiliate/utils/payout-info"
 import { isValidWithdrawalFeeInput, WITHDRAWAL_FEE_MAX } from "../../../modules/affiliate/utils/withdrawal-fee"
-import { XENDIT_TH_BANK_CODES } from "../../../modules/xendit-payout/banks"
 import { isoDateTime } from "../../../lib/iso-datetime"
 
 // Stable pagination: newest first by default, limit capped at 200
@@ -98,35 +90,10 @@ export const AdminListAffiliates = listParams().extend({
   id: z.union([z.string(), z.array(z.string())]).optional(),
   status: z.union([affiliateStatus, z.array(affiliateStatus)]).optional(),
 })
-const requiredText = z.string().trim().min(1)
-
-const bankCodes = XENDIT_TH_BANK_CODES.map((bank) => bank.code) as [string, ...string[]]
-
-// AF-15 (กฎ 39a, owner Q18/Q20): null หรือช่องเหล่านี้เท่านั้น; account_number เก็บค่าที่ตัด `-`/ช่องว่างแล้ว
-// spec 12 กฎ 7 (XP-3) + กฎ 41a (XP-N17): account_type ไม่มี หรือ BANK_ACCOUNT เท่านั้น (10–12 หลัก — PromptPay ถูกตัด → 400);
-// bank_code ไม่บังคับ (ไม่มี = ไม่พร้อมโอนผ่าน Xendit แต่ manual ใช้ได้) แต่ต้องอยู่ในรายการ
-// account_name ≤ 255 ตาม account_holder_name ของ Xendit (review #844); ข้อความ error ไม่สะท้อนเลขที่ส่งมา (กฎ 17)
-const PayoutInfo = z
-  .object({
-    bank_name: requiredText,
-    account_name: requiredText.refine((value) => accountNameLength(value) <= PAYOUT_ACCOUNT_NAME_MAX, {
-      message: `account_name must be at most ${PAYOUT_ACCOUNT_NAME_MAX} characters`,
-    }),
-    account_number: z.string().transform(normalizeAccountNumber),
-    account_type: z.enum(PAYOUT_ACCOUNT_TYPES).optional(),
-    bank_code: z.enum(bankCodes).optional(),
-  })
-  .strict()
-  .superRefine((info, ctx) => {
-    if (!isAccountNumberOfType(info.account_type ?? "BANK_ACCOUNT", info.account_number)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["account_number"], message: "account_number must be 10-12 digits" })
-    }
-  })
-
+// spec 13 KYC-10b (AC-433, กฎ 22): แอดมินไม่เขียนข้อมูลรับเงินแล้ว (ย้ายไป profile ที่ affiliate กรอก) — key เดิมไม่อยู่ใน schema → `.strict()` ตอบ 400
 export const AdminUpdateAffiliate = z
   .object({
     status: affiliateStatus.optional(),
-    payout_info: PayoutInfo.nullish(),
     // AF-15 (กฎ 39b): ไม่ตรงสถานะปัจจุบัน → 409 AFFILIATE_STATUS_CHANGED
     expected_status: affiliateStatus.optional(),
   })

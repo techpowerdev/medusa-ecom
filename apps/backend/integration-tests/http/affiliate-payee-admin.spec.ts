@@ -166,8 +166,9 @@ medusaIntegrationTestRunner({
       expect((await adminGet(ann.id, affiliateHeaders(getContainer(), ann.id))).status).toBe(401)
     })
 
-    // spec 13 KYC-7b2 (AC-429): ป้าย "Pending review" ในตาราง Affiliates — รายการแนบสถานะการตรวจต่อแถว (ไม่มี profile = null) ไม่มี PII ของ profile
-    it("GET /admin/affiliate/affiliates แนบ payee_verification_status ต่อแถว (ไม่มี profile → null)", async () => {
+    // spec 13 KYC-7b2 (AC-429) → KYC-10b (AC-448, review #930): ป้าย "Pending review" ในตาราง Affiliates — ตารางขอ relation
+    // `payee_profile.verification_status` ผ่าน `fields` แบบ Medusa (ไม่มี profile = null) ไม่มี PII ของ profile; ไม่ขอ = ไม่มี relation
+    it("AC-448 GET /admin/affiliate/affiliates?fields=+payee_profile.verification_status คืนสถานะต่อแถว (ไม่มี profile → null)", async () => {
       const ann = await createAffiliate("ann")
       const bob = await createAffiliate("bob")
       const cat = await createAffiliate("cat")
@@ -180,16 +181,29 @@ medusaIntegrationTestRunner({
       await service().updateAffiliatePayeeProfiles({ id: bobRow.id, verification_status: "rejected", rejection_reason: "x" })
 
       const headers = await adminHeaders()
-      const res = await call(api.get("/admin/affiliate/affiliates?limit=10", { headers }))
+      const res = await call(
+        api.get("/admin/affiliate/affiliates?limit=10&fields=%2Bpayee_profile.verification_status", { headers })
+      )
 
       expect(res.status).toBe(200)
-      const statusOf = Object.fromEntries(res.data.affiliates.map((a: any) => [a.id, a.payee_verification_status]))
+      const statusOf = Object.fromEntries(
+        res.data.affiliates.map((a: any) => [a.id, a.payee_profile ? a.payee_profile.verification_status : a.payee_profile])
+      )
       expect(statusOf).toEqual({ [ann.id]: "pending_review", [bob.id]: "rejected", [cat.id]: null })
+      // ชุด field เริ่มต้นยังครบ (`+` = เพิ่มจากค่าเริ่มต้น) และไม่มี key ที่แนบแบบพิเศษเดิม
+      expect(res.data.affiliates.find((a: any) => a.id === ann.id)).toEqual(
+        expect.objectContaining({ id: ann.id, email: "ann@example.com", name: "ann", code: "ann", status: "active" })
+      )
+      expect(res.data.affiliates[0]).not.toHaveProperty("payee_verification_status")
       const text = JSON.stringify(res.data)
       expect(text).not.toContain(PAYEE_ACCOUNT_NUMBER)
       expect(text).not.toContain(PAYEE_TAX_ID)
 
-      // ผู้เรียกที่เลือก field เอง (AF-14 ชื่อ affiliate) ได้เฉพาะที่ขอ
+      // ไม่ขอ relation = ไม่มี relation (ชุดเริ่มต้นเดิม)
+      const plain = await call(api.get("/admin/affiliate/affiliates?limit=10", { headers }))
+      expect(plain.data.affiliates.every((a: any) => !("payee_profile" in a) && !("payee_verification_status" in a))).toBe(true)
+
+      // ผู้เรียกที่เลือก field เอง (AF-14 ชื่อ affiliate, ADM-17) ได้เฉพาะที่ขอ — shape เดิม
       const picked = await call(api.get(`/admin/affiliate/affiliates?id[]=${ann.id}&fields=id,name`, { headers }))
       expect(picked.data.affiliates).toEqual([{ id: ann.id, name: "ann" }])
     })

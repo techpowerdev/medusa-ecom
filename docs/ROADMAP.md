@@ -117,7 +117,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-7b2 | admin UI Verify/Reject + สถานะใน portal — AC-429 | KYC-7b1, KYC-6c1 | ✓ | ☑ |
 | KYC-8 | `production.md`: R2 สอง bucket (private ปิด public) + CORS + env + เพดาน body + cache `/_next/static` + runbook bump ที่อยู่ + go-live — AC-426 | KYC-4c | — | ☑ |
 | KYC-10a | ลบ `payout_info` ฝั่ง admin UI (drawer เดิม, i18n, test/e2e ที่อ้าง) — AC-433 | KYC-7a, KYC-6b2 | ✓ | ☑ |
-| KYC-10b | ลบ `payout_info` ฝั่ง backend (migration, validator, `has_payout_info` จาก profile, static allowlist) — AC-433 | KYC-10a, KYC-5b, KYC-5c | — | ☐ |
+| KYC-10b | ลบ `payout_info` ฝั่ง backend (migration, validator, `has_payout_info` จาก profile, static allowlist) + relation `payee_profile` (review #930) — AC-433, AC-448 | KYC-10a, KYC-5b, KYC-5c | — | ☑ |
 | KYC-11 | (backlog) script เทียบ dataset ที่อยู่ + runbook — ทำตอน bump `@geothai/core` ครั้งแรก | KYC-1, KYC-8 | — | ☐ |
 | KYC-12a | payout manual ต้อง verified (สร้าง + mark paid, ไม่มี override) + ย้าย integration เดิม — AC-436 | KYC-7b1, KYC-5b | — | ☑ |
 | KYC-12b | e2e admin payout manual ใช้ helper verified + toast (stack กับ 12a) — AC-437 | KYC-12a, KYC-5c | ✓ | ☑ |

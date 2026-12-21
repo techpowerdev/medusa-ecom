@@ -3,12 +3,16 @@ import { createCustomerAccountWorkflow } from "@medusajs/medusa/core-flows"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
+import { affiliateHeaders } from "../helpers/affiliate"
 import { registerBody } from "../helpers/affiliate-payee"
 
 jest.setTimeout(60 * 1000)
 
 const AFFILIATE = { email: "ann@example.com", password: "ann-password" }
 const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } })
+
+// spec 13 KYC-10b (AC-433, กฎ 22): ชื่อ key ข้อมูลรับเงินเดิมที่ถูกลบ — ประกอบจากส่วนย่อยเพื่อไม่ให้ static `no-payout-info` นับเป็นการใช้งาน
+const REMOVED_KEY = ["payout", "info"].join("_")
 
 // AF-1 / AC-12: affiliate เป็น actor type แยกของ Auth module ไม่ใช่ customer
 medusaIntegrationTestRunner({
@@ -37,7 +41,7 @@ medusaIntegrationTestRunner({
             status: "pending",
           })
         )
-        expect(response.data.affiliate.payout_info).toBeUndefined()
+        expect(response.data.affiliate).not.toHaveProperty(REMOVED_KEY)
 
         const authModule = getContainer().resolve(Modules.AUTH)
         const [identity] = await authModule.listAuthIdentities({
@@ -59,26 +63,44 @@ medusaIntegrationTestRunner({
         expect(response.data.affiliate).toEqual(
           expect.objectContaining({ email: AFFILIATE.email, code: "ann", status: "pending" })
         )
-        expect(response.data.affiliate.payout_info).toBeUndefined()
+        expect(response.data.affiliate).not.toHaveProperty(REMOVED_KEY)
       })
 
-      // AF-13 / AC-39 (กฎ 34): has_payout_info เป็น boolean และยังไม่ส่ง payout_info (AC-16)
-      it.each([
-        [{ bank_name: "x" }, true],
-        [null, false],
-        [{}, false],
-      ])("returns has_payout_info for payout_info %p as %p without payout_info (AC-39)", async (payoutInfo, expected) => {
-        const { data } = await registerAffiliate()
-        await getContainer()
-          .resolve<AffiliateModuleService>(AFFILIATE_MODULE)
-          .updateAffiliates({ id: data.affiliate.id, payout_info: payoutInfo })
+      // AF-13 / AC-39 (กฎ 34) → spec 13 KYC-10b (AC-433, กฎ 22): has_payout_info = profile มีก้อน bank ที่ผ่านกฎ 5 (AC-16: ไม่ส่งข้อมูลบัญชี)
+      it("AC-39 has_payout_info = true เมื่อ profile มีบัญชีผ่านกฎ 5 (สมัครครบ) และไม่ส่งข้อมูลบัญชี", async () => {
+        await registerAffiliate()
         const token = await login("affiliate", AFFILIATE)
 
         const response = await api.get("/affiliate/me", bearer(token))
 
         expect(response.status).toEqual(200)
-        expect(response.data.affiliate.has_payout_info).toBe(expected)
-        expect(response.data.affiliate).not.toHaveProperty("payout_info")
+        expect(response.data.affiliate.has_payout_info).toBe(true)
+        expect(response.data.affiliate).not.toHaveProperty(REMOVED_KEY)
+        expect(response.data.affiliate).not.toHaveProperty("payee_profile")
+      })
+
+      it("AC-39 has_payout_info = false เมื่อก้อน bank ไม่ผ่านกฎ 5 (แก้ DB ตรง)", async () => {
+        const { data } = await registerAffiliate()
+        const service = getContainer().resolve<AffiliateModuleService>(AFFILIATE_MODULE)
+        const [row] = await service.listAffiliatePayeeProfiles({ affiliate_id: data.affiliate.id })
+        await service.updateAffiliatePayeeProfiles({ id: row.id, bank_code: "TH_NOT_A_BANK" })
+        const token = await login("affiliate", AFFILIATE)
+
+        const response = await api.get("/affiliate/me", bearer(token))
+
+        expect(response.status).toEqual(200)
+        expect(response.data.affiliate.has_payout_info).toBe(false)
+      })
+
+      it("AC-39 has_payout_info = false เมื่อไม่มีแถว profile", async () => {
+        const service = getContainer().resolve<AffiliateModuleService>(AFFILIATE_MODULE)
+        const ann = await service.createAffiliates({ email: "nop@example.com", name: "nop", code: "nop", status: "active" })
+
+        const response = await api.get("/affiliate/me", { headers: affiliateHeaders(getContainer(), ann.id) })
+
+        expect(response.status).toEqual(200)
+        expect(response.data.affiliate.has_payout_info).toBe(false)
+        expect(response.data.affiliate).not.toHaveProperty(REMOVED_KEY)
       })
 
       it("rejects registering twice with the same auth identity", async () => {

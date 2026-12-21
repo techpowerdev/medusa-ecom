@@ -90,22 +90,6 @@
           ],
           "mappedType": "enum"
         },
-        "payout_info": {
-          "name": "payout_info",
-          "type": "jsonb",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [],
-          "mappedType": "json"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamptz",
@@ -1274,7 +1258,20 @@
         }
       ],
       "checks": [],
-      "foreignKeys": {},
+      "foreignKeys": {
+        "affiliate_payee_profile_affiliate_id_foreign": {
+          "constraintName": "affiliate_payee_profile_affiliate_id_foreign",
+          "columnNames": [
+            "affiliate_id"
+          ],
+          "localTableName": "public.affiliate_payee_profile",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.affiliate",
+          "updateRule": "cascade"
+        }
+      },
       "nativeEnums": {}
     },
     {

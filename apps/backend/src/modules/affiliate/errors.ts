@@ -12,7 +12,7 @@ export const AFFILIATE_CODE_RESERVED = "AFFILIATE_CODE_RESERVED"
 // spec 12 (XP-4, ADR-028) — affiliate ขอถอนผ่าน Xendit: 400 INVALID_DATA
 // กฎ 3, 19, 22: ปิดการถอน (ไม่ตั้ง XENDIT_SECRET_KEY / ยังไม่ตั้งค่าธรรมเนียม) หรือสกุลของ entry ไม่ใช่ thb
 export const AFFILIATE_WITHDRAWAL_UNAVAILABLE = "AFFILIATE_WITHDRAWAL_UNAVAILABLE"
-// กฎ 7: payout_info ยังไม่พร้อมโอนผ่าน Xendit — ตั้งแต่ KYC-5a: profile ไม่พร้อมตาม spec 13 กฎ 8 (ครบ + verified); ชื่อคงเดิม (spec 12 กฎ 42f)
+// กฎ 7: ข้อมูลรับเงินยังไม่พร้อมโอนผ่าน Xendit — ตั้งแต่ KYC-5a: profile ไม่พร้อมตาม spec 13 กฎ 8 (ครบ + verified); ชื่อคงเดิม (spec 12 กฎ 42f)
 export const AFFILIATE_PAYOUT_INFO_REQUIRED = "AFFILIATE_PAYOUT_INFO_REQUIRED"
 // กฎ 4, 37, 41c: ยอดขอถอน < ฿500 / ยอดสุทธิ > เพดาน (`XENDIT_TH_MAXIMUM_NET` — 700,000)
 export const AFFILIATE_WITHDRAWAL_BELOW_MINIMUM = "AFFILIATE_WITHDRAWAL_BELOW_MINIMUM"

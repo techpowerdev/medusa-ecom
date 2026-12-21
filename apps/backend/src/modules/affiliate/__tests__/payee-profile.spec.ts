@@ -48,11 +48,16 @@ moduleIntegrationTestRunner<AffiliateModuleService>({
       submitted_at: new Date(),
     })
 
+    // KYC-10b (AC-448): affiliate_id เป็น foreign key ของ relation belongsTo → ต้องมีแถว affiliate จริง
+    const createAffiliate = (code: string) =>
+      service.createAffiliates({ email: `${code}@example.com`, name: code, code })
+
     it("สร้างแถวได้พร้อมค่าเริ่มต้น และ alias ของ Query = affiliate_payee_profile", async () => {
-      const created = await service.createAffiliatePayeeProfiles(profile("aff_1"))
+      const ann = await createAffiliate("ann")
+      const created = await service.createAffiliatePayeeProfiles(profile(ann.id))
       expect(created).toEqual(
         expect.objectContaining({
-          affiliate_id: "aff_1",
+          affiliate_id: ann.id,
           account_type: "individual",
           verification_status: "pending_review",
           address_manual: false,
@@ -74,9 +79,15 @@ moduleIntegrationTestRunner<AffiliateModuleService>({
     })
 
     it("แถวที่สองของ affiliate_id เดิม → error unique", async () => {
-      await service.createAffiliatePayeeProfiles(profile("aff_1"))
-      await expect(service.createAffiliatePayeeProfiles(profile("aff_1"))).rejects.toThrow(/already exists|unique/i)
-      expect(await service.listAffiliatePayeeProfiles({ affiliate_id: "aff_1" })).toHaveLength(1)
+      const ann = await createAffiliate("ann")
+      await service.createAffiliatePayeeProfiles(profile(ann.id))
+      await expect(service.createAffiliatePayeeProfiles(profile(ann.id))).rejects.toThrow(/already exists|unique/i)
+      expect(await service.listAffiliatePayeeProfiles({ affiliate_id: ann.id })).toHaveLength(1)
+    })
+
+    it("AC-448 affiliate_id ที่ไม่มีแถว affiliate → ถูกปฏิเสธ (foreign key ของ relation)", async () => {
+      await expect(service.createAffiliatePayeeProfiles(profile("aff_missing"))).rejects.toThrow()
+      expect(await service.listAffiliatePayeeProfiles({ affiliate_id: "aff_missing" })).toHaveLength(0)
     })
   },
 })

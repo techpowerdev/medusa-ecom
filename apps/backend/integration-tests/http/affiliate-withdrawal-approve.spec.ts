@@ -23,13 +23,6 @@ const OPS_EMAIL = "ops-xp5a@example.com"
 // spec 13 KYC-5a (spec 12 กฎ 42): บัญชีปลายทาง + ชื่อ/ที่อยู่ผู้รับอยู่ใน profile (helper สร้างครบ + verified)
 const ACCOUNT_NUMBER = PAYEE_ACCOUNT_NUMBER
 const ACCOUNT_NAME = PAYEE_BANK.account_name
-/** payout_info (ยังไม่ลบ — KYC-10b) ใช้เฉพาะ payout manual ของ bob */
-const BANK_INFO = {
-  bank_name: "Kasikornbank",
-  bank_code: "TH_KKB",
-  account_number: "5556667778",
-  account_name: "Somchai Xpfiveaholder",
-}
 const NEW_ACCOUNT_NUMBER = "9876543210"
 /** snapshot ที่คาดจาก profile ของ helper (spec 13 กฎ 9) */
 const EXPECTED_DESTINATION = {
@@ -228,7 +221,7 @@ medusaIntegrationTestRunner({
       })
 
       it("payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview", async () => {
-        const bob = await service.createAffiliates({ email: "bob@example.com", name: "bob", code: "bob", status: "active", payout_info: BANK_INFO })
+        const bob = await service.createAffiliates({ email: "bob@example.com", name: "bob", code: "bob", status: "active" })
         // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
         await createVerifiedPayeeProfile(getContainer(), api, bob.id)
         await service.createAffiliateCommissionEntries([
@@ -383,7 +376,6 @@ medusaIntegrationTestRunner({
           name: "bob",
           code: "bob",
           status: "active",
-          payout_info: BANK_INFO,
         })
         // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
         await createVerifiedPayeeProfile(getContainer(), api, ann.id)

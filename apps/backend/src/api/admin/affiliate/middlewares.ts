@@ -24,7 +24,7 @@ import {
   AdminVerifyAffiliatePayee,
 } from "./validators"
 
-// /admin/* ถูก Medusa บังคับ auth ของ admin user อยู่แล้ว; payout_info แสดงเฉพาะฝั่ง admin (กฎ 8)
+// /admin/* ถูก Medusa บังคับ auth ของ admin user อยู่แล้ว
 const PROGRAM_FIELDS = [
   "id",
   "name",
@@ -41,7 +41,8 @@ const PROGRAM_FIELDS = [
   "created_at",
   "updated_at",
 ]
-const AFFILIATE_FIELDS = ["id", "email", "name", "code", "status", "payout_info", "created_at"]
+// spec 13 KYC-10b (AC-433): ไม่มีข้อมูลรับเงินบนแถว affiliate แล้ว; สถานะตรวจ profile ขอเพิ่มด้วย `fields=+payee_profile.verification_status` (AC-448)
+const AFFILIATE_FIELDS = ["id", "email", "name", "code", "status", "created_at"]
 const ENTRY_FIELDS = [
   "id",
   "affiliate_id",

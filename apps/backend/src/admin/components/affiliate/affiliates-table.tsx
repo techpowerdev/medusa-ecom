@@ -5,7 +5,7 @@ import { Badge, createDataTableColumnHelper, IconButton, toast, usePrompt } from
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { AdminAffiliate, affiliateKeys, updateAffiliate } from "../../lib/affiliate"
+import { AdminAffiliate, AFFILIATES_TABLE_FIELDS, affiliateKeys, updateAffiliate } from "../../lib/affiliate"
 import { affiliateAction } from "../../lib/affiliate-account"
 import { createSingleFlight } from "../../lib/single-flight"
 import { useRemountMenu } from "../common/use-remount-menu"
@@ -118,7 +118,7 @@ const AffiliateActions = ({
 export const AffiliatesTable = () => {
   const { t } = useTranslation("ecom-affiliate")
   const { getFullDate } = useDate()
-  const list = useAffiliateList<AdminAffiliate>("affiliates", "affiliates", { searchable: true })
+  const list = useAffiliateList<AdminAffiliate>("affiliates", "affiliates", { searchable: true, fields: AFFILIATES_TABLE_FIELDS })
   const [viewingPayee, setViewingPayee] = useState<AdminAffiliate | null>(null)
 
   // `cell` ต้องคงที่ข้าม render: สร้างใหม่ = React mount แถวใหม่และเมนูที่เปิดอยู่ปิดเองตอน refetch
@@ -151,7 +151,7 @@ export const AffiliatesTable = () => {
               {t(`affiliates.status.${getValue()}`, { defaultValue: getValue() })}
             </Badge>
             {/* spec 13 KYC-7b2 (AC-429): ข้อมูลผู้รับเงินรอแอดมินตรวจ — เปิด drawer "Payee profile" เพื่อ Verify/Reject */}
-            {row.original.payee_verification_status === "pending_review" && (
+            {row.original.payee_profile?.verification_status === "pending_review" && (
               <Badge size="2xsmall" color="orange" data-testid="affiliate-payee-pending">
                 {t("payee.verification.pending_review")}
               </Badge>

@@ -98,7 +98,7 @@ describe("ปลายทางแบบ mask (กฎ 17)", () => {
       expect(await approveDestinationOf({ id: "affpay_1" }, detail({ destination: null, destination_preview: null }))).toBeNull()
     })
 
-    it("static: src/admin/** ไม่ดึง payout_info เต็ม (ไม่มี getAffiliatePayoutInfo)", () => {
+    it("static: src/admin/** ไม่ดึงข้อมูลบัญชีเต็ม (ไม่มี getAffiliatePayoutInfo)", () => {
       const root = join(__dirname, "../..")
       const files = (readdirSync(root, { recursive: true }) as string[]).filter(
         (f) => /\.(ts|tsx)$/.test(f) && !f.includes("__tests__")
