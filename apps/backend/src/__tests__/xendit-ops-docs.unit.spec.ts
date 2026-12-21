@@ -814,3 +814,26 @@ describe("AC-439 Go-live checklist อัตราหักภาษี ณ ท�
     }
   })
 })
+
+// KYC-N4 (docs/spec/13-affiliate-payee-profile.md AC-453; follow-up r63): ImageMagick แบบ Q16 ที่ไม่ระบุ depth ได้ PNG 16-bit ~10 MB
+// เกินช่วง "2–10 MB" ของ go-live ข้ออัปเอกสารจริง → ทุกคำสั่ง `magick` ต้องมี `-depth 8`
+describe("AC-453 คำสั่ง magick สร้างภาพสังเคราะห์ระบุ -depth 8 (KYC-N4)", () => {
+  const commands = [...doc.matchAll(/`(magick [^`]*)`/g)].map((m) => m[1])
+
+  it("ทุกคำสั่ง magick ใน production.md มี -depth 8", () => {
+    expect(commands.length).toBeGreaterThan(0)
+    for (const cmd of commands) {
+      expect(`${cmd}: ${/(^|\s)-depth 8(\s|$)/.test(cmd)}`).toBe(`${cmd}: true`)
+    }
+  })
+
+  it("คำสั่งสร้างภาพสังเคราะห์ของ go-live ข้ออัปเอกสารจริงยังมี +noise Random, 1500x1100 และ kyc-n3-synthetic.png", () => {
+    const items = section(doc, "Go-live checklist").split(/\r?\n(?=\d+\. )/)
+    const item = items.find((i) => i.includes("`/affiliate/me/payee/documents/*`")) ?? ""
+    const cmd = [...item.matchAll(/`(magick [^`]*)`/g)].map((m) => m[1])
+    expect(cmd).toHaveLength(1)
+    for (const word of ["-size 1500x1100", "+noise Random", "-depth 8", "kyc-n3-synthetic.png"]) {
+      expect(has(cmd[0], word)).toBe(yes(word))
+    }
+  })
+})
