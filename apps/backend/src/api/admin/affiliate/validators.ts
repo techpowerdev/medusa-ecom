@@ -4,6 +4,7 @@ import { PAYOUT_METHODS, PAYOUT_STATUSES } from "../../../modules/affiliate/mode
 import { isValidWithdrawalFeeInput, WITHDRAWAL_FEE_MAX } from "../../../modules/affiliate/utils/withdrawal-fee"
 import { isValidWhtRateInput, WHT_RATE_MAX } from "../../../modules/affiliate/utils/withholding"
 import { isoDateTime } from "../../../lib/iso-datetime"
+import { isWhtExportRangeAllowed, WHT_EXPORT_MAX_DAYS } from "../../../modules/affiliate/utils/wht-export-range"
 
 // Stable pagination: newest first by default, limit capped at 200
 const listParams = () =>
@@ -126,6 +127,17 @@ export const AdminCreatePayout = z
     path: ["period_to"],
   })
 export type AdminCreatePayout = z.infer<typeof AdminCreatePayout>
+
+// spec 12 กฎ 44 (XP-N21): ช่วง paid_at [paid_from, paid_to) — ISO มี offset แบบ AF-N7 (กฎ 60), paid_from < paid_to, ≤ 366 วัน; ผิด → 400 invalid_data
+export const AdminWhtExportParams = z
+  .object({ paid_from: isoDateTime, paid_to: isoDateTime })
+  .strict()
+  // zod 4 รัน refine ของ object แม้ช่องข้างในไม่ผ่าน (ค่ายังเป็น string) — ตรวจช่วงเฉพาะเมื่อแปลงเป็น Date ได้ทั้งคู่ (ไม่งั้น 500)
+  .refine((q) => !(q.paid_from instanceof Date && q.paid_to instanceof Date) || isWhtExportRangeAllowed(q.paid_from, q.paid_to), {
+    message: `paid_to must be after paid_from and at most ${WHT_EXPORT_MAX_DAYS} days later`,
+    path: ["paid_to"],
+  })
+export type AdminWhtExportParams = z.infer<typeof AdminWhtExportParams>
 
 export const AdminMarkPayoutPaid = z.object({ reference: z.string().trim().min(1).optional() }).strict()
 export type AdminMarkPayoutPaid = z.infer<typeof AdminMarkPayoutPaid>

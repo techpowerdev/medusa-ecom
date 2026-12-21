@@ -146,6 +146,10 @@ export const listAffiliateOptions = (params: AffiliateOptionParams) =>
 export const createPayout = (body: { affiliate_id: string; period_from: Date; period_to: Date }) =>
   sdk.client.fetch<{ payout: Payout }>("/admin/affiliate/payouts", { method: "POST", body })
 
+// spec 12 กฎ 44 (XP-N21): CSV สำหรับ ภ.ง.ด./50 ทวิ — accept ไม่ใช่ JSON → sdk คืน Response ดิบ (non-2xx ยัง throw FetchError)
+export const fetchWhtExport = (query: { paid_from: string; paid_to: string }) =>
+  sdk.client.fetch<Response>("/admin/affiliate/payouts/wht-export", { query, headers: { accept: "text/csv" } })
+
 export const markPayoutPaid = (id: string, body: { reference?: string }) =>
   sdk.client.fetch<{ payout: Payout }>(`/admin/affiliate/payouts/${id}/mark-paid`, { method: "POST", body })
 

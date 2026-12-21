@@ -790,7 +790,8 @@ describe("ปุ่มสร้างของ Partners/Programs/Payouts อย�
     expect(src).toContain(`data-testid="${wrapper}"`)
     expect(inside).toMatch(/<AffiliateListTable\b/)
     expect(inside).toContain(`heading={t("${heading}")}`)
-    expect(inside).toMatch(new RegExp(`action=\\{\\{\\s*label: t\\("${label}"\\),\\s*onClick:`))
+    // XP-N21 (spec 12 กฎ 44): Payouts มีปุ่ม Export WHT ด้วย → `actions` (ปุ่มสร้างเป็นตัวแรก)
+    expect(inside).toMatch(new RegExp(`(?:action=\\{|actions=\\{\\[\\s*)\\{\\s*label: t\\("${label}"\\),\\s*onClick:`))
   })
 
   it.each([
@@ -802,6 +803,7 @@ describe("ปุ่มสร้างของ Partners/Programs/Payouts อย�
 
   it("AffiliateListTable ส่ง action ต่อให้ DataTable", () => {
     expect(read("components/affiliate/list-table.tsx")).toMatch(/\baction=\{action\}/)
+    expect(read("components/affiliate/list-table.tsx")).toMatch(/\bactions=\{actions\}/)
   })
 
   it("Partners ไม่มี partner แสดง NoRecords ใน emptyState ของ DataTable ตัวเดียว (toolbar + ปุ่มสร้างยังอยู่)", () => {
