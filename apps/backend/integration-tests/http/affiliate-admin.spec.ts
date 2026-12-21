@@ -5,6 +5,7 @@ import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { createVerifiedPayeeProfile, registerBody } from "../helpers/affiliate-payee"
 import { setAffiliateSettings } from "../helpers/affiliate-settings"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -28,6 +29,12 @@ medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     let headers: Record<string, string>
     let service: AffiliateModuleService
+
+    // XP-N28 (AC-457): error ของ axios มี circular reference → ห่อเป็น Error ที่มีแค่ status/body (กัน jest worker crash)
+    // ติดตั้งครั้งเดียวต่อ suite — proxy `api` มี axios หลัง beforeAll ของ runner; ใน beforeEach interceptor จะสะสม
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
 
     beforeEach(async () => {
       const container = getContainer()
