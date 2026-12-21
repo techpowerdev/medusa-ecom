@@ -1280,6 +1280,56 @@ none (type ที่ workflow รับยังเป็น `Date`; `CreateGrou
 ### Open questions (GB-N8)
 none
 
+## Follow-up GB-N9 (2026-12-22 r64 — refine ของ `AdminCreateGroupBuyCampaign` กับช่องที่ไม่ผ่าน schema)
+Status: accepted (owner 2026-12-22 "ทำงานเล็กที่เหลือได้เลย" — base `develop`; ไม่ใช่ประตู; ไม่มีกฎธุรกิจ/ADR ใหม่) · ต่อจากกฎข้อ 46, 61 และ AC-406 ·
+**AC-470–AC-471** (develop สูงสุด AC-447 แต่ `feature/xendit-payout` ใช้ถึง AC-465 — เว้นช่วงกันชนตอน merge feature → develop) · ตรวจบน develop `4d71fc02`
+ที่มา (ตรวจกับ source zod 4.6.7 ที่ pin ใน `apps/backend/package.json` และ `@medusajs/deps` 2.23.1 — `zod/v4/core/schemas.js` `runChecks` + `util.aborted`):
+refine ของ object ถูกข้ามเมื่อมี issue ที่ไม่ `continue` (เช่น `invalid_type`, ขาดช่องบังคับ) แต่**รัน**เมื่อมีแค่ issue แบบ continue — format check ของ string
+(`z.iso.datetime` ของ `isoDateTime`), check ของตัวเลข (`.int()`/`.positive()`/`.max()`), `.refine` ของช่องลูก และ `unrecognized_keys` ของ `.strict()` (4.6.7 ตั้ง `continue: true`)
+— ค่าของช่องที่ format ไม่ผ่านยังเป็น string ดิบ (pipe ไม่รัน transform); แบบเดียวกับที่ XP-N27 พบบน `feature/xendit-payout` (spec 12 AC-456 — อ้างเป็นแบบอย่างเท่านั้น)
+(ก) `validators.ts:53` `!c.starts_at || c.starts_at < c.ends_at`: `starts_at: "abc"` + `ends_at` ถูก → เทียบ string กับ `Date` (NaN) → false → ได้ issue ปลอม "ends_at must be after starts_at"
+ปนกับ error รูปแบบของ `starts_at` (`ends_at: "abc"` + `starts_at` ถูก ก็เช่นกัน) — ยังเป็น 400 แต่ข้อความผิดช่อง
+(ข) `validators.ts:58` `c.application_method.max_quantity`: `application_method` ขาด/`null`/ไม่ใช่ object/ช่องข้างในผิดชนิด → `invalid_type` (ไม่ continue) → refine ถูกข้าม → **ไม่มี TypeError/500 ใน 4.6.7**;
+กรณีที่ refine รันได้ (refine `target_type`/`target_rules` ของช่องลูกล้ม — continue) `application_method` เป็น object ที่ parse ผ่านชนิดแล้ว → อ่าน `max_quantity` ได้ — ไม่ต้องแก้โค้ด ล็อกด้วย test
+Out of scope: refine ของกฎข้อ 46 เมื่อ `max_units_per_person` ผิด check ตัวเลข (เช่น `1.5` > `max_quantity`) ที่อาจได้ข้อความกฎข้อ 46 เพิ่มที่ path เดียวกัน (ข้อความจริง — ไม่ผิดช่อง); `AdminUpdateGroupBuyCampaign` (ไม่มี refine)
+
+### What Medusa already gives us (GB-N9)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ตรวจ body → 400 `invalid_data` | `validateAndTransformBody` + zod ของ `@medusajs/framework/zod` | ใช้ตามเดิม — แก้เงื่อนไข refine (ก) เท่านั้น |
+| validator `application_method` | `AdminCreateApplicationMethod` ของ Medusa | ใช้ตามเดิม (ไม่แก้) |
+
+### Business rules (GB-N9)
+62. (GB-N9) refine `starts_at < ends_at` ของ `AdminCreateGroupBuyCampaign` เทียบเฉพาะเมื่อ `starts_at` และ `ends_at` เป็น `Date` ทั้งคู่ (`instanceof Date` แบบ `AdminWhtExportParams`/XP-N27
+    หรือ option `when` ของ zod 4 — ผลเท่ากัน); `starts_at` `null`/ไม่ส่ง → ไม่เทียบ (กฎข้อ 61a เดิม); ข้อความ/path ของ issue ช่วงวันที่คงเดิม
+
+### Acceptance criteria (GB-N9)
+- ☐ AC-470 (GB-N9 (ก), กฎข้อ 62) unit `src/api/admin/group-buy/__tests__/validators.unit.spec.ts` (เพิ่ม — `safeParse` ตรง, body ฐานจาก fixture เดิมของไฟล์):
+  `starts_at: "abc"` + `ends_at` ISO ถูก → `success = false`, ทุก issue มี `path[0] = "starts_at"` และไม่มี issue ข้อความ "ends_at must be after starts_at" (**ล้มบน develop**);
+  `ends_at: "abc"` + `starts_at` ถูก → issue เฉพาะ `ends_at` ที่เป็น error รูปแบบวันเวลา ไม่มีข้อความช่วงวันที่ (**ล้มบน develop**); `starts_at: null` + `ends_at: "abc"` → issue เฉพาะ `ends_at`;
+  กันถอย: ค่าถูกทั้งคู่แต่ `ends_at` ≤ `starts_at` → issue ช่วงวันที่ที่ path `ends_at` ข้อความเดิม; ค่าถูกและเรียงถูก และ `starts_at: null`/ไม่ส่ง → `success = true`;
+  AC-406 (integration `group-buy-campaigns.spec.ts`) และ `group-buy-form.unit.spec.ts` ผ่านโดยไม่แก้ค่าที่คาด
+- ☐ AC-471 (GB-N9 (ข), ล็อกพฤติกรรม — เขียวบน develop) unit ไฟล์เดียวกัน: แต่ละ `application_method` = ไม่ส่ง, `null`, `"x"`, `{}`, ต้นแบบถูกแต่ `max_quantity: "2"`
+  (พร้อม `max_units_per_person: 5`) → `safeParse` ไม่ throw, `success = false`, มี issue ที่ `path[0] = "application_method"` และไม่มี issue ข้อความ `MAX_UNITS_MESSAGE`;
+  `application_method.target_type: "order"` (refine ลูกล้ม — continue) + `max_quantity: 2` + `max_units_per_person: 5` → ไม่ throw และมีทั้ง issue `target_type` และ `MAX_UNITS_MESSAGE` ที่ `max_units_per_person`
+  (ล็อกว่า refine รันกับ object ที่ parse ชนิดผ่านแล้ว); integration `group-buy-campaigns.spec.ts` (เพิ่ม): `POST /admin/group-buy/campaigns` ไม่มี `application_method` และ `application_method: null`
+  → **400** `invalid_data` (ไม่ใช่ 500) และ `count` ของ `GET /admin/group-buy/campaigns` เท่าเดิม
+
+### Test plan (GB-N9)
+| ระดับ | AC |
+|---|---|
+| unit (`src/api/admin/group-buy/__tests__/validators.unit.spec.ts`) | AC-470, AC-471 (unit) |
+| integration http (`group-buy-campaigns.spec.ts`) | AC-471 (400 ไม่ใช่ 500) + AC-406 เดิมผ่าน |
+| e2e | ไม่มี (ไม่แก้ฟอร์ม admin) |
+
+### Tasks (GB-N9)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
+|----|------|------|------|----|---------|------|------|
+| GB-N9 | ☐ refine ช่วงวันที่ของ `AdminCreateGroupBuyCampaign` เทียบเฉพาะเมื่อเป็น `Date` ทั้งคู่ (กฎข้อ 62) + unit/integration ล็อก refine กฎข้อ 46 เมื่อ `application_method` ผิด | `src/api/admin/group-buy/validators.ts` (refine บรรทัด 53 + comment), `src/api/admin/group-buy/__tests__/validators.unit.spec.ts`, `integration-tests/http/group-buy-campaigns.spec.ts` | S (~3 LOC + ~90 test) | AC-470, AC-471 | — (base `develop`) | — | `group-buy-campaigns.spec.ts` อยู่ในกลุ่ม XP-N32b บน `feature/xendit-payout` (ติดตั้ง helper แค่ import + `beforeAll`) — ตอน merge feature → develop เก็บทั้งสองฝั่ง |
+
+### Open questions (GB-N9)
+none
+
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
   และต้นแบบ `GBT-*` ยังแก้ได้ (มีผลเฉพาะกลุ่มใหม่ — Q5): (ก) **[Recommended]** ตามนี้ — middleware กัน admin route (ADR-026 ทางเลือก 1) ~70 LOC;
