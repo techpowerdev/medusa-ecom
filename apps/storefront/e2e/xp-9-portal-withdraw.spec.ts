@@ -161,6 +161,60 @@ const wordLineCount = (locator: Locator, pattern: RegExp) =>
     return 0
   }, pattern.source)
 
+/**
+ * XP-N26 (spec 12 AC-455): ระยะ (px) ระหว่าง `top` ของยอด กับ `top` ของ rect สุดท้ายของ Range ที่ครอบ text node ของป้ายหน้ายอด
+ * (คำสุดท้ายของป้าย) — วัดจาก layout จริงของ browser; ≤ 1 = อยู่บรรทัดเดียวกัน
+ */
+const labelAmountGap = (amount: Locator) =>
+  amount.evaluate((el) => {
+    const label = el.previousSibling
+    if (!label || label.nodeType !== Node.TEXT_NODE) return { label: null, gap: Number.POSITIVE_INFINITY }
+    const range = document.createRange()
+    range.selectNodeContents(label)
+    const rects = range.getClientRects()
+    const last = rects[rects.length - 1]
+    return { label: (label.textContent ?? "").trim(), gap: Math.abs(el.getBoundingClientRect().top - last.top) }
+  })
+
+/** ป้ายหน้ายอดแต่ละคู่ในบรรทัดย่อยของแถว payout (spec 12 กฎ 43f) */
+const PAYOUT_ROW_PAIRS = [
+  ["affiliate-payout-wht", "ภาษีหัก ณ ที่จ่าย"],
+  ["affiliate-payout-fee", "ค่าธรรมเนียม"],
+  ["affiliate-payout-net", "เข้าบัญชี"],
+] as const
+
+/** qa #857: element อยู่บรรทัดเดียว (ไม่ตัดกลางคำ) และข้อความไม่ถูกตัดหาย */
+const oneLine = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const line = parseFloat(getComputedStyle(el).lineHeight)
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return { lines: Math.round(range.getBoundingClientRect().height / line), clipped: el.scrollWidth > el.clientWidth }
+    })
+
+/**
+ * XP-N26 (AC-455): ที่ความกว้าง `width` ทุกคู่ป้าย/ยอดของแถว payout แถวแรกอยู่บรรทัดเดียวกัน, หน้าไม่มี scroll แนวนอน
+ * และป้ายสถานะยังบรรทัดเดียว (qa #857)
+ */
+async function expectPayoutPairsOnOneLine(page: Page, width: number) {
+  await page.setViewportSize({ width, height: width === 375 ? 812 : 800 })
+  const row = page.getByTestId("affiliate-payout-row").first()
+  for (const [testId, label] of PAYOUT_ROW_PAIRS) {
+    const { label: actual, gap } = await labelAmountGap(row.getByTestId(testId))
+    expect(actual, `ป้ายหน้า ${testId}`).toBe(label)
+    expect(gap, `${testId} อยู่บรรทัดเดียวกับป้าย "${label}" (${width})`).toBeLessThanOrEqual(1)
+  }
+  await noHorizontalOverflow(page)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    "scrollWidth ≤ clientWidth"
+  ).toBe(true)
+  expect(await oneLine(page, '[data-testid="affiliate-payout-status"]')).toEqual({ lines: 1, clipped: false })
+}
+
 /** "ตรวจสอบ" ใน amount_changed (ยอม U+2060 WORD JOINER ระหว่าง "ตรวจ" กับ "สอบ") */
 const CHECK_WORD = /ตรวจ\u2060?สอบ/
 
@@ -233,15 +287,8 @@ test("AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แส�
     await expectThai(page, ["affiliate-withdraw-notice", "affiliate-payout-status"])
     await noHorizontalOverflow(page)
     // qa #857: ป้ายสถานะและหัว "วันที่จ่าย" อยู่บรรทัดเดียว (ไม่ตัดกลางคำ) และข้อความไม่ถูกตัดหาย
-    const oneLine = (selector: string) =>
-      page.locator(selector).first().evaluate((el) => {
-        const line = parseFloat(getComputedStyle(el).lineHeight)
-        const range = document.createRange()
-        range.selectNodeContents(el)
-        return { lines: Math.round(range.getBoundingClientRect().height / line), clipped: el.scrollWidth > el.clientWidth }
-      })
-    expect(await oneLine('[data-testid="affiliate-payout-status"]')).toEqual({ lines: 1, clipped: false })
-    expect(await oneLine('[data-testid="affiliate-payouts-page"] th:nth-child(4)')).toEqual({ lines: 1, clipped: false })
+    expect(await oneLine(page, '[data-testid="affiliate-payout-status"]')).toEqual({ lines: 1, clipped: false })
+    expect(await oneLine(page, '[data-testid="affiliate-payouts-page"] th:nth-child(4)')).toEqual({ lines: 1, clipped: false })
     await evidence("03-withdraw-requested-375")
   })
 
@@ -576,6 +623,52 @@ test("AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 1
       await noHorizontalOverflow(page)
       await evidence("13-payout-row-wht-375")
     })
+
+    // XP-N26 (AC-455): ข้อมูลเดิมของไฟล์ — แถว xendit ที่มีภาษี + ค่าธรรมเนียม ที่ 375 และ 1280
+    for (const width of [375, 1280]) {
+      await step(`AC-455 (${width}): ยอดภาษี/ค่าธรรมเนียม/เข้าบัญชี อยู่บรรทัดเดียวกับคำสุดท้ายของป้ายหน้าตัวมัน`, () => expectPayoutPairsOnOneLine(page, width))
+    }
+  } finally {
+    await restoreWhtRate(before)
+  }
+})
+
+// XP-N26 (AC-455): ข้อมูลที่ qa XP-N20 พบ nit N2 — ยอดมีทศนิยม (฿999.99 อัตรา 2.75% → ภาษี ฿27.49, ค่าธรรมเนียม ฿15, เข้าบัญชี ฿957.50)
+// ทำให้คอลัมน์ยอดที่ 375 แคบกว่าคู่ "ภาษีหัก ณ ที่จ่าย ฿27.49" → เดิมยอดตกไปบรรทัดถัดจากป้าย; ขอถอนผ่าน API (ไม่ใช่ flow ที่ทดสอบ)
+test("AC-455: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 375 และ 1280", async ({ page, request, step }) => {
+  const admin = await adminHeaders(request)
+  const before = await whtRateBefore()
+  await setWithdrawalSettings(request, admin, { withdrawal_fee: "15", withdrawal_wht_rate: "2.75" })
+  try {
+    const programId = await createProgram(request, admin)
+    const ann = await affiliateWithBalance(request, admin, programId, ["999.99"])
+
+    await step("ขอถอน ฿999.99 ผ่าน API → แถว payout: ภาษี ฿27.49 · ค่าธรรมเนียม ฿15 · เข้าบัญชี ฿957.50", async () => {
+      const { token } = await ok(
+        await request.post(`${BACKEND_URL}/auth/affiliate/emailpass`, { data: { email: ann.email, password: ann.password } }),
+        "affiliate login"
+      )
+      const headers = { authorization: `Bearer ${token}` }
+      const quote = await ok(await request.get(`${BACKEND_URL}/affiliate/me/withdrawable`, { headers }), "ยอดถอนได้")
+      await ok(
+        await request.post(`${BACKEND_URL}/affiliate/me/withdrawals`, {
+          headers,
+          data: { expected_amount: quote.amount, expected_fee: quote.fee, expected_wht_amount: quote.wht_amount },
+        }),
+        "ขอถอน"
+      )
+      await login(page, ann)
+      await page.goto(`/${CC}/affiliate/payouts`)
+      const row = page.getByTestId("affiliate-payout-row")
+      await expect(row).toHaveCount(1)
+      await expect(row.getByTestId("affiliate-payout-wht")).toHaveText("฿27.49")
+      await expect(row.getByTestId("affiliate-payout-fee")).toHaveText("฿15")
+      await expect(row.getByTestId("affiliate-payout-net")).toHaveText("฿957.50")
+    })
+
+    for (const width of [375, 1280]) {
+      await step(`AC-455 (${width}): ยอดภาษี/ค่าธรรมเนียม/เข้าบัญชี อยู่บรรทัดเดียวกับคำสุดท้ายของป้ายหน้าตัวมัน`, () => expectPayoutPairsOnOneLine(page, width))
+    }
   } finally {
     await restoreWhtRate(before)
   }

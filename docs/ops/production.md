@@ -537,7 +537,7 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
     POST body 2 MB ไปหน้าอื่นของ storefront เช่น `/th/affiliate/programs` → 413; POST body 2 MB ไป `/th/affiliate/profile`, `/th/affiliate/register` และ `/th/affiliate/line/complete` ต้องไม่ได้ 413 จาก proxy
     (`head -c 2097152 /dev/zero | curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/octet-stream' --data-binary @- https://<storefront>/th/affiliate/profile` — status ใดก็ได้ที่ไม่ใช่ 413)
     และ `/th/affiliate/profile/x`, `/th/affiliate/PROFILE` → 413 (ข้อยกเว้นเป็น path ตรงตัว);
-    แล้วอัปเอกสารผ่านหน้าโปรไฟล์จริงขนาด ~5 MB ด้วย**ภาพทดสอบสังเคราะห์เท่านั้น** (ห้ามใช้บัตรประชาชน/สมุดบัญชีจริงของใคร — เช่น `magick -size 1500x1100 xc: +noise Random kyc-n3-synthetic.png` ได้ PNG ~5 MB; ตรวจ `ls -l` ว่า 2–10 MB)
+    แล้วอัปเอกสารผ่านหน้าโปรไฟล์จริงขนาด ~5 MB ด้วย**ภาพทดสอบสังเคราะห์เท่านั้น** (ห้ามใช้บัตรประชาชน/สมุดบัญชีจริงของใคร — เช่น `magick -size 1500x1100 xc: +noise Random -depth 8 kyc-n3-synthetic.png` ได้ PNG ~5 MB; ตรวจ `ls -l` ว่า 2–10 MB)
     กับ affiliate ทดสอบที่สร้างเฉพาะข้อนี้ (ไม่ใช่ตัวของข้อ 19, บันทึกข้อมูลผู้รับเงินแล้ว, **ไม่กด Verify**) → ขึ้น "อัปโหลดแล้วเมื่อ …" ทั้งสองช่อง;
     **ล้างหลังตรวจ** (ระบบไม่มี API ลบ affiliate/เอกสาร — ไม่ให้ไฟล์ค้างใน bucket private ของ production): (ก) admin → Affiliates → affiliate ทดสอบ → Suspend (จดค่า affiliate id ไว้)
     (ข) Cloudflare R2 → bucket `KYC_S3_BUCKET` → Objects → ค้น prefix `private/affiliate-kyc-<affiliate_id>-` → ลบทุก object ที่ขึ้นมา (key = `private/affiliate-kyc-<affiliate_id>-<kind>-<ulid>.<ext>`)

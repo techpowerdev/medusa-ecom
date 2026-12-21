@@ -49,6 +49,8 @@ const Payout = model
     { on: ["xendit_payout_id"], unique: true, where: "xendit_payout_id IS NOT NULL" },
     // job xendit-payout-reconcile (กฎ 16): method = xendit AND status = processing AND updated_at < …
     { on: ["method", "status", "updated_at"] },
+    // XP-N25 (AC-454): export WHT (กฎ 44 CSV / กฎ 45 RD Prep) — status = paid AND paid_at ในช่วง ORDER BY paid_at, id
+    { on: ["status", "paid_at"] },
   ])
 
 export default Payout

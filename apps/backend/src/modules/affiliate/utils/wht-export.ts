@@ -149,28 +149,29 @@ export const WHT_EXPORT_BATCH = 500
 
 /**
  * เขียน BOM + header แล้วทีละ batch (`page(skip)` ดึงชุดถัดไป) — client ปิดเมื่อใด (ก่อน/ระหว่าง query หรือระหว่างรอ drain) หยุดทันที
- * ไม่เขียน/ไม่ query ต่อและไม่ `end()`; คืน true เมื่อเขียนครบ
+ * ไม่เขียน/ไม่ query ต่อและไม่ `end()`; `page()` reject → reject ด้วย error เดิม (ไม่ `end()` — route ปิด connection เอง)
+ * คืน void (XP-N29 — review #946: route ไม่อ่านผล)
  */
 export const streamWhtExport = async (
   out: WhtExportSink,
   first: WhtExportPayout[],
   page: (skip: number) => Promise<WhtExportPayout[]>,
   batch = WHT_EXPORT_BATCH
-): Promise<boolean> => {
+): Promise<void> => {
   if (isClosed(out)) {
-    return false
+    return
   }
   out.write(WHT_EXPORT_BOM + WHT_EXPORT_HEADER)
   let rows = first
   for (let skip = 0; ; ) {
     if (isClosed(out)) {
-      return false
+      return
     }
     if (!out.write(rows.map((row) => toCsvLine(toWhtExportRow(row))).join(""))) {
       await waitForDrainOrClose(out)
     }
     if (isClosed(out)) {
-      return false
+      return
     }
     if (rows.length < batch) {
       break
@@ -179,5 +180,4 @@ export const streamWhtExport = async (
     rows = await page(skip)
   }
   out.end()
-  return true
 }
