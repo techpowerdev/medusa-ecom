@@ -1,0 +1,80 @@
+# XP-N21 export CSV สำหรับ ภ.ง.ด./50 ทวิ — spec 12 กฎ 44 / AC-441
+# วันที่ 2026-12-21 · Node 22 · Postgres container medusa-ecom-postgres-1 · Redis db 12 · Xendit จำลองเท่านั้น · ข้อมูลสังเคราะห์ทั้งหมด
+
+## Red (ก่อนเขียนโค้ด)
+- unit wht-export.unit.spec.ts / affiliate-wht-export.unit.spec.ts: Cannot find module (ยังไม่มีไฟล์)
+- integration affiliate-wht-export.spec.ts: 3 failed (AC-441 หลัก, reversed/ไม่มี snapshot, ช่วง 366 วัน → 400 แทน 200 เพราะยังไม่มี route)
+- ระหว่าง Green: paid_from ไม่มี offset → 500 (refine ของ zod 4 รันกับ string) → แก้ validator แล้ว 400
+
+## unit (ไฟล์ของ task)
+PASS src/admin/lib/__tests__/affiliate-wht-export.unit.spec.ts
+    ✓ is the previous month in device time [1st 00:00, 1st of this month 00:00) (1 ms)
+    ✓ sends ISO strings that pass the API validator (3 ms)
+    ✓ requires both dates (1 ms)
+    ✓ requires To after From and at most 366 days (1 ms)
+    ✓ reads the filename from Content-Disposition
+    ✓ falls back when the header is missing (cross-origin without expose)
+PASS src/modules/affiliate/utils/__tests__/wht-export.unit.spec.ts
+    ✓ ลำดับคอลัมน์ตามกฎ 44 และ header เป็นบรรทัด RFC 4180 ลงท้าย CRLF
+    ✓ ทุกช่องครอบ " และ " ในค่าเป็น ""; จุลภาค/ขึ้นบรรทัดอยู่ในช่องเดียว; ลงท้าย CRLF
+    ✓ ขึ้นต้นด้วย "=" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "+" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "-" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "@" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "\t" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "\r" → ใส่ ' นำหน้า
+    ✓ "สมมติ" → ไม่แตะ
+    ✓ "a=b" → ไม่แตะ
+    ✓ " =x" → ไม่แตะ
+    ✓ "'x" → ไม่แตะ
+    ✓ "" → ไม่แตะ
+    ✓ แถวเต็ม: paid_at เวลาไทย, ที่อยู่ต่อ 5 ช่อง, เงินทศนิยม 2 ตำแหน่ง, tax_id เต็ม (1 ms)
+    ✓ ใช้ raw_* ก่อน number (ความแม่นยำของ BigNumber) (1 ms)
+    ✓ คอลัมน์ข้อความกัน injection; คอลัมน์ตัวเลข/วันที่ไม่แตะ
+    ✓ payout ก่อน XP-N19 (ไม่มี snapshot): ช่องตัวตน/wht_* ว่าง; manual ไม่มี fee → ว่าง
+    ✓ ไม่มี Number/parseFloat ในไฟล์ (เงินผ่าน MathBN)
+    ✓ ช่วง 31622400000 ms → true (paid_from < paid_to และ ≤ 366 วัน) (1 ms)
+    ✓ ช่วง 31622400001 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 1 ms → true (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 0 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง -86400000 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ชื่อไฟล์ใช้วันที่ตามเวลาไทย YYYYMMDD
+Tests:       30 passed, 30 total
+
+## unit ทั้งชุด backend
+Test Suites: 191 passed, 191 total
+Tests:       4011 passed, 4011 total
+
+## integration (http) — integration-tests/http/affiliate-wht-export.spec.ts
+    ✓ AC-441: paid xendit + manual ในช่วง → 2 แถวตาม snapshot (แก้ profile หลังจ่ายไม่กระทบ), BOM, RFC 4180, CRLF, กัน injection, no-store, ไม่ลง log, ไม่มีไฟล์ใหม่ (504 ms)
+    ✓ reversed อยู่ในไฟล์ (คอลัมน์ status) และ payout ก่อน XP-N19 (ไม่มี snapshot) ช่องตัวตน/wht_* ว่าง; ช่วงว่าง → header อย่างเดียว (346 ms)
+    ✓ ไม่มี token admin → 401 (188 ms)
+    ✓ paid_from ไม่มี offset → 400 invalid_data (203 ms)
+    ✓ paid_from วันที่ล้วน → 400 invalid_data (191 ms)
+    ✓ ไม่ส่ง paid_to → 400 invalid_data (183 ms)
+    ✓ ช่วง 367 วัน → 400 invalid_data (187 ms)
+    ✓ paid_to ไม่หลัง paid_from → 400 invalid_data (201 ms)
+    ✓ ช่วง 366 วันพอดี → 200 (226 ms)
+Tests:       9 passed, 9 total
+
+## e2e (Playwright, backend production build :9501, lng=en)
+ชุดหน้าที่อ้างตาราง Payouts (17 ไฟล์):   1 failed
+ชุดหน้าที่อ้างตาราง Payouts (17 ไฟล์):   92 passed (3.8m)
+  (1 failed = admin-create-double-submit 'Create pool' — ENOENT ของ trace ใน test-results จากการรัน project unit พร้อมกัน ไม่ใช่ test ล้ม; รันซ้ำด้านล่างผ่าน)
+  ✓   1 [chromium] › e2e/admin-create-double-submit.spec.ts:319:7 › AC-44: Create partner (backend จริง — ADM-B1) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (4.7s)
+  ✓   2 [chromium] › e2e/admin-create-double-submit.spec.ts:319:7 › AC-44: Create program (backend จริง) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (3.8s)
+  ✓   3 [chromium] › e2e/admin-create-double-submit.spec.ts:319:7 › AC-44: Create payout (mock สำเร็จ — payout จริงต้องมี commission entry ใหม่ทุกครั้ง) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (7.3s)
+  ✓   4 [chromium] › e2e/admin-create-double-submit.spec.ts:319:7 › AC-44: Create campaign (mock สำเร็จ — แคมเปญลบผ่าน API ไม่ได้) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (8.3s)
+  ✓   5 [chromium] › e2e/admin-create-double-submit.spec.ts:319:7 › AC-44: Create pool บนหน้า variant (mock สำเร็จ — pool จริงสร้างได้ครั้งเดียวต่อ variant) — dblclick 100ms / ⌘+Enter ระหว่างปิด = POST 1 ครั้ง, 500 แล้วกดใหม่ได้, เปิดใหม่ Save ได้ (6.5s)
+  ✓   6 [chromium] › e2e/admin-create-double-submit.spec.ts:427:7 › AC-53: Create partner (backend จริง — ADM-B1) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่ (1.8s)
+  ✓   7 [chromium] › e2e/admin-create-double-submit.spec.ts:427:7 › AC-53: Create program (backend จริง) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่ (1.6s)
+  ✓   8 [chromium] › e2e/admin-create-double-submit.spec.ts:427:7 › AC-53: Create payout (mock สำเร็จ — payout จริงต้องมี commission entry ใหม่ทุกครั้ง) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่ (2.6s)
+  ✓   9 [chromium] › e2e/admin-create-double-submit.spec.ts:427:7 › AC-53: Create pool บนหน้า variant (mock สำเร็จ — pool จริงสร้างได้ครั้งเดียวต่อ variant) — Enter ค้างบน Save (keydown 1 + repeat 5) = POST 1 ครั้ง และไม่เปิดฟอร์มใหม่ (2.3s)
+  ✓  10 [chromium] › e2e/admin-create-double-submit.spec.ts:504:5 › AC-44: Create pool group (ปุ่มบนหน้าแคมเปญ ไม่มี modal) — ดับเบิลคลิกเว้น 100ms = POST 1 ครั้ง; 500 แล้วกดใหม่ได้; คลิกแยกครั้งใหม่สร้างได้ (1.6s)
+  ✓  11 [chromium] › e2e/admin-create-double-submit.spec.ts:547:5 › AC-51 (b): Create pool group — กด Enter ค้าง (keydown repeat) = POST 1 ครั้ง; คลิกแยก 2 ครั้งหลัง response = 2 group (1.4s)
+  ✓  12 [chromium] › e2e/admin-create-double-submit.spec.ts:594:5 › AC-44: Import codes (หน้า pool) — ดับเบิลคลิกเว้น 100ms = POST 1 ครั้ง; 500 แล้วกดใหม่ได้; เลือกไฟล์ใหม่ import ได้ (4.6s)
+  ✓  13 [chromium] › e2e/xp-n21-wht-export.spec.ts:20:5 › AC-441: Export WHT → เลือกช่วงด้วย DatePicker → ดาวน์โหลด affiliate-wht-*.csv; dblclick ได้ request เดียว (1.8s)
+  13 passed (49.0s)
+
+## lint/typecheck
+pnpm lint: 0 errors (warning เดิมของไฟล์อื่น); pnpm typecheck: ผ่าน (backend + admin + storefront)

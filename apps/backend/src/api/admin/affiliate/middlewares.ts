@@ -22,6 +22,7 @@ import {
   AdminUpdateAffiliateSettings,
   AdminUpdateAffiliateProgram,
   AdminVerifyAffiliatePayee,
+  AdminWhtExportParams,
 } from "./validators"
 
 // /admin/* ถูก Medusa บังคับ auth ของ admin user อยู่แล้ว
@@ -170,6 +171,12 @@ export const adminAffiliateMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/admin/affiliate/payouts",
     middlewares: [validateAndTransformBody(AdminCreatePayout), retrieve(PAYOUT_FIELDS, PAYOUT_ALLOWED_FIELDS)],
+  },
+  // spec 12 กฎ 44 (XP-N21): export CSV สำหรับ ภ.ง.ด./50 ทวิ (stream — ไม่ใช้ fields/allowed ของ Query)
+  {
+    method: ["GET"],
+    matcher: "/admin/affiliate/payouts/wht-export",
+    middlewares: [validateAndTransformQuery(AdminWhtExportParams, {})],
   },
   {
     method: ["GET"],

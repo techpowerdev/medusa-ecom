@@ -98,6 +98,8 @@ type Props<T extends { id: string }> = {
   heading?: string
   subHeading?: string
   action?: { label: string; onClick: () => void }
+  /** XP-N21: หลายปุ่มใน toolbar (`actions` ของ DataTable) — ส่งแทน `action` */
+  actions?: { label: string; onClick: () => void; disabled?: boolean }[]
   empty: string
   /** ADM-40 (กฎ 44): แสดงช่องค้นหาของ DataTable (`<prefix>_q`) — ใช้ได้เฉพาะ resource ที่ backend รับ `q` (affiliates — ADM-17) */
   searchable?: boolean
@@ -112,6 +114,7 @@ export const AffiliateListTable = <T extends { id: string }>({
   heading,
   subHeading,
   action,
+  actions,
   empty,
   loadFailed,
   error,
@@ -138,6 +141,7 @@ export const AffiliateListTable = <T extends { id: string }>({
           headingLevel="h2"
           subHeading={subHeading}
           action={action}
+          actions={actions}
           prefix={prefix}
           pageSize={PAGE_SIZE}
           // spec 08 กฎ 29a: ตอน error ไม่มีแถบแบ่งหน้า ("0 of 0 results"/"2 of 1 pages" จาก rowCount 0)

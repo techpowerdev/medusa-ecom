@@ -25,6 +25,7 @@ import { AffiliateCell, AffiliateListTable, useAffiliateList, useAffiliateNames 
 import { MarkPaidPrompt } from "./mark-paid-prompt"
 import { PayoutFormModal } from "./payout-form"
 import { RejectPrompt } from "./reject-prompt"
+import { WhtExportModal } from "./wht-export-modal"
 
 const columnHelper = createDataTableColumnHelper<Payout>()
 
@@ -216,6 +217,8 @@ export const PayoutsTable = () => {
   const [creating, setCreating] = useState<number>()
   const [markingPaid, setMarkingPaid] = useState<{ payout: Payout; opened: number }>()
   const [rejecting, setRejecting] = useState<{ payout: Payout; opened: number }>()
+  // XP-N21 (spec 12 กฎ 44): FocusModal เลือกช่วงของ export CSV ภาษีหัก ณ ที่จ่าย
+  const [exporting, setExporting] = useState<number>()
 
   // `cell` ต้องคงที่ข้าม render: สร้างใหม่ = React mount `PayoutActions` ทุกแถวใหม่ (state ของแถวหาย และเมนูที่เปิดอยู่ปิดเอง)
   const actionsColumn = useMemo(
@@ -390,11 +393,16 @@ export const PayoutsTable = () => {
           columns={columns}
           heading={t("payouts.heading")}
           subHeading={t("payouts.subHeading")}
-          action={{ label: t("payouts.create"), onClick: () => setCreating((c) => c ?? Date.now()) }}
+          actions={[
+            { label: t("payouts.create"), onClick: () => setCreating((c) => c ?? Date.now()) },
+            // XP-N21 (spec 12 กฎ 44): ปุ่ม Export WHT ข้างปุ่มสร้าง (e2e หาด้วย role + ชื่อใน wrapper — ADR-018)
+            { label: t("whtExport.button"), onClick: () => setExporting((e) => e ?? Date.now()) },
+          ]}
           empty={t("payouts.empty")}
         />
       </div>
       {creating && <PayoutFormModal key={creating} onClose={() => setCreating(undefined)} />}
+      {exporting && <WhtExportModal key={exporting} onClose={() => setExporting(undefined)} />}
       {markingPaid && (
         <MarkPaidPrompt
           key={markingPaid.opened}
