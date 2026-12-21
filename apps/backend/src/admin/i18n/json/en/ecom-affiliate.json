@@ -188,6 +188,32 @@
       "bank_book_document": "Bank book document",
       "verification": "Admin verification",
       "none": "Nothing missing"
+    },
+    "actions": {
+      "verify": "Verify",
+      "reject": "Reject"
+    },
+    "verifyPrompt": {
+      "title": "Verify payee profile of {{name}}?",
+      "description": "Confirm that the name, tax ID, address and bank account match the uploaded ID card and bank book. The affiliate can then withdraw via Xendit.",
+      "confirm": "Verify"
+    },
+    "rejectPrompt": {
+      "title": "Reject payee profile of {{name}}?",
+      "description": "The affiliate sees this reason on the profile page and must update the details before withdrawing.",
+      "reason": "Reason",
+      "dismiss": "Cancel",
+      "confirm": "Reject",
+      "errors": {
+        "required": "Enter a reason",
+        "tooLong": "Must be at most {{max}} characters"
+      }
+    },
+    "verifiedToast": "Payee profile verified",
+    "rejectedToast": "Payee profile rejected",
+    "errors": {
+      "changed": "The affiliate changed the payee profile after you opened it. The latest details have been reloaded — review them again.",
+      "incomplete": "The payee profile is still missing details or documents and cannot be verified."
     }
   },
   "ledger": {

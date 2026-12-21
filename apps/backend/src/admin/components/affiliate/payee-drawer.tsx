@@ -1,7 +1,8 @@
 import { SectionRow } from "@medusajs/dashboard/components"
 import { useDate } from "@medusajs/dashboard/hooks"
-import { Badge, Button, Copy, Drawer, Skeleton, StatusBadge, Text } from "@medusajs/ui"
-import { useQuery } from "@tanstack/react-query"
+import { Badge, Button, Copy, Drawer, Skeleton, StatusBadge, Text, toast, usePrompt } from "@medusajs/ui"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { XENDIT_TH_BANK_CODES } from "../../../modules/xendit-payout/banks"
 import {
@@ -12,7 +13,11 @@ import {
   PayeeDocumentKind,
   PayeeVerificationStatus,
   payeeDocumentHref,
+  verifyAffiliatePayee,
 } from "../../lib/affiliate"
+import { canRejectPayee, canVerifyPayee, payeeActionErrorMessage } from "../../lib/affiliate-payee"
+import { createSingleFlight } from "../../lib/single-flight"
+import { PayeeRejectPrompt } from "./payee-reject-prompt"
 import { useRestoreOpenerFocus } from "../common/use-restore-opener-focus"
 
 const VERIFICATION_COLOR: Record<PayeeVerificationStatus, "orange" | "green" | "red"> = {
@@ -32,6 +37,8 @@ type Props = { affiliate: AdminAffiliate; onClose: () => void }
  * Drawer แบบ state (ADR-018 Q5) + SectionRow ของ dashboard; ข้อมูลจาก route ของเรา (JS SDK + Tanstack Query)
  * โหลดใหม่ทุกครั้งที่เปิด (review #923): `staleTime: 0` (ค่าเริ่มต้นของ dashboard 90 วิ) + `gcTime: 0` (ปิดแล้วทิ้ง cache — เปิดใหม่แสดง skeleton
  * ไม่แสดงเลขบัญชี/สถานะการตรวจชุดเก่าระหว่างโหลด) แบบ AF-N4 — ข้อมูลเก่าทำให้แอดมินโอนผิดบัญชี และ 7b2 ส่ง `updated_at` ของชุดนี้เป็น `expected_updated_at`
+ * KYC-7b2 (AC-429, กฎ 20): ปุ่ม Verify (`usePrompt`) / Reject (`PayeeRejectPrompt` + เหตุผล) ส่ง `updated_at` ของชุดที่แสดงเป็น `expected_updated_at`;
+ * ทั้งสำเร็จและล้ม (409 affiliate แก้ระหว่างเปิด → toast i18n) โหลด drawer + ตาราง Affiliates ใหม่ — ปุ่ม disable ระหว่างส่ง/โหลด (ไม่ส่ง updated_at เก่าซ้ำ)
  * เลขบัญชีเต็มแสดงที่นี่ที่เดียว (โอนเองทาง manual — กฎ 13); เลขผู้เสียภาษีเฉพาะ 4 ตัวท้าย; เอกสารเปิดผ่าน route stream ในแท็บใหม่ (กฎ 14)
  */
 export const PayeeDrawer = ({ affiliate, onClose }: Props) => {
@@ -44,10 +51,29 @@ export const PayeeDrawer = ({ affiliate, onClose }: Props) => {
   })
   // spec 08 กฎ 51: ปิดแล้ว focus กลับปุ่ม … ของแถว (Drawer แบบ state ไม่มี Drawer.Trigger)
   const restoreFocus = useRestoreOpenerFocus()
+  const queryClient = useQueryClient()
+  // single-flight ของ Verify (prompt + request) — usePrompt render ใน React root แยก Radix ของ Drawer จึงไม่รู้ว่ามี alertdialog ซ้อน:
+  // คลิกที่ overlay ของ prompt (เช่นคลิกที่สองของ dblclick) / Escape ของ prompt จะปิด Drawer ด้วย → ระหว่างนี้กันการปิด Drawer
+  const [reviewOnce] = useState(createSingleFlight)
+  const keepOpenWhileReviewing = (event: Event) => {
+    if (reviewOnce.isPending()) {
+      event.preventDefault()
+    }
+  }
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: affiliateKeys.payee(affiliate.id) }),
+      queryClient.invalidateQueries({ queryKey: affiliateKeys.list("affiliates") }),
+    ])
 
   return (
     <Drawer open onOpenChange={(open) => !open && onClose()}>
-      <Drawer.Content {...restoreFocus} data-testid="affiliate-payee-drawer">
+      <Drawer.Content
+        {...restoreFocus}
+        onInteractOutside={keepOpenWhileReviewing}
+        onEscapeKeyDown={keepOpenWhileReviewing}
+        data-testid="affiliate-payee-drawer"
+      >
         <Drawer.Header>
           <Drawer.Title>{t("payee.title", { name: affiliate.name })}</Drawer.Title>
         </Drawer.Header>
@@ -73,8 +99,88 @@ export const PayeeDrawer = ({ affiliate, onClose }: Props) => {
             </>
           )}
         </Drawer.Body>
+        {payee.data?.payee && payee.data.updated_at && (
+          <PayeeReviewFooter
+            affiliate={affiliate}
+            status={payee.data.payee.verification.status}
+            missing={payee.data.missing}
+            updatedAt={payee.data.updated_at}
+            busy={payee.isFetching}
+            refresh={refresh}
+            actOnce={reviewOnce}
+          />
+        )}
       </Drawer.Content>
     </Drawer>
+  )
+}
+
+type ReviewProps = {
+  affiliate: AdminAffiliate
+  status: PayeeVerificationStatus
+  missing: string[]
+  updatedAt: string
+  /** กำลังโหลดใหม่ — ยังไม่มี updated_at ล่าสุด จึง disable ปุ่ม */
+  busy: boolean
+  refresh: () => Promise<unknown>
+  /** single-flight ของ drawer (คงที่ตลอดอายุ drawer) — กดซ้ำระหว่าง prompt เปิด/ส่ง = ไม่ยิงซ้ำ (AC-429 ปุ่มกดซ้ำได้ request เดียว) */
+  actOnce: ReturnType<typeof createSingleFlight>
+}
+
+const PayeeReviewFooter = ({ affiliate, status, missing, updatedAt, busy, refresh, actOnce }: ReviewProps) => {
+  const { t } = useTranslation("ecom-affiliate")
+  const prompt = usePrompt()
+  const [rejecting, setRejecting] = useState(false)
+
+  const verify = useMutation({
+    mutationFn: () => verifyAffiliatePayee(affiliate.id, { expected_updated_at: updatedAt }),
+    onSuccess: () => {
+      toast.success(t("payee.verifiedToast"))
+      return refresh()
+    },
+    onError: (e: Error) => {
+      toast.error(payeeActionErrorMessage(e))
+      return refresh()
+    },
+  })
+
+  const confirmVerify = () =>
+    actOnce(async () => {
+      const ok = await prompt({
+        title: t("payee.verifyPrompt.title", { name: affiliate.name }),
+        description: t("payee.verifyPrompt.description"),
+        confirmText: t("payee.verifyPrompt.confirm"),
+        cancelText: t("actions.cancel", { ns: "translation" }),
+        variant: "confirmation",
+      })
+      if (ok) {
+        await verify.mutateAsync().catch(() => undefined)
+      }
+    })
+
+  const disabled = busy || verify.isPending || rejecting
+  return (
+    <Drawer.Footer>
+      {canRejectPayee(status) && (
+        <Button size="small" variant="secondary" disabled={disabled} onClick={() => setRejecting(true)} data-testid="affiliate-payee-reject">
+          {t("payee.actions.reject")}
+        </Button>
+      )}
+      {status !== "verified" && (
+        <Button
+          size="small"
+          disabled={disabled || !canVerifyPayee(status, missing)}
+          isLoading={verify.isPending}
+          onClick={confirmVerify}
+          data-testid="affiliate-payee-verify"
+        >
+          {t("payee.actions.verify")}
+        </Button>
+      )}
+      {rejecting && (
+        <PayeeRejectPrompt affiliate={affiliate} expectedUpdatedAt={updatedAt} refresh={refresh} onClose={() => setRejecting(false)} />
+      )}
+    </Drawer.Footer>
   )
 }
 

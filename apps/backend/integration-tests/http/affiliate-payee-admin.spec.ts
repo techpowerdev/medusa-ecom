@@ -166,6 +166,34 @@ medusaIntegrationTestRunner({
       expect((await adminGet(ann.id, affiliateHeaders(getContainer(), ann.id))).status).toBe(401)
     })
 
+    // spec 13 KYC-7b2 (AC-429): ป้าย "Pending review" ในตาราง Affiliates — รายการแนบสถานะการตรวจต่อแถว (ไม่มี profile = null) ไม่มี PII ของ profile
+    it("GET /admin/affiliate/affiliates แนบ payee_verification_status ต่อแถว (ไม่มี profile → null)", async () => {
+      const ann = await createAffiliate("ann")
+      const bob = await createAffiliate("bob")
+      const cat = await createAffiliate("cat")
+      for (const who of [ann, bob]) {
+        expect(
+          (await call(api.post("/affiliate/me/payee", payeeBody(), { headers: affiliateHeaders(getContainer(), who.id) }))).status
+        ).toBe(200)
+      }
+      const [bobRow] = await service().listAffiliatePayeeProfiles({ affiliate_id: bob.id })
+      await service().updateAffiliatePayeeProfiles({ id: bobRow.id, verification_status: "rejected", rejection_reason: "x" })
+
+      const headers = await adminHeaders()
+      const res = await call(api.get("/admin/affiliate/affiliates?limit=10", { headers }))
+
+      expect(res.status).toBe(200)
+      const statusOf = Object.fromEntries(res.data.affiliates.map((a: any) => [a.id, a.payee_verification_status]))
+      expect(statusOf).toEqual({ [ann.id]: "pending_review", [bob.id]: "rejected", [cat.id]: null })
+      const text = JSON.stringify(res.data)
+      expect(text).not.toContain(PAYEE_ACCOUNT_NUMBER)
+      expect(text).not.toContain(PAYEE_TAX_ID)
+
+      // ผู้เรียกที่เลือก field เอง (AF-14 ชื่อ affiliate) ได้เฉพาะที่ขอ
+      const picked = await call(api.get(`/admin/affiliate/affiliates?id[]=${ann.id}&fields=id,name`, { headers }))
+      expect(picked.data.affiliates).toEqual([{ id: ann.id, name: "ann" }])
+    })
+
     it("log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13)", () => {
       const text = logged.join("\n")
       expect(text).not.toContain(PAYEE_ACCOUNT_NUMBER)

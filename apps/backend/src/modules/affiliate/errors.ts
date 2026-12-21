@@ -41,6 +41,9 @@ export const AFFILIATE_PAYEE_DOCUMENT_NOT_FOUND = "AFFILIATE_PAYEE_DOCUMENT_NOT_
 export const AFFILIATE_PAYEE_INCOMPLETE = "AFFILIATE_PAYEE_INCOMPLETE"
 // 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 20 (KYC-7b1): expected_updated_at ของ verify/reject ไม่ตรง updated_at ของแถว (affiliate แก้หลังแอดมินโหลด)
 export const AFFILIATE_PAYEE_CHANGED = "AFFILIATE_PAYEE_CHANGED"
+// KYC-7b2: ข้อความของสองรหัสข้างบน — admin หารหัสจากข้อความ (FetchError ของ JS SDK ไม่เก็บ `code`) แล้วแสดง toast i18n (`src/admin/lib/affiliate-payee.ts`)
+export const AFFILIATE_PAYEE_INCOMPLETE_MESSAGE = "Payee profile is incomplete and cannot be verified"
+export const AFFILIATE_PAYEE_CHANGED_MESSAGE = "Payee profile was changed after it was loaded; reload and try again"
 
 // spec 12 (XP-5b) — 400 NOT_ALLOWED
 // กฎ 1: mark paid/cancel ทำได้เฉพาะ payout manual (`draft`) — payout xendit ทุกสถานะ → code นี้
