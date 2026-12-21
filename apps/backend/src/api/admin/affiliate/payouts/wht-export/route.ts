@@ -3,17 +3,13 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { AFFILIATE_MODULE } from "../../../../../modules/affiliate"
 import AffiliateModuleService from "../../../../../modules/affiliate/service"
 import {
-  toCsvLine,
-  toWhtExportRow,
-  waitForDrainOrClose,
-  WHT_EXPORT_BOM,
-  WHT_EXPORT_HEADER,
+  streamWhtExport,
+  WHT_EXPORT_BATCH,
   whtExportFilename,
   WhtExportPayout,
 } from "../../../../../modules/affiliate/utils/wht-export"
 import { AdminWhtExportParams } from "../../validators"
 
-const BATCH = 500
 const SELECT = [
   "id",
   "method",
@@ -43,11 +39,11 @@ export async function GET(req: AuthenticatedMedusaRequest<unknown, AdminWhtExpor
   const page = (skip: number) =>
     service.listAffiliatePayouts(
       { status: "paid", paid_at: { $gte: paid_from, $lt: paid_to } },
-      { select: SELECT, order: { paid_at: "ASC", id: "ASC" }, skip, take: BATCH }
+      { select: SELECT, order: { paid_at: "ASC", id: "ASC" }, skip, take: WHT_EXPORT_BATCH }
     ) as unknown as Promise<WhtExportPayout[]>
 
   // ชุดแรกก่อนตั้ง header — DB ล้มตอนเริ่มยังตอบ error เป็น JSON ได้
-  let rows = await page(0)
+  const rows = await page(0)
   res.set({
     "Content-Type": "text/csv; charset=utf-8",
     "Content-Disposition": `attachment; filename="${whtExportFilename(paid_from, paid_to)}"`,
@@ -56,22 +52,8 @@ export async function GET(req: AuthenticatedMedusaRequest<unknown, AdminWhtExpor
   })
   res.status(200)
   try {
-    res.write(WHT_EXPORT_BOM + WHT_EXPORT_HEADER)
-    for (let skip = 0; ; ) {
-      if (!res.write(rows.map((row) => toCsvLine(toWhtExportRow(row))).join(""))) {
-        // ผู้ใช้ปิดแท็บ/ยกเลิกดาวน์โหลดระหว่างรอ → หยุด (ไม่ query ชุดถัดไป)
-        await waitForDrainOrClose(res)
-      }
-      if (res.destroyed) {
-        return
-      }
-      if (rows.length < BATCH) {
-        break
-      }
-      skip += BATCH
-      rows = await page(skip)
-    }
-    res.end()
+    // client ปิดเมื่อใดหยุดทันที (ไม่ query/เขียน batch ถัดไป — review #946)
+    await streamWhtExport(res, rows, page)
   } catch (e) {
     // ส่ง header/byte ไปแล้ว → ปิด connection แทนการให้ error handler ส่ง JSON ซ้ำ; log เฉพาะ code (ไม่มีข้อมูลแถว — PII)
     res.destroy()

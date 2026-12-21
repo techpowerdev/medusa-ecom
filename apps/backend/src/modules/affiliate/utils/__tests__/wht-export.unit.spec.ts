@@ -1,17 +1,19 @@
 import { readFileSync } from "fs"
 import path from "path"
+import { EventEmitter } from "events"
 import {
   guardCsvText,
+  streamWhtExport,
   toCsvLine,
   toWhtExportRow,
+  waitForDrainOrClose,
+  WHT_EXPORT_BOM,
   WHT_EXPORT_COLUMNS,
   WHT_EXPORT_HEADER,
   whtExportFilename,
   WhtExportPayout,
 } from "../wht-export"
 import { isWhtExportRangeAllowed } from "../wht-export-range"
-import { EventEmitter } from "events"
-import { waitForDrainOrClose } from "../wht-export"
 
 // spec 12 กฎ 44 (XP-N21, AC-441): CSV สำหรับ ภ.ง.ด./50 ทวิ — ข้อมูลสังเคราะห์ทั้งหมด (ไม่มีเลขผู้เสียภาษีจริง)
 const SYNTH_TAX_ID = "0000000000001"
@@ -173,6 +175,12 @@ describe("ช่วงวันที่และชื่อไฟล์", () =
     ).toBe("affiliate-wht-20261101-20261130.csv")
   })
 
+  it("ข้ามปี [1 ธ.ค. 2026, 1 ม.ค. 2027) → 20261201-20261231", () => {
+    expect(
+      whtExportFilename(new Date("2026-12-01T00:00:00+07:00"), new Date("2027-01-01T00:00:00+07:00"))
+    ).toBe("affiliate-wht-20261201-20261231.csv")
+  })
+
   it("paid_to กลางวัน → วันปลายเป็นวันนั้น (paid_to − 1 ms ยังอยู่วันเดียวกัน)", () => {
     expect(whtExportFilename(from, new Date("2026-01-31T23:30:00Z"))).toBe("affiliate-wht-20260101-20260201.csv")
   })
@@ -189,5 +197,76 @@ describe("waitForDrainOrClose", () => {
     await done
     expect(stream.listenerCount("drain")).toBe(0)
     expect(stream.listenerCount("close")).toBe(0)
+  })
+})
+
+/** stream ปลอมแบบ http.ServerResponse: write คืน false (buffer เต็ม); `destroy()` ตั้ง destroyed แล้ว emit close */
+class FakeSink extends EventEmitter {
+  destroyed = false
+  writableEnded = false
+  chunks: string[] = []
+  write(chunk: string) {
+    this.chunks.push(chunk)
+    return false
+  }
+  end() {
+    this.writableEnded = true
+  }
+  destroy() {
+    this.destroyed = true
+    this.emit("close")
+  }
+}
+
+/** สัญญาเสร็จภายใน 200 ms หรือ "hang" (handler ค้างรอ event ที่ไม่มีวันมา) */
+const settle = (p: Promise<unknown>) =>
+  Promise.race([p.then(() => "done"), new Promise((r) => setTimeout(() => r("hang"), 200))])
+
+// review #946 (blocker): client ปิดไปก่อน (close เกิดแล้ว) → ห้ามรอ drain/close ที่ไม่มีวันมา
+describe("waitForDrainOrClose — stream ปิดไปแล้ว", () => {
+  it.each([
+    ["destroyed", { destroyed: true }],
+    ["writableEnded", { writableEnded: true }],
+  ])("%s → คืนทันที ไม่ผูก listener", async (_label, state) => {
+    const stream = Object.assign(new FakeSink(), state)
+    expect(await settle(waitForDrainOrClose(stream))).toBe("done")
+    expect(stream.listenerCount("drain")).toBe(0)
+    expect(stream.listenerCount("close")).toBe(0)
+  })
+})
+
+describe("streamWhtExport", () => {
+  const rows = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => payout({ id: `${prefix}_${i}` }))
+
+  it("client ปิดระหว่าง query batch ถัดไป → หยุด ไม่เขียน/ไม่ query ต่อ ไม่ end และไม่ค้าง", async () => {
+    const sink = new FakeSink()
+    const page = jest.fn(async () => {
+      sink.destroy()
+      return rows(2, "b")
+    })
+    // write คืน false → รอ drain: ปล่อย drain ให้ batch แรกผ่าน
+    const done = streamWhtExport(sink, rows(2, "a"), page, 2)
+    setImmediate(() => sink.emit("drain"))
+    expect(await settle(done)).toBe("done")
+    expect(page).toHaveBeenCalledTimes(1)
+    expect(sink.chunks).toHaveLength(2) // BOM+header, batch แรก
+    expect(sink.writableEnded).toBe(false)
+    expect(sink.listenerCount("drain")).toBe(0)
+    expect(sink.listenerCount("close")).toBe(0)
+  })
+
+  it("ปกติ: BOM+header แล้วทีละ batch จน batch สุดท้ายไม่เต็ม แล้ว end", async () => {
+    const sink = new FakeSink()
+    sink.write = function (chunk: string) {
+      this.chunks.push(chunk)
+      return true
+    }
+    const page = jest.fn(async (skip: number) => (skip === 2 ? rows(1, "c") : []))
+    expect(await settle(streamWhtExport(sink, rows(2, "a"), page, 2))).toBe("done")
+    expect(page).toHaveBeenCalledWith(2)
+    expect(page).toHaveBeenCalledTimes(1)
+    expect(sink.chunks[0]).toBe(WHT_EXPORT_BOM + WHT_EXPORT_HEADER)
+    expect(sink.chunks).toHaveLength(3)
+    expect(sink.writableEnded).toBe(true)
   })
 })

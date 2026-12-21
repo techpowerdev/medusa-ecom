@@ -150,3 +150,65 @@ Tests:       10 passed, 10 total
   ✓  11 [chromium] › e2e/xp-n21-wht-export.spec.ts:20:5 › AC-441: Export WHT → เลือกช่วงด้วย DatePicker → ดาวน์โหลด affiliate-wht-*.csv; dblclick ได้ request เด
   11 passed (20.6s)
 lint: 0 errors; typecheck: ผ่าน
+
+# รอบแก้ re-review #946 (blocker: client ปิดก่อนรอ drain → handler ค้าง) — 2026-12-21
+## Red
+- unit waitForDrainOrClose เมื่อ stream destroyed/writableEnded แล้ว: 2 failed (Received "hang" — รอ event ที่ไม่มีวันมา)
+- unit streamWhtExport (client ปิดระหว่าง query batch ถัดไป / ทางปกติ): 2 failed (ยังไม่มีฟังก์ชัน — loop อยู่ใน route)
+## Green
+### unit (ไฟล์ของ task)
+    ✓ ลำดับคอลัมน์ตามกฎ 44 และ header เป็นบรรทัด RFC 4180 ลงท้าย CRLF (2 ms)
+    ✓ ทุกช่องครอบ " และ " ในค่าเป็น ""; จุลภาค/ขึ้นบรรทัดอยู่ในช่องเดียว; ลงท้าย CRLF
+    ✓ ขึ้นต้นด้วย "=" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "+" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "-" → ใส่ ' นำหน้า (1 ms)
+    ✓ ขึ้นต้นด้วย "@" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "\t" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "\r" → ใส่ ' นำหน้า
+    ✓ "สมมติ" → ไม่แตะ
+    ✓ "a=b" → ไม่แตะ
+    ✓ " =x" → ไม่แตะ
+    ✓ "'x" → ไม่แตะ
+    ✓ "" → ไม่แตะ
+    ✓ แถวเต็ม: paid_at เวลาไทย, ที่อยู่ต่อ 5 ช่อง, เงินทศนิยม 2 ตำแหน่ง, tax_id เต็ม (10 ms)
+    ✓ ใช้ raw_* ก่อน number (ความแม่นยำของ BigNumber) (1 ms)
+    ✓ คอลัมน์ข้อความกัน injection; คอลัมน์ตัวเลข/วันที่ไม่แตะ
+    ✓ payout ก่อน XP-N19 (ไม่มี snapshot): ช่องตัวตน/wht_* ว่าง; manual ไม่มี fee → ว่าง
+    ✓ ไม่มี Number/parseFloat ในไฟล์ (เงินผ่าน MathBN)
+    ✓ ช่วง 31622400000 ms → true (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 31622400001 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 1 ms → true (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 0 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง -86400000 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ชื่อไฟล์ใช้วันที่ไทย YYYYMMDD — เลือก พ.ย. [1 พ.ย., 1 ธ.ค.) → 20261101-20261130
+    ✓ ข้ามปี [1 ธ.ค. 2026, 1 ม.ค. 2027) → 20261201-20261231
+    ✓ paid_to กลางวัน → วันปลายเป็นวันนั้น (paid_to − 1 ms ยังอยู่วันเดียวกัน)
+    ✓ drain แล้วไม่มี listener drain/close ค้าง
+    ✓ close แล้วไม่มี listener drain/close ค้าง (1 ms)
+    ✓ destroyed → คืนทันที ไม่ผูก listener
+    ✓ writableEnded → คืนทันที ไม่ผูก listener
+    ✓ client ปิดระหว่าง query batch ถัดไป → หยุด ไม่เขียน/ไม่ query ต่อ ไม่ end และไม่ค้าง (1 ms)
+    ✓ ปกติ: BOM+header แล้วทีละ batch จน batch สุดท้ายไม่เต็ม แล้ว end (2 ms)
+    ✓ is the previous month in device time [1st 00:00, 1st of this month 00:00) (3 ms)
+    ✓ sends ISO strings that pass the API validator (2 ms)
+    ✓ requires both dates (1 ms)
+    ✓ requires To after From and at most 366 days (1 ms)
+    ✓ reads the filename from Content-Disposition
+    ✓ falls back when the header is missing (cross-origin without expose)
+Tests:       38 passed, 38 total
+### unit ทั้งชุด backend
+Test Suites: 191 passed, 191 total
+Tests:       4019 passed, 4019 total
+### integration affiliate-wht-export.spec.ts
+    ✓ AC-441: paid xendit + manual ในช่วง → 2 แถวตาม snapshot (แก้ profile หลังจ่ายไม่กระทบ), BOM, RFC 4180, CRLF, กัน injection, no-store, ไม่ลง log, ไม่มีไฟล์ใหม่ (478 ms)
+    ✓ reversed ไม่อยู่ในไฟล์; payout ก่อน XP-N19 (ไม่มี snapshot) ช่องตัวตน/wht_* ว่าง; ช่วงว่าง → header อย่างเดียว ชื่อไฟล์วันปลายที่รวม (353 ms)
+    ✓ เกิน 1 batch (501 แถว) → ครบทุกแถว ไม่ซ้ำ เรียงตาม paid_at, id (351 ms)
+    ✓ ไม่มี token admin → 401 (163 ms)
+    ✓ paid_from ไม่มี offset → 400 invalid_data (195 ms)
+    ✓ paid_from วันที่ล้วน → 400 invalid_data (179 ms)
+    ✓ ไม่ส่ง paid_to → 400 invalid_data (170 ms)
+    ✓ ช่วง 367 วัน → 400 invalid_data (162 ms)
+    ✓ paid_to ไม่หลัง paid_from → 400 invalid_data (204 ms)
+    ✓ ช่วง 366 วันพอดี → 200 (181 ms)
+Tests:       10 passed, 10 total
+lint: 0 errors; typecheck: ผ่าน (UI ไม่เปลี่ยนในรอบนี้ — ไม่รัน e2e ซ้ำ)

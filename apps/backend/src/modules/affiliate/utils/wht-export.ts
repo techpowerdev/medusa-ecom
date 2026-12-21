@@ -117,11 +117,25 @@ export const toWhtExportRow = (payout: WhtExportPayout): string[] => {
 export const whtExportFilename = (from: Date, to: Date) =>
   `affiliate-wht-${thaiDate(from)}-${thaiDate(new Date(to.getTime() - 1))}.csv`
 
+/** ปลายทางของ CSV (http.ServerResponse) — เฉพาะส่วนที่ใช้ ให้ unit ใช้ stream ปลอมได้ */
+export type WhtExportSink = EventEmitter & {
+  destroyed: boolean
+  writableEnded: boolean
+  write(chunk: string): boolean
+  end(): unknown
+}
+
+const isClosed = (stream: { destroyed?: boolean; writableEnded?: boolean }) => !!(stream.destroyed || stream.writableEnded)
+
 /**
  * รอให้ stream ระบาย (drain) หรือถูกปิด (ผู้ใช้ยกเลิก) — ถอด listener ของตัวที่แพ้ race ด้วย AbortSignal (ไม่สะสมทุก batch)
+ * review #946: stream ปิดไปแล้ว (close เกิดก่อนเรียก) → คืนทันที ไม่งั้นรอ event ที่ไม่มีวันมาและ batch (PII) ค้างในหน่วยความจำ
  * error ของการรอถูกกลืน: ผู้เรียกตรวจ `destroyed` เองหลังรอ
  */
-export const waitForDrainOrClose = async (stream: EventEmitter) => {
+export const waitForDrainOrClose = async (stream: EventEmitter & { destroyed?: boolean; writableEnded?: boolean }) => {
+  if (isClosed(stream)) {
+    return
+  }
   const controller = new AbortController()
   const wait = (event: string) => once(stream, event, { signal: controller.signal }).catch(() => undefined)
   try {
@@ -129,4 +143,41 @@ export const waitForDrainOrClose = async (stream: EventEmitter) => {
   } finally {
     controller.abort()
   }
+}
+
+export const WHT_EXPORT_BATCH = 500
+
+/**
+ * เขียน BOM + header แล้วทีละ batch (`page(skip)` ดึงชุดถัดไป) — client ปิดเมื่อใด (ก่อน/ระหว่าง query หรือระหว่างรอ drain) หยุดทันที
+ * ไม่เขียน/ไม่ query ต่อและไม่ `end()`; คืน true เมื่อเขียนครบ
+ */
+export const streamWhtExport = async (
+  out: WhtExportSink,
+  first: WhtExportPayout[],
+  page: (skip: number) => Promise<WhtExportPayout[]>,
+  batch = WHT_EXPORT_BATCH
+): Promise<boolean> => {
+  if (isClosed(out)) {
+    return false
+  }
+  out.write(WHT_EXPORT_BOM + WHT_EXPORT_HEADER)
+  let rows = first
+  for (let skip = 0; ; ) {
+    if (isClosed(out)) {
+      return false
+    }
+    if (!out.write(rows.map((row) => toCsvLine(toWhtExportRow(row))).join(""))) {
+      await waitForDrainOrClose(out)
+    }
+    if (isClosed(out)) {
+      return false
+    }
+    if (rows.length < batch) {
+      break
+    }
+    skip += batch
+    rows = await page(skip)
+  }
+  out.end()
+  return true
 }
