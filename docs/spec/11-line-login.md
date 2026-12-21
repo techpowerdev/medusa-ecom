@@ -656,7 +656,7 @@ none — storefront อย่างเดียว (`lib/data/affiliate-portal.t
     helper ยังเป็นฟังก์ชันไม่ export ในไฟล์เดียวกัน (25e) — คืนผลให้ผู้เรียกตัดสินแทนการ redirect เฉพาะ step `affiliate_register`
 
 ### Acceptance criteria (r63)
-- AC-459 (LINE-N12, กฎ 27 — ถ้อยคำตาม Q-R63-1 = ก): (1) Vitest `src/lib/data/line-n10-portal-recover.test.ts` (แก้ข้อ AC-368 (5) กรณี `/affiliate/me` 200): `registerAffiliateWithLine` คืน `{ registered: true }`,
+- AC-459 (LINE-N12, กฎ 27 — ถ้อยคำตาม Q-R63-1 = ก) ☑: (1) Vitest `src/lib/data/line-n10-portal-recover.test.ts` (แก้ข้อ AC-368 (5) กรณี `/affiliate/me` 200): `registerAffiliateWithLine` คืน `{ registered: true }`,
   `_affiliate_jwt` = fresh, ลบ pending (`"affiliate"`), cookie ขั้นอัปเอกสารถูกตั้ง และ**ไม่เรียก** `redirect`; ข้ออื่นของ AC-368 ผ่านโดยไม่แก้;
   (2) e2e `line-n10-portal-otp-recover.spec.ts` (แก้ AC-369 (b)): ฟอร์มสมัคร LINE เลือกเอกสารสังเคราะห์สองใบแล้ว test เรียก `POST /affiliate/register` ตรง (จำลอง response หาย) → กด `affiliate-line-complete-submit`
   → ถึง `/th/affiliate` (ไม่ใช่ `/affiliate/profile`) เห็น `affiliate-header-name`, ไม่มี `affiliate-payee-required`/`affiliate-payee-document-retry`, `GET /admin/affiliate/affiliates/:id/payee` มีเอกสารสองใบ,
@@ -672,7 +672,7 @@ none — storefront อย่างเดียว (`lib/data/affiliate-portal.t
 ### Tasks (r63)
 | Task | งาน | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| LINE-N12 | กู้สมัคร affiliate ด้วย LINE (25b) แล้วอัปเอกสารที่เลือกไว้ต่อ แทนการพาไปหน้าโปรไฟล์ (กฎ 27) — base `feature/xendit-payout` | `apps/storefront/src/lib/data/affiliate-portal.ts` (`registerAffiliateWithLine`, `recoverAffiliateLineSignup`), `src/lib/data/line-n10-portal-recover.test.ts`, `e2e/line-n10-portal-otp-recover.spec.ts` | ~20 + ~120 test | AC-459 | **Q-R63-1** (owner) · ∥ ทุกแถว r63 ของ spec 12/13 (ไม่มีไฟล์ร่วม) | ✓ qa (ผู้ใช้เห็นผลเปลี่ยน: จากหน้าโปรไฟล์เป็นเข้า portal; evidence `docs/evidence/line-login/LINE-N12/`) |
+| LINE-N12 | ☑ กู้สมัคร affiliate ด้วย LINE (25b) แล้วอัปเอกสารที่เลือกไว้ต่อ แทนการพาไปหน้าโปรไฟล์ (กฎ 27) — base `feature/xendit-payout` | `apps/storefront/src/lib/data/affiliate-portal.ts` (`registerAffiliateWithLine`, `recoverAffiliateLineSignup`), `src/lib/data/line-n10-portal-recover.test.ts`, `e2e/line-n10-portal-otp-recover.spec.ts` | ~20 + ~120 test | AC-459 | **Q-R63-1** (owner) · ∥ ทุกแถว r63 ของ spec 12/13 (ไม่มีไฟล์ร่วม) | ✓ qa (ผู้ใช้เห็นผลเปลี่ยน: จากหน้าโปรไฟล์เป็นเข้า portal; evidence `docs/evidence/line-login/LINE-N12/`) |
 
 - ก่อน push: รัน e2e ทุกไฟล์ที่อ้าง `affiliate/line/complete` หรือ `affiliate-line-register-form` (grep `apps/storefront/e2e/`) + `kyc-6c-payee-profile.spec.ts`
 

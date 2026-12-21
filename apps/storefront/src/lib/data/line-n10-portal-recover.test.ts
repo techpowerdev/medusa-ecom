@@ -66,6 +66,8 @@ const redirected = async (promise: Promise<unknown>) => {
 const sessionSetTo = (token: string) =>
   cookieSet.mock.calls.some(([name, value]) => name === "_affiliate_jwt" && value === token)
 const sessionSet = () => cookieSet.mock.calls.some(([name]) => name === "_affiliate_jwt")
+// ขั้นอัปเอกสารหลังสมัคร (KYC-6c1) — ตั้งหลัง setSession (setSession ลบ cookie นี้)
+const documentsPendingSet = () => cookieSet.mock.calls.some(([name, value]) => name === "_affiliate_documents_pending" && value === "1")
 const calls = (path: string) => medusaFetch.mock.calls.filter(([p]) => p === path)
 
 const confirm = async (extra: Record<string, string> = {}) => {
@@ -199,21 +201,26 @@ const ALREADY = "Request already authenticated as an affiliate."
 const GENERIC = "สมัครไม่สำเร็จ รหัสแนะนำนี้อาจถูกใช้แล้ว กรุณาเลือกรหัสอื่น"
 
 describe("registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c)", () => {
-  it("(5) 400 ไม่มี code 'already authenticated' → refresh → /affiliate/me 200 → `_affiliate_jwt`, ลบ pending, ไป portal", async () => {
+  // LINE-N12 (กฎ 27, AC-459 (1)): กู้สำเร็จไม่ redirect — ทำเหมือนสมัครสำเร็จรอบแรก ให้ `register-upload.tsx` อัปไฟล์ที่เลือกไว้ต่อ
+  it("(5) 400 ไม่มี code 'already authenticated' → refresh → /affiliate/me 200 → `_affiliate_jwt`, ลบ pending, ขั้นอัปเอกสาร, คืน { registered: true } ไม่ redirect", async () => {
     medusaFetch.mockRejectedValueOnce(apiError({ message: ALREADY })).mockResolvedValueOnce({ token: FRESH_AFFILIATE })
     clientFetch.mockResolvedValue({ affiliate: { id: "aff_n10" } })
-    expect(await redirected(register())).toBe("/th/affiliate")
+    expect(await register()).toEqual({ registered: true })
+    expect(redirectTo).not.toHaveBeenCalled()
     expect(calls("/auth/token/refresh")).toEqual([["/auth/token/refresh", undefined, { authorization: `Bearer ${PENDING}` }]])
     expect(clientFetch.mock.calls[0][1].headers).toEqual({ authorization: `Bearer ${FRESH_AFFILIATE}` })
     expect(sessionSetTo(FRESH_AFFILIATE)).toBe(true)
     expect(removePending).toHaveBeenCalledWith("affiliate")
+    expect(documentsPendingSet()).toBe(true)
     expect(calls("/affiliate/register")).toHaveLength(1)
+    expect(warn).toHaveBeenCalledWith("LINE login", { reason: "affiliate_register_recovered" })
   })
 
-  it("(5) return_to ที่ปลอดภัย → ปลายทางนั้น", async () => {
+  it("(5) return_to ที่ปลอดภัย → ไม่ redirect เอง (ปลายทางให้ finishAffiliateRegistration ตัดสินจาก return_to ของฟอร์ม)", async () => {
     medusaFetch.mockRejectedValueOnce(apiError({ message: ALREADY })).mockResolvedValueOnce({ token: FRESH_AFFILIATE })
     clientFetch.mockResolvedValue({ affiliate: { id: "aff_n10" } })
-    expect(await redirected(register({ return_to: "/th/affiliate/payouts" }))).toBe("/th/affiliate/payouts")
+    expect(await register({ return_to: "/th/affiliate/payouts" })).toEqual({ registered: true })
+    expect(redirectTo).not.toHaveBeenCalled()
   })
 
   it("(5) refresh 401 → expired + ลบ pending", async () => {
@@ -248,6 +255,7 @@ describe("registerAffiliateWithLine กู้ต่อเมื่อสมั�
     expect(await register()).toEqual({ error: GENERIC })
     expect(calls("/auth/token/refresh")).toHaveLength(1)
     expect(sessionSet()).toBe(false)
+    expect(documentsPendingSet()).toBe(false)
     expect(setPending).not.toHaveBeenCalled()
     expect(redirectTo).not.toHaveBeenCalled()
   })

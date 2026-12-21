@@ -1,0 +1,84 @@
+LINE-N12 — spec 11 กฎ 27, AC-459 (base feature/xendit-payout 0e113a1f) — รันในเครื่อง 2026-12-22
+
+== Red (ก่อนแก้โค้ด) ==
+Vitest line-n10-portal-recover.test.ts: 2 failed | 36 passed (38) — เคส 25b ข้อ (1) ได้ Error: NEXT_REDIRECT (โค้ดเดิม redirect แทนคืน { registered: true })
+e2e line-n10-portal-otp-recover.spec.ts บน build ของโค้ดเดิม: 4 failed — ปลายทางเป็น /th/affiliate/profile?payee=required (guard กฎ 19) และ admin payee ไม่มีเอกสาร
+
+== Green: Vitest src/lib/data/line-n10-portal-recover.test.ts (AC-459 (1)) ==
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (1) refresh → token ใหม่ + /affiliate/me 200 → `_affiliate_jwt` = token ใหม่, ลบ pending, ไป portal; ไม่สมัครซ้ำ 92ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (1) return_to ที่ปลอดภัย → ปลายทางนั้น; ไม่ปลอดภัย → /th/affiliate 1ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (2) token ใหม่มีอีเมล + /affiliate/me 401 → pending ใหม่ → ขั้นชื่อ + รหัสแนะนำ (คง return_to); ไม่ตั้ง session ไม่ลบ pending 57ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh 401 → หน้า login ของ portal line_error=expired + ลบ pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh network → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh resolve undefined → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) refresh token ว่าง → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) token ใหม่ไม่มีอีเมล + /affiliate/me 401 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 1ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_VERIFICATION_INVALID (กฎ 25a, 25c) > (3) /affiliate/me 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (1) refresh → token ใหม่ + /affiliate/me 200 → `_affiliate_jwt` = token ใหม่, ลบ pending, ไป portal; ไม่สมัครซ้ำ 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (1) return_to ที่ปลอดภัย → ปลายทางนั้น; ไม่ปลอดภัย → /th/affiliate 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (2) token ใหม่มีอีเมล + /affiliate/me 401 → pending ใหม่ → ขั้นชื่อ + รหัสแนะนำ (คง return_to); ไม่ตั้ง session ไม่ลบ pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh 401 → หน้า login ของ portal line_error=expired + ลบ pending 1ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh network → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh resolve undefined → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) refresh token ว่าง → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) token ใหม่ไม่มีอีเมล + /affiliate/me 401 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode กู้ต่อเมื่อ confirm ได้ LINE_EMAIL_NOT_ALLOWED (กฎ 25a, 25c) > (3) /affiliate/me 500 → ผลเดิมของ code นั้น, refresh 1 ครั้ง, ไม่ตั้ง session/pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode code อื่นไม่กู้ (กฎ 25d) > (4) LINE_EMAIL_VERIFICATION_EXPIRED → ไม่ refresh ผลเท่า develop 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode code อื่นไม่กู้ (กฎ 25d) > (4) LINE_EMAIL_VERIFICATION_LOCKED → ไม่ refresh ผลเท่า develop 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > confirmAffiliateLineEmailCode code อื่นไม่กู้ (กฎ 25d) > (4) LINE_LINK_BUSY → ไม่ refresh ผลเท่า develop 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) 400 ไม่มี code 'already authenticated' → refresh → /affiliate/me 200 → `_affiliate_jwt`, ลบ pending, ขั้นอัปเอกสาร, คืน { registered: true } ไม่ redirect 1ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) return_to ที่ปลอดภัย → ไม่ redirect เอง (ปลายทางให้ finishAffiliateRegistration ตัดสินจาก return_to ของฟอร์ม) 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh 401 → expired + ลบ pending 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) /affiliate/me 401 (ไม่ใช้ข้อ 2 แม้มีอีเมล) → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh 500 → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh network → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) refresh resolve undefined → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) /affiliate/me 500 → ข้อความ generic เดิม (ฟอร์มต้องมี JS — ไม่คืน values), refresh 1 ครั้ง 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine กู้ต่อเมื่อสมัครไปแล้วแต่ response หาย (กฎ 25b, 25c) > (5) รหัสซ้ำ 'Affiliate with code: …' + /affiliate/me 401 → ข้อความ generic เดิม 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) 401 → expired ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) AFFILIATE_CODE_RESERVED → ใต้ช่อง code ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) อีเมลซ้ำ LINE_EMAIL_ACCOUNT_EXISTS → email_exists ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) อีเมลซ้ำ unique email ไม่มี code → email_exists ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > (5) LINE_EMAIL_NOT_VERIFIED → ข้อความไทยของ code ไม่ refresh 0ms
+ ✓ src/lib/data/line-n10-portal-recover.test.ts > registerAffiliateWithLine error อื่นไม่กู้ (กฎ 25d) > status อื่นที่ไม่ใช่ 400 (500) → ข้อความ generic ไม่ refresh 0ms
+ Test Files  1 passed (1)
+      Tests  38 passed (38)
+
+== Green: pnpm --filter storefront test:unit ==
+ Test Files  243 passed (243)
+      Tests  3492 passed (3492)
+
+== Green: Playwright (prod build: medusa start + next start, LINE/Xendit จำลอง) — AC-459 (2)(3) ==
+npx playwright test --project=chromium e2e/line-8a-portal.spec.ts e2e/line-n11-complete-layout.spec.ts e2e/kyc-6c-payee-profile.spec.ts e2e/line-n10-portal-otp-recover.spec.ts
+[chromium] › e2e/line-n11-complete-layout.spec.ts:42:9 › 1280x800 › AC-370 (1)(3): ฟอร์มสมัครด้วย LINE อยู่ตำแหน่งและกว้างเท่าฟอร์ม login (1280)
+[chromium] › e2e/line-n10-portal-otp-recover.spec.ts:91:9 › AC-369, AC-459: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → อัปเอกสารต่อ → portal (375px)
+[chromium] › e2e/line-8a-portal.spec.ts:159:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อว่าง ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending + body ใหม่
+[chromium] › e2e/kyc-6c-payee-profile.spec.ts:145:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → ล็อกระหว่างมีคำขอถอน
+[chromium] › e2e/line-n11-complete-layout.spec.ts:67:9 › 1280x800 › AC-370 (2)(3): ฟอร์มสมัคร affiliate ด้วย LINE อยู่กลางจอ (1280)
+[chromium] › e2e/line-n11-complete-layout.spec.ts:90:9 › 1280x800 › AC-444: ขั้นสมัครด้วย LINE (ช่องผู้รับเงินชุดใหม่) อยู่ตำแหน่งและกว้างเท่าฟอร์มของหน้าสมัคร ไม่ล้นแนวนอน (1280)
+[chromium] › e2e/line-n11-complete-layout.spec.ts:42:9 › 375x812 › AC-370 (1)(3): ฟอร์มสมัครด้วย LINE อยู่ตำแหน่งและกว้างเท่าฟอร์ม login (375)
+[chromium] › e2e/line-n11-complete-layout.spec.ts:67:9 › 375x812 › AC-370 (2)(3): ฟอร์มสมัคร affiliate ด้วย LINE อยู่กลางจอ (375)
+[chromium] › e2e/line-n11-complete-layout.spec.ts:90:9 › 375x812 › AC-444: ขั้นสมัครด้วย LINE (ช่องผู้รับเงินชุดใหม่) อยู่ตำแหน่งและกว้างเท่าฟอร์มของหน้าสมัคร ไม่ล้นแนวนอน (375)
+[chromium] › e2e/line-8a-portal.spec.ts:219:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ฟอร์มสมัคร (ชื่อว่าง) → pending
+[chromium] › e2e/line-n10-portal-otp-recover.spec.ts:193:9 › AC-369, AC-459: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › สมัครซ้ำหลัง response หาย แล้วอัปเอกสารใบที่สองล้ม → หน้าโปรไฟล์ + notice retry (375px)
+[chromium] › e2e/line-8a-portal.spec.ts:254:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร)
+[chromium] › e2e/line-8a-portal.spec.ts:268:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session
+[chromium] › e2e/line-n10-portal-otp-recover.spec.ts:91:9 › AC-369, AC-459: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → อัปเอกสารต่อ → portal (1280px)
+[chromium] › e2e/line-8a-portal.spec.ts:301:5 › หน้า LINE ของ portal + intent=link: เชื่อมกับ affiliate (ไม่ใช่ customer ของ session ร้าน); ไม่มี session portal → login portal ไม่โหลด LIFF
+[chromium] › e2e/line-n10-portal-otp-recover.spec.ts:193:9 › AC-369, AC-459: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › สมัครซ้ำหลัง response หาย แล้วอัปเอกสารใบที่สองล้ม → หน้าโปรไฟล์ + notice retry (1280px)
+[chromium] › e2e/line-8a-portal.spec.ts:357:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว
+[chromium] › e2e/kyc-6c-payee-profile.spec.ts:291:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ
+[chromium] › e2e/line-8a-portal.spec.ts:384:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt
+[chromium] › e2e/line-8a-portal.spec.ts:411:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id
+[chromium] › e2e/kyc-6c-payee-profile.spec.ts:316:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง
+[chromium] › e2e/line-8a-portal.spec.ts:462:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+[chromium] › e2e/line-8a-portal.spec.ts:482:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag
+[chromium] › e2e/kyc-6c-payee-profile.spec.ts:341:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry
+[chromium] › e2e/line-8a-portal.spec.ts:506:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+[chromium] › e2e/line-8a-portal.spec.ts:533:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired
+  26 passed (33.8s)
+(line-n10-portal-otp-recover.spec.ts รันซ้ำ --repeat-each=2: 8 passed)
+
+== pnpm lint: 0 errors · pnpm typecheck: ผ่าน · playwright --project=unit: 382 passed ==
