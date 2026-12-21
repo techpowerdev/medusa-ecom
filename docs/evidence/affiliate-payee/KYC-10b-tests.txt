@@ -539,3 +539,9 @@ Tests:       35 passed, 35 total
   - ล้ม 1: `admin-row-menu-return-focus.spec.ts:121` (focus คืนปุ่ม … ของตาราง payouts หลัง Escape — ไม่เกี่ยวกับ affiliate fields/FK) รันเดี่ยว --repeat-each=3 ผ่าน 9/9 → flaky ตอนโหลดสูงในเครื่อง; skipped 2 = Stripe จริง (ไม่มี key ในเครื่อง)
   - ผ่านรวม: admin-create-double-submit, affiliate-admin-payout-create (3 ข้อที่ล้มใน CI)
 - storefront e2e:unit 383 passed · lint 0 error · typecheck ผ่าน
+
+## แก้ CI lint-typecheck ของ head af136a63 — 2026-12-21
+- red (CI + ในเครื่อง): `e2e/core-46-e2e-hygiene.unit.spec.ts:262` (AC-160 กฎ 119c) — finally ของ AC-44 ลบ payout → entry → payee profile → affiliate → program ไม่ตรงลำดับที่ guard กำหนด
+  (รอบก่อนรายงาน 383 passed ผิด — ดูแค่บรรทัดท้าย ไม่เห็น "1 failed")
+- แก้ guard: AC44_CLEANUP เพิ่ม affiliate_payee_profile ก่อน affiliate (เงื่อนไขเดิมคง: softSql + count + expect.soft + request.delete ที่ตรวจ ok) + self-check ขาดขั้น profile / ลบหลัง affiliate → ไม่ผ่าน
+- green: pnpm --filter storefront test:e2e:unit 384 passed (0 failed) · storefront test:unit 3482 passed · backend test:unit 3901 passed · pnpm lint 0 error · pnpm typecheck ผ่าน
