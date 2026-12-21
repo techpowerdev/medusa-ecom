@@ -241,7 +241,8 @@ const balanced = (code: string, start: number, open: string, close: string) => {
   throw new Error(`ไม่พบ ${close} ที่ปิด ${open} ตำแหน่ง ${start}`)
 }
 
-const AC44_CLEANUP = ["affiliate_payout", "affiliate_commission_entry", "affiliate", "affiliate_program"]
+// spec 13 KYC-10b (AC-448): affiliate_payee_profile.affiliate_id มี foreign key → ลบ profile ก่อน affiliate
+const AC44_CLEANUP = ["affiliate_payout", "affiliate_commission_entry", "affiliate_payee_profile", "affiliate", "affiliate_program"]
 
 /** ADM-30 (spec 08 กฎ 34d; spec 01 กฎข้อ 119c): ปัญหาของ `finally` ใน body ของ test AC-44 — ไม่ดู `finally` ของ helper นอก test */
 const ac44FinallyProblems = (body: string) => {
@@ -259,7 +260,7 @@ const ac44FinallyProblems = (body: string) => {
   return problems
 }
 
-test("AC-160 (กฎข้อ 119c; spec 08 กฎ 34d): finally ของ test AC-44 ลบ payout → entry → affiliate → program ด้วย softSql + expect.soft จำนวนที่เหลือ และไม่มี request.delete( ที่ไม่ตรวจ ok", () => {
+test("AC-160 (กฎข้อ 119c; spec 08 กฎ 34d): finally ของ test AC-44 ลบ payout → entry → payee profile → affiliate → program ด้วย softSql + expect.soft จำนวนที่เหลือ และไม่มี request.delete( ที่ไม่ตรวจ ok", () => {
   const src = read("affiliate-admin-payout-create.spec.ts")
   expect(ac44FinallyProblems(testBody(src, "AC-44:"))).toEqual([])
   const deletes = src.match(/request\.delete\(/g)?.length ?? 0
@@ -273,6 +274,7 @@ test("AC-35 (spec 08 กฎ 34d) self-check: finally ที่ไม่มี so
   const cleanup = [
     'softSql("a", "delete from affiliate_payout where affiliate_id = any($1)", [ids])',
     'softSql("b", "delete from affiliate_commission_entry where order_id = $1", [o, ids])',
+    'softSql("p", "delete from affiliate_payee_profile where affiliate_id = any($1)", [ids])',
     'softSql("c", "delete from affiliate where id = any($1)", [ids])',
     'softSql("d", "delete from affiliate_program where id = any($1)", [programIds])',
     'const left = await softSql("e", "select count(*)::int as count from affiliate where id = any($1)", [ids])',
@@ -285,7 +287,10 @@ test("AC-35 (spec 08 กฎ 34d) self-check: finally ที่ไม่มี so
   expect(ac44FinallyProblems(noAffiliate)).not.toEqual([])
   expect(ac44FinallyProblems(sample(cleanup.map((line) => (line.includes('"c"') ? `// ${line}` : line))))).not.toEqual([])
   expect(ac44FinallyProblems(sample([cleanup[1], cleanup[0], ...cleanup.slice(2)]))).not.toEqual([])
-  expect(ac44FinallyProblems(sample(cleanup.slice(0, 4)))).not.toEqual([])
+  expect(ac44FinallyProblems(sample(cleanup.slice(0, 5)))).not.toEqual([])
+  // KYC-10b: ขาดขั้นลบ payee profile หรือลบหลัง affiliate (foreign key) ไม่ผ่าน
+  expect(ac44FinallyProblems(sample(cleanup.filter((line) => !line.includes('"p"'))))).not.toEqual([])
+  expect(ac44FinallyProblems(sample([cleanup[0], cleanup[1], cleanup[3], cleanup[2], ...cleanup.slice(4)]))).not.toEqual([])
   expect(ac44FinallyProblems('test("AC-44: x", async () => {\n  run()\n})\n')).toEqual(["ไม่พบ finally ใน test AC-44"])
 })
 

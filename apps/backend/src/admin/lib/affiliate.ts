@@ -95,8 +95,8 @@ export const affiliateKeys = {
 
 export const listAffiliateResource = <K extends string, T>(
   resource: K,
-  // ADM-40: q รองรับเฉพาะ affiliates (ADM-17)
-  query: { limit: number; offset: number; q?: string },
+  // ADM-40: q รองรับเฉพาะ affiliates (ADM-17); fields = ชุด field แบบ Medusa (KYC-10b AC-448)
+  query: { limit: number; offset: number; q?: string; fields?: string },
 ) =>
   sdk.client.fetch<ListResponse<K, T>>(`/admin/affiliate/${resource}`, {
     query,
@@ -156,9 +156,15 @@ export const rejectPayout = (id: string, body: { reason?: string }) =>
 // AF-12b (กฎ 37b): อนุมัติ/ระงับ affiliate ผ่าน POST /admin/affiliate/affiliates/:id (AF-5)
 // spec 13 KYC-10a (AC-433, กฎ 22): แอดมินไม่เขียนข้อมูลรับเงินแล้ว — ไม่มี field ข้อมูลรับเงินเดิมใน type/body
 export type AdminAffiliate = Affiliate & {
-  /** spec 13 KYC-7b2: สถานะการตรวจข้อมูลผู้รับเงิน (รายการชุด field เริ่มต้นเท่านั้น; ไม่มี profile = null) — ป้าย Pending review */
-  payee_verification_status?: PayeeVerificationStatus | null
+  /**
+   * spec 13 KYC-7b2 → KYC-10b (AC-448): relation ภายใน module — มีเมื่อขอ `fields=+payee_profile.verification_status`
+   * (ตาราง Affiliates — ป้าย Pending review); ไม่มี profile = null
+   */
+  payee_profile?: { verification_status: PayeeVerificationStatus } | null
 }
+
+/** KYC-10b (AC-448): field ที่ตาราง Affiliates ขอเพิ่มจากชุดเริ่มต้น */
+export const AFFILIATES_TABLE_FIELDS = "+payee_profile.verification_status"
 
 export const updateAffiliate = (
   id: string,
@@ -169,7 +175,7 @@ export const updateAffiliate = (
   },
 ) => sdk.client.fetch<{ affiliate: AdminAffiliate }>(`/admin/affiliate/affiliates/${id}`, { method: "POST", body })
 
-// XP-N8 (spec 12 กฎ 30): payout ตัวเดียว + destination_preview = ปลายทางที่จะ snapshot ถ้าอนุมัติตอนนี้ (mask — ไม่ดึง payout_info เต็ม)
+// XP-N8 (spec 12 กฎ 30): payout ตัวเดียว + destination_preview = ปลายทางที่จะ snapshot ถ้าอนุมัติตอนนี้ (mask — ไม่ดึงเลขบัญชีเต็ม)
 export type AdminPayoutDetail = { payout: Payout & { destination_preview: MaskedPayoutDestination | null } }
 
 export const getPayout = (id: string) => sdk.client.fetch<AdminPayoutDetail>(`/admin/affiliate/payouts/${id}`)

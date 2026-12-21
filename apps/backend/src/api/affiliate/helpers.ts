@@ -6,13 +6,14 @@ import {
   getPayeeMissing,
   type PayeeProfileState,
 } from "../../modules/affiliate/utils/payee-profile"
+import { isXenditPayoutReady, payeeBankOf, type PayeePayoutSource } from "../../modules/affiliate/utils/payout-info"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
 import {
   setAffiliatePayeeVerificationWorkflow,
   type PayeeVerificationDecision,
 } from "../../workflows/affiliate/payee-verification"
 
-// payout_info is never exposed on the portal API (spec 05 rule 8)
+// ข้อมูลรับเงินไม่ส่งออกทาง portal API นอกจาก route payee ของตัวเอง (spec 05 กฎ 8, spec 13 กฎ 13)
 export const AFFILIATE_PORTAL_FIELDS = ["id", "email", "name", "code", "status", "created_at"]
 
 export const refetchAffiliate = async (id: string, scope: MedusaContainer) => {
@@ -27,12 +28,9 @@ export const refetchAffiliate = async (id: string, scope: MedusaContainer) => {
   return affiliate
 }
 
-// AF-13 กฎ 34 (Q5): portal เห็นแค่ว่ามีข้อมูลรับเงินหรือไม่ — object ที่มีอย่างน้อย 1 key
-export const hasPayoutInfo = (payoutInfo: unknown): boolean =>
-  typeof payoutInfo === "object" &&
-  payoutInfo !== null &&
-  !Array.isArray(payoutInfo) &&
-  Object.keys(payoutInfo).length > 0
+// AF-13 กฎ 34 → spec 13 KYC-10b (กฎ 22): portal เห็นแค่ว่ามีข้อมูลรับเงินหรือไม่ = profile มีก้อน bank ที่ผ่านกฎ 5 (ไม่มีแถว = false)
+export const hasPayoutInfo = (profile: PayeePayoutSource | null | undefined): boolean =>
+  isXenditPayoutReady(payeeBankOf(profile))
 
 type AffiliateStatus = "pending" | "active" | "suspended"
 type PortalAffiliate = Awaited<ReturnType<typeof refetchAffiliate>>

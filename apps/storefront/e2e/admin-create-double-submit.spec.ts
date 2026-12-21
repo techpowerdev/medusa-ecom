@@ -225,6 +225,10 @@ const CASES: ModalCase[] = [
         },
         save: (page) => page.getByTestId("affiliate-payout-save"),
         cleanup: async () => {
+          // spec 13 KYC-10b (AC-448): affiliate_payee_profile.affiliate_id มี foreign key → ลบ profile ก่อน affiliate
+          await sql("delete from affiliate_payee_profile where affiliate_id = $1", [affiliate.id]).catch((e: Error) =>
+            expect.soft(e.message, `ลบ payee profile ${affiliate.id}`).toBe("")
+          )
           await sql("delete from affiliate where id = $1", [affiliate.id]).catch((e: Error) =>
             expect.soft(e.message, `ลบ affiliate ${affiliate.id}`).toBe("")
           )

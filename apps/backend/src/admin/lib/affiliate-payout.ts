@@ -48,7 +48,7 @@ export const rejectBody = (reason: string): { body: { reason?: string } } | { er
 
 /**
  * กฎ 8, 17, 30 (XP-N8): ปลายทางของ prompt อนุมัติ — snapshot ของ payout (อนุมัติซ้ำหลัง Xendit ปฏิเสธ) ใช้เลย;
- * ไม่มี → GET /admin/affiliate/payouts/:id สด แล้วใช้ `destination ?? destination_preview` (backend mask แล้ว ไม่ดึง payout_info เต็ม)
+ * ไม่มี → GET /admin/affiliate/payouts/:id สด แล้วใช้ `destination ?? destination_preview` (backend mask แล้ว ไม่ดึงเลขบัญชีเต็ม)
  * null = ยังไม่พร้อมโอน (กฎ 7)
  */
 export const approveDestinationOf = async (

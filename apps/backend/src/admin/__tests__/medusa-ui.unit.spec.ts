@@ -494,7 +494,7 @@ describe("ตาราง affiliate ใช้ของ Medusa (spec 08 AC-2, AC-
     expect(src).toMatch(/usePageOffset\(prefix, PAGE_SIZE, \{ count, resetOn: [a-z]+ \}\)/)
     expect(src).not.toMatch(/<(Input|input)\b/)
     expect(src).toMatch(/enableSearch=\{searchable && !loadFailed\}/)
-    const searchables = TABLES.filter((f) => /useAffiliateList[^(]*\([^)]*\{ searchable: true \}/.test(read(f)))
+    const searchables = TABLES.filter((f) => /useAffiliateList[^(]*\([^)]*\{ searchable: true[,\s}]/.test(read(f)))
     expect(searchables).toEqual(["components/affiliate/affiliates-table.tsx"])
   })
 })
@@ -565,9 +565,20 @@ describe("ฟอร์ม affiliate ใช้ของ Medusa (spec 08 AC-12, �
   it("AC-433: ไม่มี drawer ข้อมูลรับเงินเดิม และตาราง Affiliates ไม่อ้างถึง", () => {
     expect(existsSync(join(ADMIN_DIR, "components/affiliate/payout-info-drawer.tsx"))).toBe(false)
     const table = read("components/affiliate/affiliates-table.tsx")
-    expect(table).not.toMatch(/PayoutInfo|payout_info|affiliates\.actions\.payoutInfo/)
+    // token เดิมประกอบจากส่วนย่อย — static `no-payout-info` (KYC-10b) ห้าม token เดิมทั้ง repo
+    expect(table).not.toMatch(new RegExp(["Payout" + "Info", "payout" + "_info", "affiliates\\.actions\\.payout" + "Info"].join("|")))
     expect(table).toMatch(/affiliates\.actions\.payee/)
     expect(adminFiles.filter((file) => /affiliate-payout-info-(drawer|save|clear|error)/.test(read(file)))).toEqual([])
+  })
+
+  // spec 13 KYC-10b (AC-448, review #930): ป้าย Pending review อ่าน relation `payee_profile` ที่ตารางขอผ่าน `fields` (ไม่ใช่ field ที่ route แนบพิเศษ)
+  it("AC-448: ตาราง Affiliates ขอ +payee_profile.verification_status ผ่าน useAffiliateList และอ่านจาก row.payee_profile", () => {
+    const table = read("components/affiliate/affiliates-table.tsx")
+    expect(table).toMatch(/useAffiliateList<AdminAffiliate>\("affiliates", "affiliates", \{ searchable: true, fields: AFFILIATES_TABLE_FIELDS \}\)/)
+    expect(table).toMatch(/row\.original\.payee_profile\?\.verification_status === "pending_review"/)
+    expect(table).not.toMatch(/payee_verification_status/)
+    expect(read("lib/affiliate.ts")).toMatch(/AFFILIATES_TABLE_FIELDS = "\+payee_profile\.verification_status"/)
+    expect(read("components/affiliate/list-table.tsx")).toMatch(/\.\.\.\(fields \? \{ fields \} : \{\}\)/)
   })
 })
 

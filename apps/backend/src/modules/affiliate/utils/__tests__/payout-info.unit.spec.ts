@@ -1,4 +1,4 @@
-import * as payoutInfo from "../payout-info"
+import * as payoutInfoModule from "../payout-info"
 import {
   isThaiNationalId,
   isXenditPayoutReady,
@@ -10,7 +10,7 @@ import {
 
 const bank = { bank_name: "กสิกรไทย", account_name: "Ann A.", account_number: "1234567890", bank_code: "TH_KKB" }
 
-// spec 12 กฎ 7 + กฎ 41 (XP-N17): payout_info พร้อมโอนผ่าน Xendit = บัญชีธนาคารเท่านั้น — AC-376 (ตัดข้อ PromptPay), AC-427
+// spec 12 กฎ 7 + กฎ 41 (XP-N17): ก้อนบัญชีพร้อมโอนผ่าน Xendit = บัญชีธนาคารเท่านั้น — AC-376 (ตัดข้อ PromptPay), AC-427
 // isThaiNationalId คงไว้ (spec 13 ใช้)
 describe("isThaiNationalId", () => {
   it.each(["1101700230708", "3101500123459", "1234567890121"])("accepts a valid check digit (#%#)", (id) => {
@@ -63,8 +63,8 @@ describe("isXenditPayoutReady", () => {
 // AC-427 (กฎ 41a): ชนิดปลายทางเหลือธนาคารอย่างเดียว — ไม่มีตัวตรวจเบอร์ PromptPay
 describe("PAYOUT_ACCOUNT_TYPES (กฎ 41a)", () => {
   it("= [\"BANK_ACCOUNT\"] และไม่มี isPromptPayMobile", () => {
-    expect(payoutInfo.PAYOUT_ACCOUNT_TYPES).toEqual(["BANK_ACCOUNT"])
-    expect("isPromptPayMobile" in payoutInfo).toBe(false)
+    expect(payoutInfoModule.PAYOUT_ACCOUNT_TYPES).toEqual(["BANK_ACCOUNT"])
+    expect("isPromptPayMobile" in payoutInfoModule).toBe(false)
   })
 })
 

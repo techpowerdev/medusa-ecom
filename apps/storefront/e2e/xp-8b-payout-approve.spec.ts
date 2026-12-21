@@ -115,7 +115,7 @@ async function openPayouts(page: Page) {
   await expect(page.getByTestId("affiliate-payouts-table").locator("tbody tr").first()).toBeVisible({ timeout: 30_000 })
 }
 
-/** XP-N8 (กฎ 30): request ของ browser ที่ path ขึ้นต้นด้วย prefix (นับเฉพาะช่วงที่ active — prompt อนุมัติต้องไม่ดึง payout_info เต็ม) */
+/** XP-N8 (กฎ 30): request ของ browser ที่ path ขึ้นต้นด้วย prefix (นับเฉพาะช่วงที่ active — prompt อนุมัติต้องไม่ดึงข้อมูลบัญชีเต็ม) */
 function watchRequests(page: Page, prefix: string) {
   const seen: string[] = []
   const state = { active: false }

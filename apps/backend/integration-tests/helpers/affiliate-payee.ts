@@ -49,7 +49,7 @@ export const payeeBody = (overrides: Record<string, unknown> = {}) => ({
 export const registerBody = (code: string, overrides: Record<string, unknown> = {}) => ({ code, ...payeeBody(overrides) })
 
 // ---------------------------------------------------------------------------
-// spec 13 KYC-5a (AC-421) → KYC-7b1 (AC-425): profile ครบ + เอกสารปลอม + verified สำหรับเตรียมการถอน — แทนการตั้ง `payout_info`
+// spec 13 KYC-5a (AC-421) → KYC-7b1 (AC-425): profile ครบ + เอกสารปลอม + verified สำหรับเตรียมการถอน — แทนการตั้งข้อมูลรับเงินเดิมของ affiliate (ลบแล้ว — spec 13 กฎ 22)
 // เอกสารเป็นแถว DB ล้วน (file id ปลอม ไม่มีไฟล์จริง — ไม่รอ KYC-4b); verify ผ่าน route ของแอดมิน (KYC-7b1) แทนการตั้งสถานะใน DB
 
 /** เลขบัญชีที่เก็บ (normalize แล้ว) ของ PAYEE_BANK — ใช้ตรวจว่าไม่หลุดออก response/log */

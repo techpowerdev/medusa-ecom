@@ -11,7 +11,7 @@ const DAY = 24 * 60 * 60 * 1000
 
 type HttpResult = { status: number; data: any }
 
-// spec 12 XP-3 (AC-376, กฎ 2, 3, 7): data model ของ payout แบบ xendit + payout ที่คืน entry + validator payout_info + admin mask
+// spec 12 XP-3 (AC-376, กฎ 2, 3, 7): data model ของ payout แบบ xendit + payout ที่คืน entry + admin mask (validator ข้อมูลรับเงินเดิมถูกลบใน spec 13 KYC-10b — AC-433 ใน affiliate-admin)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     let headers: Record<string, string>
@@ -293,60 +293,6 @@ medusaIntegrationTestRunner({
 
         const bad = await call(api.get("/admin/affiliate/payouts?method=wire", { headers }))
         expect(bad.status).toEqual(400)
-      })
-    })
-
-    // กฎ 7 + กฎ 41 (XP-N17): validator payout_info รับ account_type (BANK_ACCOUNT เท่านั้น) + bank_code
-    describe("POST /admin/affiliate/affiliates/:id payout_info (กฎ 7)", () => {
-      const post = (id: string, body: unknown) =>
-        call(api.post(`/admin/affiliate/affiliates/${id}`, body, { headers }))
-
-      const bank = {
-        bank_name: "กสิกรไทย",
-        account_name: "Ann A.",
-        account_number: "123-4-56789-0",
-        bank_code: "TH_KKB",
-      }
-      const promptpay = { bank_name: "PromptPay", account_name: "Ann A." }
-
-      it.each([
-        ["bank + bank_code ในรายการ", bank, { ...bank, account_number: "1234567890" }],
-        [
-          "BANK_ACCOUNT ระบุชัด",
-          { ...bank, account_type: "BANK_ACCOUNT" },
-          { ...bank, account_type: "BANK_ACCOUNT", account_number: "1234567890" },
-        ],
-        [
-          "account_name 255 ตัว",
-          { ...bank, account_name: "ก".repeat(255) },
-          { ...bank, account_name: "ก".repeat(255), account_number: "1234567890" },
-        ],
-      ])("accepts %s (200)", async (_, payout_info, stored) => {
-        const ann = await createAffiliate("ann")
-        const res = await post(ann.id, { payout_info })
-        expect(res.status).toEqual(200)
-        expect(res.data.affiliate.payout_info).toEqual(stored)
-      })
-
-      it.each([
-        ["bank_code นอกรายการ", { ...bank, bank_code: "TH_NOPE" }],
-        // AC-427 (กฎ 41a): ปลายทาง PromptPay ถูกตัด — เลขถูกรูปแบบเดิมก็ไม่รับ
-        ["AC-427 MOBILE_NO (เบอร์ถูกรูปแบบ)", { ...promptpay, account_type: "MOBILE_NO", account_number: "081-234-5678" }],
-        ["AC-427 NATIONAL_ID (check digit ถูก)", { ...promptpay, account_type: "NATIONAL_ID", account_number: "1-1017-00230-70-8" }],
-        ["MOBILE_NO + bank_code", { ...promptpay, account_type: "MOBILE_NO", account_number: "0812345678", bank_code: "TH_KKB" }],
-        ["account_type ไม่รู้จัก", { ...bank, account_type: "EWALLET" }],
-        ["account_name 256 ตัว", { ...bank, account_name: "ก".repeat(256) }],
-        ["bank_name หาย (AC-46 เดิม)", { account_name: "Ann", account_type: "MOBILE_NO", account_number: "0812345678" }],
-      ])("rejects %s (400) and keeps the stored value", async (_, payout_info) => {
-        const ann = await createAffiliate("ann")
-        const before = { bank_name: "K", account_name: "A", account_number: "1234567890" }
-        await service.updateAffiliates({ id: ann.id, payout_info: before })
-        const res = await post(ann.id, { payout_info })
-        expect(res.status).toEqual(400)
-        expect(res.data.type).toEqual("invalid_data")
-        // error ไม่สะท้อนเลขที่ส่งมา (กฎ 17)
-        expect(JSON.stringify(res.data)).not.toContain((payout_info as { account_number?: string }).account_number ?? "1234567890")
-        expect((await service.retrieveAffiliate(ann.id)).payout_info).toEqual(before)
       })
     })
   },

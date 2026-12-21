@@ -138,7 +138,7 @@ describe("sendXenditPayout แขนง 409", () => {
 })
 
 // XP-N14 (AC-412, กฎ 37d) → XP-N17 (AC-427, กฎ 41c, 41g): เพดานยอดสุทธิค่าเดียว 700,000 ไม่ว่าปลายทางเป็นอะไร
-// spec 13 AC-421 (KYC-5a, กฎ 8–9; spec 12 กฎ 42): ความพร้อม + ปลายทางที่ snapshot อ่านจาก profile (ไม่ใช่ payout_info)
+// spec 13 AC-421 (KYC-5a, กฎ 8–9; spec 12 กฎ 42): ความพร้อม + ปลายทางที่ snapshot อ่านจาก profile (ไม่ใช่ข้อมูลรับเงินเดิมบนแถว affiliate)
 describe("validateApprovableWithdrawal (validateApprovableStep)", () => {
   // snapshot ธนาคารรูปตั้งแต่ KYC-5a (มี recipient — spec 13 กฎ 9)
   const RECIPIENT = toPayeeDestination(PROFILE).recipient!

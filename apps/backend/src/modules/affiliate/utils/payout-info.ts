@@ -36,8 +36,8 @@ const isAccountType = (value: unknown): value is XenditAccountType =>
   (PAYOUT_ACCOUNT_TYPES as readonly unknown[]).includes(value)
 
 /**
- * กฎ 7, 41: payout_info พร้อมโอนผ่าน Xendit — แถวเดิมที่ไม่มี bank_code หรือ account_type อื่น (PromptPay ก่อน XP-N17) = ไม่พร้อม (ทาง manual ยังใช้ได้)
- * รับ unknown เพราะ payout_info เป็น JSON ที่อาจถูกแก้ใน DB ตรง
+ * กฎ 7, 41: ก้อนบัญชีพร้อมโอนผ่าน Xendit — ไม่มี bank_code หรือ account_type อื่น (PromptPay ก่อน XP-N17) = ไม่พร้อม
+ * รับ unknown เพราะค่ามาจาก DB ที่อาจถูกแก้ตรง (spec 13 KYC-5a: ก้อน bank ของ profile ผ่าน payeeBankOf)
  */
 export const isXenditPayoutReady = (info: unknown): boolean => {
   if (!info || typeof info !== "object") {

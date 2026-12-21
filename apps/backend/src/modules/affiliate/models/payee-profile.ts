@@ -1,6 +1,7 @@
 import { model } from "@medusajs/framework/utils"
+import Affiliate from "./affiliate"
 
-// spec 13 Data model (KYC-2, ADR-051 D1): ข้อมูลผู้รับเงิน/KYC ของ affiliate 1:1 — บัญชีธนาคาร (แทน affiliate.payout_info — กฎ 5, 22),
+// spec 13 Data model (KYC-2, ADR-051 D1): ข้อมูลผู้รับเงิน/KYC ของ affiliate 1:1 — บัญชีธนาคาร (แทนข้อมูลรับเงินเดิมบนแถว affiliate — กฎ 5, 22),
 // ที่อยู่ชื่อไทยไม่เก็บ id (กฎ 4, ADR-053), เอกสารเก็บแค่ file id ของ File Module (กฎ 6), ข้อตกลง (กฎ 16), การตรวจของแอดมิน (กฎ 20)
 // PII ทั้งแถว — ห้ามลง log (กฎ 13: redactPii); tax_id plaintext ตาม Q-KYC-7 = ก
 export const PAYEE_ACCOUNT_TYPES = ["individual", "business"] as const
@@ -8,7 +9,11 @@ export const PAYEE_VERIFICATION_STATUSES = ["pending_review", "verified", "rejec
 
 const AffiliatePayeeProfile = model.define("affiliate_payee_profile", {
   id: model.id({ prefix: "affpayee" }).primaryKey(),
-  affiliate_id: model.text().unique(),
+  // KYC-10b (AC-448): relation belongsTo → คอลัมน์ `affiliate_id` เดิม (unique ต่อแถวที่ไม่ถูกลบ + foreign key ไป affiliate)
+  // foreign key ไม่มี ON DELETE (ตั้งใจ — review #939): hard delete แถว affiliate ที่ยังมี profile จะล้ม → ต้องลบ profile ก่อน
+  // (compensation ของการสมัครย้อนตามลำดับ step: ลบ profile ก่อน affiliate จึงไม่ติด); ไม่ใช้ `.cascades` เพราะ soft delete affiliate
+  // ต้องไม่ลบ profile ตาม (ระยะเก็บเอกสารนับจาก profile ของ affiliate ที่ยุติ — กฎ 26, KYC-9)
+  affiliate: model.belongsTo(() => Affiliate, { mappedBy: "payee_profile" }),
   // v1 รับเฉพาะ individual (กฎ 1; ADR-051 D3)
   account_type: model.enum([...PAYEE_ACCOUNT_TYPES]).default("individual"),
   first_name: model.text(),

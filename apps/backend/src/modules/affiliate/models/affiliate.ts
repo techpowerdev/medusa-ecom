@@ -1,4 +1,5 @@
 import { model } from "@medusajs/framework/utils"
+import AffiliatePayeeProfile from "./payee-profile"
 
 // Separate actor (not a customer); linked via auth_identity.app_metadata.affiliate_id
 const Affiliate = model.define("affiliate", {
@@ -8,7 +9,8 @@ const Affiliate = model.define("affiliate", {
   name: model.text().searchable(),
   code: model.text().unique().searchable(),
   status: model.enum(["pending", "active", "suspended"]).default("pending"),
-  payout_info: model.json().nullable(),
+  // spec 13 KYC-10b (กฎ 22): ข้อมูลรับเงินย้ายไป profile แล้ว — relation 1:1 ภายใน module (AC-448: ตาราง admin ขอ `payee_profile.verification_status` ผ่าน `fields`)
+  payee_profile: model.hasOne(() => AffiliatePayeeProfile, { mappedBy: "affiliate" }).nullable(),
 })
 
 export default Affiliate

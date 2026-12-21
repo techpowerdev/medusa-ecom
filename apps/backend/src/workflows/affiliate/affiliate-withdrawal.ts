@@ -123,7 +123,7 @@ export async function quoteWithdrawal(
   const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
 
-  // spec 12 กฎ 42 (KYC-5a): บัญชี + ความพร้อมอ่านจาก profile ไม่ใช่ payout_info
+  // spec 12 กฎ 42 (KYC-5a): บัญชี + ความพร้อมอ่านจาก profile (ข้อมูลรับเงินเดิมบนแถว affiliate ถูกลบ — spec 13 กฎ 22)
   const profile = await retrievePayeeProfile(service, affiliateId)
   const [setting] = await service.listAffiliateSettings(
     { scope: AFFILIATE_SETTING_SCOPE },
@@ -183,7 +183,7 @@ export const validateWithdrawalStep = createStep(
     if (!quote.enabled || quote.fee === null || quote.net_amount === null) {
       throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE)
     }
-    // spec 13 กฎ 8 (KYC-5a): profile ครบ + verified — ตำแหน่งเดียวกับการตรวจ payout_info เดิม (spec 12 กฎ 5, 42b)
+    // spec 13 กฎ 8 (KYC-5a): profile ครบ + verified — ตำแหน่งเดียวกับการตรวจข้อมูลรับเงินเดิม (spec 12 กฎ 5, 42b)
     if (!quote.payout_ready) {
       throw invalid(AFFILIATE_PAYOUT_INFO_REQUIRED, AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE)
     }
