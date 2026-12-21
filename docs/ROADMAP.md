@@ -126,7 +126,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-9 | (ไม่ใช่ประตู) ลบรูปเอกสารอัตโนมัติ 1 ปีหลังยุติ + `suspended_at` + job — AC-438 | KYC-4b, KYC-10b | — | ☐ |
 | XP-N19 | **(เงิน — ประตูก่อน go-live)** หักภาษี ณ ที่จ่าย: อัตราตั้งค่าได้ + snapshot + สูตร + `check:go-live` — spec 12 กฎ 43, AC-439 | KYC-5c, KYC-12a/12b, KYC-10b (migration — ไม่ขนานกับ KYC-9) · train กับ N20/N22/N23 | — | ☑ |
 | XP-N20 | แสดงภาษีใน admin/portal + storefront ส่ง `expected_wht_amount` — กฎ 43f, AC-440 | XP-N19 · train เดียวกัน | ✓ | ☐ |
-| XP-N22 | ย้าย integration เดิม 11 ไฟล์ (ตั้ง rate "0" + `expected_wht_amount`) — AC-439 | XP-N19 · train เดียวกัน | — | ☐ |
+| XP-N22 | ย้าย integration เดิม 11 ไฟล์ (ตั้ง rate "0" + `expected_wht_amount`) — AC-439 | XP-N19 · train เดียวกัน | — | ☑ |
 | XP-N23 | ย้าย e2e เดิม 12 ไฟล์ (ตั้ง rate "0") — AC-439 | XP-N19, XP-N20 · train เดียวกัน | — | ☐ |
 | XP-N21 | export CSV สำหรับ ภ.ง.ด./50 ทวิ — กฎ 44, AC-441 | XP-N19 | ✓ | ☐ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตู; probe 2026-12-20 พบ address บังคับ → รอบใหม่หลัง KYC ด้วย profile ที่ verified — **ผ่าน 2026-12-21**; เพดาน v3 = v2 ยืนยันแล้ว; ค่าธรรมเนียม Xendit เลื่อนไป go-live ข้อ 19 — owner) | XP-1..10, Q-XP-1, KYC ทุกแถว (กฎ 40) | ✓ | ☑ |

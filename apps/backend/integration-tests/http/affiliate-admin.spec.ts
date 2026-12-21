@@ -4,6 +4,7 @@ import { createAdminUser } from "../helpers/admin"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { createVerifiedPayeeProfile, registerBody } from "../helpers/affiliate-payee"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 
 jest.setTimeout(120 * 1000)
 
@@ -500,6 +501,8 @@ medusaIntegrationTestRunner({
         bobId = (await createAffiliate("bob")).id
         // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
         await createVerifiedPayeeProfile(getContainer(), api, annId)
+        // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+        await setAffiliateSettings(api, headers, { withdrawal_wht_rate: "0" })
         await service.createAffiliateCommissionEntries([
           entry(annId, 100, "approved", lastMonthMid, "o1"),
           entry(annId, 50, "approved", lastMonthMid, "o2"),

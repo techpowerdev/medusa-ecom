@@ -3,6 +3,7 @@ import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { createAdminUser } from "../helpers/admin"
 import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 
 jest.setTimeout(120 * 1000)
 
@@ -48,6 +49,8 @@ medusaIntegrationTestRunner({
       const container = getContainer()
       service = container.resolve(AFFILIATE_MODULE)
       headers = (await createAdminUser(container, "afn7-admin@example.com")).headers
+      // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+      await setAffiliateSettings(api, headers, { withdrawal_wht_rate: "0" })
     })
 
     const startsAt = () => new Date(Date.now() + DAY)

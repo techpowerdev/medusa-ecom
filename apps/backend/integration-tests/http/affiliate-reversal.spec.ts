@@ -25,6 +25,7 @@ import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import affiliateAttributionHandler from "../../src/subscribers/affiliate-attribution"
 import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
+import { setAffiliateSettingsViaWorkflow } from "../helpers/affiliate-settings"
 import affiliateReversalHandler from "../../src/subscribers/affiliate-reversal"
 import affiliateMaturityJob, { config as maturityJobConfig } from "../../src/jobs/affiliate-maturity"
 import { approveMaturedCommissionEntriesWorkflow } from "../../src/workflows/affiliate/approve-matured-entries"
@@ -608,6 +609,11 @@ medusaIntegrationTestRunner({
 
     // owner 2026-10-26: payout เลือก entry `reversed` เฉพาะเมื่อ entry ต้นทางของ line เดียวกันเป็น approved/paid แล้ว
     describe("payout with reversals", () => {
+      // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+      beforeEach(async () => {
+        await setAffiliateSettingsViaWorkflow(container, { withdrawal_wht_rate: "0" })
+      })
+
       const payableOf = async (affiliate_id: string) =>
         (await affiliates.listPayableCommissionEntries({ affiliate_id, period_to: new Date(Date.now() + 30 * DAY) }))
           .map((e) => [e.status, Number(e.amount)])
