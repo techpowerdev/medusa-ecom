@@ -86,7 +86,8 @@ test("AC-52: partners — Edit จากเมนู … ปิดด้วย C
   }
 })
 
-test("AC-52: affiliates — Payout info จากเมนู … ปิดด้วย Escape (Drawer ไม่มีปุ่ม Cancel) / Save สำเร็จ → focus ที่ปุ่ม … ของแถว", async ({
+// spec 13 KYC-10a (AC-433): drawer ข้อมูลรับเงินเดิมถูกลบ — drawer ที่เปิดจากเมนู … ของแถว affiliate คือ "Payee profile" (อ่านอย่างเดียว, ปิดด้วย Escape)
+test("AC-52: affiliates — Payee profile จากเมนู … ปิดด้วย Escape (Drawer ไม่มีปุ่ม Cancel) → focus ที่ปุ่ม … ของแถว", async ({
   page,
   request,
   step,
@@ -97,9 +98,9 @@ test("AC-52: affiliates — Payout info จากเมนู … ปิดด�
   const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-adm47" })
   const row = page.getByTestId("affiliate-affiliates-table").getByRole("row").filter({ hasText: affiliate.code })
   const trigger = row.getByTestId("affiliate-row-actions")
-  const drawer = page.getByTestId("affiliate-payout-info-drawer")
+  const drawer = page.getByTestId("affiliate-payee-drawer")
   const open = async () => {
-    await (await rowAction(row, "affiliate-row-actions", "Payout info")).click()
+    await (await rowAction(row, "affiliate-row-actions", "Payee profile")).click()
     await expect(drawer).toBeVisible()
   }
 
@@ -113,17 +114,7 @@ test("AC-52: affiliates — Payout info จากเมนู … ปิดด�
     await page.keyboard.press("Escape")
     await expect(drawer).toHaveCount(0)
     await expectFocusOnTrigger(trigger)
-  })
-
-  await step("Save สำเร็จ → focus ที่ปุ่ม … ของแถว", async () => {
-    await open()
-    await page.getByTestId("affiliate-payout-info-bank_name").fill("ADM-47 Bank")
-    await page.getByTestId("affiliate-payout-info-account_name").fill("ADM-47")
-    await page.getByTestId("affiliate-payout-info-account_number").fill("1234567890")
-    await page.getByTestId("affiliate-payout-info-save").click()
-    await expect(drawer).toHaveCount(0)
-    await expectFocusOnTrigger(trigger)
-    await evidence("02-affiliate-trigger-focused-after-save")
+    await evidence("02-affiliate-trigger-focused-after-escape")
   })
 })
 

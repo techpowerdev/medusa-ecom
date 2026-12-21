@@ -153,9 +153,9 @@ export const approvePayout = (id: string) =>
 export const rejectPayout = (id: string, body: { reason?: string }) =>
   sdk.client.fetch<{ payout: Payout }>(`/admin/affiliate/payouts/${id}/reject`, { method: "POST", body })
 
-// AF-12b (กฎ 37b): อนุมัติ/ระงับ affiliate และแก้ข้อมูลรับเงินผ่าน POST /admin/affiliate/affiliates/:id (AF-5)
+// AF-12b (กฎ 37b): อนุมัติ/ระงับ affiliate ผ่าน POST /admin/affiliate/affiliates/:id (AF-5)
+// spec 13 KYC-10a (AC-433, กฎ 22): แอดมินไม่เขียนข้อมูลรับเงินแล้ว — ไม่มี field ข้อมูลรับเงินเดิมใน type/body
 export type AdminAffiliate = Affiliate & {
-  payout_info: Record<string, unknown> | null
   /** spec 13 KYC-7b2: สถานะการตรวจข้อมูลผู้รับเงิน (รายการชุด field เริ่มต้นเท่านั้น; ไม่มี profile = null) — ป้าย Pending review */
   payee_verification_status?: PayeeVerificationStatus | null
 }
@@ -164,7 +164,6 @@ export const updateAffiliate = (
   id: string,
   body: {
     status?: Affiliate["status"]
-    payout_info?: Record<string, string> | null
     /** AF-15 (กฎ 39b): สถานะของแถวที่แสดง — ไม่ตรง → 409 AFFILIATE_STATUS_CHANGED */
     expected_status?: Affiliate["status"]
   },

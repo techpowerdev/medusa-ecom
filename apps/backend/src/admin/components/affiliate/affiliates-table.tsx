@@ -1,6 +1,6 @@
 import { ActionMenu } from "@medusajs/dashboard/components"
 import { useDate } from "@medusajs/dashboard/hooks"
-import { ArrowPath, CheckCircle, EllipsisHorizontal, PencilSquare, User, XCircle } from "@medusajs/icons"
+import { ArrowPath, CheckCircle, EllipsisHorizontal, User, XCircle } from "@medusajs/icons"
 import { Badge, createDataTableColumnHelper, IconButton, toast, usePrompt } from "@medusajs/ui"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
@@ -11,7 +11,6 @@ import { createSingleFlight } from "../../lib/single-flight"
 import { useRemountMenu } from "../common/use-remount-menu"
 import { AffiliateListTable, useAffiliateList } from "./list-table"
 import { PayeeDrawer } from "./payee-drawer"
-import { PayoutInfoDrawer } from "./payout-info-drawer"
 
 const columnHelper = createDataTableColumnHelper<AdminAffiliate>()
 
@@ -20,7 +19,7 @@ const STATUS_ICON = { pending: <CheckCircle />, active: <XCircle />, suspended: 
 
 type Update = { id: string; body: Parameters<typeof updateAffiliate>[1] }
 
-// แถว (สถานะ) และ drawer ข้อมูลรับเงินใช้ mutation แบบเดียวกัน
+// ปุ่มสถานะของแถว (approve/suspend/reactivate)
 const useUpdateAffiliate = () => {
   const { t } = useTranslation("ecom-affiliate")
   const queryClient = useQueryClient()
@@ -41,15 +40,14 @@ const useUpdateAffiliate = () => {
 
 /**
  * ADM-8b (spec 08 AC-13, กฎ 4, 10): ปุ่มต่อแถวใน ActionMenu — ถือ prompt/mutation สถานะของแถวเอง (แบบ `*Actions` ของ dashboard)
- * drawer ข้อมูลรับเงินอยู่นอกตาราง (render ใน cell แล้ว Escape ครั้งแรกไม่ปิด)
+ * drawer "Payee profile" อยู่นอกตาราง (render ใน cell แล้ว Escape ครั้งแรกไม่ปิด)
+ * spec 13 KYC-10a (AC-433, กฎ 22): ไม่มีเมนูแก้ข้อมูลรับเงินแล้ว — แอดมินดู/ตรวจผ่าน "Payee profile" เท่านั้น
  */
 const AffiliateActions = ({
   affiliate,
-  onEditPayoutInfo,
   onViewPayee,
 }: {
   affiliate: AdminAffiliate
-  onEditPayoutInfo: (a: AdminAffiliate) => void
   onViewPayee: (a: AdminAffiliate) => void
 }) => {
   const { t } = useTranslation("ecom-affiliate")
@@ -96,14 +94,6 @@ const AffiliateActions = ({
         },
         {
           actions: [
-            {
-              label: t("affiliates.actions.payoutInfo"),
-              icon: <PencilSquare />,
-              onClick: () => {
-                remountMenu()
-                onEditPayoutInfo(affiliate)
-              },
-            },
             // spec 13 KYC-7a (AC-424): ข้อมูลผู้รับเงิน (อ่านอย่างเดียว)
             {
               label: t("affiliates.actions.payee"),
@@ -124,14 +114,12 @@ const AffiliateActions = ({
   )
 }
 
-// AF-12b (spec 05 กฎ 37b, AC-43): แท็บ Affiliates — approve/suspend/reactivate + ข้อมูลรับเงิน
+// AF-12b (spec 05 กฎ 37b, AC-43): แท็บ Affiliates — approve/suspend/reactivate + Payee profile (spec 13 KYC-7a)
 export const AffiliatesTable = () => {
   const { t } = useTranslation("ecom-affiliate")
   const { getFullDate } = useDate()
   const list = useAffiliateList<AdminAffiliate>("affiliates", "affiliates", { searchable: true })
-  const [editing, setEditing] = useState<AdminAffiliate | null>(null)
   const [viewingPayee, setViewingPayee] = useState<AdminAffiliate | null>(null)
-  const update = useUpdateAffiliate()
 
   // `cell` ต้องคงที่ข้าม render: สร้างใหม่ = React mount แถวใหม่และเมนูที่เปิดอยู่ปิดเองตอน refetch
   const actionsColumn = useMemo(
@@ -141,7 +129,7 @@ export const AffiliatesTable = () => {
         // spec 08 กฎ 37: ไม่ห่อด้วย tooltip ของ TruncatedCell — tooltip ที่เปิดเมื่อ focus กลับมาที่ trigger กิน Escape แรกของ ActionMenu
         meta: { ___truncateTooltip: false },
         cell: ({ row }) => (
-          <AffiliateActions affiliate={row.original} onEditPayoutInfo={setEditing} onViewPayee={setViewingPayee} />
+          <AffiliateActions affiliate={row.original} onViewPayee={setViewingPayee} />
         ),
       }),
     [],
@@ -195,14 +183,6 @@ export const AffiliatesTable = () => {
           empty={t("affiliates.empty")}
         />
       </div>
-      {editing && (
-        <PayoutInfoDrawer
-          key={editing.id}
-          affiliate={editing}
-          onClose={() => setEditing(null)}
-          save={(payout_info) => update.mutateAsync({ id: editing.id, body: { payout_info } })}
-        />
-      )}
       {viewingPayee && <PayeeDrawer key={viewingPayee.id} affiliate={viewingPayee} onClose={() => setViewingPayee(null)} />}
     </>
   )

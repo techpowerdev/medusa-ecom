@@ -140,7 +140,6 @@ describe("pattern ต้องห้ามของกฎ 4–6 (spec 08 AC-4)",
         "lib/group-buy.ts",
         "components/affiliate/program-form.tsx",
         "components/affiliate/payout-form.tsx",
-        "components/affiliate/payout-info-drawer.tsx",
         "lib/affiliate-program-form.ts",
         "lib/affiliate-payout.ts",
       ])
@@ -504,7 +503,6 @@ describe("ฟอร์ม affiliate ใช้ของ Medusa (spec 08 AC-12, �
   const FORMS = [
     "components/affiliate/program-form.tsx",
     "components/affiliate/payout-form.tsx",
-    "components/affiliate/payout-info-drawer.tsx",
     "components/affiliate/mark-paid-prompt.tsx",
   ]
 
@@ -516,7 +514,7 @@ describe("ฟอร์ม affiliate ใช้ของ Medusa (spec 08 AC-12, �
     // ฟอร์มสร้างของกฎ 43 (program/payout) ตรวจ useSingleFlight + disabled แยกใน describe ของกฎ 50 (ADM-48)
     expect(src).toMatch(/useState\(createSingleFlight\)|useSingleFlight\(\)/)
     expect(src).not.toMatch(/\bsetForm\b/)
-    expect(src).not.toMatch(/useState(<[^>]*>)?\(\(?\s*(\(\)\s*=>\s*)?\(?(emptyProgramForm|payoutInfoForm|programToForm)/)
+    expect(src).not.toMatch(/useState(<[^>]*>)?\(\(?\s*(\(\)\s*=>\s*)?\(?(emptyProgramForm|programToForm)/)
   })
 
   it.each(["components/affiliate/program-form.tsx", "components/affiliate/payout-form.tsx"])(
@@ -563,11 +561,13 @@ describe("ฟอร์ม affiliate ใช้ของ Medusa (spec 08 AC-12, �
     expect(read("components/affiliate/program-form.tsx")).toMatch(/omitUnchangedDates\(/)
   })
 
-  it("drawer ข้อมูลรับเงินใช้ schema zod และคง testid error", () => {
-    const src = read("components/affiliate/payout-info-drawer.tsx")
-    expect(src).toMatch(/payoutInfoSchema/)
-    expect(src).toMatch(/affiliate-payout-info-error/)
-    expect(read("lib/affiliate-account.ts")).not.toMatch(/\bparsePayoutInfo\b/)
+  // spec 13 AC-433 (KYC-10a, กฎ 22): แอดมินไม่มีทางเขียนข้อมูลรับเงิน — drawer เดิม + menuitem ถูกลบ (ดูได้ผ่าน "Payee profile" อ่านอย่างเดียว)
+  it("AC-433: ไม่มี drawer ข้อมูลรับเงินเดิม และตาราง Affiliates ไม่อ้างถึง", () => {
+    expect(existsSync(join(ADMIN_DIR, "components/affiliate/payout-info-drawer.tsx"))).toBe(false)
+    const table = read("components/affiliate/affiliates-table.tsx")
+    expect(table).not.toMatch(/PayoutInfo|payout_info|affiliates\.actions\.payoutInfo/)
+    expect(table).toMatch(/affiliates\.actions\.payee/)
+    expect(adminFiles.filter((file) => /affiliate-payout-info-(drawer|save|clear|error)/.test(read(file)))).toEqual([])
   })
 })
 
@@ -1009,7 +1009,6 @@ describe("ฟอร์มใน FocusModal/Drawer แบบ state ถามก�
     "widgets/flash-sale-options.tsx",
     "components/affiliate/payout-form.tsx",
     "components/affiliate/program-form.tsx",
-    "components/affiliate/payout-info-drawer.tsx",
     "components/group-buy/create-campaign.tsx",
     "components/evoucher/partners-section.tsx",
   ]
@@ -1166,7 +1165,7 @@ describe("เมนู … คืน focus หลังปิดฟอร์ม 
     ["components/affiliate/program-form.tsx", "Drawer.Content"],
     ["components/evoucher/partners-section.tsx", "Drawer.Content"],
     ["components/affiliate/mark-paid-prompt.tsx", "Prompt.Content"],
-    ["components/affiliate/payout-info-drawer.tsx", "Drawer.Content"],
+    ["components/affiliate/payee-drawer.tsx", "Drawer.Content"],
   ]
 
   it.each(TABLES)("%s: ใช้ useRemountMenu() — ActionMenu key={menuKey} และ trigger %s มี ref={trigger}", (file, testid) => {

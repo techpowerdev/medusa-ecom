@@ -7,9 +7,10 @@ import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
 // AF-12b (spec 05 กฎ 37b, AC-43): แท็บ Affiliates ของหน้า Affiliate ใน admin — approve (POST 1 ครั้ง; กดซ้ำระหว่างรอ → affiliate-admin-row-actions),
-// suspend ยืนยันด้วย usePrompt (ยกเลิก = ไม่มี request), reactivate และฟอร์มข้อมูลรับเงิน 3 ช่อง (Save / Clear → null)
-// AF-15 (กฎ 39, AC-46): ปุ่มสถานะส่ง expected_status (แท็บอื่นเปลี่ยนแล้ว → 409 → toast + refetch), เลขบัญชี 10–12 หลัก,
-// Clear ยืนยันด้วย usePrompt และรอด้วย expect.poll/สถานะของ element (ไม่หน่วงเวลาตายตัว)
+// suspend ยืนยันด้วย usePrompt (ยกเลิก = ไม่มี request), reactivate
+// spec 13 AC-433 (KYC-10a, กฎ 22): ฟอร์มข้อมูลรับเงินของแอดมินถูกลบ — เมนูของแถวไม่มี "Payout info" (AC-45 ของ spec 05 ถูกแทนด้วย AC-424 "Payee profile")
+// AF-15 (กฎ 39, AC-46): ปุ่มสถานะส่ง expected_status (แท็บอื่นเปลี่ยนแล้ว → 409 → toast + refetch)
+// รอด้วย expect.poll/สถานะของ element (ไม่หน่วงเวลาตายตัว)
 // admin UI เป็นภาษาอังกฤษ (CLAUDE.md) — หา element ด้วย data-testid ยกเว้น menuitem ของ ActionMenu ต่อแถว
 // (trigger `affiliate-row-actions`, หาด้วย role + ชื่อ — spec 08 กฎ 10, ADM-8b)
 test.use({
@@ -38,10 +39,10 @@ async function createPendingAffiliate(request: APIRequestContext) {
 async function getAffiliate(request: APIRequestContext, admin: Headers, id: string) {
   const res = await request.get(`${BACKEND_URL}/admin/affiliate/affiliates/${id}`, { headers: admin })
   expect(res.status()).toBe(200)
-  return (await res.json()).affiliate as { status: string; payout_info: unknown }
+  return (await res.json()).affiliate as { status: string }
 }
 
-test("AC-43: approve ยิงครั้งเดียว, suspend ผ่าน prompt, reactivate และบันทึก/ล้างข้อมูลรับเงิน", async ({
+test("AC-43, AC-433: approve ยิงครั้งเดียว, suspend ผ่าน prompt, reactivate และเมนูไม่มีฟอร์มข้อมูลรับเงินเดิม", async ({
   page,
   request,
   step,
@@ -105,54 +106,13 @@ test("AC-43: approve ยิงครั้งเดียว, suspend ผ่า�
     await expect.poll(() => posts.slice(2)).toEqual([{ status: "active", expected_status: "suspended" }])
   })
 
-  const info = { bank_name: "Kasikorn Bank", account_name: "Ann E2E", account_number: "123-4-56789-0" }
-  // กฎ 39a: เก็บเลขบัญชีที่ตัด - และช่องว่างแล้ว; XP-8a (spec 12 กฎ 7): ฟอร์มส่ง account_type (ค่าเริ่มต้น Bank account) เสมอ
-  const stored = { ...info, account_number: "1234567890", account_type: "BANK_ACCOUNT" }
-
-  await step("ช่องว่าง/เลขบัญชี 9 หลัก → ไม่ส่ง; กรอก 3 ช่องแล้ว dblclick Save → POST 1 ครั้ง และ payout_info ตรงกัน", async () => {
-    await (await action("Payout info")).click()
-    const drawer = page.getByTestId("affiliate-payout-info-drawer")
-    await expect(drawer).toBeVisible()
-    await drawer.getByTestId("affiliate-payout-info-bank_name").fill("  ")
-    await drawer.getByTestId("affiliate-payout-info-save").click()
-    await expect(drawer.getByTestId("affiliate-payout-info-error")).toHaveCount(3)
-
-    await drawer.getByTestId("affiliate-payout-info-bank_name").fill(info.bank_name)
-    await drawer.getByTestId("affiliate-payout-info-account_name").fill(info.account_name)
-    await drawer.getByTestId("affiliate-payout-info-account_number").fill("123-456-789")
-    await drawer.getByTestId("affiliate-payout-info-save").click()
-    await expect(drawer.getByTestId("affiliate-payout-info-error")).toHaveCount(1)
-
-    await drawer.getByTestId("affiliate-payout-info-bank_name").fill(` ${info.bank_name} `)
-    await drawer.getByTestId("affiliate-payout-info-account_name").fill(info.account_name)
-    await drawer.getByTestId("affiliate-payout-info-account_number").fill(info.account_number)
-    await expect(drawer.getByTestId("affiliate-payout-info-error")).toHaveCount(0)
-    await evidence("03-payout-info-form")
-    await drawer.getByTestId("affiliate-payout-info-save").dblclick()
-    await expect(drawer).toBeHidden()
-    // request ถัดจาก reactivate คือ Save ครั้งเดียว — กด Save ที่ไม่ผ่าน validator ก่อนหน้าไม่ได้ยิง
-    await expect.poll(() => posts.slice(3)).toEqual([{ payout_info: stored }])
-    expect((await getAffiliate(request, admin, ann.id)).payout_info).toEqual(stored)
-  })
-
-  await step("เปิดฟอร์มอีกครั้งเห็นค่าเดิม; Clear แล้วยกเลิก prompt → ไม่มี request; ยืนยัน → payout_info = null", async () => {
-    await (await action("Payout info")).click()
-    const drawer = page.getByTestId("affiliate-payout-info-drawer")
-    await expect(drawer.getByTestId("affiliate-payout-info-account_number")).toHaveValue(stored.account_number)
-    await drawer.getByTestId("affiliate-payout-info-clear").click()
-    const dialog = page.getByRole("alertdialog")
-    await expect(dialog).toBeVisible()
-    await dialog.getByRole("button", { name: "Cancel" }).click()
-    await expect(dialog).toBeHidden()
-    await expect(drawer).toBeVisible()
-
-    await drawer.getByTestId("affiliate-payout-info-clear").click()
-    await page.getByRole("alertdialog").getByRole("button", { name: "Clear" }).click()
-    await expect(drawer).toBeHidden()
-    // request ถัดจาก Save คือ Clear ที่ยืนยันแล้วเท่านั้น — การยกเลิก prompt ไม่ได้ยิง
-    await expect.poll(() => posts.slice(4)).toEqual([{ payout_info: null }])
-    expect((await getAffiliate(request, admin, ann.id)).payout_info).toBeNull()
-    await evidence("04-payout-info-cleared")
+  await step("AC-433: เมนูของแถวมี Payee profile (อ่านอย่างเดียว) และไม่มี menuitem ข้อมูลรับเงินเดิม (Payout info)", async () => {
+    await expect(await action("Payee profile")).toBeVisible()
+    await expect(page.getByRole("menuitem", { name: "Payout info" })).toHaveCount(0)
+    await evidence("03-row-menu-no-payout-info")
+    await closeRowMenu(page)
+    // ไม่มี request อื่นนอกจากปุ่มสถานะ 3 ครั้ง
+    expect(posts).toHaveLength(3)
   })
 })
 

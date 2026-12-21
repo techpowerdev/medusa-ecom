@@ -1,0 +1,101 @@
+KYC-10a (spec 13 กฎ 22, AC-433 ข้อ KYC-10a) — ผล test ในเครื่อง 2026-12-21 (base origin/feature/xendit-payout ddcf3206)
+backend prod build (medusa start :9841) + storefront prod build (next start :8841) + Xendit/LINE จำลอง (:4841/:4842); DB medusa_kyc10a, Redis db 12
+Stripe ไม่ได้ใช้ใน spec ชุดนี้ (backend บูตด้วย key ปลอมที่ไม่ใช่ของจริงเฉพาะในเครื่อง)
+
+== RED 1: unit/static ใหม่ก่อนแก้โค้ด (ทดสอบไฟล์ test ใหม่บนโค้ดเดิม) ==
+PASS src/__tests__/xendit-no-promptpay.unit.spec.ts
+FAIL src/admin/lib/__tests__/affiliate-account.unit.spec.ts
+  ● AC-433: ไม่มีของฟอร์มข้อมูลรับเงินเดิมของแอดมิน › export เหลือเฉพาะ affiliateAction
+    - Expected  - 0
+    + Received  + 4
+FAIL src/admin/__tests__/medusa-ui.unit.spec.ts
+  ● ฟอร์ม affiliate ใช้ของ Medusa (spec 08 AC-12, กฎ 4, 5, 8, 11, 15, ADM-9) › AC-433: ไม่มี drawer ข้อมูลรับเงินเดิม และตาราง Affiliates ไม่อ้างถึง
+    Expected: false
+    Received: true
+FAIL src/__tests__/xendit-ops-docs.unit.spec.ts
+  ● AC-389 ขั้นตั้งค่าธรรมเนียมและอนุมัติในหน้า admin › อนุมัติ: ข้อมูลผู้รับเงิน (Payee profile → Verify) แล้ว Approve & transfer / Reject
+    Expected pattern: not /Payout info|Bank \(for Xendit transfers\)/
+    Received string:      "ก่อนมีคำขอ: affiliate ต้องมีข้อมูลรับเงินที่พร้อมโอน — admin → Affiliate → แท็บ Affiliates → แถวของ affiliate → Payout info → เลือก
+FAIL src/admin/lib/__tests__/i18n-affiliate.unit.spec.ts
+  ● ข้อความ lib ของ affiliate ตามภาษา (AC-4a, กฎ 4, 8, 11) › AC-433: ไม่มี section payoutInfo และ affiliates.actions.payoutInfo ทั้ง en/th
+    Expected path: not "payoutInfo"
+    Received value: {"bankCodePlaceholder": "Select a bank", "clear": "Clear", "clearPrompt": {"confirm": "Clear", "description": "The bank, bank name, account name and account number are removed.", "title": "Clear payout info of {{name}}?"}, "errors": {"accountNameLength": "Must be at most 255 characters", "accountNumber": "Must be 10–12 digits", "bankCode": "Select a bank from the list", "required": "Required"}, "fields": {"account_name": "Account name", "account_number": "Account number", "bank_code": "Bank (for Xendit transfers)", "bank_name": "Bank name"}, "fillAll": "Fill in all payout fields", "title": "Payout info — {{name}}"}
+Test Suites: 4 failed, 1 passed, 5 total
+Tests:       4 failed, 388 passed, 392 total
+
+หมายเหตุ: "AC-433: payouts.errors.payoutInfoRequired บอกให้ affiliate กรอก/รอตรวจ" ผ่านตั้งแต่ก่อนแก้ — ข้อความถูกแก้แล้วใน #932 (KYC-12b) จึงไม่แก้ซ้ำ
+
+== GREEN 1: unit/static ที่แตะ ==
+PASS src/__tests__/xendit-no-promptpay.unit.spec.ts
+PASS src/admin/lib/__tests__/affiliate-account.unit.spec.ts
+PASS src/admin/__tests__/medusa-ui.unit.spec.ts
+PASS src/__tests__/xendit-ops-docs.unit.spec.ts
+PASS src/admin/lib/__tests__/i18n-affiliate.unit.spec.ts
+Test Suites: 5 passed, 5 total
+Tests:       391 passed, 391 total
+
+== GREEN 2: backend test:unit ทั้งชุด ==
+Test Suites: 187 passed, 187 total
+Tests:       3863 passed, 3863 total
+
+== GREEN 3: pnpm lint (0 errors) && pnpm typecheck (ผ่าน) ; pnpm --filter storefront test:e2e:unit = 379 passed ==
+
+== RED 2: e2e ที่แก้ บน admin เดิม (src/admin ของ ddcf3206 build ใหม่) — --retries=0 ==
+  1) [chromium] › e2e/affiliate-admin-row-actions.spec.ts:57:5 › AC-13: menuitem Approve กดซ้ำระหว่างรอ response → POST 1 ครั้ง และ badge เป็น active โดยไม่ reload › เปิดแท็บ Affiliates → เมนูของแถว pending มี Approve และ Payee profile (ไม่มี Payout info — spec 13 AC-433) 
+    Error: expect(locator).toHaveCount(expected) failed
+    Expected: 0
+    Received: 1
+    test-results/affiliate-admin-row-action-edd9d-e-เป็น-active-โดยไม่-reload-chromium/test-failed-1.png
+  2) [chromium] › e2e/affiliate-admin-affiliates.spec.ts:45:5 › AC-43, AC-433: approve ยิงครั้งเดียว, suspend ผ่าน prompt, reactivate และเมนูไม่มีฟอร์มข้อมูลรับเงินเดิม › AC-433: เมนูของแถวมี Payee profile (อ่านอย่างเดียว) และไม่มี menuitem ข้อมูลรับเงินเดิม (Payout info) 
+    Error: expect(locator).toHaveCount(expected) failed
+    Expected: 0
+    Received: 1
+    test-results/affiliate-admin-affiliates-f482f-ไม่มีฟอร์มข้อมูลรับเงินเดิม-chromium/test-failed-1.png
+  2 failed
+  6 passed (16.1s)
+
+== GREEN 4: e2e ทุกไฟล์ที่อ้างตาราง Affiliates / drawer ข้อมูลรับเงิน / payouts toast (prod build, chromium) ==
+  ✓   1 [chromium] › e2e/admin-i18n-affiliate.spec.ts:94:7 › lng=th › AC-11: เมนู/แท็บ/heading/error ฟอร์มโปรแกรม/menuitem Approve เป็นค่า th ของ ecom-affiliate (5.3s)
+  ✓   2 [chromium] › e2e/admin-row-menu-escape.spec.ts:69:5 › AC-38: e-voucher partners — Escape ครั้งเดียวปิดเมนูต่อแถว (5.5s)
+  ✓   3 [chromium] › e2e/admin-table-long-text.spec.ts:233:5 › AC-40a: e-voucher partners — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม (5.5s)
+  ✓   4 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:39:5 › AC-52: partners — Edit จากเมนู … ปิดด้วย Cancel / Escape / Save สำเร็จ → focus ที่ปุ่ม … ของแถว (6.1s)
+  ✓   5 [chromium] › e2e/admin-i18n-affiliate.spec.ts:108:7 › lng=en › AC-11: element เดียวกันเป็นค่า en (ข้อความเดิม) ไม่มีอักษรไทย (3.5s)
+  ✓   7 [chromium] › e2e/admin-table-long-text.spec.ts:249:5 › AC-40a: affiliate programs — ชื่อยาวไม่ดันปุ่ม … ออกนอกจอ, tooltip ชื่อเต็ม (3.6s)
+  ✓   8 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:90:5 › AC-52: affiliates — Payee profile จากเมนู … ปิดด้วย Escape (Drawer ไม่มีปุ่ม Cancel) → focus ที่ปุ่ม … ของแถว (3.5s)
+  ✓   6 [chromium] › e2e/admin-row-menu-escape.spec.ts:93:5 › AC-38: e-voucher codes — Escape ครั้งเดียวปิดเมนูต่อแถว (4.6s)
+  ✓  10 [chromium] › e2e/admin-table-long-text.spec.ts:309:7 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › AC-42a1: payouts 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", ปุ่ม … ในจอ (3.0s)
+  ✓  12 [chromium] › e2e/admin-row-menu-escape.spec.ts:103:5 › AC-38: affiliate programs — Escape ครั้งเดียวปิดเมนูต่อแถว (4.2s)
+  ✓  13 [chromium] › e2e/admin-table-long-text.spec.ts:334:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: programs — ชื่อยาว ≤ 250px, ปุ่ม … ในจอ (2.2s)
+  ✓   9 [chromium] › e2e/affiliate-admin-affiliates.spec.ts:45:5 › AC-43, AC-433: approve ยิงครั้งเดียว, suspend ผ่าน prompt, reactivate และเมนูไม่มีฟอร์มข้อมูลรับเงินเดิม (5.9s)
+  ✓  11 [chromium] › e2e/admin-row-menu-return-focus.spec.ts:121:5 › AC-52: payouts — Mark paid จากเมนู … ปิดด้วย Keep as draft / Escape → focus ที่ปุ่ม … ของแถว; ยืนยันสำเร็จ → แถว paid ไม่มีปุ่ม … (กฎ 10) (5.5s)
+  ✓  15 [chromium] › e2e/admin-table-long-text.spec.ts:350:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: affiliates — ชื่อและอีเมลยาว ≤ 250px, ปุ่ม … ในจอ (2.3s)
+  ✓  16 [chromium] › e2e/affiliate-admin-affiliates.spec.ts:123:7 › AF-15 › AC-46: แท็บอื่นระงับ affiliate แล้วหน้าเดิมกด approve → 409 → toast และแถวแสดง suspended หลัง refetch (3.7s)
+  ✓  14 [chromium] › e2e/admin-row-menu-escape.spec.ts:130:5 › AC-38: affiliate affiliates — Escape ครั้งเดียวปิดเมนูต่อแถว (5.0s)
+  ✓  18 [chromium] › e2e/admin-table-long-text.spec.ts:365:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: payouts — Affiliate และ Reference ยาว ≤ 250px, ปุ่ม … ในจอ (2.7s)
+  ✓  21 [chromium] › e2e/admin-table-long-text.spec.ts:386:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: e-voucher partners (regression) — ชื่อและ support contact ยาว ≤ 250px, ปุ่ม … ในจอ (3.5s)
+  ✓  19 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:57:5 › AC-13: menuitem Approve กดซ้ำระหว่างรอ response → POST 1 ครั้ง และ badge เป็น active โดยไม่ reload (5.2s)
+  ✓  20 [chromium] › e2e/admin-row-menu-escape.spec.ts:145:5 › AC-38: affiliate payouts — Escape ครั้งเดียวปิดเมนูต่อแถว (5.5s)
+  ✓  22 [chromium] › e2e/admin-table-long-text.spec.ts:451:7 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › AC-43a1: Ledger 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", เห็น Status (2.2s)
+  ✓  25 [chromium] › e2e/admin-table-long-text.spec.ts:474:9 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-43a2: Ledger 1920 — คอลัมน์ Affiliate ≤ 250px, เห็น Status (2.6s)
+  ✓  23 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:118:5 › AC-13: Cancel ของ payout กำลังส่ง → เปิดเมนูแถวเดียวกัน menuitem Mark paid disabled จนการยกเลิกจบ (4.9s)
+  ✓  26 [chromium] › e2e/admin-table-long-text.spec.ts:581:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1280×800 › AC-46: payouts 1280 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม (3.1s)
+  ✓  17 [chromium] › e2e/affiliate-admin-payout-create.spec.ts:58:5 › AC-44: ฟอร์มสร้าง payout ค่าเริ่มต้นเดือนก่อน, dblclick ยิง POST ครั้งเดียว, ไม่มี entry → toast, mark paid พร้อม/ไม่พร้อม reference (16.5s)
+  ✓  27 [chromium] › e2e/affiliate-admin-row-actions.spec.ts:202:5 › AC-13: Delete โปรแกรม draft — คลิกซ้ำใน tick เดียวได้ prompt เดียว, ระหว่าง DELETE ค้าง Edit/Delete disabled, DELETE 1 ครั้ง (3.1s)
+  ✓  28 [chromium] › e2e/admin-table-long-text.spec.ts:581:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1440×900 › AC-46: payouts 1440 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม (2.5s)
+  ✓  29 [chromium] › e2e/kyc-7a-admin-payee.spec.ts:77:5 › AC-424: menuitem Payee profile → drawer อ่านอย่างเดียว เลขบัญชีเต็ม, tax id 4 ตัวท้าย, ป้ายที่อยู่กรอกเอง, เอกสารเปิดผ่าน route stream (3.5s)
+  ✓  31 [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1920×1080 › AC-50: payouts 1920 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม (3.4s)
+  ✓  30 [chromium] › e2e/kyc-7b2-admin-verify.spec.ts:95:5 › AC-429: Verify → ยืนยันใน prompt → Verified (กดซ้ำได้ request เดียว), ป้ายในตารางหาย และ portal แสดงตรวจแล้ว (5.7s)
+  ✓  32 [chromium] › e2e/xp-8a-payout-settings.spec.ts:17:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n (4.3s)
+  ✓  33 [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1440×900 › AC-50: payouts 1440 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม (3.4s)
+  ✓  24 [chromium] › e2e/affiliate-admin-search.spec.ts:26:5 › AC-45: ค้นหาชื่อ affiliate → q ไปที่ API, เหลือ 1 แถว, อยู่ใน URL และคงหลัง reload; ล้างช่อง → แถวกลับ (17.4s)
+  ✓  36 [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1280×800 › AC-50: payouts 1280 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม (2.9s)
+  ✓  34 [chromium] › e2e/kyc-7b2-admin-verify.spec.ts:135:5 › AC-429: Reject ต้องมีเหตุผล (ว่าง = ไม่มี request) → Rejected + เหตุผล และ portal แสดงเหตุผล (6.1s)
+  ✓  35 [chromium] › e2e/xp-8b-payout-approve.spec.ts:142:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (5.9s)
+  ✓  37 [chromium] › e2e/affiliate-admin-search.spec.ts:115:7 › ADM-43 › AC-48: แท็บ Affiliates อยู่ใน URL คงหลัง reload และค้นด้วย code ได้; tab ผิด → Programs (4.3s)
+  ✓  38 [chromium] › e2e/kyc-7b2-admin-verify.spec.ts:176:5 › AC-429: affiliate แก้ระหว่างเปิด drawer → Verify ได้ 409 → toast i18n (ไม่ใช่ข้อความดิบ) สถานะยัง Pending review (3.2s)
+  ✓  39 [chromium] › e2e/xp-8b-payout-approve.spec.ts:244:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (2.7s)
+  ✓  40 [chromium] › e2e/xp-8b-payout-approve.spec.ts:281:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (2.7s)
+  ✓  41 [chromium] › e2e/xp-8b-payout-approve.spec.ts:331:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested (2.1s)
+  ✓  42 [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.5s)
+  ✓  43 [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (1.6s)
+  43 passed (56.9s)
