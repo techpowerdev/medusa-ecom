@@ -869,12 +869,32 @@ medusaIntegrationTestRunner({
         await setFee("400", "35")
         const { ann, headers } = await seedAmount("500")
         const quote = await getWithdrawable(headers)
-        expect(quote.data).toEqual(expect.objectContaining({ amount: "500", wht_amount: "175" }))
+        // owner 2026-12-21 Q1 (กฎ 25a, 43c): ยอดถึงขั้นต่ำแต่สุทธิ ≤ 0 → ถือว่ายังถอนไม่ได้ net_amount = null (ไม่คืน "-75")
+        expect(quote.data).toEqual(expect.objectContaining({ amount: "500", wht_amount: "175", net_amount: null }))
 
         const res = await postWithdrawal(headers, { expected_amount: "500", expected_fee: "400", expected_wht_amount: "175" })
         expect(res.status).toBe(400)
         expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_BELOW_MINIMUM")
         expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("ขอบ: ยอด ฿500 อัตรา \"3\" ค่าธรรมเนียม \"485\" (สุทธิ = 0 พอดี) → GET net_amount null, POST 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM", async () => {
+        await setFee("485", "3")
+        const { ann, headers } = await seedAmount("500")
+        const quote = await getWithdrawable(headers)
+        expect(quote.data).toEqual(expect.objectContaining({ amount: "500", fee: "485", wht_amount: "15", net_amount: null }))
+
+        const res = await postWithdrawal(headers, { expected_amount: "500", expected_fee: "485", expected_wht_amount: "15" })
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_BELOW_MINIMUM")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("ขอบ: ยอด ฿500 อัตรา \"3\" ค่าธรรมเนียม \"484.99\" (สุทธิ 0.01) → GET net_amount \"0.01\"", async () => {
+        await setFee("484.99", "3")
+        const { headers } = await seedAmount("500")
+        const quote = await getWithdrawable(headers)
+        expect(quote.data).toEqual(expect.objectContaining({ amount: "500", wht_amount: "15", net_amount: "0.01" }))
       })
 
       it("อนุมัติหลังเปลี่ยนอัตราเป็น 5 → body ที่ Xendit จำลองได้ destination_amount = 95500 สตางค์ (snapshot อัตรา 3 — กฎ 43d)", async () => {
