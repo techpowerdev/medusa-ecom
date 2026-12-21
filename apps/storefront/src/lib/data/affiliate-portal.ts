@@ -50,6 +50,8 @@ export type PortalAffiliate = {
   status: "pending" | "active" | "suspended"
   /** AF-13 กฎ 34: มีข้อมูลรับเงินหรือไม่ (portal ไม่เห็น payout_info ดิบ) */
   has_payout_info: boolean
+  /** spec 13 กฎ 19: profile ครบทุกช่องรวมเอกสารสองใบ + ข้อตกลง (ไม่นับการตรวจของแอดมิน) */
+  payee_complete: boolean
 }
 
 export type PortalProduct = {
@@ -173,6 +175,23 @@ const fetchMe = cache(async (authorization: string): Promise<PortalAffiliate | n
 export async function getAffiliate(): Promise<PortalAffiliate | null> {
   const headers = await portalHeaders()
   return headers ? fetchMe(headers.authorization) : null
+}
+
+/**
+ * KYC-6c2 (spec 13 กฎ 19): affiliate ของหน้า portal ที่ต้องมีข้อมูลผู้รับเงินครบ — ไม่มี session → login; `payee_complete = false` →
+ * หน้าโปรไฟล์ + notice `affiliate-payee-required` · เรียกในแต่ละหน้าที่ถูกกัน (ไม่ใช่ layout: layout ไม่ render ใหม่ตอนเปลี่ยนหน้าแบบ client)
+ * countryCode ตรวจรูปแบบ (export ของไฟล์ "use server" เรียกจาก client ได้ — กัน open redirect แบบ review #755)
+ */
+export async function requirePortalAffiliate(countryCode: string): Promise<PortalAffiliate> {
+  const cc = typeof countryCode === "string" && COUNTRY_CODE_RE.test(countryCode) ? `/${countryCode}` : ""
+  const affiliate = await getAffiliate()
+  if (!affiliate) {
+    redirect(`${cc}/affiliate/login`)
+  }
+  if (!affiliate.payee_complete) {
+    redirect(`${cc}/affiliate/profile?payee=required`)
+  }
+  return affiliate
 }
 
 export type AffiliateBankOption = { code: string; name_th: string }

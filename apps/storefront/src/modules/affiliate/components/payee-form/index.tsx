@@ -5,7 +5,7 @@ import { FormProvider } from "react-hook-form"
 
 import { type PayeeFormState, saveAffiliatePayee } from "@lib/data/affiliate-portal"
 import { EMPTY_PAYEE_ADDRESS } from "@lib/forms/payee-address"
-import { EMPTY_PAYEE_BANK, type PayeeProfileFormValues, payeeProfileSchema } from "@lib/forms/payee-profile"
+import { EMPTY_PAYEE_BANK, type PayeeProfileFormValues, payeeProfileSchema, toLocalThaiPhone } from "@lib/forms/payee-profile"
 import { useActionForm } from "@lib/hooks/use-action-form"
 import { payeeProfileCurrentOf, type PortalPayeeResponse } from "@lib/util/affiliate-payee"
 import ErrorMessage from "@modules/checkout/components/error-message"
@@ -26,7 +26,8 @@ const defaultsOf = ({ payee, terms_current_version }: PortalPayeeResponse): Paye
   first_name: payee?.first_name ?? "",
   last_name: payee?.last_name ?? "",
   tax_id: "",
-  phone: payee?.phone ?? "",
+  // KYC-6c2 (qa #928 D1): ค่าที่เก็บ +66… แสดงเป็น 0… — schema normalize กลับเป็นค่าเดิมจึงไม่นับว่าเปลี่ยน
+  phone: payee ? toLocalThaiPhone(payee.phone) : "",
   contact_email: payee?.contact_email ?? "",
   address: payee ? { ...payee.address, manual: payee.address.manual === true } : EMPTY_PAYEE_ADDRESS,
   bank: payee ? { bank_code: payee.bank.bank_code, account_number: "", account_name: payee.bank.account_name } : EMPTY_PAYEE_BANK,

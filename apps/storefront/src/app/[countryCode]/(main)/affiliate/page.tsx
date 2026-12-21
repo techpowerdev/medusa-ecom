@@ -1,8 +1,7 @@
 import { Metadata } from "next"
 import Link from "next/link"
-import { redirect } from "next/navigation"
 
-import { getAffiliate, listAffiliateProducts } from "@lib/data/affiliate-portal"
+import { requirePortalAffiliate, listAffiliateProducts } from "@lib/data/affiliate-portal"
 import { portalPage, portalTab } from "@lib/util/affiliate-portal"
 import { cn } from "@/lib/utils"
 import AffiliateProductCard from "@modules/affiliate/components/product-card"
@@ -28,10 +27,8 @@ const TABS = [
 export default async function AffiliatePortalPage({ params, searchParams }: Props) {
   const { countryCode } = await params
   const query = await searchParams
-  const affiliate = await getAffiliate()
-  if (!affiliate) {
-    redirect(`/${countryCode}/affiliate/login`)
-  }
+  // KYC-6c2 (spec 13 กฎ 19): ไม่มี session → login; ข้อมูลผู้รับเงินไม่ครบ → หน้าโปรไฟล์
+  const affiliate = await requirePortalAffiliate(countryCode)
   const tab = portalTab(query.tab)
   const page = portalPage(query.page)
   // Q6: products เฉพาะ active — สถานะอื่นไม่เรียก API (จะได้ 403) แสดง affiliate-status-notice (AF-8b กฎ 33)

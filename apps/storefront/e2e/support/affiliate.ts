@@ -2,9 +2,17 @@ import { APIRequestContext } from "@playwright/test"
 import crypto from "node:crypto"
 import { Client } from "pg"
 
+import { uploadPayeeDocuments } from "./affiliate-payee"
 import { randomTaxId } from "./affiliate-register-form"
 import { BACKEND_URL, expect } from "./fixtures"
 import { Headers, adminHeaders, publishableKey } from "./medusa"
+
+/**
+ * KYC-6c2 (follow-up review #927): ส่วนของชื่อ affiliate ที่ไม่ซ้ำต่อ run และ**ไม่มีตัวเลข** (กฎ 2 ของ spec 13 — ชื่อ/นามสกุลห้ามมีตัวเลข)
+ * = `prefix` + เวลาและเลขสุ่มที่แปลงตัวเลขเป็น a–j (ตัวเลขใน `prefix` ก็แปลง) ยาว ≤ 30 ตัว — ใช้เป็น `firstName` เพื่อหาแถวของ run นั้น
+ */
+export const letterTag = (prefix: string) =>
+  `${prefix}${Date.now()}${crypto.randomInt(1e6)}`.replace(/\d/g, (d) => "abcdefghij"[Number(d)])
 
 let termsVersion: Promise<string> | undefined
 
@@ -50,21 +58,31 @@ export async function affiliateRegisterBody(
 
 /**
  * สมัคร affiliate (actor `affiliate`) แล้วให้ admin อนุมัติเป็น active (spec 05 กฎ 7) — คืน id, code และ email/password (login portal)
- * `email` ไม่ระบุ = `<code>@example.com` (AF-18 ระบุเองเพื่อได้อีเมลยาวคงที่); `name` ไม่ระบุ = `E2E <prefix>`
- * (AF-19 ระบุเองเพื่อได้ชื่อละตินยาวคงที่); `code` ไม่ระบุ = `<prefix>-<suffix สุ่ม>` (AF-20 ระบุเองเพื่อได้รหัสยาว 32 ตัวคงที่)
- * KYC-6b2: สมัครด้วย body ใหม่ (`affiliateRegisterBody`) — ชื่อที่ e2e เดิมใช้มีตัวเลข (กฎ 2 ของ spec 13 ห้ามในชื่อ-นามสกุล)
- * จึงตั้ง `affiliate.name` = `name` ใน DB หลังสมัคร (ข้อมูลทดสอบเท่านั้น — CI ตั้ง DATABASE_URL แบบ `insertApprovedEntry`)
+ * `email` ไม่ระบุ = `<code>@example.com` (AF-18 ระบุเองเพื่อได้อีเมลยาวคงที่); `code` ไม่ระบุ = `<prefix>-<suffix สุ่ม>` (AF-20 ระบุเองเพื่อได้รหัสยาว 32 ตัวคงที่)
+ * `firstName`/`lastName` ไม่ระบุ = "ทดสอบ"/"อีทูอี" — `affiliate.name` = `<firstName> <lastName>` ตามกฎ 2 ของ spec 13 (ห้ามมีตัวเลข, ช่องละ ≤ 50 code point)
+ * ส่งใน body สมัครจริง (KYC-6c2 / follow-up review #927: เลิกเขียน `affiliate.name` ใน DB ตรง)
+ * KYC-6c2 (spec 13 กฎ 18d, 19): หลังสมัคร login แล้วอัปเอกสารสังเคราะห์ครบสองใบ → profile ครบ (`payee_complete = true`) เข้า portal ได้
+ * (ยัง `pending_review` — การตรวจไม่ใช่เงื่อนไขเข้า portal; ต้องการ verified ใช้ `createVerifiedPayee`)
  * KYC-6c1: `withoutPayeeProfile: true` = จำลอง affiliate เดิมที่สมัครก่อน spec 13 (ไม่มีแถว profile — กฎ 2/18a) โดยลบแถว
  * `affiliate_payee_profile` ใน DB หลังสมัคร (body เดิม `{ name, code }` ถูกปิดใน KYC-6b2 และไม่มี API ลบ profile — แอดมินเขียน profile ไม่ได้: คำตัดสินข้อ 11)
+ * → portal พาไปหน้าโปรไฟล์ (guard กฎ 19)
  */
 export async function createActiveAffiliate(
   request: APIRequestContext,
   admin: Headers,
-  options: { prefix?: string; email?: string; name?: string; code?: string; withoutPayeeProfile?: boolean } = {}
-): Promise<{ id: string; code: string; email: string; password: string }> {
+  options: {
+    prefix?: string
+    email?: string
+    firstName?: string
+    lastName?: string
+    code?: string
+    withoutPayeeProfile?: boolean
+  } = {}
+): Promise<{ id: string; code: string; email: string; password: string; name: string }> {
   const {
     prefix = "e2e-af2",
-    name = `E2E ${prefix}`,
+    firstName = "ทดสอบ",
+    lastName = "อีทูอี",
     code = `${prefix}-${Date.now().toString(36)}${crypto.randomInt(1e6)}`,
     email = `${code}@example.com`,
   } = options
@@ -75,28 +93,23 @@ export async function createActiveAffiliate(
   expect(reg.status(), "affiliate auth register").toBe(200)
   const created = await request.post(`${BACKEND_URL}/affiliate/register`, {
     headers: { authorization: `Bearer ${(await reg.json()).token}` },
-    data: await affiliateRegisterBody(request, code),
+    data: await affiliateRegisterBody(request, code, { firstName, lastName }),
   })
   expect(created.status(), "affiliate register").toBe(200)
   const { affiliate } = await created.json()
-  await setAffiliateName(affiliate.id, name)
-  if (options.withoutPayeeProfile) await deletePayeeProfile(affiliate.id)
+  if (options.withoutPayeeProfile) {
+    await deletePayeeProfile(affiliate.id)
+  } else {
+    const login = await request.post(`${BACKEND_URL}/auth/affiliate/emailpass`, { data: { email, password } })
+    expect(login.status(), "affiliate login (อัปเอกสาร)").toBe(200)
+    await uploadPayeeDocuments(request, (await login.json()).token)
+  }
   const approved = await request.post(`${BACKEND_URL}/admin/affiliate/affiliates/${affiliate.id}`, {
     headers: admin,
     data: { status: "active" },
   })
   expect(approved.status(), "admin approve affiliate").toBe(200)
-  return { id: affiliate.id, code, email, password }
-}
-
-async function setAffiliateName(affiliateId: string, name: string) {
-  const db = new Client({ connectionString: process.env.DATABASE_URL })
-  await db.connect()
-  try {
-    await db.query(`update affiliate set name = $1 where id = $2`, [name, affiliateId])
-  } finally {
-    await db.end()
-  }
+  return { id: affiliate.id, code, email, password, name: `${firstName} ${lastName}` }
 }
 
 /** KYC-6c1: ลบแถว profile ของ affiliate นี้ (ยังไม่มีเอกสาร — สมัครผ่าน API ไม่อัปไฟล์) → `GET /affiliate/me/payee` คืน `payee: null` */

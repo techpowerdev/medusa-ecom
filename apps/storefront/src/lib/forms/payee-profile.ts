@@ -61,6 +61,9 @@ export const normalizeThaiPhone = (raw: string): string | null => {
   return /^[1-9]\d{7,8}$/.test(national) ? `+66${national}` : null
 }
 
+/** KYC-6c2 (คำตัดสิน owner 2026-12-20): เบอร์ที่เก็บ `+66XXXXXXXXX` → แสดงในช่องแบบ `0XXXXXXXXX` (UI ไม่มี +66); รูปอื่นคืนตามเดิม */
+export const toLocalThaiPhone = (stored: string) => (/^\+66[1-9]\d{7,8}$/.test(stored) ? `0${stored.slice(3)}` : stored)
+
 export const payeeFirstNameSchema = personName(PAYEE_LABELS.first_name)
 export const payeeLastNameSchema = personName(PAYEE_LABELS.last_name)
 

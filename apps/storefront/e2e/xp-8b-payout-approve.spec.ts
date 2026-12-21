@@ -387,7 +387,9 @@ for (const lng of ["en", "th"] as const) {
       // คอลัมน์อื่นเต็มเพดานด้วย: ชื่อ affiliate ยาว (ตัดที่ 126px), reference ยาว (124px), งวด/paid_at ข้อความยาวสุด (pinWorstCaseDates)
       const affiliate = await createActiveAffiliate(request, admin, {
         prefix: "e2e-xp8b",
-        name: `E2E XP-8b ${"Longname".repeat(6)}`,
+        // spec 13 กฎ 2: ชื่อ/นามสกุลห้ามมีตัวเลข ช่องละ ≤ 50 — ชื่อรวมยาวกว่าเพดานคอลัมน์ 126px เหมือนเดิม
+        firstName: "Xpeightb",
+        lastName: "Longname".repeat(6),
       })
       const ids: string[] = await insertDraftPayouts(affiliate.id, 1, new Date(Date.now() - 60_000), {
         reference: `XP8B-${"REF".repeat(30)}`,

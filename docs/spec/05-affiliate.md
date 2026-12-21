@@ -472,12 +472,12 @@ Payout
   Then `document.documentElement.scrollWidth ≤ 375`, ขอบขวาของ `affiliate-profile-email` (`getBoundingClientRect().right`) ≤ 375 และ `textContent` ของมันเท่ากับอีเมลที่สมัคร (เทียบค่าจาก setup);
   ตรวจซ้ำ 5 รอบ (`--repeat-each=5`) ผ่านทุกรอบ (qa พบ 2/9 รอบ); ที่ 1280: top ของ `<dt>` ป้ายอีเมลกับ `affiliate-profile-email` ต่างกัน ≤ 2px (ยังอยู่แถวเดียวกัน);
   e2e เดิมของ AC-40 (Profile) และ spec 01 AC-124/AC-131 (`affiliate-default-link-*`) ผ่านโดยไม่แก้ locator (e2e)
-- AC-51 (AF-19, กฎ 43) e2e ที่ 375×812 และ 639×812: Given affiliate `active` ชื่อ `"AF19"` + `"N".repeat(72)` (ละติน 76 ตัวไม่มีช่องว่าง ตั้งตอน register ใน setup)
+- AC-51 (AF-19, กฎ 43) e2e ที่ 375×812 และ 639×812: Given affiliate `active` ชื่อ `"AF19"` + `"N".repeat(72)` (ละติน 76 ตัวไม่มีช่องว่าง ตั้งตอน register ใน setup) — **หมายเหตุ KYC-6c2 (2026-12-21)**: spec 13 กฎ 2 ห้ามตัวเลขในชื่อ/นามสกุลและจำกัดช่องละ 50 ตัว ชื่อนี้สร้างผ่านการสมัครไม่ได้แล้ว → e2e ใช้ชื่อ `"W".repeat(50)` + นามสกุล `"Long"` (≈ 750px ยังล้นทั้ง 375/639 ถ้าไม่ตัดคำ — red ยืนยันโดยถอด class กันล้น: `docs/evidence/affiliate-payee/KYC-6c2-tests.txt`)
   When เปิดแต่ละหน้า `/th/affiliate`, `/th/affiliate/programs`, `/th/affiliate/earnings`, `/th/affiliate/payouts`, `/th/affiliate/profile`
   Then `document.documentElement.scrollWidth ≤ viewport`, `affiliate-header-name` มี `getBoundingClientRect().right ≤ viewport` และ `textContent` เท่ากับชื่อที่สมัคร (เทียบค่าจาก setup),
   `affiliate-code` และ `affiliate-logout` visible และขอบขวา ≤ viewport; ที่ 1280 ชื่อสั้น (≤ 20 ตัว): y-center ของ `affiliate-header-name` กับ `affiliate-logout` ต่างกัน < 5px (แถวเดียวกัน);
   `--repeat-each=3` ผ่านทุกรอบ; AC-50 และ e2e เดิมของ `affiliate-portal*` ผ่านโดยไม่แก้ locator (e2e)
-- AC-52 (AF-20, กฎ 44) e2e ที่ 375×812 และ 639×812 (ต่อจาก `e2e/affiliate-header-overflow.spec.ts`): Given affiliate `active` ชื่อ `"AF20"` + `"N".repeat(72)` และรหัสแนะนำยาว 32 ตัว
+- AC-52 (AF-20, กฎ 44) e2e ที่ 375×812 และ 639×812 (ต่อจาก `e2e/affiliate-header-overflow.spec.ts`): Given affiliate `active` ชื่อ `"AF20"` + `"N".repeat(72)` และรหัสแนะนำยาว 32 ตัว (**หมายเหตุ KYC-6c2**: ตามกฎ 2 ของ spec 13 e2e ใช้ชื่อ `"Aftwenty"` + `"N".repeat(42)` นามสกุล `"N".repeat(28)` — ความยาวที่รหัสตกขอบบรรทัดทั้ง 375/639 ถ้าไม่มี class กันตัด; red ยืนยันใน `KYC-6c2-tests.txt`)
   ที่มี `-` หลายตัว (สร้างใน setup ให้ไม่ซ้ำ เช่น `af20-<timestamp>-` เติมด้วย `a-z` จนครบ 32) When เปิด `/th/affiliate` และ `/th/affiliate/profile`
   Then `affiliate-code-label` มี `textContent` = `"รหัสแนะนำ"` (ตรง `/^[฀-๿]+$/`) และ `Range` ที่ครอบเนื้อหา (`selectNodeContents`) มี `getClientRects().length === 1`;
   `affiliate-code` มี `textContent` เท่ากับรหัสที่สมัครและ `Range` ของเนื้อหามี `getClientRects().length === 1` (ไม่ถูกตัดที่ `-`) และ `right ≤ viewport`;

@@ -91,7 +91,7 @@ describe("Earnings: ยอดรอตรวจสอบสุทธิ (กฎ 
   })
 
   it("ใต้ affiliate-earnings-pending มีข้อความไทยว่าหักรายการยกเลิก/คืนเงินแล้ว และแสดงยอดตาม API", async () => {
-    const ann = { id: "aff_1", email: "ann@x.th", name: "Ann", code: "ANN", status: "active", has_payout_info: true }
+    const ann = { id: "aff_1", email: "ann@x.th", name: "Ann", code: "ANN", status: "active", has_payout_info: true, payee_complete: true }
     fetchMock.mockImplementation(async (url: string) => {
       if (url === "/affiliate/me") return { affiliate: ann }
       if (url === "/affiliate/me/earnings") {

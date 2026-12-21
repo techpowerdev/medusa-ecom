@@ -12,6 +12,7 @@ import {
 } from "../src/lib/util/line-link"
 
 import { affiliateRegisterBody, createActiveAffiliate } from "./support/affiliate"
+import { uploadPayeeDocuments } from "./support/affiliate-payee"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   callsNamed,
@@ -62,7 +63,10 @@ async function createLineOnlyAffiliate(request: APIRequestContext) {
   expect(created.status(), "สมัคร affiliate จาก identity LINE").toBe(200)
   const again = await request.post(`${BACKEND_URL}/auth/affiliate/line`, { data: { id_token: idToken } })
   expect(again.status(), "login LINE หลังสมัคร").toBe(200)
-  return { sub, idToken, token: (await again.json()).token as string }
+  const token = (await again.json()).token as string
+  // KYC-6c2 (spec 13 กฎ 18d, 19): เอกสารครบสองใบ → เข้าหน้าอื่นของ portal ได้ (guard)
+  await uploadPayeeDocuments(request, token)
+  return { sub, idToken, token }
 }
 
 /** `GET /affiliate/me/line` ด้วย token ของ portal */

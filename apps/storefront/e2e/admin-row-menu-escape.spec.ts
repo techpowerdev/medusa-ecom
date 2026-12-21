@@ -1,7 +1,7 @@
 import { APIRequestContext, Locator, Page } from "@playwright/test"
 
 import { ADMIN_UI_OPTIONS, loginAdmin, pageOffsetOf, waitMenuOpened } from "./support/admin"
-import { createActiveAffiliate, insertDraftPayouts } from "./support/affiliate"
+import { createActiveAffiliate, insertDraftPayouts, letterTag } from "./support/affiliate"
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { call, createVoucher } from "./support/evoucher"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -130,9 +130,11 @@ test("AC-38: affiliate programs — Escape ครั้งเดียวปิ�
 test("AC-38: affiliate affiliates — Escape ครั้งเดียวปิดเมนูต่อแถว", async ({ page, request, step }) => {
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
-  const run = tag()
-  // หาแถวจากชื่อ (code ของ affiliate ยาวจำกัด — ใส่ run tag ไม่พอ)
-  for (const n of [1, 2]) await createActiveAffiliate(request, admin, { prefix: `e2e-a33-${n}`, name: `E2E ${run} ${n}` })
+  // หาแถวจากชื่อ (code ของ affiliate ยาวจำกัด — ใส่ run tag ไม่พอ); ชื่อห้ามมีตัวเลข (spec 13 กฎ 2) → run tag แบบตัวอักษรล้วน
+  const run = letterTag("adm")
+  for (const n of [1, 2]) {
+    await createActiveAffiliate(request, admin, { prefix: `e2e-a33-${n}`, firstName: run, lastName: n === 1 ? "one" : "two" })
+  }
   await loginAdmin(page)
   await page.goto(`${BACKEND_URL}/app/affiliate`)
   await page.getByTestId("affiliate-admin-tab-affiliates").click()

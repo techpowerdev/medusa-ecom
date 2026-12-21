@@ -17,6 +17,7 @@ import {
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { type PortalWithdrawable, requestAffiliateWithdrawal, type WithdrawFailure } from "@lib/data/affiliate-portal"
 import ErrorMessage from "@modules/checkout/components/error-message"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 import {
   destinationText,
@@ -32,7 +33,7 @@ import {
 // `enabled=false` (ปิดการถอน — กฎ 19, 22) → ไม่ render การ์ด
 // KYC-6c1 (spec 13 UI "การ์ดถอน", กฎ 8): เหตุข้อมูลรับเงิน → notice ให้กรอก/รอตรวจ + ลิงก์ `affiliate-withdraw-payee-link` ไปหน้าโปรไฟล์
 
-type Props = { withdrawable: PortalWithdrawable; countryCode: string }
+type Props = { withdrawable: PortalWithdrawable }
 
 /** `amountOnly` = มี notice (ถอนไม่ได้ด้วยเหตุใดก็ตาม) — ไม่แสดงค่าธรรมเนียม/ยอดเข้าบัญชี (ยอดต่ำกว่าค่าธรรมเนียมได้ยอดสุทธิติดลบจาก API — review #857) */
 function Amounts({ q, prefix, amountOnly = false }: { q: PortalWithdrawable; prefix: string; amountOnly?: boolean }) {
@@ -57,7 +58,7 @@ function Amounts({ q, prefix, amountOnly = false }: { q: PortalWithdrawable; pre
   )
 }
 
-const WithdrawCard = ({ withdrawable: q, countryCode }: Props) => {
+const WithdrawCard = ({ withdrawable: q }: Props) => {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [pending, setPending] = useState(false)
@@ -113,13 +114,13 @@ const WithdrawCard = ({ withdrawable: q, countryCode }: Props) => {
             <AlertDescription>
               <p>{withdrawNoticeMessage(notice, q)}</p>
               {notice === "payout_info" && (
-                <a
-                  href={`/${countryCode}/affiliate/profile`}
+                <LocalizedClientLink
+                  href="/affiliate/profile"
                   className="font-medium text-foreground underline underline-offset-4"
                   data-testid="affiliate-withdraw-payee-link"
                 >
                   ไปที่หน้าโปรไฟล์
-                </a>
+                </LocalizedClientLink>
               )}
             </AlertDescription>
           </Alert>

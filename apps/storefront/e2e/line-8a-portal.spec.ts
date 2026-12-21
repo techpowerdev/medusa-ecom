@@ -8,6 +8,7 @@ import { GENERIC_ERROR_MESSAGE } from "../src/lib/util/error-message"
 import { AFFILIATE_LINE_LOGIN_MESSAGES, LINE_LOGIN_MESSAGES } from "../src/lib/util/line-login-messages"
 
 import { affiliateRegisterBody, affiliateTermsVersion, createActiveAffiliate } from "./support/affiliate"
+import { uploadPayeeDocuments } from "./support/affiliate-payee"
 import { fillPayeeRegisterFields } from "./support/affiliate-register-form"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
@@ -63,6 +64,10 @@ async function createLineAffiliate(request: APIRequestContext, tag: string) {
     data: await affiliateRegisterBody(request, uniqueCode(tag), { firstName, lastName }),
   })
   expect(created.status(), "สมัคร affiliate จาก identity LINE").toBe(200)
+  // KYC-6c2 (spec 13 กฎ 18d, 19): อัปเอกสารครบสองใบด้วย token หลังสมัคร (มี actor_id) → portal ไม่พาไปหน้าโปรไฟล์
+  const again = await request.post(`${BACKEND_URL}/auth/affiliate/line`, { data: { id_token: user.idToken } })
+  expect(again.status(), "login LINE หลังสมัคร").toBe(200)
+  await uploadPayeeDocuments(request, (await again.json()).token)
   return { ...user, email, affiliateName: name }
 }
 

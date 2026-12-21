@@ -77,6 +77,12 @@ describe("payeeProfileSchema(current) — แก้ profile เดิม: ส่
     expect(payeeProfileBody(r.data!, CURRENT)).toEqual({})
   })
 
+  it("KYC-6c2: ช่องเบอร์แสดงค่าที่บันทึกเป็น 0XXXXXXXXX (ไม่มี +66 ใน UI) → ไม่ถือว่าเปลี่ยน ไม่ส่ง phone", () => {
+    const r = parse(CURRENT, form({ ...blankSecrets, phone: "0812345678" }))
+    expect(r.success).toBe(true)
+    expect(payeeProfileBody(r.data!, CURRENT)).toEqual({})
+  })
+
   it("แก้เบอร์โทรอย่างเดียว → { phone } ที่ normalize แล้ว", () => {
     const r = parse(CURRENT, form({ ...blankSecrets, phone: "0898765432" }))
     expect(payeeProfileBody(r.data!, CURRENT)).toEqual({ phone: "+66898765432" })

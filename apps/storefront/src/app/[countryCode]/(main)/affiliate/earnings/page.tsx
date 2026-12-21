@@ -1,7 +1,6 @@
 import { Metadata } from "next"
-import { redirect } from "next/navigation"
 
-import { getAffiliate, getAffiliateEarnings } from "@lib/data/affiliate-portal"
+import { requirePortalAffiliate, getAffiliateEarnings } from "@lib/data/affiliate-portal"
 import { EARNING_STATUSES, earningsByStatus, portalAmount } from "@lib/util/affiliate-portal"
 import PortalError from "@modules/affiliate/components/portal-error"
 import StatusNotice from "@modules/affiliate/components/status-notice"
@@ -19,10 +18,8 @@ const LABEL = {
 // AF-24 กฎ 48b: API หัก reversal ของ entry ที่ยัง pending ใน pending แล้ว (reversed เหลือของ approved/paid)
 export default async function AffiliateEarningsPage({ params }: { params: Promise<{ countryCode: string }> }) {
   const { countryCode } = await params
-  const affiliate = await getAffiliate()
-  if (!affiliate) {
-    redirect(`/${countryCode}/affiliate/login`)
-  }
+  // KYC-6c2 (spec 13 กฎ 19): ไม่มี session → login; ข้อมูลผู้รับเงินไม่ครบ → หน้าโปรไฟล์
+  const affiliate = await requirePortalAffiliate(countryCode)
   // AF-8c กฎ 36b: backend ไม่ตอบ/5xx → affiliate-portal-error (null = 403 ตามสถานะ → status notice)
   const result = await getAffiliateEarnings().catch((error: unknown) => {
     console.error("[affiliate-portal] /affiliate/me/earnings ล้ม", error)

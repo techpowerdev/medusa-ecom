@@ -1,0 +1,211 @@
+# KYC-6c2 — ผล test (spec 13 AC-428 ข้อ guard + "ทุกไฟล์ e2e ที่เข้า portal ผ่าน", กฎ 18d, 19; คำตัดสินข้อ 22; follow-up review #927; nits review #928 ข้อ 1, 2, 5)
+# รันในเครื่อง 2026-12-21 (Node 22, backend prod build :9771 + storefront prod build :8771, LINE mock :4771, Xendit mock :4772, DB medusa_kyc6c2, Redis db 11)
+# ไม่มี Stripe key ในเครื่อง → spec ที่ใช้ Stripe ถูก skip (รอ CI)
+
+## Red (ก่อนแก้โค้ด) — Vitest ใหม่ล้มด้วยสาเหตุที่ถูกต้อง
+# (nits #928 ข้อ 1/2 และ test schema เบอร์ "0812345678 ไม่นับว่าเปลี่ยน" ผ่านตั้งแต่แรก — เป็น regression lock ของพฤติกรรมที่มีอยู่)
+ ❯ src/kyc-6c2-portal-guard.test.ts (16 tests | 9 failed) 134ms
+   ❯ requirePortalAffiliate (กฎ 19) (4)
+     × payee_complete = true → คืน affiliate ไม่ redirect 115ms
+     × payee_complete = false (ไม่มี profile / ขาดเอกสาร) → หน้าโปรไฟล์ + payee=required 1ms
+     × ไม่มี session → หน้า login (พฤติกรรมเดิมของแต่ละหน้า) 1ms
+     × countryCode ไม่ใช่รหัสประเทศ 2 ตัว (export ของไฟล์ use server เรียกจาก client ได้) → path ไม่มีประเทศ (กัน open redirect) 1ms
+   ❯ static: ทุกหน้าใต้ /affiliate/* ผ่าน guard ยกเว้นหน้าที่กฎ 19 ระบุ (12)
+     × page.tsx เรียก requirePortalAffiliate(countryCode) และไม่เรียก getAffiliate ตรง 3ms
+     × programs/page.tsx เรียก requirePortalAffiliate(countryCode) และไม่เรียก getAffiliate ตรง 2ms
+     × earnings/page.tsx เรียก requirePortalAffiliate(countryCode) และไม่เรียก getAffiliate ตรง 1ms
+     × payouts/page.tsx เรียก requirePortalAffiliate(countryCode) และไม่เรียก getAffiliate ตรง 2ms
+     × หน้าโปรไฟล์แสดง notice affiliate-payee-required เมื่อ ?payee=required 2ms
+ ❯ src/modules/affiliate/components/payee-form/index.test.tsx (3 tests | 2 failed) 208ms
+   ❯ PayeeForm — เบอร์โทร (KYC-6c2) (3)
+     × เบอร์ที่บันทึก +66812345678 → ช่องแสดง 0812345678 ไม่มี +66 ทั้งในค่าและ prefix 163ms
+     × เบอร์ที่บันทึก +6621234567 → ช่องแสดง 021234567 ไม่มี +66 ทั้งในค่าและ prefix 21ms
+ ❯ src/modules/affiliate/components/register-form/index.test.tsx (22 tests | 1 failed) 441ms
+   ❯ AffiliateRegisterForm (render จริง) (6)
+     × KYC-6c2 (คำตัดสิน owner 2026-12-20): ช่องเบอร์โทรไม่มี prefix +66 ใน UI — กรอกแบบ 0XXXXXXXXX ตรงในช่องเดียว 31ms
+ ❯ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx (47 tests | 1 failed) 492ms
+   ❯ การ์ดถอน (กฎ 6) (10)
+     × AC-388 + AC-428: ข้อมูลผู้รับเงินไม่พร้อม → notice กรอกให้ครบและรอตรวจ + ลิงก์ affiliate-withdraw-payee-link ไปหน้าโปรไฟล์ ไม่มีปุ่ม 5ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+ ❯ src/kyc-6c2-portal-guard.test.ts:44:18
+ ❯ src/kyc-6c2-portal-guard.test.ts:51:18
+ ❯ src/kyc-6c2-portal-guard.test.ts:58:18
+ ❯ src/kyc-6c2-portal-guard.test.ts:66:18
+ ❯ src/kyc-6c2-portal-guard.test.ts:95:17
+ ❯ src/kyc-6c2-portal-guard.test.ts:95:17
+ ❯ src/kyc-6c2-portal-guard.test.ts:95:17
+ ❯ src/kyc-6c2-portal-guard.test.ts:95:17
+ ❯ src/kyc-6c2-portal-guard.test.ts:105:17
+ ❯ src/modules/affiliate/components/payee-form/index.test.tsx:83:25
+ ❯ src/modules/affiliate/components/payee-form/index.test.tsx:83:25
+ ❯ src/modules/affiliate/components/register-form/index.test.tsx:197:35
+ ❯ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx:133:92
+      Tests  13 failed | 75 passed (88)
+
+## Green — Vitest storefront ทั้งชุด
+ Test Files  243 passed (243)
+      Tests  3482 passed (3482)
+
+## Green — e2e project unit (static/evidence rules)
+  378 passed
+
+## Green — e2e chromium ทุกไฟล์ที่เข้า portal/สร้าง affiliate/ใช้ helper ที่แก้ (53 ไฟล์, workers=2)
+# รายการไฟล์:
+#   e2e/admin-form-discard-prompt.spec.ts
+#   e2e/admin-dialog-title.spec.ts
+#   e2e/admin-i18n-affiliate.spec.ts
+#   e2e/admin-create-double-submit.spec.ts
+#   e2e/admin-list-create-action.spec.ts
+#   e2e/admin-modal-return-focus.spec.ts
+#   e2e/admin-program-form-edit.spec.ts
+#   e2e/admin-row-menu-escape.spec.ts
+#   e2e/admin-row-menu-return-focus.spec.ts
+#   e2e/af-28-profile-link.spec.ts
+#   e2e/admin-program-form-errors.spec.ts
+#   e2e/admin-table-long-text.spec.ts
+#   e2e/af-n5-program-conflict.spec.ts
+#   e2e/af-31-program-products.spec.ts
+#   e2e/affiliate-admin-affiliates.spec.ts
+#   e2e/affiliate-admin-forms.spec.ts
+#   e2e/affiliate-admin-payout-create.spec.ts
+#   e2e/affiliate-admin-programs.spec.ts
+#   e2e/affiliate-admin-names.spec.ts
+#   e2e/affiliate-admin-search.spec.ts
+#   e2e/affiliate-admin-payouts.spec.ts
+#   e2e/affiliate-header-overflow.spec.ts
+#   e2e/affiliate-admin-row-actions.spec.ts
+#   e2e/affiliate-portal.spec.ts
+#   e2e/affiliate-admin-tables.spec.ts
+#   e2e/affiliate-last-click.spec.ts
+#   e2e/affiliate-portal-pages.spec.ts
+#   e2e/affiliate-portal-polish.spec.ts
+#   e2e/core-103-login-return-to.spec.ts
+#   e2e/affiliate-profile-overflow.spec.ts
+#   e2e/affiliate-tracking.spec.ts
+#   e2e/core-73-register-existing-email.spec.ts
+#   e2e/kyc-6b-affiliate-register.spec.ts
+#   e2e/kyc-6c-payee-profile.spec.ts
+#   e2e/kyc-7a-admin-payee.spec.ts
+#   e2e/line-n10-portal-otp-recover.spec.ts
+#   e2e/line-8a-portal.spec.ts
+#   e2e/line-n11-complete-layout.spec.ts
+#   e2e/line-8b-portal-profile-link.spec.ts
+#   e2e/sec-3-open-redirect-country.spec.ts
+#   e2e/sfui-11b-field-errors.spec.ts
+#   e2e/sfui-19-button-size.spec.ts
+#   e2e/sfui-12c-feature-forms.spec.ts
+#   e2e/sfui-21-heading.spec.ts
+#   e2e/sfui-23-followups.spec.ts
+#   e2e/sfui-25a-manual-findings.spec.ts
+#   e2e/sfui-26-feature-field-errors.spec.ts
+#   e2e/sfui-26n-form-post-no-js.spec.ts
+#   e2e/sfui-26o-affiliate-no-js.spec.ts
+#   e2e/sfui-9e-font.spec.ts
+#   e2e/xp-8b-payout-approve.spec.ts
+#   e2e/xp-9-portal-withdraw.spec.ts
+#   e2e/xp-8a-payout-settings.spec.ts
+  5 failed
+  2 skipped
+  223 passed (13.3m)
+# 5 ที่ล้มในรอบ workers=2: 3 = ENOENT ของไฟล์ trace ใน test-results (artifact ของ Playwright หายระหว่างรัน ไม่ใช่ assertion),
+# admin-row-menu-return-focus AC-52 (focus = BODY ระหว่างโหลดสูง), sfui-21-heading (page.goto timeout 300 วิ) — ทั้ง 4 ไฟล์รันซ้ำ workers=1:
+  21 passed (1.4m)
+
+## lint / typecheck (root)
+pnpm lint → exit 0
+pnpm typecheck → exit 0
+
+## แก้ตาม review #931 (2026-12-21) — ชื่อยาวของ e2e ต้องยังล้มเมื่อถอดโค้ดกันล้น (prod build ทุกขั้น)
+# AF-19 ชื่อ "W"×50 + " Long"; AF-20 ชื่อ "Aftwenty"+"N"×42 + " " + "N"×28 (จำลองใน browser: รหัสตกบรรทัดที่ N×24–35 ทั้ง 375/639 — เลือกกลางช่วง)
+# ชื่อรอบก่อน ("Afnineteen"+"N"×40 + " Long") ที่ 639 ไม่ล้นเมื่อถอด class (nameRight 593 < 639) — ยืนยันข้อ blocker ของ review
+
+### Red A — ถอด `min-w-0 [overflow-wrap:anywhere]` ของ <p> หัว portal ใน layout.tsx ชั่วคราว → AC-51 (375/639)
+  1) [chromium] › e2e/affiliate-header-overflow.spec.ts:44:9 › AC-51 ที่ 375×812 › AC-51: ชื่อละตินยาว 50 ตัวไม่มีช่องว่าง → ทุกหน้าของ portal ไม่ล้นที่ 375 › เปิด /th/affiliate → header อยู่ในจอ 375px
+    Expected: <= 375
+    Received:    768
+  2) [chromium] › e2e/affiliate-header-overflow.spec.ts:44:9 › AC-51 ที่ 639×812 › AC-51: ชื่อละตินยาว 50 ตัวไม่มีช่องว่าง → ทุกหน้าของ portal ไม่ล้นที่ 639 › เปิด /th/affiliate → header อยู่ในจอ 639px
+    Expected: <= 639
+    Received:    768
+  2 failed
+  1 passed (5.2s)
+
+### Red B — ถอด `whitespace-nowrap` (ป้าย) และ `inline-block max-w-full` (รหัส) ใน layout.tsx ชั่วคราว → AC-52 (375/639)
+  1) [chromium] › e2e/affiliate-header-overflow.spec.ts:128:9 › AC-52 ที่ 375×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 375 › เปิด /th/affiliate → ป้ายและรหัสอยู่บรรทัดเดียว ไม่ล้น 375px
+    Expected: 1
+    Received: 2
+  2) [chromium] › e2e/affiliate-header-overflow.spec.ts:128:9 › AC-52 ที่ 639×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 639 › เปิด /th/affiliate → ป้ายและรหัสอยู่บรรทัดเดียว ไม่ล้น 639px
+    Expected: 1
+    Received: 2
+  2 failed
+  1 passed (4.3s)
+
+### Red C — ถอดความกว้างคอลัมน์ affiliate ของ admin ชั่วคราว (affiliates-table name/email size+maxSize, payouts-table size 150 + div w-[126px] 2xl:w-[250px], ledger size+maxSize) → ADM-37/38/41/45 + XP-8b
+# (3 passed = test อื่นของ xp-8b ที่ grep "AC-386" จับมาด้วย ไม่เกี่ยวกับความกว้าง)
+  1) [chromium] › e2e/admin-table-long-text.spec.ts:309:7 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › AC-42a1: payouts 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", ปุ่ม … ในจอ › คอลัมน์ข้อความ (Affiliate) ≤ 250px และปุ่ม … อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    725.53125
+  2) [chromium] › e2e/admin-table-long-text.spec.ts:350:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: affiliates — ชื่อและอีเมลยาว ≤ 250px, ปุ่ม … ในจอ › คอลัมน์ข้อความ (Name, Email) ≤ 250px และปุ่ม … อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    744.421875
+  3) [chromium] › e2e/admin-table-long-text.spec.ts:365:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: payouts — Affiliate และ Reference ยาว ≤ 250px, ปุ่ม … ในจอ › คอลัมน์ข้อความ (Affiliate, Reference) ≤ 250px และปุ่ม … อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    728.875
+  4) [chromium] › e2e/admin-table-long-text.spec.ts:451:7 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › AC-43a1: Ledger 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", เห็น Status › เนื้อหา cell Affiliate ≤ 250px และ td Status อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    726.140625
+  5) [chromium] › e2e/admin-table-long-text.spec.ts:474:9 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-43a2: Ledger 1920 — คอลัมน์ Affiliate ≤ 250px, เห็น Status › เนื้อหา cell Affiliate ≤ 250px และ td Status อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    735.515625
+  6) [chromium] › e2e/admin-table-long-text.spec.ts:581:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1280×800 › AC-46: payouts 1280 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม › ตาราง Payouts ไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1)
+    Expected: <= 1037
+    Received:    1375
+  7) [chromium] › e2e/admin-table-long-text.spec.ts:581:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1440×900 › AC-46: payouts 1440 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม › ตาราง Payouts ไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1)
+    Expected: <= 1197
+    Received:    1392
+  8) [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1920×1080 › AC-50: payouts 1920 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม › เนื้อหา cell Affiliate ∈ [240, 250.5]px
+    Expected: <= 250.5
+    Received:    737.84375
+  9) [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1440×900 › AC-50: payouts 1440 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม › ตาราง Payouts ไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1)
+    Expected: <= 1197
+    Received:    1388
+  10) [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1280×800 › AC-50: payouts 1280 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม › ตาราง Payouts ไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1)
+    Expected: <= 1037
+    Received:    1392
+  11) [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title › ตารางไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1 ของกล่องเลื่อน DataTable)
+    Expected: <= 1037
+    Received:    1278
+  12) [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title › ตารางไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1 ของกล่องเลื่อน DataTable)
+    Expected: <= 1037
+    Received:    1262
+  12 failed
+  3 passed (35.6s)
+
+### Green — คืนโค้ดทั้งหมด build ใหม่ (backend + storefront) → affiliate-header-overflow + admin-table-long-text + xp-8b-payout-approve
+  26 passed (55.4s)
+
+## CI #931 head 726170b1 shard 5/6: line-n10-portal-otp-recover.spec.ts:49 AC-369 ล้ม (1280; 375 ผ่านตอน retry) — 2026-12-21
+# สาเหตุ (log CI): step (b) คาด `/th/affiliate` แต่ได้ `/th/affiliate/profile?payee=required` — affiliate ที่สมัครสำเร็จแต่ response หาย
+# ยังไม่มีเอกสาร (เอกสารอัปหลังได้ session — spec 13 กฎ 6) ทางกู้ต่อ LINE-N10 (spec 11 กฎ 25c ข้อ 1) ตั้ง session แล้วพาไป portal → guard กฎ 19
+# พาไปหน้าโปรไฟล์ = พฤติกรรมที่ถูกตาม spec 13; ที่บางรอบผ่านเพราะ predicate ของ toHaveURL จับ URL `/th/affiliate` ชั่วขณะก่อน guard redirect
+# แก้ test: คาดปลายทางสุดท้าย `/th/affiliate/profile?payee=required` + notice affiliate-payee-required + สถานะเอกสาร "ยังไม่ได้อัปโหลด" (ไม่ผ่อน — เข้มขึ้น)
+# merge origin/feature/xendit-payout (#933) เข้า branch: conflict affiliate-admin-names.spec.ts (เก็บทั้งชื่อใหม่ + createVerifiedPayee ของ KYC-12b)
+
+### Red — assertion เดิม, prod build, --repeat-each=3 (375 + 1280)
+  1) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (375px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  2) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (375px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  3) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (1280px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  4) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (375px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  5) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (1280px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  5 failed
+  1 passed (39.8s)
+
+### Green — assertion ใหม่, --repeat-each=3
+  6 passed (13.8s)
+
+### e2e LINE อื่น + ไฟล์ที่ merge #933 แตะ (line-8a, line-8b, line-n11, affiliate-admin-names/payout-create/payouts/row-actions, affiliate-portal-pages, admin-row-menu-return-focus, kyc-6c) workers=1
+  40 passed (1.1m)

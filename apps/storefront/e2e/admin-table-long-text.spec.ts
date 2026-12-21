@@ -1,7 +1,7 @@
 import { APIRequestContext, Locator, Page } from "@playwright/test"
 
 import { ADMIN_UI_OPTIONS, loginAdmin, pageOffsetOf, waitMenuOpened } from "./support/admin"
-import { createActiveAffiliate, insertApprovedEntry, insertDraftPayouts } from "./support/affiliate"
+import { createActiveAffiliate, insertApprovedEntry, insertDraftPayouts, letterTag } from "./support/affiliate"
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
@@ -40,13 +40,22 @@ async function post(request: APIRequestContext, admin: Headers, path: string, da
 /** อีเมล ≥ 80 ตัวอักษร — ยาวที่โดเมน (local part ≤ 64 ตาม RFC); `prefix` = prefix ของ task (กฎ 42f) */
 const longEmail = (code: string, prefix: string) => `${code}@${`long-domain-${prefix}-`.repeat(2)}x.${"y".repeat(30)}.example.com`
 
-/** affiliate active ชื่อ 370 ตัวอักษร + อีเมล ≥ 80 ตัวอักษร — `prefix` ของ run tag/โดเมน (เช่น `adm37`) และ `code` (เช่น `a37`) ต่อ task (กฎ 42f) */
+/**
+ * KYC-6c2 (spec 13 กฎ 2 — follow-up review #927): ชื่อ affiliate มาจาก body สมัคร (ชื่อ/นามสกุลช่องละ ≤ 50 code point ห้ามมีตัวเลข) จึงยาวสุด 101 ตัว
+ * — ชื่อ = run tag ตัวอักษรล้วนต่อด้วยข้อความยาวจนเต็ม 50 ตัว (ช่วงไม่มีช่องว่าง ≈ 400px > เนื้อหา 250px) + นามสกุลยาวเต็ม 50 ตัว
+ */
+const longAffiliateName = (prefix: string) => {
+  const filler = "ชื่อยาวมากLongName".repeat(5)
+  return { firstName: `${letterTag(prefix)}${filler}`.slice(0, 50), lastName: filler.slice(0, 50) }
+}
+
+/** affiliate active ชื่อยาว 101 ตัวอักษร (เพดานกฎ 2 ของ spec 13) + อีเมล ≥ 80 ตัวอักษร — `prefix` ของ run tag/โดเมน (เช่น `adm37`) และ `code` (เช่น `a37`) ต่อ task (กฎ 42f) */
 async function createLongAffiliate(request: APIRequestContext, admin: Headers, { prefix, code: codePrefix }: { prefix: string; code: string }) {
-  const name = longName(tag(prefix))
   const code = `${codePrefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6)}`
   const email = longEmail(code, prefix)
   expect(email.length).toBeGreaterThanOrEqual(80)
-  const { id } = await createActiveAffiliate(request, admin, { name, code, email })
+  const { id, name } = await createActiveAffiliate(request, admin, { ...longAffiliateName(prefix), code, email })
+  expect([...name]).toHaveLength(101)
   return { id, name, email }
 }
 

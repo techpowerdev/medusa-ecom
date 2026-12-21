@@ -1,7 +1,6 @@
 import { Metadata } from "next"
-import { redirect } from "next/navigation"
 
-import { getAffiliate, listAffiliatePrograms } from "@lib/data/affiliate-portal"
+import { requirePortalAffiliate, listAffiliatePrograms } from "@lib/data/affiliate-portal"
 import { pageOutOfRange, portalPage } from "@lib/util/affiliate-portal"
 import { formatDate } from "@lib/util/date"
 import PageOutOfRange from "@modules/affiliate/components/page-out-of-range"
@@ -21,10 +20,8 @@ type Props = {
 // AF-8b (กฎ 33): โปรแกรม published ที่ active/upcoming จาก `GET /affiliate/me/programs`
 export default async function AffiliateProgramsPage({ params, searchParams }: Props) {
   const { countryCode } = await params
-  const affiliate = await getAffiliate()
-  if (!affiliate) {
-    redirect(`/${countryCode}/affiliate/login`)
-  }
+  // KYC-6c2 (spec 13 กฎ 19): ไม่มี session → login; ข้อมูลผู้รับเงินไม่ครบ → หน้าโปรไฟล์
+  const affiliate = await requirePortalAffiliate(countryCode)
   const page = portalPage((await searchParams).page)
   // AF-8c กฎ 36b: backend ไม่ตอบ/5xx → affiliate-portal-error (null = 403 ตามสถานะ → status notice)
   const result = await listAffiliatePrograms(page).catch((error: unknown) => {

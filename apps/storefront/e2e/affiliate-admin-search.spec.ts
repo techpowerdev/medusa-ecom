@@ -37,10 +37,10 @@ test("AC-45: ค้นหาชื่อ affiliate → q ไปที่ API, �
   const names = ["alpha", "bravo", "charlie"]
   // กฎ 44: คำค้นเปลี่ยนแล้วกลับหน้าแรก — ต้องมีอย่างน้อย 2 หน้า (PAGE_SIZE 20) จึงสร้างตัวเติมก่อน 3 รายที่ค้น (ใหม่สุดอยู่หน้าแรก)
   for (const filler of "abcdefghijklmnopqrst") {
-    await createActiveAffiliate(request, admin, { name: `ADM40 ${tag} filler`, code: `${tag}-filler-${filler}` })
+    await createActiveAffiliate(request, admin, { firstName: tag, lastName: "filler", code: `${tag}-filler-${filler}` })
   }
   for (const name of names) {
-    await createActiveAffiliate(request, admin, { name: `ADM40 ${tag} ${name}`, code: `${tag}-${name}` })
+    await createActiveAffiliate(request, admin, { firstName: tag, lastName: name, code: `${tag}-${name}` })
   }
   const term = `${tag} bravo`
   const table = page.getByTestId("affiliate-affiliates-table")
@@ -118,8 +118,8 @@ test.describe("ADM-43", () => {
     // กฎ 33: tag ตัวอักษรล้วน; code ไม่อยู่ในชื่อ/อีเมล — ผลที่ได้มาจาก code เท่านั้น
     const tag = `adm${String(Date.now()).replace(/\d/g, (digit) => "abcdefghij"[Number(digit)])}`
     const code = `${tag}xray`
-    await createActiveAffiliate(request, admin, { name: `ADM43 ${tag} target`, code, email: `${tag}-target@example.com` })
-    await createActiveAffiliate(request, admin, { name: `ADM43 ${tag} other`, code: `${tag}yank`, email: `${tag}-other@example.com` })
+    await createActiveAffiliate(request, admin, { firstName: tag, lastName: "target", code, email: `${tag}-target@example.com` })
+    await createActiveAffiliate(request, admin, { firstName: tag, lastName: "other", code: `${tag}yank`, email: `${tag}-other@example.com` })
     const table = page.getByTestId("affiliate-affiliates-table")
     const rows = table.locator("tbody tr")
     const tab = (key: string) => page.getByTestId(`affiliate-admin-tab-${key}`)
