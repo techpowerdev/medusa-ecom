@@ -499,24 +499,27 @@ test("AC-440: บรรทัดย่อยภาษีใต้ยอดใน
     wht: { rate: "3", amount: "3703.70" },
   })
   const [draftId] = await insertDraftPayouts(affiliate.id, 1, new Date(Date.now() - 1000))
-  // draft manual หลัง XP-N19 มี snapshot ภาษี + net = amount − wht (กฎ 43b) — ตั้งใน DB ตามยอดจริงของ draft
+  // draft manual หลัง XP-N19 มี snapshot ภาษี + net = amount − wht (กฎ 43b) — ตั้งยอด ฿1,234.56 คงที่ใน DB
+  // แล้วคาดค่าจากสูตรกฎ 43b (คิดเป็นสตางค์: ภาษี = floor(123456 × 3 / 100) = 3703 → ฿37.03, สุทธิ = 123456 − 3703 → ฿1,197.53) ไม่อ่านจาก API
+  const DRAFT_SATANG = 123456
+  const draftWhtSatang = Math.floor((DRAFT_SATANG * 3) / 100)
+  const draftNetSatang = DRAFT_SATANG - draftWhtSatang
+  const toBaht = (satang: number) => (satang / 100).toFixed(2)
   const db = new Client({ connectionString: process.env.DATABASE_URL })
   await db.connect()
   try {
     await db.query(
       `update affiliate_payout
-          set wht_rate = 3, raw_wht_rate = jsonb_build_object('value', '3', 'precision', 20),
-              wht_amount = floor(amount * 3) / 100, raw_wht_amount = jsonb_build_object('value', (floor(amount * 3) / 100)::text, 'precision', 20),
-              net_amount = amount - floor(amount * 3) / 100,
-              raw_net_amount = jsonb_build_object('value', (amount - floor(amount * 3) / 100)::text, 'precision', 20)
+          set amount = $2::numeric, raw_amount = jsonb_build_object('value', $2::text, 'precision', 20),
+              wht_rate = 3, raw_wht_rate = jsonb_build_object('value', '3', 'precision', 20),
+              wht_amount = $3::numeric, raw_wht_amount = jsonb_build_object('value', $3::text, 'precision', 20),
+              net_amount = $4::numeric, raw_net_amount = jsonb_build_object('value', $4::text, 'precision', 20)
         where id = $1`,
-      [draftId],
+      [draftId, toBaht(DRAFT_SATANG), toBaht(draftWhtSatang), toBaht(draftNetSatang)],
     )
   } finally {
     await db.end()
   }
-  const draft = (await (await request.get(`${BACKEND_URL}/admin/affiliate/payouts/${draftId}?fields=+wht_amount`, { headers: admin })).json())
-    .payout as { wht_amount: number }
   const ids = [payoutId, draftId]
   const posts = countPosts(page, `/admin/affiliate/payouts/${payoutId}/approve`)
   const table = page.getByTestId("affiliate-payouts-table")
@@ -578,11 +581,11 @@ test("AC-440: บรรทัดย่อยภาษีใต้ยอดใน
       await expect(dialog).toBeVisible()
       const wht = dialog.getByTestId("affiliate-payout-mark-paid-wht")
       await expect(wht).toContainText("3%")
-      const whtText = await page.evaluate(
-        (amount) => new Intl.NumberFormat([], { style: "currency", currencyDisplay: "narrowSymbol", currency: "thb" }).format(amount),
-        draft.wht_amount,
-      )
-      await expect(wht).toContainText(whtText)
+      // ค่าที่คาดจากสูตร (สตางค์) ด้านบน — ภาษี ฿37.03, ยอดก่อนหัก ฿1,234.56, ยอดที่โอนจริง (สุทธิ) ฿1,197.53 ใน description
+      expect([toBaht(draftWhtSatang), toBaht(draftNetSatang)]).toEqual(["37.03", "1197.53"])
+      await expect(wht).toContainText("฿37.03")
+      await expect(wht).toContainText("฿1,234.56")
+      await expect(dialog).toContainText("฿1,197.53")
       await dialog.getByTestId("affiliate-payout-mark-paid-dismiss").click()
       await expect(dialog).toBeHidden()
     })

@@ -178,3 +178,43 @@ Tests:       47 passed, 47 total
 == lint/typecheck ==
 pnpm lint: exit 0 (warning เดิมของ storefront 25 รายการ, 0 error)
 pnpm --filter backend typecheck / storefront typecheck: exit 0
+
+== แก้ตาม review #943 (2026-12-21) — DB medusa_xpn20b, Redis db 11, ports เดิม, rate 0 ผ่าน admin API ก่อนรัน ==
+-- storefront unit (pnpm --filter storefront test:unit) --
+ Test Files  243 passed (243)
+      Tests  3492 passed (3492)
+ ✓ src/xp-9-portal-withdraw.test.ts > หน้า Payouts (review #857 nit) > ภาษีในแถว payout (กฎ 43f) > xendit ฿1,000 ภาษี ฿30 ค่าธรรมเนียม ฿15 → แถวมีภาษี/ค่าธรรมเนียม/เข้าบัญชี ที่บวกลบตรง (1000 − 30 − 15 = 955) 11ms
+ ✓ src/xp-9-portal-withdraw.test.ts > หน้า Payouts (review #857 nit) > ภาษีในแถว payout (กฎ 43f) > manual ฿1,000 ภาษี ฿30 → แถวมีภาษี + เข้าบัญชี ฿970 ไม่มีค่าธรรมเนียม 2ms
+ ✓ src/xp-9-portal-withdraw.test.ts > หน้า Payouts (review #857 nit) > ภาษีในแถว payout (กฎ 43f) > แถวก่อน XP-N19 (wht_amount null): xendit คง fee/net เดิมไม่มีภาษี; manual ไม่มีบรรทัดย่อย 2ms
+      Tests  18 passed (18)
+-- admin unit (src/admin) --
+Tests: 1126 passed, 1126 total
+-- e2e (workers=1): xp-8a, xp-8b, xp-9, affiliate-portal-pages, affiliate-portal-polish, affiliate-admin-payouts, affiliate-admin-payout-create, admin-row-menu-escape --
+[1/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:69:5 › AC-38: e-voucher partners — Escape ครั้งเดียวปิดเมนูต่อแถว
+[2/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:93:5 › AC-38: e-voucher codes — Escape ครั้งเดียวปิดเมนูต่อแถว
+[3/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:103:5 › AC-38: affiliate programs — Escape ครั้งเดียวปิดเมนูต่อแถว
+[4/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:130:5 › AC-38: affiliate affiliates — Escape ครั้งเดียวปิดเมนูต่อแถว
+[5/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:145:5 › AC-38: affiliate payouts — Escape ครั้งเดียวปิดเมนูต่อแถว
+[6/26] [chromium] › e2e/affiliate-admin-payout-create.spec.ts:58:5 › AC-44: ฟอร์มสร้าง payout ค่าเริ่มต้นเดือนก่อน, dblclick ยิง POST ครั้งเดียว, ไม่มี entry → toast, mark paid พร้อม/ไม่พร้อม reference
+[7/26] [chromium] › e2e/affiliate-admin-payouts.spec.ts:30:5 › AC-26: เฉพาะ payout draft มีปุ่มยกเลิก, ยกเลิกกล่องยืนยันไม่ยิง request, ยืนยันแล้วยิง DELETE ครั้งเดียว
+[8/26] [chromium] › e2e/affiliate-portal-pages.spec.ts:69:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile
+[9/26] [chromium] › e2e/affiliate-portal-pages.spec.ts:175:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้
+[10/26] [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย −
+[11/26] [chromium] › e2e/xp-8a-payout-settings.spec.ts:19:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n
+[12/26] [chromium] › e2e/xp-8a-payout-settings.spec.ts:132:5 › AC-440: ตั้งอัตราหักภาษี — 40 ไม่ส่ง (error ใต้ช่อง), 3 บันทึกแล้ว reload เห็น 3
+[13/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:163:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload
+[14/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:265:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request
+[15/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:302:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested
+[16/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:352:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested
+[17/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:400:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+[18/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:400:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+[19/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:484:5 › AC-440: บรรทัดย่อยภาษีใต้ยอดในตาราง Payouts + prompt Approve/Mark paid แสดงภาษีและยอดสุทธิ; ตารางไม่ล้นที่ 1280
+[20/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:177:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+[21/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:271:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง
+[22/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:361:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม
+[23/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:396:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี
+[24/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:421:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ
+[25/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:506:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount
+[26/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:588:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ
+  26 passed (1.8m)
+-- lint/typecheck: storefront lint 0 error, backend lint 0, storefront typecheck 0, admin tsc 0 --

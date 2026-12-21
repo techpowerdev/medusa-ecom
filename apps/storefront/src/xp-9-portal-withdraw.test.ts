@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -146,5 +147,57 @@ describe("หน้า Payouts (review #857 nit)", () => {
     expect(html).toContain("รอแอดมินอนุมัติ")
     expect(html).not.toContain("affiliate-portal-error")
     expect(html).not.toContain("affiliate-withdraw-card")
+  })
+
+  // XP-N20 (spec 12 กฎ 43f — review #943): แถว payout แสดงภาษีหัก ณ ที่จ่ายเมื่อมี snapshot — ยอด − ภาษี − ค่าธรรมเนียม = เข้าบัญชี (ค่าจาก API)
+  describe("ภาษีในแถว payout (กฎ 43f)", () => {
+    const renderRows = async (payouts: Record<string, unknown>[]) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined)
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url === "/affiliate/me") return { affiliate: ann }
+        if (url === "/affiliate/me/payouts") return { payouts, count: payouts.length, limit: 50, offset: 0 }
+        if (url === "/affiliate/me/withdrawable") throw Object.assign(new Error("HTTP 502"), { status: 502 })
+        throw new Error(`unexpected ${url}`)
+      })
+      const { default: Page } = await import("./app/[countryCode]/(main)/affiliate/payouts/page")
+      const container = document.createElement("div")
+      container.innerHTML = renderToStaticMarkup(
+        createElement("div", null, await Page({ params: Promise.resolve({ countryCode: "th" }), searchParams: Promise.resolve({}) }))
+      )
+      return Array.from(container.querySelectorAll('[data-testid="affiliate-payout-row"]'))
+    }
+    const value = (row: Element, id: string) => row.querySelector(`[data-testid="${id}"]`)?.textContent ?? null
+    const baht = (n: number) => `฿${n.toLocaleString("en-US")}`
+
+    it("xendit ฿1,000 ภาษี ฿30 ค่าธรรมเนียม ฿15 → แถวมีภาษี/ค่าธรรมเนียม/เข้าบัญชี ที่บวกลบตรง (1000 − 30 − 15 = 955)", async () => {
+      const [amount, wht, fee] = [1000, 30, 15]
+      const [row] = await renderRows([{ ...payout, amount, wht_amount: wht, fee, net_amount: amount - wht - fee }])
+      expect(value(row, "affiliate-payout-wht")).toBe(baht(wht))
+      expect(value(row, "affiliate-payout-fee")).toBe(baht(fee))
+      expect(value(row, "affiliate-payout-net")).toBe(baht(amount - wht - fee))
+      expect(row.textContent).toContain("ภาษีหัก ณ ที่จ่าย")
+    })
+
+    it("manual ฿1,000 ภาษี ฿30 → แถวมีภาษี + เข้าบัญชี ฿970 ไม่มีค่าธรรมเนียม", async () => {
+      const [amount, wht] = [1000, 30]
+      const [row] = await renderRows([
+        { ...payout, method: "manual", status: "paid", paid_at: "2026-12-20T00:00:00Z", amount, wht_amount: wht, fee: null, net_amount: amount - wht },
+      ])
+      expect(value(row, "affiliate-payout-wht")).toBe(baht(wht))
+      expect(value(row, "affiliate-payout-net")).toBe(baht(amount - wht))
+      expect(row.querySelector('[data-testid="affiliate-payout-fee"]')).toBeNull()
+    })
+
+    it("แถวก่อน XP-N19 (wht_amount null): xendit คง fee/net เดิมไม่มีภาษี; manual ไม่มีบรรทัดย่อย", async () => {
+      const [xendit, manual] = await renderRows([
+        { ...payout, wht_amount: null },
+        { ...payout, id: "affpay_2", method: "manual", status: "paid", fee: null, net_amount: null, wht_amount: null },
+      ])
+      expect(xendit.querySelector('[data-testid="affiliate-payout-wht"]')).toBeNull()
+      expect(value(xendit, "affiliate-payout-net")).toBe("฿515")
+      for (const id of ["affiliate-payout-wht", "affiliate-payout-fee", "affiliate-payout-net"]) {
+        expect(manual.querySelector(`[data-testid="${id}"]`)).toBeNull()
+      }
+    })
   })
 })

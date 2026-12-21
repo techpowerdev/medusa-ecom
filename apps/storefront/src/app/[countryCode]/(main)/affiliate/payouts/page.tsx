@@ -20,7 +20,7 @@ type Props = {
 }
 
 // AF-8b (กฎ 33): payout ของตัวเองจาก `GET /affiliate/me/payouts` — งวด, ยอด, สถานะ, วันที่จ่าย (ไม่มี reference ตาม Q14)
-// XP-9 (spec 12 กฎ 6, 14): การ์ดถอนจาก `GET /affiliate/me/withdrawable` เหนือตาราง + ป้ายสถานะไทยทุกค่า + fee/net ของแถว xendit
+// XP-9 (spec 12 กฎ 6, 14): การ์ดถอนจาก `GET /affiliate/me/withdrawable` เหนือตาราง + ป้ายสถานะไทยทุกค่า + fee/net ของแถว xendit (+ ภาษี — XP-N20)
 export default async function AffiliatePayoutsPage({ params, searchParams }: Props) {
   const { countryCode } = await params
   // KYC-6c2 (spec 13 กฎ 19): ไม่มี session → login; ข้อมูลผู้รับเงินไม่ครบ → หน้าโปรไฟล์
@@ -66,10 +66,27 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                 </td>
                 <td>
                   {convertToLocale({ amount: p.amount, currency_code: p.currency })}
-                  {p.method === "xendit" && (
+                  {/* XP-N20 (spec 12 กฎ 43f): ภาษีหัก ณ ที่จ่ายเมื่อมี snapshot (xendit และ manual ตั้งแต่ XP-N19) — ยอด − ภาษี − ค่าธรรมเนียม = เข้าบัญชี (ค่าจาก API)
+                      manual ไม่มีค่าธรรมเนียม; แถวก่อน XP-N19 ไม่มีภาษี (manual ไม่มีบรรทัดย่อยแบบเดิม) */}
+                  {(p.method === "xendit" || p.wht_amount != null) && (
                     <span className="block text-xs text-muted-foreground">
-                      ค่าธรรมเนียม <span data-testid="affiliate-payout-fee">{formatMoney(p.fee, p.currency)}</span>
-                      {" · "}เข้าบัญชี <span data-testid="affiliate-payout-net">{formatMoney(p.net_amount, p.currency)}</span>
+                      {[
+                        p.wht_amount != null && (
+                          <span key="wht">
+                            ภาษีหัก ณ ที่จ่าย <span data-testid="affiliate-payout-wht">{formatMoney(p.wht_amount, p.currency)}</span>
+                          </span>
+                        ),
+                        p.method === "xendit" && (
+                          <span key="fee">
+                            ค่าธรรมเนียม <span data-testid="affiliate-payout-fee">{formatMoney(p.fee, p.currency)}</span>
+                          </span>
+                        ),
+                        <span key="net">
+                          เข้าบัญชี <span data-testid="affiliate-payout-net">{formatMoney(p.net_amount, p.currency)}</span>
+                        </span>,
+                      ]
+                        .filter(Boolean)
+                        .flatMap((part, i) => (i ? [" · ", part] : [part]))}
                     </span>
                   )}
                 </td>
