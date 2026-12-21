@@ -525,7 +525,9 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
 19. Xendit payout (spec 12 กฎ 20, 21 — ข้ามได้ถ้ายังไม่เปิดถอนผ่าน Xendit: ไม่ตั้ง `XENDIT_SECRET_KEY`): XP-11 ผ่านแล้ว (`docs/evidence/affiliate-xendit/XP-11/REPORT.md` —
     รวมอายุ idempotency key ≥ 1 ชม.); ตั้ง env, webhook และค่าธรรมเนียมตามหัวข้อ "Xendit payout" (`check:go-live` ล้มเมื่อ key ไม่ขึ้นต้น `xnd_production_`, ขาด token,
     ตั้ง `XENDIT_API_BASE_URL` หรือยังไม่ตั้งค่าธรรมเนียม); แล้ว**โอนถอนจริง ฿500 1 รายการ**ด้วย live key: affiliate ทดสอบ (บัญชีของร้าน/ทีม) ขอถอน → Approve & transfer →
-    เงินเข้าบัญชีปลายทางจริง และ webhook ถึง (`v3_payout.*` ใน Xendit dashboard ตอบ 200, payout เป็น `paid` โดยไม่ต้องรอ job) — บันทึกผลโดยไม่ใส่เลขบัญชี
+    เงินเข้าบัญชีปลายทางจริง และ webhook ถึง (`v3_payout.*` ใน Xendit dashboard ตอบ 200, payout เป็น `paid` โดยไม่ต้องรอ job) — บันทึกผลโดยไม่ใส่เลขบัญชี;
+    แล้วตรวจ**ค่าธรรมเนียมของ Xendit** ที่หักจริงของรายการ ฿500 นี้จากใบแจ้งยอด/รายการเคลื่อนไหวของยอดคงเหลือใน Xendit dashboard (live) ว่าตรงกับราคาในสัญญา (spec 12 Q-XP-1)
+    — response/`GET` ของ v3 ไม่มี field ค่าธรรมเนียม จึงยืนยันใน test mode ไม่ได้ (owner 2026-12-21 เลื่อนมาตรวจข้อนี้); ไม่ตรงสัญญา → แจ้ง owner ก่อนเปิดถอนให้ affiliate
 20. ไฟล์บน R2 (spec 13 กฎ 17, ADR-052 — หัวข้อ "ไฟล์ (S3) และ CDN"): ตั้ง `S3_*` และ `KYC_S3_BUCKET` (bucket private คนละตัวกับ `S3_BUCKET`) บน server/worker แล้ว `check:go-live` ผ่าน
     (FAIL เมื่อไม่ตั้ง `S3_BUCKET`); ตรวจด้วยมือว่า bucket private เปิดจาก URL สาธารณะไม่ได้: R2 → bucket private → Settings แสดง r2.dev = Disabled และไม่มี Custom Domain;
     export สินค้าในหน้า admin → ลิงก์ดาวน์โหลดเป็น presigned URL ของ `r2.cloudflarestorage.com` (ไม่ขึ้นต้นด้วย `S3_FILE_URL`) และเปิดได้, ตัด query string (ลายเซ็น) ออกแล้วเปิดซ้ำ → ต้องได้ 400/403;

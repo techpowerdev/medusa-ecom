@@ -1,7 +1,7 @@
 # XP-11 — ทดสอบถอนเงินกับ Xendit test mode จริง (manual — owner + session หลัก)
 
 - spec: `docs/spec/12-affiliate-xendit-payout.md` แถว XP-11 + กฎ 21 (ประตูก่อน merge `feature/xendit-payout` → develop), กฎ 40 (ชื่อ/ที่อยู่จาก profile ที่ verified),
-  กฎ 42 (บัญชีปลายทางอยู่ใน `AffiliatePayeeProfile`), หัวข้อ "ผลค้นคว้า" (1)–(8); `docs/spec/13-affiliate-payee-profile.md` (ประตู XP-11 รอบใหม่)
+  กฎ 42 (บัญชีปลายทางอยู่ใน `AffiliatePayeeProfile`), หัวข้อ "ผลค้นคว้า" (1)–(9); `docs/spec/13-affiliate-payee-profile.md` (ประตู XP-11 รอบใหม่)
 - ผลรวม: **ผ่าน 2026-12-21** (รอบใหม่หลัง KYC) — รอบ 1 (2026-12-20) ไม่ผ่านเพราะ Xendit บังคับที่อยู่ผู้รับ จึงเกิด spec 13
 - Xendit: **test mode** (key test ของ owner สิทธิ์ Money-out write เท่านั้น อ่านจาก env — ไม่มีเงินจริงเคลื่อน) · `POST /v3/payouts` `api-version: 2025-09-01`
 - ไม่มี screenshot: ทดสอบผ่าน API (route admin/portal ของเรา + Xendit) ผลดิบอยู่ใน scratchpad ของ session หลัก (ไม่ commit — มี id ภายใน)
@@ -21,8 +21,8 @@
 | รหัสธนาคาร (`channel_code`) — กฎ 36 | pass (แก้แล้วใน XP-N13) | `GET /payouts_channels?currency=THB` → 200, 32 channel; รหัสเดิมผิด 4 ตัว (`TH_KBANK`→`TH_KKB`, `TH_BAAC`→`TH_BAA`, `TH_KKP`→`TH_KNB`, `TH_IBANK`→`TH_IBT`) |
 | เพดานต่อรายการของ v2 — กฎ 37 | pass (แก้แล้วใน XP-N14) | `amount_limits.maximum` ธนาคาร 700,000 (`TH_PROMPTPAY` 2,000,000 — ปลายทางนี้ตัดแล้วตามกฎ 41); รอบใหม่ quote `maximum_net` = 700000 |
 | PromptPay routing (ประวัติ — ตัดแล้วตามกฎ 41) | n/a | probe: `routing_value_1: "TH_PROMPTPAY"` → 400 (ต้องเป็นตัวเลขที่เท่ากับ `account_number`); รอบ 1 ผ่านระบบ 2 กรณี PromptPay → 400 (compensate ถูก คง `requested`) |
-| ค่าธรรมเนียมจริงของ Xendit ต่อรายการ | **ยังไม่ยืนยัน** | response และ `GET` ของ v3 ไม่มี field ค่าธรรมเนียม — ต้องดูในสัญญา/ใบแจ้งยอดของบัญชี live (ข้อสังเกต 2) |
-| เพดานของ v3 เท่ากับ v2 + ผลของยอดเกินเพดาน (400 `INVALID_VALUE_ERROR` หรือ `FAILED` + `DESTINATION_MAXIMUM_LIMIT`) — กฎ 37g | **ยังไม่ได้ทดสอบ** | ไม่มีการยิงยอด > 700,000 ในทั้งสองรอบ; โค้ดรองรับทั้งสองแบบแล้ว (400 = ถาวร กฎ 11; `FAILED` → `failed` กฎ 14) และ portal/approve กันยอดเกิน 700,000 ไว้ก่อนถึง Xendit (ข้อสังเกต 3) |
+| ค่าธรรมเนียมจริงของ Xendit ต่อรายการ | **เลื่อนไป go-live (owner 2026-12-21)** | response และ `GET` ของ v3 ไม่มี field ค่าธรรมเนียม ยืนยันใน test mode ไม่ได้ → ตรวจจากใบแจ้งยอดของรายการ ฿500 เทียบราคาในสัญญา (Q-XP-1) ที่ `production.md` go-live ข้อ 19 (ข้อสังเกต 2) |
+| เพดานของ v3 เท่ากับ v2 + ผลของยอดเกินเพดาน (400 `INVALID_VALUE_ERROR` หรือ `FAILED` + `DESTINATION_MAXIMUM_LIMIT`) — กฎ 37g | pass | probe 2026-12-21 (SWIFT `SICOTHBK`): ฿700,000.00 → 200 `ACCEPTED` (`po-7723e253-3df9-4844-a418-642b0fc3e2ae`); ฿700,000.01 → **400 `INVALID_VALUE_ERROR` แบบ sync** (ไม่ใช่ `FAILED`) ข้อความเดียวกับ mock → โค้ดถือ 400 เป็นถาวร (กฎ 11) อยู่แล้ว |
 
 ## รายละเอียด
 
@@ -43,12 +43,19 @@
 3. affiliate ขอถอน → admin `POST /admin/affiliate/payouts/:id/approve` → 200 `{ status: "processing", xendit_status: "ACCEPTED" }` (2026-12-21T08:02:34Z)
 4. Xendit ส่ง webhook v3 → `POST /hooks/xendit/payout` 200 → payout `paid` / `SUCCEEDED` ที่ 08:03:52Z (~1 นาที 18 วินาทีหลัง approve)
 
+### เพดานของ v3 (2026-12-21) — ผ่าน
+- session หลัก probe `POST /v3/payouts` ตรง (test mode, `api-version: 2025-09-01`, ธนาคาร `routing_type_1: "SWIFT"` `SICOTHBK`, ที่อยู่ครบ)
+1. `destination_amount` 70000000 (฿700,000.00 = เพดานพอดี) → 200 `ACCEPTED` `po-7723e253-3df9-4844-a418-642b0fc3e2ae`
+2. `destination_amount` 70000001 (฿700,000.01) → **400** `{ error_code: "INVALID_VALUE_ERROR", message: "The transfer amount requested is higher than the prescribed maximum for the region. Amend the transfer amount before retrying.", errors: null }` แบบ sync — ไม่ได้รับเป็น payout แล้วค่อย `FAILED` + `DESTINATION_MAXIMUM_LIMIT`
+3. สรุป: เพดาน v3 = v2 (ธนาคาร 700,000); `tools/xendit-mock` ตอบแบบเดียวกัน (status, `error_code`, ข้อความ); โค้ดถือ HTTP 400 เป็นถาวร (`PERMANENT_STATUSES` ใน `modules/xendit-payout/service.ts` — กฎ 11) จึงไม่ต้องแก้โค้ด และ portal/approve กันยอดเกินไว้ก่อนถึง Xendit อยู่แล้ว (กฎ 37 c–d)
+
 ## Defect
 ไม่พบในรอบใหม่ (ความต่างจาก mock ที่พบในรอบ 1 แก้แล้วใน XP-N13, XP-N14, XP-N16..N18 และ spec 13)
 
 ## ข้อสังเกต
 1. **dev watcher restart (follow-up KYC-N2)**: `medusa develop` restart server ทุกครั้งที่ `file-local` เขียนไฟล์ลง `apps/backend/private-uploads/` (`private_upload_dir` ของ KYC-4c อยู่ใต้ `apps/backend`) → อัปเอกสารใน dev ได้ `ECONNRESET` กลาง request; รอบใหม่จึงรันจาก build (`medusa start`) — กระทบเฉพาะ dev ไม่กระทบ prod (R2)
-2. ค่าธรรมเนียม ฿15 ในรายงานนี้คือค่าธรรมเนียมถอนของร้าน (`affiliate_setting.withdrawal_fee`) ไม่ใช่ของ Xendit — ของ Xendit ยังไม่ยืนยัน (ไม่มีใน response)
-3. ยอดเกินเพดานกับ Xendit จริงยังไม่ได้ทดสอบ — owner ตัดสินว่าจะทดสอบใน test mode ก่อน go-live หรือยอมรับตามที่โค้ดรองรับทั้งสองแบบแล้ว
+2. ค่าธรรมเนียม ฿15 ในรายงานนี้คือค่าธรรมเนียมถอนของร้าน (`affiliate_setting.withdrawal_fee`) ไม่ใช่ของ Xendit — ของ Xendit ไม่มีใน response จึงยืนยันใน test mode ไม่ได้; **owner 2026-12-21 เลื่อนไปตรวจตอน go-live** (`production.md` go-live ข้อ 19 ผูกกับราคาในสัญญาของ Q-XP-1)
+3. ยอดเกินเพดานทดสอบแล้ว 2026-12-21 (หัวข้อ "เพดานของ v3") — sync 400 `INVALID_VALUE_ERROR`; ทาง `FAILED` → `failed` (กฎ 14) ยังคงไว้เผื่อ Xendit เปลี่ยนพฤติกรรม
 4. ETA การโอนใน test mode ~1–3 นาที (`production.md` เขียน ~15 นาทีตามเอกสาร Xendit — live อาจต่าง); จำนวนครั้ง retry ของ webhook (6 ครั้ง/24 ชม.) ไม่ได้ทดสอบ
 5. หลังจบ: owner ลบ DNS record/named tunnel และ webhook URL ทดสอบใน Xendit dashboard
+6. XP-11 ใช้บัญชี test mode ของ owner — ส่วน live ของ Q-XP-1 (บัญชี live + ราคาค่าธรรมเนียมในสัญญา) ยังค้างจนถึง go-live
