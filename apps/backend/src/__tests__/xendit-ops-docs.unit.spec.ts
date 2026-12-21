@@ -1,6 +1,6 @@
 // XP-10 (docs/spec/12-affiliate-xendit-payout.md AC-389; กฎ 15, 16, 20, 21, 22; ADR-050): เอกสาร ops ของ Xendit payout
 // ใน docs/ops/production.md — ค่าที่เอกสารอ้าง (ชื่อ env, label ของ admin, เหตุของ alert, เพดานส่งซ้ำ) อ่านจากโค้ดจริงเพื่อไม่ให้เอกสารเพี้ยนจากโค้ด
-import { readFileSync } from "fs"
+import { readdirSync, readFileSync } from "fs"
 import path from "path"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { goLiveFailures } from "../scripts/check-go-live"
@@ -111,12 +111,14 @@ describe("AC-389 ขั้นตั้งค่าธรรมเนียมแ
     }
   })
 
-  // XP-N18 (spec 12 กฎ 41d): drawer ไม่มี Account type แล้ว — บัญชีธนาคารอย่างเดียว เอกสารไม่พูดถึง PromptPay ในขั้นนี้
-  it("อนุมัติ: ข้อมูลรับเงิน (bank) แล้ว Approve & transfer / Reject", () => {
+  // XP-N18 (spec 12 กฎ 41d): บัญชีธนาคารอย่างเดียว เอกสารไม่พูดถึง PromptPay ในขั้นนี้
+  // spec 13 AC-433 (KYC-10a, กฎ 22): แอดมินไม่มีเมนูแก้ข้อมูลรับเงินแล้ว — ก่อนอนุมัติตรวจ "Payee profile" แล้ว Verify (ไม่ใช่แก้ Payout info)
+  it("อนุมัติ: ข้อมูลผู้รับเงิน (Payee profile → Verify) แล้ว Approve & transfer / Reject", () => {
     expect(approve).not.toMatch(/Account type|PromptPay|พร้อมเพย์/)
+    expect(approve).not.toMatch(/Payout info|Bank \(for Xendit transfers\)/)
     for (const word of [
-      i18n.affiliates.actions.payoutInfo,
-      i18n.payoutInfo.fields.bank_code,
+      i18n.affiliates.actions.payee,
+      i18n.payee.actions.verify,
       i18n.payouts.approve,
       i18n.payouts.reject,
       "`XENDIT_PAYOUT_REJECTED`",
@@ -622,6 +624,174 @@ describe("AC-426 webhook ของ Xendit ต้องเป็นโดเม�
     const line = dashboard.split(/\r?\n/).find((l) => l.includes("trycloudflare")) ?? ""
     for (const word of ["ngrok", "named tunnel", "test mode"]) {
       expect(has(line, word)).toBe(yes(word))
+    }
+  })
+})
+
+// KYC-N3 (docs/spec/13-affiliate-payee-profile.md AC-447; review #928; ADR-052 ภาคผนวก 2026-12-21): server action ของ Next POST ไปที่ URL ของหน้า
+// → reverse proxy หน้า storefront ต้องยกเว้นเพดาน 1 MB ให้ "หน้าที่อัปเอกสาร" แบบ path ตรงตัว — รายการหน้าอ่านจากโค้ด storefront (import closure ของ page.tsx)
+describe("AC-447 เพดาน body ของ storefront: หน้าที่อัปเอกสารผ่าน server action (KYC-N3)", () => {
+  const storefrontSrc = path.join(repoRoot, "apps/storefront/src")
+  const appRoot = path.join(storefrontSrc, "app/[countryCode]")
+  const UPLOAD_ACTION = "uploadAffiliatePayeeDocument"
+  const aliases: [string, string][] = [
+    ["@lib/", "lib/"],
+    ["@modules/", "modules/"],
+    ["@pages/", "pages/"],
+    ["@/", ""],
+  ]
+
+  const sourceFiles = (readdirSync(storefrontSrc, { recursive: true }) as string[])
+    .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.(test|spec)\.tsx?$/.test(f))
+    .map((f) => path.join(storefrontSrc, f))
+
+  function resolveImport(from: string, spec: string): string | null {
+    const alias = aliases.find(([prefix]) => spec.startsWith(prefix))
+    const base = alias
+      ? path.join(storefrontSrc, alias[1] + spec.slice(alias[0].length))
+      : spec.startsWith(".")
+        ? path.resolve(path.dirname(from), spec)
+        : null
+    if (!base) {
+      return null
+    }
+    for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")]) {
+      if (sourceFiles.includes(candidate)) {
+        return candidate
+      }
+    }
+    return null
+  }
+
+  function closure(entry: string): Set<string> {
+    const seen = new Set<string>()
+    const queue = [entry]
+    while (queue.length) {
+      const file = queue.pop()!
+      if (seen.has(file)) {
+        continue
+      }
+      seen.add(file)
+      const source = readFileSync(file, "utf8")
+      for (const m of source.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)["']([^"']+)["']/g)) {
+        const next = resolveImport(file, m[1])
+        if (next) {
+          queue.push(next)
+        }
+      }
+    }
+    return seen
+  }
+
+  /** `app/[countryCode]/(main)/affiliate/line/complete/page.tsx` → `/affiliate/line/complete` (ตัด route group/parallel slot) */
+  const routeOf = (page: string) =>
+    "/" +
+    path
+      .relative(appRoot, path.dirname(page))
+      .split(path.sep)
+      .filter((s) => s && !/^\(.*\)$/.test(s) && !s.startsWith("@"))
+      .join("/")
+
+  const pages = sourceFiles.filter((f) => f.startsWith(appRoot + path.sep) && /[\\/]page\.tsx?$/.test(f))
+  const callers = sourceFiles.filter((f) => {
+    const source = readFileSync(f, "utf8")
+    return source.includes(UPLOAD_ACTION) && !source.includes(`export async function ${UPLOAD_ACTION}`)
+  })
+  const uploadRoutes = pages
+    .filter((page) => callers.some((caller) => closure(page).has(caller)))
+    .map(routeOf)
+    .sort()
+  const otherRoutes = pages.map(routeOf).filter((r) => !uploadRoutes.includes(r))
+  /** แทน dynamic segment ด้วยค่าตัวอย่าง — `[handle]` → `x`, `[[...path]]` → `x` */
+  const sample = (route: string) => route.replace(/\[\[?\.{0,3}[^\]]+\]\]?/g, "x")
+
+  const proxy = section(doc, "Reverse proxy และ Cloudflare (spec 13)")
+  const storefrontNginx =
+    [...proxy.matchAll(/```nginx\n([\s\S]*?)```/g)].map((m) => m[1]).find((block) => block.includes("storefront")) ?? ""
+  // `~` = สนตัวพิมพ์ (review #936 nit 1: `~*` ทำให้ `/th/affiliate/PROFILE` ได้ข้อยกเว้น) — regex ของ nginx (PCRE) ใช้กับ RegExp ของ JS ได้ตรงตัว
+  const exception = storefrontNginx.match(/location ~ (\S+) \{ client_max_body_size (\d+)m;/)
+  const exceptionRegex = exception ? new RegExp(exception[1]) : /$^/
+
+  it("อ่านหน้าที่อัปเอกสารจากโค้ดได้ (หน้าสมัคร/สมัครด้วย LINE/โปรไฟล์) — ถ้า 0 = วิธีอ่านโค้ดพัง", () => {
+    expect(callers.length).toBeGreaterThan(0)
+    expect(uploadRoutes.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it("ตัวอย่าง nginx ของ storefront: 1 MB ทุก path + ข้อยกเว้น regex ตรงตัวเฉพาะหน้าที่อัปเอกสาร", () => {
+    expect(storefrontNginx).toContain("client_max_body_size 1m;")
+    expect(storefrontNginx).not.toContain("location ~*")
+    expect(exceptionRegex.test("/th/affiliate/PROFILE")).toBe(false)
+    expect(exception).not.toBeNull()
+    expect(exception![1].startsWith("^")).toBe(true)
+    expect(exception![1].endsWith("$")).toBe(true)
+    for (const route of uploadRoutes) {
+      for (const url of [`/th${route}`, `/TH${route}`]) {
+        expect(`${url}: ${exceptionRegex.test(url)}`).toBe(`${url}: true`)
+      }
+      // path ตรงตัว: path ย่อย/ไม่มี countryCode ไม่ได้ข้อยกเว้น
+      for (const url of [`/th${route}/x`, route, `/th${route}x`, `/th${route.toUpperCase()}`]) {
+        expect(`${url}: ${exceptionRegex.test(url)}`).toBe(`${url}: false`)
+      }
+    }
+    // หน้าอื่นทั้งหมดของ storefront (รวมหน้าอื่นของ portal) ยังเพดาน 1 MB
+    expect(otherRoutes.length).toBeGreaterThan(0)
+    for (const route of otherRoutes) {
+      const url = `/th${sample(route)}`.replace(/\/$/, "")
+      expect(`${url}: ${exceptionRegex.test(url)}`).toBe(`${url}: false`)
+    }
+  })
+
+  it("เพดานของข้อยกเว้นเท่ากับ serverActions.bodySizeLimit ของ next.config (และ proxyClientMaxBodySize)", () => {
+    const nextConfig = read("apps/storefront/next.config.js")
+    const limit = nextConfig.match(/bodySizeLimit:\s*"(\d+)mb"/)?.[1]
+    expect(limit).toBeDefined()
+    expect(nextConfig).toContain(`proxyClientMaxBodySize: "${limit}mb"`)
+    expect(exception?.[2]).toBe(limit)
+    const line = proxy.split(/\r?\n/).find((l) => l.includes("`/<countryCode>/affiliate/register`")) ?? ""
+    expect(line).toContain(`${limit} MB`)
+    expect(line).toContain("1 MB")
+    for (const route of uploadRoutes) {
+      expect(has(line, `\`/<countryCode>${route}\``)).toBe(yes(`\`/<countryCode>${route}\``))
+    }
+  })
+
+  it("อธิบายว่า server action POST ไปที่ URL ของหน้า และ body เป็น multipart ไฟล์ดิบ (base64 เฉพาะขาไป backend)", () => {
+    for (const word of ["`Next-Action`", "multipart/form-data", "10,485,760", "base64", "`/affiliate/me/payee/documents/<kind>`"]) {
+      expect(has(proxy, word)).toBe(yes(word))
+    }
+  })
+
+  it("go-live ข้อ reverse proxy ยิง 2 MB ไปทุกหน้าที่อัปเอกสารต้องไม่ได้ 413 และหน้าอื่นของ portal ได้ 413", () => {
+    const items = section(doc, "Go-live checklist").split(/\r?\n(?=\d+\. )/)
+    const item = items.find((i) => i.includes("`/affiliate/me/payee/documents/*`")) ?? ""
+    expect(item.startsWith("21. ")).toBe(true)
+    for (const route of uploadRoutes) {
+      expect(has(item, `/th${route}`)).toBe(yes(`/th${route}`))
+    }
+    expect(item).toMatch(/2 MB[^\n]*`\/th\/affiliate\/profile`[^\n]*ไม่ได้ 413/)
+    expect(item).toMatch(/`\/th\/affiliate\/programs` → 413/)
+  })
+
+  it("go-live ข้ออัปเอกสารจริง: ภาพสังเคราะห์เท่านั้น + ขั้นล้าง (Suspend + ลบ object ใน bucket private) — review #936 nit 2", () => {
+    const items = section(doc, "Go-live checklist").split(/\r?\n(?=\d+\. )/)
+    const item = items.find((i) => i.includes("`/affiliate/me/payee/documents/*`")) ?? ""
+    for (const word of ["ภาพทดสอบสังเคราะห์เท่านั้น", "ไม่กด Verify", "Suspend", "`KYC_S3_BUCKET`", "`private/affiliate-kyc-<affiliate_id>-`", "ไม่ให้ไฟล์ค้างใน bucket private"]) {
+      expect(has(item, word)).toBe(yes(word))
+    }
+    // key ที่บอกในเอกสารต้องตรงกับชื่อไฟล์ที่ workflow สร้าง + prefix private ของ provider
+    const workflow = read("apps/backend/src/workflows/affiliate/payee-document.ts")
+    expect(workflow).toContain("filename: `affiliate-kyc-${input.affiliate_id}-${doc.kind}.${doc.ext}`")
+    expect(read("apps/backend/src/modules/r2-file/service.ts")).toContain('const PRIVATE_PREFIX = "private/"')
+  })
+
+  it("ADR-052 ภาคผนวก 2026-12-21 (KYC-N3) — ไม่แก้เนื้อเดิม", () => {
+    const adr = read("docs/decisions/ADR-052-affiliate-kyc-documents-storage.md")
+    const title = "## ภาคผนวก (2026-12-21, KYC-N3 review #928)"
+    expect(adr).toContain(title)
+    expect(adr.indexOf(title)).toBeGreaterThan(adr.indexOf("## ภาคผนวก (2026-12-20, KYC-8 review #910)"))
+    const appendix = adr.slice(adr.indexOf(title))
+    for (const word of ["server action", "11 MB", "413", ...uploadRoutes.map((r) => `\`/<countryCode>${r}\``)]) {
+      expect(has(appendix, word)).toBe(yes(word))
     }
   })
 })

@@ -70,13 +70,14 @@ test("AC-13: menuitem Approve กดซ้ำระหว่างรอ respons
   const row = page.getByRole("row").filter({ hasText: pending.code })
   const status = row.getByTestId("affiliate-status")
 
-  await step("เปิดแท็บ Affiliates → เมนูของแถว pending มี Approve และ Payout info", async () => {
+  await step("เปิดแท็บ Affiliates → เมนูของแถว pending มี Approve และ Payee profile (ไม่มี Payout info — spec 13 AC-433)", async () => {
     await loginAdmin(page)
     await page.goto(`${BACKEND_URL}/app/affiliate`)
     await page.getByTestId("affiliate-admin-tab-affiliates").click()
     await expect(status).toHaveText("pending", { timeout: 30_000 })
     await expect(await rowAction(row, "affiliate-row-actions", "Approve")).toBeEnabled()
-    await expect(page.getByRole("menuitem", { name: "Payout info" })).toBeVisible()
+    await expect(page.getByRole("menuitem", { name: "Payee profile" })).toBeVisible()
+    await expect(page.getByRole("menuitem", { name: "Payout info" })).toHaveCount(0)
     await evidence("01-affiliate-row-menu")
     await closeRowMenu(page)
   })

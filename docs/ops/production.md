@@ -102,8 +102,20 @@ Medusa parse body ของ route อัปโหลดเอกสาร (ร�
     location = /admin/uploads { client_max_body_size 10m; proxy_pass http://medusa_server; }
   }
   ```
-- หน้า storefront: เพดาน 1 MB ทุก path ยกเว้นหน้าสมัคร `/<countryCode>/affiliate/register` และหน้าโปรไฟล์ `/<countryCode>/affiliate/profile` ของ portal (11 MB) — server action ของ Next POST ไปที่ path ของหน้า
-  และ `next.config` ตั้งเพดาน server action 11 MB ซึ่งมีผลกับทุก action
+- หน้า storefront: เพดาน 1 MB ทุก path ยกเว้นหน้าที่อัปเอกสารผ่าน server action **path ตรงตัว** (11 MB = `serverActions.bodySizeLimit` ของ `next.config`): หน้าสมัคร `/<countryCode>/affiliate/register`, หน้าสมัครด้วย LINE `/<countryCode>/affiliate/line/complete` (ทั้งสองอัปหลังสมัครสำเร็จ — มี JS เท่านั้น) และหน้าโปรไฟล์ `/<countryCode>/affiliate/profile` (ฟอร์มละไฟล์ ทั้งแบบมี JS และไม่มี JS) ของ portal (KYC-N3 — ADR-052 ภาคผนวก 2026-12-21; ขาดข้อยกเว้น = อัปเอกสารได้ 413 จาก proxy ทุกคน)
+  - server action ของ Next 16 **ไม่มี path แยก**: มี JS → `fetch` POST ไปที่ URL ของหน้าที่เปิดอยู่พร้อม header `Next-Action`; ไม่มี JS → `<form>` ที่ React render ไม่มี attribute `action` จึง POST ไปที่ URL เดิม
+    → ยกเว้นได้เฉพาะ path ของหน้า (query string เช่น `?return_to=` ไม่มีผลกับ `location` ของ nginx)
+  - body = `multipart/form-data` ไฟล์ดิบหนึ่งไฟล์ ≤ 10,485,760 ไบต์ (มี JS ตรวจขนาดก่อนส่ง) + field ของ action (`kind`, id ของ action, state) ไม่กี่ร้อยไบต์ — **ไม่ใช่ base64**;
+    server ของ storefront แปลงเป็น base64 (~14 MB) แล้วส่งต่อไป `/affiliate/me/payee/documents/<kind>` ของ backend (ข้อยกเว้น 14 MB ข้างบน เมื่อ `MEDUSA_BACKEND_URL` ผ่าน proxy นี้)
+  - ไม่เปิด `/<countryCode>/affiliate/*` ทั้งหมดหรือทั้ง storefront: เพดาน 11 MB ของ `next.config` มีผลกับทุก action จึงให้ proxy เป็นด่านที่จำกัดหน้าอื่น — เพิ่มหน้าที่อัปเอกสารใหม่ต้องเพิ่มใน regex นี้ด้วย (static test อ่านรายการหน้าจากโค้ด)
+  - ตัวอย่าง nginx ของ storefront (`~` = regex สนตัวพิมพ์ — `[A-Za-z]{2}` เพราะ middleware รับ countryCode ตัวใหญ่ได้ ส่วนที่เหลือต้องตรงตัวพิมพ์ (`/th/affiliate/PROFILE` ไม่ได้ข้อยกเว้น); `^…$` = ตรงตัว ไม่รวม path ย่อย):
+  ```nginx
+  server {
+    client_max_body_size 1m;
+    location / { proxy_pass http://storefront_server; }
+    location ~ ^/[A-Za-z]{2}/affiliate/(register|profile|line/complete)$ { client_max_body_size 11m; proxy_pass http://storefront_server; }
+  }
+  ```
 - เพดานจริงของไฟล์ตัดสินที่ backend (10,485,760 ไบต์หลัง decode); proxy ที่ตัด body ตอบ 413 ก่อนถึงแอป
 
 ### cache ของ `/_next/static` (ADR-053)
@@ -369,16 +381,16 @@ UPDATE affiliate_setting SET withdrawal_fee = 15, raw_withdrawal_fee = '{"value"
 (UPDATE ไม่สร้างแถว) — payout ที่ขอแล้วยังใช้ค่าที่ snapshot ไว้เหมือนทางปกติ
 
 ### อนุมัติ/ปฏิเสธคำขอถอน
-ก่อนมีคำขอ: affiliate ต้องมีข้อมูลรับเงินที่พร้อมโอน — admin → Affiliate → แท็บ Affiliates → แถวของ affiliate → Payout info → เลือก
-Bank (for Xendit transfers) + เลขบัญชี 10–12 หลัก + ชื่อบัญชี (กฎ 7 — บัญชีธนาคารอย่างเดียว, กฎ 41);
-ข้อมูลเดิมที่ไม่มีธนาคารสำหรับ Xendit = ไม่พร้อม (portal บอกให้ติดต่อร้าน — ทาง manual ยังใช้ได้)
+ก่อนมีคำขอ: affiliate ต้องมีข้อมูลผู้รับเงินที่ครบและผ่านการตรวจ — affiliate กรอกเอง (ชื่อ, เลขผู้เสียภาษี, ที่อยู่, บัญชีธนาคาร + เอกสาร) ที่หน้าโปรไฟล์ของ portal
+แล้ว admin → Affiliate → แท็บ Affiliates → แถวของ affiliate → Payee profile → ตรวจกับเอกสาร → Verify (spec 13 กฎ 20; บัญชีธนาคารอย่างเดียว — spec 12 กฎ 41);
+แอดมินแก้ข้อมูลรับเงินเองไม่ได้ (spec 13 กฎ 22) — ข้อมูลผิดให้ Reject พร้อมเหตุผลให้ affiliate แก้แล้วส่งตรวจใหม่
 1. admin → Affiliate → แท็บ Payouts → แถวสถานะ `requested` → เมนูของแถว → "Approve & transfer" → prompt แสดงยอดสุทธิ + ปลายทางแบบ mask (4 ตัวท้าย) → ยืนยัน
    - สำเร็จ = payout `processing` (ส่งคำสั่งโอนแล้ว) → webhook เปลี่ยนเป็น `paid` เองทันทีที่ Xendit แจ้งผล (ETA การโอนของ Xendit ~15 นาที — ยืนยันใน XP-11);
      webhook หาย → job สำรอง `xendit-payout-reconcile` ตามให้ในรอบถัดไป (ทุก 15 นาที แตะเฉพาะรายการที่ไม่ขยับเกิน 10 นาที); แถว `processing`/`failed`/`rejected`/`reversed` ไม่มี Mark paid/Cancel
    - ได้ error `XENDIT_PAYOUT_REJECTED` (Xendit ปฏิเสธถาวร 400/401/403/404 พร้อม `error_code`) = payout กลับเป็น `requested` ไม่มีการโอน:
-     401/403 = key ผิด/ไม่มีสิทธิ์ `MONEY-OUT` → แก้ env แล้วอนุมัติใหม่; 400/404 = ข้อมูลปลายทางไม่ผ่าน → **Reject** แล้วให้ affiliate ขอใหม่หลังแก้ Payout info
+     401/403 = key ผิด/ไม่มีสิทธิ์ `MONEY-OUT` → แก้ env แล้วอนุมัติใหม่; 400/404 = ข้อมูลปลายทางไม่ผ่าน → **Reject** แล้วให้ affiliate ขอใหม่หลังแก้ข้อมูลผู้รับเงิน (และแอดมิน Verify ใหม่)
      (ปลายทางของ payout ถูก snapshot ตอนอนุมัติครั้งแรกและไม่เปลี่ยนอีก — กฎ 8 — อนุมัติซ้ำจึงส่งปลายทางเดิม)
-   - `AFFILIATE_NOT_ACTIVE` = affiliate ถูกระงับหลังขอถอน → Reject; `AFFILIATE_PAYOUT_INFO_REQUIRED` = ข้อมูลรับเงินไม่พร้อม → แก้ Payout info ก่อนอนุมัติ
+   - `AFFILIATE_NOT_ACTIVE` = affiliate ถูกระงับหลังขอถอน → Reject; `AFFILIATE_PAYOUT_INFO_REQUIRED` = ข้อมูลผู้รับเงินไม่ครบหรือยังไม่ verified → ให้ affiliate กรอกให้ครบ แล้วตรวจ (Payee profile → Verify) ก่อนอนุมัติ
    - timeout/5xx/429 ตอนอนุมัติ = ผลไม่แน่ชัด: payout คง `processing` แบบยังไม่มี id ของ Xendit → job ส่งคำสั่งเดิมซ้ำ (idempotency key = payout id) ภายใน 1 ชม. หลังอนุมัติ
 2. ไม่อนุมัติ → "Reject" (ใส่เหตุผลได้) → payout `rejected` entry คืนให้ affiliate ขอถอนใหม่ได้ทันที
 - อนุมัติผ่าน API (`POST /admin/affiliate/payouts/<payout_id>/approve`) ให้ใช้ token ของแอดมินที่ login (`approved_by` = id ของผู้ใช้); ยิงด้วย secret API key จะได้ id ของ API key แทน (review #854)
@@ -520,7 +532,14 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
     `<S3_FILE_URL>/private/<key เดียวกัน>` → ต้องได้ 404; import CSV สินค้า 1 ไฟล์ผ่าน (CORS ของ bucket private ถูก); อัปรูปสินค้า → URL ขึ้นต้นด้วย `S3_FILE_URL` และเปิดได้
 21. reverse proxy (หัวข้อ "Reverse proxy และ Cloudflare (spec 13)"): POST body 2 MB ไป path อื่นของ backend → 413; ไป `/affiliate/me/payee/documents/*` และ `POST /admin/uploads` ไม่ถูกตัดที่ proxy (ไม่มี auth → ได้ 401 — ไม่ใช่ 413);
     POST body 2 MB ไป `/admin/uploads/presigned-urls` → 413 (ข้อยกเว้นเป็น path ตรงตัวเท่านั้น);
-    POST body 2 MB ไปหน้าอื่นของ storefront → 413 แต่หน้าสมัคร/โปรไฟล์ของ portal ไม่ถูกตัด; `/_next/static/*` ไม่ถูกทับ: `curl -sI https://<storefront>/_next/static/chunks/<ไฟล์ใดก็ได้>.js` → `Cache-Control: public, max-age=31536000, immutable`
+    POST body 2 MB ไปหน้าอื่นของ storefront เช่น `/th/affiliate/programs` → 413; POST body 2 MB ไป `/th/affiliate/profile`, `/th/affiliate/register` และ `/th/affiliate/line/complete` ต้องไม่ได้ 413 จาก proxy
+    (`head -c 2097152 /dev/zero | curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/octet-stream' --data-binary @- https://<storefront>/th/affiliate/profile` — status ใดก็ได้ที่ไม่ใช่ 413)
+    และ `/th/affiliate/profile/x`, `/th/affiliate/PROFILE` → 413 (ข้อยกเว้นเป็น path ตรงตัว);
+    แล้วอัปเอกสารผ่านหน้าโปรไฟล์จริงขนาด ~5 MB ด้วย**ภาพทดสอบสังเคราะห์เท่านั้น** (ห้ามใช้บัตรประชาชน/สมุดบัญชีจริงของใคร — เช่น `magick -size 1500x1100 xc: +noise Random kyc-n3-synthetic.png` ได้ PNG ~5 MB; ตรวจ `ls -l` ว่า 2–10 MB)
+    กับ affiliate ทดสอบที่สร้างเฉพาะข้อนี้ (ไม่ใช่ตัวของข้อ 19, บันทึกข้อมูลผู้รับเงินแล้ว, **ไม่กด Verify**) → ขึ้น "อัปโหลดแล้วเมื่อ …" ทั้งสองช่อง;
+    **ล้างหลังตรวจ** (ระบบไม่มี API ลบ affiliate/เอกสาร — ไม่ให้ไฟล์ค้างใน bucket private ของ production): (ก) admin → Affiliates → affiliate ทดสอบ → Suspend (จดค่า affiliate id ไว้)
+    (ข) Cloudflare R2 → bucket `KYC_S3_BUCKET` → Objects → ค้น prefix `private/affiliate-kyc-<affiliate_id>-` → ลบทุก object ที่ขึ้นมา (key = `private/affiliate-kyc-<affiliate_id>-<kind>-<ulid>.<ext>`)
+    (ค) ค้น prefix เดิมซ้ำต้องไม่เหลือ object และลบไฟล์ภาพสังเคราะห์ในเครื่อง — แถว profile ของ affiliate ทดสอบยังอ้าง file id เดิม (เปิดเอกสารใน admin ได้ error) ซึ่งยอมรับได้เพราะถูก Suspend แล้ว; `/_next/static/*` ไม่ถูกทับ: `curl -sI https://<storefront>/_next/static/chunks/<ไฟล์ใดก็ได้>.js` → `Cache-Control: public, max-age=31536000, immutable`
 22. storefront รับ request ผ่าน Cloudflare เท่านั้น (spec 13 กฎ 16 — `CF-Connecting-IP`): DNS ของโดเมนหน้าร้านเป็น Proxied และยิงตรงที่ origin ไม่ได้ —
     `curl --resolve <โดเมนหน้าร้าน>:443:<IP ของ origin> -H "CF-Connecting-IP: 203.0.113.9" https://<โดเมนหน้าร้าน>/th` ต้อง timeout/ถูกปฏิเสธ (Tunnel: origin ไม่มี port สาธารณะ; allowlist: IP ที่ไม่ใช่ Cloudflare ถูก firewall ตัด)
 

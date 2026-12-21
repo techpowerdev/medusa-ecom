@@ -101,3 +101,13 @@
   เหตุผล: route นี้ authorize ของ admin ก่อน แล้ว multer จึงอ่าน body (ต่างจาก route อัปโหลดเอกสารที่ body ถูก parse ก่อน authenticate) — request ที่ไม่มี session ของแอดมินถูกปฏิเสธก่อนอ่าน body
 - **ไม่ใช่** `/admin/uploads/*`: `/admin/uploads/presigned-urls` (import CSV ขอ URL — JSON เล็ก) และ path ย่อยอื่นยังเพดาน 1 MB
 - ตัวอย่าง config (nginx `location = /admin/uploads`) และข้อตรวจ go-live อยู่ใน `production.md` หัวข้อ "Reverse proxy และ Cloudflare (spec 13)" (KYC-8)
+
+## ภาคผนวก (2026-12-21, KYC-N3 review #928) — ข้อยกเว้นเพดาน body ของหน้า storefront ที่อัปเอกสาร
+- D2 + `production.md` (KYC-8) ให้ reverse proxy หน้า storefront จำกัด 1 MB ยกเว้นหน้าสมัคร/โปรไฟล์ แต่ไม่มีตัวอย่าง config และ**ขาดหน้าสมัครด้วย LINE** —
+  KYC-6c1 อัปเอกสาร (≤ 10 MB ต่อไฟล์) ผ่าน server action ซึ่ง Next 16 POST ไปที่ URL ของหน้าที่เปิดอยู่ (มี JS: `fetch` + header `Next-Action`; ไม่มี JS: `<form>` ไม่มี `action`)
+  → proxy ที่ทำตามแบบไม่ครบตอบ 413 ให้ทุกคนแล้วตกหน้า retry
+- **ข้อยกเว้น 11 MB (= `serverActions.bodySizeLimit`) แบบ path ตรงตัว 3 หน้า**: `/<countryCode>/affiliate/register`, `/<countryCode>/affiliate/line/complete`, `/<countryCode>/affiliate/profile`
+  (nginx `location ~ ^/[A-Za-z]{2}/affiliate/(register|profile|line/complete)$` — สนตัวพิมพ์ ยกเว้น countryCode) — ไม่เปิด `/<countryCode>/affiliate/*` หรือทั้ง storefront เพราะเพดานของ `next.config` มีผลทุก action
+- body ที่หน้าเหล่านี้รับเป็น `multipart/form-data` ไฟล์ดิบ (ไม่ใช่ base64) — base64 ~14 MB เกิดที่ขา storefront → backend ซึ่งใช้ข้อยกเว้นเดิมของ `/affiliate/me/payee/documents/*`
+- static test (`xendit-ops-docs.unit.spec.ts`, AC-447) อ่านรายการหน้าที่อัปเอกสารจาก import closure ของ `page.tsx` ใน storefront และตรวจว่า regex ของตัวอย่าง nginx ครอบเฉพาะหน้าเหล่านั้น
+  — เพิ่มหน้าที่อัปเอกสารใหม่โดยไม่แก้ `production.md` = test ล้ม; go-live ข้อ 21 ยิงทดสอบ 2 MB ไปทั้ง 3 หน้า (ไม่ได้ 413) และหน้าอื่น (413)
