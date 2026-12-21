@@ -5,6 +5,7 @@ import { Client } from "pg"
 import { formatMoney, NO_NET_MESSAGE, WITHDRAW_ERROR_MESSAGES } from "../src/modules/affiliate/components/withdraw-card/messages"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
 import { createVerifiedPayee } from "./support/affiliate-payee"
+import { setWithdrawalSettings } from "./support/affiliate-settings"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/medusa"
 import { isServerAction } from "./support/server-action"
@@ -22,12 +23,9 @@ test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-9" }, view
 const DAY = 24 * 60 * 60 * 1000
 const BANK_ACCOUNT = "1234567890"
 
-/** ค่าธรรมเนียม 15 (ค่าเดียวกับ XP-8a — ตั้งซ้ำได้) */
+/** ค่าธรรมเนียม 15 (ค่าเดียวกับ XP-8a — ตั้งซ้ำได้) + อัตราหักภาษี "0" (XP-N23 — ไม่ตั้งอัตรา = ถอนไม่ได้, spec 12 กฎ 43a) */
 async function setFee(request: APIRequestContext, admin: Headers) {
-  await ok(
-    await request.post(`${BACKEND_URL}/admin/affiliate/settings`, { headers: admin, data: { withdrawal_fee: "15" } }),
-    "ตั้งค่าธรรมเนียม"
-  )
+  await setWithdrawalSettings(request, admin, { withdrawal_fee: "15" })
 }
 
 async function createProgram(request: APIRequestContext, admin: Headers) {

@@ -3,6 +3,7 @@ import { APIRequestContext } from "@playwright/test"
 import { ADMIN_UI_OPTIONS, loginAdmin, rowAction } from "./support/admin"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
 import { createVerifiedPayee } from "./support/affiliate-payee"
+import { setWithdrawalSettings } from "./support/affiliate-settings"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -36,6 +37,8 @@ test("AC-26: เฉพาะ payout draft มีปุ่มยกเลิก, 
   // โหลด admin bundle ครั้งแรกหลัง start (cold)
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
+  // XP-N23 (spec 12 กฎ 43a): payout manual ต้องตั้งอัตราหักภาษี ณ ที่จ่ายก่อน — "0" = ยอดเท่าเดิม
+  await setWithdrawalSettings(request, admin)
   const ann = await createActiveAffiliate(request, admin, { prefix: "e2e-af6-ann" })
   // spec 13 กฎ 25 (KYC-12b): payout manual ต้องมี payee profile ครบ + verified
   await createVerifiedPayee(request, ann)

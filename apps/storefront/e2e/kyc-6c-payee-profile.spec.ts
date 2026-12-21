@@ -5,6 +5,7 @@ import { Client } from "pg"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
 import { createVerifiedPayee, verifyPayeeViaAdmin } from "./support/affiliate-payee"
 import { fillAffiliateRegisterForm, fillPayeeRegisterFields } from "./support/affiliate-register-form"
+import { setWithdrawalSettings } from "./support/affiliate-settings"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/medusa"
 import { isServerAction } from "./support/server-action"
@@ -135,7 +136,7 @@ async function requestWithdrawal(request: APIRequestContext, who: { email: strin
   await ok(
     await request.post(`${BACKEND_URL}/affiliate/me/withdrawals`, {
       headers,
-      data: { expected_amount: quote.amount, expected_fee: quote.fee },
+      data: { expected_amount: quote.amount, expected_fee: quote.fee, expected_wht_amount: quote.wht_amount },
     }),
     "ขอถอน"
   )
@@ -250,10 +251,8 @@ test("AC-428: affiliate เดิมกรอกข้อมูลผู้ร�
   })
 
   await step("การ์ดถอน: profile ยังไม่ verified → notice + ลิงก์ affiliate-withdraw-payee-link ไปหน้าโปรไฟล์", async () => {
-    await ok(
-      await request.post(`${BACKEND_URL}/admin/affiliate/settings`, { headers: admin, data: { withdrawal_fee: "15" } }),
-      "ตั้งค่าธรรมเนียม"
-    )
+    // XP-N23: ค่าธรรมเนียม 15 + อัตราหักภาษี "0" (ไม่ตั้งอัตรา = ถอนไม่ได้ — spec 12 กฎ 43a)
+    await setWithdrawalSettings(request, admin, { withdrawal_fee: "15" })
     await page.goto(`/${CC}/affiliate/payouts`)
     const card = page.getByTestId("affiliate-withdraw-card")
     await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "payout_info")

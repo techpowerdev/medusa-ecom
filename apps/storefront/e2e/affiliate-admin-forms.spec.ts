@@ -2,6 +2,7 @@ import { APIRequestContext, Page, Route } from "@playwright/test"
 import { Client } from "pg"
 
 import { ADMIN_UI_OPTIONS, PAGINATION_TEXT, expectDatePicker, fillDatePicker, loginAdmin, rowAction } from "./support/admin"
+import { setWithdrawalSettings } from "./support/affiliate-settings"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -167,7 +168,8 @@ test("AC-12: แก้แค่ชื่อของโปรแกรมที�
 
 test("AC-12/AC-21: ฟอร์มสร้าง payout ค่าเริ่มต้นวันที่ 1 ของเดือนก่อน 00:00 ตามเวลาเครื่อง และค้น affiliate รายที่ 250 ด้วย q แล้วเลือกได้", async ({ page, request, step }) => {
   test.setTimeout(120_000)
-  await adminHeaders(request)
+  // XP-N23 (spec 12 กฎ 43a): payout manual ต้องตั้งอัตราหักภาษี ณ ที่จ่ายก่อน — "0" = ยอดเท่าเดิม
+  await setWithdrawalSettings(request, await adminHeaders(request))
   // ADM-29 (spec 08 กฎ 33): tag ตัวอักษรแบบ AC-12 ตัวแรก — `q` แยกคำแล้ว AND ทีละคำ tag ตัวเลขที่มี "249" จะตรงทั้ง 250 ราย
   const tag = `adm${String(Date.now()).replace(/\d/g, (digit) => "abcdefghij"[Number(digit)])}`
   const term = `${tag} aff 249`

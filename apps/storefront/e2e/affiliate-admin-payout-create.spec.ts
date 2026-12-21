@@ -4,6 +4,7 @@ import { Client } from "pg"
 import { ADMIN_UI_OPTIONS, adminText, expectDatePicker, loginAdmin, rowAction } from "./support/admin"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
 import { createVerifiedPayee, rejectPayeeViaAdmin, verifyPayeeViaAdmin } from "./support/affiliate-payee"
+import { setWithdrawalSettings } from "./support/affiliate-settings"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -64,6 +65,8 @@ test("AC-44: ฟอร์มสร้าง payout ค่าเริ่มต�
   // โหลด admin bundle ครั้งแรกหลัง start (cold)
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
+  // XP-N23 (spec 12 กฎ 43a): payout manual ต้องตั้งอัตราหักภาษี ณ ที่จ่ายก่อน — "0" = ยอดเท่าเดิม
+  await setWithdrawalSettings(request, admin)
   // CORE-61 (spec 01 กฎข้อ 119c): id ที่ test สร้าง — ลบใน finally ตามลำดับ payout → entry → affiliate → program
   const affiliateIds: string[] = []
   const programIds: string[] = []
