@@ -107,7 +107,7 @@
   KYC-6c1 อัปเอกสาร (≤ 10 MB ต่อไฟล์) ผ่าน server action ซึ่ง Next 16 POST ไปที่ URL ของหน้าที่เปิดอยู่ (มี JS: `fetch` + header `Next-Action`; ไม่มี JS: `<form>` ไม่มี `action`)
   → proxy ที่ทำตามแบบไม่ครบตอบ 413 ให้ทุกคนแล้วตกหน้า retry
 - **ข้อยกเว้น 11 MB (= `serverActions.bodySizeLimit`) แบบ path ตรงตัว 3 หน้า**: `/<countryCode>/affiliate/register`, `/<countryCode>/affiliate/line/complete`, `/<countryCode>/affiliate/profile`
-  (nginx `location ~* ^/[a-z]{2}/affiliate/(register|profile|line/complete)$`) — ไม่เปิด `/<countryCode>/affiliate/*` หรือทั้ง storefront เพราะเพดานของ `next.config` มีผลทุก action
+  (nginx `location ~ ^/[A-Za-z]{2}/affiliate/(register|profile|line/complete)$` — สนตัวพิมพ์ ยกเว้น countryCode) — ไม่เปิด `/<countryCode>/affiliate/*` หรือทั้ง storefront เพราะเพดานของ `next.config` มีผลทุก action
 - body ที่หน้าเหล่านี้รับเป็น `multipart/form-data` ไฟล์ดิบ (ไม่ใช่ base64) — base64 ~14 MB เกิดที่ขา storefront → backend ซึ่งใช้ข้อยกเว้นเดิมของ `/affiliate/me/payee/documents/*`
 - static test (`xendit-ops-docs.unit.spec.ts`, AC-447) อ่านรายการหน้าที่อัปเอกสารจาก import closure ของ `page.tsx` ใน storefront และตรวจว่า regex ของตัวอย่าง nginx ครอบเฉพาะหน้าเหล่านั้น
   — เพิ่มหน้าที่อัปเอกสารใหม่โดยไม่แก้ `production.md` = test ล้ม; go-live ข้อ 21 ยิงทดสอบ 2 MB ไปทั้ง 3 หน้า (ไม่ได้ 413) และหน้าอื่น (413)

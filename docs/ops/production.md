@@ -108,12 +108,12 @@ Medusa parse body ของ route อัปโหลดเอกสาร (ร�
   - body = `multipart/form-data` ไฟล์ดิบหนึ่งไฟล์ ≤ 10,485,760 ไบต์ (มี JS ตรวจขนาดก่อนส่ง) + field ของ action (`kind`, id ของ action, state) ไม่กี่ร้อยไบต์ — **ไม่ใช่ base64**;
     server ของ storefront แปลงเป็น base64 (~14 MB) แล้วส่งต่อไป `/affiliate/me/payee/documents/<kind>` ของ backend (ข้อยกเว้น 14 MB ข้างบน เมื่อ `MEDUSA_BACKEND_URL` ผ่าน proxy นี้)
   - ไม่เปิด `/<countryCode>/affiliate/*` ทั้งหมดหรือทั้ง storefront: เพดาน 11 MB ของ `next.config` มีผลกับทุก action จึงให้ proxy เป็นด่านที่จำกัดหน้าอื่น — เพิ่มหน้าที่อัปเอกสารใหม่ต้องเพิ่มใน regex นี้ด้วย (static test อ่านรายการหน้าจากโค้ด)
-  - ตัวอย่าง nginx ของ storefront (`~*` = regex ไม่สนตัวพิมพ์ เพราะ middleware รับ countryCode ตัวใหญ่ได้; `^…$` = ตรงตัว ไม่รวม path ย่อย):
+  - ตัวอย่าง nginx ของ storefront (`~` = regex สนตัวพิมพ์ — `[A-Za-z]{2}` เพราะ middleware รับ countryCode ตัวใหญ่ได้ ส่วนที่เหลือต้องตรงตัวพิมพ์ (`/th/affiliate/PROFILE` ไม่ได้ข้อยกเว้น); `^…$` = ตรงตัว ไม่รวม path ย่อย):
   ```nginx
   server {
     client_max_body_size 1m;
     location / { proxy_pass http://storefront_server; }
-    location ~* ^/[a-z]{2}/affiliate/(register|profile|line/complete)$ { client_max_body_size 11m; proxy_pass http://storefront_server; }
+    location ~ ^/[A-Za-z]{2}/affiliate/(register|profile|line/complete)$ { client_max_body_size 11m; proxy_pass http://storefront_server; }
   }
   ```
 - เพดานจริงของไฟล์ตัดสินที่ backend (10,485,760 ไบต์หลัง decode); proxy ที่ตัด body ตอบ 413 ก่อนถึงแอป
@@ -534,7 +534,12 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
     POST body 2 MB ไป `/admin/uploads/presigned-urls` → 413 (ข้อยกเว้นเป็น path ตรงตัวเท่านั้น);
     POST body 2 MB ไปหน้าอื่นของ storefront เช่น `/th/affiliate/programs` → 413; POST body 2 MB ไป `/th/affiliate/profile`, `/th/affiliate/register` และ `/th/affiliate/line/complete` ต้องไม่ได้ 413 จาก proxy
     (`head -c 2097152 /dev/zero | curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/octet-stream' --data-binary @- https://<storefront>/th/affiliate/profile` — status ใดก็ได้ที่ไม่ใช่ 413)
-    และ `/th/affiliate/profile/x` → 413 (ข้อยกเว้นเป็น path ตรงตัว); แล้วอัปเอกสารจริงขนาด ~5 MB จากหน้าโปรไฟล์ของ affiliate ทดสอบ → ขึ้น "อัปโหลดแล้วเมื่อ …"; `/_next/static/*` ไม่ถูกทับ: `curl -sI https://<storefront>/_next/static/chunks/<ไฟล์ใดก็ได้>.js` → `Cache-Control: public, max-age=31536000, immutable`
+    และ `/th/affiliate/profile/x`, `/th/affiliate/PROFILE` → 413 (ข้อยกเว้นเป็น path ตรงตัว);
+    แล้วอัปเอกสารผ่านหน้าโปรไฟล์จริงขนาด ~5 MB ด้วย**ภาพทดสอบสังเคราะห์เท่านั้น** (ห้ามใช้บัตรประชาชน/สมุดบัญชีจริงของใคร — เช่น `magick -size 1500x1100 xc: +noise Random kyc-n3-synthetic.png` ได้ PNG ~5 MB; ตรวจ `ls -l` ว่า 2–10 MB)
+    กับ affiliate ทดสอบที่สร้างเฉพาะข้อนี้ (ไม่ใช่ตัวของข้อ 19, บันทึกข้อมูลผู้รับเงินแล้ว, **ไม่กด Verify**) → ขึ้น "อัปโหลดแล้วเมื่อ …" ทั้งสองช่อง;
+    **ล้างหลังตรวจ** (ระบบไม่มี API ลบ affiliate/เอกสาร — ไม่ให้ไฟล์ค้างใน bucket private ของ production): (ก) admin → Affiliates → affiliate ทดสอบ → Suspend (จดค่า affiliate id ไว้)
+    (ข) Cloudflare R2 → bucket `KYC_S3_BUCKET` → Objects → ค้น prefix `private/affiliate-kyc-<affiliate_id>-` → ลบทุก object ที่ขึ้นมา (key = `private/affiliate-kyc-<affiliate_id>-<kind>-<ulid>.<ext>`)
+    (ค) ค้น prefix เดิมซ้ำต้องไม่เหลือ object และลบไฟล์ภาพสังเคราะห์ในเครื่อง — แถว profile ของ affiliate ทดสอบยังอ้าง file id เดิม (เปิดเอกสารใน admin ได้ error) ซึ่งยอมรับได้เพราะถูก Suspend แล้ว; `/_next/static/*` ไม่ถูกทับ: `curl -sI https://<storefront>/_next/static/chunks/<ไฟล์ใดก็ได้>.js` → `Cache-Control: public, max-age=31536000, immutable`
 22. storefront รับ request ผ่าน Cloudflare เท่านั้น (spec 13 กฎ 16 — `CF-Connecting-IP`): DNS ของโดเมนหน้าร้านเป็น Proxied และยิงตรงที่ origin ไม่ได้ —
     `curl --resolve <โดเมนหน้าร้าน>:443:<IP ของ origin> -H "CF-Connecting-IP: 203.0.113.9" https://<โดเมนหน้าร้าน>/th` ต้อง timeout/ถูกปฏิเสธ (Tunnel: origin ไม่มี port สาธารณะ; allowlist: IP ที่ไม่ใช่ Cloudflare ถูก firewall ตัด)
 

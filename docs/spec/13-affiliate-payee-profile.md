@@ -490,10 +490,10 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
   → `GET /affiliate/me/payee` `address.district` = "บางรัก" (route ของ portal — ไม่รอ KYC-7a)
 - AC-447 (KYC-N3, Non-functional "body ใหญ่"; review #928) ☑ static `src/__tests__/xendit-ops-docs.unit.spec.ts` (เพิ่ม): รายการหน้าที่อัปเอกสาร**อ่านจากโค้ด storefront** (import closure ของ `page.tsx`
   ใต้ `app/[countryCode]` ที่ถึงไฟล์ที่เรียก `uploadAffiliatePayeeDocument` — ณ วันเปิด: `/affiliate/register`, `/affiliate/line/complete`, `/affiliate/profile`); `production.md` หัวข้อ
-  "Reverse proxy และ Cloudflare (spec 13)" มีตัวอย่าง nginx ของ storefront: `client_max_body_size 1m` + `location ~*` regex `^…$` ที่ match `/th<หน้า>` และ `/TH<หน้า>` ของทุกหน้าที่อัป
-  แต่ไม่ match `<หน้า>/x`, path ไม่มี countryCode และ**ทุกหน้าอื่น**ของ storefront (รวม `/affiliate/programs`, `/account/line/complete`); เพดานของข้อยกเว้น = `serverActions.bodySizeLimit`
+  "Reverse proxy และ Cloudflare (spec 13)" มีตัวอย่าง nginx ของ storefront: `client_max_body_size 1m` + `location ~` (สนตัวพิมพ์) regex `^…$` ที่ match `/th<หน้า>` และ `/TH<หน้า>` ของทุกหน้าที่อัป
+  แต่ไม่ match `<หน้า>/x`, `/th<หน้า ตัวพิมพ์ใหญ่>` (เช่น `/th/affiliate/PROFILE`), path ไม่มี countryCode และ**ทุกหน้าอื่น**ของ storefront (รวม `/affiliate/programs`, `/account/line/complete`); เพดานของข้อยกเว้น = `serverActions.bodySizeLimit`
   ของ `next.config.js` (= `proxyClientMaxBodySize`) และบรรทัดในเอกสารระบุทุกหน้า + ค่าเดียวกัน; อธิบาย `Next-Action`, `multipart/form-data`, 10,485,760 และ base64 ขา backend;
-  go-live ข้อ 21 ยิง 2 MB ไป `/th/affiliate/profile` (+ อีกสองหน้า) ต้องไม่ได้ 413 และ `/th/affiliate/programs` → 413; ADR-052 มีภาคผนวก 2026-12-21 (KYC-N3) ต่อท้ายภาคผนวก 2026-12-20
+  go-live ข้อ 21 ยิง 2 MB ไป `/th/affiliate/profile` (+ อีกสองหน้า) ต้องไม่ได้ 413 และ `/th/affiliate/programs` → 413; อัปจริงด้วยภาพสังเคราะห์ + ขั้นล้าง (Suspend + ลบ object prefix `private/affiliate-kyc-<affiliate_id>-` ใน bucket private); ADR-052 มีภาคผนวก 2026-12-21 (KYC-N3) ต่อท้ายภาคผนวก 2026-12-20
 
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: เขียน profile/เอกสาร/การตรวจ ใต้ lock `affiliate-payout:<affiliate_id>` (timeout 5 วิ, ttl 30 วิ) → ไม่ชนกับคำขอถอน; verify ใช้ `expected_updated_at` กันข้อมูลเก่า;

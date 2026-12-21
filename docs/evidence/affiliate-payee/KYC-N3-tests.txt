@@ -21,3 +21,10 @@ Tests:       3894 passed, 3894 total
 ## pnpm lint && pnpm typecheck
 lint: exit 0 (0 errors; storefront warnings เดิม 25)
 typecheck: exit 0
+
+## แก้ตาม review #936 (APPROVE + nit 2 ข้อ) — 2026-12-21
+- nit 1: nginx `location ~ ^/[A-Za-z]{2}/affiliate/(register|profile|line/complete)$` (สนตัวพิมพ์ ยกเว้น countryCode); static test รับเฉพาะ `~` (ไม่มี `~*`) + เคส `/th/affiliate/PROFILE` ต้องไม่ match
+- nit 2: go-live ข้อ 21 อัปจริงด้วยภาพสังเคราะห์เท่านั้น + ขั้นล้าง (Suspend affiliate ทดสอบ + ลบ object prefix `private/affiliate-kyc-<affiliate_id>-` ใน `KYC_S3_BUCKET`) — test ใหม่ตรวจถ้อยคำและ key ตรงกับ workflow/provider
+xendit-ops-docs.unit.spec.ts: Tests: 63 passed, 63 total
+pnpm --filter backend test:unit: Test Suites: 187 passed, 187 total / Tests: 3895 passed, 3895 total
+pnpm lint: exit 0 · pnpm typecheck: exit 0

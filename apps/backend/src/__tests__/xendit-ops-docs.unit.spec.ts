@@ -706,8 +706,9 @@ describe("AC-447 เพดาน body ของ storefront: หน้าที�
   const proxy = section(doc, "Reverse proxy และ Cloudflare (spec 13)")
   const storefrontNginx =
     [...proxy.matchAll(/```nginx\n([\s\S]*?)```/g)].map((m) => m[1]).find((block) => block.includes("storefront")) ?? ""
-  const exception = storefrontNginx.match(/location ~\* (\S+) \{ client_max_body_size (\d+)m;/)
-  const exceptionRegex = exception ? new RegExp(exception[1], "i") : /$^/
+  // `~` = สนตัวพิมพ์ (review #936 nit 1: `~*` ทำให้ `/th/affiliate/PROFILE` ได้ข้อยกเว้น) — regex ของ nginx (PCRE) ใช้กับ RegExp ของ JS ได้ตรงตัว
+  const exception = storefrontNginx.match(/location ~ (\S+) \{ client_max_body_size (\d+)m;/)
+  const exceptionRegex = exception ? new RegExp(exception[1]) : /$^/
 
   it("อ่านหน้าที่อัปเอกสารจากโค้ดได้ (หน้าสมัคร/สมัครด้วย LINE/โปรไฟล์) — ถ้า 0 = วิธีอ่านโค้ดพัง", () => {
     expect(callers.length).toBeGreaterThan(0)
@@ -716,6 +717,8 @@ describe("AC-447 เพดาน body ของ storefront: หน้าที�
 
   it("ตัวอย่าง nginx ของ storefront: 1 MB ทุก path + ข้อยกเว้น regex ตรงตัวเฉพาะหน้าที่อัปเอกสาร", () => {
     expect(storefrontNginx).toContain("client_max_body_size 1m;")
+    expect(storefrontNginx).not.toContain("location ~*")
+    expect(exceptionRegex.test("/th/affiliate/PROFILE")).toBe(false)
     expect(exception).not.toBeNull()
     expect(exception![1].startsWith("^")).toBe(true)
     expect(exception![1].endsWith("$")).toBe(true)
@@ -724,7 +727,7 @@ describe("AC-447 เพดาน body ของ storefront: หน้าที�
         expect(`${url}: ${exceptionRegex.test(url)}`).toBe(`${url}: true`)
       }
       // path ตรงตัว: path ย่อย/ไม่มี countryCode ไม่ได้ข้อยกเว้น
-      for (const url of [`/th${route}/x`, route, `/th${route}x`]) {
+      for (const url of [`/th${route}/x`, route, `/th${route}x`, `/th${route.toUpperCase()}`]) {
         expect(`${url}: ${exceptionRegex.test(url)}`).toBe(`${url}: false`)
       }
     }
@@ -765,6 +768,18 @@ describe("AC-447 เพดาน body ของ storefront: หน้าที�
     }
     expect(item).toMatch(/2 MB[^\n]*`\/th\/affiliate\/profile`[^\n]*ไม่ได้ 413/)
     expect(item).toMatch(/`\/th\/affiliate\/programs` → 413/)
+  })
+
+  it("go-live ข้ออัปเอกสารจริง: ภาพสังเคราะห์เท่านั้น + ขั้นล้าง (Suspend + ลบ object ใน bucket private) — review #936 nit 2", () => {
+    const items = section(doc, "Go-live checklist").split(/\r?\n(?=\d+\. )/)
+    const item = items.find((i) => i.includes("`/affiliate/me/payee/documents/*`")) ?? ""
+    for (const word of ["ภาพทดสอบสังเคราะห์เท่านั้น", "ไม่กด Verify", "Suspend", "`KYC_S3_BUCKET`", "`private/affiliate-kyc-<affiliate_id>-`", "ไม่ให้ไฟล์ค้างใน bucket private"]) {
+      expect(has(item, word)).toBe(yes(word))
+    }
+    // key ที่บอกในเอกสารต้องตรงกับชื่อไฟล์ที่ workflow สร้าง + prefix private ของ provider
+    const workflow = read("apps/backend/src/workflows/affiliate/payee-document.ts")
+    expect(workflow).toContain("filename: `affiliate-kyc-${input.affiliate_id}-${doc.kind}.${doc.ext}`")
+    expect(read("apps/backend/src/modules/r2-file/service.ts")).toContain('const PRIVATE_PREFIX = "private/"')
   })
 
   it("ADR-052 ภาคผนวก 2026-12-21 (KYC-N3) — ไม่แก้เนื้อเดิม", () => {
