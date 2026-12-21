@@ -53,9 +53,10 @@
 ## feature/xendit-payout — ยังไม่ merge (owner 2026-12-19)
 
 affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 accepted 2026-12-19) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + ครบกฎ 21 ของ spec 12 (ดูบรรทัดประตูด้านล่าง) ·
-ทดสอบด้วย `tools/xendit-mock` (owner มีบัญชี Xendit test mode แล้ว 2026-12-20 — live รอ KYC) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · Q-XP-10 = ก (2026-12-20) · ค้าง Q-XP-1, 6, 7 (ท้าย spec 12) · PR spec #842 ·
+ทดสอบด้วย `tools/xendit-mock` (owner มีบัญชี Xendit test mode แล้ว 2026-12-20 — live รอ KYC) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · Q-XP-10 = ก (2026-12-20) · ค้าง Q-XP-1, 6, 7 + Q-XP-11..16 (นักบัญชี — Q-XP-11 block XP-N24) (ท้าย spec 12) · PR spec #842 ·
 follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (session หลัก 2026-12-19) + XP-N13/N14 (planner 2026-12-20 จาก Xendit test mode จริง) + XP-N15 (session หลัก 2026-12-20 จาก qa #894) —
-ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-N16 + XP-N17/N18 + KYC ทุกแถว (ยกเว้น KYC-9, KYC-11 และ KYC-N2) + XP-11 รอบใหม่ (spec 12 กฎ 21; Q-KYC-0 = ใช่ 2026-12-20) · ประตูก่อน go-live = XP-N19..N23 (หักภาษี) ·
+ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-N16 + XP-N17/N18 + KYC ทุกแถว (ยกเว้น KYC-9, KYC-11 และ KYC-N2) + XP-11 รอบใหม่ (spec 12 กฎ 21; Q-KYC-0 = ใช่ 2026-12-20) · ประตูก่อน go-live = XP-N19..N23 (หักภาษี) + spec 12 กฎ 45h (owner 2026-12-21: นักบัญชีตอบ Q-XP-11..16 เป็นลายลักษณ์อักษร;
+ถ้าหักก้าวหน้า ม.50(1) การถอนทั้งหมดรอ task แก้สูตรกฎ 43; ลองนำเข้า RD Prep เดือนแรกจริง) ·
 XP-11 พบ Xendit บังคับที่อยู่ผู้รับ → spec 13 + ADR-051/052/053 (accepted — owner 2026-12-20) · XP-11 รอบสอง: idempotency ≥ 1 ชม., ชื่อ/ที่อยู่ไทยใช้ได้ · **XP-11 รอบใหม่ผ่าน 2026-12-21** (โอน + webhook จริงด้วย profile ที่ verified) ·
 owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า profile + ลบ `payout_info` (spec 12 กฎ 42, KYC-10a/10b), แอดมินแก้ไม่ได้, บังคับทุกช่องรวมเอกสาร, `tax_id` + terms ip/UA,
 ที่อยู่ค้นใน browser ด้วย `@geothai/core`, เอกสารใน R2 bucket แยก · review #902 แก้แล้ว · owner ตัดสินครบ 2026-12-20 (ไม่มีคำถามค้าง): provider `r2-file` สอง bucket, manual ต้อง verified (KYC-12a/12b),
@@ -129,6 +130,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | XP-N22 | ย้าย integration เดิม 11 ไฟล์ (ตั้ง rate "0" + `expected_wht_amount`) — AC-439 | XP-N19 · train เดียวกัน | — | ☑ |
 | XP-N23 | ย้าย e2e เดิม 9 ไฟล์ + ตรวจอีก 4 ไฟล์ (ตั้ง rate "0") — AC-439 | XP-N19, XP-N20 · train เดียวกัน | — | ☑ |
 | XP-N21 | export CSV สำหรับ ภ.ง.ด./50 ทวิ — กฎ 44, AC-441 | XP-N19 | ✓ | ☐ |
+| XP-N24 | export ไฟล์โอนย้ายเข้า RD Prep รายเดือน แบบเดียวตามนักบัญชี — กฎ 45, AC-449–452, ADR-054 (accepted) | **Q-XP-11 (รอนักบัญชี — build ไม่ได้ก่อนตอบ)**, XP-N21 (+ #946) · Q-XP-12..16 ก่อน go-live | ✓ | ☐ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตู; probe 2026-12-20 พบ address บังคับ → รอบใหม่หลัง KYC ด้วย profile ที่ verified — **ผ่าน 2026-12-21**; เพดาน v3 = v2 ยืนยันแล้ว; ค่าธรรมเนียม Xendit เลื่อนไป go-live ข้อ 19 — owner) | XP-1..10, Q-XP-1, KYC ทุกแถว (กฎ 40) | ✓ | ☑ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
