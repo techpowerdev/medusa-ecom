@@ -182,3 +182,30 @@ pnpm typecheck → exit 0
 
 ### Green — คืนโค้ดทั้งหมด build ใหม่ (backend + storefront) → affiliate-header-overflow + admin-table-long-text + xp-8b-payout-approve
   26 passed (55.4s)
+
+## CI #931 head 726170b1 shard 5/6: line-n10-portal-otp-recover.spec.ts:49 AC-369 ล้ม (1280; 375 ผ่านตอน retry) — 2026-12-21
+# สาเหตุ (log CI): step (b) คาด `/th/affiliate` แต่ได้ `/th/affiliate/profile?payee=required` — affiliate ที่สมัครสำเร็จแต่ response หาย
+# ยังไม่มีเอกสาร (เอกสารอัปหลังได้ session — spec 13 กฎ 6) ทางกู้ต่อ LINE-N10 (spec 11 กฎ 25c ข้อ 1) ตั้ง session แล้วพาไป portal → guard กฎ 19
+# พาไปหน้าโปรไฟล์ = พฤติกรรมที่ถูกตาม spec 13; ที่บางรอบผ่านเพราะ predicate ของ toHaveURL จับ URL `/th/affiliate` ชั่วขณะก่อน guard redirect
+# แก้ test: คาดปลายทางสุดท้าย `/th/affiliate/profile?payee=required` + notice affiliate-payee-required + สถานะเอกสาร "ยังไม่ได้อัปโหลด" (ไม่ผ่อน — เข้มขึ้น)
+# merge origin/feature/xendit-payout (#933) เข้า branch: conflict affiliate-admin-names.spec.ts (เก็บทั้งชื่อใหม่ + createVerifiedPayee ของ KYC-12b)
+
+### Red — assertion เดิม, prod build, --repeat-each=3 (375 + 1280)
+  1) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (375px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  2) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (375px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  3) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (1280px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  4) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (375px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  5) [chromium] › e2e/line-n10-portal-otp-recover.spec.ts:49:9 › AC-369: portal กู้ต่อเมื่อยืนยัน OTP/สมัครสำเร็จแล้วแต่ response หาย › ยืนยัน OTP ซ้ำ → ฟอร์มสมัคร; สมัครซ้ำ → portal (1280px) › (b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error
+    Received: "http://localhost:8771/th/affiliate/profile?payee=required"
+  5 failed
+  1 passed (39.8s)
+
+### Green — assertion ใหม่, --repeat-each=3
+  6 passed (13.8s)
+
+### e2e LINE อื่น + ไฟล์ที่ merge #933 แตะ (line-8a, line-8b, line-n11, affiliate-admin-names/payout-create/payouts/row-actions, affiliate-portal-pages, admin-row-menu-return-focus, kyc-6c) workers=1
+  40 passed (1.1m)

@@ -8,6 +8,7 @@ import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { installLiffStub, newLineUser, waitLineOtp } from "./support/line"
 import { STOREFRONT_COUNTRY as CC, adminHeaders } from "./support/medusa"
 import { jwtCookie } from "./support/session"
+import { THAI } from "./support/thai-text"
 
 // LINE-N10: spec 11 AC-369 กฎ 25 — portal `affiliate/line/complete`: ยืนยัน OTP / สมัคร affiliate สำเร็จฝั่ง backend แต่ response หาย
 // (จำลองด้วยการเรียก route ตรงจาก test ด้วย pending token) → ผู้ใช้กดซ้ำ → storefront refresh pending token แล้วไปขั้นถัดไป/เข้า portal
@@ -110,7 +111,10 @@ test.describe("AC-369: portal กู้ต่อเมื่อยืนยั�
         expect(res.status(), "register ตรงสำเร็จ").toBe(200)
       })
 
-      await step("(b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → portal ไม่มี error", async () => {
+      // KYC-6c2 (spec 13 กฎ 19): การสมัครที่ response หายเกิดก่อนขั้นอัปเอกสาร (เอกสารอัปหลังได้ session — กฎ 6) จึงไม่มีเอกสาร
+      // → ทางกู้ต่อ (spec 11 กฎ 25c ข้อ 1) ตั้ง session แล้วพาไปปลายทาง portal และ guard พาไปหน้าโปรไฟล์ + affiliate-payee-required ให้อัปต่อ
+      // (เดิมคาด `/th/affiliate` — ผ่านได้เพราะ URL ผ่าน `/th/affiliate` ชั่วขณะก่อน guard redirect: CI #931 shard 5 ล้มที่ 1280)
+      await step("(b) กรอกรหัสแนะนำ + ช่องผู้รับเงินครบแล้วกดสมัคร → เข้า portal ไม่มี error แล้ว guard พาไปหน้าโปรไฟล์ให้อัปเอกสาร", async () => {
         await hydrated(page, "affiliate-line-register-form")
         await fillPayeeRegisterFields(page, `contact-${suffix()}@example.com`)
         await page.getByTestId("affiliate-line-complete-code").fill(code)
@@ -119,7 +123,11 @@ test.describe("AC-369: portal กู้ต่อเมื่อยืนยั�
           timeout: 30_000,
         })
         await expect(page.getByTestId("affiliate-line-complete-error")).toHaveCount(0)
-        await expect(page).toHaveURL((url) => url.pathname === `/${CC}/affiliate`)
+        await expect(page).toHaveURL((url) => url.pathname === `/${CC}/affiliate/profile` && url.search === "?payee=required", {
+          timeout: 30_000,
+        })
+        await expect(page.getByTestId("affiliate-payee-required")).toHaveText(THAI)
+        await expect(page.getByTestId("affiliate-payee-id-card-status")).toContainText("ยังไม่ได้อัปโหลด")
         await expect(page.getByTestId("affiliate-header-name")).toHaveText(name)
       })
 
