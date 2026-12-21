@@ -10,6 +10,8 @@ import {
   WhtExportPayout,
 } from "../wht-export"
 import { isWhtExportRangeAllowed } from "../wht-export-range"
+import { EventEmitter } from "events"
+import { waitForDrainOrClose } from "../wht-export"
 
 // spec 12 กฎ 44 (XP-N21, AC-441): CSV สำหรับ ภ.ง.ด./50 ทวิ — ข้อมูลสังเคราะห์ทั้งหมด (ไม่มีเลขผู้เสียภาษีจริง)
 const SYNTH_TAX_ID = "0000000000001"
@@ -164,7 +166,28 @@ describe("ช่วงวันที่และชื่อไฟล์", () =
     expect(isWhtExportRangeAllowed(from, new Date(from.getTime() + span))).toBe(ok)
   })
 
-  it("ชื่อไฟล์ใช้วันที่ตามเวลาไทย YYYYMMDD", () => {
+  // owner 2026-12-21: วันปลายในชื่อไฟล์ = วันสุดท้ายที่รวม (วันที่ไทยของ paid_to − 1 ms)
+  it("ชื่อไฟล์ใช้วันที่ไทย YYYYMMDD — เลือก พ.ย. [1 พ.ย., 1 ธ.ค.) → 20261101-20261130", () => {
+    expect(
+      whtExportFilename(new Date("2026-11-01T00:00:00+07:00"), new Date("2026-12-01T00:00:00+07:00"))
+    ).toBe("affiliate-wht-20261101-20261130.csv")
+  })
+
+  it("paid_to กลางวัน → วันปลายเป็นวันนั้น (paid_to − 1 ms ยังอยู่วันเดียวกัน)", () => {
     expect(whtExportFilename(from, new Date("2026-01-31T23:30:00Z"))).toBe("affiliate-wht-20260101-20260201.csv")
+  })
+})
+
+// review #946 nit: รอ drain/close ทุก batch ต้องไม่ทิ้ง listener ค้าง (ตัวที่แพ้ race ถูกถอดด้วย AbortSignal)
+describe("waitForDrainOrClose", () => {
+  it.each(["drain", "close"])("%s แล้วไม่มี listener drain/close ค้าง", async (event) => {
+    const stream = new EventEmitter()
+    const done = waitForDrainOrClose(stream)
+    expect(stream.listenerCount("drain")).toBe(1)
+    expect(stream.listenerCount("close")).toBe(1)
+    stream.emit(event)
+    await done
+    expect(stream.listenerCount("drain")).toBe(0)
+    expect(stream.listenerCount("close")).toBe(0)
   })
 })

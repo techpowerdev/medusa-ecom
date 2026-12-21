@@ -1,11 +1,11 @@
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { once } from "events"
 import { AFFILIATE_MODULE } from "../../../../../modules/affiliate"
 import AffiliateModuleService from "../../../../../modules/affiliate/service"
 import {
   toCsvLine,
   toWhtExportRow,
+  waitForDrainOrClose,
   WHT_EXPORT_BOM,
   WHT_EXPORT_HEADER,
   whtExportFilename,
@@ -33,7 +33,7 @@ const SELECT = [
 ]
 
 /**
- * spec 12 กฎ 44 (XP-N21 — Q-KYC-17): CSV รายการจ่าย (paid/reversed) ที่ `paid_at` อยู่ใน [paid_from, paid_to) สำหรับ ภ.ง.ด./50 ทวิ
+ * spec 12 กฎ 44 (XP-N21 — Q-KYC-17; owner 2026-12-21 เฉพาะ paid): CSV รายการจ่ายที่ `paid_at` อยู่ใน [paid_from, paid_to) สำหรับ ภ.ง.ด./50 ทวิ
  * auth admin ของ Medusa (/admin/*); stream ทีละชุดลง response — ไม่เก็บไฟล์ใน File Module และ body ไม่ลง log (PII — spec 13 กฎ 13)
  * อ่าน module เดียว ไม่เขียนข้อมูล → ไม่ต้องเป็น workflow (แบบ reports/summary)
  */
@@ -42,7 +42,7 @@ export async function GET(req: AuthenticatedMedusaRequest<unknown, AdminWhtExpor
   const service: AffiliateModuleService = req.scope.resolve(AFFILIATE_MODULE)
   const page = (skip: number) =>
     service.listAffiliatePayouts(
-      { status: ["paid", "reversed"], paid_at: { $gte: paid_from, $lt: paid_to } },
+      { status: "paid", paid_at: { $gte: paid_from, $lt: paid_to } },
       { select: SELECT, order: { paid_at: "ASC", id: "ASC" }, skip, take: BATCH }
     ) as unknown as Promise<WhtExportPayout[]>
 
@@ -60,7 +60,7 @@ export async function GET(req: AuthenticatedMedusaRequest<unknown, AdminWhtExpor
     for (let skip = 0; ; ) {
       if (!res.write(rows.map((row) => toCsvLine(toWhtExportRow(row))).join(""))) {
         // ผู้ใช้ปิดแท็บ/ยกเลิกดาวน์โหลดระหว่างรอ → หยุด (ไม่ query ชุดถัดไป)
-        await Promise.race([once(res, "drain"), once(res, "close")])
+        await waitForDrainOrClose(res)
       }
       if (res.destroyed) {
         return

@@ -48,10 +48,10 @@ test("AC-441: Export WHT → เลือกช่วงด้วย DatePicker 
     await modal.getByTestId("affiliate-wht-export-download").dblclick()
     const file = await download
     expect(file.suggestedFilename()).toMatch(/^affiliate-wht-\d{8}-\d{8}\.csv$/)
-    // timezone ของ test = เวลาไทย (ADMIN_UI_OPTIONS) → วันที่ในชื่อไฟล์ตรงกับช่วงที่เลือก
-    expect(file.suggestedFilename()).toBe("affiliate-wht-20200101-20200201.csv")
+    // timezone ของ test = เวลาไทย (ADMIN_UI_OPTIONS); owner 2026-12-21: วันปลาย = วันสุดท้ายที่รวม (paid_to − 1 ms)
+    expect(file.suggestedFilename()).toBe("affiliate-wht-20200101-20200131.csv")
     const content = await readFile(await file.path(), "utf8")
-    expect(content).toBe(`﻿${HEADER}`)
+    expect(content).toBe(`\uFEFF${HEADER}`)
 
     // modal ปิดหลังสำเร็จ และไม่มี request ที่สอง (กันกดซ้ำ)
     await expect(modal).toBeHidden()

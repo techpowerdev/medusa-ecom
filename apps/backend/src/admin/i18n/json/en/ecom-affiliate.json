@@ -333,7 +333,7 @@
   "whtExport": {
     "button": "Export WHT",
     "title": "Export withholding tax (PND / 50 Tawi)",
-    "description": "Paid and reversed payouts whose paid date is in the range, with the payee snapshot taken when each payout was created. The file contains full tax IDs — store it securely.",
+    "description": "Paid payouts whose paid date is in the range, with the payee snapshot taken when each payout was created. The file contains full tax IDs — store it securely.",
     "fields": {
       "paid_from": "Paid from (inclusive) *",
       "paid_to": "Paid to (exclusive) *"

@@ -285,8 +285,10 @@ medusaIntegrationTestRunner({
       expect(FILE_DIRS.map(filesIn)).toEqual(filesBefore)
     })
 
-    it("reversed อยู่ในไฟล์ (คอลัมน์ status) และ payout ก่อน XP-N19 (ไม่มี snapshot) ช่องตัวตน/wht_* ว่าง; ช่วงว่าง → header อย่างเดียว", async () => {
+    // owner 2026-12-21: export เฉพาะ `paid` (reversed ไม่อยู่ในไฟล์ — คอลัมน์ status คงไว้) และชื่อไฟล์ใช้วันสุดท้ายที่รวม
+    it("reversed ไม่อยู่ในไฟล์; payout ก่อน XP-N19 (ไม่มี snapshot) ช่องตัวตน/wht_* ว่าง; ช่วงว่าง → header อย่างเดียว ชื่อไฟล์วันปลายที่รวม", async () => {
       const reversed = await insertPayout({ method: "manual", status: "reversed", paid_at: new Date(Date.now() - DAY) })
+      const legacy = await insertPayout({ method: "manual", status: "paid", paid_at: new Date(Date.now() - DAY) })
       const res = await exportCsv({
         paid_from: new Date(Date.now() - 2 * DAY).toISOString(),
         paid_to: new Date().toISOString(),
@@ -295,15 +297,45 @@ medusaIntegrationTestRunner({
       const [header, row, ...rest] = parseCsv(Buffer.from(res.data).toString("utf8").slice(1))
       expect(header).toEqual(COLUMNS)
       expect(rest).toEqual([])
-      expect(row[0]).toBe(reversed.id)
-      expect(row.slice(1, 3)).toEqual(["manual", "reversed"])
+      expect(row[0]).toBe(legacy.id)
+      expect(row[0]).not.toBe(reversed.id)
+      expect(row.slice(1, 3)).toEqual(["manual", "paid"])
       expect(row.slice(4, 8)).toEqual(["", "", "", ""])
       expect(row.slice(8)).toEqual(["500.00", "", "", "", ""])
 
       const empty = await exportCsv({ paid_from: "2020-01-01T00:00:00+07:00", paid_to: "2020-02-01T00:00:00+07:00" })
       expect(empty.status).toBe(200)
-      expect(empty.headers["content-disposition"]).toBe('attachment; filename="affiliate-wht-20200101-20200201.csv"')
+      expect(empty.headers["content-disposition"]).toBe('attachment; filename="affiliate-wht-20200101-20200131.csv"')
       expect(parseCsv(Buffer.from(empty.data).toString("utf8").slice(1))).toEqual([COLUMNS])
+    })
+
+    // review #946: route อ่านทีละ 500 แถว — 501 แถวต้องครบ ไม่ซ้ำ เรียง paid_at, id ข้ามขอบ batch
+    it("เกิน 1 batch (501 แถว) → ครบทุกแถว ไม่ซ้ำ เรียงตาม paid_at, id", async () => {
+      const base = Date.now() - 5 * DAY
+      const created = (await service().createAffiliatePayouts(
+        Array.from({ length: 501 }, (_, i) => ({
+          affiliate_id: "aff_synthetic",
+          amount: 500,
+          currency: "thb",
+          period_from: new Date(base - 30 * DAY),
+          period_to: new Date(base),
+          entry_ids: [],
+          method: "manual",
+          status: "paid",
+          // แถวคู่ paid_at เดียวกัน — ทดสอบ tiebreak ด้วย id ข้ามขอบ batch
+          paid_at: new Date(base + Math.floor(i / 2) * 1000),
+        })) as never
+      )) as unknown as { id: string; paid_at: Date }[]
+      const res = await exportCsv({
+        paid_from: new Date(base - DAY).toISOString(),
+        paid_to: new Date(base + DAY).toISOString(),
+      })
+      expect(res.status).toBe(200)
+      const [, ...rows] = parseCsv(Buffer.from(res.data).toString("utf8").slice(1))
+      const expected = [...created]
+        .sort((a, b) => new Date(a.paid_at).getTime() - new Date(b.paid_at).getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .map((p) => p.id)
+      expect(rows.map((r) => r[0])).toEqual(expected)
     })
 
     it("ไม่มี token admin → 401", async () => {

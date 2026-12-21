@@ -78,3 +78,75 @@ Tests:       9 passed, 9 total
 
 ## lint/typecheck
 pnpm lint: 0 errors (warning เดิมของไฟล์อื่น); pnpm typecheck: ผ่าน (backend + admin + storefront)
+
+# รอบแก้ (qa D1 + owner 2026-12-21 + review #946 nit) — 2026-12-21
+## Red
+- sfui-26-forms (SFUI-26k): 1 failed — U+FEFF ดิบใน e2e/xp-n21-wht-export.spec.ts → แทนด้วย escape (\uFEFF) ทั้งใน e2e และ WHT_EXPORT_BOM
+- unit wht-export: 3 failed — ชื่อไฟล์ พ.ย. ได้ 20261201 แทน 20261130; waitForDrainOrClose ยังไม่มี (2 เคส)
+- integration: 1 failed — reversed ยังอยู่ในไฟล์ / ชื่อไฟล์ 20200201 (เคส 501 แถวผ่านตั้งแต่แรก = regression guard ข้ามขอบ batch)
+## Green
+sfui-26-forms + evidence-budget: 18 passed
+### unit (ไฟล์ของ task)
+    ✓ is the previous month in device time [1st 00:00, 1st of this month 00:00) (2 ms)
+    ✓ sends ISO strings that pass the API validator (1 ms)
+    ✓ requires both dates (1 ms)
+    ✓ requires To after From and at most 366 days (2 ms)
+    ✓ reads the filename from Content-Disposition
+    ✓ falls back when the header is missing (cross-origin without expose)
+    ✓ ลำดับคอลัมน์ตามกฎ 44 และ header เป็นบรรทัด RFC 4180 ลงท้าย CRLF
+    ✓ ทุกช่องครอบ " และ " ในค่าเป็น ""; จุลภาค/ขึ้นบรรทัดอยู่ในช่องเดียว; ลงท้าย CRLF
+    ✓ ขึ้นต้นด้วย "=" → ใส่ ' นำหน้า (1 ms)
+    ✓ ขึ้นต้นด้วย "+" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "-" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "@" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "\t" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "\r" → ใส่ ' นำหน้า
+    ✓ "สมมติ" → ไม่แตะ
+    ✓ "a=b" → ไม่แตะ
+    ✓ " =x" → ไม่แตะ
+    ✓ "'x" → ไม่แตะ
+    ✓ "" → ไม่แตะ
+    ✓ แถวเต็ม: paid_at เวลาไทย, ที่อยู่ต่อ 5 ช่อง, เงินทศนิยม 2 ตำแหน่ง, tax_id เต็ม
+    ✓ ใช้ raw_* ก่อน number (ความแม่นยำของ BigNumber) (1 ms)
+    ✓ คอลัมน์ข้อความกัน injection; คอลัมน์ตัวเลข/วันที่ไม่แตะ
+    ✓ payout ก่อน XP-N19 (ไม่มี snapshot): ช่องตัวตน/wht_* ว่าง; manual ไม่มี fee → ว่าง
+    ✓ ไม่มี Number/parseFloat ในไฟล์ (เงินผ่าน MathBN)
+    ✓ ช่วง 31622400000 ms → true (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 31622400001 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 1 ms → true (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 0 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง -86400000 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ชื่อไฟล์ใช้วันที่ไทย YYYYMMDD — เลือก พ.ย. [1 พ.ย., 1 ธ.ค.) → 20261101-20261130
+    ✓ paid_to กลางวัน → วันปลายเป็นวันนั้น (paid_to − 1 ms ยังอยู่วันเดียวกัน)
+    ✓ drain แล้วไม่มี listener drain/close ค้าง
+    ✓ close แล้วไม่มี listener drain/close ค้าง (2 ms)
+Tests:       33 passed, 33 total
+### unit ทั้งชุด backend
+Test Suites: 191 passed, 191 total
+Tests:       4014 passed, 4014 total
+### integration affiliate-wht-export.spec.ts
+    ✓ AC-441: paid xendit + manual ในช่วง → 2 แถวตาม snapshot (แก้ profile หลังจ่ายไม่กระทบ), BOM, RFC 4180, CRLF, กัน injection, no-store, ไม่ลง log, ไม่มีไฟล์ใหม่ (479 ms)
+    ✓ reversed ไม่อยู่ในไฟล์; payout ก่อน XP-N19 (ไม่มี snapshot) ช่องตัวตน/wht_* ว่าง; ช่วงว่าง → header อย่างเดียว ชื่อไฟล์วันปลายที่รวม (338 ms)
+    ✓ เกิน 1 batch (501 แถว) → ครบทุกแถว ไม่ซ้ำ เรียงตาม paid_at, id (388 ms)
+    ✓ ไม่มี token admin → 401 (159 ms)
+    ✓ paid_from ไม่มี offset → 400 invalid_data (199 ms)
+    ✓ paid_from วันที่ล้วน → 400 invalid_data (159 ms)
+    ✓ ไม่ส่ง paid_to → 400 invalid_data (168 ms)
+    ✓ ช่วง 367 วัน → 400 invalid_data (201 ms)
+    ✓ paid_to ไม่หลัง paid_from → 400 invalid_data (174 ms)
+    ✓ ช่วง 366 วันพอดี → 200 (175 ms)
+Tests:       10 passed, 10 total
+### e2e (backend production build :9501)
+  ✓   1 [chromium] › e2e/admin-dialog-title.spec.ts:60:7 › AC-36: ฟอร์ม Create partner — dialog มี accessible name และไม่มี console error DialogTitle (1.6s)
+  ✓   2 [chromium] › e2e/admin-dialog-title.spec.ts:60:7 › AC-36: ฟอร์ม Create program — dialog มี accessible name และไม่มี console error DialogTitle (1.1s)
+  ✓   3 [chromium] › e2e/admin-dialog-title.spec.ts:60:7 › AC-36: ฟอร์ม Create payout — dialog มี accessible name และไม่มี console error DialogTitle (1.1s)
+  ✓   4 [chromium] › e2e/admin-dialog-title.spec.ts:60:7 › AC-36: ฟอร์ม Create campaign — dialog มี accessible name และไม่มี console error DialogTitle (1.1s)
+  ✓   5 [chromium] › e2e/admin-i18n-affiliate.spec.ts:94:7 › lng=th › AC-11: เมนู/แท็บ/heading/error ฟอร์มโปรแกรม/menuitem Approve เป็นค่า th ของ ecom-affiliate
+  ✓   6 [chromium] › e2e/admin-i18n-affiliate.spec.ts:108:7 › lng=en › AC-11: element เดียวกันเป็นค่า en (ข้อความเดิม) ไม่มีอักษรไทย (2.4s)
+  ✓   7 [chromium] › e2e/admin-list-create-action.spec.ts:58:7 › AC-18: Partners — ปุ่มสร้างอยู่แถวเดียวกับหัวตารางใน evoucher-partners-table และเปิด modal เดิม
+  ✓   8 [chromium] › e2e/admin-list-create-action.spec.ts:58:7 › AC-18: Programs — ปุ่มสร้างอยู่แถวเดียวกับหัวตารางใน affiliate-programs-table และเปิด modal เดิ
+  ✓   9 [chromium] › e2e/admin-list-create-action.spec.ts:58:7 › AC-18: Payouts — ปุ่มสร้างอยู่แถวเดียวกับหัวตารางใน affiliate-payouts-table และเปิด modal เดิม 
+  ✓  10 [chromium] › e2e/affiliate-admin-payouts.spec.ts:31:5 › AC-26: เฉพาะ payout draft มีปุ่มยกเลิก, ยกเลิกกล่องยืนยันไม่ยิง request, ยืนยันแล้วยิง DELETE คร
+  ✓  11 [chromium] › e2e/xp-n21-wht-export.spec.ts:20:5 › AC-441: Export WHT → เลือกช่วงด้วย DatePicker → ดาวน์โหลด affiliate-wht-*.csv; dblclick ได้ request เด
+  11 passed (20.6s)
+lint: 0 errors; typecheck: ผ่าน

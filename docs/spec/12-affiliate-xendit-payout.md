@@ -474,8 +474,8 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
     (h) ไม่ทำ: อัตราก้าวหน้าต่อคนต่อปี (ม.50(1)) — backlog ถ้านักบัญชียืนยันว่าต้องใช้; ออกเอกสาร 50 ทวิ เป็น PDF ในระบบ (ใช้ export กฎ 44 ให้นักบัญชี)
     · หมายเหตุถามนักบัญชี (ไม่ block): หัก 3% เหมาได้ไหม, ยื่น ภ.ง.ด.1 หรือ ภ.ง.ด.3, ยอดน้อยต้องหักไหม — spec 13 หัวข้อ Open questions
 44. (XP-N21 — Q-KYC-17) **export รายการจ่ายสำหรับ ภ.ง.ด./50 ทวิ**: `GET /admin/affiliate/payouts/wht-export?paid_from=&paid_to=` (admin auth; วันที่ ISO มี offset แบบ AF-N7 กฎ 60, ช่วง ≤ 366 วัน,
-    ผิด → 400 `invalid_data`) → `text/csv; charset=utf-8` มี BOM (เปิดใน Excel ภาษาไทยได้), `Content-Disposition: attachment; filename="affiliate-wht-<from>-<to>.csv"`, `Cache-Control: no-store`;
-    แถว = payout ที่ `paid_at` อยู่ในช่วง และสถานะ `paid` หรือ `reversed` (คอลัมน์ `status` บอก) เรียง `paid_at, id`; คอลัมน์: `payout_id`, `method`, `status`, `paid_at` (เวลาไทย), `first_name`, `last_name`,
+    ผิด → 400 `invalid_data`) → `text/csv; charset=utf-8` มี BOM (เปิดใน Excel ภาษาไทยได้), `Content-Disposition: attachment; filename="affiliate-wht-<from>-<to>.csv"` (`YYYYMMDD` วันที่ไทย; `<to>` = **วันสุดท้ายที่รวม** = วันที่ไทยของ `paid_to − 1 ms` เช่น เลือก พ.ย. `[1 พ.ย., 1 ธ.ค.)` → `affiliate-wht-20261101-20261130.csv` — owner 2026-12-21), `Cache-Control: no-store`;
+    แถว = payout ที่ `paid_at` อยู่ในช่วง `[paid_from, paid_to)` และสถานะ **`paid` เท่านั้น** (owner 2026-12-21 ตัด `reversed` ออก; คอลัมน์ `status` คงไว้เพื่อความเข้ากันได้ของรูปไฟล์ — ค่าเป็น `paid` เสมอ) เรียง `paid_at, id`; คอลัมน์: `payout_id`, `method`, `status`, `paid_at` (เวลาไทย `YYYY-MM-DD HH:mm:ss` ปี ค.ศ. — owner 2026-12-21), `first_name`, `last_name`,
     `tax_id` (เต็ม), `address` (ต่อ 5 ช่องของ `wht_payee`), `amount`, `wht_rate`, `wht_amount`, `fee`, `net_amount` — จาก snapshot ของ payout (ไม่อ่าน profile สด); แถวที่ไม่มี snapshot (ก่อน XP-N19)
     ช่อง `wht_*`/ตัวตนว่าง; สร้างเป็น stream ใน response **ไม่เก็บไฟล์ใน File Module** (PII); body ไม่ลง log/ops alert (spec 13 กฎ 13);
     รูปแบบ **RFC 4180**: ทุกช่องครอบ `"` และ `"` ในค่าเป็น `""`, แยกบรรทัดด้วย CRLF (ที่อยู่มีจุลภาค/ขึ้นบรรทัดได้); **กัน CSV injection เฉพาะคอลัมน์ข้อความ** (`payout_id`, `method`, `status`,
@@ -720,7 +720,8 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   e2e `xp-9-portal-withdraw.spec.ts` (เพิ่ม): การ์ดและ dialog มี `affiliate-withdraw-wht` ที่มี "3%" และยอดภาษีแบบเงินไทย, ยอดสุทธิ = ยอด − ภาษี − ค่าธรรมเนียม (ค่าจาก API ไม่คำนวณใน storefront);
   ยอด ฿500 อัตรา 35% ค่าธรรมเนียม 400 (net ≤ 0 → `net_amount: null`) → การ์ดมี `affiliate-withdraw-no-net` ข้อความไทย ไม่มีปุ่มถอน ไม่มียอดติดลบ;
   e2e `xp-8b-payout-approve.spec.ts` (เพิ่ม): บรรทัดย่อยภาษีใต้ยอดในตาราง Payouts และใน prompt Approve, ตารางไม่ล้นที่ 1280 (AC-46/50 เดิม); Vitest `withdraw-card.test.tsx` (เพิ่ม) แถวภาษี + เหตุ `no_net`; i18n parity en/th
-- AC-441 (XP-N21, กฎ 44) ☑ integration `affiliate-wht-export.spec.ts`: payout paid 2 รายการ (xendit + manual) ในช่วง + 1 นอกช่วง + 1 `requested` → CSV มี 2 แถวข้อมูล + header ตามลำดับคอลัมน์ของกฎ 44, ขึ้นต้นด้วย BOM,
+- AC-441 (XP-N21, กฎ 44) ☑ integration `affiliate-wht-export.spec.ts`: payout paid 2 รายการ (xendit + manual) ในช่วง + 1 นอกช่วง + 1 `requested` → CSV มี 2 แถวข้อมูล + header ตามลำดับคอลัมน์ของกฎ 44, ขึ้นต้นด้วย BOM;
+  (owner 2026-12-21) `reversed` ในช่วงไม่อยู่ในไฟล์, ช่วง `[2020-01-01, 2020-02-01)` ไทย → ชื่อไฟล์ `affiliate-wht-20200101-20200131.csv`, 501 แถว (เกิน 1 batch) ครบไม่ซ้ำเรียง `paid_at, id`;
   `tax_id` เต็มจาก snapshot (แก้ profile หลังจ่ายแล้ว CSV ยังเป็นค่าเดิม), `cache-control: no-store`; ไม่มี token admin → 401; `paid_from` ไม่มี offset / ช่วง 367 วัน → 400;
   parse ด้วย parser RFC 4180 เล็กใน test (ไม่เพิ่ม dependency) ได้ค่าตรง: ที่อยู่ที่มี `,`, `"` และขึ้นบรรทัด คงครบในช่องเดียว; ชื่อขึ้นต้น `=`/`+`/`-`/`@`/tab/CR → ค่ามี `'` นำหน้า;
   คอลัมน์ `amount`/`wht_amount` ไม่มี `'`; บรรทัดลงท้าย CRLF;

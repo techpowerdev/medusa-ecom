@@ -1,5 +1,6 @@
 import type { BigNumberRawValue } from "@medusajs/framework/types"
 import { MathBN } from "@medusajs/framework/utils"
+import { EventEmitter, once } from "events"
 import type { WhtPayee } from "./withholding"
 
 // spec 12 กฎ 44 (XP-N21 — Q-KYC-17): CSV รายการจ่ายสำหรับ ภ.ง.ด./50 ทวิ — pure (ไม่ resolve service ใด); เงินผ่าน MathBN
@@ -22,7 +23,7 @@ export const WHT_EXPORT_COLUMNS = [
 ] as const
 
 /** BOM ของ UTF-8 — Excel ภาษาไทยเปิดได้ */
-export const WHT_EXPORT_BOM = "﻿"
+export const WHT_EXPORT_BOM = "\uFEFF"
 const THAI_TZ = "Asia/Bangkok"
 
 /** RFC 4180: ทุกช่องครอบ `"` และ `"` ในค่าเป็น `""`; บรรทัดลงท้าย CRLF */
@@ -38,7 +39,7 @@ type Raw = BigNumberRawValue | null | undefined
 
 export type WhtExportPayout = {
   id: string
-  method: string | null
+  method: string
   status: string
   paid_at: Date | string | null
   amount: Money
@@ -97,7 +98,7 @@ export const toWhtExportRow = (payout: WhtExportPayout): string[] => {
     .join(" ")
   return [
     guardCsvText(payout.id),
-    guardCsvText(payout.method ?? "manual"),
+    guardCsvText(payout.method),
     guardCsvText(payout.status),
     payout.paid_at ? thaiDateTime(new Date(payout.paid_at)) : "",
     guardCsvText(payee.first_name ?? ""),
@@ -112,4 +113,20 @@ export const toWhtExportRow = (payout: WhtExportPayout): string[] => {
   ]
 }
 
-export const whtExportFilename = (from: Date, to: Date) => `affiliate-wht-${thaiDate(from)}-${thaiDate(to)}.csv`
+/** owner 2026-12-21: วันปลาย = วันสุดท้ายที่รวม (วันที่ไทยของ paid_to − 1 ms) — เลือก พ.ย. ได้ 20261101-20261130 */
+export const whtExportFilename = (from: Date, to: Date) =>
+  `affiliate-wht-${thaiDate(from)}-${thaiDate(new Date(to.getTime() - 1))}.csv`
+
+/**
+ * รอให้ stream ระบาย (drain) หรือถูกปิด (ผู้ใช้ยกเลิก) — ถอด listener ของตัวที่แพ้ race ด้วย AbortSignal (ไม่สะสมทุก batch)
+ * error ของการรอถูกกลืน: ผู้เรียกตรวจ `destroyed` เองหลังรอ
+ */
+export const waitForDrainOrClose = async (stream: EventEmitter) => {
+  const controller = new AbortController()
+  const wait = (event: string) => once(stream, event, { signal: controller.signal }).catch(() => undefined)
+  try {
+    await Promise.race([wait("drain"), wait("close")])
+  } finally {
+    controller.abort()
+  }
+}
