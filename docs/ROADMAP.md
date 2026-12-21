@@ -111,7 +111,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-6b1 | ฟอร์มสมัคร LINE ใช้ช่องชุดเดียวกัน ส่ง body ใหม่ — AC-444 | KYC-6b | ✓ | ☑ |
 | KYC-6b2 | ปิดช่วงเปลี่ยนผ่าน: ย้าย test สมัครไป body ใหม่ แล้วปฏิเสธ `{ name, code }` — AC-430 | KYC-6b, KYC-6b1 | — | ☑ |
 | KYC-6c1 | หน้าโปรไฟล์แก้ข้อมูล + อัปเอกสาร (สมัคร/LINE/โปรไฟล์) + body limit Next + สถานะการตรวจ — AC-428 | KYC-6b, KYC-6b1, KYC-4b, KYC-5a | ✓ | ☑ |
-| KYC-6c2 | guard ครบทุกช่องรวมเอกสาร + helper สมัครพร้อมเอกสาร + e2e ทุกไฟล์ที่เข้า portal — AC-428 | KYC-6c1, KYC-6b2 | ✓ | ☐ |
+| KYC-6c2 | guard ครบทุกช่องรวมเอกสาร + helper สมัครพร้อมเอกสาร + e2e ทุกไฟล์ที่เข้า portal — AC-428 | KYC-6c1, KYC-6b2 | ✓ | ☑ |
 | KYC-7a | admin drawer "Payee profile" อ่านอย่างเดียว (เลขบัญชีเต็ม, เอกสาร) — AC-424 | KYC-4b | ✓ | ☑ |
 | KYC-7b1 | backend verify/reject + `expected_updated_at` + helper verify ผ่าน API — AC-425 | KYC-5c, KYC-7a | — | ☑ |
 | KYC-7b2 | admin UI Verify/Reject + สถานะใน portal — AC-429 | KYC-7b1, KYC-6c1 | ✓ | ☐ |

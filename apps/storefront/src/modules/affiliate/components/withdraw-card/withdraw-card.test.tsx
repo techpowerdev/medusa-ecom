@@ -15,6 +15,14 @@ vi.mock("@lib/data/affiliate-portal", () => ({
   requestAffiliateWithdrawal: (...a: unknown[]) => requestAffiliateWithdrawal(...a),
 }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }))
+// nit #928 ข้อ 5: ลิงก์ไปหน้าโปรไฟล์ใช้ LocalizedClientLink (เติมรหัสประเทศจาก URL + client navigation) — mock ให้เห็นว่าใช้ตัวนี้
+vi.mock("@modules/common/components/localized-client-link", () => ({
+  default: ({ href, children, ...props }: { href: string; children?: React.ReactNode }) => (
+    <a href={`/th${href}`} data-localized-link="" {...props}>
+      {children}
+    </a>
+  ),
+}))
 
 import WithdrawCard from "./index"
 import {
@@ -67,7 +75,7 @@ const quote = (over: Partial<PortalWithdrawable> = {}): PortalWithdrawable => ({
 })
 
 const render = (withdrawable: PortalWithdrawable) =>
-  act(() => root.render(<WithdrawCard withdrawable={withdrawable} countryCode="th" />))
+  act(() => root.render(<WithdrawCard withdrawable={withdrawable} />))
 
 const click = (id: string) => act(() => byTestId(id)!.dispatchEvent(new MouseEvent("click", { bubbles: true })))
 
@@ -122,6 +130,7 @@ describe("การ์ดถอน (กฎ 6)", () => {
     expect(byTestId("affiliate-withdraw-notice")?.dataset.reason).toBe("payout_info")
     expect(text("affiliate-withdraw-notice")).toContain("กรุณากรอกข้อมูลผู้รับเงินให้ครบและรอแอดมินตรวจก่อนถอน")
     expect(byTestId("affiliate-withdraw-payee-link")?.getAttribute("href")).toBe("/th/affiliate/profile")
+    expect(byTestId("affiliate-withdraw-payee-link")?.hasAttribute("data-localized-link")).toBe(true)
     expect(text("affiliate-withdraw-payee-link")).toMatch(THAI)
   })
 

@@ -140,6 +140,23 @@ describe("saveAffiliatePayee (กฎ 2, 11, 20; nit #912 ข้อ 5 — ไม�
     expect(refresh).toHaveBeenCalled()
   })
 
+  it("nit #928 ข้อ 2: แก้ชื่อบัญชีอย่างเดียวไม่กรอกเลขบัญชี → error ใต้เลขบัญชี ไม่ POST (ก้อน bank แทนที่ทั้งก้อน — กฎ 5)", async () => {
+    clientFetch.mockResolvedValue(PORTAL_PAYEE)
+    const { saveAffiliatePayee } = await import("@lib/data/affiliate-portal")
+    const state = await saveAffiliatePayee(null, payeeForm({ ...blankSecrets, "bank.account_name": "แอน ใจงาม" }))
+    expect(state).toEqual({ fieldErrors: { "bank.account_number": expect.stringMatching(/[ก-๙]/) } })
+    expect(payeePosts()).toHaveLength(0)
+  })
+
+  it("nit #928 ข้อ 2: สองแท็บ — แท็บแรกบันทึกชื่อบัญชีใหม่แล้ว แท็บที่สองส่งค่าชุดเดียวกัน → server เทียบกับ GET ล่าสุด ไม่ POST", async () => {
+    // แท็บแรกบันทึกแล้ว: GET ล่าสุดมีชื่อบัญชีใหม่ (เลขบัญชีเดิม) — แท็บที่สองเปิดค้างไว้แต่ผู้ใช้พิมพ์ชื่อเดียวกัน เลขบัญชีเว้นว่าง
+    clientFetch.mockResolvedValue({ ...PORTAL_PAYEE, payee: { ...PORTAL_PAYEE.payee, bank: { ...PORTAL_PAYEE.payee.bank, account_name: "แอน ใจงาม" } } })
+    const { saveAffiliatePayee } = await import("@lib/data/affiliate-portal")
+    const state = await saveAffiliatePayee(null, payeeForm({ ...blankSecrets, "bank.account_name": "แอน ใจงาม" }))
+    expect(payeePosts()).toHaveLength(0)
+    expect(state).toEqual({ error: expect.stringMatching(/[ก-๙]/) })
+  })
+
   it("409 AFFILIATE_PAYEE_LOCKED (มีคำขอถอนค้าง — กฎ 11) → ข้อความ locked ภาษาไทย", async () => {
     clientFetch.mockResolvedValue(PORTAL_PAYEE)
     medusaFetch.mockRejectedValue(new MedusaApiError({ status: 409, type: "not_allowed", code: "AFFILIATE_PAYEE_LOCKED", message: "x" }))
@@ -183,5 +200,41 @@ describe("สมัครแล้วอัปเอกสาร (กฎ 6 ห�
     await expect(finishAffiliateRegistration({ countryCode: "th", returnTo, uploaded })).rejects.toThrow("NEXT_REDIRECT")
     expect(cookieDelete).toHaveBeenCalledWith("_affiliate_documents_pending")
     expect(redirectTo).toHaveBeenCalledWith(to)
+  })
+})
+
+// nit #928 ข้อ 1 (บทเรียน LINE-N3 — เครื่องใช้ร่วม): cookie ขั้นอัปเอกสาร `_affiliate_documents_pending` อายุ 600 วิ และถูกลบทุกครั้งที่ตั้ง/ล้าง session
+describe("cookie ขั้นอัปเอกสารหลังสมัคร: maxAge 600 + ล้างเมื่อ login/logout", () => {
+  it("สมัครสำเร็จ → ตั้ง cookie httpOnly maxAge 600", async () => {
+    medusaFetch.mockImplementation(async (p: string) => (p.startsWith("/auth/") ? { token: "aff_tok" } : { affiliate: {} }))
+    clientFetch.mockResolvedValue({ token: "tok2" })
+    const { affiliateRegister } = await import("@lib/data/affiliate-portal")
+    await affiliateRegister(null, registerFormData())
+    expect(cookieSet).toHaveBeenCalledWith(
+      "_affiliate_documents_pending",
+      "1",
+      expect.objectContaining({ maxAge: 600, httpOnly: true, sameSite: "lax" })
+    )
+  })
+
+  it("login (ตั้ง session ใหม่) → ลบ cookie ขั้นอัปเอกสาร", async () => {
+    clientFetch.mockImplementation(async (p: string) => (p === "/auth/affiliate/emailpass" ? { token: "tok" } : { affiliate: {} }))
+    const { affiliateLogin } = await import("@lib/data/affiliate-portal")
+    const f = new FormData()
+    f.set("countryCode", "th")
+    f.set("email", "ann@example.com")
+    f.set("password", "pw-secret-1")
+    await expect(affiliateLogin(null, f)).rejects.toThrow("NEXT_REDIRECT")
+    expect(cookieSet).toHaveBeenCalledWith("_affiliate_jwt", "tok", expect.anything())
+    expect(cookieDelete).toHaveBeenCalledWith("_affiliate_documents_pending")
+  })
+
+  it("logout (ล้าง session) → ลบ cookie ขั้นอัปเอกสาร", async () => {
+    const { affiliateLogout } = await import("@lib/data/affiliate-portal")
+    const f = new FormData()
+    f.set("countryCode", "th")
+    await expect(affiliateLogout(f)).rejects.toThrow("NEXT_REDIRECT")
+    expect(cookieDelete).toHaveBeenCalledWith("_affiliate_jwt")
+    expect(cookieDelete).toHaveBeenCalledWith("_affiliate_documents_pending")
   })
 })

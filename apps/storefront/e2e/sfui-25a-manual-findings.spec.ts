@@ -108,7 +108,7 @@ test("AC-81: portal affiliate ที่ 390/375 ปุ่มออกจาก�
   request,
   evidence,
 }) => {
-  const affiliate = await createActiveAffiliate(request, await adminHeaders(request), { prefix: "e2e-sfui25a", name: "SFUI25a" })
+  const affiliate = await createActiveAffiliate(request, await adminHeaders(request), { prefix: "e2e-sfui25a", firstName: "Sfui", lastName: "Manual" })
   await page.goto(`/${CC}/affiliate/login`)
   await page.getByTestId("affiliate-login-email").fill(affiliate.email)
   await page.getByTestId("affiliate-login-password").fill(affiliate.password)

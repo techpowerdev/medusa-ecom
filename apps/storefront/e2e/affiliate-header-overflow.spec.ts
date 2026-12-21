@@ -10,9 +10,17 @@ import { STOREFRONT_COUNTRY as CC, adminHeaders } from "./support/medusa"
 // AF-20 (กฎ 44, AC-52): ป้าย "รหัสแนะนำ" และรหัสแนะนำ 32 ตัวที่มี `-` ไม่ถูกตัดบรรทัด (Range ของเนื้อหามี 1 rect)
 test.use({ evidenceTarget: { feature: "affiliate", taskId: "AF-19" } })
 
-/** ชื่อละติน 76 ตัวไม่มีช่องว่าง — ยาวคงที่ทุกรอบ (ไม่สุ่มความยาว) จึงล้มทุกครั้งก่อนแก้ */
-const LONG_NAME = "AF19" + "N".repeat(72)
-const SHORT_NAME = "AF19 Short"
+/**
+ * ชื่อละตินยาวไม่มีช่องว่าง — ยาวคงที่ทุกรอบ (ไม่สุ่มความยาว) จึงล้มทุกครั้งก่อนแก้
+ * KYC-6c2 (spec 13 กฎ 2): ชื่อ/นามสกุลห้ามมีตัวเลข ช่องละ ≤ 50 code point → ชื่อเต็มเพดาน 50 ตัวไม่มีช่องว่าง (≈ 450px ที่ 375 ยังล้นถ้าไม่ตัดคำ) + นามสกุล
+ */
+const LONG_FIRST = "Afnineteen" + "N".repeat(40)
+const LONG_NAME = `${LONG_FIRST} Long`
+const SHORT_NAME = "Afnineteen Short"
+const nameParts = (name: string) => {
+  const [firstName, lastName] = name.split(" ")
+  return { firstName, lastName }
+}
 
 const PAGES = ["", "/programs", "/earnings", "/payouts", "/profile"]
 
@@ -31,17 +39,17 @@ for (const width of [375, 639]) {
   test.describe(`AC-51 ที่ ${width}×812`, () => {
     test.use({ viewport: { width, height: 812 } })
 
-    test(`AC-51: ชื่อละตินยาว 76 ตัว → ทุกหน้าของ portal ไม่ล้นที่ ${width}`, async ({
+    test(`AC-51: ชื่อละตินยาว 50 ตัวไม่มีช่องว่าง → ทุกหน้าของ portal ไม่ล้นที่ ${width}`, async ({
       page,
       request,
       step,
       evidence,
     }) => {
-      expect(LONG_NAME).toHaveLength(76)
+      expect(LONG_FIRST).toHaveLength(50)
       const ann = await createActiveAffiliate(
         request,
         await adminHeaders(request),
-        { prefix: "e2e-af19", name: LONG_NAME }
+        { prefix: "e2e-af19", ...nameParts(LONG_NAME) }
       )
       await login(page, ann)
 
@@ -68,7 +76,7 @@ test("AC-51: ที่ 1280 ชื่อสั้นอยู่แถวเด�
   const ann = await createActiveAffiliate(
     request,
     await adminHeaders(request),
-    { prefix: "e2e-af19-wide", name: SHORT_NAME }
+    { prefix: "e2e-af19-wide", ...nameParts(SHORT_NAME) }
   )
   await step("y-center ของ affiliate-header-name กับ affiliate-logout ต่างกัน < 5px", async () => {
     await login(page, ann)
@@ -104,7 +112,7 @@ const lineCount = (page: Page, testId: string) =>
     return range.getClientRects().length
   })
 
-const AF20_NAME = "AF20" + "N".repeat(72)
+const AF20_NAME = `Aftwenty${"N".repeat(42)} Long`
 
 for (const width of [375, 639]) {
   test.describe(`AC-52 ที่ ${width}×812`, () => {
@@ -119,7 +127,7 @@ for (const width of [375, 639]) {
       const ann = await createActiveAffiliate(
         request,
         await adminHeaders(request),
-        { prefix: "e2e-af20", name: AF20_NAME, code }
+        { prefix: "e2e-af20", ...nameParts(AF20_NAME), code }
       )
       await login(page, ann)
 
@@ -149,9 +157,9 @@ test.describe("AC-52 ที่ 1280×800", () => {
     request,
     step,
   }) => {
-    const name = "AF20 Short"
+    const name = "Aftwenty Short"
     const code = `af20-${letters(6)}`
-    const ann = await createActiveAffiliate(request, await adminHeaders(request), { prefix: "e2e-af20w", name, code })
+    const ann = await createActiveAffiliate(request, await adminHeaders(request), { prefix: "e2e-af20w", ...nameParts(name), code })
     await step("y-center ของ affiliate-header-name กับ affiliate-logout ต่างกัน < 5px", async () => {
       await login(page, ann)
       await expect(page.getByTestId("affiliate-header-name")).toHaveText(name)

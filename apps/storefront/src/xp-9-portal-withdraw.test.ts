@@ -108,7 +108,7 @@ describe("requestAffiliateWithdrawal (กฎ 5)", () => {
 })
 
 describe("หน้า Payouts (review #857 nit)", () => {
-  const ann = { id: "aff_1", email: "ann@x.th", name: "Ann", code: "ANN", status: "active", has_payout_info: true }
+  const ann = { id: "aff_1", email: "ann@x.th", name: "Ann", code: "ANN", status: "active", has_payout_info: true, payee_complete: true }
   const payout = {
     id: "affpay_1",
     amount: 530,

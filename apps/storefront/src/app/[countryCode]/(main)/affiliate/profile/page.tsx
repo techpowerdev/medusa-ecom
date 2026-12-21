@@ -7,6 +7,7 @@ import { getAffiliate, getAffiliatePayee, listAffiliateBanks } from "@lib/data/a
 import { getLineLinkStatus } from "@lib/data/line-link"
 import {
   PAYEE_DOCUMENT_RETRY_MESSAGE,
+  PAYEE_REQUIRED_MESSAGE,
   PAYEE_VERIFICATION_LABELS,
   payeeMissingLabels,
   payeeStatusSummary,
@@ -24,7 +25,7 @@ export const metadata: Metadata = { title: "โปรไฟล์แอฟฟิ
 // AF-8b (กฎ 33, 34): ข้อมูลของ affiliate + ลิงก์เริ่มต้น + สถานะข้อมูลรับเงิน
 // KYC-6c1 (spec 13 UI "หน้าโปรไฟล์", กฎ 6, 7, 20): แถว "ข้อมูลรับเงิน" สรุปจาก `missing`/การตรวจของ `GET /affiliate/me/payee` +
 // ส่วนข้อมูลผู้รับเงิน: สถานะการตรวจ `affiliate-payee-verification`, รายการที่ยังขาด `affiliate-payee-missing`, ฟอร์มแก้ `affiliate-payee-form`
-// และเอกสารฟอร์มละไฟล์ (ทำงานได้แม้ไม่มี JS); `?documents=retry` = มาจากหน้าสมัครที่อัปเอกสารไม่สำเร็จ → notice `affiliate-payee-document-retry`
+// และเอกสารฟอร์มละไฟล์ (ทำงานได้แม้ไม่มี JS); `?payee=required` = guard กฎ 19 (KYC-6c2) → notice `affiliate-payee-required`; `?documents=retry` = มาจากหน้าสมัครที่อัปเอกสารไม่สำเร็จ → notice `affiliate-payee-document-retry`
 // AF-28 (กฎ 52a): ลิงก์ = `/<countryCode>/r/<code>` (รูปเดียวกับ share_url ของกฎ 50); ตั้ง NEXT_PUBLIC_BASE_URL → ต่อหน้า path
 // ไม่ตั้ง → DefaultLink และ ShareLinkButton แปลงเป็น absolute ด้วย origin ของหน้าใน browser (ข้อความ = ค่าที่คัดลอก)
 // LINE-8b (spec 11 กฎ 17, 18, 20): ส่วน LINE ของ portal (`affiliate-line-link-section`) แสดงเมื่อเปิด LINE login และอ่านสถานะได้ — อ่านพร้อม `/affiliate/me`
@@ -54,6 +55,13 @@ export default async function AffiliateProfilePage({ params, searchParams }: Pro
   return (
     <div className="content-container py-8 flex flex-col gap-y-6" data-testid="affiliate-profile-page">
       <h1 className="text-3xl font-semibold tracking-tight">โปรไฟล์</h1>
+      {/* KYC-6c2 (กฎ 19): หน้าอื่นของ portal กันไว้จนกว่าข้อมูลผู้รับเงินรวมเอกสารครบ (guard ของแต่ละหน้า) */}
+      {/* ครบแล้ว (บันทึก/อัปในหน้านี้ — URL ยังมี query เดิม) → ไม่แสดง */}
+      {query.payee === "required" && !affiliate.payee_complete && (
+        <Alert data-testid="affiliate-payee-required">
+          <AlertDescription>{PAYEE_REQUIRED_MESSAGE}</AlertDescription>
+        </Alert>
+      )}
       {query.documents === "retry" && (
         <Alert variant="destructive" data-testid="affiliate-payee-document-retry">
           <AlertDescription>{PAYEE_DOCUMENT_RETRY_MESSAGE}</AlertDescription>

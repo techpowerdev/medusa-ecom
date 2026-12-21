@@ -1,0 +1,116 @@
+# KYC-6c2 — ผล test (spec 13 AC-428 ข้อ guard + "ทุกไฟล์ e2e ที่เข้า portal ผ่าน", กฎ 18d, 19; คำตัดสินข้อ 22; follow-up review #927; nits review #928 ข้อ 1, 2, 5)
+# รันในเครื่อง 2026-12-21 (Node 22, backend prod build :9771 + storefront prod build :8771, LINE mock :4771, Xendit mock :4772, DB medusa_kyc6c2, Redis db 11)
+# ไม่มี Stripe key ในเครื่อง → spec ที่ใช้ Stripe ถูก skip (รอ CI)
+
+## Red (ก่อนแก้โค้ด) — Vitest ใหม่ล้มด้วยสาเหตุที่ถูกต้อง
+# (nits #928 ข้อ 1/2 และ test schema เบอร์ "0812345678 ไม่นับว่าเปลี่ยน" ผ่านตั้งแต่แรก — เป็น regression lock ของพฤติกรรมที่มีอยู่)
+ ❯ src/kyc-6c2-portal-guard.test.ts (16 tests | 9 failed) 134ms
+   ❯ requirePortalAffiliate (กฎ 19) (4)
+     × payee_complete = true → คืน affiliate ไม่ redirect 115ms
+     × payee_complete = false (ไม่มี profile / ขาดเอกสาร) → หน้าโปรไฟล์ + payee=required 1ms
+     × ไม่มี session → หน้า login (พฤติกรรมเดิมของแต่ละหน้า) 1ms
+     × countryCode ไม่ใช่รหัสประเทศ 2 ตัว (export ของไฟล์ use server เรียกจาก client ได้) → path ไม่มีประเทศ (กัน open redirect) 1ms
+   ❯ static: ทุกหน้าใต้ /affiliate/* ผ่าน guard ยกเว้นหน้าที่กฎ 19 ระบุ (12)
+     × page.tsx เรียก requirePortalAffiliate(countryCode) และไม่เรียก getAffiliate ตรง 3ms
+     × programs/page.tsx เรียก requirePortalAffiliate(countryCode) และไม่เรียก getAffiliate ตรง 2ms
+     × earnings/page.tsx เรียก requirePortalAffiliate(countryCode) และไม่เรียก getAffiliate ตรง 1ms
+     × payouts/page.tsx เรียก requirePortalAffiliate(countryCode) และไม่เรียก getAffiliate ตรง 2ms
+     × หน้าโปรไฟล์แสดง notice affiliate-payee-required เมื่อ ?payee=required 2ms
+ ❯ src/modules/affiliate/components/payee-form/index.test.tsx (3 tests | 2 failed) 208ms
+   ❯ PayeeForm — เบอร์โทร (KYC-6c2) (3)
+     × เบอร์ที่บันทึก +66812345678 → ช่องแสดง 0812345678 ไม่มี +66 ทั้งในค่าและ prefix 163ms
+     × เบอร์ที่บันทึก +6621234567 → ช่องแสดง 021234567 ไม่มี +66 ทั้งในค่าและ prefix 21ms
+ ❯ src/modules/affiliate/components/register-form/index.test.tsx (22 tests | 1 failed) 441ms
+   ❯ AffiliateRegisterForm (render จริง) (6)
+     × KYC-6c2 (คำตัดสิน owner 2026-12-20): ช่องเบอร์โทรไม่มี prefix +66 ใน UI — กรอกแบบ 0XXXXXXXXX ตรงในช่องเดียว 31ms
+ ❯ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx (47 tests | 1 failed) 492ms
+   ❯ การ์ดถอน (กฎ 6) (10)
+     × AC-388 + AC-428: ข้อมูลผู้รับเงินไม่พร้อม → notice กรอกให้ครบและรอตรวจ + ลิงก์ affiliate-withdraw-payee-link ไปหน้าโปรไฟล์ ไม่มีปุ่ม 5ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+ ❯ src/kyc-6c2-portal-guard.test.ts:44:18
+ ❯ src/kyc-6c2-portal-guard.test.ts:51:18
+ ❯ src/kyc-6c2-portal-guard.test.ts:58:18
+ ❯ src/kyc-6c2-portal-guard.test.ts:66:18
+ ❯ src/kyc-6c2-portal-guard.test.ts:95:17
+ ❯ src/kyc-6c2-portal-guard.test.ts:95:17
+ ❯ src/kyc-6c2-portal-guard.test.ts:95:17
+ ❯ src/kyc-6c2-portal-guard.test.ts:95:17
+ ❯ src/kyc-6c2-portal-guard.test.ts:105:17
+ ❯ src/modules/affiliate/components/payee-form/index.test.tsx:83:25
+ ❯ src/modules/affiliate/components/payee-form/index.test.tsx:83:25
+ ❯ src/modules/affiliate/components/register-form/index.test.tsx:197:35
+ ❯ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx:133:92
+      Tests  13 failed | 75 passed (88)
+
+## Green — Vitest storefront ทั้งชุด
+ Test Files  243 passed (243)
+      Tests  3482 passed (3482)
+
+## Green — e2e project unit (static/evidence rules)
+  378 passed
+
+## Green — e2e chromium ทุกไฟล์ที่เข้า portal/สร้าง affiliate/ใช้ helper ที่แก้ (53 ไฟล์, workers=2)
+# รายการไฟล์:
+#   e2e/admin-form-discard-prompt.spec.ts
+#   e2e/admin-dialog-title.spec.ts
+#   e2e/admin-i18n-affiliate.spec.ts
+#   e2e/admin-create-double-submit.spec.ts
+#   e2e/admin-list-create-action.spec.ts
+#   e2e/admin-modal-return-focus.spec.ts
+#   e2e/admin-program-form-edit.spec.ts
+#   e2e/admin-row-menu-escape.spec.ts
+#   e2e/admin-row-menu-return-focus.spec.ts
+#   e2e/af-28-profile-link.spec.ts
+#   e2e/admin-program-form-errors.spec.ts
+#   e2e/admin-table-long-text.spec.ts
+#   e2e/af-n5-program-conflict.spec.ts
+#   e2e/af-31-program-products.spec.ts
+#   e2e/affiliate-admin-affiliates.spec.ts
+#   e2e/affiliate-admin-forms.spec.ts
+#   e2e/affiliate-admin-payout-create.spec.ts
+#   e2e/affiliate-admin-programs.spec.ts
+#   e2e/affiliate-admin-names.spec.ts
+#   e2e/affiliate-admin-search.spec.ts
+#   e2e/affiliate-admin-payouts.spec.ts
+#   e2e/affiliate-header-overflow.spec.ts
+#   e2e/affiliate-admin-row-actions.spec.ts
+#   e2e/affiliate-portal.spec.ts
+#   e2e/affiliate-admin-tables.spec.ts
+#   e2e/affiliate-last-click.spec.ts
+#   e2e/affiliate-portal-pages.spec.ts
+#   e2e/affiliate-portal-polish.spec.ts
+#   e2e/core-103-login-return-to.spec.ts
+#   e2e/affiliate-profile-overflow.spec.ts
+#   e2e/affiliate-tracking.spec.ts
+#   e2e/core-73-register-existing-email.spec.ts
+#   e2e/kyc-6b-affiliate-register.spec.ts
+#   e2e/kyc-6c-payee-profile.spec.ts
+#   e2e/kyc-7a-admin-payee.spec.ts
+#   e2e/line-n10-portal-otp-recover.spec.ts
+#   e2e/line-8a-portal.spec.ts
+#   e2e/line-n11-complete-layout.spec.ts
+#   e2e/line-8b-portal-profile-link.spec.ts
+#   e2e/sec-3-open-redirect-country.spec.ts
+#   e2e/sfui-11b-field-errors.spec.ts
+#   e2e/sfui-19-button-size.spec.ts
+#   e2e/sfui-12c-feature-forms.spec.ts
+#   e2e/sfui-21-heading.spec.ts
+#   e2e/sfui-23-followups.spec.ts
+#   e2e/sfui-25a-manual-findings.spec.ts
+#   e2e/sfui-26-feature-field-errors.spec.ts
+#   e2e/sfui-26n-form-post-no-js.spec.ts
+#   e2e/sfui-26o-affiliate-no-js.spec.ts
+#   e2e/sfui-9e-font.spec.ts
+#   e2e/xp-8b-payout-approve.spec.ts
+#   e2e/xp-9-portal-withdraw.spec.ts
+#   e2e/xp-8a-payout-settings.spec.ts
+  5 failed
+  2 skipped
+  223 passed (13.3m)
+# 5 ที่ล้มในรอบ workers=2: 3 = ENOENT ของไฟล์ trace ใน test-results (artifact ของ Playwright หายระหว่างรัน ไม่ใช่ assertion),
+# admin-row-menu-return-focus AC-52 (focus = BODY ระหว่างโหลดสูง), sfui-21-heading (page.goto timeout 300 วิ) — ทั้ง 4 ไฟล์รันซ้ำ workers=1:
+  21 passed (1.4m)
+
+## lint / typecheck (root)
+pnpm lint → exit 0
+pnpm typecheck → exit 0

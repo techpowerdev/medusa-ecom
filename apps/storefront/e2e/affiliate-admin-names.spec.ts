@@ -36,8 +36,8 @@ test("AC-45: Ledger/Payouts แสดงชื่อและอีเมลข�
 }) => {
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
-  const ann = await createActiveAffiliate(request, admin, { prefix: "e2e-af14-ann" })
-  const bob = await createActiveAffiliate(request, admin, { prefix: "e2e-af14-bob" })
+  const ann = await createActiveAffiliate(request, admin, { prefix: "e2e-af14-ann", firstName: "แอน", lastName: "เอเอฟสิบสี่" })
+  const bob = await createActiveAffiliate(request, admin, { prefix: "e2e-af14-bob", firstName: "บ็อบ", lastName: "เอเอฟสิบสี่" })
   const programRes = await request.post(`${BACKEND_URL}/admin/affiliate/programs`, {
     headers: admin,
     data: {
@@ -80,7 +80,7 @@ test("AC-45: Ledger/Payouts แสดงชื่อและอีเมลข�
     await page.getByTestId("affiliate-admin-tab-ledger").click()
     const annCell = row(order("ann")).getByTestId("affiliate-row-affiliate")
     await expect(annCell).toContainText(ann.email, { timeout: 30_000 })
-    await expect(annCell).toContainText("E2E e2e-af14-ann")
+    await expect(annCell).toContainText(ann.name)
     await expect(annCell).not.toContainText(ann.id)
     await expect(row(order("missing")).getByTestId("affiliate-row-affiliate")).toHaveText(missingId)
     await page.waitForTimeout(500)
@@ -95,7 +95,7 @@ test("AC-45: Ledger/Payouts แสดงชื่อและอีเมลข�
     await page.getByTestId("affiliate-admin-tab-payouts").click()
     const bobCell = row(payout.id).getByTestId("affiliate-row-affiliate")
     await expect(bobCell).toContainText(bob.email, { timeout: 30_000 })
-    await expect(bobCell).toContainText("E2E e2e-af14-bob")
+    await expect(bobCell).toContainText(bob.name)
     await expect(bobCell).not.toContainText(bob.id)
     await page.waitForTimeout(500)
     expect(nameRequests, "GET affiliates?id[] ต่อหน้า Payouts").toHaveLength(1)

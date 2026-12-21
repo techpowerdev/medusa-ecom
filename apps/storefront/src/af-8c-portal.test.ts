@@ -116,7 +116,7 @@ describe("backend ล่ม (กฎ 36b)", () => {
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("/affiliate/me"), error)
   })
 
-  const ann = { id: "aff_1", email: "ann@x.th", name: "Ann", code: "ANN", status: "active", has_payout_info: true }
+  const ann = { id: "aff_1", email: "ann@x.th", name: "Ann", code: "ANN", status: "active", has_payout_info: true, payee_complete: true }
   const pages = [
     ["Products", "./app/[countryCode]/(main)/affiliate/page", "/affiliate/products"],
     ["Programs", "./app/[countryCode]/(main)/affiliate/programs/page", "/affiliate/me/programs"],

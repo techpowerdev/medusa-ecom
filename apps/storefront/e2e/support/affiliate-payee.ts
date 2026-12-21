@@ -63,6 +63,20 @@ const DOCUMENTS = [
   { kind: "bank_book", contentBase64: syntheticPngBase64([240, 230, 200]) },
 ] as const
 
+/**
+ * KYC-6c2 (spec 13 กฎ 18d, 19): อัปเอกสารสังเคราะห์ครบสองใบผ่าน API ของ portal (`POST /affiliate/me/payee/documents/:kind`)
+ * ด้วย token ของ affiliate (ต้องมี actor_id — token หลัง login ไม่ใช่ token ตอน register identity) → `payee_complete = true` เมื่อ profile ครบ
+ */
+export async function uploadPayeeDocuments(request: APIRequestContext, token: string): Promise<void> {
+  for (const { kind, contentBase64 } of DOCUMENTS) {
+    const uploaded = await request.post(`${BACKEND_URL}/affiliate/me/payee/documents/${kind}`, {
+      headers: { authorization: `Bearer ${token}` },
+      data: { content_base64: contentBase64 },
+    })
+    expect(uploaded.status(), `อัปเอกสาร ${kind}`).toBe(200)
+  }
+}
+
 export type PayeeBank = { bank_code?: string; account_number: string; account_name: string }
 
 type PayeeResponse = { missing: string[]; ready_for_withdrawal: boolean; terms_current_version: string }
@@ -81,7 +95,8 @@ export async function createVerifiedPayee(
     data: { email: affiliate.email, password: affiliate.password },
   })
   expect(login.status(), "affiliate login (payee)").toBe(200)
-  const headers = { authorization: `Bearer ${(await login.json()).token}` }
+  const { token } = (await login.json()) as { token: string }
+  const headers = { authorization: `Bearer ${token}` }
 
   const current = await request.get(`${BACKEND_URL}/affiliate/me/payee`, { headers })
   expect(current.status(), "อ่าน payee profile").toBe(200)
@@ -103,13 +118,7 @@ export async function createVerifiedPayee(
   })
   expect(saved.status(), "บันทึก payee profile").toBe(200)
 
-  for (const { kind, contentBase64 } of DOCUMENTS) {
-    const uploaded = await request.post(`${BACKEND_URL}/affiliate/me/payee/documents/${kind}`, {
-      headers,
-      data: { content_base64: contentBase64 },
-    })
-    expect(uploaded.status(), `อัปเอกสาร ${kind}`).toBe(200)
-  }
+  await uploadPayeeDocuments(request, token)
 
   const beforeVerify = await request.get(`${BACKEND_URL}/affiliate/me/payee`, { headers })
   expect(((await beforeVerify.json()) as PayeeResponse).missing, "profile ครบ เหลือแค่การตรวจ").toEqual(["verification"])

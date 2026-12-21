@@ -1,8 +1,7 @@
 import { Metadata } from "next"
-import { redirect } from "next/navigation"
 
 import { Badge } from "@/components/ui/badge"
-import { getAffiliate, getAffiliateWithdrawable, listAffiliatePayouts } from "@lib/data/affiliate-portal"
+import { requirePortalAffiliate, getAffiliateWithdrawable, listAffiliatePayouts } from "@lib/data/affiliate-portal"
 import { pageOutOfRange, portalPage } from "@lib/util/affiliate-portal"
 import { formatDate } from "@lib/util/date"
 import { convertToLocale } from "@lib/util/money"
@@ -24,10 +23,8 @@ type Props = {
 // XP-9 (spec 12 กฎ 6, 14): การ์ดถอนจาก `GET /affiliate/me/withdrawable` เหนือตาราง + ป้ายสถานะไทยทุกค่า + fee/net ของแถว xendit
 export default async function AffiliatePayoutsPage({ params, searchParams }: Props) {
   const { countryCode } = await params
-  const affiliate = await getAffiliate()
-  if (!affiliate) {
-    redirect(`/${countryCode}/affiliate/login`)
-  }
+  // KYC-6c2 (spec 13 กฎ 19): ไม่มี session → login; ข้อมูลผู้รับเงินไม่ครบ → หน้าโปรไฟล์
+  const affiliate = await requirePortalAffiliate(countryCode)
   const page = portalPage((await searchParams).page)
   // AF-8c กฎ 36b: backend ไม่ตอบ/5xx → affiliate-portal-error (null = 403 ตามสถานะ → status notice)
   const [result, withdrawable] = await Promise.all([
@@ -48,7 +45,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
   return (
     <div className="content-container py-8 flex flex-col gap-y-6" data-testid="affiliate-payouts-page">
       <h1 className="text-3xl font-semibold tracking-tight">การจ่ายเงิน</h1>
-      {withdrawable?.enabled && <WithdrawCard withdrawable={withdrawable} countryCode={countryCode} />}
+      {withdrawable?.enabled && <WithdrawCard withdrawable={withdrawable} />}
       {!result ? (
         <StatusNotice status={affiliate.status} />
       ) : result.payouts.length ? (

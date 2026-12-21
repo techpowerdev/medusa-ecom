@@ -26,7 +26,7 @@ const SRC = __dirname
 const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), "utf8")
 const THAI = /[฀-๿]/
 const MINUS = "−"
-const ann = { id: "aff_1", email: "ann@x.th", name: "Ann", code: "ANN", status: "active", has_payout_info: true }
+const ann = { id: "aff_1", email: "ann@x.th", name: "Ann", code: "ANN", status: "active", has_payout_info: true, payee_complete: true }
 const params = Promise.resolve({ countryCode: "th" })
 
 const mockApi = (byUrl: Record<string, unknown>) =>

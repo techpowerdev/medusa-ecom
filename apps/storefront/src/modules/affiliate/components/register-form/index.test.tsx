@@ -190,6 +190,15 @@ describe("AffiliateRegisterForm (render จริง)", () => {
     expect((byTestId("affiliate-payee-id-card-file") as HTMLInputElement).accept).toBe("image/jpeg,image/png,application/pdf")
   })
 
+  it("KYC-6c2 (คำตัดสิน owner 2026-12-20): ช่องเบอร์โทรไม่มี prefix +66 ใน UI — กรอกแบบ 0XXXXXXXXX ตรงในช่องเดียว", async () => {
+    render()
+    const phone = byTestId("affiliate-payee-phone") as HTMLInputElement
+    const field = phone.closest('[data-slot="field"]') as HTMLElement
+    expect(field.textContent).not.toContain("+66")
+    expect(phone.closest('[data-slot="input-group"]')).toBeNull()
+    expect(phone.value).toBe("")
+  })
+
   it("ส่งฟอร์มว่าง → action ไม่ถูกเรียก, error ไทยใต้ช่อง (ชื่อ, นามสกุล, อีเมลติดต่อ, ข้อตกลง, เอกสาร)", async () => {
     render()
     await submit()

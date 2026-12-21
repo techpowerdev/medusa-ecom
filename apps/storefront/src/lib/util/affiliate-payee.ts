@@ -99,6 +99,9 @@ export const PAYEE_SAVE_FAILED_MESSAGE = "บันทึกข้อมูล�
 export const PAYEE_UPLOAD_FAILED_MESSAGE = "อัปโหลดเอกสารไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
 export const PAYEE_DOCUMENT_RETRY_MESSAGE = "สมัครสำเร็จ แต่อัปโหลดเอกสารไม่สำเร็จ กรุณาอัปโหลดอีกครั้ง"
 
+/** KYC-6c2 (กฎ 19): หน้าอื่นของ portal พามาหน้าโปรไฟล์เพราะข้อมูลผู้รับเงิน/เอกสารยังไม่ครบ (`?payee=required`) */
+export const PAYEE_REQUIRED_MESSAGE = "กรุณากรอกข้อมูลผู้รับเงินและอัปโหลดเอกสารให้ครบก่อนใช้งานส่วนอื่นของแอฟฟิลิเอต"
+
 const errorParts = (error: unknown) => {
   const { status, code } = (typeof error === "object" && error !== null ? error : {}) as { status?: unknown; code?: unknown }
   return { status, code }

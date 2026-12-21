@@ -10,14 +10,17 @@ import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/m
 import { isServerAction } from "./support/server-action"
 import { THAI } from "./support/thai-text"
 
-// KYC-6c1 (spec 13 AC-428 ยกเว้นข้อ guard — guard/redirect ของ layout อยู่ใน KYC-6c2; กฎ 6, 11, 20; ADR-052 D2):
+// KYC-6c1 (spec 13 AC-428 ยกเว้นข้อ guard; กฎ 6, 11, 20; ADR-052 D2) + KYC-6c2 (ข้อ guard — กฎ 19; เบอร์โทรไม่มี +66 ใน UI — คำตัดสิน owner 2026-12-20):
 // หน้าโปรไฟล์ของ portal — ฟอร์มแก้ข้อมูลผู้รับเงิน (component เดียวกับหน้าสมัคร) + เอกสารฟอร์มละไฟล์ (ทำงานได้แม้ไม่มี JS) + สถานะการตรวจ
 // + ลิงก์ในการ์ดถอน + ขั้นอัปเอกสารหลังสมัคร (สำเร็จ → portal, ล้ม → หน้าโปรไฟล์ + notice retry)
 // ข้อมูลปลอมทั้งหมด (กฎ 13): เลขผู้เสียภาษีสุ่มที่ผ่าน checksum, รูป PNG สังเคราะห์ — title ของ step/ข้อความ expect ไม่มีค่าที่กรอก (spec 07 กฎ 30d4)
-test.use({ evidenceTarget: { feature: "affiliate-payee", taskId: "KYC-6c1" } })
+test.use({ evidenceTarget: { feature: "affiliate-payee", taskId: "KYC-6c2" } })
 
 const DAY = 24 * 60 * 60 * 1000
 const PROFILE_PATH = `/${CC}/affiliate/profile`
+const PROGRAMS_PATH = `/${CC}/affiliate/programs`
+/** KYC-6c2 (กฎ 19): หน้าที่ guard พามา — หน้าโปรไฟล์ + `?payee=required` */
+const PAYEE_REQUIRED_URL = new RegExp(`${PROFILE_PATH}\\?payee=required$`)
 const REGISTER_PATH = `/${CC}/affiliate/register`
 const MAX_BYTES = 10 * 1024 * 1024
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
@@ -42,13 +45,21 @@ async function db<T>(fn: (client: Client) => Promise<T>) {
   }
 }
 
-async function login(page: Page, who: { email: string; password: string }) {
+/** login portal — `landing` = URL ที่คาดหลัง login (ค่าเริ่มต้นหน้าแรกของ portal; profile ไม่ครบ → guard พาไปหน้าโปรไฟล์) */
+async function login(page: Page, who: { email: string; password: string }, landing = new RegExp(`/${CC}/affiliate(\\?|$)`)) {
   await page.goto(`/${CC}/affiliate/login`)
   await page.getByTestId("affiliate-login-email").fill(who.email)
   await page.getByTestId("affiliate-login-password").fill(who.password)
   await page.getByTestId("affiliate-login-submit").click()
   // CORE-43: server action login ใช้หลายวินาทีตอนเครื่องโหลดสูง/เพิ่ง start — รอผลจริงแทน timeout 5 วิของ assertion
-  await expect(page).toHaveURL(new RegExp(`/${CC}/affiliate(\\?|$)`), { timeout: 30_000 })
+  await expect(page).toHaveURL(landing, { timeout: 30_000 })
+}
+
+/** guard (กฎ 19): อยู่หน้าโปรไฟล์พร้อม notice affiliate-payee-required และไม่ใช่หน้า programs */
+async function expectPayeeRequired(page: Page) {
+  await expect(page).toHaveURL(PAYEE_REQUIRED_URL, { timeout: 30_000 })
+  await expect(page.getByTestId("affiliate-payee-required")).toHaveText(THAI)
+  await expect(page.getByTestId("affiliate-programs-page")).toHaveCount(0)
 }
 
 /** server action อัปเอกสาร (FormData part `kind`) — React เข้ารหัส FormData ของ action เป็น multipart ชื่อ part `_<n>_<name>` */
@@ -142,8 +153,15 @@ test("AC-428: affiliate เดิมกรอกข้อมูลผู้ร�
   const uploads = await countUploadActions(page, PROFILE_PATH)
   const verification = page.getByTestId("affiliate-payee-verification")
 
+  await step("KYC-6c2 guard: affiliate เดิม (ไม่มี profile) login → หน้าโปรไฟล์ + affiliate-payee-required; เปิด programs ตรง → ถูกพากลับ", async () => {
+    await login(page, who, PAYEE_REQUIRED_URL)
+    await expectPayeeRequired(page)
+    await page.goto(PROGRAMS_PATH)
+    await expectPayeeRequired(page)
+    await evidence("05-guard-payee-required")
+  })
+
   await step("affiliate เดิม (ไม่มี profile) เปิดหน้าโปรไฟล์: ฟอร์มข้อมูลผู้รับเงิน + เอกสารยังอัปไม่ได้ + รายการที่ขาด", async () => {
-    await login(page, who)
     await page.goto(PROFILE_PATH)
     await expect(page.getByTestId("affiliate-payee-form")).toHaveAttribute("novalidate", "")
     await expect(page.getByTestId("affiliate-payee-missing")).toHaveText(THAI)
@@ -167,6 +185,26 @@ test("AC-428: affiliate เดิมกรอกข้อมูลผู้ร�
     await expect(page.getByTestId("affiliate-payee-tax-id-saved")).toHaveText(THAI)
     await expect(page.getByTestId("affiliate-payee-terms")).toHaveCount(0)
     await evidence("01-profile-saved-pending")
+  })
+
+  await step("KYC-6c2 เบอร์โทร: reload → ช่องแสดง 0XXXXXXXXX ไม่มี +66 ทั้งในค่าและข้อความของช่อง (DB เก็บ +66)", async () => {
+    await page.reload()
+    const phone = page.getByTestId("affiliate-payee-phone")
+    await expect(phone).toHaveValue("0812345678")
+    await expect(page.locator('[data-slot="field"]', { has: phone })).not.toContainText("+66")
+    const stored = await db(async (c) =>
+      (await c.query(`select phone from affiliate_payee_profile where affiliate_id = $1`, [who.id])).rows[0]?.phone
+    )
+    expect(stored === "+66812345678", "DB เก็บเบอร์แบบ E.164").toBe(true)
+  })
+
+  await step("KYC-6c2 guard: กรอกทุกช่อง + ข้อตกลงแล้วแต่ยังไม่มีเอกสาร → เปิด programs ยังถูกพากลับ (ทั้ง goto และกดแถบนำทาง)", async () => {
+    await page.goto(PROGRAMS_PATH)
+    await expectPayeeRequired(page)
+    // เปลี่ยนหน้าแบบ client (layout ไม่ render ใหม่) — guard ต้องอยู่ในหน้า
+    await page.getByTestId("affiliate-nav-programs").click()
+    await expectPayeeRequired(page)
+    await page.goto(PROFILE_PATH)
   })
 
   await step("GIF → error ไทยใต้ช่องไฟล์ ไม่มี request อัปโหลด", async () => {
@@ -200,6 +238,15 @@ test("AC-428: affiliate เดิมกรอกข้อมูลผู้ร�
     await expect(page.getByTestId("affiliate-payee-missing")).toHaveCount(0)
     await expect(page.getByTestId("affiliate-payout-info-status")).toContainText("รอแอดมินตรวจ")
     await evidence("02-documents-uploaded")
+  })
+
+  await step("KYC-6c2 guard: เอกสารครบสองใบ (ยังรอตรวจ) → กดแถบนำทาง programs เปิดได้; notice หายแม้ URL มี payee=required", async () => {
+    await page.getByTestId("affiliate-nav-programs").click()
+    await expect(page).toHaveURL(new RegExp(`${PROGRAMS_PATH}$`), { timeout: 30_000 })
+    await expect(page.getByTestId("affiliate-programs-page")).toBeVisible()
+    await page.goto(`${PROFILE_PATH}?payee=required`)
+    await expect(verification).toContainText("รอตรวจ")
+    await expect(page.getByTestId("affiliate-payee-required")).toHaveCount(0)
   })
 
   await step("การ์ดถอน: profile ยังไม่ verified → notice + ลิงก์ affiliate-withdraw-payee-link ไปหน้าโปรไฟล์", async () => {
@@ -314,5 +361,11 @@ test("AC-428: สมัครสำเร็จแต่อัปเอกสา
     )
     await expect(page.getByTestId("affiliate-payee-id-card-status")).toContainText("ยังไม่ได้อัปโหลด")
     await evidence("04-register-upload-retry")
+  })
+
+  await step("KYC-6c2 guard: เอกสารยังไม่ครบ → เปิด programs ถูกพากลับหน้าโปรไฟล์", async () => {
+    await page.unrouteAll({ behavior: "ignoreErrors" })
+    await page.goto(PROGRAMS_PATH)
+    await expectPayeeRequired(page)
   })
 })

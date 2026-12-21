@@ -8,7 +8,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { PAYEE_LABELS } from "@lib/forms/payee-profile"
 import RequiredMark from "@modules/common/components/required-mark"
@@ -178,22 +177,18 @@ export function PayeeRegisterSections({ countryCode, banks, documents = true, te
                   {PAYEE_LABELS.phone}
                   <RequiredMark />
                 </FieldLabel>
-                <InputGroup>
-                  <InputGroupAddon>
-                    <InputGroupText>+66</InputGroupText>
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    {...field}
-                    aria-invalid={fieldState.invalid || undefined}
-                    aria-describedby={fieldState.invalid ? `${id}-phone-error` : undefined}
-                    id={`${id}-phone`}
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel-national"
-                    required
-                    data-testid="affiliate-payee-phone"
-                  />
-                </InputGroup>
+                {/* KYC-6c2 (คำตัดสิน owner 2026-12-20): ไม่มี prefix +66 ใน UI — กรอก/แสดงแบบ 0XXXXXXXXX; schema แปลงเป็น +66 (E.164) ก่อนส่ง */}
+                <Input
+                  {...field}
+                  aria-invalid={fieldState.invalid || undefined}
+                  aria-describedby={fieldState.invalid ? `${id}-phone-error` : undefined}
+                  id={`${id}-phone`}
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel-national"
+                  required
+                  data-testid="affiliate-payee-phone"
+                />
                 {fieldState.invalid && (
                   <FieldError id={`${id}-phone-error`} data-testid="affiliate-payee-phone-error">
                     {fieldState.error?.message}
