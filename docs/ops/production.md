@@ -102,8 +102,20 @@ Medusa parse body ของ route อัปโหลดเอกสาร (ร�
     location = /admin/uploads { client_max_body_size 10m; proxy_pass http://medusa_server; }
   }
   ```
-- หน้า storefront: เพดาน 1 MB ทุก path ยกเว้นหน้าสมัคร `/<countryCode>/affiliate/register` และหน้าโปรไฟล์ `/<countryCode>/affiliate/profile` ของ portal (11 MB) — server action ของ Next POST ไปที่ path ของหน้า
-  และ `next.config` ตั้งเพดาน server action 11 MB ซึ่งมีผลกับทุก action
+- หน้า storefront: เพดาน 1 MB ทุก path ยกเว้นหน้าที่อัปเอกสารผ่าน server action **path ตรงตัว** (11 MB = `serverActions.bodySizeLimit` ของ `next.config`): หน้าสมัคร `/<countryCode>/affiliate/register`, หน้าสมัครด้วย LINE `/<countryCode>/affiliate/line/complete` (ทั้งสองอัปหลังสมัครสำเร็จ — มี JS เท่านั้น) และหน้าโปรไฟล์ `/<countryCode>/affiliate/profile` (ฟอร์มละไฟล์ ทั้งแบบมี JS และไม่มี JS) ของ portal (KYC-N3 — ADR-052 ภาคผนวก 2026-12-21; ขาดข้อยกเว้น = อัปเอกสารได้ 413 จาก proxy ทุกคน)
+  - server action ของ Next 16 **ไม่มี path แยก**: มี JS → `fetch` POST ไปที่ URL ของหน้าที่เปิดอยู่พร้อม header `Next-Action`; ไม่มี JS → `<form>` ที่ React render ไม่มี attribute `action` จึง POST ไปที่ URL เดิม
+    → ยกเว้นได้เฉพาะ path ของหน้า (query string เช่น `?return_to=` ไม่มีผลกับ `location` ของ nginx)
+  - body = `multipart/form-data` ไฟล์ดิบหนึ่งไฟล์ ≤ 10,485,760 ไบต์ (มี JS ตรวจขนาดก่อนส่ง) + field ของ action (`kind`, id ของ action, state) ไม่กี่ร้อยไบต์ — **ไม่ใช่ base64**;
+    server ของ storefront แปลงเป็น base64 (~14 MB) แล้วส่งต่อไป `/affiliate/me/payee/documents/<kind>` ของ backend (ข้อยกเว้น 14 MB ข้างบน เมื่อ `MEDUSA_BACKEND_URL` ผ่าน proxy นี้)
+  - ไม่เปิด `/<countryCode>/affiliate/*` ทั้งหมดหรือทั้ง storefront: เพดาน 11 MB ของ `next.config` มีผลกับทุก action จึงให้ proxy เป็นด่านที่จำกัดหน้าอื่น — เพิ่มหน้าที่อัปเอกสารใหม่ต้องเพิ่มใน regex นี้ด้วย (static test อ่านรายการหน้าจากโค้ด)
+  - ตัวอย่าง nginx ของ storefront (`~*` = regex ไม่สนตัวพิมพ์ เพราะ middleware รับ countryCode ตัวใหญ่ได้; `^…$` = ตรงตัว ไม่รวม path ย่อย):
+  ```nginx
+  server {
+    client_max_body_size 1m;
+    location / { proxy_pass http://storefront_server; }
+    location ~* ^/[a-z]{2}/affiliate/(register|profile|line/complete)$ { client_max_body_size 11m; proxy_pass http://storefront_server; }
+  }
+  ```
 - เพดานจริงของไฟล์ตัดสินที่ backend (10,485,760 ไบต์หลัง decode); proxy ที่ตัด body ตอบ 413 ก่อนถึงแอป
 
 ### cache ของ `/_next/static` (ADR-053)
@@ -520,7 +532,9 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
     `<S3_FILE_URL>/private/<key เดียวกัน>` → ต้องได้ 404; import CSV สินค้า 1 ไฟล์ผ่าน (CORS ของ bucket private ถูก); อัปรูปสินค้า → URL ขึ้นต้นด้วย `S3_FILE_URL` และเปิดได้
 21. reverse proxy (หัวข้อ "Reverse proxy และ Cloudflare (spec 13)"): POST body 2 MB ไป path อื่นของ backend → 413; ไป `/affiliate/me/payee/documents/*` และ `POST /admin/uploads` ไม่ถูกตัดที่ proxy (ไม่มี auth → ได้ 401 — ไม่ใช่ 413);
     POST body 2 MB ไป `/admin/uploads/presigned-urls` → 413 (ข้อยกเว้นเป็น path ตรงตัวเท่านั้น);
-    POST body 2 MB ไปหน้าอื่นของ storefront → 413 แต่หน้าสมัคร/โปรไฟล์ของ portal ไม่ถูกตัด; `/_next/static/*` ไม่ถูกทับ: `curl -sI https://<storefront>/_next/static/chunks/<ไฟล์ใดก็ได้>.js` → `Cache-Control: public, max-age=31536000, immutable`
+    POST body 2 MB ไปหน้าอื่นของ storefront เช่น `/th/affiliate/programs` → 413; POST body 2 MB ไป `/th/affiliate/profile`, `/th/affiliate/register` และ `/th/affiliate/line/complete` ต้องไม่ได้ 413 จาก proxy
+    (`head -c 2097152 /dev/zero | curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/octet-stream' --data-binary @- https://<storefront>/th/affiliate/profile` — status ใดก็ได้ที่ไม่ใช่ 413)
+    และ `/th/affiliate/profile/x` → 413 (ข้อยกเว้นเป็น path ตรงตัว); แล้วอัปเอกสารจริงขนาด ~5 MB จากหน้าโปรไฟล์ของ affiliate ทดสอบ → ขึ้น "อัปโหลดแล้วเมื่อ …"; `/_next/static/*` ไม่ถูกทับ: `curl -sI https://<storefront>/_next/static/chunks/<ไฟล์ใดก็ได้>.js` → `Cache-Control: public, max-age=31536000, immutable`
 22. storefront รับ request ผ่าน Cloudflare เท่านั้น (spec 13 กฎ 16 — `CF-Connecting-IP`): DNS ของโดเมนหน้าร้านเป็น Proxied และยิงตรงที่ origin ไม่ได้ —
     `curl --resolve <โดเมนหน้าร้าน>:443:<IP ของ origin> -H "CF-Connecting-IP: 203.0.113.9" https://<โดเมนหน้าร้าน>/th` ต้อง timeout/ถูกปฏิเสธ (Tunnel: origin ไม่มี port สาธารณะ; allowlist: IP ที่ไม่ใช่ Cloudflare ถูก firewall ตัด)
 
