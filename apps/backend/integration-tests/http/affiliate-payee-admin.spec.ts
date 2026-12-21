@@ -209,24 +209,35 @@ medusaIntegrationTestRunner({
       expect(picked.data.affiliates).toEqual([{ id: ann.id, name: "ann" }])
     })
 
-    // review #939 (blocker PII — กฎ 13): relation เปิดทางให้ขอ field อื่นของ profile ผ่าน `fields` — route ของ affiliate รับเฉพาะ
-    // field เริ่มต้น + `payee_profile.verification_status`; field อื่นของ profile (ทุกคอลัมน์ รวม `*payee_profile`) → 400 ก่อนอ่าน/เขียนใดๆ
-    describe("AC-448 fields ของ payee_profile นอก verification_status → 400 (กฎ 13)", () => {
+    // review #939 (blocker PII — กฎ 13): relation เปิดทางให้ขอ field อื่นของ profile ผ่าน `fields` — route ของ affiliate ใช้ `allowed` ของ Medusa
+    // (field ของแถว affiliate + `payee_profile.verification_status`) → field อื่นถูกตัดทิ้ง ตอบ 200 แต่ไม่มี PII ของ profile (กฎ 13 ต้องการแค่ไม่ให้ PII ออก)
+    // ครอบรูปที่เคยเลี่ยงได้ (re-review #939): token ไม่มีเครื่องหมาย = แทนค่าเริ่มต้นแล้ว `-x` กลายเป็นเพิ่ม x, `--x`, `*x`, `x.*`, สลับลำดับ
+    describe("AC-448 fields ของ payee_profile นอก verification_status → ถูกตัดทิ้ง ไม่มี PII (กฎ 13)", () => {
       const PROFILE_COLUMNS = [
         ...Object.keys((AffiliatePayeeProfile as unknown as { schema: Record<string, unknown> }).schema),
         "affiliate_id",
         "created_at",
         "updated_at",
         "deleted_at",
-      ].filter((column) => column !== "verification_status")
+      ].filter((column) => column !== "verification_status" && column !== "affiliate")
       const FORBIDDEN = [
-        ...PROFILE_COLUMNS.map((column) => `+payee_profile.${column}`),
+        ...PROFILE_COLUMNS.flatMap((column) => [
+          `+payee_profile.${column}`,
+          `id,payee_profile.${column}`,
+          `id,-payee_profile.${column}`,
+          `id,--payee_profile.${column}`,
+        ]),
         "*payee_profile",
+        "id,*payee_profile",
+        "id,-*payee_profile",
         "+payee_profile.*",
+        "id,payee_profile.*",
+        "id,-payee_profile.*",
         "+payee_profile",
-        "id,payee_profile.tax_id",
-        "+payee_profile.verification_status,+payee_profile.bank_account_number",
+        "id,payee_profile",
         "+payee_profile.affiliate.email",
+        "+payee_profile.verification_status,+payee_profile.bank_account_number",
+        "-id,+payee_profile.verification_status,id,-payee_profile.terms_ip",
       ]
 
       const seed = async () => {
@@ -236,12 +247,26 @@ medusaIntegrationTestRunner({
         ).toBe(200)
         return { ann, headers: await adminHeaders() }
       }
-      const expectRejected = (res: Result) => {
-        expect(res.status).toBe(400)
-        expect(res.data.type).toBe("invalid_data")
+      /**
+       * ปัญหาของ response หนึ่ง (ว่าง = ผ่าน): ต้อง 200 และ affiliate ทุกแถวมี payee_profile เป็น undefined/null หรือ `{ verification_status }` เท่านั้น
+       * — ไม่มีคอลัมน์อื่นของ profile; รวบทุกรูปก่อน assert เพื่อให้ red แสดงทุกรูปที่รั่ว (ไม่หยุดที่รูปแรก) ไม่พิมพ์ค่า (กฎ 13)
+       */
+      const problemsOf = (res: Result, affiliates: any[], fields: string): string[] => {
+        const problems: string[] = []
+        if (res.status !== 200) {
+          problems.push(`${fields}: status ${res.status}`)
+        }
+        for (const affiliate of affiliates) {
+          const extra = Object.keys(affiliate.payee_profile ?? {}).filter((key) => key !== "verification_status")
+          if (extra.length) {
+            problems.push(`${fields}: payee_profile มี ${extra.join("/")}`)
+          }
+        }
         const text = JSON.stringify(res.data)
-        expect(text).not.toContain(PAYEE_ACCOUNT_NUMBER)
-        expect(text).not.toContain(PAYEE_TAX_ID)
+        if (text.includes(PAYEE_ACCOUNT_NUMBER) || text.includes(PAYEE_TAX_ID)) {
+          problems.push(`${fields}: body มีเลขบัญชี/เลขผู้เสียภาษี`)
+        }
+        return problems
       }
 
       it("ครอบทุกคอลัมน์ PII ของ profile (กัน list ว่าง)", () => {
@@ -249,32 +274,45 @@ medusaIntegrationTestRunner({
         expect(PROFILE_COLUMNS).not.toContain("verification_status")
       })
 
-      it("GET รายการ: ทุก field ต้องห้าม → 400 invalid_data ไม่มี PII ใน body", async () => {
+      it("GET รายการ: ทุกรูปต้องห้าม → 200 ไม่มี PII ของ profile", async () => {
         const { headers } = await seed()
+        const problems: string[] = []
         for (const fields of FORBIDDEN) {
           const res = await call(api.get(`/admin/affiliate/affiliates?fields=${encodeURIComponent(fields)}`, { headers }))
-          expectRejected(res)
+          problems.push(...problemsOf(res, res.data?.affiliates ?? [], fields))
         }
+        expect(problems).toEqual([])
       })
 
-      it.each(["+payee_profile.tax_id", "+payee_profile.bank_account_number", "*payee_profile"])(
-        "GET/POST /admin/affiliate/affiliates/:id?fields=%s → 400 และ POST ไม่เปลี่ยนสถานะ",
-        async (fields) => {
-          const { ann, headers } = await seed()
-          const q = `fields=${encodeURIComponent(fields)}`
-          expectRejected(await call(api.get(`/admin/affiliate/affiliates/${ann.id}?${q}`, { headers })))
-          expectRejected(await call(api.post(`/admin/affiliate/affiliates/${ann.id}?${q}`, { status: "suspended" }, { headers })))
-          expect((await service().retrieveAffiliate(ann.id)).status).toBe("active")
-        }
-      )
-
-      it("field ที่อนุญาตยังผ่าน: fields=id,name / +payee_profile.verification_status (รายการและ :id)", async () => {
+      it("GET/POST /admin/affiliate/affiliates/:id: ทุกรูปต้องห้าม → 200 ไม่มี PII ของ profile", async () => {
         const { ann, headers } = await seed()
+        const problems: string[] = []
+        for (const fields of FORBIDDEN) {
+          const q = `fields=${encodeURIComponent(fields)}`
+          const got = await call(api.get(`/admin/affiliate/affiliates/${ann.id}?${q}`, { headers }))
+          problems.push(...problemsOf(got, [got.data?.affiliate ?? {}], `GET ${fields}`))
+          const posted = await call(api.post(`/admin/affiliate/affiliates/${ann.id}?${q}`, { status: "active" }, { headers }))
+          problems.push(...problemsOf(posted, [posted.data?.affiliate ?? {}], `POST ${fields}`))
+        }
+        expect(problems).toEqual([])
+      })
+
+      it("field ที่ผู้เรียกเดิมใช้ยังได้ shape เดิม: id,code / id,email / id,name / +payee_profile.verification_status / order=name", async () => {
+        const { ann, headers } = await seed()
+        for (const [fields, shape] of [
+          ["id,code", { id: ann.id, code: "ann" }],
+          ["id,email", { id: ann.id, email: "ann@example.com" }],
+          ["id,name", { id: ann.id, name: "ann" }],
+        ] as const) {
+          const res = await call(api.get(`/admin/affiliate/affiliates?id[]=${ann.id}&fields=${fields}`, { headers }))
+          expect(res.data.affiliates).toEqual([shape])
+        }
         const plus = encodeURIComponent("+payee_profile.verification_status")
-        expect((await call(api.get(`/admin/affiliate/affiliates?fields=id,name`, { headers }))).status).toBe(200)
-        const list = await call(api.get(`/admin/affiliate/affiliates?fields=${plus}`, { headers }))
+        const list = await call(api.get(`/admin/affiliate/affiliates?fields=${plus}&order=name`, { headers }))
         expect(list.status).toBe(200)
-        expect(list.data.affiliates[0].payee_profile).toEqual({ verification_status: "pending_review" })
+        expect(list.data.affiliates[0]).toEqual(
+          expect.objectContaining({ id: ann.id, email: "ann@example.com", payee_profile: { verification_status: "pending_review" } })
+        )
         const one = await call(api.get(`/admin/affiliate/affiliates/${ann.id}?fields=${plus}`, { headers }))
         expect(one.status).toBe(200)
         expect(one.data.affiliate.payee_profile).toEqual({ verification_status: "pending_review" })

@@ -495,9 +495,11 @@ verified_at?: dateTime, verified_by?: text, rejection_reason?: text, submitted_a
   fields `payee_profile.verification_status` (ไม่มี profile → `null`) และ entity `affiliate_payee_profile` fields `affiliate.code`; module test `payee-profile.spec.ts`: `affiliate_id` ที่ไม่มีแถว affiliate → ถูกปฏิเสธ;
   integration `affiliate-payee-admin.spec.ts`: `GET /admin/affiliate/affiliates?fields=+payee_profile.verification_status` → สถานะต่อแถว (ไม่มี profile → `null`) + field เริ่มต้นครบ, ไม่มี key `payee_verification_status`,
   ไม่มี PII ของ profile; ไม่ส่ง `fields` → ไม่มี relation; `fields=id,name` (AF-14/ADM-17) → shape เดิม; route รายการไม่แนบ field พิเศษ;
-  **(review #939 — กฎ 13)** relation ห้ามเป็นทางอ่าน PII: `GET /admin/affiliate/affiliates`, `GET`/`POST /admin/affiliate/affiliates/:id` รับ `fields` เฉพาะ field ของแถว affiliate
-  + `payee_profile.verification_status` — คอลัมน์อื่นของ profile ทุกคอลัมน์ (`+payee_profile.<col>`), `*payee_profile`, `payee_profile.*`, `payee_profile` เปล่า, `payee_profile.affiliate.*` → 400 `invalid_data`
-  ไม่มี PII ใน body และ POST ไม่เขียน (middleware `rejectFieldsOutside` ก่อน `validateAndTransformQuery` — `allowed` ของ Medusa 2.23.1 ตัดเงียบ); route portal `/affiliate/*` อ่าน affiliate ด้วย field คงที่ (ไม่รับ `fields`); ตาราง Affiliates ขอ field นี้ผ่าน `useAffiliateList({ fields })`
+  **(review #939 + re-review — กฎ 13, session หลักตัดสินตาม reviewer)** relation ห้ามเป็นทางอ่าน PII: `GET /admin/affiliate/affiliates`, `GET`/`POST /admin/affiliate/affiliates/:id`
+  ตั้ง `allowed` ของ Medusa (`validateAndTransformQuery`) = field ของแถว affiliate + `updated_at` + `payee_profile.verification_status` — field อื่นของ profile ทุกคอลัมน์ในทุกรูป
+  (`+payee_profile.<col>`, `id,payee_profile.<col>`, `id,-payee_profile.<col>`, `id,--…`, `*payee_profile`, `-*payee_profile`, `payee_profile.*`, `payee_profile` เปล่า, `payee_profile.affiliate.*`, สลับลำดับ)
+  → **200 และถูกตัดทิ้ง** (`payee_profile` มีได้แค่ `verification_status`, body ไม่มีเลขบัญชี/เลขผู้เสียภาษี — รายชื่อคอลัมน์จาก schema ของ model); `order=name`/`created_at` ยังผ่าน;
+  route portal `/affiliate/*` อ่าน affiliate ด้วย field คงที่ (ไม่รับ `fields`);
   และป้าย Pending review อ่าน `row.payee_profile` (unit static `medusa-ui.unit.spec.ts` + e2e `kyc-7b2-admin-verify.spec.ts` เดิมผ่าน)
 
 ## Non-functional (concurrency, idempotency, scale, observability)

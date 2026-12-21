@@ -439,3 +439,92 @@ Tests:       35 passed, 35 total
 Tests:       14 passed, 14 total
 #### unit reject-fields-outside.unit.spec.ts: 14 passed (เขียนหลัง middleware — red พิสูจน์ด้วย integration ด้านบน)
 #### unit ทั้งชุด backend: Test Suites 188 passed, Tests 3908 passed · pnpm lint 0 error · pnpm typecheck ผ่าน
+
+## re-review #939: ใช้ `allowed` ของ Medusa แทน middleware เดิม (ลบ `rejectFieldsOutside` + unit) — 2026-12-21
+### Red บน head 6f5ec429: รูป `-`/`--` ผ่าน guard เดิมแล้วได้ PII (และรูปอื่นได้ 400 แทน 200)
+✓ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null } (340 ms)
+    ✓ affiliate id ที่ไม่มีจริง → 404 not_found (348 ms)
+    ✓ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร (219 ms)
+    ✓ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401 (261 ms)
+    ✓ AC-448 GET /admin/affiliate/affiliates?fields=+payee_profile.verification_status คืนสถานะต่อแถว (ไม่มี profile → null) (229 ms)
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13) (136 ms)
+      ✓ ครอบทุกคอลัมน์ PII ของ profile (กัน list ว่าง) (137 ms)
+      ✕ GET รายการ: ทุกรูปต้องห้าม → 200 ไม่มี PII ของ profile (573 ms)
+      ✕ GET/POST /admin/affiliate/affiliates/:id: ทุกรูปต้องห้าม → 200 ไม่มี PII ของ profile (918 ms)
+      ✓ field ที่ผู้เรียกเดิมใช้ยังได้ shape เดิม: id,code / id,email / id,name / +payee_profile.verification_status / order=name (163 ms)
+Tests:       2 failed, 8 passed, 10 total
+(ตัวอย่าง problems บน head 6f5ec429 — รวม 249 บรรทัด)
+    +   "id,-payee_profile.tax_id: payee_profile มี tax_id",
+    +   "id,-payee_profile.tax_id: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "id,--payee_profile.tax_id: payee_profile มี tax_id",
+    +   "id,--payee_profile.tax_id: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "id,-payee_profile.bank_account_number: payee_profile มี bank_account_number",
+    +   "id,-payee_profile.bank_account_number: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "id,--payee_profile.bank_account_number: payee_profile มี bank_account_number",
+    +   "id,--payee_profile.bank_account_number: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "id,-payee_profile.id_card_file_id: payee_profile มี id_card_file_id",
+    +   "id,--payee_profile.id_card_file_id: payee_profile มี id_card_file_id",
+    +   "id,-payee_profile.terms_ip: payee_profile มี terms_ip",
+    +   "id,--payee_profile.terms_ip: payee_profile มี terms_ip",
+    +   "id,-*payee_profile: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "id,-payee_profile.*: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "-id,+payee_profile.verification_status,id,-payee_profile.terms_ip: payee_profile มี terms_ip",
+    +   "GET id,-payee_profile.tax_id: payee_profile มี tax_id",
+    +   "GET id,-payee_profile.tax_id: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "POST id,-payee_profile.tax_id: payee_profile มี tax_id",
+    +   "POST id,-payee_profile.tax_id: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "GET id,--payee_profile.tax_id: payee_profile มี tax_id",
+    +   "GET id,--payee_profile.tax_id: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "POST id,--payee_profile.tax_id: payee_profile มี tax_id",
+    +   "POST id,--payee_profile.tax_id: body มีเลขบัญชี/เลขผู้เสียภาษี",
+    +   "GET id,-payee_profile.bank_account_number: payee_profile มี bank_account_number",
+### Green
+#### affiliate-payee-admin.spec.ts
+    ✓ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null } (334 ms)
+    ✓ affiliate id ที่ไม่มีจริง → 404 not_found (311 ms)
+    ✓ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร (209 ms)
+    ✓ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401 (228 ms)
+    ✓ AC-448 GET /admin/affiliate/affiliates?fields=+payee_profile.verification_status คืนสถานะต่อแถว (ไม่มี profile → null) (233 ms)
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13) (141 ms)
+      ✓ ครอบทุกคอลัมน์ PII ของ profile (กัน list ว่าง) (142 ms)
+      ✓ GET รายการ: ทุกรูปต้องห้าม → 200 ไม่มี PII ของ profile (536 ms)
+      ✓ GET/POST /admin/affiliate/affiliates/:id: ทุกรูปต้องห้าม → 200 ไม่มี PII ของ profile (1223 ms)
+      ✓ field ที่ผู้เรียกเดิมใช้ยังได้ shape เดิม: id,code / id,email / id,name / +payee_profile.verification_status / order=name (178 ms)
+Tests:       10 passed, 10 total
+#### affiliate-admin.spec.ts
+    ✓ requires an admin user (312 ms)
+      ✓ creates a draft program, lists, publishes and ends it (413 ms)
+      ✓ rejects an invalid window or rate (241 ms)
+      ✓ accepts attribution_window_days and hold_days = 36500 (AC-60) (162 ms)
+      ✓ deletes only draft programs (203 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (207 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (218 ms)
+        ✓ create or update with 2147483648 → 400 invalid_data; nothing changes (187 ms)
+        ✓ create or update with 36501 → 400 invalid_data; nothing changes (176 ms)
+      ✓ lists by status, approves and suspends (192 ms)
+      ✓ filters by id or id[] (AC-45) (187 ms)
+      ✓ filters by q on name or email, case-insensitive (AC-21) (184 ms)
+      ✓ filters by q on code, trims q and treats % _ \ literally (AC-48) (210 ms)
+      ✓ pages affiliates with identical created_at without duplicates or gaps (227 ms)
+      ✓ filters by several statuses and orders by name across pages (AC-29) (189 ms)
+      ✓ AC-433 rejects the removed key with an object (400 invalid_data) and changes nothing (161 ms)
+      ✓ AC-433 rejects the removed key with null (400 invalid_data) and changes nothing (146 ms)
+      ✓ AC-433 GET/POST /admin/affiliate/affiliates/:id do not return the removed key (168 ms)
+      ✓ AC-433 the affiliate table has no removed column after migrations (139 ms)
+      ✓ returns 409 AFFILIATE_STATUS_CHANGED when expected_status is stale and changes nothing (248 ms)
+      ✓ lets only one of two concurrent approvals with the same expected_status through (148 ms)
+      ✓ lists ledger entries filtered by affiliate and status (167 ms)
+      ✓ creates a draft payout of approved + reversed entries, then marks it paid (237 ms)
+      ✓ rolls entries back to approved when marking the payout paid fails (233 ms)
+      ✓ exposes ledger and payouts through Query (198 ms)
+      ✓ serializes concurrent payout creation so entries are paid out once (532 ms)
+      ✓ does not create a payout when the net is zero or negative (Q8) (311 ms)
+      ✓ cancels a draft payout and returns its entries to the pool (AC-19) (280 ms)
+      ✓ refuses to cancel a paid payout and leaves it unchanged (AC-19) (267 ms)
+      ✓ holds the affiliate payout lock through cancel compensation (AC-27) (1469 ms)
+      ✓ rejects cancelling a payout without an admin token (AC-27) (256 ms)
+      ✓ selects entries by rule 19 across payout rounds (AC-20) (234 ms)
+      ✓ filters payable entries in the database (rule 19) (226 ms)
+      ✓ summarizes the ledger per affiliate and status (199 ms)
+      ✓ AC-58: nets pending reversals like the portal earnings (444 ms)
+Tests:       35 passed, 35 total
