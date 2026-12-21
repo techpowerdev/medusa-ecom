@@ -6,7 +6,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { affiliateKeys, markPayoutPaid, Payout } from "../../lib/affiliate"
-import { markPaidBody } from "../../lib/affiliate-payout"
+import { markPaidBody, payoutActionErrorMessage } from "../../lib/affiliate-payout"
 import { createSingleFlight } from "../../lib/single-flight"
 import { useRestoreOpenerFocus } from "../common/use-restore-opener-focus"
 
@@ -41,8 +41,9 @@ export const MarkPaidPrompt = ({ payout, onClose }: { payout: Payout; onClose: (
       onClose()
       return refetch()
     },
+    // spec 13 กฎ 25 (KYC-12b): รหัสที่รู้จัก (เช่น AFFILIATE_PAYOUT_INFO_REQUIRED) → ข้อความ i18n; อื่นๆ ข้อความเดิมของ backend
     onError: (e: Error) => {
-      toast.error(e.message)
+      toast.error(payoutActionErrorMessage(e))
       onClose()
       return refetch()
     },

@@ -224,6 +224,30 @@ describe("payoutActionErrorMessage — manual ไม่ verified (KYC-12a)", () 
   })
 })
 
+// spec 13 กฎ 25 + AC-437 (KYC-12b): ฟอร์มสร้าง payout และกล่อง mark paid (ทาง manual) แสดง error ผ่าน payoutActionErrorMessage
+// (รหัส → ข้อความ i18n) ไม่ใช่ e.message ดิบ — และข้อความ payoutInfoRequired ใช้ได้ทั้งสร้าง/mark paid/อนุมัติ
+describe("payout manual — toast error เป็นข้อความ i18n (KYC-12b)", () => {
+  const component = (f: string) => readFileSync(join(__dirname, "../../components/affiliate", f), "utf8")
+  const en = JSON.parse(readFileSync(join(__dirname, "../../i18n/json/en/ecom-affiliate.json"), "utf8"))
+  const th = JSON.parse(readFileSync(join(__dirname, "../../i18n/json/th/ecom-affiliate.json"), "utf8"))
+
+  it.each(["payout-form.tsx", "mark-paid-prompt.tsx"])("%s: onError ใช้ payoutActionErrorMessage ไม่ใช่ e.message", (f) => {
+    const src = component(f)
+    expect(src).toContain("toast.error(payoutActionErrorMessage(e))")
+    expect(src).not.toContain("toast.error(e.message)")
+  })
+
+  it("payoutInfoRequired (en/th) ไม่ผูกกับการอนุมัติ และไม่บอกให้แอดมินแก้ข้อมูลเอง (แอดมินแก้ profile ไม่ได้ — spec 13 คำตัดสินข้อ 11)", () => {
+    const [enMsg, thMsg]: string[] = [en.payouts.errors.payoutInfoRequired, th.payouts.errors.payoutInfoRequired]
+    expect(enMsg).not.toMatch(/approv|update it/i)
+    expect(thMsg).toMatch(THAI)
+    expect(thMsg).not.toMatch(/อนุมัติ|แก้ไข/)
+    // ระบุว่าต้อง verified (ทาง manual ตรวจ verification ด้วย — กฎ 25)
+    expect(enMsg).toMatch(/verif/i)
+    expect(thMsg).toContain("ตรวจ")
+  })
+})
+
 // XP-N14 (AC-414, กฎ 37e) + XP-N15 (AC-415, กฎ 38): approve เกินเพดานของปลายทาง → ข้อความ i18n ที่แทรกเพดานแบบเงินของตาราง Payouts
 // (`getLocaleAmount(castNumber(...), "thb")` ของ dashboard) ไม่ใช่เลขดิบของ backend และไม่ซ้ำหน่วย
 describe("payoutActionErrorMessage — เกินเพดานของปลายทาง (AC-414, AC-415)", () => {

@@ -2,6 +2,7 @@ import { APIRequestContext } from "@playwright/test"
 
 import { ADMIN_UI_OPTIONS, loginAdmin, rowAction } from "./support/admin"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
+import { createVerifiedPayee } from "./support/affiliate-payee"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -36,6 +37,8 @@ test("AC-26: เฉพาะ payout draft มีปุ่มยกเลิก, 
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
   const ann = await createActiveAffiliate(request, admin, { prefix: "e2e-af6-ann" })
+  // spec 13 กฎ 25 (KYC-12b): payout manual ต้องมี payee profile ครบ + verified
+  await createVerifiedPayee(request, ann)
   const { program } = await post(request, admin, "/admin/affiliate/programs", {
     name: "E2E AF-6",
     starts_at: new Date(Date.now() - 30 * DAY).toISOString(),
