@@ -369,16 +369,16 @@ UPDATE affiliate_setting SET withdrawal_fee = 15, raw_withdrawal_fee = '{"value"
 (UPDATE ไม่สร้างแถว) — payout ที่ขอแล้วยังใช้ค่าที่ snapshot ไว้เหมือนทางปกติ
 
 ### อนุมัติ/ปฏิเสธคำขอถอน
-ก่อนมีคำขอ: affiliate ต้องมีข้อมูลรับเงินที่พร้อมโอน — admin → Affiliate → แท็บ Affiliates → แถวของ affiliate → Payout info → เลือก
-Bank (for Xendit transfers) + เลขบัญชี 10–12 หลัก + ชื่อบัญชี (กฎ 7 — บัญชีธนาคารอย่างเดียว, กฎ 41);
-ข้อมูลเดิมที่ไม่มีธนาคารสำหรับ Xendit = ไม่พร้อม (portal บอกให้ติดต่อร้าน — ทาง manual ยังใช้ได้)
+ก่อนมีคำขอ: affiliate ต้องมีข้อมูลผู้รับเงินที่ครบและผ่านการตรวจ — affiliate กรอกเอง (ชื่อ, เลขผู้เสียภาษี, ที่อยู่, บัญชีธนาคาร + เอกสาร) ที่หน้าโปรไฟล์ของ portal
+แล้ว admin → Affiliate → แท็บ Affiliates → แถวของ affiliate → Payee profile → ตรวจกับเอกสาร → Verify (spec 13 กฎ 20; บัญชีธนาคารอย่างเดียว — spec 12 กฎ 41);
+แอดมินแก้ข้อมูลรับเงินเองไม่ได้ (spec 13 กฎ 22) — ข้อมูลผิดให้ Reject พร้อมเหตุผลให้ affiliate แก้แล้วส่งตรวจใหม่
 1. admin → Affiliate → แท็บ Payouts → แถวสถานะ `requested` → เมนูของแถว → "Approve & transfer" → prompt แสดงยอดสุทธิ + ปลายทางแบบ mask (4 ตัวท้าย) → ยืนยัน
    - สำเร็จ = payout `processing` (ส่งคำสั่งโอนแล้ว) → webhook เปลี่ยนเป็น `paid` เองทันทีที่ Xendit แจ้งผล (ETA การโอนของ Xendit ~15 นาที — ยืนยันใน XP-11);
      webhook หาย → job สำรอง `xendit-payout-reconcile` ตามให้ในรอบถัดไป (ทุก 15 นาที แตะเฉพาะรายการที่ไม่ขยับเกิน 10 นาที); แถว `processing`/`failed`/`rejected`/`reversed` ไม่มี Mark paid/Cancel
    - ได้ error `XENDIT_PAYOUT_REJECTED` (Xendit ปฏิเสธถาวร 400/401/403/404 พร้อม `error_code`) = payout กลับเป็น `requested` ไม่มีการโอน:
-     401/403 = key ผิด/ไม่มีสิทธิ์ `MONEY-OUT` → แก้ env แล้วอนุมัติใหม่; 400/404 = ข้อมูลปลายทางไม่ผ่าน → **Reject** แล้วให้ affiliate ขอใหม่หลังแก้ Payout info
+     401/403 = key ผิด/ไม่มีสิทธิ์ `MONEY-OUT` → แก้ env แล้วอนุมัติใหม่; 400/404 = ข้อมูลปลายทางไม่ผ่าน → **Reject** แล้วให้ affiliate ขอใหม่หลังแก้ข้อมูลผู้รับเงิน (และแอดมิน Verify ใหม่)
      (ปลายทางของ payout ถูก snapshot ตอนอนุมัติครั้งแรกและไม่เปลี่ยนอีก — กฎ 8 — อนุมัติซ้ำจึงส่งปลายทางเดิม)
-   - `AFFILIATE_NOT_ACTIVE` = affiliate ถูกระงับหลังขอถอน → Reject; `AFFILIATE_PAYOUT_INFO_REQUIRED` = ข้อมูลรับเงินไม่พร้อม → แก้ Payout info ก่อนอนุมัติ
+   - `AFFILIATE_NOT_ACTIVE` = affiliate ถูกระงับหลังขอถอน → Reject; `AFFILIATE_PAYOUT_INFO_REQUIRED` = ข้อมูลผู้รับเงินไม่ครบหรือยังไม่ verified → ให้ affiliate กรอกให้ครบ แล้วตรวจ (Payee profile → Verify) ก่อนอนุมัติ
    - timeout/5xx/429 ตอนอนุมัติ = ผลไม่แน่ชัด: payout คง `processing` แบบยังไม่มี id ของ Xendit → job ส่งคำสั่งเดิมซ้ำ (idempotency key = payout id) ภายใน 1 ชม. หลังอนุมัติ
 2. ไม่อนุมัติ → "Reject" (ใส่เหตุผลได้) → payout `rejected` entry คืนให้ affiliate ขอถอนใหม่ได้ทันที
 - อนุมัติผ่าน API (`POST /admin/affiliate/payouts/<payout_id>/approve`) ให้ใช้ token ของแอดมินที่ login (`approved_by` = id ของผู้ใช้); ยิงด้วย secret API key จะได้ id ของ API key แทน (review #854)

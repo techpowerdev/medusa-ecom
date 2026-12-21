@@ -15,7 +15,7 @@ const FILES = [
   // XP-N18 (กฎ 41d): admin drawer/lib/i18n + portal
   "apps/backend/src/admin/lib/affiliate-account.ts",
   "apps/backend/src/admin/lib/affiliate-payout.ts",
-  "apps/backend/src/admin/components/affiliate/payout-info-drawer.tsx",
+  "apps/backend/src/admin/components/affiliate/payee-drawer.tsx",
   "apps/backend/src/admin/i18n/json/en/ecom-affiliate.json",
   "apps/backend/src/admin/i18n/json/th/ecom-affiliate.json",
   "apps/storefront/src/modules/affiliate/components/withdraw-card/messages.ts",

@@ -111,12 +111,14 @@ describe("AC-389 ขั้นตั้งค่าธรรมเนียมแ
     }
   })
 
-  // XP-N18 (spec 12 กฎ 41d): drawer ไม่มี Account type แล้ว — บัญชีธนาคารอย่างเดียว เอกสารไม่พูดถึง PromptPay ในขั้นนี้
-  it("อนุมัติ: ข้อมูลรับเงิน (bank) แล้ว Approve & transfer / Reject", () => {
+  // XP-N18 (spec 12 กฎ 41d): บัญชีธนาคารอย่างเดียว เอกสารไม่พูดถึง PromptPay ในขั้นนี้
+  // spec 13 AC-433 (KYC-10a, กฎ 22): แอดมินไม่มีเมนูแก้ข้อมูลรับเงินแล้ว — ก่อนอนุมัติตรวจ "Payee profile" แล้ว Verify (ไม่ใช่แก้ Payout info)
+  it("อนุมัติ: ข้อมูลผู้รับเงิน (Payee profile → Verify) แล้ว Approve & transfer / Reject", () => {
     expect(approve).not.toMatch(/Account type|PromptPay|พร้อมเพย์/)
+    expect(approve).not.toMatch(/Payout info|Bank \(for Xendit transfers\)/)
     for (const word of [
-      i18n.affiliates.actions.payoutInfo,
-      i18n.payoutInfo.fields.bank_code,
+      i18n.affiliates.actions.payee,
+      i18n.payee.actions.verify,
       i18n.payouts.approve,
       i18n.payouts.reject,
       "`XENDIT_PAYOUT_REJECTED`",

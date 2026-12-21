@@ -7,7 +7,7 @@ import { getI18n } from "react-i18next"
 
 import { THAI, type Resources, missingEnumKeys, unionLiterals } from "../../__tests__/i18n-check"
 import resources from "../../i18n"
-import { affiliateAction, PAYOUT_INFO_FIELDS, payoutInfoSchema } from "../affiliate-account"
+import { affiliateAction } from "../affiliate-account"
 import { PAYOUT_PARSE_OPTIONS, toPayoutBody } from "../affiliate-payout"
 import { emptyProgramForm, PROGRAM_PARSE_OPTIONS, toProgramBody } from "../affiliate-program-form"
 import { PAYEE_MISSING_CODES } from "../../../modules/affiliate/utils/payee-profile"
@@ -72,25 +72,11 @@ describe("ข้อความ lib ของ affiliate ตามภาษา (A
     expect(messages()[1]).not.toContain("{{")
   })
 
-  it("affiliateAction / payoutInfoSchema: en เท่าเดิม, th มีอักษรไทย", async () => {
+  it("affiliateAction: en เท่าเดิม, th มีอักษรไทย", async () => {
     expect(affiliateAction("pending").label).toBe("Approve")
-    const issues = () => payoutInfoSchema.safeParse({ bank_name: "", account_name: "A", account_number: "12" }).error!.issues
-    expect(issues().map((i) => i.message)).toEqual(["Required", "Must be 10–12 digits"])
     await getI18n().changeLanguage("th")
     expect(affiliateAction("pending").label).toBe(th("affiliates.actions.approve"))
     ;(["pending", "active", "suspended"] as const).forEach((s) => expect(affiliateAction(s).label).toMatch(THAI))
-    issues().forEach((i) => expect(i.message).toMatch(THAI))
-  })
-
-  // XP-N6 (กฎ 27, AC-396): ข้อความใหม่ของ admin ค่าธรรมเนียม/ข้อมูลรับเงิน
-  it("account_name ยาวเกิน → payoutInfo.errors.accountNameLength (en/th)", async () => {
-    const message = () =>
-      payoutInfoSchema.safeParse({ bank_name: "K", account_name: "a".repeat(256), account_number: "1234567890" }).error!.issues[0]
-        .message
-    expect(message()).toBe("Must be at most 255 characters")
-    await getI18n().changeLanguage("th")
-    expect(message()).toBe(th("payoutInfo.errors.accountNameLength"))
-    expect(message()).toMatch(THAI)
   })
 
   it("withdrawalFee.errors.saveFailed มีทั้ง en/th และ component ใช้ key นี้แทน e.message", () => {
@@ -101,22 +87,25 @@ describe("ข้อความ lib ของ affiliate ตามภาษา (A
     expect(src).not.toContain("e.message")
   })
 
-  // XP-N18 (spec 12 กฎ 41d): drawer ไม่มีช่องประเภทบัญชีแล้ว — prompt ไม่พูดถึง และ key ของประเภทบัญชี/PromptPay ถูกลบทั้ง en/th
-  it("prompt Clear บอกว่าลบธนาคารด้วย และไม่พูดถึงประเภทบัญชี", () => {
-    const en = resources.en[NS].payoutInfo.clearPrompt.description
-    expect(en).toContain("bank")
-    expect(en).not.toContain("account type")
-    expect(th("payoutInfo.clearPrompt.description")).toContain("ธนาคาร")
-    expect(th("payoutInfo.clearPrompt.description")).not.toContain("ประเภทบัญชี")
+  // spec 13 AC-433 (KYC-10a, กฎ 22): drawer ข้อมูลรับเงินเดิมถูกลบ — แอดมินแก้ข้อมูลรับเงินไม่ได้ (ให้ affiliate กรอกและรอตรวจ)
+  it("AC-433: ไม่มี section payoutInfo และ affiliates.actions.payoutInfo ทั้ง en/th", () => {
+    for (const lng of ["en", "th"] as const) {
+      const ns = (resources as Resources)[lng][NS] as Record<string, Record<string, unknown>>
+      expect(ns).not.toHaveProperty("payoutInfo")
+      expect(ns.affiliates.actions).not.toHaveProperty("payoutInfo")
+    }
   })
 
-  it("AC-427: ไม่มี key ประเภทบัญชี/PromptPay ใน payoutInfo ทั้ง en/th", () => {
-    for (const lng of ["en", "th"] as const) {
-      const payoutInfo = (resources as Resources)[lng][NS].payoutInfo as Record<string, Record<string, unknown>>
-      expect(payoutInfo.accountTypes).toBeUndefined()
-      expect(Object.keys(payoutInfo.fields)).not.toContain("account_type")
-      expect(Object.keys(payoutInfo.errors)).toEqual(expect.not.arrayContaining(["mobile", "nationalId"]))
-    }
+  it("AC-433: payouts.errors.payoutInfoRequired บอกให้ affiliate กรอก/รอตรวจ ไม่ใช่ให้แอดมินแก้ (#932)", () => {
+    const en = resources.en[NS].payouts.errors.payoutInfoRequired
+    expect(en).toMatch(/Ask the affiliate/)
+    expect(en).toMatch(/verif/i)
+    expect(en).not.toMatch(/Update it/i)
+    const thMessage = th("payouts.errors.payoutInfoRequired")
+    expect(thMessage).toMatch(THAI)
+    expect(thMessage).toContain("ให้แอฟฟิลิเอตกรอก")
+    expect(thMessage).toContain("ตรวจ")
+    expect(thMessage).not.toContain("แก้ไข")
   })
 })
 
@@ -165,8 +154,7 @@ describe("enum/ค่าคงที่ของกลุ่ม affiliate มี
     expect(missingEnumKeys(res, NS, "tabs", values)).toEqual([])
   })
 
-  it("ช่องของฟอร์ม → payoutInfo.fields.* / programForm.fields.* / payoutForm.fields.*", () => {
-    expect(missingEnumKeys(res, NS, "payoutInfo.fields", PAYOUT_INFO_FIELDS)).toEqual([])
+  it("ช่องของฟอร์ม → programForm.fields.* / payoutForm.fields.*", () => {
     expect(missingEnumKeys(res, NS, "programForm.fields", Object.keys(emptyProgramForm()).filter((k) => k !== "variant_ids"))).toEqual([])
     expect(missingEnumKeys(res, NS, "payoutForm.fields", Object.keys(form))).toEqual([])
   })
