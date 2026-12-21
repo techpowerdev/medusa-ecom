@@ -5,6 +5,7 @@ import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { createVerifiedPayeeProfile, PAYEE_ADDRESS } from "../helpers/affiliate-payee"
 import { useXenditMock, XENDIT_TEST_SECRET_KEY, XENDIT_TEST_WEBHOOK_TOKEN } from "../helpers/xendit"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { toPayeeDestination } from "../../src/modules/affiliate/utils/payout-info"
@@ -77,6 +78,8 @@ medusaIntegrationTestRunner({
       service = getContainer().resolve(AFFILIATE_MODULE)
       admin = (await createAdminUser(getContainer())).headers
       await getMock().configure({ webhook_url: `${api.defaults.baseURL}/hooks/xendit/payout`, balance: null })
+      // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+      await setAffiliateSettings(api, admin, { withdrawal_wht_rate: "0" })
     })
 
     // ห้ามปล่อย error ของ axios หลุด (circular) — ห่อเหลือ status/body
@@ -136,7 +139,7 @@ medusaIntegrationTestRunner({
         }))
       )
       const headers = affiliateHeaders(getContainer(), affiliate.id)
-      const res = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15" }, { headers }))
+      const res = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" }, { headers }))
       expect(res.status).toBe(200)
       return { affiliate, headers, payoutId: res.data.payout.id as string }
     }
@@ -287,7 +290,7 @@ medusaIntegrationTestRunner({
         const quote = await call(api.get("/affiliate/me/withdrawable", { headers }))
         expect(MathBN.eq(quote.data.amount, 530)).toBe(true)
         expect(quote.data.open_payout_id ?? null).toBeNull()
-        const again = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15" }, { headers }))
+        const again = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" }, { headers }))
         expect(again.status).toBe(200)
       })
 
@@ -526,7 +529,7 @@ medusaIntegrationTestRunner({
         const failed = await payoutRow(payoutId)
         expect(failed.status).toBe("failed")
         // entry ถูกคืนแล้ว → ขอถอนใหม่ได้ (payout ใหม่ใช้ entry เดียวกัน)
-        const again = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15" }, { headers }))
+        const again = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" }, { headers }))
         expect(again.status).toBe(200)
         const newPayoutId = again.data.payout.id as string
 

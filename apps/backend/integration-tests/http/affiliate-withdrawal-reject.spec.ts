@@ -4,6 +4,7 @@ import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import { useXenditMock } from "../helpers/xendit"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 
@@ -27,6 +28,8 @@ medusaIntegrationTestRunner({
     beforeEach(async () => {
       service = getContainer().resolve(AFFILIATE_MODULE)
       admin = (await createAdminUser(getContainer())).headers
+      // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+      await setAffiliateSettings(api, admin, { withdrawal_wht_rate: "0" })
     })
 
     // ห้ามปล่อย error ของ axios หลุด (circular) — ห่อเหลือ status/body
@@ -67,7 +70,7 @@ medusaIntegrationTestRunner({
       )
       const headers = affiliateHeaders(getContainer(), ann.id)
       const res = await call(
-        api.post("/affiliate/me/withdrawals", { expected_amount: "550", expected_fee: "15" }, { headers })
+        api.post("/affiliate/me/withdrawals", { expected_amount: "550", expected_fee: "15", expected_wht_amount: "0" }, { headers })
       )
       expect(res.status).toBe(200)
       return { ann, entries, headers, payout: res.data.payout }
@@ -89,6 +92,9 @@ medusaIntegrationTestRunner({
         method,
         status: status as "draft",
         ...(method === "xendit" ? { fee: 15, net_amount: 585 } : {}),
+        // XP-N19 กฎ 43d: payout ที่ seed ตรงต้องมี snapshot ภาษี (draft manual ไม่มี snapshot → mark-paid 400) — อัตรา "0"
+        wht_rate: 0,
+        wht_amount: 0,
         entry_ids: [],
       })
     }
@@ -174,7 +180,7 @@ medusaIntegrationTestRunner({
 
         // ถอนใหม่ได้ทันทีด้วยยอดเดิม
         const again = await call(
-          api.post("/affiliate/me/withdrawals", { expected_amount: "550", expected_fee: "15" }, { headers })
+          api.post("/affiliate/me/withdrawals", { expected_amount: "550", expected_fee: "15", expected_wht_amount: "0" }, { headers })
         )
         expect(again.status).toBe(200)
         expect(again.data.payout.status).toBe("requested")

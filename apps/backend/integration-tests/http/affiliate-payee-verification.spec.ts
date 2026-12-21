@@ -9,6 +9,7 @@ import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { createVerifiedPayeeProfile, payeeBody } from "../helpers/affiliate-payee"
 import { useXenditMock } from "../helpers/xendit"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 
 jest.setTimeout(180 * 1000)
 
@@ -45,6 +46,8 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       admin = await createAdminUser(getContainer())
+      // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+      await setAffiliateSettings(api, admin.headers, { withdrawal_wht_rate: "0" })
     })
     afterEach(() => {
       // ลบเฉพาะไฟล์ของ affiliate ที่ไฟล์นี้สร้าง (ไฟล์ test อื่นอาจรันขนานใน worker อื่น)
@@ -115,7 +118,7 @@ medusaIntegrationTestRunner({
     }
     const withdrawable = (id: string) => call(api.get("/affiliate/me/withdrawable", headersOf(id)))
     const withdraw = (id: string) =>
-      call(api.post("/affiliate/me/withdrawals", { expected_amount: "600", expected_fee: "15" }, headersOf(id)))
+      call(api.post("/affiliate/me/withdrawals", { expected_amount: "600", expected_fee: "15", expected_wht_amount: "0" }, headersOf(id)))
 
     it("pending_review → ถอนไม่ได้; verify ด้วย expected_updated_at ปัจจุบัน → verified (verified_at/by) แล้วถอนได้", async () => {
       await setFee()

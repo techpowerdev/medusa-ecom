@@ -4,6 +4,7 @@ import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 
 jest.setTimeout(180 * 1000)
 
@@ -21,6 +22,8 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       admin = (await createAdminUser(getContainer())).headers
+      // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+      await setAffiliateSettings(api, admin, { withdrawal_wht_rate: "0" })
     })
 
     // ห้ามปล่อย error ของ axios หลุด (circular) — ห่อเหลือ status/body
