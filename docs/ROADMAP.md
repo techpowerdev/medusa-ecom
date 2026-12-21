@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-22 (follow-up r64 บน develop: GB-N9 — AC-470–471; XP-N30..N32c อยู่บน `feature/xendit-payout`) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -111,6 +111,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | AF-N6 | `expected_updated_at` ของการแก้โปรแกรมรับเฉพาะวันเวลา ISO → `null`/ตัวเลข/ค่าผิดรูปได้ 400 แทน 409 — spec 05 กฎ 59, AC-398 | — | — | ☑ |
 | AF-N7 | วันที่ใน body ของ admin affiliate (`starts_at`/`ends_at`, `period_from`/`period_to`) รับเฉพาะ ISO มี offset → ค่าอื่น 400 — spec 05 กฎ 60, AC-405 | — | — | ☑ |
 | GB-N8 | วันที่ใน body ของ `POST /admin/group-buy/campaigns` รับเฉพาะ ISO มี offset (`starts_at` ยังรับ `null`) → ค่าอื่น 400 — spec 04 กฎข้อ 61, AC-406 | — | — | ☑ |
+| GB-N9 | (r64) refine ช่วงวันที่ของแคมเปญเทียบเมื่อเป็น `Date` ทั้งคู่ + ล็อก refine กฎ 46 เมื่อ `application_method` ผิด — spec 04 กฎข้อ 62, AC-470–471 | — | — | ☐ |
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
