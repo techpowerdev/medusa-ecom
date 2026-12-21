@@ -1,8 +1,12 @@
 import {
+  MedusaNextFunction,
+  MedusaRequest,
+  MedusaResponse,
   MiddlewareRoute,
   validateAndTransformBody,
   validateAndTransformQuery,
 } from "@medusajs/framework/http"
+import { MedusaError } from "@medusajs/framework/utils"
 import { tiebreakById } from "../../../lib/tiebreak-by-id"
 import {
   AdminAffiliateSummaryParams,
@@ -43,6 +47,29 @@ const PROGRAM_FIELDS = [
 ]
 // spec 13 KYC-10b (AC-433): ไม่มีข้อมูลรับเงินบนแถว affiliate แล้ว; สถานะตรวจ profile ขอเพิ่มด้วย `fields=+payee_profile.verification_status` (AC-448)
 const AFFILIATE_FIELDS = ["id", "email", "name", "code", "status", "created_at"]
+/**
+ * spec 13 KYC-10b (AC-448, กฎ 13 — review #939): relation `payee_profile` ห้ามเป็นทางอ่าน PII ของ profile — route ของ affiliate รับ `fields`
+ * เฉพาะ field ของแถว affiliate + `payee_profile.verification_status`; อย่างอื่น (เช่น `+payee_profile.tax_id`, `*payee_profile`) → 400
+ * `allowed` ของ Medusa 2.23.1 ตัด field ทิ้งเงียบๆ (และบังคับ `order` ให้อยู่ใน allowed ด้วย) จึงตรวจเองก่อน `validateAndTransformQuery`
+ */
+const AFFILIATE_ALLOWED_FIELDS = new Set([...AFFILIATE_FIELDS, "updated_at", "deleted_at", "payee_profile.verification_status"])
+export const rejectFieldsOutside =
+  (allowed: Set<string>) => (req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) => {
+    const raw = req.query.fields
+    const tokens = (Array.isArray(raw) ? raw : raw === undefined ? [] : [raw])
+      .flatMap((value) => String(value).split(","))
+      .map((token) => token.trim())
+      .filter(Boolean)
+    // `-x` (ตัดออกจากค่าเริ่มต้น) ไม่เปิดข้อมูลเพิ่ม; `+x`/` x` (query string ถอด `+` เป็นช่องว่าง) = เพิ่ม; `*x`/`x.*` = ทั้ง relation
+    const rejected = tokens
+      .filter((token) => !token.startsWith("-"))
+      .map((token) => token.replace(/^[+\s]+/, ""))
+      .filter((field) => !allowed.has(field))
+    if (rejected.length) {
+      return next(new MedusaError(MedusaError.Types.INVALID_DATA, `Requested fields [${rejected.join(", ")}] are not valid`))
+    }
+    next()
+  }
 const ENTRY_FIELDS = [
   "id",
   "affiliate_id",
@@ -122,17 +149,21 @@ export const adminAffiliateMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
     matcher: "/admin/affiliate/affiliates",
-    middlewares: [...list(AdminListAffiliates, AFFILIATE_FIELDS)],
+    middlewares: [rejectFieldsOutside(AFFILIATE_ALLOWED_FIELDS), ...list(AdminListAffiliates, AFFILIATE_FIELDS)],
   },
   {
     method: ["GET"],
     matcher: "/admin/affiliate/affiliates/:id",
-    middlewares: [retrieve(AFFILIATE_FIELDS)],
+    middlewares: [rejectFieldsOutside(AFFILIATE_ALLOWED_FIELDS), retrieve(AFFILIATE_FIELDS)],
   },
   {
     method: ["POST"],
     matcher: "/admin/affiliate/affiliates/:id",
-    middlewares: [validateAndTransformBody(AdminUpdateAffiliate), retrieve(AFFILIATE_FIELDS)],
+    middlewares: [
+      rejectFieldsOutside(AFFILIATE_ALLOWED_FIELDS),
+      validateAndTransformBody(AdminUpdateAffiliate),
+      retrieve(AFFILIATE_FIELDS),
+    ],
   },
   // spec 13 KYC-7b1 (กฎ 20): ผลการตรวจข้อมูลผู้รับเงิน — แอดมินเขียนได้เฉพาะสถานะการตรวจ (ไม่มีทางเขียน profile — คำตัดสินข้อ 11)
   {

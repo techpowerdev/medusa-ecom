@@ -10,6 +10,9 @@ export const PAYEE_VERIFICATION_STATUSES = ["pending_review", "verified", "rejec
 const AffiliatePayeeProfile = model.define("affiliate_payee_profile", {
   id: model.id({ prefix: "affpayee" }).primaryKey(),
   // KYC-10b (AC-448): relation belongsTo → คอลัมน์ `affiliate_id` เดิม (unique ต่อแถวที่ไม่ถูกลบ + foreign key ไป affiliate)
+  // foreign key ไม่มี ON DELETE (ตั้งใจ — review #939): hard delete แถว affiliate ที่ยังมี profile จะล้ม → ต้องลบ profile ก่อน
+  // (compensation ของการสมัครย้อนตามลำดับ step: ลบ profile ก่อน affiliate จึงไม่ติด); ไม่ใช้ `.cascades` เพราะ soft delete affiliate
+  // ต้องไม่ลบ profile ตาม (ระยะเก็บเอกสารนับจาก profile ของ affiliate ที่ยุติ — กฎ 26, KYC-9)
   affiliate: model.belongsTo(() => Affiliate, { mappedBy: "payee_profile" }),
   // v1 รับเฉพาะ individual (กฎ 1; ADR-051 D3)
   account_type: model.enum([...PAYEE_ACCOUNT_TYPES]).default("individual"),
