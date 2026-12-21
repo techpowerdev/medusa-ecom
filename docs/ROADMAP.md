@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (รอ Q-R63-1)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (Q-R63-1 = ก)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -61,7 +61,7 @@ XP-11 พบ Xendit บังคับที่อยู่ผู้รับ �
 owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า profile + ลบ `payout_info` (spec 12 กฎ 42, KYC-10a/10b), แอดมินแก้ไม่ได้, บังคับทุกช่องรวมเอกสาร, `tax_id` + terms ip/UA,
 ที่อยู่ค้นใน browser ด้วย `@geothai/core`, เอกสารใน R2 bucket แยก · review #902 แก้แล้ว · owner ตัดสินครบ 2026-12-20 (ไม่มีคำถามค้าง): provider `r2-file` สอง bucket, manual ต้อง verified (KYC-12a/12b),
 `terms_ip` = `CF-Connecting-IP`, หักภาษี ณ ที่จ่ายในระบบ (spec 12 XP-N19..N23 — ประตูก่อน go-live), รูปเอกสารเก็บ +1 ปีหลังยุติ / ข้อมูลภาษี ≥ 5 ปี (KYC-9) · ข้อถามนักบัญชีเป็นหมายเหตุใน spec 13
-follow-up r63 (owner อนุมัติ 2026-12-22): XP-N25..N29 (spec 12), KYC-N4 (spec 13), LINE-N12 (spec 11 — รอ **Q-R63-1**) — ไม่ใช่ประตู, base `feature/xendit-payout`
+follow-up r63 (owner อนุมัติ 2026-12-22): XP-N25..N29 (spec 12), KYC-N4 (spec 13), LINE-N12 (spec 11 — Q-R63-1 = ก owner 2026-12-22) — ไม่ใช่ประตู, base `feature/xendit-payout`
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
@@ -139,7 +139,7 @@ follow-up r63 (owner อนุมัติ 2026-12-22): XP-N25..N29 (spec 12), K
 | XP-N28 | integration `affiliate-admin` ห่อ error axios (กัน worker crash) — AC-457 (r63) | — ∥ | — | ☑ |
 | XP-N29 | `streamWhtExport` คืน void + test `page()` reject — AC-458 (r63) | — ∥ (merge ก่อนเริ่ม XP-N24) | — | ☑ |
 | KYC-N4 | `production.md` go-live ข้อ 21: `magick … -depth 8` — AC-453 (r63) | — ∥ (`production.md` ร่วมกับ KYC-N2) | — | ☑ |
-| LINE-N12 | กู้สมัคร LINE (25b) แล้วอัปเอกสารที่เลือกไว้ต่อ — spec 11 กฎ 27, AC-459 (r63) | **Q-R63-1 (owner)** ∥ | ✓ | ☐ |
+| LINE-N12 | กู้สมัคร LINE (25b) แล้วอัปเอกสารที่เลือกไว้ต่อ — spec 11 กฎ 27, AC-459 (r63) | Q-R63-1 = ก (owner 2026-12-22) ∥ | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
 
