@@ -177,11 +177,13 @@ context ของ ui เช่น `TooltipProvider` ข้ามสำเนา�
 - ถ้า dashboard เวอร์ชันที่ bump ส่งต่อ/มี `data-testid` ให้ element นั้น → กลับไปใช้ testid
 
 ## ภาคผนวก 2026-12-22 — บันทึกข้อยกเว้นที่ใช้อยู่แล้ว: ปุ่มใน alertdialog ของ `usePrompt` (planner — ไม่เปลี่ยนการตัดสินใจ; รอ session หลัก/owner รับรองถ้อยคำ CLAUDE.md)
-- บริบท: `usePrompt()` ของ `@medusajs/ui` (หลักการลำดับ 2 ของ ADR นี้) render `Prompt` (role `alertdialog`) จาก option `title`/`description`/`confirmText`/`cancelText`/`variant`
+- บริบท: `usePrompt()` ของ `@medusajs/ui` (หลักการลำดับ 2 ของ ADR นี้) render `Prompt` (role `alertdialog`) จาก option `title`/`description`/`confirmText`/`cancelText`/`variant`/`verificationText`/`verificationInstruction`
   เท่านั้น — ไม่รับ `data-testid` ของ dialog หรือปุ่ม (ตรวจ `@medusajs/ui` `hooks/use-prompt/render-prompt` ใน `node_modules` 2026-12-22) จึงใส่ testid ไม่ได้โดยไม่ patch library
 - สิ่งที่ทำจริงอยู่แล้ว: e2e admin หาปุ่มของ prompt ด้วย `page.getByRole("alertdialog").getByRole("button", { name: "<confirmText/cancelText ของ en>" })`
   (เช่น `apps/storefront/e2e/admin-form-discard-prompt.spec.ts` — "Continue editing"/"Leave") — container คือ alertdialog ซึ่งเปิดได้ทีละตัว
 - การจัดประเภท: เข้าข่ายข้อยกเว้น**ที่ 4** (element ที่ library ของ Medusa render และ extension ใส่ testid ไม่ได้ → role + ชื่อภายใน container ที่แคบที่สุด) แม้ prompt ถูกเรียกจากโค้ดใน `src/admin/` ของเรา
   — ไม่ใช่ข้อยกเว้นข้อใหม่ (ถ้อยคำเดิมของข้อ 4 เขียนว่า "element ในหน้าของ `@medusajs/dashboard`" จึงไม่ครอบ `@medusajs/ui` ตรงตัว — ภาคผนวกนี้ขยายถ้อยคำให้ครอบ)
 - ขอบเขต: เฉพาะปุ่มของ alertdialog ที่มาจาก `usePrompt`; ชื่อปุ่มมาจากข้อความ `en` ของ i18n (ADR-031, e2e ล็อก `lng=en`); prompt ที่เราสร้างเองเป็น component (ไม่ผ่าน `usePrompt`) ยังต้องมี testid
-- ผล: CLAUDE.md ประโยคข้อยกเว้นข้อ 4 ควรระบุ `usePrompt` ด้วย — session หลักตัดสินว่าจะแก้ CLAUDE.md หรือไม่ (ถ้อยคำเสนออยู่ใน PR body ของ PR นี้)
+- ผล: CLAUDE.md ประโยคข้อยกเว้นข้อ 4 ควรระบุ `usePrompt` ด้วย — owner ตัดสินว่าจะแก้ CLAUDE.md หรือไม่ — ถ้อยคำเสนอ (แทนวลีข้อยกเว้นข้อ 4 ทั้งในหัวข้อ Language และข้อห้ามข้อ 1):
+  เดิม: "element ในหน้าของ `@medusajs/dashboard` ที่ extension ใส่ testid ไม่ได้ ที่หาด้วย role + ชื่อภายใน container ที่แคบที่สุด"
+  ใหม่: "element ที่ `@medusajs/dashboard`/`@medusajs/ui` render เองซึ่ง extension ใส่ testid ไม่ได้ (หน้าของ dashboard, ปุ่มใน alertdialog ของ `usePrompt` — `getByRole("alertdialog").getByRole("button", { name })`) ที่หาด้วย role + ชื่อภายใน container ที่แคบที่สุด"
