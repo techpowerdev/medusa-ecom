@@ -50,10 +50,10 @@ describe("check:go-live ค่าธรรมเนียมถอน (กฎ 22
     )
   })
 
+  // XP-N19 (กฎ 43g): ยังอ่านแถว affiliate_setting เสมอ (ตรวจอัตราหักภาษีทุกกรณี) แต่ไม่ตรวจค่าธรรมเนียมเมื่อไม่ตั้ง key
   it("ไม่ตั้ง XENDIT_SECRET_KEY (ทาง manual) → ไม่ตรวจค่าธรรมเนียม", async () => {
-    const { container, graph } = fakeContainer([])
+    const { container } = fakeContainer([])
     expect(feeFailures(await goLiveFailures(container, { ...ENV, XENDIT_SECRET_KEY: "" }))).toEqual([])
-    expect(graph.mock.calls.some(([arg]) => arg.entity === "affiliate_setting")).toBe(false)
   })
 
   it("ข้อความ FAIL ไม่มีคำว่า XENDIT ตัวใหญ่ (ไม่ปนกับข้อ env ของ XP-1)", async () => {

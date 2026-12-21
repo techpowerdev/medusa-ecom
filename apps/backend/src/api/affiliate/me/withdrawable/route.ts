@@ -12,7 +12,11 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   res.json({
     // XP-N3 กฎ 25b: quote.maximum_net = เพดานยอดสุทธิตามชนิดปลายทาง (XP-N14 กฎ 37b) — portal ใช้ตัดสินปุ่ม (กฎ 26)
     ...quote,
-    // XP-N3 กฎ 25a: ใต้ขั้นต่ำไม่แสดงยอดสุทธิ (เดิมยอด 0 ได้ -15) — ตัดสินที่ GET เท่านั้น, POST ยังได้ BELOW_MINIMUM จาก validateWithdrawalStep
-    net_amount: MathBN.lt(quote.amount, WITHDRAWAL_MINIMUM) ? null : quote.net_amount,
+    // XP-N3 กฎ 25a: ใต้ขั้นต่ำ หรือ (owner 2026-12-21 Q1, กฎ 43c) ยอดสุทธิ ≤ 0 → ไม่แสดงยอดสุทธิ (ไม่คืนค่าติดลบ/ศูนย์)
+    // ตัดสินที่ GET เท่านั้น, POST ยังได้ BELOW_MINIMUM จาก validateWithdrawalStep; portal แยกเหตุจาก amount ≥ minimum && net_amount == null
+    net_amount:
+      MathBN.lt(quote.amount, WITHDRAWAL_MINIMUM) || (quote.net_amount !== null && MathBN.lte(quote.net_amount, 0))
+        ? null
+        : quote.net_amount,
   })
 }

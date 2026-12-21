@@ -6,7 +6,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import type { BigNumberInput } from "@medusajs/framework/types"
-import { MedusaError } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MathBN, MedusaError } from "@medusajs/framework/utils"
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
 import {
@@ -14,10 +14,21 @@ import {
   AFFILIATE_PAYOUT_INFO_REQUIRED,
   AFFILIATE_PAYOUT_NOT_MANUAL,
   AFFILIATE_PAYOUT_NOT_MANUAL_MESSAGE,
+  AFFILIATE_WHT_RATE_REQUIRED,
+  AFFILIATE_WHT_RATE_REQUIRED_MESSAGE,
+  AFFILIATE_WHT_SNAPSHOT_MISSING_MESSAGE,
 } from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
 import { getPayeeMissing, type PayeeProfileState } from "../../modules/affiliate/utils/payee-profile"
 import { buildPayout } from "../../modules/affiliate/utils/payout"
+import { AFFILIATE_SETTING_SCOPE } from "../../modules/affiliate/utils/withdrawal-fee"
+import {
+  computeWithholding,
+  readWhtRate,
+  toWhtPayee,
+  type StoredWhtRateSetting,
+  type WhtPayee,
+} from "../../modules/affiliate/utils/withholding"
 
 export type CreateAffiliatePayoutInput = {
   affiliate_id: string
@@ -39,7 +50,8 @@ export type MarkAffiliatePayoutPaidInput = {
 const assertPayeeVerified = async (service: AffiliateModuleService, affiliateId: string) => {
   // อ่านตรงแบบ retrievePayeeProfile (affiliate-withdrawal.ts import ไฟล์นี้ — import กลับจะวนตอนโหลด workflow)
   const [profile] = await service.listAffiliatePayeeProfiles({ affiliate_id: affiliateId }, { take: 1 })
-  const missing = getPayeeMissing((profile as unknown as PayeeProfileState | undefined) ?? null)
+  const state = (profile as unknown as PayeeProfileState | undefined) ?? null
+  const missing = getPayeeMissing(state)
   if (missing.length) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
@@ -47,7 +59,11 @@ const assertPayeeVerified = async (service: AffiliateModuleService, affiliateId:
       AFFILIATE_PAYOUT_INFO_REQUIRED
     )
   }
+  return state!
 }
+
+const whtRateRequired = (message: string) =>
+  new MedusaError(MedusaError.Types.INVALID_DATA, message, AFFILIATE_WHT_RATE_REQUIRED)
 
 /**
  * Q8 / rule 19: approved + reversed entries (reversed only when its source line is approved/paid — owner 2026-10-26)
@@ -59,15 +75,32 @@ export const prepareAffiliatePayoutStep = createStep(
   async (input: CreateAffiliatePayoutInput, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
     await service.retrieveAffiliate(input.affiliate_id, { select: ["id"] })
-    await assertPayeeVerified(service, input.affiliate_id)
+    const profile = await assertPayeeVerified(service, input.affiliate_id)
+
+    // spec 12 กฎ 43a (XP-N19): ยังไม่ตั้งอัตราหักภาษี → ไม่สร้างแถว (อ่านอย่างเดียวใต้ lock ก่อนเขียน)
+    const [setting] = await service.listAffiliateSettings(
+      { scope: AFFILIATE_SETTING_SCOPE },
+      { select: ["withdrawal_wht_rate", "raw_withdrawal_wht_rate"], take: 1 }
+    )
+    const whtRate = readWhtRate(
+      setting as StoredWhtRateSetting | undefined,
+      container.resolve(ContainerRegistrationKeys.LOGGER)
+    )
+    if (whtRate === null) {
+      throw whtRateRequired(AFFILIATE_WHT_RATE_REQUIRED_MESSAGE)
+    }
 
     const entries = await service.listPayableCommissionEntries({
       affiliate_id: input.affiliate_id,
       period_to: input.period_to,
     })
 
-    const draft = buildPayout(entries)
-    if (!draft) {
+    // กฎ 43b: ยอดแบบ BigNumber (ไม่ผ่าน float) เพราะคิดภาษีต่อจากยอดนี้
+    const draft = buildPayout(entries, { exact: true })
+    const whtAmount = draft ? computeWithholding(draft.amount, whtRate) : null
+    // กฎ 43b, c: manual ไม่มีค่าธรรมเนียม → net = amount − wht ต้อง > 0 (ไม่งั้น code เดิมของ Q8)
+    const netAmount = draft && whtAmount !== null ? MathBN.sub(draft.amount, whtAmount) : null
+    if (!draft || netAmount === null || MathBN.lte(netAmount, 0)) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "Nothing to pay: no unpaid approved entries or the net amount is not positive"
@@ -75,7 +108,18 @@ export const prepareAffiliatePayoutStep = createStep(
     }
 
     // manual ส่ง status เองอย่างชัดเจน (ไม่พึ่ง validator ของ route — review #848)
-    return new StepResponse({ ...input, ...draft, status: "draft" as const })
+    return new StepResponse({
+      ...input,
+      amount: draft.amount.toFixed(),
+      currency: draft.currency,
+      entry_ids: draft.entry_ids,
+      status: "draft" as const,
+      // กฎ 43d, e: snapshot ตอนสร้าง draft
+      wht_rate: whtRate,
+      wht_amount: whtAmount!,
+      net_amount: netAmount.toFixed(),
+      wht_payee: toWhtPayee(profile),
+    })
   }
 )
 
@@ -89,6 +133,10 @@ export type CreateAffiliatePayoutStepInput = CreateAffiliatePayoutInput & {
   fee?: BigNumberInput
   net_amount?: BigNumberInput
   requested_at?: Date
+  /** XP-N19 กฎ 43d, e: snapshot ภาษีหัก ณ ที่จ่าย + ตัวตนผู้รับ (ทั้งสอง method) */
+  wht_rate: BigNumberInput
+  wht_amount: BigNumberInput
+  wht_payee: WhtPayee
 }
 
 type CreatePayoutData = Exclude<Parameters<AffiliateModuleService["createAffiliatePayouts"]>[0], unknown[]>
@@ -124,11 +172,16 @@ export const markAffiliatePayoutEntriesPaidStep = createStep(
   async (input: { id: string }, { container }) => {
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
     const payout = await service.retrieveAffiliatePayout(input.id, {
-      select: ["id", "affiliate_id", "method", "status", "entry_ids"],
+      select: ["id", "affiliate_id", "method", "status", "entry_ids", "wht_rate", "raw_wht_rate"],
     })
     assertManualPayout(payout)
     if (payout.status !== "draft") {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Payout is already paid")
+    }
+    // spec 12 กฎ 43d (XP-N19): draft ที่สร้างก่อน XP-N19 ไม่มี snapshot ภาษี → แอดมิน cancel แล้วสร้างใหม่
+    const rawWhtRate = (payout as unknown as { raw_wht_rate?: unknown }).raw_wht_rate
+    if ((rawWhtRate ?? payout.wht_rate) == null) {
+      throw whtRateRequired(AFFILIATE_WHT_SNAPSHOT_MISSING_MESSAGE)
     }
     // spec 13 กฎ 25b: ก่อนเขียนใดๆ — affiliate แก้ profile ไม่ได้ระหว่างนี้เพราะ workflow ถือ lock affiliate-payout:<id> (กฎ 25c)
     await assertPayeeVerified(service, payout.affiliate_id)

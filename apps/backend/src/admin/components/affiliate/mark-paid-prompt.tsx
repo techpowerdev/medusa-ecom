@@ -6,7 +6,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { affiliateKeys, markPayoutPaid, Payout } from "../../lib/affiliate"
-import { markPaidBody, payoutActionErrorMessage } from "../../lib/affiliate-payout"
+import { markPaidBody, payoutActionErrorMessage, withholdingSummary } from "../../lib/affiliate-payout"
 import { createSingleFlight } from "../../lib/single-flight"
 import { useRestoreOpenerFocus } from "../common/use-restore-opener-focus"
 
@@ -49,6 +49,9 @@ export const MarkPaidPrompt = ({ payout, onClose }: { payout: Payout; onClose: (
     },
   })
 
+  // XP-N20 (spec 12 กฎ 43f): ยอดที่โอนจริง = ยอดสุทธิหลังหักภาษี (manual ตั้งแต่ XP-N19); payout ก่อน XP-N19 ไม่มี net → ยอดเดิม
+  const wht = withholdingSummary(payout)
+
   const confirm = form.handleSubmit(({ reference }) =>
     submitOnce(() => markPaid.mutateAsync(reference).catch(() => undefined))
   )
@@ -61,7 +64,15 @@ export const MarkPaidPrompt = ({ payout, onClose }: { payout: Payout; onClose: (
             <Prompt.Header>
               <Prompt.Title>{t("markPaid.title")}</Prompt.Title>
               <Prompt.Description>
-                {t("markPaid.description", { amount: getLocaleAmount(castNumber(payout.amount), payout.currency) })}
+                {t("markPaid.description", {
+                  amount: getLocaleAmount(castNumber(payout.net_amount ?? payout.amount), payout.currency),
+                })}
+                {/* อยู่ใน Description เดียวกัน (id ของ aria-describedby ไม่ซ้ำ) แยกบรรทัด */}
+                {wht && (
+                  <span className="mt-2 block" data-testid="affiliate-payout-mark-paid-wht">
+                    {wht}
+                  </span>
+                )}
               </Prompt.Description>
             </Prompt.Header>
             <div className="px-6 pb-6">

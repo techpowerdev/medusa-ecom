@@ -45,10 +45,20 @@ async function insertRequestedPayout(affiliateId: string) {
   return insertXenditPayout(affiliateId, { status: "requested", amount: "530", fee: "15", periodDays: 30 })
 }
 
-/** payout xendit สถานะใดก็ได้ (ยอด/ค่าธรรมเนียมเป็น string ทศนิยม; net = amount − fee คำนวณใน SQL ด้วย numeric) */
+/**
+ * payout xendit สถานะใดก็ได้ (ยอด/ค่าธรรมเนียมเป็น string ทศนิยม; net = amount − fee คำนวณใน SQL ด้วย numeric)
+ * XP-N20: `wht` = snapshot ภาษีหัก ณ ที่จ่าย (กฎ 43d) → net = amount − wht − fee
+ */
 async function insertXenditPayout(
   affiliateId: string,
-  { status, amount, fee, periodDays, failureCode = null }: { status: string; amount: string; fee: string; periodDays: number; failureCode?: string | null },
+  {
+    status,
+    amount,
+    fee,
+    periodDays,
+    failureCode = null,
+    wht,
+  }: { status: string; amount: string; fee: string; periodDays: number; failureCode?: string | null; wht?: { rate: string; amount: string } },
 ) {
   const id = `affpay_e2e${crypto.randomBytes(12).toString("hex").slice(0, 23)}`
   const now = new Date()
@@ -65,6 +75,17 @@ async function insertXenditPayout(
                'thb', $5, $6, $7, 'xendit', '{}', $8, case when $7 = 'paid' then $6::timestamptz end, $6, $6, $6)`,
       [id, affiliateId, amount, fee, new Date(now.getTime() - periodDays * DAY), now, status, failureCode],
     )
+    if (wht) {
+      await db.query(
+        `update affiliate_payout
+            set wht_rate = $2::numeric, raw_wht_rate = jsonb_build_object('value', $2::text, 'precision', 20),
+                wht_amount = $3::numeric, raw_wht_amount = jsonb_build_object('value', $3::text, 'precision', 20),
+                net_amount = net_amount - $3::numeric,
+                raw_net_amount = jsonb_build_object('value', (net_amount - $3::numeric)::text, 'precision', 20)
+          where id = $1`,
+        [id, wht.rate, wht.amount],
+      )
+    }
   } finally {
     await db.end()
   }
@@ -457,3 +478,118 @@ for (const lng of ["en", "th"] as const) {
     })
   })
 }
+
+// XP-N20 (spec 12 กฎ 43f, AC-440): บรรทัดย่อยภาษีหัก ณ ที่จ่ายใต้ยอด (แบบ fee) ในตาราง Payouts และใน prompt Approve/Mark paid
+// ยอด 123,456.78 อัตรา 3% → ภาษี 3,703.70 (ปัดลงสตางค์ — snapshot ใส่ตรงใน DB แบบ payout อื่นของไฟล์นี้), ค่าธรรมเนียม 15.50 → สุทธิ 119,737.58
+test("AC-440: บรรทัดย่อยภาษีใต้ยอดในตาราง Payouts + prompt Approve/Mark paid แสดงภาษีและยอดสุทธิ; ตารางไม่ล้นที่ 1280", async ({
+  page,
+  request,
+  step,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  const admin = await adminHeaders(request)
+  const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-xp8b" })
+  await setBankPayee(request, affiliate)
+  const payoutId = await insertXenditPayout(affiliate.id, {
+    status: "requested",
+    amount: "123456.78",
+    fee: "15.5",
+    periodDays: 45,
+    wht: { rate: "3", amount: "3703.70" },
+  })
+  const [draftId] = await insertDraftPayouts(affiliate.id, 1, new Date(Date.now() - 1000))
+  // draft manual หลัง XP-N19 มี snapshot ภาษี + net = amount − wht (กฎ 43b) — ตั้งยอด ฿1,234.56 คงที่ใน DB
+  // แล้วคาดค่าจากสูตรกฎ 43b (คิดเป็นสตางค์: ภาษี = floor(123456 × 3 / 100) = 3703 → ฿37.03, สุทธิ = 123456 − 3703 → ฿1,197.53) ไม่อ่านจาก API
+  const DRAFT_SATANG = 123456
+  const draftWhtSatang = Math.floor((DRAFT_SATANG * 3) / 100)
+  const draftNetSatang = DRAFT_SATANG - draftWhtSatang
+  const toBaht = (satang: number) => (satang / 100).toFixed(2)
+  const db = new Client({ connectionString: process.env.DATABASE_URL })
+  await db.connect()
+  try {
+    await db.query(
+      `update affiliate_payout
+          set amount = $2::numeric, raw_amount = jsonb_build_object('value', $2::text, 'precision', 20),
+              wht_rate = 3, raw_wht_rate = jsonb_build_object('value', '3', 'precision', 20),
+              wht_amount = $3::numeric, raw_wht_amount = jsonb_build_object('value', $3::text, 'precision', 20),
+              net_amount = $4::numeric, raw_net_amount = jsonb_build_object('value', $4::text, 'precision', 20)
+        where id = $1`,
+      [draftId, toBaht(DRAFT_SATANG), toBaht(draftWhtSatang), toBaht(draftNetSatang)],
+    )
+  } finally {
+    await db.end()
+  }
+  const ids = [payoutId, draftId]
+  const posts = countPosts(page, `/admin/affiliate/payouts/${payoutId}/approve`)
+  const table = page.getByTestId("affiliate-payouts-table")
+  const row = (id: string) => table.getByRole("row").filter({ hasText: id })
+  const dialog = page.getByRole("alertdialog")
+  const label = en("payouts.withholding").replace("{{rate}}", "3")
+
+  try {
+    await step("แถว xendit: บรรทัดย่อยภาษี −฿3,703.70 อยู่ก่อน fee/net (ป้าย sr-only + ค่าเต็มใน title), สุทธิ ฿119,737.58", async () => {
+      await openPayouts(page)
+      const wht = row(payoutId).getByTestId("affiliate-payout-wht")
+      await expect(wht).toContainText("3,703.70")
+      await expect(wht.locator(".sr-only")).toHaveText(label)
+      await expect(wht).toHaveAttribute("title", `${label} ฿3,703.70`)
+      await expect(wht).toHaveAttribute("role", "presentation")
+      await expect(row(payoutId).getByTestId("affiliate-payout-net")).toContainText("119,737.58")
+      const order = await row(payoutId).evaluate((el) =>
+        Array.from(el.querySelectorAll("[data-testid^='affiliate-payout-']")).map((n) => n.getAttribute("data-testid")),
+      )
+      expect(order.filter((id) => ["affiliate-payout-wht", "affiliate-payout-fee", "affiliate-payout-net"].includes(id!))).toEqual([
+        "affiliate-payout-wht",
+        "affiliate-payout-fee",
+        "affiliate-payout-net",
+      ])
+      // manual draft ก็มีบรรทัดภาษี + net (กฎ 43b)
+      await expect(row(draftId).getByTestId("affiliate-payout-wht")).toBeVisible()
+      await expect(row(draftId).getByTestId("affiliate-payout-net")).toBeVisible()
+      await evidence("08-wht-sub-lines")
+    })
+
+    await step("ตารางไม่ล้นแนวนอนที่ 1280 (AC-46/50)", async () => {
+      const o = await table.evaluate((el) => {
+        let box: HTMLElement | null = el.querySelector("table")?.parentElement ?? null
+        for (; box && box !== el; box = box.parentElement) {
+          if (["auto", "scroll"].includes(getComputedStyle(box).overflowX)) break
+        }
+        return box && box !== el ? { scrollWidth: box.scrollWidth, clientWidth: box.clientWidth } : null
+      })
+      expect(o, "กล่องเลื่อนของ DataTable").not.toBeNull()
+      expect(o!.scrollWidth, JSON.stringify(o)).toBeLessThanOrEqual(o!.clientWidth + 1)
+    })
+
+    await step("Approve → กล่องยืนยันมียอดสุทธิ + ภาษี 3% ฿3,703.70 จากยอด ฿123,456.78 → Keep requested = ไม่มี request", async () => {
+      await (await rowAction(row(payoutId), TRIGGER, en("payouts.approve"))).click()
+      await expect(dialog).toBeVisible()
+      await expect(dialog).toContainText("119,737.58")
+      await expect(dialog).toContainText("3%")
+      await expect(dialog).toContainText("3,703.70")
+      await expect(dialog).toContainText("123,456.78")
+      await page.waitForTimeout(300)
+      await evidence("09-wht-approve-prompt")
+      await dialog.getByRole("button", { name: en("approvePrompt.cancel") }).click()
+      await expect(dialog).toBeHidden()
+      expect(posts).toHaveLength(0)
+    })
+
+    await step("Mark paid ของ draft → กล่องมียอดสุทธิและบรรทัดภาษี → ปิดโดยไม่ยืนยัน", async () => {
+      await (await rowAction(row(draftId), TRIGGER, en("payouts.markPaid"))).click()
+      await expect(dialog).toBeVisible()
+      const wht = dialog.getByTestId("affiliate-payout-mark-paid-wht")
+      await expect(wht).toContainText("3%")
+      // ค่าที่คาดจากสูตร (สตางค์) ด้านบน — ภาษี ฿37.03, ยอดก่อนหัก ฿1,234.56, ยอดที่โอนจริง (สุทธิ) ฿1,197.53 ใน description
+      expect([toBaht(draftWhtSatang), toBaht(draftNetSatang)]).toEqual(["37.03", "1197.53"])
+      await expect(wht).toContainText("฿37.03")
+      await expect(wht).toContainText("฿1,234.56")
+      await expect(dialog).toContainText("฿1,197.53")
+      await dialog.getByTestId("affiliate-payout-mark-paid-dismiss").click()
+      await expect(dialog).toBeHidden()
+    })
+  } finally {
+    await deletePayouts(ids)
+  }
+})

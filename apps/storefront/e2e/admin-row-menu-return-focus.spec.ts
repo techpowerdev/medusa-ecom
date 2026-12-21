@@ -3,6 +3,7 @@ import { APIRequestContext, Locator, Page } from "@playwright/test"
 import { ADMIN_UI_OPTIONS, loginAdmin, rowAction } from "./support/admin"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
 import { createVerifiedPayee } from "./support/affiliate-payee"
+import { setWithdrawalSettings } from "./support/affiliate-settings"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -126,6 +127,8 @@ test("AC-52: payouts — Mark paid จากเมนู … ปิดด้ว�
 }) => {
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
+  // XP-N23 (spec 12 กฎ 43a): payout manual ต้องตั้งอัตราหักภาษี ณ ที่จ่ายก่อน — "0" = ยอดเท่าเดิม
+  await setWithdrawalSettings(request, admin)
   const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-adm47-pay" })
   // spec 13 กฎ 25 (KYC-12b): payout manual ต้องมี payee profile ครบ + verified
   await createVerifiedPayee(request, affiliate)

@@ -5,6 +5,7 @@ import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { createVerifiedPayeeProfile, PAYEE_ACCOUNT_NUMBER, PAYEE_ADDRESS, PAYEE_BANK } from "../helpers/affiliate-payee"
 import { useXenditMock } from "../helpers/xendit"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { toPayeeDestination } from "../../src/modules/affiliate/utils/payout-info"
@@ -86,6 +87,8 @@ medusaIntegrationTestRunner({
       const created = await createAdminUser(getContainer())
       admin = created.headers
       adminId = created.userId
+      // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+      await setAffiliateSettings(api, admin, { withdrawal_wht_rate: "0" })
     })
 
     // ห้ามปล่อย error ของ axios หลุด (circular) — ห่อเหลือ status/body
@@ -128,7 +131,7 @@ medusaIntegrationTestRunner({
       )
       const headers = affiliateHeaders(getContainer(), ann.id)
       const res = await call(
-        api.post("/affiliate/me/withdrawals", { expected_amount: "550", expected_fee: "15.5" }, { headers })
+        api.post("/affiliate/me/withdrawals", { expected_amount: "550", expected_fee: "15.5", expected_wht_amount: "0" }, { headers })
       )
       expect(res.status).toBe(200)
       return { ann, headers, payoutId: res.data.payout.id as string }

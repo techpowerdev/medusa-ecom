@@ -1,5 +1,8 @@
+import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
 import { readFileSync } from "fs"
 import { join } from "path"
+import { getI18n } from "react-i18next"
+import { THAI } from "../../__tests__/i18n-check"
 import { AdminCreatePayout, AdminListAffiliates, AdminMarkPayoutPaid } from "../../../api/admin/affiliate/validators"
 import {
   affiliateOptionsQuery,
@@ -7,7 +10,10 @@ import {
   canMarkPaid,
   defaultPayoutPeriod,
   markPaidBody,
+  PAYOUTS_TABLE_FIELDS,
   toPayoutBody,
+  withholdingOf,
+  withholdingSummary,
 } from "../affiliate-payout"
 
 // AF-6 (spec 05 AC-26): ปุ่มยกเลิกเฉพาะ payout `draft`
@@ -171,5 +177,44 @@ describe("AdminListAffiliates q", () => {
     expect(q("_")).toBe("\\_")
     expect(q("\\")).toBe("\\\\")
     expect(q(" 10%_off\\x ")).toBe("10\\%\\_off\\\\x")
+  })
+})
+
+// XP-N20 (spec 12 กฎ 43f, AC-440): ภาษีหัก ณ ที่จ่ายของ payout — บรรทัดย่อยในตาราง Payouts และข้อความใน prompt Approve/Mark paid
+describe("withholding (กฎ 43f)", () => {
+  const money = (value: string) => getLocaleAmount(castNumber(value), "thb")
+  const payout = { amount: 1000, currency: "thb", wht_rate: "3", wht_amount: "30", net_amount: "955" }
+
+  afterEach(async () => {
+    await getI18n().changeLanguage("en")
+  })
+
+  it("PAYOUTS_TABLE_FIELDS ขอ wht_rate/wht_amount เพิ่มจากชุดเริ่มต้น (ไม่ขอ wht_payee — กฎ 43e)", () => {
+    expect(PAYOUTS_TABLE_FIELDS.split(",").sort()).toEqual(["+wht_amount", "+wht_rate"])
+    expect(PAYOUTS_TABLE_FIELDS).not.toMatch(/wht_payee/)
+  })
+
+  it("payout ที่ไม่มี snapshot (ก่อน XP-N19) → null", () => {
+    expect(withholdingOf({ ...payout, wht_rate: null, wht_amount: null })).toBeNull()
+    expect(withholdingOf({ amount: 1000, currency: "thb" })).toBeNull()
+    expect(withholdingSummary({ amount: 1000, currency: "thb" })).toBeNull()
+  })
+
+  it("ป้ายมีอัตรา + ยอดภาษีเป็นเงินแบบ getLocaleAmount", () => {
+    expect(withholdingOf(payout)).toEqual({ label: "Withholding tax 3%", amount: money("30") })
+    expect(withholdingOf({ ...payout, wht_rate: "0", wht_amount: "0" })).toEqual({ label: "Withholding tax 0%", amount: money("0") })
+  })
+
+  it("สรุปใน prompt มีอัตรา ยอดภาษี และยอดก่อนหัก (ไม่คำนวณเงินเอง — ค่าจาก API)", () => {
+    const summary = withholdingSummary(payout)!
+    expect(summary).toContain("3%")
+    expect(summary).toContain(money("30"))
+    expect(summary).toContain(money("1000"))
+  })
+
+  it("th: ข้อความเป็นไทย", async () => {
+    await getI18n().changeLanguage("th")
+    expect(withholdingOf(payout)!.label).toMatch(THAI)
+    expect(withholdingSummary(payout)).toMatch(THAI)
   })
 })

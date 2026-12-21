@@ -240,8 +240,10 @@ describe("medusa-config infra modules (OPS-2)", () => {
   })
 
   it("AC-420 check:go-live: NODE_ENV=production ไม่ตั้ง S3_BUCKET → FAIL ที่ระบุ S3_BUCKET; ตั้งแล้วไม่มีข้อนี้", async () => {
+    // XP-N19 (spec 12 กฎ 43g): ตั้งอัตราหักภาษีแล้ว — ไม่ให้ข้อนั้นปนกับข้อ S3_BUCKET
+    const settings = [{ withdrawal_wht_rate: "3", raw_withdrawal_wht_rate: { value: "3", precision: 20 } }]
     const services: Record<string, unknown> = {
-      query: { graph: async () => ({ data: [] }) },
+      query: { graph: async ({ entity }: { entity: string }) => ({ data: entity === "affiliate_setting" ? settings : [] }) },
       __pg_connection__: { raw: async () => ({ rows: [{ datctype: "en_US.utf8" }] }) },
     }
     const container = { resolve: (key: string) => services[key] } as unknown as MedusaContainer

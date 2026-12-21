@@ -30,6 +30,12 @@ import {
   readWithdrawalFee,
   type StoredAffiliateSetting,
 } from "../../modules/affiliate/utils/withdrawal-fee"
+import {
+  computeWithholding,
+  readWhtRate,
+  toWhtPayee,
+  type StoredWhtRateSetting,
+} from "../../modules/affiliate/utils/withholding"
 import { XENDIT_PAYOUT_MODULE } from "../../modules/xendit-payout"
 import { findXenditThBank } from "../../modules/xendit-payout/banks"
 import { XENDIT_TH_MAXIMUM_NET } from "../../modules/xendit-payout/limits"
@@ -37,7 +43,7 @@ import { createAffiliatePayoutStep, getAffiliatePayoutAffiliateStep, payoutPaidL
 
 // spec 12 (XP-4, ADR-050): affiliate ขอถอนยอดที่ approved ผ่าน Xendit — เงินเป็น BigNumber/MathBN ตลอดทาง (กฎ 3: ห้ามแปลงเป็น number)
 export const WITHDRAWAL_CURRENCY = "thb"
-/** กฎ 4: ขั้นต่ำคิดจากยอดขอถอน (ก่อนหักค่าธรรมเนียม — owner ข้อ 3) */
+/** กฎ 4: ขั้นต่ำคิดจากยอดขอถอน (ก่อนหักค่าธรรมเนียม — owner ข้อ 3); กฎ 43c: และยอดสุทธิ > 0 */
 export const WITHDRAWAL_MINIMUM = "500"
 /** payout xendit ที่ยังค้าง — มีแล้วขอใหม่ไม่ได้ (กฎ 5) */
 const OPEN_STATUSES = ["requested", "processing"]
@@ -69,10 +75,14 @@ export const retrievePayeeProfile = async (service: AffiliateModuleService, affi
 }
 
 export type WithdrawalQuote = {
-  /** กฎ 19, 22: module xendit_payout ลงทะเบียน (ตั้ง XENDIT_SECRET_KEY) และตั้งค่าธรรมเนียมแล้ว */
+  /** กฎ 19, 22, 43a: module xendit_payout ลงทะเบียน (ตั้ง XENDIT_SECRET_KEY) และตั้งค่าธรรมเนียม + อัตราหักภาษีแล้ว */
   enabled: boolean
   amount: string
   fee: string | null
+  /** กฎ 43b, f: อัตรา (เปอร์เซ็นต์) และภาษีหัก ณ ที่จ่ายของยอดนี้ — null = ยังไม่ตั้งอัตรา */
+  wht_rate: string | null
+  wht_amount: string | null
+  /** กฎ 43b: amount − wht_amount − fee */
   net_amount: string | null
   currency_code: string
   minimum: string
@@ -127,9 +137,10 @@ export async function quoteWithdrawal(
   const profile = await retrievePayeeProfile(service, affiliateId)
   const [setting] = await service.listAffiliateSettings(
     { scope: AFFILIATE_SETTING_SCOPE },
-    { select: ["withdrawal_fee", "raw_withdrawal_fee"], take: 1 }
+    { select: ["withdrawal_fee", "raw_withdrawal_fee", "withdrawal_wht_rate", "raw_withdrawal_wht_rate"], take: 1 }
   )
   const fee = readWithdrawalFee(setting as StoredAffiliateSetting | undefined, logger)
+  const whtRate = readWhtRate(setting as StoredWhtRateSetting | undefined, logger)
   const [open] = await service.listAffiliatePayouts(
     { affiliate_id: affiliateId, method: "xendit", status: OPEN_STATUSES as ("requested" | "processing")[] },
     { select: ["id"], take: 1 }
@@ -149,11 +160,14 @@ export async function quoteWithdrawal(
     : []
 
   const missing = getPayeeMissing(profile)
+  const whtAmount = whtRate === null ? null : computeWithholding(amount, whtRate)
   return {
-    enabled: container.hasRegistration(XENDIT_PAYOUT_MODULE) && fee !== null,
+    enabled: container.hasRegistration(XENDIT_PAYOUT_MODULE) && fee !== null && whtRate !== null,
     amount: money(amount),
     fee,
-    net_amount: fee === null ? null : money(MathBN.sub(amount, fee)),
+    wht_rate: whtRate,
+    wht_amount: whtAmount,
+    net_amount: fee === null || whtAmount === null ? null : money(MathBN.sub(amount, whtAmount, fee)),
     currency_code: draft?.currency ?? WITHDRAWAL_CURRENCY,
     minimum: WITHDRAWAL_MINIMUM,
     maximum_net: XENDIT_TH_MAXIMUM_NET,
@@ -172,6 +186,8 @@ export type RequestAffiliateWithdrawalInput = {
   /** ค่าที่ portal แสดงก่อนยืนยัน (กฎ 5) */
   expected_amount: string
   expected_fee: string
+  /** กฎ 43d: ภาษีที่ portal แสดงก่อนยืนยัน */
+  expected_wht_amount: string
 }
 
 /** กฎ 5: ตรวจตามลำดับ (อ่านอย่างเดียว — รันใต้ lock ก่อนเขียน payout ซึ่งเป็น step สุดท้าย) */
@@ -180,7 +196,13 @@ export const validateWithdrawalStep = createStep(
   async (input: RequestAffiliateWithdrawalInput, { container }) => {
     const quote = await quoteWithdrawal(container, input.affiliate_id)
 
-    if (!quote.enabled || quote.fee === null || quote.net_amount === null) {
+    if (
+      !quote.enabled ||
+      quote.fee === null ||
+      quote.wht_rate === null ||
+      quote.wht_amount === null ||
+      quote.net_amount === null
+    ) {
       throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE)
     }
     // spec 13 กฎ 8 (KYC-5a): profile ครบ + verified — ตำแหน่งเดียวกับการตรวจข้อมูลรับเงินเดิม (spec 12 กฎ 5, 42b)
@@ -190,16 +212,21 @@ export const validateWithdrawalStep = createStep(
     if (quote.open_payout_id) {
       throw conflict(AFFILIATE_WITHDRAWAL_IN_PROGRESS, "A withdrawal request is already in progress")
     }
-    if (!MathBN.eq(quote.amount, input.expected_amount) || !MathBN.eq(quote.fee, input.expected_fee)) {
+    if (
+      !MathBN.eq(quote.amount, input.expected_amount) ||
+      !MathBN.eq(quote.fee, input.expected_fee) ||
+      !MathBN.eq(quote.wht_amount, input.expected_wht_amount)
+    ) {
       throw conflict(
         AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED,
-        `Withdrawable amount changed: amount ${quote.amount}, fee ${quote.fee}`
+        `Withdrawable amount changed: amount ${quote.amount}, fee ${quote.fee}, withholding tax ${quote.wht_amount}`
       )
     }
     if (quote.currency_code !== WITHDRAWAL_CURRENCY) {
       throw invalid(AFFILIATE_WITHDRAWAL_UNAVAILABLE, "Withdrawals are only available in THB")
     }
-    if (MathBN.lt(quote.amount, WITHDRAWAL_MINIMUM)) {
+    // กฎ 43c: ยอดสุทธิหลังหักภาษี + ค่าธรรมเนียมต้อง > 0
+    if (MathBN.lt(quote.amount, WITHDRAWAL_MINIMUM) || MathBN.lte(quote.net_amount, 0)) {
       throw invalid(AFFILIATE_WITHDRAWAL_BELOW_MINIMUM, `Minimum withdrawal is ${WITHDRAWAL_MINIMUM}`)
     }
     // กฎ 37c, 41c: เพดานยอดสุทธิ (อ่านใต้ lock)
@@ -209,6 +236,10 @@ export const validateWithdrawalStep = createStep(
         `Maximum net withdrawal for this destination is ${quote.maximum_net}`
       )
     }
+
+    // กฎ 43e: snapshot ตัวตนผู้รับ — profile ครบ + verified แล้ว (payout_ready) อ่านใต้ lock เดียวกับการตรวจ
+    const profile = await retrievePayeeProfile(container.resolve(AFFILIATE_MODULE), input.affiliate_id)
+    const wht_payee = toWhtPayee(profile!)
 
     return new StepResponse({
       affiliate_id: input.affiliate_id,
@@ -220,6 +251,9 @@ export const validateWithdrawalStep = createStep(
       method: "xendit" as const,
       status: "requested" as const,
       fee: quote.fee,
+      wht_rate: quote.wht_rate,
+      wht_amount: quote.wht_amount,
+      wht_payee,
       net_amount: quote.net_amount,
       requested_at: quote.period_to,
     })

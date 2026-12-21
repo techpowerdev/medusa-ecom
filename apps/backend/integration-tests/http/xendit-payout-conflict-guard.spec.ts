@@ -4,6 +4,7 @@ import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import { useXenditMock } from "../helpers/xendit"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { reconcileXenditPayouts } from "../../src/jobs/xendit-payout-reconcile"
@@ -48,6 +49,8 @@ medusaIntegrationTestRunner({
       service = getContainer().resolve(AFFILIATE_MODULE)
       admin = (await createAdminUser(getContainer())).headers
       await getMock().configure({ webhook_url: null, balance: null })
+      // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+      await setAffiliateSettings(api, admin, { withdrawal_wht_rate: "0" })
     })
 
     const call = (promise: Promise<any>): Promise<HttpResult> =>
@@ -93,7 +96,7 @@ medusaIntegrationTestRunner({
         }))
       )
       const headers = affiliateHeaders(getContainer(), affiliate.id)
-      const res = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15" }, { headers }))
+      const res = await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" }, { headers }))
       expect(res.status).toBe(200)
       return { affiliate, headers, payoutId: res.data.payout.id as string }
     }

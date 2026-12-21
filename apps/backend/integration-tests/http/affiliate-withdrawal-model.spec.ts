@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, MathBN } from "@medusajs/framework/utils"
 import { createAdminUser } from "../helpers/admin"
 import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 
@@ -21,6 +22,8 @@ medusaIntegrationTestRunner({
       const container = getContainer()
       service = container.resolve(AFFILIATE_MODULE)
       headers = (await createAdminUser(container)).headers
+      // XP-N22 (spec 12 กฎ 43a, AC-439): ไม่ตั้งอัตราหักภาษี = ปิดการถอน/สร้าง payout manual — ตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+      await setAffiliateSettings(api, headers, { withdrawal_wht_rate: "0" })
     })
 
     // ห้ามปล่อย error ของ axios หลุด (circular) — ห่อเหลือ status/body

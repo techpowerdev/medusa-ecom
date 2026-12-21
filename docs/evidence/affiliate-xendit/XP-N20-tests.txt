@@ -1,0 +1,220 @@
+XP-N20 — ผลทดสอบ (spec 12 กฎ 43f, AC-440) — 2026-12-21, stack บน XP-N19 (#941 head 2b79392a)
+เครื่อง: backend :9461 (NODE_ENV=production build), storefront :8461, Xendit จำลอง :4461, Redis db 13, DB medusa_xpn20; Playwright --workers=1 แบบ CI
+e2e: ตั้ง withdrawal_wht_rate = 0 ใน DB ก่อนรัน (งานของ XP-N23); เคสใหม่ AC-440 ตั้งอัตราเองใน test แล้วคืนค่าเดิม
+
+== backend unit (pnpm --filter backend test:unit) ==
+Test Suites: 189 passed, 189 total
+Tests:       3970 passed, 3970 total
+
+== admin unit ที่แก้ (affiliate-settings / affiliate-payout / i18n) ==
+    ✓ is true only for draft payouts
+    ✓ is true only for draft payouts
+    ✓ is the previous month in device time [1st 00:00, 1st of this month 00:00) (1 ms)
+    ✓ uses the device date right after local midnight on the 1st
+    ✓ wraps to December of the previous year in January
+    ✓ sends the Dates from DatePicker and passes the AF-5 validator (1 ms)
+    ✓ requires an affiliate (1 ms)
+    ✓ requires both dates and period_to after period_from (1 ms)
+    ✓ sends the trimmed reference
+    ✓ omits the reference key when empty or whitespace (validator is min(1).optional()) (1 ms)
+    ✓ adds status active+suspended, order=name and fields to the useComboboxData params
+    ✓ is accepted by the AdminListAffiliates validator (status as an array)
+    ✓ accepts a single status or an array of statuses (1 ms)
+    ✓ rejects values outside the enum
+    ✓ payout-form ไม่รวมผลสองสถานะฝั่ง client และ 401 → throw ให้ ErrorBoundary พาไป /login (1 ms)
+    ✓ comment เหนือ tiebreakById เตือนว่าไม่แก้ req.listConfig.order
+    ✓ trims and drops a blank q (1 ms)
+    ✓ escapes LIKE wildcards and the escape character
+  withholding (กฎ 43f)
+    ✓ PAYOUTS_TABLE_FIELDS ขอ wht_rate/wht_amount เพิ่มจากชุดเริ่มต้น (ไม่ขอ wht_payee — กฎ 43e)
+    ✓ payout ที่ไม่มี snapshot (ก่อน XP-N19) → null
+    ✓ ป้ายมีอัตรา + ยอดภาษีเป็นเงินแบบ getLocaleAmount (1 ms)
+    ✓ สรุปใน prompt มีอัตรา ยอดภาษี และยอดก่อนหัก (ไม่คำนวณเงินเอง — ค่าจาก API)
+    ✓ th: ข้อความเป็นไทย (1 ms)
+  withdrawalSettingsSchema — withdrawal_fee
+    ✓ รับ " 15 " → ค่า "15" (1 ms)
+    ✓ รับ "0" → ค่า "0" (1 ms)
+    ✓ รับ "499.99" → ค่า "499.99"
+    ✓ รับ "12.5" → ค่า "12.5"
+    ✓ นอกช่วง "500" → error ช่วง (1 ms)
+    ✓ นอกช่วง "500.00" → error ช่วง
+    ✓ นอกช่วง "1000" → error ช่วง
+    ✓ นอกช่วง "0500" → error ช่วง
+    ✓ ติดลบ "-1" → error ช่วง (1 ms)
+    ✓ ติดลบ "-0.5" → error ช่วง
+    ✓ ติดลบ "-500" → error ช่วง
+    ✓ ทศนิยมเกิน 2 ตำแหน่ง "1.234" → error รูปแบบทศนิยม
+    ✓ ทศนิยมเกิน 2 ตำแหน่ง "-1.234" → error รูปแบบทศนิยม
+    ✓ ว่าง "" ขณะที่ตั้งค่าแล้ว → error ต้องกรอก (1 ms)
+    ✓ ว่าง "  " ขณะที่ตั้งค่าแล้ว → error ต้องกรอก
+    ✓ ไม่ใช่ตัวเลข "-" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "1." → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "15." → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข ".5" → error รูปแบบตัวเลข (2 ms)
+    ✓ ไม่ใช่ตัวเลข "abc" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "1e2" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "--1" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "0.1k" → error รูปแบบตัวเลข
+  withdrawalSettingsSchema — withdrawal_wht_rate
+    ✓ รับ "3" → ค่า "3" (1 ms)
+    ✓ รับ " 0 " → ค่า "0"
+    ✓ รับ "35" → ค่า "35"
+    ✓ รับ "35.00" → ค่า "35.00"
+    ✓ รับ "1.5" → ค่า "1.5"
+    ✓ รับ "34.99" → ค่า "34.99"
+    ✓ นอกช่วง "40" → error ช่วง (1 ms)
+    ✓ นอกช่วง "35.01" → error ช่วง
+    ✓ นอกช่วง "36" → error ช่วง
+    ✓ นอกช่วง "100" → error ช่วง
+    ✓ นอกช่วง "-1" → error ช่วง
+    ✓ นอกช่วง "-0.5" → error ช่วง
+    ✓ 3.001 → error รูปแบบทศนิยม (1 ms)
+    ✓ ไม่ใช่ตัวเลข "abc" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "-" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "3." → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข ".5" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "1e2" → error รูปแบบตัวเลข
+    ✓ ไม่ใช่ตัวเลข "3%" → error รูปแบบตัวเลข
+    ✓ ว่างขณะที่ตั้งอัตราแล้ว → error ต้องกรอก (ล้างค่าไม่ได้)
+  withdrawalSettingsSchema — ช่องว่าง
+    ✓ ยังไม่ตั้งทั้งคู่: กรอกเฉพาะค่าธรรมเนียม → ผ่าน (อัตราว่างได้)
+    ✓ ยังไม่ตั้งทั้งคู่: กรอกเฉพาะอัตรา → ผ่าน (ค่าธรรมเนียมว่างได้)
+    ✓ ว่างทั้งคู่ → error ต้องกรอกทั้งสองช่อง
+  settingsBody
+    ✓ ส่งเฉพาะช่องที่กรอกและต่างจากค่าปัจจุบัน (ช่องที่ไม่ส่ง = คงค่าเดิม — กฎ 43a)
+    ✓ ไม่มีช่องที่เปลี่ยน → null (ไม่ส่ง request)
+  th
+    ✓ ข้อความ error เป็นไทย (1 ms)
+Tests:       72 passed, 72 total
+
+== integration affiliate-withdrawal-request.spec.ts (ทีละไฟล์) ==
+      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร) (377 ms)
+      ✓ AC-421 profile ไม่ verified → payout_ready false, payee_missing ["verification"], POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (324 ms)
+      ✓ AC-421 ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400 (182 ms)
+      ✓ profile bank_code ถูกถอด (แก้ DB ตรง) → payee_missing ["bank_account"], destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (178 ms)
+      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (222 ms)
+      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid (260 ms)
+      ✓ Ann suspended → 403 ทั้ง GET และ POST (237 ms)
+      ✓ Ann pending → 403 ทั้ง GET และ POST (210 ms)
+      ✓ ไม่มี token / token customer → 401 (356 ms)
+      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS (291 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15","expected_wht_amount":"0"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (221 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10","expected_wht_amount":"0"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (217 ms)
+      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (222 ms)
+      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (217 ms)
+      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (201 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400 (195 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15","expected_wht_amount":"0"} → 400 (199 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","expected_wht_amount":"0","amount":"1"} → 400 (193 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15"} → 400 (188 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15","expected_wht_amount":"0"} → 400 (194 ms)
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (213 ms)
+      ✓ AC-32: POST /affiliate/me/payouts ยัง 404 (187 ms)
+      ✓ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id> (535 ms)
+      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (1368 ms)
+      ✓ ยอด 0 → amount "0", net_amount null (ไม่ติดลบ), maximum_net "700000" (ธนาคาร — XP-N14) (207 ms)
+      ✓ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (206 ms)
+      ✓ ยอด ฿530 → net_amount "515" + maximum_net "700000" (AC-378 เดิม; ธนาคาร — XP-N14) (190 ms)
+      ✓ entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE (225 ms)
+      ✓ POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at (210 ms)
+      ✓ reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null (224 ms)
+      ✓ ธนาคาร: maximum_net "700000"; สุทธิ 700,000 → POST 200 (242 ms)
+      ✓ ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout (223 ms)
+      ✓ profile ไม่พร้อม (bank_code ถูกถอด) → payout_ready false, maximum_net "700000"; POST 400 ไม่สร้าง payout (236 ms)
+      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน (215 ms)
+      ✓ withdrawable wht_rate "3" wht_amount "30" net "955"; POST → snapshot ภาษี + wht_payee ตรง profile; เปลี่ยนอัตราภายหลังไม่กระทบ; ไม่มี wht_payee ใน response ใด (267 ms)
+      ✓ admin ขอ wht_payee ผ่าน fields (ทุก route payout) → ไม่คืน wht_payee/tax_id; ขอ +wht_rate,+wht_amount ได้ (335 ms)
+      ✓ expected_wht_amount "29" → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED ไม่สร้าง payout (211 ms)
+      ✓ portal GET /affiliate/me/payouts มี wht_amount "30" ไม่มี wht_payee; admin ?fields=+wht_rate,+wht_amount ได้ snapshot ภาษี (203 ms)
+      ✓ ตั้งค่าธรรมเนียมแต่ยังไม่ตั้งอัตรา → enabled false และ POST 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (212 ms)
+      ✓ ยอด ฿500 อัตรา "35" ค่าธรรมเนียม "400" (สุทธิ ≤ 0) → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (209 ms)
+      ✓ ขอบ: ยอด ฿500 อัตรา "3" ค่าธรรมเนียม "485" (สุทธิ = 0 พอดี) → GET net_amount null, POST 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (196 ms)
+      ✓ ขอบ: ยอด ฿500 อัตรา "3" ค่าธรรมเนียม "484.99" (สุทธิ 0.01) → GET net_amount "0.01" (194 ms)
+      ✓ อนุมัติหลังเปลี่ยนอัตราเป็น 5 → body ที่ Xendit จำลองได้ destination_amount = 95500 สตางค์ (snapshot อัตรา 3 — กฎ 43d) (307 ms)
+      ✓ manual (verified) อัตรา "3" → draft wht_rate "3" wht_amount "30" net_amount = amount − wht + wht_payee; เปลี่ยนอัตราแล้ว mark-paid ยอดคงเดิม (262 ms)
+      ✓ manual ยอดทศนิยม 333.33 อัตรา "3" → ภาษี 9.99 (ปัดลง) สุทธิ 323.34 (207 ms)
+      ✓ manual ยังไม่ตั้งอัตรา → 400 AFFILIATE_WHT_RATE_REQUIRED ไม่มีแถว (207 ms)
+      ✓ draft manual ที่ไม่มี snapshot ภาษี (สร้างก่อน XP-N19) → mark-paid 400 AFFILIATE_WHT_RATE_REQUIRED, entry ไม่เปลี่ยน (193 ms)
+Tests:       47 passed, 47 total
+
+== storefront unit (pnpm --filter storefront test:unit) ==
+ Test Files  243 passed (243)
+      Tests  3489 passed (3489)
+ ✓ src/xp-9-portal-withdraw.test.ts > requestAffiliateWithdrawal (กฎ 5) > POST /affiliate/me/withdrawals ด้วย expected_amount/expected_fee/expected_wht_amount ตรงตัว (string) → success 0ms
+ ✓ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > ภาษีหัก ณ ที่จ่าย (กฎ 43f) > การ์ด: แถวภาษีมี 3% และ ฿30 อยู่ระหว่างยอดถอนกับค่าธรรมเนียม; ยอดสุทธิจาก API 1ms
+ ✓ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > ภาษีหัก ณ ที่จ่าย (กฎ 43f) > dialog: แถวภาษีเดียวกัน → ยืนยันส่ง expected_wht_amount ที่แสดง 5ms
+ ✓ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > ภาษีหัก ณ ที่จ่าย (กฎ 43f) > อัตรา 0 → แถวภาษี 0% ฿0 (ยังแสดง) 1ms
+ ✓ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > ภาษีหัก ณ ที่จ่าย (กฎ 43f) > มี notice → แสดงเฉพาะยอดถอนได้ ไม่มีแถวภาษี 1ms
+ ✓ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > ไม่เหลือยอดให้โอน (net_amount null, amount ≥ ขั้นต่ำ) > reason no_net (ไม่ใช่ below_minimum); ยอด < ขั้นต่ำ + net null ยังเป็น below_minimum 0ms
+ ✓ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > ไม่เหลือยอดให้โอน (net_amount null, amount ≥ ขั้นต่ำ) > การ์ด: notice ไทย testid แยก, ไม่มีปุ่ม, แสดงเฉพาะยอดถอนได้ (ไม่มีภาษี/ค่าธรรมเนียม/ยอดติดลบ) 1ms
+ ✓ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > ไม่เหลือยอดให้โอน (net_amount null, amount ≥ ขั้นต่ำ) > dialog เปิดค้างแล้ว refresh ได้ net null → notice no_net ใน dialog + ปุ่มยืนยันปิด; error below_minimum จาก POST ไม่ซ้อน 7ms
+      Tests  69 passed (69)
+
+== e2e xp-8a / xp-8b / xp-9 (ทั้งไฟล์) ==
+[1/16] [chromium] › e2e/xp-8a-payout-settings.spec.ts:19:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n
+[2/16] [chromium] › e2e/xp-8a-payout-settings.spec.ts:132:5 › AC-440: ตั้งอัตราหักภาษี — 40 ไม่ส่ง (error ใต้ช่อง), 3 บันทึกแล้ว reload เห็น 3
+[3/16] [chromium] › e2e/xp-8b-payout-approve.spec.ts:163:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload
+[4/16] [chromium] › e2e/xp-8b-payout-approve.spec.ts:265:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request
+[5/16] [chromium] › e2e/xp-8b-payout-approve.spec.ts:302:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested
+[6/16] [chromium] › e2e/xp-8b-payout-approve.spec.ts:352:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested
+[7/16] [chromium] › e2e/xp-8b-payout-approve.spec.ts:400:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+[8/16] [chromium] › e2e/xp-8b-payout-approve.spec.ts:400:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+[9/16] [chromium] › e2e/xp-8b-payout-approve.spec.ts:484:5 › AC-440: บรรทัดย่อยภาษีใต้ยอดในตาราง Payouts + prompt Approve/Mark paid แสดงภาษีและยอดสุทธิ; ตารางไม่ล้นที่ 1280
+[10/16] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:177:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+[11/16] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:271:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง
+[12/16] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:361:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม
+[13/16] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:396:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี
+[14/16] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:421:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ
+[15/16] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:506:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount
+[16/16] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:575:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ
+  16 passed (35.3s)
+
+== e2e อื่นที่อ้างหน้าที่แก้ (ก่อน merge N19 head ล่าสุด; rate 0) ==
+  1 failed
+    [chromium] › e2e/kyc-6c-payee-profile.spec.ts:144:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → ล็อกระหว่างมีคำขอถอน 
+  92 passed (3.7m)
+หมายเหตุ: kyc-6c-payee-profile ล้มเพราะ POST /affiliate/me/withdrawals ตรงผ่าน API ไม่ส่ง expected_wht_amount (ผลของ XP-N19 — ไม่อยู่ในรายการ XP-N23)
+
+== lint/typecheck ==
+pnpm lint: exit 0 (warning เดิมของ storefront 25 รายการ, 0 error)
+pnpm --filter backend typecheck / storefront typecheck: exit 0
+
+== แก้ตาม review #943 (2026-12-21) — DB medusa_xpn20b, Redis db 11, ports เดิม, rate 0 ผ่าน admin API ก่อนรัน ==
+-- storefront unit (pnpm --filter storefront test:unit) --
+ Test Files  243 passed (243)
+      Tests  3492 passed (3492)
+ ✓ src/xp-9-portal-withdraw.test.ts > หน้า Payouts (review #857 nit) > ภาษีในแถว payout (กฎ 43f) > xendit ฿1,000 ภาษี ฿30 ค่าธรรมเนียม ฿15 → แถวมีภาษี/ค่าธรรมเนียม/เข้าบัญชี ที่บวกลบตรง (1000 − 30 − 15 = 955) 11ms
+ ✓ src/xp-9-portal-withdraw.test.ts > หน้า Payouts (review #857 nit) > ภาษีในแถว payout (กฎ 43f) > manual ฿1,000 ภาษี ฿30 → แถวมีภาษี + เข้าบัญชี ฿970 ไม่มีค่าธรรมเนียม 2ms
+ ✓ src/xp-9-portal-withdraw.test.ts > หน้า Payouts (review #857 nit) > ภาษีในแถว payout (กฎ 43f) > แถวก่อน XP-N19 (wht_amount null): xendit คง fee/net เดิมไม่มีภาษี; manual ไม่มีบรรทัดย่อย 2ms
+      Tests  18 passed (18)
+-- admin unit (src/admin) --
+Tests: 1126 passed, 1126 total
+-- e2e (workers=1): xp-8a, xp-8b, xp-9, affiliate-portal-pages, affiliate-portal-polish, affiliate-admin-payouts, affiliate-admin-payout-create, admin-row-menu-escape --
+[1/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:69:5 › AC-38: e-voucher partners — Escape ครั้งเดียวปิดเมนูต่อแถว
+[2/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:93:5 › AC-38: e-voucher codes — Escape ครั้งเดียวปิดเมนูต่อแถว
+[3/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:103:5 › AC-38: affiliate programs — Escape ครั้งเดียวปิดเมนูต่อแถว
+[4/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:130:5 › AC-38: affiliate affiliates — Escape ครั้งเดียวปิดเมนูต่อแถว
+[5/26] [chromium] › e2e/admin-row-menu-escape.spec.ts:145:5 › AC-38: affiliate payouts — Escape ครั้งเดียวปิดเมนูต่อแถว
+[6/26] [chromium] › e2e/affiliate-admin-payout-create.spec.ts:58:5 › AC-44: ฟอร์มสร้าง payout ค่าเริ่มต้นเดือนก่อน, dblclick ยิง POST ครั้งเดียว, ไม่มี entry → toast, mark paid พร้อม/ไม่พร้อม reference
+[7/26] [chromium] › e2e/affiliate-admin-payouts.spec.ts:30:5 › AC-26: เฉพาะ payout draft มีปุ่มยกเลิก, ยกเลิกกล่องยืนยันไม่ยิง request, ยืนยันแล้วยิง DELETE ครั้งเดียว
+[8/26] [chromium] › e2e/affiliate-portal-pages.spec.ts:69:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile
+[9/26] [chromium] › e2e/affiliate-portal-pages.spec.ts:175:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้
+[10/26] [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย −
+[11/26] [chromium] › e2e/xp-8a-payout-settings.spec.ts:19:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n
+[12/26] [chromium] › e2e/xp-8a-payout-settings.spec.ts:132:5 › AC-440: ตั้งอัตราหักภาษี — 40 ไม่ส่ง (error ใต้ช่อง), 3 บันทึกแล้ว reload เห็น 3
+[13/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:163:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload
+[14/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:265:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request
+[15/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:302:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested
+[16/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:352:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested
+[17/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:400:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+[18/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:400:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title
+[19/26] [chromium] › e2e/xp-8b-payout-approve.spec.ts:484:5 › AC-440: บรรทัดย่อยภาษีใต้ยอดในตาราง Payouts + prompt Approve/Mark paid แสดงภาษีและยอดสุทธิ; ตารางไม่ล้นที่ 1280
+[20/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:177:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+[21/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:271:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง
+[22/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:361:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม
+[23/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:396:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี
+[24/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:421:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ
+[25/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:506:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount
+[26/26] [chromium] › e2e/xp-9-portal-withdraw.spec.ts:588:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ
+  26 passed (1.8m)
+-- lint/typecheck: storefront lint 0 error, backend lint 0, storefront typecheck 0, admin tsc 0 --

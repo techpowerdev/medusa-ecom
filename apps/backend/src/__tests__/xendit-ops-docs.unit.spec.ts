@@ -802,3 +802,15 @@ describe("AC-447 เพดาน body ของ storefront: หน้าที�
     }
   })
 })
+
+// XP-N19 (spec 12 AC-439, กฎ 43g): go-live checklist มีข้อตั้งอัตราหักภาษี ณ ที่จ่าย — check:go-live ตรวจว่าตั้งแล้ว
+describe("AC-439 Go-live checklist อัตราหักภาษี ณ ที่จ่าย (กฎ 43g)", () => {
+  const items = section(doc, "Go-live checklist").split(/\r?\n(?=\d+\. )/)
+
+  it("มีข้อตั้งอัตราหักภาษี ณ ที่จ่ายตามที่นักบัญชียืนยัน + ชี้ check:go-live และหน้า admin", () => {
+    const item = items.find((i) => i.includes("ตั้งอัตราหักภาษี ณ ที่จ่ายตามที่นักบัญชียืนยัน")) ?? ""
+    for (const word of ["`withdrawal_wht_rate`", "`check:go-live`", "นักบัญชี", "0–35"]) {
+      expect(item).toContain(word)
+    }
+  })
+})

@@ -72,6 +72,8 @@ export const PostAffiliateWithdrawalSchema = z
   .object({
     expected_amount: z.string().regex(MONEY_STRING),
     expected_fee: z.string().regex(MONEY_STRING),
+    // spec 12 กฎ 43d (XP-N19): ภาษีหัก ณ ที่จ่ายที่แสดง — บังคับ
+    expected_wht_amount: z.string().regex(MONEY_STRING),
   })
   .strict()
 export type PostAffiliateWithdrawalSchemaType = z.infer<typeof PostAffiliateWithdrawalSchema>

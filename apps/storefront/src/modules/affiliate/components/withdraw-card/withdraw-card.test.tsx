@@ -28,6 +28,7 @@ import WithdrawCard from "./index"
 import {
   decimalLessThan,
   destinationText,
+  errorDuplicatesNotice,
   formatMoney,
   payoutFailureMessage,
   payoutStatusLabel,
@@ -64,6 +65,8 @@ const quote = (over: Partial<PortalWithdrawable> = {}): PortalWithdrawable => ({
   enabled: true,
   amount: "530",
   fee: "15",
+  wht_rate: "0",
+  wht_amount: "0",
   net_amount: "515",
   currency_code: "thb",
   minimum: "500",
@@ -252,7 +255,7 @@ describe("dialog ยืนยัน (กฎ 5, 6)", () => {
     click("affiliate-withdraw-submit")
     click("affiliate-withdraw-submit")
     expect(requestAffiliateWithdrawal).toHaveBeenCalledTimes(1)
-    expect(requestAffiliateWithdrawal).toHaveBeenCalledWith({ expected_amount: "530", expected_fee: "15" })
+    expect(requestAffiliateWithdrawal).toHaveBeenCalledWith({ expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" })
     expect((byTestId("affiliate-withdraw-submit") as HTMLButtonElement).disabled).toBe(true)
 
     await act(async () => resolve({ state: "success" }))
@@ -380,6 +383,7 @@ describe("สถานะ payout ในแถว (กฎ 14)", () => {
     method: "xendit",
     fee: 15,
     net_amount: 515,
+    wht_amount: 0,
     failure_code: null,
     requested_at: "2026-12-19T00:00:00Z",
     ...over,
@@ -408,5 +412,95 @@ describe("สถานะ payout ในแถว (กฎ 14)", () => {
       "โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้"
     )
     expect(payoutFailureMessage(row({ status: "paid" }))).toBeNull()
+  })
+})
+
+// XP-N20 (spec 12 กฎ 43f, AC-440): แถว "ภาษีหัก ณ ที่จ่าย <rate>%" ระหว่างยอดถอนกับค่าธรรมเนียม — ค่าจาก API ตรงตัว (ไม่คำนวณใน storefront)
+describe("ภาษีหัก ณ ที่จ่าย (กฎ 43f)", () => {
+  const taxed = () => quote({ amount: "1000", wht_rate: "3", wht_amount: "30", net_amount: "955" })
+  const order = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll("[data-testid]"))
+      .map((el) => el.getAttribute("data-testid")!)
+      .filter((id) => /-(amount|wht|fee|net)$/.test(id) && !id.endsWith("-wht-amount"))
+
+  it("การ์ด: แถวภาษีมี 3% และ ฿30 อยู่ระหว่างยอดถอนกับค่าธรรมเนียม; ยอดสุทธิจาก API", () => {
+    render(taxed())
+    const row = byTestId("affiliate-withdraw-wht")!
+    expect(row.textContent).toContain("ภาษีหัก ณ ที่จ่าย 3%")
+    expect(row.textContent).toContain("฿30")
+    expect(order(byTestId("affiliate-withdraw-card")!)).toEqual([
+      "affiliate-withdraw-amount",
+      "affiliate-withdraw-wht",
+      "affiliate-withdraw-fee",
+      "affiliate-withdraw-net",
+    ])
+    expect(text("affiliate-withdraw-net")).toBe("฿955")
+  })
+
+  it("dialog: แถวภาษีเดียวกัน → ยืนยันส่ง expected_wht_amount ที่แสดง", () => {
+    requestAffiliateWithdrawal.mockReturnValue(new Promise(() => undefined))
+    render(taxed())
+    click("affiliate-withdraw-button")
+    const dialog = byTestId("affiliate-withdraw-confirm")!
+    const row = dialog.querySelector('[data-testid="affiliate-withdraw-confirm-wht"]')!
+    expect(row.textContent).toContain("3%")
+    expect(row.textContent).toContain("฿30")
+    expect(order(dialog)).toEqual([
+      "affiliate-withdraw-confirm-amount",
+      "affiliate-withdraw-confirm-wht",
+      "affiliate-withdraw-confirm-fee",
+      "affiliate-withdraw-confirm-net",
+    ])
+    click("affiliate-withdraw-submit")
+    expect(requestAffiliateWithdrawal).toHaveBeenCalledWith({ expected_amount: "1000", expected_fee: "15", expected_wht_amount: "30" })
+  })
+
+  it("อัตรา 0 → แถวภาษี 0% ฿0 (ยังแสดง)", () => {
+    render(quote())
+    expect(byTestId("affiliate-withdraw-wht")?.textContent).toContain("0%")
+  })
+
+  it("มี notice → แสดงเฉพาะยอดถอนได้ ไม่มีแถวภาษี", () => {
+    render(quote({ amount: "499.99", wht_rate: "3", wht_amount: "14.99", net_amount: "470" }))
+    expect(byTestId("affiliate-withdraw-notice")).not.toBeNull()
+    expect(byTestId("affiliate-withdraw-wht")).toBeNull()
+  })
+})
+
+// XP-N20 (owner 2026-12-21, กฎ 43c/43f): ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → API คืน net_amount null → ถอนไม่ได้
+// ไม่แสดงยอดติดลบ, ไม่มีปุ่มถอน และมีเหตุผลไทย (testid แยก `affiliate-withdraw-no-net` + data-reason "no_net")
+describe("ไม่เหลือยอดให้โอน (net_amount null, amount ≥ ขั้นต่ำ)", () => {
+  const noNet = () => quote({ amount: "500", fee: "400", wht_rate: "35", wht_amount: "175", net_amount: null })
+  const NO_NET_MESSAGE = "หลังหักภาษี ณ ที่จ่ายและค่าธรรมเนียมแล้วไม่เหลือยอดให้โอน"
+
+  it("reason no_net (ไม่ใช่ below_minimum); ยอด < ขั้นต่ำ + net null ยังเป็น below_minimum", () => {
+    expect(withdrawNoticeReason(noNet())).toBe("no_net")
+    expect(withdrawNoticeReason(quote({ amount: "10", net_amount: null }))).toBe("below_minimum")
+    // ลำดับเดิม: คำขอค้าง/ข้อมูลรับเงินมาก่อน
+    expect(withdrawNoticeReason({ ...noNet(), open_payout_id: "affpay_1" })).toBe("in_progress")
+  })
+
+  it("การ์ด: notice ไทย testid แยก, ไม่มีปุ่ม, แสดงเฉพาะยอดถอนได้ (ไม่มีภาษี/ค่าธรรมเนียม/ยอดติดลบ)", () => {
+    render(noNet())
+    expect(byTestId("affiliate-withdraw-notice")?.dataset.reason).toBe("no_net")
+    expect(text("affiliate-withdraw-no-net")).toBe(NO_NET_MESSAGE)
+    expect(byTestId("affiliate-withdraw-button")).toBeNull()
+    expect(text("affiliate-withdraw-amount")).toBe("฿500")
+    for (const id of ["affiliate-withdraw-wht", "affiliate-withdraw-fee", "affiliate-withdraw-net"]) expect(byTestId(id)).toBeNull()
+    expect(byTestId("affiliate-withdraw-card")?.textContent).not.toMatch(/-฿|฿-|–/)
+    expect(byTestId("affiliate-withdraw-payee-link")).toBeNull()
+  })
+
+  it("dialog เปิดค้างแล้ว refresh ได้ net null → notice no_net ใน dialog + ปุ่มยืนยันปิด; error below_minimum จาก POST ไม่ซ้อน", async () => {
+    requestAffiliateWithdrawal.mockResolvedValue({ state: "error", reason: "below_minimum" })
+    render(quote())
+    click("affiliate-withdraw-button")
+    await act(async () => click("affiliate-withdraw-submit"))
+    render(noNet())
+    expect(byTestId("affiliate-withdraw-confirm-notice")?.dataset.reason).toBe("no_net")
+    expect(text("affiliate-withdraw-confirm-no-net")).toBe(NO_NET_MESSAGE)
+    expect((byTestId("affiliate-withdraw-submit") as HTMLButtonElement).disabled).toBe(true)
+    expect(byTestId("affiliate-withdraw-error")).toBeNull()
+    expect(errorDuplicatesNotice("below_minimum", "no_net")).toBe(true)
   })
 })

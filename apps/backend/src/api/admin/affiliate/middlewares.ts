@@ -91,6 +91,12 @@ const PAYOUT_FIELDS = [
   "updated_at",
 ]
 
+/**
+ * spec 12 กฎ 43e, 44 (XP-N19 — review #941): `wht_payee` (ชื่อ/tax_id/ที่อยู่) ใช้เฉพาะ export — `allowed` ของ Medusa ตัด field นอกรายการทิ้ง
+ * ทุก route payout ของ admin; `wht_rate`/`wht_amount` ขอเพิ่มได้ด้วย `fields=+wht_rate,+wht_amount` (XP-N20)
+ */
+const PAYOUT_ALLOWED_FIELDS = [...PAYOUT_FIELDS, "wht_rate", "wht_amount"]
+
 // AF-29 (spec 05 กฎ 54a): scope.product_ids ไม่จำกัดจำนวน — 10,000 id ≈ 340 KB เกินค่าเริ่มต้น 100kb ของ body-parser
 const PROGRAM_BODY_LIMIT = "2mb"
 
@@ -158,37 +164,37 @@ export const adminAffiliateMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
     matcher: "/admin/affiliate/payouts",
-    middlewares: [...list(AdminListPayouts, PAYOUT_FIELDS)],
+    middlewares: [...list(AdminListPayouts, PAYOUT_FIELDS, PAYOUT_ALLOWED_FIELDS)],
   },
   {
     method: ["POST"],
     matcher: "/admin/affiliate/payouts",
-    middlewares: [validateAndTransformBody(AdminCreatePayout), retrieve(PAYOUT_FIELDS)],
+    middlewares: [validateAndTransformBody(AdminCreatePayout), retrieve(PAYOUT_FIELDS, PAYOUT_ALLOWED_FIELDS)],
   },
   {
     method: ["GET"],
     matcher: "/admin/affiliate/payouts/:id",
-    middlewares: [retrieve(PAYOUT_FIELDS)],
+    middlewares: [retrieve(PAYOUT_FIELDS, PAYOUT_ALLOWED_FIELDS)],
   },
   {
     method: ["POST"],
     matcher: "/admin/affiliate/payouts/:id/mark-paid",
-    middlewares: [validateAndTransformBody(AdminMarkPayoutPaid), retrieve(PAYOUT_FIELDS)],
+    middlewares: [validateAndTransformBody(AdminMarkPayoutPaid), retrieve(PAYOUT_FIELDS, PAYOUT_ALLOWED_FIELDS)],
   },
   {
     method: ["POST"],
     matcher: "/admin/affiliate/payouts/:id/approve",
-    middlewares: [validateAndTransformBody(AdminApprovePayout), retrieve(PAYOUT_FIELDS)],
+    middlewares: [validateAndTransformBody(AdminApprovePayout), retrieve(PAYOUT_FIELDS, PAYOUT_ALLOWED_FIELDS)],
   },
   {
     method: ["POST"],
     matcher: "/admin/affiliate/payouts/:id/reject",
-    middlewares: [validateAndTransformBody(AdminRejectPayout), retrieve(PAYOUT_FIELDS)],
+    middlewares: [validateAndTransformBody(AdminRejectPayout), retrieve(PAYOUT_FIELDS, PAYOUT_ALLOWED_FIELDS)],
   },
   {
     method: ["POST"],
     matcher: "/admin/affiliate/payouts/:id/resolve",
-    middlewares: [validateAndTransformBody(AdminResolvePayout), retrieve(PAYOUT_FIELDS)],
+    middlewares: [validateAndTransformBody(AdminResolvePayout), retrieve(PAYOUT_FIELDS, PAYOUT_ALLOWED_FIELDS)],
   },
   {
     method: ["POST"],

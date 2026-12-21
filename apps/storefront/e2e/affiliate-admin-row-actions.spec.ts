@@ -4,6 +4,7 @@ import crypto from "node:crypto"
 import { ADMIN_UI_OPTIONS, closeRowMenu, loginAdmin, rowAction } from "./support/admin"
 import { affiliateRegisterBody, createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
 import { createVerifiedPayee } from "./support/affiliate-payee"
+import { setWithdrawalSettings } from "./support/affiliate-settings"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -123,6 +124,8 @@ test("AC-13: Cancel ของ payout กำลังส่ง → เปิด�
 }) => {
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
+  // XP-N23 (spec 12 กฎ 43a): payout manual ต้องตั้งอัตราหักภาษี ณ ที่จ่ายก่อน — "0" = ยอดเท่าเดิม
+  await setWithdrawalSettings(request, admin)
   const ann = await createActiveAffiliate(request, admin, { prefix: "e2e-adm8b-ann" })
   // spec 13 กฎ 25 (KYC-12b): payout manual ต้องมี payee profile ครบ + verified
   await createVerifiedPayee(request, ann)

@@ -74,6 +74,9 @@ export type Payout = {
   method?: PayoutMethod
   fee?: number | string | null
   net_amount?: number | string | null
+  /** XP-N20 (spec 12 กฎ 43f): snapshot ภาษีหัก ณ ที่จ่าย — มีเมื่อขอ `fields=+wht_rate,+wht_amount` (PAYOUTS_TABLE_FIELDS); payout ก่อน XP-N19 = null */
+  wht_rate?: number | string | null
+  wht_amount?: number | string | null
   /** กฎ 17: admin API คืนแบบ mask เท่านั้น — snapshot ตอนอนุมัติครั้งแรก (null ก่อนอนุมัติ) */
   destination?: MaskedPayoutDestination | null
   failure_code?: string | null
@@ -189,11 +192,12 @@ export const listAffiliateNames = (query: { id: string[]; limit: number; offset:
   )
 
 // XP-8a (spec 12 กฎ 22): ค่าธรรมเนียมถอน — string ทศนิยม หรือ null = ยังไม่ตั้ง (ปิดการถอน)
-export type AffiliateSettings = { withdrawal_fee: string | null }
+/** XP-N20 (spec 12 กฎ 43a): null = ยังไม่ตั้ง */
+export type AffiliateSettings = { withdrawal_fee: string | null; withdrawal_wht_rate: string | null }
 
 export const getAffiliateSettings = () => sdk.client.fetch<AffiliateSettings>("/admin/affiliate/settings")
 
-export const updateAffiliateSettings = (body: { withdrawal_fee: string }) =>
+export const updateAffiliateSettings = (body: Partial<Record<keyof AffiliateSettings, string>>) =>
   sdk.client.fetch<AffiliateSettings>("/admin/affiliate/settings", { method: "POST", body })
 
 // spec 13 KYC-7a (AC-424, กฎ 13): ข้อมูลผู้รับเงินสำหรับ drawer "Payee profile" (อ่านอย่างเดียว) — เลขบัญชีเต็ม (ทาง manual), เลขผู้เสียภาษี 4 ตัวท้าย

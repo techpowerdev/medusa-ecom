@@ -5,6 +5,7 @@ import seedThailand from "../../src/scripts/seed"
 import checkGoLive, { goLiveFailures } from "../../src/scripts/check-go-live"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { storeHeadersFor } from "../helpers/customer"
+import { updateAffiliateSettingsWorkflow } from "../../src/workflows/affiliate/affiliate-settings"
 
 // AC-13: ไม่มี secret ในไฟล์นี้ ("" กัน loadEnv เอาค่าจาก .env มาทับ) — ตั้งก่อน runner โหลด config
 process.env.AFFILIATE_TOKEN_SECRET = ""
@@ -42,6 +43,13 @@ medusaIntegrationTestRunner({
       process.env.SEED_ADMIN_EMAIL = "ops7-admin@example.com"
       delete process.env.SEED_ADMIN_PASSWORD
       await seedWith({ NODE_ENV: "production", ALLOW_TEST_PROVIDERS: "" })
+    })
+
+    // XP-N19 (spec 12 กฎ 43g): check:go-live FAIL จนกว่าจะตั้งอัตราหักภาษี — เคสเดิมตั้งไว้ให้ผ่านข้อนั้น
+    beforeEach(async () => {
+      await updateAffiliateSettingsWorkflow(getContainer()).run({
+        input: { withdrawal_wht_rate: "3", updated_by: "prod-guards" },
+      })
     })
 
     afterEach(() => {
@@ -93,6 +101,13 @@ medusaIntegrationTestRunner({
       expect(await goLiveFailures(getContainer(), { NODE_ENV: "production", ...S3_ENV })).toEqual([
         expect.stringContaining("STRIPE_API_KEY"),
       ])
+    })
+
+    it("XP-N19 (AC-439) check:go-live fails until withdrawal_wht_rate is set", async () => {
+      await getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION).raw(
+        "UPDATE affiliate_setting SET withdrawal_wht_rate = NULL, raw_withdrawal_wht_rate = NULL"
+      )
+      expect(await goLiveFailures(getContainer(), GO_LIVE_ENV)).toEqual([expect.stringContaining("withdrawal_wht_rate")])
     })
 
     it("KYC-4c (AC-420) check:go-live fails in production without S3_BUCKET (file-local)", async () => {

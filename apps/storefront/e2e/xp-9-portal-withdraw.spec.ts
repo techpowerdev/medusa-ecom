@@ -2,9 +2,10 @@ import { APIRequestContext, Locator, Page } from "@playwright/test"
 import crypto from "node:crypto"
 import { Client } from "pg"
 
-import { formatMoney, WITHDRAW_ERROR_MESSAGES } from "../src/modules/affiliate/components/withdraw-card/messages"
+import { formatMoney, NO_NET_MESSAGE, WITHDRAW_ERROR_MESSAGES } from "../src/modules/affiliate/components/withdraw-card/messages"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
 import { createVerifiedPayee } from "./support/affiliate-payee"
+import { setWithdrawalSettings } from "./support/affiliate-settings"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/medusa"
 import { isServerAction } from "./support/server-action"
@@ -22,12 +23,9 @@ test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-9" }, view
 const DAY = 24 * 60 * 60 * 1000
 const BANK_ACCOUNT = "1234567890"
 
-/** ค่าธรรมเนียม 15 (ค่าเดียวกับ XP-8a — ตั้งซ้ำได้) */
+/** ค่าธรรมเนียม 15 (ค่าเดียวกับ XP-8a — ตั้งซ้ำได้) + อัตราหักภาษี "0" (XP-N23 — ไม่ตั้งอัตรา = ถอนไม่ได้, spec 12 กฎ 43a) */
 async function setFee(request: APIRequestContext, admin: Headers) {
-  await ok(
-    await request.post(`${BACKEND_URL}/admin/affiliate/settings`, { headers: admin, data: { withdrawal_fee: "15" } }),
-    "ตั้งค่าธรรมเนียม"
-  )
+  await setWithdrawalSettings(request, admin, { withdrawal_fee: "15" })
 }
 
 async function createProgram(request: APIRequestContext, admin: Headers) {
@@ -230,8 +228,8 @@ test("AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แส�
     await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿0")
     await expect(card.getByTestId("affiliate-withdraw-net")).toHaveCount(0)
     expect(actions).toHaveLength(1)
-    // ส่ง string ที่แสดงกลับตรงตัว (กฎ 5)
-    expect(JSON.parse(actions[0])).toEqual([{ expected_amount: "530", expected_fee: "15" }])
+    // ส่ง string ที่แสดงกลับตรงตัว (กฎ 5); XP-N20 (กฎ 43d): + ภาษีที่แสดง — อัตราของร้านตั้งเป็น "0" (helper ของ XP-N23)
+    expect(JSON.parse(actions[0])).toEqual([{ expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" }])
     await expectThai(page, ["affiliate-withdraw-notice", "affiliate-payout-status"])
     await noHorizontalOverflow(page)
     // qa #857: ป้ายสถานะและหัว "วันที่จ่าย" อยู่บรรทัดเดียว (ไม่ตัดกลางคำ) และข้อความไม่ถูกตัดหาย
@@ -481,4 +479,146 @@ test.describe("XP-N9 dialog ถอนเมื่อถอนไม่ได้�
       await expect(page.getByTestId("affiliate-payout-row")).toHaveCount(0)
     })
   })
+})
+
+/** XP-N20: อัตราหักภาษีเดิม (คืนค่าหลัง test — ค่า global ของร้าน) */
+const whtRateBefore = () =>
+  db(async (c) => {
+    const { rows } = await c.query(
+      `select withdrawal_wht_rate::text, raw_withdrawal_wht_rate from affiliate_setting where scope = 'global' and deleted_at is null`
+    )
+    return rows[0] as { withdrawal_wht_rate: string | null; raw_withdrawal_wht_rate: unknown } | undefined
+  })
+
+const restoreWhtRate = (before: Awaited<ReturnType<typeof whtRateBefore>>) =>
+  db((c) =>
+    c.query(
+      `update affiliate_setting set withdrawal_wht_rate = $1::numeric, raw_withdrawal_wht_rate = $2, updated_at = now()
+         where scope = 'global' and deleted_at is null`,
+      [before?.withdrawal_wht_rate ?? null, before?.raw_withdrawal_wht_rate == null ? null : JSON.stringify(before.raw_withdrawal_wht_rate)]
+    )
+  )
+
+// XP-N20 (spec 12 กฎ 43f, AC-440): การ์ดและ dialog มีแถว "ภาษีหัก ณ ที่จ่าย 3%" ระหว่างยอดถอนกับค่าธรรมเนียม — ยอดภาษี/ยอดสุทธิจาก API
+// (ยอด ฿1,000 อัตรา 3% → ภาษี ฿30, ค่าธรรมเนียม ฿15 → สุทธิ ฿955 ตาม GET /affiliate/me/withdrawable — storefront ไม่คำนวณ)
+test("AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount", async ({
+  page,
+  request,
+  step,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  const admin = await adminHeaders(request)
+  const before = await whtRateBefore()
+  await ok(
+    await request.post(`${BACKEND_URL}/admin/affiliate/settings`, {
+      headers: admin,
+      data: { withdrawal_fee: "15", withdrawal_wht_rate: "3" },
+    }),
+    "ตั้งค่าธรรมเนียมและอัตราหักภาษี"
+  )
+  try {
+    const programId = await createProgram(request, admin)
+    const ann = await affiliateWithBalance(request, admin, programId, ["1000"])
+    const card = page.getByTestId("affiliate-withdraw-card")
+    const dialog = page.getByTestId("affiliate-withdraw-confirm")
+
+    await step("การ์ด (375): ยอด ฿1,000 → แถวภาษี 3% ฿30 → ค่าธรรมเนียม ฿15 → ยอดเข้าบัญชี ฿955", async () => {
+      await login(page, ann)
+      await page.goto(`/${CC}/affiliate/payouts`)
+      const wht = card.getByTestId("affiliate-withdraw-wht")
+      await expect(wht).toContainText("3%")
+      await expect(wht.getByTestId("affiliate-withdraw-wht-amount")).toHaveText("฿30")
+      await expect(wht).toHaveText(THAI)
+      await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿1,000")
+      await expect(card.getByTestId("affiliate-withdraw-fee")).toHaveText("฿15")
+      await expect(card.getByTestId("affiliate-withdraw-net")).toHaveText("฿955")
+      const order = await card.evaluate((el) =>
+        Array.from(el.querySelectorAll("[data-testid]"))
+          .map((n) => n.getAttribute("data-testid")!)
+          .filter((id) => /^affiliate-withdraw-(amount|wht|fee|net)$/.test(id))
+      )
+      expect(order).toEqual(["affiliate-withdraw-amount", "affiliate-withdraw-wht", "affiliate-withdraw-fee", "affiliate-withdraw-net"])
+      await noHorizontalOverflow(page)
+      await evidence("10-withdraw-card-wht-375")
+    })
+
+    await step("dialog ยืนยัน: แถวภาษี 3% ฿30 และยอดเข้าบัญชี ฿955 → ยืนยัน → ส่ง expected_wht_amount \"30\" ครั้งเดียว", async () => {
+      const actions: string[] = []
+      page.on("request", (req) => {
+        if (isWithdrawAction(req)) actions.push(req.postData() ?? "")
+      })
+      await card.getByTestId("affiliate-withdraw-button").click()
+      await expect(dialog).toBeVisible()
+      const wht = dialog.getByTestId("affiliate-withdraw-confirm-wht")
+      await expect(wht).toContainText("3%")
+      await expect(wht).toContainText("฿30")
+      await expect(dialog.getByTestId("affiliate-withdraw-confirm-net")).toHaveText("฿955")
+      await noHorizontalOverflow(page)
+      await animationsDone(page)
+      await evidence("11-withdraw-confirm-wht-375")
+      await dialog.getByTestId("affiliate-withdraw-submit").click()
+      await expect(dialog).toBeHidden({ timeout: 30_000 })
+      expect(actions).toHaveLength(1)
+      expect(JSON.parse(actions[0])).toEqual([{ expected_amount: "1000", expected_fee: "15", expected_wht_amount: "30" }])
+      await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "in_progress")
+    })
+
+    await step("แถว payout ใหม่ (review #943): ภาษี ฿30 · ค่าธรรมเนียม ฿15 · เข้าบัญชี ฿955 — บวกลบตรงตามสูตร 1000 − 1000×3% − 15", async () => {
+      const [amount, rate, fee] = [1000, 3, 15]
+      const wht = Math.floor(amount * rate) / 100
+      const row = page.getByTestId("affiliate-payout-row")
+      await expect(row).toHaveCount(1)
+      await expect(row.getByTestId("affiliate-payout-wht")).toHaveText(`฿${wht}`)
+      await expect(row.getByTestId("affiliate-payout-fee")).toHaveText(`฿${fee}`)
+      await expect(row.getByTestId("affiliate-payout-net")).toHaveText(`฿${amount - wht - fee}`)
+      await expect(row).toContainText("ภาษีหัก ณ ที่จ่าย")
+      await noHorizontalOverflow(page)
+      await evidence("13-payout-row-wht-375")
+    })
+  } finally {
+    await restoreWhtRate(before)
+  }
+})
+
+// XP-N20 (owner 2026-12-21, กฎ 43c/43f): ยอด ฿500 (ถึงขั้นต่ำ) อัตรา 35% (ภาษี ฿175) ค่าธรรมเนียม ฿400 → สุทธิ ≤ 0 → API คืน net_amount null
+// → การ์ดไม่แสดงยอดติดลบ ไม่มีปุ่มถอน และมีเหตุผลไทย (testid แยก)
+test("AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ", async ({
+  page,
+  request,
+  step,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  const admin = await adminHeaders(request)
+  const before = await whtRateBefore()
+  await ok(
+    await request.post(`${BACKEND_URL}/admin/affiliate/settings`, {
+      headers: admin,
+      data: { withdrawal_fee: "400", withdrawal_wht_rate: "35" },
+    }),
+    "ตั้งค่าธรรมเนียม 400 และอัตรา 35"
+  )
+  try {
+    const programId = await createProgram(request, admin)
+    const ann = await affiliateWithBalance(request, admin, programId, ["500"])
+    const card = page.getByTestId("affiliate-withdraw-card")
+
+    await step("การ์ด (375): notice no_net ข้อความไทย, ไม่มีปุ่มถอน, แสดงเฉพาะยอด ฿500", async () => {
+      await login(page, ann)
+      await page.goto(`/${CC}/affiliate/payouts`)
+      await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "no_net")
+      await expect(card.getByTestId("affiliate-withdraw-no-net")).toHaveText(NO_NET_MESSAGE)
+      await expect(card.getByTestId("affiliate-withdraw-button")).toHaveCount(0)
+      await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿500")
+      for (const id of ["affiliate-withdraw-wht", "affiliate-withdraw-fee", "affiliate-withdraw-net"]) {
+        await expect(card.getByTestId(id)).toHaveCount(0)
+      }
+      expect(await card.textContent()).not.toMatch(/-฿|฿-|–/)
+      await noHorizontalOverflow(page)
+      await evidence("12-withdraw-no-net-375")
+    })
+  } finally {
+    await restoreWhtRate(before)
+  }
 })

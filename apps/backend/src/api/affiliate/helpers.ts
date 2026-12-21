@@ -82,6 +82,8 @@ export const PORTAL_PAYOUT_FIELDS = [
   "method",
   "fee",
   "net_amount",
+  // XP-N20 (spec 12 กฎ 43f): ภาษีหัก ณ ที่จ่ายของแถว — ไม่มี wht_payee (PII ใช้เฉพาะ export กฎ 43e)
+  "wht_amount",
   "failure_code",
   "requested_at",
   "paid_at",

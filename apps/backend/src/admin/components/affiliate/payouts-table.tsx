@@ -14,7 +14,10 @@ import {
   canReviewWithdrawal,
   destinationLabel,
   payoutActionErrorMessage,
+  PAYOUTS_TABLE_FIELDS,
   payoutStatusColor,
+  withholdingOf,
+  withholdingSummary,
 } from "../../lib/affiliate-payout"
 import { createSingleFlight } from "../../lib/single-flight"
 import { useRemountMenu } from "../common/use-remount-menu"
@@ -114,10 +117,16 @@ const PayoutActions = ({
       }
       const ok = await prompt({
         title: t("approvePrompt.title"),
-        description: t("approvePrompt.description", {
-          amount: getLocaleAmount(castNumber(payout.net_amount ?? payout.amount), payout.currency),
-          destination: destinationLabel(destination),
-        }),
+        // XP-N20 (กฎ 43f): ภาษีหัก ณ ที่จ่ายต่อท้าย (usePrompt รับ description เป็น string) — payout ก่อน XP-N19 ไม่มีประโยคนี้
+        description: [
+          t("approvePrompt.description", {
+            amount: getLocaleAmount(castNumber(payout.net_amount ?? payout.amount), payout.currency),
+            destination: destinationLabel(destination),
+          }),
+          withholdingSummary(payout),
+        ]
+          .filter(Boolean)
+          .join(" "),
         confirmText: t("approvePrompt.confirm"),
         cancelText: t("approvePrompt.cancel"),
         variant: "confirmation",
@@ -200,7 +209,8 @@ const PayoutActions = ({
 export const PayoutsTable = () => {
   const { t } = useTranslation("ecom-affiliate")
   const { getFullDate } = useDate()
-  const list = useAffiliateList<Payout>("payouts", "payouts")
+  // XP-N20 (กฎ 43f): ขอ snapshot ภาษีสำหรับบรรทัดย่อยใต้ยอด
+  const list = useAffiliateList<Payout>("payouts", "payouts", { fields: PAYOUTS_TABLE_FIELDS })
   const rows = useAffiliateNames(list.rows)
   // `opened` เป็น key ให้ฟอร์ม/กล่องยืนยัน mount ใหม่ทุกครั้งที่เปิด (ค่าเริ่มต้นสด)
   const [creating, setCreating] = useState<number>()
@@ -274,12 +284,14 @@ export const PayoutsTable = () => {
       // รับความกว้างส่วนเกินที่จอกว้างแทนคอลัมน์ Payout (กฎ 41c) — ข้อความสั้นไม่ถูกตัด; ถ้าทุกคอลัมน์มี width Chrome แจกส่วนเกิน
       // ตามสัดส่วนโดยไม่สน maxSize ของคอลัมน์ข้อความ
       // XP-8b: ค่าธรรมเนียม/ยอดสุทธิ (เฉพาะ xendit — manual เป็น null) เป็นบรรทัดย่อยใต้ยอดขอถอน
+      // XP-N20 (spec 12 กฎ 43f — คำตัดสิน owner ข้อ 10): ภาษีหัก ณ ที่จ่ายเป็นบรรทัดย่อยแรกแบบ fee (ทั้ง xendit และ manual ตั้งแต่ XP-N19 — manual มี net ด้วย)
       columnHelper.accessor((row) => getLocaleAmount(castNumber(row.amount), row.currency), {
         id: "amount",
         header: t("payouts.columns.amount"),
         size: undefined,
         cell: ({ getValue, row }) => {
           const { fee, net_amount, currency } = row.original
+          const wht = withholdingOf(row.original)
           const feeText = fee == null ? null : getLocaleAmount(castNumber(fee), currency)
           const netText = net_amount == null ? null : getLocaleAmount(castNumber(net_amount), currency)
           // D1 (qa XP-8b): ป้าย "Fee"/"Net" อยู่ใน title — บรรทัดที่เห็นเป็น "−ค่าธรรมเนียม" และยอดสุทธิใต้เส้นแบบบรรทัดผลลบ ตัวเล็กซึ่งไม่ยาวกว่ายอดขอถอน
@@ -289,8 +301,18 @@ export const PayoutsTable = () => {
           return (
             <div className="flex flex-col">
               <span>{getValue()}</span>
-              {(feeText || netText) && (
+              {(wht || feeText || netText) && (
                 <SubLines>
+                  {wht && (
+                    <span
+                      className={SUB_LINE}
+                      role="presentation"
+                      title={`${wht.label} ${wht.amount}`}
+                      data-testid="affiliate-payout-wht"
+                    >
+                      <span className="sr-only">{wht.label} </span>−{wht.amount}
+                    </span>
+                  )}
                   {feeText && (
                     <span
                       className={SUB_LINE}

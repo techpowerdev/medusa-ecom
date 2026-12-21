@@ -28,7 +28,7 @@ import {
   withdrawNoticeReason,
 } from "./messages"
 
-// XP-9 (spec 12 กฎ 3–6; Q-XP-3 = ก): การ์ดถอนของหน้า Payouts — ยอด/ค่าธรรมเนียม/ยอดเข้าบัญชีจาก `GET /affiliate/me/withdrawable` ตรงตัว
+// XP-9 (spec 12 กฎ 3–6; Q-XP-3 = ก): การ์ดถอนของหน้า Payouts — ยอด/ภาษีหัก ณ ที่จ่าย (XP-N20)/ค่าธรรมเนียม/ยอดเข้าบัญชีจาก `GET /affiliate/me/withdrawable` ตรงตัว
 // (ไม่คำนวณเงินที่ storefront) → AlertDialog ยืนยันพร้อมปลายทางแบบ mask → POST ด้วยค่าที่แสดง; กันกดซ้ำด้วย ref + disabled ระหว่างส่ง
 // `enabled=false` (ปิดการถอน — กฎ 19, 22) → ไม่ render การ์ด
 // KYC-6c1 (spec 13 UI "การ์ดถอน", กฎ 8): เหตุข้อมูลรับเงิน → notice ให้กรอก/รอตรวจ + ลิงก์ `affiliate-withdraw-payee-link` ไปหน้าโปรไฟล์
@@ -40,16 +40,23 @@ function Amounts({ q, prefix, amountOnly = false }: { q: PortalWithdrawable; pre
   const rows = (
     [
       ["amount", "ยอดที่ถอนได้", q.amount],
+      // XP-N20 (กฎ 43f): ภาษีหัก ณ ที่จ่ายระหว่างยอดถอนกับค่าธรรมเนียม — อัตราและยอดจาก API ตรงตัว
+      ...(q.wht_rate === null ? [] : [["wht", `ภาษีหัก ณ ที่จ่าย ${q.wht_rate}%`, q.wht_amount] as const]),
       ["fee", "ค่าธรรมเนียมโอน", q.fee],
       ["net", "ยอดเข้าบัญชี", q.net_amount],
     ] as const
-  ).slice(0, amountOnly ? 1 : 3)
+  ).slice(0, amountOnly ? 1 : undefined)
   return (
     <dl className="flex flex-col gap-y-2 text-sm">
       {rows.map(([key, label, value]) => (
-        <div key={key} className="flex items-baseline justify-between gap-x-4">
+        // แถวภาษี: testid ที่ทั้งแถว (มีทั้งอัตราและยอด — AC-440); แถวอื่นคง testid ที่ค่าแบบเดิม
+        <div
+          key={key}
+          className="flex items-baseline justify-between gap-x-4"
+          data-testid={key === "wht" ? `${prefix}-wht` : undefined}
+        >
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className={key === "net" ? "font-semibold" : undefined} data-testid={`${prefix}-${key}`}>
+          <dd className={key === "net" ? "font-semibold" : undefined} data-testid={key === "wht" ? `${prefix}-wht-amount` : `${prefix}-${key}`}>
             {formatMoney(value, q.currency_code)}
           </dd>
         </div>
@@ -78,12 +85,16 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
   }
 
   const confirm = async () => {
-    if (submitting.current || q.fee === null || notice !== null) return
+    if (submitting.current || q.fee === null || q.wht_amount === null || notice !== null) return
     submitting.current = true
     setPending(true)
     setError(null)
     try {
-      const result = await requestAffiliateWithdrawal({ expected_amount: q.amount, expected_fee: q.fee })
+      const result = await requestAffiliateWithdrawal({
+        expected_amount: q.amount,
+        expected_fee: q.fee,
+        expected_wht_amount: q.wht_amount,
+      })
       if (result.state === "error") {
         setError(result.reason)
         // ยอดเปลี่ยน/มีคำขอค้าง ฯลฯ → โหลดยอดล่าสุด (dialog แสดงยอดใหม่จาก props)
@@ -112,7 +123,8 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
         {notice ? (
           <Alert data-testid="affiliate-withdraw-notice" data-reason={notice}>
             <AlertDescription>
-              <p>{withdrawNoticeMessage(notice, q)}</p>
+              {/* XP-N20: เหตุ no_net มี testid แยก (owner 2026-12-21) */}
+              <p data-testid={notice === "no_net" ? "affiliate-withdraw-no-net" : undefined}>{withdrawNoticeMessage(notice, q)}</p>
               {notice === "payout_info" && (
                 <LocalizedClientLink
                   href="/affiliate/profile"
@@ -145,7 +157,9 @@ const WithdrawCard = ({ withdrawable: q }: Props) => {
           {notice && (
             <Alert variant="destructive" data-testid="affiliate-withdraw-confirm-notice" data-reason={notice}>
               <CircleAlert />
-              <AlertDescription>{withdrawNoticeMessage(notice, q)}</AlertDescription>
+              <AlertDescription data-testid={notice === "no_net" ? "affiliate-withdraw-confirm-no-net" : undefined}>
+                {withdrawNoticeMessage(notice, q)}
+              </AlertDescription>
             </Alert>
           )}
           {/* กฎ 33(c): ถอนไม่ได้แล้ว → ไม่แสดงปลายทาง */}

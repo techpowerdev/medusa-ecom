@@ -18,6 +18,12 @@ const Payout = model
     // xendit: snapshot ค่าธรรมเนียม ณ ตอนขอ และ amount − fee (MathBN) — manual = null (กฎ 3, 22)
     fee: model.bigNumber().nullable(),
     net_amount: model.bigNumber().nullable(),
+    // XP-N19 (กฎ 43b, d): snapshot อัตรา + ภาษีหัก ณ ที่จ่ายตอนสร้าง (ทั้งสอง method) — ตั้งแต่ XP-N19 manual มี net_amount = amount − wht_amount;
+    // แถวก่อน XP-N19 = null (mark paid ของ draft แบบนี้ → AFFILIATE_WHT_RATE_REQUIRED)
+    wht_rate: model.bigNumber().nullable(),
+    wht_amount: model.bigNumber().nullable(),
+    // กฎ 43e: snapshot ตัวตนผู้รับสำหรับ 50 ทวิ — PII: ไม่อยู่ใน response ใดนอก export (กฎ 44) และไม่ลง log
+    wht_payee: model.json().nullable(),
     // snapshot ปลายทางครั้งแรกที่อนุมัติ ไม่เปลี่ยนอีก (กฎ 8) — เลขเต็ม: admin API คืนแบบ mask เท่านั้น (กฎ 17)
     destination: model.json().nullable(),
     xendit_payout_id: model.text().nullable(),
