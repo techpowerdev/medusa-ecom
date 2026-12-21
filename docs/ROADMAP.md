@@ -135,7 +135,7 @@ follow-up r63 (owner อนุมัติ 2026-12-22): XP-N25..N29 (spec 12), K
 | XP-11 | manual กับ Xendit test mode จริง (ประตู; probe 2026-12-20 พบ address บังคับ → รอบใหม่หลัง KYC ด้วย profile ที่ verified — **ผ่าน 2026-12-21**; เพดาน v3 = v2 ยืนยันแล้ว; ค่าธรรมเนียม Xendit เลื่อนไป go-live ข้อ 19 — owner) | XP-1..10, Q-XP-1, KYC ทุกแถว (กฎ 40) | ✓ | ☑ |
 | XP-N25 | index `(status, paid_at)` ของ payout สำหรับ export WHT — AC-454 (r63) | — (ไม่ขนานกับ KYC-9 — migration) | — | ☐ |
 | XP-N26 | portal แถวรายการจ่าย: ป้าย+ยอดแต่ละคู่ไม่แยกบรรทัดที่ 375 — AC-455 (r63) | — ∥ | ✓ | ☐ |
-| XP-N27 | validator admin เทียบวันที่หลัง parse ผ่าน (payout/program) — AC-456 (r63) | — ∥ | — | ☐ |
+| XP-N27 | validator admin เทียบวันที่หลัง parse ผ่าน (payout/program) — AC-456 (r63) | — ∥ | — | ☐☑ |
 | XP-N28 | integration `affiliate-admin` ห่อ error axios (กัน worker crash) — AC-457 (r63) | — ∥ | — | ☐ |
 | XP-N29 | `streamWhtExport` คืน void + test `page()` reject — AC-458 (r63) | — ∥ (merge ก่อนเริ่ม XP-N24) | — | ☐ |
 | KYC-N4 | `production.md` go-live ข้อ 21: `magick … -depth 8` — AC-453 (r63) | — ∥ (`production.md` ร่วมกับ KYC-N2) | — | ☐ |
