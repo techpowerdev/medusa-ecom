@@ -180,7 +180,7 @@ export const markAffiliatePayoutEntriesPaidStep = createStep(
     }
     // spec 12 กฎ 43d (XP-N19): draft ที่สร้างก่อน XP-N19 ไม่มี snapshot ภาษี → แอดมิน cancel แล้วสร้างใหม่
     const rawWhtRate = (payout as unknown as { raw_wht_rate?: unknown }).raw_wht_rate
-    if ((rawWhtRate ?? payout.wht_rate) === null || (rawWhtRate ?? payout.wht_rate) === undefined) {
+    if ((rawWhtRate ?? payout.wht_rate) == null) {
       throw whtRateRequired(AFFILIATE_WHT_SNAPSHOT_MISSING_MESSAGE)
     }
     // spec 13 กฎ 25b: ก่อนเขียนใดๆ — affiliate แก้ profile ไม่ได้ระหว่างนี้เพราะ workflow ถือ lock affiliate-payout:<id> (กฎ 25c)
