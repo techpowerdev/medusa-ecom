@@ -248,6 +248,8 @@ test("AC-44: ฟอร์มสร้าง payout ค่าเริ่มต�
       "order_e2e_af12c",
       affiliateIds,
     ])
+    // spec 13 KYC-10b (AC-448): affiliate_payee_profile.affiliate_id มี foreign key → ลบ profile ก่อน affiliate
+    await softSql("ลบ payee profile ของ test", "delete from affiliate_payee_profile where affiliate_id = any($1)", [affiliateIds])
     await softSql("ลบ affiliate ของ test", "delete from affiliate where id = any($1)", [affiliateIds])
     await softSql("ลบ program ของ test", "delete from affiliate_program where id = any($1)", [programIds])
     const left = await softSql("นับ affiliate ที่เหลือ", "select count(*)::int as count from affiliate where id = any($1)", [affiliateIds])

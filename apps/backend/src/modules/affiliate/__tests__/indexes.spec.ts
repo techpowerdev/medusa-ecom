@@ -5,6 +5,7 @@ import Affiliate from "../models/affiliate"
 import AffiliateAttribution from "../models/affiliate-attribution"
 import AffiliateProgram from "../models/affiliate-program"
 import CommissionEntry from "../models/commission-entry"
+import AffiliatePayeeProfile from "../models/payee-profile"
 import Payout from "../models/payout"
 import AffiliateModuleService from "../service"
 
@@ -16,7 +17,8 @@ jest.setTimeout(60 * 1000)
 // รัน migration จริงของ module (pathToMigrations) เพื่อยืนยันว่า migration ตรงกับ model
 moduleIntegrationTestRunner<AffiliateModuleService>({
   moduleName: AFFILIATE_MODULE,
-  moduleModels: [Affiliate, AffiliateAttribution, AffiliateProgram, CommissionEntry, Payout],
+  // KYC-10b (AC-448): Affiliate มี relation payee_profile → ต้องลงทะเบียน AffiliatePayeeProfile ด้วย (MikroORM discover)
+  moduleModels: [Affiliate, AffiliateAttribution, AffiliateProgram, CommissionEntry, Payout, AffiliatePayeeProfile],
   resolve: "./src/modules/affiliate",
   pathToMigrations: path.join(__dirname, "../migrations"),
   testSuite: ({ MikroOrmWrapper }) => {

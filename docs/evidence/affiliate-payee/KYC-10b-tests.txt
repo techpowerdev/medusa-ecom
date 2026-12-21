@@ -528,3 +528,14 @@ Tests:       10 passed, 10 total
       ✓ summarizes the ledger per affiliate and status (199 ms)
       ✓ AC-58: nets pending reversals like the portal earnings (444 ms)
 Tests:       35 passed, 35 total
+
+## แก้ CI ล้มของ head 1b6bbd51 (run 50745652992) — 2026-12-21
+### Red (CI)
+- backend (unit-modules): `src/modules/affiliate/__tests__/indexes.spec.ts` 2 failed — MetadataError: Entity 'AffiliatePayeeProfile' was not discovered (used in Affiliate.payee_profile) — `moduleModels` ไม่มี model ใหม่ของ relation
+- storefront-e2e shard 1/6: `admin-create-double-submit.spec.ts:315`, `:423`, `affiliate-admin-payout-create.spec.ts:58` — ล้มที่ cleanup `delete from affiliate` (soft assert "ลบ affiliate …") เพราะ foreign key ใหม่ของ `affiliate_payee_profile.affiliate_id` (affiliate จาก `createActiveAffiliate` มี profile)
+### Green (ในเครื่อง)
+- integration modules ทีละไฟล์: indexes.spec.ts 2 passed; payee-profile.spec.ts 3 passed
+- e2e (prod build) ทุก spec ที่ยิง /admin/affiliate/affiliates หรือสร้าง affiliate (47 ไฟล์, workers 3): 1 failed, 2 skipped, 187 passed (3.7m)
+  - ล้ม 1: `admin-row-menu-return-focus.spec.ts:121` (focus คืนปุ่ม … ของตาราง payouts หลัง Escape — ไม่เกี่ยวกับ affiliate fields/FK) รันเดี่ยว --repeat-each=3 ผ่าน 9/9 → flaky ตอนโหลดสูงในเครื่อง; skipped 2 = Stripe จริง (ไม่มี key ในเครื่อง)
+  - ผ่านรวม: admin-create-double-submit, affiliate-admin-payout-create (3 ข้อที่ล้มใน CI)
+- storefront e2e:unit 383 passed · lint 0 error · typecheck ผ่าน
