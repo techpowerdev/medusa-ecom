@@ -269,4 +269,33 @@ describe("streamWhtExport", () => {
     expect(sink.chunks).toHaveLength(3)
     expect(sink.writableEnded).toBe(true)
   })
+
+  // AC-458 (XP-N29 — nit review #946): คืน Promise<void> (route ไม่อ่านค่า) ทั้งกรณีเขียนครบและ client ปิดก่อน
+  it("คืน undefined (Promise<void>) ทั้งเขียนครบและ client ปิดไปแล้ว", async () => {
+    const sink = new FakeSink()
+    sink.write = function (chunk: string) {
+      this.chunks.push(chunk)
+      return true
+    }
+    await expect(streamWhtExport(sink, rows(1, "a"), jest.fn(), 2)).resolves.toBeUndefined()
+    const closed = Object.assign(new FakeSink(), { destroyed: true })
+    await expect(streamWhtExport(closed, rows(1, "a"), jest.fn(), 2)).resolves.toBeUndefined()
+  })
+
+  it("page(skip) reject กลาง stream → reject ด้วย error เดิม ไม่ end และไม่ query ต่อ", async () => {
+    const sink = new FakeSink()
+    sink.write = function (chunk: string) {
+      this.chunks.push(chunk)
+      return true
+    }
+    const failure = Object.assign(new Error("db down"), { code: "ECONNRESET" })
+    const page = jest.fn(async () => {
+      throw failure
+    })
+    await expect(streamWhtExport(sink, rows(2, "a"), page, 2)).rejects.toBe(failure)
+    expect(page).toHaveBeenCalledTimes(1)
+    expect(page).toHaveBeenCalledWith(2)
+    expect(sink.chunks).toHaveLength(2) // BOM+header, batch แรก
+    expect(sink.writableEnded).toBe(false)
+  })
 })

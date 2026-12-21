@@ -1,0 +1,66 @@
+# XP-N29 `streamWhtExport` คืน void + unit กรณี `page()` reject — spec 12 follow-up r63 / AC-458
+# วันที่ 2026-12-22 · Node 22 · unit ล้วน (ไม่รัน server/integration) · ข้อมูลสังเคราะห์ทั้งหมด
+
+## Red (ก่อนแก้โค้ด)
+- wht-export.unit.spec.ts: 1 failed — "คืน undefined (Promise<void>)" Received: true (signature เดิม Promise<boolean>)
+- เคส page(skip) reject ของ helper และ wht-export-route.unit.spec.ts (3 เคส) ผ่านตั้งแต่ก่อนแก้ — ล็อกพฤติกรรมที่มีอยู่ของ route (AC-458)
+
+## Green — unit ของ task (verbose)
+PASS src/modules/affiliate/utils/__tests__/wht-export.unit.spec.ts
+  คอลัมน์ (กฎ 44)
+    ✓ ลำดับคอลัมน์ตามกฎ 44 และ header เป็นบรรทัด RFC 4180 ลงท้าย CRLF (6 ms)
+  toCsvLine (RFC 4180)
+    ✓ ทุกช่องครอบ " และ " ในค่าเป็น ""; จุลภาค/ขึ้นบรรทัดอยู่ในช่องเดียว; ลงท้าย CRLF
+  guardCsvText (กัน CSV injection)
+    ✓ ขึ้นต้นด้วย "=" → ใส่ ' นำหน้า (51 ms)
+    ✓ ขึ้นต้นด้วย "+" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "-" → ใส่ ' นำหน้า (1 ms)
+    ✓ ขึ้นต้นด้วย "@" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "\t" → ใส่ ' นำหน้า
+    ✓ ขึ้นต้นด้วย "\r" → ใส่ ' นำหน้า (1 ms)
+    ✓ "สมมติ" → ไม่แตะ
+    ✓ "a=b" → ไม่แตะ
+    ✓ " =x" → ไม่แตะ
+    ✓ "'x" → ไม่แตะ
+    ✓ "" → ไม่แตะ
+  toWhtExportRow
+    ✓ แถวเต็ม: paid_at เวลาไทย, ที่อยู่ต่อ 5 ช่อง, เงินทศนิยม 2 ตำแหน่ง, tax_id เต็ม (51 ms)
+    ✓ ใช้ raw_* ก่อน number (ความแม่นยำของ BigNumber) (1 ms)
+    ✓ คอลัมน์ข้อความกัน injection; คอลัมน์ตัวเลข/วันที่ไม่แตะ (1 ms)
+    ✓ payout ก่อน XP-N19 (ไม่มี snapshot): ช่องตัวตน/wht_* ว่าง; manual ไม่มี fee → ว่าง
+    ✓ ไม่มี Number/parseFloat ในไฟล์ (เงินผ่าน MathBN) (2 ms)
+  ช่วงวันที่และชื่อไฟล์
+    ✓ ช่วง 31622400000 ms → true (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 31622400001 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 1 ms → true (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง 0 ms → false (paid_from < paid_to และ ≤ 366 วัน)
+    ✓ ช่วง -86400000 ms → false (paid_from < paid_to และ ≤ 366 วัน) (1 ms)
+    ✓ ชื่อไฟล์ใช้วันที่ไทย YYYYMMDD — เลือก พ.ย. [1 พ.ย., 1 ธ.ค.) → 20261101-20261130
+    ✓ ข้ามปี [1 ธ.ค. 2026, 1 ม.ค. 2027) → 20261201-20261231 (1 ms)
+    ✓ paid_to กลางวัน → วันปลายเป็นวันนั้น (paid_to − 1 ms ยังอยู่วันเดียวกัน) (1 ms)
+  waitForDrainOrClose
+    ✓ drain แล้วไม่มี listener drain/close ค้าง (2 ms)
+    ✓ close แล้วไม่มี listener drain/close ค้าง
+  waitForDrainOrClose — stream ปิดไปแล้ว
+    ✓ destroyed → คืนทันที ไม่ผูก listener
+    ✓ writableEnded → คืนทันที ไม่ผูก listener
+  streamWhtExport
+    ✓ client ปิดระหว่าง query batch ถัดไป → หยุด ไม่เขียน/ไม่ query ต่อ ไม่ end และไม่ค้าง (2 ms)
+    ✓ ปกติ: BOM+header แล้วทีละ batch จน batch สุดท้ายไม่เต็ม แล้ว end (1 ms)
+    ✓ คืน undefined (Promise<void>) ทั้งเขียนครบและ client ปิดไปแล้ว (1 ms)
+    ✓ page(skip) reject กลาง stream → reject ด้วย error เดิม ไม่ end และไม่ query ต่อ (1 ms)
+PASS src/api/admin/affiliate/__tests__/wht-export-route.unit.spec.ts
+  GET /admin/affiliate/payouts/wht-export — page() reject
+    ✓ page(0) reject → throw ก่อนตั้ง header (error handler ตอบ JSON) (17 ms)
+    ✓ page(500) reject หลังเขียนแล้ว (error มี code) → res.destroy() 1 ครั้ง + warn code=ECONNRESET (106 ms)
+    ✓ page(500) reject หลังเขียนแล้ว (error ไม่มี code) → res.destroy() 1 ครั้ง + warn code=unknown (392 ms)
+Test Suites: 2 passed, 2 total
+Tests:       37 passed, 37 total
+Snapshots:   0 total
+Time:        4.927 s
+
+## unit ทั้งชุด (pnpm --filter backend test:unit)
+Test Suites: 192 passed, 192 total
+Tests:       4024 passed, 4024 total
+
+## lint + typecheck (pnpm lint && pnpm typecheck): exit 0
