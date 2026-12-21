@@ -184,6 +184,6 @@ context ของ ui เช่น `TooltipProvider` ข้ามสำเนา�
 - การจัดประเภท: เข้าข่ายข้อยกเว้น**ที่ 4** (element ที่ library ของ Medusa render และ extension ใส่ testid ไม่ได้ → role + ชื่อภายใน container ที่แคบที่สุด) แม้ prompt ถูกเรียกจากโค้ดใน `src/admin/` ของเรา
   — ไม่ใช่ข้อยกเว้นข้อใหม่ (ถ้อยคำเดิมของข้อ 4 เขียนว่า "element ในหน้าของ `@medusajs/dashboard`" จึงไม่ครอบ `@medusajs/ui` ตรงตัว — ภาคผนวกนี้ขยายถ้อยคำให้ครอบ)
 - ขอบเขต: เฉพาะปุ่มของ alertdialog ที่มาจาก `usePrompt`; ชื่อปุ่มมาจากข้อความ `en` ของ i18n (ADR-031, e2e ล็อก `lng=en`); prompt ที่เราสร้างเองเป็น component (ไม่ผ่าน `usePrompt`) ยังต้องมี testid
-- ผล: CLAUDE.md ประโยคข้อยกเว้นข้อ 4 ควรระบุ `usePrompt` ด้วย — owner ตัดสินว่าจะแก้ CLAUDE.md หรือไม่ — ถ้อยคำเสนอ (แทนวลีข้อยกเว้นข้อ 4 ทั้งในหัวข้อ Language และข้อห้ามข้อ 1):
+- ผล: CLAUDE.md ประโยคข้อยกเว้นข้อ 4 ควรระบุ `usePrompt` ด้วย — **owner อนุมัติแก้ CLAUDE.md 2026-12-22** (แก้แล้วทั้งสองที่) — ถ้อยคำ (แทนวลีข้อยกเว้นข้อ 4 ทั้งในหัวข้อ Language และข้อห้ามข้อ 1):
   เดิม: "element ในหน้าของ `@medusajs/dashboard` ที่ extension ใส่ testid ไม่ได้ ที่หาด้วย role + ชื่อภายใน container ที่แคบที่สุด"
   ใหม่: "element ที่ `@medusajs/dashboard`/`@medusajs/ui` render เองซึ่ง extension ใส่ testid ไม่ได้ (หน้าของ dashboard, ปุ่มใน alertdialog ของ `usePrompt` — `getByRole("alertdialog").getByRole("button", { name })`) ที่หาด้วย role + ชื่อภายใน container ที่แคบที่สุด"

@@ -1,5 +1,5 @@
 # 11 LINE Login + auto login ใน LIFF — customer และ affiliate
-Status: follow-up r63 (2026-12-22 — LINE-N12 ☐ รอ Q-R63-1, กฎ 27, AC-459 — หัวข้อ "Follow-up r63" ท้ายไฟล์) · รอบ 62 done (ปิดรอบ 62 2026-12-15 — LINE-N9 ☑ #836, LINE-N10 ☑ #838, LINE-N11 ☑ #837 (N10/N11 ใน train #840), เอกสาร #835 — หัวข้อ "Follow-up รอบ 62" ท้ายไฟล์) · รอบ 61 done (ปิดรอบ 61 2026-12-14 — LINE-N4 ☑ #827, LINE-N5..N8 ☑ #831/#826/#828/#830 ใน train #832, เอกสาร #824 — หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์; ADR-049 accepted 2026-12-14) · รอบ 60 done 2026-12-13 — 18 task ☑ #805–#822, เอกสาร #804, #823; ADR-048 accepted 2026-12-12 · LINE-N3 (follow-up Q-R60-C1) ☑ #822 ·
+Status: follow-up r63 (2026-12-22 — LINE-N12 ☐, Q-R63-1 = ก (owner 2026-12-22), กฎ 27, AC-459 — หัวข้อ "Follow-up r63" ท้ายไฟล์) · รอบ 62 done (ปิดรอบ 62 2026-12-15 — LINE-N9 ☑ #836, LINE-N10 ☑ #838, LINE-N11 ☑ #837 (N10/N11 ใน train #840), เอกสาร #835 — หัวข้อ "Follow-up รอบ 62" ท้ายไฟล์) · รอบ 61 done (ปิดรอบ 61 2026-12-14 — LINE-N4 ☑ #827, LINE-N5..N8 ☑ #831/#826/#828/#830 ใน train #832, เอกสาร #824 — หัวข้อ "Follow-up รอบ 61" ท้ายไฟล์; ADR-049 accepted 2026-12-14) · รอบ 60 done 2026-12-13 — 18 task ☑ #805–#822, เอกสาร #804, #823; ADR-048 accepted 2026-12-12 · LINE-N3 (follow-up Q-R60-C1) ☑ #822 ·
 smoke test กับ LINE จริง (`production.md` — LINE-11) ยังไม่ทำ · ยังไม่ release (owner 2026-12-13 Q-R60-C2)
 Goal (owner's words): "เพิ่มการสมัคร/ล็อกอินด้วย LINE Login (เว็บ browser) และ auto login ใน LIFF (เปิดผ่าน LINE OA) สำหรับ customer และ affiliate
 ตาม best practice ของ Medusa v2 — ไม่แตะแอดมิน (actor `user` ยังใช้ emailpass อย่างเดียว)"
@@ -629,7 +629,7 @@ none — storefront + test อย่างเดียว; error/route เดิ
 none — ตัดสินโดย planner (owner เปลี่ยนได้ก่อน merge): กฎ 25b กู้ขั้นสมัครด้วย (จุด P2 คือ "สมัคร affiliate ล้มแล้วกดซ้ำ" ตามถ้อยคำ backlog); กฎ 26 ตำแหน่ง = แนวเดียวกับฟอร์ม login
 
 ## Follow-up r63 (owner อนุมัติรายการ 2026-12-22 — บน `feature/xendit-payout`)
-Status: draft (**LINE-N12 รอ owner ตอบ Q-R63-1**) · base `feature/xendit-payout` (ไม่ใช่ develop — ขึ้นกับ KYC-6b1/6c1/6c2 ของ spec 13 ที่ยังไม่อยู่ใน develop) · ไม่ใช่ประตูก่อน merge develop/go-live · เลขกฎต่อจากกฎ 26 · AC-459
+Status: draft (LINE-N12 — **Q-R63-1 = ก** owner ตอบ 2026-12-22 พร้อมส่ง builder) · base `feature/xendit-payout` (ไม่ใช่ develop — ขึ้นกับ KYC-6b1/6c1/6c2 ของ spec 13 ที่ยังไม่อยู่ใน develop) · ไม่ใช่ประตูก่อน merge develop/go-live · เลขกฎต่อจากกฎ 26 · AC-459
 Goal (owner's words — ผ่าน session หลัก 2026-12-22): ทางกู้ต่อการสมัคร affiliate ด้วย LINE เมื่อ response หาย ตอนนี้พาไปอัปเอกสารซ้ำที่หน้าโปรไฟล์ → ให้อัปต่อด้วยไฟล์ที่เลือกไว้ หรืออย่างน้อยแสดง notice `affiliate-payee-document-retry`
 Out of scope: ทางกู้ 25a (ขั้นรหัส — ผู้ใช้ยังไม่เห็นฟอร์มสมัคร จึงไม่มีไฟล์ที่เลือกไว้; คงเดิม: portal → guard → โปรไฟล์); หน้าสมัคร emailpass (ไม่มีทางกู้แบบ 25); backend ทุกไฟล์
 
@@ -650,7 +650,7 @@ Out of scope: ทางกู้ 25a (ขั้นรหัส — ผู้ใ�
 none — storefront อย่างเดียว (`lib/data/affiliate-portal.ts`)
 
 ### Business rules (r63)
-27. (LINE-N12 — ตามคำแนะนำ Q-R63-1 = ก; ถ้า owner เลือกข้ออื่นแก้กฎนี้ก่อนส่ง builder) กิ่ง 25b ที่กู้สำเร็จตาม 25c ข้อ (1) **ไม่ redirect** แต่ทำเหมือนสมัครสำเร็จรอบแรก:
+27. (LINE-N12 — Q-R63-1 = ก, owner 2026-12-22) กิ่ง 25b ที่กู้สำเร็จตาม 25c ข้อ (1) **ไม่ redirect** แต่ทำเหมือนสมัครสำเร็จรอบแรก:
     `setSession(token ใหม่)` → ลบ pending ของ affiliate → `markDocumentsPending()` → คืน `{ registered: true }` ให้ `register-upload.tsx` อัปไฟล์ที่ผู้ใช้เลือกไว้แล้วปิดขั้นด้วย `finishAffiliateRegistration`
     (ครบ = ปลายทาง `return_to` เดิม; ใบใดล้ม = `/affiliate/profile?documents=retry`); log `affiliate_register_recovered` เดิม · 25a ข้อ (1) และ 25c ข้อ (2)(3) ไม่เปลี่ยน;
     helper ยังเป็นฟังก์ชันไม่ export ในไฟล์เดียวกัน (25e) — คืนผลให้ผู้เรียกตัดสินแทนการ redirect เฉพาะ step `affiliate_register`
@@ -681,4 +681,4 @@ none — storefront อย่างเดียว (`lib/data/affiliate-portal.t
    (ก) กู้แล้วอัปไฟล์ที่เลือกไว้ต่อทันที (กฎ 27) — ผู้ใช้ไม่ต้องเลือกไฟล์ใหม่ ถึง portal เลย; ไฟล์ยังอยู่ใน state ของฟอร์มฝั่ง browser (ฟอร์ม LINE ต้องมี JS อยู่แล้ว)
    (ข) กู้แล้วพาไป `/affiliate/profile?documents=retry` (notice เดียวกับอัปล้ม — บอกชัดว่าต้องอัปเอกสาร) — ผู้ใช้ต้องเลือกไฟล์ใหม่; แก้น้อยกว่า (เปลี่ยนปลายทางของ redirect)
    (ค) คงเดิม (portal → guard → `?payee=required`) — ไม่มี task; แค่หมายเหตุใน 25c/AC-369 (ทำแล้วใน PR นี้)
-   — **แนะนำ (ก)**: เหตุการณ์นี้เกิดตอนเน็ตไม่ดี การให้เลือกไฟล์ใหม่บนมือถือ (ถ่ายรูปบัตรซ้ำ) เสี่ยงให้ผู้ใช้ทิ้งกลางทาง; ใช้ทางเดิมของการสมัครสำเร็จ ไม่มีกลไกใหม่
+   — **owner ตอบ (ก) 2026-12-22** (ตามคำแนะนำ): เหตุการณ์นี้เกิดตอนเน็ตไม่ดี การให้เลือกไฟล์ใหม่บนมือถือ (ถ่ายรูปบัตรซ้ำ) เสี่ยงให้ผู้ใช้ทิ้งกลางทาง; ใช้ทางเดิมของการสมัครสำเร็จ ไม่มีกลไกใหม่
