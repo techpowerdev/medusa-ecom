@@ -1,0 +1,30 @@
+# XP-N27 (spec 12 AC-456) — ผลทดสอบ 2026-12-22
+## Red (ก่อนแก้ validators.ts): 4 failed, 8 passed, 12 total — เคสรูปแบบผิดของ AdminCreatePayout/AdminCreateAffiliateProgram ได้ issue ช่วงวันที่ปลอม
+## Green: unit ของ task
+PASS src/api/admin/affiliate/__tests__/validators-date-range.unit.spec.ts
+  AdminCreatePayout — ช่วงวันที่ (AC-456)
+    ✓ period_from ผิดรูปแบบ → issue เฉพาะ period_from ไม่มี issue ช่วงวันที่ (3 ms)
+    ✓ period_to ผิดรูปแบบ → issue เฉพาะ period_to ที่เป็น error รูปแบบวันเวลา (1 ms)
+    ✓ ปลาย ≤ ต้น → issue ช่วงวันที่ที่ period_to ข้อความเดิม (1 ms)
+    ✓ ค่าถูกและเรียงถูก → success
+  AdminCreateAffiliateProgram — ช่วงวันที่ (AC-456)
+    ✓ starts_at ผิดรูปแบบ → issue เฉพาะ starts_at ไม่มี issue ช่วงวันที่ (2 ms)
+    ✓ ends_at ผิดรูปแบบ → issue เฉพาะ ends_at ไม่มี issue ช่วงวันที่
+    ✓ ปลาย ≤ ต้น → issue ช่วงวันที่ที่ ends_at ข้อความเดิม (1 ms)
+    ✓ ค่าถูกและเรียงถูก → success
+  AdminWhtExportParams — ล็อกพฤติกรรมเดิม (XP-N21, AC-456)
+    ✓ paid_from ผิดรูปแบบ → ไม่มี issue ช่วงวันที่ (5 ms)
+    ✓ paid_to ผิดรูปแบบ → ไม่มี issue ช่วงวันที่ (1 ms)
+    ✓ ปลาย ≤ ต้น → issue ช่วงวันที่ที่ paid_to ข้อความเดิม
+    ✓ ค่าถูกและเรียงถูก → success
+
+Test Suites: 1 passed, 1 total
+Tests:       12 passed, 12 total
+Snapshots:   0 total
+Time:        1.88 s
+Ran all test suites matching /src\/api\/admin\/affiliate\/__tests__\/validators-date-range.unit.spec.ts/i.
+## pnpm --filter backend test:unit
+Test Suites: 192 passed, 192 total
+Tests:       4031 passed, 4031 total
+## pnpm lint && pnpm typecheck: ผ่าน
+## integration เดิมที่ตรวจ 400 ของสาม route: รันใน CI
