@@ -3,6 +3,7 @@ import crypto from "node:crypto"
 import { Client } from "pg"
 
 import { createActiveAffiliate } from "./support/affiliate"
+import { createVerifiedPayee } from "./support/affiliate-payee"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders } from "./support/medusa"
 import { THAI, expectThai } from "./support/thai-text"
@@ -73,6 +74,8 @@ test("AC-40: nav ของ portal → Programs, Earnings (reversed แยกต�
 }) => {
   const admin = await adminHeaders(request)
   const ann = await createActiveAffiliate(request, admin, { prefix: "e2e-af8b" })
+  // spec 13 กฎ 25 (KYC-12b): payout manual ต้องมี payee profile ครบ + verified
+  await createVerifiedPayee(request, ann)
   const run = crypto.randomBytes(3).toString("hex")
   const names = { active: `E2E AF-8b active ${run}`, upcoming: `E2E AF-8b upcoming ${run}` }
 

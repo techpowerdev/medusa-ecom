@@ -1,8 +1,9 @@
 import { APIRequestContext } from "@playwright/test"
 import { Client } from "pg"
 
-import { ADMIN_UI_OPTIONS, expectDatePicker, loginAdmin, rowAction } from "./support/admin"
+import { ADMIN_UI_OPTIONS, adminText, expectDatePicker, loginAdmin, rowAction } from "./support/admin"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
+import { createVerifiedPayee, rejectPayeeViaAdmin, verifyPayeeViaAdmin } from "./support/affiliate-payee"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -18,6 +19,9 @@ test.use({
 const DAY = 24 * 60 * 60 * 1000
 const ICT = 7 * 60 * 60 * 1000
 const PAYOUTS = "/admin/affiliate/payouts"
+// spec 13 กฎ 25 (KYC-12b, AC-437): ข้อความ toast ที่คาดมาจาก i18n `en` ของ admin (e2e ล็อก lng=en — ADR-031) ไม่ใช่ข้อความดิบของ backend
+const PAYOUT_INFO_REQUIRED = adminText("en", "ecom-affiliate", "payouts.errors.payoutInfoRequired")
+const RAW_PAYOUT_INFO_MESSAGE = /Payout information is not ready for transfer/
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- payload ของ Medusa API ใน e2e
 type Json = any
@@ -66,8 +70,11 @@ test("AC-44: ฟอร์มสร้าง payout ค่าเริ่มต�
   try {
     const ann = await createActiveAffiliate(request, admin, { prefix: "e2e-af12c-ann" })
     affiliateIds.push(ann.id)
+    // spec 13 กฎ 25 (KYC-12b): payout manual ต้องมี payee profile ครบ + verified — sue verify ก่อนระงับ (ระงับแล้ว login portal ไม่ได้)
+    await createVerifiedPayee(request, ann)
     const sue = await createActiveAffiliate(request, admin, { prefix: "e2e-af12c-sue" })
     affiliateIds.push(sue.id)
+    await createVerifiedPayee(request, sue)
     await call(request, admin, `/admin/affiliate/affiliates/${sue.id}`, { status: "suspended" })
     // affiliate `pending` (ยังไม่อนุมัติ) — ตั้งกลับเป็น pending ผ่าน admin API เดียวกับที่ใช้อนุมัติ
     const pat = await createActiveAffiliate(request, admin, { prefix: "e2e-af12c-pat" })
@@ -89,6 +96,10 @@ test("AC-44: ฟอร์มสร้าง payout ค่าเริ่มต�
     const ymd = (month: number) => new Date(Date.UTC(y, month, 1)).toISOString().slice(0, 10)
     await insertApprovedEntry(ann.id, program.id, "order_e2e_af12c", new Date(Date.UTC(y, m - 1, 15, 5)))
     await insertApprovedEntry(ann.id, program.id, "order_e2e_af12c", new Date(Date.UTC(y, m - 1, 16, 5)))
+    // AC-437: active + มี entry approved ในงวด แต่ profile ยังไม่ verified (สมัครแล้วยังไม่อัปเอกสาร/ไม่ผ่านการตรวจ)
+    const nia = await createActiveAffiliate(request, admin, { prefix: "e2e-af12c-nia" })
+    affiliateIds.push(nia.id)
+    await insertApprovedEntry(nia.id, program.id, "order_e2e_af12c", new Date(Date.UTC(y, m - 1, 15, 5)))
 
     const posts: { path: string; body: Json }[] = []
     page.on("request", (req) => {
@@ -136,6 +147,22 @@ test("AC-44: ฟอร์มสร้าง payout ค่าเริ่มต�
       expect(payouts).toHaveLength(0)
     })
 
+    await step("AC-437: affiliate ที่ profile ยังไม่ verified → toast i18n payoutInfoRequired (ไม่ใช่ข้อความดิบ) และไม่มีแถวใหม่", async () => {
+      posts.length = 0
+      await pickAffiliate(nia.email)
+      const failed = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === PAYOUTS)
+      await save.click()
+      expect((await failed).status()).toBe(400)
+      await expect(page.locator("[data-sonner-toast]").filter({ hasText: PAYOUT_INFO_REQUIRED })).toBeVisible()
+      await expect(page.getByText(RAW_PAYOUT_INFO_MESSAGE)).toHaveCount(0)
+      // ฟอร์มยังเปิดอยู่ให้เลือก affiliate อื่น (แบบ "Nothing to pay")
+      await expect(save).toBeVisible()
+      expect(posts).toHaveLength(1)
+      const { payouts } = await call(request, admin, `${PAYOUTS}?affiliate_id=${nia.id}`)
+      expect(payouts).toHaveLength(0)
+      await evidence("02a-payout-info-required")
+    })
+
     await step("เลือก Ann แล้ว dblclick Create → POST 1 ครั้งและแถว draft ใหม่แสดงยอดรวม", async () => {
       posts.length = 0
       await pickAffiliate(ann.email)
@@ -176,13 +203,34 @@ test("AC-44: ฟอร์มสร้าง payout ค่าเริ่มต�
       expect(entries.map((e: Json) => e.id).sort()).toEqual([...payout.entry_ids].sort())
     })
 
-    await step("mark paid โดย reference มีแต่ช่องว่าง → body ไม่มี key reference และได้ 200", async () => {
+    let draftId = ""
+    await step("AC-437 (กฎ 25b, f): profile ถูก reject หลังสร้าง draft → mark paid ได้ toast i18n payoutInfoRequired และยังเป็น draft", async () => {
       await insertApprovedEntry(ann.id, program.id, "order_e2e_af12c", new Date(Date.now() - DAY))
       const { payout: draft } = await call(request, admin, PAYOUTS, {
         affiliate_id: ann.id,
         period_from: new Date(Date.now() - 2 * DAY).toISOString(),
         period_to: new Date(Date.now() + DAY).toISOString(),
       })
+      draftId = draft.id
+      await rejectPayeeViaAdmin(request, ann.id)
+      posts.length = 0
+      await page.reload()
+      await page.getByTestId("affiliate-admin-tab-payouts").click()
+      await (await rowAction(row(draftId), "affiliate-payout-row-actions", "Mark paid")).click()
+      const failed = page.waitForResponse((r) => new URL(r.url()).pathname === `${PAYOUTS}/${draftId}/mark-paid`)
+      await page.getByTestId("affiliate-payout-mark-paid-confirm").click()
+      expect((await failed).status()).toBe(400)
+      await expect(page.locator("[data-sonner-toast]").filter({ hasText: PAYOUT_INFO_REQUIRED })).toBeVisible()
+      await expect(page.getByText(RAW_PAYOUT_INFO_MESSAGE)).toHaveCount(0)
+      await expect(row(draftId)).toContainText("draft")
+      await expect(row(draftId).getByTestId("affiliate-payout-row-actions")).toHaveCount(1)
+      expect(posts).toEqual([{ path: `${PAYOUTS}/${draftId}/mark-paid`, body: {} }])
+      expect((await call(request, admin, `${PAYOUTS}/${draftId}`)).payout.status).toBe("draft")
+    })
+
+    await step("verify ใหม่แล้ว mark paid โดย reference มีแต่ช่องว่าง → body ไม่มี key reference และได้ 200", async () => {
+      await verifyPayeeViaAdmin(request, ann.id)
+      const draft = { id: draftId }
       posts.length = 0
       await page.reload()
       await page.getByTestId("affiliate-admin-tab-payouts").click()

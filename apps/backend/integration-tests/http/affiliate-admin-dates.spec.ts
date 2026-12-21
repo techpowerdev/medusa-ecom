@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { createAdminUser } from "../helpers/admin"
+import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 
 jest.setTimeout(120 * 1000)
 
@@ -80,6 +81,8 @@ medusaIntegrationTestRunner({
         created_at: new Date(Date.now() - 5 * DAY),
       }
       await service.createAffiliateCommissionEntries([entry])
+      // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
+      await createVerifiedPayeeProfile(getContainer(), api, affiliate.id)
       return affiliate.id
     }
     const periodFrom = () => new Date(Date.now() - 30 * DAY)
