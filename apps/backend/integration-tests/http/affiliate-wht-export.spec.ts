@@ -338,6 +338,26 @@ medusaIntegrationTestRunner({
       expect(rows.map((r) => r[0])).toEqual(expected)
     })
 
+    // AC-454 (XP-N25): export กรอง status = paid + ช่วง paid_at เรียง paid_at, id (กฎ 44/45) — test runner รัน migration จริง
+    it("AC-454: migration เพิ่ม index (status, paid_at) ของ affiliate_payout และ query ของ export ใช้ index นี้", async () => {
+      const pg = getContainer().resolve(ContainerRegistrationKeys.PG_CONNECTION)
+      const { rows } = await pg.raw(`SELECT indexdef FROM pg_indexes WHERE tablename = 'affiliate_payout'`)
+      const defs = rows.map((r: { indexdef: string }) => r.indexdef).filter((d: string) => /\(status, paid_at\)/.test(d))
+      expect(defs).toHaveLength(1)
+      expect(defs[0]).toMatch(/\(status, paid_at\) WHERE \(deleted_at IS NULL\)$/)
+      // ตารางเล็ก planner เลือก seq scan เสมอ — ปิด seq scan เฉพาะ transaction นี้เพื่อดูว่ามี index ที่ใช้ได้
+      const plan = await pg.transaction(async (trx: any) => {
+        await trx.raw(`SET LOCAL enable_seqscan = off`)
+        const res = await trx.raw(
+          `EXPLAIN SELECT id FROM affiliate_payout
+           WHERE status = 'paid' AND paid_at >= '2026-01-01' AND paid_at < '2026-02-01' AND deleted_at IS NULL
+           ORDER BY paid_at, id`
+        )
+        return res.rows.map((r: Record<string, string>) => r["QUERY PLAN"]).join("\n")
+      })
+      expect(plan).toMatch(/Index Cond: \(\(status = 'paid'.*\) AND \(paid_at >= /)
+    })
+
     it("ไม่มี token admin → 401", async () => {
       const res = await exportCsv({ paid_from: "2026-01-01T00:00:00+07:00", paid_to: "2026-02-01T00:00:00+07:00" }, {})
       expect(res.status).toBe(401)

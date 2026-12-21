@@ -1,0 +1,28 @@
+# XP-N25 — index (status, paid_at) ของ affiliate_payout สำหรับ export WHT (spec 12 กฎ 44/45, AC-454) — 2026-12-22
+
+## Red (ก่อนแก้ model)
+integration affiliate-wht-export.spec.ts -t AC-454: 1 failed — pg_indexes ของ affiliate_payout ไม่มี index บน (status, paid_at) (Expected: true, Received: false)
+
+## db:generate affiliate (DB ชั่วคราว medusa_xpn25 — drop แล้ว)
+ครั้งแรก: Generated successfully (Migration20261221180214.ts) — CREATE INDEX IF NOT EXISTS "IDX_affiliate_payout_status_paid_at" ON "affiliate_payout" ("status", "paid_at") WHERE deleted_at IS NULL
+snapshot: เพิ่ม index เดียว ไม่มี diff อื่น
+ครั้งที่สอง (ซ้ำบน branch): "MODULE: affiliate — Skipped. No changes detected in your models."
+
+## Green — integration affiliate-wht-export.spec.ts (รันทีละไฟล์)
+    ✓ AC-441: paid xendit + manual ในช่วง → 2 แถวตาม snapshot (แก้ profile หลังจ่ายไม่กระทบ), BOM, RFC 4180, CRLF, กัน injection, no-store, ไม่ลง log, ไม่มีไฟล์ใหม่ (2135 ms)
+    ✓ reversed ไม่อยู่ในไฟล์; payout ก่อน XP-N19 (ไม่มี snapshot) ช่องตัวตน/wht_* ว่าง; ช่วงว่าง → header อย่างเดียว ชื่อไฟล์วันปลายที่รวม (1063 ms)
+    ✓ เกิน 1 batch (501 แถว) → ครบทุกแถว ไม่ซ้ำ เรียงตาม paid_at, id (2017 ms)
+    ✓ AC-454: migration เพิ่ม index (status, paid_at) ของ affiliate_payout และ query ของ export ใช้ index นี้ (1269 ms)
+    ✓ ไม่มี token admin → 401 (1663 ms)
+    ✓ paid_from ไม่มี offset → 400 invalid_data (799 ms)
+    ✓ paid_from วันที่ล้วน → 400 invalid_data (1536 ms)
+    ✓ ไม่ส่ง paid_to → 400 invalid_data (1137 ms)
+    ✓ ช่วง 367 วัน → 400 invalid_data (1736 ms)
+    ✓ paid_to ไม่หลัง paid_from → 400 invalid_data (410 ms)
+    ✓ ช่วง 366 วันพอดี → 200 (570 ms)
+Test Suites: 1 passed, 1 total
+Tests:       11 passed, 11 total
+
+## อื่นๆ
+unit backend: 191 suites / 4019 tests — 4018 ผ่าน; redact-pii.unit.spec.ts (test จับเวลา "ไม่ quadratic") ล้มตอนเครื่อง load ~20 จาก agent อื่น รันเดี่ยวซ้ำ 533/533 ผ่าน (ไม่เกี่ยวกับ task นี้)
+pnpm lint: 0 errors · pnpm typecheck: ผ่าน · pnpm --filter backend build: ผ่าน

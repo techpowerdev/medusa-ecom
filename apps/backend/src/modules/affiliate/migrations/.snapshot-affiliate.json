@@ -1888,6 +1888,15 @@
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_affiliate_payout_method_status_updated_at\" ON \"affiliate_payout\" (\"method\", \"status\", \"updated_at\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_affiliate_payout_status_paid_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_affiliate_payout_status_paid_at\" ON \"affiliate_payout\" (\"status\", \"paid_at\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "affiliate_payout_pkey",
           "columnNames": [
             "id"
