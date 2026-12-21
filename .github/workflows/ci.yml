@@ -19,12 +19,14 @@ jobs:
   # จัดกลุ่มไฟล์ที่ PR เปลี่ยน (กติกาอยู่ใน tools/ci/classify-changes.sh):
   # - code=false (เฉพาะ docs/** และ *.md ทุกที่) → ข้าม backend-suites/backend-tests, docker-worker-mode, storefront-e2e-shard/storefront-e2e
   # - backend=false (โค้ดอยู่ใน apps/storefront/** เท่านั้น) → ข้าม backend-suites/backend-tests, docker-worker-mode แต่ยังรัน storefront-e2e-shard/storefront-e2e
-  # lint-typecheck รันเสมอ (มี test:e2e:unit ตรวจ evidence); push ไป main → ทั้งสองเป็น true เสมอ (รันครบ)
+  # - refund_email=false (OPS-N2, spec 07 กฎข้อ 33 — owner 2026-12-21: PR ไม่แตะทางจ่าย/คืนเงิน) → shard ไม่ได้ secret E2E_PROMPTPAY_REFUND_EMAIL → pay-19 skip
+  # lint-typecheck รันเสมอ (มี test:e2e:unit ตรวจ evidence); push ไป main → ทุกตัวเป็น true เสมอ (รันครบ)
   changes:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.classify.outputs.code }}
       backend: ${{ steps.classify.outputs.backend }}
+      refund_email: ${{ steps.classify.outputs.refund_email }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +39,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT_NAME" != "pull_request" ]; then
-            printf 'code=true\nbackend=true\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'code=true\nbackend=true\nrefund_email=true\n' | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
           # script คำนวณรายชื่อไฟล์เองด้วย git diff --no-renames (rename นับทั้ง path เดิมและใหม่) และพิมพ์รายชื่อลง log
@@ -47,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # OPS-10 (spec 07 AC-14) + OPS-22 (AC-37): 35 เคสของกติกา classify-changes.sh — แก้กติกาแล้วไม่แก้เคส = ล้ม
+      # OPS-10 (spec 07 AC-14) + OPS-22 (AC-37) + OPS-N2 (AC-446): 88 เคสของกติกา classify-changes.sh — แก้กติกาแล้วไม่แก้เคส = ล้ม
       - run: tools/ci/classify-changes.test.sh
       # OPS-10 (AC-15): event ใน docs/ops/production.md "Stripe webhooks" = events= ของ stripe listen ด้านล่าง (แบบเซต)
       - run: tools/ci/check-stripe-events.test.sh
@@ -285,7 +287,8 @@ jobs:
       NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://localhost:9000
       NEXT_PUBLIC_STRIPE_KEY: ${{ secrets.STRIPE_TEST_PUBLISHABLE_KEY }}
       # PAY-19 (spec 06 Q-P15): อีเมลลูกค้าของ e2e ที่คืนเงินพร้อมเพย์จริง = อีเมลบัญชี Stripe test (ส่งอีเมลขอบัญชีรับเงินคืนได้) — ไม่ตั้ง = skip
-      E2E_PROMPTPAY_REFUND_EMAIL: ${{ secrets.E2E_PROMPTPAY_REFUND_EMAIL }}
+      # OPS-N2 (spec 07 กฎข้อ 33 — owner 2026-12-21): ส่งเฉพาะ PR ที่แตะทางจ่าย/คืนเงิน (classify-changes.sh) และ push ไป main; อื่นๆ = ค่าว่าง → pay-19 skip
+      E2E_PROMPTPAY_REFUND_EMAIL: ${{ needs.changes.outputs.refund_email == 'true' && secrets.E2E_PROMPTPAY_REFUND_EMAIL || '' }}
       JWT_SECRET: test
       COOKIE_SECRET: test
       # AF-2: secret ของ cookie `aff` (spec 05) — `medusa start` = production: ไม่ตั้ง = บูตไม่ขึ้น (OPS-7 AC-13)
@@ -498,6 +501,29 @@ jobs:
             changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" -- apps/storefront/e2e)
           fi
           node tools/ci/e2e-flaky-summary.mjs --expect 6 --changed "$changed" --summary "$GITHUB_STEP_SUMMARY" e2e-results/*/results.json
+      # OPS-N2 (spec 07 กฎข้อ 33): เหตุผลที่ pay-19 (คืนเงินพร้อมเพย์จริง → Stripe ส่งอีเมล) รัน/ข้ามใน run นี้ — env เป็น true/false เท่านั้น
+      - name: เหตุผลการรัน pay-19 (OPS-N2)
+        if: ${{ !cancelled() }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REFUND_EMAIL: ${{ needs.changes.outputs.refund_email }}
+          HAS_REFUND_SECRET: ${{ secrets.E2E_PROMPTPAY_REFUND_EMAIL != '' }}
+          # pay-19 skip เมื่อไม่มี key Stripe test คู่ (HAS_STRIPE_UI ใน e2e/support/stripe.ts) — ข้อความต้องตามเงื่อนไขจริง (review #934)
+          HAS_STRIPE_KEYS: ${{ secrets.STRIPE_TEST_API_KEY != '' && secrets.STRIPE_TEST_PUBLISHABLE_KEY != '' }}
+        run: |
+          if [ "$REFUND_EMAIL" != "true" ]; then
+            msg="pay-19 ข้าม: PR ไม่แตะทางจ่าย/คืนเงิน (tools/ci/classify-changes.sh) — owner 2026-12-21 (OPS-N2)"
+          elif [ "$HAS_REFUND_SECRET" != "true" ]; then
+            msg="pay-19 ข้าม: ไม่มี secret E2E_PROMPTPAY_REFUND_EMAIL (เช่น PR จาก fork)"
+          elif [ "$HAS_STRIPE_KEYS" != "true" ]; then
+            msg="pay-19 ข้าม: ไม่มี secret Stripe test (STRIPE_TEST_API_KEY/STRIPE_TEST_PUBLISHABLE_KEY)"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            msg="pay-19 รัน: PR แตะทางจ่าย/คืนเงิน — Stripe ส่งอีเมลขอบัญชีรับเงินคืนไปที่อีเมลบัญชี (OPS-N2)"
+          else
+            msg="pay-19 รัน: push ไป main (OPS-N2)"
+          fi
+          echo "$msg"
+          printf '### คืนเงินพร้อมเพย์จริง (pay-19)\n\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
       - env:
           RESULT: ${{ needs.storefront-e2e-shard.result }}
         run: |

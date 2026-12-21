@@ -1,0 +1,252 @@
+# OPS-N2 (spec 07 กฎข้อ 33, AC-446) — ผล test ในเครื่อง (base develop a30ba70b, Node 22, 2026-12-21)
+
+## RED (ก่อนแก้ classify-changes.sh / ci.yml)
+### tools/ci/classify-changes.test.sh — 39 เคสใหม่ล้ม (ไม่มี output refund_email)
+FAIL - pay-19 spec → ได้  คาด true
+FAIL - helper promptpay-race → ได้  คาด true
+FAIL - helper stripe → ได้  คาด true
+FAIL - helper cart-completion → ได้  คาด true
+FAIL - helper fixtures (ทุก e2e import) → ได้  คาด true
+... (FAIL ทั้ง 39 เคสใหม่)
+classify-changes: 35/74 passed
+FAIL - จำนวนเคสต้องเป็น 75 (ได้ 74)   ← รอบ red ตั้งจำนวนไว้ผิด (75) แก้เป็น 74 = 35 เดิม + 39 ใหม่
+
+### ci-workflow.unit.spec.ts -t OPS-N2 — 7 failed (ไม่มี output refund_email / env ของ shard ยังเป็น secrets ตรง / ไม่มี step เหตุผล)
+Tests:       7 failed, 58 skipped, 65 total
+
+### playwright --project=unit e2e/ops-n2-refund-email-gate.unit.spec.ts — 2 failed (closure + control ได้ "(ไม่มี output refund_email)"), 1 passed (ไล่ import)
+
+## GREEN
+### tools/ci/classify-changes.test.sh (แสดง 39 บรรทัดท้าย + สรุป; ทุกเคสรวม pay-19/helper 6 เคสแรกผ่าน — 74/74)
+ok   - payment-collections guard → true
+ok   - carts paid-session-guard → true
+ok   - workflows/payment → true
+ok   - hook paid-completion-failure → true
+ok   - hook complete-cart-validate → true
+ok   - hook flash-sale-allocation → true
+ok   - subscriber stripe-refund-webhook → true
+ok   - lib refunded-payments → true
+ok   - job refund-failure-scan → true
+ok   - module stripe-shared-customer → true
+ok   - medusa-config.ts (payment provider) → true
+ok   - package.json ของ backend (bump Medusa) → true
+ok   - package.json ที่ root → true
+ok   - checkout review → true
+ok   - หน้า checkout → true
+ok   - lib/data/cart.ts (placeOrder) → true
+ok   - util promptpay-finish → true
+ok   - ci.yml → true
+ok   - เอกสาร + pay-19 → true
+ok   - refund_email: diff ว่าง (กันพลาด) → true
+ok   - เอกสารล้วน (spec 06) → false
+ok   - prefix trap evidence ของ PAY-19 → false
+ok   - storefront หน้าแรก → false
+ok   - e2e คืนเงินอื่น (อีเมลสุ่ม) → false
+ok   - e2e/support อื่น → false
+ok   - package.json ของ storefront → false
+ok   - lockfile → false
+ok   - middlewares.ts (กลาง) → false
+ok   - hook promotion-active → false
+ok   - module group_buy → false
+ok   - admin widget refund-blocked (admin UI) → false
+ok   - affiliate payout (ไม่ใช่ payment) → false
+ok   - tools/ci script อื่น → false
+ok   - rename backend → docs/ → true/true
+ok   - rename backend → storefront → true/true
+ok   - rename .ts → .md → true/true
+ok   - rename docs → docs → false/false
+ok   - rename storefront → storefront → true/false
+ok   - rename docs/ops → docs/archive (OPS-22) → true/true
+classify-changes: 74/74 passed
+
+### positive control: สำเนา script ที่ตัด apps/storefront/e2e/support/stripe.ts ออกจากเกณฑ์ (CLASSIFY=<สำเนา>)
+FAIL - helper stripe → ได้ false คาด true
+classify-changes: 73/74 passed
+
+### apps/backend: jest ci-workflow.unit.spec.ts (ทั้งไฟล์ — แสดงเฉพาะ describe OPS-N2 + สรุป)
+  OPS-N2 ci.yml ส่งอีเมลคืนเงินของ pay-19 เฉพาะเมื่อจำเป็น
+    ✓ job changes: output refund_email มาจาก steps.classify และ event ที่ไม่ใช่ PR (push ไป main) ได้ refund_email=true (6 ms)
+    ✓ job shard: E2E_PROMPTPAY_REFUND_EMAIL = secret เฉพาะเมื่อ refund_email == 'true' (ไม่งั้นค่าว่าง) และไม่มีที่อื่นอ่าน secret นี้ตรงๆ
+    ✓ job รวม: step เหตุผลของ pay-19 เขียน $GITHUB_STEP_SUMMARY, if !cancelled(), อยู่ก่อนขั้นตัดสินผล และไม่กลืนผล
+    ✓ job รวม: event pull_request refund_email=false มี secret=true → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event pull_request refund_email=true มี secret=true → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event push refund_email=true มี secret=true → summary ตรงเหตุผล (2 ms)
+    ✓ job รวม: event pull_request refund_email=true มี secret=false → summary ตรงเหตุผล (3 ms)
+Tests:       65 passed, 65 total
+
+### pnpm --filter backend test:unit (ชุดเต็ม)
+Test Suites: 158 passed, 158 total
+Tests:       3118 passed, 3118 total
+
+### pnpm --filter storefront test:e2e:unit (ชุดเต็ม — รวม ops-n2-refund-email-gate + sec-2-admin-secret-out-of-trace)
+✓   68 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:47:7 › AC-446 pay-19 + helper ที่ import ได้ refund_email=true › closure ของ import มี pay-19 และ helper หลัก (กันการไล่ import พัง) (1ms)
+✓   70 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:59:7 › AC-446 pay-19 + helper ที่ import ได้ refund_email=true › ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (92ms)
+✓   91 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:64:7 › AC-446 pay-19 + helper ที่ import ได้ refund_email=true › control: e2e คืนเงินอื่นที่ใช้อีเมลสุ่ม (payments-refund) ไม่ได้ refund_email (5ms)
+✓   95 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:43:7 › AC-210 static guard › ไม่มีไฟล์ใน e2e/** (ยกเว้น helper) อ่าน env credential ของ admin (19ms)
+✓   99 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:50:7 › AC-210 static guard › guard จับวิธีหลบ: bracket/env()/destructure — ข้อความ skip ไม่นับ (1ms)
+✓  100 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:62:7 › AC-210 static guard › helper เรียก backend ด้วย fetch ของ Node และ export แค่ adminToken กับ adminSessionCookie (1ms)
+✓  101 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:71:7 › AC-210 static guard › adminHeaders ไม่ login เองผ่าน request ของ Playwright (0ms)
+✓  102 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:75:7 › AC-210 static guard › loginAdmin ไม่กรอกฟอร์ม/ไม่ส่งค่าเข้า browser — ใช้ cookie จาก adminSessionCookie (1ms)
+✓  103 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:82:7 › AC-210 static guard › mutation: loginAdmin ที่ใช้ keyboard.type / evaluate / fill → guard จับ (1ms)
+✓  104 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:110:7 › AC-210 static guard › E2E_PROMPTPAY_REFUND_EMAIL อ่านเฉพาะใน pay-19 และ pay-19 ยังปิด trace (17ms)
+✓  105 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:144:7 › AC-210 static guard › ไฟล์ที่ pay-19 ส่ง customer ผ่าน ไม่ fill/type อีเมล หรือพิมพ์อีเมลลง console (ชื่อ step/stdout ของ HTML report) (1ms)
+✓  106 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:148:7 › AC-210 static guard › mutation: body ใน expect / fill(customer.email) / type(email) / console.log(ctx.customer.email) → guard จับ (1ms)
+✓  107 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:168:7 › AC-210 static guard › mutation: ลบ trace: "off" ใน pay-19 หรืออ่านอีเมลในไฟล์อื่น → guard จับ (0ms)
+✓  109 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:213:7 › AC-211 helper admin-auth › adminToken POST /auth/user/emailpass ด้วย JSON email/password แล้วคืน token (3ms)
+✓  111 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:223:7 › AC-211 helper admin-auth › ใช้ SEED_ADMIN_* เมื่อไม่ตั้ง E2E_ADMIN_* (1ms)
+✓  112 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:233:7 › AC-211 helper admin-auth › adminSessionCookie POST /auth/session ด้วย Bearer และคืน cookie ตาม Set-Cookie ตัวเดียว (ไม่ hard-code ชื่อ) (1ms)
+✓  114 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:261:7 › AC-211 helper admin-auth › Set-Cookie ไม่มี attribute → httpOnly/secure false, ไม่มี sameSite/expires (0ms)
+✓  115 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:266:7 › AC-211 helper admin-auth › มี Set-Cookie มากกว่าหนึ่งตัว → Error บอกจำนวนและชื่อ ไม่มีค่า (ไม่เลือกเงียบๆ) (1ms)
+✓  116 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:279:7 › AC-211 helper admin-auth › /auth/session ไม่ตอบ Set-Cookie → Error บอก path และจำนวน 0 ไม่มี token (1ms)
+✓  117 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:287:7 › AC-211 helper admin-auth › ตอบ 401 ที่ echo รหัส/token → Error มี method/path/status แต่ไม่มีรหัส, token, Bearer, authorization (2ms)
+✓  119 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:301:7 › AC-211 helper admin-auth › 401 ที่ echo รหัสรูป JSON-escape และ encodeURIComponent → Error ไม่มีรูปใดของรหัส (0ms)
+✓  121 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:317:7 › AC-211 helper admin-auth › body ของ 2xx parse JSON ไม่ได้ → Error (ไม่ใช่ SyntaxError ดิบ) ที่ redact แล้ว (1ms)
+✓  122 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:329:7 › AC-211 helper admin-auth › /auth/session ตอบ 401 ที่ echo token → Error ไม่มี token (1ms)
+✓  124 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:338:7 › AC-211 helper admin-auth › ทุก call ส่ง AbortSignal (timeout) (1ms)
+✓  125 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:345:7 › AC-211 helper admin-auth › ไม่ตั้ง env → ข้อความมีชื่อ env ไม่มีค่า และไม่เรียก backend (1ms)
+377 passed (2.8s)
+
+### tools/ci อื่นที่ job lint-typecheck รัน
+check-stripe-events: 9/9 passed
+ok: Stripe webhook events ตรงกัน (10 event)
+assert-absent: 12/12 passed (0 skipped)
+# pass 19
+# fail 0
+bash -n tools/ci/classify-changes.sh: ok (shellcheck ไม่มีในเครื่อง/CI ของ repo)
+
+### pnpm lint && pnpm typecheck
+exit 0
+
+## e2e ที่ส่งอีเมลจริงผ่าน Stripe
+grep -rn E2E_PROMPTPAY_REFUND_EMAIL apps/storefront/e2e → อ่านค่าเฉพาะ pay-19-promptpay-refunded-reload.spec.ts (sec-2 unit อ้างชื่อเพื่อ guard เท่านั้น)
+AC-446 (5) (summary "pay-19 รัน: PR แตะทางจ่าย/คืนเงิน" ใน CI ของ PR นี้) — ดู job storefront-e2e ของ PR
+
+==================================================================
+# แก้ตาม review #934 (REQUEST CHANGES) — 2026-12-21, base develop a30ba70b (develop ไม่ขยับ)
+
+## RED
+### e2e/ops-n2-refund-email-gate.unit.spec.ts ขยายเป็น import closure ของจุดเข้า 3 ฝั่ง (กฎ 33e) — กับ script เดิม: 2 failed (backend, storefront)
+ไฟล์ใน closure ที่ได้ refund_email=false: backend 25, storefront 94
+"apps/backend/src/api/admin/flash-sales/[campaign_id]/config/route.ts",
+"apps/backend/src/api/admin/flash-sales/middlewares.ts",
+"apps/backend/src/api/admin/flash-sales/validators.ts",
+"apps/backend/src/lib/checkout-phase-timing.ts",
+"apps/backend/src/lib/flash-sale-allocation.ts",
+"apps/backend/src/lib/flash-sale-exclusivity.ts",
+"apps/backend/src/lib/flash-sale-preview.ts",
+"apps/backend/src/lib/flash-sale-units.ts",
+"apps/backend/src/lib/int4.ts",
+"apps/backend/src/lib/ops-alert.ts",
+"apps/backend/src/lib/promotion-exclusivity.ts",
+"apps/backend/src/modules/flash_sale/errors.ts",
+"apps/backend/src/modules/flash_sale/index.ts",
+"apps/backend/src/modules/flash_sale/models/flash-sale-cart-allocation.ts",
+"apps/backend/src/modules/flash_sale/models/flash-sale-config.ts",
+"apps/backend/src/modules/flash_sale/models/flash-sale-reservation.ts",
+"apps/backend/src/modules/flash_sale/models/flash-sale-usage.ts",
+"apps/backend/src/modules/flash_sale/service.ts",
+"apps/backend/src/modules/flash_sale/utils/allowance.ts",
+"apps/backend/src/modules/group_buy/errors.ts",
+"apps/backend/src/modules/resend/templates.ts",
+"apps/backend/src/workflows/flash-sale/get-active-flash-sales.ts",
+"apps/backend/src/workflows/flash-sale/upsert-flash-sale-config.ts",
+"apps/backend/src/workflows/hooks/promotion-active.ts",
+"apps/backend/src/workflows/hooks/promotion-exclusivity.ts",
+storefront (นับตาม dir):
+   1   components
+  12   components/ui
+   4   lib
+  14   lib/data
+   6   lib/forms
+   1   lib/hooks
+  35   lib/util
+   3   modules/cart
+  15   modules/common
+   1   modules/products
+   2   modules/skeletons
+
+### ci-workflow.unit.spec.ts OPS-N2 — เคสใหม่ (nit: ไม่มี key Stripe test → ต้องเขียน "ข้าม") ก่อนแก้ step: 2 failed, 7 passed
+
+## GREEN
+### tools/ci/classify-changes.test.sh
+ok   - closure: hook promotion-active (completion) → true
+ok   - closure: flash_sale service (FLASH_LIMIT_EXCEEDED) → true
+ok   - closure: flash_sale utils/allowance → true
+ok   - closure: lib/flash-sale-units → true
+ok   - closure: workflow upsert-flash-sale-config → true
+ok   - closure: admin flash-sales config route → true
+ok   - closure: lib/ops-alert → true
+ok   - closure: storefront util place-order-outcome → true
+ok   - closure: storefront lib/constants.tsx → true
+ok   - closure: storefront lib/data/cart-inventory → true
+ok   - closure: storefront modules/common → true
+ok   - ไม่นับ: lib/line-email-limits (นอก closure) → false
+ok   - ไม่นับ: storefront modules/products อื่น → false
+ok   - ไม่นับ: storefront modules/account → false
+ok   - ไม่นับ: hook นอก workflows/hooks (workflow group-buy) → false
+classify-changes: 88/88 passed
+
+### positive control 1: CLASSIFY=<สำเนาที่ตัด helper stripe.ts>
+FAIL - helper stripe → ได้ false คาด true
+FAIL - closure: hook promotion-active (completion) → ได้ false คาด true
+FAIL - closure: flash_sale service (FLASH_LIMIT_EXCEEDED) → ได้ false คาด true
+FAIL - closure: flash_sale utils/allowance → ได้ false คาด true
+FAIL - closure: lib/flash-sale-units → ได้ false คาด true
+FAIL - closure: workflow upsert-flash-sale-config → ได้ false คาด true
+FAIL - closure: admin flash-sales config route → ได้ false คาด true
+FAIL - closure: lib/ops-alert → ได้ false คาด true
+FAIL - closure: storefront util place-order-outcome → ได้ false คาด true
+FAIL - closure: storefront lib/constants.tsx → ได้ false คาด true
+FAIL - closure: storefront lib/data/cart-inventory → ได้ false คาด true
+FAIL - closure: storefront modules/common → ได้ false คาด true
+classify-changes: 76/88 passed
+### positive control 2: แทน script ชั่วคราวด้วยสำเนาที่ตัด apps/backend/src/modules/flash_sale/* → ops-n2-refund-email-gate (คืน script จริงแล้ว)
++   "apps/backend/src/modules/flash_sale/errors.ts",
++   "apps/backend/src/modules/flash_sale/index.ts",
++   "apps/backend/src/modules/flash_sale/models/flash-sale-cart-allocation.ts",
++   "apps/backend/src/modules/flash_sale/models/flash-sale-config.ts",
++   "apps/backend/src/modules/flash_sale/models/flash-sale-reservation.ts",
++   "apps/backend/src/modules/flash_sale/models/flash-sale-usage.ts",
++   "apps/backend/src/modules/flash_sale/service.ts",
++   "apps/backend/src/modules/flash_sale/utils/allowance.ts",
+1 failed
+4 passed (1.1s)
+
+### e2e/ops-n2-refund-email-gate.unit.spec.ts
+✓  1 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:111:7 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › resolver ไล่ import ได้จริง (relative + alias @lib/@modules) — closure มีไฟล์ที่รู้ว่าต้องอยู่ (35ms)
+✓  2 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › e2e: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (57ms)
+✓  3 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › backend: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (131ms)
+✓  4 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › storefront: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (454ms)
+✓  5 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:129:7 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › control: e2e คืนเงินอื่นที่ใช้อีเมลสุ่ม (payments-refund) และ backend นอกทางจ่าย (group_buy service) ได้ false (8ms)
+5 passed (939ms)
+
+### ci-workflow.unit.spec.ts (แสดง OPS-N2 + สรุปทั้งไฟล์)
+  OPS-N2 ci.yml ส่งอีเมลคืนเงินของ pay-19 เฉพาะเมื่อจำเป็น
+    ✓ job changes: output refund_email มาจาก steps.classify และ event ที่ไม่ใช่ PR (push ไป main) ได้ refund_email=true (5 ms)
+    ✓ job shard: E2E_PROMPTPAY_REFUND_EMAIL = secret เฉพาะเมื่อ refund_email == 'true' (ไม่งั้นค่าว่าง) และไม่มีที่อื่นอ่าน secret นี้ตรงๆ
+    ✓ job รวม: step เหตุผลของ pay-19 เขียน $GITHUB_STEP_SUMMARY, if !cancelled(), อยู่ก่อนขั้นตัดสินผล และไม่กลืนผล (1 ms)
+    ✓ job รวม: event pull_request refund_email=false มีอีเมล=true มี key Stripe=true → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event pull_request refund_email=true มีอีเมล=true มี key Stripe=true → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event push refund_email=true มีอีเมล=true มี key Stripe=true → summary ตรงเหตุผล (2 ms)
+    ✓ job รวม: event pull_request refund_email=true มีอีเมล=false มี key Stripe=true → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event pull_request refund_email=true มีอีเมล=true มี key Stripe=false → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event push refund_email=true มีอีเมล=true มี key Stripe=false → summary ตรงเหตุผล (3 ms)
+Tests:       67 passed, 67 total
+
+### pnpm --filter backend test:unit
+Test Suites: 158 passed, 158 total
+Tests:       3120 passed, 3120 total
+### pnpm --filter storefront test:e2e:unit
+379 passed (3.2s)
+### tools/ci อื่น
+check-stripe-events: 9/9 passed
+ok: Stripe webhook events ตรงกัน (10 event)
+assert-absent: 12/12 passed (0 skipped)
+# pass 19
+# fail 0
+bash -n classify-changes.sh: ok
+### pnpm lint && pnpm typecheck: exit 0
+
+## ผลกระทบของเกณฑ์ใหม่ (ข้อมูลให้ owner)
+ไฟล์ source (ไม่รวม test) ที่ได้ refund_email=true: apps/storefront/src 238/409, apps/backend/src 64/401
+PR โค้ด 28 ตัวล่าสุดที่ merge เข้า develop (merge commit 40 ตัวล่าสุด): เกณฑ์ใหม่ 12/28 ได้ true (เกณฑ์รอบแรก 3/28)

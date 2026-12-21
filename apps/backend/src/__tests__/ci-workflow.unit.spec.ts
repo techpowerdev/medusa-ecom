@@ -715,3 +715,92 @@ describe("SEC-2 ci.yml สแกน secret ใน artifact ของ e2e ก่�
     expect(violations(mutate((steps) => void delete steps[scanIdxOf(steps)].if))).toEqual(["secret-scan ไม่ใช่ if: ${{ !cancelled() }}"])
   })
 })
+
+// OPS-N2 (spec 07 กฎข้อ 33, AC-446 — owner 2026-12-21): pay-19 คืนเงินพร้อมเพย์จริง → Stripe ส่งอีเมลขอบัญชีไปที่อีเมลบัญชีทุก run
+// → shard ได้ secret E2E_PROMPTPAY_REFUND_EMAIL เฉพาะเมื่อ classify-changes.sh ตัดสิน refund_email=true (PR แตะทางจ่าย/คืนเงิน) หรือ push ไป main
+// ไม่ได้ = ค่าว่าง → pay-19 skip ตาม test.skip(!REFUND_EMAIL) เดิม; job รวมเขียนเหตุผลลง job summary
+describe("OPS-N2 ci.yml ส่งอีเมลคืนเงินของ pay-19 เฉพาะเมื่อจำเป็น", () => {
+  type EnvJob = Job & { env?: Record<string, string>; outputs?: Record<string, string> }
+  const changesJob = jobs["changes"] as EnvJob | undefined
+  const shardJob = jobs["storefront-e2e-shard"] as EnvJob | undefined
+  const aggSteps = stepsOf("storefront-e2e")
+  const GATED = "${{ needs.changes.outputs.refund_email == 'true' && secrets.E2E_PROMPTPAY_REFUND_EMAIL || '' }}"
+  const reasonIdx = aggSteps.findIndex((s) => /needs\.changes\.outputs\.refund_email/.test(JSON.stringify(s.env ?? {})))
+  const reason = aggSteps[reasonIdx]
+  const decisionIdx = aggSteps.findIndex((s) => /needs\.storefront-e2e-shard\.result/.test(JSON.stringify(s.env ?? {})))
+
+  it("job changes: output refund_email มาจาก steps.classify และ event ที่ไม่ใช่ PR (push ไป main) ได้ refund_email=true", () => {
+    expect(changesJob?.outputs?.refund_email).toBe("${{ steps.classify.outputs.refund_email }}")
+    const classify = (changesJob?.steps ?? []).find((s) => s.id === "classify")
+    const dir = mkdtempSync(path.join(os.tmpdir(), "ops-n2-"))
+    try {
+      const out = path.join(dir, "out")
+      writeFileSync(out, "")
+      const r = spawnSync("bash", ["-e", "-c", classify?.run ?? "exit 1"], {
+        cwd: REPO_DIR,
+        env: { ...process.env, EVENT_NAME: "push", GITHUB_OUTPUT: out },
+        encoding: "utf8",
+      })
+      expect(r.status).toBe(0)
+      expect(readFileSync(out, "utf8").split("\n")).toEqual(expect.arrayContaining(["code=true", "backend=true", "refund_email=true"]))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("job shard: E2E_PROMPTPAY_REFUND_EMAIL = secret เฉพาะเมื่อ refund_email == 'true' (ไม่งั้นค่าว่าง) และไม่มีที่อื่นอ่าน secret นี้ตรงๆ", () => {
+    expect(shardJob?.env?.E2E_PROMPTPAY_REFUND_EMAIL).toBe(GATED)
+    // ที่อื่นใน ci.yml ห้ามส่งค่า secret นี้เข้า env (job รวมได้แค่ true/false)
+    const raw = readFileSync(path.join(REPO_DIR, ".github/workflows/ci.yml"), "utf8")
+    const uses = raw.split("\n").filter((l) => /secrets\.E2E_PROMPTPAY_REFUND_EMAIL/.test(l))
+    expect(uses.filter((l) => !l.includes(GATED) && !/secrets\.E2E_PROMPTPAY_REFUND_EMAIL != ''/.test(l))).toEqual([])
+    // สแกน secret ยังครอบ env นี้ (ค่าว่าง = script ข้ามชื่อนั้นเอง — SEC-2b)
+    const scan = (shardJob?.steps ?? []).find((s) => s.id === "secret-scan")
+    expect(scan?.run).toMatch(/--secret-env E2E_PROMPTPAY_REFUND_EMAIL\b/)
+  })
+
+  it("job รวม: step เหตุผลของ pay-19 เขียน $GITHUB_STEP_SUMMARY, if !cancelled(), อยู่ก่อนขั้นตัดสินผล และไม่กลืนผล", () => {
+    expect(reason).toBeDefined()
+    expect(reason?.if).toBe("${{ !cancelled() }}")
+    expect(reason?.run).toContain("$GITHUB_STEP_SUMMARY")
+    expect(reason?.run).not.toMatch(/\|\|\s*true/)
+    expect(reason).not.toHaveProperty("continue-on-error")
+    expect(decisionIdx).toBeGreaterThan(reasonIdx)
+    // env ของ step: ค่าเป็น true/false เท่านั้น (ไม่ส่งค่า secret)
+    expect(Object.values(reason?.env ?? {}).filter((v) => /secrets\.E2E_PROMPTPAY_REFUND_EMAIL(?! != '')/.test(v))).toEqual([])
+  })
+
+  it.each([
+    ["pull_request", "false", "true", "true", /pay-19 ข้าม: PR ไม่แตะทางจ่าย\/คืนเงิน.*owner 2026-12-21/],
+    ["pull_request", "true", "true", "true", /pay-19 รัน: PR แตะทางจ่าย\/คืนเงิน/],
+    ["push", "true", "true", "true", /pay-19 รัน: push ไป main/],
+    ["pull_request", "true", "false", "true", /pay-19 ข้าม: ไม่มี secret E2E_PROMPTPAY_REFUND_EMAIL/],
+    // review #934 nit: pay-19 skip เมื่อไม่มี key Stripe test (HAS_STRIPE_UI) → ห้ามเขียน "รัน"
+    ["pull_request", "true", "true", "false", /pay-19 ข้าม: ไม่มี secret Stripe test/],
+    ["push", "true", "true", "false", /pay-19 ข้าม: ไม่มี secret Stripe test/],
+  ])("job รวม: event %s refund_email=%s มีอีเมล=%s มี key Stripe=%s → summary ตรงเหตุผล", (event, refund, hasSecret, hasStripe, want) => {
+    const envKey = (re: RegExp) => Object.entries(reason?.env ?? {}).find(([, v]) => re.test(v))?.[0] ?? "MISSING"
+    const dir = mkdtempSync(path.join(os.tmpdir(), "ops-n2-"))
+    try {
+      const summary = path.join(dir, "summary")
+      writeFileSync(summary, "")
+      const r = spawnSync("bash", ["-e", "-c", reason?.run ?? "exit 1"], {
+        env: {
+          ...process.env,
+          GITHUB_STEP_SUMMARY: summary,
+          [envKey(/github\.event_name/)]: event,
+          [envKey(/needs\.changes\.outputs\.refund_email/)]: refund,
+          [envKey(/secrets\.E2E_PROMPTPAY_REFUND_EMAIL != ''/)]: hasSecret,
+          [envKey(/secrets\.STRIPE_TEST_API_KEY != ''.*secrets\.STRIPE_TEST_PUBLISHABLE_KEY != ''/)]: hasStripe,
+        },
+        encoding: "utf8",
+      })
+      expect(r.status).toBe(0)
+      const text = readFileSync(summary, "utf8")
+      expect(text).toMatch(want)
+      if (!String(want).includes("รัน")) expect(text).not.toMatch(/pay-19 รัน/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
