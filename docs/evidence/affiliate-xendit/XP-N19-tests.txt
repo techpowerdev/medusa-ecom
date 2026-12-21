@@ -1,0 +1,309 @@
+# XP-N19 ภาษีหัก ณ ที่จ่าย (backend) — spec 12 กฎ 43 a–e, g / AC-439 (ส่วน XP-N19)
+# วันที่ 2026-12-21 · Node 22 · Postgres container medusa-ecom-postgres-1 · Redis db 12 · Xendit จำลอง (tools/xendit-mock) เท่านั้น
+
+## unit (ไฟล์ที่เกี่ยวข้อง)
+PASS src/modules/affiliate/utils/__tests__/withholding.unit.spec.ts
+    ✓ amount "1000" × rate "3" → "30" (3 ms)
+    ✓ amount "333.33" × rate "3" → "9.99"
+    ✓ amount "100.10" × rate "3" → "3"
+    ✓ amount "1000" × rate "0" → "0"
+    ✓ amount "500" × rate "35" → "175" (1 ms)
+    ✓ amount "0.01" × rate "35" → "0"
+    ✓ amount "1000" × rate "1.5" → "15"
+    ✓ amount "999.99" × rate "2.75" → "27.49"
+    ✓ ไม่มี Number/parseFloat ในไฟล์ (เงินคำนวณด้วย MathBN เท่านั้น)
+    ✓ "0" → valid (1 ms)
+    ✓ "3" → valid
+    ✓ "35" → valid
+    ✓ "35.00" → valid
+    ✓ "1.5" → valid
+    ✓ "0.01" → valid
+    ✓ "35.01" → invalid
+    ✓ "-1" → invalid
+    ✓ "3.001" → invalid
+    ✓ "abc" → invalid
+    ✓ "" → invalid
+    ✓ "1e1" → invalid
+    ✓ " 3" → invalid
+    ✓ "3." → invalid
+    ✓ 3 → invalid
+    ✓ null → invalid
+    ✓ undefined → invalid
+    ✓ ไม่มีแถว / null → null (ยังไม่ตั้ง) ไม่ log
+    ✓ ค่าในช่วง → string จาก raw
+    ✓ ค่านอกช่วง "40" (แก้ DB ตรง) → null + log warn
+    ✓ ค่านอกช่วง "-1" (แก้ DB ตรง) → null + log warn
+    ✓ ค่านอกช่วง "1.234" (แก้ DB ตรง) → null + log warn (1 ms)
+    ✓ เลือกเฉพาะชื่อ เลขผู้เสียภาษี และที่อยู่ — ไม่มีบัญชี/เบอร์/อีเมล
+PASS src/__tests__/check-go-live-withdrawal-fee.unit.spec.ts
+    ✓ เปิด Xendit + ไม่มีแถว affiliate_setting → FAIL (5 ms)
+    ✓ เปิด Xendit + withdrawal_fee = null → FAIL
+    ✓ เปิด Xendit + ค่านอกช่วง (900) → FAIL
+    ✓ เปิด Xendit + ตั้งค่า 15 → ไม่มี FAIL ของค่าธรรมเนียม (1 ms)
+    ✓ ไม่ตั้ง XENDIT_SECRET_KEY (ทาง manual) → ไม่ตรวจค่าธรรมเนียม
+    ✓ ข้อความ FAIL ไม่มีคำว่า XENDIT ตัวใหญ่ (ไม่ปนกับข้อ env ของ XP-1) (3 ms)
+PASS src/__tests__/check-go-live-wht-rate.unit.spec.ts
+    ✓ ไม่ตั้ง XENDIT_SECRET_KEY (ทาง manual) + ไม่มีแถว affiliate_setting → FAIL ข้อความมีชื่อค่าตั้งและหน้า admin (2 ms)
+    ✓ withdrawal_wht_rate = null → FAIL
+    ✓ ค่านอกช่วง (40 — แก้ DB ตรง) → FAIL
+    ✓ ตั้ง "0" แล้ว → ไม่มี FAIL ใดเลย
+    ✓ ตั้ง "3" แล้ว → ไม่มี FAIL ใดเลย (5 ms)
+PASS src/workflows/affiliate/__tests__/manual-payout-verified.unit.spec.ts
+    ✓ ขอ lock affiliate-payout:<affiliate_id> ก่อน affiliate-payout-paid:<payout_id> ทีละ key (สอง acquire) แล้วตรวจ profile ก่อนเขียน (15 ms)
+    ✓ ไม่มี profile → AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เขียน entry/payout และคืน lock ทั้งสอง (19 ms)
+    ✓ pending_review → AFFILIATE_PAYOUT_INFO_REQUIRED ไม่เขียน entry/payout และคืน lock ทั้งสอง (2 ms)
+    ✓ ไม่ verified → AFFILIATE_PAYOUT_INFO_REQUIRED ไม่สร้าง payout (ตรวจใต้ lock affiliate-payout:<id>) (1 ms)
+    ✓ verified → สร้าง draft (1 ms)
+PASS src/__tests__/xendit-ops-docs.unit.spec.ts
+    ✓ มีหัวข้อ "Xendit payout" และหัวข้อย่อยครบ (2 ms)
+    ✓ XENDIT_SECRET_KEY อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example (1 ms)
+    ✓ XENDIT_WEBHOOK_TOKEN อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example
+    ✓ XENDIT_API_BASE_URL อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example (4 ms)
+    ✓ XENDIT_HTTP_TIMEOUT_MS อยู่ในหัวข้อ Env ของ Xendit และ apps/backend/.env.example (1 ms)
+    ✓ XENDIT_API_BASE_URL มีคำเตือนห้ามตั้งบน staging/prod
+    ✓ webhook URL /hooks/xendit/payout, event v3_payout.* และ token x-callback-token
+    ✓ หัวข้อ Prod guards มี guard ของ Xendit (กฎ 20)
+    ✓ ไม่มีเลขยาวที่อาจเป็นเลขบัญชี/เลขบัตรจริง (กฎ 17) (1 ms)
+    ✓ ค่าธรรมเนียม: label จริงของ admin, ช่วง [0, 500), ไม่ใช่ env และห้ามแก้ DB ตรง
+    ✓ อนุมัติ: ข้อมูลผู้รับเงิน (Payee profile → Verify) แล้ว Approve & transfer / Reject (1 ms)
+    ✓ อ่านเหตุจากโค้ดได้ครบ
+    ✓ ทุกเหตุมี code ของ alert (XENDIT_PAYOUT_<เหตุ>) และ key ในหัวข้อ alert (1 ms)
+    ✓ ทุก cause ของ unconfirmed ที่ decideResend ให้ได้อยู่ในเอกสาร
+    ✓ แต่ละแถวของตารางมี key ตรงกับเหตุในโค้ด (key ผิด = แถวหาย)
+    ✓ สิ่งที่แอดมินต้องทำของเหตุที่เสี่ยงจ่ายซ้ำ (second_id, failed_succeeded, mismatch) (1 ms)
+    ✓ conflict_409: ห้าม not_found_at_xendit ไม่ว่ากรณีใด — เจอผูก id, ไม่เจอติดต่อ Xendit support ไม่คืน entry
+    ✓ reversed: entry คง paid แอดมินจัดการเอง (Q-XP-4); stuck = 48 ชม.
+    ✓ เพดานส่งซ้ำในเอกสารตรงกับโค้ด (1 ชม.) และ XP-11 ต้องยืนยันอายุ idempotency key ≥ เพดาน
+    ✓ ค้นใน dashboard ของ Xendit ด้วย reference = payout id ก่อน แล้วจึง POST …/resolve
+    ✓ not_found_at_xendit ใช้ได้เฉพาะหลัง resend_stopped_at ตั้ง (รอ alert unconfirmed ก่อน) — ไม่งั้น AFFILIATE_PAYOUT_NOT_RESOLVABLE
+    ✓ ห้ามส่งคำสั่งโอนใหม่เองใน dashboard และขั้น 1 ค้น dashboard ก่อนเสมอ
+    ✓ payout ที่เคยได้ 409 ห้ามใช้ not_found_at_xendit ไม่ว่ากรณีใด (กฎ 11, 24 — Xendit มีรายการของ key แล้ว) และโค้ดกันด้วย AFFILIATE_PAYOUT_XENDIT_CONFLICT (1 ms)
+    ✓ พฤติกรรมของ Xendit ที่ยังไม่ยืนยันระบุ XP-11 และแยก webhook กับรอบ job สำรอง
+    ✓ ถอด XENDIT_SECRET_KEY แล้ว job return ทันที (ไม่มีการตาม) และ 409 = หยุดส่งซ้ำทันที (XP-N5 กฎ 24b — ไม่ใช่ส่งซ้ำทุกรอบจนเพดาน)
+    ✓ แถว conflict_409 และ runbook unconfirmed อ้าง AFFILIATE_PAYOUT_XENDIT_CONFLICT, xendit_conflict_at, xendit_payout_conflict_mark_failed
+    ✓ ไม่มีคำสั่งค้น log xendit_payout_create_failed และไม่มี 'ส่งซ้ำทุกรอบ' คู่กับ 409 (1 ms)
+    ✓ alert conflict_409 มาแต่ xendit_conflict_at ว่าง (บันทึกล้ม) = ถือว่าเคย 409 ห้าม not_found และตรวจว่า payout ถูกปิด failed ไปแล้วหรือยัง
+    ✓ ขั้นล้าง xendit_conflict_at (Q-XP-8): เฉพาะ Xendit support ยืนยันเป็นลายลักษณ์อักษร + เลขเคสใน ticket ก่อนทำ
+    ✓ SQL รัดตาม review #868 r2: WHERE ครบทุกเงื่อนไข, SET เฉพาะ xendit_conflict_at, ต้องได้ UPDATE 1 (0 = หยุดตรวจใหม่) (1 ms)
+    ✓ ห้ามล้าง resend_stopped_at และห้ามแก้ column อื่น — ไม่มี SQL ใดใน production.md ตั้ง resend_stopped_at หรือ xendit_conflict_at นอกขั้นนี้
+    ✓ ยืนยันด้วย GET /admin/affiliate/payouts/:id หลังล้างก่อนใช้ not_found
+    ✓ go-live ข้อใหม่ "โอนถอนจริง ฿500 1 รายการ + webhook ถึง" ต่อท้ายรายการเดิม
+    ✓ go-live ข้อ 19 ตรวจค่าธรรมเนียมจริงของ Xendit จากรายการ ฿500 เทียบสัญญา (owner 2026-12-21 — v3 ไม่มี field ค่าธรรมเนียม, Q-XP-1)
+    ✓ check:go-live FAIL เมื่อตั้ง key แต่ยังไม่ตั้งค่าธรรมเนียม — ข้อความชี้หน้า admin (2 ms)
+    ✓ เป็นหัวข้อย่อยของการตั้งค่าธรรมเนียม และบอกว่าทางปกติคือหน้า admin (1 ms)
+    ✓ SQL แก้ทั้ง withdrawal_fee และ raw_withdrawal_fee ใน UPDATE เดียว
+    ✓ ไม่เหลือข้อความ "ห้ามแก้ DB ตรง" ที่ขัดกับ runbook
+    ✓ ไม่มี ttl 30 วิ; ttl ของ lock = XENDIT_PAYOUT_LOCK_TTL_S พร้อมผลข้างเคียง webhook 503 (1 ms)
+    ✓ บรรทัด XENDIT_HTTP_TIMEOUT_MS บอกเพดาน 15000 (ค่าที่มากกว่าถูกตัด)
+    ✓ ชื่อ env ทุกตัวที่ infra-modules.ts อ่าน (S3_* + KYC_S3_*) อยู่ในหัวข้อและ .env.example (1 ms)
+    ✓ provider r2-file (identifier จากโค้ด) ไม่ใช้ file-s3
+    ✓ bucket private: ห้ามเปิด r2.dev, custom domain และ public access (1 ms)
+    ✓ CORS ของ bucket private: origin ของ admin (https, ไม่ใช่ *), method PUT อย่างเดียว, header content-type — สำหรับ import CSV ผ่าน presigned
+    ✓ token ของ R2: จำกัดเฉพาะ bucket, เลือก token เดียวสองสิทธิ์หรือแยก
+    ✓ dev: ลิงก์ export CSV ของ file-local ได้ 404 — เปิดไฟล์จาก private-uploads/; prod image USER node ต้องตั้ง S3
+    ✓ ไม่มีค่าที่ดูเหมือน account id/key จริง (hex ≥ 32 ตัว)
+    ✓ เพดาน body ที่ reverse proxy: backend 1 MB ยกเว้น route อัปโหลดเอกสาร 14 MB; storefront 1 MB ยกเว้นหน้าสมัคร/โปรไฟล์ 11 MB (1 ms)
+    ✓ ห้าม CDN/reverse proxy ทับ Cache-Control ของ /_next/static/* (immutable)
+    ✓ storefront หลัง Cloudflare แบบ Proxied + origin รับเฉพาะ Cloudflare (Tunnel หรือ allowlist IP) ไม่งั้นปลอม CF-Connecting-IP ได้
+    ✓ ข้อ bucket private เปิดจาก URL สาธารณะไม่ได้ + check:go-live (S3_BUCKET)
+    ✓ ข้อเพดาน body ของ reverse proxy และ cache ของ /_next/static
+    ✓ ข้อยิงตรงที่ origin ของ storefront ไม่ได้ (CF-Connecting-IP)
+    ✓ pin เวอร์ชันเดียวกันสอง app ใน PR เดียว + compare-dataset.py (KYC-11) + NOTICE
+    ✓ SQL หา profile ที่ address_manual = false แบบไม่ดึง PII (รายงาน affiliate id เท่านั้น) + isValidThaiAddress
+    ✓ NOTICE ระบุเวอร์ชันที่ pin และ dataVersion ของ @geothai/core ที่ติดตั้งอยู่ (25 ms)
+    ✓ หัวข้อ Xendit dashboard: test mode ปฏิเสธ trycloudflare/ngrok — ใช้ named tunnel
+    ✓ อ่านหน้าที่อัปเอกสารจากโค้ดได้ (หน้าสมัคร/สมัครด้วย LINE/โปรไฟล์) — ถ้า 0 = วิธีอ่านโค้ดพัง
+    ✓ ตัวอย่าง nginx ของ storefront: 1 MB ทุก path + ข้อยกเว้น regex ตรงตัวเฉพาะหน้าที่อัปเอกสาร (1 ms)
+    ✓ เพดานของข้อยกเว้นเท่ากับ serverActions.bodySizeLimit ของ next.config (และ proxyClientMaxBodySize) (2 ms)
+    ✓ อธิบายว่า server action POST ไปที่ URL ของหน้า และ body เป็น multipart ไฟล์ดิบ (base64 เฉพาะขาไป backend)
+    ✓ go-live ข้อ reverse proxy ยิง 2 MB ไปทุกหน้าที่อัปเอกสารต้องไม่ได้ 413 และหน้าอื่นของ portal ได้ 413 (1 ms)
+    ✓ go-live ข้ออัปเอกสารจริง: ภาพสังเคราะห์เท่านั้น + ขั้นล้าง (Suspend + ลบ object ใน bucket private) — review #936 nit 2
+    ✓ ADR-052 ภาคผนวก 2026-12-21 (KYC-N3) — ไม่แก้เนื้อเดิม (1 ms)
+    ✓ มีข้อตั้งอัตราหักภาษี ณ ที่จ่ายตามที่นักบัญชียืนยัน + ชี้ check:go-live และหน้า admin
+PASS src/__tests__/medusa-config.infra.unit.spec.ts
+    ✓ uses Medusa's Redis modules in production when REDIS_URL is set (225 ms)
+    ✓ keeps Medusa's in-memory defaults for dev (medusa develop) (124 ms)
+    ✓ keeps Medusa's in-memory defaults for jest / medusa-test-utils (106 ms)
+    ✓ keeps Medusa's in-memory defaults for production without REDIS_URL (108 ms)
+    ✓ refuses to boot MEDUSA_WORKER_MODE=server in production without REDIS_URL (in-memory event bus cannot cross processes) (99 ms)
+    ✓ refuses to boot MEDUSA_WORKER_MODE=worker in production without REDIS_URL (in-memory event bus cannot cross processes) (103 ms)
+    ✓ sets the pg pool size from DATABASE_POOL_MIN/MAX (116 ms)
+    ✓ leaves Medusa's default pool when DATABASE_POOL_* is unset (113 ms)
+    ✓ AC-420 ตั้ง S3_BUCKET + KYC_S3_BUCKET → provider เดียวคือ r2-file (ไม่มี file-s3) สอง bucket ใช้ credential ของ S3_* กับ bucket private (108 ms)
+    ✓ AC-420 ตั้ง KYC_S3_ACCESS_KEY_ID/SECRET → bucket private ใช้ credential แยก (125 ms)
+    ✓ AC-420 ไม่ตั้ง S3_BUCKET (dev/CI) → file-local ตัวเดียวที่ private_upload_dir อยู่นอก <cwd>/static (128 ms)
+    ✓ AC-420 ตั้ง S3_BUCKET แต่ไม่ตั้ง KYC_S3_BUCKET → checkBootEnv throw ข้อความมีชื่อตัวแปร (ทุก env) (107 ms)
+    ✓ AC-420 KYC_S3_BUCKET ซ้ำกับ S3_BUCKET → checkBootEnv throw (เอกสาร KYC ห้ามไป bucket public) (1 ms)
+    ✓ ไม่ตั้ง S3_BUCKET → checkBootEnv ไม่บังคับ KYC_S3_BUCKET
+    ✓ AC-420 check:go-live: NODE_ENV=production ไม่ตั้ง S3_BUCKET → FAIL ที่ระบุ S3_BUCKET; ตั้งแล้วไม่มีข้อนี้
+    ✓ AC-420 .env.example มีชื่อ KYC_S3_* ทั้ง 3 (ชื่อเท่านั้น ไม่มีค่า) (9 ms)
+    ✓ .gitignore ของ backend ไม่ให้ commit โฟลเดอร์ไฟล์ private ของ file-local (1 ms)
+PASS src/__tests__/prod-guards.unit.spec.ts
+    ✓ throws naming RESEND_API_KEY when missing (4 ms)
+    ✓ throws naming RESEND_FROM_EMAIL when missing (1 ms)
+    ✓ throws naming RESEND_API_KEY, RESEND_FROM_EMAIL when missing
+    ✓ ALLOW_TEST_PROVIDERS=true keeps the local provider for email (3 ms)
+    ✓ other values of ALLOW_TEST_PROVIDERS do not disable the guard (1 ms)
+    ✓ outside production keeps the local fallback
+    ✓ production with both values uses Resend
+    ✓ production without ALLOW_TEST_PROVIDERS → Stripe only (1 ms)
+    ✓ production with ALLOW_TEST_PROVIDERS=true and non-production → includes pp_system_default
+    ✓ boots in production when everything is set (196 ms)
+    ✓ AC-13 production without AFFILIATE_TOKEN_SECRET throws with the variable name (104 ms)
+    ✓ AC-17 production with STOREFRONT_URL="" throws with the variable name (98 ms)
+    ✓ AC-17 production with STOREFRONT_URL="shop.example.com" throws with the variable name (103 ms)
+    ✓ AC-17 production with STOREFRONT_URL="ftp://shop.example.com" throws with the variable name (98 ms)
+    ✓ AC-17 production with STOREFRONT_URL="https://" throws with the variable name (98 ms)
+    ✓ AC-17 production with STOREFRONT_URL="http://exa mple.com" throws with the variable name (108 ms)
+    ✓ ALLOW_TEST_PROVIDERS does not disable the AFFILIATE_TOKEN_SECRET / STOREFRONT_URL guards (227 ms)
+    ✓ outside production warns once per missing variable at boot (107 ms)
+    ✓ AC-46a loading the config again with the inherited env (forked migrate child) does not repeat warnings (347 ms)
+    ✓ AC-46a guards still throw in a forked child even after the parent warned (188 ms)
+    ✓ outside production with both set does not warn (110 ms)
+    ✓ AC-20 production with ALLOW_TEST_PROVIDERS=true still boots and warns exactly once (100 ms)
+    ✓ AC-20 production without the variable does not warn about ALLOW_TEST_PROVIDERS (100 ms)
+    ✓ AC-20 production with an empty value does not warn about ALLOW_TEST_PROVIDERS (115 ms)
+    ✓ AC-20 development with ALLOW_TEST_PROVIDERS=true does not warn about ALLOW_TEST_PROVIDERS (90 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="" throws with the variable name (85 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="abc" throws with the variable name (85 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz" throws with the variable name (178 ms)
+    ✓ (b) production with EVOUCHER_ENCRYPTION_KEY="ababababababababababababababababababababababababababababababab" throws with the variable name (191 ms)
+    ✓ (b) ALLOW_TEST_PROVIDERS=true does not disable the key guard (136 ms)
+    ✓ (b) production with a valid 64 hex key does not throw (183 ms)
+    ✓ (c) production without EVOUCHER_ADMIN_EMAIL does not throw and returns one warning naming it
+    ✓ (c) production without OPS_ALERT_EMAIL does not throw and returns one warning naming it (1 ms)
+    ✓ (c) production without either email returns one warning per variable
+    ✓ (d) development without the three variables does not throw (152 ms)
+    ✓ (a) x-backend-env passes EVOUCHER_ENCRYPTION_KEY from the shell
+    ✓ (a) x-backend-env passes EVOUCHER_ADMIN_EMAIL from the shell
+    ✓ (a) x-backend-env passes OPS_ALERT_EMAIL from the shell
+    ✓ (a) TZ is the constant UTC (1 ms)
+    ✓ (a) service migrate receives all four
+    ✓ (a) service server receives all four
+    ✓ (a) service worker receives all four (1 ms)
+    ✓ production with EVOUCHER_ADMIN_EMAIL of spaces only does not throw and returns one warning naming it
+    ✓ production with OPS_ALERT_EMAIL of spaces only does not throw and returns one warning naming it
+    ✓ production with a real EVOUCHER_ADMIN_EMAIL does not warn about it
+    ✓ production with a real OPS_ALERT_EMAIL does not warn about it (6 ms)
+    ✓ the leading `export` comment lines of docker-compose.prod.yml include EVOUCHER_ENCRYPTION_KEY= (1 ms)
+    ✓ finds the production-mode jobs
+    ✓ every production-mode job sets AFFILIATE_TOKEN_SECRET
+    ✓ every production-mode job sets STOREFRONT_URL
+    ✓ every production-mode job sets EVOUCHER_ENCRYPTION_KEY
+    ✓ every production-mode job sets ALLOW_TEST_PROVIDERS=true (ADR-010 ข้อ 4)
+    ✓ STOREFRONT_URL in CI is an http(s) URL (1 ms)
+    ✓ AC-36 (e) EVOUCHER_ENCRYPTION_KEY in CI passes parseEncryptionKey (1 ms)
+    ✓ AC-36 (e) tools/ops/smoke-worker-mode.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET (3 ms)
+    ✓ AC-36 (e) tools/ops/smoke-redis-outage.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET (2 ms)
+    ✓ AC-36 (e) tools/load/run.sh generates EVOUCHER_ENCRYPTION_KEY like AFFILIATE_TOKEN_SECRET (3 ms)
+    ✓ apps/backend/.env.example has a STOREFRONT_URL= line (1 ms)
+    ✓ AC-36 (f) หัวข้อ Prod guards และ Go-live checklist ระบุ EVOUCHER_ENCRYPTION_KEY
+    ✓ มีหัวข้อและอ้างคำสั่ง check:go-live
+    ✓ AC-21 มีข้อ Q-F1: ค่าส่ง Standard / Standard return ยังเป็น placeholder shipping_rate
+    ✓ AC-21 ข้อที่พูดถึงค่าว่างของ ALLOW_TEST_PROVIDERS ระบุว่าไม่ตั้งกับตั้งเป็นค่าว่างนับเหมือนกัน
+    ✓ AC-25 ทุกบรรทัดที่พูดถึง ALLOW_TEST_PROVIDERS ใช้ถ้อยคำเดียวกับข้อ 3 (ไม่ตั้ง / ตั้งเป็นค่าว่าง)
+    ✓ AC-25 ข้อ Q-F1 บอกตำแหน่งแก้ shipping_rate และราคา shipping option ใน admin (1 ms)
+    ✓ AC-21 check:go-live นับ ALLOW_TEST_PROVIDERS ที่ไม่ตั้งกับค่าว่างเหมือนกัน แต่ค่าอื่นทุกค่าไม่ผ่าน (3 ms)
+    ✓ AC-48d check:go-live ล้มเมื่อ datctype ของ DB ปัจจุบันเป็น C พร้อมเหตุผล (1 ms)
+    ✓ AC-48d check:go-live ล้มเมื่อ datctype ของ DB ปัจจุบันเป็น POSIX พร้อมเหตุผล
+    ✓ AC-48d datctype en_US.utf8 ผ่าน
+    ✓ AC-48d datctype th_TH.UTF-8 ผ่าน
+    ✓ AC-48d datctype C.UTF-8 ผ่าน
+    ✓ AC-48d ข้อ 10 ของ Go-live checklist บอกว่า check:go-live ตรวจ datctype ให้อัตโนมัติ (1 ms)
+    ✓ package.json ของ backend มี script check:go-live ที่รันผ่าน medusa exec (1 ms)
+Tests:       202 passed, 202 total
+
+## unit ทั้งชุด (pnpm --filter backend test:unit): Test Suites: 189 passed · Tests: 3940 passed
+
+## integration: integration-tests/http/affiliate-settings.spec.ts
+    ✓ ยังไม่ตั้ง → GET { withdrawal_fee: null } (667 ms)
+    ✓ POST "15" → 1 แถว scope global + updated_by = admin; POST "20" → ยัง 1 แถว (719 ms)
+    ✓ ขอบล่าง/บน "0" → 200 (255 ms)
+    ✓ ขอบล่าง/บน "499.99" → 200 (210 ms)
+    ✓ "500" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (353 ms)
+    ✓ "-1" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (235 ms)
+    ✓ "1.234" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (229 ms)
+    ✓ "abc" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (216 ms)
+    ✓ 15 → 400 invalid_data และค่าเดิมไม่เปลี่ยน (233 ms)
+    ✓ field อื่นใน body → 400 (.strict()) (187 ms)
+    ✓ ไม่มี token admin → 401 ทั้ง GET และ POST (186 ms)
+    ✓ POST พร้อมกัน "10" กับ "12" → ทั้งคู่ 200, 1 แถว ค่าเป็นหนึ่งในสองค่า (541 ms)
+    ✓ แก้ใน DB ตรงเป็น 900 → ถือว่ายังไม่ตั้ง (null) + log warn affiliate_withdrawal_fee_invalid (294 ms)
+    ✓ ไม่ตั้ง XENDIT_SECRET_KEY + ตั้งค่าธรรมเนียมแล้ว → withdrawable enabled=false และ POST withdrawals → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (249 ms)
+    ✓ ไม่ตั้ง XENDIT_SECRET_KEY → POST /admin/affiliate/payouts/:id/approve → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (218 ms)
+    ✓ แก้ metadata ของ store ผ่าน POST /admin/stores/:id → ค่าธรรมเนียมไม่เปลี่ยน (221 ms)
+      ✓ "3" → 200 และ GET คืนทั้งสองค่า (181 ms)
+      ✓ ขอบ "0" → 200 (185 ms)
+      ✓ ขอบ "35" → 200 (191 ms)
+      ✓ "35.01" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (181 ms)
+      ✓ "-1" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (199 ms)
+      ✓ "3.001" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (169 ms)
+      ✓ "abc" → 400 invalid_data และค่าเดิมไม่เปลี่ยน (165 ms)
+      ✓ 3 → 400 invalid_data และค่าเดิมไม่เปลี่ยน (173 ms)
+      ✓ ส่งเฉพาะ withdrawal_wht_rate → withdrawal_fee คงค่าเดิม; ส่งเฉพาะ withdrawal_fee → rate คงค่าเดิม (186 ms)
+      ✓ body {} → 400 invalid_data ไม่สร้างแถว (139 ms)
+      ✓ key อื่นคู่กับ withdrawal_wht_rate → 400 (.strict()) (161 ms)
+      ✓ สร้างใหม่แล้วล้ม → ลบแถวจริง (hard delete) แล้วสร้างแถว global ใหม่ได้ (184 ms)
+      ✓ แก้แล้วล้ม → คืนทั้ง withdrawal_fee และ updated_by เดิม (199 ms)
+      ✓ แก้อัตราแล้วล้ม → คืน withdrawal_wht_rate เดิม (ค่าธรรมเนียมไม่เปลี่ยน) (209 ms)
+      ✓ แถวที่สอง scope global ชน unique ระดับ DB (183 ms)
+Tests:       31 passed, 31 total
+
+## integration: integration-tests/http/affiliate-withdrawal-request.spec.ts
+      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร) (411 ms)
+      ✓ AC-421 profile ไม่ verified → payout_ready false, payee_missing ["verification"], POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (393 ms)
+      ✓ AC-421 ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400 (236 ms)
+      ✓ profile bank_code ถูกถอด (แก้ DB ตรง) → payee_missing ["bank_account"], destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (200 ms)
+      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (228 ms)
+      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid (250 ms)
+      ✓ Ann suspended → 403 ทั้ง GET และ POST (179 ms)
+      ✓ Ann pending → 403 ทั้ง GET และ POST (243 ms)
+      ✓ ไม่มี token / token customer → 401 (373 ms)
+      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS (220 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15","expected_wht_amount":"0"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (225 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10","expected_wht_amount":"0"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (253 ms)
+      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (209 ms)
+      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (218 ms)
+      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (240 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400 (220 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15","expected_wht_amount":"0"} → 400 (210 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","expected_wht_amount":"0","amount":"1"} → 400 (197 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15"} → 400 (204 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15","expected_wht_amount":"0"} → 400 (216 ms)
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (288 ms)
+      ✓ AC-32: POST /affiliate/me/payouts ยัง 404 (208 ms)
+      ✓ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id> (505 ms)
+      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (1403 ms)
+      ✓ ยอด 0 → amount "0", net_amount null (ไม่ติดลบ), maximum_net "700000" (ธนาคาร — XP-N14) (295 ms)
+      ✓ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (222 ms)
+      ✓ ยอด ฿530 → net_amount "515" + maximum_net "700000" (AC-378 เดิม; ธนาคาร — XP-N14) (162 ms)
+      ✓ entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE (227 ms)
+      ✓ POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at (230 ms)
+      ✓ reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null (272 ms)
+      ✓ ธนาคาร: maximum_net "700000"; สุทธิ 700,000 → POST 200 (260 ms)
+      ✓ ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout (275 ms)
+      ✓ profile ไม่พร้อม (bank_code ถูกถอด) → payout_ready false, maximum_net "700000"; POST 400 ไม่สร้าง payout (254 ms)
+      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน (247 ms)
+      ✓ withdrawable wht_rate "3" wht_amount "30" net "955"; POST → snapshot ภาษี + wht_payee ตรง profile; เปลี่ยนอัตราภายหลังไม่กระทบ; ไม่มี wht_payee ใน response ใด (332 ms)
+      ✓ expected_wht_amount "29" → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED ไม่สร้าง payout (234 ms)
+      ✓ ตั้งค่าธรรมเนียมแต่ยังไม่ตั้งอัตรา → enabled false และ POST 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (233 ms)
+      ✓ ยอด ฿500 อัตรา "35" ค่าธรรมเนียม "400" (สุทธิ ≤ 0) → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (252 ms)
+      ✓ อนุมัติ → body ที่ Xendit จำลองได้ destination_amount = 95500 สตางค์ (ยอดสุทธิหลังหักภาษี + ค่าธรรมเนียม) (233 ms)
+      ✓ manual (verified) อัตรา "3" → draft wht_rate "3" wht_amount "30" net_amount = amount − wht + wht_payee; mark-paid ได้ (232 ms)
+      ✓ manual ยอดทศนิยม 333.33 อัตรา "3" → ภาษี 9.99 (ปัดลง) สุทธิ 323.34 (228 ms)
+      ✓ manual ยังไม่ตั้งอัตรา → 400 AFFILIATE_WHT_RATE_REQUIRED ไม่มีแถว (181 ms)
+      ✓ draft manual ที่ไม่มี snapshot ภาษี (สร้างก่อน XP-N19) → mark-paid 400 AFFILIATE_WHT_RATE_REQUIRED, entry ไม่เปลี่ยน (231 ms)
+Tests:       43 passed, 43 total
+
+## integration: integration-tests/http/prod-guards.spec.ts
+    ✓ AC-10 production seed on an empty DB enables only the Stripe providers (332 ms)
+    ✓ AC-11 check:go-live passes when every item is satisfied (383 ms)
+    ✓ AC-11 check:go-live fails on sk_test_ key, ALLOW_TEST_PROVIDERS and pp_system_default (184 ms)
+    ✓ AC-11 check:go-live fails when not run with NODE_ENV=production or without STRIPE_API_KEY (155 ms)
+    ✓ XP-N19 (AC-439) check:go-live fails until withdrawal_wht_rate is set (151 ms)
+    ✓ KYC-4c (AC-420) check:go-live fails in production without S3_BUCKET (file-local) (156 ms)
+    ✓ AC-13 GET /store/affiliate/r/:code without a secret redirects without per-request warnings (225 ms)
+    ✓ AC-10 production seed with ALLOW_TEST_PROVIDERS=true also enables pp_system_default (265 ms)
+Tests:       8 passed, 8 total
+
+## lint + typecheck: pnpm lint && pnpm typecheck — ผ่าน (0 errors); pnpm --filter backend build — ผ่าน

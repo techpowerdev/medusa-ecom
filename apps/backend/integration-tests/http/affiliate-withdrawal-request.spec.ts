@@ -5,7 +5,14 @@ import { createCustomerAccountWorkflow } from "@medusajs/medusa/core-flows"
 import winston from "winston"
 import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
-import { createVerifiedPayeeProfile, PAYEE_ACCOUNT_NUMBER, PAYEE_BANK } from "../helpers/affiliate-payee"
+import {
+  createVerifiedPayeeProfile,
+  PAYEE_ACCOUNT_NUMBER,
+  PAYEE_ADDRESS,
+  PAYEE_BANK,
+  PAYEE_TAX_ID,
+} from "../helpers/affiliate-payee"
+import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { useXenditMock } from "../helpers/xendit"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
@@ -18,7 +25,7 @@ import {
 jest.setTimeout(180 * 1000)
 
 // module xendit_payout ลงทะเบียนตาม XENDIT_SECRET_KEY (กฎ 19) — mock ตั้ง env ก่อน runner บูต
-useXenditMock()
+const getMock = useXenditMock()
 
 type HttpResult = { status: number; data: any }
 
@@ -60,9 +67,9 @@ medusaIntegrationTestRunner({
         })
         .then((r) => ({ status: r.status as number, data: r.data }))
 
-    const setFee = async (fee: string) => {
-      const res = await call(api.post("/admin/affiliate/settings", { withdrawal_fee: fee }, { headers: admin }))
-      expect(res.status).toBe(200)
+    // XP-N19 (กฎ 43a): ไม่ตั้งอัตราหักภาษี = ปิดการถอน — เคสเดิมตั้ง "0" (ค่าที่คาดเดิมไม่เปลี่ยน)
+    const setFee = async (fee: string, whtRate = "0") => {
+      await setAffiliateSettings(api, admin, { withdrawal_fee: fee, withdrawal_wht_rate: whtRate })
     }
 
     const entry = (affiliateId: string, orderId: string, amount: number | string, extra: Record<string, unknown> = {}) => ({
@@ -118,7 +125,7 @@ medusaIntegrationTestRunner({
     }
 
     const getWithdrawable = (headers: Record<string, string>) => call(api.get("/affiliate/me/withdrawable", { headers }))
-    const postWithdrawal = (headers: Record<string, string>, body: unknown = { expected_amount: "530", expected_fee: "15" }) =>
+    const postWithdrawal = (headers: Record<string, string>, body: unknown = { expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" }) =>
       call(api.post("/affiliate/me/withdrawals", body, { headers }))
 
     const payoutsOf = async (affiliateId: string) => {
@@ -270,7 +277,7 @@ medusaIntegrationTestRunner({
         await setFee("15")
         await seedAnn()
         expect((await call(api.get("/affiliate/me/withdrawable"))).status).toBe(401)
-        expect((await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15" }))).status).toBe(401)
+        expect((await call(api.post("/affiliate/me/withdrawals", { expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" }))).status).toBe(401)
 
         const customer = { email: "xp4-cust@example.com", password: "cust-password" }
         const { authIdentity } = await getContainer().resolve(Modules.AUTH).register("emailpass", { body: customer })
@@ -312,7 +319,7 @@ medusaIntegrationTestRunner({
         const [after] = await payoutsOf(ann.id)
         expect(MathBN.eq(after.fee as any, 15)).toBe(true)
 
-        const again = await postWithdrawal(headers, { expected_amount: "0", expected_fee: "20" })
+        const again = await postWithdrawal(headers, { expected_amount: "0", expected_fee: "20", expected_wht_amount: "0" })
         expect(again.status).toBe(409)
         expect(again.data).toEqual(expect.objectContaining({ type: "conflict", code: "AFFILIATE_WITHDRAWAL_IN_PROGRESS" }))
 
@@ -322,8 +329,8 @@ medusaIntegrationTestRunner({
       })
 
       it.each([
-        [{ expected_amount: "529", expected_fee: "15" }],
-        [{ expected_amount: "530", expected_fee: "10" }],
+        [{ expected_amount: "529", expected_fee: "15", expected_wht_amount: "0" }],
+        [{ expected_amount: "530", expected_fee: "10", expected_wht_amount: "0" }],
       ])("ยอดไม่ตรง %j → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน)", async (body) => {
         await setFee("15")
         const { ann, headers } = await seedAnn()
@@ -349,7 +356,7 @@ medusaIntegrationTestRunner({
         const withdrawable = await getWithdrawable(headers)
         expect(MathBN.eq(withdrawable.data.amount, "499.99")).toBe(true)
 
-        const res = await postWithdrawal(headers, { expected_amount: "499.99", expected_fee: "15" })
+        const res = await postWithdrawal(headers, { expected_amount: "499.99", expected_fee: "15", expected_wht_amount: "0" })
         expect(res.status).toBe(400)
         expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_BELOW_MINIMUM")
         expect(await payoutsOf(ann.id)).toHaveLength(0)
@@ -367,6 +374,7 @@ medusaIntegrationTestRunner({
         const res = await postWithdrawal(affiliateHeaders(getContainer(), ann.id), {
           expected_amount: "2000015.01",
           expected_fee: "15",
+          expected_wht_amount: "0",
         })
         expect(res.status).toBe(400)
         expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM")
@@ -384,6 +392,7 @@ medusaIntegrationTestRunner({
         const res = await postWithdrawal(affiliateHeaders(getContainer(), ann.id), {
           expected_amount: "600",
           expected_fee: "15",
+          expected_wht_amount: "0",
         })
         expect(res.status).toBe(400)
         expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
@@ -392,9 +401,11 @@ medusaIntegrationTestRunner({
 
       it.each([
         [{ expected_amount: "530" }],
-        [{ expected_amount: 530, expected_fee: "15" }],
-        [{ expected_amount: "530", expected_fee: "15", amount: "1" }],
-        [{ expected_amount: "abc", expected_fee: "15" }],
+        [{ expected_amount: 530, expected_fee: "15", expected_wht_amount: "0" }],
+        [{ expected_amount: "530", expected_fee: "15", expected_wht_amount: "0", amount: "1" }],
+        // XP-N19 (กฎ 43d): expected_wht_amount บังคับ
+        [{ expected_amount: "530", expected_fee: "15" }],
+        [{ expected_amount: "abc", expected_fee: "15", expected_wht_amount: "0" }],
       ])("body ไม่ถูกต้อง %j → 400", async (body) => {
         await setFee("15")
         const { ann, headers } = await seedAnn()
@@ -421,7 +432,7 @@ medusaIntegrationTestRunner({
         // float: ผลบวกทุกลำดับ = 600.3000000000001 และ 600.3 − 15.2 = 585.0999999999999 → string ต้องตรงตัว
         expect([quote.amount, quote.fee, quote.net_amount]).toEqual(["600.3", "15.2", "585.1"])
 
-        const res = await postWithdrawal(headers, { expected_amount: "600.3", expected_fee: "15.2" })
+        const res = await postWithdrawal(headers, { expected_amount: "600.3", expected_fee: "15.2", expected_wht_amount: "0" })
         expect(res.status).toBe(200)
         const [stored] = await getContainer()
           .resolve(ContainerRegistrationKeys.QUERY)
@@ -551,7 +562,7 @@ medusaIntegrationTestRunner({
         const res = await getWithdrawable(headers)
         expect(res.data).toEqual(expect.objectContaining({ amount: "499.99", net_amount: null, maximum_net: "700000" }))
 
-        const post = await postWithdrawal(headers, { expected_amount: "499.99", expected_fee: "15" })
+        const post = await postWithdrawal(headers, { expected_amount: "499.99", expected_fee: "15", expected_wht_amount: "0" })
         expect(post.status).toBe(400)
         expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_BELOW_MINIMUM")
         expect(await payoutsOf(ann.id)).toHaveLength(0)
@@ -571,7 +582,7 @@ medusaIntegrationTestRunner({
         expect(get.status).toBe(400)
         expect(get.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
 
-        const post = await postWithdrawal(headers, { expected_amount: "700", expected_fee: "15" })
+        const post = await postWithdrawal(headers, { expected_amount: "700", expected_fee: "15", expected_wht_amount: "0" })
         expect(post.status).toBe(400)
         expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
         expect(await payoutsOf(ann.id)).toHaveLength(0)
@@ -649,7 +660,7 @@ medusaIntegrationTestRunner({
         const res = await getWithdrawable(headers)
         expect(res.data).toEqual(expect.objectContaining({ maximum_net: "700000", net_amount: "700000" }))
 
-        const post = await postWithdrawal(headers, { expected_amount: "700015", expected_fee: "15" })
+        const post = await postWithdrawal(headers, { expected_amount: "700015", expected_fee: "15", expected_wht_amount: "0" })
         expect(post.status).toBe(200)
         const [payout] = await payoutsOf(ann.id)
         expect(payout).toEqual(expect.objectContaining({ status: "requested", method: "xendit" }))
@@ -659,7 +670,7 @@ medusaIntegrationTestRunner({
       it("ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout", async () => {
         await setFee("15")
         const { ann, headers } = await seedAmount("700015.01")
-        const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15" })
+        const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15", expected_wht_amount: "0" })
         expect(post.status).toBe(400)
         expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM")
         expect(post.data.message).toContain("700000")
@@ -676,7 +687,7 @@ medusaIntegrationTestRunner({
         const res = await getWithdrawable(headers)
         expect(res.data).toEqual(expect.objectContaining({ payout_ready: false, maximum_net: "700000" }))
 
-        const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15" })
+        const post = await postWithdrawal(headers, { expected_amount: "700015.01", expected_fee: "15", expected_wht_amount: "0" })
         expect(post.status).toBe(400)
         expect(await payoutsOf(ann.id)).toHaveLength(0)
       })
@@ -701,6 +712,190 @@ medusaIntegrationTestRunner({
           expect(row).not.toHaveProperty(key)
         }
         expectNoPii(res.data)
+      })
+    })
+
+    // XP-N19 (AC-439, กฎ 43 a–e): ภาษีหัก ณ ที่จ่าย — ค่าธรรมเนียม "15", อัตรา "3", ยอด ฿1,000 → ภาษี 30, สุทธิ 955
+    describe("ภาษีหัก ณ ที่จ่าย (AC-439, กฎ 43)", () => {
+      const EXPECTED_WHT_PAYEE = {
+        first_name: "ทดสอบ",
+        last_name: "ระบบ",
+        tax_id: PAYEE_TAX_ID,
+        ...PAYEE_ADDRESS,
+      }
+
+      const seedAmount = async (amount: string) => {
+        const ann = await createReadyAffiliate({ email: "ann@example.com", name: "ann", code: "ann", status: "active" })
+        await service.createAffiliateCommissionEntries([entry(ann.id, "o1", amount)])
+        return { ann, headers: affiliateHeaders(getContainer(), ann.id) }
+      }
+
+      const storedPayout = async (id: string) => {
+        const query = getContainer().resolve(ContainerRegistrationKeys.QUERY)
+        const { data } = await query.graph({
+          entity: "affiliate_payout",
+          fields: ["id", "amount", "fee", "net_amount", "wht_rate", "wht_amount", "wht_payee", "raw_wht_rate", "raw_wht_amount", "raw_net_amount"],
+          filters: { id },
+        })
+        return data[0] as Record<string, any>
+      }
+
+      const manualDraft = (affiliateId: string) =>
+        call(
+          api.post(
+            "/admin/affiliate/payouts",
+            {
+              affiliate_id: affiliateId,
+              period_from: new Date(Date.now() - 30 * DAY).toISOString(),
+              period_to: new Date(Date.now() + DAY).toISOString(),
+            },
+            { headers: admin }
+          )
+        )
+
+      it("withdrawable wht_rate \"3\" wht_amount \"30\" net \"955\"; POST → snapshot ภาษี + wht_payee ตรง profile; เปลี่ยนอัตราภายหลังไม่กระทบ; ไม่มี wht_payee ใน response ใด", async () => {
+        await setFee("15", "3")
+        const { ann, headers } = await seedAmount("1000")
+
+        const quote = await getWithdrawable(headers)
+        expect(quote.status).toBe(200)
+        expect(quote.data).toEqual(
+          expect.objectContaining({ enabled: true, amount: "1000", fee: "15", wht_rate: "3", wht_amount: "30", net_amount: "955" })
+        )
+        expect(quote.data).not.toHaveProperty("wht_payee")
+
+        const res = await postWithdrawal(headers, { expected_amount: "1000", expected_fee: "15", expected_wht_amount: "30" })
+        expect(res.status).toBe(200)
+        expect(res.data.payout).not.toHaveProperty("wht_payee")
+        const id = res.data.payout.id as string
+
+        const stored = await storedPayout(id)
+        expect([stored.raw_wht_rate.value, stored.raw_wht_amount.value, stored.raw_net_amount.value]).toEqual(["3", "30", "955"])
+        expect(stored.wht_payee).toEqual(EXPECTED_WHT_PAYEE)
+
+        // กฎ 43d: snapshot — เปลี่ยนอัตราภายหลังไม่กระทบ payout ที่สร้างแล้ว
+        await setFee("15", "5")
+        const after = await storedPayout(id)
+        expect([after.raw_wht_rate.value, after.raw_wht_amount.value, after.raw_net_amount.value]).toEqual(["3", "30", "955"])
+
+        // กฎ 43e: wht_payee ไม่อยู่ใน response ของ portal/admin (ใช้เฉพาะ export — กฎ 44)
+        const portal = await call(api.get("/affiliate/me/payouts", { headers }))
+        expect(portal.status).toBe(200)
+        expect(portal.data.payouts[0]).not.toHaveProperty("wht_payee")
+        const adminList = await call(api.get("/admin/affiliate/payouts", { headers: admin }))
+        expect(adminList.status).toBe(200)
+        expect(adminList.data.payouts.find((p: { id: string }) => p.id === id)).not.toHaveProperty("wht_payee")
+        const adminOne = await call(api.get(`/admin/affiliate/payouts/${id}`, { headers: admin }))
+        expect(adminOne.status).toBe(200)
+        expect(adminOne.data.payout).not.toHaveProperty("wht_payee")
+        for (const body of [quote.data, res.data, portal.data, adminList.data, adminOne.data]) {
+          expect(JSON.stringify(body)).not.toContain(PAYEE_TAX_ID)
+        }
+        expect(ann.id).toBeTruthy()
+      })
+
+      it("expected_wht_amount \"29\" → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED ไม่สร้าง payout", async () => {
+        await setFee("15", "3")
+        const { ann, headers } = await seedAmount("1000")
+        const res = await postWithdrawal(headers, { expected_amount: "1000", expected_fee: "15", expected_wht_amount: "29" })
+        expect(res.status).toBe(409)
+        expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("ตั้งค่าธรรมเนียมแต่ยังไม่ตั้งอัตรา → enabled false และ POST 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
+        await setAffiliateSettings(api, admin, { withdrawal_fee: "15" })
+        const { ann, headers } = await seedAmount("1000")
+        const quote = await getWithdrawable(headers)
+        expect(quote.data).toEqual(expect.objectContaining({ enabled: false, wht_rate: null, wht_amount: null, net_amount: null }))
+
+        const res = await postWithdrawal(headers, { expected_amount: "1000", expected_fee: "15", expected_wht_amount: "0" })
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("ยอด ฿500 อัตรา \"35\" ค่าธรรมเนียม \"400\" (สุทธิ ≤ 0) → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM", async () => {
+        await setFee("400", "35")
+        const { ann, headers } = await seedAmount("500")
+        const quote = await getWithdrawable(headers)
+        expect(quote.data).toEqual(expect.objectContaining({ amount: "500", wht_amount: "175" }))
+
+        const res = await postWithdrawal(headers, { expected_amount: "500", expected_fee: "400", expected_wht_amount: "175" })
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_WITHDRAWAL_BELOW_MINIMUM")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("อนุมัติ → body ที่ Xendit จำลองได้ destination_amount = 95500 สตางค์ (ยอดสุทธิหลังหักภาษี + ค่าธรรมเนียม)", async () => {
+        await setFee("15", "3")
+        const { headers } = await seedAmount("1000")
+        const res = await postWithdrawal(headers, { expected_amount: "1000", expected_fee: "15", expected_wht_amount: "30" })
+        expect(res.status).toBe(200)
+        const id = res.data.payout.id as string
+
+        const approved = await call(api.post(`/admin/affiliate/payouts/${id}/approve`, {}, { headers: admin }))
+        expect(approved.status).toBe(200)
+        const [sent] = await getMock().findByReference(id)
+        expect(sent.destination_amount).toBe(95500)
+      })
+
+      it("manual (verified) อัตรา \"3\" → draft wht_rate \"3\" wht_amount \"30\" net_amount = amount − wht + wht_payee; mark-paid ได้", async () => {
+        await setFee("15", "3")
+        const { ann } = await seedAmount("1000")
+        const created = await manualDraft(ann.id)
+        expect(created.status).toBe(200)
+        expect(created.data.payout).toEqual(expect.objectContaining({ method: "manual", status: "draft" }))
+        expect(created.data.payout).not.toHaveProperty("wht_payee")
+        const id = created.data.payout.id as string
+
+        const stored = await storedPayout(id)
+        expect([stored.raw_wht_rate.value, stored.raw_wht_amount.value, stored.raw_net_amount.value]).toEqual(["3", "30", "970"])
+        expect(stored.fee).toBeNull()
+        expect(stored.wht_payee).toEqual(EXPECTED_WHT_PAYEE)
+
+        const paid = await call(api.post(`/admin/affiliate/payouts/${id}/mark-paid`, {}, { headers: admin }))
+        expect(paid.status).toBe(200)
+        expect(paid.data.payout).toEqual(expect.objectContaining({ status: "paid" }))
+        expect(paid.data.payout).not.toHaveProperty("wht_payee")
+      })
+
+      it("manual ยอดทศนิยม 333.33 อัตรา \"3\" → ภาษี 9.99 (ปัดลง) สุทธิ 323.34", async () => {
+        await setFee("15", "3")
+        const { ann } = await seedAmount("333.33")
+        const created = await manualDraft(ann.id)
+        expect(created.status).toBe(200)
+        const stored = await storedPayout(created.data.payout.id)
+        expect([stored.raw_wht_amount.value, stored.raw_net_amount.value]).toEqual(["9.99", "323.34"])
+      })
+
+      it("manual ยังไม่ตั้งอัตรา → 400 AFFILIATE_WHT_RATE_REQUIRED ไม่มีแถว", async () => {
+        await setAffiliateSettings(api, admin, { withdrawal_fee: "15" })
+        const { ann } = await seedAmount("1000")
+        const res = await manualDraft(ann.id)
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_WHT_RATE_REQUIRED")
+        expect(await payoutsOf(ann.id)).toHaveLength(0)
+      })
+
+      it("draft manual ที่ไม่มี snapshot ภาษี (สร้างก่อน XP-N19) → mark-paid 400 AFFILIATE_WHT_RATE_REQUIRED, entry ไม่เปลี่ยน", async () => {
+        await setFee("15", "3")
+        const { ann } = await seedAmount("1000")
+        const created = await manualDraft(ann.id)
+        expect(created.status).toBe(200)
+        const id = created.data.payout.id as string
+        await dbConnection.raw(
+          `UPDATE affiliate_payout SET wht_rate = NULL, raw_wht_rate = NULL, wht_amount = NULL, raw_wht_amount = NULL, wht_payee = NULL WHERE id = ?`,
+          [id]
+        )
+
+        const res = await call(api.post(`/admin/affiliate/payouts/${id}/mark-paid`, {}, { headers: admin }))
+        expect(res.status).toBe(400)
+        expect(res.data.code).toBe("AFFILIATE_WHT_RATE_REQUIRED")
+        const [row] = await payoutsOf(ann.id)
+        expect(row.status).toBe("draft")
+        const entries = await service.listAffiliateCommissionEntries({ affiliate_id: ann.id }, { select: ["status"] })
+        expect(entries.map((e) => e.status)).toEqual(["approved"])
       })
     })
   },

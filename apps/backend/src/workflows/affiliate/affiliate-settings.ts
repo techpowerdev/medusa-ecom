@@ -13,26 +13,40 @@ import { AFFILIATE_MODULE } from "../../modules/affiliate"
 import AffiliateModuleService from "../../modules/affiliate/service"
 import { AFFILIATE_SETTING_SCOPE } from "../../modules/affiliate/utils/withdrawal-fee"
 
-// spec 12 Workflows `update-affiliate-settings` (XP-3b, กฎ 22, ADR-050 D3): แอดมินตั้งค่าธรรมเนียมถอน
+// spec 12 Workflows `update-affiliate-settings` (XP-3b, กฎ 22, ADR-050 D3): แอดมินตั้งค่าธรรมเนียมถอน + อัตราหักภาษี ณ ที่จ่าย (XP-N19 กฎ 43a)
 // lock `affiliate-settings` → upsert แถว scope "global" → release (ผลสุดท้าย = request ที่ได้ lock ทีหลัง)
 export const AFFILIATE_SETTINGS_LOCK_KEY = "affiliate-settings"
 const LOCK_TIMEOUT_SECONDS = 5
 const LOCK_TTL_SECONDS = 30
 
 export type UpsertAffiliateSettingInput = {
-  /** ผ่าน validator แล้ว (string ทศนิยม ≤ 2 ใน [0, 500)) */
-  withdrawal_fee: string
+  /** ผ่าน validator แล้ว (string ทศนิยม ≤ 2 ใน [0, 500)) — ไม่ส่ง = คงค่าเดิม (กฎ 43a) */
+  withdrawal_fee?: string
+  /** XP-N19 กฎ 43a: ผ่าน validator แล้ว (string ทศนิยม ≤ 2 ใน [0, 35]) — ไม่ส่ง = คงค่าเดิม */
+  withdrawal_wht_rate?: string
   /** admin user id จาก req.auth_context.actor_id */
   updated_by: string
 }
 
-type UpsertCompensation =
-  | { created_id: string }
-  | { id: string; withdrawal_fee: string | null; updated_by: string | null }
+type SettingValues = { withdrawal_fee: string | null; withdrawal_wht_rate: string | null }
+
+type UpsertCompensation = { created_id: string } | ({ id: string; updated_by: string | null } & SettingValues)
 
 // type ที่ MedusaService สร้างจาก model.bigNumber() คือ number แต่ runtime รับ BigNumberInput (string) —
 // ส่ง string ตรงเพื่อไม่ผ่าน float (เงินคำนวณด้วย MathBN เสมอ)
 const asBigNumberField = (value: string | null) => value as unknown as number | null
+
+/** ค่าที่เก็บอยู่เป็น string จาก raw (ไม่ผ่าน float) — null/ไม่มี = null */
+const storedValue = (row: Record<string, unknown>, key: keyof SettingValues): string | null => {
+  const stored = (row[`raw_${key}`] ?? row[key]) as BigNumberInput | null | undefined
+  return stored === null || stored === undefined ? null : MathBN.convert(stored).toFixed()
+}
+
+/** เฉพาะ key ที่ส่งมา (upsert แก้เฉพาะ key ที่ส่ง — กฎ 43a) */
+const providedValues = (input: UpsertAffiliateSettingInput) => ({
+  ...(input.withdrawal_fee !== undefined ? { withdrawal_fee: asBigNumberField(input.withdrawal_fee) } : {}),
+  ...(input.withdrawal_wht_rate !== undefined ? { withdrawal_wht_rate: asBigNumberField(input.withdrawal_wht_rate) } : {}),
+})
 
 export const upsertAffiliateSettingStep = createStep(
   "upsert-affiliate-setting",
@@ -40,27 +54,37 @@ export const upsertAffiliateSettingStep = createStep(
     const service: AffiliateModuleService = container.resolve(AFFILIATE_MODULE)
     const [existing] = await service.listAffiliateSettings(
       { scope: AFFILIATE_SETTING_SCOPE },
-      { select: ["id", "withdrawal_fee", "raw_withdrawal_fee", "updated_by"], take: 1 }
+      {
+        select: [
+          "id",
+          "withdrawal_fee",
+          "raw_withdrawal_fee",
+          "withdrawal_wht_rate",
+          "raw_withdrawal_wht_rate",
+          "updated_by",
+        ],
+        take: 1,
+      }
     )
     if (!existing) {
       // แถวที่สอง (lock ถูกข้าม) ชน unique scope → error ไม่ใช่แถวซ้ำ
       const created = await service.createAffiliateSettings({
         scope: AFFILIATE_SETTING_SCOPE,
-        withdrawal_fee: asBigNumberField(input.withdrawal_fee),
+        ...providedValues(input),
         updated_by: input.updated_by,
       })
       return new StepResponse(created, { created_id: created.id } as UpsertCompensation)
     }
     const updated = await service.updateAffiliateSettings({
       id: existing.id,
-      withdrawal_fee: asBigNumberField(input.withdrawal_fee),
+      ...providedValues(input),
       updated_by: input.updated_by,
     })
-    const previous: BigNumberInput | null | undefined =
-      (existing as { raw_withdrawal_fee?: BigNumberInput | null }).raw_withdrawal_fee ?? existing.withdrawal_fee
+    const row = existing as unknown as Record<string, unknown>
     return new StepResponse(updated, {
       id: existing.id,
-      withdrawal_fee: previous === null || previous === undefined ? null : MathBN.convert(previous).toFixed(),
+      withdrawal_fee: storedValue(row, "withdrawal_fee"),
+      withdrawal_wht_rate: storedValue(row, "withdrawal_wht_rate"),
       updated_by: existing.updated_by ?? null,
     } as UpsertCompensation)
   },
@@ -77,6 +101,7 @@ export const upsertAffiliateSettingStep = createStep(
     await service.updateAffiliateSettings({
       id: compensation.id,
       withdrawal_fee: asBigNumberField(compensation.withdrawal_fee),
+      withdrawal_wht_rate: asBigNumberField(compensation.withdrawal_wht_rate),
       updated_by: compensation.updated_by,
     })
   }

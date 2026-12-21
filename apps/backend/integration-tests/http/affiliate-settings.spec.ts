@@ -68,14 +68,14 @@ medusaIntegrationTestRunner({
     it("ยังไม่ตั้ง → GET { withdrawal_fee: null }", async () => {
       const res = await getFee()
       expect(res.status).toBe(200)
-      expect(res.data).toEqual({ withdrawal_fee: null })
+      expect(res.data).toEqual({ withdrawal_fee: null, withdrawal_wht_rate: null })
     })
 
     it("POST \"15\" → 1 แถว scope global + updated_by = admin; POST \"20\" → ยัง 1 แถว", async () => {
       const first = await postFee({ withdrawal_fee: "15" })
       expect(first.status).toBe(200)
-      expect(first.data).toEqual({ withdrawal_fee: "15" })
-      expect((await getFee()).data).toEqual({ withdrawal_fee: "15" })
+      expect(first.data).toEqual({ withdrawal_fee: "15", withdrawal_wht_rate: null })
+      expect((await getFee()).data).toEqual({ withdrawal_fee: "15", withdrawal_wht_rate: null })
 
       let rows = await settingRows()
       expect(rows).toHaveLength(1)
@@ -84,7 +84,7 @@ medusaIntegrationTestRunner({
 
       const second = await postFee({ withdrawal_fee: "20" })
       expect(second.status).toBe(200)
-      expect(second.data).toEqual({ withdrawal_fee: "20" })
+      expect(second.data).toEqual({ withdrawal_fee: "20", withdrawal_wht_rate: null })
       rows = await settingRows()
       expect(rows).toHaveLength(1)
       expect(Number(rows[0].withdrawal_fee)).toBe(20)
@@ -93,7 +93,7 @@ medusaIntegrationTestRunner({
     it.each(["0", "499.99"])("ขอบล่าง/บน %j → 200", async (value) => {
       const res = await postFee({ withdrawal_fee: value })
       expect(res.status).toBe(200)
-      expect((await getFee()).data).toEqual({ withdrawal_fee: value })
+      expect((await getFee()).data).toEqual({ withdrawal_fee: value, withdrawal_wht_rate: null })
     })
 
     it.each([["500"], ["-1"], ["1.234"], ["abc"], [15]])("%j → 400 invalid_data และค่าเดิมไม่เปลี่ยน", async (value) => {
@@ -101,13 +101,13 @@ medusaIntegrationTestRunner({
       const res = await postFee({ withdrawal_fee: value })
       expect(res.status).toBe(400)
       expect(res.data.type).toBe("invalid_data")
-      expect((await getFee()).data).toEqual({ withdrawal_fee: "15" })
+      expect((await getFee()).data).toEqual({ withdrawal_fee: "15", withdrawal_wht_rate: null })
     })
 
     it("field อื่นใน body → 400 (.strict())", async () => {
       const res = await postFee({ withdrawal_fee: "15", updated_by: "someone" })
       expect(res.status).toBe(400)
-      expect((await getFee()).data).toEqual({ withdrawal_fee: null })
+      expect((await getFee()).data).toEqual({ withdrawal_fee: null, withdrawal_wht_rate: null })
     })
 
     it("ไม่มี token admin → 401 ทั้ง GET และ POST", async () => {
@@ -144,7 +144,7 @@ medusaIntegrationTestRunner({
       try {
         const res = await getFee()
         expect(res.status).toBe(200)
-        expect(res.data).toEqual({ withdrawal_fee: null })
+        expect(res.data).toEqual({ withdrawal_fee: null, withdrawal_wht_rate: null })
       } finally {
         spies.forEach((s) => s.mockRestore())
       }
@@ -154,7 +154,7 @@ medusaIntegrationTestRunner({
     // XP-4 (AC-378, กฎ 19): ไฟล์นี้ไม่ตั้ง XENDIT_SECRET_KEY → module xendit_payout ไม่ลงทะเบียน แม้ตั้งค่าธรรมเนียมแล้วก็ถอนไม่ได้
     it("ไม่ตั้ง XENDIT_SECRET_KEY + ตั้งค่าธรรมเนียมแล้ว → withdrawable enabled=false และ POST withdrawals → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE", async () => {
       expect(getContainer().hasRegistration(XENDIT_PAYOUT_MODULE)).toBe(false)
-      expect((await postFee({ withdrawal_fee: "15" })).status).toBe(200)
+      expect((await postFee({ withdrawal_fee: "15", withdrawal_wht_rate: "0" })).status).toBe(200)
       const service: AffiliateModuleService = getContainer().resolve(AFFILIATE_MODULE)
       const ann = await service.createAffiliates({
         email: "ann@example.com",
@@ -174,7 +174,11 @@ medusaIntegrationTestRunner({
       expect(withdrawable.data).toEqual(expect.objectContaining({ enabled: false, fee: "15", payout_ready: true }))
 
       const post = await call(
-        api.post("/affiliate/me/withdrawals", { expected_amount: "600", expected_fee: "15" }, { headers: affHeaders })
+        api.post(
+          "/affiliate/me/withdrawals",
+          { expected_amount: "600", expected_fee: "15", expected_wht_amount: "0" },
+          { headers: affHeaders }
+        )
       )
       expect(post.status).toBe(400)
       expect(post.data.code).toBe("AFFILIATE_WITHDRAWAL_UNAVAILABLE")
@@ -220,7 +224,53 @@ medusaIntegrationTestRunner({
       const storeId = store?.id ?? (await getContainer().resolve(Modules.STORE).createStores({ name: "xp3b" })).id
       const res = await call(api.post(`/admin/stores/${storeId}`, { metadata: { withdrawal_fee: "99" } }, { headers }))
       expect(res.status).toBe(200)
-      expect((await getFee()).data).toEqual({ withdrawal_fee: "15" })
+      expect((await getFee()).data).toEqual({ withdrawal_fee: "15", withdrawal_wht_rate: null })
+    })
+
+    // XP-N19 (AC-439, กฎ 43a): อัตราหักภาษี ณ ที่จ่าย — สองช่องไม่บังคับ แก้เฉพาะ key ที่ส่ง
+    describe("withdrawal_wht_rate (AC-439, กฎ 43a)", () => {
+      it("\"3\" → 200 และ GET คืนทั้งสองค่า", async () => {
+        const res = await postFee({ withdrawal_wht_rate: "3" })
+        expect(res.status).toBe(200)
+        expect(res.data).toEqual({ withdrawal_fee: null, withdrawal_wht_rate: "3" })
+        expect((await getFee()).data).toEqual({ withdrawal_fee: null, withdrawal_wht_rate: "3" })
+      })
+
+      it.each(["0", "35"])("ขอบ %j → 200", async (value) => {
+        expect((await postFee({ withdrawal_wht_rate: value })).status).toBe(200)
+        expect((await getFee()).data.withdrawal_wht_rate).toBe(value)
+      })
+
+      it.each([["35.01"], ["-1"], ["3.001"], ["abc"], [3]])("%j → 400 invalid_data และค่าเดิมไม่เปลี่ยน", async (value) => {
+        expect((await postFee({ withdrawal_fee: "15", withdrawal_wht_rate: "3" })).status).toBe(200)
+        const res = await postFee({ withdrawal_wht_rate: value })
+        expect(res.status).toBe(400)
+        expect(res.data.type).toBe("invalid_data")
+        expect((await getFee()).data).toEqual({ withdrawal_fee: "15", withdrawal_wht_rate: "3" })
+      })
+
+      it("ส่งเฉพาะ withdrawal_wht_rate → withdrawal_fee คงค่าเดิม; ส่งเฉพาะ withdrawal_fee → rate คงค่าเดิม", async () => {
+        expect((await postFee({ withdrawal_fee: "15" })).status).toBe(200)
+        expect((await postFee({ withdrawal_wht_rate: "3" })).status).toBe(200)
+        expect((await getFee()).data).toEqual({ withdrawal_fee: "15", withdrawal_wht_rate: "3" })
+
+        expect((await postFee({ withdrawal_fee: "20" })).status).toBe(200)
+        expect((await getFee()).data).toEqual({ withdrawal_fee: "20", withdrawal_wht_rate: "3" })
+        expect(await settingRows()).toHaveLength(1)
+      })
+
+      it("body {} → 400 invalid_data ไม่สร้างแถว", async () => {
+        const res = await postFee({})
+        expect(res.status).toBe(400)
+        expect(res.data.type).toBe("invalid_data")
+        expect(await settingRows()).toHaveLength(0)
+      })
+
+      it("key อื่นคู่กับ withdrawal_wht_rate → 400 (.strict())", async () => {
+        const res = await postFee({ withdrawal_wht_rate: "3", wht: "3" })
+        expect(res.status).toBe(400)
+        expect((await getFee()).data).toEqual({ withdrawal_fee: null, withdrawal_wht_rate: null })
+      })
     })
 
     describe("compensation ของ upsertAffiliateSettingStep", () => {
@@ -251,6 +301,17 @@ medusaIntegrationTestRunner({
         expect(rows).toHaveLength(1)
         expect(Number(rows[0].withdrawal_fee)).toBe(15)
         expect(rows[0].updated_by).toBe(adminId)
+      })
+
+      // XP-N19 (กฎ 43a): compensation คืนอัตราหักภาษีเดิมด้วย
+      it("แก้อัตราแล้วล้ม → คืน withdrawal_wht_rate เดิม (ค่าธรรมเนียมไม่เปลี่ยน)", async () => {
+        expect((await postFee({ withdrawal_fee: "15", withdrawal_wht_rate: "3" })).status).toBe(200)
+        const { errors } = await upsertThenFailWorkflow(getContainer()).run({
+          input: { withdrawal_wht_rate: "5", updated_by: "user_other" },
+          throwOnError: false,
+        })
+        expect(errors.length).toBeGreaterThan(0)
+        expect((await getFee()).data).toEqual({ withdrawal_fee: "15", withdrawal_wht_rate: "3" })
       })
 
       it("แถวที่สอง scope global ชน unique ระดับ DB", async () => {

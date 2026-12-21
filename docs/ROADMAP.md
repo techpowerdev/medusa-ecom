@@ -124,7 +124,7 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 | KYC-12a | payout manual ต้อง verified (สร้าง + mark paid, ไม่มี override) + ย้าย integration เดิม — AC-436 | KYC-7b1, KYC-5b | — | ☑ |
 | KYC-12b | e2e admin payout manual ใช้ helper verified + toast (stack กับ 12a) — AC-437 | KYC-12a, KYC-5c | ✓ | ☑ |
 | KYC-9 | (ไม่ใช่ประตู) ลบรูปเอกสารอัตโนมัติ 1 ปีหลังยุติ + `suspended_at` + job — AC-438 | KYC-4b, KYC-10b | — | ☐ |
-| XP-N19 | **(เงิน — ประตูก่อน go-live)** หักภาษี ณ ที่จ่าย: อัตราตั้งค่าได้ + snapshot + สูตร + `check:go-live` — spec 12 กฎ 43, AC-439 | KYC-5c, KYC-12a/12b, KYC-10b (migration — ไม่ขนานกับ KYC-9) · train กับ N20/N22/N23 | — | ☐ |
+| XP-N19 | **(เงิน — ประตูก่อน go-live)** หักภาษี ณ ที่จ่าย: อัตราตั้งค่าได้ + snapshot + สูตร + `check:go-live` — spec 12 กฎ 43, AC-439 | KYC-5c, KYC-12a/12b, KYC-10b (migration — ไม่ขนานกับ KYC-9) · train กับ N20/N22/N23 | — | ☑ |
 | XP-N20 | แสดงภาษีใน admin/portal + storefront ส่ง `expected_wht_amount` — กฎ 43f, AC-440 | XP-N19 · train เดียวกัน | ✓ | ☐ |
 | XP-N22 | ย้าย integration เดิม 11 ไฟล์ (ตั้ง rate "0" + `expected_wht_amount`) — AC-439 | XP-N19 · train เดียวกัน | — | ☐ |
 | XP-N23 | ย้าย e2e เดิม 12 ไฟล์ (ตั้ง rate "0") — AC-439 | XP-N19, XP-N20 · train เดียวกัน | — | ☐ |

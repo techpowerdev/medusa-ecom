@@ -2,6 +2,7 @@ import { z } from "@medusajs/framework/zod"
 import { createFindParams } from "@medusajs/medusa/api/utils/validators"
 import { PAYOUT_METHODS, PAYOUT_STATUSES } from "../../../modules/affiliate/models/payout"
 import { isValidWithdrawalFeeInput, WITHDRAWAL_FEE_MAX } from "../../../modules/affiliate/utils/withdrawal-fee"
+import { isValidWhtRateInput, WHT_RATE_MAX } from "../../../modules/affiliate/utils/withholding"
 import { isoDateTime } from "../../../lib/iso-datetime"
 
 // Stable pagination: newest first by default, limit capped at 200
@@ -158,11 +159,24 @@ export const AdminAffiliateSummaryParams = z.object({
 export type AdminAffiliateSummaryParams = z.infer<typeof AdminAffiliateSummaryParams>
 
 // spec 12 กฎ 22 (XP-3b): string ทศนิยม ≤ 2 ตำแหน่ง ใน [0, 500) (เทียบด้วย MathBN) — number ไม่รับ
+// กฎ 43a (XP-N19): withdrawal_wht_rate string ทศนิยม ≤ 2 ใน [0, 35]; สองช่องไม่บังคับ (ไม่ส่ง = คงค่าเดิม) แต่ต้องมีอย่างน้อยหนึ่ง
 export const AdminUpdateAffiliateSettings = z
   .object({
-    withdrawal_fee: z.string().refine(isValidWithdrawalFeeInput, {
-      message: `withdrawal_fee must be a decimal string (max 2 places) from 0 to less than ${WITHDRAWAL_FEE_MAX}`,
-    }),
+    withdrawal_fee: z
+      .string()
+      .refine(isValidWithdrawalFeeInput, {
+        message: `withdrawal_fee must be a decimal string (max 2 places) from 0 to less than ${WITHDRAWAL_FEE_MAX}`,
+      })
+      .optional(),
+    withdrawal_wht_rate: z
+      .string()
+      .refine(isValidWhtRateInput, {
+        message: `withdrawal_wht_rate must be a decimal string (max 2 places) from 0 to ${WHT_RATE_MAX}`,
+      })
+      .optional(),
   })
   .strict()
+  .refine((body) => body.withdrawal_fee !== undefined || body.withdrawal_wht_rate !== undefined, {
+    message: "Provide withdrawal_fee or withdrawal_wht_rate",
+  })
 export type AdminUpdateAffiliateSettings = z.infer<typeof AdminUpdateAffiliateSettings>

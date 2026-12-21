@@ -20,6 +20,11 @@ export const AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM = "AFFILIATE_WITHDRAWAL_ABOVE_MA
 // 409 (อยู่ใน BUSINESS_CONFLICT_CODES) — กฎ 5: มีคำขอ requested/processing ค้าง / ยอดหรือค่าธรรมเนียมเปลี่ยนจากที่แสดง
 export const AFFILIATE_WITHDRAWAL_IN_PROGRESS = "AFFILIATE_WITHDRAWAL_IN_PROGRESS"
 export const AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED = "AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED"
+// spec 12 กฎ 43a, d (XP-N19) — 400 INVALID_DATA: ยังไม่ตั้งอัตราหักภาษี ณ ที่จ่าย (สร้าง payout manual) หรือ draft manual ไม่มี snapshot ภาษี (mark paid)
+export const AFFILIATE_WHT_RATE_REQUIRED = "AFFILIATE_WHT_RATE_REQUIRED"
+export const AFFILIATE_WHT_RATE_REQUIRED_MESSAGE = "Withholding tax rate is not set"
+export const AFFILIATE_WHT_SNAPSHOT_MISSING_MESSAGE =
+  "This draft payout has no withholding tax snapshot; cancel it and create a new one"
 
 // spec 13 (KYC-2, ADR-028) — ข้อมูลผู้รับเงิน: 400 INVALID_DATA (message บอกชื่อ field ไม่มีค่าของผู้ใช้)
 // กฎ 1: account_type = business (v1 รับเฉพาะ individual)

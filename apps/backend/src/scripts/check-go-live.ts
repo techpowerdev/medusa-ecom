@@ -1,6 +1,7 @@
 import type { ExecArgs, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { AFFILIATE_SETTING_SCOPE, readWithdrawalFee } from "../modules/affiliate/utils/withdrawal-fee"
+import { readWhtRate, WHT_RATE_MAX } from "../modules/affiliate/utils/withholding"
 
 // OPS-7 (ADR-010 D1, spec 07 AC-11): ตรวจก่อนเปิดร้าน — `pnpm --filter backend check:go-live` บน container ของ prod
 // ไม่ผ่านข้อใด → throw (`medusa exec` exit 1) พร้อมรายการ; checklist อยู่ใน docs/ops/production.md "Go-live checklist"
@@ -41,18 +42,22 @@ export async function goLiveFailures(container: MedusaContainer, env: Env): Prom
   }
 
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const { data: settings } = await query.graph({
+    entity: "affiliate_setting",
+    fields: ["withdrawal_fee", "raw_withdrawal_fee", "withdrawal_wht_rate", "raw_withdrawal_wht_rate"],
+    filters: { scope: AFFILIATE_SETTING_SCOPE },
+  })
   // XP-3b (spec 12 กฎ 20, 22): เปิดการถอนผ่าน Xendit แล้วต้องตั้งค่าธรรมเนียมถอนในหน้า admin (ไม่ตั้ง/นอกช่วง = ปิดการถอน)
-  if (xenditKey) {
-    const { data: settings } = await query.graph({
-      entity: "affiliate_setting",
-      fields: ["withdrawal_fee", "raw_withdrawal_fee"],
-      filters: { scope: AFFILIATE_SETTING_SCOPE },
-    })
-    if (readWithdrawalFee(settings[0], container.resolve(ContainerRegistrationKeys.LOGGER)) === null) {
-      failures.push(
-        "เปิดการถอนผ่าน Xendit แล้วแต่ยังไม่ตั้งค่าธรรมเนียมถอน (หรือค่าอยู่นอกช่วง 0–499.99) — ตั้งในหน้า admin Affiliate (POST /admin/affiliate/settings — spec 12 กฎ 22)"
-      )
-    }
+  if (xenditKey && readWithdrawalFee(settings[0], container.resolve(ContainerRegistrationKeys.LOGGER)) === null) {
+    failures.push(
+      "เปิดการถอนผ่าน Xendit แล้วแต่ยังไม่ตั้งค่าธรรมเนียมถอน (หรือค่าอยู่นอกช่วง 0–499.99) — ตั้งในหน้า admin Affiliate (POST /admin/affiliate/settings — spec 12 กฎ 22)"
+    )
+  }
+  // XP-N19 (spec 12 กฎ 43g): อัตราหักภาษี ณ ที่จ่ายต้องตั้งทุกกรณี — ทาง manual ก็ใช้ (ไม่ตั้ง = ปิดการถอนและการสร้าง payout manual)
+  if (readWhtRate(settings[0], container.resolve(ContainerRegistrationKeys.LOGGER)) === null) {
+    failures.push(
+      `ยังไม่ตั้งอัตราหักภาษี ณ ที่จ่าย withdrawal_wht_rate (หรือค่าอยู่นอกช่วง 0–${WHT_RATE_MAX}) — ตั้งตามที่นักบัญชียืนยันในหน้า admin Affiliate (POST /admin/affiliate/settings — spec 12 กฎ 43)`
+    )
   }
   const { data: regions } = await query.graph({ entity: "region", fields: ["name", "payment_providers.id"] })
   for (const region of regions) {

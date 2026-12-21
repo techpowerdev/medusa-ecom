@@ -8,6 +8,8 @@ const AffiliateSetting = model.define("affiliate_setting", {
   scope: model.text().unique().default("global"),
   // null = ยังไม่ตั้ง → ปิดการถอน
   withdrawal_fee: model.bigNumber().nullable(),
+  // XP-N19 (กฎ 43a): อัตราหักภาษี ณ ที่จ่าย (เปอร์เซ็นต์ 0–35 ทศนิยม ≤ 2) — null = ยังไม่ตั้ง → ปิดการถอนและการสร้าง payout manual
+  withdrawal_wht_rate: model.bigNumber().nullable(),
   // admin user id ที่บันทึกล่าสุด
   updated_by: model.text().nullable(),
 })

@@ -353,10 +353,14 @@ describe("AC-13 / AC-17 ci.yml และ .env.example", () => {
 /** env production ที่ผ่านข้อ env ของ check:go-live (KYC-4c: ต้องตั้ง S3_BUCKET) — ใช้ทดสอบข้ออื่น */
 const GO_LIVE_ENV = { NODE_ENV: "production", STRIPE_API_KEY: "sk_live_from_env", S3_BUCKET: "shop-assets" }
 
-/** container ปลอมของ goLiveFailures: ไม่มี region และ DB ปัจจุบันมี datctype ตามที่ให้ */
+/** container ปลอมของ goLiveFailures: ไม่มี region, ตั้งอัตราหักภาษีแล้ว (XP-N19 กฎ 43g) และ DB ปัจจุบันมี datctype ตามที่ให้ */
 function fakeContainer(datctype: string) {
   const services: Record<string, unknown> = {
-    query: { graph: async () => ({ data: [] }) },
+    query: {
+      graph: async ({ entity }: { entity: string }) => ({
+        data: entity === "affiliate_setting" ? [{ withdrawal_wht_rate: "3", raw_withdrawal_wht_rate: { value: "3", precision: 20 } }] : [],
+      }),
+    },
     __pg_connection__: { raw: async () => ({ rows: [{ datctype }] }) },
   }
   return { resolve: (key: string) => services[key] } as unknown as MedusaContainer

@@ -48,7 +48,12 @@ const setup = (profile: Profile) => {
       method: "manual",
       status: "draft",
       entry_ids: ["e1"],
+      // XP-N19 (spec 12 กฎ 43d): draft ที่สร้างหลัง XP-N19 มี snapshot ภาษี
+      wht_rate: 0,
+      raw_wht_rate: { value: "0", precision: 20 },
     })),
+    // XP-N19 (spec 12 กฎ 43a): ตั้งอัตราหักภาษีแล้ว ("0")
+    listAffiliateSettings: jest.fn(async () => [{ withdrawal_wht_rate: 0, raw_withdrawal_wht_rate: { value: "0", precision: 20 } }]),
     listAffiliatePayeeProfiles: jest.fn(async () => {
       events.push("check-profile")
       return profile ? [profile] : []
@@ -79,7 +84,12 @@ const setup = (profile: Profile) => {
       return true
     }),
   }
-  container.register({ [AFFILIATE_MODULE]: asValue(service), [Modules.LOCKING]: asValue(locking) })
+  container.register({
+    [AFFILIATE_MODULE]: asValue(service),
+    [Modules.LOCKING]: asValue(locking),
+    // XP-N19: prepare-affiliate-payout อ่านอัตราหักภาษีด้วย logger (ค่านอกช่วง → warn)
+    logger: asValue({ warn: jest.fn() }),
+  })
   return { container, events, service }
 }
 

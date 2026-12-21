@@ -544,6 +544,9 @@ alert ส่งถึง `OPS_ALERT_EMAIL` (`sendOpsAlert`, หัวข้อ "
     (ค) ค้น prefix เดิมซ้ำต้องไม่เหลือ object และลบไฟล์ภาพสังเคราะห์ในเครื่อง — แถว profile ของ affiliate ทดสอบยังอ้าง file id เดิม (เปิดเอกสารใน admin ได้ error) ซึ่งยอมรับได้เพราะถูก Suspend แล้ว; `/_next/static/*` ไม่ถูกทับ: `curl -sI https://<storefront>/_next/static/chunks/<ไฟล์ใดก็ได้>.js` → `Cache-Control: public, max-age=31536000, immutable`
 22. storefront รับ request ผ่าน Cloudflare เท่านั้น (spec 13 กฎ 16 — `CF-Connecting-IP`): DNS ของโดเมนหน้าร้านเป็น Proxied และยิงตรงที่ origin ไม่ได้ —
     `curl --resolve <โดเมนหน้าร้าน>:443:<IP ของ origin> -H "CF-Connecting-IP: 203.0.113.9" https://<โดเมนหน้าร้าน>/th` ต้อง timeout/ถูกปฏิเสธ (Tunnel: origin ไม่มี port สาธารณะ; allowlist: IP ที่ไม่ใช่ Cloudflare ถูก firewall ตัด)
+23. ตั้งอัตราหักภาษี ณ ที่จ่ายตามที่นักบัญชียืนยัน (spec 12 กฎ 43, XP-N19 — ใช้ทั้งทางถอนผ่าน Xendit และ payout manual): หน้า admin Affiliate ส่วนค่าธรรมเนียมถอน
+    (`POST /admin/affiliate/settings` key `withdrawal_wht_rate` เป็นเปอร์เซ็นต์ 0–35 ทศนิยม ≤ 2; `"0"` ได้ถ้านักบัญชีให้จัดการนอกระบบ) — ไม่ตั้ง = affiliate ถอนไม่ได้และแอดมินสร้าง payout manual ไม่ได้
+    (`AFFILIATE_WHT_RATE_REQUIRED`); `check:go-live` FAIL จนกว่าจะตั้ง; อัตราที่ตั้งมีผลกับ payout ที่สร้างหลังจากนั้นเท่านั้น (payout เดิมเก็บ snapshot)
 
 ## หลัง go-live
 - widget `order-refund-blocked` (PAY-10) ขึ้นบนสุดของหน้า order ผ่าน system default layout ของ zone `order.details` (migration script
