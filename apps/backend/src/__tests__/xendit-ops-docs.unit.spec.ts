@@ -395,6 +395,13 @@ describe("AC-389 go-live (กฎ 20, 21)", () => {
     expect(items.find((i) => i.startsWith("18. "))).toContain("LINE Login")
   })
 
+  it("go-live ข้อ 19 ตรวจค่าธรรมเนียมจริงของ Xendit จากรายการ ฿500 เทียบสัญญา (owner 2026-12-21 — v3 ไม่มี field ค่าธรรมเนียม, Q-XP-1)", () => {
+    const item = items.find((i) => i.startsWith("19. Xendit payout")) ?? ""
+    for (const word of ["ค่าธรรมเนียมของ Xendit", "ใบแจ้งยอด", "สัญญา", "Q-XP-1"]) {
+      expect(item).toContain(word)
+    }
+  })
+
   it("check:go-live FAIL เมื่อตั้ง key แต่ยังไม่ตั้งค่าธรรมเนียม — ข้อความชี้หน้า admin", async () => {
     const failures = await goLiveFailures(fakeContainer(), {
       NODE_ENV: "production",
