@@ -802,7 +802,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   `response` = `{ status, data }` เท่านั้น และ `JSON.stringify` ไม่ throw; error ที่ไม่มี `response` (network) → `Error` ที่ message มี `e.message` และ `response` = undefined;
   `integration-tests/http/affiliate-admin.spec.ts` ติดตั้ง helper เป็น response interceptor ของ `api` **ครั้งเดียว**ต่อ suite (ไม่ใช่ใน `beforeEach` — interceptor สะสม) → ทุก `.catch((e) => e.response)` เดิมยังได้ `status`/`data`
   (ไฟล์ไม่อ่าน `headers`/`config` ของ response — grep 2026-12-22) และไฟล์ผ่านใน CI (worker) โดยไม่แก้ค่าที่คาด; static ในไฟล์ unit เดียวกัน: `affiliate-admin.spec.ts` import helper นี้
-- AC-458 (XP-N29 — nit review #946) unit `src/modules/affiliate/utils/__tests__/wht-export.unit.spec.ts` (เพิ่ม): `streamWhtExport` คืน `Promise<void>` (ไม่มีผู้ใช้ค่า boolean — route ไม่อ่าน);
+- AC-458 (XP-N29 — nit review #946) ☑ unit `src/modules/affiliate/utils/__tests__/wht-export.unit.spec.ts` (เพิ่ม): `streamWhtExport` คืน `Promise<void>` (ไม่มีผู้ใช้ค่า boolean — route ไม่อ่าน);
   `page(skip)` reject กลาง stream → `streamWhtExport` reject ด้วย error เดิม, ไม่เรียก `end()`, ไม่ query ต่อ; unit ใหม่ของ route `src/api/admin/affiliate/__tests__/wht-export-route.unit.spec.ts` (req/res ปลอม
   แบบ `payee-document-stream.unit.spec.ts`): `page(0)` reject → handler throw ก่อนตั้ง header (error handler ตอบ JSON), `page(500)` reject หลังเขียนแล้ว → `res.destroy()` 1 ครั้ง + logger.warn
   `affiliate_wht_export_stream_failed code=<code ของ error หรือ unknown>` และ log ไม่มีค่าใดจาก `wht_payee` ของ fixture; `waitForDrainOrClose` ไม่เปลี่ยน (คืน void อยู่แล้ว)
