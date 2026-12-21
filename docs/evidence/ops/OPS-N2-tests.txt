@@ -120,3 +120,133 @@ exit 0
 ## e2e ที่ส่งอีเมลจริงผ่าน Stripe
 grep -rn E2E_PROMPTPAY_REFUND_EMAIL apps/storefront/e2e → อ่านค่าเฉพาะ pay-19-promptpay-refunded-reload.spec.ts (sec-2 unit อ้างชื่อเพื่อ guard เท่านั้น)
 AC-446 (5) (summary "pay-19 รัน: PR แตะทางจ่าย/คืนเงิน" ใน CI ของ PR นี้) — ดู job storefront-e2e ของ PR
+
+==================================================================
+# แก้ตาม review #934 (REQUEST CHANGES) — 2026-12-21, base develop a30ba70b (develop ไม่ขยับ)
+
+## RED
+### e2e/ops-n2-refund-email-gate.unit.spec.ts ขยายเป็น import closure ของจุดเข้า 3 ฝั่ง (กฎ 33e) — กับ script เดิม: 2 failed (backend, storefront)
+ไฟล์ใน closure ที่ได้ refund_email=false: backend 25, storefront 94
+"apps/backend/src/api/admin/flash-sales/[campaign_id]/config/route.ts",
+"apps/backend/src/api/admin/flash-sales/middlewares.ts",
+"apps/backend/src/api/admin/flash-sales/validators.ts",
+"apps/backend/src/lib/checkout-phase-timing.ts",
+"apps/backend/src/lib/flash-sale-allocation.ts",
+"apps/backend/src/lib/flash-sale-exclusivity.ts",
+"apps/backend/src/lib/flash-sale-preview.ts",
+"apps/backend/src/lib/flash-sale-units.ts",
+"apps/backend/src/lib/int4.ts",
+"apps/backend/src/lib/ops-alert.ts",
+"apps/backend/src/lib/promotion-exclusivity.ts",
+"apps/backend/src/modules/flash_sale/errors.ts",
+"apps/backend/src/modules/flash_sale/index.ts",
+"apps/backend/src/modules/flash_sale/models/flash-sale-cart-allocation.ts",
+"apps/backend/src/modules/flash_sale/models/flash-sale-config.ts",
+"apps/backend/src/modules/flash_sale/models/flash-sale-reservation.ts",
+"apps/backend/src/modules/flash_sale/models/flash-sale-usage.ts",
+"apps/backend/src/modules/flash_sale/service.ts",
+"apps/backend/src/modules/flash_sale/utils/allowance.ts",
+"apps/backend/src/modules/group_buy/errors.ts",
+"apps/backend/src/modules/resend/templates.ts",
+"apps/backend/src/workflows/flash-sale/get-active-flash-sales.ts",
+"apps/backend/src/workflows/flash-sale/upsert-flash-sale-config.ts",
+"apps/backend/src/workflows/hooks/promotion-active.ts",
+"apps/backend/src/workflows/hooks/promotion-exclusivity.ts",
+storefront (นับตาม dir):
+   1   components
+  12   components/ui
+   4   lib
+  14   lib/data
+   6   lib/forms
+   1   lib/hooks
+  35   lib/util
+   3   modules/cart
+  15   modules/common
+   1   modules/products
+   2   modules/skeletons
+
+### ci-workflow.unit.spec.ts OPS-N2 — เคสใหม่ (nit: ไม่มี key Stripe test → ต้องเขียน "ข้าม") ก่อนแก้ step: 2 failed, 7 passed
+
+## GREEN
+### tools/ci/classify-changes.test.sh
+ok   - closure: hook promotion-active (completion) → true
+ok   - closure: flash_sale service (FLASH_LIMIT_EXCEEDED) → true
+ok   - closure: flash_sale utils/allowance → true
+ok   - closure: lib/flash-sale-units → true
+ok   - closure: workflow upsert-flash-sale-config → true
+ok   - closure: admin flash-sales config route → true
+ok   - closure: lib/ops-alert → true
+ok   - closure: storefront util place-order-outcome → true
+ok   - closure: storefront lib/constants.tsx → true
+ok   - closure: storefront lib/data/cart-inventory → true
+ok   - closure: storefront modules/common → true
+ok   - ไม่นับ: lib/line-email-limits (นอก closure) → false
+ok   - ไม่นับ: storefront modules/products อื่น → false
+ok   - ไม่นับ: storefront modules/account → false
+ok   - ไม่นับ: hook นอก workflows/hooks (workflow group-buy) → false
+classify-changes: 88/88 passed
+
+### positive control 1: CLASSIFY=<สำเนาที่ตัด helper stripe.ts>
+FAIL - helper stripe → ได้ false คาด true
+FAIL - closure: hook promotion-active (completion) → ได้ false คาด true
+FAIL - closure: flash_sale service (FLASH_LIMIT_EXCEEDED) → ได้ false คาด true
+FAIL - closure: flash_sale utils/allowance → ได้ false คาด true
+FAIL - closure: lib/flash-sale-units → ได้ false คาด true
+FAIL - closure: workflow upsert-flash-sale-config → ได้ false คาด true
+FAIL - closure: admin flash-sales config route → ได้ false คาด true
+FAIL - closure: lib/ops-alert → ได้ false คาด true
+FAIL - closure: storefront util place-order-outcome → ได้ false คาด true
+FAIL - closure: storefront lib/constants.tsx → ได้ false คาด true
+FAIL - closure: storefront lib/data/cart-inventory → ได้ false คาด true
+FAIL - closure: storefront modules/common → ได้ false คาด true
+classify-changes: 76/88 passed
+### positive control 2: แทน script ชั่วคราวด้วยสำเนาที่ตัด apps/backend/src/modules/flash_sale/* → ops-n2-refund-email-gate (คืน script จริงแล้ว)
++   "apps/backend/src/modules/flash_sale/errors.ts",
++   "apps/backend/src/modules/flash_sale/index.ts",
++   "apps/backend/src/modules/flash_sale/models/flash-sale-cart-allocation.ts",
++   "apps/backend/src/modules/flash_sale/models/flash-sale-config.ts",
++   "apps/backend/src/modules/flash_sale/models/flash-sale-reservation.ts",
++   "apps/backend/src/modules/flash_sale/models/flash-sale-usage.ts",
++   "apps/backend/src/modules/flash_sale/service.ts",
++   "apps/backend/src/modules/flash_sale/utils/allowance.ts",
+1 failed
+4 passed (1.1s)
+
+### e2e/ops-n2-refund-email-gate.unit.spec.ts
+✓  1 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:111:7 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › resolver ไล่ import ได้จริง (relative + alias @lib/@modules) — closure มีไฟล์ที่รู้ว่าต้องอยู่ (35ms)
+✓  2 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › e2e: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (57ms)
+✓  3 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › backend: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (131ms)
+✓  4 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › storefront: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (454ms)
+✓  5 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:129:7 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › control: e2e คืนเงินอื่นที่ใช้อีเมลสุ่ม (payments-refund) และ backend นอกทางจ่าย (group_buy service) ได้ false (8ms)
+5 passed (939ms)
+
+### ci-workflow.unit.spec.ts (แสดง OPS-N2 + สรุปทั้งไฟล์)
+  OPS-N2 ci.yml ส่งอีเมลคืนเงินของ pay-19 เฉพาะเมื่อจำเป็น
+    ✓ job changes: output refund_email มาจาก steps.classify และ event ที่ไม่ใช่ PR (push ไป main) ได้ refund_email=true (5 ms)
+    ✓ job shard: E2E_PROMPTPAY_REFUND_EMAIL = secret เฉพาะเมื่อ refund_email == 'true' (ไม่งั้นค่าว่าง) และไม่มีที่อื่นอ่าน secret นี้ตรงๆ
+    ✓ job รวม: step เหตุผลของ pay-19 เขียน $GITHUB_STEP_SUMMARY, if !cancelled(), อยู่ก่อนขั้นตัดสินผล และไม่กลืนผล (1 ms)
+    ✓ job รวม: event pull_request refund_email=false มีอีเมล=true มี key Stripe=true → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event pull_request refund_email=true มีอีเมล=true มี key Stripe=true → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event push refund_email=true มีอีเมล=true มี key Stripe=true → summary ตรงเหตุผล (2 ms)
+    ✓ job รวม: event pull_request refund_email=true มีอีเมล=false มี key Stripe=true → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event pull_request refund_email=true มีอีเมล=true มี key Stripe=false → summary ตรงเหตุผล (3 ms)
+    ✓ job รวม: event push refund_email=true มีอีเมล=true มี key Stripe=false → summary ตรงเหตุผล (3 ms)
+Tests:       67 passed, 67 total
+
+### pnpm --filter backend test:unit
+Test Suites: 158 passed, 158 total
+Tests:       3120 passed, 3120 total
+### pnpm --filter storefront test:e2e:unit
+379 passed (3.2s)
+### tools/ci อื่น
+check-stripe-events: 9/9 passed
+ok: Stripe webhook events ตรงกัน (10 event)
+assert-absent: 12/12 passed (0 skipped)
+# pass 19
+# fail 0
+bash -n classify-changes.sh: ok
+### pnpm lint && pnpm typecheck: exit 0
+
+## ผลกระทบของเกณฑ์ใหม่ (ข้อมูลให้ owner)
+ไฟล์ source (ไม่รวม test) ที่ได้ refund_email=true: apps/storefront/src 238/409, apps/backend/src 64/401
+PR โค้ด 28 ตัวล่าสุดที่ merge เข้า develop (merge commit 40 ตัวล่าสุด): เกณฑ์ใหม่ 12/28 ได้ true (เกณฑ์รอบแรก 3/28)

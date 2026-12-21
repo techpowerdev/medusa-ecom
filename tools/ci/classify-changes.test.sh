@@ -2,6 +2,7 @@
 # OPS-10 (spec 07 AC-14): test ของ tools/ci/classify-changes.sh — 30 เคส (25 โหมด stdin + 5 rename โหมด git range)
 # OPS-22 (spec 07 AC-37): +5 เคส `docs/ops/**` นับเป็นโค้ด (unit test อ่านไฟล์เหล่านี้) — รวม 35 เคส
 # OPS-N2 (spec 07 กฎข้อ 33, AC-446): +39 เคส output `refund_email` (ส่ง secret ของ pay-19 ให้ shard เฉพาะ PR ที่แตะทางจ่าย/คืนเงิน) — รวม 74 เคส
+#   review #934: เกณฑ์ = import closure ของจุดเข้าฝั่งแอป (+15 เคส: closure +11 รวม promotion-active ที่ย้ายจาก false, ไม่นับ +4; ลบเคส false เดิม 1) — รวม 88 เคส
 # รันใน job `lint-typecheck` ของ ci.yml; แก้กติกาใน script แล้วต้องแก้เคสที่นี่ด้วย (ไม่งั้น test ล้ม)
 # CLASSIFY=<path> ใช้ทดสอบ script อื่น (positive control: ชี้ไปที่สำเนาที่แก้กติกาแล้ว test ต้องล้ม)
 set -uo pipefail
@@ -115,11 +116,27 @@ refund_case "e2e/support อื่น" false apps/storefront/e2e/support/admin.t
 refund_case "package.json ของ storefront" false apps/storefront/package.json
 refund_case "lockfile" false pnpm-lock.yaml
 refund_case "middlewares.ts (กลาง)" false apps/backend/src/api/middlewares.ts
-refund_case "hook promotion-active" false apps/backend/src/workflows/hooks/promotion-active.ts
 refund_case "module group_buy" false apps/backend/src/modules/group_buy/service.ts
 refund_case "admin widget refund-blocked (admin UI)" false apps/backend/src/admin/widgets/order-refund-blocked.tsx
 refund_case "affiliate payout (ไม่ใช่ payment)" false apps/backend/src/api/affiliate/me/payouts/route.ts
 refund_case "tools/ci script อื่น" false tools/ci/e2e-flaky-summary.mjs
+
+# --- review #934: import closure ของจุดเข้าฝั่งแอป (ครบทุกไฟล์ตรวจโดย e2e/ops-n2-refund-email-gate.unit.spec.ts) ---
+refund_case "closure: hook promotion-active (completion)" true apps/backend/src/workflows/hooks/promotion-active.ts
+refund_case "closure: flash_sale service (FLASH_LIMIT_EXCEEDED)" true apps/backend/src/modules/flash_sale/service.ts
+refund_case "closure: flash_sale utils/allowance" true apps/backend/src/modules/flash_sale/utils/allowance.ts
+refund_case "closure: lib/flash-sale-units" true apps/backend/src/lib/flash-sale-units.ts
+refund_case "closure: workflow upsert-flash-sale-config" true apps/backend/src/workflows/flash-sale/upsert-flash-sale-config.ts
+refund_case "closure: admin flash-sales config route" true "apps/backend/src/api/admin/flash-sales/[campaign_id]/config/route.ts"
+refund_case "closure: lib/ops-alert" true apps/backend/src/lib/ops-alert.ts
+refund_case "closure: storefront util place-order-outcome" true apps/storefront/src/lib/util/place-order-outcome.ts
+refund_case "closure: storefront lib/constants.tsx" true apps/storefront/src/lib/constants.tsx
+refund_case "closure: storefront lib/data/cart-inventory" true apps/storefront/src/lib/data/cart-inventory.ts
+refund_case "closure: storefront modules/common" true apps/storefront/src/modules/common/components/cart-totals/index.tsx
+refund_case "ไม่นับ: lib/line-email-limits (นอก closure)" false apps/backend/src/lib/line-email-limits.ts
+refund_case "ไม่นับ: storefront modules/products อื่น" false apps/storefront/src/modules/products/templates/index.tsx
+refund_case "ไม่นับ: storefront modules/account" false apps/storefront/src/modules/account/templates/account-layout.tsx
+refund_case "ไม่นับ: hook นอก workflows/hooks (workflow group-buy)" false apps/backend/src/workflows/group-buy/join.ts
 
 # --- โหมด git range กับ rename (5 เคส): --no-renames ต้องนับทั้ง path เดิมและ path ใหม่ ---
 repo=$(mktemp -d "${TMPDIR:-/tmp}/ops10-classify.XXXXXX")
@@ -152,5 +169,5 @@ rename_case "rename docs/ops → docs/archive (OPS-22)" true/true docs/ops/a.md 
 
 total=$((pass + fail))
 echo "classify-changes: $pass/$total passed"
-[ "$total" -eq 74 ] || { echo "FAIL - จำนวนเคสต้องเป็น 74 (ได้ $total)"; exit 1; }
+[ "$total" -eq 88 ] || { echo "FAIL - จำนวนเคสต้องเป็น 88 (ได้ $total)"; exit 1; }
 [ "$fail" -eq 0 ]

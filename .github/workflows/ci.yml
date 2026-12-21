@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # OPS-10 (spec 07 AC-14) + OPS-22 (AC-37) + OPS-N2 (AC-446): 74 เคสของกติกา classify-changes.sh — แก้กติกาแล้วไม่แก้เคส = ล้ม
+      # OPS-10 (spec 07 AC-14) + OPS-22 (AC-37) + OPS-N2 (AC-446): 88 เคสของกติกา classify-changes.sh — แก้กติกาแล้วไม่แก้เคส = ล้ม
       - run: tools/ci/classify-changes.test.sh
       # OPS-10 (AC-15): event ใน docs/ops/production.md "Stripe webhooks" = events= ของ stripe listen ด้านล่าง (แบบเซต)
       - run: tools/ci/check-stripe-events.test.sh
@@ -508,11 +508,15 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           REFUND_EMAIL: ${{ needs.changes.outputs.refund_email }}
           HAS_REFUND_SECRET: ${{ secrets.E2E_PROMPTPAY_REFUND_EMAIL != '' }}
+          # pay-19 skip เมื่อไม่มี key Stripe test คู่ (HAS_STRIPE_UI ใน e2e/support/stripe.ts) — ข้อความต้องตามเงื่อนไขจริง (review #934)
+          HAS_STRIPE_KEYS: ${{ secrets.STRIPE_TEST_API_KEY != '' && secrets.STRIPE_TEST_PUBLISHABLE_KEY != '' }}
         run: |
           if [ "$REFUND_EMAIL" != "true" ]; then
             msg="pay-19 ข้าม: PR ไม่แตะทางจ่าย/คืนเงิน (tools/ci/classify-changes.sh) — owner 2026-12-21 (OPS-N2)"
           elif [ "$HAS_REFUND_SECRET" != "true" ]; then
             msg="pay-19 ข้าม: ไม่มี secret E2E_PROMPTPAY_REFUND_EMAIL (เช่น PR จาก fork)"
+          elif [ "$HAS_STRIPE_KEYS" != "true" ]; then
+            msg="pay-19 ข้าม: ไม่มี secret Stripe test (STRIPE_TEST_API_KEY/STRIPE_TEST_PUBLISHABLE_KEY)"
           elif [ "$EVENT_NAME" = "pull_request" ]; then
             msg="pay-19 รัน: PR แตะทางจ่าย/คืนเงิน — Stripe ส่งอีเมลขอบัญชีรับเงินคืนไปที่อีเมลบัญชี (OPS-N2)"
           else

@@ -771,11 +771,14 @@ describe("OPS-N2 ci.yml ส่งอีเมลคืนเงินของ p
   })
 
   it.each([
-    ["pull_request", "false", "true", /pay-19 ข้าม: PR ไม่แตะทางจ่าย\/คืนเงิน.*owner 2026-12-21/],
-    ["pull_request", "true", "true", /pay-19 รัน: PR แตะทางจ่าย\/คืนเงิน/],
-    ["push", "true", "true", /pay-19 รัน: push ไป main/],
-    ["pull_request", "true", "false", /pay-19 ข้าม: ไม่มี secret E2E_PROMPTPAY_REFUND_EMAIL/],
-  ])("job รวม: event %s refund_email=%s มี secret=%s → summary ตรงเหตุผล", (event, refund, hasSecret, want) => {
+    ["pull_request", "false", "true", "true", /pay-19 ข้าม: PR ไม่แตะทางจ่าย\/คืนเงิน.*owner 2026-12-21/],
+    ["pull_request", "true", "true", "true", /pay-19 รัน: PR แตะทางจ่าย\/คืนเงิน/],
+    ["push", "true", "true", "true", /pay-19 รัน: push ไป main/],
+    ["pull_request", "true", "false", "true", /pay-19 ข้าม: ไม่มี secret E2E_PROMPTPAY_REFUND_EMAIL/],
+    // review #934 nit: pay-19 skip เมื่อไม่มี key Stripe test (HAS_STRIPE_UI) → ห้ามเขียน "รัน"
+    ["pull_request", "true", "true", "false", /pay-19 ข้าม: ไม่มี secret Stripe test/],
+    ["push", "true", "true", "false", /pay-19 ข้าม: ไม่มี secret Stripe test/],
+  ])("job รวม: event %s refund_email=%s มีอีเมล=%s มี key Stripe=%s → summary ตรงเหตุผล", (event, refund, hasSecret, hasStripe, want) => {
     const envKey = (re: RegExp) => Object.entries(reason?.env ?? {}).find(([, v]) => re.test(v))?.[0] ?? "MISSING"
     const dir = mkdtempSync(path.join(os.tmpdir(), "ops-n2-"))
     try {
@@ -788,11 +791,14 @@ describe("OPS-N2 ci.yml ส่งอีเมลคืนเงินของ p
           [envKey(/github\.event_name/)]: event,
           [envKey(/needs\.changes\.outputs\.refund_email/)]: refund,
           [envKey(/secrets\.E2E_PROMPTPAY_REFUND_EMAIL != ''/)]: hasSecret,
+          [envKey(/secrets\.STRIPE_TEST_API_KEY != ''.*secrets\.STRIPE_TEST_PUBLISHABLE_KEY != ''/)]: hasStripe,
         },
         encoding: "utf8",
       })
       expect(r.status).toBe(0)
-      expect(readFileSync(summary, "utf8")).toMatch(want)
+      const text = readFileSync(summary, "utf8")
+      expect(text).toMatch(want)
+      if (!String(want).includes("รัน")) expect(text).not.toMatch(/pay-19 รัน/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
