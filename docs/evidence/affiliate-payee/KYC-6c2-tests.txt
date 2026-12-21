@@ -114,3 +114,71 @@
 ## lint / typecheck (root)
 pnpm lint → exit 0
 pnpm typecheck → exit 0
+
+## แก้ตาม review #931 (2026-12-21) — ชื่อยาวของ e2e ต้องยังล้มเมื่อถอดโค้ดกันล้น (prod build ทุกขั้น)
+# AF-19 ชื่อ "W"×50 + " Long"; AF-20 ชื่อ "Aftwenty"+"N"×42 + " " + "N"×28 (จำลองใน browser: รหัสตกบรรทัดที่ N×24–35 ทั้ง 375/639 — เลือกกลางช่วง)
+# ชื่อรอบก่อน ("Afnineteen"+"N"×40 + " Long") ที่ 639 ไม่ล้นเมื่อถอด class (nameRight 593 < 639) — ยืนยันข้อ blocker ของ review
+
+### Red A — ถอด `min-w-0 [overflow-wrap:anywhere]` ของ <p> หัว portal ใน layout.tsx ชั่วคราว → AC-51 (375/639)
+  1) [chromium] › e2e/affiliate-header-overflow.spec.ts:44:9 › AC-51 ที่ 375×812 › AC-51: ชื่อละตินยาว 50 ตัวไม่มีช่องว่าง → ทุกหน้าของ portal ไม่ล้นที่ 375 › เปิด /th/affiliate → header อยู่ในจอ 375px
+    Expected: <= 375
+    Received:    768
+  2) [chromium] › e2e/affiliate-header-overflow.spec.ts:44:9 › AC-51 ที่ 639×812 › AC-51: ชื่อละตินยาว 50 ตัวไม่มีช่องว่าง → ทุกหน้าของ portal ไม่ล้นที่ 639 › เปิด /th/affiliate → header อยู่ในจอ 639px
+    Expected: <= 639
+    Received:    768
+  2 failed
+  1 passed (5.2s)
+
+### Red B — ถอด `whitespace-nowrap` (ป้าย) และ `inline-block max-w-full` (รหัส) ใน layout.tsx ชั่วคราว → AC-52 (375/639)
+  1) [chromium] › e2e/affiliate-header-overflow.spec.ts:128:9 › AC-52 ที่ 375×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 375 › เปิด /th/affiliate → ป้ายและรหัสอยู่บรรทัดเดียว ไม่ล้น 375px
+    Expected: 1
+    Received: 2
+  2) [chromium] › e2e/affiliate-header-overflow.spec.ts:128:9 › AC-52 ที่ 639×812 › AC-52: ป้าย "รหัสแนะนำ" และรหัส 32 ตัวไม่ถูกตัดบรรทัดที่ 639 › เปิด /th/affiliate → ป้ายและรหัสอยู่บรรทัดเดียว ไม่ล้น 639px
+    Expected: 1
+    Received: 2
+  2 failed
+  1 passed (4.3s)
+
+### Red C — ถอดความกว้างคอลัมน์ affiliate ของ admin ชั่วคราว (affiliates-table name/email size+maxSize, payouts-table size 150 + div w-[126px] 2xl:w-[250px], ledger size+maxSize) → ADM-37/38/41/45 + XP-8b
+# (3 passed = test อื่นของ xp-8b ที่ grep "AC-386" จับมาด้วย ไม่เกี่ยวกับความกว้าง)
+  1) [chromium] › e2e/admin-table-long-text.spec.ts:309:7 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › AC-42a1: payouts 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", ปุ่ม … ในจอ › คอลัมน์ข้อความ (Affiliate) ≤ 250px และปุ่ม … อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    725.53125
+  2) [chromium] › e2e/admin-table-long-text.spec.ts:350:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: affiliates — ชื่อและอีเมลยาว ≤ 250px, ปุ่ม … ในจอ › คอลัมน์ข้อความ (Name, Email) ≤ 250px และปุ่ม … อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    744.421875
+  3) [chromium] › e2e/admin-table-long-text.spec.ts:365:9 › ADM-37: คอลัมน์ข้อความ ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-42a2: payouts — Affiliate และ Reference ยาว ≤ 250px, ปุ่ม … ในจอ › คอลัมน์ข้อความ (Affiliate, Reference) ≤ 250px และปุ่ม … อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    728.875
+  4) [chromium] › e2e/admin-table-long-text.spec.ts:451:7 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › AC-43a1: Ledger 1280 — คอลัมน์ Affiliate ชื่อ/อีเมลยาว ≤ 250px, tooltip "ชื่อ อีเมล", เห็น Status › เนื้อหา cell Affiliate ≤ 250px และ td Status อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    726.140625
+  5) [chromium] › e2e/admin-table-long-text.spec.ts:474:9 › ADM-38: Ledger คอลัมน์ Affiliate ≤ 250px ทุกความกว้างจอ › 1920×1080 › AC-43a2: Ledger 1920 — คอลัมน์ Affiliate ≤ 250px, เห็น Status › เนื้อหา cell Affiliate ≤ 250px และ td Status อยู่ในจอโดยไม่เลื่อนแนวนอน
+    Expected: <= 250.5
+    Received:    735.515625
+  6) [chromium] › e2e/admin-table-long-text.spec.ts:581:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1280×800 › AC-46: payouts 1280 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม › ตาราง Payouts ไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1)
+    Expected: <= 1037
+    Received:    1375
+  7) [chromium] › e2e/admin-table-long-text.spec.ts:581:11 › ADM-41: ตาราง Payouts ไม่ล้นแนวนอนที่ 1280/1440 › 1440×900 › AC-46: payouts 1440 — ตารางไม่ล้นแนวนอน, ปุ่ม … ทุกแถวในจอ, tooltip ชื่อเต็ม › ตาราง Payouts ไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1)
+    Expected: <= 1197
+    Received:    1392
+  8) [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1920×1080 › AC-50: payouts 1920 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม › เนื้อหา cell Affiliate ∈ [240, 250.5]px
+    Expected: <= 250.5
+    Received:    737.84375
+  9) [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1440×900 › AC-50: payouts 1440 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม › ตาราง Payouts ไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1)
+    Expected: <= 1197
+    Received:    1388
+  10) [chromium] › e2e/admin-table-long-text.spec.ts:603:11 › ADM-45: คอลัมน์ Affiliate ของ Payouts กว้างขึ้นที่จอใหญ่ › 1280×800 › AC-50: payouts 1280 — คอลัมน์ Affiliate ตามความกว้างจอ, ตารางไม่ล้น, tooltip ชื่อเต็ม › ตาราง Payouts ไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1)
+    Expected: <= 1037
+    Received:    1392
+  11) [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title › ตารางไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1 ของกล่องเลื่อน DataTable)
+    Expected: <= 1037
+    Received:    1278
+  12) [chromium] › e2e/xp-8b-payout-approve.spec.ts:379:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title › ตารางไม่ล้นแนวนอน (scrollWidth ≤ clientWidth + 1 ของกล่องเลื่อน DataTable)
+    Expected: <= 1037
+    Received:    1262
+  12 failed
+  3 passed (35.6s)
+
+### Green — คืนโค้ดทั้งหมด build ใหม่ (backend + storefront) → affiliate-header-overflow + admin-table-long-text + xp-8b-payout-approve
+  26 passed (55.4s)

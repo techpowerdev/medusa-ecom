@@ -12,9 +12,11 @@ test.use({ evidenceTarget: { feature: "affiliate", taskId: "AF-19" } })
 
 /**
  * ชื่อละตินยาวไม่มีช่องว่าง — ยาวคงที่ทุกรอบ (ไม่สุ่มความยาว) จึงล้มทุกครั้งก่อนแก้
- * KYC-6c2 (spec 13 กฎ 2): ชื่อ/นามสกุลห้ามมีตัวเลข ช่องละ ≤ 50 code point → ชื่อเต็มเพดาน 50 ตัวไม่มีช่องว่าง (≈ 450px ที่ 375 ยังล้นถ้าไม่ตัดคำ) + นามสกุล
+ * KYC-6c2 (spec 13 กฎ 2): ชื่อ/นามสกุลห้ามมีตัวเลข ช่องละ ≤ 50 code point (ชื่อเดิม "AF19"+N×72 สร้างไม่ได้แล้ว) → ชื่อ "W" × 50 ไม่มีช่องว่าง
+ * (≈ 750px — กว้างกว่าพื้นที่หัวทั้งที่ 375 และ 639; review #931: "N" × 50 ≈ 560px ไม่ล้นที่ 639) + นามสกุล — พิสูจน์ red โดยถอด
+ * `min-w-0 [overflow-wrap:anywhere]` ของหัวใน layout แล้ว spec นี้ล้มทั้ง 375/639 (docs/evidence/affiliate-payee/KYC-6c2-tests.txt)
  */
-const LONG_FIRST = "Afnineteen" + "N".repeat(40)
+const LONG_FIRST = "W".repeat(50)
 const LONG_NAME = `${LONG_FIRST} Long`
 const SHORT_NAME = "Afnineteen Short"
 const nameParts = (name: string) => {
@@ -112,7 +114,12 @@ const lineCount = (page: Page, testId: string) =>
     return range.getClientRects().length
   })
 
-const AF20_NAME = `Aftwenty${"N".repeat(42)} Long`
+/**
+ * KYC-6c2 (spec 13 กฎ 2 — ชื่อเดิม "AF20"+N×72 สร้างไม่ได้แล้ว): ชื่อ 50 ตัว + นามสกุล "N" × 28 — ความยาวที่ทำให้รหัสแนะนำตกขอบบรรทัด
+ * ทั้งที่ 375 และ 639 ถ้าไม่มี `whitespace-nowrap`/`inline-block max-w-full` (ช่วงที่ล้ม ≈ N × 24–35 — เลือกกลางช่วงเผื่อฟอนต์ต่างเครื่อง)
+ * พิสูจน์ red โดยถอด class สองตัวนั้นใน layout แล้ว spec นี้ล้มทั้ง 375/639 (review #931)
+ */
+const AF20_NAME = `Aftwenty${"N".repeat(42)} ${"N".repeat(28)}`
 
 for (const width of [375, 639]) {
   test.describe(`AC-52 ที่ ${width}×812`, () => {
