@@ -565,6 +565,19 @@ test("AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 1
       expect(JSON.parse(actions[0])).toEqual([{ expected_amount: "1000", expected_fee: "15", expected_wht_amount: "30" }])
       await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "in_progress")
     })
+
+    await step("แถว payout ใหม่ (review #943): ภาษี ฿30 · ค่าธรรมเนียม ฿15 · เข้าบัญชี ฿955 — บวกลบตรงตามสูตร 1000 − 1000×3% − 15", async () => {
+      const [amount, rate, fee] = [1000, 3, 15]
+      const wht = Math.floor(amount * rate) / 100
+      const row = page.getByTestId("affiliate-payout-row")
+      await expect(row).toHaveCount(1)
+      await expect(row.getByTestId("affiliate-payout-wht")).toHaveText(`฿${wht}`)
+      await expect(row.getByTestId("affiliate-payout-fee")).toHaveText(`฿${fee}`)
+      await expect(row.getByTestId("affiliate-payout-net")).toHaveText(`฿${amount - wht - fee}`)
+      await expect(row).toContainText("ภาษีหัก ณ ที่จ่าย")
+      await noHorizontalOverflow(page)
+      await evidence("13-payout-row-wht-375")
+    })
   } finally {
     await restoreWhtRate(before)
   }

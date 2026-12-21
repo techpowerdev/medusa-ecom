@@ -68,7 +68,7 @@ const WithdrawalFeeDrawer = ({ current, onClose }: { current: AffiliateSettings;
                 name="withdrawal_fee"
                 render={({ field: { onChange, ...field } }) => (
                   <Form.Item>
-                    <Form.Label>{t("withdrawalFee.label")} *</Form.Label>
+                    <Form.Label>{t("withdrawalFee.label")}</Form.Label>
                     <Form.Control>
                       {/* XP-N6 (กฎ 27a): CurrencyInput ของ @medusajs/ui — ทศนิยมไม่เกิน 2 ตำแหน่งตั้งแต่ตอนพิมพ์; ค่าในฟอร์มยังเป็น string
                           (แบบ quantity-price-form ของ dashboard) แล้ว zod เดิมตรวจช่วง/รูปแบบ */}
