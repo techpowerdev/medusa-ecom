@@ -1,0 +1,21 @@
+# KYC-N4 (spec 13 AC-453; follow-up r63) — ผล test ในเครื่อง (base feature/xendit-payout 0e113a1f, Node 22, 2026-12-22)
+
+## Red (ก่อนแก้เอกสาร) — pnpm test:unit src/__tests__/xendit-ops-docs.unit.spec.ts
+Tests: 2 failed, 65 passed, 67 total
+ข้อที่ล้ม = ทั้งสองข้อของ AC-453 (คำสั่ง magick ใน go-live ข้อ 21 ยังไม่มี -depth 8)
+
+## Green — xendit-ops-docs.unit.spec.ts (--verbose, เฉพาะ AC-453)
+  AC-453 คำสั่ง magick สร้างภาพสังเคราะห์ระบุ -depth 8 (KYC-N4)
+    ✓ ทุกคำสั่ง magick ใน production.md มี -depth 8
+    ✓ คำสั่งสร้างภาพสังเคราะห์ของ go-live ข้ออัปเอกสารจริงยังมี +noise Random, 1500x1100 และ kyc-n3-synthetic.png
+Test Suites: 1 passed, 1 total
+Tests:       67 passed, 67 total (test เดิมของ AC-426/AC-447 ผ่านโดยไม่แก้ค่าที่คาด)
+
+## ชุด unit ของ backend — pnpm --filter backend test:unit
+Test Suites: 191 passed, 191 total
+Tests:       4021 passed, 4021 total
+
+## pnpm lint && pnpm typecheck
+lint: 0 errors (warning เดิมของ storefront 25 ข้อ ไม่เกี่ยวกับ task นี้); typecheck: ผ่านทั้ง backend และ storefront
+
+หมายเหตุ: ไม่ได้รัน magick จริง (งาน static docs ตาม task)
