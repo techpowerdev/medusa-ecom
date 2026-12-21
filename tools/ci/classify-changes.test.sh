@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # OPS-10 (spec 07 AC-14): test ของ tools/ci/classify-changes.sh — 30 เคส (25 โหมด stdin + 5 rename โหมด git range)
 # OPS-22 (spec 07 AC-37): +5 เคส `docs/ops/**` นับเป็นโค้ด (unit test อ่านไฟล์เหล่านี้) — รวม 35 เคส
+# OPS-N2 (spec 07 กฎข้อ 33, AC-446): +39 เคส output `refund_email` (ส่ง secret ของ pay-19 ให้ shard เฉพาะ PR ที่แตะทางจ่าย/คืนเงิน) — รวม 74 เคส
 # รันใน job `lint-typecheck` ของ ci.yml; แก้กติกาใน script แล้วต้องแก้เคสที่นี่ด้วย (ไม่งั้น test ล้ม)
 # CLASSIFY=<path> ใช้ทดสอบ script อื่น (positive control: ชี้ไปที่สำเนาที่แก้กติกาแล้ว test ต้องล้ม)
 set -uo pipefail
@@ -26,6 +27,13 @@ result() { # แปลง stdout ของ classify เป็น "<code>/<backen
   local out
   out=$("$@" 2>/dev/null) || { echo "exit-error"; return; }
   echo "$(sed -n 's/^code=//p' <<< "$out")/$(sed -n 's/^backend=//p' <<< "$out")"
+}
+
+refund_case() { # <ชื่อเคส> <ผลที่คาด refund_email> <ไฟล์...> (OPS-N2)
+  local name=$1 want=$2 out
+  shift 2
+  out=$(printf '%s\n' "$@" | "$classify" 2>/dev/null) || { check "$name" "$want" "exit-error"; return; }
+  check "$name" "$want" "$(sed -n 's/^refund_email=//p' <<< "$out")"
 }
 
 stdin_case() { # <ชื่อเคส> <ผลที่คาด> <ไฟล์...>
@@ -67,6 +75,52 @@ stdin_case "docs/ops/ + spec" true/true docs/ops/production.md docs/spec/01.md
 stdin_case "prefix trap docs/evidence/ops/ ยังเป็นเอกสาร" false/false docs/evidence/ops/OPS-22-tests.txt
 stdin_case "prefix trap docs/ops-notes/ ยังเป็นเอกสาร" false/false docs/ops-notes/a.md
 
+# --- OPS-N2 (AC-446): refund_email=true เฉพาะไฟล์ทางจ่าย/คืนเงินที่ pay-19 ทดสอบ (26 เคส true + 13 เคส false) ---
+# e2e: pay-19 + helper ที่ import (สมบูรณ์ตรวจโดย e2e/ops-n2-refund-email-gate.unit.spec.ts)
+refund_case "pay-19 spec" true apps/storefront/e2e/pay-19-promptpay-refunded-reload.spec.ts
+refund_case "helper promptpay-race" true apps/storefront/e2e/support/promptpay-race.ts
+refund_case "helper stripe" true apps/storefront/e2e/support/stripe.ts
+refund_case "helper cart-completion" true apps/storefront/e2e/support/cart-completion.ts
+refund_case "helper fixtures (ทุก e2e import)" true apps/storefront/e2e/support/fixtures.ts
+refund_case "playwright.config.ts" true apps/storefront/playwright.config.ts
+# backend: guard/reset ของ payment collection + cart complete, workflow/hook ของ completion, refund/stripe
+refund_case "payment-collections guard" true apps/backend/src/api/store/payment-collections/refunded-collection-reset.ts
+refund_case "carts paid-session-guard" true apps/backend/src/api/store/carts/paid-session-guard.ts
+refund_case "workflows/payment" true apps/backend/src/workflows/payment/reset-cart-payment-collection.ts
+refund_case "hook paid-completion-failure" true apps/backend/src/workflows/hooks/paid-completion-failure.ts
+refund_case "hook complete-cart-validate" true apps/backend/src/workflows/hooks/complete-cart-validate.ts
+refund_case "hook flash-sale-allocation" true apps/backend/src/workflows/hooks/flash-sale-allocation.ts
+refund_case "subscriber stripe-refund-webhook" true apps/backend/src/subscribers/stripe-refund-webhook.ts
+refund_case "lib refunded-payments" true apps/backend/src/lib/refunded-payments.ts
+refund_case "job refund-failure-scan" true apps/backend/src/jobs/refund-failure-scan.ts
+refund_case "module stripe-shared-customer" true apps/backend/src/modules/stripe-shared-customer/service.ts
+refund_case "medusa-config.ts (payment provider)" true apps/backend/medusa-config.ts
+refund_case "package.json ของ backend (bump Medusa)" true apps/backend/package.json
+refund_case "package.json ที่ root" true package.json
+# storefront: checkout (review/PaymentButton/พร้อมเพย์), server action ของ cart/payment, util จ่ายเงิน
+refund_case "checkout review" true apps/storefront/src/modules/checkout/components/review/index.tsx
+refund_case "หน้า checkout" true "apps/storefront/src/app/[countryCode]/(checkout)/checkout/page.tsx"
+refund_case "lib/data/cart.ts (placeOrder)" true apps/storefront/src/lib/data/cart.ts
+refund_case "util promptpay-finish" true apps/storefront/src/lib/util/promptpay-finish.ts
+# CI ของ gate เอง
+refund_case "ci.yml" true .github/workflows/ci.yml
+refund_case "เอกสาร + pay-19" true docs/spec/06-payments-stripe.md apps/storefront/e2e/pay-19-promptpay-refunded-reload.spec.ts
+check "refund_email: diff ว่าง (กันพลาด)" true "$(printf '' | "$classify" 2>/dev/null | sed -n 's/^refund_email=//p')"
+# false
+refund_case "เอกสารล้วน (spec 06)" false docs/spec/06-payments-stripe.md
+refund_case "prefix trap evidence ของ PAY-19" false docs/evidence/payments/PAY-19-tests.txt
+refund_case "storefront หน้าแรก" false apps/storefront/src/app/page.tsx
+refund_case "e2e คืนเงินอื่น (อีเมลสุ่ม)" false apps/storefront/e2e/payments-refund.spec.ts
+refund_case "e2e/support อื่น" false apps/storefront/e2e/support/admin.ts
+refund_case "package.json ของ storefront" false apps/storefront/package.json
+refund_case "lockfile" false pnpm-lock.yaml
+refund_case "middlewares.ts (กลาง)" false apps/backend/src/api/middlewares.ts
+refund_case "hook promotion-active" false apps/backend/src/workflows/hooks/promotion-active.ts
+refund_case "module group_buy" false apps/backend/src/modules/group_buy/service.ts
+refund_case "admin widget refund-blocked (admin UI)" false apps/backend/src/admin/widgets/order-refund-blocked.tsx
+refund_case "affiliate payout (ไม่ใช่ payment)" false apps/backend/src/api/affiliate/me/payouts/route.ts
+refund_case "tools/ci script อื่น" false tools/ci/e2e-flaky-summary.mjs
+
 # --- โหมด git range กับ rename (5 เคส): --no-renames ต้องนับทั้ง path เดิมและ path ใหม่ ---
 repo=$(mktemp -d "${TMPDIR:-/tmp}/ops10-classify.XXXXXX")
 trap 'rm -rf "$repo"' EXIT
@@ -98,5 +152,5 @@ rename_case "rename docs/ops → docs/archive (OPS-22)" true/true docs/ops/a.md 
 
 total=$((pass + fail))
 echo "classify-changes: $pass/$total passed"
-[ "$total" -eq 35 ] || { echo "FAIL - จำนวนเคสต้องเป็น 35 (ได้ $total)"; exit 1; }
+[ "$total" -eq 74 ] || { echo "FAIL - จำนวนเคสต้องเป็น 74 (ได้ $total)"; exit 1; }
 [ "$fail" -eq 0 ]

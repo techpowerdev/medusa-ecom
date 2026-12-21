@@ -1347,6 +1347,49 @@ none (แก้ `e2e/support/fixtures.ts` อย่างเดียว)
 ### Open questions (รอบ 61)
 none
 
+## Follow-up OPS-N2 — ส่งอีเมลคืนเงินพร้อมเพย์ของ pay-19 เฉพาะเมื่อจำเป็น (2026-12-21 — คำตัดสินของ owner)
+Status: accepted (owner 2026-12-21 — ผ่าน session หลัก; base `develop`) · ตรวจบน develop `a30ba70b` · เลขกฎต่อจากกฎข้อ 32 (รอบ 61) ·
+AC-446 (สงวนไว้ — สูงกว่าทุก branch ณ วันเปิด: develop AC-406, `feature/xendit-payout` และ PR KYC ที่เปิดอยู่ AC-445; feature branch ใช้ AC-447 ขึ้นไป)
+Goal (owner's words — ผ่าน session หลัก): e2e `pay-19-promptpay-refunded-reload.spec.ts` คืนเงินพร้อมเพย์จริงใน Stripe test mode → Stripe ส่งอีเมลขอเลขบัญชีไปที่อีเมลบัญชี Stripe ของ owner
+(secret `E2E_PROMPTPAY_REFUND_EMAIL` — spec 06 Q-P15) ทุกรอบ CI → ให้รัน**เฉพาะเมื่อจำเป็น**: PR ที่แตะไฟล์ทางจ่าย/คืนเงิน และทุก push ไป `main`
+Out of scope: ย้าย pay-19 ไป shard/workflow แยก (คง shard เดิม — ADR-037), e2e คืนเงินอื่น (ใช้ลูกค้าอีเมลสุ่ม ไม่ส่งอีเมลจริง — ไล่หาแล้ว: `E2E_PROMPTPAY_REFUND_EMAIL` มีผู้อ่านไฟล์เดียวคือ pay-19)
+
+### What Medusa already gives us (OPS-N2)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| เลือกรัน e2e ตามไฟล์ที่ PR แตะ | — (GitHub Actions: job output + expression) | extend `tools/ci/classify-changes.sh` (OPS-10) + job `changes` ของ `ci.yml` |
+
+### Business rules (OPS-N2)
+33. (OPS-N2) secret `E2E_PROMPTPAY_REFUND_EMAIL` ถึง job `storefront-e2e-shard` เฉพาะเมื่อจำเป็น:
+    - 33a `tools/ci/classify-changes.sh` พิมพ์ output ที่สาม `refund_email=true|false`; true เมื่อมีไฟล์อย่างน้อยหนึ่งไฟล์ในเกณฑ์: pay-19 + ทุก helper ที่ pay-19 import (ตรงหรือทางอ้อม)
+      + `apps/storefront/playwright.config.ts`; backend `src/api/store/payment-collections/**`, `src/api/store/carts/**`, `src/workflows/payment/**`, hook `complete-cart-*`/`paid-completion-*`/`flash-sale-*`,
+      ไฟล์ใต้ `apps/backend/src/` ที่ path มี `refund`/`payment`/`promptpay`/`stripe` (ยกเว้น `src/admin/**`), `medusa-config.ts`, `apps/backend/package.json`, `package.json` ที่ root;
+      storefront `src/modules/checkout/**`, `src/app/[countryCode]/(checkout)/**`, `src/lib/data/{cart,payment}.ts`, ไฟล์ใต้ `apps/storefront/src/` ที่ path มี `refund`/`payment`/`promptpay`/`stripe`;
+      `.github/workflows/ci.yml` และ `tools/ci/classify-changes.sh` (gate เอง); diff ว่าง → true (กันพลาดแบบเดิม)
+      — ไม่นับ `src/api/middlewares.ts`, lockfile, `apps/storefront/package.json`, `docs/**` (แตะบ่อย/ไม่ใช่โค้ด; push ไป `main` รัน pay-19 เสมอ)
+    - 33b job `changes` ส่งต่อ output `refund_email`; event ที่ไม่ใช่ `pull_request` (push ไป `main`) = `true` เสมอ
+    - 33c env ของ job shard: `E2E_PROMPTPAY_REFUND_EMAIL: ${{ needs.changes.outputs.refund_email == 'true' && secrets.E2E_PROMPTPAY_REFUND_EMAIL || '' }}` — ค่าว่าง → pay-19 skip ตาม
+      `test.skip(!REFUND_EMAIL, …)` เดิม (ไม่แก้ pay-19, shard เดิม); step `secret-scan` คง `--secret-env E2E_PROMPTPAY_REFUND_EMAIL` (ค่าว่าง = script ข้ามชื่อนั้น — SEC-2b); ที่อื่นใน `ci.yml` ห้ามอ่านค่า secret นี้
+    - 33d job รวม `storefront-e2e`: step `if: ${{ !cancelled() }}` ก่อนขั้นตัดสินผล เขียนเหตุผลลง `$GITHUB_STEP_SUMMARY` — "pay-19 ข้าม: PR ไม่แตะทางจ่าย/คืนเงิน … owner 2026-12-21",
+      "pay-19 ข้าม: ไม่มี secret …", "pay-19 รัน: PR แตะทางจ่าย/คืนเงิน …" หรือ "pay-19 รัน: push ไป main"; env ของ step เป็น true/false เท่านั้น; test ที่ skip ไม่นับเป็น flaky/ล้ม (สรุป OPS-43 เดิม)
+    - 33e helper ใหม่ที่ pay-19 import ต้องเพิ่มในเกณฑ์ 33a — unit `e2e/ops-n2-refund-email-gate.unit.spec.ts` ไล่ import ของ pay-19 แล้วล้มถ้าไฟล์ใดได้ `refund_email=false`
+
+### Acceptance criteria (OPS-N2)
+- AC-446 (OPS-N2, กฎข้อ 33) ☑ (1)–(4) ในเครื่อง — `docs/evidence/ops/OPS-N2-tests.txt`; (5) ดู CI ของ PR (1) `tools/ci/classify-changes.test.sh` +39 เคส `refund_email` (26 true รวม diff ว่าง, 13 false รวม prefix trap `docs/evidence/payments/PAY-19-*`, e2e คืนเงินอื่น `payments-refund.spec.ts`,
+  `middlewares.ts`, lockfile, admin widget, affiliate payout) — รวม 74 เคส และ positive control (ตัด helper หนึ่งตัวออกจาก script → ล้ม);
+  (2) unit Playwright `e2e/ops-n2-refund-email-gate.unit.spec.ts`: ทุกไฟล์ใน import closure ของ pay-19 ได้ `refund_email=true` + control `payments-refund.spec.ts` = false;
+  (3) `ci-workflow.unit.spec.ts` describe OPS-N2: output `refund_email` ของ job `changes` + push ได้ `refund_email=true` (รัน step จริง), env ของ shard ตรงกฎ 33c และไม่มีที่อื่นอ่านค่า secret,
+  step เหตุผลใน job รวม (`!cancelled()`, ก่อนขั้นตัดสินผล, ไม่กลืนผล) และรัน step จริง 4 กรณีได้ข้อความตรงกฎ 33d; (4) guard เดิม (SEC-2 scan/`sec-2-admin-secret-out-of-trace.unit.spec.ts`, OPS-42/43) ผ่าน;
+  (5) CI ของ PR นี้เอง (แตะ `ci.yml` → `refund_email=true`) แสดง "pay-19 รัน: PR แตะทางจ่าย/คืนเงิน" ใน summary ของ `storefront-e2e`
+
+### Tasks (OPS-N2)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| OPS-N2 | ☑ (CI) ส่ง `E2E_PROMPTPAY_REFUND_EMAIL` ให้ shard เฉพาะ PR ที่แตะทางจ่าย/คืนเงิน + push ไป `main`; เหตุผลใน summary ของ `storefront-e2e` (กฎข้อ 33) | `tools/ci/classify-changes.sh` (+ `.test.sh`), `.github/workflows/ci.yml`, `apps/backend/src/__tests__/ci-workflow.unit.spec.ts`, ใหม่ `apps/storefront/e2e/ops-n2-refund-email-gate.unit.spec.ts` | ~40 + ~200 test | AC-446 | — | — |
+
+### Open questions (OPS-N2)
+none
+
 ## Open questions (รอบ 35)
 - **Q-O6** [**ตอบแล้ว: ก — owner 2026-11-18** (placeholder inline เฉพาะบรรทัด build); ไม่เปลี่ยนคำตัดสินข้อ ก] (พบระหว่างวางแผน: `medusa build` โหลด `medusa-config.ts` → guard ของ ADR-010/OPS-7/OPS-21 throw เมื่อ `NODE_ENV=production` แต่ stage build ของ Dockerfile ไม่มี env → image build ล้มถ้าตั้งแค่ `NODE_ENV`):
   (ก) **[แนะนำ]** placeholder inline เฉพาะบรรทัด build ของ Dockerfile (กฎ b; ไม่มี `ALLOW_TEST_PROVIDERS`) — ไม่แตะโค้ด app/guard/ADR; ผลกระทบ: guard env ตัวใหม่ในอนาคตต้องเพิ่ม placeholder ที่ Dockerfile ด้วย (ลืม → job `docker-worker-mode` แดงทันที ไม่หลุดเงียบ), บรรทัด build ยาวขึ้น ~5 ตัวแปร
