@@ -249,51 +249,65 @@ Tests:       202 passed, 202 total
       ✓ แถวที่สอง scope global ชน unique ระดับ DB (183 ms)
 Tests:       31 passed, 31 total
 
-## integration: integration-tests/http/affiliate-withdrawal-request.spec.ts
-      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร) (411 ms)
-      ✓ AC-421 profile ไม่ verified → payout_ready false, payee_missing ["verification"], POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (393 ms)
-      ✓ AC-421 ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400 (236 ms)
-      ✓ profile bank_code ถูกถอด (แก้ DB ตรง) → payee_missing ["bank_account"], destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (200 ms)
-      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (228 ms)
-      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid (250 ms)
-      ✓ Ann suspended → 403 ทั้ง GET และ POST (179 ms)
-      ✓ Ann pending → 403 ทั้ง GET และ POST (243 ms)
-      ✓ ไม่มี token / token customer → 401 (373 ms)
-      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS (220 ms)
-      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15","expected_wht_amount":"0"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (225 ms)
-      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10","expected_wht_amount":"0"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (253 ms)
-      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (209 ms)
-      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (218 ms)
-      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (240 ms)
-      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400 (220 ms)
-      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15","expected_wht_amount":"0"} → 400 (210 ms)
-      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","expected_wht_amount":"0","amount":"1"} → 400 (197 ms)
-      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15"} → 400 (204 ms)
-      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15","expected_wht_amount":"0"} → 400 (216 ms)
-      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (288 ms)
-      ✓ AC-32: POST /affiliate/me/payouts ยัง 404 (208 ms)
+## integration: integration-tests/http/affiliate-withdrawal-request.spec.ts (หลังแก้ review #941 + owner Q1 2026-12-21)
+      ✓ AC-378: ฿530, ค่าธรรมเนียม 15 → net 515 + ปลายทาง mask (ธนาคาร) (374 ms)
+      ✓ AC-421 profile ไม่ verified → payout_ready false, payee_missing ["verification"], POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (376 ms)
+      ✓ AC-421 ไม่มีแถว profile → payout_ready false, payee_missing เต็ม, hint null, POST → 400 (173 ms)
+      ✓ profile bank_code ถูกถอด (แก้ DB ตรง) → payee_missing ["bank_account"], destination_hint null และ POST → 400 AFFILIATE_PAYOUT_INFO_REQUIRED (245 ms)
+      ✓ ยังไม่ตั้งค่าธรรมเนียม → enabled false และ POST → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (232 ms)
+      ✓ AC-377: ค่าธรรมเนียมใน DB = 900 → enabled false + log warn affiliate_withdrawal_fee_invalid (211 ms)
+      ✓ Ann suspended → 403 ทั้ง GET และ POST (201 ms)
+      ✓ Ann pending → 403 ทั้ง GET และ POST (252 ms)
+      ✓ ไม่มี token / token customer → 401 (354 ms)
+      ✓ AC-378: สร้าง payout requested แบบ xendit snapshot ค่าธรรมเนียม; เปลี่ยนค่าทีหลังไม่กระทบ; ขอซ้ำ → 409 IN_PROGRESS (218 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"529","expected_fee":"15","expected_wht_amount":"0"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (205 ms)
+      ✓ ยอดไม่ตรง {"expected_amount":"530","expected_fee":"10","expected_wht_amount":"0"} → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED (message มียอดปัจจุบัน) (214 ms)
+      ✓ ยอด ฿499.99 → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (175 ms)
+      ✓ ยอดสุทธิเกิน 2,000,000 → 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM (171 ms)
+      ✓ entry สกุล usd → 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (192 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530"} → 400 (187 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":530,"expected_fee":"15","expected_wht_amount":"0"} → 400 (206 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15","expected_wht_amount":"0","amount":"1"} → 400 (185 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"530","expected_fee":"15"} → 400 (214 ms)
+      ✓ body ไม่ถูกต้อง {"expected_amount":"abc","expected_fee":"15","expected_wht_amount":"0"} → 400 (215 ms)
+      ✓ ยอดทศนิยม (0.1 + 0.1 + 600.1, ค่าธรรมเนียม 15.2) ตรงทุกสตางค์ ไม่ผ่าน float (227 ms)
+      ✓ AC-32: POST /affiliate/me/payouts ยัง 404 (164 ms)
       ✓ POST พร้อมกัน 2 ครั้ง → 1×200 + 1×409 และ payout requested 1 แถว; ขอ lock affiliate-payout:<affiliate_id> (505 ms)
-      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (1403 ms)
-      ✓ ยอด 0 → amount "0", net_amount null (ไม่ติดลบ), maximum_net "700000" (ธนาคาร — XP-N14) (295 ms)
-      ✓ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (222 ms)
-      ✓ ยอด ฿530 → net_amount "515" + maximum_net "700000" (AC-378 เดิม; ธนาคาร — XP-N14) (162 ms)
-      ✓ entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE (227 ms)
-      ✓ POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at (230 ms)
-      ✓ reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null (272 ms)
-      ✓ ธนาคาร: maximum_net "700000"; สุทธิ 700,000 → POST 200 (260 ms)
-      ✓ ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout (275 ms)
-      ✓ profile ไม่พร้อม (bank_code ถูกถอด) → payout_ready false, maximum_net "700000"; POST 400 ไม่สร้าง payout (254 ms)
-      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน (247 ms)
-      ✓ withdrawable wht_rate "3" wht_amount "30" net "955"; POST → snapshot ภาษี + wht_payee ตรง profile; เปลี่ยนอัตราภายหลังไม่กระทบ; ไม่มี wht_payee ใน response ใด (332 ms)
-      ✓ expected_wht_amount "29" → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED ไม่สร้าง payout (234 ms)
-      ✓ ตั้งค่าธรรมเนียมแต่ยังไม่ตั้งอัตรา → enabled false และ POST 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (233 ms)
-      ✓ ยอด ฿500 อัตรา "35" ค่าธรรมเนียม "400" (สุทธิ ≤ 0) → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (252 ms)
-      ✓ อนุมัติ → body ที่ Xendit จำลองได้ destination_amount = 95500 สตางค์ (ยอดสุทธิหลังหักภาษี + ค่าธรรมเนียม) (233 ms)
-      ✓ manual (verified) อัตรา "3" → draft wht_rate "3" wht_amount "30" net_amount = amount − wht + wht_payee; mark-paid ได้ (232 ms)
-      ✓ manual ยอดทศนิยม 333.33 อัตรา "3" → ภาษี 9.99 (ปัดลง) สุทธิ 323.34 (228 ms)
-      ✓ manual ยังไม่ตั้งอัตรา → 400 AFFILIATE_WHT_RATE_REQUIRED ไม่มีแถว (181 ms)
-      ✓ draft manual ที่ไม่มี snapshot ภาษี (สร้างก่อน XP-N19) → mark-paid 400 AFFILIATE_WHT_RATE_REQUIRED, entry ไม่เปลี่ยน (231 ms)
-Tests:       43 passed, 43 total
+      ✓ ขอถอนพร้อมกับแอดมินสร้าง payout manual → ฝั่งหนึ่ง 200 อีกฝั่งถูกปฏิเสธ และ entry ถูกจองใน payout เดียว (1371 ms)
+      ✓ ยอด 0 → amount "0", net_amount null (ไม่ติดลบ), maximum_net "700000" (ธนาคาร — XP-N14) (238 ms)
+      ✓ ยอด ฿499.99 → net_amount null แต่ POST ยังได้ 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (219 ms)
+      ✓ ยอด ฿530 → net_amount "515" + maximum_net "700000" (AC-378 เดิม; ธนาคาร — XP-N14) (215 ms)
+      ✓ entry thb + usd ปน → GET และ POST 400 code AFFILIATE_WITHDRAWAL_UNAVAILABLE (230 ms)
+      ✓ POST สำเร็จ → period_from = created_at ต่ำสุดของ entry ใน entry_ids, period_to = requested_at (216 ms)
+      ✓ reject แล้ว step ถัดไปล้ม → compensation คืน requested และ rejection_reason = null (241 ms)
+      ✓ ธนาคาร: maximum_net "700000"; สุทธิ 700,000 → POST 200 (194 ms)
+      ✓ ธนาคาร: สุทธิ 700,000.01 → POST 400 AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM ไม่สร้าง payout (209 ms)
+      ✓ profile ไม่พร้อม (bank_code ถูกถอด) → payout_ready false, maximum_net "700000"; POST 400 ไม่สร้าง payout (253 ms)
+      ✓ แถว xendit มี method/fee/net_amount/status/failure_code/requested_at และไม่มี field ภายใน (368 ms)
+      ✓ withdrawable wht_rate "3" wht_amount "30" net "955"; POST → snapshot ภาษี + wht_payee ตรง profile; เปลี่ยนอัตราภายหลังไม่กระทบ; ไม่มี wht_payee ใน response ใด (241 ms)
+      ✓ admin ขอ wht_payee ผ่าน fields (ทุก route payout) → ไม่คืน wht_payee/tax_id; ขอ +wht_rate,+wht_amount ได้ (261 ms)
+      ✓ expected_wht_amount "29" → 409 AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED ไม่สร้าง payout (185 ms)
+      ✓ ตั้งค่าธรรมเนียมแต่ยังไม่ตั้งอัตรา → enabled false และ POST 400 AFFILIATE_WITHDRAWAL_UNAVAILABLE (176 ms)
+      ✓ ยอด ฿500 อัตรา "35" ค่าธรรมเนียม "400" (สุทธิ ≤ 0) → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (177 ms)
+      ✓ ขอบ: ยอด ฿500 อัตรา "3" ค่าธรรมเนียม "485" (สุทธิ = 0 พอดี) → GET net_amount null, POST 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (337 ms)
+      ✓ ขอบ: ยอด ฿500 อัตรา "3" ค่าธรรมเนียม "484.99" (สุทธิ 0.01) → GET net_amount "0.01" (228 ms)
+      ✓ อนุมัติหลังเปลี่ยนอัตราเป็น 5 → body ที่ Xendit จำลองได้ destination_amount = 95500 สตางค์ (snapshot อัตรา 3 — กฎ 43d) (280 ms)
+      ✓ manual (verified) อัตรา "3" → draft wht_rate "3" wht_amount "30" net_amount = amount − wht + wht_payee; เปลี่ยนอัตราแล้ว mark-paid ยอดคงเดิม (236 ms)
+      ✓ manual ยอดทศนิยม 333.33 อัตรา "3" → ภาษี 9.99 (ปัดลง) สุทธิ 323.34 (248 ms)
+      ✓ manual ยังไม่ตั้งอัตรา → 400 AFFILIATE_WHT_RATE_REQUIRED ไม่มีแถว (202 ms)
+      ✓ draft manual ที่ไม่มี snapshot ภาษี (สร้างก่อน XP-N19) → mark-paid 400 AFFILIATE_WHT_RATE_REQUIRED, entry ไม่เปลี่ยน (204 ms)
+Tests:       46 passed, 46 total
+
+## review #941 blocker — red ก่อนแก้ (เคส "admin ขอ wht_payee ผ่าน fields" บนโค้ดเดิม: 8 รูปแบบหลุด)
+    +   "GET list id,wht_payee → 200",
+    +   "GET one id,wht_payee → 200",
+    +   "GET list +wht_payee → 200",
+    +   "GET one +wht_payee → 200",
+    +   "GET list id,-wht_payee → 200",
+    +   "GET one id,-wht_payee → 200",
+    +   "POST reject → 200",
+    +   "POST mark-paid → 200",
+Tests:       1 failed, 43 skipped, 44 total
 
 ## integration: integration-tests/http/prod-guards.spec.ts
     ✓ AC-10 production seed on an empty DB enables only the Stripe providers (332 ms)
@@ -307,3 +321,12 @@ Tests:       43 passed, 43 total
 Tests:       8 passed, 8 total
 
 ## lint + typecheck: pnpm lint && pnpm typecheck — ผ่าน (0 errors); pnpm --filter backend build — ผ่าน
+
+## owner Q1 (กฎ 25a/43c) — red ก่อนแก้ route GET withdrawable
+      ✕ ยอด ฿500 อัตรา "35" ค่าธรรมเนียม "400" (สุทธิ ≤ 0) → 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (186 ms)
+      ✕ ขอบ: ยอด ฿500 อัตรา "3" ค่าธรรมเนียม "485" (สุทธิ = 0 พอดี) → GET net_amount null, POST 400 AFFILIATE_WITHDRAWAL_BELOW_MINIMUM (223 ms)
+    -   "net_amount": null,
+    +   "net_amount": "-75",
+    -   "net_amount": null,
+    +   "net_amount": "0",
+Tests:       2 failed, 34 skipped, 10 passed, 46 total

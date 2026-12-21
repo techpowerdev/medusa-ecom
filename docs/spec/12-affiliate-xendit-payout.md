@@ -278,8 +278,10 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
     (g) `xendit_conflict_at` อยู่ใน response admin ของ payout ไม่อยู่ใน portal; (h) runbook `production.md` อ้างการกันในโค้ดแทนการค้น log `xendit_payout_create_failed … status=409`,
     บอกว่าหลัง 409 ระบบหยุดส่งซ้ำทันที (แทนข้อความเดิม "ส่งซ้ำทุกรอบจนเพดาน"), alert `conflict_409` มาแต่ `xendit_conflict_at` ว่าง (เขียนล้ม — log `xendit_payout_conflict_mark_failed`)
     = ถือว่าเคย 409 ห้าม not_found และมีขั้นตอน (f) (SQL `UPDATE … SET xendit_conflict_at = NULL WHERE id = '<payout_id>'` ทีละแถว + บันทึกเลขเคส/ผู้ทำใน ticket ก่อนทำ)
-25. (XP-N3, review #848/#857) `GET /affiliate/me/withdrawable`: (a) `amount < minimum` → `net_amount = null` (ไม่คืนยอดสุทธิติดลบ เช่น ยอด 0 ค่าธรรมเนียม 15 เดิมได้ `-15`) — ตัดสินที่ route GET เท่านั้น
-    `quoteWithdrawal`/`validateWithdrawalStep` คงเดิม (POST ยอดต่ำยังได้ `AFFILIATE_WITHDRAWAL_BELOW_MINIMUM` ไม่ใช่ `UNAVAILABLE`); `amount ≥ minimum` คงเดิม; (b) เพิ่ม `maximum_net` = `WITHDRAWAL_MAXIMUM_NET`
+25. (XP-N3, review #848/#857) `GET /affiliate/me/withdrawable`: (a) `amount < minimum` **หรือ `net_amount ≤ 0`** (owner 2026-12-21 Q1 — ภาษี + ค่าธรรมเนียม ≥ ยอด ตั้งแต่ XP-N19, กฎ 43c) → `net_amount = null`
+    (ไม่คืนยอดสุทธิติดลบ/ศูนย์ เช่น ยอด 0 ค่าธรรมเนียม 15 เดิมได้ `-15`; ฿500 อัตรา 35% ค่าธรรมเนียม 400 เดิมได้ `-75`) — ตัดสินที่ route GET เท่านั้น
+    `quoteWithdrawal`/`validateWithdrawalStep` คงเดิม (POST ยอดต่ำ/สุทธิ ≤ 0 ยังได้ `AFFILIATE_WITHDRAWAL_BELOW_MINIMUM` ไม่ใช่ `UNAVAILABLE`); `amount ≥ minimum` และ `net_amount > 0` คงเดิม;
+    portal แยกเหตุ "ยอดสุทธิไม่พอหลังหักภาษี/ค่าธรรมเนียม" เองจาก `amount ≥ minimum && net_amount == null` (ไม่เพิ่ม field ใหม่); (b) เพิ่ม `maximum_net` = `WITHDRAWAL_MAXIMUM_NET`
     เป็น string (portal ใช้ตัดสินปุ่ม — กฎ 26; ค่าตามชนิดปลายทางตั้งแต่ XP-N14 — กฎ 37b); (c) entry หลายสกุลปน → GET และ POST 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE` (มี `code` — เดิม `buildPayout` throw `invalid_data` ไม่มี code)
     — ทาง manual (`create-affiliate-payout`) คงเดิม
 26. (XP-N7, qa #857 N2) portal: `net_amount > maximum_net` (เทียบ string ทศนิยมแบบ `decimalLessThan` เดิม ไม่ผ่าน float) → `affiliate-withdraw-notice` `data-reason="above_maximum"`
@@ -455,7 +457,8 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
     (b) สูตร (MathBN ทุกจุด): `wht_amount = ปัดลงเป็นสตางค์(amount × rate ÷ 100)` (ROUND_DOWN ที่ 2 ตำแหน่ง — ไม่ใช้ float); xendit: `net_amount = amount − wht_amount − fee`; manual:
         `net_amount = amount − wht_amount` (manual ไม่มีค่าธรรมเนียม — ตั้งแต่ XP-N19 manual มี `net_amount` ด้วย) — `amount` คือยอดค่าคอมก่อนหัก (กฎ 3 เดิม)
     (c) ขั้นต่ำ/เพดาน: ขั้นต่ำ ฿500 ยังคิดจาก `amount` (กฎ 4 เดิม) **และ** `net_amount > 0` ไม่งั้น 400 `AFFILIATE_WITHDRAWAL_BELOW_MINIMUM` (manual: 400 code เดิมของ Q8 "Nothing to pay");
-        เพดาน 700,000 (กฎ 37/41) คิดจาก `net_amount` (ยอดที่โอนจริง) ตามเดิม; request ของ Xendit ใช้ `net_amount` ตามเดิม (กฎ 11 ไม่เปลี่ยน)
+        เพดาน 700,000 (กฎ 37/41) คิดจาก `net_amount` (ยอดที่โอนจริง) ตามเดิม; request ของ Xendit ใช้ `net_amount` ตามเดิม (กฎ 11 ไม่เปลี่ยน);
+        `GET /affiliate/me/withdrawable` ที่ `net_amount ≤ 0` ถือว่ายังถอนไม่ได้ → `net_amount = null` ตามกฎ 25a (owner 2026-12-21 Q1)
     (d) snapshot: `wht_rate`/`wht_amount` บันทึกตอนสร้าง payout (ขอถอนใต้ lock `affiliate-payout:<affiliate_id>`, draft manual ใต้ lock เดิม) — เปลี่ยนอัตราภายหลังไม่กระทบ payout ที่สร้างแล้ว;
         `POST /affiliate/me/withdrawals` รับ `expected_wht_amount` (บังคับ, string) เทียบ `MathBN.eq` แบบ `expected_fee` → ไม่ตรง 409 `AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED` (กฎ 5)
         — storefront ส่ง field นี้ใน XP-N20 จึง **XP-N19 + XP-N20 + XP-N22 + XP-N23 เป็น stack/train เดียว merge พร้อมกัน** (session หลักเลือก — review #902);
@@ -700,7 +703,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   ส่งเฉพาะ `withdrawal_wht_rate` → `withdrawal_fee` คงค่าเดิม และส่งเฉพาะ `withdrawal_fee` → rate คงค่าเดิม; body `{}` → 400; key อื่น → 400 (strict);
   `affiliate-withdrawal-request.spec.ts` (เพิ่ม, fee `"15"`, rate `"3"`, ยอด ฿1,000): withdrawable `wht_rate "3"`, `wht_amount "30"`, `net_amount "955"`; POST ด้วย `expected_wht_amount "30"` → payout `wht_rate "3"`,
   `wht_amount "30"`, `net_amount "955"`, `wht_payee` ตรง profile; `expected_wht_amount "29"` → 409 `AFFILIATE_WITHDRAWAL_AMOUNT_CHANGED`; rate ไม่ตั้ง → `enabled=false` + POST 400 `AFFILIATE_WITHDRAWAL_UNAVAILABLE`;
-  ยอด ฿500 rate `"35"` fee `"400"` → 400 `AFFILIATE_WITHDRAWAL_BELOW_MINIMUM` (net ≤ 0); approve → body ที่ mock ได้ `amount` = 95500 สตางค์; เปลี่ยน rate หลังขอถอน → payout เดิมคง snapshot;
+  ยอด ฿500 rate `"35"` fee `"400"` → GET `net_amount` null (กฎ 25a — owner 2026-12-21 Q1) + POST 400 `AFFILIATE_WITHDRAWAL_BELOW_MINIMUM` (net ≤ 0); ขอบ net = 0 พอดี (fee `"485"` rate `"3"`) → GET null + POST 400 เดียวกัน, net 0.01 → `"0.01"`; approve → body ที่ mock ได้ `amount` = 95500 สตางค์; เปลี่ยน rate หลังขอถอน → payout เดิมคง snapshot;
   `POST /admin/affiliate/payouts` (manual, verified) rate `"3"` → draft `wht_amount`/`net_amount = amount − wht`; rate ไม่ตั้ง → 400 `AFFILIATE_WHT_RATE_REQUIRED` ไม่มีแถว; draft ที่ไม่มี snapshot → mark-paid 400 code เดิม;
   portal `GET /affiliate/me/payouts` ไม่มี key `wht_payee`, admin `GET /admin/affiliate/payouts[/:id]` ไม่มี `wht_payee`; unit `check:go-live`: rate ไม่ตั้ง → FAIL ข้อความมีชื่อค่าตั้ง; static `xendit-ops-docs`:
   go-live checklist มีข้อตั้งอัตราหักภาษี ·

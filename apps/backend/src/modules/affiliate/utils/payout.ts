@@ -11,7 +11,7 @@ export type PayoutCandidateEntry = {
 export type PayoutDraft = { amount: number; currency: string; entry_ids: string[] }
 
 type ExactAmount = ReturnType<typeof MathBN.convert>
-/** spec 12 กฎ 3: ทางถอนใช้ยอดแบบ BigNumber ตลอด — ห้ามแปลงเป็น number */
+/** spec 12 กฎ 3, 43b: ทางถอนและ manual (XP-N19) ใช้ยอดแบบ BigNumber ตลอด — ห้ามแปลงเป็น number */
 export type ExactPayoutDraft = { amount: ExactAmount; currency: string; entry_ids: string[] }
 
 const PAYABLE = ["approved", "reversed"]
@@ -41,6 +41,6 @@ export function buildPayout(
   }
 
   const rest = { currency: payable[0].currency, entry_ids: payable.map((e) => e.id) }
-  // ทาง manual (spec 05) คงเป็น number ตามเดิม; { exact: true } = ทางถอน (spec 12 กฎ 3)
+  // { exact: true } = ทางถอน (spec 12 กฎ 3) และทาง manual ตั้งแต่ XP-N19 (คิดภาษีหัก ณ ที่จ่ายต่อ — กฎ 43b); แบบ number เหลือเฉพาะผู้เรียกเดิม/unit
   return options?.exact ? { amount, ...rest } : { amount: amount.toNumber(), ...rest }
 }
