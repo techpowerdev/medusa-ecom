@@ -24,6 +24,7 @@ import seedThailand from "../../src/scripts/seed"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import affiliateAttributionHandler from "../../src/subscribers/affiliate-attribution"
+import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import affiliateReversalHandler from "../../src/subscribers/affiliate-reversal"
 import affiliateMaturityJob, { config as maturityJobConfig } from "../../src/jobs/affiliate-maturity"
 import { approveMaturedCommissionEntriesWorkflow } from "../../src/workflows/affiliate/approve-matured-entries"
@@ -42,7 +43,7 @@ const DAY = 24 * 60 * 60 * 1000
 // AF-4 (spec 05): reversal เมื่อ refund/cancel/return (AC-5) + maturity job (AC-6)
 // ราคา THB รวม VAT 7% (seed) → 1,070 = ฿1,000 ไม่รวมภาษี
 medusaIntegrationTestRunner({
-  testSuite: ({ getContainer }) => {
+  testSuite: ({ api, getContainer }) => {
     let container: MedusaContainer
     let affiliates: AffiliateModuleService
     let regionId: string
@@ -623,6 +624,8 @@ medusaIntegrationTestRunner({
         })
 
         expect(await payableOf(kept.affiliate_id)).toEqual([["approved", 100]])
+        // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
+        await createVerifiedPayeeProfile(container, api, kept.affiliate_id)
         const { result: payout } = await createAffiliatePayoutWorkflow(container).run({
           input: {
             affiliate_id: kept.affiliate_id,
@@ -649,6 +652,8 @@ medusaIntegrationTestRunner({
       // AC-28 (กฎ 19): ledger ตรงตาม spec — reversed เข้า payout เฉพาะเมื่อต้นทางของ line เดียวกันเป็น approved/paid
       it("AC-28: payouts pick a reversal only once its source line is approved or paid (entry_ids asserted)", async () => {
         const ann = await affiliates.createAffiliates({ email: "ac28@example.com", name: "Ann", code: "ac28", status: "active" })
+        // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
+        await createVerifiedPayeeProfile(container, api, ann.id)
         const later = new Date(Date.now() + 14 * DAY)
         const entry = (order_id: string, amount: number, status: "pending" | "approved" | "reversed") => ({
           affiliate_id: ann.id,

@@ -6,7 +6,11 @@ import { castNumber, getLocaleAmount } from "@medusajs/dashboard/lib"
 import { getI18n } from "react-i18next"
 
 import { AdminRejectPayout } from "../../../api/admin/affiliate/validators"
-import { PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX, PAYOUT_ACTION_ERROR_MESSAGES } from "../../../modules/affiliate/errors"
+import {
+  AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX,
+  PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX,
+  PAYOUT_ACTION_ERROR_MESSAGES,
+} from "../../../modules/affiliate/errors"
 import { THAI } from "../../__tests__/i18n-check"
 import {
   approveDestinationOf,
@@ -203,6 +207,20 @@ describe("payoutActionErrorMessage — ข้อความตามรหั�
       expect(msg(m)).toMatch(THAI)
     }
     expect(msg("Xendit rejected the payout: API_VALIDATION_ERROR")).toContain("API_VALIDATION_ERROR")
+  })
+})
+
+// spec 13 กฎ 25 (KYC-12a): ทาง manual ตอบ AFFILIATE_PAYOUT_INFO_REQUIRED ด้วยข้อความ prefix + รหัสใน missing
+// → map เป็น payouts.errors.payoutInfoRequired เดียวกับทางถอน (ไม่ใช่ข้อความดิบ)
+describe("payoutActionErrorMessage — manual ไม่ verified (KYC-12a)", () => {
+  it("affiliate-payout.ts throw ด้วย constant prefix คู่กับรหัส; prefix + รหัส → ข้อความเดียวกับ payoutInfoRequired", async () => {
+    await getI18n().changeLanguage("en")
+    const src = readFileSync(join(__dirname, "../../../workflows/affiliate/affiliate-payout.ts"), "utf8")
+    expect(src).toMatch(/\$\{AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX\}\$\{missing\.join\(", "\)\}`,\s*AFFILIATE_PAYOUT_INFO_REQUIRED/)
+    const raw = `${AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX}phone, verification`
+    const msg = payoutActionErrorMessage(new Error(raw))
+    expect(msg).not.toBe(raw)
+    expect(msg).toBe(payoutActionErrorMessage(new Error("Payout information is not ready for transfer")))
   })
 })
 
