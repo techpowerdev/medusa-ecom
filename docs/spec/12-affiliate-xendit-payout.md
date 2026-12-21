@@ -1,7 +1,7 @@
 # 12 Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit
 Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน; portal ใช้ U+00A0 ตามกฎ 34 ด้วย (owner) วันเดียวกัน; follow-up XP-N12 + กฎ 35 + AC-410 วันเดียวกัน; follow-up XP-N13/N14 + กฎ 36–37 + AC-411–414 (planner 2026-12-20 จาก `GET /payouts_channels?currency=THB` ของ Xendit test mode จริง — owner อนุมัติ XP-N13 2026-12-20); follow-up XP-N15 + กฎ 38 + AC-415 (session หลัก 2026-12-20 จาก qa #894 N1/N2 — builder XP-N15 เพิ่ม)) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) · ผล probe `POST /v3/payouts` 2026-12-20 + กฎ 40 (KYC — spec 13) + กฎ 41/AC-427 (ตัด PromptPay — XP-N17) + กฎ 21 (ประตูรวม KYC, XP-N16, XP-N17) ตามคำตอบ owner Q-KYC-0..5 (planner 2026-12-20) · **กฎ 42 (บัญชีปลายทางย้ายจาก `payout_info` ไป payee profile ของ spec 13) + ผล XP-11 รอบสอง (idempotency ≥ 1 ชม., ชื่อ/ที่อยู่ไทย) — planner 2026-12-20 รอบสอง ตามคำตัดสิน owner**
 ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390, AC-394–AC-397, AC-399–AC-404 และ AC-407–AC-415 (AC-391–393 อยู่ spec 05; AC-398 สงวนให้ AF-N6 ฝั่ง develop; AC-405 อยู่ develop (AF-N7);
-AC-406 สงวนให้ GB-N8 ฝั่ง develop) + AC-416 (XP-N16), AC-427 (XP-N17/N18) — AC-439–AC-441 (XP-N19..N23) — AC สูงสุดทั้งโปรเจกต์ = **AC-441** (AC-417–AC-426, AC-428–AC-438 อยู่ spec 13) (2026-12-20 รอบสี่; ก่อนหน้า AC-435, develop AC-407)
+AC-406 สงวนให้ GB-N8 ฝั่ง develop) + AC-416 (XP-N16), AC-427 (XP-N17/N18) — AC-439–AC-441 (XP-N19..N23), AC-449–AC-452 (XP-N24) — AC สูงสุดทั้งโปรเจกต์ = **AC-452** (AC-417–AC-426, AC-428–AC-438 อยู่ spec 13; AC-442–AC-448 อยู่ spec 07/09/11/13) (2026-12-21 XP-N24; ก่อนหน้า AC-448, รอบสี่ 2026-12-20 AC-441, develop AC-407)
 Goal (owner's words, 2026-12-19): "affiliate กดขอถอนเองใน portal (ยอดที่ `approved` ตามกฎเดิม) → โอนเข้าบัญชีธนาคาร/e-wallet ของ affiliate ผ่าน Xendit → webhook ยืนยันแล้ว mark paid;
 ทาง manual เดิม (แอดมินสร้าง payout + mark paid) ต้องยังใช้ได้"
 Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), ~~affiliate แก้ข้อมูลบัญชีเอง~~ (เปลี่ยนแล้ว — owner 2026-12-20 Q-KYC-1 = ข: affiliate กรอก/แก้บัญชีธนาคารเองในฟอร์มสมัครและหน้าโปรไฟล์ (เก็บใน profile — กฎ 42) แอดมินตรวจก่อนถอนและแก้แทนไม่ได้ — spec 13),
@@ -78,6 +78,7 @@ UI ของการแก้ payout ที่ยืนยันกับ Xendi
 | เงิน | `MathBN` | use as-is |
 | admin UI | `ActionMenu`, `SectionRow`, `Form` (`@medusajs/dashboard/components`), `getLocaleAmount` (`@medusajs/dashboard/lib`), `DataTable`, `StatusBadge`, `usePrompt`, `Prompt`, `toast`, `Select`, `Drawer`, `Container`, `Heading` (`@medusajs/ui`), i18n `ecom-affiliate` | use as-is (ADR-018/031) |
 | portal UI | shadcn `Card`, `AlertDialog`, `Button`, `Badge` (`src/components/ui/*` — `pnpm dlx shadcn@4.23.1 add` ถ้ายังไม่มี) | use as-is (ADR-030) |
+| ไฟล์ภาษีหัก ณ ที่จ่ายรูปแบบ RD Prep | ไม่มี (Medusa ไม่มีเรื่องภาษีไทย; ไม่พบ plugin ใน medusajs.com/integrations) | custom: route stream + pure formatter; UI ใช้ `FocusModal`/`RadioGroup`/`Select`/`toast` ของ `@medusajs/ui` + `Form` ของ `@medusajs/dashboard/components` |
 
 ## Env (ชื่อเท่านั้น)
 - backend: `XENDIT_SECRET_KEY` (key สิทธิ์ `MONEY-OUT` อย่างเดียว; ไม่ตั้ง = ปิดการถอนผ่าน Xendit — กฎ 19), `XENDIT_WEBHOOK_TOKEN` · ทดสอบเท่านั้น: `XENDIT_API_BASE_URL`
@@ -481,6 +482,27 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
     รูปแบบ **RFC 4180**: ทุกช่องครอบ `"` และ `"` ในค่าเป็น `""`, แยกบรรทัดด้วย CRLF (ที่อยู่มีจุลภาค/ขึ้นบรรทัดได้); **กัน CSV injection เฉพาะคอลัมน์ข้อความ** (`payout_id`, `method`, `status`,
     `first_name`, `last_name`, `tax_id`, `address`): ค่าที่ขึ้นต้นด้วย `=`, `+`, `-`, `@`, tab (`\t`) หรือ CR (`\r`) ใส่ `'` นำหน้า; คอลัมน์ตัวเลข/วันที่ไม่แตะ;
     admin UI: ปุ่ม "Export WHT" ใน `action` ของตาราง Payouts → `FocusModal` เลือกช่วงด้วย `DatePicker` (ADR-018) → ดาวน์โหลด; กันกดซ้ำ
+45. (XP-N24 — owner 2026-12-21 "export แล้ว import เข้า RD Prep ได้เลย"; ADR-054) **ไฟล์สำหรับโอนย้ายเข้า RD Prep**: `GET /admin/affiliate/payouts/wht-export/rdprep?tax_month=YYYY-MM&form=pnd1|pnd3`
+    (admin auth; `tax_month` = เดือนภาษีแบบ ค.ศ. เดือน 01–12 ตามเวลาไทย, `form` บังคับ; ผิด/ขาด → 400 `invalid_data`) — CSV ของกฎ 44 คงเดิม (สำหรับนักบัญชี/50 ทวิ)
+    (a) แหล่งรูปแบบ: เมนู "โอนย้ายข้อมูล" ของ RD Prep รับ text file แบ่งข้อมูลด้วยสัญลักษณ์ `|` แล้วให้ผู้ใช้ลากจับคู่คอลัมน์กับช่องของแบบ (จำการจับคู่ไว้ใช้เดือนถัดไป)
+        และเลือกรูปแบบวันที่ (พ.ศ./ค.ศ. + `dd/mm/yyyy`) — ไม่มีเอกสารทางการของกรมฯ ที่กำหนดลำดับคอลัมน์ของไฟล์นำเข้า RD Prep (ADR-054 ผลค้นคว้า);
+        ชนิดค่า/ความยาว/รหัสอ้างจาก "รูปแบบข้อมูล (FORMAT กลาง)" Version 2.0 ปรับปรุง 16/06/2568 ของ ภ.ง.ด.1 และ ภ.ง.ด.3 (ส่วน DETAIL)
+    (b) ไฟล์: `text/plain; charset=utf-8` **ไม่มี BOM**, ไม่มีแถวหัว, 1 แถว = 1 payout, คั่นด้วย `|` (ไม่มี `|` หัว/ท้ายแถว), แยกบรรทัดด้วย CRLF, ไม่ครอบ `"`;
+        `Content-Disposition: attachment; filename="affiliate-wht-<form>-<YYYY>-<MM>.txt"`, `Cache-Control: no-store`; stream ไม่เก็บไฟล์ใน File Module, body ไม่ลง log (เหมือนกฎ 44)
+    (c) แถว = payout สถานะ `paid` ที่ `paid_at` (เวลาไทย) อยู่ในเดือนภาษี เรียง `paid_at, id`; มีแถว `paid` ในเดือนที่ไม่มี snapshot `wht_payee`/`wht_rate`/`wht_amount`
+        → 409 `AFFILIATE_WHT_SNAPSHOT_MISSING` (body มี `payout_ids`) ไม่ส่งไฟล์ครึ่งๆ; ไม่มีแถว → 200 body ว่าง
+    (d) คอลัมน์ (17 ช่อง ตามลำดับ; 1–11 ตรงลำดับหน้าจับคู่ ภ.ง.ด.1 ของ RD Prep 0–10):
+        1 ประเภทเงินได้ (`pnd1` = `4` = "40(2) ผู้รับอยู่ในประเทศไทย" ตามรหัส INC_TYPE_PND ของ FORMAT กลาง ภ.ง.ด.1; `pnd3` = ข้อความ `ค่านายหน้า` — Q-XP-12) ·
+        2 ลำดับที่ (1..n ต่อไฟล์) · 3 `tax_id` (13 หลัก) · 4 คำนำหน้าชื่อ = `-` (FORMAT กลาง: "กรณีไม่มีให้ใส่ขีด") · 5 `first_name` · 6 ชื่อกลาง = ว่าง ·
+        7 `last_name` · 8 วันที่จ่าย `dd/mm/yyyy` ปี พ.ศ. (ค.ศ. + 543) ของ `paid_at` เวลาไทย · 9 `amount` · 10 `wht_amount` · 11 เงื่อนไขการหัก = `1` (หัก ณ ที่จ่าย) ·
+        12 `wht_rate` · 13 `address_line` · 14 `subdistrict` · 15 `district` · 16 `province` · 17 `postal_code`
+    (e) เงิน/อัตรา: string ทศนิยม 2 ตำแหน่งตายตัวจาก `MathBN` (ไม่มีตัวคั่นหลักพัน เช่น `1000.00`, `3.00`); ทุกค่ามาจาก snapshot ของ payout (ไม่อ่าน profile สด)
+    (f) ข้อความ: แทน `|`, CR, LF, tab ด้วยช่องว่าง 1 ตัวแล้ว trim (กันไฟล์เสียโครงสร้าง) — **ไม่ตัด** อักขระอื่น (เช่น `/` ในบ้านเลขที่) จนกว่า Q-XP-13 ตอบ
+    (g) admin UI: `FocusModal` "Export WHT" เดิม (กฎ 44) เพิ่ม `RadioGroup` รูปแบบ (`affiliate-wht-export-format`: CSV | RD Prep) — RD Prep แสดง `Select` ฟอร์ม
+        (`affiliate-wht-export-form`: ภ.ง.ด.1 | ภ.ง.ด.3) และ `Select` ปี/เดือน (`affiliate-wht-export-month`, ค่าเริ่ม = เดือนก่อนหน้า) แทน `DatePicker` ช่วง; กันกดซ้ำแบบเดิม;
+        409 → `toast.error` ข้อความ i18n ของ code
+    (h) go-live: `production.md` checklist ข้อ "นักบัญชีโอนย้ายไฟล์ RD Prep ของเดือนทดลองเข้า RD Prep รุ่นที่ใช้จริงได้ครบทุกแถว (บันทึกรุ่น RD Prep + การจับคู่คอลัมน์)"
+    (i) ไม่ทำ: ไฟล์ FORMAT กลาง แบบ Header/Detail สำหรับยื่นผ่านสื่อ/SWC (ADR-054 ทางเลือก ข) · ภ.ง.ด.53 (นิติบุคคล — spec 13 ยังไม่รองรับ) · รวมหลาย payout ของคนเดียวเป็นแถวเดียว (Q-XP-14)
 
 ## Acceptance criteria (Given/When/Then, numbered)
 - AC-373 (XP-1, กฎ 11, 17) ☑ unit `src/modules/xendit-payout/__tests__/client.unit.spec.ts` (mock `fetch`): `createPayout` ยิง `POST {base}/v3/payouts` header `authorization: Basic base64(key + ":")`,
@@ -726,6 +748,17 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   คอลัมน์ `amount`/`wht_amount` ไม่มี `'`; บรรทัดลงท้าย CRLF;
   spy logger ไม่มี `tax_id`/ชื่อ; ไม่มีไฟล์ใหม่ในโฟลเดอร์ของ File Module; e2e admin (`lng=en`): ปุ่ม "Export WHT" (role + ชื่อใน wrapper `affiliate-payouts-table` — ADR-018) → เลือกช่วง → ได้ download ชื่อ
   `affiliate-wht-*.csv` (ตรวจด้วย `page.waitForEvent("download")`); กดซ้ำได้ request เดียว
+- AC-449 (XP-N24, กฎ 45d–f) unit `wht-rdprep.unit.spec.ts`: payout snapshot 2 รายการ (`amount` "1000", `wht_rate` "3", `wht_amount` "30", `paid_at` 2027-01-31T17:30:00Z)
+  → `form=pnd1` ได้ 2 แถว 17 ช่อง แถวแรก `4|1|<tax_id>|-|<first>||<last>|01/02/2570|1000.00|30.00|1|3.00|<address_line>|<subdistrict>|<district>|<province>|<postal>`
+  (วันที่ข้ามเที่ยงคืนเวลาไทย + ปี พ.ศ.); `form=pnd3` ช่องแรก = `ค่านายหน้า`; ชื่อที่มี `|`/CRLF/tab → แทนด้วยช่องว่าง; `address_line` "12/3 ซอย 4" คง `/`;
+  ยอด `0.1` + `0.2` แสดง `0.30` (MathBN ไม่ใช่ float)
+- AC-450 (XP-N24, กฎ 45b–c) integration `affiliate-wht-rdprep-export.spec.ts`: payout `paid` 2 รายการในเดือน + 1 นอกเดือน (ขอบเวลาไทย) + 1 `requested` + 1 `reversed`
+  → 200 `text/plain; charset=utf-8`, 3 byte แรกไม่ใช่ BOM, `Content-Disposition` ตามรูปแบบ, `Cache-Control: no-store`, 2 บรรทัดคั่น CRLF ลำดับ `paid_at, id`;
+  เดือนที่มี payout `paid` ไม่มี snapshot → 409 `AFFILIATE_WHT_SNAPSHOT_MISSING` + `payout_ids`; เดือนว่าง → 200 body ว่าง
+- AC-451 (XP-N24, กฎ 45) integration ไฟล์เดียวกัน: ไม่มี admin session → 401; `tax_month` `2027-13`/`2027-1`/ขาด, `form` `pnd53`/ขาด → 400 `invalid_data`;
+  log ของ request ไม่มี `tax_id` (ดักที่ `Transport.prototype.log` แบบ `line-email-request.spec.ts`)
+- AC-452 (XP-N24, กฎ 45g–h) e2e `xp-n24-wht-rdprep-export.spec.ts` (`lng=en`): Payouts → Export WHT → เลือก RD Prep + ภ.ง.ด.1 + เดือนที่มี payout paid
+  → ดาวน์โหลดได้ชื่อ `affiliate-wht-pnd1-<YYYY>-<MM>.txt` และบรรทัดแรกมี 17 ช่องคั่น `|`; กดซ้ำระหว่างโหลดยิง request เดียว; static unit: `production.md` มีข้อ checklist ของกฎ 45h
 
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: lock ตามหัวข้อ Workflows (timeout 5 วิ, ttl 30 วิ — 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) สำหรับ workflow ที่เรียก Xendit ใต้ lock — กฎ 28 XP-N8; step แยกต่อ key — LINE-N1);
@@ -746,6 +779,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
 | e2e admin + qa | AC-385, AC-386, AC-396, AC-401 (prompt + aria), AC-403 (1), AC-408 (prompt), AC-414 (toast เกินเพดาน), AC-415 (toast เพดานจัดรูปแบบ) |
 | e2e portal + qa (CI เริ่ม `tools/xendit-mock` แบบ line-mock ใน job `storefront-e2e`) | AC-387, AC-388, AC-397, AC-402 (+ Vitest), AC-403 (2), AC-407 (+ Vitest), AC-410 (Vitest), AC-413 (+ Vitest), AC-415 (คำไม่ตัดกลางที่ 375 + Vitest) |
 | manual ก่อน merge เข้า develop (owner มีบัญชี) | XP-11 |
+| XP-N24 (กฎ 45) | unit AC-449 · integration AC-450, AC-451 · e2e AC-452 (+ static `production.md` ใน AC-452) |
 Xendit จริงไม่ถูกเรียกใน CI เลย (ไม่มี secret Xendit ใน repo/CI)
 
 ## Tasks (each = one PR เข้า `feature/xendit-payout`, ≤ ~400 LOC รวม test, ordered, with dependencies)
@@ -842,6 +876,7 @@ qa = — เพราะเปลี่ยนเฉพาะสตริงข�
 | XP-N22 | ☑ ย้าย integration เดิมทุกไฟล์ที่สร้าง payout manual/ถอน: ตั้ง rate `"0"` ผ่าน helper + ส่ง `expected_wht_amount` (ไม่แก้ค่าที่คาด) | `integration-tests/helpers/` (settings), `integration-tests/http/{affiliate-admin,affiliate-admin-dates,affiliate-manual-payout-verified,affiliate-payee-verification,affiliate-reversal,affiliate-withdrawal-approve,affiliate-withdrawal-model,affiliate-withdrawal-reject,xendit-payout-conflict-guard,xendit-payout-reconcile,xendit-payout-webhook}.spec.ts` (`affiliate-settings`, `affiliate-withdrawal-request`, `prod-guards` ย้ายใน XP-N19; `affiliate-manual-payout-verified`, `affiliate-payee-verification` พบเพิ่มตอนทำ XP-N19) | ~220 test | AC-439 (ส่วน XP-N22) | XP-N19 · **train เดียวกัน** | — |
 | XP-N23 | ☑ ย้าย e2e เดิมทุกไฟล์ที่สร้าง payout manual/ถอน/ตั้งค่า: ตั้ง rate `"0"` ผ่าน helper `e2e/support/` | `apps/storefront/e2e/support/affiliate-settings.ts` (ใหม่ — helper settings), e2e `admin-row-menu-return-focus`, `affiliate-admin-forms`, `affiliate-admin-names`, `affiliate-admin-payout-create`, `affiliate-admin-payouts`, `affiliate-admin-row-actions`, `affiliate-portal-pages`, `xp-9-portal-withdraw`, `kyc-6c-payee-profile` (ขอถอนผ่าน API ส่ง `expected_wht_amount`); ตรวจแล้วผ่านโดยไม่ต้องแก้: `admin-create-double-submit`, `admin-table-long-text`, `xp-8a-payout-settings`, `xp-8b-payout-approve` | ~150 test | AC-439 (ส่วน XP-N23) | XP-N19, XP-N20 (`xp-*` ร่วม — ตัวหลัง sync) · **train เดียวกัน** | — (e2e เดิมรันใน CI) |
 | XP-N21 | export CSV สำหรับ ภ.ง.ด./50 ทวิ: route stream + admin ปุ่ม/FocusModal เลือกช่วง (กฎ 44) | `src/api/admin/affiliate/payouts/wht-export/route.ts`, admin `{middlewares,validators}.ts`, `src/admin/components/affiliate/{payouts-table,wht-export-modal}.tsx`, i18n, integration, e2e | ~180 + ~150 test | AC-441 | XP-N19 (∥ XP-N20 — ชน `payouts-table.tsx`/i18n ตัวหลัง sync) | ✓ |
+| XP-N24 | export ไฟล์โอนย้ายเข้า RD Prep (ภ.ง.ด.1/ภ.ง.ด.3 รายเดือน) + ตัวเลือกใน FocusModal Export WHT + go-live checklist (กฎ 45) | `src/utils/wht-rdprep.ts` (ใหม่ — pure formatter) + unit, `src/api/admin/affiliate/payouts/wht-export/rdprep/route.ts`, admin `{middlewares,validators}.ts`, `modules/affiliate/errors.ts` (`AFFILIATE_WHT_SNAPSHOT_MISSING`), `src/admin/components/affiliate/wht-export-modal.tsx`, i18n en/th, `docs/ops/production.md` + static, integration, e2e | ~210 + ~190 test | AC-449–AC-452 | XP-N21 (+ PR #946 ที่แก้ `wht-export-modal.tsx`/กฎ 44 — ตัวหลัง sync) · ไม่ block ด้วย Q-XP-12..14 (ค่าเริ่มตามกฎ 45) แต่**ก่อน go-live ต้องได้คำตอบ** | ✓ |
 
 ไม่รับเป็น task (ตรวจแล้ว): mock `description` maxLength 100 — `toXenditPayoutRequest` ไม่ส่ง `description` · request workflow ไม่ตรวจ `active` ซ้ำใต้ lock — ตั้งใจ (กฎ 9 ตรวจตอนอนุมัติ) ·
 GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/request ไม่คุ้มแยก path · ~~prompt อนุมัติ mask ฝั่ง client~~ → รับเป็น XP-N8 กฎ 30 (review #860) ·
@@ -857,6 +892,18 @@ entry หลายสกุล → code — มีแล้ว (XP-N3 `buildPayo
 2. **Q-XP-6 ขั้นต่ำคิดจากยอดสุทธิไหม** (ไม่ block): (ก) ฿500 ก่อนหักค่าธรรมเนียม (คำตัดสินปัจจุบัน) (ข) ยอดสุทธิ ≥ ฿500 — **แนะนำ (ก)**: affiliate เข้าใจง่ายจากยอดในหน้า Earnings
    (ตั้งแต่ XP-N19 มีภาษีหัก ณ ที่จ่ายด้วย → เพิ่มเงื่อนไข `net_amount > 0` — กฎ 43c)
 3. **Q-XP-7 แจ้ง affiliate เมื่อโอนสำเร็จ/ล้ม** (ไม่ block): (ก) portal อย่างเดียวใน v1 (ข) อีเมลผ่าน Notification module — **แนะนำ (ก)** แล้วทำ (ข) เป็น task ถัดไปถ้า affiliate ถามบ่อย
+4. **Q-XP-11 ยื่นแบบไหน** (ต่อจากคำถามกฎ 43 · ไม่ block build — ไฟล์รองรับทั้งสองด้วย `form`): ค่าคอมของ affiliate บุคคลธรรมดาเป็น "ค่านายหน้า" ซึ่งหนังสือตอบข้อหารือของกรมสรรพากรหลายฉบับจัดเป็นเงินได้ ม.40(2)
+   (การรับทำงานให้ — ยังไม่ได้ยืนยันว่าใช้กับ affiliate ของเรา) และตารางแบบของกรมฯ (rd.go.th/7064.html) ระบุ ภ.ง.ด.1 = "หักภาษี ณ ที่จ่ายตามมาตรา 50(1) สำหรับเงินได้พึงประเมิน
+   ตามมาตรา 40(1)(2)" ส่วน ภ.ง.ด.3 = "ตามมาตรา 50(3)(4)(5) สำหรับเงินได้พึงประเมินตามมาตรา 40(5)(6)(7)(8)" (+ ม.3 เตรส); FORMAT กลาง ภ.ง.ด.1 V2.0 มีรหัสประเภทเงินได้
+   `4` = "40(2) ผู้รับอยู่ในประเทศไทย" — (ก) ภ.ง.ด.1 รหัสประเภทเงินได้ `4` + หักตาม ม.50(1) (ถ้ายืนยันต้องคำนวณแบบก้าวหน้าต่อคนต่อปี = backlog กฎ 43h) (ข) ภ.ง.ด.3 เหมา 3% (ถ้านักบัญชียืนยันว่าลักษณะงานเป็นค่าบริการ/ม.40(8))
+   — **แนะนำ**: ให้นักบัญชีตอบเป็นลายลักษณ์อักษร แล้วล็อก `form` ใน UI ตามคำตอบ (ตอนนี้เลือกได้ทั้งสอง)
+5. **Q-XP-12 ข้อความ "ประเภทเงินได้" ของ ภ.ง.ด.3** (ไม่ block): ค่าเริ่ม `ค่านายหน้า` — นักบัญชียืนยันหรือแก้ (เช่น "ค่าบริการ") — เปลี่ยนเป็นค่าคงที่ในโค้ด ไม่ทำเป็น setting จนกว่ามีเหตุ
+6. **Q-XP-13 อักขระต้องห้าม** (ไม่ block): FORMAT กลาง V2.0 ข้อกำหนดข้อ 10–11 ห้าม `* + / \ ! $ % # & @` จุลภาค และเครื่องหมายคำพูด — ไม่พบว่า RD Prep (โอนย้าย) บังคับเหมือนกันหรือไม่
+   — (ก) คงไว้ (ค่าเริ่ม; บ้านเลขที่ "12/3" ไม่เสีย) (ข) แทนด้วยช่องว่าง — **แนะนำ (ก)** แล้วยืนยันด้วยการโอนย้ายเดือนทดลอง (กฎ 45h)
+7. **Q-XP-14 หลาย payout ของคนเดียวในเดือน** (ไม่ block): (ก) 1 แถวต่อ payout (ค่าเริ่ม — ตรงกับ 50 ทวิ/CSV) (ข) รวมต่อ `tax_id` ต่อเดือน (วันที่จ่าย = วันล่าสุด) — **แนะนำ (ก)** เว้นนักบัญชีขอ (ข)
+8. **Q-XP-15 ที่อยู่ยาว** (ไม่ block): `address_line` เก็บได้ถึง 255 ตัว (spec 13 กฎ 4) แต่ช่องที่อยู่ของ FORMAT กลางยาว 20–100 ตัวต่อช่อง (เช่น "เลขที่" ภ.ง.ด.3 = 20) และมีรายงาน
+   (FlowAccount) ว่า RD Prep มีปัญหากับที่อยู่ > 100 ตัว — (ก) ส่งเต็ม ให้นักบัญชีจับคู่ช่องเอง (ค่าเริ่ม) (ข) จำกัด `address_line` ≤ 100 ใน spec 13 — **แนะนำ (ก)** จนกว่าเดือนทดลองพบปัญหา;
+   ภ.ง.ด.1 รายเดือนใน RD Prep ไม่มีช่องที่อยู่ในหน้าจับคู่ (ช่อง 13–17 ไม่ต้องจับคู่)
 - ~~Q-XP-10~~ (XP-N13 + XP-N14 เป็นประตูก่อน merge → develop ไหม) = **ก ใช่** (owner 2026-12-20): เพิ่มในกฎ 21 คู่กับ XP-N5/XP-N8/XP-11
 - ตอบแล้ว (owner 2026-12-19 → หัวข้อคำตัดสิน ข้อ 6–9): ~~Q-XP-2~~ = ข (ตั้งใน admin), ~~Q-XP-3~~ = ก, ~~Q-XP-4~~ = ก, ~~Q-XP-5~~ = ก ·
   ~~Q-XP-8~~ (ทางออกของ payout ที่เคย 409 แต่ Xendit support ยืนยันว่าไม่มีรายการ) = **ก** (owner 2026-12-19, PR #868): ไม่มีทางใน API — ทีมพัฒนาล้าง `xendit_conflict_at` ใน DB ตาม runbook
