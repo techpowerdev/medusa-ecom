@@ -2,7 +2,12 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, createWorkflow, StepResponse, transform, WorkflowResponse } from "@medusajs/framework/workflows-sdk"
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import { AFFILIATE_MODULE } from "../../modules/affiliate"
-import { AFFILIATE_PAYEE_CHANGED, AFFILIATE_PAYEE_INCOMPLETE } from "../../modules/affiliate/errors"
+import {
+  AFFILIATE_PAYEE_CHANGED,
+  AFFILIATE_PAYEE_CHANGED_MESSAGE,
+  AFFILIATE_PAYEE_INCOMPLETE,
+  AFFILIATE_PAYEE_INCOMPLETE_MESSAGE,
+} from "../../modules/affiliate/errors"
 import AffiliateModuleService from "../../modules/affiliate/service"
 import { getPayeeMissing, type PayeeProfileState } from "../../modules/affiliate/utils/payee-profile"
 import { withdrawalLockKey } from "./affiliate-withdrawal"
@@ -44,14 +49,14 @@ export const setPayeeVerificationStep = createStep(
     if (new Date(input.expected_updated_at).getTime() !== new Date(row.updated_at).getTime()) {
       throw new MedusaError(
         MedusaError.Types.CONFLICT,
-        "Payee profile was changed after it was loaded; reload and try again",
+        AFFILIATE_PAYEE_CHANGED_MESSAGE,
         AFFILIATE_PAYEE_CHANGED
       )
     }
     if (input.decision.status === "verified" && getPayeeMissing(row).some((code) => code !== "verification")) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
-        "Payee profile is incomplete and cannot be verified",
+        AFFILIATE_PAYEE_INCOMPLETE_MESSAGE,
         AFFILIATE_PAYEE_INCOMPLETE
       )
     }

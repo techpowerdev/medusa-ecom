@@ -1,0 +1,82 @@
+# KYC-7b2 — ผลทดสอบ (spec 13 AC-429) — 2026-12-21, base origin/feature/xendit-payout 30482ebb
+
+## Red (ก่อนแก้)
+- unit affiliate-payee.unit.spec.ts: Cannot find module '../affiliate-payee' (ยังไม่มี lib)
+- integration affiliate-payee-admin.spec.ts: ✕ GET /admin/affiliate/affiliates แนบ payee_verification_status (Expected -3 / Received +3) — 5 passed, 1 failed
+- e2e kyc-7b2-admin-verify.spec.ts บน backend build ของ base: 3 failed — ไม่พบป้าย affiliate-payee-pending ในตาราง
+        Error: expect(locator).toHaveText(expected) failed
+        Expected: "Pending review"
+        Error: element(s) not found
+        test-results/kyc-7b2-admin-verify-AC-42-448ea-หาย-และ-portal-แสดงตรวจแล้ว-chromium/test-failed-1.png
+        Error: expect(locator).toHaveText(expected) failed
+        Expected: "Pending review"
+        Error: element(s) not found
+        test-results/kyc-7b2-admin-verify-AC-42-00167-หตุผล-และ-portal-แสดงเหตุผล-chromium/test-failed-1.png
+        Error: expect(locator).toHaveText(expected) failed
+        Expected: "Pending review"
+        Error: element(s) not found
+        test-results/kyc-7b2-admin-verify-AC-42-5cce5-ดิบ-สถานะยัง-Pending-review-chromium/test-failed-1.png
+
+## Green — unit (jest, เฉพาะไฟล์ของ task + i18n parity)
+    ✓ Verify ได้เมื่อยังไม่ verified และ missing เหลือแค่ verification (3 ms)
+    ✓ Reject ได้เมื่อยังไม่ rejected (ถอนการยืนยันที่ verified แล้วได้)
+    ✓ ว่าง/ช่องว่างล้วน → error required, เกิน 500 → error tooLong (ไม่มี request) (2 ms)
+    ✓ ค่าที่ผ่าน = trim แล้ว และผ่าน validator ของ backend (5 ms)
+    ✓ ข้อความ error เป็นไทยเมื่อ lng=th (1 ms)
+    ✓ 409 → ข้อมูลถูกแก้แล้ว โหลดใหม่ (ไม่ใช่ข้อความดิบ)
+    ✓ 400 incomplete → ข้อความ i18n; อื่น → message เดิม (1 ms)
+    ✓ lng=th → ไทยทั้งสองรหัส
+    ✓ workflow throw ด้วย constant ข้อความ (ไม่มี literal ซ้ำ) (1 ms)
+    ✓ toPayoutBody ไม่เลือก affiliate: en = ข้อความเดิม, th = ค่าไทย, de → en (8 ms)
+    ✓ error ของ toPayoutBody/PAYOUT_PARSE_OPTIONS เป็นไทยเมื่อ lng=th (2 ms)
+    ✓ toProgramBody: ข้อความประกอบด้วย {{label}} — en เท่าเดิมทุกตัวอักษร, th มีอักษรไทยทุกข้อ (7 ms)
+    ✓ affiliateAction / payoutInfoSchema: en เท่าเดิม, th มีอักษรไทย (3 ms)
+    ✓ account_name ยาวเกิน → payoutInfo.errors.accountNameLength (en/th)
+    ✓ withdrawalFee.errors.saveFailed มีทั้ง en/th และ component ใช้ key นี้แทน e.message (1 ms)
+    ✓ prompt Clear บอกว่าลบธนาคารด้วย และไม่พูดถึงประเภทบัญชี
+    ✓ AC-427: ไม่มี key ประเภทบัญชี/PromptPay ใน payoutInfo ทั้ง en/th
+    ✓ lib/affiliate.ts ProgramStatus → programs.status.* (15 ms)
+    ✓ lib/affiliate.ts AffiliateStatus → affiliates.status.* (4 ms)
+    ✓ lib/affiliate.ts CommissionEntryStatus → ledger.status.* (8 ms)
+    ✓ lib/affiliate.ts PayoutStatus → payouts.status.* (7 ms)
+    ✓ lib/affiliate.ts PayeeVerificationStatus → payee.verification.* (5 ms)
+    ✓ lib/affiliate.ts PayeeAccountType → payee.accountTypes.* (6 ms)
+    ✓ รหัส missing ของ payee profile (spec 13 กฎ 7) → payee.missing.* (8 ms)
+    ✓ KYC-7a: menuitem/ป้าย/ข้อความเอกสารของ drawer Payee profile — en ตาม spec, th มีอักษรไทย (2 ms)
+    ✓ Resource ของ list-table → list.loadError.* (8 ms)
+    ✓ แท็บของหน้า affiliate → tabs.* (1 ms)
+    ✓ ช่องของฟอร์ม → payoutInfo.fields.* / programForm.fields.* / payoutForm.fields.* (5 ms)
+    ✓ ผลค้นหาว่างของตารางใช้ general.noResults* ของ Medusa (1 ms)
+    ✓ th: toast หลัง mark paid ไม่ซ้ำกับปุ่มยืนยัน
+    ✓ ค่า en ของสถานะ = ค่าดิบเดิม (badge แสดงค่า enum ตรงๆ ก่อนแปล)
+Tests:       31 passed, 31 total
+
+## Green — backend test:unit ทั้งชุด
+Test Suites: 186 passed, 186 total
+Tests:       3879 passed, 3879 total
+
+## Green — integration http (ทีละไฟล์) affiliate-payee-admin.spec.ts
+    ✓ ไม่มีแถว profile → 200 { payee: null, missing เต็ม, updated_at: null } (2803 ms)
+    ✓ affiliate id ที่ไม่มีจริง → 404 not_found (728 ms)
+    ✓ profile ครบ (ที่อยู่กรอกเอง) → เลขบัญชีเต็ม, tax_id เฉพาะ 4 ตัวท้าย, terms ip/UA, verification + เวลา, เอกสาร (498 ms)
+    ✓ verified → verification มี verified_at/verified_by; ไม่มี token admin → 401; token affiliate → 401 (451 ms)
+    ✓ GET /admin/affiliate/affiliates แนบ payee_verification_status ต่อแถว (ไม่มี profile → null) (805 ms)
+    ✓ log ทั้งชุดไม่มีเลขบัญชีเต็ม/เลขผู้เสียภาษี (กฎ 13) (332 ms)
+Tests:       6 passed, 6 total
+(affiliate-admin.spec.ts — ผู้เรียก list route เดิม: 40 passed)
+
+## Green — e2e (prod build backend + storefront, chromium, retries 0)
+kyc-7b2-admin-verify.spec.ts:
+[chromium] › e2e/kyc-7b2-admin-verify.spec.ts:95:5 › AC-429: Verify → ยืนยันใน prompt → Verified (กดซ้ำได้ request เดียว), ป้ายในตารางหาย และ portal แสดงตรวจแล้ว
+[chromium] › e2e/kyc-7b2-admin-verify.spec.ts:138:5 › AC-429: Reject ต้องมีเหตุผล (ว่าง = ไม่มี request) → Rejected + เหตุผล และ portal แสดงเหตุผล
+[chromium] › e2e/kyc-7b2-admin-verify.spec.ts:179:5 › AC-429: affiliate แก้ระหว่างเปิด drawer → Verify ได้ 409 → toast i18n (ไม่ใช่ข้อความดิบ) สถานะยัง Pending review
+  3 passed (21.5s)
+
+e2e ทุก spec ที่อ้างตาราง Affiliates/drawer Payee profile/หน้าโปรไฟล์ portal (admin-i18n-affiliate, admin-row-menu-escape, admin-row-menu-return-focus,
+admin-table-long-text, affiliate-admin-row-actions, affiliate-admin-search, affiliate-admin-affiliates, kyc-7b2-admin-verify, kyc-7a-admin-payee,
+xp-8a-payout-settings, kyc-6c-payee-profile):
+  41 passed (3.0m)
+
+## อื่นๆ
+- storefront test:e2e:unit: 379 passed (5.1s)
+- pnpm lint: 0 errors · pnpm typecheck: ผ่าน

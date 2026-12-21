@@ -1374,10 +1374,30 @@ describe("drawer Payee profile ของ affiliate (spec 13 KYC-7a)", () => {
     expect(src).toContain('data-testid="affiliate-payee-drawer"')
   })
 
-  it("ไม่มีช่องกรอก/ฟอร์ม/ปุ่มบันทึก (แอดมินแก้ข้อมูลไม่ได้ — คำตัดสินข้อ 11)", () => {
+  // KYC-7b2: drawer มี mutation ได้เฉพาะ verify (reject อยู่ใน payee-reject-prompt.tsx) — ยังไม่มีช่องกรอก/ฟอร์มแก้ข้อมูลผู้รับเงิน
+  it("ไม่มีช่องกรอก/ฟอร์ม/ปุ่มบันทึก (แอดมินแก้ข้อมูลไม่ได้ — คำตัดสินข้อ 11); mutation เดียวคือ verify (KYC-7b2)", () => {
     const src = read(file)
-    expect(src).not.toMatch(/\b(Input|Textarea|Select|Form|KeyboundForm|useForm|useMutation)\b/)
+    expect(src).not.toMatch(/\b(Input|Textarea|Select|Form|KeyboundForm|useForm)\b/)
     expect(src).not.toMatch(/method:\s*"POST"/)
+    expect(src.match(/useMutation\(/g)).toHaveLength(1)
+    expect(src).toMatch(/mutationFn: \(\) => verifyAffiliatePayee\(affiliate\.id, \{ expected_updated_at: updatedAt \}\)/)
+    expect(src).not.toMatch(/updateAffiliate\b|\/affiliate\/me\/payee/)
+  })
+
+  it("KYC-7b2: Verify ผ่าน usePrompt + createSingleFlight, Reject ผ่าน PayeeRejectPrompt; สำเร็จ/ล้มโหลด drawer + ตาราง Affiliates ใหม่", () => {
+    const src = read(file)
+    expect(importsFrom(src, "usePrompt", "@medusajs/ui")).toBe(true)
+    expect(src).toMatch(/useState\(createSingleFlight\)/)
+    expect(src).toMatch(/<PayeeRejectPrompt\b/)
+    expect(src).toContain("queryKey: affiliateKeys.payee(affiliate.id)")
+    expect(src).toContain('queryKey: affiliateKeys.list("affiliates")')
+    expect(src).toMatch(/onError: \(e: Error\) => \{\s*toast\.error\(payeeActionErrorMessage\(e\)\)\s*return refresh\(\)/)
+    const prompt = read("components/affiliate/payee-reject-prompt.tsx")
+    expect(importsFrom(prompt, "Prompt", "@medusajs/ui")).toBe(true)
+    expect(importsFrom(prompt, "Form", "@medusajs/dashboard/components")).toBe(true)
+    expect(prompt).toContain('data-testid="affiliate-payee-reject-reason"')
+    expect(prompt).toMatch(/useState\(createSingleFlight\)/)
+    expect(prompt).toMatch(/rejectAffiliatePayee\(affiliate\.id, \{ expected_updated_at: expectedUpdatedAt, reason \}\)/)
   })
 
   it("ตาราง Affiliates มี menuitem Payee profile ที่เปิด drawer แบบ state (remountMenu ก่อนเปิด)", () => {
