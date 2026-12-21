@@ -8,7 +8,7 @@
 - คง **ภาษาอังกฤษ** สำหรับ: โค้ด, ชื่อตัวแปร/ไฟล์/branch, คำสั่ง, ชื่อ API/module ของ Medusa และศัพท์เทคนิค
   ที่ไม่มีคำไทยที่ใช้กันทั่วไป (ใส่ทับศัพท์ได้ เช่น workflow, middleware)
 - ข้อความ UI ของ storefront เป็น**ภาษาไทยเขียนตรงในโค้ด** (ADR-014; ยังไม่มี i18n) label อังกฤษในเครื่องหมายคำพูดใน spec
-  เป็นเพียงชื่อเรียก element; test/screenshot หา element ด้วย `data-testid` เสมอ (ยกเว้น 4 ข้อใน admin — ADR-018: menuitem ของ `ActionMenu`, ปุ่มใน `action` และ searchbox ของ `DataTable` (`getByTestId("<wrapper>").getByRole("searchbox")`) ที่หาด้วย role ภายใน wrapper ที่มี testid และ element ในหน้าของ `@medusajs/dashboard` ที่ extension ใส่ testid ไม่ได้ ที่หาด้วย role + ชื่อภายใน container ที่แคบที่สุด) ไม่ match ด้วยข้อความ และตรวจความเป็นไทยด้วย
+  เป็นเพียงชื่อเรียก element; test/screenshot หา element ด้วย `data-testid` เสมอ (ยกเว้น 4 ข้อใน admin — ADR-018: menuitem ของ `ActionMenu`, ปุ่มใน `action` และ searchbox ของ `DataTable` (`getByTestId("<wrapper>").getByRole("searchbox")`) ที่หาด้วย role ภายใน wrapper ที่มี testid และ element ที่ `@medusajs/dashboard`/`@medusajs/ui` render เองซึ่ง extension ใส่ testid ไม่ได้ (หน้าของ dashboard, ปุ่มใน alertdialog ของ `usePrompt` — `getByRole("alertdialog").getByRole("button", { name })`) ที่หาด้วย role + ชื่อภายใน container ที่แคบที่สุด — ADR-018 ภาคผนวก 2026-12-22) ไม่ match ด้วยข้อความ และตรวจความเป็นไทยด้วย
   regex อักษรไทย admin (`src/admin/`) ข้อความ UI ผ่าน i18n ของ Medusa admin (`useTranslation` + `src/admin/i18n/json/{en,th}`) — `en` = ข้อความเดิม, `th` = คำแปล; e2e admin ล็อก `lng=en` ชื่ออังกฤษในข้อยกเว้น 4 ข้อมาจาก `en` (ADR-031)
 
 ## โปรเจกต์นี้คืออะไร
@@ -35,8 +35,8 @@ storefront จาก **Medusa Next.js Starter** เราขยายควา�
    ดึงข้อมูล: resource ของ Medusa ใช้ hook ของ dashboard; route ของเราเองใช้ JS SDK + Tanstack Query (query key + invalidate)
    ฟอร์ม: `Form` ของ dashboard + react-hook-form + zod (สร้าง = `FocusModal`, แก้ = `Drawer` แบบ state — ADR-018 Q5)
    ปุ่มต่อแถวใช้ `ActionMenu` (testid ที่ trigger; e2e หา menuitem ด้วย role + ชื่อ) ปุ่มใน `action` ของ `DataTable` (หาด้วย role + ชื่อ
-   ภายใน wrapper ที่มี testid), searchbox ของ `DataTable` (`getByTestId("<wrapper>").getByRole("searchbox")`) และ element ในหน้าของ
-   `@medusajs/dashboard` ที่ extension ใส่ testid ไม่ได้ (role + ชื่อภายใน container ที่แคบที่สุด) — ข้อยกเว้น 4 ข้อของการหาด้วย `data-testid`;
+   ภายใน wrapper ที่มี testid), searchbox ของ `DataTable` (`getByTestId("<wrapper>").getByRole("searchbox")`) และ element ที่
+   `@medusajs/dashboard`/`@medusajs/ui` render เองซึ่ง extension ใส่ testid ไม่ได้ (หน้าของ dashboard, ปุ่มใน alertdialog ของ `usePrompt`; role + ชื่อภายใน container ที่แคบที่สุด) — ข้อยกเว้น 4 ข้อของการหาด้วย `data-testid`;
    วันเวลาใช้ `DatePicker` (`granularity="minute"`) + `useDate` ตาม timezone ของเครื่องแบบ Medusa (เครื่องแอดมินตั้งเวลาไทย);
    เงินใช้ `getLocaleAmount` — ดู ADR-018
    ห้ามเขียน component/hook/helper ซ้ำกับข้างบน (ตาราง, แบ่งหน้า, prompt, toast, client API, formatter เงิน/วันที่, form field)
