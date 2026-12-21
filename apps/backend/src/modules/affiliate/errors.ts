@@ -76,6 +76,8 @@ export const PAYOUT_NOT_APPROVABLE_MESSAGE = "Only requested withdrawals can be 
 export const PAYOUT_NOT_REJECTABLE_MESSAGE = "Only requested withdrawals can be rejected"
 export const AFFILIATE_NOT_ACTIVE_MESSAGE = "Affiliate is not active"
 export const AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE = "Payout information is not ready for transfer"
+// spec 13 กฎ 25 (KYC-12a): ทาง manual — ข้อความตามด้วยรหัสใน `missing` คั่นด้วย ", " (ไม่มีค่าของผู้ใช้)
+export const AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX = "Payout information is not ready for transfer: "
 export const AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE = "Withdrawals are not available"
 // XP-N14 กฎ 37d: approve เกินเพดานของปลายทางที่จะโอน — ตามด้วยเพดาน (เช่น "700000")
 export const PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX = "Net amount exceeds the transfer limit of this destination: "
@@ -90,6 +92,7 @@ export const PAYOUT_ACTION_ERROR_MESSAGES: readonly { code: string; message: str
   { code: AFFILIATE_PAYOUT_NOT_REQUESTED, message: PAYOUT_NOT_REJECTABLE_MESSAGE },
   { code: AFFILIATE_NOT_ACTIVE, message: AFFILIATE_NOT_ACTIVE_MESSAGE },
   { code: AFFILIATE_PAYOUT_INFO_REQUIRED, message: AFFILIATE_PAYOUT_INFO_REQUIRED_MESSAGE },
+  { code: AFFILIATE_PAYOUT_INFO_REQUIRED, message: AFFILIATE_PAYOUT_INFO_MISSING_MESSAGE_PREFIX, prefix: true },
   { code: AFFILIATE_WITHDRAWAL_UNAVAILABLE, message: AFFILIATE_WITHDRAWAL_UNAVAILABLE_MESSAGE },
   { code: AFFILIATE_WITHDRAWAL_ABOVE_MAXIMUM, message: PAYOUT_ABOVE_MAXIMUM_MESSAGE_PREFIX, prefix: true },
 ]

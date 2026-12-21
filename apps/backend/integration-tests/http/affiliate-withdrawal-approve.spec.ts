@@ -229,6 +229,8 @@ medusaIntegrationTestRunner({
 
       it("payout manual draft → null; GET /admin/affiliate/payouts (list) ไม่มี key destination_preview", async () => {
         const bob = await service.createAffiliates({ email: "bob@example.com", name: "bob", code: "bob", status: "active", payout_info: BANK_INFO })
+        // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
+        await createVerifiedPayeeProfile(getContainer(), api, bob.id)
         await service.createAffiliateCommissionEntries([
           { affiliate_id: bob.id, program_id: "affprog_xp5a", order_id: "o9", line_item_id: "o9_line", amount: 700, currency: "thb", status: "approved" },
         ])
@@ -383,6 +385,8 @@ medusaIntegrationTestRunner({
           status: "active",
           payout_info: BANK_INFO,
         })
+        // spec 13 กฎ 25 (KYC-12a): ทาง manual ต้อง profile ครบ + verified
+        await createVerifiedPayeeProfile(getContainer(), api, ann.id)
         await service.createAffiliateCommissionEntries([
           {
             affiliate_id: ann.id,

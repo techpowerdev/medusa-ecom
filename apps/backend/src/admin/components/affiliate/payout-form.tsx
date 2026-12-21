@@ -10,6 +10,7 @@ import {
   defaultPayoutPeriod,
   PAYOUT_PARSE_OPTIONS,
   PayoutForm,
+  payoutActionErrorMessage,
   payoutFormSchema,
   toPayoutBody,
 } from "../../lib/affiliate-payout"
@@ -63,8 +64,9 @@ export const PayoutFormModal = ({ onClose }: { onClose: () => void }) => {
       onClose()
       return refetch()
     },
+    // spec 13 กฎ 25 (KYC-12b): รหัสที่รู้จัก (เช่น AFFILIATE_PAYOUT_INFO_REQUIRED) → ข้อความ i18n; อื่นๆ ข้อความเดิมของ backend
     onError: (e: Error) => {
-      toast.error(e.message)
+      toast.error(payoutActionErrorMessage(e))
       return refetch()
     },
   })

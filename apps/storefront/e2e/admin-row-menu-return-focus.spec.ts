@@ -2,6 +2,7 @@ import { APIRequestContext, Locator, Page } from "@playwright/test"
 
 import { ADMIN_UI_OPTIONS, loginAdmin, rowAction } from "./support/admin"
 import { createActiveAffiliate, insertApprovedEntry } from "./support/affiliate"
+import { createVerifiedPayee } from "./support/affiliate-payee"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { Headers, adminHeaders } from "./support/medusa"
 
@@ -135,6 +136,8 @@ test("AC-52: payouts — Mark paid จากเมนู … ปิดด้ว�
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
   const affiliate = await createActiveAffiliate(request, admin, { prefix: "e2e-adm47-pay" })
+  // spec 13 กฎ 25 (KYC-12b): payout manual ต้องมี payee profile ครบ + verified
+  await createVerifiedPayee(request, affiliate)
   const { program } = await post(request, admin, "/admin/affiliate/programs", {
     name: `ADM-47 ${uniqueTag()}`,
     starts_at: new Date(Date.now() - 30 * DAY).toISOString(),
