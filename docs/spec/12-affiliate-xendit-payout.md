@@ -923,7 +923,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   — **ทั้งสองล้มบนโค้ดเดิม**; AC-270 และ test เดิมของ `payee-address-fields` ผ่านโดยไม่แก้ค่าที่คาด
 
 ### AC follow-up r66 (planner 2026-12-23 — owner "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม"; qa #974; ไม่ใช่ประตู)
-- AC-520 (XP-N38, กฎ 38(c)) ☑ (1) Vitest `withdraw-card.test.tsx` (เคส "เหตุของ failed จาก failure_code"): ค่าที่คืนของ `INVALID_DESTINATION`/`ACCOUNT_NAME_MISMATCH` มี U+2060 ระหว่าง "ถูก" กับ "ต้อง"
+- AC-520 (XP-N38, กฎ 38(c)) ☑ #997 (1) Vitest `withdraw-card.test.tsx` (เคส "เหตุของ failed จาก failure_code"): ค่าที่คืนของ `INVALID_DESTINATION`/`ACCOUNT_NAME_MISMATCH` มี U+2060 ระหว่าง "ถูก" กับ "ต้อง"
   และระหว่าง "ติดต่อ" กับ "ร้าน" (regex ในโค้ด test เขียนแบบ escape ไม่ใส่อักขระดิบ — แบบ test ของ `amount_changed` เดิม) และเมื่อตัด U+2060 ออกเท่ากับข้อความเดิมทุกตัวอักษร (**ล้มบนโค้ดเดิม** ท่อน U+2060);
   (2) e2e `xp-9-portal-withdraw.spec.ts` ชุด "หลายสถานะ" ของ AC-473 ที่ 320 และ 375: `Range` ครอบ substring "ถูก…ต้อง" และ "ติดต่อ…ร้าน" ใน text node ของ `affiliate-payout-failure`
   (หา offset หลังตัด U+2060 — helper ใหม่) → `getClientRects()` ไม่ว่าง และ `top` (ปัด) ค่าเดียวต่อ substring (**ล้มบนโค้ดเดิม** ที่ 320 — qa #974) + คำที่ builder ผูกเพิ่มในข้อความที่สองตรวจแบบเดียวกัน
@@ -1117,7 +1117,11 @@ e2e ที่พึ่งข้อมูลของ spec อื่นใน sha
 และ assertion "มีข้อมูล > 0" ของรายการ global (เหลือ `sfui-26n` AC-443 (4) ซึ่งแก้แล้วใน train #982) → **ไม่พบตัวที่เหลือ**; static guard ไม่ทำ (Q-R66-1 = ก — owner 2026-12-23)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| XP-N38 | portal `/affiliate/payouts`: เหตุผลของแถว `failed` ไม่ตัดกลางคำที่ < 640px — ผูกด้วย `WJ` (U+2060) เดิมของ `messages.ts` ("ถูก+ต้อง", "ติดต่อ+ร้าน" + คำที่วัดได้ในข้อความที่สอง) + e2e วัด rect + test เดิมเทียบหลังตัด U+2060 (กฎ 38(c)) | `apps/storefront/src/modules/affiliate/components/withdraw-card/messages.ts`, `.../withdraw-card/withdraw-card.test.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~3 + ~60 test | AC-520 | PR spec r66 ฝั่ง feature | ✓ qa (320/375/1280 ชุดหลายสถานะ; evidence `docs/evidence/affiliate-xendit/XP-N38/`) |
+| XP-N38 | ☑ #997 portal `/affiliate/payouts`: เหตุผลของแถว `failed` ไม่ตัดกลางคำที่ < 640px — ผูกด้วย `WJ` (U+2060) เดิมของ `messages.ts` ("ถูก+ต้อง", "ติดต่อ+ร้าน" + คำที่วัดได้ในข้อความที่สอง) + e2e วัด rect + test เดิมเทียบหลังตัด U+2060 (กฎ 38(c)) | `apps/storefront/src/modules/affiliate/components/withdraw-card/messages.ts`, `.../withdraw-card/withdraw-card.test.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~3 + ~60 test | AC-520 | PR spec r66 ฝั่ง feature | ✓ qa (320/375/1280 ชุดหลายสถานะ; evidence `docs/evidence/affiliate-xendit/XP-N38/`) |
+
+r66 ปิดแล้ว (2026-12-23): spec #993 → XP-N38 #997 · sync develop → feature #1002 (ฝั่ง develop: spec #992 + train #1001 (OPS-N4, SFUI-N3, PAY-N3, CORE-N5..N7) + CORE-N8 #1003 — spec 01/06/07/09) ·
+ไม่รับ: qa XP-N38 N1 (ข้อความเหตุผลที่คัดลอกมี U+2060 ติดไป — วางในแอปอื่นแล้วค้น "ถูกต้อง" แบบตรงตัวไม่เจอ) — รับรู้แล้ว เป็นผลของการเลือก U+2060 ตั้งแต่ XP-N15
+และกฎ 38(c) (ทางอื่น เช่น span `whitespace-nowrap` ต่อวลี ต้องตั้ง task ใหม่ถ้า owner ต้องการ); test ในโปรเจกต์หา element ด้วย testid และเทียบข้อความหลังตัด U+2060 จึงไม่กระทบ — ไม่มี task
 
 ไม่รับเป็น task (ตรวจแล้ว): mock `description` maxLength 100 — `toXenditPayoutRequest` ไม่ส่ง `description` · request workflow ไม่ตรวจ `active` ซ้ำใต้ lock — ตั้งใจ (กฎ 9 ตรวจตอนอนุมัติ) ·
 GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/request ไม่คุ้มแยก path · ~~prompt อนุมัติ mask ฝั่ง client~~ → รับเป็น XP-N8 กฎ 30 (review #860) ·
