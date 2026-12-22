@@ -182,4 +182,32 @@ test("AC-240: /account/vouchers (> 20 ใบ) แบ่งหน้าด้ว�
     await expect(page.getByTestId("orders-page-wrapper")).toBeVisible()
     await expect(page.getByTestId("order-card")).toHaveCount(1)
   })
+
+  // CORE-N7 (spec 01 กฎข้อ 188, AC-495 (2)): ?page= ผิดรูป → redirect URL ที่ไม่มี page (เดิม URL คงค่าเดิม) เนื้อหาเป็นหน้า 1
+  for (const bad of ["abc", "0"]) {
+    await step(`?page=${bad} ของ vouchers → URL ไม่มี page และเห็นหน้า 1`, async () => {
+      const response = await page.goto(`${vouchersUrl}?page=${bad}`)
+      expect(response, "ได้ response ของ document").not.toBeNull()
+      expect(response!.status(), "status ของ document < 500").toBeLessThan(500)
+      await expect(page).toHaveURL(new RegExp(`${vouchersUrl}$`))
+      await expect(nav.locator('[aria-current="page"]')).toHaveText(/หน้า 1/)
+    })
+
+    await step(`?page=${bad} ของ orders → URL ไม่มี page และเห็นหน้า 1`, async () => {
+      const ordersUrl = `/${CC}/account/orders`
+      const response = await page.goto(`${ordersUrl}?page=${bad}`)
+      expect(response, "ได้ response ของ document").not.toBeNull()
+      expect(response!.status(), "status ของ document < 500").toBeLessThan(500)
+      await expect(page).toHaveURL(new RegExp(`${ordersUrl}$`))
+      await expect(page.getByTestId("orders-page-wrapper")).toBeVisible()
+      await expect(page.getByTestId("order-card")).toHaveCount(1)
+    })
+  }
+
+  await step("?page=1 ไม่ถูก redirect (ลิงก์ \"1\" ของ Pagination) — URL คงเดิม", async () => {
+    await page.goto(`${vouchersUrl}?page=1`)
+    await expect(page.getByTestId("vouchers-page-wrapper")).toBeVisible()
+    expect(page.url()).toMatch(new RegExp(`${vouchersUrl}\\?page=1$`))
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(/หน้า 1/)
+  })
 })
