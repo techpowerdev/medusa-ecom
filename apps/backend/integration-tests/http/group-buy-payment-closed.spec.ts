@@ -18,6 +18,7 @@ import groupBuyDeadlineJob from "../../src/jobs/group-buy-deadline"
 import { GROUP_BUY_MODULE } from "../../src/modules/group_buy"
 import type GroupBuyModuleService from "../../src/modules/group_buy/service"
 import { PAYMENT_WEBHOOK_SESSION_NOT_FOUND } from "../../src/subscribers/payment-webhook-orphan"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -47,6 +48,10 @@ type Member = { headers: { headers: Record<string, string> }; order_id: string; 
 // GB-20 (spec 04 กฎข้อ 42–43, AC-62, ADR-024 a/b): GB-BUG-1 — สร้าง session ได้หลังสิทธิ์ถูกยกเลิก และ PI ค้างหลังหมดเวลาชำระ
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let productId: string

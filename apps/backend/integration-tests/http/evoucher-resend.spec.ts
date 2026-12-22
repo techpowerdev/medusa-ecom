@@ -17,6 +17,7 @@ import EvoucherModuleService from "../../src/modules/evoucher/service"
 import { allocateAndDeliverEvouchersWorkflow } from "../../src/workflows/evoucher/allocate-and-deliver-evouchers"
 // provider ของ Notification module ใน test — mock ให้ throw/หน่วงได้ (AC-28, AC-29)
 import localNotificationProvider from "@medusajs/medusa/notification-local"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -30,6 +31,10 @@ const DELIVERED = "evoucher.delivered"
 // EV-5b: POST /admin/evoucher/orders/:id/resend (AC-18, AC-28, AC-29, กฎข้อ 17 และ 19)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let service: EvoucherModuleService
     let adminHeaders: { headers: Record<string, string> }

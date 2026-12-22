@@ -25,6 +25,7 @@ import { EmailTemplates } from "../../src/modules/resend/templates"
 
 // provider ของ Notification module ใน test — ให้ provider throw เฉพาะ `evoucher.delivered` (อีเมลล้มตามกฎข้อ 17)
 import localNotificationProvider from "@medusajs/medusa/notification-local"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -41,6 +42,10 @@ type Voucher = { variantId: string; poolId: string; inventoryItemId: string }
 // EV-18 (spec 02 กฎข้อ 34, AC-48): allocation ข้าม order ที่ถูกยกเลิกแล้วอย่างเงียบ (payment.captured มาช้า)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let service: EvoucherModuleService
     let adminHeaders: { headers: Record<string, string> }

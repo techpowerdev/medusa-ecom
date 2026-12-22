@@ -1,0 +1,24 @@
+XP-N32b — ติดตั้ง installPlainHttpErrors ในไฟล์ integration กลุ่ม b (spec 12 AC-464) — 2026-12-22
+
+ไฟล์ที่ติดตั้ง (35): evoucher-{admin-ui,admin,allocate,backfill-backordered,digital-checkout,hardening,order-canceled,
+orphan-shipping,pagination-order,partner-url,pool-guards,resend,retry-allocation,void-expiry} (14),
+flash-sale-{active,admin-config,allowance,limits} (4), fs-{27-promotion-ended,30-reserve-allocation,31-flash-split-pricing,
+32-allocations,36-skip-flash-dry-run,42-flash-sale-products} (6), group-buy-{campaigns,draft-order-summary,groups,join,
+memberships,outcome,payment-check,payment-closed,payment,promotion-lock,public} (11)
+diff ต่อไฟล์: +1 บรรทัด import + beforeAll 3 บรรทัด (+ บรรทัดว่าง) — ไม่แก้ค่าที่คาดของ test ใด; ไม่มีไฟล์ย้ายไปรายชื่อยกเว้น
+
+## static ตามเกณฑ์ AC-457/AC-463 (สคริปต์ตรวจชั่วคราว — static จริงอยู่ใน plain-http-error.unit.spec.ts ของ XP-N32a)
+red (ก่อนติดตั้ง):   35 failing of 35
+green (หลังติดตั้ง): 0 failing of 35
+
+## unit (pnpm --filter backend test:unit)
+Test Suites: 194 passed, 194 total
+Tests:       4043 passed, 4043 total
+
+## integration ตัวอย่าง (ทีละไฟล์ — ชุดเต็มให้ CI)
+flash-sale-active.spec.ts   Tests: 13 passed, 13 total
+fs-32-allocations.spec.ts   Tests: 6 passed, 6 total
+group-buy-campaigns.spec.ts Tests: 58 passed, 58 total
+
+## lint/typecheck
+pnpm lint: 0 errors (warning เดิมของ storefront) · pnpm typecheck: ผ่าน

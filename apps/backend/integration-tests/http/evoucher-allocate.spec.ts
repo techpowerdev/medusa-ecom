@@ -20,6 +20,7 @@ import evoucherDailyJob from "../../src/jobs/evoucher-daily"
 
 // provider ของ Notification module ใน test (AC-26: ให้ provider เป็นตัว throw)
 import localNotificationProvider from "@medusajs/medusa/notification-local"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -42,6 +43,10 @@ const csvForm = (content: string) => {
 // วาง order ผ่าน core workflow ตรง (ไม่ผ่าน store route) — test นี้ทดสอบการส่งมอบ ไม่ใช่ auth ของ store
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let service: EvoucherModuleService
     let adminHeaders: { headers: Record<string, string> }

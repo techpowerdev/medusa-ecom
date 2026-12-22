@@ -7,12 +7,17 @@ import {
   EXCLUSIVITY_CODE_APPLIED_ATTRIBUTE,
   exclusiveAutomaticRule,
 } from "../../src/lib/promotion-exclusivity"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
 // FS-5: GET/POST /admin/flash-sales/:campaign_id/config (spec 03 กฎข้อ 7, 12, AC-11 a)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let campaignId: string
     const promo: Record<string, string> = {}

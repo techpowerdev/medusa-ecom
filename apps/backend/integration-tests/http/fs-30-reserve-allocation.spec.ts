@@ -13,6 +13,7 @@ import { registerCustomer, storeHeadersFor } from "../helpers/customer"
 import { FLASH_SALE_MODULE } from "../../src/modules/flash_sale"
 import { FLASH_LIMIT_EXCEEDED } from "../../src/modules/flash_sale/errors"
 import FlashSaleModuleService, { type CartAllocationRow } from "../../src/modules/flash_sale/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -33,6 +34,10 @@ const conflict = (code: string) => ({
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let flashSale: FlashSaleModuleService
     let publishableKey: string

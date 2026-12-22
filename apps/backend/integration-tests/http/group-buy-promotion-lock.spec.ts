@@ -13,6 +13,7 @@ import {
   GROUP_BUY_TEMPLATE_CAMPAIGN_MESSAGE,
   GROUP_PROMOTION_LOCKED_MESSAGE,
 } from "../../src/api/admin/promotions/group-buy-lock"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -35,6 +36,10 @@ const settle = (p: Promise<{ status: number; data: unknown }>): Promise<Res> =>
 // GB-25 (spec 04 กฎข้อ 48, AC-67, ADR-026) + GB-26 (กฎข้อ 51, AC-69, ADR-026 ภาคผนวก) + GB-29 (กฎข้อ 54, AC-72) + GB-30 (กฎข้อ 55–56, AC-73): ล็อก promotion `GB-<token>` ของกลุ่มที่ admin route ของ Medusa
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: { headers: Record<string, string> }
     let productId: string
 
