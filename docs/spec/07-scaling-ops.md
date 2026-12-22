@@ -725,7 +725,9 @@ none
 23. (กฎข้อ 23 รอบ 51 — คนละชุดกับเช็กลิสต์ bump; OPS-42 — ADR-037 ข้อ 1–2) `.github/workflows/ci.yml`:
     (a) job ใหม่ `storefront-e2e-shard` (ชื่อแสดง `storefront-e2e (shard <i>/6)` — เดิม 4; owner ตัดสิน Q-R51-CI-1 (2026-11-30): 6 shard) = job `storefront-e2e` เดิมทั้งก้อน (services Postgres/Redis, env, install, `stripe listen`, migrate + seed,
         build + start backend, build + start storefront) บน runner แยกต่อ shard: `strategy.fail-fast: false`, `matrix.shard: [1, 2, 3, 4, 5, 6]`;
-        คำสั่ง `pnpm --filter storefront test:e2e --project=chromium --shard=${{ matrix.shard }}/6`; `needs: [lint-typecheck, changes]` และ `if` (`code == 'true'`) เดิม;
+        คำสั่ง `pnpm --filter storefront test:e2e --project=chromium --project=chromium-affiliate-settings --shard=${{ matrix.shard }}/6`
+        (`--project=chromium-affiliate-settings` เพิ่มตั้งแต่ XP-N36 #980 — spec 12 AC-477: spec ที่เขียน `affiliate_setting` อยู่ใน project แยก `workers: 1` และ `testIgnore` ใน `chromium`
+        → รันแค่ `--project=chromium` จะไม่ได้ spec ชุดนั้น; ทั้งสอง project แบ่งด้วย `--shard` เดียวกัน); `needs: [lint-typecheck, changes]` และ `if` (`code == 'true'`) เดิม;
         `workers: 1` ต่อ shard และ `fullyParallel: false` คงเดิม; build ทุก shard (ไม่ส่ง artifact — `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY` จาก seed ถูกฝังตอน build storefront)
     (b) job `storefront-e2e` (id เดิม **ไม่มี** `name:` — ชื่อ check ที่ด่าน merge/branch protection อ้าง) เป็นตัวรวมผล: `needs: [storefront-e2e-shard, changes]`,
         `if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}`, ไม่มี services/matrix, มี `actions/checkout` ตั้งแต่ OPS-42 (ใช้ `tools/ci/*.sh` ของข้อ d);
@@ -773,7 +775,7 @@ none
 
 ### Acceptance criteria (รอบ 51 CI)
 - AC-56 (OPS-42, กฎข้อ 23) ☑ (static red 14 → green: describe OPS-42 ใหม่ 7 จาก 9 (อีก 2 ข้อกันถอยหลัง — ไม่มี upload `stripe-listen.log`, `check-stripe-events.sh` ผ่าน — ผ่านทั้งก่อนและหลัง) + OPS-14/16/27/28/`prod-guards` ที่ย้ายไป `storefront-e2e-shard` 7 — ล้มเพราะไม่มี job shard; (b) รันเนื้อขั้นตัดสินจริง success → 0, failure/cancelled/skipped/ว่าง → 1; (e) grep ไม่พบ assertion ที่นับ alert แบบไม่กรองผู้รับ; (f) mutation 4 แบบล้มทุกกรณี — `docs/evidence/ops/OPS-42-tests.txt`) static `apps/backend/src/__tests__/ci-workflow.unit.spec.ts` describe ใหม่ "OPS-42" (อ่าน `ci.yml` ด้วย `yaml` เดิม) — **ล้มบน develop** (ไม่มี job shard):
-  (a) `storefront-e2e-shard`: `strategy["fail-fast"] === false`, `matrix.shard` = `[1, 2, 3, 4, 5, 6]` (Q-R51-CI-1; เดิม `[1, 2, 3, 4]`), `name` = `storefront-e2e (shard ${{ matrix.shard }}/N)`, step รัน test มี `--project=chromium` และ `--shard=${{ matrix.shard }}/N` โดย N = จำนวนสมาชิก matrix;
+  (a) `storefront-e2e-shard`: `strategy["fail-fast"] === false`, `matrix.shard` = `[1, 2, 3, 4, 5, 6]` (Q-R51-CI-1; เดิม `[1, 2, 3, 4]`), `name` = `storefront-e2e (shard ${{ matrix.shard }}/N)`, step รัน test มี `--project=chromium` (ตั้งแต่ XP-N36 #980 มี `--project=chromium-affiliate-settings` ด้วย — spec 12 AC-477 (2), ตรวจใน test เดียวกัน) และ `--shard=${{ matrix.shard }}/N` โดย N = จำนวนสมาชิก matrix;
       มี services `postgres`, `redis`; `needs` มี `changes`, `lint-typecheck` และไม่มี `backend*`; `if` มี `needs.changes.outputs.code == 'true'`;
   (b) `storefront-e2e`: ไม่มี key `name`, `strategy`, `services`; `needs` มี `storefront-e2e-shard` และ `changes`; `if` match `/!cancelled\(\).*needs\.changes\.outputs\.code == 'true'/`;
       มี step ที่อ่าน `needs.storefront-e2e-shard.result` และ `exit 1` เมื่อไม่ใช่ `success` โดย step นั้นไม่มี `if`/`continue-on-error`/`|| true` (`expectUnconditional`);
