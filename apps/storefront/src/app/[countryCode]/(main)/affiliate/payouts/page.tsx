@@ -14,6 +14,19 @@ import { formatMoney, payoutFailureMessage, payoutStatusLabel } from "@modules/a
 
 export const metadata: Metadata = { title: "การจ่ายเงินแอฟฟิลิเอต", robots: { index: false } }
 
+/**
+ * XP-N33 (spec 12 AC-467): งวดของแถว payout — วันที่แต่ละตัว nowrap (ไม่ตัดกลางวันที่) ตัดบรรทัดได้เฉพาะรอบ "–";
+ * ใช้ทั้งเซลล์งวด (≥ 640px) และบรรทัดย่อยในเซลล์ยอด (< 640px)
+ */
+function PayoutPeriod({ from, to }: { from: string; to: string }) {
+  return (
+    <>
+      <span className="whitespace-nowrap" data-testid="affiliate-payout-period-from">{formatDate(from)}</span> –{" "}
+      <span className="whitespace-nowrap" data-testid="affiliate-payout-period-to">{formatDate(to)}</span>
+    </>
+  )
+}
+
 type Props = {
   params: Promise<{ countryCode: string }>
   searchParams: Promise<{ page?: string | string[] }>
@@ -49,31 +62,34 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
       {!result ? (
         <StatusNotice status={affiliate.status} />
       ) : result.payouts.length ? (
-        <table className="w-full text-left">
+        <table className="w-full text-left" data-testid="affiliate-payouts-table">
           <thead>
             <tr className="text-xs leading-5 font-normal text-muted-foreground">
-              <th>งวด</th>
-              <th>ยอด</th>
-              <th>สถานะ</th>
-              <th className="whitespace-nowrap">วันที่จ่าย</th>
+              {/* XP-N33 (Q-R64-1 = ก): ต่ำกว่า sm (640px) แสดง 2 คอลัมน์ ยอด/สถานะ — งวด/วันที่จ่ายย้ายเป็นบรรทัดย่อยในเซลล์ยอด/สถานะ;
+                  padding ขวาของคอลัมน์ที่มีคอลัมน์ถัดไปที่แสดง (ระยะห่างคอลัมน์ — AC-466) */}
+              <th className="pr-4 max-sm:hidden">งวด</th>
+              <th className="pr-4">ยอด</th>
+              <th className="sm:pr-4">สถานะ</th>
+              <th className="whitespace-nowrap max-sm:hidden">วันที่จ่าย</th>
             </tr>
           </thead>
           <tbody>
             {result.payouts.map((p) => (
               <tr key={p.id} className="border-t border-border" data-testid="affiliate-payout-row">
-                <td>
-                  {formatDate(p.period_from)} – {formatDate(p.period_to)}
+                <td className="pr-4 max-sm:hidden" data-testid="affiliate-payout-period">
+                  <PayoutPeriod from={p.period_from} to={p.period_to} />
                 </td>
-                <td>
+                <td className="pr-4">
                   {convertToLocale({ amount: p.amount, currency_code: p.currency })}
                   {/* XP-N20 (spec 12 กฎ 43f): ภาษีหัก ณ ที่จ่ายเมื่อมี snapshot (xendit และ manual ตั้งแต่ XP-N19) — ยอด − ภาษี − ค่าธรรมเนียม = เข้าบัญชี (ค่าจาก API)
                       manual ไม่มีค่าธรรมเนียม; แถวก่อน XP-N19 ไม่มีภาษี (manual ไม่มีบรรทัดย่อยแบบเดิม)
                       XP-N26 (AC-455) + XP-N30 (AC-460): ป้ายกับยอดแต่ละคู่ไม่แยกบรรทัด — U+00A0 ผูกคำสุดท้ายของป้ายกับยอด
                       (ไม่ใช้ nowrap ทั้งคู่: ที่ 320 ยอดหลักแสนทำตารางล้น 13px; ป้ายยาวตัดบรรทัดภายในป้ายได้) — ป้ายกับ U+00A0 ต้องเป็น string เดียว
                       (text node เดียวหน้า span ของยอด — e2e วัด rect ของ text node นี้); qa #964 D1: U+2060 (WORD JOINER) ภายในคำประสม
-                      กัน Chromium ตัด "ที่ / จ่าย", "ค่า / ธรรมเนียม", "เข้า / บัญชี" เมื่อไม่มี nowrap (แบบ AC-415 "ตรวจสอบ") — ยอดไม่มี U+2060 */}
+                      กัน Chromium ตัด "ที่ / จ่าย", "ค่า / ธรรมเนียม", "เข้า / บัญชี" เมื่อไม่มี nowrap (แบบ AC-415 "ตรวจสอบ") — ยอดไม่มี U+2060
+                      XP-N33 (AC-468): ตัวคั่น U+00A0 + "·" (U+00B7) + ช่องว่าง — "·" ผูกกับยอดก่อนหน้า บรรทัดไม่ขึ้นต้นด้วย "·" */}
                   {(p.method === "xendit" || p.wht_amount != null) && (
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground" data-testid="affiliate-payout-breakdown">
                       {[
                         p.wht_amount != null && (
                           <span key="wht">
@@ -93,11 +109,15 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                         </span>,
                       ]
                         .filter(Boolean)
-                        .flatMap((part, i) => (i ? [" · ", part] : [part]))}
+                        .flatMap((part, i) => (i ? ["\u00A0\u00B7 ", part] : [part]))}
                     </span>
                   )}
+                  <span className="block text-xs text-muted-foreground sm:hidden" data-testid="affiliate-payout-period-compact">
+                    {"งวด\u00A0"}
+                    <PayoutPeriod from={p.period_from} to={p.period_to} />
+                  </span>
                 </td>
-                <td>
+                <td className="sm:pr-4">
                   {/* qa #857: ป้ายไม่ตัดบรรทัดกลางคำ (Badge ของ shadcn เป็น nowrap อยู่แล้ว) — e2e ตรวจว่า 375 ไม่ล้นแนวนอน */}
                   <Badge variant="secondary" data-testid="affiliate-payout-status" data-status={p.status}>
                     {payoutStatusLabel(p)}
@@ -107,8 +127,17 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                       {payoutFailureMessage(p)}
                     </span>
                   )}
+                  {p.paid_at && (
+                    <span className="block text-xs text-muted-foreground whitespace-nowrap sm:hidden" data-testid="affiliate-payout-paid-at-compact">
+                      {/* qa XP-N33 N1: คำนำหน้า "จ่าย" แยกจากวันสิ้นงวด (และ screen reader ไม่อ่านวันที่ลอยๆ) — U+00A0 แบบบรรทัดงวด */}
+                      {"จ่าย\u00A0"}
+                      {formatDate(p.paid_at)}
+                    </span>
+                  )}
                 </td>
-                <td>{p.paid_at ? formatDate(p.paid_at) : "–"}</td>
+                <td className="whitespace-nowrap max-sm:hidden" data-testid="affiliate-payout-paid-at">
+                  {p.paid_at ? formatDate(p.paid_at) : "–"}
+                </td>
               </tr>
             ))}
           </tbody>

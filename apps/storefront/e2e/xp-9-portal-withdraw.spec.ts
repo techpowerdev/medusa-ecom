@@ -248,6 +248,205 @@ async function expectPayoutPairsOnOneLine(page: Page, width: number) {
   expect(await oneLine(page, '[data-testid="affiliate-payout-status"]')).toEqual({ lines: 1, clipped: false })
 }
 
+/**
+ * XP-N33 (AC-467): จำนวน rect และจำนวนบรรทัด (`top` ที่ปัดแล้วต่างกัน) ของ text node ทุกตัว (ที่ไม่ใช่ช่องว่างล้วน) ใน element
+ * — วัดจาก Range.getClientRects ของ browser จริง; element ที่ display: none ได้ `{ rects: 0, lines: 0 }`
+ */
+const textLines = (locator: Locator) =>
+  locator.evaluate((el) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const tops: number[] = []
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim()) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      for (const rect of Array.from(range.getClientRects())) tops.push(Math.round(rect.top))
+    }
+    return { rects: tops.length, lines: new Set(tops).size }
+  })
+
+/** XP-N33 (AC-467): ข้อความหลังรวมช่องว่างเป็นช่องว่างเดียว (`\s` ของ JS รวม U+00A0) */
+const normalized = async (locator: Locator) => ((await locator.textContent()) ?? "").replace(/\s+/g, " ").trim()
+
+/** XP-N33 (AC-467): `closest("td")` ของสอง element เป็นเซลล์เดียวกัน */
+const sameCell = async (a: Locator, b: Locator) => {
+  const handle = await b.elementHandle()
+  return a.evaluate((el, other) => !!other && el.closest("td") === other.closest("td"), handle)
+}
+
+/**
+ * XP-N33 (AC-466 (2)): ระยะห่างคอลัมน์ — ในแถวหัวตารางและแถวแรก ทุกคู่เซลล์ที่ติดกันและแสดงอยู่ (display ≠ none):
+ * `left` ของ union ของ rect ของ text node ในเซลล์ขวา − `right` ของ union เดียวกันของเซลล์ซ้าย
+ */
+const columnGaps = (table: Locator) =>
+  table.evaluate((el) => {
+    const textBox = (cell: Element) => {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+      let left = Infinity
+      let right = -Infinity
+      let rects = 0
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        for (const rect of Array.from(range.getClientRects())) {
+          rects++
+          left = Math.min(left, rect.left)
+          right = Math.max(right, rect.right)
+        }
+      }
+      return { left, right, rects }
+    }
+    const rows = [el.querySelector("thead tr"), el.querySelector('tbody tr[data-testid="affiliate-payout-row"]')]
+    return rows.flatMap((row, r) => {
+      const cells = Array.from(row?.children ?? []).filter((cell) => getComputedStyle(cell).display !== "none")
+      return cells.slice(1).map((cell, i) => {
+        const [a, b] = [textBox(cells[i]), textBox(cell)]
+        return { pair: `${r ? "แถวแรก" : "หัวตาราง"} เซลล์ ${i + 1}–${i + 2}`, rects: Math.min(a.rects, b.rects), gap: b.left - a.right }
+      })
+    })
+  })
+
+/**
+ * XP-N33 (AC-468): ตัวคั่น "·" ทุกตัวในบรรทัดย่อย `affiliate-payout-breakdown` — ระยะ `top` ของ rect ของ "·" กับ rect สุดท้ายของ pair span ก่อนหน้า
+ * (≤ 1 = อยู่บรรทัดเดียวกับยอดหน้าตัวมัน) และจำนวนคู่ (pair span = element ลูกโดยตรง)
+ */
+const separatorGaps = (breakdown: Locator) =>
+  breakdown.evaluate((el) => {
+    const pairs = el.children.length
+    const gaps: (number | null)[] = []
+    for (const node of Array.from(el.childNodes)) {
+      const index = node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "").indexOf("\u00B7") : -1
+      if (index < 0) continue
+      const dot = document.createRange()
+      dot.setStart(node, index)
+      dot.setEnd(node, index + 1)
+      const prev = node.previousSibling
+      const before = document.createRange()
+      if (prev) before.selectNodeContents(prev)
+      const prevRects = prev ? before.getClientRects() : null
+      const dotRect = dot.getClientRects()[0]
+      const last = prevRects?.length ? prevRects[prevRects.length - 1] : null
+      gaps.push(dotRect && last ? Math.abs(dotRect.top - last.top) : null)
+    }
+    return { pairs, gaps }
+  })
+
+/**
+ * XP-N33 (spec 12 AC-466–AC-468, Q-R64-1 = ก): ตารางรายการจ่ายที่ความกว้าง `width` — ต่ำกว่า 640px 2 คอลัมน์ (ยอด/สถานะ) งวดเป็นบรรทัดย่อยในเซลล์ยอด;
+ * ตั้งแต่ 640px 4 คอลัมน์ ทุกข้อใช้ `expect.soft` (รันแยกกันได้ — บนเลย์เอาต์เดิมแต่ละข้อล้มด้วยเหตุผลของตัวเอง)
+ * แถวแรกเป็นแถว `requested` (ชุดข้อมูลของ AC-460 — วันที่จ่าย "–")
+ */
+async function expectPayoutTableLayout(page: Page, width: number) {
+  await page.setViewportSize({ width, height: VIEWPORT_HEIGHT[width] ?? 800 })
+  const narrow = width < 640
+  const table = page.getByTestId("affiliate-payouts-table")
+  const row = page.getByTestId("affiliate-payout-row").first()
+  await expect(table).toBeVisible()
+
+  // AC-466 (1): จำนวน th และ td ของแถวแรกที่แสดง
+  const shown = await table.evaluate((el) => {
+    const visible = (cells: Element[]) => cells.filter((cell) => getComputedStyle(cell).display !== "none").length
+    return {
+      th: visible(Array.from(el.querySelectorAll("thead th"))),
+      td: visible(Array.from(el.querySelector('tbody tr[data-testid="affiliate-payout-row"]')?.children ?? [])),
+    }
+  })
+  expect.soft(shown, `AC-466 (1) จำนวนคอลัมน์ที่แสดง (${width})`).toEqual(narrow ? { th: 2, td: 2 } : { th: 4, td: 4 })
+
+  // AC-466 (2): ระยะห่างคอลัมน์ ≥ 8px (rect ไม่ว่างก่อนคำนวณ)
+  for (const { pair, rects, gap } of await columnGaps(table)) {
+    expect.soft(rects, `AC-466 (2) ${pair} มี rect (${width})`).toBeGreaterThan(0)
+    expect.soft(gap, `AC-466 (2) ${pair} ห่างกัน ≥ 8px (${width})`).toBeGreaterThanOrEqual(8)
+  }
+
+  // AC-466 (3): ตารางอยู่ในกรอบเนื้อหาของหน้า (ไม่ล้นเข้า padding ของ content-container)
+  const box = await page.getByTestId("affiliate-payouts-page").evaluate((pageEl) => {
+    const tableEl = pageEl.querySelector('[data-testid="affiliate-payouts-table"]')!
+    const p = pageEl.getBoundingClientRect()
+    const t = tableEl.getBoundingClientRect()
+    const style = getComputedStyle(pageEl)
+    return {
+      left: t.left - (p.left + parseFloat(style.paddingLeft)),
+      right: p.right - parseFloat(style.paddingRight) - t.right,
+    }
+  })
+  expect.soft(box.left, `AC-466 (3) ขอบซ้ายตารางอยู่ในกรอบเนื้อหา (${width})`).toBeGreaterThanOrEqual(-0.5)
+  expect.soft(box.right, `AC-466 (3) ขอบขวาตารางอยู่ในกรอบเนื้อหา (${width})`).toBeGreaterThanOrEqual(-0.5)
+
+  // AC-467 (1): งวดแสดงในเซลล์ยอด (< 640) หรือเซลล์งวด (≥ 640)
+  const cell = row.getByTestId("affiliate-payout-period")
+  const compact = row.getByTestId("affiliate-payout-period-compact")
+  if (narrow) {
+    await expect.soft(compact, `AC-467 (1) บรรทัดย่อยงวดแสดง (${width})`).toBeVisible()
+    await expect.soft(cell, `AC-467 (1) เซลล์งวดซ่อน (${width})`).toBeHidden()
+    if (await compact.count()) {
+      expect.soft(await sameCell(compact, row.getByTestId("affiliate-payout-net")), `AC-467 (1) งวดอยู่ใน td เดียวกับยอด (${width})`).toBe(true)
+      expect.soft(await compact.textContent(), `AC-467 (1) บรรทัดย่อยงวดมีอักษรไทย (${width})`).toMatch(THAI)
+    }
+  } else {
+    await expect.soft(cell, `AC-467 (1) เซลล์งวดแสดง (${width})`).toBeVisible()
+    await expect.soft(compact, `AC-467 (1) บรรทัดย่อยงวดซ่อน (${width})`).toBeHidden()
+  }
+
+  // AC-467 (2)(3): wrapper ที่แสดงอยู่ (เลย์เอาต์เดิมไม่มี -compact → วัดที่เซลล์งวด)
+  const wrapper = (await compact.isVisible()) ? compact : cell
+  for (const part of ["from", "to"]) {
+    const date = wrapper.getByTestId(`affiliate-payout-period-${part}`)
+    const { rects, lines } = await textLines(date)
+    expect.soft(rects, `AC-467 (2) วันที่ ${part} มี rect (${width})`).toBeGreaterThan(0)
+    expect.soft(lines, `AC-467 (2) วันที่ ${part} ไม่แตกบรรทัด (${width})`).toBe(1)
+    if (await compact.count()) {
+      expect
+        .soft(await normalized(compact.getByTestId(`affiliate-payout-period-${part}`)), `AC-467 (2) วันที่ ${part} เท่ากันทั้งสอง wrapper`)
+        .toBe(await normalized(cell.getByTestId(`affiliate-payout-period-${part}`)))
+    } else {
+      expect.soft(await compact.count(), `AC-467 (2) มี wrapper งวดแบบ compact ให้เทียบวันที่ ${part}`).toBe(1)
+    }
+  }
+  const { rects: wrapperRects, lines: wrapperLines } = await textLines(wrapper)
+  expect.soft(wrapperRects, `AC-467 (3) งวดมี rect (${width})`).toBeGreaterThan(0)
+  expect.soft(wrapperLines, `AC-467 (3) งวดกินไม่เกิน 2 บรรทัด (${width})`).toBeLessThanOrEqual(2)
+
+  // AC-467 (4): แถว requested ไม่มีวันที่จ่ายแบบ compact และเซลล์วันที่จ่ายเป็น "–"
+  await expect.soft(row.getByTestId("affiliate-payout-paid-at-compact"), `AC-467 (4) แถว requested ไม่มีวันที่จ่าย compact`).toHaveCount(0)
+  expect.soft(await normalized(row.getByTestId("affiliate-payout-paid-at")), `AC-467 (4) แถว requested วันที่จ่าย "–"`).toBe("–")
+
+  // AC-468: ตัวคั่น "·" ทุกตัวอยู่บรรทัดเดียวกับยอดหน้าตัวมัน
+  const { pairs, gaps } = await separatorGaps(row.getByTestId("affiliate-payout-breakdown"))
+  expect.soft(gaps.length, `AC-468 จำนวนตัวคั่น = จำนวนคู่ − 1 (${width})`).toBe(pairs - 1)
+  expect.soft(gaps.length, `AC-468 มีตัวคั่นให้วัด (${width})`).toBeGreaterThan(0)
+  gaps.forEach((gap, i) => {
+    expect.soft(gap, `AC-468 ตัวคั่นที่ ${i + 1} อยู่บรรทัดเดียวกับยอดก่อนหน้า (${width})`).not.toBeNull()
+    expect.soft(gap ?? Infinity, `AC-468 ตัวคั่นที่ ${i + 1} อยู่บรรทัดเดียวกับยอดก่อนหน้า (${width})`).toBeLessThanOrEqual(1)
+  })
+}
+
+/**
+ * XP-N33 (AC-467 (4)): แถว `paid` — ที่ < 640 วันที่จ่ายเป็นบรรทัดย่อยใต้ป้ายสถานะ (td เดียวกัน) บรรทัดเดียว ข้อความเท่าเซลล์วันที่จ่ายที่ซ่อน;
+ * ที่ ≥ 640 เซลล์วันที่จ่ายแสดงบรรทัดเดียวและ -compact ซ่อน
+ */
+async function expectPaidAt(row: Locator, width: number) {
+  const cell = row.getByTestId("affiliate-payout-paid-at")
+  const compact = row.getByTestId("affiliate-payout-paid-at-compact")
+  const [shown, hidden] = width < 640 ? [compact, cell] : [cell, compact]
+  await expect.soft(shown, `AC-467 (4) วันที่จ่ายที่ต้องแสดง (${width})`).toBeVisible()
+  await expect.soft(hidden, `AC-467 (4) วันที่จ่ายอีกตัวซ่อน (${width})`).toBeHidden()
+  if (await shown.count()) {
+    const { rects, lines } = await textLines(shown)
+    expect.soft(rects, `AC-467 (4) วันที่จ่ายมี rect (${width})`).toBeGreaterThan(0)
+    expect.soft(lines, `AC-467 (4) วันที่จ่ายบรรทัดเดียว (${width})`).toBe(1)
+  }
+  if (width < 640 && (await compact.count())) {
+    expect.soft(await sameCell(compact, row.getByTestId("affiliate-payout-status")), `AC-467 (4) วันที่จ่ายอยู่ใน td เดียวกับป้ายสถานะ`).toBe(true)
+    // qa XP-N33 N1: คำนำหน้า "จ่าย" (แยกจากวันสิ้นงวด/screen reader) + U+00A0 — ส่วนวันที่เท่ากับเซลล์วันที่จ่ายที่ซ่อน
+    const [prefix, ...date] = (await normalized(compact)).split(" ")
+    expect.soft(prefix, "AC-467 (4) วันที่จ่าย compact มีคำนำหน้า \"จ่าย\"").toBe("จ่าย")
+    expect.soft(date.join(" "), "AC-467 (4) วันที่จ่าย compact เท่ากับเซลล์วันที่จ่าย").toBe(await normalized(cell))
+  }
+  expect.soft(await normalized(cell), "AC-467 (4) แถว paid มีวันที่จ่าย").not.toBe("–")
+}
+
 /** "ตรวจสอบ" ใน amount_changed (ยอม U+2060 WORD JOINER ระหว่าง "ตรวจ" กับ "สอบ") */
 const CHECK_WORD = /ตรวจ\u2060?สอบ/
 
@@ -319,9 +518,10 @@ test("AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แส�
     expect(JSON.parse(actions[0])).toEqual([{ expected_amount: "530", expected_fee: "15", expected_wht_amount: "0" }])
     await expectThai(page, ["affiliate-withdraw-notice", "affiliate-payout-status"])
     await noHorizontalOverflow(page)
-    // qa #857: ป้ายสถานะและหัว "วันที่จ่าย" อยู่บรรทัดเดียว (ไม่ตัดกลางคำ) และข้อความไม่ถูกตัดหาย
+    // qa #857: ป้ายสถานะอยู่บรรทัดเดียว (ไม่ตัดกลางคำ) และข้อความไม่ถูกตัดหาย
     expect(await oneLine(page, '[data-testid="affiliate-payout-status"]')).toEqual({ lines: 1, clipped: false })
-    expect(await oneLine(page, '[data-testid="affiliate-payouts-page"] th:nth-child(4)')).toEqual({ lines: 1, clipped: false })
+    // XP-N33 (AC-466 (4), Q-R64-1 = ก): ที่ 375 หัว "วันที่จ่าย" ไม่แสดง — เช็กบรรทัดเดียวของ qa #857 ย้ายไปที่ 1280
+    await expect.soft(page.locator('[data-testid="affiliate-payouts-page"] th:nth-child(4)'), "หัววันที่จ่ายซ่อนที่ 375").toBeHidden()
     await evidence("03-withdraw-requested-375")
   })
 
@@ -338,10 +538,18 @@ test("AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แส�
     await expect(card.getByTestId("affiliate-withdraw-notice")).toHaveAttribute("data-reason", "below_minimum")
   })
 
+  await step("AC-467 (4) (375): แถว 'โอนแล้ว' วันที่จ่ายเป็นบรรทัดย่อยใต้ป้ายสถานะ บรรทัดเดียว", async () => {
+    await expectPaidAt(row, 375)
+    await noHorizontalOverflow(page)
+  })
+
   await step("desktop 1280: การ์ดและตารางไม่ล้นแนวนอน", async () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect(card).toBeVisible()
     await noHorizontalOverflow(page)
+    // qa #857 (ย้ายจาก 375 — XP-N33 AC-466 (4)): หัว "วันที่จ่าย" บรรทัดเดียวและไม่ถูกตัดหาย
+    expect(await oneLine(page, '[data-testid="affiliate-payouts-page"] th:nth-child(4)')).toEqual({ lines: 1, clipped: false })
+    await expectPaidAt(row, 1280)
     await evidence("04-withdraw-paid-desktop")
   })
 })
@@ -660,6 +868,7 @@ test("AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 1
     // XP-N26 (AC-455) + XP-N30 (AC-460 — 320): ข้อมูลเดิมของไฟล์ — แถว xendit ที่มีภาษี + ค่าธรรมเนียม ที่ 320, 375 และ 1280
     for (const width of [320, 375, 1280]) {
       await step(`AC-455/AC-460 (${width}): ยอดภาษี/ค่าธรรมเนียม/เข้าบัญชี อยู่บรรทัดเดียวกับคำสุดท้ายของป้ายหน้าตัวมัน`, () => expectPayoutPairsOnOneLine(page, width))
+      await step(`AC-466–AC-468 (${width}): คอลัมน์ที่แสดง ระยะห่าง กรอบเนื้อหา งวดไม่ตัดกลางวันที่ ตัวคั่นติดยอด`, () => expectPayoutTableLayout(page, width))
     }
   } finally {
     await restoreWhtRate(before)
@@ -668,7 +877,7 @@ test("AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 1
 
 // XP-N26 (AC-455): ข้อมูลที่ qa XP-N20 พบ nit N2 — ยอดมีทศนิยม (฿999.99 อัตรา 2.75% → ภาษี ฿27.49, ค่าธรรมเนียม ฿15, เข้าบัญชี ฿957.50)
 // ทำให้คอลัมน์ยอดที่ 375 แคบกว่าคู่ "ภาษีหัก ณ ที่จ่าย ฿27.49" → เดิมยอดตกไปบรรทัดถัดจากป้าย; ขอถอนผ่าน API (ไม่ใช่ flow ที่ทดสอบ)
-// XP-N30 (AC-460): + ยอดหลักแสน (ข้อมูลที่ qa #955 วัดได้ตารางกว้าง 333px ที่ 320) — สองชุดของ AC-455 ไม่ล้นที่ 320 แม้มี nowrap
+// XP-N30 (AC-460): + ยอดหลักแสน (ที่ 320 qa XP-N26 วัดขอบขวาตารางได้ x=333 — `docs/evidence/affiliate-xendit/XP-N26/REPORT.md`) — สองชุดของ AC-455 ไม่ล้นที่ 320 แม้มี nowrap
 // ชุดนี้จึงเป็นชุดที่ทำให้ข้อ (1) "ไม่มี scroll แนวนอนที่ 320" ล้มบนโค้ดก่อนแก้
 const PAYOUT_ROW_CASES = [
   { title: "AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%)", amount: "999.99", wht: "฿27.49", net: "฿957.50" },
@@ -709,6 +918,7 @@ for (const c of PAYOUT_ROW_CASES) {
 
       for (const width of [320, 375, 1280]) {
         await step(`AC-455/AC-460 (${width}): ยอดภาษี/ค่าธรรมเนียม/เข้าบัญชี อยู่บรรทัดเดียวกับคำสุดท้ายของป้ายหน้าตัวมัน`, () => expectPayoutPairsOnOneLine(page, width))
+        await step(`AC-466–AC-468 (${width}): คอลัมน์ที่แสดง ระยะห่าง กรอบเนื้อหา งวดไม่ตัดกลางวันที่ ตัวคั่นติดยอด`, () => expectPayoutTableLayout(page, width))
       }
     } finally {
       await restoreWhtRate(before)
