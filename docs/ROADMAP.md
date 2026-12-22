@@ -117,7 +117,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 ## follow-up r65 (develop — owner 2026-12-22 "ทำทั้งหมดเลย และแบ่ง branch และลำดับการเข้า develop ให้ดี")
 
 ที่มา: backlog เก่าที่ตรวจกับโค้ดบน develop `f353ac08` แล้วยังจริง (ผลคัดทุกข้อ: หัวข้อ "ผลคัด backlog r65" ด้านล่าง) · AC-472–479 สงวนให้ planner ฝั่ง feature ·
-Depends ทุกตัว = PR เอกสาร r65 · ทำขนานได้ทั้ง 9 (∥) — ไฟล์ร่วมเดียว `cart/components/item/index.tsx` (SFUI-N1 × CORE-N4 คนละท่อน — ตัวที่ merge ทีหลัง sync) ·
+Depends ทุกตัว = PR เอกสาร r65 · ทำขนานได้ทั้ง 9 (∥) — ไฟล์ร่วมเดียว `cart/components/item/index.tsx` (SFUI-N1 `:157`/`:195` Spinner × CORE-N4 `:36-44`/`:198` — ติดกัน ตัวที่ merge ทีหลัง sync เก็บทั้งสองฝั่ง) ·
 evidence `docs/evidence/r65/<TASK>/`
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
@@ -130,7 +130,7 @@ evidence `docs/evidence/r65/<TASK>/`
 | CORE-N3 | 01 | สมัครสำเร็จแล้ว dashboard เริ่มบนสุด (เริ่มด้วย e2e red — ผ่านบน develop = ปิด) | `account/components/register` | AC-484 | ✓ | ☐ |
 | SFUI-N1 | 09 | a11y: spinner ในปุ่มไม่อ่านซ้ำ + `motion-reduce`, ชื่อสินค้าในปุ่มลบ, `autoComplete` ที่อยู่ | `components/button.tsx`, `delete-button`, ฟอร์มที่อยู่ | AC-487–489 | ✓ | ☐ |
 | SFUI-N2 | 09 | ลบ icon/keyframe/provider ideal+bancontact ที่ไม่มีผู้ใช้ | `lib/constants.tsx`, `globals.css`, `common/icons/*` | AC-490 | — | ☐ |
-| CORE-N4 | 01 | 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" กลับหน้าเดิม (Q-R65-1 = ข) | `cart/components/item`, `checkout/components/payment`, ใหม่ `common/components/sign-in-again-link` | AC-491 | ✓ | ☐ |
+| CORE-N4 | 01 | 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" กลับหน้าเดิม (Q-R65-1 = ข) | `cart/components/item`, `checkout/components/payment` (ใช้ `AccountLink` เดิมของ CORE-103) | AC-491 | ✓ | ☐ |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r65 → OPS-N3 (แตะ fixture ที่ทุก e2e ใช้ — ลด flaky ให้ตัวถัดไป) → PAY-N1 → PAY-N2 →
   CORE-N1 → CORE-N2 → SFUI-N2 → SFUI-N1 (แตะ cart/ฟอร์มที่อยู่ — e2e regression กว้างสุด) → CORE-N4 (sync หลัง SFUI-N1 — `cart/components/item`) → CORE-N3 (อาจปิดโดยไม่มีโค้ด) · รวม train ได้ตามกติกาเดิม

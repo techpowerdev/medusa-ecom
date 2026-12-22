@@ -1872,7 +1872,8 @@ regression SFUI-N1: grep `cart-item-remove-spinner`, `product-delete-button`, `c
 SFUI-N1 ∥ SFUI-N2 (ไม่มีไฟล์ร่วม — SFUI-N2 ใช้ unit ใหม่ของตัวเอง) ·
 SFUI-N1 × feature: (1) static AC-487 ครอบ Spinner 2 จุดของ feature เมื่อรวม → XP-N37 บน feature ต้อง merge ก่อน PR sync develop→feature ที่ตามหลัง SFUI-N1 (ดูหมายเหตุ AC-487);
 (2) ชนไฟล์ `e2e/sfui-26-forms.unit.spec.ts` (feature เพิ่มรายการใน `FORM_FILES`) — merge ได้ ตอน sync เก็บทั้งสองฝั่ง ·
-SFUI-N1 × CORE-N4: ไฟล์ร่วม `modules/cart/components/item/index.tsx` (SFUI-N1 ส่ง `itemTitle` ให้ `DeleteButton`, CORE-N4 แก้ `changeLineQuantity`/ข้อความ error) — คนละท่อน ตัวที่ merge ทีหลัง sync ·
+SFUI-N1 × CORE-N4: ไฟล์ร่วม `modules/cart/components/item/index.tsx` — SFUI-N1 แตะ `:157` (`itemTitle` ของ `DeleteButton`) และ `:195` (`<Spinner` + `motion-reduce:animate-none`);
+CORE-N4 แตะ `:36-44` และ `:198` (ติดกับ `:195`) → ตัวที่ merge ทีหลัง sync เก็บทั้งสองฝั่ง แล้วรัน e2e `/cart` ซ้ำ ·
 SFUI-N1 แตะ `edit-address-modal.tsx` (Spinner className + autoComplete) — ไม่มี task r65 อื่นแตะ · ∥ ทุก task ของ r65 · evidence `docs/evidence/r65/<TASK>/`
 
 ### Open questions (r65 — spec 09)

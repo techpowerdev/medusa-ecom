@@ -3946,14 +3946,15 @@ Out of scope: redirect อัตโนมัติ/ล้าง JWT (owner เ�
 ### สาเหตุ (path ใต้ `apps/storefront/src/`)
 - `modules/cart/components/item/index.tsx:36-44` `changeLineQuantity` คืน `SIGN_IN_AGAIN_MESSAGE` แล้วแสดงใน `product-error-message` (`:198`) — ไม่มีทางไป login
 - `modules/checkout/components/payment/index.tsx:41-51` `paymentSessionError` (ผู้เรียก `:206`, `:257`) และ `:158-159` (renew) แสดง `SIGN_IN_AGAIN_MESSAGE` ใน `payment-method-error-message` (`:441-444`) — ไม่มีลิงก์
-- กลไกกลับหน้าเดิมมีแล้ว: `loginPathForReturn(countryCode, returnTo)` (`lib/util/login-return.ts:18`) + `return_to` รับทุกหน้าในร้าน `/<cc>/...` (CORE-103 กฎข้อ 165, `safeReturnTo`);
+- กลไกกลับหน้าเดิมมีแล้ว: component `AccountLink` (`modules/common/components/account-link/index.tsx` — CORE-103 กฎข้อ 165a, ผู้ใช้ 3 ที่) = `LocalizedClientLink`
+  ที่ `href` = `accountHrefFor(usePathname(), searchParams)` (`lib/util/login-return.ts:87-90` → `/account?return_to=<safeReturnTo(path+query)>`; country ต่อหน้าโดย `LocalizedClientLink`)
+  + Suspense fallback `/account`; รับ props ทุกตัวของ `LocalizedClientLink` ยกเว้น `href` (`children`, `className`, `data-testid` ผ่าน `...props`) — `return_to` รับทุกหน้าในร้าน `/<cc>/...` (`safeReturnTo`);
   หน้า `/account` ที่ JWT ใช้ไม่ได้ล้าง cookie เองตามกฎข้อ 164 (CORE-102)
 
 ### What Medusa already gives us (CORE-N4)
 | Need | Medusa provides | Use as-is / extend / custom |
 |---|---|---|
-| login + กลับหน้าเดิม | — (ของเรา: `loginPathForReturn`, `return_to` CORE-103, `redirectIfStaleSession` CORE-102) | ใช้ตามเดิม |
-| ลิงก์ | `LocalizedClientLink` ของ starter / `Button asChild` ของ shadcn | ใช้ตามเดิม |
+| ลิงก์ login + กลับหน้าเดิม | — (ของเรา: `AccountLink` CORE-103 = `accountHrefFor` + `safeReturnTo` + Suspense fallback; `redirectIfStaleSession` CORE-102 ล้าง JWT ที่ใช้ไม่ได้) | **ใช้ตามเดิม** — ไม่สร้าง component ลิงก์ใหม่ ไม่ประกอบ href เอง (CLAUDE.md ข้อ 3) |
 
 ### Data model / Workflows / API routes
 none
@@ -3961,15 +3962,18 @@ none
 ### Business rules (CORE-N4)
 185. (CORE-N4 — Q-R65-1 = ข) เมื่อ `updateLineItem` (แก้จำนวนใน `/cart`) หรือ `initiatePaymentSession` (เลือก/ต่อ session วิธีชำระใน checkout — ทุกทางที่ตอนนี้แสดง `SIGN_IN_AGAIN_MESSAGE`) ได้ `unauthorized`:
      (a) ข้อความเดิม `SIGN_IN_AGAIN_MESSAGE` ที่ตำแหน่ง/testid เดิม (`product-error-message`, `payment-method-error-message`) + ใต้ข้อความมีลิงก์ข้อความ `เข้าสู่ระบบ` testid `sign-in-again-link`
-     (b) `href` = `loginPathForReturn(<cc>, <path + query ของหน้าปัจจุบัน>)` — `/cart` → `return_to=/<cc>/cart`, checkout → `return_to=/<cc>/checkout?step=payment` (ค่าที่ `safeReturnTo` ยอมรับ); ไม่ redirect เอง ไม่ล้าง cookie
+     (b) ลิงก์ = `<AccountLink data-testid="sign-in-again-link">เข้าสู่ระบบ</AccountLink>` (ไม่ขยาย props — รับ `data-testid`/`children`/`className` อยู่แล้ว) → `href` = `/<cc>/account?return_to=<path + query ปัจจุบัน>`
+         (`/cart` → `return_to=/<cc>/cart`, checkout → `return_to=/<cc>/checkout?step=payment`); ไม่ redirect เอง ไม่ล้าง cookie
      (c) ตัดสินจาก `error === "unauthorized"` ของ action **ไม่เทียบข้อความ** — helper (`changeLineQuantity`, `paymentSessionError`) เปลี่ยนชนิดค่าที่คืนได้ (เช่น `{ message, signIn }`) แล้วแก้ unit เดิม
          (`src/core-4i-ui-results.test.ts`, `src/core-48-ui-results.test.ts`, `src/pay-30-cart-edit-paid-message.test.ts`) ให้ assert ข้อความเดิม + ธงใหม่; error อื่นไม่มีลิงก์
-     (d) component ลิงก์ร่วม 2 ผู้ใช้ → `modules/common/components/sign-in-again-link/` (ผู้ใช้ 2 ที่ — CLAUDE.md ข้อ 3) ใช้ `usePathname`/`useSearchParams` ของ Next สร้าง path ปัจจุบัน
+     (d) **ห้าม**สร้าง component/helper ลิงก์ใหม่หรือประกอบ href เองด้วย `loginPathForReturn` — ใช้ `AccountLink` ที่มี (ผู้ใช้ที่ 4–5); ถ้าพบว่าต้องเปลี่ยน `AccountLink` builder หยุดและรายงานก่อน
      (e) login สำเร็จ → กลับหน้าเดิมตามกลไก `return_to` ที่มี (ไม่แก้หน้า login)
 
 ### Acceptance criteria (CORE-N4)
 - AC-491 (CORE-N4, กฎข้อ 185) (1) unit Vitest: `changeLineQuantity`/`paymentSessionError` กับ `{ error: "unauthorized" }` → ข้อความ = `SIGN_IN_AGAIN_MESSAGE` และธงลิงก์ = true; `failed`/code อื่น → ธง false
-  (**ล้มบน develop** — ไม่มีธง); render `SignInAgainLink` (mock `usePathname` = `/th/checkout`, search `step=payment`) → `href` = `loginPathForReturn("th", "/th/checkout?step=payment")`;
+  (**ล้มบน develop** — ไม่มีธง); render component ที่แสดง error (ของจริง — ไม่ mock `AccountLink`; mock `useParams` = `{ countryCode: "th" }`, `usePathname` = `/th/checkout`, `useSearchParams` = `step=payment`) ด้วยผล `unauthorized`
+  → `sign-in-again-link` มี `href` = `"/th" + accountHrefFor("/th/checkout", "step=payment")` (ค่าที่คาดสร้างจาก helper จริง) และข้อความ `เข้าสู่ระบบ`; ผล `failed` → ไม่มี `sign-in-again-link`;
+  static: ไม่มีไฟล์ใหม่ใต้ `modules/common/components/` จาก task นี้ และผู้แสดงลิงก์ import `@modules/common/components/account-link`;
   (2) e2e ใหม่ `e2e/core-n4-sign-in-again-link.spec.ts` (prod build, ลูกค้า login; ทำ 401 แบบ `staleSession` ของ `pay-29-*`/`core-102-*` หรือ route ที่ตอบ 401 เฉพาะ request นั้น):
       (ก) `/th/cart` เปลี่ยนจำนวนแล้วได้ 401 → `product-error-message` = ข้อความเดิม (อักษรไทย) และ `sign-in-again-link` มองเห็น `href` มี `return_to=%2Fth%2Fcart` (**ล้มบน develop**);
       กดลิงก์ → login ด้วยบัญชีเดิม → URL กลับ `/th/cart`; (ข) checkout `step=payment` เลือกวิธีชำระแล้วได้ 401 → `payment-method-error-message` + `sign-in-again-link` (**ล้มบน develop**) →
@@ -3981,9 +3985,11 @@ unit Vitest: AC-491 (1) · e2e prod build + qa: AC-491 (2)–(3) · regression: 
 ### Tasks (CORE-N4)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N4 | ☐ 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" ที่กลับหน้าเดิม (กฎข้อ 185) | `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx`, ใหม่ `src/modules/common/components/sign-in-again-link/index.tsx`, unit เดิม 3 ไฟล์ + unit ใหม่, e2e ใหม่ | ~40 LOC + ~200 test | AC-491 | PR เอกสาร r65 | ✓ (/cart + checkout ที่ 375/1280) |
+| CORE-N4 | ☐ 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" ที่กลับหน้าเดิม (กฎข้อ 185) | `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx` (ใช้ `AccountLink` เดิม — ไม่แก้ไฟล์นั้น), unit เดิม 3 ไฟล์ + unit ใหม่, e2e ใหม่ | ~30 LOC + ~200 test | AC-491 | PR เอกสาร r65 | ✓ (/cart + checkout ที่ 375/1280) |
 
-ไฟล์ร่วม: `modules/cart/components/item/index.tsx` กับ **SFUI-N1** (ส่ง `itemTitle` ให้ `DeleteButton` — คนละท่อน) → ไม่ต้องรอ แต่ตัวที่ merge ทีหลัง sync แล้วรัน e2e `/cart` ซ้ำ ·
+ไฟล์ร่วม: `modules/cart/components/item/index.tsx` กับ **SFUI-N1** — SFUI-N1 แตะ `:157` (ส่ง `itemTitle` ให้ `DeleteButton`) และ `:195` (`<Spinner` เติม `motion-reduce:animate-none`);
+CORE-N4 แตะ `:36-44` (`changeLineQuantity`) และ `:198` (`product-error-message` + `AccountLink`) — `:195` กับ `:198` อยู่ติดกัน conflict ได้ → ไม่ต้องรอ แต่ตัวที่ merge ทีหลัง sync
+แก้ conflict เก็บทั้งสองฝั่ง แล้วรัน e2e `/cart` ซ้ำ (`core-19c-delete-button-error`, `core-48-*`, `pay-30-*`, e2e ของ CORE-N4) ·
 ไม่ชน PAY-N1 (backend) / PAY-N2 (`promptpay-payment/index.tsx` — คนละไฟล์กับ `payment/index.tsx`) · ∥ task อื่นของ r65 · evidence `docs/evidence/r65/CORE-N4/`
 
 ### Open questions (CORE-N4)
