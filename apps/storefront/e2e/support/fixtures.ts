@@ -58,6 +58,26 @@ export const runStepWithScreenshot = async ({
   }
 }
 
+/** ส่วนของ Playwright `Page` ที่ unrouteAfterTest ใช้ — unit ด้วย page ปลอมได้ (แบบ StepPage) */
+export type UnroutePage = {
+  isClosed(): boolean
+  unrouteAll(options: { behavior: "ignoreErrors" }): Promise<void>
+}
+
+/**
+ * OPS-N3 (spec 07 กฎข้อ 34a): ถอด route ทุกตัวของ page ตอนจบ test แบบ best-effort — route ที่ handler เรียก `route.fetch()`
+ * (`promptpay-race`/`search-mock`/`server-action`) ค้างอยู่ตอน page ปิดได้ "Response has been disposed" นอก test;
+ * `ignoreErrors` ไม่รอ handler ที่ค้าง, page ปิดแล้ว → ไม่เรียก, throw → กลืน (ไม่ใช่สาเหตุให้ test ล้ม)
+ */
+export const unrouteAfterTest = async (page: UnroutePage) => {
+  if (page.isClosed()) return
+  try {
+    await page.unrouteAll({ behavior: "ignoreErrors" })
+  } catch {
+    // best-effort
+  }
+}
+
 type Fixtures = {
   /** test.step ที่แนบ screenshot ของ page หลังจบ step เสมอ (รวมกรณี fail) ลงใน HTML report เท่านั้น ไม่เขียนลง docs/evidence */
   step: (title: string, body: () => Promise<void>) => Promise<void>
@@ -72,6 +92,12 @@ type Options = { evidenceTarget: EvidenceTarget | undefined }
 
 export const test = base.extend<Fixtures & Options>({
   evidenceTarget: [undefined, { option: true }],
+
+  // `provide` = use ของ Playwright (ชื่อ `use` ชน lint react-hooks/rules-of-hooks — แบบ fixture อื่นในไฟล์นี้)
+  page: async ({ page }, provide) => {
+    await provide(page)
+    await unrouteAfterTest(page)
+  },
 
   step: async ({ page }, provide, testInfo) => {
     let n = 0

@@ -1439,13 +1439,13 @@ none (แก้ `e2e/support/*` + unit ของ e2e)
       `expect(x, await res.text())`, `expect(x, JSON.stringify(…))`); ไม่ขยายกฎ fill/console อีเมลไปทุกไฟล์ support (helper login ใช้อีเมลสุ่ม)
 
 ### Acceptance criteria (OPS-N3)
-- AC-480 (OPS-N3, กฎ 34a–34b) unit Playwright ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` (โปรเจกต์ `unit` — ไม่มี browser): (1) page ปลอม `{ isClosed: () => false, unrouteAll }` → `unrouteAll` ถูกเรียก 1 ครั้งด้วย
+- AC-480 (OPS-N3, กฎ 34a–34b) ☑ (1)–(5) ในเครื่อง — `docs/evidence/ops/OPS-N3-tests.txt`; (6) ดู CI ของ PR · unit Playwright ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` (โปรเจกต์ `unit` — ไม่มี browser): (1) page ปลอม `{ isClosed: () => false, unrouteAll }` → `unrouteAll` ถูกเรียก 1 ครั้งด้วย
   `{ behavior: "ignoreErrors" }`; (2) `unrouteAll` reject → ฟังก์ชัน resolve; (3) `isClosed()` = true → ไม่เรียก; (4) static: fixture `page` ใน `fixtures.ts` เรียกฟังก์ชันนี้หลัง `use`;
   (5) static (ตรวจเฉพาะ**บรรทัด `import`** — ชื่อ helper ที่เป็น string ใน `ops-n2-refund-email-gate.unit.spec.ts`/`sec-2-*.unit.spec.ts` ไม่นับ): ทุก `e2e/*.spec.ts` ที่มีบรรทัด import
   จาก `./support/promptpay-race`, `./support/search-mock` หรือ `./support/server-action` มีบรรทัด import `test` จาก `./support/fixtures` (self-check: fixture string ที่ import helper แต่ `test` มาจาก `@playwright/test` → ถูกจับ;
   string ที่มีชื่อ helper นอกบรรทัด import → ไม่ถูกจับ);
   (6) e2e เดิมที่ใช้ helper ทั้งสามผ่าน (CI ชุดเต็ม — `fixtures.ts` ถูก import ทุก shard)
-- AC-481 (OPS-N3, กฎ 34c–34d) unit เดิม `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` เพิ่ม test: อ่านทุก `e2e/support/*.ts` → ไม่มี offender ของรูป body-ใน-expect (**ล้มบน develop** ที่ `group-buy.ts:22`, `admin.ts:194`, `evoucher.ts:129`);
+- AC-481 (OPS-N3, กฎ 34c–34d) ☑ guard + mutation ในเครื่อง — `docs/evidence/ops/OPS-N3-tests.txt`; e2e ชุดเต็มดู CI ของ PR · unit เดิม `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` เพิ่ม test: อ่านทุก `e2e/support/*.ts` → ไม่มี offender ของรูป body-ใน-expect (**ล้มบน develop** ที่ `group-buy.ts:22`, `admin.ts:194`, `evoucher.ts:129`);
   mutation เดิม 3 บรรทัดยังถูกจับ; `support/evoucher.ts:23` (มีเงื่อนไข) และ `support/cleanup.ts:28` (ไม่ใช่ expect) ไม่ถูกจับ; ข้อความใหม่ของ `evoucher.ts:129` ไม่มี `JSON.stringify(done)`;
   e2e ที่ใช้ `group-buy.ts`/`admin.ts`/`evoucher.ts` (`completeEvoucherOrder` ฯลฯ) ผ่าน (CI)
 
@@ -1461,7 +1461,7 @@ none (แก้ `e2e/support/*` + unit ของ e2e)
 ### Tasks (OPS-N3)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| OPS-N3 | ☐ (e2e/CI) fixture `page` ถอด route ตอนจบ test + body ใน expect ของ support เฉพาะตอนล้ม + guard ทุก `support/*.ts` (กฎข้อ 34) | `apps/storefront/e2e/support/{fixtures,medusa,group-buy,admin,evoucher}.ts`, spec ที่ต้องเปลี่ยน import ตามกฎ 34b (ถ้ามี), `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`, ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` | ~25 + ~120 test | AC-480, AC-481 | PR เอกสาร r65 | — |
+| OPS-N3 | ☑ (e2e/CI) fixture `page` ถอด route ตอนจบ test + body ใน expect ของ support เฉพาะตอนล้ม + guard ทุก `support/*.ts` (กฎข้อ 34) | `apps/storefront/e2e/support/{fixtures,medusa,group-buy,admin,evoucher}.ts`, spec ที่ต้องเปลี่ยน import ตามกฎ 34b (ถ้ามี), `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`, ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` | ~25 + ~120 test | AC-480, AC-481 | PR เอกสาร r65 | — |
 
 ∥ ทุก task ของ r65 (ไม่มีไฟล์ร่วม) · `support/admin.ts` — ถ้า `feature/xendit-payout` แตะไฟล์นี้ตอนรวม ให้ฝั่งที่ merge ทีหลัง sync (แก้บรรทัดเดียว)
 
