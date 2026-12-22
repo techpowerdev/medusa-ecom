@@ -19,6 +19,7 @@ import { confirmGroupBuyMembershipPaymentWorkflow } from "../../src/workflows/gr
 import { GROUP_BUY_MODULE } from "../../src/modules/group_buy"
 import type GroupBuyModuleService from "../../src/modules/group_buy/service"
 import groupBuyPaymentCapturedHandler from "../../src/subscribers/group-buy-payment-captured"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -36,6 +37,10 @@ const SAVED_SEED_ADMIN = [process.env.SEED_ADMIN_EMAIL, process.env.SEED_ADMIN_P
 // GB-5: payment.captured → membership paid + แปลง draft order (AC-2 ส่วน API, AC-37) และหมดเวลาชำระเงิน (AC-10)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let productXId: string

@@ -16,6 +16,7 @@ import {
 } from "../../src/workflows/group-buy/campaign"
 import { setGroupBuyCampaignStatusWorkflow } from "../../src/workflows/group-buy/campaign-status"
 import { createGroupWorkflow, type CreateGroupInput } from "../../src/workflows/group-buy/create-group"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -88,6 +89,10 @@ const normalizeRules = (rules: GraphRule[]) =>
 // GB-2b: createGroupWorkflow + admin POST/GET /admin/group-buy/campaigns/:id/groups (spec 04 AC-19, AC-20b, AC-21b)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: { headers: Record<string, string> }
     let regionId: string
     let productXId: string

@@ -144,7 +144,7 @@ follow-up r64 (owner 2026-12-22 "ทำงานเล็กที่เหล�
 | XP-N30 | portal payouts ไม่ล้นที่ 320: U+00A0 แทน nowrap + e2e 320 — AC-460 (r64) | — ∥ | ✓ | ☐ |
 | XP-N31 | EXPLAIN ของ AC-454 ใช้ filter/order ของ route + ค่าคงที่ชื่อ log — AC-461–462 (r64) | — ∥ (merge ก่อนเริ่ม XP-N24) | — | ☑ |
 | XP-N32a | ติดตั้ง helper error axios กลุ่ม affiliate/xendit 23 ไฟล์ + static ทุกไฟล์ — AC-463 (r64) | — ∥ N32b | — | ☑ |
-| XP-N32b | ติดตั้ง helper กลุ่ม evoucher/flash/fs/group-buy 35 ไฟล์ — AC-464 (r64) | — ∥ N32a | — | ☐ |
+| XP-N32b | ติดตั้ง helper กลุ่ม evoucher/flash/fs/group-buy 35 ไฟล์ — AC-464 (r64) | — ∥ N32a | — | ☑ |
 | XP-N32c | ติดตั้ง helper ไฟล์ที่เหลือ 40 ไฟล์ + static ความครบ (ยกเว้น 5) — AC-465 (r64) | XP-N32a, XP-N32b | — | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")

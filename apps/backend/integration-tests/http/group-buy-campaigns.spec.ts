@@ -14,6 +14,7 @@ import {
   deleteGroupBuyCampaignWorkflow,
   type CreateGroupBuyCampaignInput,
 } from "../../src/workflows/group-buy/campaign"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -51,6 +52,10 @@ function must<T>(value: T | null | undefined, label: string): T {
 // GB-2a: link template (ADR-011) + workflow ของแคมเปญ + admin API (spec 04 AC-20a, AC-21a)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: { headers: Record<string, string> }
     let regionId: string
     let productXId: string

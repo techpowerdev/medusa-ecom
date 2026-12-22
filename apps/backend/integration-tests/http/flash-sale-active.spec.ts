@@ -7,6 +7,7 @@ import { registerCustomer, storeHeadersFor } from "../helpers/customer"
 import { exclusiveAutomaticRule } from "../../src/lib/promotion-exclusivity"
 import { FLASH_SALE_MODULE } from "../../src/modules/flash_sale"
 import type FlashSaleModuleService from "../../src/modules/flash_sale/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -38,6 +39,10 @@ type VariantPreview = {
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let storeHeaders: { headers: Record<string, string> }
     let customerHeaders: { headers: Record<string, string> } // CORE-6: สร้าง cart ได้เฉพาะ customer ที่ล็อกอิน

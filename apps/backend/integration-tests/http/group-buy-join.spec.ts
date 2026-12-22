@@ -16,6 +16,7 @@ import { createGroupWorkflow } from "../../src/workflows/group-buy/create-group"
 import { joinGroupWorkflow } from "../../src/workflows/group-buy/join-group"
 import { GROUP_BUY_MODULE } from "../../src/modules/group_buy"
 import type GroupBuyModuleService from "../../src/modules/group_buy/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -47,6 +48,10 @@ const settle = (request: Promise<{ status: number; data: any }>): Promise<Res> =
 // GB-3: joinGroupWorkflow + store POST /store/group-buy/groups และ join; GB-3b: leave (spec 04)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let productXId: string

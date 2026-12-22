@@ -14,6 +14,7 @@ import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { exclusiveAutomaticRule } from "../../src/lib/promotion-exclusivity"
 import { FLASH_SALE_MODULE } from "../../src/modules/flash_sale"
 import type FlashSaleModuleService from "../../src/modules/flash_sale/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -27,6 +28,10 @@ type Res = { status: number; data: any }
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let storeHeaders: { headers: Record<string, string> }
     let regionId: string
