@@ -1441,7 +1441,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   `src/lib/hooks/use-action-form.ts` หรือไฟล์ฟอร์มในตารางกฎ 94 เท่านั้น
 - AC-261 (SFUI-26a, กฎ 96–98) ☑ SFUI-26a — unit ใหม่ `src/lib/forms/form-data.test.ts`: `formDataToObject` ของ FormData `{ "shipping_address.first_name": "ก", same_as_billing: "on", "quantity:item_1": "2" }`
   → `{ shipping_address: { first_name: "ก" }, same_as_billing: "on", "quantity:item_1": "2" }`; `toFieldErrors(zodError)` คืน key แบบจุด (`shipping_address.first_name`) ข้อความแรกต่อช่อง;
-  `toRhfErrors` แปลงเป็น object ซ้อนที่ RHF ใช้ (`errors.shipping_address.first_name.message`); schema ตัวอย่างใน test: ช่องบังคับที่เป็น `"  ​ "` ล้ม `กรุณากรอก<label>`,
+  `toRhfErrors` แปลงเป็น object ซ้อนที่ RHF ใช้ (`errors.shipping_address.first_name.message`); schema ตัวอย่างใน test: ช่องบังคับที่เป็นช่องว่างล้วน (ช่องว่าง 2 ตัว + U+200B + ช่องว่าง — เขียนแบบ escape ใน test) ล้ม `กรุณากรอก<label>`,
   ข้อความทุกตัวผ่าน regex ไทย `/[฀-๿]/` ไม่มี `*` และ**เท่ากับ** `fieldErrorMessage(...)` ของกิ่งเดียวกัน (valueMissing input/select, typeMismatch มี `title`, patternMismatch มี `title`)
 - AC-262 (SFUI-26a, กฎ 100, 104) ☑ SFUI-26a — unit ใหม่ `src/lib/hooks/use-action-form.test.tsx` (render component ทดสอบจริงด้วย `Controller` + `Field` + `Input` ของ `ui/` และ `PasswordInput` — ไม่ mock RHF/primitive):
   (1) submit ช่องบังคับว่าง → action ไม่ถูกเรียก, `<t>-error` = `กรุณากรอก<label>`, control `aria-invalid="true"` และ `aria-describedby` อ้าง id ของ `<t>-error`, `document.activeElement` = ช่องแรกที่ผิด;
@@ -1467,7 +1467,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   (1) `step=address` When `shipping-address-2-input` (ตำบล/แขวง) = `"  "` และ `shipping-email-input` = `"abc"` ช่องอื่นถูกต้อง แล้วกด `submit-address-button`
       Then error ใต้สองช่องนั้นตามกฎ 97, `address-error-message` = 0, URL ยังเป็น `step=address`, ไม่มี request `next-action`;
   (2) ติ๊ก `billing-address-checkbox` ออก → ช่อง billing ว่างแล้วส่ง → error ใต้ช่องบังคับของ billing; เลือกที่อยู่ที่บันทึกไว้ (`shipping-address-select`) → error ของช่องที่ถูกเติมหาย (กฎ 100b);
-  (3) server: unit ใหม่ `src/lib/data/set-addresses-field-errors.test.ts` (mock `sdk`/cookies) — FormData ที่ `shipping_address.address_2` = `" ​"` → `{ error: null, fieldErrors: { "shipping_address.address_2": "กรุณากรอก<label>" } }` และไม่เรียก `updateCart`;
+  (3) server: unit ใหม่ `src/lib/data/set-addresses-field-errors.test.ts` (mock `sdk`/cookies) — FormData ที่ `shipping_address.address_2` = ช่องว่าง + U+200B (escape ใน test) → `{ error: null, fieldErrors: { "shipping_address.address_2": "กรุณากรอก<label>" } }` และไม่เรียก `updateCart`;
   (4) `billing-address-checkbox` ติ๊กอยู่ → error จาก API (Medusa ตอบ 500) → ยังติ๊กอยู่และค่าที่กรอกทุกช่องคงเดิม — Medusa ถูกเรียกจากฝั่ง server ของ Next (`page.route` ไม่เห็น)
       จึงทำ 500 ด้วย reverse proxy เล็กใน test หน้า backend (`MEDUSA_BACKEND_URL` ของ storefront ที่ start สำหรับ spec นี้ชี้ proxy ที่ตอบ 500 เฉพาะ `POST /store/carts/:id`
       ส่วนอื่นส่งต่อ — แบบที่ qa เคยใช้) หรือถ้าไม่สะดวกใน CI ให้แยกเป็น unit ของ action (`set-addresses-field-errors.test.ts` mock `sdk` throw 500 → state `{ error, fieldErrors: undefined }`)
@@ -1773,7 +1773,7 @@ none
       `src/core-4h-auth-reason.test.ts:51` และ `src/auth-errors-thai.test.ts:37` → เปลี่ยนรหัสเป็น ≥ 8 ตัว (เช่น `"wrong-password"`) ไม่แก้ assertion อื่น;
       grep `signup(` ใน `src/**/*.test.*` หาไฟล์อื่นที่ส่งรหัส < 8
 - ☑ AC-301 (SFUI-30 #783, กฎ 114a–b, 114d) unit Vitest (**ล้มบน develop**): (1) `src/lib/forms/address.test.ts` — ค่าว่างทั้งหมด → key ของ error = `[...REQUIRED_ADDRESS_FIELDS, "phone"]`;
-  `phone` = `" ​ "` → `กรุณากรอกเบอร์โทรศัพท์` (= `valueMissingMessage(ADDRESS_LABELS.phone)`); ไม่มีไฟล์ `src/lib/forms/profile-billing-address.ts`;
+  `phone` = ช่องว่าง + U+200B + ช่องว่าง (escape ใน test) → `กรุณากรอกเบอร์โทรศัพท์` (= `valueMissingMessage(ADDRESS_LABELS.phone)`); ไม่มีไฟล์ `src/lib/forms/profile-billing-address.ts`;
   (2) `checkoutAddressSchema`: `shipping_address` ครบแต่ `phone` ว่าง → error ที่ `shipping_address.phone`; ไม่ติ๊ก + `billing_address` ครบแต่ `phone` ว่าง → ผ่าน;
   ฟอร์ม digital-only (ไม่มี `shipping_address`) `billing_address.phone` ว่าง → ผ่าน;
   (3) `src/lib/data/customer-field-errors.test.ts` (mock `sdk`): `addCustomerAddress` และ `updateCustomerAddress` (มี `addressId`) กับ FormData ที่ `phone` = `"  "` →
@@ -1885,6 +1885,41 @@ CORE-N4 แตะ `:36-44` และ `:198` (ติดกับ `:195`) → ต�
 SFUI-N1 แตะ `edit-address-modal.tsx` (Spinner className + autoComplete) — ไม่มี task r65 อื่นแตะ · ∥ ทุก task ของ r65 · evidence `docs/evidence/r65/<TASK>/`
 
 ### Open questions (r65 — spec 09)
+none
+
+## Follow-up r66 — คำ iDeal/Bancontact ที่ค้างหลัง SFUI-N2 (2026-12-23 — owner "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม")
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `144b2d6e` · ต่อจากกฎ 116 · AC-497
+ที่มา: review #976 — SFUI-N2 ลบ provider/icon แล้ว แต่ยังมี `src/user-messages-thai.test.ts:24` `BRANDS = ["PayPal", "iDeal", "Bancontact"]` (allow-list ของแบรนด์ที่ไม่มีแล้ว)
+และ comment `src/lib/data/cookies.ts:73-78` "redirect-based payment method (iDEAL, Bancontact, ...)"; guard AC-490 (`e2e/sfui-n2-dead-code.unit.spec.ts`) ตรวจแค่ `lib/constants.tsx`
+Out of scope: เปลี่ยนค่า `sameSite: "lax"` ของ cookie (เหตุผลยังจริงกับ redirect กลับจากหน้า 3-D Secure/`return_url` ของ Stripe — แก้แค่ตัวอย่างใน comment) ·
+ข้อ review #984 "spinner ในปุ่ม 'ลบ' แบบมีข้อความยังมี role=status" — **ตรวจแล้วแก้ใน #984 แล้ว** (`delete-button/index.tsx:60` และ `edit-address-modal.tsx:219` มี `aria-hidden="true"`;
+static/e2e AC-487 (b) ล็อกไว้ — `docs/evidence/r65/SFUI-N1-tests.txt:43-54`) ไม่ตั้ง task · `aria-busy` ของปุ่มลบ (owner ยังไม่ตัดสิน)
+
+### What Medusa already gives us / Data model / Workflows / API routes
+none
+
+### Business rules (r66 — spec 09)
+117. (SFUI-N3) ไม่มีคำ `ideal`/`bancontact` (ไม่สนตัวพิมพ์, ขอบคำ `\b`) ในไฟล์ใดใต้ `apps/storefront/src/` — `BRANDS` ของ `user-messages-thai.test.ts` เหลือ `["PayPal"]`
+     (ยังมีใน `paymentInfoMap` — กฎ 116); comment ใน `cookies.ts` ยกตัวอย่างเป็นทาง redirect ที่ร้านใช้จริง (เช่น 3-D Secure/`return_url` ของ Stripe) หรือไม่ยกตัวอย่าง; guard AC-490 ขยายจาก `lib/constants.tsx`
+     เป็นทุกไฟล์ `.ts`/`.tsx` ใต้ `src/` (ยกเว้นไม่มี)
+
+### Acceptance criteria (r66 — spec 09)
+- AC-497 (SFUI-N3, กฎ 117) static ใน `e2e/sfui-n2-dead-code.unit.spec.ts` (เพิ่ม test): อ่านทุก `src/**/*.{ts,tsx}` → ไม่มีบรรทัดที่ตรง `/\b(ideal|bancontact)\b/i`
+  (**ล้มบน develop** ที่ `user-messages-thai.test.ts:24`, `lib/data/cookies.ts:74`) + self-check: fixture string `"// (iDEAL, Bancontact)"` ถูกจับ, `"ideally"` ไม่ถูกจับ;
+  unit Vitest `src/user-messages-thai.test.ts` ผ่านด้วย `BRANDS = ["PayPal"]`; test เดิมของ AC-490 ผ่าน
+
+### Test plan (r66 — spec 09)
+static (`test:e2e:unit`) + unit Vitest: AC-497
+
+### Tasks (r66 — spec 09)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| SFUI-N3 | ลบคำ iDeal/Bancontact ที่ค้างใน test/comment + guard ทั้ง `src/` (กฎ 117) | `src/user-messages-thai.test.ts`, `src/lib/data/cookies.ts` (comment), `e2e/sfui-n2-dead-code.unit.spec.ts` | ~5 + ~20 test | AC-497 | PR เอกสาร r66 | — |
+
+∥ ทุก task r66 (ไม่มีไฟล์ร่วม) · feature มีสองจุดเดียวกัน (ไม่มีจุดใหม่ — grep บน `feature/xendit-payout` `0685d587`) → PR sync develop → feature หลัง SFUI-N3 ไม่ต้องมี task ฝั่ง feature ·
+evidence `docs/evidence/r66/SFUI-N3-tests.txt`
+
+### Open questions (r66 — spec 09)
 none
 
 ## Open questions
