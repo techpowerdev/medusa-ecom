@@ -1,6 +1,7 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-23 (ปิด follow-up r65 บน develop: 9 task ☑ — PAY-N2 #975, SFUI-N2 #976 (train #977), OPS-N3 #978, PAY-N1 #979, CORE-N1 #981, CORE-N2 #983, CORE-N3 #985 (train #987),
+อัปเดตล่าสุด: 2026-12-23 (follow-up r66 บน develop: 6 task CORE-N5..N7, PAY-N3, SFUI-N3, OPS-N4 — AC-492–498; ไม่มีคำถามค้าง · แก้ถ้อยคำ AC-484 (`.or().first()`) + U+200B ดิบ 3 จุดใน spec 09) ·
+2026-12-23 (ปิด follow-up r65 บน develop: 9 task ☑ — PAY-N2 #975, SFUI-N2 #976 (train #977), OPS-N3 #978, PAY-N1 #979, CORE-N1 #981, CORE-N2 #983, CORE-N3 #985 (train #987),
 SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิดรอบ; GB-N9 #960; ถ้อยคำ AC-482/AC-484 ตรงกับ test จริง — ยังไม่ release) ·
 2026-12-22 (follow-up r65 บน develop: คัด backlog → 9 task OPS-N3, CORE-N1..N4, PAY-N1/N2, SFUI-N1/N2 — AC-480–491; Q-R65-1 = ข) ·
 2026-12-22 (follow-up r64 บน develop: GB-N9 — AC-470–471; XP-N30..N32c อยู่บน `feature/xendit-payout`) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
@@ -14,7 +15,7 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986) เข้า release ถัดไปด้วย
-- **รอบปัจจุบัน**: ไม่มี — follow-up r65 บน develop ปิด 2026-12-23 (9 task ☑ #975–#986 — หัวข้อ "follow-up r65"; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: follow-up r66 บน develop (6 task ☐ — หัวข้อ "follow-up r66") · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -144,6 +145,27 @@ evidence `docs/evidence/r65/<TASK>/`
 - branch: `feat/<TASK>-<slug>` จาก `develop` (เช่น `feat/OPS-N3-unroute-fixture`, `feat/PAY-N1-skip-flash-completing`) · PAY-N1/N2 อยู่ใน closure `refund_email` → CI รัน pay-19
 - ไฟล์ใกล้กัน: SFUI-N2 แก้ `lib/constants.tsx` ที่ CORE-N2 อ่าน (CORE-N2 ห้ามแก้) · SFUI-N1 แตะ className ของ Spinner ใน `modules/line/*` (ไม่เปลี่ยนพฤติกรรม LINE) ·
   `e2e/support/admin.ts` (OPS-N3 บรรทัดเดียว) — ถ้า `feature/xendit-payout` แตะ ตัวที่ merge ทีหลัง sync · OPS-N3 แก้ `support/evoucher.ts:129` (`JSON.stringify(done)` ของ complete cart — มีอีเมล)
+
+## follow-up r66 (develop — owner 2026-12-23 "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม")
+
+ที่มา: review/qa ของ r65 (#975–#986) ที่ตรวจบน develop `144b2d6e` แล้วยังจริง · AC-520 ขึ้นไปสงวนให้ฝั่ง feature · Depends ทุกตัว = PR เอกสาร r66 ·
+ทำขนานได้ทั้ง 6 (∥ — ไม่มีไฟล์ร่วม) · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r66/<TASK>/`
+
+| Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|
+| OPS-N4 | 07 | guard body-ใน-expect แบบ AST + `support/medusa.ts:235` ไม่ stringify complete cart | `e2e/sec-2-*.unit.spec.ts`, `e2e/support/medusa.ts` | AC-498 | — | ☐ |
+| PAY-N3 | 06 | (test-only) PAY-N2 เคส refunded พิสูจน์กิ่ง `stopRefunded` + PAY-N1 (ฉ) cart อื่นยังถูกด่าน flash | `pay-n2-promptpay-poll-race.test.tsx`, `pay-38-inventory-availability.spec.ts` | AC-496 | — | ☐ |
+| SFUI-N3 | 09 | ลบคำ iDeal/Bancontact ที่ค้าง (test/comment) + guard ทั้ง `src/` | `user-messages-thai.test.ts`, `lib/data/cookies.ts` | AC-497 | — | ☐ |
+| CORE-N7 | 01 | `?page=` ที่ไม่ใช่จำนวนเต็มบวก → redirect URL ไม่มี `page` (orders/vouchers) | `lib/util/pagination.ts`, หน้า orders/vouchers | AC-495 | — | ☐ |
+| CORE-N6 | 01 | `sign-in-again-link` สูง ≥ 24px + เลิก warning exhaustive-deps + unit ทาง renew 401 | `cart/components/item`, `checkout/components/payment` | AC-493–494 | ✓ | ☐ |
+| CORE-N5 | 01 | login/สมัครสำเร็จ dashboard เริ่มบนสุดตั้งแต่ frame แรก (hook `useLayoutEffect` ร่วม; เริ่มด้วย e2e red) | `account/components/{login,register}`, `lib/hooks` | AC-492 | ✓ | ☐ |
+
+- **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r66 → OPS-N4 (guard ใน `lint-typecheck`) → PAY-N3 → SFUI-N3 → CORE-N7 → CORE-N6 → CORE-N5
+  (e2e auth regression กว้างสุด — อาจปิดโดยไม่มีโค้ดถ้า e2e ผ่านบน develop) · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)
+- × feature: OPS-N4 guard อ่าน `support/*.ts` ของ feature เมื่อ sync (grep ไม่พบ offender ใหม่) · PAY-N3 ชนไฟล์ `pay-38-inventory-availability.spec.ts` (helper http-error บน feature — เก็บทั้งสองฝั่ง) ·
+  SFUI-N3 ครอบสองจุดเดียวกันบน feature (ไม่ต้องมี task ฝั่ง feature) · PAY-N3 อยู่ใน closure `refund_email` → CI รัน pay-19
+- ตัดทิ้ง (ตรวจแล้ว): spinner ปุ่ม "ลบ" แบบมีข้อความ (แก้แล้วใน #984 — `aria-hidden` ทั้งสองจุด) · ชื่อหน้าปัจจุบัน pagination orders vs vouchers (accessible name = "หน้า 2" ทั้งคู่ — `aria-label` ทับข้อความ) ·
+  `aria-busy` ปุ่มลบ (owner ยังไม่ตัดสิน — ไม่รวม)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
@@ -521,6 +543,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
+- r66: ไม่มีคำถามฝั่ง develop (Q-R66-1 เรื่อง guard e2e ที่พึ่งข้อมูลของ spec อื่น อยู่ใน spec 12 บน `feature/xendit-payout` — ไม่ block task ใด)
 - r65: ไม่มีคำถามค้าง · ~~Q-R65-1~~ = **ข** (owner 2026-12-22): 401 จาก `initiatePaymentSession`/`updateLineItem` คงข้อความ "กรุณาเข้าสู่ระบบอีกครั้ง"
   แล้วเพิ่มลิงก์ "เข้าสู่ระบบ" ใต้ข้อความ (กลับหน้าเดิมผ่าน `return_to`) → **CORE-N4** (spec 01 กฎข้อ 185, AC-491)
 - ไม่มีคำถามค้างของรอบ 60–62 (ณ 2026-12-15) — งานของ owner: ตั้งค่า LINE console + smoke test LINE จริง แล้วสั่ง release v0.9.0 (รอบ 60–62)
