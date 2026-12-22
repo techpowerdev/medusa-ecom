@@ -1,6 +1,14 @@
+import fs from "fs"
+import path from "path"
 import { Writable } from "stream"
 import { AFFILIATE_MODULE } from "../../../../modules/affiliate"
-import { WHT_EXPORT_BATCH, WhtExportPayout } from "../../../../modules/affiliate/utils/wht-export"
+import {
+  WHT_EXPORT_BATCH,
+  WHT_EXPORT_ORDER,
+  WHT_EXPORT_STREAM_FAILED_LOG,
+  whtExportFilters,
+  WhtExportPayout,
+} from "../../../../modules/affiliate/utils/wht-export"
 import { GET } from "../payouts/wht-export/route"
 
 // AC-458 (XP-N29 — nit review #946): `page()` reject ใน route — ล็อกพฤติกรรมที่มีอยู่
@@ -98,7 +106,9 @@ describe("GET /admin/affiliate/payouts/wht-export — page() reject", () => {
       expect(destroy).toHaveBeenCalledTimes(1)
       expect(res.writableEnded).toBe(false)
       expect(logger.warn).toHaveBeenCalledTimes(1)
-      expect(logger.warn).toHaveBeenCalledWith(`affiliate_wht_export_stream_failed code=${code}`)
+      expect(logger.warn).toHaveBeenCalledWith(`${WHT_EXPORT_STREAM_FAILED_LOG} code=${code}`)
+      // ข้อความ log ที่ออกจริงเท่าเดิม (AC-462)
+      expect(logger.warn.mock.calls[0][0]).toBe(`affiliate_wht_export_stream_failed code=${code}`)
       // log ไม่มีค่าใดจาก wht_payee ของ fixture (PII)
       const text = JSON.stringify([logger.warn.mock.calls, logger.error.mock.calls, logger.info.mock.calls])
       for (const value of Object.values(PAYEE)) {
@@ -106,4 +116,45 @@ describe("GET /admin/affiliate/payouts/wht-export — page() reject", () => {
       }
     }
   )
+})
+
+// AC-461 (XP-N31): route ส่ง filter/order ค่าเดียวกับที่ integration AC-454 ใช้สร้าง EXPLAIN
+describe("GET /admin/affiliate/payouts/wht-export — filter/order (AC-461)", () => {
+  it("listAffiliatePayouts ได้ whtExportFilters(paid_from, paid_to) และ WHT_EXPORT_ORDER", async () => {
+    const list = jest.fn().mockResolvedValue([payout(1)])
+    const { res } = fakeResponse()
+    const { req } = request(list)
+
+    await GET(req, res as any)
+    expect(list).toHaveBeenCalledTimes(1)
+    const [filters, config] = list.mock.calls[0]
+    expect(filters).toEqual(whtExportFilters(req.validatedQuery.paid_from, req.validatedQuery.paid_to))
+    expect(config.order).toBe(WHT_EXPORT_ORDER)
+    expect(config).toMatchObject({ skip: 0, take: WHT_EXPORT_BATCH })
+  })
+})
+
+// AC-462 (XP-N31): ชื่อ log อยู่ที่ค่าคงที่ที่เดียว
+describe("WHT_EXPORT_STREAM_FAILED_LOG (AC-462)", () => {
+  const SRC = path.resolve(__dirname, "../../../..")
+  const tsFiles = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+      const full = path.join(dir, d.name)
+      if (d.isDirectory()) {
+        return d.name === "__tests__" || d.name === "node_modules" ? [] : tsFiles(full)
+      }
+      return /\.ts$/.test(d.name) ? [full] : []
+    })
+
+  it("ค่าคงที่ = affiliate_wht_export_stream_failed", () => {
+    expect(WHT_EXPORT_STREAM_FAILED_LOG).toBe("affiliate_wht_export_stream_failed")
+  })
+
+  it("string ปรากฏใน src/**/*.ts (ไม่นับ __tests__) ครั้งเดียว — ที่ wht-export.ts", () => {
+    const hits = tsFiles(SRC).flatMap((file) => {
+      const count = fs.readFileSync(file, "utf8").split("affiliate_wht_export_stream_failed").length - 1
+      return Array.from({ length: count }, () => path.relative(SRC, file))
+    })
+    expect(hits).toEqual([path.join("modules", "affiliate", "utils", "wht-export.ts")])
+  })
 })

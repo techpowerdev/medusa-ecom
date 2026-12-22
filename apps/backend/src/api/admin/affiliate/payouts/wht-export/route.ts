@@ -5,7 +5,10 @@ import AffiliateModuleService from "../../../../../modules/affiliate/service"
 import {
   streamWhtExport,
   WHT_EXPORT_BATCH,
+  WHT_EXPORT_ORDER,
+  WHT_EXPORT_STREAM_FAILED_LOG,
   whtExportFilename,
+  whtExportFilters,
   WhtExportPayout,
 } from "../../../../../modules/affiliate/utils/wht-export"
 import { AdminWhtExportParams } from "../../validators"
@@ -38,8 +41,8 @@ export async function GET(req: AuthenticatedMedusaRequest<unknown, AdminWhtExpor
   const service: AffiliateModuleService = req.scope.resolve(AFFILIATE_MODULE)
   const page = (skip: number) =>
     service.listAffiliatePayouts(
-      { status: "paid", paid_at: { $gte: paid_from, $lt: paid_to } },
-      { select: SELECT, order: { paid_at: "ASC", id: "ASC" }, skip, take: WHT_EXPORT_BATCH }
+      whtExportFilters(paid_from, paid_to),
+      { select: SELECT, order: WHT_EXPORT_ORDER, skip, take: WHT_EXPORT_BATCH }
     ) as unknown as Promise<WhtExportPayout[]>
 
   // ชุดแรกก่อนตั้ง header — DB ล้มตอนเริ่มยังตอบ error เป็น JSON ได้
@@ -60,6 +63,6 @@ export async function GET(req: AuthenticatedMedusaRequest<unknown, AdminWhtExpor
     const code = (e as { code?: unknown } | undefined)?.code
     req.scope
       .resolve(ContainerRegistrationKeys.LOGGER)
-      .warn(`affiliate_wht_export_stream_failed code=${typeof code === "string" ? code : "unknown"}`)
+      .warn(`${WHT_EXPORT_STREAM_FAILED_LOG} code=${typeof code === "string" ? code : "unknown"}`)
   }
 }
