@@ -153,6 +153,72 @@ for (const viewport of [
   })
 }
 
+/** ค้าง server action ตัวถัดไปไว้จนเรียก release (ตอบ 500 — line ไม่ถูกลบ) เพื่อตรวจปุ่มระหว่างลบ */
+async function holdNextServerAction(page: Page) {
+  let release!: () => void
+  const released = new Promise<void>((resolve) => (release = resolve))
+  let held = 0
+  await page.route("**/*", async (route) => {
+    const req = route.request()
+    if (held === 0 && req.method() === "POST" && req.headers()["next-action"] !== undefined) {
+      held++
+      await released
+      await route.fulfill({ status: 500, contentType: "text/plain", body: "Internal Server Error" })
+      return
+    }
+    await route.fallback()
+  })
+  return { held: () => held, release }
+}
+
+// qa #984 D1/D2 (spec 09 กฎ 115b–c, AC-487 (b), AC-488 (b)): ปุ่ม "ลบ" ใน cart dropdown มีชื่อสินค้า (ข้อความที่มองเห็นเป็นต้นวลี — WCAG 2.5.3)
+// และระหว่างลบ spinner aria-hidden: ชื่อปุ่มไม่มี "กำลังโหลด" และไม่มี status ในปุ่ม
+test("AC-488 (b) / AC-487 (b): cart-item-remove-button ใน dropdown มีชื่อสินค้า และระหว่างลบไม่อ่าน กำลังโหลด ซ้อน", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+  evidence,
+}) => {
+  const { headers, cartId } = await customerWithTwoLines(request, context, baseURL!)
+  const items: { product_title: string }[] = (await (await request.get(`${BACKEND_URL}/store/carts/${cartId}`, { headers })).json()).cart.items
+  const titles = items.map((i) => i.product_title)
+  await page.goto(`/${CC}`)
+  await expect.poll(async () => (await page.getByTestId("nav-cart-link").textContent()) ?? "").toContain("(2)")
+  const dropdown = await openDropdown(page)
+  const first = dropdown.getByTestId("cart-item").first()
+  const button = first.getByTestId("cart-item-remove-button")
+
+  await step("ชื่อปุ่มมี product_title และขึ้นต้นด้วยข้อความที่มองเห็น", async () => {
+    for (const item of await dropdown.getByTestId("cart-item").all()) {
+      const b = item.getByTestId("cart-item-remove-button")
+      const visible = ((await b.textContent()) ?? "").trim()
+      const label = (await b.getAttribute("aria-label")) ?? ""
+      expect(visible).toBe("ลบ")
+      expect(titles.some((t) => label === `ลบ ${t} ออกจากตะกร้า`), `aria-label มี product_title (${label})`).toBe(true)
+      expect(label.startsWith(visible), "label in name").toBe(true)
+      await expect(b).toHaveAccessibleName(label)
+    }
+  })
+
+  await step("ระหว่างลบ: spinner aria-hidden ชื่อปุ่มเดิม ไม่มี status ในปุ่ม", async () => {
+    const label = (await button.getAttribute("aria-label")) ?? ""
+    const action = await holdNextServerAction(page)
+    await button.click()
+    await expect.poll(action.held).toBe(1)
+    const spinner = first.getByTestId("cart-item-remove-spinner")
+    await expect(spinner).toBeVisible()
+    await expect(spinner).toHaveAttribute("aria-hidden", "true")
+    await expect(button).toBeDisabled()
+    await expect(button).toHaveAccessibleName(label)
+    await expect(button.getByRole("status")).toHaveCount(0)
+    await evidence("06-dropdown-remove-pending")
+    action.release()
+    await expect(first.getByTestId("cart-item-remove-error")).toBeVisible({ timeout: 5000 })
+  })
+})
+
 test("AC-100: ลบใน cart dropdown แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่", async ({
   page,
   context,

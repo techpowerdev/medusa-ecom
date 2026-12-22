@@ -360,6 +360,54 @@ test.describe("AC-487 (SFUI-N1, กฎ 115b): ทุก <Spinner> นอก ui/ 
   })
 })
 
+/** element ปุ่ม: `<button>` หรือ component ชื่อลงท้าย `Button` (เช่น `Button`, `ShadcnButton`) */
+const BUTTON_TAG = /(^button$|Button$)/
+
+/**
+ * qa #984 D2 (กฎ 115b): `<Spinner` ที่อยู่ใต้ปุ่มใน JSX (ปุ่มมีชื่อจากข้อความหรือ aria-label) ต้อง `aria-hidden="true"`
+ * — spinner ที่สร้างเป็นตัวแปรแล้วใส่ในปุ่ม (เช่น `icon` ของ DeleteButton) static นี้มองไม่เห็น ตรวจด้วย unit ของ component นั้น
+ */
+function spinnersInButtonNotHidden(file: string, sf: ts.SourceFile): string[] {
+  const names = spinnerNames(sf)
+  const insideButton = (node: ts.Node) => {
+    for (let p = node.parent; p; p = p.parent) {
+      if (ts.isJsxElement(p) && BUTTON_TAG.test(p.openingElement.tagName.getText())) return true
+    }
+    return false
+  }
+  return jsxElements(sf)
+    .filter((el) => names.includes(el.tagName.getText()) && insideButton(el))
+    .filter(
+      (el) =>
+        !el.attributes.properties.some(
+          (a) => ts.isJsxAttribute(a) && a.name.getText() === "aria-hidden" && !!a.initializer && literals(a.initializer).includes("true")
+        )
+    )
+    .map((el) => location(file, el))
+}
+
+test.describe("AC-487 (b) (SFUI-N1, กฎ 115b): <Spinner> ในปุ่ม aria-hidden", () => {
+  const fixture = (attrs: string) =>
+    ts.createSourceFile(
+      "fixture.tsx",
+      `import { Spinner } from "@/components/ui/spinner"\nexport const A = () => (\n<Button>\n{x ? <Spinner aria-label="กำลังโหลด"${attrs} /> : null}\nลบ\n</Button>\n)\nexport const B = () => <p><Spinner aria-label="กำลังโหลด" />กำลังโหลด</p>`,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX
+    )
+
+  test("self-check: spinner ในปุ่มที่ไม่มี aria-hidden ถูกจับ, มี aria-hidden ผ่าน, spinner นอกปุ่มไม่ถูกจับ", () => {
+    expect(spinnersInButtonNotHidden("fixture.tsx", fixture(""))).toEqual(["fixture.tsx:4"])
+    expect(spinnersInButtonNotHidden("fixture.tsx", fixture(' aria-hidden="true"'))).toEqual([])
+  })
+
+  test("src/**/*.tsx (ไม่ใช่ ui/ และ test)", () => {
+    const offenders: string[] = []
+    for (const file of ownSources().filter((f) => f.endsWith(".tsx"))) offenders.push(...spinnersInButtonNotHidden(file, parse(file)))
+    expect(offenders, 'เติม aria-hidden="true"').toEqual([])
+  })
+})
+
 test.describe("AC-489 (SFUI-N1, กฎ 115d): autoComplete ของที่อยู่", () => {
   test('ไม่มี "locality" (ไม่ใช่ token ของ HTML autocomplete — city ใช้ address-level2) ใน src/**/*.tsx', () => {
     const offenders: string[] = []

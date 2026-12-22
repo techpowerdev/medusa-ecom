@@ -215,7 +215,8 @@ const EditAddress: React.FC<EditAddressProps> = ({
             </Button>
           </DialogTrigger>
           <Button variant="ghost" onClick={removeAddress} data-testid="address-delete-button">
-            {removing ? <Spinner aria-label="กำลังโหลด" className="motion-reduce:animate-none" /> : <Trash2 />}
+            {/* SFUI-N1 (กฎ 115b — qa #984 D2): spinner ในปุ่มที่มีข้อความ aria-hidden — ชื่อปุ่ม = "ลบ" */}
+            {removing ? <Spinner aria-label="กำลังโหลด" aria-hidden="true" className="motion-reduce:animate-none" /> : <Trash2 />}
             ลบ
           </Button>
         </div>

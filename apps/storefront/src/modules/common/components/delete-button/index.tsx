@@ -51,9 +51,13 @@ const DeleteButton = ({
     }
   }
 
+  // SFUI-N1 (กฎ 115c — qa #984 D1): ชื่อปุ่มมีชื่อสินค้าทั้งแบบไอคอนและแบบมีข้อความ — แบบมีข้อความ ("ลบ") ข้อความที่มองเห็นเป็นต้นวลี (WCAG 2.5.3)
+  const label = itemTitle ? `ลบ ${itemTitle} ออกจากตะกร้า` : undefined
+
   const icon = isDeleting ? (
     // SFUI-26j (กฎ 105): Spinner ของ shadcn (size-4 = ขนาดเดิมที่ปุ่มกำหนดให้ svg)
-    <Spinner aria-label="กำลังโหลด" className="motion-reduce:animate-none" data-testid="cart-item-remove-spinner" />
+    // SFUI-N1 (กฎ 115b — qa #984 D2): อยู่ในปุ่มที่มีชื่อแล้ว (ข้อความ/aria-label) → aria-hidden ไม่อ่าน "กำลังโหลด" ซ้อน
+    <Spinner aria-label="กำลังโหลด" aria-hidden="true" className="motion-reduce:animate-none" data-testid="cart-item-remove-spinner" />
   ) : (
     <Trash2 />
   )
@@ -67,7 +71,7 @@ const DeleteButton = ({
     >
       {/* SFUI-19b (spec 09 กฎ 60, inventory 18): ghost; ไม่มีข้อความ → size="icon" + aria-label ไทย */}
       {children ? (
-        <Button variant="ghost" onClick={() => handleDelete(id)} disabled={isDeleting} data-testid={dataTestId}>
+        <Button variant="ghost" aria-label={label} onClick={() => handleDelete(id)} disabled={isDeleting} data-testid={dataTestId}>
           {icon}
           <span>{children}</span>
         </Button>
@@ -75,7 +79,7 @@ const DeleteButton = ({
         <Button
           variant="ghost"
           size="icon"
-          aria-label={itemTitle ? `ลบ ${itemTitle} ออกจากตะกร้า` : "ลบสินค้าออกจากตะกร้า"}
+          aria-label={label ?? "ลบสินค้าออกจากตะกร้า"}
           onClick={() => handleDelete(id)}
           disabled={isDeleting}
           data-testid={dataTestId}

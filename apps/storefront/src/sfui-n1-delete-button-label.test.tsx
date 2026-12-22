@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import DeleteButton from "@modules/common/components/delete-button"
 
 // SFUI-N1 (spec 09 กฎ 115c, AC-488): ปุ่มลบแบบไม่มีข้อความ (size="icon") มีชื่อสินค้าใน aria-label — render DeleteButton ของจริง
-vi.mock("@lib/data/cart", () => ({ deleteLineItem: vi.fn() }))
+// ระหว่างลบ: action ค้างไว้ (ไม่ resolve) เพื่อตรวจ spinner ในปุ่ม
+vi.mock("@lib/data/cart", () => ({ deleteLineItem: vi.fn(() => new Promise(() => {})) }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let container: HTMLDivElement
@@ -39,13 +40,44 @@ describe("AC-488 (SFUI-N1, กฎ 115c): aria-label ของ DeleteButton", () 
     expect(el.getAttribute("aria-label")).toBe("ลบสินค้าออกจากตะกร้า")
   })
 
-  it("มีข้อความ (children) → ชื่อปุ่มมาจากข้อความ ไม่มี aria-label (หน้าตาเดิม)", () => {
+  // qa #984 D1 (กฎ 115c): ปุ่มแบบมีข้อความ (cart dropdown "ลบ") มีชื่อสินค้าด้วย — ข้อความที่มองเห็นเป็นต้นวลีของชื่อ (WCAG 2.5.3 label in name)
+  it('AC-488 (b): มีข้อความ "ลบ" + itemTitle → aria-label "ลบ เสื้อยืด ออกจากตะกร้า" ขึ้นต้นด้วยข้อความที่มองเห็น', () => {
     const el = button(
       <DeleteButton id="item_1" itemTitle="เสื้อยืด" data-testid="product-delete-button">
+        ลบ
+      </DeleteButton>
+    )
+    expect(el.textContent).toBe("ลบ")
+    const label = el.getAttribute("aria-label")!
+    expect(label).toBe("ลบ เสื้อยืด ออกจากตะกร้า")
+    expect(label.startsWith(el.textContent!)).toBe(true)
+  })
+
+  it("มีข้อความแต่ไม่ส่ง itemTitle → ไม่มี aria-label (ชื่อมาจากข้อความ — หน้าตาเดิม)", () => {
+    const el = button(
+      <DeleteButton id="item_1" data-testid="product-delete-button">
         ลบ
       </DeleteButton>
     )
     expect(el.hasAttribute("aria-label")).toBe(false)
     expect(el.textContent).toBe("ลบ")
   })
+})
+
+// qa #984 D2 (กฎ 115b): ระหว่างลบ spinner ในปุ่ม (มีข้อความหรือ aria-label) เป็น aria-hidden — ไม่อ่าน "กำลังโหลด" ซ้อนและไม่มี status ใน tree
+describe("AC-487 (b) (SFUI-N1, กฎ 115b): spinner ระหว่างลบใน DeleteButton", () => {
+  for (const [name, ui] of [
+    ["มีข้อความ", <DeleteButton key="t" id="item_1" itemTitle="เสื้อยืด" data-testid="product-delete-button">ลบ</DeleteButton>],
+    ["ไอคอน", <DeleteButton key="i" id="item_1" itemTitle="เสื้อยืด" data-testid="product-delete-button" />],
+  ] as const) {
+    it(`${name}: กดลบ → spinner aria-hidden="true", ปุ่ม disabled และชื่อปุ่มเดิม`, async () => {
+      const el = button(ui)
+      await act(async () => el.click())
+      const spinner = container.querySelector('[data-testid="cart-item-remove-spinner"]')!
+      expect(spinner).not.toBeNull()
+      expect(spinner.getAttribute("aria-hidden")).toBe("true")
+      expect(el.disabled).toBe(true)
+      expect(el.getAttribute("aria-label")).toBe("ลบ เสื้อยืด ออกจากตะกร้า")
+    })
+  }
 })
