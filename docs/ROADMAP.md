@@ -1,6 +1,7 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-22 (follow-up r64 บน develop: GB-N9 — AC-470–471; XP-N30..N32c อยู่บน `feature/xendit-payout`) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-22 (follow-up r65 บน develop: คัด backlog → 9 task OPS-N3, CORE-N1..N4, PAY-N1/N2, SFUI-N1/N2 — AC-480–491; Q-R65-1 = ข) ·
+2026-12-22 (follow-up r64 บน develop: GB-N9 — AC-470–471; XP-N30..N32c อยู่บน `feature/xendit-payout`) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -11,7 +12,7 @@
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live**
-- **รอบปัจจุบัน**: ไม่มี — รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: follow-up r65 บน develop (9 task ☐ — หัวข้อ "follow-up r65") · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -113,12 +114,59 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | GB-N8 | วันที่ใน body ของ `POST /admin/group-buy/campaigns` รับเฉพาะ ISO มี offset (`starts_at` ยังรับ `null`) → ค่าอื่น 400 — spec 04 กฎข้อ 61, AC-406 | — | — | ☑ |
 | GB-N9 | (r64) refine ช่วงวันที่ของแคมเปญเทียบเมื่อเป็น `Date` ทั้งคู่ + ล็อก refine กฎ 46 เมื่อ `application_method` ผิด — spec 04 กฎข้อ 62, AC-470–471 | — | — | ☑ |
 
+## follow-up r65 (develop — owner 2026-12-22 "ทำทั้งหมดเลย และแบ่ง branch และลำดับการเข้า develop ให้ดี")
+
+ที่มา: backlog เก่าที่ตรวจกับโค้ดบน develop `f353ac08` แล้วยังจริง (ผลคัดทุกข้อ: หัวข้อ "ผลคัด backlog r65" ด้านล่าง) · AC-472–479 สงวนให้ planner ฝั่ง feature ·
+Depends ทุกตัว = PR เอกสาร r65 · ทำขนานได้ทั้ง 9 (∥) — ไฟล์ร่วมเดียว `cart/components/item/index.tsx` (SFUI-N1 `:157`/`:195` Spinner × CORE-N4 `:36-44`/`:198` — ติดกัน ตัวที่ merge ทีหลัง sync เก็บทั้งสองฝั่ง) ·
+evidence `docs/evidence/r65/<TASK>/`
+
+| Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|
+| OPS-N3 | 07 | e2e: fixture `page` ถอด route ตอนจบ test + body ใน expect ของ support เฉพาะตอนล้ม + guard | `e2e/support/{fixtures,medusa,group-buy,admin,evoucher}.ts` | AC-480–481 | — | ☐ |
+| PAY-N1 | 06 | backend: ตรวจก่อนตัดเงินข้ามด่าน flash เมื่อ cart กำลัง complete + `invalid_data` เฉพาะจาก inventory | `api/store/carts/[id]/inventory-availability/route.ts` | AC-485 | — | ☐ |
+| PAY-N2 | 06 | poll/นับถอยหลังพร้อมเพย์หยุดเมื่อ session หลุดระหว่าง await + tick ก่อน await | `checkout/components/promptpay-payment/index.tsx` | AC-486 | — | ☐ |
+| CORE-N1 | 01 | `?page=` มหาศาลของ orders/vouchers ไม่ 500 (`MAX_PAGE`) | `lib/util/pagination.ts` | AC-482 | ✓ | ☐ |
+| CORE-N2 | 01 | หน้า order "การชำระเงิน" ไม่ตัดชื่อวิธีชำระกลางคำ (320/390) | `order/components/payment-details` | AC-483 | ✓ | ☐ |
+| CORE-N3 | 01 | สมัครสำเร็จแล้ว dashboard เริ่มบนสุด (เริ่มด้วย e2e red — ผ่านบน develop = ปิด) | `account/components/register` | AC-484 | ✓ | ☐ |
+| SFUI-N1 | 09 | a11y: spinner ในปุ่มไม่อ่านซ้ำ + `motion-reduce`, ชื่อสินค้าในปุ่มลบ, `autoComplete` ที่อยู่ | `components/button.tsx`, `delete-button`, ฟอร์มที่อยู่ | AC-487–489 | ✓ | ☐ |
+| SFUI-N2 | 09 | ลบ icon/keyframe/provider ideal+bancontact ที่ไม่มีผู้ใช้ | `lib/constants.tsx`, `globals.css`, `common/icons/*` | AC-490 | — | ☐ |
+| CORE-N4 | 01 | 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" กลับหน้าเดิม (Q-R65-1 = ข) | `cart/components/item`, `checkout/components/payment` (ใช้ `AccountLink` เดิมของ CORE-103) | AC-491 | ✓ | ☐ |
+
+- **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r65 → OPS-N3 (แตะ fixture ที่ทุก e2e ใช้ — ลด flaky ให้ตัวถัดไป) → PAY-N1 → PAY-N2 →
+  CORE-N1 → CORE-N2 → SFUI-N2 → SFUI-N1 (แตะ cart/ฟอร์มที่อยู่ — e2e regression กว้างสุด) → CORE-N4 (sync หลัง SFUI-N1 — `cart/components/item`) → CORE-N3 (อาจปิดโดยไม่มีโค้ด) · รวม train ได้ตามกติกาเดิม
+- **SFUI-N1 × feature** (session หลักตัดสิน 2026-12-22): static AC-487 ("ทุก `<Spinner` มี `motion-reduce:animate-none`") จะครอบ Spinner 2 จุดบน `feature/xendit-payout`
+  (`modules/affiliate/components/payee-documents/register-upload.tsx:68` ในปุ่ม, `payee-fields/payee-address-fields.tsx:116`) → task ฝั่ง feature **XP-N37** (planner ฝั่ง feature ตั้ง) เติม class + `aria-hidden` ตัวในปุ่ม ·
+  **PR sync develop→feature ที่ตามหลัง SFUI-N1 merge ต้องมี XP-N37 merge บน feature แล้ว** (ไม่งั้น sync แดง) — SFUI-N1 ไม่ต้องรอ XP-N37 และไม่แตะไฟล์ KYC/payee
+- ชนไฟล์กับ feature (แบบ GB-N9 — merge ได้ ตอนรวมเก็บทั้งสองฝั่ง): PAY-N1 × `integration-tests/http/pay-38-inventory-availability.spec.ts` (feature ติดตั้ง helper http-error — test ใหม่อ่านแค่ `e.response.status`/`data`) ·
+  SFUI-N1 × `e2e/sfui-26-forms.unit.spec.ts` (feature เพิ่ม `FORM_FILES`)
+- branch: `feat/<TASK>-<slug>` จาก `develop` (เช่น `feat/OPS-N3-unroute-fixture`, `feat/PAY-N1-skip-flash-completing`) · PAY-N1/N2 อยู่ใน closure `refund_email` → CI รัน pay-19
+- ไฟล์ใกล้กัน: SFUI-N2 แก้ `lib/constants.tsx` ที่ CORE-N2 อ่าน (CORE-N2 ห้ามแก้) · SFUI-N1 แตะ className ของ Spinner ใน `modules/line/*` (ไม่เปลี่ยนพฤติกรรม LINE) ·
+  `e2e/support/admin.ts` (OPS-N3 บรรทัดเดียว) — ถ้า `feature/xendit-payout` แตะ ตัวที่ merge ทีหลัง sync · OPS-N3 แก้ `support/evoucher.ts:129` (`JSON.stringify(done)` ของ complete cart — มีอีเมล)
+
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
 ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55"/"รอบ 56"/"รอบ 57"/"รอบ 58"/"รอบ 59"/"รอบ 60"/"รอบ 61"/"รอบ 62" และ
 `docs/evidence/{r51,r52,r54,r55,r56,storefront-forms-r57,r58,r59,line-login,flash-sale,affiliate,core,payments,group-buying,medusa-upgrade}/<TASK>/` ·
 บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01), รอบ 55, รอบ 56, รอบ 57 (2026-12-02), รอบ 58 (2026-12-08), รอบ 59 (2026-12-09),
 รอบ 60 (2026-12-13), รอบ 61 (2026-12-14) และรอบ 62 (2026-12-15) ไม่มีโค้ดใน PR ปิดรอบ
+
+**ผลคัด backlog r65 (2026-12-22, ตรวจบน develop `f353ac08`)** — ข้ออื่นในหัวข้อด้านล่างที่ไม่ถูกระบุที่นี่ยังค้างตามเดิม:
+- → task r65: route Playwright ค้าง (`promptpay-race.ts`, `search-mock.ts`, `mockPlaceOrder`, pay-11 disposed) + `ok()` ของ `support/group-buy.ts` + guard 30d4 ครอบแค่ `PAY19_CHAIN` → **OPS-N3** ·
+  PAY-38a2 preview นับซ้ำ/ลำดับ lock (review #796) → **PAY-N1** · PromptPay `finish()` หลัง 401 / `expire()` หลัง `sessionLost` (review #715) + tick หลัง await (review #798) → **PAY-N2** ·
+  `?page=` > `MAX_SAFE_INTEGER` (#781) → **CORE-N1** · "ชำระเงินแบบแมน / นวล" ที่ 390 (CORE-107) → **CORE-N2** · scrollY ค้างหลังสมัครที่ 375 (qa #785) → **CORE-N3** ·
+  spinner อ่านซ้ำ/`motion-reduce` (qa #736), `aria-label` `DeleteButton`, `autoComplete` city (`locality` ไม่ใช่ token) → **SFUI-N1** ·
+  `common/icons/{eye,eye-off}`, keyframe เก่า, `pp_stripe-ideal/bancontact` (review #640) → **SFUI-N2** ·
+  401 จาก `initiatePaymentSession`/`updateLineItem` ไม่มีลิงก์ login (qa #793 — "ปิดรอบ 59") → **CORE-N4** (Q-R65-1 = ข)
+- ✕ ปิด — แก้แล้ว/ไม่เกี่ยวแล้ว: flaky `continueToReview` `scrollIntoViewIfNeeded: Element is not attached` (pay-19/26/27 — `waitUntilHittable` scroll ในรอบ retry, train #789) ·
+  `selection.0.quantity` ไม่มี `aria-describedby` (มีแล้ว — `group-join.test.tsx:200`) · `email-input` ค้าง `aria-invalid` (`reValidateMode: "onChange"` กฎ 100b) ·
+  ป้าย 10px บน PDP จาก `input:not(:placeholder-shown) ~ label` (rule ไม่มีแล้ว) · comment `ops-alert.ts` 2.22.1 + `ops-alert-retry` ครั้งที่ 3 (แก้ใน OPS-47) ·
+  affiliate `scope` merge ทีละ key / `{ all: false, product_ids: [] }` (AF-N4/AF-N5) · U+200B ในที่อยู่ (CORE-63) · `cart-button` force-cache (CORE-97/113)
+- ✕ ปิด — ยังจริงแต่ไม่คุ้ม/ยอมรับ: testid `billing-postcal-code-input` สะกดผิด (ผู้ใช้ไม่เห็น; 9 ไฟล์ + baseline) · `OptionsPicker` ไม่มีผู้ render (spec 01 กฎ 149 อ้าง — คงไว้) ·
+  `percentage_diff` NaN เมื่อ `reference` = 0 (ไม่ render เพราะ `hasReducedPrice` false) · banner "แฟลชเซล ราคาพิเศษ…" ใน `flash-sale/index.tsx:286` (ข้อความต่างจาก constant โดยตั้งใจ) ·
+  body ใน expect ของ `e2e/*.spec.ts` ~85 จุด (ข้อมูลสุ่ม; artifact ผ่าน scanner SEC-2b) · `?page=` ของ categories/collections (พฤติกรรม starter — grid ว่าง ไม่ 500) ·
+  ป้าย `flash-card-sold-out` ล้น ~4px ที่ 320 (ไม่ทับ ไม่ scroll แนวนอน)
+- ทำบน `feature/xendit-payout` (ไม่ตั้งบน develop): `affiliate-tracking.spec.ts:144,146` wrap `api.post` (helper http-error) · nit portal payouts XP-N33 (qa N2–N4, AC-440 หลาย worker) ·
+  spec 12 กฎ 35 วงเล็บ notice · ADM-49 (focus หลัง Mark as paid — หน้า payouts ของ admin) รอหลัง feature merge
 
 **ปิดรอบ 62 (review/qa #836–#839 — ยังไม่มี task, owner ตัดสิน)** — qa ไม่พบ defect ทั้ง 3 task ที่มี UI; ข้อที่แก้ใน PR ปิดรอบ (review #835 nit 1 → Out of scope spec 11) ไม่ลงที่นี่:
 - storefront / log
@@ -471,6 +519,8 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
+- r65: ไม่มีคำถามค้าง · ~~Q-R65-1~~ = **ข** (owner 2026-12-22): 401 จาก `initiatePaymentSession`/`updateLineItem` คงข้อความ "กรุณาเข้าสู่ระบบอีกครั้ง"
+  แล้วเพิ่มลิงก์ "เข้าสู่ระบบ" ใต้ข้อความ (กลับหน้าเดิมผ่าน `return_to`) → **CORE-N4** (spec 01 กฎข้อ 185, AC-491)
 - ไม่มีคำถามค้างของรอบ 60–62 (ณ 2026-12-15) — งานของ owner: ตั้งค่า LINE console + smoke test LINE จริง แล้วสั่ง release v0.9.0 (รอบ 60–62)
   · กลุ่ม C ของ backlog "ปิดรอบ 61" รอหลัง smoke test LINE
 - รอบ 62: ไม่มีคำถาม; ข้อที่ planner ตัดสินแทน (กฎ 25b, 26, 54b) merge ตามนั้น: history หัวข้อ "รอบ 62"
