@@ -1304,12 +1304,12 @@ Out of scope: refine ของกฎข้อ 46 เมื่อ `max_units_per_
     หรือ option `when` ของ zod 4 — ผลเท่ากัน); `starts_at` `null`/ไม่ส่ง → ไม่เทียบ (กฎข้อ 61a เดิม); ข้อความ/path ของ issue ช่วงวันที่คงเดิม
 
 ### Acceptance criteria (GB-N9)
-- ☐ AC-470 (GB-N9 (ก), กฎข้อ 62) unit `src/api/admin/group-buy/__tests__/validators.unit.spec.ts` (เพิ่ม — `safeParse` ตรง, body ฐานจาก fixture เดิมของไฟล์):
+- ☑ AC-470 (GB-N9 (ก), กฎข้อ 62) unit `src/api/admin/group-buy/__tests__/validators.unit.spec.ts` (เพิ่ม — `safeParse` ตรง, body ฐานจาก fixture เดิมของไฟล์):
   `starts_at: "abc"` + `ends_at` ISO ถูก → `success = false`, ทุก issue มี `path[0] = "starts_at"` และไม่มี issue ข้อความ "ends_at must be after starts_at" (**ล้มบน develop**);
   `ends_at: "abc"` + `starts_at` ถูก → issue เฉพาะ `ends_at` ที่เป็น error รูปแบบวันเวลา ไม่มีข้อความช่วงวันที่ (**ล้มบน develop**); `starts_at: null` + `ends_at: "abc"` → issue เฉพาะ `ends_at`;
   กันถอย: ค่าถูกทั้งคู่แต่ `ends_at` ≤ `starts_at` → issue ช่วงวันที่ที่ path `ends_at` ข้อความเดิม; ค่าถูกและเรียงถูก และ `starts_at: null`/ไม่ส่ง → `success = true`;
   AC-406 (integration `group-buy-campaigns.spec.ts`) และ `group-buy-form.unit.spec.ts` ผ่านโดยไม่แก้ค่าที่คาด
-- ☐ AC-471 (GB-N9 (ข), ล็อกพฤติกรรม — เขียวบน develop) unit ไฟล์เดียวกัน: แต่ละ `application_method` = ไม่ส่ง, `null`, `"x"`, `{}`, ต้นแบบถูกแต่ `max_quantity: "2"`
+- ☑ AC-471 (GB-N9 (ข), ล็อกพฤติกรรม — เขียวบน develop) unit ไฟล์เดียวกัน: แต่ละ `application_method` = ไม่ส่ง, `null`, `"x"`, `{}`, ต้นแบบถูกแต่ `max_quantity: "2"`
   (พร้อม `max_units_per_person: 5`) → `safeParse` ไม่ throw, `success = false`, มี issue ที่ `path[0] = "application_method"` และไม่มี issue ข้อความ `MAX_UNITS_MESSAGE`;
   `application_method.target_type: "order"` (refine ลูกล้ม — continue) + `max_quantity: 2` + `max_units_per_person: 5` → ไม่ throw และมีทั้ง issue `target_type` และ `MAX_UNITS_MESSAGE` ที่ `max_units_per_person`
   (ล็อกว่า refine รันกับ object ที่ parse ชนิดผ่านแล้ว); integration `group-buy-campaigns.spec.ts` (เพิ่ม): `POST /admin/group-buy/campaigns` ไม่มี `application_method` และ `application_method: null`
@@ -1325,7 +1325,7 @@ Out of scope: refine ของกฎข้อ 46 เมื่อ `max_units_per_
 ### Tasks (GB-N9)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| GB-N9 | ☐ refine ช่วงวันที่ของ `AdminCreateGroupBuyCampaign` เทียบเฉพาะเมื่อเป็น `Date` ทั้งคู่ (กฎข้อ 62) + unit/integration ล็อก refine กฎข้อ 46 เมื่อ `application_method` ผิด | `src/api/admin/group-buy/validators.ts` (refine บรรทัด 53 + comment), `src/api/admin/group-buy/__tests__/validators.unit.spec.ts`, `integration-tests/http/group-buy-campaigns.spec.ts` | S (~3 LOC + ~90 test) | AC-470, AC-471 | — (base `develop`) | — | `group-buy-campaigns.spec.ts` อยู่ในกลุ่ม XP-N32b บน `feature/xendit-payout` (ติดตั้ง helper แค่ import + `beforeAll`) — ตอน merge feature → develop เก็บทั้งสองฝั่ง |
+| GB-N9 | ☑ — refine ช่วงวันที่ของ `AdminCreateGroupBuyCampaign` เทียบเฉพาะเมื่อเป็น `Date` ทั้งคู่ (กฎข้อ 62) + unit/integration ล็อก refine กฎข้อ 46 เมื่อ `application_method` ผิด | `src/api/admin/group-buy/validators.ts` (refine บรรทัด 53 + comment), `src/api/admin/group-buy/__tests__/validators.unit.spec.ts`, `integration-tests/http/group-buy-campaigns.spec.ts` | S (~3 LOC + ~90 test) | AC-470, AC-471 | — (base `develop`) | — | `group-buy-campaigns.spec.ts` อยู่ในกลุ่ม XP-N32b บน `feature/xendit-payout` (ติดตั้ง helper แค่ import + `beforeAll`) — ตอน merge feature → develop เก็บทั้งสองฝั่ง |
 
 ### Open questions (GB-N9)
 none

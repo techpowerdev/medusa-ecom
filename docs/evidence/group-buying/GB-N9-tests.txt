@@ -1,0 +1,122 @@
+# GB-N9 evidence (spec 04 กฎข้อ 62, AC-470, AC-471) — base origin/develop a8fffd1e
+
+## RED — unit บน develop ก่อนแก้ validators.ts (AC-470 ล้ม 2 กรณีด้วยสาเหตุที่ถูก; AC-471 เขียวอยู่แล้ว = ล็อกพฤติกรรม)
+  ✕ starts_at "abc" + valid ends_at → only starts_at issues, no range issue
+    Expected path[0] ["starts_at","starts_at"] / Received ["starts_at","ends_at"] (issue ปลอม "ends_at must be after starts_at")
+  ✕ ends_at "abc" + valid starts_at → only the ends_at date-time format issue
+    Expected length 1 / Received 2: invalid_format(datetime) ที่ ends_at + custom "ends_at must be after starts_at"
+Tests:       2 failed, 22 passed, 24 total
+
+## GREEN — unit src/api/admin/group-buy/__tests__/validators.unit.spec.ts
+  AdminCreateGroupBuyCampaign — is_tax_inclusive
+    ✓ defaults to true when not sent (18 ms)
+    ✓ keeps an explicit true (12 ms)
+    ✓ keeps an explicit false (1 ms)
+    ✓ rejects a non-boolean ("true") (2 ms)
+    ✓ rejects a non-boolean (1) (1 ms)
+    ✓ rejects a non-boolean (null) (1 ms)
+  AdminCreateGroupBuyCampaign — single product (GB-6e)
+    ✓ rejects two products with GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED (2 ms)
+    ✓ rejects empty values with GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED (2 ms)
+    ✓ rejects no target rules with GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED (2 ms)
+    ✓ rejects a variant scope with GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED (1 ms)
+  AdminCreateGroupBuyCampaign — date range refine (GB-N9)
+    ✓ starts_at "abc" + valid ends_at → only starts_at issues, no range issue (2 ms)
+    ✓ ends_at "abc" + valid starts_at → only the ends_at date-time format issue (1 ms)
+    ✓ starts_at null + ends_at "abc" → only the ends_at issue (11 ms)
+    ✓ valid dates with ends_at equal than starts_at → range issue at ends_at (unchanged) (2 ms)
+    ✓ valid dates with ends_at earlier than starts_at → range issue at ends_at (unchanged) (2 ms)
+    ✓ valid and ordered → success (1 ms)
+    ✓ starts_at null → success
+    ✓ starts_at omitted → success (1 ms)
+  AdminCreateGroupBuyCampaign — max units refine with a bad application_method (GB-N9)
+    ✓ application_method omitted → issue at application_method, no max units issue (2 ms)
+    ✓ application_method null → issue at application_method, no max units issue
+    ✓ application_method a string → issue at application_method, no max units issue
+    ✓ application_method an empty object → issue at application_method, no max units issue (1 ms)
+    ✓ application_method max_quantity as a string → issue at application_method, no max units issue
+    ✓ target_type order (child refine fails, continue) → both the target_type and the max units issues
+Test Suites: 1 passed, 1 total
+Tests:       24 passed, 24 total
+
+## GREEN — integration http ทีละไฟล์ (--listTests = 1 ไฟล์): integration-tests/http/group-buy-campaigns.spec.ts
+{"level":"info","message":"Invalid request: Invalid ISO datetime","timestamp":"2026-12-22 06:59:40","worker_mode":"shared"}
+{"level":"info","message":"Invalid request: Invalid ISO datetime","timestamp":"2026-12-22 06:59:40","worker_mode":"shared"}
+{"level":"info","message":"Invalid request: Invalid ISO datetime","timestamp":"2026-12-22 06:59:40","worker_mode":"shared"}
+{"level":"info","message":"Invalid request: Invalid ISO datetime","timestamp":"2026-12-22 06:59:40","worker_mode":"shared"}
+{"level":"info","message":"Invalid request: Invalid ISO datetime","timestamp":"2026-12-22 06:59:40","worker_mode":"shared"}
+{"level":"info","message":"Invalid request: Invalid ISO datetime","timestamp":"2026-12-22 06:59:40","worker_mode":"shared"}
+{"level":"info","message":"Invalid request: Invalid ISO datetime","timestamp":"2026-12-22 06:59:40","worker_mode":"shared"}
+{"level":"info","message":"Invalid request: Invalid ISO datetime","timestamp":"2026-12-22 06:59:40","worker_mode":"shared"}
+      ✓ creates a Medusa campaign + draft GBT- template promotion linked to the campaign (1601 ms)
+      ✓ template code on a cart with X gives no adjustment; once active it would give X only (2522 ms)
+      ✓ rolls back the Medusa campaign and template when the group buy campaign cannot be created (789 ms)
+      ✓ restores the campaign, template, links and Medusa campaign when a later step fails (489 ms)
+    admin API
+      ✓ requires an admin user (454 ms)
+      ✓ creates (returning template_promotion_id), lists, retrieves and updates a draft campaign (532 ms)
+      ✓ rejects an invalid body with 400 (328 ms)
+      ✓ application_method omitted or null → 400 invalid_data (not 500); nothing is created (391 ms)
+      ✓ template is_tax_inclusive defaults to true, keeps false, and rejects a non-boolean (AC-20c) (847 ms)
+      ✓ returns 404 for an unknown campaign (409 ms)
+      ✓ DELETE on a draft campaign removes the campaign, template, Medusa campaign and links (AC-20a) (618 ms)
+      ✓ DELETE on an active campaign → 400 and nothing is removed (AC-20a) (680 ms)
+      ISO date-times in the create body (AC-406)
+        ✓ rejects every non-ISO starts_at and ends_at (and ends_at null) with 400 invalid_data; nothing is created (455 ms)
+        ✓ starts_at null or omitted → 200 with a Medusa campaign that has no start (990 ms)
+        ✓ ISO Z and the same instant at +07:00 → 200 with identical Medusa campaign dates (924 ms)
+        ✓ ends_at not after starts_at → 400 as before (254 ms)
+      ✓ draft → active → ended succeed; active again on active is a no-op 200 (619 ms)
+      ✓ rejects active → draft and ended → active with 400 (931 ms)
+      ✓ rejects draft → active when the Medusa campaign ends_at has passed (1078 ms)
+      ✓ editing target_value of an active campaign → 400; name and pay_within_hours are still editable (474 ms)
+      ✓ two concurrent POSTs with key K → both 200 with the same campaign; one of each is created (618 ms)
+      ✓ POST K again later (different body) → 200 same id, nothing new; key K2 → a new campaign (584 ms)
+      ✓ no key twice → two campaigns (previous behaviour) (773 ms)
+      ✓ key with a space → 400 invalid_data; nothing is created (519 ms)
+      ✓ key 129 characters → 400 invalid_data; nothing is created (327 ms)
+      ✓ key 7 characters → 400 invalid_data; nothing is created (464 ms)
+      ✓ accepts a 128-character key (377 ms)
+      ✓ POST K that fails after the lock → error, nothing left; POST K again → 200 without waiting for the lock TTL (429 ms)
+      ✓ createGroupBuyCampaignWorkflow called directly and concurrently with the same key → one campaign (740 ms)
+      ✓ POST with one product → 200 (539 ms)
+      ✓ POST with two products → 400 invalid_data with the code; no Medusa campaign/promotion is created (535 ms)
+      ✓ POST with values: [] → 400 invalid_data with the code; no Medusa campaign/promotion is created (657 ms)
+      ✓ POST with no items.product.id rule → 400 invalid_data with the code; no Medusa campaign/promotion is created (505 ms)
+      ✓ POST with a variant-level scope → 400 invalid_data with the code; no Medusa campaign/promotion is created (576 ms)
+      ✓ createGroupBuyCampaignWorkflow called directly with two products → same code; nothing is created (537 ms)
+      ✓ draft whose template was edited to two products via the Promotion module → activate 400, still draft (733 ms)
+      ✓ fixed thb 500 → 400 invalid_data with the lowest variant price; nothing is created (1016 ms)
+      ✓ fixed thb 1000 → 400 invalid_data with the lowest variant price; nothing is created (1600 ms)
+      ✓ fixed usd 20 → 400 invalid_data with the lowest variant price; nothing is created (1620 ms)
+      ✓ fixed thb 499.99 (price list THB 100 is ignored) → 200 (1581 ms)
+      ✓ fixed usd 19 → 200 (2069 ms)
+      ✓ percentage 100 → 200 (2200 ms)
+      ✓ allocation across is compared with the unit price too: 500 → 400, 499.99 → 200 (3182 ms)
+      ✓ a failed request with idempotency_key K, then K again with 499.99 → 200 and one campaign is created (1891 ms)
+      ✓ POST with target_value = 2147483648 → 400 invalid_data; nothing is created (966 ms)
+      ✓ POST with max_total_orders = 2147483648 → 400 invalid_data; nothing is created (801 ms)
+      ✓ POST with max_units_per_person = 2147483648 → 400 invalid_data; nothing is created (826 ms)
+      ✓ POST with max_people_per_group = 2147483648 → 400 invalid_data; nothing is created (1057 ms)
+      ✓ POST with team_duration_hours = 2147483648 → 400 invalid_data; nothing is created (761 ms)
+      ✓ POST with pay_within_hours = 2147483648 → 400 invalid_data; nothing is created (637 ms)
+      ✓ max_total_orders and pay_within_hours = 2147483647 → 200 and read back unchanged (631 ms)
+      ✓ updating a draft with max_total_orders = 2147483648 → 400 invalid_data; value unchanged (560 ms)
+      ✓ POST max_quantity=2, max_units_per_person=3 → 400 invalid_data; nothing is created (319 ms)
+      ✓ POST max_quantity=2, max_units_per_person=2 → 200 (432 ms)
+      ✓ POST max_quantity=2, max_units_per_person=1 → 200 (510 ms)
+      ✓ POST without max_units_per_person → 200 (892 ms)
+      ✓ POST without max_quantity (allocation across) and max_units_per_person=50 → 200 (686 ms)
+      ✓ updating a draft so max_units_per_person exceeds the template max_quantity → 400; value unchanged (540 ms)
+      ✓ active campaign + max_units_per_person over the template max_quantity → 400 not_allowed (status check first); value unchanged (345 ms)
+Test Suites: 1 passed, 1 total
+Tests:       59 passed, 59 total
+
+## GREEN — pnpm --filter backend test:unit (ชุด unit ทั้งหมด รวม group-buy-form.unit.spec.ts)
+PASS src/admin/lib/__tests__/group-buy-form.unit.spec.ts
+PASS src/api/admin/group-buy/__tests__/validators.unit.spec.ts
+Test Suites: 158 passed, 158 total
+Tests:       3134 passed, 3134 total
+
+## lint/typecheck
+pnpm lint → exit 0; pnpm typecheck → exit 0; pnpm --filter backend build → exit 0
