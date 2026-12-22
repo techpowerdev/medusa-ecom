@@ -1400,6 +1400,74 @@ Out of scope: ย้าย pay-19 ไป shard/workflow แยก (คง shard 
 ### Open questions (OPS-N2)
 none
 
+## Follow-up r65 — OPS-N3 route ของ Playwright ค้างหลัง test จบ + body ของ response ในชื่อ step (2026-12-22 — owner "ทำทั้งหมดเลย")
+Status: accepted (owner 2026-12-22 — ผ่าน session หลัก; base `develop` `f353ac08`) · เลขกฎต่อจากกฎข้อ 33 · AC-480–481 (AC-472–479 สงวนให้ planner ฝั่ง feature)
+Goal (owner's words — ผ่าน session หลัก): คัด backlog เก่าที่ยังจริงบน develop ตั้งเป็น task follow-up
+ที่มา: ROADMAP backlog "ปิดรอบ 56" (route ค้าง — builder PAY-31/CORE-110), "ปิดรอบ 59" (builder #798 `mockPlaceOrder`), "ปิดรอบ 52–53" (`pay-11` route.fetch disposed),
+"ปิดรอบ 55" (`ok()` ของ `support/group-buy.ts` — SEC-2b follow-up), "ปิดรอบ 59" (review #780 guard 30d4 ครอบแค่ `PAY19_CHAIN`)
+Out of scope: `expect(…, \`…${await res.text()}\`)` ใน `e2e/*.spec.ts` (~85 จุดใน ~60 ไฟล์ — ข้อมูลสุ่มของ test ไม่ใช่ secret, artifact ผ่าน scanner SEC-2b ก่อนอัปโหลด; คงใน backlog) ·
+`continueToReview`/`waitUntilHittable` (แก้แล้วใน train #789 — scroll อยู่ในรอบ retry)
+
+### สาเหตุ (ตรวจบน develop `f353ac08`, path ใต้ `apps/storefront/e2e/`)
+- `support/promptpay-race.ts:92,147`, `support/search-mock.ts:27`, `support/server-action.ts:125` ลงทะเบียน `page.route` ที่ handler เรียก `route.fetch()` แล้วไม่ถอดตอน test จบ
+  → request ที่ค้างอยู่ตอน page ปิดได้ "Response has been disposed"/error นอก test เมื่อรันหลาย worker/หลายไฟล์; **fixture ไม่ถอด route** — มีแค่บาง spec เรียก
+  `page.unrouteAll({ behavior: "ignoreErrors" })` เอง (`core-71-return-contact-store.spec.ts:60`, `core-20d-return-window.spec.ts:352`, `core-76-place-order-outcome.spec.ts:119`,
+  `payments-promptpay-already-paid.spec.ts:105`)
+- body ของ response ลงชื่อ step ทุก run (ขัดกฎข้อ 30d4 + บทเรียน CLAUDE.md) ใน support 3 จุด: `support/group-buy.ts:22` `expect(res.status(), \`${what}: ${await res.text()}\`)`,
+  `support/admin.ts:194` `expect(res.ok(), \`GET ${path}: ${await res.text()}\`)` และ **`support/evoucher.ts:129` `expect(done.type, JSON.stringify(done))`** — `done` คือ response
+  ของ complete cart ทั้งก้อน (order/cart ที่มีอีเมลลูกค้า) หนักสุดของกลุ่ม; guard `emailReportOffenders` (`sec-2-admin-secret-out-of-trace.unit.spec.ts:123-146`) ตรวจแค่ `PAY19_CHAIN`
+
+### What Medusa already gives us (OPS-N3)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ถอด route ตอนจบ test | — (Playwright `page.unrouteAll({ behavior: "ignoreErrors" })` ≥ 1.41) | extend fixture ของเรา (`support/fixtures.ts`) |
+| ข้อความ expect ที่มี body เฉพาะตอนล้ม | — (helper ของเรา `statusDetail` ใน `support/medusa.ts:116`) | ใช้ตามเดิม — export ให้ support อื่นใช้ |
+
+### Data model / Workflows / API routes / Admin UI / Storefront
+none (แก้ `e2e/support/*` + unit ของ e2e)
+
+### Business rules (OPS-N3)
+34. (OPS-N3) hygiene ของ e2e support:
+    - 34a fixture `page` ของ `support/fixtures.ts` (override ด้วย `base.extend`) หลัง `use(page)` เรียก `page.unrouteAll({ behavior: "ignoreErrors" })` แบบ best-effort
+      (throw → กลืน; page ปิดแล้ว → ไม่เรียก) — แยกเป็นฟังก์ชัน export ใน `fixtures.ts` (เช่น `unrouteAfterTest(page)`) ให้ unit ด้วย page ปลอมแบบกฎ 32a1; ไม่แก้ helper ที่ลงทะเบียน route;
+      การเรียก `unrouteAll` เองใน 4 spec ข้างบน **คงไว้ ไม่ลบ** (เรียกกลางทางใน test ก่อนขั้นถัดไป — ไม่ใช่ตอนจบ; fixture เรียกซ้ำตอนจบเมื่อไม่มี route แล้วไม่มีผล) — test ใหม่ไม่ต้องเรียกเองตอนจบ
+    - 34b spec ที่ import `support/{promptpay-race,search-mock,server-action}.ts` ต้องใช้ `test` จาก `./support/fixtures` (ไม่ใช่ `@playwright/test` ตรง) — ไม่งั้น 34a ไม่ครอบ
+    - 34c `support/medusa.ts` export `statusDetail`; `support/group-buy.ts` (`ok`) และ `support/admin.ts:194` ใช้ข้อความที่มี body **เฉพาะเมื่อ status ไม่ตรง** (`statusDetail` หรือเงื่อนไขแบบ `support/evoucher.ts:23`);
+      `support/evoucher.ts:129` ข้อความคงที่เมื่อ `done.type === "order"` และเมื่อไม่ใช่ใส่ได้เฉพาะ `type` + `error.message` (ถ้ามี) — **ห้าม** `JSON.stringify(done)` ทั้งก้อนแม้ตอนล้ม (cart มีอีเมล)
+      · นอก scope: รูปเดียวกันใน `e2e/evoucher-admin-backordered.spec.ts:43`, `e2e/payments-refund.spec.ts:79` (ไฟล์ spec — ตามท่อน Out of scope)
+    - 34d guard ใน `sec-2-admin-secret-out-of-trace.unit.spec.ts`: ทุกไฟล์ `e2e/support/*.ts` ไม่มีรูป body-ใน-expect แบบไม่มีเงื่อนไข (ท่อนที่สามของ `EMAIL_TO_REPORT` — `expect(x, \`…${await res.text()}…\`)`,
+      `expect(x, await res.text())`, `expect(x, JSON.stringify(…))`); ไม่ขยายกฎ fill/console อีเมลไปทุกไฟล์ support (helper login ใช้อีเมลสุ่ม)
+
+### Acceptance criteria (OPS-N3)
+- AC-480 (OPS-N3, กฎ 34a–34b) ☑ (1)–(5) ในเครื่อง — `docs/evidence/ops/OPS-N3-tests.txt`; (6) ดู CI ของ PR · unit Playwright ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` (โปรเจกต์ `unit` — ไม่มี browser): (1) page ปลอม `{ isClosed: () => false, unrouteAll }` → `unrouteAll` ถูกเรียก 1 ครั้งด้วย
+  `{ behavior: "ignoreErrors" }`; (2) `unrouteAll` reject → ฟังก์ชัน resolve; (3) `isClosed()` = true → ไม่เรียก; (4) static: fixture `page` ใน `fixtures.ts` เรียกฟังก์ชันนี้หลัง `use`;
+  (5) static (ตรวจเฉพาะ**บรรทัด `import`** — ชื่อ helper ที่เป็น string ใน `ops-n2-refund-email-gate.unit.spec.ts`/`sec-2-*.unit.spec.ts` ไม่นับ): ทุก `e2e/*.spec.ts` ที่มีบรรทัด import
+  จาก `./support/promptpay-race`, `./support/search-mock` หรือ `./support/server-action` มีบรรทัด import `test` จาก `./support/fixtures` (self-check: fixture string ที่ import helper แต่ `test` มาจาก `@playwright/test` → ถูกจับ;
+  string ที่มีชื่อ helper นอกบรรทัด import → ไม่ถูกจับ);
+  (6) e2e เดิมที่ใช้ helper ทั้งสามผ่าน (CI ชุดเต็ม — `fixtures.ts` ถูก import ทุก shard)
+- AC-481 (OPS-N3, กฎ 34c–34d) ☑ guard + mutation ในเครื่อง — `docs/evidence/ops/OPS-N3-tests.txt`; e2e ชุดเต็มดู CI ของ PR · unit เดิม `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` เพิ่ม test: อ่านทุก `e2e/support/*.ts` → ไม่มี offender ของรูป body-ใน-expect (**ล้มบน develop** ที่ `group-buy.ts:22`, `admin.ts:194`, `evoucher.ts:129`);
+  mutation เดิม 3 บรรทัดยังถูกจับ; `support/evoucher.ts:23` (มีเงื่อนไข) และ `support/cleanup.ts:28` (ไม่ใช่ expect) ไม่ถูกจับ; ข้อความใหม่ของ `evoucher.ts:129` ไม่มี `JSON.stringify(done)`;
+  e2e ที่ใช้ `group-buy.ts`/`admin.ts`/`evoucher.ts` (`completeEvoucherOrder` ฯลฯ) ผ่าน (CI)
+
+### Non-functional (OPS-N3)
+- ไม่เพิ่ม dependency; `unrouteAll` ไม่รอ handler ที่ค้าง (ไม่เพิ่มเวลา test)
+
+### Test plan (OPS-N3)
+| ระดับ | ไฟล์ | AC |
+|---|---|---|
+| unit Playwright (`test:e2e:unit` — job `lint-typecheck`) | ใหม่ `e2e/ops-n3-unroute.unit.spec.ts`, `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` | AC-480 (1)–(5), AC-481 |
+| e2e เดิม (CI ชุดเต็ม) | `payments-promptpay-race`, `pay-11-*`, `core-110-*`, spec ที่ใช้ `support/group-buy.ts`/`support/admin.ts`/`support/evoucher.ts` | AC-480 (6), AC-481 |
+
+### Tasks (OPS-N3)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| OPS-N3 | ☑ (e2e/CI) fixture `page` ถอด route ตอนจบ test + body ใน expect ของ support เฉพาะตอนล้ม + guard ทุก `support/*.ts` (กฎข้อ 34) | `apps/storefront/e2e/support/{fixtures,medusa,group-buy,admin,evoucher}.ts`, spec ที่ต้องเปลี่ยน import ตามกฎ 34b (ถ้ามี), `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`, ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` | ~25 + ~120 test | AC-480, AC-481 | PR เอกสาร r65 | — |
+
+∥ ทุก task ของ r65 (ไม่มีไฟล์ร่วม) · `support/admin.ts` — ถ้า `feature/xendit-payout` แตะไฟล์นี้ตอนรวม ให้ฝั่งที่ merge ทีหลัง sync (แก้บรรทัดเดียว)
+
+### Open questions (OPS-N3)
+none
+
 ## Open questions (รอบ 35)
 - **Q-O6** [**ตอบแล้ว: ก — owner 2026-11-18** (placeholder inline เฉพาะบรรทัด build); ไม่เปลี่ยนคำตัดสินข้อ ก] (พบระหว่างวางแผน: `medusa build` โหลด `medusa-config.ts` → guard ของ ADR-010/OPS-7/OPS-21 throw เมื่อ `NODE_ENV=production` แต่ stage build ของ Dockerfile ไม่มี env → image build ล้มถ้าตั้งแค่ `NODE_ENV`):
   (ก) **[แนะนำ]** placeholder inline เฉพาะบรรทัด build ของ Dockerfile (กฎ b; ไม่มี `ALLOW_TEST_PROVIDERS`) — ไม่แตะโค้ด app/guard/ADR; ผลกระทบ: guard env ตัวใหม่ในอนาคตต้องเพิ่ม placeholder ที่ Dockerfile ด้วย (ลืม → job `docker-worker-mode` แดงทันที ไม่หลุดเงียบ), บรรทัด build ยาวขึ้น ~5 ตัวแปร

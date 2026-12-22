@@ -179,11 +179,11 @@ const ProfileBillingAddress: React.FC<MyInformationProps> = ({ customer }) => {
           {/* SFUI-18b (spec 09 กฎ 53–54): ตำบล/แขวง–เขต/อำเภอ และ จังหวัด–รหัสไปรษณีย์ แถวเดียวกันที่ ≥ 768px; เบอร์โทรศัพท์แถวละช่อง */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {field("address_2", "billing-address-2-input", { required: true, autoComplete: "address-level3" })}
-            {field("city", "billing-city-input", { required: true })}
+            {field("city", "billing-city-input", { required: true, autoComplete: "address-level2" })}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {field("province", "billing-province-input", { required: true })}
-            {field("postal_code", "billing-postcal-code-input", { required: true, placeholder: "เช่น 10110" })}
+            {field("postal_code", "billing-postcal-code-input", { required: true, autoComplete: "postal-code", placeholder: "เช่น 10110" })}
           </div>
           {/* SFUI-20b (spec 09 กฎ 70 — ADR-034 D5): ไม่ render ช่องประเทศ ส่งค่าคงที่ */}
           <input type="hidden" name="country_code" value={ADDRESS_COUNTRY_CODE} />

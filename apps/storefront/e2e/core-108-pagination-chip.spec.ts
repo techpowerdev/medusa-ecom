@@ -160,4 +160,26 @@ test("AC-240: /account/vouchers (> 20 ใบ) แบ่งหน้าด้ว�
     await expect(nav.locator('[aria-current="page"]')).toHaveText(/หน้า 2/)
     await expect(next).toHaveCount(0)
   })
+
+  // CORE-N1 (spec 01 กฎข้อ 182, AC-482): ?page= มหาศาล → offset เกินที่ route evouchers รับ (400) → หน้า error ก่อนถึง redirect
+  // หลังแก้: จำกัดที่ MAX_PAGE แล้ว redirect หน้าสุดท้ายตามกฎข้อ 181/126 (vouchers 25 ใบ = 2 หน้า, orders 1 ใบ = หน้าเดียว ไม่มี page)
+  const hugePage = "99999999999999999999"
+  await step("?page= มหาศาลของ vouchers → หน้าสุดท้าย (2) ไม่ใช่หน้า error", async () => {
+    const response = await page.goto(`${vouchersUrl}?page=${hugePage}`)
+    expect(response, "ได้ response ของ document").not.toBeNull()
+    expect(response!.status(), "status ของ document < 500").toBeLessThan(500)
+    await expect(page).toHaveURL(new RegExp(`${vouchersUrl}\\?page=2$`))
+    await expect(page.getByTestId("vouchers-page-wrapper")).toBeVisible()
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(/หน้า 2/)
+  })
+
+  await step("?page= มหาศาลของ orders → หน้าเดียว (URL ไม่มี page) ไม่ใช่หน้า error", async () => {
+    const ordersUrl = `/${CC}/account/orders`
+    const response = await page.goto(`${ordersUrl}?page=${hugePage}`)
+    expect(response, "ได้ response ของ document").not.toBeNull()
+    expect(response!.status(), "status ของ document < 500").toBeLessThan(500)
+    await expect(page).toHaveURL(new RegExp(`${ordersUrl}$`))
+    await expect(page.getByTestId("orders-page-wrapper")).toBeVisible()
+    await expect(page.getByTestId("order-card")).toHaveCount(1)
+  })
 })

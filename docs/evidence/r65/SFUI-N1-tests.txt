@@ -1,0 +1,64 @@
+SFUI-N1 (spec 09 กฎ 115, AC-487–489) — ผลทดสอบในเครื่อง 2026-12-22 บน base origin/develop 3689c168
+storefront: next build + next start (prod) :8541, backend medusa build+start :9541, Playwright --workers=1
+
+== RED (ก่อนแก้โค้ด) ==
+-- vitest src/components/button.test.tsx src/sfui-n1-delete-button-label.test.tsx: 2 failed | 9 passed
+   AC-487: accessible name 'กำลังโหลด กำลังดำเนินการ...' (spinner อ่านซ้ำ) ≠ 'กำลังดำเนินการ...'
+   AC-488: aria-label 'ลบสินค้าออกจากตะกร้า' ≠ 'ลบ เสื้อยืด ออกจากตะกร้า'
+-- playwright --project=unit e2e/sfui-26-forms.unit.spec.ts: 2 failed | 18 passed
+   AC-487 static: 9 <Spinner ไม่มี motion-reduce:animate-none; AC-489 static: "locality" 2 จุด (add-address:121, edit-address-modal:140)
+-- playwright chromium AC-488|AC-489 (core-19c, sfui-20-address): 3 failed
+     ✘  1 [chromium] › e2e/core-19c-delete-button-error.spec.ts:127:7 › AC-488: product-delete-button ใน /th/cart มี aria-label ที่มี product_title ของแถว (1280px) (1.2s)
+     ✘  2 [chromium] › e2e/core-19c-delete-button-error.spec.ts:127:7 › AC-488: product-delete-button ใน /th/cart มี aria-label ที่มี product_title ของแถว (375px) (902ms)
+     ✘  3 [chromium] › e2e/sfui-20-address.spec.ts:348:5 › AC-489: บัญชี — city-input ของ modal เพิ่ม/แก้ที่อยู่ และ billing-city-input/billing-postcal-code-input ของโปรไฟล์มี autocomplete ตาม token ของ HTML (5.7s)
+       Expected: not "ลบสินค้าออกจากตะกร้า"
+       Expected: not "ลบสินค้าออกจากตะกร้า"
+       Expected: "address-level2"
+       Received: "locality"
+
+== GREEN ==
+-- vitest (button + delete-button):
+   Test Files 2 passed (2), Tests 11 passed (11)
+-- vitest ทั้งชุด storefront:
+   Test Files  231 passed (231)
+        Tests  3256 passed (3256)
+-- playwright --project=unit ทั้งชุด (static รวม sfui-26-forms.unit 20 passed): 382 passed (4.6s)
+-- playwright chromium AC-488|AC-489 ใหม่:
+     ✓  1 [chromium] › e2e/core-19c-delete-button-error.spec.ts:127:7 › AC-488: product-delete-button ใน /th/cart มี aria-label ที่มี product_title ของแถว (1280px) (2.5s)
+     ✓  2 [chromium] › e2e/core-19c-delete-button-error.spec.ts:127:7 › AC-488: product-delete-button ใน /th/cart มี aria-label ที่มี product_title ของแถว (375px) (1.3s)
+     ✓  3 [chromium] › e2e/sfui-20-address.spec.ts:348:5 › AC-489: บัญชี — city-input ของ modal เพิ่ม/แก้ที่อยู่ และ billing-city-input/billing-postcal-code-input ของโปรไฟล์มี autocomplete ตาม token ของ HTML (2.3s)
+     3 passed (6.8s)
+-- regression e2e (33 ไฟล์ที่อ้าง cart/ปุ่มลบ/ฟอร์มที่อยู่/โปรไฟล์/ปุ่ม loading/LINE spinner) --workers=1:
+   ไฟล์: core-115, core-14g, core-19c, core-23b, core-23c, core-38, core-47, core-52, core-63, ev-29b, ev-30, ev-7c, ev-7d,
+         sfui-12a, sfui-12b, sfui-18, sfui-19-button-size, sfui-20-address, sfui-21-forms, sfui-21d, sfui-26-account-field-errors,
+         sfui-26f, sfui-30, sfui-3a, sfui-9a, sfui-9d, thai-ui-account, core-4h, core-40, line-6a, line-6b, line-6c-liff-state, line-7
+    2 skipped
+    142 passed (7.3m)
+   (2 skipped = sfui-19-button-size หน้า payment ที่ต้องมี Stripe key — CI รัน)
+-- pnpm lint && pnpm typecheck: ผ่าน (exit 0)
+
+== รอบแก้ qa #984 D1/D2 (2026-12-22, head ก่อนแก้ 1ae4e9d2; develop ไม่ขยับ) ==
+-- RED บน 1ae4e9d2:
+   vitest src/sfui-n1-delete-button-label.test.tsx: 3 failed | 3 passed (AC-488 (b) ไม่มี aria-label ในปุ่มมีข้อความ; AC-487 (b) spinner ไม่มี aria-hidden ทั้งไอคอน/มีข้อความ)
+   static AC-487 (b): src/modules/account/components/address-card/edit-address-modal.tsx:218 spinner ในปุ่มไม่มี aria-hidden (1 failed | 21 passed)
+     ✘  1 [chromium] › e2e/core-19c-delete-button-error.spec.ts:176:5 › AC-488 (b) / AC-487 (b): cart-item-remove-button ใน dropdown มีชื่อสินค้า และระหว่างลบไม่อ่าน กำลังโหลด ซ้อน (1.4s)
+     ✘  2 [chromium] › e2e/sfui-20-address.spec.ts:391:5 › AC-487 (b): address-delete-button ระหว่างลบ — spinner aria-hidden ชื่อปุ่ม ลบ ไม่มี status ในปุ่ม (5.6s)
+       Error: aria-label มี product_title ()
+       Expected: true
+       Received: false
+       Error: expect(locator).toHaveAttribute(expected) failed
+       Expected: "true"
+       Received: ""
+-- GREEN:
+     ✓  1 [chromium] › e2e/core-19c-delete-button-error.spec.ts:176:5 › AC-488 (b) / AC-487 (b): cart-item-remove-button ใน dropdown มีชื่อสินค้า และระหว่างลบไม่อ่าน กำลังโหลด ซ้อน (1.7s)
+     ✓  2 [chromium] › e2e/sfui-20-address.spec.ts:391:5 › AC-487 (b): address-delete-button ระหว่างลบ — spinner aria-hidden ชื่อปุ่ม ลบ ไม่มี status ในปุ่ม (569ms)
+     2 passed (2.7s)
+   vitest ทั้งชุด: Tests  3259 passed (3259) (Test Files  231 passed (231))
+   playwright --project=unit ทั้งชุด: 384 passed (5.1s)
+   pnpm lint && pnpm typecheck: ผ่าน (exit 0)
+-- regression e2e รอบ 2 (27 ไฟล์ — cart dropdown/ปุ่มลบ/สมุดที่อยู่/โปรไฟล์) --workers=1:
+   ไฟล์: core-115, core-14g, core-19a, core-19c, core-23c, core-26, core-47, core-63, core-91, core-97, ev-29b, fs-34, fs-37,
+         sfui-12a, sfui-18, sfui-19-button-size, sfui-20-address, sfui-21-forms, sfui-21d, sfui-24c, sfui-26-account-field-errors,
+         sfui-30, sfui-3a, sfui-3c, sfui-9a, sfui-9d, thai-ui-account
+   98 passed, 3 skipped (ต้องมี Stripe key), 2 failed = core-19a ENOENT ของ trace ใน test-results (รัน --project=unit พร้อมกันล้างโฟลเดอร์ — ไม่ใช่ assertion)
+   รัน core-19a-nav-cart-search.spec.ts ซ้ำเดี่ยว: 8 passed (34.1s)

@@ -428,6 +428,38 @@ medusaIntegrationTestRunner({
         await completeOrder(cartId, owner)
         expect(await flashState(campaignId, cartId)).toEqual({ units_sold: 2, usage: [2], reservations: [1] })
       })
+
+      // PAY-N1 (spec 06 กฎข้อ 39a, AC-485 (1)): cart ที่มี reservation อยู่ (กำลัง complete) → ข้ามด่าน flash
+      const reserveFor = (cartId: string, campaignId: string) =>
+        flashSale.reserveForCart({ cart_id: cartId, customer_id: ownerId, campaigns: [{ campaign_id: campaignId, units: 1 }] })
+
+      it("(ฉ) PAY-N1 total_cap 1 และ cart ของ A จองไว้แล้ว (กำลัง complete) → true ไม่นับซ้ำ; release แล้วด่าน flash ยังกัน cart ของ B", async () => {
+        const campaignId = await setupFlash({ total_cap: 1 })
+        const cartId = await flashCartOfOwner(campaignId)
+        const otherCartId = await readyCart(otherId)
+        await reserveFor(cartId, campaignId)
+        const before = await flashState(campaignId, cartId)
+        expect(before).toEqual({ units_sold: 1, usage: [1], reservations: [1] })
+
+        expect(await check(cartId)).toEqual(AVAILABLE)
+        expect(await flashState(campaignId, cartId)).toEqual(before)
+
+        // ไม่มี reservation แล้ว → ด่าน flash กลับมาทำงาน: cap เต็มจาก order อื่นของ A → cart ของ B ได้ FLASH_SOLD_OUT
+        await flashSale.releaseCartReservations(cartId)
+        await completeOrder(await readyCart(ownerId), owner)
+        expect(await check(otherCartId, other)).toEqual(blocked("FLASH_SOLD_OUT"))
+      })
+
+      it("(ช) PAY-N1 total_cap 2 และ cart ของ A จองไว้แล้ว (preview เดิมชน unique) → true ไม่นับซ้ำ", async () => {
+        const campaignId = await setupFlash({ total_cap: 2 })
+        const cartId = await flashCartOfOwner(campaignId)
+        await reserveFor(cartId, campaignId)
+        const before = await flashState(campaignId, cartId)
+        expect(before).toEqual({ units_sold: 1, usage: [1], reservations: [1] })
+
+        expect(await check(cartId)).toEqual(AVAILABLE)
+        expect(await flashState(campaignId, cartId)).toEqual(before)
+      })
     })
   },
 })

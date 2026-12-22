@@ -1325,7 +1325,7 @@ Out of scope: refine ของกฎข้อ 46 เมื่อ `max_units_per_
 ### Tasks (GB-N9)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa | ชนไฟล์ |
 |----|------|------|------|----|---------|------|------|
-| GB-N9 | ☑ — refine ช่วงวันที่ของ `AdminCreateGroupBuyCampaign` เทียบเฉพาะเมื่อเป็น `Date` ทั้งคู่ (กฎข้อ 62) + unit/integration ล็อก refine กฎข้อ 46 เมื่อ `application_method` ผิด | `src/api/admin/group-buy/validators.ts` (refine บรรทัด 53 + comment), `src/api/admin/group-buy/__tests__/validators.unit.spec.ts`, `integration-tests/http/group-buy-campaigns.spec.ts` | S (~3 LOC + ~90 test) | AC-470, AC-471 | — (base `develop`) | — | `group-buy-campaigns.spec.ts` อยู่ในกลุ่ม XP-N32b บน `feature/xendit-payout` (ติดตั้ง helper แค่ import + `beforeAll`) — ตอน merge feature → develop เก็บทั้งสองฝั่ง |
+| GB-N9 | ☑ #960 refine ช่วงวันที่ของ `AdminCreateGroupBuyCampaign` เทียบเฉพาะเมื่อเป็น `Date` ทั้งคู่ (กฎข้อ 62) + unit/integration ล็อก refine กฎข้อ 46 เมื่อ `application_method` ผิด | `src/api/admin/group-buy/validators.ts` (refine บรรทัด 53 + comment), `src/api/admin/group-buy/__tests__/validators.unit.spec.ts`, `integration-tests/http/group-buy-campaigns.spec.ts` | S (~3 LOC + ~90 test) | AC-470, AC-471 | — (base `develop`) | — | `group-buy-campaigns.spec.ts` อยู่ในกลุ่ม XP-N32b บน `feature/xendit-payout` (ติดตั้ง helper แค่ import + `beforeAll`) — ตอน merge feature → develop เก็บทั้งสองฝั่ง |
 
 ### Open questions (GB-N9)
 none

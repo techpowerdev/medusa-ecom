@@ -294,6 +294,7 @@ const CartDropdown = ({
                         </div>
                         <DeleteButton
                           id={item.id}
+                          itemTitle={item.product_title ?? undefined}
                           className="mt-1"
                           data-testid="cart-item-remove-button"
                         >

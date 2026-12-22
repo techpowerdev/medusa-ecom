@@ -1,0 +1,176 @@
+import fs from "node:fs"
+import path from "node:path"
+
+import type { APIRequestContext, BrowserContext, Page, Route } from "@playwright/test"
+
+import { BACKEND_URL, expect, test } from "./support/fixtures"
+import {
+  STOREFRONT_COUNTRY as CC,
+  adminHeaders,
+  cartReadyForPayment,
+  createCustomer,
+  publishableKey,
+  signInAs,
+  type Customer,
+} from "./support/medusa"
+import { SIGN_IN_AGAIN_MESSAGE } from "../src/lib/util/error-message"
+import { chooseOption } from "./support/select"
+import { isServerAction, waitForServerAction } from "./support/server-action"
+import { staleSession } from "./support/session"
+import { THAI } from "./support/thai-text"
+
+// CORE-N4: spec 01 AC-491 (2) (กฎข้อ 185, Q-R65-1 = ข) — `updateLineItem` (/cart) และ `initiatePaymentSession` (checkout ขั้นชำระเงิน)
+// ได้ 401 → ข้อความเดิม SIGN_IN_AGAIN_MESSAGE + ลิงก์ `sign-in-again-link` ของ AccountLink (CORE-103) ที่พก return_to ของหน้าเดิม
+// → login ด้วยบัญชีเดิมแล้วกลับหน้าเดิม; error อื่น (500) ไม่มีลิงก์ — 401 จำลองด้วย `staleSession` (JWT เซ็นผิด แบบ core-102/pay-29)
+// หลังหน้าโหลดเสร็จ — หา element ด้วย data-testid เท่านั้น; ข้อมูลตั้งต้นจาก seed (CORE-2): region Thailand, t-shirt, pp_system_default
+test.use({ evidenceTarget: { feature: "r65", taskId: "CORE-N4" } })
+
+const MANUAL = "pp_system_default"
+
+// fallback ของ changeLineQuantity จาก code จริง — `item/index.tsx` เป็น client component (import ใน Playwright ไม่ได้) จึงอ่านจาก source (แบบ pay-30)
+const UPDATE_QUANTITY_FAILED = fs
+  .readFileSync(path.join(__dirname, "../src/modules/cart/components/item/index.tsx"), "utf8")
+  .match(/export const UPDATE_QUANTITY_FAILED = "([^"]+)"/)![1]
+
+/** body ของ `updateLineItem({ lineId, quantity })` — หน้า /cart ยิง action อื่นเองได้ จึงเลือกจาก argument */
+const isUpdateBody = (quantity: number) => (body: string) => {
+  try {
+    const [arg] = JSON.parse(body)
+    return typeof arg?.lineId === "string" && arg?.quantity === quantity
+  } catch {
+    return false
+  }
+}
+
+async function customerOnPage(
+  page: Page,
+  context: BrowserContext,
+  request: APIRequestContext,
+  baseURL: string,
+  url: string
+) {
+  const pk = await publishableKey(request, await adminHeaders(request))
+  const customer = await createCustomer(request, pk)
+  const cartId = await cartReadyForPayment(request, pk, customer)
+  // cart ที่สร้างผ่าน API ไม่ผ่าน setCartCookie — บันทึก active_cart_id เอง (CORE-29) ให้ login ใหม่กู้ตะกร้าเดิมได้แบบลูกค้าจริง
+  // (JWT ที่ใช้ไม่ได้ทำให้หน้า /account ล้าง cookie cart ตามกฎข้อ 164)
+  const me = await request.post(`${BACKEND_URL}/store/customers/me`, {
+    headers: { authorization: `Bearer ${customer.token}`, "x-publishable-api-key": pk },
+    data: { metadata: { active_cart_id: cartId } },
+  })
+  expect(me.status(), "บันทึก active_cart_id").toBe(200)
+  await signInAs(context, baseURL, customer)
+  await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL }])
+  await page.goto(url)
+  // prefetch ของลิงก์ (GET + `next-router-prefetch`) ที่วิ่งหลังเปลี่ยน JWT ทำให้ middleware ล้าง cookie cart ตาม AC-43 (แบบ core-14g)
+  await page.waitForLoadState("networkidle")
+  await page.route("**/*", abortPrefetch)
+  return customer
+}
+
+const abortPrefetch = (route: Route) =>
+  route.request().headers()["next-router-prefetch"] !== undefined ? route.abort() : route.fallback()
+
+/** กดลิงก์ → หน้า login (JWT เดิมใช้ไม่ได้) → login บัญชีเดิม → กลับ `back` */
+async function signInAgain(page: Page, customer: Customer, back: (url: URL) => boolean) {
+  await page.unroute("**/*", abortPrefetch)
+  await page.getByTestId("sign-in-again-link").click()
+  await expect(page.getByTestId("login-page")).toBeVisible({ timeout: 15_000 })
+  await page.getByTestId("email-input").fill(customer.email)
+  await page.getByTestId("password-input").fill(customer.password)
+  await page.getByTestId("sign-in-button").click()
+  await expect(page).toHaveURL(back, { timeout: 15_000 })
+}
+
+test("AC-491 (2ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  const customer = await customerOnPage(page, context, request, baseURL!, `/${CC}/cart`)
+  const row = page.getByTestId("product-row")
+  await expect(row).toHaveCount(1)
+  await staleSession(context, baseURL!, customer)
+
+  await step("เปลี่ยนจำนวน → product-error-message + sign-in-again-link", async () => {
+    await Promise.all([
+      waitForServerAction(page, isUpdateBody(2)),
+      chooseOption(row.getByTestId("product-select-button"), "2", { waitValue: false }),
+    ])
+    const message = row.getByTestId("product-error-message")
+    await expect(message).toHaveText(SIGN_IN_AGAIN_MESSAGE)
+    await expect(message).toHaveText(THAI)
+    const link = row.getByTestId("sign-in-again-link")
+    await expect(link).toBeVisible()
+    await expect(link).toHaveText("เข้าสู่ระบบ")
+    await expect(link).toHaveAttribute("href", `/${CC}/account?return_to=%2F${CC}%2Fcart`)
+    await evidence("01-cart-401-sign-in-again-link")
+  })
+
+  await step("กดลิงก์ → login บัญชีเดิม → กลับ /th/cart", async () => {
+    await signInAgain(page, customer, (url) => url.pathname === `/${CC}/cart` && url.search === "")
+    await expect(page.getByTestId("product-row")).toHaveCount(1)
+  })
+})
+
+test("AC-491 (2ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+  evidence,
+}) => {
+  test.setTimeout(120_000)
+  const customer = await customerOnPage(page, context, request, baseURL!, `/${CC}/checkout?step=payment`)
+  await page.getByTestId(`payment-option-${MANUAL}`).click()
+  await expect(page.getByTestId("submit-payment-button")).toBeEnabled()
+  await staleSession(context, baseURL!, customer)
+
+  await step("กดต่อ → initiatePaymentSession 401 → payment-method-error-message + sign-in-again-link", async () => {
+    await page.getByTestId("submit-payment-button").click()
+    const message = page.getByTestId("payment-method-error-message")
+    await expect(message).toHaveText(SIGN_IN_AGAIN_MESSAGE, { timeout: 15_000 })
+    const link = page.getByTestId("sign-in-again-link")
+    await expect(link).toBeVisible()
+    await expect(link).toHaveText("เข้าสู่ระบบ")
+    await expect(link).toHaveAttribute(
+      "href",
+      `/${CC}/account?${new URLSearchParams({ return_to: `/${CC}/checkout?step=payment` })}`
+    )
+    await evidence("02-checkout-401-sign-in-again-link")
+  })
+
+  await step("กดลิงก์ → login บัญชีเดิม → กลับ /th/checkout?step=payment", async () => {
+    await signInAgain(page, customer, (url) => url.pathname === `/${CC}/checkout` && url.search === "?step=payment")
+    await expect(page.getByTestId(`payment-option-${MANUAL}`)).toBeVisible()
+  })
+})
+
+test("AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+}) => {
+  test.setTimeout(120_000)
+  await customerOnPage(page, context, request, baseURL!, `/${CC}/cart`)
+  const row = page.getByTestId("product-row")
+  await expect(row).toHaveCount(1)
+  await page.route("**/*", (route) =>
+    isServerAction(route.request(), isUpdateBody(2)) ? route.fulfill({ status: 500, body: "" }) : route.fallback()
+  )
+
+  await step("เปลี่ยนจำนวน → 500 → UPDATE_QUANTITY_FAILED ไม่มีลิงก์", async () => {
+    await chooseOption(row.getByTestId("product-select-button"), "2", { waitValue: false })
+    const message = row.getByTestId("product-error-message")
+    await expect(message).toHaveText(UPDATE_QUANTITY_FAILED)
+    expect(UPDATE_QUANTITY_FAILED).not.toBe(SIGN_IN_AGAIN_MESSAGE)
+    await expect(page.getByTestId("sign-in-again-link")).toHaveCount(0)
+  })
+})

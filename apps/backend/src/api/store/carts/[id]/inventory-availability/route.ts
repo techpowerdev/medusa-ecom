@@ -30,6 +30,7 @@ const VARIANT_FIELDS = [
 // `workflow.run` throw `errors[0].error` ซึ่งอาจถูก serialize มาแล้ว (`workflow-export.js:66-69`) → ดู `type`/`code` ไม่ใช้ `instanceof`
 // - not_allowed + insufficient_inventory: `confirmInventoryStep` (สต็อกไม่พอ)
 // - invalid_data: `prepareConfirmInventoryInput` (variant ไม่มี inventory item / sales channel ไม่มี stock location) — ตอน complete ล้มแบบเดียวกัน
+//   PAY-N1 (กฎข้อ 39b): นับเฉพาะจากด่าน inventory — `invalid_data` ของด่านอื่นไม่ใช่เรื่องสต็อก
 function isInsufficientInventory(error: unknown): boolean {
   const { type, code } = (error ?? {}) as { type?: unknown; code?: unknown }
   return (
@@ -41,13 +42,15 @@ function isInsufficientInventory(error: unknown): boolean {
 // PAY-38a2 (กฎข้อ 38a2): code ของด่าน validate hook ที่ route ตอบเป็น `available: false` — ดูจาก `code` ไม่ใช้ `instanceof`
 const VALIDATE_CODES = new Set([PROMOTION_ENDED, FLASH_SOLD_OUT, FLASH_LIMIT_EXCEEDED])
 
+export type AvailabilityStage = "promotion" | "flash" | "inventory"
+
 // code ของ response จาก error ของด่านที่ล้ม; error อื่น → undefined (ส่งต่อ error handler)
-function unavailableCode(error: unknown): string | undefined {
+export function unavailableCode(error: unknown, stage: AvailabilityStage): string | undefined {
   const { code } = (error ?? {}) as { code?: unknown }
   if (typeof code === "string" && VALIDATE_CODES.has(code)) {
     return code
   }
-  return isInsufficientInventory(error) ? "INSUFFICIENT_INVENTORY" : undefined
+  return stage === "inventory" && isInsufficientInventory(error) ? "INSUFFICIENT_INVENTORY" : undefined
 }
 
 /**
@@ -56,6 +59,7 @@ function unavailableCode(error: unknown): string | undefined {
  * auth `customer` (CORE-6) + เจ้าของ cart (`cartFromPath` — ADR-013) มาจาก middleware เดิมของ `/store/carts/:id`
  * PAY-38a2 (กฎข้อ 38a2): ก่อน inventory ตรวจด่าน flash ของ `completeCartWorkflow.hooks.validate` ด้วยโค้ดเดิม ลำดับเดียวกับตอน complete —
  * `assertPromotionsActive` (อ่านอย่างเดียว) → `checkFlashSaleForCart` (dry-run ที่ rollback เสมอ) → `confirmVariantInventoryWorkflow`
+ * PAY-N1 (กฎข้อ 39): `checkFlashSaleForCart` ข้ามเมื่อ cart มี reservation อยู่ (กำลัง complete); `invalid_data` = สต็อกเฉพาะจากด่าน inventory
  */
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
@@ -96,14 +100,17 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     filters: { id: [...new Set(items.map((item) => item.variant_id))] },
   })
 
+  let stage: AvailabilityStage = "promotion"
   try {
     await assertPromotionsActive(req.scope, cart as PromotionActiveCartLike)
+    stage = "flash"
     await checkFlashSaleForCart(req.scope, cart as FlashSaleCartLike)
+    stage = "inventory"
     await confirmVariantInventoryWorkflow(req.scope).run({
       input: { sales_channel_id: cart.sales_channel_id as string, variants, items },
     })
   } catch (error) {
-    const unavailable = unavailableCode(error)
+    const unavailable = unavailableCode(error, stage)
     if (!unavailable) {
       throw error
     }

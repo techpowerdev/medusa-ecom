@@ -344,6 +344,81 @@ test("AC-63: บัญชี — modal เพิ่ม/แก้ที่อย�
   })
 })
 
+// SFUI-N1 (spec 09 กฎ 115d, AC-489): autoComplete ของที่อยู่ในบัญชีชุดเดียวกับ checkout — city = address-level2, postal_code = postal-code
+test("AC-489: บัญชี — city-input ของ modal เพิ่ม/แก้ที่อยู่ และ billing-city-input/billing-postcal-code-input ของโปรไฟล์มี autocomplete ตาม token ของ HTML", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+}) => {
+  const pk = await publishableKey(request, await adminHeaders(request))
+  const customer = await createCustomer(request, pk)
+  await addAddresses(request, pk, customer, [SAVED_TH])
+  await signInAs(context, baseURL!, customer)
+
+  await step("modal เพิ่มที่อยู่", async () => {
+    await page.goto(`/${CC}/account/addresses`)
+    await page.getByTestId("add-address-button").click()
+    const modal = page.getByTestId("add-address-modal")
+    await expect(modal).toBeVisible()
+    await expect(modal.getByTestId("city-input")).toHaveAttribute("autocomplete", "address-level2")
+    await expect(modal.getByTestId("postal-code-input")).toHaveAttribute("autocomplete", "postal-code")
+    await modal.getByTestId("cancel-button").click()
+    await expect(modal).toBeHidden()
+  })
+
+  await step("modal แก้ที่อยู่", async () => {
+    await page.getByTestId("address-edit-button").first().click()
+    const modal = page.getByTestId("edit-address-modal")
+    await expect(modal).toBeVisible()
+    await expect(modal.getByTestId("city-input")).toHaveAttribute("autocomplete", "address-level2")
+    await expect(modal.getByTestId("postal-code-input")).toHaveAttribute("autocomplete", "postal-code")
+    await modal.getByTestId("cancel-button").click()
+  })
+
+  await step("ที่อยู่ใบเสร็จของโปรไฟล์", async () => {
+    await page.goto(`/${CC}/account/profile`)
+    const billing = page.getByTestId("account-billing-address-editor")
+    await billing.getByTestId("edit-button").click()
+    await expect(billing.getByTestId("edit-panel")).toHaveAttribute("data-open", "true")
+    await expect(billing.getByTestId("billing-city-input")).toHaveAttribute("autocomplete", "address-level2")
+    await expect(billing.getByTestId("billing-postcal-code-input")).toHaveAttribute("autocomplete", "postal-code")
+  })
+})
+
+// qa #984 D2 (spec 09 กฎ 115b, AC-487 (b)): ระหว่างลบที่อยู่ spinner ในปุ่ม "ลบ" aria-hidden — ชื่อปุ่ม = "ลบ" ไม่มี "กำลังโหลด"/status ซ้อน
+test("AC-487 (b): address-delete-button ระหว่างลบ — spinner aria-hidden ชื่อปุ่ม ลบ ไม่มี status ในปุ่ม", async ({ page, context, request, baseURL }) => {
+  const pk = await publishableKey(request, await adminHeaders(request))
+  const customer = await createCustomer(request, pk)
+  await addAddresses(request, pk, customer, [SAVED_TH])
+  await signInAs(context, baseURL!, customer)
+  await page.goto(`/${CC}/account/addresses`)
+  const button = page.getByTestId("address-delete-button").first()
+  await expect(button).toHaveAccessibleName("ลบ")
+
+  let release!: () => void
+  const released = new Promise<void>((resolve) => (release = resolve))
+  let held = 0
+  await page.route("**/*", async (route) => {
+    if (held === 0 && isServerAction(route.request())) {
+      held++
+      await released
+      return route.fallback()
+    }
+    return route.fallback()
+  })
+  await button.click()
+  await expect.poll(() => held).toBe(1)
+  const spinner = button.locator("svg.animate-spin")
+  await expect(spinner).toHaveCount(1)
+  await expect(spinner).toHaveAttribute("aria-hidden", "true")
+  await expect(button).toHaveAccessibleName("ลบ")
+  await expect(button.getByRole("status")).toHaveCount(0)
+  release()
+  await expect(page.getByTestId("address-delete-button")).toHaveCount(0, { timeout: 15_000 })
+})
+
 // SFUI-20c (spec 09 กฎ 71–72, AC-64 — owner: ซ่อนบรรทัดประเทศ): สรุปที่อยู่ทุกจุดไม่มีประเทศ และเมนูข้างไม่มีตัวเลือก region (seed มีไทยประเทศเดียว)
 const COUNTRY_WORD = /(^|[^A-Za-z])TH([^A-Za-z]|$)|Thailand|ประเทศไทย/
 

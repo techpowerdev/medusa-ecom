@@ -31,6 +31,29 @@ function render(ui: ReactElement) {
   return container
 }
 
+// repo ไม่มี @testing-library — ตรวจ accessibility tree แบบเดียวกับ queryByRole/getByRole: element ใต้ aria-hidden="true" ไม่อยู่ใน tree
+const hidden = (el: Element, stop: Element) => {
+  for (let n: Element | null = el; n && n !== stop.parentElement; n = n.parentElement) {
+    if (n.getAttribute("aria-hidden") === "true") return true
+  }
+  return false
+}
+/** element role=status ภายใน scope ที่อยู่ใน accessibility tree (เทียบ within(scope).queryByRole("status")) */
+const statusInTree = (scope: Element) => [...scope.querySelectorAll('[role="status"]')].filter((el) => !hidden(el, scope))
+/** ชื่อของปุ่มจากเนื้อหา (aria-label ของปุ่มมาก่อน; ลูกที่ aria-hidden ไม่นับ — aria-label ของลูกที่อยู่ใน tree นับตาม accname) */
+function accessibleName(button: HTMLElement): string {
+  const own = button.getAttribute("aria-label")
+  if (own) return own
+  const walk = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ""
+    if (!(node instanceof Element) || node.getAttribute("aria-hidden") === "true") return ""
+    const label = node.getAttribute("aria-label")
+    if (label) return ` ${label} `
+    return [...node.childNodes].map(walk).join("")
+  }
+  return [...button.childNodes].map(walk).join("").replace(/\s+/g, " ").trim()
+}
+
 describe("Button (wrapper src/components/button.tsx ของ Button ใน src/components/ui)", () => {
   it("isLoading → ปุ่ม disabled และแสดงข้อความภาษาไทยแทน children", () => {
     const el = render(<Button isLoading>ยืนยัน</Button>)
@@ -41,21 +64,25 @@ describe("Button (wrapper src/components/button.tsx ของ Button ใน src/
     expect(button.getAttribute("data-slot")).toBe("button")
   })
 
-  it("AC-270 (SFUI-26j, กฎ 105): isLoading → Spinner ของ shadcn (role=status, aria-label ไทย) อยู่ก่อนข้อความ กำลังดำเนินการ... และปุ่ม disabled", () => {
+  // SFUI-N1 (กฎ 115a–b, AC-487 — แทนท่อน [role="status"] ของ AC-270): spinner ในปุ่มเป็นของตกแต่ง (aria-hidden) ชื่อปุ่ม = ข้อความอย่างเดียว
+  it("AC-487 (SFUI-N1, กฎ 115a–b): isLoading → Spinner aria-hidden + motion-reduce:animate-none อยู่ก่อนข้อความ ไม่มี role=status ใน accessibility tree", () => {
     const button = render(<Button isLoading>ยืนยัน</Button>).querySelector("button")!
     expect(button.disabled).toBe(true)
-    const status = button.querySelector('[role="status"]')!
-    expect(status).not.toBeNull()
-    expect(status.tagName.toLowerCase()).toBe("svg")
-    expect(status.getAttribute("aria-label")).toBe("กำลังโหลด")
-    expect(status.getAttribute("data-icon")).toBe("inline-start")
-    expect(button.firstChild).toBe(status)
+    expect(accessibleName(button)).toBe("กำลังดำเนินการ...")
+    expect(statusInTree(button)).toEqual([])
+    const svg = button.querySelector("svg")!
+    expect(svg).not.toBeNull()
+    expect(svg.getAttribute("aria-hidden")).toBe("true")
+    expect(svg.classList.contains("motion-reduce:animate-none")).toBe(true)
+    expect(svg.classList.contains("animate-spin")).toBe(true)
+    expect(svg.getAttribute("data-icon")).toBe("inline-start")
+    expect(button.firstChild).toBe(svg)
     expect(button.textContent).toBe("กำลังดำเนินการ...")
     expect(button.querySelector('[aria-label="Loading"]')).toBeNull()
   })
 
   it("ไม่ loading → ไม่มี spinner", () => {
-    expect(render(<Button>ยืนยัน</Button>).querySelector('[role="status"]')).toBeNull()
+    expect(render(<Button>ยืนยัน</Button>).querySelector("svg")).toBeNull()
   })
 
   it("ไม่ loading → แสดง children และกดได้", () => {

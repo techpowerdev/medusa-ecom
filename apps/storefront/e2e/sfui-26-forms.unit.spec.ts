@@ -315,6 +315,123 @@ test.describe("AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด =
   })
 })
 
+// SFUI-N1 (spec 09 กฎ 115b, 115d — AC-487, AC-489): spinner หยุดหมุนเมื่อผู้ใช้ตั้ง reduce motion; autoComplete ของที่อยู่ใช้ token ของ HTML
+const REDUCE_MOTION = /(^|\s)motion-reduce:animate-none(\s|$)/
+
+/** ชื่อท้องถิ่นของ `Spinner` ที่ import จาก `@/components/ui/spinner` */
+const spinnerNames = (sf: ts.SourceFile) =>
+  sf.statements
+    .filter(ts.isImportDeclaration)
+    .filter((d) => /(^|\/)components\/ui\/spinner$/.test((d.moduleSpecifier as ts.StringLiteral).text))
+    .flatMap((d) => {
+      const b = d.importClause?.namedBindings
+      return b && ts.isNamedImports(b) ? b.elements.filter((e) => (e.propertyName ?? e.name).text === "Spinner").map((e) => e.name.text) : []
+    })
+
+/** `<Spinner` ที่ไม่มี class `motion-reduce:animate-none` (literal ใน className) */
+function spinnersWithoutReduceMotion(file: string, sf: ts.SourceFile): string[] {
+  const names = spinnerNames(sf)
+  return jsxElements(sf)
+    .filter((el) => names.includes(el.tagName.getText()))
+    .filter(
+      (el) =>
+        !el.attributes.properties.some(
+          (a) => ts.isJsxAttribute(a) && a.name.getText() === "className" && !!a.initializer && literals(a.initializer).some((t) => REDUCE_MOTION.test(t))
+        )
+    )
+    .map((el) => location(file, el))
+}
+
+test.describe("AC-487 (SFUI-N1, กฎ 115b): ทุก <Spinner> นอก ui/ มี motion-reduce:animate-none", () => {
+  test("self-check: fixture ที่ไม่มี class ถูกจับ ที่มี class ผ่าน", () => {
+    const fixture = (cls: string) =>
+      ts.createSourceFile(
+        "fixture.tsx",
+        `import { Spinner } from "@/components/ui/spinner"\nexport const A = () => <Spinner aria-label="กำลังโหลด"${cls} />`,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TSX
+      )
+    expect(spinnersWithoutReduceMotion("fixture.tsx", fixture(""))).toEqual(["fixture.tsx:2"])
+    expect(spinnersWithoutReduceMotion("fixture.tsx", fixture(' className="size-3"'))).toEqual(["fixture.tsx:2"])
+    expect(spinnersWithoutReduceMotion("fixture.tsx", fixture(' className="size-3 motion-reduce:animate-none"'))).toEqual([])
+  })
+
+  test("src/**/*.tsx (ไม่ใช่ ui/ และ test)", () => {
+    let count = 0
+    const offenders: string[] = []
+    for (const file of ownSources().filter((f) => f.endsWith(".tsx"))) {
+      const sf = parse(file)
+      const names = spinnerNames(sf)
+      count += jsxElements(sf).filter((el) => names.includes(el.tagName.getText())).length
+      offenders.push(...spinnersWithoutReduceMotion(file, sf))
+    }
+    expect(count, "มีผู้ใช้ Spinner").toBeGreaterThan(0)
+    expect(offenders, "เติม className motion-reduce:animate-none").toEqual([])
+  })
+})
+
+/** element ปุ่ม: `<button>` หรือ component ชื่อลงท้าย `Button` (เช่น `Button`, `ShadcnButton`) */
+const BUTTON_TAG = /(^button$|Button$)/
+
+/**
+ * qa #984 D2 (กฎ 115b): `<Spinner` ที่อยู่ใต้ปุ่มใน JSX (ปุ่มมีชื่อจากข้อความหรือ aria-label) ต้อง `aria-hidden="true"`
+ * — spinner ที่สร้างเป็นตัวแปรแล้วใส่ในปุ่ม (เช่น `icon` ของ DeleteButton) static นี้มองไม่เห็น ตรวจด้วย unit ของ component นั้น
+ */
+function spinnersInButtonNotHidden(file: string, sf: ts.SourceFile): string[] {
+  const names = spinnerNames(sf)
+  const insideButton = (node: ts.Node) => {
+    for (let p = node.parent; p; p = p.parent) {
+      if (ts.isJsxElement(p) && BUTTON_TAG.test(p.openingElement.tagName.getText())) return true
+    }
+    return false
+  }
+  return jsxElements(sf)
+    .filter((el) => names.includes(el.tagName.getText()) && insideButton(el))
+    .filter(
+      (el) =>
+        !el.attributes.properties.some(
+          (a) => ts.isJsxAttribute(a) && a.name.getText() === "aria-hidden" && !!a.initializer && literals(a.initializer).includes("true")
+        )
+    )
+    .map((el) => location(file, el))
+}
+
+test.describe("AC-487 (b) (SFUI-N1, กฎ 115b): <Spinner> ในปุ่ม aria-hidden", () => {
+  const fixture = (attrs: string) =>
+    ts.createSourceFile(
+      "fixture.tsx",
+      `import { Spinner } from "@/components/ui/spinner"\nexport const A = () => (\n<Button>\n{x ? <Spinner aria-label="กำลังโหลด"${attrs} /> : null}\nลบ\n</Button>\n)\nexport const B = () => <p><Spinner aria-label="กำลังโหลด" />กำลังโหลด</p>`,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX
+    )
+
+  test("self-check: spinner ในปุ่มที่ไม่มี aria-hidden ถูกจับ, มี aria-hidden ผ่าน, spinner นอกปุ่มไม่ถูกจับ", () => {
+    expect(spinnersInButtonNotHidden("fixture.tsx", fixture(""))).toEqual(["fixture.tsx:4"])
+    expect(spinnersInButtonNotHidden("fixture.tsx", fixture(' aria-hidden="true"'))).toEqual([])
+  })
+
+  test("src/**/*.tsx (ไม่ใช่ ui/ และ test)", () => {
+    const offenders: string[] = []
+    for (const file of ownSources().filter((f) => f.endsWith(".tsx"))) offenders.push(...spinnersInButtonNotHidden(file, parse(file)))
+    expect(offenders, 'เติม aria-hidden="true"').toEqual([])
+  })
+})
+
+test.describe("AC-489 (SFUI-N1, กฎ 115d): autoComplete ของที่อยู่", () => {
+  test('ไม่มี "locality" (ไม่ใช่ token ของ HTML autocomplete — city ใช้ address-level2) ใน src/**/*.tsx', () => {
+    const offenders: string[] = []
+    for (const file of ownSources().filter((f) => f.endsWith(".tsx"))) {
+      const sf = parse(file)
+      walk(sf, (n) => {
+        if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text === "locality") offenders.push(location(file, n))
+      })
+    }
+    expect(offenders).toEqual([])
+  })
+})
+
 /** literal อยู่ใน JSX (เป็นค่า attribute หรือ expression ลูกของ element) */
 function isInsideJsx(node: ts.Node): boolean {
   for (let p = node.parent; p; p = p.parent) {

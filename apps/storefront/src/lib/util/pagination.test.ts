@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { pageFromSearchParam, totalPages } from "./pagination"
+import { MAX_PAGE, pageFromSearchParam, totalPages } from "./pagination"
 
 // CORE-78 (spec 01 กฎข้อ 136d, AC-177): helper เดียวแทน `ordersPage` (CORE-68) และ `vouchersPagination` (EV-7e) — ผลเดิมทุกกรณี
 describe("pageFromSearchParam", () => {
@@ -20,6 +20,22 @@ describe("pageFromSearchParam", () => {
     for (const p of ["0", "-1", "abc", "1.5", "", " 2", "02", ["2", "3"]]) {
       expect(pageFromSearchParam(p, 10), JSON.stringify(p)).toEqual({ page: 1, offset: 0 })
       expect(pageFromSearchParam(p, 20), JSON.stringify(p)).toEqual({ page: 1, offset: 0 })
+    }
+  })
+
+  // CORE-N1 (spec 01 กฎข้อ 182, AC-482): เลขหน้ามหาศาลจำกัดที่ MAX_PAGE (10000) — offset ไม่เกินที่ backend รับ
+  it("?page= เกิน MAX_PAGE → ใช้ MAX_PAGE (10000)", () => {
+    expect(pageFromSearchParam("99999999999999999999", 10)).toEqual({ page: 10000, offset: 9999 * 10 })
+    expect(pageFromSearchParam("99999999999999999999", 20)).toEqual({ page: 10000, offset: 9999 * 20 })
+    expect(pageFromSearchParam("10001", 10)).toEqual({ page: 10000, offset: 9999 * 10 })
+    expect(pageFromSearchParam("10000", 10)).toEqual({ page: 10000, offset: 9999 * 10 })
+    expect(pageFromSearchParam("9999", 10)).toEqual({ page: 9999, offset: 9998 * 10 })
+    expect(MAX_PAGE).toBe(10000)
+  })
+
+  it("CORE-N1: ค่าที่ไม่ใช่จำนวนเต็มบวกยังเป็นหน้า 1", () => {
+    for (const p of ["0", "-1", "abc", undefined, ["2"]]) {
+      expect(pageFromSearchParam(p, 10), JSON.stringify(p)).toEqual({ page: 1, offset: 0 })
     }
   })
 })
