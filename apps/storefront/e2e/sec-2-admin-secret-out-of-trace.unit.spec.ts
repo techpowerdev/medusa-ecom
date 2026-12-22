@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 import fs from "node:fs"
 import path from "node:path"
+import * as ts from "typescript"
 
 import { adminSessionCookie, adminToken } from "./support/admin-auth"
 
@@ -124,13 +125,50 @@ test.describe("AC-210 static guard", () => {
     PAY19,
     ...["promptpay-race.ts", "stripe.ts", "medusa.ts", "flash-sale.ts", "cart-completion.ts"].map((f) => path.join("support", f)),
   ]
-  // expect(x, `...${await res.text()}`) / expect(x, await res.text()) / expect(x, JSON.stringify(body))
-  const BODY_IN_EXPECT =
-    /expect(?:\.soft)?\([^,\n]*,\s*(?:`[^`\n]*\$\{\s*await [\w.]+\.text\(\)|await [\w.]+\.text\(\)|JSON\.stringify\()/.source
-  const EMAIL_TO_REPORT = new RegExp(
-    [/\.(?:fill|type|pressSequentially)\([^)\n]*email/.source, /console\.\w+\([^)\n]*email/.source, BODY_IN_EXPECT].join("|"),
-    "i"
-  )
+  /**
+   * กฎข้อ 35a (OPS-N4): body-ใน-expect ตรวจด้วย AST (regex ทีละบรรทัดเดิมหลุดเมื่ออาร์กิวเมนต์ขึ้นบรรทัดใหม่/อาร์กิวเมนต์แรกมี comma)
+   * — ทุก `expect(…)`/`expect.soft(…)` ที่มีอาร์กิวเมนต์ที่ 2: offender เมื่อมี `await <x>.text()` โดยไม่ผ่านกิ่ง `?:`
+   * หรือมี `JSON.stringify(` ที่ใดก็ได้ (รวมในกิ่ง `?:`); รายงาน `file:line` ของ `expect`
+   */
+  const isExpect = (callee: ts.Expression) =>
+    (ts.isIdentifier(callee) && callee.text === "expect") ||
+    (ts.isPropertyAccessExpression(callee) &&
+      ts.isIdentifier(callee.expression) &&
+      callee.expression.text === "expect" &&
+      callee.name.text === "soft")
+  const someNode = (node: ts.Node, match: (n: ts.Node) => boolean, skipBranches: boolean): boolean => {
+    if (match(node)) return true
+    if (skipBranches && ts.isConditionalExpression(node)) return someNode(node.condition, match, skipBranches)
+    return ts.forEachChild(node, (child) => someNode(child, match, skipBranches) || undefined) ?? false
+  }
+  const isAwaitText = (n: ts.Node) =>
+    ts.isAwaitExpression(n) &&
+    ts.isCallExpression(n.expression) &&
+    ts.isPropertyAccessExpression(n.expression.expression) &&
+    n.expression.expression.name.text === "text" &&
+    n.expression.arguments.length === 0
+  const isStringify = (n: ts.Node) =>
+    ts.isCallExpression(n) &&
+    ts.isPropertyAccessExpression(n.expression) &&
+    ts.isIdentifier(n.expression.expression) &&
+    n.expression.expression.text === "JSON" &&
+    n.expression.name.text === "stringify"
+  const bodyInExpectOffenders = (files: { file: string; source: string }[]) =>
+    files.flatMap(({ file, source }) => {
+      const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+      const found: string[] = []
+      const visit = (node: ts.Node) => {
+        if (ts.isCallExpression(node) && isExpect(node.expression) && node.arguments.length >= 2) {
+          const message = node.arguments[1]
+          if (someNode(message, isAwaitText, true) || someNode(message, isStringify, false)) {
+            found.push(`${file}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`)
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(sf)
+      return found
+    })
   const lineOffenders = (pattern: RegExp) => (files: { file: string; source: string }[]) =>
     files.flatMap(({ file, source }) =>
       source
@@ -138,9 +176,15 @@ test.describe("AC-210 static guard", () => {
         .map((line, i) => (pattern.test(line) ? `${file}:${i + 1}` : ""))
         .filter(Boolean)
     )
-  const emailReportOffenders = lineOffenders(EMAIL_TO_REPORT)
-  /** กฎข้อ 34d (OPS-N3): ทุก `support/*.ts` — เฉพาะรูป body-ใน-expect (กฎ fill/console อีเมลคงไว้ที่ PAY19_CHAIN — helper login ใช้อีเมลสุ่ม) */
-  const bodyInExpectOffenders = lineOffenders(new RegExp(BODY_IN_EXPECT, "i"))
+  const EMAIL_FILL_OR_CONSOLE = new RegExp(
+    [/\.(?:fill|type|pressSequentially)\([^)\n]*email/.source, /console\.\w+\([^)\n]*email/.source].join("|"),
+    "i"
+  )
+  /** กฎ 30d4 (PAY19_CHAIN): fill/console อีเมล (ทีละบรรทัด) + body-ใน-expect (AST) — กฎ 34d: ไฟล์ support อื่นตรวจเฉพาะ body-ใน-expect */
+  const emailReportOffenders = (files: { file: string; source: string }[]) => [
+    ...lineOffenders(EMAIL_FILL_OR_CONSOLE)(files),
+    ...bodyInExpectOffenders(files),
+  ]
   const supportSources = () =>
     fs
       .readdirSync(path.join(E2E, "support"))
@@ -172,7 +216,7 @@ test.describe("AC-210 static guard", () => {
     }
   })
 
-  test("AC-481: ทุก e2e/support/*.ts ไม่ใส่ body ของ response/JSON.stringify ในข้อความ expect แบบไม่มีเงื่อนไข", () => {
+  test("AC-481/AC-498 (3): ทุก e2e/support/*.ts ไม่ใส่ body ของ response ในข้อความ expect แบบไม่มีเงื่อนไข และไม่ JSON.stringify ทุกกิ่ง", () => {
     const files = supportSources()
     expect(files.length).toBeGreaterThan(PAY19_CHAIN.length)
     expect(bodyInExpectOffenders(files)).toEqual([])
@@ -188,14 +232,38 @@ test.describe("AC-210 static guard", () => {
     }
     // fill/console อีเมลไม่ขยายไปทุกไฟล์ support (กฎ 34d)
     expect(bodyInExpectOffenders([{ file: "x.ts", source: "  await page.fill(customer.email)" }])).toEqual([])
+    // กฎ 35c: ทั้งไฟล์ (AST) — ไฟล์ยังมีรูปที่ต้องไม่ถูกจับ (กัน test ว่าง)
     const evoucher = read(path.join("support", "evoucher.ts"))
-    const conditional = evoucher.split("\n").find((line) => /res\.status\(\) === 200 \? what : `\$\{what\}: \$\{await res\.text\(\)\}`/.test(line))
-    expect(conditional, "support/evoucher.ts ยังมีข้อความแบบมีเงื่อนไข").toBeDefined()
-    expect(bodyInExpectOffenders([{ file: "evoucher.ts", source: conditional! }])).toEqual([])
+    expect(evoucher, "support/evoucher.ts ยังมีข้อความแบบมีเงื่อนไข").toMatch(
+      /expect\(res\.status\(\), res\.status\(\) === 200 \? what : `\$\{what\}: \$\{await res\.text\(\)\}`\)/
+    )
+    expect(bodyInExpectOffenders([{ file: "evoucher.ts", source: evoucher }])).toEqual([])
     const cleanup = read(path.join("support", "cleanup.ts"))
-    const pushed = cleanup.split("\n").find((line) => line.includes("failed.push(") && line.includes("await res.text()"))
-    expect(pushed, "support/cleanup.ts ยังมี failed.push(... await res.text())").toBeDefined()
-    expect(bodyInExpectOffenders([{ file: "cleanup.ts", source: pushed! }])).toEqual([])
+    expect(cleanup, "support/cleanup.ts ยังมี failed.push(... await res.text())").toMatch(/failed\.push\(`[^`]*\$\{await res\.text\(\)\}`\)/)
+    expect(bodyInExpectOffenders([{ file: "cleanup.ts", source: cleanup }])).toEqual([])
+  })
+
+  test("AC-498 (1): AST จับรูปที่ regex เดิมหลุด — หลายบรรทัด, comma ในอาร์กิวเมนต์แรก, expect.soft, stringify ในกิ่ง ?:", () => {
+    for (const source of [
+      "expect(\n  res.status(),\n  `${what}: ${await res.text()}`\n).toBe(200)",
+      "expect(fn(a, b), await res.text())",
+      "expect.soft(x, JSON.stringify(y))",
+      'expect(x, ok ? "a" : JSON.stringify(y))',
+    ]) {
+      expect(bodyInExpectOffenders([{ file: "x.ts", source }]), source).toEqual(["x.ts:1"])
+    }
+    // รายงานบรรทัดของ expect (ไม่ใช่บรรทัดของ .text())
+    expect(bodyInExpectOffenders([{ file: "x.ts", source: "const a = 1\nexpect(\n  x,\n  await r.text()\n)" }])).toEqual(["x.ts:2"])
+  })
+
+  test("AC-498 (2): ไม่ถูกจับ — .text() เฉพาะในกิ่ง ?:, failed.push(...), expect ไม่มีข้อความ", () => {
+    for (const source of [
+      "expect(x, ok ? what : `${what}: ${await res.text()}`)",
+      "failed.push(`${await res.text()}`)",
+      "expect(x).toBe(1)",
+    ]) {
+      expect(bodyInExpectOffenders([{ file: "x.ts", source }]), source).toEqual([])
+    }
   })
 
   test("AC-481: placeCapturedOrder (support/evoucher.ts) ไม่ใส่ cart/order ทั้งก้อนในข้อความ expect (มีอีเมลลูกค้า)", () => {
