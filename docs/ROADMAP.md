@@ -129,7 +129,7 @@ evidence `docs/evidence/r65/<TASK>/`
 | CORE-N2 | 01 | หน้า order "การชำระเงิน" ไม่ตัดชื่อวิธีชำระกลางคำ (320/390) | `order/components/payment-details` | AC-483 | ✓ | ☐ |
 | CORE-N3 | 01 | สมัครสำเร็จแล้ว dashboard เริ่มบนสุด (เริ่มด้วย e2e red — ผ่านบน develop = ปิด) | `account/components/register` | AC-484 | ✓ | ☐ |
 | SFUI-N1 | 09 | a11y: spinner ในปุ่มไม่อ่านซ้ำ + `motion-reduce`, ชื่อสินค้าในปุ่มลบ, `autoComplete` ที่อยู่ | `components/button.tsx`, `delete-button`, ฟอร์มที่อยู่ | AC-487–489 | ✓ | ☐ |
-| SFUI-N2 | 09 | ลบ icon/keyframe/provider ideal+bancontact ที่ไม่มีผู้ใช้ | `lib/constants.tsx`, `globals.css`, `common/icons/*` | AC-490 | — | ☐ |
+| SFUI-N2 | 09 | ลบ icon/keyframe/provider ideal+bancontact ที่ไม่มีผู้ใช้ | `lib/constants.tsx`, `globals.css`, `common/icons/*` | AC-490 | — | ☑ |
 | CORE-N4 | 01 | 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" กลับหน้าเดิม (Q-R65-1 = ข) | `cart/components/item`, `checkout/components/payment` (ใช้ `AccountLink` เดิมของ CORE-103) | AC-491 | ✓ | ☐ |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r65 → OPS-N3 (แตะ fixture ที่ทุก e2e ใช้ — ลด flaky ให้ตัวถัดไป) → PAY-N1 → PAY-N2 →
