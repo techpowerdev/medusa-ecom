@@ -1,0 +1,79 @@
+# OPS-N4 — AC-498 (spec 07 กฎข้อ 35) ผล test ในเครื่อง 2026-12-23 (base origin/develop d01f9697)
+
+## ผลของ regex เดิม (BODY_IN_EXPECT ทีละบรรทัด) กับสี่แบบของ AC-498 (1)
+แบบที่ 1: "expect(\n  res.status(),\n  `${what}: ${await res.text()}`\n).toBe(200)" -> regex เดิม ไม่จับ
+แบบที่ 2: "expect(fn(a, b), await res.text())" -> regex เดิม ไม่จับ
+แบบที่ 3: "expect.soft(x, JSON.stringify(y))" -> regex เดิม จับได้ (บรรทัด 1)
+แบบที่ 4: "expect(x, ok ? \"a\" : JSON.stringify(y))" -> regex เดิม ไม่จับ
+→ แบบที่ 1, 2, 4 regex เดิมไม่จับ; แบบที่ 3 จับได้ (กันถอย) — guard ใหม่ (AST) จับทั้งสี่แบบ
+
+## Red — guard AST ใหม่ก่อนแก้ support/medusa.ts:235 (ล้มที่ support/medusa.ts:235 ด้วยท่อน JSON.stringify ในกิ่ง ?:)
+npx playwright test --project=unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts
+  ✓   1 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:44:7 › AC-210 static guard › ไม่มีไฟล์ใน e2e/** (ยกเว้น helper) อ่าน env credential ของ admin (140ms)
+  ✓   2 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:51:7 › AC-210 static guard › guard จับวิธีหลบ: bracket/env()/destructure — ข้อความ skip ไม่นับ (3ms)
+  ✓   3 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:63:7 › AC-210 static guard › helper เรียก backend ด้วย fetch ของ Node และ export แค่ adminToken กับ adminSessionCookie (6ms)
+  ✓   4 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:72:7 › AC-210 static guard › adminHeaders ไม่ login เองผ่าน request ของ Playwright (1ms)
+  ✓   5 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:76:7 › AC-210 static guard › loginAdmin ไม่กรอกฟอร์ม/ไม่ส่งค่าเข้า browser — ใช้ cookie จาก adminSessionCookie (2ms)
+  ✓   6 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:83:7 › AC-210 static guard › mutation: loginAdmin ที่ใช้ keyboard.type / evaluate / fill → guard จับ (2ms)
+  ✓   7 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:111:7 › AC-210 static guard › E2E_PROMPTPAY_REFUND_EMAIL อ่านเฉพาะใน pay-19 และ pay-19 ยังปิด trace (34ms)
+  ✘   8 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:195:7 › AC-210 static guard › ไฟล์ที่ pay-19 ส่ง customer ผ่าน ไม่ fill/type อีเมล หรือพิมพ์อีเมลลง console (ชื่อ step/stdout ของ HTML report) (275ms)
+  ✓   9 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:199:7 › AC-210 static guard › mutation: body ใน expect / fill(customer.email) / type(email) / console.log(ctx.customer.email) → guard จับ (25ms)
+  ✘  10 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:219:7 › AC-210 static guard › AC-481/AC-498 (3): ทุก e2e/support/*.ts ไม่ใส่ body ของ response ในข้อความ expect แบบไม่มีเงื่อนไข และไม่ JSON.stringify ทุกกิ่ง (440ms)
+  ✓  11 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:225:7 › AC-210 static guard › AC-481 mutation: body-ใน-expect 3 รูปถูกจับ; แบบมีเงื่อนไข (evoucher.ts) และ cleanup.ts (ไม่ใช่ expect) ไม่ถูกจับ (136ms)
+  ✓  12 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:246:7 › AC-210 static guard › AC-498 (1): AST จับรูปที่ regex เดิมหลุด — หลายบรรทัด, comma ในอาร์กิวเมนต์แรก, expect.soft, stringify ในกิ่ง ?: (8ms)
+  ✓  13 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:259:7 › AC-210 static guard › AC-498 (2): ไม่ถูกจับ — .text() เฉพาะในกิ่ง ?:, failed.push(...), expect ไม่มีข้อความ (40ms)
+  ✓  14 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:269:7 › AC-210 static guard › AC-481: placeCapturedOrder (support/evoucher.ts) ไม่ใส่ cart/order ทั้งก้อนในข้อความ expect (มีอีเมลลูกค้า) (2ms)
+  ✓  15 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:275:7 › AC-210 static guard › mutation: ลบ trace: "off" ใน pay-19 หรืออ่านอีเมลในไฟล์อื่น → guard จับ (3ms)
+  ✓  16 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:320:7 › AC-211 helper admin-auth › adminToken POST /auth/user/emailpass ด้วย JSON email/password แล้วคืน token (14ms)
+  ✓  17 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:330:7 › AC-211 helper admin-auth › ใช้ SEED_ADMIN_* เมื่อไม่ตั้ง E2E_ADMIN_* (5ms)
+  ✓  18 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:340:7 › AC-211 helper admin-auth › adminSessionCookie POST /auth/session ด้วย Bearer และคืน cookie ตาม Set-Cookie ตัวเดียว (ไม่ hard-code ชื่อ) (1ms)
+  ✓  19 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:368:7 › AC-211 helper admin-auth › Set-Cookie ไม่มี attribute → httpOnly/secure false, ไม่มี sameSite/expires (2ms)
+  ✓  20 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:373:7 › AC-211 helper admin-auth › มี Set-Cookie มากกว่าหนึ่งตัว → Error บอกจำนวนและชื่อ ไม่มีค่า (ไม่เลือกเงียบๆ) (2ms)
+  ✓  21 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:386:7 › AC-211 helper admin-auth › /auth/session ไม่ตอบ Set-Cookie → Error บอก path และจำนวน 0 ไม่มี token (4ms)
+  ✓  22 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:394:7 › AC-211 helper admin-auth › ตอบ 401 ที่ echo รหัส/token → Error มี method/path/status แต่ไม่มีรหัส, token, Bearer, authorization (55ms)
+  ✓  23 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:408:7 › AC-211 helper admin-auth › 401 ที่ echo รหัสรูป JSON-escape และ encodeURIComponent → Error ไม่มีรูปใดของรหัส (10ms)
+  ✓  24 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:424:7 › AC-211 helper admin-auth › body ของ 2xx parse JSON ไม่ได้ → Error (ไม่ใช่ SyntaxError ดิบ) ที่ redact แล้ว (1ms)
+  ✓  25 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:436:7 › AC-211 helper admin-auth › /auth/session ตอบ 401 ที่ echo token → Error ไม่มี token (3ms)
+  ✓  26 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:445:7 › AC-211 helper admin-auth › ทุก call ส่ง AbortSignal (timeout) (3ms)
+  ✓  27 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:452:7 › AC-211 helper admin-auth › ไม่ตั้ง env → ข้อความมีชื่อ env ไม่มีค่า และไม่เรียก backend (1ms)
+  2 failed
+  25 passed (7.3s)
+  (สอง test ที่ล้มรายงาน offender = ["support/medusa.ts:235"])
+
+## Green — หลังแก้ support/medusa.ts:235 (type + error.message แทน JSON.stringify(completed))
+  ✓   1 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:44:7 › AC-210 static guard › ไม่มีไฟล์ใน e2e/** (ยกเว้น helper) อ่าน env credential ของ admin (99ms)
+  ✓   2 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:51:7 › AC-210 static guard › guard จับวิธีหลบ: bracket/env()/destructure — ข้อความ skip ไม่นับ (8ms)
+  ✓   3 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:63:7 › AC-210 static guard › helper เรียก backend ด้วย fetch ของ Node และ export แค่ adminToken กับ adminSessionCookie (7ms)
+  ✓   4 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:72:7 › AC-210 static guard › adminHeaders ไม่ login เองผ่าน request ของ Playwright (1ms)
+  ✓   5 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:76:7 › AC-210 static guard › loginAdmin ไม่กรอกฟอร์ม/ไม่ส่งค่าเข้า browser — ใช้ cookie จาก adminSessionCookie (4ms)
+  ✓   6 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:83:7 › AC-210 static guard › mutation: loginAdmin ที่ใช้ keyboard.type / evaluate / fill → guard จับ (3ms)
+  ✓   7 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:111:7 › AC-210 static guard › E2E_PROMPTPAY_REFUND_EMAIL อ่านเฉพาะใน pay-19 และ pay-19 ยังปิด trace (21ms)
+  ✓   8 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:195:7 › AC-210 static guard › ไฟล์ที่ pay-19 ส่ง customer ผ่าน ไม่ fill/type อีเมล หรือพิมพ์อีเมลลง console (ชื่อ step/stdout ของ HTML report) (38ms)
+  ✓   9 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:199:7 › AC-210 static guard › mutation: body ใน expect / fill(customer.email) / type(email) / console.log(ctx.customer.email) → guard จับ (3ms)
+  ✓  10 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:219:7 › AC-210 static guard › AC-481/AC-498 (3): ทุก e2e/support/*.ts ไม่ใส่ body ของ response ในข้อความ expect แบบไม่มีเงื่อนไข และไม่ JSON.stringify ทุกกิ่ง (86ms)
+  ✓  11 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:225:7 › AC-210 static guard › AC-481 mutation: body-ใน-expect 3 รูปถูกจับ; แบบมีเงื่อนไข (evoucher.ts) และ cleanup.ts (ไม่ใช่ expect) ไม่ถูกจับ (3ms)
+  ✓  12 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:246:7 › AC-210 static guard › AC-498 (1): AST จับรูปที่ regex เดิมหลุด — หลายบรรทัด, comma ในอาร์กิวเมนต์แรก, expect.soft, stringify ในกิ่ง ?: (1ms)
+  ✓  13 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:259:7 › AC-210 static guard › AC-498 (2): ไม่ถูกจับ — .text() เฉพาะในกิ่ง ?:, failed.push(...), expect ไม่มีข้อความ (2ms)
+  ✓  14 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:269:7 › AC-210 static guard › AC-481: placeCapturedOrder (support/evoucher.ts) ไม่ใส่ cart/order ทั้งก้อนในข้อความ expect (มีอีเมลลูกค้า) (1ms)
+  ✓  15 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:275:7 › AC-210 static guard › mutation: ลบ trace: "off" ใน pay-19 หรืออ่านอีเมลในไฟล์อื่น → guard จับ (1ms)
+  ✓  16 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:320:7 › AC-211 helper admin-auth › adminToken POST /auth/user/emailpass ด้วย JSON email/password แล้วคืน token (4ms)
+  ✓  17 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:330:7 › AC-211 helper admin-auth › ใช้ SEED_ADMIN_* เมื่อไม่ตั้ง E2E_ADMIN_* (1ms)
+  ✓  18 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:340:7 › AC-211 helper admin-auth › adminSessionCookie POST /auth/session ด้วย Bearer และคืน cookie ตาม Set-Cookie ตัวเดียว (ไม่ hard-code ชื่อ) (2ms)
+  ✓  19 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:368:7 › AC-211 helper admin-auth › Set-Cookie ไม่มี attribute → httpOnly/secure false, ไม่มี sameSite/expires (0ms)
+  ✓  20 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:373:7 › AC-211 helper admin-auth › มี Set-Cookie มากกว่าหนึ่งตัว → Error บอกจำนวนและชื่อ ไม่มีค่า (ไม่เลือกเงียบๆ) (1ms)
+  ✓  21 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:386:7 › AC-211 helper admin-auth › /auth/session ไม่ตอบ Set-Cookie → Error บอก path และจำนวน 0 ไม่มี token (1ms)
+  ✓  22 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:394:7 › AC-211 helper admin-auth › ตอบ 401 ที่ echo รหัส/token → Error มี method/path/status แต่ไม่มีรหัส, token, Bearer, authorization (1ms)
+  ✓  23 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:408:7 › AC-211 helper admin-auth › 401 ที่ echo รหัสรูป JSON-escape และ encodeURIComponent → Error ไม่มีรูปใดของรหัส (1ms)
+  ✓  24 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:424:7 › AC-211 helper admin-auth › body ของ 2xx parse JSON ไม่ได้ → Error (ไม่ใช่ SyntaxError ดิบ) ที่ redact แล้ว (1ms)
+  ✓  25 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:436:7 › AC-211 helper admin-auth › /auth/session ตอบ 401 ที่ echo token → Error ไม่มี token (1ms)
+  ✓  26 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:445:7 › AC-211 helper admin-auth › ทุก call ส่ง AbortSignal (timeout) (1ms)
+  ✓  27 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:452:7 › AC-211 helper admin-auth › ไม่ตั้ง env → ข้อความมีชื่อ env ไม่มีค่า และไม่เรียก backend (1ms)
+  27 passed (2.5s)
+
+## ชุดเต็ม pnpm --filter storefront test:e2e:unit
+399 passed (8.9s) — guard AST ไม่พบ offender อื่นใน e2e/support/*.ts
+
+## pnpm lint && pnpm typecheck
+ผ่าน (0 errors; warnings เดิมไม่อยู่ในไฟล์ที่แตะ)
+
+## AC-498 (5) e2e ที่ใช้ completeCart — ดู CI ของ PR (ชุดเต็ม รวม pay-19 เพราะ support/medusa.ts อยู่ใน closure refund_email)

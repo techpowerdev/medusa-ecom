@@ -11,7 +11,7 @@ import {
 
 import { listCustomerEvouchers } from "@lib/data/evouchers"
 import { VOUCHERS_PAGE_SIZE, vouchersHasNext } from "@lib/util/evoucher"
-import { pageFromSearchParam, totalPages } from "@lib/util/pagination"
+import { pageFromSearchParam, queryWithoutPage, totalPages } from "@lib/util/pagination"
 import VoucherCard from "@modules/evoucher/components/voucher-card"
 
 export const metadata: Metadata = {
@@ -24,12 +24,18 @@ export const dynamic = "force-dynamic"
 
 type Props = {
   params: Promise<{ countryCode: string }>
-  searchParams: Promise<{ page?: string | string[] }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
 export default async function Vouchers(props: Props) {
   // EV-7e (กฎข้อ 29a): หน้าละ 20 รายการตาม `?page=` — ไม่ตัดที่ 100
-  const pagination = pageFromSearchParam((await props.searchParams).page, VOUCHERS_PAGE_SIZE)
+  const searchParams = await props.searchParams
+  const pagination = pageFromSearchParam(searchParams.page, VOUCHERS_PAGE_SIZE)
+  // CORE-N7 (กฎข้อ 188): ?page= ผิดรูป → URL ที่ไม่มี page (คง query อื่น) ก่อนอ่าน backend
+  if (!pagination.canonical) {
+    const { countryCode } = await props.params
+    redirect(`/${countryCode}/account/vouchers${queryWithoutPage(searchParams)}`)
+  }
   const { evouchers, count } = await listCustomerEvouchers(
     VOUCHERS_PAGE_SIZE,
     pagination.offset

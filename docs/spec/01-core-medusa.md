@@ -3881,7 +3881,7 @@ Goal (owner's words — ผ่าน session หลัก): คัด backlog �
 Out of scope: `?page=` ของ categories/collections/flash campaign (`parseInt` ของ starter — grid ว่าง ไม่ใช่ 500; qa FS-43 คงใน backlog) · ข้อความ "ชำระเงินแบบแมนนวล" (คงตาม CORE-4d)
 
 ### สาเหตุ (path ใต้ `apps/storefront/src/`)
-- CORE-N1: `lib/util/pagination.ts:5` `pageFromSearchParam` รับเลขกี่หลักก็ได้ → `offset` เกินที่ backend รับ (`?page=99999999999999999999`) → `listOrders`/`listCustomerEvouchers` ล้ม → หน้า 500/404
+- CORE-N1: `lib/util/pagination.ts:5` `pageFromSearchParam` รับเลขกี่หลักก็ได้ → `offset` เกินที่ backend รับ (`?page=99999999999999999999`) → `listCustomerEvouchers` ล้ม (route evouchers ตอบ 400) → หน้า 500/404
   ก่อนถึง redirect หน้าสุดท้ายของกฎข้อ 126/181
 - CORE-N2: `modules/order/components/payment-details/index.tsx:25` คอลัมน์ `w-1/3` ที่ 390 แคบกว่าคำ `ชำระเงินแบบแมนนวล` (`lib/constants.tsx:41`) — "แมนนวล" ไม่อยู่ในพจนานุกรมตัดคำของ browser จึงตัดกลางคำ
 - CORE-N3: ฟอร์มสมัคร (`modules/account/components/register`) สำเร็จแล้ว layout สลับเป็น dashboard โดยไม่มี navigation (`signup` คืน state — `lib/data/customer.ts`) → `scrollY` ค้างที่ตำแหน่งปุ่มสมัคร
@@ -3908,15 +3908,17 @@ none
      — ถ้า e2e AC-484 (1) **ผ่านบน develop ตั้งแต่แรก** builder หยุดและรายงาน (task ปิดเป็น "แก้แล้ว" พร้อมหลักฐาน ไม่แก้โค้ด)
 
 ### Acceptance criteria (r65 — spec 01)
-- ☑ AC-482 (CORE-N1, กฎข้อ 182) unit Vitest `src/lib/util/pagination.test.ts` (เพิ่ม/ใหม่): `"99999999999999999999"` → `page` = 10000, `offset` = 9999 × size (**ล้มบน develop** — ได้ 1e20);
-  `"10000"` → 10000; `"0"`/`"-1"`/`"abc"`/`undefined`/`["2"]` → 1; e2e ต่อใน spec vouchers/orders เดิม (`core-108-pagination-chip` หรือ `ev-7e-vouchers-partner` — builder เลือกตามข้อมูลที่มี):
-  `/th/account/orders?page=99999999999999999999` → URL ปลายทางไม่มี `page` หรือ `page=<หน้าสุดท้าย>` และ status ของ document < 500, ไม่มีหน้า error (**ล้มบน develop**)
-- ☑ AC-483 (CORE-N2, กฎข้อ 183) e2e ใหม่ `e2e/core-n2-payment-method-wrap.spec.ts` (prod build; order ที่จ่ายแบบ manual — setup แบบ `core-107-long-email.spec.ts`) ที่ 320, 390 และ 1280:
+- ☑ #981 AC-482 (CORE-N1, กฎข้อ 182) unit Vitest `src/lib/util/pagination.test.ts` (เพิ่ม/ใหม่): `"99999999999999999999"` → `page` = 10000, `offset` = 9999 × size (**ล้มบน develop** — ได้ 1e20);
+  `"10000"` → 10000; `"0"`/`"-1"`/`"abc"`/`undefined`/`["2"]` → 1; e2e ต่อใน spec vouchers/orders เดิม (`core-108-pagination-chip` — builder เลือก):
+  `/th/account/vouchers?page=99999999999999999999` และ `/th/account/orders?page=99999999999999999999` → URL ปลายทางไม่มี `page` หรือ `page=<หน้าสุดท้าย>` และ status ของ document < 500, ไม่มีหน้า error
+  — ของ vouchers **ล้มบน develop** (route evouchers ตอบ 400 กับ offset นี้); ของ orders เป็น regression test (**ไม่ล้มบน develop** — `/store/orders` รับ offset นี้ได้; review #981)
+- ☑ #983 AC-483 (CORE-N2, กฎข้อ 183) e2e ใหม่ `e2e/core-n2-payment-method-wrap.spec.ts` (prod build; order ที่จ่ายแบบ manual — setup แบบ `core-107-long-email.spec.ts`) ที่ 320, 390 และ 1280:
   `Range` ครอบข้อความใน `payment-method` → `getClientRects()` ทุกกล่องมี `top` เดียวกัน (ปัดเศษ 1px) (**ล้มบน develop** ที่ 390);
   กล่องที่ครอบส่วน "การชำระเงิน" `scrollWidth ≤ clientWidth`; ข้อความ `payment-method`/`payment-amount` เท่าค่าเดิม (อักษรไทย)
-- ☑ AC-484 (CORE-N3, กฎข้อ 184) e2e ใหม่ `e2e/core-n3-register-scroll-top.spec.ts` (prod build, ไม่ login): (1) 375×812 เปิด `/th/account?view=register` → กรอกฟอร์มสมัคร (รหัส ≥ 8) →
-  `register-button.scrollIntoViewIfNeeded()` แล้วยืนยัน `scrollY` > 0 → กดสมัคร → รอ dashboard (`account-nav` หรือ testid ของ dashboard) → `getBoundingClientRect().top` ของหัวข้อ ≥ `bottom` ของ `<header>`
-  และ < `innerHeight` (**ล้มบน develop** — ถ้าไม่ล้ม ดูกฎ 184 ท่อนท้าย); (2) เงื่อนไขเดียวกันที่ 1280×720; (3) regression: `sfui-29-password-min-length`, `sfui-26b-auth-field-errors`,
+- ☑ #985 AC-484 (CORE-N3, กฎข้อ 184) e2e ใหม่ `e2e/core-n3-register-scroll-top.spec.ts` (prod build, ไม่ login): (1) 375×812 เปิด `/th/account?view=register` → กรอกฟอร์มสมัคร (รหัส ≥ 8) →
+  `register-button.scrollIntoViewIfNeeded()` แล้วยืนยัน `scrollY` > 0 → กดสมัคร → รอ dashboard (`account-nav`; จอ < 1024 `mobile-account-nav`) → หัวข้อที่ตรวจ = element ตัวแรกตามลำดับ DOM ที่ตรง
+  `account-page-header` หรือ `overview-page-wrapper` (element แรกของ `@dashboard`) — locator `.or(...).first()` (r66 แก้ถ้อยคำให้ตรง test) และจอ < 1024 วัด `mobile-account-nav` ด้วย (หัวข้อที่เห็นจริง — เนื้อหา overview ซ่อนที่ < 1024) →
+  `getBoundingClientRect().top` ของทุกตัวที่วัด ≥ `bottom` ของ `<header>` และ < `innerHeight` (**ล้มบน develop** — ถ้าไม่ล้ม ดูกฎ 184 ท่อนท้าย); (2) เงื่อนไขเดียวกันที่ 1280×720; (3) regression: `sfui-29-password-min-length`, `sfui-26b-auth-field-errors`,
   `core-73-register-existing-email`, `core-79-login-link-mobile` ผ่าน
 
 ### Test plan (r65 — spec 01)
@@ -3926,9 +3928,9 @@ CORE-N2: grep `payment-method`/`payment-details-heading` ใน `e2e/` · CORE-N
 ### Tasks (r65 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N1 | ☑ `?page=` มหาศาลของ orders/vouchers ไม่ 500 — จำกัด `MAX_PAGE` แล้ว redirect หน้าสุดท้ายเดิม (กฎข้อ 182) | `src/lib/util/pagination.ts` (+ test), e2e vouchers/orders เดิม 1 ไฟล์ | ~5 LOC + ~60 test | AC-482 | PR เอกสาร r65 | ✓ (สั้น — 1 รูป) |
-| CORE-N2 | ☑ หน้า order ส่วน "การชำระเงิน" ไม่ตัดชื่อวิธีชำระกลางคำที่ 320/390 (กฎข้อ 183) | `src/modules/order/components/payment-details/index.tsx`, e2e ใหม่ | ~5 LOC + ~100 test | AC-483 | PR เอกสาร r65 | ✓ (320/390/1280) |
-| CORE-N3 | ☑ สมัครสำเร็จแล้ว dashboard เริ่มที่บนสุด (กฎข้อ 184) — เริ่มด้วย e2e red | `src/modules/account/components/register/index.tsx` (หรือ component dashboard ที่ builder พิสูจน์ว่าจำเป็น), e2e ใหม่ | ~10 LOC + ~100 test | AC-484 | PR เอกสาร r65 | ✓ (375/1280) |
+| CORE-N1 | ☑ #981 `?page=` มหาศาลของ orders/vouchers ไม่ 500 — จำกัด `MAX_PAGE` แล้ว redirect หน้าสุดท้ายเดิม (กฎข้อ 182) | `src/lib/util/pagination.ts` (+ test), e2e vouchers/orders เดิม 1 ไฟล์ | ~5 LOC + ~60 test | AC-482 | PR เอกสาร r65 | ✓ (สั้น — 1 รูป) |
+| CORE-N2 | ☑ #983 หน้า order ส่วน "การชำระเงิน" ไม่ตัดชื่อวิธีชำระกลางคำที่ 320/390 (กฎข้อ 183) | `src/modules/order/components/payment-details/index.tsx`, e2e ใหม่ | ~5 LOC + ~100 test | AC-483 | PR เอกสาร r65 | ✓ (320/390/1280) |
+| CORE-N3 | ☑ #985 สมัครสำเร็จแล้ว dashboard เริ่มที่บนสุด (กฎข้อ 184) — เริ่มด้วย e2e red | `src/modules/account/components/register/index.tsx` (หรือ component dashboard ที่ builder พิสูจน์ว่าจำเป็น), e2e ใหม่ | ~10 LOC + ~100 test | AC-484 | PR เอกสาร r65 | ✓ (375/1280) |
 
 ∥ กันทั้งสาม (ไม่มีไฟล์ร่วม) และ ∥ ทุก task ของ r65 · SFUI-N2 แก้ `lib/constants.tsx` (`paymentInfoMap`) ที่ CORE-N2 อ่าน — CORE-N2 ห้ามแก้ `constants.tsx` ·
 evidence `docs/evidence/r65/<TASK>/` (ผล test `docs/evidence/r65/<TASK>-tests.txt`)
@@ -3970,7 +3972,7 @@ none
      (e) login สำเร็จ → กลับหน้าเดิมตามกลไก `return_to` ที่มี (ไม่แก้หน้า login)
 
 ### Acceptance criteria (CORE-N4)
-- AC-491 (CORE-N4, กฎข้อ 185) (1) unit Vitest: `changeLineQuantity`/`paymentSessionError` กับ `{ error: "unauthorized" }` → ข้อความ = `SIGN_IN_AGAIN_MESSAGE` และธงลิงก์ = true; `failed`/code อื่น → ธง false
+- ☑ #986 AC-491 (CORE-N4, กฎข้อ 185) (1) unit Vitest: `changeLineQuantity`/`paymentSessionError` กับ `{ error: "unauthorized" }` → ข้อความ = `SIGN_IN_AGAIN_MESSAGE` และธงลิงก์ = true; `failed`/code อื่น → ธง false
   (**ล้มบน develop** — ไม่มีธง); render component ที่แสดง error (ของจริง — ไม่ mock `AccountLink`; mock `useParams` = `{ countryCode: "th" }`, `usePathname` = `/th/checkout`, `useSearchParams` = `step=payment`) ด้วยผล `unauthorized`
   → `sign-in-again-link` มี `href` = `"/th" + accountHrefFor("/th/checkout", "step=payment")` (ค่าที่คาดสร้างจาก helper จริง) และข้อความ `เข้าสู่ระบบ`; ผล `failed` → ไม่มี `sign-in-again-link`;
   static: ไม่มีไฟล์ใหม่ใต้ `modules/common/components/` จาก task นี้ และผู้แสดงลิงก์ import `@modules/common/components/account-link`;
@@ -3985,7 +3987,7 @@ unit Vitest: AC-491 (1) · e2e prod build + qa: AC-491 (2)–(3) · regression: 
 ### Tasks (CORE-N4)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N4 | ☑ — 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" ที่กลับหน้าเดิม (กฎข้อ 185) | `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx` (ใช้ `AccountLink` เดิม — ไม่แก้ไฟล์นั้น), unit เดิม 3 ไฟล์ + unit ใหม่, e2e ใหม่ | ~30 LOC + ~200 test | AC-491 | PR เอกสาร r65 | ✓ (/cart + checkout ที่ 375/1280) |
+| CORE-N4 | ☑ #986 — 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" ที่กลับหน้าเดิม (กฎข้อ 185) | `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx` (ใช้ `AccountLink` เดิม — ไม่แก้ไฟล์นั้น), unit เดิม 3 ไฟล์ + unit ใหม่, e2e ใหม่ | ~30 LOC + ~200 test | AC-491 | PR เอกสาร r65 | ✓ (/cart + checkout ที่ 375/1280) |
 
 ไฟล์ร่วม: `modules/cart/components/item/index.tsx` กับ **SFUI-N1** — SFUI-N1 แตะ `:157` (ส่ง `itemTitle` ให้ `DeleteButton`) และ `:195` (`<Spinner` เติม `motion-reduce:animate-none`);
 CORE-N4 แตะ `:36-44` (`changeLineQuantity`) และ `:198` (`product-error-message` + `AccountLink`) — `:195` กับ `:198` อยู่ติดกัน conflict ได้ → ไม่ต้องรอ แต่ตัวที่ merge ทีหลัง sync
@@ -3993,4 +3995,90 @@ CORE-N4 แตะ `:36-44` (`changeLineQuantity`) และ `:198` (`product-err
 ไม่ชน PAY-N1 (backend) / PAY-N2 (`promptpay-payment/index.tsx` — คนละไฟล์กับ `payment/index.tsx`) · ∥ task อื่นของ r65 · evidence `docs/evidence/r65/CORE-N4/`
 
 ### Open questions (CORE-N4)
+none
+
+## Follow-up r66 — scroll หลัง login, เป้าแตะลิงก์ "เข้าสู่ระบบ", `?page=` ที่ไม่ใช่เลข (2026-12-23 — owner "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม")
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `144b2d6e` · ต่อจากกฎข้อ 185 · AC-492–495 (AC-496 = spec 06, AC-497 = spec 09, AC-498 = spec 07; AC-520 ขึ้นไปสงวนให้ planner ฝั่ง feature)
+Goal (owner's words — ผ่าน session หลัก): ทำ follow-up จาก review/qa ของ r65 (#975–#986) ที่ยังจริงบน develop
+ที่มา: qa #985 (login แล้ว dashboard ไม่เริ่มบนสุด + nit `useEffect` cleanup ของ CORE-N3), qa #986 (`sign-in-again-link` สูง 20px), review #986 (warning `react-hooks/exhaustive-deps`,
+ทาง renew session ยังไม่มี test ลิงก์), qa #981 (`?page=` ที่ไม่ใช่เลขไม่ redirect เป็น URL สะอาด)
+Out of scope: ชื่อหน้าปัจจุบันของ pagination (qa #981 ข้อ 2 — **ตรวจแล้วไม่จริง**: orders ใช้ `aria-label` = "หน้า <p>" ที่ `modules/store/components/pagination/index.tsx:48` ซึ่งทับข้อความ "2" →
+accessible name = "หน้า 2" เท่ากับ vouchers; unit `src/core-92-overview-pagination.test.ts:120-137` ล็อกไว้แล้ว — ข้อความที่มองเห็นต่างกันโดยตั้งใจ) ·
+เป้าแตะของลิงก์ข้อความอื่นทั้งเว็บ (ไม่มีกฎกลางใน spec 09 — ทำเฉพาะลิงก์ของ CORE-N4) · `aria-busy` ของปุ่มลบ (owner ยังไม่ตัดสิน)
+
+### สาเหตุ (path ใต้ `apps/storefront/src/`, ตรวจบน `144b2d6e`)
+- CORE-N5: `modules/account/components/login/index.tsx` ไม่มีการ scroll หลัง login สำเร็จแบบไม่ redirect (`continueAfterAuth` คืน state เมื่อไม่มี notice/`add_variant`/`return_to` —
+  `lib/data/customer.ts:304-336`) → layout สลับเป็น dashboard โดยไม่ navigate (qa #985: 375 `mobile-account-nav` top −304; 1280 `account-nav` อยู่ใต้ header นอกจอ);
+  CORE-N3 แก้แค่ฟอร์มสมัคร (`register/index.tsx:73-84`) ด้วย cleanup ของ `useEffect` ซึ่งทำงานหลัง paint → dashboard แวบที่ตำแหน่งเดิม 1 frame
+- CORE-N6: `sign-in-again-link` ใช้ class `text-sm` (line-height 20px) ที่ `modules/cart/components/item/index.tsx:211` และ `modules/checkout/components/payment/index.tsx:466-469`
+  → สูง 20px < 24px (WCAG 2.2 SC 2.5.8 ขั้นต่ำ — ลิงก์อยู่บรรทัดของตัวเอง ไม่ใช่ลิงก์ในประโยค); `payment/index.tsx:302-304` `useEffect(() => { setError(null) }, [isOpen])` ขาด dep `setError`
+  (warning `react-hooks/exhaustive-deps`); ทาง `renewSession` (`:153-182`, กิ่ง `unauthorized` `:174-178`) ยังไม่มี test ว่าแสดง `sign-in-again-link`
+- CORE-N7: `lib/util/pagination.ts:7-10` ค่า `?page=` ที่ไม่ใช่จำนวนเต็มบวก (`abc`, `0`, `-5`, `2.5`, `02`, ว่าง, หลายค่า) → หน้า 1 แต่ URL คงค่าเดิม (qa #981 — ตรงกฎข้อ 136d เดิม)
+
+### What Medusa already gives us (r66 — spec 01)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| scroll หลังสลับ layout | — (Next scroll เฉพาะเมื่อ navigate) | custom hook เล็ก ใช้ 2 ที่ (login + register — ครบเงื่อนไข "ใช้จริงสองที่" ของ CLAUDE.md ข้อ 3) |
+| ลิงก์ login กลับหน้าเดิม | — (ของเรา `AccountLink` CORE-103) | ใช้ตามเดิม — ส่ง `className` เท่านั้น ไม่แก้ไฟล์ `account-link` |
+| แบ่งหน้า | `limit`/`offset`/`count` ของ Store API | ใช้ตามเดิม — แก้แค่การอ่าน `?page=` ของเรา |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (r66 — spec 01)
+186. (CORE-N5) login หรือสมัครสำเร็จด้วยฟอร์ม JS แล้ว layout สลับเป็น dashboard โดยไม่ navigate → dashboard เริ่มที่บนสุดตั้งแต่ frame แรก:
+     (a) hook ใหม่ไฟล์เดียว `src/lib/hooks/use-scroll-top-on-auth-swap.ts` (ชื่อ builder ปรับได้): รับ `isPending` ของ `useActionForm`; ถ้า component ถูก unmount ขณะ pending → `window.scrollTo(0, 0)`
+         ใน cleanup ของ **`useLayoutEffect`** (ก่อน paint — แก้ nit "แวบ 1 frame" ของ CORE-N3); ใช้ใน `login/index.tsx` และ `register/index.tsx` (แทนโค้ด CORE-N3 `:75-84` — ห้ามมีสองกลไกซ้อน)
+     (b) ทางที่ redirect (notice, `add_variant`, `return_to`) และทาง no-JS ไม่แตะ (navigate เต็มหน้าอยู่แล้ว); login ล้ม/ต้องยืนยันอีเมล (ฟอร์มยังอยู่) ไม่ scroll
+     — ถ้า e2e AC-492 (1) **ผ่านบน develop ตั้งแต่แรก** builder หยุดและรายงาน (แบบกฎข้อ 184)
+187. (CORE-N6) (a) `sign-in-again-link` ทั้งสองที่สูง ≥ 24px (WCAG 2.5.8) — ปรับผ่าน `className` ที่ส่งให้ `AccountLink` (เช่น `inline-flex min-h-6 items-center w-fit`) ข้อความ/href/testid/ตำแหน่ง
+         (ใต้ข้อความ error) เดิม; ไม่แก้ `account-link/index.tsx` และ `src/components/ui/*`
+     (b) `payment/index.tsx` effect ที่ล้าง error ตอน `isOpen` เปลี่ยนเรียก `setErrorState(null)` (setter ของ state — คงที่) แทน `setError(null)` → ไม่มี warning `react-hooks/exhaustive-deps` ในไฟล์นี้;
+         พฤติกรรมเดิม (`setError(null)` = `setErrorState(null)`)
+     (c) ทาง renew (`renewSession` — ปุ่มใน `payment-session-reset-notice` หรือ `onStaleSession`) ที่ได้ `unauthorized` แสดง `SIGN_IN_AGAIN_MESSAGE` + `sign-in-again-link` ตามกฎข้อ 185 — มี unit ยืนยัน (ไม่เปลี่ยนโค้ดทางนี้)
+188. (CORE-N7) หน้า `/account/orders` และ `/account/vouchers`: `?page=` **มีอยู่แต่ไม่ใช่จำนวนเต็มบวกรูปแบบ `^[1-9]\d*$`** (รวมว่าง, หลายค่า) → redirect ไป URL เดิมที่ไม่มี `page`
+     (คง query อื่น) แทนการแสดงหน้า 1 ที่ URL เดิม — แทนท่อน "ค่าที่ไม่ใช่จำนวนเต็มบวก → หน้า 1" ของกฎข้อ 136d/182 **เฉพาะเรื่อง URL** (เนื้อหายังเป็นหน้า 1);
+     `?page=1` และค่าที่ถูกรูปแบบไม่ redirect เพิ่ม (ลิงก์ "1" ของ `Pagination` สร้าง `?page=1` — ห้ามเกิด redirect ทุกคลิก); ค่าเกิน `MAX_PAGE`/เกินหน้าสุดท้ายตามกฎข้อ 126/181/182 เดิม;
+     ตัดสินด้วย helper ใน `lib/util/pagination.ts` (เช่น field `canonical: false` ของผล `pageFromSearchParam`) — ไม่ parse ซ้ำในหน้า
+
+### Acceptance criteria (r66 — spec 01)
+- ☑ AC-492 (CORE-N5, กฎข้อ 186) e2e ใหม่ `e2e/core-n5-login-scroll-top.spec.ts` (prod build): (1) 375×812 และ 1280×720 ลูกค้าที่สมัครไว้แล้ว (สร้างผ่าน API — ไม่ login) เปิด `/th/account` →
+  กรอก `email-input`/`password-input` → `sign-in-button.scrollIntoViewIfNeeded()` + เลื่อนลงสุด (`window.scrollTo(0, document.body.scrollHeight)`) แล้วยืนยัน `scrollY` > 0 → กด `sign-in-button` → รอ `account-nav`
+  (จอ < 1024 `mobile-account-nav`) → ทุกตัวที่วัดตามเกณฑ์ AC-484 (หัวข้อตามลำดับ DOM ของ `account-page-header`/`overview-page-wrapper` และ `mobile-account-nav` ที่ < 1024)
+  มี `getBoundingClientRect().top` ≥ `bottom` ของ `<header>` และ < `innerHeight` (**ล้มบน develop** — ถ้าไม่ล้ม ดูกฎ 186 ท่อนท้าย);
+  (2) frame แรก: ก่อนกดปุ่ม (login ใน (1) และสมัครใน `core-n3-register-scroll-top.spec.ts`) ติดตั้ง `MutationObserver` ใน page ที่บันทึก `window.scrollY` ใน callback ครั้งแรกที่ DOM มี
+  `[data-testid="account-nav"]` หรือ `[data-testid="mobile-account-nav"]` → ค่าที่บันทึก = 0 (ทาง register **ล้มบน develop** ถ้า cleanup ของ `useEffect` ทำงานหลัง callback — builder บันทึกผล red/green จริงใน
+  `docs/evidence/r66/CORE-N5-tests.txt`; ถ้าบน develop ผ่านอยู่แล้ว ระบุไว้และคงเป็นกันถอย);
+  (3) unit Vitest ของ hook (render component จริงที่ใช้ hook): unmount ขณะ `isPending` = true → `scrollTo(0, 0)` 1 ครั้ง; unmount ขณะ false → ไม่เรียก; static: `login/index.tsx` และ `register/index.tsx`
+  import hook นี้ และ `register/index.tsx` ไม่มี `window.scrollTo` เอง;
+  (4) regression: `core-n3-register-scroll-top`, `sfui-26b-auth-field-errors`, `core-73-register-existing-email`, `core-79-login-link-mobile`, `core-103-*` (login แล้วกลับ `return_to`), `core-95-*` ผ่าน
+- ☑ AC-493 (CORE-N6, กฎข้อ 187a) e2e ต่อใน `e2e/core-n4-sign-in-again-link.spec.ts` ทั้ง (ก) `/th/cart` และ (ข) checkout: `sign-in-again-link` มี `boundingBox().height` ≥ 24 ที่ 375 และ 1280
+  (**ล้มบน develop** — 20px); `href`/ข้อความ `เข้าสู่ระบบ` เดิม; ลิงก์อยู่ใต้ข้อความ error (`top` ของลิงก์ ≥ `bottom` ของ `product-error-message`/`payment-method-error-message`)
+- ☑ AC-494 (CORE-N6, กฎข้อ 187b–c) (1) `pnpm --filter storefront exec eslint --format json src/modules/checkout/components/payment/index.tsx` → ไม่มี message ที่ `ruleId` = `react-hooks/exhaustive-deps`
+  (**ล้มบน develop** — บรรทัด `:302-304`); (2) unit ต่อใน `src/core-n4-sign-in-again-link.test.tsx` (render `Payment` ของจริง แบบเคสเดิมของไฟล์): ทำให้ `payment-session-reset-notice` แสดง
+  แล้วกดปุ่ม renew → `initiatePaymentSession` ได้ `{ error: "unauthorized" }` → `payment-method-error-message` = `SIGN_IN_AGAIN_MESSAGE` และ `sign-in-again-link` `href` = `"/th" + accountHrefFor("/th/checkout", "step=payment")`;
+  renew ได้ `{ error: "failed" }` → ไม่มี `sign-in-again-link`; (3) unit/e2e เดิมของ `payment/index.tsx` (`core-n4-*`, `pay-16-*`, `core-114-*`, `core-96-*`) ผ่าน
+- ☑ AC-495 (CORE-N7, กฎข้อ 188) (1) unit `src/lib/util/pagination.test.ts`: `"abc"`/`"0"`/`"-5"`/`"2.5"`/`"02"`/`""`/`["2","3"]` → `page` 1 และธง canonical = false; `undefined`/`"1"`/`"2"`/`"99999999999999999999"` → canonical = true
+  (**ล้มบน develop** — ไม่มีธง); (2) e2e ต่อใน `e2e/core-108-pagination-chip.spec.ts`: `/th/account/vouchers?page=abc` และ `/th/account/orders?page=abc` (และ `?page=0`) → URL ปลายทางไม่มี `page`, status < 500,
+  เห็นหน้า 1 (**ล้มบน develop** — URL คง `page=abc`); `?page=1` ไม่ถูก redirect (URL คงเดิม); (3) regression AC-482 และ e2e เดิมของ `orders-pagination`/`vouchers-pagination` ผ่าน
+
+### Non-functional (r66 — spec 01)
+CORE-N7: +1 redirect เฉพาะ URL ผิดรูป (ไม่มี request เพิ่มกับ backend — ตัดสินก่อน `listOrders`/`listCustomerEvouchers`)
+
+### Test plan (r66 — spec 01)
+unit Vitest: AC-492 (3), AC-494 (2), AC-495 (1) · eslint: AC-494 (1) · e2e prod build + qa: AC-492 (1)(2), AC-493, AC-495 (2) ·
+regression: grep `sign-in-button`, `register-button`, `account-nav`, `sign-in-again-link`, `orders-pagination`, `vouchers-pagination` ใน `e2e/` แล้วรันทุก spec ที่อ้าง (CLAUDE.md)
+
+### Tasks (r66 — spec 01)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| CORE-N5 | ☑ login/สมัครสำเร็จแล้ว dashboard เริ่มบนสุดตั้งแต่ frame แรก — hook ร่วม `useLayoutEffect` (กฎข้อ 186) — เริ่มด้วย e2e red | ใหม่ `src/lib/hooks/use-scroll-top-on-auth-swap.ts` (+ unit), `src/modules/account/components/{login,register}/index.tsx`, ใหม่ `e2e/core-n5-login-scroll-top.spec.ts`, `e2e/core-n3-register-scroll-top.spec.ts` (เพิ่ม (2)) | ~20 LOC + ~150 test | AC-492 | PR เอกสาร r66 | ✓ (375/1280 login + สมัคร) |
+| CORE-N6 | ☑ `sign-in-again-link` สูง ≥ 24px + เลิก warning exhaustive-deps + unit ทาง renew 401 (กฎข้อ 187) | `src/modules/cart/components/item/index.tsx` (className บรรทัดเดียว), `src/modules/checkout/components/payment/index.tsx`, `src/core-n4-sign-in-again-link.test.tsx`, `e2e/core-n4-sign-in-again-link.spec.ts` | ~5 LOC + ~100 test | AC-493, AC-494 | PR เอกสาร r66 | ✓ (/cart + checkout ที่ 375/1280) |
+| CORE-N7 | ☑ `?page=` ที่ไม่ใช่จำนวนเต็มบวก → redirect URL ที่ไม่มี `page` (orders/vouchers) (กฎข้อ 188) | `src/lib/util/pagination.ts` (+ test), `src/app/[countryCode]/(main)/account/@dashboard/{orders,vouchers}/page.tsx`, `e2e/core-108-pagination-chip.spec.ts` | ~15 LOC + ~80 test | AC-495 | PR เอกสาร r66 | — (redirect ตรวจด้วย e2e; หน้าตาไม่เปลี่ยน) |
+| CORE-N8 | ☑ (test-only) แก้ e2e flaky `core-n4-sign-in-again-link.spec.ts:143` ที่พบใน CI ของ PR sync #1002 — เลิก `networkidle` (หน้า checkout โหลด Stripe.js ที่ยิง request ไป `*.stripe.com`/`m.stripe.network` เอง ตัวใดค้าง networkidle ไม่มาจนหมดเวลา) → ตัด prefetch ตั้งแต่ก่อนเปิดหน้า + รอ element hydrate (ยังกันปัญหา AC-43 แบบ core-14g); ไม่มี AC ใหม่ | `e2e/core-n4-sign-in-again-link.spec.ts` | ~25 LOC test | AC-491 (2ข), AC-493 (ข) (ไม่มี AC ใหม่) | CORE-N6 | — (test-only) |
+
+∥ กันทั้งสาม (ไม่มีไฟล์ร่วม) และ ∥ PAY-N3, SFUI-N3, OPS-N4 · CORE-N6 แตะ `payment/index.tsx` — ไม่มี task r66 อื่นแตะ ·
+ทั้งสามอยู่ใน closure `refund_email` (spec 07 กฎข้อ 33 — CORE-N6 `modules/{cart,checkout}/*`, CORE-N5/N7 `src/lib/*`) → CI รัน pay-19 · evidence `docs/evidence/r66/<TASK>/` (ผล test `docs/evidence/r66/<TASK>-tests.txt`)
+
+### Open questions (r66 — spec 01)
 none

@@ -1,0 +1,89 @@
+CORE-N5 (spec 01 กฎข้อ 186, AC-492) — ผล test ในเครื่อง 2026-12-23
+stack: backend medusa start (build production) :9541 (DB medusa_core_n5, Redis db 6) + storefront prod build (next build && next start) :8541, Chromium
+
+== 1. Red บน develop d01f9697 (ก่อนแก้ login/register) ==
+e2e/core-n5-login-scroll-top.spec.ts — 2 failed (375x812, 1280x720) ด้วยสาเหตุที่คาด:
+  (2) scrollY ตอน DOM มี nav ของบัญชีครั้งแรก: 375 → 416, 1280 → 153 (คาด 0)
+  (1) หัวข้อของ dashboard อยู่เหนือขอบล่างของ <header>: { belowHeader: false, inViewport: true } (คาด true/true)
+e2e/core-n3-register-scroll-top.spec.ts (เพิ่ม (2) frame แรก) — 2 passed บน develop:
+  ทาง register ของ CORE-N3 (cleanup ของ useEffect) ผ่าน (2) อยู่แล้วใน Chromium — React flush passive cleanup ก่อน callback ของ MutationObserver
+  → คง (2) ไว้เป็นกันถอยตามกฎ 186 / AC-492 (2); ความต่าง useEffect vs useLayoutEffect ล็อกด้วย unit ข้อ 3 แทน
+
+unit src/lib/hooks/use-scroll-top-on-auth-swap.test.tsx — red: import ไม่ได้ (ยังไม่มี hook)
+mutation check: เปลี่ยน cleanup เป็น useEffect → 1 failed ("scroll เกิดใน commit เดียวกับที่ dashboard mount") 5 passed
+
+== 2. Green หลังแก้ ==
+vitest src/lib/hooks/use-scroll-top-on-auth-swap.test.tsx → 6 passed
+npx playwright test e2e/core-n5-login-scroll-top.spec.ts e2e/core-n3-register-scroll-top.spec.ts --repeat-each=3 → 12 passed
+
+== 3. Regression: spec ที่อ้าง sign-in-button / register-button / account-nav / mobile-account-nav / login-page / register-page / overview-page-wrapper
+   + core-103-*, core-95-*, sfui-26b-*, core-73-*, core-79-* (AC-492 (4)) — 59 ไฟล์ ==
+  e2e/core-102-stale-jwt-401.spec.ts
+  e2e/core-103-login-return-to.spec.ts
+  e2e/core-104-add-to-cart-return.spec.ts
+  e2e/core-14-buy-login.spec.ts
+  e2e/core-14b-add-variant.spec.ts
+  e2e/core-14c-login-foreign-cart.spec.ts
+  e2e/core-14d-cart-after-login.spec.ts
+  e2e/core-19a-nav-cart-search.spec.ts
+  e2e/core-22-account-fixes.spec.ts
+  e2e/core-23-profile-order.spec.ts
+  e2e/core-23b-account-progress.spec.ts
+  e2e/core-24-pdp-quantity.spec.ts
+  e2e/core-29-restore-cart.spec.ts
+  e2e/core-30-login-return.spec.ts
+  e2e/core-38-mobile-layout.spec.ts
+  e2e/core-4f-auth-errors.spec.ts
+  e2e/core-4h-auth-reason.spec.ts
+  e2e/core-73-register-existing-email.spec.ts
+  e2e/core-79-login-link-mobile.spec.ts
+  e2e/core-90-auth-toggle.spec.ts
+  e2e/core-95-payment-received-notice.spec.ts
+  e2e/core-97-nav-cart.spec.ts
+  e2e/core-99-link-button.spec.ts
+  e2e/core-n3-register-scroll-top.spec.ts
+  e2e/core-n4-sign-in-again-link.spec.ts
+  e2e/core-n5-login-scroll-top.spec.ts
+  e2e/core-store.spec.ts
+  e2e/evoucher-storefront.spec.ts
+  e2e/line-6a-login.spec.ts
+  e2e/line-6b-signup.spec.ts
+  e2e/line-6c-liff-state.spec.ts
+  e2e/line-7-profile-link.spec.ts
+  e2e/line-8a-portal.spec.ts
+  e2e/line-8b-portal-profile-link.spec.ts
+  e2e/line-n11-complete-layout.spec.ts
+  e2e/line-n8-otp-confirm-recover.spec.ts
+  e2e/pay-12-cart-error-notice.spec.ts
+  e2e/pay-29-place-order-session-expired.spec.ts
+  e2e/pay-29-promptpay-session-expired.spec.ts
+  e2e/pay-37-session-expired-cart-cookie.spec.ts
+  e2e/payments-order-pay.spec.ts
+  e2e/register-policy-links.spec.ts
+  e2e/sfui-11-form-field.spec.ts
+  e2e/sfui-11b-field-errors.spec.ts
+  e2e/sfui-12a-account-forms.spec.ts
+  e2e/sfui-14-autofill-border.spec.ts
+  e2e/sfui-19-button-size.spec.ts
+  e2e/sfui-21-forms.spec.ts
+  e2e/sfui-21-heading.spec.ts
+  e2e/sfui-21d-alert.spec.ts
+  e2e/sfui-23-followups.spec.ts
+  e2e/sfui-25a-manual-findings.spec.ts
+  e2e/sfui-26b-auth-field-errors.spec.ts
+  e2e/sfui-26n-form-post-no-js.spec.ts
+  e2e/sfui-27-focus-under-header.spec.ts
+  e2e/sfui-29-password-min-length.spec.ts
+  e2e/sfui-9d-font.spec.ts
+  e2e/store-content.spec.ts
+  e2e/thai-ui-account.spec.ts
+ผล (workers=2): 214 passed, 8 skipped, 4 failed (6.8m)
+  failed 4 = ENOENT ของไฟล์ trace ใน test-results/ (core-73 AC-172, core-99 AC-196, core-97 AC-194 (a), core-38 AC-132) —
+  run ก่อนหน้าของ worktree นี้ถูก pkill จากภายนอกแล้ว worker ค้างเขียน test-results/ ชนกัน (ไม่ใช่ assertion ล้ม)
+  รันซ้ำ 4 ไฟล์นั้น + core-n3 + core-n5 (workers=1) → 18 passed
+  skipped 8 = ต้องใช้ Stripe test key จริง (core-95 1, pay-29 1, payments-order-pay 4, sfui-19-button-size 2) — ไม่มีในเครื่อง รอ CI
+
+== 4. อื่นๆ ==
+pnpm --filter storefront test:unit → 234 files, 3279 passed
+playwright --project=unit → 397 passed
+pnpm lint && pnpm typecheck → ผ่าน

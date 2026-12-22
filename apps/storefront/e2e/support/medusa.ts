@@ -231,8 +231,8 @@ export async function completeCart(
     await request.post(`${BACKEND_URL}/store/carts/${cartId}/complete`, { headers }),
     "complete cart"
   )
-  // ข้อความ = ชื่อ step ของ report (กฎข้อ 30d4) — body ของ cart (มีอีเมล) เฉพาะเมื่อไม่ได้ order
-  expect(completed.type, completed.type === "order" ? "complete cart คืน order" : `complete cart: ${JSON.stringify(completed)}`).toBe("order")
+  // ข้อความ = ชื่อ step ของ report (กฎข้อ 30d4) — cart ทั้งก้อนมีอีเมล ใส่ได้แค่ type + error.message (spec 07 กฎข้อ 35b)
+  expect(completed.type, completed.type === "order" ? "complete cart คืน order" : `complete cart: ${completed.type}${completed.error?.message ? ` ${completed.error.message}` : ""}`).toBe("order")
   return { id: completed.order.id, displayId: completed.order.display_id }
 }
 

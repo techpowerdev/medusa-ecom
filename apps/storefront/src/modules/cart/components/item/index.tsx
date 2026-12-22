@@ -206,9 +206,9 @@ const Item = ({
           </div>
           {/* SFUI-21d (spec 09 กฎ 74 (b)): error ในเซลล์ของแถว = FieldError (inline) */}
           {error && <FieldError data-testid="product-error-message">{error.message}</FieldError>}
-          {/* CORE-N4 (กฎข้อ 185): 401 → ลิงก์ login ที่กลับหน้าเดิม (AccountLink ของ CORE-103) ใต้ข้อความ */}
+          {/* CORE-N4 (กฎข้อ 185): 401 → ลิงก์ login ที่กลับหน้าเดิม (AccountLink ของ CORE-103) ใต้ข้อความ; CORE-N6 (กฎข้อ 187a): สูง ≥ 24px */}
           {error?.signIn && (
-            <AccountLink data-testid="sign-in-again-link" className="block w-fit text-sm underline">
+            <AccountLink data-testid="sign-in-again-link" className="flex min-h-6 w-fit items-center text-sm underline">
               เข้าสู่ระบบ
             </AccountLink>
           )}

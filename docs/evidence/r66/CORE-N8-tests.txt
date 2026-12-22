@@ -1,0 +1,53 @@
+CORE-N8 — ผล test (2026-12-23, เครื่อง local: backend :9601 prod build, storefront :8601 prod build, Redis db 12, DB medusa_core_n8)
+storefront build ด้วย NEXT_PUBLIC_STRIPE_KEY=pk_test_dummy (ค่า dummy — ให้หน้า checkout โหลด Stripe.js แบบ CI); backend STRIPE_API_KEY=sk_test_dummy
+
+สาเหตุ: หน้า /th/checkout?step=payment โหลด Stripe.js (loadStripe ของ PaymentWrapper) ซึ่งยิง request ไป js.stripe.com, m.stripe.network,
+m.stripe.com/6, r.stripe.com/b เอง — ถ้าตัวใดค้าง/ช้าบน runner ของ CI `waitForLoadState("networkidle")` ไม่มาจนหมดเวลา 120 วิ (CI #1002 run 51171699595
+shard 3/6) หน้า /th/cart ไม่โหลด Stripe จึงไม่เจอ (test ก.และ ค. ผ่านทุกครั้ง)
+
+== 1) Red: โค้ดเดิม + จำลอง Stripe telemetry ค้าง (route /(m|r)\.stripe\.com/ ไม่ตอบ — patch ชั่วคราวไม่ commit) ==
+  ✓  1 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:108:5 › AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (5.3s)
+  ✘  2 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:144:5 › AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (2.0m)
+  ✓  3 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:179:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (3.8s)
+    Error: page.waitForLoadState: Test timeout of 120000ms exceeded.
+    > 67 |   await page.waitForLoadState("networkidle")
+    test-results/…
+    Error Context: test-results/…
+  1 failed
+  2 passed (2.2m)
+
+== 2) Green: โค้ดใหม่ + จำลอง Stripe telemetry ค้าง, --repeat-each=3 --workers=1 ==
+  ✓  1 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:128:5 › AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (2.5s)
+  ✓  2 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:164:5 › AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (1.6s)
+  ✓  3 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:199:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (1.2s)
+  ✓  4 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:128:5 › AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (2.0s)
+  ✓  5 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:164:5 › AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (1.9s)
+  ✓  6 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:199:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (1.2s)
+  ✓  7 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:128:5 › AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (1.8s)
+  ✓  8 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:164:5 › AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (1.5s)
+  ✓  9 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:199:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (1.2s)
+  9 passed (16.3s)
+
+== 3) Green: โค้ดใหม่ + จำลอง request ทั้งหมดของ Stripe ค้าง (/stripe\.(com|network)/ รวม js.stripe.com), --repeat-each=2 ==
+  6 passed (10.8s)
+
+== 4) Green: โค้ดใหม่ ไม่จำลอง, --repeat-each=5 --workers=1 ==
+  ✓   1 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:127:5 › AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (2.0s)
+  ✓   2 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:163:5 › AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (1.6s)
+  ✓   3 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:198:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (1.3s)
+  ✓   4 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:127:5 › AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (1.9s)
+  ✓   5 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:163:5 › AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (1.5s)
+  ✓   6 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:198:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (1.2s)
+  ✓   7 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:127:5 › AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (1.9s)
+  ✓   8 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:163:5 › AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (1.6s)
+  ✓   9 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:198:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (1.3s)
+  ✓  10 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:127:5 › AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (1.9s)
+  ✓  11 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:163:5 › AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (1.5s)
+  ✓  12 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:198:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (1.2s)
+  ✓  13 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:127:5 › AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (1.9s)
+  ✓  14 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:163:5 › AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (1.5s)
+  ✓  15 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:198:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (1.3s)
+  15 passed (25.4s)
+
+== 5) pnpm lint && pnpm typecheck ==
+rc=0 (storefront lint 0 errors; ไม่มี warning ในไฟล์ที่แก้), typecheck ผ่านทั้ง backend/storefront

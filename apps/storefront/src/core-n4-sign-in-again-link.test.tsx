@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import fs from "node:fs"
 import path from "node:path"
-import { act, createElement } from "react"
+import { act, createElement, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -39,10 +39,15 @@ vi.mock("@lib/data/cart-inventory", () => ({ checkCartInventory: async () => ({ 
 vi.mock("@lib/data/fulfillment", () => ({ calculatePriceForShippingOption: vi.fn() }))
 vi.mock("@lib/util/cart-events", () => ({ notifyCartUpdated: vi.fn() }))
 vi.mock("@modules/products/components/thumbnail", () => ({ default: () => null }))
-vi.mock("@modules/checkout/components/payment-container", () => ({
-  default: () => null,
-  StripePaymentContainer: () => null,
-}))
+// CORE-N6 (AC-494 (2)): ช่องบัตรจำลองเรียก `onStaleSession` (PI เดิมใช้ไม่ได้) — ทางเดียวที่ทำให้ notice ของ renew ขึ้นใน jsdom
+vi.mock("@modules/checkout/components/payment-container", async () => {
+  const { createElement: h } = await import("react")
+  return {
+    default: () => null,
+    StripePaymentContainer: ({ onStaleSession }: { onStaleSession: () => void }) =>
+      h("button", { "data-testid": "stale-session", onClick: onStaleSession }),
+  }
+})
 vi.mock("@modules/checkout/components/payment-wrapper", () => ({
   default: ({ children }: { children: unknown }) => children,
 }))
@@ -51,8 +56,13 @@ const selectProvider = { value: PROMPTPAY }
 vi.mock("@/components/ui/radio-group", async () => {
   const { createElement: h } = await import("react")
   return {
-    RadioGroup: ({ onValueChange }: { onValueChange: (v: string) => void }) =>
-      h("button", { "data-testid": "select-provider", onClick: () => onValueChange(selectProvider.value) }),
+    RadioGroup: ({ onValueChange, children }: { onValueChange: (v: string) => void; children: ReactNode }) =>
+      h(
+        "div",
+        null,
+        h("button", { "data-testid": "select-provider", onClick: () => onValueChange(selectProvider.value) }),
+        children
+      ),
   }
 })
 
@@ -135,6 +145,63 @@ describe("checkout ขั้นชำระเงิน — ลิงก์ใ�
     await selectMethod()
     expect(byTestId("payment-method-error-message")).not.toBeNull()
     expect(byTestId("sign-in-again-link")).toBeNull()
+  })
+})
+
+describe("checkout ทาง renew (renewSession) — กฎข้อ 187c, AC-494 (2)", () => {
+  const SECRET = "pi_core_n6_secret"
+  const cart = {
+    id: "cart_1",
+    total: 100,
+    shipping_methods: [{ id: "sm_1" }],
+    payment_collection: {
+      payment_sessions: [{ id: "ps_1", provider_id: CARD, status: "pending", data: { client_secret: SECRET } }],
+    },
+  }
+
+  /** session บัตรเดิมใช้ไม่ได้ → renew อัตโนมัติได้ `failed` → notice ขึ้น → กดปุ่มใน notice ได้ `renewResult` */
+  const renewFromNotice = async (renewResult: unknown) => {
+    const { default: Payment } = await import("@modules/checkout/components/payment")
+    initiatePaymentSession.mockResolvedValueOnce({ error: "failed" }).mockResolvedValueOnce(renewResult)
+    await act(async () => {
+      root.render(createElement(Payment, { cart: cart as never, availablePaymentMethods: [{ id: CARD }], deliveryDone: true }))
+    })
+    await act(async () => {
+      byTestId("stale-session")!.click()
+    })
+    expect(byTestId("payment-session-reset-notice")).not.toBeNull()
+    expect(byTestId("sign-in-again-link")).toBeNull()
+    await act(async () => {
+      byTestId("payment-session-retry")!.click()
+    })
+    expect(initiatePaymentSession).toHaveBeenCalledTimes(2)
+    expect(initiatePaymentSession).toHaveBeenLastCalledWith(cart, { provider_id: CARD })
+  }
+
+  beforeEach(() => {
+    navigation.pathname = "/th/checkout"
+    navigation.search = "step=payment"
+  })
+
+  it("ปุ่มใน payment-session-reset-notice → unauthorized → SIGN_IN_AGAIN_MESSAGE + sign-in-again-link กลับ checkout step=payment", async () => {
+    await renewFromNotice({ error: "unauthorized" })
+    expect(byTestId("payment-method-error-message")?.textContent).toBe(SIGN_IN_AGAIN_MESSAGE)
+    const link = byTestId("sign-in-again-link")
+    expect(link?.textContent).toBe("เข้าสู่ระบบ")
+    expect(link?.getAttribute("href")).toBe("/th" + accountHrefFor("/th/checkout", "step=payment"))
+  })
+
+  it("ปุ่มใน payment-session-reset-notice → failed → ไม่มี sign-in-again-link (notice เดิมให้ลองใหม่)", async () => {
+    await renewFromNotice({ error: "failed" })
+    expect(byTestId("sign-in-again-link")).toBeNull()
+    expect(byTestId("payment-session-reset-notice")).not.toBeNull()
+  })
+})
+
+describe("eslint (กฎข้อ 187b, AC-494 (1)): effect ล้าง error ของ payment ใช้ setter ของ state", () => {
+  it("useEffect ที่ขึ้นกับ [isOpen] เรียก setErrorState(null) ไม่ใช่ setError(null)", () => {
+    const source = fs.readFileSync(path.join(__dirname, "modules/checkout/components/payment/index.tsx"), "utf8")
+    expect(source).toMatch(/useEffect\(\(\) => \{\s*setErrorState\(null\)\s*\}, \[isOpen\]\)/)
   })
 })
 
