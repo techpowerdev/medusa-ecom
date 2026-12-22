@@ -1,0 +1,33 @@
+CORE-N1 — ?page= มหาศาลของ orders/vouchers ไม่ 500 (spec 01 กฎข้อ 182, AC-482)
+วันที่: 2026-12-22 · base origin/develop 3689c168 · Node 22 · prod build ในเครื่อง (backend :9521, storefront :8521)
+
+## สาเหตุที่ยืนยันในเครื่อง (ก่อนแก้)
+- GET /store/orders?offset=100000000000000000000 → 200 (Medusa รับ offset ใหญ่ได้, count ถูก) — หน้า orders redirect หน้าสุดท้ายได้อยู่แล้ว
+- GET /store/customers/me/evouchers?offset=100000000000000000000 → 400 "Value for field 'offset' too big, expected at most: '9007199254740991'"
+  → หน้า /th/account/vouchers?page=99999999999999999999 ตอบ 500
+
+## Red (โค้ด develop)
+unit: pageFromSearchParam("99999999999999999999", 10) ได้ { page: 1e20, offset: 1e21 } → test "?page= เกิน MAX_PAGE" ล้ม (1 failed | 5 passed)
+e2e: e2e/core-108-pagination-chip.spec.ts step "?page= มหาศาลของ vouchers → หน้าสุดท้าย (2) ไม่ใช่หน้า error"
+  Error: status ของ document < 500 — Expected: < 500, Received: 500 (1 failed)
+
+## Green (หลังแก้ — MAX_PAGE = 10000)
+unit Vitest src/lib/util/pagination.test.ts:
+ ✓ src/lib/util/pagination.test.ts > pageFromSearchParam > คำนวณ offset จาก ?page= ตามขนาดหน้า (orders หน้าละ 10) 1ms
+ ✓ src/lib/util/pagination.test.ts > pageFromSearchParam > คำนวณ offset จาก ?page= ตามขนาดหน้า (vouchers หน้าละ 20) 0ms
+ ✓ src/lib/util/pagination.test.ts > pageFromSearchParam > ?page= ที่ไม่ใช่จำนวนเต็มบวก → หน้า 1 0ms
+ ✓ src/lib/util/pagination.test.ts > pageFromSearchParam > ?page= เกิน MAX_PAGE → ใช้ MAX_PAGE (10000) 0ms
+ ✓ src/lib/util/pagination.test.ts > pageFromSearchParam > CORE-N1: ค่าที่ไม่ใช่จำนวนเต็มบวกยังเป็นหน้า 1 0ms
+ ✓ src/lib/util/pagination.test.ts > totalPages > ปัดขึ้นจาก count และอย่างน้อย 1 หน้า 0ms
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+
+unit Vitest ทั้งชุด storefront: Test Files 230 passed (230), Tests 3255 passed (3255)
+
+e2e (chromium, prod build):
+- e2e/core-108-pagination-chip.spec.ts, e2e/core-68-orders-pagination.spec.ts, e2e/core-78-orders-page-cleanup.spec.ts → 7 passed
+  (รวม step ใหม่: vouchers ?page=99999999999999999999 → ?page=2 status < 500; orders ?page=99999999999999999999 → URL ไม่มี page, status < 500)
+- regression ที่อ้างหน้า orders/vouchers/pagination: e2e/core-103-login-return-to.spec.ts, e2e/ev-7e-vouchers-partner.spec.ts,
+  e2e/sfui-19c-search-pagination.spec.ts → 21 passed
+
+pnpm lint → 0 errors (warning เดิม 25) · pnpm typecheck → ผ่าน
