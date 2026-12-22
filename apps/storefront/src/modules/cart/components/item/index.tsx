@@ -156,6 +156,7 @@ const Item = ({
           <div className="flex flex-wrap gap-2 items-center w-max min-w-28 max-w-full small:max-w-48 medium:max-w-64">
             <DeleteButton
               id={item.id}
+              itemTitle={item.product_title ?? undefined}
               className="contents!"
               data-testid="product-delete-button"
             />
@@ -192,7 +193,7 @@ const Item = ({
               </SelectContent>
             </Select>
             {/* SFUI-26j (กฎ 105): Spinner ของ shadcn — size-4 = 16px เท่า icon เดิม */}
-            {updating && <Spinner aria-label="กำลังโหลด" />}
+            {updating && <Spinner aria-label="กำลังโหลด" className="motion-reduce:animate-none" />}
           </div>
           {/* SFUI-21d (spec 09 กฎ 74 (b)): error ในเซลล์ของแถว = FieldError (inline) */}
           {error && <FieldError data-testid="product-error-message">{error}</FieldError>}

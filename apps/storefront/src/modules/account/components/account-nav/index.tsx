@@ -235,7 +235,7 @@ const NavPending = () => {
     // SFUI-26j (กฎ 105): Spinner ของ shadcn (role="status" มาจาก component) — ขนาด 12px, ระยะ, แนวตั้ง และสีเดิม
     <Spinner
       aria-label="กำลังโหลด"
-      className="ml-2 inline-block size-3 align-middle text-muted-foreground"
+      className="ml-2 inline-block size-3 align-middle text-muted-foreground motion-reduce:animate-none"
       data-testid="account-nav-pending"
     />
   )

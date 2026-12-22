@@ -36,7 +36,7 @@ const LiffStateRedirect = () => {
       data-testid="liff-state-redirect"
     >
       <p className="flex items-center gap-2 text-sm leading-6 text-foreground" data-testid="line-loading">
-        <Spinner aria-label="กำลังโหลด" />
+        <Spinner aria-label="กำลังโหลด" className="motion-reduce:animate-none" />
         กำลังเปิดหน้า LINE...
       </p>
     </div>

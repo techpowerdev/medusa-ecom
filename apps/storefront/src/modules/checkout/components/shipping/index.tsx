@@ -256,7 +256,7 @@ const Shipping: React.FC<ShippingProps> = ({
                                   currency_code: cart?.currency_code,
                                 })
                               ) : isLoadingPrices ? (
-                                <Spinner aria-label="กำลังโหลด" />
+                                <Spinner aria-label="กำลังโหลด" className="motion-reduce:animate-none" />
                               ) : (
                                 "-"
                               )}

@@ -119,6 +119,40 @@ test("AC-100: ทุก line ใน cart dropdown (บน /th/cart) มี cart-
   }
 })
 
+// SFUI-N1 (spec 09 กฎ 115c, AC-488): ปุ่มลบแบบไอคอนในหน้า /cart มีชื่อสินค้าของแถวใน aria-label (ไม่ใช่ข้อความ fallback เดียวกันทุกแถว)
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 375, height: 812 },
+]) {
+  test(`AC-488: product-delete-button ใน /th/cart มี aria-label ที่มี product_title ของแถว (${viewport.width}px)`, async ({
+    page,
+    context,
+    request,
+    baseURL,
+    evidence,
+  }) => {
+    await page.setViewportSize(viewport)
+    const { headers, cartId } = await customerWithTwoLines(request, context, baseURL!)
+    const items: { id: string; product_title: string }[] = (await (await request.get(`${BACKEND_URL}/store/carts/${cartId}`, { headers })).json()).cart.items
+    const titles = items.map((i) => i.product_title)
+    expect(titles.every(Boolean), "line มี product_title").toBe(true)
+    await page.goto(`/${CC}/cart`)
+    const rows = page.getByTestId("product-row")
+    await expect(rows).toHaveCount(2)
+    for (const row of await rows.all()) {
+      const button = row.getByTestId("product-delete-button")
+      const label = (await button.getAttribute("aria-label")) ?? ""
+      expect(label, "ไม่ใช่ข้อความ fallback").not.toBe("ลบสินค้าออกจากตะกร้า")
+      expect(label).toMatch(THAI)
+      const title = titles.find((t) => label === `ลบ ${t} ออกจากตะกร้า`)
+      expect(title, `aria-label ของแถวมี product_title (${label})`).toBeDefined()
+      await expect(row).toContainText(title!)
+      await expect(button).toHaveAccessibleName(label)
+    }
+    await evidence(viewport.width === 1280 ? "04-cart-delete-label" : "05-cart-delete-label-375")
+  })
+}
+
 test("AC-100: ลบใน cart dropdown แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่", async ({
   page,
   context,

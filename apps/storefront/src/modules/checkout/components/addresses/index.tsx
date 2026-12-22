@@ -286,7 +286,7 @@ const Addresses = ({
               </div>
             ) : (
               <div>
-                <Spinner aria-label="กำลังโหลด" />
+                <Spinner aria-label="กำลังโหลด" className="motion-reduce:animate-none" />
               </div>
             )}
           </div>

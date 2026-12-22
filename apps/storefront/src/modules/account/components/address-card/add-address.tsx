@@ -118,7 +118,7 @@ function AddAddressForm({ onSuccess, onCancel }: { onSuccess: () => void; onCanc
         {/* SFUI-18b (spec 09 กฎ 53–54): ตำบล/แขวง–เขต/อำเภอ และ จังหวัด–รหัสไปรษณีย์ แถวเดียวกันที่ ≥ 768px */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {field("address_2", "address-2-input", { required: true, autoComplete: "address-level3" })}
-          {field("city", "city-input", { required: true, autoComplete: "locality" })}
+          {field("city", "city-input", { required: true, autoComplete: "address-level2" })}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {field("province", "state-input", { required: true, autoComplete: "address-level1" })}
