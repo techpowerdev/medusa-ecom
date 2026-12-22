@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { payeeBody, PAYEE_ADDRESS } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -14,6 +15,10 @@ type Result = { status: number; data: any }
 // spec 13 AC-419 (KYC-3, กฎ 1–5, 16, 18): สมัครด้วย body ใหม่ (body ที่มี `name` → 400 ตั้งแต่ KYC-6b2 กฎ 18c) — ข้อมูลปลอมทั้งหมด (ip ช่วงเอกสาร RFC 5737)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     // error ของ axios ห่อเป็น object ธรรมดา (มี circular reference — CLAUDE.md)
     const post = (url: string, body: unknown, token?: string): Promise<Result> =>
       api.post(url, body, token ? bearer(token) : undefined).then(

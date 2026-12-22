@@ -4,6 +4,7 @@ import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { AFFILIATE_TERMS_VERSION, PAYEE_MISSING_CODES } from "../../src/modules/affiliate/utils/payee-profile"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { payeeBody, PAYEE_ADDRESS, PAYEE_TAX_ID } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -13,6 +14,10 @@ type Status = "pending" | "active" | "suspended"
 // spec 13 AC-419 (KYC-3, กฎ 2, 11–13, 16, 19, 20): GET/POST /affiliate/me/payee — ข้อมูลปลอมทั้งหมด
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const service = () => getContainer().resolve<AffiliateModuleService>(AFFILIATE_MODULE)
 
     const createAffiliate = async (code: string, status: Status = "active") =>

@@ -87,25 +87,37 @@ describe("installPlainHttpErrors (AC-457)", () => {
   })
 })
 
-describe("affiliate-admin.spec.ts ใช้ helper (AC-457 static)", () => {
-  const src = fs.readFileSync(
-    path.join(__dirname, "../../integration-tests/http/affiliate-admin.spec.ts"),
-    "utf8"
-  )
+// XP-N32a (spec 12 AC-463): static ของ AC-457 ตรวจทุก `integration-tests/http/*.spec.ts` ที่ import helper
+// (หาไฟล์จาก directory ไม่ใช่รายชื่อเขียนมือ — PR ที่ติดตั้ง helper เพิ่มไม่ต้องแก้ไฟล์นี้)
+const HTTP_DIR = path.join(__dirname, "../../integration-tests/http")
+const filesUsingHelper = fs
+  .readdirSync(HTTP_DIR)
+  .filter((name) => name.endsWith(".spec.ts"))
+  .sort()
+  .map((name) => ({ name, src: fs.readFileSync(path.join(HTTP_DIR, name), "utf8") }))
+  .filter(({ src }) => /\binstallPlainHttpErrors\b/.test(src))
 
-  it("import helper และติดตั้งใน beforeAll ภายใน testSuite ครั้งเดียว", () => {
-    expect(src).toMatch(/import \{[^}]*\binstallPlainHttpErrors\b[^}]*\} from "\.\.\/helpers\/http-error"/)
-    const calls = src.match(/installPlainHttpErrors\(/g) ?? []
-    expect(calls).toHaveLength(1)
-    expect(src).toMatch(/beforeAll\(\(\) => \{\s*installPlainHttpErrors\(api\)/)
-
-    const suiteStart = src.indexOf("testSuite:")
-    expect(suiteStart).toBeGreaterThan(-1)
-    expect(src.indexOf("installPlainHttpErrors(api)")).toBeGreaterThan(suiteStart)
+describe("integration-tests/http ที่ใช้ helper (AC-457/AC-463 static)", () => {
+  it("พบไฟล์ที่ติดตั้ง helper อย่างน้อย 24 ไฟล์ (affiliate-admin + กลุ่ม a 23 ไฟล์)", () => {
+    expect(filesUsingHelper.map(({ name }) => name)).toContain("affiliate-admin.spec.ts")
+    expect(filesUsingHelper.length).toBeGreaterThanOrEqual(24)
   })
 
-  it("ไม่อ่าน headers/config ของ response (interceptor ตัดทิ้ง)", () => {
-    expect(src).not.toMatch(/\.response\??\.(headers|config|request)\b/)
-    expect(src).not.toMatch(/\b(res|response|r)\.(config|request)\b/)
+  describe.each(filesUsingHelper)("$name", ({ src }) => {
+    it("import helper และติดตั้งใน beforeAll ภายใน testSuite ครั้งเดียว", () => {
+      expect(src).toMatch(/import \{[^}]*\binstallPlainHttpErrors\b[^}]*\} from "\.\.\/helpers\/http-error"/)
+      const calls = src.match(/installPlainHttpErrors\(/g) ?? []
+      expect(calls).toHaveLength(1)
+      expect(src).toMatch(/beforeAll\(\(\) => \{\s*installPlainHttpErrors\(api\)/)
+
+      const suiteStart = src.indexOf("testSuite:")
+      expect(suiteStart).toBeGreaterThan(-1)
+      expect(src.indexOf("installPlainHttpErrors(api)")).toBeGreaterThan(suiteStart)
+    })
+
+    it("ไม่อ่าน headers/config ของ response (interceptor ตัดทิ้ง)", () => {
+      expect(src).not.toMatch(/\.response\??\.(headers|config|request)\b/)
+      expect(src).not.toMatch(/\b(res|response|r)\.(config|request)\b/)
+    })
   })
 })

@@ -8,6 +8,7 @@ import { AFFILIATE_TERMS_VERSION, PAYEE_MISSING_CODES } from "../../src/modules/
 import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { PAYEE_ACCOUNT_NUMBER, PAYEE_TAX_ID, payeeBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -17,6 +18,10 @@ type Result = { status: number; data: any }
 // เลขบัญชีเต็มเฉพาะ route นี้ (ทาง manual), เลขผู้เสียภาษี 4 ตัวท้าย, มี terms ip/user agent + เวลาตรวจ; ข้อมูลปลอมทั้งหมด
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const service = () => getContainer().resolve<AffiliateModuleService>(AFFILIATE_MODULE)
     const createAffiliate = (code: string) =>
       service().createAffiliates({ email: `${code}@example.com`, name: code, code, status: "active" })

@@ -9,6 +9,7 @@ import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { toPayeeDestination } from "../../src/modules/affiliate/utils/payout-info"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -69,6 +70,10 @@ async function captureLogs<T>(fn: () => Promise<T>): Promise<{ result: T; logs: 
 // spec 12 XP-5a (AC-380; กฎ 8–12, 17, 19): แอดมินอนุมัติคำขอถอน → ส่งโอนผ่าน Xendit (mock)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let service: AffiliateModuleService
     let admin: Record<string, string>
     let adminId: string
