@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -10,6 +11,10 @@ type SeededPrice = { amount: number; currency_code: string }
 // CORE-9 (spec 01 กฎข้อ 15, AC-27): หลัง seed + index สร้างเสร็จ ทุก hit ของ /store/search มีราคา THB ที่ seed
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let seededThb: Map<string, number>
 

@@ -6,6 +6,7 @@ import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import lowercaseEmailsScript, { lowercaseEmails } from "../../src/scripts/lowercase-emails"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -21,6 +22,10 @@ const status = (request: Promise<{ status: number }>) =>
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const auth = () => getContainer().resolve(Modules.AUTH)
     const customers = () => getContainer().resolve(Modules.CUSTOMER)
     const affiliates = (): AffiliateModuleService => getContainer().resolve(AFFILIATE_MODULE)

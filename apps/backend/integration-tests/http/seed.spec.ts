@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { DEFAULT_REGION_STORE_POLICIES } from "../../src/lib/region-store-policies"
 import seedThailand, { RETURN_OPTION_TYPE_CODE, STOREFRONT_KEY_TITLE } from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -13,6 +14,10 @@ const DIGITAL_PROVIDER_ID = "digital_digital"
 // CORE-2: seed ร้าน Thailand (THB, VAT 7% รวมในราคา, Standard + Digital delivery, สินค้าตัวอย่าง, admin user)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let adminHeaders: { headers: Record<string, string> }
     const query = () => getContainer().resolve(ContainerRegistrationKeys.QUERY)
 

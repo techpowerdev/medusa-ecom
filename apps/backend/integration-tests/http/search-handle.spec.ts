@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -9,6 +10,10 @@ jest.setTimeout(120 * 1000)
 // `GET /store/products?q=` ของ Medusa ค้น handle ด้วย แต่ index เดิมไม่ค้น → drawer ค้น "shirt" ไม่เจอ (ทดสอบ manual เฟส 3a)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     it('AC-169: POST /store/search q "shirt" แบบที่ instantsearch-adapter ส่ง → ได้สินค้า seed handle t-shirt', async () => {
       const container = getContainer()
       await seedThailand({ container, args: [] })

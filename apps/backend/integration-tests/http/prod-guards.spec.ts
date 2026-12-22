@@ -6,6 +6,7 @@ import checkGoLive, { goLiveFailures } from "../../src/scripts/check-go-live"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { storeHeadersFor } from "../helpers/customer"
 import { updateAffiliateSettingsWorkflow } from "../../src/workflows/affiliate/affiliate-settings"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 // AC-13: ไม่มี secret ในไฟล์นี้ ("" กัน loadEnv เอาค่าจาก .env มาทับ) — ตั้งก่อน runner โหลด config
 process.env.AFFILIATE_TOKEN_SECRET = ""
@@ -20,6 +21,10 @@ const GO_LIVE_ENV = { NODE_ENV: "production", STRIPE_API_KEY: "sk_live_from_env"
 // OPS-7 (docs/spec/07-scaling-ops.md AC-10, AC-11, AC-13; ADR-010 D1)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const original = { ...process.env }
     const query = () => getContainer().resolve(ContainerRegistrationKeys.QUERY)
     const regionProviders = async () => {

@@ -4,6 +4,7 @@ import { createAdminUser } from "../helpers/admin"
 import { registerCustomer } from "../helpers/customer"
 import { lineIdToken, useLineMock } from "../helpers/line"
 import { LINE_AUTH_BUSY } from "../../src/modules/line-auth/errors"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -24,6 +25,10 @@ const claims = (token: string) => JSON.parse(Buffer.from(token.split(".")[1], "b
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const auth = () => getContainer().resolve(Modules.AUTH)
     const customers = () => getContainer().resolve(Modules.CUSTOMER)
     let publishableKey: string

@@ -9,6 +9,7 @@ import {
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -40,6 +41,10 @@ const ADDRESS = {
 // PAY-6 (spec 06 กฎข้อ 7A, ADR-015 A + ภาคผนวก): guard ก่อนสร้าง payment session ใหม่ทับ session Stripe ที่ชำระแล้ว
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let owner: { headers: Record<string, string> }

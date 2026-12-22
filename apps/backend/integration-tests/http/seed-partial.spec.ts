@@ -4,6 +4,7 @@ import { createRegionsWorkflow } from "@medusajs/medusa/core-flows"
 import seedThailand, { RETURN_OPTION_TYPE_CODE } from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -20,6 +21,10 @@ const SHIPPING_ADDRESS = {
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const query = () => getContainer().resolve(ContainerRegistrationKeys.QUERY)
     const all = async (entity: string, filters?: Record<string, unknown>) =>
       (await query().graph({ entity, fields: ["id"], filters })).data
