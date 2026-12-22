@@ -9,6 +9,7 @@ import {
 } from "@medusajs/medusa/core-flows"
 import { EVOUCHER_MODULE } from "../../src/modules/evoucher"
 import EvoucherModuleService from "../../src/modules/evoucher/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -24,6 +25,10 @@ const csvForm = (content: string) => {
 // EV-2: admin API partner/pool/import + masking/reveal (AC-1, AC-8)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let adminUserId: string
     let variantId: string

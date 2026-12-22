@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import backfillScript, { backfillEvoucherBackorderedFlags } from "../../src/scripts/backfill-evoucher-backordered-flags"
 import { createAdminUser } from "../helpers/admin"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -33,6 +34,10 @@ async function legacyBackorderedOrder(container: MedusaContainer) {
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     describe("AC-55 script backfill-evoucher-backordered-flags", () => {
       let container: MedusaContainer
       let adminHeaders: { headers: Record<string, string> }

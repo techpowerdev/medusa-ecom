@@ -3,6 +3,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { storeHeadersFor } from "../helpers/customer"
 import { AFFILIATE_TERMS_VERSION } from "../../src/modules/affiliate/utils/payee-profile"
 import { XENDIT_TH_BANK_CODES } from "../../src/modules/xendit-payout/banks"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -21,6 +22,10 @@ const PATHS = ["/store/affiliate/terms-version", "/store/affiliate/banks"] as co
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let publishableKey: string
 
     beforeEach(async () => {

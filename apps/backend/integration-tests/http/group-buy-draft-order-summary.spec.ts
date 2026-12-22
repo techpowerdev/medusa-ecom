@@ -13,6 +13,7 @@ import {
 } from "../../src/workflows/group-buy/campaign"
 import { setGroupBuyCampaignStatusWorkflow } from "../../src/workflows/group-buy/campaign-status"
 import { createGroupWorkflow } from "../../src/workflows/group-buy/create-group"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -38,6 +39,10 @@ const expectAmount = (actual: unknown, expected: number) =>
 // GB-3c: summary ของ draft order หลัง join ต้องตรงกับยอดหลังส่วนลด GB-<token> (spec 04 กฎข้อ 18, AC-36)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let productXId: string

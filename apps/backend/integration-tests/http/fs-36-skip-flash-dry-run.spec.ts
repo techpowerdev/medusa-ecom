@@ -14,6 +14,7 @@ import { registerCustomer, storeHeadersFor } from "../helpers/customer"
 import { FLASH_SALE_MODULE } from "../../src/modules/flash_sale"
 import FlashSaleModuleService from "../../src/modules/flash_sale/service"
 import { flashDryRun } from "../../src/workflows/hooks/flash-sale-allocation"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -27,6 +28,10 @@ const DAY = 24 * 60 * 60 * 1000
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let flashSale: FlashSaleModuleService
     let publishableKey: string

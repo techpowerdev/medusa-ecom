@@ -15,6 +15,7 @@ import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import affiliateAttributionHandler from "../../src/subscribers/affiliate-attribution"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 // secret ของ token มาจาก env เท่านั้น (medusa-config → module option) — ตั้งก่อน runner โหลด config
 process.env.AFFILIATE_TOKEN_SECRET = "af3-integration-secret"
@@ -28,6 +29,10 @@ const DAY = 24 * 60 * 60 * 1000
 // ราคา THB รวม VAT 7% (seed) → 1,070 = ฿1,000 ไม่รวมภาษี, 535 = ฿500
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer, dbConnection }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let affiliates: AffiliateModuleService
     let regionId: string

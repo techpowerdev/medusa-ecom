@@ -1,0 +1,56 @@
+# XP-N31 hygiene ของ export WHT — spec 12 follow-up r64 / AC-461, AC-462
+# วันที่ 2026-12-22 · Node 22 · ข้อมูลสังเคราะห์ทั้งหมด
+
+## Red (ก่อนแก้โค้ด)
+- wht-export-sql.unit.spec.ts: suite ล้ม — ยังไม่มี `integration-tests/helpers/wht-export-sql.ts` และ export `whtExportFilters`/`WHT_EXPORT_ORDER`
+- wht-export-route.unit.spec.ts: 4 failed — ยังไม่มี `WHT_EXPORT_STREAM_FAILED_LOG`/`whtExportFilters`; static AC-462 พบ string ใน `api/admin/affiliate/payouts/wht-export/route.ts` แทน `wht-export.ts`
+
+## Green — unit ของ task (verbose)
+PASS src/api/admin/affiliate/__tests__/wht-export-route.unit.spec.ts
+  GET /admin/affiliate/payouts/wht-export — page() reject
+    ✓ page(0) reject → throw ก่อนตั้ง header (error handler ตอบ JSON) (7 ms)
+    ✓ page(500) reject หลังเขียนแล้ว (error มี code) → res.destroy() 1 ครั้ง + warn code=ECONNRESET (100 ms)
+    ✓ page(500) reject หลังเขียนแล้ว (error ไม่มี code) → res.destroy() 1 ครั้ง + warn code=unknown (57 ms)
+  GET /admin/affiliate/payouts/wht-export — filter/order (AC-461)
+    ✓ listAffiliatePayouts ได้ whtExportFilters(paid_from, paid_to) และ WHT_EXPORT_ORDER (3 ms)
+  WHT_EXPORT_STREAM_FAILED_LOG (AC-462)
+    ✓ ค่าคงที่ = affiliate_wht_export_stream_failed (1 ms)
+    ✓ string ปรากฏใน src/**/*.ts (ไม่นับ __tests__) ครั้งเดียว — ที่ wht-export.ts (125 ms)
+PASS src/__tests__/wht-export-sql.unit.spec.ts
+  whtExportSelectSql (AC-461)
+    ✓ filter/order ของ route → WHERE … AND deleted_at IS NULL ORDER BY … ตามลำดับ key (13 ms)
+    ✓ ลำดับ key ของ order กำหนดลำดับใน ORDER BY (1 ms)
+    ✓ key อื่น (method) → throw (2 ms)
+    ✓ operator อื่นของ paid_at ($lte) → throw (2 ms)
+    ✓ status ไม่ใช่ string → throw
+    ✓ paid_at ไม่ใช่ object → throw (1 ms)
+    ✓ key อื่นของ order → throw
+    ✓ ทิศทางอื่น → throw (1 ms)
+  whtExportFilters / WHT_EXPORT_ORDER (AC-461)
+    ✓ ค่าตามกฎ 44 (1 ms)
+Test Suites: 2 passed, 2 total
+Tests:       15 passed, 15 total
+Snapshots:   0 total
+Time:        5.349 s
+
+## Green — integration `integration-tests/http/affiliate-wht-export.spec.ts` (ทีละไฟล์; AC-454 สร้าง EXPLAIN จาก whtExportFilters + WHT_EXPORT_ORDER, AC-441 ไม่แก้ค่าที่คาด)
+PASS integration-tests/http/affiliate-wht-export.spec.ts (32.05 s)
+    ✓ AC-441: paid xendit + manual ในช่วง → 2 แถวตาม snapshot (แก้ profile หลังจ่ายไม่กระทบ), BOM, RFC 4180, CRLF, กัน injection, no-store, ไม่ลง log, ไม่มีไฟล์ใหม่ (796 ms)
+    ✓ reversed ไม่อยู่ในไฟล์; payout ก่อน XP-N19 (ไม่มี snapshot) ช่องตัวตน/wht_* ว่าง; ช่วงว่าง → header อย่างเดียว ชื่อไฟล์วันปลายที่รวม (848 ms)
+    ✓ เกิน 1 batch (501 แถว) → ครบทุกแถว ไม่ซ้ำ เรียงตาม paid_at, id (809 ms)
+    ✓ AC-454: migration เพิ่ม index (status, paid_at) ของ affiliate_payout และ query ของ export ใช้ index นี้ (290 ms)
+    ✓ ไม่มี token admin → 401 (199 ms)
+    ✓ paid_from ไม่มี offset → 400 invalid_data (192 ms)
+    ✓ paid_from วันที่ล้วน → 400 invalid_data (187 ms)
+    ✓ ไม่ส่ง paid_to → 400 invalid_data (249 ms)
+    ✓ ช่วง 367 วัน → 400 invalid_data (217 ms)
+    ✓ paid_to ไม่หลัง paid_from → 400 invalid_data (261 ms)
+    ✓ ช่วง 366 วันพอดี → 200 (197 ms)
+Test Suites: 1 passed, 1 total
+Tests:       11 passed, 11 total
+
+## ชุดเต็มในเครื่อง
+- `pnpm --filter backend test:unit`: 195 suites — 194 passed, 1 failed (4054/4055 tests); ที่ล้มคือ `src/lib/__tests__/redact-pii.unit.spec.ts` เคสจับเวลา "< 200 ms"
+  (ได้ 215–650 ms ขณะ load average ของเครื่อง ~22 จาก agent อื่น) — ไฟล์นี้และ `redact-pii` ไม่ถูกแตะใน task นี้ ให้ CI ยืนยัน
+- `pnpm lint` ผ่าน (0 error) · `pnpm typecheck` ผ่าน · `pnpm --filter backend build` ผ่าน
+- ไม่มีการเปลี่ยน model → ไม่ต้อง `db:generate`

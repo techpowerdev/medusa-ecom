@@ -9,6 +9,7 @@ import {
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -21,6 +22,10 @@ const ADMIN_PASSWORD = "ev7c-test-password"
 // แล้ว complete โดยไม่มี shipping method → order มี VAT 7% แบบรวมในราคา (Tax module ของ Medusa — โค้ดเราไม่คำนวณภาษี)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let publishableKey: string
     let regionId: string

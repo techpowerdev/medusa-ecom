@@ -7,6 +7,7 @@ import { useXenditMock } from "../helpers/xendit"
 import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -22,6 +23,10 @@ const XENDIT_STATUSES = ["requested", "processing", "paid", "failed", "rejected"
 // spec 12 XP-5b (AC-381; กฎ 1, 2, 9): reject คำขอถอน + กัน mark paid/cancel ของ payout xendit
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let service: AffiliateModuleService
     let admin: Record<string, string>
 

@@ -11,6 +11,7 @@ import seedThailand from "../../src/scripts/seed"
 import backfillEvoucherRequiresShipping from "../../src/migration-scripts/evoucher-requires-shipping"
 import { EVOUCHER_MODULE } from "../../src/modules/evoucher"
 import EvoucherModuleService from "../../src/modules/evoucher/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -31,6 +32,10 @@ type VariantSpec = { inventory_items?: { inventory_item_id: string; required_qua
 // EV-10: กฎข้อ 1 (ไม่มี shipping profile), 12 (void กับ reservation), 13 (วันที่มีจริง), 14 (inventory item เดียว), 15 (ลบ pool + backfill)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let service: EvoucherModuleService
     let adminHeaders: { headers: Record<string, string> }

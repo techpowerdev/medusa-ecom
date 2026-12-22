@@ -4,6 +4,7 @@ import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { createAdminUser } from "../helpers/admin"
 import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import { setAffiliateSettings } from "../helpers/affiliate-settings"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -42,6 +43,10 @@ const INVALID: [string, unknown][] = [
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let service: AffiliateModuleService
 

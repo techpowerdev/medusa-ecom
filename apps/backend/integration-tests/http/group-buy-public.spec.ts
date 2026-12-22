@@ -12,6 +12,7 @@ import { setGroupBuyCampaignStatusWorkflow } from "../../src/workflows/group-buy
 import { createGroupWorkflow } from "../../src/workflows/group-buy/create-group"
 import { GROUP_BUY_MODULE } from "../../src/modules/group_buy"
 import type GroupBuyModuleService from "../../src/modules/group_buy/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -62,6 +63,10 @@ const settle = (request: Promise<{ status: number; data: any }>): Promise<Res> =
 // GB-11 (กฎข้อ 28, AC-45, AC-46): route สาธารณะอ่านอย่างเดียว — ไม่มี PII/promotion code
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let productX: string
     let productW: string

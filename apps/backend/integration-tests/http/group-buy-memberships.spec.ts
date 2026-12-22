@@ -11,6 +11,7 @@ import { createGroupWorkflow } from "../../src/workflows/group-buy/create-group"
 import { joinGroupWorkflow } from "../../src/workflows/group-buy/join-group"
 import { leaveGroupWorkflow } from "../../src/workflows/group-buy/leave-group"
 import { succeedGroupWorkflow } from "../../src/workflows/group-buy/group-outcome"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -35,6 +36,10 @@ const settle = (request: Promise<{ status: number; data: any }>): Promise<Res> =
 // GB-6c: GET /admin/group-buy/groups/:id/memberships (spec 04 API, AC-34)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let admin: { headers: Record<string, string> }
     let groupId: string
     let joined: { id: string; order_id: string; email: string }

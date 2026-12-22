@@ -5,6 +5,7 @@ import { createCustomerAccountWorkflow, createProductsWorkflow } from "@medusajs
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 process.env.STOREFRONT_URL = "https://shop.example"
 
@@ -23,6 +24,10 @@ const PORTAL_ROUTES = [
 // AF-7 (spec 05): portal APIs ของ actor `affiliate` (AC-13, AC-18, กฎ 16, 18, Q2, Q6)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let affiliates: AffiliateModuleService
     let collectionC: string

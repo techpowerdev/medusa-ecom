@@ -5,6 +5,7 @@ import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -15,6 +16,10 @@ type HttpResult = { status: number; data: any }
 // spec 12 XP-3 (AC-376, กฎ 2, 3, 7): data model ของ payout แบบ xendit + payout ที่คืน entry + admin mask (validator ข้อมูลรับเงินเดิมถูกลบใน spec 13 KYC-10b — AC-433 ใน affiliate-admin)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let service: AffiliateModuleService
 

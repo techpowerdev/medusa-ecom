@@ -13,6 +13,7 @@ import groupBuyDeadlineJob from "../../src/jobs/group-buy-deadline"
 import { checkGroupBuyMembershipPaymentWorkflow } from "../../src/workflows/group-buy/membership-payment"
 import { GROUP_BUY_MODULE } from "../../src/modules/group_buy"
 import type GroupBuyModuleService from "../../src/modules/group_buy/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -45,6 +46,10 @@ type Session = { id: string; pi: string; amount: number }
 // GB-20b (spec 04 กฎข้อ 50, AC-68, ADR-024 ภาคผนวก 2026-11-21): ตรวจสถานะ PI ที่ provider ก่อน job หมดเวลาชำระยกเลิก
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let productId: string
