@@ -923,7 +923,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   — **ทั้งสองล้มบนโค้ดเดิม**; AC-270 และ test เดิมของ `payee-address-fields` ผ่านโดยไม่แก้ค่าที่คาด
 
 ### AC follow-up r66 (planner 2026-12-23 — owner "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม"; qa #974; ไม่ใช่ประตู)
-- AC-520 (XP-N38, กฎ 38(c)) (1) Vitest `withdraw-card.test.tsx` (เคส "เหตุของ failed จาก failure_code"): ค่าที่คืนของ `INVALID_DESTINATION`/`ACCOUNT_NAME_MISMATCH` มี U+2060 ระหว่าง "ถูก" กับ "ต้อง"
+- AC-520 (XP-N38, กฎ 38(c)) ☑ (1) Vitest `withdraw-card.test.tsx` (เคส "เหตุของ failed จาก failure_code"): ค่าที่คืนของ `INVALID_DESTINATION`/`ACCOUNT_NAME_MISMATCH` มี U+2060 ระหว่าง "ถูก" กับ "ต้อง"
   และระหว่าง "ติดต่อ" กับ "ร้าน" (regex ในโค้ด test เขียนแบบ escape ไม่ใส่อักขระดิบ — แบบ test ของ `amount_changed` เดิม) และเมื่อตัด U+2060 ออกเท่ากับข้อความเดิมทุกตัวอักษร (**ล้มบนโค้ดเดิม** ท่อน U+2060);
   (2) e2e `xp-9-portal-withdraw.spec.ts` ชุด "หลายสถานะ" ของ AC-473 ที่ 320 และ 375: `Range` ครอบ substring "ถูก…ต้อง" และ "ติดต่อ…ร้าน" ใน text node ของ `affiliate-payout-failure`
   (หา offset หลังตัด U+2060 — helper ใหม่) → `getClientRects()` ไม่ว่าง และ `top` (ปัด) ค่าเดียวต่อ substring (**ล้มบนโค้ดเดิม** ที่ 320 — qa #974) + คำที่ builder ผูกเพิ่มในข้อความที่สองตรวจแบบเดียวกัน

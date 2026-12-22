@@ -160,7 +160,7 @@ follow-up r66 (owner 2026-12-23 "ทำทั้งหมดเลย แบ่�
 | XP-N35 | e2e เช็ก `"จ่าย\u00a0"` ด้วย `startsWith` + `affiliate-tracking` ห่อ `api.post` ด้วย `raw` + static — AC-475–476 (r65) | — ∥ | — | ☑ #973 (train #982) |
 | XP-N36 | e2e ที่เขียน `affiliate_setting` 10 ไฟล์ → project `chromium-affiliate-settings` `workers: 1` + CI + static — AC-477 (r65) | — ∥ | — | ☑ #980 (train #982) |
 | XP-N37 | spinner 2 จุดบน feature: `motion-reduce:animate-none` + `aria-hidden` ในปุ่ม + Vitest — AC-478 (r65) | — ∥ (merge ก่อน sync SFUI-N1) | — | ☑ #972 (train #982) |
-| XP-N38 | portal payouts: เหตุผลโอนไม่สำเร็จไม่ตัดกลางคำ < 640px (U+2060 ใน `messages.ts`) + e2e วัด rect — AC-520 (r66) | PR spec r66 ฝั่ง feature | ✓ | ☐ |
+| XP-N38 | portal payouts: เหตุผลโอนไม่สำเร็จไม่ตัดกลางคำ < 640px (U+2060 ใน `messages.ts`) + e2e วัด rect — AC-520 (r66) | PR spec r66 ฝั่ง feature | ✓ | ☑ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
 

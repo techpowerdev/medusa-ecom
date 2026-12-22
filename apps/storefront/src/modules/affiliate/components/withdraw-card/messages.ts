@@ -105,10 +105,13 @@ export const payoutStatusLabel = (p: Pick<PortalPayout, "status" | "method">) =>
 
 const DESTINATION_FAILURES = new Set(["INVALID_DESTINATION", "ACCOUNT_NAME_MISMATCH"])
 
-/** เหตุของแถว `failed` (spec 12 หัวข้อ Storefront) — สถานะอื่น → null */
+/**
+ * เหตุของแถว `failed` (spec 12 หัวข้อ Storefront) — สถานะอื่น → null
+ * XP-N38 กฎ 38(c): WJ ผูก "ถูก+ต้อง" และ "ติดต่อ+ร้าน" — คอลัมน์สถานะแคบที่ < 640px เคยตัดกลางคำ (ข้อความที่สองวัดแล้วไม่ตัดกลางคำ)
+ */
 export const payoutFailureMessage = (p: Pick<PortalPayout, "status" | "failure_code">) =>
   p.status !== "failed"
     ? null
     : p.failure_code && DESTINATION_FAILURES.has(p.failure_code)
-      ? "ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน"
+      ? `ข้อมูลบัญชีไม่ถูก${WJ}ต้อง กรุณาติดต่อ${WJ}ร้าน`
       : "โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้"

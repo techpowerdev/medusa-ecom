@@ -171,6 +171,47 @@ async function expectWordOnOneLine(locator: Locator, pattern: RegExp, word: stri
 }
 
 /**
+ * XP-N38 (spec 12 กฎ 38(c), AC-520 (2)): Range ครอบ substring `phrase` ใน text node ของ element — หา offset หลังตัด U+2060 แล้วแปลงกลับเป็น
+ * offset ของข้อความดิบ → จำนวน rect และจำนวน `top` (ปัด) ที่ต่างกัน; ไม่พบ = `{ rects: 0, lines: 0 }`
+ */
+const phraseLineCount = (locator: Locator, phrase: string) =>
+  locator.evaluate((el, target) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const raw = node.textContent ?? ""
+      const offsets: number[] = []
+      let readable = ""
+      for (let i = 0; i < raw.length; i++) {
+        if (raw[i] === "\u2060") continue
+        offsets.push(i)
+        readable += raw[i]
+      }
+      const at = readable.indexOf(target)
+      if (at >= 0) {
+        const range = document.createRange()
+        range.setStart(node, offsets[at])
+        range.setEnd(node, offsets[at + target.length - 1] + 1)
+        const rects = Array.from(range.getClientRects())
+        return { rects: rects.length, lines: new Set(rects.map((rect) => Math.round(rect.top))).size }
+      }
+    }
+    return { rects: 0, lines: 0 }
+  }, phrase)
+
+/** XP-N38 (AC-520 (2)): เหตุผลของแถว failed ไม่ตัดกลางคำ — แต่ละวลีมี rect และอยู่บรรทัดเดียว */
+const FAILURE_PHRASES = ["ถูกต้อง", "ติดต่อร้าน"]
+async function expectFailurePhrasesOnOneLine(failure: Locator, width: number) {
+  for (const phrase of FAILURE_PHRASES) {
+    const { rects, lines } = await phraseLineCount(failure, phrase)
+    expect.soft(rects, `AC-520 (2) พบ "${phrase}" ในเหตุผล (มี rect) (${width})`).toBeGreaterThan(0)
+    expect.soft(lines, `AC-520 (2) "${phrase}" อยู่บรรทัดเดียว (${width})`).toBe(1)
+  }
+}
+
+/** XP-N38 (AC-520 (3)): ข้อความที่อ่านได้ของ element (ตัด U+2060 — `toContainText` ไม่ normalize U+2060) */
+const readableText = async (locator: Locator) => ((await locator.textContent()) ?? "").replaceAll("\u2060", "")
+
+/**
  * XP-N26 (spec 12 AC-455): ระยะ (px) ระหว่าง `top` ของยอด กับ `top` ของ rect สุดท้ายของ Range ที่ครอบ text node ของป้ายหน้ายอด
  * (คำสุดท้ายของป้าย) — วัดจาก layout จริงของ browser; ≤ 1 = อยู่บรรทัดเดียวกัน
  * XP-N30 (AC-460): คืนจำนวน rect (test assert > 0 ก่อนใช้ gap — rect ว่างเคยทำ `last.top` เป็น TypeError), ข้อความดิบของป้าย
@@ -735,7 +776,7 @@ test("AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้
     await settleXenditPayout(payoutId!, "FAILED", "INVALID_DESTINATION")
     await page.reload()
     await expect(row.getByTestId("affiliate-payout-status")).toHaveText("โอนไม่สำเร็จ")
-    await expect(row.getByTestId("affiliate-payout-failure")).toContainText("ข้อมูลบัญชีไม่ถูกต้อง")
+    await expect.poll(() => readableText(row.getByTestId("affiliate-payout-failure"))).toContain("ข้อมูลบัญชีไม่ถูกต้อง")
     // กฎ 2: failed คืน entry ให้ถอนใหม่ได้ทันที
     await expect(card.getByTestId("affiliate-withdraw-amount")).toHaveText("฿630")
     await expect(card.getByTestId("affiliate-withdraw-button")).toBeVisible()
@@ -1074,12 +1115,17 @@ test.describe("XP-N34 ตารางรายการจ่ายหลาย�
       await page.goto(`/${CC}/affiliate/payouts`)
       await expect(row).toHaveCount(2)
       await expect(row.getByTestId("affiliate-payout-status")).toHaveText(["รอแอดมินอนุมัติ", "โอนไม่สำเร็จ"])
-      await expect(row.getByTestId("affiliate-payout-failure")).toContainText("ข้อมูลบัญชีไม่ถูกต้อง")
+      await expect.poll(() => readableText(row.getByTestId("affiliate-payout-failure"))).toContain("ข้อมูลบัญชีไม่ถูกต้อง")
     })
 
     for (const width of [320, 375, 1280]) {
       await step(`AC-472 (${width}): td มี padding แนวตั้ง + ชิดบน ป้ายสถานะตรงบรรทัดแรกของยอด`, () => expectPayoutRowsAligned(page, width))
       await step(`AC-473 (${width}): คอลัมน์สถานะไม่กว้างเกินป้าย เหตุผลตัดบรรทัดในคอลัมน์ หน้าไม่ล้น`, () => expectStatusColumnFits(page, width))
+      if (width < 640) {
+        await step(`AC-520 (${width}): เหตุผลโอนไม่สำเร็จไม่ตัดกลางคำ ("ถูกต้อง", "ติดต่อร้าน" บรรทัดเดียว)`, () =>
+          expectFailurePhrasesOnOneLine(row.getByTestId("affiliate-payout-failure"), width)
+        )
+      }
     }
   })
 })
