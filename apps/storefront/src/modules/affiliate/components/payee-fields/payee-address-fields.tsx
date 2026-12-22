@@ -113,7 +113,7 @@ export function PayeeAddressFields() {
 
   const loadingNote = (
     <FieldDescription className={open ? "px-3 py-2" : undefined} data-testid="affiliate-payee-address-loading">
-      <Spinner aria-label="กำลังโหลด" className="mr-2 inline" />
+      <Spinner aria-label="กำลังโหลด" className="mr-2 inline motion-reduce:animate-none" />
       กำลังโหลดรายการที่อยู่...
     </FieldDescription>
   )

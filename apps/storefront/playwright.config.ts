@@ -6,6 +6,27 @@ import { defineConfig, devices } from "@playwright/test"
 // screenshot สำคัญ (≤5 รูป, PNG ≤300KB) ลง docs/evidence/ เฉพาะเมื่อรันด้วย E2E_SAVE_EVIDENCE=1
 const isCI = !!process.env.CI
 
+// XP-N36 (spec 12 AC-477): spec ที่เขียนค่าตั้ง global `affiliate_setting` (singleton) ห้ามขนานกันเอง — รันใน project แยกที่ workers 1
+// รายชื่อตรวจกับผล grep โดย e2e/affiliate-settings-project.unit.spec.ts (spec ใหม่ที่เขียน setting ต้องเพิ่มที่นี่)
+const AFFILIATE_SETTINGS_SPECS = [
+  "admin-row-menu-return-focus",
+  "affiliate-admin-forms",
+  "affiliate-admin-names",
+  "affiliate-admin-payout-create",
+  "affiliate-admin-payouts",
+  "affiliate-admin-row-actions",
+  "affiliate-portal-pages",
+  "kyc-6c-payee-profile",
+  "xp-8a-payout-settings",
+  "xp-9-portal-withdraw",
+]
+const affiliateSettingsSpecs = new RegExp(`[/\\\\]e2e[/\\\\](${AFFILIATE_SETTINGS_SPECS.join("|")})\\.spec\\.ts$`)
+const unitSpecs = /.*\.unit\.spec\.ts/
+const chromiumUse = {
+  ...devices["Desktop Chrome"],
+  viewport: { width: 1280, height: 720 },
+}
+
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./test-results",
@@ -31,15 +52,18 @@ export default defineConfig({
     {
       // pure logic (กฎ evidence) — ไม่ต้องใช้ browser หรือ server
       name: "unit",
-      testMatch: /.*\.unit\.spec\.ts/,
+      testMatch: unitSpecs,
     },
     {
       name: "chromium",
-      testIgnore: /.*\.unit\.spec\.ts/,
-      use: {
-        ...devices["Desktop Chrome"],
-        viewport: { width: 1280, height: 720 },
-      },
+      testIgnore: [unitSpecs, affiliateSettingsSpecs],
+      use: chromiumUse,
+    },
+    {
+      name: "chromium-affiliate-settings",
+      testMatch: affiliateSettingsSpecs,
+      workers: 1,
+      use: chromiumUse,
     },
   ],
 })

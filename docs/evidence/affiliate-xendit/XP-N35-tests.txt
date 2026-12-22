@@ -1,0 +1,51 @@
+XP-N35 — ผลทดสอบ (spec 12 AC-475, AC-476 — follow-up r65 test hygiene) — 2026-12-22 บน origin/feature/xendit-payout 2c1c39ea
+เครื่อง: backend :9481 (NODE_ENV=production build + medusa start), Xendit จำลอง :4481, DB medusa_xpn35, Redis db 4;
+storefront :8481 next build + start; Playwright chromium --workers=1
+
+สรุป:
+- AC-475 (ก): expectPaidAt เพิ่มเช็ก textContent ดิบของ affiliate-payout-paid-at-compact ขึ้นต้นด้วย "จ่าย" + U+00A0 (startsWith, escape ในโค้ด)
+  red = mutant ในเครื่อง (page.tsx: U+00A0 หลัง "จ่าย" → ช่องว่างธรรมดา, ไม่ commit): เช็กใหม่ล้มเพียงข้อเดียว ขณะเช็ก prefix/วันที่เดิม (normalize) ผ่าน
+- AC-476 (ข): static ใหม่ใน plain-http-error.unit.spec.ts ล้มบนโค้ดเดิม (ห่อ 3 จาก 5) → ห่อ api.post สร้าง/แก้ cart ด้วย raw(...) + assert 2xx → ผ่าน;
+  affiliate-tracking.spec.ts ยังอยู่ใน NOT_INSTALLED (5 ไฟล์เท่าเดิม) integration ไฟล์เดียวผ่าน 10/10
+
+== Red AC-476: jest src/__tests__/plain-http-error.unit.spec.ts บนโค้ดเดิม (เพิ่มแค่ static) ==
+    ✕ จำนวน api.<method>( = จำนวนที่อยู่ใน raw( และ ≥ 5 (1 ms)
+    Expected length: 5
+    Received length: 3
+Tests:       1 failed, 209 passed, 210 total
+
+== Green AC-476: jest src/__tests__/plain-http-error.unit.spec.ts ==
+Tests:       210 passed, 210 total
+
+== Green AC-476: integration-tests/http/affiliate-tracking.spec.ts (--listTests = 1 ไฟล์) ==
+      ✓ sets a signed aff cookie for an active affiliate and 302s to the path (no customer login) (781 ms)
+      ✓ matches the code case-insensitively (953 ms)
+      ✓ redirects without a cookie when the affiliate is pending (rule 7) (232 ms)
+      ✓ redirects without a cookie when the affiliate is suspended (rule 7) (220 ms)
+      ✓ redirects without a cookie for an unknown code (187 ms)
+      ✓ redirects to / instead of an external or missing target "https://evil.example" (195 ms)
+      ✓ redirects to / instead of an external or missing target "//evil.example" (173 ms)
+      ✓ redirects to / instead of an external or missing target undefined (168 ms)
+      ✓ does not write to the database (non-functional: redirect is read-only) (167 ms)
+      ✓ is written by the cart owner through the Medusa store API; other customers get 404 (732 ms)
+Test Suites: 1 passed, 1 total
+Tests:       10 passed, 10 total
+
+== Red AC-475: mutant (U+00A0 → ช่องว่างธรรมดา) e2e/xp-9-portal-withdraw.spec.ts -g AC-387 --retries=0 (ตัดเฉพาะบรรทัดผล/Error) ==
+  ✘  1 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:464:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (3.2s)
+    Error: AC-475 วันที่จ่าย compact ขึ้นต้นด้วย "จ่าย" + U+00A0 (ไม่ใช่ช่องว่างธรรมดา)
+    test-results/xp-9-portal-withdraw-AC-38-e35b4-→-รอแอดมินอนุมัติ-→-โอนแล้ว-chromium/test-failed-1.png
+  1 failed
+(Error ทั้งหมดใน run = 1 ข้อ คือ AC-475 — AC-467 (4) prefix "จ่าย"/วันที่เท่ากับเซลล์ ผ่าน)
+
+== Green AC-475: e2e/xp-9-portal-withdraw.spec.ts ทั้งไฟล์ บนโค้ดจริง ==
+  ✓  1 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:464:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (3.5s)
+  ✓  2 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:560:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (3.9s)
+  ✓  3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:650:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (1.1s)
+  ✓  4 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:685:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (928ms)
+  ✓  5 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:710:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.7s)
+  ✓  6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:795:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount (2.9s)
+  ✓  7 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:891:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (2.3s)
+  ✓  8 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:891:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (4.0s)
+  ✓  9 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:934:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ (2.1s)
+  9 passed (24.7s)

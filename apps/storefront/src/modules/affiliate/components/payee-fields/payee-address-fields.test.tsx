@@ -177,6 +177,18 @@ describe("PayeeAddressFields — การโหลด (กฎ 15)", () => {
     expect(byTestId("affiliate-payee-address-loading")).toBeNull()
   })
 
+  it("AC-478: spinner ของ loading มี motion-reduce:animate-none (หยุดหมุนเมื่อ reduce motion)", async () => {
+    const d = deferred<typeof fakeData>()
+    h.loader.mockReturnValue(d.promise)
+    render()
+    focus("affiliate-payee-address-search")
+    const svg = byTestId("affiliate-payee-address-loading")?.querySelector("svg")
+    expect(svg).toBeTruthy()
+    expect(svg!.classList.contains("animate-spin")).toBe(true)
+    expect(svg!.classList.contains("motion-reduce:animate-none")).toBe(true)
+    await act(async () => d.resolve(fakeData))
+  })
+
   it("import ล้ม → load-error + ลิงก์ manual ยังใช้ได้; ปุ่มลองใหม่เรียก loader อีกครั้ง", async () => {
     h.loader.mockRejectedValueOnce(new Error("ChunkLoadError")).mockResolvedValue(fakeData)
     render()

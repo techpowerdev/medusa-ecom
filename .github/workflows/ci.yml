@@ -425,7 +425,8 @@ jobs:
           echo "NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$(pnpm --filter backend --silent print-publishable-key)" >> "$GITHUB_ENV"
       - run: pnpm --filter storefront build && (pnpm --filter storefront start &) && npx wait-on http://localhost:8000
       # project "unit" (กฎ evidence) ไม่ต้องใช้ server — แยกไปเปิดใน CI ตาม backlog (มี *-tests.txt เดิมผิด convention)
-      - run: pnpm --filter storefront test:e2e --project=chromium --shard=${{ matrix.shard }}/6
+      # XP-N36 (spec 12 AC-477): spec ที่เขียนค่าตั้ง affiliate_setting อยู่ใน project chromium-affiliate-settings (workers 1) — ต้องระบุทั้งสอง project
+      - run: pnpm --filter storefront test:e2e --project=chromium --project=chromium-affiliate-settings --shard=${{ matrix.shard }}/6
       # AC-10 (PAY-7, ADR-023) ตัดสินที่ job รวม (OPS-42 กฎข้อ 23d): shard ที่ไม่มี test Stripe อาจไม่เห็น event ในช่วงของตัวเอง
       # ส่งต่อเฉพาะบรรทัด forward/response ของ event — ห้ามอัปโหลด log ทั้งไฟล์ (บรรทัด Ready มี signing secret)
       # ไม่พบบรรทัด (grep exit 1) = ไฟล์ว่าง ไม่ใช่ error; ไม่มี log / อ่านไม่ได้ (exit ≥ 2) = ล้ม (OPS-28)
