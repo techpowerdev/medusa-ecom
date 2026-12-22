@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-22 (feature/xendit-payout: follow-up r64 — XP-N30..N32c; develop: GB-N9) · 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (Q-R63-1 = ก)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-22 (feature/xendit-payout: ปิด r64 — XP-N30..N32c ☑ #961–#966; ตั้ง XP-N33 — Q-R64-1 = ก) · 2026-12-22 (feature/xendit-payout: follow-up r64 — XP-N30..N32c; develop: GB-N9) · 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (Q-R63-1 = ก)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -53,7 +53,7 @@
 ## feature/xendit-payout — ยังไม่ merge (owner 2026-12-19)
 
 affiliate ถอนค่าคอมเอง → แอดมินอนุมัติ → โอนผ่าน Xendit (spec 12, ADR-050 accepted 2026-12-19) · PR ย่อยเข้า `feature/xendit-payout` · merge เข้า develop เมื่อ owner สั่ง + ครบกฎ 21 ของ spec 12 (ดูบรรทัดประตูด้านล่าง) ·
-ทดสอบด้วย `tools/xendit-mock` (owner มีบัญชี Xendit test mode แล้ว 2026-12-20 — live รอ KYC) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · Q-XP-10 = ก (2026-12-20) · ค้าง Q-XP-1, 6, 7 + Q-XP-11..16 (นักบัญชี — Q-XP-11 block XP-N24) (ท้าย spec 12) · PR spec #842 ·
+ทดสอบด้วย `tools/xendit-mock` (owner มีบัญชี Xendit test mode แล้ว 2026-12-20 — live รอ KYC) · owner ตอบ Q-XP-2..5 แล้ว (2026-12-19) · Q-XP-8, Q-XP-9 = ก (2026-12-19) · Q-XP-10 = ก (2026-12-20) · ค้าง Q-XP-1, 6, 7 + Q-XP-11..16 (นักบัญชี — Q-XP-11 block XP-N24) · Q-R64-1 = ก (owner 2026-12-22) (ท้าย spec 12) · PR spec #842 ·
 follow-up XP-N3/N5/N6/N7 + XP-N8/N9 + XP-N10/N11 (planner 2026-12-19) + XP-N12 (session หลัก 2026-12-19) + XP-N13/N14 (planner 2026-12-20 จาก Xendit test mode จริง) + XP-N15 (session หลัก 2026-12-20 จาก qa #894) —
 ประตูก่อน merge เข้า develop = XP-N5 + XP-N8 + XP-N13 + XP-N14 + XP-N16 + XP-N17/N18 + KYC ทุกแถว (ยกเว้น KYC-9, KYC-11 และ KYC-N2) + XP-11 รอบใหม่ (spec 12 กฎ 21; Q-KYC-0 = ใช่ 2026-12-20) · ประตูก่อน go-live = XP-N19..N23 (หักภาษี) + spec 12 กฎ 45h (owner 2026-12-21: นักบัญชีตอบ Q-XP-11..16 เป็นลายลักษณ์อักษร;
 ถ้าหักก้าวหน้า ม.50(1) การถอนทั้งหมดรอ task แก้สูตรกฎ 43; ลองนำเข้า RD Prep เดือนแรกจริง) ·
@@ -62,7 +62,8 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 ที่อยู่ค้นใน browser ด้วย `@geothai/core`, เอกสารใน R2 bucket แยก · review #902 แก้แล้ว · owner ตัดสินครบ 2026-12-20 (ไม่มีคำถามค้าง): provider `r2-file` สอง bucket, manual ต้อง verified (KYC-12a/12b),
 `terms_ip` = `CF-Connecting-IP`, หักภาษี ณ ที่จ่ายในระบบ (spec 12 XP-N19..N23 — ประตูก่อน go-live), รูปเอกสารเก็บ +1 ปีหลังยุติ / ข้อมูลภาษี ≥ 5 ปี (KYC-9) · ข้อถามนักบัญชีเป็นหมายเหตุใน spec 13
 follow-up r63 (owner อนุมัติ 2026-12-22): XP-N25..N29 (spec 12), KYC-N4 (spec 13), LINE-N12 (spec 11 — Q-R63-1 = ก owner 2026-12-22) — ไม่ใช่ประตู, base `feature/xendit-payout`
-follow-up r64 (owner 2026-12-22 "ทำงานเล็กที่เหลือได้เลย"): XP-N30..N32c (spec 12) — ไม่ใช่ประตู, base `feature/xendit-payout` · GB-N9 อยู่ฝั่ง develop (spec 04)
+follow-up r64 (owner 2026-12-22 "ทำงานเล็กที่เหลือได้เลย"): XP-N30..N32c (spec 12) — **ปิดแล้ว 2026-12-22** (spec #958, train #965 = #961–#963, #964, #966) · GB-N9 ฝั่ง develop (#959, #960)
+XP-N33 (planner ปิด r64 จากข้อสังเกต qa XP-N30 N1–N4): ตาราง payout portal จอแคบ — AC-466–468, Q-R64-1 = ก (owner 2026-12-22)
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
@@ -132,7 +133,7 @@ follow-up r64 (owner 2026-12-22 "ทำงานเล็กที่เหล�
 | XP-N22 | ย้าย integration เดิม 11 ไฟล์ (ตั้ง rate "0" + `expected_wht_amount`) — AC-439 | XP-N19 · train เดียวกัน | — | ☑ |
 | XP-N23 | ย้าย e2e เดิม 9 ไฟล์ + ตรวจอีก 4 ไฟล์ (ตั้ง rate "0") — AC-439 | XP-N19, XP-N20 · train เดียวกัน | — | ☑ |
 | XP-N21 | export CSV สำหรับ ภ.ง.ด./50 ทวิ — กฎ 44, AC-441 | XP-N19 | ✓ | ☑ |
-| XP-N24 | export ไฟล์โอนย้ายเข้า RD Prep รายเดือน แบบเดียวตามนักบัญชี — กฎ 45, AC-449–452, ADR-054 (accepted) | **Q-XP-11 (รอนักบัญชี — build ไม่ได้ก่อนตอบ)**, XP-N21 (+ #946) · Q-XP-12..16 ก่อน go-live | ✓ | ☐ |
+| XP-N24 | export ไฟล์โอนย้ายเข้า RD Prep รายเดือน แบบเดียวตามนักบัญชี — กฎ 45, AC-449–452, ADR-054 (accepted) | **Q-XP-11 (รอนักบัญชี — build ไม่ได้ก่อนตอบ)**, XP-N21 (+ #946), XP-N29, XP-N31 (#961 — ใช้ `whtExportFilters` ซ้ำ) · Q-XP-12..16 ก่อน go-live | ✓ | ☐ |
 | XP-11 | manual กับ Xendit test mode จริง (ประตู; probe 2026-12-20 พบ address บังคับ → รอบใหม่หลัง KYC ด้วย profile ที่ verified — **ผ่าน 2026-12-21**; เพดาน v3 = v2 ยืนยันแล้ว; ค่าธรรมเนียม Xendit เลื่อนไป go-live ข้อ 19 — owner) | XP-1..10, Q-XP-1, KYC ทุกแถว (กฎ 40) | ✓ | ☑ |
 | XP-N25 | index `(status, paid_at)` ของ payout สำหรับ export WHT — AC-454 (r63) | — (ไม่ขนานกับ KYC-9 — migration) | — | ☑ |
 | XP-N26 | portal แถวรายการจ่าย: ป้าย+ยอดแต่ละคู่ไม่แยกบรรทัดที่ 375 — AC-455 (r63) | — ∥ | ✓ | ☑ |
@@ -141,11 +142,12 @@ follow-up r64 (owner 2026-12-22 "ทำงานเล็กที่เหล�
 | XP-N29 | `streamWhtExport` คืน void + test `page()` reject — AC-458 (r63) | — ∥ (merge ก่อนเริ่ม XP-N24) | — | ☑ |
 | KYC-N4 | `production.md` go-live ข้อ 21: `magick … -depth 8` — AC-453 (r63) | — ∥ (`production.md` ร่วมกับ KYC-N2) | — | ☑ |
 | LINE-N12 | กู้สมัคร LINE (25b) แล้วอัปเอกสารที่เลือกไว้ต่อ — spec 11 กฎ 27, AC-459 (r63) | Q-R63-1 = ก (owner 2026-12-22) ∥ | ✓ | ☑ |
-| XP-N30 | portal payouts ไม่ล้นที่ 320: U+00A0 แทน nowrap + e2e 320 — AC-460 (r64) | — ∥ | ✓ | ☑ |
-| XP-N31 | EXPLAIN ของ AC-454 ใช้ filter/order ของ route + ค่าคงที่ชื่อ log — AC-461–462 (r64) | — ∥ (merge ก่อนเริ่ม XP-N24) | — | ☑ |
-| XP-N32a | ติดตั้ง helper error axios กลุ่ม affiliate/xendit 23 ไฟล์ + static ทุกไฟล์ — AC-463 (r64) | — ∥ N32b | — | ☑ |
-| XP-N32b | ติดตั้ง helper กลุ่ม evoucher/flash/fs/group-buy 35 ไฟล์ — AC-464 (r64) | — ∥ N32a | — | ☑ |
-| XP-N32c | ติดตั้ง helper ไฟล์ที่เหลือ 40 ไฟล์ + static ความครบ (ยกเว้น 5) — AC-465 (r64) | XP-N32a, XP-N32b | — | ☑ |
+| XP-N30 | portal payouts ไม่ล้นที่ 320: U+00A0 แทน nowrap + e2e 320 — AC-460 (r64) | — ∥ | ✓ | ☑ #964 |
+| XP-N31 | EXPLAIN ของ AC-454 ใช้ filter/order ของ route + ค่าคงที่ชื่อ log — AC-461–462 (r64) | — ∥ (merge ก่อนเริ่ม XP-N24) | — | ☑ #961 (train #965) |
+| XP-N32a | ติดตั้ง helper error axios กลุ่ม affiliate/xendit 23 ไฟล์ + static ทุกไฟล์ — AC-463 (r64) | — ∥ N32b | — | ☑ #962 (train #965) |
+| XP-N32b | ติดตั้ง helper กลุ่ม evoucher/flash/fs/group-buy 35 ไฟล์ — AC-464 (r64) | — ∥ N32a | — | ☑ #963 (train #965) |
+| XP-N32c | ติดตั้ง helper ไฟล์ที่เหลือ 40 ไฟล์ + static ความครบ (ยกเว้น 5) — AC-465 (r64) | XP-N32a, XP-N32b | — | ☑ #966 |
+| XP-N33 | portal ตาราง payout จอแคบ: ระยะห่างคอลัมน์, < 640px 2 คอลัมน์ (งวด/วันที่จ่ายเป็นบรรทัดย่อย), วันที่ไม่ตัดกลาง, "·" ไม่ขึ้นบรรทัด — AC-466–468 | Q-R64-1 = ก (owner 2026-12-22) ∥ | ✓ | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
 
