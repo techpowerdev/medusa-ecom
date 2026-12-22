@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-22 (feature/xendit-payout: follow-up r65 — XP-N34..N36, AC-472–477) · 2026-12-22 (sync develop → feature: GB-N9 #960 — AC-470–471) · 2026-12-22 (feature/xendit-payout: ปิด r64 — XP-N30..N32c ☑ #961–#966; ตั้ง XP-N33 — Q-R64-1 = ก) · 2026-12-22 (feature/xendit-payout: follow-up r64 — XP-N30..N32c; develop: GB-N9) · 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (Q-R63-1 = ก)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-22 (feature/xendit-payout: follow-up r65 — XP-N34..N37, AC-472–478) · 2026-12-22 (sync develop → feature: GB-N9 #960 — AC-470–471) · 2026-12-22 (feature/xendit-payout: ปิด r64 — XP-N30..N32c ☑ #961–#966; ตั้ง XP-N33 — Q-R64-1 = ก) · 2026-12-22 (feature/xendit-payout: follow-up r64 — XP-N30..N32c; develop: GB-N9) · 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (Q-R63-1 = ก)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -64,7 +64,8 @@ owner 2026-12-20 (รอบสอง): บัญชีย้ายเข้า p
 follow-up r63 (owner อนุมัติ 2026-12-22): XP-N25..N29 (spec 12), KYC-N4 (spec 13), LINE-N12 (spec 11 — Q-R63-1 = ก owner 2026-12-22) — ไม่ใช่ประตู, base `feature/xendit-payout`
 follow-up r64 (owner 2026-12-22 "ทำงานเล็กที่เหลือได้เลย"): XP-N30..N32c (spec 12) — **ปิดแล้ว 2026-12-22** (spec #958, train #965 = #961–#963, #964, #966) · GB-N9 ฝั่ง develop (#959, #960)
 XP-N33 (planner ปิด r64 จากข้อสังเกต qa XP-N30 N1–N4): ตาราง payout portal จอแคบ — AC-466–468, Q-R64-1 = ก (owner 2026-12-22)
-follow-up r65 (owner 2026-12-22 "ทำทั้งหมดเลย"): XP-N34..N36 (spec 12, AC-472–477; ข้อสังเกต qa XP-N33 N2/N3 + nit) — ไม่ใช่ประตู, base `feature/xendit-payout`, ∥ ทั้งสามแถว
+follow-up r65 (owner 2026-12-22 "ทำทั้งหมดเลย"): XP-N34..N37 (spec 12, AC-472–478; ข้อสังเกต qa XP-N33 N2/N3 + nit + spinner รับ SFUI-N1) — ไม่ใช่ประตู, base `feature/xendit-payout`, ∥ ทั้งสี่แถว ·
+XP-N37 ต้อง merge ก่อน PR sync develop → feature ที่มี SFUI-N1
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
@@ -152,6 +153,7 @@ follow-up r65 (owner 2026-12-22 "ทำทั้งหมดเลย"): XP-N34.
 | XP-N34 | portal ตาราง payout: `td` padding แนวตั้ง + `align-top`, < 640px คอลัมน์สถานะไม่ถูกเหตุผลยาวดันกว้าง — AC-472–474 (r65) | — ∥ (ห้ามแก้ `expectPaidAt`) | ✓ | ☐ |
 | XP-N35 | e2e เช็ก `"จ่าย\u00a0"` ด้วย `startsWith` + `affiliate-tracking` ห่อ `api.post` ด้วย `raw` + static — AC-475–476 (r65) | — ∥ | — | ☐ |
 | XP-N36 | e2e ที่เขียน `affiliate_setting` 10 ไฟล์ → project `chromium-affiliate-settings` `workers: 1` + CI + static — AC-477 (r65) | — ∥ | — | ☐ |
+| XP-N37 | spinner 2 จุดบน feature: `motion-reduce:animate-none` + `aria-hidden` ในปุ่ม + Vitest — AC-478 (r65) | — ∥ (merge ก่อน sync SFUI-N1) | — | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
 
