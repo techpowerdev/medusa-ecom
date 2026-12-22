@@ -865,7 +865,8 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   (วันที่ "21 ธ.ค. 2569" ไม่แตกบรรทัด) และข้อความ (normalize ช่องว่าง/U+00A0) เท่ากันระหว่าง wrapper ทั้งสอง;
   (3) wrapper ที่แสดงกินไม่เกิน 2 บรรทัด (จำนวน `top` ที่ต่างกันของ rect ของ text node ทั้งหมดใน wrapper ≤ 2) — **ล้มที่ 320 บนเลย์เอาต์เดิมที่เพิ่มแค่ testid** (เซลล์งวด `affiliate-payout-period` 5–6 บรรทัด — วัดที่เซลล์นี้เพราะบนเลย์เอาต์เดิมยังไม่มี `-compact`);
   (4) แถว `paid` ของ test AC-387 หลัง "โอนแล้ว": ที่ 375 `affiliate-payout-paid-at-compact` แสดงใน `td` เดียวกับ `affiliate-payout-status`, บรรทัดเดียว (rect ไม่ว่าง, `top` เดียว)
-  และข้อความวันที่ตรงกับ `affiliate-payout-paid-at` (เซลล์วันที่จ่ายที่ซ่อน); ที่ 1280 `affiliate-payout-paid-at` แสดงบรรทัดเดียวและ `-compact` `toBeHidden()`;
+  ขึ้นต้นด้วยคำนำหน้า "จ่าย" + U+00A0 (qa XP-N33 N1 — แยกจากวันสิ้นงวดและ screen reader ไม่อ่านวันที่ลอยๆ; session หลักตัดสิน 2026-12-22)
+  และส่วนวันที่หลังคำนำหน้าตรงกับ `affiliate-payout-paid-at` (เซลล์วันที่จ่ายที่ซ่อน); ที่ 1280 `affiliate-payout-paid-at` แสดงบรรทัดเดียวและ `-compact` `toBeHidden()`;
   แถว `requested` (ชุดของ AC-460) ไม่มี `affiliate-payout-paid-at-compact` (`toHaveCount(0)` ใน row) และ `affiliate-payout-paid-at` = "–"
 - AC-468 (XP-N33 — N4) ☑ บรรทัดย่อย `affiliate-payout-breakdown` (span ที่ครอบคู่ภาษี/ค่าธรรมเนียม/เข้าบัญชี): ทุกตัวคั่น "·" อยู่บรรทัดเดียวกับยอดหน้าตัวมัน —
   `top` ของ rect ของ "·" (`Range` ครอบอักขระนั้น) ต่างจาก `top` ของ rect สุดท้ายของ pair span ก่อนหน้า ≤ 1px (ไม่มีบรรทัดขึ้นต้นด้วย "·") ที่ 320/375/1280 ทุกชุดข้อมูล

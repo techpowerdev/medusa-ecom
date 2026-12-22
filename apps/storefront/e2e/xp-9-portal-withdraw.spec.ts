@@ -265,8 +265,8 @@ const textLines = (locator: Locator) =>
     return { rects: tops.length, lines: new Set(tops).size }
   })
 
-/** XP-N33 (AC-467): ข้อความหลังรวมช่องว่าง/U+00A0 เป็นช่องว่างเดียว */
-const normalized = async (locator: Locator) => ((await locator.textContent()) ?? "").replace(/[\s ]+/g, " ").trim()
+/** XP-N33 (AC-467): ข้อความหลังรวมช่องว่างเป็นช่องว่างเดียว (`\s` ของ JS รวม U+00A0) */
+const normalized = async (locator: Locator) => ((await locator.textContent()) ?? "").replace(/\s+/g, " ").trim()
 
 /** XP-N33 (AC-467): `closest("td")` ของสอง element เป็นเซลล์เดียวกัน */
 const sameCell = async (a: Locator, b: Locator) => {
@@ -316,7 +316,7 @@ const separatorGaps = (breakdown: Locator) =>
     const pairs = el.children.length
     const gaps: (number | null)[] = []
     for (const node of Array.from(el.childNodes)) {
-      const index = node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "").indexOf("·") : -1
+      const index = node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "").indexOf("\u00B7") : -1
       if (index < 0) continue
       const dot = document.createRange()
       dot.setStart(node, index)
@@ -439,7 +439,10 @@ async function expectPaidAt(row: Locator, width: number) {
   }
   if (width < 640 && (await compact.count())) {
     expect.soft(await sameCell(compact, row.getByTestId("affiliate-payout-status")), `AC-467 (4) วันที่จ่ายอยู่ใน td เดียวกับป้ายสถานะ`).toBe(true)
-    expect.soft(await normalized(compact), "AC-467 (4) วันที่จ่าย compact เท่ากับเซลล์วันที่จ่าย").toBe(await normalized(cell))
+    // qa XP-N33 N1: คำนำหน้า "จ่าย" (แยกจากวันสิ้นงวด/screen reader) + U+00A0 — ส่วนวันที่เท่ากับเซลล์วันที่จ่ายที่ซ่อน
+    const [prefix, ...date] = (await normalized(compact)).split(" ")
+    expect.soft(prefix, "AC-467 (4) วันที่จ่าย compact มีคำนำหน้า \"จ่าย\"").toBe("จ่าย")
+    expect.soft(date.join(" "), "AC-467 (4) วันที่จ่าย compact เท่ากับเซลล์วันที่จ่าย").toBe(await normalized(cell))
   }
   expect.soft(await normalized(cell), "AC-467 (4) แถว paid มีวันที่จ่าย").not.toBe("–")
 }

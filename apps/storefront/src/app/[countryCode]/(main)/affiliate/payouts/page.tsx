@@ -129,6 +129,8 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                   )}
                   {p.paid_at && (
                     <span className="block text-xs text-muted-foreground whitespace-nowrap sm:hidden" data-testid="affiliate-payout-paid-at-compact">
+                      {/* qa XP-N33 N1: คำนำหน้า "จ่าย" แยกจากวันสิ้นงวด (และ screen reader ไม่อ่านวันที่ลอยๆ) — U+00A0 แบบบรรทัดงวด */}
+                      {"จ่าย\u00A0"}
                       {formatDate(p.paid_at)}
                     </span>
                   )}
