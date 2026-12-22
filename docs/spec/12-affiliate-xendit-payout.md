@@ -810,11 +810,11 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   `affiliate_wht_export_stream_failed code=<code ของ error หรือ unknown>` และ log ไม่มีค่าใดจาก `wht_payee` ของ fixture; `waitForDrainOrClose` ไม่เปลี่ยน (คืน void อยู่แล้ว)
 
 ### AC follow-up r64 (owner 2026-12-22 "ทำงานเล็กที่เหลือได้เลย" — ไม่ใช่ประตูก่อน merge develop/go-live; ไม่มีกฎธุรกิจ/ADR ใหม่)
-- AC-460 (XP-N30 — `docs/evidence/affiliate-xendit/XP-N26/REPORT.md` ข้อสังเกต: ที่ 320 ตารางกว้าง 333px หน้าล้นแนวนอน 13px จาก `whitespace-nowrap` ของ XP-N26) ☑ #964 portal `/th/affiliate/payouts` ที่ **320**, 375 และ 1280px
+- AC-460 (XP-N30 — `docs/evidence/affiliate-xendit/XP-N26/REPORT.md` ข้อสังเกต: ที่ 320 ขอบขวาตารางอยู่ที่ x=333 หน้าล้นแนวนอน 13px จาก `whitespace-nowrap` ของ XP-N26) ☑ #964 portal `/th/affiliate/payouts` ที่ **320**, 375 และ 1280px
   (e2e `xp-9-portal-withdraw.spec.ts` — สามชุดข้อมูล ค่าธรรมเนียม 15 ทุกชุด: สองชุดของ AC-455 (แถว xendit ฿1,000 อัตรา 3% และ ฿999.99 อัตรา 2.75%) และชุด ฿123,456.78 อัตรา 2.75%
-  (ภาษี ฿3,395.06 · เข้าบัญชี ฿120,046.72 — ข้อมูลที่ qa XP-N26 วัดได้ตาราง 333px)):
+  (ภาษี ฿3,395.06 · เข้าบัญชี ฿120,046.72 — ข้อมูลที่ qa XP-N26 วัดได้ขอบขวาตาราง x=333)):
   (1) หน้าไม่มี scroll แนวนอน (`document.documentElement.scrollWidth ≤ clientWidth`) — **ล้มที่ 320 บนโค้ดก่อนแก้ด้วยชุด ฿123,456.78** (สองชุดของ AC-455 ไม่ล้นที่ 320 บนโค้ดเดิม —
-  ตาราง 292px — จึงล้มที่ข้อ (2) U+00A0 แทน; `docs/evidence/affiliate-xendit/XP-N30-tests.txt`);
+  ขอบขวาตาราง x=292 — จึงล้มที่ข้อ (2) U+00A0 แทน; `docs/evidence/affiliate-xendit/XP-N30-tests.txt`);
   (2) ทุกคู่ `affiliate-payout-wht`/`-fee`/`-net` อยู่บรรทัดเดียวกับคำสุดท้ายของป้ายหน้าตัวมัน (เกณฑ์เดิมของ AC-455: ระยะ `top` ≤ 1px) และ text node ของป้ายลงท้ายด้วย U+00A0
   (ไม่ใช่ช่องว่างธรรมดา) — `getComputedStyle(<ยอด>.parentElement).whiteSpace` ไม่ใช่ `nowrap` (ตัด nowrap ของคู่ทิ้ง; ป้ายยาวตัดบรรทัดภายในป้ายได้);
   คำประสมในป้าย (ภาษีหัก, ที่จ่าย, ค่าธรรมเนียม, เข้าบัญชี) อยู่บรรทัดเดียว (U+2060 แบบ AC-415 — `Range.getClientRects` ไม่ว่างและ `top` เดียว) และ `textContent` ของยอดไม่มี U+2060 (qa #964 D1);
@@ -841,31 +841,36 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   ไฟล์ใหม่จาก develop ตอน sync ที่เรียก `api` แต่ไม่ติดตั้ง → test นี้ล้ม (ตั้งใจ) (ผล test ใน PR body ของ #966)
 
 ### AC XP-N33 (planner 2026-12-22 ปิดรอบ r64 — ข้อสังเกต N1–N4 ใน `docs/evidence/affiliate-xendit/XP-N30/REPORT.md`; ไม่ใช่ประตู; เลย์เอาต์ < 640px ตาม Q-R64-1 = ก — owner ตอบ 2026-12-22)
-ที่มา (วัดจากโค้ดหน้า + qa XP-N30): ที่ 320 พื้นที่เนื้อหา 296px แต่ตาราง 4 คอลัมน์กว้างขั้นต่ำ 310px เมื่อยอดหลักแสน (คอลัมน์งวด/วันที่จ่ายถูกบีบจนตัดทุกช่องว่าง)
+ที่มา (วัดจากโค้ดหน้า + qa XP-N30; ตัวเลขของ qa เป็นพิกัดขอบขวา x ไม่ใช่ความกว้าง — review #967): ที่ 320 `content-container` (`px-6`) ให้กรอบเนื้อหา x 24–296
+(กว้าง **272px**) แต่ตาราง 4 คอลัมน์เมื่อยอดหลักแสนมีขอบขวาที่ x=310 > 296 (กว้าง ~286px > 272px) ทั้งที่คอลัมน์งวด/วันที่จ่ายถูกบีบจนตัดทุกช่องว่างแล้ว
 → เติม padding ระหว่างคอลัมน์หรือห้ามตัดกลางวันที่ใน 4 คอลัมน์ทำให้หน้าล้น (AC-460 (1) ล้ม) จึงต้องลดคอลัมน์บนจอแคบ:
 ต่ำกว่า `sm` (640px) ตารางแสดง 2 คอลัมน์ "ยอด"/"สถานะ" — งวดเป็นบรรทัดย่อยในเซลล์ยอด, วันที่จ่ายเป็นบรรทัดย่อยใต้ป้ายสถานะ; ตั้งแต่ 640px คง 4 คอลัมน์เดิม
+(2 คอลัมน์ต้องพอดี 272px ที่ 320: ป้ายสถานะ "รอแอดมินอนุมัติ" ~95px + padding → เซลล์ยอด ~170px)
+**red บนโค้ดเดิม**: e2e หา element ด้วย testid ใหม่ซึ่งไม่มีในโค้ดเดิม → commit แรกของ builder เพิ่ม `data-testid` อย่างเดียว (ไม่แตะ class/โครงสร้าง/ข้อความ — เลย์เอาต์เดิม)
+แล้วรัน e2e เก็บผล red ใน `docs/evidence/affiliate-xendit/XP-N33-tests.txt`; assertion แต่ละข้อของ AC-466–468 ต้องรันได้แยกกัน (`expect.soft` หรือแยก step)
+เพื่อให้เห็นว่าข้อที่ระบุ "ล้มบนเลย์เอาต์เดิม" ล้มด้วยเหตุผลของตัวเอง ไม่ใช่เพราะหา locator ไม่เจอหรือล้มที่ AC-466 (1) ก่อน
 ชุดข้อมูล = สามชุดของ AC-460 (แถว `requested` "รอแอดมินอนุมัติ" — ป้ายสถานะยาวสุด, งวดสองวันที่, วันที่จ่าย "–") ที่ 320, 375, 1280 + แถว `paid` ของ test AC-387 (฿530 "โอนแล้ว") ที่ 375 และ 1280
 - AC-466 (XP-N33 — N2, N3) ☐ portal `/th/affiliate/payouts` (e2e `xp-9-portal-withdraw.spec.ts`):
   (1) ตาราง `affiliate-payouts-table`: จำนวน `th` และ `td` ของแถวแรก `affiliate-payout-row` ที่ `display ≠ none` = 2 ที่ 320/375 และ = 4 ที่ 1280;
   (2) ระยะห่างคอลัมน์ ≥ 8px: ในแถวหัวตารางและแถวแรก ทุกคู่เซลล์ที่ติดกันและแสดงอยู่ — `left` ของ union ของ `Range.getClientRects()` ของ text node ทุกตัวในเซลล์ขวา
-  ลบ `right` ของ union เดียวกันของเซลล์ซ้าย ≥ 8 (rect ไม่ว่าง — assert `> 0` ก่อนคำนวณ) — **ล้มที่ 320 บนโค้ดเดิมด้วยชุด ฿123,456.78** ("2569฿123,456.78" ระยะ 0px);
+  ลบ `right` ของ union เดียวกันของเซลล์ซ้าย ≥ 8 (rect ไม่ว่าง — assert `> 0` ก่อนคำนวณ) — **ล้มที่ 320 บนเลย์เอาต์เดิมที่เพิ่มแค่ testid ด้วยชุด ฿123,456.78** ("2569฿123,456.78" ระยะ 0px);
   (3) ตารางอยู่ในกรอบเนื้อหาของ `affiliate-payouts-page`: `table.left ≥ page.left + paddingLeft − 0.5` และ `table.right ≤ page.right − paddingRight + 0.5`
-  (`getBoundingClientRect` + `getComputedStyle`) — **ล้มที่ 320 บนโค้ดเดิมด้วยชุด ฿123,456.78** (ตาราง 310px > 296px);
-  (4) AC-455 และ AC-460 (1)–(4) ผ่านโดยไม่แก้ค่าที่คาด **ยกเว้นข้อเดียว**: เช็กของ qa #857 ใน test AC-387 ที่ 375 `th:nth-child(4)` ("วันที่จ่าย") บรรทัดเดียว
+  (`getBoundingClientRect` + `getComputedStyle`) — **ล้มที่ 320 บนเลย์เอาต์เดิมที่เพิ่มแค่ testid ด้วยชุด ฿123,456.78** (ขอบขวาตาราง x=310 > ขอบขวาเนื้อหา x=296);
+  (4) AC-387, AC-455 และ AC-460 (1)–(4) ผ่านโดยไม่แก้ค่าที่คาด **ยกเว้นข้อเดียว** (ใน test ของ AC-387): เช็กของ qa #857 ที่ 375 `th:nth-child(4)` ("วันที่จ่าย") บรรทัดเดียว
   → ที่ 375 หัวคอลัมน์นี้ `toBeHidden()` และย้ายเช็กบรรทัดเดียว (`oneLine` เดิม) ไปที่ 1280 (planner อนุญาต — หัวคอลัมน์ไม่แสดงบนจอแคบตาม Q-R64-1 = ก)
 - AC-467 (XP-N33 — N1) ☐ งวดและวันที่จ่ายไม่ตัดกลางวันที่:
   (1) ที่ 320/375 `affiliate-payout-period-compact` แสดงและอยู่ใน `td` เดียวกับ `affiliate-payout-net` (`closest("td")` เท่ากัน) ส่วน `affiliate-payout-period` (เซลล์งวด) `toBeHidden()`;
   ที่ 1280 กลับกัน; `-compact` มีอักษรไทย (ป้าย "งวด" นำหน้า — ตรวจด้วย regex อักษรไทย);
   (2) ใน wrapper ที่แสดง: `affiliate-payout-period-from` และ `-to` (หาแบบ scoped ใน wrapper) แต่ละตัว `Range.getClientRects()` ของข้อความไม่ว่างและมี `top` (ปัด) ค่าเดียว
   (วันที่ "21 ธ.ค. 2569" ไม่แตกบรรทัด) และข้อความ (normalize ช่องว่าง/U+00A0) เท่ากันระหว่าง wrapper ทั้งสอง;
-  (3) wrapper ที่แสดงกินไม่เกิน 2 บรรทัด (จำนวน `top` ที่ต่างกันของ rect ของ text node ทั้งหมดใน wrapper ≤ 2) — **ล้มที่ 320 บนโค้ดเดิม** (5–6 บรรทัด);
+  (3) wrapper ที่แสดงกินไม่เกิน 2 บรรทัด (จำนวน `top` ที่ต่างกันของ rect ของ text node ทั้งหมดใน wrapper ≤ 2) — **ล้มที่ 320 บนเลย์เอาต์เดิมที่เพิ่มแค่ testid** (เซลล์งวด `affiliate-payout-period` 5–6 บรรทัด — วัดที่เซลล์นี้เพราะบนเลย์เอาต์เดิมยังไม่มี `-compact`);
   (4) แถว `paid` ของ test AC-387 หลัง "โอนแล้ว": ที่ 375 `affiliate-payout-paid-at-compact` แสดงใน `td` เดียวกับ `affiliate-payout-status`, บรรทัดเดียว (rect ไม่ว่าง, `top` เดียว)
   และข้อความวันที่ตรงกับ `affiliate-payout-paid-at` (เซลล์วันที่จ่ายที่ซ่อน); ที่ 1280 `affiliate-payout-paid-at` แสดงบรรทัดเดียวและ `-compact` `toBeHidden()`;
   แถว `requested` (ชุดของ AC-460) ไม่มี `affiliate-payout-paid-at-compact` (`toHaveCount(0)` ใน row) และ `affiliate-payout-paid-at` = "–"
 - AC-468 (XP-N33 — N4) ☐ บรรทัดย่อย `affiliate-payout-breakdown` (span ที่ครอบคู่ภาษี/ค่าธรรมเนียม/เข้าบัญชี): ทุกตัวคั่น "·" อยู่บรรทัดเดียวกับยอดหน้าตัวมัน —
   `top` ของ rect ของ "·" (`Range` ครอบอักขระนั้น) ต่างจาก `top` ของ rect สุดท้ายของ pair span ก่อนหน้า ≤ 1px (ไม่มีบรรทัดขึ้นต้นด้วย "·") ที่ 320/375/1280 ทุกชุดข้อมูล
   (จำนวนตัวคั่นที่วัด = จำนวนคู่ − 1 และ > 0); ข้อนี้เป็นกันถอย ไม่บังคับ red บนโค้ดเดิม (qa พบที่ 375 บนเลย์เอาต์ 4 คอลัมน์ ซึ่งความกว้างเซลล์เปลี่ยนตาม AC-466) —
-  ระบุผลบนโค้ดเดิมใน PR
+  ระบุผลบนเลย์เอาต์เดิมที่เพิ่มแค่ testid ใน `XP-N33-tests.txt`
 
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: lock ตามหัวข้อ Workflows (timeout 5 วิ, ttl 30 วิ — 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) สำหรับ workflow ที่เรียก Xendit ใต้ lock — กฎ 28 XP-N8; step แยกต่อ key — LINE-N1);
@@ -1019,7 +1024,7 @@ r64 ปิดแล้ว (2026-12-22): spec #958 → XP-N31/N32a/N32b ผ่า
 ไม่ย้ายไป shadcn `Table` (`src/components/ui/table.tsx` ใส่ `overflow-x-auto` + `whitespace-nowrap` ทุกเซลล์ = ตารางเลื่อนแนวนอนในกรอบที่ 320 ซึ่งขัด AC-460/466 และ nowrap ขัด AC-460 (2))
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| XP-N33 | ☐ portal ตารางรายการจ่ายบนจอแคบ: padding แนวนอนของ `th`/`td` (N2); ต่ำกว่า `sm` ซ่อนคอลัมน์งวด/วันที่จ่าย (`max-sm:hidden`) แล้วแสดงเป็นบรรทัดย่อย `affiliate-payout-period-compact` ในเซลล์ยอด และ `affiliate-payout-paid-at-compact` ใต้ป้ายสถานะ (เฉพาะเมื่อมี `paid_at`) — วันที่แต่ละตัวห้ามตัดกลาง (`whitespace-nowrap`/U+00A0) (N1, N3); testid ใหม่ `affiliate-payouts-table`, `affiliate-payout-period`(`-compact`), `-period-from`/`-to` (ใน wrapper), `affiliate-payout-paid-at`(`-compact`), `affiliate-payout-breakdown`; ตัวคั่นบรรทัดย่อยผูกกับยอดก่อนหน้า `" · "` (N4); แก้ comment e2e "qa #955" → `docs/evidence/affiliate-xendit/XP-N26/REPORT.md` | `apps/storefront/src/app/[countryCode]/(main)/affiliate/payouts/page.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~35 + ~120 test | AC-466–AC-468 | — (XP-N30 ☑ #964) · เลย์เอาต์ < 640px ตาม Q-R64-1 = ก (owner 2026-12-22) | ✓ qa (320/375/1280 + แถว paid; evidence `docs/evidence/affiliate-xendit/XP-N33/`) |
+| XP-N33 | ☐ portal ตารางรายการจ่ายบนจอแคบ: padding แนวนอนของ `th`/`td` (N2); ต่ำกว่า `sm` ซ่อนคอลัมน์งวด/วันที่จ่าย (`max-sm:hidden`) แล้วแสดงเป็นบรรทัดย่อย `affiliate-payout-period-compact` ในเซลล์ยอด และ `affiliate-payout-paid-at-compact` ใต้ป้ายสถานะ (เฉพาะเมื่อมี `paid_at`) — วันที่แต่ละตัวห้ามตัดกลาง (`whitespace-nowrap`/U+00A0) (N1, N3); testid ใหม่ `affiliate-payouts-table`, `affiliate-payout-period`(`-compact`), `-period-from`/`-to` (ใน wrapper), `affiliate-payout-paid-at`(`-compact`), `affiliate-payout-breakdown`; ตัวคั่นบรรทัดย่อยผูกกับยอดก่อนหน้า: U+00A0 + `·` + ช่องว่าง (ในโค้ดเขียนเป็น escape แบบป้ายเดิมของไฟล์ ไม่ใช่อักขระดิบ) (N4); แก้ comment e2e "qa #955" → `docs/evidence/affiliate-xendit/XP-N26/REPORT.md` | `apps/storefront/src/app/[countryCode]/(main)/affiliate/payouts/page.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~35 + ~120 test | AC-466–AC-468 | — (XP-N30 ☑ #964) · เลย์เอาต์ < 640px ตาม Q-R64-1 = ก (owner 2026-12-22) | ✓ qa (320/375/1280 + แถว paid; evidence `docs/evidence/affiliate-xendit/XP-N33/`) |
 
 ไม่รับเป็น task (ตรวจแล้ว): mock `description` maxLength 100 — `toXenditPayoutRequest` ไม่ส่ง `description` · request workflow ไม่ตรวจ `active` ซ้ำใต้ lock — ตั้งใจ (กฎ 9 ตรวจตอนอนุมัติ) ·
 GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/request ไม่คุ้มแยก path · ~~prompt อนุมัติ mask ฝั่ง client~~ → รับเป็น XP-N8 กฎ 30 (review #860) ·
@@ -1057,8 +1062,8 @@ entry หลายสกุล → code — มีแล้ว (XP-N3 `buildPayo
 9. **Q-XP-16 การปัดเศษภาษี (ถามนักบัญชี)** (ไม่ block build ของ XP-N24; ตอบก่อน go-live — กฎ 45h ข้อ 1): กฎ 43b ปัดลง (ROUND_DOWN) เป็นสตางค์ แต่ FORMAT กลาง V2.0
    ข้อกำหนดข้อ 10 ให้ปัดครึ่งขึ้น — เช่น 1234.50 × 3% = 37.035 → ระบบได้ `37.03` ปัดครึ่งขึ้นได้ `37.04` — (ก) คงปัดลง (ข) เปลี่ยนเป็นปัดครึ่งขึ้น (task แก้สูตรกฎ 43b + test เงิน)
    — **แนะนำ**: ถามนักบัญชีพร้อม Q-XP-11 และให้การลองนำเข้าเดือนแรก (กฎ 45h ข้อ 3) ตรวจยอดภาษีด้วย
-10. **Q-R64-1 เลย์เอาต์ตารางรายการจ่ายของ portal บนจอแคบ** — **ตอบแล้ว: ก (owner 2026-12-22)**: ที่ 320 ตาราง 4 คอลัมน์ไม่มีที่พอสำหรับระยะห่างคอลัมน์
-   และวันที่ไม่ตัดกลาง (ขั้นต่ำ 310px > พื้นที่ 296px — AC-466 ที่มา) — (ก) **ค่าเริ่ม** ต่ำกว่า 640px แสดง 2 คอลัมน์ "ยอด"/"สถานะ" งวดเป็นบรรทัดย่อยในเซลล์ยอด
+- ~~Q-R64-1~~ (เลย์เอาต์ตารางรายการจ่ายของ portal บนจอแคบ) = **ก** (owner 2026-12-22): ที่ 320 ตาราง 4 คอลัมน์ไม่มีที่พอสำหรับระยะห่างคอลัมน์
+   และวันที่ไม่ตัดกลาง (ขอบขวาตาราง x=310 > ขอบขวาเนื้อหา x=296 — ตารางกว้าง ~286px > กรอบ 272px; AC XP-N33 ที่มา) — (ก) ต่ำกว่า 640px แสดง 2 คอลัมน์ "ยอด"/"สถานะ" งวดเป็นบรรทัดย่อยในเซลล์ยอด
    วันที่จ่ายใต้ป้ายสถานะ, ≥ 640px คง 4 คอลัมน์ (ข) 2 คอลัมน์ทุกความกว้าง (โค้ดสั้นกว่า ไม่มีข้อความซ้ำใน DOM แต่ desktop เปลี่ยน) (ค) shadcn `Table` ให้ตารางเลื่อนแนวนอนในกรอบ
    (ป้ายสถานะต้องปัดดูที่ 320 — ไม่แนะนำ) — **แนะนำ (ก)**: desktop เหมือนเดิม จอแคบเห็นครบไม่ต้องเลื่อน
 - ~~Q-XP-10~~ (XP-N13 + XP-N14 เป็นประตูก่อน merge → develop ไหม) = **ก ใช่** (owner 2026-12-20): เพิ่มในกฎ 21 คู่กับ XP-N5/XP-N8/XP-11
