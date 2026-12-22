@@ -1414,7 +1414,7 @@ none (test-only)
         ไม่ถูกเรียก (ไม่ assert `promptpay-qr` — สถานะนี้ไม่มี QR); test ต้องล้มเมื่อถอด guard กฎ 40a; (b) test ของกฎ 39a ต้องยืนยันว่าการข้ามด่าน flash ผูกกับ cart ที่มี reservation เท่านั้น — cart อื่นของแคมเปญเดียวกันยังได้ `FLASH_SOLD_OUT` ระหว่างนั้น
 
 ### Acceptance criteria (r66 — spec 06)
-- AC-496 (PAY-N3, กฎข้อ 41) (1) Vitest `src/pay-n2-promptpay-poll-race.test.tsx`: แยกเคส `refunded` ออกจาก `it.each` เป็น test ใหม่ที่เข้าสถานะรอ order ผ่าน `awaitOrder()` —
+- ☑ AC-496 (PAY-N3, กฎข้อ 41) (1) Vitest `src/pay-n2-promptpay-poll-race.test.tsx`: แยกเคส `refunded` ออกจาก `it.each` เป็น test ใหม่ที่เข้าสถานะรอ order ผ่าน `awaitOrder()` —
   ทางที่แนะนำ: render ด้วย payment session `status: "authorized"` (`alreadyAuthorized` — `:139`) แล้วกดปุ่ม → `showQr` เรียก `awaitOrder()` (`:310-312`); หรือ QR หมดอายุแล้ว
   `renewPromptPaySession` ได้ `PAYMENT_ALREADY_COMPLETED` (`expire` `:233-236`) — **ห้ามใช้ทาง `expire()` ที่ PI ชำระแล้ว** (`:226-228` ตั้งแค่ `setAwaitingOrder(true)` ไม่ตั้ง `completeFallback`);
   `placeOrder` ของ `finish()` ตอบแบบไม่จบ (เช่น `{ kind: "processing" }` ของ `beforeEach`) แล้ว `getPromptPayState` รอบแรกค้าง (deferred) รอบสองได้ `"unauthorized"` → `router.push` 1 ครั้ง →
@@ -1432,7 +1432,7 @@ unit Vitest: AC-496 (1) (+ mutant ในเครื่อง) · integration ht
 ### Tasks (r66 — spec 06)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-N3 | (test-only) PAY-N2 เคส refunded เริ่มจากสถานะรอ order (`awaitOrder` — `completeFallback` = true) ให้พิสูจน์กิ่ง `stopRefunded` + mutant + PAY-N1 (ฉ) ยืนยัน cart อื่นยังถูกด่าน flash ระหว่าง A ถือ reservation (กฎข้อ 41) | `apps/storefront/src/pay-n2-promptpay-poll-race.test.tsx`, `apps/backend/integration-tests/http/pay-38-inventory-availability.spec.ts` | ~0 + ~30 test | AC-496 | PR เอกสาร r66 | — |
+| PAY-N3 | ☑ (test-only) PAY-N2 เคส refunded เริ่มจากสถานะรอ order (`awaitOrder` — `completeFallback` = true) ให้พิสูจน์กิ่ง `stopRefunded` + mutant + PAY-N1 (ฉ) ยืนยัน cart อื่นยังถูกด่าน flash ระหว่าง A ถือ reservation (กฎข้อ 41) | `apps/storefront/src/pay-n2-promptpay-poll-race.test.tsx`, `apps/backend/integration-tests/http/pay-38-inventory-availability.spec.ts` | ~0 + ~30 test | AC-496 | PR เอกสาร r66 | — |
 
 ∥ ทุก task r66 (ไม่มีไฟล์ร่วม) · อยู่ใน closure `refund_email` (กฎ 33 spec 07 — `tools/ci/classify-changes.sh:61-75`) → CI รัน pay-19 ·
 task r66 อื่นที่อยู่ใน closure เดียวกัน (CI รัน pay-19 ด้วย): OPS-N4 (`e2e/support/medusa.ts` `:55`), CORE-N6 (`modules/cart/*`, `modules/checkout/*`), CORE-N5 (`src/lib/hooks/*`),
