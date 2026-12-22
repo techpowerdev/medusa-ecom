@@ -461,6 +461,106 @@ const animationsDone = (page: Page) =>
 const isWithdrawAction = (request: Parameters<typeof isServerAction>[0]) =>
   isServerAction(request, (body) => body.includes("expected_amount"))
 
+/**
+ * XP-N34 (spec 12 AC-472): ทุกแถว `affiliate-payout-row` — computed padding แนวตั้ง/`vertical-align` ของทุก td ที่แสดง
+ * และระยะกึ่งกลางแนวตั้งของป้ายสถานะกับ rect แรกของข้อความยอดหลัก (`affiliate-payout-amount`)
+ */
+const payoutRowCells = (page: Page) =>
+  page.getByTestId("affiliate-payouts-table").evaluate((table) =>
+    Array.from(table.querySelectorAll('tbody tr[data-testid="affiliate-payout-row"]')).map((row) => {
+      const cells = Array.from(row.children)
+        .map((cell) => getComputedStyle(cell))
+        .filter((style) => style.display !== "none")
+        .map((style) => ({ top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom), align: style.verticalAlign }))
+      const badge = row.querySelector('[data-testid="affiliate-payout-status"]')?.getBoundingClientRect()
+      const amount = row.querySelector('[data-testid="affiliate-payout-amount"]')
+      const range = document.createRange()
+      if (amount) range.selectNodeContents(amount)
+      const rects = amount ? Array.from(range.getClientRects()) : []
+      const first = rects[0]
+      return {
+        cells,
+        rects: rects.length,
+        offset: badge && first ? Math.abs(badge.top + badge.height / 2 - (first.top + first.height / 2)) : null,
+      }
+    })
+  )
+
+async function expectPayoutRowsAligned(page: Page, width: number) {
+  await page.setViewportSize({ width, height: VIEWPORT_HEIGHT[width] ?? 800 })
+  const rows = await payoutRowCells(page)
+  expect(rows.length, `AC-472 มีแถว payout (${width})`).toBeGreaterThan(0)
+  rows.forEach(({ cells, rects, offset }, r) => {
+    cells.forEach(({ top, bottom, align }, c) => {
+      expect.soft(top, `AC-472 (1) แถว ${r + 1} td ${c + 1} paddingTop ≥ 8px (${width})`).toBeGreaterThanOrEqual(8)
+      expect.soft(bottom, `AC-472 (1) แถว ${r + 1} td ${c + 1} paddingBottom ≥ 8px (${width})`).toBeGreaterThanOrEqual(8)
+      expect.soft(align, `AC-472 (1) แถว ${r + 1} td ${c + 1} vertical-align top (${width})`).toBe("top")
+    })
+    expect.soft(rects, `AC-472 (2) แถว ${r + 1} ยอดหลักมี rect (${width})`).toBeGreaterThan(0)
+    expect.soft(offset ?? Infinity, `AC-472 (2) แถว ${r + 1} ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (${width})`).toBeLessThanOrEqual(6)
+  })
+}
+
+/**
+ * XP-N34 (spec 12 AC-473): ชุด "หลายสถานะ" — ความกว้าง td สถานะเทียบป้ายยาวสุด, rect ของเหตุผลโอนไม่สำเร็จอยู่ในกรอบเนื้อหาของ td,
+ * กรอบตารางในหน้า (เกณฑ์ AC-466 (3)) และจำนวนบรรทัดของเหตุผล
+ */
+const statusColumn = (page: Page) =>
+  page.getByTestId("affiliate-payouts-page").evaluate((pageEl) => {
+    const badges = Array.from(pageEl.querySelectorAll('[data-testid="affiliate-payout-status"]'))
+    const maxBadge = Math.max(...badges.map((b) => b.getBoundingClientRect().width))
+    const cells = badges.map((b) => {
+      const td = b.closest("td")!
+      const style = getComputedStyle(td)
+      return { width: td.getBoundingClientRect().width, padding: parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) }
+    })
+    const failures = Array.from(pageEl.querySelectorAll('[data-testid="affiliate-payout-failure"]')).map((el) => {
+      const td = el.closest("td")!
+      const box = td.getBoundingClientRect()
+      const style = getComputedStyle(td)
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const rects = Array.from(range.getClientRects())
+      return {
+        rects: rects.length,
+        left: Math.min(...rects.map((rect) => rect.left - (box.left + parseFloat(style.paddingLeft)))),
+        right: Math.min(...rects.map((rect) => box.right - parseFloat(style.paddingRight) - rect.right)),
+        lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+      }
+    })
+    const p = pageEl.getBoundingClientRect()
+    const t = pageEl.querySelector('[data-testid="affiliate-payouts-table"]')!.getBoundingClientRect()
+    const style = getComputedStyle(pageEl)
+    return {
+      maxBadge,
+      cells,
+      failures,
+      table: { left: t.left - (p.left + parseFloat(style.paddingLeft)), right: p.right - parseFloat(style.paddingRight) - t.right },
+    }
+  })
+
+async function expectStatusColumnFits(page: Page, width: number) {
+  await page.setViewportSize({ width, height: VIEWPORT_HEIGHT[width] ?? 800 })
+  const { maxBadge, cells, failures, table } = await statusColumn(page)
+  if (width < 640) {
+    cells.forEach(({ width: tdWidth, padding }, r) => {
+      expect
+        .soft(tdWidth, `AC-473 (1) แถว ${r + 1} td สถานะไม่กว้างเกินป้ายยาวสุด + padding + 1px (${width})`)
+        .toBeLessThanOrEqual(maxBadge + padding + 1)
+    })
+  }
+  expect(failures.length, `AC-473 (2) มีเหตุผลโอนไม่สำเร็จ (${width})`).toBeGreaterThan(0)
+  failures.forEach(({ rects, left, right, lines }, i) => {
+    expect.soft(rects, `AC-473 (2) เหตุผลที่ ${i + 1} มี rect (${width})`).toBeGreaterThan(0)
+    expect.soft(left, `AC-473 (2) เหตุผลที่ ${i + 1} ไม่ล้นขอบซ้ายของ td (${width})`).toBeGreaterThanOrEqual(-0.5)
+    expect.soft(right, `AC-473 (2) เหตุผลที่ ${i + 1} ไม่ล้นขอบขวาของ td (${width})`).toBeGreaterThanOrEqual(-0.5)
+    if (width >= 640) expect.soft(lines, `AC-473 (3) เหตุผลที่ ${i + 1} บรรทัดเดียว (${width})`).toBe(1)
+  })
+  expect.soft(table.left, `AC-473 (2) ขอบซ้ายตารางอยู่ในกรอบเนื้อหา (${width})`).toBeGreaterThanOrEqual(-0.5)
+  expect.soft(table.right, `AC-473 (2) ขอบขวาตารางอยู่ในกรอบเนื้อหา (${width})`).toBeGreaterThanOrEqual(-0.5)
+  await noHorizontalOverflow(page)
+}
+
 test("AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว", async ({
   page,
   request,
@@ -872,6 +972,7 @@ test("AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 1
     for (const width of [320, 375, 1280]) {
       await step(`AC-455/AC-460 (${width}): ยอดภาษี/ค่าธรรมเนียม/เข้าบัญชี อยู่บรรทัดเดียวกับคำสุดท้ายของป้ายหน้าตัวมัน`, () => expectPayoutPairsOnOneLine(page, width))
       await step(`AC-466–AC-468 (${width}): คอลัมน์ที่แสดง ระยะห่าง กรอบเนื้อหา งวดไม่ตัดกลางวันที่ ตัวคั่นติดยอด`, () => expectPayoutTableLayout(page, width))
+      await step(`AC-472 (${width}): td มี padding แนวตั้ง + ชิดบน ป้ายสถานะตรงบรรทัดแรกของยอด`, () => expectPayoutRowsAligned(page, width))
     }
   } finally {
     await restoreWhtRate(before)
@@ -922,12 +1023,66 @@ for (const c of PAYOUT_ROW_CASES) {
       for (const width of [320, 375, 1280]) {
         await step(`AC-455/AC-460 (${width}): ยอดภาษี/ค่าธรรมเนียม/เข้าบัญชี อยู่บรรทัดเดียวกับคำสุดท้ายของป้ายหน้าตัวมัน`, () => expectPayoutPairsOnOneLine(page, width))
         await step(`AC-466–AC-468 (${width}): คอลัมน์ที่แสดง ระยะห่าง กรอบเนื้อหา งวดไม่ตัดกลางวันที่ ตัวคั่นติดยอด`, () => expectPayoutTableLayout(page, width))
+        await step(`AC-472 (${width}): td มี padding แนวตั้ง + ชิดบน ป้ายสถานะตรงบรรทัดแรกของยอด`, () => expectPayoutRowsAligned(page, width))
       }
     } finally {
       await restoreWhtRate(before)
     }
   })
 }
+
+// XP-N34 (spec 12 AC-472, AC-473): ชุด "หลายสถานะ" ของ affiliate เดียว — แถว failed INVALID_DESTINATION (approve + Xendit จำลอง ทางเดียวกับ AC-388)
+// แล้วขอถอนใหม่ (กฎ 2: failed คืนยอดให้ถอนใหม่ได้) เป็นแถว requested; ขอถอนผ่าน API (ไม่ใช่ flow ที่ทดสอบ)
+test.describe("XP-N34 ตารางรายการจ่ายหลายสถานะ", () => {
+  test.use({ evidenceTarget: { feature: "affiliate-xendit", taskId: "XP-N34" } })
+
+  test("AC-472/AC-473: แถว failed + requested → td ชิดบนมี padding แนวตั้ง, คอลัมน์สถานะไม่กว้างเกินป้าย, เหตุผลตัดบรรทัดในคอลัมน์ ที่ 320, 375 และ 1280", async ({
+    page,
+    request,
+    step,
+  }) => {
+    test.setTimeout(120_000)
+    const admin = await adminHeaders(request)
+    await setFee(request, admin)
+    const programId = await createProgram(request, admin)
+    const dana = await affiliateWithBalance(request, admin, programId, ["530"])
+    const row = page.getByTestId("affiliate-payout-row")
+
+    await step("ขอถอนผ่าน API → approve + Xendit จำลอง FAILED/INVALID_DESTINATION → ขอถอนใหม่ → แถว requested + failed", async () => {
+      const { token } = await ok(
+        await request.post(`${BACKEND_URL}/auth/affiliate/emailpass`, { data: { email: dana.email, password: dana.password } }),
+        "affiliate login"
+      )
+      const headers = { authorization: `Bearer ${token}` }
+      const withdraw = async () => {
+        const quote = await ok(await request.get(`${BACKEND_URL}/affiliate/me/withdrawable`, { headers }), "ยอดถอนได้")
+        await ok(
+          await request.post(`${BACKEND_URL}/affiliate/me/withdrawals`, {
+            headers,
+            data: { expected_amount: quote.amount, expected_fee: quote.fee, expected_wht_amount: quote.wht_amount },
+          }),
+          "ขอถอน"
+        )
+      }
+      await withdraw()
+      const payoutId = await latestPayoutId(dana.id)
+      expect(payoutId, "มี payout xendit ของ Dana").toBeTruthy()
+      await approve(request, admin, payoutId!)
+      await settleXenditPayout(payoutId!, "FAILED", "INVALID_DESTINATION")
+      await withdraw()
+      await login(page, dana)
+      await page.goto(`/${CC}/affiliate/payouts`)
+      await expect(row).toHaveCount(2)
+      await expect(row.getByTestId("affiliate-payout-status")).toHaveText(["รอแอดมินอนุมัติ", "โอนไม่สำเร็จ"])
+      await expect(row.getByTestId("affiliate-payout-failure")).toContainText("ข้อมูลบัญชีไม่ถูกต้อง")
+    })
+
+    for (const width of [320, 375, 1280]) {
+      await step(`AC-472 (${width}): td มี padding แนวตั้ง + ชิดบน ป้ายสถานะตรงบรรทัดแรกของยอด`, () => expectPayoutRowsAligned(page, width))
+      await step(`AC-473 (${width}): คอลัมน์สถานะไม่กว้างเกินป้าย เหตุผลตัดบรรทัดในคอลัมน์ หน้าไม่ล้น`, () => expectStatusColumnFits(page, width))
+    }
+  })
+})
 
 // XP-N20 (owner 2026-12-21, กฎ 43c/43f): ยอด ฿500 (ถึงขั้นต่ำ) อัตรา 35% (ภาษี ฿175) ค่าธรรมเนียม ฿400 → สุทธิ ≤ 0 → API คืน net_amount null
 // → การ์ดไม่แสดงยอดติดลบ ไม่มีปุ่มถอน และมีเหตุผลไทย (testid แยก)

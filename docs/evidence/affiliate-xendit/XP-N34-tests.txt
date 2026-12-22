@@ -1,0 +1,473 @@
+XP-N34 — ผลทดสอบ (spec 12 AC-472–AC-474) — 2026-12-22 บน origin/feature/xendit-payout 2c1c39ea
+เครื่อง: backend :9461 (NODE_ENV=production build + medusa start), Xendit จำลอง :4461, DB medusa_xpn34, Redis db 3;
+storefront :8461 next build + start; Playwright chromium, --workers=1 --retries=0
+
+สรุป red (commit แรก — page.tsx เพิ่มเฉพาะ span data-testid="affiliate-payout-amount" ครอบยอดหลัก; เลย์เอาต์เดิม):
+- assertion ของ AC-472/AC-473 เป็น expect.soft → แต่ละข้อรายงานแยก ไม่หยุดที่ข้อแรก
+- AC-472 (1) ล้มทุกชุด ทุกความกว้าง ทุก td ที่แสดง: paddingTop/paddingBottom = 0px, vertical-align = "middle" ตรงกับ spec
+- AC-472 (2) ล้มที่ 320 (41px ชุด AC-460 / 41 และ 25px ชุดหลายสถานะ) และ 375 (25px / 25 และ 9px) ตรงกับ spec;
+  ที่ 1280 ล้มด้วย (9px — แถวที่มีบรรทัดย่อย breakdown ทำให้เซลล์ยอดสูง 2 บรรทัด ป้ายลอยกลาง) ซึ่ง spec ไม่ได้ระบุ แต่ไม่ขัด AC (ต้องผ่านที่ 1280 หลังแก้)
+- AC-473 (1) ล้มที่ 320 (td 117.6px > 97.9 = ป้ายยาวสุด "รอแอดมินอนุมัติ" + padding + 1) ตรงกับ spec และที่ 375 (td 135px) เพิ่มเติม
+- AC-473 (2)(3) ผ่านบนเลย์เอาต์เดิม (เหตุผลไม่ล้น td, หน้าไม่ล้น, ตารางในกรอบ, 1280 บรรทัดเดียว) — กันถอย
+- AC-474: AC-387, AC-388, AC-455, AC-460 (1)–(4), AC-466–AC-468 ไม่มี assertion ใดล้ม — test ที่ ✘ ล้มเฉพาะข้อ AC-472/AC-473 (รายการ Error ด้านล่างมีแต่ AC-472/473)
+
+== Red: e2e/xp-9-portal-withdraw.spec.ts บนเลย์เอาต์เดิมที่เพิ่มแค่ testid (ตัดเฉพาะบรรทัดผล/Error/Expected/Received) ==
+  ✓   1 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:561:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (3.1s)
+  ✓   2 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:657:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (4.1s)
+  ✓   3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:747:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (1.2s)
+  ✓   4 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:782:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (988ms)
+  ✓   5 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:807:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.4s)
+  ✘   6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:892:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount (2.2s)
+  ✘   7 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:989:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (1.5s)
+  ✘   8 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:989:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (1.7s)
+  ✘   9 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:1036:7 › XP-N34 ตารางรายการจ่ายหลายสถานะ › AC-472/AC-473: แถว failed + requested → td ชิดบนมี padding แนวตั้ง, คอลัมน์สถานะไม่กว้างเกินป้าย, เหตุผลตัดบรรทัดในคอลัมน์ ที่ 320, 375 และ 1280 (1.8s)
+  ✓  10 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:1086:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ (1.2s)
+  1) [chromium] › e2e/xp-9-portal-withdraw.spec.ts:892:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount 
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (320)
+    Expected: <= 6
+    Received:    41
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (375)
+    Expected: <= 6
+    Received:    25
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 3 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 3 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 3 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 4 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 4 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 4 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (1280)
+    Expected: <= 6
+    Received:    9
+  2) [chromium] › e2e/xp-9-portal-withdraw.spec.ts:989:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (320)
+    Expected: <= 6
+    Received:    41
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (375)
+    Expected: <= 6
+    Received:    25
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 3 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 3 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 3 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 4 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 4 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 4 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (1280)
+    Expected: <= 6
+    Received:    9
+  3) [chromium] › e2e/xp-9-portal-withdraw.spec.ts:989:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (320)
+    Expected: <= 6
+    Received:    41
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (375)
+    Expected: <= 6
+    Received:    25
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 3 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 3 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 3 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 4 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 4 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 4 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (1280)
+    Expected: <= 6
+    Received:    9
+  4) [chromium] › e2e/xp-9-portal-withdraw.spec.ts:1036:7 › XP-N34 ตารางรายการจ่ายหลายสถานะ › AC-472/AC-473: แถว failed + requested → td ชิดบนมี padding แนวตั้ง, คอลัมน์สถานะไม่กว้างเกินป้าย, เหตุผลตัดบรรทัดในคอลัมน์ ที่ 320, 375 และ 1280 
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (320)
+    Expected: <= 6
+    Received:    41
+    Error: AC-472 (1) แถว 2 td 1 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 1 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 1 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 2 td 2 paddingTop ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 2 paddingBottom ≥ 8px (320)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 2 vertical-align top (320)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 2 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (320)
+    Expected: <= 6
+    Received:    25
+    Error: AC-473 (1) แถว 1 td สถานะไม่กว้างเกินป้ายยาวสุด + padding + 1px (320)
+    Expected: <= 97.875
+    Received:    117.625
+    Error: AC-473 (1) แถว 2 td สถานะไม่กว้างเกินป้ายยาวสุด + padding + 1px (320)
+    Expected: <= 97.875
+    Received:    117.625
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (375)
+    Expected: <= 6
+    Received:    25
+    Error: AC-472 (1) แถว 2 td 1 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 1 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 1 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 2 td 2 paddingTop ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 2 paddingBottom ≥ 8px (375)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 2 vertical-align top (375)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 2 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (375)
+    Expected: <= 6
+    Received:    9
+    Error: AC-473 (1) แถว 1 td สถานะไม่กว้างเกินป้ายยาวสุด + padding + 1px (375)
+    Expected: <= 97.875
+    Received:    135
+    Error: AC-473 (1) แถว 2 td สถานะไม่กว้างเกินป้ายยาวสุด + padding + 1px (375)
+    Expected: <= 97.875
+    Received:    135
+    Error: AC-472 (1) แถว 1 td 1 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 1 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 2 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 2 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 3 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 3 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 3 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 1 td 4 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 4 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 1 td 4 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (2) แถว 1 ป้ายสถานะตรงบรรทัดแรกของยอด ≤ 6px (1280)
+    Expected: <= 6
+    Received:    9
+    Error: AC-472 (1) แถว 2 td 1 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 1 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 1 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 2 td 2 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 2 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 2 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 2 td 3 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 3 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 3 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+    Error: AC-472 (1) แถว 2 td 4 paddingTop ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 4 paddingBottom ≥ 8px (1280)
+    Expected: >= 8
+    Received:    0
+    Error: AC-472 (1) แถว 2 td 4 vertical-align top (1280)
+    Expected: "top"
+    Received: "middle"
+  4 failed
+  6 passed (23.7s)
+
+== Green: หลังแก้ page.tsx (td `py-2 align-top` ทุกเซลล์; th/td สถานะ `max-sm:w-px`) — ไม่แก้บรรทัด assertion เดิม ==
+e2e/xp-9-portal-withdraw.spec.ts (--workers=1 --retries=0; AC-387, AC-388, AC-440 + ชุด AC-455/AC-460 สองชุด = ข้อ AC-466–AC-468, AC-472 และชุดหลายสถานะ AC-472/AC-473):
+  ✓   1 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:561:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (2.9s)
+  ✓   2 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:657:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (4.2s)
+  ✓   3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:747:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (1.3s)
+  ✓   4 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:782:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (1.0s)
+  ✓   5 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:807:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.7s)
+  ✓   6 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:892:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount (2.9s)
+  ✓   7 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:989:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (1.9s)
+  ✓   8 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:989:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (2.4s)
+  ✓   9 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:1036:7 › XP-N34 ตารางรายการจ่ายหลายสถานะ › AC-472/AC-473: แถว failed + requested → td ชิดบนมี padding แนวตั้ง, คอลัมน์สถานะไม่กว้างเกินป้าย, เหตุผลตัดบรรทัดในคอลัมน์ ที่ 320, 375 และ 1280 (2.4s)
+  ✓  10 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:1086:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ (1.8s)
+  10 passed (24.3s)
+
+e2e ที่อ้างหน้า payouts ของ portal (กันถอย):
+  ✓  1 [chromium] › e2e/affiliate-portal-pages.spec.ts:70:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile (3.3s)
+  ✓  2 [chromium] › e2e/affiliate-portal-pages.spec.ts:178:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้ (1.6s)
+  ✓  3 [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย − (1.9s)
+  ✓  4 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:145:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → ล็อกระหว่างมีคำขอถอน (10.4s)
+  ✓  5 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:291:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ (2.0s)
+  ✓  6 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:316:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง (2.3s)
+  ✓  7 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:341:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry (2.5s)
+  7 passed (25.4s)
+
+pnpm --filter storefront test:e2e:unit (รวม sfui-baseline, evidence-rules):
+  385 passed (23.0s)
+
+pnpm lint: 0 error (warning เดิม ไม่มีในไฟล์ที่แตะ) · pnpm typecheck: ผ่าน
