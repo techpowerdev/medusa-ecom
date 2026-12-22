@@ -1,0 +1,40 @@
+# PAY-N1 — ผลทดสอบ (spec 06 กฎข้อ 39, AC-485)
+commit ฐาน: origin/develop 3689c168; macOS, Node 22, Postgres container medusa-ecom-postgres-1 (DB ของ runner ตั้งจาก ulid), Redis db 7
+
+## Red — บน commit ฐาน (ก่อนแก้)
+unit src/api/store/carts/__tests__/inventory-availability-unavailable-code.unit.spec.ts: 5 failed (unavailableCode ยังไม่ export/ไม่รับ stage)
+integration http pay-38-inventory-availability.spec.ts -t PAY-N1: 2 failed
+  (ฉ) total_cap 1 + reservation ของ cart → ได้ { available: false, code: FLASH_SOLD_OUT } (คาด available: true)
+  (ช) total_cap 2 + reservation ของ cart → ได้ { available: false, code: INSUFFICIENT_INVENTORY } (ชน unique — คาด available: true)
+
+## Green — integration http (ทั้งไฟล์ ทีละไฟล์) integration-tests/http/pay-38-inventory-availability.spec.ts — AC-485 (1), regression AC-315/AC-318
+    ✓ (1) สต็อกพอ → available true; (2) admin ลด stocked_quantity เหลือ 1 → INSUFFICIENT_INVENTORY 
+    ✓ (3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → INSUFFICIENT_INVENTORY 
+    ✓ (4) variant manage_inventory false และ variant allow_backorder true ที่ stock 0 → available true 
+    ✓ sales channel ไม่มี stock location แล้ว (invalid_data ของ Medusa — complete ก็ล้มแบบเดียวกัน) → INSUFFICIENT_INVENTORY 
+    ✓ (5) ไม่มี token → 401; token ของ customer B → 404 (ownership ADR-013) 
+    ✓ (6) ไม่สร้าง reservation และไม่แก้ cart (updated_at คงเดิม) ทั้งกรณีพอและไม่พอ 
+    ✓ (7) cart ไม่มี line → available true; cart ที่ complete แล้ว → available true (ทาง complete เดิมจัดการ) 
+      ✓ (ก) total_cap 1 และลูกค้า B complete flash 1 หน่วยแล้ว → FLASH_SOLD_OUT 
+      ✓ (ข) per_customer_limit 1 และ A complete flash อีก cart 1 หน่วยแล้ว → FLASH_LIMIT_EXCEEDED 
+      ✓ (ค) แคมเปญ ends_at ผ่านไปแล้ว (cart ยังมี adjustment) → PROMOTION_ENDED 
+      ✓ (ง) flash ขายหมด + สต็อกไม่พอพร้อมกัน → code ของ flash (ลำดับเดียวกับ complete) 
+      ✓ (จ) ยังอยู่ในสิทธิ์ → true; เรียก 3 ครั้งไม่นับ usage/units_sold/reservation; complete ต่อนับเพิ่ม 1 เท่านั้น 
+      ✓ (ฉ) PAY-N1 total_cap 1 และ cart ของ A จองไว้แล้ว (กำลัง complete) → true ไม่นับซ้ำ; release แล้วด่าน flash ยังกัน cart ของ B 
+      ✓ (ช) PAY-N1 total_cap 2 และ cart ของ A จองไว้แล้ว (preview เดิมชน unique) → true ไม่นับซ้ำ 
+Tests:       14 passed, 14 total
+
+## Green — integration modules src/modules/flash_sale/__tests__/preview-reserve.spec.ts — AC-485 (3)
+      ✓ ยังอยู่ในสิทธิ์ → คืนรายการเดียวกับ reserveForCart แต่ไม่มีแถว/ตัวนับเปลี่ยน (เรียกซ้ำ 3 ครั้ง) 
+      ✓ ลูกค้าใหม่ (ยังไม่มีแถว usage) → ไม่มีแถว usage ถูกสร้าง 
+      ✓ เกิน total_cap → FLASH_SOLD_OUT และไม่มีอะไรเปลี่ยน 
+      ✓ เกิน per_customer_limit → FLASH_LIMIT_EXCEEDED และไม่มีอะไรเปลี่ยน 
+      ✓ reserveForCart หลัง preview ยังจองได้ตามปกติ (นับเพิ่มครั้งเดียว) 
+Tests:       5 passed, 5 total
+
+## Green — unit (pnpm --filter backend test:unit) — AC-485 (2)
+inventory-availability-unavailable-code.unit.spec.ts: 5 passed; flash-sale-check.unit.spec.ts: 6 passed (+1 เคส reservation → ไม่เรียก preview)
+Test Suites: 159 passed, 159 total
+Tests:       3140 passed, 3140 total
+
+## pnpm lint && pnpm typecheck: ผ่าน (0 errors); pnpm --filter backend build: ผ่าน

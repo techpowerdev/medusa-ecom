@@ -1,0 +1,31 @@
+CORE-N2 (spec 01 กฎข้อ 183, AC-483) — ผลทดสอบในเครื่อง 2026-12-22 (backend prod build :9531, storefront prod build :8531, DB เฉพาะ task)
+
+== RED: e2e/core-n2-payment-method-wrap.spec.ts บนโค้ด develop 3689c168 (ก่อนแก้) ==
+  ✘  1 [chromium] › e2e/core-n2-payment-method-wrap.spec.ts:44:5 › AC-483: ชื่อวิธีชำระอยู่บรรทัดเดียวและส่วนการชำระเงินไม่ล้นที่ 1280/390/320 (2.0s)
+    Error: payment-method บรรทัดเดียว (ไม่ตัดกลางคำ)
+    Expected: 1
+    Received: 2
+  1 failed
+
+== วัดเรขาคณิต (getBoundingClientRect, px) คอลัมน์ วิธีชำระเงิน ==
+develop: 1280 col1 x=216 w=281 / 1024 col1 x=88 w=281 / 390 col1 w=113, payment-method 2 บรรทัด (สูง 45)
+หลังแก้: 1280 col1 x=216 w=281 / 1024 col1 x=88 w=281 (เท่าเดิม) / 390 col1 w=118 บรรทัดเดียว / 320 col1 w=118 บรรทัดเดียว, กล่องส่วนการชำระเงิน scrollWidth=clientWidth (342/272)
+
+== GREEN: e2e/core-n2-payment-method-wrap.spec.ts หลังแก้ ==
+  ✓  25 [chromium] › e2e/core-n2-payment-method-wrap.spec.ts:44:5 › AC-483: ชื่อวิธีชำระอยู่บรรทัดเดียวและส่วนการชำระเงินไม่ล้นที่ 1280/390/320 (11.1s)
+
+== regression: ทุก spec ที่เปิดหน้า order confirmed (มี PaymentDetails) ==
+ไฟล์: e2e/affiliate-last-click.spec.ts e2e/core-107-long-email.spec.ts e2e/core-52-checkout-guards.spec.ts e2e/core-55-return-receive.spec.ts e2e/core-65-order-item-unit-price.spec.ts e2e/core-67-sale-price-strikethrough.spec.ts e2e/core-store.spec.ts e2e/core-76-place-order-outcome.spec.ts e2e/ev-29b-mixed-cart-edges.spec.ts e2e/ev-7c-digital-only-checkout.spec.ts e2e/ev-29a-mixed-cart-checkout.spec.ts e2e/fs-35-flash-allocation-changed.spec.ts e2e/fs-24-card-race-refund.spec.ts e2e/fs-34-split-rows.spec.ts e2e/pay-27-promptpay-amount-changed.spec.ts e2e/pay-12-cart-error-notice.spec.ts e2e/pay-14-stale-session.spec.ts e2e/pay-38-stock-check-before-charge.spec.ts e2e/payments-promptpay-already-paid.spec.ts e2e/payments.spec.ts e2e/pay-32-completed-cart-cookie.spec.ts e2e/pay-9-refunded-cart-repay.spec.ts e2e/pay-38c-promptpay-recheck.spec.ts e2e/sfui-19-button-size.spec.ts e2e/sfui-24a-cart-totals.spec.ts e2e/sfui-24c-line-rows.spec.ts e2e/sfui-21-heading.spec.ts e2e/sfui-5d-account-order.spec.ts e2e/thai-ui-cart-order.spec.ts 
+  2 failed
+  34 skipped
+  58 passed (8.6m)
+(ล้ม 2 = core-55-return-receive, core-65-order-item-unit-price: ENOENT ของไฟล์ trace เพราะรัน project unit พร้อมกันจน test-results ถูกล้าง — รันซ้ำแยก:)
+  ✓  1 [chromium] › e2e/core-55-return-receive.spec.ts:101:5 › AC-154: ลูกค้าขอคืนจากหน้าเว็บ → แอดมินกด Receive items ในหน้า order ได้ → return received และ stock +1 (5.9s)
+  ✓  2 [chromium] › e2e/core-65-order-item-unit-price.spec.ts:67:5 › AC-164/AC-202 (d): แถวสินค้าของ order — ราคาต่อชิ้น × จำนวนทุก qty ไม่มียอดรวมต่อแถว ที่ 1280 และ 375 (8.3s)
+  2 passed (14.9s)
+skipped = test ที่ต้องใช้ Stripe test key (ไม่มีในเครื่อง — รอ CI)
+
+== unit ==
+pnpm --filter storefront test:unit (vitest): Test Files 230 passed, Tests 3253 passed
+pnpm --filter storefront test:e2e:unit: 379 passed
+pnpm lint && pnpm typecheck: ผ่าน (exit 0)

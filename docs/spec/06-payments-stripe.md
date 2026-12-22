@@ -1358,7 +1358,7 @@ none (พฤติกรรมภายใน route เดิม `GET /store/car
     - 40c ค่า tick ที่ใช้ตัดสิน `promptPayRecheckDue` เป็นค่าที่จับไว้ก่อน `await` ของรอบนั้น (ไม่อ่าน `recheckTick.current` หลัง await)
 
 ### Acceptance criteria (r65 — spec 06)
-- AC-485 (PAY-N1, กฎข้อ 39) (1) integration http ไฟล์เดิม `integration-tests/http/pay-38-inventory-availability.spec.ts` (describe "flash"): แคมเปญ `total_cap` 1, cart ของ A 1 หน่วยราคา flash
+- ☑ AC-485 (PAY-N1, กฎข้อ 39) (1) integration http ไฟล์เดิม `integration-tests/http/pay-38-inventory-availability.spec.ts` (describe "flash"): แคมเปญ `total_cap` 1, cart ของ A 1 หน่วยราคา flash
   แล้วจองผ่าน service `reserveForCart` ของ cart นั้น (จำลองกำลัง complete) → `GET …/inventory-availability` = 200 `{ available: true }` (**ล้มบน develop** — ได้ `available: false` `FLASH_SOLD_OUT`; ถ้า cap > 1 จะชน unique `(cart_id, campaign_id)` → `INSUFFICIENT_INVENTORY` — builder ใส่ทั้งสองเคส)
   และ `units_sold`/usage ไม่เปลี่ยนหลังเรียก; `releaseCartReservations(cart_id)` แล้ว cart ของ B (cap เต็มจาก order อื่น) ยังได้ `FLASH_SOLD_OUT` (ด่าน flash ยังทำงานเมื่อไม่มี reservation);
   (2) unit jest ของ route/ helper ที่ export (เช่น `unavailableCode(error, stage)`): `{ type: "invalid_data" }` จากด่าน flash/promotion → `undefined` (ส่งต่อ), จาก inventory → `INSUFFICIENT_INVENTORY`,
@@ -1384,7 +1384,7 @@ none (พฤติกรรมภายใน route เดิม `GET /store/car
 ### Tasks (r65 — spec 06)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-N1 | ☐ (backend) ตรวจก่อนตัดเงิน: ข้ามด่าน flash เมื่อ cart มี reservation อยู่ (กำลัง complete) + map `invalid_data` เฉพาะจาก inventory (กฎข้อ 39) | `apps/backend/src/api/store/carts/[id]/inventory-availability/route.ts`, `apps/backend/src/workflows/hooks/flash-sale-reservation.ts` (`checkFlashSaleForCart`), `integration-tests/http/pay-38-inventory-availability.spec.ts`, unit ใหม่ | ~25 LOC + ~150 test | AC-485 | PR เอกสาร r65 | — |
+| PAY-N1 | ☑ (backend) ตรวจก่อนตัดเงิน: ข้ามด่าน flash เมื่อ cart มี reservation อยู่ (กำลัง complete) + map `invalid_data` เฉพาะจาก inventory (กฎข้อ 39) | `apps/backend/src/api/store/carts/[id]/inventory-availability/route.ts`, `apps/backend/src/workflows/hooks/flash-sale-reservation.ts` (`checkFlashSaleForCart`), `integration-tests/http/pay-38-inventory-availability.spec.ts`, unit ใหม่ | ~25 LOC + ~150 test | AC-485 | PR เอกสาร r65 | — |
 | PAY-N2 | ☑ (storefront) poll/นับถอยหลังพร้อมเพย์หยุดเมื่อ session หลุดระหว่าง await + tick จับก่อน await (กฎข้อ 40) | `apps/storefront/src/modules/checkout/components/promptpay-payment/index.tsx`, unit (ไฟล์เดิมหรือใหม่) | ~10 LOC + ~200 test | AC-486 | PR เอกสาร r65 | — (ไม่เปลี่ยน UI ปกติ; regression e2e ใน CI) |
 
 ∥ กัน (คนละ app) และ ∥ ทุก task ของ r65 · ทั้งสองอยู่ใน closure ของ `refund_email` (กฎ 33 spec 07) → CI รัน pay-19 ·

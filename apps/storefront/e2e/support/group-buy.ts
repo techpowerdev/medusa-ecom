@@ -9,6 +9,7 @@ import {
   cartReadyForPayment,
   createCustomer,
   publishableKey,
+  statusDetail,
   variantIdsByOption,
   variantOf,
 } from "./medusa"
@@ -19,7 +20,7 @@ const HOUR = 60 * 60 * 1000
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- payload ของ admin/store API ใน e2e
 async function ok(res: APIResponse, what: string, status = 200): Promise<any> {
-  expect(res.status(), `${what}: ${await res.text()}`).toBe(status)
+  expect(res.status(), await statusDetail(res, what, status)).toBe(status)
   return res.json()
 }
 

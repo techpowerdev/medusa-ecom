@@ -1,0 +1,51 @@
+# OPS-N3 (spec 07 กฎข้อ 34, AC-480–481) — ผล test ในเครื่อง (base develop 3689c168, Node 22, 2026-12-22)
+
+## RED (ก่อนแก้ fixtures/medusa/group-buy/admin/evoucher)
+### playwright --project=unit e2e/ops-n3-unroute.unit.spec.ts — 4 failed, 2 passed
+- (1)(2)(3) TypeError: (0 , _fixtures.unrouteAfterTest) is not a function
+- (4) Error: ไม่พบ fixture page ใน base.extend
+- (5) ผ่านตั้งแต่แรก: spec ที่ import promptpay-race/search-mock/server-action ทุกไฟล์ใช้ test จาก ./support/fixtures อยู่แล้ว (กฎ 34b ไม่ต้องเปลี่ยน import)
+
+### playwright --project=unit e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts -g AC-481 — 2 failed, 1 passed
+- AC-481 ทุก support/*.ts: offenders = ["support/admin.ts:194", "support/evoucher.ts:129", "support/group-buy.ts:22"] (ตรงกับที่ spec ระบุ)
+- AC-481 placeCapturedOrder: support/evoucher.ts ยังมี "JSON.stringify(done)"
+- AC-481 mutation (3 รูปถูกจับ; evoucher.ts:23 / cleanup.ts:28 ไม่ถูกจับ) ผ่าน
+
+## GREEN
+### pnpm --filter storefront test:e2e:unit (--project=unit ทั้งชุด)
+  ✓   76 [unit] › e2e/ops-n3-unroute.unit.spec.ts:25:5 › (1) page เปิดอยู่ → unrouteAll ถูกเรียก 1 ครั้งด้วย { behavior: "ignoreErrors" }
+  ✓   77 [unit] › e2e/ops-n3-unroute.unit.spec.ts:31:5 › (2) unrouteAll reject → ฟังก์ชัน resolve (ไม่ทำให้ test ล้ม)
+  ✓   78 [unit] › e2e/ops-n3-unroute.unit.spec.ts:43:5 › (3) page ปิดแล้ว → ไม่เรียก unrouteAll
+  ✓   79 [unit] › e2e/ops-n3-unroute.unit.spec.ts:49:5 › (4) fixture page ใน fixtures.ts เรียก unrouteAfterTest หลัง use(page) (ชื่อ provide)
+  ✓   80 [unit] › e2e/ops-n3-unroute.unit.spec.ts:76:5 › (5) ทุก e2e/*.spec.ts ที่ import helper ลงทะเบียน route ใช้ test จาก ./support/fixtures
+  ✓   84 [unit] › e2e/ops-n3-unroute.unit.spec.ts:86:5 › (5) self-check: test จาก @playwright/test → ถูกจับ; ชื่อ helper นอกบรรทัด import → ไม่ถูกจับ
+  ✓  113 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:175:7 › AC-210 static guard › AC-481: ทุก e2e/support/*.ts ไม่ใส่ body ของ response/JSON.stringify ในข้อความ expect แบบไม่มีเงื่อนไข
+  ✓  114 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:181:7 › AC-210 static guard › AC-481 mutation: body-ใน-expect 3 รูปถูกจับ; แบบมีเงื่อนไข (evoucher.ts) และ cleanup.ts (ไม่ใช่ expect) ไม่ถูกจับ
+  ✓  115 [unit] › e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:201:7 › AC-210 static guard › AC-481: placeCapturedOrder (support/evoucher.ts) ไม่ใส่ cart/order ทั้งก้อนในข้อความ expect (มีอีเมลลูกค้า)
+...
+388 passed (19.6s)
+
+### e2e ตัวอย่าง (chromium, backend :9501 medusa develop + storefront :8501 next start, DB medusa_opsn3, Redis db 6, --workers=2)
+- group-buy-not-started (support/group-buy.ts `ok`), evoucher-admin-pool-delete (support/admin.ts `pageOffsetOf` + support/evoucher.ts),
+  core-37-copy-button (support/evoucher.ts `placeCapturedOrder`), core-98-search-pagination-focus (route mock `search-mock`),
+  core-76-place-order-outcome (route mock `server-action` + unrouteAll กลางทางของ spec เอง)
+✓   2 [chromium] › e2e/core-37-copy-button.spec.ts:14:5 › AC-131: แถวรหัสของการ์ด voucher ไม่เยื้องที่ 1280 และข้อความคัดลอกล้มไม่ล้นจอที่ 375
+✓   3 [chromium] › e2e/core-98-search-pagination-focus.spec.ts:25:5 › AC-195: /store ≥ 2 หน้า → Tab ถึงลิงก์หน้าปัจจุบัน และ Enter ที่หน้า 2 แล้ว focus อยู่ที่ลิงก์หน้า 2
+✓   1 [chromium] › e2e/core-76-place-order-outcome.spec.ts:122:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a) manual: ชิ้นสุดท้ายถูกซื้อไประหว่างอยู่ขั้น review → ข้อความให้ลดจำนวน ไม่มีคำ คืนเงิน
+✓   4 [chromium] › e2e/evoucher-admin-pool-delete.spec.ts:31:5 › AC-51: ลบ pool ที่ยังไม่ส่ง code จากตาราง → prompt บอกจำนวน code → dblclick ยืนยัน = DELETE 1 ครั้ง, toast และแถวหาย
+✓   5 [chromium] › e2e/core-76-place-order-outcome.spec.ts:148:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a2) 409 กำลัง complete อยู่ แล้ว order มีอยู่ → หน้า order confirmed ภายใน 10 วินาที
+✓   6 [chromium] › e2e/evoucher-admin-pool-delete.spec.ts:77:5 › AC-51: pool ที่มี code ส่งแล้ว → ลบจากหน้า pool ได้ toast error ข้อความจาก API และ pool ยังอยู่
+✓   8 [chromium] › e2e/evoucher-admin-pool-delete.spec.ts:116:5 › AC-51: pool ใหม่ไม่มี code → badge No codes (ไม่ใช่ Low stock) ทั้งตารางและหน้า pool; ลบจากหน้า pool แล้วกลับรายการ
+✓   7 [chromium] › e2e/core-76-place-order-outcome.spec.ts:173:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a2) 409 กำลัง complete อยู่ และยังไม่มี order → checkout-processing-notice ไม่ใช่ notice คืนเงิน
+✓   9 [chromium] › e2e/evoucher-admin-pool-delete.spec.ts:159:7 › D1: dblclick ยืนยันลบในตาราง pools ที่มีแถวใต้ปุ่ม › AC-51: dblclick ปุ่ม Delete ใน prompt → DELETE 1 ครั้ง และไม่ถูกพาไปหน้า pool ของแถวใต้ปุ่ม
+✓  11 [chromium] › e2e/group-buy-not-started.spec.ts:32:7 › หน้ากลุ่ม: แคมเปญยังไม่เริ่ม และลิงก์แชร์ (AC-66) › (a) starts_at ในอนาคต → ไม่มีฟอร์ม join แสดงเวลาเริ่มเป็นภาษาไทย
+✓  10 [chromium] › e2e/core-76-place-order-outcome.spec.ts:197:7 › AC-175: ผลของการยืนยันคำสั่งซื้อในขั้น review › (a2) 401 (session หมดอายุ) → หน้า login ไม่เห็น notice คืนเงิน
+✓  12 [chromium] › e2e/group-buy-not-started.spec.ts:46:7 › หน้ากลุ่ม: แคมเปญยังไม่เริ่ม และลิงก์แชร์ (AC-66) › (b) แคมเปญเริ่มแล้ว → group-share-link เป็น /th/g/<token> และมีฟอร์ม join
+✓  13 [chromium] › e2e/group-buy-not-started.spec.ts:61:7 › หน้ากลุ่ม: นับถอยหลังเมื่อแคมเปญยังไม่เริ่ม (AC-70) › (a) starts_at ในอนาคต → ไม่มี group-countdown มี group-starts-at
+✓  14 [chromium] › e2e/group-buy-not-started.spec.ts:71:7 › หน้ากลุ่ม: นับถอยหลังเมื่อแคมเปญยังไม่เริ่ม (AC-70) › (b) แคมเปญเริ่มแล้ว → มี group-countdown ไม่มี group-starts-at
+14 passed (1.3m)
+- ไม่มี "Response has been disposed" ใน log ของรอบนี้
+- spec ที่ต้องใช้ Stripe จริง (payments-promptpay-race, pay-11-*, pay-38, group-buy-account-orders ฯลฯ) รอ CI ชุดเต็ม (AC-480 (6))
+
+### pnpm lint && pnpm typecheck
+- lint: 0 errors (warning เดิมของ repo); typecheck: backend + storefront Done

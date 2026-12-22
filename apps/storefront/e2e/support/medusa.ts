@@ -113,7 +113,7 @@ const storeHeaders = (pk: string, customer: Customer): Headers => ({
  * SEC-2 (spec 07 กฎข้อ 30d4, CI #705): ข้อความของ `expect(x, "<ข้อความ>")` เป็นชื่อ step ใน HTML report ทุก run (ผ่านก็เก็บ) —
  * body ของ response (มีอีเมลของ cart/customer เช่นอีเมลคืนเงินพร้อมเพย์ของ pay-19) ใส่เฉพาะเมื่อ status ไม่ตรง
  */
-const statusDetail = async (res: APIResponse, what: string, status = 200) =>
+export const statusDetail = async (res: APIResponse, what: string, status = 200) =>
   res.status() === status ? what : `${what}: ${await res.text()}`
 
 /** status 200 แล้วคืน body (CORE-67: export ให้ spec ใช้ร่วม — เดิมซ้ำใน core-65/66) */

@@ -191,7 +191,8 @@ export async function pageOffsetOf(
     const res = await request.get(`${BACKEND_URL}${path}?limit=${pageSize}&offset=${offset}&fields=id${query ? `&${query}` : ""}`, {
       headers: admin,
     })
-    expect(res.ok(), `GET ${path}: ${await res.text()}`).toBe(true)
+    // OPS-N3 (spec 07 กฎข้อ 34c): body ของ response ลงชื่อ step เฉพาะเมื่อไม่ ok
+    expect(res.ok(), res.ok() ? `GET ${path}` : `GET ${path}: ${await res.text()}`).toBe(true)
     const body = await res.json()
     const rows: { id: string }[] = body[key]
     if (rows.some((row) => row.id === id)) return offset
