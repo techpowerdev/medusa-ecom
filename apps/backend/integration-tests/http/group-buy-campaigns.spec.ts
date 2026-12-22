@@ -438,6 +438,23 @@ medusaIntegrationTestRunner({
         })
       })
 
+      // GB-N9 (spec 04 กฎข้อ 46, AC-471): application_method ขาด/null → refine max units ไม่ throw → 400 ไม่ใช่ 500
+      it("application_method omitted or null → 400 invalid_data (not 500); nothing is created", async () => {
+        await createViaApi()
+        const countBefore = (await api.get("/admin/group-buy/campaigns", headers)).data.count
+
+        const { application_method: _omitted, ...withoutMethod } = campaignInput({ max_units_per_person: 5 })
+        for (const body of [withoutMethod, { ...withoutMethod, application_method: null }]) {
+          const res = await api
+            .post("/admin/group-buy/campaigns", body, headers)
+            .then((r) => ({ status: r.status, type: r.data?.type }))
+            .catch((e) => ({ status: e.response?.status, type: e.response?.data?.type }))
+          expect(res).toEqual({ status: 400, type: "invalid_data" })
+        }
+
+        expect((await api.get("/admin/group-buy/campaigns", headers)).data.count).toEqual(countBefore)
+      })
+
       // GB-2c (กฎข้อ 12, AC-20c): ต้นแบบ is_tax_inclusive ค่าเริ่มต้น true; admin ส่ง false ได้; ไม่ใช่ boolean → 400
       it("template is_tax_inclusive defaults to true, keeps false, and rejects a non-boolean (AC-20c)", async () => {
         const byDefault = await createViaApi()

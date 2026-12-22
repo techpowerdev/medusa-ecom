@@ -50,7 +50,9 @@ export const AdminCreateGroupBuyCampaign = z
       .optional(),
   })
   .strict()
-  .refine((c) => !c.starts_at || c.starts_at < c.ends_at, {
+  // GB-N9 (กฎข้อ 62): refine รันแม้ช่องวันเวลาไม่ผ่าน format (issue แบบ continue — ค่ายังเป็น string ดิบ)
+  // → เทียบเฉพาะเมื่อเป็น Date ทั้งคู่ ให้ issue รูปแบบของช่องนั้นเป็นตัวบอก; starts_at null/ไม่ส่ง = ไม่เทียบ
+  .refine((c) => !(c.starts_at instanceof Date && c.ends_at instanceof Date) || c.starts_at < c.ends_at, {
     message: "ends_at must be after starts_at",
     path: ["ends_at"],
   })
