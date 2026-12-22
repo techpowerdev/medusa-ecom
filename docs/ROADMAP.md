@@ -1,6 +1,8 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-23 (follow-up r66 บน develop: 6 task CORE-N5..N7, PAY-N3, SFUI-N3, OPS-N4 — AC-492–498; ไม่มีคำถามค้าง · แก้ถ้อยคำ AC-484 (`.or().first()`) + U+200B ดิบ 3 จุดใน spec 09) ·
+อัปเดตล่าสุด: 2026-12-23 (ปิด follow-up r66 บน develop: 7 task ☑ — OPS-N4 #994, SFUI-N3 #995, PAY-N3 #996, CORE-N7 #998, CORE-N6 #999, CORE-N5 #1000
+(ทั้งหกผ่าน train #1001), CORE-N8 #1003 (e2e flaky core-n4) + เอกสาร #992 + PR ปิดรอบ; ถ้อยคำ AC-494 (1)/กฎ 186b ตรงกับ test/โค้ดจริง — ยังไม่ release) ·
+2026-12-23 (follow-up r66 บน develop: 6 task CORE-N5..N7, PAY-N3, SFUI-N3, OPS-N4 — AC-492–498; ไม่มีคำถามค้าง · แก้ถ้อยคำ AC-484 (`.or().first()`) + U+200B ดิบ 3 จุดใน spec 09) ·
 2026-12-23 (ปิด follow-up r65 บน develop: 9 task ☑ — PAY-N2 #975, SFUI-N2 #976 (train #977), OPS-N3 #978, PAY-N1 #979, CORE-N1 #981, CORE-N2 #983, CORE-N3 #985 (train #987),
 SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิดรอบ; GB-N9 #960; ถ้อยคำ AC-482/AC-484 ตรงกับ test จริง — ยังไม่ release) ·
 2026-12-22 (follow-up r65 บน develop: คัด backlog → 9 task OPS-N3, CORE-N1..N4, PAY-N1/N2, SFUI-N1/N2 — AC-480–491; Q-R65-1 = ข) ·
@@ -14,8 +16,8 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
   v0.5.2 (#707 — รอบ 55), v0.5.1 (#696 — CORE-104), v0.5.0 (#693) (ตาราง: history หัวข้อ "รอบ 55" ถึง "รอบ 59")
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
-  owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986) เข้า release ถัดไปด้วย
-- **รอบปัจจุบัน**: follow-up r66 บน develop (6 task ☐ — หัวข้อ "follow-up r66") · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+  owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003) เข้า release ถัดไปด้วย
+- **รอบปัจจุบัน**: ไม่มี — follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -146,20 +148,20 @@ evidence `docs/evidence/r65/<TASK>/`
 - ไฟล์ใกล้กัน: SFUI-N2 แก้ `lib/constants.tsx` ที่ CORE-N2 อ่าน (CORE-N2 ห้ามแก้) · SFUI-N1 แตะ className ของ Spinner ใน `modules/line/*` (ไม่เปลี่ยนพฤติกรรม LINE) ·
   `e2e/support/admin.ts` (OPS-N3 บรรทัดเดียว) — ถ้า `feature/xendit-payout` แตะ ตัวที่ merge ทีหลัง sync · OPS-N3 แก้ `support/evoucher.ts:129` (`JSON.stringify(done)` ของ complete cart — มีอีเมล)
 
-## follow-up r66 (develop — owner 2026-12-23 "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม")
+## follow-up r66 (develop — owner 2026-12-23 "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม"; ปิด 2026-12-23 ครบ 7 task)
 
 ที่มา: review/qa ของ r65 (#975–#986) ที่ตรวจบน develop `144b2d6e` แล้วยังจริง · AC-520 ขึ้นไปสงวนให้ฝั่ง feature · Depends ทุกตัว = PR เอกสาร r66 ·
 ทำขนานได้ทั้ง 6 (∥ — ไม่มีไฟล์ร่วม) · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r66/<TASK>/`
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
-| OPS-N4 | 07 | guard body-ใน-expect แบบ AST + `support/medusa.ts:235` ไม่ stringify complete cart | `e2e/sec-2-*.unit.spec.ts`, `e2e/support/medusa.ts` | AC-498 | — | ☑ |
-| PAY-N3 | 06 | (test-only) PAY-N2 เคส refunded เริ่มจากสถานะรอ order (`awaitOrder`) ให้ถึงกิ่ง `stopRefunded` + mutant + PAY-N1 (ฉ) cart อื่นยังถูกด่าน flash | `pay-n2-promptpay-poll-race.test.tsx`, `pay-38-inventory-availability.spec.ts` | AC-496 | — | ☑ |
-| SFUI-N3 | 09 | ลบคำ iDeal/Bancontact ที่ค้าง (test/comment) + guard ทั้ง `src/` | `user-messages-thai.test.ts`, `lib/data/cookies.ts` | AC-497 | — | ☑ |
-| CORE-N7 | 01 | `?page=` ที่ไม่ใช่จำนวนเต็มบวก → redirect URL ไม่มี `page` (orders/vouchers) | `lib/util/pagination.ts`, หน้า orders/vouchers | AC-495 | — | ☑ |
-| CORE-N6 | 01 | `sign-in-again-link` สูง ≥ 24px + เลิก warning exhaustive-deps + unit ทาง renew 401 | `cart/components/item`, `checkout/components/payment` | AC-493–494 | ✓ | ☑ |
-| CORE-N5 | 01 | login/สมัครสำเร็จ dashboard เริ่มบนสุดตั้งแต่ frame แรก (hook `useLayoutEffect` ร่วม; เริ่มด้วย e2e red) | `account/components/{login,register}`, `lib/hooks` | AC-492 | ✓ | ☑ |
-| CORE-N8 | 01 | (test-only) แก้ e2e flaky `core-n4` checkout (จาก PR #1002) — เลิก `networkidle` ที่ค้างเพราะ request ของ Stripe.js → ตัด prefetch ก่อนเปิดหน้า + รอ hydrate | `e2e/core-n4-sign-in-again-link.spec.ts` | AC-491/493 (เดิม) | — | ☑ |
+| OPS-N4 | 07 | guard body-ใน-expect แบบ AST + `support/medusa.ts:235` ไม่ stringify complete cart | `e2e/sec-2-*.unit.spec.ts`, `e2e/support/medusa.ts` | AC-498 | — | ☑ #994 |
+| PAY-N3 | 06 | (test-only) PAY-N2 เคส refunded เริ่มจากสถานะรอ order (`awaitOrder`) ให้ถึงกิ่ง `stopRefunded` + mutant + PAY-N1 (ฉ) cart อื่นยังถูกด่าน flash | `pay-n2-promptpay-poll-race.test.tsx`, `pay-38-inventory-availability.spec.ts` | AC-496 | — | ☑ #996 |
+| SFUI-N3 | 09 | ลบคำ iDeal/Bancontact ที่ค้าง (test/comment) + guard ทั้ง `src/` | `user-messages-thai.test.ts`, `lib/data/cookies.ts` | AC-497 | — | ☑ #995 |
+| CORE-N7 | 01 | `?page=` ที่ไม่ใช่จำนวนเต็มบวก → redirect URL ไม่มี `page` (orders/vouchers) | `lib/util/pagination.ts`, หน้า orders/vouchers | AC-495 | — | ☑ #998 |
+| CORE-N6 | 01 | `sign-in-again-link` สูง ≥ 24px + เลิก warning exhaustive-deps + unit ทาง renew 401 | `cart/components/item`, `checkout/components/payment` | AC-493–494 | ✓ | ☑ #999 |
+| CORE-N5 | 01 | login/สมัครสำเร็จ dashboard เริ่มบนสุดตั้งแต่ frame แรก (hook `useLayoutEffect` ร่วม; เริ่มด้วย e2e red) | `account/components/{login,register}`, `lib/hooks` | AC-492 | ✓ | ☑ #1000 |
+| CORE-N8 | 01 | (test-only) แก้ e2e flaky `core-n4` checkout (จาก PR #1002) — เลิก `networkidle` ที่ค้างเพราะ request ของ Stripe.js → ตัด prefetch ก่อนเปิดหน้า + รอ hydrate | `e2e/core-n4-sign-in-again-link.spec.ts` | AC-491/493 (เดิม) | — | ☑ #1003 |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r66 → OPS-N4 (guard ใน `lint-typecheck`) → PAY-N3 → SFUI-N3 → CORE-N7 → CORE-N6 → CORE-N5
   (e2e auth regression กว้างสุด — อาจปิดโดยไม่มีโค้ดถ้า e2e ผ่านบน develop) · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)
@@ -168,6 +170,7 @@ evidence `docs/evidence/r65/<TASK>/`
   CORE-N5/N7, SFUI-N3 `src/lib/*`) → CI รัน pay-19
 - ตัดทิ้ง (ตรวจแล้ว): spinner ปุ่ม "ลบ" แบบมีข้อความ (แก้แล้วใน #984 — `aria-hidden` ทั้งสองจุด) · ชื่อหน้าปัจจุบัน pagination orders vs vouchers (accessible name = "หน้า 2" ทั้งคู่ — `aria-label` ทับข้อความ) ·
   `aria-busy` ปุ่มลบ (owner ยังไม่ตัดสิน — ไม่รวม)
+- **ผลจริง**: merge #992 → train #1001 (#994–#996, #998–#1000) → CORE-N8 #1003 (flaky `core-n4` checkout ที่พบใน CI ของ sync feature #1002) · ปิด 2026-12-23
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
@@ -193,6 +196,10 @@ evidence `docs/evidence/r65/<TASK>/`
   ป้าย `flash-card-sold-out` ล้น ~4px ที่ 320 (ไม่ทับ ไม่ scroll แนวนอน)
 - ทำบน `feature/xendit-payout` (ไม่ตั้งบน develop): `affiliate-tracking.spec.ts:144,146` wrap `api.post` (helper http-error) · nit portal payouts XP-N33 (qa N2–N4, AC-440 หลาย worker) ·
   spec 12 กฎ 35 วงเล็บ notice · ADM-49 (focus หลัง Mark as paid — หน้า payouts ของ admin) รอหลัง feature merge
+
+**ปิด r66 (CI #994–#1003 — ยังไม่มี task, owner ตัดสิน)**:
+- flaky CI (retry ผ่าน, PR ไม่แตะ): `e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 (CI #1002 — ซ้ำรอบ 51/56) ·
+  `e2e/sfui-mobile-390.spec.ts:52` รอ `networkidle` บนหน้า checkout (น่าจะสาเหตุเดียวกับ CORE-N8 — request ของ Stripe.js; ทางแก้แบบ #1003)
 
 **ปิดรอบ 62 (review/qa #836–#839 — ยังไม่มี task, owner ตัดสิน)** — qa ไม่พบ defect ทั้ง 3 task ที่มี UI; ข้อที่แก้ใน PR ปิดรอบ (review #835 nit 1 → Out of scope spec 11) ไม่ลงที่นี่:
 - storefront / log

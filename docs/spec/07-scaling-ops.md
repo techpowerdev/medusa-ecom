@@ -1492,7 +1492,7 @@ none (แก้ unit ของ e2e + `support/medusa.ts` บรรทัดเ�
     (c) mutation/self-check เดิมของ AC-481 ยังถูกจับ/ไม่ถูกจับเหมือนเดิม (ย้ายมาตรวจผ่าน AST); `support/evoucher.ts:23` (มีเงื่อนไข `.text()`) และ `support/cleanup.ts:28` (ไม่ใช่ expect) ไม่ถูกจับ
 
 ### Acceptance criteria (OPS-N4)
-- AC-498 (OPS-N4, กฎข้อ 35) ☑ (1)–(4) ในเครื่อง — `docs/evidence/r66/OPS-N4-tests.txt`; (5) ดู CI ของ PR · unit เดิม `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`: (1) self-check ใหม่ถูกจับ: `expect(\n  res.status(),\n  \`${what}: ${await res.text()}\`\n).toBe(200)` (หลายบรรทัด),
+- AC-498 (OPS-N4, กฎข้อ 35) ☑ #994 (1)–(4) ในเครื่อง — `docs/evidence/r66/OPS-N4-tests.txt`; (5) ดู CI ของ PR · unit เดิม `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`: (1) self-check ใหม่ถูกจับ: `expect(\n  res.status(),\n  \`${what}: ${await res.text()}\`\n).toBe(200)` (หลายบรรทัด),
   `expect(fn(a, b), await res.text())` (comma ในอาร์กิวเมนต์แรก), `expect.soft(x, JSON.stringify(y))`, `expect(x, ok ? "a" : JSON.stringify(y))` (stringify ในกิ่ง) — แบบที่ 1, 2, 4 **ไม่ถูกจับด้วย regex เดิม** (แบบที่ 3 regex เดิมจับได้ — กันถอย);
   ผลของ regex เดิมกับสี่แบบบันทึกใน `docs/evidence/r66/OPS-N4-tests.txt` (ไม่ต้องคง regex เดิมไว้ใน test); (2) ไม่ถูกจับ: `expect(x, ok ? what : \`${what}: ${await res.text()}\`)`, `failed.push(\`${await res.text()}\`)`, `expect(x).toBe(1)`;
   (3) อ่านทุก `e2e/support/*.ts` → offender = [] (**ล้มบน develop** ที่ `support/medusa.ts:235` ด้วยกฎ 35a ท่อน stringify); (4) mutation 3 บรรทัดเดิมของ AC-481 ยังถูกจับ;
@@ -1504,7 +1504,7 @@ unit Playwright (`test:e2e:unit` — job `lint-typecheck`): AC-498 (1)–(4) · 
 ### Tasks (OPS-N4)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| OPS-N4 | ☑ (e2e/CI) guard body-ใน-expect เป็น AST (หลายบรรทัด/comma/stringify ทุกกิ่ง) + `support/medusa.ts:235` ไม่ stringify complete cart (กฎข้อ 35) | `apps/storefront/e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`, `apps/storefront/e2e/support/medusa.ts` (บรรทัดเดียว) | ~5 + ~80 test | AC-498 | PR เอกสาร r66 | — |
+| OPS-N4 | ☑ #994 (e2e/CI) guard body-ใน-expect เป็น AST (หลายบรรทัด/comma/stringify ทุกกิ่ง) + `support/medusa.ts:235` ไม่ stringify complete cart (กฎข้อ 35) | `apps/storefront/e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`, `apps/storefront/e2e/support/medusa.ts` (บรรทัดเดียว) | ~5 + ~80 test | AC-498 | PR เอกสาร r66 | — |
 
 ∥ ทุก task r66 (ไม่มีไฟล์ร่วม) · `e2e/support/medusa.ts` อยู่ใน closure `refund_email` (กฎข้อ 33, `classify-changes.sh:55`) → CI รัน pay-19 · × feature: guard อ่านทุก `support/*.ts` — feature มี `support/{affiliate,xendit,admin-auth,line,…}.ts`; grep บน `0685d587` ไม่พบ `expect(` ที่มี `.text()`/`JSON.stringify` นอกที่ develop มี
 (`admin-auth.ts` ใช้ `throw new Error(redact(…))` ไม่ใช่ expect) → PR sync develop → feature หลัง OPS-N4 รัน `test:e2e:unit sec-2` ก่อน push · evidence `docs/evidence/r66/OPS-N4-tests.txt`
