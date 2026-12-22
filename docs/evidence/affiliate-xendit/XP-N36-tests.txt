@@ -99,3 +99,17 @@ Running 45 tests using 1 worker   ← workers ของ project ทับ --work
   ✓  43 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:888:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280
   ✓  44 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:888:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280
   ✓  45 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:931:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ
+
+## แก้ใน train r65 (#982) — sfui-26n AC-443 (4) ล้มใน CI shard 6/6 (run 51042236161) ทั้งรอบแรกและ retry ที่ "อ่านรายการ affiliate ได้" ได้ 0
+สาเหตุ: test พึ่ง affiliate ที่ spec อื่นใน shard เดียวกันสร้างไว้ก่อน (seed ไม่สร้าง affiliate — DB หลัง migrate+seed: select count(*) from affiliate = 0)
+- base (ก่อน XP-N36) shard 6/6 มี sfui-23-followups และ sfui-26-feature-field-errors (สร้าง affiliate) รันก่อน sfui-26n
+- หลัง XP-N36 ขอบเขต shard เลื่อน (project chromium-affiliate-settings ไปต่อท้าย shard 6) → sfui-21e…sfui-26b (รวม sfui-23, sfui-26-feature) ย้ายไป shard ก่อนหน้า;
+  ใน shard 6 ไม่มีไฟล์ใดสร้าง affiliate ก่อน sfui-26n (10 ไฟล์ setting อยู่หลัง sfui-26n)
+แก้: test สร้าง affiliate อ้างอิงเองด้วย createActiveAffiliate (e2e/support/affiliate.ts) แล้ว assert เพิ่มว่ารายการมีรหัสนั้น;
+คง assertion เดิมทุกตัว (codes.length > 0, ไม่มี affiliate ของรหัสที่ POST)
+red (ไฟล์เดิม, DB สด): ✘ AC-443 (4) — Expected: > 0, Received: 0
+green: e2e/sfui-26n-form-post-no-js.spec.ts 4 passed
+shard 6 ทั้งชุด (DB สด, --project=chromium --project=chromium-affiliate-settings --shard=6/6 --workers=1): Running 146 tests — 144 passed, 2 skipped
+  (skip: pay-19 และ sfui-3d-payment:9 — ไม่มี key Stripe ในเครื่อง; CI มี)
+grep assertion แบบ "มีข้อมูลจาก test อื่น" (length/count > 0) ใน shard 6 ก่อน/หลัง + 10 ไฟล์ที่ย้าย: ไม่พบตัวอื่นที่พึ่งลำดับ
+  (affiliate-admin-forms:321 นับ request ของตัวเอง, sfui-6-parity:84 / store-thb-price:23 สินค้าจาก seed, xp-9 แถวที่สร้างเองใน test)

@@ -3,6 +3,7 @@ import crypto from "node:crypto"
 import type { Page, Request } from "@playwright/test"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { createActiveAffiliate } from "./support/affiliate"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey } from "./support/medusa"
 
 // SFUI-26n (spec 09 กฎ 109c, AC-286): ฟอร์มที่ถูก submit ก่อน hydrate / ปิด JS ต้องส่ง POST ไป path เดิม
@@ -116,7 +117,9 @@ test.describe("AC-443 (4): POST urlencoded ไป /th/affiliate/register ไม�
     expect(cookies.some((c) => c.startsWith("_affiliate_jwt=")), "ไม่มี set-cookie ของ session portal").toBe(false)
 
     // admin list ไม่มี filter ตาม code (q ค้น name/email — ADM-17) → ไล่ทุกหน้า
+    // XP-N36 (train r65): สร้าง affiliate อ้างอิงเองในเทสต์ — เดิมพึ่ง affiliate ที่ spec อื่นใน shard เดียวกันสร้างไว้ก่อน (ลำดับ shard เปลี่ยนแล้วได้ 0)
     const admin = await adminHeaders(request)
+    const known = await createActiveAffiliate(request, admin, { prefix: "e2e-sfui26n" })
     const codes: string[] = []
     for (let offset = 0; ; offset += 200) {
       const page = await request.get(`${BACKEND_URL}/admin/affiliate/affiliates?limit=200&offset=${offset}&fields=id,code`, {
@@ -128,6 +131,7 @@ test.describe("AC-443 (4): POST urlencoded ไป /th/affiliate/register ไม�
       if (offset + 200 >= body.count) break
     }
     expect(codes.length, "อ่านรายการ affiliate ได้").toBeGreaterThan(0)
+    expect(codes.includes(known.code), "รายการมี affiliate อ้างอิงที่สร้างในเทสต์นี้").toBe(true)
     expect(codes.includes(code), "ไม่มี affiliate ของรหัสที่ส่ง").toBe(false)
   })
 })
