@@ -72,10 +72,11 @@ describe("vouchers ?page= เกินหน้าสุดท้าย (กฎ�
     expect(html).toContain('data-testid="voucher-card"')
   })
 
-  it("?page=abc → หน้า 1 ไม่ redirect", async () => {
+  // CORE-N7 (กฎข้อ 188 แทนท่อน URL ของกฎข้อ 136d): ?page= ผิดรูป → redirect URL ที่ไม่มี page ก่อนอ่าน backend
+  it("?page=abc → redirect /th/account/vouchers ไม่เรียก listCustomerEvouchers", async () => {
     mockList(21, 20)
-    await renderPage("abc")
-    expect(redirect).not.toHaveBeenCalled()
-    expect(listCustomerEvouchers).toHaveBeenCalledWith(20, 0)
+    await expect(renderPage("abc")).rejects.toThrow("REDIRECT /th/account/vouchers")
+    expect(redirect).toHaveBeenCalledWith("/th/account/vouchers")
+    expect(listCustomerEvouchers).not.toHaveBeenCalled()
   })
 })
