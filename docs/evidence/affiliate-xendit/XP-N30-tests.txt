@@ -1,0 +1,47 @@
+XP-N30 — ผลทดสอบ (spec 12 AC-460, follow-up r64) — 2026-12-22 บน origin/feature/xendit-payout ad51df93
+เครื่อง: backend :9461 (NODE_ENV=production build + medusa start), Xendit จำลอง :4461, DB medusa_xpn30, Redis db 3;
+storefront :8461 — Red/Green รอบแรกบน next dev, ชุดสุดท้ายบน next build + start; Playwright chromium
+
+หมายเหตุ: สองชุดข้อมูลของ AC-455 (฿1,000 3% และ ฿999.99 2.75%) ไม่ล้นแนวนอนที่ 320 แม้บนโค้ดก่อนแก้ (ตาราง 292px) — ล้มที่ข้อ (2) U+00A0;
+เพิ่มชุด ฿123,456.78 อัตรา 2.75% (ข้อมูลที่ qa #955 วัดได้ตาราง 333px) → ข้อ (1) ล้มที่ 320 ด้วย scroll 13px ตรงกับ qa
+
+== Red: e2e ก่อนแก้หน้า (page.tsx เดิม — whitespace-nowrap ต่อคู่) ==
+  ✘  1 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:574:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount (10.5s)
+  ✘  2 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:669:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (9.4s)
+  ✘  3 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:669:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (12.2s)
+    Error: ป้าย "ภาษีหัก ณ ที่จ่าย" ลงท้ายด้วย U+00A0 (ไม่ใช่ช่องว่างธรรมดา)
+    Expected: true
+    Received: false
+    Error: ป้าย "ภาษีหัก ณ ที่จ่าย" ลงท้ายด้วย U+00A0 (ไม่ใช่ช่องว่างธรรมดา)
+    Expected: true
+    Received: false
+    Error: หน้าไม่ล้นแนวนอน
+    Expected: <= 0
+    Received:    13
+  3 failed
+
+== Green: e2e storefront ทุก spec ที่อ้างหน้า /[cc]/affiliate/payouts ของ portal (xp-9 ทั้งไฟล์, affiliate-portal-pages, affiliate-portal-polish, kyc-6c-payee-profile) — next build + start ==
+  ✓   1 [chromium] › e2e/affiliate-portal-pages.spec.ts:70:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile (2.1s)
+  ✓   2 [chromium] › e2e/affiliate-portal-pages.spec.ts:178:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้ (1.0s)
+  ✓   3 [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย − (1.0s)
+  ✓   4 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:145:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → ล็อกระหว่างมีคำขอถอน (6.8s)
+  ✓   5 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:291:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ (898ms)
+  ✓   6 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:316:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง (1.7s)
+  ✓   7 [chromium] › e2e/kyc-6c-payee-profile.spec.ts:341:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry (1.7s)
+  ✓   8 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:252:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (2.2s)
+  ✓   9 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:339:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (3.7s)
+  ✓  10 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:429:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (1.1s)
+  ✓  11 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:464:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (967ms)
+  ✓  12 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:489:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.3s)
+  ✓  13 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:574:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount (1.8s)
+  ✓  14 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:669:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (1.2s)
+  ✓  15 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:669:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (1.1s)
+  ✓  16 [chromium] › e2e/xp-9-portal-withdraw.spec.ts:711:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ (964ms)
+  16 passed (31.4s)
+
+== storefront unit (playwright --project=unit) ==
+  385 passed
+== storefront vitest ==
+  Test Files  243 passed (243) · Tests  3492 passed (3492)
+== pnpm lint && pnpm typecheck ==
+  ผ่าน (exit 0)
