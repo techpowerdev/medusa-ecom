@@ -22,12 +22,13 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
       <div>
         {payment && (
           <div className="flex items-start gap-x-1 w-full">
-            <div className="flex flex-col w-1/3">
+            {/* CORE-N2 (spec 01 กฎข้อ 183): "แมนนวล" ไม่อยู่ในพจนานุกรมตัดคำของ browser — คอลัมน์ไม่บีบให้แคบกว่าชื่อวิธีชำระ */}
+            <div className="flex flex-col w-1/3 min-w-fit">
               <p className="text-sm leading-[1.4rem] font-medium text-foreground mb-1">
                 วิธีชำระเงิน
               </p>
               <p
-                className="text-sm leading-[1.4rem] text-muted-foreground"
+                className="text-sm leading-[1.4rem] text-muted-foreground whitespace-nowrap"
                 data-testid="payment-method"
               >
                 {paymentInfoMap[payment.provider_id].title}
