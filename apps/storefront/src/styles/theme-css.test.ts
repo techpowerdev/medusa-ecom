@@ -109,7 +109,8 @@ describe("globals.css — Tailwind v4 CSS-first คงค่า theme เดิ�
     expect(fs.existsSync(path.join(STYLES, "legacy-medusa.css"))).toBe(false)
   })
 
-  it("breakpoint, radius, max-w-8xl, text-3xl, animation เดิม generate ได้", async () => {
+  // SFUI-N2 (กฎ 116): animation ห้าตัวของ starter ถูกลบแล้ว — guard ที่ e2e/sfui-n2-dead-code.unit.spec.ts
+  it("breakpoint, radius, max-w-8xl, text-3xl เดิม generate ได้", async () => {
     const root = await compile([
       "small:hidden",
       "2xsmall:hidden",
@@ -119,7 +120,6 @@ describe("globals.css — Tailwind v4 CSS-first คงค่า theme เดิ�
       "rounded-circle",
       "max-w-8xl",
       "text-3xl",
-      "animate-fade-in-top",
     ])
     const css = root.toString()
     expect(css).toMatch(/@media \(width >= 1024px\)/)
@@ -135,8 +135,6 @@ describe("globals.css — Tailwind v4 CSS-first คงค่า theme เดิ�
     // v3 ตั้ง "2rem" อย่างเดียว → ไม่มี line-height (สืบทอดจาก parent เหมือนเดิม)
     expect(declsOf(root, ".text-3xl")["line-height"]).toBeUndefined()
     expect(cssVar(globals, "--text-3xl")).toBe("2rem")
-    expect(declsOf(root, ".animate-fade-in-top").animation).toBe("var(--animate-fade-in-top)")
-    expect(css).toMatch(/@keyframes fade-in-top/)
   })
 
   // SFUI-10 (กฎ 24): utility ขนาดฟอนต์ของ starter ถูกลบแล้ว (guard ที่ e2e/sfui-10-font-utilities.unit.spec.ts)

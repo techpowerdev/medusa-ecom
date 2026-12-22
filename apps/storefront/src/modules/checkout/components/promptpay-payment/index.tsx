@@ -447,7 +447,8 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
       setNow(t)
       if (secondsLeft(qr.deadline, t) === 0) {
         clearInterval(timer)
-        expire()
+        // PAY-N2 (กฎข้อ 40b): session หลุดแล้ว (กำลังไปหน้า login) → ไม่ renew QR
+        if (!sessionLost.current) expire()
       }
     }, 1_000)
     return () => clearInterval(timer)
@@ -466,8 +467,15 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
         return
       }
       if (latest.current.qr) recheckTick.current++
+      // PAY-N2 (กฎข้อ 40c): tick ของรอบนี้จับก่อน await — poll ที่ค้างข้ามรอบไม่อ่าน tick ของรอบอื่น
+      const tick = recheckTick.current
       // อ่านสถานะล้ม (network) = ยังไม่รู้ → ถือเป็น pending แล้วรอบถัดไปลองใหม่
       const state = await getPromptPayState(cart.id).catch(() => "pending" as const)
+      // PAY-N2 (กฎข้อ 40a): รอบอื่นพบ session หลุดระหว่างรอ → จบรอบนี้ (ไม่ finish/stopRefunded/ตรวจซ้ำ)
+      if (sessionLost.current) {
+        clearInterval(timer)
+        return
+      }
       if (state === "unauthorized") {
         clearInterval(timer)
         return leaveExpiredSession()
@@ -486,7 +494,7 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
         setError(PROMPTPAY_CONFIRM_FAILED)
       } else if (
         promptPayRecheckDue({
-          tick: recheckTick.current,
+          tick,
           qrShown: !!latest.current.qr,
           poll: action,
           completeFallback: completeFallback.current,

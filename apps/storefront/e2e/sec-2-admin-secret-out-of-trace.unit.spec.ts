@@ -124,22 +124,29 @@ test.describe("AC-210 static guard", () => {
     PAY19,
     ...["promptpay-race.ts", "stripe.ts", "medusa.ts", "flash-sale.ts", "cart-completion.ts"].map((f) => path.join("support", f)),
   ]
+  // expect(x, `...${await res.text()}`) / expect(x, await res.text()) / expect(x, JSON.stringify(body))
+  const BODY_IN_EXPECT =
+    /expect(?:\.soft)?\([^,\n]*,\s*(?:`[^`\n]*\$\{\s*await [\w.]+\.text\(\)|await [\w.]+\.text\(\)|JSON\.stringify\()/.source
   const EMAIL_TO_REPORT = new RegExp(
-    [
-      /\.(?:fill|type|pressSequentially)\([^)\n]*email/.source,
-      /console\.\w+\([^)\n]*email/.source,
-      // expect(x, `...${await res.text()}`) / expect(x, await res.text()) / expect(x, JSON.stringify(body))
-      /expect(?:\.soft)?\([^,\n]*,\s*(?:`[^`\n]*\$\{\s*await [\w.]+\.text\(\)|await [\w.]+\.text\(\)|JSON\.stringify\()/.source,
-    ].join("|"),
+    [/\.(?:fill|type|pressSequentially)\([^)\n]*email/.source, /console\.\w+\([^)\n]*email/.source, BODY_IN_EXPECT].join("|"),
     "i"
   )
-  const emailReportOffenders = (files: { file: string; source: string }[]) =>
+  const lineOffenders = (pattern: RegExp) => (files: { file: string; source: string }[]) =>
     files.flatMap(({ file, source }) =>
       source
         .split("\n")
-        .map((line, i) => (EMAIL_TO_REPORT.test(line) ? `${file}:${i + 1}` : ""))
+        .map((line, i) => (pattern.test(line) ? `${file}:${i + 1}` : ""))
         .filter(Boolean)
     )
+  const emailReportOffenders = lineOffenders(EMAIL_TO_REPORT)
+  /** กฎข้อ 34d (OPS-N3): ทุก `support/*.ts` — เฉพาะรูป body-ใน-expect (กฎ fill/console อีเมลคงไว้ที่ PAY19_CHAIN — helper login ใช้อีเมลสุ่ม) */
+  const bodyInExpectOffenders = lineOffenders(new RegExp(BODY_IN_EXPECT, "i"))
+  const supportSources = () =>
+    fs
+      .readdirSync(path.join(E2E, "support"))
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => path.join("support", name))
+      .map((file) => ({ file, source: read(file) }))
 
   test("ไฟล์ที่ pay-19 ส่ง customer ผ่าน ไม่ fill/type อีเมล หรือพิมพ์อีเมลลง console (ชื่อ step/stdout ของ HTML report)", () => {
     expect(emailReportOffenders(PAY19_CHAIN.map((file) => ({ file, source: read(file) })))).toEqual([])
@@ -163,6 +170,38 @@ test.describe("AC-210 static guard", () => {
     ]) {
       expect(emailReportOffenders([{ file: "x.ts", source: line }]), line).toEqual([])
     }
+  })
+
+  test("AC-481: ทุก e2e/support/*.ts ไม่ใส่ body ของ response/JSON.stringify ในข้อความ expect แบบไม่มีเงื่อนไข", () => {
+    const files = supportSources()
+    expect(files.length).toBeGreaterThan(PAY19_CHAIN.length)
+    expect(bodyInExpectOffenders(files)).toEqual([])
+  })
+
+  test("AC-481 mutation: body-ใน-expect 3 รูปถูกจับ; แบบมีเงื่อนไข (evoucher.ts) และ cleanup.ts (ไม่ใช่ expect) ไม่ถูกจับ", () => {
+    for (const line of [
+      "  expect(res.status(), `${what}: ${await res.text()}`).toBe(200)",
+      "  expect(fulfilled.status(), await fulfilled.text()).toBe(200)",
+      '  expect(completed.type, JSON.stringify(completed)).toBe("order")',
+    ]) {
+      expect(bodyInExpectOffenders([{ file: "x.ts", source: line }]), line).toEqual(["x.ts:1"])
+    }
+    // fill/console อีเมลไม่ขยายไปทุกไฟล์ support (กฎ 34d)
+    expect(bodyInExpectOffenders([{ file: "x.ts", source: "  await page.fill(customer.email)" }])).toEqual([])
+    const evoucher = read(path.join("support", "evoucher.ts"))
+    const conditional = evoucher.split("\n").find((line) => /res\.status\(\) === 200 \? what : `\$\{what\}: \$\{await res\.text\(\)\}`/.test(line))
+    expect(conditional, "support/evoucher.ts ยังมีข้อความแบบมีเงื่อนไข").toBeDefined()
+    expect(bodyInExpectOffenders([{ file: "evoucher.ts", source: conditional! }])).toEqual([])
+    const cleanup = read(path.join("support", "cleanup.ts"))
+    const pushed = cleanup.split("\n").find((line) => line.includes("failed.push(") && line.includes("await res.text()"))
+    expect(pushed, "support/cleanup.ts ยังมี failed.push(... await res.text())").toBeDefined()
+    expect(bodyInExpectOffenders([{ file: "cleanup.ts", source: pushed! }])).toEqual([])
+  })
+
+  test("AC-481: placeCapturedOrder (support/evoucher.ts) ไม่ใส่ cart/order ทั้งก้อนในข้อความ expect (มีอีเมลลูกค้า)", () => {
+    const evoucher = read(path.join("support", "evoucher.ts"))
+    expect(evoucher).not.toContain("JSON.stringify(done)")
+    expect(evoucher).toMatch(/expect\(\s*done\.type,/)
   })
 
   test("mutation: ลบ trace: \"off\" ใน pay-19 หรืออ่านอีเมลในไฟล์อื่น → guard จับ", () => {

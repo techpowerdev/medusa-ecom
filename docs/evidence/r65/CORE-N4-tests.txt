@@ -1,0 +1,92 @@
+# CORE-N4 (spec 01 กฎข้อ 185, AC-491) — ผล test ในเครื่อง 2026-12-22 บน branch feat/CORE-N4-sign-in-again-link
+# red: unit ใหม่ล้ม 6/9 บน develop ก่อนแก้ (helper คืน string ไม่มีธง signIn, ไม่มี sign-in-again-link, ไม่ import AccountLink)
+
+## unit (Vitest) — test ใหม่ + unit เดิม 3 ไฟล์ที่แก้ตามชนิดค่าที่คืนใหม่
+ ✓ src/core-48-ui-results.test.ts > changeLineQuantity (กฎข้อ 106) > INSUFFICIENT_INVENTORY → ข้อความ สินค้ามีไม่พอตามจำนวนที่เลือก กรุณาลดจำนวนแล้วลองใหม่อีกครั้ง, signIn false 2ms
+ ✓ src/core-48-ui-results.test.ts > changeLineQuantity (กฎข้อ 106) > failed → ข้อความ แก้ไขจำนวนสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง, signIn false 0ms
+ ✓ src/core-48-ui-results.test.ts > changeLineQuantity (กฎข้อ 106) > unauthorized → ข้อความ กรุณาเข้าสู่ระบบอีกครั้ง, signIn true 0ms
+ ✓ src/core-48-ui-results.test.ts > changeLineQuantity (กฎข้อ 106) > ข้อความ stock ไม่พอเป็นคนละข้อความกับข้อความทั่วไป 0ms
+ ✓ src/core-4i-ui-results.test.ts > โค้ดส่วนลด (submitPromotionCodes) > unauthorized → SIGN_IN_AGAIN_MESSAGE 1ms
+ ✓ src/core-4i-ui-results.test.ts > โค้ดส่วนลด (submitPromotionCodes) > PROMOTION_NOT_COMBINABLE → ข้อความไทยของ code นั้น 0ms
+ ✓ src/core-4i-ui-results.test.ts > โค้ดส่วนลด (submitPromotionCodes) > failed กับ action reject ได้ข้อความ fallback ไทยเดียวกัน 1ms
+ ✓ src/core-4i-ui-results.test.ts > โค้ดส่วนลด (submitPromotionCodes) > สำเร็จแต่ code ไม่อยู่ใน cart (กฎข้อ 63b) → ข้อความใช้โค้ดไม่ได้; อยู่ใน cart → "" 0ms
+ ✓ src/core-4i-ui-results.test.ts > โค้ดส่วนลด (submitPromotionCodes) > ลบโค้ด (ไม่มี code ที่ต้องตรวจ) สำเร็จ → "" 0ms
+ ✓ src/core-4i-ui-results.test.ts > แก้จำนวนในตะกร้า (changeLineQuantity) > unauthorized → SIGN_IN_AGAIN_MESSAGE 0ms
+ ✓ src/core-4i-ui-results.test.ts > แก้จำนวนในตะกร้า (changeLineQuantity) > failed กับ action reject ได้ข้อความ fallback ไทยเดียวกัน 0ms
+ ✓ src/core-4i-ui-results.test.ts > แก้จำนวนในตะกร้า (changeLineQuantity) > สำเร็จ → null 0ms
+ ✓ src/core-4i-ui-results.test.ts > ลบสินค้า (removeLineItem) ใช้ SIGN_IN_AGAIN_MESSAGE เดียวกัน > unauthorized → SIGN_IN_AGAIN_MESSAGE 0ms
+ ✓ src/core-4i-b-ui-results.test.ts > checkout ขั้นชำระเงิน (Payment) อ่านผลของ initiatePaymentSession > เลือกวิธีชำระ → unauthorized แสดง SIGN_IN_AGAIN_MESSAGE 204ms
+ ✓ src/core-4i-b-ui-results.test.ts > checkout ขั้นชำระเงิน (Payment) อ่านผลของ initiatePaymentSession > เลือกวิธีชำระ → failed กับ action reject ได้ข้อความ fallback ไทยเดียวกัน 11ms
+ ✓ src/core-4i-b-ui-results.test.ts > checkout ขั้นชำระเงิน (Payment) อ่านผลของ initiatePaymentSession > กด Continue → ผลล้มไม่ไปขั้น review และแสดง SIGN_IN_AGAIN_MESSAGE เมื่อ unauthorized 7ms
+ ✓ src/core-4i-b-ui-results.test.ts > checkout ขั้นชำระเงิน (Payment) อ่านผลของ initiatePaymentSession > กด Continue → สร้าง session สำเร็จ → ไปขั้น review เมื่อ cart มี session (CORE-19f กฎข้อ 75 b) 10ms
+ ✓ src/core-4i-b-ui-results.test.ts > ปุ่มยืนยันคำสั่งซื้อ (completeOrder) อ่านผลของ placeOrder > unauthorized → kind unauthorized 2ms
+ ✓ src/core-4i-b-ui-results.test.ts > ปุ่มยืนยันคำสั่งซื้อ (completeOrder) อ่านผลของ placeOrder > FLASH_SOLD_OUT (manual) → ข้อความไทยของ code นั้น 1ms
+ ✓ src/core-4i-b-ui-results.test.ts > ปุ่มยืนยันคำสั่งซื้อ (completeOrder) อ่านผลของ placeOrder > failed กับ action reject ได้ข้อความ fallback ไทยเดียวกัน 1ms
+ ✓ src/core-4i-b-ui-results.test.ts > ปุ่มยืนยันคำสั่งซื้อ (completeOrder) อ่านผลของ placeOrder > redirect ไปหน้า confirmed (action ไม่คืนค่า) → null 0ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > helper คืนข้อความ + ธงลิงก์ (กฎข้อ 185c) > changeLineQuantity: unauthorized → SIGN_IN_AGAIN_MESSAGE + signIn; code อื่น → signIn false 171ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > helper คืนข้อความ + ธงลิงก์ (กฎข้อ 185c) > paymentSessionError: unauthorized → SIGN_IN_AGAIN_MESSAGE + signIn; failed → signIn false 19ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > checkout ขั้นชำระเงิน — ลิงก์ใต้ payment-method-error-message > unauthorized → ข้อความเดิม + sign-in-again-link กลับ checkout step=payment 22ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > checkout ขั้นชำระเงิน — ลิงก์ใต้ payment-method-error-message > failed → ไม่มี sign-in-again-link 7ms
+ ✓ src/core-4i-b-ui-results.test.ts > ขั้น delivery (selectShippingMethod) อ่านผลของ setShippingMethod > ok → null; unauthorized → SIGN_IN_AGAIN_MESSAGE 14ms
+ ✓ src/core-4i-b-ui-results.test.ts > ขั้น delivery (selectShippingMethod) อ่านผลของ setShippingMethod > failed กับ action reject ได้ข้อความ fallback ไทยเดียวกัน 0ms
+ ✓ src/core-4i-b-ui-results.test.ts > QR พร้อมเพย์หมดอายุ (renewPromptPayQr) อ่านผลของ renewPromptPaySession > ok → renewed; PAYMENT_ALREADY_COMPLETED → already-paid 0ms
+ ✓ src/core-4i-b-ui-results.test.ts > QR พร้อมเพย์หมดอายุ (renewPromptPayQr) อ่านผลของ renewPromptPaySession > unauthorized → SIGN_IN_AGAIN_MESSAGE; failed/reject → ข้อความ fallback ไทย 0ms
+ ✓ src/core-4i-b-ui-results.test.ts > หน้า /account/orders/:id/pay (OrderPay) อ่านผลของ startPaymentSession > unauthorized → SIGN_IN_AGAIN_MESSAGE + refresh (layout พาไป login) และไม่อ่าน GB-8 22ms
+ ✓ src/core-4i-b-ui-results.test.ts > หน้า /account/orders/:id/pay (OrderPay) อ่านผลของ startPaymentSession > PAYMENT_ALREADY_COMPLETED → ทาง poll ของกฎข้อ 9(d) (order-pay-awaiting) ไม่มี error 5ms
+ ✓ src/core-4i-b-ui-results.test.ts > หน้า /account/orders/:id/pay (OrderPay) อ่านผลของ startPaymentSession > failed → (d2) อ่าน GB-8 1 ครั้ง: ยังไม่ชำระ → order-pay-error ไทย 6ms
+ ✓ src/core-4i-b-ui-results.test.ts > หน้า /account/orders/:id/pay (OrderPay) อ่านผลของ startPaymentSession > action reject → (d2) อ่าน GB-8 1 ครั้ง: ยังไม่ชำระ → order-pay-error ไทย 10ms
+ ✓ src/core-4i-b-ui-results.test.ts > หน้า /account/orders/:id/pay (OrderPay) อ่านผลของ startPaymentSession > failed + GB-8 มีการชำระแล้ว → ทาง poll (d) ไม่มี error 9ms
+ ✓ src/core-4i-b-ui-results.test.ts > หน้า /account/orders/:id/pay (OrderPay) อ่านผลของ startPaymentSession > ok → อ่าน GB-8 ใหม่ ไม่มี error 6ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > updateLineItem: 409 PAYMENT_ALREADY_COMPLETED → { error: PAYMENT_ALREADY_COMPLETED } (request เดียว method/path เดิม) 174ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > deleteLineItem: 409 PAYMENT_ALREADY_COMPLETED → { error: PAYMENT_ALREADY_COMPLETED } (request เดียว method/path เดิม) 1ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > setShippingMethod: 409 PAYMENT_ALREADY_COMPLETED → { error: PAYMENT_ALREADY_COMPLETED } (request เดียว method/path เดิม) 1ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > updateLineItem: 401 → { error: () => json(401, {
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > updateLineItem: 403 → { error: () => json(403, {
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > updateLineItem: 500 → { error: () => json(500, {
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > deleteLineItem: 401 → { error: () => json(401, {
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > deleteLineItem: 403 → { error: () => json(403, {
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > deleteLineItem: 500 → { error: () => json(500, {
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > setShippingMethod: 401 → { error: () => json(401, {
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > setShippingMethod: 403 → { error: () => json(403, {
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > setShippingMethod: 500 → { error: () => json(500, {
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > 409 code อื่นที่ไม่อยู่ใน allow-list → failed เดิม 0ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > action แก้ตะกร้าคืน code PAYMENT_ALREADY_COMPLETED (กฎข้อ 32a) > setShippingMethod ส่ง option_id + header ของลูกค้า; deleteLineItem ไม่ส่ง body 0ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > setAddresses: ข้อความของกฎข้อ 30d เฉพาะ code นี้ (กฎข้อ 32a) > 409 PAYMENT_ALREADY_COMPLETED → CART_EDIT_PAID_MESSAGE (≠ fallback, อักษรไทย) และไม่ redirect 3ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > setAddresses: ข้อความของกฎข้อ 30d เฉพาะ code นี้ (กฎข้อ 32a) > 401/403 → SIGN_IN_AGAIN_MESSAGE; 500 และ 409 code อื่น → fallback เดิม 1ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > setAddresses: ข้อความของกฎข้อ 30d เฉพาะ code นี้ (กฎข้อ 32a) > สำเร็จ → redirect ขั้น delivery เดิม 0ms
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > ก่อนเลือก: ใช้ได้ 257ms
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > เลือกจำนวนใหม่ → disabled + data-disabled ระหว่างรอ, สำเร็จ → ใช้ได้อีก ไม่มี error 74ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > /cart แก้จำนวน — ลิงก์ใต้ product-error-message > unauthorized → ข้อความเดิม + sign-in-again-link กลับ /th/cart 127ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > /cart แก้จำนวน — ลิงก์ใต้ product-error-message > failed → ไม่มี sign-in-again-link 40ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > static (กฎข้อ 185d): ใช้ AccountLink เดิม ไม่สร้างลิงก์ใหม่ > modules/cart/components/item/index.tsx import AccountLink และไม่ประกอบ href เอง 1ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > static (กฎข้อ 185d): ใช้ AccountLink เดิม ไม่สร้างลิงก์ใหม่ > modules/checkout/components/payment/index.tsx import AccountLink และไม่ประกอบ href เอง 0ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > static (กฎข้อ 185d): ใช้ AccountLink เดิม ไม่สร้างลิงก์ใหม่ > ไม่มี component ใน modules/common/components ที่ประกอบ sign-in-again-link เอง 3ms
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > ล้ม (stock ไม่พอ) → ใช้ได้อีก และแสดง error ตามกฎข้อ 106 43ms
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > action reject → ใช้ได้อีก (ข้อความ fallback) 33ms
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > เลือกด้วยคีย์บอร์ด → หลังอัปเดตเสร็จ focus กลับ trigger (a11y เท่า develop) 25ms
+ ✓ src/core-105-qty-select-disabled.test.ts > Select จำนวน disabled ระหว่างอัปเดต (กฎข้อ 166b) > ผู้ใช้ย้าย focus ไปที่อื่นระหว่างรอ → ไม่ดึง focus กลับ 26ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > ข้อความที่ UI แสดง = CART_EDIT_PAID_MESSAGE (กฎข้อ 32b) > changeLineQuantity: 409 → CART_EDIT_PAID_MESSAGE ≠ UPDATE_QUANTITY_FAILED; 401 → SIGN_IN_AGAIN; 500 → fallback 177ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > ข้อความที่ UI แสดง = CART_EDIT_PAID_MESSAGE (กฎข้อ 32b) > DeleteButton: 409 → cart-item-remove-error = CART_EDIT_PAID_MESSAGE ≠ fallback 18ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > ข้อความที่ UI แสดง = CART_EDIT_PAID_MESSAGE (กฎข้อ 32b) > DeleteButton: 401 → ข้อความเดิม 4ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > ข้อความที่ UI แสดง = CART_EDIT_PAID_MESSAGE (กฎข้อ 32b) > DeleteButton: 500 → ข้อความเดิม 3ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > ข้อความที่ UI แสดง = CART_EDIT_PAID_MESSAGE (กฎข้อ 32b) > ขั้น delivery: 409 → delivery-option-error-message = CART_EDIT_PAID_MESSAGE ≠ fallback 71ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > ข้อความที่ UI แสดง = CART_EDIT_PAID_MESSAGE (กฎข้อ 32b) > ขั้น delivery: 401 → ข้อความเดิม 8ms
+ ✓ src/pay-30-cart-edit-paid-message.test.ts > ข้อความที่ UI แสดง = CART_EDIT_PAID_MESSAGE (กฎข้อ 32b) > ขั้น delivery: 500 → ข้อความเดิม 7ms
+ Test Files  6 passed (6)
+      Tests  70 passed (70)
+
+## unit ทั้งชุดของ storefront
+ Test Files  231 passed (231)
+      Tests  3262 passed (3262)
+
+## e2e (prod build, backend :9591 / storefront :8591, ไม่มี Stripe key จริง) — e2e/core-n4-sign-in-again-link.spec.ts
+  ✓  1 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:85:5 › AC-491 (2ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (4.9s)
+  ✓  2 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:120:5 › AC-491 (2ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (6.3s)
+  ✓  3 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:154:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (5.9s)
+  3 passed (17.5s)
+
+## e2e regression (/cart, checkout, 401) — spec ที่ใช้ Stripe จริง skip รอ CI
+  11 skipped
+  44 passed (1.3m)
+
+## lint / typecheck (root): ผ่าน (lint 0 errors; warning set-state-in-effect ของ payment/index.tsx มีอยู่เดิมบน develop)

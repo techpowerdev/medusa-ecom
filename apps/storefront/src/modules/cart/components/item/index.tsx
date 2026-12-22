@@ -20,6 +20,7 @@ import {
 } from "@lib/util/insufficient-inventory"
 import { PricedPromotion } from "@lib/util/price-breakdown"
 import { HttpTypes } from "@medusajs/types"
+import AccountLink from "@modules/common/components/account-link"
 import DeleteButton from "@modules/common/components/delete-button"
 import LineItemOptions from "@modules/common/components/line-item-options"
 import LineItemUnitPrice from "@modules/common/components/line-item-unit-price"
@@ -32,15 +33,23 @@ export const UPDATE_QUANTITY_FAILED = "แก้ไขจำนวนสิน�
 /**
  * CORE-4i (spec 01 กฎข้อ 72): แก้จำนวนแล้วคืนข้อความ error ที่จะแสดง (null = สำเร็จ); action ที่ reject เอง → fallback
  * CORE-48 (กฎข้อ 106): stock ไม่พอ → INSUFFICIENT_INVENTORY_MESSAGE (ไม่ตรวจ stock ฝั่ง storefront เอง)
+ * CORE-N4 (กฎข้อ 185c): `signIn` = ผลเป็น `unauthorized` (ตัดสินจาก code ไม่เทียบข้อความ) → แสดงลิงก์ "เข้าสู่ระบบ" ใต้ข้อความ
  */
-export const changeLineQuantity = async (lineId: string, quantity: number): Promise<string | null> => {
+export const changeLineQuantity = async (
+  lineId: string,
+  quantity: number
+): Promise<{ message: string; signIn: boolean } | null> => {
   const result = await settleAction(updateLineItem({ lineId, quantity }))
   if (!("error" in result)) {
     return null
   }
-  return result.error === INSUFFICIENT_INVENTORY
-    ? INSUFFICIENT_INVENTORY_MESSAGE
-    : actionErrorMessage(result.error, UPDATE_QUANTITY_FAILED)
+  return {
+    message:
+      result.error === INSUFFICIENT_INVENTORY
+        ? INSUFFICIENT_INVENTORY_MESSAGE
+        : actionErrorMessage(result.error, UPDATE_QUANTITY_FAILED),
+    signIn: result.error === "unauthorized",
+  }
 }
 
 type ItemProps = {
@@ -61,7 +70,7 @@ const Item = ({
   flashUnits,
 }: ItemProps) => {
   const [updating, setUpdating] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Awaited<ReturnType<typeof changeLineQuantity>>>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   const changeQuantity = async (quantity: number) => {
@@ -156,6 +165,7 @@ const Item = ({
           <div className="flex flex-wrap gap-2 items-center w-max min-w-28 max-w-full small:max-w-48 medium:max-w-64">
             <DeleteButton
               id={item.id}
+              itemTitle={item.product_title ?? undefined}
               className="contents!"
               data-testid="product-delete-button"
             />
@@ -192,10 +202,16 @@ const Item = ({
               </SelectContent>
             </Select>
             {/* SFUI-26j (กฎ 105): Spinner ของ shadcn — size-4 = 16px เท่า icon เดิม */}
-            {updating && <Spinner aria-label="กำลังโหลด" />}
+            {updating && <Spinner aria-label="กำลังโหลด" className="motion-reduce:animate-none" />}
           </div>
           {/* SFUI-21d (spec 09 กฎ 74 (b)): error ในเซลล์ของแถว = FieldError (inline) */}
-          {error && <FieldError data-testid="product-error-message">{error}</FieldError>}
+          {error && <FieldError data-testid="product-error-message">{error.message}</FieldError>}
+          {/* CORE-N4 (กฎข้อ 185): 401 → ลิงก์ login ที่กลับหน้าเดิม (AccountLink ของ CORE-103) ใต้ข้อความ */}
+          {error?.signIn && (
+            <AccountLink data-testid="sign-in-again-link" className="block w-fit text-sm underline">
+              เข้าสู่ระบบ
+            </AccountLink>
+          )}
         </TableCell>
       )}
 

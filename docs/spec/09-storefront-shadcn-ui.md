@@ -1820,6 +1820,87 @@ evidence `docs/evidence/r59/<TASK>/` (ผล test `docs/evidence/r59/<TASK>-test
 ### Open questions (รอบ 59)
 none
 
+## Follow-up r65 — a11y + โค้ดค้างจาก starter (2026-12-22 — owner "ทำทั้งหมดเลย")
+Status: accepted (owner 2026-12-22 — ผ่าน session หลัก) · ตรวจบน develop `f353ac08` · ต่อจากกฎ 114 · AC-487–490
+Goal (owner's words — ผ่าน session หลัก): คัด backlog เก่าที่ยังจริงบน develop ตั้งเป็น task follow-up
+ที่มา: ROADMAP backlog "ปิดรอบ 57" (qa #736 spinner อ่านซ้ำ/ไม่มี `motion-reduce:`), "รอบ 49–50" (`aria-label` ของ `DeleteButton` ไม่มีชื่อสินค้า, `autoComplete` city ไม่ตรงกัน,
+keyframe เก่า), "รอบ 48" (`common/icons/{eye,eye-off}`), "ปิดรอบ 51" (review #640 nit 5 — `pp_stripe-ideal_stripe`/`pp_stripe-bancontact_stripe`)
+Out of scope: แก้ `src/components/ui/spinner.tsx` (ผล CLI — กฎ 2–3) · testid `billing-postcal-code-input` สะกดผิด (ไม่คุ้ม — 9 ไฟล์ + baseline) · `OptionsPicker` ที่ไม่มีผู้ render
+(spec 01 กฎ 149/AC-190 อ้างอยู่ — คงไว้) · `PayPal` ใน `paymentInfoMap` (คงตาม starter)
+
+### สาเหตุ (path ใต้ `apps/storefront/src/`, ตรวจบน `f353ac08`)
+- `components/button.tsx:20` ระหว่าง `isLoading` render `Spinner` (`role="status"` + `aria-label="กำลังโหลด"`) ข้างข้อความ `กำลังดำเนินการ...` → screen reader อ่านซ้ำ + live region ซ้อน;
+  `Spinner` ทุกจุด (9 ไฟล์ — grep `@/components/ui/spinner`) ไม่มี `motion-reduce:animate-none`
+- `modules/common/components/delete-button/index.tsx:75` `aria-label="ลบสินค้าออกจากตะกร้า"` ทุกแถวเหมือนกัน (ผู้เรียก `modules/cart/components/item/index.tsx:157`, `modules/layout/components/cart-dropdown/index.tsx:295`)
+- `modules/account/components/address-card/{add-address.tsx:121,edit-address-modal.tsx:140}` city `autoComplete: "locality"` (**ไม่ใช่ token ของ HTML** — checkout ใช้ `address-level2`);
+  `profile-billing-address/index.tsx:182,186` city/postal_code ไม่มี `autoComplete`
+- โค้ดไม่มีผู้ใช้: `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx` (ideal/bancontact ใช้แค่ `lib/constants.tsx:28-35` ของ provider ที่ร้านไม่เปิด);
+  `styles/globals.css:65-69,73-120` `--animate-{ring,fade-in-right,fade-in-top,fade-out-top,slide-in}` + `@keyframes` (ไม่มี class ใช้ใน `src/` — มีแค่ `styles/theme-css.test.ts:122,138-139`)
+
+### What Medusa already gives us (r65 — spec 09)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| spinner | `Spinner` ของ shadcn (`ui/spinner`) | ใช้ตามเดิม — ส่ง props/className ที่ผู้เรียก (กฎ 2–3) |
+| ชื่อสินค้าในแถว | `item.product_title` ของ cart line (Store API) | ใช้ตามเดิม |
+| autofill ที่อยู่ | — (HTML `autocomplete` tokens) | แก้ค่าในฟอร์มของเรา |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (r65 — spec 09)
+115. (SFUI-N1) a11y:
+     (a) `Button` wrapper ตอน `isLoading`: `Spinner` มี `aria-hidden="true"` (ชื่อของปุ่ม = `กำลังดำเนินการ...` อย่างเดียว ไม่มี `role=status` ใน accessibility tree) — **แทนท่อน `[role="status"]` ของ AC-270**
+         (`aria-label` ไทยคงได้ — static AC-270 ยังห้าม `"Loading"`)
+     (b) ทุก `<Spinner` ใน `src/` (ยกเว้น `ui/`) มี class `motion-reduce:animate-none`; spinner ที่ยืนเดี่ยว (ไม่อยู่ในปุ่ม) คง `role=status` + `aria-label` ไทย;
+         **spinner ทุกตัวที่อยู่ในปุ่ม** (ปุ่มมีชื่อจากข้อความหรือ `aria-label` แล้ว) มี `aria-hidden="true"` เหมือน (a) — `DeleteButton` (ทั้งแบบไอคอนและแบบมีข้อความ)
+         และ `address-delete-button` ของ `edit-address-modal.tsx` (qa #984 D2 — session หลักตัดสิน 2026-12-22)
+     (c) `DeleteButton` รับ prop ชื่อสินค้า `itemTitle` → `aria-label` = `ลบ <ชื่อสินค้า> ออกจากตะกร้า` ทั้งแบบไม่มีข้อความ และแบบมีข้อความ (cart dropdown "ลบ" — ข้อความที่มองเห็น
+         เป็นต้นวลีของชื่อ ตาม WCAG 2.5.3 label in name; qa #984 D1); ไม่มีชื่อ → ค่าเดิม (ไอคอน = `ลบสินค้าออกจากตะกร้า`, มีข้อความ = ไม่มี `aria-label`); ผู้เรียกทั้งสองส่ง `item.product_title`; testid/หน้าตาเดิม
+     (d) `autoComplete` ของที่อยู่ในบัญชี = ชุดเดียวกับ checkout: city `address-level2`, postal_code `postal-code` (add-address, edit-address-modal, profile-billing-address); ช่องอื่นเดิม
+116. (SFUI-N2) ลบโค้ดค้างจาก starter: ไฟล์ icon `eye`, `eye-off`, `ideal`, `bancontact` + entry `pp_stripe-ideal_stripe`/`pp_stripe-bancontact_stripe` ใน `paymentInfoMap` (+ import) +
+     comment CORE-4d ที่อ้างแบรนด์ทั้งสอง + `--animate-*`/`@keyframes` ห้าตัวใน `globals.css`; ไม่ลบของที่ยังมีผู้ใช้ (`paypal`, keyframe ของ shadcn/`tw-animate-css`)
+
+### Acceptance criteria (r65 — spec 09)
+- ☑ AC-487 (SFUI-N1, กฎ 115a–b) unit Vitest `src/components/button.test.tsx` (แก้ AC-270): `isLoading` → `queryByRole("status")` ภายในปุ่ม = null, `getByRole("button", { name: "กำลังดำเนินการ..." })` พบ,
+  svg ของ spinner มี `aria-hidden="true"` และ class `motion-reduce:animate-none` (**ล้มบน develop**); static ใน `e2e/sfui-26-forms.unit.spec.ts` (เพิ่ม): ทุก `<Spinner` ใน `src/**/*.tsx` (ไม่ใช่ `ui/`/test)
+  มี `motion-reduce:animate-none` (**ล้มบน develop**) — self-check ด้วย fixture string ที่ไม่มี class แล้วต้องถูกจับ; e2e เดิมที่อ้างปุ่ม loading (`core-4h`, `core-40`) ผ่าน
+  · หมายเหตุ feature (session หลักตัดสิน 2026-12-22): `feature/xendit-payout` มี Spinner อีก 2 จุดที่ยังไม่มี class — `modules/affiliate/components/payee-documents/register-upload.tsx:68`
+  (ในปุ่ม — ต้อง `aria-hidden` ด้วยตามกฎ 115a) และ `payee-fields/payee-address-fields.tsx:116` → task ฝั่ง feature **XP-N37** (planner ฝั่ง feature ตั้ง) เติมให้; guard นี้ไม่ลด scope
+  และจะครอบ 2 ไฟล์นั้นเมื่อ feature merge · **PR sync develop→feature ที่ตามหลัง SFUI-N1 merge ต้องมี XP-N37 merge บน feature แล้ว** (ไม่งั้น static นี้แดงบน PR sync) —
+  SFUI-N1 ไม่ต้องรอ XP-N37 และห้ามแก้ไฟล์ KYC/payee
+  - ☑ AC-487 (b) (qa #984 D2, กฎ 115b) static ใน `e2e/sfui-26-forms.unit.spec.ts`: ทุก `<Spinner` ที่อยู่ใต้ปุ่มใน JSX (`<button>`/component ชื่อลงท้าย `Button`) มี `aria-hidden="true"` + self-check fixture;
+    unit `src/sfui-n1-delete-button-label.test.tsx`: กดลบ (action ค้าง) ทั้งแบบไอคอนและแบบมีข้อความ → spinner `aria-hidden="true"`, ปุ่ม disabled, `aria-label` เดิม;
+    e2e `core-19c-delete-button-error.spec.ts` (cart dropdown) และ `sfui-20-address.spec.ts` (`address-delete-button`): ระหว่างลบ spinner `aria-hidden`, `toHaveAccessibleName` เดิม (`ลบ`/`ลบ <ชื่อ> ออกจากตะกร้า`), `getByRole("status")` ในปุ่ม = 0 (**ล้มบน `1ae4e9d2`**)
+- ☑ AC-488 (SFUI-N1, กฎ 115c) unit Vitest render `DeleteButton` ของจริง: `itemTitle="เสื้อยืด"` → ปุ่มมีชื่อ `ลบ เสื้อยืด ออกจากตะกร้า`; ไม่ส่ง → `ลบสินค้าออกจากตะกร้า`;
+  e2e ต่อใน `e2e/core-19c-delete-button-error.spec.ts`: ปุ่ม `product-delete-button` ใน `/cart` มี `aria-label` ที่มี `product_title` ของแถว (อักษรไทย/ชื่อสินค้าจาก API — ไม่ match ข้อความ fallback) (**ล้มบน develop**)
+  - ☑ AC-488 (b) (qa #984 D1, กฎ 115c) unit: `DeleteButton` มีข้อความ `ลบ` + `itemTitle="เสื้อยืด"` → `aria-label` `ลบ เสื้อยืด ออกจากตะกร้า` ขึ้นต้นด้วยข้อความที่มองเห็น; ไม่ส่ง `itemTitle` → ไม่มี `aria-label`;
+    e2e `core-19c-delete-button-error.spec.ts`: `cart-item-remove-button` ใน cart dropdown มี accessible name `ลบ <product_title> ออกจากตะกร้า` ที่ขึ้นต้นด้วยข้อความที่มองเห็น (**ล้มบน `1ae4e9d2`**)
+- ☑ AC-489 (SFUI-N1, กฎ 115d) e2e ต่อใน `e2e/sfui-20-address.spec.ts` (หรือไฟล์สมุดที่อยู่/โปรไฟล์เดิมที่ builder เลือก): `city-input` ของฟอร์มเพิ่ม/แก้ที่อยู่ และ `billing-city-input` ของโปรไฟล์
+  มี attribute `autocomplete="address-level2"`, `billing-postcal-code-input` มี `autocomplete="postal-code"` (**ล้มบน develop**); static: ไม่มี `"locality"` ใน `src/**/*.tsx`
+- AC-490 (SFUI-N2, กฎ 116) ☑ static ใน unit ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีไฟล์ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, ไม่มี `ideal`/`bancontact` ใน `lib/constants.tsx`,
+  (ตรวจคำว่า `ideal`/`bancontact` แบบ**ไม่สนตัวพิมพ์** — รวม comment CORE-4d ที่เขียน "iDeal, Bancontact"), `globals.css` ไม่มีชื่อ keyframe ทั้งห้า; `styles/theme-css.test.ts` แก้รายการ (ไม่อ้าง `animate-fade-in-top`) และผ่าน; `pnpm --filter storefront build` + typecheck ผ่าน;
+  e2e เดิมที่อ้าง `payment-method`/หน้า checkout ผ่าน (CI)
+
+### Test plan (r65 — spec 09)
+unit Vitest: AC-487, AC-488 (unit), `theme-css.test.ts` · static (`test:e2e:unit`): AC-487, AC-489, AC-490 · e2e prod build + qa: AC-488, AC-489 ·
+regression SFUI-N1: grep `cart-item-remove-spinner`, `product-delete-button`, `city-input`, `billing-city-input` ใน `e2e/` · SFUI-N2: `sfui-14*`, `sfui-baseline.unit.spec.ts`
+
+### Tasks (r65 — spec 09)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| SFUI-N1 | ☑ a11y: spinner ในปุ่มไม่อ่านซ้ำ + `motion-reduce` ทุก spinner, ชื่อสินค้าใน `aria-label` ปุ่มลบ, `autoComplete` ที่อยู่ในบัญชี (กฎ 115) | `src/components/button.tsx` (+ test), ผู้เรียก `Spinner` 8 ไฟล์ (className), `modules/common/components/delete-button/index.tsx`, `modules/cart/components/item/index.tsx`, `modules/layout/components/cart-dropdown/index.tsx`, `modules/account/components/{address-card/add-address,address-card/edit-address-modal,profile-billing-address/index}.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, e2e เดิม 2 ไฟล์ | ~30 LOC + ~150 test | AC-487–489 | PR เอกสาร r65 | ✓ (ปุ่มลบ/ที่อยู่ ที่ 375/1280 + ตรวจชื่อปุ่มด้วย accessibility snapshot) |
+| SFUI-N2 | ☑ ลบ icon/keyframe/provider ที่ไม่มีผู้ใช้จาก starter (กฎ 116) | ลบ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, `src/lib/constants.tsx`, `src/styles/globals.css`, `src/styles/theme-css.test.ts`, ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts` | ~−120 LOC + ~30 test | AC-490 | PR เอกสาร r65 | — |
+
+SFUI-N1 ∥ SFUI-N2 (ไม่มีไฟล์ร่วม — SFUI-N2 ใช้ unit ใหม่ของตัวเอง) ·
+SFUI-N1 × feature: (1) static AC-487 ครอบ Spinner 2 จุดของ feature เมื่อรวม → XP-N37 บน feature ต้อง merge ก่อน PR sync develop→feature ที่ตามหลัง SFUI-N1 (ดูหมายเหตุ AC-487);
+(2) ชนไฟล์ `e2e/sfui-26-forms.unit.spec.ts` (feature เพิ่มรายการใน `FORM_FILES`) — merge ได้ ตอน sync เก็บทั้งสองฝั่ง ·
+SFUI-N1 × CORE-N4: ไฟล์ร่วม `modules/cart/components/item/index.tsx` — SFUI-N1 แตะ `:157` (`itemTitle` ของ `DeleteButton`) และ `:195` (`<Spinner` + `motion-reduce:animate-none`);
+CORE-N4 แตะ `:36-44` และ `:198` (ติดกับ `:195`) → ตัวที่ merge ทีหลัง sync เก็บทั้งสองฝั่ง แล้วรัน e2e `/cart` ซ้ำ ·
+SFUI-N1 แตะ `edit-address-modal.tsx` (Spinner className + autoComplete) — ไม่มี task r65 อื่นแตะ · ∥ ทุก task ของ r65 · evidence `docs/evidence/r65/<TASK>/`
+
+### Open questions (r65 — spec 09)
+none
+
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),
   D4 = ก, D5 = ก; ความสูงช่อง 36px ตาม default ของ shadcn; เพิ่มกติกาการจัดวาง (กฎ 37, AC-37) — breakpoint ตาม class มาตรฐานของ Tailwind: คู่ช่องตั้งแต่ `md:` (owner 2026-11-27)

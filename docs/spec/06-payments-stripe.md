@@ -1320,6 +1320,82 @@ PAY-36 ∥ ทุกตัวของรอบ 59 · PAY-37 ∥ ทุกตั
   - ข คง QR ไว้เสมอเมื่อตรวจล้ม (ตรวจรอบถัดไป) — ไม่ขัดลูกค้าเลย แต่ถ้าของหมดระหว่าง backend ล่ม ลูกค้าจ่ายแล้วได้คืนเงินพร้อมเพย์แบบ `requires_action`
   - ค ยกเลิกทันทีเมื่อล้มครั้งแรก — ปลอดภัยสุดแต่ QR หายง่ายเมื่อ network สะดุด
 
+## Follow-up r65 — race ที่เหลือของการตรวจก่อนตัดเงิน (PAY-38) และ poll พร้อมเพย์ (2026-12-22 — owner "ทำทั้งหมดเลย")
+Status: accepted (owner 2026-12-22 — ผ่าน session หลัก) · ตรวจบน develop `f353ac08` · ต่อจากกฎข้อ 38 · AC-485–486
+Goal (owner's words — ผ่าน session หลัก): คัด backlog เก่าที่ยังจริงบน develop ตั้งเป็น task follow-up
+ที่มา: ROADMAP backlog "ปิดรอบ 59" (review #796 — PAY-38a2 ข้อ (1)(2) + ข้อเสนอ planner; review #798 — PAY-38c tick หลัง await) และ "ปิดรอบ 56" (review #715 nit 2/3 — PAY-29)
+Out of scope: `CARD_PAID` ไม่รวม `processing` (review #797 — วิธีจ่ายที่ใช้จริงคือบัตร/พร้อมเพย์ คงใน backlog) · race ตรวจ-ตัดเงินที่ owner ยอมรับแล้ว (Non-functional รอบ 59)
+
+### สาเหตุ (ตรวจบน develop `f353ac08`)
+- PAY-N1 (backend): `api/store/carts/[id]/inventory-availability/route.ts:99-117` เรียก `checkFlashSaleForCart` (`workflows/hooks/flash-sale-reservation.ts:144-151`) แม้ cart **กำลัง complete**
+  (มีแถว `flash_sale_reservation` ของ cart ที่ `released_at IS NULL`) → (1) preview นับ usage/`units_sold` ของ cart ซ้ำกับที่จองแล้ว → ได้ `FLASH_SOLD_OUT`/`FLASH_LIMIT_EXCEEDED` ผิด
+  หรือชน unique → `invalid_data` ที่ `isInsufficientInventory` (`route.ts:33-39`) map เป็น `INSUFFICIENT_INVENTORY` ทั้งที่ไม่ได้มาจากสต็อก; (2) ลำดับ lock ของ preview (usage → config → reservation)
+  สวนกับ `releaseCartReservations_` (`modules/flash_sale/service.ts:179-193` reservation ก่อน) → deadlock โอกาสต่ำ
+- PAY-N2 (storefront `modules/checkout/components/promptpay-payment/index.tsx`): `setInterval` ของ poll (`:457-505`) เป็น async — รอบก่อนที่ `await getPromptPayState` ค้าง (`:470`)
+  กลับมาหลังรอบถัดไปเรียก `leaveExpiredSession` แล้ว ยังเรียก `finish()` (ไม่เช็ก `sessionLost.current` หลัง await) → push ซ้ำ; นับถอยหลัง (`:443-454`) เรียก `expire()` หลัง `sessionLost`
+  → renew QR ทั้งที่กำลังออกไปหน้า login; `recheckTick.current` อ่านหลัง await (`:488-489`) → poll ที่ซ้อนกันตรวจซ้ำได้
+
+### What Medusa already gives us (r65 — spec 06)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| อ่าน reservation ของ cart | `listFlashSaleReservations` ที่ `MedusaService` สร้างจาก model `FlashSaleReservation` (module ของเรา) | ใช้ตามเดิม |
+| ตรวจสต็อก | `confirmVariantInventoryWorkflow` (เดิม — ADR-047) | ใช้ตามเดิม |
+| poll/QR พร้อมเพย์ | — (component ของเรา PAY-2/PAY-38c) | แก้ของเรา |
+
+### Data model / Workflows / API routes
+none (พฤติกรรมภายใน route เดิม `GET /store/carts/:id/inventory-availability` — response shape เดิม)
+
+### Business rules (r65 — spec 06)
+39. (PAY-N1) route `inventory-availability`:
+    - 39a ก่อนเรียก `checkFlashSaleForCart` อ่าน reservation ของ cart (`released_at` null, ไม่ถูกลบ) — มีอย่างน้อย 1 แถว = cart กำลัง complete → **ข้ามด่าน flash** (ทาง complete ตัดสินเอง)
+      แล้วตรวจ `assertPromotionsActive` + inventory ตามเดิม; ไม่มีแถว → ลำดับเดิมของกฎ 38a2; ไม่แตะลำดับ lock/SQL ของ `reserveForCart_`/`releaseCartReservations_`
+    - 39b map `type` `invalid_data` → `INSUFFICIENT_INVENTORY` **เฉพาะ error จาก `confirmVariantInventoryWorkflow`**; `invalid_data` จาก `assertPromotionsActive`/`checkFlashSaleForCart` → ส่งต่อ error handler
+      (5xx → storefront "ตรวจไม่ได้" ไม่ตัดเงิน — owner 2026-12-08); `PROMOTION_ENDED`/`FLASH_*` และ `not_allowed`+`insufficient_inventory` ตามเดิม
+    - 39c race ที่เหลือ: reservation ถูกสร้างหลังอ่าน 39a แต่ก่อน preview (ช่วง ms) → พฤติกรรมเดิมของรอบ 59 (fail-safe — ยอมรับ)
+40. (PAY-N2) poll/นับถอยหลังของ `PromptPayPaymentButton`:
+    - 40a หลัง `await getPromptPayState` ถ้า `sessionLost.current` → ล้าง interval แล้วจบรอบ (ไม่ `finish`/`stopRefunded`/recheck) — `leaveExpiredSession` ถูกเรียก ≤ 1 ครั้งต่อ mount (เดิม)
+    - 40b นับถอยหลังถึง 0 ขณะ `sessionLost.current` → ไม่เรียก `expire()` (ไม่ renew QR)
+    - 40c ค่า tick ที่ใช้ตัดสิน `promptPayRecheckDue` เป็นค่าที่จับไว้ก่อน `await` ของรอบนั้น (ไม่อ่าน `recheckTick.current` หลัง await)
+
+### Acceptance criteria (r65 — spec 06)
+- ☑ AC-485 (PAY-N1, กฎข้อ 39) (1) integration http ไฟล์เดิม `integration-tests/http/pay-38-inventory-availability.spec.ts` (describe "flash"): แคมเปญ `total_cap` 1, cart ของ A 1 หน่วยราคา flash
+  แล้วจองผ่าน service `reserveForCart` ของ cart นั้น (จำลองกำลัง complete) → `GET …/inventory-availability` = 200 `{ available: true }` (**ล้มบน develop** — ได้ `available: false` `FLASH_SOLD_OUT`; ถ้า cap > 1 จะชน unique `(cart_id, campaign_id)` → `INSUFFICIENT_INVENTORY` — builder ใส่ทั้งสองเคส)
+  และ `units_sold`/usage ไม่เปลี่ยนหลังเรียก; `releaseCartReservations(cart_id)` แล้ว cart ของ B (cap เต็มจาก order อื่น) ยังได้ `FLASH_SOLD_OUT` (ด่าน flash ยังทำงานเมื่อไม่มี reservation);
+  (2) unit jest ของ route/ helper ที่ export (เช่น `unavailableCode(error, stage)`): `{ type: "invalid_data" }` จากด่าน flash/promotion → `undefined` (ส่งต่อ), จาก inventory → `INSUFFICIENT_INVENTORY`,
+  `FLASH_SOLD_OUT` จากด่าน flash → `FLASH_SOLD_OUT` (**ล้มบน develop** ข้อแรก); (3) regression: AC-315, AC-318 (ไฟล์เดิม) และ integration modules `preview-reserve.spec.ts` ผ่าน
+- ☑ AC-486 (PAY-N2, กฎข้อ 40) unit Vitest (fake timers — ต่อใน `src/pay-29-session-expired-ui.test.ts` หรือไฟล์ใหม่ `src/pay-n2-promptpay-poll-race.test.tsx`; render `PromptPayPaymentButton` ของจริง):
+  (1) `getPromptPayState` ครั้งแรกค้าง (deferred), ครั้งที่สองได้ `"unauthorized"` → `router.push` 1 ครั้ง; แล้ว resolve ครั้งแรกเป็นสถานะที่ทำให้ `complete` → `placeOrder`/action ของ finish **ไม่ถูกเรียก**
+  และ `router.push` ยัง 1 ครั้ง (**ล้มบน develop**); (2) QR แสดง → session หลุด (`unauthorized`) → เลื่อนเวลาเกิน deadline → `renewPromptPayQr`/action สร้าง session ไม่ถูกเรียก (**ล้มบน develop**);
+  (3) poll ซ้อน (รอบแรกค้างข้ามรอบที่ N) → `checkCartInventory` ถูกเรียกไม่เกิน 1 ครั้งต่อ tick ที่หาร `PROMPTPAY_STOCK_RECHECK_EVERY` ลงตัว;
+  (4) regression: unit `src/pay-38c-promptpay-recheck.test.tsx`, `src/pay-27b-promptpay-guards.test.ts`, `src/pay-29-session-expired-ui.test.ts` เดิม + e2e พร้อมเพย์ทั้งชุด (CI — รายการ PAY-38c regression รอบ 59)
+
+### Non-functional (r65 — spec 06)
+- PAY-N1: +1 query อ่านอย่างเดียวต่อการตรวจ (ใช้ unique index `(cart_id, campaign_id) WHERE deleted_at IS NULL` เดิม — ไม่เพิ่ม migration); cart ที่กำลัง complete ลด query ของ preview ลง
+- PAY-N2: ไม่เพิ่ม request
+
+### Test plan (r65 — spec 06)
+| ระดับ | AC |
+|---|---|
+| integration http (ทีละไฟล์) | AC-485 (1) |
+| unit jest backend | AC-485 (2) |
+| unit Vitest storefront | AC-486 (1)–(3) |
+| regression (CI) | AC-485 (3), AC-486 (4) |
+
+### Tasks (r65 — spec 06)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| PAY-N1 | ☑ (backend) ตรวจก่อนตัดเงิน: ข้ามด่าน flash เมื่อ cart มี reservation อยู่ (กำลัง complete) + map `invalid_data` เฉพาะจาก inventory (กฎข้อ 39) | `apps/backend/src/api/store/carts/[id]/inventory-availability/route.ts`, `apps/backend/src/workflows/hooks/flash-sale-reservation.ts` (`checkFlashSaleForCart`), `integration-tests/http/pay-38-inventory-availability.spec.ts`, unit ใหม่ | ~25 LOC + ~150 test | AC-485 | PR เอกสาร r65 | — |
+| PAY-N2 | ☑ (storefront) poll/นับถอยหลังพร้อมเพย์หยุดเมื่อ session หลุดระหว่าง await + tick จับก่อน await (กฎข้อ 40) | `apps/storefront/src/modules/checkout/components/promptpay-payment/index.tsx`, unit (ไฟล์เดิมหรือใหม่) | ~10 LOC + ~200 test | AC-486 | PR เอกสาร r65 | — (ไม่เปลี่ยน UI ปกติ; regression e2e ใน CI) |
+
+∥ กัน (คนละ app) และ ∥ ทุก task ของ r65 · ทั้งสองอยู่ใน closure ของ `refund_email` (กฎ 33 spec 07) → CI รัน pay-19 ·
+**ชนไฟล์ (PAY-N1)**: `integration-tests/http/pay-38-inventory-availability.spec.ts` ถูกแก้บน `feature/xendit-payout` (`installPlainHttpErrors` ใน `beforeAll` — helper http-error) —
+test ใหม่ของ PAY-N1 อ่าน error ของ axios ได้เฉพาะ `e.response.status`/`e.response.data` (ให้เข้ากับ interceptor หลัง feature merge; ห้ามพึ่ง field อื่นของ error) ตอน merge feature → develop เก็บทั้งสองฝั่ง ·
+PAY-N2: ไม่มี PR/branch อื่นแตะ `promptpay-payment/index.tsx` ณ `f353ac08` ·
+evidence ผล test `docs/evidence/r65/<TASK>-tests.txt`
+
+### Open questions (r65 — spec 06)
+none
+
 ## Open questions
 - ~~Q10~~ **ตัดสินแล้ว (owner 2026-11-21) = อนุมัติ ADR-025 ทางเลือก 2** → PAY-9 เริ่มได้หลัง GB-20; คำถามเดิม (รอบ 40): อนุมัติ ADR-025 (reset payment collection ของ cart ที่ถูกคืนเงิน)
   หรือให้ storefront สร้าง cart ใหม่ (ไม่ครอบ client อื่น)

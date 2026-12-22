@@ -126,7 +126,11 @@ export async function placeCapturedOrder(
     provider_id: "pp_system_default",
   })
   const done = await call(request, store, `/store/carts/${cart.id}/complete`, {})
-  expect(done.type, JSON.stringify(done)).toBe("order")
+  // OPS-N3 (spec 07 กฎข้อ 34c): `done` = cart/order ทั้งก้อน (มีอีเมลลูกค้า) — ข้อความ expect ใส่ได้แค่ type + error.message
+  expect(
+    done.type,
+    done.type === "order" ? "complete cart" : `complete cart: ${done.type}${done.error?.message ? ` ${done.error.message}` : ""}`
+  ).toBe("order")
   const orderId: string = done.order.id
 
   const { order } = await call(request, admin, `/admin/orders/${orderId}?fields=*payment_collections.payments`)

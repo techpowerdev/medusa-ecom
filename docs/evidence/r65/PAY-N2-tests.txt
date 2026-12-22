@@ -1,0 +1,96 @@
+# PAY-N2 (spec 06 กฎข้อ 40, AC-486) — unit Vitest storefront
+# base origin/develop 3689c168 · red บน develop: (1) placeOrder ถูกเรียก/ข้อความ fail หลัง session หลุด, (2) renewPromptPaySession ถูกเรียกหลัง session หลุด, (3) checkCartInventory 3 ครั้ง (คาด 2)
+# $ npx vitest run src/pay-n2-promptpay-poll-race.test.tsx src/pay-38c-promptpay-recheck.test.tsx src/pay-27b-promptpay-guards.test.ts src/pay-29-session-expired-ui.test.ts
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ค่าคงที่: ทุก 5 tick (15 วินาที), ล้มติดกัน 3 ครั้ง
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ถึงรอบตรวจที่ tick 5, 10, 15 เท่านั้น
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ QR ไม่แสดง
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ poll ได้ complete
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ poll ได้ refunded
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ poll ได้ fail
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ completeFallback
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ finishing
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ awaitingOrder
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ sessionLost
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ submitting
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ renew ของ PAY-27
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ไม่ถึงรอบเมื่อ มีการตรวจค้างอยู่
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > PI succeeded → await-order
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > PI processing → await-order
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > PI requires_action → check
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > PI requires_payment_method → check
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > PI undefined → check
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ผลตรวจ {"kind":"available"} (ล้มก่อนหน้า 2 ครั้ง) → {"kind":"none","failures":0}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ผลตรวจ {"kind":"unauthorized"} (ล้มก่อนหน้า 1 ครั้ง) → {"kind":"login","failures":1}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ผลตรวจ {"kind":"blocked","code":"INSUFFICIENT_INVENTORY"} (ล้มก่อนหน้า 2 ครั้ง) → {"kind":"cancel","reason":"INSUFFICIENT_INVENTORY","failures":0}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ผลตรวจ {"kind":"blocked","code":"FLASH_SOLD_OUT"} (ล้มก่อนหน้า 0 ครั้ง) → {"kind":"cancel","reason":"FLASH_SOLD_OUT","failures":0}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ผลตรวจ {"kind":"failed"} (ล้มก่อนหน้า 0 ครั้ง) → {"kind":"keep","failures":1}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ผลตรวจ {"kind":"failed"} (ล้มก่อนหน้า 1 ครั้ง) → {"kind":"keep","failures":2}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ผลตรวจ {"kind":"failed"} (ล้มก่อนหน้า 2 ครั้ง) → {"kind":"cancel","reason":"failed","failures":0}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ INSUFFICIENT_INVENTORY + ยกเลิก renewed + PI หลังล้ม undefined → {"kind":"message","text":"สินค้าบางรายการในตะกร้ามีไม่พอแล้ว ระบบยกเลิกคิวอาร์โค้ดนี้และยังไม่ได้ตัดเงิน กรุณาแก้ไขตะกร้าแล้วชำระเงินใหม่"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ INSUFFICIENT_INVENTORY + ยกเลิก already-paid + PI หลังล้ม undefined → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ INSUFFICIENT_INVENTORY + ยกเลิก error + PI หลังล้ม succeeded → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ INSUFFICIENT_INVENTORY + ยกเลิก error + PI หลังล้ม processing → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ INSUFFICIENT_INVENTORY + ยกเลิก error + PI หลังล้ม requires_action → {"kind":"message","text":"สินค้าบางรายการในตะกร้ามีไม่พอแล้ว ระบบยังไม่ได้ตัดเงิน กรุณาแก้ไขตะกร้าแล้วชำระเงินใหม่"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ INSUFFICIENT_INVENTORY + ยกเลิก error + PI หลังล้ม undefined → {"kind":"message","text":"สินค้าบางรายการในตะกร้ามีไม่พอแล้ว ระบบยังไม่ได้ตัดเงิน กรุณาแก้ไขตะกร้าแล้วชำระเงินใหม่"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ failed + ยกเลิก renewed + PI หลังล้ม undefined → {"kind":"message","text":"ตรวจสอบสินค้าคงเหลือไม่สำเร็จ ระบบยกเลิกคิวอาร์โค้ดนี้และยังไม่ได้ตัดเงิน กรุณาลองใหม่อีกครั้ง"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ failed + ยกเลิก already-paid + PI หลังล้ม undefined → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ failed + ยกเลิก error + PI หลังล้ม succeeded → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ failed + ยกเลิก error + PI หลังล้ม requires_action → {"kind":"message","text":"ตรวจสอบสินค้าคงเหลือไม่สำเร็จ ระบบยังไม่ได้ตัดเงิน กรุณาลองใหม่อีกครั้ง"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ failed + ยกเลิก error + PI หลังล้ม undefined → {"kind":"message","text":"ตรวจสอบสินค้าคงเหลือไม่สำเร็จ ระบบยังไม่ได้ตัดเงิน กรุณาลองใหม่อีกครั้ง"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_SOLD_OUT + ยกเลิก renewed + PI หลังล้ม undefined → {"kind":"recalculate","code":"FLASH_SOLD_OUT"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_SOLD_OUT + ยกเลิก already-paid + PI หลังล้ม undefined → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_SOLD_OUT + ยกเลิก error + PI หลังล้ม succeeded → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_SOLD_OUT + ยกเลิก error + PI หลังล้ม requires_action → {"kind":"recalculate","code":"FLASH_SOLD_OUT"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_SOLD_OUT + ยกเลิก error + PI หลังล้ม undefined → {"kind":"recalculate","code":"FLASH_SOLD_OUT"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_LIMIT_EXCEEDED + ยกเลิก renewed + PI หลังล้ม undefined → {"kind":"recalculate","code":"FLASH_LIMIT_EXCEEDED"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_LIMIT_EXCEEDED + ยกเลิก already-paid + PI หลังล้ม undefined → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_LIMIT_EXCEEDED + ยกเลิก error + PI หลังล้ม succeeded → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_LIMIT_EXCEEDED + ยกเลิก error + PI หลังล้ม requires_action → {"kind":"recalculate","code":"FLASH_LIMIT_EXCEEDED"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ FLASH_LIMIT_EXCEEDED + ยกเลิก error + PI หลังล้ม undefined → {"kind":"recalculate","code":"FLASH_LIMIT_EXCEEDED"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ PROMOTION_ENDED + ยกเลิก renewed + PI หลังล้ม undefined → {"kind":"recalculate","code":"PROMOTION_ENDED"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ PROMOTION_ENDED + ยกเลิก already-paid + PI หลังล้ม undefined → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ PROMOTION_ENDED + ยกเลิก error + PI หลังล้ม succeeded → {"kind":"await-order"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ PROMOTION_ENDED + ยกเลิก error + PI หลังล้ม requires_action → {"kind":"recalculate","code":"PROMOTION_ENDED"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > เหตุ PROMOTION_ENDED + ยกเลิก error + PI หลังล้ม undefined → {"kind":"recalculate","code":"PROMOTION_ENDED"}
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (1): ฟังก์ชัน pure ของกฎข้อ 38i(7) > ข้อความใหม่เป็นไทยและต่างจากข้อความก่อนเปิด QR
+ ✓ src/pay-27b-promptpay-guards.test.ts > PAY-27b review #657: PromptPayPaymentButton > QR แสดงอยู่แล้ว session หายขณะยังไม่พร้อม (notReady) → ซ่อน QR เดิม ไม่ตรวจ PI/ไม่สร้าง session ใหม่
+ ✓ src/pay-27b-promptpay-guards.test.ts > PAY-27b review #657: PromptPayPaymentButton > renew แล้ว session ใหม่มาถึงขณะยังไม่พร้อม (notReady) → ไม่เปิด QR อัตโนมัติ
+ ✓ src/pay-27b-promptpay-guards.test.ts > PAY-27b review #657: PromptPayPaymentButton > renew ของ expire() ล้มแล้ว session หาย → notice เลือกวิธีใหม่ คู่กับข้อความ error (ไม่หาย)
+ ✓ src/pay-27b-promptpay-guards.test.ts > PAY-27b review #657: PromptPayPaymentButton > unmount ระหว่าง showQr ที่รอ syncAffiliateBefore → ไม่เรียก openQr (ไม่ confirm PI) — กฎข้อ 29g
+ ✓ src/pay-29-session-expired-ui.test.ts > usePlaceOrder: unauthorized (กฎข้อ 31b) > ไม่จ่าย (manual) + expired → return_to ขั้น review + notice=session_expired
+ ✓ src/pay-29-session-expired-ui.test.ts > usePlaceOrder: unauthorized (กฎข้อ 31b) > จ่ายแล้ว (บัตร) + expired → payment_received ตัวเดียว
+ ✓ src/pay-29-session-expired-ui.test.ts > usePlaceOrder: unauthorized (กฎข้อ 31b) > ไม่จ่าย + 403 → path เดิม ไม่มี notice
+ ✓ src/pay-29-session-expired-ui.test.ts > usePlaceOrder: unauthorized (กฎข้อ 31b) > จ่ายแล้ว + 403 → payment_received เดิม
+ ✓ src/pay-29-session-expired-ui.test.ts > PromptPayCheckout: session หมดระหว่างรอ (กฎข้อ 31c/d) > poll ได้ unauthorized + PI succeeded → payment_received 1 ครั้ง และหยุด poll
+ ✓ src/pay-29-session-expired-ui.test.ts > PromptPayCheckout: session หมดระหว่างรอ (กฎข้อ 31c/d) > poll ได้ unauthorized + PI processing → payment_received
+ ✓ src/pay-29-session-expired-ui.test.ts > PromptPayCheckout: session หมดระหว่างรอ (กฎข้อ 31c/d) > poll ได้ unauthorized + PI requires_action (ยังไม่จ่าย) → session_expired + return_to ขั้น review
+ ✓ src/pay-29-session-expired-ui.test.ts > PromptPayCheckout: session หมดระหว่างรอ (กฎข้อ 31c/d) > poll ได้ unauthorized + อ่าน PI ไม่ได้ → session_expired
+ ✓ src/pay-29-session-expired-ui.test.ts > PromptPayCheckout: session หมดระหว่างรอ (กฎข้อ 31c/d) > poll pending ตามปกติ → ไม่ตรวจ PI ไม่ push (ไม่มี request เพิ่ม)
+ ✓ src/pay-29-session-expired-ui.test.ts > PromptPayCheckout: session หมดระหว่างรอ (กฎข้อ 31c/d) > finish() ได้ unauthorized (session authorized แล้ว) → payment_received
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) poll รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder, push ยัง 1
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น refunded หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh)
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh)
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) QR แสดง → session หลุด → เลยกำหนดเวลา QR: ไม่ expire()/ไม่สร้าง session ใหม่
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) ควบคุม: session ไม่หลุด → เลยกำหนดเวลา QR แล้ว renew 1 ครั้ง (พฤติกรรมเดิม)
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (3) poll รอบแรกค้างข้ามรอบที่ N แล้วกลับมา → ตรวจสต็อกไม่เกิน 1 ครั้งต่อ tick ที่หาร N ลงตัว
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (a) 14 วินาที → ตรวจ 1 ครั้ง (ของ showQr); 15 วินาที → 2; 45 วินาที → 4
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (b) INSUFFICIENT_INVENTORY + renew สำเร็จ → QR หาย, renew 1, ข้อความยกเลิก QR; session ใหม่ไม่เปิด QR เอง; กดใหม่ → showQr ตรวจใหม่
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (c) อ่าน PI ก่อนตรวจ; PI succeeded/processing → ไม่ตรวจ ไม่ยกเลิก ไปรอ order
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (d) blocked + renew 409 PAYMENT_ALREADY_COMPLETED → รอ order ไม่มีข้อความสต็อก
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (d) renew error + PI อ่านซ้ำ succeeded → รอ order; PI requires_action → QR หาย + STOCK_CHECK_INSUFFICIENT_MESSAGE
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (e) FLASH_SOLD_OUT → renew 1 ครั้งแล้ว onRecalculate(code) 1 ครั้ง, QR หาย
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (e) FLASH_LIMIT_EXCEEDED → renew 1 ครั้งแล้ว onRecalculate(code) 1 ครั้ง, QR หาย
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (e) PROMOTION_ENDED → renew 1 ครั้งแล้ว onRecalculate(code) 1 ครั้ง, QR หาย
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (f) unauthorized → router.push ไป login ของกฎข้อ 31d, ไม่ยกเลิก
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (g) ตรวจค้างจนนับถอยหลังถึง 0 → expire() renew 1 ครั้ง; ผล blocked มาทีหลังถูกทิ้ง
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (g) single-flight: ตรวจค้างข้ามรอบ → ไม่ตรวจซ้อน
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (h) failed 2 ครั้งติด → QR อยู่ renew 0; ครั้งที่ 3 → renew 1 + STOCK_CHECK_QR_FAILED_MESSAGE
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (h) failed, available, failed, failed → renew 0 (server action reject = failed)
+ ✓ src/pay-38c-promptpay-recheck.test.tsx > AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว่างแสดง QR > (i) tick ที่ poll ได้ paid → ไม่ตรวจซ้ำใน tick นั้น
+ Test Files  4 passed (4)
+      Tests  86 passed (86)
+# $ npx vitest run (storefront ทั้งชุด)
+ Test Files  231 passed (231)
+      Tests  3259 passed (3259)
+# pnpm lint (0 errors) && pnpm typecheck: ผ่าน
+# e2e พร้อมเพย์ (Stripe test mode) — regression ใน CI (AC-486 (4))

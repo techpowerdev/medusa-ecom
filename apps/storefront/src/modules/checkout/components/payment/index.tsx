@@ -21,6 +21,7 @@ import PaymentContainer, {
   StripePaymentContainer,
 } from "@modules/checkout/components/payment-container"
 import { PaymentChoiceContext } from "@modules/checkout/components/payment-wrapper/payment-choice"
+import AccountLink from "@modules/common/components/account-link"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
 import { CircleCheck, CreditCard } from "lucide-react"
@@ -37,16 +38,25 @@ const SESSION_RESET = "กรุณาเลือกวิธีชำระเ
 // CORE-96 (กฎข้อ 152a–b): กล่อง "วิธีชำระเงิน" ของสรุปและทางบัตรของขวัญ — < 640px เต็มความกว้าง, ≥ 640px กว้างตามข้อความ
 const SUMMARY_METHOD_COLUMN = "flex flex-col w-full sm:w-auto"
 
-/** CORE-4i-b (กฎข้อ 72): สร้าง session แล้วคืนข้อความไทยเมื่อล้ม (`unauthorized` → SIGN_IN_AGAIN_MESSAGE), สำเร็จ → null */
+/** CORE-N4 (กฎข้อ 185): error ของขั้นนี้ — `signIn` = ผลเป็น `unauthorized` → ลิงก์ "เข้าสู่ระบบ" ใต้ข้อความ */
+type SessionError = { message: string; signIn: boolean }
+
+/**
+ * CORE-4i-b (กฎข้อ 72): สร้าง session แล้วคืนข้อความไทยเมื่อล้ม (`unauthorized` → SIGN_IN_AGAIN_MESSAGE), สำเร็จ → null
+ * CORE-N4 (กฎข้อ 185c): ธง `signIn` ตัดสินจาก code ไม่เทียบข้อความ
+ */
 export const paymentSessionError = async (
   cart: HttpTypes.StoreCart,
   providerId: string
-): Promise<string | null> => {
+): Promise<SessionError | null> => {
   const result = await settleAction(
     initiatePaymentSession(cart, { provider_id: providerId })
   )
   return "error" in result
-    ? actionErrorMessage(result.error, SESSION_FAILED)
+    ? {
+        message: actionErrorMessage(result.error, SESSION_FAILED),
+        signIn: result.error === "unauthorized",
+      }
     : null
 }
 
@@ -65,7 +75,13 @@ const Payment = ({
     cart.payment_collection?.payment_sessions?.find(sessionUnpaidUsable)
 
   const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setErrorState] = useState<SessionError | null>(null)
+  // ข้อความ error จากทางอื่น (ช่องบัตร, ส่งขั้นนี้) ไม่มีลิงก์ login
+  const setError = useCallback(
+    (message: string | null) =>
+      setErrorState(message ? { message, signIn: false } : null),
+    []
+  )
   const [paymentComplete, setPaymentComplete] = useState(false)
   // CORE-112 (กฎข้อ 173b): session บัตรใหม่ (secret ใหม่) ทำให้ Elements mount ขั้นนี้ใหม่ — ถ้าเริ่มจาก activeSession อย่างเดียว
   // ตัวเลือกที่ลูกค้าเปลี่ยนหลังเลิกรอ refresh จะเด้งกลับวิธีเดิม จึงเริ่มจากวิธีที่ลูกค้าเลือกล่าสุดเมื่อมี session (ไม่มี session = เดิม)
@@ -156,7 +172,10 @@ const Payment = ({
       await paidOrder.start()
       setAwaitingPaidOrder(false)
     } else if (result.error === "unauthorized") {
-      setError(actionErrorMessage(result.error, SESSION_FAILED))
+      setErrorState({
+        message: actionErrorMessage(result.error, SESSION_FAILED),
+        signIn: true,
+      })
     } else {
       setSessionReset(stale)
     }
@@ -205,7 +224,7 @@ const Payment = ({
       setIsLoading(true)
       const failure = await paymentSessionError(cart, method)
       if (failure) {
-        setError(failure)
+        setErrorState(failure)
       } else {
         awaitingSince.current = Date.now()
         setAwaitingSessionFor(method)
@@ -257,7 +276,7 @@ const Payment = ({
         const failure = await paymentSessionError(cart, selectedPaymentMethod)
         if (failure) {
           if (choice?.getContinue() === pending) choice.setContinue(null)
-          return setError(failure)
+          return setErrorState(failure)
         }
         // CORE-19f (กฎข้อ 75 b): cart ใน props ยังไม่มี session นี้ → ไปขั้น review ตอนนี้ส่วนการชำระเงินจะว่าง
         // จึงล็อกรอ session อีกรอบ (refresh/timeout ของกฎข้อ 71) แล้วไปขั้น review เมื่อ cart มี session
@@ -439,9 +458,18 @@ const Payment = ({
           )}
 
           <ErrorMessage
-            error={error}
+            error={error?.message}
             data-testid="payment-method-error-message"
           />
+          {/* CORE-N4 (กฎข้อ 185): 401 → ลิงก์ login ที่กลับหน้าเดิม (AccountLink ของ CORE-103) ใต้ข้อความ */}
+          {error?.signIn && (
+            <AccountLink
+              data-testid="sign-in-again-link"
+              className="mt-2 block w-fit text-sm underline"
+            >
+              เข้าสู่ระบบ
+            </AccountLink>
+          )}
           <ErrorMessage
             error={
               sessionPendingError

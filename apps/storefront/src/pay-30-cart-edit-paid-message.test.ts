@@ -200,13 +200,13 @@ describe("ข้อความที่ UI แสดง = CART_EDIT_PAID_MESSAG
     const { changeLineQuantity, UPDATE_QUANTITY_FAILED } = await import("@modules/cart/components/item")
     expect(UPDATE_QUANTITY_FAILED).toBe(UPDATE_FAILED)
     respond(PAID)
-    const message = await changeLineQuantity("line_1", 3)
-    expect(message).toBe(CART_EDIT_PAID_MESSAGE)
-    expect(message).not.toBe(UPDATE_QUANTITY_FAILED)
+    const result = await changeLineQuantity("line_1", 3)
+    expect(result).toEqual({ message: CART_EDIT_PAID_MESSAGE, signIn: false })
+    expect(result?.message).not.toBe(UPDATE_QUANTITY_FAILED)
     respond(failures[0][1])
-    await expect(changeLineQuantity("line_1", 3)).resolves.toBe(SIGN_IN_AGAIN_MESSAGE)
+    await expect(changeLineQuantity("line_1", 3)).resolves.toEqual({ message: SIGN_IN_AGAIN_MESSAGE, signIn: true })
     respond(failures[2][1])
-    await expect(changeLineQuantity("line_1", 3)).resolves.toBe(UPDATE_QUANTITY_FAILED)
+    await expect(changeLineQuantity("line_1", 3)).resolves.toEqual({ message: UPDATE_QUANTITY_FAILED, signIn: false })
   })
 
   const removeError = async (res: () => Response) => {

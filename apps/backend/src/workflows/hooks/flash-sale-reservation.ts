@@ -140,13 +140,22 @@ export async function reserveFlashSaleForCart(
  * PAY-38a2 (spec 06 กฎข้อ 38a2, ADR-047 F1): ตรวจ cap/สิทธิ์ต่อคนแบบ dry-run — throw FLASH_SOLD_OUT/FLASH_LIMIT_EXCEEDED เหมือนตอน complete
  * ไม่ถือ lock ของ `flashSaleLockKey` (ไม่มีอะไรถูกบันทึก — transaction ของ preview rollback เสมอ)
  * เรียกจาก route เท่านั้น ห้ามเรียกใน workflow/step (preview เปิด transaction ใหม่ของตัวเอง)
+ * PAY-N1 (spec 06 กฎข้อ 39a): cart ที่มี reservation อยู่ (`released_at` null) = กำลัง complete → ข้าม (ทาง complete ตัดสินเอง)
+ * — preview จะนับ usage/units_sold ซ้ำกับที่จองแล้ว หรือชน unique `(cart_id, campaign_id)`
  */
 export async function checkFlashSaleForCart(container: MedusaContainer, cart: FlashSaleCartLike): Promise<void> {
+  const flashSale: FlashSaleModuleService = container.resolve(FLASH_SALE_MODULE)
+  const reserved = await flashSale.listFlashSaleReservations(
+    { cart_id: cart.id, released_at: null },
+    { select: ["id"], take: 1 }
+  )
+  if (reserved.length) {
+    return
+  }
   const found = await flashCampaignsForCart(container, cart)
   if (!found) {
     return
   }
-  const flashSale: FlashSaleModuleService = container.resolve(FLASH_SALE_MODULE)
   await flashSale.previewReserveForCart({ cart_id: cart.id, ...found })
 }
 
