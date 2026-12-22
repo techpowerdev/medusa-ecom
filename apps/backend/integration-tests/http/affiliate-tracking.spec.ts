@@ -141,12 +141,13 @@ medusaIntegrationTestRunner({
         const owner = await registerCustomer(api, pk, "af2-owner@example.com", "af2-owner-password")
         const other = await registerCustomer(api, pk, "af2-other@example.com", "af2-other-password")
         const ownerConfig = storeHeadersFor(pk, owner.token)
-        const { data } = await api.post("/store/carts", { region_id: regionId }, ownerConfig)
+        const created = await raw(api.post("/store/carts", { region_id: regionId }, ownerConfig))
+        expect(created.status).toBeGreaterThanOrEqual(200)
+        expect(created.status).toBeLessThan(300)
+        const data = created.data
 
-        const updated = await api.post(
-          `/store/carts/${data.cart.id}`,
-          { metadata: { affiliate_token: token } },
-          ownerConfig
+        const updated = await raw(
+          api.post(`/store/carts/${data.cart.id}`, { metadata: { affiliate_token: token } }, ownerConfig)
         )
         expect(updated.status).toBe(200)
         expect(updated.data.cart.metadata).toEqual(expect.objectContaining({ affiliate_token: token }))

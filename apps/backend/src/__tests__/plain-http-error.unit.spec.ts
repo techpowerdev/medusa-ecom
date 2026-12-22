@@ -160,3 +160,17 @@ describe("integration-tests/http ความครบของ helper (AC-465 s
     expect(file!.src).toMatch(/\.response\??\.headers\b/)
   })
 })
+
+// XP-N35 (spec 12 AC-476): affiliate-tracking ยังไม่ติดตั้ง helper (อยู่ใน NOT_INSTALLED) → ทุกการเรียก api ต้องผ่าน wrapper `raw(...)` ของไฟล์
+// (error ของ axios ไม่หลุดออกจาก test) — นับแบบข้ามบรรทัด (`raw(\n  api.post(`)
+describe("affiliate-tracking.spec.ts ห่อทุก api call ด้วย raw (AC-476 static)", () => {
+  const tracking = specFiles.find(({ name }) => name === "affiliate-tracking.spec.ts")
+
+  it("จำนวน api.<method>( = จำนวนที่อยู่ใน raw( และ ≥ 5", () => {
+    expect(tracking).toBeDefined()
+    const calls = tracking!.src.match(/\bapi\s*\.(get|post|put|patch|delete)\(/g) ?? []
+    const wrapped = tracking!.src.match(/raw\(\s*api\.(get|post|put|patch|delete)\(/g) ?? []
+    expect(calls.length).toBeGreaterThanOrEqual(5)
+    expect(wrapped).toHaveLength(calls.length)
+  })
+})
