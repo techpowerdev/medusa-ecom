@@ -42,12 +42,19 @@ const isUpdateBody = (quantity: number) => (body: string) => {
   }
 }
 
+/**
+ * เปิด `url` ด้วย customer ใหม่ที่มี cart พร้อมจ่าย แล้วรอ `ready` (data-testid) hydrate ก่อนคืน — ผู้เรียกเปลี่ยน JWT ต่อจากนี้
+ * CORE-N8: ไม่ใช้ `networkidle` — หน้า checkout โหลด Stripe.js (`loadStripe` ของ PaymentWrapper เมื่อมี NEXT_PUBLIC_STRIPE_KEY แบบ CI)
+ * ซึ่งยิง request ไป js.stripe.com / m.stripe.network / m.stripe.com / r.stripe.com เอง ถ้าตัวใดค้าง networkidle ไม่มาจนหมดเวลา
+ * ของ test (CI #1002 shard 3/6) — หน้า /cart ไม่มี Stripe จึงไม่เคยเจอ
+ */
 async function customerOnPage(
   page: Page,
   context: BrowserContext,
   request: APIRequestContext,
   baseURL: string,
-  url: string
+  url: string,
+  ready: string
 ) {
   const pk = await publishableKey(request, await adminHeaders(request))
   const customer = await createCustomer(request, pk)
@@ -61,11 +68,24 @@ async function customerOnPage(
   expect(me.status(), "บันทึก active_cart_id").toBe(200)
   await signInAs(context, baseURL, customer)
   await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL }])
-  await page.goto(url)
   // prefetch ของลิงก์ (GET + `next-router-prefetch`) ที่วิ่งหลังเปลี่ยน JWT ทำให้ middleware ล้าง cookie cart ตาม AC-43 (แบบ core-14g)
-  await page.waitForLoadState("networkidle")
+  // → ตัด prefetch ตั้งแต่ก่อนเปิดหน้า (เดิมรอ networkidle แล้วค่อยตัด ซึ่งยังมีช่องให้ prefetch ที่เริ่มช้าหลุดได้ — CORE-101)
+  // request อื่น (action, RSC GET ที่ app ยิงเอง) ยังถึง middleware ตามเดิม; signInAgain ถอด route ก่อนกดลิงก์
   await page.route("**/*", abortPrefetch)
+  // ไม่รอ `load` (รวม script/iframe ของ Stripe) — ความพร้อมของหน้าพิสูจน์ด้วย element ที่ hydrate แล้วด้านล่าง
+  await page.goto(url, { waitUntil: "domcontentloaded" })
+  await expectHydrated(page.getByTestId(ready).first())
   return customer
+}
+
+/** element มี fiber ของ React แล้ว (hydrate เสร็จ — แบบ line-6c) — คลิกหลังจากนี้ถึง handler ของ client component */
+async function expectHydrated(element: Locator) {
+  await expect
+    .poll(() => element.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactFiber")), undefined, { timeout: 1_000 }), {
+      message: "element hydrate แล้ว",
+      timeout: 30_000,
+    })
+    .toBe(true)
 }
 
 const abortPrefetch = (route: Route) =>
@@ -113,7 +133,7 @@ test("AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนว�
   evidence,
 }) => {
   test.setTimeout(120_000)
-  const customer = await customerOnPage(page, context, request, baseURL!, `/${CC}/cart`)
+  const customer = await customerOnPage(page, context, request, baseURL!, `/${CC}/cart`, "product-row")
   const row = page.getByTestId("product-row")
   await expect(row).toHaveCount(1)
   await staleSession(context, baseURL!, customer)
@@ -149,7 +169,7 @@ test("AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล�
   evidence,
 }) => {
   test.setTimeout(120_000)
-  const customer = await customerOnPage(page, context, request, baseURL!, `/${CC}/checkout?step=payment`)
+  const customer = await customerOnPage(page, context, request, baseURL!, `/${CC}/checkout?step=payment`, `payment-option-${MANUAL}`)
   await page.getByTestId(`payment-option-${MANUAL}`).click()
   await expect(page.getByTestId("submit-payment-button")).toBeEnabled()
   await staleSession(context, baseURL!, customer)
@@ -183,7 +203,7 @@ test("AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว a
   step,
 }) => {
   test.setTimeout(120_000)
-  await customerOnPage(page, context, request, baseURL!, `/${CC}/cart`)
+  await customerOnPage(page, context, request, baseURL!, `/${CC}/cart`, "product-row")
   const row = page.getByTestId("product-row")
   await expect(row).toHaveCount(1)
   await page.route("**/*", (route) =>
