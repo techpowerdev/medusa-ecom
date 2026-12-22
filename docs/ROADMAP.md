@@ -141,7 +141,7 @@ follow-up r64 (owner 2026-12-22 "ทำงานเล็กที่เหล�
 | XP-N29 | `streamWhtExport` คืน void + test `page()` reject — AC-458 (r63) | — ∥ (merge ก่อนเริ่ม XP-N24) | — | ☑ |
 | KYC-N4 | `production.md` go-live ข้อ 21: `magick … -depth 8` — AC-453 (r63) | — ∥ (`production.md` ร่วมกับ KYC-N2) | — | ☑ |
 | LINE-N12 | กู้สมัคร LINE (25b) แล้วอัปเอกสารที่เลือกไว้ต่อ — spec 11 กฎ 27, AC-459 (r63) | Q-R63-1 = ก (owner 2026-12-22) ∥ | ✓ | ☑ |
-| XP-N30 | portal payouts ไม่ล้นที่ 320: U+00A0 แทน nowrap + e2e 320 — AC-460 (r64) | — ∥ | ✓ | ☐ |
+| XP-N30 | portal payouts ไม่ล้นที่ 320: U+00A0 แทน nowrap + e2e 320 — AC-460 (r64) | — ∥ | ✓ | ☑ |
 | XP-N31 | EXPLAIN ของ AC-454 ใช้ filter/order ของ route + ค่าคงที่ชื่อ log — AC-461–462 (r64) | — ∥ (merge ก่อนเริ่ม XP-N24) | — | ☑ |
 | XP-N32a | ติดตั้ง helper error axios กลุ่ม affiliate/xendit 23 ไฟล์ + static ทุกไฟล์ — AC-463 (r64) | — ∥ N32b | — | ☑ |
 | XP-N32b | ติดตั้ง helper กลุ่ม evoucher/flash/fs/group-buy 35 ไฟล์ — AC-464 (r64) | — ∥ N32a | — | ☑ |

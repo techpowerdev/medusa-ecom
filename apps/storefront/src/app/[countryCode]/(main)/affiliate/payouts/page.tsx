@@ -68,22 +68,28 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                   {convertToLocale({ amount: p.amount, currency_code: p.currency })}
                   {/* XP-N20 (spec 12 กฎ 43f): ภาษีหัก ณ ที่จ่ายเมื่อมี snapshot (xendit และ manual ตั้งแต่ XP-N19) — ยอด − ภาษี − ค่าธรรมเนียม = เข้าบัญชี (ค่าจาก API)
                       manual ไม่มีค่าธรรมเนียม; แถวก่อน XP-N19 ไม่มีภาษี (manual ไม่มีบรรทัดย่อยแบบเดิม)
-                      XP-N26 (AC-455): ป้ายกับยอดแต่ละคู่ไม่แยกบรรทัด (nowrap ต่อคู่ — ตัดบรรทัดได้เฉพาะที่ " · ") */}
+                      XP-N26 (AC-455) + XP-N30 (AC-460): ป้ายกับยอดแต่ละคู่ไม่แยกบรรทัด — U+00A0 ผูกคำสุดท้ายของป้ายกับยอด
+                      (ไม่ใช้ nowrap ทั้งคู่: ที่ 320 ยอดหลักแสนทำตารางล้น 13px; ป้ายยาวตัดบรรทัดภายในป้ายได้) — ป้ายกับ U+00A0 ต้องเป็น string เดียว
+                      (text node เดียวหน้า span ของยอด — e2e วัด rect ของ text node นี้); qa #964 D1: U+2060 (WORD JOINER) ภายในคำประสม
+                      กัน Chromium ตัด "ที่ / จ่าย", "ค่า / ธรรมเนียม", "เข้า / บัญชี" เมื่อไม่มี nowrap (แบบ AC-415 "ตรวจสอบ") — ยอดไม่มี U+2060 */}
                   {(p.method === "xendit" || p.wht_amount != null) && (
                     <span className="block text-xs text-muted-foreground">
                       {[
                         p.wht_amount != null && (
-                          <span key="wht" className="whitespace-nowrap">
-                            ภาษีหัก ณ ที่จ่าย <span data-testid="affiliate-payout-wht">{formatMoney(p.wht_amount, p.currency)}</span>
+                          <span key="wht">
+                            {"ภาษี\u2060หัก ณ ที่\u2060จ่าย\u00A0"}
+                            <span data-testid="affiliate-payout-wht">{formatMoney(p.wht_amount, p.currency)}</span>
                           </span>
                         ),
                         p.method === "xendit" && (
-                          <span key="fee" className="whitespace-nowrap">
-                            ค่าธรรมเนียม <span data-testid="affiliate-payout-fee">{formatMoney(p.fee, p.currency)}</span>
+                          <span key="fee">
+                            {"ค่า\u2060ธรรม\u2060เนียม\u00A0"}
+                            <span data-testid="affiliate-payout-fee">{formatMoney(p.fee, p.currency)}</span>
                           </span>
                         ),
-                        <span key="net" className="whitespace-nowrap">
-                          เข้าบัญชี <span data-testid="affiliate-payout-net">{formatMoney(p.net_amount, p.currency)}</span>
+                        <span key="net">
+                          {"เข้า\u2060บัญชี\u00A0"}
+                          <span data-testid="affiliate-payout-net">{formatMoney(p.net_amount, p.currency)}</span>
                         </span>,
                       ]
                         .filter(Boolean)

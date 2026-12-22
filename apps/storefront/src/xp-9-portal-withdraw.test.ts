@@ -175,7 +175,8 @@ describe("หน้า Payouts (review #857 nit)", () => {
       expect(value(row, "affiliate-payout-wht")).toBe(baht(wht))
       expect(value(row, "affiliate-payout-fee")).toBe(baht(fee))
       expect(value(row, "affiliate-payout-net")).toBe(baht(amount - wht - fee))
-      expect(row.textContent).toContain("ภาษีหัก ณ ที่จ่าย")
+      // XP-N30 (qa #964 D1): ป้ายมี U+2060 (WORD JOINER) ภายในคำประสม — เทียบหลังตัดทิ้ง
+      expect(row.textContent?.replaceAll("\u2060", "")).toContain("ภาษีหัก ณ ที่จ่าย")
     })
 
     it("manual ฿1,000 ภาษี ฿30 → แถวมีภาษี + เข้าบัญชี ฿970 ไม่มีค่าธรรมเนียม", async () => {
