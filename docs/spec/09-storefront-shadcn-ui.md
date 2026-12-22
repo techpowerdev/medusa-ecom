@@ -1904,7 +1904,7 @@ none
      เป็นทุกไฟล์ `.ts`/`.tsx` ใต้ `src/` (ยกเว้นไม่มี)
 
 ### Acceptance criteria (r66 — spec 09)
-- AC-497 (SFUI-N3, กฎ 117) static ใน `e2e/sfui-n2-dead-code.unit.spec.ts` (เพิ่ม test): อ่านทุก `src/**/*.{ts,tsx}` → ไม่มีบรรทัดที่ตรง `/\b(ideal|bancontact)\b/i`
+- AC-497 (SFUI-N3, กฎ 117) ☑ static ใน `e2e/sfui-n2-dead-code.unit.spec.ts` (เพิ่ม test): อ่านทุก `src/**/*.{ts,tsx}` → ไม่มีบรรทัดที่ตรง `/\b(ideal|bancontact)\b/i`
   (**ล้มบน develop** ที่ `user-messages-thai.test.ts:24`, `lib/data/cookies.ts:74`) + self-check: fixture string `"// (iDEAL, Bancontact)"` ถูกจับ, `"ideally"` ไม่ถูกจับ;
   unit Vitest `src/user-messages-thai.test.ts` ผ่านด้วย `BRANDS = ["PayPal"]`; test เดิมของ AC-490 ผ่าน
 
@@ -1914,7 +1914,7 @@ static (`test:e2e:unit`) + unit Vitest: AC-497
 ### Tasks (r66 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N3 | ลบคำ iDeal/Bancontact ที่ค้างใน test/comment + guard ทั้ง `src/` (กฎ 117) | `src/user-messages-thai.test.ts`, `src/lib/data/cookies.ts` (comment), `e2e/sfui-n2-dead-code.unit.spec.ts` | ~5 + ~20 test | AC-497 | PR เอกสาร r66 | — |
+| SFUI-N3 | ☑ ลบคำ iDeal/Bancontact ที่ค้างใน test/comment + guard ทั้ง `src/` (กฎ 117) | `src/user-messages-thai.test.ts`, `src/lib/data/cookies.ts` (comment), `e2e/sfui-n2-dead-code.unit.spec.ts` | ~5 + ~20 test | AC-497 | PR เอกสาร r66 | — |
 
 ∥ ทุก task r66 (ไม่มีไฟล์ร่วม) · feature มีสองจุดเดียวกัน (ไม่มีจุดใหม่ — grep บน `feature/xendit-payout` `0685d587`) → PR sync develop → feature หลัง SFUI-N3 ไม่ต้องมี task ฝั่ง feature ·
 evidence `docs/evidence/r66/SFUI-N3-tests.txt`
