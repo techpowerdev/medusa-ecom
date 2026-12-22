@@ -66,20 +66,23 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
           <thead>
             <tr className="text-xs leading-5 font-normal text-muted-foreground">
               {/* XP-N33 (Q-R64-1 = ก): ต่ำกว่า sm (640px) แสดง 2 คอลัมน์ ยอด/สถานะ — งวด/วันที่จ่ายย้ายเป็นบรรทัดย่อยในเซลล์ยอด/สถานะ;
-                  padding ขวาของคอลัมน์ที่มีคอลัมน์ถัดไปที่แสดง (ระยะห่างคอลัมน์ — AC-466) */}
+                  padding ขวาของคอลัมน์ที่มีคอลัมน์ถัดไปที่แสดง (ระยะห่างคอลัมน์ — AC-466)
+                  XP-N34 (AC-473): ต่ำกว่า sm คอลัมน์สถานะกว้างแค่ min-content (`w-px`) = ป้ายยาวสุด (nowrap) — เหตุผลโอนไม่สำเร็จตัดบรรทัดในคอลัมน์
+                  แทนการดึงคอลัมน์ให้กว้างตาม max-content; ≥ sm คงเดิม */}
               <th className="pr-4 max-sm:hidden">งวด</th>
               <th className="pr-4">ยอด</th>
-              <th className="sm:pr-4">สถานะ</th>
+              <th className="sm:pr-4 max-sm:w-px">สถานะ</th>
               <th className="whitespace-nowrap max-sm:hidden">วันที่จ่าย</th>
             </tr>
           </thead>
           <tbody>
             {result.payouts.map((p) => (
               <tr key={p.id} className="border-t border-border" data-testid="affiliate-payout-row">
-                <td className="pr-4 max-sm:hidden" data-testid="affiliate-payout-period">
+                <td className="py-2 pr-4 align-top max-sm:hidden" data-testid="affiliate-payout-period">
                   <PayoutPeriod from={p.period_from} to={p.period_to} />
                 </td>
-                <td className="pr-4">
+                {/* XP-N34 (AC-472): ทุกเซลล์มี padding แนวตั้งและชิดบน — ป้ายสถานะตรงบรรทัดแรกของยอด ไม่ลอยกลางเซลล์ที่สูงหลายบรรทัด */}
+                <td className="py-2 pr-4 align-top">
                   <span data-testid="affiliate-payout-amount">{convertToLocale({ amount: p.amount, currency_code: p.currency })}</span>
                   {/* XP-N20 (spec 12 กฎ 43f): ภาษีหัก ณ ที่จ่ายเมื่อมี snapshot (xendit และ manual ตั้งแต่ XP-N19) — ยอด − ภาษี − ค่าธรรมเนียม = เข้าบัญชี (ค่าจาก API)
                       manual ไม่มีค่าธรรมเนียม; แถวก่อน XP-N19 ไม่มีภาษี (manual ไม่มีบรรทัดย่อยแบบเดิม)
@@ -117,7 +120,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                     <PayoutPeriod from={p.period_from} to={p.period_to} />
                   </span>
                 </td>
-                <td className="sm:pr-4">
+                <td className="py-2 align-top sm:pr-4 max-sm:w-px">
                   {/* qa #857: ป้ายไม่ตัดบรรทัดกลางคำ (Badge ของ shadcn เป็น nowrap อยู่แล้ว) — e2e ตรวจว่า 375 ไม่ล้นแนวนอน */}
                   <Badge variant="secondary" data-testid="affiliate-payout-status" data-status={p.status}>
                     {payoutStatusLabel(p)}
@@ -135,7 +138,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                     </span>
                   )}
                 </td>
-                <td className="whitespace-nowrap max-sm:hidden" data-testid="affiliate-payout-paid-at">
+                <td className="py-2 whitespace-nowrap align-top max-sm:hidden" data-testid="affiliate-payout-paid-at">
                   {p.paid_at ? formatDate(p.paid_at) : "–"}
                 </td>
               </tr>
