@@ -8,8 +8,13 @@ import { checkFlashSaleForCart, flashCampaignsForCart } from "../flash-sale-rese
 describe("flashCampaignsForCart / checkFlashSaleForCart (PAY-38a2)", () => {
   const flashLine = { id: "item_1", quantity: 2, adjustments: [{ promotion_id: "promo_1" }] }
 
-  function setup({ configs = [{ campaign_id: "camp_1" }], preview = async () => [] as unknown[] } = {}) {
+  function setup({
+    configs = [{ campaign_id: "camp_1" }],
+    preview = async () => [] as unknown[],
+    reservations = [] as unknown[],
+  } = {}) {
     const flashSale = {
+      listFlashSaleReservations: jest.fn(async (..._args: unknown[]) => reservations),
       listFlashSaleConfigs: jest.fn(async () => configs),
       listFlashSaleCartAllocations: jest.fn(async () => [
         { line_item_id: "item_1", campaign_id: "camp_1", quantity: 2, units: 1 },
@@ -77,5 +82,18 @@ describe("flashCampaignsForCart / checkFlashSaleForCart (PAY-38a2)", () => {
     await expect(
       checkFlashSaleForCart(failing.container, { id: "cart_1", customer_id: "cus_1", items: [flashLine] })
     ).rejects.toBe(soldOut)
+  })
+
+  // PAY-N1 (spec 06 กฎข้อ 39a): cart ที่มี reservation อยู่ = กำลัง complete → ข้ามด่าน flash
+  it("checkFlashSaleForCart: cart มี reservation ที่ยังไม่ release → ไม่เรียก preview (อ่านแค่ released_at null)", async () => {
+    const { container, flashSale, query } = setup({ reservations: [{ id: "fsres_1" }] })
+    await checkFlashSaleForCart(container, { id: "cart_1", customer_id: "cus_1", items: [flashLine] })
+
+    expect(flashSale.listFlashSaleReservations).toHaveBeenCalledWith(
+      { cart_id: "cart_1", released_at: null },
+      expect.objectContaining({ take: 1 })
+    )
+    expect(flashSale.previewReserveForCart).not.toHaveBeenCalled()
+    expect(query.graph).not.toHaveBeenCalled()
   })
 })
