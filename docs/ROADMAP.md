@@ -1,6 +1,7 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-23 (sync develop → feature r65: OPS-N3, CORE-N1..N4, PAY-N1/N2, SFUI-N1/N2 — AC-480–491) · 2026-12-22 (follow-up r65 บน develop: คัด backlog → 9 task OPS-N3, CORE-N1..N4, PAY-N1/N2, SFUI-N1/N2 — AC-480–491; Q-R65-1 = ข) ·
+อัปเดตล่าสุด: 2026-12-23 (feature/xendit-payout: ปิด r65 — XP-N34..N37 ☑ train #982 (#972–#974, #980) + spec #971; sync #969, #989; AC-477 (2) ชี้ static จริง,
+คำสั่ง shard ใน spec 07/ADR-037 รวม `--project=chromium-affiliate-settings`) · 2026-12-23 (sync develop → feature r65: OPS-N3, CORE-N1..N4, PAY-N1/N2, SFUI-N1/N2 — AC-480–491) · 2026-12-22 (follow-up r65 บน develop: คัด backlog → 9 task OPS-N3, CORE-N1..N4, PAY-N1/N2, SFUI-N1/N2 — AC-480–491; Q-R65-1 = ข) ·
 2026-12-22 (feature/xendit-payout: follow-up r65 — XP-N34..N37, AC-472–478) · 2026-12-22 (sync develop → feature: GB-N9 #960 — AC-470–471) · 2026-12-22 (feature/xendit-payout: ปิด r64 — XP-N30..N32c ☑ #961–#966; ตั้ง XP-N33 — Q-R64-1 = ก) · 2026-12-22 (feature/xendit-payout: follow-up r64 — XP-N30..N32c; develop: GB-N9) · 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (Q-R63-1 = ก)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
@@ -66,7 +67,7 @@ follow-up r63 (owner อนุมัติ 2026-12-22): XP-N25..N29 (spec 12), K
 follow-up r64 (owner 2026-12-22 "ทำงานเล็กที่เหลือได้เลย"): XP-N30..N32c (spec 12) — **ปิดแล้ว 2026-12-22** (spec #958, train #965 = #961–#963, #964, #966) · GB-N9 ฝั่ง develop (#959, #960)
 XP-N33 (planner ปิด r64 จากข้อสังเกต qa XP-N30 N1–N4): ตาราง payout portal จอแคบ — AC-466–468, Q-R64-1 = ก (owner 2026-12-22)
 follow-up r65 (owner 2026-12-22 "ทำทั้งหมดเลย"): XP-N34..N37 (spec 12, AC-472–478; ข้อสังเกต qa XP-N33 N2/N3 + nit + spinner รับ SFUI-N1) — ไม่ใช่ประตู, base `feature/xendit-payout`, ∥ ทั้งสี่แถว ·
-XP-N37 ต้อง merge ก่อน PR sync develop → feature ที่มี SFUI-N1
+XP-N37 ต้อง merge ก่อน PR sync develop → feature ที่มี SFUI-N1 — **ปิดแล้ว 2026-12-23** (spec #971, train #982 = #972–#974, #980; sync develop → feature #969, #989)
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
@@ -151,10 +152,10 @@ XP-N37 ต้อง merge ก่อน PR sync develop → feature ที่ม�
 | XP-N32b | ติดตั้ง helper กลุ่ม evoucher/flash/fs/group-buy 35 ไฟล์ — AC-464 (r64) | — ∥ N32a | — | ☑ #963 (train #965) |
 | XP-N32c | ติดตั้ง helper ไฟล์ที่เหลือ 40 ไฟล์ + static ความครบ (ยกเว้น 5) — AC-465 (r64) | XP-N32a, XP-N32b | — | ☑ #966 |
 | XP-N33 | portal ตาราง payout จอแคบ: ระยะห่างคอลัมน์, < 640px 2 คอลัมน์ (งวด/วันที่จ่ายเป็นบรรทัดย่อย), วันที่ไม่ตัดกลาง, "·" ไม่ขึ้นบรรทัด — AC-466–468 | Q-R64-1 = ก (owner 2026-12-22) ∥ | ✓ | ☑ #968 |
-| XP-N34 | portal ตาราง payout: `td` padding แนวตั้ง + `align-top`, < 640px คอลัมน์สถานะไม่ถูกเหตุผลยาวดันกว้าง — AC-472–474 (r65) | — ∥ (ห้ามแก้ `expectPaidAt`) | ✓ | ☑ |
-| XP-N35 | e2e เช็ก `"จ่าย\u00a0"` ด้วย `startsWith` + `affiliate-tracking` ห่อ `api.post` ด้วย `raw` + static — AC-475–476 (r65) | — ∥ | — | ☑ |
-| XP-N36 | e2e ที่เขียน `affiliate_setting` 10 ไฟล์ → project `chromium-affiliate-settings` `workers: 1` + CI + static — AC-477 (r65) | — ∥ | — | ☑ |
-| XP-N37 | spinner 2 จุดบน feature: `motion-reduce:animate-none` + `aria-hidden` ในปุ่ม + Vitest — AC-478 (r65) | — ∥ (merge ก่อน sync SFUI-N1) | — | ☑ |
+| XP-N34 | portal ตาราง payout: `td` padding แนวตั้ง + `align-top`, < 640px คอลัมน์สถานะไม่ถูกเหตุผลยาวดันกว้าง — AC-472–474 (r65) | — ∥ (ห้ามแก้ `expectPaidAt`) | ✓ | ☑ #974 (train #982) |
+| XP-N35 | e2e เช็ก `"จ่าย\u00a0"` ด้วย `startsWith` + `affiliate-tracking` ห่อ `api.post` ด้วย `raw` + static — AC-475–476 (r65) | — ∥ | — | ☑ #973 (train #982) |
+| XP-N36 | e2e ที่เขียน `affiliate_setting` 10 ไฟล์ → project `chromium-affiliate-settings` `workers: 1` + CI + static — AC-477 (r65) | — ∥ | — | ☑ #980 (train #982) |
+| XP-N37 | spinner 2 จุดบน feature: `motion-reduce:animate-none` + `aria-hidden` ในปุ่ม + Vitest — AC-478 (r65) | — ∥ (merge ก่อน sync SFUI-N1) | — | ☑ #972 (train #982) |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
 

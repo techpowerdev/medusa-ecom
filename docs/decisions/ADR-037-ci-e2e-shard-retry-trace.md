@@ -8,7 +8,7 @@ Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29
 ## Context
 - owner (2026-11-29): "การทำงานตอนนี้ส่วนใหญ่จะเสียเวลากับการรอ ci ไปเยอะมาก" อนุมัติให้ทำทันที ไม่ต้องรอ release
 - job `storefront-e2e` (`.github/workflows/ci.yml` ~:252–394) เป็นทางยาวที่สุดของ CI ราว 45–55 นาที รัน `pnpm --filter storefront test:e2e --project=chromium`
-  ราว 650 test ใน 208 ไฟล์ ด้วย backend/Postgres/Redis/`stripe listen` ชุดเดียว
+  (ณ วันที่เขียน ADR; ตั้งแต่ XP-N36 คำสั่งใน CI รวม `--project=chromium-affiliate-settings` ด้วย — ดู Decision ข้อ 1) ราว 650 test ใน 208 ไฟล์ ด้วย backend/Postgres/Redis/`stripe listen` ชุดเดียว
 - `apps/storefront/playwright.config.ts`: `fullyParallel: false`, `workers: isCI ? 1 : undefined`, `retries: 0`, `trace: "on"`, `screenshot: "on"`
   และ fixture `step` (`e2e/support/fixtures.ts`) แนบ screenshot ทุก step ลง HTML report (CORE-5)
 - artifact `e2e-evidence` (14 วัน) เคยรวมกันถึง 512 GB และ trace เคยมี Stripe secret (SEC-1 #660 แก้แล้ว) repo เป็น public
@@ -47,7 +47,10 @@ Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29
 
 ## Decision
 1. **shard 6 ชุด (OPS-42 เริ่มที่ 4; เพิ่มเป็น 6 ตาม Q-R51-CI-1 ใน OPS-43)**: job `storefront-e2e-shard` (matrix `shard: [1,2,3,4,5,6]`, `fail-fast: false`) คือ job `storefront-e2e` เดิมทั้งก้อน
-   (services, env, `stripe listen`, migrate/seed, build/start backend + storefront) และรัน `--shard=${{ matrix.shard }}/6` ส่วน `workers: 1` กับ
+   (services, env, `stripe listen`, migrate/seed, build/start backend + storefront) และรัน
+   `pnpm --filter storefront test:e2e --project=chromium --project=chromium-affiliate-settings --shard=${{ matrix.shard }}/6`
+   (`--project=chromium-affiliate-settings` เพิ่มโดย XP-N36 #980 — spec 12 AC-477: spec ที่เขียน `affiliate_setting` อยู่ใน project แยก `workers: 1`
+   ที่ `chromium` ข้าม (`testIgnore`) — เป็นการเพิ่ม project ไม่เปลี่ยนการตัดสินใจข้อนี้) ส่วน `workers: 1` กับ
    `fullyParallel: false` ของแต่ละ shard คงเดิม · job **`storefront-e2e`** (id เดิม ไม่ตั้ง `name:`) เป็นตัวรวมผล
    `if: ${{ !cancelled() && needs.changes.outputs.code == 'true' }}` และ `exit 1` เมื่อ `needs.storefront-e2e-shard.result != 'success'` แบบเดียวกับ `backend-tests`
    · artifact ตั้งชื่อต่อ shard (`e2e-evidence-<i>`) · build ทุก shard (ไม่ใช้ตัวเลือก D)
