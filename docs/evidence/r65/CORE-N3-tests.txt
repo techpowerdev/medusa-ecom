@@ -1,0 +1,64 @@
+CORE-N3 (spec 01 กฎข้อ 184, AC-484) — ผล test ในเครื่อง 2026-12-22
+stack: backend medusa start :9571 (DB medusa_coren3) + storefront prod build (next build && next start) :8571, Chromium
+
+== 1. Red บน develop 3689c168 (ก่อนแก้ register/index.tsx) ==
+e2e/core-n3-register-scroll-top.spec.ts — 2 failed (375x812, 1280x720) ด้วยสาเหตุที่คาด:
+หลังสมัครสำเร็จ หัวข้อของ dashboard อยู่เหนือขอบล่างของ <header> (scrollY ค้างที่ตำแหน่งปุ่มสมัคร)
+      expect(received).toEqual(expected) // deep equality
+  
+      - Expected  - 1
+      + Received  + 1
+  
+        Object {
+      -   "belowHeader": true,
+      +   "belowHeader": false,
+          "inViewport": true,
+        }
+
+== 2. Green หลังแก้ ==
+npx playwright test e2e/core-n3-register-scroll-top.spec.ts --project=chromium
+  2 passed; --repeat-each=3 → 6 passed (4.1s)
+
+== 3. Regression: ทุก spec ที่อ้าง register-button / register-page / overview-page-wrapper / mobile-account-nav (30 ไฟล์) ==
+  e2e/core-102-stale-jwt-401.spec.ts
+  e2e/core-23b-account-progress.spec.ts
+  e2e/core-38-mobile-layout.spec.ts
+  e2e/core-4f-auth-errors.spec.ts
+  e2e/core-4h-auth-reason.spec.ts
+  e2e/core-73-register-existing-email.spec.ts
+  e2e/core-79-login-link-mobile.spec.ts
+  e2e/core-90-auth-toggle.spec.ts
+  e2e/core-n3-register-scroll-top.spec.ts
+  e2e/line-6a-login.spec.ts
+  e2e/line-6b-signup.spec.ts
+  e2e/line-6c-liff-state.spec.ts
+  e2e/line-7-profile-link.spec.ts
+  e2e/line-n8-otp-confirm-recover.spec.ts
+  e2e/register-policy-links.spec.ts
+  e2e/sfui-11-form-field.spec.ts
+  e2e/sfui-12a-account-forms.spec.ts
+  e2e/sfui-14-autofill-border.spec.ts
+  e2e/sfui-19-button-size.spec.ts
+  e2e/sfui-21-forms.spec.ts
+  e2e/sfui-21-heading.spec.ts
+  e2e/sfui-21d-alert.spec.ts
+  e2e/sfui-23-followups.spec.ts
+  e2e/sfui-25a-manual-findings.spec.ts
+  e2e/sfui-26b-auth-field-errors.spec.ts
+  e2e/sfui-27-focus-under-header.spec.ts
+  e2e/sfui-29-password-min-length.spec.ts
+  e2e/sfui-9d-font.spec.ts
+  e2e/store-content.spec.ts
+  e2e/thai-ui-account.spec.ts
+ผล (รวม LINE mock :4571 + storefront build ด้วย NEXT_PUBLIC_LIFF_STUB แบบ CI):
+    1 failed
+    2 skipped
+    93 passed (2.3m)
+  failed 1 = core-38-mobile-layout.spec.ts:203 page.goto(/th/products/t-shirt) timeout 120s (เครื่องโหลดสูง) — รอบแรกผ่าน, รันไฟล์ซ้ำเดี่ยว 5 passed
+  skipped 2 = sfui-19-button-size AC-57 (ต้องใช้ Stripe test key จริง — ไม่มีในเครื่อง)
+  AC-484 (3): sfui-29-password-min-length, sfui-26b-auth-field-errors, core-73-register-existing-email, core-79-login-link-mobile ผ่านทั้งหมด
+
+== 4. อื่นๆ ==
+pnpm lint && pnpm typecheck — ผ่าน (exit 0)
+pnpm --filter storefront test:unit — ผ่าน
+pnpm --filter storefront test:e2e:unit — 379 passed
