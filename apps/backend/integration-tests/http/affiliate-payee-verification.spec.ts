@@ -10,6 +10,7 @@ import { affiliateHeaders } from "../helpers/affiliate"
 import { createVerifiedPayeeProfile, payeeBody } from "../helpers/affiliate-payee"
 import { useXenditMock } from "../helpers/xendit"
 import { setAffiliateSettings } from "../helpers/affiliate-settings"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -40,6 +41,10 @@ const verifyThenFailWorkflow = createWorkflow("kyc-7b1-verify-then-fail", functi
 // lock affiliate-payout:<id> ตัวเดียวกับคำขอถอน/การแก้ profile; expected_updated_at ต้องตรง updated_at ของแถว (ไม่งั้น 409 AFFILIATE_PAYEE_CHANGED)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const service = () => getContainer().resolve<AffiliateModuleService>(AFFILIATE_MODULE)
     const created: string[] = []
     let admin: { userId: string; headers: Record<string, string> }

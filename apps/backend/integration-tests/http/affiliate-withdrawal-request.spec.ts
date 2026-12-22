@@ -21,6 +21,7 @@ import {
   rejectAffiliateWithdrawalStep,
   type RejectAffiliateWithdrawalInput,
 } from "../../src/workflows/affiliate/affiliate-withdrawal"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -48,6 +49,10 @@ const rejectThenFailWorkflow = createWorkflow("xp-n3-reject-then-fail", function
 // spec 12 XP-4 (AC-378, AC-379; กฎ 3–6, 12d, 18, 19, 22): portal ขอถอน — GET /affiliate/me/withdrawable + POST /affiliate/me/withdrawals
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer, dbConnection }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let service: AffiliateModuleService
     let admin: Record<string, string>
 

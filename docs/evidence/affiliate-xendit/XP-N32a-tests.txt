@@ -1,0 +1,22 @@
+XP-N32a (spec 12 AC-463) — ผลทดสอบในเครื่อง 2026-12-22, base origin/feature/xendit-payout ad51df93
+
+[red] static ใหม่ก่อนติดตั้ง helper
+  src/__tests__/plain-http-error.unit.spec.ts
+  ✕ พบไฟล์ที่ติดตั้ง helper อย่างน้อย 24 ไฟล์ — Expected: >= 24, Received: 1
+  Tests: 1 failed, 5 passed, 6 total
+
+[green] หลังติดตั้ง helper ใน 23 ไฟล์กลุ่ม a (แต่ละไฟล์ diff +5/-0: import + beforeAll)
+  src/__tests__/plain-http-error.unit.spec.ts
+  Tests: 52 passed, 52 total (toPlainHttpError 2 + install 1 + จำนวนไฟล์ 1 + 24 ไฟล์ × 2 static)
+
+[unit ทั้งชุด] pnpm --filter backend test:unit
+  Test Suites: 194 passed, 194 total
+  Tests:       4090 passed, 4090 total
+
+[integration ตัวอย่าง — ทีละไฟล์, --listTests = 1 ไฟล์]
+  integration-tests/http/affiliate-auth.spec.ts                 Tests: 14 passed, 14 total
+  integration-tests/http/affiliate-program-product-ids.spec.ts  Tests:  9 passed,  9 total
+  integration-tests/http/xendit-payout-webhook.spec.ts          Tests: 20 passed, 20 total
+  (อีก 20 ไฟล์ของกลุ่ม a รันใน CI)
+
+[lint/typecheck] pnpm lint && pnpm typecheck — ผ่าน (0 errors; storefront warnings 25 เดิม)

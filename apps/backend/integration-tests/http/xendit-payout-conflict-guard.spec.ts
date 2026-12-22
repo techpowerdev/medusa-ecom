@@ -8,6 +8,7 @@ import { setAffiliateSettings } from "../helpers/affiliate-settings"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { reconcileXenditPayouts } from "../../src/jobs/xendit-payout-reconcile"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -33,6 +34,10 @@ const expectNoPii = (value: unknown) => {
 // และหยุดส่ง create ซ้ำทันที — ควบคุมเวลาด้วย `now` ที่ส่งให้ job แบบ AC-384
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let service: AffiliateModuleService
     let admin: Record<string, string>
     const savedOpsEmail = process.env.OPS_ALERT_EMAIL

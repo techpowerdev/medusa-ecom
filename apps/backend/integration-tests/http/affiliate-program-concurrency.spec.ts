@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { createAdminUser } from "../helpers/admin"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -22,6 +23,10 @@ const settle = (promise: Promise<Res>): Promise<Res> =>
 // AF-N5 (spec 05 กฎ 57–58): optimistic concurrency ของการแก้โปรแกรม + scope ว่างถูกปฏิเสธ (AC-392, AC-393)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let service: AffiliateModuleService
 

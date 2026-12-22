@@ -13,6 +13,7 @@ import {
   upsertAffiliateSettingStep,
   type UpsertAffiliateSettingInput,
 } from "../../src/workflows/affiliate/affiliate-settings"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -33,6 +34,10 @@ const upsertThenFailWorkflow = createWorkflow("xp3b-upsert-then-fail", function 
 // spec 12 XP-3b (AC-377, กฎ 22, ADR-050 D3): ค่าธรรมเนียมถอนในตาราง affiliate_setting แถวเดียว scope "global"
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer, dbConnection }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let adminId: string
 

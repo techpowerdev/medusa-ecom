@@ -19,6 +19,7 @@ import {
 } from "../../src/workflows/affiliate/affiliate-program"
 import { createAdminUser } from "../helpers/admin"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 // secret ของ token มาจาก env เท่านั้น (medusa-config → module option) — ตั้งก่อน runner โหลด config
 process.env.AFFILIATE_TOKEN_SECRET = "afn4-integration-secret"
@@ -46,6 +47,10 @@ const updateThenFailWorkflow = createWorkflow("afn4-update-then-fail", function 
 // AF-N4 (spec 05 กฎ 56): scope ที่แอดมินบันทึกแทนที่ทั้งก้อน ไม่ merge กับค่าเดิม (AC-391)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let affiliates: AffiliateModuleService
     let regionId: string

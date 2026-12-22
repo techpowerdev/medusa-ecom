@@ -5,6 +5,7 @@ import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(60 * 1000)
 
@@ -17,6 +18,10 @@ const REMOVED_KEY = ["payout", "info"].join("_")
 // AF-1 / AC-12: affiliate เป็น actor type แยกของ Auth module ไม่ใช่ customer
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const registerAffiliate = async () => {
       const { data } = await api.post("/auth/affiliate/emailpass/register", AFFILIATE)
       return api.post("/affiliate/register", registerBody("ann"), bearer(data.token))
