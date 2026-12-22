@@ -6,6 +6,7 @@ import { createInventoryLevelsWorkflow, createProductsWorkflow } from "@medusajs
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -42,6 +43,10 @@ const plain = (e: { response?: { status?: number; data?: unknown }; message?: st
 // hook beforeRefreshingPaymentCollection ลบ method ที่ค้างบน cart ที่เหลือแต่ line requires_shipping=false
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let headers: ReturnType<typeof storeHeadersFor>
     let regionId: string

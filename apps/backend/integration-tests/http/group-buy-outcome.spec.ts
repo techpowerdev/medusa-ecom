@@ -18,6 +18,7 @@ import { renderEmailTemplate } from "../../src/modules/resend/templates"
 import { GROUP_BUY_MODULE } from "../../src/modules/group_buy"
 import { GB_DEADLINE_OUTCOME_CHANGED } from "../../src/modules/group_buy/errors"
 import type GroupBuyModuleService from "../../src/modules/group_buy/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -49,6 +50,10 @@ const settle = (request: Promise<{ status: number; data: any }>): Promise<Res> =
 // GB-4: succeedGroupWorkflow / failGroupWorkflow + deadline job + admin succeed/fail (spec 04 AC-1, 3, 9, 11, 12, 22)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let productXId: string

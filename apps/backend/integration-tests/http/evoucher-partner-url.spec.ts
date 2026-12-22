@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { createAdminUser } from "../helpers/admin"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -31,6 +32,10 @@ const UNSAFE_URLS = [
 // EV-14 (AC-40, กฎข้อ 26): logo_url/terms_url ของ partner รับเฉพาะ http(s) ทั้งสร้างและแก้
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
 
     beforeEach(async () => {

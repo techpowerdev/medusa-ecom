@@ -15,6 +15,7 @@ import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { createAdminUser } from "../helpers/admin"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 // secret ของ token มาจาก env เท่านั้น (medusa-config → module option) — ตั้งก่อน runner โหลด config
 process.env.AFFILIATE_TOKEN_SECRET = "af29-integration-secret"
@@ -37,6 +38,10 @@ const rethrow = (e: { response?: { status: number; data: unknown } }) => {
 // AF-29 (spec 05 รอบ 57 กฎ 53–54, ADR-044): scope.product_ids — validation (AC-274) + eligible (AC-275)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let affiliates: AffiliateModuleService
     let regionId: string

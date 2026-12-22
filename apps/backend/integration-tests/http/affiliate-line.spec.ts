@@ -6,6 +6,7 @@ import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { decryptSecret, parseEncryptionKey } from "../../src/modules/evoucher/utils/crypto"
 import { lineIdToken, useLineMock } from "../helpers/line"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -39,6 +40,10 @@ const bearer = (token: string, extra: Record<string, string> = {}) => ({
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const auth = () => getContainer().resolve(Modules.AUTH)
     const affiliates = () => getContainer().resolve<AffiliateModuleService>(AFFILIATE_MODULE)
     const notifications = (to: string) =>

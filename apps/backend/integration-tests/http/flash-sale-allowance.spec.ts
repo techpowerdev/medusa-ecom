@@ -14,6 +14,7 @@ import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
 import { FLASH_SALE_MODULE } from "../../src/modules/flash_sale"
 import type FlashSaleModuleService from "../../src/modules/flash_sale/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -39,6 +40,10 @@ const statusOf = (p: Promise<unknown>) =>
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let publishableKey: string
     let buyer: { token: string; customerId: string }

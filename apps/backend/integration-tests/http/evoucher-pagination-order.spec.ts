@@ -7,6 +7,7 @@ import {
   createStockLocationsWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { createAdminUser } from "../helpers/admin"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -27,6 +28,10 @@ const VARIANTS = 30
 // ไม่งั้นแถวที่ค่า key แรกเท่ากัน (import batch เดียว → created_at เท่ากัน) ถูกส่งซ้ำ/หายข้ามหน้า
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let variantIds: string[]
 

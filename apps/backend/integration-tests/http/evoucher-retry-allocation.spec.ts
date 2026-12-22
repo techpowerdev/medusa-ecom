@@ -16,6 +16,7 @@ import {
 import seedThailand from "../../src/scripts/seed"
 import { EVOUCHER_MODULE } from "../../src/modules/evoucher"
 import EvoucherModuleService from "../../src/modules/evoucher/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -58,6 +59,10 @@ const ok = async (p: Promise<{ status: number; data: unknown }>) => {
 // ด้วย allocateAndDeliverEvouchersWorkflow เดิม (lock ต่อ order + ข้าม line ที่มี code แล้ว)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let service: EvoucherModuleService
     let adminHeaders: { headers: Record<string, string> }

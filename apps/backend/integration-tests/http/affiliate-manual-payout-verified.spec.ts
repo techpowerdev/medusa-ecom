@@ -5,6 +5,7 @@ import { createAdminUser } from "../helpers/admin"
 import { affiliateHeaders } from "../helpers/affiliate"
 import { createVerifiedPayeeProfile } from "../helpers/affiliate-payee"
 import { setAffiliateSettings } from "../helpers/affiliate-settings"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -17,6 +18,10 @@ const PAYOUTS = "/admin/affiliate/payouts"
 // ไม่งั้น 400 AFFILIATE_PAYOUT_INFO_REQUIRED โดยไม่เขียนใดๆ; ไม่มี override; cancel ไม่ตรวจ profile — ข้อมูลปลอมทั้งหมด
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const service = () => getContainer().resolve<AffiliateModuleService>(AFFILIATE_MODULE)
     let admin: Record<string, string>
 

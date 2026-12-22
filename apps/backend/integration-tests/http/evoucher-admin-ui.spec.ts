@@ -9,6 +9,7 @@ import {
 } from "@medusajs/medusa/core-flows"
 import { EVOUCHER_MODULE } from "../../src/modules/evoucher"
 import EvoucherModuleService from "../../src/modules/evoucher/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -24,6 +25,10 @@ const csvForm = (content: string) => {
 // หา pool จาก variant (variant widget) และ code ของ order แบบ masked (order widget)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let variantIds: string[]
     let service: EvoucherModuleService

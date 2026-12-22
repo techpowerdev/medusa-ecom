@@ -11,6 +11,7 @@ import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { toPayeeDestination } from "../../src/modules/affiliate/utils/payout-info"
 import { toXenditPayoutRequest } from "../../src/modules/xendit-payout/request"
 import { payoutPaidLockKey } from "../../src/workflows/affiliate/affiliate-payout"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -62,6 +63,10 @@ async function captureLogs<T>(fn: () => Promise<T>): Promise<{ result: T; logs: 
 // spec 12 XP-6a (AC-382; กฎ 12c, 13, 14): webhook ของ Xendit → apply-xendit-payout-status (สถานะจาก GET ไม่ใช่ payload)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let service: AffiliateModuleService
     let admin: Record<string, string>
     const savedOpsEmail = process.env.OPS_ALERT_EMAIL

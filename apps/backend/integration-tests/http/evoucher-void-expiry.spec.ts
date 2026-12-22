@@ -13,6 +13,7 @@ import { EVOUCHER_CODE_NOT_AVAILABLE } from "../../src/modules/evoucher/errors"
 import evoucherDailyJob, { config as jobConfig } from "../../src/jobs/evoucher-daily"
 import { expiryCutoff } from "../../src/modules/evoucher/utils/expiry"
 import { voidExpiringEvoucherCodesWorkflow } from "../../src/workflows/evoucher/void-evoucher-codes"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -34,6 +35,10 @@ const csvForm = (content: string) => {
 // EV-5: void code (admin) + job รายวัน expiry/low-stock (AC-5, AC-9, AC-10)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let headers: Record<string, string>
     let service: EvoucherModuleService
     let partnerId: string

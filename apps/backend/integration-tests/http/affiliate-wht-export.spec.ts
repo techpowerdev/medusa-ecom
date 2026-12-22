@@ -5,9 +5,11 @@ import path from "path"
 import winston from "winston"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
+import { WHT_EXPORT_ORDER, whtExportFilters } from "../../src/modules/affiliate/utils/wht-export"
 import { createAdminUser } from "../helpers/admin"
 import { createVerifiedPayeeProfile, PAYEE_TAX_ID, withCheckDigit } from "../helpers/affiliate-payee"
 import { setAffiliateSettings } from "../helpers/affiliate-settings"
+import { whtExportSelectSql } from "../helpers/wht-export-sql"
 
 jest.setTimeout(180 * 1000)
 
@@ -348,11 +350,12 @@ medusaIntegrationTestRunner({
       // ตารางเล็ก planner เลือก seq scan เสมอ — ปิด seq scan เฉพาะ transaction นี้เพื่อดูว่ามี index ที่ใช้ได้
       const plan = await pg.transaction(async (trx: any) => {
         await trx.raw(`SET LOCAL enable_seqscan = off`)
-        const res = await trx.raw(
-          `EXPLAIN SELECT id FROM affiliate_payout
-           WHERE status = 'paid' AND paid_at >= '2026-01-01' AND paid_at < '2026-02-01' AND deleted_at IS NULL
-           ORDER BY paid_at, id`
+        // AC-461 (XP-N31): SQL สร้างจาก filter/order ที่ route ใช้จริง (ตัวแปลง throw เมื่อ route เปลี่ยนรูป filter)
+        const { sql, bindings } = whtExportSelectSql(
+          whtExportFilters(new Date("2026-01-01T00:00:00+07:00"), new Date("2026-02-01T00:00:00+07:00")),
+          WHT_EXPORT_ORDER
         )
+        const res = await trx.raw(`EXPLAIN ${sql}`, bindings)
         return res.rows.map((r: Record<string, string>) => r["QUERY PLAN"]).join("\n")
       })
       expect(plan).toMatch(/Index Cond: \(\(status = 'paid'.*\) AND \(paid_at >= /)

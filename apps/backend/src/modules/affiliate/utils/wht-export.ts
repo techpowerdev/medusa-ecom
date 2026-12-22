@@ -22,6 +22,18 @@ export const WHT_EXPORT_COLUMNS = [
   "net_amount",
 ] as const
 
+/** กฎ 44 (owner 2026-12-21 เฉพาะ paid): ช่วง [paid_from, paid_to) — route ใช้ตรงๆ และ integration AC-454 สร้าง EXPLAIN จากค่านี้ (AC-461) */
+export const whtExportFilters = (paid_from: Date, paid_to: Date) => ({
+  status: "paid",
+  paid_at: { $gte: paid_from, $lt: paid_to },
+})
+
+/** ลำดับคงที่ให้แบ่งหน้าด้วย skip ได้ไม่ซ้ำ/ไม่หล่น (AC-461) */
+export const WHT_EXPORT_ORDER = { paid_at: "ASC", id: "ASC" } as const
+
+/** ชื่อ log เมื่อ stream ล้มหลังเริ่มเขียน (AC-462) — log เฉพาะ code ไม่มี PII */
+export const WHT_EXPORT_STREAM_FAILED_LOG = "affiliate_wht_export_stream_failed"
+
 /** BOM ของ UTF-8 — Excel ภาษาไทยเปิดได้ */
 export const WHT_EXPORT_BOM = "\uFEFF"
 const THAI_TZ = "Asia/Bangkok"

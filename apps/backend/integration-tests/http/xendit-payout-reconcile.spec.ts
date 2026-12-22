@@ -10,6 +10,7 @@ import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import AffiliateModuleService from "../../src/modules/affiliate/service"
 import { reconcileXenditPayouts } from "../../src/jobs/xendit-payout-reconcile"
 import { payoutPaidLockKey } from "../../src/workflows/affiliate/affiliate-payout"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -56,6 +57,10 @@ afterAll(() => {
 // ควบคุมเวลาด้วย `now` ที่ส่งให้ job (approved_at/updated_at ≈ เวลาจริงตอน approve → now = เวลาจริง + Δ)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let service: AffiliateModuleService
     let admin: Record<string, string>
     const savedOpsEmail = process.env.OPS_ALERT_EMAIL

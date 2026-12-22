@@ -11,6 +11,7 @@ import { GROUP_BUY_GROUP_SUCCEEDED } from "../../src/workflows/group-buy/join-gr
 import { attributeAffiliateOrderWorkflow } from "../../src/workflows/affiliate/attribute-order"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 // secret ของ token มาจาก env เท่านั้น (medusa-config → module option) — ตั้งก่อน runner โหลด config
 process.env.AFFILIATE_TOKEN_SECRET = "af16-integration-secret"
@@ -36,6 +37,10 @@ const plain = async <T>(fn: () => Promise<T>) => {
 // ตอน join, attribution ข้าม draft และอ่าน order.metadata หลังแปลง (GB-5)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let productId: string
