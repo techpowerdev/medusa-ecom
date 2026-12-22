@@ -49,7 +49,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
       {!result ? (
         <StatusNotice status={affiliate.status} />
       ) : result.payouts.length ? (
-        <table className="w-full text-left">
+        <table className="w-full text-left" data-testid="affiliate-payouts-table">
           <thead>
             <tr className="text-xs leading-5 font-normal text-muted-foreground">
               <th>งวด</th>
@@ -61,8 +61,9 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
           <tbody>
             {result.payouts.map((p) => (
               <tr key={p.id} className="border-t border-border" data-testid="affiliate-payout-row">
-                <td>
-                  {formatDate(p.period_from)} – {formatDate(p.period_to)}
+                <td data-testid="affiliate-payout-period">
+                  <span data-testid="affiliate-payout-period-from">{formatDate(p.period_from)}</span> –{" "}
+                  <span data-testid="affiliate-payout-period-to">{formatDate(p.period_to)}</span>
                 </td>
                 <td>
                   {convertToLocale({ amount: p.amount, currency_code: p.currency })}
@@ -73,7 +74,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                       (text node เดียวหน้า span ของยอด — e2e วัด rect ของ text node นี้); qa #964 D1: U+2060 (WORD JOINER) ภายในคำประสม
                       กัน Chromium ตัด "ที่ / จ่าย", "ค่า / ธรรมเนียม", "เข้า / บัญชี" เมื่อไม่มี nowrap (แบบ AC-415 "ตรวจสอบ") — ยอดไม่มี U+2060 */}
                   {(p.method === "xendit" || p.wht_amount != null) && (
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground" data-testid="affiliate-payout-breakdown">
                       {[
                         p.wht_amount != null && (
                           <span key="wht">
@@ -108,7 +109,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                     </span>
                   )}
                 </td>
-                <td>{p.paid_at ? formatDate(p.paid_at) : "–"}</td>
+                <td data-testid="affiliate-payout-paid-at">{p.paid_at ? formatDate(p.paid_at) : "–"}</td>
               </tr>
             ))}
           </tbody>
