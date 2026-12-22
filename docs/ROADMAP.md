@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-23 (feature/xendit-payout: follow-up r66 — XP-N38 (AC-520) + เอกสาร: spec 12 กฎ 35, spec 07 หมายเหตุ `--project` สองตัว, ADR-037; Q-R66-1 ไม่ block;
+อัปเดตล่าสุด: 2026-12-23 (feature/xendit-payout: follow-up r66 — XP-N38 (AC-520) + เอกสาร: spec 12 กฎ 35, spec 07 หมายเหตุ `--project` สองตัว, ADR-037; Q-R66-1 = ก ไม่ทำ guard (owner);
 ฝั่ง develop r66 = CORE-N5..N7, PAY-N3, SFUI-N3, OPS-N4 — AC-492–498) · 2026-12-23 (feature/xendit-payout: ปิด r65 — XP-N34..N37 ☑ train #982 (#972–#974, #980) + spec #971; sync #969, #989; AC-477 (2) ชี้ static จริง,
 คำสั่ง shard ใน spec 07/ADR-037 รวม `--project=chromium-affiliate-settings`) · 2026-12-23 (sync develop → feature r65: OPS-N3, CORE-N1..N4, PAY-N1/N2, SFUI-N1/N2 — AC-480–491) · 2026-12-22 (follow-up r65 บน develop: คัด backlog → 9 task OPS-N3, CORE-N1..N4, PAY-N1/N2, SFUI-N1/N2 — AC-480–491; Q-R65-1 = ข) ·
 2026-12-22 (feature/xendit-payout: follow-up r65 — XP-N34..N37, AC-472–478) · 2026-12-22 (sync develop → feature: GB-N9 #960 — AC-470–471) · 2026-12-22 (feature/xendit-payout: ปิด r64 — XP-N30..N32c ☑ #961–#966; ตั้ง XP-N33 — Q-R64-1 = ก) · 2026-12-22 (feature/xendit-payout: follow-up r64 — XP-N30..N32c; develop: GB-N9) · 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (Q-R63-1 = ก)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
@@ -71,7 +71,7 @@ follow-up r65 (owner 2026-12-22 "ทำทั้งหมดเลย"): XP-N34.
 XP-N37 ต้อง merge ก่อน PR sync develop → feature ที่มี SFUI-N1 — **ปิดแล้ว 2026-12-23** (spec #971, train #982 = #972–#974, #980; sync develop → feature #969, #989)
 follow-up r66 (owner 2026-12-23 "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม"): XP-N38 (spec 12 กฎ 38(c), AC-520 — qa #974) — ไม่ใช่ประตู, base `feature/xendit-payout` ·
 ลำดับ: PR spec r66 ฝั่ง feature → XP-N38 · sync develop → feature หลัง task r66 ของ develop merge: รัน `test:e2e:unit sec-2` (OPS-N4 อ่าน `support/*.ts` ของ feature) และเก็บทั้งสองฝั่งที่
-`pay-38-inventory-availability.spec.ts` (PAY-N3) · ไม่รับ: `affiliate-tracking` wrap (ทำแล้ว XP-N35), guard e2e พึ่งข้อมูล spec อื่น (ไล่แล้วไม่พบ — Q-R66-1)
+`pay-38-inventory-availability.spec.ts` (PAY-N3) · ไม่รับ: `affiliate-tracking` wrap (ทำแล้ว XP-N35), guard e2e พึ่งข้อมูล spec อื่น (ไล่แล้วไม่พบ — Q-R66-1 = ก ไม่ทำ guard, owner 2026-12-23)
 
 | Task | งาน (สั้น) | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|
@@ -630,7 +630,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
-- r66: **Q-R66-1** (ไม่ block) กัน e2e ที่พึ่งข้อมูลของ spec อื่นใน shard เดียวกัน — (ก) ไม่ทำ guard [แนะนำ] (ข) static heuristic + allow-list (ค) job nightly รันแยกไฟล์บน DB สด — spec 12 Open questions ข้อ 10
+- r66: ไม่มีคำถามค้าง · ~~Q-R66-1~~ = **ก ไม่ทำ guard** (owner 2026-12-23): e2e ที่พึ่งข้อมูลของ spec อื่นใน shard เดียวกัน — คงกติกาใน review (spec 12 Open questions ข้อ 10)
 - r65: ไม่มีคำถามค้าง · ~~Q-R65-1~~ = **ข** (owner 2026-12-22): 401 จาก `initiatePaymentSession`/`updateLineItem` คงข้อความ "กรุณาเข้าสู่ระบบอีกครั้ง"
   แล้วเพิ่มลิงก์ "เข้าสู่ระบบ" ใต้ข้อความ (กลับหน้าเดิมผ่าน `return_to`) → **CORE-N4** (spec 01 กฎข้อ 185, AC-491)
 - ไม่มีคำถามค้างของรอบ 60–62 (ณ 2026-12-15) — งานของ owner: ตั้งค่า LINE console + smoke test LINE จริง แล้วสั่ง release v0.9.0 (รอบ 60–62)

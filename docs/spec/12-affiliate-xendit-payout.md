@@ -1114,7 +1114,7 @@ r65 ปิดแล้ว (2026-12-23): spec #971 → train #982 (XP-N37 #972, X
 ไม่รับเป็น task (ตรวจแล้ว): `affiliate-tracking.spec.ts:144,146` ห่อ `api.post` — ทำแล้วใน XP-N35 #973 (บรรทัด 144/149 อยู่ใน `raw(...)`; static AC-476) ·
 e2e ที่พึ่งข้อมูลของ spec อื่นใน shard เดียวกัน (r65 #982) — ไล่บน `0685d587`: `.first()`/`nth(0)` บนแถวตาราง admin/affiliate (`admin-row-menu-escape` กรองด้วย run tag,
 `affiliate-admin-tables` สร้าง filler เอง, `admin-i18n-group-buy`/`group-buy-admin-pages` อยู่ในตารางของแคมเปญที่ test สร้าง, `xp-8b` รอแถวแล้วหาแถวของตัวเอง, `xp-9` แถวของ affiliate ที่สร้างเอง)
-และ assertion "มีข้อมูล > 0" ของรายการ global (เหลือ `sfui-26n` AC-443 (4) ซึ่งแก้แล้วใน train #982) → **ไม่พบตัวที่เหลือ**; static guard ดู Q-R66-1
+และ assertion "มีข้อมูล > 0" ของรายการ global (เหลือ `sfui-26n` AC-443 (4) ซึ่งแก้แล้วใน train #982) → **ไม่พบตัวที่เหลือ**; static guard ไม่ทำ (Q-R66-1 = ก — owner 2026-12-23)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
 | XP-N38 | portal `/affiliate/payouts`: เหตุผลของแถว `failed` ไม่ตัดกลางคำที่ < 640px — ผูกด้วย `WJ` (U+2060) เดิมของ `messages.ts` ("ถูก+ต้อง", "ติดต่อ+ร้าน" + คำที่วัดได้ในข้อความที่สอง) + e2e วัด rect + test เดิมเทียบหลังตัด U+2060 (กฎ 38(c)) | `apps/storefront/src/modules/affiliate/components/withdraw-card/messages.ts`, `.../withdraw-card/withdraw-card.test.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~3 + ~60 test | AC-520 | PR spec r66 ฝั่ง feature | ✓ qa (320/375/1280 ชุดหลายสถานะ; evidence `docs/evidence/affiliate-xendit/XP-N38/`) |
@@ -1155,7 +1155,7 @@ entry หลายสกุล → code — มีแล้ว (XP-N3 `buildPayo
 9. **Q-XP-16 การปัดเศษภาษี (ถามนักบัญชี)** (ไม่ block build ของ XP-N24; ตอบก่อน go-live — กฎ 45h ข้อ 1): กฎ 43b ปัดลง (ROUND_DOWN) เป็นสตางค์ แต่ FORMAT กลาง V2.0
    ข้อกำหนดข้อ 10 ให้ปัดครึ่งขึ้น — เช่น 1234.50 × 3% = 37.035 → ระบบได้ `37.03` ปัดครึ่งขึ้นได้ `37.04` — (ก) คงปัดลง (ข) เปลี่ยนเป็นปัดครึ่งขึ้น (task แก้สูตรกฎ 43b + test เงิน)
    — **แนะนำ**: ถามนักบัญชีพร้อม Q-XP-11 และให้การลองนำเข้าเดือนแรก (กฎ 45h ข้อ 3) ตรวจยอดภาษีด้วย
-10. **Q-R66-1 กัน e2e ที่พึ่งข้อมูลของ spec อื่นใน shard เดียวกัน** (ไม่ block task ใด — r65 #982: `sfui-26n` AC-443 (4) ล้มเมื่อขอบเขต shard เลื่อน เพราะ seed ไม่สร้าง affiliate;
+10. ~~**Q-R66-1 กัน e2e ที่พึ่งข้อมูลของ spec อื่นใน shard เดียวกัน**~~ = **ก ไม่ทำ guard** (owner 2026-12-23) — คงกติกาใน review "test ที่อ่านรายการ global ต้องสร้างข้อมูลเองแล้วกรองด้วยข้อมูลนั้น"; ไม่มี task · คำถามเดิม: (ไม่ block task ใด — r65 #982: `sfui-26n` AC-443 (4) ล้มเมื่อขอบเขต shard เลื่อน เพราะ seed ไม่สร้าง affiliate;
     แก้แล้วใน train #982 และ planner r66 ไล่ทั้งชุดบน `0685d587` ไม่พบตัวอื่น — หัวข้อ Tasks "Follow-up r66"): static guard ตัดสิน "พึ่งข้อมูลคนอื่นไหม" จาก source ไม่ได้แม่น
     (ต้องรู้ว่าแถวมาจาก test เอง/seed/spec อื่น — regex/AST ได้แค่ heuristic ที่ false positive สูง) —
     (ก) ไม่ทำ guard; คงกติกาใน review: "test ที่อ่านรายการ global ต้องสร้างข้อมูลเองแล้วกรองด้วยข้อมูลนั้น" (เพิ่มเป็นบทเรียน CLAUDE.md ได้ถ้า owner ต้องการ) ·
