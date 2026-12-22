@@ -1855,7 +1855,7 @@ none
   e2e ต่อใน `e2e/core-19c-delete-button-error.spec.ts`: ปุ่ม `product-delete-button` ใน `/cart` มี `aria-label` ที่มี `product_title` ของแถว (อักษรไทย/ชื่อสินค้าจาก API — ไม่ match ข้อความ fallback) (**ล้มบน develop**)
 - AC-489 (SFUI-N1, กฎ 115d) e2e ต่อใน `e2e/sfui-20-address.spec.ts` (หรือไฟล์สมุดที่อยู่/โปรไฟล์เดิมที่ builder เลือก): `city-input` ของฟอร์มเพิ่ม/แก้ที่อยู่ และ `billing-city-input` ของโปรไฟล์
   มี attribute `autocomplete="address-level2"`, `billing-postcal-code-input` มี `autocomplete="postal-code"` (**ล้มบน develop**); static: ไม่มี `"locality"` ใน `src/**/*.tsx`
-- AC-490 (SFUI-N2, กฎ 116) static ใน unit ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีไฟล์ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, ไม่มี `ideal`/`bancontact` ใน `lib/constants.tsx`,
+- AC-490 (SFUI-N2, กฎ 116) ☑ static ใน unit ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีไฟล์ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, ไม่มี `ideal`/`bancontact` ใน `lib/constants.tsx`,
   (ตรวจคำว่า `ideal`/`bancontact` แบบ**ไม่สนตัวพิมพ์** — รวม comment CORE-4d ที่เขียน "iDeal, Bancontact"), `globals.css` ไม่มีชื่อ keyframe ทั้งห้า; `styles/theme-css.test.ts` แก้รายการ (ไม่อ้าง `animate-fade-in-top`) และผ่าน; `pnpm --filter storefront build` + typecheck ผ่าน;
   e2e เดิมที่อ้าง `payment-method`/หน้า checkout ผ่าน (CI)
 
@@ -1867,7 +1867,7 @@ regression SFUI-N1: grep `cart-item-remove-spinner`, `product-delete-button`, `c
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | SFUI-N1 | ☐ a11y: spinner ในปุ่มไม่อ่านซ้ำ + `motion-reduce` ทุก spinner, ชื่อสินค้าใน `aria-label` ปุ่มลบ, `autoComplete` ที่อยู่ในบัญชี (กฎ 115) | `src/components/button.tsx` (+ test), ผู้เรียก `Spinner` 8 ไฟล์ (className), `modules/common/components/delete-button/index.tsx`, `modules/cart/components/item/index.tsx`, `modules/layout/components/cart-dropdown/index.tsx`, `modules/account/components/{address-card/add-address,address-card/edit-address-modal,profile-billing-address/index}.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, e2e เดิม 2 ไฟล์ | ~30 LOC + ~150 test | AC-487–489 | PR เอกสาร r65 | ✓ (ปุ่มลบ/ที่อยู่ ที่ 375/1280 + ตรวจชื่อปุ่มด้วย accessibility snapshot) |
-| SFUI-N2 | ☐ ลบ icon/keyframe/provider ที่ไม่มีผู้ใช้จาก starter (กฎ 116) | ลบ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, `src/lib/constants.tsx`, `src/styles/globals.css`, `src/styles/theme-css.test.ts`, ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts` | ~−120 LOC + ~30 test | AC-490 | PR เอกสาร r65 | — |
+| SFUI-N2 | ☑ ลบ icon/keyframe/provider ที่ไม่มีผู้ใช้จาก starter (กฎ 116) | ลบ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, `src/lib/constants.tsx`, `src/styles/globals.css`, `src/styles/theme-css.test.ts`, ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts` | ~−120 LOC + ~30 test | AC-490 | PR เอกสาร r65 | — |
 
 SFUI-N1 ∥ SFUI-N2 (ไม่มีไฟล์ร่วม — SFUI-N2 ใช้ unit ใหม่ของตัวเอง) ·
 SFUI-N1 × feature: (1) static AC-487 ครอบ Spinner 2 จุดของ feature เมื่อรวม → XP-N37 บน feature ต้อง merge ก่อน PR sync develop→feature ที่ตามหลัง SFUI-N1 (ดูหมายเหตุ AC-487);

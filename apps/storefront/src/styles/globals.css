@@ -62,61 +62,9 @@
   --text-3xl: 2rem;
   --text-3xl--line-height: initial;
 
-  --animate-ring: ring 2.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
-  --animate-fade-in-right: fade-in-right 0.3s cubic-bezier(0.5, 0, 0.5, 1) forwards;
-  --animate-fade-in-top: fade-in-top 0.2s cubic-bezier(0.5, 0, 0.5, 1) forwards;
-  --animate-fade-out-top: fade-out-top 0.2s cubic-bezier(0.5, 0, 0.5, 1) forwards;
-  --animate-slide-in: slide-in 1.2s cubic-bezier(0.41, 0.73, 0.51, 1.02);
   /* SFUI-14 (spec 09 กฎ 38b): ลบ animate-enter/animate-leave + @keyframes enter/leave ของ starter (ไม่มีผู้ใช้) —
      `enter` ชื่อชนกับ keyframe ของ tw-animate-css ที่ animate-in ของ shadcn ใช้ (Sheet/Dialog/Popover เปิดแบบซูมแทนเลื่อน) */
-
-  @keyframes ring {
-    0% {
-      transform: rotate(0deg);
-    }
-    100% {
-      transform: rotate(360deg);
-    }
-  }
-  @keyframes fade-in-right {
-    0% {
-      opacity: 0;
-      transform: translateX(10px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-  @keyframes fade-in-top {
-    0% {
-      opacity: 0;
-      transform: translateY(-10px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes fade-out-top {
-    0% {
-      height: 100%;
-    }
-    99% {
-      height: 0;
-    }
-    100% {
-      visibility: hidden;
-    }
-  }
-  @keyframes slide-in {
-    0% {
-      transform: translateY(-100%);
-    }
-    100% {
-      transform: translateY(0);
-    }
-  }
+  /* SFUI-N2 (spec 09 กฎ 116): ลบ `--animate-*` และ `@keyframes` ring, fade-in-right, fade-in-top, fade-out-top, slide-in ของ starter (ไม่มีผู้ใช้) */
 }
 
 /* กฎ 8 (แทน CORE-8): Noto Sans Thai จาก next/font (src/app/layout.tsx, --font-noto-sans-thai) เป็นฟอนต์ตัวแรก */
