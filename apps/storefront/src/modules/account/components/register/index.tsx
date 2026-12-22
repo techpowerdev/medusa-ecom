@@ -1,6 +1,6 @@
 "use client"
 
-import { useId } from "react"
+import { useEffect, useId, useRef } from "react"
 import { Controller } from "react-hook-form"
 import Link from "next/link"
 import { useParams, useSearchParams } from "next/navigation"
@@ -70,6 +70,18 @@ const Register = ({ setCurrentView }: Props) => {
     },
     progressive: true,
   })
+  // CORE-N3 (กฎข้อ 184): สมัครสำเร็จ layout สลับเป็น dashboard โดยไม่ navigate (Next ไม่ scroll ให้) — ฟอร์มถูก unmount
+  // ขณะ action ยัง pending (ล้ม/ต้องยืนยันอีเมล = ฟอร์มยังอยู่) → scroll ขึ้นบนสุดครั้งเดียวตอน unmount; ไม่มี JS = โหลดหน้าใหม่อยู่แล้ว
+  const pendingRef = useRef(false)
+  useEffect(() => {
+    pendingRef.current = isPending
+  }, [isPending])
+  useEffect(
+    () => () => {
+      if (pendingRef.current) window.scrollTo(0, 0)
+    },
+    []
+  )
   // CORE-73 (กฎข้อ 131): อีเมลมีบัญชีแล้ว (รหัสถูกหรือผิด) → ไม่ login ให้ แสดงลิงก์ไปฟอร์มเข้าสู่ระบบแทน error ทั่วไป
   // SFUI-26b (กฎ 102c): คงกล่อง register-email-exists และผูกกับช่องอีเมล (aria-invalid + aria-describedby)
   const emailExists = message?.state === "error" && message.reason === "email_exists"
