@@ -80,7 +80,7 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                   <PayoutPeriod from={p.period_from} to={p.period_to} />
                 </td>
                 <td className="pr-4">
-                  {convertToLocale({ amount: p.amount, currency_code: p.currency })}
+                  <span data-testid="affiliate-payout-amount">{convertToLocale({ amount: p.amount, currency_code: p.currency })}</span>
                   {/* XP-N20 (spec 12 กฎ 43f): ภาษีหัก ณ ที่จ่ายเมื่อมี snapshot (xendit และ manual ตั้งแต่ XP-N19) — ยอด − ภาษี − ค่าธรรมเนียม = เข้าบัญชี (ค่าจาก API)
                       manual ไม่มีค่าธรรมเนียม; แถวก่อน XP-N19 ไม่มีภาษี (manual ไม่มีบรรทัดย่อยแบบเดิม)
                       XP-N26 (AC-455) + XP-N30 (AC-460): ป้ายกับยอดแต่ละคู่ไม่แยกบรรทัด — U+00A0 ผูกคำสุดท้ายของป้ายกับยอด
