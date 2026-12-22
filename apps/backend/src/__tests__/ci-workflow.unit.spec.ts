@@ -478,7 +478,9 @@ describe("OPS-42 ci.yml storefront-e2e แบ่ง shard + job รวม", () =
     expect(shards).toEqual([1, 2, 3, 4, 5, 6])
     expect(shardJob?.name).toBe(`storefront-e2e (shard \${{ matrix.shard }}/${shards.length})`)
     const test = shardSteps.find((s) => /pnpm --filter storefront test:e2e\b/.test(s.run ?? ""))
-    expect(test?.run).toMatch(/--project=chromium/)
+    expect(test?.run).toMatch(/--project=chromium(\s|$)/)
+    // XP-N36 (spec 12 AC-477 (2)): spec ที่เขียนค่าตั้ง affiliate_setting อยู่ใน project แยก — ต้องรันใน CI ด้วย
+    expect(test?.run).toMatch(/--project=chromium-affiliate-settings(\s|$)/)
     const n = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/.exec(test?.run ?? "")?.[1]
     expect(Number(n)).toBe(shards.length)
     expectUnconditional(test)

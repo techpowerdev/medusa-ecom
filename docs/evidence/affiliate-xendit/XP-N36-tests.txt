@@ -1,0 +1,101 @@
+# XP-N36 — spec e2e ที่เขียนค่าตั้ง global affiliate_setting → project chromium-affiliate-settings (workers 1) (spec 12 AC-477) — 2026-12-22
+base: origin/feature/xendit-payout 2c1c39ea · Playwright 1.64.1 · Node 22
+
+## Red (ก่อนแก้ config/ci.yml)
+playwright --project=unit e2e/affiliate-settings-project.unit.spec.ts: 3 failed | 1 passed
+  ✓ grep พบ spec ที่เขียนค่าตั้ง affiliate_setting ≥ 10 ไฟล์
+  ✘ project ใหม่ตั้ง workers = 1 ... — Error: ไม่พบ project chromium-affiliate-settings ใน playwright.config.ts
+  ✘ testMatch ของ project ใหม่ครอบไฟล์ชุดเดียวกับผล grep พอดี — Error: ไม่พบ project chromium-affiliate-settings
+  ✘ project chromium ไม่ match ไฟล์ชุดนี้ (testIgnore) — expect(received).toEqual(expected) (ignored: false)
+jest src/__tests__/ci-workflow.unit.spec.ts (OPS-42 (a)): ✕ — Expected pattern: /--project=chromium-affiliate-settings(\s|$)/
+
+## Green
+playwright --project=unit e2e/affiliate-settings-project.unit.spec.ts: 4 passed
+pnpm --filter storefront test:e2e:unit: 389 passed
+jest src/__tests__/ci-workflow.unit.spec.ts: Tests: 69 passed, 69 total
+pnpm --filter backend test:unit: Test Suites: 195 passed, 195 total · Tests: 4273 passed, 4273 total
+pnpm lint && pnpm typecheck: ผ่าน (exit 0)
+
+## AC-477 (3) — playwright test --list (CI=1)
+### base 2c1c39ea (--project=chromium)
+Total: 910 tests in 279 files
+shard 1/6: Total: 152 tests in 37 files
+shard 2/6: Total: 146 tests in 53 files
+shard 3/6: Total: 147 tests in 50 files
+shard 4/6: Total: 148 tests in 35 files
+shard 5/6: Total: 171 tests in 50 files
+shard 6/6: Total: 146 tests in 54 files
+### หลังแก้
+--- --list --project=chromium --project=chromium-affiliate-settings
+Total: 910 tests in 279 files
+chromium อย่างเดียว: Total: 865 tests in 269 files
+chromium-affiliate-settings อย่างเดียว: Total: 45 tests in 10 files
+shard 1/6: Total: 152 tests in 41 files (ในนั้น chromium-affiliate-settings 0)
+shard 2/6: Total: 145 tests in 56 files (ในนั้น chromium-affiliate-settings 0)
+shard 3/6: Total: 150 tests in 45 files (ในนั้น chromium-affiliate-settings 0)
+shard 4/6: Total: 146 tests in 30 files (ในนั้น chromium-affiliate-settings 0)
+shard 5/6: Total: 172 tests in 56 files (ในนั้น chromium-affiliate-settings 0)
+shard 6/6: Total: 145 tests in 51 files (ในนั้น chromium-affiliate-settings 45)
+รายการ test ทั้งหมด (ตัดชื่อ project ออก, sort) เทียบกับ base: diff ว่าง — 910 = 910 บรรทัด, บรรทัดซ้ำ 0 (ไม่มี test หาย/ซ้ำ)
+
+### กระจายต่อ shard (nit reviewer ข้อ 3)
+จำนวน test ของ 10 ไฟล์ setting ต่อ shard — base: shard1 30 · shard2 0 · shard3 0 · shard4 4 · shard5 0 · shard6 11 (รวม 45)
+หลังแก้: ทั้ง 45 อยู่ shard 6/6 (Playwright จัดกลุ่มตาม project ก่อนแบ่ง shard) — จำนวนรวมต่อ shard ยังสมดุล
+(base 146–171, หลังแก้ 145–172 test ต่อ shard) ไม่มี shard ไหนหนักขึ้นเกิน 3 test; CI workers=1 อยู่แล้วจึงเวลา/ลำดับในแต่ละ shard ไม่เปลี่ยนสาระ
+
+## รัน 10 ไฟล์ของ project ใหม่ในเครื่องด้วย --workers=4 (backend :9491 build production, storefront :8491 build, Xendit mock :4491, DB medusa_xpn36)
+playwright test --project=chromium-affiliate-settings --workers=4
+Running 45 tests using 1 worker   ← workers ของ project ทับ --workers=4
+  45 passed (3.6m)
+หมายเหตุรอบก่อนหน้า (ไม่ใช่ผลของการแยก project):
+- รอบ 1: 44 passed, 1 failed — admin-row-menu-return-focus.spec.ts:122 ขั้น Escape focus = BODY (เครื่องเย็น, test ที่ 3 ของรอบ);
+  รันไฟล์นั้นซ้ำ --repeat-each=3 ผ่าน 9/9 → flaky ในเครื่อง ไม่เกี่ยวกับ setting (ไฟล์นี้ไม่ได้ assert ค่า setting)
+- รอบ 2: 43 passed, 2 failed ด้วย ENOENT ที่ test-results/ — ผู้ทำรัน test:e2e:unit ซ้อนซึ่งล้าง outputDir ระหว่างรัน (ความผิดของผู้รัน ไม่ใช่ test)
+- รอบ 3 (ไม่มีงานอื่นรันซ้อน): 45 passed
+
+รายการที่ผ่าน (รอบ 3):
+  ✓   1 [chromium-affiliate-settings] › e2e/admin-row-menu-return-focus.spec.ts:40:5 › AC-52: partners — Edit จากเมนู … ปิดด้วย Cancel / Escape / Save สำเร็จ → focus ที่ปุ่ม … ของแถว
+  ✓   2 [chromium-affiliate-settings] › e2e/admin-row-menu-return-focus.spec.ts:91:5 › AC-52: affiliates — Payee profile จากเมนู … ปิดด้วย Escape (Drawer ไม่มีปุ่ม Cancel) → focus ที่ปุ่ม … ของแถว
+  ✓   3 [chromium-affiliate-settings] › e2e/admin-row-menu-return-focus.spec.ts:122:5 › AC-52: payouts — Mark paid จากเมนู … ปิดด้วย Keep as draft / Escape → focus ที่ปุ่ม … ของแถว; ยืนยันสำเร็จ → แถว paid ไม่มีปุ่ม … (กฎ 10)
+  ✓   4 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:48:5 › AC-12: ปิด all โดยไม่เลือก scope → error ไม่มี request; collection ลำดับที่ 250 ค้นหาแล้วเลือกได้; starts_at ตีความตามเวลาเครื่อง
+  ✓   5 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:133:5 › AC-12: แก้แค่ชื่อของโปรแกรมที่ starts_at/ends_at มีวินาที → body ไม่มีสองช่องนี้และค่าเดิมไม่ถูกปัด
+  ✓   6 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:169:5 › AC-12/AC-21: ฟอร์มสร้าง payout ค่าเริ่มต้นวันที่ 1 ของเดือนก่อน 00:00 ตามเวลาเครื่อง และค้น affiliate รายที่ 250 ด้วย q แล้วเลือกได้
+  ✓   7 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:234:5 › AC-21: GET รายชื่อ affiliate ล้ม → error ใต้ช่อง affiliate ของฟอร์ม payout (ไม่ใช่รายการว่างเงียบ)
+  ✓   8 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:267:7 › ADM-24: ตัวเลือก affiliate ของฟอร์ม payout › AC-29: request เดียวต่อหน้ามีทั้ง active และ suspended + order=name และ option ตรงลำดับของ response
+  ✓   9 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:334:7 › ADM-24: ตัวเลือก affiliate ของฟอร์ม payout › AC-29: GET รายการตัวเลือกตอบ 401 → ErrorBoundary พาไป /app/login
+  ✓  10 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:383:11 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: แท็บ programs GET programs ตอบ 500 → affiliate-list-error แทน "No programs yet"
+  ✓  11 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:383:11 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: แท็บ programs GET programs network ล้ม (route.abort) → affiliate-list-error แทน "No programs yet"
+  ✓  12 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:383:11 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: แท็บ affiliates GET affiliates ตอบ 500 → affiliate-list-error แทน "No affiliates yet"
+  ✓  13 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:383:11 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: แท็บ affiliates GET affiliates network ล้ม (route.abort) → affiliate-list-error แทน "No affiliates yet"
+  ✓  14 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:383:11 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: แท็บ ledger GET entries ตอบ 500 → affiliate-list-error แทน "No commission entries yet"
+  ✓  15 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:383:11 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: แท็บ ledger GET entries network ล้ม (route.abort) → affiliate-list-error แทน "No commission entries yet"
+  ✓  16 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:383:11 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: แท็บ payouts GET payouts ตอบ 500 → affiliate-list-error แทน "No payouts yet"
+  ✓  17 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:383:11 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: แท็บ payouts GET payouts network ล้ม (route.abort) → affiliate-list-error แทน "No payouts yet"
+  ✓  18 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:402:7 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: GET payouts ตอบ 401 → ErrorBoundary พาไป /app/login
+  ✓  19 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:412:7 › ADM-21b: สถานะ error ของตาราง affiliate ทุกแท็บ › AC-26: ทุกแท็บตอบรายการว่าง → empty state เดิม ไม่มี affiliate-list-error
+  ✓  20 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:432:7 › ADM-25: refetch ของตาราง affiliate ล้มขณะมีข้อมูล › AC-30 กฎ 24d: Delete program (409) แล้ว GET programs ครั้งถัดไปตอบ 500 → แถวเดิมยังแสดง ไม่มี affiliate-list-error
+  ✓  21 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:511:7 › ADM-26: Escape ของ Combobox ใน FocusModal › AC-31a: ฟอร์ม payout — Escape ขณะรายการ affiliate เปิดไม่ปิด modal และช่วงวันที่คงอยู่; เลือก option แล้ว Escape ปิด modal
+  ✓  22 [chromium-affiliate-settings] › e2e/affiliate-admin-forms.spec.ts:552:7 › ADM-26: Escape ของ Combobox ใน FocusModal › AC-31b: ฟอร์ม program — Escape ขณะรายการ scope เปิดไม่ปิด modal และชื่อคงอยู่; คลิก heading ปิดรายการแล้ว Escape ปิด modal
+  ✓  23 [chromium-affiliate-settings] › e2e/affiliate-admin-names.spec.ts:33:5 › AC-45: Ledger/Payouts แสดงชื่อและอีเมลของ affiliate ด้วย request id[] 1 ครั้งต่อหน้า
+  ✓  24 [chromium-affiliate-settings] › e2e/affiliate-admin-payout-create.spec.ts:59:5 › AC-44: ฟอร์มสร้าง payout ค่าเริ่มต้นเดือนก่อน, dblclick ยิง POST ครั้งเดียว, ไม่มี entry → toast, mark paid พร้อม/ไม่พร้อม reference
+  ✓  25 [chromium-affiliate-settings] › e2e/affiliate-admin-payouts.spec.ts:31:5 › AC-26: เฉพาะ payout draft มีปุ่มยกเลิก, ยกเลิกกล่องยืนยันไม่ยิง request, ยืนยันแล้วยิง DELETE ครั้งเดียว
+  ✓  26 [chromium-affiliate-settings] › e2e/affiliate-admin-row-actions.spec.ts:58:5 › AC-13: menuitem Approve กดซ้ำระหว่างรอ response → POST 1 ครั้ง และ badge เป็น active โดยไม่ reload
+  ✓  27 [chromium-affiliate-settings] › e2e/affiliate-admin-row-actions.spec.ts:119:5 › AC-13: Cancel ของ payout กำลังส่ง → เปิดเมนูแถวเดียวกัน menuitem Mark paid disabled จนการยกเลิกจบ
+  ✓  28 [chromium-affiliate-settings] › e2e/affiliate-admin-row-actions.spec.ts:205:5 › AC-13: Delete โปรแกรม draft — คลิกซ้ำใน tick เดียวได้ prompt เดียว, ระหว่าง DELETE ค้าง Edit/Delete disabled, DELETE 1 ครั้ง
+  ✓  29 [chromium-affiliate-settings] › e2e/affiliate-portal-pages.spec.ts:70:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile
+  ✓  30 [chromium-affiliate-settings] › e2e/affiliate-portal-pages.spec.ts:178:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้
+  ✓  31 [chromium-affiliate-settings] › e2e/kyc-6c-payee-profile.spec.ts:145:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → ล็อกระหว่างมีคำขอถอน
+  ✓  32 [chromium-affiliate-settings] › e2e/kyc-6c-payee-profile.spec.ts:291:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ
+  ✓  33 [chromium-affiliate-settings] › e2e/kyc-6c-payee-profile.spec.ts:316:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง
+  ✓  34 [chromium-affiliate-settings] › e2e/kyc-6c-payee-profile.spec.ts:341:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry
+  ✓  35 [chromium-affiliate-settings] › e2e/xp-8a-payout-settings.spec.ts:19:5 › AC-385, AC-396: ตั้งค่าธรรมเนียมถอน — Not set → 15 โดยไม่ reload, 500/-1 ไม่ส่ง, 1.234 พิมพ์ได้แค่ 1.23, บันทึกล้ม toast i18n
+  ✓  36 [chromium-affiliate-settings] › e2e/xp-8a-payout-settings.spec.ts:132:5 › AC-440: ตั้งอัตราหักภาษี — 40 ไม่ส่ง (error ใต้ช่อง), 3 บันทึกแล้ว reload เห็น 3
+  ✓  37 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:461:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว
+  ✓  38 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:557:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง
+  ✓  39 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:647:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม
+  ✓  40 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:682:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี
+  ✓  41 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:707:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ
+  ✓  42 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:792:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount
+  ✓  43 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:888:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280
+  ✓  44 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:888:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280
+  ✓  45 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:931:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ
