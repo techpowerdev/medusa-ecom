@@ -3911,7 +3911,7 @@ none
 - AC-482 (CORE-N1, กฎข้อ 182) unit Vitest `src/lib/util/pagination.test.ts` (เพิ่ม/ใหม่): `"99999999999999999999"` → `page` = 10000, `offset` = 9999 × size (**ล้มบน develop** — ได้ 1e20);
   `"10000"` → 10000; `"0"`/`"-1"`/`"abc"`/`undefined`/`["2"]` → 1; e2e ต่อใน spec vouchers/orders เดิม (`core-108-pagination-chip` หรือ `ev-7e-vouchers-partner` — builder เลือกตามข้อมูลที่มี):
   `/th/account/orders?page=99999999999999999999` → URL ปลายทางไม่มี `page` หรือ `page=<หน้าสุดท้าย>` และ status ของ document < 500, ไม่มีหน้า error (**ล้มบน develop**)
-- AC-483 (CORE-N2, กฎข้อ 183) e2e ใหม่ `e2e/core-n2-payment-method-wrap.spec.ts` (prod build; order ที่จ่ายแบบ manual — setup แบบ `core-107-long-email.spec.ts`) ที่ 320, 390 และ 1280:
+- ☑ AC-483 (CORE-N2, กฎข้อ 183) e2e ใหม่ `e2e/core-n2-payment-method-wrap.spec.ts` (prod build; order ที่จ่ายแบบ manual — setup แบบ `core-107-long-email.spec.ts`) ที่ 320, 390 และ 1280:
   `Range` ครอบข้อความใน `payment-method` → `getClientRects()` ทุกกล่องมี `top` เดียวกัน (ปัดเศษ 1px) (**ล้มบน develop** ที่ 390);
   กล่องที่ครอบส่วน "การชำระเงิน" `scrollWidth ≤ clientWidth`; ข้อความ `payment-method`/`payment-amount` เท่าค่าเดิม (อักษรไทย)
 - AC-484 (CORE-N3, กฎข้อ 184) e2e ใหม่ `e2e/core-n3-register-scroll-top.spec.ts` (prod build, ไม่ login): (1) 375×812 เปิด `/th/account?view=register` → กรอกฟอร์มสมัคร (รหัส ≥ 8) →
@@ -3927,7 +3927,7 @@ CORE-N2: grep `payment-method`/`payment-details-heading` ใน `e2e/` · CORE-N
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | CORE-N1 | ☐ `?page=` มหาศาลของ orders/vouchers ไม่ 500 — จำกัด `MAX_PAGE` แล้ว redirect หน้าสุดท้ายเดิม (กฎข้อ 182) | `src/lib/util/pagination.ts` (+ test), e2e vouchers/orders เดิม 1 ไฟล์ | ~5 LOC + ~60 test | AC-482 | PR เอกสาร r65 | ✓ (สั้น — 1 รูป) |
-| CORE-N2 | ☐ หน้า order ส่วน "การชำระเงิน" ไม่ตัดชื่อวิธีชำระกลางคำที่ 320/390 (กฎข้อ 183) | `src/modules/order/components/payment-details/index.tsx`, e2e ใหม่ | ~5 LOC + ~100 test | AC-483 | PR เอกสาร r65 | ✓ (320/390/1280) |
+| CORE-N2 | ☑ หน้า order ส่วน "การชำระเงิน" ไม่ตัดชื่อวิธีชำระกลางคำที่ 320/390 (กฎข้อ 183) | `src/modules/order/components/payment-details/index.tsx`, e2e ใหม่ | ~5 LOC + ~100 test | AC-483 | PR เอกสาร r65 | ✓ (320/390/1280) |
 | CORE-N3 | ☐ สมัครสำเร็จแล้ว dashboard เริ่มที่บนสุด (กฎข้อ 184) — เริ่มด้วย e2e red | `src/modules/account/components/register/index.tsx` (หรือ component dashboard ที่ builder พิสูจน์ว่าจำเป็น), e2e ใหม่ | ~10 LOC + ~100 test | AC-484 | PR เอกสาร r65 | ✓ (375/1280) |
 
 ∥ กันทั้งสาม (ไม่มีไฟล์ร่วม) และ ∥ ทุก task ของ r65 · SFUI-N2 แก้ `lib/constants.tsx` (`paymentInfoMap`) ที่ CORE-N2 อ่าน — CORE-N2 ห้ามแก้ `constants.tsx` ·

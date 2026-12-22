@@ -126,7 +126,7 @@ evidence `docs/evidence/r65/<TASK>/`
 | PAY-N1 | 06 | backend: ตรวจก่อนตัดเงินข้ามด่าน flash เมื่อ cart กำลัง complete + `invalid_data` เฉพาะจาก inventory | `api/store/carts/[id]/inventory-availability/route.ts` | AC-485 | — | ☐ |
 | PAY-N2 | 06 | poll/นับถอยหลังพร้อมเพย์หยุดเมื่อ session หลุดระหว่าง await + tick ก่อน await | `checkout/components/promptpay-payment/index.tsx` | AC-486 | — | ☐ |
 | CORE-N1 | 01 | `?page=` มหาศาลของ orders/vouchers ไม่ 500 (`MAX_PAGE`) | `lib/util/pagination.ts` | AC-482 | ✓ | ☐ |
-| CORE-N2 | 01 | หน้า order "การชำระเงิน" ไม่ตัดชื่อวิธีชำระกลางคำ (320/390) | `order/components/payment-details` | AC-483 | ✓ | ☐ |
+| CORE-N2 | 01 | หน้า order "การชำระเงิน" ไม่ตัดชื่อวิธีชำระกลางคำ (320/390) | `order/components/payment-details` | AC-483 | ✓ | ☑ |
 | CORE-N3 | 01 | สมัครสำเร็จแล้ว dashboard เริ่มบนสุด (เริ่มด้วย e2e red — ผ่านบน develop = ปิด) | `account/components/register` | AC-484 | ✓ | ☐ |
 | SFUI-N1 | 09 | a11y: spinner ในปุ่มไม่อ่านซ้ำ + `motion-reduce`, ชื่อสินค้าในปุ่มลบ, `autoComplete` ที่อยู่ | `components/button.tsx`, `delete-button`, ฟอร์มที่อยู่ | AC-487–489 | ✓ | ☐ |
 | SFUI-N2 | 09 | ลบ icon/keyframe/provider ideal+bancontact ที่ไม่มีผู้ใช้ | `lib/constants.tsx`, `globals.css`, `common/icons/*` | AC-490 | — | ☐ |
