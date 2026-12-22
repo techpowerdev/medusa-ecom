@@ -1,0 +1,72 @@
+# PAY-N3 (spec 06 กฎข้อ 41, AC-496) — test-only
+# base origin/develop d01f9697 · โค้ดแอปไม่เปลี่ยน
+
+## AC-496 (1) unit Vitest storefront (โค้ดจริง)
+# $ cd apps/storefront && npx vitest run src/pay-n2-promptpay-poll-race.test.tsx --reporter=verbose
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) poll รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder, push ยัง 1 264ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) AC-496: สถานะรอ order (awaitOrder — completeFallback) รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น refunded: ไม่ stopRefunded 5ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh) 5ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) QR แสดง → session หลุด → เลยกำหนดเวลา QR: ไม่ expire()/ไม่สร้าง session ใหม่ 260ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) ควบคุม: session ไม่หลุด → เลยกำหนดเวลา QR แล้ว renew 1 ครั้ง (พฤติกรรมเดิม) 103ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (3) poll รอบแรกค้างข้ามรอบที่ N แล้วกลับมา → ตรวจสต็อกไม่เกิน 1 ครั้งต่อ tick ที่หาร N ลงตัว 10ms
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+
+## AC-496 (1) mutant ในเครื่อง (ไม่ commit) — ลบ if (sessionLost.current) { clearInterval(timer); return } หลัง await ของ poll (promptpay-payment/index.tsx:475-478 — กฎ 40a)
+# ผล: test ใหม่ (สถานะรอ order ผ่าน awaitOrder — completeFallback = true) ล้มที่ promptpay-refunded แสดง (stopRefunded ถูกเรียก)
+#      เคส refunded เดิมของ develop (it.each เริ่มจากสถานะ QR) ผ่านทั้งที่มี mutant → เดิมไม่พิสูจน์ (poll ได้ "wait")
+
+=== mutant: ลบ guard กฎ 40a (promptpay-payment/index.tsx:475-478) + test file ใหม่ (PAY-N3) ===
+ × src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) poll รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder, push ยัง 1 405ms
+ × src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) AC-496: สถานะรอ order (awaitOrder — completeFallback) รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น refunded: ไม่ stopRefunded 18ms
+ × src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh) 11ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) QR แสดง → session หลุด → เลยกำหนดเวลา QR: ไม่ expire()/ไม่สร้าง session ใหม่ 116ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) ควบคุม: session ไม่หลุด → เลยกำหนดเวลา QR แล้ว renew 1 ครั้ง (พฤติกรรมเดิม) 48ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (3) poll รอบแรกค้างข้ามรอบที่ N แล้วกลับมา → ตรวจสต็อกไม่เกิน 1 ครั้งต่อ tick ที่หาร N ลงตัว 11ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) poll รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder, push ยัง 1
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) AC-496: สถานะรอ order (awaitOrder — completeFallback) รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น refunded: ไม่ stopRefunded
+AssertionError: expected <p …(2)></p> to be null
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh)
+AssertionError: expected 'ชำระด้วยพร้อมเพย์ไม่สำเร็จ กรุณาลองให…' to be '' // Object.is equality
+      Tests  3 failed | 3 passed (6)
+
+=== mutant: ลบ guard กฎ 40a + test file เดิมของ develop d01f9697 (it.each refunded/failed เริ่มจากสถานะ QR) ===
+ × src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) poll รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder, push ยัง 1 633ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น refunded หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh) 13ms
+ × src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh) 12ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) QR แสดง → session หลุด → เลยกำหนดเวลา QR: ไม่ expire()/ไม่สร้าง session ใหม่ 191ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) ควบคุม: session ไม่หลุด → เลยกำหนดเวลา QR แล้ว renew 1 ครั้ง (พฤติกรรมเดิม) 181ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (3) poll รอบแรกค้างข้ามรอบที่ N แล้วกลับมา → ตรวจสต็อกไม่เกิน 1 ครั้งต่อ tick ที่หาร N ลงตัว 12ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) poll รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder, push ยัง 1
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh)
+AssertionError: expected 'ชำระด้วยพร้อมเพย์ไม่สำเร็จ กรุณาลองให…' to be '' // Object.is equality
+      Tests  2 failed | 4 passed (6)
+
+## unit Vitest storefront ทั้งชุด (โค้ดจริง)
+ Test Files  233 passed (233)
+      Tests  3272 passed (3272)
+
+## AC-496 (2) integration http (ทีละไฟล์, Redis db 3)
+# $ cd apps/backend && TEST_TYPE=integration:http NODE_OPTIONS=--experimental-vm-modules ./node_modules/.bin/jest --forceExit integration-tests/http/pay-38-inventory-availability.spec.ts
+    ✓ (1) สต็อกพอ → available true; (2) admin ลด stocked_quantity เหลือ 1 → INSUFFICIENT_INVENTORY (1654 ms)
+    ✓ (3) cart สองสินค้า ตัวหนึ่งพอ อีกตัวไม่พอ → INSUFFICIENT_INVENTORY (9364 ms)
+    ✓ (4) variant manage_inventory false และ variant allow_backorder true ที่ stock 0 → available true (1417 ms)
+    ✓ sales channel ไม่มี stock location แล้ว (invalid_data ของ Medusa — complete ก็ล้มแบบเดียวกัน) → INSUFFICIENT_INVENTORY (1089 ms)
+    ✓ (5) ไม่มี token → 401; token ของ customer B → 404 (ownership ADR-013) (1261 ms)
+    ✓ (6) ไม่สร้าง reservation และไม่แก้ cart (updated_at คงเดิม) ทั้งกรณีพอและไม่พอ (1004 ms)
+    ✓ (7) cart ไม่มี line → available true; cart ที่ complete แล้ว → available true (ทาง complete เดิมจัดการ) (1499 ms)
+      ✓ (ก) total_cap 1 และลูกค้า B complete flash 1 หน่วยแล้ว → FLASH_SOLD_OUT (5081 ms)
+      ✓ (ข) per_customer_limit 1 และ A complete flash อีก cart 1 หน่วยแล้ว → FLASH_LIMIT_EXCEEDED (3875 ms)
+      ✓ (ค) แคมเปญ ends_at ผ่านไปแล้ว (cart ยังมี adjustment) → PROMOTION_ENDED (1518 ms)
+      ✓ (ง) flash ขายหมด + สต็อกไม่พอพร้อมกัน → code ของ flash (ลำดับเดียวกับ complete) (4023 ms)
+      ✓ (จ) ยังอยู่ในสิทธิ์ → true; เรียก 3 ครั้งไม่นับ usage/units_sold/reservation; complete ต่อนับเพิ่ม 1 เท่านั้น (5776 ms)
+      ✓ (ฉ) PAY-N1 total_cap 1 และ cart ของ A จองไว้แล้ว (กำลัง complete) → true ไม่นับซ้ำ; release แล้วด่าน flash ยังกัน cart ของ B (8118 ms)
+      ✓ (ช) PAY-N1 total_cap 2 และ cart ของ A จองไว้แล้ว (preview เดิมชน unique) → true ไม่นับซ้ำ (1982 ms)
+Test Suites: 1 passed, 1 total
+Tests:       14 passed, 14 total
+
+## pnpm lint && pnpm typecheck: ผ่าน (exit 0)
