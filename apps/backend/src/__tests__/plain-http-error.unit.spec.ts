@@ -143,9 +143,11 @@ describe("integration-tests/http ความครบของ helper (AC-465 s
     expect(missing).toEqual([])
   })
 
-  it("ไฟล์ที่เรียก api ทั้งหมด 104 ไฟล์ = ติดตั้งแล้ว 99 + ยกเว้น 5", () => {
-    expect(filesCallingApi).toHaveLength(104)
-    expect(filesUsingHelper).toHaveLength(99)
+  // ขั้นต่ำ (ณ XP-N32c: เรียก api 104 = ติดตั้ง 99 + ยกเว้น 5) กัน glob/regex พังเงียบจนเจอ 0 ไฟล์
+  // ไม่ล็อกค่าตายตัว — PR ที่เพิ่มไฟล์ integration ใหม่ไม่ต้องแก้ไฟล์นี้ (AC-463); ตัวป้องกันหลักคือ test ความครบด้านบน
+  it("พบไฟล์ที่เรียก api อย่างน้อย 104 ไฟล์ และติดตั้ง helper อย่างน้อย 99 ไฟล์ (ยกเว้น 5)", () => {
+    expect(filesCallingApi.length).toBeGreaterThanOrEqual(104)
+    expect(filesUsingHelper.length).toBeGreaterThanOrEqual(99)
     expect(Object.keys(NOT_INSTALLED)).toHaveLength(5)
   })
 
