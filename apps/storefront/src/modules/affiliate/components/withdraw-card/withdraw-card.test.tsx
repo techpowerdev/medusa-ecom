@@ -402,15 +402,18 @@ describe("สถานะ payout ในแถว (กฎ 14)", () => {
   })
 
   it("เหตุของ failed จาก failure_code", () => {
-    expect(payoutFailureMessage(row({ status: "failed", failure_code: "INVALID_DESTINATION" }))).toBe(
-      "ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน"
-    )
-    expect(payoutFailureMessage(row({ status: "failed", failure_code: "ACCOUNT_NAME_MISMATCH" }))).toBe(
-      "ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน"
-    )
-    expect(payoutFailureMessage(row({ status: "failed", failure_code: "REJECTED_BY_CHANNEL" }))).toBe(
-      "โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้"
-    )
+    // XP-N38 (spec 12 กฎ 38(c), AC-520 (1)): WJ ผูก "ถูก+ต้อง" และ "ติดต่อ+ร้าน" ไม่ให้ตัดกลางคำที่ < 640px; ช่องว่างระหว่างวลียังตัดได้
+    for (const failure_code of ["INVALID_DESTINATION", "ACCOUNT_NAME_MISMATCH"]) {
+      const message = payoutFailureMessage(row({ status: "failed", failure_code }))
+      expect(message).toMatch(/ถูก\u2060ต้อง/)
+      expect(message).toMatch(/ติดต่อ\u2060ร้าน/)
+      expect(message).not.toMatch(/\u2060 | \u2060/)
+    }
+    // AC-520 (3): ข้อความที่อ่านได้เทียบหลังตัด U+2060 — เท่าเดิมทุกตัวอักษร
+    const readable = (failure_code: string) => payoutFailureMessage(row({ status: "failed", failure_code }))?.replace(/\u2060/g, "")
+    expect(readable("INVALID_DESTINATION")).toBe("ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน")
+    expect(readable("ACCOUNT_NAME_MISMATCH")).toBe("ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน")
+    expect(readable("REJECTED_BY_CHANNEL")).toBe("โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้")
     expect(payoutFailureMessage(row({ status: "paid" }))).toBeNull()
   })
 })

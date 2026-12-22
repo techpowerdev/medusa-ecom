@@ -1,0 +1,86 @@
+# XP-N38 (spec 12 กฎ 38(c), AC-520) — ผล test ในเครื่อง 2026-12-23 บน origin/feature/xendit-payout 9b632ece
+# เครื่อง: backend :9551 (NODE_ENV=production build + medusa start), Xendit จำลอง :4551, DB medusa_xp_n38, Redis db 7; storefront :8551 next build + start; Playwright chromium --workers=1 --retries=0
+#
+# Red (โค้ดเดิม): Vitest 'เหตุของ failed จาก failure_code' ล้ม (ไม่มี U+2060 ระหว่าง ถูก/ต้อง); e2e ชุดหลายสถานะ AC-520 (2) ล้ม 4 ข้อ
+#   ("ถูกต้อง" และ "ติดต่อร้าน" ไม่อยู่บรรทัดเดียว ที่ 320 และ 375) — ตรงกับ qa #974
+#   (AC-440 ฿1,000 ล้มครั้งหนึ่งใน run red ที่ login redirect timeout 5 วิ ตอนเครื่องหนัก — ไม่เกี่ยวกับงานนี้ ผ่านใน run green)
+#
+# คำที่วัด (Range ต่ออักขระ จัดกลุ่มตาม top ของ rect; '|' = U+2060) — ชุดหลายสถานะ + แถว failed REJECTED_BY_CHANNEL (spec ชั่วคราว ไม่ commit):
+#   ก่อนแก้ 320/375: 'ข้อมูลบัญชีไม่ถูก' / 'ต้อง กรุณาติดต่อ' / 'ร้าน'  ← ตัดกลางคำ ถูก/ต้อง และ ติดต่อ/ร้าน
+#                    'โอนไม่สำเร็จ ยอด' / 'กลับมาให้ถอนใหม่ได้'      ← ตัดที่ขอบคำ ยอด|กลับมา (ไม่ใช่กลางคำ) → ข้อความที่สองไม่ต้องผูกเพิ่ม
+#   หลังแก้ 320/375: 'ข้อมูลบัญชีไม่' / 'ถูก|ต้อง กรุณา' / 'ติดต่อ|ร้าน'; ข้อความที่สองเท่าเดิม; 1280 บรรทัดเดียวทั้งสองข้อความ
+
+## Red — Vitest withdraw-card.test.tsx
+     × เหตุของ failed จาก failure_code 24ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 'ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน' to match /ถูก\u2060ต้อง/
+      Tests  1 failed | 53 passed (54)
+
+## Red — e2e/xp-9-portal-withdraw.spec.ts (บรรทัดผล + Error)
+  ✓   1 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:605:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (2.7s)
+  ✓   2 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:701:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (7.0s)
+  ✓   3 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:791:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (3.3s)
+  ✓   4 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:826:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (3.1s)
+  ✓   5 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:851:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (16.3s)
+  ✘   6 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:936:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount (17.7s)
+  ✓   7 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:1033:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (21.8s)
+  ✓   8 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:1033:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (8.9s)
+  ✘   9 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:1080:7 › XP-N34 ตารางรายการจ่ายหลายสถานะ › AC-472/AC-473: แถว failed + requested → td ชิดบนมี padding แนวตั้ง, คอลัมน์สถานะไม่กว้างเกินป้าย, เหตุผลตัดบรรทัดในคอลัมน์ ที่ 320, 375 และ 1280 (8.2s)
+  ✓  10 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:1135:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ (5.2s)
+    Error: expect(page).toHaveURL(expected) failed
+    test-results/xp-9-portal-withdraw-AC-44-dddd2-นยันส่ง-expected-wht-amount-chromium-affiliate-settings/test-failed-1.png
+  2) [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:1080:7 › XP-N34 ตารางรายการจ่ายหลายสถานะ › AC-472/AC-473: แถว failed + requested → td ชิดบนมี padding แนวตั้ง, คอลัมน์สถานะไม่กว้างเกินป้าย, เหตุผลตัดบรรทัดในคอลัมน์ ที่ 320, 375 และ 1280 
+    Error: AC-520 (2) "ถูกต้อง" อยู่บรรทัดเดียว (320)
+    Error: AC-520 (2) "ติดต่อร้าน" อยู่บรรทัดเดียว (320)
+    Error: AC-520 (2) "ถูกต้อง" อยู่บรรทัดเดียว (375)
+    Error: AC-520 (2) "ติดต่อร้าน" อยู่บรรทัดเดียว (375)
+    test-results/xp-9-portal-withdraw-XP-N3-6f621-อลัมน์-ที่-320-375-และ-1280-chromium-affiliate-settings/test-failed-1.png
+  2 failed
+  8 passed (1.7m)
+
+## Green — Vitest withdraw-card.test.tsx
+ Test Files  1 passed (1)
+      Tests  54 passed (54)
+
+## Green — Vitest storefront ทั้งชุด (4 ไฟล์ timeout 5 วิ ตอนเครื่องหนัก — ev-7c, fs-37, pay-16, pay-32 — รันซ้ำแยกผ่านทั้งหมด ไม่เกี่ยวกับงานนี้)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  4 failed | 243 passed (247)
+      Tests  4 failed | 3509 passed (3513)
+### รันซ้ำ 4 ไฟล์
+ Test Files  4 passed (4)
+      Tests  132 passed (132)
+
+## Green — e2e/xp-9-portal-withdraw.spec.ts (AC-387, AC-388, AC-440, AC-455, AC-460, AC-472–474, AC-520)
+  ✓   1 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:605:5 › AC-387: ฿530 ค่าธรรมเนียม 15 → dialog แสดงยอด + ปลายทาง mask → ยืนยัน (dblclick = 1 ครั้ง) → รอแอดมินอนุมัติ → โอนแล้ว (4.4s)
+  ✓   2 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:701:5 › AC-388: ต่ำกว่าขั้นต่ำ / ไม่มีข้อมูลบัญชี → notice; ยอดเปลี่ยนระหว่างเปิด dialog → ข้อความยอดเปลี่ยน + ยอดใหม่; failed INVALID_DESTINATION → ข้อมูลบัญชีไม่ถูกต้อง (6.3s)
+  ✓   3 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:791:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-413: ยอด ฿2,000,100 ค่าธรรมเนียม 15 (ธนาคาร — สุทธิ ฿2,000,085 เกินเพดาน ฿700,000) → notice above_maximum บอกเพดานแทนปุ่ม (1.2s)
+  ✓   4 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:826:7 › XP-N7 เพดานยอดสุทธิ › AC-397/AC-403: ยอด ฿0 ค่าธรรมเนียม 15 → การ์ดไม่มียอดสุทธิติดลบ และไม่มียอดเข้าบัญชี (957ms)
+  ✓   5 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:851:7 › XP-N9 dialog ถอนเมื่อถอนไม่ได้แล้ว › AC-402: เปิด dialog ฿530 → ยอดเพิ่มจนสุทธิเกินเพดาน → ยืนยัน → ข้อความยอดเปลี่ยน + notice above_maximum ใน dialog, ปุ่มยืนยัน disabled ไม่ส่งคำขอ (2.5s)
+  ✓   6 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:936:5 › AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 15 → การ์ด/dialog มีแถวภาษี 3% ฿30 และยอดสุทธิ ฿955 → ยืนยันส่ง expected_wht_amount (2.9s)
+  ✓   7 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:1033:7 › AC-455/AC-460: แถว payout ยอดมีทศนิยม (฿999.99 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (1.7s)
+  ✓   8 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:1033:7 › AC-460: แถว payout ยอดหลักแสน (฿123,456.78 อัตรา 2.75%) → ป้าย/ยอดแต่ละคู่ไม่แยกบรรทัดที่ 320, 375 และ 1280 (1.6s)
+  ✓   9 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:1080:7 › XP-N34 ตารางรายการจ่ายหลายสถานะ › AC-472/AC-473: แถว failed + requested → td ชิดบนมี padding แนวตั้ง, คอลัมน์สถานะไม่กว้างเกินป้าย, เหตุผลตัดบรรทัดในคอลัมน์ ที่ 320, 375 และ 1280 (2.2s)
+  ✓  10 [chromium-affiliate-settings] › e2e/xp-9-portal-withdraw.spec.ts:1135:5 › AC-440: ยอดถึงขั้นต่ำแต่ภาษี + ค่าธรรมเนียม ≥ ยอด → การ์ดมีเหตุผลไม่เหลือยอดให้โอน ไม่มีปุ่มถอน ไม่มียอดติดลบ (1.7s)
+  10 passed (28.0s)
+
+## e2e อื่นที่อ้างหน้า payouts/การถอนของ portal (grep path/testid)
+  ✓   1 [chromium] › e2e/affiliate-portal-polish.spec.ts:49:5 › AC-47: ?page=99 ของ Payouts/Programs → affiliate-page-out-of-range ไทย + ลิงก์หน้าแรก; reversed ขึ้นต้นด้วย − (7.0s)
+  ✓   2 [chromium] › e2e/xp-8b-payout-approve.spec.ts:163:5 › AC-386: แถว requested มี Approve & transfer/Reject ไม่มี Mark paid; ยกเลิกกล่อง = ไม่มี request; ยืนยัน (dblclick) = POST 1 ครั้ง → processing โดยไม่ reload (9.1s)
+  ✓   3 [chromium] › e2e/xp-8b-payout-approve.spec.ts:265:5 › AC-386: Reject + เหตุผล → แถว rejected; เหตุผลเกิน 500 ตัว = error และไม่มี request (4.6s)
+  ✓   4 [chromium] › e2e/xp-8b-payout-approve.spec.ts:302:5 › AC-386: Xendit (mock) ตอบ 400 → toast ข้อความตามรหัส XENDIT_PAYOUT_REJECTED และแถวยัง requested (7.3s)
+  ✓   5 [chromium] › e2e/xp-8b-payout-approve.spec.ts:352:7 › XP-N14 เพดานตามปลายทาง › AC-414/AC-427: คำขอสุทธิ ฿1,000,000 ปลายทางธนาคาร → Approve → toast เกินเพดาน และแถวยัง requested (3.3s)
+  ✓   6 [chromium] › e2e/xp-8b-payout-approve.spec.ts:400:9 › D1 en › AC-386: ยอด 5–6 หลักทุกสถานะ (en) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (2.8s)
+  ✓   7 [chromium] › e2e/xp-8b-payout-approve.spec.ts:400:9 › D1 th › AC-386: ยอด 5–6 หลักทุกสถานะ (th) — ตาราง Payouts ไม่ล้นแนวนอนที่ 1280 และบรรทัดย่อยมีค่าเต็มใน title (3.5s)
+  ✓   8 [chromium] › e2e/xp-8b-payout-approve.spec.ts:484:5 › AC-440: บรรทัดย่อยภาษีใต้ยอดในตาราง Payouts + prompt Approve/Mark paid แสดงภาษีและยอดสุทธิ; ตารางไม่ล้นที่ 1280 (6.0s)
+  ✓   9 [chromium-affiliate-settings] › e2e/affiliate-portal-pages.spec.ts:70:5 › AC-40: nav ของ portal → Programs, Earnings (reversed แยกติดลบ), Payouts ไม่มี reference, Profile (5.2s)
+  ✓  10 [chromium-affiliate-settings] › e2e/affiliate-portal-pages.spec.ts:178:5 › AC-40: affiliate ที่ถูกระงับ → Products/Programs แสดง affiliate-status-notice, Earnings/Payouts เปิดได้ (3.9s)
+  ✓  11 [chromium-affiliate-settings] › e2e/kyc-6c-payee-profile.spec.ts:145:5 › AC-428: affiliate เดิมกรอกข้อมูลผู้รับเงิน → อัปเอกสาร (GIF/เกิน 10 MB/10 MB พอดี) → รอตรวจ → แก้หลังตรวจกลับเป็นรอตรวจ → การ์ดถอนมีลิงก์ → ล็อกระหว่างมีคำขอถอน (20.7s)
+  ✓  12 [chromium-affiliate-settings] › e2e/kyc-6c-payee-profile.spec.ts:291:7 › ไม่มี JavaScript › AC-428: ปิด JavaScript → อัปรูปบัตรผ่าน affiliate-payee-id-card-upload-form ได้ (progressive) และกลับเป็นรอตรวจ (2.5s)
+  ✓  13 [chromium-affiliate-settings] › e2e/kyc-6c-payee-profile.spec.ts:316:5 › AC-428: สมัครหน้าใหม่พร้อมไฟล์สองใบ (มี JS) → เข้า portal ทันที และหน้าโปรไฟล์มีวันที่อัปของเอกสารทั้งสอง (3.5s)
+  ✓  14 [chromium-affiliate-settings] › e2e/kyc-6c-payee-profile.spec.ts:341:5 › AC-428: สมัครสำเร็จแต่อัปเอกสารล้ม (server action ตอบ 500) → หน้าโปรไฟล์ + notice affiliate-payee-document-retry (5.3s)
+  14 passed (1.5m)
+
+## e2e unit sfui-21-consistency (อ้าง testid ของหน้า payouts)
+  19 passed (6.9s)
+
+## pnpm lint && pnpm typecheck: exit 0 (0 errors; warning เดิมของ repo)
