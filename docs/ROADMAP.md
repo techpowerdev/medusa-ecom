@@ -152,7 +152,7 @@ XP-N37 ต้อง merge ก่อน PR sync develop → feature ที่ม�
 | XP-N33 | portal ตาราง payout จอแคบ: ระยะห่างคอลัมน์, < 640px 2 คอลัมน์ (งวด/วันที่จ่ายเป็นบรรทัดย่อย), วันที่ไม่ตัดกลาง, "·" ไม่ขึ้นบรรทัด — AC-466–468 | Q-R64-1 = ก (owner 2026-12-22) ∥ | ✓ | ☑ #968 |
 | XP-N34 | portal ตาราง payout: `td` padding แนวตั้ง + `align-top`, < 640px คอลัมน์สถานะไม่ถูกเหตุผลยาวดันกว้าง — AC-472–474 (r65) | — ∥ (ห้ามแก้ `expectPaidAt`) | ✓ | ☐ |
 | XP-N35 | e2e เช็ก `"จ่าย\u00a0"` ด้วย `startsWith` + `affiliate-tracking` ห่อ `api.post` ด้วย `raw` + static — AC-475–476 (r65) | — ∥ | — | ☐ |
-| XP-N36 | e2e ที่เขียน `affiliate_setting` 10 ไฟล์ → project `chromium-affiliate-settings` `workers: 1` + CI + static — AC-477 (r65) | — ∥ | — | ☐ |
+| XP-N36 | e2e ที่เขียน `affiliate_setting` 10 ไฟล์ → project `chromium-affiliate-settings` `workers: 1` + CI + static — AC-477 (r65) | — ∥ | — | ☑ |
 | XP-N37 | spinner 2 จุดบน feature: `motion-reduce:animate-none` + `aria-hidden` ในปุ่ม + Vitest — AC-478 (r65) | — ∥ (merge ก่อน sync SFUI-N1) | — | ☐ |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
