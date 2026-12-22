@@ -61,7 +61,7 @@ describe("โค้ดส่วนลด (submitPromotionCodes)", () => {
 describe("แก้จำนวนในตะกร้า (changeLineQuantity)", () => {
   it("unauthorized → SIGN_IN_AGAIN_MESSAGE", async () => {
     updateLineItem.mockResolvedValueOnce({ error: "unauthorized" })
-    await expect(changeLineQuantity("line_1", 2)).resolves.toBe(SIGN_IN_AGAIN_MESSAGE)
+    await expect(changeLineQuantity("line_1", 2)).resolves.toEqual({ message: SIGN_IN_AGAIN_MESSAGE, signIn: true })
     expect(updateLineItem).toHaveBeenCalledWith({ lineId: "line_1", quantity: 2 })
   })
 
@@ -69,9 +69,10 @@ describe("แก้จำนวนในตะกร้า (changeLineQuantity)"
     updateLineItem.mockResolvedValueOnce({ error: "failed" })
     const failed = await changeLineQuantity("line_1", 2)
     updateLineItem.mockRejectedValueOnce(REJECTED)
-    await expect(changeLineQuantity("line_1", 2)).resolves.toBe(failed)
-    expect(failed).toMatch(THAI)
-    expect(failed).not.toBe(SIGN_IN_AGAIN_MESSAGE)
+    await expect(changeLineQuantity("line_1", 2)).resolves.toEqual(failed)
+    expect(failed?.message).toMatch(THAI)
+    expect(failed?.message).not.toBe(SIGN_IN_AGAIN_MESSAGE)
+    expect(failed?.signIn).toBe(false)
   })
 
   it("สำเร็จ → null", async () => {

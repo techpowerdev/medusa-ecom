@@ -5,6 +5,7 @@ import { INSUFFICIENT_INVENTORY_MESSAGE } from "@lib/util/insufficient-inventory
 import { UPDATE_QUANTITY_FAILED, changeLineQuantity } from "@modules/cart/components/item"
 
 // CORE-48 (spec 01 กฎข้อ 106, AC-143): `changeLineQuantity` แปลง code ของ `updateLineItem` → ข้อความไทยที่ `product-error-message` แสดง
+// CORE-N4 (กฎข้อ 185c): คืน `{ message, signIn }` — ลิงก์ "เข้าสู่ระบบ" เฉพาะ `unauthorized`
 const updateLineItem = vi.fn()
 vi.mock("@lib/data/cart", () => ({
   updateLineItem: (...a: unknown[]) => updateLineItem(...a),
@@ -16,12 +17,12 @@ beforeEach(() => vi.clearAllMocks())
 
 describe("changeLineQuantity (กฎข้อ 106)", () => {
   it.each([
-    ["INSUFFICIENT_INVENTORY", INSUFFICIENT_INVENTORY_MESSAGE],
-    ["failed", UPDATE_QUANTITY_FAILED],
-    ["unauthorized", SIGN_IN_AGAIN_MESSAGE],
-  ])("%s → ข้อความที่ถูกต้อง", async (code, message) => {
+    ["INSUFFICIENT_INVENTORY", INSUFFICIENT_INVENTORY_MESSAGE, false],
+    ["failed", UPDATE_QUANTITY_FAILED, false],
+    ["unauthorized", SIGN_IN_AGAIN_MESSAGE, true],
+  ])("%s → ข้อความ %s, signIn %s", async (code, message, signIn) => {
     updateLineItem.mockResolvedValueOnce({ error: code })
-    await expect(changeLineQuantity("line_1", 10)).resolves.toBe(message)
+    await expect(changeLineQuantity("line_1", 10)).resolves.toEqual({ message, signIn })
     expect(updateLineItem).toHaveBeenCalledWith({ lineId: "line_1", quantity: 10 })
   })
 

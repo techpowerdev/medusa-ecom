@@ -3985,7 +3985,7 @@ unit Vitest: AC-491 (1) · e2e prod build + qa: AC-491 (2)–(3) · regression: 
 ### Tasks (CORE-N4)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N4 | ☐ 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" ที่กลับหน้าเดิม (กฎข้อ 185) | `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx` (ใช้ `AccountLink` เดิม — ไม่แก้ไฟล์นั้น), unit เดิม 3 ไฟล์ + unit ใหม่, e2e ใหม่ | ~30 LOC + ~200 test | AC-491 | PR เอกสาร r65 | ✓ (/cart + checkout ที่ 375/1280) |
+| CORE-N4 | ☑ — 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" ที่กลับหน้าเดิม (กฎข้อ 185) | `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx` (ใช้ `AccountLink` เดิม — ไม่แก้ไฟล์นั้น), unit เดิม 3 ไฟล์ + unit ใหม่, e2e ใหม่ | ~30 LOC + ~200 test | AC-491 | PR เอกสาร r65 | ✓ (/cart + checkout ที่ 375/1280) |
 
 ไฟล์ร่วม: `modules/cart/components/item/index.tsx` กับ **SFUI-N1** — SFUI-N1 แตะ `:157` (ส่ง `itemTitle` ให้ `DeleteButton`) และ `:195` (`<Spinner` เติม `motion-reduce:animate-none`);
 CORE-N4 แตะ `:36-44` (`changeLineQuantity`) และ `:198` (`product-error-message` + `AccountLink`) — `:195` กับ `:198` อยู่ติดกัน conflict ได้ → ไม่ต้องรอ แต่ตัวที่ merge ทีหลัง sync

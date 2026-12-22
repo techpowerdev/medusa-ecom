@@ -135,7 +135,7 @@ const LineLogin = ({ countryCode, path, intent, returnTo, actor = "customer" }: 
       </noscript>
       {status?.state === "loading" && (
         <p className="flex items-center gap-2 text-sm leading-6 text-foreground" data-testid="line-loading">
-          <Spinner aria-label="กำลังโหลด" />
+          <Spinner aria-label="กำลังโหลด" className="motion-reduce:animate-none" />
           {linking ? "กำลังเชื่อมบัญชี LINE..." : "กำลังเข้าสู่ระบบด้วย LINE..."}
         </p>
       )}
