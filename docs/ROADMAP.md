@@ -154,7 +154,7 @@ evidence `docs/evidence/r65/<TASK>/`
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
 | OPS-N4 | 07 | guard body-ใน-expect แบบ AST + `support/medusa.ts:235` ไม่ stringify complete cart | `e2e/sec-2-*.unit.spec.ts`, `e2e/support/medusa.ts` | AC-498 | — | ☐ |
-| PAY-N3 | 06 | (test-only) PAY-N2 เคส refunded พิสูจน์กิ่ง `stopRefunded` + PAY-N1 (ฉ) cart อื่นยังถูกด่าน flash | `pay-n2-promptpay-poll-race.test.tsx`, `pay-38-inventory-availability.spec.ts` | AC-496 | — | ☐ |
+| PAY-N3 | 06 | (test-only) PAY-N2 เคส refunded เริ่มจากสถานะรอ order (`awaitOrder`) ให้ถึงกิ่ง `stopRefunded` + mutant + PAY-N1 (ฉ) cart อื่นยังถูกด่าน flash | `pay-n2-promptpay-poll-race.test.tsx`, `pay-38-inventory-availability.spec.ts` | AC-496 | — | ☐ |
 | SFUI-N3 | 09 | ลบคำ iDeal/Bancontact ที่ค้าง (test/comment) + guard ทั้ง `src/` | `user-messages-thai.test.ts`, `lib/data/cookies.ts` | AC-497 | — | ☐ |
 | CORE-N7 | 01 | `?page=` ที่ไม่ใช่จำนวนเต็มบวก → redirect URL ไม่มี `page` (orders/vouchers) | `lib/util/pagination.ts`, หน้า orders/vouchers | AC-495 | — | ☐ |
 | CORE-N6 | 01 | `sign-in-again-link` สูง ≥ 24px + เลิก warning exhaustive-deps + unit ทาง renew 401 | `cart/components/item`, `checkout/components/payment` | AC-493–494 | ✓ | ☐ |
@@ -163,7 +163,8 @@ evidence `docs/evidence/r65/<TASK>/`
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r66 → OPS-N4 (guard ใน `lint-typecheck`) → PAY-N3 → SFUI-N3 → CORE-N7 → CORE-N6 → CORE-N5
   (e2e auth regression กว้างสุด — อาจปิดโดยไม่มีโค้ดถ้า e2e ผ่านบน develop) · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)
 - × feature: OPS-N4 guard อ่าน `support/*.ts` ของ feature เมื่อ sync (grep ไม่พบ offender ใหม่) · PAY-N3 ชนไฟล์ `pay-38-inventory-availability.spec.ts` (helper http-error บน feature — เก็บทั้งสองฝั่ง) ·
-  SFUI-N3 ครอบสองจุดเดียวกันบน feature (ไม่ต้องมี task ฝั่ง feature) · PAY-N3 อยู่ใน closure `refund_email` → CI รัน pay-19
+  SFUI-N3 ครอบสองจุดเดียวกันบน feature (ไม่ต้องมี task ฝั่ง feature) · ทุก task r66 อยู่ใน closure `refund_email` (PAY-N3, OPS-N4 `support/medusa.ts`, CORE-N6 `cart`/`checkout`,
+  CORE-N5/N7, SFUI-N3 `src/lib/*`) → CI รัน pay-19
 - ตัดทิ้ง (ตรวจแล้ว): spinner ปุ่ม "ลบ" แบบมีข้อความ (แก้แล้วใน #984 — `aria-hidden` ทั้งสองจุด) · ชื่อหน้าปัจจุบัน pagination orders vs vouchers (accessible name = "หน้า 2" ทั้งคู่ — `aria-label` ทับข้อความ) ·
   `aria-busy` ปุ่มลบ (owner ยังไม่ตัดสิน — ไม่รวม)
 
@@ -543,7 +544,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
-- r66: ไม่มีคำถามฝั่ง develop (Q-R66-1 เรื่อง guard e2e ที่พึ่งข้อมูลของ spec อื่น อยู่ใน spec 12 บน `feature/xendit-payout` — ไม่ block task ใด)
+- r66: ไม่มีคำถามค้าง · ~~Q-R66-1~~ = **ก ไม่ทำ guard** (owner 2026-12-23): e2e ที่พึ่งข้อมูลของ spec อื่นใน shard เดียวกัน — บันทึกใน spec 12 บน `feature/xendit-payout`
 - r65: ไม่มีคำถามค้าง · ~~Q-R65-1~~ = **ข** (owner 2026-12-22): 401 จาก `initiatePaymentSession`/`updateLineItem` คงข้อความ "กรุณาเข้าสู่ระบบอีกครั้ง"
   แล้วเพิ่มลิงก์ "เข้าสู่ระบบ" ใต้ข้อความ (กลับหน้าเดิมผ่าน `return_to`) → **CORE-N4** (spec 01 กฎข้อ 185, AC-491)
 - ไม่มีคำถามค้างของรอบ 60–62 (ณ 2026-12-15) — งานของ owner: ตั้งค่า LINE console + smoke test LINE จริง แล้วสั่ง release v0.9.0 (รอบ 60–62)

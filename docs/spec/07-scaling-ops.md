@@ -1506,7 +1506,7 @@ unit Playwright (`test:e2e:unit` — job `lint-typecheck`): AC-498 (1)–(4) · 
 |----|------|------|------|----|---------|------|
 | OPS-N4 | (e2e/CI) guard body-ใน-expect เป็น AST (หลายบรรทัด/comma/stringify ทุกกิ่ง) + `support/medusa.ts:235` ไม่ stringify complete cart (กฎข้อ 35) | `apps/storefront/e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`, `apps/storefront/e2e/support/medusa.ts` (บรรทัดเดียว) | ~5 + ~80 test | AC-498 | PR เอกสาร r66 | — |
 
-∥ ทุก task r66 (ไม่มีไฟล์ร่วม) · × feature: guard อ่านทุก `support/*.ts` — feature มี `support/{affiliate,xendit,admin-auth,line,…}.ts`; grep บน `0685d587` ไม่พบ `expect(` ที่มี `.text()`/`JSON.stringify` นอกที่ develop มี
+∥ ทุก task r66 (ไม่มีไฟล์ร่วม) · `e2e/support/medusa.ts` อยู่ใน closure `refund_email` (กฎข้อ 33, `classify-changes.sh:55`) → CI รัน pay-19 · × feature: guard อ่านทุก `support/*.ts` — feature มี `support/{affiliate,xendit,admin-auth,line,…}.ts`; grep บน `0685d587` ไม่พบ `expect(` ที่มี `.text()`/`JSON.stringify` นอกที่ develop มี
 (`admin-auth.ts` ใช้ `throw new Error(redact(…))` ไม่ใช่ expect) → PR sync develop → feature หลัง OPS-N4 รัน `test:e2e:unit sec-2` ก่อน push · evidence `docs/evidence/r66/OPS-N4-tests.txt`
 
 ### Open questions (OPS-N4)

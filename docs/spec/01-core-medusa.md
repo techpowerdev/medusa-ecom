@@ -4076,7 +4076,8 @@ regression: grep `sign-in-button`, `register-button`, `account-nav`, `sign-in-ag
 | CORE-N6 | `sign-in-again-link` สูง ≥ 24px + เลิก warning exhaustive-deps + unit ทาง renew 401 (กฎข้อ 187) | `src/modules/cart/components/item/index.tsx` (className บรรทัดเดียว), `src/modules/checkout/components/payment/index.tsx`, `src/core-n4-sign-in-again-link.test.tsx`, `e2e/core-n4-sign-in-again-link.spec.ts` | ~5 LOC + ~100 test | AC-493, AC-494 | PR เอกสาร r66 | ✓ (/cart + checkout ที่ 375/1280) |
 | CORE-N7 | `?page=` ที่ไม่ใช่จำนวนเต็มบวก → redirect URL ที่ไม่มี `page` (orders/vouchers) (กฎข้อ 188) | `src/lib/util/pagination.ts` (+ test), `src/app/[countryCode]/(main)/account/@dashboard/{orders,vouchers}/page.tsx`, `e2e/core-108-pagination-chip.spec.ts` | ~15 LOC + ~80 test | AC-495 | PR เอกสาร r66 | — (redirect ตรวจด้วย e2e; หน้าตาไม่เปลี่ยน) |
 
-∥ กันทั้งสาม (ไม่มีไฟล์ร่วม) และ ∥ PAY-N3, SFUI-N3, OPS-N4 · CORE-N6 แตะ `payment/index.tsx` — ไม่มี task r66 อื่นแตะ · evidence `docs/evidence/r66/<TASK>/` (ผล test `docs/evidence/r66/<TASK>-tests.txt`)
+∥ กันทั้งสาม (ไม่มีไฟล์ร่วม) และ ∥ PAY-N3, SFUI-N3, OPS-N4 · CORE-N6 แตะ `payment/index.tsx` — ไม่มี task r66 อื่นแตะ ·
+ทั้งสามอยู่ใน closure `refund_email` (spec 07 กฎข้อ 33 — CORE-N6 `modules/{cart,checkout}/*`, CORE-N5/N7 `src/lib/*`) → CI รัน pay-19 · evidence `docs/evidence/r66/<TASK>/` (ผล test `docs/evidence/r66/<TASK>-tests.txt`)
 
 ### Open questions (r66 — spec 01)
 none
