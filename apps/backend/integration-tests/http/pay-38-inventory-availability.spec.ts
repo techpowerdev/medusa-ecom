@@ -444,6 +444,10 @@ medusaIntegrationTestRunner({
         expect(await check(cartId)).toEqual(AVAILABLE)
         expect(await flashState(campaignId, cartId)).toEqual(before)
 
+        // PAY-N3 (กฎข้อ 41b, AC-496 (2)): ระหว่าง A ถือ reservation การข้ามด่าน flash ผูกกับ cart ของ A เท่านั้น — cart ของ B ยังถูกกัน
+        expect(await check(otherCartId, other)).toEqual(blocked("FLASH_SOLD_OUT"))
+        expect(await flashState(campaignId, cartId)).toEqual(before)
+
         // ไม่มี reservation แล้ว → ด่าน flash กลับมาทำงาน: cap เต็มจาก order อื่นของ A → cart ของ B ได้ FLASH_SOLD_OUT
         await flashSale.releaseCartReservations(cartId)
         await completeOrder(await readyCart(ownerId), owner)

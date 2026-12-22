@@ -1443,13 +1443,13 @@ none (แก้ `e2e/support/*` + unit ของ e2e)
       `expect(x, await res.text())`, `expect(x, JSON.stringify(…))`); ไม่ขยายกฎ fill/console อีเมลไปทุกไฟล์ support (helper login ใช้อีเมลสุ่ม)
 
 ### Acceptance criteria (OPS-N3)
-- AC-480 (OPS-N3, กฎ 34a–34b) ☑ (1)–(5) ในเครื่อง — `docs/evidence/ops/OPS-N3-tests.txt`; (6) ดู CI ของ PR · unit Playwright ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` (โปรเจกต์ `unit` — ไม่มี browser): (1) page ปลอม `{ isClosed: () => false, unrouteAll }` → `unrouteAll` ถูกเรียก 1 ครั้งด้วย
+- AC-480 (OPS-N3, กฎ 34a–34b) ☑ #978 (1)–(5) ในเครื่อง — `docs/evidence/ops/OPS-N3-tests.txt`; (6) ดู CI ของ PR · unit Playwright ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` (โปรเจกต์ `unit` — ไม่มี browser): (1) page ปลอม `{ isClosed: () => false, unrouteAll }` → `unrouteAll` ถูกเรียก 1 ครั้งด้วย
   `{ behavior: "ignoreErrors" }`; (2) `unrouteAll` reject → ฟังก์ชัน resolve; (3) `isClosed()` = true → ไม่เรียก; (4) static: fixture `page` ใน `fixtures.ts` เรียกฟังก์ชันนี้หลัง `use`;
   (5) static (ตรวจเฉพาะ**บรรทัด `import`** — ชื่อ helper ที่เป็น string ใน `ops-n2-refund-email-gate.unit.spec.ts`/`sec-2-*.unit.spec.ts` ไม่นับ): ทุก `e2e/*.spec.ts` ที่มีบรรทัด import
   จาก `./support/promptpay-race`, `./support/search-mock` หรือ `./support/server-action` มีบรรทัด import `test` จาก `./support/fixtures` (self-check: fixture string ที่ import helper แต่ `test` มาจาก `@playwright/test` → ถูกจับ;
   string ที่มีชื่อ helper นอกบรรทัด import → ไม่ถูกจับ);
   (6) e2e เดิมที่ใช้ helper ทั้งสามผ่าน (CI ชุดเต็ม — `fixtures.ts` ถูก import ทุก shard)
-- AC-481 (OPS-N3, กฎ 34c–34d) ☑ guard + mutation ในเครื่อง — `docs/evidence/ops/OPS-N3-tests.txt`; e2e ชุดเต็มดู CI ของ PR · unit เดิม `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` เพิ่ม test: อ่านทุก `e2e/support/*.ts` → ไม่มี offender ของรูป body-ใน-expect (**ล้มบน develop** ที่ `group-buy.ts:22`, `admin.ts:194`, `evoucher.ts:129`);
+- AC-481 (OPS-N3, กฎ 34c–34d) ☑ #978 guard + mutation ในเครื่อง — `docs/evidence/ops/OPS-N3-tests.txt`; e2e ชุดเต็มดู CI ของ PR · unit เดิม `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts` เพิ่ม test: อ่านทุก `e2e/support/*.ts` → ไม่มี offender ของรูป body-ใน-expect (**ล้มบน develop** ที่ `group-buy.ts:22`, `admin.ts:194`, `evoucher.ts:129`);
   mutation เดิม 3 บรรทัดยังถูกจับ; `support/evoucher.ts:23` (มีเงื่อนไข) และ `support/cleanup.ts:28` (ไม่ใช่ expect) ไม่ถูกจับ; ข้อความใหม่ของ `evoucher.ts:129` ไม่มี `JSON.stringify(done)`;
   e2e ที่ใช้ `group-buy.ts`/`admin.ts`/`evoucher.ts` (`completeEvoucherOrder` ฯลฯ) ผ่าน (CI)
 
@@ -1465,11 +1465,55 @@ none (แก้ `e2e/support/*` + unit ของ e2e)
 ### Tasks (OPS-N3)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| OPS-N3 | ☑ (e2e/CI) fixture `page` ถอด route ตอนจบ test + body ใน expect ของ support เฉพาะตอนล้ม + guard ทุก `support/*.ts` (กฎข้อ 34) | `apps/storefront/e2e/support/{fixtures,medusa,group-buy,admin,evoucher}.ts`, spec ที่ต้องเปลี่ยน import ตามกฎ 34b (ถ้ามี), `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`, ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` | ~25 + ~120 test | AC-480, AC-481 | PR เอกสาร r65 | — |
+| OPS-N3 | ☑ #978 (e2e/CI) fixture `page` ถอด route ตอนจบ test + body ใน expect ของ support เฉพาะตอนล้ม + guard ทุก `support/*.ts` (กฎข้อ 34) | `apps/storefront/e2e/support/{fixtures,medusa,group-buy,admin,evoucher}.ts`, spec ที่ต้องเปลี่ยน import ตามกฎ 34b (ถ้ามี), `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`, ใหม่ `e2e/ops-n3-unroute.unit.spec.ts` | ~25 + ~120 test | AC-480, AC-481 | PR เอกสาร r65 | — |
 
 ∥ ทุก task ของ r65 (ไม่มีไฟล์ร่วม) · `support/admin.ts` — ถ้า `feature/xendit-payout` แตะไฟล์นี้ตอนรวม ให้ฝั่งที่ merge ทีหลัง sync (แก้บรรทัดเดียว)
 
 ### Open questions (OPS-N3)
+none
+
+## Follow-up r66 — OPS-N4 guard body-ใน-expect แบบ AST (2026-12-23 — owner "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม")
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `144b2d6e` · ต่อจากกฎข้อ 34 · AC-498
+ที่มา: review #978 — guard 34d (`BODY_IN_EXPECT` ใน `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts:128-143`) ตรวจทีละบรรทัดด้วย `expect(?:\.soft)?\([^,\n]*,` →
+ไม่จับ (1) `expect(` ที่อาร์กิวเมนต์ขึ้นบรรทัดใหม่ (มีจริงใน `support/evoucher.ts:130`, `support/keyboard.ts:19` — ตอนนี้สะอาด แต่รูปนี้หลุด guard) และ (2) อาร์กิวเมนต์แรกที่มี comma (`expect(fn(a, b), await res.text())`)
+· ตรวจเพิ่มบน `144b2d6e`: `support/medusa.ts:235` `expect(completed.type, … : \`complete cart: ${JSON.stringify(completed)}\`)` — มีเงื่อนไข (ผ่านกฎ 34d) แต่เป็น response ของ complete cart
+ทั้งก้อน (มีอีเมล) รูปเดียวกับที่กฎ 34c ห้ามใน `evoucher.ts:129` แม้ตอนล้ม
+Out of scope: กฎ fill/console อีเมล (คงที่ `PAY19_CHAIN` — กฎ 34d) · `e2e/*.spec.ts` (Out of scope ของ OPS-N3 เดิม)
+
+### What Medusa already gives us (OPS-N4)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| อ่าน source เป็น AST | — (`typescript` ใน devDependencies ของ storefront — `ts.createSourceFile` ใช้แล้วใน unit e2e 11 ไฟล์ เช่น `sfui-26-forms.unit.spec.ts`, `support/sfui-source.ts`) | ใช้ตามเดิม — ไม่เพิ่ม dependency |
+
+### Data model / Workflows / API routes / Admin UI / Storefront
+none (แก้ unit ของ e2e + `support/medusa.ts` บรรทัดเดียว)
+
+### Business rules (OPS-N4)
+35. (OPS-N4) (a) guard 34d เปลี่ยนจาก regex ทีละบรรทัดเป็น AST (`ts.createSourceFile`) ของทุก `e2e/support/*.ts`: ทุก call `expect(…)`/`expect.soft(…)` ที่มีอาร์กิวเมนต์ที่ 2 → offender เมื่อ
+        อาร์กิวเมนต์ที่ 2 (ไม่ว่ากี่บรรทัด) **โดยไม่ผ่านกิ่ง `?:`** มี `await <x>.text()` (ตรงๆ หรือใน template span) หรือมี `JSON.stringify(` **ที่ใดก็ได้รวมในกิ่ง `?:`**
+        (body ของ response ห้ามแบบไม่มีเงื่อนไข — คงกฎ 34d; object ทั้งก้อนห้ามทุกกิ่ง — ขยายจากกฎ 34c); รายงาน `file:line` ของ `expect`
+    (b) `support/medusa.ts:235` ข้อความตอนล้มใส่ได้เฉพาะ `type` + `error.message` (ถ้ามี) แบบกฎ 34c — ห้าม `JSON.stringify(completed)`
+    (c) mutation/self-check เดิมของ AC-481 ยังถูกจับ/ไม่ถูกจับเหมือนเดิม (ย้ายมาตรวจผ่าน AST); `support/evoucher.ts:23` (มีเงื่อนไข `.text()`) และ `support/cleanup.ts:28` (ไม่ใช่ expect) ไม่ถูกจับ
+
+### Acceptance criteria (OPS-N4)
+- AC-498 (OPS-N4, กฎข้อ 35) ☑ (1)–(4) ในเครื่อง — `docs/evidence/r66/OPS-N4-tests.txt`; (5) ดู CI ของ PR · unit เดิม `e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`: (1) self-check ใหม่ถูกจับ: `expect(\n  res.status(),\n  \`${what}: ${await res.text()}\`\n).toBe(200)` (หลายบรรทัด),
+  `expect(fn(a, b), await res.text())` (comma ในอาร์กิวเมนต์แรก), `expect.soft(x, JSON.stringify(y))`, `expect(x, ok ? "a" : JSON.stringify(y))` (stringify ในกิ่ง) — แบบที่ 1, 2, 4 **ไม่ถูกจับด้วย regex เดิม** (แบบที่ 3 regex เดิมจับได้ — กันถอย);
+  ผลของ regex เดิมกับสี่แบบบันทึกใน `docs/evidence/r66/OPS-N4-tests.txt` (ไม่ต้องคง regex เดิมไว้ใน test); (2) ไม่ถูกจับ: `expect(x, ok ? what : \`${what}: ${await res.text()}\`)`, `failed.push(\`${await res.text()}\`)`, `expect(x).toBe(1)`;
+  (3) อ่านทุก `e2e/support/*.ts` → offender = [] (**ล้มบน develop** ที่ `support/medusa.ts:235` ด้วยกฎ 35a ท่อน stringify); (4) mutation 3 บรรทัดเดิมของ AC-481 ยังถูกจับ;
+  (5) e2e ที่ใช้ `completeCart`/helper ของ `support/medusa.ts:235` ผ่าน (CI)
+
+### Test plan (OPS-N4)
+unit Playwright (`test:e2e:unit` — job `lint-typecheck`): AC-498 (1)–(4) · e2e เดิม (CI ชุดเต็ม): AC-498 (5)
+
+### Tasks (OPS-N4)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| OPS-N4 | ☑ (e2e/CI) guard body-ใน-expect เป็น AST (หลายบรรทัด/comma/stringify ทุกกิ่ง) + `support/medusa.ts:235` ไม่ stringify complete cart (กฎข้อ 35) | `apps/storefront/e2e/sec-2-admin-secret-out-of-trace.unit.spec.ts`, `apps/storefront/e2e/support/medusa.ts` (บรรทัดเดียว) | ~5 + ~80 test | AC-498 | PR เอกสาร r66 | — |
+
+∥ ทุก task r66 (ไม่มีไฟล์ร่วม) · `e2e/support/medusa.ts` อยู่ใน closure `refund_email` (กฎข้อ 33, `classify-changes.sh:55`) → CI รัน pay-19 · × feature: guard อ่านทุก `support/*.ts` — feature มี `support/{affiliate,xendit,admin-auth,line,…}.ts`; grep บน `0685d587` ไม่พบ `expect(` ที่มี `.text()`/`JSON.stringify` นอกที่ develop มี
+(`admin-auth.ts` ใช้ `throw new Error(redact(…))` ไม่ใช่ expect) → PR sync develop → feature หลัง OPS-N4 รัน `test:e2e:unit sec-2` ก่อน push · evidence `docs/evidence/r66/OPS-N4-tests.txt`
+
+### Open questions (OPS-N4)
 none
 
 ## Open questions (รอบ 35)

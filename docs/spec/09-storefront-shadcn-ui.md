@@ -1450,7 +1450,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   `src/lib/hooks/use-action-form.ts` หรือไฟล์ฟอร์มในตารางกฎ 94 เท่านั้น
 - AC-261 (SFUI-26a, กฎ 96–98) ☑ SFUI-26a — unit ใหม่ `src/lib/forms/form-data.test.ts`: `formDataToObject` ของ FormData `{ "shipping_address.first_name": "ก", same_as_billing: "on", "quantity:item_1": "2" }`
   → `{ shipping_address: { first_name: "ก" }, same_as_billing: "on", "quantity:item_1": "2" }`; `toFieldErrors(zodError)` คืน key แบบจุด (`shipping_address.first_name`) ข้อความแรกต่อช่อง;
-  `toRhfErrors` แปลงเป็น object ซ้อนที่ RHF ใช้ (`errors.shipping_address.first_name.message`); schema ตัวอย่างใน test: ช่องบังคับที่เป็น `"  ​ "` ล้ม `กรุณากรอก<label>`,
+  `toRhfErrors` แปลงเป็น object ซ้อนที่ RHF ใช้ (`errors.shipping_address.first_name.message`); schema ตัวอย่างใน test: ช่องบังคับที่เป็นช่องว่างล้วน (ช่องว่าง 2 ตัว + U+200B + ช่องว่าง — เขียนแบบ escape ใน test) ล้ม `กรุณากรอก<label>`,
   ข้อความทุกตัวผ่าน regex ไทย `/[฀-๿]/` ไม่มี `*` และ**เท่ากับ** `fieldErrorMessage(...)` ของกิ่งเดียวกัน (valueMissing input/select, typeMismatch มี `title`, patternMismatch มี `title`)
 - AC-262 (SFUI-26a, กฎ 100, 104) ☑ SFUI-26a — unit ใหม่ `src/lib/hooks/use-action-form.test.tsx` (render component ทดสอบจริงด้วย `Controller` + `Field` + `Input` ของ `ui/` และ `PasswordInput` — ไม่ mock RHF/primitive):
   (1) submit ช่องบังคับว่าง → action ไม่ถูกเรียก, `<t>-error` = `กรุณากรอก<label>`, control `aria-invalid="true"` และ `aria-describedby` อ้าง id ของ `<t>-error`, `document.activeElement` = ช่องแรกที่ผิด;
@@ -1476,7 +1476,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
   (1) `step=address` When `shipping-address-2-input` (ตำบล/แขวง) = `"  "` และ `shipping-email-input` = `"abc"` ช่องอื่นถูกต้อง แล้วกด `submit-address-button`
       Then error ใต้สองช่องนั้นตามกฎ 97, `address-error-message` = 0, URL ยังเป็น `step=address`, ไม่มี request `next-action`;
   (2) ติ๊ก `billing-address-checkbox` ออก → ช่อง billing ว่างแล้วส่ง → error ใต้ช่องบังคับของ billing; เลือกที่อยู่ที่บันทึกไว้ (`shipping-address-select`) → error ของช่องที่ถูกเติมหาย (กฎ 100b);
-  (3) server: unit ใหม่ `src/lib/data/set-addresses-field-errors.test.ts` (mock `sdk`/cookies) — FormData ที่ `shipping_address.address_2` = `" ​"` → `{ error: null, fieldErrors: { "shipping_address.address_2": "กรุณากรอก<label>" } }` และไม่เรียก `updateCart`;
+  (3) server: unit ใหม่ `src/lib/data/set-addresses-field-errors.test.ts` (mock `sdk`/cookies) — FormData ที่ `shipping_address.address_2` = ช่องว่าง + U+200B (escape ใน test) → `{ error: null, fieldErrors: { "shipping_address.address_2": "กรุณากรอก<label>" } }` และไม่เรียก `updateCart`;
   (4) `billing-address-checkbox` ติ๊กอยู่ → error จาก API (Medusa ตอบ 500) → ยังติ๊กอยู่และค่าที่กรอกทุกช่องคงเดิม — Medusa ถูกเรียกจากฝั่ง server ของ Next (`page.route` ไม่เห็น)
       จึงทำ 500 ด้วย reverse proxy เล็กใน test หน้า backend (`MEDUSA_BACKEND_URL` ของ storefront ที่ start สำหรับ spec นี้ชี้ proxy ที่ตอบ 500 เฉพาะ `POST /store/carts/:id`
       ส่วนอื่นส่งต่อ — แบบที่ qa เคยใช้) หรือถ้าไม่สะดวกใน CI ให้แยกเป็น unit ของ action (`set-addresses-field-errors.test.ts` mock `sdk` throw 500 → state `{ error, fieldErrors: undefined }`)
@@ -1787,7 +1787,7 @@ none
       `src/core-4h-auth-reason.test.ts:51` และ `src/auth-errors-thai.test.ts:37` → เปลี่ยนรหัสเป็น ≥ 8 ตัว (เช่น `"wrong-password"`) ไม่แก้ assertion อื่น;
       grep `signup(` ใน `src/**/*.test.*` หาไฟล์อื่นที่ส่งรหัส < 8
 - ☑ AC-301 (SFUI-30 #783, กฎ 114a–b, 114d) unit Vitest (**ล้มบน develop**): (1) `src/lib/forms/address.test.ts` — ค่าว่างทั้งหมด → key ของ error = `[...REQUIRED_ADDRESS_FIELDS, "phone"]`;
-  `phone` = `" ​ "` → `กรุณากรอกเบอร์โทรศัพท์` (= `valueMissingMessage(ADDRESS_LABELS.phone)`); ไม่มีไฟล์ `src/lib/forms/profile-billing-address.ts`;
+  `phone` = ช่องว่าง + U+200B + ช่องว่าง (escape ใน test) → `กรุณากรอกเบอร์โทรศัพท์` (= `valueMissingMessage(ADDRESS_LABELS.phone)`); ไม่มีไฟล์ `src/lib/forms/profile-billing-address.ts`;
   (2) `checkoutAddressSchema`: `shipping_address` ครบแต่ `phone` ว่าง → error ที่ `shipping_address.phone`; ไม่ติ๊ก + `billing_address` ครบแต่ `phone` ว่าง → ผ่าน;
   ฟอร์ม digital-only (ไม่มี `shipping_address`) `billing_address.phone` ว่าง → ผ่าน;
   (3) `src/lib/data/customer-field-errors.test.ts` (mock `sdk`): `addCustomerAddress` และ `updateCustomerAddress` (มี `addressId`) กับ FormData ที่ `phone` = `"  "` →
@@ -1861,23 +1861,23 @@ none
      comment CORE-4d ที่อ้างแบรนด์ทั้งสอง + `--animate-*`/`@keyframes` ห้าตัวใน `globals.css`; ไม่ลบของที่ยังมีผู้ใช้ (`paypal`, keyframe ของ shadcn/`tw-animate-css`)
 
 ### Acceptance criteria (r65 — spec 09)
-- ☑ AC-487 (SFUI-N1, กฎ 115a–b) unit Vitest `src/components/button.test.tsx` (แก้ AC-270): `isLoading` → `queryByRole("status")` ภายในปุ่ม = null, `getByRole("button", { name: "กำลังดำเนินการ..." })` พบ,
+- ☑ #984 AC-487 (SFUI-N1, กฎ 115a–b) unit Vitest `src/components/button.test.tsx` (แก้ AC-270): `isLoading` → `queryByRole("status")` ภายในปุ่ม = null, `getByRole("button", { name: "กำลังดำเนินการ..." })` พบ,
   svg ของ spinner มี `aria-hidden="true"` และ class `motion-reduce:animate-none` (**ล้มบน develop**); static ใน `e2e/sfui-26-forms.unit.spec.ts` (เพิ่ม): ทุก `<Spinner` ใน `src/**/*.tsx` (ไม่ใช่ `ui/`/test)
   มี `motion-reduce:animate-none` (**ล้มบน develop**) — self-check ด้วย fixture string ที่ไม่มี class แล้วต้องถูกจับ; e2e เดิมที่อ้างปุ่ม loading (`core-4h`, `core-40`) ผ่าน
   · หมายเหตุ feature (session หลักตัดสิน 2026-12-22): `feature/xendit-payout` มี Spinner อีก 2 จุดที่ยังไม่มี class — `modules/affiliate/components/payee-documents/register-upload.tsx:68`
   (ในปุ่ม — ต้อง `aria-hidden` ด้วยตามกฎ 115a) และ `payee-fields/payee-address-fields.tsx:116` → task ฝั่ง feature **XP-N37** (planner ฝั่ง feature ตั้ง) เติมให้; guard นี้ไม่ลด scope
   และจะครอบ 2 ไฟล์นั้นเมื่อ feature merge · **PR sync develop→feature ที่ตามหลัง SFUI-N1 merge ต้องมี XP-N37 merge บน feature แล้ว** (ไม่งั้น static นี้แดงบน PR sync) —
   SFUI-N1 ไม่ต้องรอ XP-N37 และห้ามแก้ไฟล์ KYC/payee
-  - ☑ AC-487 (b) (qa #984 D2, กฎ 115b) static ใน `e2e/sfui-26-forms.unit.spec.ts`: ทุก `<Spinner` ที่อยู่ใต้ปุ่มใน JSX (`<button>`/component ชื่อลงท้าย `Button`) มี `aria-hidden="true"` + self-check fixture;
+  - ☑ #984 AC-487 (b) (qa #984 D2, กฎ 115b) static ใน `e2e/sfui-26-forms.unit.spec.ts`: ทุก `<Spinner` ที่อยู่ใต้ปุ่มใน JSX (`<button>`/component ชื่อลงท้าย `Button`) มี `aria-hidden="true"` + self-check fixture;
     unit `src/sfui-n1-delete-button-label.test.tsx`: กดลบ (action ค้าง) ทั้งแบบไอคอนและแบบมีข้อความ → spinner `aria-hidden="true"`, ปุ่ม disabled, `aria-label` เดิม;
     e2e `core-19c-delete-button-error.spec.ts` (cart dropdown) และ `sfui-20-address.spec.ts` (`address-delete-button`): ระหว่างลบ spinner `aria-hidden`, `toHaveAccessibleName` เดิม (`ลบ`/`ลบ <ชื่อ> ออกจากตะกร้า`), `getByRole("status")` ในปุ่ม = 0 (**ล้มบน `1ae4e9d2`**)
-- ☑ AC-488 (SFUI-N1, กฎ 115c) unit Vitest render `DeleteButton` ของจริง: `itemTitle="เสื้อยืด"` → ปุ่มมีชื่อ `ลบ เสื้อยืด ออกจากตะกร้า`; ไม่ส่ง → `ลบสินค้าออกจากตะกร้า`;
+- ☑ #984 AC-488 (SFUI-N1, กฎ 115c) unit Vitest render `DeleteButton` ของจริง: `itemTitle="เสื้อยืด"` → ปุ่มมีชื่อ `ลบ เสื้อยืด ออกจากตะกร้า`; ไม่ส่ง → `ลบสินค้าออกจากตะกร้า`;
   e2e ต่อใน `e2e/core-19c-delete-button-error.spec.ts`: ปุ่ม `product-delete-button` ใน `/cart` มี `aria-label` ที่มี `product_title` ของแถว (อักษรไทย/ชื่อสินค้าจาก API — ไม่ match ข้อความ fallback) (**ล้มบน develop**)
-  - ☑ AC-488 (b) (qa #984 D1, กฎ 115c) unit: `DeleteButton` มีข้อความ `ลบ` + `itemTitle="เสื้อยืด"` → `aria-label` `ลบ เสื้อยืด ออกจากตะกร้า` ขึ้นต้นด้วยข้อความที่มองเห็น; ไม่ส่ง `itemTitle` → ไม่มี `aria-label`;
+  - ☑ #984 AC-488 (b) (qa #984 D1, กฎ 115c) unit: `DeleteButton` มีข้อความ `ลบ` + `itemTitle="เสื้อยืด"` → `aria-label` `ลบ เสื้อยืด ออกจากตะกร้า` ขึ้นต้นด้วยข้อความที่มองเห็น; ไม่ส่ง `itemTitle` → ไม่มี `aria-label`;
     e2e `core-19c-delete-button-error.spec.ts`: `cart-item-remove-button` ใน cart dropdown มี accessible name `ลบ <product_title> ออกจากตะกร้า` ที่ขึ้นต้นด้วยข้อความที่มองเห็น (**ล้มบน `1ae4e9d2`**)
-- ☑ AC-489 (SFUI-N1, กฎ 115d) e2e ต่อใน `e2e/sfui-20-address.spec.ts` (หรือไฟล์สมุดที่อยู่/โปรไฟล์เดิมที่ builder เลือก): `city-input` ของฟอร์มเพิ่ม/แก้ที่อยู่ และ `billing-city-input` ของโปรไฟล์
+- ☑ #984 AC-489 (SFUI-N1, กฎ 115d) e2e ต่อใน `e2e/sfui-20-address.spec.ts` (หรือไฟล์สมุดที่อยู่/โปรไฟล์เดิมที่ builder เลือก): `city-input` ของฟอร์มเพิ่ม/แก้ที่อยู่ และ `billing-city-input` ของโปรไฟล์
   มี attribute `autocomplete="address-level2"`, `billing-postcal-code-input` มี `autocomplete="postal-code"` (**ล้มบน develop**); static: ไม่มี `"locality"` ใน `src/**/*.tsx`
-- AC-490 (SFUI-N2, กฎ 116) ☑ static ใน unit ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีไฟล์ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, ไม่มี `ideal`/`bancontact` ใน `lib/constants.tsx`,
+- AC-490 (SFUI-N2, กฎ 116) ☑ #976 static ใน unit ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีไฟล์ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, ไม่มี `ideal`/`bancontact` ใน `lib/constants.tsx`,
   (ตรวจคำว่า `ideal`/`bancontact` แบบ**ไม่สนตัวพิมพ์** — รวม comment CORE-4d ที่เขียน "iDeal, Bancontact"), `globals.css` ไม่มีชื่อ keyframe ทั้งห้า; `styles/theme-css.test.ts` แก้รายการ (ไม่อ้าง `animate-fade-in-top`) และผ่าน; `pnpm --filter storefront build` + typecheck ผ่าน;
   e2e เดิมที่อ้าง `payment-method`/หน้า checkout ผ่าน (CI)
 
@@ -1888,8 +1888,8 @@ regression SFUI-N1: grep `cart-item-remove-spinner`, `product-delete-button`, `c
 ### Tasks (r65 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N1 | ☑ a11y: spinner ในปุ่มไม่อ่านซ้ำ + `motion-reduce` ทุก spinner, ชื่อสินค้าใน `aria-label` ปุ่มลบ, `autoComplete` ที่อยู่ในบัญชี (กฎ 115) | `src/components/button.tsx` (+ test), ผู้เรียก `Spinner` 8 ไฟล์ (className), `modules/common/components/delete-button/index.tsx`, `modules/cart/components/item/index.tsx`, `modules/layout/components/cart-dropdown/index.tsx`, `modules/account/components/{address-card/add-address,address-card/edit-address-modal,profile-billing-address/index}.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, e2e เดิม 2 ไฟล์ | ~30 LOC + ~150 test | AC-487–489 | PR เอกสาร r65 | ✓ (ปุ่มลบ/ที่อยู่ ที่ 375/1280 + ตรวจชื่อปุ่มด้วย accessibility snapshot) |
-| SFUI-N2 | ☑ ลบ icon/keyframe/provider ที่ไม่มีผู้ใช้จาก starter (กฎ 116) | ลบ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, `src/lib/constants.tsx`, `src/styles/globals.css`, `src/styles/theme-css.test.ts`, ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts` | ~−120 LOC + ~30 test | AC-490 | PR เอกสาร r65 | — |
+| SFUI-N1 | ☑ #984 a11y: spinner ในปุ่มไม่อ่านซ้ำ + `motion-reduce` ทุก spinner, ชื่อสินค้าใน `aria-label` ปุ่มลบ, `autoComplete` ที่อยู่ในบัญชี (กฎ 115) | `src/components/button.tsx` (+ test), ผู้เรียก `Spinner` 8 ไฟล์ (className), `modules/common/components/delete-button/index.tsx`, `modules/cart/components/item/index.tsx`, `modules/layout/components/cart-dropdown/index.tsx`, `modules/account/components/{address-card/add-address,address-card/edit-address-modal,profile-billing-address/index}.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, e2e เดิม 2 ไฟล์ | ~30 LOC + ~150 test | AC-487–489 | PR เอกสาร r65 | ✓ (ปุ่มลบ/ที่อยู่ ที่ 375/1280 + ตรวจชื่อปุ่มด้วย accessibility snapshot) |
+| SFUI-N2 | ☑ #976 ลบ icon/keyframe/provider ที่ไม่มีผู้ใช้จาก starter (กฎ 116) | ลบ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, `src/lib/constants.tsx`, `src/styles/globals.css`, `src/styles/theme-css.test.ts`, ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts` | ~−120 LOC + ~30 test | AC-490 | PR เอกสาร r65 | — |
 
 SFUI-N1 ∥ SFUI-N2 (ไม่มีไฟล์ร่วม — SFUI-N2 ใช้ unit ใหม่ของตัวเอง) ·
 SFUI-N1 × feature: (1) static AC-487 ครอบ Spinner 2 จุดของ feature เมื่อรวม → XP-N37 บน feature ต้อง merge ก่อน PR sync develop→feature ที่ตามหลัง SFUI-N1 (ดูหมายเหตุ AC-487);
@@ -1899,6 +1899,41 @@ CORE-N4 แตะ `:36-44` และ `:198` (ติดกับ `:195`) → ต�
 SFUI-N1 แตะ `edit-address-modal.tsx` (Spinner className + autoComplete) — ไม่มี task r65 อื่นแตะ · ∥ ทุก task ของ r65 · evidence `docs/evidence/r65/<TASK>/`
 
 ### Open questions (r65 — spec 09)
+none
+
+## Follow-up r66 — คำ iDeal/Bancontact ที่ค้างหลัง SFUI-N2 (2026-12-23 — owner "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม")
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `144b2d6e` · ต่อจากกฎ 116 · AC-497
+ที่มา: review #976 — SFUI-N2 ลบ provider/icon แล้ว แต่ยังมี `src/user-messages-thai.test.ts:24` `BRANDS = ["PayPal", "iDeal", "Bancontact"]` (allow-list ของแบรนด์ที่ไม่มีแล้ว)
+และ comment `src/lib/data/cookies.ts:73-78` "redirect-based payment method (iDEAL, Bancontact, ...)"; guard AC-490 (`e2e/sfui-n2-dead-code.unit.spec.ts`) ตรวจแค่ `lib/constants.tsx`
+Out of scope: เปลี่ยนค่า `sameSite: "lax"` ของ cookie (เหตุผลยังจริงกับ redirect กลับจากหน้า 3-D Secure/`return_url` ของ Stripe — แก้แค่ตัวอย่างใน comment) ·
+ข้อ review #984 "spinner ในปุ่ม 'ลบ' แบบมีข้อความยังมี role=status" — **ตรวจแล้วแก้ใน #984 แล้ว** (`delete-button/index.tsx:60` และ `edit-address-modal.tsx:219` มี `aria-hidden="true"`;
+static/e2e AC-487 (b) ล็อกไว้ — `docs/evidence/r65/SFUI-N1-tests.txt:43-54`) ไม่ตั้ง task · `aria-busy` ของปุ่มลบ (owner ยังไม่ตัดสิน)
+
+### What Medusa already gives us / Data model / Workflows / API routes
+none
+
+### Business rules (r66 — spec 09)
+117. (SFUI-N3) ไม่มีคำ `ideal`/`bancontact` (ไม่สนตัวพิมพ์, ขอบคำ `\b`) ในไฟล์ใดใต้ `apps/storefront/src/` — `BRANDS` ของ `user-messages-thai.test.ts` เหลือ `["PayPal"]`
+     (ยังมีใน `paymentInfoMap` — กฎ 116); comment ใน `cookies.ts` ยกตัวอย่างเป็นทาง redirect ที่ร้านใช้จริง (เช่น 3-D Secure/`return_url` ของ Stripe) หรือไม่ยกตัวอย่าง; guard AC-490 ขยายจาก `lib/constants.tsx`
+     เป็นทุกไฟล์ `.ts`/`.tsx` ใต้ `src/` (ยกเว้นไม่มี)
+
+### Acceptance criteria (r66 — spec 09)
+- AC-497 (SFUI-N3, กฎ 117) ☑ static ใน `e2e/sfui-n2-dead-code.unit.spec.ts` (เพิ่ม test): อ่านทุก `src/**/*.{ts,tsx}` → ไม่มีบรรทัดที่ตรง `/\b(ideal|bancontact)\b/i`
+  (**ล้มบน develop** ที่ `user-messages-thai.test.ts:24`, `lib/data/cookies.ts:74`) + self-check: fixture string `"// (iDEAL, Bancontact)"` ถูกจับ, `"ideally"` ไม่ถูกจับ;
+  unit Vitest `src/user-messages-thai.test.ts` ผ่านด้วย `BRANDS = ["PayPal"]`; test เดิมของ AC-490 ผ่าน
+
+### Test plan (r66 — spec 09)
+static (`test:e2e:unit`) + unit Vitest: AC-497
+
+### Tasks (r66 — spec 09)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| SFUI-N3 | ☑ ลบคำ iDeal/Bancontact ที่ค้างใน test/comment + guard ทั้ง `src/` (กฎ 117) | `src/user-messages-thai.test.ts`, `src/lib/data/cookies.ts` (comment), `e2e/sfui-n2-dead-code.unit.spec.ts` | ~5 + ~20 test | AC-497 | PR เอกสาร r66 | — |
+
+∥ ทุก task r66 (ไม่มีไฟล์ร่วม) · feature มีสองจุดเดียวกัน (ไม่มีจุดใหม่ — grep บน `feature/xendit-payout` `0685d587`) → PR sync develop → feature หลัง SFUI-N3 ไม่ต้องมี task ฝั่ง feature ·
+evidence `docs/evidence/r66/SFUI-N3-tests.txt`
+
+### Open questions (r66 — spec 09)
 none
 
 ## Open questions

@@ -74,7 +74,7 @@ describe("AC-486: PromptPayPaymentButton — session หลุดระหว่
       await vi.advanceTimersByTimeAsync(ms)
       await flush()
     })
-  const showQr = async () => {
+  const renderAndClick = async (renderedCart: typeof cart) => {
     const { default: PromptPayPaymentButton } = await import("@modules/checkout/components/promptpay-payment")
     const { StripeContext } = await import("@modules/checkout/components/payment-wrapper/stripe-wrapper")
     await act(async () => {
@@ -83,7 +83,7 @@ describe("AC-486: PromptPayPaymentButton — session หลุดระหว่
           StripeContext.Provider,
           { value: true },
           createElement(PromptPayPaymentButton, {
-            cart: cart as never,
+            cart: renderedCart as never,
             notReady: false,
             onRecalculate,
             "data-testid": "submit-order-button",
@@ -92,8 +92,25 @@ describe("AC-486: PromptPayPaymentButton — session หลุดระหว่
       )
     })
     await act(async () => byTestId("submit-order-button")!.click())
+  }
+  const showQr = async () => {
+    await renderAndClick(cart)
     expect(byTestId("promptpay-qr")).not.toBeNull()
     expect(checkCartInventory).toHaveBeenCalledTimes(1)
+  }
+  // PAY-N3 (กฎข้อ 41a): session authorized → กดปุ่ม → showQr เรียก awaitOrder() (completeFallback = true) → สถานะรอ order
+  const showAwaitingOrder = async () => {
+    const authorizedCart = {
+      ...cart,
+      payment_collection: {
+        ...cart.payment_collection,
+        payment_sessions: [{ ...cart.payment_collection.payment_sessions[0], status: "authorized" }],
+      },
+    }
+    await renderAndClick(authorizedCart)
+    expect(byTestId("promptpay-awaiting-order")).not.toBeNull()
+    // finish() ของ awaitOrder เรียก placeOrder 1 ครั้ง (beforeEach ตอบ processing = ยังไม่จบ)
+    expect(placeOrder).toHaveBeenCalledTimes(1)
   }
   const sessionExpiredLogin = withSessionExpiredNotice(unauthorizedLoginPath("th", false))
 
@@ -144,7 +161,26 @@ describe("AC-486: PromptPayPaymentButton — session หลุดระหว่
     expect(getPromptPayState).toHaveBeenCalledTimes(2)
   })
 
-  it.each(["refunded", "failed"])("(1) รอบแรกค้างกลับมาเป็น %s หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh)", async (late) => {
+  it("(1) AC-496: สถานะรอ order (awaitOrder — completeFallback) รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น refunded: ไม่ stopRefunded", async () => {
+    await showAwaitingOrder()
+    const first = deferred<string>()
+    getPromptPayState.mockReturnValueOnce(first.promise).mockResolvedValueOnce("unauthorized")
+    await advance(PROMPTPAY_POLL_MS)
+    expect(getPromptPayState).toHaveBeenCalledTimes(1)
+    await advance(PROMPTPAY_POLL_MS)
+    expect(getPromptPayState).toHaveBeenCalledTimes(2)
+    expect(router.push).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      first.resolve("refunded")
+      await flush()
+    })
+    expect(byTestId("promptpay-refunded")).toBeNull()
+    expect(byTestId("promptpay-go-to-cart")).toBeNull()
+    expect(router.refresh).not.toHaveBeenCalled()
+    expect(router.push).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(["failed"])("(1) รอบแรกค้างกลับมาเป็น %s หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh)", async (late) => {
     await showQr()
     const first = deferred<string>()
     getPromptPayState.mockReturnValueOnce(first.promise).mockResolvedValueOnce("unauthorized")

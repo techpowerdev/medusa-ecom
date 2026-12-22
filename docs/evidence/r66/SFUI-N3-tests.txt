@@ -1,0 +1,30 @@
+# SFUI-N3 — ผลทดสอบ (spec 09 กฎ 117, AC-497)
+commit ฐาน: origin/develop d01f9697; macOS, Node 22 (ไม่ใช้ server/DB/Redis)
+
+## Red — บน commit ฐาน (เพิ่ม test แล้ว ก่อนแก้ src)
+e2e/sfui-n2-dead-code.unit.spec.ts: 1 failed, 5 passed
+  AC-497 ไม่มีคำ ideal/bancontact ใน src/ — พบ 2 บรรทัด:
+    src/lib/data/cookies.ts:74 (comment ตัวอย่าง redirect-based payment method)
+    src/user-messages-thai.test.ts:24 (BRANDS)
+
+## Green — static (playwright --project=unit) e2e/sfui-n2-dead-code.unit.spec.ts
+  ✓ AC-490: ตัวจับ keyframe จับทั้งห้าชื่อ และไม่นับ utility/keyframe ของ shadcn (control)
+  ✓ AC-490: ไม่มีไฟล์ icon eye/eye-off/ideal/bancontact ใน modules/common/icons
+  ✓ AC-490: lib/constants.tsx ไม่มี ideal/bancontact (ไม่สนตัวพิมพ์ รวม import และ comment) แต่ยังมี PayPal
+  ✓ AC-490: globals.css ไม่มี --animate-*/@keyframes ห้าตัวของ starter แต่ยัง import tw-animate-css
+  ✓ AC-497: ตัวจับคำ ideal/bancontact จับ comment แบรนด์ แต่ไม่จับคำที่ขึ้นต้นเหมือนกัน (self-check)
+  ✓ AC-497: ไม่มีคำ ideal/bancontact (ไม่สนตัวพิมพ์) ในไฟล์ .ts/.tsx ใดใต้ src/
+  6 passed
+
+## Green — unit Vitest src/user-messages-thai.test.ts (BRANDS = ["PayPal"])
+  Test Files 1 passed (1) · Tests 38 passed (38)
+
+## ชุดเต็มในเครื่อง
+pnpm --filter storefront test:e2e:unit: 399 passed
+pnpm --filter storefront test:unit: Test Files 233 passed (233) · Tests 3272 passed (3272)
+  (รอบแรกรันต่อจาก test:e2e:unit ล้ม 1 test ไม่ระบุชื่อในผลที่ตัดเก็บ; รันซ้ำ 2 รอบผ่านครบทั้งคู่ — ไฟล์ที่ task นี้แตะไม่มี timing)
+pnpm lint: 0 errors (warning เดิม); pnpm typecheck: ผ่าน
+
+## feature/xendit-payout
+git grep -i -E "ideal|bancontact" origin/feature/xendit-payout -- apps/storefront/src → 2 จุดเดียวกัน
+  (src/lib/data/cookies.ts:74, src/user-messages-thai.test.ts:24) ไม่มีจุดอื่น — sync develop → feature จะล้างให้

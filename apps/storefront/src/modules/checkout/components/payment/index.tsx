@@ -299,8 +299,9 @@ const Payment = ({
     }
   }
 
+  // CORE-N6 (กฎข้อ 187b): setter ของ state (คงที่) — ผลเท่า setError(null) ไม่ต้องใส่ใน deps
   useEffect(() => {
-    setError(null)
+    setErrorState(null)
   }, [isOpen])
 
   // CORE-19e (กฎข้อ 71): ล็อกเกิน 5 วินาที → refresh 1 ครั้ง; 10 วินาที → ปลดล็อก + error
@@ -461,11 +462,11 @@ const Payment = ({
             error={error?.message}
             data-testid="payment-method-error-message"
           />
-          {/* CORE-N4 (กฎข้อ 185): 401 → ลิงก์ login ที่กลับหน้าเดิม (AccountLink ของ CORE-103) ใต้ข้อความ */}
+          {/* CORE-N4 (กฎข้อ 185): 401 → ลิงก์ login ที่กลับหน้าเดิม (AccountLink ของ CORE-103) ใต้ข้อความ; CORE-N6 (กฎข้อ 187a): สูง ≥ 24px */}
           {error?.signIn && (
             <AccountLink
               data-testid="sign-in-again-link"
-              className="mt-2 block w-fit text-sm underline"
+              className="mt-2 flex min-h-6 w-fit items-center text-sm underline"
             >
               เข้าสู่ระบบ
             </AccountLink>

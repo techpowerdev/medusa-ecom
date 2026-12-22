@@ -1,6 +1,7 @@
 import { login } from "@lib/data/customer"
 import { AUTH_LABELS, LOGIN_EMAIL_TITLE, loginSchema } from "@lib/forms/auth"
 import { useActionForm } from "@lib/hooks/use-action-form"
+import { useScrollTopOnAuthSwap } from "@lib/hooks/use-scroll-top-on-auth-swap"
 import { INVALID_CREDENTIALS_MESSAGE } from "@lib/util/error-message"
 import { LOGIN_NOTICE_PARAM, PAYMENT_RECEIVED } from "@lib/util/login-notice"
 import { LOGIN_VIEW, loginViewHref } from "@modules/account/templates/login-template"
@@ -53,6 +54,9 @@ const Login = ({ setCurrentView, defaultEmail, notice }: Props) => {
     }),
     progressive: true,
   })
+  // CORE-N5 (กฎข้อ 186): login สำเร็จแบบไม่ redirect (ไม่มี notice/add_variant/return_to) layout สลับเป็น dashboard โดยไม่ navigate
+  // → dashboard เริ่มบนสุดตั้งแต่ frame แรก; login ล้ม/ต้องยืนยันอีเมล ฟอร์มยังอยู่ = ไม่ scroll
+  useScrollTopOnAuthSwap(isPending)
 
   return (
     <div
