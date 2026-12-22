@@ -443,6 +443,9 @@ async function expectPaidAt(row: Locator, width: number) {
     const [prefix, ...date] = (await normalized(compact)).split(" ")
     expect.soft(prefix, "AC-467 (4) วันที่จ่าย compact มีคำนำหน้า \"จ่าย\"").toBe("จ่าย")
     expect.soft(date.join(" "), "AC-467 (4) วันที่จ่าย compact เท่ากับเซลล์วันที่จ่าย").toBe(await normalized(cell))
+    // AC-475 (XP-N35): textContent ดิบ (ไม่ normalize) — หลัง "จ่าย" ต้องเป็น U+00A0 ไม่ใช่ช่องว่างธรรมดา (แบบป้าย AC-455)
+    const raw = (await compact.textContent()) ?? ""
+    expect.soft(raw.startsWith("จ่าย\u00A0"), "AC-475 วันที่จ่าย compact ขึ้นต้นด้วย \"จ่าย\" + U+00A0 (ไม่ใช่ช่องว่างธรรมดา)").toBe(true)
   }
   expect.soft(await normalized(cell), "AC-467 (4) แถว paid มีวันที่จ่าย").not.toBe("–")
 }
