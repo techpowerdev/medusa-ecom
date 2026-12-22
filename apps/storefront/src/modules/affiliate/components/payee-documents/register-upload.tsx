@@ -65,7 +65,7 @@ export function useRegisterDocumentsUpload(
 export function UploadingLabel() {
   return (
     <>
-      <Spinner data-icon="inline-start" aria-label="กำลังโหลด" />
+      <Spinner data-icon="inline-start" aria-label="กำลังโหลด" aria-hidden="true" className="motion-reduce:animate-none" />
       กำลังอัปโหลดเอกสาร…
     </>
   )

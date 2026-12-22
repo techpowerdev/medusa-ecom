@@ -1,0 +1,47 @@
+# XP-N37 (spec 12 AC-478) — ผล test ในเครื่อง 2026-12-22
+# Red: บนโค้ดเดิม 2 เคส AC-478 ล้ม (AssertionError: expected false to be true — ไม่มี class motion-reduce:animate-none), 13 ผ่าน
+
+## Vitest (AC-478) — render Spinner จริง ไม่ mock
+ ✓ src/modules/affiliate/components/payee-documents/register-upload.test.tsx > UploadingLabel — spinner (AC-478) > svg มี animate-spin + motion-reduce:animate-none และ aria-hidden=true (คง aria-label AC-270) 13ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > ก่อน focus ไม่มีการ import; focus → loading แล้วหายเมื่อโหลดเสร็จ 73ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > preloadThaiAddress() สองครั้ง + focus ระหว่างโหลด → loader ถูกเรียกครั้งเดียว 10ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > AC-478: spinner ของ loading มี motion-reduce:animate-none (หยุดหมุนเมื่อ reduce motion) 8ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > import ล้ม → load-error + ลิงก์ manual ยังใช้ได้; ปุ่มลองใหม่เรียก loader อีกครั้ง 10ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — การโหลด (กฎ 15) > โหลดล้มแล้วกด "ไม่พบที่อยู่ของฉัน" → 4 ช่องแก้ได้ 9ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — review #911 nits > nit 1: รายการใน DOM เรียงตามผลของ searchThaiAddress (Command ไม่กรอง/เรียงเอง — shouldFilter={false}) 47ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — review #911 nits > nit 4: Command มี label (ชื่อที่เข้าถึงได้ของช่องค้นหาใน popover) 17ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — review #911 nits > nit 5: เปิด popover ระหว่างโหลด → loading อยู่ในรายการของ popover (ไม่ถูก popover บัง/list ว่าง) 14ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — review #911 nits > nit 6: ส่งล้มแล้วกด "ไม่พบที่อยู่ของฉัน" → error ตรวจใหม่ตามโหมดกรอกเอง (ไม่ค้างข้อความ "เลือกจากรายการ") 12ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > เลือกรายการ → 4 ช่องอ่านอย่างเดียวมีค่า (toStoredArea: ไม่มี "เขต"), ส่งได้ manual = false; ปุ่มล้าง → ว่าง 24ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > "จ.ป.ร." → ค่าที่เลือกคือ "จ.ป.ร." (ไม่ถูกตัด) 17ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > ไม่ได้เลือก → error ใต้ช่องค้นหา `affiliate-payee-address-error` และไม่ส่ง 4ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > โหมด manual → 4 ช่องแก้ได้ + ข้อความแอดมินตรวจ, ค่าที่ส่ง manual = true; เลือกจากรายการภายหลัง → manual = false 26ms
+ ✓ src/modules/affiliate/components/payee-fields/payee-address-fields.test.tsx > PayeeAddressFields — เลือก/ล้าง/กรอกเอง (กฎ 4, 15, 24) > โหมด manual ไม่ครบ → error ใต้ช่องที่ขาด 6ms
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+
+## playwright --project=unit e2e/sfui-26-forms.unit.spec.ts (AC-270 คงเดิม)
+  ✓   1 [unit] › e2e/sfui-26-forms.unit.spec.ts:64:5 › AC-260: react-hook-form/@hookform/resolvers/zod pin ตรงตัวใน dependencies และเท่ากับ apps/backend (4ms)
+  ✓   2 [unit] › e2e/sfui-26-forms.unit.spec.ts:72:5 › AC-260: ไม่มี src/components/ui/form.tsx (ADR-043 D2 ก — Controller + Field) (1ms)
+  ✓   3 [unit] › e2e/sfui-26-forms.unit.spec.ts:76:5 › AC-260: import react-hook-form/zod/@hookform/resolvers เฉพาะ src/lib/forms/**, use-action-form.ts และไฟล์ฟอร์มกฎ 94 (46ms)
+  ✓   4 [unit] › e2e/sfui-26-forms.unit.spec.ts:82:5 › AC-260: guard จับ import จริง (ตัวอย่าง) (0ms)
+  ✓   5 [unit] › e2e/sfui-26-forms.unit.spec.ts:143:7 › AC-280 (SFUI-26m, กฎ 108): import ของ zod ใน src/** (จบขั้น 2, specifier "zod/mini") › (1)(2) ทุก value import ของ zod เป็น namespace จาก specifier ที่กำหนด; ไม่มี z.config/locales (187ms)
+  ✓   6 [unit] › e2e/sfui-26-forms.unit.spec.ts:149:7 › AC-280 (SFUI-26m, กฎ 108): import ของ zod ใน src/** (จบขั้น 2, specifier "zod/mini") › (4) ตัวตรวจจับ import ที่ผิด (fixture) (2ms)
+  ✓   7 [unit] › e2e/sfui-26-forms.unit.spec.ts:254:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › src/components/ui/spinner.tsx เป็นผลของ CLI ที่อยู่ใน shadcn-ui.json (AC-19) (0ms)
+  ✓   8 [unit] › e2e/sfui-26-forms.unit.spec.ts:258:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › ไม่มี LoaderCircle คู่กับ animate-spin และไม่มี element ที่หมุนด้วย animate-spin เองนอก ui/ (97ms)
+  ✓   9 [unit] › e2e/sfui-26-forms.unit.spec.ts:273:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › ไม่มีไฟล์ import common/icons/spinner (ยกเว้นไฟล์ของ 26d/26f ที่ยังไม่ย้าย) (84ms)
+  ✓  10 [unit] › e2e/sfui-26-forms.unit.spec.ts:279:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › ไม่มีข้อความ "Loading" ใน JSX นอก ui/ (aria-label ของ Spinner ตั้งเป็นไทย) (83ms)
+  ✓  11 [unit] › e2e/sfui-26-forms.unit.spec.ts:291:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › ทุก <Spinner> นอก ui/ ส่ง aria-label ไทย กำลังโหลด (ค่าเริ่มต้นของ CLI คือ Loading) (78ms)
+  ✓  12 [unit] › e2e/sfui-26-forms.unit.spec.ts:365:7 › AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx › มี <form> และ import Controller, useForm จาก react-hook-form + zodResolver; ไม่ใช้ useActionForm (2ms)
+  ✓  13 [unit] › e2e/sfui-26-forms.unit.spec.ts:373:7 › AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx › ทุก control ในไฟล์อยู่ใน render ของ Controller (1ms)
+  ✓  14 [unit] › e2e/sfui-26-forms.unit.spec.ts:380:7 › AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx › ตัวตรวจ Controller render จับ control นอก Controller (ตัวอย่าง) (0ms)
+  ✓  15 [unit] › e2e/sfui-26-forms.unit.spec.ts:392:7 › AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx › ยัง sync cookie aff ด้วย syncAffiliateBefore ก่อน joinGroupBuy (spec 05 กฎ 31) (2ms)
+  ✓  16 [unit] › e2e/sfui-26-forms.unit.spec.ts:436:7 › SFUI-26k: ไม่มีอักขระ zero-width/BOM ดิบในไฟล์ test › src/**/*.test.{ts,tsx} และ e2e/**/*.ts ไม่มี U+200B–U+200D, U+2060, U+FEFF ดิบ (99ms)
+  ✓  17 [unit] › e2e/sfui-26-forms.unit.spec.ts:443:7 › SFUI-26k: ไม่มีอักขระ zero-width/BOM ดิบในไฟล์ test › self-check: ตัวตรวจจับทุกอักขระในชุด (สร้างด้วย fromCodePoint) และไม่จับ escape ที่เขียนเป็นข้อความ (0ms)
+  17 passed (1.2s)
+
+## storefront test:unit ทั้งชุด
+ Test Files  244 passed (244)
+      Tests  3494 passed (3494)
+
+## pnpm lint && pnpm typecheck (root): ผ่าน (exit 0)
