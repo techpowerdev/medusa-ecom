@@ -850,7 +850,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
 แล้วรัน e2e เก็บผล red ใน `docs/evidence/affiliate-xendit/XP-N33-tests.txt`; assertion แต่ละข้อของ AC-466–468 ต้องรันได้แยกกัน (`expect.soft` หรือแยก step)
 เพื่อให้เห็นว่าข้อที่ระบุ "ล้มบนเลย์เอาต์เดิม" ล้มด้วยเหตุผลของตัวเอง ไม่ใช่เพราะหา locator ไม่เจอหรือล้มที่ AC-466 (1) ก่อน
 ชุดข้อมูล = สามชุดของ AC-460 (แถว `requested` "รอแอดมินอนุมัติ" — ป้ายสถานะยาวสุด, งวดสองวันที่, วันที่จ่าย "–") ที่ 320, 375, 1280 + แถว `paid` ของ test AC-387 (฿530 "โอนแล้ว") ที่ 375 และ 1280
-- AC-466 (XP-N33 — N2, N3) ☑ portal `/th/affiliate/payouts` (e2e `xp-9-portal-withdraw.spec.ts`):
+- AC-466 (XP-N33 — N2, N3) ☑ #968 portal `/th/affiliate/payouts` (e2e `xp-9-portal-withdraw.spec.ts`):
   (1) ตาราง `affiliate-payouts-table`: จำนวน `th` และ `td` ของแถวแรก `affiliate-payout-row` ที่ `display ≠ none` = 2 ที่ 320/375 และ = 4 ที่ 1280;
   (2) ระยะห่างคอลัมน์ ≥ 8px: ในแถวหัวตารางและแถวแรก ทุกคู่เซลล์ที่ติดกันและแสดงอยู่ — `left` ของ union ของ `Range.getClientRects()` ของ text node ทุกตัวในเซลล์ขวา
   ลบ `right` ของ union เดียวกันของเซลล์ซ้าย ≥ 8 (rect ไม่ว่าง — assert `> 0` ก่อนคำนวณ) — **ล้มที่ 320 บนเลย์เอาต์เดิมที่เพิ่มแค่ testid ด้วยชุด ฿123,456.78** ("2569฿123,456.78" ระยะ 0px);
@@ -858,7 +858,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   (`getBoundingClientRect` + `getComputedStyle`) — **ล้มที่ 320 บนเลย์เอาต์เดิมที่เพิ่มแค่ testid ด้วยชุด ฿123,456.78** (ขอบขวาตาราง x=310 > ขอบขวาเนื้อหา x=296);
   (4) AC-387, AC-455 และ AC-460 (1)–(4) ผ่านโดยไม่แก้ค่าที่คาด **ยกเว้นข้อเดียว** (ใน test ของ AC-387): เช็กของ qa #857 ที่ 375 `th:nth-child(4)` ("วันที่จ่าย") บรรทัดเดียว
   → ที่ 375 หัวคอลัมน์นี้ `toBeHidden()` และย้ายเช็กบรรทัดเดียว (`oneLine` เดิม) ไปที่ 1280 (planner อนุญาต — หัวคอลัมน์ไม่แสดงบนจอแคบตาม Q-R64-1 = ก)
-- AC-467 (XP-N33 — N1) ☑ งวดและวันที่จ่ายไม่ตัดกลางวันที่:
+- AC-467 (XP-N33 — N1) ☑ #968 งวดและวันที่จ่ายไม่ตัดกลางวันที่:
   (1) ที่ 320/375 `affiliate-payout-period-compact` แสดงและอยู่ใน `td` เดียวกับ `affiliate-payout-net` (`closest("td")` เท่ากัน) ส่วน `affiliate-payout-period` (เซลล์งวด) `toBeHidden()`;
   ที่ 1280 กลับกัน; `-compact` มีอักษรไทย (ป้าย "งวด" นำหน้า — ตรวจด้วย regex อักษรไทย);
   (2) ใน wrapper ที่แสดง: `affiliate-payout-period-from` และ `-to` (หาแบบ scoped ใน wrapper) แต่ละตัว `Range.getClientRects()` ของข้อความไม่ว่างและมี `top` (ปัด) ค่าเดียว
@@ -868,7 +868,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   ขึ้นต้นด้วยคำนำหน้า "จ่าย" + U+00A0 (qa XP-N33 N1 — แยกจากวันสิ้นงวดและ screen reader ไม่อ่านวันที่ลอยๆ; session หลักตัดสิน 2026-12-22)
   และส่วนวันที่หลังคำนำหน้าตรงกับ `affiliate-payout-paid-at` (เซลล์วันที่จ่ายที่ซ่อน); ที่ 1280 `affiliate-payout-paid-at` แสดงบรรทัดเดียวและ `-compact` `toBeHidden()`;
   แถว `requested` (ชุดของ AC-460) ไม่มี `affiliate-payout-paid-at-compact` (`toHaveCount(0)` ใน row) และ `affiliate-payout-paid-at` = "–"
-- AC-468 (XP-N33 — N4) ☑ บรรทัดย่อย `affiliate-payout-breakdown` (span ที่ครอบคู่ภาษี/ค่าธรรมเนียม/เข้าบัญชี): ทุกตัวคั่น "·" อยู่บรรทัดเดียวกับยอดหน้าตัวมัน —
+- AC-468 (XP-N33 — N4) ☑ #968 บรรทัดย่อย `affiliate-payout-breakdown` (span ที่ครอบคู่ภาษี/ค่าธรรมเนียม/เข้าบัญชี): ทุกตัวคั่น "·" อยู่บรรทัดเดียวกับยอดหน้าตัวมัน —
   `top` ของ rect ของ "·" (`Range` ครอบอักขระนั้น) ต่างจาก `top` ของ rect สุดท้ายของ pair span ก่อนหน้า ≤ 1px (ไม่มีบรรทัดขึ้นต้นด้วย "·") ที่ 320/375/1280 ทุกชุดข้อมูล
   (จำนวนตัวคั่นที่วัด = จำนวนคู่ − 1 และ > 0); ข้อนี้เป็นกันถอย ไม่บังคับ red บนโค้ดเดิม (qa พบที่ 375 บนเลย์เอาต์ 4 คอลัมน์ ซึ่งความกว้างเซลล์เปลี่ยนตาม AC-466) —
   ระบุผลบนเลย์เอาต์เดิมที่เพิ่มแค่ testid ใน `XP-N33-tests.txt`
@@ -1025,7 +1025,7 @@ r64 ปิดแล้ว (2026-12-22): spec #958 → XP-N31/N32a/N32b ผ่า
 ไม่ย้ายไป shadcn `Table` (`src/components/ui/table.tsx` ใส่ `overflow-x-auto` + `whitespace-nowrap` ทุกเซลล์ = ตารางเลื่อนแนวนอนในกรอบที่ 320 ซึ่งขัด AC-460/466 และ nowrap ขัด AC-460 (2))
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| XP-N33 | ☑ portal ตารางรายการจ่ายบนจอแคบ: padding แนวนอนของ `th`/`td` (N2); ต่ำกว่า `sm` ซ่อนคอลัมน์งวด/วันที่จ่าย (`max-sm:hidden`) แล้วแสดงเป็นบรรทัดย่อย `affiliate-payout-period-compact` ในเซลล์ยอด และ `affiliate-payout-paid-at-compact` ใต้ป้ายสถานะ (เฉพาะเมื่อมี `paid_at`) — วันที่แต่ละตัวห้ามตัดกลาง (`whitespace-nowrap`/U+00A0) (N1, N3); testid ใหม่ `affiliate-payouts-table`, `affiliate-payout-period`(`-compact`), `-period-from`/`-to` (ใน wrapper), `affiliate-payout-paid-at`(`-compact`), `affiliate-payout-breakdown`; ตัวคั่นบรรทัดย่อยผูกกับยอดก่อนหน้า: U+00A0 + `·` + ช่องว่าง (ในโค้ดเขียนเป็น escape แบบป้ายเดิมของไฟล์ ไม่ใช่อักขระดิบ) (N4); แก้ comment e2e "qa #955" → `docs/evidence/affiliate-xendit/XP-N26/REPORT.md` | `apps/storefront/src/app/[countryCode]/(main)/affiliate/payouts/page.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~35 + ~120 test | AC-466–AC-468 | — (XP-N30 ☑ #964) · เลย์เอาต์ < 640px ตาม Q-R64-1 = ก (owner 2026-12-22) | ✓ qa (320/375/1280 + แถว paid; evidence `docs/evidence/affiliate-xendit/XP-N33/`) |
+| XP-N33 | ☑ #968 portal ตารางรายการจ่ายบนจอแคบ: padding แนวนอนของ `th`/`td` (N2); ต่ำกว่า `sm` ซ่อนคอลัมน์งวด/วันที่จ่าย (`max-sm:hidden`) แล้วแสดงเป็นบรรทัดย่อย `affiliate-payout-period-compact` ในเซลล์ยอด และ `affiliate-payout-paid-at-compact` ใต้ป้ายสถานะ (เฉพาะเมื่อมี `paid_at`) — วันที่แต่ละตัวห้ามตัดกลาง (`whitespace-nowrap`/U+00A0) (N1, N3); testid ใหม่ `affiliate-payouts-table`, `affiliate-payout-period`(`-compact`), `-period-from`/`-to` (ใน wrapper), `affiliate-payout-paid-at`(`-compact`), `affiliate-payout-breakdown`; ตัวคั่นบรรทัดย่อยผูกกับยอดก่อนหน้า: U+00A0 + `·` + ช่องว่าง (ในโค้ดเขียนเป็น escape แบบป้ายเดิมของไฟล์ ไม่ใช่อักขระดิบ) (N4); แก้ comment e2e "qa #955" → `docs/evidence/affiliate-xendit/XP-N26/REPORT.md` | `apps/storefront/src/app/[countryCode]/(main)/affiliate/payouts/page.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~35 + ~120 test | AC-466–AC-468 | — (XP-N30 ☑ #964) · เลย์เอาต์ < 640px ตาม Q-R64-1 = ก (owner 2026-12-22) | ✓ qa (320/375/1280 + แถว paid; evidence `docs/evidence/affiliate-xendit/XP-N33/`) |
 
 ไม่รับเป็น task (ตรวจแล้ว): mock `description` maxLength 100 — `toXenditPayoutRequest` ไม่ส่ง `description` · request workflow ไม่ตรวจ `active` ซ้ำใต้ lock — ตั้งใจ (กฎ 9 ตรวจตอนอนุมัติ) ·
 GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/request ไม่คุ้มแยก path · ~~prompt อนุมัติ mask ฝั่ง client~~ → รับเป็น XP-N8 กฎ 30 (review #860) ·
