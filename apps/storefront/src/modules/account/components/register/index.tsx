@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useRef } from "react"
+import { useId } from "react"
 import { Controller } from "react-hook-form"
 import Link from "next/link"
 import { useParams, useSearchParams } from "next/navigation"
@@ -17,6 +17,7 @@ import RequiredMark from "@modules/common/components/required-mark"
 import { signup } from "@lib/data/customer"
 import { AUTH_LABELS, PASSWORD_MIN_LENGTH, type SignupValues, signupSchema } from "@lib/forms/auth"
 import { useActionForm } from "@lib/hooks/use-action-form"
+import { useScrollTopOnAuthSwap } from "@lib/hooks/use-scroll-top-on-auth-swap"
 import { STORE_NAME } from "@lib/store-content"
 
 // ลำดับช่องตาม DOM (= ลำดับลงทะเบียน Controller → focus ช่องแรกที่ผิด — กฎ 100a)
@@ -70,18 +71,8 @@ const Register = ({ setCurrentView }: Props) => {
     },
     progressive: true,
   })
-  // CORE-N3 (กฎข้อ 184): สมัครสำเร็จ layout สลับเป็น dashboard โดยไม่ navigate (Next ไม่ scroll ให้) — ฟอร์มถูก unmount
-  // ขณะ action ยัง pending (ล้ม/ต้องยืนยันอีเมล = ฟอร์มยังอยู่) → scroll ขึ้นบนสุดครั้งเดียวตอน unmount; ไม่มี JS = โหลดหน้าใหม่อยู่แล้ว
-  const pendingRef = useRef(false)
-  useEffect(() => {
-    pendingRef.current = isPending
-  }, [isPending])
-  useEffect(
-    () => () => {
-      if (pendingRef.current) window.scrollTo(0, 0)
-    },
-    []
-  )
+  // CORE-N3/N5 (กฎข้อ 184, 186): สมัครสำเร็จ layout สลับเป็น dashboard โดยไม่ navigate → dashboard เริ่มบนสุดตั้งแต่ frame แรก
+  useScrollTopOnAuthSwap(isPending)
   // CORE-73 (กฎข้อ 131): อีเมลมีบัญชีแล้ว (รหัสถูกหรือผิด) → ไม่ login ให้ แสดงลิงก์ไปฟอร์มเข้าสู่ระบบแทน error ทั่วไป
   // SFUI-26b (กฎ 102c): คงกล่อง register-email-exists และผูกกับช่องอีเมล (aria-invalid + aria-describedby)
   const emailExists = message?.state === "error" && message.reason === "email_exists"
