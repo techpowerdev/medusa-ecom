@@ -1847,12 +1847,16 @@ none
 - AC-487 (SFUI-N1, กฎ 115a–b) unit Vitest `src/components/button.test.tsx` (แก้ AC-270): `isLoading` → `queryByRole("status")` ภายในปุ่ม = null, `getByRole("button", { name: "กำลังดำเนินการ..." })` พบ,
   svg ของ spinner มี `aria-hidden="true"` และ class `motion-reduce:animate-none` (**ล้มบน develop**); static ใน `e2e/sfui-26-forms.unit.spec.ts` (เพิ่ม): ทุก `<Spinner` ใน `src/**/*.tsx` (ไม่ใช่ `ui/`/test)
   มี `motion-reduce:animate-none` (**ล้มบน develop**) — self-check ด้วย fixture string ที่ไม่มี class แล้วต้องถูกจับ; e2e เดิมที่อ้างปุ่ม loading (`core-4h`, `core-40`) ผ่าน
+  · หมายเหตุ feature (session หลักตัดสิน 2026-12-22): `feature/xendit-payout` มี Spinner อีก 2 จุดที่ยังไม่มี class — `modules/affiliate/components/payee-documents/register-upload.tsx:68`
+  (ในปุ่ม — ต้อง `aria-hidden` ด้วยตามกฎ 115a) และ `payee-fields/payee-address-fields.tsx:116` → task ฝั่ง feature **XP-N37** (planner ฝั่ง feature ตั้ง) เติมให้; guard นี้ไม่ลด scope
+  และจะครอบ 2 ไฟล์นั้นเมื่อ feature merge · **PR sync develop→feature ที่ตามหลัง SFUI-N1 merge ต้องมี XP-N37 merge บน feature แล้ว** (ไม่งั้น static นี้แดงบน PR sync) —
+  SFUI-N1 ไม่ต้องรอ XP-N37 และห้ามแก้ไฟล์ KYC/payee
 - AC-488 (SFUI-N1, กฎ 115c) unit Vitest render `DeleteButton` ของจริง: `itemTitle="เสื้อยืด"` → ปุ่มมีชื่อ `ลบ เสื้อยืด ออกจากตะกร้า`; ไม่ส่ง → `ลบสินค้าออกจากตะกร้า`;
   e2e ต่อใน `e2e/core-19c-delete-button-error.spec.ts`: ปุ่ม `product-delete-button` ใน `/cart` มี `aria-label` ที่มี `product_title` ของแถว (อักษรไทย/ชื่อสินค้าจาก API — ไม่ match ข้อความ fallback) (**ล้มบน develop**)
 - AC-489 (SFUI-N1, กฎ 115d) e2e ต่อใน `e2e/sfui-20-address.spec.ts` (หรือไฟล์สมุดที่อยู่/โปรไฟล์เดิมที่ builder เลือก): `city-input` ของฟอร์มเพิ่ม/แก้ที่อยู่ และ `billing-city-input` ของโปรไฟล์
   มี attribute `autocomplete="address-level2"`, `billing-postcal-code-input` มี `autocomplete="postal-code"` (**ล้มบน develop**); static: ไม่มี `"locality"` ใน `src/**/*.tsx`
 - AC-490 (SFUI-N2, กฎ 116) static ใน unit ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีไฟล์ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, ไม่มี `ideal`/`bancontact` ใน `lib/constants.tsx`,
-  `globals.css` ไม่มีชื่อ keyframe ทั้งห้า; `styles/theme-css.test.ts` แก้รายการ (ไม่อ้าง `animate-fade-in-top`) และผ่าน; `pnpm --filter storefront build` + typecheck ผ่าน;
+  (ตรวจคำว่า `ideal`/`bancontact` แบบ**ไม่สนตัวพิมพ์** — รวม comment CORE-4d ที่เขียน "iDeal, Bancontact"), `globals.css` ไม่มีชื่อ keyframe ทั้งห้า; `styles/theme-css.test.ts` แก้รายการ (ไม่อ้าง `animate-fade-in-top`) และผ่าน; `pnpm --filter storefront build` + typecheck ผ่าน;
   e2e เดิมที่อ้าง `payment-method`/หน้า checkout ผ่าน (CI)
 
 ### Test plan (r65 — spec 09)
@@ -1866,6 +1870,9 @@ regression SFUI-N1: grep `cart-item-remove-spinner`, `product-delete-button`, `c
 | SFUI-N2 | ☐ ลบ icon/keyframe/provider ที่ไม่มีผู้ใช้จาก starter (กฎ 116) | ลบ `modules/common/icons/{eye,eye-off,ideal,bancontact}.tsx`, `src/lib/constants.tsx`, `src/styles/globals.css`, `src/styles/theme-css.test.ts`, ใหม่ `e2e/sfui-n2-dead-code.unit.spec.ts` | ~−120 LOC + ~30 test | AC-490 | PR เอกสาร r65 | — |
 
 SFUI-N1 ∥ SFUI-N2 (ไม่มีไฟล์ร่วม — SFUI-N2 ใช้ unit ใหม่ของตัวเอง) ·
+SFUI-N1 × feature: (1) static AC-487 ครอบ Spinner 2 จุดของ feature เมื่อรวม → XP-N37 บน feature ต้อง merge ก่อน PR sync develop→feature ที่ตามหลัง SFUI-N1 (ดูหมายเหตุ AC-487);
+(2) ชนไฟล์ `e2e/sfui-26-forms.unit.spec.ts` (feature เพิ่มรายการใน `FORM_FILES`) — merge ได้ ตอน sync เก็บทั้งสองฝั่ง ·
+SFUI-N1 × CORE-N4: ไฟล์ร่วม `modules/cart/components/item/index.tsx` (SFUI-N1 ส่ง `itemTitle` ให้ `DeleteButton`, CORE-N4 แก้ `changeLineQuantity`/ข้อความ error) — คนละท่อน ตัวที่ merge ทีหลัง sync ·
 SFUI-N1 แตะ `edit-address-modal.tsx` (Spinner className + autoComplete) — ไม่มี task r65 อื่นแตะ · ∥ ทุก task ของ r65 · evidence `docs/evidence/r65/<TASK>/`
 
 ### Open questions (r65 — spec 09)

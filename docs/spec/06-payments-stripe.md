@@ -1387,7 +1387,10 @@ none (พฤติกรรมภายใน route เดิม `GET /store/car
 | PAY-N1 | ☐ (backend) ตรวจก่อนตัดเงิน: ข้ามด่าน flash เมื่อ cart มี reservation อยู่ (กำลัง complete) + map `invalid_data` เฉพาะจาก inventory (กฎข้อ 39) | `apps/backend/src/api/store/carts/[id]/inventory-availability/route.ts`, `apps/backend/src/workflows/hooks/flash-sale-reservation.ts` (`checkFlashSaleForCart`), `integration-tests/http/pay-38-inventory-availability.spec.ts`, unit ใหม่ | ~25 LOC + ~150 test | AC-485 | PR เอกสาร r65 | — |
 | PAY-N2 | ☐ (storefront) poll/นับถอยหลังพร้อมเพย์หยุดเมื่อ session หลุดระหว่าง await + tick จับก่อน await (กฎข้อ 40) | `apps/storefront/src/modules/checkout/components/promptpay-payment/index.tsx`, unit (ไฟล์เดิมหรือใหม่) | ~10 LOC + ~200 test | AC-486 | PR เอกสาร r65 | — (ไม่เปลี่ยน UI ปกติ; regression e2e ใน CI) |
 
-∥ กัน (คนละ app) และ ∥ ทุก task ของ r65 · ทั้งสองอยู่ใน closure ของ `refund_email` (กฎ 33 spec 07) → CI รัน pay-19 · ไม่มี PR เปิดที่แตะไฟล์เหล่านี้ ณ `f353ac08` ·
+∥ กัน (คนละ app) และ ∥ ทุก task ของ r65 · ทั้งสองอยู่ใน closure ของ `refund_email` (กฎ 33 spec 07) → CI รัน pay-19 ·
+**ชนไฟล์ (PAY-N1)**: `integration-tests/http/pay-38-inventory-availability.spec.ts` ถูกแก้บน `feature/xendit-payout` (`installPlainHttpErrors` ใน `beforeAll` — helper http-error) —
+test ใหม่ของ PAY-N1 อ่าน error ของ axios ได้เฉพาะ `e.response.status`/`e.response.data` (ให้เข้ากับ interceptor หลัง feature merge; ห้ามพึ่ง field อื่นของ error) ตอน merge feature → develop เก็บทั้งสองฝั่ง ·
+PAY-N2: ไม่มี PR/branch อื่นแตะ `promptpay-payment/index.tsx` ณ `f353ac08` ·
 evidence ผล test `docs/evidence/r65/<TASK>-tests.txt`
 
 ### Open questions (r65 — spec 06)

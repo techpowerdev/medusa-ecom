@@ -3875,7 +3875,7 @@ CORE-120: grep `vouchers-` ใน `e2e/`
 none (Q-R59-3 ตอบแล้ว = ก ปิด ไม่แก้)
 
 ## Follow-up r65 — backlog ที่ยังจริงบน develop: `?page=` มหาศาล, การชำระเงินตัดคำ, scroll หลังสมัคร (2026-12-22 — owner "ทำทั้งหมดเลย")
-Status: accepted (owner 2026-12-22 — ผ่าน session หลัก) · ตรวจบน develop `f353ac08` · ต่อจากกฎข้อ 181 · AC-482–484 (AC-480–481 = spec 07, AC-485–486 = spec 06, AC-487–490 = spec 09)
+Status: accepted (owner 2026-12-22 — ผ่าน session หลัก) · ตรวจบน develop `f353ac08` · ต่อจากกฎข้อ 181 · AC-482–484 + AC-491 (CORE-N4 หัวข้อถัดไป) (AC-480–481 = spec 07, AC-485–486 = spec 06, AC-487–490 = spec 09)
 Goal (owner's words — ผ่าน session หลัก): คัด backlog เก่าที่ยังจริงบน develop ตั้งเป็น task follow-up
 ที่มา: ROADMAP backlog "ปิดรอบ 59" (qa/review #781 `?page=` > `MAX_SAFE_INTEGER`, qa #785 scrollY หลังสมัคร), "ปิดรอบ 56" (builder CORE-107 "ชำระเงินแบบแมน / นวล")
 Out of scope: `?page=` ของ categories/collections/flash campaign (`parseInt` ของ starter — grid ว่าง ไม่ใช่ 500; qa FS-43 คงใน backlog) · ข้อความ "ชำระเงินแบบแมนนวล" (คงตาม CORE-4d)
@@ -3934,4 +3934,57 @@ CORE-N2: grep `payment-method`/`payment-details-heading` ใน `e2e/` · CORE-N
 evidence `docs/evidence/r65/<TASK>/` (ผล test `docs/evidence/r65/<TASK>-tests.txt`)
 
 ### Open questions (r65 — spec 01)
+- ~~Q-R65-1~~ = **ข** (owner 2026-12-22): 401 จาก `initiatePaymentSession`/`updateLineItem` — คงข้อความ "กรุณาเข้าสู่ระบบอีกครั้ง" แล้วเพิ่มลิงก์ "เข้าสู่ระบบ" ใต้ข้อความ → CORE-N4 (หัวข้อถัดไป)
+
+## Follow-up r65 — CORE-N4 ลิงก์ "เข้าสู่ระบบ" ใต้ข้อความ 401 ของแก้จำนวน/สร้าง session ชำระเงิน (2026-12-22 — owner Q-R65-1 = ข)
+Status: accepted (owner 2026-12-22) · ตรวจบน develop `f353ac08` · ต่อจากกฎข้อ 184 · AC-491
+Goal (owner's words — ผ่าน session หลัก): "คงข้อความ 'กรุณาเข้าสู่ระบบอีกครั้ง' แล้วเพิ่มลิงก์ 'เข้าสู่ระบบ' ใต้ข้อความ" เมื่อ `initiatePaymentSession`/`updateLineItem` ได้ 401
+ที่มา: ROADMAP backlog "ปิดรอบ 59" (qa #793 — PAY-37)
+Out of scope: redirect อัตโนมัติ/ล้าง JWT (owner เลือก ข ไม่ใช่ ก — กฎข้อ 72 เรื่องข้อความเดียวทั้งเว็บคงเดิม) · action อื่นที่ได้ `SIGN_IN_AGAIN_MESSAGE` (ลบสินค้า, โค้ดส่วนลด, วิธีจัดส่ง, group buy, order-pay) ·
+`add_variant` ที่ค้างไปลง cart ของบัญชีใหม่ (CORE-104 เดิม)
+
+### สาเหตุ (path ใต้ `apps/storefront/src/`)
+- `modules/cart/components/item/index.tsx:36-44` `changeLineQuantity` คืน `SIGN_IN_AGAIN_MESSAGE` แล้วแสดงใน `product-error-message` (`:198`) — ไม่มีทางไป login
+- `modules/checkout/components/payment/index.tsx:41-51` `paymentSessionError` (ผู้เรียก `:206`, `:257`) และ `:158-159` (renew) แสดง `SIGN_IN_AGAIN_MESSAGE` ใน `payment-method-error-message` (`:441-444`) — ไม่มีลิงก์
+- กลไกกลับหน้าเดิมมีแล้ว: `loginPathForReturn(countryCode, returnTo)` (`lib/util/login-return.ts:18`) + `return_to` รับทุกหน้าในร้าน `/<cc>/...` (CORE-103 กฎข้อ 165, `safeReturnTo`);
+  หน้า `/account` ที่ JWT ใช้ไม่ได้ล้าง cookie เองตามกฎข้อ 164 (CORE-102)
+
+### What Medusa already gives us (CORE-N4)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| login + กลับหน้าเดิม | — (ของเรา: `loginPathForReturn`, `return_to` CORE-103, `redirectIfStaleSession` CORE-102) | ใช้ตามเดิม |
+| ลิงก์ | `LocalizedClientLink` ของ starter / `Button asChild` ของ shadcn | ใช้ตามเดิม |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (CORE-N4)
+185. (CORE-N4 — Q-R65-1 = ข) เมื่อ `updateLineItem` (แก้จำนวนใน `/cart`) หรือ `initiatePaymentSession` (เลือก/ต่อ session วิธีชำระใน checkout — ทุกทางที่ตอนนี้แสดง `SIGN_IN_AGAIN_MESSAGE`) ได้ `unauthorized`:
+     (a) ข้อความเดิม `SIGN_IN_AGAIN_MESSAGE` ที่ตำแหน่ง/testid เดิม (`product-error-message`, `payment-method-error-message`) + ใต้ข้อความมีลิงก์ข้อความ `เข้าสู่ระบบ` testid `sign-in-again-link`
+     (b) `href` = `loginPathForReturn(<cc>, <path + query ของหน้าปัจจุบัน>)` — `/cart` → `return_to=/<cc>/cart`, checkout → `return_to=/<cc>/checkout?step=payment` (ค่าที่ `safeReturnTo` ยอมรับ); ไม่ redirect เอง ไม่ล้าง cookie
+     (c) ตัดสินจาก `error === "unauthorized"` ของ action **ไม่เทียบข้อความ** — helper (`changeLineQuantity`, `paymentSessionError`) เปลี่ยนชนิดค่าที่คืนได้ (เช่น `{ message, signIn }`) แล้วแก้ unit เดิม
+         (`src/core-4i-ui-results.test.ts`, `src/core-48-ui-results.test.ts`, `src/pay-30-cart-edit-paid-message.test.ts`) ให้ assert ข้อความเดิม + ธงใหม่; error อื่นไม่มีลิงก์
+     (d) component ลิงก์ร่วม 2 ผู้ใช้ → `modules/common/components/sign-in-again-link/` (ผู้ใช้ 2 ที่ — CLAUDE.md ข้อ 3) ใช้ `usePathname`/`useSearchParams` ของ Next สร้าง path ปัจจุบัน
+     (e) login สำเร็จ → กลับหน้าเดิมตามกลไก `return_to` ที่มี (ไม่แก้หน้า login)
+
+### Acceptance criteria (CORE-N4)
+- AC-491 (CORE-N4, กฎข้อ 185) (1) unit Vitest: `changeLineQuantity`/`paymentSessionError` กับ `{ error: "unauthorized" }` → ข้อความ = `SIGN_IN_AGAIN_MESSAGE` และธงลิงก์ = true; `failed`/code อื่น → ธง false
+  (**ล้มบน develop** — ไม่มีธง); render `SignInAgainLink` (mock `usePathname` = `/th/checkout`, search `step=payment`) → `href` = `loginPathForReturn("th", "/th/checkout?step=payment")`;
+  (2) e2e ใหม่ `e2e/core-n4-sign-in-again-link.spec.ts` (prod build, ลูกค้า login; ทำ 401 แบบ `staleSession` ของ `pay-29-*`/`core-102-*` หรือ route ที่ตอบ 401 เฉพาะ request นั้น):
+      (ก) `/th/cart` เปลี่ยนจำนวนแล้วได้ 401 → `product-error-message` = ข้อความเดิม (อักษรไทย) และ `sign-in-again-link` มองเห็น `href` มี `return_to=%2Fth%2Fcart` (**ล้มบน develop**);
+      กดลิงก์ → login ด้วยบัญชีเดิม → URL กลับ `/th/cart`; (ข) checkout `step=payment` เลือกวิธีชำระแล้วได้ 401 → `payment-method-error-message` + `sign-in-again-link` (**ล้มบน develop**) →
+      login แล้วกลับ `/th/checkout?step=payment`; (ค) error อื่น (500) → ไม่มี `sign-in-again-link`; (3) regression: `core-102-stale-jwt-401`, `core-14g-action-stale-jwt`, `pay-30-*`, `core-48-*`, `sfui-21e-action-errors` ผ่าน
+
+### Test plan (CORE-N4)
+unit Vitest: AC-491 (1) · e2e prod build + qa: AC-491 (2)–(3) · regression: grep `product-error-message`, `payment-method-error-message` ใน `e2e/`
+
+### Tasks (CORE-N4)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| CORE-N4 | ☐ 401 ของแก้จำนวน/สร้าง session ชำระเงิน: ข้อความเดิม + ลิงก์ "เข้าสู่ระบบ" ที่กลับหน้าเดิม (กฎข้อ 185) | `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx`, ใหม่ `src/modules/common/components/sign-in-again-link/index.tsx`, unit เดิม 3 ไฟล์ + unit ใหม่, e2e ใหม่ | ~40 LOC + ~200 test | AC-491 | PR เอกสาร r65 | ✓ (/cart + checkout ที่ 375/1280) |
+
+ไฟล์ร่วม: `modules/cart/components/item/index.tsx` กับ **SFUI-N1** (ส่ง `itemTitle` ให้ `DeleteButton` — คนละท่อน) → ไม่ต้องรอ แต่ตัวที่ merge ทีหลัง sync แล้วรัน e2e `/cart` ซ้ำ ·
+ไม่ชน PAY-N1 (backend) / PAY-N2 (`promptpay-payment/index.tsx` — คนละไฟล์กับ `payment/index.tsx`) · ∥ task อื่นของ r65 · evidence `docs/evidence/r65/CORE-N4/`
+
+### Open questions (CORE-N4)
 none
