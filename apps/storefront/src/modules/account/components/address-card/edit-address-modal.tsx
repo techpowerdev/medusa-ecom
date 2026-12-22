@@ -137,7 +137,7 @@ function EditAddressForm({
         {/* SFUI-18b (spec 09 กฎ 53–54): ตำบล/แขวง–เขต/อำเภอ และ จังหวัด–รหัสไปรษณีย์ แถวเดียวกันที่ ≥ 768px */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {field("address_2", "address-2-input", { required: true, autoComplete: "address-level3" })}
-          {field("city", "city-input", { required: true, autoComplete: "locality" })}
+          {field("city", "city-input", { required: true, autoComplete: "address-level2" })}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {field("province", "state-input", { required: true, autoComplete: "address-level1" })}
@@ -215,7 +215,8 @@ const EditAddress: React.FC<EditAddressProps> = ({
             </Button>
           </DialogTrigger>
           <Button variant="ghost" onClick={removeAddress} data-testid="address-delete-button">
-            {removing ? <Spinner aria-label="กำลังโหลด" /> : <Trash2 />}
+            {/* SFUI-N1 (กฎ 115b — qa #984 D2): spinner ในปุ่มที่มีข้อความ aria-hidden — ชื่อปุ่ม = "ลบ" */}
+            {removing ? <Spinner aria-label="กำลังโหลด" aria-hidden="true" className="motion-reduce:animate-none" /> : <Trash2 />}
             ลบ
           </Button>
         </div>
