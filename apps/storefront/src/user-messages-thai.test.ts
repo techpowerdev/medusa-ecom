@@ -21,7 +21,7 @@ const FILES = [
 // `metadata` ของหน้า, `title` ของวิธีชำระเงินใน lib/constants.tsx) — ตรวจด้วยตัวอ่านเดียวกัน
 const CHECKOUT_DIRS = ["app/[countryCode]/(checkout)", "modules/checkout", "modules/shipping"]
 // ADR-014 ข้อ 4: ชื่อแบรนด์วิธีชำระเงินคงเป็นละตินได้ — ยกเว้นพร้อมเพย์ใช้ "พร้อมเพย์" แบบเดียว (CORE-4e กฎข้อ 54)
-const BRANDS = ["PayPal", "iDeal", "Bancontact"]
+const BRANDS = ["PayPal"]
 const tsxFiles = (dir: string): string[] =>
   fs.readdirSync(path.resolve(__dirname, dir), { withFileTypes: true }).flatMap((entry) => {
     const rel = path.join(dir, entry.name)

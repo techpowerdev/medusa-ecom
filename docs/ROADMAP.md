@@ -153,12 +153,12 @@ evidence `docs/evidence/r65/<TASK>/`
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
-| OPS-N4 | 07 | guard body-ใน-expect แบบ AST + `support/medusa.ts:235` ไม่ stringify complete cart | `e2e/sec-2-*.unit.spec.ts`, `e2e/support/medusa.ts` | AC-498 | — | ☐ |
-| PAY-N3 | 06 | (test-only) PAY-N2 เคส refunded เริ่มจากสถานะรอ order (`awaitOrder`) ให้ถึงกิ่ง `stopRefunded` + mutant + PAY-N1 (ฉ) cart อื่นยังถูกด่าน flash | `pay-n2-promptpay-poll-race.test.tsx`, `pay-38-inventory-availability.spec.ts` | AC-496 | — | ☐ |
-| SFUI-N3 | 09 | ลบคำ iDeal/Bancontact ที่ค้าง (test/comment) + guard ทั้ง `src/` | `user-messages-thai.test.ts`, `lib/data/cookies.ts` | AC-497 | — | ☐ |
-| CORE-N7 | 01 | `?page=` ที่ไม่ใช่จำนวนเต็มบวก → redirect URL ไม่มี `page` (orders/vouchers) | `lib/util/pagination.ts`, หน้า orders/vouchers | AC-495 | — | ☐ |
-| CORE-N6 | 01 | `sign-in-again-link` สูง ≥ 24px + เลิก warning exhaustive-deps + unit ทาง renew 401 | `cart/components/item`, `checkout/components/payment` | AC-493–494 | ✓ | ☐ |
-| CORE-N5 | 01 | login/สมัครสำเร็จ dashboard เริ่มบนสุดตั้งแต่ frame แรก (hook `useLayoutEffect` ร่วม; เริ่มด้วย e2e red) | `account/components/{login,register}`, `lib/hooks` | AC-492 | ✓ | ☐ |
+| OPS-N4 | 07 | guard body-ใน-expect แบบ AST + `support/medusa.ts:235` ไม่ stringify complete cart | `e2e/sec-2-*.unit.spec.ts`, `e2e/support/medusa.ts` | AC-498 | — | ☑ |
+| PAY-N3 | 06 | (test-only) PAY-N2 เคส refunded เริ่มจากสถานะรอ order (`awaitOrder`) ให้ถึงกิ่ง `stopRefunded` + mutant + PAY-N1 (ฉ) cart อื่นยังถูกด่าน flash | `pay-n2-promptpay-poll-race.test.tsx`, `pay-38-inventory-availability.spec.ts` | AC-496 | — | ☑ |
+| SFUI-N3 | 09 | ลบคำ iDeal/Bancontact ที่ค้าง (test/comment) + guard ทั้ง `src/` | `user-messages-thai.test.ts`, `lib/data/cookies.ts` | AC-497 | — | ☑ |
+| CORE-N7 | 01 | `?page=` ที่ไม่ใช่จำนวนเต็มบวก → redirect URL ไม่มี `page` (orders/vouchers) | `lib/util/pagination.ts`, หน้า orders/vouchers | AC-495 | — | ☑ |
+| CORE-N6 | 01 | `sign-in-again-link` สูง ≥ 24px + เลิก warning exhaustive-deps + unit ทาง renew 401 | `cart/components/item`, `checkout/components/payment` | AC-493–494 | ✓ | ☑ |
+| CORE-N5 | 01 | login/สมัครสำเร็จ dashboard เริ่มบนสุดตั้งแต่ frame แรก (hook `useLayoutEffect` ร่วม; เริ่มด้วย e2e red) | `account/components/{login,register}`, `lib/hooks` | AC-492 | ✓ | ☑ |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r66 → OPS-N4 (guard ใน `lint-typecheck`) → PAY-N3 → SFUI-N3 → CORE-N7 → CORE-N6 → CORE-N5
   (e2e auth regression กว้างสุด — อาจปิดโดยไม่มีโค้ดถ้า e2e ผ่านบน develop) · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)

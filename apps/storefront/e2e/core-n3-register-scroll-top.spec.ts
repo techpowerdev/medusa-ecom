@@ -1,5 +1,6 @@
 import { expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC } from "./support/medusa"
+import { firstNavScrollY, watchFirstNavScrollY } from "./support/account-nav-scroll"
 
 // CORE-N3 (spec 01 กฎข้อ 184, AC-484): สมัครสมาชิกสำเร็จ (ฟอร์มสมัครแบบมี JS) layout สลับเป็น dashboard โดยไม่ navigate
 // → หัวข้อของ dashboard (`account-page-header` ถ้ามี ไม่งั้น element แรกของ @dashboard = `overview-page-wrapper`)
@@ -36,6 +37,8 @@ for (const viewport of VIEWPORTS) {
         await button.scrollIntoViewIfNeeded()
         const scrollY = await page.evaluate(() => window.scrollY)
         expect(scrollY, "scroll ลงไปแล้วก่อนกดสมัคร").toBeGreaterThan(0)
+        // CORE-N5 (AC-492 (2)): บันทึก scrollY ตอน DOM มี nav ของบัญชีครั้งแรก
+        await watchFirstNavScrollY(page)
       })
 
       await step("กดสมัคร → dashboard แสดง หัวข้ออยู่ใต้ header และอยู่ในจอ", async () => {
@@ -43,6 +46,8 @@ for (const viewport of VIEWPORTS) {
         // รอ dashboard: nav ของบัญชี (≥ small = account-nav, < small = mobile-account-nav ซึ่งมีหัวข้อ "สวัสดี …")
         const nav = viewport.width < 1024 ? page.getByTestId("mobile-account-nav") : page.getByTestId("account-nav")
         await expect(nav).toBeVisible({ timeout: 30_000 })
+        // CORE-N5 (AC-492 (2)): frame แรกของ dashboard ต้องอยู่บนสุดแล้ว (soft — ให้เห็นผลของ AC-484 ด้วย)
+        expect.soft(await firstNavScrollY(page), "scrollY ตอน DOM มี nav ของบัญชีครั้งแรก (frame แรก)").toBe(0)
         // หัวข้อของ dashboard ตามกฎ 184: account-page-header ถ้ามี ไม่งั้น element แรกของ @dashboard (overview-page-wrapper)
         // < small เนื้อหาของ overview ซ่อน (`hidden small:block`) — วัดตำแหน่งของ wrapper เอง (attached) และหัวข้อที่เห็นจริงคือ mobile-account-nav
         const heading = page.getByTestId("account-page-header").or(page.getByTestId("overview-page-wrapper")).first()

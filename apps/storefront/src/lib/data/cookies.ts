@@ -71,8 +71,8 @@ export const getCacheOptions = async (
 }
 
 // `sameSite: "lax"` rather than `"strict"`: the customer returns from a
-// redirect-based payment method (iDEAL, Bancontact, ...) via a cross-site
-// top-level navigation. A "strict" cookie is withheld on that navigation, so
+// redirect-based payment step (e.g. Stripe 3-D Secure / `return_url`) via a
+// cross-site top-level navigation. A "strict" cookie is withheld on that navigation, so
 // the storefront would see a logged-out, cartless visitor and render a 404 for
 // the checkout page instead of resuming the order. "lax" is sent on top-level
 // GET navigations while still blocking cross-site subrequests.
