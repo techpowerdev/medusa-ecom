@@ -13,6 +13,7 @@ import exclusivityRuleEqFalse from "../../src/migration-scripts/exclusivity-rule
 import { EXCLUSIVITY_CODE_APPLIED_ATTRIBUTE, exclusiveAutomaticRule } from "../../src/lib/promotion-exclusivity"
 import { FLASH_SALE_MODULE } from "../../src/modules/flash_sale"
 import type FlashSaleModuleService from "../../src/modules/flash_sale/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -35,6 +36,10 @@ const codesOf = (items: (Adjusted | null)[] | null | undefined) =>
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let admin: { headers: Record<string, string> }
     let regionId: string
     const variant: Record<"tS" | "tM" | "tL" | "swM", string> = { tS: "", tM: "", tL: "", swM: "" }

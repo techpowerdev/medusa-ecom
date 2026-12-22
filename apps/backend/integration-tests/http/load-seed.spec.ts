@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import seedThailand from "../../src/scripts/seed"
 import { seedLoad } from "../../src/scripts/seed-load"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -9,6 +10,10 @@ jest.setTimeout(240 * 1000)
 // /auth/customer/emailpass, flash campaign (total_cap) และ pool group (max_people_per_group) ที่ k6 ยิง
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const query = () => getContainer().resolve(ContainerRegistrationKeys.QUERY)
     const opts = () => ({
       authUrl: api.defaults.baseURL as string,

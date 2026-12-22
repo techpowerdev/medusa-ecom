@@ -4,6 +4,7 @@ import { logger } from "@medusajs/framework/logger"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -40,6 +41,10 @@ async function call<T>(request: () => Promise<{ data: T }>): Promise<T> {
 // ต้องไม่ทำให้ search ingestion throw และสินค้า P ยังค้นเจอใน /store/search
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     it("AC-108: ลบ option ผ่าน admin API → ไม่มี log 'Cannot read properties of undefined' และยังค้นเจอ P", async () => {
       process.env.SEED_ADMIN_EMAIL = ADMIN_EMAIL
       process.env.SEED_ADMIN_PASSWORD = ADMIN_PASSWORD

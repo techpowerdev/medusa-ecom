@@ -9,6 +9,7 @@ import {
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -32,6 +33,10 @@ const PROMPTPAY = "pp_stripe-promptpay_stripe"
 // บน payment collection ของ draft order (group buy) — ownership ของ CORE-12 และ guard ของ PAY-6 ต้องใช้กับ collection นี้ด้วย
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let ownerId: string

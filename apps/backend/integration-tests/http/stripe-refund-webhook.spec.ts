@@ -3,6 +3,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules, PaymentWebhookEvents } from "@medusajs/framework/utils"
 import type { Logger } from "@medusajs/framework/types"
 import stripeRefundWebhookHandler, { config } from "../../src/subscribers/stripe-refund-webhook"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -72,6 +73,10 @@ function intentEvent(sessionId: string) {
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     describe("subscriber stripe-refund-webhook (AC-34)", () => {
       let errorLog: jest.SpyInstance
       let warnLog: jest.SpyInstance

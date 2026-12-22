@@ -2,6 +2,7 @@ import path from "path"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -60,6 +61,10 @@ function intentEvent(type: string, intent: Record<string, unknown>) {
 // PAY-1: ตั้งค่า Stripe provider ของ Medusa (บัตร + PromptPay) และ webhook route (spec 06, AC-8)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let storeHeaders: { headers: Record<string, string> }

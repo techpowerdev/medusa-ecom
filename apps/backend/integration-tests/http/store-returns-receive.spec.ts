@@ -13,6 +13,7 @@ import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
 import { createAdminUser } from "../helpers/admin"
 import { shipOrderItems } from "../helpers/ship-order"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 // AC-151 (ค่าคอม): affiliate module ต้องมี tokenSecret ตอนบูต — ตั้งค่าของ test เองแบบ affiliate-attribution.spec.ts
@@ -45,6 +46,10 @@ const DAY = 24 * 60 * 60 * 1000
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let owner: Headers
     let admin: { headers: { authorization: string } }
     let regionId: string

@@ -3,6 +3,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { existsSync, readdirSync, rmSync } from "fs"
 import path from "path"
 import { createAdminUser } from "../helpers/admin"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(60 * 1000)
 
@@ -28,6 +29,10 @@ const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const created: string[] = []
 
     afterEach(() => {

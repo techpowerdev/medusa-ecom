@@ -3,6 +3,7 @@ import { ContainerRegistrationKeys, Modules, ProductStatus } from "@medusajs/fra
 import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -18,6 +19,10 @@ const searchOptions = (q: string) =>
 // "เสื้อสเวตเตอร์ Medusa" (sweatshirt) + สินค้าในเทสต์ "กางเกงยีนส์ขายาว" (pants)
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const PANTS = "e2e-core75-pants"
 
     const search = async (q: string, headers: Record<string, string>) => {

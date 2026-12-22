@@ -13,6 +13,7 @@ import {
 import seedThailand from "../../src/scripts/seed"
 import { createAdminUser } from "../helpers/admin"
 import { shipOrderItems } from "../helpers/ship-order"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 process.env.AFFILIATE_TOKEN_SECRET = "pay8-integration-secret"
@@ -41,6 +42,10 @@ const ok = async (request: Promise<{ status: number; data: any }>) => {
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let admin: Headers
     let regionId: string

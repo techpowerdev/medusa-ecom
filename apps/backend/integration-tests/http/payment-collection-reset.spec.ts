@@ -10,6 +10,7 @@ import {
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -56,6 +57,10 @@ const resetConflict = {
 // ถูกถอด link cart ↔ collection แล้วตอบ 409 PAYMENT_COLLECTION_RESET — cart จ่ายใหม่ได้ด้วย collection ชุดใหม่
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let owner: { headers: Record<string, string> }
