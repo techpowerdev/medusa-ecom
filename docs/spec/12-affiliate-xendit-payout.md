@@ -1,7 +1,7 @@
 # 12 Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit
 Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน; portal ใช้ U+00A0 ตามกฎ 34 ด้วย (owner) วันเดียวกัน; follow-up XP-N12 + กฎ 35 + AC-410 วันเดียวกัน; follow-up XP-N13/N14 + กฎ 36–37 + AC-411–414 (planner 2026-12-20 จาก `GET /payouts_channels?currency=THB` ของ Xendit test mode จริง — owner อนุมัติ XP-N13 2026-12-20); follow-up XP-N15 + กฎ 38 + AC-415 (session หลัก 2026-12-20 จาก qa #894 N1/N2 — builder XP-N15 เพิ่ม)) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) · ผล probe `POST /v3/payouts` 2026-12-20 + กฎ 40 (KYC — spec 13) + กฎ 41/AC-427 (ตัด PromptPay — XP-N17) + กฎ 21 (ประตูรวม KYC, XP-N16, XP-N17) ตามคำตอบ owner Q-KYC-0..5 (planner 2026-12-20) · **กฎ 42 (บัญชีปลายทางย้ายจาก `payout_info` ไป payee profile ของ spec 13) + ผล XP-11 รอบสอง (idempotency ≥ 1 ชม., ชื่อ/ที่อยู่ไทย) — planner 2026-12-20 รอบสอง ตามคำตัดสิน owner**
 ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390, AC-394–AC-397, AC-399–AC-404 และ AC-407–AC-415 (AC-391–393 อยู่ spec 05; AC-398 สงวนให้ AF-N6 ฝั่ง develop; AC-405 อยู่ develop (AF-N7);
-AC-406 สงวนให้ GB-N8 ฝั่ง develop) + AC-416 (XP-N16), AC-427 (XP-N17/N18) — AC-439–AC-441 (XP-N19..N23), AC-449–AC-452 (XP-N24), AC-454–AC-458 (follow-up r63 XP-N25..N29), AC-460–AC-465 (follow-up r64 XP-N30..N32c), AC-466–AC-468 (XP-N33) — AC สูงสุดบน feature = **AC-468**; AC-469 ว่าง, AC-470 ขึ้นไปสงวนให้ GB-N9 ฝั่ง develop (กันชนตอน merge feature → develop) (AC-417–AC-426, AC-428–AC-438 อยู่ spec 13; AC-446 อยู่ spec 07, AC-442–AC-445, AC-447–AC-448 และ AC-453 (KYC-N4) อยู่ spec 13; AC-459 (LINE-N12) อยู่ spec 11) (2026-12-22 ปิดรอบ r64 + XP-N33; ก่อนหน้า follow-up r64 AC-465, r63 AC-459) (2026-12-21 XP-N24 — แก้ตาม review #947 + owner 2026-12-21; ก่อนหน้า AC-448, รอบสี่ 2026-12-20 AC-441, develop AC-407)
+AC-406 สงวนให้ GB-N8 ฝั่ง develop) + AC-416 (XP-N16), AC-427 (XP-N17/N18) — AC-439–AC-441 (XP-N19..N23), AC-449–AC-452 (XP-N24), AC-454–AC-458 (follow-up r63 XP-N25..N29), AC-460–AC-465 (follow-up r64 XP-N30..N32c), AC-466–AC-468 (XP-N33), AC-472–AC-478 (follow-up r65 XP-N34..N37) — AC สูงสุดบน feature = **AC-478**; AC-469 ว่าง, AC-470–471 = GB-N9 ฝั่ง develop (spec 04), AC-479 ว่าง, AC-480 ขึ้นไปสงวนให้ planner ฝั่ง develop (r65) (กันชนตอน merge feature → develop) (AC-417–AC-426, AC-428–AC-438 อยู่ spec 13; AC-446 อยู่ spec 07, AC-442–AC-445, AC-447–AC-448 และ AC-453 (KYC-N4) อยู่ spec 13; AC-459 (LINE-N12) อยู่ spec 11) (2026-12-22 follow-up r65; ก่อนหน้า ปิดรอบ r64 + XP-N33 AC-468, follow-up r64 AC-465, r63 AC-459) (2026-12-21 XP-N24 — แก้ตาม review #947 + owner 2026-12-21; ก่อนหน้า AC-448, รอบสี่ 2026-12-20 AC-441, develop AC-407)
 Goal (owner's words, 2026-12-19): "affiliate กดขอถอนเองใน portal (ยอดที่ `approved` ตามกฎเดิม) → โอนเข้าบัญชีธนาคาร/e-wallet ของ affiliate ผ่าน Xendit → webhook ยืนยันแล้ว mark paid;
 ทาง manual เดิม (แอดมินสร้าง payout + mark paid) ต้องยังใช้ได้"
 Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), ~~affiliate แก้ข้อมูลบัญชีเอง~~ (เปลี่ยนแล้ว — owner 2026-12-20 Q-KYC-1 = ข: affiliate กรอก/แก้บัญชีธนาคารเองในฟอร์มสมัครและหน้าโปรไฟล์ (เก็บใน profile — กฎ 42) แอดมินตรวจก่อนถอนและแก้แทนไม่ได้ — spec 13),
@@ -873,6 +873,49 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   (จำนวนตัวคั่นที่วัด = จำนวนคู่ − 1 และ > 0); ข้อนี้เป็นกันถอย ไม่บังคับ red บนโค้ดเดิม (qa พบที่ 375 บนเลย์เอาต์ 4 คอลัมน์ ซึ่งความกว้างเซลล์เปลี่ยนตาม AC-466) —
   ระบุผลบนเลย์เอาต์เดิมที่เพิ่มแค่ testid ใน `XP-N33-tests.txt`
 
+### AC follow-up r65 (planner 2026-12-22 — owner "ทำทั้งหมดเลย"; ข้อสังเกต N2/N3 ใน `docs/evidence/affiliate-xendit/XP-N33/REPORT.md` + nit; ไม่ใช่ประตู)
+ที่มา XP-N34 (วัดจาก `page.tsx` หลัง #968): `td` มีแค่ `pr-4`/`sm:pr-4` ไม่มี padding แนวตั้ง และไม่ตั้ง `vertical-align` (ค่าเริ่ม `middle`) → ป้ายสถานะลอยกลางเซลล์เมื่อเซลล์ยอดสูงหลายบรรทัด (N3);
+`table-layout: auto` แบ่งความกว้างตาม max-content → เหตุผล `affiliate-payout-failure` ("ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน") ดึงคอลัมน์สถานะเป็น 109px ที่ 320 คอลัมน์ยอดเหลือ 163px ทุกแถวสูงขึ้น (N2)
+**red บนโค้ดเดิม**: commit แรกของ builder เพิ่มแค่ `data-testid="affiliate-payout-amount"` (span inline ครอบยอดหลัก `convertToLocale(...)` — ไม่แตะ class/โครงสร้างอื่น) แล้วเก็บผล red ใน
+`docs/evidence/affiliate-xendit/XP-N34-tests.txt`; assertion แต่ละข้อรันแยกกันได้ (`expect.soft` หรือแยก step) แบบ XP-N33 ·
+ชุดข้อมูล = สามชุดของ AC-460 ที่ 320/375/1280 + ชุดใหม่ "หลายสถานะ" ของ affiliate เดียว: แถว `failed` `INVALID_DESTINATION` (approve + `settleXenditPayout` ทางเดียวกับ test AC-388)
+แล้วขอถอนใหม่เป็นแถว `requested` (กฎ 2: failed คืนยอดให้ถอนใหม่ได้) ที่ 320/375/1280
+- AC-472 (XP-N34 — N3) ทุกชุดข้อมูล ที่ 320/375/1280: (1) ทุก `td` ที่แสดงของทุก `affiliate-payout-row` มี computed `paddingTop` ≥ 8px, `paddingBottom` ≥ 8px และ `verticalAlign` = `"top"` —
+  **ล้มบนเลย์เอาต์เดิม** (0px / `middle`); (2) ป้ายตรงบรรทัดแรกของยอด: |กึ่งกลางแนวตั้งของ `affiliate-payout-status` (`getBoundingClientRect`) − กึ่งกลางแนวตั้งของ rect แรกของ
+  `Range.getClientRects()` ของข้อความใน `affiliate-payout-amount`| ≤ 6px (rect ไม่ว่าง — assert `> 0` ก่อน) — **ล้มที่ 320 และ 375 บนเลย์เอาต์เดิม** (เซลล์ยอดมีบรรทัดย่อย breakdown + งวด)
+- AC-473 (XP-N34 — N2) ชุด "หลายสถานะ": (1) ที่ 320 และ 375 ทุกแถว ความกว้างของ td สถานะ (`closest("td")` ของ `affiliate-payout-status`) ≤ ความกว้างสูงสุดของ `affiliate-payout-status`
+  ในตาราง + `paddingLeft` + `paddingRight` ของ td นั้น + 1px — **ล้มที่ 320 บนเลย์เอาต์เดิม** (td 109px > ป้ายยาวสุด "รอแอดมินอนุมัติ");
+  (2) ที่ 320/375/1280 ทุก rect ของข้อความ `affiliate-payout-failure` อยู่ในกรอบเนื้อหาของ td (`left ≥ td.left + paddingLeft − 0.5`, `right ≤ td.right − paddingRight + 0.5` — ตัดบรรทัดในคอลัมน์ ไม่ล้น),
+  หน้าไม่ล้นแนวนอน (`noHorizontalOverflow` เดิม) และตารางอยู่ในกรอบเนื้อหาตามเกณฑ์ AC-466 (3);
+  (3) ที่ 1280 `affiliate-payout-failure` บรรทัดเดียว (จำนวน `top` ที่ปัดแล้วต่างกัน = 1 — กันถอย: แก้เฉพาะ < 640px ไม่บีบคอลัมน์สถานะของ desktop)
+- AC-474 (XP-N34 — กันถอย) AC-387, AC-388, AC-455, AC-460 (1)–(4) และ AC-466–AC-468 ผ่านโดยไม่แก้ค่าที่คาด (ไม่แก้บรรทัด assertion เดิม — มีแต่เพิ่ม); ใน `XP-N34-tests.txt`
+  ระบุผลบนเลย์เอาต์เดิมที่เพิ่มแค่ testid: ข้อที่ล้มต้องเป็นเฉพาะข้อที่ AC-472/473 ระบุว่าล้ม
+- AC-475 (XP-N35 ข้อ (ก)) e2e AC-387 ฟังก์ชัน `expectPaidAt` (`xp-9-portal-withdraw.spec.ts`) ที่ < 640px: `textContent` ดิบ (ไม่ normalize) ของ `affiliate-payout-paid-at-compact`
+  ขึ้นต้นด้วย `"จ่าย\u00a0"` (`startsWith` — แบบเช็ก `endsWith("\u00a0")` ของป้าย AC-455; ในโค้ด test เขียน escape `\u00a0` ไม่ใช่อักขระดิบ); เช็ก prefix/วันที่เดิมคงไว้ไม่แก้ค่าที่คาด;
+  red = รันกับ mutant ในเครื่อง (แทน U+00A0 หลัง "จ่าย" ใน `page.tsx` ด้วยช่องว่างธรรมดา — ไม่ commit) แล้วเช็กใหม่ล้มขณะเช็กเดิมผ่าน — บันทึกใน `docs/evidence/affiliate-xendit/XP-N35-tests.txt`
+- AC-476 (XP-N35 ข้อ (ข)) `apps/backend/integration-tests/http/affiliate-tracking.spec.ts` test "cart metadata.affiliate_token": `api.post` สร้าง cart (บรรทัด 144) และแก้ metadata (146)
+  ผ่าน wrapper `raw(...)` ของไฟล์ (error ของ axios ไม่หลุดออกจาก test); สร้าง cart แล้ว assert status 2xx ก่อนใช้ `data.cart.id`; ค่าที่คาดเดิมไม่เปลี่ยน (`updated.status` 200, metadata, 404, 401);
+  ไฟล์ยังอยู่ใน `NOT_INSTALLED` (จำนวน 5 เท่าเดิม — ไม่ import helper ของ XP-N28) · static ใหม่ใน `src/__tests__/plain-http-error.unit.spec.ts`: ใน `affiliate-tracking.spec.ts`
+  จำนวน `api.<get|post|put|patch|delete>(` = จำนวนที่อยู่ใน `raw(` (regex `raw\(\s*api\.(get|post|put|patch|delete)\(` — รวมแบบข้ามบรรทัด) และ ≥ 5 (ค่า ณ 2026-12-22: 5 = ห่อแล้ว 3 + บรรทัด 144/146) — **ล้มบนโค้ดเดิม** (2 ตัวไม่ห่อ)
+- AC-477 (XP-N36 — ข้อ (ค) ของ XP-N35 แยกเพราะแตะ config/CI นอก xendit) spec e2e ที่เขียนค่าตั้ง global `affiliate_setting` (เรียก `setWithdrawalSettings(`, query `affiliate_setting`
+  หรือ `/admin/affiliate/settings` — grep 2026-12-22: `admin-row-menu-return-focus`, `affiliate-admin-forms`, `affiliate-admin-names`, `affiliate-admin-payout-create`, `affiliate-admin-payouts`,
+  `affiliate-admin-row-actions`, `affiliate-portal-pages`, `kyc-6c-payee-profile`, `xp-8a-payout-settings`, `xp-9-portal-withdraw` = 10 ไฟล์) รันใน project Playwright แยก `chromium-affiliate-settings`
+  ที่ตั้ง `workers: 1` (`testProject.workers` — มีใน `@playwright/test` 1.64.1 ที่ pin) ไม่ขนานกันเองเมื่อรันในเครื่องหลาย worker:
+  (1) unit (project `unit`) ไฟล์ใหม่ `e2e/affiliate-settings-project.unit.spec.ts`: import config แล้วตรวจว่า project `chromium-affiliate-settings` มี `workers` = 1 และ `testMatch` ครอบไฟล์ชุดเดียวกับ
+  ผล grep ของ `e2e/*.spec.ts` (ไม่รวม `*.unit.spec.ts`) ด้วย regex ข้างต้น — **ไม่ใช่รายชื่อเขียนมือใน test** (spec ใหม่ที่เขียน setting แล้วไม่อยู่ใน project → ล้ม); จำนวน ≥ 10;
+  project `chromium` ไม่ match ไฟล์ชุดนี้ (`testIgnore`) — **ล้มบนโค้ดเดิม** (ไม่มี project);
+  (2) `.github/workflows/ci.yml` คำสั่ง e2e ของ job `storefront-e2e` ระบุทั้ง `--project=chromium` และ `--project=chromium-affiliate-settings` (static ในไฟล์ unit เดียวกัน — กัน test ชุดนี้หลุดจาก CI);
+  (3) `playwright test --list --project=chromium --project=chromium-affiliate-settings` นับ test ได้เท่ากับ `--list --project=chromium` บน base (ไม่มี test หาย/ซ้ำ) — ผลทั้งสองบันทึกใน
+  `docs/evidence/affiliate-xendit/XP-N36-tests.txt`; ไม่แก้ค่าที่คาดของ e2e ใด
+- AC-478 (XP-N37 — เตรียมรับ SFUI-N1 ของ develop: spec 09 กฎ 115, AC-487) `<Spinner` สองจุดที่มีแค่บน feature:
+  (1) `UploadingLabel` (`src/modules/affiliate/components/payee-documents/register-upload.tsx` — อยู่ในปุ่มส่งของ `register-form` และ `line-register-form`) และ
+  (2) `loadingNote` (`src/modules/affiliate/components/payee-fields/payee-address-fields.tsx`, testid `affiliate-payee-address-loading`) —
+  ทั้งสองมี class `motion-reduce:animate-none` (ส่งผ่าน `className` — `Spinner` ของ shadcn รวมด้วย `cn` และ spread props ทับค่าเริ่ม) และตัวใน (1) มี `aria-hidden="true"`
+  (ไม่ให้อ่านซ้ำกับข้อความปุ่ม); ยังส่ง `aria-label="กำลังโหลด"` ทั้งสองจุดตาม static AC-270 (`e2e/sfui-26-forms.unit.spec.ts`) ไม่แก้ `src/components/ui/spinner.tsx`;
+  ตรวจด้วย Vitest ที่ render component จริง (ไม่ mock `Spinner`): (1) ใหม่ `register-upload.test.tsx` render `<UploadingLabel />` → `svg` มี class `motion-reduce:animate-none`
+  และ `animate-spin`, `aria-hidden="true"`; (2) เพิ่มเคสใน `payee-address-fields.test.tsx` ตอนสถานะกำลังโหลด → `svg` ใน `affiliate-payee-address-loading` มี class `motion-reduce:animate-none`
+  — **ทั้งสองล้มบนโค้ดเดิม**; AC-270 และ test เดิมของ `payee-address-fields` ผ่านโดยไม่แก้ค่าที่คาด
+
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: lock ตามหัวข้อ Workflows (timeout 5 วิ, ttl 30 วิ — 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) สำหรับ workflow ที่เรียก Xendit ใต้ lock — กฎ 28 XP-N8; step แยกต่อ key — LINE-N1);
   webhook/job ขอ lock ไม่ได้ → 503/ข้าม ไม่รอนาน · job เรียงคิวด้วย `reconcile_checked_at` (กฎ 29 XP-N8)
@@ -896,6 +939,10 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
 | follow-up r63 | unit AC-456, AC-457, AC-458 · integration AC-454 (+ `affiliate-admin.spec.ts` ผ่านใน CI — AC-457) · e2e + qa AC-455 |
 | follow-up r64 | e2e + qa AC-460 (320/375/1280) · integration AC-461 (+ unit ตัวแปลง) · unit AC-462 · unit static + integration ที่ติดตั้ง helper ผ่านใน CI AC-463–AC-465 |
 | XP-N33 | e2e + qa AC-466–AC-468 (320/375/1280; ก่อน push รัน e2e ทุก spec ที่อ้างหน้า payouts ของ portal: `xp-9-portal-withdraw`, `affiliate-portal-pages`, `affiliate-portal-polish`, `kyc-6c-payee-profile`) + unit `sfui-baseline` (ข้อความไทย "งวด"/"วันที่จ่าย" ยังอยู่) |
+| XP-N34 | e2e + qa AC-472–AC-474 (320/375/1280 + ชุดหลายสถานะ; ก่อน push รัน e2e ทุก spec ที่อ้างหน้า payouts แบบ XP-N33) |
+| XP-N35 | e2e AC-475 (+ mutant ในเครื่อง) · unit static + integration `affiliate-tracking.spec.ts` (ทีละไฟล์) AC-476 |
+| XP-N36 | unit (project `unit`) AC-477 (1)(2) · `playwright test --list` AC-477 (3) · รัน 10 ไฟล์ของ project ใหม่ในเครื่องด้วย `--workers=4` ผ่าน (ผลใน `XP-N36-tests.txt`) |
+| XP-N37 | Vitest AC-478 (`register-upload.test.tsx` ใหม่ + เคสใน `payee-address-fields.test.tsx`) + `test:e2e:unit sfui-26-forms` (AC-270 ยังผ่าน) |
 Xendit จริงไม่ถูกเรียกใน CI เลย (ไม่มี secret Xendit ใน repo/CI)
 
 ## Tasks (each = one PR เข้า `feature/xendit-payout`, ≤ ~400 LOC รวม test, ordered, with dependencies)
@@ -1026,6 +1073,21 @@ r64 ปิดแล้ว (2026-12-22): spec #958 → XP-N31/N32a/N32b ผ่า
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
 | XP-N33 | ☑ #968 portal ตารางรายการจ่ายบนจอแคบ: padding แนวนอนของ `th`/`td` (N2); ต่ำกว่า `sm` ซ่อนคอลัมน์งวด/วันที่จ่าย (`max-sm:hidden`) แล้วแสดงเป็นบรรทัดย่อย `affiliate-payout-period-compact` ในเซลล์ยอด และ `affiliate-payout-paid-at-compact` ใต้ป้ายสถานะ (เฉพาะเมื่อมี `paid_at`) — วันที่แต่ละตัวห้ามตัดกลาง (`whitespace-nowrap`/U+00A0) (N1, N3); testid ใหม่ `affiliate-payouts-table`, `affiliate-payout-period`(`-compact`), `-period-from`/`-to` (ใน wrapper), `affiliate-payout-paid-at`(`-compact`), `affiliate-payout-breakdown`; ตัวคั่นบรรทัดย่อยผูกกับยอดก่อนหน้า: U+00A0 + `·` + ช่องว่าง (ในโค้ดเขียนเป็น escape แบบป้ายเดิมของไฟล์ ไม่ใช่อักขระดิบ) (N4); แก้ comment e2e "qa #955" → `docs/evidence/affiliate-xendit/XP-N26/REPORT.md` | `apps/storefront/src/app/[countryCode]/(main)/affiliate/payouts/page.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~35 + ~120 test | AC-466–AC-468 | — (XP-N30 ☑ #964) · เลย์เอาต์ < 640px ตาม Q-R64-1 = ก (owner 2026-12-22) | ✓ qa (320/375/1280 + แถว paid; evidence `docs/evidence/affiliate-xendit/XP-N33/`) |
+
+**Follow-up r65** (owner 2026-12-22 "ทำทั้งหมดเลย") — base `feature/xendit-payout` · ไม่ใช่ประตู · ไม่มีกฎธุรกิจ/ADR ใหม่ · ใช้ `Badge` เดิม (ไม่ย้ายไป shadcn `Table` — เหตุผลเดียวกับ XP-N33) ·
+ทั้งสามแถว ∥ กัน: XP-N34 กับ XP-N35 แตะ `xp-9-portal-withdraw.spec.ts` ร่วมกัน — **XP-N34 ห้ามแก้ฟังก์ชัน `expectPaidAt`** (เพิ่ม test/helper ใหม่ได้) ส่วน XP-N35 แตะเฉพาะ `expectPaidAt`
+→ hunk ไม่ทับ ตัวหลัง sync แล้วรัน xp-9 ทั้งไฟล์; XP-N36 แตะแค่ config/CI/unit ใหม่; ไฟล์ร่วมมีแค่การติ๊ก AC-472–478 (ติดกัน — sync เก็บทุกฝั่ง) ·
+XP-N36 เลือก project แยก `workers: 1` เพราะ: `test.describe.configure({ mode: "serial" })` มีผลแค่ในไฟล์; คืนค่า setting ใน `afterAll` (xp-9/kyc-6c ทำอยู่แล้ว) ไม่กันไฟล์อื่นเขียนทับระหว่าง test
+(และ `afterAll` ที่ลบแถวเองก็เป็นต้นเหตุ); "ตั้งค่าเองก่อนใช้" ก็ยังถูกเขียนทับหลังตั้ง — ไม่แตะโค้ดของ 10 ไฟล์ และ CI (`workers=1`) ผลเหมือนเดิม ·
+XP-N37 (session หลัก 2026-12-22): develop r65 ตั้ง SFUI-N1 (spec 09 กฎ 115, AC-487 — static "ทุก `<Spinner` ใน `apps/storefront/src/**/*.tsx` มี `motion-reduce:animate-none`")
+→ spinner สองตัวที่มีแค่บน feature ทำให้ PR sync develop → feature แดงหลัง SFUI-N1 merge — **XP-N37 ต้อง merge บน feature ก่อน PR sync นั้น** (ไม่ต้องรอ SFUI-N1) ·
+ไม่รับ: qa XP-N33 N4 (U+2060 ใน accessible name) — ต้องทดสอบกับ screen reader จริง (manual) ไม่มีเกณฑ์เครื่อง
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
+|---|---|---|---|---|---|---|
+| XP-N34 | portal ตารางรายการจ่าย: `td` padding แนวตั้ง ≥ 8px + `align-top` (N3); < 640px คอลัมน์สถานะกว้างเท่าป้ายยาวสุด เหตุผลโอนไม่สำเร็จตัดบรรทัดในคอลัมน์ (เช่น `max-sm:w-px` ที่ th/td สถานะ — builder เลือก class ที่ผ่าน AC) ≥ 640px คงเดิม (N2); commit แรกเพิ่มแค่ testid `affiliate-payout-amount` + red | `apps/storefront/src/app/[countryCode]/(main)/affiliate/payouts/page.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` (test/helper ใหม่ + ชุดหลายสถานะ) | ~10 + ~130 test | AC-472–AC-474 | — (XP-N33 ☑ #968) ∥ XP-N35, XP-N36 | ✓ qa (320/375/1280 + ชุดหลายสถานะ; evidence `docs/evidence/affiliate-xendit/XP-N34/`) |
+| XP-N35 | test hygiene: (ก) เช็ก `startsWith("จ่าย\u00a0")` ใน `expectPaidAt` (ข) ห่อ `api.post` สร้าง/แก้ cart ด้วย `raw(...)` + static | `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` (เฉพาะ `expectPaidAt`), `apps/backend/integration-tests/http/affiliate-tracking.spec.ts`, `apps/backend/src/__tests__/plain-http-error.unit.spec.ts` | ~0 + ~40 test | AC-475, AC-476 | — ∥ XP-N34 (hunk ไม่ทับ — ดูบรรทัดบน), XP-N36 | — (ไม่มี UI ใหม่) |
+| XP-N36 | e2e ที่เขียนค่าตั้ง global `affiliate_setting` 10 ไฟล์ย้ายไป project `chromium-affiliate-settings` (`workers: 1`) + `testIgnore` ใน `chromium` + CI รันทั้งสอง project + unit static (รายชื่อจาก grep ไม่ใช่เขียนมือ) — แก้ AC-440 ล้มเมื่อรันในเครื่องหลาย worker (CI `workers=1` ไม่เกิด) | `apps/storefront/playwright.config.ts`, `.github/workflows/ci.yml` (บรรทัด `test:e2e --project=chromium`), ใหม่ `apps/storefront/e2e/affiliate-settings-project.unit.spec.ts` (+ ถ้าต้องแชร์รายชื่อ: ใหม่ `apps/storefront/e2e/support/affiliate-settings-files.ts`) | ~20 + ~60 test | AC-477 | — ∥ XP-N34, XP-N35 (spec ใหม่ใน PR อื่นที่เขียน setting → static ล้มตอน sync = ตั้งใจ: เพิ่มเข้า project) | — |
+| XP-N37 | spinner บน feature สองจุด: `motion-reduce:animate-none` ทั้งสอง + `aria-hidden="true"` ที่ตัวในปุ่ม (`UploadingLabel`) — คง `aria-label` ตาม AC-270, ไม่แก้ `ui/spinner.tsx` | `apps/storefront/src/modules/affiliate/components/payee-documents/register-upload.tsx`, ใหม่ `.../payee-documents/register-upload.test.tsx`, `apps/storefront/src/modules/affiliate/components/payee-fields/payee-address-fields.tsx`, `.../payee-fields/payee-address-fields.test.tsx` | ~2 + ~40 test | AC-478 | — ∥ XP-N34..N36 (ไฟล์ไม่ชน) · **merge บน feature ก่อน PR sync develop → feature ที่มี SFUI-N1** | — (ไม่ต้อง qa: ผู้ใช้ทั่วไปเห็นเหมือนเดิม — ต่างเฉพาะเครื่องที่ตั้ง reduce motion (spinner หยุดหมุน) และ screen reader ไม่อ่าน spinner ในปุ่มซ้ำ ซึ่ง Vitest ตรวจ class/attribute ได้ตรงกว่า screenshot) |
 
 ไม่รับเป็น task (ตรวจแล้ว): mock `description` maxLength 100 — `toXenditPayoutRequest` ไม่ส่ง `description` · request workflow ไม่ตรวจ `active` ซ้ำใต้ lock — ตั้งใจ (กฎ 9 ตรวจตอนอนุมัติ) ·
 GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/request ไม่คุ้มแยก path · ~~prompt อนุมัติ mask ฝั่ง client~~ → รับเป็น XP-N8 กฎ 30 (review #860) ·
