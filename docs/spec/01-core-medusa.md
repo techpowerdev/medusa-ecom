@@ -4042,7 +4042,7 @@ none
      ตัดสินด้วย helper ใน `lib/util/pagination.ts` (เช่น field `canonical: false` ของผล `pageFromSearchParam`) — ไม่ parse ซ้ำในหน้า
 
 ### Acceptance criteria (r66 — spec 01)
-- AC-492 (CORE-N5, กฎข้อ 186) e2e ใหม่ `e2e/core-n5-login-scroll-top.spec.ts` (prod build): (1) 375×812 และ 1280×720 ลูกค้าที่สมัครไว้แล้ว (สร้างผ่าน API — ไม่ login) เปิด `/th/account` →
+- ☑ AC-492 (CORE-N5, กฎข้อ 186) e2e ใหม่ `e2e/core-n5-login-scroll-top.spec.ts` (prod build): (1) 375×812 และ 1280×720 ลูกค้าที่สมัครไว้แล้ว (สร้างผ่าน API — ไม่ login) เปิด `/th/account` →
   กรอก `email-input`/`password-input` → `sign-in-button.scrollIntoViewIfNeeded()` + เลื่อนลงสุด (`window.scrollTo(0, document.body.scrollHeight)`) แล้วยืนยัน `scrollY` > 0 → กด `sign-in-button` → รอ `account-nav`
   (จอ < 1024 `mobile-account-nav`) → ทุกตัวที่วัดตามเกณฑ์ AC-484 (หัวข้อตามลำดับ DOM ของ `account-page-header`/`overview-page-wrapper` และ `mobile-account-nav` ที่ < 1024)
   มี `getBoundingClientRect().top` ≥ `bottom` ของ `<header>` และ < `innerHeight` (**ล้มบน develop** — ถ้าไม่ล้ม ดูกฎ 186 ท่อนท้าย);
@@ -4072,7 +4072,7 @@ regression: grep `sign-in-button`, `register-button`, `account-nav`, `sign-in-ag
 ### Tasks (r66 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N5 | login/สมัครสำเร็จแล้ว dashboard เริ่มบนสุดตั้งแต่ frame แรก — hook ร่วม `useLayoutEffect` (กฎข้อ 186) — เริ่มด้วย e2e red | ใหม่ `src/lib/hooks/use-scroll-top-on-auth-swap.ts` (+ unit), `src/modules/account/components/{login,register}/index.tsx`, ใหม่ `e2e/core-n5-login-scroll-top.spec.ts`, `e2e/core-n3-register-scroll-top.spec.ts` (เพิ่ม (2)) | ~20 LOC + ~150 test | AC-492 | PR เอกสาร r66 | ✓ (375/1280 login + สมัคร) |
+| CORE-N5 | ☑ login/สมัครสำเร็จแล้ว dashboard เริ่มบนสุดตั้งแต่ frame แรก — hook ร่วม `useLayoutEffect` (กฎข้อ 186) — เริ่มด้วย e2e red | ใหม่ `src/lib/hooks/use-scroll-top-on-auth-swap.ts` (+ unit), `src/modules/account/components/{login,register}/index.tsx`, ใหม่ `e2e/core-n5-login-scroll-top.spec.ts`, `e2e/core-n3-register-scroll-top.spec.ts` (เพิ่ม (2)) | ~20 LOC + ~150 test | AC-492 | PR เอกสาร r66 | ✓ (375/1280 login + สมัคร) |
 | CORE-N6 | ☑ `sign-in-again-link` สูง ≥ 24px + เลิก warning exhaustive-deps + unit ทาง renew 401 (กฎข้อ 187) | `src/modules/cart/components/item/index.tsx` (className บรรทัดเดียว), `src/modules/checkout/components/payment/index.tsx`, `src/core-n4-sign-in-again-link.test.tsx`, `e2e/core-n4-sign-in-again-link.spec.ts` | ~5 LOC + ~100 test | AC-493, AC-494 | PR เอกสาร r66 | ✓ (/cart + checkout ที่ 375/1280) |
 | CORE-N7 | ☑ `?page=` ที่ไม่ใช่จำนวนเต็มบวก → redirect URL ที่ไม่มี `page` (orders/vouchers) (กฎข้อ 188) | `src/lib/util/pagination.ts` (+ test), `src/app/[countryCode]/(main)/account/@dashboard/{orders,vouchers}/page.tsx`, `e2e/core-108-pagination-chip.spec.ts` | ~15 LOC + ~80 test | AC-495 | PR เอกสาร r66 | — (redirect ตรวจด้วย e2e; หน้าตาไม่เปลี่ยน) |
 
