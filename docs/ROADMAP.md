@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-22 (feature/xendit-payout: ปิด r64 — XP-N30..N32c ☑ #961–#966; ตั้ง XP-N33 — Q-R64-1 = ก) · 2026-12-22 (feature/xendit-payout: follow-up r64 — XP-N30..N32c; develop: GB-N9) · 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (Q-R63-1 = ก)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
+อัปเดตล่าสุด: 2026-12-22 (sync develop → feature: GB-N9 #960 — AC-470–471) · 2026-12-22 (feature/xendit-payout: ปิด r64 — XP-N30..N32c ☑ #961–#966; ตั้ง XP-N33 — Q-R64-1 = ก) · 2026-12-22 (feature/xendit-payout: follow-up r64 — XP-N30..N32c; develop: GB-N9) · 2026-12-22 (feature/xendit-payout: follow-up r63 — XP-N25..N29, KYC-N4, LINE-N12 (Q-R63-1 = ก)) · 2026-12-20 (spec 13 — Q-KYC-18, KYC-6b0/6b1, KYC-N1) · 2026-12-15 (ปิดรอบ 62 — ยังไม่ release) · ก่อนหน้า 2026-12-15 (เปิดรอบ 62) · 2026-12-14 (ปิดรอบ 61) · 2026-12-10 (release v0.8.0 = รอบ 59)
 ไฟล์นี้เก็บเฉพาะ "ตอนนี้" — ประวัติรายรอบ/ตาราง task ทุกตัวอยู่ที่ [`docs/roadmap/history.md`](roadmap/history.md) และ follow-up เก่า (รอบ 13–39) อยู่ที่
 [`docs/roadmap/followups-archive.md`](roadmap/followups-archive.md)
 
@@ -147,7 +147,7 @@ XP-N33 (planner ปิด r64 จากข้อสังเกต qa XP-N30 N1�
 | XP-N32a | ติดตั้ง helper error axios กลุ่ม affiliate/xendit 23 ไฟล์ + static ทุกไฟล์ — AC-463 (r64) | — ∥ N32b | — | ☑ #962 (train #965) |
 | XP-N32b | ติดตั้ง helper กลุ่ม evoucher/flash/fs/group-buy 35 ไฟล์ — AC-464 (r64) | — ∥ N32a | — | ☑ #963 (train #965) |
 | XP-N32c | ติดตั้ง helper ไฟล์ที่เหลือ 40 ไฟล์ + static ความครบ (ยกเว้น 5) — AC-465 (r64) | XP-N32a, XP-N32b | — | ☑ #966 |
-| XP-N33 | portal ตาราง payout จอแคบ: ระยะห่างคอลัมน์, < 640px 2 คอลัมน์ (งวด/วันที่จ่ายเป็นบรรทัดย่อย), วันที่ไม่ตัดกลาง, "·" ไม่ขึ้นบรรทัด — AC-466–468 | Q-R64-1 = ก (owner 2026-12-22) ∥ | ✓ | ☑ |
+| XP-N33 | portal ตาราง payout จอแคบ: ระยะห่างคอลัมน์, < 640px 2 คอลัมน์ (งวด/วันที่จ่ายเป็นบรรทัดย่อย), วันที่ไม่ตัดกลาง, "·" ไม่ขึ้นบรรทัด — AC-466–468 | Q-R64-1 = ก (owner 2026-12-22) ∥ | ✓ | ☑ #968 |
 
 ## รอบ 60–62 — งาน owner ก่อน release v0.9.0 (รอบ 60 ปิด 2026-12-13, รอบ 61 ปิด 2026-12-14, รอบ 62 ปิด 2026-12-15; ตาราง task อยู่ใน history หัวข้อ "รอบ 60", "รอบ 61", "รอบ 62")
 
@@ -210,6 +210,7 @@ OPS-36, PAY-23, PAY-24 merge ใน train #557 · OPS-39 เพิ่มหล�
 | AF-N6 | `expected_updated_at` ของการแก้โปรแกรมรับเฉพาะวันเวลา ISO → `null`/ตัวเลข/ค่าผิดรูปได้ 400 แทน 409 — spec 05 กฎ 59, AC-398 | — | — | ☑ |
 | AF-N7 | วันที่ใน body ของ admin affiliate (`starts_at`/`ends_at`, `period_from`/`period_to`) รับเฉพาะ ISO มี offset → ค่าอื่น 400 — spec 05 กฎ 60, AC-405 | — | — | ☑ |
 | GB-N8 | วันที่ใน body ของ `POST /admin/group-buy/campaigns` รับเฉพาะ ISO มี offset (`starts_at` ยังรับ `null`) → ค่าอื่น 400 — spec 04 กฎข้อ 61, AC-406 | — | — | ☑ |
+| GB-N9 | (r64) refine ช่วงวันที่ของแคมเปญเทียบเมื่อเป็น `Date` ทั้งคู่ + ล็อก refine กฎ 46 เมื่อ `application_method` ผิด — spec 04 กฎข้อ 62, AC-470–471 | — | — | ☑ |
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 

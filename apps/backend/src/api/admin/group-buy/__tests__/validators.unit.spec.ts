@@ -1,4 +1,5 @@
 import { AdminCreateGroupBuyCampaign } from "../validators"
+import { MAX_UNITS_MESSAGE } from "../../../../modules/group_buy/utils/max-units"
 
 // GB-2c (spec 04 กฎข้อ 12, AC-20c): ต้นแบบ is_tax_inclusive ค่าเริ่มต้น true เพราะราคา THB รวม VAT
 const body = (extra: Record<string, unknown> = {}) => ({
@@ -52,5 +53,94 @@ describe("AdminCreateGroupBuyCampaign — single product (GB-6e)", () => {
     const result = AdminCreateGroupBuyCampaign.safeParse(withRules(rules))
     expect(result.success).toBe(false)
     expect(JSON.stringify(result.error?.issues)).toContain("GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED")
+  })
+})
+
+// GB-N9 (spec 04 กฎข้อ 62, AC-470): refine ช่วงวันที่เทียบเฉพาะเมื่อ starts_at และ ends_at เป็น Date ทั้งคู่
+// (issue รูปแบบของ isoDateTime เป็น continue → refine ของ object ยังรันกับ string ดิบ)
+describe("AdminCreateGroupBuyCampaign — date range refine (GB-N9)", () => {
+  const RANGE_MESSAGE = "ends_at must be after starts_at"
+  const STARTS = "2026-11-01T00:00:00.000Z"
+  const issuesOf = (extra: Record<string, unknown>) => {
+    const result = AdminCreateGroupBuyCampaign.safeParse(body(extra))
+    expect(result.success).toBe(false)
+    return result.error?.issues ?? []
+  }
+
+  it("starts_at \"abc\" + valid ends_at → only starts_at issues, no range issue", () => {
+    const issues = issuesOf({ starts_at: "abc" })
+    expect(issues.length).toBeGreaterThan(0)
+    expect(issues.map((i) => i.path[0])).toEqual(issues.map(() => "starts_at"))
+    expect(issues.map((i) => i.message)).not.toContain(RANGE_MESSAGE)
+  })
+
+  it("ends_at \"abc\" + valid starts_at → only the ends_at date-time format issue", () => {
+    const issues = issuesOf({ starts_at: STARTS, ends_at: "abc" })
+    expect(issues).toHaveLength(1)
+    expect(issues[0]).toMatchObject({ path: ["ends_at"], code: "invalid_format", format: "datetime" })
+  })
+
+  it("starts_at null + ends_at \"abc\" → only the ends_at issue", () => {
+    const issues = issuesOf({ starts_at: null, ends_at: "abc" })
+    expect(issues).toHaveLength(1)
+    expect(issues[0]).toMatchObject({ path: ["ends_at"], code: "invalid_format" })
+  })
+
+  it.each([
+    ["equal", "2026-11-11T00:00:00.000Z"],
+    ["earlier", "2026-11-10T00:00:00.000Z"],
+  ])("valid dates with ends_at %s than starts_at → range issue at ends_at (unchanged)", (_, ends_at) => {
+    const issues = issuesOf({ starts_at: "2026-11-11T00:00:00.000Z", ends_at })
+    expect(issues).toEqual([expect.objectContaining({ path: ["ends_at"], message: RANGE_MESSAGE })])
+  })
+
+  it.each([
+    ["valid and ordered", { starts_at: STARTS }],
+    ["starts_at null", { starts_at: null }],
+    ["starts_at omitted", {}],
+  ])("%s → success", (_, extra) => {
+    expect(AdminCreateGroupBuyCampaign.safeParse(body(extra)).success).toBe(true)
+  })
+})
+
+// GB-N9 (spec 04 กฎข้อ 46, AC-471): refine max_units_per_person ไม่ throw เมื่อ application_method ผิด
+describe("AdminCreateGroupBuyCampaign — max units refine with a bad application_method (GB-N9)", () => {
+  const am = body().application_method
+
+  it.each([
+    ["omitted", undefined],
+    ["null", null],
+    ["a string", "x"],
+    ["an empty object", {}],
+    ["max_quantity as a string", { ...am, max_quantity: "2" }],
+  ])("application_method %s → issue at application_method, no max units issue", (_, application_method) => {
+    const input = { ...body({ max_units_per_person: 5 }), application_method }
+    let result: ReturnType<typeof AdminCreateGroupBuyCampaign.safeParse> | undefined
+    expect(() => {
+      result = AdminCreateGroupBuyCampaign.safeParse(input)
+    }).not.toThrow()
+    expect(result?.success).toBe(false)
+    const issues = result?.error?.issues ?? []
+    expect(issues.some((i) => i.path[0] === "application_method")).toBe(true)
+    expect(issues.map((i) => i.message)).not.toContain(MAX_UNITS_MESSAGE)
+  })
+
+  it("target_type order (child refine fails, continue) → both the target_type and the max units issues", () => {
+    const input = body({
+      max_units_per_person: 5,
+      application_method: { ...am, target_type: "order", max_quantity: 2 },
+    })
+    let result: ReturnType<typeof AdminCreateGroupBuyCampaign.safeParse> | undefined
+    expect(() => {
+      result = AdminCreateGroupBuyCampaign.safeParse(input)
+    }).not.toThrow()
+    expect(result?.success).toBe(false)
+    const issues = result?.error?.issues ?? []
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: ["application_method", "target_type"] }),
+        expect.objectContaining({ path: ["max_units_per_person"], message: MAX_UNITS_MESSAGE }),
+      ])
+    )
   })
 })
