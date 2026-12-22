@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { lineIdToken, useLineMock } from "../helpers/line"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(300 * 1000)
 
@@ -30,6 +31,10 @@ const OWNER = "line-n5-test"
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const auth = () => getContainer().resolve(Modules.AUTH)
     const customers = () => getContainer().resolve(Modules.CUSTOMER)
     const locking = () => getContainer().resolve(Modules.LOCKING)

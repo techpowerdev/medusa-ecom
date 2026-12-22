@@ -21,6 +21,7 @@ import { FLASH_SALE_MODULE } from "../../src/modules/flash_sale"
 import type FlashSaleModuleService from "../../src/modules/flash_sale/service"
 import { CART_COMPLETION_FAILED_AFTER_PAYMENT } from "../../src/workflows/hooks/paid-completion-failure"
 import { buildJsonLogger } from "../../src/lib/json-logger"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -58,6 +59,10 @@ const HINT =
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let pk: string
     let regionId: string

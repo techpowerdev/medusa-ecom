@@ -8,6 +8,7 @@ import {
   PROMOTION_NOT_COMBINABLE,
   exclusiveAutomaticRule,
 } from "../../src/lib/promotion-exclusivity"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -35,6 +36,10 @@ const adjustmentCodes = (cart: Cart) =>
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let adminHeaders: { headers: Record<string, string> }
     let storeHeaders: { headers: Record<string, string> }
     let regionId: string

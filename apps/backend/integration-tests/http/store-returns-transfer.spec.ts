@@ -4,6 +4,7 @@ import seedThailand, { RETURN_OPTION_TYPE_CODE } from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
 import { shipOrderItems } from "../helpers/ship-order"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(240 * 1000)
 
@@ -20,6 +21,10 @@ const statusOf = (request: Promise<{ status: number }>): Promise<number | undefi
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let customerA: { id: string; config: Headers }
     let customerB: { id: string; config: Headers }
     let guestHeaders: Headers

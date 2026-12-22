@@ -3,6 +3,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { registerCustomer } from "../helpers/customer"
 import { lineIdToken, useLineMock } from "../helpers/line"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -32,6 +33,10 @@ type Actor = { token: string; id: string }
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const auth = () => getContainer().resolve(Modules.AUTH)
     let publishableKey: string
 

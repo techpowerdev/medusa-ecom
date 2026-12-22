@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -45,6 +46,10 @@ const settle = (request: Promise<{ status: number; data: any }>): Promise<HttpRe
 // PAY-26 (spec 01 กฎข้อ 157, AC-198, ADR-035): ลูกค้าสลับบัตร ↔ พร้อมเพย์หลังแก้ที่อยู่ได้ และใช้ Stripe customer ตัวเดียว
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let seq = 0

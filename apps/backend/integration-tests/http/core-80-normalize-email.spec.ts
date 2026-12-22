@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { createAdminUser } from "../helpers/admin"
 import { registerBody } from "../helpers/affiliate-payee"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -24,6 +25,10 @@ const bearer = (token: string, extra: Record<string, string> = {}) => ({
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const entityIds = async () =>
       (await getContainer().resolve(Modules.AUTH).listProviderIdentities({ provider: "emailpass" })).map(
         (p) => p.entity_id

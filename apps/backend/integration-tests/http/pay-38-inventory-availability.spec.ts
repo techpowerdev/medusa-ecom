@@ -16,6 +16,7 @@ import { createAdminUser } from "../helpers/admin"
 import { STORE_RESOURCE_NOT_FOUND } from "../../src/lib/store-ownership"
 import { FLASH_SALE_MODULE } from "../../src/modules/flash_sale"
 import type FlashSaleModuleService from "../../src/modules/flash_sale/service"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -34,6 +35,10 @@ const must = <T,>(request: Promise<T>): Promise<unknown extends T ? any : T> =>
 // PAY-38a1 (spec 06 กฎข้อ 38a, AC-315, ADR-047): route อ่านอย่างเดียว ตรวจสต็อกทุก line ของ cart ก่อนตัดเงิน
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let container: MedusaContainer
     let pk: string
     let regionId: string

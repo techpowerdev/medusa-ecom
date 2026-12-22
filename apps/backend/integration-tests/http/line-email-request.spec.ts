@@ -7,6 +7,7 @@ import winston from "winston"
 import { renderEmailTemplate } from "../../src/modules/resend/templates"
 import { decryptSecret, parseEncryptionKey } from "../../src/modules/evoucher/utils/crypto"
 import { lineEmailLockKey } from "../../src/workflows/request-line-email-verification"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -40,6 +41,10 @@ const limited = expect.objectContaining({ type: "invalid_data", code: "LINE_EMAI
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     const auth = () => getContainer().resolve(Modules.AUTH)
     const notifications = (to: string) =>
       getContainer().resolve(Modules.NOTIFICATION).listNotifications({ to, template: TEMPLATE })

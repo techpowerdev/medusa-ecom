@@ -3,6 +3,7 @@ import { updateStoresWorkflow } from "@medusajs/medusa/core-flows"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(120 * 1000)
 
@@ -14,6 +15,10 @@ const STORE_LOCALES = ["th-TH", "en-US"]
 // → GET /store/locales และ header x-medusa-locale ใช้งานได้ เนื้อหาต้นฉบับเป็นภาษาไทย
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let adminHeaders: { headers: Record<string, string> }
     let storeHeaders: { headers: Record<string, string> }
 

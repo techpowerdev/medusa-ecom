@@ -5,6 +5,7 @@ import { processPaymentWorkflow, refundPaymentsWorkflow } from "@medusajs/medusa
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { registerCustomer, storeHeadersFor } from "../helpers/customer"
+import { installPlainHttpErrors } from "../helpers/http-error"
 
 jest.setTimeout(180 * 1000)
 
@@ -42,6 +43,10 @@ const settle = (request: Promise<any>): Promise<Res> =>
 // PAY-28 (spec 06 กฎข้อ 30, AC-40 a–c, ADR-036): guard route แก้ cart เมื่อ PI ของ session Stripe ชำระแล้ว
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
+    beforeAll(() => {
+      installPlainHttpErrors(api)
+    })
+
     let pk: string
     let regionId: string
     let owner: { headers: Record<string, string> }
