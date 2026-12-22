@@ -1,0 +1,28 @@
+# SFUI-N2 (spec 09 กฎ 116, AC-490) — ผล test ในเครื่อง 2026-12-22 (base origin/develop 3689c168)
+
+## Red (ก่อนลบ): pnpm exec playwright test --project=unit e2e/sfui-n2-dead-code.unit.spec.ts
+3 failed (icon 4 ไฟล์ยังอยู่, ideal/bancontact ใน lib/constants.tsx, keyframe 5 ตัวใน globals.css) · 1 passed (control)
+
+## Green: static (playwright --project=unit) AC-490 + regression AC-5 baseline
+  ✓   1 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:27:5 › AC-490: ตัวจับ keyframe จับทั้งห้าชื่อ และไม่นับ utility/keyframe ของ shadcn (control) (14ms)
+  ✓   3 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:44:5 › AC-490: ไม่มีไฟล์ icon eye/eye-off/ideal/bancontact ใน modules/common/icons (8ms)
+  ✓   2 [unit] › e2e/sfui-baseline.unit.spec.ts:37:5 › AC-5: ข้อยกเว้นอยู่ใน baseline จริง และไม่มีไฟล์ใน e2e/ (รวม support) อ้าง (178ms)
+  ✓   4 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:50:5 › AC-490: lib/constants.tsx ไม่มี ideal/bancontact (ไม่สนตัวพิมพ์ รวม import และ comment) แต่ยังมี PayPal (4ms)
+  ✓   6 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:59:5 › AC-490: globals.css ไม่มี --animate-*/@keyframes ห้าตัวของ starter แต่ยัง import tw-animate-css (1ms)
+  ✓   5 [unit] › e2e/sfui-baseline.unit.spec.ts:48:5 › AC-5: baseline ไม่ว่าง (กันผ่านแบบว่างเปล่า) (18ms)
+  ✓   7 [unit] › e2e/sfui-baseline.unit.spec.ts:53:5 › AC-5: data-testid ทุกค่าใน baseline ยังอยู่ใน src/** (153ms)
+  ✓   8 [unit] › e2e/sfui-baseline.unit.spec.ts:57:5 › AC-5: ข้อความไทยทุกค่าใน baseline ยังอยู่ใน src/** (314ms)
+  ✓   9 [unit] › e2e/sfui-baseline.unit.spec.ts:62:5 › AC-5: ตัวดึง testid รองรับ JSX, {"…"}, template literal, ternary และ object key (14ms)
+  ✓  10 [unit] › e2e/sfui-baseline.unit.spec.ts:82:5 › AC-5: ตัวดึงข้อความไทยเก็บสตริงและข้อความ JSX ที่มีอักษรไทย ไม่เก็บ comment/ละติน (3ms)
+  10 passed (3.5s)
+
+## Green: vitest src/styles/theme-css.test.ts + src/user-messages-thai.test.ts
+ Test Files  2 passed (2)
+      Tests  57 passed (57)
+
+## ชุดเต็ม
+- pnpm --filter storefront test:e2e:unit: 383 passed
+- pnpm --filter storefront test:unit (vitest): 3248 passed, 1 failed = src/pay-32-completed-cart.test.tsx timeout 5007ms ตอนเครื่องโหลดหนัก; รันเดี่ยวซ้ำ 18/18 passed (ไม่แตะไฟล์ที่ test นี้ใช้)
+- pnpm lint: 0 errors · pnpm typecheck: ผ่าน (backend + storefront)
+- pnpm --filter storefront build: Compiled successfully (NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ค่า dummy, ไม่มี backend)
+- e2e ที่อ้าง payment-method/หน้า checkout: รอ CI (ไม่เปิด server ในเครื่องตามที่ session หลักสั่ง)

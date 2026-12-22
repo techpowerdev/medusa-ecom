@@ -1363,7 +1363,7 @@ none (พฤติกรรมภายใน route เดิม `GET /store/car
   และ `units_sold`/usage ไม่เปลี่ยนหลังเรียก; `releaseCartReservations(cart_id)` แล้ว cart ของ B (cap เต็มจาก order อื่น) ยังได้ `FLASH_SOLD_OUT` (ด่าน flash ยังทำงานเมื่อไม่มี reservation);
   (2) unit jest ของ route/ helper ที่ export (เช่น `unavailableCode(error, stage)`): `{ type: "invalid_data" }` จากด่าน flash/promotion → `undefined` (ส่งต่อ), จาก inventory → `INSUFFICIENT_INVENTORY`,
   `FLASH_SOLD_OUT` จากด่าน flash → `FLASH_SOLD_OUT` (**ล้มบน develop** ข้อแรก); (3) regression: AC-315, AC-318 (ไฟล์เดิม) และ integration modules `preview-reserve.spec.ts` ผ่าน
-- AC-486 (PAY-N2, กฎข้อ 40) unit Vitest (fake timers — ต่อใน `src/pay-29-session-expired-ui.test.ts` หรือไฟล์ใหม่ `src/pay-n2-promptpay-poll-race.test.tsx`; render `PromptPayPaymentButton` ของจริง):
+- ☑ AC-486 (PAY-N2, กฎข้อ 40) unit Vitest (fake timers — ต่อใน `src/pay-29-session-expired-ui.test.ts` หรือไฟล์ใหม่ `src/pay-n2-promptpay-poll-race.test.tsx`; render `PromptPayPaymentButton` ของจริง):
   (1) `getPromptPayState` ครั้งแรกค้าง (deferred), ครั้งที่สองได้ `"unauthorized"` → `router.push` 1 ครั้ง; แล้ว resolve ครั้งแรกเป็นสถานะที่ทำให้ `complete` → `placeOrder`/action ของ finish **ไม่ถูกเรียก**
   และ `router.push` ยัง 1 ครั้ง (**ล้มบน develop**); (2) QR แสดง → session หลุด (`unauthorized`) → เลื่อนเวลาเกิน deadline → `renewPromptPayQr`/action สร้าง session ไม่ถูกเรียก (**ล้มบน develop**);
   (3) poll ซ้อน (รอบแรกค้างข้ามรอบที่ N) → `checkCartInventory` ถูกเรียกไม่เกิน 1 ครั้งต่อ tick ที่หาร `PROMPTPAY_STOCK_RECHECK_EVERY` ลงตัว;
@@ -1385,7 +1385,7 @@ none (พฤติกรรมภายใน route เดิม `GET /store/car
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | PAY-N1 | ☐ (backend) ตรวจก่อนตัดเงิน: ข้ามด่าน flash เมื่อ cart มี reservation อยู่ (กำลัง complete) + map `invalid_data` เฉพาะจาก inventory (กฎข้อ 39) | `apps/backend/src/api/store/carts/[id]/inventory-availability/route.ts`, `apps/backend/src/workflows/hooks/flash-sale-reservation.ts` (`checkFlashSaleForCart`), `integration-tests/http/pay-38-inventory-availability.spec.ts`, unit ใหม่ | ~25 LOC + ~150 test | AC-485 | PR เอกสาร r65 | — |
-| PAY-N2 | ☐ (storefront) poll/นับถอยหลังพร้อมเพย์หยุดเมื่อ session หลุดระหว่าง await + tick จับก่อน await (กฎข้อ 40) | `apps/storefront/src/modules/checkout/components/promptpay-payment/index.tsx`, unit (ไฟล์เดิมหรือใหม่) | ~10 LOC + ~200 test | AC-486 | PR เอกสาร r65 | — (ไม่เปลี่ยน UI ปกติ; regression e2e ใน CI) |
+| PAY-N2 | ☑ (storefront) poll/นับถอยหลังพร้อมเพย์หยุดเมื่อ session หลุดระหว่าง await + tick จับก่อน await (กฎข้อ 40) | `apps/storefront/src/modules/checkout/components/promptpay-payment/index.tsx`, unit (ไฟล์เดิมหรือใหม่) | ~10 LOC + ~200 test | AC-486 | PR เอกสาร r65 | — (ไม่เปลี่ยน UI ปกติ; regression e2e ใน CI) |
 
 ∥ กัน (คนละ app) และ ∥ ทุก task ของ r65 · ทั้งสองอยู่ใน closure ของ `refund_email` (กฎ 33 spec 07) → CI รัน pay-19 ·
 **ชนไฟล์ (PAY-N1)**: `integration-tests/http/pay-38-inventory-availability.spec.ts` ถูกแก้บน `feature/xendit-payout` (`installPlainHttpErrors` ใน `beforeAll` — helper http-error) —

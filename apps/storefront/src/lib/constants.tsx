@@ -1,5 +1,3 @@
-import Bancontact from "@modules/common/icons/bancontact"
-import Ideal from "@modules/common/icons/ideal"
 import PayPal from "@modules/common/icons/paypal"
 import { CreditCard, QrCode } from "lucide-react"
 import React from "react"
@@ -10,7 +8,7 @@ export const paymentInfoMap: Record<
   string,
   { title: string; icon: React.JSX.Element }
 > = {
-  // CORE-4d: ชื่อที่แสดงใน checkout เป็นไทย (ADR-014) ยกเว้นชื่อแบรนด์ (iDeal, Bancontact, PayPal);
+  // CORE-4d: ชื่อที่แสดงใน checkout เป็นไทย (ADR-014) ยกเว้นชื่อแบรนด์ (PayPal);
   // CORE-4e (กฎข้อ 54): พร้อมเพย์ใช้ "พร้อมเพย์" แบบเดียว
   pp_stripe_stripe: {
     title: "บัตรเครดิต/เดบิต",
@@ -24,14 +22,6 @@ export const paymentInfoMap: Record<
   "pp_medusa-payments_default": {
     title: "บัตรเครดิต/เดบิต",
     icon: <CreditCard className="size-4" />,
-  },
-  "pp_stripe-ideal_stripe": {
-    title: "iDeal",
-    icon: <Ideal />,
-  },
-  "pp_stripe-bancontact_stripe": {
-    title: "Bancontact",
-    icon: <Bancontact />,
   },
   pp_paypal_paypal: {
     title: "PayPal",
