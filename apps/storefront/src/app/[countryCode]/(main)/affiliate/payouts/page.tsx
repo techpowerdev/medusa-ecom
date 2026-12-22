@@ -70,24 +70,25 @@ export default async function AffiliatePayoutsPage({ params, searchParams }: Pro
                       manual ไม่มีค่าธรรมเนียม; แถวก่อน XP-N19 ไม่มีภาษี (manual ไม่มีบรรทัดย่อยแบบเดิม)
                       XP-N26 (AC-455) + XP-N30 (AC-460): ป้ายกับยอดแต่ละคู่ไม่แยกบรรทัด — U+00A0 ผูกคำสุดท้ายของป้ายกับยอด
                       (ไม่ใช้ nowrap ทั้งคู่: ที่ 320 ยอดหลักแสนทำตารางล้น 13px; ป้ายยาวตัดบรรทัดภายในป้ายได้) — ป้ายกับ U+00A0 ต้องเป็น string เดียว
-                      (text node เดียวหน้า span ของยอด — e2e วัด rect ของ text node นี้) */}
+                      (text node เดียวหน้า span ของยอด — e2e วัด rect ของ text node นี้); qa #964 D1: U+2060 (WORD JOINER) ภายในคำประสม
+                      กัน Chromium ตัด "ที่ / จ่าย", "ค่า / ธรรมเนียม", "เข้า / บัญชี" เมื่อไม่มี nowrap (แบบ AC-415 "ตรวจสอบ") — ยอดไม่มี U+2060 */}
                   {(p.method === "xendit" || p.wht_amount != null) && (
                     <span className="block text-xs text-muted-foreground">
                       {[
                         p.wht_amount != null && (
                           <span key="wht">
-                            {"ภาษีหัก ณ ที่จ่าย\u00A0"}
+                            {"ภาษี\u2060หัก ณ ที่\u2060จ่าย\u00A0"}
                             <span data-testid="affiliate-payout-wht">{formatMoney(p.wht_amount, p.currency)}</span>
                           </span>
                         ),
                         p.method === "xendit" && (
                           <span key="fee">
-                            {"ค่าธรรมเนียม\u00A0"}
+                            {"ค่า\u2060ธรรม\u2060เนียม\u00A0"}
                             <span data-testid="affiliate-payout-fee">{formatMoney(p.fee, p.currency)}</span>
                           </span>
                         ),
                         <span key="net">
-                          {"เข้าบัญชี\u00A0"}
+                          {"เข้า\u2060บัญชี\u00A0"}
                           <span data-testid="affiliate-payout-net">{formatMoney(p.net_amount, p.currency)}</span>
                         </span>,
                       ]

@@ -193,11 +193,15 @@ const labelAmountGap = (amount: Locator) =>
     }
   })
 
-/** ป้ายหน้ายอดแต่ละคู่ในบรรทัดย่อยของแถว payout (spec 12 กฎ 43f) */
+/**
+ * ป้ายหน้ายอดแต่ละคู่ในบรรทัดย่อยของแถว payout (spec 12 กฎ 43f) + คำประสมในป้ายที่ต้องไม่ถูกตัดกลางคำ
+ * XP-N30 (qa #964 D1): Chromium ตัด "ที่ / จ่าย", "ค่า / ธรรมเนียม", "เข้า / บัญชี" ที่ 320/375 เมื่อไม่มี nowrap → โค้ดใส่ U+2060
+ * (WORD JOINER) ภายในคำ แบบ AC-415 — regex ยอม U+2060 ระหว่างพยางค์ ป้ายเทียบหลังตัด U+2060 ทิ้ง
+ */
 const PAYOUT_ROW_PAIRS = [
-  ["affiliate-payout-wht", "ภาษีหัก ณ ที่จ่าย"],
-  ["affiliate-payout-fee", "ค่าธรรมเนียม"],
-  ["affiliate-payout-net", "เข้าบัญชี"],
+  ["affiliate-payout-wht", "ภาษีหัก ณ ที่จ่าย", [["ภาษีหัก", /ภาษี\u2060?หัก/], ["ที่จ่าย", /ที่\u2060?จ่าย/]]],
+  ["affiliate-payout-fee", "ค่าธรรมเนียม", [["ค่าธรรมเนียม", /ค่า\u2060?ธรรม\u2060?เนียม/]]],
+  ["affiliate-payout-net", "เข้าบัญชี", [["เข้าบัญชี", /เข้า\u2060?บัญชี/]]],
 ] as const
 
 /** qa #857: element อยู่บรรทัดเดียว (ไม่ตัดกลางคำ) และข้อความไม่ถูกตัดหาย */
@@ -223,9 +227,15 @@ async function expectPayoutPairsOnOneLine(page: Page, width: number) {
   const row = page.getByTestId("affiliate-payout-row").first()
   // AC-460 (1): ตรวจก่อนคู่ป้าย/ยอด — โค้ดก่อนแก้ล้มที่ข้อนี้ที่ 320 (ตารางกว้าง 333px)
   await noHorizontalOverflow(page)
-  for (const [testId, label] of PAYOUT_ROW_PAIRS) {
-    const { raw, rects, gap, whiteSpace } = await labelAmountGap(row.getByTestId(testId))
-    expect(raw?.trim(), `ป้ายหน้า ${testId}`).toBe(label)
+  for (const [testId, label, words] of PAYOUT_ROW_PAIRS) {
+    const amount = row.getByTestId(testId)
+    const { raw, rects, gap, whiteSpace } = await labelAmountGap(amount)
+    expect(raw?.replaceAll("\u2060", "").trim(), `ป้ายหน้า ${testId}`).toBe(label)
+    // qa #964 D1: คำประสมในป้ายอยู่บรรทัดเดียว (rect ไม่ว่างก่อนนับ); ยอดที่คัดลอกไม่มี U+2060
+    for (const [word, pattern] of words) {
+      await expectWordOnOneLine(amount.locator(".."), pattern, `${word} (${width})`)
+    }
+    expect(await amount.textContent(), `ยอด ${testId} ไม่มี U+2060`).not.toContain("\u2060")
     expect(raw?.endsWith("\u00A0"), `ป้าย "${label}" ลงท้ายด้วย U+00A0 (ไม่ใช่ช่องว่างธรรมดา)`).toBe(true)
     expect(whiteSpace, `parent ของ ${testId} ไม่ใช่ nowrap`).not.toBe("nowrap")
     expect(rects, `ป้าย "${label}" มี rect`).toBeGreaterThan(0)
@@ -642,7 +652,7 @@ test("AC-440: ฿1,000 อัตรา 3% ค่าธรรมเนียม 1
       await expect(row.getByTestId("affiliate-payout-wht")).toHaveText(`฿${wht}`)
       await expect(row.getByTestId("affiliate-payout-fee")).toHaveText(`฿${fee}`)
       await expect(row.getByTestId("affiliate-payout-net")).toHaveText(`฿${amount - wht - fee}`)
-      await expect(row).toContainText("ภาษีหัก ณ ที่จ่าย")
+      await expect(row).toContainText(/ภาษี\u2060?หัก ณ ที่\u2060?จ่าย/)
       await noHorizontalOverflow(page)
       await evidence("13-payout-row-wht-375")
     })
