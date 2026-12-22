@@ -8,7 +8,7 @@ Status: accepted (owner อนุมัติทั้ง 4 ข้อ 2026-11-29
 ## Context
 - owner (2026-11-29): "การทำงานตอนนี้ส่วนใหญ่จะเสียเวลากับการรอ ci ไปเยอะมาก" อนุมัติให้ทำทันที ไม่ต้องรอ release
 - job `storefront-e2e` (`.github/workflows/ci.yml` ~:252–394) เป็นทางยาวที่สุดของ CI ราว 45–55 นาที รัน `pnpm --filter storefront test:e2e --project=chromium`
-  (ณ วันที่เขียน ADR; ตั้งแต่ XP-N36 คำสั่งใน CI รวม `--project=chromium-affiliate-settings` ด้วย — ดู Decision ข้อ 1) ราว 650 test ใน 208 ไฟล์ ด้วย backend/Postgres/Redis/`stripe listen` ชุดเดียว
+  ราว 650 test ใน 208 ไฟล์ ด้วย backend/Postgres/Redis/`stripe listen` ชุดเดียว (ค่า ณ วันที่เขียน ADR — ตั้งแต่ XP-N36 คำสั่งใน CI รวม `--project=chromium-affiliate-settings` ด้วย; ดู Decision ข้อ 1)
 - `apps/storefront/playwright.config.ts`: `fullyParallel: false`, `workers: isCI ? 1 : undefined`, `retries: 0`, `trace: "on"`, `screenshot: "on"`
   และ fixture `step` (`e2e/support/fixtures.ts`) แนบ screenshot ทุก step ลง HTML report (CORE-5)
 - artifact `e2e-evidence` (14 วัน) เคยรวมกันถึง 512 GB และ trace เคยมี Stripe secret (SEC-1 #660 แก้แล้ว) repo เป็น public

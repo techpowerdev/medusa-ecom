@@ -1,7 +1,7 @@
 # 12 Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit
 Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน; portal ใช้ U+00A0 ตามกฎ 34 ด้วย (owner) วันเดียวกัน; follow-up XP-N12 + กฎ 35 + AC-410 วันเดียวกัน; follow-up XP-N13/N14 + กฎ 36–37 + AC-411–414 (planner 2026-12-20 จาก `GET /payouts_channels?currency=THB` ของ Xendit test mode จริง — owner อนุมัติ XP-N13 2026-12-20); follow-up XP-N15 + กฎ 38 + AC-415 (session หลัก 2026-12-20 จาก qa #894 N1/N2 — builder XP-N15 เพิ่ม)) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) · ผล probe `POST /v3/payouts` 2026-12-20 + กฎ 40 (KYC — spec 13) + กฎ 41/AC-427 (ตัด PromptPay — XP-N17) + กฎ 21 (ประตูรวม KYC, XP-N16, XP-N17) ตามคำตอบ owner Q-KYC-0..5 (planner 2026-12-20) · **กฎ 42 (บัญชีปลายทางย้ายจาก `payout_info` ไป payee profile ของ spec 13) + ผล XP-11 รอบสอง (idempotency ≥ 1 ชม., ชื่อ/ที่อยู่ไทย) — planner 2026-12-20 รอบสอง ตามคำตัดสิน owner**
 ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390, AC-394–AC-397, AC-399–AC-404 และ AC-407–AC-415 (AC-391–393 อยู่ spec 05; AC-398 สงวนให้ AF-N6 ฝั่ง develop; AC-405 อยู่ develop (AF-N7);
-AC-406 สงวนให้ GB-N8 ฝั่ง develop) + AC-416 (XP-N16), AC-427 (XP-N17/N18) — AC-439–AC-441 (XP-N19..N23), AC-449–AC-452 (XP-N24), AC-454–AC-458 (follow-up r63 XP-N25..N29), AC-460–AC-465 (follow-up r64 XP-N30..N32c), AC-466–AC-468 (XP-N33), AC-472–AC-478 (follow-up r65 XP-N34..N37) — AC สูงสุดบน feature = **AC-478**; AC-469 ว่าง, AC-470–471 = GB-N9 ฝั่ง develop (spec 04), AC-479 ว่าง, AC-480 ขึ้นไปสงวนให้ planner ฝั่ง develop (r65) (กันชนตอน merge feature → develop) (AC-417–AC-426, AC-428–AC-438 อยู่ spec 13; AC-446 อยู่ spec 07, AC-442–AC-445, AC-447–AC-448 และ AC-453 (KYC-N4) อยู่ spec 13; AC-459 (LINE-N12) อยู่ spec 11) (2026-12-22 follow-up r65; ก่อนหน้า ปิดรอบ r64 + XP-N33 AC-468, follow-up r64 AC-465, r63 AC-459) (2026-12-21 XP-N24 — แก้ตาม review #947 + owner 2026-12-21; ก่อนหน้า AC-448, รอบสี่ 2026-12-20 AC-441, develop AC-407)
+AC-406 สงวนให้ GB-N8 ฝั่ง develop) + AC-416 (XP-N16), AC-427 (XP-N17/N18) — AC-439–AC-441 (XP-N19..N23), AC-449–AC-452 (XP-N24), AC-454–AC-458 (follow-up r63 XP-N25..N29), AC-460–AC-465 (follow-up r64 XP-N30..N32c), AC-466–AC-468 (XP-N33), AC-472–AC-478 (follow-up r65 XP-N34..N37), AC-520 (follow-up r66 XP-N38) — AC สูงสุดบน feature = **AC-520** (AC-492–498 = r66 ฝั่ง develop, AC-499–519 ว่าง — กันชน); AC-469 ว่าง, AC-470–471 = GB-N9 ฝั่ง develop (spec 04), AC-479 ว่าง, AC-480 ขึ้นไปสงวนให้ planner ฝั่ง develop (r65) (กันชนตอน merge feature → develop) (AC-417–AC-426, AC-428–AC-438 อยู่ spec 13; AC-446 อยู่ spec 07, AC-442–AC-445, AC-447–AC-448 และ AC-453 (KYC-N4) อยู่ spec 13; AC-459 (LINE-N12) อยู่ spec 11) (2026-12-22 follow-up r65; ก่อนหน้า ปิดรอบ r64 + XP-N33 AC-468, follow-up r64 AC-465, r63 AC-459) (2026-12-21 XP-N24 — แก้ตาม review #947 + owner 2026-12-21; ก่อนหน้า AC-448, รอบสี่ 2026-12-20 AC-441, develop AC-407)
 Goal (owner's words, 2026-12-19): "affiliate กดขอถอนเองใน portal (ยอดที่ `approved` ตามกฎเดิม) → โอนเข้าบัญชีธนาคาร/e-wallet ของ affiliate ผ่าน Xendit → webhook ยืนยันแล้ว mark paid;
 ทาง manual เดิม (แอดมินสร้าง payout + mark paid) ต้องยังใช้ได้"
 Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), ~~affiliate แก้ข้อมูลบัญชีเอง~~ (เปลี่ยนแล้ว — owner 2026-12-20 Q-KYC-1 = ข: affiliate กรอก/แก้บัญชีธนาคารเองในฟอร์มสมัครและหน้าโปรไฟล์ (เก็บใน profile — กฎ 42) แอดมินตรวจก่อนถอนและแก้แทนไม่ได้ — spec 13),
@@ -349,7 +349,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
     **portal ด้วย (owner 2026-12-19):** `destinationText` (`withdraw-card/messages.ts`) ใช้ U+00A0 ระหว่าง "••••" กับ 4 ตัวท้ายเช่นเดียวกัน (`` `${label} ••••${NBSP}${last4}` ``)
     ให้สอดคล้องกับ admin; ช่องว่างระหว่างป้ายกับ "••••" คงเดิม
 35. (XP-N12, qa #889 N1) ข้อความ error `amount_changed` (`WITHDRAW_ERROR_MESSAGES` ใน `withdraw-card/messages.ts`) ไม่ชวนให้ "ยืนยันอีกครั้ง" — หลัง refresh ยอดใหม่อาจถอนไม่ได้
-    (notice `below_minimum`/`above_maximum` + ปุ่มยืนยันถูกปิดตามกฎ 31) → ข้อความ = "ยอดที่ถอนได้เปลี่ยนไปแล้ว กรุณาตรวจสอบยอดใหม่" (ไม่มีคำว่า "ยืนยัน"); การแสดงคู่กับ notice ตามกฎ 33(a) คงเดิม
+    (notice ใดก็ได้ของ `withdrawNoticeReason` — `in_progress`/`payout_info`/`below_minimum`/`no_net`/`above_maximum` — + ปุ่มยืนยันถูกปิดตามกฎ 31; r66 แก้วงเล็บให้ครบตามโค้ด — review #891) → ข้อความ = "ยอดที่ถอนได้เปลี่ยนไปแล้ว กรุณาตรวจสอบยอดใหม่" (ไม่มีคำว่า "ยืนยัน"); การแสดงคู่กับ notice ตามกฎ 33(a) คงเดิม
 36. (XP-N13, Xendit test mode จริง 2026-12-20 — หัวข้อผลค้นคว้า) `XENDIT_TH_BANK_CODES[].code` (`banks.ts`) ต้องเท่ากับ `channel_code` ของ Xendit: แก้ 4 ตัว
     `TH_KBANK`→`TH_KKB` (กสิกรไทย), `TH_BAAC`→`TH_BAA` (ธ.ก.ส.), `TH_KKP`→`TH_KNB` (เกียรตินาคินภัทร), `TH_IBANK`→`TH_IBT` (อิสลามแห่งประเทศไทย); อีก 12 ตัวตรงแล้ว;
     `name_th`/`name_en`/`swift` ไม่เปลี่ยน; **ไม่มี alias** ของรหัสเดิม (รหัสเดิม = ไม่อยู่ในรายการ = ไม่พร้อมโอนตามกฎ 7);
@@ -400,6 +400,11 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
         → ใส่ U+2060 WORD JOINER ระหว่างพยางค์ (`messages.ts` เขียนเป็น escape `\u2060` ไม่ใส่อักขระดิบ); ข้อความที่อ่านได้ตามกฎ 35 ไม่เปลี่ยน (ไม่มีคำว่า "ยืนยัน")
         ไม่แก้ `src/components/ui/*` (ADR-030, spec 09 กฎ 2–3) · ทางที่ไม่เลือก: ครอบคำด้วย `<span>` `whitespace-nowrap` (ข้อความเป็นสตริง ต้องเปลี่ยนชนิดเป็น JSX ทั้งตาราง)
         และเปลี่ยนถ้อยคำ (ขัดกฎ 35)
+    (c) (XP-N38 — r66, qa #974) เหตุผลของแถว `failed` (`payoutFailureMessage` ใน `messages.ts` → `affiliate-payout-failure` ของ `/affiliate/payouts`) ไม่ถูกตัดกลางคำ/วลีที่ < 640px
+        (qa พบ "ถูก / ต้อง" และ "ติดต่อ / ร้าน" ที่ 320/375 หลัง XP-N34 ให้คอลัมน์สถานะแคบ) → ใช้ค่าคงที่ `WJ` (U+2060) เดิมของไฟล์ผูก "ถูก+ต้อง", "ติดต่อ+ร้าน" ของ
+        "ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน" และพยางค์ของคำใน "โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้" ที่ builder วัดแล้วถูกตัดกลางคำ (บันทึกคำที่วัดใน evidence);
+        ข้อความที่อ่านได้ (ตัด U+2060 ออก) เท่าเดิมทุกตัวอักษร · ช่องว่างระหว่างวลี (หลัง "ถูกต้อง") ยังตัดบรรทัดได้ · ไม่แก้ `page.tsx`/class ของคอลัมน์ (XP-N34 คงเดิม) ·
+        ทางที่ไม่เลือก: `whitespace-nowrap` ทั้งข้อความ (ล้นคอลัมน์ที่ 320 — ขัด AC-473 (2))
 39. (XP-N16, Xendit test mode จริง 2026-12-20 — หัวข้อผลค้นคว้า; owner สั่ง 2026-12-20) routing ของ PromptPay และ log ของ error จาก Xendit:
     (a) `toXenditPayoutRequest` (`request.ts`): `MOBILE_NO`/`NATIONAL_ID` → `account_number` = `routing_value_1` = เลขปลายทางที่ตัด `-`/ช่องว่าง (แบบ `normalizeAccountNumber`) ต้องเป็นตัวเลขล้วน
         ไม่งั้น throw `invalid_request` ก่อนยิง (ข้อความไม่มีค่า — กฎ 17); ลบค่าคงที่ `"TH_PROMPTPAY"` (นั่นคือ `channel_code` ของ `payouts_channels` ไม่ใช่ routing value); ธนาคารไม่เปลี่ยน (`SWIFT`)
@@ -917,6 +922,16 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   และ `animate-spin`, `aria-hidden="true"`; (2) เพิ่มเคสใน `payee-address-fields.test.tsx` ตอนสถานะกำลังโหลด → `svg` ใน `affiliate-payee-address-loading` มี class `motion-reduce:animate-none`
   — **ทั้งสองล้มบนโค้ดเดิม**; AC-270 และ test เดิมของ `payee-address-fields` ผ่านโดยไม่แก้ค่าที่คาด
 
+### AC follow-up r66 (planner 2026-12-23 — owner "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม"; qa #974; ไม่ใช่ประตู)
+- AC-520 (XP-N38, กฎ 38(c)) (1) Vitest `withdraw-card.test.tsx` (เคส "เหตุของ failed จาก failure_code"): ค่าที่คืนของ `INVALID_DESTINATION`/`ACCOUNT_NAME_MISMATCH` มี U+2060 ระหว่าง "ถูก" กับ "ต้อง"
+  และระหว่าง "ติดต่อ" กับ "ร้าน" (regex ในโค้ด test เขียนแบบ escape ไม่ใส่อักขระดิบ — แบบ test ของ `amount_changed` เดิม) และเมื่อตัด U+2060 ออกเท่ากับข้อความเดิมทุกตัวอักษร (**ล้มบนโค้ดเดิม** ท่อน U+2060);
+  (2) e2e `xp-9-portal-withdraw.spec.ts` ชุด "หลายสถานะ" ของ AC-473 ที่ 320 และ 375: `Range` ครอบ substring "ถูก…ต้อง" และ "ติดต่อ…ร้าน" ใน text node ของ `affiliate-payout-failure`
+  (หา offset หลังตัด U+2060 — helper ใหม่) → `getClientRects()` ไม่ว่าง และ `top` (ปัด) ค่าเดียวต่อ substring (**ล้มบนโค้ดเดิม** ที่ 320 — qa #974) + คำที่ builder ผูกเพิ่มในข้อความที่สองตรวจแบบเดียวกัน
+  ในชุดข้อมูลที่ทำให้แถว `failed` ด้วยรหัสอื่น (ถ้ามี — ไม่งั้นครอบด้วย (1));
+  (3) assertion เดิมที่เทียบข้อความเหตุผล (`toContainText("ข้อมูลบัญชีไม่ถูกต้อง")` ที่ `xp-9-portal-withdraw.spec.ts:738` และ `:1077`) เทียบหลังตัด U+2060 (ไม่เปลี่ยนข้อความที่คาด —
+  `toContainText` ไม่ normalize U+2060) และ `toBe` เดิมของ `withdraw-card.test.tsx:405-412` เทียบหลังตัด U+2060 เช่นกัน; AC-388, AC-460, AC-472–AC-474 ผ่านโดยไม่แก้ค่าที่คาดอื่น ·
+  ก่อน push grep ข้อความทั้งสองใน `e2e/` + `src/**/*.test.*` แล้วรันทุกไฟล์ที่อ้าง (CLAUDE.md)
+
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: lock ตามหัวข้อ Workflows (timeout 5 วิ, ttl 30 วิ — 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) สำหรับ workflow ที่เรียก Xendit ใต้ lock — กฎ 28 XP-N8; step แยกต่อ key — LINE-N1);
   webhook/job ขอ lock ไม่ได้ → 503/ข้าม ไม่รอนาน · job เรียงคิวด้วย `reconcile_checked_at` (กฎ 29 XP-N8)
@@ -944,6 +959,7 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
 | XP-N35 | e2e AC-475 (+ mutant ในเครื่อง) · unit static + integration `affiliate-tracking.spec.ts` (ทีละไฟล์) AC-476 |
 | XP-N36 | unit (project `unit`) AC-477 (1) · unit jest backend `ci-workflow.unit.spec.ts` AC-477 (2) · `playwright test --list` AC-477 (3) · รัน 10 ไฟล์ของ project ใหม่ในเครื่องด้วย `--workers=4` ผ่าน (ผลใน `XP-N36-tests.txt`) |
 | XP-N37 | Vitest AC-478 (`register-upload.test.tsx` ใหม่ + เคสใน `payee-address-fields.test.tsx`) + `test:e2e:unit sfui-26-forms` (AC-270 ยังผ่าน) |
+| XP-N38 | Vitest AC-520 (1) · e2e + qa AC-520 (2)(3) (320/375/1280 ชุดหลายสถานะ; ก่อน push รัน e2e ทุก spec ที่อ้างหน้า payouts ของ portal แบบ XP-N33) |
 Xendit จริงไม่ถูกเรียกใน CI เลย (ไม่มี secret Xendit ใน repo/CI)
 
 ## Tasks (each = one PR เข้า `feature/xendit-payout`, ≤ ~400 LOC รวม test, ordered, with dependencies)
@@ -1092,6 +1108,17 @@ XP-N37 (session หลัก 2026-12-22): develop r65 ตั้ง SFUI-N1 (spec
 
 r65 ปิดแล้ว (2026-12-23): spec #971 → train #982 (XP-N37 #972, XP-N35 #973, XP-N34 #974, XP-N36 #980) · sync develop → feature #969, #989 (ฝั่ง develop: spec #970 + 9 task — spec 01/06/07/09)
 
+**Follow-up r66** (owner 2026-12-23 "ทำทั้งหมดเลย แบ่ง branch และลำดับให้ดีเหมือนเดิม") — base `feature/xendit-payout` `0685d587` · ไม่ใช่ประตู · ไม่มี ADR ใหม่ ·
+แก้ในเอกสาร (PR spec r66 ฝั่ง feature — ไม่มีโค้ด): กฎ 35 วงเล็บ notice ครบทุกเหตุของ `withdrawNoticeReason` (review #891), spec 07 กฎ OPS-27 (d) + AC-57 (a) เติมหมายเหตุคำสั่ง
+`--project=chromium --project=chromium-affiliate-settings` (หลักฐานรอบ 51 ไม่แก้), ADR-037 ย้ายวงเล็บ "ค่า ณ วันที่เขียน ADR" ไปท้ายประโยค ·
+ไม่รับเป็น task (ตรวจแล้ว): `affiliate-tracking.spec.ts:144,146` ห่อ `api.post` — ทำแล้วใน XP-N35 #973 (บรรทัด 144/149 อยู่ใน `raw(...)`; static AC-476) ·
+e2e ที่พึ่งข้อมูลของ spec อื่นใน shard เดียวกัน (r65 #982) — ไล่บน `0685d587`: `.first()`/`nth(0)` บนแถวตาราง admin/affiliate (`admin-row-menu-escape` กรองด้วย run tag,
+`affiliate-admin-tables` สร้าง filler เอง, `admin-i18n-group-buy`/`group-buy-admin-pages` อยู่ในตารางของแคมเปญที่ test สร้าง, `xp-8b` รอแถวแล้วหาแถวของตัวเอง, `xp-9` แถวของ affiliate ที่สร้างเอง)
+และ assertion "มีข้อมูล > 0" ของรายการ global (เหลือ `sfui-26n` AC-443 (4) ซึ่งแก้แล้วใน train #982) → **ไม่พบตัวที่เหลือ**; static guard ดู Q-R66-1
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
+|---|---|---|---|---|---|---|
+| XP-N38 | portal `/affiliate/payouts`: เหตุผลของแถว `failed` ไม่ตัดกลางคำที่ < 640px — ผูกด้วย `WJ` (U+2060) เดิมของ `messages.ts` ("ถูก+ต้อง", "ติดต่อ+ร้าน" + คำที่วัดได้ในข้อความที่สอง) + e2e วัด rect + test เดิมเทียบหลังตัด U+2060 (กฎ 38(c)) | `apps/storefront/src/modules/affiliate/components/withdraw-card/messages.ts`, `.../withdraw-card/withdraw-card.test.tsx`, `apps/storefront/e2e/xp-9-portal-withdraw.spec.ts` | ~3 + ~60 test | AC-520 | PR spec r66 ฝั่ง feature | ✓ qa (320/375/1280 ชุดหลายสถานะ; evidence `docs/evidence/affiliate-xendit/XP-N38/`) |
+
 ไม่รับเป็น task (ตรวจแล้ว): mock `description` maxLength 100 — `toXenditPayoutRequest` ไม่ส่ง `description` · request workflow ไม่ตรวจ `active` ซ้ำใต้ lock — ตั้งใจ (กฎ 9 ตรวจตอนอนุมัติ) ·
 GET withdrawable query `created_at` ที่ route ทิ้ง — 1 query/request ไม่คุ้มแยก path · ~~prompt อนุมัติ mask ฝั่ง client~~ → รับเป็น XP-N8 กฎ 30 (review #860) ·
 approve ตรวจ `active` ใต้ lock — มีแล้ว (`validateApprovableStep` `approve-affiliate-withdrawal.ts:80-83` รันหลัง acquire `:286-287`; AC-380 `affiliate-withdrawal-approve.spec.ts:307`) ·
@@ -1128,6 +1155,13 @@ entry หลายสกุล → code — มีแล้ว (XP-N3 `buildPayo
 9. **Q-XP-16 การปัดเศษภาษี (ถามนักบัญชี)** (ไม่ block build ของ XP-N24; ตอบก่อน go-live — กฎ 45h ข้อ 1): กฎ 43b ปัดลง (ROUND_DOWN) เป็นสตางค์ แต่ FORMAT กลาง V2.0
    ข้อกำหนดข้อ 10 ให้ปัดครึ่งขึ้น — เช่น 1234.50 × 3% = 37.035 → ระบบได้ `37.03` ปัดครึ่งขึ้นได้ `37.04` — (ก) คงปัดลง (ข) เปลี่ยนเป็นปัดครึ่งขึ้น (task แก้สูตรกฎ 43b + test เงิน)
    — **แนะนำ**: ถามนักบัญชีพร้อม Q-XP-11 และให้การลองนำเข้าเดือนแรก (กฎ 45h ข้อ 3) ตรวจยอดภาษีด้วย
+10. **Q-R66-1 กัน e2e ที่พึ่งข้อมูลของ spec อื่นใน shard เดียวกัน** (ไม่ block task ใด — r65 #982: `sfui-26n` AC-443 (4) ล้มเมื่อขอบเขต shard เลื่อน เพราะ seed ไม่สร้าง affiliate;
+    แก้แล้วใน train #982 และ planner r66 ไล่ทั้งชุดบน `0685d587` ไม่พบตัวอื่น — หัวข้อ Tasks "Follow-up r66"): static guard ตัดสิน "พึ่งข้อมูลคนอื่นไหม" จาก source ไม่ได้แม่น
+    (ต้องรู้ว่าแถวมาจาก test เอง/seed/spec อื่น — regex/AST ได้แค่ heuristic ที่ false positive สูง) —
+    (ก) ไม่ทำ guard; คงกติกาใน review: "test ที่อ่านรายการ global ต้องสร้างข้อมูลเองแล้วกรองด้วยข้อมูลนั้น" (เพิ่มเป็นบทเรียน CLAUDE.md ได้ถ้า owner ต้องการ) ·
+    (ข) static heuristic: ห้าม `expect(<…>.length|count).toBeGreaterThan(0)` และ `.first()` บน `tbody tr`/แถว admin ที่ไม่มี `filter`/`hasText` ใน `e2e/*.spec.ts` (+ allow-list) — จับรูปที่เคยเกิดได้ แต่ต้องดูแล allow-list ·
+    (ค) job nightly รันแต่ละไฟล์ e2e ที่แตะ admin/affiliate แยกบน DB สด — แม่นสุด แต่เพิ่มเวลา/infra CI (ขัดเป้า CI เร็ว — ADR-037)
+    — **แนะนำ (ก)**: เคยเกิด 1 ครั้งและแก้แล้ว; เมื่อเกิดอีก CI แดงเอง (ล้มทั้งรอบแรกและ retry ของ ADR-037 — ไม่หลุดเงียบ)
 - ~~Q-R64-1~~ (เลย์เอาต์ตารางรายการจ่ายของ portal บนจอแคบ) = **ก** (owner 2026-12-22): ที่ 320 ตาราง 4 คอลัมน์ไม่มีที่พอสำหรับระยะห่างคอลัมน์
    และวันที่ไม่ตัดกลาง (ขอบขวาตาราง x=310 > ขอบขวาเนื้อหา x=296 — ตารางกว้าง ~286px > กรอบ 272px; AC XP-N33 ที่มา) — (ก) ต่ำกว่า 640px แสดง 2 คอลัมน์ "ยอด"/"สถานะ" งวดเป็นบรรทัดย่อยในเซลล์ยอด
    วันที่จ่ายใต้ป้ายสถานะ, ≥ 640px คง 4 คอลัมน์ (ข) 2 คอลัมน์ทุกความกว้าง (โค้ดสั้นกว่า ไม่มีข้อความซ้ำใน DOM แต่ desktop เปลี่ยน) (ค) shadcn `Table` ให้ตารางเลื่อนแนวนอนในกรอบ

@@ -412,7 +412,7 @@ PR แสดงผลในเครื่อง red/green: build แบบเ�
 (c) qa บน build จากคำสั่ง prod-like ใหม่ (กฎ d) แล้ว `medusa start` จาก `.medusa/server` แบบ REPORT ADM-22 (1280×800, `locale: "en-US"`, `timezoneId: "Asia/Bangkok"`, header `x-forwarded-proto: https`): ซ้ำ AC-27 ของ spec 08 —
 `page.route` GET `/admin/evoucher/pools/<P>` (loader) ตอบ 500 / `route.abort()` / 404 × (เปิดหน้าตรง, คลิกจากรายการ pool) → `innerText` และ `textContent` ของหน้าไม่ตรง regex `/\bat \S+ \(|\.(tsx?|m?js):\d+/` และไม่มี "Development Mode";
 ตอบ 401 (ทั้งสองทาง) → URL เป็น `/app/login`; control: หน้า pool ปกติเห็นชื่อ pool; หน้าของ Medusa 1 หน้า (`/app/products/prod_ops27_missing`) ไม่ตรง regex เดิม — REPORT `docs/evidence/scale/OPS-27/REPORT.md` (≤ 5 PNG);
-(d) job `storefront-e2e` (`--project=chromium` ทั้งชุด รวม e2e admin) และ `docker-worker-mode` เขียวบน PR (image build ผ่าน guard ด้วย placeholder ตามกฎ b); builder รันในเครื่องบน build ใหม่อย่างน้อย
+(d) job `storefront-e2e` (`--project=chromium` ทั้งชุด รวม e2e admin — ตั้งแต่ XP-N36 #980 คือ `--project=chromium --project=chromium-affiliate-settings` ตาม `ci.yml`; หมายเหตุ r66) และ `docker-worker-mode` เขียวบน PR (image build ผ่าน guard ด้วย placeholder ตามกฎ b); builder รันในเครื่องบน build ใหม่อย่างน้อย
 `e2e/evoucher-admin-pool-page.spec.ts`, `e2e/admin-form-pilot.spec.ts`, `e2e/affiliate-admin-forms.spec.ts` (ระบุผลใน PR); `prod-guards.unit.spec.ts` และ test อื่นของ `ci.yml` ผ่านโดยไม่แก้
 
 | ชนิด | AC |
@@ -789,6 +789,8 @@ none
 - AC-57 (OPS-42, กฎข้อ 23) การแบ่งครบและเวลาจริง:
   (a) ☑ (650 test / 212 ไฟล์ = 161+161+156+172 test, 44+64+41+63 ไฟล์ ไม่ซ้ำไม่หาย บน develop `eebc0497` — `docs/evidence/ops/OPS-42-tests.txt`) ในเครื่อง (ไม่ต้องมี server): จำนวน test และรายชื่อไฟล์ของ `pnpm --filter storefront exec playwright test --list --project=chromium`
       = ผลรวม/union ของ `--list --project=chromium --shard=i/4` (i = 1..4) — ไม่ซ้ำ ไม่หาย (แนบผลใน PR);
+      หมายเหตุ (r66 — ผลข้างบนเป็นหลักฐานรอบ 51 ไม่แก้): ตั้งแต่ XP-N36 #980 การตรวจซ้ำใช้ชุดเดียวกับ `ci.yml` = `--list --project=chromium --project=chromium-affiliate-settings`
+      เทียบกับ union ของ `--shard=i/6` (i = 1..6) ของสอง project เดียวกัน (6 shard ตาม AC-57 (c); รันแค่ `--project=chromium` จะขาด spec ของ project ที่สอง — spec 12 AC-477);
   (b) ☑ (run 46297250196 ของ #663 ทั้ง 3 attempt: shard 1–4 + `storefront-e2e` SUCCESS) run ของ PR: `storefront-e2e (shard 1/4)`..`(shard 4/4)` และ `storefront-e2e` เป็น SUCCESS; PR เอกสารล้วนหลัง OPS-42 merge ได้ `storefront-e2e` = SKIPPED (ลิงก์ใน PR ปิดรอบ;
       ระหว่างนี้ครอบโดย static AC-56b);
   (c) ☑ (6 shard ตาม Q-R51-CI-1: median **16.4 นาที** — 14.7/16.4/17.5 ของ run 46309055176 attempt 1–3 ใน #665 ทั้งหมด SUCCESS ล้มจริง 0; attempt 3 มี flaky 2 ตัว — `core-14g` AC-120 (CORE-101) และ `sfui-25a` AC-79 (ใหม่); คอขวด shard 5 test 12.3–14.5 นาที — ตารางใน `docs/evidence/ops/OPS-43-tests.txt`; ก่อนหน้า 4 shard ✗ median 22.8 นาที — 20.9/22.8/23.9 เทียบ 48.4 เดิม, คอขวด shard 3 test 17.9–20.5 นาที — `docs/evidence/ops/OPS-42-tests.txt` และ comment ใน #663) 3 run (run ของ PR + `gh run rerun` 2 ครั้ง): wall-clock จาก job shard ตัวแรกเริ่มถึง `storefront-e2e` จบ (จาก `gh run view <id> --json jobs`) **median ≤ 20 นาที**;
