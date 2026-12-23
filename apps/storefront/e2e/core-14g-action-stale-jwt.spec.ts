@@ -11,6 +11,7 @@ import {
   variantOf,
 } from "./support/medusa"
 import { SIGN_IN_AGAIN_MESSAGE } from "../src/lib/util/error-message"
+import { createPromotion } from "./support/promotion"
 import { chooseOption } from "./support/select"
 
 // CORE-14g: spec 01 AC-120 (กฎข้อ 84; qa #222 D-1) — JWT หายระหว่างอยู่หน้า /th/cart แต่ cookie `_medusa_cart_id` ยังอยู่
@@ -20,23 +21,6 @@ import { chooseOption } from "./support/select"
 test.use({ evidenceTarget: { feature: "core", taskId: "CORE-14g" } })
 
 const PRODUCT = "t-shirt"
-
-/** โค้ดส่วนลดใช้ได้ (ไม่ผูก campaign) — คืน code + id ไว้ลบใน finally */
-async function createPromotion(request: APIRequestContext, admin: Headers) {
-  const code = `CORE14G${Date.now()}`
-  const res = await request.post(`${BACKEND_URL}/admin/promotions`, {
-    headers: admin,
-    data: {
-      code,
-      type: "standard",
-      status: "active",
-      is_automatic: false,
-      application_method: { type: "percentage", target_type: "order", allocation: "across", value: 10 },
-    },
-  })
-  expect(res.ok(), `create promotion: ${await res.text()}`).toBe(true)
-  return { code, promotionId: (await res.json()).promotion.id as string }
-}
 
 /** customer ที่ล็อกอินแล้ว มี cart 1 line (qty 1) + โค้ดส่วนลด 1 ตัว */
 async function customerWithCart(
@@ -109,7 +93,7 @@ test("AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ย�
 }) => {
   const admin = await adminHeaders(request)
   const pk = await publishableKey(request, admin)
-  const promo = await createPromotion(request, admin)
+  const promo = await createPromotion(request, admin, "CORE14G")
   try {
     await run()
   } finally {
