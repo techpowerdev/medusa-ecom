@@ -1,0 +1,22 @@
+# SFUI-N16 — ผลทดสอบ (spec 09 กฎ 130, AC-559) — test-only
+commit ฐาน: origin/develop fa35a975; macOS, Node 22; e2e บน prod build (backend `medusa start` :9201 + storefront `next start` :8201,
+Postgres DB ของ task, Redis db 6, viewport 375×812 ตามไฟล์; Stripe key เป็นค่าหลอกให้ backend บูต — ไฟล์นี้ไม่ใช้ Stripe)
+
+## สิ่งที่เปลี่ยน (e2e/sfui-27-focus-under-header.spec.ts เท่านั้น)
+AC-549 (1): poll ตรวจ { inputBelowHeader, errorBelowHeader } = getBoundingClientRect().top ของ group-selection-quantity
+  และ group-selection-quantity-error ≥ ขอบล่างของ header (ตัด labelBelowHeader — label เป็น sr-only, กฎ 107b; comment แก้ตาม)
+AC-549 (3): ห่อด้วย fixture step 1 ตัว (title ไม่มี body/ข้อมูลลูกค้า) — assert/ค่าที่คาดเดิม ("112px" ทั้งสองที่)
+
+## Mutant ในเครื่อง (ไม่ commit) — ลบ data-action-form ที่ <form> ของ group-join.tsx:240 แล้ว build storefront ใหม่
+e2e e2e/sfui-27-focus-under-header.spec.ts (--retries=0): 1 failed, 3 passed
+  AC-549 (1) ล้มที่ poll: Expected { errorBelowHeader: true, inputBelowHeader: true }
+                          Received { errorBelowHeader: true, inputBelowHeader: false }
+  → mutant ถูกจับ (ทางที่ test ล้ม); ช่องจำนวนค้างใต้ header (browser ไม่เลื่อนให้เอง)
+  หมายเหตุ: errorBelowHeader ยัง true ภายใต้ mutant — ข้อความ error render ใต้ช่อง (group-join.tsx:344,357) จึงพ้น header เกือบเสมอ
+  ตามที่ review #1054 คาด; ตัวที่จับ mutant คือ inputBelowHeader
+  AC-294 (ก)(ข), AC-549 (3) ผ่าน
+
+## Green — หลังคืนโค้ด (git checkout group-join.tsx) และ build ใหม่
+e2e e2e/sfui-27-focus-under-header.spec.ts (--retries=0): 4 passed
+  AC-294 (ก) โปรไฟล์ · AC-294 (ข) สมัครสมาชิก · AC-549 (1) { inputBelowHeader: true, errorBelowHeader: true } · AC-549 (3) "112px" ทั้งสองที่ (ใน step)
+  → AC-559 (3): test อื่นในไฟล์ (AC-294 (ก)(ข)) ผ่านโดยไม่แก้
