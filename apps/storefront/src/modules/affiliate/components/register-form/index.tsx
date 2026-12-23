@@ -160,11 +160,11 @@ export default function AffiliateRegisterForm({ countryCode, banks, termsVersion
         <PayeeRegisterSections countryCode={countryCode} banks={banks} />
 
         <ErrorMessage error={register.state?.error} data-testid="affiliate-register-error" />
-        {/* KYC-6c1 (กฎ 6): ขั้นอัปเอกสารหลังสมัคร — ปุ่ม disabled + "กำลังอัปโหลดเอกสาร…" (Button แสดงข้อความ loading ทั่วไปแทน children) */}
+        {/* KYC-6c1 (กฎ 6): ขั้นอัปเอกสารหลังสมัคร — ปุ่ม busy (aria-busy + disabled — XP-N40) + "กำลังอัปโหลดเอกสาร…" (Button แสดงข้อความ loading ทั่วไปแทน children) */}
         <SubmitButton
           className="w-full"
           isLoading={register.isPending && !upload.uploading}
-          disabled={upload.uploading}
+          busy={upload.uploading}
           data-testid="affiliate-register-submit"
         >
           {upload.uploading ? <UploadingLabel /> : "สมัคร"}

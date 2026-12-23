@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { renderToString } from "react-dom/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { registerFormData, VALID_REGISTER_FIELDS } from "@lib/forms/affiliate-register.fixtures"
+import { FAKE_TAX_ID, registerFormData, VALID_REGISTER_FIELDS } from "@lib/forms/affiliate-register.fixtures"
 import { affiliateRegisterFormSchema, affiliateRegisterSchema } from "@lib/forms/affiliate"
 import { formDataToObject, toFieldErrors } from "@lib/forms/form-data"
 import { PAYEE_DOCUMENT_MAX_BYTES } from "@lib/forms/payee-profile"
@@ -21,8 +21,12 @@ Element.prototype.scrollIntoView ??= () => {}
 Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.releasePointerCapture ??= () => {}
 
-const h = vi.hoisted(() => ({ action: vi.fn(), preload: vi.fn() }))
-vi.mock("@lib/data/affiliate-portal", () => ({ affiliateRegister: (...a: unknown[]) => h.action(...a) }))
+const h = vi.hoisted(() => ({ action: vi.fn(), preload: vi.fn(), upload: vi.fn(), finish: vi.fn() }))
+vi.mock("@lib/data/affiliate-portal", () => ({
+  affiliateRegister: (...a: unknown[]) => h.action(...a),
+  uploadAffiliatePayeeDocument: (...a: unknown[]) => h.upload(...a),
+  finishAffiliateRegistration: (...a: unknown[]) => h.finish(...a),
+}))
 vi.mock("@lib/thai-address", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@lib/thai-address")>()
   return { ...actual, preloadThaiAddress: () => h.preload() }
@@ -143,6 +147,8 @@ let root: Root
 beforeEach(() => {
   h.action.mockReset()
   h.preload.mockReset().mockResolvedValue(undefined)
+  h.upload.mockReset()
+  h.finish.mockReset().mockResolvedValue(undefined)
   container = document.createElement("div")
   document.body.appendChild(container)
   root = createRoot(container)
@@ -172,7 +178,73 @@ const setFiles = async (id: string, files: File[]) => {
   })
 }
 
+const click = async (el: HTMLElement) => {
+  await act(async () => {
+    el.click()
+  })
+}
+const type = async (id: string, value: string) => {
+  const input = byTestId(id) as HTMLInputElement
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value)
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+}
+
+/** กรอกครบทุกช่อง (ที่อยู่แบบกรอกเอง — jsdom ไม่โหลด dataset) */
+async function fillAll() {
+  const text: [string, string][] = [
+    ["affiliate-register-email", "ann@example.com"],
+    ["affiliate-register-password", "secret-pass-123"],
+    ["affiliate-register-code", "ann-reg"],
+    ["affiliate-payee-first-name", "แอน"],
+    ["affiliate-payee-last-name", "ใจดี"],
+    ["affiliate-payee-tax-id", FAKE_TAX_ID],
+    ["affiliate-payee-phone", "0812345678"],
+    ["affiliate-payee-email", "ann.contact@example.com"],
+    ["affiliate-payee-bank-account-name", "แอน ใจดี"],
+    ["affiliate-payee-bank-account-number", "1234567890"],
+  ]
+  for (const [id, value] of text) await type(id, value)
+  await click(byTestId("affiliate-payee-address-manual")!)
+  await type("affiliate-payee-address-line", "99/1 ซอยทดสอบ")
+  await type("affiliate-payee-subdistrict", "บ้านทดสอบ")
+  await type("affiliate-payee-district", "เมืองทดสอบ")
+  await type("affiliate-payee-province", "ตาก")
+  await type("affiliate-payee-postal-code", "63000")
+  await click(byTestId("affiliate-payee-bank-code")!)
+  const option = [...document.body.querySelectorAll<HTMLElement>('[data-testid="affiliate-payee-bank-code-option"]')].find(
+    (el) => el.dataset.value === "TH_KKB"
+  )
+  await click(option!)
+  for (const id of ["affiliate-payee-id-card-file", "affiliate-payee-bank-book-file"]) {
+    await setFiles(id, [new File(["x"], "doc.png", { type: "image/png" })])
+  }
+  await click(byTestId("affiliate-payee-terms")!)
+}
+
 describe("AffiliateRegisterForm (render จริง)", () => {
+  // XP-N40 (spec 12 กฎ 46, AC-531 (2)): สมัครผ่านแล้วอัปเอกสารค้าง (upload.uploading) → ปุ่มส่ง aria-busy + disabled + "กำลังอัปโหลดเอกสาร…"
+  it("ระหว่างอัปโหลดเอกสารหลังสมัคร → ปุ่ม affiliate-register-submit aria-busy=\"true\" + disabled + ข้อความกำลังอัปโหลด", async () => {
+    h.action.mockResolvedValue({ registered: true })
+    let release!: () => void
+    h.upload.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve({ uploaded: { kind: "id_card", uploaded_at: "x" } })))
+    )
+    h.upload.mockResolvedValueOnce({ uploaded: { kind: "bank_book", uploaded_at: "x" } })
+    render()
+    await fillAll()
+    await submit()
+    expect(h.action).toHaveBeenCalledTimes(1)
+    const button = byTestId("affiliate-register-submit") as HTMLButtonElement
+    expect(button.textContent).toContain("กำลังอัปโหลดเอกสาร…")
+    expect(button.getAttribute("aria-busy")).toBe("true")
+    expect(button.disabled).toBe(true)
+    await act(async () => release())
+    await flush()
+    expect(h.finish).toHaveBeenCalledWith({ countryCode: "th", returnTo: null, uploaded: true })
+  })
+
   it("ชื่อ/นามสกุลเป็นสองช่องมี label + เครื่องหมายบังคับ; อีเมลติดต่อว่างเริ่มต้น; ลิงก์ข้อตกลงไป /th/affiliate/terms แท็บใหม่", async () => {
     render()
     for (const id of ["affiliate-payee-first-name", "affiliate-payee-last-name"]) {

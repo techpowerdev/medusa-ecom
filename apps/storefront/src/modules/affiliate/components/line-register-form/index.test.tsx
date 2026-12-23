@@ -237,6 +237,9 @@ describe("AffiliateLineRegisterForm (render จริง — AC-444)", () => {
     await fillAll()
     await submit()
     expect(byTestId("affiliate-line-complete-submit")?.textContent).toContain("กำลังอัปโหลดเอกสาร")
+    // XP-N40 (spec 12 กฎ 46, AC-531 (2)): ระหว่างอัปโหลดปุ่มบอก assistive tech ว่ากำลังทำงาน
+    expect(byTestId("affiliate-line-complete-submit")?.getAttribute("aria-busy")).toBe("true")
+    expect((byTestId("affiliate-line-complete-submit") as HTMLButtonElement).disabled).toBe(true)
     await act(async () => release())
     await flush()
     expect(h.upload.mock.calls.map(([, fd]) => (fd as FormData).get("kind"))).toEqual(["id_card", "bank_book"])
