@@ -1,6 +1,8 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-23 (เปิด follow-up r68 บน develop: 6 task SFUI-N10..N12, PAY-N5, CORE-N13..N14 — AC-540–546; owner ตอบ Q-R68-1 = ก (ปุ่มค้นหากว้างเท่าเดิม + spinner กลางปุ่ม), Q-R68-2 = ก (focus คงในช่องค้นหา) — ไม่มีงานพัก;
+อัปเดตล่าสุด: 2026-12-23 (ปิด follow-up r68 บน develop: 6 task ☑ — train #1031 (PAY-N5 #1027, CORE-N14 #1028), train #1032 (CORE-N13 #1029, SFUI-N10 #1030),
+train #1035 (SFUI-N11 #1033, SFUI-N12 #1034) + เอกสาร #1026 + PR ปิดรอบ; CI ทั้งสาม train flaky 0 ล้มจริง 0; follow-up หลัง r68 4 ข้อ (ยังไม่มี task) — ยังไม่ release) ·
+2026-12-23 (เปิด follow-up r68 บน develop: 6 task SFUI-N10..N12, PAY-N5, CORE-N13..N14 — AC-540–546; owner ตอบ Q-R68-1 = ก (ปุ่มค้นหากว้างเท่าเดิม + spinner กลางปุ่ม), Q-R68-2 = ก (focus คงในช่องค้นหา) — ไม่มีงานพัก;
 ✕ ปิดไม่ตั้ง task: `core-50-nav-narrow` ในเครื่อง macOS, `control._names.mount` ของ RHF (ด่าน typecheck + unit AC-512 มีแล้ว)) ·
 2026-12-23 (ปิด follow-up r67 บน develop: 10 task ☑ — train #1018 (SFUI-N7 #1009, PAY-N4 #1010, CORE-N9 #1011, SFUI-N5 #1012, CORE-N10 #1013,
 SFUI-N6 #1014, SFUI-N4 #1015, OPS-N5 #1016), train #1023 (CORE-N12 #1020, SFUI-N9 #1021) + เอกสาร #1006, #1017 + PR ปิดรอบ; CORE-N11/SFUI-N8 ✕; CI ทั้งสอง train flaky 0;
@@ -27,8 +29,8 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
-  r67 10 task #1009–#1021, r68 เมื่อ merge) เข้า release ถัดไปด้วย
-- **รอบปัจจุบัน**: **follow-up r68 เปิด** 2026-12-23 (6 task — หัวข้อ "follow-up r68"; ไม่มีคำถามค้าง ไม่มีงานพัก) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+  r67 10 task #1009–#1021, r68 6 task #1027–#1034) เข้า release ถัดไปด้วย
+- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -229,19 +231,19 @@ Depends ทุกตัว = PR เอกสาร r67 · branch `feat/<TASK>-<s
   รวมต้องส่ง source ของฟังก์ชันเข้าไป ซับซ้อนกว่าที่ได้) · nit ปิด r65 (ถ้อยคำ AC-484, U+200B ดิบ, ADR-037/AC-57 `--project`) แก้แล้วใน r66 ·
   qa XP-N33 N4 (U+2060 กับ screen reader) — ไม่มีเกณฑ์เครื่อง (ไม่รับตั้งแต่ r65)
 
-## follow-up r68 (develop — owner 2026-12-23 "ทำรอบ r68 ต่อเลย")
+## follow-up r68 (develop — owner 2026-12-23 "ทำรอบ r68 ต่อเลย"; ปิด 2026-12-23 ครบ 6 task)
 
 ที่มา: "follow-up หลัง r67" 8 ข้อ (ข้างบน) ตรวจกับโค้ดบน develop `5917bca8` · AC-540–546 (AC-515–519, 532–539 สงวน; 520–531 = feature) ·
 Depends ทุกตัว = PR เอกสาร r68 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r68/<TASK>/`
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
-| PAY-N5 | 06 | (test-only) fixture /cart ที่ complete แล้วมี `region` + self-check มีปุ่มเมื่อ cart ปกติ | `src/pay-32-completed-cart.test.tsx` | AC-542 | — | ☑ |
-| CORE-N13 | 01 | (test-only) ที่อยู่ของ `cartReadyForPayment` ผ่าน `addressSchema` + option legacy ให้ AC-51 | `e2e/support/medusa.ts`, `sfui-18-thai-address` | AC-543 | — | ☑ |
-| CORE-N14 | 01 | (test-only) ตัวรอ hydrate ตัวเดียว `e2e/support/hydration.ts` แทน 4 สำเนา + guard | `support/hydration.ts`, `core-n4`, `core-n12`, `sfui-n9`, `line-6c` | AC-544 | — | ☑ |
-| SFUI-N10 | 09 | ลบที่อยู่ล้ม → ปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (เดิมกลืน error เงียบ) | `lib/data/customer.ts`, `edit-address-modal.tsx` | AC-540–541 | ✓ | ☑ |
-| SFUI-N11 | 09 | `search-submit` ระหว่าง pending กว้างเท่าเดิม: `busy` + spinner กลางปุ่ม + "ค้นหา" โปร่งใส (Q-R68-1 = ก) | `search-form`, `sfui-n9-search-pending` | AC-545 | ✓ | ☑ |
-| SFUI-N12 | 09 | focus คงในช่องค้นหาหลังค้นคำใหม่ด้วย JS — ถอด `key={query}` (Q-R68-2 = ก) | `search/page.tsx`, `search-form`, `sfui-n9` | AC-546 | ✓ | ☑ |
+| PAY-N5 | 06 | (test-only) fixture /cart ที่ complete แล้วมี `region` + self-check มีปุ่มเมื่อ cart ปกติ | `src/pay-32-completed-cart.test.tsx` | AC-542 | — | ☑ #1027 (train #1031) |
+| CORE-N13 | 01 | (test-only) ที่อยู่ของ `cartReadyForPayment` ผ่าน `addressSchema` + option legacy ให้ AC-51 | `e2e/support/medusa.ts`, `sfui-18-thai-address` | AC-543 | — | ☑ #1029 (train #1032) |
+| CORE-N14 | 01 | (test-only) ตัวรอ hydrate ตัวเดียว `e2e/support/hydration.ts` แทน 4 สำเนา + guard | `support/hydration.ts`, `core-n4`, `core-n12`, `sfui-n9`, `line-6c` | AC-544 | — | ☑ #1028 (train #1031) |
+| SFUI-N10 | 09 | ลบที่อยู่ล้ม → ปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (เดิมกลืน error เงียบ) | `lib/data/customer.ts`, `edit-address-modal.tsx` | AC-540–541 | ✓ | ☑ #1030 (train #1032) |
+| SFUI-N11 | 09 | `search-submit` ระหว่าง pending กว้างเท่าเดิม: `busy` + spinner กลางปุ่ม + "ค้นหา" โปร่งใส (Q-R68-1 = ก) | `search-form`, `sfui-n9-search-pending` | AC-545 | ✓ | ☑ #1033 (train #1035) |
+| SFUI-N12 | 09 | focus คงในช่องค้นหาหลังค้นคำใหม่ด้วย JS — ถอด `key={query}` (Q-R68-2 = ก) | `search/page.tsx`, `search-form`, `sfui-n9` | AC-546 | ✓ | ☑ #1034 (train #1035) |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r68 → PAY-N5 (unit ล้วน) → CORE-N14 (guard ใน `test:e2e:unit`; ต้องมาก่อน SFUI-N11/N12) →
   CORE-N13 (ข้อมูล cart ของ e2e 60+ ไฟล์ — regression กว้าง) → SFUI-N10 (UI + qa) → SFUI-N11 → SFUI-N12 · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)
@@ -253,6 +255,14 @@ Depends ทุกตัว = PR เอกสาร r68 · branch `feat/<TASK>-<s
   (ถ้า feature มี `__reactFiber` ในไฟล์ของตัวเอง ต้องย้ายมาใช้ helper บน feature ก่อน sync)
 - ✕ ปิดไม่ตั้ง task (ตรวจแล้ว — รายละเอียดใน spec): `core-50-nav-narrow` AC-145 ที่ 1280 ล้มในเครื่อง macOS (font ต่าง 1.27px; baseline วัดบน CI ที่เป็นค่าจริง — ขยาย tolerance = เลิกจับ class `small:`) ·
   `useActionForm` อ่าน `control._names.mount` (RHF pin `7.92.0` ตรงตัว; ตอน bump `pnpm typecheck` + unit AC-512 (1) ล้มเองถ้า field หาย/เปลี่ยนความหมาย — guard เพิ่มซ้ำ)
+- **ผลจริง**: merge #1026 (spec r68 + Q-R68-1/2 = ก) → train #1031 (PAY-N5 #1027, CORE-N14 #1028) → train #1032 (CORE-N13 #1029, SFUI-N10 #1030) →
+  train #1035 (SFUI-N11 #1033, SFUI-N12 #1034 — stack บน #1033) · CI ทั้งสาม train flaky 0 ล้มจริง 0 · qa ผ่าน: SFUI-N10, SFUI-N11, SFUI-N12 · ปิด 2026-12-23 (ยังไม่ release)
+- **follow-up หลัง r68** (ยังไม่มี task — รายละเอียดท้าย Tasks r68 ของ spec 09; ข้อ 1–2 รอ owner ตัดสินถ้าทำ):
+  - (spec 09) qa #1030 ลบที่อยู่ล้มแล้ว focus หลุดไป `body` — ปุ่มลบ `disabled` ระหว่างลบ (เดิมจาก AC-500 (3)); ต้อง Tab กลับ, ข้อความยังอ่านผ่าน role alert
+  - (spec 09) review #1034 กด `search-submit` เอง (เมาส์/Tab แล้ว Enter) focus หลุดไป `body` — ปุ่ม `disabled` ระหว่าง pending (เดิม, นอก AC-546)
+  - ข้อ 1–2 เรื่องเดียวกัน (ปุ่ม disabled ระหว่างทำงาน → focus หลุด) → อาจรวมเป็น task เดียวระดับ wrapper/แนวทางกลาง — กระทบปุ่มทั้งเว็บ ต้องให้ owner ตัดสิน
+  - (spec 01) nit review #1029 `e2e/core-n13-cart-address.unit.spec.ts:12` cast ผ่าน `unknown` — import `cartAddress` ตรงได้แล้ว
+  - (spec 09) nit review #1033 `aria-label` บน Spinner ที่ `aria-hidden` ไม่มีผล — คงไว้ตาม pattern เดิม (บันทึกเฉยๆ)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
