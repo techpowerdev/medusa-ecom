@@ -21,7 +21,7 @@ async function isOnTop(page: Page, target: Locator) {
 }
 
 // SFUI-11a (spec 09 กฎ 27c, 28): ป้ายลอยถูกแทนด้วย label เหนือช่องของ `field` — label มองเห็น ไม่ถูกบัง และอยู่เหนือกล่องของช่อง
-test("label ของช่องกรอก (common/components/input) อยู่เหนือช่องและมองเห็นได้ทั้งก่อนและหลังกรอก", async ({
+test("label ของช่องกรอก (`Field` + `Input` ของ shadcn) อยู่เหนือช่องและมองเห็นได้ทั้งก่อนและหลังกรอก", async ({
   page,
   step,
   evidence,
