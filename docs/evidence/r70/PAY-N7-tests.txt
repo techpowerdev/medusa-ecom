@@ -1,0 +1,202 @@
+# PAY-N7 — ผล test (ชื่อไฟล์ PAY-N7a-tests.txt ตาม spec ไม่ผ่าน TASK_ID ของ apps/storefront/e2e/support/evidence-rules.ts (`N\d+` ไม่มี suffix)
+# → รวมไว้ที่ไฟล์นี้: หัวข้อ PAY-N7a ด้านล่าง, PAY-N7b ต่อท้ายหัวข้อของตัวเอง)
+
+# PAY-N7a — ผล test (spec 06 กฎข้อ 45, AC-555–556, ADR-015 ภาคผนวก 4) บน origin/develop 8d97cc24
+# Medusa 2.23.1 · jest backend · integration รันทีละไฟล์ (--listTests = 1 ไฟล์) · Stripe SDK mock (ไม่ใช้ key จริง)
+
+## AC-555 integration red บน develop (test ใหม่ + โค้ดของ develop — ยังไม่มี handler ของ hook)
+## pay-28-cart-edit-paid-guard.spec.ts -t "PAY-N7a"
+      ✕ (1) POST /store/carts/:id/line-items with the total changing and PI requires_action → hook cancels the PI under the outer cart lock, then Medusa deletes the session
+      ✕ (1) POST /store/carts/:id/promotions with the total changing and PI requires_action → hook cancels the PI under the outer cart lock, then Medusa deletes the session
+      ✓ (2) total unchanged (POST /store/carts/:id metadata) → 200 without cancelling or asking the provider again; session and PI stay
+      ✕ (3) paid while the hook cancels → 409, the session stays with one payment, the cart edit is rolled back, then the captured webhook makes one order
+      ✕ (4) PI becomes processing after the middleware → 409 without cancelling, session stays
+      ✕ (5) provider error while cancelling (PI still open) → 5xx, session stays, cart unchanged, retrieve 3 times
+# สาเหตุที่ล้ม (ตรงตามที่ spec ระบุ):
+#  (1) addItem / POST promotions: cancel ถูกเรียก 1 ครั้ง (เฉพาะ deletePayment) — คาด [pi, pi]
+#  (3) 200 + session ถูกลบ — คาด 409 PAYMENT_ALREADY_COMPLETED
+#  (4) 200 (route เรียก cancel) — คาด 409
+#  (5) retrieve 1 ครั้ง — คาด 3
+Tests:       5 failed, 20 skipped, 1 passed, 26 total
+
+## AC-555 (2) mutant "ยกเลิกทุกครั้ง" (handler ไม่ทำนาย — ไม่ commit) → (2) ต้องล้ม
+      ✓ (1) POST /store/carts/:id/line-items with the total changing and PI requires_action → hook cancels the PI under the outer cart lock, then Medusa deletes the session
+      ✓ (1) POST /store/carts/:id/promotions with the total changing and PI requires_action → hook cancels the PI under the outer cart lock, then Medusa deletes the session
+      ✕ (2) total unchanged (POST /store/carts/:id metadata) → 200 without cancelling or asking the provider again; session and PI stay
+      ✓ (3) paid while the hook cancels → 409, the session stays with one payment, the cart edit is rolled back, then the captured webhook makes one order
+      ✓ (4) PI becomes processing after the middleware → 409 without cancelling, session stays
+      ✓ (5) provider error while cancelling (PI still open) → 5xx, session stays, cart unchanged, retrieve 3 times
+#  Expected number of calls: 0
+#  Received number of calls: 1
+Tests:       1 failed, 20 skipped, 5 passed, 26 total
+
+## AC-555 green (ทั้งไฟล์ — รวม regression (a)/(b)/(c) เดิมที่ไม่แก้ค่าที่คาด)
+    ✓ (a) POST /store/carts/:id → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) POST /store/carts/:id/line-items → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) POST /store/carts/:id/line-items/:line_id → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) DELETE /store/carts/:id/line-items/:line_id → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) POST /store/carts/:id/promotions → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) DELETE /store/carts/:id/promotions → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) POST /store/carts/:id/shipping-methods → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) POST /store/carts/:id/customer → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) POST /store/carts/:id/taxes → 409 PAYMENT_ALREADY_COMPLETED and the paid session stays
+    ✓ (a) PI processing → 409 and neither the session nor the collection amount changes
+    ✓ (a) session already authorized → 409 without asking the provider
+    ✓ (b) PI requires_action → 200 and Medusa deletes the session (total changed)
+    ✓ (b) PI canceled → 200 and Medusa deletes the session (total changed)
+    ✓ (b) PI requires_action and the total does not change → 200, the session stays with status requires_more
+    ✓ (b) no payment session → 200 without asking the provider
+    ✓ (b) a manual session (pp_system_default) → 200 without asking the provider
+    ✓ (b) fully refunded collection (ADR-025) → 200
+    ✓ (b) provider error → not 2xx and the session stays (fail closed)
+    ✓ (b) GET /store/carts/:id does not pass through the guard
+    ✓ (c) after the 409 the captured webhook completes the cart: one order, payment_status captured, one payment
+      ✓ (1) POST /store/carts/:id/line-items with the total changing and PI requires_action → hook cancels the PI under the outer cart lock, then Medusa deletes the session
+      ✓ (1) POST /store/carts/:id/promotions with the total changing and PI requires_action → hook cancels the PI under the outer cart lock, then Medusa deletes the session
+      ✓ (2) total unchanged (POST /store/carts/:id metadata) → 200 without cancelling or asking the provider again; session and PI stay
+      ✓ (3) paid while the hook cancels → 409, the session stays with one payment, the cart edit is rolled back, then the captured webhook makes one order
+      ✓ (4) PI becomes processing after the middleware → 409 without cancelling, session stays
+      ✓ (5) provider error while cancelling (PI still open) → 5xx, session stays, cart unchanged, retrieve 3 times
+Tests:       26 passed, 26 total
+
+## AC-555 (6) regression (ไม่แก้ค่าที่คาด) — รันทีละไฟล์
+payment-session-guard.spec.ts: Tests: 24 passed, 24 total
+payment-collection-reset.spec.ts: Tests: 9 passed, 9 total
+group-buy-join.spec.ts: Tests: 40 passed, 40 total
+
+## AC-556 unit (lib + hook ใหม่, guard เดิม AC-13/AC-553, paid-session-guard AC-40)
+# red บน develop: ไฟล์ test ใหม่ import src/lib/stripe-session-guard.ts / src/workflows/hooks/refresh-payment-collection-paid-guard.ts ที่ยังไม่มี (Cannot find module);
+# AC-553 (5) ที่ปรับ path เป็น lib/stripe-session-guard.ts ล้มบน develop (field ภายในอยู่ใน api/)
+    ✓ (2) self-check: the installed core-flows still deletes sessions on the same condition, after the validate hook
+    ✓ is the only handler of refreshPaymentCollectionForCartWorkflow.hooks.validate in src (createHook takes one handler)
+      ✓ no payment collection → { cart_id: 'cart_1' }
+      ✓ no payment session → { cart_id: 'cart_1' }
+      ✓ same amount + same currency → { cart_id: 'cart_1' }
+      ✓ same amount + other currency → { cart_id: 'cart_1' }
+      ✓ amount changed + input.cart_id → { cart_id: 'cart_1' }
+      ✓ amount changed + input.cart with a collection → { cart: [Object] }
+      ✓ amount changed + input.cart without a collection → { cart: [Object] }
+      ✓ collection without raw_amount (Medusa compares -1) → { cart_id: 'cart_1' }
+      ✓ refresh will not delete → no query, no payment module, no check
+      ✓ refresh will delete → the no-lock check with { cancel: true } and never locking.execute
+      ✓ errors of the check propagate (409 / fail closed stops the workflow before the deletion)
+      ✓ fully refunded collection (ADR-025, same as the PAY-28 middleware) → no check
+    ✓ (a) PI paid → 409 PAYMENT_ALREADY_COMPLETED under the cart lock, next() not called
+    ✓ (a) session already authorized → 409 without calling the provider
+    ✓ (b) PI not paid (NOT_ALLOWED) → next()
+    ✓ (b) provider error → fails closed
+    ✓ (b) no payment collection → next() without the provider or the lock
+    ✓ (b) a manual session only → next() without the provider or the lock
+    ✓ (b) a fully refunded collection (ADR-025) → next() without the provider or the lock
+    ✓ owner's cart with a paid PI → 409
+    ✓ another customer's cart (the workflow answers 404 — ADR-013) → next() without the provider
+    ✓ no cart_id (validation answers 400) → next() without the provider
+    ✓ guardPaidStripeSessionOfCart with an unpaid session → next() without cancelPayment
+    ✓ guardPaidStripeSessionOfJoinCart with an unpaid session → next() without cancelPayment
+    ✓ authorizePaymentSession appears only in the shared function
+    ✓ (a) answers 409 PAYMENT_ALREADY_COMPLETED when authorizePaymentSession returns a payment (PI succeeded / requires_capture)
+    ✓ (a) answers 409 PAYMENT_ALREADY_COMPLETED when authorizePaymentSession returns null (PI processing)
+    ✓ (b) answers 409 without calling the provider when the session already has authorized_at
+    ✓ (b) answers 409 without calling the provider when the session already has a payment
+    ✓ (c) lets Medusa create the new session when the PI is not paid (NOT_ALLOWED)
+    ✓ (a) NOT_ALLOWED but the stored PI status is processing (non-async method) → 409 without another provider call
+    ✓ (d) fails closed on any other error (e.g. Stripe unavailable)
+    ✓ (e) skips the provider for a non-Stripe session (pp_system_default)
+    ✓ (e) skips the provider for a Stripe session without a PaymentIntent id
+    ✓ (e) skips the provider for no session
+    ✓ (f) api guard never imports the Stripe SDK (reads PI status through the payment module only)
+    ✓ (f) shared lib (PAY-N7a) never imports the Stripe SDK (reads PI status through the payment module only)
+    ✓ locks on the cart id of the collection (same key as processPaymentWorkflow)
+    ✓ locks on the payment collection id when the collection has no cart (order payment, ADR-015 appendix)
+    ✓ (1) two unpaid sessions → authorizes both first, cancels both under the lock with (provider_id, { data }), then next() once
+    ✓ (1) PI requires_payment_method → cancelPayment then next()
+    ✓ (1) PI requires_confirmation → cancelPayment then next()
+    ✓ (1) PI requires_action → cancelPayment then next()
+    ✓ (1) first session unpaid + second session paid → 409 without cancelling any session
+    ✓ (1) PI canceled → next() without cancelPayment
+    ✓ (1) PI processing → 409 without cancelPayment
+    ✓ (1) no data.status → fails closed without next() or cancelPayment
+    ✓ (1) an unknown status → fails closed without next() or cancelPayment
+    ✓ (3) provider service with no cancelPayment function → fails closed without next()
+    ✓ (3) provider service with no provider service → fails closed without next()
+    ✓ (5) paymentProviderService_ is referenced only in lib/stripe-session-guard.ts and src/api never imports the Stripe SDK
+      ✓ re-check returns a payment (paid meanwhile) → 409
+      ✓ re-check returns null (pending authorization) → 409
+      ✓ re-check NOT_ALLOWED with stored status processing → 409
+      ✓ re-check NOT_ALLOWED with stored status requires_action → rejects with the cancel error and warns PAYMENT_SESSION_CANCEL_FAILED
+      ✓ re-check NOT_ALLOWED with stored status canceled → rejects with the cancel error and warns PAYMENT_SESSION_CANCEL_FAILED
+      ✓ re-check errors → throws that error
+    ✓ cancel: true + PI unpaid → cancels the PI without resolving or calling the locking module
+    ✓ default (no cancel) → checks only
+    ✓ paid → 409 PAYMENT_ALREADY_COMPLETED without cancelling
+    ✓ calls the provider cancel once and rethrows its error as is (no re-check)
+    ✓ exports the cancellable PI statuses
+Tests:       64 passed, 64 total
+
+## ชุด unit ทั้งหมด + lint + typecheck + build
+pnpm --filter backend test:unit → Test Suites: 161 passed · Tests: 3180 passed
+pnpm lint → 0 errors · pnpm typecheck → ผ่าน · pnpm --filter backend build → ผ่าน
+
+# PAY-N7b — ผล test (spec 06 กฎข้อ 46, AC-557–558, ADR-015 ภาคผนวก 4 + ADR-024) — stack บน PAY-N7a (#1049, 6a8c27e3)
+# Medusa 2.23.1 · jest backend · integration รันทีละไฟล์ (--listTests = 1 ไฟล์) · Stripe SDK mock (ไม่ใช้ key จริง)
+
+## AC-557 integration red บน base (test ใหม่ + โค้ดของ PAY-N7a — check step ยังไม่ยกเลิก)
+## group-buy-payment-check.spec.ts -t "PAY-N7b"
+      ✕ (1) unpaid (requires_action) → PI cancelled before the order is cancelled, then expired as before (cancel twice)
+      ✕ (2) paid while cancelling (cancel rejects succeeded) → re-check finds the payment: captured, membership paid, order placed, no expired email
+      ✓ (3) processing → retry as before; cancel not called
+      ✕ (4) provider error while cancelling (PI still open) → retry under the cap; past 15 minutes → give up as before
+Tests:       3 failed, 7 skipped, 1 passed, 11 total
+# สาเหตุที่ล้ม (ตรงตามที่ spec ระบุ):
+#  (1) cancel ครั้งแรกเกิดหลังยกเลิก order (ณ cancel ครั้งแรก: order canceled, membership cancelled) — เป็น deletePayment ครั้งเดียว
+#  (2) membership cancelled — คาด paid
+#  (4) membership cancelled — คาด awaiting_payment (retry)
+#  (3) processing → retry ผ่านอยู่แล้วบน base (regression ของพฤติกรรมเดิม)
+
+## AC-558 unit red บน base (membership-payment.unit.spec.ts)
+#  5 failed / 5 passed / 10 total — ล้ม: unpaid+PI เปิด (cancel 0 ครั้ง), สถานะไม่รู้จัก (unpaid แทน retry), ยกเลิกล้ม×3 (cancel 0 ครั้ง / unpaid)
+#  ผ่านอยู่แล้ว: decision ไม่ใช่ unpaid → ไม่เรียกตัวยกเลิก, unpaid+canceled → ไม่เรียก (พฤติกรรมเดิมที่ต้องคง)
+
+## AC-557 green — group-buy-payment-check.spec.ts ทั้งไฟล์
+    ✓ (a) PI succeeded at the provider but no webhook yet → job captures, membership paid, order placed; late webhook is a no-op
+    ✓ (a2) payment found but convert fails → re-picked within 15 minutes without the provider; not re-captured past 15 minutes
+    ✓ (b) PI requires_action (NOT_ALLOWED = unpaid) → session deleted, membership cancelled; no session → provider not called
+    ✓ (c) provider down / pending_authorization / PI processing → retry: not cancelled, session kept, one warn per run
+    ✓ (c) still unverifiable 16 minutes past the deadline → give up: cancel + error log + one ops email; another member paid in the same run
+    ✓ (d) give-up runs twice (expire failed in the first run) → exactly one ops email in the notification module
+    ✓ give-up alert email fails at the notification provider once → next give-up sends exactly one success email, a third sends nothing
+      ✓ (1) unpaid (requires_action) → PI cancelled before the order is cancelled, then expired as before (cancel twice)
+      ✓ (2) paid while cancelling (cancel rejects succeeded) → re-check finds the payment: captured, membership paid, order placed, no expired email
+      ✓ (3) processing → retry as before; cancel not called
+      ✓ (4) provider error while cancelling (PI still open) → retry under the cap; past 15 minutes → give up as before
+Tests:       11 passed, 11 total
+
+## AC-557 (5) regression — group-buy-payment-closed.spec.ts ทั้งไฟล์
+    ✓ (a) awaiting_payment past pay_deadline_at (job not run yet) → 400 GB_PAYMENT_CLOSED, provider not called
+    ✓ (b) membership cancelled → 400 GB_PAYMENT_CLOSED, provider not called
+    ✓ (c) awaiting_payment before the deadline → 200 with a Stripe session (regression spec 06 AC-18)
+    ✓ (d) collection of a normal cart → unchanged behaviour (200)
+    ✓ (e) payment-deadline job deletes the pending session through the provider; membership cancelled, collection canceled
+    ✓ (f) provider deletePayment throws → membership/order still cancelled, one warn GROUP_BUY_SESSION_CANCEL_FAILED
+    ✓ (f2) two pending sessions, provider fails on one → the other stays deleted (not recreated), one warn for the failed id
+    ✓ (g) accepted race: webhook payment_intent.succeeded for the deleted session → PAYMENT_WEBHOOK_SESSION_NOT_FOUND + one ops email, no payment/refund
+Tests:       8 passed, 8 total
+# ค่าที่คาดที่ต้องเปลี่ยน (ผลบังคับของกฎ 46a/AC-557 (1) — spec (5) เขียนว่า "ไม่แก้ค่าที่คาด" ซึ่งเป็นไปไม่ได้ ระบุใน PR):
+#  payment-check (b) และ payment-closed (e): cancel 1 → 2 ครั้ง (check step + deletePayment ตาม AC-557 (1))
+#  payment-closed (f)/(f2): mock ให้ cancel ครั้งแรก (check step) สำเร็จ แล้วล้มเฉพาะ deletePayment — ค่าที่คาดไม่เปลี่ยน
+#   (ถ้าล้มตั้งแต่ครั้งแรก = retry ตามกฎ 46b membership ไม่ถูกยกเลิก — เจตนาของ test คือ best-effort ของ deleteMemberPaymentSessionsStep)
+#  ผลก่อนปรับ (โค้ดใหม่ + test เดิม): payment-check (b) cancel 2 ≠ 1; payment-closed (e) cancel 2 ≠ 1, (f)/(f2) membership awaiting_payment ≠ cancelled — 3 failed / 5 passed
+
+## regression group-buy อื่นที่เรียก job หมดเวลา (ไม่แก้)
+## group-buy-payment.spec.ts
+Tests:       16 passed, 16 total
+## group-buy-outcome.spec.ts
+Tests:       11 passed, 11 total
+
+## AC-558 unit green + ทั้งชุด
+## membership-payment.unit.spec.ts: 10 passed
+## pnpm --filter backend test:unit
+Test Suites: 161 passed, 161 total
+Tests:       3187 passed, 3187 total
+
+## pnpm lint && pnpm typecheck → exit 0 (storefront lint 0 errors, 25 warnings เดิม) · pnpm --filter backend build → สำเร็จ
