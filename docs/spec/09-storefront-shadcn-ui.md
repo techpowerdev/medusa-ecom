@@ -2270,12 +2270,12 @@ none
      comment/ชื่อ test 5 จุดในสาเหตุ SFUI-N15 เขียนเป็นอดีต/ชี้ component ปัจจุบัน (เช่น "label ของช่องกรอก (`Field` + `Input` ของ shadcn)") — ไม่เปลี่ยน assert/พฤติกรรมของ test
 
 ### Acceptance criteria (r69 — spec 09)
-- AC-547 (SFUI-N13, กฎ 127) unit Vitest ต่อใน `src/components/button.test.tsx` (render wrapper ของจริง; DOM ของ test ไม่ทำ focus fixup เอง → จำลองด้วย `button.blur()` ระหว่าง busy):
+- ☑ AC-547 (SFUI-N13, กฎ 127) unit Vitest ต่อใน `src/components/button.test.tsx` (render wrapper ของจริง; DOM ของ test ไม่ทำ focus fixup เอง → จำลองด้วย `button.blur()` ระหว่าง busy):
   (1) ปุ่มถือ focus → `busy` true → blur → `busy` false → `document.activeElement` = ปุ่ม (**ล้มบน develop**); แบบเดียวกันกับ `isLoading` และกับ `SubmitButton` ที่ `isLoading` จากภายนอก;
   ระหว่าง busy focus ไป `<input>` อื่น → จบแล้ว focus ยังอยู่ที่ input; ปุ่มไม่ได้ถือ focus ตอนเริ่ม → จบแล้ว `activeElement` ไม่เปลี่ยน; จบ busy แต่ผู้เรียกส่ง `disabled` → ไม่ focus;
   unmount ระหว่าง busy → ไม่ throw; function ref + object ref ของผู้เรียกได้ `HTMLButtonElement`; mutant (ถอดการคืน focus) ทำให้ข้อแรกล้ม
   (2) ระหว่าง busy ปุ่ม `disabled` + `aria-busy="true"` (AC-499 เดิมผ่านโดยไม่แก้); test เดิมของ AC-270/AC-487/AC-499 ในไฟล์นี้ และ AC-500 (1), AC-540 ผ่านโดยไม่แก้
-- AC-548 (SFUI-N13, กฎ 127) e2e (prod build, 375 และ 1280) — action/request ถูกกั้นด้วย route ที่ test ปล่อยเอง:
+- ☑ AC-548 (SFUI-N13, กฎ 127) e2e (prod build, 375 และ 1280) — action/request ถูกกั้นด้วย route ที่ test ปล่อยเอง:
   (1) ต่อใน `e2e/sfui-20-address.spec.ts`: focus `address-delete-button` ด้วยคีย์บอร์ด (`focus()` แล้ว `keyboard.press("Enter")`) โดย route POST server action ตัวแรกตอบ 500 (แบบ AC-541)
   → หลัง `address-delete-error` มองเห็น `document.activeElement` มี `data-testid="address-delete-button"` (**ล้มบน develop** — `body`); ระหว่างรอ (ก่อนปล่อย route) กด Enter และ Space
   อีกครั้ง → จำนวน request POST ที่มี header `next-action` = 1; ทำซ้ำด้วย `click()` ของเมาส์ → focus กลับที่ปุ่มเช่นกัน
@@ -2306,7 +2306,7 @@ regression SFUI-N13: AC-548 (4) — ปุ่มทั้งเว็บผ่�
 ### Tasks (r69 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N13 | ปุ่ม busy ไม่ทำ focus หลุด: คง `disabled` + wrapper คืน focus เมื่อ busy จบ (กฎ 127; Q-R69-1 = ข) | `src/components/button.tsx`, `src/components/button.test.tsx`, `e2e/{sfui-20-address,core-19c-delete-button-error,sfui-n9-search-pending}.spec.ts` | ~30 LOC + ~180 test | AC-547, AC-548 | PR เอกสาร r69 | ✓ (คีย์บอร์ดล้วน 375/1280: ลบที่อยู่ล้ม, ลบแถว /cart ล้ม, ปุ่มค้นหา; screen reader อ่านปุ่มหลังจบ) |
+| SFUI-N13 | ☑ ปุ่ม busy ไม่ทำ focus หลุด: คง `disabled` + wrapper คืน focus เมื่อ busy จบ (กฎ 127; Q-R69-1 = ข) | `src/components/button.tsx`, `src/components/button.test.tsx`, `e2e/{sfui-20-address,core-19c-delete-button-error,sfui-n9-search-pending}.spec.ts` | ~30 LOC + ~180 test | AC-547, AC-548 | PR เอกสาร r69 | ✓ (คีย์บอร์ดล้วน 375/1280: ลบที่อยู่ล้ม, ลบแถว /cart ล้ม, ปุ่มค้นหา; screen reader อ่านปุ่มหลังจบ) |
 | SFUI-N14 | ฟอร์มซื้อกลุ่มมี `data-action-form` + ค่า scroll-margin ตัวเดียว (กฎ 128) | `src/modules/group-buy/components/group-page/group-join.tsx`, `src/styles/globals.css`, `src/modules/account/templates/login-template.tsx`, `src/core-118-login-notice-scroll.test.tsx`, `src/modules/group-buy/components/group-page/group-join.test.tsx` (ต่อ), `e2e/sfui-27-focus-under-header.spec.ts` | ~5 LOC + ~60 test | AC-549 | PR เอกสาร r69 | ✓ (ฟอร์มซื้อกลุ่ม 375: ช่องผิดไม่โดน header บัง) |
 | SFUI-N15 | (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard (กฎ 129) | `e2e/sfui-26-forms.unit.spec.ts`, `src/styles/globals.css` (comment), `e2e/{sfui-5a-common,sfui-11-form-field,sfui-8-floating-label}.spec.ts`, `e2e/sfui-8-floating-label.unit.spec.ts` | ~−15 + ~30 test | AC-551 | PR เอกสาร r69 | — |
 

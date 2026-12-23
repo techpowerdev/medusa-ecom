@@ -31,6 +31,8 @@ const WIDTH_TOLERANCE = 1
 // ข้อความของปุ่ม isLoading ทั้งเว็บ (src/components/button.tsx) — ปุ่มค้นหาต้องไม่ใช้
 const LOADING_TEXT = "กำลังดำเนินการ..."
 const SUBMIT_NAME = "ค้นหา"
+// SFUI-N13 (AC-548 (3)): คำที่สองที่มีผลใน seed (ต่างจาก QUERY → URL ใหม่ = navigation ใหม่)
+const SECOND_QUERY = "sweat"
 // SFUI-N12 (AC-546): ข้อความที่พิมพ์ต่อหลังค้นคำใหม่ (ไม่กด Enter — ตรวจว่าพิมพ์ต่อได้ทันที)
 const TYPED_SUFFIX = "-x"
 
@@ -203,6 +205,64 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId("search-drawer-pending")).toHaveCount(0)
       await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${QUERY}$`))
     })
+  })
+}
+
+// SFUI-N13 (spec 09 กฎ 127, AC-548 (3) — Q-R69-1 = ข): กดปุ่ม search-submit เอง (Tab แล้ว Enter / คลิก) → ระหว่าง pending ปุ่ม busy + disabled (เดิม)
+// และ focus หลุดไป body; หน้าใหม่พร้อมแล้ว wrapper คืน focus ให้ search-submit · กดซ้ำระหว่างรอ (Enter + ยิงที่ปุ่มตรง) ไม่ push ซ้ำ
+for (const viewport of VIEWPORTS) {
+  test(`AC-548 (3) ${viewport.width}: Tab ไป search-submit + Enter / คลิก → หลังผลขึ้น focus กลับที่ search-submit`, async ({ page, step }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize(viewport)
+    const input = page.getByTestId("search-query-input")
+    const submit = page.getByTestId("search-submit")
+    const activeTestId = () => page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName)
+
+    await step("เปิด /th/search แล้วรอฟอร์ม hydrate", async () => {
+      await page.goto(`/${CC}/search`)
+      await expectHydrated(input)
+    })
+
+    for (const [how, query] of [
+      ["keyboard", QUERY],
+      ["mouse", SECOND_QUERY],
+    ] as const) {
+      const hold = await holdSearchNavigation(page)
+      await step(`${how}: "${query}" → ปุ่ม busy + disabled, focus หลุดไป body; กดซ้ำไม่ push ซ้ำ`, async () => {
+        await input.fill(query)
+        if (how === "keyboard") {
+          await input.focus()
+          await page.keyboard.press("Tab")
+          await expect(submit).toBeFocused()
+          await page.keyboard.press("Enter")
+        } else {
+          await submit.click()
+        }
+        await expect(submit).toHaveAttribute("aria-busy", "true", { timeout: FEEDBACK_MS })
+        await expect(submit).toBeDisabled()
+        await expect.poll(hold.blocked, { message: "request ไปหน้าค้นหาถูกกั้นอยู่" }).toBeGreaterThan(0)
+        await expect.poll(activeTestId).toBe("BODY")
+        const before = hold.blocked()
+        // คีย์บอร์ดไปที่ body (regression ของพฤติกรรมเดิม) + ยิง click ที่ปุ่มโดยตรง — disabled ต้องกันไว้
+        await page.keyboard.press("Enter")
+        await submit.dispatchEvent("click")
+        await submit.click({ force: true })
+        await page.waitForTimeout(300)
+        expect(before, "request document/RSC ของ /th/search?q= ระหว่างรอ = 1").toBe(1)
+        expect(hold.blocked(), "กดซ้ำระหว่าง pending ไม่ push เพิ่ม").toBe(before)
+      })
+
+      await step(`${how}: ปล่อย request → ผลค้นหาขึ้น และ focus กลับที่ search-submit`, async () => {
+        hold.release()
+        await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${query}$`), { timeout: SEARCH_NAV_TIMEOUT })
+        await expect(page.getByTestId("search-page-title")).toContainText(query, { timeout: SEARCH_NAV_TIMEOUT })
+        await expect(page.getByTestId("search-results").locator("li").first()).toBeVisible()
+        await expect(submit).not.toHaveAttribute("aria-busy")
+        await expect(submit).toBeEnabled()
+        await expect(submit).toBeFocused()
+        expect(await activeTestId()).toBe("search-submit")
+      })
+    }
   })
 }
 

@@ -273,7 +273,7 @@ Depends ทุกตัว = PR เอกสาร r69 · branch `feat/<TASK>-<s
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
-| SFUI-N13 | 09 | ปุ่ม busy ไม่ทำ focus หลุด — คง `disabled` + wrapper คืน focus เมื่อเสร็จ/ล้ม ถ้าถือ focus ตอนเริ่ม (Q-R69-1 = ข) | `components/button.tsx` + e2e 3 ไฟล์ | AC-547–548 | ✓ | ☐ |
+| SFUI-N13 | 09 | ปุ่ม busy ไม่ทำ focus หลุด — คง `disabled` + wrapper คืน focus เมื่อเสร็จ/ล้ม ถ้าถือ focus ตอนเริ่ม (Q-R69-1 = ข) | `components/button.tsx` + e2e 3 ไฟล์ | AC-547–548 | ✓ | ☑ |
 | SFUI-N14 | 09 | ฟอร์มซื้อกลุ่มมี `data-action-form` (ช่องผิดไม่โดน header บัง) + `7rem` เป็น custom property ตัวเดียว | `group-join.tsx`, `globals.css`, `login-template.tsx` | AC-549 | ✓ | ☐ |
 | SFUI-N15 | 09 | (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard | `e2e/sfui-26-forms.unit.spec.ts` + comment 5 จุด | AC-551 | — | ☐ |
 | CORE-N15 | 01 | (test-only) `cartAddress` import ตรง (nit #1029) + `createPromotion` local 3 ไฟล์ → `support/promotion.ts` + guard | `e2e/core-n13-*`, `core-14g`, `core-40`, `pay-28` | AC-550 | — | ☐ |
