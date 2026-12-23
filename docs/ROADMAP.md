@@ -187,7 +187,7 @@ Depends ทุกตัว = PR เอกสาร r67 · branch `feat/<TASK>-<s
 | SFUI-N7 | 09 | guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 | `e2e/sfui-n2-dead-code.unit.spec.ts`, `support/sfui-source.ts` | AC-503 | — | ☑ |
 | OPS-N5 | 07 | (test-only) วัดสาเหตุ Vitest timeout ใต้โหลด → ย้าย import หนักออกจาก `it` (4 ไฟล์) | `src/{ev-7c,pay-32,fs-37,pay-16-payment-step-state}*.test.*` | AC-505 | — | ☑ |
 | PAY-N4 | 06 | (test-only) กฎ 40a ของสถานะรอ order จาก `expire()` ที่ PI ชำระแล้ว + mutant | `src/pay-n2-promptpay-poll-race.test.tsx` | AC-506 | — | ☑ |
-| CORE-N9 | 01 | (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1` + AC-494 (1) ด้วย ESLint API | `src/core-n9-*.test.ts`, `core-108`, `core-n4-*.test.tsx` | AC-507–508 | — | ☐ |
+| CORE-N9 | 01 | (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1` + AC-494 (1) ด้วย ESLint API | `src/core-n9-*.test.ts`, `core-108`, `core-n4-*.test.tsx` | AC-507–508 | — | ☑ |
 | CORE-N10 | 01 | `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px | `cart/components/item` | AC-509 | ✓ | ☐ |
 | CORE-N11 | 01 | ฟอร์ม login ไม่แวบ: ลิงก์ "เข้าสู่ระบบ" ชี้ `/api/session-expired` แบบ `<a>` (Q-R67-1 = ก; e2e red ก่อน) | `e2e/core-n11-*`, `e2e/core-n4-*.spec.ts`, `cart/components/item`, `checkout/components/payment` | AC-510 | ✓ | ☐ (หลัง CORE-N9, N10) |
 | SFUI-N8 | 09 | focus ring ลิงก์ข้อความทั้งเว็บ — ไม่ทำ (Q-R67-2 = ก คงเดิม) | — | ~~AC-504~~ | — | ✕ |
