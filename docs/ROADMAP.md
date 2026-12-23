@@ -189,12 +189,13 @@ Depends ทุกตัว = PR เอกสาร r67 · branch `feat/<TASK>-<s
 | PAY-N4 | 06 | (test-only) กฎ 40a ของสถานะรอ order จาก `expire()` ที่ PI ชำระแล้ว + mutant | `src/pay-n2-promptpay-poll-race.test.tsx` | AC-506 | — | ☐ |
 | CORE-N9 | 01 | (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1` + AC-494 (1) ด้วย ESLint API | `src/core-n9-*.test.ts`, `core-108`, `core-n4-*.test.tsx` | AC-507–508 | — | ☐ |
 | CORE-N10 | 01 | `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px | `cart/components/item` | AC-509 | ✓ | ☐ |
-| CORE-N11 | 01 | ฟอร์ม login ไม่แวบ: ลิงก์ "เข้าสู่ระบบ" ชี้ `/api/session-expired` แบบ `<a>` (Q-R67-1 = ก; e2e red ก่อน) | `e2e/core-n11-*`, `cart/components/item`, `checkout/components/payment` | AC-510 | ✓ | ☐ (หลัง CORE-N9, N10) |
+| CORE-N11 | 01 | ฟอร์ม login ไม่แวบ: ลิงก์ "เข้าสู่ระบบ" ชี้ `/api/session-expired` แบบ `<a>` (Q-R67-1 = ก; e2e red ก่อน) | `e2e/core-n11-*`, `e2e/core-n4-*.spec.ts`, `cart/components/item`, `checkout/components/payment` | AC-510 | ✓ | ☐ (หลัง CORE-N9, N10) |
 | SFUI-N8 | 09 | focus ring ลิงก์ข้อความทั้งเว็บ — ไม่ทำ (Q-R67-2 = ก คงเดิม) | — | ~~AC-504~~ | — | ✕ |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r67 → SFUI-N7 (static ใน `lint-typecheck`) → SFUI-N5 → OPS-N5 → PAY-N4 → CORE-N9 →
   SFUI-N6 (แก้ flaky ก่อน train ตัวที่มี e2e กว้าง) → CORE-N10 → SFUI-N4 (e2e regression กว้างสุด — ปุ่มทั้งเว็บ) → CORE-N11 (หลัง CORE-N9 + CORE-N10 merge — ไฟล์ร่วม) · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)
-- ไฟล์ร่วม: ไม่มีระหว่าง 8 ตัวที่เริ่มได้ (∥ ทั้งหมด) · CORE-N11 × CORE-N10 (`cart/components/item`) และ × CORE-N9 (`core-n4-sign-in-again-link.test.tsx`) → CORE-N11 เริ่มหลังทั้งสอง merge
+- ไฟล์ร่วม: ไม่มีระหว่าง 8 ตัวที่เริ่มได้ (∥ ทั้งหมด) · CORE-N11 × CORE-N10 (`cart/components/item`, `e2e/core-n4-sign-in-again-link.spec.ts`) และ × CORE-N9 (`core-n4-sign-in-again-link.test.tsx`) → CORE-N11 เริ่มหลังทั้งสอง merge ·
+  follow-up หลัง r67: รวม `expectHydrated` 3 สำเนา (`core-n4`, `line-6c`, helper ของ SFUI-N6) ไว้ใน `e2e/support/`
 - closure `refund_email` (CI รัน pay-19): SFUI-N4, SFUI-N7, OPS-N5 (`pay-16-payment-*`), PAY-N4, CORE-N10, CORE-N11 · ไม่อยู่: SFUI-N5, SFUI-N6, CORE-N9
 - × feature: SFUI-N4 → ฝั่ง feature **XP-N40** (ปุ่มสมัคร affiliate ระหว่างอัปโหลดเอกสารได้ `aria-busy` ผ่าน `SubmitButton` → `busy`) หลัง PR sync develop → feature ที่มี SFUI-N4;
   static AC-500 (2) ไม่แดงบน PR sync (spinner ของ `UploadingLabel` ไม่อยู่ใต้ปุ่มใน JSX ของไฟล์ตัวเอง — grep `b51985a2`) · SFUI-N7 export ใหม่ใน `support/sfui-source.ts` — feature ไม่แก้ไฟล์นี้

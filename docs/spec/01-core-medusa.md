@@ -3968,6 +3968,10 @@ none
      (a) ข้อความเดิม `SIGN_IN_AGAIN_MESSAGE` ที่ตำแหน่ง/testid เดิม (`product-error-message`, `payment-method-error-message`) + ใต้ข้อความมีลิงก์ข้อความ `เข้าสู่ระบบ` testid `sign-in-again-link`
      (b) ลิงก์ = `<AccountLink data-testid="sign-in-again-link">เข้าสู่ระบบ</AccountLink>` (ไม่ขยาย props — รับ `data-testid`/`children`/`className` อยู่แล้ว) → `href` = `/<cc>/account?return_to=<path + query ปัจจุบัน>`
          (`/cart` → `return_to=/<cc>/cart`, checkout → `return_to=/<cc>/checkout?step=payment`); ไม่ redirect เอง ไม่ล้าง cookie
+         **(r67 — CORE-N11, Q-R67-1 = ก, owner 2026-12-23 แทนท่อน (b) และ (d)):** ลิงก์ = `<a>` (document navigation ไม่ใช่ `AccountLink`/`LocalizedClientLink`) →
+         `href` = `sessionExpiredRoutePath(<cc>, <query ที่มี return_to = path + query ปัจจุบัน>)` (`/api/session-expired?country_code=<cc>&return_to=…`); การกดลิงก์**ล้าง cookie** —
+         route ตรวจ 401 ซ้ำก่อนแล้วจึง `expireSession` (ล้าง JWT + cookie cart ตาม PAY-37) — ตะกร้ากู้จาก `active_cart_id` (CORE-29) หลัง login; action ที่ได้ 401 เองยังไม่ redirect/ไม่ล้าง cookie
+         (ตามเดิม); ข้อห้ามสร้าง component ใหม่ของ (d) ยกเลิกสำหรับลิงก์นี้ (กฎข้อ 191)
      (c) ตัดสินจาก `error === "unauthorized"` ของ action **ไม่เทียบข้อความ** — helper (`changeLineQuantity`, `paymentSessionError`) เปลี่ยนชนิดค่าที่คืนได้ (เช่น `{ message, signIn }`) แล้วแก้ unit เดิม
          (`src/core-4i-ui-results.test.ts`, `src/core-48-ui-results.test.ts`, `src/pay-30-cart-edit-paid-message.test.ts`) ให้ assert ข้อความเดิม + ธงใหม่; error อื่นไม่มีลิงก์
      (d) **ห้าม**สร้าง component/helper ลิงก์ใหม่หรือประกอบ href เองด้วย `loginPathForReturn` — ใช้ `AccountLink` ที่มี (ผู้ใช้ที่ 4–5); ถ้าพบว่าต้องเปลี่ยน `AccountLink` builder หยุดและรายงานก่อน
@@ -3977,11 +3981,14 @@ none
 - ☑ #986 AC-491 (CORE-N4, กฎข้อ 185) (1) unit Vitest: `changeLineQuantity`/`paymentSessionError` กับ `{ error: "unauthorized" }` → ข้อความ = `SIGN_IN_AGAIN_MESSAGE` และธงลิงก์ = true; `failed`/code อื่น → ธง false
   (**ล้มบน develop** — ไม่มีธง); render component ที่แสดง error (ของจริง — ไม่ mock `AccountLink`; mock `useParams` = `{ countryCode: "th" }`, `usePathname` = `/th/checkout`, `useSearchParams` = `step=payment`) ด้วยผล `unauthorized`
   → `sign-in-again-link` มี `href` = `"/th" + accountHrefFor("/th/checkout", "step=payment")` (ค่าที่คาดสร้างจาก helper จริง) และข้อความ `เข้าสู่ระบบ`; ผล `failed` → ไม่มี `sign-in-again-link`;
-  static: ไม่มีไฟล์ใหม่ใต้ `modules/common/components/` จาก task นี้ และผู้แสดงลิงก์ import `@modules/common/components/account-link`;
+  static: ไม่มีไฟล์ใหม่ใต้ `modules/common/components/` จาก task นี้ และผู้แสดงลิงก์ import `@modules/common/components/account-link`
+  **(r67 — CORE-N11: ค่าที่คาดของ `href` เปลี่ยนเป็น `sessionExpiredRoutePath("th", …return_to)` และ static ท่อน `AccountLink`/ไม่มีไฟล์ใหม่ใช้ไม่ได้แล้ว — กฎข้อ 185 หมายเหตุ r67, กฎข้อ 191)**;
   (2) e2e ใหม่ `e2e/core-n4-sign-in-again-link.spec.ts` (prod build, ลูกค้า login; ทำ 401 แบบ `staleSession` ของ `pay-29-*`/`core-102-*` หรือ route ที่ตอบ 401 เฉพาะ request นั้น):
       (ก) `/th/cart` เปลี่ยนจำนวนแล้วได้ 401 → `product-error-message` = ข้อความเดิม (อักษรไทย) และ `sign-in-again-link` มองเห็น `href` มี `return_to=%2Fth%2Fcart` (**ล้มบน develop**);
       กดลิงก์ → login ด้วยบัญชีเดิม → URL กลับ `/th/cart`; (ข) checkout `step=payment` เลือกวิธีชำระแล้วได้ 401 → `payment-method-error-message` + `sign-in-again-link` (**ล้มบน develop**) →
-      login แล้วกลับ `/th/checkout?step=payment`; (ค) error อื่น (500) → ไม่มี `sign-in-again-link`; (3) regression: `core-102-stale-jwt-401`, `core-14g-action-stale-jwt`, `pay-30-*`, `core-48-*`, `sfui-21e-action-errors` ผ่าน
+      login แล้วกลับ `/th/checkout?step=payment`; (ค) error อื่น (500) → ไม่มี `sign-in-again-link`
+      **(r67 — CORE-N11: `href` ที่คาดเปลี่ยนเป็น `/api/session-expired?country_code=th&return_to=…` (มี `return_to=%2Fth%2Fcart` / `%2Fth%2Fcheckout%3Fstep%3Dpayment` เหมือนเดิม);
+      กดแล้วไปหน้า login พร้อม `notice=session_expired` ในการโหลดครั้งเดียว; login แล้วกลับหน้าเดิมได้ตะกร้าเดิม)**; (3) regression: `core-102-stale-jwt-401`, `core-14g-action-stale-jwt`, `pay-30-*`, `core-48-*`, `sfui-21e-action-errors` ผ่าน
 
 ### Test plan (CORE-N4)
 unit Vitest: AC-491 (1) · e2e prod build + qa: AC-491 (2)–(3) · regression: grep `product-error-message`, `payment-method-error-message` ใน `e2e/`
@@ -4124,7 +4131,10 @@ none
      เริ่มด้วย e2e red บน develop — **ถ้าทำซ้ำไม่ได้** builder หยุดและรายงาน (ปิดโดยไม่มีโค้ดแบบกฎข้อ 184) · ทางแก้ทางเดียว: ลิงก์ทั้งสองจุด (/cart, checkout) ชี้ route ล้าง session ตรง
      `sessionExpiredRoutePath(countryCode, <query ที่มี return_to ของหน้าปัจจุบัน>)` แบบ document navigation (`<a>` ไม่ผ่าน router/prefetch) — route ตรวจ 401 ซ้ำ (ลิงก์ที่ถูกส่งต่อไม่ทำให้ลูกค้าที่
      token ใช้ได้หลุด — กฎ 164b) แล้วลบ cookie (`expireSession`) และ 303 ไปหน้า login + notice + `return_to` เดิมในการโหลดครั้งเดียว; token ใช้ได้ → `/account?return_to=…` ตามเดิม;
-     ตะกร้ายังอยู่: cookie cart ถูกล้างตาม PAY-37 แต่ login แล้วกู้ cart เดิมจาก `active_cart_id` (CORE-29) และกลับ `return_to`; ข้อความ/testid/ความสูง/ระยะของลิงก์เดิม (กฎ 187a, 190)
+     ตะกร้ายังอยู่: cookie cart ถูกล้างตาม PAY-37 แต่ login แล้วกู้ cart เดิมจาก `active_cart_id` (CORE-29) และกลับ `return_to`; ข้อความ/testid/ความสูง/ระยะของลิงก์เดิม (กฎ 187a, 190) ·
+     `return_to` ของหน้าปัจจุบันอ่านด้วย `usePathname` + `useSearchParams` ภายใน `Suspense` แบบ `AccountLink` (fallback = ลิงก์ไม่มี `return_to` — `sessionExpiredRoutePath(cc)`) ·
+     builder ทำ component ลิงก์ร่วมได้ (ผู้ใช้จริง 2 ที่: /cart และ checkout — CLAUDE.md ข้อ 3) วางที่ `src/modules/common/components/session-expired-link/index.tsx` (ข้าง `account-link/`) — ไม่แก้ `account-link`
+     (ผู้ใช้อื่นยังใช้) และไม่แก้ `src/components/ui/*`
 
 ### Acceptance criteria (r67 — spec 01)
 - AC-507 (CORE-N9, กฎข้อ 189a) (1) unit ใหม่ `src/core-n9-orders-page-redirect.test.ts` (render page ของจริงแบบ `core-120`; mock `listOrders`, `listGroupBuyMemberships`, `redirect`):
@@ -4140,7 +4150,8 @@ none
   มี `return_to` ของหน้าปัจจุบัน (`/th/cart`, `/th/checkout?step=payment`) (**ล้มบน develop** — href เป็น `/th/account?return_to=…`); (1) e2e ใหม่ `e2e/core-n11-sign-in-again-no-flash.spec.ts` (prod build, 375 และ 1280): /th/cart ได้ 401 แบบ CORE-N4
   (`staleSession`) → ติดตั้ง `MutationObserver` ใน page (ผ่าน `addInitScript` ให้ติดทุก document) บันทึกเมื่อ DOM มี `[data-testid="sign-in-button"]` พร้อม `location.search` ณ ตอนนั้น →
   กด `sign-in-again-link` → รอ URL มี `notice=session_expired` และ `return_to=%2Fth%2Fcart` → ทุกบันทึกมี `notice=session_expired` (ไม่มีบันทึกที่ไม่มี notice) (**ล้มบน develop** — ถ้าไม่ล้มดูกฎ 191);
-  เหมือนกันที่ checkout `step=payment`; login ต่อแล้วกลับ `/th/cart` ได้ตะกร้าเดิม (AC-491 (2) ยังผ่าน)
+  เหมือนกันที่ checkout `step=payment`; login ต่อแล้วกลับ `/th/cart` ได้ตะกร้าเดิม; (2) AC-491 (2) ผ่านหลังเปลี่ยนค่าที่คาดของ href เป็น `sessionExpiredRoutePath("th", …)`
+  (`e2e/core-n4-sign-in-again-link.spec.ts` — assert href ที่ `:152`, `:184-187` และ comment ของ `signInAgain` `:126-129` ที่อธิบายการแวบ ปรับตามพฤติกรรมใหม่); AC-493 (ความสูง) และ AC-509 (ระยะ) ยังผ่าน
 
 ### Non-functional (r67 — spec 01)
 none
@@ -4154,9 +4165,11 @@ regression: grep `sign-in-again-link`, `orders-pagination`, `vouchers-pagination
 |----|------|------|------|----|---------|------|
 | CORE-N9 | ☐ (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1`/คง query + AC-494 (1) ตรวจด้วย ESLint API (กฎข้อ 189) | ใหม่ `src/core-n9-orders-page-redirect.test.ts`, `e2e/core-108-pagination-chip.spec.ts`, `src/core-n4-sign-in-again-link.test.tsx` (describe eslint) | ~0 + ~120 test | AC-507, AC-508 | PR เอกสาร r67 | — |
 | CORE-N10 | ☐ `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px (กฎข้อ 190) | `src/modules/cart/components/item/index.tsx` (className บรรทัดเดียว `:211`), `e2e/core-n4-sign-in-again-link.spec.ts` | ~1 + ~30 test | AC-509 | PR เอกสาร r67 | ✓ (/cart 375/1280 + focus ด้วย Tab) |
-| CORE-N11 | ☐ (Q-R67-1 = ก) e2e red ก่อน; ทำซ้ำไม่ได้ = ปิด; ได้ → ลิงก์ทั้งสองจุดชี้ `/api/session-expired?…&return_to=` แบบ `<a>` (กฎข้อ 191) | ใหม่ `e2e/core-n11-sign-in-again-no-flash.spec.ts`, `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx`, unit `src/core-n4-sign-in-again-link.test.tsx` (href ใหม่) | ~20 + ~150 test | AC-510 | PR เอกสาร r67, CORE-N9 + CORE-N10 (ไฟล์ร่วม) | ✓ (/cart + checkout ที่ 375/1280 กดลิงก์ขณะ JWT เสีย) |
+| CORE-N11 | ☐ (Q-R67-1 = ก) e2e red ก่อน; ทำซ้ำไม่ได้ = ปิด; ได้ → ลิงก์ทั้งสองจุดชี้ `/api/session-expired?…&return_to=` แบบ `<a>` (กฎข้อ 191) | ใหม่ `e2e/core-n11-sign-in-again-no-flash.spec.ts`, `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx`, unit `src/core-n4-sign-in-again-link.test.tsx` (href ใหม่), `e2e/core-n4-sign-in-again-link.spec.ts` (href ที่คาด `:152`, `:184-187` + comment `signInAgain` `:126-129`), (ถ้าทำ) ใหม่ `src/modules/common/components/session-expired-link/index.tsx` | ~20 + ~150 test | AC-510 | PR เอกสาร r67, CORE-N9 + CORE-N10 (ไฟล์ร่วม) | ✓ (/cart + checkout ที่ 375/1280 กดลิงก์ขณะ JWT เสีย) |
 
-CORE-N9 ∥ CORE-N10 (ไม่มีไฟล์ร่วม) ∥ task r67 ของ spec 06/07/09 · CORE-N11 แตะ `cart/components/item` (ร่วมกับ CORE-N10) และ `core-n4-sign-in-again-link.test.tsx` (ร่วมกับ CORE-N9) → เริ่มหลังทั้งสอง merge ·
+CORE-N9 ∥ CORE-N10 (ไม่มีไฟล์ร่วม) ∥ task r67 ของ spec 06/07/09 · CORE-N11 แตะ `cart/components/item` และ `e2e/core-n4-sign-in-again-link.spec.ts` (ร่วมกับ CORE-N10)
+และ `core-n4-sign-in-again-link.test.tsx` (ร่วมกับ CORE-N9) → เริ่มหลังทั้งสอง merge · follow-up (ยังไม่มี task): `expectHydrated` มีสำเนาใน `core-n4-sign-in-again-link.spec.ts` และ `line-6c`
+(+ helper ใหม่ของ SFUI-N6 ถ้าสาเหตุ (ก)) → รวมเป็นตัวเดียวใน `e2e/support/` หลัง r67 (ไม่ทำใน r67 เพราะชนไฟล์ CORE-N10/N11) ·
 CORE-N10/N11 อยู่ใน closure `refund_email` (`modules/{cart,checkout}/*` — กฎ 33 spec 07) → CI รัน pay-19 · CORE-N9 ไม่อยู่ใน closure ·
 evidence `docs/evidence/r67/<TASK>/` (ผล test `docs/evidence/r67/<TASK>-tests.txt`)
 

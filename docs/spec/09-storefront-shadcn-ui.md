@@ -1964,7 +1964,8 @@ none
 ### Business rules (r67 — spec 09)
 118. (SFUI-N4 — owner 2026-12-23) ปุ่มที่อยู่ในสถานะกำลังโหลด (spinner + disabled) มี `aria-busy="true"` **ทุกปุ่ม**; ปุ่มที่ไม่โหลดไม่มี attribute นี้ (ยกเว้นผู้เรียกส่งเองตาม (e)):
      (a) wrapper `src/components/button.tsx` เป็นที่เดียวที่ตัดสิน: `isLoading` → `aria-busy="true"` + `disabled` (เดิม); prop ใหม่ `busy` (ชื่อ builder ปรับได้) สำหรับปุ่มที่คง children เอง
-         (spinner เป็น icon ของปุ่ม) → `aria-busy="true"` + `disabled` โดยไม่แทน children; ค่า `aria-busy` ที่ผู้เรียกส่งมา OR กับสองค่านี้ (ห้ามถูก `{...props}` ทับเป็น false);
+         (spinner เป็น icon ของปุ่ม) → `aria-busy="true"` + `disabled` โดยไม่แทน children; ค่า `aria-busy` ที่ผู้เรียกส่งมา OR กับสองค่านี้ (ห้ามถูก `{...props}` ทับเป็น false) —
+         `aria-busy` เป็นชนิด Booleanish ของ React: นับว่า busy เฉพาะ `=== true || === "true"` (`"false"` ไม่นับ); ไม่ busy → ส่ง `undefined` (ไม่มี attribute) ไม่ใช่ `false`;
          ไม่แก้ `src/components/ui/button.tsx`/`ui/spinner.tsx`
      (b) ปุ่มที่ render `Spinner` เองใช้ wrapper + `busy`: `DeleteButton` ทั้งแบบไอคอนและแบบมีข้อความ (เปลี่ยน import จาก `@/components/ui/button` เป็น `@/components/button`;
          testid/`aria-label`/หน้าตาเดิม — กฎ 115c) และ `address-delete-button` (ได้ `disabled` ระหว่างลบด้วย — กันกดซ้ำตาม CLAUDE.md; error/พฤติกรรมอื่นเดิม)
@@ -1974,10 +1975,13 @@ none
      (e) `aria-busy` เดิมที่ผู้เรียกส่งเอง คงตามกฎของมัน: `remove-discount-button` (กฎ 94 spec 01 — ไม่มี spinner), `add-product-button`/`mobile-cart-button` ช่วง `flash.loading`
          (กฎ 21/24 spec 03) — ช่วง `isLoading` ของปุ่มเหล่านี้ได้ `aria-busy` จาก (a) ด้วย
 119. (SFUI-N5 — test-only) e2e ห้ามรอ `networkidle` แบบไม่มี timeout บนหน้าที่โหลด Stripe.js (checkout, `account/orders/:id/pay`) — รอ element ของหน้านั้น (testid ที่มีจริง)
-     + `document.fonts.ready` แทน; ไฟล์ e2e ที่ยังรอ `networkidle` แบบไม่มี timeout ต้องอยู่ใน allow-list ของ guard (หน้าที่ไม่มี Stripe) — เพิ่มไฟล์ใหม่ = แก้ allow-list พร้อมเหตุผล
+     + `document.fonts.ready` แทน; ไฟล์ e2e ที่ยังรอ `networkidle` แบบไม่มี timeout ต้องอยู่ใน allow-list ของ guard (หน้าที่ไม่มี Stripe) — เพิ่มไฟล์ใหม่ = แก้ allow-list พร้อมเหตุผล;
+     call ที่ไม่นับ (ไม่ต้องอยู่ใน allow-list) = มี option `timeout` **และ** ต่อด้วย `.catch(...)` (แบบ `sfui-19-button-size.spec.ts:121`) — มี timeout อย่างเดียวยังนับ (หมดเวลาแล้ว throw = flaky เหมือนเดิม)
 120. (SFUI-N6 — test-only ถ้าสาเหตุอยู่ที่ test) AC-79 แก้ตามสาเหตุที่พิสูจน์จาก artifact/การทำซ้ำ — ไม่ใช่เพิ่ม timeout/retry เปล่าๆ: สาเหตุ (ก) hydrate → รอ element hydrate
      (fiber ของ React แบบ `expectHydrated` ของ `core-n4-sign-in-again-link.spec.ts:82-89`) ก่อนคลิก `nav-search-button`; สาเหตุ (ข) → รอ URL ด้วย timeout ที่วัดจากเวลา render จริงของ
-     `/th/search` บน runner (บันทึกค่าที่วัด) หรือแก้ความช้าที่ต้นเหตุ; สาเหตุอื่น → builder รายงานก่อนแก้ · ถ้าสาเหตุเป็นแอป (ไม่ใช่ test) หยุดและรายงาน (ต้องมี AC พฤติกรรม)
+     `/th/search` บน runner (บันทึกค่าที่วัด) หรือแก้ความช้าที่ต้นเหตุ; สาเหตุอื่น → builder รายงานก่อนแก้ · ถ้าสาเหตุเป็นแอป (ไม่ใช่ test) หยุดและรายงาน (ต้องมี AC พฤติกรรม) ·
+     helper hydrate ใหม่ (ถ้าสาเหตุ (ก)) เป็นไฟล์ใหม่ใน `e2e/support/` — **ห้ามย้าย/แก้ `expectHydrated` ของ `core-n4-sign-in-again-link.spec.ts`** (ชนไฟล์ CORE-N10/N11) และไม่แตะ `line-6c`;
+     การรวมสำเนา 3 ชุดเป็นตัวเดียวเป็น follow-up หลัง r67 (spec 01 r67 ท้าย Tasks)
 121. (SFUI-N7) guard ของกฎ 117 ใช้ตัวอ่านไฟล์จาก `e2e/support/sfui-source.ts` (export ตัวรวม source + test เช่น `allSourceAndTestFiles()`) ไม่มี `allTsFiles` ซ้ำในไฟล์ spec;
      comment `cookies.ts` อธิบายผลของ cookie แบบ `"strict"` ให้ตรงโค้ดปัจจุบัน (กลับจาก redirect ข้ามไซต์แล้วไม่เห็น session/cart → ไปหน้าคำสั่งซื้อ/หน้าไม่พบแทนการกลับขั้นที่ค้าง — ไม่ระบุ "404" ตายตัว);
      ค่า `sameSite: "lax"` เดิม
@@ -1998,8 +2002,8 @@ none
 - AC-501 (SFUI-N5, กฎ 119) (1) `e2e/sfui-mobile-390.spec.ts` ไม่มี `networkidle`: แต่ละหน้า `goto(path, { waitUntil: "domcontentloaded" })` แล้วรอ testid ของหน้านั้น `toBeVisible()`
   (builder เลือก testid ที่มีจริง เช่น checkout `submit-address-button`) + `document.fonts.ready` ก่อนวัด `scrollWidth`; เกณฑ์ AC-17 เดิม; รันในเครื่องบน prod build ที่ตั้ง
   `NEXT_PUBLIC_STRIPE_KEY` แบบ CI ด้วย `--repeat-each=5` ผ่าน (ผลใน `docs/evidence/r67/SFUI-N5-tests.txt`); (2) static ใหม่ `e2e/sfui-n5-networkidle.unit.spec.ts` (AST):
-  รายชื่อไฟล์ `e2e/**/*.spec.ts` ที่เรียก `waitForLoadState("networkidle")` โดยไม่มี option `timeout` = allow-list ที่เขียนไว้ (10 ไฟล์ข้างบน — ไม่มี `sfui-mobile-390`) + self-check fixture
-  (มี timeout ไม่ถูกนับ, ไม่มี timeout ถูกนับ) (**ล้มบน develop** — มี `sfui-mobile-390`)
+  รายชื่อไฟล์ `e2e/**/*.spec.ts` ที่เรียก `waitForLoadState("networkidle")` แบบที่นับตามกฎ 119 (ไม่มี timeout หรือมี timeout แต่ไม่มี `.catch`) = allow-list ที่เขียนไว้
+  (10 ไฟล์ข้างบน — ไม่มี `sfui-mobile-390`) + self-check fixture (timeout + `.catch` ไม่ถูกนับ; ไม่มี timeout ถูกนับ; timeout อย่างเดียวถูกนับ) (**ล้มบน develop** — มี `sfui-mobile-390`)
 - AC-502 (SFUI-N6, กฎ 120) (1) `docs/evidence/r67/SFUI-N6-tests.txt` ระบุบรรทัดที่ล้มและสาเหตุ — จาก HTML report ของ artifact `e2e-evidence-<i>` ของ run 51185457794 (ถ้ายังไม่หมดอายุ 14 วัน)
   หรือจากการทำซ้ำในเครื่อง (prod build, `--repeat-each=50`, ใส่โหลด CPU เช่นรัน shard อื่นพร้อมกัน) — red ก่อนแก้ถ้าทำซ้ำได้; (2) หลังแก้ `e2e/sfui-25a-manual-findings.spec.ts` ด้วยเงื่อนไขเดียวกัน
   `--repeat-each=50` ล้ม 0; (3) ถ้าสาเหตุ (ก): helper รอ hydrate ใหม่ใน `e2e/support/` ใช้กับทุกจุดที่คลิก `nav-search-button` ทันทีหลัง `goto` (grep: `core-15b`, `core-19a`, `core-70`, `core-75`,
