@@ -2341,6 +2341,40 @@ N-3 404 ของ RSC prefetch `/th/products/*` ใน console ที่ 1280 �
   (ก) **[แนะนำ]** ยังไม่ทำรอบนี้ (คงใน backlog) — ต้องเลือกปลายทางต่อหน้า (การ์ดถัดไป/หัวข้อ/ปุ่มเพิ่มที่อยู่) และ screen reader ได้ยินผลจากการ์ดที่หายอยู่แล้ว ·
   (ข) ทำ task เพิ่ม: focus ไปปุ่มลบของการ์ด/แถวถัดไป (ไม่มีแล้ว → หัวข้อของส่วนนั้น) ทั้งสมุดที่อยู่ `/cart` และ cart dropdown
 
+## Follow-up r71 — test AC-549 ที่ตรวจสิ่งที่มองเห็น (2026-12-24 — owner "เริ่มเลย")
+Status: accepted (owner 2026-12-24 ผ่าน session หลัก) · ตรวจบน develop `26d6d296` · ต่อจากกฎ 129 · AC-559 (AC-560–561 = spec 01, AC-562–563 = spec 06; 520–531 = feature)
+ที่มา: follow-up ท้าย Tasks r69 ข้อ (5) (review #1042) — ผลคัดข้ออื่นของ r69 อยู่ใน ROADMAP "follow-up หลัง r69" (ผลต่อข้อ) และหัวข้อ "follow-up r71" bullet "✕ ปิดไม่ตั้ง task"
+Out of scope: เปลี่ยนโค้ดแอป (test-only)
+
+### สาเหตุ (ตรวจบน `26d6d296`)
+`e2e/sfui-27-focus-under-header.spec.ts:134-143` (AC-549 (1)) ตรวจกรอบของ `label` ซึ่งเป็น sr-only (กฎ 107b — comment `:97`) จึงแทบไม่บอกอะไรเรื่อง "ผู้ใช้เห็นช่อง";
+test AC-549 (3) (`:149-156`) ไม่ห่อ `step` → ไม่มีชื่อ step/ภาพใน HTML report แบบ test อื่นของไฟล์
+
+### What Medusa already gives us / Data model / Workflows / API routes
+none (test-only)
+
+### Business rules (r71 — spec 09)
+130. (SFUI-N16 — test-only) (a) AC-549 (1) ตรวจสิ่งที่มองเห็นแทน label sr-only: ช่องที่ focus และข้อความ error ของช่องนั้น (`group-selection-quantity-error`) มี `getBoundingClientRect().top` ≥ ขอบล่างของ header;
+     ตัด `labelBelowHeader` (comment `:97` แก้ตาม); (b) ห่อ AC-549 (3) ด้วย fixture `step` (title ไม่มี body/ข้อมูลลูกค้า — กฎ 30d4 spec 07); assert/ค่าที่คาดอื่นเดิม
+
+### Acceptance criteria (r71 — spec 09)
+- ☐ AC-559 (SFUI-N16, กฎ 130) `e2e/sfui-27-focus-under-header.spec.ts`: (1) AC-549 (1) poll ได้ `{ inputBelowHeader: true, errorBelowHeader: true }` — `group-selection-quantity-error` render ใต้ช่อง
+  (`group-join.tsx:344,357`) จึงแทบตามช่องเสมอ (review #1054): **หลักฐานหลักคือ mutant ในเครื่อง** (ไม่ commit): ลบ `data-action-form` (`group-join.tsx:240`) → test ล้ม
+  (ถ้าไม่ล้มเพราะ browser เลื่อนให้เอง บันทึกผลแบบ AC-549 (1) เดิม — ผล mutant ทั้งสองทางต้องอยู่ใน evidence); (2) AC-549 (3) อยู่ใน `step` อย่างน้อย 1 ตัว และ assert เดิม; (3) test อื่นในไฟล์ผ่านโดยไม่แก้ — ผลใน `docs/evidence/r71/SFUI-N16-tests.txt`
+
+### Test plan (r71 — spec 09)
+e2e prod build (375): AC-559
+
+### Tasks (r71 — spec 09)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| SFUI-N16 | ☐ (test-only) AC-549 (1) ตรวจช่อง + ข้อความ error ใต้ header แทน label sr-only + ห่อ AC-549 (3) ด้วย `step` (กฎ 130) | `e2e/sfui-27-focus-under-header.spec.ts` | ~0 + ~10 test | AC-559 | PR เอกสาร r71 | — |
+
+∥ ทุก task r71 · ไม่อยู่ใน closure `refund_email` · × feature: ไม่แตะ
+
+### Open questions (r71 — spec 09)
+none
+
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),
   D4 = ก, D5 = ก; ความสูงช่อง 36px ตาม default ของ shadcn; เพิ่มกติกาการจัดวาง (กฎ 37, AC-37) — breakpoint ตาม class มาตรฐานของ Tailwind: คู่ช่องตั้งแต่ `md:` (owner 2026-11-27)
