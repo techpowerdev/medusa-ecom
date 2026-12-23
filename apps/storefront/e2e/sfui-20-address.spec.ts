@@ -1,5 +1,6 @@
 import { Locator, Page } from "@playwright/test"
 
+import { ADDRESS_DELETE_FAILED_MESSAGE } from "../src/lib/util/error-message"
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
@@ -463,6 +464,60 @@ test("AC-500 (3): address-delete-button ระหว่างลบ aria-busy=tr
     await expect(buttons.first()).toBeEnabled()
   })
 })
+
+// SFUI-N10 (spec 09 กฎ 124, AC-541 — qa #1015 D1): server action ของการลบล้ม (route ตอบ 500 แบบ core-19c) → ปุ่มไม่ค้าง busy,
+// มีข้อความใต้ปุ่ม และการ์ดเท่าเดิม; ปล่อย route แล้วกดอีกครั้ง → ข้อความหาย การ์ดลด 1 (หาด้วย data-testid เท่านั้น)
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 1280, height: 800 },
+] as const) {
+  test(`AC-541 (${viewport.width}px): ลบที่อยู่ล้ม → address-delete-error + ปุ่มกดได้; กดใหม่สำเร็จ การ์ดลด 1`, async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+  }) => {
+    await page.setViewportSize(viewport)
+    const pk = await publishableKey(request, await adminHeaders(request))
+    const customer = await createCustomer(request, pk)
+    await addAddresses(request, pk, customer, [SAVED_TH, { ...SAVED_TH, address_1: "77 ถนนพหลโยธิน" }])
+    await signInAs(context, baseURL!, customer)
+    await page.goto(`/${CC}/account/addresses`)
+    const cards = page.getByTestId("address-container")
+    await expect(cards).toHaveCount(2)
+    const button = page.getByTestId("address-delete-button").first()
+    const error = page.getByTestId("address-delete-error")
+
+    let failed = 0
+    await page.route("**/*", async (route) => {
+      if (failed === 0 && isServerAction(route.request())) {
+        failed++
+        return route.fulfill({ status: 500, contentType: "text/plain", body: "Internal Server Error" })
+      }
+      return route.fallback()
+    })
+
+    await step("server action ตอบ 500: ข้อความใต้ปุ่ม, ปุ่มไม่มี aria-busy และกดได้, การ์ดเท่าเดิม", async () => {
+      await button.click()
+      await expect.poll(() => failed).toBe(1)
+      await expect(button).not.toHaveAttribute("aria-busy", /.*/, { timeout: 5000 })
+      await expect(button).toBeEnabled()
+      await expect(error).toBeVisible()
+      await expect(error).toHaveText(ADDRESS_DELETE_FAILED_MESSAGE)
+      await expect(error).toHaveAttribute("role", "alert")
+      await expect(cards).toHaveCount(2)
+    })
+
+    await step("ปล่อย route แล้วกดอีกครั้ง: ข้อความหาย และการ์ดลด 1", async () => {
+      await page.unrouteAll({ behavior: "wait" })
+      await button.click()
+      await expect(cards).toHaveCount(1, { timeout: 15_000 })
+      await expect(error).toHaveCount(0)
+      await expect(page.locator('[data-testid="address-delete-button"][aria-busy]')).toHaveCount(0)
+    })
+  })
+}
 
 // SFUI-20c (spec 09 กฎ 71–72, AC-64 — owner: ซ่อนบรรทัดประเทศ): สรุปที่อยู่ทุกจุดไม่มีประเทศ และเมนูข้างไม่มีตัวเลือก region (seed มีไทยประเทศเดียว)
 const COUNTRY_WORD = /(^|[^A-Za-z])TH([^A-Za-z]|$)|Thailand|ประเทศไทย/

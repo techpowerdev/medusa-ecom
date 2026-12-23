@@ -111,8 +111,8 @@ test("AC-51: ที่อยู่เดิมไม่มี address_2/จั�
   const pk = await publishableKey(request, await adminHeaders(request))
   const customer = await createCustomer(request, pk)
   await signInAs(context, baseURL!, customer)
-  // cartReadyForPayment ตั้งที่อยู่แบบเดิม (ไม่มี address_2/province)
-  const cartId = await cartReadyForPayment(request, pk, customer)
+  // ที่อยู่แบบเดิม (ไม่มี address_2/province) — option legacy ของ cartReadyForPayment (CORE-N13 กฎข้อ 193 spec 01)
+  const cartId = await cartReadyForPayment(request, pk, customer, { legacyAddress: true })
   await context.addCookies([{ name: "_medusa_cart_id", value: cartId, url: baseURL! }])
 
   const expectClean = async (box: Locator) => {

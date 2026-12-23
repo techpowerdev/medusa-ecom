@@ -14,6 +14,7 @@ import {
   type Customer,
 } from "./support/medusa"
 import { SIGN_IN_AGAIN_MESSAGE } from "../src/lib/util/error-message"
+import { expectHydrated } from "./support/hydration"
 import { chooseOption } from "./support/select"
 import { isServerAction, waitForServerAction } from "./support/server-action"
 import { staleSession } from "./support/session"
@@ -76,16 +77,6 @@ async function customerOnPage(
   await page.goto(url, { waitUntil: "domcontentloaded" })
   await expectHydrated(page.getByTestId(ready).first())
   return customer
-}
-
-/** element มี fiber ของ React แล้ว (hydrate เสร็จ — แบบ line-6c) — คลิกหลังจากนี้ถึง handler ของ client component */
-async function expectHydrated(element: Locator) {
-  await expect
-    .poll(() => element.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactFiber")), undefined, { timeout: 1_000 }), {
-      message: "element hydrate แล้ว",
-      timeout: 30_000,
-    })
-    .toBe(true)
 }
 
 const abortPrefetch = (route: Route) =>
