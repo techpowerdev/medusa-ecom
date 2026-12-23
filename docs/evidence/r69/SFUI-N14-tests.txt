@@ -1,0 +1,28 @@
+# SFUI-N14 — ผลทดสอบ (spec 09 กฎ 128, AC-549)
+commit ฐาน: origin/develop fc7c36cf; macOS, Node 22; e2e บน prod build (backend `medusa start` :9163 + storefront `next start` :8163,
+Postgres DB ของ task, Redis db 8; ไม่มี Stripe key → test ที่ต้องใช้ Stripe skip ตามเดิม)
+
+## Red — บน commit ฐาน (เพิ่ม test แล้ว ก่อนแก้ src)
+unit Vitest group-join.test.tsx + core-118-login-notice-scroll.test.tsx: 4 failed, 17 passed
+  AC-549 (2) <form> มี data-action-form                                 expected false to be true
+  core-118 (3 แถวของ it.each) class scroll-mt-(--focus-scroll-margin)  expected [ 'scroll-mt-28', … ] to include 'scroll-mt-(--focus-scroll-margin)'
+static (test:e2e:unit) e2e/sfui-n14-scroll-margin.unit.spec.ts: 2 failed
+  ค่า 7rem พบนอกบรรทัดประกาศ (globals.css:130, login-template.tsx:47, core-118 test:73) · พบ scroll-mt-28 ที่ login-template.tsx:68
+e2e (prod build ของ src บน develop, 375×812) e2e/sfui-27-focus-under-header.spec.ts: 1 failed, 3 passed
+  AC-549 (1) ฟอร์มซื้อกลุ่ม: ช่องได้ focus แต่ { inputBelowHeader: false, labelBelowHeader: false } — ช่องจำนวนค้างใต้ header (browser ไม่เลื่อนให้)
+  AC-549 (3) ผ่านบน develop: computed scroll-margin-top ของ email-input (ฟอร์ม login) และ login-session-expired-notice = "112px" ทั้งคู่ (ค่าฐานที่ต้องคง)
+  AC-294 (ก)(ข) ผ่าน
+
+## Green — หลังแก้ src
+unit Vitest (ทั้งชุด pnpm test:unit): Test Files 237 passed, Tests 3329 passed
+static (ทั้งชุด pnpm test:e2e:unit): 416 passed (รวม sfui-n14-scroll-margin 2 ข้อ)
+e2e e2e/sfui-27-focus-under-header.spec.ts: 4 passed (AC-294 (ก)(ข), AC-549 (1), AC-549 (3) = "112px" ทั้งสองที่)
+e2e regression (prod build, workers 3) — spec ที่อ้างหน้ากลุ่ม (/g/, group-join, group-selection) และ notice หน้า login:
+  sfui-27-focus-under-header, core-118-login-notice-under-header, group-buy-join, core-102-stale-jwt-401, core-103-login-return-to,
+  core-30-login-return, core-32-shipping-profile-filter, group-buy-group-page, group-buy-ui-polish, group-buy-not-started,
+  group-buy-home-campaigns, sfui-12c-feature-forms, sfui-19-button-size, sfui-21-heading, sfui-18-thai-address, sfui-16-select,
+  sfui-25a-manual-findings, sfui-21e-action-errors, sfui-26l-group-join-layout (375+1280), sfui-9e-font, sfui-5e-features,
+  sfui-8-floating-label, core-76-place-order-outcome, core-95-payment-received-notice, core-n4-sign-in-again-link,
+  pay-12-cart-error-notice, pay-29-place-order-session-expired, pay-29-promptpay-session-expired, pay-37-session-expired-cart-cookie
+  → 115 passed, 4 skipped (ต้องใช้ Stripe: pay-29 (a), core-95 AC-231, sfui-19 AC-57 ×2 — รอ CI)
+pnpm lint: 0 errors · pnpm typecheck: ผ่าน

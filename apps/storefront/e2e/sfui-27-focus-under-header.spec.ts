@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test"
 
 import { expect, test } from "./support/fixtures"
+import { addAddresses, teamGroup } from "./support/group-buy"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey, signInAs } from "./support/medusa"
 
 // SFUI-27 (spec 09 กฎ 111, AC-294): ที่ 375×812 ช่องที่ผิดอยู่ใต้ header sticky (สูง 64px) → submit ไม่ผ่าน → RHF focus ช่องนั้น
@@ -86,5 +87,71 @@ test("AC-294 (ข): สมัครสมาชิก — ชื่อว่า�
   await step("submit → ช่องชื่อได้ focus และ label อยู่ใต้ header", async () => {
     await submitAndExpectLabelVisible(page, form, "first-name-input")
     await evidence("02-register-name-label-visible")
+  })
+})
+
+test.describe("SFUI-N14", () => {
+  test.use({ evidenceTarget: { feature: "r69", taskId: "SFUI-N14" } })
+
+  // SFUI-N14 (spec 09 กฎ 128, AC-549 (1)): ฟอร์มซื้อกลุ่ม (useForm ตรง — ไม่ผ่าน useActionForm) อยู่ใต้ selector ของกฎ 111 ด้วย `data-action-form`
+  // ช่องจำนวนต่อแถวว่าง → submit ไม่ผ่าน → RHF focus ช่องนั้น; label ของช่องเป็น sr-only (กฎ 107b) จึงตรวจกรอบของ label ไม่ตรวจ elementFromPoint
+  test("AC-549 (1): ฟอร์มซื้อกลุ่ม — ช่องจำนวนว่างใต้ header → focus แล้วช่องและ label ไม่โดน header บัง", async ({
+    page,
+    request,
+    baseURL,
+    step,
+    evidence,
+  }) => {
+    test.setTimeout(120_000)
+    const ctx = await teamGroup(request, 3)
+    const customer = await createCustomer(request, ctx.pk)
+    await addAddresses(request, ctx.pk, customer, [
+      { first_name: "สมชาย", last_name: "ใจดี", address_1: "1 ถนนสุขุมวิท", city: "กรุงเทพ", postal_code: "10110", phone: "0811111111" },
+    ])
+    await signInAs(page.context(), baseURL!, customer)
+    const join = page.getByTestId("group-join")
+    const input = join.getByTestId("group-selection-quantity")
+
+    await step("เพิ่มไซซ์ S ลงรายการ ลบจำนวนให้ว่าง แล้วเลื่อนให้ช่องอยู่ใต้ header", async () => {
+      await page.goto(`/${CC}/g/${ctx.token}`)
+      await join.getByTestId("group-options").getByTestId("option-button").filter({ hasText: /^S$/ }).click()
+      await join.getByTestId("group-add-variant").click()
+      await expect(input).toHaveCount(1)
+      await input.fill("")
+      await scrollInputUnderHeader(page, input)
+    })
+
+    await step("submit → ช่องจำนวนได้ focus และช่อง + label อยู่ใต้ header", async () => {
+      await input.evaluate((el) => (el as HTMLInputElement).form!.requestSubmit())
+      await expect(join.getByTestId("group-selection-quantity-error")).toBeVisible()
+      await expect(input).toBeFocused()
+      const header = page.locator("header").first()
+      await expect
+        .poll(
+          async () => {
+            const headerBottom = await header.evaluate((el) => el.getBoundingClientRect().bottom)
+            return input.evaluate((el, bottom) => {
+              const label = (el as HTMLInputElement).labels?.[0]
+              return {
+                inputBelowHeader: el.getBoundingClientRect().top >= bottom,
+                labelBelowHeader: !!label && label.getBoundingClientRect().top >= bottom,
+              }
+            }, headerBottom)
+          },
+          { message: "group-selection-quantity และ label อยู่ใต้ header" }
+        )
+        .toEqual({ inputBelowHeader: true, labelBelowHeader: true })
+      await evidence("03-group-join-quantity-visible")
+    })
+  })
+
+  // SFUI-N14 (AC-549 (3)): ระยะของกฎ 111 และ notice หน้า login (CORE-118) มาจาก custom property เดียว — computed เท่าเดิม 7rem = 112px
+  test("AC-549 (3): scroll-margin-top ของช่องในฟอร์ม login และ notice session_expired = 112px", async ({ page }) => {
+    await page.goto(`/${CC}/account?notice=session_expired`)
+    const scrollMargin = (testId: string) =>
+      page.getByTestId(testId).evaluate((el) => getComputedStyle(el).scrollMarginTop)
+    await expect(page.getByTestId("login-page")).toBeVisible()
+    expect(await scrollMargin("email-input"), "ช่องอีเมลในฟอร์ม useActionForm").toBe("112px")
+    expect(await scrollMargin("login-session-expired-notice"), "notice session_expired").toBe("112px")
   })
 })
