@@ -2028,34 +2028,34 @@ none
          ใน allow-list เดิมและมี `<Input type="search">` ตัวเดียว; ถ้า guard ล้มเพราะรูปแบบไฟล์เปลี่ยน builder หยุดและรายงาน (ไม่ขยาย allow-list เอง)
 
 ### Acceptance criteria (r67 — spec 09)
-- ☑ AC-499 (SFUI-N4, กฎ 118a) unit Vitest `src/components/button.test.tsx` (render wrapper ของจริง): `isLoading` → ปุ่ม `aria-busy="true"` + `disabled` (**ล้มบน develop**);
+- ☑ #1015 AC-499 (SFUI-N4, กฎ 118a) unit Vitest `src/components/button.test.tsx` (render wrapper ของจริง): `isLoading` → ปุ่ม `aria-busy="true"` + `disabled` (**ล้มบน develop**);
   ไม่ส่งอะไร → `hasAttribute("aria-busy")` = false; `busy` → `aria-busy="true"` + `disabled` + children เดิม (ข้อความ/ไอคอนที่ส่งมายังอยู่ ไม่มี "กำลังดำเนินการ...") (**ล้มบน develop**);
   `aria-busy={true}` ที่ผู้เรียกส่ง + `isLoading` false → `"true"`; `aria-busy={false}` + `isLoading` → `"true"`; test เดิมของ AC-270/AC-487 ในไฟล์นี้ผ่าน
-- ☑ AC-500 (SFUI-N4, กฎ 118b–e) (1) unit `src/sfui-n1-delete-button-label.test.tsx` (render `DeleteButton` ของจริง, action ค้าง): ทั้งแบบไอคอนและแบบมีข้อความ ระหว่างลบ ปุ่ม `aria-busy="true"` + disabled,
+- ☑ #1015 AC-500 (SFUI-N4, กฎ 118b–e) (1) unit `src/sfui-n1-delete-button-label.test.tsx` (render `DeleteButton` ของจริง, action ค้าง): ทั้งแบบไอคอนและแบบมีข้อความ ระหว่างลบ ปุ่ม `aria-busy="true"` + disabled,
   `aria-label` เดิม (**ล้มบน develop**); action คืน error แล้ว → ไม่มี `aria-busy` และกดได้; (2) static ต่อใน `e2e/sfui-26-forms.unit.spec.ts`: ทุก `<Spinner` ใต้ปุ่มใน JSX ของ
   `src/**/*.tsx` (ไม่ใช่ `ui/`/test และไม่ใช่ตัว wrapper `src/components/button.tsx` ซึ่ง render `<Spinner` ใต้ `ShadcnButton` เอง) อยู่ใต้ element ชื่อ `Button` ที่ import จาก `@/components/button` และมี attribute `busy` หรือ `isLoading` + self-check fixture
   (`<Button>` ไม่มี `busy` ถูกจับ, import จาก `@/components/ui/button` ถูกจับ, มี `busy` ผ่าน) (**ล้มบน develop** ที่ `edit-address-modal.tsx:217-219`);
   (3) e2e ต่อใน `e2e/core-19c-delete-button-error.spec.ts` (ปุ่มลบใน `/cart` และ cart dropdown — route ของการลบหน่วง) และ `e2e/sfui-20-address.spec.ts` (`address-delete-button`):
   ระหว่างลบ `toHaveAttribute("aria-busy", "true")` + `toBeDisabled()`, จบแล้วไม่มี `aria-busy` (**ล้มบน develop**); (4) regression: `core-77-cart-label-error` (AC-176 — `nav-cart-link` ไม่มี `aria-busy`
   เมื่ออ่านล้ม), `core-72-cart-count-no-flash`, `flash-sale-fs16`, `flash-sale-fs19`, `fs-33-pdp-regular-price`, unit `core-28-promotion-error`, `fs-19-mobile-actions`, `core-77-cart-label-error` ผ่าน
-- AC-501 (SFUI-N5, กฎ 119) ☑ (1) `e2e/sfui-mobile-390.spec.ts` ไม่มี `networkidle`: แต่ละหน้า `goto(path, { waitUntil: "domcontentloaded" })` แล้วรอ testid ของหน้านั้น `toBeVisible()`
+- AC-501 (SFUI-N5, กฎ 119) ☑ #1012 (1) `e2e/sfui-mobile-390.spec.ts` ไม่มี `networkidle`: แต่ละหน้า `goto(path, { waitUntil: "domcontentloaded" })` แล้วรอ testid ของหน้านั้น `toBeVisible()`
   (builder เลือก testid ที่มีจริง เช่น checkout `submit-address-button`) + `document.fonts.ready` ก่อนวัด `scrollWidth`; เกณฑ์ AC-17 เดิม; รันในเครื่องบน prod build ที่ตั้ง
   `NEXT_PUBLIC_STRIPE_KEY` แบบ CI ด้วย `--repeat-each=5` ผ่าน (ผลใน `docs/evidence/r67/SFUI-N5-tests.txt`); (2) static ใหม่ `e2e/sfui-n5-networkidle.unit.spec.ts` (AST):
   รายชื่อไฟล์ `e2e/**/*.spec.ts` ที่เรียก `waitForLoadState("networkidle")` แบบที่นับตามกฎ 119 (ไม่มี timeout หรือมี timeout แต่ไม่มี `.catch`) = allow-list ที่เขียนไว้
-  (10 ไฟล์ข้างบน — ไม่มี `sfui-mobile-390`) + self-check fixture (timeout + `.catch` ไม่ถูกนับ; ไม่มี timeout ถูกนับ; timeout อย่างเดียวถูกนับ) (**ล้มบน develop** — มี `sfui-mobile-390`)
-- AC-502 (SFUI-N6, กฎ 120) ☑ (1) `docs/evidence/r67/SFUI-N6-tests.txt` ระบุบรรทัดที่ล้มและสาเหตุ — จาก HTML report ของ artifact `e2e-evidence-<i>` ของ run 51185457794 (ถ้ายังไม่หมดอายุ 14 วัน)
+  (10 ไฟล์ข้างบน — ไม่มี `sfui-mobile-390`; บน `feature/xendit-payout` = 11 ไฟล์ — เพิ่ม `kyc-6b-affiliate-register.spec.ts` (หน้าไม่มี Stripe) ใน sync #1019) + self-check fixture (timeout + `.catch` ไม่ถูกนับ; ไม่มี timeout ถูกนับ; timeout อย่างเดียวถูกนับ) (**ล้มบน develop** — มี `sfui-mobile-390`)
+- AC-502 (SFUI-N6, กฎ 120) ☑ #1014 (1) `docs/evidence/r67/SFUI-N6-tests.txt` ระบุบรรทัดที่ล้มและสาเหตุ — จาก HTML report ของ artifact `e2e-evidence-<i>` ของ run 51185457794 (ถ้ายังไม่หมดอายุ 14 วัน)
   หรือจากการทำซ้ำในเครื่อง (prod build, `--repeat-each=50`, ใส่โหลด CPU เช่นรัน shard อื่นพร้อมกัน) — red ก่อนแก้ถ้าทำซ้ำได้; (2) หลังแก้ `e2e/sfui-25a-manual-findings.spec.ts` ด้วยเงื่อนไขเดียวกัน
   `--repeat-each=50` ล้ม 0; (3) ถ้าสาเหตุ (ก): helper รอ hydrate ใหม่ใน `e2e/support/` ใช้กับทุกจุดที่คลิก `nav-search-button` ทันทีหลัง `goto` (grep: `core-15b`, `core-19a`, `core-70`, `core-75`,
   `sfui-3b`, `sfui-21-forms`, `sfui-25a`) และไฟล์เหล่านั้นผ่าน; ทำซ้ำไม่ได้และ artifact หมดอายุ → แก้ตาม (ก) แบบกันไว้ก่อน + บันทึกว่าไม่พิสูจน์สาเหตุ
-- AC-503 (SFUI-N7, กฎ 121) ☑ static `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีฟังก์ชันอ่านไฟล์ของตัวเอง (import จาก `support/sfui-source.ts`); test AC-497 ยังยืนยันว่ารายการไฟล์มี
+- AC-503 (SFUI-N7, กฎ 121) ☑ #1009 static `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีฟังก์ชันอ่านไฟล์ของตัวเอง (import จาก `support/sfui-source.ts`); test AC-497 ยังยืนยันว่ารายการไฟล์มี
   `src/user-messages-thai.test.ts` และ `src/lib/data/cookies.ts` และ self-check เดิมผ่าน; `src/lib/data/cookies.ts` ไม่มีคำว่า `404` ใน comment ของ `sameSite` (static เพิ่มในไฟล์เดียวกัน); unit ที่ใช้
   `sfui-source.ts` (`sfui-baseline.unit.spec.ts`, `sfui-legacy*.unit.spec.ts`) ผ่าน
 - AC-504 — **ไม่ใช้** (SFUI-N8 ไม่ทำ: Q-R67-2 = ก คงเดิม, owner 2026-12-23); เลขนี้ไม่นำไปใช้ซ้ำ
-- AC-513 (SFUI-N9, กฎ 123a) unit Vitest ใหม่ `src/sfui-n9-search-page-parallel.test.ts` (render `SearchPage` ของจริงแบบ `core-120`; mock `getRegion`, `searchProductIds`, `listProducts`,
+- ☑ #1021 AC-513 (SFUI-N9, กฎ 123a) unit Vitest ใหม่ `src/sfui-n9-search-page-parallel.test.ts` (render `SearchPage` ของจริงแบบ `core-120`; mock `getRegion`, `searchProductIds`, `listProducts`,
   `getCardFlashPrices`, `notFound`): `getRegion` เป็น promise ที่ยังไม่ resolve → `searchProductIds` ถูกเรียกแล้ว (**ล้มบน develop** — เรียกหลัง region); region = null → `notFound` ถูกเรียก;
   **region = null + `searchProductIds` reject** → `notFound` ถูกเรียก (error ที่ page throw คือของ `notFound` ไม่ใช่ error ของการค้น — ไม่เป็น 500) และไม่มี unhandled rejection
   (ดัก `process.on("unhandledRejection")` ระหว่าง test แล้วยืนยันว่าไม่ถูกเรียก); region มี + การค้น reject → error ของการค้นถูก throw ตามเดิม; `?q=` ว่าง → ไม่เรียก `searchProductIds`/`listProducts`; ids ว่าง → ไม่เรียก `listProducts`; ผลเรียงตามลำดับ ids เดิม
-- AC-514 (SFUI-N9, กฎ 123b–c — Q-R67-4 = ก) e2e ใหม่ `e2e/sfui-n9-search-pending.spec.ts` (prod build, 375 และ 1280):
+- ☑ #1021 AC-514 (SFUI-N9, กฎ 123b–c — Q-R67-4 = ก) e2e ใหม่ `e2e/sfui-n9-search-pending.spec.ts` (prod build, 375 และ 1280):
   `page.route` กั้น request ไป `/th/search?…q=` (ทั้ง RSC `_rsc` และ document) ด้วย promise ที่ test ปล่อยเอง (ไม่ใช้เวลาคงที่) แล้วส่งต่อ (`route.continue()`):
   (1) `/th/search` (รอ `search-query-input` hydrate) กรอกคำที่มีผล (seed: `shirt`) กด Enter → ภายใน 500 ms `search-submit` มี `aria-busy="true"` และ disabled (**ล้มบน develop** —
   `<form method="get">` ไม่มี state) → ปล่อย request → URL มี `q=shirt` + `search-results` มีสินค้า → `search-submit` ไม่มี `aria-busy`; (2) drawer: รอ `nav-search-button` hydrate → คลิก → พิมพ์ใน `search-input` + Enter → ภายใน 500 ms
@@ -2078,12 +2078,12 @@ SFUI-N9: unit AC-513 · static + e2e prod build + qa AC-514 (regression ตา�
 ### Tasks (r67 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N4 | ☑ `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + prop `busy`) + `DeleteButton`/`address-delete-button` ใช้ `busy` + static/e2e (กฎ 118) | `src/components/button.tsx` (+ `button.test.tsx`), `src/modules/common/components/delete-button/index.tsx`, `src/modules/account/components/address-card/edit-address-modal.tsx` (บรรทัด `:217-219`), `src/sfui-n1-delete-button-label.test.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, `e2e/core-19c-delete-button-error.spec.ts`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~180 test | AC-499, AC-500 | PR เอกสาร r67 | ✓ (ปุ่มลบ /cart + dropdown + สมุดที่อยู่ ที่ 375/1280 + accessibility snapshot ระหว่างลบ) |
-| SFUI-N5 | ☑ (test-only) `sfui-mobile-390` เลิก `networkidle` → รอ element + fonts + guard allow-list networkidle (กฎ 119) | `e2e/sfui-mobile-390.spec.ts`, ใหม่ `e2e/sfui-n5-networkidle.unit.spec.ts` | ~20 + ~60 test | AC-501 | PR เอกสาร r67 | — |
-| SFUI-N6 | ☑ (test-only) หาสาเหตุ flaky AC-79 จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ (กฎ 120) | `e2e/sfui-25a-manual-findings.spec.ts` (+ ถ้าสาเหตุ (ก): ใหม่ `e2e/support/hydration.ts` และจุดคลิก `nav-search-button` ใน `e2e/{core-15b-search-drawer-error,core-19a-nav-cart-search,core-70-unified-search,core-75-thai-substring-search,sfui-3b-sheet,sfui-21-forms}.spec.ts`) | ~10–40 test | AC-502 | PR เอกสาร r67 | — |
-| SFUI-N7 | ☑ guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 (กฎ 121) | `e2e/sfui-n2-dead-code.unit.spec.ts`, `e2e/support/sfui-source.ts` (export ตัวรวม), `src/lib/data/cookies.ts` (comment) | ~5 + ~20 test | AC-503 | PR เอกสาร r67 | — |
+| SFUI-N4 | ☑ #1015 `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + prop `busy`) + `DeleteButton`/`address-delete-button` ใช้ `busy` + static/e2e (กฎ 118) | `src/components/button.tsx` (+ `button.test.tsx`), `src/modules/common/components/delete-button/index.tsx`, `src/modules/account/components/address-card/edit-address-modal.tsx` (บรรทัด `:217-219`), `src/sfui-n1-delete-button-label.test.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, `e2e/core-19c-delete-button-error.spec.ts`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~180 test | AC-499, AC-500 | PR เอกสาร r67 | ✓ (ปุ่มลบ /cart + dropdown + สมุดที่อยู่ ที่ 375/1280 + accessibility snapshot ระหว่างลบ) |
+| SFUI-N5 | ☑ #1012 (test-only) `sfui-mobile-390` เลิก `networkidle` → รอ element + fonts + guard allow-list networkidle (กฎ 119) | `e2e/sfui-mobile-390.spec.ts`, ใหม่ `e2e/sfui-n5-networkidle.unit.spec.ts` | ~20 + ~60 test | AC-501 | PR เอกสาร r67 | — |
+| SFUI-N6 | ☑ #1014 (test-only) หาสาเหตุ flaky AC-79 จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ (กฎ 120) | `e2e/sfui-25a-manual-findings.spec.ts` (+ ถ้าสาเหตุ (ก): ใหม่ `e2e/support/hydration.ts` และจุดคลิก `nav-search-button` ใน `e2e/{core-15b-search-drawer-error,core-19a-nav-cart-search,core-70-unified-search,core-75-thai-substring-search,sfui-3b-sheet,sfui-21-forms}.spec.ts`) | ~10–40 test | AC-502 | PR เอกสาร r67 | — |
+| SFUI-N7 | ☑ #1009 guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 (กฎ 121) | `e2e/sfui-n2-dead-code.unit.spec.ts`, `e2e/support/sfui-source.ts` (export ตัวรวม), `src/lib/data/cookies.ts` (comment) | ~5 + ~20 test | AC-503 | PR เอกสาร r67 | — |
 | SFUI-N8 | ✕ ไม่ทำ — Q-R67-2 = ก คงเดิม (owner 2026-12-23; กฎ 122) | — | — | ~~AC-504~~ | — | — |
-| SFUI-N9 | ☐ หน้า /search: ค้นขนานกับ `getRegion` (404 เสมอเมื่อไม่มี region, `.catch` กัน unhandled) + feedback ทันทีหลัง Enter ด้วย `useTransition` ทั้งฟอร์มหน้า /search (คง `<form method="get">`) และ drawer ไม่ใช้ `loading.tsx` (กฎ 123; Q-R67-4 = ก) | `src/app/[countryCode]/(main)/search/page.tsx`, `src/modules/search/components/search-form/index.tsx` (เป็น client component), `src/modules/layout/components/search/index.tsx`, ใหม่ `src/sfui-n9-search-page-parallel.test.ts`, ใหม่ `e2e/sfui-n9-search-pending.spec.ts` (guard 109d/26 ไม่แก้) | ~40 LOC + ~200 test | AC-513, AC-514 | PR เอกสารนี้, SFUI-N4 (`busy`/`aria-busy` ของ wrapper), SFUI-N6 (AC-79 drawer → /search) | ✓ (/search + drawer ที่ 375/1280 ภายใต้ request หน่วง + ปิด JS) |
+| SFUI-N9 | ☑ #1021 หน้า /search: ค้นขนานกับ `getRegion` (404 เสมอเมื่อไม่มี region, `.catch` กัน unhandled) + feedback ทันทีหลัง Enter ด้วย `useTransition` ทั้งฟอร์มหน้า /search (คง `<form method="get">`) และ drawer ไม่ใช้ `loading.tsx` (กฎ 123; Q-R67-4 = ก) | `src/app/[countryCode]/(main)/search/page.tsx`, `src/modules/search/components/search-form/index.tsx` (เป็น client component), `src/modules/layout/components/search/index.tsx`, ใหม่ `src/sfui-n9-search-page-parallel.test.ts`, ใหม่ `e2e/sfui-n9-search-pending.spec.ts` (guard 109d/26 ไม่แก้) | ~40 LOC + ~200 test | AC-513, AC-514 | PR เอกสารนี้, SFUI-N4 (`busy`/`aria-busy` ของ wrapper), SFUI-N6 (AC-79 drawer → /search) | ✓ (/search + drawer ที่ 375/1280 ภายใต้ request หน่วง + ปิด JS) |
 
 ∥ ทั้งสี่ตัว SFUI-N4..N7 (ไม่มีไฟล์ร่วม; SFUI-N8 ไม่ทำ) และ ∥ task r67 ของ spec 01/06/07 · SFUI-N6 ถ้าแตะ `sfui-21-forms.spec.ts`/`core-19a` — ไม่มี task r67 อื่นแตะ ·
 SFUI-N4 แตะ `edit-address-modal.tsx`/`delete-button` — ไม่มี task r67 อื่นแตะ ·
@@ -2094,6 +2094,10 @@ SFUI-N9 ไม่อยู่ใน closure `refund_email` (แตะ `app/(main
 follow-up (ยังไม่มี task — owner 2026-12-23 บันทึกไว้): (qa #1015 D1) `modules/account/components/address-card/edit-address-modal.tsx:171-175` `removeAddress`
 ไม่มี `try/finally` → `deleteCustomerAddress` throw แล้ว `removing` ค้าง true: ปุ่ม `address-delete-button` ค้าง spinner + `aria-busy` (+ `disabled` หลัง SFUI-N4) และไม่มีข้อความ error
 ต้อง reload (มีก่อน SFUI-N4) → แก้ด้วย `finally` + แสดง error ใต้ปุ่มแบบปุ่มลบอื่น (`DeleteButton` — กฎ 115) + e2e route ให้ action ล้ม ·
+(qa #1021 N-1 — ปิด r67) ปุ่ม `search-submit` กว้างขึ้น 63.6 → 155px ระหว่าง pending (ข้อความ "กำลังดำเนินการ..." ของ `isLoading` ใน wrapper `Button`)
+→ ช่อง `search-query-input` หดลงชั่วคราวจน navigation เสร็จ ·
+(qa #1021 — ปิด r67) ค้นคำใหม่ด้วย JS แล้ว focus ไปอยู่ที่ `body` เพราะ input remount (`key={query}`) — เท่ากับทาง no-JS (โหลดหน้าใหม่); ผู้ใช้คีย์บอร์ดต้อง Tab กลับเข้าช่องเอง ·
+e2e `core-50-nav-narrow` AC-145 ที่ 1280 ล้มในเครื่อง macOS (width ของ `nav-menu-button` ต่าง 1.27px — font ของเครื่อง) ทั้งบน develop; CI ผ่าน ·
 SFUI-N4 และ SFUI-N7 อยู่ใน closure `refund_email` (`src/components/*`, `modules/common/*`, `src/lib/*` — กฎ 33 spec 07)
 → CI รัน pay-19 ·
 **SFUI-N4 × feature**: บน `feature/xendit-payout` ปุ่มสมัคร affiliate ระหว่างอัปโหลดเอกสาร (`SubmitButton` + `UploadingLabel` — `register-upload.tsx:65-72`) disabled + spinner แต่ไม่ผ่าน

@@ -1,0 +1,194 @@
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
+
+import { Locator, Page, Route } from "@playwright/test"
+
+import { expect, test } from "./support/fixtures"
+import { STOREFRONT_COUNTRY as CC } from "./support/medusa"
+
+// SFUI-N9 (spec 09 กฎ 123b–c, AC-514 — Q-R67-4 = ก): กด Enter ค้นหาแล้วมี feedback ทันที (ปุ่ม search-submit busy / spinner ใน drawer)
+// จนหน้า /search ใหม่พร้อม — ไม่ครอบหน้าด้วย loading.tsx (คง HTML เต็มของทาง no-JS และ 404) · หาด้วย data-testid เท่านั้น
+test.use({ evidenceTarget: { feature: "r67", taskId: "SFUI-N9" } })
+
+const VIEWPORTS = [
+  { width: 375, height: 812 },
+  { width: 1280, height: 800 },
+] as const
+
+// คำที่มีผลใน seed (เดียวกับ sfui-19c)
+const QUERY = "shirt"
+// คำที่สองสำหรับ Back/Forward (มีผลหรือไม่ก็ได้ — ตรวจหัวข้อกับช่องค้นหา)
+const OTHER_QUERY = "pants"
+// feedback ต้องขึ้นภายในเวลานี้หลัง Enter (กฎ 123b)
+const FEEDBACK_MS = 500
+// หน้า /search ของ prod build บน runner — เวลาเดียวกับ SEARCH_NAV_TIMEOUT ของ sfui-25a (SFUI-N6)
+const SEARCH_NAV_TIMEOUT = 25_000
+
+const SRC = path.join(__dirname, "..", "src")
+
+/** element มี fiber ของ React แล้ว (hydrate เสร็จ — แบบ core-n4/line-6c) — Enter/คลิกหลังจากนี้ถึง handler ของ client component */
+async function expectHydrated(element: Locator) {
+  await expect
+    .poll(() => element.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactFiber")), undefined, { timeout: 1_000 }), {
+      message: "element hydrate แล้ว",
+      timeout: 30_000,
+    })
+    .toBe(true)
+}
+
+/**
+ * กั้นทุก navigation ไป `/th/search?…q=` (ทั้ง RSC `_rsc` ของ router.push และ document) ไว้จน test เรียก `release()` แล้วส่งต่อจริง
+ * — ไม่ใช้เวลาคงที่; คืน `blocked()` = จำนวน navigation ที่ถูกกั้น · server action (POST `next-action` ของ client component อื่น
+ * ที่ยิงไป URL ปัจจุบันของ router) ไม่ใช่ navigation → ผ่านไปตามปกติและไม่นับ
+ */
+async function holdSearchNavigation(page: Page) {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let held = 0
+  await page.route(
+    (url) => url.pathname === `/${CC}/search` && url.searchParams.has("q"),
+    async (route: Route) => {
+      if (route.request().method() !== "GET") return route.fallback()
+      held++
+      await gate
+      await route.continue().catch(() => {})
+    }
+  )
+  return { release, blocked: () => held }
+}
+
+for (const viewport of VIEWPORTS) {
+  test(`AC-514 (1) ${viewport.width}: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น`, async ({
+    page,
+    step,
+    evidence,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize(viewport)
+    const input = page.getByTestId("search-query-input")
+    const submit = page.getByTestId("search-submit")
+
+    await step("เปิด /th/search แล้วรอฟอร์ม hydrate", async () => {
+      await page.goto(`/${CC}/search`)
+      await expectHydrated(input)
+      await expect(submit).not.toHaveAttribute("aria-busy")
+    })
+
+    const hold = await holdSearchNavigation(page)
+    await step(`กรอก "${QUERY}" + Enter → ภายใน ${FEEDBACK_MS}ms ปุ่ม busy/disabled`, async () => {
+      await input.fill(QUERY)
+      await input.press("Enter")
+      await expect(submit).toHaveAttribute("aria-busy", "true", { timeout: FEEDBACK_MS })
+      await expect(submit).toBeDisabled({ timeout: FEEDBACK_MS })
+      await expect.poll(hold.blocked, { message: "request ไปหน้าค้นหาถูกกั้นอยู่" }).toBeGreaterThan(0)
+      if (viewport.width === 375) await evidence("01-search-form-pending-375")
+    })
+
+    await step("ปล่อย request → URL ?q=shirt + มีผล + ปุ่มหาย busy", async () => {
+      hold.release()
+      await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${QUERY}$`), { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(page.getByTestId("search-page-title")).toContainText(QUERY, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(page.getByTestId("search-results").locator("li").first()).toBeVisible()
+      await expect(submit).not.toHaveAttribute("aria-busy")
+      await expect(submit).toBeEnabled()
+    })
+
+    await step(`ค้นคำเดิมซ้ำ (URL เดิม) → aria-busy ไม่ค้าง`, async () => {
+      await input.press("Enter")
+      await expect(submit).not.toHaveAttribute("aria-busy", { timeout: SEARCH_NAV_TIMEOUT })
+      // ยืนยันว่าไม่กลับไป busy ค้างภายหลัง (transition ของ URL เดิมจบเมื่อ commit)
+      await page.waitForTimeout(1_000)
+      await expect(submit).not.toHaveAttribute("aria-busy")
+      await expect(submit).toBeEnabled()
+      await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${QUERY}$`))
+    })
+
+    await step(`ค้นคำอื่นแล้ว Back/Forward → ช่องค้นหาตรงกับคำของ URL (ไม่ค้างคำที่พิมพ์ล่าสุด)`, async () => {
+      await input.fill(OTHER_QUERY)
+      await input.press("Enter")
+      await expect(page.getByTestId("search-page-title")).toContainText(OTHER_QUERY, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(submit).not.toHaveAttribute("aria-busy", { timeout: SEARCH_NAV_TIMEOUT })
+      await page.goBack()
+      await expect(page.getByTestId("search-page-title")).toContainText(QUERY, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(input).toHaveValue(QUERY)
+      await page.goForward()
+      await expect(page.getByTestId("search-page-title")).toContainText(OTHER_QUERY, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(input).toHaveValue(OTHER_QUERY)
+    })
+  })
+
+  test(`AC-514 (2) ${viewport.width}: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด`, async ({
+    page,
+    step,
+    evidence,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize(viewport)
+    const navSearch = page.getByTestId("nav-search-button")
+    const input = page.getByTestId("search-input")
+
+    await step("เปิด /th/store รอ nav-search-button hydrate แล้วเปิด drawer", async () => {
+      await page.goto(`/${CC}/store`)
+      await expectHydrated(navSearch)
+      await navSearch.click()
+      await expect(input).toBeVisible()
+      await expect(page.getByTestId("search-drawer-pending")).toHaveCount(0)
+    })
+
+    const hold = await holdSearchNavigation(page)
+    await step(`พิมพ์ "${QUERY}" + Enter → ภายใน ${FEEDBACK_MS}ms spinner ขึ้นและ drawer ยังเปิด`, async () => {
+      await input.fill(QUERY)
+      await input.press("Enter")
+      await expect(page.getByTestId("search-drawer-pending")).toBeVisible({ timeout: FEEDBACK_MS })
+      await expect(page.getByTestId("search-drawer-pending")).toHaveAttribute("role", "status")
+      await expect(input).toBeVisible()
+      await expect.poll(hold.blocked, { message: "request ไปหน้าค้นหาถูกกั้นอยู่" }).toBeGreaterThan(0)
+      // Enter ซ้ำระหว่าง pending ไม่ push ซ้ำ (request ที่ถูกกั้นยังเป็นตัวเดียว)
+      const before = hold.blocked()
+      await input.press("Enter")
+      await page.waitForTimeout(200)
+      expect(hold.blocked(), "Enter ซ้ำระหว่าง pending ไม่ยิง navigation เพิ่ม").toBe(before)
+      if (viewport.width === 375) await evidence("02-search-drawer-pending-375")
+    })
+
+    await step("ปล่อย request → URL /th/search?q= และ drawer ปิด", async () => {
+      hold.release()
+      await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${QUERY}$`), { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(page.getByTestId("search-page-title")).toContainText(QUERY, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(input).toHaveCount(0)
+      await expect(page.getByTestId("search-drawer-pending")).toHaveCount(0)
+    })
+
+    await step("เปิด drawer บน /th/search?q=shirt แล้วค้นคำเดิมซ้ำ (URL เดิม) → spinner ไม่ค้างและ drawer ปิด", async () => {
+      await navSearch.click()
+      await expect(input).toBeVisible()
+      await input.fill(QUERY)
+      await input.press("Enter")
+      await expect(input).toHaveCount(0, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(page.getByTestId("search-drawer-pending")).toHaveCount(0)
+      await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${QUERY}$`))
+    })
+  })
+}
+
+test.describe("AC-514 (3) ปิด JavaScript", () => {
+  test.use({ javaScriptEnabled: false })
+
+  test("กรอก + submit → /th/search?q=shirt ด้วย GET และหน้าได้ HTML เต็มที่มีผล (ไม่ใช่ skeleton)", async ({ page }) => {
+    await page.goto(`/${CC}/search`)
+    await page.getByTestId("search-query-input").fill(QUERY)
+    await page.getByTestId("search-submit").click()
+    await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${QUERY}$`))
+    await expect(page.getByTestId("search-results").locator("li").first()).toBeVisible()
+    await expect(page.getByTestId("products-list-loader")).toHaveCount(0)
+  })
+})
+
+test("AC-514 (4) static: ไม่มี search/loading.tsx, page ไม่ import Suspense, search-form ไม่ import next/form", () => {
+  const searchDir = path.join(SRC, "app", "[countryCode]", "(main)", "search")
+  expect(existsSync(path.join(searchDir, "loading.tsx")), "ไม่มี search/loading.tsx").toBe(false)
+  expect(readFileSync(path.join(searchDir, "page.tsx"), "utf8")).not.toMatch(/\bSuspense\b/)
+  expect(readFileSync(path.join(SRC, "modules", "search", "components", "search-form", "index.tsx"), "utf8")).not.toMatch(
+    /from\s+["']next\/form["']/
+  )
+})
