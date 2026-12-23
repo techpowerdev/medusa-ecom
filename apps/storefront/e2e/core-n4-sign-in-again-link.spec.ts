@@ -119,8 +119,8 @@ async function expectLinkTarget(page: Page, message: Locator, link: Locator, min
 async function signInAgain(page: Page, customer: Customer, back: (url: URL) => boolean) {
   await page.unroute("**/*", abortPrefetch)
   await page.getByTestId("sign-in-again-link").click()
-  // JWT เดิมใช้ไม่ได้ → หน้า login เปลี่ยนเป็น notice=session_expired เอง (CORE-102) หลังแสดงฟอร์มแล้ว — รอให้จบก่อนกรอก
-  // ไม่งั้นการเปลี่ยนหน้านั้นล้างค่าที่กรอก (CORE-N6: เห็นเมื่อเวลาเปลี่ยนจากการวัดลิงก์หลายขนาดจอ)
+  // JWT เดิมใช้ไม่ได้ → ระหว่างทาง `/account?return_to=` เป็นหน้าบัญชีว่าง (ไม่มีฟอร์ม) แล้วไปหน้า login ที่มี notice=session_expired (CORE-102)
+  // — หน้านั้นคือหน้าปลายทาง: รอ notice + ฟอร์มก่อนกรอก (ค่าที่กรอกก่อน hydrate เคยหายจนแก้ใน CORE-N12 — spec 01 กฎข้อ 191–192)
   await expect(page).toHaveURL((url) => url.searchParams.get("notice") === "session_expired", { timeout: 15_000 })
   await expect(page.getByTestId("login-page")).toBeVisible({ timeout: 15_000 })
   await page.getByTestId("email-input").fill(customer.email)

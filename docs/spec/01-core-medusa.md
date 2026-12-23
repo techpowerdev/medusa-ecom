@@ -4158,14 +4158,14 @@ none
 - ☑ AC-509 (CORE-N10, กฎข้อ 190) e2e ต่อใน `e2e/core-n4-sign-in-again-link.spec.ts` (ก) `/th/cart` ที่ 375 และ 1280: `top` ของ `sign-in-again-link` − `bottom` ของ `product-error-message` ≥ 4
   (**ล้มบน develop** — 0); ความสูง ≥ 24 (AC-493) และ href/ข้อความเดิม; (ข) checkout ระยะเดิม (≥ 8) ไม่เปลี่ยน
 - AC-510 — **ไม่ใช้** (CORE-N11 ปิดโดยไม่มีโค้ด — กฎข้อ 191, owner 2026-12-23); เลขนี้ไม่นำไปใช้ซ้ำ · ร่าง e2e `MutationObserver` ของ builder ผ่านบน develop 4/4 (ไม่ commit)
-- AC-511 (CORE-N12, กฎข้อ 192) e2e ใหม่ `e2e/core-n12-type-before-hydrate.spec.ts` (prod build, ไม่ login, 375 และ 1280) — ทำให้ "กรอกก่อน hydrate" เกิดทุกครั้ง: `page.route`
+- ☑ AC-511 (CORE-N12, กฎข้อ 192) e2e ใหม่ `e2e/core-n12-type-before-hydrate.spec.ts` (prod build, ไม่ login, 375 และ 1280) — ทำให้ "กรอกก่อน hydrate" เกิดทุกครั้ง: `page.route`
   กั้น request ที่ `request.resourceType() === "script"` ใต้ `**/_next/static/chunks/**` ด้วย promise ที่ test ปล่อยเอง (ไม่ใช้เวลาคงที่; ไฟล์ `.css` ใต้ `chunks/` และ document ส่งต่อทันที) → `goto("/th/account", { waitUntil: "domcontentloaded" })` →
   `email-input`/`password-input` มองเห็น (HTML จาก server) และ**ยังไม่มี** fiber ของ React (self-check ว่ากรอกก่อน hydrate จริง) → `fill` อีเมลของลูกค้าที่สร้างผ่าน API + รหัส →
   ปล่อย chunk → รอ `email-input` hydrate (fiber) แล้วรออีก 1 frame → (1) `inputValue()` ของทั้งสองช่อง = ค่าที่กรอก (**ล้มบน develop** — ได้ "";
   ถ้าไม่ล้มดูกฎข้อ 192 ท่อนท้าย); (2) กด `sign-in-button` โดยไม่กรอกซ้ำ → login สำเร็จ (`account-nav` หรือ `mobile-account-nav`), ไม่มี `email-input-error`/`password-input-error`;
   (3) เหมือนกันที่ฟอร์มสมัคร `/th/account?view=register` (`first-name-input`, `last-name-input`, `email-input`, `password-input`) → กด `register-button` แล้วสมัครสำเร็จ
   (อีเมลใหม่ต่อ test); (4) ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม: `/th/account?view=register` กรอกแค่ `email-input` ก่อน hydrate → หลัง hydrate `first-name-input` = "" และ `email-input` = ค่าที่กรอก
-- AC-512 (CORE-N12, กฎข้อ 192a–c) (1) unit ต่อใน `src/lib/hooks/use-action-form.test.tsx` (component ทดสอบที่ใช้ hook ของจริง + `Controller` + `Input` ของจริง):
+- ☑ AC-512 (CORE-N12, กฎข้อ 192a–c) (1) unit ต่อใน `src/lib/hooks/use-action-form.test.tsx` (component ทดสอบที่ใช้ hook ของจริง + `Controller` + `Input` ของจริง):
   `renderToString` → ใส่ HTML ใน container → ตั้ง `value` ของ input ใน DOM (จำลองการพิมพ์ก่อน hydrate) → `hydrateRoot` → หลัง `act` ตรวจค่าในช่องและ `form.getValues(name)`:
   (a) ช่องค่าเริ่ม "" ที่พิมพ์ใน DOM → ได้ค่าที่พิมพ์ (**ล้มบน develop**);
   (i) ช่องที่ `defaultValues` ไม่ว่าง (เช่น "สมชาย") และ DOM ไม่ถูกแตะ → ค่า = "สมชาย", `getFieldState(name).isDirty` = false;
@@ -4192,7 +4192,7 @@ regression: grep `sign-in-again-link`, `orders-pagination`, `vouchers-pagination
 | CORE-N9 | ☑ (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1`/คง query + AC-494 (1) ตรวจด้วย ESLint API (กฎข้อ 189) | ใหม่ `src/core-n9-orders-page-redirect.test.ts`, `e2e/core-108-pagination-chip.spec.ts`, `src/core-n4-sign-in-again-link.test.tsx` (describe eslint) | ~0 + ~120 test | AC-507, AC-508 | PR เอกสาร r67 | — |
 | CORE-N10 | ☑ `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px (กฎข้อ 190) | `src/modules/cart/components/item/index.tsx` (className บรรทัดเดียว `:211`), `e2e/core-n4-sign-in-again-link.spec.ts` | ~1 + ~30 test | AC-509 | PR เอกสาร r67 | ✓ (/cart 375/1280 + focus ด้วย Tab) |
 | CORE-N11 | ✕ ปิดโดยไม่มีโค้ด (owner 2026-12-23) — e2e red ทำซ้ำไม่ได้: ฟอร์ม login ไม่แวบก่อน notice (4/4 ผ่านบน develop); ค่าหายเป็นเรื่องหน้า login → CORE-N12 (กฎข้อ 191) | — | — | ~~AC-510~~ | — | — |
-| CORE-N12 | ☐ ค่าที่พิมพ์ก่อน hydrate ไม่หาย — `useActionForm` คืนค่าจาก DOM หลัง hydrate ทุกฟอร์ม (กฎข้อ 192; Q-R67-3 = ก) + แก้ comment `signInAgain` | `src/lib/hooks/use-action-form.ts` (+ `use-action-form.test.tsx`), ใหม่ `e2e/core-n12-type-before-hydrate.spec.ts`, `e2e/core-n4-sign-in-again-link.spec.ts` (comment ของ `signInAgain` เท่านั้น) | ~25 LOC + ~200 test | AC-511, AC-512 | PR เอกสารนี้, CORE-N10 (ไฟล์ร่วม `core-n4-sign-in-again-link.spec.ts`) | ✓ (login + สมัคร ที่ 375/1280 กรอกก่อน hydrate — หน่วง JS) |
+| CORE-N12 | ☑ ค่าที่พิมพ์ก่อน hydrate ไม่หาย — `useActionForm` คืนค่าจาก DOM หลัง hydrate ทุกฟอร์ม (กฎข้อ 192; Q-R67-3 = ก) + แก้ comment `signInAgain` | `src/lib/hooks/use-action-form.ts` (+ `use-action-form.test.tsx`), ใหม่ `e2e/core-n12-type-before-hydrate.spec.ts`, `e2e/core-n4-sign-in-again-link.spec.ts` (comment ของ `signInAgain` เท่านั้น) | ~25 LOC + ~200 test | AC-511, AC-512 | PR เอกสารนี้, CORE-N10 (ไฟล์ร่วม `core-n4-sign-in-again-link.spec.ts`) | ✓ (login + สมัคร ที่ 375/1280 กรอกก่อน hydrate — หน่วง JS) |
 
 CORE-N9 ∥ CORE-N10 (ไม่มีไฟล์ร่วม) ∥ task r67 ของ spec 06/07/09 · CORE-N12 แตะ `e2e/core-n4-sign-in-again-link.spec.ts` (comment — ร่วมกับ CORE-N10) → เริ่มได้ทันที
 (e2e red + unit) แต่ push หลัง CORE-N10 merge แล้ว sync · CORE-N12 × CORE-N9: ไม่มีไฟล์ร่วม (CORE-N9 แตะ `core-n4-sign-in-again-link.test.tsx` ไม่ใช่ `.spec.ts`) ·

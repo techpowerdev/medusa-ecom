@@ -6,11 +6,12 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
 } from "react"
-import { type DefaultValues, type FieldValues, useForm } from "react-hook-form"
+import { type DefaultValues, type FieldValues, type Path, type PathValue, useForm } from "react-hook-form"
 import type * as z from "zod/mini"
 
 import { type FieldErrorMap, toRhfErrors } from "@lib/forms/form-data"
@@ -32,6 +33,9 @@ type Options<TInput extends FieldValues, TOutput extends FieldValues, TState ext
 
 const subscribeNothing = () => () => {}
 
+/** input ที่ไม่ใช่ช่องข้อความ — ไม่คืนค่าจาก DOM (กฎข้อ 192a) */
+const NON_TEXT_INPUT = new Set(["hidden", "checkbox", "radio", "file"])
+
 /**
  * SFUI-26a (spec 09 กฎ 100; ADR-043 D4): ผูก react-hook-form + zod กับ useActionState
  * - submit → validation ของ schema → ผ่าน: `action(new FormData(<form>))` ใน transition (FormData จาก DOM รวม hidden input) / ไม่ผ่าน: ไม่เรียก action
@@ -42,6 +46,8 @@ const subscribeNothing = () => () => {}
  * - กันกดซ้ำ: submit ระหว่าง validation/action ทำงานไม่เรียก action ซ้ำ
  * - `noValidate` หลัง hydrate เท่านั้น (HTML จาก server ใช้ validation native เมื่อไม่มี JS)
  * - `data-action-form` → `scroll-margin-top` ของ control ภายใน (globals.css — SFUI-27 กฎ 111)
+ * - CORE-N12 (spec 01 กฎข้อ 192): ค่าที่ผู้ใช้พิมพ์/autofill ก่อน hydrate — React คงค่าใน DOM ตอน hydrate แต่ RHF ไม่รู้
+ *   แล้ว commit ถัดไปเขียน value ของ RHF ทับ → layout effect ครั้งแรกคืนค่าจาก DOM เข้า RHF ก่อน commit นั้น
  */
 export function useActionForm<
   TInput extends FieldValues,
@@ -87,6 +93,25 @@ export function useActionForm<
     )(event)
   }
 
+  // CORE-N12 (กฎข้อ 192a): ทุกช่องที่ลงทะเบียน (`_names.mount` — Controller ลงทะเบียนตอน render) ที่ `namedItem` คืน element ตัวเดียว
+  // เป็น <input> แบบข้อความหรือ <textarea>; ค่าต่างจาก RHF (null/undefined = "") → setValue + dirty (ไม่ validate — คง mode onSubmit)
+  const formRef = useRef<HTMLFormElement>(null)
+  useLayoutEffect(() => {
+    const formElement = formRef.current
+    if (!formElement) return
+    for (const name of form.control._names.mount) {
+      const element = formElement.elements.namedItem(name)
+      const isText =
+        element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && !NON_TEXT_INPUT.has(element.type))
+      if (!isText) continue
+      const domValue = (element as HTMLInputElement | HTMLTextAreaElement).value
+      const current = form.getValues(name as Path<TInput>) as unknown
+      if (domValue === String(current ?? "")) continue
+      form.setValue(name as Path<TInput>, domValue as PathValue<TInput, Path<TInput>>, { shouldDirty: true })
+    }
+    // ครั้งเดียวหลัง mount (hydrate) — `form` ของ RHF คงที่ตลอดอายุ component
+  }, [form])
+
   const hydrated = useSyncExternalStore(
     subscribeNothing,
     () => true,
@@ -98,6 +123,7 @@ export function useActionForm<
     state,
     isPending,
     formProps: {
+      ref: formRef,
       onSubmit,
       noValidate: hydrated,
       // SFUI-27 (กฎ 111): globals.css ตั้ง scroll-margin-top ให้ control ใน [data-action-form] — focus ช่องที่ผิดแล้ว label ไม่โดน header sticky บัง

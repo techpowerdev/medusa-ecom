@@ -1,0 +1,186 @@
+# CORE-N12 — ผล test (spec 01 กฎข้อ 192, AC-511, AC-512) บน origin/develop d8266e02
+
+## AC-512 (1) unit `src/lib/hooks/use-action-form.test.tsx` — red บน develop (ก่อนแก้ hook)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (a) ช่องค่าเริ่ม "" ที่พิมพ์ใน DOM ก่อน hydrate → ช่องและ RHF ได้ค่าที่พิมพ์
+AssertionError: expected '' to be 'สมชาย' // Object.is equality
+ FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (ii) ค่าเริ่มไม่ว่างแต่ถูกแก้เป็นค่าอื่นใน DOM ก่อน hydrate → ได้ค่าใน DOM และ dirty
+AssertionError: expected 'สมชาย' to be 'สมหญิง' // Object.is equality
+ FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (ii) ค่าเริ่มไม่ว่างแต่ถูกลบจนว่างใน DOM ก่อน hydrate → ได้ค่าใน DOM และ dirty
+AssertionError: expected 'สมชาย' to be '' // Object.is equality
+ Test Files  1 failed (1)
+      Tests  3 failed | 18 passed (21)
+
+## AC-512 (1) mutant: ลบ `form.setValue(...)` ที่คืนค่าจาก DOM → test ล้ม
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (a) ช่องค่าเริ่ม "" ที่พิมพ์ใน DOM ก่อน hydrate → ช่องและ RHF ได้ค่าที่พิมพ์
+ FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (ii) ค่าเริ่มไม่ว่างแต่ถูกแก้เป็นค่าอื่นใน DOM ก่อน hydrate → ได้ค่าใน DOM และ dirty
+ FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (ii) ค่าเริ่มไม่ว่างแต่ถูกลบจนว่างใน DOM ก่อน hydrate → ได้ค่าใน DOM และ dirty
+ Test Files  1 failed (1)
+      Tests  3 failed | 18 passed (21)
+
+## unit ทั้งชุดของ storefront (vitest) หลังแก้ — รวม use-action-form.test.tsx และ auth-field-errors.test.tsx
+ Test Files  235 passed (235)
+      Tests  3311 passed (3311)
+
+## AC-511 e2e `e2e/core-n12-type-before-hydrate.spec.ts` (prod build) — red บน develop (hook เดิม)
+  ✘  1 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375) (971ms)
+  ✘  2 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375) (647ms)
+  ✘  3 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375) (535ms)
+  ✘  4 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280) (891ms)
+  ✘  5 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280) (724ms)
+  ✘  6 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280) (604ms)
+    Error: อีเมลคงอยู่หลัง hydrate
+    Expected: "e2e-core6-1798018129812-982911@example.com"
+    Received: ""
+    test-results/core-n12-type-before-hydra-c7774-ู่ระบบได้โดยไม่กรอกซ้ำ-375--chromium/test-failed-1.png
+    Error: first-name-input คงค่าที่กรอกหลัง hydrate
+    Expected: "สมชาย"
+    Received: ""
+    test-results/core-n12-type-before-hydra-6e809-ดสมัครได้โดยไม่กรอกซ้ำ-375--chromium/test-failed-1.png
+    Error: email-input คงค่าที่กรอก
+    Expected: "coren12-1798018132776-3saum7@example.com"
+    Received: ""
+    test-results/core-n12-type-before-hydra-a5252-่ไม่ได้พิมพ์คงค่าเริ่ม-375--chromium/test-failed-1.png
+    Error: อีเมลคงอยู่หลัง hydrate
+    Expected: "e2e-core6-1798018134169-44374@example.com"
+    Received: ""
+    test-results/core-n12-type-before-hydra-319ce-่ระบบได้โดยไม่กรอกซ้ำ-1280--chromium/test-failed-1.png
+    Error: first-name-input คงค่าที่กรอกหลัง hydrate
+    Expected: "สมชาย"
+    Received: ""
+    test-results/core-n12-type-before-hydra-72c5e-สมัครได้โดยไม่กรอกซ้ำ-1280--chromium/test-failed-1.png
+    Error: email-input คงค่าที่กรอก
+    Expected: "coren12-1798018137579-6y1xzn@example.com"
+    Received: ""
+    test-results/core-n12-type-before-hydra-c204a-ไม่ได้พิมพ์คงค่าเริ่ม-1280--chromium/test-failed-1.png
+  6 failed
+
+## AC-511 e2e — green หลังแก้
+  ✓  1 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375) (865ms)
+  ✓  2 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375) (657ms)
+  ✓  3 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375) (271ms)
+  ✓  4 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280) (760ms)
+  ✓  5 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280) (745ms)
+  ✓  6 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280) (274ms)
+  6 passed (4.0s)
+
+## AC-511 e2e — --repeat-each=3
+  18 passed (7.1s)
+
+## AC-512 (3) regression e2e (23 ไฟล์ 103 test) — 4 test ล้มด้วย ENOENT ของ test-results/ (builder รัน project unit พร้อมกันจนลบ outputDir — ไม่ใช่ test) แล้วรันซ้ำ 4 ไฟล์นั้นผ่าน
+  ✓    2 [chromium] › e2e/core-23c-account-forms.spec.ts:62:7 › AC-112 › เพิ่มที่อยู่ล้ม (500) → ค่าที่พิมพ์ยังอยู่และ error ไทย (1.2s)
+  ✓    4 [chromium] › e2e/core-73-register-existing-email.spec.ts:25:5 › AC-172: สมัครด้วยอีเมลที่มีบัญชีแล้ว → ไม่ login ให้ แสดงอีเมลนี้มีบัญชีแล้ว + ลิงก์เข้าสู่ระบบ (1.7s)
+  ✓    5 [chromium] › e2e/core-23c-account-forms.spec.ts:94:7 › AC-112 › แก้ที่อยู่ล้ม (500) → ค่าที่พิมพ์ยังอยู่และ error ไทย (973ms)
+  ✓    6 [chromium] › e2e/core-73-register-existing-email.spec.ts:71:5 › AC-172 (regression): อีเมลของบัญชี affiliate ที่ยังไม่มี customer → สมัครเป็นลูกค้าได้ตามเดิม (1.5s)
+  ✓    7 [chromium] › e2e/core-23c-account-forms.spec.ts:139:7 › AC-112 › ที่อยู่ใบเสร็จ: action ล้มระดับ network → ยังเห็นฟอร์มพร้อม error ไทย (1.9s)
+  ✓    9 [chromium] › e2e/core-23c-account-forms.spec.ts:183:7 › AC-112 › กดแก้ไขแล้วพิมพ์ทันที → input มีค่าที่พิมพ์ (734ms)
+  ✓    8 [chromium] › e2e/core-73-register-existing-email.spec.ts:88:5 › AC-172 (F-1): อีเมลตัวพิมพ์ใหญ่ของบัญชีเดิม → สมัครไม่ได้ (อีเมลนี้มีบัญชีแล้ว) และ login เข้าบัญชีเดิมได้ (2.0s)
+  ✓   10 [chromium] › e2e/core-23c-account-forms.spec.ts:202:7 › AC-112 › /th/account ไม่มี 404 ใต้ /th/ และลิงก์บริการลูกค้าชี้ /contact (1.8s)
+  ✓    3 [chromium] › e2e/core-40-discount-action-race.spec.ts:67:5 › AC-134: ลบโค้ด A ค้าง → ปุ่มใส่โค้ด disabled; ปล่อยแล้วใส่ B → cart มีแค่ B (6.6s)
+  ✓    1 [chromium] › e2e/core-20-return-request.spec.ts:22:5 › AC-65: ลูกค้าขอคืนสินค้าจาก order ที่ส่งแล้ว → return requested ใช้ Standard return; order ที่ยังไม่ fulfill ไม่มีปุ่ม (8.3s)
+  ✓   11 [chromium] › e2e/core-79-login-link-mobile.spec.ts:9:5 › AC-178 + AC-58: 375px register-login-link เป็น Button link สูง 36px และกดแล้วเติมอีเมลในฟอร์ม login (3.6s)
+  ✓   13 [chromium] › e2e/core-n3-register-scroll-top.spec.ts:22:9 › 375x812 › AC-484: สมัครสำเร็จหลัง scroll ลงไปที่ปุ่มสมัคร → หัวข้อ dashboard อยู่ใต้ header และในจอ (375) (2.6s)
+  ✓   12 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375) (3.2s)
+  ✓   15 [chromium] › e2e/core-n5-login-scroll-top.spec.ts:19:9 › 375x812 › AC-492: login สำเร็จหลังเลื่อนลงสุด → dashboard อยู่ใต้ header ในจอ และ frame แรก scrollY = 0 (375) (2.5s)
+  ✓   16 [chromium] › e2e/core-n3-register-scroll-top.spec.ts:22:9 › 1280x720 › AC-484: สมัครสำเร็จหลัง scroll ลงไปที่ปุ่มสมัคร → หัวข้อ dashboard อยู่ใต้ header และในจอ (1280) (2.4s)
+  ✓   17 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375) (2.4s)
+  ✓   20 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375) (1.5s)
+  ✓   18 [chromium] › e2e/core-n5-login-scroll-top.spec.ts:19:9 › 1280x720 › AC-492: login สำเร็จหลังเลื่อนลงสุด → dashboard อยู่ใต้ header ในจอ และ frame แรก scrollY = 0 (1280) (2.8s)
+  ✓   19 [chromium] › e2e/line-6a-login.spec.ts:58:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › login → ปุ่ม LINE → liff.login 1 ครั้ง (redirectUri = หน้า LINE) → กลับ return_to แบบล็อกอินแล้ว + liff.logout (2.7s)
+  ✓   22 [chromium] › e2e/line-6b-signup.spec.ts:75:7 › AC-336: LINE ใหม่ที่ LINE ส่งอีเมล → สร้างบัญชีทันที › หน้า LINE → /th/account บัญชีใหม่ (ไม่มีฟอร์ม) โปรไฟล์แสดงอีเมลจาก LINE; ไม่มี _line_pending (3.8s)
+  ✓   23 [chromium] › e2e/line-6a-login.spec.ts:105:7 › AC-334: customer ที่ผูก LINE แล้ว ล็อกอินด้วย LINE บน browser ภายนอก › return_to=//evil.example → หลังล็อกอินไป /th/account (ไม่ออกนอกร้าน) (5.5s)
+  ✓   21 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280) (6.4s)
+  ✓   25 [chromium] › e2e/line-6a-login.spec.ts:127:7 › AC-335: ทางล้มและลองใหม่ › ยกเลิก liff.login → line-login-error + line-retry-button และ liff.login รวม 1 ครั้ง (2.1s)
+  ✓   14 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:132:5 › AC-491 (2ก) + AC-493 (ก) + AC-509 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (13.9s)
+  ✓   27 [chromium] › e2e/line-6a-login.spec.ts:152:7 › AC-335: ทางล้มและลองใหม่ › verify ปฏิเสธ → error + liff.logout ไม่มี _medusa_jwt; ลองใหม่ (browser ภายนอก) → logout แล้ว login อีก 1 ครั้ง (1.6s)
+  ✓   26 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280) (3.7s)
+  ✓   29 [chromium] › e2e/line-6a-login.spec.ts:182:7 › AC-335: ทางล้มและลองใหม่ › ใน LINE app: verify ปฏิเสธ → error; ลองใหม่ = reload ไม่มี liff.login (2.3s)
+  ✓   24 [chromium] › e2e/line-6b-signup.spec.ts:93:7 › AC-337: LINE ใหม่ที่ไม่ส่งอีเมล → กรอกอีเมล + ยืนยัน OTP 6 หลัก › ฟอร์ม line/complete: error ราย field ไทย → ขอรหัส → รหัสผิด → OTP จริง → /th/account อีเมลนั้น (8.0s)
+  ✓   30 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280) (2.4s)
+  ✓   32 [chromium] › e2e/line-6b-signup.spec.ts:158:7 › AC-337: LINE ใหม่ที่ไม่ส่งอีเมล → กรอกอีเมล + ยืนยัน OTP 6 หลัก › /th/account/line/complete ไม่มี pending → หน้า login + line-login-error (expired) (642ms)
+  ✓   31 [chromium] › e2e/line-6a-login.spec.ts:201:7 › AC-335: ทางล้มและลองใหม่ › LINE ที่ยังไม่ผูก customer และไม่ส่งอีเมล → ทางสมัคร (LINE-6b) ไม่มี _medusa_jwt (1.5s)
+  ✓   33 [chromium] › e2e/line-8a-portal.spec.ts:104:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่มีอีเมล: ปุ่ม LINE ของ portal → affiliate-line-complete-form (ชื่อ prefill ไม่มีขั้นอีเมล) → คำสงวน → รหัสถูก → pending (3.9s)
+  ✓   35 [chromium] › e2e/line-6a-login.spec.ts:216:9 › AC-335: ทางล้มและลองใหม่ › ปิด JavaScript › หน้า LINE แสดง line-js-required และฟอร์มอีเมล/รหัสผ่านที่ /th/account ยังล็อกอินได้ (2.9s)
+  ✓   34 [chromium] › e2e/line-6b-signup.spec.ts:167:7 › AC-338: LINE อีเมลตรง customer emailpass → ไม่สร้างซ้ำ ไม่ auto-link › หน้า login + line-login-error ข้อความ email_exists และ customer อีเมลนั้น = 1 (3.7s)
+  ✓   37 [chromium] › e2e/line-n11-complete-layout.spec.ts:36:9 › 1280x800 › AC-370 (1)(3): ฟอร์มสมัครด้วย LINE อยู่ตำแหน่งและกว้างเท่าฟอร์ม login (1280) (821ms)
+  ✓   39 [chromium] › e2e/line-n11-complete-layout.spec.ts:61:9 › 1280x800 › AC-370 (2)(3): ฟอร์มสมัคร affiliate ด้วย LINE อยู่กลางจอ (1280) (1.8s)
+  ✓   28 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:168:5 › AC-491 (2ข) + AC-493 (ข) + AC-509 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (11.8s)
+  ✓   40 [chromium] › e2e/line-n11-complete-layout.spec.ts:36:9 › 375x812 › AC-370 (1)(3): ฟอร์มสมัครด้วย LINE อยู่ตำแหน่งและกว้างเท่าฟอร์ม login (375) (1.3s)
+  ✓   38 [chromium] › e2e/line-6b-signup.spec.ts:191:7 › AC-352: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ทางสมัคร ไม่ใช่บัญชี A › LINE ใหม่มีอีเมล → /th/account เป็นบัญชีใหม่ (4.4s)
+  ✓   42 [chromium] › e2e/line-n11-complete-layout.spec.ts:61:9 › 375x812 › AC-370 (2)(3): ฟอร์มสมัคร affiliate ด้วย LINE อยู่กลางจอ (375) (863ms)
+  ✓   36 [chromium] › e2e/line-8a-portal.spec.ts:143:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › LINE ใหม่ไม่มีอีเมล: ยืนยัน OTP ก่อน → ขั้นชื่อ + รหัสแนะนำ → pending (5.1s)
+  ✓   43 [chromium] › e2e/line-6b-signup.spec.ts:204:7 › AC-352: มี session customer A แล้วเปิดหน้า LINE ด้วย LINE ใหม่ → ทางสมัคร ไม่ใช่บัญชี A › LINE ใหม่ไม่มีอีเมล → line-complete-form และไม่มี session ของ A (3.5s)
+  ✓   45 [chromium] › e2e/line-8a-portal.spec.ts:177:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › ผูกแล้ว → portal ทันที (ไม่มีหน้าสมัคร) (3.2s)
+  ✓   44 [chromium] › e2e/line-n8-otp-confirm-recover.spec.ts:35:7 › AC-366 (7): ยืนยัน OTP แล้วแต่สร้างบัญชีไม่ได้ → กดยืนยันซ้ำแล้วเข้าบัญชีได้ › confirm สำเร็จนอกหน้า → กรอก OTP เดิม + กดยืนยัน → /th/account อีเมลนั้น ไม่มี error (5.1s)
+  ✓   47 [chromium] › e2e/line-8a-portal.spec.ts:191:7 › AC-340: portal ด้วย LINE — สมัคร/ล็อกอิน/อีเมลซ้ำ › อีเมลตรง affiliate emailpass → หน้า login ของ portal + affiliate-line-login-error email_exists ไม่มี session (2.4s)
+  ✓   41 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:203:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (8.5s)
+  ✓   50 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:58:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยรหัสสงวน → error ใต้ช่องรหัสแนะนำ ไม่มี error ระดับฟอร์ม ค่าทุกช่องคงอยู่ (1.3s)
+  ✓   48 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:79:7 › AC-265 SFUI-26d: ที่อยู่ในบัญชี (add-address, edit-address-modal) › address-2-input ช่องว่างล้วน → address-2-input-error ใต้ช่อง ไม่มี address-error และที่อยู่ไม่เปลี่ยน (4.1s)
+  ✓   49 [chromium] › e2e/line-8a-portal.spec.ts:224:5 › หน้า LINE ของ portal + intent=link: เชื่อมกับ affiliate (ไม่ใช่ customer ของ session ร้าน); ไม่มี session portal → login portal ไม่โหลด LIFF (4.3s)
+  ✓   51 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:88:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยชื่อช่องว่างล้วน → affiliate-register-name-error ไม่ส่ง server action (2.0s)
+  ✓   53 [chromium] › e2e/line-8a-portal.spec.ts:280:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › affiliate ผูกแล้ว → /th/affiliate/line/programs → /th/affiliate/programs ล็อกอินแล้ว (4.3s)
+  ✓   54 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:107:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › login ช่องว่าง → error ใต้สองช่อง ไม่ส่ง server action; error ระดับฟอร์มยังขึ้นเมื่อรหัสผิด (3.9s)
+  ✓   52 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:134:7 › AC-265 SFUI-26d: ที่อยู่ในบัญชี (add-address, edit-address-modal) › หลายช่องว่าง → error ใต้ทุกช่อง focus ช่องแรกตามลำดับ DOM; แก้ครบแล้วบันทึก → เพิ่มที่อยู่ (6.1s)
+  ✓   55 [chromium] › e2e/line-8a-portal.spec.ts:307:7 › AC-344: deep link ของ portal เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app, LIFF ID เดียวกับร้าน) › LINE ใหม่ → affiliate-line-complete-form ไม่มี _medusa_jwt (1.3s)
+  ✓   46 [chromium] › e2e/sfui-20-address.spec.ts:86:5 › AC-62: checkout — จังหวัดว่าง/ช่องว่างล้วน → error ใต้ช่อง (จัดส่ง/ใบเสร็จ/ที่อยู่ที่บันทึกไว้ที่ไม่มีจังหวัด) (13.4s)
+  ✓   57 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:191:7 › AC-265 (SFUI-26c) ฟอร์มชื่อในโปรไฟล์ › AC-265 (SFUI-26c): ฟอร์มชื่อ — ชื่อช่องว่างล้วน → error ใต้ช่อง, ไม่ส่ง action, error-message ไม่แสดง, ชื่อใน Medusa ไม่เปลี่ยน (2.5s)
+  ✓   58 [chromium] › e2e/line-8a-portal.spec.ts:334:7 › AC-351: customer emailpass อีเมลเดียวกัน → สมัคร affiliate ด้วย LINE ได้ (กฎ 20c) › สมัคร affiliate สำเร็จ; customer ยังล็อกอินด้วยรหัสผ่านได้; identity LINE ไม่มี customer_id (2.1s)
+  ✓   61 [chromium] › e2e/line-8a-portal.spec.ts:385:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true (1.2s)
+  ✓   59 [chromium] › e2e/sfui-20-address.spec.ts:140:5 › AC-62: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดบังคับ; ช่องว่างล้วนใน modal → error ใต้ช่อง (3.8s)
+  ✓   62 [chromium] › e2e/line-8a-portal.spec.ts:405:7 › AC-355 (portal): สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอิน portal สำเร็จตามปกติ ไม่ส่ง friend_flag (1.4s)
+  ✓   60 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:285:7 › AC-265 SFUI-26e: ที่อยู่ใบเสร็จของโปรไฟล์ (profile-billing-address) › billing-province-input ช่องว่างล้วน → error ใต้ช่อง ไม่มี error-message และที่อยู่ใบเสร็จไม่เปลี่ยน (2.8s)
+  ✓   64 [chromium] › e2e/line-8a-portal.spec.ts:429:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › portal: A ค้างที่ affiliate/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired (2.5s)
+  ✓   56 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:148:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS เปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS on) (9.7s)
+  ✓   65 [chromium] › e2e/sfui-26-account-field-errors.spec.ts:333:7 › AC-265 SFUI-26e: ที่อยู่ใบเสร็จของโปรไฟล์ (profile-billing-address) › ทุกช่องบังคับเป็นช่องว่างล้วน → error ใต้ทุกช่อง (รวมเบอร์โทร) focus ช่องแรก ไม่ส่ง action; กรอกครบแล้วบันทึก → ที่อยู่ใบเสร็จใหม่ (5.3s)
+  ✓   68 [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:55:5 › AC-264 (1): สมัคร — ชื่อมีแต่ช่องว่าง → error ใต้ช่องจาก schema ฝั่ง client ไม่เรียก server action (891ms)
+  ✓   66 [chromium] › e2e/line-8a-portal.spec.ts:456:7 › qa #819 D1: เครื่องใช้ร่วม — สมัครด้วย LINE ที่ค้างไม่ตกไปถึงคนถัดไป › ร้าน: A ค้างที่ account/line/complete → B ล็อกอิน LINE แล้วออก → หน้า complete = expired (5.3s)
+  ✓   69 [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:88:7 › AC-264 (2): ไม่มี JS › สมัครด้วยชื่อช่องว่างล้วน → หน้าใหม่แสดง error ใต้ช่องจาก server, ค่าที่กรอกยังอยู่, ไม่สร้าง customer (1.8s)
+  ✓   71 [chromium] › e2e/sfui-26b-auth-field-errors.spec.ts:134:5 › AC-264 (3): อีเมลที่มีบัญชีแล้ว → register-email-exists ผูกกับ email-input (aria-invalid + aria-describedby) (2.8s)
+  ✓   63 [chromium] › e2e/sfui-20-address.spec.ts:231:5 › AC-63: checkout — ไม่มีช่องประเทศ, ส่งแล้ว cart.country_code = th และที่อยู่ที่บันทึกไว้ (th) จับคู่กับ shipping-address-select ทั้งก่อนส่งและหลัง reload (13.2s)
+  ✓   70 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:95:5 › AC-266 (1): ตำบลช่องว่างล้วน + อีเมล abc → error ใต้สองช่อง ไม่ส่ง server action ไม่มี address-error-message (6.7s)
+  ✓   67 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:148:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS ปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS off) (12.5s)
+  ✓   75 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:57:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › login affiliate → POST, 200, path เดิม, URL ไม่มีอีเมล/รหัสผ่าน (734ms)
+  ✓   73 [chromium] › e2e/sfui-20-address.spec.ts:288:5 › AC-63: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์ไม่มีช่องประเทศ บันทึกแล้ว country_code = th (4.7s)
+  ✓   76 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:80:7 › AC-286: ปิด JS — ฟอร์ม affiliate ส่ง POST ค่าไม่ลง URL › สมัคร affiliate (รหัสสงวน) → POST, 200, path เดิม, URL ไม่มี name/code/email/password (722ms)
+  ✓   78 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:109:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/affiliate/login → 200 + affiliate-login-page (22ms)
+  ✓   72 [chromium] › e2e/sfui-26g-discount-field-error.spec.ts:12:5 › AC-267: โค้ดที่ไม่มี → promotion-error เป็น FieldError ของ discount-input; แก้ค่าแล้ว aria-invalid หาย (7.3s)
+  ✓   79 [chromium] › e2e/sfui-26n-form-post-no-js.spec.ts:117:7 › AC-286 (3): regression guard กฎ 109c — POST urlencoded ไม่มี Next-Action render หน้าเดิม › POST ไป /th/account/profile (login แล้ว) → 200 + profile-page-wrapper และทุก <form> มี method="post" (944ms)
+  ✓   77 [chromium] › e2e/sfui-20-address.spec.ts:348:5 › AC-489: บัญชี — city-input ของ modal เพิ่ม/แก้ที่อยู่ และ billing-city-input/billing-postcal-code-input ของโปรไฟล์มี autocomplete ตาม token ของ HTML (2.1s)
+  ✓   81 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:62:5 › AC-289 (1): login ถูกต้องแบบไม่มี JS → เข้า portal (1.0s)
+  ✓   82 [chromium] › e2e/sfui-20-address.spec.ts:391:5 › AC-487 (b): address-delete-button ระหว่างลบ — spinner aria-hidden ชื่อปุ่ม ลบ ไม่มี status ในปุ่ม (847ms)
+  ✘   83 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:86:5 › AC-289 (2): รหัสผ่านผิดแบบไม่มี JS → affiliate-login-error, อีเมลคงค่า, รหัสผ่านว่าง, ฟอร์มสมัครไม่มี error (803ms)
+  ✘   74 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:130:5 › AC-266 (2): ใบเสร็จแยกว่าง → error ใต้ช่อง billing; เลือกที่อยู่ที่บันทึกไว้ → error ของช่องจัดส่งที่ถูกเติมหาย (6.7s)
+  ✘   84 [chromium] › e2e/sfui-20-address.spec.ts:423:5 › AC-500 (3): address-delete-button ระหว่างลบ aria-busy=true + disabled, จบแล้วไม่มี aria-busy (723ms)
+  ✓   85 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:123:5 › AC-289 (3): สมัครด้วยรหัสสงวนแบบไม่มี JS → error ใต้ช่องรหัส ค่าคง รหัสผ่านว่าง (661ms)
+  ✓   86 [chromium] › e2e/sfui-26o-affiliate-no-js.spec.ts:161:5 › AC-289 (4): สมัครด้วยชื่อช่องว่างล้วนแบบไม่มี JS → affiliate-register-name-error = กรุณากรอก<label> (450ms)
+  ✓   89 [chromium] › e2e/sfui-29-password-min-length.spec.ts:42:5 › AC-300 (4): สมัคร (JS) รหัส 7 ตัว → password-input-error ภาษาไทย ไม่เรียก server action (619ms)
+  ✓   90 [chromium] › e2e/sfui-29-password-min-length.spec.ts:79:7 › AC-300 (5): ไม่มี JS › password-input มี minlength=8 — รหัส 7 ตัวถูก browser กันไว้ ไม่สร้าง customer (713ms)
+  ✘   80 [chromium] › e2e/sfui-26g-discount-field-error.spec.ts:79:5 › AC-267 (D1): promotion-error ไม่ทำให้ช่องกว้างขึ้นหรือปุ่มเลื่อน — cart/checkout ที่ 1280 และ 375 (8.0s)
+  ✓   88 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:161:5 › AC-266 (4): error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม (6.7s)
+  ✓   87 [chromium] › e2e/sfui-20-address.spec.ts:477:5 › AC-64: สรุปที่อยู่ (checkout review, หน้าคำสั่งซื้อ, shipping-address-select, การ์ดที่อยู่, current-info ใบเสร็จ) ไม่มีประเทศ และเมนูข้างไม่มีตัวเลือก region (7.7s)
+  ✓   91 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:194:5 › AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก (4.3s)
+  ✓   92 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:227:5 › AC-295: บันทึก A → แท็บที่สองบันทึก B → แท็บแรกกดแก้ไข → เลิกติ๊ก → ช่อง billing = B (4.0s)
+  ✓   93 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:272:5 › AC-298: บันทึก A → แท็บที่สองบันทึก B + อีเมลใหม่ → แท็บแรกกดแก้ไข → ช่อง shipping = B, อีเมล = ใหม่ ไม่ reload (4.3s)
+  ✓   94 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:315:5 › AC-298 digital-only: แท็บที่สองบันทึกอีเมลใหม่ → แท็บแรกกดแก้ไข → billing-email-input = ใหม่ ไม่มีช่อง shipping (2.6s)
+  ✓   95 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:423:9 › AC-299 (1280×720) › (a) บันทึก A แบบติ๊ก → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกกดแก้ไข → ไม่ติ๊ก ช่อง billing = C ไม่ reload (5.3s)
+  ✓   96 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:446:9 › AC-299 (1280×720) › (b) บันทึกแบบเลิกติ๊ก (C) → แท็บสองติ๊กบันทึก → แท็บแรกกดแก้ไข → ติ๊ก ไม่มีช่อง billing ไม่ reload (3.9s)
+  ✓   97 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:467:9 › AC-299 (1280×720) › (c) ฟอร์มปิด: แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ด → สรุปใบเสร็จ = C → กดแก้ไข → ไม่ติ๊ก (4.9s)
+  ✓   98 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:495:9 › AC-299 (1280×720) › (d) กรณีควบคุม: เลิกติ๊กค้าง/ติ๊กค้าง (ไม่บันทึก) → ใส่โค้ด (สถานะที่บันทึกเดิม) → checkbox คงตามผู้ใช้ (5.8s)
+  ✓   99 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:423:9 › AC-299 (375×812) › (a) บันทึก A แบบติ๊ก → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกกดแก้ไข → ไม่ติ๊ก ช่อง billing = C ไม่ reload (6.8s)
+  ✓  100 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:446:9 › AC-299 (375×812) › (b) บันทึกแบบเลิกติ๊ก (C) → แท็บสองติ๊กบันทึก → แท็บแรกกดแก้ไข → ติ๊ก ไม่มีช่อง billing ไม่ reload (6.8s)
+  ✓  101 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:467:9 › AC-299 (375×812) › (c) ฟอร์มปิด: แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ด → สรุปใบเสร็จ = C → กดแก้ไข → ไม่ติ๊ก (7.6s)
+  ✓  102 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:495:9 › AC-299 (375×812) › (d) กรณีควบคุม: เลิกติ๊กค้าง/ติ๊กค้าง (ไม่บันทึก) → ใส่โค้ด (สถานะที่บันทึกเดิม) → checkbox คงตามผู้ใช้ (6.5s)
+  ✓  103 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:537:7 › ไม่มี JS (กฎ 101) › HTML ไม่มี novalidate; ตำบลช่องว่างล้วน (ผ่าน required ของ browser) → server ตอบ error ใต้ช่อง ไม่บันทึก (2.4s)
+  4 failed
+  99 passed (2.5m)
+
+### รันซ้ำ sfui-20-address, sfui-26f-checkout-field-errors, sfui-26g-discount-field-error, sfui-26o-affiliate-no-js
+  30 passed (1.7m)
+
+## playwright project unit
+
+  408 passed (7.8s)
+
+## pnpm lint && pnpm typecheck
+lint exit 0 (0 errors), typecheck exit 0
