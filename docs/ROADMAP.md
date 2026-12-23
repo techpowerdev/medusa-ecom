@@ -343,11 +343,11 @@ Depends ทุกตัว = PR เอกสาร r71 · branch `feat/<TASK>-<s
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
-| SFUI-N16 | 09 | (test-only) AC-549 (1) ตรวจช่อง + error ใต้ header แทน label sr-only + ห่อ AC-549 (3) ด้วย `step` | `e2e/sfui-27-focus-under-header.spec.ts` | AC-559 | — | ☑ |
+| SFUI-N16 | 09 | (test-only) AC-549 (1) ตรวจช่อง + error ใต้ header แทน label sr-only + ห่อ AC-549 (3) ด้วย `step` | `e2e/sfui-27-focus-under-header.spec.ts` | AC-559 | — | ☑ #1056 |
 | CORE-N16 | 01 | 404 ของ prefetch ลิงก์สินค้าที่ 1280 หลังเพิ่มสินค้า — e2e red ก่อน; ทำซ้ำไม่ได้ = ปิดไม่มีโค้ด | `e2e/core-n16-product-link-prefetch.spec.ts`, (ถ้าแก้) `cart-dropdown`, `cart/components/item` | AC-560 | ✓ ถ้าแก้โค้ด | ☐ |
-| CORE-N17 | 01 | (test-only) guard `createPromotion` ครอบ `e2e/support/` | `e2e/core-n15-e2e-helpers.unit.spec.ts` | AC-561 | — | ☑ |
-| PAY-N8 | 06 | hook PAY-N7a query `payment_collection` ครั้งเดียว + ลบ `checkCollectionStripeSessions` ที่ไม่มีผู้ใช้ | `workflows/hooks/refresh-payment-collection-paid-guard.ts`, `lib/stripe-session-guard.ts` | AC-562 | — | ☑ |
-| PAY-N9 | 06 | (test-only) integration กฎ 46a สถานะไม่รู้จัก/ไม่มีสถานะ → retry/give_up | `integration-tests/http/group-buy-payment-check.spec.ts` | AC-563 | — | ☑ |
+| CORE-N17 | 01 | (test-only) guard `createPromotion` ครอบ `e2e/support/` | `e2e/core-n15-e2e-helpers.unit.spec.ts` | AC-561 | — | ☑ #1055 |
+| PAY-N8 | 06 | hook PAY-N7a query `payment_collection` ครั้งเดียว + ลบ `checkCollectionStripeSessions` ที่ไม่มีผู้ใช้ | `workflows/hooks/refresh-payment-collection-paid-guard.ts`, `lib/stripe-session-guard.ts` | AC-562 | — | ☑ #1057 |
+| PAY-N9 | 06 | (test-only) integration กฎ 46a สถานะไม่รู้จัก/ไม่มีสถานะ → retry/give_up | `integration-tests/http/group-buy-payment-check.spec.ts` | AC-563 | — | ☑ #1058 |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r71 → train A (ไม่มี UI): SFUI-N16 + CORE-N17 + PAY-N8 + PAY-N9 → CORE-N16 (e2e red; ถ้าแก้โค้ดต้องผ่าน qa) · ทั้ง 5 ตัวขนานได้ (∥ — ไม่มีไฟล์ร่วม)
 - closure `refund_email` (CI รัน pay-19): PAY-N8 (`src/workflows/hooks/*`, `src/lib/*stripe*`), CORE-N16 ถ้าแก้ `modules/cart/*` · ไม่อยู่: SFUI-N16, CORE-N17, PAY-N9 (`integration-tests/` — `backend=true` อย่างเดียว)
