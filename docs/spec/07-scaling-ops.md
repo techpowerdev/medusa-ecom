@@ -1512,6 +1512,48 @@ unit Playwright (`test:e2e:unit` — job `lint-typecheck`): AC-498 (1)–(4) · 
 ### Open questions (OPS-N4)
 none
 
+## Follow-up r67 — OPS-N5 Vitest timeout 5000ms ตอนเครื่องมีโหลด (2026-12-23 — owner "เปิด r67 ทำทั้งหมด")
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `e5e553b9` · ต่อจากกฎข้อ 35 · AC-505
+ที่มา: review #995 + builder r66 — `src/ev-7c-digital-only-checkout.test.ts`, `src/pay-32-completed-cart.test.tsx` (และ `fs-37`, `pay-16` ที่ builder เจอ) ล้มด้วย
+`Test timed out in 5000ms` เมื่อเครื่องมีโหลด (รันเดี่ยวผ่าน) — owner: หาสาเหตุ ไม่ใช่แค่เพิ่ม timeout
+ตรวจบน `e5e553b9` (สมมติฐาน — ยังไม่วัด): ทั้งสี่ไฟล์ `await import(...)` module ใหญ่ **ภายใน `it`** หลัง `vi.mock` — `ev-7c:524-609` (`@lib/data/cart`), `pay-32:69-279`
+(`@lib/data/cart`, page/layout ของ app — มี `vi.resetModules` 3 จุดจึง import ใหม่ทุก test), `fs-37` 3 จุด, `pay-16-payment-step-state` 3 จุด → เวลา transform + evaluate ของ module graph
+ตกอยู่ใน timeout ของ test แรกที่ import (เครื่องมีโหลด = ช้าหลายเท่า) · `pay-16-payment-container.test.ts` import แบบ static ทั้งหมด (ไม่เข้าสมมติฐาน — ตรวจเมื่อทำซ้ำได้เท่านั้น) ·
+รูปแบบ import ใน `it` มีใน `src/` อีกมาก (~100 ไฟล์) — ไม่แก้ทั้งหมดในรอบนี้
+Out of scope: เปลี่ยน pool/isolate ของ Vitest ทั้งชุด · แก้ไฟล์ test อื่นที่ไม่เคยล้ม (ทำเมื่อเห็นล้มจริง — แบบเดียวกัน)
+
+### What Medusa already gives us / Data model / Workflows / API routes / Admin UI / Storefront
+none (test-only + `vitest.config.mts` ถ้าจำเป็น)
+
+### Business rules (OPS-N5)
+36. (OPS-N5) (a) builder **วัดก่อนแก้**: เวลา import ของ module ที่ใหญ่ที่สุดในแต่ละไฟล์ (เช่น `performance.now()` รอบ `await import`) และเวลาของ test แรก ทั้งตอนรันเดี่ยวและตอนมีโหลด
+        (รันไฟล์นั้นพร้อม `vitest run` ทั้งชุดอีกชุดในเครื่องเดียวกัน) — บันทึกใน evidence; สาเหตุที่วัดได้ต่างจากสมมติฐาน → รายงานก่อนแก้
+    (b) ถ้าเป็นเวลา import: ย้าย import ที่ไม่ต้อง reset ไปเป็น static import ระดับ module (Vitest hoist `vi.mock` ก่อน import — เวลาไปอยู่ช่วง collect ซึ่งไม่ผูก timeout ของ test)
+        หรือ `beforeAll`; ไฟล์ที่ต้อง `vi.resetModules` (pay-32) ลด graph ที่ import ใหม่ (mock component/ข้อมูลที่ test นั้นไม่ได้ตรวจ) ก่อนพิจารณา timeout ต่อไฟล์
+    (c) ปรับ timeout ได้เฉพาะต่อไฟล์/describe ที่ยังเกินหลัง (b) พร้อมตัวเลขที่วัดได้ใน comment (แบบ `line-n7-affiliate-headers.test.ts:58`) — ห้ามเพิ่ม `testTimeout` ทั้งชุดใน `vitest.config.mts`
+    (d) พฤติกรรมที่ test ตรวจไม่เปลี่ยน: จำนวน test และชื่อ test เดิม ผ่านทั้งหมด
+
+### Acceptance criteria (OPS-N5)
+- AC-505 (OPS-N5, กฎข้อ 36) (1) `docs/evidence/r67/OPS-N5-tests.txt`: ตารางเวลา import/test แรกของ 4 ไฟล์ ก่อน/หลังแก้ ทั้งรันเดี่ยวและมีโหลด + คำสั่งที่ใช้;
+  (2) มีโหลด (รัน 4 ไฟล์พร้อม `pnpm --filter storefront test:unit` อีกชุด) 5 รอบ: ก่อนแก้มี timeout ≥ 1 ครั้ง (ถ้าทำซ้ำไม่ได้ บันทึกไว้และใช้เวลา test แรกเป็นเกณฑ์แทน) →
+  หลังแก้ 0 timeout และเวลา test แรกของแต่ละไฟล์ภายใต้โหลด < 2,000ms; (3) จำนวน test ของ 4 ไฟล์เท่าเดิม (`vitest list` ก่อน/หลัง) และผ่านทั้งหมด;
+  (4) `vitest.config.mts` ไม่มี `testTimeout`/`hookTimeout` ใหม่ (static: diff ของ PR); timeout ต่อไฟล์ (ถ้ามี) มี comment ตัวเลขที่วัด
+- ทำซ้ำไม่ได้และวัดแล้วไม่พบเวลาที่ผิดปกติ → builder หยุดและรายงาน (ไม่แก้แบบเดา)
+
+### Test plan (OPS-N5)
+unit Vitest ทั้งชุด (CI) + การวัดในเครื่องตาม AC-505 (1)(2)
+
+### Tasks (OPS-N5)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| OPS-N5 | ☐ (test-only) วัดสาเหตุ Vitest timeout ใต้โหลดแล้วย้าย import หนักออกจาก `it` (กฎข้อ 36) | `apps/storefront/src/ev-7c-digital-only-checkout.test.ts`, `apps/storefront/src/pay-32-completed-cart.test.tsx`, `apps/storefront/src/fs-37-flash-text-fixes.test.ts`, `apps/storefront/src/pay-16-payment-step-state.test.ts` | ~0 + ~150 test (ย้าย import) | AC-505 | PR เอกสาร r67 | — |
+
+∥ ทุก task r67 (ไม่มีไฟล์ร่วม — PAY-N4 แตะ `pay-n2-promptpay-poll-race.test.tsx` คนละไฟล์) · `pay-16-payment-step-state.test.ts` อยู่ใน closure `refund_email` (`src/*payment*` — กฎข้อ 33)
+→ CI รัน pay-19 · evidence `docs/evidence/r67/OPS-N5-tests.txt`
+
+### Open questions (OPS-N5)
+none
+
 ## Open questions (รอบ 35)
 - **Q-O6** [**ตอบแล้ว: ก — owner 2026-11-18** (placeholder inline เฉพาะบรรทัด build); ไม่เปลี่ยนคำตัดสินข้อ ก] (พบระหว่างวางแผน: `medusa build` โหลด `medusa-config.ts` → guard ของ ADR-010/OPS-7/OPS-21 throw เมื่อ `NODE_ENV=production` แต่ stage build ของ Dockerfile ไม่มี env → image build ล้มถ้าตั้งแค่ `NODE_ENV`):
   (ก) **[แนะนำ]** placeholder inline เฉพาะบรรทัด build ของ Dockerfile (กฎ b; ไม่มี `ALLOW_TEST_PROVIDERS`) — ไม่แตะโค้ด app/guard/ADR; ผลกระทบ: guard env ตัวใหม่ในอนาคตต้องเพิ่ม placeholder ที่ Dockerfile ด้วย (ลืม → job `docker-worker-mode` แดงทันที ไม่หลุดเงียบ), บรรทัด build ยาวขึ้น ~5 ตัวแปร
