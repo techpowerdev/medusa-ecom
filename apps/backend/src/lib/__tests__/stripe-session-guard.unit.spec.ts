@@ -1,7 +1,7 @@
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { PAYMENT_ALREADY_COMPLETED } from "../../api/store/payment-collections/errors"
-import { cancelStripeSessionPayment, checkCollectionStripeSessions, UNPAID_STATUSES } from "../stripe-session-guard"
+import { cancelStripeSessionPayment, checkStripeSessions, UNPAID_STATUSES } from "../stripe-session-guard"
 
 // PAY-N7a (spec 06 กฎข้อ 45a, AC-556): helper ร่วมแบบไม่ถือ lock — ใช้ใน hook ที่อยู่ใต้ lock ของ workflow ชั้นนอกแล้ว
 // (พฤติกรรมตรวจ/ยกเลิกทั้งหมดครอบโดย unit ของ guard เดิม `api/store/payment-collections/__tests__/stripe-session-guard.unit.spec.ts`)
@@ -27,11 +27,11 @@ function setup({ storedStatus = "requires_action", authorize = async (): Promise
   return { scope, payment, locking, cancelPayment }
 }
 
-describe("checkCollectionStripeSessions (PAY-N7a — no lock)", () => {
+describe("checkStripeSessions (PAY-N7a — no lock)", () => {
   it("cancel: true + PI unpaid → cancels the PI without resolving or calling the locking module", async () => {
     const { scope, locking, cancelPayment } = setup()
 
-    await checkCollectionStripeSessions(scope, "pay_col_1", { cancel: true })
+    await checkStripeSessions(scope, [session], { cancel: true })
 
     expect(cancelPayment).toHaveBeenCalledWith("pp_stripe-promptpay_stripe", { data: { id: "pi_1" } })
     expect(locking.execute).not.toHaveBeenCalled()
@@ -42,14 +42,14 @@ describe("checkCollectionStripeSessions (PAY-N7a — no lock)", () => {
   it("default (no cancel) → checks only", async () => {
     const { scope, cancelPayment } = setup()
 
-    await checkCollectionStripeSessions(scope, "pay_col_1")
+    await checkStripeSessions(scope, [session])
     expect(cancelPayment).not.toHaveBeenCalled()
   })
 
   it("paid → 409 PAYMENT_ALREADY_COMPLETED without cancelling", async () => {
     const { scope, cancelPayment } = setup({ authorize: async () => ({ id: "pay_1" }) })
 
-    await expect(checkCollectionStripeSessions(scope, "pay_col_1", { cancel: true })).rejects.toMatchObject({
+    await expect(checkStripeSessions(scope, [session], { cancel: true })).rejects.toMatchObject({
       code: PAYMENT_ALREADY_COMPLETED,
     })
     expect(cancelPayment).not.toHaveBeenCalled()

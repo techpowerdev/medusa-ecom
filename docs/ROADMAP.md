@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-24 (sync develop → feature r70: PAY-N6 #1047, train #1051 (PAY-N7a #1049, PAY-N7b #1050) — AC-552–558 + เอกสาร #1046, #1048, ปิดรอบ #1052; ฝั่ง feature ไม่มี task r70) · 2026-12-24 (sync develop → feature r69: train #1041 (SFUI-N15, CORE-N15), SFUI-N14 #1042, SFUI-N13 #1043 — AC-547–551 + เอกสาร #1038, ปิดรอบ; ฝั่ง feature ไม่มี task r69) · 2026-12-23 (sync develop → feature r68: train #1031 (PAY-N5, CORE-N14), #1032 (CORE-N13, SFUI-N10), #1035 (SFUI-N11, SFUI-N12) — AC-540–546 + เอกสาร #1026, ปิดรอบ #1036; ฝั่ง feature ไม่มี task r68) · 2026-12-23 (feature/xendit-payout: ปิด r67 — XP-N39 ☑ #1008 (AC-530) + XP-N40 ☑ #1022 (AC-531) + spec #1007; sync develop → feature #1019 และ PR นี้ (ปิด r67 develop #1024: train #1023 = CORE-N12/SFUI-N9 AC-511–514)) · 2026-12-23 (sync develop → feature r67: train #1018 = SFUI-N4..N7, OPS-N5, PAY-N4, CORE-N9/N10 — AC-499–509; เอกสาร #1017 = CORE-N11 ✕ + CORE-N12/SFUI-N9 AC-511–514) · 2026-12-23 (feature/xendit-payout: follow-up r67 — XP-N39 (AC-530, review #997) + XP-N40 (AC-531, `aria-busy` ปุ่มสมัครระหว่างอัปโหลด — owner ตัดสิน
+อัปเดตล่าสุด: 2026-12-24 (sync develop → feature r71: train #1060 (CORE-N17 #1055, SFUI-N16 #1056, PAY-N8 #1057, PAY-N9 #1058) + CORE-N16 ✕ #1059 — AC-559–563 + เอกสาร #1054, ปิดรอบ #1061; ฝั่ง feature ไม่มี task r71) · 2026-12-24 (sync develop → feature r70: PAY-N6 #1047, train #1051 (PAY-N7a #1049, PAY-N7b #1050) — AC-552–558 + เอกสาร #1046, #1048, ปิดรอบ #1052; ฝั่ง feature ไม่มี task r70) · 2026-12-24 (sync develop → feature r69: train #1041 (SFUI-N15, CORE-N15), SFUI-N14 #1042, SFUI-N13 #1043 — AC-547–551 + เอกสาร #1038, ปิดรอบ; ฝั่ง feature ไม่มี task r69) · 2026-12-23 (sync develop → feature r68: train #1031 (PAY-N5, CORE-N14), #1032 (CORE-N13, SFUI-N10), #1035 (SFUI-N11, SFUI-N12) — AC-540–546 + เอกสาร #1026, ปิดรอบ #1036; ฝั่ง feature ไม่มี task r68) · 2026-12-23 (feature/xendit-payout: ปิด r67 — XP-N39 ☑ #1008 (AC-530) + XP-N40 ☑ #1022 (AC-531) + spec #1007; sync develop → feature #1019 และ PR นี้ (ปิด r67 develop #1024: train #1023 = CORE-N12/SFUI-N9 AC-511–514)) · 2026-12-23 (sync develop → feature r67: train #1018 = SFUI-N4..N7, OPS-N5, PAY-N4, CORE-N9/N10 — AC-499–509; เอกสาร #1017 = CORE-N11 ✕ + CORE-N12/SFUI-N9 AC-511–514) · 2026-12-23 (feature/xendit-payout: follow-up r67 — XP-N39 (AC-530, review #997) + XP-N40 (AC-531, `aria-busy` ปุ่มสมัครระหว่างอัปโหลด — owner ตัดสิน
 `aria-busy` ทุกปุ่ม = develop spec 09 กฎ 118); ฝั่ง develop r67 = SFUI-N4..N8, OPS-N5, PAY-N4, CORE-N9..N11 — AC-499–510) ·
 2026-12-23 (feature/xendit-payout: ปิด r66 — XP-N38 ☑ #997 (AC-520) + spec #993; sync develop → feature #1002; qa XP-N38 N1 ไม่รับ — U+2060 ตั้งแต่ XP-N15) ·
 2026-12-23 (sync develop → feature r66: ปิด r65 #990, spec r66 #992, train #1001 = OPS-N4/PAY-N3/SFUI-N3/CORE-N5..N7 — AC-492–498; แก้ถ้อยคำ AC-484 (`.or().first()`) + U+200B ดิบ 3 จุดใน spec 09) · 2026-12-23 (feature/xendit-payout: follow-up r66 — XP-N38 (AC-520) + เอกสาร: spec 12 กฎ 35, spec 07 หมายเหตุ `--project` สองตัว, ADR-037; Q-R66-1 = ก ไม่ทำ guard (owner);
@@ -17,9 +17,9 @@
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
-  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047–#1050) เข้า release ถัดไปด้วย ·
+  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050, r71 4 task #1055–#1058) เข้า release ถัดไปด้วย ·
   **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
-- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r70 ปิด 2026-12-24 (develop 3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ฝั่ง feature ไม่มี task r70; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (develop 4 task ☑ #1039–#1043 ผ่าน train #1041; ฝั่ง feature ไม่มี task r69; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (develop 6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ฝั่ง feature ไม่มี task r68; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (feature XP-N39 ☑ #1008, XP-N40 ☑ #1022; develop 10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (feature XP-N38 ☑ #997; develop 7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (develop 9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r71 ปิด 2026-12-24 (develop 4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ฝั่ง feature ไม่มี task r71; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (develop 3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ฝั่ง feature ไม่มี task r70; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (develop 4 task ☑ #1039–#1043 ผ่าน train #1041; ฝั่ง feature ไม่มี task r69; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (develop 6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ฝั่ง feature ไม่มี task r68; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (feature XP-N39 ☑ #1008, XP-N40 ☑ #1022; develop 10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (feature XP-N38 ☑ #997; develop 7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (develop 9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -390,13 +390,13 @@ Depends ทุกตัว = PR เอกสาร r69 · branch `feat/<TASK>-<s
 - Q-R69-1 = ข: กลไกกันกดซ้ำเดิม (`disabled`) ไม่เปลี่ยน — test เดิมที่ล็อก `disabled` ระหว่างทำงานต้องผ่านโดยไม่แก้ (AC-547 (2), AC-548 (4))
 - **ผลจริง**: merge #1038 (spec r69 + Q-R69-1 = ข, Q-R69-2 = ก) → train #1041 (SFUI-N15 #1039, CORE-N15 #1040 — pay-28 รันจริงผ่าน) → SFUI-N14 #1042 → SFUI-N13 #1043
   (pay-19 รันผ่าน) · CI flaky 0 ทุกตัว · qa ผ่าน: SFUI-N13, SFUI-N14 (`docs/evidence/r69/SFUI-N13/`, `SFUI-N14/`) · ปิด 2026-12-24 (ยังไม่ release)
-- **follow-up หลัง r69** (ยังไม่มี task — รายละเอียดท้าย Tasks r69 ของ spec 09):
-  - (spec 09) qa #1042 D1 (ต่ำ) ดับเบิลคลิกเร็ว "เลือกวิธีจัดส่ง" ขณะช่องจำนวนผิด → หน้าเลื่อน 82px แล้วคลิกที่สองเปิด listbox ที่อยู่ (ข้อมูลไม่เปลี่ยน — ผลของ scroll-margin กฎ 111)
-  - (spec 09) review #1043 nit: อ่าน focus ใน `useLayoutEffect` ยืนยันแค่ Chromium (Firefox/WebKit ยังไม่ตรวจ — แย่สุดเท่า develop); ถ้อยคำกฎ 127 (b) แก้ให้ตรงโค้ดแล้วใน PR ปิดรอบ
-  - (spec 09) review #1043 nit: PR body อ้าง hydrate เพิ่ม — ไม่จริง (บันทึกเฉยๆ); `asChild` + `isLoading` ไม่คืน focus (remount) — ยังไม่มี call site
-  - (spec 09) qa #1043 N-1: Space ระหว่างรอทำให้หน้าเลื่อน → ปุ่มอาจอยู่นอกจอหลังคืน focus (`preventScroll`); N-3: 404 ของ RSC prefetch `/th/products/*` ที่ 1280 (มีบน develop เดิม)
-  - (spec 09) review #1042 nit: `labelBelowHeader` ใน e2e AC-549 (1) น้ำหนักน้อย (label sr-only); test AC-549 (3) ไม่ห่อ `step`
-  - (spec 01) review #1040 nit: guard AC-550 ตรวจแค่ `e2e/*.spec.ts` ชั้นบน ไม่ครอบ `e2e/support/` (ยอมรับได้)
+- **follow-up หลัง r69** (→ **r71** 2026-12-24 — ผลคัดต่อข้อ; หัวข้อ "follow-up r71"):
+  - (spec 09) qa #1042 D1 (ต่ำ) ดับเบิลคลิกเร็ว "เลือกวิธีจัดส่ง" ขณะช่องจำนวนผิด → หน้าเลื่อน 82px แล้วคลิกที่สองเปิด listbox ที่อยู่ (ข้อมูลไม่เปลี่ยน — ผลของ scroll-margin กฎ 111) → **✕**
+  - (spec 09) review #1043 nit: อ่าน focus ใน `useLayoutEffect` ยืนยันแค่ Chromium (Firefox/WebKit ยังไม่ตรวจ — แย่สุดเท่า develop); ถ้อยคำกฎ 127 (b) แก้ให้ตรงโค้ดแล้วใน PR ปิดรอบ → **✕**
+  - (spec 09) review #1043 nit: PR body อ้าง hydrate เพิ่ม — ไม่จริง (บันทึกเฉยๆ); `asChild` + `isLoading` ไม่คืน focus (remount) — ยังไม่มี call site → **✕**
+  - (spec 09) qa #1043 N-1: Space ระหว่างรอทำให้หน้าเลื่อน → ปุ่มอาจอยู่นอกจอหลังคืน focus (`preventScroll`) → **✕**; N-3: 404 ของ RSC prefetch `/th/products/*` ที่ 1280 (มีบน develop เดิม) → **CORE-N16**
+  - (spec 09) review #1042 nit: `labelBelowHeader` ใน e2e AC-549 (1) น้ำหนักน้อย (label sr-only); test AC-549 (3) ไม่ห่อ `step` → **SFUI-N16**
+  - (spec 01) review #1040 nit: guard AC-550 ตรวจแค่ `e2e/*.spec.ts` ชั้นบน ไม่ครอบ `e2e/support/` (ยอมรับได้) → **CORE-N17**
   - × feature: PR sync develop → feature ต้องแก้ไฟล์ฝั่ง feature ให้ผ่าน guard AC-551 (`common/components/input` เช่น `affiliate-portal.spec.ts:273`) และ AC-550 (`createPromotion` local)
   - (qa #1043 N-2 = Q-R69-2 focus หลังบันทึก/ลบสำเร็จ — อยู่ใน "ผลคัด backlog r69" แล้ว)
 
@@ -419,13 +419,47 @@ evidence `docs/evidence/r70/PAY-N6-tests.txt`, `PAY-N7-tests.txt`
 - owner ตอบแล้ว (2026-12-24): Q-R70-1 = ก (M1; M0 PI เดียวหลายวิธี/M2 SDK ตรง ไม่เลือก — ADR-015 ภาคผนวก 3) · Q-R70-2 = ก (PAY-N7a/N7b) · ไม่มีคำถามค้าง · AC-555–558: session หลักยืนยันว่าว่างบน feature ก่อน merge เอกสาร
 - **ผลจริง**: merge #1046 (เอกสาร r70) → PAY-N6 #1047 (CI flaky 0, pay-19 ผ่าน) → #1048 (เอกสาร PAY-N7 — review รอบ 2) → train #1051 (PAY-N7a #1049 + PAY-N7b #1050 stack;
   CI ครบทุก job flaky 0, pay-19 ผ่าน) · ไม่มี UI → ไม่มี qa · ปิด 2026-12-24 (ยังไม่ release)
-- **follow-up หลัง r70** (ยังไม่มี task):
-  - (spec 07) `e2e/support/evidence-rules.ts:16` TASK_ID ไม่รับ `PAY-N7a` (suffix ตัวเล็ก) → evidence ต้องรวมเป็น `PAY-N7-tests.txt` — ขยาย regex หรือเลิกใช้ suffix ใน task id
-  - (spec 06) review #1049 nit: handler ของ hook query `payment_collection` 2 ครั้ง (ตรวจ ADR-025 + ตรวจ session) รวมเป็นครั้งเดียวได้
-  - (spec 06) review #1050: กรณี "สถานะไม่รู้จัก → `error`" (กฎ 46a) มีแค่ unit — ควรเพิ่ม integration
-  - (release/ops) GB session ที่ไม่มีสถานะ PI: expire ทันที → retry → give_up หลัง 15 นาที (หมายเหตุใน "สรุปสถานะ" — ใส่ `docs/ops/production.md` ใน PR เอกสารไม่ได้เพราะนับเป็นโค้ด)
-  - (spec 06) review #1046 nit 3: race ระดับ ms ที่ route ของ Medusa ลบ PI ใหม่ของอีก request (lock ครอบแค่ guard — พฤติกรรมเดิม, D เป็นตาข่าย)
-  - (ADR-015 ภาคผนวก 3) จองสต็อก/สร้าง order ก่อนแสดง QR (`pending_authorization`) — owner ยังไม่สั่ง
+- **follow-up หลัง r70** (→ **r71** 2026-12-24 — ผลคัดต่อข้อ; หัวข้อ "follow-up r71"):
+  - (spec 07) `e2e/support/evidence-rules.ts:16` TASK_ID ไม่รับ `PAY-N7a` (suffix ตัวเล็ก) → evidence ต้องรวมเป็น `PAY-N7-tests.txt` — ขยาย regex หรือเลิกใช้ suffix ใน task id → **✕** (เลิกใช้ suffix)
+  - (spec 06) review #1049 nit: handler ของ hook query `payment_collection` 2 ครั้ง (ตรวจ ADR-025 + ตรวจ session) รวมเป็นครั้งเดียวได้ → **PAY-N8**
+  - (spec 06) review #1050: กรณี "สถานะไม่รู้จัก → `error`" (กฎ 46a) มีแค่ unit — ควรเพิ่ม integration → **PAY-N9**
+  - (release/ops) GB session ที่ไม่มีสถานะ PI: expire ทันที → retry → give_up หลัง 15 นาที (หมายเหตุใน "สรุปสถานะ" — ใส่ `docs/ops/production.md` ใน PR เอกสารไม่ได้เพราะนับเป็นโค้ด) → คงเป็นหมายเหตุ release (ไม่ใช่ task)
+  - (spec 06) review #1046 nit 3: race ระดับ ms ที่ route ของ Medusa ลบ PI ใหม่ของอีก request (lock ครอบแค่ guard — พฤติกรรมเดิม, D เป็นตาข่าย) → **✕**
+  - (ADR-015 ภาคผนวก 3) จองสต็อก/สร้าง order ก่อนแสดง QR (`pending_authorization`) — owner ยังไม่สั่ง → ไม่อยู่ใน r71 (รอ owner สั่ง)
+  - (review #1052 nit) บรรทัดสรุป "r70 3 task" + AC-557 (5) ระบุ test ที่ไม่แก้ให้ครบ → **แก้แล้วใน PR เอกสาร r71**
+
+## follow-up r71 (develop — owner 2026-12-24 "เริ่มเลย": คัด follow-up หลัง r69/r70 ที่ทำได้โดยไม่ต้องตัดสิน; ปิด 2026-12-24 — 4 task ☑ + CORE-N16 ✕)
+
+ที่มา: "follow-up หลัง r69" + "follow-up หลัง r70" ข้างบน ตรวจบน develop `26d6d296` · AC-559–563 (AC-515–519, 532–539 สงวน; 520–531 = feature) ·
+Depends ทุกตัว = PR เอกสาร r71 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r71/<TASK>-tests.txt` · task id ไม่มี suffix ตัวอักษร
+
+| Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|
+| SFUI-N16 | 09 | (test-only) AC-549 (1) ตรวจช่อง + error ใต้ header แทน label sr-only + ห่อ AC-549 (3) ด้วย `step` | `e2e/sfui-27-focus-under-header.spec.ts` | AC-559 | — | ☑ #1056 (train #1060) |
+| CORE-N16 | 01 | 404 ของ prefetch ลิงก์สินค้าที่ 1280 หลังเพิ่มสินค้า — e2e red ก่อน แล้วปิดตามกฎ 196 (ทำซ้ำได้ 3/3 แต่สาเหตุนอกลิงก์ของเรา) | `e2e/core-n16-product-link-prefetch.spec.ts` | AC-560 | — | ✕ #1059 (Segment Cache ของ Next.js 16.3.8 — evidence) |
+| CORE-N17 | 01 | (test-only) guard `createPromotion` ครอบ `e2e/support/` | `e2e/core-n15-e2e-helpers.unit.spec.ts` | AC-561 | — | ☑ #1055 (train #1060) |
+| PAY-N8 | 06 | hook PAY-N7a query `payment_collection` ครั้งเดียว + ลบ `checkCollectionStripeSessions` ที่ไม่มีผู้ใช้ | `workflows/hooks/refresh-payment-collection-paid-guard.ts`, `lib/stripe-session-guard.ts` | AC-562 | — | ☑ #1057 (train #1060) |
+| PAY-N9 | 06 | (test-only) integration กฎ 46a สถานะไม่รู้จัก/ไม่มีสถานะ → retry/give_up | `integration-tests/http/group-buy-payment-check.spec.ts` | AC-563 | — | ☑ #1058 (train #1060) |
+
+- **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r71 → train A (ไม่มี UI): SFUI-N16 + CORE-N17 + PAY-N8 + PAY-N9 → CORE-N16 (e2e red; ถ้าแก้โค้ดต้องผ่าน qa) · ทั้ง 5 ตัวขนานได้ (∥ — ไม่มีไฟล์ร่วม)
+- closure `refund_email` (CI รัน pay-19): PAY-N8 (`src/workflows/hooks/*`, `src/lib/*stripe*`), CORE-N16 ถ้าแก้ `modules/cart/*` · ไม่อยู่: SFUI-N16, CORE-N17, PAY-N9 (`integration-tests/` — `backend=true` อย่างเดียว)
+- × feature: ไม่แตะ portal payouts/xendit/payee/KYC, `playwright.config.ts`, `ci.yml` · guard AC-561 ตรวจ `e2e/support/` ของ feature ตอน PR sync develop → feature
+- ✕ ปิดไม่ตั้ง task (ตรวจแล้ว):
+  - D1 ดับเบิลคลิก "เลือกวิธีจัดส่ง" — ผลปกติของการ focus ช่องที่ผิดพร้อม scroll-margin (กฎ 111 ที่ owner รับ) ข้อมูลไม่เปลี่ยน Esc ปิดได้; แก้ = เลิกเลื่อนไปช่องที่ผิด ซึ่งขัดกฎ 111
+  - Firefox/WebKit ของ SFUI-N13 — ต้องเพิ่ม project browser ใน `playwright.config.ts` (พื้นที่ feature + เพิ่มเวลา CI ทุก PR) และร้านทดสอบแค่ Chromium; แย่สุดเท่าก่อน SFUI-N13
+  - `asChild` + `isLoading` ไม่คืน focus — ไม่มี call site (grep `asChild` คู่ `isLoading`/`busy` ใน `src/` เจอแค่ตัว wrapper `components/button.tsx` เอง) ไม่สร้างกลไกก่อนมีผู้ใช้ (CLAUDE.md ข้อ 3)
+  - N-1 Space ระหว่างรอแล้วปุ่มหลุดจอ — ถ้าเลื่อนกลับตอนคืน focus ผู้ใช้เมาส์ที่เลื่อนหน้าระหว่างรอจะถูกดึงกลับ (หน้ากระโดด) ซึ่งแย่กว่า; กด Tab/Shift+Tab ครั้งถัดไป browser เลื่อนหา focus เอง → คง `preventScroll` ตามกฎ 127 (b)
+  - TASK_ID ไม่รับ `PAY-N7a` — เลิกใช้ suffix ตัวอักษรใน task id ของ follow-up (`<PREFIX>-N<เลข>` ตาม CLAUDE.md) จึงไม่ต้องขยาย regex
+  - race ระดับ ms ระหว่างสอง request สร้าง session — การลบ/สร้าง session อยู่ใน route ของ Medusa ที่ lock ไม่ครอบ; PI ใหม่เพิ่งสร้าง ลูกค้าแทบไม่มีเวลาจ่าย, D เป็นตาข่าย — ปิดได้แค่ด้วยการเขียน route สร้าง session เอง (ขัด CLAUDE.md ข้อ 1)
+- **ผลจริง**: merge #1054 (เอกสาร r71 — review รอบ 2) → train #1060 (CORE-N17 #1055, SFUI-N16 #1056, PAY-N8 #1057, PAY-N9 #1058; CI ครบทุก job flaky 0, pay-19 + sfui-27 ผ่าน) →
+  CORE-N16 ✕ #1059 (ทำซ้ำได้ 3/3 แต่ 404 มาจาก Segment Cache ของ Next.js 16.3.8 — `href` ของเรา = 200, ผลแค่ console; reviewer + session หลักแนะนำไม่ตั้ง task `prefetch={false}`) ·
+  ไม่มี UI เปลี่ยน → ไม่มี qa · ปิด 2026-12-24 (ยังไม่ release)
+- **follow-up หลัง r71** (ยังไม่มี task):
+  - (spec 01 — งาน bump Next.js) ตอน bump `next` ลอง probe CORE-N16 ซ้ำตามวิธีใน `docs/evidence/r71/CORE-N16-tests.txt` (ไม่มีหัวข้อ checklist bump Next ใน spec 07/ROADMAP — บันทึกไว้ที่นี่และท้าย Tasks r71 ของ spec 01)
+  - (spec 06) review #1058: GB — PI ที่เคยมี `status` แล้วต่อมาไม่มี → นับ `unpaid`/ยกเลิก (ไม่เสี่ยงเงิน: cancel atomic; Stripe API คืน `status` เสมอ)
+  - (spec 06) review #1057: mock `query.graph` ที่ไม่ใช้ใน `src/lib/__tests__/stripe-session-guard.unit.spec.ts:19-21`
+  - (spec 09) review #1056: `top(error)` เป็น strict locator — ถ้าวันหลังมี error หลายแถวต้องระบุแถว
+  - (spec 01) review #1055: filter `.ts` ของ guard นับ `support/*.unit.spec.ts` ด้วย (ยอมรับ)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 

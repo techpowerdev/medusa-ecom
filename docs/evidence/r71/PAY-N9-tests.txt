@@ -1,0 +1,53 @@
+# PAY-N9 — ผล test (spec 06 กฎข้อ 48, AC-563, กฎ 46a) บน origin/develop fa35a975
+# Medusa 2.23.1 · jest backend · integration http รันทีละไฟล์ (--listTests = 1 ไฟล์) · test-only (ไม่แก้ src/)
+
+## AC-563 integration green — apps/backend/integration-tests/http/group-buy-payment-check.spec.ts
+    ✓ (a) PI succeeded at the provider but no webhook yet → job captures, membership paid, order placed; late webhook is a no-op (1381 ms)
+    ✓ (a2) payment found but convert fails → re-picked within 15 minutes without the provider; not re-captured past 15 minutes (1920 ms)
+    ✓ (b) PI requires_action (NOT_ALLOWED = unpaid) → session deleted, membership cancelled; no session → provider not called (1486 ms)
+    ✓ (c) provider down / pending_authorization / PI processing → retry: not cancelled, session kept, one warn per run (766 ms)
+    ✓ (c) still unverifiable 16 minutes past the deadline → give up: cancel + error log + one ops email; another member paid in the same run (1313 ms)
+    ✓ (d) give-up runs twice (expire failed in the first run) → exactly one ops email in the notification module (803 ms)
+    ✓ give-up alert email fails at the notification provider once → next give-up sends exactly one success email, a third sends nothing (749 ms)
+      ✓ (1) unpaid (requires_action) → PI cancelled before the order is cancelled, then expired as before (cancel twice) (816 ms)
+      ✓ (2) paid while cancelling (cancel rejects succeeded) → re-check finds the payment: captured, membership paid, order placed, no expired email (802 ms)
+      ✓ (3) processing → retry as before; cancel not called (658 ms)
+      ✓ (4) provider error while cancelling (PI still open) → retry under the cap; past 15 minutes → give up as before (802 ms)
+      ✓ (5) unknown PaymentIntent status (requires_source → provider pending) → not cancelled, retry under the cap; past 15 minutes → give up (787 ms)
+      ✓ (6) PaymentIntent without a status field → same as an unknown status: retry under the cap; past 15 minutes → give up (812 ms)
+Test Suites: 1 passed, 1 total
+Tests:       13 passed, 13 total
+
+## AC-563 mutant ในเครื่อง (ไม่ commit) — สถานะไม่รู้จัก/ไม่มี → นับเป็น unpaid
+## src/workflows/group-buy/membership-payment.ts (cancelBeforeUnpaid):
+-    return { session_id: check.session_id, outcome: "error", error: `unexpected PaymentIntent status ${status ?? "(none)"}` }
++    return check // MUTANT PAY-N9: unknown status counted as unpaid
+## ผล: (5) และ (6) ล้ม (cancel ถูกเรียกโดย expire), test อื่นผ่าน; revert แล้ว (git status ไม่มี src/)
+    ✓ (a) PI succeeded at the provider but no webhook yet → job captures, membership paid, order placed; late webhook is a no-op (1909 ms)
+    ✓ (a2) payment found but convert fails → re-picked within 15 minutes without the provider; not re-captured past 15 minutes (1585 ms)
+    ✓ (b) PI requires_action (NOT_ALLOWED = unpaid) → session deleted, membership cancelled; no session → provider not called (3046 ms)
+    ✓ (c) provider down / pending_authorization / PI processing → retry: not cancelled, session kept, one warn per run (1973 ms)
+    ✓ (c) still unverifiable 16 minutes past the deadline → give up: cancel + error log + one ops email; another member paid in the same run (3984 ms)
+    ✓ (d) give-up runs twice (expire failed in the first run) → exactly one ops email in the notification module (2090 ms)
+    ✓ give-up alert email fails at the notification provider once → next give-up sends exactly one success email, a third sends nothing (2061 ms)
+      ✓ (1) unpaid (requires_action) → PI cancelled before the order is cancelled, then expired as before (cancel twice) (1174 ms)
+      ✓ (2) paid while cancelling (cancel rejects succeeded) → re-check finds the payment: captured, membership paid, order placed, no expired email (1679 ms)
+      ✓ (3) processing → retry as before; cancel not called (2058 ms)
+      ✓ (4) provider error while cancelling (PI still open) → retry under the cap; past 15 minutes → give up as before (1342 ms)
+      ✕ (5) unknown PaymentIntent status (requires_source → provider pending) → not cancelled, retry under the cap; past 15 minutes → give up (975 ms)
+      ✕ (6) PaymentIntent without a status field → same as an unknown status: retry under the cap; past 15 minutes → give up (986 ms)
+    Expected number of calls: 0
+    Received number of calls: 1
+    > 650 |         expect(cancelIntent).not.toHaveBeenCalled()
+    Expected number of calls: 0
+    Received number of calls: 1
+    > 650 |         expect(cancelIntent).not.toHaveBeenCalled()
+Test Suites: 1 failed, 1 total
+Tests:       2 failed, 11 passed, 13 total
+
+## หมายเหตุ (6): Payment module update data ของ session แบบ merge (mergeObjectProperties ของ MikroORM repository ใน @medusajs/utils 2.23.1)
+## PI ที่ไม่มี status เฉพาะตอน retrieve จะคง data.status เดิมจากตอนสร้าง (requires_payment_method → unpaid) — test จึงให้ PI ไม่มี status ตั้งแต่สร้าง
+
+## lint + typecheck (root)
+pnpm lint → exit 0 (0 errors; warning เดิมไม่เกี่ยวกับไฟล์นี้)
+pnpm typecheck → exit 0
