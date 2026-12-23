@@ -2157,22 +2157,22 @@ none (`deleteCustomerAddress` เป็น server action ของ storefront �
      (`sfui-n9` `:106-117`) — หรือวิธีอื่นที่ผล e2e AC-546 เท่ากัน; โหลดหน้าครั้งแรกไม่ย้าย focus (ไม่ `autoFocus`); ทาง no-JS เดิม (AC-60); `isPending` ไม่ค้างหลัง navigation (AC-514 (1) เดิม)
 
 ### Acceptance criteria (r68 — spec 09)
-- ☑ AC-540 (SFUI-N10, กฎ 124) unit Vitest ใหม่ `src/sfui-n10-address-delete-error.test.tsx`:
+- ☑ #1030 AC-540 (SFUI-N10, กฎ 124) unit Vitest ใหม่ `src/sfui-n10-address-delete-error.test.tsx`:
   (1) action (`deleteCustomerAddress` จริงจาก `@lib/data/customer`; mock `@lib/config` sdk + `@lib/data/cookies` + `next/cache` แบบ `pay-32-completed-cart.test.tsx`): `deleteAddress` reject `FetchError` 500 → `{ error: "failed" }`
   และ `revalidateTag` ไม่ถูกเรียก; 401 → `{ error: "unauthorized" }`; สำเร็จ → `{ ok: true }` + `revalidateTag` ถูกเรียก (**ล้มบน develop** — คืน `undefined`);
   (2) component (render `EditAddress` ของจริง, mock `deleteCustomerAddress`): reject → หลัง settle ปุ่มไม่มี `aria-busy` + enabled และ `address-delete-error` = `"ลบที่อยู่ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"`
   (**ล้มบน develop** — ค้าง busy); resolve `{ error: "failed" }` → แบบเดียวกัน (**ล้มบน develop** — ไม่มีข้อความ); `{ error: "unauthorized" }` → ข้อความ = `SIGN_IN_AGAIN_MESSAGE` (import จาก `@lib/util/error-message`)
   และไม่เท่าข้อความ fallback; `{ ok: true }` → ไม่มี `address-delete-error`; กดซ้ำหลัง error ระหว่าง pending → ไม่มี `address-delete-error` และปุ่ม `aria-busy="true"`
-- ☑ AC-541 (SFUI-N10, กฎ 124) e2e ต่อใน `e2e/sfui-20-address.spec.ts` (prod build, 375 และ 1280, ลูกค้าที่มีที่อยู่ 2 รายการผ่าน API): route POST ของ server action (header `next-action`) ตัวแรกหลังกด
+- ☑ #1030 AC-541 (SFUI-N10, กฎ 124) e2e ต่อใน `e2e/sfui-20-address.spec.ts` (prod build, 375 และ 1280, ลูกค้าที่มีที่อยู่ 2 รายการผ่าน API): route POST ของ server action (header `next-action`) ตัวแรกหลังกด
   `address-delete-button` ตอบ 500 (แบบ `failed === 0` ของ `core-19c-delete-button-error.spec.ts:71`) → `address-delete-error` มองเห็น ข้อความ = ค่าคงที่จากโค้ด, ปุ่มไม่มี `aria-busy` และ enabled,
   จำนวน `address-container` เท่าเดิม (**ล้มบน develop** — ปุ่มค้าง busy); ปล่อย route แล้วกดอีกครั้ง → ข้อความหาย, จำนวนการ์ดลด 1; regression: test AC-487 (b)/AC-500 (3) ในไฟล์เดียวกัน
   และ `e2e/sfui-19-button-size.spec.ts` (addresses) ผ่าน
-- ☑ AC-545 (SFUI-N11, กฎ 125) (1) e2e ต่อใน `e2e/sfui-n9-search-pending.spec.ts` AC-514 (1) (375 และ 1280, ช่วงที่ request ถูกกั้น):
+- ☑ #1033 AC-545 (SFUI-N11, กฎ 125) (1) e2e ต่อใน `e2e/sfui-n9-search-pending.spec.ts` AC-514 (1) (375 และ 1280, ช่วงที่ request ถูกกั้น):
   `boundingBox().width` ของ `search-submit` และ `search-query-input` ระหว่าง pending ต่างจากก่อนกด ≤ 1px (**ล้มบน develop** — 63.6 → 155); `expect(getByTestId("search-submit")).toHaveAccessibleName("ค้นหา")`
   ระหว่าง pending (หาด้วย testid แล้วตรวจชื่อ — ไม่หา element ด้วยข้อความ); `aria-busy="true"` + disabled เดิม; ใน `search-submit` ไม่มีข้อความ "กำลังดำเนินการ..." (`not.toContainText`);
   หลังปล่อย request ความกว้างเท่าเดิม และไม่มี Spinner ในปุ่ม; (2) unit ต่อใน `src/components/button.test.tsx` **ไม่ต้องแก้** (wrapper ไม่เปลี่ยน — AC-499 เดิมผ่าน);
   (3) static AC-500 (2) และ AC-487 (b) ผ่าน; regression ตาม AC-514 (5)
-- ☑ AC-546 (SFUI-N12, กฎ 126) e2e ต่อใน `e2e/sfui-n9-search-pending.spec.ts` (375 และ 1280): หลังค้นคำใหม่ด้วย Enter
+- ☑ #1034 AC-546 (SFUI-N12, กฎ 126) e2e ต่อใน `e2e/sfui-n9-search-pending.spec.ts` (375 และ 1280): หลังค้นคำใหม่ด้วย Enter
   และ `search-page-title` มีคำใหม่ → `document.activeElement` มี `data-testid="search-query-input"` และค่า = คำใหม่ (**ล้มบน develop** — `body`); พิมพ์ต่อได้ทันที (`keyboard.type` แล้วค่าต่อท้าย);
   step Back/Forward เดิม (`:106-117`) ผ่าน; no-JS AC-514 (3)/AC-60 (2) ผ่าน; regression ตาม AC-514 (5)
 
@@ -2186,14 +2186,22 @@ SFUI-N11/N12: AC-514 (5) ทั้งชุด
 ### Tasks (r68 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N10 | ☑ ลบที่อยู่ล้มแล้วปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (กฎ 124) | `src/lib/data/customer.ts` (`deleteCustomerAddress`), `src/modules/account/components/address-card/edit-address-modal.tsx` (`removeAddress` + `FieldError`), ใหม่ `src/sfui-n10-address-delete-error.test.tsx`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~150 test | AC-540, AC-541 | PR เอกสาร r68 | ✓ (สมุดที่อยู่ 375/1280: ลบล้ม → ข้อความ + กดใหม่สำเร็จ; screen reader อ่าน alert) |
-| SFUI-N11 | ☑ `search-submit` ระหว่าง pending กว้างเท่าเดิม: `busy` + Spinner กลางปุ่ม + "ค้นหา" `text-transparent` (กฎ 125; Q-R68-1 = ก) | `src/modules/search/components/search-form/index.tsx`, `e2e/sfui-n9-search-pending.spec.ts` | ~10 LOC + ~30 test | AC-545 | PR เอกสาร r68, CORE-N14 (ไฟล์ร่วม `sfui-n9`) | ✓ (/search 375/1280 ระหว่าง request หน่วง) |
-| SFUI-N12 | ☑ focus คงที่ `search-query-input` หลังค้นคำใหม่ด้วย JS — ถอด `key={query}` + sync ค่ากับ URL (กฎ 126; Q-R68-2 = ก) | `src/app/[countryCode]/(main)/search/page.tsx` (`key`), `src/modules/search/components/search-form/index.tsx`, `e2e/sfui-n9-search-pending.spec.ts` | ~15 LOC + ~30 test | AC-546 | PR เอกสาร r68, CORE-N14, SFUI-N11 (ไฟล์ร่วม `search-form` + `sfui-n9`) | ✓ (/search 375/1280 ด้วยคีย์บอร์ดเท่านั้น + Back/Forward) |
+| SFUI-N10 | ☑ #1030 ลบที่อยู่ล้มแล้วปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (กฎ 124) | `src/lib/data/customer.ts` (`deleteCustomerAddress`), `src/modules/account/components/address-card/edit-address-modal.tsx` (`removeAddress` + `FieldError`), ใหม่ `src/sfui-n10-address-delete-error.test.tsx`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~150 test | AC-540, AC-541 | PR เอกสาร r68 | ✓ (สมุดที่อยู่ 375/1280: ลบล้ม → ข้อความ + กดใหม่สำเร็จ; screen reader อ่าน alert) |
+| SFUI-N11 | ☑ #1033 `search-submit` ระหว่าง pending กว้างเท่าเดิม: `busy` + Spinner กลางปุ่ม + "ค้นหา" `text-transparent` (กฎ 125; Q-R68-1 = ก) | `src/modules/search/components/search-form/index.tsx`, `e2e/sfui-n9-search-pending.spec.ts` | ~10 LOC + ~30 test | AC-545 | PR เอกสาร r68, CORE-N14 (ไฟล์ร่วม `sfui-n9`) | ✓ (/search 375/1280 ระหว่าง request หน่วง) |
+| SFUI-N12 | ☑ #1034 focus คงที่ `search-query-input` หลังค้นคำใหม่ด้วย JS — ถอด `key={query}` + sync ค่ากับ URL (กฎ 126; Q-R68-2 = ก) | `src/app/[countryCode]/(main)/search/page.tsx` (`key`), `src/modules/search/components/search-form/index.tsx`, `e2e/sfui-n9-search-pending.spec.ts` | ~15 LOC + ~30 test | AC-546 | PR เอกสาร r68, CORE-N14, SFUI-N11 (ไฟล์ร่วม `search-form` + `sfui-n9`) | ✓ (/search 375/1280 ด้วยคีย์บอร์ดเท่านั้น + Back/Forward) |
 
 SFUI-N10 ∥ ทุก task r68 (ไม่มีไฟล์ร่วม) · SFUI-N11 → SFUI-N12 ตามลำดับ (ไฟล์ร่วม `search-form/index.tsx` + `sfui-n9-search-pending.spec.ts`; ตัวที่ merge ทีหลัง sync แล้วรัน AC-514 (5) ซ้ำ) ·
 ทั้งสองหลัง CORE-N14 (spec 01 — แก้ `expectHydrated` ใน `sfui-n9`) — เริ่มงานในเครื่องได้ทันที แต่ push หลัง dependency merge แล้ว sync ·
 closure `refund_email` (กฎ 33 spec 07): SFUI-N10 อยู่ (`src/lib/data/customer.ts`) → CI รัน pay-19; SFUI-N11/N12 ไม่อยู่ (`modules/search`, `app/(main)/search`, e2e ที่ไม่อยู่ในรายการ — ถ้าแตะ `src/components/*`/`src/lib/*` เพิ่มจะเข้า) ·
-evidence `docs/evidence/r68/<TASK>/` (ผล test `docs/evidence/r68/<TASK>-tests.txt`)
+evidence `docs/evidence/r68/<TASK>/` (ผล test `docs/evidence/r68/<TASK>-tests.txt`) ·
+follow-up (ปิด r68 2026-12-23 — ยังไม่มี task; ข้อ (1)–(2) ต้องให้ owner ตัดสินก่อนตั้ง task):
+(1) (qa #1030) หลังลบที่อยู่ล้ม focus หลุดไป `body` — ปุ่ม `address-delete-button` ถูก `disabled` ระหว่างลบ (พฤติกรรมเดิมจาก AC-500 (3) / กฎ 118b) ผู้ใช้คีย์บอร์ดต้อง Tab กลับเอง;
+ข้อความ `address-delete-error` ยังถูกอ่านผ่าน role alert ·
+(2) (review #1034) กดปุ่ม `search-submit` เอง (เมาส์ หรือ Tab ไปที่ปุ่มแล้ว Enter) focus หลุดไป `body` เพราะปุ่ม `disabled` ระหว่าง pending (พฤติกรรมเดิม — นอก AC-546
+ซึ่งครอบเฉพาะ Enter ในช่องค้นหา) · (1)–(2) เป็นเรื่องเดียวกัน (ปุ่มที่ `disabled` ระหว่างทำงานทำให้ focus หลุด) → อาจรวมเป็น task เดียวที่แก้ระดับ wrapper `src/components/button.tsx`
+หรือแนวทางกลาง (เช่น `aria-disabled` แทน `disabled` ระหว่าง `busy`/`isLoading` หรือคืน focus หลังจบ) — กระทบปุ่มกำลังโหลดทั้งเว็บและกฎกันกดซ้ำ จึงต้องให้ owner ตัดสินถ้าทำ ·
+(3) (nit review #1029 — spec 01 CORE-N13) `e2e/core-n13-cart-address.unit.spec.ts:12` cast ผ่าน `unknown` — ตอนนี้ import `cartAddress` ตรงได้ ·
+(4) (nit review #1033) `aria-label` บน Spinner ที่ `aria-hidden` ใน `search-submit` ไม่มีผล — คงไว้ตาม pattern เดิมของ Spinner (บันทึกเฉยๆ ไม่ตั้ง task)
 
 ### Open questions (r68 — spec 09)
 - ~~**Q-R68-1**~~ = **ก** (owner 2026-12-23) → กฎ 125, AC-545 · คำถามเดิม (SFUI-N11 — qa #1021 N-1): ระหว่างรอผลค้นหา ปุ่ม `search-submit` เปลี่ยนเป็น "กำลังดำเนินการ..." กว้าง 63.6 → 155px ทำให้ช่องค้นหดชั่วคราว — ต้องการแบบไหน:
