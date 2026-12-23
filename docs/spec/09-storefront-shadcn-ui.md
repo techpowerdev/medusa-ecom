@@ -1893,7 +1893,7 @@ Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ต
 และ comment `src/lib/data/cookies.ts:73-78` "redirect-based payment method (iDEAL, Bancontact, ...)"; guard AC-490 (`e2e/sfui-n2-dead-code.unit.spec.ts`) ตรวจแค่ `lib/constants.tsx`
 Out of scope: เปลี่ยนค่า `sameSite: "lax"` ของ cookie (เหตุผลยังจริงกับ redirect กลับจากหน้า 3-D Secure/`return_url` ของ Stripe — แก้แค่ตัวอย่างใน comment) ·
 ข้อ review #984 "spinner ในปุ่ม 'ลบ' แบบมีข้อความยังมี role=status" — **ตรวจแล้วแก้ใน #984 แล้ว** (`delete-button/index.tsx:60` และ `edit-address-modal.tsx:219` มี `aria-hidden="true"`;
-static/e2e AC-487 (b) ล็อกไว้ — `docs/evidence/r65/SFUI-N1-tests.txt:43-54`) ไม่ตั้ง task · `aria-busy` ของปุ่มลบ (owner ยังไม่ตัดสิน)
+static/e2e AC-487 (b) ล็อกไว้ — `docs/evidence/r65/SFUI-N1-tests.txt:43-54`) ไม่ตั้ง task · `aria-busy` ของปุ่มลบ (owner ยังไม่ตัดสิน ณ r66 → **owner 2026-12-23: ใส่ทุกปุ่มที่กำลังโหลด** — กฎ 118, SFUI-N4 r67)
 
 ### What Medusa already gives us / Data model / Workflows / API routes
 none
@@ -1921,6 +1921,122 @@ evidence `docs/evidence/r66/SFUI-N3-tests.txt`
 
 ### Open questions (r66 — spec 09)
 none
+
+## Follow-up r67 — `aria-busy` ปุ่มกำลังโหลด, e2e flaky 2 ไฟล์, hygiene ของ guard SFUI-N3, focus ring (2026-12-23 — owner "เปิด r67 ทำทั้งหมด")
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `e5e553b9` · ต่อจากกฎ 117 · AC-499–504 (AC-504 ไม่ใช้ — Q-R67-2 = ก) (AC-505 = spec 07, AC-506 = spec 06, AC-507–510 = spec 01;
+AC-520 ขึ้นไปสงวนให้ฝั่ง feature — r67 ฝั่ง feature ใช้ AC-530–531)
+ที่มา: **owner ตัดสิน 2026-12-23**: ปุ่มที่กำลังโหลด (spinner + disabled) ใส่ `aria-busy="true"` ทุกปุ่มผ่าน wrapper ปุ่มกลางที่เดียว (คำถามค้างจาก review #984 —
+หัวข้อ r65/r66 ที่เขียนว่า "owner ยังไม่ตัดสิน" → กฎ 118) · flaky CI ของ r66 (`sfui-mobile-390.spec.ts:52`, `sfui-25a-manual-findings.spec.ts:57` — ROADMAP "ปิด r66") ·
+review #995 (helper ซ้ำ + comment `cookies.ts`) · qa #999 (focus ring จาง — ข้อสังเกต ไม่ใช่ defect)
+Out of scope: `aria-busy` ของ element ที่ไม่ใช่ปุ่ม (`nav-cart-link` ตามกฎข้อ 130/135 spec 01 — ไม่เปลี่ยน) · แก้ `src/components/ui/*` (กฎ 2–3) ·
+ระยะห่างลิงก์ `sign-in-again-link` ที่ /cart (เป็นของ spec 01 — CORE-N10)
+
+### สาเหตุ (path ใต้ `apps/storefront/`, ตรวจบน `e5e553b9`)
+- SFUI-N4: wrapper `src/components/button.tsx:16-27` ตอน `isLoading` ใส่แค่ `disabled` ไม่มี `aria-busy`; ปุ่มที่ render `Spinner` เอง (ไม่ผ่าน `isLoading` เพราะต้องคง children):
+  `modules/common/components/delete-button/index.tsx:57-88` (import `Button` จาก `@/components/ui/button` ตรง — มี `disabled` แต่ไม่มี `aria-busy`) และ
+  `modules/account/components/address-card/edit-address-modal.tsx:217-221` `address-delete-button` (wrapper แต่ไม่มีทั้ง `disabled` และ `aria-busy` ระหว่าง `removing` → กดซ้ำได้);
+  ปุ่มที่มี `aria-busy` เองอยู่แล้ว: `remove-discount-button` (`discount-code/index.tsx:280` — กฎ 94 spec 01), `add-product-button`/`mobile-cart-button` ช่วง `flash.loading`
+  (`product-actions/index.tsx:349`, `mobile-actions.tsx:158` — กฎ 21/24 spec 03); spinner ที่ยืนเดี่ยว (`account-nav:236`, `line-login:138`, `liff-state-redirect:39`,
+  `checkout/addresses:289`, `checkout/shipping:259`, `cart/components/item:205`) ไม่อยู่ในปุ่ม
+- SFUI-N5: `e2e/sfui-mobile-390.spec.ts:52` `waitForLoadState("networkidle")` ทุกหน้า รวม `/th/checkout?step=address` ที่ `payment-wrapper/index.tsx:27-32` เรียก `loadStripe` ระดับ module
+  (มี `NEXT_PUBLIC_STRIPE_KEY` ใน CI) → request ของ Stripe.js ค้างแล้ว networkidle ไม่มา (สาเหตุเดียวกับ CORE-N8 #1003) · ไล่ทั้ง `e2e/`: networkidle แบบไม่มี timeout อีก 10 ไฟล์
+  (`admin-detail-loader`, `core-14g`, `core-23c`, `core-91`, `fs-44`, `group-buy-admin-detail`, `group-buy-join`, `sfui-16-select` (หลัง `goto("/cart")`), `thai-ui-shell`, `ui-preset-font`)
+  อยู่บนหน้าที่ไม่ import `PaymentWrapper` (หน้าเดียวที่ import คือ checkout และ `account/orders/:id/pay` ของ group buy); `sfui-19-button-size.spec.ts:121` มี timeout 5 วิ + `catch` แล้ว
+- SFUI-N6: AC-79 (`sfui-25a-manual-findings.spec.ts:57`) ล้มรอบแรกผ่านตอน retry 3 ครั้ง (รอบ 51 run 46309055176, #708, CI #1002 run 51185457794) — annotation ไม่มีบรรทัดที่ล้ม;
+  ทางที่เป็นไปได้จากโค้ด (ยังไม่พิสูจน์): (ก) คลิก `nav-search-button` ก่อน hydrate → `Link` พาไป `/th/search` แบบไม่มี JS (`layout/components/search/index.tsx:147-160`)
+  จึงไม่มี `search-input` ของ drawer; (ข) `router.push` ไป `/th/search?q=` (`:69`) — URL เปลี่ยนเมื่อหน้าปลายทาง (server ค้น + `listProducts` + flash) render เสร็จ ซึ่งช้ากว่า timeout ของ `expect` บน runner;
+  (ค) อื่นๆ ที่พบจาก artifact
+- SFUI-N7: `e2e/sfui-n2-dead-code.unit.spec.ts:70-76` `allTsFiles` ซ้ำกับ `sourceFiles()` + `allTestFiles()` (ไม่ export) ของ `e2e/support/sfui-source.ts:14-25,205-213`;
+  comment `src/lib/data/cookies.ts:76-77` "render a 404 for the checkout page" — ทาง `return_url` ของ Stripe กลับผ่าน `/api/payment-return` แล้วหน้า checkout ที่มี `cart_id` แต่ไม่มี cart
+  ไป order/รายการคำสั่งซื้อ (`checkout/page.tsx:28-35` — PAY-12) ไม่ใช่ 404
+- SFUI-N8: `src/styles/globals.css:109` `outline-ring/50` (base ของ shadcn) → ลิงก์ข้อความ (`<a>`) ตอน `:focus-visible` ได้ outline สี `--ring` (`brand-400` — `:200`) โปร่ง 50% (qa #999 "มองเห็นได้แต่จาง");
+  ปุ่มของ shadcn มี `focus-visible:ring-[3px]` ของตัวเองอยู่แล้ว (กฎ 83/ตาราง SFUI-23)
+
+### What Medusa already gives us (r67 — spec 09)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| สถานะกำลังโหลดของปุ่ม | — (`Button`/`Spinner` ของ shadcn ไม่มี prop loading/`aria-busy`) | ขยาย wrapper เดิมของเรา `src/components/button.tsx` (กฎ 3) — ไม่แก้ `ui/*` |
+| focus ring | `outline-ring/50` ของ base shadcn | ใช้ตามเดิม (Q-R67-2 = ก คงเดิม — owner 2026-12-23) |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (r67 — spec 09)
+118. (SFUI-N4 — owner 2026-12-23) ปุ่มที่อยู่ในสถานะกำลังโหลด (spinner + disabled) มี `aria-busy="true"` **ทุกปุ่ม**; ปุ่มที่ไม่โหลดไม่มี attribute นี้ (ยกเว้นผู้เรียกส่งเองตาม (e)):
+     (a) wrapper `src/components/button.tsx` เป็นที่เดียวที่ตัดสิน: `isLoading` → `aria-busy="true"` + `disabled` (เดิม); prop ใหม่ `busy` (ชื่อ builder ปรับได้) สำหรับปุ่มที่คง children เอง
+         (spinner เป็น icon ของปุ่ม) → `aria-busy="true"` + `disabled` โดยไม่แทน children; ค่า `aria-busy` ที่ผู้เรียกส่งมา OR กับสองค่านี้ (ห้ามถูก `{...props}` ทับเป็น false);
+         ไม่แก้ `src/components/ui/button.tsx`/`ui/spinner.tsx`
+     (b) ปุ่มที่ render `Spinner` เองใช้ wrapper + `busy`: `DeleteButton` ทั้งแบบไอคอนและแบบมีข้อความ (เปลี่ยน import จาก `@/components/ui/button` เป็น `@/components/button`;
+         testid/`aria-label`/หน้าตาเดิม — กฎ 115c) และ `address-delete-button` (ได้ `disabled` ระหว่างลบด้วย — กันกดซ้ำตาม CLAUDE.md; error/พฤติกรรมอื่นเดิม)
+     (c) `<Spinner` ที่อยู่ใต้ปุ่มใน JSX (`BUTTON_TAG` ของ AC-487 (b)) ต้องอยู่ใต้ wrapper `Button` ที่ import จาก `@/components/button` และมี attribute `busy` หรือ `isLoading` —
+         spinner ที่ยืนเดี่ยวนอกปุ่มไม่เกี่ยว (คง `role=status` ตามกฎ 115b)
+     (d) ไม่ครอบ element ที่ไม่ใช่ปุ่ม: `nav-cart-link` คงกฎข้อ 130 spec 01 (ระหว่างโหลด `aria-busy="true"`) และกฎข้อ 135 (อ่าน cart ล้ม → **ไม่มี** `aria-busy`)
+     (e) `aria-busy` เดิมที่ผู้เรียกส่งเอง คงตามกฎของมัน: `remove-discount-button` (กฎ 94 spec 01 — ไม่มี spinner), `add-product-button`/`mobile-cart-button` ช่วง `flash.loading`
+         (กฎ 21/24 spec 03) — ช่วง `isLoading` ของปุ่มเหล่านี้ได้ `aria-busy` จาก (a) ด้วย
+119. (SFUI-N5 — test-only) e2e ห้ามรอ `networkidle` แบบไม่มี timeout บนหน้าที่โหลด Stripe.js (checkout, `account/orders/:id/pay`) — รอ element ของหน้านั้น (testid ที่มีจริง)
+     + `document.fonts.ready` แทน; ไฟล์ e2e ที่ยังรอ `networkidle` แบบไม่มี timeout ต้องอยู่ใน allow-list ของ guard (หน้าที่ไม่มี Stripe) — เพิ่มไฟล์ใหม่ = แก้ allow-list พร้อมเหตุผล
+120. (SFUI-N6 — test-only ถ้าสาเหตุอยู่ที่ test) AC-79 แก้ตามสาเหตุที่พิสูจน์จาก artifact/การทำซ้ำ — ไม่ใช่เพิ่ม timeout/retry เปล่าๆ: สาเหตุ (ก) hydrate → รอ element hydrate
+     (fiber ของ React แบบ `expectHydrated` ของ `core-n4-sign-in-again-link.spec.ts:82-89`) ก่อนคลิก `nav-search-button`; สาเหตุ (ข) → รอ URL ด้วย timeout ที่วัดจากเวลา render จริงของ
+     `/th/search` บน runner (บันทึกค่าที่วัด) หรือแก้ความช้าที่ต้นเหตุ; สาเหตุอื่น → builder รายงานก่อนแก้ · ถ้าสาเหตุเป็นแอป (ไม่ใช่ test) หยุดและรายงาน (ต้องมี AC พฤติกรรม)
+121. (SFUI-N7) guard ของกฎ 117 ใช้ตัวอ่านไฟล์จาก `e2e/support/sfui-source.ts` (export ตัวรวม source + test เช่น `allSourceAndTestFiles()`) ไม่มี `allTsFiles` ซ้ำในไฟล์ spec;
+     comment `cookies.ts` อธิบายผลของ cookie แบบ `"strict"` ให้ตรงโค้ดปัจจุบัน (กลับจาก redirect ข้ามไซต์แล้วไม่เห็น session/cart → ไปหน้าคำสั่งซื้อ/หน้าไม่พบแทนการกลับขั้นที่ค้าง — ไม่ระบุ "404" ตายตัว);
+     ค่า `sameSite: "lax"` เดิม
+122. (SFUI-N8 — ✕ ไม่ทำ: Q-R67-2 = **ก คงเดิม**, owner 2026-12-23) focus ring ของลิงก์ข้อความคงค่าเริ่มของ shadcn (`outline-ring/50` ใน `globals.css:109`) — ไม่มี task;
+     ระยะห่างลิงก์ `sign-in-again-link` ที่ /cart ยังทำใน CORE-N10 (spec 01 กฎข้อ 190)
+
+### Acceptance criteria (r67 — spec 09)
+- AC-499 (SFUI-N4, กฎ 118a) unit Vitest `src/components/button.test.tsx` (render wrapper ของจริง): `isLoading` → ปุ่ม `aria-busy="true"` + `disabled` (**ล้มบน develop**);
+  ไม่ส่งอะไร → `hasAttribute("aria-busy")` = false; `busy` → `aria-busy="true"` + `disabled` + children เดิม (ข้อความ/ไอคอนที่ส่งมายังอยู่ ไม่มี "กำลังดำเนินการ...") (**ล้มบน develop**);
+  `aria-busy={true}` ที่ผู้เรียกส่ง + `isLoading` false → `"true"`; `aria-busy={false}` + `isLoading` → `"true"`; test เดิมของ AC-270/AC-487 ในไฟล์นี้ผ่าน
+- AC-500 (SFUI-N4, กฎ 118b–e) (1) unit `src/sfui-n1-delete-button-label.test.tsx` (render `DeleteButton` ของจริง, action ค้าง): ทั้งแบบไอคอนและแบบมีข้อความ ระหว่างลบ ปุ่ม `aria-busy="true"` + disabled,
+  `aria-label` เดิม (**ล้มบน develop**); action คืน error แล้ว → ไม่มี `aria-busy` และกดได้; (2) static ต่อใน `e2e/sfui-26-forms.unit.spec.ts`: ทุก `<Spinner` ใต้ปุ่มใน JSX ของ
+  `src/**/*.tsx` (ไม่ใช่ `ui/`/test และไม่ใช่ตัว wrapper `src/components/button.tsx` ซึ่ง render `<Spinner` ใต้ `ShadcnButton` เอง) อยู่ใต้ element ชื่อ `Button` ที่ import จาก `@/components/button` และมี attribute `busy` หรือ `isLoading` + self-check fixture
+  (`<Button>` ไม่มี `busy` ถูกจับ, import จาก `@/components/ui/button` ถูกจับ, มี `busy` ผ่าน) (**ล้มบน develop** ที่ `edit-address-modal.tsx:217-219`);
+  (3) e2e ต่อใน `e2e/core-19c-delete-button-error.spec.ts` (ปุ่มลบใน `/cart` และ cart dropdown — route ของการลบหน่วง) และ `e2e/sfui-20-address.spec.ts` (`address-delete-button`):
+  ระหว่างลบ `toHaveAttribute("aria-busy", "true")` + `toBeDisabled()`, จบแล้วไม่มี `aria-busy` (**ล้มบน develop**); (4) regression: `core-77-cart-label-error` (AC-176 — `nav-cart-link` ไม่มี `aria-busy`
+  เมื่ออ่านล้ม), `core-72-cart-count-no-flash`, `flash-sale-fs16`, `flash-sale-fs19`, `fs-33-pdp-regular-price`, unit `core-28-promotion-error`, `fs-19-mobile-actions`, `core-77-cart-label-error` ผ่าน
+- AC-501 (SFUI-N5, กฎ 119) (1) `e2e/sfui-mobile-390.spec.ts` ไม่มี `networkidle`: แต่ละหน้า `goto(path, { waitUntil: "domcontentloaded" })` แล้วรอ testid ของหน้านั้น `toBeVisible()`
+  (builder เลือก testid ที่มีจริง เช่น checkout `submit-address-button`) + `document.fonts.ready` ก่อนวัด `scrollWidth`; เกณฑ์ AC-17 เดิม; รันในเครื่องบน prod build ที่ตั้ง
+  `NEXT_PUBLIC_STRIPE_KEY` แบบ CI ด้วย `--repeat-each=5` ผ่าน (ผลใน `docs/evidence/r67/SFUI-N5-tests.txt`); (2) static ใหม่ `e2e/sfui-n5-networkidle.unit.spec.ts` (AST):
+  รายชื่อไฟล์ `e2e/**/*.spec.ts` ที่เรียก `waitForLoadState("networkidle")` โดยไม่มี option `timeout` = allow-list ที่เขียนไว้ (10 ไฟล์ข้างบน — ไม่มี `sfui-mobile-390`) + self-check fixture
+  (มี timeout ไม่ถูกนับ, ไม่มี timeout ถูกนับ) (**ล้มบน develop** — มี `sfui-mobile-390`)
+- AC-502 (SFUI-N6, กฎ 120) (1) `docs/evidence/r67/SFUI-N6-tests.txt` ระบุบรรทัดที่ล้มและสาเหตุ — จาก HTML report ของ artifact `e2e-evidence-<i>` ของ run 51185457794 (ถ้ายังไม่หมดอายุ 14 วัน)
+  หรือจากการทำซ้ำในเครื่อง (prod build, `--repeat-each=50`, ใส่โหลด CPU เช่นรัน shard อื่นพร้อมกัน) — red ก่อนแก้ถ้าทำซ้ำได้; (2) หลังแก้ `e2e/sfui-25a-manual-findings.spec.ts` ด้วยเงื่อนไขเดียวกัน
+  `--repeat-each=50` ล้ม 0; (3) ถ้าสาเหตุ (ก): helper รอ hydrate ใหม่ใน `e2e/support/` ใช้กับทุกจุดที่คลิก `nav-search-button` ทันทีหลัง `goto` (grep: `core-15b`, `core-19a`, `core-70`, `core-75`,
+  `sfui-3b`, `sfui-21-forms`, `sfui-25a`) และไฟล์เหล่านั้นผ่าน; ทำซ้ำไม่ได้และ artifact หมดอายุ → แก้ตาม (ก) แบบกันไว้ก่อน + บันทึกว่าไม่พิสูจน์สาเหตุ
+- AC-503 (SFUI-N7, กฎ 121) static `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีฟังก์ชันอ่านไฟล์ของตัวเอง (import จาก `support/sfui-source.ts`); test AC-497 ยังยืนยันว่ารายการไฟล์มี
+  `src/user-messages-thai.test.ts` และ `src/lib/data/cookies.ts` และ self-check เดิมผ่าน; `src/lib/data/cookies.ts` ไม่มีคำว่า `404` ใน comment ของ `sameSite` (static เพิ่มในไฟล์เดียวกัน); unit ที่ใช้
+  `sfui-source.ts` (`sfui-baseline.unit.spec.ts`, `sfui-legacy*.unit.spec.ts`) ผ่าน
+- AC-504 — **ไม่ใช้** (SFUI-N8 ไม่ทำ: Q-R67-2 = ก คงเดิม, owner 2026-12-23); เลขนี้ไม่นำไปใช้ซ้ำ
+
+### Non-functional (r67 — spec 09)
+none (SFUI-N4 ไม่เพิ่ม render/request)
+
+### Test plan (r67 — spec 09)
+unit Vitest: AC-499, AC-500 (1) · static (`test:e2e:unit`): AC-500 (2), AC-501 (2), AC-503 · e2e prod build + qa: AC-500 (3) · e2e ซ้ำ (`--repeat-each`): AC-501 (1), AC-502 ·
+regression SFUI-N4: grep `aria-busy`, `isLoading=`, `cart-item-remove`, `product-delete-button`, `address-delete-button`, `sign-in-button` ใน `e2e/` แล้วรันทุก spec ที่อ้าง (CLAUDE.md)
+
+### Tasks (r67 — spec 09)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| SFUI-N4 | ☐ `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + prop `busy`) + `DeleteButton`/`address-delete-button` ใช้ `busy` + static/e2e (กฎ 118) | `src/components/button.tsx` (+ `button.test.tsx`), `src/modules/common/components/delete-button/index.tsx`, `src/modules/account/components/address-card/edit-address-modal.tsx` (บรรทัด `:217-219`), `src/sfui-n1-delete-button-label.test.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, `e2e/core-19c-delete-button-error.spec.ts`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~180 test | AC-499, AC-500 | PR เอกสาร r67 | ✓ (ปุ่มลบ /cart + dropdown + สมุดที่อยู่ ที่ 375/1280 + accessibility snapshot ระหว่างลบ) |
+| SFUI-N5 | ☐ (test-only) `sfui-mobile-390` เลิก `networkidle` → รอ element + fonts + guard allow-list networkidle (กฎ 119) | `e2e/sfui-mobile-390.spec.ts`, ใหม่ `e2e/sfui-n5-networkidle.unit.spec.ts` | ~20 + ~60 test | AC-501 | PR เอกสาร r67 | — |
+| SFUI-N6 | ☐ (test-only) หาสาเหตุ flaky AC-79 จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ (กฎ 120) | `e2e/sfui-25a-manual-findings.spec.ts` (+ ถ้าสาเหตุ (ก): ใหม่ `e2e/support/hydration.ts` และจุดคลิก `nav-search-button` ใน `e2e/{core-15b-search-drawer-error,core-19a-nav-cart-search,core-70-unified-search,core-75-thai-substring-search,sfui-3b-sheet,sfui-21-forms}.spec.ts`) | ~10–40 test | AC-502 | PR เอกสาร r67 | — |
+| SFUI-N7 | ☐ guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 (กฎ 121) | `e2e/sfui-n2-dead-code.unit.spec.ts`, `e2e/support/sfui-source.ts` (export ตัวรวม), `src/lib/data/cookies.ts` (comment) | ~5 + ~20 test | AC-503 | PR เอกสาร r67 | — |
+| SFUI-N8 | ✕ ไม่ทำ — Q-R67-2 = ก คงเดิม (owner 2026-12-23; กฎ 122) | — | — | ~~AC-504~~ | — | — |
+
+∥ ทั้งสี่ตัว SFUI-N4..N7 (ไม่มีไฟล์ร่วม; SFUI-N8 ไม่ทำ) และ ∥ task r67 ของ spec 01/06/07 · SFUI-N6 ถ้าแตะ `sfui-21-forms.spec.ts`/`core-19a` — ไม่มี task r67 อื่นแตะ ·
+SFUI-N4 แตะ `edit-address-modal.tsx`/`delete-button` — ไม่มี task r67 อื่นแตะ · SFUI-N4 และ SFUI-N7 อยู่ใน closure `refund_email` (`src/components/*`, `modules/common/*`, `src/lib/*` — กฎ 33 spec 07)
+→ CI รัน pay-19 ·
+**SFUI-N4 × feature**: บน `feature/xendit-payout` ปุ่มสมัคร affiliate ระหว่างอัปโหลดเอกสาร (`SubmitButton` + `UploadingLabel` — `register-upload.tsx:65-72`) disabled + spinner แต่ไม่ผ่าน
+`isLoading` → ไม่มี `aria-busy` → task ฝั่ง feature **XP-N40** (spec 12) หลัง PR sync develop → feature ที่มี SFUI-N4; static AC-500 (2) **ไม่แดงบน PR sync** (spinner ของ `UploadingLabel`
+อยู่ใน fragment ของไฟล์ตัวเอง ไม่อยู่ใต้ปุ่มใน JSX — grep บน `b51985a2`) · evidence `docs/evidence/r67/<TASK>/` (ผล test `docs/evidence/r67/<TASK>-tests.txt`)
+
+### Open questions (r67 — spec 09)
+- ~~**Q-R67-2**~~ = **ก คงเดิม** (owner 2026-12-23) → SFUI-N8 ไม่ทำ, AC-504 ไม่ใช้ · คำถามเดิม — focus ring ของลิงก์ข้อความทั้งเว็บ: ตอนนี้ลิงก์ `<a>` ตอน focus ด้วยคีย์บอร์ดได้ outline สี brand โปร่ง 50% จาก base ของ shadcn (`globals.css:109`)
+  qa #999 "มองเห็นได้แต่จาง" — (ก) คงเดิม (ค่าเริ่มของ shadcn; ไม่มี task) · (ข) **[แนะนำ]** เฉพาะลิงก์ `<a>`: outline ทึบ 2px สี `--ring` + offset 2px ใน `@layer base`
+  (ปุ่ม/ช่องกรอกคง ring ของ shadcn) — ชัดขึ้นทั้งเว็บ แก้ที่เดียว ไม่แตะ `ui/*` แต่หน้าตาตอน Tab เปลี่ยนทุกหน้า (qa ทุกหน้าหลัก) · (ค) เปลี่ยน `outline-ring/50` เป็นทึบทั้งหมด
+  (กระทบทุก element ที่ focus ได้ รวม Radix ที่มี ring ของตัวเอง — ซ้อนสองชั้นได้)
 
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),

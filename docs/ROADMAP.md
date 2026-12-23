@@ -1,6 +1,8 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-23 (ปิด follow-up r66 บน develop: 7 task ☑ — OPS-N4 #994, SFUI-N3 #995, PAY-N3 #996, CORE-N7 #998, CORE-N6 #999, CORE-N5 #1000
+อัปเดตล่าสุด: 2026-12-23 (follow-up r67 บน develop: 9 task SFUI-N4..N7, OPS-N5, PAY-N4, CORE-N9..N11 + SFUI-N8 ✕ — AC-499–510 (AC-504 ไม่ใช้); owner ตัดสิน `aria-busy` ทุกปุ่มกำลังโหลด (spec 09 กฎ 118);
+owner ตอบแล้ว: Q-R67-1 = ก (CORE-N11 ปลดพัก), Q-R67-2 = ก คงเดิม (SFUI-N8 ✕) — ฝั่ง feature XP-N39/N40 AC-530–531) ·
+2026-12-23 (ปิด follow-up r66 บน develop: 7 task ☑ — OPS-N4 #994, SFUI-N3 #995, PAY-N3 #996, CORE-N7 #998, CORE-N6 #999, CORE-N5 #1000
 (ทั้งหกผ่าน train #1001), CORE-N8 #1003 (e2e flaky core-n4) + เอกสาร #992 + PR ปิดรอบ; ถ้อยคำ AC-494 (1)/กฎ 186b ตรงกับ test/โค้ดจริง — ยังไม่ release) ·
 2026-12-23 (follow-up r66 บน develop: 6 task CORE-N5..N7, PAY-N3, SFUI-N3, OPS-N4 — AC-492–498; ไม่มีคำถามค้าง · แก้ถ้อยคำ AC-484 (`.or().first()`) + U+200B ดิบ 3 จุดใน spec 09) ·
 2026-12-23 (ปิด follow-up r65 บน develop: 9 task ☑ — PAY-N2 #975, SFUI-N2 #976 (train #977), OPS-N3 #978, PAY-N1 #979, CORE-N1 #981, CORE-N2 #983, CORE-N3 #985 (train #987),
@@ -17,7 +19,7 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003) เข้า release ถัดไปด้วย
-- **รอบปัจจุบัน**: ไม่มี — follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: follow-up r67 (เปิด 2026-12-23 — หัวข้อ "follow-up r67" ด้านล่าง; 9 task — CORE-N11 รอ CORE-N9 + CORE-N10; SFUI-N8 ✕ ไม่ทำ) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -169,8 +171,37 @@ evidence `docs/evidence/r65/<TASK>/`
   SFUI-N3 ครอบสองจุดเดียวกันบน feature (ไม่ต้องมี task ฝั่ง feature) · ทุก task r66 อยู่ใน closure `refund_email` (PAY-N3, OPS-N4 `support/medusa.ts`, CORE-N6 `cart`/`checkout`,
   CORE-N5/N7, SFUI-N3 `src/lib/*`) → CI รัน pay-19
 - ตัดทิ้ง (ตรวจแล้ว): spinner ปุ่ม "ลบ" แบบมีข้อความ (แก้แล้วใน #984 — `aria-hidden` ทั้งสองจุด) · ชื่อหน้าปัจจุบัน pagination orders vs vouchers (accessible name = "หน้า 2" ทั้งคู่ — `aria-label` ทับข้อความ) ·
-  `aria-busy` ปุ่มลบ (owner ยังไม่ตัดสิน — ไม่รวม)
+  `aria-busy` ปุ่มลบ (owner ยังไม่ตัดสิน — ไม่รวม → owner 2026-12-23 ใส่ทุกปุ่มที่กำลังโหลด = r67 SFUI-N4)
 - **ผลจริง**: merge #992 → train #1001 (#994–#996, #998–#1000) → CORE-N8 #1003 (flaky `core-n4` checkout ที่พบใน CI ของ sync feature #1002) · ปิด 2026-12-23
+
+## follow-up r67 (develop — owner 2026-12-23 "เปิด r67 ทำทั้งหมด" แบ่ง branch/ลำดับแบบ r65/r66)
+
+ที่มา: flaky/nit ของ r66 (ROADMAP "ปิด r66", review/qa #995–#999) + owner ตัดสิน `aria-busy` (spec 09 กฎ 118) · ตรวจบน develop `e5e553b9` · AC-499–510 (AC-520 ขึ้นไป = feature) ·
+Depends ทุกตัว = PR เอกสาร r67 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r67/<TASK>/`
+
+| Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|
+| SFUI-N4 | 09 | `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + `busy`) + ปุ่มลบสองจุด + static/e2e | `components/button.tsx`, `delete-button`, `edit-address-modal` | AC-499–500 | ✓ | ☐ |
+| SFUI-N5 | 09 | (test-only) `sfui-mobile-390` เลิก `networkidle` (Stripe.js) + guard allow-list | `e2e/sfui-mobile-390.spec.ts` | AC-501 | — | ☐ |
+| SFUI-N6 | 09 | (test-only) หาสาเหตุ flaky AC-79 search drawer จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ | `e2e/sfui-25a-manual-findings.spec.ts` | AC-502 | — | ☐ |
+| SFUI-N7 | 09 | guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 | `e2e/sfui-n2-dead-code.unit.spec.ts`, `support/sfui-source.ts` | AC-503 | — | ☐ |
+| OPS-N5 | 07 | (test-only) วัดสาเหตุ Vitest timeout ใต้โหลด → ย้าย import หนักออกจาก `it` (4 ไฟล์) | `src/{ev-7c,pay-32,fs-37,pay-16-payment-step-state}*.test.*` | AC-505 | — | ☐ |
+| PAY-N4 | 06 | (test-only) กฎ 40a ของสถานะรอ order จาก `expire()` ที่ PI ชำระแล้ว + mutant | `src/pay-n2-promptpay-poll-race.test.tsx` | AC-506 | — | ☐ |
+| CORE-N9 | 01 | (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1` + AC-494 (1) ด้วย ESLint API | `src/core-n9-*.test.ts`, `core-108`, `core-n4-*.test.tsx` | AC-507–508 | — | ☐ |
+| CORE-N10 | 01 | `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px | `cart/components/item` | AC-509 | ✓ | ☐ |
+| CORE-N11 | 01 | ฟอร์ม login ไม่แวบ: ลิงก์ "เข้าสู่ระบบ" ชี้ `/api/session-expired` แบบ `<a>` (Q-R67-1 = ก; e2e red ก่อน) | `e2e/core-n11-*`, `cart/components/item`, `checkout/components/payment` | AC-510 | ✓ | ☐ (หลัง CORE-N9, N10) |
+| SFUI-N8 | 09 | focus ring ลิงก์ข้อความทั้งเว็บ — ไม่ทำ (Q-R67-2 = ก คงเดิม) | — | ~~AC-504~~ | — | ✕ |
+
+- **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r67 → SFUI-N7 (static ใน `lint-typecheck`) → SFUI-N5 → OPS-N5 → PAY-N4 → CORE-N9 →
+  SFUI-N6 (แก้ flaky ก่อน train ตัวที่มี e2e กว้าง) → CORE-N10 → SFUI-N4 (e2e regression กว้างสุด — ปุ่มทั้งเว็บ) → CORE-N11 (หลัง CORE-N9 + CORE-N10 merge — ไฟล์ร่วม) · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)
+- ไฟล์ร่วม: ไม่มีระหว่าง 8 ตัวที่เริ่มได้ (∥ ทั้งหมด) · CORE-N11 × CORE-N10 (`cart/components/item`) และ × CORE-N9 (`core-n4-sign-in-again-link.test.tsx`) → CORE-N11 เริ่มหลังทั้งสอง merge
+- closure `refund_email` (CI รัน pay-19): SFUI-N4, SFUI-N7, OPS-N5 (`pay-16-payment-*`), PAY-N4, CORE-N10, CORE-N11 · ไม่อยู่: SFUI-N5, SFUI-N6, CORE-N9
+- × feature: SFUI-N4 → ฝั่ง feature **XP-N40** (ปุ่มสมัคร affiliate ระหว่างอัปโหลดเอกสารได้ `aria-busy` ผ่าน `SubmitButton` → `busy`) หลัง PR sync develop → feature ที่มี SFUI-N4;
+  static AC-500 (2) ไม่แดงบน PR sync (spinner ของ `UploadingLabel` ไม่อยู่ใต้ปุ่มใน JSX ของไฟล์ตัวเอง — grep `b51985a2`) · SFUI-N7 export ใหม่ใน `support/sfui-source.ts` — feature ไม่แก้ไฟล์นี้
+- ตัดทิ้ง (ตรวจแล้ว — รายละเอียดใน spec): networkidle บนหน้า Stripe อื่น (ไม่มี — 10 ไฟล์อยู่บนหน้าที่ไม่ import `PaymentWrapper`, `sfui-19-button-size` มี timeout+catch) ·
+  `pay-16-payment-container.test.ts` (import แบบ static — ไม่เข้าสมมติฐาน OPS-N5) · `phraseLineCount` ซ้ำโครง `wordLineCount` (feature — callback ของ `evaluate` serialize แยกกัน
+  รวมต้องส่ง source ของฟังก์ชันเข้าไป ซับซ้อนกว่าที่ได้) · nit ปิด r65 (ถ้อยคำ AC-484, U+200B ดิบ, ADR-037/AC-57 `--project`) แก้แล้วใน r66 ·
+  qa XP-N33 N4 (U+2060 กับ screen reader) — ไม่มีเกณฑ์เครื่อง (ไม่รับตั้งแต่ r65)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
@@ -197,9 +228,9 @@ evidence `docs/evidence/r65/<TASK>/`
 - ทำบน `feature/xendit-payout` (ไม่ตั้งบน develop): `affiliate-tracking.spec.ts:144,146` wrap `api.post` (helper http-error) · nit portal payouts XP-N33 (qa N2–N4, AC-440 หลาย worker) ·
   spec 12 กฎ 35 วงเล็บ notice · ADM-49 (focus หลัง Mark as paid — หน้า payouts ของ admin) รอหลัง feature merge
 
-**ปิด r66 (CI #994–#1003 — ยังไม่มี task, owner ตัดสิน)**:
-- flaky CI (retry ผ่าน, PR ไม่แตะ): `e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 (CI #1002 — ซ้ำรอบ 51/56) ·
-  `e2e/sfui-mobile-390.spec.ts:52` รอ `networkidle` บนหน้า checkout (น่าจะสาเหตุเดียวกับ CORE-N8 — request ของ Stripe.js; ทางแก้แบบ #1003)
+**ปิด r66 (CI #994–#1003)** → ทั้งสองข้อเป็น task r67:
+- flaky CI (retry ผ่าน, PR ไม่แตะ): `e2e/sfui-25a-manual-findings.spec.ts:57` AC-79 (CI #1002 — ซ้ำรอบ 51/56) → **SFUI-N6** ·
+  `e2e/sfui-mobile-390.spec.ts:52` รอ `networkidle` บนหน้า checkout (น่าจะสาเหตุเดียวกับ CORE-N8 — request ของ Stripe.js; ทางแก้แบบ #1003) → **SFUI-N5**
 
 **ปิดรอบ 62 (review/qa #836–#839 — ยังไม่มี task, owner ตัดสิน)** — qa ไม่พบ defect ทั้ง 3 task ที่มี UI; ข้อที่แก้ใน PR ปิดรอบ (review #835 nit 1 → Out of scope spec 11) ไม่ลงที่นี่:
 - storefront / log
@@ -552,6 +583,11 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
+- r67: ไม่มีคำถามค้าง (owner ตอบครบ 2026-12-23):
+  - ~~Q-R67-1~~ = **ก**: ลิงก์ "เข้าสู่ระบบ" ทั้งสองจุดชี้ `/api/session-expired?…&return_to=` แบบ `<a>` — ลบ cookie ก่อนถึงหน้า login ในการโหลดครั้งเดียว (ตะกร้ายังอยู่ — กู้จาก `active_cart_id` หลัง login)
+    → CORE-N11 ปลดพัก (spec 01 กฎข้อ 191, AC-510; ยังเริ่มด้วย e2e red)
+  - ~~Q-R67-2~~ = **ก คงเดิม**: focus ring ลิงก์ข้อความใช้ค่าเริ่มของ shadcn → SFUI-N8 ✕ ไม่ทำ, AC-504 ไม่ใช้ (spec 09 กฎ 122); CORE-N10 (ระยะลิงก์ /cart) คงทำ
+  - ~~aria-busy~~: ปุ่มกำลังโหลดใส่ `aria-busy="true"` ทุกปุ่มผ่าน wrapper → spec 09 กฎ 118, SFUI-N4
 - r66: ไม่มีคำถามค้าง · ~~Q-R66-1~~ = **ก ไม่ทำ guard** (owner 2026-12-23): e2e ที่พึ่งข้อมูลของ spec อื่นใน shard เดียวกัน — บันทึกใน spec 12 บน `feature/xendit-payout`
 - r65: ไม่มีคำถามค้าง · ~~Q-R65-1~~ = **ข** (owner 2026-12-22): 401 จาก `initiatePaymentSession`/`updateLineItem` คงข้อความ "กรุณาเข้าสู่ระบบอีกครั้ง"
   แล้วเพิ่มลิงก์ "เข้าสู่ระบบ" ใต้ข้อความ (กลับหน้าเดิมผ่าน `return_to`) → **CORE-N4** (spec 01 กฎข้อ 185, AC-491)

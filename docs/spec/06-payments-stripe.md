@@ -1442,6 +1442,44 @@ evidence `docs/evidence/r66/PAY-N3-tests.txt`
 ### Open questions (r66 — spec 06)
 none
 
+## Follow-up r67 — test กฎ 40a ของทาง `expire()` ที่ PI ชำระแล้ว (2026-12-23 — owner "เปิด r67 ทำทั้งหมด")
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `e5e553b9` · ต่อจากกฎข้อ 41 · AC-506
+ที่มา: review #996 (PAY-N3) — ทาง `expire()` ที่ PI ชำระแล้ว (`promptpay-payment/index.tsx:225-229` ตั้ง `setAwaitingOrder(true)` โดย `completeFallback` ยัง false) ยังไม่มี test ของกฎ 40a;
+`it.each(["failed"])` ใน `src/pay-n2-promptpay-poll-race.test.tsx:183` เหลือเคสเดียว · ตรวจเพิ่ม: สถานะนี้ poll ได้ `"paid"` → `promptPayPollAction("paid", false)` = `"complete"`
+(`lib/util/payment-session.ts:197-205`) → `finish()` (`:485-486`) จึงมีผลที่มองเห็นได้ (ต่างจาก `"refunded"` ที่เป็น `"wait"`) และ `leaveExpiredSession` ของสถานะนี้อ่าน PI ได้ `succeeded`
+→ ไปหน้า login แบบ `payment_received` (`:212-219`) ซึ่ง test เดิมยังไม่ครอบ
+Out of scope: เปลี่ยนโค้ดแอป (test-only)
+
+### What Medusa already gives us / Data model / Workflows / API routes
+none (test-only)
+
+### Business rules (r67 — spec 06)
+42. (PAY-N4 — test-only) test ของกฎ 40a ต้องครอบสถานะรอ order ที่เข้าจาก `expire()` เมื่อ PI ชำระแล้ว (ไม่ใช่ `awaitOrder()` — `completeFallback` = false): poll ที่ค้างกลับมาเป็น `"paid"`
+    หลัง session หลุด → ไม่เรียก `placeOrder` ของ `finish()`, กลับมาเป็น `"failed"` → ไม่ซ่อนสถานะรอ order/ไม่ตั้ง error; `router.push` ครั้งเดียวไปหน้า login แบบ `payment_received`
+    (ไม่มี `notice=session_expired`); test ต้องล้มเมื่อถอด guard กฎ 40a · เคส `failed` เดิมจากสถานะ QR เขียนเป็น `it` ธรรมดา (ไม่ใช่ `it.each` เคสเดียว) ข้อความ/assert เดิม
+
+### Acceptance criteria (r67 — spec 06)
+- AC-506 (PAY-N4, กฎข้อ 42) Vitest `src/pay-n2-promptpay-poll-race.test.tsx`: helper ใหม่เข้าสถานะ "รอ order ผ่าน expire()" — QR แสดง → `retrievePaymentIntent` ได้ `succeeded` →
+  เลื่อนเวลาเกิน deadline ของ QR → `promptpay-awaiting-order` แสดง, `placeOrder` ไม่ถูกเรียก, `renewPromptPaySession` ไม่ถูกเรียก; จากนั้น (1) `getPromptPayState` รอบแรกค้าง (deferred)
+  รอบสองได้ `"unauthorized"` → `router.push` 1 ครั้งด้วย `unauthorizedLoginPath("th", true)` → resolve รอบแรกเป็น `"paid"` → `placeOrder` ไม่ถูกเรียก, `router.push` ยัง 1 ครั้ง;
+  (2) แบบเดียวกันแต่ resolve เป็น `"failed"` → `promptpay-awaiting-order` ยังแสดง และไม่มีข้อความ `PROMPTPAY_CONFIRM_FAILED`; (3) เคส `failed` เดิม (`:183`) เป็น `it` ธรรมดา ผ่านเหมือนเดิม;
+  **mutant ในเครื่อง** (ไม่ commit): ลบ `if (sessionLost.current) { … }` หลัง await ของ poll (`promptpay-payment/index.tsx:474-478`) → (1) และ (2) **ล้ม** — บันทึกผลใน `docs/evidence/r67/PAY-N4-tests.txt`;
+  (4) regression: test อื่นในไฟล์ + `pay-38c-promptpay-recheck`, `pay-27b-promptpay-guards`, `pay-29-session-expired-ui` ผ่าน
+
+### Test plan (r67 — spec 06)
+unit Vitest: AC-506 (+ mutant ในเครื่อง)
+
+### Tasks (r67 — spec 06)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| PAY-N4 | ☐ (test-only) กฎ 40a ของสถานะรอ order จาก `expire()` ที่ PI ชำระแล้ว (late `paid`/`failed`) + mutant + `it.each` เคสเดียว → `it` (กฎข้อ 42) | `apps/storefront/src/pay-n2-promptpay-poll-race.test.tsx` | ~0 + ~60 test | AC-506 | PR เอกสาร r67 | — |
+
+∥ ทุก task r67 (ไม่มีไฟล์ร่วม — OPS-N5 แตะ test พร้อมเพย์คนละไฟล์) · อยู่ใน closure `refund_email` (`src/*promptpay*` — กฎ 33 spec 07) → CI รัน pay-19 ·
+evidence `docs/evidence/r67/PAY-N4-tests.txt`
+
+### Open questions (r67 — spec 06)
+none
+
 ## Open questions
 - ~~Q10~~ **ตัดสินแล้ว (owner 2026-11-21) = อนุมัติ ADR-025 ทางเลือก 2** → PAY-9 เริ่มได้หลัง GB-20; คำถามเดิม (รอบ 40): อนุมัติ ADR-025 (reset payment collection ของ cart ที่ถูกคืนเงิน)
   หรือให้ storefront สร้าง cart ใหม่ (ไม่ครอบ client อื่น)
