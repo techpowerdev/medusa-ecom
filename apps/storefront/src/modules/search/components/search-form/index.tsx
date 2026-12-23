@@ -5,6 +5,7 @@ import { useTransition } from "react"
 
 import { Button } from "@/components/button"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
 type SearchFormProps = {
@@ -17,6 +18,8 @@ type SearchFormProps = {
  * Plain GET form so search works without JavaScript and for browser agents.
  * SFUI-N9 (spec 09 กฎ 123b1): มี JS → router.push ใน startTransition แล้ว search-submit busy (spinner + disabled + aria-busy)
  * จนหน้าใหม่พร้อม — URL เดียวกับ GET เดิม (คำว่าง → `?q=`)
+ * SFUI-N11 (กฎ 125): ระหว่าง pending ใช้ `busy` (ไม่ใช่ `isLoading` ที่แทนข้อความด้วย "กำลังดำเนินการ...") — "ค้นหา" โปร่งใสคงความกว้าง/ชื่อปุ่ม
+ * และ Spinner วางทับกลางปุ่มใน span (ไม่เป็นลูกตรงของปุ่ม — `has-[>svg]:px-3` ของ shadcn จะลด padding)
  */
 const SearchForm = ({ countryCode, defaultValue, className }: SearchFormProps) => {
   const router = useRouter()
@@ -51,8 +54,17 @@ const SearchForm = ({ countryCode, defaultValue, className }: SearchFormProps) =
         placeholder="ค้นหาสินค้า"
         data-testid="search-query-input"
       />
-      <Button type="submit" isLoading={isPending} data-testid="search-submit">
-        ค้นหา
+      <Button type="submit" busy={isPending} className="relative" data-testid="search-submit">
+        {isPending ? (
+          <>
+            <span className="text-transparent">ค้นหา</span>
+            <span className="absolute inset-0 flex items-center justify-center">
+              <Spinner aria-label="กำลังโหลด" aria-hidden="true" className="motion-reduce:animate-none" />
+            </span>
+          </>
+        ) : (
+          "ค้นหา"
+        )}
       </Button>
     </form>
   )
