@@ -308,5 +308,183 @@ medusaIntegrationTestRunner({
       expect(payments[0].id).toEqual(beforeWebhook[0].id)
       expect(payments[0].captures).toHaveLength(1)
     })
+
+    // PAY-N7a (spec 06 กฎข้อ 45b–c, AC-555, ADR-015 ภาคผนวก 4): handler ของ refreshPaymentCollectionForCartWorkflow.hooks.validate
+    // ยกเลิก PI ใต้ lock cart id ของ workflow ชั้นนอกก่อน Medusa ลบ session — เฉพาะเมื่อ refresh จะลบ session (ยอด/สกุลเงินเปลี่ยน)
+    describe("PAY-N7a cancel before refresh deletes", () => {
+      // error ของ Stripe จริงเมื่อยกเลิก PI ที่อยู่ในสถานะที่ยกเลิกไม่ได้ (แบบ AC-552)
+      const unexpectedState = (id: string, status: string) =>
+        Object.assign(new Error(`This PaymentIntent's status is ${status}`), {
+          type: "StripeInvalidRequestError",
+          code: "payment_intent_unexpected_state",
+          payment_intent: { id, object: "payment_intent", currency: "thb", status },
+        })
+      const canceledIntent = (id: string) => ({ id, object: "payment_intent", currency: "thb", status: "canceled" })
+      const cancelMock = () => PaymentIntents.cancel as jest.Mock
+      const lastIntentId = async () => {
+        const results = (PaymentIntents.create as jest.Mock).mock.results
+        return (await results[results.length - 1].value).id as string
+      }
+
+      // lock ของ workflow ชั้นนอก (key = cart id) ถืออยู่ → acquire ด้วย owner อื่น reject ทันที (in-memory provider ไม่รอคิว)
+      const PROBE_OWNER = "pay-n7a-probe"
+      async function probeLock(cartId: string): Promise<"acquired" | "rejected"> {
+        const locking = getContainer().resolve(Modules.LOCKING)
+        try {
+          await locking.acquire(cartId, { ownerId: PROBE_OWNER, expire: 1 })
+        } catch {
+          return "rejected"
+        }
+        await locking.release(cartId, { ownerId: PROBE_OWNER })
+        return "acquired"
+      }
+
+      async function cartState(cartId: string) {
+        const { data } = await query().graph({
+          entity: "cart",
+          fields: ["total", "items.id", "items.variant_id", "items.quantity"],
+          filters: { id: cartId },
+        })
+        const items = data[0].items.map((i) => ({ id: i?.id, variant_id: i?.variant_id, quantity: i?.quantity }))
+        return { total: data[0].total, items: items.sort((a, b) => String(a.id).localeCompare(String(b.id))) }
+      }
+
+      async function paymentsOf(collectionId: string) {
+        const { data } = await query().graph({
+          entity: "payment_collection",
+          fields: ["payments.id"],
+          filters: { id: collectionId },
+        })
+        return data[0].payments
+      }
+
+      async function createPercentPromotion(code: string) {
+        await getContainer()
+          .resolve(Modules.PROMOTION)
+          .createPromotions([
+            {
+              code,
+              type: "standard",
+              status: "active",
+              is_automatic: false,
+              application_method: { type: "percentage", target_type: "order", allocation: "across", value: 10 },
+            },
+          ])
+      }
+
+      const changingRoutes: [string, (c: Ctx) => Promise<any>][] = [
+        ["POST /store/carts/:id/line-items", addItem],
+        [
+          "POST /store/carts/:id/promotions",
+          async (c) => {
+            await createPercentPromotion("PAYN7A")
+            return api.post(`/store/carts/${c.cartId}/promotions`, { promo_codes: ["PAYN7A"] }, owner)
+          },
+        ],
+      ]
+
+      it.each(changingRoutes)(
+        "(1) %s with the total changing and PI requires_action → hook cancels the PI under the outer cart lock, then Medusa deletes the session",
+        async (_label, send) => {
+          const c = await cart()
+          const intentId = await lastIntentId()
+          const totalBefore = (await cartState(c.cartId)).total
+          piStatus = "requires_action"
+          const canceled = new Set<string>()
+          let probeDuringCancel: string | undefined
+          cancelMock().mockImplementation(async (id: string) => {
+            if (canceled.has(id)) {
+              throw unexpectedState(id, "canceled")
+            }
+            canceled.add(id)
+            probeDuringCancel = await probeLock(c.cartId)
+            piStatus = "canceled"
+            return canceledIntent(id)
+          })
+
+          const res = await settle(send(c))
+          expect(res.status).toEqual(200)
+          expect((await cartState(c.cartId)).total).not.toEqual(totalBefore)
+          expect(await sessionIds(c.collectionId)).toEqual([])
+          // ครั้งแรกจาก hook (ก่อนลบ) ครั้งที่สองจาก provider deletePayment (reject canceled → provider ข้าม)
+          expect(cancelMock().mock.calls.map((call) => call[0])).toEqual([intentId, intentId])
+          expect(probeDuringCancel).toEqual("rejected")
+          // self-check ของ probe: หลัง request จบ lock ถูกปล่อย → acquire ได้
+          expect(await probeLock(c.cartId)).toEqual("acquired")
+        }
+      )
+
+      it("(2) total unchanged (POST /store/carts/:id metadata) → 200 without cancelling or asking the provider again; session and PI stay", async () => {
+        const c = await cart()
+        piStatus = "requires_action"
+
+        expect((await settle(routes[0][1](c))).status).toEqual(200)
+        expect(cancelMock()).not.toHaveBeenCalled()
+        // retrieve เท่ากับของ middleware PAY-28 (1 ครั้ง) — hook ไม่ query/ไม่เรียก provider
+        expect(retrieve).toHaveBeenCalledTimes(1)
+        expect(await sessionIds(c.collectionId)).toEqual([c.session.id])
+      })
+
+      it("(3) paid while the hook cancels → 409, the session stays with one payment, the cart edit is rolled back, then the captured webhook makes one order", async () => {
+        const c = await cart()
+        const before = await cartState(c.cartId)
+        piStatus = "requires_action"
+        cancelMock().mockImplementationOnce(async (id: string) => {
+          piStatus = "succeeded" // ลูกค้าจ่ายก่อน Stripe รับคำขอยกเลิก
+          throw unexpectedState(id, "succeeded")
+        })
+
+        expectConflict(await settle(addItem(c)))
+        expect(cancelMock()).toHaveBeenCalledTimes(1)
+        expect(await sessionIds(c.collectionId)).toEqual([c.session.id])
+        expect(await paymentsOf(c.collectionId)).toHaveLength(1)
+        expect(await cartState(c.cartId)).toEqual(before)
+
+        await processPaymentWorkflow(getContainer()).run({
+          input: { action: PaymentActions.SUCCESSFUL, data: { session_id: c.session.id, amount: c.session.amount } },
+        })
+        const { data: orders } = await query().graph({
+          entity: "order_cart",
+          fields: ["order_id"],
+          filters: { cart_id: c.cartId },
+        })
+        expect(orders).toHaveLength(1)
+      })
+
+      it("(4) PI becomes processing after the middleware → 409 without cancelling, session stays", async () => {
+        const c = await cart()
+        piStatus = "processing"
+        retrieve.mockImplementationOnce(async (id: string) => ({
+          id,
+          object: "payment_intent",
+          currency: "thb",
+          status: "requires_action",
+          amount: 0,
+          amount_received: 0,
+        }))
+
+        expectConflict(await settle(addItem(c)))
+        expect(cancelMock()).not.toHaveBeenCalled()
+        expect(retrieve).toHaveBeenCalledTimes(2)
+        expect(await sessionIds(c.collectionId)).toEqual([c.session.id])
+      })
+
+      it("(5) provider error while cancelling (PI still open) → 5xx, session stays, cart unchanged, retrieve 3 times", async () => {
+        const c = await cart()
+        const before = await cartState(c.cartId)
+        piStatus = "requires_action"
+        cancelMock().mockImplementation(async () => {
+          throw Object.assign(new Error("An error occurred with our connection to Stripe."), { type: "StripeConnectionError" })
+        })
+
+        const res = await settle(addItem(c))
+        expect(res.status).toBeGreaterThanOrEqual(500)
+        expect(await sessionIds(c.collectionId)).toEqual([c.session.id])
+        expect(await cartState(c.cartId)).toEqual(before)
+        // middleware + hook + ตรวจซ้ำหลังยกเลิกล้ม (กฎข้อ 44c)
+        expect(retrieve).toHaveBeenCalledTimes(3)
+        expect(cancelMock()).toHaveBeenCalledTimes(1)
+      })
+    })
   },
 })

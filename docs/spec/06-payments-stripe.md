@@ -68,7 +68,8 @@ endpoint **เดียว** `{server}/hooks/payment/stripe_stripe` รับ ev
    1. ทำงานเฉพาะเมื่อ collection มี session เดิมที่ `provider_id` ขึ้นต้นด้วย `pp_stripe` (ครอบทุก Stripe provider ทั้งบัตรและ PromptPay) และมี `data.id`
       ไม่ตรง → `next()` ทันทีโดยไม่เรียก provider
    2. session เดิมมี `authorized_at` หรือมี payment แล้ว → 409 ทันทีโดยไม่เรียก provider
-   3. ไม่เช่นนั้นเรียก `authorizePaymentSession`: throw `MedusaError` `NOT_ALLOWED` (PI `requires_*` / `canceled` / error ของ PI) → `next()`;
+   3. ไม่เช่นนั้นเรียก `authorizePaymentSession`: throw `MedusaError` `NOT_ALLOWED` (PI `requires_*` / `canceled` / error ของ PI) → `next()`
+      (route สร้าง session นี้: r70 ยกเลิก PI ที่ยังไม่จ่ายก่อน `next()` — ดูกฎข้อ 44);
       คืน payment (PI `succeeded` / `requires_capture`) หรือคืน `null` (PI `processing`) → 409; error อื่น (เช่น Stripe ล่ม) → **fail closed**
       ส่ง error ต่อ ไม่ `next()` session เดิมยังอยู่
    4. 409 = throw `MedusaError(CONFLICT, message, "PAYMENT_ALREADY_COMPLETED")` ผ่านกลไก PROMO-2 (เพิ่ม code ใน allow-list ของ
@@ -80,7 +81,7 @@ endpoint **เดียว** `{server}/hooks/payment/stripe_stripe` รับ ev
    `POST /store/carts/:id/complete` ของ Medusa เป็น**ทางสำรอง** (ช่องที่ D จับไม่ได้: guard สร้าง payment captured แล้วแต่ webhook ไม่มา หรือ
    `completeCartAfterPaymentStep` ล้ม → session ยังอยู่ ไม่มี alert แต่ไม่มี order) ได้ order → redirect หน้า order confirmed ไม่ได้ → poll ต่อ (AC-12, AC-12b)
    ถ้าลูกค้าปิดหน้าไปก่อน ช่องนี้ครอบด้วย runbook (AC-16) เท่านั้น
-   (D) **ตาข่ายสำรอง** (PAY-6) สำหรับ race ที่เหลือ (TOCTOU ระหว่าง guard กับการลบใน route ของ Medusa — owner ยอมรับ): subscriber
+   (D) **ตาข่ายสำรอง** (PAY-6) สำหรับ race ที่เหลือ (TOCTOU ระหว่าง guard กับการลบใน route ของ Medusa — owner ยอมรับ; r70: ช่องของ route นี้ปิดด้วยกฎข้อ 44 — D เหลือเป็นตาข่ายของ flow อื่น): subscriber
    `src/subscribers/payment-webhook-orphan.ts` บน `PaymentWebhookEvents.WebhookReceived` (subscriberId แยกจาก core, อ่านอย่างเดียว) เรียก
    `paymentModule.getWebhookActionAndData(input)`; ถ้า action เป็น `captured`/`authorized` มี `session_id` แต่ `listPaymentSessions({ id: session_id })` ว่าง →
    `logger.error` หนึ่งบรรทัดขึ้นต้นด้วย `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` พร้อม `provider`, `session_id`, `amount`, `payment_intent` และ
@@ -1155,7 +1156,8 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
             (`renewed`) หรือ `STOCK_CHECK_FAILED_MESSAGE` เดิม (ยกเลิกไม่ยืนยัน); `available`/`blocked` reset ตัวนับ
         (7) ตัดสินด้วยฟังก์ชัน pure ใน `lib/util/payment-session.ts` (ถึงรอบตรวจไหม / ผลของ ①② / ผลของ ③) — component แค่ต่อสาย; unit ตารางผลใน AC-319 (1)
         (8) ไม่ครอบ: หน้าจ่าย order group buy (`order-pay` — ข้อ f), บัตร (ตัดเงินตอน confirm — ไม่มีช่วงค้าง), TOCTOU ระหว่าง guard กับ `paymentIntents.cancel`
-            (PI `succeeded` ในช่วง ms นั้น → `deletePayment` ไม่ throw แต่ลบ session — ตาข่าย D ของกฎข้อ 7A `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` เหมือน `expire()` เดิม)
+            (PI `succeeded` ในช่วง ms นั้น → `deletePayment` ไม่ throw แต่ลบ session — ตาข่าย D ของกฎข้อ 7A `PAYMENT_WEBHOOK_SESSION_NOT_FOUND` เหมือน `expire()` เดิม;
+            r70: ช่องนี้ปิดด้วยกฎข้อ 44 — guard ยกเลิก PI ใต้ lock ก่อนถึง route ซึ่งจะเจอ PI `canceled` — D เหลือเป็นตาข่ายของ flow อื่น)
         (9) e2e เดิมที่แสดง QR แล้วทำให้สต็อก/สิทธิ์ flash หมดก่อนจ่าย (รายการของข้อ h + `payments-promptpay-race`, `pay-28-cart-edit-paid-guard`) อาจถูกตรวจซ้ำยกเลิก
             ก่อนจ่ายเมื่อเกิน 15 วินาที → builder ใช้ `holdStockCheck` กับการตรวจซ้ำ (จ่ายระหว่าง hold → ①/guard ไปทางจ่ายแล้ว) ให้ได้ race ที่เหลือจริง; test ที่ `page.clock.runFor`
             ระหว่าง QR แสดง (`pay-11-promptpay-refund-reason`, `payments-promptpay-fallback-cap`) ต้องนับรอบตรวจซ้ำด้วย — ระบุรายการที่แก้ใน PR
@@ -1266,6 +1268,7 @@ test D-1 `>=400` (หน้า `session_expired` กับ `_medusa_cart_id` —
   log ฝั่ง backend เมื่อ `available: false` ระดับ info พร้อม `cart_id` (ไม่มี PII) เพื่อดูความถี่
 - PAY-38c: ต่อ QR ที่แสดงอยู่ +1 `retrievePaymentIntent` (Stripe.js) + 1 request ตรวจ ทุก 15 วินาที (≤ 40 ครั้งต่อ QR); ยกเลิก = 1 request สร้าง session ของ Medusa
   (guard ถือ lock key `cart_id` แบบ PAY-6); race ที่เหลือ: ลูกค้าจ่ายภายใน ≤ 15 วินาทีหลังของหมด หรือช่วง ms ระหว่าง guard กับ `paymentIntents.cancel` → ตาข่ายเดิม (กฎข้อ 7, 7A D)
+  (r70: ช่วง ms ระหว่าง guard กับ `paymentIntents.cancel` ปิดด้วยกฎข้อ 44 — guard ยกเลิก PI เองใต้ lock; ข้อแรกยังใช้ตาข่ายเดิม)
 
 ### Test plan (รอบ 59)
 | ระดับ | AC |
@@ -1521,6 +1524,253 @@ unit Vitest: AC-542 (+ red ของ self-check ด้วย fixture เดิ�
 `tools/ci/classify-changes.sh:75`) → CI ไม่รัน pay-19 · evidence `docs/evidence/r68/PAY-N5-tests.txt`
 
 ### Open questions (r68 — spec 06)
+none
+
+## Follow-up r70 — guard ยกเลิก PI ก่อนเปลี่ยน session (ปิด TOCTOU ของ PAY-6) (2026-12-24 — owner "ตามที่คุณแนะนำ")
+Status: accepted (owner 2026-12-24 ผ่าน session หลัก — ทิศทาง + Q-R70-1 = ก (M1), Q-R70-2 = ก) · ตรวจบน develop `9c1e87eb` · ต่อจากกฎข้อ 43 · AC-552–554 (ว่างทั้ง develop และ feature — session หลักยืนยัน)
+Goal (owner's words — ผ่าน session หลัก): กันการจ่ายเงินซ้ำ โดยเฉพาะพร้อมเพย์ที่คืนเงินยาก — "ยกเลิกก่อนแล้วค่อยเปลี่ยน"
+Out of scope: route แก้ cart (PAY-28/ADR-036) และ job หมดเวลาชำระของ group buy (ADR-024) — follow-up หลัง PAY-N6 (Q-R70-2 = ก, PAY-N7 ⏸) · storefront (ผลที่เห็นไม่เปลี่ยน) · reconciliation อัตโนมัติ ·
+PI เดียวหลายวิธี (M0) และ "สร้าง order + จองสต็อกก่อนแสดง QR" — ไม่ทำใน r70 (ADR-015 ภาคผนวก 3)
+
+### สาเหตุ (ตรวจบน `9c1e87eb` + `node_modules` 2.23.1)
+- `apps/backend/src/api/middlewares.ts:76-80` ลงทะเบียน `[guardGroupBuyPaymentWindow, resetRefundedCartPaymentCollection, guardPaidStripeSession]` บน `POST /store/payment-collections/:id/payment-sessions`
+- `api/store/payment-collections/stripe-session-guard.ts:30-50` `assertNotPaid`: `authorizePaymentSession` → `NOT_ALLOWED` (และ `data.status` ≠ `processing`) → `return` → `:92-95` `next()`;
+  lock `cart_id` (collection ของ order = collection id) อยู่ใน `assertCollectionNotPaid` `:77-89` — ปล่อยก่อน route ของ Medusa ลบ session
+- route → `createPaymentSessionsWorkflow` (`core-flows/dist/payment-collection/workflows/create-payment-session.js:138-141`) → `deletePaymentSessionsStep` → provider `deletePayment`
+  (`payment-stripe/dist/core/stripe-base.js:225-231` ข้าม `succeeded`) → ลูกค้าจ่ายในช่วงนี้ = ตัดเงิน + session ถูกลบ + 200 session ใหม่ (จ่ายซ้ำได้) — ADR-015 "ความเสี่ยงที่เหลือ"
+- (แก้ตาม review #1047) `deletePaymentSessionsStep` (`steps/delete-payment-sessions.js:37-47`) log error ของการลบ แต่ route เรียกผ่าน `deletePaymentSessionsWorkflow` (`workflows/delete-payment-sessions.js:26-33`)
+  ซึ่งมี `validateDeletedPaymentSessionsStep` ต่อท้าย → ลบไม่ครบ (PI `processing`, Stripe ล่ม) = route throw 5xx และไม่สร้าง session ใหม่ (วัดจริงใน AC-552 (4) บน develop) —
+  ช่องที่เหลือจึงเป็นเฉพาะ PI `succeeded` ที่ `deletePayment` ข้าม
+- `assertCollectionNotPaid` ใช้ร่วมกับ guard ของ route แก้ cart (`api/store/carts/paid-session-guard.ts:27` — PAY-28) และ group-buy join (`:39-42`)
+
+### What Medusa already gives us (r70 — spec 06)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ยกเลิก PI แบบเข้มงวด (ข้ามเฉพาะ `canceled`, throw เมื่อ `succeeded`/`processing`) | provider `cancelPayment` → `cancelPaymentIntent(input, [canceled])` (`stripe-base.js:187-207`) | ใช้ตามเดิม เรียกผ่าน provider service ของ payment module (`paymentProviderService_.cancelPayment(providerId, { data })` — field ภายใน; ADR-015 ภาคผนวก 3 M1 — owner Q-R70-1 = ก) |
+| method สาธารณะที่ยกเลิก PI ของ session | **ไม่มี** ใน `IPaymentModuleService` 2.23.1 — `cancelPayment(paymentId)` ต้องมี Payment, `deletePaymentSession` ข้าม `succeeded`, `updatePaymentSession` ไม่ยกเลิก | — (เหตุผลของ M1) |
+| อ่านสถานะ PI / lock / 409 | `authorizePaymentSession`, `Modules.LOCKING`, `businessErrorHandler` (เดิมของ PAY-6) | ใช้ตามเดิม |
+| ลบ session เดิม + สร้างใหม่ | `createPaymentSessionsWorkflow` (route ของ Medusa) — `deletePayment` เจอ PI `canceled` → ข้าม | ใช้ตามเดิม |
+| storefront ที่เจอ PI `canceled` | ของเรา (PAY-14 กฎข้อ 16, PAY-27) — reset/renew อยู่แล้ว | ใช้ตามเดิม ไม่แก้ |
+
+### Data model / Workflows / API routes
+none (พฤติกรรมภายใน middleware เดิม — response shape/status เดิม: 200 / 409 `PAYMENT_ALREADY_COMPLETED` / non-2xx ตอน fail closed)
+
+### Business rules (r70 — spec 06)
+44. (PAY-N6 — ADR-015 ภาคผนวก 3) `guardPaidStripeSession` (เฉพาะ route สร้าง session) **ยกเลิกก่อนแล้วค่อยเปลี่ยน**:
+    - 44a **อ่านสถานะก่อนยกเลิก** — ตรวจทุก session Stripe ที่มี `data.id` ตามกฎ 7A ข้อ 1–3 ก่อน (พบการชำระที่ session ใด → 409 โดยไม่ยกเลิก session ใดเลย) แล้วตัดสินจาก
+      สถานะ PI ที่ `authorizePaymentSession` เพิ่งบันทึก (`data.status` ของ session — อ่านแบบ `stripe-session-guard.ts:41`):
+      | สถานะ PI | guard ทำ |
+      |---|---|
+      | `requires_payment_method` / `requires_confirmation` / `requires_action` (ยังไม่จ่าย) | ยกเลิก (44b) |
+      | `canceled` | ไม่เรียกยกเลิก ไปต่อ |
+      | `processing` | **ห้ามยกเลิก** → 409 `PAYMENT_ALREADY_COMPLETED` (กำลังชำระ — Stripe ยกเลิก `processing` ได้ "in rare cases" ไม่ให้เกิด; ผลเดิมของกฎ 7A) |
+      | `succeeded` / `requires_capture` (authorize คืน payment) | 409 เดิม ไม่ยกเลิก |
+      | สถานะอื่น/ไม่มี `data.status` | fail closed — throw ไม่ `next()` |
+    - 44b ยกเลิก PI ของทุก session ที่อยู่ในกลุ่ม "ยังไม่จ่าย" ด้วย provider `cancelPayment(session.provider_id, { data: session.data })` ทีละ session **ใต้ lock เดิมของกฎ 7A ข้อ 5**
+      แล้วจึง `next()`; ไม่ส่ง `idempotency_key` (การยกเลิกซ้ำของ route ภายหลังต้องได้ผลจริงจาก Stripe ไม่ใช่ผลที่ cache ไว้) · ยกเลิกสำเร็จ (หรือ provider คืนเฉยเพราะ PI `canceled` แล้ว) →
+      route ของ Medusa ลบ session (cancel ซ้ำเจอ `canceled` → ข้าม) และสร้าง session ใหม่ตามเดิม
+    - 44c **ยกเลิกล้ม → ตรวจสถานะจริงซ้ำ** (error ใดก็ได้ — provider throw `Error` ธรรมดาไม่บอกสถานะ PI) ด้วย `assertNotPaid` เดิม (`authorizePaymentSession` อีกครั้ง) แล้วตัดสิน:
+      จ่ายแล้ว (`succeeded`/`requires_capture` → สร้าง payment) หรือกำลังชำระ (`processing`) → 409 `PAYMENT_ALREADY_COMPLETED` (session คงอยู่ → webhook/ทางสำรองของกฎข้อ 7A complete cart ตามเดิม);
+      ยังเปิดอยู่ (ยังไม่จ่าย เช่น Stripe ล่ม) → **fail closed** throw error ของการยกเลิก (ไม่ `next()`; session + PI เดิมคงอยู่) พร้อม `logger.warn` บรรทัดเดียวขึ้นต้นด้วย
+      `PAYMENT_SESSION_CANCEL_FAILED` + session id + PI id (ไม่มีข้อมูลลูกค้า); การตรวจซ้ำ error → throw ·
+      ตรวจซ้ำได้ `canceled` (เช่น Stripe ยกเลิกแล้วแต่คำตอบหาย) → **fail closed แบบเดียวกัน** (warn + throw error ของการยกเลิก, ไม่ `next()`) — ลูกค้ากดใหม่ ครั้งถัดไป guard เห็น `canceled` → ผ่านตาม 44a
+    - 44d ไม่เรียก Stripe SDK/API ในโค้ดของเรา (กฎข้อ 7A คงเดิม); การอ้าง `paymentProviderService_` อยู่ใน `stripe-session-guard.ts` ไฟล์เดียว ตรวจตอน runtime ว่ามี `cancelPayment` เป็น function —
+      ไม่มี → throw (fail closed, ไม่ `next()`) ไม่ข้ามการยกเลิกเงียบๆ
+    - 44e guard ของ route แก้ cart (`guardPaidStripeSessionOfCart`) และ group-buy join (`guardPaidStripeSessionOfJoinCart`) **ไม่ยกเลิก** PI (ผ่าน `assertCollectionNotPaid` ตัวเดิม
+      ที่ไม่ยกเลิก — `refreshPaymentCollectionForCartWorkflow` ลบ session เฉพาะเมื่อยอด/สกุลเงินเปลี่ยน ยกเลิกทุกครั้งจะทำให้ QR ที่ยังใช้ได้ตาย) — ช่องของ route เหล่านั้นคงเดิมจนถึง follow-up PAY-N7 ⏸ (Q-R70-2 = ก)
+    - 44f storefront ไม่แก้: ผู้เรียก route นี้ทุกตัวได้ผลแบบเดิม — checkout `initiatePaymentSession` (`lib/data/cart.ts:431`), renew QR `renewPromptPaySession` (`:460` — PAY-6b/PAY-27),
+      ยกเลิก QR ตอนสต็อกหมด (PAY-38c กฎ 38i ③ — ทางนี้ได้ PI `canceled` เร็วขึ้นเท่านั้น), หน้า order pay (`lib/data/payment.ts:54` — lock key = collection id ตามภาคผนวก ADR-015)
+    - 44g ผลข้างเคียงที่ยอมรับ: ยกเลิกแล้วแต่ route ล้ม**ก่อน**ลบ (เช่น `validatePaymentProviderInRegionStep`) → session เดิมคงอยู่กับ PI `canceled` (จ่ายไม่ได้; ครั้งถัดไป guard ได้ `NOT_ALLOWED` → ผ่าน);
+      ลบแล้วสร้าง PI ใหม่ล้ม → compensation ของ `deletePaymentSessionsStep` สร้าง session คืน (PI ใหม่) หรือไม่มี session — ลูกค้าเลือกวิธีชำระใหม่ได้ ไม่มีกรณีตัดเงิน ·
+      หลาย session: ยกเลิกทีละ session ตามลำดับ — session แรกยกเลิกสำเร็จแล้ว session ถัดไปล้ม (44c fail closed/409) → ไม่ `next()`, ไม่ย้อนการยกเลิก (Stripe ย้อนไม่ได้);
+      session ที่ยกเลิกแล้วคงอยู่กับ PI `canceled` (จ่ายไม่ได้ — ครั้งถัดไป guard ข้ามตาม 44a), session ที่ล้มคงอยู่ตามผลของ 44c ·
+      webhook `payment_intent.canceled` จำนวนเท่าเดิม (route ยกเลิกอยู่แล้ว — action `canceled` ไม่มี subscriber ของเราจับ: `payment-webhook-orphan.ts:13` ดูเฉพาะ SUCCESSFUL/AUTHORIZED)
+
+### Acceptance criteria (r70 — spec 06)
+- ☑ #1047 AC-552 (PAY-N6, กฎข้อ 44a–c) integration http ไฟล์เดิม `integration-tests/http/payment-session-guard.spec.ts` (mock SDK `stripe` แบบเดิม `:63-83`; describe ใหม่ "r70 cancel before replace";
+  error ของ cancel จำลองแบบ Stripe จริง = reject `Object.assign(new Error(…), { type: "StripeInvalidRequestError", code: "payment_intent_unexpected_state", payment_intent: { id, status } })`):
+  test แยกต่อสถานะ (`it` คนละตัว):
+  (1) **ยังไม่จ่าย → ยกเลิกแล้ว 200**: `it.each(["requires_payment_method", "requires_confirmation", "requires_action"])` → 200 session ใหม่ตัวเดียว; `cancel` ถูกเรียกกับ PI เดิม 2 ครั้ง
+  (guard + route — ครั้งที่สอง mock reject สถานะ `canceled` แบบ Stripe จริงแล้วยัง 200) และครั้งแรกก่อน `create` ของ PI ใหม่ (`mock.invocationCallOrder`) (**ล้มบน develop** — เรียกครั้งเดียว);
+  (2) **`processing` → ไม่เรียกยกเลิก + 409**: `retrieve` = `processing` (PI ไม่มี `payment_method` แบบ async → provider `pending`) → 409 `PAYMENT_ALREADY_COMPLETED`, `cancel` **ไม่ถูกเรียกเลย**
+  (`toHaveBeenCalledTimes(0)`), session เดิมตัวเดียว, `create` ไม่ถูกเรียก;
+  (3) **จ่ายสำเร็จระหว่างยกเลิก → 409 session เดิมยังอยู่**: `retrieve` ได้ `requires_action` จนกว่า `cancel` ถูกเรียก, `cancel` ครั้งแรก reject สถานะ `succeeded` แล้วสลับ `retrieve` เป็น `succeeded` →
+  POST (provider เดิม และอีกเคสเปลี่ยน PromptPay → บัตร) = 409; `collectionState` = session เดิมตัวเดียว + payment 1 รายการ; `create` ไม่ถูกเรียกหลัง POST (**ล้มบน develop** — 200 + session เดิมถูกลบ);
+  แล้ว `captured(session)` (`processPaymentWorkflow`) → order เดียว `payment_status=captured`; เคสเดียวกันที่สลับเป็น `processing` แทน → 409 และ session เดิมยังอยู่;
+  (4) **provider error → 5xx session เดิมยังอยู่**: `cancel` reject แบบ `StripeConnectionError` (ไม่มี `payment_intent`) และ `retrieve` ยัง `requires_action` → status ≥ 500, session เดิมตัวเดียว,
+  `create` ไม่ถูกเรียก, `retrieve` 2 ครั้ง (ตรวจซ้ำของ 44c) และ `cancel` 1 ครั้ง (ไม่ถึง route) (**ล้มบน develop** ที่ assertion `retrieve`/`cancel` — status ≥ 500 + session เดิมได้อยู่แล้วบน develop
+  เพราะ `validateDeletedPaymentSessionsStep`; แก้ถ้อยคำตาม review #1047);
+  (5) PI `canceled` อยู่แล้ว (`retrieve` = `canceled`) → 200 และ guard ไม่เรียก `cancel` (เรียกครั้งเดียวจาก route);
+  (6) regression ไฟล์เดิมไม่แก้ค่าที่คาด: (a) ทั้ง 3 เคส (`cancel` ไม่ถูกเรียก — `:169`), (b), (c), (d), (e), (g), AC-14, AC-12b, describe "order payment collection" ผ่าน
+- ☑ #1047 AC-553 (PAY-N6, กฎข้อ 44a–e) unit jest `api/store/payment-collections/__tests__/stripe-session-guard.unit.spec.ts` (mock payment module + provider service + locking แบบเดิม):
+  (1) สอง session Stripe ไม่ชำระ (`data.status` `requires_action`) → authorize ครบทั้งสองก่อน แล้ว `cancelPayment` ทั้งสองด้วย `(provider_id, { data })` ภายใน callback ของ `locking.execute` (เรียกก่อน callback คืน) แล้ว `next()` 1 ครั้ง;
+  session แรกไม่ชำระ + session ที่สองชำระ → 409 และ `cancelPayment` ไม่ถูกเรียก; ตารางกฎ 44a: `data.status` `canceled` → `next()` ไม่เรียก `cancelPayment`; `processing` → 409 ไม่เรียก;
+  ไม่มี `data.status`/ค่าอื่น (เช่น `"weird"`) → reject ไม่ `next()` ไม่เรียก;
+  (2) `cancelPayment` reject → `authorizePaymentSession` ครั้งที่สองของ session นั้น: คืน payment → 409; คืน `null` → 409; throw `NOT_ALLOWED` + `data.status` `processing` → 409;
+  throw `NOT_ALLOWED` + สถานะอื่น → reject ด้วย error ของการยกเลิก, `next()` ไม่ถูกเรียก, `logger.warn` ขึ้นต้น `PAYMENT_SESSION_CANCEL_FAILED`;
+  (3) provider service ไม่มี `cancelPayment` → reject, `next()` ไม่ถูกเรียก;
+  (4) `guardPaidStripeSessionOfCart` / `guardPaidStripeSessionOfJoinCart` (`carts/__tests__/paid-session-guard.unit.spec.ts`) กับ session ไม่ชำระ → `next()` และ `cancelPayment` ไม่ถูกเรียก;
+  (5) static: คำ `paymentProviderService_` ใต้ `apps/backend/src/**` (ยกเว้น `__tests__`) มีเฉพาะใน `stripe-session-guard.ts` และไม่มี `from "stripe"`/`require("stripe")` ใต้ `src/api/**`;
+  (6) test เดิมในสองไฟล์ผ่านโดยไม่แก้ค่าที่คาด
+- ☑ #1047 AC-554 (PAY-N6, กฎข้อ 44f) regression (CI, ไม่แก้ไฟล์ test): e2e `payments-promptpay-race.spec.ts` (AC-11), `payments-promptpay-already-paid.spec.ts`, `pay-38c-promptpay-recheck.spec.ts` (AC-320),
+  `pay-27-promptpay-amount-changed.spec.ts`, `pay-14-stale-session.spec.ts`, `payments-order-pay.spec.ts`, `pay-19-promptpay-refunded-reload.spec.ts` + integration `pay-28-cart-edit-paid-guard.spec.ts`,
+  `payment-collection-reset.spec.ts` ผ่าน — job `storefront-e2e` ไม่มี flaky ในไฟล์เหล่านี้ (อ่าน summary)
+
+### Non-functional (r70 — spec 06)
+- concurrency: การยกเลิกอยู่ใต้ lock เดิม (key `cart_id` / collection id — timeout 30 วิ) → ไม่ชนกับ webhook ที่ authorize session เดียวกัน; Stripe เป็นผู้ตัดสินแบบ atomic ระหว่าง "ยกเลิก" กับ "ลูกค้าจ่าย"
+- ต้นทุน: +1 Stripe cancel ต่อ session Stripe เดิมต่อการเปลี่ยน session (+1 cancel ของ route ที่ได้ `canceled` เหมือนเดิม) — ไม่เพิ่ม infra
+- idempotency: ยิงซ้ำ/พร้อมกัน — lock ครอบเฉพาะ guard (ตรวจ + ยกเลิก) **ไม่ครอบ route ของ Medusa** (ลบ session + สร้าง PI ใหม่): guard ตัวที่สองเห็น PI เดิม `canceled` → ผ่าน
+  (ไม่มี idempotency key ที่ทำให้ได้ผลเก่า); ช่องระดับ ms เดิมระหว่าง request สองตัวยังมี (route ของ request หนึ่งอาจลบ session/PI ใหม่ที่ route ของอีก request เพิ่งสร้าง
+  ก่อน guard ของตัวนั้นเห็น) — PI ใหม่นั้นเพิ่งสร้าง ลูกค้าแทบไม่มีเวลาจ่าย; ถ้าเกิด D ยังเป็นตาข่าย
+- observability: `PAYMENT_SESSION_CANCEL_FAILED` (warn) เฉพาะ fail closed ของ 44c — ไม่มี alert ใหม่ (ไม่มีเงินเข้า); D (`PAYMENT_WEBHOOK_SESSION_NOT_FOUND`) คงเดิม
+- bump Medusa: ตรวจ `paymentProviderService_` + พฤติกรรม `cancelPaymentIntent` (ignored statuses) — AC-552 ล้มเองถ้าเปลี่ยน (ADR-015 ภาคผนวก 3)
+
+### Test plan (r70 — spec 06)
+| ระดับ | AC |
+|---|---|
+| integration http (ทีละไฟล์ — `payment-session-guard.spec.ts`) | AC-552 (1)–(6) — red บน develop: (1), (3), (4) |
+| unit jest backend | AC-553 (1)–(6) |
+| regression (CI) | AC-554 |
+e2e ใหม่กับ Stripe test mode: ไม่ทำ — จังหวะ "ลูกค้าจ่ายระหว่าง authorize กับ cancel" ทำซ้ำแบบกำหนดได้เฉพาะเมื่อ mock SDK (integration); e2e จริงเป็น regression ของผลที่ storefront เห็น
+
+### Tasks (r70 — spec 06)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| PAY-N6 | ☑ #1047 (backend) guard ยกเลิก PI ของ session เดิมผ่าน provider `cancelPayment` ใต้ lock ก่อน `next()`; ยกเลิกล้ม → ตรวจซ้ำ → 409 / fail closed (กฎข้อ 44) | `apps/backend/src/api/store/payment-collections/stripe-session-guard.ts`, `__tests__/stripe-session-guard.unit.spec.ts`, `apps/backend/src/api/store/carts/__tests__/paid-session-guard.unit.spec.ts`, `integration-tests/http/payment-session-guard.spec.ts` | ~60 LOC + ~300 test | AC-552–554 | PR เอกสาร r70 | — (ไม่เปลี่ยน UI; e2e regression ใน CI) |
+| PAY-N7 | → แยกเป็น PAY-N7a/PAY-N7b (หัวข้อ "Follow-up r70 — PAY-N7" ด้านล่าง) | — | — | — | PAY-N6 | — |
+
+TDD: เขียน AC-552 (1), (3), (4) + AC-553 ก่อน → ล้มบน develop (บันทึกผล red) → แก้ guard · branch `feat/PAY-N6-cancel-before-switch` จาก `develop` ·
+CI: `apps/backend/src/api/store/payment-collections/*` → `backend=true` + `refund_email=true` (`tools/ci/classify-changes.sh:61`) → รัน backend-tests + pay-19 ·
+× feature: ไม่แตะ portal payouts/xendit/payee/KYC, `playwright.config.ts`, `ci.yml`; `payment-session-guard.spec.ts` — ถ้า feature ติดตั้ง helper http-error ในไฟล์นี้ test ใหม่อ่าน error ของ axios เฉพาะ
+`e.response.status`/`data` (แบบ PAY-N1) · evidence `docs/evidence/r70/PAY-N6-tests.txt` (red + green + AC-552 ทีละไฟล์)
+
+### Open questions (r70 — spec 06)
+- ~~Q-R70-1~~ **ตัดสินแล้ว (owner 2026-12-24) = ก (M1)** — ยกเลิกผ่าน `paymentProviderService_.cancelPayment` ของ payment module ไม่เรียก Stripe SDK ตรง (ADR-015 ภาคผนวก 3);
+  คำถามเดิม: กลไกเรียก provider (ก M1 / ข M2 SDK ตรง / ค M3 custom provider) — owner ถามเพิ่ม M0 (PI เดียวหลายวิธี) แล้วไม่เลือก (เหตุผลใน ADR)
+- ~~Q-R70-2~~ **ตัดสินแล้ว (owner 2026-12-24) = ก** — follow-up หลัง PAY-N6 merge = PAY-N7a/N7b (หัวข้อถัดไป — route แก้ cart + GB หมดเวลา, helper ร่วม); คำถามเดิม: ทำช่องเดียวกันที่ route แก้ cart (ADR-036)
+  และ job หมดเวลาชำระ GB (ADR-024) ต่อ (ก) หรือคง D เป็นตาข่าย (ข)
+
+## Follow-up r70 — PAY-N7: ยกเลิกก่อนลบที่ route แก้ cart และ job หมดเวลาชำระ GB (2026-12-24 — owner Q-R70-2 = ก)
+Status: accepted (owner 2026-12-24 Q-R70-2 = ก — ผ่าน session หลัก) · ตรวจบน develop `e4156ffd` (หลัง PAY-N6 #1047) · ต่อจากกฎข้อ 44 · AC-555–558 (ว่างบน develop — session หลักยืนยันฝั่ง feature ก่อน merge)
+Goal: ปิดช่อง TOCTOU แบบเดียวกับ PAY-N6 ในอีกสองจุดที่ Medusa ลบ session หลังเราตรวจ — ADR-015 ภาคผนวก 4
+Out of scope: storefront (ผลที่เห็นเดิม: 409 `PAYMENT_ALREADY_COMPLETED` ของ PAY-28/PAY-30, สถานะ GB เดิม) · กรณี give_up ของ GB (provider ล่มเกิน 15 นาที — ADR-024 คงเดิม) · การแก้ middleware PAY-28
+
+### สาเหตุ (ตรวจบน `e4156ffd` + `node_modules` 2.23.1)
+- cart: `api/store/carts/paid-session-guard.ts:14-30` (PAY-28) ตรวจผ่าน `assertCollectionNotPaid` แบบไม่ยกเลิก (`stripe-session-guard.ts:103-150` `cancel = false`) แล้วปล่อย lock →
+  route → workflow ชั้นนอก → `refreshPaymentCollectionForCartWorkflow` (`core-flows/dist/cart/workflows/refresh-payment-collection.js`, `runAsStep`) →
+  hook `validate` (`:84-87`) → `when("should-update-payment-collection")` (`:88-94` — ลบเมื่อ `MathBN.eq(payment_collection.raw_amount ?? -1, raw_total)` เป็นเท็จ หรือเท่ากันแต่สกุลเงินต่าง) →
+  `deletePaymentSessionsWorkflow` ขนานกับ `updatePaymentCollectionStep` (`:114-116`) → provider `deletePayment` ข้าม `succeeded` → ลูกค้าจ่ายช่วงนี้ = เงินเข้า + session ถูกลบ
+- ผู้เรียก refresh จริง (แก้ตาม review #1048 — ทุกตัวเป็น `runAsStep`): ผ่าน `refreshCartItemsWorkflow` (`refresh-cart-items.js:178` — refresh ทุกครั้ง) จาก `addToCartWorkflow` (`add-to-cart.js:253`),
+  `updateLineItemInCartWorkflow` (`update-line-item-in-cart.js:231`), `deleteLineItemsWorkflow` (`line-item/workflows/delete-line-items.js:46`), `updateCartWorkflow` (`update-cart.js:283`),
+  `addShippingMethodToCartWorkflow` (`add-shipping-method-to-cart.js:138`), `transferCartCustomerWorkflow` (`transfer-cart-customer.js:85`);
+  ตรงจาก `updateCartPromotionsWorkflow` (`update-cart-promotions.js:133-137`) / `updateTaxLinesWorkflow` (`update-tax-lines.js:137-140`) **เฉพาะเมื่อ `force_refresh_payment_collection === true`**
+  (ส่งจาก store route `/store/carts/:id/promotions` และ `/taxes` ของ Medusa เท่านั้น; `refreshCartItemsWorkflow` ส่ง `false` `:159-165`); `createCartWorkflow` (ไม่มี collection) ·
+  **GB join ไม่ลบ session**: `applyGroupCodeStep` (`workflows/group-buy/join-group.ts:246-257`) เรียก `updateCartPromotionsWorkflow` ไม่ส่ง flag → ไม่ refresh → ไม่มีช่องที่ join ·
+  ไม่มี handler ของ `refreshPaymentCollectionForCartWorkflow.hooks.validate` ในโค้ดเรา
+- lock: ใน sub-workflow `acquireLockStep`/`releaseLockStep` **skip** (`runAsStep` ตั้ง `parentStepIdempotencyKey` — `workflows-sdk/dist/utils/composer/create-workflow.js:173`;
+  `core-flows/dist/locking/steps/acquire-lock.js:27-30`, `release-lock.js:25-27`) → lock ของ refresh (`:79-83`) และของ `refreshCartItemsWorkflow` (`:84-88`) ไม่ทำงาน;
+  hook อยู่ใต้ lock ของ workflow ชั้นนอก key = cart id timeout 2 วิ ttl 10 วิ (`add-to-cart.js:95-98`, `update-line-item-in-cart.js:144-147`, `delete-line-items.js:36-39`, `update-cart.js:122-125`,
+  `add-shipping-method-to-cart.js:49-52`, `transfer-cart-customer.js:72-75`, `update-cart-promotions.js:64-67`, `update-tax-lines.js:105-108`) — key เดียวกับ `processPaymentWorkflow`
+  (`payment/workflows/process-payment.js:93-96`); ttl นับจากต้น workflow ชั้นนอก (ไม่ใช่ก่อน hook); เรียก `locking.execute(cart id)` ใน hook = รอ lock ของตัวเอง
+- GB: `jobs/group-buy-deadline.ts:93-112` → `checkGroupBuyMembershipPaymentWorkflow` (ไม่มี lock — `workflows/group-buy/membership-payment.ts:387-402`; `checkMembershipPaymentStep` `:304-356`,
+  `checkSession` `:282-301`) ได้ `unpaid` → `expireGroupBuyMembershipPaymentWorkflow` (lock `group_buy:membership:<id>` `:75-76, :251-264`) → ยกเลิก membership + order → `deleteMemberPaymentSessionsStep`
+  (`:209-249` — `deletePaymentSessionsWorkflow`) → ลูกค้าจ่ายช่วงตรวจ→ลบ = เงินเข้า, สิทธิ์/order ถูกยกเลิก, session ถูกลบ → ตาข่าย D (ADR-024 "race ที่เหลือ")
+
+### What Medusa already gives us (PAY-N7)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| จุดที่รันใต้ lock `cart.id` ก่อนลบ session | `refreshPaymentCollectionForCartWorkflow.hooks.validate({ input, cart })` | extend: handler ใหม่ (ตัวเดียวของ hook นี้) |
+| ยกเลิก PI เข้มงวด / ตรวจสถานะ | provider `cancelPayment` ผ่าน `paymentProviderService_`, `authorizePaymentSession` (เดิมของ PAY-N6) | ใช้ตามเดิม ผ่าน helper ร่วม |
+| ลบ session | `deletePaymentSessionsWorkflow` (เดิม) | ใช้ตามเดิม (cancel ซ้ำเจอ `canceled` → ข้าม) |
+| ทำนายว่า refresh จะลบ session | **ไม่มี** API (เงื่อนไขอยู่ใน `when` ของ workflow) | custom: pure function ที่ลอกเงื่อนไขเดิม + self-check กับ source ของ core-flows |
+
+### Data model / Workflows / API routes
+none ใหม่ (response เดิม) · handler ของ hook ใหม่ `src/workflows/hooks/refresh-payment-collection-paid-guard.ts` · step เดิม `checkMembershipPaymentStep` เปลี่ยนพฤติกรรม
+
+### Business rules (PAY-N7)
+45. (PAY-N7a — ADR-015 ภาคผนวก 4) **การแก้ cart ที่ refresh payment collection** (ผู้เรียกจริงตามหัวข้อ "สาเหตุ" — handler ของ hook ทำงานกับทุกการเรียก refresh ไม่ว่ามาจาก route ใด; GB join ไม่ refresh):
+    - 45a helper ร่วม: ย้ายตรรกะตรวจ + ยกเลิกของ `api/store/payment-collections/stripe-session-guard.ts` (`assertNotPaid`, `UNPAID_STATUSES`, `providerCancelPayment`, `cancelUnpaid` และส่วนใน callback ของ lock)
+      ไป `src/lib/stripe-session-guard.ts` — export ตัวที่ไม่ถือ lock (เช่น `checkCollectionStripeSessions(scope, collectionId, { cancel })`) และตัวยกเลิกทีละ session (ใช้ใน 46);
+      ไฟล์ใน `api/` คง `assertCollectionNotPaid` (= lock เดิม + ตัวไม่ถือ lock) และ `guardPaidStripeSession` — พฤติกรรมของ PAY-6/PAY-28/PAY-N6 ไม่เปลี่ยน; `paymentProviderService_` มีที่ `src/lib/stripe-session-guard.ts` ที่เดียว
+    - 45b pure function `willDeletePaymentSessions({ input, cart })` ลอกเงื่อนไขของ Medusa ตรงตัว: `shouldExecute` = `input.cart ? !!input.cart.payment_collection : !!input.cart_id`;
+      ไม่มี `cart.payment_collection?.id` หรือไม่มี session → เท็จ; `MathBN.eq(payment_collection.raw_amount ?? -1, cart.raw_total)` จริง → `payment_collection.currency_code !== cart.currency_code`; ไม่จริง → `shouldExecute`
+    - 45c handler ของ `refreshPaymentCollectionForCartWorkflow.hooks.validate`: 45b เท็จ → ไม่ทำอะไร (ไม่ query session/ไม่เรียก provider — QR ที่ยอดไม่เปลี่ยนยังใช้ได้); จริง → `checkCollectionStripeSessions(container, collection.id, { cancel: true })`
+      **ไม่ขอ lock** (อยู่ใต้ lock cart id ของ workflow ชั้นนอก) → ผลตามตารางกฎ 44a/44c: ยังไม่จ่าย → ยกเลิกแล้วปล่อยให้ Medusa ลบ; `processing`/ชำระแล้ว/จ่ายสำเร็จระหว่างยกเลิก → throw 409 `PAYMENT_ALREADY_COMPLETED`
+      (workflow หยุดก่อนลบ — compensation ของ Medusa คืนการแก้ cart; route ตอบ 409 body เดิมของ PAY-28); ยกเลิกล้มและยังเปิดอยู่/สถานะแปลก → throw (fail closed, 5xx, session เดิมอยู่) ·
+      ยอมรับ (review #1048): ยกเลิกสำเร็จแต่ step หลัง hook ล้ม → session เดิมที่ PI `canceled` ค้าง หรือ compensation สร้าง session ใหม่ — ไม่มีกรณีตัดเงิน, storefront จัดการตาม PAY-14 กฎข้อ 16/PAY-27 ·
+      lock หมดอายุระหว่าง hook (ttl 10 วิของชั้นนอก) → ยอมรับ ไม่ตั้ง timeout ของ cancel: เงินปลอดภัยด้วยการยกเลิกแบบ atomic + unique index ของ payment (ADR-015 ภาคผนวก 4 "ผลที่ตามมา") — แย่สุดตอบ 5xx ·
+      (review #1049) collection ที่คืนเงินครบแล้ว (`isResettableCollection` ของ `lib/refunded-payments.ts` — เกณฑ์ ADR-025) → hook ข้ามแบบเดียวกับ middleware PAY-28 (`paid-session-guard.ts:24`)
+      — ปลอดภัยเพราะทุก session ของ collection นั้นมี payment ที่คืนครบแล้วและ collection ไม่ผูก order (ไม่ใช่การจ่ายที่รอ webhook)
+    - 45d middleware PAY-28 (`guardPaidStripeSessionOfCart`/`OfJoinCart`) คงเดิม (ตรวจเร็วก่อนแก้ cart, ไม่ยกเลิก) — กฎ 44e ยังใช้กับ middleware; การยกเลิกของ cart อยู่ใน 45c เท่านั้น
+46. (PAY-N7b — ADR-015 ภาคผนวก 4, ADR-024) **job หมดเวลาชำระ GB** — ใน `checkMembershipPaymentStep` หลังได้ decision `unpaid` (ก่อนคืนผล):
+    - 46a ทุก session ที่ผล `not_allowed` และ `status` ∈ `requires_payment_method`/`requires_confirmation`/`requires_action` → ยกเลิกด้วย helper ของ 45a (ไม่ส่ง idempotency key);
+      `canceled` → ไม่ยกเลิก; สถานะอื่น/ไม่มี → เปลี่ยนผลเป็น `error` (ไม่ยกเลิก — **เปลี่ยนจากเดิมที่นับเป็น `unpaid`/expire ทันที** เป็น `retry` → `give_up` ตามเพดาน; ADR-015 ภาคผนวก 4 ข้อ 2)
+    - 46b ยกเลิกล้ม → `checkSession` ซ้ำสำหรับ session นั้นแล้วแทนผลเดิม: ได้ payment → `payment`; `processing`/`pending` → ผลนั้น; ยังเปิดอยู่ → `error` (ข้อความ error ของการยกเลิก) —
+      แล้วคำนวณ `membershipPaymentCheckDecision` ใหม่: `paid` → capture (ทางเดิม — ลูกค้าได้ order ตามภาคผนวก ADR-024 ข้อ 1), `retry`/`give_up` → ทางเดิม (เพดาน 15 นาที, alert เดิม)
+    - 46c ทุก session ยกเลิกสำเร็จ → `unpaid` เดิม → expire ตามเดิม (`deleteMemberPaymentSessionsStep` cancel ซ้ำเจอ `canceled` → ข้าม); ไม่แก้ `expireGroupBuyMembershipPaymentWorkflow`/`deleteMemberPaymentSessionsStep`;
+      log ของ step ใช้ prefix เดิม (`GROUP_BUY_PAYMENT_CHECK_FAILED`/`…_GAVE_UP`) — ไม่เพิ่ม prefix ใหม่
+
+### Acceptance criteria (PAY-N7)
+- ☑ #1049 (train #1051) AC-555 (PAY-N7a, กฎข้อ 45b–c) integration http ไฟล์เดิม `integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts` (mock SDK แบบเดิม; error ของ cancel จำลองแบบ AC-552; describe ใหม่ "PAY-N7a cancel before refresh deletes";
+  route ที่ยอดเปลี่ยน = `addItem` (`:161`), ยอดไม่เปลี่ยน = `POST /store/carts/:id` metadata (`:139`)) test แยกต่อสถานะ:
+  (1) **ยอดเปลี่ยน + ยังไม่จ่าย** (`requires_action`) → 200, session ถูกลบตามเดิม, `cancel` กับ PI เดิม 2 ครั้ง (hook + `deletePayment` — ครั้งที่สอง reject `canceled`) (**ล้มบน develop** — 1 ครั้ง);
+  **พิสูจน์ lock ที่ runtime** (review #1048): ใน mock ของ `cancel` ครั้งแรก เรียก `getContainer().resolve(Modules.LOCKING).acquire(cartId, { ownerId: "pay-n7a-probe", expire: 1 })` แล้วคาดว่า reject
+  (lock ของ workflow ชั้นนอกถืออยู่) — เก็บผลไว้แล้ว assert หลัง request; self-check: เรียกแบบเดียวกันหลัง request จบ → resolve (แล้ว `release`) — ทำทั้ง `addItem` และ `POST /store/carts/:id/promotions`
+  (ชั้นนอก `updateCartPromotionsWorkflow` + flag) ให้ยืนยันว่าทั้งสองทางอยู่ใต้ lock;
+  (2) **ยอดไม่เปลี่ยน** → 200, `cancel` **ไม่ถูกเรียก**, `retrieve` ไม่ถูกเรียกจาก hook (นับเท่ากับของ middleware), session + PI เดิมคงอยู่ (QR ยังใช้ได้) — mutant "ยกเลิกทุกครั้ง" ต้องล้มเคสนี้ (ไม่ commit; บันทึกผล);
+  (3) **จ่ายสำเร็จระหว่างยกเลิก**: `retrieve` ได้ `requires_action` จนกว่า `cancel` ถูกเรียก, `cancel` ครั้งแรก reject `succeeded` แล้วสลับเป็น `succeeded` → 409 `{ type: "conflict", code: "PAYMENT_ALREADY_COMPLETED" }`,
+  session เดิมตัวเดียว + payment 1 รายการ, จำนวน/ยอดของ line item ใน cart เท่าก่อนเรียก (compensation) (**ล้มบน develop** — 200 + session ถูกลบ); แล้ว `processPaymentWorkflow` captured → order เดียว;
+  (4) **กลายเป็น `processing` หลัง middleware** (`retrieve` ครั้งแรก `requires_action` ครั้งถัดไป `processing`) → 409, `cancel` ไม่ถูกเรียก, session เดิมอยู่ (**ล้มบน develop** — route เรียก cancel);
+  (5) **provider error ตอนยกเลิก** (`StripeConnectionError`, PI ยังเปิด) → ≥ 500, session เดิมอยู่, cart ไม่เปลี่ยน, `retrieve` 3 ครั้ง (middleware + hook + ตรวจซ้ำ) (**ล้มบน develop** ที่จำนวน `retrieve`);
+  (6) regression ไม่แก้ค่าที่คาด: test เดิมของไฟล์ (a)/(b), `payment-session-guard.spec.ts` (AC-552), `payment-collection-reset.spec.ts`, integration group-buy join (`group-buy-*.spec.ts`)
+  (join ไม่ refresh จึงไม่ผ่าน hook — regression อย่างเดียว ไม่ใช่ทางที่ลบ session)
+- ☑ #1049 (train #1051) AC-556 (PAY-N7a, กฎข้อ 45a–c) unit jest: (1) `willDeletePaymentSessions` — ไม่มี collection → เท็จ; ยอดเท่า + สกุลเดียวกัน → เท็จ; ยอดเท่า + สกุลต่าง → จริง; ยอดต่าง + `input.cart_id` → จริง;
+  ยอดต่าง + `input.cart` มี collection → จริง; `input.cart` ไม่มี collection → เท็จ; (2) self-check: source `@medusajs/core-flows/dist/cart/workflows/refresh-payment-collection.js` (resolve จาก package) มีข้อความ
+  `MathBN.eq(cart.payment_collection?.raw_amount ?? -1, cart.raw_total)` และ `cart.payment_collection.currency_code !== cart.currency_code` และ hook `validate` ประกาศก่อน `deletePaymentSessionsWorkflow` (ลำดับใน source) — ล้มเมื่อ bump แล้วเปลี่ยน;
+  (3) handler: 45b เท็จ → ไม่เรียก query/payment module; จริง → เรียกตัวไม่ถือ lock ด้วย `{ cancel: true }` และ **ไม่เรียก `locking.execute`**; (4) static: `paymentProviderService_` ใต้ `apps/backend/src/**` (ยกเว้น `__tests__`) อยู่ใน
+  `src/lib/stripe-session-guard.ts` ที่เดียว (ปรับ test AC-553 (5) ตามที่ย้าย); test AC-553 อื่นผ่านโดยไม่แก้ค่าที่คาด (แก้ได้แค่ path import/mock)
+- ☑ #1050 (train #1051) AC-557 (PAY-N7b, กฎข้อ 46) integration http ไฟล์เดิม `integration-tests/http/group-buy-payment-check.spec.ts` (mock SDK แบบเดิม `:115-145`) test แยกต่อสถานะ:
+  (1) **ยังไม่จ่าย** (`requires_action`) → membership `cancelled`, session ถูกลบ, `cancel` กับ PI 2 ครั้ง และครั้งแรกก่อน order ถูกยกเลิก (วิธี: ใน `mockImplementation` ของ `cancel` ครั้งแรก
+  `await getContainer().resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "order", fields: ["status"], filters: { id: orderId } })` เก็บค่าไว้ → หลัง job assert ค่านั้น ≠ `"canceled"` และ membership ณ ตอนนั้น `awaiting_payment`) (**ล้มบน develop** — 1 ครั้ง หลังยกเลิก order);
+  (2) **จ่ายสำเร็จระหว่างยกเลิก** (cancel reject `succeeded` แล้วสลับ) → membership `paid`, order เป็น order ปกติ (แปลงแล้ว), session เดิมอยู่, ไม่มีอีเมล `GROUP_BUY_PAYMENT_EXPIRED` (**ล้มบน develop** — `cancelled`);
+  (3) `processing` → `retry` เดิม และ `cancel` ไม่ถูกเรียก; (4) **provider error ตอนยกเลิก** (PI ยังเปิด) ก่อนเพดาน → `retry`: membership `awaiting_payment`, session อยู่, warn `GROUP_BUY_PAYMENT_CHECK_FAILED` 1 บรรทัด
+  (**ล้มบน develop** — `cancelled`); เลยเพดาน 15 นาที → give_up ทางเดิม; (5) regression (ถ้อยคำตาม review #1050): `group-buy-payment-check.spec.ts` (a), (a2), (c) และ `group-buy-payment-closed.spec.ts` (a)–(d), (g)
+  ไม่แก้ค่าที่คาด; payment-check (b) และ closed (e) แก้ได้เฉพาะจำนวน cancel 1 → 2 (ผลของ (1)/46c); closed (f)/(f2) แก้ได้เฉพาะ mock ให้ cancel ครั้งแรกสำเร็จแล้วล้มที่ `deletePayment` (ผลของ 46b) โดยค่าที่คาดคงเดิม
+- ☑ #1050 (train #1051) AC-558 (PAY-N7b, กฎข้อ 46) unit jest `workflows/group-buy/__tests__/membership-payment.unit.spec.ts`: decision ไม่ใช่ `unpaid` → ไม่เรียกตัวยกเลิก; `unpaid` + `canceled` → ไม่เรียก, decision `unpaid`;
+  `unpaid` + สถานะไม่รู้จัก → ผล `error` → `retry`; ยกเลิกล้ม + ตรวจซ้ำได้ payment → `paid` + `payment_id`; ตรวจซ้ำได้ `processing` → `retry`; ตรวจซ้ำยังเปิด → `retry` (เลยเพดาน → `give_up`)
+
+### Non-functional (PAY-N7)
+- concurrency: 45c อยู่ใต้ lock cart id ของ workflow ชั้นนอก (lock ของ refresh เอง skip ใน sub-workflow) — กัน webhook ที่ใช้ key เดียวกัน; ttl 10 วินับจากต้น workflow ชั้นนอก + Stripe roundtrip ของ hook →
+  lock อาจหมดก่อนลบ: ยอมรับ (เงินปลอดภัยด้วย cancel แบบ atomic + unique index ของ payment; แย่สุด 5xx — ADR-015 ภาคผนวก 4); AC-555 (1) พิสูจน์ที่ runtime ว่า hook อยู่ใต้ lock;
+  46 ไม่มี lock (เหมือนเดิม) — Stripe ตัดสินแบบ atomic ระหว่างยกเลิกกับจ่าย; job กับ webhook authorize พร้อมกัน → unique index เดิม (ADR-024)
+- ต้นทุน: 45c เรียก provider เฉพาะ refresh ที่จะลบ session Stripe (retrieve + cancel ต่อ session); 46 +1 cancel ต่อ session ของ membership ที่ `unpaid`
+- observability: 45c ใช้ `PAYMENT_SESSION_CANCEL_FAILED` เดิมของ helper; 46 ใช้ prefix เดิมของ GB
+- `createHook` มี handler ได้ตัวเดียว: task อื่นที่ต้องใช้ `refreshPaymentCollectionForCartWorkflow.hooks.validate` ต้องรวมกับ handler ของ 45c
+
+### Test plan (PAY-N7)
+| ระดับ | AC |
+|---|---|
+| integration http ทีละไฟล์ (`pay-28-cart-edit-paid-guard.spec.ts`) | AC-555 — red บน develop: (1), (3), (4), (5) (+ mutant ของ (2) ในเครื่อง) |
+| unit jest | AC-556, AC-558 |
+| integration http ทีละไฟล์ (`group-buy-payment-check.spec.ts`) | AC-557 — red บน develop: (1), (2), (4) |
+| regression (CI) | e2e `pay-27-promptpay-amount-changed`, `pay-28-cart-edit-paid-guard`, `pay-30-cart-edit-paid-message`, `fs-38-cart-reprice-retry`, `group-buy-account-orders`, `payments-order-pay` + AC-552–554 |
+
+### Tasks (PAY-N7)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| PAY-N7a | ☑ #1049 (train #1051) (backend) ย้ายตรรกะ guard ไป `src/lib/` + handler `refreshPaymentCollectionForCartWorkflow.hooks.validate` ยกเลิก PI เฉพาะเมื่อ refresh จะลบ session (กฎข้อ 45) | `src/lib/stripe-session-guard.ts` (ใหม่), `src/api/store/payment-collections/stripe-session-guard.ts`, `src/workflows/hooks/refresh-payment-collection-paid-guard.ts` (ใหม่), unit `__tests__` (guard + hook), `integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts` | ~110 LOC (ย้าย ~70) + ~280 test | AC-555–556 | PR เอกสาร PAY-N7 | — |
+| PAY-N7b | ☑ #1050 (train #1051) (backend) `checkMembershipPaymentStep` ยกเลิก PI ก่อนตัดสิน `unpaid` + ตรวจซ้ำเมื่อยกเลิกล้ม (กฎข้อ 46) | `src/workflows/group-buy/membership-payment.ts`, `workflows/group-buy/__tests__/membership-payment.unit.spec.ts`, `integration-tests/http/group-buy-payment-check.spec.ts`, `integration-tests/http/group-buy-payment-closed.spec.ts` | ~40 LOC + ~180 test | AC-557–558 | PAY-N7a (ใช้ helper ใน `src/lib/`) | — |
+
+TDD: test red บน develop ก่อน (บันทึกผล) → แก้ · branch `feat/PAY-N7a-refresh-cancel-before-delete`, `feat/PAY-N7b-gb-cancel-before-expire` จาก `develop` (ทำจริง: N7b stack บน N7a แล้ว merge ผ่าน train #1051) ·
+CI: `src/lib/stripe-session-guard.ts` (`*stripe*`), `src/workflows/hooks/*`, `src/api/store/payment-collections/*`, `src/workflows/group-buy/membership-payment.ts` (`*payment*`) → `backend=true` + `refund_email=true`
+(`tools/ci/classify-changes.sh:61-67`) → backend-tests + pay-19 · ไม่มี UI (qa ไม่ต้อง) ·
+× feature: ไม่แตะ portal payouts/xendit/payee/KYC, `playwright.config.ts`, `ci.yml`; ถ้า feature ติดตั้ง helper http-error ใน `pay-28-cart-edit-paid-guard.spec.ts`/`group-buy-payment-check.spec.ts` test ใหม่อ่าน error ของ axios เฉพาะ `e.response.status`/`data` ·
+evidence `docs/evidence/r70/PAY-N7-tests.txt` (ไฟล์เดียวของทั้งสอง task — TASK_ID ของ `e2e/support/evidence-rules.ts` ไม่รับ suffix ตัวเล็ก)
+
+follow-up หลัง r70 (ยังไม่มี task — ROADMAP "follow-up หลัง r70"): TASK_ID regex × suffix `PAY-N7a` · handler query `payment_collection` 2 ครั้ง (review #1049 nit) ·
+46a สถานะไม่รู้จักมีแค่ unit (review #1050) · หมายเหตุ release เรื่อง GB give_up · race ms ระหว่าง request (review #1046 nit 3) · จองสต็อกก่อนแสดง QR (ADR-015 ภาคผนวก 3)
+
+### Open questions (PAY-N7)
 none
 
 ## Open questions

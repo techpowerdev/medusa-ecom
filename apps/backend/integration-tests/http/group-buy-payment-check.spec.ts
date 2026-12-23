@@ -377,7 +377,8 @@ medusaIntegrationTestRunner({
 
       await runJob()
 
-      expect(cancelIntent).toHaveBeenCalledTimes(1)
+      // PAY-N7b (กฎข้อ 46a, AC-557 (1)): ยกเลิกใน check step ก่อน expire + deletePayment ของ Medusa = 2 ครั้ง (เดิม 1)
+      expect(cancelIntent).toHaveBeenCalledTimes(2)
       expect((await membershipOf(member)).status).toEqual("cancelled")
       const order = await orderOf(member.order_id)
       expect(order.status).toEqual("canceled")
@@ -524,6 +525,124 @@ medusaIntegrationTestRunner({
       // บรรทัด GAVE_UP มาจาก check step ครั้งเดียวต่อรอบ (helper ไม่ log ซ้ำ)
       expect(loggedLines(error, `${GAVE_UP} `)).toHaveLength(3)
       expect(error.mock.calls.filter(([msg]) => /OPS_ALERT_EMAIL send failed/.test(String(msg)))).toHaveLength(1)
+    })
+
+    // PAY-N7b (spec 06 กฎข้อ 46, AC-557, ADR-015 ภาคผนวก 4 + ADR-024): checkMembershipPaymentStep ยกเลิก PI ก่อนตัดสิน `unpaid`
+    // (ก่อน expire ยกเลิก membership/order) — ยกเลิกล้มแล้วตรวจซ้ำ: จ่ายแล้ว → capture ได้ order, ยังเปิด/ตรวจไม่ได้ → retry ใต้เพดาน 15 นาที
+    describe("PAY-N7b cancel before expire", () => {
+      // error ของ Stripe จริงเมื่อยกเลิก PI ที่อยู่ในสถานะที่ยกเลิกไม่ได้ (แบบ AC-552)
+      const unexpectedState = (id: string, status: string) =>
+        Object.assign(new Error(`This PaymentIntent's status is ${status}`), {
+          type: "StripeInvalidRequestError",
+          code: "payment_intent_unexpected_state",
+          payment_intent: { id, object: "payment_intent", currency: "thb", status },
+        })
+      const canceledIntent = (id: string) => ({ id, object: "payment_intent", currency: "thb", status: "canceled" })
+      const expiredEmails = (orderId: string) =>
+        getContainer()
+          .resolve(Modules.NOTIFICATION)
+          .listNotifications({ template: "group-buy-payment-expired", resource_id: orderId })
+
+      it("(1) unpaid (requires_action) → PI cancelled before the order is cancelled, then expired as before (cancel twice)", async () => {
+        const [member] = await awaitingPaymentMembers(1)
+        const session = await openSession(member)
+        setIntent(session, "requires_action")
+        await pastDeadline(member, 1)
+        let atFirstCancel: { order: string; membership: string } | undefined
+        cancelIntent.mockImplementation(async (id: string) => {
+          if (!atFirstCancel) {
+            const { data } = await getContainer()
+              .resolve(ContainerRegistrationKeys.QUERY)
+              .graph({ entity: "order", fields: ["status"], filters: { id: member.order_id } })
+            atFirstCancel = { order: (data[0] as any).status, membership: (await membershipOf(member)).status }
+            setIntent(session, "canceled")
+            return canceledIntent(id)
+          }
+          // Stripe จริง: ยกเลิก PI ที่ canceled แล้ว → error ที่ provider deletePayment ข้าม
+          throw unexpectedState(id, "canceled")
+        })
+
+        await runJob()
+
+        expect(atFirstCancel).toEqual({ order: expect.not.stringMatching(/^canceled$/), membership: "awaiting_payment" })
+        expect(cancelIntent).toHaveBeenCalledTimes(2)
+        expect(cancelIntent.mock.calls.map(([id]) => id)).toEqual([session.pi, session.pi])
+        expect((await membershipOf(member)).status).toEqual("cancelled")
+        const order = await orderOf(member.order_id)
+        expect(order.status).toEqual("canceled")
+        expect(order.sessionIds).toEqual([])
+        expect(order.payments).toHaveLength(0)
+        expect(await expiredEmails(member.order_id)).toHaveLength(1)
+      })
+
+      it("(2) paid while cancelling (cancel rejects succeeded) → re-check finds the payment: captured, membership paid, order placed, no expired email", async () => {
+        const [member] = await awaitingPaymentMembers(1)
+        const session = await openSession(member)
+        setIntent(session, "requires_action")
+        await pastDeadline(member, 1)
+        cancelIntent.mockImplementation(async (id: string) => {
+          setIntent(session, "succeeded")
+          throw unexpectedState(id, "succeeded")
+        })
+
+        await runJob(["payment.captured", "order.placed"])
+
+        expect(cancelIntent).toHaveBeenCalledTimes(1)
+        expect((await membershipOf(member)).status).toEqual("paid")
+        const order = await orderOf(member.order_id)
+        expect(order.isDraft).toBe(false)
+        expect(order.status).not.toEqual("canceled")
+        expect(order.sessionIds).toEqual([session.id])
+        expect(order.payments).toHaveLength(1)
+        expect(order.captures).toHaveLength(1)
+        expect(await expiredEmails(member.order_id)).toHaveLength(0)
+      })
+
+      it("(3) processing → retry as before; cancel not called", async () => {
+        const [member] = await awaitingPaymentMembers(1)
+        const session = await openSession(member)
+        setIntent(session, "processing")
+        await pastDeadline(member, 1)
+        const warn = jest.spyOn(logger(), "warn")
+
+        await runJob()
+
+        expect(cancelIntent).not.toHaveBeenCalled()
+        expect((await membershipOf(member)).status).toEqual("awaiting_payment")
+        expect((await orderOf(member.order_id)).sessionIds).toEqual([session.id])
+        expect(loggedLines(warn, CHECK_FAILED)).toHaveLength(1)
+      })
+
+      it("(4) provider error while cancelling (PI still open) → retry under the cap; past 15 minutes → give up as before", async () => {
+        const [member] = await awaitingPaymentMembers(1)
+        const session = await openSession(member)
+        setIntent(session, "requires_action")
+        await pastDeadline(member, 1)
+        cancelIntent.mockImplementation(async () => {
+          throw Object.assign(new Error("An error occurred with our connection to Stripe."), { type: "StripeConnectionError" })
+        })
+        const warn = jest.spyOn(logger(), "warn")
+
+        await runJob()
+
+        expect(cancelIntent).toHaveBeenCalledTimes(1)
+        expect((await membershipOf(member)).status).toEqual("awaiting_payment")
+        expect((await orderOf(member.order_id)).sessionIds).toEqual([session.id])
+        const lines = loggedLines(warn, CHECK_FAILED)
+        expect(lines).toHaveLength(1)
+        expect(String(lines[0][0])).toContain(member.membership_id)
+        expect(String(lines[0][0])).toContain(session.id)
+        expect(await expiredEmails(member.order_id)).toHaveLength(0)
+        warn.mockRestore()
+
+        // เลยเพดาน 15 นาที → give_up ทางเดิม (error log + alert + expire)
+        await pastDeadline(member, 16)
+        const error = jest.spyOn(logger(), "error")
+        await runJob()
+        expect(loggedLines(error, GAVE_UP)).toHaveLength(1)
+        expect(await gaveUpEmails()).toHaveLength(1)
+        expect((await membershipOf(member)).status).toEqual("cancelled")
+      })
     })
   },
 })

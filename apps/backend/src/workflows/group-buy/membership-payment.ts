@@ -7,7 +7,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
-import type { CreateNotificationDTO, MedusaContainer } from "@medusajs/framework/types"
+import type { CreateNotificationDTO, IPaymentModuleService, MedusaContainer } from "@medusajs/framework/types"
 import {
   acquireLockStep,
   capturePaymentWorkflow,
@@ -17,6 +17,7 @@ import {
   sendNotificationsStep,
 } from "@medusajs/medusa/core-flows"
 import { sendOpsAlert } from "../../lib/ops-alert"
+import { cancelStripeSessionPayment, type ExistingSession, UNPAID_STATUSES } from "../../lib/stripe-session-guard"
 import { GROUP_BUY_MODULE } from "../../modules/group_buy"
 import type GroupBuyModuleService from "../../modules/group_buy/service"
 import {
@@ -300,6 +301,31 @@ async function checkSession(container: MedusaContainer, session: any): Promise<S
   }
 }
 
+// PAY-N7b (spec 06 กฎข้อ 46, ADR-015 ภาคผนวก 4): ผลตรวจรอบแรกเป็น `unpaid` → ยกเลิก PI ของทุก session ที่ยังเปิดก่อนให้ expire ยกเลิก
+// membership/order (ปิดช่องลูกค้าจ่ายระหว่างตรวจ→ลบ — Stripe ตัดสินแบบ atomic); ยกเลิกล้ม → ตรวจซ้ำแล้วแทนผลเดิม (46b);
+// สถานะไม่รู้จัก/ไม่มี → `error` (retry → give_up) แทน `unpaid` (46a)
+async function cancelBeforeUnpaid(
+  container: MedusaContainer,
+  session: ExistingSession,
+  check: SessionCheck
+): Promise<SessionCheck> {
+  const status = "status" in check ? check.status : undefined
+  if (check.outcome !== "not_allowed" || status === "canceled") {
+    return check
+  }
+  if (!status || !UNPAID_STATUSES.has(status)) {
+    return { session_id: check.session_id, outcome: "error", error: `unexpected PaymentIntent status ${status ?? "(none)"}` }
+  }
+  try {
+    await cancelStripeSessionPayment(container.resolve<IPaymentModuleService>(Modules.PAYMENT), session)
+    return check
+  } catch (error) {
+    const again = await checkSession(container, session)
+    const stillOpen = again.outcome === "not_allowed" && "status" in again && again.status !== "processing" && again.status !== "canceled"
+    return stillOpen ? { session_id: check.session_id, outcome: "error", error: (error as Error)?.message ?? String(error) } : again
+  }
+}
+
 // GB-28 กฎข้อ 53 (c): ชื่อ step ต่างจากชื่อ workflow
 export const checkMembershipPaymentStep = createStep(
   "check-membership-payment",
@@ -312,6 +338,8 @@ export const checkMembershipPaymentStep = createStep(
         "order_id",
         "group.pay_deadline_at",
         "order.payment_collections.payment_sessions.id",
+        "order.payment_collections.payment_sessions.provider_id",
+        "order.payment_collections.payment_sessions.data",
         "order.payment_collections.payment_sessions.payment.id",
       ],
       filters: { id: input.membership_id },
@@ -336,7 +364,14 @@ export const checkMembershipPaymentStep = createStep(
     for (const session of sessions) {
       result.sessions.push(await checkSession(container, session))
     }
-    result.decision = membershipPaymentCheckDecision(result.sessions, deadline, new Date())
+    const now = new Date()
+    result.decision = membershipPaymentCheckDecision(result.sessions, deadline, now)
+    if (result.decision === "unpaid") {
+      for (let i = 0; i < sessions.length; i++) {
+        result.sessions[i] = await cancelBeforeUnpaid(container, sessions[i], result.sessions[i])
+      }
+      result.decision = membershipPaymentCheckDecision(result.sessions, deadline, now)
+    }
     const paid = result.sessions.filter((s) => s.outcome === "payment")
     result.payment_id = (paid.find((s) => s.outcome === "payment" && !s.existing) ?? paid[0])?.payment_id ?? null
 

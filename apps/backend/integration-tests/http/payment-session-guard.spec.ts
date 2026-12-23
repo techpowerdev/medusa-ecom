@@ -274,6 +274,131 @@ medusaIntegrationTestRunner({
       expect(payments[0].captures).toHaveLength(1)
     })
 
+    // PAY-N6 (spec 06 กฎข้อ 44a–c, AC-552, ADR-015 ภาคผนวก 3): guard ยกเลิก PI ของ session เดิมก่อนให้ route ของ Medusa ลบ/สร้างใหม่
+    describe("r70 cancel before replace", () => {
+      // error ของ Stripe จริงเมื่อยกเลิก PI ที่อยู่ในสถานะที่ยกเลิกไม่ได้ (provider อ่าน `payment_intent.status`)
+      const unexpectedState = (id: string, status: string) =>
+        Object.assign(new Error(`This PaymentIntent's status is ${status}`), {
+          type: "StripeInvalidRequestError",
+          code: "payment_intent_unexpected_state",
+          payment_intent: { id, object: "payment_intent", currency: "thb", status },
+        })
+      const responseOf = (request: Promise<any>) =>
+        request.then(
+          (r) => ({ status: r.status, data: r.data }),
+          (e) => ({ status: e.response?.status, data: e.response?.data })
+        )
+      const intentIdOf = async () => (await (PaymentIntents.create as jest.Mock).mock.results[0].value).id as string
+
+      it.each(["requires_payment_method", "requires_confirmation", "requires_action"])(
+        "(1) PI %s → guard cancels it before the new PI is created, then 200 with one new session",
+        async (status) => {
+          const { collectionId, session } = await cartWithSession(PROMPTPAY)
+          const intentId = await intentIdOf()
+          piStatus = status
+          const canceled = new Set<string>()
+          const cancel = (PaymentIntents.cancel as jest.Mock).mockImplementation(async (id: string) => {
+            if (canceled.has(id)) {
+              throw unexpectedState(id, "canceled")
+            }
+            canceled.add(id)
+            piStatus = "canceled"
+            return { id, object: "payment_intent", currency: "thb", status: "canceled" }
+          })
+          const create = PaymentIntents.create as jest.Mock
+          create.mockClear()
+
+          const res = await responseOf(newSession(collectionId, PROMPTPAY))
+          expect(res.status).toEqual(200)
+          expect(res.data.payment_collection.payment_sessions).toHaveLength(1)
+          expect(res.data.payment_collection.payment_sessions[0].id).not.toEqual(session.id)
+          expect(cancel).toHaveBeenCalledTimes(2)
+          expect(cancel.mock.calls.map((c) => c[0])).toEqual([intentId, intentId])
+          expect(create).toHaveBeenCalledTimes(1)
+          expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0])
+        }
+      )
+
+      it("(2) PI processing → 409 without cancelling, old session kept, no new PI", async () => {
+        const { collectionId, session } = await cartWithSession(PROMPTPAY)
+        piStatus = "processing" // PI ไม่มี payment_method (async) → provider ตอบ pending
+        const create = PaymentIntents.create as jest.Mock
+        create.mockClear()
+
+        await expectConflict(newSession(collectionId, PROMPTPAY))
+        expect(PaymentIntents.cancel).toHaveBeenCalledTimes(0)
+        expect((await collectionState(collectionId)).sessionIds).toEqual([session.id])
+        expect(create).not.toHaveBeenCalled()
+      })
+
+      describe.each([
+        { from: PROMPTPAY, to: PROMPTPAY },
+        { from: PROMPTPAY, to: CARD },
+      ])("(3) paid while cancelling ($from → $to)", ({ from, to }) => {
+        async function paidDuringCancel(paidStatus: string) {
+          const { cartId, collectionId, session } = await cartWithSession(from)
+          piStatus = "requires_action"
+          ;(PaymentIntents.cancel as jest.Mock).mockImplementationOnce(async (id: string) => {
+            piStatus = paidStatus // ลูกค้าจ่ายก่อน Stripe รับคำขอยกเลิก
+            throw unexpectedState(id, paidStatus)
+          })
+          const create = PaymentIntents.create as jest.Mock
+          create.mockClear()
+
+          await expectConflict(newSession(collectionId, to))
+          expect(create).not.toHaveBeenCalled()
+          return { cartId, collectionId, session }
+        }
+
+        it("succeeded → 409, old session kept with one payment, captured webhook makes one captured order", async () => {
+          const { cartId, collectionId, session } = await paidDuringCancel("succeeded")
+
+          const state = await collectionState(collectionId)
+          expect(state.sessionIds).toEqual([session.id])
+          expect(state.payments).toHaveLength(1)
+
+          await captured(session)
+          const orders = await ordersForCart(cartId)
+          expect(orders).toHaveLength(1)
+          expect(await paymentStatus(orders[0].order_id)).toEqual("captured")
+        })
+
+        it("processing → 409 and the old session is kept", async () => {
+          const { collectionId, session } = await paidDuringCancel("processing")
+
+          expect((await collectionState(collectionId)).sessionIds).toEqual([session.id])
+        })
+      })
+
+      it("(4) provider error while cancelling (PI still open) → 5xx, old session kept, no new PI", async () => {
+        const { collectionId, session } = await cartWithSession(PROMPTPAY)
+        piStatus = "requires_action"
+        ;(PaymentIntents.cancel as jest.Mock).mockImplementation(async () => {
+          throw Object.assign(new Error("An error occurred with our connection to Stripe."), { type: "StripeConnectionError" })
+        })
+        const create = PaymentIntents.create as jest.Mock
+        create.mockClear()
+        retrieve.mockClear()
+
+        const res = await responseOf(newSession(collectionId, PROMPTPAY))
+        expect(res.status).toBeGreaterThanOrEqual(500)
+        expect((await collectionState(collectionId)).sessionIds).toEqual([session.id])
+        expect(create).not.toHaveBeenCalled()
+        // guard ตรวจซ้ำหลังยกเลิกล้ม (กฎข้อ 44c) และไม่ปล่อยถึง route ของ Medusa (ยกเลิกครั้งเดียวจาก guard)
+        expect(retrieve).toHaveBeenCalledTimes(2)
+        expect(PaymentIntents.cancel).toHaveBeenCalledTimes(1)
+      })
+
+      it("(5) PI already canceled → 200 and only the route cancels (once)", async () => {
+        const { collectionId } = await cartWithSession(PROMPTPAY)
+        piStatus = "canceled"
+
+        const res = await responseOf(newSession(collectionId, PROMPTPAY))
+        expect(res.status).toEqual(200)
+        expect(PaymentIntents.cancel).toHaveBeenCalledTimes(1)
+      })
+    })
+
     describe("order payment collection (no cart, ADR-015 appendix)", () => {
       async function orderCollectionWithSession() {
         const { result: order } = await createOrderWorkflow(getContainer()).run({
