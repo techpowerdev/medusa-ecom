@@ -1477,12 +1477,50 @@ unit Vitest: AC-506 (+ mutant ในเครื่อง)
 ∥ ทุก task r67 (ไม่มีไฟล์ร่วม — OPS-N5 แตะ test พร้อมเพย์คนละไฟล์) · อยู่ใน closure `refund_email` (`src/*promptpay*` — กฎ 33 spec 07) → CI รัน pay-19 ·
 evidence `docs/evidence/r67/PAY-N4-tests.txt`
 
-follow-up (ยังไม่มี task — owner 2026-12-23 บันทึกไว้):
+follow-up (owner 2026-12-23 บันทึกไว้ → **r68 PAY-N5** — หัวข้อ "Follow-up r68"):
 - (review #1016) `apps/storefront/src/pay-32-completed-cart.test.tsx:303` assert ว่า HTML ไม่มี `checkout-button` **ผ่านเสมอ** เพราะ fixture `COMPLETED` (`:63`) ไม่มี `region`
   (ตาม review: ไม่มี region ปุ่มไม่ render อยู่แล้วไม่ว่า cart จะ completed หรือไม่ — builder ยืนยันด้วย mutant) → ใส่ `region` ใน fixture ที่เคสนั้นใช้ + self-check ว่าเคส cart ไม่ completed ที่มี `region` เดียวกัน**มี** `checkout-button`
   (test ของ PAY-32 กฎข้อ 34; ไฟล์เดียวกับที่ OPS-N5 แตะ — OPS-N5 merge แล้ว #1016 ใน train #1018 → ทำได้เมื่อ owner สั่ง)
 
 ### Open questions (r67 — spec 06)
+none
+
+## Follow-up r68 — test "ไม่มีปุ่มชำระเงิน" ของ /cart ที่ cart complete แล้วต้องล้มได้ (2026-12-23 — owner "ทำรอบ r68 ต่อเลย")
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `5917bca8` · ต่อจากกฎข้อ 42 · AC-542 (ช่วง r68 = AC-540–546 — ดู spec 01/09)
+ที่มา: review #1016 (follow-up ท้าย Tasks r67 ข้างบน)
+Out of scope: เปลี่ยนโค้ดแอป (test-only)
+
+### สาเหตุ (path ใต้ `apps/storefront/`, ตรวจบน `5917bca8`)
+`src/pay-32-completed-cart.test.tsx:322` `expect(html).not.toContain('data-testid="checkout-button"')` ของ describe "หน้า /cart เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34c)" ใช้ fixture
+`COMPLETED` (`:69` — `{ id, region_id, metadata, completed_at }` ไม่มี `region`) · `src/modules/cart/templates/index.tsx:70-74` render `Summary` (stub ที่มี testid `checkout-button` — `:288-290`)
+เฉพาะเมื่อ `cart && cart.region` → ถ้าหน้า /cart ถือ cart ที่ complete เป็น cart ปกติ (เช่น `cart/page.tsx:32` กลายเป็น `const cart = read`) ปุ่มก็ยังไม่ render → assert ผ่านเสมอ
+
+### What Medusa already gives us / Data model / Workflows / API routes
+none (test-only)
+
+### Business rules (r68 — spec 06)
+43. (PAY-N5 — test-only) test ของกฎ 34c ท่อน "ไม่มีปุ่มชำระเงิน" ต้องล้มเมื่อหน้า /cart ถือ cart ที่ complete แล้วเป็น cart ปกติ: fixture ของเคสนั้นมี `region` (เช่น `{ id: "reg_th", currency_code: "thb" }`)
+    และ `items` ที่ทำให้ `Summary` render ได้; มี self-check ในไฟล์เดียวกันว่า fixture เดียวกันที่ `completed_at: null` **มี** `checkout-button` (พิสูจน์ว่า stub ถึงจุด render จริง);
+    stub เพิ่มได้เฉพาะ component ที่ render ไม่ได้ใน `renderToStaticMarkup` ของ test (เช่น `FlashCodeNotice`/`FlashEndedRefresh` ถ้าจำเป็น) — ห้าม stub `CartTemplate`; assert อื่นของเคสเดิมคงเดิม
+
+### Acceptance criteria (r68 — spec 06)
+- ☑ #1027 AC-542 (PAY-N5, กฎข้อ 43) Vitest `src/pay-32-completed-cart.test.tsx` describe กฎข้อ 34c: (1) เคส "render แบบไม่มี cart + notice…" ใช้ fixture ที่มี `region` และผ่าน assert เดิมทั้งหมด;
+  (2) test ใหม่ (self-check): fixture เดียวกันแต่ `completed_at: null` → HTML มี `data-testid="checkout-button"` และไม่มี `cart-completed-notice`;
+  (3) red ก่อนแก้: test (2) ที่ใช้ fixture เดิม (`COMPLETED` ไม่มี `region` + `completed_at: null`) **ล้ม** (ไม่มี `checkout-button` — ยืนยันว่า assert เดิมไม่มีทางล้ม) และผ่านหลังใส่ `region` —
+  บันทึกทั้งสองผลใน `docs/evidence/r68/PAY-N5-tests.txt` (mutant ที่แก้หน้า /cart ให้ถือ cart ที่ complete เป็น cart ปกติจะล้มที่ assert notice ก่อนถึงบรรทัดปุ่ม จึงไม่ใช้เป็นหลักฐาน); (4) test อื่นในไฟล์ผ่าน และไม่มี `import(` ใน `it` (stub ใหม่ถ้ามีอยู่ใน `beforeAll` ของ describe — กฎ 36 spec 07)
+
+### Test plan (r68 — spec 06)
+unit Vitest: AC-542 (+ red ของ self-check ด้วย fixture เดิม)
+
+### Tasks (r68 — spec 06)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| PAY-N5 | ☑ #1027 (test-only) fixture ของเคส /cart ที่ cart complete แล้วมี `region` + self-check เคส cart ปกติมีปุ่ม (กฎข้อ 43) | `apps/storefront/src/pay-32-completed-cart.test.tsx` | ~0 + ~25 test | AC-542 | PR เอกสาร r68 | — |
+
+∥ ทุก task r68 (ไม่มีไฟล์ร่วม) · ไม่อยู่ใน closure `refund_email` (ชื่อไฟล์ไม่ตรง pattern `*refund*|*payment*|*promptpay*|*stripe*` และไม่อยู่ใน `src/lib|components|modules/{cart,common,checkout}` —
+`tools/ci/classify-changes.sh:75`) → CI ไม่รัน pay-19 · evidence `docs/evidence/r68/PAY-N5-tests.txt`
+
+### Open questions (r68 — spec 06)
 none
 
 ## Open questions

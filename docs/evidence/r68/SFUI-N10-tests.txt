@@ -1,0 +1,33 @@
+# SFUI-N10 — ผลทดสอบ (spec 09 กฎ 124, AC-540, AC-541)
+commit ฐาน: origin/develop b531f1a1; macOS, Node 22; e2e บน prod build (backend `medusa start` :9440 + storefront `next start` :8440,
+Postgres DB ของ task, Redis db 15, line-mock :4440; ไม่มี Stripe key → test ที่ต้องใช้ Stripe skip ตามเดิม)
+
+## Red — บน commit ฐาน (เพิ่ม test แล้ว ก่อนแก้ src)
+unit Vitest src/sfui-n10-address-delete-error.test.tsx: 7 failed, 1 passed
+  AC-540 (1) SDK reject 500 → { error: "failed" }                       expected undefined to deeply equal { error: 'failed' }
+  AC-540 (1) SDK reject 401 → { error: "unauthorized" }                 expected undefined to deeply equal { error: 'unauthorized' }
+  AC-540 (1) สำเร็จ → { ok: true } + revalidateTag                       expected undefined to deeply equal { ok: true }
+  AC-540 (2) action reject → ปุ่มไม่ busy + ข้อความ fallback             expected true to be false (aria-busy ค้าง)
+  AC-540 (2) { error: "failed" } → ข้อความ fallback                       expected null not to be null (ไม่มี address-delete-error)
+  AC-540 (2) { error: "unauthorized" } → SIGN_IN_AGAIN_MESSAGE           expected null not to be null
+  AC-540 (2) กดซ้ำหลัง error ระหว่าง pending                             expected null not to be null
+  (ผ่านตั้งแต่แรก: { ok: true } → ไม่มี address-delete-error)
+e2e (prod build ของ src บน develop) e2e/sfui-20-address.spec.ts -g "AC-541": 2 failed (375px, 1280px)
+  not.toHaveAttribute("aria-busy") → Received string: "true" (ปุ่มค้าง busy หลัง server action ตอบ 500)
+
+## Green — หลังแก้ src
+unit Vitest src/sfui-n10-address-delete-error.test.tsx: Tests 8 passed (8)
+e2e e2e/sfui-20-address.spec.ts -g "AC-541": 2 passed (375px, 1280px)
+e2e e2e/sfui-20-address.spec.ts -g "AC-541|AC-487|AC-500" --repeat-each=3 --workers=3: 12 passed
+
+## Regression (CLAUDE.md + Test plan spec 09 r68): grep address-delete-button|address-container|account/addresses|edit-address-modal
+## ใน e2e/ → 17 ไฟล์ spec (chromium) บน prod build เดียวกัน
+core-22-account-fixes, core-23c-account-forms, core-63-address-invisible, group-buy-join, sfui-12a-account-forms,
+sfui-18-thai-address, sfui-19-button-size, sfui-20-address, sfui-21-forms, sfui-21-heading, sfui-21d-alert,
+sfui-26-account-field-errors, sfui-30-address-phone-required, sfui-3a-dialog, sfui-6-parity, sfui-9d-font, thai-ui-account
+→ 62 passed, 2 skipped (sfui-19-button-size AC-57 ×2 — ต้องใช้ Stripe test จริง; CI รัน)
+
+## ชุดอื่น
+pnpm --filter storefront test:unit: Test Files 237 passed (237), Tests 3327 passed (3327)
+pnpm --filter storefront test:e2e:unit (static/unit รวม AC-500 (2), AC-487 (b)): 408 passed
+pnpm lint && pnpm typecheck: ผ่าน (exit 0)

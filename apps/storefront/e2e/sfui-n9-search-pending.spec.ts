@@ -4,6 +4,7 @@ import path from "node:path"
 import { Locator, Page, Route } from "@playwright/test"
 
 import { expect, test } from "./support/fixtures"
+import { expectHydrated } from "./support/hydration"
 import { STOREFRONT_COUNTRY as CC } from "./support/medusa"
 
 // SFUI-N9 (spec 09 กฎ 123b–c, AC-514 — Q-R67-4 = ก): กด Enter ค้นหาแล้วมี feedback ทันที (ปุ่ม search-submit busy / spinner ใน drawer)
@@ -25,15 +26,19 @@ const FEEDBACK_MS = 500
 const SEARCH_NAV_TIMEOUT = 25_000
 
 const SRC = path.join(__dirname, "..", "src")
+// SFUI-N11 (กฎ 125c, AC-545): ความกว้างของปุ่ม/ช่องระหว่าง pending ต่างจากก่อนกดได้ไม่เกินนี้ (px)
+const WIDTH_TOLERANCE = 1
+// ข้อความของปุ่ม isLoading ทั้งเว็บ (src/components/button.tsx) — ปุ่มค้นหาต้องไม่ใช้
+const LOADING_TEXT = "กำลังดำเนินการ..."
+const SUBMIT_NAME = "ค้นหา"
+// SFUI-N12 (AC-546): ข้อความที่พิมพ์ต่อหลังค้นคำใหม่ (ไม่กด Enter — ตรวจว่าพิมพ์ต่อได้ทันที)
+const TYPED_SUFFIX = "-x"
 
-/** element มี fiber ของ React แล้ว (hydrate เสร็จ — แบบ core-n4/line-6c) — Enter/คลิกหลังจากนี้ถึง handler ของ client component */
-async function expectHydrated(element: Locator) {
-  await expect
-    .poll(() => element.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactFiber")), undefined, { timeout: 1_000 }), {
-      message: "element hydrate แล้ว",
-      timeout: 30_000,
-    })
-    .toBe(true)
+/** ความกว้างที่ render จริง (px) */
+const widthOf = async (locator: Locator) => {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error("element ไม่มี boundingBox")
+  return box.width
 }
 
 /**
@@ -72,16 +77,31 @@ for (const viewport of VIEWPORTS) {
       await page.goto(`/${CC}/search`)
       await expectHydrated(input)
       await expect(submit).not.toHaveAttribute("aria-busy")
+      // SFUI-N12 (กฎ 126): โหลดหน้าครั้งแรกไม่ย้าย focus ไปที่ช่อง (ไม่ autoFocus)
+      await expect(input).not.toBeFocused()
     })
 
     const hold = await holdSearchNavigation(page)
+    let before = { submit: 0, input: 0 }
     await step(`กรอก "${QUERY}" + Enter → ภายใน ${FEEDBACK_MS}ms ปุ่ม busy/disabled`, async () => {
       await input.fill(QUERY)
+      before = { submit: await widthOf(submit), input: await widthOf(input) }
       await input.press("Enter")
       await expect(submit).toHaveAttribute("aria-busy", "true", { timeout: FEEDBACK_MS })
       await expect(submit).toBeDisabled({ timeout: FEEDBACK_MS })
       await expect.poll(hold.blocked, { message: "request ไปหน้าค้นหาถูกกั้นอยู่" }).toBeGreaterThan(0)
       if (viewport.width === 375) await evidence("01-search-form-pending-375")
+    })
+
+    // SFUI-N11 (กฎ 125, AC-545 (1)): ระหว่าง pending ปุ่มกว้างเท่าเดิม (spinner กลางปุ่ม + "ค้นหา" โปร่งใส) และช่องไม่หด
+    await step(`ระหว่าง pending: search-submit/search-query-input กว้างเท่าก่อนกด (±${WIDTH_TOLERANCE}px) + ชื่อปุ่ม "${SUBMIT_NAME}"`, async () => {
+      await expect(submit).toHaveAttribute("aria-busy", "true")
+      await expect(submit).toBeDisabled()
+      expect(Math.abs((await widthOf(submit)) - before.submit), "ความกว้าง search-submit ระหว่าง pending").toBeLessThanOrEqual(WIDTH_TOLERANCE)
+      expect(Math.abs((await widthOf(input)) - before.input), "ความกว้าง search-query-input ระหว่าง pending").toBeLessThanOrEqual(WIDTH_TOLERANCE)
+      await expect(submit).toHaveAccessibleName(SUBMIT_NAME)
+      await expect(submit).not.toContainText(LOADING_TEXT)
+      await expect(submit.locator("svg"), "มี spinner ในปุ่มระหว่าง pending").toHaveCount(1)
     })
 
     await step("ปล่อย request → URL ?q=shirt + มีผล + ปุ่มหาย busy", async () => {
@@ -91,6 +111,16 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId("search-results").locator("li").first()).toBeVisible()
       await expect(submit).not.toHaveAttribute("aria-busy")
       await expect(submit).toBeEnabled()
+      // SFUI-N11 (AC-545 (1)): หลังปล่อย ความกว้างเท่าเดิมและไม่มี spinner ในปุ่ม
+      await expect(submit.locator("svg")).toHaveCount(0)
+      expect(Math.abs((await widthOf(submit)) - before.submit), "ความกว้าง search-submit หลังปล่อย").toBeLessThanOrEqual(WIDTH_TOLERANCE)
+      await expect(submit).toHaveAccessibleName(SUBMIT_NAME)
+    })
+
+    // SFUI-N12 (กฎ 126, AC-546): ค้นคำใหม่ด้วย JS แล้วฟอร์มไม่ remount — focus ยังอยู่ที่ช่องค้นหา และค่า = คำของ URL
+    await step(`หลังหน้าใหม่ commit focus ยังอยู่ที่ search-query-input และค่า = "${QUERY}"`, async () => {
+      await expect(input).toBeFocused()
+      await expect(input).toHaveValue(QUERY)
     })
 
     await step(`ค้นคำเดิมซ้ำ (URL เดิม) → aria-busy ไม่ค้าง`, async () => {
@@ -108,6 +138,11 @@ for (const viewport of VIEWPORTS) {
       await input.press("Enter")
       await expect(page.getByTestId("search-page-title")).toContainText(OTHER_QUERY, { timeout: SEARCH_NAV_TIMEOUT })
       await expect(submit).not.toHaveAttribute("aria-busy", { timeout: SEARCH_NAV_TIMEOUT })
+      // SFUI-N12 (AC-546): focus คงที่ช่อง ค่า = คำใหม่ และพิมพ์ต่อได้ทันที (ค่าที่พิมพ์ค้างไว้ถูกแทนด้วยคำของ URL เมื่อ Back/Forward)
+      await expect(input).toBeFocused()
+      await expect(input).toHaveValue(OTHER_QUERY)
+      await page.keyboard.type(TYPED_SUFFIX)
+      await expect(input).toHaveValue(`${OTHER_QUERY}${TYPED_SUFFIX}`)
       await page.goBack()
       await expect(page.getByTestId("search-page-title")).toContainText(QUERY, { timeout: SEARCH_NAV_TIMEOUT })
       await expect(input).toHaveValue(QUERY)

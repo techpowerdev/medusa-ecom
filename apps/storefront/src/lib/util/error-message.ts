@@ -4,6 +4,8 @@ export const errorMessage = (error: unknown) =>
 
 export const SIGN_IN_AGAIN_MESSAGE = "กรุณาเข้าสู่ระบบอีกครั้ง"
 export const GENERIC_ERROR_MESSAGE = "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง"
+// SFUI-N10 (spec 09 กฎ 124b): ลบที่อยู่ในสมุดที่อยู่ล้ม (`address-delete-error`) — e2e AC-541 อ่านค่าจากที่นี่
+export const ADDRESS_DELETE_FAILED_MESSAGE = "ลบที่อยู่ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
 // CORE-4h (spec 01 กฎข้อ 69a): ใช้ทั้ง action login และ component login (ตัดสินจาก `reason` ไม่ใช่ข้อความ)
 export const INVALID_CREDENTIALS_MESSAGE = "อีเมลหรือรหัสผ่านไม่ถูกต้อง"
 

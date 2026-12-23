@@ -4197,7 +4197,7 @@ regression: grep `sign-in-again-link`, `orders-pagination`, `vouchers-pagination
 CORE-N9 ∥ CORE-N10 (ไม่มีไฟล์ร่วม) ∥ task r67 ของ spec 06/07/09 · CORE-N12 แตะ `e2e/core-n4-sign-in-again-link.spec.ts` (comment — ร่วมกับ CORE-N10) → เริ่มได้ทันที
 (e2e red + unit) แต่ push หลัง CORE-N10 merge แล้ว sync · CORE-N12 × CORE-N9: ไม่มีไฟล์ร่วม (CORE-N9 แตะ `core-n4-sign-in-again-link.test.tsx` ไม่ใช่ `.spec.ts`) ·
 CORE-N12 × SFUI-N4: ไม่มีไฟล์ร่วม (`components/button.tsx` vs `lib/hooks`) แต่ regression ทับกันที่ `sign-in-button`/`register-button` — ตัวที่ merge ทีหลัง sync แล้วรัน AC-512 (3) ซ้ำ ·
-follow-up (ยังไม่มี task — ปิด r67 2026-12-23): (1) ตัวรอ hydrate (fiber `__reactFiber`) มี **4 สำเนา** หลัง r67 (grep บน develop หลัง train #1023):
+follow-up (ปิด r67 2026-12-23 → **r68**: (1) = CORE-N14, (2) = CORE-N13, (3) = ✕ ปิดไม่มี task — หัวข้อ "Follow-up r68"): (1) ตัวรอ hydrate (fiber `__reactFiber`) มี **4 สำเนา** หลัง r67 (grep บน develop หลัง train #1023):
 `expectHydrated` ใน `core-n4-sign-in-again-link.spec.ts`, `core-n12-type-before-hydrate.spec.ts`, `sfui-n9-search-pending.spec.ts` และท่อนใน `liffLoadedAfterHydration` ของ `line-6c-liff-state.spec.ts`
 (SFUI-N6 ไม่สร้าง helper — สาเหตุ (ข) ไม่ใช่ (ก)) → รวมเป็นตัวเดียวใน `e2e/support/`;
 (2) (qa #1020) `cartReadyForPayment` (`e2e/support/medusa.ts:130`) สร้างที่อยู่ที่ไม่มีตำบล/จังหวัด (ช่องบังคับของฟอร์ม checkout) — e2e ที่เปิดขั้นที่อยู่จาก cart นี้แล้วกดบันทึกจะติด validation;
@@ -4222,3 +4222,78 @@ evidence `docs/evidence/r67/<TASK>/` (ผล test `docs/evidence/r67/<TASK>-test
   render ของหน้า login ระหว่างทาง; route ตรวจ 401 ซ้ำอยู่แล้วจึงไม่ทำให้ลูกค้าที่ token ใช้ได้หลุด; เปลี่ยนแค่ href ของ 2 ลิงก์ · (ข) server action ที่ได้ 401 ล้าง JWT เลย (`expireSession`)
   แล้วลิงก์ไป `/account?…&notice=session_expired` — ไม่ต้อง reload แต่ `expireSession` ล้าง cookie cart ด้วย (PAY-37) หน้า /cart ที่เปิดอยู่จะกลายเป็นตะกร้าว่างหลัง refresh ครั้งถัดไป (ขัดเจตนา Q-R65-1 = ข ที่ให้คงหน้าเดิม) ·
   (ค) ไม่แก้ — แวบสั้นและเกิดเฉพาะเมื่อ JWT ใช้ไม่ได้ (พบไม่บ่อย)
+
+## Follow-up r68 — ที่อยู่ของ cart ใน e2e helper, ตัวรอ hydrate ตัวเดียว (2026-12-23 — owner "ทำรอบ r68 ต่อเลย")
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `5917bca8` · ต่อจากกฎข้อ 192 · AC-543–544
+(AC-540–541 + AC-545–546 = spec 09, AC-542 = spec 06; AC-515–519 และ AC-532–539 สงวนไว้ (feature/กันชน), AC-520–531 = ฝั่ง feature)
+ที่มา: follow-up ท้าย Tasks r67 ของ spec นี้ — qa #1020 (`cartReadyForPayment`), ปิด r67 (สำเนาตัวรอ hydrate 4 ชุด), review #1020 (`control._names.mount`)
+Out of scope: เปลี่ยนโค้ดแอป (ทั้งสอง task เป็น test-only)
+
+### สาเหตุ (path ใต้ `apps/storefront/`, ตรวจบน `5917bca8`)
+- CORE-N13: `e2e/support/medusa.ts:164-171` `cartReadyForPayment` ตั้ง `shipping_address`/`billing_address` = `first_name`, `last_name`, `address_1`, `city`, `postal_code`, `country_code`
+  — **ไม่มี** `address_2` (ตำบล/แขวง), `province`, `phone` ซึ่งเป็นช่องบังคับของ `addressSchema` (`src/lib/forms/address.ts:35-39`) ที่ `checkoutAddressSchema` ใช้กับ `shipping_address`
+  (`src/lib/forms/checkout-address.ts:26`) → e2e ที่เปิดขั้นที่อยู่จาก cart นี้แล้วกดบันทึกติด validation (ยังไม่มี e2e ที่ล้มตอนนี้ — กับดักของ test ถัดไป) ·
+  **ข้อผูกมัด**: `e2e/sfui-18-thai-address.spec.ts:109-129` (AC-51) **ตั้งใจ**ใช้ที่อยู่แบบเดิมจาก helper นี้ (comment `:114` "ตั้งที่อยู่แบบเดิม (ไม่มี address_2/province)")
+  และ assert บรรทัด `"1 Sukhumvit Rd Bangkok 10110"` — เปลี่ยนค่าเริ่มโดยไม่ให้ AC-51 เลือกแบบเดิมได้ AC-51 จะล้ม · ผู้เรียก `cartReadyForPayment` 60+ ไฟล์ใน `e2e/`
+- CORE-N14: fiber check (`Object.keys(el).some((key) => key.startsWith("__reactFiber"))`) มี 4 สำเนา: `e2e/core-n4-sign-in-again-link.spec.ts:82-89` (`expectHydrated(locator)` poll 30 วิ),
+  `e2e/sfui-n9-search-pending.spec.ts:30-37` (ชุดเดียวกัน), `e2e/core-n12-type-before-hydrate.spec.ts:29-36` (`hasFiber` — ใช้ทั้งยืนยันว่า**ยังไม่** hydrate และ `expectHydrated(page, el)` + รอ 1 frame),
+  `e2e/line-6c-liff-state.spec.ts:61-64` (`waitForFunction` บน `[data-testid]` ตัวแรกของหน้า ก่อนวนรอ script idle) · ไม่มี `e2e/support/hydration.ts` (SFUI-N6 ไม่สร้าง — สาเหตุ (ข))
+- ✕ (review #1020) `useActionForm` อ่าน `form.control._names.mount` (`src/lib/hooks/use-action-form.ts:104`; comment `:102-103`) — `react-hook-form` pin `7.92.0` แบบตรงตัว
+  (`apps/storefront/package.json:40`) จึงไม่เปลี่ยนเองโดยไม่ bump · ด่านที่มีอยู่แล้วครอบการ bump: (1) `pnpm typecheck` ล้มถ้า `_names` หาย/เปลี่ยนชนิดใน `Control`;
+  (2) unit AC-512 (1) (a)/(ii) ใน `src/lib/hooks/use-action-form.test.tsx` ล้มถ้า `_names.mount` ไม่มี/ไม่เก็บชื่อของ `Controller` (ค่าใน DOM ไม่ถูกคืน) หรือ throw — ทั้งสองรันใน CI
+  ทุก PR ที่แตะ storefront (รวม PR bump dependency) → **ไม่ตั้ง task/guard เพิ่ม** (guard ซ้ำกับสองด่านนี้) — บันทึกไว้ที่นี่เป็น checklist ตอน bump: อ่าน changelog ของ RHF เรื่อง `_names`
+
+### What Medusa already gives us (r68 — spec 01)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ที่อยู่ของ cart ใน e2e | `POST /store/carts/:id` (Store API ของ Medusa — `shipping_address`/`billing_address`) | ใช้ตามเดิม — แก้แค่ข้อมูลที่ helper ส่ง |
+| รอ hydrate ใน e2e | — (Playwright ไม่มี API "hydrate แล้ว"; Medusa ไม่เกี่ยว) | helper ของเราใน `e2e/support/` (มีผู้ใช้จริง 4 ที่ — ผ่านเกณฑ์ ≥ 2 ของ CLAUDE.md) |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (r68 — spec 01)
+193. (CORE-N13 — test-only) ที่อยู่ที่ `cartReadyForPayment` ตั้งให้ cart **ผ่าน `addressSchema`** (ช่องบังคับครบ: เพิ่ม `address_2`, `province`, `phone` — ค่าเช่น `"Khlong Toei Nuea"`, `"Bangkok"`,
+     `"0812345678"`; builder เลือกได้แต่ต้องผ่าน schema) โดยสร้างจากฟังก์ชันที่ export จาก `e2e/support/medusa.ts` (เช่น `cartAddress(country, { legacy })`) ตัวเดียวทั้ง shipping และ billing;
+     option ใหม่ของ `CartOptions` (เช่น `legacyAddress: true`) ให้ที่อยู่แบบเดิม (ไม่มี `address_2`/`province`/`phone` — ค่าเท่าเดิมทุกช่อง) สำหรับ AC-51 เท่านั้น;
+     ผู้เรียกอื่นไม่ต้องแก้ · ไม่เปลี่ยน signature เดิม (option ใหม่ไม่บังคับ)
+194. (CORE-N14 — test-only) ตัวรอ hydrate ของ e2e มีที่เดียวคือไฟล์ใหม่ `e2e/support/hydration.ts`: (a) `hasReactFiber(locator)` (evaluate มี timeout ของตัวเอง ~1 วิ) และ
+     `expectHydrated(locator, { afterFrame? })` (poll จน `hasReactFiber` = true ภายใน 30 วิ; `afterFrame` = รออีก 1 `requestAnimationFrame` แบบ core-n12) — ชื่อ builder ปรับได้;
+     (b) ทั้ง 4 ไฟล์ใช้ helper นี้แทนสำเนาของตัวเอง — core-n12 ใช้ `hasReactFiber` กับ self-check "ยังไม่ hydrate" และ `expectHydrated(…, { afterFrame: true })`;
+     line-6c ใช้ `expectHydrated` กับ element `[data-testid]` ตัวแรก แทน `waitForFunction` (ท่อนวนรอ script idle คงในไฟล์ตัวเอง); พฤติกรรม/assert อื่นของ test เดิม;
+     (c) ไม่มีไฟล์ใน `e2e/**/*.ts` นอก `support/hydration.ts` ที่มีคำว่า `__reactFiber` — **รวมไฟล์ guard เอง** (ไม่มีข้อยกเว้นให้ guard): guard ประกอบคำจากชิ้นส่วน
+         (เช่น `const FIBER = "__react" + "Fiber"`) ทั้งใน pattern ที่ค้นและใน fixture ของ self-check จึงไม่มีคำเต็มอยู่ใน source ของตัวเอง
+         (กฎข้อ 120 spec 09 ที่ห้ามแตะ core-n4/line-6c สิ้นผลแล้ว — เป็นงานของข้อนี้);
+     (d) `support/hydration.ts` ไม่ถูก import จากไฟล์ใน closure `refund_email` (ไม่งั้นต้องเพิ่ม pattern ใน `tools/ci/classify-changes.sh` + เคสใน `classify-changes.test.sh` ตามกฎ 33e spec 07)
+
+### Acceptance criteria (r68 — spec 01)
+- ☑ #1029 AC-543 (CORE-N13, กฎข้อ 193) (1) static/unit ใหม่ `e2e/core-n13-cart-address.unit.spec.ts` (ชุด `test:e2e:unit`): ที่อยู่ค่าเริ่มจากฟังก์ชันที่ export (กฎ 193) แปลงด้วย
+  `addressValues` แล้ว `addressSchema.safeParse` สำเร็จ (ถ้า runner ของ e2e unit import schema จาก `src/` ไม่ได้ ให้เทียบว่ามีค่าไม่ว่างครบ `REQUIRED_ADDRESS_FIELDS` + `phone` แทน);
+  แบบ legacy ไม่มี `address_2`/`province`/`phone` และช่องอื่นเท่าค่าเดิม (`"1 Sukhumvit Rd"`, `"Bangkok"`, `"10110"`); source ของ `cartReadyForPayment` ส่งที่อยู่จากฟังก์ชันนั้น (ไม่มี object literal ของที่อยู่ในฟังก์ชัน)
+  — **ล้มบน develop** (ไม่มี export / ค่าเริ่มไม่ผ่าน schema); (2) `e2e/sfui-18-thai-address.spec.ts` AC-51 ส่ง option legacy และผ่านโดย assert เดิม;
+  (3) regression: grep ใน `e2e/` หา `shipping-address-summary`, `billing-address-summary`, `Sukhumvit`, `Bangkok`, `address-2-input`, `state-input`, `phone-input` ในไฟล์ที่เรียก `cartReadyForPayment`
+  แล้วรันทุกไฟล์ที่พบ (prod build; ไฟล์ที่ต้องใช้ Stripe รันในเครื่องถ้ามี key ตาม CLAUDE.md ไม่งั้นระบุว่ารอ CI) — ผลใน `docs/evidence/r68/CORE-N13-tests.txt`
+- ☑ #1028 AC-544 (CORE-N14, กฎข้อ 194) (1) static ใหม่ `e2e/core-n14-hydration-helper.unit.spec.ts`: ไฟล์ `e2e/**/*.ts` ที่มีคำ `"__react" + "Fiber"` = `["support/hydration.ts"]` เท่านั้น
+  — ไม่ยกเว้นไฟล์ guard (กฎ 194c: guard ประกอบคำจากชิ้นส่วนทั้งใน pattern และ fixture) (**ล้มบน develop** — 4 ไฟล์) + self-check (fixture string ที่ประกอบคำเต็มตอน runtime ถูกจับ;
+  fixture ที่ไม่มีคำนี้ไม่ถูกจับ) + ตรวจว่า source ของไฟล์ guard เองไม่มีคำเต็ม; `core-n4`, `core-n12`, `sfui-n9`, `line-6c` import จาก `./support/hydration`; (2) e2e ทั้ง 4 ไฟล์ผ่าน (prod build; `line-6c` และ `core-n12`
+  ด้วย `--repeat-each=5` — line-6c เคย flaky (LINE-N2)) — ผลใน `docs/evidence/r68/CORE-N14-tests.txt`; (3) `e2e/ops-n2-refund-email-gate.unit.spec.ts` ผ่านโดยไม่แก้ (กฎ 194d)
+
+### Non-functional (r68 — spec 01)
+none
+
+### Test plan (r68 — spec 01)
+static/unit (`test:e2e:unit`): AC-543 (1), AC-544 (1), (3) · e2e prod build: AC-543 (2)–(3), AC-544 (2)
+
+### Tasks (r68 — spec 01)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| CORE-N13 | ☑ #1029 (test-only) ที่อยู่ของ `cartReadyForPayment` ผ่าน `addressSchema` + option legacy ให้ AC-51 (กฎข้อ 193) | `e2e/support/medusa.ts`, `e2e/sfui-18-thai-address.spec.ts` (AC-51 ส่ง option), ใหม่ `e2e/core-n13-cart-address.unit.spec.ts` | ~20 + ~50 test | AC-543 | PR เอกสาร r68 | — |
+| CORE-N14 | ☑ #1028 (test-only) ตัวรอ hydrate ตัวเดียวใน `e2e/support/hydration.ts` แทน 4 สำเนา + guard (กฎข้อ 194) | ใหม่ `e2e/support/hydration.ts`, `e2e/{core-n4-sign-in-again-link,core-n12-type-before-hydrate,sfui-n9-search-pending,line-6c-liff-state}.spec.ts`, ใหม่ `e2e/core-n14-hydration-helper.unit.spec.ts` | ~30 − ~30 + ~40 test | AC-544 | PR เอกสาร r68 | — |
+
+CORE-N13 ∥ CORE-N14 (ไม่มีไฟล์ร่วม — core-n4 เรียก `cartReadyForPayment` แต่ CORE-N13 ไม่แก้ไฟล์นั้น; ตัวที่ merge ทีหลัง sync แล้วรัน core-n4 ซ้ำ) ·
+CORE-N14 × SFUI-N11/N12 (spec 09): ไฟล์ร่วม `e2e/sfui-n9-search-pending.spec.ts` → CORE-N14 merge ก่อน แล้ว SFUI-N11/N12 sync ·
+CORE-N13 อยู่ใน closure `refund_email` (`e2e/support/medusa.ts` — กฎ 33 spec 07) → CI รัน pay-19 · CORE-N14 ไม่อยู่ใน closure (กฎ 194d) ·
+evidence `docs/evidence/r68/<TASK>-tests.txt`
+
+### Open questions (r68 — spec 01)
+none
