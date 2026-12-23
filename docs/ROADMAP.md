@@ -1,6 +1,8 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-23 (เปิด follow-up r69 บน develop: 4 task SFUI-N13..N15, CORE-N15 — AC-547–551; owner ตอบ Q-R69-1 = ข (คง `disabled` + คืน focus ให้ปุ่มเมื่อเสร็จ/ล้ม → SFUI-N13),
+อัปเดตล่าสุด: 2026-12-24 (ปิด follow-up r69 บน develop: 4 task ☑ — train #1041 (SFUI-N15 #1039, CORE-N15 #1040), SFUI-N14 #1042, SFUI-N13 #1043
++ เอกสาร #1038 + PR ปิดรอบ; CI flaky 0 ทุกตัว (pay-28, pay-19 รันผ่าน); ถ้อยคำกฎ 127 (b) spec 09 ตรงโค้ด; follow-up หลัง r69 7 ข้อ (ยังไม่มี task) — ยังไม่ release) ·
+2026-12-23 (เปิด follow-up r69 บน develop: 4 task SFUI-N13..N15, CORE-N15 — AC-547–551; owner ตอบ Q-R69-1 = ข (คง `disabled` + คืน focus ให้ปุ่มเมื่อเสร็จ/ล้ม → SFUI-N13),
 Q-R69-2 = ก (focus หลังลบสำเร็จยังไม่ทำ — backlog) — ไม่มีงานพัก; คัด backlog "ปิดรอบ 56–62" + follow-up หลัง r68 — ผล: หัวข้อ "ผลคัด backlog r69") ·
 2026-12-23 (ปิด follow-up r68 บน develop: 6 task ☑ — train #1031 (PAY-N5 #1027, CORE-N14 #1028), train #1032 (CORE-N13 #1029, SFUI-N10 #1030),
 train #1035 (SFUI-N11 #1033, SFUI-N12 #1034) + เอกสาร #1026 + PR ปิดรอบ; CI ทั้งสาม train flaky 0 ล้มจริง 0; follow-up หลัง r68 4 ข้อ (ยังไม่มี task) — ยังไม่ release) ·
@@ -31,8 +33,8 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
-  r67 10 task #1009–#1021, r68 6 task #1027–#1034) เข้า release ถัดไปด้วย
-- **รอบปัจจุบัน**: **follow-up r69** เปิด 2026-12-23 (4 task — หัวข้อ "follow-up r69"; Q-R69-1 = ข, Q-R69-2 = ก) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043) เข้า release ถัดไปด้วย
+- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -266,7 +268,7 @@ Depends ทุกตัว = PR เอกสาร r68 · branch `feat/<TASK>-<s
   - (spec 01) nit review #1029 `e2e/core-n13-cart-address.unit.spec.ts:12` cast ผ่าน `unknown` — import `cartAddress` ตรงได้แล้ว
   - (spec 09) nit review #1033 `aria-label` บน Spinner ที่ `aria-hidden` ไม่มีผล — คงไว้ตาม pattern เดิม (บันทึกเฉยๆ)
 
-## follow-up r69 (develop — owner 2026-12-23 "ทำรอบ r69 แก้ focus หลุดเลย แล้วมีงานค้างอื่นที่ทำได้เลยอีกไหม")
+## follow-up r69 (develop — owner 2026-12-23 "ทำรอบ r69 แก้ focus หลุดเลย แล้วมีงานค้างอื่นที่ทำได้เลยอีกไหม"; ปิด 2026-12-24 ครบ 4 task)
 
 ที่มา: "follow-up หลัง r68" + backlog ที่ตรวจกับโค้ดบน develop `4d71fc02` แล้วยังจริง (ผลคัด: หัวข้อ "ผลคัด backlog r69") · AC-547–551 (AC-515–519, 532–539 สงวน; 520–531 = feature) ·
 Depends ทุกตัว = PR เอกสาร r69 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r69/<TASK>/`
@@ -275,8 +277,8 @@ Depends ทุกตัว = PR เอกสาร r69 · branch `feat/<TASK>-<s
 |---|---|---|---|---|---|---|
 | SFUI-N13 | 09 | ปุ่ม busy ไม่ทำ focus หลุด — คง `disabled` + wrapper คืน focus เมื่อเสร็จ/ล้ม ถ้าถือ focus ตอนเริ่ม (Q-R69-1 = ข) | `components/button.tsx` + e2e 3 ไฟล์ | AC-547–548 | ✓ | ☑ #1043 |
 | SFUI-N14 | 09 | ฟอร์มซื้อกลุ่มมี `data-action-form` (ช่องผิดไม่โดน header บัง) + `7rem` เป็น custom property ตัวเดียว | `group-join.tsx`, `globals.css`, `login-template.tsx` | AC-549 | ✓ | ☑ #1042 |
-| SFUI-N15 | 09 | (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard | `e2e/sfui-26-forms.unit.spec.ts` + comment 5 จุด | AC-551 | — | ☑ #1039 |
-| CORE-N15 | 01 | (test-only) `cartAddress` import ตรง (nit #1029) + `createPromotion` local 3 ไฟล์ → `support/promotion.ts` + guard | `e2e/core-n13-*`, `core-14g`, `core-40`, `pay-28` | AC-550 | — | ☑ #1040 |
+| SFUI-N15 | 09 | (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard | `e2e/sfui-26-forms.unit.spec.ts` + comment 5 จุด | AC-551 | — | ☑ #1039 (train #1041) |
+| CORE-N15 | 01 | (test-only) `cartAddress` import ตรง (nit #1029) + `createPromotion` local 3 ไฟล์ → `support/promotion.ts` + guard | `e2e/core-n13-*`, `core-14g`, `core-40`, `pay-28` | AC-550 | — | ☑ #1040 (train #1041) |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r69 → train A (ไม่มี UI): SFUI-N15 + CORE-N15 → SFUI-N14 (UI + qa) →
   SFUI-N13 (wrapper ของทุกปุ่ม — e2e regression กว้างสุด เข้าท้าย) · ทั้ง 4 ตัวเริ่มได้ทันที
@@ -285,6 +287,17 @@ Depends ทุกตัว = PR เอกสาร r69 · branch `feat/<TASK>-<s
 - × feature: ไม่แตะ portal payouts/xendit/payee/KYC, `playwright.config.ts`, `ci.yml` · guard AC-550/551 ตรวจ `e2e/**` ของ feature ตอน PR sync develop → feature
   (ถ้า feature ประกาศ `createPromotion` เองหรือมีคำ `common/components/input` ต้องแก้บน feature ก่อน sync) · SFUI-N13 ไม่เปลี่ยน API ของ wrapper (ปุ่มฝั่ง feature ได้ผลเองเมื่อ sync)
 - Q-R69-1 = ข: กลไกกันกดซ้ำเดิม (`disabled`) ไม่เปลี่ยน — test เดิมที่ล็อก `disabled` ระหว่างทำงานต้องผ่านโดยไม่แก้ (AC-547 (2), AC-548 (4))
+- **ผลจริง**: merge #1038 (spec r69 + Q-R69-1 = ข, Q-R69-2 = ก) → train #1041 (SFUI-N15 #1039, CORE-N15 #1040 — pay-28 รันจริงผ่าน) → SFUI-N14 #1042 → SFUI-N13 #1043
+  (pay-19 รันผ่าน) · CI flaky 0 ทุกตัว · qa ผ่าน: SFUI-N13, SFUI-N14 (`docs/evidence/r69/SFUI-N13/`, `SFUI-N14/`) · ปิด 2026-12-24 (ยังไม่ release)
+- **follow-up หลัง r69** (ยังไม่มี task — รายละเอียดท้าย Tasks r69 ของ spec 09):
+  - (spec 09) qa #1042 D1 (ต่ำ) ดับเบิลคลิกเร็ว "เลือกวิธีจัดส่ง" ขณะช่องจำนวนผิด → หน้าเลื่อน 82px แล้วคลิกที่สองเปิด listbox ที่อยู่ (ข้อมูลไม่เปลี่ยน — ผลของ scroll-margin กฎ 111)
+  - (spec 09) review #1043 nit: อ่าน focus ใน `useLayoutEffect` ยืนยันแค่ Chromium (Firefox/WebKit ยังไม่ตรวจ — แย่สุดเท่า develop); ถ้อยคำกฎ 127 (b) แก้ให้ตรงโค้ดแล้วใน PR ปิดรอบ
+  - (spec 09) review #1043 nit: PR body อ้าง hydrate เพิ่ม — ไม่จริง (บันทึกเฉยๆ); `asChild` + `isLoading` ไม่คืน focus (remount) — ยังไม่มี call site
+  - (spec 09) qa #1043 N-1: Space ระหว่างรอทำให้หน้าเลื่อน → ปุ่มอาจอยู่นอกจอหลังคืน focus (`preventScroll`); N-3: 404 ของ RSC prefetch `/th/products/*` ที่ 1280 (มีบน develop เดิม)
+  - (spec 09) review #1042 nit: `labelBelowHeader` ใน e2e AC-549 (1) น้ำหนักน้อย (label sr-only); test AC-549 (3) ไม่ห่อ `step`
+  - (spec 01) review #1040 nit: guard AC-550 ตรวจแค่ `e2e/*.spec.ts` ชั้นบน ไม่ครอบ `e2e/support/` (ยอมรับได้)
+  - × feature: PR sync develop → feature ต้องแก้ไฟล์ฝั่ง feature ให้ผ่าน guard AC-551 (`common/components/input` เช่น `affiliate-portal.spec.ts:273`) และ AC-550 (`createPromotion` local)
+  - (qa #1043 N-2 = Q-R69-2 focus หลังบันทึก/ลบสำเร็จ — อยู่ใน "ผลคัด backlog r69" แล้ว)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 

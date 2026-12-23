@@ -2254,8 +2254,9 @@ none
 127. (SFUI-N13 — **Q-R69-1 = ข**, owner 2026-12-23: คง `disabled` + คืน focus ให้ปุ่มเมื่อเสร็จ/ล้ม)
      ปุ่มของ wrapper `@/components/button` ที่อยู่ในสถานะ busy (`isLoading` หรือ `busy` — กฎ 118a) ไม่ทำให้ผู้ใช้คีย์บอร์ดเสีย focus:
      (a) คง `disabled` + `aria-busy="true"` ระหว่าง busy ตามกฎ 118 (กันกดซ้ำตาม CLAUDE.md เดิมทุกประการ — Enter/Space/คลิก/implicit submit ของฟอร์มไม่ทำงานเพราะปุ่ม disabled)
-     (b) wrapper จำว่า**ปุ่มถือ focus ตอนเริ่ม busy** (อ่าน `document.activeElement === ปุ่ม` ก่อน DOM ได้ `disabled` — เช่น ใน `onClick` ของ wrapper ที่เรียก `onClick` ของผู้เรียกต่อ
-         หรือใน render ที่ busy เปลี่ยน false → true; builder พิสูจน์ใน Chromium ด้วย e2e AC-548) แล้วเมื่อ busy จบ (true → false) คืน focus ให้ปุ่มด้วย `focus({ preventScroll: true })`
+     (b) wrapper จำว่า**ปุ่มถือ focus ตอนเริ่ม busy** (อ่าน `document.activeElement === ปุ่ม` ทันทีที่ busy เปลี่ยน false → true
+         — โค้ดของ #1043 อ่านใน `useLayoutEffect` คือ**หลัง** commit `disabled` ซึ่ง Chromium ยังไม่ทำ focus fixup ในจังหวะนั้น; พิสูจน์แล้วเฉพาะ Chromium ด้วย e2e AC-548
+         (Playwright project chromium อย่างเดียว — Firefox/WebKit ยังไม่ตรวจ ถ้าถอด focus เร็วกว่า ผลแย่สุดเท่าก่อน SFUI-N13 คือไม่คืน focus)) แล้วเมื่อ busy จบ (true → false) คืน focus ให้ปุ่มด้วย `focus({ preventScroll: true })`
          **เฉพาะเมื่อ** ปุ่มยังอยู่ใน DOM, ไม่ `disabled` จากผู้เรียก และ focus ยังหลุดอยู่ (`document.activeElement` เป็น `body` หรือ `null`) — ผู้ใช้ย้าย focus ไปที่อื่นระหว่างรอ → ไม่ดึงกลับ;
          ปุ่มไม่ได้ถือ focus ตอนเริ่ม → ไม่ย้าย focus
      (c) ref ของผู้เรียก (object/function ref — เช่น `DialogTrigger asChild` ส่ง ref ผ่าน Slot) ยังได้ element ของปุ่ม; ไม่เพิ่ม prop ใหม่ที่ผู้เรียกต้องส่ง (call site 35 จุดไม่ต้องแก้);
@@ -2291,7 +2292,7 @@ none
   (render ของจริงต่อใน `src/modules/group-buy/components/group-page/group-join.test.tsx` — `hasAttribute`) (**ล้มบน develop**); (3) e2e: computed `scroll-margin-top` ของช่องในฟอร์ม `useActionForm` หนึ่งฟอร์ม (เช่น login) และของ notice
   `session_expired` หน้า login = `"112px"` ทั้งสองที่; static: `src/**` มี `7rem` ที่ประกาศ custom property เท่านั้น และไม่มี `scroll-mt-28`; unit `core-118-login-notice-scroll.test.tsx` ตรวจ class ใหม่;
   regression: AC-294 ทั้งไฟล์ `sfui-27-focus-under-header`, CORE-118 (`core-118-login-notice-under-header`), `group-buy-join`
-- ☑ #1039 AC-551 (SFUI-N15, กฎ 129) static ต่อใน `e2e/sfui-26-forms.unit.spec.ts`: ไม่มีคำ `LEGACY_SPINNER_PENDING`/`legacyIcon` ใน source ของไฟล์ตัวเอง (อ่านด้วย `fs` แล้วประกอบคำจากชิ้นส่วนแบบกฎ 194c spec 01)
+- ☑ #1039 (train #1041) AC-551 (SFUI-N15, กฎ 129) static ต่อใน `e2e/sfui-26-forms.unit.spec.ts`: ไม่มีคำ `LEGACY_SPINNER_PENDING`/`legacyIcon` ใน source ของไฟล์ตัวเอง (อ่านด้วย `fs` แล้วประกอบคำจากชิ้นส่วนแบบกฎ 194c spec 01)
   และ guard เดิมยังจับ fixture ที่ import `@modules/common/icons/spinner` (self-check); static ใหม่ในไฟล์เดียวกัน: ไฟล์ใต้ `src/**` และ `e2e/**` ที่มีคำ `common/components/input`
   = allow-list `["e2e/sfui-13-form-guard.unit.spec.ts", "e2e/sfui-8-floating-label.unit.spec.ts"]` (guard ที่อ้างถึงการลบโดยตั้งใจ — บรรทัด `:7` ของไฟล์หลังต้องเขียนเป็นอดีต) (**ล้มบน develop** — 4 ไฟล์เกิน);
   `pnpm --filter storefront test:e2e:unit` ผ่านทั้งชุด
@@ -2306,15 +2307,26 @@ regression SFUI-N13: AC-548 (4) — ปุ่มทั้งเว็บผ่�
 ### Tasks (r69 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N13 | ☑ ปุ่ม busy ไม่ทำ focus หลุด: คง `disabled` + wrapper คืน focus เมื่อ busy จบ (กฎ 127; Q-R69-1 = ข) | `src/components/button.tsx`, `src/components/button.test.tsx`, `e2e/{sfui-20-address,core-19c-delete-button-error,sfui-n9-search-pending}.spec.ts` | ~30 LOC + ~180 test | AC-547, AC-548 | PR เอกสาร r69 | ✓ (คีย์บอร์ดล้วน 375/1280: ลบที่อยู่ล้ม, ลบแถว /cart ล้ม, ปุ่มค้นหา; screen reader อ่านปุ่มหลังจบ) |
-| SFUI-N14 | ☑ ฟอร์มซื้อกลุ่มมี `data-action-form` + ค่า scroll-margin ตัวเดียว (กฎ 128) | `src/modules/group-buy/components/group-page/group-join.tsx`, `src/styles/globals.css`, `src/modules/account/templates/login-template.tsx`, `src/core-118-login-notice-scroll.test.tsx`, `src/modules/group-buy/components/group-page/group-join.test.tsx` (ต่อ), `e2e/sfui-27-focus-under-header.spec.ts` | ~5 LOC + ~60 test | AC-549 | PR เอกสาร r69 | ✓ (ฟอร์มซื้อกลุ่ม 375: ช่องผิดไม่โดน header บัง) |
-| SFUI-N15 | ☑ (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard (กฎ 129) | `e2e/sfui-26-forms.unit.spec.ts`, `src/styles/globals.css` (comment), `e2e/{sfui-5a-common,sfui-11-form-field,sfui-8-floating-label}.spec.ts`, `e2e/sfui-8-floating-label.unit.spec.ts` | ~−15 + ~30 test | AC-551 | PR เอกสาร r69 | — |
+| SFUI-N13 | ☑ #1043 ปุ่ม busy ไม่ทำ focus หลุด: คง `disabled` + wrapper คืน focus เมื่อ busy จบ (กฎ 127; Q-R69-1 = ข) | `src/components/button.tsx`, `src/components/button.test.tsx`, `e2e/{sfui-20-address,core-19c-delete-button-error,sfui-n9-search-pending}.spec.ts` | ~30 LOC + ~180 test | AC-547, AC-548 | PR เอกสาร r69 | ✓ (คีย์บอร์ดล้วน 375/1280: ลบที่อยู่ล้ม, ลบแถว /cart ล้ม, ปุ่มค้นหา; screen reader อ่านปุ่มหลังจบ) |
+| SFUI-N14 | ☑ #1042 ฟอร์มซื้อกลุ่มมี `data-action-form` + ค่า scroll-margin ตัวเดียว (กฎ 128) | `src/modules/group-buy/components/group-page/group-join.tsx`, `src/styles/globals.css`, `src/modules/account/templates/login-template.tsx`, `src/core-118-login-notice-scroll.test.tsx`, `src/modules/group-buy/components/group-page/group-join.test.tsx` (ต่อ), `e2e/sfui-27-focus-under-header.spec.ts` | ~5 LOC + ~60 test | AC-549 | PR เอกสาร r69 | ✓ (ฟอร์มซื้อกลุ่ม 375: ช่องผิดไม่โดน header บัง) |
+| SFUI-N15 | ☑ #1039 (train #1041) (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard (กฎ 129) | `e2e/sfui-26-forms.unit.spec.ts`, `src/styles/globals.css` (comment), `e2e/{sfui-5a-common,sfui-11-form-field,sfui-8-floating-label}.spec.ts`, `e2e/sfui-8-floating-label.unit.spec.ts` | ~−15 + ~30 test | AC-551 | PR เอกสาร r69 | — |
 
 SFUI-N13 ∥ SFUI-N14 ∥ SFUI-N15 ยกเว้นไฟล์ร่วม: SFUI-N14 × SFUI-N15 (`src/styles/globals.css` — คนละบรรทัด `:126-131` กับ `:152`; ตัวที่ merge ทีหลัง sync) ·
 SFUI-N13 แตะ wrapper ที่ทุกปุ่มใช้ → merge ท้ายสุดของ spec นี้ (e2e regression กว้างสุด) · closure `refund_email` (กฎ 33 spec 07): SFUI-N13 อยู่ (`src/components/*`) → CI รัน pay-19;
 SFUI-N14/N15 ไม่อยู่ (`src/styles/*`, `modules/group-buy`, `modules/account`, e2e — `tools/ci/classify-changes.sh:71-75`) ·
 × feature: wrapper ไม่เปลี่ยน API → ปุ่มฝั่ง feature (เช่น `SubmitButton` ของ XP-N40) ได้พฤติกรรมเดียวกันเมื่อ sync โดยไม่ต้องมี task ฝั่ง feature; guard AC-551 ตรวจ `e2e/**` ของ feature ตอน PR sync
-(ถ้า feature มีคำ `common/components/input` ในไฟล์ของตัวเองต้องแก้บน feature ก่อน sync) · evidence `docs/evidence/r69/<TASK>/` (ผล test `docs/evidence/r69/<TASK>-tests.txt`)
+(ถ้า feature มีคำ `common/components/input` ในไฟล์ของตัวเองต้องแก้บน feature ก่อน sync) · evidence `docs/evidence/r69/<TASK>/` (ผล test `docs/evidence/r69/<TASK>-tests.txt`) ·
+**ผลจริง**: #1038 (spec) → train #1041 (SFUI-N15 #1039, CORE-N15 #1040) → SFUI-N14 #1042 → SFUI-N13 #1043 · CI flaky 0 ทุกตัว · qa ผ่าน SFUI-N13, SFUI-N14 · ปิด 2026-12-24 ·
+follow-up (ปิด r69 2026-12-24 — ยังไม่มี task):
+(1) (qa #1042 D1 — ต่ำ) ดับเบิลคลิกเร็วที่ "เลือกวิธีจัดส่ง" ขณะช่องจำนวนผิด → คลิกแรก focus ช่อง + หน้าเลื่อน 82px → คลิกที่สองตกที่ช่องเลือกที่อยู่ → listbox เปิด
+(ข้อมูลไม่เปลี่ยน, Esc ปิดได้) — ผลทั่วไปของ scroll-margin กฎ 111 ·
+(2) (review #1043 nit) การอ่าน focus ใน `useLayoutEffect` ยืนยันแค่ Chromium — Firefox/WebKit ยังไม่ตรวจ (แย่สุดเท่าก่อน SFUI-N13); ถ้อยคำกฎ 127 (b) แก้ให้ตรงโค้ดแล้วในเอกสารปิดรอบนี้ ·
+(3) (review #1043 nit) PR body อ้างว่าปุ่มใน server component จะ hydrate เพิ่ม — ไม่จริง (ผู้ใช้ทุกจุดเป็น client อยู่แล้ว; บันทึกเฉยๆ); `asChild` + `isLoading` ไม่คืน focus (remount) — ยังไม่มี call site ·
+(4) (qa #1043 N-1) กด Space ระหว่างรอทำให้หน้าเลื่อน (focus อยู่ `body`) → หลังคืน focus แบบ `preventScroll` ปุ่มอาจอยู่นอกจอ (ตามกฎ 127 (b)); N-2 = Q-R69-2 (focus หลังบันทึก/ลบสำเร็จ — backlog แล้ว);
+N-3 404 ของ RSC prefetch `/th/products/*` ใน console ที่ 1280 หลังเพิ่มสินค้า (มีบน develop เดิม) ·
+(5) (review #1042 nit) `labelBelowHeader` ใน e2e AC-549 (1) มีน้ำหนักน้อย (label เป็น sr-only); test AC-549 (3) ไม่ห่อ `step` ·
+(6) (review #1040 nit — spec 01) guard AC-550 ตรวจเฉพาะ `e2e/*.spec.ts` ชั้นบน ไม่ครอบ `e2e/support/` (ยอมรับได้) ·
+(7) × feature: PR sync develop → feature ต้องแก้ไฟล์ฝั่ง feature ให้ผ่าน guard AC-551 (คำ `common/components/input` เช่น `e2e/affiliate-portal.spec.ts:273`) และ AC-550 (`createPromotion` local)
 
 ### Open questions (r69 — spec 09)
 - ~~**Q-R69-1**~~ = **ข** (owner 2026-12-23) → กฎ 127, AC-547–548, SFUI-N13 · คำถามเดิม (SFUI-N13 — qa #1030, review #1034): ปุ่มที่กำลังทำงาน (ลบ, ค้นหา, บันทึก, ชำระเงิน — ทุกปุ่มที่ขึ้น spinner) ถูก disable ทำให้ผู้ใช้คีย์บอร์ดเสีย focus ไปที่ `body` ต้องการแก้แบบไหน:
