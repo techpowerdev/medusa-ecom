@@ -3,6 +3,7 @@ import crypto from "node:crypto"
 import type { BrowserContext, Page, Request } from "@playwright/test"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { expectHydrated } from "./support/hydration"
 import {
   type LineCustomer,
   type LiffStubConfig,
@@ -58,10 +59,7 @@ const openLiffState = (page: Page, state: string) => page.goto(`/${CC}?liff.stat
  */
 async function liffLoadedAfterHydration(page: Page) {
   await page.waitForLoadState("load")
-  await page.waitForFunction(() => {
-    const el = document.querySelector("[data-testid]")
-    return !!el && Object.keys(el).some((key) => key.startsWith("__reactFiber"))
-  })
+  await expectHydrated(page.locator("[data-testid]").first())
   await page.evaluate(async () => {
     const scripts = () =>
       performance.getEntriesByType("resource").filter((e) => (e as PerformanceResourceTiming).initiatorType === "script").length

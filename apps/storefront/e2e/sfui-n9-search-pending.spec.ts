@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 
-import { Locator, Page, Route } from "@playwright/test"
+import { Page, Route } from "@playwright/test"
 
 import { expect, test } from "./support/fixtures"
+import { expectHydrated } from "./support/hydration"
 import { STOREFRONT_COUNTRY as CC } from "./support/medusa"
 
 // SFUI-N9 (spec 09 กฎ 123b–c, AC-514 — Q-R67-4 = ก): กด Enter ค้นหาแล้วมี feedback ทันที (ปุ่ม search-submit busy / spinner ใน drawer)
@@ -25,16 +26,6 @@ const FEEDBACK_MS = 500
 const SEARCH_NAV_TIMEOUT = 25_000
 
 const SRC = path.join(__dirname, "..", "src")
-
-/** element มี fiber ของ React แล้ว (hydrate เสร็จ — แบบ core-n4/line-6c) — Enter/คลิกหลังจากนี้ถึง handler ของ client component */
-async function expectHydrated(element: Locator) {
-  await expect
-    .poll(() => element.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactFiber")), undefined, { timeout: 1_000 }), {
-      message: "element hydrate แล้ว",
-      timeout: 30_000,
-    })
-    .toBe(true)
-}
 
 /**
  * กั้นทุก navigation ไป `/th/search?…q=` (ทั้ง RSC `_rsc` ของ router.push และ document) ไว้จน test เรียก `release()` แล้วส่งต่อจริง

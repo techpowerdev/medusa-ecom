@@ -1,0 +1,138 @@
+# CORE-N14 — ผล test (spec 01 กฎข้อ 194, AC-544) บน origin/develop b531f1a1
+
+## AC-544 (1) red บน develop (ไฟล์ 4 ไฟล์ของ develop + ไม่มี support/hydration.ts): guard ล้ม 2 จาก 3
+  ✘  1 [unit] › e2e/core-n14-hydration-helper.unit.spec.ts:27:5 › AC-544 (1): ไฟล์ e2e/**/*.ts ที่มีชื่อ fiber ของ React มีแค่ support/hydration.ts
+  ✓  2 [unit] › e2e/core-n14-hydration-helper.unit.spec.ts:33:5 › AC-544 (1) self-check: จับคำเต็มที่ประกอบตอน runtime และไม่จับ source ที่ไม่มีคำนี้
+  ✘  3 [unit] › e2e/core-n14-hydration-helper.unit.spec.ts:40:5 › AC-544 (1): ทั้ง 4 ไฟล์ import ตัวรอ hydrate จาก ./support/hydration
+    - Expected  - 1
+    + Received  + 4
+    -   "support/hydration.ts",
+    +   "core-n12-type-before-hydrate.spec.ts",
+    +   "core-n4-sign-in-again-link.spec.ts",
+    +   "line-6c-liff-state.spec.ts",
+    +   "sfui-n9-search-pending.spec.ts",
+  2 failed
+  1 passed
+
+## AC-544 (1) + (3) green: guard + ops-n2-refund-email-gate (ไม่แก้ — กฎ 194d)
+  ✓  1 [unit] › e2e/core-n14-hydration-helper.unit.spec.ts:27:5 › AC-544 (1): ไฟล์ e2e/**/*.ts ที่มีชื่อ fiber ของ React มีแค่ support/hydration.ts
+  ✓  2 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:111:7 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › resolver ไล่ import ได้จริง (relative + alias @lib/@modules) — closure มีไฟล์ที่รู้ว่าต้องอยู่
+  ✓  3 [unit] › e2e/core-n14-hydration-helper.unit.spec.ts:33:5 › AC-544 (1) self-check: จับคำเต็มที่ประกอบตอน runtime และไม่จับ source ที่ไม่มีคำนี้
+  ✓  5 [unit] › e2e/core-n14-hydration-helper.unit.spec.ts:40:5 › AC-544 (1): ทั้ง 4 ไฟล์ import ตัวรอ hydrate จาก ./support/hydration
+  ✓  4 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › e2e: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์
+  ✓  6 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › backend: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์
+  ✓  7 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › storefront: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์
+  ✓  8 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:129:7 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › control: e2e คืนเงินอื่นที่ใช้อีเมลสุ่ม (payments-refund) และ backend นอกทางจ่าย (group_buy service) ได้ false
+  8 passed
+
+## ชุด test:e2e:unit ทั้งหมด
+  411 passed (11.7s)
+
+## AC-544 (2) e2e prod build (backend medusa start + next start, chromium)
+
+### e2e/core-n4-sign-in-again-link.spec.ts --repeat-each=2
+  ✓  2 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:123:5 › AC-491 (2ก) + AC-493 (ก) + AC-509 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart
+  ✓  1 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:123:5 › AC-491 (2ก) + AC-493 (ก) + AC-509 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart
+  ✓  3 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:159:5 › AC-491 (2ข) + AC-493 (ข) + AC-509 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment
+  ✓  4 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:159:5 › AC-491 (2ข) + AC-493 (ข) + AC-509 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment
+  ✓  5 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:194:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link
+  ✓  6 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:194:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link
+  6 passed
+
+### e2e/sfui-n9-search-pending.spec.ts --repeat-each=2
+  ✓   2 [chromium] › e2e/sfui-n9-search-pending.spec.ts:52:7 › AC-514 (1) 375: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น
+  ✓   1 [chromium] › e2e/sfui-n9-search-pending.spec.ts:52:7 › AC-514 (1) 375: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น
+  ✓   3 [chromium] › e2e/sfui-n9-search-pending.spec.ts:111:7 › AC-514 (2) 375: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด
+  ✓   4 [chromium] › e2e/sfui-n9-search-pending.spec.ts:111:7 › AC-514 (2) 375: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด
+  ✓   6 [chromium] › e2e/sfui-n9-search-pending.spec.ts:52:7 › AC-514 (1) 1280: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น
+  ✓   5 [chromium] › e2e/sfui-n9-search-pending.spec.ts:52:7 › AC-514 (1) 1280: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น
+  ✓   7 [chromium] › e2e/sfui-n9-search-pending.spec.ts:111:7 › AC-514 (2) 1280: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด
+  ✓   8 [chromium] › e2e/sfui-n9-search-pending.spec.ts:111:7 › AC-514 (2) 1280: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด
+  ✓   9 [chromium] › e2e/sfui-n9-search-pending.spec.ts:168:7 › AC-514 (3) ปิด JavaScript › กรอก + submit → /th/search?q=shirt ด้วย GET และหน้าได้ HTML เต็มที่มีผล (ไม่ใช่ skeleton)
+  ✓  11 [chromium] › e2e/sfui-n9-search-pending.spec.ts:178:5 › AC-514 (4) static: ไม่มี search/loading.tsx, page ไม่ import Suspense, search-form ไม่ import next/form
+  ✓  10 [chromium] › e2e/sfui-n9-search-pending.spec.ts:168:7 › AC-514 (3) ปิด JavaScript › กรอก + submit → /th/search?q=shirt ด้วย GET และหน้าได้ HTML เต็มที่มีผล (ไม่ใช่ skeleton)
+  ✓  12 [chromium] › e2e/sfui-n9-search-pending.spec.ts:178:5 › AC-514 (4) static: ไม่มี search/loading.tsx, page ไม่ import Suspense, search-form ไม่ import next/form
+  12 passed
+
+### e2e/core-n12-type-before-hydrate.spec.ts --repeat-each=5
+  ✓   3 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375)
+  ✓   1 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375)
+  ✓   2 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375)
+  ✓   4 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375)
+  ✓   5 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375)
+  ✓   6 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375)
+  ✓   9 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375)
+  ✓   7 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375)
+  ✓  10 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375)
+  ✓  12 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375)
+  ✓   8 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375)
+  ✓  15 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375)
+  ✓  13 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280)
+  ✓  11 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280)
+  ✓  14 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280)
+  ✓  17 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280)
+  ✓  16 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280)
+  ✓  20 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280)
+  ✓  19 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280)
+  ✓  18 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280)
+  ✓  22 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280)
+  ✓  23 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280)
+  ✓  21 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280)
+  ✓  25 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280)
+  ✓  24 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375)
+  ✓  26 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375)
+  ✓  27 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375)
+  ✓  28 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:48:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280)
+  ✓  29 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:71:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280)
+  ✓  30 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:98:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280)
+  30 passed
+
+### e2e/line-6c-liff-state.spec.ts --repeat-each=5
+  ✓   3 [chromium] › e2e/line-6c-liff-state.spec.ts:81:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout
+  ✓   2 [chromium] › e2e/line-6c-liff-state.spec.ts:81:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout
+  ✓   1 [chromium] › e2e/line-6c-liff-state.spec.ts:81:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout
+  ✓   4 [chromium] › e2e/line-6c-liff-state.spec.ts:81:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout
+  ✓   6 [chromium] › e2e/line-6c-liff-state.spec.ts:127:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin
+  ✓   5 [chromium] › e2e/line-6c-liff-state.spec.ts:127:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin
+  ✓   7 [chromium] › e2e/line-6c-liff-state.spec.ts:127:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin
+  ✓   8 [chromium] › e2e/line-6c-liff-state.spec.ts:127:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin
+  ✓   9 [chromium] › e2e/line-6c-liff-state.spec.ts:144:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด
+  ✓  10 [chromium] › e2e/line-6c-liff-state.spec.ts:144:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด
+  ✓  11 [chromium] › e2e/line-6c-liff-state.spec.ts:144:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด
+  ✓  12 [chromium] › e2e/line-6c-liff-state.spec.ts:144:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด
+  ✓  13 [chromium] › e2e/line-6c-liff-state.spec.ts:197:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A
+  ✓  14 [chromium] › e2e/line-6c-liff-state.spec.ts:197:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A
+  ✓  15 [chromium] › e2e/line-6c-liff-state.spec.ts:197:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A
+  ✓  16 [chromium] › e2e/line-6c-liff-state.spec.ts:197:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A
+  ✓  17 [chromium] › e2e/line-6c-liff-state.spec.ts:221:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A
+  ✓  18 [chromium] › e2e/line-6c-liff-state.spec.ts:221:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A
+  ✓  19 [chromium] › e2e/line-6c-liff-state.spec.ts:221:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A
+  ✓  20 [chromium] › e2e/line-6c-liff-state.spec.ts:221:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A
+  ✓  21 [chromium] › e2e/line-6c-liff-state.spec.ts:235:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A
+  ✓  22 [chromium] › e2e/line-6c-liff-state.spec.ts:235:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A
+  ✓  23 [chromium] › e2e/line-6c-liff-state.spec.ts:235:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A
+  ✓  25 [chromium] › e2e/line-6c-liff-state.spec.ts:268:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  26 [chromium] › e2e/line-6c-liff-state.spec.ts:268:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  24 [chromium] › e2e/line-6c-liff-state.spec.ts:235:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A
+  ✓  27 [chromium] › e2e/line-6c-liff-state.spec.ts:268:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  28 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  29 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  30 [chromium] › e2e/line-6c-liff-state.spec.ts:268:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  31 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  34 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  32 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  33 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  35 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  36 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  37 [chromium] › e2e/line-6c-liff-state.spec.ts:81:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › /th?liff.state=/line/products/<handle> → line-loading → หน้า LINE → PDP ล็อกอินแล้วโดยไม่คลิก; ไม่มี liff.login/logout
+  ✓  38 [chromium] › e2e/line-6c-liff-state.spec.ts:127:7 › AC-342: deep link ของ LIFF เข้าที่ endpoint /th พร้อม liff.state (ใน LINE app) › liff.state ที่ path เป็น //evil.example → /th/account ไม่ออกนอก origin
+  ✓  39 [chromium] › e2e/line-6c-liff-state.spec.ts:144:7 › AC-343: LIFF SDK โหลดเฉพาะหน้า LINE (runtime — window.__LIFF_LOADED__) › /th, PDP, /th/account (มี line-login-button) ไม่โหลด; /th?liff.state=… และ /th/line โหลด
+  ✓  40 [chromium] › e2e/line-6c-liff-state.spec.ts:197:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ B (ผูก B) → session เป็น B และไม่มี cookie cart ของ A
+  ✓  41 [chromium] › e2e/line-6c-liff-state.spec.ts:221:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ของ A → คง session A และ cart ของ A
+  ✓  42 [chromium] › e2e/line-6c-liff-state.spec.ts:235:7 › AC-349: เครื่องใช้ร่วม — session เดิมกับ LINE ที่เปิด (กฎ 13a) › session A + LINE ใหม่ (ยังไม่มีบัญชี) → ไม่มี session A และไม่มี cookie cart ของ A
+  ✓  43 [chromium] › e2e/line-6c-liff-state.spec.ts:268:7 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship คืน { friendFlag: true } → identity มี line_friend = true
+  ✓  44 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship throw → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  ✓  45 [chromium] › e2e/line-6c-liff-state.spec.ts:290:9 › AC-355: สถานะเพื่อน OA ส่งไปพร้อม id_token (กฎ 15) › getFriendship ค้างเกิน 3 วิ → ล็อกอินสำเร็จตามปกติ ไม่ส่ง friend_flag
+  45 passed (1.2m)
+
+## pnpm lint && pnpm typecheck: ผ่าน (lint 0 error; warning เดิมไม่มีในไฟล์ที่แตะ)
