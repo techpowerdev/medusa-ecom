@@ -3968,10 +3968,7 @@ none
      (a) ข้อความเดิม `SIGN_IN_AGAIN_MESSAGE` ที่ตำแหน่ง/testid เดิม (`product-error-message`, `payment-method-error-message`) + ใต้ข้อความมีลิงก์ข้อความ `เข้าสู่ระบบ` testid `sign-in-again-link`
      (b) ลิงก์ = `<AccountLink data-testid="sign-in-again-link">เข้าสู่ระบบ</AccountLink>` (ไม่ขยาย props — รับ `data-testid`/`children`/`className` อยู่แล้ว) → `href` = `/<cc>/account?return_to=<path + query ปัจจุบัน>`
          (`/cart` → `return_to=/<cc>/cart`, checkout → `return_to=/<cc>/checkout?step=payment`); ไม่ redirect เอง ไม่ล้าง cookie
-         **(r67 — CORE-N11, Q-R67-1 = ก, owner 2026-12-23 แทนท่อน (b) และ (d)):** ลิงก์ = `<a>` (document navigation ไม่ใช่ `AccountLink`/`LocalizedClientLink`) →
-         `href` = `sessionExpiredRoutePath(<cc>, <query ที่มี return_to = path + query ปัจจุบัน>)` (`/api/session-expired?country_code=<cc>&return_to=…`); การกดลิงก์**ล้าง cookie** —
-         route ตรวจ 401 ซ้ำก่อนแล้วจึง `expireSession` (ล้าง JWT + cookie cart ตาม PAY-37) — ตะกร้ากู้จาก `active_cart_id` (CORE-29) หลัง login; action ที่ได้ 401 เองยังไม่ redirect/ไม่ล้าง cookie
-         (ตามเดิม); ข้อห้ามสร้าง component ใหม่ของ (d) ยกเลิกสำหรับลิงก์นี้ (กฎข้อ 191)
+         (r67: คงตามนี้ — CORE-N11 ปิดโดยไม่มีโค้ด กฎข้อ 191; ไม่เปลี่ยนเป็น `/api/session-expired`)
      (c) ตัดสินจาก `error === "unauthorized"` ของ action **ไม่เทียบข้อความ** — helper (`changeLineQuantity`, `paymentSessionError`) เปลี่ยนชนิดค่าที่คืนได้ (เช่น `{ message, signIn }`) แล้วแก้ unit เดิม
          (`src/core-4i-ui-results.test.ts`, `src/core-48-ui-results.test.ts`, `src/pay-30-cart-edit-paid-message.test.ts`) ให้ assert ข้อความเดิม + ธงใหม่; error อื่นไม่มีลิงก์
      (d) **ห้าม**สร้าง component/helper ลิงก์ใหม่หรือประกอบ href เองด้วย `loginPathForReturn` — ใช้ `AccountLink` ที่มี (ผู้ใช้ที่ 4–5); ถ้าพบว่าต้องเปลี่ยน `AccountLink` builder หยุดและรายงานก่อน
@@ -3981,14 +3978,11 @@ none
 - ☑ #986 AC-491 (CORE-N4, กฎข้อ 185) (1) unit Vitest: `changeLineQuantity`/`paymentSessionError` กับ `{ error: "unauthorized" }` → ข้อความ = `SIGN_IN_AGAIN_MESSAGE` และธงลิงก์ = true; `failed`/code อื่น → ธง false
   (**ล้มบน develop** — ไม่มีธง); render component ที่แสดง error (ของจริง — ไม่ mock `AccountLink`; mock `useParams` = `{ countryCode: "th" }`, `usePathname` = `/th/checkout`, `useSearchParams` = `step=payment`) ด้วยผล `unauthorized`
   → `sign-in-again-link` มี `href` = `"/th" + accountHrefFor("/th/checkout", "step=payment")` (ค่าที่คาดสร้างจาก helper จริง) และข้อความ `เข้าสู่ระบบ`; ผล `failed` → ไม่มี `sign-in-again-link`;
-  static: ไม่มีไฟล์ใหม่ใต้ `modules/common/components/` จาก task นี้ และผู้แสดงลิงก์ import `@modules/common/components/account-link`
-  **(r67 — CORE-N11: ค่าที่คาดของ `href` เปลี่ยนเป็น `sessionExpiredRoutePath("th", …return_to)` และ static ท่อน `AccountLink`/ไม่มีไฟล์ใหม่ใช้ไม่ได้แล้ว — กฎข้อ 185 หมายเหตุ r67, กฎข้อ 191)**;
+  static: ไม่มีไฟล์ใหม่ใต้ `modules/common/components/` จาก task นี้ และผู้แสดงลิงก์ import `@modules/common/components/account-link`;
   (2) e2e ใหม่ `e2e/core-n4-sign-in-again-link.spec.ts` (prod build, ลูกค้า login; ทำ 401 แบบ `staleSession` ของ `pay-29-*`/`core-102-*` หรือ route ที่ตอบ 401 เฉพาะ request นั้น):
       (ก) `/th/cart` เปลี่ยนจำนวนแล้วได้ 401 → `product-error-message` = ข้อความเดิม (อักษรไทย) และ `sign-in-again-link` มองเห็น `href` มี `return_to=%2Fth%2Fcart` (**ล้มบน develop**);
       กดลิงก์ → login ด้วยบัญชีเดิม → URL กลับ `/th/cart`; (ข) checkout `step=payment` เลือกวิธีชำระแล้วได้ 401 → `payment-method-error-message` + `sign-in-again-link` (**ล้มบน develop**) →
-      login แล้วกลับ `/th/checkout?step=payment`; (ค) error อื่น (500) → ไม่มี `sign-in-again-link`
-      **(r67 — CORE-N11: `href` ที่คาดเปลี่ยนเป็น `/api/session-expired?country_code=th&return_to=…` (มี `return_to=%2Fth%2Fcart` / `%2Fth%2Fcheckout%3Fstep%3Dpayment` เหมือนเดิม);
-      กดแล้วไปหน้า login พร้อม `notice=session_expired` ในการโหลดครั้งเดียว; login แล้วกลับหน้าเดิมได้ตะกร้าเดิม)**; (3) regression: `core-102-stale-jwt-401`, `core-14g-action-stale-jwt`, `pay-30-*`, `core-48-*`, `sfui-21e-action-errors` ผ่าน
+      login แล้วกลับ `/th/checkout?step=payment`; (ค) error อื่น (500) → ไม่มี `sign-in-again-link`; (3) regression: `core-102-stale-jwt-401`, `core-14g-action-stale-jwt`, `pay-30-*`, `core-48-*`, `sfui-21e-action-errors` ผ่าน
 
 ### Test plan (CORE-N4)
 unit Vitest: AC-491 (1) · e2e prod build + qa: AC-491 (2)–(3) · regression: grep `product-error-message`, `payment-method-error-message` ใน `e2e/`
@@ -4096,7 +4090,8 @@ regression: grep `sign-in-button`, `register-button`, `account-nav`, `sign-in-ag
 none
 
 ## Follow-up r67 — test ที่ขาดของ CORE-N6/N7, ระยะลิงก์ "เข้าสู่ระบบ" ที่ /cart, หน้า login แวบก่อน reload (2026-12-23 — owner "เปิด r67 ทำทั้งหมด")
-Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `e5e553b9` · ต่อจากกฎข้อ 188 · AC-507–510 (AC-499–504 = spec 09, AC-505 = spec 07, AC-506 = spec 06; AC-520 ขึ้นไปสงวนให้ฝั่ง feature)
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `e5e553b9` · ต่อจากกฎข้อ 188 · AC-507–509 (AC-510 ไม่ใช้ — CORE-N11 ปิด) (AC-499–504 = spec 09, AC-505 = spec 07, AC-506 = spec 06; AC-520 ขึ้นไปสงวนให้ฝั่ง feature)
+· **เพิ่ม 2026-12-23 (owner ปิด CORE-N11 + task หน้า login)**: CORE-N12 กฎข้อ 192, AC-511–512 (ตรวจบน develop `f22a97bb`; AC-513–514 = spec 09 SFUI-N9)
 ที่มา: review #998 (CORE-N7 — หน้า orders ไม่มี unit ยืนยัน redirect ก่อน `listOrders`; e2e `?page=1` ไม่ redirect มีแค่ vouchers; "คง query อื่น" มีแค่ unit),
 review #999 (CORE-N6 — AC-494 (1) ตรวจ source ด้วย regex แทน ESLint; UX หน้า login แสดงฟอร์มแวบก่อน reload ไป `notice=session_expired`), qa #999 (ที่ /cart ลิงก์ชิดข้อความ error จน outline แตะ)
 Out of scope: focus ring ทั้งเว็บ (spec 09 กฎ 122 — Q-R67-2 = ก คงเดิม, owner 2026-12-23) · `aria-busy` (spec 09 กฎ 118)
@@ -4112,12 +4107,23 @@ Out of scope: focus ring ทั้งเว็บ (spec 09 กฎ 122 — Q-R67-
 - CORE-N11 (ยังไม่พิสูจน์ — review #999 สังเกตจากการกด): `sign-in-again-link` เป็น `LocalizedClientLink` (client navigation — `account-link/index.tsx:10-28`) ไป `/th/account?return_to=…`
   ขณะ JWT ใช้ไม่ได้ → `@login/page.tsx:37-40` `redirectIfStaleSession` → `/api/session-expired` (`route.ts:31-33` ตอบ HTML ว่างให้ router ทำ document navigation) → 303 ไปหน้า login + notice;
   ระหว่างนี้ review เห็นฟอร์ม login แวบแล้วหน้า reload (ค่าที่พิมพ์หาย) — ยังไม่รู้ว่าแวบจาก render ไหน
+  **ผลวัด builder CORE-N11 (2026-12-23, prod build, e2e `MutationObserver` ทุก document ตามร่าง AC-510 (1)): ทำซ้ำไม่ได้** — ฟอร์ม login ไม่แสดงก่อน URL มี
+  `notice=session_expired` (ระหว่างทาง `/th/account?return_to=…` เป็นหน้าบัญชีว่าง ไม่มี `sign-in-button`) ผ่านบน develop ทั้ง 4 test (/cart + checkout × 375/1280);
+  ค่าที่พิมพ์หาย 1/12 รอบ เกิดตอนกรอกบนหน้า login **ปลายทาง** (URL มี notice แล้ว) ก่อน `email-input` hydrate — รอ hydrate ก่อนกรอกแล้วผ่าน 16/16
+  → เป็นเรื่องของหน้า login (CORE-N12) ไม่ใช่ลิงก์ → CORE-N11 ปิดโดยไม่มีโค้ด (กฎข้อ 191)
+- CORE-N12 (ตรวจบน `f22a97bb` — กลไกจากการอ่านโค้ด, builder ยืนยันด้วย e2e red): ช่องของฟอร์ม login เป็น controlled (`Controller` + `{...field}` —
+  `src/modules/account/components/login/index.tsx:93-142`; สมัคร `register/index.tsx:104-143` โครงเดียวกัน) ค่าเริ่มจาก `defaultValues` ("" หรืออีเมลจาก state)
+  · React 19 ตอน hydrate ไม่เขียนทับ `value` ของ DOM ที่ผู้ใช้พิมพ์ไว้ (`initInput` ข้ามเมื่อ `isHydrating`) แต่ค่าใน state ของ RHF ยังเป็นค่าเริ่ม →
+  commit ถัดไป (เช่น `useSyncExternalStore` ของ `hydrated` ใน `src/lib/hooks/use-action-form.ts:90-94` ที่พลิกเป็น true หลัง hydrate) React ตั้ง `value` ของ DOM กลับเป็นค่าของ RHF
+  → ค่าที่พิมพ์ก่อน hydrate หาย และไม่เคยอยู่ใน RHF (submit ก่อนพิมพ์ใหม่ได้ error "ต้องกรอก") · ฟอร์มที่ใช้ `useActionForm` มี 13 ไฟล์ (login, สมัคร, affiliate auth,
+  ที่อยู่, โปรไฟล์, checkout addresses, โค้ดส่วนลด, คืนสินค้า, LINE complete ฯลฯ) — โครง controlled เดียวกันทุกตัว
 
 ### What Medusa already gives us (r67 — spec 01)
 | Need | Medusa provides | Use as-is / extend / custom |
 |---|---|---|
 | ตรวจ hooks deps | — (`eslint-config-next` + `react-hooks` ใน devDependencies ของ storefront) | ใช้ ESLint Node API ที่ test อื่นใช้แล้ว — ไม่เพิ่ม dependency |
 | ล้าง session ที่หมดอายุ | — (route `/api/session-expired` ของเรา CORE-102) | ใช้ตามเดิม |
+| ค่าที่พิมพ์ก่อน hydrate (CORE-N12) | — (Medusa ไม่เกี่ยว; React 19 คงค่า DOM ตอน hydrate แต่ RHF ไม่อ่าน; RHF ไม่มี option อ่านค่า DOM ของ `Controller`) | ขยาย hook เดิมของเรา `useActionForm` (ADR-043 D4) — ไม่เปลี่ยนเป็น `register` แบบ uncontrolled (ขัด ADR-043 D2 = `Controller` + `Field`) |
 
 ### Data model / Workflows / API routes
 none
@@ -4127,14 +4133,18 @@ none
      e2e `?page=1` ไม่ redirect ทั้ง orders และ vouchers และ "คง query อื่น" ด้วย e2e อย่างน้อยหนึ่งหน้า; (b) AC-494 (1) ตรวจด้วย ESLint Node API (ไม่ใช่ regex ของ source):
      `payment/index.tsx` ไม่มีข้อความ ruleId `react-hooks/exhaustive-deps` + self-check ว่ากฎนี้ทำงานกับไฟล์นั้นจริง (lint โค้ดที่เรียก `setError(null)` ด้วย `filePath` เดียวกันแล้วพบ ruleId)
 190. (CORE-N10) `sign-in-again-link` ที่ /cart ห่างจาก `product-error-message` ≥ 4px (เช่น `mt-1`/`mt-2` — builder เลือกให้ใกล้ checkout ที่มี 8px) — ความสูง ≥ 24px (กฎ 187a), href/ข้อความ/testid เดิม
-191. (CORE-N11 — Q-R67-1 = **ก**, owner 2026-12-23) กด `sign-in-again-link` ขณะ JWT ใช้ไม่ได้ ต้องไม่เห็นฟอร์ม login (`sign-in-button`) ก่อน URL มี `notice=session_expired`;
-     เริ่มด้วย e2e red บน develop — **ถ้าทำซ้ำไม่ได้** builder หยุดและรายงาน (ปิดโดยไม่มีโค้ดแบบกฎข้อ 184) · ทางแก้ทางเดียว: ลิงก์ทั้งสองจุด (/cart, checkout) ชี้ route ล้าง session ตรง
-     `sessionExpiredRoutePath(countryCode, <query ที่มี return_to ของหน้าปัจจุบัน>)` แบบ document navigation (`<a>` ไม่ผ่าน router/prefetch) — route ตรวจ 401 ซ้ำ (ลิงก์ที่ถูกส่งต่อไม่ทำให้ลูกค้าที่
-     token ใช้ได้หลุด — กฎ 164b) แล้วลบ cookie (`expireSession`) และ 303 ไปหน้า login + notice + `return_to` เดิมในการโหลดครั้งเดียว; token ใช้ได้ → `/account?return_to=…` ตามเดิม;
-     ตะกร้ายังอยู่: cookie cart ถูกล้างตาม PAY-37 แต่ login แล้วกู้ cart เดิมจาก `active_cart_id` (CORE-29) และกลับ `return_to`; ข้อความ/testid/ความสูง/ระยะของลิงก์เดิม (กฎ 187a, 190) ·
-     `return_to` ของหน้าปัจจุบันอ่านด้วย `usePathname` + `useSearchParams` ภายใน `Suspense` แบบ `AccountLink` (fallback = ลิงก์ไม่มี `return_to` — `sessionExpiredRoutePath(cc)`) ·
-     builder ทำ component ลิงก์ร่วมได้ (ผู้ใช้จริง 2 ที่: /cart และ checkout — CLAUDE.md ข้อ 3) วางที่ `src/modules/common/components/session-expired-link/index.tsx` (ข้าง `account-link/`) — ไม่แก้ `account-link`
-     (ผู้ใช้อื่นยังใช้) และไม่แก้ `src/components/ui/*`
+191. (CORE-N11 — **✕ ปิดโดยไม่มีโค้ด**, owner 2026-12-23 "ปิด N11 + task หน้า login") e2e red ทำซ้ำไม่ได้ (ผลวัดในหัวข้อสาเหตุ) → ปิดตามท่อนท้ายของกฎข้อ 184;
+     ลิงก์ `sign-in-again-link` คงเป็น `AccountLink` → `/<cc>/account?return_to=…` ตามกฎข้อ 185 (b)/(d) — ไม่เปลี่ยนเป็น `/api/session-expired`, ไม่มี component `session-expired-link`;
+     กฎข้อนี้ไม่มีผลบังคับ (เลขไม่นำไปใช้ซ้ำ) · ค่าที่พิมพ์หายที่พบระหว่างวัด → CORE-N12 (กฎข้อ 192)
+192. (CORE-N12 — owner 2026-12-23; ทางแก้ = **Q-R67-3 = ก**: ที่ `useActionForm` ที่เดียว ทุกฟอร์ม) ฟอร์มที่ใช้ `useActionForm`: ค่าที่ผู้ใช้พิมพ์ (หรือ browser autofill) ลงช่องข้อความ
+     ก่อน hydrate เสร็จ **ต้องไม่หาย** — หลัง hydrate ช่องยังแสดงค่านั้น และค่านั้นอยู่ใน state ของ RHF (validation/submit เห็นค่าเดียวกับที่ตาเห็น):
+     (a) `useActionForm` เป็นที่เดียวที่แก้: หลัง hydrate ครั้งแรก (layout effect ครั้งเดียว — ก่อน commit ที่ทำให้ React เขียน value ทับ) อ่าน `<form>` ผ่าน `ref` ที่ส่งใน `formProps`
+         แล้วสำหรับทุกช่องที่ลงทะเบียนกับ RHF ซึ่ง element ใน DOM (`form.elements.namedItem(name)`) เป็น `<input>` แบบข้อความ (ไม่ใช่ `hidden`/`checkbox`/`radio`/`file`) หรือ `<textarea>`
+         และ value ใน DOM ≠ ค่าใน RHF → `setValue(name, domValue, { shouldDirty: true })` (ไม่ validate ทันที — คง `mode: "onSubmit"`); ช่องที่ DOM = ค่าเริ่ม ไม่แตะ
+         (ค่าจาก `defaultValues`/state ของ no-JS เดิมคงอยู่ — CORE-4f, CORE-79)
+     (b) ผู้เรียกไม่ต้องแก้ (spread `formProps` อยู่แล้ว); ถ้าผู้เรียกรายใดมี `ref` บน `<form>` เอง builder รวม ref (ไม่ทิ้งของเดิม); ไม่แก้ `src/components/ui/*`, ไม่เปลี่ยน `Controller` เป็น `register`
+     (c) ไม่เปลี่ยนพฤติกรรมอื่นของ hook (กฎ 100 spec 09: `noValidate` หลัง hydrate, กันกดซ้ำ, progressive, error ใต้ช่อง) · ทาง no-JS ไม่เกี่ยว (ไม่มี hydrate)
+     — ถ้า e2e AC-511 (1) **ผ่านบน develop ตั้งแต่แรก** builder หยุดและรายงาน (แบบกฎข้อ 184)
 
 ### Acceptance criteria (r67 — spec 01)
 - AC-507 (CORE-N9, กฎข้อ 189a) (1) unit ใหม่ `src/core-n9-orders-page-redirect.test.ts` (render page ของจริงแบบ `core-120`; mock `listOrders`, `listGroupBuyMemberships`, `redirect`):
@@ -4146,35 +4156,58 @@ none
   พบ ruleId นั้น ≥ 1; timeout ของ test ระบุเองแบบ `line-n7` (ESLint โหลด config ช้า); ไม่มี regex ของ source เหลือ; test อื่นของไฟล์ผ่าน
 - AC-509 (CORE-N10, กฎข้อ 190) e2e ต่อใน `e2e/core-n4-sign-in-again-link.spec.ts` (ก) `/th/cart` ที่ 375 และ 1280: `top` ของ `sign-in-again-link` − `bottom` ของ `product-error-message` ≥ 4
   (**ล้มบน develop** — 0); ความสูง ≥ 24 (AC-493) และ href/ข้อความเดิม; (ข) checkout ระยะเดิม (≥ 8) ไม่เปลี่ยน
-- AC-510 (CORE-N11, กฎข้อ 191 — Q-R67-1 = ก) (0) unit ใน `src/core-n4-sign-in-again-link.test.tsx`: `sign-in-again-link` ทั้งสองจุดเป็น `<a>` ที่ `href` = `sessionExpiredRoutePath("th", …)`
-  มี `return_to` ของหน้าปัจจุบัน (`/th/cart`, `/th/checkout?step=payment`) (**ล้มบน develop** — href เป็น `/th/account?return_to=…`); (1) e2e ใหม่ `e2e/core-n11-sign-in-again-no-flash.spec.ts` (prod build, 375 และ 1280): /th/cart ได้ 401 แบบ CORE-N4
-  (`staleSession`) → ติดตั้ง `MutationObserver` ใน page (ผ่าน `addInitScript` ให้ติดทุก document) บันทึกเมื่อ DOM มี `[data-testid="sign-in-button"]` พร้อม `location.search` ณ ตอนนั้น →
-  กด `sign-in-again-link` → รอ URL มี `notice=session_expired` และ `return_to=%2Fth%2Fcart` → ทุกบันทึกมี `notice=session_expired` (ไม่มีบันทึกที่ไม่มี notice) (**ล้มบน develop** — ถ้าไม่ล้มดูกฎ 191);
-  เหมือนกันที่ checkout `step=payment`; login ต่อแล้วกลับ `/th/cart` ได้ตะกร้าเดิม; (2) AC-491 (2) ผ่านหลังเปลี่ยนค่าที่คาดของ href เป็น `sessionExpiredRoutePath("th", …)`
-  (`e2e/core-n4-sign-in-again-link.spec.ts` — assert href ที่ `:152`, `:184-187` และ comment ของ `signInAgain` `:126-129` ที่อธิบายการแวบ ปรับตามพฤติกรรมใหม่); AC-493 (ความสูง) และ AC-509 (ระยะ) ยังผ่าน
+- AC-510 — **ไม่ใช้** (CORE-N11 ปิดโดยไม่มีโค้ด — กฎข้อ 191, owner 2026-12-23); เลขนี้ไม่นำไปใช้ซ้ำ · ร่าง e2e `MutationObserver` ของ builder ผ่านบน develop 4/4 (ไม่ commit)
+- AC-511 (CORE-N12, กฎข้อ 192) e2e ใหม่ `e2e/core-n12-type-before-hydrate.spec.ts` (prod build, ไม่ login, 375 และ 1280) — ทำให้ "กรอกก่อน hydrate" เกิดทุกครั้ง: `page.route`
+  หน่วง response ของ JS chunk (`**/_next/static/chunks/**`) 3000 ms จนกว่า test ปล่อย (ไม่หน่วง document/CSS) → `goto("/th/account", { waitUntil: "domcontentloaded" })` →
+  `email-input`/`password-input` มองเห็น (HTML จาก server) และ**ยังไม่มี** fiber ของ React (self-check ว่ากรอกก่อน hydrate จริง) → `fill` อีเมลของลูกค้าที่สร้างผ่าน API + รหัส →
+  ปล่อย chunk → รอ `email-input` hydrate (fiber) แล้วรออีก 1 frame → (1) `inputValue()` ของทั้งสองช่อง = ค่าที่กรอก (**ล้มบน develop** — ได้ "";
+  ถ้าไม่ล้มดูกฎข้อ 192 ท่อนท้าย); (2) กด `sign-in-button` โดยไม่กรอกซ้ำ → login สำเร็จ (`account-nav` หรือ `mobile-account-nav`), ไม่มี `email-input-error`/`password-input-error`;
+  (3) เหมือนกันที่ฟอร์มสมัคร `/th/account?view=register` (`first-name-input`, `last-name-input`, `email-input`, `password-input`) → กด `register-button` แล้วสมัครสำเร็จ
+  (อีเมลใหม่ต่อ test); (4) ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม: `/th/account?view=register` กรอกแค่ `email-input` ก่อน hydrate → หลัง hydrate `first-name-input` = "" และ `email-input` = ค่าที่กรอก
+- AC-512 (CORE-N12, กฎข้อ 192a–c) (1) unit ต่อใน `src/lib/hooks/use-action-form.test.tsx` (component ทดสอบที่ใช้ hook ของจริง + `Controller` + `Input` ของจริง):
+  `renderToString` → ใส่ HTML ใน container → ตั้ง `value` ของ input ใน DOM (จำลองการพิมพ์ก่อน hydrate) → `hydrateRoot` → หลัง `act` ช่องยังมีค่านั้น และ `form.getValues(name)` = ค่านั้น
+  (**ล้มบน develop**); ช่องที่ DOM = ค่าเริ่ม → `getFieldState(name).isDirty` = false; `<input type="hidden">` ที่ไม่ได้ลงทะเบียนกับ RHF ไม่ถูกอ่าน; mutant ในเครื่อง:
+  ลบการคืนค่าจาก DOM → test ล้ม (บันทึกใน `docs/evidence/r67/CORE-N12-tests.txt`); (2) comment ของ `signInAgain` ใน `e2e/core-n4-sign-in-again-link.spec.ts` (บรรทัดแรกของ
+  ฟังก์ชัน — เดิมเขียนว่าหน้า login "แสดงฟอร์มแล้ว" ก่อนเปลี่ยนเป็น notice) แก้ให้ตรงผลวัด: ระหว่างทาง `/account?return_to=` เป็นหน้าบัญชีว่าง ไม่มีฟอร์ม; ที่ต้องรอ notice + hydrate ก่อนกรอก
+  เพราะเป็นหน้าปลายทาง (และค่าที่กรอกก่อน hydrate เคยหายจนแก้ใน CORE-N12) — test logic เดิม; (3) regression (หน้าที่ใช้ `useActionForm` + e2e ที่กรอกฟอร์มเหล่านี้):
+  unit `use-action-form.test.tsx` เดิม, `auth-field-errors.test.tsx`; e2e `sfui-26b-auth-field-errors`, `sfui-26n-form-post-no-js`, `sfui-29-password-min-length`, `core-79-login-link-mobile`,
+  `core-73-register-existing-email`, `core-n5-login-scroll-top`, `core-n3-register-scroll-top`, `core-n4-sign-in-again-link`, `sfui-26f-checkout-field-errors`, `sfui-20-address` ผ่าน
+  (grep `email-input`, `useActionForm` ผู้ใช้ทั้ง 13 ไฟล์ใน `e2e/` ตาม CLAUDE.md)
 
 ### Non-functional (r67 — spec 01)
 none
 
 ### Test plan (r67 — spec 01)
-unit Vitest: AC-507 (1), AC-508 · e2e prod build: AC-507 (2), AC-509, AC-510 (+ qa CORE-N10, CORE-N11) ·
-regression: grep `sign-in-again-link`, `orders-pagination`, `vouchers-pagination`, `notice=session_expired` ใน `e2e/` แล้วรันทุก spec ที่อ้าง (CLAUDE.md)
+unit Vitest: AC-507 (1), AC-508, AC-512 (1) · e2e prod build: AC-507 (2), AC-509, AC-511 (+ qa CORE-N10, CORE-N12) ·
+regression: grep `sign-in-again-link`, `orders-pagination`, `vouchers-pagination`, `email-input`, `password-input` ใน `e2e/` แล้วรันทุก spec ที่อ้าง (CLAUDE.md) — AC-512 (3)
 
 ### Tasks (r67 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | CORE-N9 | ☐ (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1`/คง query + AC-494 (1) ตรวจด้วย ESLint API (กฎข้อ 189) | ใหม่ `src/core-n9-orders-page-redirect.test.ts`, `e2e/core-108-pagination-chip.spec.ts`, `src/core-n4-sign-in-again-link.test.tsx` (describe eslint) | ~0 + ~120 test | AC-507, AC-508 | PR เอกสาร r67 | — |
 | CORE-N10 | ☐ `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px (กฎข้อ 190) | `src/modules/cart/components/item/index.tsx` (className บรรทัดเดียว `:211`), `e2e/core-n4-sign-in-again-link.spec.ts` | ~1 + ~30 test | AC-509 | PR เอกสาร r67 | ✓ (/cart 375/1280 + focus ด้วย Tab) |
-| CORE-N11 | ☐ (Q-R67-1 = ก) e2e red ก่อน; ทำซ้ำไม่ได้ = ปิด; ได้ → ลิงก์ทั้งสองจุดชี้ `/api/session-expired?…&return_to=` แบบ `<a>` (กฎข้อ 191) | ใหม่ `e2e/core-n11-sign-in-again-no-flash.spec.ts`, `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx`, unit `src/core-n4-sign-in-again-link.test.tsx` (href ใหม่), `e2e/core-n4-sign-in-again-link.spec.ts` (href ที่คาด `:152`, `:184-187` + comment `signInAgain` `:126-129`), (ถ้าทำ) ใหม่ `src/modules/common/components/session-expired-link/index.tsx` | ~20 + ~150 test | AC-510 | PR เอกสาร r67, CORE-N9 + CORE-N10 (ไฟล์ร่วม) | ✓ (/cart + checkout ที่ 375/1280 กดลิงก์ขณะ JWT เสีย) |
+| CORE-N11 | ✕ ปิดโดยไม่มีโค้ด (owner 2026-12-23) — e2e red ทำซ้ำไม่ได้: ฟอร์ม login ไม่แวบก่อน notice (4/4 ผ่านบน develop); ค่าหายเป็นเรื่องหน้า login → CORE-N12 (กฎข้อ 191) | — | — | ~~AC-510~~ | — | — |
+| CORE-N12 | ☐ ค่าที่พิมพ์ก่อน hydrate ไม่หาย — `useActionForm` คืนค่าจาก DOM หลัง hydrate ทุกฟอร์ม (กฎข้อ 192; Q-R67-3 = ก) + แก้ comment `signInAgain` | `src/lib/hooks/use-action-form.ts` (+ `use-action-form.test.tsx`), ใหม่ `e2e/core-n12-type-before-hydrate.spec.ts`, `e2e/core-n4-sign-in-again-link.spec.ts` (comment ของ `signInAgain` เท่านั้น) | ~25 LOC + ~200 test | AC-511, AC-512 | PR เอกสารนี้, CORE-N10 (ไฟล์ร่วม `core-n4-sign-in-again-link.spec.ts`) | ✓ (login + สมัคร ที่ 375/1280 กรอกก่อน hydrate — หน่วง JS) |
 
-CORE-N9 ∥ CORE-N10 (ไม่มีไฟล์ร่วม) ∥ task r67 ของ spec 06/07/09 · CORE-N11 แตะ `cart/components/item` และ `e2e/core-n4-sign-in-again-link.spec.ts` (ร่วมกับ CORE-N10)
-และ `core-n4-sign-in-again-link.test.tsx` (ร่วมกับ CORE-N9) → เริ่มหลังทั้งสอง merge · follow-up (ยังไม่มี task): `expectHydrated` มีสำเนาใน `core-n4-sign-in-again-link.spec.ts` และ `line-6c`
-(+ helper ใหม่ของ SFUI-N6 ถ้าสาเหตุ (ก)) → รวมเป็นตัวเดียวใน `e2e/support/` หลัง r67 (ไม่ทำใน r67 เพราะชนไฟล์ CORE-N10/N11) ·
-CORE-N10/N11 อยู่ใน closure `refund_email` (`modules/{cart,checkout}/*` — กฎ 33 spec 07) → CI รัน pay-19 · CORE-N9 ไม่อยู่ใน closure ·
+CORE-N9 ∥ CORE-N10 (ไม่มีไฟล์ร่วม) ∥ task r67 ของ spec 06/07/09 · CORE-N12 แตะ `e2e/core-n4-sign-in-again-link.spec.ts` (comment — ร่วมกับ CORE-N10) → เริ่มได้ทันที
+(e2e red + unit) แต่ push หลัง CORE-N10 merge แล้ว sync · CORE-N12 × CORE-N9: ไม่มีไฟล์ร่วม (CORE-N9 แตะ `core-n4-sign-in-again-link.test.tsx` ไม่ใช่ `.spec.ts`) ·
+CORE-N12 × SFUI-N4: ไม่มีไฟล์ร่วม (`components/button.tsx` vs `lib/hooks`) แต่ regression ทับกันที่ `sign-in-button`/`register-button` — ตัวที่ merge ทีหลัง sync แล้วรัน AC-512 (3) ซ้ำ ·
+follow-up (ยังไม่มี task): `expectHydrated` มีสำเนาใน `core-n4-sign-in-again-link.spec.ts` และ `line-6c`
+(+ helper ใหม่ของ SFUI-N6 ถ้าสาเหตุ (ก); CORE-N12 ใช้ helper ของ SFUI-N6 ถ้า merge แล้ว ไม่งั้นสำเนาในไฟล์ตัวเอง) → รวมเป็นตัวเดียวใน `e2e/support/` หลัง r67 ·
+CORE-N10/N12 อยู่ใน closure `refund_email` (`modules/{cart,checkout}/*`, `src/lib/*` — กฎ 33 spec 07) → CI รัน pay-19 · CORE-N9 ไม่อยู่ใน closure ·
 evidence `docs/evidence/r67/<TASK>/` (ผล test `docs/evidence/r67/<TASK>-tests.txt`)
 
 ### Open questions (r67 — spec 01)
-- ~~**Q-R67-1**~~ = **ก** (owner 2026-12-23): ลิงก์ทั้งสองจุดชี้ `/api/session-expired?…&return_to=` ลบ cookie ก่อนถึงหน้า login ในการโหลดครั้งเดียว (ตะกร้ายังอยู่) → CORE-N11 ปลดพัก (กฎข้อ 191, AC-510) ·
+- ~~**Q-R67-3**~~ = **ก** (owner 2026-12-23) → กฎข้อ 192 (แก้ที่ `useActionForm` ที่เดียว ทุกฟอร์ม 13 ไฟล์ + autofill; regression AC-512 (3)) · คำถามเดิม (CORE-N12) — แก้ค่าที่พิมพ์ก่อน hydrate หายที่ไหน:
+  (ก) **[แนะนำ]** ใน `useActionForm` ที่เดียว — ทุกฟอร์มที่ใช้ hook (13 ไฟล์: login, สมัคร, affiliate, ที่อยู่, โปรไฟล์, checkout, โค้ดส่วนลด, คืนสินค้า, LINE) ได้ผลพร้อมกัน
+  รวม autofill ก่อน hydrate; ผู้เรียกไม่ต้องแก้; แลกกับ regression กว้าง (AC-512 (3) รัน e2e ของทุกฟอร์ม) ·
+  (ข) opt-in เฉพาะ login + สมัคร (option ใหม่ของ hook เช่น `keepPreHydrationValues: true` ส่งจากสองไฟล์) — regression แคบ แต่ฟอร์มอื่นยังทำค่าหายแบบเดียวกัน
+  (ที่อยู่/checkout ที่ลูกค้ากรอกยาว) และต้องจำเปิดทีละฟอร์ม ·
+  ไม่เสนอ: เปลี่ยนช่องเป็น uncontrolled (`register`) — ขัด ADR-043 D2 (`Controller` + `Field`) และ `register` เขียน `defaultValues` ทับ DOM ตอนผูก ref อยู่ดี;
+  ปิดช่อง/ปุ่มจน hydrate — ผู้ใช้ไม่มี JS ส่งไม่ได้ (เหตุผลเดียวกับข้อ "ไม่เสนอ" ของ ADR-043 ภาคผนวก ข)
+- ~~**Q-R67-1**~~ = **ก** (owner 2026-12-23) → **ยกเลิกหลังพิสูจน์** (owner 2026-12-23 เลือก "ปิด N11 + task หน้า login"): e2e ของ builder ทำซ้ำการแวบไม่ได้ (ผลวัดในหัวข้อสาเหตุ)
+  → ลิงก์คง `AccountLink` → `/<cc>/account?return_to=` ไม่เปลี่ยนเป็น `/api/session-expired`; CORE-N11 ✕ (กฎข้อ 191, AC-510 ไม่ใช้); ค่าที่พิมพ์หาย → CORE-N12 ·
+  คำตอบ ก เดิม: ลิงก์ทั้งสองจุดชี้ `/api/session-expired?…&return_to=` ลบ cookie ก่อนถึงหน้า login ในการโหลดครั้งเดียว ·
   คำถามเดิม — ลิงก์ "เข้าสู่ระบบ" หลัง 401 ทำให้ฟอร์ม login แวบก่อน reload (ยังต้องพิสูจน์ด้วย e2e red ก่อนแก้): (ก) **[แนะนำ]** ลิงก์ทั้งสองจุด
   (/cart, checkout) ชี้ route ล้าง session (`/api/session-expired?country_code=…&return_to=…`) แบบ `<a>` (document navigation) — ไปหน้า login + notice ในการโหลดครั้งเดียว ไม่ผ่าน
   render ของหน้า login ระหว่างทาง; route ตรวจ 401 ซ้ำอยู่แล้วจึงไม่ทำให้ลูกค้าที่ token ใช้ได้หลุด; เปลี่ยนแค่ href ของ 2 ลิงก์ · (ข) server action ที่ได้ 401 ล้าง JWT เลย (`expireSession`)

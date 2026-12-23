@@ -1923,8 +1923,8 @@ evidence `docs/evidence/r66/SFUI-N3-tests.txt`
 none
 
 ## Follow-up r67 — `aria-busy` ปุ่มกำลังโหลด, e2e flaky 2 ไฟล์, hygiene ของ guard SFUI-N3, focus ring (2026-12-23 — owner "เปิด r67 ทำทั้งหมด")
-Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `e5e553b9` · ต่อจากกฎ 117 · AC-499–504 (AC-504 ไม่ใช้ — Q-R67-2 = ก) (AC-505 = spec 07, AC-506 = spec 06, AC-507–510 = spec 01;
-AC-520 ขึ้นไปสงวนให้ฝั่ง feature — r67 ฝั่ง feature ใช้ AC-530–531)
+Status: accepted (owner 2026-12-23 — ผ่าน session หลัก) · ตรวจบน develop `e5e553b9` · ต่อจากกฎ 117 · AC-499–504 (AC-504 ไม่ใช้ — Q-R67-2 = ก) (AC-505 = spec 07, AC-506 = spec 06, AC-507–509 + AC-511–512 = spec 01
+(AC-510 ไม่ใช้); AC-520 ขึ้นไปสงวนให้ฝั่ง feature — r67 ฝั่ง feature ใช้ AC-530–531) · **เพิ่ม 2026-12-23 (owner — review #1014)**: SFUI-N9 กฎ 123, AC-513–514 (ตรวจบน develop `f22a97bb`)
 ที่มา: **owner ตัดสิน 2026-12-23**: ปุ่มที่กำลังโหลด (spinner + disabled) ใส่ `aria-busy="true"` ทุกปุ่มผ่าน wrapper ปุ่มกลางที่เดียว (คำถามค้างจาก review #984 —
 หัวข้อ r65/r66 ที่เขียนว่า "owner ยังไม่ตัดสิน" → กฎ 118) · flaky CI ของ r66 (`sfui-mobile-390.spec.ts:52`, `sfui-25a-manual-findings.spec.ts:57` — ROADMAP "ปิด r66") ·
 review #995 (helper ซ้ำ + comment `cookies.ts`) · qa #999 (focus ring จาง — ข้อสังเกต ไม่ใช่ defect)
@@ -1951,12 +1951,21 @@ Out of scope: `aria-busy` ของ element ที่ไม่ใช่ปุ่
   ไป order/รายการคำสั่งซื้อ (`checkout/page.tsx:28-35` — PAY-12) ไม่ใช่ 404
 - SFUI-N8: `src/styles/globals.css:109` `outline-ring/50` (base ของ shadcn) → ลิงก์ข้อความ (`<a>`) ตอน `:focus-visible` ได้ outline สี `--ring` (`brand-400` — `:200`) โปร่ง 50% (qa #999 "มองเห็นได้แต่จาง");
   ปุ่มของ shadcn มี `focus-visible:ring-[3px]` ของตัวเองอยู่แล้ว (กฎ 83/ตาราง SFUI-23)
+- SFUI-N9 (review #1014 — กด Enter แล้วหน้าค้างหลายวินาทีไม่มี feedback; ตรวจบน `f22a97bb`): `src/app/[countryCode]/(main)/search/page.tsx:33-56` รอ `getRegion` → `searchProductIds` →
+  `listProducts` → `getCardFlashPrices` ทีละตัว (`getRegion` กับ `searchProductIds` ไม่ขึ้นต่อกัน); ไม่มี `loading.tsx`/Suspense · ทางเข้าหน้า 2 ทาง ไม่มีสถานะระหว่างรอทั้งคู่:
+  (1) ฟอร์มหน้า /search `modules/search/components/search-form/index.tsx` = `<form method="get">` (document navigation — หน้าเดิมค้างจน server ตอบ);
+  (2) drawer `modules/layout/components/search/index.tsx:65-71` `router.push` แล้ว `onNavigate()` ปิด drawer ทันที → เห็นหน้าเดิมจนหน้าใหม่ render เสร็จ (เกี่ยวกับสาเหตุ (ข) ของ SFUI-N6)
+  · **ข้อขัดของ `loading.tsx`** (owner ให้ตรวจ): ในโปรเจกต์นี้ `loading.tsx` เคยทำ (i) `notFound()` ใน Suspense ตอบ 200 แทน 404 (CORE-23 —
+  `docs/evidence/core/CORE-23-tests.txt:9-10`; spec 01 กฎข้อ 51) และ (ii) ปิด JS แล้วค้างที่ skeleton เพราะเนื้อหาที่ stream ต้องใช้ script สลับเข้า (CORE-6 D-1, CORE-14b, PAY-33 O1;
+  spec 01 กฎข้อ 26, 57) — หน้า /search ตั้งใจให้ใช้ได้แบบไม่มี JS (`search-form` "Plain GET form so search works without JavaScript", กฎ 109d, AC-60 (2) `sfui-19c-search-pagination.spec.ts:83-91`)
+  และเรียก `notFound()` เมื่อไม่มี region → ครอบทั้งหน้าด้วย `loading.tsx` ขัดสองเรื่องนี้ (Q-R67-4 = ก: ไม่ใช้ `loading.tsx`)
 
 ### What Medusa already gives us (r67 — spec 09)
 | Need | Medusa provides | Use as-is / extend / custom |
 |---|---|---|
 | สถานะกำลังโหลดของปุ่ม | — (`Button`/`Spinner` ของ shadcn ไม่มี prop loading/`aria-busy`) | ขยาย wrapper เดิมของเรา `src/components/button.tsx` (กฎ 3) — ไม่แก้ `ui/*` |
 | focus ring | `outline-ring/50` ของ base shadcn | ใช้ตามเดิม (Q-R67-2 = ก คงเดิม — owner 2026-12-23) |
+| feedback ระหว่างไปหน้าค้นหา (SFUI-N9) | — (Medusa ไม่เกี่ยว) · Next.js: `Form` ของ `next/form` (action string = GET + client navigation + progressive) และ `useFormStatus` ของ React สำหรับสถานะ pending (ตัวอย่างค้นหาใน docs ของ `next/form`); `useTransition` + `router.push` | ใช้ของ Next/React ตามเดิม (Q-R67-4 = ก — ไม่ใช้ `loading.tsx`); ปุ่มใช้ wrapper `@/components/button` (`isLoading`/`busy` — กฎ 118) ไม่สร้างปุ่ม/spinner ใหม่ |
 
 ### Data model / Workflows / API routes
 none
@@ -1987,6 +1996,18 @@ none
      ค่า `sameSite: "lax"` เดิม
 122. (SFUI-N8 — ✕ ไม่ทำ: Q-R67-2 = **ก คงเดิม**, owner 2026-12-23) focus ring ของลิงก์ข้อความคงค่าเริ่มของ shadcn (`outline-ring/50` ใน `globals.css:109`) — ไม่มี task;
      ระยะห่างลิงก์ `sign-in-again-link` ที่ /cart ยังทำใน CORE-N10 (spec 01 กฎข้อ 190)
+123. (SFUI-N9 — owner 2026-12-23 จาก review #1014; ท่อน (b) = **Q-R67-4 = ก**, owner 2026-12-23) หน้า `/<cc>/search?q=`:
+     (a) server: `getRegion(countryCode)` และ `searchProductIds(query, …)` เริ่มพร้อมกัน (ไม่รอกัน); `listProducts` หลังได้ `ids` (ไม่เรียกเมื่อ ids ว่าง — เดิม); `getCardFlashPrices`
+         หลังได้สินค้า + region; ไม่มี region → `notFound()` ตอบ **404** (ไม่ใช่ soft 404); ผล/ลำดับ/ข้อความ/testid ของหน้าเดิม
+     (b) feedback ทันทีหลังสั่งค้นหา **โดยไม่ครอบเนื้อหาหน้าด้วย `loading.tsx`/Suspense** (คง HTML เต็มของทาง no-JS และ status 404 — สาเหตุ "ข้อขัดของ `loading.tsx`"):
+         (b1) ฟอร์มหน้า /search ใช้ `Form` ของ `next/form` (`action` = `/<cc>/search` แบบ string) แทน `<form method="get">` — มี JS = client navigation, ไม่มี JS = GET เดิม
+              (`role="search"`, `toolname`/`tooldescription`, `search-query-input`, `search-submit` เดิม); ปุ่ม `search-submit` เป็น client component ที่อ่าน `useFormStatus().pending`
+              → ส่ง `isLoading` ให้ wrapper `@/components/button` (spinner + disabled + `aria-busy="true"` ตามกฎ 118) จน navigation เสร็จ
+         (b2) drawer: `router.push` อยู่ใน `startTransition` ของ `useTransition`; ระหว่าง pending แสดง `Spinner` (`role="status"` — กฎ 115b) testid `search-drawer-pending` ข้างช่อง
+              (แทนไอคอนค้นหา) และ drawer **ยังเปิด**; navigation เสร็จ (pending → false หลัง push) → ปิด drawer (`onNavigate`) — ผลของกฎ 89 (ไปหน้าค้นหาแล้วปิด drawer) คงเดิม
+              เปลี่ยนแค่จังหวะปิด; Enter ซ้ำระหว่าง pending ไม่ push ซ้ำ; คำว่างไม่ไปไหน (เดิม)
+     (c) guard ของกฎ 109d (`e2e/sfui-26n-form-method.unit.spec.ts`) และกฎ 26/65d (`e2e/sfui-13-form-guard.unit.spec.ts`) ยอมรับ `Form` ของ `next/form` ใน `search-form` เท่านั้น
+         (allow-list path ตรงตัว + self-check fixture) — ไม่เปิดให้ไฟล์อื่น
 
 ### Acceptance criteria (r67 — spec 09)
 - AC-499 (SFUI-N4, กฎ 118a) unit Vitest `src/components/button.test.tsx` (render wrapper ของจริง): `isLoading` → ปุ่ม `aria-busy="true"` + `disabled` (**ล้มบน develop**);
@@ -2012,13 +2033,26 @@ none
   `src/user-messages-thai.test.ts` และ `src/lib/data/cookies.ts` และ self-check เดิมผ่าน; `src/lib/data/cookies.ts` ไม่มีคำว่า `404` ใน comment ของ `sameSite` (static เพิ่มในไฟล์เดียวกัน); unit ที่ใช้
   `sfui-source.ts` (`sfui-baseline.unit.spec.ts`, `sfui-legacy*.unit.spec.ts`) ผ่าน
 - AC-504 — **ไม่ใช้** (SFUI-N8 ไม่ทำ: Q-R67-2 = ก คงเดิม, owner 2026-12-23); เลขนี้ไม่นำไปใช้ซ้ำ
+- AC-513 (SFUI-N9, กฎ 123a) unit Vitest ใหม่ `src/sfui-n9-search-page-parallel.test.ts` (render `SearchPage` ของจริงแบบ `core-120`; mock `getRegion`, `searchProductIds`, `listProducts`,
+  `getCardFlashPrices`, `notFound`): `getRegion` เป็น promise ที่ยังไม่ resolve → `searchProductIds` ถูกเรียกแล้ว (**ล้มบน develop** — เรียกหลัง region); region = null → `notFound` ถูกเรียก;
+  `?q=` ว่าง → ไม่เรียก `searchProductIds`/`listProducts`; ids ว่าง → ไม่เรียก `listProducts`; ผลเรียงตามลำดับ ids เดิม
+- AC-514 (SFUI-N9, กฎ 123b–c — Q-R67-4 = ก) e2e ใหม่ `e2e/sfui-n9-search-pending.spec.ts` (prod build, 375 และ 1280):
+  `page.route` หน่วง request ไป `/th/search?…q=` (ทั้ง RSC `_rsc` และ document) 3000 ms แล้วส่งต่อ (`route.continue()`):
+  (1) `/th/search` (รอ `search-query-input` hydrate) กรอกคำที่มีผล (seed: `shirt`) กด Enter → ภายใน 500 ms `search-submit` มี `aria-busy="true"` และ disabled (**ล้มบน develop**) →
+  URL มี `q=shirt` + `search-results` มีสินค้า → `search-submit` ไม่มี `aria-busy`; (2) drawer: รอ `nav-search-button` hydrate → คลิก → พิมพ์ใน `search-input` + Enter → ภายใน 500 ms
+  `search-drawer-pending` มองเห็นและ `search-input` ยังอยู่ (**ล้มบน develop** — drawer ปิดทันที) → URL `/th/search?q=` → drawer ปิด (`search-input` count 0);
+  (3) no-JS (`javaScriptEnabled: false`): AC-60 (2) เดิมผ่าน + หน้า `/th/search?q=shirt` มี `search-results` ที่มีสินค้า ≥ 1 และไม่มี `products-list-loader` (HTML เต็ม ไม่ใช่ skeleton);
+  (4) static: ไม่มีไฟล์ `src/app/[countryCode]/(main)/search/loading.tsx` และ `search/page.tsx` ไม่ import `Suspense`; guard 109d/26 ผ่านพร้อม fixture ใหม่ (กฎ 123c);
+  (5) regression: grep `search-input`, `search-query-input`, `search-submit`, `nav-search-button` ใน `e2e/` แล้วรันทุก spec ที่อ้าง (อย่างน้อย `sfui-25a-manual-findings` AC-79,
+  `core-15b-search-drawer-error`, `core-70-unified-search`, `core-75-thai-substring-search`, `sfui-19c-search-pagination`, `sfui-5b-catalog`, `thai-ui-pages`)
 
 ### Non-functional (r67 — spec 09)
-none (SFUI-N4 ไม่เพิ่ม render/request)
+SFUI-N4 ไม่เพิ่ม render/request · SFUI-N9: เวลารอของหน้า /search ลดลงเท่าเวลาของ `getRegion` (ขนานกับการค้น) — ไม่เพิ่ม request; ไม่มี cache/infra ใหม่
 
 ### Test plan (r67 — spec 09)
 unit Vitest: AC-499, AC-500 (1) · static (`test:e2e:unit`): AC-500 (2), AC-501 (2), AC-503 · e2e prod build + qa: AC-500 (3) · e2e ซ้ำ (`--repeat-each`): AC-501 (1), AC-502 ·
-regression SFUI-N4: grep `aria-busy`, `isLoading=`, `cart-item-remove`, `product-delete-button`, `address-delete-button`, `sign-in-button` ใน `e2e/` แล้วรันทุก spec ที่อ้าง (CLAUDE.md)
+regression SFUI-N4: grep `aria-busy`, `isLoading=`, `cart-item-remove`, `product-delete-button`, `address-delete-button`, `sign-in-button` ใน `e2e/` แล้วรันทุก spec ที่อ้าง (CLAUDE.md) ·
+SFUI-N9: unit AC-513 · static + e2e prod build + qa AC-514 (regression ตาม AC-514 (5))
 
 ### Tasks (r67 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
@@ -2028,15 +2062,30 @@ regression SFUI-N4: grep `aria-busy`, `isLoading=`, `cart-item-remove`, `product
 | SFUI-N6 | ☐ (test-only) หาสาเหตุ flaky AC-79 จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ (กฎ 120) | `e2e/sfui-25a-manual-findings.spec.ts` (+ ถ้าสาเหตุ (ก): ใหม่ `e2e/support/hydration.ts` และจุดคลิก `nav-search-button` ใน `e2e/{core-15b-search-drawer-error,core-19a-nav-cart-search,core-70-unified-search,core-75-thai-substring-search,sfui-3b-sheet,sfui-21-forms}.spec.ts`) | ~10–40 test | AC-502 | PR เอกสาร r67 | — |
 | SFUI-N7 | ☐ guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 (กฎ 121) | `e2e/sfui-n2-dead-code.unit.spec.ts`, `e2e/support/sfui-source.ts` (export ตัวรวม), `src/lib/data/cookies.ts` (comment) | ~5 + ~20 test | AC-503 | PR เอกสาร r67 | — |
 | SFUI-N8 | ✕ ไม่ทำ — Q-R67-2 = ก คงเดิม (owner 2026-12-23; กฎ 122) | — | — | ~~AC-504~~ | — | — |
+| SFUI-N9 | ☐ หน้า /search: ขนาน `getRegion` ∥ ค้น + feedback ทันทีหลัง Enter ด้วย `next/form` + `useFormStatus` และ drawer `useTransition` ไม่ใช้ `loading.tsx` (กฎ 123; Q-R67-4 = ก) | `src/app/[countryCode]/(main)/search/page.tsx`, `src/modules/search/components/search-form/index.tsx` (+ ใหม่ ปุ่ม client เช่น `search-form/search-submit-button.tsx`), `src/modules/layout/components/search/index.tsx`, ใหม่ `src/sfui-n9-search-page-parallel.test.ts`, ใหม่ `e2e/sfui-n9-search-pending.spec.ts`, `e2e/sfui-26n-form-method.unit.spec.ts`, `e2e/sfui-13-form-guard.unit.spec.ts` (ถ้า guard ต้องรับ `Form`) | ~40 LOC + ~200 test | AC-513, AC-514 | PR เอกสารนี้, SFUI-N4 (`busy`/`aria-busy` ของ wrapper), SFUI-N6 (AC-79 drawer → /search) | ✓ (/search + drawer ที่ 375/1280 ภายใต้ request หน่วง + ปิด JS) |
 
 ∥ ทั้งสี่ตัว SFUI-N4..N7 (ไม่มีไฟล์ร่วม; SFUI-N8 ไม่ทำ) และ ∥ task r67 ของ spec 01/06/07 · SFUI-N6 ถ้าแตะ `sfui-21-forms.spec.ts`/`core-19a` — ไม่มี task r67 อื่นแตะ ·
-SFUI-N4 แตะ `edit-address-modal.tsx`/`delete-button` — ไม่มี task r67 อื่นแตะ · SFUI-N4 และ SFUI-N7 อยู่ใน closure `refund_email` (`src/components/*`, `modules/common/*`, `src/lib/*` — กฎ 33 spec 07)
+SFUI-N4 แตะ `edit-address-modal.tsx`/`delete-button` — ไม่มี task r67 อื่นแตะ ·
+**SFUI-N9** ไม่ชนไฟล์กับ SFUI-N4 แต่ใช้ `busy`/`aria-busy` ของ wrapper (กฎ 118) และเปลี่ยนจังหวะปิด drawer ที่ AC-79 (`sfui-25a`, SFUI-N6) รอ → push หลัง SFUI-N4 + SFUI-N6 merge
+(เริ่มงานในเครื่องได้ทันที) · SFUI-N9 × SFUI-N6: ถ้า SFUI-N6 แตะ `sfui-21-forms`/`core-19a`/`core-15b`/`core-70`/`core-75` (helper hydrate) ตัวที่ merge ทีหลัง sync แล้วรัน AC-514 (5) ซ้ำ ·
+SFUI-N9 ไม่อยู่ใน closure `refund_email` (แตะ `app/(main)/search`, `modules/{search,layout}`, test/e2e ใหม่ — ไม่ใช่ pattern ใน `tools/ci/classify-changes.sh`; ถ้าแตะ `src/lib/*`
+หรือ `src/components/*` เพิ่ม จะเข้า closure) ·
+follow-up (ยังไม่มี task — owner 2026-12-23 บันทึกไว้): (qa #1015 D1) `modules/account/components/address-card/edit-address-modal.tsx:171-175` `removeAddress`
+ไม่มี `try/finally` → `deleteCustomerAddress` throw แล้ว `removing` ค้าง true: ปุ่ม `address-delete-button` ค้าง spinner + `aria-busy` (+ `disabled` หลัง SFUI-N4) และไม่มีข้อความ error
+ต้อง reload (มีก่อน SFUI-N4) → แก้ด้วย `finally` + แสดง error ใต้ปุ่มแบบปุ่มลบอื่น (`DeleteButton` — กฎ 115) + e2e route ให้ action ล้ม ·
+SFUI-N4 และ SFUI-N7 อยู่ใน closure `refund_email` (`src/components/*`, `modules/common/*`, `src/lib/*` — กฎ 33 spec 07)
 → CI รัน pay-19 ·
 **SFUI-N4 × feature**: บน `feature/xendit-payout` ปุ่มสมัคร affiliate ระหว่างอัปโหลดเอกสาร (`SubmitButton` + `UploadingLabel` — `register-upload.tsx:65-72`) disabled + spinner แต่ไม่ผ่าน
 `isLoading` → ไม่มี `aria-busy` → task ฝั่ง feature **XP-N40** (spec 12) หลัง PR sync develop → feature ที่มี SFUI-N4; static AC-500 (2) **ไม่แดงบน PR sync** (spinner ของ `UploadingLabel`
 อยู่ใน fragment ของไฟล์ตัวเอง ไม่อยู่ใต้ปุ่มใน JSX — grep บน `b51985a2`) · evidence `docs/evidence/r67/<TASK>/` (ผล test `docs/evidence/r67/<TASK>-tests.txt`)
 
 ### Open questions (r67 — spec 09)
+- ~~**Q-R67-4**~~ = **ก** (owner 2026-12-23) → กฎ 123b, AC-514 · คำถามเดิม (SFUI-N9) — feedback หลังกด Enter ค้นหา: owner สั่ง "เพิ่ม `loading.tsx`/Suspense" และให้ตรวจข้อขัด → **พบข้อขัด** (หัวข้อสาเหตุ SFUI-N9):
+  (ก) **[แนะนำ]** ไม่ใช้ `loading.tsx` — สถานะ pending ฝั่ง client ตรงที่ผู้ใช้กด: หน้า /search ใช้ `Form` ของ `next/form` + ปุ่มอ่าน `useFormStatus` (spinner + `aria-busy` ผ่าน wrapper),
+  drawer ใช้ `useTransition` แสดง spinner และปิดเมื่อหน้าใหม่พร้อม — ไม่มี JS ได้ HTML เต็มเหมือนเดิม, 404 คงเดิม; แลกกับ: ระหว่างรอยังเห็นหน้าเดิม (ไม่ใช่ skeleton ของหน้าใหม่) และ drawer ปิดช้าลง ·
+  (ข) `search/loading.tsx` (skeleton grid ของ starter) ตามที่ review แนะนำ — เปลี่ยนเป็น skeleton ของหน้าใหม่ทันทีเมื่อมี JS; แต่ปิด JS แล้วค้าง skeleton (ผลค้นหาไม่ขึ้น — ขัดเจตนา GET form
+  ที่ใช้ได้ไม่มี JS) และ region ไม่มีได้ 200 แทน 404 (บทเรียน CORE-23); drawer ต้องเปลี่ยนเป็น `Link`/prefetch ด้วยถึงจะเห็น skeleton ทันที ·
+  (ค) Suspense เฉพาะส่วนผลค้นหา (หัวข้อ + ฟอร์มนอก Suspense, เช็ก region ก่อน → 404 คงเดิม) — มี JS เห็นหัวข้อ + skeleton ของผลทันที; ปิด JS เห็นฟอร์มแต่ผลค้าง skeleton
 - ~~**Q-R67-2**~~ = **ก คงเดิม** (owner 2026-12-23) → SFUI-N8 ไม่ทำ, AC-504 ไม่ใช้ · คำถามเดิม — focus ring ของลิงก์ข้อความทั้งเว็บ: ตอนนี้ลิงก์ `<a>` ตอน focus ด้วยคีย์บอร์ดได้ outline สี brand โปร่ง 50% จาก base ของ shadcn (`globals.css:109`)
   qa #999 "มองเห็นได้แต่จาง" — (ก) คงเดิม (ค่าเริ่มของ shadcn; ไม่มี task) · (ข) **[แนะนำ]** เฉพาะลิงก์ `<a>`: outline ทึบ 2px สี `--ring` + offset 2px ใน `@layer base`
   (ปุ่ม/ช่องกรอกคง ring ของ shadcn) — ชัดขึ้นทั้งเว็บ แก้ที่เดียว ไม่แตะ `ui/*` แต่หน้าตาตอน Tab เปลี่ยนทุกหน้า (qa ทุกหน้าหลัก) · (ค) เปลี่ยน `outline-ring/50` เป็นทึบทั้งหมด
