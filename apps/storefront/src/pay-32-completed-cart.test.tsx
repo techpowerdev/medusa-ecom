@@ -267,6 +267,9 @@ describe("หน้า /cart เมื่อ cart ของ cookie complete แ�
   const flashChecks = vi.fn()
   const staleSession = vi.fn()
   let Cart: (typeof import("./app/[countryCode]/(main)/cart/page"))["default"]
+  // PAY-N5 (spec 06 กฎข้อ 43): มี `region` + `items` — CartTemplate render Summary (ปุ่มชำระเงิน) เฉพาะเมื่อ `cart.region` มีค่า
+  // ถ้าไม่มี region ปุ่มก็ไม่ render อยู่แล้ว assert "ไม่มีปุ่มชำระเงิน" จะผ่านเสมอ
+  const COMPLETED_CART = { ...COMPLETED, region: { id: "reg_th", currency_code: "thb" }, items: [{ id: "i", quantity: 1 }] }
 
   beforeAll(async () => {
     vi.resetModules()
@@ -288,6 +291,8 @@ describe("หน้า /cart เมื่อ cart ของ cookie complete แ�
     vi.doMock("@modules/cart/templates/summary", () => ({
       default: () => createElement("i", { "data-testid": "checkout-button" }),
     }))
+    // PAY-N5 (spec 06 กฎข้อ 43): FlashCodeNotice เป็น async server component — `renderToStaticMarkup` render ไม่ได้ (suspend)
+    vi.doMock("@modules/cart/components/flash-code-notice", () => ({ default: () => null }))
     Cart = (await import("./app/[countryCode]/(main)/cart/page")).default
   })
 
@@ -308,7 +313,7 @@ describe("หน้า /cart เมื่อ cart ของ cookie complete แ�
   })
 
   it("render แบบไม่มี cart + notice + ฟอร์มปุ่มคำสั่งซื้อ (PAY-33); ไม่มีปุ่มชำระเงิน ไม่ขอข้อมูล flash", async () => {
-    const html = await open({ ...COMPLETED, items: [{ id: "i", quantity: 1 }] })
+    const html = await open(COMPLETED_CART)
     expect(retrieveCartMock).toHaveBeenCalledWith(undefined, undefined, expect.objectContaining({ fresh: true, includeCompleted: true }))
     expect(html).toContain('data-testid="cart-completed-notice"')
     expect(html).toContain("ตะกร้าก่อนหน้าสั่งซื้อเรียบร้อยแล้ว ตรวจสอบได้ที่คำสั่งซื้อของคุณ")
@@ -322,6 +327,14 @@ describe("หน้า /cart เมื่อ cart ของ cookie complete แ�
     expect(html).not.toContain('data-testid="checkout-button"')
     expect(flashChecks).not.toHaveBeenCalled()
     expect(staleSession).not.toHaveBeenCalled()
+  })
+
+  // PAY-N5 (spec 06 กฎข้อ 43, AC-542): self-check — fixture เดียวกันที่ยังไม่ complete ต้องถึงจุด render ปุ่มชำระเงินจริง
+  // (ไม่งั้น assert "ไม่มีปุ่มชำระเงิน" ของเคสข้างบนผ่านเสมอ)
+  it("self-check: fixture เดียวกันแต่ cart ยังไม่ complete → มีปุ่มชำระเงิน ไม่มี notice", async () => {
+    const html = await open({ ...COMPLETED_CART, completed_at: null })
+    expect(html).toContain('data-testid="checkout-button"')
+    expect(html).not.toContain("cart-completed-notice")
   })
 
   it("ไม่มี cart (ไม่ใช่ cart ที่จบแล้ว) → ไม่มี notice", async () => {
