@@ -236,7 +236,7 @@ Depends ทุกตัว = PR เอกสาร r68 · branch `feat/<TASK>-<s
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
-| PAY-N5 | 06 | (test-only) fixture /cart ที่ complete แล้วมี `region` + self-check มีปุ่มเมื่อ cart ปกติ | `src/pay-32-completed-cart.test.tsx` | AC-542 | — | ☐ |
+| PAY-N5 | 06 | (test-only) fixture /cart ที่ complete แล้วมี `region` + self-check มีปุ่มเมื่อ cart ปกติ | `src/pay-32-completed-cart.test.tsx` | AC-542 | — | ☑ |
 | CORE-N13 | 01 | (test-only) ที่อยู่ของ `cartReadyForPayment` ผ่าน `addressSchema` + option legacy ให้ AC-51 | `e2e/support/medusa.ts`, `sfui-18-thai-address` | AC-543 | — | ☐ |
 | CORE-N14 | 01 | (test-only) ตัวรอ hydrate ตัวเดียว `e2e/support/hydration.ts` แทน 4 สำเนา + guard | `support/hydration.ts`, `core-n4`, `core-n12`, `sfui-n9`, `line-6c` | AC-544 | — | ☐ |
 | SFUI-N10 | 09 | ลบที่อยู่ล้ม → ปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (เดิมกลืน error เงียบ) | `lib/data/customer.ts`, `edit-address-modal.tsx` | AC-540–541 | ✓ | ☐ |

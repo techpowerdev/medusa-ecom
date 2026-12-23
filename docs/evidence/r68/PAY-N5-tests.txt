@@ -1,0 +1,66 @@
+# PAY-N5 (spec 06 กฎข้อ 43, AC-542) — test-only
+# base origin/develop b531f1a1 · โค้ดแอปไม่เปลี่ยน (แตะเฉพาะ apps/storefront/src/pay-32-completed-cart.test.tsx)
+
+## AC-542 (3) red — self-check ใช้ fixture เดิม (`COMPLETED` ไม่มี `region` + `completed_at: null`) → ไม่มี checkout-button
+# ยืนยันว่า assert "ไม่มีปุ่มชำระเงิน" ของเคส completed เดิมผ่านเสมอ (ไม่มี region ปุ่มไม่ render อยู่แล้ว)
+# $ cd apps/storefront && npx vitest run src/pay-32-completed-cart.test.tsx
+RUN  v5.0.5 apps/storefront
+
+ ❯ src/pay-32-completed-cart.test.tsx (19 tests | 1 failed) 203ms
+   ❯ หน้า /cart เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34c) (3)
+     × self-check: fixture เดียวกันแต่ cart ยังไม่ complete → มีปุ่มชำระเงิน ไม่มี notice 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/pay-32-completed-cart.test.tsx > หน้า /cart เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34c) > self-check: fixture เดียวกันแต่ cart ยังไม่ complete → มีปุ่มชำระเงิน ไม่มี notice
+AssertionError: expected '<div class="py-12"><div class="conten…' to contain 'data-testid="checkout-button"'
+
+Expected: "data-testid="checkout-button""
+Received: "<div class="py-12"><div class="content-container" data-testid="cart-container"><div class="grid grid-cols-1 small:grid-cols-[minmax(0,1fr)_360px] gap-x-10 large:gap-x-40"><div class="flex flex-col bg-white py-6 gap-y-6"></div><div class="relative" data-testid="cart-summary-column"><div class="flex flex-col gap-y-8 sticky top-12"></div></div></div></div></div>"
+
+ ❯ src/pay-32-completed-cart.test.tsx:331:18
+    329|   it("self-check: fixture เดียวกันแต่ cart ยังไม่ complete → มีปุ่มชำร…
+    330|     const html = await open({ ...COMPLETED, completed_at: null, items:…
+    331|     expect(html).toContain('data-testid="checkout-button"')
+       |                  ^
+    332|     expect(html).not.toContain("cart-completed-notice")
+    333|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  18:52:00
+   Duration  393ms (tests 61%, import 23%, transform 15%, worker 1%)
+
+## AC-542 (1)(2)(4) green — fixture `COMPLETED_CART` (มี region { id: "reg_th", currency_code: "thb" } + items) ใช้ทั้งเคส completed และ self-check
+# stub เพิ่ม: `@modules/cart/components/flash-code-notice` (async server component — renderToStaticMarkup suspend) ใน beforeAll ของ describe
+# CartTemplate ไม่ถูก stub; ไม่มี `import(` ใน `it`
+# $ cd apps/storefront && npx vitest run src/pay-32-completed-cart.test.tsx --reporter=verbose
+RUN  v5.0.5 apps/storefront
+
+ ✓ src/pay-32-completed-cart.test.tsx > retrieveCart: cart ที่ complete แล้ว = ไม่มี cart (กฎข้อ 34a) > backend คืน completed_at → null (ทั้งแบบปกติและ distinguishUnreadable) 1ms
+ ✓ src/pay-32-completed-cart.test.tsx > retrieveCart: cart ที่ complete แล้ว = ไม่มี cart (กฎข้อ 34a) > includeCompleted → ได้ cart (หน้า cart/checkout) 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > retrieveCart: cart ที่ complete แล้ว = ไม่มี cart (กฎข้อ 34a) > cart ที่ยังไม่ complete → ได้ cart ตามเดิม 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > retrieveCart: cart ที่ complete แล้ว = ไม่มี cart (กฎข้อ 34a) > fields ที่ส่งมี `+completed_at` ทั้ง default และ "id,region_id,metadata" 1ms
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > cookie ชี้ cart ที่ complete แล้ว → cart.create 1 ครั้ง, เพิ่ม line ที่ id ใหม่, cookie = id ใหม่ 1ms
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > อ่าน cart สด (no-store) ไม่ใช่ data cache 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > ไม่มี cookie → สร้าง cart ใหม่ (null ที่ยืนยันแล้ว) 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > 404 → สร้าง cart ใหม่ (null ที่ยืนยันแล้ว) 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > อ่านสดล้ม 500 ทุกครั้ง (cache มี cart เดิม) → addToCart ล้ม, ไม่ cart.create, cookie ไม่เปลี่ยน 1ms
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > อ่านสดล้ม 500 ทุกครั้ง (cache ก็ล้ม) → addToCart ล้ม, ไม่ cart.create, cookie ไม่เปลี่ยน 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > network ล้ม (ไม่มี status) → ล้ม ไม่ cart.create 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > addToCart / getOrSetCart (กฎข้อ 34b) > อ่านสดได้ 401 → ล้าง JWT แล้วไปหน้า login เดิมพร้อม notice (AC-207) ไม่ cart.create 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > layout (main) อ่าน cart สด (กฎข้อ 34e) > เรียก retrieveCart ด้วย { fresh: true } — cart ที่ complete (data cache ยังมี) ไม่ทำให้ nudge/banner render 2ms
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /checkout เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34d) > ไม่มี cart_id ใน URL + พบ order → /th/order/<id>/confirmed 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /checkout เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34d) > หา order ไม่พบ → /th/account/orders (ไม่ 404) 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /checkout เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34d) > cart_id ใน URL ที่ถูกรูปแบบยังมาก่อน cart.id (กฎข้อ 14, 20b) 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /cart เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34c) > render แบบไม่มี cart + notice + ฟอร์มปุ่มคำสั่งซื้อ (PAY-33); ไม่มีปุ่มชำระเงิน ไม่ขอข้อมูล flash 6ms
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /cart เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34c) > self-check: fixture เดียวกันแต่ cart ยังไม่ complete → มีปุ่มชำระเงิน ไม่มี notice 0ms
+ ✓ src/pay-32-completed-cart.test.tsx > หน้า /cart เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34c) > ไม่มี cart (ไม่ใช่ cart ที่จบแล้ว) → ไม่มี notice 0ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  18:52:23
+   Duration  474ms (tests 59%, import 25%, transform 16%, worker 1%)
