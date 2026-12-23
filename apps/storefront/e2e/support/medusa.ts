@@ -101,8 +101,27 @@ export async function shippingOptionId(
   return option.id
 }
 
-/** CORE-65: `promoCode` = โค้ดโปรโมชันที่ใช้กับ cart ก่อนจ่าย (ผู้เรียกสร้าง/ลบ promotion เอง) */
-type CartOptions = { quantity?: number; country?: string; variant?: string; promoCode?: string }
+/**
+ * CORE-65: `promoCode` = โค้ดโปรโมชันที่ใช้กับ cart ก่อนจ่าย (ผู้เรียกสร้าง/ลบ promotion เอง)
+ * CORE-N13: `legacyAddress` = ที่อยู่แบบเดิมไม่มี address_2/province/phone (AC-51 เท่านั้น — กฎข้อ 193 spec 01)
+ */
+type CartOptions = { quantity?: number; country?: string; variant?: string; promoCode?: string; legacyAddress?: boolean }
+
+/**
+ * CORE-N13 (spec 01 กฎข้อ 193): ที่อยู่ shipping/billing ของ `cartReadyForPayment` — ค่าเริ่มผ่าน `addressSchema` ของฟอร์ม checkout
+ * (ช่องบังคับครบ: address_2 = ตำบล/แขวง, province, phone); `legacy` = ที่อยู่ก่อน SFUI-18 (AC-51 ตรวจการแสดงที่อยู่เดิม)
+ */
+export function cartAddress(country: string, { legacy = false }: { legacy?: boolean } = {}) {
+  const base = {
+    first_name: "Somchai",
+    last_name: "Jaidee",
+    address_1: "1 Sukhumvit Rd",
+    city: "Bangkok",
+    postal_code: "10110",
+    country_code: country,
+  }
+  return legacy ? base : { ...base, address_2: "Khlong Toei Nuea", province: "Bangkok", phone: "0812345678" }
+}
 
 const storeHeaders = (pk: string, customer: Customer): Headers => ({
   authorization: `Bearer ${customer.token}`,
@@ -131,7 +150,7 @@ export async function cartReadyForPayment(
   request: APIRequestContext,
   pk: string,
   customer: Customer,
-  { quantity = 1, country = STOREFRONT_COUNTRY, variant, promoCode }: CartOptions = {}
+  { quantity = 1, country = STOREFRONT_COUNTRY, variant, promoCode, legacyAddress = false }: CartOptions = {}
 ): Promise<string> {
   const headers = storeHeaders(pk, customer)
 
@@ -161,14 +180,7 @@ export async function cartReadyForPayment(
       "apply promotion"
     )
   }
-  const address = {
-    first_name: "Somchai",
-    last_name: "Jaidee",
-    address_1: "1 Sukhumvit Rd",
-    city: "Bangkok",
-    postal_code: "10110",
-    country_code: country,
-  }
+  const address = cartAddress(country, { legacy: legacyAddress })
   await ok(
     await request.post(`${BACKEND_URL}/store/carts/${cart.id}`, {
       headers,

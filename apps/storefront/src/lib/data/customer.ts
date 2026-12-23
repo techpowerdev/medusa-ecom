@@ -11,6 +11,7 @@ import { trimInvisible } from "@lib/util/trim-invisible"
 import { normalizeEmail } from "@lib/util/normalize-email"
 import { HttpTypes } from "@medusajs/types"
 import { isUncodedMedusaError } from "@lib/util/medusa-api-error"
+import { type ActionResult, actionFailure } from "@lib/util/action-result"
 import { revalidateTag } from "next/cache"
 import { redirect, unstable_rethrow } from "next/navigation"
 import {
@@ -599,24 +600,20 @@ export const addCustomerAddress = async (
     })
 }
 
-export const deleteCustomerAddress = async (
-  addressId: string
-): Promise<void> => {
+// SFUI-N10 (spec 09 กฎ 124a): คืน `ActionResult` (เดิม void — error ของ SDK ถูกทิ้ง ปุ่มลบไม่บอกอะไร); revalidate เฉพาะเมื่อสำเร็จ
+export const deleteCustomerAddress = async (addressId: string): Promise<ActionResult> => {
   const headers = {
     ...(await getAuthHeaders()),
   }
 
-  await sdk.store.customer
-    .deleteAddress(addressId, headers)
-    .then(async () => {
-      const customerCacheTag = await getCacheTag("customers")
-      revalidateTag(customerCacheTag, { expire: 0 })
-      return { success: true, error: null }
-    })
-    .catch((err) => {
-      console.error(err)
-      return { success: false, error: friendlyErrorMessage(err) }
-    })
+  try {
+    await sdk.store.customer.deleteAddress(addressId, headers)
+  } catch (error) {
+    return actionFailure(error)
+  }
+  const customerCacheTag = await getCacheTag("customers")
+  revalidateTag(customerCacheTag, { expire: 0 })
+  return { ok: true }
 }
 
 export const updateCustomerAddress = async (
