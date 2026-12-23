@@ -1,0 +1,45 @@
+# CORE-N15 — ผล test (spec 01 กฎข้อ 195, AC-550) บน origin/develop fc7c36cf
+
+## AC-550 (1) red บน develop (cast as unknown + createPromotion local 3 ไฟล์): guard ล้ม 3 จาก 4; test เดิมของ AC-543 (1) ผ่าน
+  ✘  1 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:20:5 › AC-550 (1): core-n13-cart-address.unit.spec.ts ไม่ cast ผ่าน unknown
+  ✓  2 [unit] › e2e/core-n13-cart-address.unit.spec.ts:14:5 › ค่าเริ่มของ cartAddress ผ่าน addressSchema หลังแปลงด้วย addressValues
+  ✓  3 [unit] › e2e/core-n13-cart-address.unit.spec.ts:22:5 › cartAddress แบบ legacy = ที่อยู่เดิม (ไม่มี address_2/province/phone)
+  ✓  4 [unit] › e2e/core-n13-cart-address.unit.spec.ts:36:5 › cartReadyForPayment ส่งที่อยู่จาก cartAddress (ไม่มี object literal ของที่อยู่ในฟังก์ชัน)
+  ✘  5 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:24:5 › AC-550 (1): ไม่มีไฟล์ e2e/*.spec.ts ที่ประกาศ createPromotion เอง
+  ✓  6 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:30:5 › AC-550 (1) self-check: มีประกาศ → ถูกจับ; มีแค่ import/เรียก → ไม่ถูกจับ
+  ✘  7 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:38:5 › AC-550 (1): ทั้ง 3 ไฟล์ import createPromotion จาก ./support/promotion
+    Expected substring: not "as unknown"
+    - Array []
+    + Array [
+    +   "core-14g-action-stale-jwt.spec.ts",
+    +   "core-40-discount-action-race.spec.ts",
+    +   "pay-28-cart-edit-paid-guard.spec.ts",
+    + ]
+  3 failed
+  4 passed
+
+## AC-550 (1) green: guard + core-n13 (AC-543 (1)) + ops-n2-refund-email-gate (ไม่แก้)
+  ✓   38 [unit] › e2e/core-n13-cart-address.unit.spec.ts:12:5 › ค่าเริ่มของ cartAddress ผ่าน addressSchema หลังแปลงด้วย addressValues (9ms)
+  ✓   39 [unit] › e2e/core-n13-cart-address.unit.spec.ts:19:5 › cartAddress แบบ legacy = ที่อยู่เดิม (ไม่มี address_2/province/phone) (0ms)
+  ✓   40 [unit] › e2e/core-n13-cart-address.unit.spec.ts:32:5 › cartReadyForPayment ส่งที่อยู่จาก cartAddress (ไม่มี object literal ของที่อยู่ในฟังก์ชัน) (1ms)
+  ✓   46 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:20:5 › AC-550 (1): core-n13-cart-address.unit.spec.ts ไม่ cast ผ่าน unknown (0ms)
+  ✓   48 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:24:5 › AC-550 (1): ไม่มีไฟล์ e2e/*.spec.ts ที่ประกาศ createPromotion เอง (40ms)
+  ✓   52 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:30:5 › AC-550 (1) self-check: มีประกาศ → ถูกจับ; มีแค่ import/เรียก → ไม่ถูกจับ (1ms)
+  ✓   54 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:38:5 › AC-550 (1): ทั้ง 3 ไฟล์ import createPromotion จาก ./support/promotion (3ms)
+  ✓   79 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:111:7 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › resolver ไล่ import ได้จริง (relative + alias @lib/@modules) — closure มีไฟล์ที่รู้ว่าต้องอยู่ (24ms)
+  ✓   82 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › e2e: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (228ms)
+  ✓  111 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › backend: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (509ms)
+  ✓  158 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:124:9 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › storefront: ทุกไฟล์ใน closure → classify-changes.sh ได้ refund_email=true ทีละไฟล์ (1.8s)
+  ✓  207 [unit] › e2e/ops-n2-refund-email-gate.unit.spec.ts:129:7 › AC-446 import closure ของ pay-19 และโค้ดที่ pay-19 ทดสอบได้ refund_email=true › control: e2e คืนเงินอื่นที่ใช้อีเมลสุ่ม (payments-refund) และ backend นอกทางจ่าย (group_buy service) ได้ false (31ms)
+
+## ชุด test:e2e:unit ทั้งหมด
+  418 passed (7.5s)
+
+## AC-550 (2) e2e prod build (backend NODE_ENV=production medusa start + next build/start, ในเครื่อง)
+pay-28 skip ในเครื่อง (ไม่มี Stripe key — กติการ่วม r69 ห้าม source ~/.zshrc) → รอ CI
+  -  2 [chromium] › e2e/pay-28-cart-edit-paid-guard.spec.ts:37:5 › AC-40: จ่ายบัตรแล้วรอ webhook → ใส่โค้ดได้ข้อความไทย 30d, ได้ order ยอดเดิม 1 รายการ payment captured 1 รายการ
+  -  4 [chromium] › e2e/pay-28-cart-edit-paid-guard.spec.ts:123:5 › PI ยังไม่จ่าย + โค้ดใช้ไม่ได้ระหว่างแสดง QR พร้อมเพย์ → คงขั้น review และ QR เดิม
+  ✓  3 [chromium] › e2e/core-40-discount-action-race.spec.ts:51:5 › AC-134: ลบโค้ด A ค้าง → ปุ่มใส่โค้ด disabled; ปล่อยแล้วใส่ B → cart มีแค่ B (4.0s)
+  ✓  1 [chromium] › e2e/core-14g-action-stale-jwt.spec.ts:86:5 › AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ยนจำนวน/ลบโค้ด/ใส่โค้ด/ลบสินค้า → SIGN_IN_AGAIN_MESSAGE แถวสินค้ายังอยู่ (4.7s)
+  2 skipped
+  2 passed (5.5s)
