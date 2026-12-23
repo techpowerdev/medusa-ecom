@@ -4273,7 +4273,7 @@ none
   — **ล้มบน develop** (ไม่มี export / ค่าเริ่มไม่ผ่าน schema); (2) `e2e/sfui-18-thai-address.spec.ts` AC-51 ส่ง option legacy และผ่านโดย assert เดิม;
   (3) regression: grep ใน `e2e/` หา `shipping-address-summary`, `billing-address-summary`, `Sukhumvit`, `Bangkok`, `address-2-input`, `state-input`, `phone-input` ในไฟล์ที่เรียก `cartReadyForPayment`
   แล้วรันทุกไฟล์ที่พบ (prod build; ไฟล์ที่ต้องใช้ Stripe รันในเครื่องถ้ามี key ตาม CLAUDE.md ไม่งั้นระบุว่ารอ CI) — ผลใน `docs/evidence/r68/CORE-N13-tests.txt`
-- AC-544 (CORE-N14, กฎข้อ 194) (1) static ใหม่ `e2e/core-n14-hydration-helper.unit.spec.ts`: ไฟล์ `e2e/**/*.ts` ที่มีคำ `"__react" + "Fiber"` = `["support/hydration.ts"]` เท่านั้น
+- ☑ AC-544 (CORE-N14, กฎข้อ 194) (1) static ใหม่ `e2e/core-n14-hydration-helper.unit.spec.ts`: ไฟล์ `e2e/**/*.ts` ที่มีคำ `"__react" + "Fiber"` = `["support/hydration.ts"]` เท่านั้น
   — ไม่ยกเว้นไฟล์ guard (กฎ 194c: guard ประกอบคำจากชิ้นส่วนทั้งใน pattern และ fixture) (**ล้มบน develop** — 4 ไฟล์) + self-check (fixture string ที่ประกอบคำเต็มตอน runtime ถูกจับ;
   fixture ที่ไม่มีคำนี้ไม่ถูกจับ) + ตรวจว่า source ของไฟล์ guard เองไม่มีคำเต็ม; `core-n4`, `core-n12`, `sfui-n9`, `line-6c` import จาก `./support/hydration`; (2) e2e ทั้ง 4 ไฟล์ผ่าน (prod build; `line-6c` และ `core-n12`
   ด้วย `--repeat-each=5` — line-6c เคย flaky (LINE-N2)) — ผลใน `docs/evidence/r68/CORE-N14-tests.txt`; (3) `e2e/ops-n2-refund-email-gate.unit.spec.ts` ผ่านโดยไม่แก้ (กฎ 194d)
@@ -4288,7 +4288,7 @@ static/unit (`test:e2e:unit`): AC-543 (1), AC-544 (1), (3) · e2e prod build: AC
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | CORE-N13 | (test-only) ที่อยู่ของ `cartReadyForPayment` ผ่าน `addressSchema` + option legacy ให้ AC-51 (กฎข้อ 193) | `e2e/support/medusa.ts`, `e2e/sfui-18-thai-address.spec.ts` (AC-51 ส่ง option), ใหม่ `e2e/core-n13-cart-address.unit.spec.ts` | ~20 + ~50 test | AC-543 | PR เอกสาร r68 | — |
-| CORE-N14 | (test-only) ตัวรอ hydrate ตัวเดียวใน `e2e/support/hydration.ts` แทน 4 สำเนา + guard (กฎข้อ 194) | ใหม่ `e2e/support/hydration.ts`, `e2e/{core-n4-sign-in-again-link,core-n12-type-before-hydrate,sfui-n9-search-pending,line-6c-liff-state}.spec.ts`, ใหม่ `e2e/core-n14-hydration-helper.unit.spec.ts` | ~30 − ~30 + ~40 test | AC-544 | PR เอกสาร r68 | — |
+| CORE-N14 | ☑ (test-only) ตัวรอ hydrate ตัวเดียวใน `e2e/support/hydration.ts` แทน 4 สำเนา + guard (กฎข้อ 194) | ใหม่ `e2e/support/hydration.ts`, `e2e/{core-n4-sign-in-again-link,core-n12-type-before-hydrate,sfui-n9-search-pending,line-6c-liff-state}.spec.ts`, ใหม่ `e2e/core-n14-hydration-helper.unit.spec.ts` | ~30 − ~30 + ~40 test | AC-544 | PR เอกสาร r68 | — |
 
 CORE-N13 ∥ CORE-N14 (ไม่มีไฟล์ร่วม — core-n4 เรียก `cartReadyForPayment` แต่ CORE-N13 ไม่แก้ไฟล์นั้น; ตัวที่ merge ทีหลัง sync แล้วรัน core-n4 ซ้ำ) ·
 CORE-N14 × SFUI-N11/N12 (spec 09): ไฟล์ร่วม `e2e/sfui-n9-search-pending.spec.ts` → CORE-N14 merge ก่อน แล้ว SFUI-N11/N12 sync ·

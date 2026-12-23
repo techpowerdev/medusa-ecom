@@ -1,6 +1,7 @@
-import type { Locator, Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { expect, test } from "./support/fixtures"
+import { expectHydrated, hasReactFiber } from "./support/hydration"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey } from "./support/medusa"
 
 // CORE-N12 (spec 01 กฎข้อ 192, AC-511): ค่าที่ผู้ใช้กรอกลงฟอร์ม login/สมัครก่อน hydrate ต้องไม่หายหลัง hydrate และส่งได้โดยไม่ต้องกรอกซ้ำ
@@ -26,15 +27,6 @@ async function holdScripts(page: Page) {
   return release
 }
 
-const hasFiber = (element: Locator) =>
-  element.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactFiber")), undefined, { timeout: 1_000 })
-
-/** element มี fiber ของ React แล้ว (แบบ core-n4/line-6c — สำเนาตาม spec 01 Tasks r67) แล้วรออีก 1 frame ให้ commit หลัง hydrate จบ */
-async function expectHydrated(page: Page, element: Locator) {
-  await expect.poll(() => hasFiber(element), { message: "element hydrate แล้ว", timeout: 30_000 }).toBe(true)
-  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
-}
-
 /** เปิด `path` ขณะกั้น JS → ช่องมองเห็นและยังไม่ hydrate → `fill` → ปล่อย JS → รอ hydrate */
 async function fillBeforeHydrate(page: Page, path: string, values: Record<string, string>) {
   const release = await holdScripts(page)
@@ -42,10 +34,10 @@ async function fillBeforeHydrate(page: Page, path: string, values: Record<string
   const fields = Object.keys(values).map((testId) => page.getByTestId(testId))
   for (const field of fields) await expect(field).toBeVisible()
   // self-check: กรอกก่อน hydrate จริง (ยังไม่มี fiber ของ React)
-  for (const field of fields) expect(await hasFiber(field), "ช่องยังไม่ hydrate ตอนกรอก").toBe(false)
+  for (const field of fields) expect(await hasReactFiber(field), "ช่องยังไม่ hydrate ตอนกรอก").toBe(false)
   for (const [testId, value] of Object.entries(values)) await page.getByTestId(testId).fill(value)
   release()
-  await expectHydrated(page, page.getByTestId("email-input"))
+  await expectHydrated(page.getByTestId("email-input"), { afterFrame: true })
 }
 
 for (const viewport of VIEWPORTS) {

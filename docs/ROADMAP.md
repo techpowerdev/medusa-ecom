@@ -238,7 +238,7 @@ Depends ทุกตัว = PR เอกสาร r68 · branch `feat/<TASK>-<s
 |---|---|---|---|---|---|---|
 | PAY-N5 | 06 | (test-only) fixture /cart ที่ complete แล้วมี `region` + self-check มีปุ่มเมื่อ cart ปกติ | `src/pay-32-completed-cart.test.tsx` | AC-542 | — | ☐ |
 | CORE-N13 | 01 | (test-only) ที่อยู่ของ `cartReadyForPayment` ผ่าน `addressSchema` + option legacy ให้ AC-51 | `e2e/support/medusa.ts`, `sfui-18-thai-address` | AC-543 | — | ☐ |
-| CORE-N14 | 01 | (test-only) ตัวรอ hydrate ตัวเดียว `e2e/support/hydration.ts` แทน 4 สำเนา + guard | `support/hydration.ts`, `core-n4`, `core-n12`, `sfui-n9`, `line-6c` | AC-544 | — | ☐ |
+| CORE-N14 | 01 | (test-only) ตัวรอ hydrate ตัวเดียว `e2e/support/hydration.ts` แทน 4 สำเนา + guard | `support/hydration.ts`, `core-n4`, `core-n12`, `sfui-n9`, `line-6c` | AC-544 | — | ☑ |
 | SFUI-N10 | 09 | ลบที่อยู่ล้ม → ปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (เดิมกลืน error เงียบ) | `lib/data/customer.ts`, `edit-address-modal.tsx` | AC-540–541 | ✓ | ☐ |
 | SFUI-N11 | 09 | `search-submit` ระหว่าง pending กว้างเท่าเดิม: `busy` + spinner กลางปุ่ม + "ค้นหา" โปร่งใส (Q-R68-1 = ก) | `search-form`, `sfui-n9-search-pending` | AC-545 | ✓ | ☐ |
 | SFUI-N12 | 09 | focus คงในช่องค้นหาหลังค้นคำใหม่ด้วย JS — ถอด `key={query}` (Q-R68-2 = ก) | `search/page.tsx`, `search-form`, `sfui-n9` | AC-546 | ✓ | ☐ |
