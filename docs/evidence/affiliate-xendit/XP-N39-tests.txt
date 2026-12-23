@@ -1,0 +1,69 @@
+XP-N39 (spec 12 กฎ 38(d), AC-530) — ผล test (vitest, storefront)
+วันที่ 2026-12-23 · base origin/feature/xendit-payout 2d4fa4ad
+ไฟล์: apps/storefront/src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx
+เคส "เหตุของ failed จาก failure_code": เพิ่ม payoutFailureMessage(REJECTED_BY_CHANNEL) toBe ค่าดิบ (ไม่ผ่าน readable) + not.toMatch(/\u2060/)
+(ในไฟล์ test เขียนแบบ escape; ในไฟล์นี้อักขระ U+2060 ที่ vitest พิมพ์ถูกแทนด้วยข้อความ \u2060)
+
+== 1) ก่อน mutant (messages.ts เดิม) — ผ่าน ==
+$ vitest run src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vitest.config.mts:11:25). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 apps/storefront
+
+
+ Test Files  1 passed (1)
+      Tests  54 passed (54)
+   Start at  07:24:03
+   Duration  1.08s (environment 40%, tests 33%, import 20%, transform 6%)
+
+== 2) mutant ในเครื่อง (ไม่ commit) — ล้มตามคาด ==
+แก้ชั่วคราวใน messages.ts:
+-      : "โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้"
++      : `โอนไม่สำ${WJ}เร็จ ยอดกลับมาให้ถอนใหม่ได้`
+ล้มที่ assertion ใหม่ (บรรทัด 419 — toBe ค่าดิบ); assertion เดิมของ AC-520 (1)(3) (บรรทัด 406–416 รวม readable("REJECTED_BY_CHANNEL")) ผ่าน
+= ช่องโหว่ที่ review #997 ชี้ (readable ตัด WJ ก่อนเทียบ) ถูกปิดแล้ว
+$ vitest run src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vitest.config.mts:11:25). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 apps/storefront
+
+ ❯ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx (54 tests | 1 failed) 305ms
+   ❯ สถานะ payout ในแถว (กฎ 14) (2)
+     × เหตุของ failed จาก failure_code 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx > สถานะ payout ในแถว (กฎ 14) > เหตุของ failed จาก failure_code
+AssertionError: expected 'โอนไม่สำ\u2060เร็จ ยอดกลับมาให้ถอนใหม…' to be 'โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้' // Object.is equality
+
+Expected: "โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้"
+Received: "โอนไม่สำ\u2060เร็จ ยอดกลับมาให้ถอนใหม่ได้"
+
+ ❯ src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx:419:22
+    417|     // XP-N39 (spec 12 กฎ 38(d), AC-530): ข้อความนี้ไม่มี U+2060 โดยตั…
+    418|     const rejected = payoutFailureMessage(row({ status: "failed", fail…
+    419|     expect(rejected).toBe("โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้")
+       |                      ^
+    420|     expect(rejected).not.toMatch(/\u2060/)
+    421|     expect(payoutFailureMessage(row({ status: "paid" }))).toBeNull()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 53 passed (54)
+   Start at  07:24:04
+   Duration  866ms (tests 38%, environment 37%, import 21%, transform 3%)
+
+หลังรัน mutant: git checkout -- messages.ts (git status เหลือแค่ไฟล์ test)
+
+== 3) storefront unit ทั้งชุด (vitest run) ==
+ Test Files  248 passed (248)
+      Tests  3526 passed (3526)
+
+== 4) pnpm lint && pnpm typecheck ==
+lint: exit 0 · typecheck: exit 0
