@@ -124,6 +124,65 @@ describe("Button (wrapper src/components/button.tsx ของ Button ใน src/
     expect(button.querySelector("span")).toBeNull()
   })
 
+  // SFUI-N4 (spec 09 กฎ 118a, AC-499): ปุ่มกำลังโหลดมี aria-busy="true" — ตัดสินที่ wrapper ที่เดียว; ไม่โหลด → ไม่มี attribute
+  describe("AC-499 (SFUI-N4, กฎ 118a): aria-busy", () => {
+    it('isLoading → aria-busy="true" + disabled', () => {
+      const button = render(<Button isLoading>ยืนยัน</Button>).querySelector("button")!
+      expect(button.getAttribute("aria-busy")).toBe("true")
+      expect(button.disabled).toBe(true)
+    })
+
+    it("ไม่ส่งอะไร → ไม่มี attribute aria-busy", () => {
+      const button = render(<Button>ยืนยัน</Button>).querySelector("button")!
+      expect(button.hasAttribute("aria-busy")).toBe(false)
+    })
+
+    it('busy → aria-busy="true" + disabled + children เดิม (ไม่แทนด้วย "กำลังดำเนินการ...")', () => {
+      const button = render(
+        <Button busy>
+          <svg data-testid="icon" />
+          ลบ
+        </Button>
+      ).querySelector("button")!
+      expect(button.getAttribute("aria-busy")).toBe("true")
+      expect(button.disabled).toBe(true)
+      expect(button.textContent).toBe("ลบ")
+      expect(button.querySelector('[data-testid="icon"]')).not.toBeNull()
+      expect(button.textContent).not.toContain("กำลังดำเนินการ")
+    })
+
+    it('busy={false} → ไม่มี aria-busy และกดได้', () => {
+      const button = render(<Button busy={false}>ลบ</Button>).querySelector("button")!
+      expect(button.hasAttribute("aria-busy")).toBe(false)
+      expect(button.disabled).toBe(false)
+    })
+
+    it('aria-busy={true} ที่ผู้เรียกส่ง + isLoading false → "true" (ไม่บังคับ disabled)', () => {
+      const button = render(<Button aria-busy={true}>ลบ</Button>).querySelector("button")!
+      expect(button.getAttribute("aria-busy")).toBe("true")
+      expect(button.disabled).toBe(false)
+    })
+
+    it('aria-busy="true" (string) ที่ผู้เรียกส่ง → "true"', () => {
+      const button = render(<Button aria-busy="true">ลบ</Button>).querySelector("button")!
+      expect(button.getAttribute("aria-busy")).toBe("true")
+    })
+
+    it('aria-busy={false} + isLoading → "true" ({...props} ไม่ทับ)', () => {
+      const button = render(
+        <Button aria-busy={false} isLoading>
+          ลบ
+        </Button>
+      ).querySelector("button")!
+      expect(button.getAttribute("aria-busy")).toBe("true")
+    })
+
+    it('aria-busy={false} หรือ "false" และไม่โหลด → ไม่มี attribute (ไม่ render aria-busy="false")', () => {
+      expect(render(<Button aria-busy={false}>ลบ</Button>).querySelector("button")!.hasAttribute("aria-busy")).toBe(false)
+      expect(render(<Button aria-busy="false">ลบ</Button>).querySelector("button")!.hasAttribute("aria-busy")).toBe(false)
+    })
+  })
+
   it('buttonVariants({ variant: "outline", size: "sm" }) คืน string ที่ไม่ว่าง', () => {
     const classes = buttonVariants({ variant: "outline", size: "sm" })
     expect(typeof classes).toBe("string")

@@ -7,7 +7,8 @@ import DeleteButton from "@modules/common/components/delete-button"
 
 // SFUI-N1 (spec 09 กฎ 115c, AC-488): ปุ่มลบแบบไม่มีข้อความ (size="icon") มีชื่อสินค้าใน aria-label — render DeleteButton ของจริง
 // ระหว่างลบ: action ค้างไว้ (ไม่ resolve) เพื่อตรวจ spinner ในปุ่ม
-vi.mock("@lib/data/cart", () => ({ deleteLineItem: vi.fn(() => new Promise(() => {})) }))
+const deleteLineItem = vi.hoisted(() => vi.fn((_id: string): Promise<unknown> => new Promise(() => {})))
+vi.mock("@lib/data/cart", () => ({ deleteLineItem }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let container: HTMLDivElement
@@ -78,6 +79,32 @@ describe("AC-487 (b) (SFUI-N1, กฎ 115b): spinner ระหว่างลบ
       expect(spinner.getAttribute("aria-hidden")).toBe("true")
       expect(el.disabled).toBe(true)
       expect(el.getAttribute("aria-label")).toBe("ลบ เสื้อยืด ออกจากตะกร้า")
+    })
+  }
+})
+
+// SFUI-N4 (spec 09 กฎ 118b, AC-500 (1)): ระหว่างลบปุ่ม aria-busy="true" + disabled ทั้งสองแบบ; ลบล้มแล้วไม่มี aria-busy และกดได้
+describe("AC-500 (1) (SFUI-N4, กฎ 118b): aria-busy ของ DeleteButton", () => {
+  for (const [name, ui] of [
+    ["มีข้อความ", <DeleteButton key="t" id="item_1" itemTitle="เสื้อยืด" data-testid="product-delete-button">ลบ</DeleteButton>],
+    ["ไอคอน", <DeleteButton key="i" id="item_1" itemTitle="เสื้อยืด" data-testid="product-delete-button" />],
+  ] as const) {
+    it(`${name}: ก่อนกดไม่มี aria-busy; ระหว่างลบ aria-busy="true" + disabled + aria-label เดิม`, async () => {
+      const el = button(ui)
+      expect(el.hasAttribute("aria-busy")).toBe(false)
+      await act(async () => el.click())
+      expect(el.getAttribute("aria-busy")).toBe("true")
+      expect(el.disabled).toBe(true)
+      expect(el.getAttribute("aria-label")).toBe("ลบ เสื้อยืด ออกจากตะกร้า")
+    })
+
+    it(`${name}: action คืน error → ไม่มี aria-busy และกดได้`, async () => {
+      deleteLineItem.mockImplementationOnce(async () => ({ error: "failed" }))
+      const el = button(ui)
+      await act(async () => el.click())
+      expect(container.querySelector('[data-testid="cart-item-remove-error"]')).not.toBeNull()
+      expect(el.hasAttribute("aria-busy")).toBe(false)
+      expect(el.disabled).toBe(false)
     })
   }
 })

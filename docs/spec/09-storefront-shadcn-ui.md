@@ -1989,10 +1989,10 @@ none
      ระยะห่างลิงก์ `sign-in-again-link` ที่ /cart ยังทำใน CORE-N10 (spec 01 กฎข้อ 190)
 
 ### Acceptance criteria (r67 — spec 09)
-- AC-499 (SFUI-N4, กฎ 118a) unit Vitest `src/components/button.test.tsx` (render wrapper ของจริง): `isLoading` → ปุ่ม `aria-busy="true"` + `disabled` (**ล้มบน develop**);
+- ☑ AC-499 (SFUI-N4, กฎ 118a) unit Vitest `src/components/button.test.tsx` (render wrapper ของจริง): `isLoading` → ปุ่ม `aria-busy="true"` + `disabled` (**ล้มบน develop**);
   ไม่ส่งอะไร → `hasAttribute("aria-busy")` = false; `busy` → `aria-busy="true"` + `disabled` + children เดิม (ข้อความ/ไอคอนที่ส่งมายังอยู่ ไม่มี "กำลังดำเนินการ...") (**ล้มบน develop**);
   `aria-busy={true}` ที่ผู้เรียกส่ง + `isLoading` false → `"true"`; `aria-busy={false}` + `isLoading` → `"true"`; test เดิมของ AC-270/AC-487 ในไฟล์นี้ผ่าน
-- AC-500 (SFUI-N4, กฎ 118b–e) (1) unit `src/sfui-n1-delete-button-label.test.tsx` (render `DeleteButton` ของจริง, action ค้าง): ทั้งแบบไอคอนและแบบมีข้อความ ระหว่างลบ ปุ่ม `aria-busy="true"` + disabled,
+- ☑ AC-500 (SFUI-N4, กฎ 118b–e) (1) unit `src/sfui-n1-delete-button-label.test.tsx` (render `DeleteButton` ของจริง, action ค้าง): ทั้งแบบไอคอนและแบบมีข้อความ ระหว่างลบ ปุ่ม `aria-busy="true"` + disabled,
   `aria-label` เดิม (**ล้มบน develop**); action คืน error แล้ว → ไม่มี `aria-busy` และกดได้; (2) static ต่อใน `e2e/sfui-26-forms.unit.spec.ts`: ทุก `<Spinner` ใต้ปุ่มใน JSX ของ
   `src/**/*.tsx` (ไม่ใช่ `ui/`/test และไม่ใช่ตัว wrapper `src/components/button.tsx` ซึ่ง render `<Spinner` ใต้ `ShadcnButton` เอง) อยู่ใต้ element ชื่อ `Button` ที่ import จาก `@/components/button` และมี attribute `busy` หรือ `isLoading` + self-check fixture
   (`<Button>` ไม่มี `busy` ถูกจับ, import จาก `@/components/ui/button` ถูกจับ, มี `busy` ผ่าน) (**ล้มบน develop** ที่ `edit-address-modal.tsx:217-219`);
@@ -2023,7 +2023,7 @@ regression SFUI-N4: grep `aria-busy`, `isLoading=`, `cart-item-remove`, `product
 ### Tasks (r67 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N4 | ☐ `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + prop `busy`) + `DeleteButton`/`address-delete-button` ใช้ `busy` + static/e2e (กฎ 118) | `src/components/button.tsx` (+ `button.test.tsx`), `src/modules/common/components/delete-button/index.tsx`, `src/modules/account/components/address-card/edit-address-modal.tsx` (บรรทัด `:217-219`), `src/sfui-n1-delete-button-label.test.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, `e2e/core-19c-delete-button-error.spec.ts`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~180 test | AC-499, AC-500 | PR เอกสาร r67 | ✓ (ปุ่มลบ /cart + dropdown + สมุดที่อยู่ ที่ 375/1280 + accessibility snapshot ระหว่างลบ) |
+| SFUI-N4 | ☑ `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + prop `busy`) + `DeleteButton`/`address-delete-button` ใช้ `busy` + static/e2e (กฎ 118) | `src/components/button.tsx` (+ `button.test.tsx`), `src/modules/common/components/delete-button/index.tsx`, `src/modules/account/components/address-card/edit-address-modal.tsx` (บรรทัด `:217-219`), `src/sfui-n1-delete-button-label.test.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, `e2e/core-19c-delete-button-error.spec.ts`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~180 test | AC-499, AC-500 | PR เอกสาร r67 | ✓ (ปุ่มลบ /cart + dropdown + สมุดที่อยู่ ที่ 375/1280 + accessibility snapshot ระหว่างลบ) |
 | SFUI-N5 | ☐ (test-only) `sfui-mobile-390` เลิก `networkidle` → รอ element + fonts + guard allow-list networkidle (กฎ 119) | `e2e/sfui-mobile-390.spec.ts`, ใหม่ `e2e/sfui-n5-networkidle.unit.spec.ts` | ~20 + ~60 test | AC-501 | PR เอกสาร r67 | — |
 | SFUI-N6 | ☐ (test-only) หาสาเหตุ flaky AC-79 จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ (กฎ 120) | `e2e/sfui-25a-manual-findings.spec.ts` (+ ถ้าสาเหตุ (ก): ใหม่ `e2e/support/hydration.ts` และจุดคลิก `nav-search-button` ใน `e2e/{core-15b-search-drawer-error,core-19a-nav-cart-search,core-70-unified-search,core-75-thai-substring-search,sfui-3b-sheet,sfui-21-forms}.spec.ts`) | ~10–40 test | AC-502 | PR เอกสาร r67 | — |
 | SFUI-N7 | ☐ guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 (กฎ 121) | `e2e/sfui-n2-dead-code.unit.spec.ts`, `e2e/support/sfui-source.ts` (export ตัวรวม), `src/lib/data/cookies.ts` (comment) | ~5 + ~20 test | AC-503 | PR เอกสาร r67 | — |

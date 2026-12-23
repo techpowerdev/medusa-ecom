@@ -219,6 +219,74 @@ test("AC-488 (b) / AC-487 (b): cart-item-remove-button ใน dropdown มีช
   })
 })
 
+// SFUI-N4 (spec 09 กฎ 118b, AC-500 (3)): ระหว่างลบ ปุ่มลบมี aria-busy="true" + disabled ทั้งใน cart dropdown และหน้า /cart; จบแล้วไม่มี aria-busy
+test("AC-500 (3): cart-item-remove-button ใน dropdown ระหว่างลบ aria-busy=true + disabled, จบแล้วไม่มี aria-busy", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+}) => {
+  await customerWithTwoLines(request, context, baseURL!)
+  await page.goto(`/${CC}`)
+  await expect.poll(async () => (await page.getByTestId("nav-cart-link").textContent()) ?? "").toContain("(2)")
+  const dropdown = await openDropdown(page)
+  const first = dropdown.getByTestId("cart-item").first()
+  const button = first.getByTestId("cart-item-remove-button")
+  await expect(button).not.toHaveAttribute("aria-busy")
+
+  await step("ระหว่างลบ (server action ค้าง): aria-busy=true + disabled", async () => {
+    const action = await holdNextServerAction(page)
+    await button.click()
+    await expect.poll(action.held).toBe(1)
+    await expect(button).toHaveAttribute("aria-busy", "true")
+    await expect(button).toBeDisabled()
+    action.release()
+  })
+
+  await step("ลบจบ (ตอบ 500): ไม่มี aria-busy และกดได้", async () => {
+    await expect(first.getByTestId("cart-item-remove-error")).toBeVisible({ timeout: 5000 })
+    await expect(button).not.toHaveAttribute("aria-busy")
+    await expect(button).toBeEnabled()
+  })
+})
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 375, height: 812 },
+]) {
+  test(`AC-500 (3): product-delete-button ใน /th/cart ระหว่างลบ aria-busy=true + disabled, จบแล้วไม่มี aria-busy (${viewport.width}px)`, async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+  }) => {
+    await page.setViewportSize(viewport)
+    await customerWithTwoLines(request, context, baseURL!)
+    await page.goto(`/${CC}/cart`)
+    await expect(page.getByTestId("product-row")).toHaveCount(2)
+    const first = page.getByTestId("product-row").first()
+    const button = first.getByTestId("product-delete-button")
+    await expect(button).not.toHaveAttribute("aria-busy")
+
+    await step("ระหว่างลบ (server action ค้าง): aria-busy=true + disabled", async () => {
+      const action = await holdNextServerAction(page)
+      await button.click()
+      await expect.poll(action.held).toBe(1)
+      await expect(button).toHaveAttribute("aria-busy", "true")
+      await expect(button).toBeDisabled()
+      action.release()
+    })
+
+    await step("ลบจบ (ตอบ 500): ไม่มี aria-busy และกดได้", async () => {
+      await expect(first.getByTestId("cart-item-remove-error")).toBeVisible({ timeout: 5000 })
+      await expect(button).not.toHaveAttribute("aria-busy")
+      await expect(button).toBeEnabled()
+    })
+  })
+}
+
 test("AC-100: ลบใน cart dropdown แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่", async ({
   page,
   context,
