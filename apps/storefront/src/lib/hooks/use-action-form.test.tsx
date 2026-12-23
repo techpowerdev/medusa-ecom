@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import PasswordInput from "@modules/common/components/password-input"
@@ -487,5 +488,81 @@ describe("useActionForm ค่าที่พิมพ์ก่อน hydrate (C
     expect((form.getValues() as Record<string, unknown>).country_code).toBeUndefined()
     expect(form.getValues("tag")).toBe("")
     expect(setValue).not.toHaveBeenCalled()
+  })
+})
+
+describe("useActionForm ข้าม checkbox ที่ลงทะเบียนกับ RHF ตอน hydrate (CORE-N12 กฎข้อ 192a, AC-512 (1) — review #1020)", () => {
+  // แบบ `same_as_billing` ของ checkout (shipping-address): Checkbox ของ Radix + Controller ใน <form> render
+  // <input type="checkbox" name=… value="on"> ซ่อนไว้ — ถ้าอ่านค่าจาก DOM ค่า true ของ RHF จะกลายเป็น "on" (checkbox เลิกติ๊ก ช่อง billing โผล่)
+  const checkboxSchema = z.object({ same_as_billing: z.boolean() })
+  type Values = { same_as_billing: boolean }
+
+  function CheckboxForm({ onForm }: { onForm?: (form: UseFormReturn<Values, unknown, Values>) => void }) {
+    const { form, formProps } = useActionForm({
+      schema: checkboxSchema,
+      action: async () => null,
+      initialState: null as State,
+      defaultValues: { same_as_billing: true },
+    })
+    onForm?.(form as unknown as UseFormReturn<Values, unknown, Values>)
+    return (
+      <form {...formProps} data-testid="form">
+        <Controller
+          name="same_as_billing"
+          control={form.control}
+          render={({ field }) => (
+            <Checkbox
+              // id ต่างจาก name แบบ checkout (`${formId}-same_as_billing`) — id เดียวกับ name ทำให้ namedItem ได้ RadioNodeList แล้วถูกข้ามด้วยเหตุอื่น
+              id="same-as-billing-control"
+              name={field.name}
+              checked={field.value === true}
+              onCheckedChange={(next) => field.onChange(next === true)}
+              onBlur={field.onBlur}
+              ref={field.ref}
+              data-testid="same-as-billing"
+            />
+          )}
+        />
+      </form>
+    )
+  }
+
+  const OriginalResizeObserver = globalThis.ResizeObserver
+  let hydrated: Root | undefined
+  beforeEach(() => {
+    // Radix Checkbox วัดขนาดด้วย ResizeObserver ซึ่ง jsdom ไม่มี
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+  })
+  afterEach(() => {
+    if (hydrated) act(() => hydrated!.unmount())
+    hydrated = undefined
+    globalThis.ResizeObserver = OriginalResizeObserver
+  })
+
+  it("ค่าเริ่ม true → หลัง hydrateRoot ยังเป็น true, ติ๊กอยู่ และไม่มีการ setValue", async () => {
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    host.innerHTML = renderToString(<CheckboxForm />)
+    let form: UseFormReturn<Values, unknown, Values> | undefined
+    let setValue: ReturnType<typeof vi.spyOn> | undefined
+    const onForm = (f: UseFormReturn<Values, unknown, Values>) => {
+      if (form) return
+      form = f
+      setValue = vi.spyOn(f, "setValue")
+    }
+    await act(async () => {
+      hydrated = hydrateRoot(host, <CheckboxForm onForm={onForm} />)
+    })
+    // self-check: ฟอร์มมี input checkbox ชื่อเดียวกับช่องที่ลงทะเบียน (ตัวที่ตัวกรอง type ต้องข้าม)
+    const bubble = (host.querySelector("form") as HTMLFormElement).elements.namedItem("same_as_billing")
+    expect(bubble).toBeInstanceOf(HTMLInputElement)
+    expect((bubble as HTMLInputElement).type).toBe("checkbox")
+    expect(form!.getValues("same_as_billing")).toBe(true)
+    expect(setValue).not.toHaveBeenCalled()
+    expect(host.querySelector('[data-testid="same-as-billing"]')!.getAttribute("data-state")).toBe("checked")
   })
 })

@@ -99,6 +99,8 @@ export function useActionForm<
   useLayoutEffect(() => {
     const formElement = formRef.current
     if (!formElement) return
+    // `_names.mount` เป็น field ภายในของ RHF (มี type ใน `Control` ของ 7.92.0 ที่ pin) — public API ไม่มีรายชื่อช่องที่ mount แบบ nested
+    // ตอน bump react-hook-form ต้องตรวจว่ายังมีและยังเก็บชื่อของ Controller ที่ลงทะเบียนตอน render (unit CORE-N12 ใน use-action-form.test.tsx)
     for (const name of form.control._names.mount) {
       const element = formElement.elements.namedItem(name)
       const isText =

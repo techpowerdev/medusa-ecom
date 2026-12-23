@@ -1,6 +1,6 @@
-# CORE-N12 — ผล test (spec 01 กฎข้อ 192, AC-511, AC-512) บน origin/develop d8266e02
+# CORE-N12 — ผล test (spec 01 กฎข้อ 192, AC-511, AC-512) บน origin/develop d8266e02 (รันใหม่หลังแก้ตาม review #1020)
 
-## AC-512 (1) unit `src/lib/hooks/use-action-form.test.tsx` — red บน develop (ก่อนแก้ hook)
+## AC-512 (1) unit `src/lib/hooks/use-action-form.test.tsx` — red บน develop (hook เดิม): (a), (ii) ×2 ล้ม
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (a) ช่องค่าเริ่ม "" ที่พิมพ์ใน DOM ก่อน hydrate → ช่องและ RHF ได้ค่าที่พิมพ์
 AssertionError: expected '' to be 'สมชาย' // Object.is equality
@@ -9,29 +9,39 @@ AssertionError: expected 'สมชาย' to be 'สมหญิง' // Object.
  FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (ii) ค่าเริ่มไม่ว่างแต่ถูกลบจนว่างใน DOM ก่อน hydrate → ได้ค่าใน DOM และ dirty
 AssertionError: expected 'สมชาย' to be '' // Object.is equality
  Test Files  1 failed (1)
-      Tests  3 failed | 18 passed (21)
+      Tests  3 failed | 19 passed (22)
 
-## AC-512 (1) mutant: ลบ `form.setValue(...)` ที่คืนค่าจาก DOM → test ล้ม
+## mutant 1: ลบ `form.setValue(...)` ที่คืนค่าจาก DOM → ล้ม
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
  FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (a) ช่องค่าเริ่ม "" ที่พิมพ์ใน DOM ก่อน hydrate → ช่องและ RHF ได้ค่าที่พิมพ์
+AssertionError: expected '' to be 'สมชาย' // Object.is equality
  FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (ii) ค่าเริ่มไม่ว่างแต่ถูกแก้เป็นค่าอื่นใน DOM ก่อน hydrate → ได้ค่าใน DOM และ dirty
+AssertionError: expected 'สมชาย' to be 'สมหญิง' // Object.is equality
  FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1)) > (ii) ค่าเริ่มไม่ว่างแต่ถูกลบจนว่างใน DOM ก่อน hydrate → ได้ค่าใน DOM และ dirty
+AssertionError: expected 'สมชาย' to be '' // Object.is equality
  Test Files  1 failed (1)
-      Tests  3 failed | 18 passed (21)
+      Tests  3 failed | 19 passed (22)
 
-## unit ทั้งชุดของ storefront (vitest) หลังแก้ — รวม use-action-form.test.tsx และ auth-field-errors.test.tsx
+## mutant 2 (review #1020 blocker): ลบตัวกรอง ` && !NON_TEXT_INPUT.has(element.type)` → case checkbox ที่ลงทะเบียน (Radix Checkbox แบบ same_as_billing) ล้ม: ได้ "on" แทน true
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/lib/hooks/use-action-form.test.tsx > useActionForm ข้าม checkbox ที่ลงทะเบียนกับ RHF ตอน hydrate (CORE-N12 กฎข้อ 192a, AC-512 (1) — review #1020) > ค่าเริ่ม true → หลัง hydrateRoot ยังเป็น true, ติ๊กอยู่ และไม่มีการ setValue
+AssertionError: expected 'on' to be true // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 passed (22)
+
+## unit ทั้งชุดของ storefront (vitest) หลังแก้ — รวม use-action-form.test.tsx (22) และ auth-field-errors.test.tsx
  Test Files  235 passed (235)
-      Tests  3311 passed (3311)
+      Tests  3312 passed (3312)
 
 ## AC-511 e2e `e2e/core-n12-type-before-hydrate.spec.ts` (prod build) — red บน develop (hook เดิม)
-  ✘  1 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375) (971ms)
-  ✘  2 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375) (647ms)
-  ✘  3 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375) (535ms)
-  ✘  4 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280) (891ms)
-  ✘  5 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280) (724ms)
-  ✘  6 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280) (604ms)
+  ✘  1 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375) (739ms)
+  ✘  2 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375) (402ms)
+  ✘  3 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375) (389ms)
+  ✘  4 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280) (788ms)
+  ✘  5 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280) (425ms)
+  ✘  6 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280) (365ms)
     Error: อีเมลคงอยู่หลัง hydrate
-    Expected: "e2e-core6-1798018129812-982911@example.com"
+    Expected: "e2e-core6-1798019223766-137653@example.com"
     Received: ""
     test-results/core-n12-type-before-hydra-c7774-ู่ระบบได้โดยไม่กรอกซ้ำ-375--chromium/test-failed-1.png
     Error: first-name-input คงค่าที่กรอกหลัง hydrate
@@ -39,11 +49,11 @@ AssertionError: expected 'สมชาย' to be '' // Object.is equality
     Received: ""
     test-results/core-n12-type-before-hydra-6e809-ดสมัครได้โดยไม่กรอกซ้ำ-375--chromium/test-failed-1.png
     Error: email-input คงค่าที่กรอก
-    Expected: "coren12-1798018132776-3saum7@example.com"
+    Expected: "coren12-1798019225369-z5ix5l@example.com"
     Received: ""
     test-results/core-n12-type-before-hydra-a5252-่ไม่ได้พิมพ์คงค่าเริ่ม-375--chromium/test-failed-1.png
     Error: อีเมลคงอยู่หลัง hydrate
-    Expected: "e2e-core6-1798018134169-44374@example.com"
+    Expected: "e2e-core6-1798019226416-887530@example.com"
     Received: ""
     test-results/core-n12-type-before-hydra-319ce-่ระบบได้โดยไม่กรอกซ้ำ-1280--chromium/test-failed-1.png
     Error: first-name-input คงค่าที่กรอกหลัง hydrate
@@ -51,22 +61,25 @@ AssertionError: expected 'สมชาย' to be '' // Object.is equality
     Received: ""
     test-results/core-n12-type-before-hydra-72c5e-สมัครได้โดยไม่กรอกซ้ำ-1280--chromium/test-failed-1.png
     Error: email-input คงค่าที่กรอก
-    Expected: "coren12-1798018137579-6y1xzn@example.com"
+    Expected: "coren12-1798019227996-62e79d@example.com"
     Received: ""
     test-results/core-n12-type-before-hydra-c204a-ไม่ได้พิมพ์คงค่าเริ่ม-1280--chromium/test-failed-1.png
   6 failed
 
 ## AC-511 e2e — green หลังแก้
-  ✓  1 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375) (865ms)
-  ✓  2 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375) (657ms)
-  ✓  3 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375) (271ms)
-  ✓  4 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280) (760ms)
-  ✓  5 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280) (745ms)
-  ✓  6 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280) (274ms)
+  ✓  1 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 375x812 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (375) (914ms)
+  ✓  2 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 375x812 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (375) (673ms)
+  ✓  3 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 375x812 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (375) (289ms)
+  ✓  4 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:56:9 › 1280x720 › AC-511 (1)(2): login — ค่าที่กรอกก่อน hydrate คงอยู่ และกดเข้าสู่ระบบได้โดยไม่กรอกซ้ำ (1280) (765ms)
+  ✓  5 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:79:9 › 1280x720 › AC-511 (3): สมัคร — ค่าที่กรอกก่อน hydrate คงอยู่ และกดสมัครได้โดยไม่กรอกซ้ำ (1280) (693ms)
+  ✓  6 [chromium] › e2e/core-n12-type-before-hydrate.spec.ts:106:9 › 1280x720 › AC-511 (4): สมัคร — กรอกแค่อีเมลก่อน hydrate → ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม (1280) (290ms)
   6 passed (4.0s)
 
 ## AC-511 e2e — --repeat-each=3
-  18 passed (7.1s)
+  18 passed (6.5s)
+
+## หลังแก้ตาม review: sfui-26f-checkout-field-errors (ฟอร์ม checkout ที่มี same_as_billing)
+  16 passed (1.2m)
 
 ## AC-512 (3) regression e2e (23 ไฟล์ 103 test) — 4 test ล้มด้วย ENOENT ของ test-results/ (builder รัน project unit พร้อมกันจนลบ outputDir — ไม่ใช่ test) แล้วรันซ้ำ 4 ไฟล์นั้นผ่าน
   ✓    2 [chromium] › e2e/core-23c-account-forms.spec.ts:62:7 › AC-112 › เพิ่มที่อยู่ล้ม (500) → ค่าที่พิมพ์ยังอยู่และ error ไทย (1.2s)
@@ -179,8 +192,7 @@ AssertionError: expected 'สมชาย' to be '' // Object.is equality
   30 passed (1.7m)
 
 ## playwright project unit
-
-  408 passed (7.8s)
+  408 passed
 
 ## pnpm lint && pnpm typecheck
 lint exit 0 (0 errors), typecheck exit 0
