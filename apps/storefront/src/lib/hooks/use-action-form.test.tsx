@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
+import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import PasswordInput from "@modules/common/components/password-input"
 import RequiredMark from "@modules/common/components/required-mark"
 import { act } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { createRoot, hydrateRoot, type Root } from "react-dom/client"
 import { renderToString } from "react-dom/server"
-import { Controller } from "react-hook-form"
+import { Controller, type UseFormReturn } from "react-hook-form"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import * as z from "zod/mini"
 
@@ -368,5 +369,200 @@ describe("PasswordInput / RequiredMark (กฎ 104, AC-262 (5))", () => {
       clone.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove())
       expect(clone.textContent?.trim()).toBe(label)
     }
+  })
+})
+
+describe("useActionForm ค่าที่พิมพ์ก่อน hydrate (CORE-N12 spec 01 กฎข้อ 192, AC-512 (1))", () => {
+  // HTML จาก server → ตั้ง value ใน DOM (ผู้ใช้พิมพ์/autofill ก่อน JS โหลด) → hydrateRoot → ค่าในช่องและใน RHF ต้องเป็นค่าใน DOM
+  type Values = { first_name: string; nick?: string | null; note?: string | null; tag: string }
+  const looseSchema = z.object({
+    first_name: z.string(),
+    nick: z.optional(z.nullable(z.string())),
+    note: z.optional(z.nullable(z.string())),
+    tag: z.string(),
+  })
+  type Form = UseFormReturn<Values, unknown, Values>
+  type Defaults = Partial<Record<keyof Values, string | null | undefined>>
+
+  function HydrateForm({ defaults, onForm }: { defaults: Defaults; onForm?: (form: Form) => void }) {
+    const { form, formProps } = useActionForm({
+      schema: looseSchema,
+      action: async () => null,
+      initialState: null as State,
+      defaultValues: defaults as Values,
+    })
+    onForm?.(form as unknown as Form)
+    const text = (name: keyof Values, testId: string) => (
+      <Controller
+        name={name}
+        control={form.control}
+        render={({ field }) => <Input {...field} value={field.value ?? ""} data-testid={testId} />}
+      />
+    )
+    return (
+      <form {...formProps} data-testid="form">
+        <input type="hidden" name="country_code" defaultValue="th" data-testid="country-code" />
+        {text("first_name", "first-name-input")}
+        {text("nick", "nick-input")}
+        {text("note", "note-input")}
+        {text("tag", "tag-input")}
+        {/* ชื่อซ้ำกับช่องที่ลงทะเบียน → namedItem คืน RadioNodeList → ข้าม */}
+        <input type="hidden" name="tag" defaultValue="" />
+      </form>
+    )
+  }
+
+  let hydrated: Root | undefined
+  afterEach(() => {
+    if (hydrated) act(() => hydrated!.unmount())
+    hydrated = undefined
+  })
+
+  /** render บน server → แก้ DOM ตาม `typed` → hydrate; คืน form ของ client และ spy ของ setValue */
+  const hydrateWith = async (defaults: Defaults, typed: Record<string, string>) => {
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    host.innerHTML = renderToString(<HydrateForm defaults={defaults} />)
+    for (const [testId, value] of Object.entries(typed)) {
+      ;(host.querySelector(`[data-testid="${testId}"]`) as HTMLInputElement).value = value
+    }
+    let form: Form | undefined
+    let setValue: ReturnType<typeof vi.spyOn> | undefined
+    const onForm = (f: Form) => {
+      if (form) return
+      form = f
+      setValue = vi.spyOn(f, "setValue")
+    }
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      await act(async () => {
+        hydrated = hydrateRoot(host, <HydrateForm defaults={defaults} onForm={onForm} />)
+      })
+    } finally {
+      spy.mockRestore()
+    }
+    const dom = (testId: string) => (host.querySelector(`[data-testid="${testId}"]`) as HTMLInputElement).value
+    return { form: form!, setValue: setValue!, dom, host }
+  }
+
+  it("(a) ช่องค่าเริ่ม \"\" ที่พิมพ์ใน DOM ก่อน hydrate → ช่องและ RHF ได้ค่าที่พิมพ์", async () => {
+    const { form, dom } = await hydrateWith({ first_name: "", tag: "" }, { "first-name-input": "สมชาย" })
+    expect(dom("first-name-input")).toBe("สมชาย")
+    expect(form.getValues("first_name")).toBe("สมชาย")
+    expect(form.getFieldState("first_name").isDirty).toBe(true)
+  })
+
+  it("(i) ค่าเริ่มไม่ว่างที่ DOM ไม่ถูกแตะ → คงค่าเริ่ม ไม่ dirty", async () => {
+    const { form, dom, setValue } = await hydrateWith({ first_name: "สมชาย", tag: "" }, {})
+    expect(dom("first-name-input")).toBe("สมชาย")
+    expect(form.getValues("first_name")).toBe("สมชาย")
+    expect(form.getFieldState("first_name").isDirty).toBe(false)
+    expect(setValue).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["แก้เป็นค่าอื่น", "สมหญิง"],
+    ["ลบจนว่าง", ""],
+  ])("(ii) ค่าเริ่มไม่ว่างแต่ถูก%sใน DOM ก่อน hydrate → ได้ค่าใน DOM และ dirty", async (_label, value) => {
+    const { form, dom } = await hydrateWith({ first_name: "สมชาย", tag: "" }, { "first-name-input": value })
+    expect(dom("first-name-input")).toBe(value)
+    expect(form.getValues("first_name")).toBe(value)
+    expect(form.getFieldState("first_name").isDirty).toBe(true)
+  })
+
+  it("(iii) ค่าใน RHF เป็น undefined / null ขณะ DOM เป็น \"\" → ไม่ setValue ไม่ dirty", async () => {
+    const { form, setValue } = await hydrateWith({ first_name: "", nick: undefined, note: null, tag: "" }, {})
+    expect(setValue).not.toHaveBeenCalled()
+    expect(form.getValues("nick")).toBeUndefined()
+    expect(form.getValues("note")).toBeNull()
+    expect(form.getFieldState("nick").isDirty).toBe(false)
+    expect(form.getFieldState("note").isDirty).toBe(false)
+    expect(form.formState.isDirty).toBe(false)
+  })
+
+  it("(iv) hidden ที่ไม่ได้ลงทะเบียนไม่ถูกอ่าน; ช่องชื่อซ้ำ (RadioNodeList) ถูกข้าม", async () => {
+    const { form, setValue } = await hydrateWith(
+      { first_name: "", tag: "" },
+      { "country-code": "xx", "tag-input": "ซ้ำ" }
+    )
+    expect((form.getValues() as Record<string, unknown>).country_code).toBeUndefined()
+    expect(form.getValues("tag")).toBe("")
+    expect(setValue).not.toHaveBeenCalled()
+  })
+})
+
+describe("useActionForm ข้าม checkbox ที่ลงทะเบียนกับ RHF ตอน hydrate (CORE-N12 กฎข้อ 192a, AC-512 (1) — review #1020)", () => {
+  // แบบ `same_as_billing` ของ checkout (shipping-address): Checkbox ของ Radix + Controller ใน <form> render
+  // <input type="checkbox" name=… value="on"> ซ่อนไว้ — ถ้าอ่านค่าจาก DOM ค่า true ของ RHF จะกลายเป็น "on" (checkbox เลิกติ๊ก ช่อง billing โผล่)
+  const checkboxSchema = z.object({ same_as_billing: z.boolean() })
+  type Values = { same_as_billing: boolean }
+
+  function CheckboxForm({ onForm }: { onForm?: (form: UseFormReturn<Values, unknown, Values>) => void }) {
+    const { form, formProps } = useActionForm({
+      schema: checkboxSchema,
+      action: async () => null,
+      initialState: null as State,
+      defaultValues: { same_as_billing: true },
+    })
+    onForm?.(form as unknown as UseFormReturn<Values, unknown, Values>)
+    return (
+      <form {...formProps} data-testid="form">
+        <Controller
+          name="same_as_billing"
+          control={form.control}
+          render={({ field }) => (
+            <Checkbox
+              // id ต่างจาก name แบบ checkout (`${formId}-same_as_billing`) — id เดียวกับ name ทำให้ namedItem ได้ RadioNodeList แล้วถูกข้ามด้วยเหตุอื่น
+              id="same-as-billing-control"
+              name={field.name}
+              checked={field.value === true}
+              onCheckedChange={(next) => field.onChange(next === true)}
+              onBlur={field.onBlur}
+              ref={field.ref}
+              data-testid="same-as-billing"
+            />
+          )}
+        />
+      </form>
+    )
+  }
+
+  const OriginalResizeObserver = globalThis.ResizeObserver
+  let hydrated: Root | undefined
+  beforeEach(() => {
+    // Radix Checkbox วัดขนาดด้วย ResizeObserver ซึ่ง jsdom ไม่มี
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+  })
+  afterEach(() => {
+    if (hydrated) act(() => hydrated!.unmount())
+    hydrated = undefined
+    globalThis.ResizeObserver = OriginalResizeObserver
+  })
+
+  it("ค่าเริ่ม true → หลัง hydrateRoot ยังเป็น true, ติ๊กอยู่ และไม่มีการ setValue", async () => {
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    host.innerHTML = renderToString(<CheckboxForm />)
+    let form: UseFormReturn<Values, unknown, Values> | undefined
+    let setValue: ReturnType<typeof vi.spyOn> | undefined
+    const onForm = (f: UseFormReturn<Values, unknown, Values>) => {
+      if (form) return
+      form = f
+      setValue = vi.spyOn(f, "setValue")
+    }
+    await act(async () => {
+      hydrated = hydrateRoot(host, <CheckboxForm onForm={onForm} />)
+    })
+    // self-check: ฟอร์มมี input checkbox ชื่อเดียวกับช่องที่ลงทะเบียน (ตัวที่ตัวกรอง type ต้องข้าม)
+    const bubble = (host.querySelector("form") as HTMLFormElement).elements.namedItem("same_as_billing")
+    expect(bubble).toBeInstanceOf(HTMLInputElement)
+    expect((bubble as HTMLInputElement).type).toBe("checkbox")
+    expect(form!.getValues("same_as_billing")).toBe(true)
+    expect(setValue).not.toHaveBeenCalled()
+    expect(host.querySelector('[data-testid="same-as-billing"]')!.getAttribute("data-state")).toBe("checked")
   })
 })
