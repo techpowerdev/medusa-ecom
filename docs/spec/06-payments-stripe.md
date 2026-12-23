@@ -1727,13 +1727,13 @@ none ใหม่ (response เดิม) · handler ของ hook ใหม่
   `MathBN.eq(cart.payment_collection?.raw_amount ?? -1, cart.raw_total)` และ `cart.payment_collection.currency_code !== cart.currency_code` และ hook `validate` ประกาศก่อน `deletePaymentSessionsWorkflow` (ลำดับใน source) — ล้มเมื่อ bump แล้วเปลี่ยน;
   (3) handler: 45b เท็จ → ไม่เรียก query/payment module; จริง → เรียกตัวไม่ถือ lock ด้วย `{ cancel: true }` และ **ไม่เรียก `locking.execute`**; (4) static: `paymentProviderService_` ใต้ `apps/backend/src/**` (ยกเว้น `__tests__`) อยู่ใน
   `src/lib/stripe-session-guard.ts` ที่เดียว (ปรับ test AC-553 (5) ตามที่ย้าย); test AC-553 อื่นผ่านโดยไม่แก้ค่าที่คาด (แก้ได้แค่ path import/mock)
-- ☐ AC-557 (PAY-N7b, กฎข้อ 46) integration http ไฟล์เดิม `integration-tests/http/group-buy-payment-check.spec.ts` (mock SDK แบบเดิม `:115-145`) test แยกต่อสถานะ:
+- ☑ AC-557 (PAY-N7b, กฎข้อ 46) integration http ไฟล์เดิม `integration-tests/http/group-buy-payment-check.spec.ts` (mock SDK แบบเดิม `:115-145`) test แยกต่อสถานะ:
   (1) **ยังไม่จ่าย** (`requires_action`) → membership `cancelled`, session ถูกลบ, `cancel` กับ PI 2 ครั้ง และครั้งแรกก่อน order ถูกยกเลิก (วิธี: ใน `mockImplementation` ของ `cancel` ครั้งแรก
   `await getContainer().resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "order", fields: ["status"], filters: { id: orderId } })` เก็บค่าไว้ → หลัง job assert ค่านั้น ≠ `"canceled"` และ membership ณ ตอนนั้น `awaiting_payment`) (**ล้มบน develop** — 1 ครั้ง หลังยกเลิก order);
   (2) **จ่ายสำเร็จระหว่างยกเลิก** (cancel reject `succeeded` แล้วสลับ) → membership `paid`, order เป็น order ปกติ (แปลงแล้ว), session เดิมอยู่, ไม่มีอีเมล `GROUP_BUY_PAYMENT_EXPIRED` (**ล้มบน develop** — `cancelled`);
   (3) `processing` → `retry` เดิม และ `cancel` ไม่ถูกเรียก; (4) **provider error ตอนยกเลิก** (PI ยังเปิด) ก่อนเพดาน → `retry`: membership `awaiting_payment`, session อยู่, warn `GROUP_BUY_PAYMENT_CHECK_FAILED` 1 บรรทัด
   (**ล้มบน develop** — `cancelled`); เลยเพดาน 15 นาที → give_up ทางเดิม; (5) regression: (a), (a2), (b), (c) เดิม + `group-buy-payment-closed.spec.ts` ผ่านโดยไม่แก้ค่าที่คาด
-- ☐ AC-558 (PAY-N7b, กฎข้อ 46) unit jest `workflows/group-buy/__tests__/membership-payment.unit.spec.ts`: decision ไม่ใช่ `unpaid` → ไม่เรียกตัวยกเลิก; `unpaid` + `canceled` → ไม่เรียก, decision `unpaid`;
+- ☑ AC-558 (PAY-N7b, กฎข้อ 46) unit jest `workflows/group-buy/__tests__/membership-payment.unit.spec.ts`: decision ไม่ใช่ `unpaid` → ไม่เรียกตัวยกเลิก; `unpaid` + `canceled` → ไม่เรียก, decision `unpaid`;
   `unpaid` + สถานะไม่รู้จัก → ผล `error` → `retry`; ยกเลิกล้ม + ตรวจซ้ำได้ payment → `paid` + `payment_id`; ตรวจซ้ำได้ `processing` → `retry`; ตรวจซ้ำยังเปิด → `retry` (เลยเพดาน → `give_up`)
 
 ### Non-functional (PAY-N7)
@@ -1756,7 +1756,7 @@ none ใหม่ (response เดิม) · handler ของ hook ใหม่
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | PAY-N7a | ☑ (backend) ย้ายตรรกะ guard ไป `src/lib/` + handler `refreshPaymentCollectionForCartWorkflow.hooks.validate` ยกเลิก PI เฉพาะเมื่อ refresh จะลบ session (กฎข้อ 45) | `src/lib/stripe-session-guard.ts` (ใหม่), `src/api/store/payment-collections/stripe-session-guard.ts`, `src/workflows/hooks/refresh-payment-collection-paid-guard.ts` (ใหม่), unit `__tests__` (guard + hook), `integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts` | ~110 LOC (ย้าย ~70) + ~280 test | AC-555–556 | PR เอกสาร PAY-N7 | — |
-| PAY-N7b | ☐ (backend) `checkMembershipPaymentStep` ยกเลิก PI ก่อนตัดสิน `unpaid` + ตรวจซ้ำเมื่อยกเลิกล้ม (กฎข้อ 46) | `src/workflows/group-buy/membership-payment.ts`, `workflows/group-buy/__tests__/membership-payment.unit.spec.ts`, `integration-tests/http/group-buy-payment-check.spec.ts` | ~40 LOC + ~180 test | AC-557–558 | PAY-N7a (ใช้ helper ใน `src/lib/`) | — |
+| PAY-N7b | ☑ (backend) `checkMembershipPaymentStep` ยกเลิก PI ก่อนตัดสิน `unpaid` + ตรวจซ้ำเมื่อยกเลิกล้ม (กฎข้อ 46) | `src/workflows/group-buy/membership-payment.ts`, `workflows/group-buy/__tests__/membership-payment.unit.spec.ts`, `integration-tests/http/group-buy-payment-check.spec.ts` | ~40 LOC + ~180 test | AC-557–558 | PAY-N7a (ใช้ helper ใน `src/lib/`) | — |
 
 TDD: test red บน develop ก่อน (บันทึกผล) → แก้ · branch `feat/PAY-N7a-cancel-before-refresh`, `feat/PAY-N7b-gb-cancel-before-expire` จาก `develop` (N7b แตกหลัง N7a merge — หรือ stack ในเครื่องแล้วเปิด PR ทั้งชุด) ·
 CI: `src/lib/stripe-session-guard.ts` (`*stripe*`), `src/workflows/hooks/*`, `src/api/store/payment-collections/*`, `src/workflows/group-buy/membership-payment.ts` (`*payment*`) → `backend=true` + `refund_email=true`

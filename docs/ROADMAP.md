@@ -312,7 +312,7 @@ Depends ทุกตัว = PR เอกสาร r69 · branch `feat/<TASK>-<s
 |---|---|---|---|---|---|---|---|
 | PAY-N6 | 06 | guard อ่านสถานะ → ยกเลิกเฉพาะ PI ที่ยังไม่จ่ายผ่าน provider ใต้ lock ก่อน `next()` (`processing` ห้ามยกเลิก → 409); ยกเลิกล้ม → ตรวจซ้ำ → 409 / fail closed | `payment-collections/stripe-session-guard.ts` + integration/unit | AC-552–554 | PR เอกสาร r70 | — | ☑ #1047 |
 | PAY-N7a | 06 | ย้ายตรรกะ guard ไป `src/lib/` + hook `validate` ของ `refreshPaymentCollectionForCartWorkflow` ยกเลิก PI เฉพาะเมื่อจะลบ session (ยอด/สกุลเงินเปลี่ยน) | `lib/stripe-session-guard.ts`, `workflows/hooks/refresh-payment-collection-paid-guard.ts` | AC-555–556 | PR เอกสาร PAY-N7 | — | ☑ |
-| PAY-N7b | 06 | GB หมดเวลา: `checkMembershipPaymentStep` ยกเลิก PI ก่อนตัดสิน `unpaid`; ยกเลิกล้ม → ตรวจซ้ำ (paid → capture, ไม่ชัด → retry) | `workflows/group-buy/membership-payment.ts` | AC-557–558 | PAY-N7a | — | ☐ |
+| PAY-N7b | 06 | GB หมดเวลา: `checkMembershipPaymentStep` ยกเลิก PI ก่อนตัดสิน `unpaid`; ยกเลิกล้ม → ตรวจซ้ำ (paid → capture, ไม่ชัด → retry) | `workflows/group-buy/membership-payment.ts` | AC-557–558 | PAY-N7a | — | ☑ |
 
 - ลำดับ: PR เอกสาร r70 → PAY-N6 ☑ #1047 → PR เอกสาร PAY-N7 → PAY-N7a → PAY-N7b (ใช้ helper ของ N7a — stack ในเครื่องแล้วเปิด PR ทั้งชุดได้)
 - closure `refund_email` + `backend` (`api/store/payment-collections/*`) → CI รัน backend-tests + pay-19 · storefront ไม่แก้ (e2e พร้อมเพย์/บัตร = regression AC-554)

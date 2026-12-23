@@ -136,3 +136,67 @@ Tests:       64 passed, 64 total
 ## ชุด unit ทั้งหมด + lint + typecheck + build
 pnpm --filter backend test:unit → Test Suites: 161 passed · Tests: 3180 passed
 pnpm lint → 0 errors · pnpm typecheck → ผ่าน · pnpm --filter backend build → ผ่าน
+
+# PAY-N7b — ผล test (spec 06 กฎข้อ 46, AC-557–558, ADR-015 ภาคผนวก 4 + ADR-024) — stack บน PAY-N7a (#1049, 6a8c27e3)
+# Medusa 2.23.1 · jest backend · integration รันทีละไฟล์ (--listTests = 1 ไฟล์) · Stripe SDK mock (ไม่ใช้ key จริง)
+
+## AC-557 integration red บน base (test ใหม่ + โค้ดของ PAY-N7a — check step ยังไม่ยกเลิก)
+## group-buy-payment-check.spec.ts -t "PAY-N7b"
+      ✕ (1) unpaid (requires_action) → PI cancelled before the order is cancelled, then expired as before (cancel twice)
+      ✕ (2) paid while cancelling (cancel rejects succeeded) → re-check finds the payment: captured, membership paid, order placed, no expired email
+      ✓ (3) processing → retry as before; cancel not called
+      ✕ (4) provider error while cancelling (PI still open) → retry under the cap; past 15 minutes → give up as before
+Tests:       3 failed, 7 skipped, 1 passed, 11 total
+# สาเหตุที่ล้ม (ตรงตามที่ spec ระบุ):
+#  (1) cancel ครั้งแรกเกิดหลังยกเลิก order (ณ cancel ครั้งแรก: order canceled, membership cancelled) — เป็น deletePayment ครั้งเดียว
+#  (2) membership cancelled — คาด paid
+#  (4) membership cancelled — คาด awaiting_payment (retry)
+#  (3) processing → retry ผ่านอยู่แล้วบน base (regression ของพฤติกรรมเดิม)
+
+## AC-558 unit red บน base (membership-payment.unit.spec.ts)
+#  5 failed / 5 passed / 10 total — ล้ม: unpaid+PI เปิด (cancel 0 ครั้ง), สถานะไม่รู้จัก (unpaid แทน retry), ยกเลิกล้ม×3 (cancel 0 ครั้ง / unpaid)
+#  ผ่านอยู่แล้ว: decision ไม่ใช่ unpaid → ไม่เรียกตัวยกเลิก, unpaid+canceled → ไม่เรียก (พฤติกรรมเดิมที่ต้องคง)
+
+## AC-557 green — group-buy-payment-check.spec.ts ทั้งไฟล์
+    ✓ (a) PI succeeded at the provider but no webhook yet → job captures, membership paid, order placed; late webhook is a no-op
+    ✓ (a2) payment found but convert fails → re-picked within 15 minutes without the provider; not re-captured past 15 minutes
+    ✓ (b) PI requires_action (NOT_ALLOWED = unpaid) → session deleted, membership cancelled; no session → provider not called
+    ✓ (c) provider down / pending_authorization / PI processing → retry: not cancelled, session kept, one warn per run
+    ✓ (c) still unverifiable 16 minutes past the deadline → give up: cancel + error log + one ops email; another member paid in the same run
+    ✓ (d) give-up runs twice (expire failed in the first run) → exactly one ops email in the notification module
+    ✓ give-up alert email fails at the notification provider once → next give-up sends exactly one success email, a third sends nothing
+      ✓ (1) unpaid (requires_action) → PI cancelled before the order is cancelled, then expired as before (cancel twice)
+      ✓ (2) paid while cancelling (cancel rejects succeeded) → re-check finds the payment: captured, membership paid, order placed, no expired email
+      ✓ (3) processing → retry as before; cancel not called
+      ✓ (4) provider error while cancelling (PI still open) → retry under the cap; past 15 minutes → give up as before
+Tests:       11 passed, 11 total
+
+## AC-557 (5) regression — group-buy-payment-closed.spec.ts ทั้งไฟล์
+    ✓ (a) awaiting_payment past pay_deadline_at (job not run yet) → 400 GB_PAYMENT_CLOSED, provider not called
+    ✓ (b) membership cancelled → 400 GB_PAYMENT_CLOSED, provider not called
+    ✓ (c) awaiting_payment before the deadline → 200 with a Stripe session (regression spec 06 AC-18)
+    ✓ (d) collection of a normal cart → unchanged behaviour (200)
+    ✓ (e) payment-deadline job deletes the pending session through the provider; membership cancelled, collection canceled
+    ✓ (f) provider deletePayment throws → membership/order still cancelled, one warn GROUP_BUY_SESSION_CANCEL_FAILED
+    ✓ (f2) two pending sessions, provider fails on one → the other stays deleted (not recreated), one warn for the failed id
+    ✓ (g) accepted race: webhook payment_intent.succeeded for the deleted session → PAYMENT_WEBHOOK_SESSION_NOT_FOUND + one ops email, no payment/refund
+Tests:       8 passed, 8 total
+# ค่าที่คาดที่ต้องเปลี่ยน (ผลบังคับของกฎ 46a/AC-557 (1) — spec (5) เขียนว่า "ไม่แก้ค่าที่คาด" ซึ่งเป็นไปไม่ได้ ระบุใน PR):
+#  payment-check (b) และ payment-closed (e): cancel 1 → 2 ครั้ง (check step + deletePayment ตาม AC-557 (1))
+#  payment-closed (f)/(f2): mock ให้ cancel ครั้งแรก (check step) สำเร็จ แล้วล้มเฉพาะ deletePayment — ค่าที่คาดไม่เปลี่ยน
+#   (ถ้าล้มตั้งแต่ครั้งแรก = retry ตามกฎ 46b membership ไม่ถูกยกเลิก — เจตนาของ test คือ best-effort ของ deleteMemberPaymentSessionsStep)
+#  ผลก่อนปรับ (โค้ดใหม่ + test เดิม): payment-check (b) cancel 2 ≠ 1; payment-closed (e) cancel 2 ≠ 1, (f)/(f2) membership awaiting_payment ≠ cancelled — 3 failed / 5 passed
+
+## regression group-buy อื่นที่เรียก job หมดเวลา (ไม่แก้)
+## group-buy-payment.spec.ts
+Tests:       16 passed, 16 total
+## group-buy-outcome.spec.ts
+Tests:       11 passed, 11 total
+
+## AC-558 unit green + ทั้งชุด
+## membership-payment.unit.spec.ts: 10 passed
+## pnpm --filter backend test:unit
+Test Suites: 161 passed, 161 total
+Tests:       3187 passed, 3187 total
+
+## pnpm lint && pnpm typecheck → exit 0 (storefront lint 0 errors, 25 warnings เดิม) · pnpm --filter backend build → สำเร็จ
