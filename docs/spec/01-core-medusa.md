@@ -4267,7 +4267,7 @@ none
      (d) `support/hydration.ts` ไม่ถูก import จากไฟล์ใน closure `refund_email` (ไม่งั้นต้องเพิ่ม pattern ใน `tools/ci/classify-changes.sh` + เคสใน `classify-changes.test.sh` ตามกฎ 33e spec 07)
 
 ### Acceptance criteria (r68 — spec 01)
-- AC-543 (CORE-N13, กฎข้อ 193) (1) static/unit ใหม่ `e2e/core-n13-cart-address.unit.spec.ts` (ชุด `test:e2e:unit`): ที่อยู่ค่าเริ่มจากฟังก์ชันที่ export (กฎ 193) แปลงด้วย
+- ☑ AC-543 (CORE-N13, กฎข้อ 193) (1) static/unit ใหม่ `e2e/core-n13-cart-address.unit.spec.ts` (ชุด `test:e2e:unit`): ที่อยู่ค่าเริ่มจากฟังก์ชันที่ export (กฎ 193) แปลงด้วย
   `addressValues` แล้ว `addressSchema.safeParse` สำเร็จ (ถ้า runner ของ e2e unit import schema จาก `src/` ไม่ได้ ให้เทียบว่ามีค่าไม่ว่างครบ `REQUIRED_ADDRESS_FIELDS` + `phone` แทน);
   แบบ legacy ไม่มี `address_2`/`province`/`phone` และช่องอื่นเท่าค่าเดิม (`"1 Sukhumvit Rd"`, `"Bangkok"`, `"10110"`); source ของ `cartReadyForPayment` ส่งที่อยู่จากฟังก์ชันนั้น (ไม่มี object literal ของที่อยู่ในฟังก์ชัน)
   — **ล้มบน develop** (ไม่มี export / ค่าเริ่มไม่ผ่าน schema); (2) `e2e/sfui-18-thai-address.spec.ts` AC-51 ส่ง option legacy และผ่านโดย assert เดิม;
@@ -4287,7 +4287,7 @@ static/unit (`test:e2e:unit`): AC-543 (1), AC-544 (1), (3) · e2e prod build: AC
 ### Tasks (r68 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N13 | (test-only) ที่อยู่ของ `cartReadyForPayment` ผ่าน `addressSchema` + option legacy ให้ AC-51 (กฎข้อ 193) | `e2e/support/medusa.ts`, `e2e/sfui-18-thai-address.spec.ts` (AC-51 ส่ง option), ใหม่ `e2e/core-n13-cart-address.unit.spec.ts` | ~20 + ~50 test | AC-543 | PR เอกสาร r68 | — |
+| CORE-N13 | ☑ (test-only) ที่อยู่ของ `cartReadyForPayment` ผ่าน `addressSchema` + option legacy ให้ AC-51 (กฎข้อ 193) | `e2e/support/medusa.ts`, `e2e/sfui-18-thai-address.spec.ts` (AC-51 ส่ง option), ใหม่ `e2e/core-n13-cart-address.unit.spec.ts` | ~20 + ~50 test | AC-543 | PR เอกสาร r68 | — |
 | CORE-N14 | ☑ (test-only) ตัวรอ hydrate ตัวเดียวใน `e2e/support/hydration.ts` แทน 4 สำเนา + guard (กฎข้อ 194) | ใหม่ `e2e/support/hydration.ts`, `e2e/{core-n4-sign-in-again-link,core-n12-type-before-hydrate,sfui-n9-search-pending,line-6c-liff-state}.spec.ts`, ใหม่ `e2e/core-n14-hydration-helper.unit.spec.ts` | ~30 − ~30 + ~40 test | AC-544 | PR เอกสาร r68 | — |
 
 CORE-N13 ∥ CORE-N14 (ไม่มีไฟล์ร่วม — core-n4 เรียก `cartReadyForPayment` แต่ CORE-N13 ไม่แก้ไฟล์นั้น; ตัวที่ merge ทีหลัง sync แล้วรัน core-n4 ซ้ำ) ·

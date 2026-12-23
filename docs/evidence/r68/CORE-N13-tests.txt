@@ -1,0 +1,129 @@
+CORE-N13 (spec 01 กฎข้อ 193, AC-543) — ผล test บน branch test/CORE-N13-cart-address-schema (ฐาน develop b531f1a1)
+prod build: backend NODE_ENV=production build + medusa start (:9420), storefront next build + start (:8420); ไม่มี Stripe key ในเครื่อง
+
+== AC-543 (1) RED บน develop: e2e/core-n13-cart-address.unit.spec.ts (ก่อนแก้ support/medusa.ts) ==
+  ✘  1 [unit] › e2e/core-n13-cart-address.unit.spec.ts:14:5 › ค่าเริ่มของ cartAddress ผ่าน addressSchema หลังแปลงด้วย addressValues (4ms)
+  ✘  2 [unit] › e2e/core-n13-cart-address.unit.spec.ts:22:5 › cartAddress แบบ legacy = ที่อยู่เดิม (ไม่มี address_2/province/phone) (4ms)
+  ✘  3 [unit] › e2e/core-n13-cart-address.unit.spec.ts:36:5 › cartReadyForPayment ส่งที่อยู่จาก cartAddress (ไม่มี object literal ของที่อยู่ในฟังก์ชัน) (3ms)
+    Error: support/medusa.ts export cartAddress
+    Expected: "function"
+    Received: "undefined"
+    Error: support/medusa.ts export cartAddress
+    Expected: "function"
+    Received: "undefined"
+    Error: expect(received).toMatch(expected)
+    Expected pattern: /cartAddress\(\s*country\s*,\s*\{\s*legacy:\s*legacyAddress\s*\}\s*\)/
+  3 failed
+
+== AC-543 (1) GREEN: ชุด test:e2e:unit ทั้งหมด (รวมไฟล์ใหม่) ==
+  ✓   28 [unit] › e2e/core-n13-cart-address.unit.spec.ts:14:5 › ค่าเริ่มของ cartAddress ผ่าน addressSchema หลังแปลงด้วย addressValues (16ms)
+  ✓   31 [unit] › e2e/core-n13-cart-address.unit.spec.ts:22:5 › cartAddress แบบ legacy = ที่อยู่เดิม (ไม่มี address_2/province/phone) (1ms)
+  ✓   32 [unit] › e2e/core-n13-cart-address.unit.spec.ts:36:5 › cartReadyForPayment ส่งที่อยู่จาก cartAddress (ไม่มี object literal ของที่อยู่ในฟังก์ชัน) (1ms)
+
+  411 passed (5.8s)
+
+== AC-543 (2) mutant: AC-51 ไม่ส่ง legacyAddress → ล้ม (พิสูจน์ว่า option จำเป็น) แล้วคืนไฟล์ ==
+    Expected value: "1 Sukhumvit Rd Bangkok 10110"
+    Received array: ["ที่อยู่จัดส่ง", "Somchai Jaidee", "1 Sukhumvit Rd Khlong Toei Nuea Bangkok Bangkok 10110"]
+    test-results/sfui-18-thai-address-AC-51-fffcd-ไม่มีจุลภาคหรือช่องว่างซ้อน-chromium/test-failed-1.png
+  1 failed
+
+== AC-543 (2)–(3) regression e2e (chromium, prod build) ==
+เกณฑ์เลือกไฟล์: grep shipping-address-summary|billing-address-summary|Sukhumvit|Bangkok|address-2-input|state-input|phone-input ในไฟล์ที่เรียก cartReadyForPayment (9 ไฟล์)
++ ไฟล์ที่เรียก placeOrder และตรวจที่อยู่ (core-22, core-23, core-32, sfui-12c, sfui-16, sfui-5d, thai-ui-cart-order) + core-66, core-n4-sign-in-again-link, group-buy-join
+pay-19-promptpay-refunded-reload ต้องใช้ Stripe + E2E_PROMPTPAY_REFUND_EMAIL → รอ CI (closure refund_email)
+  ✓   1 [chromium] › e2e/core-23-profile-order.spec.ts:42:5 › AC-85: ล้างช่องเบอร์แล้วบันทึก → phone ว่าง และแสดง ยังไม่ได้ระบุ
+  ✓   4 [chromium] › e2e/core-23-profile-order.spec.ts:74:5 › AC-86, AC-89: อีเมลอ่านอย่างเดียว และ ยังไม่ได้ระบุ ชิดแนวเดียวกับค่าชื่อ
+  ✓   3 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:38:5 › AC-125 checkout: ขั้น delivery ของ cart t-shirt มี Standard ไม่มี Digital delivery
+  ✓   2 [chromium] › e2e/core-22-account-fixes.spec.ts:19:5 › AC-82: title ของหน้า account ที่ล็อกอินแล้วตรงหน้า และหน้า login ยังเป็น เข้าสู่ระบบ
+  ✓   7 [chromium] › e2e/core-22-account-fixes.spec.ts:68:5 › AC-83, AC-84: profile เบอร์ว่างไม่แสดง null และกด แก้ไข เบอร์โทรไม่โดน editor อื่นที่ปิดอยู่
+  ✓   5 [chromium] › e2e/core-23-profile-order.spec.ts:106:5 › AC-87: order ที่ไม่มีอยู่ และ order ของ customer อื่น ตอบ HTTP 404
+  ✓   9 [chromium] › e2e/core-23-profile-order.spec.ts:128:5 › AC-88: token หายระหว่างบันทึกเบอร์ → ไม่มี error ดิบของ React และแสดงข้อความไทย
+  ✓   8 [chromium] › e2e/core-41-checkout-first-step.spec.ts:41:5 › AC-135 cart t-shirt ไม่มีที่อยู่: เปิด step=payment/review ตรงๆ → step=address ฟอร์มที่อยู่เปิด
+  ✓   6 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:60:5 › AC-125 หน้ากลุ่ม: หลังกด group-shipping-load ไม่มี option ของ Digital delivery
+  ✓  11 [chromium] › e2e/core-41-checkout-first-step.spec.ts:65:5 › AC-135 cart digital-only ไม่มีที่อยู่: เปิด step=review ตรงๆ → step=address ฟอร์มที่อยู่ใบเสร็จเปิด
+  ✓  10 [chromium] › e2e/core-4j-checkout-discount-address.spec.ts:39:5 › AC-111: โค้ดมีช่องว่างหัวท้ายใช้ได้ และค่าที่พิมพ์ในฟอร์มที่อยู่ไม่หายหลังใส่โค้ด
+  ✓  12 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:128:7 › CORE-33 › AC-127 checkout: cart t-shirt ที่ค้าง Digital delivery ไม่มี radio ติ๊ก ปุ่ม disabled จนเลือก Standard
+  ✓  13 [chromium] › e2e/core-41-checkout-first-step.spec.ts:88:5 › AC-135 regression: cart มีที่อยู่ + Standard เปิด step=payment ตรงๆ → ไม่ถูก redirect
+  ✓  16 [chromium] › e2e/core-41-checkout-first-step.spec.ts:152:7 › CORE-45 step ที่ใช้ไม่ได้ › AC-139 cart t-shirt ไม่มีที่อยู่: step=delivery / ไม่มี step / step=foo / step ซ้ำ → step=address
+  ✓  14 [chromium] › e2e/core-52-checkout-guards.spec.ts:97:9 › viewport 1280x800 › AC-147 ตะกร้าว่างจากอีกแท็บ: reload ขั้น review → /th/cart (1280x800)
+  ✓  15 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:178:7 › CORE-35 › AC-129 checkout: cart ค้าง Digital delivery เปิด step=payment/review ตรงๆ → กลับ delivery; เลือก Standard แล้วไป payment ได้
+  ✓  17 [chromium] › e2e/core-41-checkout-first-step.spec.ts:177:7 › CORE-45 step ที่ใช้ไม่ได้ › AC-139 cart มีที่อยู่ + Standard: ไม่มี step → step=payment, step=delivery ไม่ถูก redirect
+  ✓  20 [chromium] › e2e/core-41-checkout-first-step.spec.ts:206:7 › CORE-45 step ที่ใช้ไม่ได้ › D-1 cart ใน cache ยังไม่มีที่อยู่ แต่ cart จริงมีแล้ว: step=delivery ไม่เด้งกลับ address
+  ✓  18 [chromium] › e2e/core-52-checkout-guards.spec.ts:119:9 › viewport 1280x800 › AC-147 ตะกร้าว่างจากอีกแท็บ: กดยืนยันโดยไม่ reload → /th/cart ไม่เกิด order (1280x800)
+  ✓  22 [chromium] › e2e/core-52-checkout-guards.spec.ts:141:9 › viewport 1280x800 › AC-147 เขต/อำเภอเป็นช่องว่างล้วน → error ไทย ไม่บันทึก select ประเทศคงค่า (1280x800)
+  ✓  21 [chromium] › e2e/core-41-checkout-first-step.spec.ts:232:7 › CORE-45 step ที่ใช้ไม่ได้ › AC-139 cart digital-only มีที่อยู่: step=delivery → step=payment
+  ✓  23 [chromium] › e2e/core-52-checkout-guards.spec.ts:178:9 › viewport 1280x800 › AC-147 ใบเสร็จแยก: error แล้วแก้ส่งใหม่ → billing เป็นค่าที่กรอก (1280x800)
+  ✓  24 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:132:5 › AC-491 (2ก) + AC-493 (ก) + AC-509 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart
+  ✓  25 [chromium] › e2e/core-52-checkout-guards.spec.ts:228:9 › viewport 1280x800 › AC-147 cart digital-only: เขต/อำเภอเป็นช่องว่างล้วน → error ไทย billing select คงค่า (1280x800)
+  ✓  19 [chromium] › e2e/core-66-checkout-preview-unit-price.spec.ts:69:5 › AC-165/AC-202 (d): preview ของ checkout — ราคาต่อชิ้น × จำนวนทุก qty ไม่มียอดรวมต่อแถว ที่ 1280 และ 375; /cart ไม่มี × n
+  ✓  26 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:168:5 › AC-491 (2ข) + AC-493 (ข) + AC-509 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment
+  ✓  27 [chromium] › e2e/core-52-checkout-guards.spec.ts:261:9 › viewport 1280x800 › AC-147 order voucher ล้วนไม่มี section จัดส่ง, order สินค้าจัดส่งยังมี (1280x800)
+  ✓  29 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:203:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link
+  ✓  28 [chromium] › e2e/group-buy-join.spec.ts:89:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › A: หลาย variant + ที่อยู่ H2 + วิธีส่ง → cart ใหม่ join ครั้งเดียว, cart C ไม่ถูกแตะ, aff ลง draft order
+  ✓  30 [chromium] › e2e/core-52-checkout-guards.spec.ts:97:9 › viewport 375x812 › AC-147 ตะกร้าว่างจากอีกแท็บ: reload ขั้น review → /th/cart (375x812)
+  ✓  31 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:145:7 › ฟอร์มคืนสินค้า › AC-34 (12c): ทุกแถว return-item-quantity/return-item-reason มี label ของตัวเองเหนือช่อง, labels[0] ชี้ถูกแถว, id ไม่ซ้ำ
+  ✓  32 [chromium] › e2e/group-buy-join.spec.ts:171:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › B ไม่มีที่อยู่ → join disabled + ลิงก์เพิ่มที่อยู่, ไม่มี cart ใหม่
+  ✓  33 [chromium] › e2e/core-52-checkout-guards.spec.ts:119:9 › viewport 375x812 › AC-147 ตะกร้าว่างจากอีกแท็บ: กดยืนยันโดยไม่ reload → /th/cart ไม่เกิด order (375x812)
+  ✓  34 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:170:7 › ฟอร์มคืนสินค้า › AC-34 (12c, กฎ 31a): option ของ return-item-quantity/return-item-reason เท่าเดิม (option ว่างเดิม)
+  ✓  36 [chromium] › e2e/core-52-checkout-guards.spec.ts:141:9 › viewport 375x812 › AC-147 เขต/อำเภอเป็นช่องว่างล้วน → error ไทย ไม่บันทึก select ประเทศคงค่า (375x812)
+  ✓  37 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:222:7 › group buy join › AC-34 (12c): group-quantity/group-address-select/group-shipping-option มี label เหนือช่อง
+  ✓  38 [chromium] › e2e/core-52-checkout-guards.spec.ts:178:9 › viewport 375x812 › AC-147 ใบเสร็จแยก: error แล้วแก้ส่งใหม่ → billing เป็นค่าที่กรอก (375x812)
+  ✓  35 [chromium] › e2e/group-buy-join.spec.ts:185:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › รายการรวมเกิน max_units_per_person → group-units-limit และไม่มี cart ใหม่
+  ✓  40 [chromium] › e2e/core-52-checkout-guards.spec.ts:228:9 › viewport 375x812 › AC-147 cart digital-only: เขต/อำเภอเป็นช่องว่างล้วน → error ไทย billing select คงค่า (375x812)
+  ✓  39 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:239:7 › group buy join › AC-34 (12c, กฎ 31a): option ของ select ใน group join เท่าเดิม — quantity/address ไม่มี option ว่าง, วิธีจัดส่งมีตัวเดียว
+  ✓  43 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:270:5 › AC-34 (12c): affiliate login และสมัคร — label เหนือช่อง, * ทุกช่อง (บังคับ), ไม่มี placeholder, label รหัสแนะนำคงเดิม
+  ✓  42 [chromium] › e2e/core-52-checkout-guards.spec.ts:261:9 › viewport 375x812 › AC-147 order voucher ล้วนไม่มี section จัดส่ง, order สินค้าจัดส่งยังมี (375x812)
+  ✓  44 [chromium] › e2e/sfui-16-select.spec.ts:44:7 › 16a: ฟอร์มคืนสินค้า (AC-43) › return-item-quantity: Enter เปิด, ArrowDown + Enter เปลี่ยนค่า, Escape ไม่เปลี่ยน; เลือกเหตุผลแล้วข้อความ trigger = ข้อความของ item; สูง 36px
+  ✓  41 [chromium] › e2e/group-buy-join.spec.ts:209:9 › join จากหน้ากลุ่ม (AC-28, AC-47) › join ตอบ 409 GB_GROUP_FULL → group-join-error ข้อความไทย และ C ไม่เปลี่ยน
+  ✓  45 [chromium] › e2e/core-52-checkout-guards.spec.ts:301:7 › CORE-58 อักขระที่มองไม่เห็น 1280x800 › AC-157 เขต/อำเภอเป็น U+200B ล้วน → error ไทย ไม่บันทึกลง cart
+  ✓  46 [chromium] › e2e/sfui-16-select.spec.ts:96:7 › 16a: group buy join (AC-43) › selectOptions ของ group-shipping-option มี placeholder เลือกวิธีจัดส่ง และไม่มี item value ว่าง; ทั้งสามช่องสูง 36px
+  ✓  48 [chromium] › e2e/core-52-checkout-guards.spec.ts:331:7 › CORE-58 อักขระที่มองไม่เห็น 1280x800 › AC-157 cart digital-only: เขต/อำเภอใบเสร็จเป็น U+200B ล้วน → error ไทย ไม่บันทึกลง cart
+  ✓  49 [chromium] › e2e/sfui-16-select.spec.ts:129:7 › SFUI-16b ที่อยู่ที่บันทึกไว้ (เดิม: ประเทศ) › AC-49: 390×844 แตะ shipping-address-select → shipping-address-options อยู่ในจอ เลือกได้ และไม่ล้นแนวนอน
+  ✓  47 [chromium] › e2e/group-buy-join.spec.ts:209:9 › join จากหน้ากลุ่ม (AC-28, AC-47) › join ตอบ 409 GB_UNITS_LIMIT_EXCEEDED → group-units-limit ข้อความไทย และ C ไม่เปลี่ยน
+  ✓  50 [chromium] › e2e/sfui-18-thai-address.spec.ts:61:5 › AC-51: ที่อยู่ที่บันทึกไว้มี address_2 → checkout ส่งลง cart, สรุปของ checkout และหน้าคำสั่งซื้อเรียงแบบไทย
+  ✓  53 [chromium] › e2e/sfui-18-thai-address.spec.ts:109:5 › AC-51: ที่อยู่เดิมไม่มี address_2/จังหวัด แสดงได้ ไม่มีจุลภาคหรือช่องว่างซ้อน
+  ✓  52 [chromium] › e2e/group-buy-join.spec.ts:234:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › กลุ่มหมดเวลาระหว่างอยู่บนหน้า → join ตอบ 400 และ group-join-error ยังแสดงหลังปุ่มหาย
+  ✓  55 [chromium] › e2e/group-buy-join.spec.ts:249:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › ยังไม่ login: กด join → หน้า login ไม่มี server action (ไม่มี join/cart ใหม่) (AC-47)
+  ✓  54 [chromium] › e2e/sfui-18-thai-address.spec.ts:131:5 › AC-51: group join ด้วยที่อยู่ที่มี address_2 → cart ของกลุ่มมี address_2
+  ✓  57 [chromium] › e2e/sfui-18-thai-address.spec.ts:203:5 › AC-52: checkout ที่อยู่จัดส่ง + ใบเสร็จ — ลำดับ/label แบบไทย และตำบลที่กรอกลง cart
+  ✓  58 [chromium] › e2e/sfui-18-thai-address.spec.ts:281:5 › AC-52: บัญชี — เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: ลำดับ/label แบบไทย และตำบลที่กรอกถูกบันทึก
+  ✓  59 [chromium] › e2e/sfui-18-thai-address.spec.ts:379:5 › AC-53: checkout — ตำบลว่าง/ช่องว่างล้วน → error ใต้ช่อง, ที่อยู่เดิมไม่มี address_2 ต้องกรอกตำบล
+  ✓  60 [chromium] › e2e/sfui-20-address.spec.ts:86:5 › AC-62: checkout — จังหวัดว่าง/ช่องว่างล้วน → error ใต้ช่อง (จัดส่ง/ใบเสร็จ/ที่อยู่ที่บันทึกไว้ที่ไม่มีจังหวัด)
+  ✓  61 [chromium] › e2e/sfui-20-address.spec.ts:140:5 › AC-62: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์: จังหวัดบังคับ; ช่องว่างล้วนใน modal → error ใต้ช่อง
+  ✓  62 [chromium] › e2e/sfui-20-address.spec.ts:231:5 › AC-63: checkout — ไม่มีช่องประเทศ, ส่งแล้ว cart.country_code = th และที่อยู่ที่บันทึกไว้ (th) จับคู่กับ shipping-address-select ทั้งก่อนส่งและหลัง reload
+  ✓  51 [chromium] › e2e/sfui-16-select.spec.ts:227:5 › AC-45: เลือก 2 ใน product-select-button → updateLineItem ถูกส่ง 1 ครั้ง, cart ใน backend จำนวน 2, ชื่อที่เข้าถึงได้ จำนวน
+  ✓  63 [chromium] › e2e/sfui-20-address.spec.ts:288:5 › AC-63: บัญชี — modal เพิ่ม/แก้ที่อยู่ และที่อยู่ใบเสร็จของโปรไฟล์ไม่มีช่องประเทศ บันทึกแล้ว country_code = th
+  ✓  65 [chromium] › e2e/sfui-20-address.spec.ts:348:5 › AC-489: บัญชี — city-input ของ modal เพิ่ม/แก้ที่อยู่ และ billing-city-input/billing-postcal-code-input ของโปรไฟล์มี autocomplete ตาม token ของ HTML
+  ✓  66 [chromium] › e2e/sfui-20-address.spec.ts:391:5 › AC-487 (b): address-delete-button ระหว่างลบ — spinner aria-hidden ชื่อปุ่ม ลบ ไม่มี status ในปุ่ม
+  ✓  64 [chromium] › e2e/sfui-16-select.spec.ts:262:7 › AC-49 (ตะกร้า): มือถือ 390×844 แตะ trigger แล้วกล่องรายการอยู่ในจอ › product-select-button-options อยู่ในจอทั้งกล่อง เลือกได้ และหน้าไม่ล้นแนวนอน
+  ✓  67 [chromium] › e2e/sfui-20-address.spec.ts:423:5 › AC-500 (3): address-delete-button ระหว่างลบ aria-busy=true + disabled, จบแล้วไม่มี aria-busy
+  ✓  68 [chromium] › e2e/sfui-16-select.spec.ts:325:9 › 16d: จำนวนบน PDP (AC-46) › ปิด JavaScript › ไม่มี select[name=quantity] ในหน้า และ product-quantity-select แสดง 1
+  ✓  69 [chromium] › e2e/sfui-20-address.spec.ts:477:5 › AC-64: สรุปที่อยู่ (checkout review, หน้าคำสั่งซื้อ, shipping-address-select, การ์ดที่อยู่, current-info ใบเสร็จ) ไม่มีประเทศ และเมนูข้างไม่มีตัวเลือก region
+  ✓  71 [chromium] › e2e/sfui-21d-alert.spec.ts:55:5 › AC-70 (3) login/register: login-error-message และ register-email-exists เป็น Alert
+  ✓  70 [chromium] › e2e/sfui-16-select.spec.ts:334:7 › 16d: จำนวนบน PDP (AC-46) › เปิด JS: product-quantity-select เป็น button[role=combobox] ชื่อ จำนวน, label อยู่เหนือ trigger, เลือก 3 แล้วเพิ่ม → cart qty 3
+  ✓  73 [chromium] › e2e/sfui-23-followups.spec.ts:85:5 › AC-72: ฟอร์ม login/สมัคร affiliate ระยะระหว่างช่อง 16px (กฎ 81)
+  ✓  72 [chromium] › e2e/sfui-21d-alert.spec.ts:78:5 › AC-70 (3) checkout: address-error-message (error จาก API) เป็น Alert และ promotion-error ของการใส่โค้ดเป็น FieldError (SFUI-26g)
+  ✓  75 [chromium] › e2e/sfui-21d-alert.spec.ts:134:5 › AC-70 (3) บัญชี: address-error ใน modal และ error-message ของ account-info เป็น Alert
+  ✓  76 [chromium] › e2e/sfui-21d-alert.spec.ts:187:5 › AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ — แนว core-14d) เป็น Alert
+  ✓  74 [chromium] › e2e/sfui-23-followups.spec.ts:102:5 › AC-73: popup ค่าส่งฟรีไม่ล้นจอ 375/390, ≥ 640px หน้าตาเดิม, ลิงก์เป็น Button ghost/secondary ที่มี focus ring (กฎ 82–83)
+  ✓  77 [chromium] › e2e/sfui-21d-alert.spec.ts:195:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว
+  ✓  78 [chromium] › e2e/sfui-23-followups.spec.ts:218:5 › AC-74: ข้อความของปุ่ม ghost/link ในตารางกฎ 84 ตรงแนวคอลัมน์ (checkout review, เมนูบัญชี)
+  ✓  80 [chromium] › e2e/sfui-23-followups.spec.ts:302:5 › AC-74: register-login-link ข้อความตรงแนวข้อความ error ใน AlertDescription (1280, 375)
+  ✓  81 [chromium] › e2e/sfui-23-followups.spec.ts:319:5 › AC-75: ประโยคลิงก์สลับ login/สมัคร ขนาด 14px เดียวกับปุ่ม ไม่มี '.' เว้นด้วย padding ของปุ่ม (กฎ 85)
+  ✓  79 [chromium] › e2e/sfui-5d-account-order.spec.ts:45:5 › order: ตาราง/ตัวอักษร/หัวข้อ/ไอคอน คงค่าเดิมทั้งหน้า confirmed และรายละเอียด order ใน account
+  ✓  83 [chromium] › e2e/thai-ui-cart-order.spec.ts:80:5 › AC-48: หน้า policy ทั้ง 5 เป็นภาษาไทย
+  ✓  56 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓  82 [chromium] › e2e/sfui-9c-font.spec.ts:54:5 › AC-21: checkout (not-found, ที่อยู่, จัดส่ง, ชำระเงิน) และตะกร้าว่าง คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  84 [chromium] › e2e/thai-ui-cart-order.spec.ts:96:5 › AC-48, AC-78: cart, order confirmed, order detail และรายการ orders เป็นภาษาไทย ไม่มี hydration mismatch
+  ✓  85 [chromium] › e2e/sfui-19-button-size.spec.ts:144:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  -  86 [chromium] › e2e/sfui-19-button-size.spec.ts:304:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  -  87 [chromium] › e2e/sfui-19-button-size.spec.ts:331:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓  88 [chromium] › e2e/sfui-19-button-size.spec.ts:371:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+
+  2 skipped
+  86 passed (3.8m)
+(2 skipped = sfui-19 AC-57 ต้องใช้ Stripe test จริง — รอ CI)
+
+== lint / typecheck ==
+pnpm lint: exit 0 · pnpm typecheck: exit 0
