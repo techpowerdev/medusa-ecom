@@ -123,11 +123,16 @@
   }
 }
 
-/* SFUI-27 (spec 09 กฎ 111): ฟอร์มของ useActionForm — RHF focus ช่องที่ผิด; browser เลื่อนหน้าให้ control พ้นระยะนี้
-   (header sticky 4rem + label + ระยะห่าง) label จึงไม่โดน header บัง ไม่ใช้ [aria-invalid] เพราะ RHF focus ก่อน re-render ได้ */
+/* SFUI-27 (spec 09 กฎ 111): ฟอร์มที่มี data-action-form (useActionForm + ฟอร์มซื้อกลุ่ม — SFUI-N14 กฎ 128) — RHF focus ช่องที่ผิด;
+   browser เลื่อนหน้าให้ control พ้นระยะนี้ (header sticky 4rem + label + ระยะห่าง) label จึงไม่โดน header บัง
+   ไม่ใช้ [aria-invalid] เพราะ RHF focus ก่อน re-render ได้; notice หน้า login (CORE-118) ใช้ค่าเดียวกันผ่าน scroll-mt-(--focus-scroll-margin) */
+:root {
+  --focus-scroll-margin: 7rem;
+}
+
 @layer base {
   [data-action-form] :is(input, textarea, select, [role="checkbox"], [role="radio"], [role="combobox"]) {
-    scroll-margin-top: 7rem;
+    scroll-margin-top: var(--focus-scroll-margin);
   }
 }
 

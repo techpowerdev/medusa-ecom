@@ -148,6 +148,13 @@ describe("AC-279 (1) group-join: <form> + react-hook-form (กฎ 107)", () => {
     expect(byTestId("group-units-limit")).toBeNull()
   })
 
+  it("AC-549 (2): <form> มี data-action-form — ช่องที่ผิดได้ scroll-margin-top ของกฎ 111 (SFUI-N14 กฎ 128)", () => {
+    render()
+    const form = byTestId("group-join")!.querySelector("form")!
+    expect(form.hasAttribute("data-action-form")).toBe(true)
+    expect(form.getAttribute("data-action-form")).toBe("")
+  })
+
   it("join สำเร็จ: setShippingMethod → sync aff → joinGroupBuy ด้วย cart ใหม่ แล้วไปหน้าคำสั่งซื้อ", async () => {
     render()
     await loadShipping()

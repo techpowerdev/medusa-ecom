@@ -2285,7 +2285,7 @@ none
   AC-546 (Enter ในช่อง → focus คงที่ช่อง) ผ่านโดยไม่แก้
   (4) regression: AC-500 (3), AC-541, AC-545, AC-546, ชุด AC-514 (5), `e2e/sfui-19-button-size.spec.ts`; grep `aria-busy`, `toBeDisabled`, `isLoading=` testid ของปุ่มที่แตะ (`sign-in-button`,
   `register-button`, `submit-address-button`, `save-button`, `cart-item-remove-button`) ใน `e2e/` แล้วรันทุก spec ที่อ้าง (CLAUDE.md) — ผลใน `docs/evidence/r69/SFUI-N13-tests.txt`
-- AC-549 (SFUI-N14, กฎ 128) (1) e2e ต่อใน `e2e/sfui-27-focus-under-header.spec.ts` (prod build, 375): หน้ากลุ่มที่มีฟอร์มซื้อกลุ่ม (helper `teamGroup` ของ `support/group-buy.ts`)
+- ☑ AC-549 (SFUI-N14, กฎ 128) (1) e2e ต่อใน `e2e/sfui-27-focus-under-header.spec.ts` (prod build, 375): หน้ากลุ่มที่มีฟอร์มซื้อกลุ่ม (helper `teamGroup` ของ `support/group-buy.ts`)
   ส่งฟอร์มโดยช่องจำนวนผิด หลัง scroll ให้ช่องอยู่ใต้ header (วิธีเดียวกับ AC-294) → ช่องที่ focus และ label ของช่องมี `boundingBox().y` ≥ ขอบล่างของ header (**ล้มบน develop** ถ้าช่องโดนบัง —
   ถ้าบน develop ผ่านเพราะ RHF/browser เลื่อนให้เอง builder บันทึกผลวัดใน `docs/evidence/r69/SFUI-N14-tests.txt` และ (2) ยังต้องผ่าน); (2) static/unit: `<form>` ใน `group-join.tsx` มี `data-action-form`
   (render ของจริงต่อใน `src/modules/group-buy/components/group-page/group-join.test.tsx` — `hasAttribute`) (**ล้มบน develop**); (3) e2e: computed `scroll-margin-top` ของช่องในฟอร์ม `useActionForm` หนึ่งฟอร์ม (เช่น login) และของ notice
@@ -2307,7 +2307,7 @@ regression SFUI-N13: AC-548 (4) — ปุ่มทั้งเว็บผ่�
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | SFUI-N13 | ปุ่ม busy ไม่ทำ focus หลุด: คง `disabled` + wrapper คืน focus เมื่อ busy จบ (กฎ 127; Q-R69-1 = ข) | `src/components/button.tsx`, `src/components/button.test.tsx`, `e2e/{sfui-20-address,core-19c-delete-button-error,sfui-n9-search-pending}.spec.ts` | ~30 LOC + ~180 test | AC-547, AC-548 | PR เอกสาร r69 | ✓ (คีย์บอร์ดล้วน 375/1280: ลบที่อยู่ล้ม, ลบแถว /cart ล้ม, ปุ่มค้นหา; screen reader อ่านปุ่มหลังจบ) |
-| SFUI-N14 | ฟอร์มซื้อกลุ่มมี `data-action-form` + ค่า scroll-margin ตัวเดียว (กฎ 128) | `src/modules/group-buy/components/group-page/group-join.tsx`, `src/styles/globals.css`, `src/modules/account/templates/login-template.tsx`, `src/core-118-login-notice-scroll.test.tsx`, `src/modules/group-buy/components/group-page/group-join.test.tsx` (ต่อ), `e2e/sfui-27-focus-under-header.spec.ts` | ~5 LOC + ~60 test | AC-549 | PR เอกสาร r69 | ✓ (ฟอร์มซื้อกลุ่ม 375: ช่องผิดไม่โดน header บัง) |
+| SFUI-N14 | ☑ ฟอร์มซื้อกลุ่มมี `data-action-form` + ค่า scroll-margin ตัวเดียว (กฎ 128) | `src/modules/group-buy/components/group-page/group-join.tsx`, `src/styles/globals.css`, `src/modules/account/templates/login-template.tsx`, `src/core-118-login-notice-scroll.test.tsx`, `src/modules/group-buy/components/group-page/group-join.test.tsx` (ต่อ), `e2e/sfui-27-focus-under-header.spec.ts` | ~5 LOC + ~60 test | AC-549 | PR เอกสาร r69 | ✓ (ฟอร์มซื้อกลุ่ม 375: ช่องผิดไม่โดน header บัง) |
 | SFUI-N15 | (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard (กฎ 129) | `e2e/sfui-26-forms.unit.spec.ts`, `src/styles/globals.css` (comment), `e2e/{sfui-5a-common,sfui-11-form-field,sfui-8-floating-label}.spec.ts`, `e2e/sfui-8-floating-label.unit.spec.ts` | ~−15 + ~30 test | AC-551 | PR เอกสาร r69 | — |
 
 SFUI-N13 ∥ SFUI-N14 ∥ SFUI-N15 ยกเว้นไฟล์ร่วม: SFUI-N14 × SFUI-N15 (`src/styles/globals.css` — คนละบรรทัด `:126-131` กับ `:152`; ตัวที่ merge ทีหลัง sync) ·
