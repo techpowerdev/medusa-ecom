@@ -11,7 +11,7 @@ import ts from "typescript"
 
 const E2E = __dirname
 
-/** ไฟล์ที่ยังรอ networkidle แบบที่นับ — ทุกไฟล์อยู่บนหน้าที่ไม่ import `PaymentWrapper` (ตรวจบน e5e553b9, spec 09 r67 "สาเหตุ") */
+/** ไฟล์ที่ยังรอ networkidle แบบที่นับ — ทุกไฟล์อยู่บนหน้าที่ไม่ import `PaymentWrapper` (ตรวจบน e5e553b9, spec 09 r67 "สาเหตุ"; `kyc-6b` เพิ่มใน sync feature #1019) */
 const ALLOWED = [
   "admin-detail-loader.spec.ts", // admin — ไม่ใช่ storefront
   "core-14g-action-stale-jwt.spec.ts", // /cart

@@ -940,10 +940,10 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   ก่อน push grep ข้อความทั้งสองใน `e2e/` + `src/**/*.test.*` แล้วรันทุกไฟล์ที่อ้าง (CLAUDE.md)
 
 ### AC follow-up r67 (planner 2026-12-23 — owner "เปิด r67 ทำทั้งหมด"; review #997 + owner ตัดสิน `aria-busy`; ไม่ใช่ประตู)
-- AC-530 (XP-N39, กฎ 38(d)) ☑ Vitest `withdraw-card.test.tsx` (เคส "เหตุของ failed จาก failure_code"): `payoutFailureMessage(row({ status: "failed", failure_code: "REJECTED_BY_CHANNEL" }))`
+- AC-530 (XP-N39, กฎ 38(d)) ☑ #1008 Vitest `withdraw-card.test.tsx` (เคส "เหตุของ failed จาก failure_code"): `payoutFailureMessage(row({ status: "failed", failure_code: "REJECTED_BY_CHANNEL" }))`
   `toBe("โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้")` กับค่าดิบ (ไม่ผ่าน `readable`) + `not.toMatch` regex ของ U+2060 (ในโค้ด test เขียนแบบ escape ไม่ใส่อักขระดิบ); **mutant ในเครื่อง** (ไม่ commit): ใส่ `${WJ}` กลางคำในข้อความนี้ใน
   `messages.ts` → test **ล้ม** (เดิมผ่าน — บันทึกผลทั้งสองใน `docs/evidence/affiliate-xendit/XP-N39-tests.txt`); assertion อื่นของเคสเดิม (AC-520 (1)(3)) ผ่านโดยไม่แก้ค่าที่คาด
-- AC-531 (XP-N40, กฎ 46) ☑ (1) Vitest (render ของจริง ไม่ mock `Button`/`Spinner`): `SubmitButton` ที่ได้ `busy` → `<button>` มี `aria-busy="true"` + `disabled` และ children เดิม
+- AC-531 (XP-N40, กฎ 46) ☑ #1022 (1) Vitest (render ของจริง ไม่ mock `Button`/`Spinner`): `SubmitButton` ที่ได้ `busy` → `<button>` มี `aria-busy="true"` + `disabled` และ children เดิม
   (ไม่ใช่ "กำลังดำเนินการ..."); ไม่ส่ง `busy` → ไม่มี `aria-busy`; (2) Vitest ของฟอร์มสมัคร (ไฟล์ test เดิมของ `register-form`/`line-register-form` หรือใหม่ — builder เลือก):
   ทำให้ `upload.uploading` = true (action ที่สมัครผ่านแล้วอัปโหลดค้าง) → ปุ่ม `affiliate-register-submit` (และ `affiliate-line-complete-submit`) `aria-busy="true"` + disabled +
   ข้อความ "กำลังอัปโหลดเอกสาร…" (**ล้มบนโค้ดเดิม** ท่อน `aria-busy`); (3) AC-478, AC-270, AC-487, AC-499–500 (static/unit ของ develop ที่ sync มา) และ e2e สมัคร affiliate เดิม
@@ -1157,8 +1157,8 @@ N3 (`td` padding — XP-N34), U+00A0 หลัง "จ่าย" (XP-N35), N4 U+
 `affiliate-tracking.spec.ts` wrap (XP-N35) · AC-440 หลาย worker (XP-N36)
 | ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
 |---|---|---|---|---|---|---|
-| XP-N39 | ☑ (test-only) `REJECTED_BY_CHANNEL` เทียบค่าดิบด้วย `toBe` ตรง + `not.toMatch` U+2060 + mutant (กฎ 38(d)) | `apps/storefront/src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx` | ~0 + ~5 test | AC-530 | PR spec r67 ฝั่ง feature | — |
-| XP-N40 | ☑ ปุ่มสมัคร affiliate ระหว่างอัปโหลดเอกสาร `aria-busy` ผ่าน `SubmitButton` → `busy` ของ wrapper (กฎ 46) | `apps/storefront/src/modules/checkout/components/submit-button/index.tsx` (+ unit ใหม่ข้างไฟล์ หรือใน test ฟอร์ม), `apps/storefront/src/modules/affiliate/components/register-form/index.tsx` (+ `index.test.tsx`), `.../line-register-form/index.tsx` (+ `index.test.tsx`) | ~6 + ~80 test | AC-531 | PR spec r67 ฝั่ง feature, **SFUI-N4 merge เข้า develop แล้ว sync develop → feature** (ต้องมี prop `busy` ของ wrapper) | — (ไม่ต้อง qa: หน้าตาเหมือนเดิม — ต่างแค่ attribute ที่ Vitest ตรวจได้ตรงกว่า screenshot; regression e2e สมัคร affiliate ใน CI) |
+| XP-N39 | ☑ #1008 (test-only) `REJECTED_BY_CHANNEL` เทียบค่าดิบด้วย `toBe` ตรง + `not.toMatch` U+2060 + mutant (กฎ 38(d)) | `apps/storefront/src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx` | ~0 + ~5 test | AC-530 | PR spec r67 ฝั่ง feature | — |
+| XP-N40 | ☑ #1022 ปุ่มสมัคร affiliate ระหว่างอัปโหลดเอกสาร `aria-busy` ผ่าน `SubmitButton` → `busy` ของ wrapper (กฎ 46) | `apps/storefront/src/modules/checkout/components/submit-button/index.tsx` (+ unit ใหม่ข้างไฟล์ หรือใน test ฟอร์ม), `apps/storefront/src/modules/affiliate/components/register-form/index.tsx` (+ `index.test.tsx`), `.../line-register-form/index.tsx` (+ `index.test.tsx`) | ~6 + ~80 test | AC-531 | PR spec r67 ฝั่ง feature, **SFUI-N4 merge เข้า develop แล้ว sync develop → feature** (ต้องมี prop `busy` ของ wrapper) | — (ไม่ต้อง qa: หน้าตาเหมือนเดิม — ต่างแค่ attribute ที่ Vitest ตรวจได้ตรงกว่า screenshot; regression e2e สมัคร affiliate ใน CI) |
 
 XP-N39 ∥ XP-N40 (ไฟล์ไม่ชน) · XP-N39 เริ่มได้ทันทีหลัง PR spec · XP-N40 แตะ `submit-button/index.tsx` ซึ่งเป็นไฟล์ของ develop (ไม่มี task r67 ฝั่ง develop แตะ — ตอน merge feature → develop
 เก็บทั้งสองฝั่งถ้า develop แก้ภายหลัง) · XP-N40 อยู่ใน closure `refund_email` ของ CI (`modules/checkout/*` → รัน pay-19); XP-N39 ไม่อยู่ · evidence `docs/evidence/affiliate-xendit/<TASK>/`
