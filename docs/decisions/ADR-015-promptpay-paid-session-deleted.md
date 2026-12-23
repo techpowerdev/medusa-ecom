@@ -1,7 +1,7 @@
 # ADR-015 Medusa ลบ payment session ได้แม้ PaymentIntent ชำระแล้ว (race ตอน QR PromptPay หมดอายุ)
 
 สถานะ: **accepted** (owner 2026-10-26) — เลือก **A + D**, ไม่ทำ B
-เกี่ยวข้อง: ADR-007, spec 06 กฎข้อ 3, 4, 7, AC-11, AC-12, task PAY-5 (พบปัญหา), PAY-6 (แก้ตาม ADR นี้)
+เกี่ยวข้อง: ADR-007, spec 06 กฎข้อ 3, 4, 7, AC-11, AC-12, task PAY-5 (พบปัญหา), PAY-6 (แก้ตาม ADR นี้) · ภาคผนวก 3 (r70): ปิด TOCTOU ด้วยการยกเลิก PI ก่อนเปลี่ยน session (spec 06 กฎข้อ 44, PAY-N6)
 
 ## บริบท
 spec 06 กฎข้อ 7 ให้ PAY-5 ยืนยันด้วย test ว่าเมื่อลูกค้าชำระ PromptPay สำเร็จในช่วงระหว่าง storefront อ่านสถานะ PI (ยังไม่ชำระ) กับการสร้าง
@@ -90,7 +90,7 @@ planner ห้ามเขียนการ complete cart เอง
 
 ### การยกเว้น ADR-007 และ spec 06 กฎข้อ 4 (เฉพาะขอบเขตนี้)
 - **ADR-007 ("ไม่มีโค้ด payment ที่เขียนเอง")**: ยกเว้นเฉพาะ (1) middleware guard ข้างบน ซึ่งเรียก method สาธารณะของ payment module
-  (`authorizePaymentSession`) และ (2) subscriber อ่านอย่างเดียวของ D ทั้งสองไม่เรียก Stripe ตรง ไม่เปลี่ยน provider/config capture ไม่สร้าง/
+  (`authorizePaymentSession`) — r70 ขยาย (owner 2026-12-24, ภาคผนวก 3): และ provider `cancelPayment` ผ่าน `paymentProviderService_` ของ payment module เพื่อยกเลิก PI ที่ยังไม่จ่ายก่อนเปลี่ยน session และ (2) subscriber อ่านอย่างเดียวของ D ทั้งสองไม่เรียก Stripe ตรง ไม่เปลี่ยน provider/config capture ไม่สร้าง/
   refund payment นอก method ของ Medusa และ (3) (รอบ 8, ภาคผนวก 2) script `refund-orphan-payment.ts` ที่ ops รันด้วยมือ เรียก `refundPaymentsWorkflow`
   ของ Medusa — ข้ออื่นของ ADR-007 คงเดิม ยังห้าม custom provider, reconciliation, refund อัตโนมัติ**ในโค้ดของเรา** (หมายเหตุ: Medusa เอง refund อัตโนมัติได้ใน
   compensation ของ `completeCartWorkflow` — ภาคผนวก 2)
@@ -107,6 +107,7 @@ guard ตรวจแล้ว `next()` → `createPaymentSessionsWorkflow` เ�
 - PI `processing` ของ method ที่ไม่ได้ตั้งเป็น async → provider คืน `pending` → guard `next()` แต่ `deletePayment` ไม่ข้าม `processing` → การลบล้ม
   (กรณี a) ไม่เสียเงิน
 lock ในข้อ 5 ไม่ครอบช่วงนี้เพราะการลบอยู่ใน route ของ Medusa หลัง middleware owner ยอมรับความเสี่ยงที่เหลือนี้พร้อม D
+(r70: ช่องนี้ของ route สร้าง session ปิดด้วยภาคผนวก 3 — guard ยกเลิก PI ก่อน `next()`)
 
 ## ผลที่ตามมา
 - task ถัดไป **PAY-6 (← PAY-5; ใช้กลไก error ของ PROMO-2)** ทำ A + D และทำให้ AC-11/AC-12 ผ่าน:
@@ -151,3 +152,65 @@ payment มี `captured_at` แต่ cart ยังไม่มี order → c
    **ห้าม fulfill และห้าม cancel** (`cancelOrderWorkflow` จะ refund ซ้ำ) ให้บันทึกใน incident
 5. บันทึก payment id ของ Medusa + PI + ลูกค้า + เวลา + ผลของขั้น 2/3 ใน incident
 ผลที่ตามมา: สถานะ refund ใน Medusa ตรงกับ Stripe; มีโค้ด payment ของเราเพิ่ม 1 script ที่เรียก workflow ของ Medusa (ข้อยกเว้น ADR-007 ข้อ (3) ด้านบน)
+
+## ภาคผนวก 3 (r70, 2026-12-24): ปิด TOCTOU ของ guard ด้วย "ยกเลิกก่อนแล้วค่อยเปลี่ยน"
+สถานะ: **accepted** (owner 2026-12-24 — ทิศทาง "ยกเลิกก่อนแล้วค่อยเปลี่ยน" + กลไก M1 (spec 06 Q-R70-1 = ก) + ขยายข้อยกเว้น ADR-007 ข้อ (1); follow-up route อื่น Q-R70-2 = ก)
+เกี่ยวข้อง: spec 06 กฎข้อ 44, AC-552–554, task PAY-N6 · ADR-024 (race GB หมดเวลา), ADR-036 (route แก้ cart) — ไม่เปลี่ยนในภาคผนวกนี้ (follow-up PAY-N7 ⏸ หลัง PAY-N6)
+
+### บริบท
+"ความเสี่ยงที่เหลือ (TOCTOU)" ด้านบน: guard อ่าน PI ยังไม่จ่าย → `next()` → `createPaymentSessionsWorkflow` → `deletePaymentSessionsWorkflow` → provider `deletePayment`
+ซึ่ง **ข้าม** PI `succeeded` (`@medusajs/payment-stripe` 2.23.1 `dist/core/stripe-base.js:225-231` ignore `canceled` + `succeeded`) → ลูกค้าที่ยืนยันในแอปธนาคารช่วงนั้นถูกตัดเงิน
+แต่ session ถูกลบ → ไม่มี order, ลูกค้าเห็น QR/ฟอร์มบัตรใหม่และจ่ายซ้ำได้ — เหลือแค่ D (alert + ops คืนเงินด้วยมือ; พร้อมเพย์คืนเงินยาก — Stripe อีเมลขอเลขบัญชี)
+ตรวจเพิ่มบน 2.23.1: `deletePaymentSessionsStep` (`core-flows/dist/payment-collection/steps/delete-payment-sessions.js:37-47`) **กลืน** error ของการลบ (log อย่างเดียว)
+แล้ว `tryCreatePaymentSessionStep` สร้าง session ใหม่ต่อ → แม้ `deletePayment` ล้ม (เช่น PI `processing`/Stripe ล่ม) route ก็ตอบ 200 และ collection มี 2 session
+
+### ข้อเท็จจริงที่ตรวจแล้ว (2.23.1)
+- Stripe: cancel ได้เฉพาะ `requires_payment_method`, `requires_capture`, `requires_confirmation`, `requires_action` และ `processing` "in rare cases";
+  สถานะอื่น (รวม `succeeded`, `canceled`) → error; ยกเลิกแล้ว "no additional charges are made" ([API cancel](https://docs.stripe.com/api/payment_intents/cancel)) —
+  Stripe ตัดสินแบบ atomic: cancel สำเร็จ = QR เดิมจ่ายไม่ได้แล้ว; PromptPay ไป `requires_action` → `succeeded` ([PromptPay](https://docs.stripe.com/payments/promptpay/accept-a-payment?payment-ui=direct-api))
+- provider `cancelPayment` (`stripe-base.js:187-189`) = `cancelPaymentIntent(input, [canceled])` (`:190-207`): ไม่มี `data.id` → คืนเฉย; error ที่ `payment_intent.status` = `canceled` → คืนเฉย;
+  **error อื่นทั้งหมด (รวม `succeeded`/`processing`) → throw `Error` ธรรมดา** จาก `buildError` (`:555-558` — ไม่มีสถานะ PI ใน error) — ต่างจาก `deletePayment` ที่ข้าม `succeeded`
+- Payment module **ไม่มี** method สาธารณะที่ยกเลิก PI ของ session (`IPaymentModuleService` — `@medusajs/types` 2.23.1 `dist/payment/service.d.ts`):
+  `cancelPayment(paymentId)` ต้องมี Payment (`payment-module.js:611-621`; session ที่ยังไม่จ่ายไม่มี), `deletePaymentSession` เรียก `deletePayment` (ข้าม `succeeded` — `:217-223`),
+  `updatePaymentSession` เรียก `updatePayment` (ไม่ยกเลิก) — provider เข้าถึงได้ผ่าน `paymentProviderService_.cancelPayment(providerId, input)` (field ของ module service `:44`,
+  `payment-provider.js:67-70` → `retrieveProvider(providerId).cancelPayment(input)`) ซึ่งเป็น field ภายใน (ไม่อยู่ใน type สาธารณะ)
+
+### ทางเลือก
+1. **คงเดิม** (A + D) — ปิดไม่ได้ ช่องยังเกิดได้ทุกครั้งที่เปลี่ยน session
+2. **ยกเลิกก่อนแล้วค่อยเปลี่ยน** (owner เลือก) — guard ยกเลิก PI ของ session เดิมใต้ lock เดิมก่อน `next()`; ยกเลิกไม่ได้ → ตรวจซ้ำ → 409 — กลไกเรียก provider:
+   - **M1 (เลือก — owner 2026-12-24)**: `paymentProviderService_.cancelPayment` ของ payment module — ใช้โค้ด provider ของ Medusa ตรงตัว (key/config/การตีความ error ของ Medusa) ไม่เพิ่ม dependency
+     ไม่เรียก Stripe SDK ในโค้ดเรา (คงคำตัดสิน Q4); เสี่ยงที่ชื่อ field ภายในเปลี่ยนตอน bump → ตรวจ runtime แล้ว fail closed + integration test ล้มเอง
+   - M2 (ไม่เลือก): เรียก Stripe SDK `paymentIntents.cancel` ตรง — เพิ่ม dependency `stripe` + อ่าน key เอง + ตีความ error เอง ขัด Q4/กฎข้อ 7A และ ADR-007 มากกว่า M1
+   - M3 (ไม่เลือก): custom provider (subclass `deletePayment` ไม่ข้าม `succeeded`) — แก้ต้นทางทุก flow แต่ขัด ADR-007 (ห้าม custom provider) และไม่พอ: `deletePaymentSessionsStep`
+     กลืน error แล้วสร้าง session ใหม่ต่อ (200 + 2 session — complete cart อาจหยิบ session ใหม่) จึงยังต้องมี guard
+   - M0 (ไม่เลือก — owner ถามเพิ่ม 2026-12-24): **PaymentIntent เดียวรับทั้งบัตรและพร้อมเพย์** (session เดียวของ `pp_stripe_stripe` ส่ง `payment_method_types: ["card","promptpay"]` —
+     `normalizePaymentIntentParameters` `stripe-base.js:48-83` รองรับ; `getStatus`/webhook ไม่ผูกกับวิธีชำระ) แล้ว confirm PI เดิมด้วยวิธีใหม่แทนการสร้าง PI ใหม่ — เหตุผลที่ไม่เลือก:
+     (1) docs ของ Stripe ไม่ยืนยันว่า confirm PI ที่ `requires_action` ด้วยบัตรทำให้ QR/`next_action` เดิมใช้จ่ายไม่ได้ทันที หรือกรณีลูกค้ายืนยันในแอปธนาคารพร้อมกับ confirm บัตร
+     ([confirm](https://docs.stripe.com/api/payment_intents/confirm), [lifecycle](https://docs.stripe.com/payments/paymentintents/lifecycle) — "No double charges" ใน
+     [payment-intents](https://docs.stripe.com/payments/payment-intents) เป็นข้อดีทั่วไป และหน้าเดียวกันระบุว่า PI มีได้หลาย Charge) ต่างจาก cancel ที่ระบุชัดว่า "invalidates the PaymentIntent";
+     (2) Medusa ยังลบ session/สร้าง PI ใหม่ตอนยอดเปลี่ยน (`refreshPaymentCollectionForCartWorkflow`), ทุกครั้งที่เรียก route สร้าง session (renew QR PAY-27) และ PAY-38c ยังต้องยกเลิก → ยังต้องมี guard แบบ M1;
+     (3) งาน 6–9 task (provider/region/seed/prod-guards, storefront checkout/order pay/group-buy, ชื่อวิธีชำระที่ผูก `provider_id`, e2e ~20 ไฟล์, ADR-007/023/036) + migration session/order เก่าของ provider พร้อมเพย์
+3. **reconciliation อัตโนมัติ** (ทางเลือก B เดิม) — ยังไม่ทำ (เหตุผลเดิม)
+4. **แก้ต้นทางที่ Medusa** (ทางเลือก E เดิม) — ยังเปิดได้ภายหลัง ไม่รอ
+
+### การตัดสินใจ
+ทางเลือก 2 ด้วย M1 (owner 2026-12-24 — Q-R70-1 = ก) เฉพาะ `POST /store/payment-collections/:id/payment-sessions` (`guardPaidStripeSession`):
+1. **อ่านสถานะก่อนยกเลิก**: ตรวจตามกติกาเดิมข้อ 1–3 ครบทุก session ก่อน แล้วยกเลิกเฉพาะ PI ที่ยังไม่จ่าย (`requires_payment_method`/`requires_confirmation`/`requires_action`);
+   `processing` → **ห้ามยกเลิก** 409 (กำลังชำระ — Stripe ยกเลิก `processing` ได้ "in rare cases" ไม่ให้เกิด); `succeeded`/`requires_capture` → 409 เดิม; `canceled` → ไม่ยกเลิกซ้ำ ไปต่อ; สถานะอื่น → fail closed
+2. ยกเลิกใต้ lock เดิม → สำเร็จ → `next()` (route ของ Medusa ลบ session; `deletePayment` เจอ PI `canceled` → ข้าม)
+3. **ยกเลิกล้ม → ตรวจสถานะจริงซ้ำ** (`authorizePaymentSession`): จ่ายแล้ว/กำลังชำระ → 409 `PAYMENT_ALREADY_COMPLETED` (session เดิมคงอยู่); ยังเปิดอยู่ (เช่น Stripe ล่ม) → fail closed (ไม่ `next()`)
+ข้อ 1 และ 3 owner รับจากการเทียบกับอีกโปรเจกต์ (2026-12-24) · รายละเอียดที่ทดสอบได้: spec 06 กฎข้อ 44 (integration แยกต่อสถานะ — AC-552)
+
+### ผลที่ตามมา
+- TOCTOU ของ route สร้าง session ปิด: ช่วงระหว่างอ่านกับยกเลิกอยู่ใต้การตัดสินของ Stripe ไม่ใช่ของเรา → D เหลือเป็นตาข่ายของ flow อื่น (ข้อสุดท้าย)
+- ข้อยกเว้น ADR-007 ข้อ (1) ขยาย (owner ยืนยัน 2026-12-24): guard เรียก `authorizePaymentSession` (สาธารณะ) **และ** provider `cancelPayment` ผ่าน provider service ของ payment module (ภายใน — M1)
+  ยังไม่เรียก Stripe SDK/API ในโค้ดของเรา ไม่เปลี่ยน provider/config capture — ตอน bump Medusa ต้องตรวจว่า field/พฤติกรรม `cancelPaymentIntent` ยังเหมือนเดิม (integration AC-552 ล้มเองถ้าเปลี่ยน)
+- ต้นทุน: Stripe cancel +1 ครั้งต่อการเปลี่ยน session ที่มี session Stripe เดิม (cancel ของ route ภายหลังเจอ `canceled` → ข้าม) ภายใต้ lock เดิม
+- ยกเลิกแล้วแต่ route ของ Medusa ล้มก่อนลบ → session เดิมคงอยู่กับ PI `canceled` (จ่ายไม่ได้ — storefront จัดการ PI `canceled` อยู่แล้ว: PAY-14 กฎข้อ 16, PAY-27);
+  ลบแล้วสร้างใหม่ล้ม → compensation ของ Medusa สร้าง session คืน (PI ใหม่) หรือไม่มี session — ไม่มีกรณีตัดเงิน
+- webhook `payment_intent.canceled` ไม่เพิ่มจำนวน (route ยกเลิก PI เดิมอยู่แล้ว แค่เร็วขึ้นระดับ ms) — action `canceled` ไม่มี subscriber ของเราจับ
+- **ยังไม่ครอบ** (route อื่นที่ Medusa ลบ session หลังเราตรวจ): route แก้ cart ของ ADR-036 (`refreshPaymentCollectionForCartWorkflow` ลบเฉพาะเมื่อยอดเปลี่ยน
+  — ยกเลิกทุกครั้งที่แก้ cart จะทำให้ QR ที่ยังใช้ได้ตาย จึงใช้กลไกเดียวกันตรงๆ ไม่ได้) และ job หมดเวลาชำระของ group buy (ADR-024 — ตรวจแล้ว `deletePaymentSessionsWorkflow`) → D เป็นตาข่ายเดิม
+  จนถึง follow-up PAY-N7 ⏸ หลัง PAY-N6 merge (Q-R70-2 = ก — helper ร่วม)
+- **เรื่องแยก ไม่อยู่ใน r70**: "สร้าง order + จองสต็อกก่อนแสดง QR" ด้วย `pending_authorization` ของ Medusa (≥ 2.17.2) — provider Stripe map `requires_action` → `requires_more`
+  (`stripe-base.js:438-442`) ไม่ใช่ `pending_authorization` จึงต้อง override การ map + เขียน job หมดเวลาเอง → ถ้าจะทำต้องมี ADR ของตัวเอง
