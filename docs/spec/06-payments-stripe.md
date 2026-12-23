@@ -1734,8 +1734,9 @@ none ใหม่ (response เดิม) · handler ของ hook ใหม่
   `await getContainer().resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "order", fields: ["status"], filters: { id: orderId } })` เก็บค่าไว้ → หลัง job assert ค่านั้น ≠ `"canceled"` และ membership ณ ตอนนั้น `awaiting_payment`) (**ล้มบน develop** — 1 ครั้ง หลังยกเลิก order);
   (2) **จ่ายสำเร็จระหว่างยกเลิก** (cancel reject `succeeded` แล้วสลับ) → membership `paid`, order เป็น order ปกติ (แปลงแล้ว), session เดิมอยู่, ไม่มีอีเมล `GROUP_BUY_PAYMENT_EXPIRED` (**ล้มบน develop** — `cancelled`);
   (3) `processing` → `retry` เดิม และ `cancel` ไม่ถูกเรียก; (4) **provider error ตอนยกเลิก** (PI ยังเปิด) ก่อนเพดาน → `retry`: membership `awaiting_payment`, session อยู่, warn `GROUP_BUY_PAYMENT_CHECK_FAILED` 1 บรรทัด
-  (**ล้มบน develop** — `cancelled`); เลยเพดาน 15 นาที → give_up ทางเดิม; (5) regression (ถ้อยคำตาม review #1050): `group-buy-payment-check.spec.ts` (a), (a2), (c) และ `group-buy-payment-closed.spec.ts` (a)–(d), (g)
-  ไม่แก้ค่าที่คาด; payment-check (b) และ closed (e) แก้ได้เฉพาะจำนวน cancel 1 → 2 (ผลของ (1)/46c); closed (f)/(f2) แก้ได้เฉพาะ mock ให้ cancel ครั้งแรกสำเร็จแล้วล้มที่ `deletePayment` (ผลของ 46b) โดยค่าที่คาดคงเดิม
+  (**ล้มบน develop** — `cancelled`); เลยเพดาน 15 นาที → give_up ทางเดิม; (5) regression (ถ้อยคำตาม review #1050; ระบุครบตาม review #1052): `group-buy-payment-check.spec.ts` (a), (a2),
+  ทั้งสอง test ที่ชื่อขึ้นต้น (c) (provider down/pending_authorization/processing และ "still unverifiable 16 minutes past the deadline"), (d) (give-up twice) และ "give-up alert email fails…"
+  และ `group-buy-payment-closed.spec.ts` (a)–(d), (g) ไม่แก้ค่าที่คาด; payment-check (b) และ closed (e) แก้ได้เฉพาะจำนวน cancel 1 → 2 (ผลของ (1)/46c); closed (f)/(f2) แก้ได้เฉพาะ mock ให้ cancel ครั้งแรกสำเร็จแล้วล้มที่ `deletePayment` (ผลของ 46b) โดยค่าที่คาดคงเดิม
 - ☑ #1050 (train #1051) AC-558 (PAY-N7b, กฎข้อ 46) unit jest `workflows/group-buy/__tests__/membership-payment.unit.spec.ts`: decision ไม่ใช่ `unpaid` → ไม่เรียกตัวยกเลิก; `unpaid` + `canceled` → ไม่เรียก, decision `unpaid`;
   `unpaid` + สถานะไม่รู้จัก → ผล `error` → `retry`; ยกเลิกล้ม + ตรวจซ้ำได้ payment → `paid` + `payment_id`; ตรวจซ้ำได้ `processing` → `retry`; ตรวจซ้ำยังเปิด → `retry` (เลยเพดาน → `give_up`)
 
@@ -1771,6 +1772,49 @@ follow-up หลัง r70 (ยังไม่มี task — ROADMAP "follow-up
 46a สถานะไม่รู้จักมีแค่ unit (review #1050) · หมายเหตุ release เรื่อง GB give_up · race ms ระหว่าง request (review #1046 nit 3) · จองสต็อกก่อนแสดง QR (ADR-015 ภาคผนวก 3)
 
 ### Open questions (PAY-N7)
+none
+
+## Follow-up r71 — hygiene ของ PAY-N7 (2026-12-24 — owner "เริ่มเลย")
+Status: accepted (owner 2026-12-24 ผ่าน session หลัก) · ตรวจบน develop `26d6d296` · ต่อจากกฎข้อ 46 · AC-562–563 (AC-559 = spec 09, AC-560–561 = spec 01; 520–531 = feature)
+ที่มา: ROADMAP "follow-up หลัง r70" (b) review #1049 nit, (c) review #1050 · ข้อ (a)/(d) ✕ — ROADMAP "ผลคัด follow-up r71"
+Out of scope: พฤติกรรมของกฎ 45/46 (ไม่เปลี่ยน)
+
+### สาเหตุ (ตรวจบน `26d6d296`)
+- PAY-N8: `apps/backend/src/workflows/hooks/refresh-payment-collection-paid-guard.ts:47-54` query `payment_collection` (`RESET_COLLECTION_FIELDS`) เพื่อตรวจ ADR-025 แล้ว `checkCollectionStripeSessions`
+  (`src/lib/stripe-session-guard.ts:152-159` → `stripeSessionsOfCollection` `:101-122`) query collection เดิมอีกครั้ง — 2 query ต่อ refresh ที่จะลบ session
+- PAY-N9: กฎ 46a "สถานะไม่รู้จัก/ไม่มีสถานะ → `error`" (เปลี่ยนจาก ADR-024 เดิมที่นับ `unpaid`) มีแค่ unit AC-558; integration `group-buy-payment-check.spec.ts` describe PAY-N7b (`:541-611`) ไม่มีเคสนี้
+
+### What Medusa already gives us / Data model / Workflows / API routes
+none (โค้ด/test ของเราเอง)
+
+### Business rules (r71 — spec 06)
+47. (PAY-N8) handler ของกฎ 45c query `payment_collection` **ครั้งเดียว** ด้วย field รวมของ `RESET_COLLECTION_FIELDS` และ field ของ session ที่ `stripeSessionsOfCollection` ใช้
+    (`provider_id`, `data`, `authorized_at`, `payment.id`) → `isResettableCollection` → คัด session Stripe ที่มี PI ด้วยตัวคัดเดียวกับ lib (export จาก `src/lib/stripe-session-guard.ts` เช่น
+    `stripeSessionsFrom(collection)`) → `checkStripeSessions(container, sessions, { cancel: true })` — ผลทุกกรณีเท่าเดิม (กฎ 45c, ไม่ขอ lock)
+48. (PAY-N9 — test-only) integration ของกฎ 46a: session ที่ PI มีสถานะที่ provider map เป็น `pending` แต่ไม่ใช่สถานะที่รู้จัก และ session ที่ไม่มี `data.status` หลังตรวจ → ไม่ยกเลิก, `retry` ก่อนเพดาน, `give_up` หลังเพดาน
+
+### Acceptance criteria (r71 — spec 06)
+- ☐ AC-562 (PAY-N8, กฎข้อ 47) unit jest ของ hook (ไฟล์ unit เดิมของ PAY-N7a): เมื่อ 45b จริง → `query.graph` ถูกเรียก **1 ครั้ง** (**ล้มบน develop** — 2 ครั้ง) และ field ที่ขอครอบทั้งสองชุด;
+  collection ที่ resettable → ไม่เรียก payment module; ไม่ resettable → `checkStripeSessions` ได้ session ที่คัดแล้วกับ `{ cancel: true }`; 45b เท็จ → ไม่ query (เดิม);
+  regression: AC-555 (integration `pay-28-cart-edit-paid-guard.spec.ts`), AC-556, AC-552–553 ผ่านโดยไม่แก้ค่าที่คาด
+- ☐ AC-563 (PAY-N9, กฎข้อ 48) integration ต่อใน describe PAY-N7b ของ `integration-tests/http/group-buy-payment-check.spec.ts`: (1) `retrieve` คืน PI สถานะ `"requires_source"` (ชื่อสถานะ API เก่า — `getStatus` ตกที่ `default` → `pending`)
+  ก่อนเพดาน → membership `awaiting_payment`, session อยู่, `cancel` ไม่ถูกเรียก, warn `GROUP_BUY_PAYMENT_CHECK_FAILED` 1 บรรทัด; เลื่อนเวลาเกิน 15 นาที → give_up ทางเดิม (expire + alert เดิม);
+  (2) PI ไม่มี field `status` → ผลแบบเดียวกับ (1); **mutant ในเครื่อง** (ไม่ commit): ให้สถานะไม่รู้จักนับเป็น `unpaid` → (1) ล้ม — บันทึกใน `docs/evidence/r71/PAY-N9-tests.txt`; test อื่นของไฟล์ไม่แก้
+
+### Test plan (r71 — spec 06)
+unit jest: AC-562 · integration http ทีละไฟล์: AC-562 regression (`pay-28-cart-edit-paid-guard.spec.ts`), AC-563 (`group-buy-payment-check.spec.ts`)
+
+### Tasks (r71 — spec 06)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| PAY-N8 | ☐ (backend) hook ของกฎ 45c query `payment_collection` ครั้งเดียว (กฎข้อ 47) | `src/workflows/hooks/refresh-payment-collection-paid-guard.ts`, `src/lib/stripe-session-guard.ts` (export ตัวคัด), unit ของ hook | ~20 LOC + ~40 test | AC-562 | PR เอกสาร r71 | — |
+| PAY-N9 | ☐ (test-only) integration กฎ 46a สถานะไม่รู้จัก/ไม่มีสถานะ → retry/give_up (กฎข้อ 48) | `integration-tests/http/group-buy-payment-check.spec.ts` | ~0 + ~60 test | AC-563 | PR เอกสาร r71 | — |
+
+PAY-N8 ∥ PAY-N9 (ไม่มีไฟล์ร่วม) · closure: PAY-N8 แตะ `src/workflows/hooks/*`, `src/lib/*stripe*` → `refund_email=true` (pay-19); PAY-N9 แตะแค่ `integration-tests/` → `backend=true`, `refund_email=false`
+(`tools/ci/classify-changes.sh:61-67` ไม่มี `integration-tests/`) · × feature: ถ้า feature ติดตั้ง helper http-error ในไฟล์ integration ที่แตะ test ใหม่อ่าน error ของ axios เฉพาะ `e.response.status`/`data` ·
+evidence `docs/evidence/r71/<TASK>-tests.txt`
+
+### Open questions (r71 — spec 06)
 none
 
 ## Open questions
