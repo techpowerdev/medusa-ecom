@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import fs from "node:fs"
 import path from "node:path"
+import { ESLint } from "eslint"
 import { act, createElement, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -198,11 +199,24 @@ describe("checkout ทาง renew (renewSession) — กฎข้อ 187c, AC-4
   })
 })
 
-describe("eslint (กฎข้อ 187b, AC-494 (1)): effect ล้าง error ของ payment ใช้ setter ของ state", () => {
-  it("useEffect ที่ขึ้นกับ [isOpen] เรียก setErrorState(null) ไม่ใช่ setError(null)", () => {
-    const source = fs.readFileSync(path.join(__dirname, "modules/checkout/components/payment/index.tsx"), "utf8")
-    expect(source).toMatch(/useEffect\(\(\) => \{\s*setErrorState\(null\)\s*\}, \[isOpen\]\)/)
-  })
+// CORE-N9 (กฎข้อ 189b, AC-508): ตรวจด้วย ESLint Node API (config จริงของ storefront) แทน regex ของ source
+describe("eslint (กฎข้อ 187b, AC-494 (1)): effect ล้าง error ของ payment ไม่มี react-hooks/exhaustive-deps", () => {
+  const PAYMENT = path.join(__dirname, "modules/checkout/components/payment/index.tsx")
+  const RULE = "react-hooks/exhaustive-deps"
+  const eslint = new ESLint({ cwd: path.join(__dirname, "..") })
+
+  it("payment/index.tsx ไม่มีข้อความของ react-hooks/exhaustive-deps", async () => {
+    const [result] = await eslint.lintFiles([PAYMENT])
+    expect(result.messages.filter((m) => m.ruleId === RULE).map((m) => `${m.line}: ${m.message}`)).toEqual([])
+  }, 60_000)
+
+  it("self-check: แทน setErrorState(null) ด้วย setError(null) ใน filePath เดียวกัน → พบ react-hooks/exhaustive-deps", async () => {
+    const source = fs.readFileSync(PAYMENT, "utf8")
+    const mutated = source.replaceAll("setErrorState(null)", "setError(null)")
+    expect(mutated).not.toBe(source)
+    const [result] = await eslint.lintText(mutated, { filePath: PAYMENT })
+    expect(result.messages.filter((m) => m.ruleId === RULE).length).toBeGreaterThanOrEqual(1)
+  }, 60_000)
 })
 
 describe("/cart แก้จำนวน — ลิงก์ใต้ product-error-message", () => {

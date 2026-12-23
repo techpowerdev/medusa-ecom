@@ -210,4 +210,24 @@ test("AC-240: /account/vouchers (> 20 ใบ) แบ่งหน้าด้ว�
     expect(page.url()).toMatch(new RegExp(`${vouchersUrl}\\?page=1$`))
     await expect(nav.locator('[aria-current="page"]')).toHaveText(/หน้า 1/)
   })
+
+  // CORE-N9 (spec 01 กฎข้อ 189a, AC-507 (2)): orders ?page=1 ไม่ redirect และ ?page= ผิดรูปคง query อื่น
+  await step("?page=1 ของ orders ไม่ถูก redirect — URL คงเดิม", async () => {
+    const ordersUrl = `/${CC}/account/orders`
+    await page.goto(`${ordersUrl}?page=1`)
+    await expect(page.getByTestId("orders-page-wrapper")).toBeVisible()
+    await expect(page.getByTestId("order-card")).toHaveCount(1)
+    expect(page.url()).toMatch(new RegExp(`${ordersUrl}\\?page=1$`))
+  })
+
+  await step("?page=abc&x=1 ของ vouchers → URL ปลายทางมี x=1 ไม่มี page และเห็นหน้า 1", async () => {
+    const response = await page.goto(`${vouchersUrl}?page=abc&x=1`)
+    expect(response, "ได้ response ของ document").not.toBeNull()
+    expect(response!.status(), "status ของ document < 500").toBeLessThan(500)
+    await expect(page).toHaveURL(new RegExp(`${vouchersUrl}\\?x=1$`))
+    const url = new URL(page.url())
+    expect(url.searchParams.get("x")).toBe("1")
+    expect(url.searchParams.has("page")).toBe(false)
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(/หน้า 1/)
+  })
 })
