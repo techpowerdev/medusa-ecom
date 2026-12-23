@@ -10,6 +10,9 @@ import {
   paymentStepDone,
   reviewNeedsPaymentStep,
 } from "@lib/util/digital-checkout"
+// OPS-N5 (spec 07 กฎข้อ 36): import ระดับ module — `vi.mock` ด้านล่างถูก hoist ก่อน import นี้ และเวลาโหลด graph ของ `@lib/data/cart`
+// อยู่ช่วง collect ไม่ใช่ใน timeout ของ test แรก (เดิม `await import` ใน `it` ใช้ ~0.6–3.5 วินาทีตอนเครื่องมีโหลด)
+import { placeOrder, setAddresses } from "@lib/data/cart"
 
 // EV-7c (spec 02 กฎข้อ 24, AC-3 ส่วน storefront, AC-37): checkout ของ cart ที่ทุก line requires_shipping=false
 const retrieve = vi.fn()
@@ -523,7 +526,6 @@ describe("setAddresses แบบ digital-only (กฎข้อ 24b)", () => {
 
   it("ตั้ง shipping_address = billing_address เดียวกัน แล้วไปขั้น payment ของ country ใน URL", async () => {
     update.mockResolvedValue({ cart: { id: "cart_1" } })
-    const { setAddresses } = await import("@lib/data/cart")
 
     await setAddresses(null, billingForm())
 
@@ -544,7 +546,6 @@ describe("setAddresses แบบ digital-only (กฎข้อ 24b)", () => {
     "checkout_country_code ไม่ใช่รหัสประเทศ (%j) → redirect ภายในร้าน /checkout?step=payment (ไม่ open redirect)",
     async (cc) => {
       update.mockResolvedValue({ cart: { id: "cart_1" } })
-      const { setAddresses } = await import("@lib/data/cart")
       const form = billingForm()
       form.set("checkout_country_code", cc)
 
@@ -557,7 +558,6 @@ describe("setAddresses แบบ digital-only (กฎข้อ 24b)", () => {
   it("flow ปกติ (cart ต้องจัดส่ง) ยังไปขั้น delivery", async () => {
     retrieve.mockResolvedValue({ cart: { id: "cart_1", items: [shirt] } })
     update.mockResolvedValue({ cart: { id: "cart_1" } })
-    const { setAddresses } = await import("@lib/data/cart")
     const form = new FormData()
     form.set("checkout_country_code", "th")
     form.set("email", "a@example.com") // SFUI-26f (spec 09 กฎ 96b): อีเมลบังคับตาม schema ก่อนเรียก Medusa
@@ -582,7 +582,6 @@ describe("setAddresses แบบ digital-only (กฎข้อ 24b)", () => {
 describe("placeOrder redirect ใช้ countryCode จาก URL (กฎข้อ 24c)", () => {
   it("ส่ง countryCode มา → /<cc>/order/<id>/confirmed แม้ shipping_address ไม่มี country", async () => {
     complete.mockResolvedValue({ type: "order", order: { id: "order_1", shipping_address: null } })
-    const { placeOrder } = await import("@lib/data/cart")
 
     await placeOrder("cart_1", undefined, "th")
 
@@ -594,7 +593,6 @@ describe("placeOrder redirect ใช้ countryCode จาก URL (กฎข้�
       type: "order",
       order: { id: "order_3", shipping_address: { country_code: "th" } },
     })
-    const { placeOrder } = await import("@lib/data/cart")
 
     await placeOrder("cart_1", undefined, "/example.org")
 
@@ -606,7 +604,6 @@ describe("placeOrder redirect ใช้ countryCode จาก URL (กฎข้�
       type: "order",
       order: { id: "order_2", shipping_address: { country_code: "TH" } },
     })
-    const { placeOrder } = await import("@lib/data/cart")
 
     await placeOrder("cart_1")
 

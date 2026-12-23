@@ -1,0 +1,31 @@
+SFUI-N5 (spec 09 กฎ 119, AC-501) — ผลทดสอบ (base origin/develop f22a97bb, 2026-12-23)
+
+== AC-501 (2) RED บน develop (ก่อนแก้ sfui-mobile-390): static guard พบไฟล์นอก allow-list ==
+$ pnpm exec playwright test --project=unit e2e/sfui-n5-networkidle.unit.spec.ts
+  ✓  1 [unit] › e2e/sfui-n5-networkidle.unit.spec.ts:83:5 › AC-501 (2) self-check: timeout + .catch ไม่นับ; ไม่มี timeout นับ; timeout อย่างเดียวนับ; .catch อย่างเดียวนับ; comment/สตริงไม่นับ (10ms)
+  ✘  2 [unit] › e2e/sfui-n5-networkidle.unit.spec.ts:94:5 › AC-501 (2): ไฟล์ e2e ที่รอ networkidle แบบที่นับตามกฎ 119 = allow-list (ไม่มี sfui-mobile-390) (576ms)
+    +   "sfui-mobile-390.spec.ts",
+  1 failed
+  1 passed (1.2s)
+
+== AC-501 (2) GREEN หลังแก้ (รวมอยู่ในชุด unit ทั้งหมด) ==
+$ pnpm exec playwright test --project=unit
+  ✓  237 [unit] › e2e/sfui-n5-networkidle.unit.spec.ts:83:5 › AC-501 (2) self-check: timeout + .catch ไม่นับ; ไม่มี timeout นับ; timeout อย่างเดียวนับ; .catch อย่างเดียวนับ; comment/สตริงไม่นับ (1ms)
+  ✓  238 [unit] › e2e/sfui-n5-networkidle.unit.spec.ts:94:5 › AC-501 (2): ไฟล์ e2e ที่รอ networkidle แบบที่นับตามกฎ 119 = allow-list (ไม่มี sfui-mobile-390) (1.0s)
+  403 passed (14.1s)
+
+== AC-501 (1) e2e บน prod build (NODE_ENV=production backend build + next build/start) ==
+สภาพแวดล้อม: NEXT_PUBLIC_STRIPE_KEY ตั้งแบบ CI (ค่า pk_test_ placeholder ไม่ใช่ key จริง — แค่ให้ PaymentWrapper เรียก loadStripe
+ระดับ module แล้วหน้า checkout โหลด Stripe.js เหมือน CI; ยืนยันว่าค่าถูก inline ใน chunk ของ .next/static), STRIPE_API_KEY
+backend = placeholder sk_test_ (ไม่มี Stripe จริง — task test-only ไม่ต้องจ่ายเงิน)
+$ pnpm exec playwright test --project=chromium e2e/sfui-mobile-390.spec.ts --repeat-each=5 --reporter=list
+Running 5 tests using 4 workers
+  ✓  4 [chromium] › e2e/sfui-mobile-390.spec.ts:20:5 › AC-17: หน้าแรก, store, PDP, cart, checkout, account, orders ที่ 390px ไม่ล้นแนวนอน (50.8s)
+  ✓  2 [chromium] › e2e/sfui-mobile-390.spec.ts:20:5 › AC-17: หน้าแรก, store, PDP, cart, checkout, account, orders ที่ 390px ไม่ล้นแนวนอน (52.4s)
+  ✓  1 [chromium] › e2e/sfui-mobile-390.spec.ts:20:5 › AC-17: หน้าแรก, store, PDP, cart, checkout, account, orders ที่ 390px ไม่ล้นแนวนอน (55.9s)
+  ✓  3 [chromium] › e2e/sfui-mobile-390.spec.ts:20:5 › AC-17: หน้าแรก, store, PDP, cart, checkout, account, orders ที่ 390px ไม่ล้นแนวนอน (56.1s)
+  ✓  5 [chromium] › e2e/sfui-mobile-390.spec.ts:20:5 › AC-17: หน้าแรก, store, PDP, cart, checkout, account, orders ที่ 390px ไม่ล้นแนวนอน (14.7s)
+  5 passed (1.3m)
+
+== lint + typecheck ==
+$ pnpm lint && pnpm typecheck  -> ผ่าน (exit 0)

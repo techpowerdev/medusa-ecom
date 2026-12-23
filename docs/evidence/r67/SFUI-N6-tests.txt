@@ -1,0 +1,37 @@
+# SFUI-N6 — ผลทดสอบ (spec 09 กฎ 120, AC-502)
+commit ฐาน: origin/develop f22a97bb; macOS 8 core, Node 22; prod build (backend `medusa start` + `next start`) DB/Redis แยกของ task
+ไม่ได้ดาวน์โหลด artifact `e2e-evidence-*` — ใช้ log ของ CI (`gh run view --log`) + ทำซ้ำในเครื่อง
+
+## บรรทัดที่ล้มใน CI (log ของ run)
+run 51185457794 (CI #1002) shard 5/6 และ run 46309055176 (รอบ 51) shard 6/6 — อาการเหมือนกันทุกตัวอักษร:
+  e2e/sfui-25a-manual-findings.spec.ts:72  expect(page).toHaveURL(/\/th\/search\?q=<เสื้อ>$/)
+  Received string: "http://localhost:8000/th/store" · Timeout: 5000ms · ใช้เวลารวม 5.7s แล้ว retry ผ่าน (1.2–1.3s)
+→ บรรทัด 60–71 ผ่านแล้ว: drawer เปิด (search-input มองเห็น) = หน้า hydrate แล้ว → ตัดสาเหตุ (ก) ออก
+
+## ทำซ้ำในเครื่อง (red ก่อนแก้) — โค้ดเดิมของ develop
+playwright test --project=chromium e2e/sfui-25a-manual-findings.spec.ts -g AC-79 --repeat-each=50 --workers=6 (ใส่โหลดด้วย worker พร้อมกัน)
+  6 failed, 44 passed — ทั้ง 6 ล้มที่บรรทัด 72 ด้วย Received "http://localhost:8631/th/store" (อาการเดียวกับ CI)
+  (--workers=1 ×20: 20 passed — ไม่มีโหลดไม่เกิด)
+trace ของตัวที่ล้ม: snapshot ตอนล้ม drawer ปิดแล้ว แต่หน้ายังเป็น /th/store; request RSC `GET /th/search?q=…&_rsc=` ออกไปแล้ว
+probe ชั่วคราว (CDP Network.*, ไม่ commit) 127 รอบที่ 6 worker: เวลา Enter → URL เปลี่ยน p50 3.7s, p90 7.4s, สูงสุด 16.3s
+  ทุกรอบ URL เปลี่ยนทันทีหลัง chunk สุดท้ายของ payload RSC ของ /th/search?q= มาถึง (ต่างกัน ≤ 30ms) เช่น
+  Enter +1.3s header RSC, chunk สุดท้าย +5.6s, URL +5.6s; ตัวที่ช้าสุด chunk สุดท้ายมาพร้อมกับ response ของ
+  `GET /store/flash-sales/active` ที่ช้า (backend log ใต้โหลด: flash-sales/active p90 2.5s สูงสุด 4.3s, /store/products สูงสุด 4.4s)
+
+## สาเหตุ = (ข) ตามกฎ 120
+`router.push("/th/search?q=")` commit URL เมื่อ payload RSC ของหน้าปลายทางมาครบ (ไม่มี loading.tsx) และ `search/page.tsx`
+รอ backend ต่อกัน (region → POST /store/search → GET /store/products → GET /store/flash-sales/active) — ใต้โหลดเกิน
+timeout เริ่มต้น 5 วิของ expect; retry ผ่านเพราะ runner ว่างลงแล้ว ไม่ใช่ bug ของแอป (หน้าไปถึงและถูกต้องเสมอ เพียงช้า)
+
+## แก้ (test-only)
+toHaveURL ของ AC-79 ใช้ SEARCH_NAV_TIMEOUT = 25_000 (ค่าที่วัดสูงสุด 16.3s + margin) และ test.setTimeout(60_000)
+(goto /th/store ใต้โหลดวัดได้ถึง 10.8s ใน trace); log เวลา Enter → URL จริงลง stdout ("SFUI-N6 AC-79 Enter → …ms")
+เพื่อเก็บค่าที่วัดได้บน runner ของ CI ต่อไป · ไม่ใช้ helper hydrate (ไม่ใช่สาเหตุ (ก)) → ไม่แตะไฟล์ core-15b/19a/70/75, sfui-3b/21
+
+## Green — หลังแก้ เงื่อนไขเดียวกับ red
+playwright test --project=chromium e2e/sfui-25a-manual-findings.spec.ts -g AC-79 --repeat-each=50 --workers=6
+  50 passed, 0 failed — เวลา Enter → URL: ต่ำสุด 337ms, มัธยฐาน ~2.9s, สูงสุด 12.4s (16 ใน 50 รอบเกิน 5 วิเดิม)
+playwright test --project=chromium e2e/sfui-25a-manual-findings.spec.ts --repeat-each=5 --workers=1
+  20 passed (AC-78, AC-79, AC-80, AC-81 × 5)
+pnpm --filter storefront test:e2e:unit — 401 passed
+pnpm lint && pnpm typecheck — ผ่าน

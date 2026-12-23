@@ -185,14 +185,14 @@ Depends ทุกตัว = PR เอกสาร r67 · branch `feat/<TASK>-<s
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
-| SFUI-N4 | 09 | `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + `busy`) + ปุ่มลบสองจุด + static/e2e | `components/button.tsx`, `delete-button`, `edit-address-modal` | AC-499–500 | ✓ | ☐ |
-| SFUI-N5 | 09 | (test-only) `sfui-mobile-390` เลิก `networkidle` (Stripe.js) + guard allow-list | `e2e/sfui-mobile-390.spec.ts` | AC-501 | — | ☐ |
-| SFUI-N6 | 09 | (test-only) หาสาเหตุ flaky AC-79 search drawer จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ | `e2e/sfui-25a-manual-findings.spec.ts` | AC-502 | — | ☐ |
-| SFUI-N7 | 09 | guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 | `e2e/sfui-n2-dead-code.unit.spec.ts`, `support/sfui-source.ts` | AC-503 | — | ☐ |
-| OPS-N5 | 07 | (test-only) วัดสาเหตุ Vitest timeout ใต้โหลด → ย้าย import หนักออกจาก `it` (4 ไฟล์) | `src/{ev-7c,pay-32,fs-37,pay-16-payment-step-state}*.test.*` | AC-505 | — | ☐ |
-| PAY-N4 | 06 | (test-only) กฎ 40a ของสถานะรอ order จาก `expire()` ที่ PI ชำระแล้ว + mutant | `src/pay-n2-promptpay-poll-race.test.tsx` | AC-506 | — | ☐ |
-| CORE-N9 | 01 | (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1` + AC-494 (1) ด้วย ESLint API | `src/core-n9-*.test.ts`, `core-108`, `core-n4-*.test.tsx` | AC-507–508 | — | ☐ |
-| CORE-N10 | 01 | `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px | `cart/components/item` | AC-509 | ✓ | ☐ |
+| SFUI-N4 | 09 | `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + `busy`) + ปุ่มลบสองจุด + static/e2e | `components/button.tsx`, `delete-button`, `edit-address-modal` | AC-499–500 | ✓ | ☑ |
+| SFUI-N5 | 09 | (test-only) `sfui-mobile-390` เลิก `networkidle` (Stripe.js) + guard allow-list | `e2e/sfui-mobile-390.spec.ts` | AC-501 | — | ☑ |
+| SFUI-N6 | 09 | (test-only) หาสาเหตุ flaky AC-79 search drawer จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ | `e2e/sfui-25a-manual-findings.spec.ts` | AC-502 | — | ☑ |
+| SFUI-N7 | 09 | guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 | `e2e/sfui-n2-dead-code.unit.spec.ts`, `support/sfui-source.ts` | AC-503 | — | ☑ |
+| OPS-N5 | 07 | (test-only) วัดสาเหตุ Vitest timeout ใต้โหลด → ย้าย import หนักออกจาก `it` (4 ไฟล์) | `src/{ev-7c,pay-32,fs-37,pay-16-payment-step-state}*.test.*` | AC-505 | — | ☑ |
+| PAY-N4 | 06 | (test-only) กฎ 40a ของสถานะรอ order จาก `expire()` ที่ PI ชำระแล้ว + mutant | `src/pay-n2-promptpay-poll-race.test.tsx` | AC-506 | — | ☑ |
+| CORE-N9 | 01 | (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1` + AC-494 (1) ด้วย ESLint API | `src/core-n9-*.test.ts`, `core-108`, `core-n4-*.test.tsx` | AC-507–508 | — | ☑ |
+| CORE-N10 | 01 | `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px | `cart/components/item` | AC-509 | ✓ | ☑ |
 | CORE-N11 | 01 | ✕ ปิดไม่มีโค้ด — ฟอร์ม login ไม่แวบ (ทำซ้ำไม่ได้ 4/4); ลิงก์คง `AccountLink` (กฎ 191) | — | ~~AC-510~~ | — | ✕ |
 | CORE-N12 | 01 | ค่าที่พิมพ์ก่อน hydrate ไม่หาย — `useActionForm` คืนค่าจาก DOM ทุกฟอร์ม (กฎ 192; Q-R67-3 = ก) + comment `signInAgain` | `lib/hooks/use-action-form.ts`, `e2e/core-n12-*`, `e2e/core-n4-*.spec.ts` | AC-511–512 | ✓ | ☐ (push หลัง CORE-N10) |
 | SFUI-N8 | 09 | focus ring ลิงก์ข้อความทั้งเว็บ — ไม่ทำ (Q-R67-2 = ก คงเดิม) | — | ~~AC-504~~ | — | ✕ |

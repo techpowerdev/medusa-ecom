@@ -3,6 +3,10 @@ import { act, createElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+// OPS-N5 (spec 07 กฎข้อ 36): import ระดับ module (`vi.mock` ถูก hoist ก่อน) — เวลาโหลด graph ของ Payment อยู่ช่วง collect ไม่ใช่ใน
+// timeout ของ test แรก (เดิม `await import` ใน `render` ใช้ ~1.1–4.0 วินาทีตอนเครื่องมีโหลด)
+import Payment from "@modules/checkout/components/payment"
+
 // PAY-16 (spec 06 กฎข้อ 18, AC-29): สถานะขั้น payment หลัง session ชี้ PI ที่จบแล้ว (ต่อจาก PAY-14)
 // (a) notice หายเมื่อเปลี่ยนวิธีหรือ client secret เปลี่ยน; (b) ไม่สร้าง session ซ้อนระหว่าง renew;
 // (c) refresh ไม่มา → 10 วินาที notice และไม่ค้าง skeleton (ซ่อนช่องบัตร); (d) ระหว่างรอ order ของ PAYMENT_ALREADY_COMPLETED radio disabled
@@ -75,7 +79,6 @@ let container: HTMLDivElement
 let root: Root
 
 const render = async (props: unknown = cart) => {
-  const { default: Payment } = await import("@modules/checkout/components/payment")
   await act(async () => {
     root.render(
       createElement(Payment, {

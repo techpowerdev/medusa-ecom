@@ -1459,7 +1459,7 @@ none (test-only)
     (ไม่มี `notice=session_expired`); test ต้องล้มเมื่อถอด guard กฎ 40a · เคส `failed` เดิมจากสถานะ QR เขียนเป็น `it` ธรรมดา (ไม่ใช่ `it.each` เคสเดียว) ข้อความ/assert เดิม
 
 ### Acceptance criteria (r67 — spec 06)
-- AC-506 (PAY-N4, กฎข้อ 42) Vitest `src/pay-n2-promptpay-poll-race.test.tsx`: helper ใหม่เข้าสถานะ "รอ order ผ่าน expire()" — QR แสดง → `retrievePaymentIntent` ได้ `succeeded` →
+- ☑ AC-506 (PAY-N4, กฎข้อ 42) Vitest `src/pay-n2-promptpay-poll-race.test.tsx`: helper ใหม่เข้าสถานะ "รอ order ผ่าน expire()" — QR แสดง → `retrievePaymentIntent` ได้ `succeeded` →
   เลื่อนเวลาเกิน deadline ของ QR → `promptpay-awaiting-order` แสดง, `placeOrder` ไม่ถูกเรียก, `renewPromptPaySession` ไม่ถูกเรียก; จากนั้น (1) `getPromptPayState` รอบแรกค้าง (deferred)
   รอบสองได้ `"unauthorized"` → `router.push` 1 ครั้งด้วย `unauthorizedLoginPath("th", true)` → resolve รอบแรกเป็น `"paid"` → `placeOrder` ไม่ถูกเรียก, `router.push` ยัง 1 ครั้ง;
   (2) แบบเดียวกันแต่ resolve เป็น `"failed"` → `promptpay-awaiting-order` ยังแสดง และไม่มีข้อความ `PROMPTPAY_CONFIRM_FAILED`; (3) เคส `failed` เดิม (`:183`) เป็น `it` ธรรมดา ผ่านเหมือนเดิม;
@@ -1472,7 +1472,7 @@ unit Vitest: AC-506 (+ mutant ในเครื่อง)
 ### Tasks (r67 — spec 06)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-N4 | ☐ (test-only) กฎ 40a ของสถานะรอ order จาก `expire()` ที่ PI ชำระแล้ว (late `paid`/`failed`) + mutant + `it.each` เคสเดียว → `it` (กฎข้อ 42) | `apps/storefront/src/pay-n2-promptpay-poll-race.test.tsx` | ~0 + ~60 test | AC-506 | PR เอกสาร r67 | — |
+| PAY-N4 | ☑ (test-only) กฎ 40a ของสถานะรอ order จาก `expire()` ที่ PI ชำระแล้ว (late `paid`/`failed`) + mutant + `it.each` เคสเดียว → `it` (กฎข้อ 42) | `apps/storefront/src/pay-n2-promptpay-poll-race.test.tsx` | ~0 + ~60 test | AC-506 | PR เอกสาร r67 | — |
 
 ∥ ทุก task r67 (ไม่มีไฟล์ร่วม — OPS-N5 แตะ test พร้อมเพย์คนละไฟล์) · อยู่ใน closure `refund_email` (`src/*promptpay*` — กฎ 33 spec 07) → CI รัน pay-19 ·
 evidence `docs/evidence/r67/PAY-N4-tests.txt`
