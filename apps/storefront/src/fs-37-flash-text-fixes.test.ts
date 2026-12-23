@@ -20,6 +20,11 @@ import {
   PROMPTPAY_REFUNDED_NOTICE,
   promptPayFinishAction,
 } from "@lib/util/promptpay-finish"
+// OPS-N5 (spec 07 กฎข้อ 36): component import ระดับ module (`vi.mock` ถูก hoist ก่อน) — เวลาโหลดอยู่ช่วง collect ไม่ใช่ใน timeout
+// ของ test แรก (เดิม `await import` ของ ProductActions ใน `it` ใช้ ~1.1–3.7 วินาทีตอนเครื่องมีโหลด จน timeout 5000ms)
+import LineItemUnitPrice, { FLASH_PRICE_LABEL, REGULAR_PRICE_LABEL } from "@modules/common/components/line-item-unit-price"
+import FlashQtySplit from "@modules/products/components/flash-sale/qty-split"
+import ProductActions from "@modules/products/components/product-actions"
 
 // FS-37 (spec 03 กฎข้อ 42, AC-44 unit): (1) ข้อความ "สั่งซื้อได้ในราคาปกติ"/"ชิ้นที่เพิ่มคิดราคาปกติ" เฉพาะเมื่อ variant ยังซื้อได้ (สถานะสต็อกเดิมของ PDP)
 // (2) notice คืนเงินพร้อมเพย์เหตุ FLASH_* ใช้ประโยคท้ายเดียวกับบัตร (กฎข้อ 40c) (4) ข้อความ PDP ที่ยังซื้อได้ไม่ใช่สี destructive
@@ -121,7 +126,6 @@ describe("ProductActions: สต็อกหมด + ไม่มีสิทธ
   const q = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
   const render = async (inventory: number, over: Partial<FlashSale>, allowances: FlashAllowance[] = []) => {
     getProductFlash.mockResolvedValue({ data: { flash_sales: [sale(over)], variants: [price] } as ActiveFlashSales, allowances, cartLines: [] })
-    const { default: ProductActions } = await import("@modules/products/components/product-actions")
     await act(async () => {
       root.render(createElement(ProductActions, { product: product(inventory), region: { id: "reg_th" } as never }))
     })
@@ -169,16 +173,12 @@ describe("ProductActions: สต็อกหมด + ไม่มีสิทธ
   })
 
   it("กฎข้อ 42d: flash-qty-split คงเป็น FieldError (กฎข้อ 38c)", async () => {
-    const { default: FlashQtySplit } = await import("@modules/products/components/flash-sale/qty-split")
     expect(renderToStaticMarkup(createElement(FlashQtySplit, { split: { flash: 1, regular: 2 } }))).toContain('data-slot="field-error"')
   })
 })
 
 describe("ป้ายราคาแฟลชเซลในแถวแยก (กฎข้อ 42c)", () => {
   it("ป้ายทั้งสองบรรทัดเป็น whitespace-nowrap", async () => {
-    const { default: LineItemUnitPrice, FLASH_PRICE_LABEL, REGULAR_PRICE_LABEL } = await import(
-      "@modules/common/components/line-item-unit-price"
-    )
     const item = { id: "li_1", quantity: 3, unit_price: 1000, subtotal: 3000, total: 2800, original_total: 3000, adjustments: [{ promotion_id: "promo_1", amount: 200 }] }
     const html = renderToStaticMarkup(
       createElement(LineItemUnitPrice, {

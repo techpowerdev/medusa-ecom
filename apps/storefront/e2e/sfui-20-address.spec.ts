@@ -419,6 +419,51 @@ test("AC-487 (b): address-delete-button ระหว่างลบ — spinner 
   await expect(page.getByTestId("address-delete-button")).toHaveCount(0, { timeout: 15_000 })
 })
 
+// SFUI-N4 (spec 09 กฎ 118b, AC-500 (3)): ระหว่างลบที่อยู่ ปุ่ม "ลบ" aria-busy="true" + disabled (กันกดซ้ำ); จบแล้วไม่มีปุ่มลบที่ค้าง aria-busy
+test("AC-500 (3): address-delete-button ระหว่างลบ aria-busy=true + disabled, จบแล้วไม่มี aria-busy", async ({
+  page,
+  context,
+  request,
+  baseURL,
+  step,
+}) => {
+  const pk = await publishableKey(request, await adminHeaders(request))
+  const customer = await createCustomer(request, pk)
+  await addAddresses(request, pk, customer, [SAVED_TH, { ...SAVED_TH, address_1: "77 ถนนพหลโยธิน" }])
+  await signInAs(context, baseURL!, customer)
+  await page.goto(`/${CC}/account/addresses`)
+  const buttons = page.getByTestId("address-delete-button")
+  await expect(buttons).toHaveCount(2)
+  const button = buttons.first()
+  await expect(button).not.toHaveAttribute("aria-busy")
+  await expect(button).toBeEnabled()
+
+  let release!: () => void
+  const released = new Promise<void>((resolve) => (release = resolve))
+  let held = 0
+  await page.route("**/*", async (route) => {
+    if (held === 0 && isServerAction(route.request())) {
+      held++
+      await released
+    }
+    return route.fallback()
+  })
+
+  await step("ระหว่างลบ (server action ค้าง): aria-busy=true + disabled", async () => {
+    await button.click()
+    await expect.poll(() => held).toBe(1)
+    await expect(button).toHaveAttribute("aria-busy", "true")
+    await expect(button).toBeDisabled()
+    release()
+  })
+
+  await step("ลบจบ: เหลือที่อยู่เดียว และไม่มีปุ่มลบที่มี aria-busy", async () => {
+    await expect(buttons).toHaveCount(1, { timeout: 15_000 })
+    await expect(page.locator('[data-testid="address-delete-button"][aria-busy]')).toHaveCount(0)
+    await expect(buttons.first()).toBeEnabled()
+  })
+})
+
 // SFUI-20c (spec 09 กฎ 71–72, AC-64 — owner: ซ่อนบรรทัดประเทศ): สรุปที่อยู่ทุกจุดไม่มีประเทศ และเมนูข้างไม่มีตัวเลือก region (seed มีไทยประเทศเดียว)
 const COUNTRY_WORD = /(^|[^A-Za-z])TH([^A-Za-z]|$)|Thailand|ประเทศไทย/
 

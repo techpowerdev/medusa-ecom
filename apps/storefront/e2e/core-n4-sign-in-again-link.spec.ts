@@ -94,8 +94,10 @@ const abortPrefetch = (route: Route) =>
 /**
  * CORE-N6 (spec 01 กฎข้อ 187a, AC-493): เป้าแตะของลิงก์สูง ≥ 24px (WCAG 2.2 SC 2.5.8) ที่ 375 และ 1280 และยังอยู่ใต้ข้อความ error
  * — คืน viewport เดิมก่อนจบ (step ถัดไปกดลิงก์ที่ขนาดเดิมของ project)
+ * CORE-N10 (กฎข้อ 190, AC-509): `top` ของลิงก์ − `bottom` ของข้อความ ≥ `minGap` (/cart ≥ 4 — เดิม 0 จน outline ตอน focus แตะข้อความ;
+ * checkout คงระยะเดิม ≥ 8 ของ `mt-2`)
  */
-async function expectLinkTarget(page: Page, message: Locator, link: Locator) {
+async function expectLinkTarget(page: Page, message: Locator, link: Locator, minGap: number) {
   const original = page.viewportSize()!
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 812 })
@@ -106,6 +108,9 @@ async function expectLinkTarget(page: Page, message: Locator, link: Locator) {
     expect(above, `ข้อความ error มีกล่องที่ ${width}`).not.toBeNull()
     expect(box!.height, `sign-in-again-link สูง ≥ 24px ที่ ${width}`).toBeGreaterThanOrEqual(24)
     expect(box!.y, `sign-in-again-link อยู่ใต้ข้อความ error ที่ ${width}`).toBeGreaterThanOrEqual(above!.y + above!.height)
+    expect(box!.y - (above!.y + above!.height), `sign-in-again-link ห่างข้อความ error ≥ ${minGap}px ที่ ${width}`).toBeGreaterThanOrEqual(
+      minGap
+    )
   }
   await page.setViewportSize(original)
 }
@@ -124,7 +129,7 @@ async function signInAgain(page: Page, customer: Customer, back: (url: URL) => b
   await expect(page).toHaveURL(back, { timeout: 15_000 })
 }
 
-test("AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart", async ({
+test("AC-491 (2ก) + AC-493 (ก) + AC-509 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart", async ({
   page,
   context,
   request,
@@ -150,7 +155,7 @@ test("AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนว�
     await expect(link).toBeVisible()
     await expect(link).toHaveText("เข้าสู่ระบบ")
     await expect(link).toHaveAttribute("href", `/${CC}/account?return_to=%2F${CC}%2Fcart`)
-    await expectLinkTarget(page, message, link)
+    await expectLinkTarget(page, message, link, 4)
     await evidence("01-cart-401-sign-in-again-link")
   })
 
@@ -160,7 +165,7 @@ test("AC-491 (2ก) + AC-493 (ก): /th/cart เปลี่ยนจำนว�
   })
 })
 
-test("AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment", async ({
+test("AC-491 (2ข) + AC-493 (ข) + AC-509 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment", async ({
   page,
   context,
   request,
@@ -185,7 +190,7 @@ test("AC-491 (2ข) + AC-493 (ข): checkout step=payment กดต่อแล�
       "href",
       `/${CC}/account?${new URLSearchParams({ return_to: `/${CC}/checkout?step=payment` })}`
     )
-    await expectLinkTarget(page, message, link)
+    await expectLinkTarget(page, message, link, 8)
     await evidence("02-checkout-401-sign-in-again-link")
   })
 

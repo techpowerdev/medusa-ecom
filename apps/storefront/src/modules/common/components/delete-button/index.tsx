@@ -1,7 +1,7 @@
 import { deleteLineItem } from "@lib/data/cart"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { notifyCartUpdated } from "@lib/util/cart-events"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { FieldError } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
@@ -69,9 +69,10 @@ const DeleteButton = ({
         className
       )}
     >
-      {/* SFUI-19b (spec 09 กฎ 60, inventory 18): ghost; ไม่มีข้อความ → size="icon" + aria-label ไทย */}
+      {/* SFUI-19b (spec 09 กฎ 60, inventory 18): ghost; ไม่มีข้อความ → size="icon" + aria-label ไทย
+          SFUI-N4 (กฎ 118b): ระหว่างลบ `busy` ของ wrapper → aria-busy="true" + disabled โดยคง icon/ข้อความเดิม */}
       {children ? (
-        <Button variant="ghost" aria-label={label} onClick={() => handleDelete(id)} disabled={isDeleting} data-testid={dataTestId}>
+        <Button variant="ghost" aria-label={label} onClick={() => handleDelete(id)} busy={isDeleting} data-testid={dataTestId}>
           {icon}
           <span>{children}</span>
         </Button>
@@ -81,7 +82,7 @@ const DeleteButton = ({
           size="icon"
           aria-label={label ?? "ลบสินค้าออกจากตะกร้า"}
           onClick={() => handleDelete(id)}
-          disabled={isDeleting}
+          busy={isDeleting}
           data-testid={dataTestId}
         >
           {icon}
