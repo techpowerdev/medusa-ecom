@@ -638,6 +638,62 @@ medusaIntegrationTestRunner({
         expect(await gaveUpEmails()).toHaveLength(1)
         expect((await membershipOf(member)).status).toEqual("cancelled")
       })
+
+      // PAY-N9 (spec 06 กฎข้อ 48, AC-563): กฎ 46a สถานะที่ provider map เป็น pending แต่ไม่รู้จัก / ไม่มีสถานะ → `error` (ไม่ยกเลิก)
+      // → retry ใต้เพดาน 15 นาที แล้ว give_up ทางเดิม — ไม่นับเป็น `unpaid` (ADR-015 ภาคผนวก 4 ข้อ 2)
+      async function expectUnknownStatusRetryThenGiveUp(member: Member, session: Session, reported: string) {
+        await pastDeadline(member, 1)
+        const warn = jest.spyOn(logger(), "warn")
+
+        await runJob()
+
+        expect(cancelIntent).not.toHaveBeenCalled()
+        expect((await membershipOf(member)).status).toEqual("awaiting_payment")
+        expect((await orderOf(member.order_id)).sessionIds).toEqual([session.id])
+        const lines = loggedLines(warn, CHECK_FAILED)
+        expect(lines).toHaveLength(1)
+        expect(String(lines[0][0])).toContain(member.membership_id)
+        expect(String(lines[0][0])).toContain(session.id)
+        expect(String(lines[0][0])).toContain(`unexpected PaymentIntent status ${reported}`)
+        expect(await expiredEmails(member.order_id)).toHaveLength(0)
+        warn.mockRestore()
+
+        // เลยเพดาน 15 นาที → give_up ทางเดิม (error log + alert + expire)
+        await pastDeadline(member, 16)
+        const error = jest.spyOn(logger(), "error")
+        await runJob()
+        expect(loggedLines(error, GAVE_UP)).toHaveLength(1)
+        expect(await gaveUpEmails()).toHaveLength(1)
+        expect((await membershipOf(member)).status).toEqual("cancelled")
+      }
+
+      it("(5) unknown PaymentIntent status (requires_source → provider pending) → not cancelled, retry under the cap; past 15 minutes → give up", async () => {
+        const [member] = await awaitingPaymentMembers(1)
+        const session = await openSession(member)
+        setIntent(session, "requires_source")
+
+        await expectUnknownStatusRetryThenGiveUp(member, session, "requires_source")
+      })
+
+      it("(6) PaymentIntent without a status field → same as an unknown status: retry under the cap; past 15 minutes → give up", async () => {
+        const [member] = await awaitingPaymentMembers(1)
+        // PI ไม่มี status ตั้งแต่สร้าง: Payment module update `data` ของ session แบบ merge (`mergeObjectProperties` ของ Medusa 2.23.1)
+        // ถ้ามีแค่ retrieve ที่ไม่มี status จะเหลือ status เดิมจากตอนสร้าง — session จึงไม่มี `data.status` หลังตรวจได้เมื่อ PI ไม่เคยมี status
+        const statusless = (id: string, amount = 0) => ({ id, object: "payment_intent", currency: "thb", amount, amount_received: 0 })
+        jest.spyOn(PaymentIntents, "create").mockImplementationOnce(async (params: any) => {
+          const id = `pi_gb20b_${++seq}`
+          return { ...statusless(id, params.amount), metadata: params.metadata }
+        })
+        const session = await openSession(member)
+        const retrieve = retrieveIntent.getMockImplementation()!
+        retrieveIntent.mockImplementation(async (id: string, ...rest: unknown[]) =>
+          id === session.pi ? statusless(id, Math.round(session.amount * 100)) : retrieve(id, ...rest)
+        )
+        const created = await paymentModule().retrievePaymentSession(session.id, { select: ["data"] })
+        expect(created.data).not.toHaveProperty("status")
+
+        await expectUnknownStatusRetryThenGiveUp(member, session, "(none)")
+      })
     })
   },
 })

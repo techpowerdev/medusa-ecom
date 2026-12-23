@@ -1,0 +1,147 @@
+# PAY-N8 — hook ของกฎ 45c query payment_collection ครั้งเดียว (spec 06 กฎข้อ 47, AC-562)
+# ฐาน origin/develop fa35a975 · 2026-12-24 · Node 22.23.4
+
+## 1) RED — unit ไฟล์ใหม่บน develop (ก่อนแก้ hook): graph entity payment_collection = 2
+$ TEST_TYPE=unit jest src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.query.unit.spec.ts
+FAIL src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.query.unit.spec.ts
+  refresh-payment-collection-paid-guard — single payment_collection query (PAY-N8)
+    ✕ unpaid Stripe session + collection not resettable → 1 query (ADR-025 + session fields), cancels the PI, no locking (2 ms)
+    ✓ resettable collection (ADR-025) → 1 query and the payment module is not called (1 ms)
+
+  ● refresh-payment-collection-paid-guard — single payment_collection query (PAY-N8) › unpaid Stripe session + collection not resettable → 1 query (ADR-025 + session fields), cancels the PI, no locking
+
+    expect(received).toHaveLength(expected)
+
+    Expected length: 1
+    Received length: 2
+    Received array:  [[{"entity": "payment_collection", "fields": ["id", "cart.id", "order.id", "payments.id", "payments.canceled_at", "payments.captures.raw_amount", "payments.refunds.raw_amount", "payment_sessions.id", "payment_sessions.payment.id"], "filters": {"id": "pay_col_1"}}], [{"entity": "payment_collection", "fields": ["id", "cart.id", "payment_sessions.id", "payment_sessions.provider_id", "payment_sessions.data", "payment_sessions.authorized_at", "payment_sessions.payment.id"], "filters": {"id": "pay_col_1"}}]]
+
+      59 |
+      60 |     const queries = ctx.collectionQueries()
+    > 61 |     expect(queries).toHaveLength(1)
+         |                     ^
+      62 |     expect(queries[0][0].fields).toEqual(
+      63 |       expect.arrayContaining([...RESET_COLLECTION_FIELDS, "payment_sessions.provider_id", "payment_sessions.data", "payment_sessions.authorized_at"])
+      64 |     )
+
+      at Object.toHaveLength (src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.query.unit.spec.ts:61:21)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 1 passed, 2 total
+Snapshots:   0 total
+Time:        1.564 s
+Ran all test suites matching /src\/workflows\/hooks\/__tests__\/refresh-payment-collection-paid-guard.query.unit.spec.ts/i.
+
+## 2) GREEN — unit AC-562 (1)-(3) + regression unit AC-553
+PASS src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.query.unit.spec.ts
+  refresh-payment-collection-paid-guard — single payment_collection query (PAY-N8)
+    ✓ unpaid Stripe session + collection not resettable → 1 query (ADR-025 + session fields), cancels the PI, no locking (1 ms)
+    ✓ resettable collection (ADR-025) → 1 query and the payment module is not called
+
+PASS src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.unit.spec.ts
+  refresh-payment-collection-paid-guard (PAY-N7a)
+    ✓ (2) self-check: the installed core-flows still deletes sessions on the same condition, after the validate hook (2 ms)
+    ✓ is the only handler of refreshPaymentCollectionForCartWorkflow.hooks.validate in src (createHook takes one handler) (52 ms)
+    (1) willDeletePaymentSessions mirrors when('should-update-payment-collection')
+      ✓ no payment collection → { cart_id: 'cart_1' }
+      ✓ no payment session → { cart_id: 'cart_1' }
+      ✓ same amount + same currency → { cart_id: 'cart_1' } (1 ms)
+      ✓ same amount + other currency → { cart_id: 'cart_1' }
+      ✓ amount changed + input.cart_id → { cart_id: 'cart_1' }
+      ✓ amount changed + input.cart with a collection → { cart: [Object] }
+      ✓ amount changed + input.cart without a collection → { cart: [Object] }
+      ✓ collection without raw_amount (Medusa compares -1) → { cart_id: 'cart_1' } (1 ms)
+    (3) handler
+      ✓ refresh will not delete → no query, no payment module, no check
+      ✓ refresh will delete → the no-lock check with { cancel: true } and never locking.execute (1 ms)
+      ✓ errors of the check propagate (409 / fail closed stops the workflow before the deletion)
+      ✓ fully refunded collection (ADR-025, same as the PAY-28 middleware) → no check
+
+PASS src/api/store/payment-collections/__tests__/stripe-session-guard.unit.spec.ts
+  guardPaidStripeSession (AC-13)
+    ✓ (a) answers 409 PAYMENT_ALREADY_COMPLETED when authorizePaymentSession returns a payment (PI succeeded / requires_capture) (2 ms)
+    ✓ (a) answers 409 PAYMENT_ALREADY_COMPLETED when authorizePaymentSession returns null (PI processing) (1 ms)
+    ✓ (b) answers 409 without calling the provider when the session already has authorized_at
+    ✓ (b) answers 409 without calling the provider when the session already has a payment (1 ms)
+    ✓ (c) lets Medusa create the new session when the PI is not paid (NOT_ALLOWED)
+    ✓ (a) NOT_ALLOWED but the stored PI status is processing (non-async method) → 409 without another provider call
+    ✓ (d) fails closed on any other error (e.g. Stripe unavailable) (2 ms)
+    ✓ (e) skips the provider for a non-Stripe session (pp_system_default) (1 ms)
+    ✓ (e) skips the provider for a Stripe session without a PaymentIntent id
+    ✓ (e) skips the provider for no session
+    ✓ (f) api guard never imports the Stripe SDK (reads PI status through the payment module only)
+    ✓ (f) shared lib (PAY-N7a) never imports the Stripe SDK (reads PI status through the payment module only) (1 ms)
+    ✓ locks on the cart id of the collection (same key as processPaymentWorkflow)
+    ✓ locks on the payment collection id when the collection has no cart (order payment, ADR-015 appendix)
+  guardPaidStripeSession — r70 cancel before replace (AC-553)
+    ✓ (1) two unpaid sessions → authorizes both first, cancels both under the lock with (provider_id, { data }), then next() once (1 ms)
+    ✓ (1) PI requires_payment_method → cancelPayment then next()
+    ✓ (1) PI requires_confirmation → cancelPayment then next()
+    ✓ (1) PI requires_action → cancelPayment then next()
+    ✓ (1) first session unpaid + second session paid → 409 without cancelling any session
+    ✓ (1) PI canceled → next() without cancelPayment
+    ✓ (1) PI processing → 409 without cancelPayment (3 ms)
+    ✓ (1) no data.status → fails closed without next() or cancelPayment
+    ✓ (1) an unknown status → fails closed without next() or cancelPayment
+    ✓ (3) provider service with no cancelPayment function → fails closed without next()
+    ✓ (3) provider service with no provider service → fails closed without next()
+    ✓ (5) paymentProviderService_ is referenced only in lib/stripe-session-guard.ts and src/api never imports the Stripe SDK (18 ms)
+    (2) cancelPayment rejects → re-checks the session
+      ✓ re-check returns a payment (paid meanwhile) → 409 (1 ms)
+      ✓ re-check returns null (pending authorization) → 409
+      ✓ re-check NOT_ALLOWED with stored status processing → 409 (1 ms)
+      ✓ re-check NOT_ALLOWED with stored status requires_action → rejects with the cancel error and warns PAYMENT_SESSION_CANCEL_FAILED
+      ✓ re-check NOT_ALLOWED with stored status canceled → rejects with the cancel error and warns PAYMENT_SESSION_CANCEL_FAILED
+      ✓ re-check errors → throws that error (1 ms)
+
+PASS src/lib/__tests__/stripe-session-guard.unit.spec.ts
+  checkStripeSessions (PAY-N7a — no lock)
+    ✓ cancel: true + PI unpaid → cancels the PI without resolving or calling the locking module (2 ms)
+    ✓ default (no cancel) → checks only
+    ✓ paid → 409 PAYMENT_ALREADY_COMPLETED without cancelling
+  cancelStripeSessionPayment (helper for PAY-N7b)
+    ✓ calls the provider cancel once and rethrows its error as is (no re-check) (1 ms)
+    ✓ exports the cancellable PI statuses
+
+PASS src/api/store/carts/__tests__/paid-session-guard.unit.spec.ts
+  guardPaidStripeSessionOfCart (AC-40)
+    ✓ (a) PI paid → 409 PAYMENT_ALREADY_COMPLETED under the cart lock, next() not called (2 ms)
+    ✓ (a) session already authorized → 409 without calling the provider
+    ✓ (b) PI not paid (NOT_ALLOWED) → next()
+    ✓ (b) provider error → fails closed (3 ms)
+    ✓ (b) no payment collection → next() without the provider or the lock
+    ✓ (b) a manual session only → next() without the provider or the lock (1 ms)
+    ✓ (b) a fully refunded collection (ADR-025) → next() without the provider or the lock
+  guardPaidStripeSessionOfJoinCart (group buy join — cart_id in body)
+    ✓ owner's cart with a paid PI → 409
+    ✓ another customer's cart (the workflow answers 404 — ADR-013) → next() without the provider (3 ms)
+    ✓ no cart_id (validation answers 400) → next() without the provider
+  cart guards do not cancel the PaymentIntent (AC-553 (4))
+    ✓ guardPaidStripeSessionOfCart with an unpaid session → next() without cancelPayment
+    ✓ guardPaidStripeSessionOfJoinCart with an unpaid session → next() without cancelPayment
+  one check shared by both guards (AC-40 d)
+    ✓ authorizePaymentSession appears only in the shared function
+
+Test Suites: 5 passed, 5 total
+Tests:       66 passed, 66 total
+Snapshots:   0 total
+Time:        2.991 s
+Ran all test suites matching /src\/workflows\/hooks\/__tests__\/refresh-payment-collection-paid-guard.query.unit.spec.ts|src\/workflows\/hooks\/__tests__\/refresh-payment-collection-paid-guard.unit.spec.ts|src\/lib\/__tests__\/stripe-session-guard.unit.spec.ts|src\/api\/store\/payment-collections\/__tests__\/stripe-session-guard.unit.spec.ts|src\/api\/store\/carts\/__tests__\/paid-session-guard.unit.spec.ts/i.
+
+## 3) static: checkCollectionStripeSessions ใน apps/backend/src/**
+$ grep -rn checkCollectionStripeSessions apps/backend/src/
+(ไม่พบ — exit 1)
+
+## 4) regression integration (ไม่แก้ไฟล์ รันทีละไฟล์ --listTests = 1)
+$ TEST_TYPE=integration:http jest --forceExit integration-tests/http/payment-session-guard.spec.ts
+PASS integration-tests/http/payment-session-guard.spec.ts (29.505 s)
+Test Suites: 1 passed, 1 total
+Tests:       24 passed, 24 total
+$ TEST_TYPE=integration:http jest --forceExit integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts
+PASS integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts (43.114 s)
+Test Suites: 1 passed, 1 total
+Tests:       26 passed, 26 total
+
+## 5) unit ทั้งชุด + lint + typecheck + build
+pnpm --filter backend test:unit → Test Suites: 162 passed, 162 total · Tests: 3189 passed, 3189 total
+pnpm lint → 0 errors · pnpm typecheck → ผ่าน · pnpm --filter backend build → ผ่าน

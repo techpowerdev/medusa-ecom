@@ -4373,7 +4373,7 @@ none (storefront/test เท่านั้น)
   เก็บ response ทุกตัวที่ URL ตรง `/th/products/` ตลอด test → ไม่มี status 404 และ `href` ของลิงก์สินค้าทุกตัว (`page.request.get`) = 200;
   **red ก่อนแก้** — ถ้าผ่านบน develop: builder หา URL ที่ 404 จาก qa #1043 (artifact/บันทึก) แล้วลองซ้ำที่ 1280 ตามขั้นของ qa 3 ครั้ง; ทำซ้ำไม่ได้ → ปิด ✕ ไม่แก้โค้ด บันทึกผลใน `docs/evidence/r71/CORE-N16-tests.txt`;
   ทำซ้ำได้ → แก้ตามสาเหตุ + test ล้มก่อนแก้/ผ่านหลังแก้ + regression e2e ที่อ้าง `cart-dropdown`/`product-link` (grep testid)
-- ☐ AC-561 (CORE-N17, กฎข้อ 197) static ต่อใน `e2e/core-n15-e2e-helpers.unit.spec.ts`: ไฟล์ใต้ `e2e/support/*.ts` ที่ประกาศ `createPromotion` = `["promotion.ts"]` เท่านั้น;
+- ☑ #1055 AC-561 (CORE-N17, กฎข้อ 197) static ต่อใน `e2e/core-n15-e2e-helpers.unit.spec.ts`: ไฟล์ใต้ `e2e/support/*.ts` ที่ประกาศ `createPromotion` = `["promotion.ts"]` เท่านั้น;
   self-check: fixture string ที่ประกาศถูกจับ (ใช้ `declaresPromotion` เดิม); test เดิมของไฟล์ผ่านโดยไม่แก้ค่าที่คาด
 
 ### Test plan (r71 — spec 01)
@@ -4382,8 +4382,8 @@ e2e prod build: AC-560 · static (`test:e2e:unit`): AC-561
 ### Tasks (r71 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N16 | ✕ ปิดไม่มีโค้ดตามกฎข้อ 196 — ทำซ้ำได้ แต่สาเหตุอยู่นอกลิงก์ของเรา (Segment Cache ของ Next.js 16.3.8 ตอบ 404 MISS ต่อ segment เมื่อ dropdown บน PDP ลิงก์ไปสินค้าเดียวกัน; href = 200) — 404 ของ prefetch ลิงก์สินค้าที่ 1280 หลังเพิ่มสินค้า — เริ่มด้วย e2e red; ทำซ้ำไม่ได้ = ปิดไม่มีโค้ด (กฎข้อ 196) | `e2e/core-n16-product-link-prefetch.spec.ts` (ใหม่), (ถ้าทำซ้ำได้) `modules/layout/components/cart-dropdown/index.tsx`, `modules/cart/components/item/index.tsx` | ~0–15 LOC + ~60 test | AC-560 | PR เอกสาร r71 | ✓ ถ้ามีการแก้โค้ด (1280: dropdown/cart ลิงก์สินค้าเปิดได้, console ไม่มี 404) |
-| CORE-N17 | ☐ (test-only) guard `createPromotion` ครอบ `e2e/support/` (กฎข้อ 197) | `e2e/core-n15-e2e-helpers.unit.spec.ts` | ~0 + ~10 test | AC-561 | PR เอกสาร r71 | — |
+| CORE-N16 | ✕ #1059 ปิดไม่มีโค้ดตามกฎข้อ 196 — ทำซ้ำได้ แต่สาเหตุอยู่นอกลิงก์ของเรา (Segment Cache ของ Next.js 16.3.8 ตอบ 404 MISS ต่อ segment เมื่อ dropdown บน PDP ลิงก์ไปสินค้าเดียวกัน; href = 200) — 404 ของ prefetch ลิงก์สินค้าที่ 1280 หลังเพิ่มสินค้า — เริ่มด้วย e2e red; ทำซ้ำไม่ได้ = ปิดไม่มีโค้ด (กฎข้อ 196) | `e2e/core-n16-product-link-prefetch.spec.ts` (ใหม่), (ถ้าทำซ้ำได้) `modules/layout/components/cart-dropdown/index.tsx`, `modules/cart/components/item/index.tsx` | ~0–15 LOC + ~60 test | AC-560 | PR เอกสาร r71 | ✓ ถ้ามีการแก้โค้ด (1280: dropdown/cart ลิงก์สินค้าเปิดได้, console ไม่มี 404) |
+| CORE-N17 | ☑ #1055 (test-only) guard `createPromotion` ครอบ `e2e/support/` (กฎข้อ 197) | `e2e/core-n15-e2e-helpers.unit.spec.ts` | ~0 + ~10 test | AC-561 | PR เอกสาร r71 | — |
 
 ∥ กัน · closure `refund_email`: CORE-N16 แตะ `modules/cart/*`/`modules/layout` (ถ้าแก้ — `modules/cart/*` อยู่ใน closure → pay-19) · CORE-N17 ไม่อยู่ ·
 × feature: guard AC-561 ตรวจ `e2e/support/` ของ feature ตอน PR sync (ถ้า feature ประกาศ `createPromotion` ใน support ต้องย้ายบน feature ก่อน) · evidence `docs/evidence/r71/<TASK>-tests.txt`
