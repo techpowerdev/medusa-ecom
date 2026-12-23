@@ -2172,7 +2172,7 @@ none (`deleteCustomerAddress` เป็น server action ของ storefront �
   ระหว่าง pending (หาด้วย testid แล้วตรวจชื่อ — ไม่หา element ด้วยข้อความ); `aria-busy="true"` + disabled เดิม; ใน `search-submit` ไม่มีข้อความ "กำลังดำเนินการ..." (`not.toContainText`);
   หลังปล่อย request ความกว้างเท่าเดิม และไม่มี Spinner ในปุ่ม; (2) unit ต่อใน `src/components/button.test.tsx` **ไม่ต้องแก้** (wrapper ไม่เปลี่ยน — AC-499 เดิมผ่าน);
   (3) static AC-500 (2) และ AC-487 (b) ผ่าน; regression ตาม AC-514 (5)
-- AC-546 (SFUI-N12, กฎ 126) e2e ต่อใน `e2e/sfui-n9-search-pending.spec.ts` (375 และ 1280): หลังค้นคำใหม่ด้วย Enter
+- ☑ AC-546 (SFUI-N12, กฎ 126) e2e ต่อใน `e2e/sfui-n9-search-pending.spec.ts` (375 และ 1280): หลังค้นคำใหม่ด้วย Enter
   และ `search-page-title` มีคำใหม่ → `document.activeElement` มี `data-testid="search-query-input"` และค่า = คำใหม่ (**ล้มบน develop** — `body`); พิมพ์ต่อได้ทันที (`keyboard.type` แล้วค่าต่อท้าย);
   step Back/Forward เดิม (`:106-117`) ผ่าน; no-JS AC-514 (3)/AC-60 (2) ผ่าน; regression ตาม AC-514 (5)
 
@@ -2188,7 +2188,7 @@ SFUI-N11/N12: AC-514 (5) ทั้งชุด
 |----|------|------|------|----|---------|------|
 | SFUI-N10 | ☑ ลบที่อยู่ล้มแล้วปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (กฎ 124) | `src/lib/data/customer.ts` (`deleteCustomerAddress`), `src/modules/account/components/address-card/edit-address-modal.tsx` (`removeAddress` + `FieldError`), ใหม่ `src/sfui-n10-address-delete-error.test.tsx`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~150 test | AC-540, AC-541 | PR เอกสาร r68 | ✓ (สมุดที่อยู่ 375/1280: ลบล้ม → ข้อความ + กดใหม่สำเร็จ; screen reader อ่าน alert) |
 | SFUI-N11 | ☑ `search-submit` ระหว่าง pending กว้างเท่าเดิม: `busy` + Spinner กลางปุ่ม + "ค้นหา" `text-transparent` (กฎ 125; Q-R68-1 = ก) | `src/modules/search/components/search-form/index.tsx`, `e2e/sfui-n9-search-pending.spec.ts` | ~10 LOC + ~30 test | AC-545 | PR เอกสาร r68, CORE-N14 (ไฟล์ร่วม `sfui-n9`) | ✓ (/search 375/1280 ระหว่าง request หน่วง) |
-| SFUI-N12 | focus คงที่ `search-query-input` หลังค้นคำใหม่ด้วย JS — ถอด `key={query}` + sync ค่ากับ URL (กฎ 126; Q-R68-2 = ก) | `src/app/[countryCode]/(main)/search/page.tsx` (`key`), `src/modules/search/components/search-form/index.tsx`, `e2e/sfui-n9-search-pending.spec.ts` | ~15 LOC + ~30 test | AC-546 | PR เอกสาร r68, CORE-N14, SFUI-N11 (ไฟล์ร่วม `search-form` + `sfui-n9`) | ✓ (/search 375/1280 ด้วยคีย์บอร์ดเท่านั้น + Back/Forward) |
+| SFUI-N12 | ☑ focus คงที่ `search-query-input` หลังค้นคำใหม่ด้วย JS — ถอด `key={query}` + sync ค่ากับ URL (กฎ 126; Q-R68-2 = ก) | `src/app/[countryCode]/(main)/search/page.tsx` (`key`), `src/modules/search/components/search-form/index.tsx`, `e2e/sfui-n9-search-pending.spec.ts` | ~15 LOC + ~30 test | AC-546 | PR เอกสาร r68, CORE-N14, SFUI-N11 (ไฟล์ร่วม `search-form` + `sfui-n9`) | ✓ (/search 375/1280 ด้วยคีย์บอร์ดเท่านั้น + Back/Forward) |
 
 SFUI-N10 ∥ ทุก task r68 (ไม่มีไฟล์ร่วม) · SFUI-N11 → SFUI-N12 ตามลำดับ (ไฟล์ร่วม `search-form/index.tsx` + `sfui-n9-search-pending.spec.ts`; ตัวที่ merge ทีหลัง sync แล้วรัน AC-514 (5) ซ้ำ) ·
 ทั้งสองหลัง CORE-N14 (spec 01 — แก้ `expectHydrated` ใน `sfui-n9`) — เริ่มงานในเครื่องได้ทันที แต่ push หลัง dependency merge แล้ว sync ·

@@ -241,7 +241,7 @@ Depends ทุกตัว = PR เอกสาร r68 · branch `feat/<TASK>-<s
 | CORE-N14 | 01 | (test-only) ตัวรอ hydrate ตัวเดียว `e2e/support/hydration.ts` แทน 4 สำเนา + guard | `support/hydration.ts`, `core-n4`, `core-n12`, `sfui-n9`, `line-6c` | AC-544 | — | ☑ |
 | SFUI-N10 | 09 | ลบที่อยู่ล้ม → ปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (เดิมกลืน error เงียบ) | `lib/data/customer.ts`, `edit-address-modal.tsx` | AC-540–541 | ✓ | ☑ |
 | SFUI-N11 | 09 | `search-submit` ระหว่าง pending กว้างเท่าเดิม: `busy` + spinner กลางปุ่ม + "ค้นหา" โปร่งใส (Q-R68-1 = ก) | `search-form`, `sfui-n9-search-pending` | AC-545 | ✓ | ☑ |
-| SFUI-N12 | 09 | focus คงในช่องค้นหาหลังค้นคำใหม่ด้วย JS — ถอด `key={query}` (Q-R68-2 = ก) | `search/page.tsx`, `search-form`, `sfui-n9` | AC-546 | ✓ | ☐ |
+| SFUI-N12 | 09 | focus คงในช่องค้นหาหลังค้นคำใหม่ด้วย JS — ถอด `key={query}` (Q-R68-2 = ก) | `search/page.tsx`, `search-form`, `sfui-n9` | AC-546 | ✓ | ☑ |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r68 → PAY-N5 (unit ล้วน) → CORE-N14 (guard ใน `test:e2e:unit`; ต้องมาก่อน SFUI-N11/N12) →
   CORE-N13 (ข้อมูล cart ของ e2e 60+ ไฟล์ — regression กว้าง) → SFUI-N10 (UI + qa) → SFUI-N11 → SFUI-N12 · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)
