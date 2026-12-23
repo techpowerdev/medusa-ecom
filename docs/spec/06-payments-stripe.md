@@ -1776,38 +1776,55 @@ none
 
 ## Follow-up r71 — hygiene ของ PAY-N7 (2026-12-24 — owner "เริ่มเลย")
 Status: accepted (owner 2026-12-24 ผ่าน session หลัก) · ตรวจบน develop `26d6d296` · ต่อจากกฎข้อ 46 · AC-562–563 (AC-559 = spec 09, AC-560–561 = spec 01; 520–531 = feature)
-ที่มา: ROADMAP "follow-up หลัง r70" (b) review #1049 nit, (c) review #1050 · ข้อ (a)/(d) ✕ — ROADMAP "ผลคัด follow-up r71"
+ที่มา: ROADMAP "follow-up หลัง r70" ข้อ (b) review #1049 nit, (c) review #1050 · ข้อ (a), (e) ✕ และ (d) คงเป็นหมายเหตุ release — ROADMAP หัวข้อ "follow-up r71" bullet "✕ ปิดไม่ตั้ง task"
 Out of scope: พฤติกรรมของกฎ 45/46 (ไม่เปลี่ยน)
 
 ### สาเหตุ (ตรวจบน `26d6d296`)
 - PAY-N8: `apps/backend/src/workflows/hooks/refresh-payment-collection-paid-guard.ts:47-54` query `payment_collection` (`RESET_COLLECTION_FIELDS`) เพื่อตรวจ ADR-025 แล้ว `checkCollectionStripeSessions`
   (`src/lib/stripe-session-guard.ts:152-159` → `stripeSessionsOfCollection` `:101-122`) query collection เดิมอีกครั้ง — 2 query ต่อ refresh ที่จะลบ session
-- PAY-N9: กฎ 46a "สถานะไม่รู้จัก/ไม่มีสถานะ → `error`" (เปลี่ยนจาก ADR-024 เดิมที่นับ `unpaid`) มีแค่ unit AC-558; integration `group-buy-payment-check.spec.ts` describe PAY-N7b (`:541-611`) ไม่มีเคสนี้
+- PAY-N9: กฎ 46a "สถานะไม่รู้จัก/ไม่มีสถานะ → `error`" (เปลี่ยนจาก ADR-024 เดิมที่นับ `unpaid`) มีแค่ unit AC-558; integration `group-buy-payment-check.spec.ts` describe PAY-N7b (เริ่ม `:527`; test (1)–(4) `:541`–`:611`) ไม่มีเคสนี้
 
 ### What Medusa already gives us / Data model / Workflows / API routes
 none (โค้ด/test ของเราเอง)
 
 ### Business rules (r71 — spec 06)
 47. (PAY-N8) handler ของกฎ 45c query `payment_collection` **ครั้งเดียว** ด้วย field รวมของ `RESET_COLLECTION_FIELDS` และ field ของ session ที่ `stripeSessionsOfCollection` ใช้
-    (`provider_id`, `data`, `authorized_at`, `payment.id`) → `isResettableCollection` → คัด session Stripe ที่มี PI ด้วยตัวคัดเดียวกับ lib (export จาก `src/lib/stripe-session-guard.ts` เช่น
-    `stripeSessionsFrom(collection)`) → `checkStripeSessions(container, sessions, { cancel: true })` — ผลทุกกรณีเท่าเดิม (กฎ 45c, ไม่ขอ lock)
+    (`provider_id`, `data`, `authorized_at`, `payment.id`) → `isResettableCollection` → คัด session ด้วย `isStripeSessionWithIntent` (export อยู่แล้ว `src/lib/stripe-session-guard.ts:31`)
+    → `checkStripeSessions(container, sessions, { cancel: true })` (`:128-149`) — ผลทุกกรณีเท่าเดิม (กฎ 45c, ไม่ขอ lock) ·
+    **ลบ `checkCollectionStripeSessions`** (`:151-159`) — หลังแก้ไม่มีผู้เรียกใน `src/` (ผู้เรียกเดียวบน `26d6d296` คือ hook นี้ `:5`, `:54`; guard ของ route ใช้ `stripeSessionsOfCollection` + `checkStripeSessions`
+    `api/store/payment-collections/stripe-session-guard.ts:4`, `:23`) — ห้ามเก็บ abstraction ที่ไม่มีผู้ใช้ (CLAUDE.md ข้อ 3); `stripeSessionsOfCollection` คงไว้ (guard ใช้)
 48. (PAY-N9 — test-only) integration ของกฎ 46a: session ที่ PI มีสถานะที่ provider map เป็น `pending` แต่ไม่ใช่สถานะที่รู้จัก และ session ที่ไม่มี `data.status` หลังตรวจ → ไม่ยกเลิก, `retry` ก่อนเพดาน, `give_up` หลังเพดาน
 
 ### Acceptance criteria (r71 — spec 06)
-- ☐ AC-562 (PAY-N8, กฎข้อ 47) unit jest ของ hook (ไฟล์ unit เดิมของ PAY-N7a): เมื่อ 45b จริง → `query.graph` ถูกเรียก **1 ครั้ง** (**ล้มบน develop** — 2 ครั้ง) และ field ที่ขอครอบทั้งสองชุด;
-  collection ที่ resettable → ไม่เรียก payment module; ไม่ resettable → `checkStripeSessions` ได้ session ที่คัดแล้วกับ `{ cancel: true }`; 45b เท็จ → ไม่ query (เดิม);
-  regression: AC-555 (integration `pay-28-cart-edit-paid-guard.spec.ts`), AC-556, AC-552–553 ผ่านโดยไม่แก้ค่าที่คาด
+- ☐ AC-562 (PAY-N8, กฎข้อ 47)
+  (1) **จุด red — unit ไฟล์ใหม่** `src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.query.unit.spec.ts` (ไฟล์เดิมของ PAY-N7a mock lib ทั้งก้อน `:12-13` จึงนับ query จริงไม่ได้):
+  mock เฉพาะ `@medusajs/medusa/core-flows` เพื่อจับ handler (แบบไฟล์เดิม `:8-11`) — **ไม่ mock lib** (ใช้ `src/lib/stripe-session-guard.ts` ของจริง); container mock: `query.graph` คืนแถว collection ที่มี
+  session Stripe (`provider_id` `pp_stripe-promptpay_stripe`, `data.id`) + field ของ ADR-025 ที่ไม่ resettable, payment module `authorizePaymentSession` throw `NOT_ALLOWED`,
+  `retrievePaymentSession` คืน `data.status` `requires_action`, `paymentProviderService_.cancelPayment` resolve, logger/locking แบบ lib unit (`src/lib/__tests__/stripe-session-guard.unit.spec.ts:11-28`) —
+  45b จริง → นับ `graph` ที่ `entity === "payment_collection"` = **1** (**ล้มบน develop** — 2: ADR-025 `:48` + `stripeSessionsOfCollection` `:106`), field ที่ขอครอบ `RESET_COLLECTION_FIELDS` และ
+  `payment_sessions.provider_id`/`data`/`authorized_at`; ผลเดิม: `cancelPayment` ถูกเรียก 1 ครั้งด้วย `("pp_stripe-promptpay_stripe", { data: { id } })`, `locking.execute`/`acquire` ไม่ถูกเรียก;
+  แถวที่ resettable → `graph` 1 ครั้งและ payment module ไม่ถูกเรียก
+  (2) **แก้ได้ในไฟล์เดิม** `refresh-payment-collection-paid-guard.unit.spec.ts` (AC-556 (3) — `describe("(3) handler")`): เฉพาะ mock ของ lib (`:12-13` → `checkStripeSessions` + `isStripeSessionWithIntent` ของจริงผ่าน
+  `jest.requireActual`), fixture แถวของ `graph` (`:76` — เติม field ของ session ให้ผ่านตัวคัด) และชื่อฟังก์ชัน/รูป argument ที่ assert (`:96`, `:103-104`, `:112`, `:126`:
+  `checkCollectionStripeSessions(ctx.container, "pay_col_1", { cancel: true })` → `checkStripeSessions(ctx.container, [<session ที่คัดแล้ว>], { cancel: true })`);
+  **ค่าที่คาดต้องคง**: "refresh will not delete" (`:91-97` — `resolve` ไม่ถูกเรียก, ไม่ตรวจ), "refresh will delete" (`:99-107` — ตรวจ 1 ครั้งด้วย `{ cancel: true }`, ไม่เรียก `locking.execute`/`acquire`),
+  "errors of the check propagate" (`:109-115` — `rejects.toBe(error)`), "fully refunded collection" (`:117-127` — ไม่ตรวจ); describe (1) `willDeletePaymentSessions`, (2) self-check และ test "only handler" (`:130-136`) ไม่แก้
+  (3) lib unit `src/lib/__tests__/stripe-session-guard.unit.spec.ts:30-57` (describe ของ `checkCollectionStripeSessions` ที่ถูกลบ): เปลี่ยนให้เรียก `checkStripeSessions(scope, [session], …)` โดย**ค่าที่คาดคงเดิม**
+  (ยกเลิกเมื่อ `cancel: true` + ไม่แตะ locking / ไม่ยกเลิกเมื่อไม่ส่ง `cancel` / ชำระแล้ว → 409 ไม่ยกเลิก) ยกเว้นบรรทัดที่ assert การ resolve query (ไม่มี query แล้ว); describe อื่นของไฟล์ไม่แก้;
+  static: `checkCollectionStripeSessions` ไม่มีใน `apps/backend/src/**`
+  (4) regression โดยไม่แก้ไฟล์: integration AC-555 (`integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts`) และ AC-552 (`payment-session-guard.spec.ts`); unit AC-553
+  (`api/store/payment-collections/__tests__/stripe-session-guard.unit.spec.ts`, `api/store/carts/__tests__/paid-session-guard.unit.spec.ts`)
 - ☐ AC-563 (PAY-N9, กฎข้อ 48) integration ต่อใน describe PAY-N7b ของ `integration-tests/http/group-buy-payment-check.spec.ts`: (1) `retrieve` คืน PI สถานะ `"requires_source"` (ชื่อสถานะ API เก่า — `getStatus` ตกที่ `default` → `pending`)
   ก่อนเพดาน → membership `awaiting_payment`, session อยู่, `cancel` ไม่ถูกเรียก, warn `GROUP_BUY_PAYMENT_CHECK_FAILED` 1 บรรทัด; เลื่อนเวลาเกิน 15 นาที → give_up ทางเดิม (expire + alert เดิม);
   (2) PI ไม่มี field `status` → ผลแบบเดียวกับ (1); **mutant ในเครื่อง** (ไม่ commit): ให้สถานะไม่รู้จักนับเป็น `unpaid` → (1) ล้ม — บันทึกใน `docs/evidence/r71/PAY-N9-tests.txt`; test อื่นของไฟล์ไม่แก้
 
 ### Test plan (r71 — spec 06)
-unit jest: AC-562 · integration http ทีละไฟล์: AC-562 regression (`pay-28-cart-edit-paid-guard.spec.ts`), AC-563 (`group-buy-payment-check.spec.ts`)
+unit jest: AC-562 (1)–(3) (red ที่ (1)) · integration http ทีละไฟล์: AC-562 (4) regression (`pay-28-cart-edit-paid-guard.spec.ts`), AC-563 (`group-buy-payment-check.spec.ts`)
 
 ### Tasks (r71 — spec 06)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-N8 | ☐ (backend) hook ของกฎ 45c query `payment_collection` ครั้งเดียว (กฎข้อ 47) | `src/workflows/hooks/refresh-payment-collection-paid-guard.ts`, `src/lib/stripe-session-guard.ts` (export ตัวคัด), unit ของ hook | ~20 LOC + ~40 test | AC-562 | PR เอกสาร r71 | — |
+| PAY-N8 | ☐ (backend) hook ของกฎ 45c query `payment_collection` ครั้งเดียว + ลบ `checkCollectionStripeSessions` ที่ไม่มีผู้ใช้ (กฎข้อ 47) | `src/workflows/hooks/refresh-payment-collection-paid-guard.ts`, `src/lib/stripe-session-guard.ts` (ลบฟังก์ชัน), `src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.unit.spec.ts` (แก้ตาม AC-562 (2)), `…/refresh-payment-collection-paid-guard.query.unit.spec.ts` (ใหม่), `src/lib/__tests__/stripe-session-guard.unit.spec.ts` (AC-562 (3)) | ~15 LOC (−10) + ~70 test | AC-562 | PR เอกสาร r71 | — |
 | PAY-N9 | ☐ (test-only) integration กฎ 46a สถานะไม่รู้จัก/ไม่มีสถานะ → retry/give_up (กฎข้อ 48) | `integration-tests/http/group-buy-payment-check.spec.ts` | ~0 + ~60 test | AC-563 | PR เอกสาร r71 | — |
 
 PAY-N8 ∥ PAY-N9 (ไม่มีไฟล์ร่วม) · closure: PAY-N8 แตะ `src/workflows/hooks/*`, `src/lib/*stripe*` → `refund_email=true` (pay-19); PAY-N9 แตะแค่ `integration-tests/` → `backend=true`, `refund_email=false`

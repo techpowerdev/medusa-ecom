@@ -2343,7 +2343,7 @@ N-3 404 ของ RSC prefetch `/th/products/*` ใน console ที่ 1280 �
 
 ## Follow-up r71 — test AC-549 ที่ตรวจสิ่งที่มองเห็น (2026-12-24 — owner "เริ่มเลย")
 Status: accepted (owner 2026-12-24 ผ่าน session หลัก) · ตรวจบน develop `26d6d296` · ต่อจากกฎ 129 · AC-559 (AC-560–561 = spec 01, AC-562–563 = spec 06; 520–531 = feature)
-ที่มา: follow-up ท้าย Tasks r69 ข้อ (5) (review #1042) — ผลคัดข้ออื่นของ r69 อยู่ใน ROADMAP "ผลคัด follow-up r71"
+ที่มา: follow-up ท้าย Tasks r69 ข้อ (5) (review #1042) — ผลคัดข้ออื่นของ r69 อยู่ใน ROADMAP "follow-up หลัง r69" (ผลต่อข้อ) และหัวข้อ "follow-up r71" bullet "✕ ปิดไม่ตั้ง task"
 Out of scope: เปลี่ยนโค้ดแอป (test-only)
 
 ### สาเหตุ (ตรวจบน `26d6d296`)
@@ -2358,8 +2358,9 @@ none (test-only)
      ตัด `labelBelowHeader` (comment `:97` แก้ตาม); (b) ห่อ AC-549 (3) ด้วย fixture `step` (title ไม่มี body/ข้อมูลลูกค้า — กฎ 30d4 spec 07); assert/ค่าที่คาดอื่นเดิม
 
 ### Acceptance criteria (r71 — spec 09)
-- ☐ AC-559 (SFUI-N16, กฎ 130) `e2e/sfui-27-focus-under-header.spec.ts`: (1) AC-549 (1) poll ได้ `{ inputBelowHeader: true, errorBelowHeader: true }`; **mutant ในเครื่อง** (ไม่ commit): ลบ `data-action-form` จาก `group-join.tsx`
-  → test ล้ม (ถ้าไม่ล้มเพราะ browser เลื่อนให้เอง บันทึกผลแบบ AC-549 (1) เดิม); (2) AC-549 (3) อยู่ใน `step` อย่างน้อย 1 ตัว และ assert เดิม; (3) test อื่นในไฟล์ผ่านโดยไม่แก้ — ผลใน `docs/evidence/r71/SFUI-N16-tests.txt`
+- ☐ AC-559 (SFUI-N16, กฎ 130) `e2e/sfui-27-focus-under-header.spec.ts`: (1) AC-549 (1) poll ได้ `{ inputBelowHeader: true, errorBelowHeader: true }` — `group-selection-quantity-error` render ใต้ช่อง
+  (`group-join.tsx:344,357`) จึงแทบตามช่องเสมอ (review #1054): **หลักฐานหลักคือ mutant ในเครื่อง** (ไม่ commit): ลบ `data-action-form` (`group-join.tsx:240`) → test ล้ม
+  (ถ้าไม่ล้มเพราะ browser เลื่อนให้เอง บันทึกผลแบบ AC-549 (1) เดิม — ผล mutant ทั้งสองทางต้องอยู่ใน evidence); (2) AC-549 (3) อยู่ใน `step` อย่างน้อย 1 ตัว และ assert เดิม; (3) test อื่นในไฟล์ผ่านโดยไม่แก้ — ผลใน `docs/evidence/r71/SFUI-N16-tests.txt`
 
 ### Test plan (r71 — spec 09)
 e2e prod build (375): AC-559
