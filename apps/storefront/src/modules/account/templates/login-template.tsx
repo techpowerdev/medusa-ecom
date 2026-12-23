@@ -44,7 +44,7 @@ const LoginTemplate = () => {
   const noticeRef = useRef<HTMLParagraphElement>(null)
 
   // CORE-118 (กฎข้อ 179): router.push จากขั้น review ที่ scroll ลงไปแล้วพาตำแหน่ง scroll มาด้วย → notice อยู่ใต้ header sticky
-  // scroll เฉพาะเมื่อถูกบัง; `nearest` + scroll-margin-top (7rem) ไม่เลื่อนเมื่อมองเห็นอยู่แล้ว (ห้าม "start")
+  // scroll เฉพาะเมื่อถูกบัง; `nearest` + scroll-margin-top (`--focus-scroll-margin` ของ globals.css) ไม่เลื่อนเมื่อมองเห็นอยู่แล้ว (ห้าม "start")
   useEffect(() => {
     const el = noticeRef.current
     const header = document.querySelector("header")
@@ -65,7 +65,7 @@ const LoginTemplate = () => {
         <p
           ref={noticeRef}
           role="status"
-          className="scroll-mt-28 max-w-sm w-full mb-6 text-center text-sm leading-6 font-normal text-foreground bg-muted border border-border rounded-rounded p-4"
+          className="scroll-mt-(--focus-scroll-margin) max-w-sm w-full mb-6 text-center text-sm leading-6 font-normal text-foreground bg-muted border border-border rounded-rounded p-4"
           // CORE-102 (กฎข้อ 164c): session หมดอายุ — กล่องเดียวกัน testid/ข้อความของตัวเอง
           data-testid={
             notice === PAYMENT_RECEIVED

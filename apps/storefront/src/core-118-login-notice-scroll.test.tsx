@@ -70,8 +70,8 @@ describe("LoginTemplate — notice ไม่ถูก header บัง (CORE-118
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" })
     expect(scrollIntoView.mock.contexts[0]).toBe(el)
-    // scroll-margin-top ค่าเดียวกับกฎ 111 spec 09 (7rem) — nearest เว้นระยะใต้ header
-    expect(el?.className).toContain("scroll-mt-28")
+    // scroll-margin-top จาก custom property ตัวเดียวกับกฎ 111 spec 09 (SFUI-N14 กฎ 128) — nearest เว้นระยะใต้ header
+    expect(el?.className.split(/\s+/)).toContain("scroll-mt-(--focus-scroll-margin)")
   })
 
   it.each([HEADER_BOTTOM, 192, 144])("notice ไม่ถูกบัง (top %d ≥ header.bottom) → ไม่ scroll", async (top) => {

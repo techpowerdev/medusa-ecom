@@ -11,7 +11,7 @@ import {
 } from "./support/medusa"
 
 // SFUI-8 (spec 09 กฎ 23, AC-23): rule ป้ายลอยเดิมใน globals.css (`input:focus ~ label`, `input:not(:placeholder-shown) ~ label`)
-// จับ <label> ทุกตัวที่ตามหลัง <input> พี่น้อง — ย้ายเป็น peer ของ common/components/input
+// จับ <label> ทุกตัวที่ตามหลัง <input> พี่น้อง — เคยย้ายเป็น peer ของช่องกรอกเดิม (ปัจจุบัน `Field` + `Input` ของ shadcn)
 // (1) ยกเลิกใน SFUI-11a (spec 09 กฎ 27c — label เหนือช่องของ `field` แทนป้ายลอย; ตรวจใน sfui-11-form-field.spec.ts)
 // (2)(3) label อื่นที่ rule เดิมจับ (option-button ที่มี radio sr-only นำหน้า, label ที่ครอบ product-quantity-select ที่มี input hidden
 //     ของ fieldset/flash นำหน้า — บน PDP และหน้า group buy) ได้ค่าตาม className ของตัวเอง (text-small-regular = 12px/20px/400) และไม่เลื่อน

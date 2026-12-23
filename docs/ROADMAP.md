@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-23 (sync develop → feature r68: train #1031 (PAY-N5, CORE-N14), #1032 (CORE-N13, SFUI-N10), #1035 (SFUI-N11, SFUI-N12) — AC-540–546 + เอกสาร #1026, ปิดรอบ #1036; ฝั่ง feature ไม่มี task r68) · 2026-12-23 (feature/xendit-payout: ปิด r67 — XP-N39 ☑ #1008 (AC-530) + XP-N40 ☑ #1022 (AC-531) + spec #1007; sync develop → feature #1019 และ PR นี้ (ปิด r67 develop #1024: train #1023 = CORE-N12/SFUI-N9 AC-511–514)) · 2026-12-23 (sync develop → feature r67: train #1018 = SFUI-N4..N7, OPS-N5, PAY-N4, CORE-N9/N10 — AC-499–509; เอกสาร #1017 = CORE-N11 ✕ + CORE-N12/SFUI-N9 AC-511–514) · 2026-12-23 (feature/xendit-payout: follow-up r67 — XP-N39 (AC-530, review #997) + XP-N40 (AC-531, `aria-busy` ปุ่มสมัครระหว่างอัปโหลด — owner ตัดสิน
+อัปเดตล่าสุด: 2026-12-24 (sync develop → feature r69: train #1041 (SFUI-N15, CORE-N15), SFUI-N14 #1042, SFUI-N13 #1043 — AC-547–551 + เอกสาร #1038, ปิดรอบ; ฝั่ง feature ไม่มี task r69) · 2026-12-23 (sync develop → feature r68: train #1031 (PAY-N5, CORE-N14), #1032 (CORE-N13, SFUI-N10), #1035 (SFUI-N11, SFUI-N12) — AC-540–546 + เอกสาร #1026, ปิดรอบ #1036; ฝั่ง feature ไม่มี task r68) · 2026-12-23 (feature/xendit-payout: ปิด r67 — XP-N39 ☑ #1008 (AC-530) + XP-N40 ☑ #1022 (AC-531) + spec #1007; sync develop → feature #1019 และ PR นี้ (ปิด r67 develop #1024: train #1023 = CORE-N12/SFUI-N9 AC-511–514)) · 2026-12-23 (sync develop → feature r67: train #1018 = SFUI-N4..N7, OPS-N5, PAY-N4, CORE-N9/N10 — AC-499–509; เอกสาร #1017 = CORE-N11 ✕ + CORE-N12/SFUI-N9 AC-511–514) · 2026-12-23 (feature/xendit-payout: follow-up r67 — XP-N39 (AC-530, review #997) + XP-N40 (AC-531, `aria-busy` ปุ่มสมัครระหว่างอัปโหลด — owner ตัดสิน
 `aria-busy` ทุกปุ่ม = develop spec 09 กฎ 118); ฝั่ง develop r67 = SFUI-N4..N8, OPS-N5, PAY-N4, CORE-N9..N11 — AC-499–510) ·
 2026-12-23 (feature/xendit-payout: ปิด r66 — XP-N38 ☑ #997 (AC-520) + spec #993; sync develop → feature #1002; qa XP-N38 N1 ไม่รับ — U+2060 ตั้งแต่ XP-N15) ·
 2026-12-23 (sync develop → feature r66: ปิด r65 #990, spec r66 #992, train #1001 = OPS-N4/PAY-N3/SFUI-N3/CORE-N5..N7 — AC-492–498; แก้ถ้อยคำ AC-484 (`.or().first()`) + U+200B ดิบ 3 จุดใน spec 09) · 2026-12-23 (feature/xendit-payout: follow-up r66 — XP-N38 (AC-520) + เอกสาร: spec 12 กฎ 35, spec 07 หมายเหตุ `--project` สองตัว, ADR-037; Q-R66-1 = ก ไม่ทำ guard (owner);
@@ -17,9 +17,8 @@
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
-  r67 10 task #1009–#1021) เข้า release ถัดไปด้วย
-  r67 10 task #1009–#1021, r68 6 task #1027–#1034) เข้า release ถัดไปด้วย
-- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r68 ปิด 2026-12-23 (develop 6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ฝั่ง feature ไม่มี task r68; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (feature XP-N39 ☑ #1008, XP-N40 ☑ #1022; develop 10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (feature XP-N38 ☑ #997; develop 7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (develop 9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043) เข้า release ถัดไปด้วย
+- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r69 ปิด 2026-12-24 (develop 4 task ☑ #1039–#1043 ผ่าน train #1041; ฝั่ง feature ไม่มี task r69; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (develop 6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ฝั่ง feature ไม่มี task r68; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (feature XP-N39 ☑ #1008, XP-N40 ☑ #1022; develop 10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (feature XP-N38 ☑ #997; develop 7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (develop 9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -362,12 +361,43 @@ Depends ทุกตัว = PR เอกสาร r68 · branch `feat/<TASK>-<s
   `useActionForm` อ่าน `control._names.mount` (RHF pin `7.92.0` ตรงตัว; ตอน bump `pnpm typecheck` + unit AC-512 (1) ล้มเองถ้า field หาย/เปลี่ยนความหมาย — guard เพิ่มซ้ำ)
 - **ผลจริง**: merge #1026 (spec r68 + Q-R68-1/2 = ก) → train #1031 (PAY-N5 #1027, CORE-N14 #1028) → train #1032 (CORE-N13 #1029, SFUI-N10 #1030) →
   train #1035 (SFUI-N11 #1033, SFUI-N12 #1034 — stack บน #1033) · CI ทั้งสาม train flaky 0 ล้มจริง 0 · qa ผ่าน: SFUI-N10, SFUI-N11, SFUI-N12 · ปิด 2026-12-23 (ยังไม่ release)
-- **follow-up หลัง r68** (ยังไม่มี task — รายละเอียดท้าย Tasks r68 ของ spec 09; ข้อ 1–2 รอ owner ตัดสินถ้าทำ):
+- **follow-up หลัง r68** (→ **r69** 2026-12-23: ข้อ 1–3 SFUI-N13 (Q-R69-1 = ข), ข้อ 4 CORE-N15, ข้อ 5 ✕ บันทึกเฉยๆ — หัวข้อ "follow-up r69"):
   - (spec 09) qa #1030 ลบที่อยู่ล้มแล้ว focus หลุดไป `body` — ปุ่มลบ `disabled` ระหว่างลบ (เดิมจาก AC-500 (3)); ต้อง Tab กลับ, ข้อความยังอ่านผ่าน role alert
   - (spec 09) review #1034 กด `search-submit` เอง (เมาส์/Tab แล้ว Enter) focus หลุดไป `body` — ปุ่ม `disabled` ระหว่าง pending (เดิม, นอก AC-546)
   - ข้อ 1–2 เรื่องเดียวกัน (ปุ่ม disabled ระหว่างทำงาน → focus หลุด) → อาจรวมเป็น task เดียวระดับ wrapper/แนวทางกลาง — กระทบปุ่มทั้งเว็บ ต้องให้ owner ตัดสิน
   - (spec 01) nit review #1029 `e2e/core-n13-cart-address.unit.spec.ts:12` cast ผ่าน `unknown` — import `cartAddress` ตรงได้แล้ว
   - (spec 09) nit review #1033 `aria-label` บน Spinner ที่ `aria-hidden` ไม่มีผล — คงไว้ตาม pattern เดิม (บันทึกเฉยๆ)
+
+## follow-up r69 (develop — owner 2026-12-23 "ทำรอบ r69 แก้ focus หลุดเลย แล้วมีงานค้างอื่นที่ทำได้เลยอีกไหม"; ปิด 2026-12-24 ครบ 4 task)
+
+ที่มา: "follow-up หลัง r68" + backlog ที่ตรวจกับโค้ดบน develop `4d71fc02` แล้วยังจริง (ผลคัด: หัวข้อ "ผลคัด backlog r69") · AC-547–551 (AC-515–519, 532–539 สงวน; 520–531 = feature) ·
+Depends ทุกตัว = PR เอกสาร r69 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r69/<TASK>/`
+
+| Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|
+| SFUI-N13 | 09 | ปุ่ม busy ไม่ทำ focus หลุด — คง `disabled` + wrapper คืน focus เมื่อเสร็จ/ล้ม ถ้าถือ focus ตอนเริ่ม (Q-R69-1 = ข) | `components/button.tsx` + e2e 3 ไฟล์ | AC-547–548 | ✓ | ☑ #1043 |
+| SFUI-N14 | 09 | ฟอร์มซื้อกลุ่มมี `data-action-form` (ช่องผิดไม่โดน header บัง) + `7rem` เป็น custom property ตัวเดียว | `group-join.tsx`, `globals.css`, `login-template.tsx` | AC-549 | ✓ | ☑ #1042 |
+| SFUI-N15 | 09 | (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard | `e2e/sfui-26-forms.unit.spec.ts` + comment 5 จุด | AC-551 | — | ☑ #1039 (train #1041) |
+| CORE-N15 | 01 | (test-only) `cartAddress` import ตรง (nit #1029) + `createPromotion` local 3 ไฟล์ → `support/promotion.ts` + guard | `e2e/core-n13-*`, `core-14g`, `core-40`, `pay-28` | AC-550 | — | ☑ #1040 (train #1041) |
+
+- **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r69 → train A (ไม่มี UI): SFUI-N15 + CORE-N15 → SFUI-N14 (UI + qa) →
+  SFUI-N13 (wrapper ของทุกปุ่ม — e2e regression กว้างสุด เข้าท้าย) · ทั้ง 4 ตัวเริ่มได้ทันที
+- ไฟล์ร่วม: SFUI-N14 × SFUI-N15 (`src/styles/globals.css` คนละบรรทัด — ตัวที่ merge ทีหลัง sync) · SFUI-N13 × SFUI-N10/N11 เดิม (e2e `sfui-20-address`, `sfui-n9-search-pending` — merge แล้ว ไม่ชน) · ที่เหลือ ∥
+- closure `refund_email` (CI รัน pay-19): SFUI-N13 (`src/components/*`) · ไม่อยู่: SFUI-N14, SFUI-N15, CORE-N15
+- × feature: ไม่แตะ portal payouts/xendit/payee/KYC, `playwright.config.ts`, `ci.yml` · guard AC-550/551 ตรวจ `e2e/**` ของ feature ตอน PR sync develop → feature
+  (ถ้า feature ประกาศ `createPromotion` เองหรือมีคำ `common/components/input` ต้องแก้บน feature ก่อน sync) · SFUI-N13 ไม่เปลี่ยน API ของ wrapper (ปุ่มฝั่ง feature ได้ผลเองเมื่อ sync)
+- Q-R69-1 = ข: กลไกกันกดซ้ำเดิม (`disabled`) ไม่เปลี่ยน — test เดิมที่ล็อก `disabled` ระหว่างทำงานต้องผ่านโดยไม่แก้ (AC-547 (2), AC-548 (4))
+- **ผลจริง**: merge #1038 (spec r69 + Q-R69-1 = ข, Q-R69-2 = ก) → train #1041 (SFUI-N15 #1039, CORE-N15 #1040 — pay-28 รันจริงผ่าน) → SFUI-N14 #1042 → SFUI-N13 #1043
+  (pay-19 รันผ่าน) · CI flaky 0 ทุกตัว · qa ผ่าน: SFUI-N13, SFUI-N14 (`docs/evidence/r69/SFUI-N13/`, `SFUI-N14/`) · ปิด 2026-12-24 (ยังไม่ release)
+- **follow-up หลัง r69** (ยังไม่มี task — รายละเอียดท้าย Tasks r69 ของ spec 09):
+  - (spec 09) qa #1042 D1 (ต่ำ) ดับเบิลคลิกเร็ว "เลือกวิธีจัดส่ง" ขณะช่องจำนวนผิด → หน้าเลื่อน 82px แล้วคลิกที่สองเปิด listbox ที่อยู่ (ข้อมูลไม่เปลี่ยน — ผลของ scroll-margin กฎ 111)
+  - (spec 09) review #1043 nit: อ่าน focus ใน `useLayoutEffect` ยืนยันแค่ Chromium (Firefox/WebKit ยังไม่ตรวจ — แย่สุดเท่า develop); ถ้อยคำกฎ 127 (b) แก้ให้ตรงโค้ดแล้วใน PR ปิดรอบ
+  - (spec 09) review #1043 nit: PR body อ้าง hydrate เพิ่ม — ไม่จริง (บันทึกเฉยๆ); `asChild` + `isLoading` ไม่คืน focus (remount) — ยังไม่มี call site
+  - (spec 09) qa #1043 N-1: Space ระหว่างรอทำให้หน้าเลื่อน → ปุ่มอาจอยู่นอกจอหลังคืน focus (`preventScroll`); N-3: 404 ของ RSC prefetch `/th/products/*` ที่ 1280 (มีบน develop เดิม)
+  - (spec 09) review #1042 nit: `labelBelowHeader` ใน e2e AC-549 (1) น้ำหนักน้อย (label sr-only); test AC-549 (3) ไม่ห่อ `step`
+  - (spec 01) review #1040 nit: guard AC-550 ตรวจแค่ `e2e/*.spec.ts` ชั้นบน ไม่ครอบ `e2e/support/` (ยอมรับได้)
+  - × feature: PR sync develop → feature ต้องแก้ไฟล์ฝั่ง feature ให้ผ่าน guard AC-551 (`common/components/input` เช่น `affiliate-portal.spec.ts:273`) และ AC-550 (`createPromotion` local)
+  - (qa #1043 N-2 = Q-R69-2 focus หลังบันทึก/ลบสำเร็จ — อยู่ใน "ผลคัด backlog r69" แล้ว)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
@@ -375,6 +405,21 @@ Depends ทุกตัว = PR เอกสาร r68 · branch `feat/<TASK>-<s
 `docs/evidence/{r51,r52,r54,r55,r56,storefront-forms-r57,r58,r59,line-login,flash-sale,affiliate,core,payments,group-buying,medusa-upgrade}/<TASK>/` ·
 บันทึกตอนปิดรอบ 51 (2026-11-30), รอบ 52–53, รอบ 54 (2026-12-01), รอบ 55, รอบ 56, รอบ 57 (2026-12-02), รอบ 58 (2026-12-08), รอบ 59 (2026-12-09),
 รอบ 60 (2026-12-13), รอบ 61 (2026-12-14) และรอบ 62 (2026-12-15) ไม่มีโค้ดใน PR ปิดรอบ
+
+**ผลคัด backlog r69 (2026-12-23, ตรวจบน develop `4d71fc02`)** — คัดหัวข้อ "ปิดรอบ 56"–"ปิดรอบ 62" + follow-up หลัง r68; ข้ออื่นยังค้างตามเดิม:
+- → task r69: ปุ่ม disabled ระหว่างทำงานแล้ว focus หลุด (qa #1030, review #1034) → **SFUI-N13** (Q-R69-1 = ข) · `group-join.tsx` ไม่มี `data-action-form` (ปิดรอบ 58) +
+  `7rem` ซ้ำ `globals.css`/`scroll-mt-28` (ปิดรอบ 58/59) → **SFUI-N14** · `LEGACY_SPINNER_PENDING` ว่าง + comment ล้าสมัย (ปิดรอบ 57 review #757 N3 ยกเว้น `affiliate-portal.spec.ts:273`) → **SFUI-N15** ·
+  cast `unknown` ใน `core-n13-cart-address.unit.spec.ts:12` (nit #1029) + `createPromotion` local 3 ไฟล์ (ปิดรอบ 58 CORE-117) → **CORE-N15**
+- ✕ ปิด — แก้แล้ว: (ปิดรอบ 56 review #727) catch ตอน redirect ยัง `setAddError` (`product-actions/index.tsx:216` เช็ก `isRedirectError` แล้ว — ข้อ import path ภายในของ Next ยังค้าง) ·
+  (ปิดรอบ 59 review #798) tick หลัง await ของพร้อมเพย์ (PAY-N2) · (ปิดรอบ 56 review #715) `finish()`/`expire()` หลัง `sessionLost` (PAY-N2)
+- ✕ ปิด — ยอมรับ/ตั้งใจ: (ปิดรอบ 62 review #839) `.catch` กลืน throw แบบ sync จาก `cardFlashPrices` (`store-hits/index.tsx:181` — ตามกฎข้อ 54b/54d spec 03) ·
+  e2e FS-N2 `flashActions.size toBe(2)` (`fs-n2-store-action-error.spec.ts:161` — ตรงตัวโดยตั้งใจ จับจำนวน action ที่เปลี่ยน; ไม่ flaky ใน CI r63–r68) ·
+  (ปิดรอบ 62 review #836/#838) AC-367 (2) ไม่จับ mutation / ถ้อยคำ PR body — บันทึกเพื่อทราบ ไม่มีงาน · (ปิดรอบ 61 qa #829 O-2) ราคา flash ค้างถึงชุด hit ใหม่ (กฎ 53 spec 03; checkout คิดที่ backend)
+- คงค้าง (ไม่ตั้งรอบนี้): **focus หลังลบสำเร็จ** — การ์ดที่อยู่/แถวใน `/cart`/cart dropdown ถูกถอดพร้อมปุ่ม → focus ไป `body` (Q-R69-2 = ก owner 2026-12-23 ยังไม่ทำ;
+  ถ้าทำ: focus ไปปุ่มลบของการ์ด/แถวถัดไป ไม่มีแล้ว → หัวข้อของส่วนนั้น — spec 09 "Open questions (r69)") · ข้อ LINE/affiliate ของ "ปิดรอบ 60–62" (log `otp_confirm_recover_failed`, OTP พร้อมกัน, กลุ่ม C, `getAffiliateAuthHeaders`) → หลัง smoke test LINE ·
+  ข้อที่ต้องตัดสินเชิง UX/ธุรกิจ (ตะกร้าสองแท็บ ปิดรอบ 59, `?notice=cart_added`, double-click chip ลบ 2 ตัว, login รหัสผิดคงค่า, trim ชื่อ/เบอร์) · `CARD_PAID` ไม่รวม `processing`
+  (`payment-button/index.tsx:223` — ร้านเปิดแค่บัตร + พร้อมเพย์ที่มี component ของตัวเอง; ทำเมื่อเพิ่มวิธีจ่าย async) · `billing_copy` ติดไปใน order (marker ตั้งใจของ EV-30 — ล้างตอน complete ต้องมีกฎใหม่) ·
+  flaky เก่า (`group-buy-join:207`, `sfui-24c:140`, pay-27, `payments-promptpay-already-paid`) — ไม่พบใน CI r65–r68 (flaky 0) เฝ้าดูต่อ
 
 **ผลคัด backlog r65 (2026-12-22, ตรวจบน develop `f353ac08`)** — ข้ออื่นในหัวข้อด้านล่างที่ไม่ถูกระบุที่นี่ยังค้างตามเดิม:
 - → task r65: route Playwright ค้าง (`promptpay-race.ts`, `search-mock.ts`, `mockPlaceOrder`, pay-11 disposed) + `ok()` ของ `support/group-buy.ts` + guard 30d4 ครอบแค่ `PAY19_CHAIN` → **OPS-N3** ·
@@ -482,7 +527,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
   - (qa/review #799 — PAY-38b2) e2e ยังไม่มีเคส backend ล่มตอนตรวจ/กดซ้ำ และ (จ) พร้อมเพย์จ่ายต่อได้หลัง reset notice (qa ยืนยันด้วยมือ) ·
     `createFlashProduct` ใช้ `Date.now()` handle ชนเมื่อหลาย worker · testid `manual-payment-error-message` ใช้กับบัตร/พร้อมเพย์ · comment `pressPay`
 - storefront UI / ฟอร์ม
-  - (review #784 — CORE-118) e2e เปิดตรงอ่าน scrollY ก่อน hydrate · `7rem` ซ้ำ `globals.css:179` กับ `scroll-mt-28` → CSS variable เดียว (คู่กับข้อ SFUI-27 ใน "ปิดรอบ 58") ·
+  - (review #784 — CORE-118) e2e เปิดตรงอ่าน scrollY ก่อน hydrate · ~~`7rem` ซ้ำ `globals.css:179` กับ `scroll-mt-28` → CSS variable เดียว~~ → r69 SFUI-N14 ·
     unit stub ใช้ role=status → testid
   - (review #782 — EV-30) order มี `shipping_address.metadata.billing_copy` ติดไป (เห็นใน admin JSON) · e2e `ev-30-confirm-shipping-address.spec.ts:155` ควร assert marker false หลังบันทึก
   - (review #783 — SFUI-30) core-63 เพิ่มเคส billing zero-width → "" · `sfui-26f` AC-266(2) assert `billing-phone-input-error` = 0 ·
@@ -520,11 +565,11 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 - storefront UI
   - ~~(CORE-115 #764) ที่ 1024px ราคาหลักแสนล้น 5px (`small:max-w-48 medium:max-w-64`)~~ → รอบ 59 CORE-119 · ชื่อสินค้าคำยาวคำเดียวดันตาราง `/cart` ·
     ~~comment เก่าที่ `modules/cart/components/item/index.tsx:89`~~ → รอบ 59 CORE-119
-  - (SFUI-27 #765) ค่า `7rem` ผูกกับ nav `h-16` (เปลี่ยนความสูง nav ต้องแก้คู่) · ยังไม่ทดสอบ Safari/Firefox · `group-join.tsx` ไม่มี `data-action-form`
+  - (SFUI-27 #765) ค่า `7rem` ผูกกับ nav `h-16` (เปลี่ยนความสูง nav ต้องแก้คู่) · ยังไม่ทดสอบ Safari/Firefox · ~~`group-join.tsx` ไม่มี `data-action-form`~~ → r69 SFUI-N14 (+ `7rem` ตัวเดียว)
 - test/evidence hygiene
   - (CORE-117 #773) e2e AC-299 (a) ยังไม่ assert ว่าบันทึกต่อจากแท็บ 1 แล้ว billing ใน cart ยังเป็นค่าของแท็บ 2 (qa ตรวจด้วยมือแล้วผ่าน) ·
     e2e (d) ใช้โค้ดส่วนลดเดียวกันกับ cart ที่สอง (พังถ้าเพิ่ม usage limit) ·
-    ย้าย `createPromotion` local ใน `core-40-discount-action-race`, `core-14g-action-stale-jwt`, `pay-28-cart-edit-paid-guard` ไปใช้ `e2e/support/promotion.ts`
+    ~~ย้าย `createPromotion` local ใน `core-40-discount-action-race`, `core-14g-action-stale-jwt`, `pay-28-cart-edit-paid-guard` ไปใช้ `e2e/support/promotion.ts`~~ → r69 CORE-N15
   - ~~(CORE-115 #764) ไฟล์ผล test `*-tests.txt` วางที่ `docs/evidence/r58/` (นอกโฟลเดอร์ task — ทุก task ของรอบ 58) ตัดสินว่าย้ายเข้า `<TASK>/` หรือคงไว้~~
     → คงไว้ (planner รอบ 59): `e2e/support/evidence-rules.ts:56-59` บังคับ `<TASK>-tests.txt` ที่ระดับ feature
 - flaky (retry ผ่าน, PR ไม่แตะ)
@@ -546,6 +591,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
   - (review/qa #740 — AF-31) `SelectedProducts` `pageIndex` ไม่อัปเดตตามค่า clamp · แถวที่โหลดชื่อไม่เสร็จเซลล์ว่าง/ปุ่ม `Remove <id>` ชั่วครู่ ·
     backend merge `scope` ทีละ key (comment ใน `lib/affiliate-program-form.ts` ไม่ตรง) · API ยอมรับ `{ all: false, product_ids: [] }` 200 (กฎ 54a กำกวม — planner ตัดสิน)
 - test/code hygiene
+  - (review #757 N3 ยกเว้น `affiliate-portal.spec.ts:273` + `LEGACY_SPINNER_PENDING`) → **r69 SFUI-N15**
   - (review #757 N1) static `takesLabel` ใน `sfui-13-form-guard.unit.spec.ts` (AC-271 (d)) ไม่จับ `const { label } = props` เมื่อ type มาจากไฟล์อื่น — เพิ่มกรณี + self-check fixture
   - (review #757 N3) comment/ชื่อ test ล้าสมัย: `src/styles/globals.css:193`, `e2e/affiliate-portal.spec.ts:273`, `e2e/sfui-5a-common.spec.ts:24`,
     `e2e/sfui-11-form-field.spec.ts:101`, `e2e/sfui-8-floating-label.spec.ts:14`, `e2e/sfui-8-floating-label.unit.spec.ts:7`
@@ -749,6 +795,9 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
+- r69: ไม่มีคำถามค้าง (owner ตอบครบ 2026-12-23 — รายละเอียด spec 09 "Open questions (r69)"):
+  - ~~Q-R69-1~~ = **ข**: ปุ่มกำลังทำงานคง `disabled` (กันกดซ้ำเดิม) แล้ว wrapper คืน focus ให้ปุ่มเมื่อเสร็จ/ล้ม ถ้าปุ่มถือ focus ตอนเริ่ม → SFUI-N13 (spec 09 กฎ 127, AC-547–548)
+  - ~~Q-R69-2~~ = **ก**: focus หลังลบสำเร็จ (การ์ด/แถวหาย) ยังไม่ทำ → backlog ("ผลคัด backlog r69" ข้อคงค้าง)
 - r68: ไม่มีคำถามค้าง (owner ตอบครบ 2026-12-23 — รายละเอียด spec 09 "Open questions (r68)"):
   - ~~Q-R68-1~~ = **ก**: ปุ่ม "ค้นหา" ระหว่างรอผลกว้างเท่าเดิม — spinner กลางปุ่ม ชื่อยังเป็น "ค้นหา" + `aria-busy` → SFUI-N11 (spec 09 กฎ 125, AC-545)
   - ~~Q-R68-2~~ = **ก**: ค้นคำใหม่บนหน้า /search แล้ว focus คงในช่องค้นหา → SFUI-N12 (spec 09 กฎ 126, AC-546)

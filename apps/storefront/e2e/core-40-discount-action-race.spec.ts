@@ -10,28 +10,12 @@ import {
   publishableKey,
   signInAs,
 } from "./support/medusa"
+import { createPromotion } from "./support/promotion"
 
 // CORE-40: spec 01 กฎข้อ 98, AC-134 (qa #264 O-1) — ระหว่างลบโค้ด A (action ค้าง) ใส่โค้ด B ไม่ได้
 // และหลังลบเสร็จใส่ B แล้ว cart มีแค่ B (A ไม่กลับมาเงียบๆ) — หา element ด้วย data-testid เท่านั้น
 // cart สร้างผ่าน Store API (กฎข้อ 101 — ไม่ใช้ pattern กดใส่ตะกร้าจาก PDP)
 test.use({ evidenceTarget: { feature: "core", taskId: "CORE-40" } })
-
-/** โค้ดส่วนลดใช้ได้ (ไม่ผูก campaign) — คืน code + id ไว้ลบใน finally */
-async function createPromotion(request: APIRequestContext, admin: Headers, tag: string) {
-  const code = `CORE40${tag}${Date.now()}`
-  const res = await request.post(`${BACKEND_URL}/admin/promotions`, {
-    headers: admin,
-    data: {
-      code,
-      type: "standard",
-      status: "active",
-      is_automatic: false,
-      application_method: { type: "percentage", target_type: "order", allocation: "across", value: 10 },
-    },
-  })
-  expect(res.ok(), `create promotion: ${await res.text()}`).toBe(true)
-  return { code, promotionId: (await res.json()).promotion.id as string }
-}
 
 /** โค้ดใน cart ตาม backend (token ของเจ้าของ cart — CORE-12) */
 async function backendCodes(request: APIRequestContext, cartId: string, headers: Headers) {
@@ -74,8 +58,8 @@ test("AC-134: ลบโค้ด A ค้าง → ปุ่มใส่โค�
   test.setTimeout(120_000)
   const admin = await adminHeaders(request)
   const pk = await publishableKey(request, admin)
-  const a = await createPromotion(request, admin, "A")
-  const b = await createPromotion(request, admin, "B")
+  const a = await createPromotion(request, admin, "CORE40A")
+  const b = await createPromotion(request, admin, "CORE40B")
   try {
     await run()
   } finally {

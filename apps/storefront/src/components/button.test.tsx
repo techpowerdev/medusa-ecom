@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { act, type ReactElement } from "react"
+import { act, createRef, type ReactElement } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { Button } from "@/components/button"
 import { Button as UiButton, buttonVariants } from "@/components/ui/button"
+import { SubmitButton } from "@modules/checkout/components/submit-button"
 
 // SFUI-2 (spec 09 กฎ 3, 14, 20, AC-8): Button มี `isLoading` (แสดงข้อความไทย + disabled ตาม shim เดิม)
 // SFUI-7 (กฎ 3, AC-19): `isLoading` อยู่ใน wrapper `@/components/button` ที่ประกอบจาก Button ของ shadcn (ไฟล์ ui = ผล CLI)
@@ -180,6 +181,138 @@ describe("Button (wrapper src/components/button.tsx ของ Button ใน src/
     it('aria-busy={false} หรือ "false" และไม่โหลด → ไม่มี attribute (ไม่ render aria-busy="false")', () => {
       expect(render(<Button aria-busy={false}>ลบ</Button>).querySelector("button")!.hasAttribute("aria-busy")).toBe(false)
       expect(render(<Button aria-busy="false">ลบ</Button>).querySelector("button")!.hasAttribute("aria-busy")).toBe(false)
+    })
+  })
+
+  // SFUI-N13 (spec 09 กฎ 127, AC-547 — Q-R69-1 = ข): คง disabled + aria-busy ระหว่าง busy แล้วคืน focus ให้ปุ่มเมื่อ busy จบ
+  // เฉพาะเมื่อปุ่มถือ focus ตอนเริ่ม busy และ focus ยังหลุดอยู่ (body/null) — jsdom ไม่ทำ focus fixup เอง จึงจำลองการหลุดระหว่าง busy
+  // (blur() ของ jsdom ไม่ทำงานกับ <button disabled> เพราะไม่ใช่ focusable area → ย้าย focus ไป element ชั่วคราวแล้วถอดออก = activeElement เป็น body)
+  describe("AC-547 (SFUI-N13, กฎ 127): คืน focus เมื่อ busy จบ", () => {
+    const btn = () => container.querySelector("button")!
+    const focused = () => document.activeElement
+    const dropFocus = () => {
+      btn().blur()
+      const tmp = document.createElement("input")
+      document.body.appendChild(tmp)
+      tmp.focus()
+      tmp.remove()
+      expect(focused()).toBe(document.body)
+    }
+
+    it.each([
+      ["busy", (on: boolean) => <Button busy={on} data-testid="b">ลบ</Button>],
+      ["isLoading", (on: boolean) => <Button isLoading={on} data-testid="b">ยืนยัน</Button>],
+      ["SubmitButton isLoading (จากภายนอก)", (on: boolean) => <SubmitButton isLoading={on} data-testid="b">บันทึก</SubmitButton>],
+    ] as const)("%s: ปุ่มถือ focus → busy → blur → จบ → focus กลับที่ปุ่ม", (_name, ui) => {
+      render(ui(false))
+      btn().focus()
+      expect(focused()).toBe(btn())
+      render(ui(true))
+      // (2) ระหว่าง busy คง disabled + aria-busy (กันกดซ้ำ — AC-499)
+      expect(btn().disabled).toBe(true)
+      expect(btn().getAttribute("aria-busy")).toBe("true")
+      dropFocus()
+      render(ui(false))
+      expect(btn().disabled).toBe(false)
+      expect(focused()).toBe(btn())
+    })
+
+    it("ระหว่าง busy ผู้ใช้ย้าย focus ไป input อื่น → จบแล้ว focus ยังอยู่ที่ input (ไม่แย่ง)", () => {
+      const ui = (on: boolean) => (
+        <>
+          <Button busy={on}>ลบ</Button>
+          <input data-testid="other" />
+        </>
+      )
+      render(ui(false))
+      btn().focus()
+      render(ui(true))
+      const input = container.querySelector("input")!
+      input.focus()
+      render(ui(false))
+      expect(focused()).toBe(input)
+    })
+
+    it("ปุ่มไม่ได้ถือ focus ตอนเริ่ม busy → จบแล้ว activeElement ไม่เปลี่ยน", () => {
+      render(<Button busy={false}>ลบ</Button>)
+      expect(focused()).toBe(document.body)
+      render(<Button busy>ลบ</Button>)
+      render(<Button busy={false}>ลบ</Button>)
+      expect(focused()).toBe(document.body)
+    })
+
+    it("busy จบแต่ผู้เรียกส่ง disabled → ไม่ focus", () => {
+      render(<Button busy={false}>ลบ</Button>)
+      btn().focus()
+      render(<Button busy>ลบ</Button>)
+      dropFocus()
+      render(
+        <Button busy={false} disabled>
+          ลบ
+        </Button>
+      )
+      expect(btn().disabled).toBe(true)
+      expect(focused()).toBe(document.body)
+    })
+
+    it("busy ค้างแล้ว disabled ของผู้เรียกเปลี่ยนระหว่างนั้น → ยังจำ focus ตอนเริ่ม busy (คืนเมื่อจบ)", () => {
+      render(<Button busy={false}>ลบ</Button>)
+      btn().focus()
+      render(<Button busy>ลบ</Button>)
+      dropFocus()
+      render(
+        <Button busy disabled>
+          ลบ
+        </Button>
+      )
+      render(<Button busy={false}>ลบ</Button>)
+      expect(focused()).toBe(btn())
+    })
+
+    it("unmount ระหว่าง busy (ลบสำเร็จ/เปลี่ยนหน้า) → ไม่ throw", () => {
+      render(<Button busy={false}>ลบ</Button>)
+      btn().focus()
+      render(<Button busy>ลบ</Button>)
+      expect(() => render(<p>ว่าง</p>)).not.toThrow()
+      expect(container.querySelector("button")).toBeNull()
+    })
+
+    it("asChild + isLoading (Slot ↔ <button> remount) → ไม่ throw และจบแล้วได้ลูกของ asChild คืนที่เชื่อมกับ DOM", () => {
+      const ui = (on: boolean) => (
+        <Button asChild isLoading={on}>
+          <a href="#x" data-testid="link">
+            ไป
+          </a>
+        </Button>
+      )
+      render(ui(false))
+      const before = container.querySelector("a")!
+      before.focus()
+      expect(focused()).toBe(before)
+      expect(() => render(ui(true))).not.toThrow()
+      expect(btn().disabled).toBe(true)
+      expect(() => render(ui(false))).not.toThrow()
+      const after = container.querySelector("a")!
+      expect(after.isConnected).toBe(true)
+      expect(after.getAttribute("data-slot")).toBe("button")
+    })
+
+    it("ref ของผู้เรียก (object + function) ได้ HTMLButtonElement", () => {
+      const objectRef = createRef<HTMLButtonElement>()
+      let fnNode: HTMLButtonElement | null = null
+      render(
+        <>
+          <Button ref={objectRef}>ก</Button>
+          <Button ref={(node) => void (fnNode = node)} busy>
+            ข
+          </Button>
+        </>
+      )
+      const [a, b] = container.querySelectorAll("button")
+      expect(objectRef.current).toBeInstanceOf(HTMLButtonElement)
+      expect(objectRef.current).toBe(a)
+      expect(fnNode).toBeInstanceOf(HTMLButtonElement)
+      expect(fnNode).toBe(b)
     })
   })
 

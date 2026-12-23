@@ -519,6 +519,86 @@ for (const viewport of [
   })
 }
 
+// SFUI-N13 (spec 09 กฎ 127, AC-548 (1) — Q-R69-1 = ข): ปุ่มลบคง disabled + aria-busy ระหว่างลบ (กันกดซ้ำ) แต่เมื่อลบล้ม wrapper คืน focus
+// ให้ปุ่ม — Chromium ถอด focus ของปุ่มที่ disabled ไป body ระหว่างรอ (ตรวจในขั้นตอนด้วย) · server action ตัวแรกถูกกั้นจน test ปล่อย แล้วตอบ 500
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 1280, height: 800 },
+] as const) {
+  test(`AC-548 (1) (${viewport.width}px): ลบที่อยู่ล้มด้วยคีย์บอร์ด/เมาส์ → focus กลับที่ address-delete-button; ระหว่างรอกดซ้ำไม่ยิง action เพิ่ม`, async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+  }) => {
+    await page.setViewportSize(viewport)
+    const pk = await publishableKey(request, await adminHeaders(request))
+    const customer = await createCustomer(request, pk)
+    await addAddresses(request, pk, customer, [SAVED_TH, { ...SAVED_TH, address_1: "77 ถนนพหลโยธิน" }])
+    await signInAs(context, baseURL!, customer)
+    await page.goto(`/${CC}/account/addresses`)
+    const cards = page.getByTestId("address-container")
+    await expect(cards).toHaveCount(2)
+    const button = page.getByTestId("address-delete-button").first()
+    const error = page.getByTestId("address-delete-error")
+    const activeTestId = () => page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName)
+
+    let actions = 0
+    page.on("request", (req) => {
+      if (isServerAction(req)) actions++
+    })
+
+    for (const how of ["keyboard", "mouse"] as const) {
+      await step(`${how}: ลบ (action ค้าง) → busy + disabled, focus หลุดไป body; กดซ้ำ (Enter/Space + ยิงที่ปุ่มตรง) ไม่ยิง action เพิ่ม`, async () => {
+        let release!: () => void
+        const released = new Promise<void>((resolve) => (release = resolve))
+        let held = 0
+        await page.route("**/*", async (route) => {
+          if (held === 0 && isServerAction(route.request())) {
+            held++
+            await released
+            return route.fulfill({ status: 500, contentType: "text/plain", body: "Internal Server Error" })
+          }
+          return route.fallback()
+        })
+        actions = 0
+        if (how === "keyboard") {
+          await button.focus()
+          await page.keyboard.press("Enter")
+        } else {
+          await button.click()
+        }
+        await expect.poll(() => held).toBe(1)
+        await expect(button).toHaveAttribute("aria-busy", "true")
+        await expect(button).toBeDisabled()
+        await expect(error).toHaveCount(0)
+        // เงื่อนไขที่ wrapper ต้องคืน focus: ปุ่ม disabled ทำให้ Chromium ย้าย focus ไป body
+        await expect.poll(activeTestId).toBe("BODY")
+        // คีย์บอร์ดไปที่ body (regression ของพฤติกรรมเดิม) + ยิง click ที่ปุ่มโดยตรง (dispatch และ force) — disabled ต้องกันไว้
+        await page.keyboard.press("Enter")
+        await page.keyboard.press("Space")
+        await button.dispatchEvent("click")
+        await button.click({ force: true })
+        await page.waitForTimeout(300)
+        expect(actions, "server action ระหว่างรอ = 1 (กันกดซ้ำ)").toBe(1)
+        release()
+      })
+
+      await step(`${how}: ลบล้ม → address-delete-error + focus กลับที่ address-delete-button`, async () => {
+        await expect(error).toBeVisible({ timeout: 5000 })
+        await expect(error).toHaveText(ADDRESS_DELETE_FAILED_MESSAGE)
+        await expect(button).not.toHaveAttribute("aria-busy", /.*/)
+        await expect(button).toBeEnabled()
+        await expect(button).toBeFocused()
+        expect(await activeTestId()).toBe("address-delete-button")
+        await expect(cards).toHaveCount(2)
+        await page.unrouteAll({ behavior: "wait" })
+      })
+    }
+  })
+}
+
 // SFUI-20c (spec 09 กฎ 71–72, AC-64 — owner: ซ่อนบรรทัดประเทศ): สรุปที่อยู่ทุกจุดไม่มีประเทศ และเมนูข้างไม่มีตัวเลือก region (seed มีไทยประเทศเดียว)
 const COUNTRY_WORD = /(^|[^A-Za-z])TH([^A-Za-z]|$)|Thailand|ประเทศไทย/
 

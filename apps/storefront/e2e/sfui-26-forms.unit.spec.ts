@@ -244,11 +244,8 @@ const spins = (el: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
       literals(a.initializer).some((text) => /(^|\s)animate-spin(\s|$)/.test(text))
   )
 
-/**
- * ไฟล์ของ SFUI-26d/26f (spinner ของไฟล์นี้ย้ายใน task นั้น — ตาราง Tasks รอบ 57) ยัง import `common/icons/spinner` ได้จนกว่า task นั้น merge
- * แถวที่ไม่ import แล้วต้องลบออก (test ข้างล่างตรวจว่าแถวที่เหลือยังใช้จริง) — เมื่อว่างให้ลบ `common/icons/spinner.tsx`
- */
-const LEGACY_SPINNER_PENDING: string[] = []
+/** ไฟล์ import icon spinner เดิม (`common/icons/spinner` ถูกลบใน SFUI-26 — ห้ามกลับมา) */
+const importsLegacySpinner = (sf: ts.SourceFile) => importsOf(sf).some((m) => LEGACY_SPINNER.test(m))
 
 test.describe("AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn", () => {
   test("src/components/ui/spinner.tsx เป็นผลของ CLI ที่อยู่ใน shadcn-ui.json (AC-19)", () => {
@@ -257,9 +254,7 @@ test.describe("AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด =
 
   test("ไม่มี LoaderCircle คู่กับ animate-spin และไม่มี element ที่หมุนด้วย animate-spin เองนอก ui/", () => {
     const offenders: string[] = []
-    // ตัว icon เดิมเองยังอยู่จนกว่าผู้ใช้ใน LEGACY_SPINNER_PENDING หมด (ลบไฟล์พร้อมแถวสุดท้าย)
-    const legacyIcon = (file: string) => LEGACY_SPINNER_PENDING.length > 0 && file === "src/modules/common/icons/spinner.tsx"
-    for (const file of ownSources().filter((f) => !legacyIcon(f))) {
+    for (const file of ownSources()) {
       const sf = parse(file)
       const lucide = new Set(lucideSpinnerNames(sf))
       for (const el of jsxElements(sf)) {
@@ -270,10 +265,8 @@ test.describe("AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด =
     expect(offenders, "ใช้ Spinner ของ @/components/ui/spinner").toEqual([])
   })
 
-  test("ไม่มีไฟล์ import common/icons/spinner (ยกเว้นไฟล์ของ 26d/26f ที่ยังไม่ย้าย)", () => {
-    const importers = ownSources().filter((file) => importsOf(parse(file)).some((m) => LEGACY_SPINNER.test(m)))
-    expect(importers.filter((file) => !LEGACY_SPINNER_PENDING.includes(file))).toEqual([])
-    expect(importers, "แถวใน LEGACY_SPINNER_PENDING ที่ไม่ import แล้วต้องลบออก").toEqual(LEGACY_SPINNER_PENDING)
+  test("ไม่มีไฟล์ import common/icons/spinner", () => {
+    expect(ownSources().filter((file) => importsLegacySpinner(parse(file)))).toEqual([])
   })
 
   test('ไม่มีข้อความ "Loading" ใน JSX นอก ui/ (aria-label ของ Spinner ตั้งเป็นไทย)', () => {
@@ -629,5 +622,52 @@ test.describe("SFUI-26k: ไม่มีอักขระ zero-width/BOM ดิ
     expect(rawInvisible("x.ts", 'const s = "\\u200B\\u2060\\uFEFF"')).toEqual([])
     // นอกชุด (U+00A0, U+200E) ไม่นับ
     expect(rawInvisible("x.ts", `"${String.fromCodePoint(0xa0)}${String.fromCodePoint(0x200e)}"`)).toEqual([])
+  })
+})
+
+// SFUI-N15 (spec 09 กฎ 129, AC-551): hygiene ของ guard/comment หลังลบ icon spinner เดิม (SFUI-26) และช่องกรอกเดิม (SFUI-26k)
+// คำที่ตรวจประกอบจากชิ้นส่วน (แบบกฎ 194c spec 01) — source ของไฟล์นี้จึงไม่มีคำเต็มและ guard ไม่จับไฟล์ตัวเอง
+test.describe("AC-551 (SFUI-N15, กฎ 129): ไม่มีกลไก/คำอ้างถึงของที่ลบไปแล้ว", () => {
+  const SELF = "e2e/sfui-26-forms.unit.spec.ts"
+  const STALE_INPUT = "common/components/" + "input"
+  const STALE_INPUT_ALLOW = ["e2e/sfui-13-form-guard.unit.spec.ts", "e2e/sfui-8-floating-label.unit.spec.ts"]
+
+  const allFilesUnder = (dir: string): string[] =>
+    fs.readdirSync(path.join(STOREFRONT, dir), { withFileTypes: true }).flatMap((e) => {
+      const rel = `${dir}/${e.name}`
+      return e.isDirectory() ? allFilesUnder(rel) : [rel]
+    })
+
+  /** ไฟล์ข้อความ (ไม่ใช่รูป) ที่มีคำ `needle` ทั้งใน code และ comment */
+  const filesMentioning = (files: { file: string; text: string }[], needle: string) =>
+    files.filter(({ text }) => text.includes(needle)).map(({ file }) => file)
+
+  test("source ของไฟล์นี้ไม่มีกลไกรายการรอย้าย spinner เดิมแล้ว", () => {
+    const own = readSource(SELF)
+    for (const word of ["LEGACY_SPINNER" + "_PENDING", "legacy" + "Icon"]) expect(own.includes(word), word).toBe(false)
+  })
+
+  test("self-check: guard import common/icons/spinner ยังจับ fixture ที่ import ด้วย alias และ path สัมพัทธ์", () => {
+    const fixture = (source: string) => ts.createSourceFile("x.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    expect(importsLegacySpinner(fixture('import Spinner from "@modules/common/icons/spinner"'))).toBe(true)
+    expect(importsLegacySpinner(fixture('const S = import("../../common/icons/spinner")'))).toBe(true)
+    expect(importsLegacySpinner(fixture('import { Spinner } from "@/components/ui/spinner"'))).toBe(false)
+  })
+
+  test(`ไฟล์ใต้ src/** และ e2e/** ที่มีคำ ${STALE_INPUT} = allow-list ของ guard ที่อ้างถึงการลบโดยตั้งใจ`, () => {
+    const files = [...allFilesUnder("src"), ...allFilesUnder("e2e")]
+      .filter((file) => !/\.(png|jpe?g|webp|gif|ico)$/i.test(file))
+      .map((file) => ({ file, text: readSource(file) }))
+    expect(files.map((f) => f.file), "อ่านไฟล์นี้เองและ globals.css ด้วย").toEqual(
+      expect.arrayContaining([SELF, "src/styles/globals.css"])
+    )
+    expect(filesMentioning(files, STALE_INPUT).sort()).toEqual(STALE_INPUT_ALLOW)
+  })
+
+  test("self-check: ตัวตรวจคำจับ fixture ที่มีคำเต็ม (ประกอบตอน runtime) และไม่จับ fixture ที่ไม่มี", () => {
+    const hit = { file: "x.css", text: `/* ป้ายของ ${STALE_INPUT} */` }
+    const miss = { file: "y.ts", text: "// common/components/button" }
+    expect(filesMentioning([hit, miss], STALE_INPUT)).toEqual(["x.css"])
+    expect(readSource(SELF).includes(STALE_INPUT), "source ของไฟล์นี้ไม่มีคำเต็ม").toBe(false)
   })
 })
