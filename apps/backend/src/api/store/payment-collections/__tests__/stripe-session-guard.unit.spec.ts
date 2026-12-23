@@ -154,8 +154,11 @@ describe("guardPaidStripeSession (AC-13)", () => {
     expect(next).toHaveBeenCalledWith()
   })
 
-  it("(f) never imports the Stripe SDK (reads PI status through the payment module only)", () => {
-    const source = readFileSync(join(__dirname, "..", "stripe-session-guard.ts"), "utf8")
+  it.each([
+    ["api guard", join(__dirname, "..", "stripe-session-guard.ts")],
+    ["shared lib (PAY-N7a)", join(__dirname, "..", "..", "..", "..", "lib", "stripe-session-guard.ts")],
+  ])("(f) %s never imports the Stripe SDK (reads PI status through the payment module only)", (_label, file) => {
+    const source = readFileSync(file, "utf8")
     expect(source).not.toMatch(/from\s+["']stripe["']|require\(\s*["']stripe["']\s*\)|import\(\s*["']stripe["']\s*\)/)
   })
 
@@ -317,13 +320,14 @@ describe("guardPaidStripeSession — r70 cancel before replace (AC-553)", () => 
     expect(next).not.toHaveBeenCalled()
   })
 
-  it("(5) paymentProviderService_ is referenced only in stripe-session-guard.ts and src/api never imports the Stripe SDK", () => {
+  // PAY-N7a (AC-556 (4)): ตรรกะย้ายไป src/lib/stripe-session-guard.ts — ยังมีที่อ้าง field ภายในที่เดียว
+  it("(5) paymentProviderService_ is referenced only in lib/stripe-session-guard.ts and src/api never imports the Stripe SDK", () => {
     const src = join(__dirname, "..", "..", "..", "..")
     const files = (readdirSync(src, { recursive: true }) as string[])
       .filter((f) => /\.(ts|tsx|js)$/.test(f) && !f.split(sep).includes("__tests__"))
       .map((f) => join(src, f))
     const usesProviderService = files.filter((f) => readFileSync(f, "utf8").includes("paymentProviderService_"))
-    expect(usesProviderService.map((f) => relative(src, f))).toEqual([join("api", "store", "payment-collections", "stripe-session-guard.ts")])
+    expect(usesProviderService.map((f) => relative(src, f))).toEqual([join("lib", "stripe-session-guard.ts")])
     const stripeImports = files
       .filter((f) => relative(src, f).startsWith(`api${sep}`))
       .filter((f) => /from\s+["']stripe["']|require\(\s*["']stripe["']\s*\)/.test(readFileSync(f, "utf8")))
