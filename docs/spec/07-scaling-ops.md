@@ -1534,7 +1534,7 @@ none (test-only + `vitest.config.mts` ถ้าจำเป็น)
     (d) พฤติกรรมที่ test ตรวจไม่เปลี่ยน: จำนวน test และชื่อ test เดิม ผ่านทั้งหมด
 
 ### Acceptance criteria (OPS-N5)
-- AC-505 (OPS-N5, กฎข้อ 36) (1) `docs/evidence/r67/OPS-N5-tests.txt`: ตารางเวลา import/test แรกของ 4 ไฟล์ ก่อน/หลังแก้ ทั้งรันเดี่ยวและมีโหลด + คำสั่งที่ใช้;
+- AC-505 (OPS-N5, กฎข้อ 36) ☑ (1)–(4) ในเครื่อง — (1) `docs/evidence/r67/OPS-N5-tests.txt`: ตารางเวลา import/test แรกของ 4 ไฟล์ ก่อน/หลังแก้ ทั้งรันเดี่ยวและมีโหลด + คำสั่งที่ใช้;
   (2) มีโหลด (รัน 4 ไฟล์พร้อม `pnpm --filter storefront test:unit` อีกชุด) 5 รอบ: ก่อนแก้มี timeout ≥ 1 ครั้ง (ถ้าทำซ้ำไม่ได้ บันทึกไว้และใช้เวลา test แรกเป็นเกณฑ์แทน) →
   หลังแก้ 0 timeout และเวลา test แรกของแต่ละไฟล์ภายใต้โหลด < 2,000ms; (3) จำนวน test ของ 4 ไฟล์เท่าเดิม (`vitest list` ก่อน/หลัง) และผ่านทั้งหมด;
   (4) `vitest.config.mts` ไม่มี `testTimeout`/`hookTimeout` ใหม่ (static: diff ของ PR); timeout ต่อไฟล์ (ถ้ามี) มี comment ตัวเลขที่วัด
@@ -1546,7 +1546,7 @@ unit Vitest ทั้งชุด (CI) + การวัดในเครื่
 ### Tasks (OPS-N5)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| OPS-N5 | ☐ (test-only) วัดสาเหตุ Vitest timeout ใต้โหลดแล้วย้าย import หนักออกจาก `it` (กฎข้อ 36) | `apps/storefront/src/ev-7c-digital-only-checkout.test.ts`, `apps/storefront/src/pay-32-completed-cart.test.tsx`, `apps/storefront/src/fs-37-flash-text-fixes.test.ts`, `apps/storefront/src/pay-16-payment-step-state.test.ts` | ~0 + ~150 test (ย้าย import) | AC-505 | PR เอกสาร r67 | — |
+| OPS-N5 | ☑ (test-only) วัดสาเหตุ Vitest timeout ใต้โหลดแล้วย้าย import หนักออกจาก `it` (กฎข้อ 36) | `apps/storefront/src/ev-7c-digital-only-checkout.test.ts`, `apps/storefront/src/pay-32-completed-cart.test.tsx`, `apps/storefront/src/fs-37-flash-text-fixes.test.ts`, `apps/storefront/src/pay-16-payment-step-state.test.ts` | ~0 + ~150 test (ย้าย import) | AC-505 | PR เอกสาร r67 | — |
 
 ∥ ทุก task r67 (ไม่มีไฟล์ร่วม — PAY-N4 แตะ `pay-n2-promptpay-poll-race.test.tsx` คนละไฟล์) · `pay-16-payment-step-state.test.ts` อยู่ใน closure `refund_email` (`src/*payment*` — กฎข้อ 33)
 → CI รัน pay-19 · evidence `docs/evidence/r67/OPS-N5-tests.txt`
