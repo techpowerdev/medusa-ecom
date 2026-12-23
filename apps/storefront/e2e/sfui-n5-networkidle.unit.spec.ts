@@ -20,6 +20,7 @@ const ALLOWED = [
   "fs-44-flash-campaign-card.spec.ts", // หน้าร้าน/แคมเปญ flash
   "group-buy-admin-detail.spec.ts", // admin — ไม่ใช่ storefront
   "group-buy-join.spec.ts", // หน้ากลุ่ม (ไม่ใช่ `account/orders/:id/pay`)
+  "kyc-6b-affiliate-register.spec.ts", // /th + affiliate login (ไม่มี Stripe) — ต้องรอ script ทุกตัวโหลดครบก่อนตรวจ (feature/xendit-payout)
   "sfui-16-select.spec.ts", // /cart
   "thai-ui-shell.spec.ts", // หน้าร้าน (shell)
   "ui-preset-font.spec.ts", // หน้าร้าน (font)
