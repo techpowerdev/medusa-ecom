@@ -54,7 +54,13 @@ test("AC-78: /th/account กล่องมีคำถาม? ชิดซ้�
   expect(Math.abs(help.y + help.height - (link.y + link.height)), "1280: ขอบล่างตรงกัน (items-end)").toBeLessThanOrEqual(1)
 })
 
+// SFUI-N6 (spec 09 กฎ 120 สาเหตุ (ข)): URL เปลี่ยนเมื่อ payload RSC ของ /th/search?q= มาครบ — หน้านั้นรอ backend ต่อกัน 4 ครั้ง
+// (region → POST /store/search → GET /store/products → GET /store/flash-sales/active) ซึ่งช้าได้หลายวินาทีเมื่อเครื่องรับโหลด
+// (CI: ไม่เปลี่ยนภายใน 5 วิ แล้ว retry ผ่าน; ในเครื่อง 6 worker พร้อมกัน วัด Enter → URL ได้สูงสุด 16.3 วิ — docs/evidence/r67/SFUI-N6-tests.txt)
+const SEARCH_NAV_TIMEOUT = 25_000
+
 test("AC-79: Enter ใน search drawer → /th/search?q= และ drawer ปิด; คำว่าง → ไม่ไปไหน", async ({ page, evidence }) => {
+  test.setTimeout(60_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(`/${CC}/store`)
   await page.getByTestId("nav-search-button").click()
@@ -68,8 +74,11 @@ test("AC-79: Enter ใน search drawer → /th/search?q= และ drawer ป�
   expect(page.url(), "คำว่าง → URL ไม่เปลี่ยน").toBe(before)
 
   await input.fill("เสื้อ")
+  const submitted = Date.now()
   await input.press("Enter")
-  await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${encodeURIComponent("เสื้อ")}$`))
+  await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${encodeURIComponent("เสื้อ")}$`), { timeout: SEARCH_NAV_TIMEOUT })
+  // บันทึกเวลาจริงบน runner ลง log ของ CI เพื่อปรับ SEARCH_NAV_TIMEOUT ตามค่าที่วัดได้
+  console.log(`SFUI-N6 AC-79 Enter → /${CC}/search?q=: ${Date.now() - submitted}ms`)
   await expect(page.getByTestId("search-page-title")).toContainText("เสื้อ")
   await expect(page.getByTestId("search-drawer")).toHaveCount(0)
   await evidence("02-search-enter")

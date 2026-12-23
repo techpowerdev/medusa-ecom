@@ -183,7 +183,7 @@ Depends ทุกตัว = PR เอกสาร r67 · branch `feat/<TASK>-<s
 |---|---|---|---|---|---|---|
 | SFUI-N4 | 09 | `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + `busy`) + ปุ่มลบสองจุด + static/e2e | `components/button.tsx`, `delete-button`, `edit-address-modal` | AC-499–500 | ✓ | ☐ |
 | SFUI-N5 | 09 | (test-only) `sfui-mobile-390` เลิก `networkidle` (Stripe.js) + guard allow-list | `e2e/sfui-mobile-390.spec.ts` | AC-501 | — | ☑ |
-| SFUI-N6 | 09 | (test-only) หาสาเหตุ flaky AC-79 search drawer จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ | `e2e/sfui-25a-manual-findings.spec.ts` | AC-502 | — | ☐ |
+| SFUI-N6 | 09 | (test-only) หาสาเหตุ flaky AC-79 search drawer จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ | `e2e/sfui-25a-manual-findings.spec.ts` | AC-502 | — | ☑ |
 | SFUI-N7 | 09 | guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 | `e2e/sfui-n2-dead-code.unit.spec.ts`, `support/sfui-source.ts` | AC-503 | — | ☑ |
 | OPS-N5 | 07 | (test-only) วัดสาเหตุ Vitest timeout ใต้โหลด → ย้าย import หนักออกจาก `it` (4 ไฟล์) | `src/{ev-7c,pay-32,fs-37,pay-16-payment-step-state}*.test.*` | AC-505 | — | ☑ |
 | PAY-N4 | 06 | (test-only) กฎ 40a ของสถานะรอ order จาก `expire()` ที่ PI ชำระแล้ว + mutant | `src/pay-n2-promptpay-poll-race.test.tsx` | AC-506 | — | ☑ |
