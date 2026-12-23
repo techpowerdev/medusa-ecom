@@ -1,0 +1,174 @@
+OPS-N5 (spec 07 กฎข้อ 36, AC-505) — Vitest timeout 5000ms ตอนเครื่องมีโหลด: วัดก่อนแก้ แล้วย้าย import หนักออกจาก `it`
+base: origin/develop f22a97bb · เครื่อง 8 core (macOS) · Node 22.23.4 · vitest 5.0.5 · วันที่ 2026-12-23
+
+== วิธีวัด (คำสั่ง) ==
+- เวลา import ใน `it`: สคริปต์ชั่วคราว (ไม่ commit) ห่อทุก `const ... = await import(...)` / `X = (await import(...))` ด้วย
+  `performance.now()` แล้วเขียน {ไฟล์, บรรทัด, ms} ลงไฟล์ตาม env `OPS_N5_LOG` (ไม่ตั้ง env = ไม่เขียน → ชุด bg ไม่ปน)
+- เวลา collect ต่อไฟล์ (รวม static import หลังแก้): reporter ชั่วคราว `onTestModuleEnd → testModule.diagnostic().collectDuration`
+- เวลา test: `--reporter=json` (duration ต่อ test)
+- รันเดี่ยว (solo): `cd apps/storefront && ./node_modules/.bin/vitest run src/<ไฟล์> --reporter=json --reporter=<collect-reporter> --outputFile=...` ทีละไฟล์
+- มีโหลด (load1–5): `(pnpm --filter storefront test:unit &)` ทั้งชุด 234 ไฟล์ → รอ 8 วิ → `vitest run <4 ไฟล์> --reporter=json ...`
+  ระหว่างชุด bg ยังรัน → รอ bg จบ → รอบถัดไป (5 รอบ); บันทึก `uptime` ตอนเริ่ม 4 ไฟล์
+- จำนวน/ชื่อ test: `vitest list <ไฟล์>` ก่อน/หลัง (diff เท่ากัน 96 บรรทัด — it.each ยุบเป็นบรรทัดเดียว) + ชื่อเต็มจาก JSON (132 = 132, ลำดับและชื่อเหมือนกัน)
+
+คอลัมน์: tests = จำนวน test · timeout = test ที่ล้มด้วย "Test timed out in 5000ms" · first = test แรกของไฟล์ ·
+max = test ที่นานที่สุด (= test แรกที่ import ก่อนแก้) · importInIt(max/n) = เวลา `await import` ใน `it`/helper สูงสุด / จำนวนครั้ง ·
+collect = เวลา collect ของไฟล์ (static import อยู่ตรงนี้ — ไม่ผูก timeout ของ test)
+
+== สรุป ==
+ก่อนแก้ (before = ชุดแรก เครื่องมี agent อื่นรันด้วย, before2 = ชุดเทียบภาวะเดียวกับ after2):
+- สมมติฐานของ spec ถูก: test ที่ช้าคือ test แรกที่ `await import` และเวลาเกือบทั้งหมดคือ import
+  (ev-7c 0.6–3.5 วิ `@lib/data/cart`; pay-16 1.1–4.0 วิ `Payment`; pay-32 1.3–4.6 วิ หน้า /cart หลัง `vi.resetModules`;
+   fs-37 1.1–3.7 วิ `ProductActions` + render แรก ~0.6–1.9 วิ)
+- ทำซ้ำ timeout ได้: before load3 `fs-37 > cap ครบ + สต็อกหมด ...` timed out 5000ms (import 3,722ms + render) และในชุด bg ของ before
+  bg-5 ไฟล์ fs-37 ก็ timeout (นอกจากนี้ชุด bg มี timeout ไฟล์อื่นอีก — ดูหัวข้อ "นอกขอบเขต")
+หลังแก้:
+- after2 (ภาวะเดียวกับ before2 — bg ทั้งชุด 25–28 วิ, load avg 9–29): 0 timeout ใน 5 รอบ; test ที่นานสุดภายใต้โหลด
+  ev-7c ≤ 127ms, fs-37 ≤ 373ms, pay-16 ≤ 156ms, pay-32 ≤ 16ms (ทุกไฟล์ < 2,000ms ตาม AC-505 (2))
+  ก่อนแก้ภาวะเดียวกัน (before2) สูงสุด ev-7c 1,748 / fs-37 4,479 / pay-16 3,784 / pay-32 4,650ms
+- import ย้ายไปช่วง collect (static) หรือ `beforeAll` (pay-32 หน้า page/layout — ไม่ใช่ใน `it`) — pay-32 importInIt ที่เหลือ 3 ครั้ง
+  คือใน `beforeAll` (≤ 836ms ภายใต้โหลด, hookTimeout เดิม 10 วิ)
+- after (รอบแรกหลังแก้ ก่อนย้าย pay-32 ไป beforeAll; เครื่องมีโหลดจาก agent อื่นหนักมาก load avg 30–64, bg ทั้งชุด 73–239 วิ
+  และชุด bg ล้ม 1–49 test ในไฟล์อื่น): 4 ไฟล์ 0 timeout ทั้ง 5 รอบ และไม่ล้มใน bg ทุกรอบ; pay-32 ยังมี import ใน `it` 1.1–2.9 วิ
+  → แก้เพิ่มด้วย `beforeAll` (after2); fs-37 test ที่เหลือ 0.8–3.1 วิ ในภาวะนี้คือเวลา render (`act`) ของ ProductActions
+  ไม่ใช่ import (วัดแยก: render แรก 222–599ms รันเดี่ยว, render ถัดไป 7–313ms) — ต่างจากสมมติฐาน → ไม่แก้ในงานนี้ (รายงาน)
+- `vitest.config.mts` ไม่แก้ (ไม่มี testTimeout/hookTimeout ใหม่) และไม่มี timeout ต่อไฟล์/describe
+
+== ชุดเต็มหลังแก้ (เครื่องเดียว ไม่มีโหลดเสริม) ==
+ Test Files  234 passed (234)
+      Tests  3285 passed (3285)
+   Duration  48.76s (tests 44%, environment 38%, import 15%, transform 1%, worker 1%)
+
+lint: `pnpm lint` exit 0 (storefront 0 errors, 25 warnings เดิมนอกไฟล์ที่แตะ; eslint 4 ไฟล์ที่แตะ = clean) · typecheck: `pnpm typecheck` exit 0
+
+== ข้อมูลดิบ (สรุปจาก JSON ต่อรอบ; loadN = load average 1/5/15 นาทีตอนเริ่ม 4 ไฟล์; bg-N = ผลชุดเต็มที่รันคู่กัน) ==
+== before
+solo     ev-7c   tests= 95 fail=0 timeout=0 file=  718ms first=    1ms max=  700ms importInIt(max/n)=693/10 collect=-
+solo     fs-37   tests= 11 fail=0 timeout=0 file= 2490ms first=    1ms max= 1683ms importInIt(max/n)=1136/7 collect=-
+solo     pay-16  tests=  8 fail=0 timeout=0 file= 1249ms first= 1170ms max= 1170ms importInIt(max/n)=1086/13 collect=-
+solo     pay-32  tests= 18 fail=0 timeout=0 file= 2053ms first=  206ms max= 1662ms importInIt(max/n)=1643/10 collect=-
+load1    ev-7c   tests= 95 fail=0 timeout=0 file= 2058ms first=    2ms max= 2029ms importInIt(max/n)=2022/10 collect=-
+load1    fs-37   tests= 11 fail=0 timeout=0 file= 4695ms first=    1ms max= 3649ms importInIt(max/n)=2193/7 collect=-
+load1    pay-16  tests=  8 fail=0 timeout=0 file= 3452ms first= 2521ms max= 2521ms importInIt(max/n)=2276/13 collect=-
+load1    pay-32  tests= 18 fail=0 timeout=0 file= 4990ms first= 1053ms max= 3355ms importInIt(max/n)=3343/10 collect=-
+load2    ev-7c   tests= 95 fail=0 timeout=0 file= 3534ms first=    1ms max= 3487ms importInIt(max/n)=3479/10 collect=-
+load2    fs-37   tests= 11 fail=0 timeout=0 file= 4597ms first=    2ms max= 3418ms importInIt(max/n)=1841/7 collect=-
+load2    pay-16  tests=  8 fail=0 timeout=0 file= 3152ms first= 2666ms max= 2666ms importInIt(max/n)=2041/13 collect=-
+load2    pay-32  tests= 18 fail=0 timeout=0 file= 4582ms first= 1111ms max= 2545ms importInIt(max/n)=2525/10 collect=-
+load3    ev-7c   tests= 95 fail=0 timeout=0 file= 2688ms first=    3ms max= 2640ms importInIt(max/n)=2634/10 collect=-
+load3    fs-37   tests= 11 fail=1 timeout=1 file= 6941ms first=    2ms max= 5661ms importInIt(max/n)=3722/7 collect=-
+load3    pay-16  tests=  8 fail=0 timeout=0 file= 5070ms first= 4093ms max= 4093ms importInIt(max/n)=3998/13 collect=-
+load3    pay-32  tests= 18 fail=0 timeout=0 file= 7216ms first=  876ms max= 4641ms importInIt(max/n)=4569/10 collect=-
+load4    ev-7c   tests= 95 fail=0 timeout=0 file=  658ms first=    2ms max=  599ms importInIt(max/n)=595/10 collect=-
+load4    fs-37   tests= 11 fail=0 timeout=0 file= 3615ms first=    2ms max= 2336ms importInIt(max/n)=1164/7 collect=-
+load4    pay-16  tests=  8 fail=0 timeout=0 file= 1671ms first= 1414ms max= 1414ms importInIt(max/n)=1226/13 collect=-
+load4    pay-32  tests= 18 fail=0 timeout=0 file= 1876ms first=   96ms max= 1302ms importInIt(max/n)=1295/10 collect=-
+load5    ev-7c   tests= 95 fail=0 timeout=0 file=  583ms first=    1ms max=  568ms importInIt(max/n)=566/10 collect=-
+load5    fs-37   tests= 11 fail=0 timeout=0 file= 3079ms first=    1ms max= 2473ms importInIt(max/n)=1494/7 collect=-
+load5    pay-16  tests=  8 fail=0 timeout=0 file= 1852ms first= 1439ms max= 1439ms importInIt(max/n)=1213/13 collect=-
+load5    pay-32  tests= 18 fail=0 timeout=0 file= 2088ms first=  213ms max= 1699ms importInIt(max/n)=1687/10 collect=-
+bg-1 Tests 3285 passed (3285) | 123.86s
+bg-2 Tests 3285 passed (3285) | 117.48s
+bg-3 Tests 1 failed | 3284 passed (3285) | 170.83s
+bg-4 Tests 7 failed | 3278 passed (3285) | 177.41s
+bg-5 Tests 5 failed | 3280 passed (3285) | 136.95s
+== before2
+solo     ev-7c   tests= 95 fail=0 timeout=0 file=  170ms first=    1ms max=  160ms importInIt(max/n)=158/10 collect=20
+solo     fs-37   tests= 11 fail=0 timeout=0 file=  332ms first=    1ms max=  278ms importInIt(max/n)=175/7 collect=62
+solo     pay-16  tests=  8 fail=0 timeout=0 file=  211ms first=  184ms max=  184ms importInIt(max/n)=158/13 collect=39
+solo     pay-32  tests= 18 fail=0 timeout=0 file=  335ms first=   46ms max=  251ms importInIt(max/n)=245/10 collect=79
+load1    ev-7c   tests= 95 fail=0 timeout=0 file=  478ms first=    1ms max=  466ms importInIt(max/n)=463/10 collect=43
+load1    fs-37   tests= 11 fail=0 timeout=0 file= 1001ms first=    1ms max=  804ms importInIt(max/n)=560/7 collect=213
+load1    pay-16  tests=  8 fail=0 timeout=0 file=  846ms first=  742ms max=  742ms importInIt(max/n)=682/13 collect=83
+load1    pay-32  tests= 18 fail=0 timeout=0 file=  948ms first=   87ms max=  704ms importInIt(max/n)=693/10 collect=431
+load2    ev-7c   tests= 95 fail=0 timeout=0 file=  351ms first=    1ms max=  328ms importInIt(max/n)=324/10 collect=168
+load2    fs-37   tests= 11 fail=0 timeout=0 file=  998ms first=    1ms max=  782ms importInIt(max/n)=553/7 collect=166
+load2    pay-16  tests=  8 fail=0 timeout=0 file=  816ms first=  670ms max=  670ms importInIt(max/n)=613/13 collect=87
+load2    pay-32  tests= 18 fail=0 timeout=0 file= 1049ms first=  193ms max=  655ms importInIt(max/n)=649/10 collect=352
+load3    ev-7c   tests= 95 fail=0 timeout=0 file=  884ms first=    2ms max=  858ms importInIt(max/n)=855/10 collect=111
+load3    fs-37   tests= 11 fail=0 timeout=0 file= 2360ms first=    2ms max= 1953ms importInIt(max/n)=1296/7 collect=422
+load3    pay-16  tests=  8 fail=0 timeout=0 file= 1481ms first= 1256ms max= 1256ms importInIt(max/n)=1092/13 collect=333
+load3    pay-32  tests= 18 fail=0 timeout=0 file= 2485ms first=  209ms max= 1878ms importInIt(max/n)=1867/10 collect=359
+load4    ev-7c   tests= 95 fail=0 timeout=0 file=  421ms first=    2ms max=  401ms importInIt(max/n)=372/10 collect=55
+load4    fs-37   tests= 11 fail=0 timeout=0 file= 1431ms first=    1ms max= 1119ms importInIt(max/n)=725/7 collect=220
+load4    pay-16  tests=  8 fail=0 timeout=0 file= 1012ms first=  886ms max=  886ms importInIt(max/n)=723/13 collect=149
+load4    pay-32  tests= 18 fail=0 timeout=0 file= 1790ms first=  281ms max= 1391ms importInIt(max/n)=1374/10 collect=324
+load5    ev-7c   tests= 95 fail=0 timeout=0 file= 2297ms first=  130ms max= 1748ms importInIt(max/n)=1686/10 collect=75
+load5    fs-37   tests= 11 fail=0 timeout=0 file= 6659ms first=    2ms max= 4479ms importInIt(max/n)=3047/7 collect=907
+load5    pay-16  tests=  8 fail=0 timeout=0 file= 4661ms first= 3784ms max= 3784ms importInIt(max/n)=3312/13 collect=884
+load5    pay-32  tests= 18 fail=0 timeout=0 file= 7731ms first= 1336ms max= 4650ms importInIt(max/n)=4629/10 collect=1763
+load1 24.18 27.40 35.82
+load2 37.17 30.27 36.62
+load3 30.91 29.45 36.06
+load4 29.69 29.45 35.73
+load5 32.42 30.03 35.53
+bg-1 Tests 3285 passed (3285) | 25.94s
+bg-2 Tests 3285 passed (3285) | 31.35s
+bg-3 Tests 3285 passed (3285) | 47.68s
+bg-4 Tests 3285 passed (3285) | 50.60s
+bg-5 Tests 4 failed | 3281 passed (3285) | 125.27s
+== after
+solo     ev-7c   tests= 95 fail=0 timeout=0 file=  225ms first=    2ms max=  121ms importInIt(max/n)=-/0 collect=2475
+solo     fs-37   tests= 11 fail=0 timeout=0 file= 2615ms first=    2ms max= 1313ms importInIt(max/n)=-/0 collect=4508
+solo     pay-16  tests=  8 fail=0 timeout=0 file= 1170ms first=  515ms max=  515ms importInIt(max/n)=-/0 collect=1507
+solo     pay-32  tests= 18 fail=0 timeout=0 file= 3837ms first=   24ms max= 3290ms importInIt(max/n)=3275/6 collect=2059
+load1    ev-7c   tests= 95 fail=0 timeout=0 file=  407ms first=    2ms max=  306ms importInIt(max/n)=-/0 collect=1943
+load1    fs-37   tests= 11 fail=0 timeout=0 file= 1461ms first=    1ms max=  962ms importInIt(max/n)=-/0 collect=1551
+load1    pay-16  tests=  8 fail=0 timeout=0 file=  600ms first=   61ms max=  343ms importInIt(max/n)=-/0 collect=1444
+load1    pay-32  tests= 18 fail=0 timeout=0 file= 1701ms first=    3ms max= 1361ms importInIt(max/n)=1349/6 collect=2463
+load2    ev-7c   tests= 95 fail=0 timeout=0 file=  100ms first=    2ms max=   27ms importInIt(max/n)=-/0 collect=686
+load2    fs-37   tests= 11 fail=0 timeout=0 file= 1866ms first=    2ms max= 1159ms importInIt(max/n)=-/0 collect=2966
+load2    pay-16  tests=  8 fail=0 timeout=0 file= 1145ms first=  447ms max=  447ms importInIt(max/n)=-/0 collect=2124
+load2    pay-32  tests= 18 fail=0 timeout=0 file= 2775ms first=    2ms max= 2473ms importInIt(max/n)=2461/6 collect=842
+load3    ev-7c   tests= 95 fail=0 timeout=0 file=  196ms first=    2ms max=   80ms importInIt(max/n)=-/0 collect=831
+load3    fs-37   tests= 11 fail=0 timeout=0 file= 1480ms first=    2ms max=  810ms importInIt(max/n)=-/0 collect=1719
+load3    pay-16  tests=  8 fail=0 timeout=0 file=  340ms first=   96ms max=   96ms importInIt(max/n)=-/0 collect=1663
+load3    pay-32  tests= 18 fail=0 timeout=0 file= 1645ms first=    3ms max= 1127ms importInIt(max/n)=1085/6 collect=1000
+load4    ev-7c   tests= 95 fail=0 timeout=0 file=   21ms first=    1ms max=    5ms importInIt(max/n)=-/0 collect=4501
+load4    fs-37   tests= 11 fail=0 timeout=0 file= 5242ms first=   12ms max= 3071ms importInIt(max/n)=-/0 collect=9191
+load4    pay-16  tests=  8 fail=0 timeout=0 file= 2196ms first=  395ms max=  441ms importInIt(max/n)=-/0 collect=4913
+load4    pay-32  tests= 18 fail=0 timeout=0 file= 1910ms first=    8ms max= 1603ms importInIt(max/n)=1586/6 collect=4680
+load5    ev-7c   tests= 95 fail=0 timeout=0 file=   37ms first=    2ms max=   20ms importInIt(max/n)=-/0 collect=2550
+load5    fs-37   tests= 11 fail=0 timeout=0 file= 4644ms first=    5ms max= 2949ms importInIt(max/n)=-/0 collect=9122
+load5    pay-16  tests=  8 fail=0 timeout=0 file=  936ms first=   65ms max=  517ms importInIt(max/n)=-/0 collect=2407
+load5    pay-32  tests= 18 fail=0 timeout=0 file= 3826ms first=  118ms max= 2945ms importInIt(max/n)=2935/6 collect=2365
+bg-1 Tests 1 failed | 3284 passed (3285) | 72.78s
+bg-2 Tests 24 failed | 3261 passed (3285) | 164.92s
+bg-3 Tests 5 failed | 3280 passed (3285) | 119.45s
+bg-4 Tests 45 failed | 3236 passed (3281) | 239.05s
+bg-5 Tests 49 failed | 3236 passed (3285) | 141.78s
+== after2
+solo     ev-7c   tests= 95 fail=0 timeout=0 file=   11ms first=    1ms max=    2ms importInIt(max/n)=-/0 collect=187
+solo     fs-37   tests= 11 fail=0 timeout=0 file=  147ms first=    1ms max=   90ms importInIt(max/n)=-/0 collect=242
+solo     pay-16  tests=  8 fail=0 timeout=0 file=   51ms first=   25ms max=   25ms importInIt(max/n)=-/0 collect=191
+solo     pay-32  tests= 18 fail=0 timeout=0 file=  270ms first=    1ms max=    6ms importInIt(max/n)=236/3 collect=102
+load1    ev-7c   tests= 95 fail=0 timeout=0 file=   26ms first=    1ms max=    9ms importInIt(max/n)=-/0 collect=577
+load1    fs-37   tests= 11 fail=0 timeout=0 file=  512ms first=    2ms max=  305ms importInIt(max/n)=-/0 collect=663
+load1    pay-16  tests=  8 fail=0 timeout=0 file=  213ms first=   87ms max=   87ms importInIt(max/n)=-/0 collect=651
+load1    pay-32  tests= 18 fail=0 timeout=0 file=  795ms first=    2ms max=    7ms importInIt(max/n)=565/3 collect=542
+load2    ev-7c   tests= 95 fail=0 timeout=0 file=   26ms first=    2ms max=   15ms importInIt(max/n)=-/0 collect=504
+load2    fs-37   tests= 11 fail=0 timeout=0 file=  489ms first=    2ms max=  294ms importInIt(max/n)=-/0 collect=724
+load2    pay-16  tests=  8 fail=0 timeout=0 file=  163ms first=  100ms max=  100ms importInIt(max/n)=-/0 collect=682
+load2    pay-32  tests= 18 fail=0 timeout=0 file=  779ms first=    3ms max=    7ms importInIt(max/n)=683/3 collect=466
+load3    ev-7c   tests= 95 fail=0 timeout=0 file=   26ms first=    1ms max=    4ms importInIt(max/n)=-/0 collect=484
+load3    fs-37   tests= 11 fail=0 timeout=0 file=  525ms first=    1ms max=  373ms importInIt(max/n)=-/0 collect=783
+load3    pay-16  tests=  8 fail=0 timeout=0 file=  126ms first=   65ms max=   65ms importInIt(max/n)=-/0 collect=648
+load3    pay-32  tests= 18 fail=0 timeout=0 file=  683ms first=    5ms max=    9ms importInIt(max/n)=556/3 collect=535
+load4    ev-7c   tests= 95 fail=0 timeout=0 file=  215ms first=    1ms max=  127ms importInIt(max/n)=-/0 collect=385
+load4    fs-37   tests= 11 fail=0 timeout=0 file=  526ms first=    2ms max=  287ms importInIt(max/n)=-/0 collect=788
+load4    pay-16  tests=  8 fail=0 timeout=0 file=  186ms first=  108ms max=  108ms importInIt(max/n)=-/0 collect=886
+load4    pay-32  tests= 18 fail=0 timeout=0 file= 1159ms first=    2ms max=   12ms importInIt(max/n)=836/3 collect=386
+load5    ev-7c   tests= 95 fail=0 timeout=0 file=   88ms first=    3ms max=   14ms importInIt(max/n)=-/0 collect=531
+load5    fs-37   tests= 11 fail=0 timeout=0 file=  515ms first=    1ms max=  340ms importInIt(max/n)=-/0 collect=709
+load5    pay-16  tests=  8 fail=0 timeout=0 file=  247ms first=  156ms max=  156ms importInIt(max/n)=-/0 collect=689
+load5    pay-32  tests= 18 fail=0 timeout=0 file=  873ms first=    3ms max=   16ms importInIt(max/n)=627/3 collect=532
+load1 9.29 25.84 36.92
+load2 17.70 26.34 36.71
+load3 27.86 28.10 37.05
+load4 27.69 28.02 36.76
+load5 29.50 28.45 36.66
+bg-1 Tests 3285 passed (3285) | 25.97s
+bg-2 Tests 3285 passed (3285) | 24.90s
+bg-3 Tests 3285 passed (3285) | 25.62s
+bg-4 Tests 3285 passed (3285) | 27.61s
+bg-5 Tests 3285 passed (3285) | 25.37s

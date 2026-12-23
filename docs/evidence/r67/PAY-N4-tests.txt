@@ -1,0 +1,47 @@
+# PAY-N4 (spec 06 กฎข้อ 42, AC-506) — test-only
+# base origin/develop f22a97bb · โค้ดแอปไม่เปลี่ยน
+
+## AC-506 (1)–(3) unit Vitest storefront (โค้ดจริง)
+# $ cd apps/storefront && pnpm exec vitest run src/pay-n2-promptpay-poll-race.test.tsx --reporter=verbose
+✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) poll รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder, push ยัง 1 1240ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) AC-496: สถานะรอ order (awaitOrder — completeFallback) รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น refunded: ไม่ stopRefunded 20ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh) 8ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) AC-506: รอ order จาก expire() รอบแรกค้าง → รอบสองได้ unauthorized (push payment_received 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder 556ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) AC-506: รอ order จาก expire() รอบแรกค้าง → รอบสองได้ unauthorized → รอบแรกกลับมาเป็น failed: ยังรอ order ไม่ตั้ง error 199ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) QR แสดง → session หลุด → เลยกำหนดเวลา QR: ไม่ expire()/ไม่สร้าง session ใหม่ 67ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) ควบคุม: session ไม่หลุด → เลยกำหนดเวลา QR แล้ว renew 1 ครั้ง (พฤติกรรมเดิม) 139ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (3) poll รอบแรกค้างข้ามรอบที่ N แล้วกลับมา → ตรวจสต็อกไม่เกิน 1 ครั้งต่อ tick ที่หาร N ลงตัว 21ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+
+## AC-506 mutant ในเครื่อง (ไม่ commit) — ลบ if (sessionLost.current) { clearInterval(timer); return } หลัง await ของ poll (promptpay-payment/index.tsx:474-478 — กฎ 40a)
+# ผล: test ใหม่ (1) ล้มที่ placeOrder ถูกเรียก (finish() จาก "paid" — promptPayPollAction("paid", false) = "complete")
+#      test ใหม่ (2) ล้มที่ promptpay-awaiting-order หาย (กิ่ง "fail" ซ่อนสถานะรอ order + ตั้ง PROMPTPAY_CONFIRM_FAILED)
+#      test เดิมที่พิสูจน์กฎ 40a (AC-486 (1) paid/failed จาก QR, AC-496 refunded) ล้มด้วยเช่นเดิม; ไฟล์แอปคืนค่าแล้ว (git checkout)
+× src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) poll รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder, push ยัง 1 928ms
+ × src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) AC-496: สถานะรอ order (awaitOrder — completeFallback) รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น refunded: ไม่ stopRefunded 17ms
+ × src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh) 213ms
+ × src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) AC-506: รอ order จาก expire() รอบแรกค้าง → รอบสองได้ unauthorized (push payment_received 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder 334ms
+ × src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) AC-506: รอ order จาก expire() รอบแรกค้าง → รอบสองได้ unauthorized → รอบแรกกลับมาเป็น failed: ยังรอ order ไม่ตั้ง error 205ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) QR แสดง → session หลุด → เลยกำหนดเวลา QR: ไม่ expire()/ไม่สร้าง session ใหม่ 77ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) ควบคุม: session ไม่หลุด → เลยกำหนดเวลา QR แล้ว renew 1 ครั้ง (พฤติกรรมเดิม) 322ms
+ ✓ src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (3) poll รอบแรกค้างข้ามรอบที่ N แล้วกลับมา → ตรวจสต็อกไม่เกิน 1 ครั้งต่อ tick ที่หาร N ลงตัว 9ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) poll รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder, push ยัง 1
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) AC-496: สถานะรอ order (awaitOrder — completeFallback) รอบแรกค้าง → รอบสองได้ unauthorized (push 1) → รอบแรกกลับมาเป็น refunded: ไม่ stopRefunded
+AssertionError: expected <p …(2)></p> to be null
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh)
+AssertionError: expected 'ชำระด้วยพร้อมเพย์ไม่สำเร็จ กรุณาลองให…' to be '' // Object.is equality
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (1) AC-506: รอ order จาก expire() รอบแรกค้าง → รอบสองได้ unauthorized (push payment_received 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+ FAIL  src/pay-n2-promptpay-poll-race.test.tsx > AC-486: PromptPayPaymentButton — session หลุดระหว่าง await / tick ก่อน await > (2) AC-506: รอ order จาก expire() รอบแรกค้าง → รอบสองได้ unauthorized → รอบแรกกลับมาเป็น failed: ยังรอ order ไม่ตั้ง error
+AssertionError: expected null not to be null
+ Test Files  1 failed (1)
+      Tests  5 failed | 3 passed (8)
+
+## AC-506 (4) regression unit
+# $ pnpm exec vitest run src/pay-n2-promptpay-poll-race.test.tsx src/pay-27b-promptpay-guards.test.ts src/pay-29-session-expired-ui.test.ts src/pay-38c-promptpay-recheck.test.tsx
+Test Files  4 passed (4)
+      Tests  88 passed (88)
+# ชุดเต็ม storefront (pnpm test:unit): 234 ไฟล์ / 3287 test ผ่าน (รอบหนึ่ง src/gb-7c-home-campaigns.test.ts timeout 5000ms ตอนเครื่องโหลดหนัก — รันเดี่ยวผ่าน 2/2; ไม่เกี่ยวกับ PAY-N4)

@@ -419,6 +419,66 @@ test.describe("AC-487 (b) (SFUI-N1, กฎ 115b): <Spinner> ในปุ่ม a
   })
 })
 
+// SFUI-N4 (spec 09 กฎ 118c, AC-500 (2)): `<Spinner` ใต้ปุ่มใน JSX ต้องอยู่ใต้ wrapper `Button` ของ `@/components/button` ที่มี `busy` หรือ `isLoading`
+// (wrapper เป็นที่เดียวที่ใส่ aria-busy) — spinner ที่เป็นตัวแปร (เช่น `icon` ของ DeleteButton) static นี้มองไม่เห็น ตรวจด้วย unit AC-500 (1)
+const WRAPPER_BUTTON = "src/components/button.tsx"
+
+/** ชื่อท้องถิ่นของ `Button` ที่ import จาก `@/components/button` */
+const wrapperButtonNames = (sf: ts.SourceFile) =>
+  sf.statements
+    .filter(ts.isImportDeclaration)
+    .filter((d) => (d.moduleSpecifier as ts.StringLiteral).text === "@/components/button")
+    .flatMap((d) => {
+      const b = d.importClause?.namedBindings
+      return b && ts.isNamedImports(b) ? b.elements.filter((e) => (e.propertyName ?? e.name).text === "Button").map((e) => e.name.text) : []
+    })
+
+function spinnersInButtonNotBusy(file: string, sf: ts.SourceFile): string[] {
+  const names = spinnerNames(sf)
+  const wrappers = wrapperButtonNames(sf)
+  /** ปุ่มที่ใกล้ที่สุดเหนือ spinner ใน JSX (null = ไม่อยู่ใต้ปุ่ม) */
+  const nearestButton = (node: ts.Node) => {
+    for (let p = node.parent; p; p = p.parent) {
+      if (ts.isJsxElement(p) && BUTTON_TAG.test(p.openingElement.tagName.getText())) return p.openingElement
+    }
+    return null
+  }
+  const busy = (el: ts.JsxOpeningElement) =>
+    wrappers.includes(el.tagName.getText()) &&
+    el.attributes.properties.some((a) => ts.isJsxAttribute(a) && ["busy", "isLoading"].includes(a.name.getText()))
+  return jsxElements(sf)
+    .filter((el) => names.includes(el.tagName.getText()))
+    .filter((el) => {
+      const button = nearestButton(el)
+      return button !== null && !busy(button)
+    })
+    .map((el) => location(file, el))
+}
+
+test.describe("AC-500 (2) (SFUI-N4, กฎ 118c): <Spinner> ในปุ่มอยู่ใต้ wrapper Button ที่มี busy/isLoading", () => {
+  const fixture = (importFrom: string, attrs: string) =>
+    ts.createSourceFile(
+      "fixture.tsx",
+      `import { Spinner } from "@/components/ui/spinner"\nimport { Button } from "${importFrom}"\nexport const A = () => (\n<Button${attrs}>\n{x ? <Spinner aria-label="กำลังโหลด" aria-hidden="true" /> : null}\nลบ\n</Button>\n)\nexport const B = () => <p><Spinner aria-label="กำลังโหลด" />กำลังโหลด</p>`,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX
+    )
+
+  test("self-check: ไม่มี busy ถูกจับ, import จาก ui/button ถูกจับ, มี busy/isLoading ผ่าน, spinner นอกปุ่มไม่ถูกจับ", () => {
+    expect(spinnersInButtonNotBusy("fixture.tsx", fixture("@/components/button", ""))).toEqual(["fixture.tsx:5"])
+    expect(spinnersInButtonNotBusy("fixture.tsx", fixture("@/components/ui/button", " busy={x}"))).toEqual(["fixture.tsx:5"])
+    expect(spinnersInButtonNotBusy("fixture.tsx", fixture("@/components/button", " busy={x}"))).toEqual([])
+    expect(spinnersInButtonNotBusy("fixture.tsx", fixture("@/components/button", " isLoading={x}"))).toEqual([])
+  })
+
+  test("src/**/*.tsx (ไม่ใช่ ui/, test และตัว wrapper)", () => {
+    const offenders: string[] = []
+    for (const file of ownSources().filter((f) => f.endsWith(".tsx") && f !== WRAPPER_BUTTON)) offenders.push(...spinnersInButtonNotBusy(file, parse(file)))
+    expect(offenders, "ใช้ Button ของ @/components/button + busy").toEqual([])
+  })
+})
+
 test.describe("AC-489 (SFUI-N1, กฎ 115d): autoComplete ของที่อยู่", () => {
   test('ไม่มี "locality" (ไม่ใช่ token ของ HTML autocomplete — city ใช้ address-level2) ใน src/**/*.tsx', () => {
     const offenders: string[] = []

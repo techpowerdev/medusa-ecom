@@ -1,0 +1,47 @@
+# SFUI-N4 — ผลทดสอบ (spec 09 กฎ 118, AC-499, AC-500)
+commit ฐาน: origin/develop f22a97bb; macOS, Node 22; e2e บน prod build (backend `medusa start` :9611 + storefront `next start` :8611,
+Postgres DB ของ task, Redis db 3; ไม่มี Stripe key → spec ที่ต้องใช้ Stripe skip ตามเดิม)
+
+## Red — บน commit ฐาน (เพิ่ม test แล้ว ก่อนแก้ src)
+unit Vitest src/components/button.test.tsx + src/sfui-n1-delete-button-label.test.tsx: 6 failed, 20 passed
+  AC-499 isLoading → aria-busy="true" + disabled                       expected null to be 'true'
+  AC-499 busy → aria-busy="true" + disabled + children เดิม             expected null to be 'true'
+  AC-499 aria-busy={false} + isLoading → "true"                          expected 'false' to be 'true'
+  AC-499 aria-busy={false}/"false" ไม่โหลด → ไม่มี attribute             expected true to be false
+  AC-500 (1) มีข้อความ/ไอคอน: ระหว่างลบ aria-busy="true" (2 test)         expected null to be 'true'
+static playwright --project=unit e2e/sfui-26-forms.unit.spec.ts: 1 failed, 23 passed
+  AC-500 (2) src/**/*.tsx → ["src/modules/account/components/address-card/edit-address-modal.tsx:219"]
+  (self-check ของ AC-500 (2) ผ่านตั้งแต่แรก)
+e2e (prod build ของ src บน develop) -g "AC-500": 4 failed
+  core-19c dropdown, core-19c /th/cart 1280px, core-19c /th/cart 375px, sfui-20 address-delete-button
+  ทั้งหมด toHaveAttribute("aria-busy", "true") → Received: "" (ไม่มี attribute)
+
+## Green — หลังแก้ src
+unit Vitest 2 ไฟล์ของ task: Tests 26 passed (26)
+static e2e/sfui-26-forms.unit.spec.ts: 24 passed
+e2e e2e/core-19c-delete-button-error.spec.ts + e2e/sfui-20-address.spec.ts --repeat-each=3 --workers=3: 57 passed
+  (รอบแรกสุดหลังเปิด server ใหม่ AC-500 (3) dropdown ล้ม 1 ครั้งแบบ workers=2 — ทำซ้ำไม่ได้: เดี่ยว 3 รอบ + --repeat-each=3 workers=3
+   12/12 และรอบ 57/57 ข้างบนผ่านทั้งหมด)
+
+## Regression (CLAUDE.md + Test plan spec 09 r67): grep aria-busy|isLoading=|cart-item-remove|product-delete-button|
+## address-delete-button|sign-in-button ใน e2e/ → 43 ไฟล์ spec (169 test) รันบน prod build เดียวกัน
+รอบ 1: 139 passed, 4 skipped, 26 failed — ทั้ง 26 ล้มเพราะ process ของ Playwright ไม่มี NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
+  (Store API ตอบ 400 แทน 401/ok — ตั้งค่าในเครื่องผิด ไม่เกี่ยวกับโค้ด)
+รอบ 2 (--last-failed หลังตั้ง env ครบ): 26 passed
+รวม: 165 passed, 4 skipped (ต้องใช้ Stripe: pay-29-place-order-session-expired AC-230, pay-29-promptpay-session-expired AC-231,
+  sfui-19-button-size AC-57 สองข้อ — รอ CI)
+  รวมข้อใน AC-500 (4): core-77-cart-label-error (AC-176 nav-cart-link ไม่มี aria-busy เมื่ออ่านล้ม), core-72-cart-count-no-flash,
+  flash-sale-fs16, flash-sale-fs19, fs-33-pdp-regular-price ผ่าน
+
+## ชุดเต็มในเครื่อง
+pnpm --filter storefront test:unit: Test Files 234 passed (234) · Tests 3297 passed (3297)
+  (รวม AC-500 (4) unit core-28-promotion-error, fs-19-mobile-actions, core-77-cart-label-error)
+pnpm --filter storefront test:e2e:unit: 403 passed
+pnpm lint: 0 errors (warning เดิม); pnpm typecheck: ผ่าน
+
+## แก้ตาม review #1015 — flaky AC-500 (3) dropdown ตอน cold start
+สาเหตุ (review): `openDropdown` รอ "(2)" ของ nav-cart-link ซึ่งมาจาก SSR — ไม่ยืนยันว่า CartDropdown hydrate แล้ว; hover ก่อน hydrate
+แผงไม่เปิด (onMouseEnter ยังไม่ผูก) และ hover ครั้งเดียว → toHaveCount(2) หมดเวลา
+แก้: helper `openDropdown` ใน e2e/core-19c-delete-button-error.spec.ts ห่อ (เลื่อนเมาส์ออก → hover nav-cart-link → แผงเปิด 1 วิ)
+ด้วย `expect(...).toPass({ timeout: 15_000 })` แล้วจึงรอ cart-item 2 แถว (ไม่แตะ core-n4/line-6c)
+ผล: prod build ใหม่ + server เพิ่งเปิด (cold start) — e2e/core-19c-delete-button-error.spec.ts --repeat-each=10 --workers=3: 110 passed (11 test x 10)

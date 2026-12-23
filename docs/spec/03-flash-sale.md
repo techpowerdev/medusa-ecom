@@ -205,7 +205,7 @@ Link: `flash_sale_config ↔ promotion_campaign`
     review (ไม่ใช่ข้อความอังกฤษของ backend และไม่ใช่ข้อความ fallback ทั่วไป) — อ่าน `code` จาก error ถ้า js-sdk 2.22.1 เก็บไว้ (builder ตรวจ `FetchError`); ถ้าไม่เก็บ map
     ด้วยข้อความคงที่ของ backend พร้อม contract test ที่อ่าน source backend (แบบเดียวกับ spec 01 กฎข้อ 66c)
 21. (FS-16, รอบ 10 — qa FS-13 #129 O-A/O-B/O-C) (a) PDP ของสินค้าที่ยังโหลดข้อมูล flash ไม่เสร็จ: `add-product-button` อยู่ในสถานะรอ (`disabled` + `aria-busy="true"`) จน request
-    flash ตอบ (สำเร็จหรือ error — error แล้วปุ่มกลับมากดได้, ไม่ค้าง) (b) เมื่อ variant ที่เลือกมีราคา flash ราคาบน `product-price` (ด้านบนของ PDP) แสดงราคาเดิมแบบขีดฆ่า
+    flash ตอบ (สำเร็จหรือ error — error แล้วปุ่มกลับมากดได้, ไม่ค้าง) (r67: `aria-busy` ช่วง `flash.loading` ที่ส่งเองคงอยู่ และ OR กับ `aria-busy` ของ wrapper ช่วง `isLoading` — spec 09 กฎ 118e) (b) เมื่อ variant ที่เลือกมีราคา flash ราคาบน `product-price` (ด้านบนของ PDP) แสดงราคาเดิมแบบขีดฆ่า
     (`text-decoration: line-through`) — ไม่แสดงราคาเต็มแบบปกติคู่กับกล่อง flash (c) (รอบ 52: ข้อความ → กฎข้อ 38d) การ์ด PLP/`/store` ของสินค้าที่แคมเปญ `sold_out=true` แสดงป้าย `flash-card-sold-out`
     (ข้อความไทย) และราคาปกติ
 22. (FS-17, รอบ 11 — เงื่อนไขของ review #148, ยืนยันโดย QA #148) cache ของข้อมูลแคตตาล็อกใน storefront: `listCollections`, `getCollectionByHandle`, `listProducts`
