@@ -30,16 +30,21 @@ export default async function SearchPage(props: Props) {
   const { countryCode } = await props.params
   const query = getQuery((await props.searchParams).q)
 
+  // CORE-70 (spec 01 กฎข้อ 128a): ผลมาจาก `POST /store/search` (adapter เดียวกับ drawer และ /store) แล้วดึงรายละเอียดสินค้า
+  // ตาม id ด้วย `GET /store/products` (ราคาของ region + variant id สำหรับราคา flash) เรียงตามลำดับผลค้นหา
+  // SFUI-N9 (spec 09 กฎ 123a): เริ่มค้นก่อนแล้วรอ region พร้อมกัน; `.catch` กัน unhandled rejection เมื่อออกด้วย notFound()
+  // (await ด้านล่างยังได้ error ของการค้นตามเดิม)
+  const search = query
+    ? searchProductIds(query, RESULT_LIMIT)
+    : Promise.resolve({ ids: [] as string[], count: 0 })
+  search.catch(() => {})
+
   const region = await getRegion(countryCode)
   if (!region) {
     notFound()
   }
 
-  // CORE-70 (spec 01 กฎข้อ 128a): ผลมาจาก `POST /store/search` (adapter เดียวกับ drawer และ /store) แล้วดึงรายละเอียดสินค้า
-  // ตาม id ด้วย `GET /store/products` (ราคาของ region + variant id สำหรับราคา flash) เรียงตามลำดับผลค้นหา
-  const { ids, count } = query
-    ? await searchProductIds(query, RESULT_LIMIT)
-    : { ids: [], count: 0 }
+  const { ids, count } = await search
   const { response: listed } = ids.length
     ? await listProducts({
         countryCode,

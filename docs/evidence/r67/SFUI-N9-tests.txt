@@ -1,0 +1,105 @@
+SFUI-N9 (spec 09 กฎ 123, AC-513, AC-514) — ผล test ในเครื่อง (base origin/develop d8266e02; storefront prod build `next start` :8430, backend prod build :9430)
+
+## AC-513 red: vitest src/sfui-n9-search-page-parallel.test.ts บน page.tsx เดิม (ล้มที่ข้อขนาน — searchProductIds ถูกเรียกหลัง region)
+     × getRegion ยังไม่ resolve → searchProductIds ถูกเรียกแล้ว 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected "vi.fn()" to be called with arguments: [ 'shirt', 24 ]
+      Tests  1 failed | 6 passed (7)
+
+## AC-513 green: vitest src/sfui-n9-search-page-parallel.test.ts
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > getRegion ยังไม่ resolve → searchProductIds ถูกเรียกแล้ว 4ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region = null → notFound 2ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region = null + searchProductIds reject → notFound (ไม่ใช่ error ของการค้น) และไม่มี unhandled rejection 3ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region มี + การค้น reject → throw error ของการค้นตามเดิม 1ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ?q= ว่าง → ไม่เรียก searchProductIds/listProducts 5ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ids ว่าง → ไม่เรียก listProducts 1ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ผลเรียงตามลำดับ ids และราคา flash ใช้ region.id 2ms
+      Tests  7 passed (7)
+
+## AC-514 red: e2e/sfui-n9-search-pending.spec.ts บน search-form/drawer เดิม (prod build)
+  1) [chromium] › e2e/sfui-n9-search-pending.spec.ts:57:7 › AC-514 (1) 375: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น › กรอก "shirt" + Enter → ภายใน 500ms ปุ่ม busy/disabled 
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "true"
+    Received: ""
+  2) [chromium] › e2e/sfui-n9-search-pending.spec.ts:93:7 › AC-514 (2) 375: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด › พิมพ์ "shirt" + Enter → ภายใน 500ms spinner ขึ้นและ drawer ยังเปิด 
+    Error: expect(locator).toBeVisible() failed
+    Expected: visible
+    Error: element(s) not found
+    test-results/sfui-n9-search-pending-AC--04445-จนหน้า-search-พร้อม-แล้วปิด-chromium/test-failed-1.png
+  3) [chromium] › e2e/sfui-n9-search-pending.spec.ts:57:7 › AC-514 (1) 1280: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น › กรอก "shirt" + Enter → ภายใน 500ms ปุ่ม busy/disabled 
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Expected: "true"
+    Received: ""
+  4) [chromium] › e2e/sfui-n9-search-pending.spec.ts:93:7 › AC-514 (2) 1280: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด › พิมพ์ "shirt" + Enter → ภายใน 500ms spinner ขึ้นและ drawer ยังเปิด 
+    Error: expect(locator).toBeVisible() failed
+    Expected: visible
+    Error: element(s) not found
+    test-results/sfui-n9-search-pending-AC--db2ce-จนหน้า-search-พร้อม-แล้วปิด-chromium/test-failed-1.png
+  4 failed
+  2 passed (3.4m)
+
+## AC-514 green: e2e/sfui-n9-search-pending.spec.ts --repeat-each=5 (prod build, 375 + 1280, no-JS, static)
+  30 passed (10.4s)
+
+## unit Vitest ทั้งชุด (storefront)
+ Test Files  236 passed (236)
+      Tests  3312 passed (3312)
+
+## static guard (playwright --project=unit ทั้งชุด รวม sfui-26n 109d, sfui-13 26/65d, sfui-26 Spinner aria-label — ไม่แก้ guard)
+  408 passed (9.1s)
+
+## AC-514 (5) regression: ทุก spec ที่อ้าง search-input/search-query-input/search-submit/nav-search-button (prod build)
+  ✓   1 [chromium] › e2e/core-15b-search-drawer-error.spec.ts:12:5 › AC-114: /store/search ตอบ 500 → search drawer แสดง search-drawer-error ไทย ไม่มี pageerror และ console.error 1 บรรทัดต่อ search ที่ล้ม (1.5s)
+  ✓   3 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 320×640: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64 (504ms)
+  ✓   6 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 375×812: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64 (253ms)
+  ✓   7 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 639×812: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64 (437ms)
+  ✓   2 [chromium] › e2e/core-70-unified-search.spec.ts:95:5 › AC-169: คำค้นเดียวกันได้ชุดสินค้าเดียวกันจาก drawer, /th/search?q= และ /th/store?q= (1.8s)
+  ✓   8 [chromium] › e2e/core-50-nav-narrow.spec.ts:137:9 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 1023×800: ไม่ทับกัน ห่าง ≥ 8px บรรทัดเดียว ชื่อร้านครบ header 64 (680ms)
+  ✓   4 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th) (3.2s)
+  ✓   5 [chromium] › e2e/core-75-thai-substring-search.spec.ts:99:5 › AC-174: คำไทยกลางชื่อสินค้าได้ชุดเดียวกันจาก drawer, /th/search?q= และ /th/store?q= (1.4s)
+  ✘  10 [chromium] › e2e/core-50-nav-narrow.spec.ts:171:7 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 1280×800: ชื่อร้านกึ่งกลาง nav-account-link แสดง ตำแหน่ง/ขนาดเท่า develop (542ms)
+  ✓   9 [chromium] › e2e/core-70-unified-search.spec.ts:124:5 › AC-169: พิมพ์คำค้นใน /th/store → URL ใช้ q (1.1s)
+  ✓  12 [chromium] › e2e/core-75-thai-substring-search.spec.ts:127:5 › AC-174: drawer ค้น "ยืด" เจอสินค้า seed t-shirt (563ms)
+  ✓  13 [chromium] › e2e/core-70-unified-search.spec.ts:135:5 › AC-169: drawer ค้น "shirt" ได้สินค้า seed อย่างน้อย 1 ชิ้น และตรงกับ /th/search?q=shirt (721ms)
+  ✓  16 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:69:7 › ช่องค้นหา (กฎ 65) › หน้า /search: search-query-input เป็น ui/input และ search-submit เป็น Button สูง 36px (333ms)
+  ✓  11 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th/store) (2.0s)
+  ✓  17 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:85:9 › ช่องค้นหา (กฎ 65) › ปิด JavaScript › กรอกคำแล้ว submit → /th/search?q=<คำ> (GET form) (444ms)
+  ✓  14 [chromium] › e2e/flash-sale-fs14.spec.ts:165:5 › AC-20: /store (search hit) การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (723ms)
+  ✓  19 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:94:7 › ช่องค้นหา (กฎ 65) › /store: store-search-input อยู่ใน input-group สูง 36px, store-search-clear เป็น InputGroupButton icon-xs ใน addon กดแล้วช่องว่าง (510ms)
+  ✓  20 [chromium] › e2e/flash-sale-fs14.spec.ts:188:5 › AC-20: /search?q=<ชื่อ X> การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (635ms)
+  ✓  22 [chromium] › e2e/flash-sale-fs14.spec.ts:203:5 › AC-20: 375×812 ราคา flash อยู่ในกรอบการ์ดบน /store, /search และ PLP (1.3s)
+  ✓  15 [chromium] › e2e/fs-n2-store-action-error.spec.ts:126:5 › AC-372: /store ค้นใหม่ขณะ action ข้อมูล flash ล้ม → ไม่มี pageerror, การ์ด X แสดงราคาปกติ (2.1s)
+  ✓  21 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:121:7 › แบ่งหน้า (กฎ 66) › /store: product-pagination เป็น pagination ของ shadcn, กดหน้า 2 → ผลชุดใหม่และ URL มีหน้า 2 (3.3s)
+  ✓  18 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th/products/t-shirt) (7.0s)
+  ✓  26 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:149:7 › AC-62 (root cause): หลัง event medusa:cart-updated ตัวนับอ่าน cart ล่าสุดจาก backend ไม่ใช่ data cache ของ Next (/th) (1.1s)
+  ✓  24 [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 1280: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36 (7.2s)
+  ✓  27 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:149:7 › AC-62 (root cause): หลัง event medusa:cart-updated ตัวนับอ่าน cart ล่าสุดจาก backend ไม่ใช่ data cache ของ Next (/th/products/t-shirt) (3.3s)
+  ✓  25 [chromium] › e2e/sfui-19c-search-pagination.spec.ts:194:7 › แบ่งหน้า (กฎ 66) › /account/orders: orders-pagination เป็น pagination ของ shadcn, กดหน้า 2 → ?page=2 (9.7s)
+  ✓  30 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:33:5 › AC-78: /th/account กล่องมีคำถาม? ชิดซ้ายแนวเนื้อหาที่ 390/375; 1280 คงแถวเดิม (596ms)
+  ✓  31 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:62:5 › AC-79: Enter ใน search drawer → /th/search?q= และ drawer ปิด; คำว่าง → ไม่ไปไหน (769ms)
+  ✓  29 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:189:7 › AC-62 (UI flow, D-1): เพิ่ม S+M บน PDP แล้วลบ line หนึ่งใน dropdown โดยไม่ navigate → 1 (5.0s)
+  ✓  32 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:87:5 › AC-80: /th/g/<token> ของแคมเปญ max_units_per_person=2 → ตัวเลือกจำนวน 2 ตัว และเพิ่มครบ 2 ชิ้นแล้วปุ่มเพิ่ม disabled (2.1s)
+  ✓  34 [chromium] › e2e/sfui-25a-manual-findings.spec.ts:115:5 › AC-81: portal affiliate ที่ 390/375 ปุ่มออกจากระบบตรงขอบชื่อ และเมนู 5 รายการบรรทัดเดียว; 1280 หัวแถวเดียว (845ms)
+  ✓  28 [chromium] › e2e/sfui-21-forms.spec.ts:54:7 › AC-66 (2) 390: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36 (9.0s)
+  ✓  36 [chromium] › e2e/sfui-5b-catalog.spec.ts:17:5 › AC-15: หน้าแรก, store, PDP และหน้าค้นหาคงขนาดตัวอักษร/ระยะบรรทัดเดิมหลังย้ายไป shadcn (2.6s)
+  ✓  35 [chromium] › e2e/sfui-3b-sheet.spec.ts:49:5 › AC-10: side menu และ search drawer เป็น Sheet ที่มีชื่อไทย, Tab วนใน sheet, Escape ปิดแล้ว focus กลับปุ่มที่เปิด (5.8s)
+  ✓  37 [chromium] › e2e/thai-ui-pages.spec.ts:13:5 › AC-48: หน้า store และ PDP เป็นภาษาไทย (2.5s)
+  ✓  39 [chromium] › e2e/thai-ui-pages.spec.ts:37:5 › AC-48: หน้า /search เป็นภาษาไทย (328ms)
+  ✓  40 [chromium] › e2e/thai-ui-pages.spec.ts:53:5 › AC-48: หน้า category และ collection เป็นภาษาไทย (421ms)
+  ✓  33 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:189:7 › AC-62 (UI flow, D-1): เพิ่ม S บน PDP แล้วลบ line หนึ่งใน dropdown โดยไม่ navigate → 0 (9.5s)
+  ✓  41 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:214:7 › viewport 375×812 › AC-63: search drawer + ข้อความ 200 ตัวอักษรไม่มีช่องว่าง ไม่ล้นจอ/ไม่ล้น drawer (776ms)
+  ✓  38 [chromium] › e2e/sfui-3b-sheet.spec.ts:138:7 › viewport 390×844 › AC-10: mobile-actions-modal เป็น Sheet ชื่อไทย, Escape ปิดแล้ว focus กลับ mobile-actions-button; แถบ mobile-actions ยัง opacity 1 (5.2s)
+  ✓  42 [chromium] › e2e/sfui-3b-sheet.spec.ts:210:5 › AC-10 + AC-64: side menu ของร้านที่มีประเทศเดียวไม่มีตัวเลือกประเทศ/ลูกศร และ Escape ปิด Sheet คืน focus (1.1s)
+  ✓  23 [chromium] › e2e/flash-sale-fs14.spec.ts:260:5 › AC-20: rail หน้าแรก การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (1.0m)
+  ✓  43 [chromium] › e2e/flash-sale-fs14.spec.ts:294:5 › AC-25: /store ค้นใหม่ → ข้อมูล flash ยิงด้วย variant ของผลค้นล่าสุดเท่านั้น 1 ครั้ง (4.6s)
+  1 failed
+  42 passed (1.2m)
+
+หมายเหตุ core-50 AC-145 1280 (nav-menu-button width ต่าง baseline 1.27px): ล้มเหมือนกันบน build ของ source develop d8266e02 ในเครื่องนี้
+(font metric ของ macOS ต่างจาก runner — baseline วัดบน CI) ไม่เกี่ยวกับ task นี้ (ไม่ได้แตะ nav-menu-button):
+    Received:    1.265625
+    test-results/core-50-nav-narrow-AC-145--5c6d7-ดง-ตำแหน่ง-ขนาดเท่า-develop-chromium/test-failed-1.png
+  1 failed
+  4 passed (2.9s)
+
+lint + typecheck: `pnpm lint && pnpm typecheck` ผ่าน (exit 0)

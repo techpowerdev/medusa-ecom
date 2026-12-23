@@ -196,7 +196,7 @@ Depends ทุกตัว = PR เอกสาร r67 · branch `feat/<TASK>-<s
 | CORE-N11 | 01 | ✕ ปิดไม่มีโค้ด — ฟอร์ม login ไม่แวบ (ทำซ้ำไม่ได้ 4/4); ลิงก์คง `AccountLink` (กฎ 191) | — | ~~AC-510~~ | — | ✕ |
 | CORE-N12 | 01 | ค่าที่พิมพ์ก่อน hydrate ไม่หาย — `useActionForm` คืนค่าจาก DOM ทุกฟอร์ม (กฎ 192; Q-R67-3 = ก) + comment `signInAgain` | `lib/hooks/use-action-form.ts`, `e2e/core-n12-*`, `e2e/core-n4-*.spec.ts` | AC-511–512 | ✓ | ☐ (push หลัง CORE-N10) |
 | SFUI-N8 | 09 | focus ring ลิงก์ข้อความทั้งเว็บ — ไม่ทำ (Q-R67-2 = ก คงเดิม) | — | ~~AC-504~~ | — | ✕ |
-| SFUI-N9 | 09 | /search: ขนาน `getRegion` ∥ ค้น + feedback หลัง Enter: `useTransition` ที่ฟอร์ม /search + drawer (กฎ 123; Q-R67-4 = ก) | `search/page.tsx`, `search-form`, `layout/components/search` | AC-513–514 | ✓ | ☐ (push หลัง SFUI-N4, N6) |
+| SFUI-N9 | 09 | /search: ขนาน `getRegion` ∥ ค้น + feedback หลัง Enter: `useTransition` ที่ฟอร์ม /search + drawer (กฎ 123; Q-R67-4 = ก) | `search/page.tsx`, `search-form`, `layout/components/search` | AC-513–514 | ✓ | ☑ |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r67 → SFUI-N7 (static ใน `lint-typecheck`) → SFUI-N5 → OPS-N5 → PAY-N4 → CORE-N9 →
   SFUI-N6 (แก้ flaky ก่อน train ตัวที่มี e2e กว้าง) → CORE-N10 → SFUI-N4 (e2e regression กว้างสุด — ปุ่มทั้งเว็บ) → PR เอกสารนี้ (CORE-N11 ✕ + CORE-N12 + SFUI-N9) →
