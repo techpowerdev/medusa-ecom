@@ -3,7 +3,7 @@
 import { Search as SearchIcon } from "lucide-react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, useTransition } from "react"
 import type { SearchClient } from "instantsearch.js"
 import {
   Configure,
@@ -13,6 +13,7 @@ import {
   useSearchBox,
 } from "react-instantsearch"
 
+import { Spinner } from "@/components/ui/spinner"
 import useSearchSettled from "@lib/hooks/use-search-settled"
 import useToggleState from "@lib/hooks/use-toggle-state"
 import { PRODUCT_INDEX_NAME, searchClient } from "@lib/search-client"
@@ -43,8 +44,18 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
   const { isSettled } = useSearchSettled()
 
   const [inputValue, setInputValue] = useState(query)
+  // SFUI-N9 (spec 09 กฎ 123b2): push ใน transition → isNavigating จนหน้า /search ใหม่ commit แล้วจึงปิด drawer
+  const [isNavigating, startNavigation] = useTransition()
+  const submitted = useRef(false)
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  useEffect(() => {
+    if (submitted.current && !isNavigating) {
+      submitted.current = false
+      onNavigate()
+    }
+  }, [isNavigating, onNavigate])
 
   useEffect(() => {
     if (error) {
@@ -58,20 +69,29 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
 
   return (
     <>
-      {/* SFUI-25a (spec 09 กฎ 89): Enter → หน้าค้นหาเต็ม /<cc>/search?q= แล้วปิด drawer; คำว่าง → ไม่ไปไหน (action = ทางเดิมเมื่อไม่มี JS) */}
+      {/* SFUI-25a (spec 09 กฎ 89): Enter → หน้าค้นหาเต็ม /<cc>/search?q= แล้วปิด drawer; คำว่าง → ไม่ไปไหน (action = ทางเดิมเมื่อไม่มี JS)
+          SFUI-N9 (กฎ 123b2): ระหว่างรอหน้าใหม่ drawer ยังเปิดพร้อม spinner แทนไอคอน; Enter ซ้ำระหว่างนั้นไม่ push ซ้ำ */}
       <form
         role="search"
         action={`/${countryCode}/search`}
         onSubmit={(event) => {
           event.preventDefault()
           const q = inputValue.trim()
-          if (!q) return
-          router.push(`/${countryCode}/search?q=${encodeURIComponent(q)}`)
-          onNavigate()
+          if (!q || submitted.current) return
+          submitted.current = true
+          startNavigation(() => router.push(`/${countryCode}/search?q=${encodeURIComponent(q)}`))
         }}
         className="flex items-center gap-x-3 border-b px-4"
       >
-        <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+        {isNavigating ? (
+          <Spinner
+            aria-label="กำลังโหลด"
+            className="shrink-0 text-muted-foreground motion-reduce:animate-none"
+            data-testid="search-drawer-pending"
+          />
+        ) : (
+          <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+        )}
         <input
           type="search"
           name="q"
