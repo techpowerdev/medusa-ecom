@@ -4261,7 +4261,9 @@ none
      `expectHydrated(locator, { afterFrame? })` (poll จน `hasReactFiber` = true ภายใน 30 วิ; `afterFrame` = รออีก 1 `requestAnimationFrame` แบบ core-n12) — ชื่อ builder ปรับได้;
      (b) ทั้ง 4 ไฟล์ใช้ helper นี้แทนสำเนาของตัวเอง — core-n12 ใช้ `hasReactFiber` กับ self-check "ยังไม่ hydrate" และ `expectHydrated(…, { afterFrame: true })`;
      line-6c ใช้ `expectHydrated` กับ element `[data-testid]` ตัวแรก แทน `waitForFunction` (ท่อนวนรอ script idle คงในไฟล์ตัวเอง); พฤติกรรม/assert อื่นของ test เดิม;
-     (c) ไม่มีไฟล์ใน `e2e/**/*.ts` นอก `support/hydration.ts` ที่มีคำว่า `__reactFiber` (กฎข้อ 120 spec 09 ที่ห้ามแตะ core-n4/line-6c สิ้นผลแล้ว — เป็นงานของข้อนี้);
+     (c) ไม่มีไฟล์ใน `e2e/**/*.ts` นอก `support/hydration.ts` ที่มีคำว่า `__reactFiber` — **รวมไฟล์ guard เอง** (ไม่มีข้อยกเว้นให้ guard): guard ประกอบคำจากชิ้นส่วน
+         (เช่น `const FIBER = "__react" + "Fiber"`) ทั้งใน pattern ที่ค้นและใน fixture ของ self-check จึงไม่มีคำเต็มอยู่ใน source ของตัวเอง
+         (กฎข้อ 120 spec 09 ที่ห้ามแตะ core-n4/line-6c สิ้นผลแล้ว — เป็นงานของข้อนี้);
      (d) `support/hydration.ts` ไม่ถูก import จากไฟล์ใน closure `refund_email` (ไม่งั้นต้องเพิ่ม pattern ใน `tools/ci/classify-changes.sh` + เคสใน `classify-changes.test.sh` ตามกฎ 33e spec 07)
 
 ### Acceptance criteria (r68 — spec 01)
@@ -4271,8 +4273,9 @@ none
   — **ล้มบน develop** (ไม่มี export / ค่าเริ่มไม่ผ่าน schema); (2) `e2e/sfui-18-thai-address.spec.ts` AC-51 ส่ง option legacy และผ่านโดย assert เดิม;
   (3) regression: grep ใน `e2e/` หา `shipping-address-summary`, `billing-address-summary`, `Sukhumvit`, `Bangkok`, `address-2-input`, `state-input`, `phone-input` ในไฟล์ที่เรียก `cartReadyForPayment`
   แล้วรันทุกไฟล์ที่พบ (prod build; ไฟล์ที่ต้องใช้ Stripe รันในเครื่องถ้ามี key ตาม CLAUDE.md ไม่งั้นระบุว่ารอ CI) — ผลใน `docs/evidence/r68/CORE-N13-tests.txt`
-- AC-544 (CORE-N14, กฎข้อ 194) (1) static ใหม่ `e2e/core-n14-hydration-helper.unit.spec.ts`: ไฟล์ `e2e/**/*.ts` ที่มี `__reactFiber` = `["support/hydration.ts"]` เท่านั้น (**ล้มบน develop** — 4 ไฟล์) +
-  self-check (fixture string ที่มีคำนี้ถูกจับ); `core-n4`, `core-n12`, `sfui-n9`, `line-6c` import จาก `./support/hydration`; (2) e2e ทั้ง 4 ไฟล์ผ่าน (prod build; `line-6c` และ `core-n12`
+- AC-544 (CORE-N14, กฎข้อ 194) (1) static ใหม่ `e2e/core-n14-hydration-helper.unit.spec.ts`: ไฟล์ `e2e/**/*.ts` ที่มีคำ `"__react" + "Fiber"` = `["support/hydration.ts"]` เท่านั้น
+  — ไม่ยกเว้นไฟล์ guard (กฎ 194c: guard ประกอบคำจากชิ้นส่วนทั้งใน pattern และ fixture) (**ล้มบน develop** — 4 ไฟล์) + self-check (fixture string ที่ประกอบคำเต็มตอน runtime ถูกจับ;
+  fixture ที่ไม่มีคำนี้ไม่ถูกจับ) + ตรวจว่า source ของไฟล์ guard เองไม่มีคำเต็ม; `core-n4`, `core-n12`, `sfui-n9`, `line-6c` import จาก `./support/hydration`; (2) e2e ทั้ง 4 ไฟล์ผ่าน (prod build; `line-6c` และ `core-n12`
   ด้วย `--repeat-each=5` — line-6c เคย flaky (LINE-N2)) — ผลใน `docs/evidence/r68/CORE-N14-tests.txt`; (3) `e2e/ops-n2-refund-email-gate.unit.spec.ts` ผ่านโดยไม่แก้ (กฎ 194d)
 
 ### Non-functional (r68 — spec 01)

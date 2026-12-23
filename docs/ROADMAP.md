@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-23 (เปิด follow-up r68 บน develop: 6 task SFUI-N10..N12, PAY-N5, CORE-N13..N14 — AC-540–546; SFUI-N11/N12 พักรอ Q-R68-1/Q-R68-2;
+อัปเดตล่าสุด: 2026-12-23 (เปิด follow-up r68 บน develop: 6 task SFUI-N10..N12, PAY-N5, CORE-N13..N14 — AC-540–546; owner ตอบ Q-R68-1 = ก (ปุ่มค้นหากว้างเท่าเดิม + spinner กลางปุ่ม), Q-R68-2 = ก (focus คงในช่องค้นหา) — ไม่มีงานพัก;
 ✕ ปิดไม่ตั้ง task: `core-50-nav-narrow` ในเครื่อง macOS, `control._names.mount` ของ RHF (ด่าน typecheck + unit AC-512 มีแล้ว)) ·
 2026-12-23 (ปิด follow-up r67 บน develop: 10 task ☑ — train #1018 (SFUI-N7 #1009, PAY-N4 #1010, CORE-N9 #1011, SFUI-N5 #1012, CORE-N10 #1013,
 SFUI-N6 #1014, SFUI-N4 #1015, OPS-N5 #1016), train #1023 (CORE-N12 #1020, SFUI-N9 #1021) + เอกสาร #1006, #1017 + PR ปิดรอบ; CORE-N11/SFUI-N8 ✕; CI ทั้งสอง train flaky 0;
@@ -28,7 +28,7 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
   r67 10 task #1009–#1021, r68 เมื่อ merge) เข้า release ถัดไปด้วย
-- **รอบปัจจุบัน**: **follow-up r68 เปิด** 2026-12-23 (6 task — หัวข้อ "follow-up r68"; SFUI-N11/N12 พักรอ Q-R68-1/2) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: **follow-up r68 เปิด** 2026-12-23 (6 task — หัวข้อ "follow-up r68"; ไม่มีคำถามค้าง ไม่มีงานพัก) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -240,11 +240,11 @@ Depends ทุกตัว = PR เอกสาร r68 · branch `feat/<TASK>-<s
 | CORE-N13 | 01 | (test-only) ที่อยู่ของ `cartReadyForPayment` ผ่าน `addressSchema` + option legacy ให้ AC-51 | `e2e/support/medusa.ts`, `sfui-18-thai-address` | AC-543 | — | ☐ |
 | CORE-N14 | 01 | (test-only) ตัวรอ hydrate ตัวเดียว `e2e/support/hydration.ts` แทน 4 สำเนา + guard | `support/hydration.ts`, `core-n4`, `core-n12`, `sfui-n9`, `line-6c` | AC-544 | — | ☐ |
 | SFUI-N10 | 09 | ลบที่อยู่ล้ม → ปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (เดิมกลืน error เงียบ) | `lib/data/customer.ts`, `edit-address-modal.tsx` | AC-540–541 | ✓ | ☐ |
-| SFUI-N11 | 09 | ⏸ Q-R68-1 — `search-submit` ระหว่าง pending ไม่ทำให้ช่องค้นหด | `search-form`, `sfui-n9-search-pending` | AC-545 | ✓ | ⏸ |
-| SFUI-N12 | 09 | ⏸ Q-R68-2 — focus หลังค้นคำใหม่ด้วย JS (ตอนนี้ไป `body`) | `search/page.tsx`, `search-form`, `sfui-n9` | AC-546 | ✓ | ⏸ |
+| SFUI-N11 | 09 | `search-submit` ระหว่าง pending กว้างเท่าเดิม: `busy` + spinner กลางปุ่ม + "ค้นหา" โปร่งใส (Q-R68-1 = ก) | `search-form`, `sfui-n9-search-pending` | AC-545 | ✓ | ☐ |
+| SFUI-N12 | 09 | focus คงในช่องค้นหาหลังค้นคำใหม่ด้วย JS — ถอด `key={query}` (Q-R68-2 = ก) | `search/page.tsx`, `search-form`, `sfui-n9` | AC-546 | ✓ | ☐ |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r68 → PAY-N5 (unit ล้วน) → CORE-N14 (guard ใน `test:e2e:unit`; ต้องมาก่อน SFUI-N11/N12) →
-  CORE-N13 (ข้อมูล cart ของ e2e 60+ ไฟล์ — regression กว้าง) → SFUI-N10 (UI + qa) → SFUI-N11 → SFUI-N12 (หลัง owner ตอบ) · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)
+  CORE-N13 (ข้อมูล cart ของ e2e 60+ ไฟล์ — regression กว้าง) → SFUI-N10 (UI + qa) → SFUI-N11 → SFUI-N12 · รวม train ได้ตามกติกาเดิม (ตัวที่ไม่มี UI ก่อน)
 - ไฟล์ร่วม: CORE-N14 × SFUI-N11 × SFUI-N12 (`e2e/sfui-n9-search-pending.spec.ts`) · SFUI-N11 × SFUI-N12 (`search-form/index.tsx`) · ที่เหลือ ∥ (CORE-N13 ไม่แก้ `core-n4` แต่ core-n4 ใช้ helper —
   ตัวที่ merge ทีหลังระหว่าง CORE-N13/N14 sync แล้วรัน core-n4 ซ้ำ)
 - closure `refund_email` (`tools/ci/classify-changes.sh` — CI รัน pay-19): CORE-N13 (`e2e/support/medusa.ts`), SFUI-N10 (`src/lib/data/customer.ts`) ·
@@ -634,12 +634,9 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
-- r68 (พักเฉพาะ task ของคำถาม — PAY-N5, CORE-N13, CORE-N14, SFUI-N10 เดินต่อได้; รายละเอียด spec 09 "Open questions (r68)"):
-  - **Q-R68-1** (SFUI-N11): ปุ่ม "ค้นหา" ระหว่างรอผลขึ้น "กำลังดำเนินการ..." กว้าง 63.6 → 155px ช่องค้นหด — (ก) **[แนะนำ]** ปุ่มกว้างเท่าเดิม spinner กลางปุ่ม ชื่อยังเป็น "ค้นหา"
-    (ต่างจากปุ่มโหลดอื่นทั้งเว็บ) · (ข) "ค้นหา" + spinner นำหน้า (กว้างขึ้น ~24px) · (ค) คงเดิม → SFUI-N11 ✕
-  - **Q-R68-2** (SFUI-N12): ค้นคำใหม่บนหน้า /search แล้ว focus ไป `body` — (ก) **[แนะนำ]** คงในช่องค้นหา (ค้นต่อได้ทันที; screen reader ไม่อ่านหัวข้อผลเอง) ·
-    (ข) ย้ายไปหัวข้อ "ผลการค้นหา …" (screen reader อ่านทันที; แก้คำต้อง Tab 1 ครั้ง) · (ค) คงเดิม (= ไม่มี JS) → SFUI-N12 ✕
-  - คำตอบที่ทำให้ถ้อยคำกฎ 125/126 + AC-545/546 ของ spec 09 เปลี่ยน: **planner** แก้ spec ใน PR เอกสารสั้นก่อน builder เริ่ม (คำตอบ ก ใช้ถ้อยคำปัจจุบันได้เลย — builder เริ่มได้)
+- r68: ไม่มีคำถามค้าง (owner ตอบครบ 2026-12-23 — รายละเอียด spec 09 "Open questions (r68)"):
+  - ~~Q-R68-1~~ = **ก**: ปุ่ม "ค้นหา" ระหว่างรอผลกว้างเท่าเดิม — spinner กลางปุ่ม ชื่อยังเป็น "ค้นหา" + `aria-busy` → SFUI-N11 (spec 09 กฎ 125, AC-545)
+  - ~~Q-R68-2~~ = **ก**: ค้นคำใหม่บนหน้า /search แล้ว focus คงในช่องค้นหา → SFUI-N12 (spec 09 กฎ 126, AC-546)
 - r67: ไม่มีคำถามค้าง (owner ตอบครบ 2026-12-23):
   - ~~Q-R67-3~~ = **ก**: แก้ค่าที่พิมพ์ก่อน hydrate หายที่ `useActionForm` ที่เดียว (ทุกฟอร์ม 13 ไฟล์ + autofill) → CORE-N12 (spec 01 กฎข้อ 192)
   - ~~Q-R67-4~~ = **ก**: ไม่ใช้ `loading.tsx` (ขัด no-JS + 404) — spinner ที่ปุ่ม `search-submit` และใน drawer จนหน้าใหม่พร้อม → SFUI-N9 (spec 09 กฎ 123)
