@@ -10,7 +10,9 @@ import { ADDRESS_LABELS, type AddressFormValues, addressSchema } from "@lib/form
 import { useActionForm } from "@lib/hooks/use-action-form"
 import useToggleState from "@lib/hooks/use-toggle-state"
 import { withActionFallback } from "@lib/util/action-fallback"
+import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { addressLines } from "@lib/util/address-lines"
+import { ADDRESS_DELETE_FAILED_MESSAGE } from "@lib/util/error-message"
 import { HttpTypes } from "@medusajs/types"
 import { ADDRESS_COUNTRY_CODE } from "@lib/util/address-required"
 import RequiredMark from "@modules/common/components/required-mark"
@@ -166,12 +168,16 @@ const EditAddress: React.FC<EditAddressProps> = ({
   isActive = false,
 }) => {
   const [removing, setRemoving] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const { state, open, close } = useToggleState(false)
 
+  // SFUI-N10 (spec 09 กฎ 124b): ลบล้ม (action reject หรือคืน `{ error }`) → ปุ่มกลับมากดได้ + ข้อความใต้ปุ่ม; unauthorized → SIGN_IN_AGAIN_MESSAGE
   const removeAddress = async () => {
     setRemoving(true)
-    await deleteCustomerAddress(address.id)
+    setDeleteError(null)
+    const result = await settleAction(deleteCustomerAddress(address.id))
     setRemoving(false)
+    if ("error" in result) setDeleteError(actionErrorMessage(result.error, ADDRESS_DELETE_FAILED_MESSAGE))
   }
 
   const [line] = addressLines(address)
@@ -207,7 +213,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
             <span data-testid="address-address">{line}</span>
           </p>
         </div>
-        <div className="flex items-center gap-x-4">
+        <div className="flex flex-wrap items-center gap-x-4">
           <DialogTrigger asChild>
             <Button variant="ghost" data-testid="address-edit-button">
               <SquarePen />
@@ -220,6 +226,12 @@ const EditAddress: React.FC<EditAddressProps> = ({
             {removing ? <Spinner aria-label="กำลังโหลด" aria-hidden="true" className="motion-reduce:animate-none" /> : <Trash2 />}
             ลบ
           </Button>
+          {deleteError && (
+            // SFUI-N10 (กฎ 124b): ขึ้นบรรทัดใหม่ใต้ปุ่ม (basis-full) — FieldError มี role="alert"
+            <FieldError className="basis-full" data-testid="address-delete-error">
+              {deleteError}
+            </FieldError>
+          )}
         </div>
       </div>
 

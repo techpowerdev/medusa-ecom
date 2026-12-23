@@ -2157,13 +2157,13 @@ none (`deleteCustomerAddress` เป็น server action ของ storefront �
      (`sfui-n9` `:106-117`) — หรือวิธีอื่นที่ผล e2e AC-546 เท่ากัน; โหลดหน้าครั้งแรกไม่ย้าย focus (ไม่ `autoFocus`); ทาง no-JS เดิม (AC-60); `isPending` ไม่ค้างหลัง navigation (AC-514 (1) เดิม)
 
 ### Acceptance criteria (r68 — spec 09)
-- AC-540 (SFUI-N10, กฎ 124) unit Vitest ใหม่ `src/sfui-n10-address-delete-error.test.tsx`:
+- ☑ AC-540 (SFUI-N10, กฎ 124) unit Vitest ใหม่ `src/sfui-n10-address-delete-error.test.tsx`:
   (1) action (`deleteCustomerAddress` จริงจาก `@lib/data/customer`; mock `@lib/config` sdk + `@lib/data/cookies` + `next/cache` แบบ `pay-32-completed-cart.test.tsx`): `deleteAddress` reject `FetchError` 500 → `{ error: "failed" }`
   และ `revalidateTag` ไม่ถูกเรียก; 401 → `{ error: "unauthorized" }`; สำเร็จ → `{ ok: true }` + `revalidateTag` ถูกเรียก (**ล้มบน develop** — คืน `undefined`);
   (2) component (render `EditAddress` ของจริง, mock `deleteCustomerAddress`): reject → หลัง settle ปุ่มไม่มี `aria-busy` + enabled และ `address-delete-error` = `"ลบที่อยู่ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"`
   (**ล้มบน develop** — ค้าง busy); resolve `{ error: "failed" }` → แบบเดียวกัน (**ล้มบน develop** — ไม่มีข้อความ); `{ error: "unauthorized" }` → ข้อความ = `SIGN_IN_AGAIN_MESSAGE` (import จาก `@lib/util/error-message`)
   และไม่เท่าข้อความ fallback; `{ ok: true }` → ไม่มี `address-delete-error`; กดซ้ำหลัง error ระหว่าง pending → ไม่มี `address-delete-error` และปุ่ม `aria-busy="true"`
-- AC-541 (SFUI-N10, กฎ 124) e2e ต่อใน `e2e/sfui-20-address.spec.ts` (prod build, 375 และ 1280, ลูกค้าที่มีที่อยู่ 2 รายการผ่าน API): route POST ของ server action (header `next-action`) ตัวแรกหลังกด
+- ☑ AC-541 (SFUI-N10, กฎ 124) e2e ต่อใน `e2e/sfui-20-address.spec.ts` (prod build, 375 และ 1280, ลูกค้าที่มีที่อยู่ 2 รายการผ่าน API): route POST ของ server action (header `next-action`) ตัวแรกหลังกด
   `address-delete-button` ตอบ 500 (แบบ `failed === 0` ของ `core-19c-delete-button-error.spec.ts:71`) → `address-delete-error` มองเห็น ข้อความ = ค่าคงที่จากโค้ด, ปุ่มไม่มี `aria-busy` และ enabled,
   จำนวน `address-container` เท่าเดิม (**ล้มบน develop** — ปุ่มค้าง busy); ปล่อย route แล้วกดอีกครั้ง → ข้อความหาย, จำนวนการ์ดลด 1; regression: test AC-487 (b)/AC-500 (3) ในไฟล์เดียวกัน
   และ `e2e/sfui-19-button-size.spec.ts` (addresses) ผ่าน
@@ -2186,7 +2186,7 @@ SFUI-N11/N12: AC-514 (5) ทั้งชุด
 ### Tasks (r68 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N10 | ลบที่อยู่ล้มแล้วปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (กฎ 124) | `src/lib/data/customer.ts` (`deleteCustomerAddress`), `src/modules/account/components/address-card/edit-address-modal.tsx` (`removeAddress` + `FieldError`), ใหม่ `src/sfui-n10-address-delete-error.test.tsx`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~150 test | AC-540, AC-541 | PR เอกสาร r68 | ✓ (สมุดที่อยู่ 375/1280: ลบล้ม → ข้อความ + กดใหม่สำเร็จ; screen reader อ่าน alert) |
+| SFUI-N10 | ☑ ลบที่อยู่ล้มแล้วปุ่มไม่ค้าง + ข้อความใต้ปุ่ม; action คืน `ActionResult` (กฎ 124) | `src/lib/data/customer.ts` (`deleteCustomerAddress`), `src/modules/account/components/address-card/edit-address-modal.tsx` (`removeAddress` + `FieldError`), ใหม่ `src/sfui-n10-address-delete-error.test.tsx`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~150 test | AC-540, AC-541 | PR เอกสาร r68 | ✓ (สมุดที่อยู่ 375/1280: ลบล้ม → ข้อความ + กดใหม่สำเร็จ; screen reader อ่าน alert) |
 | SFUI-N11 | `search-submit` ระหว่าง pending กว้างเท่าเดิม: `busy` + Spinner กลางปุ่ม + "ค้นหา" `text-transparent` (กฎ 125; Q-R68-1 = ก) | `src/modules/search/components/search-form/index.tsx`, `e2e/sfui-n9-search-pending.spec.ts` | ~10 LOC + ~30 test | AC-545 | PR เอกสาร r68, CORE-N14 (ไฟล์ร่วม `sfui-n9`) | ✓ (/search 375/1280 ระหว่าง request หน่วง) |
 | SFUI-N12 | focus คงที่ `search-query-input` หลังค้นคำใหม่ด้วย JS — ถอด `key={query}` + sync ค่ากับ URL (กฎ 126; Q-R68-2 = ก) | `src/app/[countryCode]/(main)/search/page.tsx` (`key`), `src/modules/search/components/search-form/index.tsx`, `e2e/sfui-n9-search-pending.spec.ts` | ~15 LOC + ~30 test | AC-546 | PR เอกสาร r68, CORE-N14, SFUI-N11 (ไฟล์ร่วม `search-form` + `sfui-n9`) | ✓ (/search 375/1280 ด้วยคีย์บอร์ดเท่านั้น + Back/Forward) |
 
