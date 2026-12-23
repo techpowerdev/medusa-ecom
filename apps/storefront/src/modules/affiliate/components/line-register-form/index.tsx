@@ -126,7 +126,7 @@ const AffiliateLineRegisterForm = ({ countryCode, returnTo, email, banks, termsV
           <SubmitButton
             className="w-full"
             isLoading={register.isPending && !upload.uploading}
-            disabled={upload.uploading}
+            busy={upload.uploading}
             data-testid="affiliate-line-complete-submit"
           >
             {upload.uploading ? <UploadingLabel /> : "สมัครแอฟฟิลิเอต"}
