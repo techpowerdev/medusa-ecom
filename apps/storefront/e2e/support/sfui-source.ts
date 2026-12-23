@@ -197,9 +197,12 @@ export function hasForbiddenPattern(file: string, source: string): boolean {
 
 /** ไฟล์ `src/**` (รวม test) ที่มี pattern ต้องห้ามของกฎ 15 */
 export function filesWithForbiddenPattern(): string[] {
-  return [...sourceFiles(), ...allTestFiles()]
-    .sort()
-    .filter((file) => hasForbiddenPattern(file, readSource(file)))
+  return allSourceAndTestFiles().filter((file) => hasForbiddenPattern(file, readSource(file)))
+}
+
+/** ไฟล์ `.ts`/`.tsx` ทุกไฟล์ใต้ `src/` รวม test เรียงตามชื่อ (path สัมพัทธ์กับ apps/storefront ใช้ `/`) */
+export function allSourceAndTestFiles(): string[] {
+  return [...sourceFiles(), ...allTestFiles()].sort()
 }
 
 function allTestFiles(dir: string = SRC): string[] {

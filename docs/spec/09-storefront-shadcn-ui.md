@@ -2008,7 +2008,7 @@ none
   หรือจากการทำซ้ำในเครื่อง (prod build, `--repeat-each=50`, ใส่โหลด CPU เช่นรัน shard อื่นพร้อมกัน) — red ก่อนแก้ถ้าทำซ้ำได้; (2) หลังแก้ `e2e/sfui-25a-manual-findings.spec.ts` ด้วยเงื่อนไขเดียวกัน
   `--repeat-each=50` ล้ม 0; (3) ถ้าสาเหตุ (ก): helper รอ hydrate ใหม่ใน `e2e/support/` ใช้กับทุกจุดที่คลิก `nav-search-button` ทันทีหลัง `goto` (grep: `core-15b`, `core-19a`, `core-70`, `core-75`,
   `sfui-3b`, `sfui-21-forms`, `sfui-25a`) และไฟล์เหล่านั้นผ่าน; ทำซ้ำไม่ได้และ artifact หมดอายุ → แก้ตาม (ก) แบบกันไว้ก่อน + บันทึกว่าไม่พิสูจน์สาเหตุ
-- AC-503 (SFUI-N7, กฎ 121) static `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีฟังก์ชันอ่านไฟล์ของตัวเอง (import จาก `support/sfui-source.ts`); test AC-497 ยังยืนยันว่ารายการไฟล์มี
+- AC-503 (SFUI-N7, กฎ 121) ☑ static `e2e/sfui-n2-dead-code.unit.spec.ts`: ไม่มีฟังก์ชันอ่านไฟล์ของตัวเอง (import จาก `support/sfui-source.ts`); test AC-497 ยังยืนยันว่ารายการไฟล์มี
   `src/user-messages-thai.test.ts` และ `src/lib/data/cookies.ts` และ self-check เดิมผ่าน; `src/lib/data/cookies.ts` ไม่มีคำว่า `404` ใน comment ของ `sameSite` (static เพิ่มในไฟล์เดียวกัน); unit ที่ใช้
   `sfui-source.ts` (`sfui-baseline.unit.spec.ts`, `sfui-legacy*.unit.spec.ts`) ผ่าน
 - AC-504 — **ไม่ใช้** (SFUI-N8 ไม่ทำ: Q-R67-2 = ก คงเดิม, owner 2026-12-23); เลขนี้ไม่นำไปใช้ซ้ำ
@@ -2026,7 +2026,7 @@ regression SFUI-N4: grep `aria-busy`, `isLoading=`, `cart-item-remove`, `product
 | SFUI-N4 | ☐ `aria-busy` ทุกปุ่มกำลังโหลดผ่าน wrapper (`isLoading` + prop `busy`) + `DeleteButton`/`address-delete-button` ใช้ `busy` + static/e2e (กฎ 118) | `src/components/button.tsx` (+ `button.test.tsx`), `src/modules/common/components/delete-button/index.tsx`, `src/modules/account/components/address-card/edit-address-modal.tsx` (บรรทัด `:217-219`), `src/sfui-n1-delete-button-label.test.tsx`, `e2e/sfui-26-forms.unit.spec.ts`, `e2e/core-19c-delete-button-error.spec.ts`, `e2e/sfui-20-address.spec.ts` | ~25 LOC + ~180 test | AC-499, AC-500 | PR เอกสาร r67 | ✓ (ปุ่มลบ /cart + dropdown + สมุดที่อยู่ ที่ 375/1280 + accessibility snapshot ระหว่างลบ) |
 | SFUI-N5 | ☐ (test-only) `sfui-mobile-390` เลิก `networkidle` → รอ element + fonts + guard allow-list networkidle (กฎ 119) | `e2e/sfui-mobile-390.spec.ts`, ใหม่ `e2e/sfui-n5-networkidle.unit.spec.ts` | ~20 + ~60 test | AC-501 | PR เอกสาร r67 | — |
 | SFUI-N6 | ☐ (test-only) หาสาเหตุ flaky AC-79 จาก artifact/ทำซ้ำ แล้วแก้ตามสาเหตุ (กฎ 120) | `e2e/sfui-25a-manual-findings.spec.ts` (+ ถ้าสาเหตุ (ก): ใหม่ `e2e/support/hydration.ts` และจุดคลิก `nav-search-button` ใน `e2e/{core-15b-search-drawer-error,core-19a-nav-cart-search,core-70-unified-search,core-75-thai-substring-search,sfui-3b-sheet,sfui-21-forms}.spec.ts`) | ~10–40 test | AC-502 | PR เอกสาร r67 | — |
-| SFUI-N7 | ☐ guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 (กฎ 121) | `e2e/sfui-n2-dead-code.unit.spec.ts`, `e2e/support/sfui-source.ts` (export ตัวรวม), `src/lib/data/cookies.ts` (comment) | ~5 + ~20 test | AC-503 | PR เอกสาร r67 | — |
+| SFUI-N7 | ☑ guard SFUI-N3 ใช้ตัวอ่านไฟล์กลาง + comment `cookies.ts` ไม่อ้าง 404 (กฎ 121) | `e2e/sfui-n2-dead-code.unit.spec.ts`, `e2e/support/sfui-source.ts` (export ตัวรวม), `src/lib/data/cookies.ts` (comment) | ~5 + ~20 test | AC-503 | PR เอกสาร r67 | — |
 | SFUI-N8 | ✕ ไม่ทำ — Q-R67-2 = ก คงเดิม (owner 2026-12-23; กฎ 122) | — | — | ~~AC-504~~ | — | — |
 
 ∥ ทั้งสี่ตัว SFUI-N4..N7 (ไม่มีไฟล์ร่วม; SFUI-N8 ไม่ทำ) และ ∥ task r67 ของ spec 01/06/07 · SFUI-N6 ถ้าแตะ `sfui-21-forms.spec.ts`/`core-19a` — ไม่มี task r67 อื่นแตะ ·

@@ -73,9 +73,10 @@ export const getCacheOptions = async (
 // `sameSite: "lax"` rather than `"strict"`: the customer returns from a
 // redirect-based payment step (e.g. Stripe 3-D Secure / `return_url`) via a
 // cross-site top-level navigation. A "strict" cookie is withheld on that navigation, so
-// the storefront would see a logged-out, cartless visitor and render a 404 for
-// the checkout page instead of resuming the order. "lax" is sent on top-level
-// GET navigations while still blocking cross-site subrequests.
+// the storefront would see a logged-out, cartless visitor and send them to the
+// order page / a not-found page instead of resuming the pending checkout step.
+// "lax" is sent on top-level GET navigations while still blocking cross-site
+// subrequests.
 // LINE-8a (qa #819 D1, spec 11 กฎ 13a): ตั้งหรือล้าง session ของ customer ทุกทาง (login อีเมล/LINE, สมัคร, signout, กฎ 13a,
 // session หมดอายุ) ลบ `_line_pending` ด้วย — ไม่งั้นบนเครื่องใช้ร่วม คนถัดไปเปิด `account/line/complete` แล้วสมัครบน identity LINE ของคนก่อนได้
 // (ทางสมัครด้วย LINE ตั้ง pending **หลัง** ล้าง session — `startLineSignup`)

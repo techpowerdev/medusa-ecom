@@ -1,0 +1,39 @@
+SFUI-N7 (spec 09 กฎ 121, AC-503) — ผล test ในเครื่อง (base origin/develop f22a97bb)
+
+## Red (cookies.ts เดิม + sfui-source.ts ยังไม่มี allSourceAndTestFiles)
+4 failed / 5 passed: AC-497 (allSourceAndTestFiles is not a function), AC-503 x3 (ไม่มี export / comment มี 404)
+
+## Green: pnpm --filter storefront exec playwright test --project=unit e2e/sfui-n2-dead-code.unit.spec.ts e2e/sfui-baseline.unit.spec.ts e2e/sfui-legacy.unit.spec.ts
+
+Running 22 tests using 3 workers
+
+  ✓   1 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:27:5 › AC-490: ตัวจับ keyframe จับทั้งห้าชื่อ และไม่นับ utility/keyframe ของ shadcn (control) (147ms)
+  ✓   3 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:44:5 › AC-490: ไม่มีไฟล์ icon eye/eye-off/ideal/bancontact ใน modules/common/icons (118ms)
+  ✓   2 [unit] › e2e/sfui-baseline.unit.spec.ts:37:5 › AC-5: ข้อยกเว้นอยู่ใน baseline จริง และไม่มีไฟล์ใน e2e/ (รวม support) อ้าง (193ms)
+  ✓   5 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:50:5 › AC-490: lib/constants.tsx ไม่มี ideal/bancontact (ไม่สนตัวพิมพ์ รวม import และ comment) แต่ยังมี PayPal (28ms)
+  ✓   7 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:59:5 › AC-490: globals.css ไม่มี --animate-*/@keyframes ห้าตัวของ starter แต่ยัง import tw-animate-css (2ms)
+  ✓   8 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:69:5 › AC-497: ตัวจับคำ ideal/bancontact จับ comment แบรนด์ แต่ไม่จับคำที่ขึ้นต้นเหมือนกัน (self-check) (6ms)
+  ✓   6 [unit] › e2e/sfui-baseline.unit.spec.ts:48:5 › AC-5: baseline ไม่ว่าง (กันผ่านแบบว่างเปล่า) (12ms)
+  ✓   9 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:76:5 › AC-497: ไม่มีคำ ideal/bancontact (ไม่สนตัวพิมพ์) ในไฟล์ .ts/.tsx ใดใต้ src/ (755ms)
+  ✓  11 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:92:5 › AC-503: spec นี้ไม่ประกาศฟังก์ชันอ่านไฟล์เอง (ใช้ตัวอ่านกลางของ sfui-source) (2ms)
+  ✓  12 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:98:5 › AC-503: allSourceAndTestFiles() รวมทั้งไฟล์ source และไฟล์ test ใต้ src/ เรียงตามชื่อ (305ms)
+  ✓  13 [unit] › e2e/sfui-n2-dead-code.unit.spec.ts:107:5 › AC-503: comment ของ sameSite ใน cookies.ts ไม่มีคำว่า 404 และค่ายังเป็น lax (40ms)
+  ✓  10 [unit] › e2e/sfui-baseline.unit.spec.ts:53:5 › AC-5: data-testid ทุกค่าใน baseline ยังอยู่ใน src/** (1.3s)
+  ✓  14 [unit] › e2e/sfui-baseline.unit.spec.ts:57:5 › AC-5: ข้อความไทยทุกค่าใน baseline ยังอยู่ใน src/** (1.0s)
+  ✓  15 [unit] › e2e/sfui-baseline.unit.spec.ts:62:5 › AC-5: ตัวดึง testid รองรับ JSX, {"…"}, template literal, ternary และ object key (67ms)
+  ✓  16 [unit] › e2e/sfui-baseline.unit.spec.ts:82:5 › AC-5: ตัวดึงข้อความไทยเก็บสตริงและข้อความ JSX ที่มีอักษรไทย ไม่เก็บ comment/ละติน (6ms)
+  ✓   4 [unit] › e2e/sfui-legacy.unit.spec.ts:22:5 › AC-6 (a) / AC-16: ไม่มีไฟล์ใดใน src/** ที่มี pattern ต้องห้ามของกฎ 15 (PENDING ว่าง) (3.0s)
+  ✓  17 [unit] › e2e/sfui-legacy.unit.spec.ts:29:5 › AC-16: ไม่มี legacy-medusa.css, shim common/components/{ui,radio,modal} และ globals.css ไม่ import legacy (35ms)
+  ✓  18 [unit] › e2e/sfui-legacy.unit.spec.ts:45:5 › AC-6: ตัวจับ class ของ preset แยก variant/important/opacity และไม่นับ class ของ Tailwind ปกติ (152ms)
+  ✓  19 [unit] › e2e/sfui-legacy.unit.spec.ts:67:5 › AC-6: ตัวแปรดิบของ preset var(--fg-*/--bg-*/--border-*) ในไฟล์ที่ไม่ใช่ test นับเป็น pattern ต้องห้าม (127ms)
+  ✓  20 [unit] › e2e/sfui-legacy.unit.spec.ts:76:5 › AC-6: ไฟล์ที่อ้าง var(--fg-*) อยู่ใน PENDING ของ task เจ้าของไฟล์ (หรือย้ายเสร็จแล้ว — ไม่มี pattern) (108ms)
+  ✓  21 [unit] › e2e/sfui-legacy.unit.spec.ts:106:5 › AC-16: ข้อยกเว้น inline "--x": จำกัดเฉพาะ src/components/ui/ (positive/negative control) (36ms)
+  ✓  22 [unit] › e2e/sfui-legacy.unit.spec.ts:113:5 › AC-16: ทุก var(--…) ที่ src/** อ้างตรงมีนิยามใน src/styles/*.css (ยกเว้นของ Tailwind/next/font/Radix) (245ms)
+
+  22 passed (10.6s)
+
+## pnpm --filter storefront test:e2e:unit (static ทั้งชุด)
+404 passed
+
+## pnpm lint && pnpm typecheck
+lint: 0 errors (25 warnings เดิมของ develop ไม่มีในไฟล์ที่แตะ) · typecheck: ผ่าน (storefront + backend)
