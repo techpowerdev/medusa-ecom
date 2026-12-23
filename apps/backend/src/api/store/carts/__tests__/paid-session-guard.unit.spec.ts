@@ -34,6 +34,7 @@ function setup(
   const payment = {
     authorizePaymentSession: jest.fn(opts.authorize ?? (async () => ({ id: "pay_1" }))),
     retrievePaymentSession: jest.fn(async (id: string) => ({ id, data: { id: "pi_1", status: "requires_action" } })),
+    paymentProviderService_: { cancelPayment: jest.fn(async () => ({ data: { status: "canceled" } })) },
   }
   const locking = { execute: jest.fn(async (_key: string, job: () => Promise<unknown>) => job()) }
   const services: Record<string, unknown> = {
@@ -122,6 +123,20 @@ describe("guardPaidStripeSessionOfJoinCart (group buy join — cart_id in body)"
     await runJoin()
     expect(payment.authorizePaymentSession).not.toHaveBeenCalled()
     expect(next).toHaveBeenCalledWith()
+  })
+})
+
+// PAY-N6 (spec 06 กฎข้อ 44e, AC-553 (4)): guard ของ route แก้ cart / group-buy join ไม่ยกเลิก PI
+describe("cart guards do not cancel the PaymentIntent (AC-553 (4))", () => {
+  it.each([
+    ["guardPaidStripeSessionOfCart", "run", {}],
+    ["guardPaidStripeSessionOfJoinCart", "runJoin", { body: { cart_id: "cart_1" } }],
+  ] as const)("%s with an unpaid session → next() without cancelPayment", async (_label, runner, opts) => {
+    const ctx = setup(pendingCollection(), { ...opts, authorize: () => Promise.reject(notAllowed()) })
+
+    await ctx[runner]()
+    expect(ctx.next).toHaveBeenCalledWith()
+    expect(ctx.payment.paymentProviderService_.cancelPayment).not.toHaveBeenCalled()
   })
 })
 

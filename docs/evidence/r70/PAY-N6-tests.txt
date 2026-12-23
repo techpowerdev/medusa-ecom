@@ -1,0 +1,158 @@
+# PAY-N6 — ผล test (spec 06 กฎข้อ 44, AC-552–554, ADR-015 ภาคผนวก 3) บน origin/develop c027cc18
+# Medusa 2.23.1 · jest backend · integration รันทีละไฟล์ (--listTests = 1 ไฟล์)
+
+## AC-553 unit red บน develop (test ใหม่ + guard ของ develop)
+    ✓ (a) PI paid → 409 PAYMENT_ALREADY_COMPLETED under the cart lock, next() not called
+    ✓ (a) session already authorized → 409 without calling the provider
+    ✓ (b) PI not paid (NOT_ALLOWED) → next()
+    ✓ (b) provider error → fails closed
+    ✓ (b) no payment collection → next() without the provider or the lock
+    ✓ (b) a manual session only → next() without the provider or the lock
+    ✓ (b) a fully refunded collection (ADR-025) → next() without the provider or the lock
+    ✓ owner's cart with a paid PI → 409
+    ✓ another customer's cart (the workflow answers 404 — ADR-013) → next() without the provider
+    ✓ no cart_id (validation answers 400) → next() without the provider
+    ✓ guardPaidStripeSessionOfCart with an unpaid session → next() without cancelPayment
+    ✓ guardPaidStripeSessionOfJoinCart with an unpaid session → next() without cancelPayment
+    ✓ authorizePaymentSession appears only in the shared function
+    ✓ (a) answers 409 PAYMENT_ALREADY_COMPLETED when authorizePaymentSession returns a payment (PI succeeded / requires_capture)
+    ✓ (a) answers 409 PAYMENT_ALREADY_COMPLETED when authorizePaymentSession returns null (PI processing)
+    ✓ (b) answers 409 without calling the provider when the session already has authorized_at
+    ✓ (b) answers 409 without calling the provider when the session already has a payment
+    ✓ (c) lets Medusa create the new session when the PI is not paid (NOT_ALLOWED)
+    ✓ (a) NOT_ALLOWED but the stored PI status is processing (non-async method) → 409 without another provider call
+    ✓ (d) fails closed on any other error (e.g. Stripe unavailable)
+    ✓ (e) skips the provider for a non-Stripe session (pp_system_default)
+    ✓ (e) skips the provider for a Stripe session without a PaymentIntent id
+    ✓ (e) skips the provider for no session
+    ✓ (f) never imports the Stripe SDK (reads PI status through the payment module only)
+    ✓ locks on the cart id of the collection (same key as processPaymentWorkflow)
+    ✓ locks on the payment collection id when the collection has no cart (order payment, ADR-015 appendix)
+    ✕ (1) two unpaid sessions → authorizes both first, cancels both under the lock with (provider_id, { data }), then next() once
+    ✕ (1) PI requires_payment_method → cancelPayment then next()
+    ✕ (1) PI requires_confirmation → cancelPayment then next()
+    ✕ (1) PI requires_action → cancelPayment then next()
+    ✓ (1) first session unpaid + second session paid → 409 without cancelling any session
+    ✓ (1) PI canceled → next() without cancelPayment
+    ✓ (1) PI processing → 409 without cancelPayment
+    ✕ (1) no data.status → fails closed without next() or cancelPayment
+    ✕ (1) an unknown status → fails closed without next() or cancelPayment
+    ✕ (3) provider service with no cancelPayment function → fails closed without next()
+    ✕ (3) provider service with no provider service → fails closed without next()
+    ✕ (5) paymentProviderService_ is referenced only in stripe-session-guard.ts and src/api never imports the Stripe SDK
+      ✕ re-check returns a payment (paid meanwhile) → 409
+      ✕ re-check returns null (pending authorization) → 409
+      ✕ re-check NOT_ALLOWED with stored status processing → 409
+      ✕ re-check NOT_ALLOWED with stored status requires_action → rejects with the cancel error and warns PAYMENT_SESSION_CANCEL_FAILED
+      ✕ re-check NOT_ALLOWED with stored status canceled → rejects with the cancel error and warns PAYMENT_SESSION_CANCEL_FAILED
+      ✕ re-check errors → throws that error
+Tests:       15 failed, 29 passed, 44 total
+
+## AC-553 unit green (stripe-session-guard.unit.spec.ts + carts/paid-session-guard.unit.spec.ts — test เดิมไม่แก้ค่าที่คาด)
+    ✓ (a) PI paid → 409 PAYMENT_ALREADY_COMPLETED under the cart lock, next() not called
+    ✓ (a) session already authorized → 409 without calling the provider
+    ✓ (b) PI not paid (NOT_ALLOWED) → next()
+    ✓ (b) provider error → fails closed
+    ✓ (b) no payment collection → next() without the provider or the lock
+    ✓ (b) a manual session only → next() without the provider or the lock
+    ✓ (b) a fully refunded collection (ADR-025) → next() without the provider or the lock
+    ✓ owner's cart with a paid PI → 409
+    ✓ another customer's cart (the workflow answers 404 — ADR-013) → next() without the provider
+    ✓ no cart_id (validation answers 400) → next() without the provider
+    ✓ guardPaidStripeSessionOfCart with an unpaid session → next() without cancelPayment
+    ✓ guardPaidStripeSessionOfJoinCart with an unpaid session → next() without cancelPayment
+    ✓ authorizePaymentSession appears only in the shared function
+    ✓ (a) answers 409 PAYMENT_ALREADY_COMPLETED when authorizePaymentSession returns a payment (PI succeeded / requires_capture)
+    ✓ (a) answers 409 PAYMENT_ALREADY_COMPLETED when authorizePaymentSession returns null (PI processing)
+    ✓ (b) answers 409 without calling the provider when the session already has authorized_at
+    ✓ (b) answers 409 without calling the provider when the session already has a payment
+    ✓ (c) lets Medusa create the new session when the PI is not paid (NOT_ALLOWED)
+    ✓ (a) NOT_ALLOWED but the stored PI status is processing (non-async method) → 409 without another provider call
+    ✓ (d) fails closed on any other error (e.g. Stripe unavailable)
+    ✓ (e) skips the provider for a non-Stripe session (pp_system_default)
+    ✓ (e) skips the provider for a Stripe session without a PaymentIntent id
+    ✓ (e) skips the provider for no session
+    ✓ (f) never imports the Stripe SDK (reads PI status through the payment module only)
+    ✓ locks on the cart id of the collection (same key as processPaymentWorkflow)
+    ✓ locks on the payment collection id when the collection has no cart (order payment, ADR-015 appendix)
+    ✓ (1) two unpaid sessions → authorizes both first, cancels both under the lock with (provider_id, { data }), then next() once
+    ✓ (1) PI requires_payment_method → cancelPayment then next()
+    ✓ (1) PI requires_confirmation → cancelPayment then next()
+    ✓ (1) PI requires_action → cancelPayment then next()
+    ✓ (1) first session unpaid + second session paid → 409 without cancelling any session
+    ✓ (1) PI canceled → next() without cancelPayment
+    ✓ (1) PI processing → 409 without cancelPayment
+    ✓ (1) no data.status → fails closed without next() or cancelPayment
+    ✓ (1) an unknown status → fails closed without next() or cancelPayment
+    ✓ (3) provider service with no cancelPayment function → fails closed without next()
+    ✓ (3) provider service with no provider service → fails closed without next()
+    ✓ (5) paymentProviderService_ is referenced only in stripe-session-guard.ts and src/api never imports the Stripe SDK
+      ✓ re-check returns a payment (paid meanwhile) → 409
+      ✓ re-check returns null (pending authorization) → 409
+      ✓ re-check NOT_ALLOWED with stored status processing → 409
+      ✓ re-check NOT_ALLOWED with stored status requires_action → rejects with the cancel error and warns PAYMENT_SESSION_CANCEL_FAILED
+      ✓ re-check NOT_ALLOWED with stored status canceled → rejects with the cancel error and warns PAYMENT_SESSION_CANCEL_FAILED
+      ✓ re-check errors → throws that error
+Tests:       44 passed, 44 total
+
+## AC-552 integration red บน develop (integration-tests/http/payment-session-guard.spec.ts + guard ของ develop)
+    ✓ (b) answers 409 without asking the provider when the session is already authorized
+    ✓ (c) creates a new session as Medusa does when the PI is requires_action
+    ✓ (c) creates a new session as Medusa does when the PI is requires_payment_method
+    ✓ (c) creates a new session as Medusa does when the PI is canceled
+    ✓ (d) fails closed and keeps the session when the provider errors
+    ✓ (e) does not ask the provider for a pp_system_default session
+    ✓ (g) runs after auth and ownership: no token → 401, another customer → 404 without authorizing
+    ✓ AC-14: after 409 the captured webhook completes the cart once; replaying it adds no capture or order
+    ✓ AC-12b: after 409 completing the cart (fallback) together with the webhook yields one captured order
+      ✓ (a) answers 409 and keeps the paid session instead of replacing it
+      ✓ (a) answers 409 and keeps the paid session instead of replacing it
+      ✓ (a) answers 409 and keeps the paid session instead of replacing it
+      ✕ (1) PI requires_payment_method → guard cancels it before the new PI is created, then 200 with one new session
+      ✕ (1) PI requires_confirmation → guard cancels it before the new PI is created, then 200 with one new session
+      ✕ (1) PI requires_action → guard cancels it before the new PI is created, then 200 with one new session
+      ✓ (2) PI processing → 409 without cancelling, old session kept, no new PI
+      ✕ (4) provider error while cancelling (PI still open) → 5xx, old session kept, no new PI
+      ✓ (5) PI already canceled → 200 and only the route cancels (once)
+        ✕ succeeded → 409, old session kept with one payment, captured webhook makes one captured order
+        ✕ processing → 409 and the old session is kept
+        ✕ succeeded → 409, old session kept with one payment, captured webhook makes one captured order
+        ✕ processing → 409 and the old session is kept
+      ✓ another customer gets 404 without authorizing
+      ✓ guard and captured webhook at the same time create a single payment on the collection
+Tests:       8 failed, 16 passed, 24 total
+# สาเหตุที่ล้ม: (1) cancel ถูกเรียก 1 ครั้ง (คาด 2) · (3) succeeded → 200 + session ใหม่ / processing → 500 unexpected_state (คาด 409)
+#             (4) retrieve 1 ครั้ง (คาด 2 — ตรวจซ้ำของ 44c); บน develop route ตอบ ≥ 500 + session เดิมอยู่แล้ว เพราะ 2.23.1 มี validateDeletedPaymentSessionsStep
+
+## AC-552 integration green
+    ✓ (b) answers 409 without asking the provider when the session is already authorized
+    ✓ (c) creates a new session as Medusa does when the PI is requires_action
+    ✓ (c) creates a new session as Medusa does when the PI is requires_payment_method
+    ✓ (c) creates a new session as Medusa does when the PI is canceled
+    ✓ (d) fails closed and keeps the session when the provider errors
+    ✓ (e) does not ask the provider for a pp_system_default session
+    ✓ (g) runs after auth and ownership: no token → 401, another customer → 404 without authorizing
+    ✓ AC-14: after 409 the captured webhook completes the cart once; replaying it adds no capture or order
+    ✓ AC-12b: after 409 completing the cart (fallback) together with the webhook yields one captured order
+      ✓ (a) answers 409 and keeps the paid session instead of replacing it
+      ✓ (a) answers 409 and keeps the paid session instead of replacing it
+      ✓ (a) answers 409 and keeps the paid session instead of replacing it
+      ✓ (1) PI requires_payment_method → guard cancels it before the new PI is created, then 200 with one new session
+      ✓ (1) PI requires_confirmation → guard cancels it before the new PI is created, then 200 with one new session
+      ✓ (1) PI requires_action → guard cancels it before the new PI is created, then 200 with one new session
+      ✓ (2) PI processing → 409 without cancelling, old session kept, no new PI
+      ✓ (4) provider error while cancelling (PI still open) → 5xx, old session kept, no new PI
+      ✓ (5) PI already canceled → 200 and only the route cancels (once)
+        ✓ succeeded → 409, old session kept with one payment, captured webhook makes one captured order
+        ✓ processing → 409 and the old session is kept
+        ✓ succeeded → 409, old session kept with one payment, captured webhook makes one captured order
+        ✓ processing → 409 and the old session is kept
+      ✓ another customer gets 404 without authorizing
+      ✓ guard and captured webhook at the same time create a single payment on the collection
+Tests:       24 passed, 24 total
+# log PAYMENT_SESSION_CANCEL_FAILED ใน run green: 1 บรรทัด (เคส (4) — fail closed)
+
+## ชุดอื่น
+pnpm --filter backend test:unit → Test Suites: 159 passed, 159 total · Tests: 3160 passed, 3160 total
+pnpm lint → 0 errors (warning เดิมนอกไฟล์ของ task) · pnpm typecheck → ผ่าน · pnpm --filter backend build → ผ่าน
+AC-554 (regression e2e + pay-28-cart-edit-paid-guard / payment-collection-reset integration) → รอ CI (backend-tests + storefront-e2e + pay-19)

@@ -308,7 +308,7 @@ Depends ทุกตัว = PR เอกสาร r69 · branch `feat/<TASK>-<s
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | Depends | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|---|
-| PAY-N6 | 06 | guard อ่านสถานะ → ยกเลิกเฉพาะ PI ที่ยังไม่จ่ายผ่าน provider ใต้ lock ก่อน `next()` (`processing` ห้ามยกเลิก → 409); ยกเลิกล้ม → ตรวจซ้ำ → 409 / fail closed | `payment-collections/stripe-session-guard.ts` + integration/unit | AC-552–554 | PR เอกสาร r70 | — | ☐ |
+| PAY-N6 | 06 | guard อ่านสถานะ → ยกเลิกเฉพาะ PI ที่ยังไม่จ่ายผ่าน provider ใต้ lock ก่อน `next()` (`processing` ห้ามยกเลิก → 409); ยกเลิกล้ม → ตรวจซ้ำ → 409 / fail closed | `payment-collections/stripe-session-guard.ts` + integration/unit | AC-552–554 | PR เอกสาร r70 | — | ☑ |
 | PAY-N7 | 06 | (follow-up Q-R70-2 = ก) ยกเลิกก่อนลบที่ route แก้ cart (ADR-036) + GB หมดเวลา (ADR-024), helper ร่วม — กฎ/AC เขียนหลัง PAY-N6 merge | — | — | PAY-N6 | — | ⏸ |
 
 - ลำดับ: PR เอกสาร r70 → PAY-N6 (เริ่มได้ทันทีหลังเอกสาร merge) → planner เขียน spec PAY-N7
