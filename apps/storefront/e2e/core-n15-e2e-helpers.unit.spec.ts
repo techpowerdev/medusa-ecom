@@ -35,6 +35,22 @@ test("AC-550 (1) self-check: มีประกาศ → ถูกจับ; �
   expect(declaresPromotion(read(path.basename(__filename))), "source ของ guard เอง").toBe(false)
 })
 
+// CORE-N17 (spec 01 กฎข้อ 197, AC-561): ครอบ `e2e/support/*.ts` ด้วย — ประกาศได้ที่ `support/promotion.ts` ที่เดียว
+const SUPPORT = path.join(E2E, "support")
+
+test("AC-561: ไฟล์ e2e/support/*.ts ที่ประกาศ createPromotion = [promotion.ts] เท่านั้น", () => {
+  const files = fs.readdirSync(SUPPORT).filter((file) => file.endsWith(".ts"))
+  expect(files, "เห็น support/promotion.ts").toContain("promotion.ts")
+  expect(files.filter((file) => declaresPromotion(fs.readFileSync(path.join(SUPPORT, file), "utf8")))).toEqual([
+    "promotion.ts",
+  ])
+})
+
+test("AC-561 self-check: ประกาศแบบ export ใน support ถูกจับ", () => {
+  expect(declaresPromotion(`export async function ${NAME}(request: APIRequestContext) {`), "export function").toBe(true)
+  expect(declaresPromotion(`export const ${NAME} = async () => {}`), "export const").toBe(true)
+})
+
 test("AC-550 (1): ทั้ง 3 ไฟล์ import createPromotion จาก ./support/promotion", () => {
   for (const file of USERS) {
     expect(read(file), file).toMatch(new RegExp(`import\\s*\\{[^}]*\\b${NAME}\\b[^}]*\\}\\s*from\\s+["']\\./support/promotion["']`))
