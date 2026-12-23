@@ -1,6 +1,8 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-24 (เปิด follow-up r71 บน develop: 5 task SFUI-N16, CORE-N16..N17, PAY-N8..N9 — AC-559–563; คัด follow-up หลัง r69/r70 → 5 task + 6 ข้อ ✕;
+อัปเดตล่าสุด: 2026-12-24 (ปิด follow-up r71 บน develop: 4 task ☑ — train #1060 (CORE-N17 #1055, SFUI-N16 #1056, PAY-N8 #1057, PAY-N9 #1058) + CORE-N16 ✕ #1059
+(สาเหตุคือ Segment Cache ของ Next.js 16.3.8 — ลิงก์ของเราถูก) + เอกสาร #1054 + PR ปิดรอบ; CI flaky 0, pay-19 + sfui-27 ผ่าน; ไม่มี UI เปลี่ยน (ไม่มี qa); follow-up หลัง r71 5 ข้อ (ยังไม่มี task) — ยังไม่ release) ·
+2026-12-24 (เปิด follow-up r71 บน develop: 5 task SFUI-N16, CORE-N16..N17, PAY-N8..N9 — AC-559–563; คัด follow-up หลัง r69/r70 → 5 task + 6 ข้อ ✕;
 แก้ nit review #1052 (บรรทัดสรุป r70, AC-557 (5)) — ไม่มีคำถามค้าง) ·
 2026-12-24 (ปิด follow-up r70 บน develop: 3 task ☑ — PAY-N6 #1047, train #1051 (PAY-N7a #1049, PAY-N7b #1050) + เอกสาร #1046, #1048 + PR ปิดรอบ;
 CI flaky 0 ทุกตัว, pay-19 รันผ่าน; ไม่มี UI (ไม่มี qa); follow-up หลัง r70 6 ข้อ (ยังไม่มี task) — ยังไม่ release) ·
@@ -41,9 +43,9 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
-  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050) เข้า release ถัดไปด้วย ·
+  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050, r71 4 task #1055–#1058) เข้า release ถัดไปด้วย ·
   **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
-- **รอบปัจจุบัน**: **follow-up r71 เปิด 2026-12-24** (5 task SFUI-N16, CORE-N16..N17, PAY-N8..N9 — หัวข้อ "follow-up r71") · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -336,18 +338,18 @@ evidence `docs/evidence/r70/PAY-N6-tests.txt`, `PAY-N7-tests.txt`
   - (ADR-015 ภาคผนวก 3) จองสต็อก/สร้าง order ก่อนแสดง QR (`pending_authorization`) — owner ยังไม่สั่ง → ไม่อยู่ใน r71 (รอ owner สั่ง)
   - (review #1052 nit) บรรทัดสรุป "r70 3 task" + AC-557 (5) ระบุ test ที่ไม่แก้ให้ครบ → **แก้แล้วใน PR เอกสาร r71**
 
-## follow-up r71 (develop — owner 2026-12-24 "เริ่มเลย": คัด follow-up หลัง r69/r70 ที่ทำได้โดยไม่ต้องตัดสิน)
+## follow-up r71 (develop — owner 2026-12-24 "เริ่มเลย": คัด follow-up หลัง r69/r70 ที่ทำได้โดยไม่ต้องตัดสิน; ปิด 2026-12-24 — 4 task ☑ + CORE-N16 ✕)
 
 ที่มา: "follow-up หลัง r69" + "follow-up หลัง r70" ข้างบน ตรวจบน develop `26d6d296` · AC-559–563 (AC-515–519, 532–539 สงวน; 520–531 = feature) ·
 Depends ทุกตัว = PR เอกสาร r71 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r71/<TASK>-tests.txt` · task id ไม่มี suffix ตัวอักษร
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
-| SFUI-N16 | 09 | (test-only) AC-549 (1) ตรวจช่อง + error ใต้ header แทน label sr-only + ห่อ AC-549 (3) ด้วย `step` | `e2e/sfui-27-focus-under-header.spec.ts` | AC-559 | — | ☑ #1056 |
-| CORE-N16 | 01 | 404 ของ prefetch ลิงก์สินค้าที่ 1280 หลังเพิ่มสินค้า — e2e red ก่อน; ทำซ้ำไม่ได้ = ปิดไม่มีโค้ด | `e2e/core-n16-product-link-prefetch.spec.ts`, (ถ้าแก้) `cart-dropdown`, `cart/components/item` | AC-560 | ✓ ถ้าแก้โค้ด | ✕ ปิดไม่มีโค้ด (Next segment prefetch MISS — evidence) |
-| CORE-N17 | 01 | (test-only) guard `createPromotion` ครอบ `e2e/support/` | `e2e/core-n15-e2e-helpers.unit.spec.ts` | AC-561 | — | ☑ #1055 |
-| PAY-N8 | 06 | hook PAY-N7a query `payment_collection` ครั้งเดียว + ลบ `checkCollectionStripeSessions` ที่ไม่มีผู้ใช้ | `workflows/hooks/refresh-payment-collection-paid-guard.ts`, `lib/stripe-session-guard.ts` | AC-562 | — | ☑ #1057 |
-| PAY-N9 | 06 | (test-only) integration กฎ 46a สถานะไม่รู้จัก/ไม่มีสถานะ → retry/give_up | `integration-tests/http/group-buy-payment-check.spec.ts` | AC-563 | — | ☑ #1058 |
+| SFUI-N16 | 09 | (test-only) AC-549 (1) ตรวจช่อง + error ใต้ header แทน label sr-only + ห่อ AC-549 (3) ด้วย `step` | `e2e/sfui-27-focus-under-header.spec.ts` | AC-559 | — | ☑ #1056 (train #1060) |
+| CORE-N16 | 01 | 404 ของ prefetch ลิงก์สินค้าที่ 1280 หลังเพิ่มสินค้า — e2e red ก่อน แล้วปิดตามกฎ 196 (ทำซ้ำได้ 3/3 แต่สาเหตุนอกลิงก์ของเรา) | `e2e/core-n16-product-link-prefetch.spec.ts` | AC-560 | — | ✕ #1059 (Segment Cache ของ Next.js 16.3.8 — evidence) |
+| CORE-N17 | 01 | (test-only) guard `createPromotion` ครอบ `e2e/support/` | `e2e/core-n15-e2e-helpers.unit.spec.ts` | AC-561 | — | ☑ #1055 (train #1060) |
+| PAY-N8 | 06 | hook PAY-N7a query `payment_collection` ครั้งเดียว + ลบ `checkCollectionStripeSessions` ที่ไม่มีผู้ใช้ | `workflows/hooks/refresh-payment-collection-paid-guard.ts`, `lib/stripe-session-guard.ts` | AC-562 | — | ☑ #1057 (train #1060) |
+| PAY-N9 | 06 | (test-only) integration กฎ 46a สถานะไม่รู้จัก/ไม่มีสถานะ → retry/give_up | `integration-tests/http/group-buy-payment-check.spec.ts` | AC-563 | — | ☑ #1058 (train #1060) |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r71 → train A (ไม่มี UI): SFUI-N16 + CORE-N17 + PAY-N8 + PAY-N9 → CORE-N16 (e2e red; ถ้าแก้โค้ดต้องผ่าน qa) · ทั้ง 5 ตัวขนานได้ (∥ — ไม่มีไฟล์ร่วม)
 - closure `refund_email` (CI รัน pay-19): PAY-N8 (`src/workflows/hooks/*`, `src/lib/*stripe*`), CORE-N16 ถ้าแก้ `modules/cart/*` · ไม่อยู่: SFUI-N16, CORE-N17, PAY-N9 (`integration-tests/` — `backend=true` อย่างเดียว)
@@ -359,6 +361,15 @@ Depends ทุกตัว = PR เอกสาร r71 · branch `feat/<TASK>-<s
   - N-1 Space ระหว่างรอแล้วปุ่มหลุดจอ — ถ้าเลื่อนกลับตอนคืน focus ผู้ใช้เมาส์ที่เลื่อนหน้าระหว่างรอจะถูกดึงกลับ (หน้ากระโดด) ซึ่งแย่กว่า; กด Tab/Shift+Tab ครั้งถัดไป browser เลื่อนหา focus เอง → คง `preventScroll` ตามกฎ 127 (b)
   - TASK_ID ไม่รับ `PAY-N7a` — เลิกใช้ suffix ตัวอักษรใน task id ของ follow-up (`<PREFIX>-N<เลข>` ตาม CLAUDE.md) จึงไม่ต้องขยาย regex
   - race ระดับ ms ระหว่างสอง request สร้าง session — การลบ/สร้าง session อยู่ใน route ของ Medusa ที่ lock ไม่ครอบ; PI ใหม่เพิ่งสร้าง ลูกค้าแทบไม่มีเวลาจ่าย, D เป็นตาข่าย — ปิดได้แค่ด้วยการเขียน route สร้าง session เอง (ขัด CLAUDE.md ข้อ 1)
+- **ผลจริง**: merge #1054 (เอกสาร r71 — review รอบ 2) → train #1060 (CORE-N17 #1055, SFUI-N16 #1056, PAY-N8 #1057, PAY-N9 #1058; CI ครบทุก job flaky 0, pay-19 + sfui-27 ผ่าน) →
+  CORE-N16 ✕ #1059 (ทำซ้ำได้ 3/3 แต่ 404 มาจาก Segment Cache ของ Next.js 16.3.8 — `href` ของเรา = 200, ผลแค่ console; reviewer + session หลักแนะนำไม่ตั้ง task `prefetch={false}`) ·
+  ไม่มี UI เปลี่ยน → ไม่มี qa · ปิด 2026-12-24 (ยังไม่ release)
+- **follow-up หลัง r71** (ยังไม่มี task):
+  - (spec 01 — งาน bump Next.js) ตอน bump `next` ลอง probe CORE-N16 ซ้ำตามวิธีใน `docs/evidence/r71/CORE-N16-tests.txt` (ไม่มีหัวข้อ checklist bump Next ใน spec 07/ROADMAP — บันทึกไว้ที่นี่และท้าย Tasks r71 ของ spec 01)
+  - (spec 06) review #1058: GB — PI ที่เคยมี `status` แล้วต่อมาไม่มี → นับ `unpaid`/ยกเลิก (ไม่เสี่ยงเงิน: cancel atomic; Stripe API คืน `status` เสมอ)
+  - (spec 06) review #1057: mock `query.graph` ที่ไม่ใช้ใน `src/lib/__tests__/stripe-session-guard.unit.spec.ts:19-21`
+  - (spec 09) review #1056: `top(error)` เป็น strict locator — ถ้าวันหลังมี error หลายแถวต้องระบุแถว
+  - (spec 01) review #1055: filter `.ts` ของ guard นับ `support/*.unit.spec.ts` ด้วย (ยอมรับ)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 

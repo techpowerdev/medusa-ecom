@@ -2358,7 +2358,7 @@ none (test-only)
      ตัด `labelBelowHeader` (comment `:97` แก้ตาม); (b) ห่อ AC-549 (3) ด้วย fixture `step` (title ไม่มี body/ข้อมูลลูกค้า — กฎ 30d4 spec 07); assert/ค่าที่คาดอื่นเดิม
 
 ### Acceptance criteria (r71 — spec 09)
-- ☑ #1056 AC-559 (SFUI-N16, กฎ 130) `e2e/sfui-27-focus-under-header.spec.ts`: (1) AC-549 (1) poll ได้ `{ inputBelowHeader: true, errorBelowHeader: true }` — `group-selection-quantity-error` render ใต้ช่อง
+- ☑ #1056 (train #1060) AC-559 (SFUI-N16, กฎ 130) `e2e/sfui-27-focus-under-header.spec.ts`: (1) AC-549 (1) poll ได้ `{ inputBelowHeader: true, errorBelowHeader: true }` — `group-selection-quantity-error` render ใต้ช่อง
   (`group-join.tsx:344,357`) จึงแทบตามช่องเสมอ (review #1054): **หลักฐานหลักคือ mutant ในเครื่อง** (ไม่ commit): ลบ `data-action-form` (`group-join.tsx:240`) → test ล้ม
   (ถ้าไม่ล้มเพราะ browser เลื่อนให้เอง บันทึกผลแบบ AC-549 (1) เดิม — ผล mutant ทั้งสองทางต้องอยู่ใน evidence); (2) AC-549 (3) อยู่ใน `step` อย่างน้อย 1 ตัว และ assert เดิม; (3) test อื่นในไฟล์ผ่านโดยไม่แก้ — ผลใน `docs/evidence/r71/SFUI-N16-tests.txt`
 
@@ -2368,9 +2368,11 @@ e2e prod build (375): AC-559
 ### Tasks (r71 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N16 | ☑ #1056 (test-only) AC-549 (1) ตรวจช่อง + ข้อความ error ใต้ header แทน label sr-only + ห่อ AC-549 (3) ด้วย `step` (กฎ 130) | `e2e/sfui-27-focus-under-header.spec.ts` | ~0 + ~10 test | AC-559 | PR เอกสาร r71 | — |
+| SFUI-N16 | ☑ #1056 (train #1060) (test-only) AC-549 (1) ตรวจช่อง + ข้อความ error ใต้ header แทน label sr-only + ห่อ AC-549 (3) ด้วย `step` (กฎ 130) | `e2e/sfui-27-focus-under-header.spec.ts` | ~0 + ~10 test | AC-559 | PR เอกสาร r71 | — |
 
-∥ ทุก task r71 · ไม่อยู่ใน closure `refund_email` · × feature: ไม่แตะ
+∥ ทุก task r71 · ไม่อยู่ใน closure `refund_email` · × feature: ไม่แตะ ·
+**ผลจริง**: #1054 (spec) → train #1060 (SFUI-N16 #1056 — sfui-27 รันผ่านใน CI) · ปิด 2026-12-24 ·
+follow-up (ยังไม่มี task — ROADMAP "follow-up หลัง r71"): (review #1056) ตัวอ่าน `top(error)` เป็น strict locator — ถ้าวันหลังมี error หลายแถวต้องระบุแถว
 
 ### Open questions (r71 — spec 09)
 none
