@@ -4297,3 +4297,53 @@ evidence `docs/evidence/r68/<TASK>-tests.txt`
 
 ### Open questions (r68 — spec 01)
 none
+
+## Follow-up r69 — helper ของ e2e ที่ซ้ำ (2026-12-23 — owner "ทำรอบ r69 … มีงานค้างอื่นที่ทำได้เลยอีกไหม")
+Status: draft · ตรวจบน develop `4d71fc02` · ต่อจากกฎข้อ 194 · AC-550 (AC-547–549 + AC-551 = spec 09; AC-515–519 และ AC-532–539 สงวนไว้, AC-520–531 = ฝั่ง feature)
+ที่มา: nit review #1029 (follow-up ท้าย Tasks r68 ของ spec 09 ข้อ (3)) · backlog "ปิดรอบ 58" (CORE-117 #773 — `createPromotion` local)
+Out of scope: เปลี่ยนโค้ดแอป (test-only) · `support/promotion.ts` แบบอื่น (campaign/automatic)
+
+### สาเหตุ (path ใต้ `apps/storefront/`, ตรวจบน `4d71fc02`)
+- `e2e/core-n13-cart-address.unit.spec.ts:11-12` ประกาศ type เอง + cast `medusa as unknown as { cartAddress?: … }` (เขียนตอน export ยังไม่มี — ให้ red บน develop) ทั้งที่
+  `e2e/support/medusa.ts` export `cartAddress` แล้ว (CORE-N13 #1029) — `!` ที่ `:16`, `:24` และ `typeof … toBe("function")` เหลือเป็นเศษ
+- `createPromotion` local 3 ชุดที่ body เท่ากับ `e2e/support/promotion.ts:10-24` (โค้ด 10% ทั้ง order ไม่ผูก campaign): `e2e/core-14g-action-stale-jwt.spec.ts:25-39`,
+  `e2e/core-40-discount-action-race.spec.ts:20-34` (prefix `CORE40${tag}`), `e2e/pay-28-cart-edit-paid-guard.spec.ts:30-46` (ใช้ `admin` ระดับไฟล์ + `ok()`) — ต่างกันแค่รูป `code` (ไม่มี `-`)
+
+### What Medusa already gives us (r69 — spec 01)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| สร้างโค้ดส่วนลดใน e2e | `POST /admin/promotions` (Admin API ของ Medusa) | ใช้ตามเดิมผ่าน helper เดิม `e2e/support/promotion.ts` (มีผู้ใช้ ≥ 2 อยู่แล้ว) |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (r69 — spec 01)
+195. (CORE-N15 — test-only) (a) `core-n13-cart-address.unit.spec.ts` import `cartAddress` จาก `./support/medusa` ตรง (ไม่มี `as unknown`, type ประกาศเอง, `!` และ assert `typeof`);
+     assert ค่าเดิมทุกตัว; (b) ไฟล์ `e2e/*.spec.ts` ไม่ประกาศ `createPromotion` เอง — ทั้ง 3 ไฟล์เรียก `createPromotion(request, admin, "<PREFIX>")` ของ `support/promotion.ts`
+     (prefix คงชื่อ task เช่น `"CORE14G"`, `"CORE40A"`/`"CORE40B"`, `"PAY28"`); ถ้า test ใดพึ่งรูป `code` แบบไม่มี `-` builder หยุดและรายงาน (ไม่แก้ helper ให้คืนรูปเดิม);
+     ลบ promotion ใน `finally` เดิม; assert/ลำดับ step อื่นเดิม
+
+### Acceptance criteria (r69 — spec 01)
+- AC-550 (CORE-N15, กฎข้อ 195) (1) static ใหม่ใน `e2e/core-n13-cart-address.unit.spec.ts` (หรือไฟล์ guard ใหม่ `e2e/core-n15-e2e-helpers.unit.spec.ts`): source ของ `core-n13-cart-address.unit.spec.ts`
+  ไม่มี `as unknown`; ไม่มีไฟล์ `e2e/*.spec.ts` ที่ประกาศ `function createPromotion`/`const createPromotion` (regex บน source — ประกอบ pattern จากชิ้นส่วนแบบกฎ 194c เพื่อไม่จับไฟล์ guard เอง)
+  + self-check fixture (มีประกาศ → ถูกจับ; มีแค่ import → ไม่ถูกจับ) (**ล้มบน develop** — 3 ไฟล์ + cast); test เดิมของ AC-543 (1) ผ่าน;
+  (2) e2e `core-14g-action-stale-jwt`, `core-40-discount-action-race` ผ่าน (prod build); `pay-28-cart-edit-paid-guard` ผ่านในเครื่องถ้ามี Stripe key ตาม CLAUDE.md ไม่งั้นระบุว่ารอ CI —
+  ผลใน `docs/evidence/r69/CORE-N15-tests.txt`
+
+### Non-functional (r69 — spec 01)
+none
+
+### Test plan (r69 — spec 01)
+static (`test:e2e:unit`): AC-550 (1) · e2e prod build: AC-550 (2)
+
+### Tasks (r69 — spec 01)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| CORE-N15 | (test-only) `cartAddress` import ตรง + `createPromotion` local 3 ไฟล์ → `support/promotion.ts` + guard (กฎข้อ 195) | `e2e/core-n13-cart-address.unit.spec.ts`, `e2e/{core-14g-action-stale-jwt,core-40-discount-action-race,pay-28-cart-edit-paid-guard}.spec.ts`, (ใหม่ถ้าแยก) `e2e/core-n15-e2e-helpers.unit.spec.ts` | ~−45 + ~30 test | AC-550 | PR เอกสาร r69 | — |
+
+CORE-N15 ∥ ทุก task r69 (ไม่มีไฟล์ร่วม) · closure `refund_email`: ไฟล์ที่แตะไม่อยู่ในรายการ e2e ของ `tools/ci/classify-changes.sh:50-58` (pay-19 + support ที่ import; `support/promotion.ts` ไม่แตะ)
+→ CI ไม่รัน pay-19 (builder ยืนยันด้วย `e2e/ops-n2-refund-email-gate.unit.spec.ts`) · × feature: `support/promotion.ts` ไม่แก้; guard (1) ตรวจ `e2e/*.spec.ts` ของ feature
+ตอน PR sync (grep บน develop ไม่พบไฟล์อื่น — ถ้า feature เพิ่มประกาศเองต้องย้ายบน feature ก่อน sync) · evidence `docs/evidence/r69/CORE-N15-tests.txt`
+
+### Open questions (r69 — spec 01)
+none
