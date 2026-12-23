@@ -1477,6 +1477,11 @@ unit Vitest: AC-506 (+ mutant ในเครื่อง)
 ∥ ทุก task r67 (ไม่มีไฟล์ร่วม — OPS-N5 แตะ test พร้อมเพย์คนละไฟล์) · อยู่ใน closure `refund_email` (`src/*promptpay*` — กฎ 33 spec 07) → CI รัน pay-19 ·
 evidence `docs/evidence/r67/PAY-N4-tests.txt`
 
+follow-up (ยังไม่มี task — owner 2026-12-23 บันทึกไว้):
+- (review #1016) `apps/storefront/src/pay-32-completed-cart.test.tsx:303` assert ว่า HTML ไม่มี `checkout-button` **ผ่านเสมอ** เพราะ fixture `COMPLETED` (`:63`) ไม่มี `region`
+  (ตาม review: ไม่มี region ปุ่มไม่ render อยู่แล้วไม่ว่า cart จะ completed หรือไม่ — builder ยืนยันด้วย mutant) → ใส่ `region` ใน fixture ที่เคสนั้นใช้ + self-check ว่าเคส cart ไม่ completed ที่มี `region` เดียวกัน**มี** `checkout-button`
+  (test ของ PAY-32 กฎข้อ 34; ไฟล์เดียวกับที่ OPS-N5 แตะ — ทำหลัง OPS-N5 merge)
+
 ### Open questions (r67 — spec 06)
 none
 
