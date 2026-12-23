@@ -149,7 +149,7 @@
 }
 
 @layer utilities {
-  /* SFUI-8: ป้ายลอยของ common/components/input ย้ายเป็น peer / peer-* บน label ของ component นั้น
+  /* SFUI-8: ป้ายลอยของช่องกรอกเดิมเคยย้ายเป็น peer / peer-* บน label ของช่อง (ปัจจุบันใช้ label เหนือช่องของ `Field` + `Input` ของ shadcn — SFUI-11a/26k)
      (rule `input ~ label` เดิมจับ <label> ทุกตัวที่ตามหลัง <input> พี่น้อง เช่น option-button บน PDP) */
 
   input:-webkit-autofill,

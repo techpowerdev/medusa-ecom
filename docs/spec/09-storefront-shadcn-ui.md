@@ -2291,7 +2291,7 @@ none
   (render ของจริงต่อใน `src/modules/group-buy/components/group-page/group-join.test.tsx` — `hasAttribute`) (**ล้มบน develop**); (3) e2e: computed `scroll-margin-top` ของช่องในฟอร์ม `useActionForm` หนึ่งฟอร์ม (เช่น login) และของ notice
   `session_expired` หน้า login = `"112px"` ทั้งสองที่; static: `src/**` มี `7rem` ที่ประกาศ custom property เท่านั้น และไม่มี `scroll-mt-28`; unit `core-118-login-notice-scroll.test.tsx` ตรวจ class ใหม่;
   regression: AC-294 ทั้งไฟล์ `sfui-27-focus-under-header`, CORE-118 (`core-118-login-notice-under-header`), `group-buy-join`
-- AC-551 (SFUI-N15, กฎ 129) static ต่อใน `e2e/sfui-26-forms.unit.spec.ts`: ไม่มีคำ `LEGACY_SPINNER_PENDING`/`legacyIcon` ใน source ของไฟล์ตัวเอง (อ่านด้วย `fs` แล้วประกอบคำจากชิ้นส่วนแบบกฎ 194c spec 01)
+- ☑ AC-551 (SFUI-N15, กฎ 129) static ต่อใน `e2e/sfui-26-forms.unit.spec.ts`: ไม่มีคำ `LEGACY_SPINNER_PENDING`/`legacyIcon` ใน source ของไฟล์ตัวเอง (อ่านด้วย `fs` แล้วประกอบคำจากชิ้นส่วนแบบกฎ 194c spec 01)
   และ guard เดิมยังจับ fixture ที่ import `@modules/common/icons/spinner` (self-check); static ใหม่ในไฟล์เดียวกัน: ไฟล์ใต้ `src/**` และ `e2e/**` ที่มีคำ `common/components/input`
   = allow-list `["e2e/sfui-13-form-guard.unit.spec.ts", "e2e/sfui-8-floating-label.unit.spec.ts"]` (guard ที่อ้างถึงการลบโดยตั้งใจ — บรรทัด `:7` ของไฟล์หลังต้องเขียนเป็นอดีต) (**ล้มบน develop** — 4 ไฟล์เกิน);
   `pnpm --filter storefront test:e2e:unit` ผ่านทั้งชุด
@@ -2308,7 +2308,7 @@ regression SFUI-N13: AC-548 (4) — ปุ่มทั้งเว็บผ่�
 |----|------|------|------|----|---------|------|
 | SFUI-N13 | ปุ่ม busy ไม่ทำ focus หลุด: คง `disabled` + wrapper คืน focus เมื่อ busy จบ (กฎ 127; Q-R69-1 = ข) | `src/components/button.tsx`, `src/components/button.test.tsx`, `e2e/{sfui-20-address,core-19c-delete-button-error,sfui-n9-search-pending}.spec.ts` | ~30 LOC + ~180 test | AC-547, AC-548 | PR เอกสาร r69 | ✓ (คีย์บอร์ดล้วน 375/1280: ลบที่อยู่ล้ม, ลบแถว /cart ล้ม, ปุ่มค้นหา; screen reader อ่านปุ่มหลังจบ) |
 | SFUI-N14 | ฟอร์มซื้อกลุ่มมี `data-action-form` + ค่า scroll-margin ตัวเดียว (กฎ 128) | `src/modules/group-buy/components/group-page/group-join.tsx`, `src/styles/globals.css`, `src/modules/account/templates/login-template.tsx`, `src/core-118-login-notice-scroll.test.tsx`, `src/modules/group-buy/components/group-page/group-join.test.tsx` (ต่อ), `e2e/sfui-27-focus-under-header.spec.ts` | ~5 LOC + ~60 test | AC-549 | PR เอกสาร r69 | ✓ (ฟอร์มซื้อกลุ่ม 375: ช่องผิดไม่โดน header บัง) |
-| SFUI-N15 | (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard (กฎ 129) | `e2e/sfui-26-forms.unit.spec.ts`, `src/styles/globals.css` (comment), `e2e/{sfui-5a-common,sfui-11-form-field,sfui-8-floating-label}.spec.ts`, `e2e/sfui-8-floating-label.unit.spec.ts` | ~−15 + ~30 test | AC-551 | PR เอกสาร r69 | — |
+| SFUI-N15 | ☑ (test/comment) ถอด `LEGACY_SPINNER_PENDING` + comment `common/components/input` ล้าสมัย + guard (กฎ 129) | `e2e/sfui-26-forms.unit.spec.ts`, `src/styles/globals.css` (comment), `e2e/{sfui-5a-common,sfui-11-form-field,sfui-8-floating-label}.spec.ts`, `e2e/sfui-8-floating-label.unit.spec.ts` | ~−15 + ~30 test | AC-551 | PR เอกสาร r69 | — |
 
 SFUI-N13 ∥ SFUI-N14 ∥ SFUI-N15 ยกเว้นไฟล์ร่วม: SFUI-N14 × SFUI-N15 (`src/styles/globals.css` — คนละบรรทัด `:126-131` กับ `:152`; ตัวที่ merge ทีหลัง sync) ·
 SFUI-N13 แตะ wrapper ที่ทุกปุ่มใช้ → merge ท้ายสุดของ spec นี้ (e2e regression กว้างสุด) · closure `refund_email` (กฎ 33 spec 07): SFUI-N13 อยู่ (`src/components/*`) → CI รัน pay-19;

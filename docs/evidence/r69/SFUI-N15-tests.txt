@@ -1,0 +1,46 @@
+# SFUI-N15 (spec 09 กฎ 129, AC-551) — ผล test บน branch feat/SFUI-N15-legacy-cleanup (ฐาน origin/develop fc7c36cf)
+
+## Red — เพิ่ม test AC-551 ก่อนแก้ (บน develop): 3 ล้ม / 25 ผ่าน
+- คำ LEGACY_SPINNER_PENDING ยังอยู่ใน source; importsLegacySpinner ยังไม่มี; guard คำช่องกรอกเดิมเกิน allow-list 4 ไฟล์ (globals.css, sfui-5a-common, sfui-11-form-field, sfui-8-floating-label.spec) — ไฟล์ guard เองไม่ถูกจับ (pattern ประกอบจากชิ้นส่วน)
+
+✘  25 [unit] › e2e/sfui-26-forms.unit.spec.ts:641:7 › AC-551 (SFUI-N15, กฎ 129): ไม่มีกลไก/คำอ้างถึงของที่ลบไปแล้ว › source ของไฟล์นี้ไม่มีกลไกรายการรอย้าย spinner เดิมแล้ว (1ms)
+✘  26 [unit] › e2e/sfui-26-forms.unit.spec.ts:646:7 › AC-551 (SFUI-N15, กฎ 129): ไม่มีกลไก/คำอ้างถึงของที่ลบไปแล้ว › self-check: guard import common/icons/spinner ยังจับ fixture ที่ import ด้วย alias และ path สัมพัทธ์ (1ms)
+✘  27 [unit] › e2e/sfui-26-forms.unit.spec.ts:653:7 › AC-551 (SFUI-N15, กฎ 129): ไม่มีกลไก/คำอ้างถึงของที่ลบไปแล้ว › ไฟล์ใต้ src/** และ e2e/** ที่มีคำ common/components/input = allow-list ของ guard ที่อ้างถึงการลบโดยตั้งใจ (45ms)
+3 failed
+25 passed (2.4s)
+
+## Green — pnpm exec playwright test --project=unit e2e/sfui-26-forms.unit.spec.ts
+✓   1 [unit] › e2e/sfui-26-forms.unit.spec.ts:53:5 › AC-260: react-hook-form/@hookform/resolvers/zod pin ตรงตัวใน dependencies และเท่ากับ apps/backend (3ms)
+✓   2 [unit] › e2e/sfui-26-forms.unit.spec.ts:61:5 › AC-260: ไม่มี src/components/ui/form.tsx (ADR-043 D2 ก — Controller + Field) (0ms)
+✓   3 [unit] › e2e/sfui-26-forms.unit.spec.ts:65:5 › AC-260: import react-hook-form/zod/@hookform/resolvers เฉพาะ src/lib/forms/**, use-action-form.ts และไฟล์ฟอร์มกฎ 94 (39ms)
+✓   4 [unit] › e2e/sfui-26-forms.unit.spec.ts:71:5 › AC-260: guard จับ import จริง (ตัวอย่าง) (0ms)
+✓   5 [unit] › e2e/sfui-26-forms.unit.spec.ts:132:7 › AC-280 (SFUI-26m, กฎ 108): import ของ zod ใน src/** (จบขั้น 2, specifier "zod/mini") › (1)(2) ทุก value import ของ zod เป็น namespace จาก specifier ที่กำหนด; ไม่มี z.config/locales (177ms)
+✓   6 [unit] › e2e/sfui-26-forms.unit.spec.ts:138:7 › AC-280 (SFUI-26m, กฎ 108): import ของ zod ใน src/** (จบขั้น 2, specifier "zod/mini") › (4) ตัวตรวจจับ import ที่ผิด (fixture) (2ms)
+✓   7 [unit] › e2e/sfui-26-forms.unit.spec.ts:240:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › src/components/ui/spinner.tsx เป็นผลของ CLI ที่อยู่ใน shadcn-ui.json (AC-19) (0ms)
+✓   8 [unit] › e2e/sfui-26-forms.unit.spec.ts:244:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › ไม่มี LoaderCircle คู่กับ animate-spin และไม่มี element ที่หมุนด้วย animate-spin เองนอก ui/ (90ms)
+✓   9 [unit] › e2e/sfui-26-forms.unit.spec.ts:257:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › ไม่มีไฟล์ import common/icons/spinner (77ms)
+✓  10 [unit] › e2e/sfui-26-forms.unit.spec.ts:261:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › ไม่มีข้อความ "Loading" ใน JSX นอก ui/ (aria-label ของ Spinner ตั้งเป็นไทย) (76ms)
+✓  11 [unit] › e2e/sfui-26-forms.unit.spec.ts:273:7 › AC-270 (SFUI-26j, กฎ 105): icon กำลังโหลด = Spinner ของ shadcn › ทุก <Spinner> นอก ui/ ส่ง aria-label ไทย กำลังโหลด (ค่าเริ่มต้นของ CLI คือ Loading) (77ms)
+✓  12 [unit] › e2e/sfui-26-forms.unit.spec.ts:328:7 › AC-487 (SFUI-N1, กฎ 115b): ทุก <Spinner> นอก ui/ มี motion-reduce:animate-none › self-check: fixture ที่ไม่มี class ถูกจับ ที่มี class ผ่าน (1ms)
+✓  13 [unit] › e2e/sfui-26-forms.unit.spec.ts:342:7 › AC-487 (SFUI-N1, กฎ 115b): ทุก <Spinner> นอก ui/ มี motion-reduce:animate-none › src/**/*.tsx (ไม่ใช่ ui/ และ test) (51ms)
+✓  14 [unit] › e2e/sfui-26-forms.unit.spec.ts:392:7 › AC-487 (b) (SFUI-N1, กฎ 115b): <Spinner> ในปุ่ม aria-hidden › self-check: spinner ในปุ่มที่ไม่มี aria-hidden ถูกจับ, มี aria-hidden ผ่าน, spinner นอกปุ่มไม่ถูกจับ (0ms)
+✓  15 [unit] › e2e/sfui-26-forms.unit.spec.ts:397:7 › AC-487 (b) (SFUI-N1, กฎ 115b): <Spinner> ในปุ่ม aria-hidden › src/**/*.tsx (ไม่ใช่ ui/ และ test) (46ms)
+✓  16 [unit] › e2e/sfui-26-forms.unit.spec.ts:450:7 › AC-500 (2) (SFUI-N4, กฎ 118c): <Spinner> ในปุ่มอยู่ใต้ wrapper Button ที่มี busy/isLoading › self-check: ไม่มี busy ถูกจับ, import จาก ui/button ถูกจับ, มี busy/isLoading ผ่าน, spinner นอกปุ่มไม่ถูกจับ (1ms)
+✓  17 [unit] › e2e/sfui-26-forms.unit.spec.ts:457:7 › AC-500 (2) (SFUI-N4, กฎ 118c): <Spinner> ในปุ่มอยู่ใต้ wrapper Button ที่มี busy/isLoading › src/**/*.tsx (ไม่ใช่ ui/, test และตัว wrapper) (44ms)
+✓  18 [unit] › e2e/sfui-26-forms.unit.spec.ts:465:7 › AC-489 (SFUI-N1, กฎ 115d): autoComplete ของที่อยู่ › ไม่มี "locality" (ไม่ใช่ token ของ HTML autocomplete — city ใช้ address-level2) ใน src/**/*.tsx (44ms)
+✓  19 [unit] › e2e/sfui-26-forms.unit.spec.ts:524:7 › AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx › มี <form> และ import Controller, useForm จาก react-hook-form + zodResolver; ไม่ใช้ useActionForm (2ms)
+✓  20 [unit] › e2e/sfui-26-forms.unit.spec.ts:532:7 › AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx › ทุก control ในไฟล์อยู่ใน render ของ Controller (1ms)
+✓  21 [unit] › e2e/sfui-26-forms.unit.spec.ts:539:7 › AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx › ตัวตรวจ Controller render จับ control นอก Controller (ตัวอย่าง) (0ms)
+✓  22 [unit] › e2e/sfui-26-forms.unit.spec.ts:551:7 › AC-279 (2) (SFUI-26l, กฎ 107): group-join.tsx › ยัง sync cookie aff ด้วย syncAffiliateBefore ก่อน joinGroupBuy (spec 05 กฎ 31) (2ms)
+✓  23 [unit] › e2e/sfui-26-forms.unit.spec.ts:595:7 › SFUI-26k: ไม่มีอักขระ zero-width/BOM ดิบในไฟล์ test › src/**/*.test.{ts,tsx} และ e2e/**/*.ts ไม่มี U+200B–U+200D, U+2060, U+FEFF ดิบ (92ms)
+✓  24 [unit] › e2e/sfui-26-forms.unit.spec.ts:602:7 › SFUI-26k: ไม่มีอักขระ zero-width/BOM ดิบในไฟล์ test › self-check: ตัวตรวจจับทุกอักขระในชุด (สร้างด้วย fromCodePoint) และไม่จับ escape ที่เขียนเป็นข้อความ (0ms)
+✓  25 [unit] › e2e/sfui-26-forms.unit.spec.ts:634:7 › AC-551 (SFUI-N15, กฎ 129): ไม่มีกลไก/คำอ้างถึงของที่ลบไปแล้ว › source ของไฟล์นี้ไม่มีกลไกรายการรอย้าย spinner เดิมแล้ว (0ms)
+✓  26 [unit] › e2e/sfui-26-forms.unit.spec.ts:639:7 › AC-551 (SFUI-N15, กฎ 129): ไม่มีกลไก/คำอ้างถึงของที่ลบไปแล้ว › self-check: guard import common/icons/spinner ยังจับ fixture ที่ import ด้วย alias และ path สัมพัทธ์ (0ms)
+✓  27 [unit] › e2e/sfui-26-forms.unit.spec.ts:646:7 › AC-551 (SFUI-N15, กฎ 129): ไม่มีกลไก/คำอ้างถึงของที่ลบไปแล้ว › ไฟล์ใต้ src/** และ e2e/** ที่มีคำ common/components/input = allow-list ของ guard ที่อ้างถึงการลบโดยตั้งใจ (31ms)
+✓  28 [unit] › e2e/sfui-26-forms.unit.spec.ts:656:7 › AC-551 (SFUI-N15, กฎ 129): ไม่มีกลไก/คำอ้างถึงของที่ลบไปแล้ว › self-check: ตัวตรวจคำจับ fixture ที่มีคำเต็ม (ประกอบตอน runtime) และไม่จับ fixture ที่ไม่มี (0ms)
+28 passed (1.4s)
+
+## pnpm --filter storefront test:e2e:unit (ทั้งชุด)
+418 passed (4.6s)
+
+## pnpm lint && pnpm typecheck — ผ่าน (0 errors; warning เดิมของ repo ไม่มีในไฟล์ที่แตะ)

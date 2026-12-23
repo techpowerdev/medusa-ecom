@@ -98,7 +98,7 @@ test("AC-28: login และ register — label เหนือช่อง, * �
     await expectThai(page, labelIds(LOGIN))
     expect(await login.getByTestId("email-input").evaluate((el) => getComputedStyle(el).height)).toBe("36px")
     await expect(login.getByTestId("email-input")).toHaveAccessibleName("อีเมล")
-    // ชื่อของปุ่มตามสถานะ (กฎ 34) — ค่าจากโค้ดของ common/components/input
+    // ชื่อของปุ่มตามสถานะ (กฎ 34) — ค่าจากโค้ดของ common/components/password-input
     const toggle = login.getByTestId("password-input-toggle")
     await expect(toggle).toHaveAccessibleName("แสดงรหัสผ่าน")
     await expect(toggle).toHaveAttribute("aria-pressed", "false")
