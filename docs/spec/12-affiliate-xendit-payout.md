@@ -1,7 +1,7 @@
 # 12 Affiliate ถอนค่าคอมเอง + โอนผ่าน Xendit
 Status: draft (planner 2026-12-19; แก้ตาม owner Q-XP-2..5 + review #842 วันเดียวกัน; follow-up XP-N3/N5/N6/N7 + กฎ 24–27 + AC-394–397 วันเดียวกัน; follow-up XP-N8/N9 + กฎ 28–32 + AC-399–404 วันเดียวกัน; Q-XP-9 = ก วันเดียวกัน; follow-up XP-N10/N11 + กฎ 33–34 + AC-407–409 วันเดียวกัน; portal ใช้ U+00A0 ตามกฎ 34 ด้วย (owner) วันเดียวกัน; follow-up XP-N12 + กฎ 35 + AC-410 วันเดียวกัน; follow-up XP-N13/N14 + กฎ 36–37 + AC-411–414 (planner 2026-12-20 จาก `GET /payouts_channels?currency=THB` ของ Xendit test mode จริง — owner อนุมัติ XP-N13 2026-12-20); follow-up XP-N15 + กฎ 38 + AC-415 (session หลัก 2026-12-20 จาก qa #894 N1/N2 — builder XP-N15 เพิ่ม)) · ADR-050 accepted 2026-12-19 · branch `feature/xendit-payout` (ยังไม่ merge เข้า develop — owner 2026-12-19) · ผล probe `POST /v3/payouts` 2026-12-20 + กฎ 40 (KYC — spec 13) + กฎ 41/AC-427 (ตัด PromptPay — XP-N17) + กฎ 21 (ประตูรวม KYC, XP-N16, XP-N17) ตามคำตอบ owner Q-KYC-0..5 (planner 2026-12-20) · **กฎ 42 (บัญชีปลายทางย้ายจาก `payout_info` ไป payee profile ของ spec 13) + ผล XP-11 รอบสอง (idempotency ≥ 1 ชม., ชื่อ/ที่อยู่ไทย) — planner 2026-12-20 รอบสอง ตามคำตัดสิน owner**
 ต่อจาก spec 05 (กฎ 1–55) · AC ของ spec นี้ AC-373–AC-390, AC-394–AC-397, AC-399–AC-404 และ AC-407–AC-415 (AC-391–393 อยู่ spec 05; AC-398 สงวนให้ AF-N6 ฝั่ง develop; AC-405 อยู่ develop (AF-N7);
-AC-406 สงวนให้ GB-N8 ฝั่ง develop) + AC-416 (XP-N16), AC-427 (XP-N17/N18) — AC-439–AC-441 (XP-N19..N23), AC-449–AC-452 (XP-N24), AC-454–AC-458 (follow-up r63 XP-N25..N29), AC-460–AC-465 (follow-up r64 XP-N30..N32c), AC-466–AC-468 (XP-N33), AC-472–AC-478 (follow-up r65 XP-N34..N37), AC-520 (follow-up r66 XP-N38) — AC สูงสุดบน feature = **AC-520** (AC-492–498 = r66 ฝั่ง develop, AC-499–519 ว่าง — กันชน); AC-469 ว่าง, AC-470–471 = GB-N9 ฝั่ง develop (spec 04), AC-479 ว่าง, AC-480 ขึ้นไปสงวนให้ planner ฝั่ง develop (r65) (กันชนตอน merge feature → develop) (AC-417–AC-426, AC-428–AC-438 อยู่ spec 13; AC-446 อยู่ spec 07, AC-442–AC-445, AC-447–AC-448 และ AC-453 (KYC-N4) อยู่ spec 13; AC-459 (LINE-N12) อยู่ spec 11) (2026-12-22 follow-up r65; ก่อนหน้า ปิดรอบ r64 + XP-N33 AC-468, follow-up r64 AC-465, r63 AC-459) (2026-12-21 XP-N24 — แก้ตาม review #947 + owner 2026-12-21; ก่อนหน้า AC-448, รอบสี่ 2026-12-20 AC-441, develop AC-407)
+AC-406 สงวนให้ GB-N8 ฝั่ง develop) + AC-416 (XP-N16), AC-427 (XP-N17/N18) — AC-439–AC-441 (XP-N19..N23), AC-449–AC-452 (XP-N24), AC-454–AC-458 (follow-up r63 XP-N25..N29), AC-460–AC-465 (follow-up r64 XP-N30..N32c), AC-466–AC-468 (XP-N33), AC-472–AC-478 (follow-up r65 XP-N34..N37), AC-520 (follow-up r66 XP-N38), AC-530–531 (follow-up r67 XP-N39/N40) — AC สูงสุดบน feature = **AC-531** (AC-492–498 = r66 ฝั่ง develop, AC-499–510 = r67 ฝั่ง develop, AC-511–519 และ AC-521–529 ว่าง — กันชน); AC-469 ว่าง, AC-470–471 = GB-N9 ฝั่ง develop (spec 04), AC-479 ว่าง, AC-480 ขึ้นไปสงวนให้ planner ฝั่ง develop (r65) (กันชนตอน merge feature → develop) (AC-417–AC-426, AC-428–AC-438 อยู่ spec 13; AC-446 อยู่ spec 07, AC-442–AC-445, AC-447–AC-448 และ AC-453 (KYC-N4) อยู่ spec 13; AC-459 (LINE-N12) อยู่ spec 11) (2026-12-22 follow-up r65; ก่อนหน้า ปิดรอบ r64 + XP-N33 AC-468, follow-up r64 AC-465, r63 AC-459) (2026-12-21 XP-N24 — แก้ตาม review #947 + owner 2026-12-21; ก่อนหน้า AC-448, รอบสี่ 2026-12-20 AC-441, develop AC-407)
 Goal (owner's words, 2026-12-19): "affiliate กดขอถอนเองใน portal (ยอดที่ `approved` ตามกฎเดิม) → โอนเข้าบัญชีธนาคาร/e-wallet ของ affiliate ผ่าน Xendit → webhook ยืนยันแล้ว mark paid;
 ทาง manual เดิม (แอดมินสร้าง payout + mark paid) ต้องยังใช้ได้"
 Out of scope: โหมดโอนอัตโนมัติไม่ผ่านแอดมิน (ไม่ปิดทาง — ADR-050 D2), ~~affiliate แก้ข้อมูลบัญชีเอง~~ (เปลี่ยนแล้ว — owner 2026-12-20 Q-KYC-1 = ข: affiliate กรอก/แก้บัญชีธนาคารเองในฟอร์มสมัครและหน้าโปรไฟล์ (เก็บใน profile — กฎ 42) แอดมินตรวจก่อนถอนและแก้แทนไม่ได้ — spec 13),
@@ -405,6 +405,8 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
         "ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน" และพยางค์ของคำใน "โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้" ที่ builder วัดแล้วถูกตัดกลางคำ (บันทึกคำที่วัดใน evidence);
         ข้อความที่อ่านได้ (ตัด U+2060 ออก) เท่าเดิมทุกตัวอักษร · ช่องว่างระหว่างวลี (หลัง "ถูกต้อง") ยังตัดบรรทัดได้ · ไม่แก้ `page.tsx`/class ของคอลัมน์ (XP-N34 คงเดิม) ·
         ทางที่ไม่เลือก: `whitespace-nowrap` ทั้งข้อความ (ล้นคอลัมน์ที่ 320 — ขัด AC-473 (2))
+    (d) (XP-N39 — r67, review #997) test ของข้อความที่**ไม่มี** U+2060 โดยตั้งใจ (`REJECTED_BY_CHANNEL` — builder XP-N38 วัดแล้วไม่ตัดกลางคำ) เทียบค่าดิบด้วย `toBe` ตรง
+        (ไม่ตัด U+2060 ก่อนเทียบ) — WJ ที่หลุดเข้าข้อความนี้ต้องทำให้ test ล้ม; ข้อความที่มี WJ (`INVALID_DESTINATION`/`ACCOUNT_NAME_MISMATCH`) คงเทียบหลังตัดตาม (c)
 39. (XP-N16, Xendit test mode จริง 2026-12-20 — หัวข้อผลค้นคว้า; owner สั่ง 2026-12-20) routing ของ PromptPay และ log ของ error จาก Xendit:
     (a) `toXenditPayoutRequest` (`request.ts`): `MOBILE_NO`/`NATIONAL_ID` → `account_number` = `routing_value_1` = เลขปลายทางที่ตัด `-`/ช่องว่าง (แบบ `normalizeAccountNumber`) ต้องเป็นตัวเลขล้วน
         ไม่งั้น throw `invalid_request` ก่อนยิง (ข้อความไม่มีค่า — กฎ 17); ลบค่าคงที่ `"TH_PROMPTPAY"` (นั่นคือ `channel_code` ของ `payouts_channels` ไม่ใช่ routing value); ธนาคารไม่เปลี่ยน (`SWIFT`)
@@ -528,6 +530,11 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
         3. นักบัญชีลองนำเข้าไฟล์ RD Prep ของเดือนแรกจริงเข้า RD Prep รุ่นที่ใช้จริงได้ครบทุกแถวก่อนยื่นแบบของเดือนนั้น (บันทึกรุ่น RD Prep + การจับคู่คอลัมน์ + ผลตรวจการปัดเศษ)
     (i) ไม่ทำ: ไฟล์ FORMAT กลาง แบบ Header/Detail สำหรับยื่นผ่านสื่อ/SWC (ADR-054 ทางเลือก ข) · ภ.ง.ด.53 (นิติบุคคล — spec 13 ยังไม่รองรับ) · รวมหลาย payout ของคนเดียวเป็นแถวเดียว (Q-XP-14) ·
         ตัวเลือกแบบ ภ.ง.ด.1/ภ.ง.ด.3 ใน runtime (owner 2026-12-21)
+46. (XP-N40 — r67, owner 2026-12-23 "`aria-busy` ทุกปุ่มที่กำลังโหลด" = spec 09 กฎ 118 ฝั่ง develop) ปุ่มส่งของฟอร์มสมัคร affiliate (`affiliate-register-submit`) และสมัครด้วย LINE
+    (`affiliate-line-complete-submit`) ระหว่างขั้นอัปโหลดเอกสารหลังสมัคร (`upload.uploading` — KYC-6c1, `register-upload.tsx`) มี `aria-busy="true"` + disabled และข้อความ
+    "กำลังอัปโหลดเอกสาร…" + spinner เดิม (`UploadingLabel`): `SubmitButton` (`modules/checkout/components/submit-button`) รับ prop `busy` ส่งต่อให้ wrapper `Button` (prop `busy` ของกฎ 118a)
+    และสองฟอร์มส่ง `busy={upload.uploading}` แทน `disabled={upload.uploading}`; ช่วง `register.isPending && !upload.uploading` ได้ `aria-busy` จาก `isLoading` ของ wrapper อยู่แล้ว ·
+    ไม่แก้ `src/components/ui/*` · หน้าตา/ข้อความ/testid เดิม
 
 ## Acceptance criteria (Given/When/Then, numbered)
 - AC-373 (XP-1, กฎ 11, 17) ☑ unit `src/modules/xendit-payout/__tests__/client.unit.spec.ts` (mock `fetch`): `createPayout` ยิง `POST {base}/v3/payouts` header `authorization: Basic base64(key + ":")`,
@@ -932,6 +939,16 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
   `toContainText` ไม่ normalize U+2060) และ `toBe` เดิมของ `withdraw-card.test.tsx:405-412` เทียบหลังตัด U+2060 เช่นกัน; AC-388, AC-460, AC-472–AC-474 ผ่านโดยไม่แก้ค่าที่คาดอื่น ·
   ก่อน push grep ข้อความทั้งสองใน `e2e/` + `src/**/*.test.*` แล้วรันทุกไฟล์ที่อ้าง (CLAUDE.md)
 
+### AC follow-up r67 (planner 2026-12-23 — owner "เปิด r67 ทำทั้งหมด"; review #997 + owner ตัดสิน `aria-busy`; ไม่ใช่ประตู)
+- AC-530 (XP-N39, กฎ 38(d)) Vitest `withdraw-card.test.tsx` (เคส "เหตุของ failed จาก failure_code"): `payoutFailureMessage(row({ status: "failed", failure_code: "REJECTED_BY_CHANNEL" }))`
+  `toBe("โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้")` กับค่าดิบ (ไม่ผ่าน `readable`) + `not.toMatch` regex ของ U+2060 (ในโค้ด test เขียนแบบ escape ไม่ใส่อักขระดิบ); **mutant ในเครื่อง** (ไม่ commit): ใส่ `${WJ}` กลางคำในข้อความนี้ใน
+  `messages.ts` → test **ล้ม** (เดิมผ่าน — บันทึกผลทั้งสองใน `docs/evidence/affiliate-xendit/XP-N39-tests.txt`); assertion อื่นของเคสเดิม (AC-520 (1)(3)) ผ่านโดยไม่แก้ค่าที่คาด
+- AC-531 (XP-N40, กฎ 46) (1) Vitest (render ของจริง ไม่ mock `Button`/`Spinner`): `SubmitButton` ที่ได้ `busy` → `<button>` มี `aria-busy="true"` + `disabled` และ children เดิม
+  (ไม่ใช่ "กำลังดำเนินการ..."); ไม่ส่ง `busy` → ไม่มี `aria-busy`; (2) Vitest ของฟอร์มสมัคร (ไฟล์ test เดิมของ `register-form`/`line-register-form` หรือใหม่ — builder เลือก):
+  ทำให้ `upload.uploading` = true (action ที่สมัครผ่านแล้วอัปโหลดค้าง) → ปุ่ม `affiliate-register-submit` (และ `affiliate-line-complete-submit`) `aria-busy="true"` + disabled +
+  ข้อความ "กำลังอัปโหลดเอกสาร…" (**ล้มบนโค้ดเดิม** ท่อน `aria-busy`); (3) AC-478, AC-270, AC-487, AC-499–500 (static/unit ของ develop ที่ sync มา) และ e2e สมัคร affiliate เดิม
+  (`kyc-6c*`, `affiliate-register*` ที่อ้าง testid ทั้งสอง — grep) ผ่าน
+
 ## Non-functional (concurrency, idempotency, scale, observability)
 - concurrency: lock ตามหัวข้อ Workflows (timeout 5 วิ, ttl 30 วิ — 90 วิ (`XENDIT_PAYOUT_LOCK_TTL_S`) สำหรับ workflow ที่เรียก Xendit ใต้ lock — กฎ 28 XP-N8; step แยกต่อ key — LINE-N1);
   webhook/job ขอ lock ไม่ได้ → 503/ข้าม ไม่รอนาน · job เรียงคิวด้วย `reconcile_checked_at` (กฎ 29 XP-N8)
@@ -960,6 +977,8 @@ withdrawal_wht_rate?: bigNumber        // XP-N19 (กฎ 43): อัตราห
 | XP-N36 | unit (project `unit`) AC-477 (1) · unit jest backend `ci-workflow.unit.spec.ts` AC-477 (2) · `playwright test --list` AC-477 (3) · รัน 10 ไฟล์ของ project ใหม่ในเครื่องด้วย `--workers=4` ผ่าน (ผลใน `XP-N36-tests.txt`) |
 | XP-N37 | Vitest AC-478 (`register-upload.test.tsx` ใหม่ + เคสใน `payee-address-fields.test.tsx`) + `test:e2e:unit sfui-26-forms` (AC-270 ยังผ่าน) |
 | XP-N38 | Vitest AC-520 (1) · e2e + qa AC-520 (2)(3) (320/375/1280 ชุดหลายสถานะ; ก่อน push รัน e2e ทุก spec ที่อ้างหน้า payouts ของ portal แบบ XP-N33) |
+| XP-N39 | Vitest AC-530 (+ mutant ในเครื่อง) |
+| XP-N40 | Vitest AC-531 (1)(2) · `test:e2e:unit sfui-26-forms` + e2e สมัคร affiliate ที่อ้าง testid ปุ่มส่งทั้งสอง (CI) AC-531 (3) |
 Xendit จริงไม่ถูกเรียกใน CI เลย (ไม่มี secret Xendit ใน repo/CI)
 
 ## Tasks (each = one PR เข้า `feature/xendit-payout`, ≤ ~400 LOC รวม test, ordered, with dependencies)
@@ -1129,6 +1148,21 @@ approve ตรวจ `active` ใต้ lock — มีแล้ว (`validateAp
 entry หลายสกุล → code — มีแล้ว (XP-N3 `buildPayoutForWithdrawal` `affiliate-withdrawal.ts:90-99`); ข้อความ "Withdrawals are only available in THB" throw เฉพาะทาง portal ซึ่ง storefront map ด้วย code
 (`apps/storefront/src/lib/data/affiliate-portal.ts:226`) ไม่ผ่าน `PAYOUT_ACTION_ERROR_MESSAGES` (ตารางของ approve/reject ฝั่ง admin — `errors.ts:61-68`) จึงไม่ต้องเพิ่ม ·
 `Form.ErrorMessage` ใช้ testid ร่วม `affiliate-payout-info-error` — ตามหัวข้อ Admin UI · ป้าย "รอแอดมินอนุมัติ"/หัวคอลัมน์ "วันที่จ่าย" ที่ 375 — แก้แล้วใน XP-9 (nowrap)
+
+**Follow-up r67** (owner 2026-12-23 "เปิด r67 ทำทั้งหมด" แบ่ง branch/ลำดับแบบ r65/r66) — base `feature/xendit-payout` `b51985a2` · ไม่ใช่ประตู · ไม่มี ADR ใหม่ ·
+ที่มา: review #997 (XP-N38) + owner ตัดสิน `aria-busy` ทุกปุ่มที่กำลังโหลด (develop spec 09 กฎ 118, SFUI-N4 — AC-499–500) ·
+ไม่รับเป็น task (ตรวจบน `b51985a2`): `phraseLineCount` ซ้ำโครง `wordLineCount` (`e2e/xp-9-portal-withdraw.spec.ts:149-199` — callback ของ `locator.evaluate` serialize แยกกัน
+รวมเป็นตัวเดียวต้องส่ง source ของฟังก์ชันเข้า browser ซับซ้อนกว่าโค้ดซ้ำ ~15 บรรทัด) · portal payouts qa N2 (คอลัมน์สถานะกว้างเมื่อเหตุผลยาว — แก้แล้ว XP-N34 `max-sm:w-px`),
+N3 (`td` padding — XP-N34), U+00A0 หลัง "จ่าย" (XP-N35), N4 U+2060 กับ screen reader (ไม่มีเกณฑ์เครื่อง — ไม่รับตั้งแต่ r65) · กฎ 35 วงเล็บ notice (แก้แล้ว r66) ·
+`affiliate-tracking.spec.ts` wrap (XP-N35) · AC-440 หลาย worker (XP-N36)
+| ID | Task | ไฟล์ที่น่าจะแตะ | ขนาด | AC | Depends | UI/qa |
+|---|---|---|---|---|---|---|
+| XP-N39 | ☐ (test-only) `REJECTED_BY_CHANNEL` เทียบค่าดิบด้วย `toBe` ตรง + `not.toMatch` U+2060 + mutant (กฎ 38(d)) | `apps/storefront/src/modules/affiliate/components/withdraw-card/withdraw-card.test.tsx` | ~0 + ~5 test | AC-530 | PR spec r67 ฝั่ง feature | — |
+| XP-N40 | ☐ ปุ่มสมัคร affiliate ระหว่างอัปโหลดเอกสาร `aria-busy` ผ่าน `SubmitButton` → `busy` ของ wrapper (กฎ 46) | `apps/storefront/src/modules/checkout/components/submit-button/index.tsx` (+ unit ใหม่ข้างไฟล์ หรือใน test ฟอร์ม), `apps/storefront/src/modules/affiliate/components/register-form/index.tsx` (+ `index.test.tsx`), `.../line-register-form/index.tsx` (+ `index.test.tsx`) | ~6 + ~80 test | AC-531 | PR spec r67 ฝั่ง feature, **SFUI-N4 merge เข้า develop แล้ว sync develop → feature** (ต้องมี prop `busy` ของ wrapper) | — (ไม่ต้อง qa: หน้าตาเหมือนเดิม — ต่างแค่ attribute ที่ Vitest ตรวจได้ตรงกว่า screenshot; regression e2e สมัคร affiliate ใน CI) |
+
+XP-N39 ∥ XP-N40 (ไฟล์ไม่ชน) · XP-N39 เริ่มได้ทันทีหลัง PR spec · XP-N40 แตะ `submit-button/index.tsx` ซึ่งเป็นไฟล์ของ develop (ไม่มี task r67 ฝั่ง develop แตะ — ตอน merge feature → develop
+เก็บทั้งสองฝั่งถ้า develop แก้ภายหลัง) · XP-N40 อยู่ใน closure `refund_email` ของ CI (`modules/checkout/*` → รัน pay-19); XP-N39 ไม่อยู่ · evidence `docs/evidence/affiliate-xendit/<TASK>/`
+(ผล test `docs/evidence/affiliate-xendit/<TASK>-tests.txt`)
 
 ## Open questions (เรียงตามที่ block งาน)
 1. **Q-XP-1 บัญชี Xendit ไทย** (block XP-11 = merge เข้า develop; ไม่ block XP-1..10): สมัคร Xendit Thailand ในนามนิติบุคคล/บุคคลของร้าน + KYC + เปิด Payouts THB + key `MONEY-OUT` + ราคาค่าธรรมเนียมในสัญญา —
