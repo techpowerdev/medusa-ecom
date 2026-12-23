@@ -45,9 +45,17 @@ async function customerWithTwoLines(request: APIRequestContext, context: Browser
 const backendLineCount = async (request: APIRequestContext, cartId: string, headers: Record<string, string>) =>
   ((await (await request.get(`${BACKEND_URL}/store/carts/${cartId}`, { headers })).json()).cart.items ?? []).length
 
+/**
+ * "(2)" ของ nav-cart-link มาจาก SSR — ไม่ได้ยืนยันว่า CartDropdown hydrate แล้ว: hover ก่อน hydrate แผงไม่เปิด (onMouseEnter ยังไม่ผูก)
+ * และ hover ซ้ำที่จุดเดิมไม่ยิง mouseenter ใหม่ → เลื่อนเมาส์ออกแล้ว hover ใหม่จนแผงเปิด (review #1015 — flaky ตอน cold start)
+ */
 const openDropdown = async (page: Page) => {
-  await page.getByTestId("nav-cart-link").hover()
   const dropdown = page.getByTestId("nav-cart-dropdown")
+  await expect(async () => {
+    await page.mouse.move(0, 0)
+    await page.getByTestId("nav-cart-link").hover()
+    await expect(dropdown).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
   await expect(dropdown.getByTestId("cart-item")).toHaveCount(2)
   return dropdown
 }

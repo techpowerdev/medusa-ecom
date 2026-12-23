@@ -38,3 +38,10 @@ pnpm --filter storefront test:unit: Test Files 234 passed (234) · Tests 3297 pa
   (รวม AC-500 (4) unit core-28-promotion-error, fs-19-mobile-actions, core-77-cart-label-error)
 pnpm --filter storefront test:e2e:unit: 403 passed
 pnpm lint: 0 errors (warning เดิม); pnpm typecheck: ผ่าน
+
+## แก้ตาม review #1015 — flaky AC-500 (3) dropdown ตอน cold start
+สาเหตุ (review): `openDropdown` รอ "(2)" ของ nav-cart-link ซึ่งมาจาก SSR — ไม่ยืนยันว่า CartDropdown hydrate แล้ว; hover ก่อน hydrate
+แผงไม่เปิด (onMouseEnter ยังไม่ผูก) และ hover ครั้งเดียว → toHaveCount(2) หมดเวลา
+แก้: helper `openDropdown` ใน e2e/core-19c-delete-button-error.spec.ts ห่อ (เลื่อนเมาส์ออก → hover nav-cart-link → แผงเปิด 1 วิ)
+ด้วย `expect(...).toPass({ timeout: 15_000 })` แล้วจึงรอ cart-item 2 แถว (ไม่แตะ core-n4/line-6c)
+ผล: prod build ใหม่ + server เพิ่งเปิด (cold start) — e2e/core-19c-delete-button-error.spec.ts --repeat-each=10 --workers=3: 110 passed (11 test x 10)
