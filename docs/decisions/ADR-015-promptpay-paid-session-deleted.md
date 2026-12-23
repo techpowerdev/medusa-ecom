@@ -220,11 +220,24 @@ payment มี `captured_at` แต่ cart ยังไม่มี order → c
 สถานะ: **accepted** (ทิศทาง owner 2026-12-24 Q-R70-2 = ก — กลไกตามโค้ด 2.23.1 ด้านล่าง ไม่มีทางเลือกที่ต้องให้ owner ตัดสินเพิ่ม) · spec 06 กฎข้อ 45–46, AC-555–558, PAY-N7a/N7b
 
 ### ข้อเท็จจริง (develop `e4156ffd` + `node_modules` 2.23.1)
-- **route แก้ cart**: ทุก route ของ ADR-036 (และ `joinGroupWorkflow` → `updateCartPromotionsWorkflow`, `updateTaxLinesWorkflow`, `refreshCartItemsWorkflow`) ลบ session ใน
-  `refreshPaymentCollectionForCartWorkflow` (`core-flows/dist/cart/workflows/refresh-payment-collection.js`): `acquireLockStep({ key: cart.id, timeout: 2, ttl: 10 })` (`:79-83` —
-  key เดียวกับ guard และ `processPaymentWorkflow` `payment/workflows/process-payment.js:93-96`) → hook **`validate`** (`:84-87`, รับ `{ input, cart }`) → `when("should-update-payment-collection")`
-  (`:88-94`: ลบเมื่อ `raw_amount` ≠ `raw_total` หรือสกุลเงินต่าง) → `deletePaymentSessionsWorkflow` ขนานกับ update collection (`:114-116`) → `releaseLockStep` —
-  hook `validate` รัน**ใต้ lock เดียวกัน**และ**ก่อนลบ** และยังไม่มี handler ในโค้ดเรา (`createHook` มี handler ได้ตัวเดียว)
+- **route แก้ cart** (แก้ตาม review #1048): session ถูกลบใน `refreshPaymentCollectionForCartWorkflow` (`core-flows/dist/cart/workflows/refresh-payment-collection.js`):
+  hook **`validate`** (`:84-87`, รับ `{ input, cart }`) → `when("should-update-payment-collection")` (`:88-94`: ลบเมื่อ `raw_amount` ≠ `raw_total` หรือสกุลเงินต่าง) →
+  `deletePaymentSessionsWorkflow` ขนานกับ update collection (`:114-116`) — hook รัน**ก่อนลบ** และยังไม่มี handler ในโค้ดเรา (`createHook` มี handler ได้ตัวเดียว)
+- ผู้เรียกจริงทั้งหมดเรียกแบบ `runAsStep` (ไม่มีผู้เรียก refresh ตรงๆ ในโค้ดเรา):
+  - **ผ่าน `refreshCartItemsWorkflow`** (`refresh-cart-items.js:178` — เรียก refresh ทุกครั้ง; ส่วน `updateCartPromotionsWorkflow` ข้างในได้ `force_refresh_payment_collection: false` `:159-165`):
+    `addToCartWorkflow` (`add-to-cart.js:253`), `updateLineItemInCartWorkflow` (`update-line-item-in-cart.js:231`), `deleteLineItemsWorkflow` (`line-item/workflows/delete-line-items.js:46`),
+    `updateCartWorkflow` (`update-cart.js:283`), `addShippingMethodToCartWorkflow` (`add-shipping-method-to-cart.js:138`), `transferCartCustomerWorkflow` (`transfer-cart-customer.js:85`)
+  - **ตรง เฉพาะเมื่อ `force_refresh_payment_collection === true`**: `updateCartPromotionsWorkflow` (`update-cart-promotions.js:133-137`) และ `updateTaxLinesWorkflow` (`update-tax-lines.js:137-140`) —
+    flag นี้ส่งเฉพาะจาก store route `/store/carts/:id/promotions` และ `/taxes` ของ Medusa
+  - `createCartWorkflow` (`create-carts.js:223`) — cart ใหม่ไม่มี collection → ไม่ลบ
+  - **GB join ไม่ลบ session**: `applyGroupCodeStep` (`workflows/group-buy/join-group.ts:246-257`) เรียก `updateCartPromotionsWorkflow` โดยไม่ส่ง flag → ไม่ refresh → ไม่มีช่องให้ปิดที่ join
+    (ยอดของ collection ค้างจนกว่า refresh/route ถัดไปจะซิงก์ — พฤติกรรมเดิม)
+- **lock**: เมื่อเป็น sub-workflow (`runAsStep` ตั้ง `parentStepIdempotencyKey` — `workflows-sdk/dist/utils/composer/create-workflow.js:173`) `acquireLockStep`/`releaseLockStep`
+  **skip** (`core-flows/dist/locking/steps/acquire-lock.js:27-30`, `release-lock.js:25-27` — ไม่มี `executeOnSubWorkflow`) → lock ที่ `refresh-payment-collection.js:79-83` และของ
+  `refreshCartItemsWorkflow` (`:84-88`) ไม่ทำงานใน route ใด; hook อยู่ใต้ lock ของ **workflow ชั้นนอก** ที่ key = cart id ทุกตัว timeout 2 วิ **ttl 10 วิ**:
+  `add-to-cart.js:95-98`, `update-line-item-in-cart.js:144-147`, `delete-line-items.js:36-39`, `update-cart.js:122-125`, `add-shipping-method-to-cart.js:49-52`, `transfer-cart-customer.js:72-75`,
+  `update-cart-promotions.js:64-67`, `update-tax-lines.js:105-108` — key เดียวกับ guard และ `processPaymentWorkflow` (`payment/workflows/process-payment.js:93-96`, timeout 30 วิ)
+  — ttl นับตั้งแต่ workflow ชั้นนอก**เริ่ม** (ก่อน pricing/inventory/tax/promotion) ไม่ใช่ก่อน hook; hook เพิ่ม Stripe roundtrip (retrieve + cancel ต่อ session) ก่อน `deletePayment`
 - PAY-28 middleware (`api/store/carts/paid-session-guard.ts`) ตรวจแบบไม่ยกเลิกแล้วปล่อย lock ก่อน workflow → ช่องเดียวกับ ADR-015 A
 - **job หมดเวลาชำระ GB** (`jobs/group-buy-deadline.ts:93-112`): `checkGroupBuyMembershipPaymentWorkflow` (ไม่มี lock — `workflows/group-buy/membership-payment.ts:387-402`) ตัดสิน `unpaid` →
   `expireGroupBuyMembershipPaymentWorkflow` (lock `group_buy:membership:<id>` `:75-76, :251-264`) → ยกเลิก membership/order → `deleteMemberPaymentSessionsStep` (`:209-249` —
@@ -232,15 +245,22 @@ payment มี `captured_at` แต่ cart ยังไม่มี order → c
 
 ### การตัดสินใจ
 1. **cart (PAY-N7a)**: handler ของ `refreshPaymentCollectionForCartWorkflow.hooks.validate` ทำนายด้วยเงื่อนไขเดียวกับ `when` ของ Medusa ว่าจะลบ session หรือไม่ —
-   ไม่ลบ → ไม่ทำอะไร (QR ที่ยังใช้ได้ไม่ตาย); จะลบ → ตรวจ + ยกเลิกแบบกฎข้อ 44 **โดยไม่ขอ lock ซ้ำ** (อยู่ใต้ lock `cart.id` ของ workflow แล้ว — `locking.execute` key เดิมจะรอตัวเองจนหมดเวลา) —
+   ไม่ลบ → ไม่ทำอะไร (QR ที่ยังใช้ได้ไม่ตาย); จะลบ → ตรวจ + ยกเลิกแบบกฎข้อ 44 **โดยไม่ขอ lock ซ้ำ** (อยู่ใต้ lock cart id ของ workflow ชั้นนอกแล้ว — `locking.execute` key เดิมจะรอตัวเองจนหมดเวลา) —
    ชำระแล้ว/กำลังชำระ → throw 409 ใน hook (workflow หยุด + compensation ของ Medusa) — ไม่ใช้ทาง: ยกเลิกใน middleware ทุกครั้ง (ฆ่า QR เมื่อยอดไม่เปลี่ยน), hook อื่น
    (`refreshCartItemsWorkflow.hooks.beforeRefreshingPaymentCollection` ครอบแค่ workflow เดียวและถูกใช้แล้ว — `workflows/hooks/refresh-cart-orphan-shipping.ts`)
 2. **GB (PAY-N7b)**: ยกเลิก PI ใน `checkMembershipPaymentStep` เมื่อผลตรวจเป็น `unpaid` ก่อนคืนผล → ยกเลิกไม่ได้ → ตรวจซ้ำ: จ่ายแล้ว → `paid` (capture → ได้ order ตามภาคผนวก ADR-024 ข้อ 1),
    กำลังชำระ/ตรวจไม่ได้ → `retry` (เพดาน 15 นาทีเดิม) — ไม่ยกเลิกใน `deleteMemberPaymentSessionsStep` เพราะตอนนั้น membership/order ถูกยกเลิกไปแล้ว
+   **เปลี่ยนพฤติกรรมของ ADR-024 ภาคผนวก ข้อ 2 (review #1048 nit)**: session `not_allowed` ที่ `data.status` ไม่ใช่ `requires_payment_method`/`requires_confirmation`/`requires_action`/`canceled`/`processing`
+   (สถานะไม่รู้จักหรือไม่มีสถานะ) เดิมนับเป็น `unpaid` (expire ทันที) → ใหม่นับเป็น `error` (`retry` จนเพดาน 15 นาที แล้ว `give_up` + alert เดิม) — เหตุผล: ยกเลิกแบบเข้มงวดไม่ได้กับสถานะที่ไม่รู้ จึงไม่ยกเลิกสิทธิ์ทันที
 3. ตรรกะตรวจ + ยกเลิกย้ายเป็น helper ใน `src/lib/` (ผู้ใช้ 3 ที่: guard, hook, job) — การอ้าง `paymentProviderService_` ยังมีที่เดียว
 
 ### ผลที่ตามมา
 - ช่องของ ADR-036 และ ADR-024 ปิดแบบเดียวกับภาคผนวก 3; D เหลือเป็นตาข่ายของกรณี give_up (provider ล่มเกิน 15 นาที) และ flow ที่ไม่ผ่าน Medusa
 - hook ใช้ handler ตัวเดียวของ `refreshPaymentCollectionForCartWorkflow.hooks.validate` — task อื่นที่ต้องใช้ hook นี้ต้องรวม handler
 - ตอน bump Medusa: เทียบเงื่อนไข `when("should-update-payment-collection")` และตำแหน่ง hook กับ handler (unit ล็อกเงื่อนไข — AC-555)
-- Stripe ช้าเกิน ttl 10 วิของ lock ใน refresh → lock หมดก่อนลบ (โอกาสต่ำ; ยอมรับ — ไม่เพิ่ม ttl ของ Medusa)
+- **lock หมดอายุระหว่าง hook** (ttl 10 วิของ workflow ชั้นนอกนับจากต้น workflow + Stripe roundtrip ของ hook): ความปลอดภัยของเงินไม่พึ่ง lock — ยกเลิก PI สำเร็จแล้ว PI จ่ายไม่ได้อีก
+  (Stripe ตัดสินแบบ atomic) ส่วน PI ที่จ่ายแล้ว cancel ล้ม → hook throw ก่อนลบ; ถ้า lock หมดแล้ว webhook (`processPaymentWorkflow`) เข้ามา authorize session เดียวกันพร้อมการตรวจซ้ำของ hook →
+  unique index ของ payment (ADR-024 ภาคผนวก) ให้ฝั่งที่แพ้ error → hook throw (5xx) session เดิมอยู่ webhook complete cart ได้ — ผลเสียแย่สุดคือการแก้ cart ครั้งนั้นตอบ 5xx →
+  **ยอมรับ ไม่ตั้ง timeout ของ cancel และไม่ขยาย ttl ของ Medusa** (lock มีไว้กัน payment ซ้อน ซึ่ง unique index กันซ้ำอยู่แล้ว)
+- hook ยกเลิก PI สำเร็จแต่ step หลัง hook ของ workflow ชั้นนอกล้ม (ก่อน/ระหว่างลบ) → session เดิมที่ PI `canceled` ค้าง หรือ compensation ของ `deletePaymentSessionsStep` สร้าง session ใหม่ (PI ใหม่) —
+  ยอมรับ: ไม่มีกรณีตัดเงิน และ storefront จัดการ session ที่ PI `canceled` อยู่แล้ว (PAY-14 กฎข้อ 16, PAY-27)

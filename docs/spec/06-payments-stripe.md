@@ -1657,12 +1657,21 @@ Out of scope: storefront (ผลที่เห็นเดิม: 409 `PAYMENT_
 
 ### สาเหตุ (ตรวจบน `e4156ffd` + `node_modules` 2.23.1)
 - cart: `api/store/carts/paid-session-guard.ts:14-30` (PAY-28) ตรวจผ่าน `assertCollectionNotPaid` แบบไม่ยกเลิก (`stripe-session-guard.ts:103-150` `cancel = false`) แล้วปล่อย lock →
-  route → `refreshPaymentCollectionForCartWorkflow` (`core-flows/dist/cart/workflows/refresh-payment-collection.js`): `acquireLockStep` key `cart.id` timeout 2 วิ ttl 10 วิ (`:79-83`) →
+  route → workflow ชั้นนอก → `refreshPaymentCollectionForCartWorkflow` (`core-flows/dist/cart/workflows/refresh-payment-collection.js`, `runAsStep`) →
   hook `validate` (`:84-87`) → `when("should-update-payment-collection")` (`:88-94` — ลบเมื่อ `MathBN.eq(payment_collection.raw_amount ?? -1, raw_total)` เป็นเท็จ หรือเท่ากันแต่สกุลเงินต่าง) →
   `deletePaymentSessionsWorkflow` ขนานกับ `updatePaymentCollectionStep` (`:114-116`) → provider `deletePayment` ข้าม `succeeded` → ลูกค้าจ่ายช่วงนี้ = เงินเข้า + session ถูกลบ
-- ผู้เรียก refresh: `refreshCartItemsWorkflow` (`input.cart`), `updateCartPromotionsWorkflow` (`input.cart` — รวม `joinGroupWorkflow` ของเรา `workflows/group-buy/join-group.ts:246-255`),
-  `updateTaxLinesWorkflow` (`input.cart_id`), `createCartWorkflow` (ไม่มี collection) · ไม่มี handler ของ `refreshPaymentCollectionForCartWorkflow.hooks.validate` ในโค้ดเรา
-- lock: `processPaymentWorkflow` ใช้ key `cart_id` เดียวกัน (`payment/workflows/process-payment.js:93-96`) → hook รันใต้ lock ที่กัน webhook อยู่แล้ว; เรียก `locking.execute(cart.id)` ใน hook = รอ lock ของตัวเอง
+- ผู้เรียก refresh จริง (แก้ตาม review #1048 — ทุกตัวเป็น `runAsStep`): ผ่าน `refreshCartItemsWorkflow` (`refresh-cart-items.js:178` — refresh ทุกครั้ง) จาก `addToCartWorkflow` (`add-to-cart.js:253`),
+  `updateLineItemInCartWorkflow` (`update-line-item-in-cart.js:231`), `deleteLineItemsWorkflow` (`line-item/workflows/delete-line-items.js:46`), `updateCartWorkflow` (`update-cart.js:283`),
+  `addShippingMethodToCartWorkflow` (`add-shipping-method-to-cart.js:138`), `transferCartCustomerWorkflow` (`transfer-cart-customer.js:85`);
+  ตรงจาก `updateCartPromotionsWorkflow` (`update-cart-promotions.js:133-137`) / `updateTaxLinesWorkflow` (`update-tax-lines.js:137-140`) **เฉพาะเมื่อ `force_refresh_payment_collection === true`**
+  (ส่งจาก store route `/store/carts/:id/promotions` และ `/taxes` ของ Medusa เท่านั้น; `refreshCartItemsWorkflow` ส่ง `false` `:159-165`); `createCartWorkflow` (ไม่มี collection) ·
+  **GB join ไม่ลบ session**: `applyGroupCodeStep` (`workflows/group-buy/join-group.ts:246-257`) เรียก `updateCartPromotionsWorkflow` ไม่ส่ง flag → ไม่ refresh → ไม่มีช่องที่ join ·
+  ไม่มี handler ของ `refreshPaymentCollectionForCartWorkflow.hooks.validate` ในโค้ดเรา
+- lock: ใน sub-workflow `acquireLockStep`/`releaseLockStep` **skip** (`runAsStep` ตั้ง `parentStepIdempotencyKey` — `workflows-sdk/dist/utils/composer/create-workflow.js:173`;
+  `core-flows/dist/locking/steps/acquire-lock.js:27-30`, `release-lock.js:25-27`) → lock ของ refresh (`:79-83`) และของ `refreshCartItemsWorkflow` (`:84-88`) ไม่ทำงาน;
+  hook อยู่ใต้ lock ของ workflow ชั้นนอก key = cart id timeout 2 วิ ttl 10 วิ (`add-to-cart.js:95-98`, `update-line-item-in-cart.js:144-147`, `delete-line-items.js:36-39`, `update-cart.js:122-125`,
+  `add-shipping-method-to-cart.js:49-52`, `transfer-cart-customer.js:72-75`, `update-cart-promotions.js:64-67`, `update-tax-lines.js:105-108`) — key เดียวกับ `processPaymentWorkflow`
+  (`payment/workflows/process-payment.js:93-96`); ttl นับจากต้น workflow ชั้นนอก (ไม่ใช่ก่อน hook); เรียก `locking.execute(cart id)` ใน hook = รอ lock ของตัวเอง
 - GB: `jobs/group-buy-deadline.ts:93-112` → `checkGroupBuyMembershipPaymentWorkflow` (ไม่มี lock — `workflows/group-buy/membership-payment.ts:387-402`; `checkMembershipPaymentStep` `:304-356`,
   `checkSession` `:282-301`) ได้ `unpaid` → `expireGroupBuyMembershipPaymentWorkflow` (lock `group_buy:membership:<id>` `:75-76, :251-264`) → ยกเลิก membership + order → `deleteMemberPaymentSessionsStep`
   (`:209-249` — `deletePaymentSessionsWorkflow`) → ลูกค้าจ่ายช่วงตรวจ→ลบ = เงินเข้า, สิทธิ์/order ถูกยกเลิก, session ถูกลบ → ตาข่าย D (ADR-024 "race ที่เหลือ")
@@ -1679,19 +1688,21 @@ Out of scope: storefront (ผลที่เห็นเดิม: 409 `PAYMENT_
 none ใหม่ (response เดิม) · handler ของ hook ใหม่ `src/workflows/hooks/refresh-payment-collection-paid-guard.ts` · step เดิม `checkMembershipPaymentStep` เปลี่ยนพฤติกรรม
 
 ### Business rules (PAY-N7)
-45. (PAY-N7a — ADR-015 ภาคผนวก 4) **route แก้ cart / ทุกผู้เรียก `refreshPaymentCollectionForCartWorkflow`**:
+45. (PAY-N7a — ADR-015 ภาคผนวก 4) **การแก้ cart ที่ refresh payment collection** (ผู้เรียกจริงตามหัวข้อ "สาเหตุ" — handler ของ hook ทำงานกับทุกการเรียก refresh ไม่ว่ามาจาก route ใด; GB join ไม่ refresh):
     - 45a helper ร่วม: ย้ายตรรกะตรวจ + ยกเลิกของ `api/store/payment-collections/stripe-session-guard.ts` (`assertNotPaid`, `UNPAID_STATUSES`, `providerCancelPayment`, `cancelUnpaid` และส่วนใน callback ของ lock)
       ไป `src/lib/stripe-session-guard.ts` — export ตัวที่ไม่ถือ lock (เช่น `checkCollectionStripeSessions(scope, collectionId, { cancel })`) และตัวยกเลิกทีละ session (ใช้ใน 46);
       ไฟล์ใน `api/` คง `assertCollectionNotPaid` (= lock เดิม + ตัวไม่ถือ lock) และ `guardPaidStripeSession` — พฤติกรรมของ PAY-6/PAY-28/PAY-N6 ไม่เปลี่ยน; `paymentProviderService_` มีที่ `src/lib/stripe-session-guard.ts` ที่เดียว
     - 45b pure function `willDeletePaymentSessions({ input, cart })` ลอกเงื่อนไขของ Medusa ตรงตัว: `shouldExecute` = `input.cart ? !!input.cart.payment_collection : !!input.cart_id`;
       ไม่มี `cart.payment_collection?.id` หรือไม่มี session → เท็จ; `MathBN.eq(payment_collection.raw_amount ?? -1, cart.raw_total)` จริง → `payment_collection.currency_code !== cart.currency_code`; ไม่จริง → `shouldExecute`
     - 45c handler ของ `refreshPaymentCollectionForCartWorkflow.hooks.validate`: 45b เท็จ → ไม่ทำอะไร (ไม่ query session/ไม่เรียก provider — QR ที่ยอดไม่เปลี่ยนยังใช้ได้); จริง → `checkCollectionStripeSessions(container, collection.id, { cancel: true })`
-      **ไม่ขอ lock** (อยู่ใต้ lock `cart.id` ของ workflow) → ผลตามตารางกฎ 44a/44c: ยังไม่จ่าย → ยกเลิกแล้วปล่อยให้ Medusa ลบ; `processing`/ชำระแล้ว/จ่ายสำเร็จระหว่างยกเลิก → throw 409 `PAYMENT_ALREADY_COMPLETED`
-      (workflow หยุดก่อนลบ — compensation ของ Medusa คืนการแก้ cart; route ตอบ 409 body เดิมของ PAY-28); ยกเลิกล้มและยังเปิดอยู่/สถานะแปลก → throw (fail closed, 5xx, session เดิมอยู่)
+      **ไม่ขอ lock** (อยู่ใต้ lock cart id ของ workflow ชั้นนอก) → ผลตามตารางกฎ 44a/44c: ยังไม่จ่าย → ยกเลิกแล้วปล่อยให้ Medusa ลบ; `processing`/ชำระแล้ว/จ่ายสำเร็จระหว่างยกเลิก → throw 409 `PAYMENT_ALREADY_COMPLETED`
+      (workflow หยุดก่อนลบ — compensation ของ Medusa คืนการแก้ cart; route ตอบ 409 body เดิมของ PAY-28); ยกเลิกล้มและยังเปิดอยู่/สถานะแปลก → throw (fail closed, 5xx, session เดิมอยู่) ·
+      ยอมรับ (review #1048): ยกเลิกสำเร็จแต่ step หลัง hook ล้ม → session เดิมที่ PI `canceled` ค้าง หรือ compensation สร้าง session ใหม่ — ไม่มีกรณีตัดเงิน, storefront จัดการตาม PAY-14 กฎข้อ 16/PAY-27 ·
+      lock หมดอายุระหว่าง hook (ttl 10 วิของชั้นนอก) → ยอมรับ ไม่ตั้ง timeout ของ cancel: เงินปลอดภัยด้วยการยกเลิกแบบ atomic + unique index ของ payment (ADR-015 ภาคผนวก 4 "ผลที่ตามมา") — แย่สุดตอบ 5xx
     - 45d middleware PAY-28 (`guardPaidStripeSessionOfCart`/`OfJoinCart`) คงเดิม (ตรวจเร็วก่อนแก้ cart, ไม่ยกเลิก) — กฎ 44e ยังใช้กับ middleware; การยกเลิกของ cart อยู่ใน 45c เท่านั้น
 46. (PAY-N7b — ADR-015 ภาคผนวก 4, ADR-024) **job หมดเวลาชำระ GB** — ใน `checkMembershipPaymentStep` หลังได้ decision `unpaid` (ก่อนคืนผล):
     - 46a ทุก session ที่ผล `not_allowed` และ `status` ∈ `requires_payment_method`/`requires_confirmation`/`requires_action` → ยกเลิกด้วย helper ของ 45a (ไม่ส่ง idempotency key);
-      `canceled` → ไม่ยกเลิก; สถานะอื่น/ไม่มี → เปลี่ยนผลเป็น `error` (ไม่ยกเลิก)
+      `canceled` → ไม่ยกเลิก; สถานะอื่น/ไม่มี → เปลี่ยนผลเป็น `error` (ไม่ยกเลิก — **เปลี่ยนจากเดิมที่นับเป็น `unpaid`/expire ทันที** เป็น `retry` → `give_up` ตามเพดาน; ADR-015 ภาคผนวก 4 ข้อ 2)
     - 46b ยกเลิกล้ม → `checkSession` ซ้ำสำหรับ session นั้นแล้วแทนผลเดิม: ได้ payment → `payment`; `processing`/`pending` → ผลนั้น; ยังเปิดอยู่ → `error` (ข้อความ error ของการยกเลิก) —
       แล้วคำนวณ `membershipPaymentCheckDecision` ใหม่: `paid` → capture (ทางเดิม — ลูกค้าได้ order ตามภาคผนวก ADR-024 ข้อ 1), `retry`/`give_up` → ทางเดิม (เพดาน 15 นาที, alert เดิม)
     - 46c ทุก session ยกเลิกสำเร็จ → `unpaid` เดิม → expire ตามเดิม (`deleteMemberPaymentSessionsStep` cancel ซ้ำเจอ `canceled` → ข้าม); ไม่แก้ `expireGroupBuyMembershipPaymentWorkflow`/`deleteMemberPaymentSessionsStep`;
@@ -1701,19 +1712,24 @@ none ใหม่ (response เดิม) · handler ของ hook ใหม่
 - ☐ AC-555 (PAY-N7a, กฎข้อ 45b–c) integration http ไฟล์เดิม `integration-tests/http/pay-28-cart-edit-paid-guard.spec.ts` (mock SDK แบบเดิม; error ของ cancel จำลองแบบ AC-552; describe ใหม่ "PAY-N7a cancel before refresh deletes";
   route ที่ยอดเปลี่ยน = `addItem` (`:161`), ยอดไม่เปลี่ยน = `POST /store/carts/:id` metadata (`:139`)) test แยกต่อสถานะ:
   (1) **ยอดเปลี่ยน + ยังไม่จ่าย** (`requires_action`) → 200, session ถูกลบตามเดิม, `cancel` กับ PI เดิม 2 ครั้ง (hook + `deletePayment` — ครั้งที่สอง reject `canceled`) (**ล้มบน develop** — 1 ครั้ง);
+  **พิสูจน์ lock ที่ runtime** (review #1048): ใน mock ของ `cancel` ครั้งแรก เรียก `getContainer().resolve(Modules.LOCKING).acquire(cartId, { ownerId: "pay-n7a-probe", expire: 1 })` แล้วคาดว่า reject
+  (lock ของ workflow ชั้นนอกถืออยู่) — เก็บผลไว้แล้ว assert หลัง request; self-check: เรียกแบบเดียวกันหลัง request จบ → resolve (แล้ว `release`) — ทำทั้ง `addItem` และ `POST /store/carts/:id/promotions`
+  (ชั้นนอก `updateCartPromotionsWorkflow` + flag) ให้ยืนยันว่าทั้งสองทางอยู่ใต้ lock;
   (2) **ยอดไม่เปลี่ยน** → 200, `cancel` **ไม่ถูกเรียก**, `retrieve` ไม่ถูกเรียกจาก hook (นับเท่ากับของ middleware), session + PI เดิมคงอยู่ (QR ยังใช้ได้) — mutant "ยกเลิกทุกครั้ง" ต้องล้มเคสนี้ (ไม่ commit; บันทึกผล);
   (3) **จ่ายสำเร็จระหว่างยกเลิก**: `retrieve` ได้ `requires_action` จนกว่า `cancel` ถูกเรียก, `cancel` ครั้งแรก reject `succeeded` แล้วสลับเป็น `succeeded` → 409 `{ type: "conflict", code: "PAYMENT_ALREADY_COMPLETED" }`,
   session เดิมตัวเดียว + payment 1 รายการ, จำนวน/ยอดของ line item ใน cart เท่าก่อนเรียก (compensation) (**ล้มบน develop** — 200 + session ถูกลบ); แล้ว `processPaymentWorkflow` captured → order เดียว;
   (4) **กลายเป็น `processing` หลัง middleware** (`retrieve` ครั้งแรก `requires_action` ครั้งถัดไป `processing`) → 409, `cancel` ไม่ถูกเรียก, session เดิมอยู่ (**ล้มบน develop** — route เรียก cancel);
   (5) **provider error ตอนยกเลิก** (`StripeConnectionError`, PI ยังเปิด) → ≥ 500, session เดิมอยู่, cart ไม่เปลี่ยน, `retrieve` 3 ครั้ง (middleware + hook + ตรวจซ้ำ) (**ล้มบน develop** ที่จำนวน `retrieve`);
-  (6) regression ไม่แก้ค่าที่คาด: test เดิมของไฟล์ (a)/(b), `payment-session-guard.spec.ts` (AC-552), `payment-collection-reset.spec.ts`, integration group-buy join (`group-buy-*.spec.ts` ที่ join ด้วย cart ที่มี session)
+  (6) regression ไม่แก้ค่าที่คาด: test เดิมของไฟล์ (a)/(b), `payment-session-guard.spec.ts` (AC-552), `payment-collection-reset.spec.ts`, integration group-buy join (`group-buy-*.spec.ts`)
+  (join ไม่ refresh จึงไม่ผ่าน hook — regression อย่างเดียว ไม่ใช่ทางที่ลบ session)
 - ☐ AC-556 (PAY-N7a, กฎข้อ 45a–c) unit jest: (1) `willDeletePaymentSessions` — ไม่มี collection → เท็จ; ยอดเท่า + สกุลเดียวกัน → เท็จ; ยอดเท่า + สกุลต่าง → จริง; ยอดต่าง + `input.cart_id` → จริง;
   ยอดต่าง + `input.cart` มี collection → จริง; `input.cart` ไม่มี collection → เท็จ; (2) self-check: source `@medusajs/core-flows/dist/cart/workflows/refresh-payment-collection.js` (resolve จาก package) มีข้อความ
   `MathBN.eq(cart.payment_collection?.raw_amount ?? -1, cart.raw_total)` และ `cart.payment_collection.currency_code !== cart.currency_code` และ hook `validate` ประกาศก่อน `deletePaymentSessionsWorkflow` (ลำดับใน source) — ล้มเมื่อ bump แล้วเปลี่ยน;
   (3) handler: 45b เท็จ → ไม่เรียก query/payment module; จริง → เรียกตัวไม่ถือ lock ด้วย `{ cancel: true }` และ **ไม่เรียก `locking.execute`**; (4) static: `paymentProviderService_` ใต้ `apps/backend/src/**` (ยกเว้น `__tests__`) อยู่ใน
   `src/lib/stripe-session-guard.ts` ที่เดียว (ปรับ test AC-553 (5) ตามที่ย้าย); test AC-553 อื่นผ่านโดยไม่แก้ค่าที่คาด (แก้ได้แค่ path import/mock)
 - ☐ AC-557 (PAY-N7b, กฎข้อ 46) integration http ไฟล์เดิม `integration-tests/http/group-buy-payment-check.spec.ts` (mock SDK แบบเดิม `:115-145`) test แยกต่อสถานะ:
-  (1) **ยังไม่จ่าย** (`requires_action`) → membership `cancelled`, session ถูกลบ, `cancel` กับ PI 2 ครั้ง และครั้งแรกก่อน order ถูกยกเลิก (อ่านสถานะ order ใน mock ของ cancel ครั้งแรก = ยังไม่ canceled) (**ล้มบน develop** — 1 ครั้ง หลังยกเลิก order);
+  (1) **ยังไม่จ่าย** (`requires_action`) → membership `cancelled`, session ถูกลบ, `cancel` กับ PI 2 ครั้ง และครั้งแรกก่อน order ถูกยกเลิก (วิธี: ใน `mockImplementation` ของ `cancel` ครั้งแรก
+  `await getContainer().resolve(ContainerRegistrationKeys.QUERY).graph({ entity: "order", fields: ["status"], filters: { id: orderId } })` เก็บค่าไว้ → หลัง job assert ค่านั้น ≠ `"canceled"` และ membership ณ ตอนนั้น `awaiting_payment`) (**ล้มบน develop** — 1 ครั้ง หลังยกเลิก order);
   (2) **จ่ายสำเร็จระหว่างยกเลิก** (cancel reject `succeeded` แล้วสลับ) → membership `paid`, order เป็น order ปกติ (แปลงแล้ว), session เดิมอยู่, ไม่มีอีเมล `GROUP_BUY_PAYMENT_EXPIRED` (**ล้มบน develop** — `cancelled`);
   (3) `processing` → `retry` เดิม และ `cancel` ไม่ถูกเรียก; (4) **provider error ตอนยกเลิก** (PI ยังเปิด) ก่อนเพดาน → `retry`: membership `awaiting_payment`, session อยู่, warn `GROUP_BUY_PAYMENT_CHECK_FAILED` 1 บรรทัด
   (**ล้มบน develop** — `cancelled`); เลยเพดาน 15 นาที → give_up ทางเดิม; (5) regression: (a), (a2), (b), (c) เดิม + `group-buy-payment-closed.spec.ts` ผ่านโดยไม่แก้ค่าที่คาด
@@ -1721,7 +1737,8 @@ none ใหม่ (response เดิม) · handler ของ hook ใหม่
   `unpaid` + สถานะไม่รู้จัก → ผล `error` → `retry`; ยกเลิกล้ม + ตรวจซ้ำได้ payment → `paid` + `payment_id`; ตรวจซ้ำได้ `processing` → `retry`; ตรวจซ้ำยังเปิด → `retry` (เลยเพดาน → `give_up`)
 
 ### Non-functional (PAY-N7)
-- concurrency: 45c อยู่ใต้ lock `cart.id` ของ Medusa (กัน webhook ที่ใช้ key เดียวกัน); lock นี้ ttl 10 วิ — Stripe ช้าจนเกินระหว่าง hook → lock หมดก่อนลบ (ยอมรับ, ADR-015 ภาคผนวก 4);
+- concurrency: 45c อยู่ใต้ lock cart id ของ workflow ชั้นนอก (lock ของ refresh เอง skip ใน sub-workflow) — กัน webhook ที่ใช้ key เดียวกัน; ttl 10 วินับจากต้น workflow ชั้นนอก + Stripe roundtrip ของ hook →
+  lock อาจหมดก่อนลบ: ยอมรับ (เงินปลอดภัยด้วย cancel แบบ atomic + unique index ของ payment; แย่สุด 5xx — ADR-015 ภาคผนวก 4); AC-555 (1) พิสูจน์ที่ runtime ว่า hook อยู่ใต้ lock;
   46 ไม่มี lock (เหมือนเดิม) — Stripe ตัดสินแบบ atomic ระหว่างยกเลิกกับจ่าย; job กับ webhook authorize พร้อมกัน → unique index เดิม (ADR-024)
 - ต้นทุน: 45c เรียก provider เฉพาะ refresh ที่จะลบ session Stripe (retrieve + cancel ต่อ session); 46 +1 cancel ต่อ session ของ membership ที่ `unpaid`
 - observability: 45c ใช้ `PAYMENT_SESSION_CANCEL_FAILED` เดิมของ helper; 46 ใช้ prefix เดิมของ GB
