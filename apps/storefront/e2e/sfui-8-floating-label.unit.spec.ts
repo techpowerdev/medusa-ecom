@@ -4,7 +4,7 @@ import { readSource, sourceFiles } from "./support/sfui-source"
 
 // SFUI-8 (spec 09 กฎ 23a, AC-22): rule ป้ายลอยใน globals.css เดิม (`input:focus ~ label`, `input:not(:placeholder-shown) ~ label`)
 // จับ <label> ทุกตัวที่ตามหลัง <input> พี่น้อง (เช่น option-button ที่มี radio sr-only นำหน้า) — ย้ายไปเป็น `peer` บน input +
-// variant `peer-*` บน label ของ common/components/input เท่านั้น (SFUI-11a: ป้ายลอยถูกแทนด้วย label เหนือช่องแล้ว)
+// variant `peer-*` บน label ของ common/components/input ที่เคยมีอยู่เท่านั้น (SFUI-11a: ป้ายลอยถูกแทนด้วย label เหนือช่องแล้ว; ไฟล์นั้นถูกลบใน SFUI-26k)
 
 const css = readSource("src/styles/globals.css").replace(/\/\*[\s\S]*?\*\//g, "")
 
