@@ -65,9 +65,8 @@ export default async function SearchPage(props: Props) {
       <h1 className="text-3xl font-semibold tracking-tight mb-6" data-testid="search-page-title">
         {query ? `ผลการค้นหา "${query}"` : "ค้นหาสินค้า"}
       </h1>
-      {/* SFUI-N9: ฟอร์มค้นด้วย client navigation → key ตามคำค้น ให้ช่อง (uncontrolled) remount ตาม URL เมื่อ Back/Forward */}
+      {/* SFUI-N12 (spec 09 กฎ 126): ไม่ใส่ key ตามคำค้น (remount ทำ focus หลุด) — ฟอร์ม sync ค่าช่องกับ defaultValue เองเมื่อ URL เปลี่ยน */}
       <SearchForm
-        key={query}
         countryCode={countryCode}
         defaultValue={query}
         className="mb-8 max-w-xl"

@@ -1,0 +1,55 @@
+# SFUI-N12 — ผล test (spec 09 กฎ 126, AC-546) บน SFUI-N11 (stack) ← origin/develop daaf2146
+
+## AC-546 red ก่อนแก้ (prod build ของ SFUI-N11 — search/page.tsx ยังมี key={query}: ฟอร์ม remount, focus หลุดไป body)
+  1) [chromium] › e2e/sfui-n9-search-pending.spec.ts:66:7 › AC-514 (1) 375: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น › หลังหน้าใหม่ commit focus ยังอยู่ที่ search-query-input และค่า = "shirt" 
+    Error: expect(locator).toBeFocused() failed
+    Expected: focused
+    Received: inactive
+  2) [chromium] › e2e/sfui-n9-search-pending.spec.ts:66:7 › AC-514 (1) 1280: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น › หลังหน้าใหม่ commit focus ยังอยู่ที่ search-query-input และค่า = "shirt" 
+    Error: expect(locator).toBeFocused() failed
+    Expected: focused
+    Received: inactive
+  2 failed
+  4 passed (17.4s)
+
+## AC-546 green (ถอด key + sync ค่าช่องกับ defaultValue เมื่อคำของ URL เปลี่ยน)
+[1/6] [chromium] › e2e/sfui-n9-search-pending.spec.ts:66:7 › AC-514 (1) 375: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น
+[2/6] [chromium] › e2e/sfui-n9-search-pending.spec.ts:155:7 › AC-514 (2) 375: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด
+[3/6] [chromium] › e2e/sfui-n9-search-pending.spec.ts:66:7 › AC-514 (1) 1280: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น
+[4/6] [chromium] › e2e/sfui-n9-search-pending.spec.ts:155:7 › AC-514 (2) 1280: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด
+[5/6] [chromium] › e2e/sfui-n9-search-pending.spec.ts:212:7 › AC-514 (3) ปิด JavaScript › กรอก + submit → /th/search?q=shirt ด้วย GET และหน้าได้ HTML เต็มที่มีผล (ไม่ใช่ skeleton)
+[6/6] [chromium] › e2e/sfui-n9-search-pending.spec.ts:222:5 › AC-514 (4) static: ไม่มี search/loading.tsx, page ไม่ import Suspense, search-form ไม่ import next/form
+  6 passed (8.9s)
+
+## mutant: ถอดบรรทัดตั้งค่าช่องใน useEffect (เหลือแค่ถอด key) → step Back/Forward เดิมล้ม (ยืนยันว่า test จับการ sync)
+  1) [chromium] › e2e/sfui-n9-search-pending.spec.ts:66:7 › AC-514 (1) 375: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น › ค้นคำอื่นแล้ว Back/Forward → ช่องค้นหาตรงกับคำของ URL (ไม่ค้างคำที่พิมพ์ล่าสุด) 
+    Error: expect(locator).toHaveValue(expected) failed
+    Expected: "shirt"
+    Received: "pants-x"
+  2) [chromium] › e2e/sfui-n9-search-pending.spec.ts:66:7 › AC-514 (1) 1280: ฟอร์มหน้า /search กด Enter → search-submit aria-busy + disabled ทันทีจนผลค้นหาขึ้น › ค้นคำอื่นแล้ว Back/Forward → ช่องค้นหาตรงกับคำของ URL (ไม่ค้างคำที่พิมพ์ล่าสุด) 
+    Error: expect(locator).toHaveValue(expected) failed
+    Expected: "shirt"
+    Received: "pants-x"
+  2 failed
+
+## sfui-n9-search-pending.spec.ts --repeat-each=3 (stack head = SFUI-N11 + SFUI-N12)
+  18 passed (10.6s)
+
+## regression AC-514 (5) (grep search-input/search-query-input/search-submit/nav-search-button//search ใน e2e/ — 21 ไฟล์, stack head)
+ไฟล์: e2e/core-108-pagination-chip.spec.ts e2e/core-15-store-search-error.spec.ts e2e/core-19a-nav-cart-search.spec.ts e2e/core-15b-search-drawer-error.spec.ts e2e/core-50-nav-narrow.spec.ts e2e/core-92-overview-pagination.spec.ts e2e/core-70-unified-search.spec.ts e2e/core-98-search-pagination-focus.spec.ts e2e/core-75-thai-substring-search.spec.ts e2e/flash-sale-fs14.spec.ts e2e/fs-n2-store-action-error.spec.ts e2e/sfui-19c-search-pagination.spec.ts e2e/sfui-21-forms.spec.ts e2e/sfui-24b-manual-findings.spec.ts e2e/sfui-25a-manual-findings.spec.ts e2e/sfui-3b-sheet.spec.ts e2e/sfui-9b-font.spec.ts e2e/thai-ui-pages.spec.ts e2e/sfui-21-heading.spec.ts e2e/sfui-5b-catalog.spec.ts e2e/sfui-9a-font.spec.ts
+  1) [chromium] › e2e/core-50-nav-narrow.spec.ts:171:7 › AC-145: nav ที่ < 1024 ตั้งแต่ 320 › 1280×800: ชื่อร้านกึ่งกลาง nav-account-link แสดง ตำแหน่ง/ขนาดเท่า develop 
+    Error: nav-menu-button width
+    Expected: <= 1
+    Received:    1.265625
+  1 failed
+  60 passed (1.2m)
+หมายเหตุ: core-50-nav-narrow AC-145 1280 (nav-menu-button width 1.27px) = ✕ ที่ spec 09 r68 บันทึกไว้ — font ของ macOS ต่างจาก baseline ที่วัดบน CI Linux; spec ระบุว่าล้มบน develop ในเครื่อง macOS เช่นกัน — ยืนยันด้วย CI
+
+## unit Vitest ทั้งชุด
+ Test Files  236 passed (236)
+      Tests  3320 passed (3320)
+
+## ชุด test:e2e:unit ทั้งหมด
+  411 passed (3.2s)
+
+## lint + typecheck: ผ่าน (pnpm lint && pnpm typecheck exit 0)

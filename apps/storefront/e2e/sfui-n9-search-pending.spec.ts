@@ -31,6 +31,8 @@ const WIDTH_TOLERANCE = 1
 // ข้อความของปุ่ม isLoading ทั้งเว็บ (src/components/button.tsx) — ปุ่มค้นหาต้องไม่ใช้
 const LOADING_TEXT = "กำลังดำเนินการ..."
 const SUBMIT_NAME = "ค้นหา"
+// SFUI-N12 (AC-546): ข้อความที่พิมพ์ต่อหลังค้นคำใหม่ (ไม่กด Enter — ตรวจว่าพิมพ์ต่อได้ทันที)
+const TYPED_SUFFIX = "-x"
 
 /** ความกว้างที่ render จริง (px) */
 const widthOf = async (locator: Locator) => {
@@ -75,6 +77,8 @@ for (const viewport of VIEWPORTS) {
       await page.goto(`/${CC}/search`)
       await expectHydrated(input)
       await expect(submit).not.toHaveAttribute("aria-busy")
+      // SFUI-N12 (กฎ 126): โหลดหน้าครั้งแรกไม่ย้าย focus ไปที่ช่อง (ไม่ autoFocus)
+      await expect(input).not.toBeFocused()
     })
 
     const hold = await holdSearchNavigation(page)
@@ -113,6 +117,12 @@ for (const viewport of VIEWPORTS) {
       await expect(submit).toHaveAccessibleName(SUBMIT_NAME)
     })
 
+    // SFUI-N12 (กฎ 126, AC-546): ค้นคำใหม่ด้วย JS แล้วฟอร์มไม่ remount — focus ยังอยู่ที่ช่องค้นหา และค่า = คำของ URL
+    await step(`หลังหน้าใหม่ commit focus ยังอยู่ที่ search-query-input และค่า = "${QUERY}"`, async () => {
+      await expect(input).toBeFocused()
+      await expect(input).toHaveValue(QUERY)
+    })
+
     await step(`ค้นคำเดิมซ้ำ (URL เดิม) → aria-busy ไม่ค้าง`, async () => {
       await input.press("Enter")
       await expect(submit).not.toHaveAttribute("aria-busy", { timeout: SEARCH_NAV_TIMEOUT })
@@ -128,6 +138,11 @@ for (const viewport of VIEWPORTS) {
       await input.press("Enter")
       await expect(page.getByTestId("search-page-title")).toContainText(OTHER_QUERY, { timeout: SEARCH_NAV_TIMEOUT })
       await expect(submit).not.toHaveAttribute("aria-busy", { timeout: SEARCH_NAV_TIMEOUT })
+      // SFUI-N12 (AC-546): focus คงที่ช่อง ค่า = คำใหม่ และพิมพ์ต่อได้ทันที (ค่าที่พิมพ์ค้างไว้ถูกแทนด้วยคำของ URL เมื่อ Back/Forward)
+      await expect(input).toBeFocused()
+      await expect(input).toHaveValue(OTHER_QUERY)
+      await page.keyboard.type(TYPED_SUFFIX)
+      await expect(input).toHaveValue(`${OTHER_QUERY}${TYPED_SUFFIX}`)
       await page.goBack()
       await expect(page.getByTestId("search-page-title")).toContainText(QUERY, { timeout: SEARCH_NAV_TIMEOUT })
       await expect(input).toHaveValue(QUERY)
