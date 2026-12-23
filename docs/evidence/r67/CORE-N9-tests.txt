@@ -1,0 +1,62 @@
+# CORE-N9 (spec 01 กฎข้อ 189, AC-507, AC-508) — ผล test ในเครื่อง 2026-12-23 (base origin/develop f22a97bb) — test-only
+# backend prod build :9641, storefront prod build :8641 (ไม่มี Stripe key — ไม่ใช้ใน spec นี้)
+
+## MUTANT AC-507 (1): ย้ายท่อน if (!canonical) ของ orders/page.tsx ไปหลัง Promise.all (ชั่วคราว ไม่ commit) → test ใหม่ล้ม
+     × ?page=abc → redirect /th/account/orders ไม่เรียก listOrders/listGroupBuyMemberships 235ms
+     × ?page=0 → redirect /th/account/orders ไม่เรียก listOrders/listGroupBuyMemberships 0ms
+     × ?page=02 → redirect /th/account/orders ไม่เรียก listOrders/listGroupBuyMemberships 1ms
+     × ?page=abc&foo=1 → redirect คง foo=1 ไม่มี page 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/core-n9-orders-page-redirect.test.ts > orders ?page= ผิดรูป → redirect ก่อนอ่าน backend (กฎข้อ 189a) > ?page=abc → redirect /th/account/orders ไม่เรียก listOrders/listGroupBuyMemberships
+ FAIL  src/core-n9-orders-page-redirect.test.ts > orders ?page= ผิดรูป → redirect ก่อนอ่าน backend (กฎข้อ 189a) > ?page=0 → redirect /th/account/orders ไม่เรียก listOrders/listGroupBuyMemberships
+ FAIL  src/core-n9-orders-page-redirect.test.ts > orders ?page= ผิดรูป → redirect ก่อนอ่าน backend (กฎข้อ 189a) > ?page=02 → redirect /th/account/orders ไม่เรียก listOrders/listGroupBuyMemberships
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+ FAIL  src/core-n9-orders-page-redirect.test.ts > orders ?page= ผิดรูป → redirect ก่อนอ่าน backend (กฎข้อ 189a) > ?page=abc&foo=1 → redirect คง foo=1 ไม่มี page
+AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+      Tests  4 failed | 1 passed (5)
+
+## MUTANT AC-508: แทน setErrorState(null) ด้วย setError(null) ใน payment/index.tsx (ชั่วคราว ไม่ commit) → test ESLint ล้ม
+   ❯ eslint (กฎข้อ 187b, AC-494 (1)): effect ล้าง error ของ payment ไม่มี react-hooks/exhaustive-deps (2)
+     × payment/index.tsx ไม่มีข้อความของ react-hooks/exhaustive-deps 4988ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/core-n4-sign-in-again-link.test.tsx > eslint (กฎข้อ 187b, AC-494 (1)): effect ล้าง error ของ payment ไม่มี react-hooks/exhaustive-deps > payment/index.tsx ไม่มีข้อความของ react-hooks/exhaustive-deps
+    208|   it("payment/index.tsx ไม่มีข้อความของ react-hooks/exhaustive-deps", …
+      Tests  1 failed | 12 skipped (13)
+
+## GREEN unit (ไฟล์ของ task)
+ ✓ src/core-n9-orders-page-redirect.test.ts > orders ?page= ผิดรูป → redirect ก่อนอ่าน backend (กฎข้อ 189a) > ?page=abc → redirect /th/account/orders ไม่เรียก listOrders/listGroupBuyMemberships 1485ms
+ ✓ src/core-n9-orders-page-redirect.test.ts > orders ?page= ผิดรูป → redirect ก่อนอ่าน backend (กฎข้อ 189a) > ?page=0 → redirect /th/account/orders ไม่เรียก listOrders/listGroupBuyMemberships 4ms
+ ✓ src/core-n9-orders-page-redirect.test.ts > orders ?page= ผิดรูป → redirect ก่อนอ่าน backend (กฎข้อ 189a) > ?page=02 → redirect /th/account/orders ไม่เรียก listOrders/listGroupBuyMemberships 1ms
+ ✓ src/core-n9-orders-page-redirect.test.ts > orders ?page= ผิดรูป → redirect ก่อนอ่าน backend (กฎข้อ 189a) > ?page=abc&foo=1 → redirect คง foo=1 ไม่มี page 2ms
+ ✓ src/core-n9-orders-page-redirect.test.ts > orders ?page= ผิดรูป → redirect ก่อนอ่าน backend (กฎข้อ 189a) > ?page=1 → ไม่ redirect และ listOrders(10, 0) 128ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > helper คืนข้อความ + ธงลิงก์ (กฎข้อ 185c) > changeLineQuantity: unauthorized → SIGN_IN_AGAIN_MESSAGE + signIn; code อื่น → signIn false 1046ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > helper คืนข้อความ + ธงลิงก์ (กฎข้อ 185c) > paymentSessionError: unauthorized → SIGN_IN_AGAIN_MESSAGE + signIn; failed → signIn false 146ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > checkout ขั้นชำระเงิน — ลิงก์ใต้ payment-method-error-message > unauthorized → ข้อความเดิม + sign-in-again-link กลับ checkout step=payment 108ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > checkout ขั้นชำระเงิน — ลิงก์ใต้ payment-method-error-message > failed → ไม่มี sign-in-again-link 26ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > checkout ทาง renew (renewSession) — กฎข้อ 187c, AC-494 (2) > ปุ่มใน payment-session-reset-notice → unauthorized → SIGN_IN_AGAIN_MESSAGE + sign-in-again-link กลับ checkout step=payment 118ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > checkout ทาง renew (renewSession) — กฎข้อ 187c, AC-494 (2) > ปุ่มใน payment-session-reset-notice → failed → ไม่มี sign-in-again-link (notice เดิมให้ลองใหม่) 30ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > eslint (กฎข้อ 187b, AC-494 (1)): effect ล้าง error ของ payment ไม่มี react-hooks/exhaustive-deps > payment/index.tsx ไม่มีข้อความของ react-hooks/exhaustive-deps 5267ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > eslint (กฎข้อ 187b, AC-494 (1)): effect ล้าง error ของ payment ไม่มี react-hooks/exhaustive-deps > self-check: แทน setErrorState(null) ด้วย setError(null) ใน filePath เดียวกัน → พบ react-hooks/exhaustive-deps 1519ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > /cart แก้จำนวน — ลิงก์ใต้ product-error-message > unauthorized → ข้อความเดิม + sign-in-again-link กลับ /th/cart 1023ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > /cart แก้จำนวน — ลิงก์ใต้ product-error-message > failed → ไม่มี sign-in-again-link 398ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > static (กฎข้อ 185d): ใช้ AccountLink เดิม ไม่สร้างลิงก์ใหม่ > modules/cart/components/item/index.tsx import AccountLink และไม่ประกอบ href เอง 10ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > static (กฎข้อ 185d): ใช้ AccountLink เดิม ไม่สร้างลิงก์ใหม่ > modules/checkout/components/payment/index.tsx import AccountLink และไม่ประกอบ href เอง 1ms
+ ✓ src/core-n4-sign-in-again-link.test.tsx > static (กฎข้อ 185d): ใช้ AccountLink เดิม ไม่สร้างลิงก์ใหม่ > ไม่มี component ใน modules/common/components ที่ประกอบ sign-in-again-link เอง 6ms
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+
+## GREEN e2e core-108-pagination-chip.spec.ts (AC-507 (2) — step ใหม่ใน test ที่ 3)
+  ✓  1 [chromium] › e2e/core-108-pagination-chip.spec.ts:45:5 › AC-239: deep link Default option:Default option value → chip ข้อความไทย ไม่มี Default option และกดลบได้ (3.2s)
+  ✓  2 [chromium] › e2e/core-108-pagination-chip.spec.ts:83:5 › AC-240: /store ctrl/cmd-click ลิงก์หน้า 2 → เปิดหน้าใหม่ที่หน้า 2 และหน้าเดิมยังอยู่หน้า 1 (2.6s)
+  ✓  3 [chromium] › e2e/core-108-pagination-chip.spec.ts:118:5 › AC-240: /account/vouchers (> 20 ใบ) แบ่งหน้าด้วย Pagination ของ shadcn คง testid/href และข้อความไทย (36.0s)
+  3 passed (45.5s)
+
+## unit ทั้งชุดของ storefront
+รันครั้งแรกขณะเครื่อง load ~40: 17 ไฟล์ timeout (5000ms) ไม่เกี่ยวกับไฟล์ที่แตะ → รันซ้ำเฉพาะ 17 ไฟล์นั้น:
+ Test Files  17 passed (17)
+      Tests  311 passed (311)
+(ครั้งแรก) ⎯⎯⎯⎯⎯⎯ Failed Tests 65 ⎯⎯⎯⎯⎯⎯⎯
+(ครั้งแรก)  Test Files  17 failed | 218 passed (235)
+(ครั้งแรก)       Tests  65 failed | 3226 passed (3291)
+
+## pnpm lint: exit 0 (0 errors; warning เดิม ไม่มีในไฟล์ที่แตะ) · pnpm typecheck: exit 0

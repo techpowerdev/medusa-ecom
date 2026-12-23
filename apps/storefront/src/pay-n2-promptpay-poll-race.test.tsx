@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { unauthorizedLoginPath, withSessionExpiredNotice } from "@lib/util/login-notice"
 import { PROMPTPAY_POLL_MS, PROMPTPAY_STOCK_RECHECK_EVERY } from "@lib/util/payment-session"
+import { PROMPTPAY_CONFIRM_FAILED } from "@modules/checkout/components/promptpay-payment/open-qr"
 
 // PAY-N2 (spec 06 กฎข้อ 40, AC-486): poll/นับถอยหลังของ PromptPayPaymentButton หลัง session หลุดระหว่าง await
 // และค่า tick ของการตรวจซ้ำ (PAY-38c) ต้องเป็นค่าที่จับไว้ก่อน await ของรอบนั้น — render component ของจริง (mock เฉพาะ server action/Stripe/router)
@@ -112,7 +113,29 @@ describe("AC-486: PromptPayPaymentButton — session หลุดระหว่
     // finish() ของ awaitOrder เรียก placeOrder 1 ครั้ง (beforeEach ตอบ processing = ยังไม่จบ)
     expect(placeOrder).toHaveBeenCalledTimes(1)
   }
+  // PAY-N4 (กฎข้อ 42): QR แสดง → PI ชำระแล้ว → เลยกำหนดเวลา QR → expire() ตั้งแค่ awaitingOrder (completeFallback = false)
+  // PI สร้างก่อน 7 วินาที → deadline อยู่ระหว่าง tick ตรวจซ้ำ (ทุก 15 วินาที) — การตรวจซ้ำไม่เห็น PI ที่ชำระแล้วก่อน expire()
+  const showAwaitingOrderViaExpire = async () => {
+    confirmPromptPayPayment.mockResolvedValueOnce({
+      paymentIntent: {
+        status: "requires_action",
+        created: Math.floor(Date.now() / 1000) - 7,
+        next_action: { promptpay_display_qr_code: { image_url_png: "https://example.test/qr.png" } },
+      },
+    })
+    await showQr()
+    await advance(QR_LIFETIME_MS - 10_000)
+    expect(byTestId("promptpay-qr")).not.toBeNull()
+    retrievePaymentIntent.mockResolvedValue({ paymentIntent: { status: "succeeded" } })
+    await advance(5_000)
+    expect(byTestId("promptpay-qr")).toBeNull()
+    expect(byTestId("promptpay-awaiting-order")).not.toBeNull()
+    expect(placeOrder).not.toHaveBeenCalled()
+    expect(renewPromptPaySession).not.toHaveBeenCalled()
+    expect(router.push).not.toHaveBeenCalled()
+  }
   const sessionExpiredLogin = withSessionExpiredNotice(unauthorizedLoginPath("th", false))
+  const paymentReceivedLogin = unauthorizedLoginPath("th", true)
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -180,18 +203,57 @@ describe("AC-486: PromptPayPaymentButton — session หลุดระหว่
     expect(router.push).toHaveBeenCalledTimes(1)
   })
 
-  it.each(["failed"])("(1) รอบแรกค้างกลับมาเป็น %s หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh)", async (late) => {
+  it("(1) รอบแรกค้างกลับมาเป็น failed หลัง session หลุด → ไม่เปลี่ยนสถานะ (QR เดิม ไม่ refresh)", async () => {
     await showQr()
     const first = deferred<string>()
     getPromptPayState.mockReturnValueOnce(first.promise).mockResolvedValueOnce("unauthorized")
     await advance(PROMPTPAY_POLL_MS * 2)
     expect(router.push).toHaveBeenCalledTimes(1)
     await act(async () => {
-      first.resolve(late)
+      first.resolve("failed")
       await flush()
     })
     expect(router.refresh).not.toHaveBeenCalled()
     expect(byTestId("promptpay-payment-error-message")?.textContent ?? "").toBe("")
+    expect(router.push).toHaveBeenCalledTimes(1)
+  })
+
+  // AC-506 (PAY-N4, กฎข้อ 42): สถานะรอ order ที่เข้าจาก expire() (PI ชำระแล้ว — completeFallback = false) ไม่ใช่ awaitOrder()
+  const loseSessionWhileAwaitingViaExpire = async () => {
+    await showAwaitingOrderViaExpire()
+    const before = getPromptPayState.mock.calls.length
+    const first = deferred<string>()
+    getPromptPayState.mockReturnValueOnce(first.promise).mockResolvedValueOnce("unauthorized")
+    await advance(PROMPTPAY_POLL_MS)
+    expect(getPromptPayState).toHaveBeenCalledTimes(before + 1)
+    await advance(PROMPTPAY_POLL_MS)
+    expect(getPromptPayState).toHaveBeenCalledTimes(before + 2)
+    // leaveExpiredSession อ่าน PI ได้ succeeded → login แบบ payment_received (ไม่มี notice=session_expired)
+    expect(router.push).toHaveBeenCalledTimes(1)
+    expect(router.push).toHaveBeenCalledWith(paymentReceivedLogin)
+    return first
+  }
+
+  it("(1) AC-506: รอ order จาก expire() รอบแรกค้าง → รอบสองได้ unauthorized (push payment_received 1) → รอบแรกกลับมาเป็น paid: ไม่ finish/placeOrder", async () => {
+    const first = await loseSessionWhileAwaitingViaExpire()
+    await act(async () => {
+      first.resolve("paid")
+      await flush()
+    })
+    await advance(PROMPTPAY_POLL_MS * 3)
+    expect(placeOrder).not.toHaveBeenCalled()
+    expect(router.push).toHaveBeenCalledTimes(1)
+  })
+
+  it("(2) AC-506: รอ order จาก expire() รอบแรกค้าง → รอบสองได้ unauthorized → รอบแรกกลับมาเป็น failed: ยังรอ order ไม่ตั้ง error", async () => {
+    const first = await loseSessionWhileAwaitingViaExpire()
+    await act(async () => {
+      first.resolve("failed")
+      await flush()
+    })
+    expect(byTestId("promptpay-awaiting-order")).not.toBeNull()
+    expect(container.textContent ?? "").not.toContain(PROMPTPAY_CONFIRM_FAILED)
+    expect(router.refresh).not.toHaveBeenCalled()
     expect(router.push).toHaveBeenCalledTimes(1)
   })
 

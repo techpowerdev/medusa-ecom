@@ -4137,14 +4137,14 @@ none
      (ผู้ใช้อื่นยังใช้) และไม่แก้ `src/components/ui/*`
 
 ### Acceptance criteria (r67 — spec 01)
-- AC-507 (CORE-N9, กฎข้อ 189a) (1) unit ใหม่ `src/core-n9-orders-page-redirect.test.ts` (render page ของจริงแบบ `core-120`; mock `listOrders`, `listGroupBuyMemberships`, `redirect`):
+- ☑ AC-507 (CORE-N9, กฎข้อ 189a) (1) unit ใหม่ `src/core-n9-orders-page-redirect.test.ts` (render page ของจริงแบบ `core-120`; mock `listOrders`, `listGroupBuyMemberships`, `redirect`):
   `?page=abc`/`?page=0`/`?page=02` → `redirect("/th/account/orders")` และ `listOrders`/`listGroupBuyMemberships` ไม่ถูกเรียก; `?page=abc&foo=1` → `redirect` มี `foo=1` ไม่มี `page`;
   `?page=1` → ไม่ redirect และ `listOrders(10, 0)` (mutant ในเครื่อง: ย้ายท่อน `if (!canonical)` ไปหลัง `Promise.all` → test ล้ม — บันทึกใน `docs/evidence/r67/CORE-N9-tests.txt`);
   (2) e2e ต่อใน `e2e/core-108-pagination-chip.spec.ts`: `/th/account/orders?page=1` URL คงเดิม; `/th/account/vouchers?page=abc&x=1` → URL ปลายทางมี `x=1` ไม่มี `page`
-- AC-508 (CORE-N9, กฎข้อ 189b) unit ใน `src/core-n4-sign-in-again-link.test.tsx` แทน describe "eslint (กฎข้อ 187b, AC-494 (1))" เดิม: `new ESLint({ cwd })` →
+- ☑ AC-508 (CORE-N9, กฎข้อ 189b) unit ใน `src/core-n4-sign-in-again-link.test.tsx` แทน describe "eslint (กฎข้อ 187b, AC-494 (1))" เดิม: `new ESLint({ cwd })` →
   `lintFiles([payment/index.tsx])` ไม่มี message ที่ `ruleId === "react-hooks/exhaustive-deps"`; self-check: `lintText(<source ที่แทน setErrorState(null) ด้วย setError(null)>, { filePath: payment/index.tsx })`
   พบ ruleId นั้น ≥ 1; timeout ของ test ระบุเองแบบ `line-n7` (ESLint โหลด config ช้า); ไม่มี regex ของ source เหลือ; test อื่นของไฟล์ผ่าน
-- AC-509 (CORE-N10, กฎข้อ 190) e2e ต่อใน `e2e/core-n4-sign-in-again-link.spec.ts` (ก) `/th/cart` ที่ 375 และ 1280: `top` ของ `sign-in-again-link` − `bottom` ของ `product-error-message` ≥ 4
+- ☑ AC-509 (CORE-N10, กฎข้อ 190) e2e ต่อใน `e2e/core-n4-sign-in-again-link.spec.ts` (ก) `/th/cart` ที่ 375 และ 1280: `top` ของ `sign-in-again-link` − `bottom` ของ `product-error-message` ≥ 4
   (**ล้มบน develop** — 0); ความสูง ≥ 24 (AC-493) และ href/ข้อความเดิม; (ข) checkout ระยะเดิม (≥ 8) ไม่เปลี่ยน
 - AC-510 (CORE-N11, กฎข้อ 191 — Q-R67-1 = ก) (0) unit ใน `src/core-n4-sign-in-again-link.test.tsx`: `sign-in-again-link` ทั้งสองจุดเป็น `<a>` ที่ `href` = `sessionExpiredRoutePath("th", …)`
   มี `return_to` ของหน้าปัจจุบัน (`/th/cart`, `/th/checkout?step=payment`) (**ล้มบน develop** — href เป็น `/th/account?return_to=…`); (1) e2e ใหม่ `e2e/core-n11-sign-in-again-no-flash.spec.ts` (prod build, 375 และ 1280): /th/cart ได้ 401 แบบ CORE-N4
@@ -4163,8 +4163,8 @@ regression: grep `sign-in-again-link`, `orders-pagination`, `vouchers-pagination
 ### Tasks (r67 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N9 | ☐ (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1`/คง query + AC-494 (1) ตรวจด้วย ESLint API (กฎข้อ 189) | ใหม่ `src/core-n9-orders-page-redirect.test.ts`, `e2e/core-108-pagination-chip.spec.ts`, `src/core-n4-sign-in-again-link.test.tsx` (describe eslint) | ~0 + ~120 test | AC-507, AC-508 | PR เอกสาร r67 | — |
-| CORE-N10 | ☐ `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px (กฎข้อ 190) | `src/modules/cart/components/item/index.tsx` (className บรรทัดเดียว `:211`), `e2e/core-n4-sign-in-again-link.spec.ts` | ~1 + ~30 test | AC-509 | PR เอกสาร r67 | ✓ (/cart 375/1280 + focus ด้วย Tab) |
+| CORE-N9 | ☑ (test-only) unit orders redirect ก่อน `listOrders` + e2e `?page=1`/คง query + AC-494 (1) ตรวจด้วย ESLint API (กฎข้อ 189) | ใหม่ `src/core-n9-orders-page-redirect.test.ts`, `e2e/core-108-pagination-chip.spec.ts`, `src/core-n4-sign-in-again-link.test.tsx` (describe eslint) | ~0 + ~120 test | AC-507, AC-508 | PR เอกสาร r67 | — |
+| CORE-N10 | ☑ `sign-in-again-link` ที่ /cart ห่างข้อความ error ≥ 4px (กฎข้อ 190) | `src/modules/cart/components/item/index.tsx` (className บรรทัดเดียว `:211`), `e2e/core-n4-sign-in-again-link.spec.ts` | ~1 + ~30 test | AC-509 | PR เอกสาร r67 | ✓ (/cart 375/1280 + focus ด้วย Tab) |
 | CORE-N11 | ☐ (Q-R67-1 = ก) e2e red ก่อน; ทำซ้ำไม่ได้ = ปิด; ได้ → ลิงก์ทั้งสองจุดชี้ `/api/session-expired?…&return_to=` แบบ `<a>` (กฎข้อ 191) | ใหม่ `e2e/core-n11-sign-in-again-no-flash.spec.ts`, `src/modules/cart/components/item/index.tsx`, `src/modules/checkout/components/payment/index.tsx`, unit `src/core-n4-sign-in-again-link.test.tsx` (href ใหม่), `e2e/core-n4-sign-in-again-link.spec.ts` (href ที่คาด `:152`, `:184-187` + comment `signInAgain` `:126-129`), (ถ้าทำ) ใหม่ `src/modules/common/components/session-expired-link/index.tsx` | ~20 + ~150 test | AC-510 | PR เอกสาร r67, CORE-N9 + CORE-N10 (ไฟล์ร่วม) | ✓ (/cart + checkout ที่ 375/1280 กดลิงก์ขณะ JWT เสีย) |
 
 CORE-N9 ∥ CORE-N10 (ไม่มีไฟล์ร่วม) ∥ task r67 ของ spec 06/07/09 · CORE-N11 แตะ `cart/components/item` และ `e2e/core-n4-sign-in-again-link.spec.ts` (ร่วมกับ CORE-N10)

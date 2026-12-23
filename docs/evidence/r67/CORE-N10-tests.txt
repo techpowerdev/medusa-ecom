@@ -1,0 +1,40 @@
+CORE-N10 — spec 01 กฎข้อ 190, AC-509 (base origin/develop f22a97bb)
+รันในเครื่อง 2026-12-23: backend prod build :9651, storefront next build+start :8651, DB medusa_core_n10, Redis db 7 (ไม่มี Stripe key จริง — ใช้ pp_system_default)
+
+== RED (โค้ดเดิมของ develop + test ใหม่) — e2e/core-n4-sign-in-again-link.spec.ts ==
+  ✘  1 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:132:5 › AC-491 (2ก) + AC-493 (ก) + AC-509 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (18.6s)
+  ✓  2 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:168:5 › AC-491 (2ข) + AC-493 (ข) + AC-509 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (20.8s)
+  ✓  3 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:203:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (16.4s)
+    Error: sign-in-again-link ห่างข้อความ error ≥ 4px ที่ 375
+    Expected: >= 4
+    Received:    0
+  1 failed
+  2 passed (1.1m)
+
+== GREEN (cart item: sign-in-again-link เพิ่ม mt-2 = 8px เท่า checkout) ==
+-- e2e ทุก spec ที่อ้าง sign-in-again-link / product-error-message (workers=1):
+  ✓   1 [chromium] › e2e/core-14g-action-stale-jwt.spec.ts:102:5 › AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ยนจำนวน/ลบโค้ด/ใส่โค้ด/ลบสินค้า → SIGN_IN_AGAIN_MESSAGE แถวสินค้ายังอยู่ (8.8s)
+  ✘   2 [chromium] › e2e/core-48-cart-insufficient-stock.spec.ts:67:7 › AC-143: 1280×800 แก้จำนวนเกิน stock → ข้อความไทยว่าสินค้าไม่พอ, จำนวนคงเดิม แล้วแก้ได้ (38.0s)
+  ✓   3 [chromium] › e2e/core-48-cart-insufficient-stock.spec.ts:67:7 › AC-143: 375×812 แก้จำนวนเกิน stock → ข้อความไทยว่าสินค้าไม่พอ, จำนวนคงเดิม แล้วแก้ได้ (35.4s)
+  ✓   4 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:132:5 › AC-491 (2ก) + AC-493 (ก) + AC-509 (ก): /th/cart เปลี่ยนจำนวนแล้วได้ 401 → ข้อความเดิม + ลิงก์ เข้าสู่ระบบ → login แล้วกลับ /th/cart (50.3s)
+  ✓   5 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:168:5 › AC-491 (2ข) + AC-493 (ข) + AC-509 (ข): checkout step=payment กดต่อแล้วสร้าง session ได้ 401 → ข้อความเดิม + ลิงก์ → login แล้วกลับ checkout?step=payment (13.2s)
+  ✓   6 [chromium] › e2e/core-n4-sign-in-again-link.spec.ts:203:5 › AC-491 (2ค): /th/cart เปลี่ยนจำนวนแล้ว action ได้ 500 → ข้อความ fallback ไม่มี sign-in-again-link (5.4s)
+  -   7 [chromium] › e2e/pay-30-cart-edit-paid-message.spec.ts:51:5 › AC-232: จ่ายบัตรแล้วรอ webhook → แท็บตะกร้าแก้จำนวนได้ข้อความไทย 30d, ได้ order ยอดเดิม 1 รายการ
+  ✓   8 [chromium] › e2e/sfui-21d-alert.spec.ts:55:5 › AC-70 (3) login/register: login-error-message และ register-email-exists เป็น Alert (2.1s)
+  ✓   9 [chromium] › e2e/sfui-21d-alert.spec.ts:78:5 › AC-70 (3) checkout: address-error-message (error จาก API) เป็น Alert และ promotion-error ของการใส่โค้ดเป็น FieldError (SFUI-26g) (10.8s)
+  ✓  10 [chromium] › e2e/sfui-21d-alert.spec.ts:134:5 › AC-70 (3) บัญชี: address-error ใน modal และ error-message ของ account-info เป็น Alert (3.2s)
+  ✓  11 [chromium] › e2e/sfui-21d-alert.spec.ts:187:5 › AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ — แนว core-14d) เป็น Alert (533ms)
+  ✓  12 [chromium] › e2e/sfui-21d-alert.spec.ts:195:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว (9.6s)
+  1 failed
+  1 skipped
+  10 passed (3.2m)
+   * core-48 1280 ล้มที่ poll จำนวนใน backend (timeout 5 วิ) ระหว่างเครื่องรัน vitest พร้อมกัน — ไม่เกี่ยวกับลิงก์ (ลิงก์ไม่แสดงใน error stock) รันซ้ำเดี่ยว:
+  ✓  1 [chromium] › e2e/core-48-cart-insufficient-stock.spec.ts:67:7 › AC-143: 1280×800 แก้จำนวนเกิน stock → ข้อความไทยว่าสินค้าไม่พอ, จำนวนคงเดิม แล้วแก้ได้ (36.8s)
+  ✓  2 [chromium] › e2e/core-48-cart-insufficient-stock.spec.ts:67:7 › AC-143: 375×812 แก้จำนวนเกิน stock → ข้อความไทยว่าสินค้าไม่พอ, จำนวนคงเดิม แล้วแก้ได้ (20.5s)
+  2 passed (1.1m)
+   * pay-30 skip เพราะไม่มี Stripe key ในเครื่อง (CI รัน)
+
+-- vitest ทั้งชุดของ storefront: 4 ไฟล์ timeout 5000ms ระหว่างเครื่องโหลด (core-26, core-27, sfui-24a, sfui-3e) รันซ้ำพร้อม unit ที่อ้าง cart item:
+ Test Files  230 passed | 4 timeout (234) → รันซ้ำ 7 ไฟล์ (4 ไฟล์ข้างต้น + core-105, core-48-ui-results, core-n4-sign-in-again-link): Test Files 7 passed (7), Tests 67 passed (67)
+
+-- pnpm lint && pnpm typecheck: ผ่าน (exit 0)

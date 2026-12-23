@@ -1,7 +1,13 @@
 import { FetchError } from "@medusajs/js-sdk"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+
+// OPS-N5 (spec 07 กฎข้อ 36): `@lib/data/cart` จริงของ describe กฎข้อ 34a/b import ระดับ module (`vi.mock` ถูก hoist ก่อน) — เวลาโหลด
+// อยู่ช่วง collect ไม่ใช่ใน timeout ของ test แรก; describe ของ page/layout ยัง `vi.resetModules` + `vi.doMock` แทน `@lib/data/cart` แยกต่อ describe
+// แต่ทำครั้งเดียวใน `beforeAll` ของ describe (mock เดียวกันทุก test — ค่าที่ต่างต่อ test อยู่ใน mock ระดับ describe) ไม่ใช่ใน `it`
+// (เดิม import หน้า /cart ใน `it` ใช้ ~1.6 วินาทีรันเดี่ยว / ~4.6 วินาทีตอนเครื่องมีโหลด)
+import { addToCart, retrieveCart } from "@lib/data/cart"
 
 // PAY-32 (spec 06 กฎข้อ 34a/b/d/e, AC-291; ADR-045 ทาง A): cart ที่มี `completed_at` (webhook สร้าง order แต่ placeOrder ของ browser
 // ไม่จบ → cookie `_medusa_cart_id` ค้าง) ไม่ใช่ตะกร้าของลูกค้าอีกต่อไป — สร้าง cart ใหม่ได้เฉพาะเมื่อได้ `null` ที่ยืนยันแล้ว
@@ -65,8 +71,7 @@ const OPEN = { id: "cart_done", region_id: "reg_th", metadata: null, completed_a
 const serverError = () => new FetchError("boom", "Internal Server Error", 500)
 const cartGets = () => sdkFetch.mock.calls.filter(([url]) => String(url).startsWith("/store/carts/"))
 
-const add = async () =>
-  (await import("@lib/data/cart")).addToCart({ variantId: "variant_1", quantity: 1, countryCode: "th" })
+const add = () => addToCart({ variantId: "variant_1", quantity: 1, countryCode: "th" })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -80,26 +85,22 @@ beforeEach(() => {
 
 describe("retrieveCart: cart ที่ complete แล้ว = ไม่มี cart (กฎข้อ 34a)", () => {
   it("backend คืน completed_at → null (ทั้งแบบปกติและ distinguishUnreadable)", async () => {
-    const { retrieveCart } = await import("@lib/data/cart")
     sdkFetch.mockResolvedValue({ cart: COMPLETED })
     expect(await retrieveCart()).toBeNull()
     expect(await retrieveCart(undefined, undefined, { fresh: true, distinguishUnreadable: true })).toBeNull()
   })
 
   it("includeCompleted → ได้ cart (หน้า cart/checkout)", async () => {
-    const { retrieveCart } = await import("@lib/data/cart")
     sdkFetch.mockResolvedValue({ cart: COMPLETED })
     expect(await retrieveCart(undefined, undefined, { fresh: true, includeCompleted: true })).toEqual(COMPLETED)
   })
 
   it("cart ที่ยังไม่ complete → ได้ cart ตามเดิม", async () => {
-    const { retrieveCart } = await import("@lib/data/cart")
     sdkFetch.mockResolvedValue({ cart: OPEN })
     expect(await retrieveCart()).toEqual(OPEN)
   })
 
   it("fields ที่ส่งมี `+completed_at` ทั้ง default และ \"id,region_id,metadata\"", async () => {
-    const { retrieveCart } = await import("@lib/data/cart")
     sdkFetch.mockResolvedValue({ cart: OPEN })
     await retrieveCart()
     await retrieveCart(undefined, "id,region_id,metadata")
@@ -178,8 +179,9 @@ describe("addToCart / getOrSetCart (กฎข้อ 34b)", () => {
 
 describe("layout (main) อ่าน cart สด (กฎข้อ 34e)", () => {
   const retrieveCartMock = vi.fn()
+  let PageLayout: (typeof import("./app/[countryCode]/(main)/layout"))["default"]
 
-  const render = async () => {
+  beforeAll(async () => {
     vi.resetModules()
     vi.doMock("@lib/data/cart", () => ({
       retrieveCart: (...a: unknown[]) => retrieveCartMock(...a),
@@ -195,9 +197,10 @@ describe("layout (main) อ่าน cart สด (กฎข้อ 34e)", () => {
     vi.doMock("@modules/shipping/components/free-shipping-price-nudge", () => ({
       default: () => createElement("i", { "data-testid": "free-shipping-nudge" }),
     }))
-    const { default: PageLayout } = await import("./app/[countryCode]/(main)/layout")
-    return renderToStaticMarkup(await PageLayout({ children: null }))
-  }
+    PageLayout = (await import("./app/[countryCode]/(main)/layout")).default
+  })
+
+  const render = async () => renderToStaticMarkup(await PageLayout({ children: null }))
 
   it("เรียก retrieveCart ด้วย { fresh: true } — cart ที่ complete (data cache ยังมี) ไม่ทำให้ nudge/banner render", async () => {
     // data cache ยังถือ cart ก่อน complete; อ่านสดเห็น completed_at → retrieveCart คืน null
@@ -214,8 +217,9 @@ describe("layout (main) อ่าน cart สด (กฎข้อ 34e)", () => {
 describe("หน้า /checkout เมื่อ cart ของ cookie complete แล้ว (กฎข้อ 34d)", () => {
   const retrieveCartMock = vi.fn()
   const findOrder = vi.fn()
+  let Checkout: (typeof import("./app/[countryCode]/(checkout)/checkout/page"))["default"]
 
-  const open = async (searchParams: Record<string, string>) => {
+  beforeAll(async () => {
     vi.resetModules()
     vi.doMock("@lib/data/cart", () => ({ retrieveCart: (...a: unknown[]) => retrieveCartMock(...a) }))
     vi.doMock("@lib/data/orders", () => ({ findOrderIdByCart: (...a: unknown[]) => findOrder(...a) }))
@@ -224,11 +228,14 @@ describe("หน้า /checkout เมื่อ cart ของ cookie complete 
     vi.doMock("@modules/checkout/components/payment-wrapper", () => ({ default: () => null }))
     vi.doMock("@modules/checkout/templates/checkout-form", () => ({ default: () => null }))
     vi.doMock("@modules/checkout/templates/checkout-summary", () => ({ default: () => null }))
+    Checkout = (await import("./app/[countryCode]/(checkout)/checkout/page")).default
+  })
+
+  const open = async (searchParams: Record<string, string>) => {
     // retrieveCart จริงคืน cart ที่ complete เฉพาะเมื่อขอ includeCompleted (กฎข้อ 34a)
     retrieveCartMock.mockImplementation(async (_id?: string, _fields?: string, opts?: { includeCompleted?: boolean }) =>
       opts?.includeCompleted ? { ...COMPLETED, items: [{ id: "i" }] } : null
     )
-    const { default: Checkout } = await import("./app/[countryCode]/(checkout)/checkout/page")
     return Checkout({ params: Promise.resolve({ countryCode: "th" }), searchParams: Promise.resolve(searchParams) })
   }
 
@@ -259,8 +266,9 @@ describe("หน้า /cart เมื่อ cart ของ cookie complete แ�
   const retrieveCartMock = vi.fn()
   const flashChecks = vi.fn()
   const staleSession = vi.fn()
+  let Cart: (typeof import("./app/[countryCode]/(main)/cart/page"))["default"]
 
-  const open = async (cart: unknown) => {
+  beforeAll(async () => {
     vi.resetModules()
     vi.doMock("@lib/data/cart", () => ({
       retrieveCart: (...a: unknown[]) => retrieveCartMock(...a),
@@ -272,11 +280,22 @@ describe("หน้า /cart เมื่อ cart ของ cookie complete แ�
       getCartFlashChecks: (...a: unknown[]) => flashChecks(...a),
       getCartFlashAllocations: (...a: unknown[]) => flashChecks(...a),
     }))
+    // OPS-N5 (spec 07 กฎข้อ 36): ลด graph ที่ import ใหม่หลัง `vi.resetModules` — ส่วนที่ทำงานเฉพาะเมื่อมี cart (option จัดส่ง,
+    // รายการสินค้า/สรุปยอด: ItemsTemplate, DiscountCode, CartTotals) → stub; Summary ยังมี testid ของปุ่มชำระเงิน ให้ assertion
+    // "ไม่มีปุ่มชำระเงิน" ยังจับได้ถ้า cart ที่จบแล้วหลุดไป render แบบมี cart
+    vi.doMock("@lib/data/shipping-pending-options", () => ({ pendingShippingOptions: vi.fn() }))
+    vi.doMock("@modules/cart/templates/items", () => ({ default: () => null }))
+    vi.doMock("@modules/cart/templates/summary", () => ({
+      default: () => createElement("i", { "data-testid": "checkout-button" }),
+    }))
+    Cart = (await import("./app/[countryCode]/(main)/cart/page")).default
+  })
+
+  const open = async (cart: unknown) => {
     // retrieveCart จริงคืน cart ที่ complete เฉพาะเมื่อขอ includeCompleted (กฎข้อ 34a)
     retrieveCartMock.mockImplementation(async (_id?: string, _fields?: string, opts?: { includeCompleted?: boolean }) =>
       (cart as { completed_at?: string } | null)?.completed_at && !opts?.includeCompleted ? null : cart
     )
-    const { default: Cart } = await import("./app/[countryCode]/(main)/cart/page")
     return renderToStaticMarkup(
       await Cart({ params: Promise.resolve({ countryCode: "th" }), searchParams: Promise.resolve({}) })
     )
