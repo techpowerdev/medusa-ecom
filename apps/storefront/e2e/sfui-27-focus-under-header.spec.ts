@@ -94,8 +94,9 @@ test.describe("SFUI-N14", () => {
   test.use({ evidenceTarget: { feature: "r69", taskId: "SFUI-N14" } })
 
   // SFUI-N14 (spec 09 กฎ 128, AC-549 (1)): ฟอร์มซื้อกลุ่ม (useForm ตรง — ไม่ผ่าน useActionForm) อยู่ใต้ selector ของกฎ 111 ด้วย `data-action-form`
-  // ช่องจำนวนต่อแถวว่าง → submit ไม่ผ่าน → RHF focus ช่องนั้น; label ของช่องเป็น sr-only (กฎ 107b) จึงตรวจกรอบของ label ไม่ตรวจ elementFromPoint
-  test("AC-549 (1): ฟอร์มซื้อกลุ่ม — ช่องจำนวนว่างใต้ header → focus แล้วช่องและ label ไม่โดน header บัง", async ({
+  // ช่องจำนวนต่อแถวว่าง → submit ไม่ผ่าน → RHF focus ช่องนั้น; label ของช่องเป็น sr-only (กฎ 107b) จึงไม่ตรวจ label —
+  // ตรวจสิ่งที่ผู้ใช้เห็น: ช่องที่ focus และข้อความ error ของช่องนั้นอยู่ใต้ header (SFUI-N16 กฎ 130 (a), AC-559 (1))
+  test("AC-549 (1): ฟอร์มซื้อกลุ่ม — ช่องจำนวนว่างใต้ header → focus แล้วช่องและข้อความ error ไม่โดน header บัง", async ({
     page,
     request,
     baseURL,
@@ -121,37 +122,39 @@ test.describe("SFUI-N14", () => {
       await scrollInputUnderHeader(page, input)
     })
 
-    await step("submit → ช่องจำนวนได้ focus และช่อง + label อยู่ใต้ header", async () => {
+    await step("submit → ช่องจำนวนได้ focus และช่อง + ข้อความ error อยู่ใต้ header", async () => {
+      const error = join.getByTestId("group-selection-quantity-error")
       await input.evaluate((el) => (el as HTMLInputElement).form!.requestSubmit())
-      await expect(join.getByTestId("group-selection-quantity-error")).toBeVisible()
+      await expect(error).toBeVisible()
       await expect(input).toBeFocused()
       const header = page.locator("header").first()
+      const top = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().top)
       await expect
         .poll(
           async () => {
             const headerBottom = await header.evaluate((el) => el.getBoundingClientRect().bottom)
-            return input.evaluate((el, bottom) => {
-              const label = (el as HTMLInputElement).labels?.[0]
-              return {
-                inputBelowHeader: el.getBoundingClientRect().top >= bottom,
-                labelBelowHeader: !!label && label.getBoundingClientRect().top >= bottom,
-              }
-            }, headerBottom)
+            return {
+              inputBelowHeader: (await top(input)) >= headerBottom,
+              errorBelowHeader: (await top(error)) >= headerBottom,
+            }
           },
-          { message: "group-selection-quantity และ label อยู่ใต้ header" }
+          { message: "group-selection-quantity และข้อความ error อยู่ใต้ header" }
         )
-        .toEqual({ inputBelowHeader: true, labelBelowHeader: true })
+        .toEqual({ inputBelowHeader: true, errorBelowHeader: true })
       await evidence("03-group-join-quantity-visible")
     })
   })
 
   // SFUI-N14 (AC-549 (3)): ระยะของกฎ 111 และ notice หน้า login (CORE-118) มาจาก custom property เดียว — computed เท่าเดิม 7rem = 112px
-  test("AC-549 (3): scroll-margin-top ของช่องในฟอร์ม login และ notice session_expired = 112px", async ({ page }) => {
-    await page.goto(`/${CC}/account?notice=session_expired`)
-    const scrollMargin = (testId: string) =>
-      page.getByTestId(testId).evaluate((el) => getComputedStyle(el).scrollMarginTop)
-    await expect(page.getByTestId("login-page")).toBeVisible()
-    expect(await scrollMargin("email-input"), "ช่องอีเมลในฟอร์ม useActionForm").toBe("112px")
-    expect(await scrollMargin("login-session-expired-notice"), "notice session_expired").toBe("112px")
+  // SFUI-N16 (กฎ 130 (b), AC-559 (2)): ห่อด้วย step → มีชื่อ step/ภาพใน HTML report; assert เดิม
+  test("AC-549 (3): scroll-margin-top ของช่องในฟอร์ม login และ notice session_expired = 112px", async ({ page, step }) => {
+    await step("เปิดหน้า login ที่มี notice session_expired → scroll-margin-top ของช่องอีเมลและ notice = 112px", async () => {
+      await page.goto(`/${CC}/account?notice=session_expired`)
+      const scrollMargin = (testId: string) =>
+        page.getByTestId(testId).evaluate((el) => getComputedStyle(el).scrollMarginTop)
+      await expect(page.getByTestId("login-page")).toBeVisible()
+      expect(await scrollMargin("email-input"), "ช่องอีเมลในฟอร์ม useActionForm").toBe("112px")
+      expect(await scrollMargin("login-session-expired-notice"), "notice session_expired").toBe("112px")
+    })
   })
 })
