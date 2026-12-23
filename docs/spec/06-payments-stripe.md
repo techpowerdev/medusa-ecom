@@ -1796,7 +1796,7 @@ none (โค้ด/test ของเราเอง)
 48. (PAY-N9 — test-only) integration ของกฎ 46a: session ที่ PI มีสถานะที่ provider map เป็น `pending` แต่ไม่ใช่สถานะที่รู้จัก และ session ที่ไม่มี `data.status` หลังตรวจ → ไม่ยกเลิก, `retry` ก่อนเพดาน, `give_up` หลังเพดาน
 
 ### Acceptance criteria (r71 — spec 06)
-- ☐ AC-562 (PAY-N8, กฎข้อ 47)
+- ☑ AC-562 (PAY-N8, กฎข้อ 47)
   (1) **จุด red — unit ไฟล์ใหม่** `src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.query.unit.spec.ts` (ไฟล์เดิมของ PAY-N7a mock lib ทั้งก้อน `:12-13` จึงนับ query จริงไม่ได้):
   mock เฉพาะ `@medusajs/medusa/core-flows` เพื่อจับ handler (แบบไฟล์เดิม `:8-11`) — **ไม่ mock lib** (ใช้ `src/lib/stripe-session-guard.ts` ของจริง); container mock: `query.graph` คืนแถว collection ที่มี
   session Stripe (`provider_id` `pp_stripe-promptpay_stripe`, `data.id`) + field ของ ADR-025 ที่ไม่ resettable, payment module `authorizePaymentSession` throw `NOT_ALLOWED`,
@@ -1824,7 +1824,7 @@ unit jest: AC-562 (1)–(3) (red ที่ (1)) · integration http ทีละ
 ### Tasks (r71 — spec 06)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-N8 | ☐ (backend) hook ของกฎ 45c query `payment_collection` ครั้งเดียว + ลบ `checkCollectionStripeSessions` ที่ไม่มีผู้ใช้ (กฎข้อ 47) | `src/workflows/hooks/refresh-payment-collection-paid-guard.ts`, `src/lib/stripe-session-guard.ts` (ลบฟังก์ชัน), `src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.unit.spec.ts` (แก้ตาม AC-562 (2)), `…/refresh-payment-collection-paid-guard.query.unit.spec.ts` (ใหม่), `src/lib/__tests__/stripe-session-guard.unit.spec.ts` (AC-562 (3)) | ~15 LOC (−10) + ~70 test | AC-562 | PR เอกสาร r71 | — |
+| PAY-N8 | ☑ (backend) hook ของกฎ 45c query `payment_collection` ครั้งเดียว + ลบ `checkCollectionStripeSessions` ที่ไม่มีผู้ใช้ (กฎข้อ 47) | `src/workflows/hooks/refresh-payment-collection-paid-guard.ts`, `src/lib/stripe-session-guard.ts` (ลบฟังก์ชัน), `src/workflows/hooks/__tests__/refresh-payment-collection-paid-guard.unit.spec.ts` (แก้ตาม AC-562 (2)), `…/refresh-payment-collection-paid-guard.query.unit.spec.ts` (ใหม่), `src/lib/__tests__/stripe-session-guard.unit.spec.ts` (AC-562 (3)) | ~15 LOC (−10) + ~70 test | AC-562 | PR เอกสาร r71 | — |
 | PAY-N9 | ☐ (test-only) integration กฎ 46a สถานะไม่รู้จัก/ไม่มีสถานะ → retry/give_up (กฎข้อ 48) | `integration-tests/http/group-buy-payment-check.spec.ts` | ~0 + ~60 test | AC-563 | PR เอกสาร r71 | — |
 
 PAY-N8 ∥ PAY-N9 (ไม่มีไฟล์ร่วม) · closure: PAY-N8 แตะ `src/workflows/hooks/*`, `src/lib/*stripe*` → `refund_email=true` (pay-19); PAY-N9 แตะแค่ `integration-tests/` → `backend=true`, `refund_email=false`
