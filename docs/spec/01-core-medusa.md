@@ -4324,7 +4324,7 @@ none
      ลบ promotion ใน `finally` เดิม; assert/ลำดับ step อื่นเดิม
 
 ### Acceptance criteria (r69 — spec 01)
-- AC-550 (CORE-N15, กฎข้อ 195) (1) static ใหม่ใน `e2e/core-n13-cart-address.unit.spec.ts` (หรือไฟล์ guard ใหม่ `e2e/core-n15-e2e-helpers.unit.spec.ts`): source ของ `core-n13-cart-address.unit.spec.ts`
+- ☑ AC-550 (CORE-N15, กฎข้อ 195) (1) static ใหม่ใน `e2e/core-n13-cart-address.unit.spec.ts` (หรือไฟล์ guard ใหม่ `e2e/core-n15-e2e-helpers.unit.spec.ts`): source ของ `core-n13-cart-address.unit.spec.ts`
   ไม่มี `as unknown`; ไม่มีไฟล์ `e2e/*.spec.ts` ที่ประกาศ `function createPromotion`/`const createPromotion` (regex บน source — ประกอบ pattern จากชิ้นส่วนแบบกฎ 194c เพื่อไม่จับไฟล์ guard เอง)
   + self-check fixture (มีประกาศ → ถูกจับ; มีแค่ import → ไม่ถูกจับ) (**ล้มบน develop** — 3 ไฟล์ + cast); test เดิมของ AC-543 (1) ผ่าน;
   (2) e2e `core-14g-action-stale-jwt`, `core-40-discount-action-race` ผ่าน (prod build); `pay-28-cart-edit-paid-guard` ผ่านในเครื่องถ้ามี Stripe key ตาม CLAUDE.md ไม่งั้นระบุว่ารอ CI —
@@ -4339,7 +4339,7 @@ static (`test:e2e:unit`): AC-550 (1) · e2e prod build: AC-550 (2)
 ### Tasks (r69 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N15 | (test-only) `cartAddress` import ตรง + `createPromotion` local 3 ไฟล์ → `support/promotion.ts` + guard (กฎข้อ 195) | `e2e/core-n13-cart-address.unit.spec.ts`, `e2e/{core-14g-action-stale-jwt,core-40-discount-action-race,pay-28-cart-edit-paid-guard}.spec.ts`, (ใหม่ถ้าแยก) `e2e/core-n15-e2e-helpers.unit.spec.ts` | ~−45 + ~30 test | AC-550 | PR เอกสาร r69 | — |
+| CORE-N15 | ☑ (test-only) `cartAddress` import ตรง + `createPromotion` local 3 ไฟล์ → `support/promotion.ts` + guard (กฎข้อ 195) | `e2e/core-n13-cart-address.unit.spec.ts`, `e2e/{core-14g-action-stale-jwt,core-40-discount-action-race,pay-28-cart-edit-paid-guard}.spec.ts`, (ใหม่ถ้าแยก) `e2e/core-n15-e2e-helpers.unit.spec.ts` | ~−45 + ~30 test | AC-550 | PR เอกสาร r69 | — |
 
 CORE-N15 ∥ ทุก task r69 (ไม่มีไฟล์ร่วม) · closure `refund_email`: ไฟล์ที่แตะไม่อยู่ในรายการ e2e ของ `tools/ci/classify-changes.sh:50-58` (pay-19 + support ที่ import; `support/promotion.ts` ไม่แตะ)
 → CI ไม่รัน pay-19 (builder ยืนยันด้วย `e2e/ops-n2-refund-email-gate.unit.spec.ts`) · × feature: `support/promotion.ts` ไม่แก้; guard (1) ตรวจ `e2e/*.spec.ts` ของ feature
