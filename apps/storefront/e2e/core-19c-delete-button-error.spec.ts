@@ -295,6 +295,49 @@ for (const viewport of [
   })
 }
 
+// SFUI-N13 (spec 09 กฎ 127, AC-548 (2) — Q-R69-1 = ข): ลบแถวใน /cart ด้วยคีย์บอร์ดแล้วล้ม → focus กลับที่ปุ่มลบของแถวนั้น
+// (ระหว่างลบปุ่ม disabled — Chromium ย้าย focus ไป body; wrapper คืนให้เมื่อ busy จบ)
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 1280, height: 720 },
+]) {
+  test(`AC-548 (2): product-delete-button ใน /th/cart ลบล้มด้วยคีย์บอร์ด → focus กลับที่ปุ่มลบของแถวนั้น (${viewport.width}px)`, async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+  }) => {
+    await page.setViewportSize(viewport)
+    await customerWithTwoLines(request, context, baseURL!)
+    await page.goto(`/${CC}/cart`)
+    await expect(page.getByTestId("product-row")).toHaveCount(2)
+    const first = page.getByTestId("product-row").first()
+    const button = first.getByTestId("product-delete-button")
+    const activeTag = () => page.evaluate(() => document.activeElement?.tagName)
+
+    const action = await holdNextServerAction(page)
+    await step("focus ปุ่มลบ + Enter → busy + disabled และ focus หลุดไป body ระหว่างรอ", async () => {
+      await button.focus()
+      await page.keyboard.press("Enter")
+      await expect.poll(action.held).toBe(1)
+      await expect(button).toHaveAttribute("aria-busy", "true")
+      await expect(button).toBeDisabled()
+      await expect.poll(activeTag).toBe("BODY")
+      action.release()
+    })
+
+    await step("ลบล้ม (500) → cart-item-remove-error + focus กลับที่ product-delete-button ของแถวแรก", async () => {
+      await expectRemoveFailedVisibly(first)
+      await expect(button).not.toHaveAttribute("aria-busy")
+      await expect(button).toBeEnabled()
+      await expect(button).toBeFocused()
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("product-delete-button")
+      await expect(page.getByTestId("product-row")).toHaveCount(2)
+    })
+  })
+}
+
 test("AC-100: ลบใน cart dropdown แล้ว server action ตอบ 500 → error ไทย spinner หาย line ยังอยู่", async ({
   page,
   context,

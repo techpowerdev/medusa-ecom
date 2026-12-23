@@ -1,8 +1,9 @@
-import { APIRequestContext, Route } from "@playwright/test"
+import { Route } from "@playwright/test"
 
 import { CART_EDIT_PAID_MESSAGE } from "../src/lib/util/checkout-error"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, createCustomer, ok, publishableKey, signInAs } from "./support/medusa"
+import { createPromotion } from "./support/promotion"
 import { isPlaceOrderBody, isServerAction } from "./support/server-action"
 import {
   CARD_PROVIDER,
@@ -27,24 +28,6 @@ test.use({ evidenceTarget: { feature: "r51", taskId: "PAY-28" } })
 let admin: Headers
 let pk: string
 
-async function createPromotion(request: APIRequestContext) {
-  const code = `PAY28${Date.now()}`
-  const { promotion } = await ok(
-    await request.post(`${BACKEND_URL}/admin/promotions`, {
-      headers: admin,
-      data: {
-        code,
-        type: "standard",
-        status: "active",
-        is_automatic: false,
-        application_method: { type: "percentage", target_type: "order", allocation: "across", value: 10 },
-      },
-    }),
-    "create promotion"
-  )
-  return { code, promotionId: promotion.id as string }
-}
-
 test.beforeAll(async ({ request }) => {
   test.skip(!HAS_STRIPE_UI, "ต้องตั้ง STRIPE_API_KEY (sk_test_) + NEXT_PUBLIC_STRIPE_KEY (pk_test_) ของบัญชี Stripe เดียวกัน")
   admin = await adminHeaders(request)
@@ -59,7 +42,7 @@ test("AC-40: จ่ายบัตรแล้วรอ webhook → ใส่โ
   step,
 }, testInfo) => {
   test.setTimeout(240_000)
-  const promo = await createPromotion(request)
+  const promo = await createPromotion(request, admin, "PAY28")
   try {
     const customer = await createCustomer(request, pk)
     const store = { authorization: `Bearer ${customer.token}`, "x-publishable-api-key": pk }

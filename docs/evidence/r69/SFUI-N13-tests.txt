@@ -1,0 +1,41 @@
+# SFUI-N13 — ผลทดสอบ (spec 09 กฎ 127, AC-547, AC-548 — Q-R69-1 = ข, Q-R69-2 = ก)
+commit ฐาน: origin/develop fc7c36cf; macOS, Node 22; e2e บน prod build (backend `medusa start` :9164 + storefront `next start` :8164,
+Postgres DB ของ task, Redis db 9, line-mock :4164 สำหรับชุด LINE; ไม่มี Stripe key → test ที่ต้องใช้ Stripe skip ตามเดิม — รอ CI รวม pay-19)
+
+## พิสูจน์จังหวะ focus fixup ของ Chromium (ก่อนเลือกจุดอ่าน activeElement — กฎ 127b)
+page.evaluate: focus <button> → b.disabled = true → อ่าน activeElement ทันที = ปุ่ม, หลังบังคับ layout = ปุ่ม, หลัง microtask = ปุ่ม,
+หลัง requestAnimationFrame = BODY → Chromium ถอด focus ตอน update the rendering จึงอ่านใน useLayoutEffect (หลัง commit ก่อน paint) ได้ปุ่มเสมอ
+
+## Red — บน commit ฐาน (เพิ่ม test แล้ว ก่อนแก้ src)
+unit Vitest src/components/button.test.tsx: 4 failed, 22 passed (26)
+  AC-547 (1) busy / isLoading / SubmitButton isLoading: ถือ focus → busy → focus หลุด → จบ    expected <button> … to be <body> (focus ไม่กลับ)
+  AC-547 (1) busy ค้างแล้ว disabled ของผู้เรียกเปลี่ยนระหว่างนั้น → คืน focus เมื่อจบ            expected <button> … to be <body>
+  (ผ่านตั้งแต่แรก: focus ย้ายไป input → ไม่แย่ง, ไม่ถือ focus → ไม่ย้าย, จบแต่ disabled → ไม่ focus, unmount ไม่ throw,
+   asChild + isLoading ไม่ throw, object/function ref ได้ HTMLButtonElement)
+e2e (prod build ของ button.tsx บน develop) -g "AC-548" ใน sfui-20-address, core-19c-delete-button-error, sfui-n9-search-pending: 6 failed (375/1280 ×3)
+  ทุกตัวล้มที่ step "ลบล้ม/ปล่อย request → focus กลับที่ปุ่ม": toBeFocused() → Received: inactive (activeElement = body)
+  (step ก่อนหน้าผ่าน: busy + disabled, focus หลุดไป BODY ระหว่างรอ, กดซ้ำ Enter/Space + dispatchEvent click + click force → action/request = 1)
+
+## Green — หลังแก้ src
+unit Vitest src/components/button.test.tsx: Tests 26 passed (26)
+mutant (ถอด el.focus ใน wrapper): 4 failed — ข้อแรกของ AC-547 (1) ล้มตามคาด แล้วคืนโค้ด
+e2e -g "AC-548" 3 ไฟล์: 6 passed; --repeat-each=3 --workers=2: 18 passed
+e2e ทั้งไฟล์ sfui-20-address, core-19c-delete-button-error, sfui-n9-search-pending, sfui-19-button-size (workers=1): 36 passed, 2 skipped
+  (skip = sfui-19-button-size AC-57 ×2 ต้องใช้ Stripe test จริง; รวม AC-500 (3), AC-541, AC-545, AC-546, AC-514)
+
+## Regression (AC-548 (4)): grep aria-busy|toBeDisabled|sign-in-button|register-button|submit-address-button|"save-button|cart-item-remove-button|
+## product-delete-button|address-delete-button|search-submit|payment-button|pay-button|promptpay ใน e2e/*.spec.ts (ไม่รวม *.unit.spec.ts และ spec admin
+## ที่ใช้ @medusajs/ui ไม่ผ่าน wrapper) → 112 ไฟล์ บน prod build เดียวกัน (workers=2, retries=1)
+363 passed, 4 flaky, 12 failed, 55 skipped (434 test, 14.1 นาที)
+  failed 12 = line-6a-login ×7, line-7-profile-link ×5: รอบแรกไม่มี line-mock/env LINE ("แลก id_token ของ verify จำลองได้" 401)
+    → เปิด line-mock :4164 + backend LINE_* + build storefront ด้วย NEXT_PUBLIC_LINE_* แบบ CI แล้วรันซ้ำ (workers=1): 12 passed
+  flaky 4 (ผ่านใน retry): affiliate-last-click AF-3b, core-102-stale-jwt-401 AC-207 (ข) (timeout URL ภายใต้ 2 workers),
+    core-19a-nav-cart-search AC-62, core-19b-continue-to-review AC-64 (ENOENT ของไฟล์ trace ใน test-results — artifact ของ Playwright ไม่ใช่ assert)
+    → รันซ้ำ 4 ไฟล์ workers=1 retries=0: 18 passed, 1 skipped
+  skipped 55 = test ที่ต้องใช้ Stripe test จริง (payment-button / pay-buttons / promptpay ฯลฯ) — รอ CI (PR แตะ src/components/* → อยู่ใน closure ของ pay-19)
+
+## unit / static / lint / typecheck
+pnpm --filter storefront test:unit: Test Files 237 passed (237), Tests 3338 passed (3338)
+playwright --project=unit (sfui-26-forms + support): 162 passed
+pnpm lint: 0 errors (warning เดิม 25 — ไม่มีในไฟล์ที่แตะ) · pnpm typecheck: ผ่าน
+pnpm --filter storefront build (next build): ผ่าน
