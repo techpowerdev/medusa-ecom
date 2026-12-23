@@ -147,13 +147,3 @@ export async function checkStripeSessions(
   }
   await cancelUnpaid(scope, payment, toCancel)
 }
-
-/** ตัวไม่ถือ lock ของ collection (กฎข้อ 45a) — ใช้ใน hook ที่อยู่ใต้ lock ของ workflow ชั้นนอก */
-export async function checkCollectionStripeSessions(
-  scope: MedusaContainer,
-  collectionId: string,
-  options: { cancel?: boolean } = {}
-): Promise<void> {
-  const { sessions } = await stripeSessionsOfCollection(scope, collectionId)
-  await checkStripeSessions(scope, sessions, options)
-}

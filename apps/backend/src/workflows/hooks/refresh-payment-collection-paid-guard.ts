@@ -2,7 +2,7 @@ import { ContainerRegistrationKeys, MathBN } from "@medusajs/framework/utils"
 import type { BigNumberInput, RemoteQueryFunction } from "@medusajs/framework/types"
 import { refreshPaymentCollectionForCartWorkflow } from "@medusajs/medusa/core-flows"
 import { RESET_COLLECTION_FIELDS, isResettableCollection } from "../../lib/refunded-payments"
-import { checkCollectionStripeSessions } from "../../lib/stripe-session-guard"
+import { type ExistingSession, checkStripeSessions, isStripeSessionWithIntent } from "../../lib/stripe-session-guard"
 
 // PAY-N7a (spec 06 กฎข้อ 45, ADR-015 ภาคผนวก 4): refreshPaymentCollectionForCartWorkflow ลบ session เมื่อยอด/สกุลเงินเปลี่ยน
 // (provider `deletePayment` ข้าม PI `succeeded`) → hook `validate` (รันก่อนลบ) ยกเลิก PI ที่ยังไม่จ่ายก่อน — เฉพาะเมื่อ refresh จะลบจริง
@@ -19,6 +19,8 @@ type RefreshCart = {
     payment_sessions?: unknown[] | null
   } | null
 }
+
+const SESSION_CHECK_FIELDS = ["payment_sessions.provider_id", "payment_sessions.data", "payment_sessions.authorized_at"]
 
 type RefreshInput = { cart_id?: string; cart?: { payment_collection?: unknown } | null }
 
@@ -45,11 +47,17 @@ refreshPaymentCollectionForCartWorkflow.hooks.validate(async ({ input, cart }, {
   const collectionId: string = cart.payment_collection.id
   // collection ที่คืนเงินครบแล้ว (เกณฑ์ ADR-025) → ผ่านแบบเดียวกับ middleware PAY-28 (กฎข้อ 45d): session มีแต่ payment ที่คืนแล้ว ไม่มี PI ให้ยกเลิก
   const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
-  const { data } = await query.graph({ entity: "payment_collection", fields: RESET_COLLECTION_FIELDS, filters: { id: collectionId } })
+  // query ครั้งเดียว: field ของ ADR-025 + field ของ session ที่ตัวตรวจใช้ (กฎข้อ 47)
+  const { data } = await query.graph({
+    entity: "payment_collection",
+    fields: [...RESET_COLLECTION_FIELDS, ...SESSION_CHECK_FIELDS],
+    filters: { id: collectionId },
+  })
   if (isResettableCollection(data[0])) {
     return
   }
+  const sessions = ((data[0]?.payment_sessions ?? []) as ExistingSession[]).filter(isStripeSessionWithIntent)
   // ชำระแล้ว/กำลังชำระ/จ่ายระหว่างยกเลิก → 409 PAYMENT_ALREADY_COMPLETED (workflow หยุดก่อนลบ + compensation ของ Medusa);
   // ยกเลิกล้มและยังเปิดอยู่/สถานะแปลก → throw (fail closed); ยังไม่จ่าย → ยกเลิกแล้วให้ Medusa ลบตามเดิม
-  await checkCollectionStripeSessions(container, collectionId, { cancel: true })
+  await checkStripeSessions(container, sessions, { cancel: true })
 })

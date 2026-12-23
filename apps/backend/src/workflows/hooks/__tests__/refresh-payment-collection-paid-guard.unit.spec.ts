@@ -9,8 +9,12 @@ const validate = jest.fn()
 jest.mock("@medusajs/medusa/core-flows", () => ({
   refreshPaymentCollectionForCartWorkflow: { hooks: { validate } },
 }))
-const checkCollectionStripeSessions = jest.fn(async () => undefined)
-jest.mock("../../../lib/stripe-session-guard", () => ({ checkCollectionStripeSessions }))
+const checkStripeSessions = jest.fn(async () => undefined)
+jest.mock("../../../lib/stripe-session-guard", () => {
+  const actual = jest.requireActual("../../../lib/stripe-session-guard")
+  return { checkStripeSessions, isStripeSessionWithIntent: actual.isStripeSessionWithIntent }
+})
+const stripeSession = { id: "payses_1", provider_id: "pp_stripe-promptpay_stripe", data: { id: "pi_1" }, authorized_at: null, payment: null }
 
 type WillDelete = (data: { input: Record<string, unknown>; cart?: unknown }) => boolean
 type Handler = (data: { input: Record<string, unknown>; cart: unknown }, ctx: { container: MedusaContainer }) => Promise<unknown>
@@ -73,7 +77,7 @@ describe("refresh-payment-collection-paid-guard (PAY-N7a)", () => {
   })
 
   describe("(3) handler", () => {
-    function container(collectionRow: Record<string, unknown> = { id: "pay_col_1", payments: [], payment_sessions: [{ id: "payses_1" }] }) {
+    function container(collectionRow: Record<string, unknown> = { id: "pay_col_1", payments: [], payment_sessions: [stripeSession] }) {
       const graph = jest.fn(async () => ({ data: [collectionRow] }))
       const locking = { execute: jest.fn(), acquire: jest.fn() }
       const payment = { authorizePaymentSession: jest.fn() }
@@ -86,22 +90,22 @@ describe("refresh-payment-collection-paid-guard (PAY-N7a)", () => {
       return { container: { resolve } as unknown as MedusaContainer, resolve, graph, locking, payment }
     }
 
-    beforeEach(() => checkCollectionStripeSessions.mockClear())
+    beforeEach(() => checkStripeSessions.mockClear())
 
     it("refresh will not delete → no query, no payment module, no check", async () => {
       const ctx = container()
 
       await handler({ input: { cart_id: "cart_1" }, cart: cartWith() }, { container: ctx.container })
       expect(ctx.resolve).not.toHaveBeenCalled()
-      expect(checkCollectionStripeSessions).not.toHaveBeenCalled()
+      expect(checkStripeSessions).not.toHaveBeenCalled()
     })
 
     it("refresh will delete → the no-lock check with { cancel: true } and never locking.execute", async () => {
       const ctx = container()
 
       await handler({ input: { cart_id: "cart_1" }, cart: cartWith(changed) }, { container: ctx.container })
-      expect(checkCollectionStripeSessions).toHaveBeenCalledTimes(1)
-      expect(checkCollectionStripeSessions).toHaveBeenCalledWith(ctx.container, "pay_col_1", { cancel: true })
+      expect(checkStripeSessions).toHaveBeenCalledTimes(1)
+      expect(checkStripeSessions).toHaveBeenCalledWith(ctx.container, [stripeSession], { cancel: true })
       expect(ctx.locking.execute).not.toHaveBeenCalled()
       expect(ctx.locking.acquire).not.toHaveBeenCalled()
     })
@@ -109,7 +113,7 @@ describe("refresh-payment-collection-paid-guard (PAY-N7a)", () => {
     it("errors of the check propagate (409 / fail closed stops the workflow before the deletion)", async () => {
       const ctx = container()
       const error = new Error("conflict")
-      checkCollectionStripeSessions.mockRejectedValueOnce(error as never)
+      checkStripeSessions.mockRejectedValueOnce(error as never)
 
       await expect(handler({ input: { cart_id: "cart_1" }, cart: cartWith(changed) }, { container: ctx.container })).rejects.toBe(error)
     })
@@ -123,7 +127,7 @@ describe("refresh-payment-collection-paid-guard (PAY-N7a)", () => {
       })
 
       await handler({ input: { cart_id: "cart_1" }, cart: cartWith(changed) }, { container: ctx.container })
-      expect(checkCollectionStripeSessions).not.toHaveBeenCalled()
+      expect(checkStripeSessions).not.toHaveBeenCalled()
     })
   })
 
