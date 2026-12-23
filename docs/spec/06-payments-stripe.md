@@ -1504,7 +1504,7 @@ none (test-only)
     stub เพิ่มได้เฉพาะ component ที่ render ไม่ได้ใน `renderToStaticMarkup` ของ test (เช่น `FlashCodeNotice`/`FlashEndedRefresh` ถ้าจำเป็น) — ห้าม stub `CartTemplate`; assert อื่นของเคสเดิมคงเดิม
 
 ### Acceptance criteria (r68 — spec 06)
-- AC-542 (PAY-N5, กฎข้อ 43) Vitest `src/pay-32-completed-cart.test.tsx` describe กฎข้อ 34c: (1) เคส "render แบบไม่มี cart + notice…" ใช้ fixture ที่มี `region` และผ่าน assert เดิมทั้งหมด;
+- ☑ AC-542 (PAY-N5, กฎข้อ 43) Vitest `src/pay-32-completed-cart.test.tsx` describe กฎข้อ 34c: (1) เคส "render แบบไม่มี cart + notice…" ใช้ fixture ที่มี `region` และผ่าน assert เดิมทั้งหมด;
   (2) test ใหม่ (self-check): fixture เดียวกันแต่ `completed_at: null` → HTML มี `data-testid="checkout-button"` และไม่มี `cart-completed-notice`;
   (3) red ก่อนแก้: test (2) ที่ใช้ fixture เดิม (`COMPLETED` ไม่มี `region` + `completed_at: null`) **ล้ม** (ไม่มี `checkout-button` — ยืนยันว่า assert เดิมไม่มีทางล้ม) และผ่านหลังใส่ `region` —
   บันทึกทั้งสองผลใน `docs/evidence/r68/PAY-N5-tests.txt` (mutant ที่แก้หน้า /cart ให้ถือ cart ที่ complete เป็น cart ปกติจะล้มที่ assert notice ก่อนถึงบรรทัดปุ่ม จึงไม่ใช้เป็นหลักฐาน); (4) test อื่นในไฟล์ผ่าน และไม่มี `import(` ใน `it` (stub ใหม่ถ้ามีอยู่ใน `beforeAll` ของ describe — กฎ 36 spec 07)
@@ -1515,7 +1515,7 @@ unit Vitest: AC-542 (+ red ของ self-check ด้วย fixture เดิ�
 ### Tasks (r68 — spec 06)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-N5 | (test-only) fixture ของเคส /cart ที่ cart complete แล้วมี `region` + self-check เคส cart ปกติมีปุ่ม (กฎข้อ 43) | `apps/storefront/src/pay-32-completed-cart.test.tsx` | ~0 + ~25 test | AC-542 | PR เอกสาร r68 | — |
+| PAY-N5 | ☑ (test-only) fixture ของเคส /cart ที่ cart complete แล้วมี `region` + self-check เคส cart ปกติมีปุ่ม (กฎข้อ 43) | `apps/storefront/src/pay-32-completed-cart.test.tsx` | ~0 + ~25 test | AC-542 | PR เอกสาร r68 | — |
 
 ∥ ทุก task r68 (ไม่มีไฟล์ร่วม) · ไม่อยู่ใน closure `refund_email` (ชื่อไฟล์ไม่ตรง pattern `*refund*|*payment*|*promptpay*|*stripe*` และไม่อยู่ใน `src/lib|components|modules/{cart,common,checkout}` —
 `tools/ci/classify-changes.sh:75`) → CI ไม่รัน pay-19 · evidence `docs/evidence/r68/PAY-N5-tests.txt`
