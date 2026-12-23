@@ -36,20 +36,30 @@ test("AC-17: หน้าแรก, store, PDP, cart, checkout, account, orders 
     await addToCartFromPdp(page, { request, pk, customer })
   })
 
-  const pages = [
-    { name: "home", path: `/${CC}` },
-    { name: "store", path: `/${CC}/store` },
-    { name: "pdp", path: `/${CC}/products/${PRODUCT}`, evidenceName: "01-pdp-390" },
-    { name: "cart", path: `/${CC}/cart` },
-    { name: "checkout", path: `/${CC}/checkout?step=address`, evidenceName: "02-checkout-390" },
-    { name: "account", path: `/${CC}/account` },
-    { name: "orders", path: `/${CC}/account/orders` },
+  // SFUI-N5 (spec 09 กฎ 119, AC-501 (1)): ไม่รอ `networkidle` — หน้า checkout โหลด Stripe.js (`loadStripe` ของ PaymentWrapper
+  // เมื่อมี NEXT_PUBLIC_STRIPE_KEY แบบ CI) ซึ่งยิง request ไป Stripe เองจน networkidle อาจไม่มา (แบบ CORE-N8 #1003)
+  // → รอ element ของแต่ละหน้า (`ready` = data-testid) แล้ว `document.fonts.ready` ก่อนวัด
+  const pages: { name: string; path: string; ready: string; evidenceName?: string }[] = [
+    { name: "home", path: `/${CC}`, ready: "hero-title" },
+    { name: "store", path: `/${CC}/store`, ready: "products-list" },
+    { name: "pdp", path: `/${CC}/products/${PRODUCT}`, ready: "add-product-button", evidenceName: "01-pdp-390" },
+    { name: "cart", path: `/${CC}/cart`, ready: "cart-container" },
+    {
+      name: "checkout",
+      path: `/${CC}/checkout?step=address`,
+      ready: "submit-address-button",
+      evidenceName: "02-checkout-390",
+    },
+    // /account ที่ 390: เนื้อหา overview ซ่อน (`hidden small:block`) เหลือเมนูบัญชีแบบมือถือ
+    { name: "account", path: `/${CC}/account`, ready: "mobile-account-nav" },
+    { name: "orders", path: `/${CC}/account/orders`, ready: "orders-page-wrapper" },
   ]
 
-  for (const { name, path, evidenceName } of pages as { name: string; path: string; evidenceName?: string }[]) {
+  for (const { name, path, ready, evidenceName } of pages) {
     await step(`${name}: ${path} ไม่ล้นแนวนอน`, async () => {
-      await page.goto(path)
-      await page.waitForLoadState("networkidle")
+      await page.goto(path, { waitUntil: "domcontentloaded" })
+      // 15 วิ: รายการสินค้าของ /store มาจาก search ฝั่ง client (InstantSearch) หลัง hydrate — ช้ากว่า RSC เมื่อเครื่องมีโหลด (แบบ core-70)
+      await expect(page.getByTestId(ready).first()).toBeVisible({ timeout: 15_000 })
       const { scrollWidth, innerWidth } = await page.evaluate(async () => {
         await document.fonts.ready
         return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }
