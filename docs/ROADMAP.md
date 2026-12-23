@@ -2,7 +2,7 @@
 
 อัปเดตล่าสุด: 2026-12-23 (r67 ปรับตาม owner: CORE-N11 ✕ ปิดไม่มีโค้ด (ทำซ้ำไม่ได้ — Q-R67-1 คำตอบ ก ยกเลิก, AC-510 ไม่ใช้) + task ใหม่ CORE-N12 (ค่าที่พิมพ์ก่อน hydrate หาย,
 AC-511–512) และ SFUI-N9 (/search ค้างหลัง Enter — review #1014, AC-513–514); owner ตอบ Q-R67-3 = ก (`useActionForm` ทุกฟอร์ม), Q-R67-4 = ก
-(`next/form` + `useFormStatus`, drawer `useTransition`, ไม่ใช้ `loading.tsx`); follow-up qa #1015 D1 (spec 09), review #1016 (spec 06)) ·
+(spinner ที่ปุ่ม/drawer ด้วย `useTransition`, ไม่ใช้ `loading.tsx` — กลไกเปลี่ยนจาก `next/form` + `useFormStatus` ตาม review #1017); follow-up qa #1015 D1 (spec 09), review #1016 (spec 06)) ·
 2026-12-23 (follow-up r67 บน develop: 9 task SFUI-N4..N7, OPS-N5, PAY-N4, CORE-N9..N11 + SFUI-N8 ✕ — AC-499–510 (AC-504 ไม่ใช้); owner ตัดสิน `aria-busy` ทุกปุ่มกำลังโหลด (spec 09 กฎ 118);
 owner ตอบแล้ว: Q-R67-1 = ก (CORE-N11 ปลดพัก), Q-R67-2 = ก คงเดิม (SFUI-N8 ✕) — ฝั่ง feature XP-N39/N40 AC-530–531) ·
 2026-12-23 (ปิด follow-up r66 บน develop: 7 task ☑ — OPS-N4 #994, SFUI-N3 #995, PAY-N3 #996, CORE-N7 #998, CORE-N6 #999, CORE-N5 #1000
@@ -196,7 +196,7 @@ Depends ทุกตัว = PR เอกสาร r67 · branch `feat/<TASK>-<s
 | CORE-N11 | 01 | ✕ ปิดไม่มีโค้ด — ฟอร์ม login ไม่แวบ (ทำซ้ำไม่ได้ 4/4); ลิงก์คง `AccountLink` (กฎ 191) | — | ~~AC-510~~ | — | ✕ |
 | CORE-N12 | 01 | ค่าที่พิมพ์ก่อน hydrate ไม่หาย — `useActionForm` คืนค่าจาก DOM ทุกฟอร์ม (กฎ 192; Q-R67-3 = ก) + comment `signInAgain` | `lib/hooks/use-action-form.ts`, `e2e/core-n12-*`, `e2e/core-n4-*.spec.ts` | AC-511–512 | ✓ | ☐ (push หลัง CORE-N10) |
 | SFUI-N8 | 09 | focus ring ลิงก์ข้อความทั้งเว็บ — ไม่ทำ (Q-R67-2 = ก คงเดิม) | — | ~~AC-504~~ | — | ✕ |
-| SFUI-N9 | 09 | /search: ขนาน `getRegion` ∥ ค้น + feedback ทันทีหลัง Enter: `next/form` + `useFormStatus`, drawer `useTransition` (กฎ 123; Q-R67-4 = ก) | `search/page.tsx`, `search-form`, `layout/components/search` | AC-513–514 | ✓ | ☐ (push หลัง SFUI-N4, N6) |
+| SFUI-N9 | 09 | /search: ขนาน `getRegion` ∥ ค้น + feedback หลัง Enter: `useTransition` ที่ฟอร์ม /search + drawer (กฎ 123; Q-R67-4 = ก) | `search/page.tsx`, `search-form`, `layout/components/search` | AC-513–514 | ✓ | ☐ (push หลัง SFUI-N4, N6) |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน — CLAUDE.md): PR เอกสาร r67 → SFUI-N7 (static ใน `lint-typecheck`) → SFUI-N5 → OPS-N5 → PAY-N4 → CORE-N9 →
   SFUI-N6 (แก้ flaky ก่อน train ตัวที่มี e2e กว้าง) → CORE-N10 → SFUI-N4 (e2e regression กว้างสุด — ปุ่มทั้งเว็บ) → PR เอกสารนี้ (CORE-N11 ✕ + CORE-N12 + SFUI-N9) →
@@ -595,7 +595,8 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 - r67: ไม่มีคำถามค้าง (owner ตอบครบ 2026-12-23):
   - ~~Q-R67-3~~ = **ก**: แก้ค่าที่พิมพ์ก่อน hydrate หายที่ `useActionForm` ที่เดียว (ทุกฟอร์ม 13 ไฟล์ + autofill) → CORE-N12 (spec 01 กฎข้อ 192)
-  - ~~Q-R67-4~~ = **ก**: ไม่ใช้ `loading.tsx` (ขัด no-JS + 404) — `next/form` + `useFormStatus` ที่ปุ่ม, drawer `useTransition` + spinner จนหน้าใหม่พร้อม → SFUI-N9 (spec 09 กฎ 123)
+  - ~~Q-R67-4~~ = **ก**: ไม่ใช้ `loading.tsx` (ขัด no-JS + 404) — spinner ที่ปุ่ม `search-submit` และใน drawer จนหน้าใหม่พร้อม → SFUI-N9 (spec 09 กฎ 123)
+    · กลไกเปลี่ยนตาม review #1017: `next/form` + `useFormStatus` ใช้ไม่ได้ (pending false ตลอด) → คง `<form method="get">` + `useTransition`/`router.push` ทั้งสองจุด (session หลักแจ้ง owner)
   - ~~Q-R67-1~~ = ก → **ยกเลิกหลังพิสูจน์** (owner 2026-12-23 "ปิด N11 + task หน้า login"): ฟอร์ม login ไม่แวบ (ทำซ้ำไม่ได้) → ลิงก์คง `AccountLink`, CORE-N11 ✕, AC-510 ไม่ใช้;
     ค่าที่พิมพ์หายเกิดบนหน้า login ปลายทางก่อน hydrate → CORE-N12
   - ~~Q-R67-2~~ = **ก คงเดิม**: focus ring ลิงก์ข้อความใช้ค่าเริ่มของ shadcn → SFUI-N8 ✕ ไม่ทำ, AC-504 ไม่ใช้ (spec 09 กฎ 122); CORE-N10 (ระยะลิงก์ /cart) คงทำ

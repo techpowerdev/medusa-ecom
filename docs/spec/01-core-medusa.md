@@ -4139,9 +4139,10 @@ none
 192. (CORE-N12 — owner 2026-12-23; ทางแก้ = **Q-R67-3 = ก**: ที่ `useActionForm` ที่เดียว ทุกฟอร์ม) ฟอร์มที่ใช้ `useActionForm`: ค่าที่ผู้ใช้พิมพ์ (หรือ browser autofill) ลงช่องข้อความ
      ก่อน hydrate เสร็จ **ต้องไม่หาย** — หลัง hydrate ช่องยังแสดงค่านั้น และค่านั้นอยู่ใน state ของ RHF (validation/submit เห็นค่าเดียวกับที่ตาเห็น):
      (a) `useActionForm` เป็นที่เดียวที่แก้: หลัง hydrate ครั้งแรก (layout effect ครั้งเดียว — ก่อน commit ที่ทำให้ React เขียน value ทับ) อ่าน `<form>` ผ่าน `ref` ที่ส่งใน `formProps`
-         แล้วสำหรับทุกช่องที่ลงทะเบียนกับ RHF ซึ่ง element ใน DOM (`form.elements.namedItem(name)`) เป็น `<input>` แบบข้อความ (ไม่ใช่ `hidden`/`checkbox`/`radio`/`file`) หรือ `<textarea>`
-         และ value ใน DOM ≠ ค่าใน RHF → `setValue(name, domValue, { shouldDirty: true })` (ไม่ validate ทันที — คง `mode: "onSubmit"`); ช่องที่ DOM = ค่าเริ่ม ไม่แตะ
-         (ค่าจาก `defaultValues`/state ของ no-JS เดิมคงอยู่ — CORE-4f, CORE-79)
+         แล้วสำหรับทุกช่องที่ลงทะเบียนกับ RHF ซึ่ง `form.elements.namedItem(name)` คืน element **ตัวเดียว** เป็น `<input>` แบบข้อความ (ไม่ใช่ `hidden`/`checkbox`/`radio`/`file`)
+         หรือ `<textarea>` (ได้ `RadioNodeList` — ชื่อซ้ำ → ข้าม; `<select>` อยู่นอกขอบเขต) — เทียบ value ใน DOM กับค่าใน RHF **หลัง normalize `undefined`/`null` เป็น ""**:
+         ต่างกัน → `setValue(name, domValue, { shouldDirty: true })` (ไม่ validate ทันที — คง `mode: "onSubmit"`); เท่ากัน → ไม่แตะ (ไม่ `setValue`, ไม่ dirty)
+         (ค่าจาก `defaultValues`/state ของ no-JS เดิมที่ผู้ใช้ไม่ได้แก้คงอยู่ — CORE-4f, CORE-79; ค่าเริ่มที่ผู้ใช้แก้หรือลบจนว่างใน DOM ก่อน hydrate → ได้ค่าใน DOM)
      (b) ผู้เรียกไม่ต้องแก้ (spread `formProps` อยู่แล้ว); ถ้าผู้เรียกรายใดมี `ref` บน `<form>` เอง builder รวม ref (ไม่ทิ้งของเดิม); ไม่แก้ `src/components/ui/*`, ไม่เปลี่ยน `Controller` เป็น `register`
      (c) ไม่เปลี่ยนพฤติกรรมอื่นของ hook (กฎ 100 spec 09: `noValidate` หลัง hydrate, กันกดซ้ำ, progressive, error ใต้ช่อง) · ทาง no-JS ไม่เกี่ยว (ไม่มี hydrate)
      — ถ้า e2e AC-511 (1) **ผ่านบน develop ตั้งแต่แรก** builder หยุดและรายงาน (แบบกฎข้อ 184)
@@ -4158,15 +4159,19 @@ none
   (**ล้มบน develop** — 0); ความสูง ≥ 24 (AC-493) และ href/ข้อความเดิม; (ข) checkout ระยะเดิม (≥ 8) ไม่เปลี่ยน
 - AC-510 — **ไม่ใช้** (CORE-N11 ปิดโดยไม่มีโค้ด — กฎข้อ 191, owner 2026-12-23); เลขนี้ไม่นำไปใช้ซ้ำ · ร่าง e2e `MutationObserver` ของ builder ผ่านบน develop 4/4 (ไม่ commit)
 - AC-511 (CORE-N12, กฎข้อ 192) e2e ใหม่ `e2e/core-n12-type-before-hydrate.spec.ts` (prod build, ไม่ login, 375 และ 1280) — ทำให้ "กรอกก่อน hydrate" เกิดทุกครั้ง: `page.route`
-  หน่วง response ของ JS chunk (`**/_next/static/chunks/**`) 3000 ms จนกว่า test ปล่อย (ไม่หน่วง document/CSS) → `goto("/th/account", { waitUntil: "domcontentloaded" })` →
+  กั้น request ที่ `request.resourceType() === "script"` ใต้ `**/_next/static/chunks/**` ด้วย promise ที่ test ปล่อยเอง (ไม่ใช้เวลาคงที่; ไฟล์ `.css` ใต้ `chunks/` และ document ส่งต่อทันที) → `goto("/th/account", { waitUntil: "domcontentloaded" })` →
   `email-input`/`password-input` มองเห็น (HTML จาก server) และ**ยังไม่มี** fiber ของ React (self-check ว่ากรอกก่อน hydrate จริง) → `fill` อีเมลของลูกค้าที่สร้างผ่าน API + รหัส →
   ปล่อย chunk → รอ `email-input` hydrate (fiber) แล้วรออีก 1 frame → (1) `inputValue()` ของทั้งสองช่อง = ค่าที่กรอก (**ล้มบน develop** — ได้ "";
   ถ้าไม่ล้มดูกฎข้อ 192 ท่อนท้าย); (2) กด `sign-in-button` โดยไม่กรอกซ้ำ → login สำเร็จ (`account-nav` หรือ `mobile-account-nav`), ไม่มี `email-input-error`/`password-input-error`;
   (3) เหมือนกันที่ฟอร์มสมัคร `/th/account?view=register` (`first-name-input`, `last-name-input`, `email-input`, `password-input`) → กด `register-button` แล้วสมัครสำเร็จ
   (อีเมลใหม่ต่อ test); (4) ช่องที่ไม่ได้พิมพ์คงค่าเริ่ม: `/th/account?view=register` กรอกแค่ `email-input` ก่อน hydrate → หลัง hydrate `first-name-input` = "" และ `email-input` = ค่าที่กรอก
 - AC-512 (CORE-N12, กฎข้อ 192a–c) (1) unit ต่อใน `src/lib/hooks/use-action-form.test.tsx` (component ทดสอบที่ใช้ hook ของจริง + `Controller` + `Input` ของจริง):
-  `renderToString` → ใส่ HTML ใน container → ตั้ง `value` ของ input ใน DOM (จำลองการพิมพ์ก่อน hydrate) → `hydrateRoot` → หลัง `act` ช่องยังมีค่านั้น และ `form.getValues(name)` = ค่านั้น
-  (**ล้มบน develop**); ช่องที่ DOM = ค่าเริ่ม → `getFieldState(name).isDirty` = false; `<input type="hidden">` ที่ไม่ได้ลงทะเบียนกับ RHF ไม่ถูกอ่าน; mutant ในเครื่อง:
+  `renderToString` → ใส่ HTML ใน container → ตั้ง `value` ของ input ใน DOM (จำลองการพิมพ์ก่อน hydrate) → `hydrateRoot` → หลัง `act` ตรวจค่าในช่องและ `form.getValues(name)`:
+  (a) ช่องค่าเริ่ม "" ที่พิมพ์ใน DOM → ได้ค่าที่พิมพ์ (**ล้มบน develop**);
+  (i) ช่องที่ `defaultValues` ไม่ว่าง (เช่น "สมชาย") และ DOM ไม่ถูกแตะ → ค่า = "สมชาย", `getFieldState(name).isDirty` = false;
+  (ii) ช่องที่ค่าเริ่มไม่ว่างแต่ถูกแก้ใน DOM ก่อน hydrate → ได้ค่าใน DOM และ dirty — รวมกรณี**ลบจนว่าง** ("สมชาย" → "") → ได้ "" (**ล้มบน develop** ทั้งสองกรณี);
+  (iii) ช่องที่ค่าใน RHF เป็น `undefined` และอีกช่องเป็น `null` ขณะ DOM เป็น "" → ไม่ถูก `setValue` (spy) และ `isDirty` = false;
+  (iv) `<input type="hidden">` ที่ไม่ได้ลงทะเบียนกับ RHF ไม่ถูกอ่าน และช่องที่ชื่อซ้ำ (`RadioNodeList`) ถูกข้าม; mutant ในเครื่อง:
   ลบการคืนค่าจาก DOM → test ล้ม (บันทึกใน `docs/evidence/r67/CORE-N12-tests.txt`); (2) comment ของ `signInAgain` ใน `e2e/core-n4-sign-in-again-link.spec.ts` (บรรทัดแรกของ
   ฟังก์ชัน — เดิมเขียนว่าหน้า login "แสดงฟอร์มแล้ว" ก่อนเปลี่ยนเป็น notice) แก้ให้ตรงผลวัด: ระหว่างทาง `/account?return_to=` เป็นหน้าบัญชีว่าง ไม่มีฟอร์ม; ที่ต้องรอ notice + hydrate ก่อนกรอก
   เพราะเป็นหน้าปลายทาง (และค่าที่กรอกก่อน hydrate เคยหายจนแก้ใน CORE-N12) — test logic เดิม; (3) regression (หน้าที่ใช้ `useActionForm` + e2e ที่กรอกฟอร์มเหล่านี้):
