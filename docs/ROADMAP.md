@@ -1,6 +1,6 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-24 (sync develop → feature r69: train #1041 (SFUI-N15, CORE-N15), SFUI-N14 #1042, SFUI-N13 #1043 — AC-547–551 + เอกสาร #1038, ปิดรอบ; ฝั่ง feature ไม่มี task r69) · 2026-12-23 (sync develop → feature r68: train #1031 (PAY-N5, CORE-N14), #1032 (CORE-N13, SFUI-N10), #1035 (SFUI-N11, SFUI-N12) — AC-540–546 + เอกสาร #1026, ปิดรอบ #1036; ฝั่ง feature ไม่มี task r68) · 2026-12-23 (feature/xendit-payout: ปิด r67 — XP-N39 ☑ #1008 (AC-530) + XP-N40 ☑ #1022 (AC-531) + spec #1007; sync develop → feature #1019 และ PR นี้ (ปิด r67 develop #1024: train #1023 = CORE-N12/SFUI-N9 AC-511–514)) · 2026-12-23 (sync develop → feature r67: train #1018 = SFUI-N4..N7, OPS-N5, PAY-N4, CORE-N9/N10 — AC-499–509; เอกสาร #1017 = CORE-N11 ✕ + CORE-N12/SFUI-N9 AC-511–514) · 2026-12-23 (feature/xendit-payout: follow-up r67 — XP-N39 (AC-530, review #997) + XP-N40 (AC-531, `aria-busy` ปุ่มสมัครระหว่างอัปโหลด — owner ตัดสิน
+อัปเดตล่าสุด: 2026-12-24 (sync develop → feature r70: PAY-N6 #1047, train #1051 (PAY-N7a #1049, PAY-N7b #1050) — AC-552–558 + เอกสาร #1046, #1048, ปิดรอบ #1052; ฝั่ง feature ไม่มี task r70) · 2026-12-24 (sync develop → feature r69: train #1041 (SFUI-N15, CORE-N15), SFUI-N14 #1042, SFUI-N13 #1043 — AC-547–551 + เอกสาร #1038, ปิดรอบ; ฝั่ง feature ไม่มี task r69) · 2026-12-23 (sync develop → feature r68: train #1031 (PAY-N5, CORE-N14), #1032 (CORE-N13, SFUI-N10), #1035 (SFUI-N11, SFUI-N12) — AC-540–546 + เอกสาร #1026, ปิดรอบ #1036; ฝั่ง feature ไม่มี task r68) · 2026-12-23 (feature/xendit-payout: ปิด r67 — XP-N39 ☑ #1008 (AC-530) + XP-N40 ☑ #1022 (AC-531) + spec #1007; sync develop → feature #1019 และ PR นี้ (ปิด r67 develop #1024: train #1023 = CORE-N12/SFUI-N9 AC-511–514)) · 2026-12-23 (sync develop → feature r67: train #1018 = SFUI-N4..N7, OPS-N5, PAY-N4, CORE-N9/N10 — AC-499–509; เอกสาร #1017 = CORE-N11 ✕ + CORE-N12/SFUI-N9 AC-511–514) · 2026-12-23 (feature/xendit-payout: follow-up r67 — XP-N39 (AC-530, review #997) + XP-N40 (AC-531, `aria-busy` ปุ่มสมัครระหว่างอัปโหลด — owner ตัดสิน
 `aria-busy` ทุกปุ่ม = develop spec 09 กฎ 118); ฝั่ง develop r67 = SFUI-N4..N8, OPS-N5, PAY-N4, CORE-N9..N11 — AC-499–510) ·
 2026-12-23 (feature/xendit-payout: ปิด r66 — XP-N38 ☑ #997 (AC-520) + spec #993; sync develop → feature #1002; qa XP-N38 N1 ไม่รับ — U+2060 ตั้งแต่ XP-N15) ·
 2026-12-23 (sync develop → feature r66: ปิด r65 #990, spec r66 #992, train #1001 = OPS-N4/PAY-N3/SFUI-N3/CORE-N5..N7 — AC-492–498; แก้ถ้อยคำ AC-484 (`.or().first()`) + U+200B ดิบ 3 จุดใน spec 09) · 2026-12-23 (feature/xendit-payout: follow-up r66 — XP-N38 (AC-520) + เอกสาร: spec 12 กฎ 35, spec 07 หมายเหตุ `--project` สองตัว, ADR-037; Q-R66-1 = ก ไม่ทำ guard (owner);
@@ -17,8 +17,9 @@
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
-  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043) เข้า release ถัดไปด้วย
-- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r69 ปิด 2026-12-24 (develop 4 task ☑ #1039–#1043 ผ่าน train #1041; ฝั่ง feature ไม่มี task r69; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (develop 6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ฝั่ง feature ไม่มี task r68; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (feature XP-N39 ☑ #1008, XP-N40 ☑ #1022; develop 10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (feature XP-N38 ☑ #997; develop 7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (develop 9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047–#1050) เข้า release ถัดไปด้วย ·
+  **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
+- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r70 ปิด 2026-12-24 (develop 3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ฝั่ง feature ไม่มี task r70; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (develop 4 task ☑ #1039–#1043 ผ่าน train #1041; ฝั่ง feature ไม่มี task r69; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (develop 6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ฝั่ง feature ไม่มี task r68; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (feature XP-N39 ☑ #1008, XP-N40 ☑ #1022; develop 10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (feature XP-N38 ☑ #997; develop 7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (develop 9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -398,6 +399,33 @@ Depends ทุกตัว = PR เอกสาร r69 · branch `feat/<TASK>-<s
   - (spec 01) review #1040 nit: guard AC-550 ตรวจแค่ `e2e/*.spec.ts` ชั้นบน ไม่ครอบ `e2e/support/` (ยอมรับได้)
   - × feature: PR sync develop → feature ต้องแก้ไฟล์ฝั่ง feature ให้ผ่าน guard AC-551 (`common/components/input` เช่น `affiliate-portal.spec.ts:273`) และ AC-550 (`createPromotion` local)
   - (qa #1043 N-2 = Q-R69-2 focus หลังบันทึก/ลบสำเร็จ — อยู่ใน "ผลคัด backlog r69" แล้ว)
+
+## follow-up r70 (develop — owner 2026-12-24 "ตามที่คุณแนะนำ": กันจ่ายซ้ำ — "ยกเลิกก่อนแล้วค่อยเปลี่ยน"; ปิด 2026-12-24 ครบ 3 task)
+
+ที่มา: TOCTOU ของ guard PAY-6 (ADR-015 "ความเสี่ยงที่เหลือ") ตรวจบน develop `9c1e87eb` · AC-552–558 (AC-515–519, 532–539 สงวน; 520–531 = feature) ·
+กฎข้อ 44–46 spec 06 + ADR-015 ภาคผนวก 3–4 · branch `feat/PAY-N6-cancel-before-switch`, `feat/PAY-N7a-refresh-cancel-before-delete`, `feat/PAY-N7b-gb-cancel-before-expire` ·
+evidence `docs/evidence/r70/PAY-N6-tests.txt`, `PAY-N7-tests.txt`
+
+| Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | Depends | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|---|
+| PAY-N6 | 06 | guard อ่านสถานะ → ยกเลิกเฉพาะ PI ที่ยังไม่จ่ายผ่าน provider ใต้ lock ก่อน `next()` (`processing` ห้ามยกเลิก → 409); ยกเลิกล้ม → ตรวจซ้ำ → 409 / fail closed | `payment-collections/stripe-session-guard.ts` + integration/unit | AC-552–554 | PR เอกสาร r70 | — | ☑ #1047 |
+| PAY-N7a | 06 | ย้ายตรรกะ guard ไป `src/lib/` + hook `validate` ของ `refreshPaymentCollectionForCartWorkflow` ยกเลิก PI เฉพาะเมื่อจะลบ session (ยอด/สกุลเงินเปลี่ยน) | `lib/stripe-session-guard.ts`, `workflows/hooks/refresh-payment-collection-paid-guard.ts` | AC-555–556 | PR เอกสาร PAY-N7 | — | ☑ #1049 (train #1051) |
+| PAY-N7b | 06 | GB หมดเวลา: `checkMembershipPaymentStep` ยกเลิก PI ก่อนตัดสิน `unpaid`; ยกเลิกล้ม → ตรวจซ้ำ (paid → capture, ไม่ชัด → retry) | `workflows/group-buy/membership-payment.ts` | AC-557–558 | PAY-N7a | — | ☑ #1050 (train #1051) |
+
+- ลำดับ: PR เอกสาร r70 → PAY-N6 → PR เอกสาร PAY-N7 → PAY-N7a → PAY-N7b (stack บน N7a)
+- closure `refund_email` + `backend` (`api/store/payment-collections/*`) → CI รัน backend-tests + pay-19 · storefront ไม่แก้ (e2e พร้อมเพย์/บัตร = regression AC-554)
+- ครอบ: checkout, renew QR (PAY-27), ยกเลิก QR ตอนสต็อกหมด (PAY-38c), หน้า order pay — ใช้ route เดียวกัน · route แก้ cart (ADR-036) → PAY-N7a, GB หมดเวลา (ADR-024) → PAY-N7b · ทุก task อยู่ใน closure `refund_email` → CI รัน pay-19
+- × feature: ไม่แตะ portal payouts/xendit/payee/KYC, `playwright.config.ts`, `ci.yml` · AC-552–554 ว่างบน feature (session หลักยืนยัน)
+- owner ตอบแล้ว (2026-12-24): Q-R70-1 = ก (M1; M0 PI เดียวหลายวิธี/M2 SDK ตรง ไม่เลือก — ADR-015 ภาคผนวก 3) · Q-R70-2 = ก (PAY-N7a/N7b) · ไม่มีคำถามค้าง · AC-555–558: session หลักยืนยันว่าว่างบน feature ก่อน merge เอกสาร
+- **ผลจริง**: merge #1046 (เอกสาร r70) → PAY-N6 #1047 (CI flaky 0, pay-19 ผ่าน) → #1048 (เอกสาร PAY-N7 — review รอบ 2) → train #1051 (PAY-N7a #1049 + PAY-N7b #1050 stack;
+  CI ครบทุก job flaky 0, pay-19 ผ่าน) · ไม่มี UI → ไม่มี qa · ปิด 2026-12-24 (ยังไม่ release)
+- **follow-up หลัง r70** (ยังไม่มี task):
+  - (spec 07) `e2e/support/evidence-rules.ts:16` TASK_ID ไม่รับ `PAY-N7a` (suffix ตัวเล็ก) → evidence ต้องรวมเป็น `PAY-N7-tests.txt` — ขยาย regex หรือเลิกใช้ suffix ใน task id
+  - (spec 06) review #1049 nit: handler ของ hook query `payment_collection` 2 ครั้ง (ตรวจ ADR-025 + ตรวจ session) รวมเป็นครั้งเดียวได้
+  - (spec 06) review #1050: กรณี "สถานะไม่รู้จัก → `error`" (กฎ 46a) มีแค่ unit — ควรเพิ่ม integration
+  - (release/ops) GB session ที่ไม่มีสถานะ PI: expire ทันที → retry → give_up หลัง 15 นาที (หมายเหตุใน "สรุปสถานะ" — ใส่ `docs/ops/production.md` ใน PR เอกสารไม่ได้เพราะนับเป็นโค้ด)
+  - (spec 06) review #1046 nit 3: race ระดับ ms ที่ route ของ Medusa ลบ PI ใหม่ของอีก request (lock ครอบแค่ guard — พฤติกรรมเดิม, D เป็นตาข่าย)
+  - (ADR-015 ภาคผนวก 3) จองสต็อก/สร้าง order ก่อนแสดง QR (`pending_authorization`) — owner ยังไม่สั่ง
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 

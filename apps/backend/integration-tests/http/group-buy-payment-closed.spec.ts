@@ -271,7 +271,8 @@ medusaIntegrationTestRunner({
 
       await groupBuyDeadlineJob(getContainer())
 
-      expect(cancelIntent).toHaveBeenCalledTimes(1)
+      // PAY-N7b (spec 06 กฎข้อ 46a, AC-557 (1)): check step ยกเลิก PI ก่อน expire + deletePayment ของ Medusa = 2 ครั้ง (เดิม 1)
+      expect(cancelIntent).toHaveBeenCalledTimes(2)
       expect((await membershipOf(member)).status).toEqual("cancelled")
       const after = await collectionOf(member.order_id)
       expect(after.orderStatus).toEqual("canceled")
@@ -282,11 +283,13 @@ medusaIntegrationTestRunner({
 
       // job รอบถัดไป: membership ยกเลิกแล้ว ไม่เรียก provider ซ้ำ
       await groupBuyDeadlineJob(getContainer())
-      expect(cancelIntent).toHaveBeenCalledTimes(1)
+      expect(cancelIntent).toHaveBeenCalledTimes(2)
     })
 
     it("(f) provider deletePayment throws → membership/order still cancelled, one warn GROUP_BUY_SESSION_CANCEL_FAILED", async () => {
       const { member } = await expiredWithPendingSession()
+      // PAY-N7b (กฎข้อ 46): ครั้งแรก = check step ยกเลิกสำเร็จ (ล้มตรงนั้น = retry ตามกฎข้อ 46b) → ล้มเฉพาะ deletePayment ที่ตามมา
+      cancelIntent.mockImplementationOnce(async (id: string) => ({ id, object: "payment_intent", currency: "thb", status: "canceled" }))
       cancelIntent.mockImplementation(async () => {
         throw new Error("stripe down")
       })
@@ -319,8 +322,12 @@ medusaIntegrationTestRunner({
       })
       expect((await collectionOf(member.order_id)).sessionIds.sort()).toEqual([failing, second.id].sort())
       const failingIntent = (first.data as { id: string }).id
+      // PAY-N7b (กฎข้อ 46): check step ยกเลิก PI สำเร็จก่อน (ล้มตรงนั้น = retry ตามกฎข้อ 46b) → ล้มเฉพาะ deletePayment ที่ตามมา
+      let checkCancelled = false
       cancelIntent.mockImplementation(async (id: string) => {
-        if (id === failingIntent) {
+        if (id === failingIntent && !checkCancelled) {
+          checkCancelled = true
+        } else if (id === failingIntent) {
           throw new Error("stripe down")
         }
         return { id, object: "payment_intent", currency: "thb", status: "canceled" }
