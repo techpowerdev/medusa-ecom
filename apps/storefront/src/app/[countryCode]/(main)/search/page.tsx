@@ -65,7 +65,9 @@ export default async function SearchPage(props: Props) {
       <h1 className="text-3xl font-semibold tracking-tight mb-6" data-testid="search-page-title">
         {query ? `ผลการค้นหา "${query}"` : "ค้นหาสินค้า"}
       </h1>
+      {/* SFUI-N9: ฟอร์มค้นด้วย client navigation → key ตามคำค้น ให้ช่อง (uncontrolled) remount ตาม URL เมื่อ Back/Forward */}
       <SearchForm
+        key={query}
         countryCode={countryCode}
         defaultValue={query}
         className="mb-8 max-w-xl"

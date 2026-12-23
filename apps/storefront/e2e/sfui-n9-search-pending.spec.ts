@@ -17,6 +17,8 @@ const VIEWPORTS = [
 
 // คำที่มีผลใน seed (เดียวกับ sfui-19c)
 const QUERY = "shirt"
+// คำที่สองสำหรับ Back/Forward (มีผลหรือไม่ก็ได้ — ตรวจหัวข้อกับช่องค้นหา)
+const OTHER_QUERY = "pants"
 // feedback ต้องขึ้นภายในเวลานี้หลัง Enter (กฎ 123b)
 const FEEDBACK_MS = 500
 // หน้า /search ของ prod build บน runner — เวลาเดียวกับ SEARCH_NAV_TIMEOUT ของ sfui-25a (SFUI-N6)
@@ -90,6 +92,29 @@ for (const viewport of VIEWPORTS) {
       await expect(submit).not.toHaveAttribute("aria-busy")
       await expect(submit).toBeEnabled()
     })
+
+    await step(`ค้นคำเดิมซ้ำ (URL เดิม) → aria-busy ไม่ค้าง`, async () => {
+      await input.press("Enter")
+      await expect(submit).not.toHaveAttribute("aria-busy", { timeout: SEARCH_NAV_TIMEOUT })
+      // ยืนยันว่าไม่กลับไป busy ค้างภายหลัง (transition ของ URL เดิมจบเมื่อ commit)
+      await page.waitForTimeout(1_000)
+      await expect(submit).not.toHaveAttribute("aria-busy")
+      await expect(submit).toBeEnabled()
+      await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${QUERY}$`))
+    })
+
+    await step(`ค้นคำอื่นแล้ว Back/Forward → ช่องค้นหาตรงกับคำของ URL (ไม่ค้างคำที่พิมพ์ล่าสุด)`, async () => {
+      await input.fill(OTHER_QUERY)
+      await input.press("Enter")
+      await expect(page.getByTestId("search-page-title")).toContainText(OTHER_QUERY, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(submit).not.toHaveAttribute("aria-busy", { timeout: SEARCH_NAV_TIMEOUT })
+      await page.goBack()
+      await expect(page.getByTestId("search-page-title")).toContainText(QUERY, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(input).toHaveValue(QUERY)
+      await page.goForward()
+      await expect(page.getByTestId("search-page-title")).toContainText(OTHER_QUERY, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(input).toHaveValue(OTHER_QUERY)
+    })
   })
 
   test(`AC-514 (2) ${viewport.width}: drawer กด Enter → search-drawer-pending + drawer ยังเปิดจนหน้า /search พร้อม แล้วปิด`, async ({
@@ -132,6 +157,16 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId("search-page-title")).toContainText(QUERY, { timeout: SEARCH_NAV_TIMEOUT })
       await expect(input).toHaveCount(0)
       await expect(page.getByTestId("search-drawer-pending")).toHaveCount(0)
+    })
+
+    await step("เปิด drawer บน /th/search?q=shirt แล้วค้นคำเดิมซ้ำ (URL เดิม) → spinner ไม่ค้างและ drawer ปิด", async () => {
+      await navSearch.click()
+      await expect(input).toBeVisible()
+      await input.fill(QUERY)
+      await input.press("Enter")
+      await expect(input).toHaveCount(0, { timeout: SEARCH_NAV_TIMEOUT })
+      await expect(page.getByTestId("search-drawer-pending")).toHaveCount(0)
+      await expect(page).toHaveURL(new RegExp(`/${CC}/search\\?q=${QUERY}$`))
     })
   })
 }

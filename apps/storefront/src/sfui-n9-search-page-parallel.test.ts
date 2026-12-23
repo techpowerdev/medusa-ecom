@@ -13,7 +13,15 @@ const notFound = vi.fn(() => {
 })
 
 vi.mock("@lib/data/regions", () => ({ getRegion: (...a: unknown[]) => getRegion(...a) }))
-vi.mock("@lib/search-client", () => ({ searchProductIds: (...a: unknown[]) => searchProductIds(...a) }))
+// promise ที่ vi.fn คืนถูก Vitest ผูก handler ไว้ (เก็บ settledResults) จึงไม่มีทางเป็น unhandled rejection — ข้อที่ตรวจ unhandled rejection
+// ตั้ง `searchRaw` ให้คืน promise ที่ vi.fn ไม่ได้ track (vi.fn ยังใช้นับการเรียก)
+let searchRaw: (() => Promise<unknown>) | undefined
+vi.mock("@lib/search-client", () => ({
+  searchProductIds: (...a: unknown[]) => {
+    const tracked = searchProductIds(...a)
+    return searchRaw ? searchRaw() : tracked
+  },
+}))
 vi.mock("@lib/data/products", () => ({ listProducts: (...a: unknown[]) => listProducts(...a) }))
 vi.mock("@lib/data/flash-card-prices", () => ({ getCardFlashPrices: (...a: unknown[]) => getCardFlashPrices(...a) }))
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }))
@@ -48,6 +56,7 @@ describe("SearchPage ค้นขนานกับ getRegion (กฎ 123a)", ()
     for (const fn of [getRegion, searchProductIds, listProducts, getCardFlashPrices]) fn.mockReset()
     notFound.mockClear()
     unhandled.mockReset()
+    searchRaw = undefined
     process.on("unhandledRejection", unhandled)
     getCardFlashPrices.mockResolvedValue({})
   })
@@ -80,8 +89,9 @@ describe("SearchPage ค้นขนานกับ getRegion (กฎ 123a)", ()
 
   it("region = null + searchProductIds reject → notFound (ไม่ใช่ error ของการค้น) และไม่มี unhandled rejection", async () => {
     getRegion.mockResolvedValue(null)
-    searchProductIds.mockRejectedValue(new Error("SEARCH_DOWN"))
+    searchRaw = () => Promise.reject(new Error("SEARCH_DOWN"))
     await expect(callPage("shirt")).rejects.toThrow("NEXT_NOT_FOUND")
+    expect(searchProductIds).toHaveBeenCalledTimes(1)
     expect(notFound).toHaveBeenCalledTimes(1)
     await flush()
     await flush()
@@ -90,7 +100,7 @@ describe("SearchPage ค้นขนานกับ getRegion (กฎ 123a)", ()
 
   it("region มี + การค้น reject → throw error ของการค้นตามเดิม", async () => {
     getRegion.mockResolvedValue(REGION)
-    searchProductIds.mockRejectedValue(new Error("SEARCH_DOWN"))
+    searchRaw = () => Promise.reject(new Error("SEARCH_DOWN"))
     await expect(callPage("shirt")).rejects.toThrow("SEARCH_DOWN")
     expect(notFound).not.toHaveBeenCalled()
   })
