@@ -414,6 +414,10 @@ describe("สถานะ payout ในแถว (กฎ 14)", () => {
     expect(readable("INVALID_DESTINATION")).toBe("ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน")
     expect(readable("ACCOUNT_NAME_MISMATCH")).toBe("ข้อมูลบัญชีไม่ถูกต้อง กรุณาติดต่อร้าน")
     expect(readable("REJECTED_BY_CHANNEL")).toBe("โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้")
+    // XP-N39 (spec 12 กฎ 38(d), AC-530): ข้อความนี้ไม่มี U+2060 โดยตั้งใจ — เทียบค่าดิบ (ไม่ผ่าน readable) ให้ WJ ที่หลุดเข้ามาทำ test ล้ม
+    const rejected = payoutFailureMessage(row({ status: "failed", failure_code: "REJECTED_BY_CHANNEL" }))
+    expect(rejected).toBe("โอนไม่สำเร็จ ยอดกลับมาให้ถอนใหม่ได้")
+    expect(rejected).not.toMatch(/\u2060/)
     expect(payoutFailureMessage(row({ status: "paid" }))).toBeNull()
   })
 })
