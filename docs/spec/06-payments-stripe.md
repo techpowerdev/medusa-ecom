@@ -1896,6 +1896,71 @@ mutant ของ (j) ยืนยันในเครื่องไม่ไ�
 ### Open questions (r72 — spec 06)
 none
 
+## Follow-up r73 — จ่ายพร้อมเพย์แล้วยังขึ้น "กำลังรอยืนยัน" (2026-12-25 — owner อนุมัติจากผลทดสอบ)
+Status: draft · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 49 · AC-577–578 (566–575 = spec 01, 576 = spec 09, 579–580 = spec 04; 520–531 = feature)
+Goal (owner's words — ผ่าน session หลัก): "จ่ายพร้อมเพย์สำเร็จแล้ว ยังขึ้น 'กำลังรอยืนยัน' จนกว่าจะเปลี่ยนหน้า" → เมื่อ poll เห็นว่าจ่ายแล้ว (succeeded/processing) เปลี่ยนเป็น "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที
+Out of scope: หน้าชำระเงินของ order ซื้อกลุ่ม (`modules/order/components/order-pay/pay-buttons.tsx` — ใช้ `qr-panel.tsx` ร่วม; backlog) · เปลี่ยนช่วง poll (`PROMPTPAY_POLL_MS` 3 วิ) · webhook/backend
+
+### สาเหตุ (`c6176bdb`, path ใต้ `apps/storefront/src/`)
+poll (`modules/checkout/components/promptpay-payment/index.tsx:458-513`) อ่านแค่ `getPromptPayState` = สถานะ **cart** (`lib/util/payment-session.ts:146-154` — `paid` เมื่อ webhook complete cart แล้ว);
+สถานะ PI อ่านเฉพาะตอนตรวจซ้ำทุก 5 tick (`PROMPTPAY_STOCK_RECHECK_EVERY` = 15 วิ — กฎ 38i(2)① → `awaitOrder()`) และตอนหมดอายุ → ระหว่าง "จ่ายแล้ว → webhook complete → `finish()` → redirect"
+QR + "กำลังรอยืนยันการชำระเงิน…" (`qr-panel.tsx:22`) ค้าง; ตอน `paid` ก็ยังแสดง QR ระหว่างรอ `placeOrder` (`:485-486`); ข้อความของสถานะรอ order อยู่แล้วที่ `promptpay-awaiting-order` (`:519-527`)
+
+### What Medusa already gives us
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| สถานะ PI ฝั่ง browser | — (Stripe.js `retrievePaymentIntent` ที่ใช้อยู่แล้วใน `expire`/`recheckStock`) | use as-is |
+| complete cart / order | `completeCartWorkflow` (ผ่าน `placeOrder` เดิม) | use as-is (ทางสำรองเดิม PAY-6b) |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (r73 — spec 06)
+50. (PAY-N11) ขั้น review ระหว่างแสดง QR พร้อมเพย์ (`promptpay-panel`):
+    (a) ทุก tick ของ poll ที่ QR แสดงอยู่และไม่มีทางอื่นกำลังตัดสิน (ไม่ `completeFallback`/`finishing`/`awaitingOrder`/`sessionLost`/`submitting`/renew ของ PAY-27/ตรวจซ้ำ 38i ค้าง) อ่านสถานะ PI ด้วย
+        `stripe.retrievePaymentIntent(clientSecret)` ของ Stripe.js (ไม่เพิ่ม request ไป backend; single-flight — tick ที่ retrieve เดิมยังไม่จบไม่ยิงซ้ำ);
+        ลำดับใน tick: `getPromptPayState` → `promptPayPollAction` เดิม → ถ้า `wait`: **tick ที่ `promptPayRecheckDue(...)` เป็นจริง → เรียกตรวจซ้ำ 38i อย่างเดียว** (ขั้น ① ของ 38i อ่าน PI อยู่แล้ว) ไม่อ่านของกฎนี้ซ้ำ;
+        tick อื่น → อ่าน PI ของกฎนี้ — **PI ถูกอ่านไม่เกิน 1 ครั้งต่อ tick**
+    (b) `succeeded`/`processing` (`promptPayRecheckIntentAction(status) === "await-order"`) → `setQr(null)` แล้ว `awaitOrder()` — **ทางเดียวกับกฎ 38i(2)①** (ทางสำรอง PAY-6b + เพดาน 10 request เดิม) →
+        แสดง `promptpay-awaiting-order` ทันทีใน tick นั้น
+    (c) poll เห็น `paid` (cart complete โดย webhook) → ซ่อน QR และแสดง `promptpay-awaiting-order` ก่อน/พร้อมเรียก `finish()` (ไม่ค้าง QR ระหว่างรอ `placeOrder`)
+    (d) ข้อความของ `promptpay-awaiting-order` = "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" (ถ้อยคำของ owner แทน "ได้รับชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" — ทุกทางที่เข้าสถานะนี้; `e2e/support/sfui-baseline.json` ปรับตาม)
+    (e) retrieve ล้ม/สถานะอื่น → ไม่เปลี่ยน (QR อยู่ต่อ); ผลที่กลับมาหลังสถานะเปลี่ยน (QR/secret ใหม่, unmount, `sessionLost`, รอ order แล้ว) ถูกทิ้งแบบ `stale()` ของกฎ 38i(5)
+    (f) **ไม่เปลี่ยนโค้ด**: นับถอยหลัง/`expire()`, PAY-27 (กฎ 29), ตรวจซ้ำ 38i (จังหวะ 5 tick เดิม), PAY-N2 (กฎ 40a–c), PAY-N4 (กฎ 42), กฎ 44–49 (PAY-N6..N10 — ไม่ยกเลิก/สร้าง/ลบ session,
+        ไม่มี request backend ใหม่), ADR-015 ภาคผนวก 3–4; ช่วง poll 3 วิเดิม — **ผลตามมา**: ทาง "รอ order ผ่าน `expire()`" (กฎ 42) เหลือเฉพาะเมื่อการอ่านของกฎนี้ล้ม/ไม่ทันก่อนหมดอายุ (ยังเป็นตาข่าย ไม่ถอด)
+    (g) unit เดิมที่ต้องปรับ **fixture/การกรอง call เท่านั้น** (review #1067 — ค่าที่คาดของพฤติกรรมเดิมคงไว้):
+        - `src/pay-38c-promptpay-recheck.test.tsx:299-302` (c): tick 1–4 มี `retrievePaymentIntent` ของกฎนี้แล้ว → ล้าง `calls` หลัง tick ที่ 4 (หรือกรองเฉพาะ call ของ tick ที่ 5) แล้วคาด
+          `["retrievePaymentIntent", "checkCartInventory"]` เดิม — ยังพิสูจน์ "38i อ่าน PI ก่อนตรวจ" และพิสูจน์เพิ่มว่า tick ตรวจซ้ำอ่าน PI ครั้งเดียว (a)
+        - `src/pay-n2-promptpay-poll-race.test.tsx:118-136` (`showAwaitingOrderViaExpire` — fixture ของ AC-506/กฎ 42): แทน `retrievePaymentIntent.mockResolvedValue(succeeded)` ด้วย `mockImplementation` ที่คืน
+          `succeeded` เฉพาะเมื่อ `Date.now() ≥ deadline` ของ QR (fake timer — call จาก `expire()`) และ `requires_action` ก่อนหน้า (call ของ tick) ; ตรวจว่า deadline (`created` −7 วิ) ไม่ตรงกับ tick ของ poll —
+          assert เดิมทั้งหมด (`promptpay-awaiting-order`, `placeOrder` ไม่ถูกเรียก, ไม่ renew, ไม่ push) คงไว้ → AC-506 ยังพิสูจน์ทาง `expire()` ได้
+        - grep `retrievePaymentIntent` ใน unit อื่น (`src/pay-38-*`, `src/core-114-*`, `src/pay-29-*`, `src/pay-27-*`, `src/pay-n2-*`) แล้วรัน — assert ที่นับจำนวน/ลำดับ call ของ `retrievePaymentIntent`
+          ปรับแบบเดียวกัน (ระบุเหตุผลใน PR); assert ของพฤติกรรม (redirect, placeOrder, renew) ห้ามแก้
+
+### Acceptance criteria (r73 — spec 06)
+- AC-577 (PAY-N11, กฎ 50 a–e) unit render ของจริงแบบ `src/pay-38c-promptpay-recheck.test.tsx` (fake timer, mock Stripe/server action) ไฟล์ใหม่ `src/pay-n11-promptpay-paid-notice.test.tsx`:
+  (1) QR แสดง → tick แรก `retrievePaymentIntent` = `succeeded` → `promptpay-qr` หาย, `promptpay-awaiting-order` แสดงข้อความตามกฎ 50d, `placeOrder` ถูกเรียก (ทางสำรอง) — **ล้มบน develop** (ต้องรอ tick ที่ 5);
+  (2) `processing` → ผลเดียวกับ (1); (3) `requires_action` และ retrieve reject → QR อยู่ต่อ; (4) retrieve ค้าง → tick ถัดไปไม่ยิงซ้ำ; resolve หลัง secret เปลี่ยน → ไม่เปลี่ยนสถานะ;
+  (5) `getPromptPayState` = `paid` ขณะ `placeOrder` ค้าง → `promptpay-awaiting-order` แสดงก่อน `placeOrder` resolve;
+  (6) นับ call **หลัง QR แสดง** (ล้าง mock หลัง `showQr` — call ของ `syncAffiliateBefore`/`openQr` ไม่นับ): ครบ 5 tick ที่ PI `requires_action` → `retrievePaymentIntent` ถูกเรียก 5 ครั้งพอดี (4 จากกฎนี้ + 1 จาก ① ของ 38i — กฎ 50a) และ `checkCartInventory` 1 ครั้ง;
+  (7) unit เดิมปรับตามกฎ 50g เท่านั้นแล้วผ่าน: `pay-38c-*` (c) ได้ค่าที่คาดเดิมหลังกรอง call, `pay-n2-*` เคส AC-506 (`showAwaitingOrderViaExpire`) ได้ assert เดิมทั้งหมด, ไฟล์อื่นจาก grep ผ่าน
+- AC-578 (PAY-N11) e2e Stripe test mode จริง `e2e/pay-n11-promptpay-paid-notice.spec.ts` (skip เมื่อไม่มี key แบบ `HAS_STRIPE_UI` เดิม; helper `support/stripe.ts` + helper checkout เดิม ห้ามเขียนซ้ำ):
+  ขั้น review พร้อมเพย์ → `promptpay-qr` มองเห็น → **ทันที** `page.route` ให้ POST ที่มี header `next-action` ถูก `abort()` (poll/ทางสำรองไม่ถึง backend — Stripe.js ไม่ถูกกั้น) แล้ว `authorizePromptPay` →
+  `promptpay-awaiting-order` มองเห็นภายใน 7 วินาที และ `promptpay-qr` ไม่อยู่ → `unroute` → หน้า `/order/<id>/confirmed`, `storeOrders` = 1 รายการ;
+  (บน develop อาจผ่านโดยบังเอิญถ้า tick ที่ 5 ของ 38i ตกในช่วง 7 วินาที — review #1067 — **red test หลักคือ AC-577 (1)**; e2e นี้เป็น regression ของ flow จริง)
+  title ของ step/expect ไม่มีข้อมูลลูกค้า (กฎ 30d4 spec 07); e2e `pay-27-*`, `pay-38c-*` (ถ้ามี e2e), `core-19f-*` ผ่าน
+
+### Test plan / Tasks (r73 — spec 06)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| PAY-N11 | ☐ poll อ่านสถานะ PI ทุก tick ระหว่าง QR (tick ตรวจซ้ำอ่านครั้งเดียว) → จ่ายแล้วขึ้น "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | `modules/checkout/components/promptpay-payment/index.tsx`, (ถ้าแยก helper) `lib/util/payment-session.ts`, `e2e/support/sfui-baseline.json` (ร่วมกับ CORE-N21), unit ใหม่ + `src/pay-38c-promptpay-recheck.test.tsx`, `src/pay-n2-promptpay-poll-race.test.tsx` (fixture ตามกฎ 50g), e2e ใหม่ | ~40 + ~230 test | AC-577–578 | PR เอกสาร r73 | ✓ (390/1280 ภาพสถานะรอ order) |
+
+∥ ทุก task r73 ยกเว้น **ไฟล์ร่วม `e2e/support/sfui-baseline.json` กับ CORE-N21 (spec 01)** — แนะนำ CORE-N21 merge ก่อน แล้ว PAY-N11 sync develop เก็บทั้งสองฝั่ง · closure `refund_email` (checkout + `src/lib/*`) → CI รัน pay-19 · e2e ใหม่ใช้ Stripe จริง (shard ที่มี secret; ในเครื่องต้องมี key + `stripe listen` ตาม CLAUDE.md) ·
+× feature: ไม่แตะ · evidence `docs/evidence/r73/PAY-N11/`
+
+### Open questions (r73 — spec 06)
+none — (b) planner เลือกทางเดียวกับกฎ 38i(2)① (`awaitOrder()` + ทางสำรองที่มีเพดาน) แทน `setAwaitingOrder(true)` เฉยๆ เพราะไม่ค้างตลอดไปเมื่อ webhook ไม่มา
+
 ## Open questions
 - ~~Q10~~ **ตัดสินแล้ว (owner 2026-11-21) = อนุมัติ ADR-025 ทางเลือก 2** → PAY-9 เริ่มได้หลัง GB-20; คำถามเดิม (รอบ 40): อนุมัติ ADR-025 (reset payment collection ของ cart ที่ถูกคืนเงิน)
   หรือให้ storefront สร้าง cart ใหม่ (ไม่ครอบ client อื่น)

@@ -68,3 +68,43 @@ C. ใช้ promotion ของกลุ่มแรกเป็นต้นแ
 - จึงให้ `createGroupBuyCampaignWorkflow` และ validator ของ `POST /admin/group-buy/campaigns` ใช้ `is_tax_inclusive: true` เมื่อไม่ได้ส่งมา
   admin ส่ง `false` หรือแก้ที่หน้า promotion ของ Medusa admin ได้ (ข้อ 3: มีผลเฉพาะกลุ่มที่สร้างหลังจากนั้น); การ clone ไป `GB-<token>`
   คัดลอก `is_tax_inclusive` ตามเดิม (ข้อ 2) — ส่งมอบใน spec 04 GB-2c (กฎข้อ 12, AC-20c)
+
+## ภาคผนวก r73 (2026-12-25) — `is_tax_inclusive` ของ promotion fixed ทุกตัวที่สร้าง/แก้ผ่าน route ของ Medusa
+สถานะ: **accepted** (owner ตัดสิน 2026-12-25: Q-R73-1 = ก + ข้อความใน UI, Q-R73-2 = ก — spec 01 หัวข้อ "Follow-up r73") · ส่งมอบใน spec 01 กฎข้อ 198 (CORE-N18), 205 (CORE-N25), 206 (CORE-N26)
+
+### Context
+- owner ทดสอบแล้วพบโค้ดลด ฿100 หักจริง ฿107 และแฟลชเซล ฿150 หักจริง ฿160.50 — promotion ที่สร้างที่หน้า promotion ของ Medusa (code ทั่วไป และ flash ตาม ADR-003) ใช้ค่าเริ่มต้นของ dashboard
+- `@medusajs/dashboard` 2.23.1 ฟอร์มสร้างตั้ง `is_tax_inclusive: false` และ**ส่ง key นี้เสมอ** (`promotion-create-*.mjs:300,380`); ฟอร์มแก้ส่งเสมอเช่นกัน (`promotion-edit-details-*.mjs:103`)
+  → การตั้ง default ฝั่ง backend "เมื่อไม่ส่ง" (แบบหมายเหตุ 2026-10-26 ของ GB) ไม่มีผลกับหน้านี้
+- เดิม spec 01 กฎข้อ 122 + Q-C11 = ก (2026-11-18) ให้พึ่งคู่มือ `docs/guides/admin-promotions.md` — ผลทดสอบแสดงว่าพลาดได้จริง
+- ราคา THB ของร้านรวม VAT (price preference ระดับ currency — `seed.ts:149`); Medusa คิด fixed ที่ `false` เป็นยอดก่อนภาษี (×1.07 บนสินค้าที่รวมภาษี); percentage ไม่กระทบ
+- ผลสืบค้น (session หลัก 2026-12-25):
+  - Medusa เพิ่ม field นี้ใน v2.8.5 (PR medusajs/medusa#12412) และค่าเริ่มต้นยังเป็น `false` จนถึง v2.25.4
+    (https://docs.medusajs.com/resources/commerce-modules/promotion/promotion-taxes) → **อัปเกรด Medusa ไม่แก้ปัญหา**
+  - Magento, Saleor, Shopify, WooCommerce ผูกพฤติกรรม "ส่วนลดรวมภาษีหรือไม่" กับการตั้งค่าราคาระดับร้าน/channel ไม่ให้ตั้งรายส่วนลด → การบังคับตามการตั้งค่าราคาของสกุล
+    เป็นแนวเดียวกับระบบอื่น
+  - percentage ได้ผลสุทธิเท่ากันทั้งสองค่า (ยืนยันด้วย test — spec 01 AC-566 (4)) จึงไม่ต้องบังคับ
+  - buy-get: dashboard ไม่มีสวิตช์ (ฟอร์มแก้ตั้ง false) แต่ 2.23.1 คำนวณตาม flag (PR #17447, `compute-actions/buy-get.js`) → buy-get ที่ `type = fixed` อยู่ใต้การบังคับด้วย
+  - ส่วนลดค่าส่ง: `compute-actions/shipping-methods.js` 2.23.1 ไม่อ่าน flag (ฐาน `method.subtotal`) — issue medusajs/medusa#16996, #14819 → **ไม่อยู่ในการบังคับ** แยกเป็น CORE-N25 (probe ก่อน แล้วปฏิเสธ fixed ค่าส่งถ้าหักเกินจริง)
+  - ฟอร์มแก้ส่ง `application_method` โดยไม่มี `currency_code`/`target_type` → ค่าที่ใช้ตัดสินต้องรวมค่าเดิมจาก DB ทีละ field (review #1067)
+
+### Options
+1. middleware ของเราบน `POST /admin/promotions` และ `POST /admin/promotions/:id` **เขียนทับ** เป็น `true` เมื่อ fixed + สกุลรวมภาษี + migration script แก้ promotion เดิม (ยกเว้น `GB-*`)
+2. middleware **ปฏิเสธ 400** เมื่อ fixed + `false` (ฟอร์มเริ่มที่ false → error ทุกครั้งที่สร้างจนกว่าจะเปิดสวิตช์) + migration script
+3. widget เตือนที่ zone `promotion.details.before` (ไม่กัน — เตือนหลังสร้าง)
+4. คงเดิม (คู่มือ)
+
+### Decision (owner 2026-12-25)
+ทางที่ 1 + ข้อความใน admin — middleware เขียนทับเป็น `true` เมื่อค่าผล (body รวมค่าเดิมทีละ field) เป็น fixed, target ไม่ใช่ `shipping_methods`, สกุลรวมภาษี (items/order/buy-get);
+แก้ของเดิมด้วย migration script (รันครั้งเดียวต่อ DB) โดยไม่แตะ `GB-*` (ส่วนลดของกลุ่มล็อก — ADR-026); widget ที่ zone `promotion.list.before`/`promotion.details.before` บอกว่า
+"ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" (2.23.1 ไม่มี zone ในฟอร์มสร้าง/แก้); ต้นแบบ `GBT-*` อยู่ใต้กฎเดียวกันเมื่อแก้ที่หน้า promotion (มีผลกับกลุ่มใหม่ — ข้อ 3; Q-R73-2 = ก);
+API `POST /admin/group-buy/campaigns` ไม่ผ่าน route นี้และคงรับ `false`
+— **เปลี่ยนประโยค "admin ส่ง `false` หรือแก้ที่หน้า promotion ของ Medusa admin ได้" ของหมายเหตุ 2026-10-26** เป็น "admin ส่ง `false` ได้เฉพาะ API ของ group buy"
+— ส่วนลดค่าส่งแบบ fixed: ถ้า CORE-N25 ยืนยันว่าหักเกิน → middleware เดียวกันปฏิเสธ 400 ให้ใช้ percentage แทน (100% = ส่งฟรี); ของเดิมไม่แก้อัตโนมัติ (script log id ให้ ops)
+
+### Consequences
++ ส่วนลด fixed ของร้านเท่ากับตัวเลขที่ admin กรอกเสมอ (code, flash, ต้นแบบ GB)
+− สวิตช์ "Does promotion include taxes?" ของ dashboard ยังแสดงและกดปิดได้ แต่บันทึกแล้วกลับเป็น True (หน้า detail แสดงค่าจริง) — widget + คู่มือบอกไว้; ถ้าวันหน้าขายสกุลที่ไม่รวมภาษี middleware ไม่แตะสกุลนั้น
+− ส่วนลดค่าส่งแบบจำนวนเงินอาจใช้ไม่ได้ (ถ้า CORE-N25 ยืนยัน) จนกว่า Medusa จะแก้ `shipping-methods.js` — ตอน bump Medusa ให้รัน probe ของ CORE-N25 ซ้ำ
+− แตะ `src/api/middlewares.ts` (จุดที่เคย conflict) และ test control ของ CORE-64 (`false` ผ่าน route) ต้องย้ายไปสร้างด้วย workflow ตรง
+− ตอน bump Medusa: ตรวจว่า dashboard/route ยังใช้ field `is_tax_inclusive` ชื่อเดิม และ route ใหม่ที่แก้ promotion (ถ้ามี) อยู่ใต้ matcher เดิม (ต่อจาก "ผลที่ตามมา" ของ ADR-026)

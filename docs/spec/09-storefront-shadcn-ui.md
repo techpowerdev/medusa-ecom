@@ -1241,7 +1241,8 @@ Out of scope: ข้อ 10 ("no limit" ของ dashboard) และข้อ 1
 92. (#5 — SFUI-25b) `order/templates/order-details-template.tsx` แถวหัว: `flex gap-2 justify-between items-center` → `flex flex-col items-start gap-2 small:flex-row small:items-center small:justify-between`;
     `back-to-overview-button` `whitespace-nowrap` → < small หัวข้อ `order-details-heading` และลิงก์อยู่คนละบรรทัด แต่ละอันบรรทัดเดียว; ≥ small แถวเดียวเดิม
 93. (#7 — SFUI-25b) คืนสินค้า: (a) `return-request-form`: error ของ action (`return-error`/`return-contact-store`) ซ่อนเมื่อลูกค้าเปลี่ยนจำนวน/เหตุผลช่องใดหลังได้ error (ผูกกับ object `state` ที่แสดง — ส่งใหม่แล้วได้ error ใหม่จึงแสดงอีก);
-    (b) `return-request-hint`: `reasons.length === 0` → "เลือกจำนวนสินค้าที่ต้องการคืน" (ไม่มีคำ "เหตุผล"); มี reason → ข้อความเดิม (Q-R51-7 = (ก) default — owner ไม่ค้าน 2026-11-29; ไม่ seed);
+    (b) `return-request-hint`: `reasons.length === 0` → "เลือกจำนวนสินค้าที่ต้องการคืน" (ไม่มีคำ "เหตุผล"); มี reason → ข้อความเดิม (Q-R51-7 = (ก) default — owner ไม่ค้าน 2026-11-29; ไม่ seed;
+        **owner ตัดสินใหม่ใน r73 = สร้างรายการเหตุผล + บังคับเลือก → spec 01 กฎข้อ 203–204 (CORE-N23/N24)**; hint เมื่อ `reasons.length === 0` ข้างต้นคงเดิม);
     (c) `/account/orders/details/[id]`: Σ `items.detail.return_requested_quantity` > 0 → `order-return-requested` ข้อความไทย "มีคำขอคืนสินค้า N ชิ้น รอร้านตรวจสอบ" ใน `order/components/order-details` (ใต้สถานะ); 0 → ไม่แสดง;
         builder ยืนยันใน e2e ว่า `POST /store/returns` ของ Medusa ทำให้ค่านี้ > 0 — ไม่ใช่ → หยุดรายงาน planner (ห้ามเพิ่ม route)
 
@@ -1277,7 +1278,8 @@ qa บน prod build ที่ 390 + 1280: /account, drawer ค้นหา + En
 ลำดับ: SFUI-25a ∥ ทุกตัว · SFUI-25b หลัง SFUI-24a · ไฟล์ร่วม: `e2e/support/sfui-baseline.json` (ถ้าข้อความ hint อยู่ในนั้น — ตัวหลัง sync) · ไม่มี dependency ใหม่ · admin/backend ไม่กระทบ
 
 #### Open questions (ชุด B)
-- ~~**Q-R51-7**~~ **ตัดสินแล้ว (2026-11-29) = (ก) default — owner ไม่ค้าน** (ไม่ seed, กฎ 93b) — คำถามเดิม: (SFUI-25b) ช่อง "เหตุผล" ของฟอร์มคืนสินค้าไม่ขึ้นเพราะ seed ไม่มี return reason:
+- ~~**Q-R51-7**~~ **ตัดสินแล้ว (2026-11-29) = (ก) default — owner ไม่ค้าน** (ไม่ seed, กฎ 93b) · **owner ตัดสินใหม่ r73 (2026-12-25) = สร้างรายการเหตุผล + บังคับเลือก**
+  (ใกล้ (ข) แต่บังคับเลือก และสร้างด้วย migration script ไม่ใช่ seed — spec 01 กฎข้อ 203–204, CORE-N23/N24) — คำถามเดิม: (SFUI-25b) ช่อง "เหตุผล" ของฟอร์มคืนสินค้าไม่ขึ้นเพราะ seed ไม่มี return reason:
   (ก) **[แนะนำ — default]** ไม่ seed — คำแนะนำไม่พูดถึงเหตุผลเมื่อไม่มี (กฎ 93b); admin สร้างเองได้ที่ Settings → Return Reasons ของ Medusa แล้วช่องขึ้นเอง;
   (ข) seed return reason ไทย 3–4 รายการ (เช่น "สินค้าชำรุด", "ได้รับสินค้าผิด", "ไม่ตรงตามคำอธิบาย", "เปลี่ยนใจ") ด้วย `createReturnReasonsWorkflow` ของ Medusa (idempotent ตาม `value`) ~30 LOC + test ของ seed — ช่องขึ้นทุกร้าน (ไม่บังคับเลือก)
 
@@ -2376,6 +2378,48 @@ follow-up (ยังไม่มี task — ROADMAP "follow-up หลัง r71
 
 ### Open questions (r71 — spec 09)
 none
+
+## Follow-up r73 — ยืนยันก่อนลบที่อยู่ (2026-12-25 — owner อนุมัติจากผลทดสอบ)
+Status: draft · ตรวจบน develop `c6176bdb` · ต่อจากกฎ 130 · AC-576 (AC-566–575 = spec 01, 577–578 = spec 06, 579–580 = spec 04)
+Goal (owner's words — ผ่าน session หลัก): "ลบที่อยู่ไม่ถามยืนยัน"
+Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — backlog เดิม) · ยืนยันก่อนลบของ `/cart`/cart dropdown
+
+### สิ่งที่พบจากโค้ด (`c6176bdb`)
+`modules/account/components/address-card/edit-address-modal.tsx:223` ปุ่ม `address-delete-button` เรียก `removeAddress` (`:175-181`) ทันที; AlertDialog ของ shadcn **มีแล้ว** (`src/components/ui/alert-dialog.tsx`,
+ใช้ที่ `modules/line/components/line-link/index.tsx:136-166`) → ไม่ต้อง `shadcn add`
+
+### What Medusa already gives us
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ลบที่อยู่ | `deleteCustomerAddress` (ของเรา — SFUI-N10 เรียก Store API ของ Medusa) | use as-is |
+| dialog ยืนยัน | — (storefront) shadcn `AlertDialog` ที่มีแล้ว | use as-is |
+
+### Business rules (r73 — spec 09)
+131. (SFUI-N17) ลบที่อยู่ต้องยืนยันก่อน:
+     (a) `address-delete-button` เป็น `AlertDialogTrigger asChild` (ref ผ่าน Slot — กฎ 127c) เปิด `AlertDialogContent` testid `address-delete-dialog`: title "ลบที่อยู่นี้?", description มีบรรทัดที่อยู่ (`addressLines(address)[0]`)
+         และ "ลบแล้วกู้คืนไม่ได้"; ปุ่ม `address-delete-cancel` ("ยกเลิก" — `AlertDialogCancel`) และ `address-delete-confirm` ("ลบ", variant `destructive`)
+     (b) ยกเลิก/Esc/คลิกนอก → ไม่เรียก action, dialog ปิด focus กลับ `address-delete-button` (Radix)
+     (c) ยืนยัน → dialog ปิด แล้วเรียก `removeAddress` เดิม: busy/`aria-busy`/spinner อยู่ที่ `address-delete-button` ตามกฎ 118b, ล้ม → `address-delete-error` ใต้ปุ่มตามกฎ 124b,
+         เสร็จ/ล้ม → คืน focus ให้ปุ่มตามกฎ 127 — กลไกเดิมไม่เปลี่ยน; **ลำดับ** (review #1067): กดยืนยันแค่ตั้ง flag "รอลบ" แล้วเริ่ม `removeAddress` ใน `onCloseAutoFocus` ของ `AlertDialogContent`
+         (หลัง Radix คืน focus ให้ trigger) — ปุ่มจึงถือ focus ตอนเริ่ม busy (เงื่อนไขของกฎ 127b) ไม่ใช่ disabled ก่อน focus กลับ; กดยืนยันซ้ำเร็วๆ เรียก action ครั้งเดียว (flag + dialog ปิดแล้ว + ปุ่ม busy disabled)
+     (d) testid/ข้อความ "ลบ" ของ `address-delete-button`, AC-487 (b), AC-500 (3), AC ของ SFUI-N10 (กฎ 124) และ SFUI-N13 (กฎ 127) คงเดิม — test ที่กดลบเพิ่มขั้นกด `address-delete-confirm`; ไม่แก้ `src/components/ui/alert-dialog.tsx`
+
+### Acceptance criteria (r73 — spec 09)
+- AC-576 (SFUI-N17, กฎ 131) unit render ของจริง `src/sfui-n17-address-delete-confirm.test.tsx`: คลิก `address-delete-button` → `address-delete-dialog` (role `alertdialog`) และ `deleteCustomerAddress` ไม่ถูกเรียก (ล้มบน develop);
+  `address-delete-cancel` → ไม่เรียก; `address-delete-confirm` → เรียก 1 ครั้งด้วย id, ปุ่มการ์ด `aria-busy="true"` ระหว่างรอ; action คืน `{ error: "failed" }` → `address-delete-error` (กฎ 124b);
+  e2e `e2e/sfui-n17-address-delete-confirm.spec.ts` (390 + 1280, ลูกค้ามีที่อยู่ 2 รายการ): กดลบ → Esc → `address-container` ยัง 2 และ focus อยู่ที่ `address-delete-button`; กดลบ → `address-delete-confirm` → เหลือ 1;
+  คีย์บอร์ด: Tab ถึงปุ่ม → Enter → Tab ถึง `address-delete-confirm` → Enter → ลบได้; คีย์บอร์ด + `page.route` ให้ server action ลบตอบ 500 → `address-delete-error` และ
+  `document.activeElement` = `address-delete-button` หลังเสร็จ (กฎ 127 ยังทำงานหลังยืนยัน — 131c); e2e เดิมที่อ้าง `address-delete-button` (grep `e2e/` เช่น SFUI-N4/N10/N13) เพิ่มขั้นยืนยันแล้วผ่าน
+
+### Test plan / Tasks (r73 — spec 09)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| SFUI-N17 | ☐ AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | `modules/account/components/address-card/edit-address-modal.tsx`, unit ใหม่, e2e ใหม่ + e2e เดิมที่กดลบ | ~40 + ~150 test | AC-576 | PR เอกสาร r73 | ✓ (390/1280 + คีย์บอร์ด) |
+
+∥ ทุก task r73 · closure `refund_email`: ไม่อยู่ (`modules/account/*`) — ยกเว้น e2e support ที่แตะ · evidence `docs/evidence/r73/SFUI-N17/`
+
+### Open questions (r73 — spec 09)
+none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy/error/focus เดิมที่การ์ด) planner เลือกเพื่อคงกฎ 118b/124b/127 ตรงตัว; ทางแบบ LINE (dialog ค้างระหว่างลบ + error ใน dialog) ต้องเปลี่ยนกฎ 124b
 
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),

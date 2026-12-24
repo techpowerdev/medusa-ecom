@@ -1330,6 +1330,60 @@ Out of scope: refine ของกฎข้อ 46 เมื่อ `max_units_per_
 ### Open questions (GB-N9)
 none
 
+## Follow-up r73 — คำสั่งซื้อกลุ่มที่จ่ายแล้วแสดงซ้ำในหน้า orders (2026-12-25 — owner เลือก "อยู่ในรายการปกติ")
+Status: draft · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 62 · AC-579–580 (566–575 = spec 01, 576 = spec 09, 577–578 = spec 06; 520–531 = feature)
+Goal (owner's words — ผ่าน session หลัก): ออเดอร์กลุ่มที่จ่ายแล้วแสดงซ้ำ → ให้อยู่ในรายการปกติ (ส่วนซื้อกลุ่มเหลือเฉพาะที่ยังรอผล/รอจ่าย) + ป้าย "ซื้อกลุ่ม" ในการ์ดของรายการปกติ
+Out of scope: GB-8 (`GET /store/customers/me/group-buy/memberships`) ฝั่ง backend — กรองที่ storefront · หน้า order detail
+
+### สิ่งที่พบจากโค้ด (`c6176bdb`, path ใต้ `apps/`)
+- หน้า `storefront/src/app/[countryCode]/(main)/account/@dashboard/orders/page.tsx:64-73` แสดง `AccountGroupOrders` (ทุก membership จาก GB-8 รวม `paid`) แล้วต่อด้วย `OrderOverview` (order ปกติ) →
+  membership `paid` ที่แปลงเป็น order แล้ว (`is_draft_order === false` — `lib/util/group-buy-orders.ts:61-63`) ขึ้นทั้งสองส่วน
+- order ของกลุ่มมี `metadata.group_buy_group_id` + `metadata.group_buy_membership_id` ตั้งแต่สร้าง draft order (`backend/src/workflows/group-buy/join-group.ts:360-362`) และ convert ไม่สร้าง order ใหม่ →
+  `metadata` อยู่ใน default fields ของ list (`@medusajs/medusa` `api/store/orders/query-config.js:14`) → รู้ว่ามาจากกลุ่มได้จาก response เดิม **ไม่มี query เพิ่ม/N+1**
+- `showOrdersEmptyState` (`group-buy-orders.ts:73-76`, กฎข้อ 32e) ใช้ membership ทั้งหมด; ส่วนกลุ่มอยู่เฉพาะหน้า 1 (spec 01 กฎข้อ 136a, `orders/page.tsx:37-41`)
+
+### What Medusa already gives us
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| order ของกลุ่มในรายการปกติ | `GET /store/orders` (+ `metadata` default) | use as-is |
+| ป้าย | shadcn `Badge` (มีแล้ว) | use as-is |
+
+### Data model / Workflows / API routes
+none
+
+### Business rules (r73 — spec 04)
+63. (GB-N10) หน้า `/<cc>/account/orders`:
+    (a) `AccountGroupOrders` ไม่แสดง membership ที่ `groupBuyMembershipView(...).kind === "paid"` **และ** `orderDetails === true` (แปลงเป็น order ปกติแล้ว — อยู่ในรายการปกติ) ผ่าน helper pure ใน `group-buy-orders.ts`
+        (เช่น `visibleGroupMemberships`); `paid` ที่ order ยังเป็น draft (แปลงไม่สำเร็จ — ไม่อยู่ใน `/store/orders`) ยังแสดง; รอกลุ่ม/รอจ่าย/หมดเวลา/กำลังยืนยัน/ยกเลิก แสดงตามเดิม (ตาม Q-R73-3)
+    (b) กรองแล้วไม่เหลือ → ไม่ render ส่วน `group-orders` (แบบ `memberships.length === 0` เดิม); `group-orders-truncated` ใช้เงื่อนไขเดิม (`count > memberships.length` ของ GB-8 ก่อนกรอง) แต่ข้อความไม่อ้างจำนวนที่แสดง:
+        "แสดงเฉพาะ {GROUP_BUY_MEMBERSHIPS_LIMIT} รายการล่าสุดของการซื้อกลุ่ม"
+    (c) `showOrdersEmptyState` คงใช้ membership **ก่อนกรอง** (กฎข้อ 32e — membership `paid` มี order ปกติอยู่แล้วจึงไม่ทำให้ empty state ผิด) — ไม่แก้; ส่วนกลุ่มยังอยู่เฉพาะหน้า 1 (spec 01 กฎข้อ 136a)
+    (d) `order-card` ของ order ที่ `metadata.group_buy_membership_id` เป็น string ไม่ว่าง → `Badge` testid `order-card-group-buy` ข้อความ "ซื้อกลุ่ม" (variant `outline`) ข้างเลข order — ทุกหน้าของรายการ;
+        ไม่มีค่า/ไม่ใช่ string → ไม่แสดง; badge สถานะของ CORE-N20 (`order-card-status`) ยังแสดง
+
+### Acceptance criteria (r73 — spec 04)
+- AC-579 (GB-N10, กฎ 63 a–c) unit `lib/util/group-buy-orders.test.ts` (ต่อ): `visibleGroupMemberships` ตัด `paid` + order ไม่ใช่ draft, คง `paid` + draft, คง joined/awaiting_payment/cancelled;
+  `showOrdersEmptyState` test เดิมผ่านโดยไม่แก้; render `AccountGroupOrders` ที่มีแต่ `paid` แปลงแล้ว → ไม่มี `group-orders` (ล้มบน develop)
+- AC-580 (GB-N10, กฎ 63 a, d) e2e `e2e/gb-n10-paid-group-order-once.spec.ts` (helper group buy เดิม — กลุ่มสำเร็จ + จ่ายด้วย provider ทดสอบแบบ e2e เดิมของ GB-22/GB-34): `/th/account/orders` →
+  `group-order-card` ของ order นั้น count 0 และ `order-card` ที่ `order-display-id` ตรงกัน count 1 มี `order-card-group-buy` = "ซื้อกลุ่ม" (ล้มบน develop — 2 ที่/ไม่มีป้าย); order ปกติไม่มี `order-card-group-buy`;
+  สมาชิกอีกคนที่ยังรอจ่ายเห็น `group-order-card` ตามเดิม; e2e เดิมที่**จะล้มแน่นอน**: `e2e/group-buy-account-orders.spec.ts:190-213` (คาดแถว `paid` + `group-order-details-link` ใน `group-orders`)
+  → ย้ายไปตรวจ `order-card` + `order-card-group-buy`; e2e อื่นที่อ้าง `group-order-card`/`group-order-details-link` (grep — เช่น selector ใน `e2e/sfui-19-button-size.spec.ts:78`) ปรับ/ผ่าน
+- หมายเหตุ GB-N10: หลังกฎ 63a ลิงก์ `group-order-details-link` (แสดงเฉพาะ `paid` + `orderDetails`) ไม่มีทาง render → ลบ branch นั้นออกจาก `account-group-orders/index.tsx` พร้อม testid ใน
+  `e2e/support/sfui-baseline.json:222` และ selector ของ `sfui-19-button-size.spec.ts:78` (ไม่ทิ้ง dead code); `sfui-baseline.json` เป็นไฟล์ร่วมกับ CORE-N21/PAY-N11 → ตัวหลัง sync
+
+### Test plan / Tasks (r73 — spec 04)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| GB-N10 | ☐ ซ่อน membership ที่จ่ายและแปลงแล้วจากส่วนซื้อกลุ่ม + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎข้อ 63) | `lib/util/group-buy-orders.ts`, `modules/group-buy/components/account-group-orders/index.tsx`, `modules/account/components/order-card/index.tsx`, `e2e/group-buy-account-orders.spec.ts`, `e2e/sfui-19-button-size.spec.ts`, `e2e/support/sfui-baseline.json`, unit + e2e ใหม่ | ~40 + ~150 test | AC-579–580 | PR เอกสาร r73, **CORE-N20** (`order-card/index.tsx` ร่วม) | ✓ (390/1280) |
+
+closure `refund_email`: `src/lib/*` → CI รัน pay-19 · × feature: ไม่แตะ · evidence `docs/evidence/r73/GB-N10/`
+
+### Open questions (r73 — spec 04)
+- **Q-R73-3** (GB-N10) owner บอก "ให้เหลือเฉพาะที่ยังรอผลหรือรอจ่าย" — แถวที่**ยกเลิก**/หมดเวลา (ไม่มี order ในรายการปกติ เพราะ draft order ไม่ถูกแปลง) จะแสดงไหม:
+  (ก) **[แนะนำ]** แสดงตามเดิม — เป็นที่เดียวที่ลูกค้าเห็นว่ากลุ่มยกเลิก/หมดเวลาและข้อความคืนเงิน (`group-order-refund-notice`) ; ซ่อนเฉพาะ `paid` ที่แปลงแล้ว (ซ้ำจริง) ·
+  (ข) ซ่อนด้วย — ส่วนกลุ่มเหลือเฉพาะรอกลุ่ม/รอจ่าย/กำลังยืนยัน; ลูกค้าดูผลยกเลิกได้จากอีเมลเท่านั้น
+  **owner ตอบ 2026-12-25 = (ก)** แสดงตามเดิม
+
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
   และต้นแบบ `GBT-*` ยังแก้ได้ (มีผลเฉพาะกลุ่มใหม่ — Q5): (ก) **[Recommended]** ตามนี้ — middleware กัน admin route (ADR-026 ทางเลือก 1) ~70 LOC;
