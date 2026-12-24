@@ -2585,7 +2585,7 @@ none
 122. (CORE-64 — owner ตัดสิน (1) = ก 2026-11-17, qa #384 O-1) promotion แบบ **fixed** (`application_method.type: "fixed"` ทั้ง `target_type` `items` และ `order`) ของร้านตั้ง `is_tax_inclusive: true` **เสมอ** เพราะราคา THB ของร้านรวม VAT (seed) —
      ส่วนลดที่ลูกค้าเห็น (`discount_total`) จึงเท่าจำนวนที่ admin ตั้งพอดี; percentage/buy-get/ส่วนลดค่าส่งไม่ต้องตั้ง:
      (a) admin ตั้งผ่านสวิตช์ "Does promotion include taxes?" ของ dashboard (ค่าเริ่มต้นปิด — ต้องเปิดเองทุกครั้ง) และตรวจที่หน้า detail ว่า "Tax Inclusive" = True — ไม่มีโค้ด admin ใหม่;
-         **r73: เสนอแทนด้วยกฎข้อ 198 (CORE-N18 — backend บังคับ true; รอ owner ตอบ Q-R73-1) — เมื่อ owner ตอบ ก ข้อ (a)(c) นี้และ Q-C11 = ก ถูกแทน**;
+         **r73: แทนด้วยกฎข้อ 198 + 206 (CORE-N18/N26 — backend บังคับ true + ข้อความใน admin; owner Q-R73-1 = ก 2026-12-25) — ข้อ (a)(c) นี้และ Q-C11 = ก ถูกแทนแล้ว**;
      (b) คู่มือ `docs/guides/admin-promotions.md` (ภาษาไทย, ชื่อปุ่ม/ป้ายของ dashboard คงอังกฤษตามจริง): ขั้นสร้าง promotion แบบ fixed (template "Amount off products"/"Amount off order") เปิดสวิตช์นี้, ตรวจ "Tax Inclusive" = True ก่อนเปลี่ยนสถานะเป็น active,
          promotion ที่สร้างแล้วแต่ลืมเปิด → แก้ด้วยฟอร์มแก้ (Edit details) ได้, percentage ไม่ต้องตั้ง (สวิตช์ไม่แสดง), ใช้กับ promotion ของ flash sale (ADR-003) ด้วย; group buy ตั้งให้อัตโนมัติ (spec 04 กฎข้อ 12);
          ตัวอย่างตัวเลข: สินค้า ฿1,070 รวม VAT + fixed ฿100 — เปิด → ลด ฿100, ปิด → ลด ~฿107;
@@ -4398,8 +4398,8 @@ follow-up (ยังไม่มี task — ROADMAP "follow-up หลัง r71
 none
 
 ## Follow-up r73 — ผลทดสอบของ owner: ส่วนลด VAT, checkout ไม่มี JWT, สถานะ order, ลิงก์ /buy, เพดานจำนวน, เหตุผลการคืน (2026-12-25)
-Status: draft (owner อนุมัติเรื่องจากผลทดสอบ 2026-12-25 ผ่าน session หลัก; CORE-N18 รอ Q-R73-1/2) · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 197 · AC-566–575
-(AC-576 = spec 09, AC-577–578 = spec 06, AC-579–580 = spec 04; AC-515–519, 532–539 สงวน; 520–531 = feature — session หลักยืนยันกับ `feature/xendit-payout` ว่า 566–580 ว่างก่อน merge)
+Status: accepted (owner อนุมัติเรื่องจากผลทดสอบ 2026-12-25; Q-R73-1 = ก, Q-R73-2 = ก, Q-R73-3 = ก — owner 2026-12-25; แก้ตาม review #1067) · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 197 · AC-566–575, AC-581–583
+(AC-576 = spec 09, AC-577–578 = spec 06, AC-579–580 = spec 04; AC-515–519, 532–539 สงวน; 520–531 = feature — review #1067 ยืนยัน 566–580 ว่างทั้ง develop และ feature; 581–583 ว่างบน develop — session หลักยืนยันกับ feature)
 Goal (owner's words — ผ่าน session หลัก): "ส่วนลดแบบบาทหักเกิน 7%" · "เข้าหน้า checkout ตอนไม่มี JWT เจอ 404" · "คำสั่งซื้อที่ยกเลิกยังขึ้นยังไม่จัดเตรียม" · "หน้ารายการคำสั่งซื้อไม่แสดงสถานะ" ·
 "ลิงก์ /buy ที่ผิดตอบ text/plain และมี variant id" · "เพดานจำนวนตามสต็อก — จำกัดตามสต็อก" · "เหตุผลการคืนสินค้า — สร้างรายการเหตุผล + บังคับเลือก"
 Out of scope: login แล้วแต่ไม่มี cart เปิด `/checkout` (คง 404 เดิม — backlog) · เพดานจำนวนหักจำนวนที่อยู่ในตะกร้าแล้วบน PDP (ใช้ `inventory_quantity` ตรงตามที่ owner ระบุ) · ช่องจำนวนต่อแถวของซื้อกลุ่ม (กฎ 90 spec 09 เดิม) ·
@@ -4408,7 +4408,11 @@ Out of scope: login แล้วแต่ไม่มี cart เปิด `/che
 ### สิ่งที่พบจากโค้ด (`c6176bdb`, path ใต้ `apps/`)
 - (1) `@medusajs/dashboard` 2.23.1 `promotion-create-*.mjs:300` ตั้ง default `is_tax_inclusive: false` และ `:380` **ส่ง key นี้ใน body เสมอ** (ฟอร์มแก้ `promotion-edit-details-*.mjs:103` ก็ส่งเสมอ และ `:127` ตั้ง false เมื่อไม่ใช่ fixed+standard)
   → middleware แบบ "ใส่เมื่อไม่มีค่า" ไม่ช่วย; region/สกุล THB รวมภาษี (`backend/src/scripts/seed.ts:149,170`); Medusa คิด fixed ที่ `is_tax_inclusive=false` เป็นยอดก่อนภาษี (`@medusajs/promotion` `compute-actions/line-items.js:43-90`)
-  → ฿100 ลดจริง ≈ ฿107; percentage ไม่กระทบ (`core-64-promotion-tax-inclusive.spec.ts:163-173`); เดิม owner ตัดสิน Q-C11 = ก (คู่มือเท่านั้น — กฎข้อ 122) → **r73 owner เปลี่ยนเป็นกันในระบบ (รอ Q-R73-1)**
+  → ฿100 ลดจริง ≈ ฿107; percentage ไม่กระทบ (`core-64-promotion-tax-inclusive.spec.ts:163-173`); เดิม owner ตัดสิน Q-C11 = ก (คู่มือเท่านั้น — กฎข้อ 122) → **r73 owner เปลี่ยนเป็นกันในระบบ (Q-R73-1 = ก)**
+  — ฟอร์มแก้ (`promotion-edit-details-*.mjs:98-112`) ส่ง `application_method` ทุกครั้ง (`value`/`type`/`allocation`/`max_quantity`) **โดยไม่มี `currency_code`/`target_type`** (review #1067);
+  buy-get: `compute-actions/buy-get.js` ของ 2.23.1 อ่าน `is_tax_inclusive` แต่ dashboard ซ่อนสวิตช์และฟอร์มแก้ตั้ง false (`:127`);
+  ส่วนลดค่าส่ง: `compute-actions/shipping-methods.js` **ไม่อ่าน** `is_tax_inclusive` (ฐาน `method.subtotal` ก่อนภาษี — `:40-85`) → fixed ค่าส่งน่าจะหักเกินแม้ตั้ง true (ยังไม่ยืนยัน — CORE-N25);
+  zone ของ admin 2.23.1 สำหรับ promotion (`@medusajs/admin-shared`): `promotion.list.before/after`, `promotion.details.before/after`, `promotion.details.side.before/after` — **ไม่มี zone ในฟอร์มสร้าง/แก้**
 - (2) `storefront/src/app/[countryCode]/(checkout)/checkout/page.tsx:43-46`: ไม่มี cart → `redirectIfStaleSession` (ทำงานเฉพาะมี JWT — `lib/data/session.ts:39-41`) แล้ว `notFound()` → ไม่มี JWT = 404
 - (4)(5) `modules/order/components/order-details/index.tsx:66` แสดง `fulfillment_status` อย่างเดียว ไม่อ่าน `order.status`; `modules/account/components/order-card/index.tsx` ไม่มีสถานะ;
   `listOrders` (`lib/data/orders.ts:53`) ได้ `status`, `metadata` จาก default ของ Medusa (`api/store/orders/query-config.js:6-17`) แต่ `fulfillment_status`/`payment_status` ต้องขอ `+` (allowed extra `:70-71`)
@@ -4426,6 +4430,8 @@ Out of scope: login แล้วแต่ไม่มี cart เปิด `/che
 |---|---|---|
 | ส่วนลดรวมภาษี | `Promotion.is_tax_inclusive` + การคำนวณใน Promotion module | extend: middleware ของเราบน `POST /admin/promotions(/:id)` บังคับค่า (ADR-011 ภาคผนวก r73) + migration script แก้ของเดิม |
 | promotion เดิมที่ตั้งผิด | migration scripts (`src/migration-scripts`) + `updatePromotionsWorkflow` | use as-is (script ใหม่) |
+| ข้อความในหน้า promotion | admin widget zone `promotion.list.before`/`promotion.details.before` + `Alert` ของ `@medusajs/ui` + i18n ของ admin | use as-is (widget ใหม่ — ฟอร์มสร้าง/แก้ไม่มี zone) |
+| ส่วนลดค่าส่ง fixed | Promotion module คิดจาก `method.subtotal` ไม่อ่าน `is_tax_inclusive` (2.23.1) | extend: ปฏิเสธที่ middleware เดียวกันถ้า probe ยืนยัน (กฎ 205) — ไม่แก้การคำนวณของ Medusa |
 | login แล้วกลับหน้าเดิม | ของเรา: `loginPathForReturn`/`safeReturnTo` (CORE-103) | use as-is |
 | สถานะ order | `order.status` (`canceled`) + `fulfillment_status`/`payment_status` ของ Store API | use as-is (ขอ field) |
 | badge | shadcn `Badge` (`src/components/ui/badge.tsx` มีแล้ว) | use as-is |
@@ -4434,19 +4440,24 @@ Out of scope: login แล้วแต่ไม่มี cart เปิด `/che
 | เหตุผลการคืน | Return reason ของ Order module + `createReturnReasonsWorkflow` + `GET /store/return-reasons` + Settings → Return Reasons ของ admin | use as-is (seed ผ่าน migration script) |
 
 ### Data model / Workflows / API routes
-none ใหม่ — CORE-N18 เพิ่ม middleware ใน `src/api/admin/promotions/` (ไม่ใช่ route ใหม่) + migration script 1 ตัว; CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa)
+none ใหม่ — CORE-N18 เพิ่ม middleware ใน `src/api/admin/promotions/` (ไม่ใช่ route ใหม่) + migration script 1 ตัว; CORE-N25 ต่อ middleware เดียวกัน + script รายงาน 1 ตัว (ถ้า probe ยืนยัน);
+CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); CORE-N26 admin widget 1 ตัว
 
 ### Business rules (r73 — spec 01)
-198. (CORE-N18 — **แทนกฎข้อ 122 (a)(c) และ Q-C11 = ก** เมื่อ owner ตอบ Q-R73-1 = ก; ADR-011 ภาคผนวก r73) promotion แบบ `application_method.type = "fixed"` ที่สร้าง/แก้ผ่าน `POST /admin/promotions` และ
-     `POST /admin/promotions/:id` ของ Medusa และ `currency_code` ของ application method มี price preference `currency_code` = `is_tax_inclusive: true` (THB ของร้าน) → backend บันทึก `is_tax_inclusive: true` **เสมอ**
-     ไม่ว่า body ส่ง `false`/ไม่ส่ง:
-     (a) แก้ค่าใน body ก่อน handler ของ Medusa (ค่าที่ handler อ่านจริง — `validatedBody` ถ้า middleware รันหลัง validator; builder ยืนยันด้วย integration ที่อ่านค่าจาก DB) ไม่เพิ่ม route; update ที่ body ไม่มี `application_method`
-         ใช้ type/currency ของ promotion เดิม (query.graph ครั้งเดียวต่อ request — ใช้ตัว cache `once` เดิมของ `group-buy-lock.ts`); percentage/buyget/ส่วนลดค่าส่งไม่แตะ; สกุลที่ไม่รวมภาษีไม่แตะ;
+198. (CORE-N18 — **แทนกฎข้อ 122 (a)(c) และ Q-C11 = ก** — owner Q-R73-1 = ก, Q-R73-2 = ก 2026-12-25; ADR-011 ภาคผนวก r73 accepted) promotion ที่สร้าง/แก้ผ่าน `POST /admin/promotions` และ
+     `POST /admin/promotions/:id` ของ Medusa ที่ **ค่าผล** ของ `application_method.type` = `"fixed"`, `target_type` ≠ `"shipping_methods"` (ครอบ items/order และ buy-get ที่ target เป็น items) และ `currency_code`
+     มี price preference `currency_code` = `is_tax_inclusive: true` (THB ของร้าน) → backend บันทึก `is_tax_inclusive: true` **เสมอ** ไม่ว่า body ส่ง `false`/ไม่ส่ง (รวมต้นแบบ `GBT-*` ที่แก้ที่หน้า promotion — Q-R73-2 = ก):
+     (a) แก้ค่าที่ handler ของ Medusa อ่านจริง (`req.validatedBody` — route ของ promotion ใช้ค่านี้ ตรวจแล้วใน review #1067; builder ยืนยันด้วย integration ที่อ่านค่าจาก DB) ไม่เพิ่ม route;
+         **ค่าผล = field ต่อ field**: `type`/`target_type`/`currency_code` ที่ body ไม่ส่ง (รวมกรณี body มี `application_method` แต่ไม่มี key นั้น — รูปของฟอร์มแก้ `promotion-edit-details-*.mjs:104-112`) ใช้ค่าของ promotion เดิม
+         (query.graph ครั้งเดียวต่อ request — ใช้ตัว cache `once` เดิมของ `group-buy-lock.ts`); create ไม่มี currency → ไม่แตะ; percentage ไม่แตะ (ผลสุทธิเท่ากันทั้งสองค่า — ยืนยันด้วย AC-566 (4));
+         ส่วนลดค่าส่ง (`shipping_methods`) ไม่อยู่ในกฎนี้ (→ กฎ 205); สกุลที่ไม่รวมภาษีไม่แตะ;
      (b) ลำดับ middleware: guard GB เดิมของ `adminPromotionLockMiddlewares` (GB-* locked, campaign, status) ทำก่อน — ข้อความ error เดิมไม่เปลี่ยน; conflict ที่ `src/api/middlewares.ts` เก็บทั้งสองฝั่ง (CLAUDE.md);
-     (c) migration script ใหม่ `src/migration-scripts/promotion-fixed-tax-inclusive.ts`: promotion fixed ของสกุลรวมภาษีที่ `is_tax_inclusive = false` → `true` ด้วย `updatePromotionsWorkflow` **ยกเว้น** promotion ที่มี link
+     (c) migration script ใหม่ `src/migration-scripts/promotion-fixed-tax-inclusive.ts`: promotion ที่เข้าเงื่อนไขข้างต้นและ `is_tax_inclusive = false` → `true` ด้วย `updatePromotionsWorkflow` **ยกเว้น** promotion ที่มี link
          `group_buy_group` (`GB-*` — ส่วนลดของกลุ่มล็อก กฎข้อ 48 spec 04); ต้นแบบ `GBT-*` แก้ได้ (มีผลกับกลุ่มใหม่เท่านั้น — ADR-011 ข้อ 3); log จำนวนที่แก้ (ไม่ log code); idempotent (รันซ้ำไม่แก้อะไร)
-     (d) ข้อความ admin: ไม่มี (dashboard แสดง "Tax Inclusive" = True ที่หน้า detail หลังบันทึก); คู่มือ `docs/guides/admin-promotions.md` เปลี่ยนเป็น "ระบบตั้งให้อัตโนมัติ — สวิตช์ที่ปิดจะถูกเปิดเมื่อบันทึก"
-     (e) workflow ภายในของเรา (`createGroupBuyCampaignWorkflow`, `createGroupWorkflow`, script) ไม่ผ่าน route นี้ — ตาม Q-R73-2
+     (d) ข้อความใน admin: widget ของกฎ 206 (CORE-N26); คู่มือ `docs/guides/admin-promotions.md` เปลี่ยนเป็น "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT — ระบบตั้ง Tax inclusive ให้อัตโนมัติ สวิตช์ที่ปิดจะถูกเปิดเมื่อบันทึก"
+     (e) workflow ภายในของเรา (`createGroupBuyCampaignWorkflow`, `createGroupWorkflow`, script) ไม่ผ่าน route นี้; API `POST /admin/group-buy/campaigns` คงรับ `false` (Q-R73-2 = ก, ADR-011 หมายเหตุ 2026-10-26)
+     (f) e2e/integration ที่สร้าง fixed ผ่าน `POST /admin/promotions` โดยไม่ส่ง/ส่ง `false` (เช่น `e2e/pay-27-promptpay-amount-changed.spec.ts:60`) ได้ส่วนลดเปลี่ยน → builder grep `type: "fixed"` ใน `e2e/` และ `integration-tests/`
+         แล้วรันไฟล์ที่เจอ; ค่าที่คาดที่ผูกกับการคลาด 7% แก้ให้เป็นยอดตรง (หรือย้าย test ที่ตั้งใจทดสอบ `false` ไปสร้างด้วย workflow ตรง)
 199. (CORE-N19 — ต่อกฎข้อ 164f) เปิด `/<cc>/checkout` (+ query) **ไม่มี cookie `_medusa_jwt`** → 307/303 ไป `loginPathForReturn(cc, <path+query ปัจจุบันที่ผ่าน `safeReturnTo`>)` (เช่น `/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment`)
      ไม่ใช่ 404; ตรวจก่อนอ่าน cart (ไม่ยิง backend); มี JWT → ทางเดิมทั้งหมด (PAY-12/18/32, กฎข้อ 164f, 110a) ไม่เปลี่ยน; login สำเร็จกลับ `/<cc>/checkout…` ตามกฎข้อ 165 (CORE-29 กู้ตะกร้า)
 200. (CORE-N20) สถานะ order ที่ลูกค้าเห็น — helper pure ตัวเดียว `orderStatusLabel(order)` ใน `lib/util/` (ย้าย `STATUS_LABELS` ของ `order-details/index.tsx` มาที่นี่):
@@ -4459,11 +4470,14 @@ none ใหม่ — CORE-N18 เพิ่ม middleware ใน `src/api/admin/
          (เช่น "ลิงก์สั่งซื้อนี้ไม่ถูกต้อง", "ร้านยังไม่จัดส่งไปยังประเทศที่ระบุ", "ไม่พบสินค้าในลิงก์นี้ หรือสินค้าเลิกขายแล้ว", "มีสินค้าบางรายการในลิงก์นี้ที่ซื้อไม่ได้ในขณะนี้") — ไม่มีอักษรละติน ≥ 2 ตัวติดกัน
      (b) route ตอบ 303 ไป `/<cc>/cart?error=<code>` (ไม่มี cc ที่ใช้ได้ → `/cart?error=<code>` ให้ middleware เลือกประเทศ) header `Cache-Control: no-store` + `Referrer-Policy: no-referrer` เดิม; หน้า `/cart` แสดง `cart-error-notice` (ไม่สร้างหน้าใหม่)
      (c) ฟอร์ม login ที่กลับจาก `/buy` (customer.ts) แสดงข้อความไทยของ code เดียวกัน; ทาง login/checkout ที่สำเร็จไม่เปลี่ยน
+     (d) ข้อความเดิม 4 ข้อความอยู่ใน `e2e/support/sfui-baseline.json` ฟิลด์ `thai` (`:743`, `:820`, `:834`, `:1087` — review #1067) → แทนด้วยข้อความใหม่ของ (a) ให้ `sfui-baseline.unit.spec.ts` (AC-5) ผ่าน;
+         ไฟล์นี้ PAY-N11 แก้ด้วย (ข้อความ `promptpay-awaiting-order`) → ตัวที่ merge ทีหลัง sync แล้วเก็บทั้งสองฝั่ง
 202. (CORE-N22 — owner r73 "จำกัดตามสต็อก"; **แก้กฎข้อ 102b และ 106d**) เพดานตัวเลือกจำนวน:
      (a) helper pure `stockCap(variant)` ใน `lib/util/inventory.ts`: `manage_inventory` เปิดและ `allow_backorder` ปิด → `max(0, inventory_quantity ?? 0)`; นอกนั้น → `null` (ไม่จำกัด)
      (b) PDP: ตัวเลือก = 1..`min(10, cap)` (cap null → 1..10 เดิม); เปลี่ยน variant แล้วค่าที่เลือกเกินเพดาน → ปรับเป็นเพดาน; cap = 0 → ปุ่มสินค้าหมดเดิม (`isVariantInStock`) ไม่เปลี่ยน;
-         no-JS `/cart/add` clamp เดิม (backend ตรวจ)
-     (c) `/cart`: อ่าน `GET /store/product-variants?id[]=<variant ของทุก line>&fields=id,manage_inventory,allow_backorder,+inventory_quantity` **ครั้งเดียวต่อหน้า** (ไม่ cache — สต็อกเปลี่ยนบ่อย); `cartQuantityOptions(quantity, cap)`
+         no-JS `/cart/add` clamp เดิม (backend ตรวจ); `inventory_quantity` ของ PDP มาจาก `listProducts` ที่ `cache: "force-cache"` จึงอาจล้าสมัยได้เท่ากับ `isVariantInStock` ปัจจุบัน — ยอมรับ (backend ตรวจซ้ำ)
+     (c) `/cart`: อ่าน `GET /store/product-variants?id[]=<variant ของทุก line>&fields=id,manage_inventory,allow_backorder,+inventory_quantity&limit=<จำนวน id>` (ค่าเริ่มต้น limit 50 —
+         แบบ `findMissingVariantIds` `server-cart.ts:53`) **ครั้งเดียวต่อหน้า** (ไม่ cache — สต็อกเปลี่ยนบ่อย); `cartQuantityOptions(quantity, cap)`
          = 1..`min(10, cap)` ∪ {`quantity`} (เรียง ไม่ซ้ำ — จำนวนจริงของ line แสดงเสมอ) ; cap null → เดิม (1..10 ∪ quantity>10)
      (d) line ที่ `quantity > cap` และ cap ≥ 1 → ข้อความใต้ line testid `cart-item-stock-notice` "สินค้าเหลือ {cap} ชิ้น กรุณาลดจำนวน"; cap = 0 → "สินค้าหมดแล้ว กรุณาลบออกจากตะกร้า" และ `product-select-button` disabled
          (ปุ่มลบยังใช้ได้); ด่านตรวจสต็อกก่อนตัดเงิน (ADR-047) และข้อความ `INSUFFICIENT_INVENTORY_MESSAGE` ของกฎข้อ 106 คงเดิม
@@ -4476,15 +4490,37 @@ none ใหม่ — CORE-N18 เพิ่ม middleware ใน `src/api/admin/
      (a) `returnRequestSchema` เป็น factory `returnRequestSchema({ reasonIds })` ใน `lib/forms/return-request.ts` — ตัวเดียวทั้ง client (`useActionForm`) และ `requestReturn`; `reasonIds` ไม่ว่าง → ทุก `quantity:<id>` > 0
          ต้องมี `reason:<id>` ที่อยู่ใน `reasonIds` — ไม่ผ่าน → error ของช่องนั้น (`reason:<id>`, ข้อความ "กรุณาเลือกเหตุผลการคืน") แสดงใต้ `return-item-reason` testid `return-item-reason-error` + `aria-invalid`
          (กฎ 96–98 ของ spec 09 — focus ช่องแรกที่ผิดตามกฎ 111); แถวที่จำนวน 0 ไม่บังคับ
-     (b) server: `requestReturn` อ่าน `listReturnReasons()` (no-store เดิม) แล้วใช้ schema เดียวกัน; reason id ที่ไม่อยู่ในรายการ → error เดียวกัน (ไม่ส่งไป Medusa)
+     (b) server: `requestReturn` อ่าน `listReturnReasons()` (no-store เดิม) แล้วใช้ schema เดียวกัน; reason id ที่ไม่อยู่ในรายการ → error เดียวกัน (ไม่ส่งไป Medusa);
+         `ReturnRequestState` ตอนนี้คืนแค่ `error` string (`returns.ts:68-74`, `fieldErrors` ยังไม่ตั้ง) → ต้องคืน `fieldErrors` ของ `reason:<id>` ตามรูปของ `useActionForm` (กฎ 98 spec 09) ให้ client แสดงใต้ช่อง
      (c) ร้านลบ reason จนหมด (`[]`) หรืออ่านไม่ได้ (`listReturnReasons` คืน `[]`) → พฤติกรรมเดิม: ซ่อนช่อง ไม่บังคับ, hint "เลือกจำนวนสินค้าที่ต้องการคืน" (กฎ 93b spec 09)
      (d) error ระดับฟอร์มเดิม (ไม่เลือกสักชิ้น — `RETURN_NO_ITEM_MESSAGE`) คงเดิม
+205. (CORE-N25 — owner อนุมัติ r73; test-first) ส่วนลดค่าส่งแบบ fixed (`target_type = "shipping_methods"`, `type = "fixed"`) ในสกุลรวมภาษี:
+     (a) เริ่มด้วย integration ยืนยันพฤติกรรมจริงของ 2.23.1 (AC-581 (1)) — ค่าส่ง Standard ฿10 รวม VAT ของ seed + fixed ฿5 ที่ `is_tax_inclusive` ทั้ง `true`/`false` → วัด `shipping_discount_total`
+         (หรือผลต่าง `shipping_total`) เทียบ 5 (±0.01) — issue medusajs/medusa#16996, #14819
+     (b) **หักเกินจริง** (ทั้งสองค่าไม่เท่า 5): middleware ตัวเดียวกับกฎ 198 ปฏิเสธ `POST /admin/promotions` และ `POST /admin/promotions/:id` ที่ค่าผล (field ต่อ field แบบ 198a) เป็น fixed + `shipping_methods`
+         + สกุลรวมภาษี ด้วย 400 `NOT_ALLOWED` ข้อความคงที่ `FIXED_SHIPPING_DISCOUNT_MESSAGE` แบบสองภาษา (dashboard แสดงข้อความดิบใน toast; admin e2e ล็อก `lng=en` — ข้อความ error เดิมของ middleware เป็นอังกฤษ):
+         "ส่วนลดค่าส่งแบบจำนวนเงินคิดภาษีเกิน กรุณาใช้แบบเปอร์เซ็นต์ (100% = ส่งฟรี) / Fixed-amount shipping discounts over-deduct VAT; use a percentage instead (100% = free shipping)";
+         percentage ของค่าส่งผ่านตามเดิม; คู่มือ `docs/guides/admin-promotions.md` เพิ่มหัวข้อนี้
+     (c) promotion ค่าส่งแบบ fixed ที่มีอยู่แล้ว: migration script `src/migration-scripts/promotion-fixed-shipping-report.ts` **ไม่แก้อัตโนมัติ** (เปลี่ยน fixed → percentage เปลี่ยนความหมายของส่วนลด) — `logger.warn` จำนวนและ `id`
+         ของ promotion ที่เข้าเงื่อนไข (ไม่ log code) ให้ ops ตัดสิน; ไม่มี → ไม่ log
+     (d) **ไม่หักเกิน** (ค่าใดค่าหนึ่งเท่า 5): ไม่แก้โค้ด — ถ้า `true` ให้ยอดตรง ให้ขยายกฎ 198 ครอบ `shipping_methods` ด้วย (หยุดถาม planner ก่อน) มิฉะนั้นปิด ✕ พร้อม evidence `docs/evidence/r73/CORE-N25-tests.txt`
+206. (CORE-N26 — owner Q-R73-1 = ก "ข้อความใน UI ว่ายอดส่วนลดเป็นยอดรวม VAT") widget admin `src/admin/widgets/promotion-tax-inclusive-note.tsx` zone `promotion.list.before` และ `promotion.details.before`
+     (zone ที่ 2.23.1 มี — ไม่มี zone ในฟอร์มสร้าง/แก้):
+     (a) `Alert` ของ `@medusajs/ui` (variant `info`) testid `promotion-tax-inclusive-note` ข้อความผ่าน i18n ของ admin (ADR-031 — `en` = "Fixed-amount discounts are VAT-inclusive. Tax inclusive is set automatically when you save.",
+         `th` = "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT ระบบตั้ง Tax inclusive ให้อัตโนมัติเมื่อบันทึก")
+     (b) หน้า list แสดงเสมอ; หน้า detail แสดงเมื่อ promotion เป็น fixed และ target ไม่ใช่ `shipping_methods` (อ่านจาก `data` ของ widget — ไม่มี request เพิ่ม); เมื่อกฎ 205 (b) ใช้ → หน้า detail ของ fixed ค่าส่ง
+         แสดงข้อความของกฎ 205 แทน (key i18n แยก)
+     (c) ไม่มีปุ่ม/ฟอร์ม (ไม่ต้องกันกดซ้ำ); ใช้ของ Medusa ตามลำดับ CLAUDE.md ข้อ 1 (ไม่มี component ของ dashboard ที่ตรงกว่า `Alert`)
 
 ### Acceptance criteria (r73 — spec 01)
 - AC-566 (CORE-N18, กฎ 198 a/b) integration `integration-tests/http/core-n18-promotion-fixed-tax-inclusive.spec.ts` (fixture ของ `core-64-promotion-tax-inclusive.spec.ts` — สินค้า ฿1,070, seed): (1) `POST /admin/promotions` fixed items/each ฿100
-  ส่ง `is_tax_inclusive: false` → `GET` ได้ `true` และ cart ได้ `discount_total` = 100 (±0.01); (2) ไม่ส่ง key → เหมือน (1); (3) fixed order/across → เหมือน (1); (4) percentage ส่ง `false` → คง `false`, discount 107;
-  (5) promotion fixed เดิม (สร้างด้วย workflow ให้เป็น `false`) → `POST /admin/promotions/:id` ส่ง `{ is_tax_inclusive: false, code }` → `true`; (6) `GB-*` ที่ผูกกลุ่ม → ได้ error locked เดิม (กฎ 48 spec 04);
-  test control เดิม AC-163 (`false` → คลาด) **เปลี่ยน**เป็นสร้างด้วย workflow ตรง (ไม่ผ่าน route) — ค่าที่คาดเดิม; ล้มบน develop: (1)(2)(3)(5)
+  ส่ง `is_tax_inclusive: false` → `GET` ได้ `true` และ cart ได้ `discount_total` = 100 (±0.01); (2) ไม่ส่ง key → เหมือน (1); (3) fixed order/across → เหมือน (1);
+  (4) percentage 10% items ส่ง `false` → คง `false` และ discount 107; ส่ง `true` → discount 107 เท่ากัน (ยืนยันว่าผลสุทธิไม่ขึ้นกับค่า);
+  (5) promotion fixed เดิม (สร้างด้วย workflow ให้เป็น `false`) → `POST /admin/promotions/:id` ส่ง `{ is_tax_inclusive: false, code }` → `true`;
+  (5b) body รูปเดียวกับฟอร์มแก้ของ dashboard: `{ code, status, is_automatic: false, is_tax_inclusive: false, application_method: { value: 100, type: "fixed", allocation: "each", max_quantity: 1 } }` (ไม่มี `currency_code`/`target_type`)
+  → `true` และ discount 100; (5c) buy-get ที่ `application_method.type = "fixed"` สร้างผ่าน route ส่ง `false` → `true`; (6) `GB-*` ที่ผูกกลุ่ม → ได้ error locked เดิม (กฎ 48 spec 04);
+  (7) `GBT-*` ของแคมเปญ (สร้างด้วย `POST /admin/group-buy/campaigns` ที่ `is_tax_inclusive: false` → คง `false` — API group buy ไม่ถูกบังคับ) แก้ผ่าน `POST /admin/promotions/:id` แบบ (5b) → `true`;
+  test control เดิม AC-163 (`false` → คลาด) **เปลี่ยน**เป็นสร้างด้วย workflow ตรง (ไม่ผ่าน route) — ค่าที่คาดเดิม; ล้มบน develop: (1)(2)(3)(5)(5b)(5c)(7)
 - AC-567 (CORE-N18, กฎ 198 c) integration ไฟล์เดียวกัน: รัน default export ของ `promotion-fixed-tax-inclusive.ts` กับ fixed `false` 1 ตัว, `GB-*` fixed `false` 1 ตัว (ผูก `group_buy_group`), percentage 1 ตัว →
   ตัวแรก `true`, อีกสองตัวไม่เปลี่ยน; รันซ้ำ → ไม่มีการเปลี่ยน; unit ของคู่มือตาม AC-163 (c) (ไฟล์ที่ CORE-64 เลือก — grep `admin-promotions.md` ใน `e2e/`) ปรับคำตามกฎ 198 d
 - AC-568 (CORE-N19, กฎ 199) e2e `e2e/core-n19-checkout-no-session.spec.ts` (context ใหม่ไม่มี cookie): `page.goto("/th/checkout?step=payment")` → URL `/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment` (ล้มบน develop — 404)
@@ -4494,52 +4530,67 @@ none ใหม่ — CORE-N18 เพิ่ม middleware ใน `src/api/admin/
 - AC-570 (CORE-N20, กฎ 200 c) e2e `e2e/core-n20-order-list-status.spec.ts`: ลูกค้ามี order 2 รายการ (helper เดิม; ยกเลิก 1 รายการด้วย `POST /admin/orders/:id/cancel`) → `/th/account/orders` แต่ละ `order-card` มี `order-card-status` —
   ที่ยกเลิก = "ยกเลิกแล้ว", อีกตัว = "ยังไม่จัดเตรียม" และมีอักษรไทย; หน้า detail ของตัวที่ยกเลิก `order-status` = "ยกเลิกแล้ว"; 390px การ์ดไม่ล้น (`scrollWidth ≤ innerWidth`)
 - AC-571 (CORE-N21, กฎ 201) unit route `src/core-n21-buy-errors.test.ts` (mock แบบ `buy-route-thai.test.ts`): รูปแบบผิด, ประเทศผิด, variant ไม่พบ, สร้าง cart ล้ม → status 303, `location` = `/<cc>/cart?error=buy_*` ตามกรณี,
-  ไม่มี body `text/plain`; `buy-route-thai.test.ts` ปรับเป็นตรวจข้อความใน allow-list (ไทย, ไม่มี `variant`/`{`); e2e `e2e/core-n21-buy-link-error.spec.ts`: ลูกค้า login เปิด `/buy/variant_ไม่มีจริง:1`
-  → URL `/th/cart?error=buy_not_found`, `cart-error-notice` มีอักษรไทยและไม่มีข้อความ `variant_` (ล้มบน develop)
+  ไม่มี body `text/plain`; `buy-route-thai.test.ts` ปรับเป็นตรวจข้อความใน allow-list (ไทย, ไม่มี `variant`/`{`); `sfui-baseline.unit.spec.ts` ผ่านหลังแทนข้อความใน `sfui-baseline.json` (กฎ 201d);
+  e2e `e2e/core-n21-buy-link-error.spec.ts`: ลูกค้า login เปิด `/buy/variant_01NOTEXIST:1` (id ASCII ที่ไม่มีจริง — ผ่าน `ITEM_PATTERN` `server-cart.ts:59` จึงถึง `findMissingVariantIds`)
+  → URL `/th/cart?error=buy_not_found`, `cart-error-notice` มีอักษรไทยและไม่มีข้อความ `variant_` (ล้มบน develop); เปิด `/buy/abc` (ไม่มี `:`) → `?error=buy_invalid_link`
 - AC-572 (CORE-N22, กฎ 202 a–c) unit `src/core-n22-stock-cap.test.ts`: `stockCap` ของ (managed, no backorder, 3) = 3, (managed, backorder) = null, (unmanaged) = null, (managed, -2) = 0;
   `cartQuantityOptions(2, 3)` = [1,2,3]; `(5, 3)` = [1,2,3,5]; `(1, null)` = [1..10]; `(12, null)` = [1..10,12]; PDP helper `pdpQuantityOptions(cap)` ของ 3 = [1,2,3], null = [1..10]
 - AC-573 (CORE-N22, กฎ 202 b–e) e2e `e2e/core-n22-stock-cap.spec.ts` (สร้างสินค้า managed สต็อก 3 ผ่าน admin API แบบ helper เดิม): PDP `product-quantity-select-option` count 3 (ล้มบน develop — 10);
-  เพิ่ม 2 ชิ้น → `/th/cart` `product-select-button-option` count 3; admin ปรับสต็อกเหลือ 1 → reload → `cart-item-stock-notice` มี "1" และอักษรไทย; ปรับเป็น 0 → notice สินค้าหมด + `product-select-button` disabled + `delete-button` ลบได้;
+  เพิ่ม 2 ชิ้น → `/th/cart` `product-select-button-option` count 3; admin ปรับสต็อกเหลือ 1 → reload → `cart-item-stock-notice` มี "1" และอักษรไทย; ปรับเป็น 0 → notice สินค้าหมด + `product-select-button` disabled + `product-delete-button` (`cart/components/item/index.tsx:170`) ลบได้;
   e2e เดิมที่อ้าง `product-select-button`/`product-quantity-select` ผ่าน (grep `e2e/`)
 - AC-574 (CORE-N23, กฎ 203) integration `integration-tests/http/core-n23-return-reasons.spec.ts`: รัน default export ของ script → `GET /store/return-reasons` (ลูกค้า login) มี 5 `value` ตามกฎ และ label มีอักษรไทย; รันซ้ำ → ยัง 5;
   ลบ `changed_mind` แล้วแก้ label ของ `damaged` → รันซ้ำ → สร้าง `changed_mind` กลับ 1 ตัว และ label ของ `damaged` คงค่าที่แก้ (กฎ "มีแล้วข้าม" — ครั้งแรกที่ migrate เท่านั้นที่รันจริงใน prod)
 - AC-575 (CORE-N24, กฎ 204) unit `src/core-n24-return-reason-required.test.ts`: schema ที่ `reasonIds=["r1"]` — จำนวน 1 ไม่มีเหตุผล → issue path `reason:<id>`; เหตุผล `rx` → issue เดียวกัน; `r1` → ผ่าน; `reasonIds=[]` → ผ่านโดยไม่มีเหตุผล;
   render ฟอร์มของจริง: ส่งโดยเลือกจำนวนไม่เลือกเหตุผล → `return-item-reason-error` + `aria-invalid="true"` (ล้มบน develop); e2e `e2e/sfui-25b-manual-findings.spec.ts` (AC-83) ปรับให้เลือก `return-item-reason-option` ก่อนส่ง +
-  ขั้นใหม่ "ไม่เลือกเหตุผล → `return-item-reason-error`"; e2e อื่นที่กด `return-submit-button` (grep) เลือกเหตุผลก่อนส่งและผ่าน
+  ขั้นใหม่ "ไม่เลือกเหตุผล → `return-item-reason-error`"; e2e อื่นที่กด `return-submit-button` (grep) เลือกเหตุผลก่อนส่งและผ่าน;
+  unit เดิมที่ใช้ schema (`lib/forms/return-request.test.ts`, `src/sfui-26h-return-form.test.tsx`, `src/sfui-25b-returns.test.ts`) ปรับเป็นเรียก factory (ค่าที่คาดเดิมเมื่อ `reasonIds=[]`) และผ่าน
+- AC-581 (CORE-N25, กฎ 205) integration `integration-tests/http/core-n25-fixed-shipping-discount.spec.ts` (seed + cart ที่มี Standard ฿10): (1) **probe ก่อนแก้**: promotion fixed ฿5 `shipping_methods` สร้างด้วย workflow ตรง
+  ทั้ง `is_tax_inclusive` true และ false → บันทึกส่วนลดค่าส่งที่ได้จริงลง evidence; ถ้าไม่เท่า 5 ทั้งคู่ (หักเกิน) → (2) `POST /admin/promotions` fixed `shipping_methods` THB → 400 + `FIXED_SHIPPING_DISCOUNT_MESSAGE`
+  (มีอักษรไทย), percentage 100% `shipping_methods` → 200 และค่าส่ง = 0; `POST /admin/promotions/:id` ของ fixed ค่าส่งเดิม (สร้างด้วย workflow) ด้วย body รูปฟอร์มแก้ (ไม่มี `target_type`) → 400; fixed items เดิม → ผ่าน (กฎ 198);
+  ถ้า probe เท่า 5 → task ปิดตามกฎ 205d (ไม่มี (2)–(3))
+- AC-582 (CORE-N25, กฎ 205 c) integration ไฟล์เดียวกัน: รัน `promotion-fixed-shipping-report.ts` กับ fixed ค่าส่ง 1 ตัว + percentage ค่าส่ง 1 ตัว → ทั้งสองไม่เปลี่ยน และ log (ดักที่ `Transport.prototype.log` ของ winston แบบ
+  `line-email-request.spec.ts` — CLAUDE.md) มี `id` ของตัว fixed และไม่มี code; ไม่มี fixed ค่าส่ง → ไม่มี log warn; unit คู่มือ (AC-163 c) ตรวจว่ามีหัวข้อส่วนลดค่าส่ง
+- AC-583 (CORE-N26, กฎ 206) admin e2e `e2e/core-n26-promotion-tax-note.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040): หน้า `/app/promotions` มี `promotion-tax-inclusive-note` ข้อความ `en` ตามกฎ 206a;
+  หน้า detail ของ fixed items → มี; ของ percentage → ไม่มี (`toHaveCount(0)`); unit i18n: key ของ widget มีทั้ง `en`/`th` และ `th` มีอักษรไทย (ตามรูปแบบ unit i18n เดิมของ ADR-031)
 
 ### Test plan (r73 — spec 01)
 | ระดับ | AC |
 |---|---|
-| integration (`TEST_TYPE=integration:http`) | AC-566, 567, 574 |
-| unit (Vitest) | AC-569, 571, 572, 575 |
-| e2e prod build | AC-568, 570, 571, 573, 575 |
+| integration (`TEST_TYPE=integration:http`) | AC-566, 567, 574, 581, 582 |
+| unit (Vitest / Playwright unit) | AC-569, 571, 572, 575, 583 (i18n) |
+| e2e prod build | AC-568, 570, 571, 573, 575, 583 (admin) |
 
-qa: CORE-N19 (redirect + login), CORE-N20 (badge 390/1280), CORE-N21 (notice), CORE-N22 (PDP/cart 390/1280), CORE-N24 (ฟอร์มคืน) · evidence `docs/evidence/r73/<TASK>/`
+qa: CORE-N19 (redirect + login), CORE-N20 (badge 390/1280), CORE-N21 (notice), CORE-N22 (PDP/cart 390/1280), CORE-N24 (ฟอร์มคืน), CORE-N26 (admin list/detail) · evidence `docs/evidence/r73/<TASK>/`
 
 ### Tasks (r73 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N18 | ☐ ⏸ promotion fixed ของสกุลรวมภาษีบันทึก `is_tax_inclusive: true` เสมอ + migration script แก้ของเดิม (กฎ 198) | `src/api/admin/promotions/` (middleware ใหม่), `src/api/middlewares.ts`, ใหม่ `src/migration-scripts/promotion-fixed-tax-inclusive.ts`, integration ใหม่ + `core-64-promotion-tax-inclusive.spec.ts`, `docs/guides/admin-promotions.md` | ~90 + ~200 test | AC-566–567 | PR เอกสาร r73, **owner ตอบ Q-R73-1/2** | — (backend; qa ไม่ต้อง — ไม่มี UI ของเรา) |
+| CORE-N18 | ☐ promotion fixed (items/order/buy-get) ของสกุลรวมภาษีบันทึก `is_tax_inclusive: true` เสมอ (ค่าผล field ต่อ field) + migration script แก้ของเดิม (กฎ 198) | `src/api/admin/promotions/` (middleware ใหม่), `src/api/middlewares.ts`, ใหม่ `src/migration-scripts/promotion-fixed-tax-inclusive.ts`, integration ใหม่ + `core-64-promotion-tax-inclusive.spec.ts`, `docs/guides/admin-promotions.md`, e2e/integration ที่สร้าง fixed ผ่าน route (198f) | ~100 + ~230 test | AC-566–567 | PR เอกสาร r73 | — (backend) |
+| CORE-N25 | ☐ (test-first) ส่วนลดค่าส่ง fixed: probe → หักเกิน = 400 + ข้อความให้ใช้ percentage + script log ของเดิม / ไม่หักเกิน = ✕ evidence (กฎ 205) | middleware ของ CORE-N18, ใหม่ `src/migration-scripts/promotion-fixed-shipping-report.ts`, integration ใหม่, `docs/guides/admin-promotions.md` | ~60 + ~150 test | AC-581–582 | PR เอกสาร r73, **CORE-N18** (ไฟล์ middleware + คู่มือร่วม) | — |
+| CORE-N26 | ☐ widget admin "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" ที่ list + detail ของ promotion (กฎ 206) | ใหม่ `src/admin/widgets/promotion-tax-inclusive-note.tsx`, `src/admin/i18n/json/{en,th}`, e2e admin ใหม่ | ~50 + ~80 test | AC-583 | PR เอกสาร r73, **CORE-N18** (ข้อความอ้างพฤติกรรมของ N18), CORE-N25 ถ้าเพิ่มข้อความค่าส่ง (206b) | ✓ (admin) |
 | CORE-N19 | ☐ `/checkout` ไม่มี JWT → login + `return_to` (กฎ 199) | `app/[countryCode]/(checkout)/checkout/page.tsx`, e2e ใหม่ | ~10 + ~60 test | AC-568 | PR เอกสาร r73 | ✓ |
 | CORE-N20 | ☐ สถานะ "ยกเลิกแล้ว" หน้า detail + badge สถานะในรายการ (กฎ 200) | ใหม่ `lib/util/order-status.ts`, `order/components/order-details/index.tsx`, `account/components/order-card/index.tsx`, `lib/data/orders.ts`, unit + e2e ใหม่ | ~50 + ~120 test | AC-569–570 | PR เอกสาร r73 | ✓ |
-| CORE-N21 | ☐ `/buy` ผิด → `/cart?error=buy_*` ข้อความไทยไม่มีรหัส (กฎ 201) | `app/buy/[items]/route.ts`, `lib/util/server-cart.ts`, `lib/util/cart-error.ts`, `lib/data/customer.ts`, `buy-route-thai.test.ts`, unit + e2e ใหม่ | ~50 + ~120 test | AC-571 | PR เอกสาร r73 | ✓ |
+| CORE-N21 | ☐ `/buy` ผิด → `/cart?error=buy_*` ข้อความไทยไม่มีรหัส (กฎ 201) | `app/buy/[items]/route.ts`, `lib/util/server-cart.ts`, `lib/util/cart-error.ts`, `lib/data/customer.ts`, `buy-route-thai.test.ts`, `e2e/support/sfui-baseline.json` (ร่วมกับ PAY-N11), unit + e2e ใหม่ | ~50 + ~120 test | AC-571 | PR เอกสาร r73 | ✓ |
 | CORE-N22 | ☐ เพดานจำนวนตามสต็อก PDP + `/cart` + notice (กฎ 202) | `lib/util/{inventory,cart-quantity-options,pending-add-to-cart}.ts`, `products/components/product-actions/index.tsx`, `cart/components/item/index.tsx`, `app/[countryCode]/(main)/cart/page.tsx` (หรือ template), `lib/data/` (อ่านสต็อก), unit + e2e ใหม่ | ~120 + ~200 test | AC-572–573 | PR เอกสาร r73 | ✓ |
 | CORE-N23 | ☐ migration script return reason ไทย 5 รายการ (กฎ 203) | ใหม่ `src/migration-scripts/return-reasons-th.ts`, integration ใหม่ | ~40 + ~80 test | AC-574 | PR เอกสาร r73 | — |
-| CORE-N24 | ☐ ฟอร์มคืนบังคับเลือกเหตุผล (schema เดียว client/server) (กฎ 204) | `lib/forms/return-request.ts`, `lib/data/returns.ts`, `returns/components/return-request-form/index.tsx`, unit ใหม่, `e2e/sfui-25b-*.spec.ts` + e2e ที่กด `return-submit-button` | ~60 + ~150 test | AC-575 | PR เอกสาร r73, **CORE-N23** (CI DB มี reason แล้ว — e2e เดิมต้องเลือกเหตุผล) | ✓ |
+| CORE-N24 | ☐ ฟอร์มคืนบังคับเลือกเหตุผล (schema เดียว client/server) (กฎ 204) | `lib/forms/return-request.ts` (+ `return-request.test.ts`), `lib/data/returns.ts`, `returns/components/return-request-form/index.tsx`, unit ใหม่ + `src/sfui-26h-return-form.test.tsx`, `src/sfui-25b-returns.test.ts`, `e2e/sfui-25b-*.spec.ts` + e2e ที่กด `return-submit-button` | ~60 + ~150 test | AC-575 | PR เอกสาร r73, **CORE-N23** (CI DB มี reason แล้ว — e2e เดิมต้องเลือกเหตุผล) | ✓ |
 
-ขนาน: CORE-N19 ∥ N20 ∥ N21 ∥ N22 ∥ N23 · CORE-N24 หลัง CORE-N23 · CORE-N18 รอ owner (∥ ทุกตัวเมื่อปลดพัก) · GB-N10 (spec 04) หลัง CORE-N20 (`order-card/index.tsx` ร่วม) ·
+ขนาน: CORE-N18 ∥ N19 ∥ N20 ∥ N21 ∥ N22 ∥ N23 · CORE-N24 หลัง CORE-N23 · CORE-N25, CORE-N26 หลัง CORE-N18 (N25 ∥ N26 ได้ — ถ้า N25 ใช้ 205b ให้ N26 เพิ่มข้อความค่าส่งตามหลัง) · GB-N10 (spec 04) หลัง CORE-N20 (`order-card/index.tsx` ร่วม) ·
+**ไฟล์ร่วม `e2e/support/sfui-baseline.json`: CORE-N21 × PAY-N11 (spec 06)** — แนะนำ CORE-N21 ก่อน แล้ว PAY-N11 sync develop เก็บทั้งสองฝั่ง ·
 ไฟล์ใกล้กัน: CORE-N21 × CORE-N22 ไม่ชน (`cart-error.ts` vs `cart/components/item`) แต่ทั้งคู่แตะหน้า `/cart` → ตัวหลังรัน e2e ที่อ้าง `cart-error-notice`/`product-select-button` · CORE-N22 × CORE-105/CORE-N4/N6/N10 (`cart/components/item`) —
-คง `disabled` ระหว่างอัปเดต, ลิงก์ `sign-in-again-link` · closure `refund_email`: CORE-N19/N21/N22 (`modules/cart/*`, `checkout`, `src/lib/*`), CORE-N20/N24 (`src/lib/*`) → CI รัน pay-19; CORE-N18/N23 backend →
-`backend-tests` · × feature: CORE-N18 แตะ `src/api/middlewares.ts` (feature เพิ่ม route payout — ตอน sync เก็บทั้งสองฝั่ง) · migration script ใหม่ 2 ตัวรันตอน deploy ถัดไป (ระบุใน PR release)
+คง `disabled` ระหว่างอัปเดต, ลิงก์ `sign-in-again-link` · closure `refund_email`: CORE-N19/N21/N22 (`modules/cart/*`, `checkout`, `src/lib/*`), CORE-N20/N24 (`src/lib/*`) → CI รัน pay-19; CORE-N18/N23/N25/N26 backend →
+`backend-tests` · × feature: CORE-N18 แตะ `src/api/middlewares.ts` (feature เพิ่ม route payout — ตอน sync เก็บทั้งสองฝั่ง), CORE-N26 แตะ `src/admin/i18n/json/*` (feature มี key ของตัวเอง — เก็บทั้งสองฝั่ง) ·
+migration script ใหม่สูงสุด 3 ตัว (CORE-N18, N23, N25) รันตอน deploy ถัดไป (ระบุใน PR release)
 
 ### Open questions (r73 — spec 01)
-- **Q-R73-1** (CORE-N18) กันส่วนลด fixed คลาด 7% แบบไหน (เปลี่ยนคำตัดสินเดิม Q-C11 = ก "คู่มืออย่างเดียว"):
+- ~~**Q-R73-1**~~ **ตัดสินแล้ว (owner 2026-12-25) = ก** + ข้อความใน UI ว่ายอดส่วนลดเป็นยอดรวม VAT (→ CORE-N26 กฎ 206) — แทนกฎ 122 (a)(c) และ Q-C11 = ก; CORE-N18 ปลดพัก ·
+  owner อนุมัติ task ส่วนลดค่าส่ง fixed เพิ่ม (→ CORE-N25 กฎ 205) — คำถามเดิม (CORE-N18) กันส่วนลด fixed คลาด 7% แบบไหน (เปลี่ยนคำตัดสินเดิม Q-C11 = ก "คู่มืออย่างเดียว"):
   (ก) **[แนะนำ]** backend บังคับ `is_tax_inclusive: true` ให้ fixed ของสกุลรวมภาษีบน route สร้าง/แก้ของ Medusa (เขียนทับเงียบ) + migration script แก้ promotion เดิม (ยกเว้น `GB-*`) — ไม่มีทางลืม, ไม่ต้องสร้าง UI,
   dashboard ยังโชว์สวิตช์ แต่บันทึกแล้วหน้า detail แสดง True; แลกกับ: admin ตั้ง false ตั้งใจไม่ได้ (ร้านมี THB รวม VAT สกุลเดียวจึงไม่มีกรณีใช้) ·
   (ข) backend ปฏิเสธ 400 เมื่อ fixed + `false` — ชัดเจนกว่าแต่ฟอร์มสร้างเริ่มที่ `false` → ทุกครั้งที่สร้างจะได้ toast error ก่อนเปิดสวิตช์ (น่ารำคาญ) + ต้องแก้ของเดิมเหมือน (ก) ·
   (ค) widget เตือนที่หน้า promotion detail (zone `promotion.details.before`) อย่างเดียว — ไม่กันจริง เตือนหลังสร้าง ·
   (ง) คงเดิม (คู่มือ) — ปัญหาที่ owner เจอยังเกิดได้
-- **Q-R73-2** (CORE-N18 × ADR-011 หมายเหตุ 2026-10-26) ต้นแบบ `GBT-*` และ API `POST /admin/group-buy/campaigns` ยังรับ `is_tax_inclusive: false` ได้ไหม:
+- ~~**Q-R73-2**~~ **ตัดสินแล้ว (owner 2026-12-25) = ก** — คำถามเดิม (CORE-N18 × ADR-011 หมายเหตุ 2026-10-26) ต้นแบบ `GBT-*` และ API `POST /admin/group-buy/campaigns` ยังรับ `is_tax_inclusive: false` ได้ไหม:
   (ก) **[แนะนำ]** route ของ Medusa บังคับ true ทุก promotion fixed (รวม `GBT-*` ที่แก้ที่หน้า promotion); API ของ group buy คงรับ `false` ตาม ADR-011 (ฟอร์มของเรา default true และเป็นสวิตช์ที่ตั้งใจ) — ไม่แตะโค้ด GB ·
   (ข) บังคับทุกทางรวม API ของ group buy (แก้ validator + ADR-011 + test GB) — สม่ำเสมอกว่า งานเพิ่ม ~40 LOC + test ·
   (ค) ยกเว้น `GBT-*` จาก middleware (คงข้อความ ADR-011 ตรงตัว)

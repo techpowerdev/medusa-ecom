@@ -2400,14 +2400,16 @@ Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — back
          และ "ลบแล้วกู้คืนไม่ได้"; ปุ่ม `address-delete-cancel` ("ยกเลิก" — `AlertDialogCancel`) และ `address-delete-confirm` ("ลบ", variant `destructive`)
      (b) ยกเลิก/Esc/คลิกนอก → ไม่เรียก action, dialog ปิด focus กลับ `address-delete-button` (Radix)
      (c) ยืนยัน → dialog ปิด แล้วเรียก `removeAddress` เดิม: busy/`aria-busy`/spinner อยู่ที่ `address-delete-button` ตามกฎ 118b, ล้ม → `address-delete-error` ใต้ปุ่มตามกฎ 124b,
-         เสร็จ/ล้ม → คืน focus ให้ปุ่มตามกฎ 127 (ปุ่มถือ focus หลัง dialog ปิด) — กลไกเดิมไม่เปลี่ยน; กดยืนยันซ้ำเร็วๆ เรียก action ครั้งเดียว (dialog ปิดแล้ว + ปุ่ม busy disabled)
+         เสร็จ/ล้ม → คืน focus ให้ปุ่มตามกฎ 127 — กลไกเดิมไม่เปลี่ยน; **ลำดับ** (review #1067): กดยืนยันแค่ตั้ง flag "รอลบ" แล้วเริ่ม `removeAddress` ใน `onCloseAutoFocus` ของ `AlertDialogContent`
+         (หลัง Radix คืน focus ให้ trigger) — ปุ่มจึงถือ focus ตอนเริ่ม busy (เงื่อนไขของกฎ 127b) ไม่ใช่ disabled ก่อน focus กลับ; กดยืนยันซ้ำเร็วๆ เรียก action ครั้งเดียว (flag + dialog ปิดแล้ว + ปุ่ม busy disabled)
      (d) testid/ข้อความ "ลบ" ของ `address-delete-button`, AC-487 (b), AC-500 (3), AC ของ SFUI-N10 (กฎ 124) และ SFUI-N13 (กฎ 127) คงเดิม — test ที่กดลบเพิ่มขั้นกด `address-delete-confirm`; ไม่แก้ `src/components/ui/alert-dialog.tsx`
 
 ### Acceptance criteria (r73 — spec 09)
 - AC-576 (SFUI-N17, กฎ 131) unit render ของจริง `src/sfui-n17-address-delete-confirm.test.tsx`: คลิก `address-delete-button` → `address-delete-dialog` (role `alertdialog`) และ `deleteCustomerAddress` ไม่ถูกเรียก (ล้มบน develop);
   `address-delete-cancel` → ไม่เรียก; `address-delete-confirm` → เรียก 1 ครั้งด้วย id, ปุ่มการ์ด `aria-busy="true"` ระหว่างรอ; action คืน `{ error: "failed" }` → `address-delete-error` (กฎ 124b);
   e2e `e2e/sfui-n17-address-delete-confirm.spec.ts` (390 + 1280, ลูกค้ามีที่อยู่ 2 รายการ): กดลบ → Esc → `address-container` ยัง 2 และ focus อยู่ที่ `address-delete-button`; กดลบ → `address-delete-confirm` → เหลือ 1;
-  คีย์บอร์ด: Tab ถึงปุ่ม → Enter → Tab ถึง `address-delete-confirm` → Enter → ลบได้; e2e เดิมที่อ้าง `address-delete-button` (grep `e2e/` เช่น SFUI-N4/N10/N13) เพิ่มขั้นยืนยันแล้วผ่าน
+  คีย์บอร์ด: Tab ถึงปุ่ม → Enter → Tab ถึง `address-delete-confirm` → Enter → ลบได้; คีย์บอร์ด + `page.route` ให้ server action ลบตอบ 500 → `address-delete-error` และ
+  `document.activeElement` = `address-delete-button` หลังเสร็จ (กฎ 127 ยังทำงานหลังยืนยัน — 131c); e2e เดิมที่อ้าง `address-delete-button` (grep `e2e/` เช่น SFUI-N4/N10/N13) เพิ่มขั้นยืนยันแล้วผ่าน
 
 ### Test plan / Tasks (r73 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |

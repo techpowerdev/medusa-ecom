@@ -1,7 +1,7 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-25 (เปิด follow-up r73 บน develop: 10 task จากผลทดสอบของ owner — AC-566–580, ADR-011 ภาคผนวก r73 (proposed);
-รอ owner: Q-R73-1/2 (CORE-N18 ⏸ — owner ขอสืบค้นก่อนตัดสิน); Q-R73-3 = ก) ·
+อัปเดตล่าสุด: 2026-12-25 (เปิด follow-up r73 บน develop: 12 task จากผลทดสอบของ owner — AC-566–583, ADR-011 ภาคผนวก r73 accepted;
+owner ตอบ Q-R73-1/2/3 = ก — CORE-N18 ปลดพัก, เพิ่ม CORE-N25 (ส่วนลดค่าส่ง fixed) + CORE-N26 (widget VAT); แก้ตาม review #1067 — ไม่มีคำถามค้าง) ·
 2026-12-24 (ปิด follow-up r72 บน develop: PAY-N10 ☑ #1064 + เอกสาร #1063 + PR ปิดรอบ; (i)/(j) รันจริงใน CI shard 5/6 ไม่ skip, flaky 0;
 ไม่มี qa; follow-up หลัง r72 3 ข้อ (ยังไม่มี task); smoke test จ่ายเงินยังรอ owner — ยังไม่ release) ·
 2026-12-24 (เปิด follow-up r72 บน develop: PAY-N10 e2e Stripe จริง QR แรก → บัตร + แก้จำนวนระหว่าง QR — AC-564–565; เพิ่ม smoke test จ่ายเงินก่อน v0.9.0
@@ -51,7 +51,7 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
   r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050, r71 4 task #1055–#1058, r72 1 task #1064) เข้า release ถัดไปด้วย ·
   **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
-- **รอบปัจจุบัน**: follow-up r73 (เปิด 2026-12-25 — 10 task, หัวข้อ "follow-up r73") · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: follow-up r73 (เปิด 2026-12-25 — 12 task, หัวข้อ "follow-up r73") · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง + smoke test จ่ายเงิน (หัวข้อ "รอบ 60–62 — งาน owner") แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -410,14 +410,17 @@ Depends = PR เอกสาร r72 · branch `feat/PAY-N10-promptpay-switch-qty
   - (spec 06) predicate `'"quantity":2'` (`:421`) กว้างกว่า `isUpdateBody` (`sfui-16-select.spec.ts:218`, `core-n4-sign-in-again-link.spec.ts`) — ย้าย matcher เข้า `support/server-action.ts` เมื่อมีผู้ใช้ที่ 3
   - (spec 06) mutant ของ (j) ยืนยันในเครื่องไม่ได้ (ต้อง key จริง) — ข้อจำกัดเดิมของกฎ 49 (e2e พิสูจน์ "PI เดิมใช้ไม่ได้" ไม่ใช่ลำดับยกเลิกก่อนลบ)
 
-## follow-up r73 (develop — owner 2026-12-25 อนุมัติ 10 เรื่องจากผลทดสอบ; เปิด)
+## follow-up r73 (develop — owner 2026-12-25 อนุมัติ 10 เรื่องจากผลทดสอบ + CORE-N25/N26; เปิด)
 
-ที่มา: ผลทดสอบของ owner ตรวจบน develop `c6176bdb` · AC-566–580 (AC-515–519, 532–539 สงวน; 520–531 = feature — session หลักยืนยันกับ feature ว่าว่าง) ·
+ที่มา: ผลทดสอบของ owner ตรวจบน develop `c6176bdb` · AC-566–583 (AC-515–519, 532–539 สงวน; 520–531 = feature — 566–580 ยืนยันแล้วใน review #1067, 581–583 session หลักยืนยันกับ feature) ·
+แก้ตาม review #1067 แล้ว · owner ตอบ Q-R73-1/2/3 = ก (2026-12-25) — ไม่มี task พัก ·
 Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r73/<TASK>/`
 
 | Task | spec | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|---|
-| CORE-N18 | 01 | promotion fixed สกุลรวมภาษี → `is_tax_inclusive: true` เสมอ + migration script (กฎ 198, ADR-011 ภาคผนวก) | AC-566–567 | Q-R73-1/2 | 90+200 | — | ⏸ รอ owner |
+| CORE-N18 | 01 | promotion fixed (items/order/buy-get) สกุลรวมภาษี → `is_tax_inclusive: true` เสมอ + migration script (กฎ 198, ADR-011 ภาคผนวก accepted) | AC-566–567 | — | 100+230 | — | ☐ |
+| CORE-N25 | 01 | (test-first) ส่วนลดค่าส่ง fixed: probe → หักเกิน = 400 ให้ใช้ % + script log ของเดิม / ไม่เกิน = ✕ (กฎ 205) | AC-581–582 | CORE-N18 | 60+150 | — | ☐ |
+| CORE-N26 | 01 | widget admin "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" list + detail (กฎ 206) | AC-583 | CORE-N18 | 50+80 | ✓ admin | ☐ |
 | CORE-N19 | 01 | `/checkout` ไม่มี JWT → login + `return_to` (กฎ 199) | AC-568 | — | 10+60 | ✓ | ☐ |
 | CORE-N20 | 01 | "ยกเลิกแล้ว" หน้า detail + badge สถานะในรายการ order (กฎ 200) | AC-569–570 | — | 50+120 | ✓ | ☐ |
 | CORE-N21 | 01 | `/buy` ผิด → `/cart?error=buy_*` ข้อความไทยไม่มีรหัส (กฎ 201) | AC-571 | — | 50+120 | ✓ | ☐ |
@@ -428,12 +431,13 @@ Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<s
 | PAY-N11 | 06 | poll อ่าน PI ทุก tick → "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | AC-577–578 | — | 40+200 | ✓ | ☐ |
 | GB-N10 | 04 | ซ่อน membership ที่จ่าย+แปลงแล้ว + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎ 63) | AC-579–580 | CORE-N20 | 40+150 | ✓ | ☐ |
 
-- **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน): PR เอกสาร r73 → CORE-N23 (backend) → CORE-N19 → CORE-N21 → CORE-N20 → GB-N10 → SFUI-N17 → PAY-N11 → CORE-N22 → CORE-N24 →
-  CORE-N18 (เมื่อ owner ตอบ) · รวม train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)
-- ไฟล์ร่วม: `order-card/index.tsx` CORE-N20 → GB-N10 · หน้า `/cart` CORE-N21 × CORE-N22 (ตัวหลังรัน e2e ที่อ้าง `cart-error-notice`/`product-select-button`) · CORE-N24 แก้ e2e ที่กด `return-submit-button` ·
-  SFUI-N17 แก้ e2e ที่กด `address-delete-button` · `src/api/middlewares.ts` CORE-N18 (เก็บทั้งสองฝั่งตอน conflict)
-- closure `refund_email` (pay-19): CORE-N19–N22, N24, PAY-N11, GB-N10 · backend-tests: CORE-N18, N23 · migration script ใหม่ 2 ตัว (CORE-N18, N23) รันตอน deploy ถัดไป
-- × feature: ไม่แตะ payout/payee/KYC/WHT, `playwright.config.ts`, `ci.yml` · CORE-N18 × `src/api/middlewares.ts` ของ feature ตอน sync
+- **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน): PR เอกสาร r73 → CORE-N23 → CORE-N18 → CORE-N25 → CORE-N19 → CORE-N21 → CORE-N20 → GB-N10 → SFUI-N17 → PAY-N11 → CORE-N22 →
+  CORE-N24 → CORE-N26 (หลัง N18; หลัง N25 ถ้า N25 ใช้ 205b) · รวม train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)
+- ไฟล์ร่วม: **`e2e/support/sfui-baseline.json` CORE-N21 → PAY-N11 → GB-N10** (ตัวหลัง sync เก็บทั้งสองฝั่ง) · `order-card/index.tsx` CORE-N20 → GB-N10 · middleware promotion + `src/api/middlewares.ts` +
+  `docs/guides/admin-promotions.md` CORE-N18 → CORE-N25 · หน้า `/cart` CORE-N21 × CORE-N22 (ตัวหลังรัน e2e ที่อ้าง `cart-error-notice`/`product-select-button`) · CORE-N24 แก้ e2e ที่กด `return-submit-button` ·
+  SFUI-N17 แก้ e2e ที่กด `address-delete-button` · PAY-N11 แก้ fixture ของ `pay-38c-*`/`pay-n2-*` (spec 06 กฎ 50g)
+- closure `refund_email` (pay-19): CORE-N19–N22, N24, PAY-N11, GB-N10 · backend-tests: CORE-N18, N23, N25, N26 · migration script ใหม่สูงสุด 3 ตัว (CORE-N18, N23, N25) รันตอน deploy ถัดไป
+- × feature: ไม่แตะ payout/payee/KYC/WHT, `playwright.config.ts`, `ci.yml` · CORE-N18/N25 × `src/api/middlewares.ts`, CORE-N26 × `src/admin/i18n/json/*` ของ feature ตอน sync (เก็บทั้งสองฝั่ง)
 - **รอบถัดไป / รอ owner ตัดสิน** (ผลทดสอบที่ไม่อยู่ใน r73 — ยังไม่มี task): ข้อ 6–14 และ 17 ของรายการผลทดสอบ (session หลักถือรายการ) · รีเซ็ตรหัสผ่าน ·
   (จาก r73) login แล้วไม่มี cart เปิด `/checkout` ยัง 404 · หน้าชำระเงิน order ซื้อกลุ่มยังไม่ใช้กฎ 50 ของ PAY-N11 · PDP เพดานยังไม่หักจำนวนที่อยู่ในตะกร้า
 
@@ -833,10 +837,10 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
-- **r73** (รายละเอียด: spec 01/04 "Open questions (r73)"):
-  - **Q-R73-1** (CORE-N18 ⏸) กันส่วนลด fixed คลาด 7%: **ก [แนะนำ]** backend บังคับ true + migration script · ข ปฏิเสธ 400 · ค widget เตือน · ง คงเดิม (คู่มือ — Q-C11 เดิม)
-  - **Q-R73-2** (CORE-N18 × ADR-011) **ก [แนะนำ]** route ของ Medusa บังคับรวม `GBT-*`, API group buy คงรับ false · ข บังคับทุกทาง · ค ยกเว้น `GBT-*`
-  - **Q-R73-3** (GB-N10) แถวซื้อกลุ่มที่ยกเลิก/หมดเวลา: **owner ตอบ 2026-12-25 = ก** แสดงตามเดิม (ซ่อนเฉพาะจ่าย+แปลงแล้ว)
+- **r73**: ไม่มีคำถามค้าง (owner ตอบครบ 2026-12-25 — รายละเอียด spec 01/04 "Open questions (r73)"):
+  - ~~Q-R73-1~~ = **ก** + ข้อความใน UI: backend บังคับ true + migration script + widget (CORE-N18, N26) แทนกฎ 122 (a)(c)/Q-C11 = ก · owner อนุมัติ CORE-N25 (ส่วนลดค่าส่ง fixed)
+  - ~~Q-R73-2~~ = **ก**: route ของ Medusa บังคับรวม `GBT-*`, API group buy คงรับ false (ADR-011 ภาคผนวก r73 accepted)
+  - ~~Q-R73-3~~ = **ก**: แถวซื้อกลุ่มที่ยกเลิก/หมดเวลาแสดงตามเดิม (ซ่อนเฉพาะจ่าย+แปลงแล้ว)
 - r69: ไม่มีคำถามค้าง (owner ตอบครบ 2026-12-23 — รายละเอียด spec 09 "Open questions (r69)"):
   - ~~Q-R69-1~~ = **ข**: ปุ่มกำลังทำงานคง `disabled` (กันกดซ้ำเดิม) แล้ว wrapper คืน focus ให้ปุ่มเมื่อเสร็จ/ล้ม ถ้าปุ่มถือ focus ตอนเริ่ม → SFUI-N13 (spec 09 กฎ 127, AC-547–548)
   - ~~Q-R69-2~~ = **ก**: focus หลังลบสำเร็จ (การ์ด/แถวหาย) ยังไม่ทำ → backlog ("ผลคัด backlog r69" ข้อคงค้าง)
