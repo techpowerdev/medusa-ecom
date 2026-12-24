@@ -9,6 +9,7 @@ import {
   createCustomer,
   placeOrder,
   publishableKey,
+  seededReturnReasonId,
   signInAs,
 } from "./support/medusa"
 import { chooseOption, selectOptions } from "./support/select"
@@ -107,6 +108,8 @@ test("AC-96: line qty 3 fulfilled 3 shipped 2 และขอคืนไปแ�
     // item ของ select (ไม่รวม placeholder — spec 09 กฎ 41)
     expect((await selectOptions(quantity)).options.map(([, text]) => text)).toEqual(["0", "1"])
     await chooseOption(quantity, "1")
+    // CORE-N24 (spec 01 กฎ 204): ร้านมี reason → ต้องเลือกเหตุผลก่อนส่ง
+    await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-reason"), await seededReturnReasonId(request, admin))
     await evidence("01-return-max-shipped")
   })
 

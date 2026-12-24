@@ -15,6 +15,7 @@ import {
   createCustomer,
   placeOrder,
   publishableKey,
+  seededReturnReasonId,
   signInAs,
   variantOf,
 } from "./support/medusa"
@@ -266,6 +267,8 @@ test("AC-102 (b): line A ส่งเมื่อ window + 1 วันก่อ�
       (r) => r.request().method() === "POST" && r.request().headers()["next-action"] !== undefined
     )
     await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-quantity"), "1")
+    // CORE-N24 (spec 01 กฎ 204): ร้านมี reason → ต้องเลือกเหตุผลก่อนส่ง
+    await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-reason"), await seededReturnReasonId(request, admin))
     await page.getByTestId("return-submit-button").click()
     expect((await response).status()).toBe(200)
     await expect(page.getByTestId("order-return-success")).toBeVisible({ timeout: 30_000 })

@@ -104,6 +104,8 @@ describe("ฟอร์มขอคืนสินค้า RHF + zod (SFUI-26h)"
     requestReturn.mockImplementation(() => new Promise((r) => (resolve = r)))
     await renderForm()
     await choose("quantity:li_1", "2")
+    // CORE-N24 (spec 01 กฎ 204a): ร้านมี reason → ต้องเลือกเหตุผลก่อนส่ง
+    await choose("reason:li_1", "rr_1")
     await submit(2)
     await submit()
     expect(requestReturn).toHaveBeenCalledTimes(1)

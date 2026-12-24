@@ -249,6 +249,18 @@ export async function completeCart(
 }
 
 /**
+ * CORE-N24 (spec 01 กฎข้อ 204): ร้านมี return reason → ฟอร์มขอคืนบังคับเลือกเหตุผล; id ของ reason ไทยจาก migration script
+ * `return-reasons-th` (CORE-N23 — `value` "other") ให้ e2e ที่ส่งฟอร์มเลือก (ไม่พึ่งลำดับของรายการ — test อื่นสร้าง/ลบ reason ของตัวเอง)
+ */
+export async function seededReturnReasonId(request: APIRequestContext, admin: Headers, value = "other"): Promise<string> {
+  const res = await request.get(`${BACKEND_URL}/admin/return-reasons?value=${value}&fields=id,value`, { headers: admin })
+  expect(res.status(), await statusDetail(res, "return reasons")).toBe(200)
+  const [reason] = (await res.json()).return_reasons as { id: string; value: string }[]
+  expect(reason?.value, `return reason "${value}" ของ migration script return-reasons-th`).toBe(value)
+  return reason.id
+}
+
+/**
  * CORE-20/CORE-55: fulfill + mark as shipped ทุก line ของ order ผ่าน admin API ของ Medusa (เหมือน admin กดในหน้า order)
  * — ลูกค้าขอคืนได้เฉพาะ line ที่ส่งแล้ว (CORE-20b)
  */
