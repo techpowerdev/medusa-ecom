@@ -64,11 +64,20 @@ function linkedGroupBuyCampaign(req: MedusaRequest, id = req.params.id) {
 }
 
 // promotion :id พร้อม link โค้ดกลุ่ม GB-* (`group_buy_group`) และต้นแบบ GBT-* (`group_buy_campaign` — GB-29/30)
-function promotionLinks(req: MedusaRequest) {
+// + application_method ของค่าเดิม (CORE-N18 กฎข้อ 198a — fixed-tax-inclusive.ts ใช้ผลอ่านเดียวกัน)
+export function promotionLinks(req: MedusaRequest) {
   return once(req, `promotion:${req.params.id}`, async () => {
     const { data } = await query(req).graph({
       entity: "promotion",
-      fields: ["id", "campaign_id", "group_buy_group.id", "group_buy_campaign.id"],
+      fields: [
+        "id",
+        "campaign_id",
+        "group_buy_group.id",
+        "group_buy_campaign.id",
+        "application_method.type",
+        "application_method.target_type",
+        "application_method.currency_code",
+      ],
       filters: { id: req.params.id },
     })
     return data[0]

@@ -4513,7 +4513,7 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
      (c) ไม่มีปุ่ม/ฟอร์ม (ไม่ต้องกันกดซ้ำ); ใช้ของ Medusa ตามลำดับ CLAUDE.md ข้อ 1 (ไม่มี component ของ dashboard ที่ตรงกว่า `Alert`)
 
 ### Acceptance criteria (r73 — spec 01)
-- AC-566 (CORE-N18, กฎ 198 a/b) integration `integration-tests/http/core-n18-promotion-fixed-tax-inclusive.spec.ts` (fixture ของ `core-64-promotion-tax-inclusive.spec.ts` — สินค้า ฿1,070, seed): (1) `POST /admin/promotions` fixed items/each ฿100
+- ☑ AC-566 (CORE-N18, กฎ 198 a/b) integration `integration-tests/http/core-n18-promotion-fixed-tax-inclusive.spec.ts` (fixture ของ `core-64-promotion-tax-inclusive.spec.ts` — สินค้า ฿1,070, seed): (1) `POST /admin/promotions` fixed items/each ฿100
   ส่ง `is_tax_inclusive: false` → `GET` ได้ `true` และ cart ได้ `discount_total` = 100 (±0.01); (2) ไม่ส่ง key → เหมือน (1); (3) fixed order/across → เหมือน (1);
   (4) percentage 10% items ส่ง `false` → คง `false` และ discount 107; ส่ง `true` → discount 107 เท่ากัน (ยืนยันว่าผลสุทธิไม่ขึ้นกับค่า);
   (5) promotion fixed เดิม (สร้างด้วย workflow ให้เป็น `false`) → `POST /admin/promotions/:id` ส่ง `{ is_tax_inclusive: false, code }` → `true`;
@@ -4521,7 +4521,7 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
   → `true` และ discount 100; (5c) buy-get ที่ `application_method.type = "fixed"` สร้างผ่าน route ส่ง `false` → `true`; (6) `GB-*` ที่ผูกกลุ่ม → ได้ error locked เดิม (กฎ 48 spec 04);
   (7) `GBT-*` ของแคมเปญ (สร้างด้วย `POST /admin/group-buy/campaigns` ที่ `is_tax_inclusive: false` → คง `false` — API group buy ไม่ถูกบังคับ) แก้ผ่าน `POST /admin/promotions/:id` แบบ (5b) → `true`;
   test control เดิม AC-163 (`false` → คลาด) **เปลี่ยน**เป็นสร้างด้วย workflow ตรง (ไม่ผ่าน route) — ค่าที่คาดเดิม; ล้มบน develop: (1)(2)(3)(5)(5b)(5c)(7)
-- AC-567 (CORE-N18, กฎ 198 c) integration ไฟล์เดียวกัน: รัน default export ของ `promotion-fixed-tax-inclusive.ts` กับ fixed `false` 1 ตัว, `GB-*` fixed `false` 1 ตัว (ผูก `group_buy_group`), percentage 1 ตัว →
+- ☑ AC-567 (CORE-N18, กฎ 198 c) integration ไฟล์เดียวกัน: รัน default export ของ `promotion-fixed-tax-inclusive.ts` กับ fixed `false` 1 ตัว, `GB-*` fixed `false` 1 ตัว (ผูก `group_buy_group`), percentage 1 ตัว →
   ตัวแรก `true`, อีกสองตัวไม่เปลี่ยน; รันซ้ำ → ไม่มีการเปลี่ยน; unit ของคู่มือตาม AC-163 (c) (ไฟล์ที่ CORE-64 เลือก — grep `admin-promotions.md` ใน `e2e/`) ปรับคำตามกฎ 198 d
 - ☑ AC-568 (CORE-N19, กฎ 199) e2e `e2e/core-n19-checkout-no-session.spec.ts` (context ใหม่ไม่มี cookie): `page.goto("/th/checkout?step=payment")` → URL `/th/account?return_to=%2Fth%2Fcheckout%3Fstep%3Dpayment` (ล้มบน develop — 404)
   → login ด้วยลูกค้าที่มี cart สินค้า 1 ชิ้น (helper เดิม) → URL `/th/checkout` และ `checkout-form` (testid เดิม) มองเห็น; มี JWT ที่ใช้ได้แต่ไม่มี cart → ยังได้ 404 เดิม; e2e `core-102-*`/`core-103-*` ที่อ้าง `/checkout` ผ่าน
@@ -4565,7 +4565,7 @@ qa: CORE-N19 (redirect + login), CORE-N20 (badge 390/1280), CORE-N21 (notice), C
 ### Tasks (r73 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N18 | ☐ promotion fixed (items/order/buy-get) ของสกุลรวมภาษีบันทึก `is_tax_inclusive: true` เสมอ (ค่าผล field ต่อ field) + migration script แก้ของเดิม (กฎ 198) | `src/api/admin/promotions/` (middleware ใหม่), `src/api/middlewares.ts`, ใหม่ `src/migration-scripts/promotion-fixed-tax-inclusive.ts`, integration ใหม่ + `core-64-promotion-tax-inclusive.spec.ts`, `docs/guides/admin-promotions.md`, e2e/integration ที่สร้าง fixed ผ่าน route (198f) | ~100 + ~230 test | AC-566–567 | PR เอกสาร r73 | — (backend) |
+| CORE-N18 | ☑ promotion fixed (items/order/buy-get) ของสกุลรวมภาษีบันทึก `is_tax_inclusive: true` เสมอ (ค่าผล field ต่อ field) + migration script แก้ของเดิม (กฎ 198) | `src/api/admin/promotions/` (middleware ใหม่), `src/api/middlewares.ts`, ใหม่ `src/migration-scripts/promotion-fixed-tax-inclusive.ts`, integration ใหม่ + `core-64-promotion-tax-inclusive.spec.ts`, `docs/guides/admin-promotions.md`, e2e/integration ที่สร้าง fixed ผ่าน route (198f) | ~100 + ~230 test | AC-566–567 | PR เอกสาร r73 | — (backend) |
 | CORE-N25 | ☐ (test-first) ส่วนลดค่าส่ง fixed: probe → หักเกิน = 400 + ข้อความให้ใช้ percentage + script log ของเดิม / ไม่หักเกิน = ✕ evidence (กฎ 205) | middleware ของ CORE-N18, ใหม่ `src/migration-scripts/promotion-fixed-shipping-report.ts`, integration ใหม่, `docs/guides/admin-promotions.md` | ~60 + ~150 test | AC-581–582 | PR เอกสาร r73, **CORE-N18** (ไฟล์ middleware + คู่มือร่วม) | — |
 | CORE-N26 | ☐ widget admin "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" ที่ list + detail ของ promotion (กฎ 206) | ใหม่ `src/admin/widgets/promotion-tax-inclusive-note.tsx`, `src/admin/i18n/json/{en,th}`, e2e admin ใหม่ | ~50 + ~80 test | AC-583 | PR เอกสาร r73, **CORE-N18** (ข้อความอ้างพฤติกรรมของ N18), CORE-N25 ถ้าเพิ่มข้อความค่าส่ง (206b) | ✓ (admin) |
 | CORE-N19 | ☑ `/checkout` ไม่มี JWT → login + `return_to` (กฎ 199) | `app/[countryCode]/(checkout)/checkout/page.tsx`, e2e ใหม่ | ~10 + ~60 test | AC-568 | PR เอกสาร r73 | ✓ |
