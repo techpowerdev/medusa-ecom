@@ -86,6 +86,10 @@ export type BuyResult =
   | { next: "login" | "checkout"; countryCode: string }
   | { error: BuyErrorCode; countryCode?: string }
 
+/** CORE-N21 (กฎข้อ 201b–c): ปลายทางของ `/buy` ที่ใช้ไม่ได้ — `/<cc>/cart?error=<code>` (ไม่มี cc → middleware เลือกประเทศ) ใช้ทั้ง route และหลัง login/สมัคร */
+export const buyErrorPath = ({ error, countryCode }: { error: BuyErrorCode; countryCode?: string }) =>
+  `${countryCode ? `/${countryCode}` : ""}/cart?error=${error}`
+
 /**
  * Cart permalink `/buy/{variant_id}:{quantity},...`: สร้าง cart ของ customer ที่ล็อกอินอยู่แล้วตั้งเป็น cart ปัจจุบัน
  * CORE-14 (spec 01 AC-41, กฎ 25): ไม่มี session หรือ token ใช้ไม่ได้ → `next: "login"` โดยไม่สร้าง cart

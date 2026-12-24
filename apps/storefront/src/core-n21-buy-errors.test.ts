@@ -42,7 +42,12 @@ vi.mock("@lib/data/cookies", () => ({
   getCartId: vi.fn().mockResolvedValue(undefined),
   removeAuthToken: vi.fn(),
   setAuthToken: vi.fn(),
+  setPendingCustomer: vi.fn(),
+  getPendingCustomer: vi.fn(),
+  removePendingCustomer: vi.fn(),
 }))
+// สมัครสมาชิก: register สำเร็จ (ไม่ใช่ IDENTITY_EXISTS) แล้ว login ต่อทางเดียวกับฟอร์ม login
+vi.mock("@lib/data/medusa-fetch", () => ({ medusaFetch: vi.fn().mockResolvedValue({ token: "reg" }) }))
 vi.mock("@lib/data/cart", () => ({ addToCart: vi.fn() }))
 vi.mock("@lib/data/regions", () => ({
   getRegion: vi.fn(async () => ({ id: "reg_th" })),
@@ -110,22 +115,39 @@ describe("ข้อความของ code (กฎข้อ 201a)", () => {
   })
 })
 
-describe("login ที่กลับจาก /buy แสดงข้อความไทยของ code เดียวกัน (กฎข้อ 201c)", () => {
-  const loginWith = async (returnTo: string) => {
-    const { login } = await import("@lib/data/customer")
+describe("login/สมัครที่กลับจาก /buy ที่ใช้ไม่ได้ → หน้า cart พร้อม code เดียวกับ route (กฎข้อ 201c — qa #1069 D1)", () => {
+  // เดิมคืน state error หลังตั้ง session แล้ว → หน้า render dashboard ลูกค้าไม่เห็นข้อความ และ URL ค้าง return_to ที่มี variant id
+  const submit = async (action: "login" | "signup", returnTo: string) => {
+    const customer = await import("@lib/data/customer")
     const form = new FormData()
     form.set("email", "a@example.com")
-    form.set("password", "pw")
+    form.set("password", "password-123")
+    form.set("first_name", "ทดสอบ")
+    form.set("last_name", "ระบบ")
+    form.set("phone", "0812345678")
     form.set("return_to", returnTo)
-    return login(null, form)
+    return customer[action](null, form)
   }
 
-  it("variant ไม่พบ → error = ข้อความของ buy_not_found (ไม่มี variant id)", async () => {
+  beforeEach(() => {
     sdkFetch.mockImplementation(async (path: string) =>
       path === "/store/product-variants" ? { variants: [] } : { customer: { metadata: null } }
     )
-    const state = await loginWith("/buy/variant_01NOTEXIST:1")
-    expect(state).toMatchObject({ state: "error", error: cartErrorNotice("buy_not_found") })
-    expect(JSON.stringify(state)).not.toContain("variant_")
+  })
+
+  it.each(["login", "signup"] as const)("%s: variant ไม่พบ → redirect /th/cart?error=buy_not_found", async (action) => {
+    await expect(submit(action, "/buy/variant_01NOTEXIST:1")).rejects.toThrow(/^REDIRECT \/th\/cart\?error=buy_not_found$/)
+    expect(cartCreate).not.toHaveBeenCalled()
+  })
+
+  it("login: ประเทศที่ร้านไม่จัดส่ง → redirect /cart?error=buy_region (ไม่มี cc)", async () => {
+    await expect(submit("login", "/buy/variant_01OK:1?context/address_country=xx")).rejects.toThrow(
+      /^REDIRECT \/cart\?error=buy_region$/
+    )
+  })
+
+  it("login: ลิงก์ที่ใช้ได้ยังไป checkout ตามเดิม", async () => {
+    sdkFetch.mockResolvedValue({ variants: [{ id: "variant_01OK" }] })
+    await expect(submit("login", "/buy/variant_01OK:1")).rejects.toThrow(/^REDIRECT \/th\/checkout$/)
   })
 })

@@ -4469,7 +4469,8 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
      (a) `buyFromPermalink` คืน `{ error: <code> }` จากชุด `buy_invalid_link | buy_region | buy_not_found | buy_unavailable` แทนข้อความ; ข้อความไทยอยู่ใน allow-list ของ `cart-error.ts`
          (เช่น "ลิงก์สั่งซื้อนี้ไม่ถูกต้อง", "ร้านยังไม่จัดส่งไปยังประเทศที่ระบุ", "ไม่พบสินค้าในลิงก์นี้ หรือสินค้าเลิกขายแล้ว", "มีสินค้าบางรายการในลิงก์นี้ที่ซื้อไม่ได้ในขณะนี้") — ไม่มีอักษรละติน ≥ 2 ตัวติดกัน
      (b) route ตอบ 303 ไป `/<cc>/cart?error=<code>` (ไม่มี cc ที่ใช้ได้ → `/cart?error=<code>` ให้ middleware เลือกประเทศ) header `Cache-Control: no-store` + `Referrer-Policy: no-referrer` เดิม; หน้า `/cart` แสดง `cart-error-notice` (ไม่สร้างหน้าใหม่)
-     (c) ฟอร์ม login ที่กลับจาก `/buy` (customer.ts) แสดงข้อความไทยของ code เดียวกัน; ทาง login/checkout ที่สำเร็จไม่เปลี่ยน
+     (c) login/สมัครที่กลับจาก `/buy` (customer.ts `continueAfterAuth`) แล้วลิงก์ใช้ไม่ได้ → redirect ไป `/<cc>/cart?error=<code>` เดียวกับ (b)
+         (session ตั้งแล้ว — คืน error บนฟอร์มไม่ได้ เพราะหน้า render dashboard และ URL ค้าง `return_to` ที่มี variant id — qa #1069 D1); ทาง login/checkout ที่สำเร็จไม่เปลี่ยน
      (d) ข้อความเดิม 4 ข้อความอยู่ใน `e2e/support/sfui-baseline.json` ฟิลด์ `thai` (`:743`, `:820`, `:834`, `:1087` — review #1067) → แทนด้วยข้อความใหม่ของ (a) ให้ `sfui-baseline.unit.spec.ts` (AC-5) ผ่าน;
          ไฟล์นี้ PAY-N11 แก้ด้วย (ข้อความ `promptpay-awaiting-order`) → ตัวที่ merge ทีหลัง sync แล้วเก็บทั้งสองฝั่ง
 202. (CORE-N22 — owner r73 "จำกัดตามสต็อก"; **แก้กฎข้อ 102b และ 106d**) เพดานตัวเลือกจำนวน:
@@ -4532,7 +4533,8 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
 - ☑ AC-571 (CORE-N21, กฎ 201) unit route `src/core-n21-buy-errors.test.ts` (mock แบบ `buy-route-thai.test.ts`): รูปแบบผิด, ประเทศผิด, variant ไม่พบ, สร้าง cart ล้ม → status 303, `location` = `/<cc>/cart?error=buy_*` ตามกรณี,
   ไม่มี body `text/plain`; `buy-route-thai.test.ts` ปรับเป็นตรวจข้อความใน allow-list (ไทย, ไม่มี `variant`/`{`); `sfui-baseline.unit.spec.ts` ผ่านหลังแทนข้อความใน `sfui-baseline.json` (กฎ 201d);
   e2e `e2e/core-n21-buy-link-error.spec.ts`: ลูกค้า login เปิด `/buy/variant_01NOTEXIST:1` (id ASCII ที่ไม่มีจริง — ผ่าน `ITEM_PATTERN` `server-cart.ts:59` จึงถึง `findMissingVariantIds`)
-  → URL `/th/cart?error=buy_not_found`, `cart-error-notice` มีอักษรไทยและไม่มีข้อความ `variant_` (ล้มบน develop); เปิด `/buy/abc` (ไม่มี `:`) → `?error=buy_invalid_link`
+  → URL `/th/cart?error=buy_not_found`, `cart-error-notice` มีอักษรไทยและไม่มีข้อความ `variant_` (ล้มบน develop); เปิด `/buy/abc` (ไม่มี `:`) → `?error=buy_invalid_link`;
+  ยังไม่ login เปิด `/buy/variant_01NOTEXIST:1` → หน้า login → login สำเร็จ → `/th/cart?error=buy_not_found` + `cart-error-notice` และ URL ไม่มี `variant_` (กฎ 201c — qa #1069 D1); unit ครอบทั้ง login และสมัคร
 - AC-572 (CORE-N22, กฎ 202 a–c) unit `src/core-n22-stock-cap.test.ts`: `stockCap` ของ (managed, no backorder, 3) = 3, (managed, backorder) = null, (unmanaged) = null, (managed, -2) = 0;
   `cartQuantityOptions(2, 3)` = [1,2,3]; `(5, 3)` = [1,2,3,5]; `(1, null)` = [1..10]; `(12, null)` = [1..10,12]; PDP helper `pdpQuantityOptions(cap)` ของ 3 = [1,2,3], null = [1..10]
 - AC-573 (CORE-N22, กฎ 202 b–e) e2e `e2e/core-n22-stock-cap.spec.ts` (สร้างสินค้า managed สต็อก 3 ผ่าน admin API แบบ helper เดิม): PDP `product-quantity-select-option` count 3 (ล้มบน develop — 10);

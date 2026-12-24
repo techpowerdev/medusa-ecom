@@ -1,5 +1,5 @@
 import { loginPathForReturn } from "@lib/util/login-return"
-import { buyFromPermalink } from "@lib/util/server-cart"
+import { buyErrorPath, buyFromPermalink } from "@lib/util/server-cart"
 import { getRequestOrigin } from "@lib/util/site"
 import { NextResponse } from "next/server"
 
@@ -22,7 +22,7 @@ export async function GET(
   // CORE-N21 (spec 01 กฎข้อ 201b): ลิงก์ที่ใช้ไม่ได้ → หน้า cart แสดง `cart-error-notice` (ไม่มี cc → middleware เลือกประเทศ)
   const path =
     "error" in result
-      ? `${result.countryCode ? `/${result.countryCode}` : ""}/cart?error=${result.error}`
+      ? buyErrorPath(result)
       : result.next === "login"
       ? loginPathForReturn(result.countryCode, `${url.pathname}${url.search}`)
       : `/${result.countryCode}/checkout`
