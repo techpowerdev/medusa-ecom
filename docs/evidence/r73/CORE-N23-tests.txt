@@ -1,0 +1,18 @@
+# CORE-N23 (spec 01 กฎ 203, AC-574) — ผล test ในเครื่อง 2026-12-25 บน origin/develop a96a60d0
+
+## red (script ยังว่าง): integration-tests/http/core-n23-return-reasons.spec.ts
+Tests: 2 failed, 2 total — ได้ return_reasons = [] แทน 5 value
+
+## green: integration-tests/http/core-n23-return-reasons.spec.ts
+PASS integration-tests/http/core-n23-return-reasons.spec.ts (16.55 s)
+    ✓ creates the 5 Thai return reasons and is idempotent by value (1659 ms)
+    ✓ recreates only missing values and keeps labels edited by the store (2005 ms)
+Test Suites: 1 passed, 1 total
+Tests:       2 passed, 2 total
+
+## backend test:unit
+Test Suites: 162 passed, 162 total
+Tests:       3189 passed, 3189 total
+
+## pnpm lint && pnpm typecheck: ผ่าน (exit 0)
+## pnpm --filter backend build: ผ่าน (exit 0)
