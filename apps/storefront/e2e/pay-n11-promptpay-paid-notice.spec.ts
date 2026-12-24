@@ -90,6 +90,8 @@ test.describe("PAY-N11: จ่ายพร้อมเพย์แล้วข�
       await expect(awaiting).toBeVisible({ timeout: 7_000 })
       await expect(awaiting).toContainText(PAID_NOTICE)
       await expect(awaiting).toContainText(THAI)
+      // qa #1071 D1: ทางสำรองถูกตัด (complete ล้ม) ก็ยังเป็นข้อความเดียว — ไม่มีกล่อง error ซ้อน
+      await expect(awaiting.getByTestId("promptpay-payment-error-message")).toHaveCount(0)
       await expect(page.getByTestId("promptpay-qr")).toHaveCount(0)
       await evidence("01-promptpay-awaiting-order")
     })

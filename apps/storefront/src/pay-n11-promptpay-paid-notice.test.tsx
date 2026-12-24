@@ -253,6 +253,25 @@ describe("AC-577: PromptPayPaymentButton อ่าน PI ทุก tick ระ�
     })
   })
 
+  it.each([
+    ["processing (CART_COMPLETION_IN_PROGRESS — webhook กำลัง complete cart)", () => placeOrder.mockResolvedValue({ kind: "processing" })],
+    ["network (placeOrder reject)", () => placeOrder.mockRejectedValue(new Error("network"))],
+  ])("(D1 qa #1071) รอ order แล้ว placeOrder ทางสำรองได้ %s → ข้อความเดียวตามกฎ 50d ไม่มีกล่อง error", async (_name, arrange) => {
+    await showQr()
+    arrange()
+    retrievePaymentIntent.mockResolvedValue(intent("succeeded"))
+    await advance(PROMPTPAY_POLL_MS)
+    expect(placeOrder).toHaveBeenCalledTimes(1)
+    // poll ต่ออีก 2 tick (ทางสำรองลอง complete ซ้ำ) — ยังเป็นสถานะเดียว
+    await advance(PROMPTPAY_POLL_MS * 2)
+    expect(placeOrder.mock.calls.length).toBeGreaterThan(1)
+    const awaiting = byTestId("promptpay-awaiting-order")!
+    expect(awaiting).not.toBeNull()
+    expect(byTestId("promptpay-payment-error-message")).toBeNull()
+    expect(awaiting.querySelector('[role="alert"]')).toBeNull()
+    expect(awaiting.textContent?.trim()).toBe(PAID_NOTICE)
+  })
+
   it("(6) ครบ 5 tick ที่ PI requires_action → retrieve 5 ครั้งพอดี (4 + 1 ของ 38i), ตรวจสต็อก 1 ครั้ง", async () => {
     await showQr()
     await advance((PROMPTPAY_STOCK_RECHECK_EVERY - 1) * PROMPTPAY_POLL_MS)

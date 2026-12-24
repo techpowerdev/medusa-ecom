@@ -60,3 +60,23 @@ Total: 1 test in 1 file
 $ pnpm lint        → 0 errors (warning เดิมของ repo; ไฟล์ที่แตะไม่มี warning)
 $ pnpm typecheck   → backend + storefront ผ่าน
 $ npx playwright test --project=unit → 426 passed (รวม sfui-baseline AC-5 และ sec-1)
+
+## แก้ตาม qa #1071 D1 (กล่อง error ซ้อนใต้ข้อความรอ order — ภาพจาก CI run 51655452391 shard 5)
+สาเหตุ: finish() ตั้ง error "ได้รับชำระเงินแล้ว ระบบกำลังสร้างคำสั่งซื้อของคุณ กรุณารอสักครู่…" เมื่อ placeOrder ทางสำรองได้ processing
+(CART_COMPLETION_IN_PROGRESS) / network — หลังกฎ 50 awaitOrder() เข้าเร็วจึงเกิดเป็นทางปกติ
+แก้: ล้มแบบลองใหม่ได้ไม่ตั้ง error (กฎ 13: processing → poll ต่อ; AC-12b: แสดง promptpay-awaiting-order และ poll ต่อ — ไม่ได้กำหนดกล่อง error)
+error ที่ลูกค้าต้องทำต่อไม่เปลี่ยน: เพดานทางสำรอง → promptpay-order-delayed, refunded → promptpay-refunded, unauthorized → login
+
+Red (ก่อนแก้):
+× (D1 qa #1071) รอ order แล้ว placeOrder ทางสำรองได้ processing (CART_COMPLETION_IN_PROGRESS …) → ข้อความเดียวตามกฎ 50d ไม่มีกล่อง error
+× (D1 qa #1071) รอ order แล้ว placeOrder ทางสำรองได้ network (placeOrder reject) → …
+  AssertionError: expected <div data-slot="alert" …(3)>…(2)</div> to be null
+Tests  2 failed | 19 passed (21)
+
+Green (หลังแก้ + merge origin/develop 2 commit ของ #1068):
+unit storefront ทั้งชุด (vitest --maxWorkers=4): Test Files 238 passed, Tests 3360 passed
+playwright --project=unit: 426 passed (sfui-baseline AC-5 หลังลบ entry ข้อความที่เลิกใช้)
+pnpm lint 0 errors · pnpm typecheck ผ่าน
+e2e ที่ปรับ (Stripe จริง — รอ CI):
+- pay-n11-promptpay-paid-notice: เพิ่ม assert ไม่มี promptpay-payment-error-message ภายใน promptpay-awaiting-order
+- payments-promptpay-already-paid "complete cart ล้ม …": เดิมรอ error-message ใน awaiting เป็นสัญญาณว่า complete ล้ม → เปลี่ยนเป็นรอ request ที่ถูกตัด (blocked > 0) และ assert ไม่มี error-message; step ถัดไปเดิมทั้งหมด

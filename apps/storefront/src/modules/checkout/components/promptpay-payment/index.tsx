@@ -197,8 +197,8 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
     if (action.kind === "refunded") return stopRefunded(action)
     // PAY-29 (กฎข้อ 31c): finish เกิดเฉพาะเมื่อจ่ายแล้ว/รอ order → login พร้อม notice=payment_received
     if (action.kind === "unauthorized") return router.push(unauthorizedLoginPath(countryCode as string, true))
-    // เช่นรอ lock ของ completeCartWorkflow ไม่ทัน (CART_COMPLETION_IN_PROGRESS) — poll รอบถัดไปจะลองใหม่ (order มีอยู่แล้ว)
-    setError("ได้รับชำระเงินแล้ว ระบบกำลังสร้างคำสั่งซื้อของคุณ กรุณารอสักครู่…")
+    // เช่นรอ lock ของ completeCartWorkflow ไม่ทัน (CART_COMPLETION_IN_PROGRESS) / network — poll รอบถัดไปจะลองใหม่ (order มีอยู่แล้ว)
+    // PAY-N11 (qa #1071 D1): ไม่ใช่ error ของลูกค้า → ไม่ตั้ง error; สถานะรอ order แสดงข้อความเดียวตามกฎข้อ 50d
   }, [cart.id, countryCode, takeFallbackSlot, stopRefunded, router])
 
   // PAY-6b (spec 06 กฎข้อ 7A, AC-12b): ชำระแล้วแต่ยังไม่มี order → poll ต่อ และเรียก complete cart ของ Medusa เป็นทางสำรอง
