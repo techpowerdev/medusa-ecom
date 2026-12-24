@@ -1,0 +1,26 @@
+# PAY-N10 — ผล test (spec 06 กฎข้อ 49, AC-564–565) บน origin/develop 3a49d734
+# test-only: e2e Stripe test mode จริง ต่อใน apps/storefront/e2e/pay-27-promptpay-amount-changed.spec.ts
+# describe "PAY-N10 …" ตั้ง evidenceTarget { feature: "r72", taskId: "PAY-N10" } ของตัวเอง
+
+## ผลจริงจาก CI (Stripe test mode) — run 51488509133 ที่ head 6615df7e, storefront-e2e shard 5/6
+✓ 39 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:365:7 › PAY-N10 … › (i) QR แรก (ยอดไม่เปลี่ยน) กดแก้วิธีชำระ เลือกบัตร 4242 → order 1 รายการ และ PI พร้อมเพย์เดิม canceled (8.0s)
+✓ 40 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:399:7 › PAY-N10 … › (j) QR แสดงอยู่ → แก้จำนวนที่ /cart → PI เดิม canceled → ชำระพร้อมเพย์ใหม่ยอดใหม่ได้ order 1 รายการ (16.5s)
+- ทั้งสอง test รันจริง (ไม่ skip); CI ทุก job SUCCESS/SKIPPED ตาม classify, storefront-e2e flaky 0
+- annotation "PAY-N10 (j) checkout-button พาไปขั้น" = payment (จาก artifact e2e-evidence-5) → ไม่ได้เข้าทาง delivery fallback
+
+## ในเครื่องของ builder (ไม่มี Stripe key)
+- เครื่องของ builder ไม่มี Stripe test key (ตามกติการ่วม ห้ามโหลด key) → ทั้งสอง test skip ด้วย test.skip(!HAS_STRIPE_UI, NEED_UI) เหมือน test Stripe เดิมของไฟล์
+- ไม่มี red บน develop โดยตั้งใจ (กฎ 49: พฤติกรรมเดิมถูกอยู่แล้ว — test เป็น regression guard ของ v0.9.0)
+- mutant ในเครื่อง (ถอดการยกเลิกใน hook PAY-N7a) ไม่ได้รัน เพราะต้องใช้ key จริง — ระบุใน PR
+
+## ตรวจในเครื่อง
+$ npx playwright test --list e2e/pay-27-promptpay-amount-changed.spec.ts
+  [chromium] › pay-27-promptpay-amount-changed.spec.ts:365:7 › PAY-N10 เปลี่ยนวิธีชำระ/แก้จำนวนระหว่างแสดง QR พร้อมเพย์ › (i) QR แรก (ยอดไม่เปลี่ยน) กดแก้วิธีชำระ เลือกบัตร 4242 → order 1 รายการ และ PI พร้อมเพย์เดิม canceled
+  [chromium] › pay-27-promptpay-amount-changed.spec.ts:399:7 › PAY-N10 เปลี่ยนวิธีชำระ/แก้จำนวนระหว่างแสดง QR พร้อมเพย์ › (j) QR แสดงอยู่ → แก้จำนวนที่ /cart → PI เดิม canceled → ชำระพร้อมเพย์ใหม่ยอดใหม่ได้ order 1 รายการ
+Total: 11 tests in 1 file   (เดิม 9 + ใหม่ 2; test เดิมไม่แก้)
+$ pnpm lint        → 0 errors (warning เดิมของ repo ไม่เกี่ยวกับไฟล์นี้; eslint ไฟล์นี้ไม่มี warning)
+$ pnpm typecheck   → backend + storefront ผ่าน (tsconfig ของ storefront รวม e2e/**)
+$ pnpm --filter storefront test:e2e:unit → 426 passed
+
+## ขั้นที่ checkout-button พาไปใน (j)
+- CI run 51488509133: ขั้นที่ checkout-button พาไป = payment (annotation ใน HTML report, artifact e2e-evidence-5)

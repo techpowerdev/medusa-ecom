@@ -12,9 +12,11 @@ import {
   createCustomer,
   ok,
   publishableKey,
+  shippingOptionId,
   signInAs,
 } from "./support/medusa"
-import { isCartIdActionBody, isServerAction } from "./support/server-action"
+import { chooseOption } from "./support/select"
+import { isCartIdActionBody, isServerAction, waitForServerAction } from "./support/server-action"
 import {
   CARD_PROVIDER,
   HAS_STRIPE_UI,
@@ -353,4 +355,111 @@ test("(h) บัตร: ขั้น review มี session บัตร (ยั�
 
   await expectResetNotice(page)
   await reselectAndPay(page, request, c, CARD_PROVIDER)
+})
+
+// PAY-N10 (spec 06 กฎข้อ 49, AC-564–565 — test-only regression guard ของ v0.9.0): สองทางที่ลูกค้าทำบ่อยกับ Stripe test mode จริง
+// (i) QR แรก (ยอดไม่เปลี่ยน — guard PAY-N6) → เปลี่ยนเป็นบัตร (กฎ 44); (j) QR แสดงอยู่ → แก้จำนวนที่ /cart (hook PAY-N7a) → พร้อมเพย์ใหม่ (กฎ 45)
+test.describe("PAY-N10 เปลี่ยนวิธีชำระ/แก้จำนวนระหว่างแสดง QR พร้อมเพย์", () => {
+  test.use({ evidenceTarget: { feature: "r72", taskId: "PAY-N10" } })
+
+  test("(i) QR แรก (ยอดไม่เปลี่ยน) กดแก้วิธีชำระ เลือกบัตร 4242 → order 1 รายการ และ PI พร้อมเพย์เดิม canceled", async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+  }) => {
+    test.skip(!HAS_STRIPE_UI, NEED_UI)
+    test.setTimeout(240_000)
+    const c = await atReview(page, context, request, baseURL!, PROMPTPAY_PROVIDER)
+    const first = await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)
+    const total = await cartTotal(request, c)
+    // self-check: เส้นทาง QR แรก ไม่ใช่ (e) ที่ผ่าน QR ใหม่จากยอดเปลี่ยน
+    await expect(page.getByTestId("promptpay-amount-changed")).toHaveCount(0)
+
+    await step("กดแก้วิธีชำระ → ขั้น payment → บัตร 4242 → ยืนยันคำสั่งซื้อ → หน้า confirmed", async () => {
+      await page.getByTestId("edit-payment-button").click()
+      await expect(page).toHaveURL(STEP_PAYMENT, { timeout: 10_000 })
+      await expect(page.getByTestId("promptpay-amount-changed")).toHaveCount(0)
+      await choosePayment(page, CARD_PROVIDER)
+      await page.getByTestId("submit-order-button").click()
+      await expect(page).toHaveURL(/\/order\/[^/]+\/confirmed/, { timeout: 60_000 })
+    })
+
+    await step("order 1 รายการยอดเดิม และ PI พร้อมเพย์เดิม canceled ไม่มี charge", async () => {
+      const orders = await storeOrders(request, c)
+      expect(orders).toHaveLength(1)
+      expect(orders[0].total).toBe(total)
+      const intent = (await retrievePaymentIntent(request, first)) as unknown as { status: string; latest_charge: unknown }
+      expect(intent.status).toBe("canceled")
+      expect(intent.latest_charge ?? null).toBeNull()
+    })
+  })
+
+  test("(j) QR แสดงอยู่ → แก้จำนวนที่ /cart → PI เดิม canceled → ชำระพร้อมเพย์ใหม่ยอดใหม่ได้ order 1 รายการ", async ({
+    page,
+    context,
+    request,
+    baseURL,
+    step,
+    evidence,
+  }) => {
+    test.skip(!HAS_STRIPE_UI, NEED_UI)
+    test.setTimeout(300_000)
+    const c = await atReview(page, context, request, baseURL!, PROMPTPAY_PROVIDER)
+    const first = await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)
+    const before = await cartTotal(request, c)
+
+    await step("กลับตะกร้าด้วย back-to-cart-link → แก้จำนวนเป็น 2 → PI เดิม canceled และ session ของ PI เดิมหายจาก cart", async () => {
+      await page.getByTestId("back-to-cart-link").click()
+      await expect(page).toHaveURL(new RegExp(`/${CC}/cart(\\?|$)`), { timeout: 10_000 })
+      const row = page.getByTestId("product-row")
+      await expect(row).toHaveCount(1)
+      // body ของ `updateLineItem({ lineId, quantity: 2 })` — หน้า /cart ยิง action อื่นเองได้ จึงเลือกจาก argument
+      const updated = waitForServerAction(page, (body) => body.includes('"quantity":2'))
+      await chooseOption(row.getByTestId("product-select-button"), "2")
+      await updated
+      await expect
+        .poll(async () => (await retrievePaymentIntent(request, first)).status, { timeout: 15_000, intervals: [500] })
+        .toBe("canceled")
+      const { sessions } = await cartPaymentState(request, pk, c.customer, c.cartId)
+      expect(sessions.map((s) => s.data?.id)).not.toContain(first)
+      expect(await cartTotal(request, c)).toBeGreaterThan(before)
+      await evidence("01-cart-quantity-2-after-qr")
+    })
+
+    let renewed = ""
+    let total = 0
+    await step("ไปชำระเงิน → เลือกพร้อมเพย์ใหม่ → QR ของ PI ใหม่ยอดใหม่ (× 100) requires_action", async () => {
+      await page.getByTestId("checkout-button").click()
+      await expect(page).toHaveURL(/[?&]step=(payment|delivery)(&|$)/, { timeout: 15_000 })
+      // กฎ 49 AC-565: ถ้า refresh ของ cart ล้าง shipping แล้วพาไปขั้น delivery ให้เลือก Standard เดิมต่อ (บันทึกขั้นที่เจอใน report)
+      const landed = new URL(page.url()).searchParams.get("step") ?? ""
+      test.info().annotations.push({ type: "PAY-N10 (j) checkout-button พาไปขั้น", description: landed })
+      if (landed === "delivery") {
+        const standardId = await shippingOptionId(request, context, pk, c.customer, "Standard")
+        await page.locator(`[data-testid="delivery-option-radio"][data-option-id="${standardId}"]`).click()
+        await page.getByTestId("submit-delivery-option-button").click()
+        await expect(page).toHaveURL(STEP_PAYMENT, { timeout: 15_000 })
+      }
+      await choosePayment(page, PROMPTPAY_PROVIDER)
+      await page.getByTestId("submit-order-button").click()
+      await expect(page.getByTestId("promptpay-qr")).toBeVisible({ timeout: 30_000 })
+      total = await cartTotal(request, c)
+      renewed = await sessionIntentId(request, pk, c.customer, c.cartId, PROMPTPAY_PROVIDER)
+      expect(renewed).not.toBe(first)
+      const intent = (await retrievePaymentIntent(request, renewed)) as unknown as { status: string; amount: number }
+      expect(intent.status).toBe("requires_action")
+      expect(intent.amount).toBe(Math.round(total * 100))
+      await evidence("02-promptpay-qr-new-total")
+    })
+
+    await step("จ่าย PI ใหม่ (test mode) → หน้า confirmed และ order 1 รายการยอดใหม่", async () => {
+      await authorizePromptPay(context, request, renewed)
+      await expect(page).toHaveURL(/\/order\/[^/]+\/confirmed/, { timeout: 60_000 })
+      const orders = await storeOrders(request, c)
+      expect(orders).toHaveLength(1)
+      expect(orders[0].total).toBe(total)
+    })
+  })
 })
