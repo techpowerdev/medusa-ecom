@@ -20,3 +20,13 @@ test("AC-163(c): docs/guides/admin-promotions.md มีอยู่ เป็น
     expect(guide, `คู่มือต้องมี "${label}"`).toContain(label)
   }
 })
+
+// CORE-N18 (spec 01 กฎข้อ 198d, AC-567): backend ตั้ง Tax inclusive ให้อัตโนมัติ — คู่มือไม่สั่งให้เปิดสวิตช์เองแล้ว
+test("AC-567: คู่มือบอกว่ายอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT และระบบตั้ง Tax inclusive ให้อัตโนมัติ", () => {
+  const guide = fs.readFileSync(GUIDE, "utf8")
+  expect(guide).toContain(
+    "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT — ระบบตั้ง Tax inclusive ให้อัตโนมัติ สวิตช์ที่ปิดจะถูกเปิดเมื่อบันทึก"
+  )
+  expect(guide).not.toContain("ต้องเปิดเองทุกครั้ง")
+  expect(guide).not.toContain("**เปิดสวิตช์")
+})

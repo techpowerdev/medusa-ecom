@@ -6,6 +6,7 @@ import { adminFlashSaleMiddlewares } from './admin/flash-sales/middlewares'
 import { adminGroupBuyMiddlewares } from './admin/group-buy/middlewares'
 import { adminPaymentMiddlewares } from './admin/payments/middlewares'
 import { adminPromotionLockMiddlewares } from './admin/promotions/group-buy-lock'
+import { adminPromotionTaxInclusiveMiddlewares } from './admin/promotions/fixed-tax-inclusive'
 import { storeEvoucherMiddlewares } from './store/evouchers/middlewares'
 import { storeFlashSaleMiddlewares } from './store/flash-sales/middlewares'
 import { storeCustomerMeMiddlewares } from './store/customers/me/middlewares'
@@ -59,6 +60,8 @@ export default defineMiddlewares({
     ...adminPaymentMiddlewares,
     // GB-25 (spec 04 กฎข้อ 48, ADR-026): ล็อก promotion `GB-<token>` ของกลุ่ม + campaign ของแคมเปญ group buy ที่ไม่ใช่ draft
     ...adminPromotionLockMiddlewares,
+    // CORE-N18 (spec 01 กฎข้อ 198, ADR-011 ภาคผนวก r73): fixed ของสกุลรวมภาษีบันทึก is_tax_inclusive: true — หลัง guard ของ GB (198b)
+    ...adminPromotionTaxInclusiveMiddlewares,
     // CORE-6 (spec 01 "ไม่มี guest"): cart + checkout ต้องมี customer ที่ล็อกอิน (AC-6)
     {
       matcher: '/store/carts*',

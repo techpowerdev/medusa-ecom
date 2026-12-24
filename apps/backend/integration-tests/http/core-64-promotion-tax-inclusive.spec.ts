@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
+import type { CreatePromotionDTO } from "@medusajs/framework/types"
+import { createProductsWorkflow, createPromotionsWorkflow } from "@medusajs/medusa/core-flows"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
 import { createAdminUser } from "../helpers/admin"
@@ -11,6 +12,7 @@ jest.setTimeout(180 * 1000)
 // CORE-64: spec 01 กฎข้อ 122 + AC-163(a) — promotion fixed ของร้านตั้ง is_tax_inclusive: true → ลดเท่าที่ตั้งพอดี
 // ราคา THB ของ seed รวม VAT 7% (fixture เดียวกับ AC-20c ของ spec 04: สินค้า ฿1,070 qty 1)
 // test ฝั่ง true ผ่านบน develop ได้ทันที (พฤติกรรมของ Medusa) — control ฝั่ง false พิสูจน์ว่า test แยกสองฝั่งได้
+// CORE-N18 (กฎข้อ 198, AC-566): route ของ Medusa บังคับ fixed เป็น true แล้ว → control สร้างด้วย workflow ตรง (ไม่ผ่าน route)
 const SHIPPING_ADDRESS = {
   first_name: "Somchai",
   last_name: "Jaidee",
@@ -102,14 +104,20 @@ medusaIntegrationTestRunner({
       variantId = result[0].variants![0].id
     })
 
-    /** สร้าง promotion ผ่าน admin API แล้วใช้กับ cart ใหม่ของลูกค้าเจ้าของ cart คืนส่วนลดที่ได้ */
-    const applyPromotion = async (method: Method, is_tax_inclusive?: boolean) => {
+    /** สร้าง promotion ผ่าน admin API (หรือ workflow ตรงเมื่อ viaWorkflow) แล้วใช้กับ cart ใหม่ของลูกค้าเจ้าของ cart คืนส่วนลดที่ได้ */
+    const applyPromotion = async (method: Method, is_tax_inclusive?: boolean, viaWorkflow = false) => {
       const code = `CORE64-${method.type}-${method.target_type}-${String(is_tax_inclusive)}`.toUpperCase()
-      const { data: created } = await api
-        .post("/admin/promotions", promotionBody(code, method, is_tax_inclusive), adminHeaders)
-        .catch(plain("create promotion"))
+      const body = promotionBody(code, method, is_tax_inclusive)
+      const promotionId = viaWorkflow
+        ? (
+            await createPromotionsWorkflow(getContainer()).run({
+              // body รูปเดียวกับ route (max_quantity: null ของ across) — type ของ workflow ไม่รับ null แต่ module รับ
+              input: { promotionsData: [body as unknown as CreatePromotionDTO] },
+            })
+          ).result[0].id
+        : (await api.post("/admin/promotions", body, adminHeaders).catch(plain("create promotion"))).data.promotion.id
       const { data: fetched } = await api
-        .get(`/admin/promotions/${created.promotion.id}`, adminHeaders)
+        .get(`/admin/promotions/${promotionId}`, adminHeaders)
         .catch(plain("get promotion"))
 
       const email = `core64+${Date.now()}${Math.random()}@example.com`
@@ -153,8 +161,8 @@ medusaIntegrationTestRunner({
         expect(r.isTaxInclusive).toBe(true)
       })
 
-      it("control: fixed 100 items ที่ is_tax_inclusive: false → |discount_total − 100| > 1 (qa #384 O-1)", async () => {
-        const r = await applyPromotion(FIXED_ITEMS, false)
+      it("control: fixed 100 items ที่ is_tax_inclusive: false (workflow ตรง) → |discount_total − 100| > 1 (qa #384 O-1)", async () => {
+        const r = await applyPromotion(FIXED_ITEMS, false, true)
         expect(Math.abs(r.discountTotal - 100)).toBeGreaterThan(1)
         expect(r.isTaxInclusive).toBe(false)
       })

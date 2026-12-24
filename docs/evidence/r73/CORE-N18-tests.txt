@@ -1,0 +1,55 @@
+# CORE-N18 — ผล test (spec 01 กฎข้อ 198, AC-566–567, ADR-011 ภาคผนวก r73) บน origin/develop a96a60d0
+# รันในเครื่องของ builder ทีละไฟล์ (TEST_TYPE=integration:http, Redis db 2)
+
+## Red บน develop (test ใหม่ + migration script เปล่า ก่อนเขียน middleware/script)
+      ✕ (1) สร้าง fixed items/each ฿100 ที่ส่ง false → true และ discount_total = 100 (1816 ms)
+      ✕ (2) สร้าง fixed items/each ฿100 ที่ไม่ส่ง key → true และ discount_total = 100 (2919 ms)
+      ✕ (3) สร้าง fixed order/across ฿100 ที่ส่ง false → true และ discount_total = 100 (1198 ms)
+      ✓ (4) percentage 10% ไม่ถูกแตะ: false คง false, true คง true — discount 107 เท่ากัน (6392 ms)
+      ✕ (5) fixed เดิมที่เป็น false → แก้ { is_tax_inclusive: false, code } → true (1626 ms)
+      ✕ (5b) body รูปฟอร์มแก้ของ dashboard (ไม่มี currency_code/target_type) → true และ discount 100 (833 ms)
+      ✕ (5c) buy-get ที่ application_method.type = fixed สร้างผ่าน route ส่ง false → true (1078 ms)
+      ✓ (6) GB-* ที่ผูกกลุ่ม → error locked เดิม (กฎข้อ 48 spec 04) และค่าไม่เปลี่ยน (1382 ms)
+      ✕ (7) GBT-* จาก API group buy ที่ false คง false; แก้ผ่าน route แบบ (5b) → true (2527 ms)
+      ✕ แก้ fixed false → true, ไม่แตะ GB-* และ percentage; รันซ้ำไม่เปลี่ยนอะไร (3030 ms)
+Tests:       8 failed, 2 passed, 10 total
+- ทุกข้อที่ล้มล้มด้วย Expected: true / Received: false (is_tax_inclusive ยังเป็น false) — ตรงกับ "ล้มบน develop: (1)(2)(3)(5)(5b)(5c)(7)" + AC-567
+- (4) และ (6) ผ่านบน develop ตามที่คาด (percentage ไม่ถูกแตะ, GB-* ได้ error locked เดิม)
+
+## Green — integration-tests/http/core-n18-promotion-fixed-tax-inclusive.spec.ts
+      ✓ (1) สร้าง fixed items/each ฿100 ที่ส่ง false → true และ discount_total = 100 (13349 ms)
+      ✓ (2) สร้าง fixed items/each ฿100 ที่ไม่ส่ง key → true และ discount_total = 100 (16659 ms)
+      ✓ (3) สร้าง fixed order/across ฿100 ที่ส่ง false → true และ discount_total = 100 (18198 ms)
+      ✓ (4) percentage 10% ไม่ถูกแตะ: false คง false, true คง true — discount 107 เท่ากัน (43695 ms)
+      ✓ (5) fixed เดิมที่เป็น false → แก้ { is_tax_inclusive: false, code } → true (9288 ms)
+      ✓ (5b) body รูปฟอร์มแก้ของ dashboard (ไม่มี currency_code/target_type) → true และ discount 100 (21968 ms)
+      ✓ (5c) buy-get ที่ application_method.type = fixed สร้างผ่าน route ส่ง false → true (6557 ms)
+      ✓ (6) GB-* ที่ผูกกลุ่ม → error locked เดิม (กฎข้อ 48 spec 04) และค่าไม่เปลี่ยน (9320 ms)
+      ✓ (7) GBT-* จาก API group buy ที่ false คง false; แก้ผ่าน route แบบ (5b) → true (6729 ms)
+      ✓ แก้ fixed false → true, ไม่แตะ GB-* และ percentage; รันซ้ำไม่เปลี่ยนอะไร (14763 ms)
+Tests:       10 passed, 10 total
+
+## Regression — integration-tests/http/core-64-promotion-tax-inclusive.spec.ts (control false ย้ายไปสร้างด้วย workflow ตรง)
+      ✓ Amount off products: fixed 100 items/each → discount_total = 100 และ total ลด 100 (6397 ms)
+      ✓ Amount off order: fixed 100 order/across → discount_total = 100 และ total ลด 100 (7610 ms)
+      ✓ control: fixed 100 items ที่ is_tax_inclusive: false (workflow ตรง) → |discount_total − 100| > 1 (qa #384 O-1) (5742 ms)
+      ✓ percentage 10 items ที่ไม่ส่ง is_tax_inclusive → discount_total = 107 (7303 ms)
+      ✓ percentage 10 items ที่ส่ง is_tax_inclusive: true → discount_total = 107 (8493 ms)
+Tests:       5 passed, 5 total
+
+## Regression — integration-tests/http/group-buy-promotion-lock.spec.ts (guard GB บน matcher เดียวกัน, ลำดับ guard)
+Tests:       30 passed, 30 total
+- รอบแรกที่รันพร้อม lint/typecheck ล้ม 30 ข้อด้วย hook timeout 180 วิ (เครื่องหน่วยความจำเต็ม — storefront typecheck โดน SIGKILL พร้อมกัน) รันซ้ำเดี่ยวผ่านครบ
+
+## Unit
+- src/lib/__tests__/promotion-fixed-tax-inclusive.unit.spec.ts: 4 passed (ค่าผล field ต่อ field)
+- pnpm --filter backend test:unit:
+  Test Suites: 163 passed, 163 total
+  Tests:       3193 passed, 3193 total
+- apps/storefront e2e/core-64-admin-promotions-guide.unit.spec.ts (AC-163(c) + AC-567 คู่มือ): 2 passed
+
+## อื่นๆ
+- pnpm lint: 0 errors (warning 4 ตัวเดิมของไฟล์ที่ไม่ได้แตะ) · pnpm typecheck (backend + storefront): ผ่าน · pnpm --filter backend build: ผ่าน
+- กฎ 198f grep type: "fixed" ใน e2e/ + integration-tests/: ไฟล์ที่สร้าง fixed ผ่าน POST /admin/promotions โดยไม่ส่ง true มีแค่
+  e2e/pay-27-promptpay-amount-changed.spec.ts (ยอดที่คาดอ่านจาก cart.total จริง ไม่ผูกกับ 7%) — ต้องใช้ Stripe test key รอผลจาก CI;
+  sfui-24a/24c/24d, core-64-promotion-fixed-vat ส่ง true อยู่แล้ว; flash-sale-active/group-buy-campaigns/group-buy-groups สร้างด้วย module/workflow ตรง (ไม่ผ่าน route)
