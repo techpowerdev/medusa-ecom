@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { updateLineItem } from "@lib/data/cart"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { cartQuantityOptions } from "@lib/util/cart-quantity-options"
+import { stockNotice } from "@lib/util/inventory"
 import {
   INSUFFICIENT_INVENTORY,
   INSUFFICIENT_INVENTORY_MESSAGE,
@@ -60,6 +61,8 @@ type ItemProps = {
   promotions?: PricedPromotion[] | null
   /** FS-34 (spec 03 กฎข้อ 39): หน่วยราคา flash ของ line จาก allocation (แทนคำเตือนเกินโควตา/สิทธิ์ของกฎข้อ 20b, 26b) */
   flashUnits?: number
+  /** CORE-N22 (spec 01 กฎข้อ 202c–e): เพดานตามสต็อกของ variant (`stockCap`) — null/ไม่ส่ง = ไม่จำกัด (อ่านสต็อกล้ม = พฤติกรรมเดิม) */
+  stockCap?: number | null
 }
 
 const Item = ({
@@ -68,7 +71,9 @@ const Item = ({
   currencyCode,
   promotions,
   flashUnits,
+  stockCap = null,
 }: ItemProps) => {
+  const notice = stockNotice(item.quantity, stockCap)
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState<Awaited<ReturnType<typeof changeLineQuantity>>>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -171,10 +176,10 @@ const Item = ({
             />
             {/* SFUI-16c (spec 09 กฎ 40b, 45; ADR-033): Select ของ shadcn ประกอบตามตัวอย่าง docs — ไม่มี label ที่มองเห็น → ไม่มี Field,
                 aria-label ไทย; controlled ด้วย item.quantity (server action ปฏิเสธ → ค่าคงเดิม) และ Radix เรียก onValueChange เฉพาะเมื่อค่าเปลี่ยน
-                CORE-44 (กฎข้อ 102b): 1..10 + จำนวนจริงเมื่อ > 10 — stock ตรวจโดย Medusa ตอนแก้จำนวน */}
+                CORE-N22 (กฎข้อ 202c–d แทน 102b): 1..min(10, สต็อก) + จำนวนจริงของ line; สต็อก 0 → disabled (ปุ่มลบยังใช้ได้) — Medusa ตรวจซ้ำตอนแก้จำนวน */}
             {/* CORE-105 (กฎข้อ 166b): disabled ระหว่างอัปเดต (เลือกจนได้ผลของ action) — กันเลือกซ้อนระหว่างรอ; spinner คงเดิม */}
             <Select
-              disabled={updating}
+              disabled={updating || stockCap === 0}
               value={String(item.quantity)}
               onValueChange={(value) => changeQuantity(parseInt(value))}
             >
@@ -189,7 +194,7 @@ const Item = ({
                 </SelectValue>
               </SelectTrigger>
               <SelectContent data-testid="product-select-button-options">
-                {cartQuantityOptions(item.quantity).map((quantity) => (
+                {cartQuantityOptions(item.quantity, stockCap).map((quantity) => (
                   <SelectItem
                     value={String(quantity)}
                     key={quantity}
@@ -204,6 +209,8 @@ const Item = ({
             {/* SFUI-26j (กฎ 105): Spinner ของ shadcn — size-4 = 16px เท่า icon เดิม */}
             {updating && <Spinner aria-label="กำลังโหลด" className="motion-reduce:animate-none" />}
           </div>
+          {/* CORE-N22 (spec 01 กฎข้อ 202d): ข้อความในแถว = FieldError ตามกฎ 74 (b) ของ spec 09 */}
+          {notice && <FieldError data-testid="cart-item-stock-notice">{notice}</FieldError>}
           {/* SFUI-21d (spec 09 กฎ 74 (b)): error ในเซลล์ของแถว = FieldError (inline) */}
           {error && <FieldError data-testid="product-error-message">{error.message}</FieldError>}
           {/* CORE-N4 (กฎข้อ 185): 401 → ลิงก์ login ที่กลับหน้าเดิม (AccountLink ของ CORE-103) ใต้ข้อความ; CORE-N6 (กฎข้อ 187a): สูง ≥ 24px;

@@ -18,3 +18,24 @@ export const canPurchaseVariant = (
   (!variant.manage_inventory ||
     !!variant.allow_backorder ||
     (variant.inventory_quantity ?? 0) >= quantity)
+
+/**
+ * CORE-N22 (spec 01 กฎข้อ 202a): เพดานจำนวนตามสต็อก — managed และไม่ backorder → max(0, inventory_quantity); นอกนั้น null (ไม่จำกัด)
+ */
+export const stockCap = (
+  variant:
+    | Pick<HttpTypes.StoreProductVariant, "manage_inventory" | "allow_backorder" | "inventory_quantity">
+    | null
+    | undefined
+): number | null =>
+  variant?.manage_inventory && !variant.allow_backorder
+    ? Math.max(0, variant.inventory_quantity ?? 0)
+    : null
+
+/** CORE-N22 (กฎข้อ 202d): ข้อความใต้ line ใน /cart ที่จำนวนเกินสต็อก — null = ไม่แสดง (cap null = ไม่จำกัด) */
+export const stockNotice = (quantity: number, cap: number | null) =>
+  cap === null || quantity <= cap
+    ? null
+    : cap === 0
+    ? "สินค้าหมดแล้ว กรุณาลบออกจากตะกร้า"
+    : `สินค้าเหลือ ${cap} ชิ้น กรุณาลดจำนวน`

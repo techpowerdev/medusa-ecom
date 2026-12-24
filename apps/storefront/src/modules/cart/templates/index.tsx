@@ -19,6 +19,7 @@ const CartTemplate = ({
   flashMaybeEnded,
   flashAllocation,
   shippingOptions,
+  stockCaps,
 }: {
   cart: HttpTypes.StoreCart | null
   /** PAY-32 (spec 06 กฎข้อ 34c): id ของ cart ที่ complete แล้วที่ cookie ชี้ (`cart` = null) → notice ว่าสั่งซื้อแล้ว + ปุ่มคำสั่งซื้อ
@@ -35,6 +36,8 @@ const CartTemplate = ({
   flashAllocation?: CartFlashAllocations | null
   /** EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้วสำหรับแถวค่าจัดส่งของ `Summary` */
   shippingOptions?: { id: string }[]
+  /** CORE-N22 (spec 01 กฎข้อ 202c): variant id → เพดานตามสต็อก */
+  stockCaps?: Record<string, number | null>
 }) => {
   return (
     <div className="py-12">
@@ -63,7 +66,7 @@ const CartTemplate = ({
                   <Divider />
                 </>
               )}
-              <ItemsTemplate cart={cart} flashUnits={flashUnitsByLine(flashAllocation)} />
+              <ItemsTemplate cart={cart} flashUnits={flashUnitsByLine(flashAllocation)} stockCaps={stockCaps} />
             </div>
             <div className="relative" data-testid="cart-summary-column">
               <div className="flex flex-col gap-y-8 sticky top-12">

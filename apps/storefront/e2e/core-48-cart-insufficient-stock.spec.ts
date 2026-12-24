@@ -21,6 +21,8 @@ import { THAI } from "./support/thai-text"
 // CORE-48 (spec 01 กฎข้อ 106, AC-143): แก้จำนวนบน /cart เกิน stock → Medusa 2.22.1 ตอบ 400 `insufficient_inventory`
 // → `product-error-message` แสดง INSUFFICIENT_INVENTORY_MESSAGE, select กลับเป็นจำนวนจริง (Medusa ไม่แก้ line)
 // แล้วแก้จำนวนที่มี stock → error หาย; ที่ 375 error อยู่ในการ์ดของ line นั้น (layout ของ CORE-47)
+// CORE-N22 (กฎข้อ 202c): ตัวเลือกมีเพดานตามสต็อกแล้ว → เปิด /cart ตอน stock 10 (ตัวเลือก 1..10) แล้วลด stock เหลือ 5 ก่อนเลือก 10
+// (หน้าที่เปิดอยู่ยังเห็นสต็อกเดิม — แบบสต็อกถูกซื้อตัดหน้า) ให้ Medusa ปฏิเสธเหมือนเดิม
 test.use({ evidenceTarget: { feature: "core", taskId: "CORE-48" } })
 
 const VIEWPORTS = [
@@ -28,6 +30,7 @@ const VIEWPORTS = [
   { width: 375, height: 812 },
 ]
 const STOCK = 5
+const INITIAL_STOCK = 10
 
 /** body ของ `updateLineItem({ lineId, quantity })` — หน้า /cart ยิง action อื่นเองได้ จึงเลือกจาก argument */
 const isUpdateBody = (quantity: number) => (body: string) => {
@@ -97,6 +100,7 @@ for (const viewport of VIEWPORTS) {
         await page.goto(`/${CC}/cart`)
         await expect(page.getByTestId("product-row")).toHaveCount(1)
         await expectSelected(select, "1")
+        await setStocked(request, admin, product.inventoryItemId, product.locationId, STOCK)
         await selectQuantity(page, 10)
         await expect(error).toBeVisible()
         await expect(error).toHaveText(INSUFFICIENT_INVENTORY_MESSAGE)
@@ -155,7 +159,16 @@ async function createCart(request: APIRequestContext, headers: Headers, variantI
   return cart.id as string
 }
 
-/** สินค้าของ test เอง `manage_inventory: true` stock 5 ที่ location ของ seed (ไม่ขึ้นกับ stock ของสินค้า seed) */
+/** ตั้ง `stocked_quantity` ของ inventory item ที่ location ของ seed */
+async function setStocked(request: APIRequestContext, admin: Headers, itemId: string, locationId: string, stocked: number) {
+  const res = await request.post(`${BACKEND_URL}/admin/inventory-items/${itemId}/location-levels/${locationId}`, {
+    headers: admin,
+    data: { stocked_quantity: stocked },
+  })
+  expect(res.ok(), `update stock level: ${res.status()}`).toBe(true)
+}
+
+/** สินค้าของ test เอง `manage_inventory: true` stock 10 ที่ location ของ seed (ไม่ขึ้นกับ stock ของสินค้า seed) — test ลดเหลือ 5 เอง */
 async function createStockedProduct(request: APIRequestContext, admin: Headers, runId: string) {
   const get = async (path: string) => {
     const res = await request.get(`${BACKEND_URL}${path}`, { headers: admin })
@@ -191,7 +204,12 @@ async function createStockedProduct(request: APIRequestContext, admin: Headers, 
   const variant = product.variants[0]
   await post(`/admin/inventory-items/${variant.inventory_items[0].inventory_item_id}/location-levels`, {
     location_id: stock_locations[0].id,
-    stocked_quantity: STOCK,
+    stocked_quantity: INITIAL_STOCK,
   })
-  return { productId: product.id as string, variantId: variant.id as string }
+  return {
+    productId: product.id as string,
+    variantId: variant.id as string,
+    inventoryItemId: variant.inventory_items[0].inventory_item_id as string,
+    locationId: stock_locations[0].id as string,
+  }
 }
