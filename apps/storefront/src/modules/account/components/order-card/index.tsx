@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { useMemo } from "react"
 import { orderPreview } from "@lib/util/order-preview"
@@ -6,6 +7,7 @@ import Thumbnail from "@modules/products/components/thumbnail"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { convertToLocale } from "@lib/util/money"
 import { formatDate } from "@lib/util/date"
+import { orderStatusLabel } from "@lib/util/order-status"
 import { HttpTypes } from "@medusajs/types"
 
 type OrderCardProps = {
@@ -25,8 +27,17 @@ const OrderCard = ({ order }: OrderCardProps) => {
 
   return (
     <div className="bg-white flex flex-col" data-testid="order-card">
-      <div className="uppercase text-base leading-6 font-semibold mb-1">
-        #<span data-testid="order-display-id">{order.display_id}</span>
+      {/* CORE-N20 (spec 01 กฎข้อ 200c): สถานะ order — ยกเลิก = destructive, อื่นๆ = secondary */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <div className="uppercase text-base leading-6 font-semibold">
+          #<span data-testid="order-display-id">{order.display_id}</span>
+        </div>
+        <Badge
+          variant={order.status === "canceled" ? "destructive" : "secondary"}
+          data-testid="order-card-status"
+        >
+          {orderStatusLabel(order)}
+        </Badge>
       </div>
       <div className="flex items-center divide-x divide-gray-200 text-xs leading-5 font-normal text-foreground">
         <span className="pr-2" data-testid="order-created-at">
