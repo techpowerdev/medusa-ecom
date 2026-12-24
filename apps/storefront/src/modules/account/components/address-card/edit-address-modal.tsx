@@ -17,10 +17,21 @@ import { HttpTypes } from "@medusajs/types"
 import { ADDRESS_COUNTRY_CODE } from "@lib/util/address-required"
 import RequiredMark from "@modules/common/components/required-mark"
 import { SquarePen, Trash2, X } from "lucide-react"
-import React, { useEffect, useId, useState } from "react"
+import React, { useEffect, useId, useRef, useState } from "react"
 import { Controller } from "react-hook-form"
 
 import { Button } from "@/components/button"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import {
   Dialog,
   DialogClose,
@@ -170,6 +181,8 @@ const EditAddress: React.FC<EditAddressProps> = ({
   const [removing, setRemoving] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const { state, open, close } = useToggleState(false)
+  // SFUI-N17 (กฎ 131c): กดยืนยันแค่ตั้ง flag — เริ่มลบใน onCloseAutoFocus หลัง Radix คืน focus ให้ปุ่ม (ปุ่มถือ focus ตอนเริ่ม busy — กฎ 127b)
+  const confirmed = useRef(false)
 
   // SFUI-N10 (spec 09 กฎ 124b): ลบล้ม (action reject หรือคืน `{ error }`) → ปุ่มกลับมากดได้ + ข้อความใต้ปุ่ม; unauthorized → SIGN_IN_AGAIN_MESSAGE
   const removeAddress = async () => {
@@ -220,12 +233,44 @@ const EditAddress: React.FC<EditAddressProps> = ({
               แก้ไข
             </Button>
           </DialogTrigger>
-          <Button variant="ghost" onClick={removeAddress} busy={removing} data-testid="address-delete-button">
-            {/* SFUI-N1 (กฎ 115b — qa #984 D2): spinner ในปุ่มที่มีข้อความ aria-hidden — ชื่อปุ่ม = "ลบ"
-                SFUI-N4 (กฎ 118b): ระหว่างลบ `busy` → aria-busy="true" + disabled (กันกดซ้ำ) */}
-            {removing ? <Spinner aria-label="กำลังโหลด" aria-hidden="true" className="motion-reduce:animate-none" /> : <Trash2 />}
-            ลบ
-          </Button>
+          {/* SFUI-N17 (กฎ 131a): ปุ่มลบเป็น AlertDialogTrigger (ref ผ่าน Slot — กฎ 127c); ยกเลิก/Esc → ไม่ลบ, focus กลับปุ่ม (Radix) */}
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" busy={removing} data-testid="address-delete-button">
+                {/* SFUI-N1 (กฎ 115b — qa #984 D2): spinner ในปุ่มที่มีข้อความ aria-hidden — ชื่อปุ่ม = "ลบ"
+                    SFUI-N4 (กฎ 118b): ระหว่างลบ `busy` → aria-busy="true" + disabled (กันกดซ้ำ) */}
+                {removing ? <Spinner aria-label="กำลังโหลด" aria-hidden="true" className="motion-reduce:animate-none" /> : <Trash2 />}
+                ลบ
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent
+              data-testid="address-delete-dialog"
+              onCloseAutoFocus={() => {
+                if (!confirmed.current) return
+                confirmed.current = false
+                removeAddress()
+              }}
+            >
+              <AlertDialogHeader>
+                <AlertDialogTitle>ลบที่อยู่นี้?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {line}
+                  <br />
+                  ลบแล้วกู้คืนไม่ได้
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="address-delete-cancel">ยกเลิก</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => (confirmed.current = true)}
+                  data-testid="address-delete-confirm"
+                >
+                  ลบ
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           {deleteError && (
             // SFUI-N10 (กฎ 124b): ขึ้นบรรทัดใหม่ใต้ปุ่ม (basis-full) — FieldError มี role="alert"
             <FieldError className="basis-full" data-testid="address-delete-error">

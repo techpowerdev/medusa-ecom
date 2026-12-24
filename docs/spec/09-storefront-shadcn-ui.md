@@ -2405,7 +2405,7 @@ Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — back
      (d) testid/ข้อความ "ลบ" ของ `address-delete-button`, AC-487 (b), AC-500 (3), AC ของ SFUI-N10 (กฎ 124) และ SFUI-N13 (กฎ 127) คงเดิม — test ที่กดลบเพิ่มขั้นกด `address-delete-confirm`; ไม่แก้ `src/components/ui/alert-dialog.tsx`
 
 ### Acceptance criteria (r73 — spec 09)
-- AC-576 (SFUI-N17, กฎ 131) unit render ของจริง `src/sfui-n17-address-delete-confirm.test.tsx`: คลิก `address-delete-button` → `address-delete-dialog` (role `alertdialog`) และ `deleteCustomerAddress` ไม่ถูกเรียก (ล้มบน develop);
+- ☑ AC-576 (SFUI-N17, กฎ 131) unit render ของจริง `src/sfui-n17-address-delete-confirm.test.tsx`: คลิก `address-delete-button` → `address-delete-dialog` (role `alertdialog`) และ `deleteCustomerAddress` ไม่ถูกเรียก (ล้มบน develop);
   `address-delete-cancel` → ไม่เรียก; `address-delete-confirm` → เรียก 1 ครั้งด้วย id, ปุ่มการ์ด `aria-busy="true"` ระหว่างรอ; action คืน `{ error: "failed" }` → `address-delete-error` (กฎ 124b);
   e2e `e2e/sfui-n17-address-delete-confirm.spec.ts` (390 + 1280, ลูกค้ามีที่อยู่ 2 รายการ): กดลบ → Esc → `address-container` ยัง 2 และ focus อยู่ที่ `address-delete-button`; กดลบ → `address-delete-confirm` → เหลือ 1;
   คีย์บอร์ด: Tab ถึงปุ่ม → Enter → Tab ถึง `address-delete-confirm` → Enter → ลบได้; คีย์บอร์ด + `page.route` ให้ server action ลบตอบ 500 → `address-delete-error` และ
@@ -2414,7 +2414,7 @@ Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — back
 ### Test plan / Tasks (r73 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N17 | ☐ AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | `modules/account/components/address-card/edit-address-modal.tsx`, unit ใหม่, e2e ใหม่ + e2e เดิมที่กดลบ | ~40 + ~150 test | AC-576 | PR เอกสาร r73 | ✓ (390/1280 + คีย์บอร์ด) |
+| SFUI-N17 | ☑ AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | `modules/account/components/address-card/edit-address-modal.tsx`, unit ใหม่, e2e ใหม่ + e2e เดิมที่กดลบ | ~40 + ~150 test | AC-576 | PR เอกสาร r73 | ✓ (390/1280 + คีย์บอร์ด) |
 
 ∥ ทุก task r73 · closure `refund_email`: ไม่อยู่ (`modules/account/*`) — ยกเว้น e2e support ที่แตะ · evidence `docs/evidence/r73/SFUI-N17/`
 

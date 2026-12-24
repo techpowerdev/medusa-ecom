@@ -218,6 +218,23 @@ async function expectHiddenCountry(scope: Locator, name: string) {
   await expect(scope.locator(`input[type="hidden"][name="${name}"]`)).toHaveValue("th")
 }
 
+/** SFUI-N17 (spec 09 กฎ 131d): กดลบที่อยู่ → ยืนยันใน AlertDialog (เมาส์ หรือคีย์บอร์ด: Enter → Tab ถึง address-delete-confirm → Enter) */
+async function deleteAddress(page: Page, button: Locator, how: "mouse" | "keyboard" = "mouse") {
+  const confirm = page.getByTestId("address-delete-confirm")
+  if (how === "keyboard") {
+    await button.focus()
+    await page.keyboard.press("Enter")
+    await expect(page.getByTestId("address-delete-cancel")).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(confirm).toBeFocused()
+    await page.keyboard.press("Enter")
+  } else {
+    await button.click()
+    await confirm.click()
+  }
+  await expect(page.getByTestId("address-delete-dialog")).toHaveCount(0)
+}
+
 const SAVED_TH = {
   first_name: "สมศรี",
   last_name: "มีสุข",
@@ -409,7 +426,7 @@ test("AC-487 (b): address-delete-button ระหว่างลบ — spinner 
     }
     return route.fallback()
   })
-  await button.click()
+  await deleteAddress(page, button)
   await expect.poll(() => held).toBe(1)
   const spinner = button.locator("svg.animate-spin")
   await expect(spinner).toHaveCount(1)
@@ -451,7 +468,7 @@ test("AC-500 (3): address-delete-button ระหว่างลบ aria-busy=tr
   })
 
   await step("ระหว่างลบ (server action ค้าง): aria-busy=true + disabled", async () => {
-    await button.click()
+    await deleteAddress(page, button)
     await expect.poll(() => held).toBe(1)
     await expect(button).toHaveAttribute("aria-busy", "true")
     await expect(button).toBeDisabled()
@@ -499,7 +516,7 @@ for (const viewport of [
     })
 
     await step("server action ตอบ 500: ข้อความใต้ปุ่ม, ปุ่มไม่มี aria-busy และกดได้, การ์ดเท่าเดิม", async () => {
-      await button.click()
+      await deleteAddress(page, button)
       await expect.poll(() => failed).toBe(1)
       await expect(button).not.toHaveAttribute("aria-busy", /.*/, { timeout: 5000 })
       await expect(button).toBeEnabled()
@@ -511,7 +528,7 @@ for (const viewport of [
 
     await step("ปล่อย route แล้วกดอีกครั้ง: ข้อความหาย และการ์ดลด 1", async () => {
       await page.unrouteAll({ behavior: "wait" })
-      await button.click()
+      await deleteAddress(page, button)
       await expect(cards).toHaveCount(1, { timeout: 15_000 })
       await expect(error).toHaveCount(0)
       await expect(page.locator('[data-testid="address-delete-button"][aria-busy]')).toHaveCount(0)
@@ -563,12 +580,7 @@ for (const viewport of [
           return route.fallback()
         })
         actions = 0
-        if (how === "keyboard") {
-          await button.focus()
-          await page.keyboard.press("Enter")
-        } else {
-          await button.click()
-        }
+        await deleteAddress(page, button, how)
         await expect.poll(() => held).toBe(1)
         await expect(button).toHaveAttribute("aria-busy", "true")
         await expect(button).toBeDisabled()
