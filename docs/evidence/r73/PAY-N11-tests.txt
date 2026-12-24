@@ -1,0 +1,82 @@
+# PAY-N11 — ผล test (spec 06 กฎข้อ 50, AC-577–578) บน origin/develop a96a60d0
+# storefront: poll อ่านสถานะ PI (Stripe.js) ทุก tick ระหว่างแสดง QR พร้อมเพย์ (tick ตรวจซ้ำ 38i อ่านครั้งเดียว)
+# → succeeded/processing → awaitOrder() ทันที; poll เห็น paid → แสดง promptpay-awaiting-order ก่อน placeOrder จบ
+
+## Red (ก่อนแก้โค้ด — unit ใหม่ src/pay-n11-promptpay-paid-notice.test.tsx บน develop)
+× (1)/(2) tick แรก PI succeeded → … placeOrder ถูกเรียก (ทางสำรอง)   — expected "vi.fn()" to be called 1 times, but got 0 times (ไม่อ่าน PI จนถึง tick ที่ 5)
+× (1)/(2) tick แรก PI processing → …                                — เหตุเดียวกัน
+× (3) PI requires_action และ retrieve reject → QR อยู่ต่อ           — retrieve ไม่ถูกเรียกใน tick
+× (4) retrieve ค้าง → tick ถัดไปไม่ยิงซ้ำ                             — retrieve ไม่ถูกเรียกใน tick
+× (5) poll ได้ paid ขณะ placeOrder ค้าง → แสดงสถานะรอ order        — expected null not to be null (QR ค้างระหว่างรอ placeOrder)
+× (6) ครบ 5 tick → retrieve 5 ครั้งพอดี                               — expected [] to deeply equal [ 'retrievePaymentIntent', …(3) ]
+Tests  6 failed (6)
+
+## Green — unit ที่เกี่ยวข้อง (vitest --reporter=verbose)
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > tick 1–10: อ่าน PI หรือตรวจซ้ำอย่างใดอย่างหนึ่งต่อ tick (ผู้เรียกเช็ก promptPayRecheckDue ก่อน)
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ QR ไม่แสดง
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ poll ได้ complete
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ poll ได้ refunded
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ poll ได้ fail
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ completeFallback
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ finishing
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ awaitingOrder
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ sessionLost
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ submitting
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ renew ของ PAY-27
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ ตรวจซ้ำ 38i ค้าง
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577 (a): promptPayIntentReadDue — อ่าน PI ทุก tick ที่ไม่ใช่รอบตรวจซ้ำ > ไม่อ่านเมื่อ การอ่านของกฎนี้ค้าง
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577: PromptPayPaymentButton อ่าน PI ทุก tick ระหว่างแสดง QR > (1)/(2) tick แรก PI succeeded → QR หาย, แสดงข้อความรอ order (กฎ 50d), placeOrder ถูกเรียก (ทางสำรอง)
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577: PromptPayPaymentButton อ่าน PI ทุก tick ระหว่างแสดง QR > (1)/(2) tick แรก PI processing → QR หาย, แสดงข้อความรอ order (กฎ 50d), placeOrder ถูกเรียก (ทางสำรอง)
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577: PromptPayPaymentButton อ่าน PI ทุก tick ระหว่างแสดง QR > (3) PI requires_action และ retrieve reject → QR อยู่ต่อ ไม่ placeOrder
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577: PromptPayPaymentButton อ่าน PI ทุก tick ระหว่างแสดง QR > (4) retrieve ค้าง → tick ถัดไปไม่ยิงซ้ำ; resolve succeeded หลัง secret เปลี่ยน → ไม่เปลี่ยนสถานะ
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577: PromptPayPaymentButton อ่าน PI ทุก tick ระหว่างแสดง QR > (5) poll ได้ paid ขณะ placeOrder ค้าง → แสดงสถานะรอ order ก่อน placeOrder resolve
+ ✓ src/pay-n11-promptpay-paid-notice.test.tsx > AC-577: PromptPayPaymentButton อ่าน PI ทุก tick ระหว่างแสดง QR > (6) ครบ 5 tick ที่ PI requires_action → retrieve 5 ครั้งพอดี (4 + 1 ของ 38i), ตรวจสต็อก 1 ครั้ง
+ Test Files  5 passed (5)
+      Tests  127 passed (127)
+(5 ไฟล์: pay-n11 ใหม่ + pay-38c, pay-n2, pay-29-session-expired-ui, checkout-affiliate-coverage ที่ปรับตามกฎ 50g)
+
+## unit ทั้งชุดของ storefront (vitest run --maxWorkers=4)
+ Test Files  238 passed (238)
+      Tests  3358 passed (3358)
+- รอบแรกที่รันด้วย worker เต็มเครื่อง (load average ~30) มีไฟล์ที่ไม่เกี่ยวข้อง timeout 5 วินาที (เช่น pay-36, core-25) — รันซ้ำเดี่ยวผ่านทั้งหมด
+
+## unit ที่ปรับตามกฎ 50g (fixture/การกรอง call เท่านั้น — assert พฤติกรรมเดิมคงไว้)
+- pay-38c (c): ล้าง calls หลัง tick ที่ 4 แล้วคาด ["retrievePaymentIntent","checkCartInventory"] เดิมใน tick ที่ 5
+- pay-38c (d) renew error + อ่านซ้ำ: PI succeeded เฉพาะหลัง renewPromptPaySession ถูกเรียก (เดิม mockResolvedValueOnce ×2 ถูก tick 1–2 ใช้ไป) + assert renew 1 ครั้ง ให้ยังพิสูจน์ทางเดิม
+- pay-n2 showAwaitingOrderViaExpire (AC-506): PI succeeded เฉพาะเมื่อ Date.now() ≥ deadline ของ QR; ตรวจว่า deadline ไม่ตรง tick ของ poll;
+  เดินเวลา 5 วินาทีทีละ 1 วินาที (act จบ = React render — เบราว์เซอร์จริง render ก่อน tick ถัดไป) — assert เดิมทั้งหมดคงไว้
+- pay-29-session-expired-ui "poll pending ตามปกติ": จำนวน retrievePaymentIntent 0 → 2 (1 ต่อ tick ตามกฎ 50a, Stripe.js ไม่ใช่ request backend) + getPromptPayState 2; push ยังไม่ถูกเรียก
+- checkout-affiliate-coverage: เพิ่มแถว allow-list "promptpay-payment/index.tsx#PromptPayCheckout.readIntent" พร้อมเหตุผล (อ่านสถานะ PI เท่านั้น ไม่เริ่มการชำระ — กฎ 31b)
+
+## e2e AC-578 (Stripe test mode จริง) — รอ CI
+- เครื่อง builder ไม่มี Stripe test key (ตามกติการ่วม ห้ามโหลด key) → test skip ด้วย test.skip(!HAS_STRIPE_UI, NEED_UI)
+$ npx playwright test --list e2e/pay-n11-promptpay-paid-notice.spec.ts
+  [chromium] › pay-n11-promptpay-paid-notice.spec.ts:58:7 › PAY-N11: จ่ายพร้อมเพย์แล้วขึ้นสถานะรอ order ทันที (AC-578) › QR แสดง → ตัด server action → สแกนจ่าย → promptpay-awaiting-order ภายใน 7 วินาที → ปล่อย → หน้า confirmed, order 1 รายการ
+Total: 1 test in 1 file
+- e2e ที่อ้าง promptpay ทั้งหมด (pay-27-*, pay-38c-*, core-19f-*, payments-promptpay-*, pay-11/15/19/29-*) ใช้ Stripe จริง → รอ CI
+  (helper paidWhileQrShown ของ support/promptpay-race.ts ตอบ PI เป็น requires_action ให้ browser อยู่แล้ว → กฎ 50 ไม่เปลี่ยนเส้นทางของ test เหล่านั้น)
+
+## ตรวจในเครื่อง
+$ pnpm lint        → 0 errors (warning เดิมของ repo; ไฟล์ที่แตะไม่มี warning)
+$ pnpm typecheck   → backend + storefront ผ่าน
+$ npx playwright test --project=unit → 426 passed (รวม sfui-baseline AC-5 และ sec-1)
+
+## แก้ตาม qa #1071 D1 (กล่อง error ซ้อนใต้ข้อความรอ order — ภาพจาก CI run 51655452391 shard 5)
+สาเหตุ: finish() ตั้ง error "ได้รับชำระเงินแล้ว ระบบกำลังสร้างคำสั่งซื้อของคุณ กรุณารอสักครู่…" เมื่อ placeOrder ทางสำรองได้ processing
+(CART_COMPLETION_IN_PROGRESS) / network — หลังกฎ 50 awaitOrder() เข้าเร็วจึงเกิดเป็นทางปกติ
+แก้: ล้มแบบลองใหม่ได้ไม่ตั้ง error (กฎ 13: processing → poll ต่อ; AC-12b: แสดง promptpay-awaiting-order และ poll ต่อ — ไม่ได้กำหนดกล่อง error)
+error ที่ลูกค้าต้องทำต่อไม่เปลี่ยน: เพดานทางสำรอง → promptpay-order-delayed, refunded → promptpay-refunded, unauthorized → login
+
+Red (ก่อนแก้):
+× (D1 qa #1071) รอ order แล้ว placeOrder ทางสำรองได้ processing (CART_COMPLETION_IN_PROGRESS …) → ข้อความเดียวตามกฎ 50d ไม่มีกล่อง error
+× (D1 qa #1071) รอ order แล้ว placeOrder ทางสำรองได้ network (placeOrder reject) → …
+  AssertionError: expected <div data-slot="alert" …(3)>…(2)</div> to be null
+Tests  2 failed | 19 passed (21)
+
+Green (หลังแก้ + merge origin/develop 2 commit ของ #1068):
+unit storefront ทั้งชุด (vitest --maxWorkers=4): Test Files 238 passed, Tests 3360 passed
+playwright --project=unit: 426 passed (sfui-baseline AC-5 หลังลบ entry ข้อความที่เลิกใช้)
+pnpm lint 0 errors · pnpm typecheck ผ่าน
+e2e ที่ปรับ (Stripe จริง — รอ CI):
+- pay-n11-promptpay-paid-notice: เพิ่ม assert ไม่มี promptpay-payment-error-message ภายใน promptpay-awaiting-order
+- payments-promptpay-already-paid "complete cart ล้ม …": เดิมรอ error-message ใน awaiting เป็นสัญญาณว่า complete ล้ม → เปลี่ยนเป็นรอ request ที่ถูกตัด (blocked > 0) และ assert ไม่มี error-message; step ถัดไปเดิมทั้งหมด

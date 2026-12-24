@@ -189,11 +189,13 @@ describe("PromptPayCheckout: session หมดระหว่างรอ (ก�
     expect(push).toHaveBeenCalledWith(EXPIRED_LOGIN)
   })
 
-  it("poll pending ตามปกติ → ไม่ตรวจ PI ไม่ push (ไม่มี request เพิ่ม)", async () => {
+  it("poll pending ตามปกติ → ไม่ push (ไม่มี request backend เพิ่ม)", async () => {
     await showQr()
     await tick()
     await tick()
-    expect(retrievePaymentIntent).not.toHaveBeenCalled()
+    // PAY-N11 (กฎข้อ 50a): ทุก tick ระหว่าง QR อ่าน PI ด้วย Stripe.js 1 ครั้ง (ไม่ใช่ request ไป backend) — ทาง 31d (leaveExpiredSession) ไม่ถูกเรียก
+    expect(retrievePaymentIntent).toHaveBeenCalledTimes(2)
+    expect(getPromptPayState).toHaveBeenCalledTimes(2)
     expect(push).not.toHaveBeenCalled()
   })
 

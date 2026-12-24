@@ -91,7 +91,9 @@ test.describe("PromptPay ชำระแล้วตอน QR หมดอาย
       await page.clock.fastForward("10:01")
       const awaiting = page.getByTestId("promptpay-awaiting-order")
       await expect(awaiting).toBeVisible({ timeout: 30_000 })
-      await expect(awaiting.getByTestId("promptpay-payment-error-message")).toBeVisible({ timeout: 30_000 })
+      // complete ของทางสำรองถูกตัดแล้ว (เดิมรอกล่อง error — PAY-N11 qa #1071 D1: ล้มแบบลองใหม่ได้ไม่แสดง error ให้ลูกค้า)
+      await expect.poll(() => blocked, { timeout: 30_000 }).toBeGreaterThan(0)
+      await expect(awaiting.getByTestId("promptpay-payment-error-message")).toHaveCount(0)
     })
 
     await step("Then ยังแสดงรอสร้าง order (ไม่แสดงหมดอายุ) และ poll ต่อ", async () => {

@@ -35,6 +35,9 @@ const POLL_ALLOW_LIST: Record<string, string> = {
   // PAY-38c (spec 06 กฎข้อ 38i(2)–(3))
   "promptpay-payment/index.tsx#PromptPayCheckout.recheckStock.intentStatus":
     "ตรวจซ้ำระหว่างแสดง QR (sync แล้วใน showQr กฎ 31b) อ่านสถานะ PI เพื่อตัดสินว่าจ่ายแล้ว (รอ order) หรือต้องตรวจ/หลังยกเลิกล้มเท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ",
+  // PAY-N11 (spec 06 กฎข้อ 50a)
+  "promptpay-payment/index.tsx#PromptPayCheckout.readIntent":
+    "tick ของ poll ระหว่างแสดง QR (sync แล้วใน showQr กฎ 31b) อ่านสถานะ PI เพื่อตัดสินว่าจ่ายแล้ว (รอ order) เท่านั้น — ไม่ confirm/ไม่เริ่มการชำระ",
 }
 
 /**
