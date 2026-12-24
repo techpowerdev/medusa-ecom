@@ -79,9 +79,12 @@ const parseItems = (raw: string) => {
   return items.length ? items : null
 }
 
+/** CORE-N21 (spec 01 กฎข้อ 201a): code ของ `/buy` ที่ใช้ไม่ได้ — ข้อความไทยอยู่ใน allow-list ของ `cart-error.ts` */
+export type BuyErrorCode = "buy_invalid_link" | "buy_region" | "buy_not_found" | "buy_unavailable"
+
 export type BuyResult =
   | { next: "login" | "checkout"; countryCode: string }
-  | { error: string; status: number }
+  | { error: BuyErrorCode; countryCode?: string }
 
 /**
  * Cart permalink `/buy/{variant_id}:{quantity},...`: สร้าง cart ของ customer ที่ล็อกอินอยู่แล้วตั้งเป็น cart ปัจจุบัน
@@ -92,19 +95,17 @@ export const buyFromPermalink = async (
   rawItems: string,
   country: string | null
 ): Promise<BuyResult> => {
-  const items = parseItems(rawItems)
-  if (!items) {
-    return {
-      error: "ลิงก์ไม่ถูกต้อง รูปแบบที่ใช้ได้คือ /buy/{variant_id}:{quantity},...",
-      status: 400,
-    }
-  }
-
+  // CORE-N21 (กฎข้อ 201b): หา region ก่อนตรวจรูปแบบ — ลิงก์ผิดรูปแบบจึงพาไปหน้า cart ของประเทศนั้นได้
   const resolved = await resolveRegion(country ?? undefined)
   if (!resolved) {
-    return { error: "ร้านนี้ไม่จัดส่งไปยังประเทศที่ระบุ", status: 400 }
+    return { error: "buy_region" }
   }
   const { countryCode, region } = resolved
+
+  const items = parseItems(rawItems)
+  if (!items) {
+    return { error: "buy_invalid_link", countryCode }
+  }
 
   const headers = await getAuthHeaders()
   if (!("authorization" in headers)) {
@@ -113,7 +114,7 @@ export const buyFromPermalink = async (
 
   const missing = await findMissingVariantIds(items.map((item) => item.variant_id))
   if (missing.length) {
-    return { error: `ไม่พบสินค้า: ${missing.join(", ")}`, status: 404 }
+    return { error: "buy_not_found", countryCode }
   }
 
   let cartId: string
@@ -123,7 +124,7 @@ export const buyFromPermalink = async (
     if ((error as FetchError).status === 401) {
       return { next: "login", countryCode }
     }
-    return { error: "มีสินค้าบางรายการในลิงก์นี้ที่ซื้อไม่ได้", status: 400 }
+    return { error: "buy_unavailable", countryCode }
   }
 
   await activateCart(cartId)

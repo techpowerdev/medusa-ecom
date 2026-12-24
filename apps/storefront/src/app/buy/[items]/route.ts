@@ -19,12 +19,11 @@ export async function GET(
     url.searchParams.get("context/address_country")
   )
 
-  if ("error" in result) {
-    return new NextResponse(result.error, { status: result.status, headers: NO_STORE })
-  }
-
+  // CORE-N21 (spec 01 กฎข้อ 201b): ลิงก์ที่ใช้ไม่ได้ → หน้า cart แสดง `cart-error-notice` (ไม่มี cc → middleware เลือกประเทศ)
   const path =
-    result.next === "login"
+    "error" in result
+      ? `${result.countryCode ? `/${result.countryCode}` : ""}/cart?error=${result.error}`
+      : result.next === "login"
       ? loginPathForReturn(result.countryCode, `${url.pathname}${url.search}`)
       : `/${result.countryCode}/checkout`
 

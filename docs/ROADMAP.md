@@ -423,7 +423,7 @@ Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<s
 | CORE-N26 | 01 | widget admin "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" list + detail (กฎ 206) | AC-583 | CORE-N18 | 50+80 | ✓ admin | ☐ |
 | CORE-N19 | 01 | `/checkout` ไม่มี JWT → login + `return_to` (กฎ 199) | AC-568 | — | 10+60 | ✓ | ☐ |
 | CORE-N20 | 01 | "ยกเลิกแล้ว" หน้า detail + badge สถานะในรายการ order (กฎ 200) | AC-569–570 | — | 50+120 | ✓ | ☐ |
-| CORE-N21 | 01 | `/buy` ผิด → `/cart?error=buy_*` ข้อความไทยไม่มีรหัส (กฎ 201) | AC-571 | — | 50+120 | ✓ | ☐ |
+| CORE-N21 | 01 | `/buy` ผิด → `/cart?error=buy_*` ข้อความไทยไม่มีรหัส (กฎ 201) | AC-571 | — | 50+120 | ✓ | ☑ |
 | CORE-N22 | 01 | เพดานจำนวน `min(10, สต็อก)` PDP + `/cart` + notice (กฎ 202) | AC-572–573 | — | 120+200 | ✓ | ☐ |
 | CORE-N23 | 01 | migration script return reason ไทย 5 รายการ (กฎ 203) | AC-574 | — | 40+80 | — | ☐ |
 | CORE-N24 | 01 | ฟอร์มคืนบังคับเลือกเหตุผล schema เดียว (กฎ 204) | AC-575 | CORE-N23 | 60+150 | ✓ | ☐ |

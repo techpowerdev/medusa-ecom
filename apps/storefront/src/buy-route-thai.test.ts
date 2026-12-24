@@ -2,31 +2,29 @@ import fs from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 
-// CORE-4b2 (spec 01 AC-49): route handler ไม่อยู่ใต้ ESLint rule (ไม่มี JSX) จึงตรวจข้อความตอบกลับที่ผู้ใช้เห็นจาก source
-// ข้อความต้องมีอักษรไทย; ตัวอักษรละตินที่เหลือได้มีแค่รูปแบบลิงก์ `/buy/{variant_id}:{quantity}`
-// CORE-14: logic ของ /buy ย้ายไป `buyFromPermalink` (ใช้ร่วมกับ server action login) ข้อความจึงอยู่ใน server-cart.ts
-const ROUTE = path.resolve(__dirname, "lib/util/server-cart.ts")
+import { cartErrorNotice } from "@lib/util/cart-error"
+
+// CORE-4b2 (spec 01 AC-49): ข้อความที่ลูกค้าเห็นจาก /buy/[items] ต้องเป็นภาษาไทย
+// CORE-N21 (กฎข้อ 201a, AC-571): `buyFromPermalink` คืน code (ไม่ใช่ข้อความ) → ข้อความอยู่ใน allow-list ของ `cart-error.ts`
+// ต้องเป็นไทย ไม่มีรหัสภายใน (`variant`, รูปแบบ `{variant_id}`) และไม่มีอักษรละติน ≥ 2 ตัวติดกัน
+const SERVER_CART = path.resolve(__dirname, "lib/util/server-cart.ts")
 const THAI = /[฀-๿]/
 
-const messages = () => {
-  const source = fs.readFileSync(ROUTE, "utf8")
-  return Array.from(
-    source.matchAll(/error:\s*(["`])([\s\S]*?)\1/g),
-    (m) => m[2]
-  )
-}
+/** code ทุกค่าที่ `buyFromPermalink` คืน (`error: "buy_*"`) — อ่านจาก source กันลืมเพิ่มลง allow-list */
+const codes = () =>
+  Array.from(fs.readFileSync(SERVER_CART, "utf8").matchAll(/error:\s*"(buy_[a-z_]+)"/g), (m) => m[1])
 
-describe("ข้อความตอบกลับของ /buy/[items] (AC-49)", () => {
-  it("พบข้อความตอบกลับครบ 4 จุด", () => {
-    expect(messages()).toHaveLength(4)
+describe("ข้อความของ /buy/[items] (AC-49, AC-571)", () => {
+  it("พบ code ครบ 4 จุด และไม่มีข้อความดิบใน server-cart.ts", () => {
+    expect(new Set(codes())).toEqual(new Set(["buy_invalid_link", "buy_region", "buy_not_found", "buy_unavailable"]))
+    const raw = fs.readFileSync(SERVER_CART, "utf8").match(/error:\s*[`'"][^`'"]*[฀-๿]/g)
+    expect(raw).toBeNull()
   })
 
-  it.each(messages())("%s → เป็นภาษาไทย", (message) => {
+  it.each(codes())("%s → ข้อความไทยใน allow-list", (code) => {
+    const message = cartErrorNotice(code)
     expect(message).toMatch(THAI)
-    const latin = message
-      .replace("/buy/{variant_id}:{quantity}", "")
-      .replace(/\$\{[^}]*\}/g, "")
-      .match(/[A-Za-z]{2,}/g)
-    expect(latin).toBeNull()
+    expect(message).not.toMatch(/variant|[{}]/i)
+    expect(message).not.toMatch(/[A-Za-z]{2,}/)
   })
 })

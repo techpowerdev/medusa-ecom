@@ -34,6 +34,7 @@ import {
 import { isBuyReturnPath, readReturnTo } from "@lib/util/login-return"
 import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect, withCartAddedNotice } from "@lib/util/login-notice"
 import { buyFromPermalink } from "@lib/util/server-cart"
+import { cartErrorNotice } from "@lib/util/cart-error"
 import { clearCustomerSession, establishCustomerSession, transferCartCookie } from "./customer-session"
 import { medusaFetch } from "./medusa-fetch"
 import { loginSchema, signupSchema } from "@lib/forms/auth"
@@ -329,7 +330,11 @@ async function continueAfterAuth(
       url.searchParams.get("context/address_country")
     )
     if ("error" in bought || bought.next === "login") {
-      return { state: "error", error: "error" in bought ? bought.error : "กรุณาเข้าสู่ระบบอีกครั้ง" }
+      // CORE-N21 (spec 01 กฎข้อ 201c): ข้อความไทยของ code เดียวกับหน้า cart
+      return {
+        state: "error",
+        error: "error" in bought ? cartErrorNotice(bought.error)! : "กรุณาเข้าสู่ระบบอีกครั้ง",
+      }
     }
     redirect(`/${bought.countryCode}/checkout`)
   }
