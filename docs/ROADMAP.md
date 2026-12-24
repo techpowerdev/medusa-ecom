@@ -393,7 +393,7 @@ Depends = PR เอกสาร r72 · branch `feat/PAY-N10-e2e-switch-and-cart-
 
 | Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|
-| PAY-N10 | 06 | (test-only) e2e Stripe จริง: QR แรก → บัตร 4242 (PI เดิม canceled) + QR ขึ้นแล้วแก้จำนวนที่ `/cart` → พร้อมเพย์ใหม่ยอดใหม่ | `e2e/pay-27-promptpay-amount-changed.spec.ts` (ใช้ helper เดิมของไฟล์) | AC-564–565 | — | ☐ |
+| PAY-N10 | 06 | (test-only) e2e Stripe จริง: QR แรก → บัตร 4242 (PI เดิม canceled) + QR ขึ้นแล้วแก้จำนวนที่ `/cart` → พร้อมเพย์ใหม่ยอดใหม่ | `e2e/pay-27-promptpay-amount-changed.spec.ts` (ใช้ helper เดิมของไฟล์) | AC-564–565 | — | ☑ |
 
 - closure: `code=true` (storefront e2e) · ไม่รัน backend-tests · ไม่อยู่ใน `refund_email` (pay-19 skip) · รันจริงใน shard ที่มี Stripe secret (ในเครื่องต้องมี key + `stripe listen`)
 - ไม่ตั้ง task: ลำดับ "ยกเลิกก่อนลบ/สร้าง" และ race "จ่ายระหว่างยกเลิก" (integration mock SDK ครอบแล้ว — AC-552/555/557) · job หมดเวลาชำระ GB แบบ e2e (รอเป็นชั่วโมง — integration AC-557 + smoke test (iv))

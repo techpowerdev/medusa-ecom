@@ -1863,11 +1863,11 @@ none (test-only — ทดสอบพฤติกรรมเดิมของ
     เพื่อไม่เขียน evidence ลงโฟลเดอร์ r51/PAY-27 ของ test เดิม
 
 ### Acceptance criteria (r72 — spec 06)
-- ☐ AC-564 (PAY-N10 (A), กฎข้อ 49/44) test ใหม่ "(i) QR แรก (ยอดไม่เปลี่ยน) กดแก้วิธีชำระ เลือกบัตร 4242 → order 1 รายการ และ PI พร้อมเพย์เดิม canceled":
+- ☑ AC-564 (PAY-N10 (A), กฎข้อ 49/44) test ใหม่ "(i) QR แรก (ยอดไม่เปลี่ยน) กดแก้วิธีชำระ เลือกบัตร 4242 → order 1 รายการ และ PI พร้อมเพย์เดิม canceled":
   `atReview(…, PROMPTPAY_PROVIDER)` → `first` = `sessionIntentId(…PROMPTPAY_PROVIDER)` → `edit-payment-button` → URL `step=payment` → `choosePayment(page, CARD_PROVIDER)` → `submit-order-button` →
   หน้า `/order/<id>/confirmed`; `storeOrders` = 1 รายการ ยอด = `cartTotal` ก่อนจ่าย; `retrievePaymentIntent(first).status` = `canceled` และ `latest_charge` = null;
   self-check: ระหว่าง test ไม่มี `promptpay-amount-changed` (ยืนยันว่าเป็นเส้นทาง QR แรก ไม่ใช่ (e))
-- ☐ AC-565 (PAY-N10 (B), กฎข้อ 49/45) test ใหม่ "(j) QR แสดงอยู่ → แก้จำนวนที่ /cart → PI เดิม canceled → ชำระพร้อมเพย์ใหม่ยอดใหม่ได้ order 1 รายการ":
+- ☑ AC-565 (PAY-N10 (B), กฎข้อ 49/45) test ใหม่ "(j) QR แสดงอยู่ → แก้จำนวนที่ /cart → PI เดิม canceled → ชำระพร้อมเพย์ใหม่ยอดใหม่ได้ order 1 รายการ":
   `atReview(…, PROMPTPAY_PROVIDER)` → `first` + ยอดเดิม → คลิก `back-to-cart-link` → URL `/${CC}/cart` → `chooseOption(<แถว>.getByTestId("product-select-button"), "2")` รอ response ของ server action →
   poll `retrievePaymentIntent(first).status` = `canceled` (ภายใน 15 วินาที — hook PAY-N7a) และ `cartPaymentState` ไม่มี session ของ PI เดิม; `cartTotal` > ยอดเดิม →
   `checkout-button` → ขั้น payment → `choosePayment(page, PROMPTPAY_PROVIDER)` → `submit-order-button` → `promptpay-qr` มองเห็น → PI ใหม่ (`sessionIntentId`) ≠ `first`, `requires_action`,
@@ -1883,7 +1883,7 @@ e2e prod build + Stripe test mode จริง (CI shard ที่มี secret)
 ### Tasks (r72 — spec 06)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-N10 | ☐ (test-only) e2e Stripe จริง: QR แรก → บัตร (i) + แก้จำนวนที่ /cart ระหว่าง QR → พร้อมเพย์ใหม่ (j) (กฎข้อ 49) | `apps/storefront/e2e/pay-27-promptpay-amount-changed.spec.ts` | ~0 + ~90 test | AC-564–565 | PR เอกสาร r72 | — |
+| PAY-N10 | ☑ (test-only) e2e Stripe จริง: QR แรก → บัตร (i) + แก้จำนวนที่ /cart ระหว่าง QR → พร้อมเพย์ใหม่ (j) (กฎข้อ 49) | `apps/storefront/e2e/pay-27-promptpay-amount-changed.spec.ts` | ~0 + ~90 test | AC-564–565 | PR เอกสาร r72 | — |
 
 closure: ไฟล์ e2e ใต้ `apps/storefront/` → `code=true`, `backend=false`, `refund_email=false` (`tools/ci/classify-changes.sh:44`, `:50-59` — pay-27 ไม่อยู่ในรายการ pay-19) → CI รัน `storefront-e2e` (มี Stripe secret) ไม่รัน backend-tests ·
 CLAUDE.md: แก้ไฟล์ e2e ใน PR → flaky ในไฟล์ที่แตะทำให้ job ล้มเอง (รัน `pay-27` ทั้งไฟล์ในเครื่องก่อนถ้ามี key) · × feature: ไม่แตะ · branch `feat/PAY-N10-e2e-switch-and-cart-edit`
