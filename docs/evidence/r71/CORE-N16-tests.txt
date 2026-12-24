@@ -1,0 +1,43 @@
+CORE-N16 (spec 01 กฎข้อ 196, AC-560) — ผลตรวจในเครื่อง 2026-12-24
+ผล: ทำซ้ำได้ (3/3) แต่สาเหตุอยู่นอกลิงก์ของเรา → ปิด ✕ ไม่แก้โค้ด ตามกฎข้อ 196 (ไม่ commit e2e)
+stack: develop fa35a975, backend `medusa start` :9202 (DB medusa_core_n16, Redis db 7, Stripe key ปลอม)
+       + storefront prod build (`next build` + `next start` :8202, Next.js 16.3.8), Chromium 1280x720, login ด้วย customer ใหม่
+
+== 1. e2e ตาม AC-560 (ไฟล์ core-n16-product-link-prefetch.spec.ts — รันในเครื่อง ไม่ commit) ==
+ขั้น: login → เปิด /th/products/t-shirt → addToCartFromPdp (helper เดิม) → hover nav-cart-link (nav-cart-dropdown) → /th/cart
+      เก็บ response ทุกตัวที่ path มี /th/products/ + console error
+--repeat-each=3 → 3 failed ด้วยสาเหตุเดียวกันทุกรอบ (ล้มที่ assertion "ไม่มี 404"; ส่วน href 200 ผ่าน)
+  href ของลิงก์สินค้า: dropdown `/th/products/t-shirt` ×2 (รูป + product-link), /th/cart `/th/products/t-shirt` → page.request.get = 200 ทุกตัว
+  → handle ถูกต้อง หน้า product ตอบ 200 (ไม่ใช่ handle ว่าง/ผิด ไม่ใช่ notFound())
+  response 404 ทั้งหมด (ต่อรอบ 6 ตัว เหมือนกันทุกรอบ):
+    404 GET /th/products/t-shirt?_rsc=*  next-router-prefetch: 1  next-router-segment-prefetch: /_index
+    404                                   ...segment-prefetch: /$d$countryCode
+    404                                   ...segment-prefetch: /$d$countryCode/!KG1haW4p          (= "(main)")
+    404                                   ...segment-prefetch: /$d$countryCode/!KG1haW4p/products
+    404                                   ...segment-prefetch: /$d$countryCode/!KG1haW4p/products/$d$handle
+    404                                   ...segment-prefetch: /$d$countryCode/!KG1haW4p/products/$d$handle/__PAGE__
+    ทุกตัว: header ตอบ x-nextjs-cache: HIT, x-nextjs-postponed: 2, body ว่าง; Referer = /th/products/t-shirt?v_id=<variant>
+  console: "Failed to load resource: the server responded with a status of 404 (Not Found)" ×6 (= ที่ qa #1043 N-3 เห็น)
+
+== 2. แยกจังหวะ (probe ในเครื่อง ไม่ commit) ==
+- 404 ทั้ง 6 ตัวเกิดตอนยังอยู่บน PDP ของ t-shirt หลังเพิ่มสินค้า (dropdown เปิดเองที่ ≥ small) ก่อน hover/ก่อนไป /th/cart
+- ไป /th/products/sweatshirt แล้ว hover dropdown (ลิงก์ไป t-shirt = คนละ pathname): prefetch `segment-prefetch: /_tree` → 200 เท่านั้น ไม่มี 404
+- บน /th/cart: prefetch ของ /th/products/t-shirt = `/_tree` → 200 เท่านั้น
+- guest ไล่ /th, /th/store, /th/products/sweatshirt: prefetch ของลิงก์ทุกตัว (รวมลิงก์สินค้า) = `/_tree` หรือ full → 200 ทั้งหมด
+→ 404 เกิดเฉพาะเมื่อลิงก์ชี้ pathname เดียวกับหน้าที่เปิดอยู่ (PDP X?v_id=… → /th/products/X)
+
+== 3. ต้นเหตุ (Next.js 16.3.8 Segment Cache — นอกลิงก์ของเรา) ==
+- client (`next/dist/client/components/segment-cache/cache.js`): route tree ของ pathname ปัจจุบันรู้อยู่แล้ว (ต่างแค่ search) จึงข้าม `/_tree`
+  แล้วขอทีละ segment (`/_index`, `/$d$countryCode`, …, `__PAGE__`)
+- server (`next/dist/build/templates/app-page-runtime.js` บรรทัด ~1120–1160): request ของ Segment Cache "should never reach the application layer
+  … respond from the cache (HIT) or respond with 404 (MISS)" — ตั้ง x-nextjs-postponed: 2 แล้วตอบ 404 body ว่างเมื่อ segmentData ไม่มี key นั้น
+- ISR entry ของหน้า product (`force-static` + `revalidate = 60`, render ตอน request ครั้งแรก) ที่ next start เขียนไว้มีแค่
+  `.next/server/route-cache/APP_PAGE/<hash>/$/th/products/t-shirt.segments/{_tree,_full,_head}.segment.rsc` + `todo-remove-fake-segment/__PAGE__`
+  → ไม่มี segment รายตัวที่ client ขอ จึง MISS 404 ตามที่ Next ออกแบบ
+- client รับ 404/MISS แล้ว `return null` ("fetched but not usable") — ไม่กระทบการนำทาง: คลิกลิงก์ยังเปิดหน้าได้ (href GET = 200) — ผลข้างเคียงคือ console network error เท่านั้น
+- ไม่ใช่ handle ผิด/ว่าง (กฎข้อ 196 ทางแรก) และไม่ใช่ notFound() ของหน้า product → เข้าทาง "สาเหตุอยู่นอกลิงก์ของเรา → บันทึกแล้วปิด"
+
+== 4. ไม่ได้ทำ (นอก scope ตาม Out of scope ของ r71) ==
+- ไม่แก้ cart-dropdown/cart item/หน้า product; ไม่ commit e2e (AC-560 ต้องการ "ไม่มี 404" ซึ่งผ่านไม่ได้โดยไม่แก้โค้ด)
+- ทางเลือกถ้า owner อยากให้ console สะอาด (ต้องตัดสินใหม่ — ยังไม่ทดสอบ): ปิด prefetch (`prefetch={false}`) เฉพาะลิงก์สินค้าใน cart dropdown
+  หรือรอ Next.js แก้ segment cache (มี `todo-remove-fake-segment` ใน output ของ 16.3.8); ตอน bump Next ให้ลอง e2e นี้ซ้ำ

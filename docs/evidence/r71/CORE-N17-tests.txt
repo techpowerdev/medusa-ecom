@@ -1,0 +1,29 @@
+# CORE-N17 (spec 01 กฎข้อ 197, AC-561) — ผล test (2026-12-24, ฐาน origin/develop fa35a975)
+
+## 1) guard หลังเพิ่ม (pnpm --filter storefront exec playwright test --project=unit e2e/core-n15-e2e-helpers.unit.spec.ts)
+  ✓  1 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:20:5 › AC-550 (1): core-n13-cart-address.unit.spec.ts ไม่ cast ผ่าน unknown (3ms)
+  ✓  2 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:24:5 › AC-550 (1): ไม่มีไฟล์ e2e/*.spec.ts ที่ประกาศ createPromotion เอง (42ms)
+  ✓  3 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:30:5 › AC-550 (1) self-check: มีประกาศ → ถูกจับ; มีแค่ import/เรียก → ไม่ถูกจับ (1ms)
+  ✓  4 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:41:5 › AC-561: ไฟล์ e2e/support/*.ts ที่ประกาศ createPromotion = [promotion.ts] เท่านั้น (6ms)
+  ✓  5 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:49:5 › AC-561 self-check: ประกาศแบบ export ใน support ถูกจับ (4ms)
+  ✓  6 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:54:5 › AC-550 (1): ทั้ง 3 ไฟล์ import createPromotion จาก ./support/promotion (0ms)
+  6 passed (363ms)
+
+## 2) mutant: เพิ่ม 'export const createPromotion = () => 1' ท้าย e2e/support/amounts.ts (คืนค่าแล้ว) → AC-561 ต้องล้ม
+  ✓  1 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:20:5 › AC-550 (1): core-n13-cart-address.unit.spec.ts ไม่ cast ผ่าน unknown (3ms)
+  ✓  2 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:24:5 › AC-550 (1): ไม่มีไฟล์ e2e/*.spec.ts ที่ประกาศ createPromotion เอง (15ms)
+  ✓  3 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:30:5 › AC-550 (1) self-check: มีประกาศ → ถูกจับ; มีแค่ import/เรียก → ไม่ถูกจับ (1ms)
+  ✘  4 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:41:5 › AC-561: ไฟล์ e2e/support/*.ts ที่ประกาศ createPromotion = [promotion.ts] เท่านั้น (3ms)
+  ✓  5 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:49:5 › AC-561 self-check: ประกาศแบบ export ใน support ถูกจับ (6ms)
+  ✓  6 [unit] › e2e/core-n15-e2e-helpers.unit.spec.ts:54:5 › AC-550 (1): ทั้ง 3 ไฟล์ import createPromotion จาก ./support/promotion (1ms)
+    + Received  + 1
+    +   "amounts.ts",
+  1 failed
+  5 passed (525ms)
+
+## 3) ชุดเต็ม pnpm --filter storefront test:e2e:unit
+426 passed (6.5s)
+
+## 4) pnpm lint && pnpm typecheck
+lint: exit 0 (0 errors, 25 warnings — warning เดิมของ develop)
+typecheck: exit 0
