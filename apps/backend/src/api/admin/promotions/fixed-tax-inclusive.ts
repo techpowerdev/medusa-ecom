@@ -5,8 +5,12 @@ import type {
   MiddlewareRoute,
 } from "@medusajs/framework/http"
 import type { RemoteQueryFunction } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { fixedMethodCurrency, taxInclusiveCurrencies } from "../../../lib/promotion-fixed-tax-inclusive"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import {
+  fixedMethodCurrency,
+  fixedShippingCurrency,
+  taxInclusiveCurrencies,
+} from "../../../lib/promotion-fixed-tax-inclusive"
 import { promotionLinks } from "./group-buy-lock"
 
 type PromotionBody = {
@@ -34,8 +38,35 @@ export async function forceFixedTaxInclusive(req: MedusaRequest, _res: MedusaRes
   next()
 }
 
+// CORE-N25 (spec 01 กฎข้อ 205b): dashboard แสดงข้อความดิบใน toast — สองภาษา (admin e2e ล็อก lng=en)
+export const FIXED_SHIPPING_DISCOUNT_MESSAGE =
+  "ส่วนลดค่าส่งแบบจำนวนเงินคิดภาษีเกิน กรุณาใช้แบบเปอร์เซ็นต์ (100% = ส่งฟรี) / Fixed-amount shipping discounts over-deduct VAT; use a percentage instead (100% = free shipping)"
+
+// CORE-N25 (กฎข้อ 205b): Medusa 2.23.1 คิดส่วนลดค่าส่งจาก subtotal ก่อนภาษีและไม่อ่าน is_tax_inclusive
+// (integration `core-n25-fixed-shipping-discount.spec.ts`: fixed ฿5 ของค่าส่ง ฿10 รวม VAT หัก 5.35 ทั้ง true/false)
+// → ปฏิเสธ fixed + shipping_methods ของสกุลรวมภาษี (ค่าผล field ต่อ field); percentage ผ่านตามเดิม
+export async function rejectFixedShippingDiscount(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  const body = req.validatedBody as PromotionBody | undefined
+  if (!body) {
+    return next()
+  }
+  const existing = req.params?.id ? (await promotionLinks(req))?.application_method : undefined
+  const currency = fixedShippingCurrency(body.application_method, existing)
+  if (currency) {
+    const query = req.scope.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
+    if ((await taxInclusiveCurrencies(query, [currency])).has(currency)) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, FIXED_SHIPPING_DISCOUNT_MESSAGE)
+    }
+  }
+  next()
+}
+
 // ลงทะเบียนหลัง adminPromotionLockMiddlewares — guard ของ GB (locked, campaign, status) ทำก่อน ข้อความ error เดิมไม่เปลี่ยน (กฎข้อ 198b)
 export const adminPromotionTaxInclusiveMiddlewares: MiddlewareRoute[] = [
-  { method: ["POST"], matcher: "/admin/promotions", middlewares: [forceFixedTaxInclusive] },
-  { method: ["POST"], matcher: "/admin/promotions/:id", middlewares: [forceFixedTaxInclusive] },
+  { method: ["POST"], matcher: "/admin/promotions", middlewares: [rejectFixedShippingDiscount, forceFixedTaxInclusive] },
+  {
+    method: ["POST"],
+    matcher: "/admin/promotions/:id",
+    middlewares: [rejectFixedShippingDiscount, forceFixedTaxInclusive],
+  },
 ]
