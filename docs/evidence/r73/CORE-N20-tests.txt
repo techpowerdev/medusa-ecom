@@ -1,0 +1,26 @@
+# CORE-N20 — ผล test (spec 01 กฎข้อ 200, AC-569–570) — 2026-12-25 บน origin/develop a96a60d0
+
+## Red (ก่อนเขียนโค้ด)
+vitest src/core-n20-order-status.test.ts → FAIL: import "@lib/util/order-status" ไม่มี (helper ยังไม่มี; บน develop order-details แสดง label ของ fulfillment_status = "ยังไม่จัดเตรียม" แม้ order ยกเลิก)
+
+## AC-569 unit (Vitest) — apps/storefront/src/core-n20-order-status.test.ts
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+
+## AC-570 e2e (Playwright chromium, backend medusa develop :9105, storefront next start :8105) — apps/storefront/e2e/core-n20-order-list-status.spec.ts
+Running 1 test using 1 worker
+  ✓  1 [chromium] › e2e/core-n20-order-list-status.spec.ts:22:5 › AC-570: การ์ด order แสดงสถานะ — ยกเลิก = ยกเลิกแล้ว, ปกติ = ยังไม่จัดเตรียม; detail ของตัวที่ยกเลิก = ยกเลิกแล้ว (4.5s)
+  1 passed (5.5s)
+
+## e2e อื่นที่อ้างหน้า /account/orders และรายละเอียด order (รันในเครื่อง)
+core-102-stale-jwt-401, core-108-pagination-chip, core-22-account-fixes, core-23b-account-progress, core-68-orders-pagination, core-78-orders-page-cleanup,
+core-95-payment-received-notice, core-store, group-buy-account-orders, group-buy-ui-polish, pay-12-cart-error-notice, pay-29-promptpay-session-expired,
+sfui-19-button-size, sfui-19c-search-pagination, sfui-21-heading, sfui-5d-account-order, sfui-9d-font, sfui-9e-font, sfui-mobile-390, thai-ui-account, thai-ui-cart-order
+- รอบแรก (2 workers): 45 passed, 6 skipped (Stripe — ไม่มี key ในเครื่อง), 13 failed = timeout/login redirect ขณะเครื่องโหลดหนัก + 2 ตัว (sfui-19, sfui-19c) ENOENT test-results จากการรันซ้อนของผมเอง
+- รันซ้ำ 7 spec ที่ล้ม (1 worker): 24 passed, 2 skipped, 0 failed (6.1m)
+- รันซ้ำ sfui-19 + sfui-19c (1 worker): 8 passed, 2 skipped, 0 failed (3.0m)
+- e2e ที่ใช้ Stripe จริง (skipped ในเครื่อง) รอ CI
+
+## ชุดอื่น
+- pnpm --filter storefront test:unit: Tests  3346 passed (3346)
+- pnpm lint: 0 errors (warning เดิม) · pnpm typecheck: ผ่าน · pnpm --filter storefront build: ผ่าน

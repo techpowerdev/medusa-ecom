@@ -50,7 +50,8 @@ export const listOrders = async (
         limit,
         offset,
         order: "-created_at",
-        fields: "*items,+items.metadata,*items.variant,*items.product",
+        // CORE-N20 (กฎข้อ 200c): `order-card-status` ใช้ `status` (default) + `fulfillment_status`
+        fields: "*items,+items.metadata,*items.variant,*items.product,+fulfillment_status",
         ...filters,
       },
       headers,
