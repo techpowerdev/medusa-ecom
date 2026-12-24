@@ -1836,6 +1836,57 @@ follow-up (ยังไม่มี task — ROADMAP "follow-up หลัง r71
 ### Open questions (r71 — spec 06)
 none
 
+## Follow-up r72 — e2e Stripe จริงของการเปลี่ยนวิธีชำระ/แก้ตะกร้าระหว่าง QR (2026-12-24 — owner "ตามที่คุณเสนอ")
+Status: accepted (owner 2026-12-24 ผ่าน session หลัก) · ตรวจบน develop `302f0dc8` · ต่อจากกฎข้อ 48 · AC-564–565 (520–531 = feature)
+Goal: v0.9.0 มีด่านกันตัดเงินซ้ำของ r70–r71 — e2e กับ Stripe test mode จริงครอบสองทางที่ลูกค้าทำบ่อยที่ยังไม่มี test
+Out of scope: ลำดับ "ยกเลิกก่อนลบ/สร้าง" และ race "จ่ายระหว่างยกเลิก" (กำหนดจังหวะไม่ได้กับ Stripe จริง — พิสูจน์แล้วด้วย integration mock SDK: AC-552, AC-555, AC-557) ·
+job หมดเวลาชำระ GB (PAY-N7b) แบบ e2e (ต้องรอ `pay_within_hours` เป็นชั่วโมงหรือแก้เวลาใน DB — ครอบด้วย integration AC-557 + smoke test ของ owner ใน ROADMAP) · โค้ดแอป (test-only)
+
+### สาเหตุ (ตรวจบน `302f0dc8`, path ใต้ `apps/storefront/e2e/`)
+- เปลี่ยนพร้อมเพย์ → บัตร: `pay-27-promptpay-amount-changed.spec.ts:321-341` (e) เปลี่ยนหลัง QR **ใหม่** (ผ่านการใส่โค้ดก่อน); `core-19f-switch-payment-method.spec.ts:20` สลับก่อนถึง QR —
+  ไม่มีเคส QR **แรก** (ยอดไม่เปลี่ยน — เส้นทาง guard PAY-N6 `POST …/payment-sessions` ตรงๆ) แล้วเปลี่ยนเป็นบัตร
+- แก้ตะกร้าระหว่าง QR: `pay-27` (a)–(d) และ `pay-28-cart-edit-paid-guard.spec.ts:123` เปลี่ยนยอดด้วยโค้ดส่วนลด (`updateCartPromotionsWorkflow` + flag) เท่านั้น —
+  ไม่มีการแก้จำนวนสินค้า (ทาง `updateLineItemInCartWorkflow` → `refreshCartItemsWorkflow` → hook PAY-N7a) กับ Stripe จริง
+- หน้า checkout ไม่มีช่องแก้จำนวน — ลูกค้าที่เห็น QR แล้วอยากแก้จำนวนต้องไป `/cart` (ลิงก์ตะกร้าใน nav) แก้ที่ `product-select-button` ของแถว แล้วกด `checkout-button` กลับมาชำระใหม่ (flow นี้เป็นทางของ (B))
+- helper `atReview`/`choosePayment`/`cartTotal`/`storeOrders`/`expectRenewedQr` อยู่ใน `pay-27-promptpay-amount-changed.spec.ts:74-137` (ไม่ export) → test ใหม่ต่อในไฟล์เดียวกันเพื่อใช้ helper เดิม (ห้าม copy)
+
+### What Medusa already gives us / Data model / Workflows / API routes
+none (test-only — ทดสอบพฤติกรรมเดิมของกฎ 44/45)
+
+### Business rules (r72 — spec 06)
+49. (PAY-N10 — test-only) e2e Stripe test mode จริง (skip เมื่อไม่มี key แบบ `test.skip(!HAS_STRIPE_UI, NEED_UI)` ของไฟล์เดิม) ต่อใน `e2e/pay-27-promptpay-amount-changed.spec.ts`
+    ใช้ helper เดิมของไฟล์ + `support/stripe.ts` (`sessionIntentId`, `retrievePaymentIntent`, `authorizePromptPay`, `cartPaymentState`) + `support/select.ts` (`chooseOption`) — ไม่เขียน helper ซ้ำ;
+    (A) QR แรก → เปลี่ยนเป็นบัตร (กฎ 44); (B) QR แสดงอยู่ → แก้จำนวนที่ `/cart` → ชำระใหม่ด้วยพร้อมเพย์ (กฎ 45) — แต่ละ test สร้างลูกค้า/cart ของตัวเอง; title ของ step/expect ไม่มีข้อมูลลูกค้า (กฎ 30d4 spec 07)
+
+### Acceptance criteria (r72 — spec 06)
+- ☐ AC-564 (PAY-N10 (A), กฎข้อ 49/44) test ใหม่ "(i) QR แรก (ยอดไม่เปลี่ยน) กดแก้วิธีชำระ เลือกบัตร 4242 → order 1 รายการ และ PI พร้อมเพย์เดิม canceled":
+  `atReview(…, PROMPTPAY_PROVIDER)` → `first` = `sessionIntentId(…PROMPTPAY_PROVIDER)` → `edit-payment-button` → URL `step=payment` → `choosePayment(page, CARD_PROVIDER)` → `submit-order-button` →
+  หน้า `/order/<id>/confirmed`; `storeOrders` = 1 รายการ ยอด = `cartTotal` ก่อนจ่าย; `retrievePaymentIntent(first).status` = `canceled` และ `latest_charge` = null;
+  self-check: ระหว่าง test ไม่มี `promptpay-amount-changed` (ยืนยันว่าเป็นเส้นทาง QR แรก ไม่ใช่ (e))
+- ☐ AC-565 (PAY-N10 (B), กฎข้อ 49/45) test ใหม่ "(j) QR แสดงอยู่ → แก้จำนวนที่ /cart → PI เดิม canceled → ชำระพร้อมเพย์ใหม่ยอดใหม่ได้ order 1 รายการ":
+  `atReview(…, PROMPTPAY_PROVIDER)` → `first` + ยอดเดิม → ไป `/${CC}/cart` (ผ่านลิงก์ตะกร้าใน nav — testid ของ nav เดิม) → `chooseOption(<แถว>.getByTestId("product-select-button"), "2")` รอ response ของ server action →
+  poll `retrievePaymentIntent(first).status` = `canceled` (ภายใน 15 วินาที — hook PAY-N7a) และ `cartPaymentState` ไม่มี session ของ PI เดิม; `cartTotal` > ยอดเดิม →
+  `checkout-button` → ขั้น payment → `choosePayment(page, PROMPTPAY_PROVIDER)` → `submit-order-button` → `promptpay-qr` มองเห็น → PI ใหม่ (`sessionIntentId`) ≠ `first`, `requires_action`,
+  `amount` = `round(total × 100)` → `authorizePromptPay` → หน้า confirmed; `storeOrders` = 1 รายการ ยอด = total ใหม่;
+  ถ้า `checkout-button` พาไปขั้นอื่น (เช่น `delivery` เพราะ shipping ถูก refresh) builder ทำต่อด้วย helper เดิมของ flow checkout แล้วบันทึกขั้นที่เจอใน evidence (ไม่เปลี่ยนค่าที่คาดเรื่อง PI/order)
+- ทั้งสอง: สินค้าใน `cartReadyForPayment` ต้องมีสต็อก ≥ 2 สำหรับ (j) (ถ้าไม่พอ ใช้ helper เดิมที่สร้างสินค้า/สต็อก — ห้ามเขียนใหม่); test เดิมของไฟล์ไม่แก้; ผลรันใน CI (ในเครื่องรันได้เมื่อมี key + `stripe listen` ตาม CLAUDE.md) บันทึกที่ `docs/evidence/r72/PAY-N10-tests.txt`
+
+### Test plan (r72 — spec 06)
+e2e prod build + Stripe test mode จริง (CI shard ที่มี secret): AC-564, AC-565 · ไม่มี red บน develop (พฤติกรรมเดิมถูกอยู่แล้ว — test เป็น regression guard ของ v0.9.0);
+**mutant ในเครื่อง** (ถ้ามี key; ไม่ commit): ถอดการยกเลิกใน hook PAY-N7a (`refresh-payment-collection-paid-guard.ts` ให้ `return` ทันที) → AC-565 ยังผ่านเพราะ `deletePayment` ของ Medusa ยกเลิก PI ที่ยังไม่จ่ายเองอยู่แล้ว —
+บันทึกผลไว้ (แสดงว่า e2e พิสูจน์ "PI เดิมใช้ไม่ได้" ไม่ใช่ "ยกเลิกก่อนลบ" ซึ่งเป็นงานของ integration)
+
+### Tasks (r72 — spec 06)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| PAY-N10 | ☐ (test-only) e2e Stripe จริง: QR แรก → บัตร (i) + แก้จำนวนที่ /cart ระหว่าง QR → พร้อมเพย์ใหม่ (j) (กฎข้อ 49) | `apps/storefront/e2e/pay-27-promptpay-amount-changed.spec.ts` | ~0 + ~90 test | AC-564–565 | PR เอกสาร r72 | — |
+
+closure: ไฟล์ e2e ใต้ `apps/storefront/` → `code=true`, `backend=false`, `refund_email=false` (`tools/ci/classify-changes.sh:44`, `:50-59` — pay-27 ไม่อยู่ในรายการ pay-19) → CI รัน `storefront-e2e` (มี Stripe secret) ไม่รัน backend-tests ·
+CLAUDE.md: แก้ไฟล์ e2e ใน PR → flaky ในไฟล์ที่แตะทำให้ job ล้มเอง (รัน `pay-27` ทั้งไฟล์ในเครื่องก่อนถ้ามี key) · × feature: ไม่แตะ · branch `feat/PAY-N10-e2e-switch-and-cart-edit`
+
+### Open questions (r72 — spec 06)
+none
+
 ## Open questions
 - ~~Q10~~ **ตัดสินแล้ว (owner 2026-11-21) = อนุมัติ ADR-025 ทางเลือก 2** → PAY-9 เริ่มได้หลัง GB-20; คำถามเดิม (รอบ 40): อนุมัติ ADR-025 (reset payment collection ของ cart ที่ถูกคืนเงิน)
   หรือให้ storefront สร้าง cart ใหม่ (ไม่ครอบ client อื่น)

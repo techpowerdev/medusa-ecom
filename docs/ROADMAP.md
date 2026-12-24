@@ -1,6 +1,8 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-24 (ปิด follow-up r71 บน develop: 4 task ☑ — train #1060 (CORE-N17 #1055, SFUI-N16 #1056, PAY-N8 #1057, PAY-N9 #1058) + CORE-N16 ✕ #1059
+อัปเดตล่าสุด: 2026-12-24 (เปิด follow-up r72 บน develop: PAY-N10 e2e Stripe จริง QR แรก → บัตร + แก้จำนวนระหว่าง QR — AC-564–565; เพิ่ม smoke test จ่ายเงินก่อน v0.9.0
+ในหัวข้อ "รอบ 60–62 — งาน owner" — ไม่มีคำถามค้าง) ·
+2026-12-24 (ปิด follow-up r71 บน develop: 4 task ☑ — train #1060 (CORE-N17 #1055, SFUI-N16 #1056, PAY-N8 #1057, PAY-N9 #1058) + CORE-N16 ✕ #1059
 (สาเหตุคือ Segment Cache ของ Next.js 16.3.8 — ลิงก์ของเราถูก) + เอกสาร #1054 + PR ปิดรอบ; CI flaky 0, pay-19 + sfui-27 ผ่าน; ไม่มี UI เปลี่ยน (ไม่มี qa); follow-up หลัง r71 5 ข้อ (ยังไม่มี task) — ยังไม่ release) ·
 2026-12-24 (เปิด follow-up r71 บน develop: 5 task SFUI-N16, CORE-N16..N17, PAY-N8..N9 — AC-559–563; คัด follow-up หลัง r69/r70 → 5 task + 6 ข้อ ✕;
 แก้ nit review #1052 (บรรทัดสรุป r70, AC-557 (5)) — ไม่มีคำถามค้าง) ·
@@ -45,9 +47,9 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
   r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050, r71 4 task #1055–#1058) เข้า release ถัดไปด้วย ·
   **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
-- **รอบปัจจุบัน**: ไม่มีรอบเปิด · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: **follow-up r72 เปิด 2026-12-24** (PAY-N10 — หัวข้อ "follow-up r72") · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
+- **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง + smoke test จ่ายเงิน (หัวข้อ "รอบ 60–62 — งาน owner") แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: smoke test LINE จริง (owner) → release v0.9.0 (รอบ 60–62) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
   BullMQ 6 หยุดทุก instance + snapshot, downgrade ไม่ได้) → go-live (checklist ข้อ 1–17) → **v1.0.0**
@@ -91,6 +93,16 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
 - งาน owner ก่อน release (Q-R60-C2): ค่า LINE console ตาม spec 11 หัวข้อ "Env" (LIFF app ตัวเดียว endpoint `/th`, scope `openid profile email`,
   Add friend option = On (aggressive), Linked OA, Email address permission, ลิงก์ rich menu `/line` และ `/affiliate/line`) → smoke test ตาม `production.md`
   (browser ภายนอก + LINE app iOS/Android, ร้าน + portal; ยืนยัน Add friend option และ `getFriendship` บน browser ภายนอก)
+- **smoke test จ่ายเงินก่อนออก v0.9.0** (owner 2026-12-24 — ด่านกันตัดเงินซ้ำ r70–r71; ทำรอบเดียวกับ smoke test LINE บนหน้าเว็บ; ใช้ Stripe **test mode** เพราะยังไม่มีบัญชี live):
+  - วิธีดูสถานะ PI: Stripe Dashboard เปิด **Test mode** → Payments → หา PI ด้วยเวลา/ยอด (หรือ id `pi_…` จากหน้า order ของ admin ส่วน Payment) → สถานะ `Canceled` = QR/ฟอร์มเดิมจ่ายไม่ได้แล้ว,
+    `Succeeded` = ตัดเงินแล้ว; หน้า QR ใน test mode เปิดหน้าทดสอบของ Stripe (สแกนด้วยมือถือหรือเปิดลิงก์ในรูป QR) ให้กด authorize/fail ได้
+  - (i) checkout เลือกพร้อมเพย์จน QR ขึ้น → "แก้วิธีชำระ" → บัตร `4242 4242 4242 4242` → จ่ายได้ order 1 รายการ; เปิดหน้าทดสอบของ QR เดิม → จ่ายไม่ได้ และ PI เดิมใน dashboard = `Canceled`
+  - (ii) QR ขึ้นแล้วไป `/cart` แก้จำนวน (ยอดเปลี่ยน) → กลับไปชำระ → QR ใหม่ยอดใหม่, PI เดิม `Canceled` · ใส่โค้ดส่วนลดตอน QR ขึ้น → QR ใหม่ทันทีพร้อมข้อความยอดใหม่ ·
+    ใส่โค้ดที่ใช้ไม่ได้/ยอดไม่เปลี่ยน → QR เดิมอยู่ต่อ (PI เดิมยัง `Requires action`)
+  - (iii) ซื้อกลุ่มที่สำเร็จแล้วจ่ายผ่านลิงก์ `/th/account/orders/<id>/pay` ด้วยบัตร 1 ครั้ง และพร้อมเพย์ 1 ครั้ง (ลูกค้าคนละคน) → สมาชิกเป็น "ชำระแล้ว" และได้ order
+  - (iv) ซื้อกลุ่มที่สำเร็จแล้ว ตั้ง `pay_within_hours` ของแคมเปญน้อยที่สุดที่ admin ยอม เปิดหน้า pay ให้ QR ขึ้นแล้ว**ไม่จ่าย** รอเลยกำหนด (+ ≤ 1 นาทีของ job `group-buy-deadline`) →
+    สมาชิก "ยกเลิก", อีเมลแจ้งหมดเวลา, PI ของ QR นั้นใน dashboard = `Canceled`, หน้า pay ไม่ให้จ่ายต่อ
+  - ผล: บันทึกใน incident/โน้ตของ owner (ไม่ต้องเป็น PR); ถ้าข้อใดไม่ตรง แจ้ง session หลักเพื่อเปิด task ก่อน release
 - backlog ที่ owner ตัดสินแล้ว (2026-12-12): ปุ่มชวนเพิ่มเพื่อน OA ซ้ำ (`liff.requestFriendship`) · webhook `follow`/`unfollow` · แจ้งเตือนทาง LINE
   (voucher, ผลซื้อกลุ่ม, แจ้งชำระเงิน) · ตั้งรหัสผ่านให้บัญชี LINE อย่างเดียว (Q-R60-7)
 
@@ -370,6 +382,20 @@ Depends ทุกตัว = PR เอกสาร r71 · branch `feat/<TASK>-<s
   - (spec 06) review #1057: mock `query.graph` ที่ไม่ใช้ใน `src/lib/__tests__/stripe-session-guard.unit.spec.ts:19-21`
   - (spec 09) review #1056: `top(error)` เป็น strict locator — ถ้าวันหลังมี error หลายแถวต้องระบุแถว
   - (spec 01) review #1055: filter `.ts` ของ guard นับ `support/*.unit.spec.ts` ด้วย (ยอมรับ)
+
+## follow-up r72 (develop — owner 2026-12-24 "ตามที่คุณเสนอ": e2e Stripe จริงของด่านกันตัดเงินซ้ำ + smoke test ก่อน v0.9.0)
+
+ที่มา: สำรวจ e2e Stripe test mode ที่ครอบ r70–r71 บน develop `302f0dc8` (spec 06 "Follow-up r72" หัวข้อ "สาเหตุ") · AC-564–565 · กฎข้อ 49 spec 06 ·
+Depends = PR เอกสาร r72 · branch `feat/PAY-N10-e2e-switch-and-cart-edit` · evidence `docs/evidence/r72/PAY-N10-tests.txt`
+
+| Task | spec | งาน (สั้น) | ไฟล์หลัก | AC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|
+| PAY-N10 | 06 | (test-only) e2e Stripe จริง: QR แรก → บัตร 4242 (PI เดิม canceled) + QR ขึ้นแล้วแก้จำนวนที่ `/cart` → พร้อมเพย์ใหม่ยอดใหม่ | `e2e/pay-27-promptpay-amount-changed.spec.ts` (ใช้ helper เดิมของไฟล์) | AC-564–565 | — | ☐ |
+
+- closure: `code=true` (storefront e2e) · ไม่รัน backend-tests · ไม่อยู่ใน `refund_email` (pay-19 skip) · รันจริงใน shard ที่มี Stripe secret (ในเครื่องต้องมี key + `stripe listen`)
+- ไม่ตั้ง task: ลำดับ "ยกเลิกก่อนลบ/สร้าง" และ race "จ่ายระหว่างยกเลิก" (integration mock SDK ครอบแล้ว — AC-552/555/557) · job หมดเวลาชำระ GB แบบ e2e (รอเป็นชั่วโมง — integration AC-557 + smoke test (iv))
+- smoke test จ่ายเงินของ owner (i)–(iv): หัวข้อ "รอบ 60–62 — งาน owner ก่อน release v0.9.0" ข้างบน (ไม่ใช่ task; `docs/ops/production.md` ไม่แก้ในเอกสารนี้เพราะนับเป็นโค้ด backend)
+- × feature: ไม่แตะ
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
