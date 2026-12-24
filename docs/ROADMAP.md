@@ -94,14 +94,17 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
   Add friend option = On (aggressive), Linked OA, Email address permission, ลิงก์ rich menu `/line` และ `/affiliate/line`) → smoke test ตาม `production.md`
   (browser ภายนอก + LINE app iOS/Android, ร้าน + portal; ยืนยัน Add friend option และ `getFriendship` บน browser ภายนอก)
 - **smoke test จ่ายเงินก่อนออก v0.9.0** (owner 2026-12-24 — ด่านกันตัดเงินซ้ำ r70–r71; ทำรอบเดียวกับ smoke test LINE บนหน้าเว็บ; ใช้ Stripe **test mode** เพราะยังไม่มีบัญชี live):
-  - วิธีดูสถานะ PI: Stripe Dashboard เปิด **Test mode** → Payments → หา PI ด้วยเวลา/ยอด (หรือ id `pi_…` จากหน้า order ของ admin ส่วน Payment) → สถานะ `Canceled` = QR/ฟอร์มเดิมจ่ายไม่ได้แล้ว,
+  - วิธีดูสถานะ PI: Stripe Dashboard เปิด **Test mode** → Payments → หา PI ด้วย**เวลา + ยอด** (PI พร้อมเพย์เดิมของ (i)/(ii) ไม่อยู่ในหน้า order ของ admin เพราะ session ถูกลบแล้ว —
+    id `pi_…` ในหน้า order มีแค่ของ PI ที่จ่ายจริง) → สถานะ `Canceled` = QR/ฟอร์มเดิมจ่ายไม่ได้แล้ว,
     `Succeeded` = ตัดเงินแล้ว; หน้า QR ใน test mode เปิดหน้าทดสอบของ Stripe (สแกนด้วยมือถือหรือเปิดลิงก์ในรูป QR) ให้กด authorize/fail ได้
   - (i) checkout เลือกพร้อมเพย์จน QR ขึ้น → "แก้วิธีชำระ" → บัตร `4242 4242 4242 4242` → จ่ายได้ order 1 รายการ; เปิดหน้าทดสอบของ QR เดิม → จ่ายไม่ได้ และ PI เดิมใน dashboard = `Canceled`
   - (ii) QR ขึ้นแล้วไป `/cart` แก้จำนวน (ยอดเปลี่ยน) → กลับไปชำระ → QR ใหม่ยอดใหม่, PI เดิม `Canceled` · ใส่โค้ดส่วนลดตอน QR ขึ้น → QR ใหม่ทันทีพร้อมข้อความยอดใหม่ ·
     ใส่โค้ดที่ใช้ไม่ได้/ยอดไม่เปลี่ยน → QR เดิมอยู่ต่อ (PI เดิมยัง `Requires action`)
   - (iii) ซื้อกลุ่มที่สำเร็จแล้วจ่ายผ่านลิงก์ `/th/account/orders/<id>/pay` ด้วยบัตร 1 ครั้ง และพร้อมเพย์ 1 ครั้ง (ลูกค้าคนละคน) → สมาชิกเป็น "ชำระแล้ว" และได้ order
-  - (iv) ซื้อกลุ่มที่สำเร็จแล้ว ตั้ง `pay_within_hours` ของแคมเปญน้อยที่สุดที่ admin ยอม เปิดหน้า pay ให้ QR ขึ้นแล้ว**ไม่จ่าย** รอเลยกำหนด (+ ≤ 1 นาทีของ job `group-buy-deadline`) →
-    สมาชิก "ยกเลิก", อีเมลแจ้งหมดเวลา, PI ของ QR นั้นใน dashboard = `Canceled`, หน้า pay ไม่ให้จ่ายต่อ
+  - (iv) ลำดับสำคัญ — กำหนดจ่ายคำนวณครั้งเดียวตอนกลุ่มสำเร็จ (`apps/backend/src/workflows/group-buy/group-outcome.ts:101`):
+    ① ตั้ง `pay_within_hours` ของแคมเปญ = **1** (ค่าต่ำสุด — `api/admin/group-buy/validators.ts:24` จำนวนเต็มบวก; แก้ได้ตอนแคมเปญ active — `modules/group_buy/utils/campaign-status.ts:13`)
+    **ก่อน**กลุ่มครบเป้า → ② ทำให้กลุ่มสำเร็จ → ③ ลูกค้าเปิดหน้า pay เลือกพร้อมเพย์ให้ QR ขึ้นแล้ว**ไม่จ่าย** → ④ รอ ≥ 1 ชั่วโมง + ไม่เกิน 1 นาที (job `group-buy-deadline` รันทุกนาที) →
+    ⑤ ตรวจ: สมาชิก "ยกเลิก", อีเมลแจ้งหมดเวลา, PI ของ QR นั้นใน dashboard = `Canceled`, หน้า pay ไม่ให้จ่ายต่อ
   - ผล: บันทึกใน incident/โน้ตของ owner (ไม่ต้องเป็น PR); ถ้าข้อใดไม่ตรง แจ้ง session หลักเพื่อเปิด task ก่อน release
 - backlog ที่ owner ตัดสินแล้ว (2026-12-12): ปุ่มชวนเพิ่มเพื่อน OA ซ้ำ (`liff.requestFriendship`) · webhook `follow`/`unfollow` · แจ้งเตือนทาง LINE
   (voucher, ผลซื้อกลุ่ม, แจ้งชำระเงิน) · ตั้งรหัสผ่านให้บัญชี LINE อย่างเดียว (Q-R60-7)

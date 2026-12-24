@@ -1847,8 +1847,10 @@ job หมดเวลาชำระ GB (PAY-N7b) แบบ e2e (ต้อง�
   ไม่มีเคส QR **แรก** (ยอดไม่เปลี่ยน — เส้นทาง guard PAY-N6 `POST …/payment-sessions` ตรงๆ) แล้วเปลี่ยนเป็นบัตร
 - แก้ตะกร้าระหว่าง QR: `pay-27` (a)–(d) และ `pay-28-cart-edit-paid-guard.spec.ts:123` เปลี่ยนยอดด้วยโค้ดส่วนลด (`updateCartPromotionsWorkflow` + flag) เท่านั้น —
   ไม่มีการแก้จำนวนสินค้า (ทาง `updateLineItemInCartWorkflow` → `refreshCartItemsWorkflow` → hook PAY-N7a) กับ Stripe จริง
-- หน้า checkout ไม่มีช่องแก้จำนวน — ลูกค้าที่เห็น QR แล้วอยากแก้จำนวนต้องไป `/cart` (ลิงก์ตะกร้าใน nav) แก้ที่ `product-select-button` ของแถว แล้วกด `checkout-button` กลับมาชำระใหม่ (flow นี้เป็นทางของ (B))
-- helper `atReview`/`choosePayment`/`cartTotal`/`storeOrders`/`expectRenewedQr` อยู่ใน `pay-27-promptpay-amount-changed.spec.ts:74-137` (ไม่ export) → test ใหม่ต่อในไฟล์เดียวกันเพื่อใช้ helper เดิม (ห้าม copy)
+- หน้า checkout ไม่มีช่องแก้จำนวนและไม่มี nav หลัก — ลิงก์กลับตะกร้าคือ `back-to-cart-link` (`apps/storefront/src/app/[countryCode]/(checkout)/layout.tsx:17`) → `/cart` แก้ที่ `product-select-button`
+  ของแถว แล้วกด `checkout-button` กลับมาชำระใหม่ (flow นี้เป็นทางของ (B))
+- helper `Ctx`/`atReview`/`choosePayment`/`cartTotal`/`storeOrders`/`expectRenewedQr` อยู่ใน `pay-27-promptpay-amount-changed.spec.ts:72-137` (ไม่ export) → test ใหม่ต่อในไฟล์เดียวกันเพื่อใช้ helper เดิม (ห้าม copy) ·
+  ไฟล์ตั้ง `test.use({ evidenceTarget: { feature: "r51", taskId: "PAY-27" } })` ทั้งไฟล์ (`:35`)
 
 ### What Medusa already gives us / Data model / Workflows / API routes
 none (test-only — ทดสอบพฤติกรรมเดิมของกฎ 44/45)
@@ -1856,7 +1858,9 @@ none (test-only — ทดสอบพฤติกรรมเดิมของ
 ### Business rules (r72 — spec 06)
 49. (PAY-N10 — test-only) e2e Stripe test mode จริง (skip เมื่อไม่มี key แบบ `test.skip(!HAS_STRIPE_UI, NEED_UI)` ของไฟล์เดิม) ต่อใน `e2e/pay-27-promptpay-amount-changed.spec.ts`
     ใช้ helper เดิมของไฟล์ + `support/stripe.ts` (`sessionIntentId`, `retrievePaymentIntent`, `authorizePromptPay`, `cartPaymentState`) + `support/select.ts` (`chooseOption`) — ไม่เขียน helper ซ้ำ;
-    (A) QR แรก → เปลี่ยนเป็นบัตร (กฎ 44); (B) QR แสดงอยู่ → แก้จำนวนที่ `/cart` → ชำระใหม่ด้วยพร้อมเพย์ (กฎ 45) — แต่ละ test สร้างลูกค้า/cart ของตัวเอง; title ของ step/expect ไม่มีข้อมูลลูกค้า (กฎ 30d4 spec 07)
+    (A) QR แรก → เปลี่ยนเป็นบัตร (กฎ 44); (B) QR แสดงอยู่ → แก้จำนวนที่ `/cart` → ชำระใหม่ด้วยพร้อมเพย์ (กฎ 45) — แต่ละ test สร้างลูกค้า/cart ของตัวเอง; title ของ step/expect ไม่มีข้อมูลลูกค้า (กฎ 30d4 spec 07);
+    test ใหม่ทั้งสองอยู่ใน `test.describe("PAY-N10 …")` ที่ตั้ง `test.use({ evidenceTarget: { feature: "r72", taskId: "PAY-N10" } })` ของตัวเอง (รูปแบบ `EvidenceTarget` ของ `support/fixtures.ts:91-94`)
+    เพื่อไม่เขียน evidence ลงโฟลเดอร์ r51/PAY-27 ของ test เดิม
 
 ### Acceptance criteria (r72 — spec 06)
 - ☐ AC-564 (PAY-N10 (A), กฎข้อ 49/44) test ใหม่ "(i) QR แรก (ยอดไม่เปลี่ยน) กดแก้วิธีชำระ เลือกบัตร 4242 → order 1 รายการ และ PI พร้อมเพย์เดิม canceled":
@@ -1864,7 +1868,7 @@ none (test-only — ทดสอบพฤติกรรมเดิมของ
   หน้า `/order/<id>/confirmed`; `storeOrders` = 1 รายการ ยอด = `cartTotal` ก่อนจ่าย; `retrievePaymentIntent(first).status` = `canceled` และ `latest_charge` = null;
   self-check: ระหว่าง test ไม่มี `promptpay-amount-changed` (ยืนยันว่าเป็นเส้นทาง QR แรก ไม่ใช่ (e))
 - ☐ AC-565 (PAY-N10 (B), กฎข้อ 49/45) test ใหม่ "(j) QR แสดงอยู่ → แก้จำนวนที่ /cart → PI เดิม canceled → ชำระพร้อมเพย์ใหม่ยอดใหม่ได้ order 1 รายการ":
-  `atReview(…, PROMPTPAY_PROVIDER)` → `first` + ยอดเดิม → ไป `/${CC}/cart` (ผ่านลิงก์ตะกร้าใน nav — testid ของ nav เดิม) → `chooseOption(<แถว>.getByTestId("product-select-button"), "2")` รอ response ของ server action →
+  `atReview(…, PROMPTPAY_PROVIDER)` → `first` + ยอดเดิม → คลิก `back-to-cart-link` → URL `/${CC}/cart` → `chooseOption(<แถว>.getByTestId("product-select-button"), "2")` รอ response ของ server action →
   poll `retrievePaymentIntent(first).status` = `canceled` (ภายใน 15 วินาที — hook PAY-N7a) และ `cartPaymentState` ไม่มี session ของ PI เดิม; `cartTotal` > ยอดเดิม →
   `checkout-button` → ขั้น payment → `choosePayment(page, PROMPTPAY_PROVIDER)` → `submit-order-button` → `promptpay-qr` มองเห็น → PI ใหม่ (`sessionIntentId`) ≠ `first`, `requires_action`,
   `amount` = `round(total × 100)` → `authorizePromptPay` → หน้า confirmed; `storeOrders` = 1 รายการ ยอด = total ใหม่;
