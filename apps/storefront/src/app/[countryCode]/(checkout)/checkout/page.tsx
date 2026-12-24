@@ -1,15 +1,17 @@
 import { retrieveCart } from "@lib/data/cart"
+import { getAuthHeaders } from "@lib/data/cookies"
 import { retrieveCustomer } from "@lib/data/customer"
 import { redirectIfStaleSession } from "@lib/data/session"
 import { getCartFlashAllocations } from "@lib/data/flash-sales"
 import { findOrderIdByCart } from "@lib/data/orders"
 import { pendingShippingOptions } from "@lib/data/shipping-pending-options"
 import { flashUnitsByLine, mayHaveFlashAllocation } from "@lib/util/flash-sale"
-import { CART_ID_RE } from "@lib/util/login-return"
+import { CART_ID_RE, CURRENT_PATH_HEADER, loginPathForReturn, safeReturnTo } from "@lib/util/login-return"
 import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
 import CheckoutForm from "@modules/checkout/templates/checkout-form"
 import CheckoutSummary from "@modules/checkout/templates/checkout-summary"
 import { Metadata } from "next"
+import { headers } from "next/headers"
 import { notFound, redirect } from "next/navigation"
 
 export const metadata: Metadata = {
@@ -21,6 +23,14 @@ export default async function Checkout(props: {
   searchParams: Promise<{ step?: string | string[]; cart_id?: string | string[] }>
 }) {
   const [{ countryCode }, { step, cart_id }] = await Promise.all([props.params, props.searchParams])
+
+  // CORE-N19 (spec 01 กฎข้อ 199 — ต่อกฎข้อ 164f): ไม่มี `_medusa_jwt` → หน้า login พร้อม `return_to` = path + query ของหน้านี้
+  // (header จาก middleware ผ่าน `safeReturnTo`; ไม่ผ่าน → `/<cc>/checkout`) แทน 404 — ตรวจก่อนอ่าน cart จึงไม่ยิง backend
+  if (!("authorization" in (await getAuthHeaders()))) {
+    const returnTo = safeReturnTo((await headers()).get(CURRENT_PATH_HEADER)) ?? `/${countryCode}/checkout`
+    redirect(loginPathForReturn(countryCode, returnTo))
+  }
+
   // CORE-52 (กฎข้อ 110a): fresh — cart ที่ล้างจากแท็บ/อุปกรณ์อื่นไม่ revalidate data cache ของ browser นี้
   // PAY-32 (spec 06 กฎข้อ 34d): includeCompleted — รู้ว่า cart ของ cookie complete แล้ว (ทางหา order ด้านล่าง)
   const cart = await retrieveCart(undefined, undefined, { fresh: true, includeCompleted: true })
