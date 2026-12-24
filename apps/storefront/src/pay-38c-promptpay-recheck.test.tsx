@@ -298,7 +298,10 @@ describe("AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว�
 
   it("(c) อ่าน PI ก่อนตรวจ; PI succeeded/processing → ไม่ตรวจ ไม่ยกเลิก ไปรอ order", async () => {
     await showQr()
-    await recheckOnce()
+    // PAY-N11 (กฎข้อ 50a/g): tick 1–4 อ่าน PI ของกฎ 50 → ล้าง calls แล้วดูเฉพาะ tick ที่ 5 (tick ตรวจซ้ำอ่าน PI ครั้งเดียว)
+    await advance((PROMPTPAY_STOCK_RECHECK_EVERY - 1) * PROMPTPAY_POLL_MS)
+    calls.length = 0
+    await advance(PROMPTPAY_POLL_MS)
     expect(calls.filter((c) => c !== "renewPromptPaySession")).toEqual(["retrievePaymentIntent", "checkCartInventory"])
     for (const status of ["succeeded", "processing"]) {
       act(() => root.unmount())
@@ -331,10 +334,12 @@ describe("AC-319 (2): PromptPayPaymentButton ตรวจซ้ำระหว�
     await showQr()
     checkCartInventory.mockResolvedValue(blocked("INSUFFICIENT_INVENTORY"))
     renewPromptPaySession.mockResolvedValue({ error: "failed" })
-    retrievePaymentIntent
-      .mockResolvedValueOnce({ paymentIntent: { status: "requires_action" } })
-      .mockResolvedValueOnce({ paymentIntent: { status: "succeeded" } })
+    // PAY-N11 (กฎข้อ 50g): tick 1–4 อ่าน PI ของกฎ 50 ด้วย → PI succeeded เฉพาะการอ่านซ้ำหลัง renew ล้ม (ลำดับเดิม: ① requires_action → ยกเลิกล้ม → อ่านซ้ำ succeeded)
+    retrievePaymentIntent.mockImplementation(async () => ({
+      paymentIntent: { status: renewPromptPaySession.mock.calls.length > 0 ? "succeeded" : "requires_action" },
+    }))
     await recheckOnce()
+    expect(renewPromptPaySession).toHaveBeenCalledTimes(1)
     expect(byTestId("promptpay-awaiting-order")).not.toBeNull()
     noStockMessage()
 

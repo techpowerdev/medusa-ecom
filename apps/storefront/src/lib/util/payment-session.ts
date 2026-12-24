@@ -253,6 +253,22 @@ export const promptPayRecheckDue = (g: PromptPayRecheckGate) =>
   !g.renewing &&
   !g.inFlight
 
+/**
+ * PAY-N11 (กฎข้อ 50a): tick ที่ไม่ใช่รอบตรวจซ้ำ อ่านสถานะ PI ไหม — เงื่อนไขเดียวกับ `promptPayRecheckDue` แต่ทุก tick
+ * (ผู้เรียกเช็ก `promptPayRecheckDue` ก่อน — tick ตรวจซ้ำอ่าน PI ในขั้น ① ของ 38i แทน); `reading` = การอ่านของกฎนี้ค้างอยู่ (single-flight)
+ */
+export const promptPayIntentReadDue = (g: PromptPayRecheckGate & { reading: boolean }) =>
+  g.qrShown &&
+  g.poll === "wait" &&
+  !g.completeFallback &&
+  !g.finishing &&
+  !g.awaitingOrder &&
+  !g.sessionLost &&
+  !g.submitting &&
+  !g.renewing &&
+  !g.inFlight &&
+  !g.reading
+
 /** กฎข้อ 38i(2) ①: PI จ่ายแล้ว/กำลังประมวลผล → รอ order ไม่ตรวจ (เหตุผลเดียวกับข้อ 38d0); อ่านไม่ได้/สถานะอื่น → ตรวจ */
 export const promptPayRecheckIntentAction = (intentStatus: string | undefined): "await-order" | "check" =>
   promptPayExpiryAction(intentStatus) === "keep-polling" ? "await-order" : "check"
