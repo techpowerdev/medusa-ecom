@@ -8,12 +8,14 @@ import {
   fulfillAndShip,
   placeOrder,
   publishableKey,
+  seededReturnReasonId,
   signInAs,
 } from "./support/medusa"
 import { chooseOption } from "./support/select"
 
 // SFUI-25b: spec 09 AC-82 (กฎ 92 — หัว order details ไม่ตัดคำที่ < small) + AC-83 (กฎ 93 — error ของฟอร์มขอคืนหายเมื่อเลือกจำนวน
 // และหน้ารายละเอียดแสดงคำขอคืนที่รออยู่จาก `items.detail.return_requested_quantity`) · หาด้วย data-testid เท่านั้น
+// CORE-N24 (spec 01 กฎ 204, AC-575): ร้านมี return reason (migration script CORE-N23) → ต้องเลือกเหตุผลก่อนส่ง
 test.use({ evidenceTarget: { feature: "r51", taskId: "SFUI-25b" }, viewport: { width: 1280, height: 800 } })
 
 /** จำนวนบรรทัดของข้อความใน element — Range.getClientRects ของ text node (ไม่นับ icon) แยกบรรทัดเมื่อ top ต่างกัน > 4px */
@@ -87,6 +89,20 @@ test("AC-82, AC-83: หัว order details ไม่ตัดคำ, error ข�
     await expect(page.getByTestId("return-error")).toHaveText(/[฀-๿]/)
     await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-quantity"), "1")
     await expect(page.getByTestId("return-error")).toHaveCount(0)
+  })
+
+  await step("AC-575 (CORE-N24): ไม่เลือกเหตุผล → return-item-reason-error + aria-invalid → เลือกเหตุผล → error หาย → ส่งสำเร็จ", async () => {
+    const row = page.getByTestId("return-item").first()
+    const reason = row.getByTestId("return-item-reason")
+    await page.getByTestId("return-submit-button").click()
+    const reasonError = row.getByTestId("return-item-reason-error")
+    await expect(reasonError).toBeVisible({ timeout: 30_000 })
+    await expect(reasonError).toHaveText(/[\u0E00-\u0E7F]/)
+    await expect(reason).toHaveAttribute("aria-invalid", "true")
+    await expect(reason).toBeFocused()
+    await expect(page.getByTestId("return-error")).toHaveCount(0)
+    await chooseOption(reason, await seededReturnReasonId(request, admin))
+    await expect(reasonError).toHaveCount(0)
     await page.getByTestId("return-submit-button").click()
     await expect(page.getByTestId("order-return-success")).toBeVisible({ timeout: 30_000 })
   })

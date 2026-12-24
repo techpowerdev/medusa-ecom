@@ -13,6 +13,7 @@ import {
   fulfillAndShip,
   placeOrder,
   publishableKey,
+  seededReturnReasonId,
   signInAs,
 } from "./support/medusa"
 import { chooseOption } from "./support/select"
@@ -118,6 +119,8 @@ test("AC-154: ลูกค้าขอคืนจากหน้าเว็บ
     await page.getByTestId("order-return-button").click()
     await expect(page).toHaveURL(new RegExp(`/${CC}/account/orders/details/${order.id}/return$`))
     await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-quantity"), "1")
+    // CORE-N24 (spec 01 กฎ 204): ร้านมี reason → ต้องเลือกเหตุผลก่อนส่ง
+    await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-reason"), await seededReturnReasonId(request, admin))
     await page.getByTestId("return-submit-button").click()
     await expect(page.getByTestId("order-return-success")).toBeVisible()
     await evidence("01-store-return-success")
