@@ -414,7 +414,8 @@ test("AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button �
   await step("addresses: address-edit-button / address-delete-button ghost", async () => {
     await visit(page, `/${CC}/account/addresses`, "address-edit-button")
     await expectButton(page, "address-edit-button", "ghost", "default", "dialog-trigger")
-    await expectButton(page, "address-delete-button", "ghost")
+    // SFUI-N17 (spec 09 กฎ 131a): ปุ่มลบเป็นลูกของ AlertDialogTrigger asChild → data-slot ของ trigger
+    await expectButton(page, "address-delete-button", "ghost", "default", "alert-dialog-trigger")
   })
 
   await step("cart: product-delete-button icon; add-discount-button link; cart dropdown: cart-item-remove-button ghost", async () => {

@@ -1,0 +1,39 @@
+# SFUI-N17 — ผลทดสอบ (spec 09 กฎ 131, AC-576)
+commit ฐาน: origin/develop a96a60d0; macOS, Node 22; e2e บน prod build (backend `medusa start` :9106 + storefront `next start` :8106,
+Postgres DB ของ task, Redis db 6); ไม่มี Stripe key จริง (backend ใช้ค่าปลอม sk_test_ เพื่อบูต, playwright ไม่ได้รับ) → test ที่ต้องใช้ Stripe skip ตามเดิม — รอ CI
+
+## Red — บน commit ฐาน (เพิ่ม test แล้ว ก่อนแก้ src)
+unit Vitest src/sfui-n17-address-delete-confirm.test.tsx: Tests 5 failed (5)
+  × คลิกปุ่มลบ → address-delete-dialog (role alertdialog) พร้อมบรรทัดที่อยู่ และยังไม่เรียก action   (ไม่มี dialog — action ถูกเรียกทันที)
+  × address-delete-cancel → dialog ปิด ไม่เรียก action
+  × Esc → dialog ปิด ไม่เรียก action
+  × address-delete-confirm → dialog ปิด, เรียก action 1 ครั้งด้วย id และปุ่มการ์ด aria-busy=true ระหว่างรอ (กดซ้ำเร็วๆ ก็ครั้งเดียว)
+  × action คืน { error: 'failed' } → address-delete-error ใต้ปุ่ม (กฎ 124b) ปุ่มกดได้
+
+## Green — หลังแก้ src (edit-address-modal.tsx: AlertDialog + เริ่มลบใน onCloseAutoFocus)
+unit Vitest src/sfui-n17-address-delete-confirm.test.tsx + src/sfui-n10-address-delete-error.test.tsx (เพิ่มขั้นยืนยัน): Tests 13 passed (13)
+unit Vitest ทั้งชุด storefront: Test Files 238 passed (238), Tests 3344 passed (3344)
+playwright --project=unit: 426 passed
+e2e e2e/sfui-n17-address-delete-confirm.spec.ts (390 + 1280): 2 passed
+  ขั้น: กดลบ → dialog alertdialog → Esc → การ์ดยัง 2 + focus ที่ address-delete-button, ไม่มี server action ·
+        คีย์บอร์ด + server action ลบตอบ 500 → address-delete-error + focus กลับ address-delete-button (กฎ 127 หลังยืนยัน) ·
+        กดลบ → address-delete-confirm → เหลือ 1 · คีย์บอร์ด Tab ถึงปุ่ม → Enter → Tab ถึง address-delete-confirm → Enter → ลบได้
+
+## Regression: e2e ที่อ้างหน้า /account/addresses (grep account/addresses|address-container|address-edit-button|address-delete-button ใน e2e/)
+ปรับ e2e เดิมที่กด address-delete-button: sfui-20-address (AC-487 (b), AC-500 (3), AC-541 ×2, AC-548 (1) ×2 — helper deleteAddress
+เมาส์/คีย์บอร์ด) และ sfui-19-button-size AC-59 (data-slot ของปุ่มลบ = alert-dialog-trigger แบบ address-edit-button)
+18 ไฟล์: sfui-n17-address-delete-confirm, sfui-20-address, sfui-19-button-size, core-22-account-fixes, core-23c-account-forms,
+core-63-address-invisible, group-buy-join, sfui-21d-alert, sfui-21-heading, sfui-12a-account-forms, thai-ui-account,
+sfui-18-thai-address, sfui-3a-dialog, sfui-21-forms, sfui-6-parity, sfui-26-account-field-errors, sfui-30-address-phone-required, sfui-9d-font
+รอบแรก (workers=2): 51 passed, 15 failed, 2 skipped
+  failed = sfui-19 AC-59 ×1 (data-slot ของปุ่มลบเปลี่ยนเป็น alert-dialog-trigger — แก้ test แล้ว) +
+           14 จาก env ในเครื่อง: search index ไม่ถูก migrate (db:migrate รอบแรกล้มที่ db:migrate:search เพราะยังไม่ตั้ง Stripe key) → /store ว่าง,
+           group-buy-join/sfui-18 timeout ตอนเครื่องโหลด
+รอบสอง หลัง migrate ซ้ำ + restart backend (workers=1):
+  sfui-19-button-size + sfui-18-thai-address: 7 passed, 2 failed (/store ว่าง — ก่อน restart), 2 skipped
+  sfui-19-button-size + group-buy-join + sfui-21-heading + sfui-6-parity: 15 passed, 2 skipped
+  (skip ×2 = sfui-19-button-size AC-57 ต้องใช้ Stripe test จริง — รอ CI)
+sfui-20-address + sfui-n17-address-delete-confirm ในรอบแรก: 14 passed
+
+## lint / typecheck
+pnpm lint && pnpm typecheck: ผ่าน (exit 0)
