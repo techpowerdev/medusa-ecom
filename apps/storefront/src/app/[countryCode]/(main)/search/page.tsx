@@ -58,7 +58,7 @@ export default async function SearchPage(props: Props) {
   const response = { products, count }
 
   // FS-14 (spec 03 กฎข้อ 19): หน้านี้ dynamic และผลมาจาก `GET /store/products` (มี variant id อยู่แล้ว) → ราคา flash ฝั่ง server แบบ PLP
-  const flashPrices = await getCardFlashPrices(region.id, response.products)
+  const flash = await getCardFlashPrices(region.id, response.products)
 
   return (
     <div className="content-container py-6" data-testid="search-container">
@@ -93,7 +93,7 @@ export default async function SearchPage(props: Props) {
               <ProductPreview
                 product={product}
                 region={region}
-                flashPrice={flashPrices[product.id]}
+                flashPrice={flash.prices[product.id]}
               />
             </li>
           ))}

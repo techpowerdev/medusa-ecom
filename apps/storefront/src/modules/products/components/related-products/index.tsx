@@ -1,6 +1,7 @@
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { HttpTypes } from "@medusajs/types"
+import { CardFlashPricesProvider } from "../flash-sale"
 import Product from "../product-preview"
 
 type RelatedProductsProps = {
@@ -57,13 +58,24 @@ export default async function RelatedProducts({
         </p>
       </div>
 
-      <ul className="grid grid-cols-2 small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8">
-        {products.map((product) => (
-          <li key={product.id}>
-            <Product region={region} product={product} />
-          </li>
-        ))}
-      </ul>
+      {/* FS-N3 (spec 03 กฎข้อ 55e): PDP เป็น static → ราคา flash ของการ์ดดึงฝั่ง client ครั้งเดียวต่อหน้า (แบบ rail หน้าแรก) */}
+      <CardFlashPricesProvider
+        regionId={region.id}
+        variantIdsByProduct={Object.fromEntries(
+          products.map((p) => [p.id, (p.variants ?? []).map((v) => v.id)])
+        )}
+      >
+        <ul
+          className="grid grid-cols-2 small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
+          data-testid="related-products"
+        >
+          {products.map((product) => (
+            <li key={product.id}>
+              <Product region={region} product={product} liveFlash />
+            </li>
+          ))}
+        </ul>
+      </CardFlashPricesProvider>
     </div>
   )
 }

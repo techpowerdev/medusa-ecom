@@ -1259,7 +1259,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
         action reject / `complete = false` / `listVariantIdsByProduct` ล้ม → ไม่มีสินค้าใดยืนยัน (กฎข้อ 54b เดิม: ราคาปกติ) · กฎข้อ 23c, 53, 54 คงเดิม (ยิง 1 ครั้งต่อชุด)
 
 ### Acceptance criteria (r74 — FS-N3)
-- AC-590 (FS-N3, กฎ 55 a–d) unit Vitest ใหม่ `apps/storefront/src/fs-n3-card-flash-ready.test.tsx` — **ล้มบน develop** ก่อน:
+- ☑ AC-590 (FS-N3, กฎ 55 a–d) unit Vitest ใหม่ `apps/storefront/src/fs-n3-card-flash-ready.test.tsx` — **ล้มบน develop** ก่อน:
   (1) `getActiveFlashSalesForCards` (mock `sdk.client.fetch`): 30 variant (2 ชุด) สำเร็จทั้งสอง → `complete: true`; ชุดที่ 2 reject → `complete: false` และ `data` มี variant ของชุดแรก; `[]` → ไม่เรียก fetch, `complete: true`;
       `getActiveFlashSales` ด้วย input เดียวกันคืนผลเท่าบน develop (ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → `null`)
   (2) `getCardFlashPrices`: `ready` = `complete` ทั้งสองกรณี
@@ -1267,7 +1267,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
       `complete: false` → `false`; reject `TypeError("Failed to fetch")` → `false` และไม่มี unhandled rejection; `variantIdsByProduct = {}` → `true` โดยไม่เรียก action
   (4) `flashPriceAbsent`: ไม่ ready → false; ready + มีราคา → false; ready + `{ sold_out: true }` → **true** (นิยามใหม่ — กฎ 55b); ready + ไม่มี key → true;
       ไม่ ready + `{ sold_out: true }` → false; module ไม่ export ชื่อ `flashConfirmedAbsent`
-- AC-591 (FS-N3, กฎ 55e) e2e ใหม่ `apps/storefront/e2e/fs-n3-related-flash.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "FS-N3" }`; สินค้า A, B ใน collection ใหม่ของ test + แคมเปญแฟลชครอบ B
+- ☑ AC-591 (FS-N3, กฎ 55e) e2e ใหม่ `apps/storefront/e2e/fs-n3-related-flash.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "FS-N3" }`; สินค้า A, B ใน collection ใหม่ของ test + แคมเปญแฟลชครอบ B
   สร้างผ่าน admin API แบบ `flash-sale-fs14.spec.ts`, ลบใน `afterAll`; A และ B มี product tag ใหม่ของ test ตัวเดียวกันด้วย เพราะ `RelatedProducts` กรอง `collection_id` + `tag_id`
   (`related-products/index.tsx:26-33` — `tags = []` ส่ง `tag_id: []`) และ step แรกยืนยันว่า `related-products` มีการ์ด B ก่อน assert ราคา): เปิด PDP ของ A ที่ 1280 → ใน `related-products` การ์ด B มี `flash-price` ตัวเลข < `flash-original-price` (`expect.poll`);
   แคมเปญ `total_cap: 1` ขายครบ (helper ของ FS-41) → การ์ด B มี `price` และ `getByTestId("flash-price")` = 0 (`expect.poll`) ·
@@ -1289,7 +1289,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
 ### Tasks (r74 — FS-N3)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N3 | ☐ สัญญาณ `ready` ของข้อมูลแฟลชบนการ์ด (server + client) + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55 a–e) | `src/lib/data/flash-sales.ts`, `src/lib/data/flash-card-prices.ts`, `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `src/modules/products/components/related-products/index.tsx`, `src/modules/store/templates/paginated-products.tsx`, `src/app/[countryCode]/(main)/search/page.tsx`, ใหม่ `src/fs-n3-card-flash-ready.test.tsx`, `src/sfui-n9-search-page-parallel.test.ts`, ใหม่ `e2e/fs-n3-related-flash.spec.ts` | ~70 + ~230 test | AC-590–591 | PR เอกสาร r74 | ✓ qa ก่อน/หลัง PDP สินค้าที่เกี่ยวข้อง 390/1280 (`docs/evidence/r74/FS-N3/`) |
+| FS-N3 | ☑ สัญญาณ `ready` ของข้อมูลแฟลชบนการ์ด (server + client) + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55 a–e) | `src/lib/data/flash-sales.ts`, `src/lib/data/flash-card-prices.ts`, `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `src/modules/products/components/related-products/index.tsx`, `src/modules/store/templates/paginated-products.tsx`, `src/app/[countryCode]/(main)/search/page.tsx`, ใหม่ `src/fs-n3-card-flash-ready.test.tsx`, `src/sfui-n9-search-page-parallel.test.ts`, ใหม่ `e2e/fs-n3-related-flash.spec.ts` | ~70 + ~230 test | AC-590–591 | PR เอกสาร r74 | ✓ qa ก่อน/หลัง PDP สินค้าที่เกี่ยวข้อง 390/1280 (`docs/evidence/r74/FS-N3/`) |
 
 ลำดับ: FS-N3 → FS-N4 → FS-N5 → GB-N12 → (GB-N13 ∥ GB-N15) · GB-N14 หลัง FS-N3 ขนานกับสายนี้ (GB-N12 ไม่ต้องรอ GB-N14; GB-N14 ใช้ `ready`/`flashPriceAbsent` ซ่อนการ์ดกลุ่ม) · กฎข้อ 55f ทำใน GB-N15
 
