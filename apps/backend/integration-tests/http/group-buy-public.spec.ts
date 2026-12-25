@@ -106,7 +106,8 @@ medusaIntegrationTestRunner({
         input: {
           name,
           target_type: "orders",
-          target_value: 100,
+          // GB-N18 (กฎข้อ 71): เป้า orders ต้องไม่เกิน max_total_orders ไม่งั้นสร้างไม่ได้
+          target_value: data.max_total_orders ?? 100,
           group_mode: "both",
           team_duration_hours: 2,
           max_units_per_person: 5,

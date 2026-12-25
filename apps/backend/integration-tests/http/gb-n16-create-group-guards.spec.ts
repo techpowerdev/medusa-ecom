@@ -152,7 +152,7 @@ medusaIntegrationTestRunner({
 
     describe("กฎ 69a: แคมเปญครบ max_total_orders", () => {
       it("team (store) และ pool (admin) → 409 GB_MAX_TOTAL_ORDERS_REACHED, กลุ่มไม่เพิ่ม; member leave แล้ว → 201", async () => {
-        const campaign = await createCampaign({ max_total_orders: 1 })
+        const campaign = await createCampaign({ max_total_orders: 1, target_type: "units", target_value: 3 }) // GB-N18 กฎ 71: เป้าต้องถึงได้ภายใต้เพดาน; join 1 ชิ้นยังไม่ครบเป้า
         const pool = await poolGroup(campaign.id)
         const member = await shopper()
         const membershipId = await joinWithNewCart(pool.join_token, member)
@@ -199,7 +199,7 @@ medusaIntegrationTestRunner({
       })
 
       it("กฎ 69c: ครบ max_total_orders และอยู่กลุ่มอื่น → GB_MAX_TOTAL_ORDERS_REACHED ก่อน", async () => {
-        const campaign = await createCampaign({ max_total_orders: 1 })
+        const campaign = await createCampaign({ max_total_orders: 1, target_type: "units", target_value: 3 }) // GB-N18 กฎ 71: เป้าต้องถึงได้ภายใต้เพดาน; join 1 ชิ้นยังไม่ครบเป้า
         const pool = await poolGroup(campaign.id)
         const s = await shopper()
         await joinWithNewCart(pool.join_token, s)
