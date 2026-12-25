@@ -43,6 +43,7 @@ const CartTemplate = ({
   /** CORE-N22 (spec 01 กฎข้อ 202c): variant id → เพดานตามสต็อก */
   stockCaps?: Record<string, number | null>
 }) => {
+  const flashUnits = flashUnitsByLine(flashAllocation)
   return (
     <div className="py-12">
       <div className="content-container" data-testid="cart-container">
@@ -70,7 +71,7 @@ const CartTemplate = ({
                   <Divider />
                 </>
               )}
-              <ItemsTemplate cart={cart} flashUnits={flashUnitsByLine(flashAllocation)} stockCaps={stockCaps} />
+              <ItemsTemplate cart={cart} flashUnits={flashUnits} stockCaps={stockCaps} />
             </div>
             <div className="relative" data-testid="cart-summary-column">
               <div className="flex flex-col gap-y-8 sticky top-12">
@@ -78,7 +79,12 @@ const CartTemplate = ({
                   <>
                     <FlashCodeNotice cart={cart} />
                     <div className="bg-white py-6">
-                      <Summary cart={cart} shippingOptions={shippingOptions} publicCodes={publicCodes} />
+                      <Summary
+                        cart={cart}
+                        shippingOptions={shippingOptions}
+                        publicCodes={publicCodes}
+                        flashUnits={flashUnits}
+                      />
                     </div>
                   </>
                 )}

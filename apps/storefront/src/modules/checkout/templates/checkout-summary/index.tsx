@@ -34,7 +34,7 @@ const CheckoutSummary = ({
         <CartTotals totals={cart} shippingPending={isShippingPending(cart, shippingOptions)} />
         <ItemsPreviewTemplate cart={cart} flashUnits={flashUnits} />
         <div className="my-6">
-          <DiscountCode cart={cart} publicCodes={publicCodes} />
+          <DiscountCode cart={cart} publicCodes={publicCodes} flashUnits={flashUnits} />
         </div>
       </div>
     </div>
