@@ -1095,5 +1095,101 @@ medusaIntegrationTestRunner({
         expect(fetched.data.campaign.max_units_per_person).toEqual(1)
       })
     })
+
+    // GB-N18 (spec 04 กฎข้อ 71b–c, AC-611): ค่าคอนฟิกที่ไม่มีทางครบเป้า → 400 ทั้งสร้างและแก้ ก่อนเขียนอะไร
+    describe("unreachable target (AC-611)", () => {
+      const CODE = "GB_CAMPAIGN_TARGET_UNREACHABLE"
+      const promotionModule = () => getContainer().resolve(Modules.PROMOTION)
+      const counts = async () => ({
+        campaigns: (await promotionModule().listCampaigns({}, { select: ["id"] })).length,
+        promotions: (await promotionModule().listPromotions({}, { select: ["id"] })).length,
+        groupBuyCampaigns: (
+          await getContainer().resolve<GroupBuyModuleService>(GROUP_BUY_MODULE).listGroupBuyCampaigns({})
+        ).length,
+      })
+      const post = (path: string, body: unknown) =>
+        api.post(path, body, headers).catch((e) => {
+          if (!e.response) {
+            throw new Error(`POST ${path}: ${e.message}`)
+          }
+          return e.response
+        })
+
+      it("POST people 6 + max_people_per_group 5 → 400 invalid_data naming both fields; no Medusa campaign/promotion is created", async () => {
+        const before = await counts()
+        const response = await post(
+          "/admin/group-buy/campaigns",
+          campaignInput({ target_type: "people", target_value: 6, max_people_per_group: 5 })
+        )
+        expect(response.status).toEqual(400)
+        expect(response.data.type).toEqual("invalid_data")
+        expect(response.data.message).toContain(CODE)
+        expect(response.data.message).toContain("target_value")
+        expect(response.data.message).toContain("max_people_per_group")
+        expect(await counts()).toEqual(before)
+      })
+
+      it("POST orders 10 + max_total_orders 5 → 400; nothing is created", async () => {
+        const before = await counts()
+        const response = await post(
+          "/admin/group-buy/campaigns",
+          campaignInput({ target_type: "orders", target_value: 10, max_total_orders: 5 })
+        )
+        expect(response.status).toEqual(400)
+        expect(response.data.type).toEqual("invalid_data")
+        expect(response.data.message).toContain(CODE)
+        expect(response.data.message).toContain("max_total_orders")
+        expect(await counts()).toEqual(before)
+      })
+
+      it.each([
+        ["people 5 + max_people_per_group 5", { target_type: "people", target_value: 5, max_people_per_group: 5 }],
+        ["orders 5 + max_total_orders 5", { target_type: "orders", target_value: 5, max_total_orders: 5 }],
+      ] as const)("POST %s (equal) → 200", async (_, data) => {
+        const response = await post("/admin/group-buy/campaigns", campaignInput(data))
+        expect(response.status).toEqual(200)
+      })
+
+      it("createGroupBuyCampaignWorkflow called directly → invalid_data with the code before the lock; nothing is created", async () => {
+        const before = await counts()
+        const { errors } = await createGroupBuyCampaignWorkflow(getContainer()).run({
+          input: campaignInput({ target_type: "people", target_value: 6, max_people_per_group: 5 }),
+          throwOnError: false,
+        })
+        expect(errors.length).toBeGreaterThan(0)
+        expect(errors[0].action).toEqual("validate-target-reachable")
+        expect(errors[0].error).toEqual(
+          expect.objectContaining({ type: "invalid_data", message: expect.stringContaining(CODE) })
+        )
+        expect(await counts()).toEqual(before)
+      })
+
+      it("draft people 5: max_people_per_group 4 → 400 and the value is unchanged; max_people_per_group null → 200", async () => {
+        const created = await createViaApi({ target_type: "people", target_value: 5, max_people_per_group: 5 })
+
+        const rejected = await post(`/admin/group-buy/campaigns/${created.id}`, { max_people_per_group: 4 })
+        expect(rejected.status).toEqual(400)
+        expect(rejected.data.type).toEqual("invalid_data")
+        expect(rejected.data.message).toContain(CODE)
+        expect(rejected.data.message).toContain("max_people_per_group")
+        const fetched = await api.get(`/admin/group-buy/campaigns/${created.id}`, headers)
+        expect(fetched.data.campaign).toEqual(
+          expect.objectContaining({ target_type: "people", target_value: 5, max_people_per_group: 5 })
+        )
+
+        const cleared = await post(`/admin/group-buy/campaigns/${created.id}`, { max_people_per_group: null })
+        expect(cleared.status).toEqual(200)
+        expect(cleared.data.campaign.max_people_per_group).toBeNull()
+      })
+
+      it("draft orders 5 + max_total_orders 5: target_value 6 alone → 400 (merged with the stored limit)", async () => {
+        const created = await createViaApi({ target_type: "orders", target_value: 5, max_total_orders: 5 })
+        const rejected = await post(`/admin/group-buy/campaigns/${created.id}`, { target_value: 6 })
+        expect(rejected.status).toEqual(400)
+        expect(rejected.data.message).toContain(CODE)
+        const fetched = await api.get(`/admin/group-buy/campaigns/${created.id}`, headers)
+        expect(fetched.data.campaign.target_value).toEqual(5)
+      })
+    })
   },
 })

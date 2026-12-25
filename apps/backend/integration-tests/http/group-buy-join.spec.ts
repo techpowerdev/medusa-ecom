@@ -497,7 +497,7 @@ medusaIntegrationTestRunner({
       })
 
       it("AC-13: max_total_orders=5 across 2 groups → 6th join (repeat order too) 409", async () => {
-        const campaign = await createCampaign({ max_total_orders: 5 })
+        const campaign = await createCampaign({ target_value: 5, max_total_orders: 5 })
         const [g1, g2] = [await poolGroup(campaign.id), await poolGroup(campaign.id)]
         const a = await shopper()
         for (const token of [g1.join_token, g1.join_token, g1.join_token]) {
@@ -622,7 +622,7 @@ medusaIntegrationTestRunner({
 
       it("counter update fails after the membership insert → transaction rolls back (no membership), order canceled, code removed, locks released", async () => {
         const container = getContainer()
-        const campaign = await createCampaign({ max_total_orders: 10 })
+        const campaign = await createCampaign({ target_value: 10, max_total_orders: 10 })
         const group = await poolGroup(campaign.id)
         const s = await shopper()
         const cartId = await cartFor(s)
@@ -1155,7 +1155,7 @@ medusaIntegrationTestRunner({
       })
 
       it("AC-13: 8 concurrent joins across 2 groups, max_total_orders=5 → exactly 5", async () => {
-        const campaign = await createCampaign({ max_total_orders: 5 })
+        const campaign = await createCampaign({ target_value: 5, max_total_orders: 5 })
         const [g1, g2] = [await poolGroup(campaign.id), await poolGroup(campaign.id)]
         const shoppers = await Promise.all(Array.from({ length: 8 }, () => workflowShopper()))
 

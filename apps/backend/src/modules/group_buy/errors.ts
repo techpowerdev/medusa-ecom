@@ -18,6 +18,8 @@ export const GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED = "GB_CAMPAIGN_SINGLE_PRODUCT_R
 export const GB_SHIPPING_PROFILE_NOT_COVERED = "GB_SHIPPING_PROFILE_NOT_COVERED"
 // 400 NOT_ALLOWED (กฎข้อ 42, AC-62, ADR-024 a): สร้าง payment session ของ draft order หลังสิทธิ์ชำระปิดแล้ว — ไม่ใช่ 409
 export const GB_PAYMENT_CLOSED = "GB_PAYMENT_CLOSED"
+// 400 INVALID_DATA (GB-N18, กฎข้อ 71e): ค่าคอนฟิกที่ไม่มีทางครบเป้า — ไม่ใช่ 409 จึงห้ามอยู่ใน GB_CONFLICT_CODES
+export const GB_CAMPAIGN_TARGET_UNREACHABLE = "GB_CAMPAIGN_TARGET_UNREACHABLE"
 // ภายใน (ไม่ใช่ HTTP): deadline job เลือกผลจาก snapshot นอก lock แต่ใต้ lock ผลเปลี่ยนแล้ว (review #89) — job log เป็น warn
 export const GB_DEADLINE_OUTCOME_CHANGED = "GB_DEADLINE_OUTCOME_CHANGED"
 
