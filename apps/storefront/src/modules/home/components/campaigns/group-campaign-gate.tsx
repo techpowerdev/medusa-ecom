@@ -8,7 +8,7 @@ import {
 } from "@modules/products/components/flash-sale"
 import { Fragment, type ReactNode } from "react"
 
-/** การ์ดกลุ่มที่ render แล้วฝั่ง server + id สินค้า (null = ไม่มีสินค้าใน region → ไม่ต้องรอแฟลช) */
+/** การ์ดกลุ่มที่ render แล้วฝั่ง server + id สินค้า (null = ไม่มีสินค้าใน products ของหน้าแรก → ไม่ render — GB-N24 กฎ 78d) */
 export type GroupCardItem = { id: string; productId: string | null; card: ReactNode }
 
 /** GB-7c: โครงส่วน `home-campaigns` (ใช้ทั้งฝั่ง server เมื่อมีการ์ดแฟลช และ `GroupOnlyCampaigns`) */
@@ -24,8 +24,9 @@ export function CampaignsSection({ children }: { children: ReactNode }) {
 }
 
 // GB-N14 (spec 04 กฎข้อ 67b): การ์ดกลุ่ม render เฉพาะเมื่อยืนยันว่าไม่มีราคาแฟลชให้ซื้อ (สิทธิ์หมดนับว่าไม่มี) — ยังไม่ ready/ล้ม → ไม่ render
+// GB-N24 (กฎ 78d แก้กฎ 67b): ไม่มีสินค้า (ไม่ขายใน region หรือ listProducts ล้ม) → ไม่ render — นับรวมในกฎ 67e (ไม่มีหัวข้อเปล่า)
 const shown = (state: CardFlashState, item: GroupCardItem) =>
-  item.productId === null || flashPriceAbsent(state, item.productId)
+  item.productId !== null && flashPriceAbsent(state, item.productId)
 
 function FlashGate({ item }: { item: GroupCardItem & { productId: string } }) {
   const ready = useCardFlashReady()
@@ -39,11 +40,7 @@ export function GroupCampaignCards({ items }: { items: GroupCardItem[] }) {
   return (
     <>
       {items.map((item) =>
-        item.productId === null ? (
-          <Fragment key={item.id}>{item.card}</Fragment>
-        ) : (
-          <FlashGate key={item.id} item={{ ...item, productId: item.productId }} />
-        )
+        item.productId === null ? null : <FlashGate key={item.id} item={{ ...item, productId: item.productId }} />
       )}
     </>
   )
