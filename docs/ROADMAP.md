@@ -1,6 +1,11 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-25 (เปิด follow-up r74 "ราคาซื้อแบบกลุ่มบนการ์ดสินค้า": 5 task FS-N3, GB-N12..N15 — AC-590–601; owner ตอบ Q-R74-1 = ค (ซ่อนการ์ดกลุ่มระหว่างแฟลช), Q-R74-2/3 = ก; Q-R74-4 มีเงื่อนไข) ·
+อัปเดตล่าสุด: 2026-12-25 (r74 Q-R74-5 = แบบ Shopee: เพิ่ม FS-N5 การ์ดแคมเปญ/หน้า "ดูทั้งหมด" ชิ้นสิทธิ์หมดจางทั้งการ์ด (ยังคลิกได้) + "สิทธิ์หมดแล้ว" ไม่มีป้ายกลุ่ม (AC-604–605);
+แก้ตาม review #1088 — AC-591 ห้ามสตริง `flash-card-sold-out`) ·
+2026-12-25 (r74 คำตัดสินที่สองของ owner: เอาป้ายสิทธิ์แฟลชหมดออกจากการ์ด + สิทธิ์หมดแสดงป้ายซื้อแบบกลุ่มได้ — เพิ่ม FS-N4 (AC-602–603), แก้ FS-N3 #1086 (กฎ 55b `flashPriceAbsent`), GB-N12..N15; Q-R74-5 ไม่ block) ·
+2026-12-25 (ปิด follow-up r73 บน develop `b8833ad2`: 15 task ☑ #1068–#1084 (train #1077) + เอกสาร #1067, #1081 + PR ปิดรอบ; ถ้อยคำ AC-568/585/587/589,
+กฎ 202b, spec 09 กฎ 131b, spec 06 กฎ 50h ตรงโค้ด; migration script 4 ตัวใน `production.md`; backlog หลัง r73 — ยังไม่ release) ·
+2026-12-25 (เปิด follow-up r74 "ราคาซื้อแบบกลุ่มบนการ์ดสินค้า": 5 task FS-N3, GB-N12..N15 — AC-590–601; owner ตอบ Q-R74-1 = ค (ซ่อนการ์ดกลุ่มระหว่างแฟลช), Q-R74-2/3 = ก; Q-R74-4 มีเงื่อนไข) ·
 2026-12-25 (r73 เพิ่ม 3 task: CORE-N27 รูปการ์ด order 64px, GB-N11 ชื่อ/รูปสินค้าในแถวซื้อกลุ่ม, CORE-N28 widget VAT ขึ้นบนสุด — AC-584–589; Q-R73-4 = ก + ADR-016 ภาคผนวก accepted) ·
 2026-12-25 (เปิด follow-up r73 บน develop: 12 task จากผลทดสอบของ owner — AC-566–583, ADR-011 ภาคผนวก r73 accepted;
 owner ตอบ Q-R73-1/2/3 = ก — CORE-N18 ปลดพัก, เพิ่ม CORE-N25 (ส่วนลดค่าส่ง fixed) + CORE-N26 (widget VAT); แก้ตาม review #1067 — ไม่มีคำถามค้าง) ·
@@ -51,9 +56,9 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
-  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050, r71 4 task #1055–#1058, r72 1 task #1064) เข้า release ถัดไปด้วย ·
+  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050, r71 4 task #1055–#1058, r72 1 task #1064, r73 15 task #1068–#1084) เข้า release ถัดไปด้วย ·
   **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
-- **รอบปัจจุบัน**: follow-up r74 (เปิด 2026-12-25 — 5 task, หัวข้อ "follow-up r74") · follow-up r73 (เปิด 2026-12-25 — 15 task, หัวข้อ "follow-up r73") · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: follow-up r74 (เปิด 2026-12-25 — 5 task, หัวข้อ "follow-up r74") · follow-up r73 ปิด 2026-12-25 (15 task ☑ #1068–#1084 ผ่าน train #1077 บางส่วน; migration script 4 ตัว; ยังไม่ release) · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง + smoke test จ่ายเงิน (หัวข้อ "รอบ 60–62 — งาน owner") แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -412,7 +417,7 @@ Depends = PR เอกสาร r72 · branch `feat/PAY-N10-promptpay-switch-qty
   - (spec 06) predicate `'"quantity":2'` (`:421`) กว้างกว่า `isUpdateBody` (`sfui-16-select.spec.ts:218`, `core-n4-sign-in-again-link.spec.ts`) — ย้าย matcher เข้า `support/server-action.ts` เมื่อมีผู้ใช้ที่ 3
   - (spec 06) mutant ของ (j) ยืนยันในเครื่องไม่ได้ (ต้อง key จริง) — ข้อจำกัดเดิมของกฎ 49 (e2e พิสูจน์ "PI เดิมใช้ไม่ได้" ไม่ใช่ลำดับยกเลิกก่อนลบ)
 
-## follow-up r73 (develop — owner 2026-12-25 อนุมัติ 10 เรื่องจากผลทดสอบ + CORE-N25/N26; เปิด)
+## follow-up r73 (develop — owner 2026-12-25 อนุมัติ 10 เรื่องจากผลทดสอบ + CORE-N25/N26 + CORE-N27/N28/GB-N11; ปิด 2026-12-25 ครบ 15 task)
 
 ที่มา: ผลทดสอบของ owner ตรวจบน develop `c6176bdb` · AC-566–583 (AC-515–519, 532–539 สงวน; 520–531 = feature — 566–580 ยืนยันแล้วใน review #1067, 581–583 session หลักยืนยันกับ feature) ·
 แก้ตาม review #1067 แล้ว · owner ตอบ Q-R73-1/2/3 = ก (2026-12-25) — ไม่มี task พัก ·
@@ -420,21 +425,21 @@ Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<s
 
 | Task | spec | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|---|
-| CORE-N18 | 01 | promotion fixed (items/order/buy-get) สกุลรวมภาษี → `is_tax_inclusive: true` เสมอ + migration script (กฎ 198, ADR-011 ภาคผนวก accepted) | AC-566–567 | — | 100+230 | — | ☑ |
-| CORE-N25 | 01 | (test-first) ส่วนลดค่าส่ง fixed: probe → หักเกิน = 400 ให้ใช้ % + script log ของเดิม / ไม่เกิน = ✕ (กฎ 205) | AC-581–582 | CORE-N18 | 60+150 | — | ☑ |
-| CORE-N26 | 01 | widget admin "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" list + detail (กฎ 206) | AC-583 | CORE-N18 | 50+80 | ✓ admin | ☑ |
-| CORE-N19 | 01 | `/checkout` ไม่มี JWT → login + `return_to` (กฎ 199) | AC-568 | — | 10+60 | ✓ | ☑ |
-| CORE-N20 | 01 | "ยกเลิกแล้ว" หน้า detail + badge สถานะในรายการ order (กฎ 200) | AC-569–570 | — | 50+120 | ✓ | ☑ |
-| CORE-N21 | 01 | `/buy` ผิด → `/cart?error=buy_*` ข้อความไทยไม่มีรหัส (กฎ 201) | AC-571 | — | 50+120 | ✓ | ☑ |
-| CORE-N22 | 01 | เพดานจำนวน `min(10, สต็อก)` PDP + `/cart` + notice (กฎ 202) | AC-572–573 | — | 120+200 | ✓ | ☑ |
-| CORE-N23 | 01 | migration script return reason ไทย 5 รายการ (กฎ 203) | AC-574 | — | 40+80 | — | ☑ |
-| CORE-N24 | 01 | ฟอร์มคืนบังคับเลือกเหตุผล schema เดียว (กฎ 204) | AC-575 | CORE-N23 | 60+150 | ✓ | ☑ |
-| SFUI-N17 | 09 | AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | AC-576 | — | 40+150 | ✓ | ☑ |
-| PAY-N11 | 06 | poll อ่าน PI ทุก tick → "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | AC-577–578 | — | 40+200 | ✓ | ☑ |
-| GB-N10 | 04 | ซ่อน membership ที่จ่าย+แปลงแล้ว + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎ 63) | AC-579–580 | CORE-N20 | 40+150 | ✓ | ☑ |
-| CORE-N27 | 01 | การ์ด order รูปสินค้า thumbnail 64px (`OrderItemsPreview` + shadcn `Item`) (กฎ 207) | AC-584–585 | PR เอกสาร r73 นี้ (#1081) | 70+170 | ✓ ก่อน/หลัง | ☑ |
-| GB-N11 | 04 | GB-8 คืน `order.items` + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้า (กฎ 64, ADR-016 ภาคผนวก accepted) | AC-586–587 | CORE-N27 | 30+170 | ✓ ก่อน/หลัง | ☑ |
-| CORE-N28 | 01 | migration script default layout ให้ widget VAT ขึ้นบนสุด list/detail ไม่ทับของเดิม (กฎ 208) | AC-588–589 | CORE-N26 (#1080) | 40+140 | ✓ admin | ☑ |
+| CORE-N18 | 01 | promotion fixed (items/order/buy-get) สกุลรวมภาษี → `is_tax_inclusive: true` เสมอ + migration script (กฎ 198, ADR-011 ภาคผนวก accepted) | AC-566–567 | — | 100+230 | — | ☑ #1073 |
+| CORE-N25 | 01 | (test-first) ส่วนลดค่าส่ง fixed: probe → หักเกิน = 400 ให้ใช้ % + script log ของเดิม / ไม่เกิน = ✕ (กฎ 205) | AC-581–582 | CORE-N18 | 60+150 | — | ☑ #1078 |
+| CORE-N26 | 01 | widget admin "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" list + detail (กฎ 206) | AC-583 | CORE-N18 | 50+80 | ✓ admin | ☑ #1080 |
+| CORE-N19 | 01 | `/checkout` ไม่มี JWT → login + `return_to` (กฎ 199) | AC-568 | — | 10+60 | ✓ | ☑ #1070 |
+| CORE-N20 | 01 | "ยกเลิกแล้ว" หน้า detail + badge สถานะในรายการ order (กฎ 200) | AC-569–570 | — | 50+120 | ✓ | ☑ #1072 (train #1077) |
+| CORE-N21 | 01 | `/buy` ผิด → `/cart?error=buy_*` ข้อความไทยไม่มีรหัส (กฎ 201) | AC-571 | — | 50+120 | ✓ | ☑ #1069 (train #1077) |
+| CORE-N22 | 01 | เพดานจำนวน `min(10, สต็อก)` PDP + `/cart` + notice (กฎ 202) | AC-572–573 | — | 120+200 | ✓ | ☑ #1075 (train #1077) |
+| CORE-N23 | 01 | migration script return reason ไทย 5 รายการ (กฎ 203) | AC-574 | — | 40+80 | — | ☑ #1068 |
+| CORE-N24 | 01 | ฟอร์มคืนบังคับเลือกเหตุผล schema เดียว (กฎ 204) | AC-575 | CORE-N23 | 60+150 | ✓ | ☑ #1076 (train #1077) |
+| SFUI-N17 | 09 | AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | AC-576 | — | 40+150 | ✓ | ☑ #1074 (train #1077) |
+| PAY-N11 | 06 | poll อ่าน PI ทุก tick → "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | AC-577–578 | — | 40+200 | ✓ | ☑ #1071 (train #1077) |
+| GB-N10 | 04 | ซ่อน membership ที่จ่าย+แปลงแล้ว + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎ 63) | AC-579–580 | CORE-N20 | 40+150 | ✓ | ☑ #1079 |
+| CORE-N27 | 01 | การ์ด order รูปสินค้า thumbnail 64px (`OrderItemsPreview` + shadcn `Item`) (กฎ 207) | AC-584–585 | PR เอกสาร r73 นี้ (#1081) | 70+170 | ✓ ก่อน/หลัง | ☑ #1082 |
+| GB-N11 | 04 | GB-8 คืน `order.items` + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้า (กฎ 64, ADR-016 ภาคผนวก accepted) | AC-586–587 | CORE-N27 | 30+170 | ✓ ก่อน/หลัง | ☑ #1084 |
+| CORE-N28 | 01 | migration script default layout ให้ widget VAT ขึ้นบนสุด list/detail ไม่ทับของเดิม (กฎ 208) | AC-588–589 | CORE-N26 (#1080) | 40+140 | ✓ admin | ☑ #1083 |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน): PR เอกสาร r73 → CORE-N23 → CORE-N18 → CORE-N25 → CORE-N19 → CORE-N21 → CORE-N20 → GB-N10 → SFUI-N17 → PAY-N11 → CORE-N22 →
   CORE-N24 → CORE-N26 (หลัง N18; หลัง N25 ถ้า N25 ใช้ 205b) · รวม train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)
@@ -443,29 +448,62 @@ Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<s
 - ไฟล์ร่วม: **`e2e/support/sfui-baseline.json` CORE-N21 → PAY-N11 → GB-N10** (ตัวหลัง sync เก็บทั้งสองฝั่ง) · `order-card/index.tsx` CORE-N20 → GB-N10 · middleware promotion + `src/api/middlewares.ts` +
   `docs/guides/admin-promotions.md` CORE-N18 → CORE-N25 · หน้า `/cart` CORE-N21 × CORE-N22 (ตัวหลังรัน e2e ที่อ้าง `cart-error-notice`/`product-select-button`) · CORE-N24 แก้ e2e ที่กด `return-submit-button` ·
   SFUI-N17 แก้ e2e ที่กด `address-delete-button` · PAY-N11 แก้ fixture ของ `pay-38c-*`/`pay-n2-*` (spec 06 กฎ 50g)
-- closure `refund_email` (pay-19): CORE-N19–N22, N24, PAY-N11, GB-N10 · backend-tests: CORE-N18, N23, N25, N26 · migration script ใหม่สูงสุด 3 ตัว (CORE-N18, N23, N25) รันตอน deploy ถัดไป
+- closure `refund_email` (pay-19): CORE-N19–N22, N24, PAY-N11, GB-N10 · backend-tests: CORE-N18, N23, N25, N26, N28 · migration script ใหม่ 4 ตัว (CORE-N18, N23, N25, N28) รันตอน deploy ถัดไป
 - × feature: ไม่แตะ payout/payee/KYC/WHT, `playwright.config.ts`, `ci.yml` · CORE-N18/N25 × `src/api/middlewares.ts`, CORE-N26 × `src/admin/i18n/json/*` ของ feature ตอน sync (เก็บทั้งสองฝั่ง)
-- **รอบถัดไป / รอ owner ตัดสิน** (ผลทดสอบที่ไม่อยู่ใน r73 — ยังไม่มี task): ข้อ 6–14 และ 17 ของรายการผลทดสอบ (session หลักถือรายการ) · รีเซ็ตรหัสผ่าน ·
-  (จาก r73) login แล้วไม่มี cart เปิด `/checkout` ยัง 404 · หน้าชำระเงิน order ซื้อกลุ่มยังไม่ใช้กฎ 50 ของ PAY-N11 · PDP เพดานยังไม่หักจำนวนที่อยู่ในตะกร้า
+- **ผลจริง**: เอกสาร #1067 (spec r73) + #1081 (spec CORE-N27/GB-N11/CORE-N28) → CORE-N23 #1068, CORE-N19 #1070, CORE-N18 #1073, CORE-N25 #1078, GB-N10 #1079,
+  CORE-N26 #1080, CORE-N27 #1082, CORE-N28 #1083, GB-N11 #1084 + train #1077 (CORE-N21 #1069, PAY-N11 #1071, CORE-N20 #1072, SFUI-N17 #1074, CORE-N22 #1075, CORE-N24 #1076)
+  · ปิดที่ develop `b8833ad2` 2026-12-25 (ยังไม่ release) · migration script ใหม่ 4 ตัว (N23, N18, N25, N28) รันตอน deploy ถัดไป — `docs/ops/production.md` หัวข้อ "ลำดับ release"
+- PR ปิดรอบแก้ถ้อยคำให้ตรงโค้ด: AC-568 (testid), AC-585 (สินค้า seed มีรูป), AC-589 (poll 10 วิ), AC-587 (เคสที่พิสูจน์), กฎ 202b (clamp ตอน render), spec 09 กฎ 131b
+  (คลิกนอก = dialog คงเปิด), spec 06 กฎ 50h + AC-12b (เลิกกล่อง error ของทางสำรอง)
+- **บทเรียน r73** (session หลักย้ายเข้า CLAUDE.md): grep e2e ตาม **path ของหน้า** (เช่น `account/orders`) ไม่ใช่แค่ testid (#1082 CI แดงเพราะพลาด `sfui-19`) ·
+  local stack ตั้ง `STRIPE_API_KEY` ปลอม (`sk_test_placeholder_<TASK>`) ก่อน `db:migrate` ไม่งั้น `db:migrate:search` ล้ม · task id ห้ามมีตัวอักษรต่อท้าย `N<เลข>` (TASK_ID regex — เกือบใช้ GB-N12a)
+- **รอบถัดไป / backlog หลัง r73** (ยังไม่มี task):
+  - ผลทดสอบของ owner ที่ยังไม่ทำ: ข้อ 6 ข้อความโค้ดใช้ไม่ได้ไม่แยกเหตุผล · 7 โค้ดส่งฟรีก่อนเลือกวิธีจัดส่ง · 8 ป้ายโปรโมชันบนหน้าสินค้า (ราคากลุ่มอยู่ใน r74) ·
+    9 สมาชิกกลับมาเห็นฟอร์มเข้าร่วม · 10 ฟอร์มกลุ่มหมดเวลาค้างบนหน้าที่เปิดไว้ · 13 บัตรกำนัลมี "ที่อยู่จัดส่ง" ว่าง (รอข้อมูลคนทดสอบ) · 14 หน้าที่อยู่ว่างไม่มีข้อความ ·
+    17 ราคาแฟลชหน้าแรกขึ้นช้า (FS-N3 r74 ทำแค่สัญญาณ `ready` — ยังไม่แก้ความช้า) · รีเซ็ต/เปลี่ยนรหัสผ่าน
+  - (spec 01) login แล้วไม่มี cart เปิด `/checkout` ยัง 404 (คงตาม AC-568)
+  - (spec 06) หน้าจ่าย order ซื้อกลุ่ม (`order-pay/pay-buttons.tsx`) ใช้กฎ 50 แบบ PAY-N11
+  - (spec 06) PAY-N11: poll ได้ action=complete → `finish()` ไม่ผ่าน `awaitOrder()` ไม่นับเพดาน (network ล้มซ้ำ = รอตลอด ไม่ขึ้น delayed) — มีมาก่อน r73
+  - (spec 06) PAY-N11: helper `stale` ซ้ำกับ `recheckStock` (ใช้ 2 ที่แล้ว — รวมได้)
+  - (spec 06) PAY-N11: comment ที่ `promptpay-payment/index.tsx:205` ล้าสมัยหลังกฎ 50(h) (review #1087)
+  - (spec 01) CORE-N19: unit "ไม่มี JWT ไม่เรียก `retrieveCart`" + e2e ตรวจ `?step=payment` หลัง login
+  - (spec 01) CORE-N23: `THAI_RETURN_REASONS` export ไม่มีผู้ใช้
+  - (spec 01) CORE-N22: PDP cap ยังไม่หักจำนวนที่อยู่ในตะกร้า · รวม `setStocked` (4 สำเนา) + `createStockedProduct` ไป `e2e/support/`
+  - (spec 01) CORE-N24: error เหตุผลค้างเมื่อจำนวนกลับเป็น 0 (`form.trigger`) · ชื่อ step AC-83 ใน `sfui-25b:85`
+  - (spec 01) CORE-N27: ชื่อสินค้ายาว (~100 ตัว) ที่ ≥1024 แถวสูง 102px (พิจารณา line-clamp 2) · ชื่อตัดบรรทัดที่ ~300px · กรอบ placeholder ขาวต่างจากกรอบรูปเทา · e2e พึ่ง S3 ภายนอก
+  - (spec 09 กฎ 79) selector `[data-variant][data-size]` จับ element ที่ไม่ใช่ปุ่ม (shadcn `Item`) — ทบทวน selector แทนล้าง attribute ทีละจุด (#1082)
+  - (spec 09) SFUI-N17: e2e สั้นคลิก overlay แล้ว dialog คงเปิดและไม่มี action (กฎ 131b)
+  - (spec 01) CORE-N26: unit ใช้ regex ตรวจ source ของ widget (เปราะ) · ยังไม่มีเคส buy-get
+  - (spec 01) CORE-N28: หน้า admin กระโดด ~60px ตอนโหลด layout (41–195ms)
 
 ## follow-up r74 (develop — owner 2026-12-25 "ราคาซื้อแบบกลุ่มบนการ์ดสินค้า" + Q1–Q4; เปิด)
 
-ที่มา: คำขอ owner 2026-12-25 ตรวจบน develop `a594972b` · spec 03 กฎ 55 (FS-N3) + spec 04 กฎ 65–68 · AC-590–601 · ไม่มี ADR ใหม่ · ไม่แก้ backend ·
+ที่มา: คำขอ owner 2026-12-25 ตรวจบน develop `a594972b` (FS-N4/N5: `9179c3e4`) · spec 03 กฎ 55 (FS-N3), 56 (FS-N4), 57 (FS-N5) + spec 04 กฎ 65–68 · AC-590–605 · ไม่มี ADR ใหม่ · ไม่แก้ backend ·
 Depends ทุกตัว = PR เอกสาร r74 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r74/<TASK>/`
 
 | Task | spec | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|---|
-| FS-N3 | 03 | สัญญาณ `ready` ข้อมูลแฟลชของการ์ด (server + client) + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55) | AC-590–591 | — | 70+230 | ✓ ก่อน/หลัง | ☑ |
-| GB-N12 | 04 | `cardGroupPrice` + ป้าย/ราคา + token สี + หมวดหมู่/คอลเลกชัน/ค้นหา (กฎ 65) | AC-592–595 | FS-N3 | 150+300 | ✓ ก่อน/หลัง | ☐ |
-| GB-N13 | 04 | rail หน้าแรก + สินค้าที่เกี่ยวข้อง ตัดสินฝั่ง client (กฎ 66) | AC-596–597 | GB-N12 | 70+220 | ✓ ก่อน/หลัง | ☐ |
-| GB-N14 | 04 | การ์ดกลุ่มหน้าแรก: ซ่อนทั้งใบเมื่อสินค้าอยู่ในแฟลช/ข้อมูลแฟลชไม่ ready + ไม่มีหัวข้อเปล่า (กฎ 67, Q-R74-1 = ค — แทน FS-45 ✕) | AC-598–599 | FS-N3 | 60+200 | ✓ ก่อน/หลัง | ☐ |
-| GB-N15 | 04 | หน้า `/store` (`StoreHits`) ใช้ตัวคำนวณ/ป้ายเดียวกัน (กฎ 68 + spec 03 กฎ 55f) | AC-600–601 | GB-N12 | 90+250 | ✓ ก่อน/หลัง | ☐ |
+| FS-N3 | 03 | `ready` ข้อมูลแฟลชของการ์ด + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55; **แก้ใน #1086**: `flashPriceAbsent`; e2e ห้ามสตริง `flash-card-sold-out`) | AC-590–591 | — | 70+230 | ✓ ก่อน/หลัง | ☑ #1086 |
+| FS-N4 | 03 | เอาป้าย `flash-card-sold-out` ออกจากการ์ดสินค้า (ยกเว้นการ์ดแคมเปญ/หน้า "ดูทั้งหมด"); PDP คงเดิม (กฎ 56) | AC-602–603 | FS-N3 | −12+270 | ✓ ก่อน/หลัง | ☐ |
+| FS-N5 | 03 | การ์ดแคมเปญหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee: ลบป้ายระดับแคมเปญ, ชิ้นสิทธิ์หมดจางทั้งการ์ด (คลิกได้) + "สิทธิ์หมดแล้ว" (กฎ 57) | AC-604–605 | FS-N4 | 95+340 | ✓ ก่อน/หลัง | ☐ |
+| GB-N12 | 04 | `cardGroupPrice` + ป้าย/ราคา + token สี + หมวดหมู่/คอลเลกชัน/ค้นหา; สิทธิ์หมด → ป้ายกลุ่มได้ ยกเว้นหน้า "ดูทั้งหมด" (กฎ 65) | AC-592–595 | FS-N5 | 150+340 | ✓ ก่อน/หลัง | ☐ |
+| GB-N13 | 04 | rail หน้าแรก + สินค้าที่เกี่ยวข้อง ตัดสินฝั่ง client (กฎ 66) | AC-596–597 | GB-N12 | 70+235 | ✓ ก่อน/หลัง | ☐ |
+| GB-N14 | 04 | การ์ดกลุ่มหน้าแรก: ซ่อนเมื่อมีราคาแฟลชที่ยังซื้อได้/ไม่ ready; สิทธิ์หมด → แสดง + ไม่มีหัวข้อเปล่า (กฎ 67) | AC-598–599 | FS-N3 | 60+225 | ✓ ก่อน/หลัง | ☐ |
+| GB-N15 | 04 | หน้า `/store` (`StoreHits`) ใช้ตัวคำนวณ/ป้ายเดียวกัน (กฎ 68 + spec 03 กฎ 55f) | AC-600–601 | GB-N12 | 90+265 | ✓ ก่อน/หลัง | ☐ |
 
-- **ลำดับ merge**: PR เอกสาร r74 → FS-N3 → GB-N12 ∥ GB-N14 → (หลัง GB-N12) GB-N13 ∥ GB-N15 (merge ทีละตัว sync develop; รวม train ได้ตามกติกาเดิม)
-- ไฟล์ร่วม: `product-preview/index.tsx` GB-N12 → GB-N13 · `e2e/support/group-buy.ts` GB-N11 (r73) × GB-N12 · `sfui-baseline.json` ตัวหลัง sync เก็บทุกฝั่ง ·
+- **คำตัดสินที่สองของ owner (2026-12-25, หลังดูภาพ qa #1086)**: ป้าย "สิทธิ์ราคาพิเศษหมดแล้ว" บนการ์ด "งงเปล่าๆ" → การ์ดแสดงราคาปกติเฉยๆ (PDP คง `flash-sold-out`);
+  กติกาข้อ 2 → "แฟลชชนะเฉพาะตอนที่ยังมีราคาแฟลชให้ซื้อ" — สิทธิ์หมดแสดงป้ายซื้อแบบกลุ่มได้ (spec 03 กฎ 55b, 56; spec 04 กฎ 65–68)
+- **Q-R74-5 = แบบ Shopee (owner 2026-12-25, แทนคำตอบ ก)**: การ์ดแคมเปญแฟลชหน้าแรก + หน้า "ดูทั้งหมด" แสดงจนนับถอยหลังจบ (โค้ดไม่ซ่อนอยู่แล้ว), ลบป้ายระดับแคมเปญ,
+  ชิ้นสิทธิ์หมดจางทั้งการ์ด (รูป opacity + ข้อความสี muted, contrast ≥ 4.5:1) แต่ยังคลิกเข้า PDP ได้ + ราคาแฟลช + "สิทธิ์หมดแล้ว" บรรทัดเดียว (owner 2026-12-25), ไม่มีป้ายซื้อแบบกลุ่มในบริบทนี้; ที่อื่นตามคำตัดสินที่สอง; PDP คง `flash-sold-out`
+- **ลำดับ merge**: PR เอกสาร r74 (ฉบับแก้) → FS-N3 (#1086 แก้ตามกฎ 55b + AC-591) → FS-N4 → FS-N5 → GB-N12 → GB-N13 ∥ GB-N15 · GB-N14 หลัง FS-N3 ขนานกับ FS-N4/N5 ได้
+  (merge ทีละตัว sync develop; train ได้ตามกติกาเดิม)
+- แยก task: FS-N3+N4 เกิน ~400 (#1086 ผ่าน qa แล้ว) · FS-N4+N5 ~650 LOC · FS-N5 ก่อน GB-N12 เพราะ GB-N12 ใช้ `flashCampaignId` ข้ามป้ายกลุ่มบนหน้า "ดูทั้งหมด"
+- ไฟล์ร่วม: `flash-sale/index.tsx` + `lib/util/flash-sale.ts` FS-N3 → FS-N4 → FS-N5 · `product-preview/index.tsx` + `paginated-products.tsx` FS-N5 → GB-N12 → GB-N13 · `e2e/support/group-buy.ts` GB-N11 (r73) × GB-N12 · `sfui-baseline.json` ตัวหลัง sync เก็บทุกฝั่ง ·
   e2e เดิมที่อ่าน `price` ของการ์ด seed `t-shirt` ต้องปรับใน GB-N12 (spec 04 กฎ 65j — ไม่นับ flaky)
-- qa: ภาพก่อน (develop)/หลังทุกหน้า 390 + 1280 (+ 320 ป้าย) — commit ≤ 5 รูป/task, ที่เกินส่ง owner ในแชทพร้อมชื่อหน้า (spec 04 "Test plan (r74)")
-- closure: storefront เท่านั้น (ข้าม backend-tests) · × feature: ไม่แตะ · owner ตอบ Q-R74-1 = ค, Q-R74-2/3 = ก (2026-12-25); Q-R74-4 มีเงื่อนไข (default ก)
+- qa: ภาพก่อน (develop)/หลังทุกหน้า 390 + 1280 (+ 320 ป้าย) — commit ≤ 5 รูป/task, ที่เกินส่ง owner ในแชทพร้อมชื่อหน้า (spec 04 "Test plan (r74)") ·
+  FS-N4: การ์ดสิทธิ์หมด ก่อน = มีป้าย / หลัง = ราคาปกติ + PDP ยังมีข้อความ · FS-N5: การ์ดแคมเปญหน้าแรก + หน้า "ดูทั้งหมด" ที่มีชิ้นสิทธิ์หมด ≥ 1 ก่อน/หลัง 390 + 1280 · GB-N12/N13/N15: การ์ดสิทธิ์หมด + มีแคมเปญกลุ่ม → ป้ายกลุ่ม · GB-N14: การ์ดกลุ่มของสินค้าสิทธิ์หมดแสดง
+- closure: storefront เท่านั้น (ข้าม backend-tests) · × feature: ไม่แตะ · owner ตอบ Q-R74-1 = ค (ส่วน "รวมสิทธิ์หมด" ยกเลิกโดยคำตัดสินที่สอง), Q-R74-2/3 = ก;
+  Q-R74-4 มีเงื่อนไข (default ก) · Q-R74-5 = แบบ Shopee (owner 2026-12-25) → FS-N5 (spec 03 กฎ 57) · ไม่มีคำถามค้างอื่น
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
@@ -503,7 +541,7 @@ Depends ทุกตัว = PR เอกสาร r74 · branch `feat/<TASK>-<s
 - ✕ ปิด — ยังจริงแต่ไม่คุ้ม/ยอมรับ: testid `billing-postcal-code-input` สะกดผิด (ผู้ใช้ไม่เห็น; 9 ไฟล์ + baseline) · `OptionsPicker` ไม่มีผู้ render (spec 01 กฎ 149 อ้าง — คงไว้) ·
   `percentage_diff` NaN เมื่อ `reference` = 0 (ไม่ render เพราะ `hasReducedPrice` false) · banner "แฟลชเซล ราคาพิเศษ…" ใน `flash-sale/index.tsx:286` (ข้อความต่างจาก constant โดยตั้งใจ) ·
   body ใน expect ของ `e2e/*.spec.ts` ~85 จุด (ข้อมูลสุ่ม; artifact ผ่าน scanner SEC-2b) · `?page=` ของ categories/collections (พฤติกรรม starter — grid ว่าง ไม่ 500) ·
-  ป้าย `flash-card-sold-out` ล้น ~4px ที่ 320 (ไม่ทับ ไม่ scroll แนวนอน)
+  ~~ป้าย `flash-card-sold-out` ล้น ~4px ที่ 320 (ไม่ทับ ไม่ scroll แนวนอน)~~ → ✕ ป้ายถูกเอาออกใน r74 FS-N4
 - ทำบน `feature/xendit-payout` (ไม่ตั้งบน develop): `affiliate-tracking.spec.ts:144,146` wrap `api.post` (helper http-error) · nit portal payouts XP-N33 (qa N2–N4, AC-440 หลาย worker) ·
   spec 12 กฎ 35 วงเล็บ notice · ADM-49 (focus หลัง Mark as paid — หน้า payouts ของ admin) รอหลัง feature merge
 
@@ -701,7 +739,7 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
   - (review #708 nit 3 — CORE-99) static กฎข้อ 155 ตรวจแค่ `<button`/`<Button` — ยังไม่ครอบ component ที่ render `<button>` ข้างใน (`SubmitButton`, `*Trigger` ของ Radix, `Checkbox`) และลิงก์รูปแบบอื่น (`PaginationLink`)
 - flash / group buy
   - ~~**(qa #729 — ลูกค้าเห็น) สินค้าที่อยู่ทั้ง flash และ group buy: การ์ด group buy หน้าแรกแสดงราคา group (฿900) ขณะที่การ์ด flash แสดง ฿800 — ไม่สอดคล้อง (นอกขอบเขต FS-44)**~~ → ✕ owner ไม่แก้ (Q-R59-2 — ราคาทั้งสองการ์ดถูกตามจริง)
-  - (review #711 nit 1 — CORE-109) ป้าย `flash-card-sold-out` (nowrap) ล้นการ์ด ~4px ที่ 320px (CORE-50 กฎข้อ 108 รองรับ 320) — ไม่ทับการ์ดข้าง ไม่ scroll แนวนอน; ยอมรับหรือแก้ (เช่น nowrap เฉพาะ ≥ 360)
+  - ~~(review #711 nit 1 — CORE-109) ป้าย `flash-card-sold-out` (nowrap) ล้นการ์ด ~4px ที่ 320px~~ → ✕ ป้ายถูกเอาออกใน r74 FS-N4 (spec 03 กฎข้อ 56)
   - (review #719 nit 1/2/3 — FS-43) `listFlashCampaignProductIds` (404 → `null` / error → 0) และตัวกรอง `ends_at` ใน page ยังไม่มี vitest · `listActiveFlashCampaigns` ล้มชั่วคราว → แคมเปญที่ยัง active ขึ้น "สิ้นสุดแล้ว" + noindex
     (spec 03 กฎข้อ 50c ยอมรับไว้) · option `offset` ยังไม่มีผู้เรียก
   - (FS-43/44) ข้อความ banner default: FS-44 เพิ่ม `FLASH_CAMPAIGN_BANNER_DEFAULT` ("ราคาพิเศษช่วงเวลาจำกัด") แล้ว แต่ `flash-sale/index.tsx:286` ยังเป็น literal "แฟลชเซล ราคาพิเศษช่วงเวลาจำกัด" — ตัดสินว่ารวมเป็น constant เดียวหรือไม่

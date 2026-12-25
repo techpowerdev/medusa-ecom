@@ -158,7 +158,9 @@ none
   (รวมรูป `={"…"}` และ template literal เก็บตามตัวอักษร) ใน `src/**` (ไม่ใช่ test), `thai` = ทุกช่วงข้อความที่มีอักษรไทย `/[฀-๿]/` ระหว่างเครื่องหมายคำพูด/`>`…`<`;
   Then ทุกค่ายังพบใน `src/**` (เทียบหลังลบช่องว่างทั้งหมด) — แก้ baseline ได้เฉพาะเมื่อ spec นี้ระบุ; ข้อยกเว้น (เก็บเป็นรายการใน test ไม่แก้ไฟล์ baseline):
   `radio-button` — ค่า default ของ `common/components/radio` (`MedusaRadio`): บน develop render ใน checkout (address-select, payment-container, shipping) แต่หายจาก DOM ตั้งแต่ SFUI-3d/3e ที่เปลี่ยนเป็น
-  `RadioGroupItem` + วงกลม `OptionDot` (testid ของตัวเลือกอยู่บนปุ่ม `role="radio"` — ADR-030 ข้อ 11) และ AC-16 สั่งลบไฟล์; ไม่มีไฟล์ใน `e2e/` (รวม `support/`) อ้าง (SFUI-6)
+  `RadioGroupItem` + วงกลม `OptionDot` (testid ของตัวเลือกอยู่บนปุ่ม `role="radio"` — ADR-030 ข้อ 11) และ AC-16 สั่งลบไฟล์; ไม่มีไฟล์ใน `e2e/` (รวม `support/`) อ้าง (SFUI-6);
+  `flash-card-sold-out` — ป้ายสิทธิ์แฟลชหมดบนการ์ดสินค้า (`CardFlashView`) ถูกเอาออกตาม spec 03 กฎข้อ 56 (FS-N4, owner 2026-12-25); ไม่มีไฟล์ใน `e2e/` (รวม `support/`) อ้าง
+  (ข้อความ "สิทธิ์ราคาพิเศษหมดแล้ว" ยังอยู่ใน `src/` ผ่าน `FLASH_CARD_SOLD_OUT_TEXT` ของ PDP/ป้ายระดับแคมเปญ — ไม่ใช่ข้อยกเว้นของ `thai`)
 - AC-6 (ทุก task, กฎ 15) static `e2e/sfui-legacy.unit.spec.ts` มี `PENDING: Record<"SFUI-2"|"SFUI-3a"|…|"SFUI-6", string[]>` (สร้างใน SFUI-1a ตามตารางเจ้าของไฟล์):
   (a) ไฟล์ที่มี pattern ต้องห้ามทุกไฟล์อยู่ใน `PENDING` ของ key ใด key หนึ่ง; (b) ทุกไฟล์ใน `PENDING` ยังมีและยังมี pattern (บังคับให้ลบออกเมื่อย้ายเสร็จ)
   — ข้อ (b) ทำให้ **SFUI-2 ต้องปรับ `PENDING` ของ shim ด้วย**: SFUI-1a ใส่ `common/components/ui/index.tsx` ไว้ใต้ key `SFUI-2` (มี `clsx` + `txt-medium`);
@@ -952,7 +954,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
     | `checkout-refunded-notice`, `payment-session-reset-notice` (`role="alert"` สีปกติ มีปุ่ม/ลิงก์ในบรรทัด) | `checkout/components/payment-button/index.tsx:89`, `checkout/components/payment/index.tsx:377` | **ไม่รวม** — notice ของสถานะ ไม่ใช่ error; มีปุ่มการกระทำในบรรทัด (layout เฉพาะ — PAY-16/FS-22) |
     | `checkout-processing-notice`, `order-pay-refund-notice`, `group-order-refund-notice`, `affiliate-status-notice`, `login-payment-received-notice` (ข้อความ/กล่องสีปกติบอกสถานะ) | `checkout/components/payment-button/index.tsx`, `order/components/order-pay/index.tsx`, `group-buy/components/account-group-orders/index.tsx`, `affiliate/components/status-notice/index.tsx`, `account/templates/login-template.tsx` | **ไม่รวม** — notice ของสถานะ (ชำระแล้ว/กำลังดำเนินการ/คืนเงิน/สถานะ affiliate) ไม่ใช่ error ของฟอร์มหรือการกระทำ (review #624 รอบสี่) |
     | `review-refunded-notice`, `promptpay-refunded` (`RefundedGoToCart` ข้อความสีจาง + ลิงก์ไปตะกร้า) | `checkout/components/review/index.tsx`, `checkout/components/refunded-go-to-cart`, `checkout/components/promptpay-payment` | **ไม่รวม** — notice ของสถานะ (คืนเงินแล้ว) เหมือน `checkout-refunded-notice` (SFUI-21d ถาม) |
-    | `flash-sold-out` (รอบ 52 FS-37: สี muted แล้ว — ไม่ใช้ `text-destructive`, spec 03 กฎข้อ 42d), `flash-card-sold-out` (รอบ 54 FS-41: สี muted แล้ว — ไม่ใช้ `text-destructive`, spec 03 กฎข้อ 46), "สินค้าหมดแล้ว" ของ `flash-campaign-card`; ราคา `text-red-700` ของ `store-hits/price.tsx` | `products/components/flash-sale/index.tsx:186,273`, `home/components/campaigns/flash-campaign-card.tsx:19`, `store/components/store-hits/price.tsx:48` | **ไม่รวม** — ป้ายสถานะ/ราคา ไม่ใช่ error |
+    | `flash-sold-out` (รอบ 52 FS-37: สี muted แล้ว — ไม่ใช้ `text-destructive`, spec 03 กฎข้อ 42d), `flash-card-sold-out` (รอบ 54 FS-41: สี muted แล้ว — ไม่ใช้ `text-destructive`, spec 03 กฎข้อ 46; **r74 FS-N4 ลบออกจากการ์ดแล้ว — spec 03 กฎข้อ 56**), "สินค้าหมดแล้ว" ของ `flash-campaign-card`; ราคา `text-red-700` ของ `store-hits/price.tsx` | `products/components/flash-sale/index.tsx:186,273`, `home/components/campaigns/flash-campaign-card.tsx:19`, `store/components/store-hits/price.tsx:48` | **ไม่รวม** — ป้ายสถานะ/ราคา ไม่ใช่ error |
     | `*` ของ label (`text-destructive`) | `common/components/input`, `profile-billing-address`, `checkout/components/country-select` | **ไม่รวม** — ป้ายบังคับ (กฎ 30) |
 
     ที่มาของตาราง: grep `text-destructive`, `text-red-`, `text-rose-`, `role="alert"`, `<ErrorMessage` และ testid ที่มี `error`/`warning`/`limit`/`exceeds`/`reached`/`notice` ใน `src/**` (ไม่ใช่ test) ณ `523056bb` —
@@ -2380,7 +2382,7 @@ follow-up (ยังไม่มี task — ROADMAP "follow-up หลัง r71
 none
 
 ## Follow-up r73 — ยืนยันก่อนลบที่อยู่ (2026-12-25 — owner อนุมัติจากผลทดสอบ)
-Status: draft · ตรวจบน develop `c6176bdb` · ต่อจากกฎ 130 · AC-576 (AC-566–575 = spec 01, 577–578 = spec 06, 579–580 = spec 04)
+Status: done (☑ SFUI-N17 #1074 ผ่าน train #1077 — ปิด r73 2026-12-25) · ตรวจบน develop `c6176bdb` · ต่อจากกฎ 130 · AC-576 (AC-566–575 = spec 01, 577–578 = spec 06, 579–580 = spec 04)
 Goal (owner's words — ผ่าน session หลัก): "ลบที่อยู่ไม่ถามยืนยัน"
 Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — backlog เดิม) · ยืนยันก่อนลบของ `/cart`/cart dropdown
 
@@ -2398,7 +2400,8 @@ Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — back
 131. (SFUI-N17) ลบที่อยู่ต้องยืนยันก่อน:
      (a) `address-delete-button` เป็น `AlertDialogTrigger asChild` (ref ผ่าน Slot — กฎ 127c) เปิด `AlertDialogContent` testid `address-delete-dialog`: title "ลบที่อยู่นี้?", description มีบรรทัดที่อยู่ (`addressLines(address)[0]`)
          และ "ลบแล้วกู้คืนไม่ได้"; ปุ่ม `address-delete-cancel` ("ยกเลิก" — `AlertDialogCancel`) และ `address-delete-confirm` ("ลบ", variant `destructive`)
-     (b) ยกเลิก/Esc/คลิกนอก → ไม่เรียก action, dialog ปิด focus กลับ `address-delete-button` (Radix)
+     (b) ยกเลิก/Esc → ไม่เรียก action, dialog ปิด focus กลับ `address-delete-button` (Radix); คลิกนอก dialog (overlay) → ไม่เรียก action และ dialog **คงเปิด**
+         (พฤติกรรมของ Radix AlertDialog ตาม WAI-ARIA `alertdialog` — แก้ถ้อยคำตอนปิด r73 จาก "คลิกนอก → dialog ปิด"; session หลักตัดสิน, reviewer #1074 เห็นด้วย)
      (c) ยืนยัน → dialog ปิด แล้วเรียก `removeAddress` เดิม: busy/`aria-busy`/spinner อยู่ที่ `address-delete-button` ตามกฎ 118b, ล้ม → `address-delete-error` ใต้ปุ่มตามกฎ 124b,
          เสร็จ/ล้ม → คืน focus ให้ปุ่มตามกฎ 127 — กลไกเดิมไม่เปลี่ยน; **ลำดับ** (review #1067): กดยืนยันแค่ตั้ง flag "รอลบ" แล้วเริ่ม `removeAddress` ใน `onCloseAutoFocus` ของ `AlertDialogContent`
          (หลัง Radix คืน focus ให้ trigger) — ปุ่มจึงถือ focus ตอนเริ่ม busy (เงื่อนไขของกฎ 127b) ไม่ใช่ disabled ก่อน focus กลับ; กดยืนยันซ้ำเร็วๆ เรียก action ครั้งเดียว (flag + dialog ปิดแล้ว + ปุ่ม busy disabled)
@@ -2414,7 +2417,7 @@ Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — back
 ### Test plan / Tasks (r73 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N17 | ☑ AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | `modules/account/components/address-card/edit-address-modal.tsx`, unit ใหม่, e2e ใหม่ + e2e เดิมที่กดลบ | ~40 + ~150 test | AC-576 | PR เอกสาร r73 | ✓ (390/1280 + คีย์บอร์ด) |
+| SFUI-N17 | ☑ #1074 (train #1077) AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | `modules/account/components/address-card/edit-address-modal.tsx`, unit ใหม่, e2e ใหม่ + e2e เดิมที่กดลบ | ~40 + ~150 test | AC-576 | PR เอกสาร r73 | ✓ (390/1280 + คีย์บอร์ด) |
 
 ∥ ทุก task r73 · closure `refund_email`: ไม่อยู่ (`modules/account/*`) — ยกเว้น e2e support ที่แตะ · evidence `docs/evidence/r73/SFUI-N17/`
 
