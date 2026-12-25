@@ -1362,9 +1362,9 @@ none
         ไม่มีค่า/ไม่ใช่ string → ไม่แสดง; badge สถานะของ CORE-N20 (`order-card-status`) ยังแสดง
 
 ### Acceptance criteria (r73 — spec 04)
-- AC-579 (GB-N10, กฎ 63 a–c) unit `lib/util/group-buy-orders.test.ts` (ต่อ): `visibleGroupMemberships` ตัด `paid` + order ไม่ใช่ draft, คง `paid` + draft, คง joined/awaiting_payment/cancelled;
+- ☑ AC-579 (GB-N10, กฎ 63 a–c) unit `lib/util/group-buy-orders.test.ts` (ต่อ): `visibleGroupMemberships` ตัด `paid` + order ไม่ใช่ draft, คง `paid` + draft, คง joined/awaiting_payment/cancelled;
   `showOrdersEmptyState` test เดิมผ่านโดยไม่แก้; render `AccountGroupOrders` ที่มีแต่ `paid` แปลงแล้ว → ไม่มี `group-orders` (ล้มบน develop)
-- AC-580 (GB-N10, กฎ 63 a, d) e2e `e2e/gb-n10-paid-group-order-once.spec.ts` (helper group buy เดิม — กลุ่มสำเร็จ + จ่ายด้วย provider ทดสอบแบบ e2e เดิมของ GB-22/GB-34): `/th/account/orders` →
+- ☑ AC-580 (GB-N10, กฎ 63 a, d) e2e `e2e/gb-n10-paid-group-order-once.spec.ts` (helper group buy เดิม — กลุ่มสำเร็จ + จ่ายด้วย provider ทดสอบแบบ e2e เดิมของ GB-22/GB-34): `/th/account/orders` →
   `group-order-card` ของ order นั้น count 0 และ `order-card` ที่ `order-display-id` ตรงกัน count 1 มี `order-card-group-buy` = "ซื้อกลุ่ม" (ล้มบน develop — 2 ที่/ไม่มีป้าย); order ปกติไม่มี `order-card-group-buy`;
   สมาชิกอีกคนที่ยังรอจ่ายเห็น `group-order-card` ตามเดิม; e2e เดิมที่**จะล้มแน่นอน**: `e2e/group-buy-account-orders.spec.ts:190-213` (คาดแถว `paid` + `group-order-details-link` ใน `group-orders`)
   → ย้ายไปตรวจ `order-card` + `order-card-group-buy`; e2e อื่นที่อ้าง `group-order-card`/`group-order-details-link` (grep — เช่น selector ใน `e2e/sfui-19-button-size.spec.ts:78`) ปรับ/ผ่าน
@@ -1374,7 +1374,7 @@ none
 ### Test plan / Tasks (r73 — spec 04)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| GB-N10 | ☐ ซ่อน membership ที่จ่ายและแปลงแล้วจากส่วนซื้อกลุ่ม + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎข้อ 63) | `lib/util/group-buy-orders.ts`, `modules/group-buy/components/account-group-orders/index.tsx`, `modules/account/components/order-card/index.tsx`, `e2e/group-buy-account-orders.spec.ts`, `e2e/sfui-19-button-size.spec.ts`, `e2e/support/sfui-baseline.json`, unit + e2e ใหม่ | ~40 + ~150 test | AC-579–580 | PR เอกสาร r73, **CORE-N20** (`order-card/index.tsx` ร่วม) | ✓ (390/1280) |
+| GB-N10 | ☑ ซ่อน membership ที่จ่ายและแปลงแล้วจากส่วนซื้อกลุ่ม + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎข้อ 63) | `lib/util/group-buy-orders.ts`, `modules/group-buy/components/account-group-orders/index.tsx`, `modules/account/components/order-card/index.tsx`, `e2e/group-buy-account-orders.spec.ts`, `e2e/sfui-19-button-size.spec.ts`, `e2e/support/sfui-baseline.json`, unit + e2e ใหม่ | ~40 + ~150 test | AC-579–580 | PR เอกสาร r73, **CORE-N20** (`order-card/index.tsx` ร่วม) | ✓ (390/1280) |
 
 closure `refund_email`: `src/lib/*` → CI รัน pay-19 · × feature: ไม่แตะ · evidence `docs/evidence/r73/GB-N10/`
 

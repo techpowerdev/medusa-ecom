@@ -1,5 +1,11 @@
 import { formatDate, formatDateTime } from "@lib/util/date"
-import { GroupBuyMembership, GroupBuyMembershipView, groupBuyMembershipView } from "@lib/util/group-buy-orders"
+import {
+  GROUP_BUY_MEMBERSHIPS_LIMIT,
+  GroupBuyMembership,
+  GroupBuyMembershipView,
+  groupBuyMembershipView,
+  visibleGroupMemberships,
+} from "@lib/util/group-buy-orders"
 import { convertToLocale } from "@lib/util/money"
 import { PROCESSING_MESSAGE, REFUND_NOTICE_MESSAGE } from "@lib/util/order-pay"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -30,19 +36,22 @@ export default function AccountGroupOrders({ data, now }: Props) {
       </p>
     )
   }
-  if (!data.memberships.length) return null
+  // GB-N10 (spec 04 กฎข้อ 63a–b): `paid` ที่แปลงเป็น order ปกติแล้วอยู่ในรายการปกติ → กรองออก; ไม่เหลือ → ไม่ render ส่วนนี้
+  const memberships = visibleGroupMemberships(data.memberships, now)
+  if (!memberships.length) return null
 
   return (
     <section className="mb-10 flex flex-col gap-y-4" data-testid="group-orders">
       <h2 className="text-base leading-6 font-semibold">คำสั่งซื้อแบบกลุ่ม</h2>
       <ul className="flex flex-col gap-y-6">
-        {data.memberships.map((m) => (
+        {memberships.map((m) => (
           <GroupOrderRow key={m.id} membership={m} view={groupBuyMembershipView(m, now)} />
         ))}
       </ul>
+      {/* เงื่อนไขเดิมจากจำนวนที่ GB-8 ตอบ (ก่อนกรอง) — ข้อความไม่อ้างจำนวนที่แสดง (กฎข้อ 63b) */}
       {data.count > data.memberships.length && (
         <p className="text-xs leading-5 font-normal text-muted-foreground" data-testid="group-orders-truncated">
-          {`แสดง ${data.memberships.length} รายการล่าสุดจากทั้งหมด ${data.count} รายการ`}
+          {`แสดงเฉพาะ ${GROUP_BUY_MEMBERSHIPS_LIMIT} รายการล่าสุดของการซื้อกลุ่ม`}
         </p>
       )}
     </section>
@@ -99,15 +108,6 @@ function GroupOrderRow({ membership: m, view }: { membership: GroupBuyMembership
             data-testid="group-order-pay-link"
           >
             ชำระเงิน
-          </LocalizedClientLink>
-        )}
-        {view.kind === "paid" && view.orderDetails && (
-          <LocalizedClientLink
-            href={`/account/orders/details/${m.order_id}`}
-            className={buttonVariants({ variant: "outline" })}
-            data-testid="group-order-details-link"
-          >
-            ดูรายละเอียด
           </LocalizedClientLink>
         )}
         <LeaveGroupButton membershipId={m.id} canLeave={view.canLeave} />
