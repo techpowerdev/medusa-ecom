@@ -1546,11 +1546,11 @@ none (storefront เท่านั้น)
     (f) ไม่เพิ่ม request: จำนวน server action `getActiveFlashSalesForCards` ต่อการโหลดหน้าแรกเท่าเดิม (1 ครั้งต่อชุด ≤ 24 variant); ไม่แตะ `listActiveFlashCampaigns`/cache ของหน้าแรก
     (g) หน้า "ดูทั้งหมด" (Q-R76B-6 = ข): ลบบรรทัด "เหลือ N ชิ้น" ออกจากหัวหน้าของ `FlashCampaignTemplate` (`store/templates/flash-campaign.tsx:54-56`); `FlashCampaignTemplate` ส่ง
         `flashCampaignSale={sale}` (prop ใหม่ คู่กับ `flashCampaignId` เดิม) ให้ `PaginatedProducts` → เมื่อมี `flashCampaignId` render `<p>` testid `flash-campaign-page-remaining`
-        (class เดิม `text-sm leading-6 font-normal`) **เหนือ grid** ด้วย `flashRemainingText(state.sales[flashCampaignId] ?? flashCampaignSale)` จาก `getCardFlashPrices` ตัวเดิมของหน้านั้น
+        (class เดิม `text-sm leading-6 font-normal` + `mb-4` เว้นระยะจาก grid หลังย้ายออกจากหัวหน้า — FS-N6 review) **เหนือ grid** ด้วย `flashRemainingText(state.sales[flashCampaignId] ?? flashCampaignSale)` จาก `getCardFlashPrices` ตัวเดิมของหน้านั้น
         (response เดียวกับการ์ด — ไม่เพิ่ม request); `null` → ไม่ render; ระหว่าง `Suspense` skeleton ไม่มีบรรทัดนี้ (ยอมรับ); `PaginatedProducts` ที่ไม่มี `flashCampaignId` → markup เท่าเดิม
 
 ### Acceptance criteria (r76b — FS-N6)
-- ☐ AC-662 (FS-N6, กฎ 58a–d) unit Vitest ใหม่ `apps/storefront/src/fs-n6-campaign-remaining-live.test.tsx` — **ล้มบน develop** ก่อน (render `HomeCampaigns`/`FlashCampaignCard` ภายใน
+- ☑ AC-662 (FS-N6, กฎ 58a–d) unit Vitest ใหม่ `apps/storefront/src/fs-n6-campaign-remaining-live.test.tsx` — **ล้มบน develop** ก่อน (render `HomeCampaigns`/`FlashCampaignCard` ภายใน
   `CardFlashPricesProvider` ของจริง, mock `getActiveFlashSalesForCards` แบบ deferred; แคมเปญ F `show_remaining: true` จาก server `remaining_units: 5`):
   (1) ก่อน resolve → `flash-campaign-remaining` = "เหลือ 5 ชิ้น"; (2) resolve ด้วย F `remaining_units: 2` → "เหลือ 2 ชิ้น"; (3) resolve ด้วย F `sold_out: true, remaining_units: 0` → ไม่มี `flash-campaign-remaining`
   และทุก `flash-campaign-product` มี `data-quota-full="true"`; (4) reject → "เหลือ 5 ชิ้น" และไม่มี unhandled rejection; (5) `complete: false` (ชุดหนึ่งล้ม อีกชุดมี F `remaining_units: 3`) → "เหลือ 3 ชิ้น";
@@ -1559,7 +1559,7 @@ none (storefront เท่านั้น)
   `src/gb-n14-group-card-flash.test.tsx`, `src/lib/util/flash-sale.test.ts` และไฟล์ที่มี literal `CardFlashState` (`ready:`) ซึ่งต้องเพิ่ม `sales` (grep บน develop `85cff42b`):
   `src/fs-n3-card-flash-ready.test.tsx`, `src/fs-n4-card-sold-out-regular-price.test.tsx`, `src/fs-n5-campaign-quota-full.test.tsx`, `src/gb-n12-card-group-price.test.ts`, `src/sfui-n9-search-page-parallel.test.ts`
   (`ready:` ใน `pay-25-*`/`pay-31-*` เป็นคนละ type — builder ตรวจก่อนแก้)
-- ☐ AC-663 (FS-N6, กฎ 58e–f) e2e ใหม่ `apps/storefront/e2e/fs-n6-campaign-remaining-live.spec.ts` (`evidenceTarget` `{ feature: "r76", taskId: "FS-N6" }`; สินค้า 2 ชิ้นใน collection ใหม่ +
+- ☑ AC-663 (FS-N6, กฎ 58e–f) e2e ใหม่ `apps/storefront/e2e/fs-n6-campaign-remaining-live.spec.ts` (`evidenceTarget` `{ feature: "r76", taskId: "FS-N6" }`; สินค้า 2 ชิ้นใน collection ใหม่ +
   แคมเปญ F `total_cap: 1`, `show_remaining: true` แบบ `fs-n5-campaign-quota-full.spec.ts`; ลบใน `afterAll` ด้วย `deleteAllThenExpectOk`; 390×844 และ 1280×800):
   (0) **เตรียมก่อนขั้น 1** (นอกช่วงจับเวลา): ลูกค้า login, cart มีสินค้า F 1 ชิ้น, ที่อยู่/วิธีส่ง/payment session พร้อม (helper `cartReadyForPayment` เดิม) — เหลือแค่ complete cart ในขั้น 2
   เพื่อให้ขั้น 1–3 อยู่ใน ≤ 60 วินาทีบน CI;
@@ -1568,7 +1568,7 @@ none (storefront เท่านั้น)
   (4) reload `/th` → `expect.poll` จนทุก `flash-campaign-product` ของ F มี `data-quota-full="true"` แล้ว `flash-campaign-remaining` ใน F = 0 (ไม่มีจังหวะที่ทั้งสองแสดงพร้อมกันหลัง poll ผ่าน);
   (5) นับ request `POST` ของ server action บนหน้าแรก (route spy header `next-action`) เท่ากับก่อนแก้ (บันทึกค่าบน develop ใน `docs/evidence/r76/FS-N6-tests.txt`);
   e2e เดิมผ่าน: `fs-44-flash-campaign-card`, `fs-n5-campaign-quota-full`, `flash-sale-fs14`, `group-buy-home-campaigns`, `gb-n14-group-card-flash`
-- ☐ AC-664 (FS-N6, กฎ 58g) หน้า "ดูทั้งหมด": (1) unit (ไฟล์เดียวกับ AC-662) render `FlashCampaignTemplate` + `PaginatedProducts` ของจริง (mock `getCardFlashPrices`/`listProductsWithSort`):
+- ☑ AC-664 (FS-N6, กฎ 58g) หน้า "ดูทั้งหมด": (1) unit (ไฟล์เดียวกับ AC-662) render `FlashCampaignTemplate` + `PaginatedProducts` ของจริง (mock `getCardFlashPrices`/`listProductsWithSort`):
   `sale` จาก cache `remaining_units: 5` + `getCardFlashPrices` บอก F `remaining_units: 2` → `flash-campaign-page-remaining` = "เหลือ 2 ชิ้น" อยู่ก่อน grid ตามลำดับ DOM และหัวหน้า (`flash-campaign-page-header`) ไม่มี "เหลือ";
   บอก F sold out → ไม่มี `flash-campaign-page-remaining` และการ์ด `data-quota-full="true"`; `sales` ไม่มี F → "เหลือ 5 ชิ้น"; `getCardFlashPrices` ถูกเรียก 1 ครั้งต่อ render;
   `PaginatedProducts` ไม่มี `flashCampaignId` → ไม่มี `flash-campaign-page-remaining`; (2) e2e ไฟล์เดียวกับ AC-663: หลังขั้น (2) เปิด `/th/flash-sales/<F>` → ไม่มี `flash-campaign-page-remaining`

@@ -253,7 +253,7 @@ describe("(3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d)", () 
 
 describe("(4) flashPriceAbsent (กฎ 55b)", () => {
   const price = variantPrice("var_a")
-  const state = (ready: boolean, prices: CardFlashState["prices"]): CardFlashState => ({ ready, prices })
+  const state = (ready: boolean, prices: CardFlashState["prices"]): CardFlashState => ({ ready, prices, sales: {} })
 
   it("ไม่ ready → false; ready + มีราคา → false; ready + sold_out → true; ready + ไม่มี key → true; ไม่ ready + sold_out → false", async () => {
     const { flashPriceAbsent } = await import("@lib/util/flash-sale")
