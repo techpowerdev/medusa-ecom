@@ -56,6 +56,7 @@ export const setGroupOutcomeStep = createStep(
           "id",
           "status",
           "succeeded_at",
+          "failed_at",
           "pay_deadline_at",
           "progress_orders",
           "progress_units",
@@ -93,15 +94,16 @@ export const setGroupOutcomeStep = createStep(
       id: group.id,
       status: group.status,
       succeeded_at: group.succeeded_at,
+      failed_at: group.failed_at,
       pay_deadline_at: group.pay_deadline_at,
     }
     const now = new Date()
+    const payDeadline =
+      input.outcome === "succeeded" ? payDeadlineAt(now, group.campaign.pay_within_hours) : null
     const patch =
-      input.outcome === "succeeded"
-        ? { succeeded_at: now, pay_deadline_at: payDeadlineAt(now, group.campaign.pay_within_hours) }
-        : {}
+      input.outcome === "succeeded" ? { succeeded_at: now, pay_deadline_at: payDeadline } : { failed_at: now }
     await service.updateGroupBuyGroups({ id: group.id, status: input.outcome, ...patch })
-    return new StepResponse({ members, pay_deadline_at: patch.pay_deadline_at ?? null }, previous)
+    return new StepResponse({ members, pay_deadline_at: payDeadline }, previous)
   },
   async (previous, { container }) => {
     if (previous) {

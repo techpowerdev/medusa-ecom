@@ -45,6 +45,7 @@ const GROUP_KEYS = [
   "progress_orders",
   "progress_units",
   "progress_people",
+  "closed_early",
 ].sort()
 
 type Res = { status: number; data: any }

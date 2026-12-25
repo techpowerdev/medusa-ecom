@@ -16,6 +16,8 @@ const GroupBuyGroup = model
     ends_at: model.dateTime(),
     status: model.enum(["open", "succeeded", "failed"]).default("open"),
     succeeded_at: model.dateTime().nullable(),
+    // กฎข้อ 74 (GB-N21): ตั้งพร้อม status=failed — ใช้ derive closed_early ไม่ส่งออกสาธารณะ
+    failed_at: model.dateTime().nullable(),
     pay_deadline_at: model.dateTime().nullable(),
     progress_orders: model.number().default(0),
     progress_units: model.number().default(0),
