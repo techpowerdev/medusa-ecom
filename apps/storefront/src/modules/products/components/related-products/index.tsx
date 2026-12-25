@@ -1,5 +1,7 @@
+import { listActiveGroupBuyCampaigns } from "@lib/data/group-buy"
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
+import { groupCampaignsByProduct } from "@lib/util/card-group-price"
 import { HttpTypes } from "@medusajs/types"
 import { CardFlashPricesProvider } from "../flash-sale"
 import Product from "../product-preview"
@@ -34,14 +36,19 @@ export default async function RelatedProducts({
   }
   queryParams.is_giftcard = false
 
-  const products = await listProducts({
-    queryParams,
-    countryCode,
-  }).then(({ response }) => {
-    return response.products.filter(
-      (responseProduct) => responseProduct.id !== product.id
-    )
-  })
+  // GB-N13 (spec 04 กฎข้อ 66a): แคมเปญกลุ่มครั้งเดียวต่อหน้า (ล้ม → [] การ์ดเดิม)
+  const [products, groupCampaigns] = await Promise.all([
+    listProducts({
+      queryParams,
+      countryCode,
+    }).then(({ response }) => {
+      return response.products.filter(
+        (responseProduct) => responseProduct.id !== product.id
+      )
+    }),
+    listActiveGroupBuyCampaigns(),
+  ])
+  const groupByProduct = groupCampaignsByProduct(groupCampaigns)
 
   if (!products.length) {
     return null
@@ -71,7 +78,12 @@ export default async function RelatedProducts({
         >
           {products.map((product) => (
             <li key={product.id}>
-              <Product region={region} product={product} liveFlash />
+              <Product
+                region={region}
+                product={product}
+                liveFlash
+                groupCampaigns={groupByProduct.get(product.id)}
+              />
             </li>
           ))}
         </ul>

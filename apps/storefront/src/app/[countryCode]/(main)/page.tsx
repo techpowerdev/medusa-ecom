@@ -145,7 +145,12 @@ export default async function Home(props: {
       />
       <div className="py-12">
         <ul className="flex flex-col gap-x-6">
-          <FeaturedProducts collections={collections} region={region} />
+          {/* GB-N13 (spec 04 กฎข้อ 66a): แคมเปญกลุ่มชุดเดียวกับข้างบน — rail ไม่ดึงใหม่ */}
+          <FeaturedProducts
+            collections={collections}
+            region={region}
+            groupCampaigns={groupCampaigns}
+          />
         </ul>
       </div>
     </>
