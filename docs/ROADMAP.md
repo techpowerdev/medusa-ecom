@@ -544,9 +544,9 @@ Depends ทุกตัว = PR เอกสาร r76 · branch `feat/<TASK>-<s
 |---|---|---|---|---|---|---|---|
 | CORE-N29 | 01 | helper "โค้ดสาธารณะ" + `GET /store/promotion-codes` สาธารณะ ≤ 2 query, กรองใน DB มีเพดานแถว (กฎ 209–210) | AC-640–642 | — | 120+280 | — | ☑ |
 | CORE-N30 | 01 | guard `metadata.storefront_public` บน `POST /admin/promotions(/:id)` (กฎ 211) | AC-643 | CORE-N29 | 90+200 | — | ☑ |
-| CORE-N31 | 01 | widget admin สวิตช์แสดงโค้ด + ลิงก์แชร์ (base จาก `GET /admin/storefront-url` อ่าน `STOREFRONT_URL` runtime) (กฎ 212) | AC-644 | CORE-N30 | 140+180 | ✓ admin | ☐ |
+| CORE-N31 | 01 | widget admin สวิตช์แสดงโค้ด + ลิงก์แชร์ (base จาก `GET /admin/storefront-url` อ่าน `STOREFRONT_URL` runtime) (กฎ 212) | AC-644 | CORE-N30 | 140+180 | ✓ admin | ☑ |
 | CORE-N32 | 01 | การ์ดโค้ดสาธารณะ `/cart` + checkout + ปุ่ม "ใช้โค้ด" (กฎ 213–214) | AC-645–647 | CORE-N29 | 150+230 | ✓ 390/1280 | ☑ |
-| CORE-N33 | 01 | เตือนก่อนใช้โค้ด: แฟลช = dialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | AC-648–650 | CORE-N32 | 70+200 | ✓ | ☐ |
+| CORE-N33 | 01 | เตือนก่อนใช้โค้ด: แฟลช = dialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | AC-648–650 | CORE-N32 | 70+200 | ✓ | ☑ |
 | CORE-N34 | 01 | ลิงก์ `/<cc>/promo/<code>?to=/<path ไม่มี cc>` + cookie 24 ชม. + ใช้อัตโนมัติหลัง login (กฎ 216, 219) | AC-651–652, 654, 661 | CORE-N36 (r76b; เดิม N33) | 160+240 | ✓ | ☐ |
 
 - **ลำดับ merge**: PR เอกสาร r76 → CORE-N29 → (CORE-N30 → CORE-N31) ∥ (CORE-N32 → CORE-N33 → CORE-N35 → CORE-N36 → CORE-N34 — r76b) · train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)

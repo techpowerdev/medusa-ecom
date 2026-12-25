@@ -18,9 +18,11 @@ type SummaryProps = {
   shippingOptions?: { id: string }[]
   /** CORE-N32 (spec 01 กฎข้อ 214a): โค้ดสาธารณะของหน้า → `DiscountCode` */
   publicCodes?: PublicPromotionCode[]
+  /** CORE-N33 (spec 01 กฎข้อ 215a): line id → หน่วยราคาแฟลช → `DiscountCode` (เตือนก่อนใช้โค้ด) */
+  flashUnits?: Record<string, number>
 }
 
-const Summary = ({ cart, shippingOptions, publicCodes }: SummaryProps) => {
+const Summary = ({ cart, shippingOptions, publicCodes, flashUnits }: SummaryProps) => {
   const step = checkoutStep(cart)
 
   return (
@@ -31,7 +33,7 @@ const Summary = ({ cart, shippingOptions, publicCodes }: SummaryProps) => {
       >
         สรุปคำสั่งซื้อ
       </h2>
-      <DiscountCode cart={cart} publicCodes={publicCodes} />
+      <DiscountCode cart={cart} publicCodes={publicCodes} flashUnits={flashUnits} />
       <Divider />
       <CartTotals totals={cart} shippingPending={isShippingPending(cart, shippingOptions)} />
       <LocalizedClientLink

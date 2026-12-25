@@ -1,0 +1,96 @@
+# CORE-N33 — ผลทดสอบ (spec 01 กฎ 215, AC-648–650) — เตือนก่อนใช้โค้ดสาธารณะ: แฟลช = AlertDialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด
+
+## unit storefront (Vitest): src/core-n33-promo-conflict.test.ts + การ์ดของ CORE-N32 (DiscountCode เดียวกัน)
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > percentage items/order → ลด {value}%
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > percentage ค่าส่ง 100 → ส่งฟรี; 50 → ลดค่าส่ง 50%
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > fixed 100 THB order → ลด + convertToLocale
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > fixed items each max 2 → ต่อชิ้น + สูงสุด 2 ชิ้น
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > max_quantity ของ allocation across ไม่แสดง
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > limited_items → เฉพาะสินค้าที่ร่วมรายการ; ends_at → ใช้ได้ถึง + formatDateTime
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > ทุก headline/detail ไม่มีอักษรละติน ≥ 2 ตัวติดกัน (ยกเว้นในเงิน)
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodesForCart (กฎข้อ 213c) > ตัดการ์ด fixed ที่ currency ≠ cart; percentage คงไว้
+ ✓ src/core-n32-public-promo-list.test.ts > listPublicPromotionCodes (AC-647) > GET /store/promotion-codes ด้วย force-cache + revalidate ของแคตตาล็อก ไม่ส่ง JWT
+ ✓ src/core-n32-public-promo-list.test.ts > listPublicPromotionCodes (AC-647) > fetch ล้ม → [] (ไม่บล็อกหน้า)
+ ✓ src/core-n32-public-promo-list.test.ts > listPublicPromotionCodes (AC-647) > body ผิดรูป → []
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > มีโค้ด GB-* → group_buy แม้มีแฟลช
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > GB- ไม่สนตัวพิมพ์
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > flashUnits { l1: 1 } → flash
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > flashUnits { l1: 0 } / ว่าง / ไม่ส่ง → null
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > code ที่มีคำว่า GB แต่ไม่ขึ้นต้น GB- → ไม่นับ
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > publicCodes=[] → ไม่มี public-promo-list (AC-647)
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > ไม่ส่ง publicCodes → ไม่มี public-promo-list
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > การ์ดของ fixed สกุลอื่นถูกตัด; หัวข้อ + code/headline/detail ต่อการ์ด
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > โค้ดที่อยู่ใน cart แล้ว (ไม่สนตัวพิมพ์) → ปุ่ม ใช้แล้ว disabled
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > กดใช้โค้ด → ส่งชุดเดิม + code; ระหว่างส่งปุ่มทุกใบ + ฟอร์ม disabled, ปุ่มที่กด aria-busy; คลิกซ้ำไม่ส่งซ้ำ
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > Medusa ไม่ใส่โค้ด → public-promo-error ใต้การ์ดนั้น = PROMOTION_NOT_APPLICABLE
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > action ล้ม → PROMOTION_FAILED ใต้การ์ด; กดการ์ดอื่น → error เดิมหาย
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > AC-650: cart มี GB-X → ปุ่ม public-promo-apply ทุกใบ disabled + public-promo-conflict
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > ไม่มีความขัดแย้ง → ไม่มี conflict/dialog ใช้โค้ดทันที
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: กดใช้โค้ด → dialog; ยกเลิก → ปิด ไม่มี request; ยืนยัน → ส่งชุดเดิม + code
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: ฟอร์มพิมพ์โค้ดเองไม่มี dialog (กฎข้อ 215d)
+ Test Files  3 passed (3)
+      Tests  27 passed (27)
+
+## unit storefront ทั้งชุด (pnpm --filter storefront test:unit)
+ Test Files  251 passed (251)
+      Tests  3507 passed (3507)
+
+## e2e prod build (storefront :8233, backend :9233 — build production ในเครื่อง)
+### AC-649 e2e/core-n33-public-promo-flash-confirm.spec.ts (รันเดี่ยว + --repeat-each=3 --workers=3)
+  ✓ AC-649: แฟลช → AlertDialog ยืนยันก่อนใช้โค้ด; ยกเลิกไม่ส่ง; ยืนยันใส่โค้ด; ฟอร์มไม่มี dialog
+  3 passed (repeat-each=3, workers=3)
+  (รอบแรกในชุดรวม: step ยืนยันรอ discount-row เกิน 5 วิตอนเครื่องโหลดสูง → แก้ให้รอผล server action applyPromotions จริงตามกฎข้อ 101 แล้วผ่าน)
+
+### spec ที่อ้าง testid discount-*/flash-not-combinable/public-promo/cart-summary-* (33 ไฟล์ — ไม่รวม *.unit.spec.ts)
+  - e2e/core-14g-action-stale-jwt.spec.ts
+  - e2e/core-47-cart-375-long-title.spec.ts
+  - e2e/core-40-discount-action-race.spec.ts
+  - e2e/core-4g-checkout-polish.spec.ts
+  - e2e/core-44-cart-summary-qty.spec.ts
+  - e2e/core-4j-checkout-discount-address.spec.ts
+  - e2e/core-60-cart-subtotal-label.spec.ts
+  - e2e/core-65-order-item-unit-price.spec.ts
+  - e2e/core-66-checkout-preview-unit-price.spec.ts
+  - e2e/core-n32-public-promo-list.spec.ts
+  - e2e/core-n33-public-promo-flash-confirm.spec.ts
+  - e2e/flash-sale-storefront.spec.ts
+  - e2e/group-buy-admin-form.spec.ts
+  - e2e/pay-27-promptpay-amount-changed.spec.ts
+  - e2e/pay-28-cart-edit-paid-guard.spec.ts
+  - e2e/sfui-12b-checkout-forms.spec.ts
+  - e2e/sfui-19-button-size.spec.ts
+  - e2e/sfui-23-followups.spec.ts
+  - e2e/sfui-21-forms.spec.ts
+  - e2e/sfui-21d-alert.spec.ts
+  - e2e/sfui-24d-discount-heading-group-pay.spec.ts
+  - e2e/sfui-26g-discount-field-error.spec.ts
+  - e2e/sfui-26f-checkout-field-errors.spec.ts
+  - e2e/sfui-24c-line-rows.spec.ts
+  - e2e/thai-ui-cart-order.spec.ts
+  - e2e/thai-ui-checkout.spec.ts
+  ผล: 68 passed, 14 skipped (ต้องใช้ Stripe test key จริง — รอ CI), 1 failed = AC-649 ของงานนี้ (timeout 5 วิ — แก้แล้วด้านบน)
+
+### spec อื่นที่อ้าง path /cart หรือ /checkout (90 ไฟล์)
+  ผล: 256 passed, 37 skipped (Stripe จริง — รอ CI), 10 failed เพราะ env ในเครื่องเท่านั้น:
+  - e2e/line-6c-liff-state.spec.ts × 9 — ต้องมี verify จำลองของ LINE (:4010) และ build ด้วย NEXT_PUBLIC_LIFF_STUB/NEXT_PUBLIC_LINE_LIFF_ID แบบ ci.yml
+  - e2e/payments.spec.ts × 1 — payment session pp_stripe_stripe ต้องใช้ STRIPE_API_KEY จริง (ในเครื่องเป็นค่าปลอม)
+
+## e2e unit project (pnpm --filter storefront test:e2e:unit) — 430 passed (รวม evidence-budget)
+
+## pnpm lint && pnpm typecheck — ผ่าน (0 errors; warning เดิมที่ไม่ได้แตะ)
+
+## แก้ตาม review #1106 (ปุ่มยกเลิกเป็น AlertDialogCancel + คืน focus) — ผลรอบนี้
+### unit src/core-n33-promo-conflict.test.ts
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > มีโค้ด GB-* → group_buy แม้มีแฟลช
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > GB- ไม่สนตัวพิมพ์
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > flashUnits { l1: 1 } → flash
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > flashUnits { l1: 0 } / ว่าง / ไม่ส่ง → null
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > code ที่มีคำว่า GB แต่ไม่ขึ้นต้น GB- → ไม่นับ
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > AC-650: cart มี GB-X → ปุ่ม public-promo-apply ทุกใบ disabled + public-promo-conflict
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > ไม่มีความขัดแย้ง → ไม่มี conflict/dialog ใช้โค้ดทันที
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: กดใช้โค้ด → dialog; ยกเลิก → ปิด ไม่มี request; ยืนยัน → ส่งชุดเดิม + code
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: focus — เปิดแล้วอยู่ที่ปุ่มยกเลิกใน dialog; ยกเลิก/ESC ไม่ส่ง request และ focus คืนปุ่มการ์ด (review #1106)
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: ฟอร์มพิมพ์โค้ดเองไม่มี dialog (กฎข้อ 215d)
+### unit storefront ทั้งชุด: Test Files 252 passed (252) · Tests 3520 passed (3520)
+### e2e prod build: core-n33-public-promo-flash-confirm + core-n32-public-promo-list + flash-sale-storefront — 6 passed
+### pnpm lint && pnpm typecheck — ผ่าน (0 errors)

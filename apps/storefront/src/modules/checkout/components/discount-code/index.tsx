@@ -1,6 +1,16 @@
 "use client"
 
 import { Button as LoadingButton } from "@/components/button"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
@@ -16,7 +26,13 @@ import { useActionForm } from "@lib/hooks/use-action-form"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { convertToLocale } from "@lib/util/money"
 import { isCustomerCode } from "@lib/util/price-breakdown"
-import { type PublicPromotionCode, publicCodesForCart, publicCodeTerms } from "@lib/util/public-promotion"
+import {
+  PROMO_CONFLICT_GROUP_BUY,
+  promoConflict,
+  type PublicPromotionCode,
+  publicCodesForCart,
+  publicCodeTerms,
+} from "@lib/util/public-promotion"
 import { HttpTypes } from "@medusajs/types"
 import Trash from "@modules/common/icons/trash"
 import ErrorMessage from "../error-message"
@@ -59,9 +75,11 @@ type DiscountCodeProps = {
   cart: HttpTypes.StoreCart
   /** CORE-N32 (spec 01 กฎข้อ 214a): โค้ดสาธารณะจาก `listPublicPromotionCodes` (หน้า server อ่านครั้งเดียว) — ว่าง/ไม่ส่ง = ไม่แสดงส่วนนี้ */
   publicCodes?: PublicPromotionCode[]
+  /** CORE-N33 (กฎข้อ 215a): line id → หน่วยราคาแฟลช (`flashUnitsByLine` ที่หน้ามีแล้ว) — ว่าง/ไม่ส่ง = ไม่เตือนเรื่องแฟลช */
+  flashUnits?: Record<string, number>
 }
 
-const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [] }) => {
+const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], flashUnits }) => {
   const [isOpen, setIsOpen] = React.useState(false)
   // SFUI-26g (กฎ 102d; session หลัก 2026-12-02 Q2 = ค): error ของการลบโค้ด = ระดับฟอร์ม (Alert นอก isOpen — กฎ 85)
   // error ของการใส่โค้ด = fieldErrors.code ของ action → FieldError ใต้ discount-input
@@ -72,6 +90,10 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [] }) =
   // CORE-N32 (กฎข้อ 214c): โค้ดของการ์ดที่กำลังใส่ (ปุ่มนั้น isLoading) + error ใต้การ์ดนั้น — ใช้ busyRef เดียวกับฟอร์ม/การลบ
   const [applyingCode, setApplyingCode] = React.useState<string | null>(null)
   const [cardError, setCardError] = React.useState<{ code: string; message: string } | null>(null)
+  // CORE-N33 (กฎข้อ 215c): โค้ดของการ์ดที่รอยืนยันใน AlertDialog (null = dialog ปิด)
+  const [confirmCode, setConfirmCode] = React.useState<string | null>(null)
+  // ปุ่มการ์ดที่เปิด dialog — dialog เปิดแบบ controlled (ไม่มี AlertDialogTrigger) จึงคืน focus เองตอนปิด (spec 09 กฎ 131a)
+  const confirmReturnRef = React.useRef<HTMLElement | null>(null)
   const busyRef = React.useRef(false)
   // CORE-40 (กฎข้อ 98b): ชุดโค้ดจาก action ที่สำเร็จล่าสุด ผูกกับ prop `cart.promotions` ที่เห็นตอนนั้น —
   // prop เปลี่ยน (cart refresh แล้ว) = ข้อมูลใหม่กว่า → กลับไปใช้ prop
@@ -179,6 +201,23 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [] }) =
   }
   // กฎข้อ 213c: ตัด fixed สกุลอื่น; กฎข้อ 214d: โค้ดที่อยู่ใน cart แล้ว (ไม่สนตัวพิมพ์) → "ใช้แล้ว"
   const cards = publicCodesForCart(publicCodes, cart.currency_code)
+  // CORE-N33 (กฎข้อ 215a–c): ซื้อกลุ่ม → ปุ่มทุกใบปิด; แฟลช → ยืนยันก่อน; ฟอร์มพิมพ์เองไม่เปลี่ยน (215d)
+  const conflict = promoConflict({ promotions: cart.promotions, flashUnits })
+  const onCardApply = (code: string, trigger: HTMLElement) => {
+    if (conflict === "flash") {
+      confirmReturnRef.current = trigger
+      setConfirmCode(code)
+      return
+    }
+    applyPublicCode(code)
+  }
+  const onConfirmApply = () => {
+    const code = confirmCode
+    setConfirmCode(null)
+    if (code) {
+      applyPublicCode(code)
+    }
+  }
   const appliedCodes = new Set((cart.promotions ?? []).flatMap((p) => (p.code ? [p.code.toLowerCase()] : [])))
   const codeError = form.formState.errors.code?.message ?? ""
   // CORE-28 (กฎข้อ 85): error ของการใส่โค้ดยังเห็นเมื่อปิดช่อง — แสดงที่ระดับฟอร์มแทนจนกว่าจะเปิดช่องอีกครั้ง
@@ -335,6 +374,11 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [] }) =
             <h2 id="public-promo-heading" className="text-sm leading-6 font-semibold mb-2">
               โค้ดส่วนลดที่ใช้ได้
             </h2>
+            {conflict === "group_buy" && (
+              <p className="text-sm text-muted-foreground mb-2" data-testid="public-promo-conflict">
+                {PROMO_CONFLICT_GROUP_BUY}
+              </p>
+            )}
             <ItemGroup className="gap-2">
               {cards.map((card) => {
                 const terms = publicCodeTerms(card)
@@ -371,9 +415,9 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [] }) =
                     <ItemActions>
                       <LoadingButton
                         variant="outline"
-                        disabled={applied || busy}
+                        disabled={applied || busy || conflict === "group_buy"}
                         isLoading={applyingCode === card.code}
-                        onClick={() => applyPublicCode(card.code)}
+                        onClick={(event) => onCardApply(card.code, event.currentTarget)}
                         data-testid="public-promo-apply"
                       >
                         {applied ? "ใช้แล้ว" : "ใช้โค้ด"}
@@ -383,6 +427,30 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [] }) =
                 )
               })}
             </ItemGroup>
+            <AlertDialog open={confirmCode !== null} onOpenChange={(open) => !open && setConfirmCode(null)}>
+              {/* review #1106: ยกเลิก = AlertDialogCancel → Radix focus ปุ่มนี้ตอนเปิด (cancelRef) และ Esc/ยกเลิกปิดโดยไม่ส่ง request */}
+              <AlertDialogContent
+                data-testid="public-promo-confirm"
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault()
+                  confirmReturnRef.current?.focus()
+                  confirmReturnRef.current = null
+                }}
+              >
+                <AlertDialogHeader>
+                  <AlertDialogTitle>ใช้โค้ดแทนราคาแฟลช?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    สินค้าราคาแฟลชในตะกร้าจะกลับเป็นราคาปกติ เพราะใช้ร่วมกับโค้ดส่วนลดไม่ได้
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel data-testid="public-promo-confirm-cancel">ยกเลิก</AlertDialogCancel>
+                  <AlertDialogAction onClick={onConfirmApply} data-testid="public-promo-confirm-apply">
+                    ใช้โค้ด
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </section>
         )}
       </div>
