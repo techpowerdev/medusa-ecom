@@ -69,15 +69,18 @@ export type PublicCampaignSource = {
   group_mode: string
   max_people_per_group: number | null
   max_units_per_person: number | null
+  max_total_orders?: number | null
   team_duration_hours: number | null
   pay_within_hours: number
   campaign?: ({ starts_at?: DateLike; ends_at?: DateLike } & Record<string, unknown>) | null
 } & Record<string, unknown>
 
 // promotion = ต้นแบบ (รายการแคมเปญ) หรือ promotion ของกลุ่ม (หน้ากลุ่ม) ตามกฎข้อ 28e
+// activeMemberships = ผลของ countActiveMembershipsByCampaign (กฎข้อ 73) — คืนแค่ sold_out ไม่คืนยอด/เพดาน
 export const toPublicCampaign = (
   c: PublicCampaignSource,
-  promotion: ({ application_method?: PublicApplicationMethod | null } & Record<string, unknown>) | null | undefined
+  promotion: ({ application_method?: PublicApplicationMethod | null } & Record<string, unknown>) | null | undefined,
+  activeMemberships: number
 ) => ({
   id: c.id,
   name: c.name,
@@ -92,6 +95,8 @@ export const toPublicCampaign = (
   pay_within_hours: c.pay_within_hours,
   discount: publicDiscount(promotion?.application_method),
   product_id: publicCampaignProductId(promotion?.application_method),
+  // เกณฑ์เดียวกับ GB_MAX_TOTAL_ORDERS_REACHED ของ assertJoinAllowed
+  sold_out: !!c.max_total_orders && activeMemberships >= c.max_total_orders,
 })
 
 export type PublicGroupSource = {
@@ -138,6 +143,7 @@ export const CAMPAIGN_CONFIG_FIELDS = [
   "group_mode",
   "max_people_per_group",
   "max_units_per_person",
+  "max_total_orders",
   "team_duration_hours",
   "pay_within_hours",
   "campaign.starts_at",

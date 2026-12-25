@@ -9,6 +9,8 @@ import {
   toPublicCampaign,
   toPublicGroup,
 } from "../../../../../modules/group_buy/utils/public-campaign"
+import { GROUP_BUY_MODULE } from "../../../../../modules/group_buy"
+import type GroupBuyModuleService from "../../../../../modules/group_buy/service"
 
 type Row = PublicGroupSource & {
   kind: "pool" | "team"
@@ -20,6 +22,7 @@ type Row = PublicGroupSource & {
 // ส่วนลด/สินค้าอ่านจาก promotion ของกลุ่ม ไม่ใช่ต้นแบบ (กฎข้อ 28e, Q5)
 // Query 2 ครั้งคงที่ (ไม่ยิงต่อแถว): จาก group → `campaign` ชนชื่อกับ entity campaign ของ Promotion module (คืนว่าง แบบ GB-8)
 // และจากแคมเปญ → `groups` ไม่ถูกกรองด้วย filter ของ relation (โหลดทุกกลุ่ม + promotion ของแต่ละกลุ่ม)
+// + count 1 ครั้งเมื่อแคมเปญตั้ง max_total_orders (GB-N20 กฎข้อ 73b2) — สถานะกลุ่มคงเดิม
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data: groups } = await query.graph({
@@ -41,8 +44,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     // กลุ่มกำพร้า (แคมเปญถูกลบ) — ไม่มีอะไรให้แสดง ตอบเหมือนไม่พบ ไม่ใช่ 500
     throw new MedusaError(MedusaError.Types.NOT_FOUND, "Group not found")
   }
+  const counts = campaign.max_total_orders
+    ? await req.scope
+        .resolve<GroupBuyModuleService>(GROUP_BUY_MODULE)
+        .countActiveMembershipsByCampaign([campaign.id])
+    : {}
   res.json({
     group: { ...toPublicGroup(group), kind: group.kind },
-    campaign: toPublicCampaign(campaign, group.promotion),
+    campaign: toPublicCampaign(campaign, group.promotion, counts[campaign.id] ?? 0),
   })
 }
