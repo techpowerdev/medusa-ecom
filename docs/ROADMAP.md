@@ -505,6 +505,27 @@ Depends ทุกตัว = PR เอกสาร r74 · branch `feat/<TASK>-<s
 - closure: storefront เท่านั้น (ข้าม backend-tests) · × feature: ไม่แตะ · owner ตอบ Q-R74-1 = ค (ส่วน "รวมสิทธิ์หมด" ยกเลิกโดยคำตัดสินที่สอง), Q-R74-2/3 = ก;
   Q-R74-4 มีเงื่อนไข (default ก) · Q-R74-5 = แบบ Shopee (owner 2026-12-25) → FS-N5 (spec 03 กฎ 57) · ไม่มีคำถามค้างอื่น
 
+## follow-up r76 (develop — owner 2026-12-25 "ให้ลูกค้ารู้ว่ามีโค้ดส่วนลดอะไรบ้าง": ข. ลิงก์ใส่โค้ดอัตโนมัติ + ค. รายการโค้ดสาธารณะ; ร่าง)
+
+ที่มา: คำขอ owner 2026-12-25 ตรวจบน develop `025b5d74` · spec 01 หัวข้อ "Follow-up r76" กฎ 209–216 · AC-640–654 · ADR-056 (proposed) · Q-R76-1..5 รอ owner ·
+Depends ทุกตัว = PR เอกสาร r76 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r76/<TASK>/`
+
+| Task | spec | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|---|
+| CORE-N29 | 01 | helper "โค้ดสาธารณะ" + `GET /store/promotion-codes` สาธารณะ ≤ 2 query (กฎ 209–210) | AC-640–642 | ADR-056 accepted | 110+250 | — | ☐ |
+| CORE-N30 | 01 | guard `metadata.storefront_public` บน `POST /admin/promotions(/:id)` (กฎ 211) | AC-643 | CORE-N29 | 90+200 | — | ☐ |
+| CORE-N31 | 01 | widget admin สวิตช์แสดงโค้ด + ลิงก์แชร์ `promotion.details.side` (กฎ 212) | AC-644 | CORE-N30, Q-R76-5 | 120+150 | ✓ admin | ☐ |
+| CORE-N32 | 01 | การ์ดโค้ดสาธารณะ `/cart` + checkout + ปุ่ม "ใช้โค้ด" (กฎ 213–214) | AC-645–647 | CORE-N29 | 150+230 | ✓ 390/1280 | ☐ |
+| CORE-N33 | 01 | เตือนก่อนใช้โค้ด: แฟลช = dialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | AC-648–650 | CORE-N32, Q-R76-4 | 70+200 | ✓ | ☐ |
+| CORE-N34 | 01 | ลิงก์ `/<cc>/promo/<code>` + cookie 24 ชม. + ใช้อัตโนมัติหลัง login (กฎ 216) | AC-651–654 | CORE-N33, Q-R76-2/3 | 160+240 | ✓ | ☐ |
+
+- **ลำดับ merge**: PR เอกสาร r76 (+ ADR-056 accepted) → CORE-N29 → (CORE-N30 → CORE-N31) ∥ (CORE-N32 → CORE-N33 → CORE-N34) · train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)
+- **พักได้โดยไม่ block**: Q-R76-1 (ขั้นต่ำ — default ก ไม่แสดง) ไม่ block task ใด · Q-R76-5 = ข → ตัด CORE-N31 · Q-R76-2/3 block เฉพาะ CORE-N34 · Q-R76-4 block เฉพาะ CORE-N33
+- ไฟล์ร่วม: `discount-code/index.tsx` N32 → N33 → N34 · `src/api/middlewares.ts` + `admin/promotions/group-buy-lock.ts` N30 · `src/admin/i18n/json/*` N31 ·
+  ตัวหลังรัน e2e ทุก spec ที่อ้าง path `/cart`, `/checkout` และ testid `discount-*`/`flash-not-combinable`
+- closure: N29–N31 backend-tests (+ admin e2e N31) · N32–N34 storefront (closure `refund_email` → pay-19) · ไม่มี migration script ใหม่ · release: N32 กับ N33 ออกพร้อมกัน
+- × feature: `src/api/middlewares.ts` (route payout), `src/admin/i18n/json/*` — ตอน sync เก็บทั้งสองฝั่ง · ไม่แตะ payout/KYC/WHT
+
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
 ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55"/"รอบ 56"/"รอบ 57"/"รอบ 58"/"รอบ 59"/"รอบ 60"/"รอบ 61"/"รอบ 62" และ
@@ -901,6 +922,12 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
+- **r76** (spec 01 "Open questions (r76)") — รอ owner (ค่าที่แนะนำ = ก ทุกข้อ) + อนุมัติ ADR-056 (ธงใน `promotion.metadata`):
+  - Q-R76-1 ขั้นต่ำ: ก [แนะนำ] ไม่แสดงใน r76 (admin ของ Medusa ตั้งยอดขั้นต่ำไม่ได้) · ข เพิ่ม 2 task probe rule `item_total gte` + ช่องใน widget · ค ข้อความอิสระใน metadata
+  - Q-R76-2 ลิงก์: ก [แนะนำ] `/th/promo/<CODE>` (+ `?to=`) · ข `?promo=` ทุกหน้า · ค `?code=` (ชน `?code=` ของ LIFF ที่ `/th`)
+  - Q-R76-3 cookie: ก [แนะนำ] 24 ชม. ล้างเมื่อใช้/ปฏิเสธ/logout คงตอน login · ข 7 วัน · ค session cookie
+  - Q-R76-4 ตะกร้ามีแฟลช: ก [แนะนำ] dialog ยืนยันก่อนใช้ (ลิงก์ไม่ใส่เอง) · ข ซ่อนรายการ · ค ปิดปุ่ม
+  - Q-R76-5 admin: ก [แนะนำ] widget สวิตช์ + ลิงก์แชร์ · ข ใช้ส่วน Metadata ของ Medusa (ตัด CORE-N31)
 - **r74** (spec 04 "Open questions (r74)") — owner ตอบ 2026-12-25:
   - ~~Q-R74-1~~ = **ค** (GB-N14): ซ่อนการ์ดกลุ่มทั้งใบเมื่อสินค้าอยู่ในแฟลช (รวมสิทธิ์หมด/ข้อมูลแฟลชไม่ ready) — เข้ากลุ่มแล้วแฟลชหลุด (spec 04 กฎ 7b) → กฎ 67
   - ~~Q-R74-2~~ = **ก** (GB-N12/N15): คิดราคากลุ่มจากราคา sale + ขีดฆ่าราคา sale

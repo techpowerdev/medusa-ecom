@@ -1,0 +1,39 @@
+# ADR-056 โค้ดส่วนลดสาธารณะ: ธง "แสดงต่อสาธารณะ" ใน `promotion.metadata` + store route อ่านอย่างเดียว
+
+สถานะ: **proposed** (planner r76, 2026-12-25 — รอ owner)
+เกี่ยวข้อง: spec 01 หัวข้อ "Follow-up r76" (กฎข้อ 209–216, CORE-N29..N34), ADR-003, ADR-009, ADR-017, ADR-018, ADR-031
+
+## บริบท
+- owner (2026-12-25) อนุมัติ "รายการโค้ดสาธารณะในตะกร้าและหน้าชำระเงิน" — แอดมินเลือกว่าโค้ดไหนแสดงต่อสาธารณะ และห้ามหลุดโค้ด affiliate/โค้ดเฉพาะคน/โค้ดอัตโนมัติ
+- Medusa 2.23.1 **ไม่มี** store route อ่านรายการ promotion (store มีแค่ `POST/DELETE /store/carts/:id/promotions` — `@medusajs/medusa/dist/api/store/carts/[id]/promotions/route.js`;
+  `api/store/middlewares.js` ไม่มี matcher ของ promotion) และ Promotion module ไม่มีแนวคิด "แสดงต่อสาธารณะ"
+- `Promotion` มี `metadata` (json, ตั้งแต่ 2.12 — `@medusajs/promotion/dist/models/promotion.js:46`) และ `POST /admin/promotions(/:id)` รับ `metadata`
+  (`api/admin/promotions/validators.js:128,159`); หน้า detail ของ dashboard มี `MetadataSection` + ตัวแก้ `promotion-metadata-*.mjs` (แปลง `"true"` → boolean — `chunk-KUA2TO5K.mjs:378`)
+- admin มี zone `promotion.details.side` (`@medusajs/admin-shared` 2.23.1) และ widget ได้ `data` = promotion จาก `LayoutComposer` (`promotion-detail-*.mjs:487-495`)
+- โค้ดที่ต้องไม่หลุด: `GB-*` (link `group_buy_group`), `GBT-*` (link `group_buy_campaign`), promotion อัตโนมัติ (flash — ADR-009), promotion ที่มี rule `customer.*` (เฉพาะคน/กลุ่มลูกค้า);
+  affiliate ไม่มี promotion ของตัวเองในโค้ด (spec 05 "ส่วนลดเฉพาะ affiliate … link แบบไม่บังคับ" ยังไม่สร้าง — `src/links/` ไม่มี link affiliate↔promotion) แต่แอดมินอาจสร้างโค้ดชื่อเดียวกับ `affiliate.code` ให้ affiliate แจก
+
+## ทางเลือก
+- **A. `promotion.metadata.storefront_public = true` + guard ที่ admin route ของ Medusa + store route ใหม่ที่กรองซ้ำ** — ใช้ field/หน้าแก้ของ Medusa ที่มีอยู่,
+  ไม่มี model/migration ใหม่; ข้อเสีย: metadata ไม่มี type/constraint (กันด้วย guard + กรองซ้ำตอนอ่าน) และการกรอง JSON ใน DB ต้องพิสูจน์
+- B. custom module `promotion_visibility` (model + module link ไป promotion) — กรอง/ทำ index ได้ชัด แต่เพิ่ม module + migration + link + workflow เพื่อ boolean ตัวเดียว (CLAUDE.md ข้อ 3)
+- C. ข้อตกลงชื่อ campaign (เช่น campaign_identifier ขึ้นต้น `PUBLIC-`) — ผูกความหมายซ่อนกับ campaign (ช่วงเวลา/budget) และแอดมินลืมง่าย
+- D. แสดงทุกโค้ดที่ active และไม่อัตโนมัติโดยไม่มีธง — หลุดโค้ด affiliate/โค้ดที่ตั้งใจแจกเฉพาะช่องทาง (ขัดคำสั่ง owner) — ตัดทิ้ง
+
+## การตัดสินใจ (เสนอ)
+**A**
+1. key `storefront_public` ค่า boolean `true` = แสดง; ค่าอื่น/ไม่มี key = ไม่แสดง (opt-in เท่านั้น)
+2. เงื่อนไขที่โค้ด "แสดงได้" เป็น helper pure ตัวเดียวฝั่ง backend (spec 01 กฎข้อ 209) ใช้ทั้ง guard ตอนเขียน (กฎข้อ 211) และ store route ตอนอ่าน (กฎข้อ 210)
+   — เขียนผ่านไม่ได้ = 400; ข้อมูลที่เปลี่ยนภายหลัง (เช่นเพิ่ม rule ลูกค้าผ่าน `/admin/promotions/:id/rules/batch`) → route อ่านกรองทิ้งเอง (ไม่พึ่ง guard อย่างเดียว)
+3. store route `GET /store/promotion-codes` (สาธารณะ อ่านอย่างเดียว — CLAUDE.md ข้อ 5) query.graph ครั้งเดียว + query affiliate ครั้งเดียว, ส่งเฉพาะ field ที่การ์ดต้องใช้
+   (ไม่ส่ง id/metadata/rule) — storefront cache ด้วย `revalidate` 60 วินาทีแบบ ADR-017 (ไม่เพิ่ม infra)
+4. admin ตั้งค่าได้ 2 ทาง: widget สวิตช์ใน `promotion.details.side` (spec 01 กฎข้อ 212) และ `MetadataSection` ของ Medusa — ทั้งสองผ่าน `POST /admin/promotions/:id` จึงผ่าน guard เดียวกัน
+5. การกรอง `metadata` ใน DB: builder ทดลอง filter JSON ของ query.graph ก่อน (integration ยืนยัน); ถ้า DAL ของ Medusa ไม่รองรับ ให้กรอง `status`/`is_automatic` ใน DB แล้วกรอง metadata ในหน่วยความจำ
+   (ระบุใน PR พร้อมจำนวนแถวที่อ่าน) — ห้ามสร้าง model/ตารางใหม่เพื่อหลบ (ต้องกลับมาที่ ADR นี้)
+
+## ผลที่ตามมา
++ ไม่มี model/migration/infra ใหม่; ใช้หน้า promotion และ metadata editor ของ Medusa ได้ตรง
++ เปิด/ปิดแสดงได้ทันทีที่บันทึก (storefront เห็นภายใน ≤ 60 วินาที — ADR-017)
+− metadata ไม่มี constraint: แอดมินแก้ JSON ตรงเป็นค่าแปลก (`"yes"`) = ไม่แสดง (opt-in เข้ม) — widget แสดงสถานะจริงให้เห็น
+− โค้ดที่หมด budget/หมดเวลาอาจค้างในรายการ ≤ 60 วินาที — การใส่โค้ดตรวจโดย Medusa เสมอ ลูกค้าได้ข้อความใช้ไม่ได้ (spec 01 กฎข้อ 214)
+− ถ้า Medusa เพิ่ม store route ของ promotion ในเวอร์ชันถัดไป ให้ทบทวน ADR นี้ตอน bump (เช็กลิสต์ spec 07)
