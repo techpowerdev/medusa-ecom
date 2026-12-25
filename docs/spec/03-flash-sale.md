@@ -1447,7 +1447,7 @@ none (storefront เท่านั้น)
           แล้วส่งผลเดียวกันให้รูป/ชื่อ/ราคา (`Thumbnail` render จาก server ส่งเป็น children); หน้า "ดูทั้งหมด": `ProductPreview` (server) คำนวณ `campaignCardPrice(flashPrice, flashCampaignId)` ครั้งเดียวต่อการ์ด
 
 ### Acceptance criteria (r74 — FS-N5)
-- AC-604 (FS-N5, กฎ 57 a–d, f–g, i) unit Vitest ใหม่ `apps/storefront/src/fs-n5-campaign-quota-full.test.tsx` — **ล้มบน develop (หลัง FS-N4)** ก่อน:
+- ☑ AC-604 (FS-N5, กฎ 57 a–d, f–g, i) unit Vitest ใหม่ `apps/storefront/src/fs-n5-campaign-quota-full.test.tsx` — **ล้มบน develop (หลัง FS-N4)** ก่อน:
   (1) `cardFlashPrices` ข้อมูลแคมเปญ F `sold_out: true` (2 variant ราคาแฟลช 700/800) → `{ sold_out: true, price }` ที่ `flash_price` 700 และ `campaign_id` F; F ยังขาย → ราคาเดิม; ไม่มีแคมเปญ → ไม่มี key
   (2) `campaignCardPrice`: ราคาของ F ยังขาย → `quotaFull: false`; entry สิทธิ์หมดของ F → `quotaFull: true`; entry ของแคมเปญอื่น/ไม่มีข้อมูล → null
   (3) render `FlashCampaignCard` (แบบ `src/fs-44-flash-campaign-card.test.ts`) แคมเปญ sold out + provider resolve ข้อมูล sold out → ไม่มี `flash-campaign-sold-out`; ทุก `flash-campaign-product` มี `flash-price`,
@@ -1462,7 +1462,7 @@ none (storefront เท่านั้น)
   (5) unit เดิมปรับแล้วผ่าน: `src/fs-44-flash-campaign-card.test.ts` (AC-222 กรณี sold out → `quotaFull`), `src/lib/util/flash-sale.test.ts` (entry มี `price`), `src/fs-n3-card-flash-ready.test.tsx`
       (literal entry เพิ่ม `price`), `src/fs-33-pdp-regular-price.test.ts` (`:142` literal `{ sold_out: true }` ของ `CardFlashView` → เพิ่ม `price`),
       `src/fs-n4-card-sold-out-regular-price.test.tsx` ไม่แก้ผล (การ์ดสินค้าที่อื่นยังราคาปกติ) — grep `sold_out: true }` ใน `src/**/*.test.*` แล้วต้องไม่เหลือ literal ที่ไม่มี `price`
-- AC-605 (FS-N5, กฎ 57 b–f, h–i) e2e ใหม่ `apps/storefront/e2e/fs-n5-campaign-quota-full.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "FS-N5" }`; สินค้าของ test 5 ชิ้นใน collection ใหม่ +
+- ☑ AC-605 (FS-N5, กฎ 57 b–f, h–i) e2e ใหม่ `apps/storefront/e2e/fs-n5-campaign-quota-full.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "FS-N5" }`; สินค้าของ test 5 ชิ้นใน collection ใหม่ +
   แคมเปญ F `total_cap: 1`, **`show_countdown: true`** ครอบ collection แบบ `fs-43`/`fs-44` (reload ได้ภายใน 90 วินาที — ISR), ลบใน `afterAll` ด้วย `deleteAllThenExpectOk`): **positive control** ก่อนขายครบ → การ์ด F หน้าแรกมี `flash-price`
   ไม่มี `flash-campaign-item-quota-full` และชิ้นไม่มี `data-quota-full`; `placeOrder` 1 ชิ้นจน sold out → ที่ **390×844 และ 1280×800**:
   (1) `/th` การ์ด F ยังอยู่ (`flash-campaign-card[data-campaign-id=F]`) พร้อม `flash-campaign-countdown`, `flash-campaign-sold-out` = 0; ทุก `flash-campaign-product` มี `data-quota-full="true"`,
@@ -1492,7 +1492,7 @@ qa (ก่อน/หลัง — owner ขอ): สินค้าสิทธ�
 ### Tasks (r74 — FS-N5)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N5 | ☐ การ์ดแคมเปญหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee: ลบป้ายระดับแคมเปญ, ชิ้นสิทธิ์หมดจางทั้งการ์ด (ยังคลิกได้) + ราคาแฟลช + "สิทธิ์หมดแล้ว", บริบทแคมเปญไม่มีป้ายกลุ่ม (กฎ 57) | `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `home/components/campaigns/{flash-campaign-card,flash-campaign-products}.tsx`, ใหม่ `home/components/campaigns/flash-campaign-item.tsx`, `store/templates/{flash-campaign,paginated-products}.tsx`, `product-preview/index.tsx`, ใหม่ `src/fs-n5-campaign-quota-full.test.tsx`, unit เดิมตาม AC-604 (5) (รวม `src/fs-33-pdp-regular-price.test.ts`), ใหม่ `e2e/fs-n5-campaign-quota-full.spec.ts`, `e2e/{fs-43-flash-campaign-page,fs-44-flash-campaign-card}.spec.ts` | ~95 + ~340 test | AC-604–605 | **FS-N4** (ไฟล์ `flash-sale/index.tsx`, e2e `fs-43`/`fs-44`) | ✓ ก่อน/หลัง |
+| FS-N5 | ☑ การ์ดแคมเปญหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee: ลบป้ายระดับแคมเปญ, ชิ้นสิทธิ์หมดจางทั้งการ์ด (ยังคลิกได้) + ราคาแฟลช + "สิทธิ์หมดแล้ว", บริบทแคมเปญไม่มีป้ายกลุ่ม (กฎ 57) | `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `home/components/campaigns/{flash-campaign-card,flash-campaign-products}.tsx`, ใหม่ `home/components/campaigns/flash-campaign-item.tsx`, `store/templates/{flash-campaign,paginated-products}.tsx`, `product-preview/index.tsx`, ใหม่ `src/fs-n5-campaign-quota-full.test.tsx`, unit เดิมตาม AC-604 (5) (รวม `src/fs-33-pdp-regular-price.test.ts`), ใหม่ `e2e/fs-n5-campaign-quota-full.spec.ts`, `e2e/{fs-43-flash-campaign-page,fs-44-flash-campaign-card}.spec.ts` | ~95 + ~340 test | AC-604–605 | **FS-N4** (ไฟล์ `flash-sale/index.tsx`, e2e `fs-43`/`fs-44`) | ✓ ก่อน/หลัง |
 
 ลำดับ: FS-N4 → FS-N5 → GB-N12 (GB-N12 ใช้ prop `flashCampaignId` ของ `PaginatedProducts` เพื่อข้ามป้ายกลุ่ม — spec 04 กฎ 65f) · แยกจาก FS-N4 เพราะรวมแล้ว ~650 LOC
 
