@@ -60,6 +60,7 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
   **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
 - **รอบปัจจุบัน**: follow-up r74 (เปิด 2026-12-25 — 5 task, หัวข้อ "follow-up r74") · follow-up r73 ปิด 2026-12-25 (15 task ☑ #1068–#1084 ผ่าน train #1077 บางส่วน; migration script 4 ตัว; ยังไม่ release) · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
+- **r75** (เปิด 2026-12-25 — 11 task GB-N16..N26, หัวข้อ "follow-up r75"): backend เริ่มได้หลัง PR เอกสาร; storefront รอ r74 (GB-N12, GB-N14, FS-N5) + Q-R75-1..6
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง + smoke test จ่ายเงิน (หัวข้อ "รอบ 60–62 — งาน owner") แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: smoke test LINE จริง (owner) → release v0.9.0 (รอบ 60–62) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
@@ -505,6 +506,32 @@ Depends ทุกตัว = PR เอกสาร r74 · branch `feat/<TASK>-<s
 - closure: storefront เท่านั้น (ข้าม backend-tests) · × feature: ไม่แตะ · owner ตอบ Q-R74-1 = ค (ส่วน "รวมสิทธิ์หมด" ยกเลิกโดยคำตัดสินที่สอง), Q-R74-2/3 = ก;
   Q-R74-4 มีเงื่อนไข (default ก) · Q-R74-5 = แบบ Shopee (owner 2026-12-25) → FS-N5 (spec 03 กฎ 57) · ไม่มีคำถามค้างอื่น
 
+## follow-up r75 (develop — owner 2026-12-25 "ปรับ UX ซื้อแบบกลุ่มตามแบบใหม่ + กันกรณีขอบของ backend"; เปิด)
+
+ที่มา: แบบใหม่ของ owner + ผลตรวจโค้ดบน develop `9179c3e4` · spec 04 กฎ 69–80, AC-606–628 · ADR-055 (proposed), ADR-009 ภาคผนวก r75 (proposed) ·
+Depends ทุกตัว = PR เอกสาร r75 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r75/<TASK>/`
+
+| Task | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|
+| GB-N16 | สร้างกลุ่ม: แคมเปญเต็ม / อยู่กลุ่มอื่น → 409 (กฎ 69) | AC-606–607 | — | 50+180 | — | ☐ |
+| GB-N17 | join ปิดรับเมื่อครบเป้าใต้ lock `GB_GROUP_TARGET_REACHED` (กฎ 70) | AC-608–609 | Q-R75-1 | 40+180 | — | ☐ |
+| GB-N18 | ค่าที่ไม่มีทางครบเป้า → 400 สร้าง/แก้ + migration script log (กฎ 71) | AC-610–612 | — | 110+250 | — | ☐ |
+| GB-N19 | ฟอร์ม admin แสดง error ใต้ช่องที่ขัดกัน (กฎ 72) | AC-613 | GB-N18 | 60+150 | ✓ admin | ☐ |
+| GB-N20 | `sold_out` ใน Campaign สาธารณะ (กฎ 73) | AC-614–615 | — | 60+170 | — | ☐ |
+| GB-N21 | `failed_at` + `closed_early` "ร้านปิดก่อน" (กฎ 74) | AC-616 | — | 50+150 | — | ☐ |
+| GB-N22 | `cardGroupPrice` ข้ามแคมเปญ `sold_out` (กฎ 75) | AC-617 | GB-N12, GB-N20 | 15+90 | ✓ | ☐ |
+| GB-N23 | หน้ารายการกลุ่ม `/<cc>/group-buy/<id>` นับถอยหลังต่อกลุ่ม (กฎ 76–77) | AC-618–620 | GB-N22, Q-R75-5 | 170+330 | ✓ | ☐ |
+| GB-N24 | การ์ดหน้าแรก: กลุ่มใกล้ครบ + "ดูอีก N กลุ่ม" + สิทธิ์หมดจาง + ไม่มีกลุ่มรับ + ไม่มีสินค้า (กฎ 78) | AC-621–623 | GB-N14, GB-N23, Q-R75-3/4/6 | 110+320 | ✓ | ☐ |
+| GB-N25 | `home-campaigns` มือถือปัด / เดสก์ท็อป 2 ใบต่อแถว (shadcn carousel) (กฎ 79) | AC-624–625 | GB-N24, FS-N5, ADR-055 | 60+220 | ✓ | ☐ |
+| GB-N26 | `/g/`: ร้านปิดก่อน, เข้าร่วมไม่ได้ก่อนกด, ลิงก์ดูกลุ่มอื่น, สินค้าไม่ขายใน region (กฎ 80) | AC-626–628 | GB-N21, GB-N23 | 120+330 | ✓ | ☐ |
+
+- **ลำดับ merge**: PR เอกสาร r75 → backend GB-N18 → GB-N16 → GB-N20 → GB-N21 → GB-N17 (หลัง Q-R75-1) → GB-N19 · storefront หลัง r74 ที่เกี่ยว merge:
+  GB-N22 (หลัง GB-N12) → GB-N23 → GB-N24 (หลัง GB-N14) ∥ GB-N26 → GB-N25 (หลัง FS-N5 + ADR-055 accepted) · merge ทีละตัว sync develop; train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)
+- backend 5 ตัวขนานกันได้ (∥) ไม่ชน r74 · ไฟล์ร่วม: `public-campaign.ts` GB-N20 ↔ GB-N21, `group-join-error.ts` GB-N17 ↔ GB-N26, `campaigns/*` GB-N14 → GB-N24 → GB-N25,
+  `group-page.ts` GB-N12 → GB-N22 → GB-N26, `e2e/support/group-buy.ts` ตัวหลัง sync เก็บทุกฝั่ง · ต้องใช้ `cardGroupPrice`/`flashPriceAbsent` (GB-N12) และ client wrapper (GB-N14) ไม่เขียนเงื่อนไขซ้ำ
+- qa: ภาพก่อน (develop)/หลังที่ **390 + 1280** ทุก task ที่มี UI — commit ≤ 5 รูป ที่เกินส่ง owner ในแชท (spec 04 "Test plan (r75)") · migration script ใหม่ 1 ตัว (GB-N18) + migration model (GB-N21) รันตอน deploy
+- × feature: ไม่แตะ · dependency ใหม่ `embla-carousel-react` (GB-N25 — ADR-055)
+
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
 ที่มาอยู่ใน history หัวข้อ "รอบ 44–51"/"รอบ 52–53"/"รอบ 54"/"รอบ 55"/"รอบ 56"/"รอบ 57"/"รอบ 58"/"รอบ 59"/"รอบ 60"/"รอบ 61"/"รอบ 62" และ
@@ -901,6 +928,13 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
+- **r75** (spec 04 "Open questions (r75)") — ยังไม่ตอบ; task อื่นเดินต่อได้ พักเฉพาะตัวที่ระบุ:
+  - Q-R75-1 (GB-N17, ADR-009 ภาคผนวก r75): ครบเป้าแล้วปิดรับ — **ก [แนะนำ]** ทุกคนรวมสมาชิกเดิม · ข เฉพาะคนใหม่
+  - Q-R75-2 (GB-N25, ADR-055): ปัดด้านข้าง — **ก [แนะนำ]** shadcn `carousel` + `embla-carousel-react` · ข CSS scroll-snap ไม่มี dependency
+  - Q-R75-3 (GB-N24): pool ไม่มีกลุ่มรับ — **ก [แนะนำ]** แสดงการ์ด + "ยังไม่มีกลุ่มที่รับสมาชิกใหม่" · ข ซ่อนการ์ด
+  - Q-R75-4 (GB-N24/N26): สินค้าไม่ขายใน region — **ก [แนะนำ]** ซ่อนการ์ดหน้าแรก + ข้อความบน `/g/`/หน้ารายการ · ข แสดงการ์ดไม่มีราคา + ข้อความ
+  - Q-R75-5 (GB-N23): หน้ารายการกลุ่ม — **ก [แนะนำ]** หน้าใหม่ `/<cc>/group-buy/<id>` · ข ขยาย `/g/<token>`
+  - Q-R75-6 (GB-N24, ไม่ block): คลิกการ์ด — **ก [แนะนำ]** หน้ารายการกลุ่ม · ข PDP
 - **r74** (spec 04 "Open questions (r74)") — owner ตอบ 2026-12-25:
   - ~~Q-R74-1~~ = **ค** (GB-N14): ซ่อนการ์ดกลุ่มทั้งใบเมื่อสินค้าอยู่ในแฟลช (รวมสิทธิ์หมด/ข้อมูลแฟลชไม่ ready) — เข้ากลุ่มแล้วแฟลชหลุด (spec 04 กฎ 7b) → กฎ 67
   - ~~Q-R74-2~~ = **ก** (GB-N12/N15): คิดราคากลุ่มจากราคา sale + ขีดฆ่าราคา sale
