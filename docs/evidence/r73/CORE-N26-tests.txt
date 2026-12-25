@@ -1,0 +1,36 @@
+# CORE-N26 — ผล test (spec 01 กฎข้อ 206, AC-583) บน origin/develop 9179c3e4
+# widget admin `promotion-tax-inclusive-note` (zone promotion.list.before + promotion.details.before) ข้อความผ่าน i18n ecom-common
+# fixed items/order → Alert info "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT"; fixed ค่าส่ง → Alert warning ข้อความกฎ 205 + ปิดใช้งานได้/เปิดกลับไม่ได้ (205e)
+
+## Red (ก่อนเขียนโค้ด)
+$ TEST_TYPE=unit jest src/admin/lib/__tests__/promotion-tax-note.unit.spec.ts
+  Test Suites 1 failed — Cannot find module '../promotion-tax-note' (ยังไม่มี lib/widget/key)
+$ playwright test e2e/core-n26-promotion-tax-note.spec.ts (admin build ที่ไม่มีไฟล์ widget, backend :9102)
+  1 failed — getByTestId('promotion-tax-inclusive-note'): element(s) not found (หน้า /app/promotions)
+
+## Green (หลังแก้)
+$ TEST_TYPE=unit jest src/admin/lib/__tests__/promotion-tax-note.unit.spec.ts --verbose
+    ✓ หน้า list (ไม่มี data ของ widget) → แสดงข้อความ VAT เสมอ
+    ✓ หน้า detail: fixed ที่ target ไม่ใช่ค่าส่ง → ข้อความ VAT
+    ✓ หน้า detail: fixed ค่าส่ง → ข้อความของกฎ 205 แทน
+    ✓ หน้า detail: percentage หรือไม่มี application method → ไม่แสดง
+    ✓ promotionTaxNote.fixed มีทั้ง en/th และ th มีอักษรไทย
+    ✓ promotionTaxNote.fixedShipping มีทั้ง en/th และ th มีอักษรไทย
+    ✓ en/th ของข้อความ VAT ตรงถ้อยคำของกฎ 206a
+    ✓ ข้อความค่าส่งขึ้นต้นด้วยข้อความ FIXED_SHIPPING_DISCOUNT_MESSAGE ของภาษานั้น และบอกเรื่องปิด/เปิดใช้งาน (กฎ 205e)
+    ✓ widget ใช้ helper ของ lib และวางทั้ง zone list/detail (กฎ 206)
+  Tests  9 passed (9)
+$ TEST_TYPE=unit jest src/admin/__tests__/i18n.unit.spec.ts   (parity en/th, key ที่ใช้มีจริง, guard ข้อความฮาร์ดโค้ด)
+  Tests  280 passed (280)
+$ pnpm --filter backend test:unit
+  Test Suites  164 passed (164) · Tests  3214 passed (3214)
+$ playwright test e2e/core-n26-promotion-tax-note.spec.ts --project=chromium   (NODE_ENV=production build, medusa start :9102, lng=en)
+  ✓ AC-583: หน้า list และ detail ของ promotion แสดงข้อความยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT
+    - /app/promotions → promotion-tax-inclusive-note = ค่า en ของกฎ 206a
+    - detail fixed items → มี note VAT, ไม่มี note ค่าส่ง
+    - detail percentage → toHaveCount(0) ทั้งสอง
+    - detail fixed ค่าส่ง (สร้าง percentage draft แล้วแก้เป็น fixed — กฎ 205e) → promotion-fixed-shipping-note, ไม่มี note VAT
+  1 passed
+$ pnpm --filter storefront test:e2e:unit
+  429 passed
+$ pnpm lint && pnpm typecheck                      → ผ่าน (exit 0; warning เดิมของ storefront)
