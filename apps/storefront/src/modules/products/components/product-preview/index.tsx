@@ -1,6 +1,9 @@
 import { getProductPrice } from "@lib/util/get-product-price"
 import { HttpTypes } from "@medusajs/types"
-import { type CardFlash, campaignCardPrice } from "@lib/util/flash-sale"
+import { cardGroupPrice } from "@lib/util/card-group-price"
+import { type CardFlash, campaignCardPrice, flashPriceAbsent } from "@lib/util/flash-sale"
+import type { ActiveGroupBuyCampaign } from "@lib/util/home-campaigns"
+import { CardGroupBadge, CardGroupPriceView, CardGroupTarget } from "../card-group-price"
 import { CampaignFlashView, CardFlashPrice, CardFlashView } from "../flash-sale"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "../thumbnail"
@@ -13,6 +16,8 @@ export default async function ProductPreview({
   flashPrice,
   liveFlash,
   flashCampaignId,
+  groupCampaigns,
+  flashReady,
 }: {
   product: HttpTypes.StoreProduct
   isFeatured?: boolean
@@ -26,6 +31,10 @@ export default async function ProductPreview({
    * สิทธิ์หมด → การ์ดจาง (รูป opacity, ข้อความสี muted) แต่ยังเป็นลิงก์ที่คลิกได้; ไม่ส่ง = พฤติกรรมเดิม
    */
   flashCampaignId?: string
+  /** GB-N12 (spec 04 กฎข้อ 65e): แคมเปญกลุ่มของสินค้านี้ (จาก `groupCampaignsByProduct`) — ไม่ส่ง = การ์ดเดิม */
+  groupCampaigns?: ActiveGroupBuyCampaign[]
+  /** GB-N12: `ready` ของ `CardFlashState` (ข้อมูลแฟลชครบ) — ไม่ส่ง = false → ไม่มีป้ายกลุ่ม (fail-safe) */
+  flashReady?: boolean
 }) {
   // const pricedProduct = await listProducts({
   //   regionId: region.id,
@@ -39,6 +48,22 @@ export default async function ProductPreview({
   const { cheapestPrice } = getProductPrice({
     product,
   })
+  // GB-N12 (กฎข้อ 65e): ตัดสิน "ไม่มีราคาแฟลชให้ซื้อ" ด้วย helper ของ spec 03 กฎ 55b (entry สิทธิ์หมดนับว่าไม่มี) แล้วคำนวณครั้งเดียวต่อการ์ด
+  const group =
+    groupCampaigns && cheapestPrice
+      ? cardGroupPrice({
+          campaigns: groupCampaigns,
+          amount: cheapestPrice.calculated_price_number,
+          currencyCode: cheapestPrice.currency_code,
+          flashAbsent: flashPriceAbsent(
+            { ready: flashReady ?? false, prices: flashPrice ? { [product.id]: flashPrice } : {} },
+            product.id
+          ),
+          // เวลาที่ render (หน้า dynamic) — ไม่ประเมินซ้ำขณะเปิดหน้าค้าง (กฎ 65 Out of scope)
+          // eslint-disable-next-line react-hooks/purity
+          now: Date.now(),
+        })
+      : null
   const quotaFull = !!flashCampaignId && campaignCardPrice(flashPrice, flashCampaignId)?.quotaFull === true
   const thumbnail = (
     <Thumbnail
@@ -53,7 +78,16 @@ export default async function ProductPreview({
   return (
     <LocalizedClientLink href={`/products/${product.handle}`} className="group">
       <div data-testid="product-wrapper" data-quota-full={quotaFull ? "true" : undefined}>
-        {flashCampaignId ? <div className={quotaFull ? "opacity-50" : undefined}>{thumbnail}</div> : thumbnail}
+        {flashCampaignId ? (
+          <div className={quotaFull ? "opacity-50" : undefined}>{thumbnail}</div>
+        ) : group ? (
+          <div className="relative">
+            <CardGroupBadge group={group} />
+            {thumbnail}
+          </div>
+        ) : (
+          thumbnail
+        )}
         {/* qa D-1 #148: ชื่อยาว/ราคา flash คู่ราคาขีดฆ่าบนจอแคบ → ราคาขึ้นบรรทัดใหม่ ไม่ล้นการ์ด */}
         <div className="flex flex-wrap text-sm leading-5 mt-4 justify-between gap-x-2">
           <p
@@ -63,7 +97,9 @@ export default async function ProductPreview({
             {product.title}
           </p>
           <div className="flex flex-wrap items-center gap-x-2">
-            {flashCampaignId ? (
+            {group ? (
+              <CardGroupPriceView group={group} />
+            ) : flashCampaignId ? (
               <CampaignFlashView
                 flash={flashPrice}
                 campaignId={flashCampaignId}
@@ -89,6 +125,7 @@ export default async function ProductPreview({
               cheapestPrice && <PreviewPrice price={cheapestPrice} />
             )}
           </div>
+          {group && <CardGroupTarget group={group} />}
         </div>
       </div>
     </LocalizedClientLink>

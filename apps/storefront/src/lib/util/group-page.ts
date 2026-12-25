@@ -41,10 +41,17 @@ export type PublicGroupBuyCampaign = {
 
 export type PublicGroupBuyGroupView = { group: PublicGroupBuyGroup; campaign: PublicGroupBuyCampaign }
 
+/** หน่วยของเป้าหมายตาม `target_type` — ความคืบหน้าของกลุ่ม และบรรทัด "เมื่อครบ N <หน่วย>" บนการ์ดสินค้า (GB-N12 กฎข้อ 65c) */
+export const GROUP_TARGET_UNIT: Record<TargetType, string> = {
+  people: "คน",
+  orders: "คำสั่งซื้อ",
+  units: "ชิ้น",
+}
+
 const PROGRESS: Record<TargetType, { key: keyof PublicGroupBuyGroup; unit: string }> = {
-  people: { key: "progress_people", unit: "คน" },
-  orders: { key: "progress_orders", unit: "คำสั่งซื้อ" },
-  units: { key: "progress_units", unit: "ชิ้น" },
+  people: { key: "progress_people", unit: GROUP_TARGET_UNIT.people },
+  orders: { key: "progress_orders", unit: GROUP_TARGET_UNIT.orders },
+  units: { key: "progress_units", unit: GROUP_TARGET_UNIT.units },
 }
 
 /** ความคืบหน้าตาม `target_type` ของแคมเปญ; แถบเต็มที่ 100% เมื่อเกินเป้าหมาย */
