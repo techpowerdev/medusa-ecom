@@ -73,8 +73,11 @@ export function cardFlashOffer(
   }, null)
 }
 
-/** FS-16: ข้อมูล flash ของการ์ด — ราคา flash หรือแคมเปญ sold out (การ์ดสินค้าแสดงราคาปกติ ไม่มีป้าย — FS-N4 กฎข้อ 56) */
-export type CardFlash = FlashVariantPrice | { sold_out: true }
+/**
+ * FS-16: ข้อมูล flash ของการ์ด — ราคา flash หรือแคมเปญ sold out (การ์ดสินค้าแสดงราคาปกติ ไม่มีป้าย — FS-N4 กฎข้อ 56)
+ * FS-N5 (กฎข้อ 57a): entry สิทธิ์หมดเก็บราคาแฟลชไว้ให้การ์ดแคมเปญแสดงแบบจาง
+ */
+export type CardFlash = FlashVariantPrice | { sold_out: true; price: FlashVariantPrice }
 
 /** FS-N3 (spec 03 กฎข้อ 55b): ราคา flash ของการ์ด + `ready` = ข้อมูล flash ของทุกสินค้าในรายการมาครบ (ยังไม่ตอบ/ล้ม/ล้มบางชุด → false) */
 export type CardFlashState = { ready: boolean; prices: Record<string, CardFlash> }
@@ -91,7 +94,8 @@ export const flashPriceAbsent = (state: CardFlashState, productId: string): bool
 
 /**
  * FS-13/FS-14: ราคา flash ต่อสินค้าของการ์ด (key = product id; ไม่มี key = แสดงราคาปกติ)
- * FS-16: ไม่มี variant ที่ขายราคา flash ได้แต่มีแคมเปญ sold out (ยังไม่เลย `ends_at`) → `{ sold_out: true }`
+ * FS-16: ไม่มี variant ที่ขายราคา flash ได้แต่มีแคมเปญ sold out (ยังไม่เลย `ends_at`) → `{ sold_out: true, price }`
+ * (FS-N5 กฎข้อ 57a: `price` = variant ที่ `flash_price` ต่ำสุดในแคมเปญที่ sold out)
  */
 export function cardFlashPrices(
   data: ActiveFlashSales | null,
@@ -103,12 +107,14 @@ export function cardFlashPrices(
     const offer = cardFlashOffer(data, variantIds, now)
     if (offer) {
       prices[productId] = offer.price
-    } else if (
-      variantIds.some(
-        (id) => flashOfferForVariant(data, id, now)?.sale.sold_out
-      )
-    ) {
-      prices[productId] = { sold_out: true }
+      continue
+    }
+    const soldOut = variantIds.reduce<FlashVariantPrice | null>((best, id) => {
+      const o = flashOfferForVariant(data, id, now)
+      return o?.sale.sold_out && (!best || o.price.flash_price! < best.flash_price!) ? o.price : best
+    }, null)
+    if (soldOut) {
+      prices[productId] = { sold_out: true, price: soldOut }
     }
   }
   return prices
@@ -120,16 +126,27 @@ export const FLASH_CAMPAIGN_BANNER_DEFAULT = "ราคาพิเศษช่�
 /** FS-44 (spec 03 กฎข้อ 49b, d): จำนวนสินค้าสูงสุดบนการ์ดแคมเปญหน้าแรก — มากกว่านี้มีลิงก์ "ดูทั้งหมด" */
 export const FLASH_CAMPAIGN_CARD_LIMIT = 4
 
-/** FS-44 (กฎข้อ 49b): ราคา flash บนการ์ดแคมเปญเฉพาะเมื่อเป็นราคาของแคมเปญนี้ — sold out/ไม่มีข้อมูล/แคมเปญอื่น → null (ราคาปกติ) */
+/** FS-N5 (กฎข้อ 57b): ราคาแฟลชของชิ้นบนการ์ดแคมเปญ + สิทธิ์ของแคมเปญหมดแล้วหรือไม่ */
+export type CampaignCardPrice = { price: FlashVariantPrice; quotaFull: boolean }
+
+/**
+ * FS-44 (กฎข้อ 49b) → FS-N5 (กฎข้อ 57b): ราคา flash บนการ์ดแคมเปญเฉพาะเมื่อเป็นราคาของแคมเปญนี้ — ยังซื้อได้ → `quotaFull: false`,
+ * entry สิทธิ์หมดของแคมเปญนี้ → `quotaFull: true`; ไม่มีข้อมูล/แคมเปญอื่น → null (ราคาปกติ)
+ */
 export function campaignCardPrice(
   flash: CardFlash | null | undefined,
   campaignId: string
-): FlashVariantPrice | null {
-  if (!flash || "sold_out" in flash) {
+): CampaignCardPrice | null {
+  if (!flash) {
     return null
   }
-  return flash.campaign_id === campaignId && flash.flash_price != null ? flash : null
+  const quotaFull = "sold_out" in flash
+  const price = quotaFull ? flash.price : flash
+  return price.campaign_id === campaignId && price.flash_price != null ? { price, quotaFull } : null
 }
+
+/** FS-N5 (กฎข้อ 57c): ข้อความต่อชิ้นบนการ์ดแคมเปญเมื่อสิทธิ์ราคาแฟลชหมด (owner 2026-12-25 — แก้คำที่นี่ที่เดียว) */
+export const FLASH_ITEM_QUOTA_FULL_TEXT = "สิทธิ์หมดแล้ว"
 
 /** FS-44 (กฎข้อ 49d): ลิงก์ "ดูทั้งหมด" เมื่อแคมเปญมีสินค้ามากกว่าที่การ์ดแสดง */
 export const showFlashViewAll = (count: number) => count > FLASH_CAMPAIGN_CARD_LIMIT

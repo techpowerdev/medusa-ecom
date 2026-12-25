@@ -17,7 +17,6 @@ const ALLOWED = [
   "core-14g-action-stale-jwt.spec.ts", // /cart
   "core-23c-account-forms.spec.ts", // หน้า account
   "core-91-cart-dropdown-known.spec.ts", // หน้าร้าน (nav cart dropdown)
-  "fs-44-flash-campaign-card.spec.ts", // หน้าร้าน/แคมเปญ flash
   "group-buy-admin-detail.spec.ts", // admin — ไม่ใช่ storefront
   "group-buy-join.spec.ts", // หน้ากลุ่ม (ไม่ใช่ `account/orders/:id/pay`)
   "sfui-16-select.spec.ts", // /cart
