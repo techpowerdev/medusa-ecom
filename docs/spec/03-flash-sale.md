@@ -961,7 +961,7 @@ none
         (`flash-campaign-product-thumbnail` — `Thumbnail` เดิม `size="square"`), ชื่อ (`product-title`) และราคา: ราคา flash ของ **แคมเปญนี้** (`campaign_id` = id ของการ์ด) →
         `FlashPrice` เดิม (`flash-price` + `flash-original-price` ขีดฆ่า); นอกนั้น (ยังไม่ได้ข้อมูล, request ล้ม, ไม่มีราคา flash, `campaign_id` ของแคมเปญอื่น, แคมเปญ sold out) →
         ราคาปกติ `PreviewPrice` เดิม (`price`) — **ไม่มี** ป้าย `flash-card-sold-out` ต่อชิ้นในการ์ดแคมเปญ (ป้ายระดับแคมเปญพอ — กฎข้อ 52)
-        (**r74: กรณีแคมเปญ sold out → กฎข้อ 57 (FS-N5) ราคาแฟลชจาง + "ราคาพิเศษครบจำนวนแล้ว" ต่อชิ้น**)
+        (**r74: กรณีแคมเปญ sold out → กฎข้อ 57 (FS-N5) การ์ดจาง (ยังคลิกได้) + ราคาแฟลช + "สิทธิ์หมดแล้ว" ต่อชิ้น**)
     (c) ราคา flash ดึงฝั่ง client ครั้งเดียวต่อส่วนแคมเปญด้วย `CardFlashPricesProvider` เดิม (variant ของทุกชิ้นในทุกการ์ด flash; no-store — กฎข้อ 4, 19) อ่านผ่าน hook ใหม่
         `useCardFlashPrice(productId)` ที่ export จาก `modules/products/components/flash-sale` — ไม่เพิ่ม request ใหม่ต่อการ์ด
     (d) `count > 4` → ลิงก์ `flash-campaign-view-all` "ดูทั้งหมด" ไป `/<cc>/flash-sales/<campaign_id>`; `count ≤ 4` → ไม่มีลิงก์
@@ -1272,7 +1272,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
   (`related-products/index.tsx:26-33` — `tags = []` ส่ง `tag_id: []`) และ step แรกยืนยันว่า `related-products` มีการ์ด B ก่อน assert ราคา): เปิด PDP ของ A ที่ 1280 → ใน `related-products` การ์ด B มี `flash-price` ตัวเลข < `flash-original-price` (`expect.poll`);
   แคมเปญ `total_cap: 1` ขายครบ (helper ของ FS-41) → การ์ด B มี `price` และ `getByTestId("flash-price")` = 0 (`expect.poll`) ·
   **ไฟล์นี้ห้ามมีสตริง `"flash-card-sold-out"` เลย** (review #1088 — FS-N4 ใส่ testid นี้ใน `EXCEPTIONS` ของ AC-5 ซึ่งล้มเมื่อมีไฟล์ใน `e2e/` อ้าง แม้เป็น `toHaveCount(0)`): ตัด `toHaveCount(0)` และ
-  `toHaveText(FLASH_CARD_SOLD_OUT_TEXT)` ของป้ายนี้ออก; ถ้าต้องการยืนยันว่า "ไม่มีอะไรของแฟลช" ในการ์ด ใช้ `card.locator('[data-testid^="flash-"]')` = 0 ภายใน `product-wrapper` —
+  `toHaveText(FLASH_CARD_SOLD_OUT_TEXT)` ของป้ายนี้ออก, เปลี่ยน title ของ step ที่มีสตริงนี้ (`:97` ใน #1086) และลบ import `FLASH_CARD_SOLD_OUT_TEXT` ที่ไม่ใช้แล้ว; ถ้าต้องการยืนยันว่า "ไม่มีอะไรของแฟลช" ในการ์ด ใช้ `card.locator('[data-testid^="flash-"]')` = 0 ภายใน `product-wrapper` —
   ใช้ได้เฉพาะสถานะที่ไม่ควรมีแฟลชเลย (ระหว่าง FS-N3 การ์ด B ตอนสิทธิ์หมดยังมีป้ายจาก `CardFlashView` จึงตรวจแบบ prefix ไม่ได้ — FS-N4 AC-603 ตรวจแบบ prefix ที่ `related-products` แทน) · e2e เดิมผ่าน: `flash-sale-fs13`, `flash-sale-fs14`, `flash-sale-fs16`, `fs-41-card-sold-out-muted`,
   `fs-43-flash-campaign-page`, `fs-44-flash-campaign-card`, `fs-n2-store-action-error`, `core-109-flash-label-one-line`; unit เดิมที่ mock `getCardFlashPrices` (`src/sfui-n9-search-page-parallel.test.ts`) ปรับตาม type ใหม่แล้วผ่าน
 
@@ -1291,7 +1291,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
 |----|------|------|------|----|---------|------|
 | FS-N3 | ☐ สัญญาณ `ready` ของข้อมูลแฟลชบนการ์ด (server + client) + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55 a–e) | `src/lib/data/flash-sales.ts`, `src/lib/data/flash-card-prices.ts`, `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `src/modules/products/components/related-products/index.tsx`, `src/modules/store/templates/paginated-products.tsx`, `src/app/[countryCode]/(main)/search/page.tsx`, ใหม่ `src/fs-n3-card-flash-ready.test.tsx`, `src/sfui-n9-search-page-parallel.test.ts`, ใหม่ `e2e/fs-n3-related-flash.spec.ts` | ~70 + ~230 test | AC-590–591 | PR เอกสาร r74 | ✓ qa ก่อน/หลัง PDP สินค้าที่เกี่ยวข้อง 390/1280 (`docs/evidence/r74/FS-N3/`) |
 
-ลำดับ: FS-N3 → (FS-N4 → FS-N5) ∥ GB-N14 → GB-N12 (spec 04 r74 — GB-N14 ใช้ `ready`/`flashPriceAbsent` ซ่อนการ์ดกลุ่ม) · กฎข้อ 55f ทำใน GB-N15
+ลำดับ: FS-N3 → FS-N4 → FS-N5 → GB-N12 → (GB-N13 ∥ GB-N15) · GB-N14 หลัง FS-N3 ขนานกับสายนี้ (GB-N12 ไม่ต้องรอ GB-N14; GB-N14 ใช้ `ready`/`flashPriceAbsent` ซ่อนการ์ดกลุ่ม) · กฎข้อ 55f ทำใน GB-N15
 
 ### Open questions (r74 — FS-N3)
 none
@@ -1382,13 +1382,14 @@ qa (ก่อน/หลัง — owner ขอ): ภาพก่อนจาก 
 
 ### Open questions (r74 — FS-N4)
 - ~~**Q-R74-5**~~ **ตอบแล้ว (owner 2026-12-25 หลังคุยหลายรอบ — แทนคำตอบ ก เดิม)**: การ์ดแคมเปญแฟลชหน้าแรกและหน้า "ดูทั้งหมด" ใช้แบบ Shopee — แคมเปญแสดงจนนับถอยหลังจบ,
-  เอาป้ายสิทธิ์หมดระดับแคมเปญออก, สินค้าที่สิทธิ์หมดยังโชว์ราคาแฟลชแบบจาง + "ราคาพิเศษครบจำนวนแล้ว" ต่อชิ้น, ไม่มีป้ายซื้อแบบกลุ่มในบริบทนี้ → กฎข้อ 57 (FS-N5)
+  เอาป้ายสิทธิ์หมดระดับแคมเปญออก, การ์ดของชิ้นที่สิทธิ์หมดจางทั้งใบแต่ยังคลิกได้ + ราคาแฟลช + "สิทธิ์หมดแล้ว" ต่อชิ้น, ไม่มีป้ายซื้อแบบกลุ่มในบริบทนี้ → กฎข้อ 57 (FS-N5)
 
 ## Follow-up r74 — FS-N5 การ์ดแคมเปญแฟลชหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee (owner 2026-12-25 — Q-R74-5)
 Status: draft · ตรวจบน develop `9179c3e4` · กฎข้อ 57 · AC-604–605 · ไม่มี ADR ใหม่ (แทนกฎข้อ 49b ส่วน sold out, 52 — มาจาก spec ไม่ใช่ ADR)
 Goal (owner's words — ผ่าน session หลัก): การ์ดแคมเปญแฟลชเซลบนหน้าแรกและหน้า "ดูทั้งหมด" ใช้แบบ Shopee — แคมเปญยังแสดงจนนับถอยหลังจบแม้สิทธิ์หมด; เอาป้ายสิทธิ์หมดระดับแคมเปญออก;
-สินค้าที่สิทธิ์ราคาพิเศษหมดยังแสดงราคาแฟลช + ราคาเดิมขีดฆ่าแบบจางลง พร้อมข้อความ "ราคาพิเศษครบจำนวนแล้ว" (owner: "แค่เปลี่ยนคำว่า ขายหมดแล้ว เป็นคำอื่น" — "ขายหมดแล้ว" ชวนคิดว่าสต็อกหมด;
-คำนี้ session หลักเลือก **owner แก้คำได้** ที่ constant เดียว); ในบริบทนี้ห้ามมีป้าย "ซื้อแบบกลุ่ม" (ยังโชว์ราคาแฟลช — กติกาข้อ 2); PDP แจ้งสิทธิ์หมด (`flash-sold-out`) ตามเดิม
+สินค้าที่สิทธิ์ราคาพิเศษหมดยังแสดงราคาแฟลช + ราคาเดิมขีดฆ่า พร้อมข้อความ **"สิทธิ์หมดแล้ว"** (owner 2026-12-25 เลือกคำนี้แทน "ราคาพิเศษครบจำนวนแล้ว" — "ขายหมดแล้ว" ชวนคิดว่าสต็อกหมด) บรรทัดเดียว;
+**การ์ดของชิ้นนั้นจางทั้งใบ** (รูป ชื่อ ราคา) แต่**ยังคลิกเข้าหน้าสินค้าได้** (ของยังขายราคาปกติ + การเข้าถึง); ในบริบทนี้ห้ามมีป้าย "ซื้อแบบกลุ่ม" (ยังโชว์ราคาแฟลช — กติกาข้อ 2);
+PDP แจ้งสิทธิ์หมด (`flash-sold-out`) ตามเดิม
 Out of scope: การ์ดสินค้าที่อื่น (FS-N4 กฎข้อ 56 + spec 04 กฎ 65–68) · PDP · backend (ราคาแฟลชของแคมเปญ sold out ยังมาจาก `/store/flash-sales/active` อยู่แล้ว)
 
 ### สิ่งที่พบจากโค้ด (`9179c3e4`, path ใต้ `apps/storefront/src/`)
@@ -1402,13 +1403,16 @@ Out of scope: การ์ดสินค้าที่อื่น (FS-N4 ก�
 - หน้า "ดูทั้งหมด" ใช้ `PaginatedProducts` → `ProductPreview` ตัวเดียวกับ PLP (`store/templates/flash-campaign.tsx:67-73`, `paginated-products.tsx:86-90`) และ `getCardFlashPrices` ทาง server
   → ต้องมี prop บอกบริบทแคมเปญ ไม่งั้นได้ทั้งราคาปกติ (FS-N4) และป้ายกลุ่ม (GB-N12)
 - `FlashPrice` (`flash-sale/index.tsx:223-247`) รับ `className` ของตัวเลขราคาแฟลชอยู่แล้ว (ค่าเริ่ม `text-primary`) — ราคาเดิม `line-through text-muted-foreground`
+- contrast: `--muted-foreground: oklch(0.556 0 0)` (`styles/globals.css:199`) บนพื้น `--card`/`--background` `oklch(1 0 0)` ≈ 4.7:1 — ผ่าน 4.5:1 แบบเฉียด จึง**ใส่ opacity ซ้อนบนข้อความไม่ได้**
+  (opacity < 1 ทำให้ต่ำกว่า 4.5:1 — WCAG 1.4.3) → จางด้วย opacity ที่รูป + สี token ที่ข้อความ (กฎ 57i)
+- ราคาในการ์ดแคมเปญหน้าแรกเป็น client (`CampaignCardFlashPrice` อ่าน context) แต่ `flash-campaign-products.tsx` เป็น server → การจางทั้งการ์ดต้องตัดสินใน client wrapper ต่อชิ้น
 
 ### What Medusa already gives us (r74 — FS-N5)
 | Need | Medusa provides | Use as-is / extend / custom |
 |---|---|---|
 | ราคาแฟลชของแคมเปญที่ sold out | ของเรา: FS-4 `/store/flash-sales/active` (Promotion module `computeActions`) | use as-is — ไม่แก้ backend |
 | การ์ด/รายการสินค้า | starter `ProductPreview` + `PaginatedProducts` | extend — prop บริบทแคมเปญ |
-| สีจาง | theme token `text-muted-foreground` (spec 09 กฎ 7 — ห้าม hex) | use as-is |
+| สีจาง / รูปจาง | theme token `text-muted-foreground` + utility `opacity-*` ของ Tailwind (spec 09 กฎ 7 — ห้าม hex) | use as-is |
 
 ### Data model / Workflows / API routes / Admin UI
 none (storefront เท่านั้น)
@@ -1420,11 +1424,13 @@ none (storefront เท่านั้น)
         (entry นี้ยังนับว่าไม่มีราคาแฟลช — กฎ 55b); `CardFlashView` ของการ์ดสินค้าที่อื่นยังได้ `fallback` (กฎ 56a)
     (b) `campaignCardPrice(flash, campaignId)` คืน `{ price, quotaFull: boolean } | null`: ราคาแฟลชของแคมเปญนี้ที่ยังซื้อได้ → `quotaFull: false`; entry สิทธิ์หมดที่ `price.campaign_id = campaignId` → `quotaFull: true`;
         นอกนั้น (ไม่มีข้อมูล, แคมเปญอื่น, ยังไม่ ready) → null = ราคาปกติ (`fallback`) — ข้อจำกัด: สินค้าที่ variant หนึ่งอยู่ในแคมเปญอื่นที่ยังขายได้ entry เป็นราคาของแคมเปญนั้น →
-        บนการ์ดของแคมเปญที่หมดแสดงราคาปกติ (เหมือนกฎข้อ 49b เดิม — ยอมรับ)
+        บนการ์ดของแคมเปญที่หมดแสดงราคาปกติ (เหมือนกฎข้อ 49b เดิม — ยอมรับ); สินค้าที่อยู่ในแคมเปญ sold out **สองแคมเปญ** (A, B) → entry มี `price` ตัวเดียว
+        (`flash_price` ต่ำสุด เช่นของ A) → การ์ดของ A แสดงแบบสิทธิ์หมด ส่วนการ์ดของ B แสดงราคาปกติไม่มี "สิทธิ์หมดแล้ว" (ไม่เก็บราคาต่อแคมเปญ — กรณีหายาก ยอมรับ ไม่ over-engineer)
     (c) presentational ใหม่ `CampaignFlashView({ flash, campaignId, fallback })` ใน `products/components/flash-sale/index.tsx` (ผู้ใช้ 2 ที่: `CampaignCardFlashPrice` และ `ProductPreview` บริบทแคมเปญ):
-        `quotaFull: false` → `FlashPrice` เดิม; `quotaFull: true` → `FlashPrice` ด้วย `className="text-muted-foreground"` (ราคาแฟลช + ราคาเดิมขีดฆ่า **จาง** — testid เดิม `flash-price`/`flash-original-price`)
-        + บรรทัดใต้ราคา `flash-campaign-item-quota-full` = `FLASH_ITEM_QUOTA_FULL_TEXT` ("ราคาพิเศษครบจำนวนแล้ว" — constant ใหม่ใน `lib/util/flash-sale.ts`, owner แก้คำได้ที่นี่ที่เดียว)
-        `text-xs leading-5 text-muted-foreground` บรรทัดเต็ม (`basis-full`); null → `fallback`; ไม่ใช้ hex/`text-destructive`
+        `quotaFull: false` → `FlashPrice` เดิม; `quotaFull: true` → `FlashPrice` ด้วย `className="text-muted-foreground"` (ราคาแฟลช + ราคาเดิมขีดฆ่า — testid เดิม `flash-price`/`flash-original-price`)
+        + บรรทัดใต้ราคา `flash-campaign-item-quota-full` = `FLASH_ITEM_QUOTA_FULL_TEXT` = **"สิทธิ์หมดแล้ว"** (owner 2026-12-25; constant ใหม่ใน `lib/util/flash-sale.ts` — ชื่อคงเดิม แก้คำที่นี่ที่เดียว)
+        `text-xs leading-5 font-medium text-foreground whitespace-nowrap` บรรทัดเต็ม (`basis-full`) **บรรทัดเดียว**ที่ 320/390/1280px; ข้อความนี้**ไม่จาง** (สีข้อความปกติ — บอกเหตุที่การ์ดจาง);
+        null → `fallback`; ไม่ใช้ hex/`text-destructive`
     (d) ลบป้ายระดับแคมเปญ `flash-campaign-sold-out` และ `flash-campaign-page-sold-out`; ตอน sold out ไม่แสดง "เหลือ N ชิ้น" (เหมือนเดิม); ชื่อ/banner/นับถอยหลัง/"ดูทั้งหมด" คงเดิม
     (e) แคมเปญ active ที่ sold out **ยังแสดง** บนหน้าแรกและหน้า "ดูทั้งหมด" จนเลย `ends_at` (พฤติกรรมเดิม — ห้ามเพิ่มตัวกรอง `sold_out`; cache ของรายการแคมเปญ ≤ ~90 วินาที ADR-017)
     (f) หน้า "ดูทั้งหมด": `FlashCampaignTemplate` ส่ง `flashCampaignId={sale.id}` ให้ `PaginatedProducts` → ส่งต่อ `ProductPreview` prop ใหม่ `flashCampaignId?: string`;
@@ -1432,26 +1438,41 @@ none (storefront เท่านั้น)
         ไม่ดึง/ไม่ส่ง `groupCampaigns`); ไม่มีค่า → พฤติกรรมเดิมทุกหน้า
     (g) การ์ดแคมเปญหน้าแรกไม่มีป้ายซื้อแบบกลุ่ม (ไม่ใช่ `ProductPreview` — ไม่มีทางรับ `groupCampaigns`; GB-N13 ห้ามเพิ่ม)
     (h) PDP คงเดิม (`flash-sold-out`, กฎข้อ 38b)
+    (i) **การ์ดของชิ้นที่ `quotaFull: true` จางทั้งใบ** (owner 2026-12-25 — เฉพาะการ์ดแคมเปญหน้าแรกและหน้า "ดูทั้งหมด"):
+        - รูป (`Thumbnail` ของชิ้น) อยู่ใน wrapper `opacity-50`; ชื่อ (`product-title`) และ `flash-price` ใช้ `text-muted-foreground`; `flash-original-price` คงเดิม (muted + ขีดฆ่า);
+          **ห้ามใส่ opacity บนข้อความ** (muted-foreground ≈ 4.7:1 — opacity ทำให้ต่ำกว่า 4.5:1) → ทุกข้อความบนการ์ด contrast ≥ 4.5:1 กับพื้นการ์ด; ห้าม hex (spec 09 กฎ 7)
+        - ชิ้นมี attribute `data-quota-full="true"` (ที่ `flash-campaign-product` / `product-wrapper`) — ตัวช่วย test/qa ไม่ใช่ style
+        - **ยังเป็นลิงก์ที่คลิกได้**: `href` ไป `/<cc>/products/<handle>` เดิม; ห้าม `disabled`, `pointer-events-none`, `aria-disabled`, `tabindex="-1"` และห้ามตัดลิงก์ออก
+        - หน้าแรก: ตัดสินใน client wrapper ใหม่ต่อชิ้น (`home/components/campaigns/flash-campaign-item.tsx`, `"use client"`) ที่อ่าน `useCardFlashPrice` + `campaignCardPrice` ครั้งเดียว
+          แล้วส่งผลเดียวกันให้รูป/ชื่อ/ราคา (`Thumbnail` render จาก server ส่งเป็น children); หน้า "ดูทั้งหมด": `ProductPreview` (server) คำนวณ `campaignCardPrice(flashPrice, flashCampaignId)` ครั้งเดียวต่อการ์ด
 
 ### Acceptance criteria (r74 — FS-N5)
-- AC-604 (FS-N5, กฎ 57 a–d, f–g) unit Vitest ใหม่ `apps/storefront/src/fs-n5-campaign-quota-full.test.tsx` — **ล้มบน develop (หลัง FS-N4)** ก่อน:
+- AC-604 (FS-N5, กฎ 57 a–d, f–g, i) unit Vitest ใหม่ `apps/storefront/src/fs-n5-campaign-quota-full.test.tsx` — **ล้มบน develop (หลัง FS-N4)** ก่อน:
   (1) `cardFlashPrices` ข้อมูลแคมเปญ F `sold_out: true` (2 variant ราคาแฟลช 700/800) → `{ sold_out: true, price }` ที่ `flash_price` 700 และ `campaign_id` F; F ยังขาย → ราคาเดิม; ไม่มีแคมเปญ → ไม่มี key
   (2) `campaignCardPrice`: ราคาของ F ยังขาย → `quotaFull: false`; entry สิทธิ์หมดของ F → `quotaFull: true`; entry ของแคมเปญอื่น/ไม่มีข้อมูล → null
   (3) render `FlashCampaignCard` (แบบ `src/fs-44-flash-campaign-card.test.ts`) แคมเปญ sold out + provider resolve ข้อมูล sold out → ไม่มี `flash-campaign-sold-out`; ทุก `flash-campaign-product` มี `flash-price`,
-      `flash-original-price` และ `flash-campaign-item-quota-full` = `FLASH_ITEM_QUOTA_FULL_TEXT` (ค่าที่คาดสร้างจาก constant), `flash-price` มี class `text-muted-foreground` ไม่มี `text-primary`;
-      แคมเปญไม่ sold out → ไม่มี `flash-campaign-item-quota-full`, `flash-price` มี `text-primary`; มีนับถอยหลัง (`flash-campaign-countdown`) ทั้งสองกรณี
+      `flash-original-price` และ `flash-campaign-item-quota-full` = `FLASH_ITEM_QUOTA_FULL_TEXT` (ค่าที่คาดสร้างจาก constant; `FLASH_ITEM_QUOTA_FULL_TEXT === "สิทธิ์หมดแล้ว"` ตรวจครั้งเดียวในไฟล์นี้),
+      `flash-price` มี class `text-muted-foreground` ไม่มี `text-primary`; ชิ้นมี `data-quota-full="true"`, wrapper ของรูปมี `opacity-50`, `product-title` มี `text-muted-foreground`,
+      ไม่มี class `opacity-*` บน element ข้อความใด; ลิงก์ของชิ้นมี `href` ลงท้าย `/products/<handle>` และไม่มี `aria-disabled`/`disabled`/`tabindex="-1"`/class `pointer-events-none`;
+      แคมเปญไม่ sold out → ไม่มี `flash-campaign-item-quota-full`/`data-quota-full`, `flash-price` มี `text-primary`; มีนับถอยหลัง (`flash-campaign-countdown`) ทั้งสองกรณี
   (4) render `FlashCampaignTemplate` + `PaginatedProducts` ของจริง (mock `getCardFlashPrices` ผ่านข้อมูล sold out, `listProductsWithSort`):
-      ไม่มี `flash-campaign-page-sold-out`; การ์ดมี `flash-price` จาง + `flash-campaign-item-quota-full`; `ProductPreview` ไม่ส่ง `flashCampaignId` → markup เท่าบน develop
+      ไม่มี `flash-campaign-page-sold-out`; การ์ดมี `data-quota-full="true"`, รูปจาง/ข้อความ muted ตามข้อ (3), `flash-price` + `flash-campaign-item-quota-full`, ลิงก์ไม่ถูกปิด;
+      `ProductPreview` ไม่ส่ง `flashCampaignId` → markup เท่าบน develop
       (กรณีป้ายกลุ่มในบริบทแคมเปญทดสอบใน GB-N12 AC-593/594 เพราะ GB-N12 merge หลัง FS-N5)
   (5) unit เดิมปรับแล้วผ่าน: `src/fs-44-flash-campaign-card.test.ts` (AC-222 กรณี sold out → `quotaFull`), `src/lib/util/flash-sale.test.ts` (entry มี `price`), `src/fs-n3-card-flash-ready.test.tsx`
-      (literal entry เพิ่ม `price`), `src/fs-n4-card-sold-out-regular-price.test.tsx` ไม่แก้ผล (การ์ดสินค้าที่อื่นยังราคาปกติ)
-- AC-605 (FS-N5, กฎ 57 b–f, h) e2e ใหม่ `apps/storefront/e2e/fs-n5-campaign-quota-full.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "FS-N5" }`; สินค้าของ test 5 ชิ้นใน collection ใหม่ +
-  แคมเปญ F `total_cap: 1` ครอบ collection แบบ `fs-43`/`fs-44` (reload ได้ภายใน 90 วินาที — ISR), ลบใน `afterAll` ด้วย `deleteAllThenExpectOk`): **positive control** ก่อนขายครบ → การ์ด F หน้าแรกมี `flash-price`
-  ไม่มี `flash-campaign-item-quota-full`; `placeOrder` 1 ชิ้นจน sold out → ที่ **390×844 และ 1280×800**: (1) `/th` การ์ด F ยังอยู่ (`flash-campaign-card[data-campaign-id=F]`) พร้อม `flash-campaign-countdown`,
-  `flash-campaign-sold-out` = 0; ทุก `flash-campaign-product` มี `flash-price` ตัวเลข < `flash-original-price` (computed `text-decoration-line` มี `line-through`), computed `color` ของ `flash-price` =
-  element ทดสอบ `text-muted-foreground` (≠ `text-primary`), `flash-campaign-item-quota-full` = `FLASH_ITEM_QUOTA_FULL_TEXT` มีอักษรไทย; (2) `/th/flash-sales/<F>` → `flash-campaign-page-sold-out` = 0,
-  การ์ด `product-wrapper` ผลเดียวกับข้อ 1; (3) การ์ดของสินค้าเดียวกันบน `/th/collections/<handle>` เป็นราคาปกติ
-  (`[data-testid^="flash-"]` = 0 — กฎ 56) และ PDP มี `flash-sold-out` (กฎ 57h); layout: ข้อความต่อชิ้นอยู่ในกล่องของชิ้น, `scrollWidth ≤ innerWidth`;
+      (literal entry เพิ่ม `price`), `src/fs-33-pdp-regular-price.test.ts` (`:142` literal `{ sold_out: true }` ของ `CardFlashView` → เพิ่ม `price`),
+      `src/fs-n4-card-sold-out-regular-price.test.tsx` ไม่แก้ผล (การ์ดสินค้าที่อื่นยังราคาปกติ) — grep `sold_out: true }` ใน `src/**/*.test.*` แล้วต้องไม่เหลือ literal ที่ไม่มี `price`
+- AC-605 (FS-N5, กฎ 57 b–f, h–i) e2e ใหม่ `apps/storefront/e2e/fs-n5-campaign-quota-full.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "FS-N5" }`; สินค้าของ test 5 ชิ้นใน collection ใหม่ +
+  แคมเปญ F `total_cap: 1`, **`show_countdown: true`** ครอบ collection แบบ `fs-43`/`fs-44` (reload ได้ภายใน 90 วินาที — ISR), ลบใน `afterAll` ด้วย `deleteAllThenExpectOk`): **positive control** ก่อนขายครบ → การ์ด F หน้าแรกมี `flash-price`
+  ไม่มี `flash-campaign-item-quota-full` และชิ้นไม่มี `data-quota-full`; `placeOrder` 1 ชิ้นจน sold out → ที่ **390×844 และ 1280×800**:
+  (1) `/th` การ์ด F ยังอยู่ (`flash-campaign-card[data-campaign-id=F]`) พร้อม `flash-campaign-countdown`, `flash-campaign-sold-out` = 0; ทุก `flash-campaign-product` มี `data-quota-full="true"`,
+      `flash-price` ตัวเลข < `flash-original-price` (computed `text-decoration-line` มี `line-through`), computed `color` ของ `flash-price` และ `product-title` = element ทดสอบ `text-muted-foreground` (≠ `text-primary`),
+      computed `opacity` ของ wrapper รูป < 1 และของ `product-title`/`flash-price`/`flash-campaign-item-quota-full` (รวม ancestor ภายในชิ้น — คูณกัน) = 1;
+      `flash-campaign-item-quota-full` = `FLASH_ITEM_QUOTA_FULL_TEXT` มีอักษรไทย, **บรรทัดเดียว** (`getClientRects().length = 1` และสูง < 2 × `line-height`) และกล่องอยู่ในกล่องของชิ้น;
+      contrast (คำนวณจาก computed color กับพื้นของการ์ด ตามสูตร relative luminance ของ WCAG) ของ `product-title`, `flash-price`, `flash-campaign-item-quota-full` ≥ 4.5:1;
+      ลิงก์ของชิ้น computed `pointer-events` ≠ `none`, ไม่มี `aria-disabled`; คลิกชิ้นแรก → URL ลงท้าย `/th/products/<handle>` และ PDP มี `flash-sold-out` (กฎ 57h)
+  (2) `/th/flash-sales/<F>` → `flash-campaign-page-sold-out` = 0, การ์ด `product-wrapper` ผลเดียวกับข้อ 1 (รวมคลิกเข้า PDP ได้)
+  (3) การ์ดของสินค้าเดียวกันบน `/th/collections/<handle>` เป็นราคาปกติ ไม่จาง (`[data-testid^="flash-"]` = 0 — กฎ 56, ไม่มี `data-quota-full`); layout: `scrollWidth ≤ innerWidth`;
   e2e เดิมผ่าน (ปรับ): `fs-43-flash-campaign-page` AC-219 (c) และ `fs-44-flash-campaign-card` AC-221 เปลี่ยนเป็นผลตามกฎ 57, `flash-sale-fs14`, `group-buy-home-campaigns`, `fs-n4-card-sold-out-regular-price`
   (รายการใน `docs/evidence/r74/FS-N5-tests.txt`)
 
@@ -1465,18 +1486,19 @@ none (storefront เท่านั้น)
 | e2e | ใหม่ `e2e/fs-n5-campaign-quota-full.spec.ts` + ปรับ `fs-43`, `fs-44` | AC-605 |
 
 qa (ก่อน/หลัง — owner ขอ): สินค้าสิทธิ์หมด ≥ 1 ชิ้น, ภาพก่อนจาก develop ณ commit ฐาน (หลัง FS-N4) / หลังจาก branch — commit ≤ 5 รูปใน `docs/evidence/r74/FS-N5/`:
-`before-home-campaign-390.png` (ป้ายระดับแคมเปญ + ชิ้นราคาปกติ), `after-home-campaign-390.png`, `after-home-campaign-1280.png`, `after-campaign-page-390.png`, `after-campaign-page-1280.png`;
+`before-home-campaign-390.png` (ป้ายระดับแคมเปญ + ชิ้นราคาปกติ), `after-home-campaign-390.png` (การ์ดจาง + "สิทธิ์หมดแล้ว" บรรทัดเดียว), `after-home-campaign-1280.png`, `after-campaign-page-390.png`, `after-campaign-page-1280.png`;
 ภาพก่อน 1280 และก่อนของหน้า "ดูทั้งหมด" ส่ง owner ในแชทพร้อมชื่อหน้า/ความกว้าง
 
 ### Tasks (r74 — FS-N5)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N5 | ☐ การ์ดแคมเปญหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee: ลบป้ายระดับแคมเปญ, ชิ้นสิทธิ์หมดราคาแฟลชจาง + "ราคาพิเศษครบจำนวนแล้ว", บริบทแคมเปญไม่มีป้ายกลุ่ม (กฎ 57) | `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `home/components/campaigns/{flash-campaign-card,flash-campaign-products}.tsx`, `store/templates/{flash-campaign,paginated-products}.tsx`, `product-preview/index.tsx`, ใหม่ `src/fs-n5-campaign-quota-full.test.tsx`, unit เดิมตาม AC-604 (5), ใหม่ `e2e/fs-n5-campaign-quota-full.spec.ts`, `e2e/{fs-43-flash-campaign-page,fs-44-flash-campaign-card}.spec.ts` | ~70 + ~300 test | AC-604–605 | **FS-N4** (ไฟล์ `flash-sale/index.tsx`, e2e `fs-43`/`fs-44`) | ✓ ก่อน/หลัง |
+| FS-N5 | ☐ การ์ดแคมเปญหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee: ลบป้ายระดับแคมเปญ, ชิ้นสิทธิ์หมดจางทั้งการ์ด (ยังคลิกได้) + ราคาแฟลช + "สิทธิ์หมดแล้ว", บริบทแคมเปญไม่มีป้ายกลุ่ม (กฎ 57) | `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `home/components/campaigns/{flash-campaign-card,flash-campaign-products}.tsx`, ใหม่ `home/components/campaigns/flash-campaign-item.tsx`, `store/templates/{flash-campaign,paginated-products}.tsx`, `product-preview/index.tsx`, ใหม่ `src/fs-n5-campaign-quota-full.test.tsx`, unit เดิมตาม AC-604 (5) (รวม `src/fs-33-pdp-regular-price.test.ts`), ใหม่ `e2e/fs-n5-campaign-quota-full.spec.ts`, `e2e/{fs-43-flash-campaign-page,fs-44-flash-campaign-card}.spec.ts` | ~95 + ~340 test | AC-604–605 | **FS-N4** (ไฟล์ `flash-sale/index.tsx`, e2e `fs-43`/`fs-44`) | ✓ ก่อน/หลัง |
 
 ลำดับ: FS-N4 → FS-N5 → GB-N12 (GB-N12 ใช้ prop `flashCampaignId` ของ `PaginatedProducts` เพื่อข้ามป้ายกลุ่ม — spec 04 กฎ 65f) · แยกจาก FS-N4 เพราะรวมแล้ว ~650 LOC
 
 ### Open questions (r74 — FS-N5)
-none — คำ "ราคาพิเศษครบจำนวนแล้ว" owner แก้ได้ก่อน merge (แก้ constant + ถ้อยคำในกฎ 57c)
+none — owner ตัดสินคำ "สิทธิ์หมดแล้ว" และการจางทั้งการ์ดที่ยังคลิกได้แล้ว (2026-12-25); planner ตัดสินวิธีจาง (opacity ที่รูป + สี token ที่ข้อความ
+ไม่ใส่ opacity บนข้อความ) เพื่อให้ contrast ≥ 4.5:1 — owner เปลี่ยนเป็นจางด้วย opacity ทั้งใบได้ แต่ข้อความ muted จะต่ำกว่า 4.5:1 (ต้องยอมรับข้อนี้ก่อน)
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน
