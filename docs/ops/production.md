@@ -345,7 +345,7 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
 - `return-reasons-th.ts` (CORE-N23, spec 01 กฎ 203): สร้าง return reason ไทย 5 รายการ (`damaged`, `wrong_item`, `not_as_described`, `changed_mind`, `other`) —
   `value` ที่มีอยู่แล้วข้าม (ไม่แก้ label ที่ร้านแก้เอง); log `info` รายการที่สร้าง · ฟอร์มขอคืนสินค้าบังคับเลือกเหตุผล (CORE-N24) จึงต้องมีรายการนี้ก่อนเปิด storefront ใหม่
 - `promotion-fixed-tax-inclusive.ts` (CORE-N18, spec 01 กฎ 198, ADR-011 ภาคผนวก r73): promotion fixed (items/order/buy-get) ของสกุลที่รวมภาษีที่ยังเป็น
-  `is_tax_inclusive: false` → `true` (ยกเว้นโค้ดกลุ่ม `GB-*` ที่ผูกกลุ่ม); log `info` จำนวนที่แก้ (ไม่ log code)
+  `is_tax_inclusive: false` → `true` (ยกเว้น promotion ที่มี link `group_buy_group` — โค้ด `GB-*` ของกลุ่มที่เปิดแล้ว); log `info` จำนวนที่แก้ (ไม่ log code)
 - `promotion-fixed-shipping-report.ts` (CORE-N25, spec 01 กฎ 205): **อ่านอย่างเดียว ไม่แก้** — ถ้ามีส่วนลดค่าส่งแบบ fixed ของสกุลรวมภาษี (หัก VAT เกิน) จะ log `warn`
   ขึ้นต้นด้วย `Found <n> fixed shipping promotion(s)` พร้อม id → ops เปิดแต่ละ promotion ใน admin แล้ว**ปิดใช้งาน** (status inactive) จากนั้นเปลี่ยนเป็น percentage
   (จำเป็นก่อนเปิดใช้งานกลับ) หรือลบ ตาม `docs/guides/admin-promotions.md`; ไม่มี warn = ไม่มีรายการต้องแก้
