@@ -5039,7 +5039,7 @@ none (storefront เท่านั้น — `DiscountCode` + test)
      (e) ไม่มี notice ซ้ำสองที่ในหน้าเดียว: เมื่อ (b) ใช้ได้ `PendingPromoNotice` ของ (a) ไม่ render
 
 ### Acceptance criteria (r76b — spec 01)
-- ☐ AC-655 (CORE-N35, กฎ 217a–d, j) unit Vitest ใหม่ `src/core-n35-discount-dialog.test.tsx` (render `DiscountCode` ของจริง ไม่ mock `Dialog`/`Button` — บทเรียน PAY-16; render แบบ `src/core-n32-public-promo-list.test.ts` — ไม่เพิ่ม dependency test):
+- ☑ AC-655 (CORE-N35, กฎ 217a–d, j) unit Vitest ใหม่ `src/core-n35-discount-dialog.test.tsx` (render `DiscountCode` ของจริง ไม่ mock `Dialog`/`Button` — บทเรียน PAY-16; render แบบ `src/core-n32-public-promo-list.test.ts` — ไม่เพิ่ม dependency test):
   (1) dialog ปิด → ไม่มี `discount-dialog`, `discount-input`, `public-promo-list`, `public-promo-card` ใน DOM; มี `add-discount-button` `aria-expanded="false"` และ `discount-row` ของโค้ดที่ใช้แล้ว;
   `publicCodes` 2 ใบ → `public-promo-count` = "มี 2 โค้ดให้เลือก" และ `aria-describedby` ของปุ่มชี้ id ของมัน; `publicCodes=[]` → ไม่มี `public-promo-count`;
   (2) คลิก `add-discount-button` → `discount-dialog` (`role="dialog"`, ชื่อที่อ่านได้ "โค้ดส่วนลด") มี `discount-input`, `discount-apply-button`, `public-promo-list` (หัวข้อ "เลือกโค้ดของร้าน") + การ์ด 2 ใบ;
@@ -5047,7 +5047,7 @@ none (storefront เท่านั้น — `DiscountCode` + test)
   (3) ESC → dialog ปิด และ focus อยู่ที่ `add-discount-button`;
   (4) โครง (กฎ 217a1): `add-discount-button` ไม่มี ancestor `form` (`closest("form") === null`) และอยู่ใน `discount-code-section`; ใน document มี `form` ที่มี `discount-input` เพียง 1 ตัว อยู่ภายใน `discount-dialog`
   และไม่มี `form` ใดเป็น ancestor ของ `discount-dialog`; ส่งฟอร์มครั้งเดียว → `applyPromotions` ถูกเรียก 1 ครั้ง (ไม่มี submit ซ้ำผ่าน portal)
-- ☐ AC-656 (CORE-N35, กฎ 217e–g) unit ไฟล์เดียวกัน (mock `applyPromotions` แบบ deferred):
+- ☑ AC-656 (CORE-N35, กฎ 217e–g) unit ไฟล์เดียวกัน (mock `applyPromotions` แบบ deferred):
   (1) การ์ด: กด `public-promo-apply` → ระหว่างค้าง ทุก `public-promo-apply`, `discount-apply-button` และ `remove-discount-button` (นอก dialog) `disabled`, ปุ่มที่กด `aria-busy="true"`; คลิกซ้ำ → `applyPromotions` 1 ครั้ง;
       resolve สำเร็จ (code อยู่ในผล) → dialog ปิด, focus `add-discount-button`; resolve แบบไม่ใส่ code → dialog ยังเปิด และ `public-promo-error` ใต้การ์ดนั้น = `PROMOTION_NOT_APPLICABLE`
   (2) ฟอร์ม: พิมพ์โค้ดแล้วส่ง → สำเร็จ → dialog ปิด; ล้ม (`failed`) → `promotion-error` เป็น `FieldError` ใน `[data-slot=field]` เดียวกับ `discount-input` = `PROMOTION_FAILED`
@@ -5055,13 +5055,13 @@ none (storefront เท่านั้น — `DiscountCode` + test)
   (3) ปิด dialog ขณะการ์ดค้าง แล้ว resolve แบบไม่ใส่ code → dialog ยังปิด และ `promotion-error` ในสรุป = `PROMOTION_NOT_APPLICABLE`
   (4) ลบโค้ดได้ unauthorized → `promotion-error` ในสรุป = `SIGN_IN_AGAIN_MESSAGE` โดยไม่เปิด dialog
   (5) cart promotions มี `GB-X` → ใน dialog มี `public-promo-conflict` และทุก `public-promo-apply` `disabled` (AC-650 ย้ายมาอยู่ใน dialog)
-- ☐ AC-657 (CORE-N35, กฎ 217) e2e ใหม่ `e2e/core-n35-discount-dialog.spec.ts` (`evidenceTarget` `{ feature: "r76", taskId: "CORE-N35" }`; ลูกค้า login + สินค้า seed + `PUBTEN` มีธง, `PUBPROD`
+- ☑ AC-657 (CORE-N35, กฎ 217) e2e ใหม่ `e2e/core-n35-discount-dialog.spec.ts` (`evidenceTarget` `{ feature: "r76", taskId: "CORE-N35" }`; ลูกค้า login + สินค้า seed + `PUBTEN` มีธง, `PUBPROD`
   มีธง + target rule สินค้าอื่น ผ่าน `support/promotion.ts`) ที่ `/th/cart` **และ** `/th/checkout?step=…` (390×844 และ 1280×800):
   (1) ก่อนเปิด: `public-promo-list`/`public-promo-card` = 0 ใน DOM, `public-promo-count` มีอักษรไทย; (2) คลิก `add-discount-button` → `discount-dialog` visible, `public-promo-card[data-code=PUBTEN]` visible,
   กล่องอยู่ใน viewport ทั้งหมด (`boundingBox` ภายใน `innerWidth`/`innerHeight`) และ `scrollWidth ≤ innerWidth`; (3) คลิก `public-promo-apply` ของ `PUBPROD` → `public-promo-error` = `PROMOTION_NOT_APPLICABLE`
   (≠ `PROMOTION_FAILED`) และ dialog ยังเปิด; (4) คลิกของ `PUBTEN` → dialog ปิด, `discount-row` มี `PUBTEN`, `cart-discount` > 0, `document.activeElement` = `add-discount-button`;
   (5) เปิดอีกครั้ง → ปุ่มของ `PUBTEN` "ใช้แล้ว" `disabled`; ESC → ปิด (กรณีไม่มีโค้ดสาธารณะตรวจใน unit AC-655 (2) — e2e ไม่รอ cache 90 วินาที)
-- ☐ AC-658 (CORE-N35, กฎ 217) e2e/unit เดิมปรับแล้วผ่าน — builder ใช้ helper ใหม่ `e2e/support/discount.ts` (`openDiscountDialog(page)`, `applyDiscountCode(page, code)` คืนหลัง dialog ปิดหรือ error แสดง,
+- ☑ AC-658 (CORE-N35, กฎ 217) e2e/unit เดิมปรับแล้วผ่าน — builder ใช้ helper ใหม่ `e2e/support/discount.ts` (`openDiscountDialog(page)`, `applyDiscountCode(page, code)` คืนหลัง dialog ปิดหรือ error แสดง,
   `closeDiscountDialog(page)` = กด `discount-dialog-close`) แทนการคลิก `add-discount-button` ตรง และปิด dialog ก่อนกดส่วนอื่นของหน้า; รายการ (grep `add-discount-button|discount-input|discount-apply-button|public-promo-`
   บน develop `85cff42b` — builder grep ซ้ำบน base ของตัวเองและระบุรายชื่อใน PR): e2e `core-14g-action-stale-jwt`, `core-40-discount-action-race` (ลบค้างก่อน แล้วเปิด dialog ตรวจ `discount-apply-button` disabled),
   `core-4g-checkout-polish`, `core-4j-checkout-discount-address`, `core-n32-public-promo-list` (AC-646 — การ์ดอยู่ใน dialog), `flash-sale-storefront`, `pay-27-promptpay-amount-changed`, `pay-28-cart-edit-paid-guard`,

@@ -3,6 +3,7 @@ import { APIRequestContext, BrowserContext, Page, Route } from "@playwright/test
 import { CART_EDIT_PAID_MESSAGE } from "../src/lib/util/checkout-error"
 import { convertToLocale } from "../src/lib/util/money"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { openDiscountDialog } from "./support/discount"
 import {
   STOREFRONT_COUNTRY as CC,
   Customer,
@@ -106,7 +107,7 @@ const storeOrders = async (request: APIRequestContext, c: Ctx) =>
 /** ใส่โค้ดผ่าน `discount-code` แล้วรอ response ของ server action `applyPromotions` */
 async function applyCode(page: Page, code = promo.code) {
   const done = page.waitForResponse((r) => isServerAction(r.request(), (body) => body.includes(`"${code}"`)))
-  if (await page.getByTestId("discount-input").isHidden()) await page.getByTestId("add-discount-button").click()
+  await openDiscountDialog(page)
   await page.getByTestId("discount-input").fill(code)
   await page.getByTestId("discount-apply-button").click()
   await done

@@ -22,6 +22,7 @@ type Props = {
 
 // FS-43 (spec 03 กฎข้อ 50): หน้า "ดูทั้งหมด" ของแคมเปญ flash — หัวหน้าแบบการ์ดหน้าแรก + รายการสินค้าแบบหน้า collection
 // FS-N5 (กฎข้อ 57d, f): ไม่มีป้ายสิทธิ์หมดระดับแคมเปญ — การ์ดในบริบทแคมเปญ (`flashCampaignId`) แสดงสิทธิ์หมดต่อชิ้น
+// FS-N6 (กฎข้อ 58g): "เหลือ N ชิ้น" อยู่เหนือ grid ใน `PaginatedProducts` (ข้อมูลสดจาก response เดียวกับการ์ด) ไม่อยู่ในหัวหน้า
 export default function FlashCampaignTemplate({ sale, productIds, sortBy, page, countryCode, optionValueIds, now }: Props) {
   if (!sale) {
     return (
@@ -51,9 +52,6 @@ export default function FlashCampaignTemplate({ sale, productIds, sortBy, page, 
               className="text-sm leading-6 font-normal"
             />
           )}
-          {!sale.sold_out && sale.show_remaining && sale.remaining_units != null && (
-            <p className="text-sm leading-6 font-normal">เหลือ {sale.remaining_units} ชิ้น</p>
-          )}
         </div>
         {/* กฎข้อ 50d: ห้ามส่ง productsIds ว่างให้ PaginatedProducts (ตัวกรอง id ว่าง = สินค้าทั้งร้าน) */}
         {productIds.length ? (
@@ -65,6 +63,7 @@ export default function FlashCampaignTemplate({ sale, productIds, sortBy, page, 
               countryCode={countryCode}
               optionValueIds={optionValueIds}
               flashCampaignId={sale.id}
+              flashCampaignSale={sale}
             />
           </Suspense>
         ) : (

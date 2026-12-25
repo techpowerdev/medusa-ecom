@@ -11,6 +11,7 @@ import {
   variantOf,
 } from "./support/medusa"
 import { SIGN_IN_AGAIN_MESSAGE } from "../src/lib/util/error-message"
+import { closeDiscountDialog, openDiscountDialog } from "./support/discount"
 import { createPromotion } from "./support/promotion"
 import { chooseOption } from "./support/select"
 
@@ -107,9 +108,8 @@ test("AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ย�
     const row = page.getByTestId("product-row")
     await expect(row).toHaveCount(1)
     await expect(page.getByTestId("discount-row")).toHaveCount(1)
-    // เปิดช่องใส่โค้ดก่อนลบ JWT เพราะขั้น (3) ต้องใช้ `discount-input` (promotion-error แสดงได้โดยไม่ต้องเปิดช่องแล้ว — กฎข้อ 85)
-    await page.getByTestId("add-discount-button").click()
-    await expect(page.getByTestId("discount-input")).toBeVisible()
+    // CORE-N35 (spec 01 กฎข้อ 217): ช่องใส่โค้ดอยู่ใน dialog แบบ modal (ส่วนอื่นของหน้ากดไม่ได้ขณะเปิด) — เปิดในขั้น (3)
+    // แล้วปิดก่อนขั้น (4); การเปิด dialog ไม่ยิง request (ข้อมูลจาก prop) จึงเปิดหลังลบ JWT ได้
 
     // รอ link prefetch (GET `?_rsc=` + `next-router-prefetch`) จบก่อน — ถ้าลบ JWT ระหว่าง prefetch ยังวิ่ง
     // middleware จะล้าง `_medusa_cart_id` ใน GET นั้นตาม AC-43 (ถูกตาม spec) ทำให้ test flaky (qa D-1)
@@ -146,14 +146,16 @@ test("AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ย�
     })
 
     await step("(3) ใส่โค้ด → promotion-error", async () => {
-      await page.getByTestId("discount-input").fill(promo.code)
+      const dialog = await openDiscountDialog(page)
+      await dialog.getByTestId("discount-input").fill(promo.code)
       await expectSignInAgain(
         page,
         cartId,
-        () => page.getByTestId("discount-apply-button").click(),
-        page.getByTestId("promotion-error")
+        () => dialog.getByTestId("discount-apply-button").click(),
+        dialog.getByTestId("promotion-error")
       )
       await evidence("02-promotion-sign-in-again")
+      await closeDiscountDialog(page)
     })
 
     await step("(4) ลบสินค้า → cart-item-remove-error", async () => {

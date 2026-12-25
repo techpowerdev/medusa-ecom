@@ -4,6 +4,7 @@ import { SAVE_FAILED_MESSAGE } from "../src/lib/util/action-fallback"
 import { INSUFFICIENT_INVENTORY_MESSAGE } from "../src/lib/util/insufficient-inventory"
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { openDiscountDialog } from "./support/discount"
 import { createFlashProduct } from "./support/flash-sale"
 import {
   STOREFRONT_COUNTRY as CC,
@@ -121,7 +122,7 @@ test("AC-70 (3) checkout: address-error-message (error จาก API) เป็�
 
   // SFUI-26g (spec 09 กฎ 102d, AC-269 — session หลัก 2026-12-02): error ของการใส่โค้ดเป็น FieldError ของ discount-input แทน Alert
   await step("โค้ดส่วนลดที่ไม่มี → promotion-error เป็น FieldError ของ discount-input และช่องอ้าง id ของมัน (กฎ 102d)", async () => {
-    await page.getByTestId("add-discount-button").click()
+    await openDiscountDialog(page)
     const input = page.getByTestId("discount-input")
     await input.fill(`NOPE-SFUI21D-${Date.now()}`)
     await page.getByTestId("discount-apply-button").click()

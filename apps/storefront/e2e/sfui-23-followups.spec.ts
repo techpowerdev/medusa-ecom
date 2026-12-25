@@ -246,7 +246,7 @@ test("AC-74: ข้อความของปุ่ม ghost/link ในตา�
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
-    await step(`${viewport.width}: checkout review — แก้ไข ×3 ชิดขวาแถวหัวข้อ, เพิ่มโค้ดส่วนลด ชิดซ้าย <form>`, async () => {
+    await step(`${viewport.width}: checkout review — แก้ไข ×3 ชิดขวาแถวหัวข้อ, เพิ่มโค้ดส่วนลด ชิดซ้าย discount-code-section`, async () => {
       await page.setViewportSize(viewport)
       await page.goto(`/${CC}/checkout?step=review`)
       await expect(page.getByTestId("submit-order-button")).toBeVisible({ timeout: 30_000 })
@@ -258,7 +258,8 @@ test("AC-74: ข้อความของปุ่ม ghost/link ในตา�
       const discount = page.locator('[data-testid="add-discount-button"]:visible')
       await expect(discount).toHaveCount(1)
       await expectDefaultButton(discount, "add-discount-button")
-      const formLeft = await discount.evaluate((el) => el.closest("form")!.getBoundingClientRect().left)
+      // CORE-N35 (spec 01 กฎข้อ 217a2): จุดอ้างอิง = discount-code-section (div ที่แทน form เดิม — form ย้ายเข้า dialog)
+      const formLeft = await discount.evaluate((el) => el.closest('[data-testid="discount-code-section"]')!.getBoundingClientRect().left)
       near((await textRect(discount)).left, formLeft, "add-discount-button ขอบซ้ายข้อความ")
     })
   }

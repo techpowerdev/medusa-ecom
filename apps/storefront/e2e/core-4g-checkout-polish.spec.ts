@@ -1,6 +1,7 @@
 import { APIRequestContext } from "@playwright/test"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { openDiscountDialog } from "./support/discount"
 import {
   STOREFRONT_COUNTRY as CC,
   Headers,
@@ -133,7 +134,7 @@ test("AC-99: โค้ดหมดอายุแสดง promotion-error ไ�
     // SFUI-20b (spec 09 กฎ 70): ไม่มีช่องประเทศแล้ว — ขั้นวัดความสูง CountrySelect (spec 01 กฎข้อ 63(d)) ถูกแทน
 
     await step("ใส่โค้ดของ campaign ที่หมดอายุ → promotion-error ไทย และ cart ไม่มีโค้ดนั้น", async () => {
-      await page.getByTestId("add-discount-button").click()
+      await openDiscountDialog(page)
       await page.getByTestId("discount-input").fill(promo.code)
       await page.getByTestId("discount-apply-button").click()
       const error = page.getByTestId("promotion-error")

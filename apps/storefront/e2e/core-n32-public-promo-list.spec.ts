@@ -3,6 +3,7 @@ import type { APIRequestContext, Page } from "@playwright/test"
 import { PROMOTION_FAILED, PROMOTION_NOT_APPLICABLE } from "../src/lib/forms/discount"
 import { publicCodeTerms } from "../src/lib/util/public-promotion"
 import { deleteAllThenExpectOk } from "./support/cleanup"
+import { openDiscountDialog } from "./support/discount"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import {
   STOREFRONT_COUNTRY as CC,
@@ -59,10 +60,11 @@ async function createCode(
 
 const card = (page: Page, code: string) => page.locator(`[data-testid="public-promo-card"][data-code="${code}"]`)
 
-/** reload จนการ์ดของ code ขึ้น (cache ของรายการหมดอายุ) */
+/** reload จนการ์ดของ code ขึ้น (cache ของรายการหมดอายุ) — CORE-N35 (กฎข้อ 217): การ์ดอยู่ใน dialog จึงเปิดก่อนตรวจ */
 async function waitForCard(page: Page, path: string, code: string) {
   await expect(async () => {
     await page.goto(path)
+    await openDiscountDialog(page)
     await expect(card(page, code)).toBeVisible({ timeout: 2_000 })
   }).toPass({ timeout: CACHE_WAIT_MS, intervals: [5_000] })
 }
@@ -125,6 +127,7 @@ test("AC-646: การ์ดโค้ดสาธารณะใน /cart (390,
     await step("1280: การ์ดชุดเดียวกัน", async () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await page.goto(`/${CC}/cart`)
+      await openDiscountDialog(page)
       await expect(card(page, PUBTEN)).toBeVisible()
       await expect(card(page, PUBPROD)).toBeVisible()
       await expect(card(page, HIDDEN)).toHaveCount(0)
@@ -137,6 +140,9 @@ test("AC-646: การ์ดโค้ดสาธารณะใน /cart (390,
       await expect
         .poll(async () => Number(await page.getByTestId("cart-discount").getAttribute("data-value")))
         .toBeGreaterThan(0)
+      // CORE-N35 (กฎข้อ 217f): ใส่สำเร็จแล้ว dialog ปิด — เปิดอีกครั้งเพื่อตรวจปุ่ม "ใช้แล้ว"
+      await expect(page.getByTestId("discount-dialog")).toHaveCount(0)
+      await openDiscountDialog(page)
       const apply = card(page, PUBTEN).getByTestId("public-promo-apply")
       await expect(apply).toBeDisabled()
       await expect(apply).toHaveText("ใช้แล้ว")
@@ -159,6 +165,7 @@ test("AC-646: การ์ดโค้ดสาธารณะใน /cart (390,
       await step(`checkout @${viewport.width}: มี public-promo-list และ PUBTEN เป็น ใช้แล้ว`, async () => {
         await page.setViewportSize(viewport)
         await page.goto(`/${CC}/checkout?step=address`)
+        await openDiscountDialog(page)
         await expect(page.getByTestId("public-promo-list")).toBeVisible()
         await expect(card(page, PUBTEN).getByTestId("public-promo-apply")).toHaveText("ใช้แล้ว")
         await expect(card(page, PUBPROD).getByTestId("public-promo-apply")).toBeEnabled()

@@ -25,7 +25,7 @@ export function CampaignsSection({ children }: { children: ReactNode }) {
 
 // GB-N14 (spec 04 กฎข้อ 67b): การ์ดกลุ่ม render เฉพาะเมื่อยืนยันว่าไม่มีราคาแฟลชให้ซื้อ (สิทธิ์หมดนับว่าไม่มี) — ยังไม่ ready/ล้ม → ไม่ render
 // GB-N24 (กฎ 78d แก้กฎ 67b): ไม่มีสินค้า (ไม่ขายใน region หรือ listProducts ล้ม) → ไม่ render — นับรวมในกฎ 67e (ไม่มีหัวข้อเปล่า)
-const shown = (state: CardFlashState, item: GroupCardItem) =>
+const shown = (state: Pick<CardFlashState, "ready" | "prices">, item: GroupCardItem) =>
   item.productId !== null && flashPriceAbsent(state, item.productId)
 
 function FlashGate({ item }: { item: GroupCardItem & { productId: string } }) {

@@ -30,7 +30,8 @@ const cart = {
 let container: HTMLDivElement
 let root: Root
 
-const byTestId = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+// CORE-N35 (spec 01 กฎข้อ 217): ช่องใส่โค้ดอยู่ใน Dialog ที่ render ผ่าน portal (document.body) — หาใน document
+const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 
 const click = async (id: string) => {
   await act(async () => {

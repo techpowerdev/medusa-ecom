@@ -3,6 +3,7 @@ import { listActiveGroupBuyCampaigns } from "@lib/data/group-buy"
 import { listProductsWithSort } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { groupCampaignsByProduct } from "@lib/util/card-group-price"
+import { type FlashSale, flashRemainingText } from "@lib/util/flash-sale"
 import { OptionValueIds } from "@lib/util/product-option-filters"
 import ProductPreview from "@modules/products/components/product-preview"
 import { Pagination } from "@modules/store/components/pagination"
@@ -27,6 +28,7 @@ export default async function PaginatedProducts({
   countryCode,
   optionValueIds,
   flashCampaignId,
+  flashCampaignSale,
 }: {
   sortBy?: SortOptions
   page: number
@@ -37,6 +39,8 @@ export default async function PaginatedProducts({
   optionValueIds?: OptionValueIds
   /** FS-N5 (spec 03 กฎข้อ 57f): หน้า "ดูทั้งหมด" ของแคมเปญแฟลช — การ์ดแสดงราคาของแคมเปญนี้ (สิทธิ์หมด → จาง + "สิทธิ์หมดแล้ว") */
   flashCampaignId?: string
+  /** FS-N6 (กฎข้อ 58g): แคมเปญจากหัวหน้า (cache) — ค่าสำรองของ "เหลือ N ชิ้น" เมื่อ response ไม่มีแคมเปญนี้ */
+  flashCampaignSale?: FlashSale
 }) {
   const queryParams: PaginatedProductsParams = {
     limit: 12,
@@ -83,9 +87,17 @@ export default async function PaginatedProducts({
     flashCampaignId ? null : listActiveGroupBuyCampaigns(),
   ])
   const groupsByProduct = groupCampaignsByProduct(groupCampaigns ?? [])
+  // FS-N6 (กฎข้อ 58g): "เหลือ N ชิ้น" ของหน้า "ดูทั้งหมด" จาก response เดียวกับการ์ด — ไม่มีแคมเปญนี้ใน response → ค่าจากหัวหน้า
+  const campaignSale = flashCampaignId ? (flash.sales[flashCampaignId] ?? flashCampaignSale) : undefined
+  const remainingText = campaignSale ? flashRemainingText(campaignSale) : null
 
   return (
     <>
+      {remainingText && (
+        <p className="mb-4 text-sm leading-6 font-normal" data-testid="flash-campaign-page-remaining">
+          {remainingText}
+        </p>
+      )}
       <ul
         className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
         data-testid="products-list"

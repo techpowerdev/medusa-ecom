@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test"
 
 import { deleteAllThenExpectOk } from "./support/cleanup"
+import { openDiscountDialog } from "./support/discount"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
 import {
@@ -71,10 +72,11 @@ async function clickAndWaitApply(page: Page, target: Locator) {
 const animationsDone = (page: Page) =>
   page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
 
-/** reload จนการ์ดของ code ขึ้น (cache ของรายการหมดอายุ) */
+/** reload จนการ์ดของ code ขึ้น (cache ของรายการหมดอายุ) — CORE-N35 (spec 01 กฎข้อ 217): การ์ดอยู่ใน discount-dialog */
 async function waitForCard(page: Page, path: string, code: string) {
   await expect(async () => {
     await page.goto(path)
+    await openDiscountDialog(page)
     await expect(card(page, code)).toBeVisible({ timeout: 2_000 })
   }).toPass({ timeout: CACHE_WAIT_MS, intervals: [5_000] })
 }
@@ -148,6 +150,8 @@ test("AC-649: แฟลช → AlertDialog ยืนยันก่อนใช�
       await clickAndWaitApply(page, page.getByTestId("public-promo-confirm-apply"))
       await expect(page.getByTestId("public-promo-confirm")).toHaveCount(0)
       await expect(page.getByTestId("discount-row").filter({ hasText: PUBTEN })).toHaveCount(1)
+      // CORE-N35 (กฎข้อ 217f): ใส่สำเร็จ → discount-dialog ปิด
+      await expect(page.getByTestId("discount-dialog")).toHaveCount(0)
       await expect(page.getByTestId("flash-not-combinable")).toBeVisible()
       await expect(subtotal(page)).toHaveAttribute("data-value", `${PRICE}`)
       await evidence("05-cart-flash-code-applied-1280")
@@ -161,8 +165,8 @@ test("AC-649: แฟลช → AlertDialog ยืนยันก่อนใช�
       await expect(page.getByTestId("discount-row")).toHaveCount(0)
       await expect(subtotal(page)).toHaveAttribute("data-value", `${FLASH_PRICE}`)
       await page.reload()
+      await openDiscountDialog(page)
       await expect(card(page, PUBTEN).getByTestId("public-promo-apply")).toBeEnabled()
-      await page.getByTestId("add-discount-button").click()
       await page.getByTestId("discount-input").fill(PUBTEN)
       await clickAndWaitApply(page, page.getByTestId("discount-apply-button"))
       await expect(page.getByTestId("discount-row").filter({ hasText: PUBTEN })).toHaveCount(1)
