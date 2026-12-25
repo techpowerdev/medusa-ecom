@@ -59,6 +59,7 @@ const product = (id: string) => ({
 })
 const campaign = (product_id: string, over: Partial<ActiveGroupBuyCampaign> = {}): ActiveGroupBuyCampaign => ({
   id: `gbc_${product_id}`,
+  sold_out: false, // GB-N22 (กฎ 75): field บังคับ
   name: "กลุ่ม",
   starts_at: null,
   ends_at: iso(Date.now() + HOUR),

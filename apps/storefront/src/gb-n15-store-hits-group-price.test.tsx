@@ -69,6 +69,7 @@ const variantsOf = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, [`
 
 const groupCampaign = (productId: string): ActiveGroupBuyCampaign => ({
   id: `gbc_${productId}`,
+  sold_out: false, // GB-N22 (กฎ 75): field บังคับ
   name: "กลุ่ม",
   starts_at: null,
   ends_at: new Date(Date.now() + HOUR).toISOString(),
