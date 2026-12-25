@@ -1,0 +1,72 @@
+# CORE-N31 — ผลทดสอบ (spec 01 กฎ 212, AC-644, Q-R76-5) — Medusa 2.23.1
+
+## unit: TEST_TYPE=unit jest src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts src/api/admin/storefront-url/__tests__/route.unit.spec.ts
+PASS src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts
+  isStorefrontPublic (กฎ 212a)
+    ✓ true เฉพาะ boolean true (1 ms)
+  storefrontPublicHint (กฎ 212c)
+    ✓ promotion ปกติที่ active → null (สวิตช์เปิดได้ ไม่มี hint)
+    ✓ automatic → สวิตช์ disabled (1 ms)
+    ✓ buyget → สวิตช์ disabled
+    ✓ group_buy → สวิตช์ disabled
+    ✓ group_buy → สวิตช์ disabled (1 ms)
+    ✓ fixed_shipping → สวิตช์ disabled
+    ✓ code_format → สวิตช์ disabled
+    ✓ code_format → สวิตช์ disabled
+    ✓ เหตุผลแรกตามลำดับของกฎ 209 (automatic มาก่อน code ผิดรูปแบบ)
+    ✓ status ≠ active → hint แสดงเมื่อเปิดใช้งาน (สวิตช์ยังเปิดได้) (1 ms)
+    ✓ campaign หมดเวลา (ends_at ≤ now) → hint หมดเวลา (สวิตช์ยังเปิดได้)
+    ✓ ข้อห้ามมาก่อนสถานะ
+  storefrontPromoLink (กฎ 212d)
+    ✓ PROMO_LINK_CODE ของ admin ตรงกับของ backend (กฎ 209h)
+    ✓ มี storefront_url → URL เต็ม /th/promo/<code>
+    ✓ ไม่มี storefront_url (dev ไม่ตั้ง) → path
+    ✓ code ไม่ผ่าน PROMO_LINK_CODE หรือไม่มี code → null (ไม่ขึ้นกับสวิตช์)
+    ✓ code ใส่ด้วย encodeURIComponent
+  ข้อความของ widget (กฎ 212a, ADR-031)
+    ✓ storefrontPublic.title มีทั้ง en/th และ th มีอักษรไทย (1 ms)
+    ✓ storefrontPublic.switchLabel มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.linkLabel มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.copyLink มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.saved มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.saveFailed มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.automatic มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.buyget มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.group_buy มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.fixed_shipping มีทั้ง en/th และ th มีอักษรไทย (1 ms)
+    ✓ storefrontPublic.hint.code_format มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.inactive มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.expired มีทั้ง en/th และ th มีอักษรไทย
+    ✓ en ของหัวข้อ = Storefront code list และ th = แสดงในรายการโค้ดของร้าน
+    ✓ hint แปลตอนเรียก (1 ms)
+  widget (กฎ 212)
+    ✓ id literal + zone promotion.details.side
+    ✓ Switch/Copy/toast ของ @medusajs/ui + testid ตามกฎ
+    ✓ update ผ่าน JS SDK แล้ว invalidate promotionsQueryKeys detail + lists (1 ms)
+    ✓ กันกดซ้ำ: useSingleFlight + disabled ระหว่างส่ง
+    ✓ storefront-url ด้วย useQuery key คงที่ staleTime Infinity
+PASS src/api/admin/storefront-url/__tests__/route.unit.spec.ts
+  storefrontUrlOf (กฎ 212d)
+    ✓ URL http(s) → ตัด / ท้าย
+    ✓ ไม่ใช่ URL http(s) หรือไม่ได้ตั้ง → null
+Test Suites: 2 passed, 2 total
+Tests:       40 passed, 40 total
+
+## integration: TEST_TYPE=integration:http jest integration-tests/http/core-n31-storefront-url.spec.ts
+PASS integration-tests/http/core-n31-storefront-url.spec.ts (7.299 s)
+    GET /admin/storefront-url (AC-644)
+      ✓ ไม่มี token admin → 401 (305 ms)
+      ✓ มี token → storefront_url = ค่า env ตัด / ท้าย (อ่านตอน runtime) (399 ms)
+      ✓ env ไม่ใช่ URL http(s) หรือไม่ได้ตั้ง → null (195 ms)
+Test Suites: 1 passed, 1 total
+Tests:       3 passed, 3 total
+
+## e2e admin (lng=en, backend build production): playwright test --project=chromium e2e/core-n26-promotion-tax-note.spec.ts e2e/core-n31-promotion-storefront-public.spec.ts
+  ✓  1 [chromium] › e2e/core-n26-promotion-tax-note.spec.ts:68:5 › AC-583 + AC-589: หน้า list และ detail ของ promotion แสดงข้อความยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT (2.6s)
+  ✓  2 [chromium] › e2e/core-n31-promotion-storefront-public.spec.ts:80:5 › AC-644: สวิตช์แสดงในรายการโค้ดของร้าน + ลิงก์แชร์ + กันกดซ้ำ + hint + toast error ของ guard (5.2s)
+  2 passed (8.2s)
+
+## ชุดรวมในเครื่อง
+- pnpm --filter backend test:unit: Test Suites 171 passed, Tests 3391 passed
+- pnpm --filter storefront test:e2e:unit: 431 passed
+- pnpm lint && pnpm typecheck: ผ่าน (0 error)

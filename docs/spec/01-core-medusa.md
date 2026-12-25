@@ -4865,7 +4865,7 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
   (4) `GBT-*` ของแคมเปญ → 400 `group_buy`; (5) `GB-*` ของกลุ่ม → ข้อความ locked เดิม (กฎ 48 spec 04 — guard เดิมมาก่อน); (6) automatic → 400 `automatic`; (7) `{ storefront_public: false }` ของทุกเคสข้างบน → 200;
   (8) `POST /admin/promotions` สร้างพร้อมธง + rule `customer.groups.id` ใน body → 400 และไม่มี promotion ถูกสร้าง; (9) promotion ที่เปิดธงแล้ว แก้ `code` เป็นค่าที่ตรง affiliate → 400;
   (10) unit: `STOREFRONT_PUBLIC_MESSAGES` มีข้อความทุกเหตุผลของกฎ 209 และทุกข้อความมีอักษรไทยและละติน
-- ☐ AC-644 (CORE-N31, กฎ 212) admin e2e `e2e/core-n31-promotion-storefront-public.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040): หน้า detail ของ promotion percentage ปกติ (สร้างผ่าน API ใน test) →
+- ☑ AC-644 (CORE-N31, กฎ 212) admin e2e `e2e/core-n31-promotion-storefront-public.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040): หน้า detail ของ promotion percentage ปกติ (สร้างผ่าน API ใน test) →
   `promotion-storefront-public-switch` ไม่ checked และ `promotion-storefront-link` visible แล้ว (ไม่ขึ้นกับสวิตช์) ข้อความ = `<STOREFRONT_URL ของ CI ตัด / ท้าย>/th/promo/<code>` ตรงตัว (CI ตั้ง `http://localhost:8000` — `ci.yml:186,299`)
   → คลิก → `expect.poll` `GET /admin/promotions/:id` ได้ `metadata.storefront_public === true`; promotion code `SAVE 10` → ไม่มี `promotion-storefront-link`;
   integration ของ route `GET /admin/storefront-url` (ไฟล์ `integration-tests/http/core-n31-storefront-url.spec.ts`): ไม่มี token admin → 401; มี → `{ storefront_url: <ค่า env ตัด / ท้าย> }`; env ไม่ใช่ http(s) → `null`;
@@ -4879,11 +4879,11 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
   คลิก `public-promo-apply` ของ `PUBTEN` → `discount-row` มี `PUBTEN` และ `cart-discount` > 0 และปุ่มของ `PUBTEN` disabled ข้อความ "ใช้แล้ว"; คลิกของ `PUBPROD` → `public-promo-error` ใต้การ์ดนั้น = `PROMOTION_NOT_APPLICABLE` (≠ `PROMOTION_FAILED`);
   ที่ `/th/checkout?step=…` มี `public-promo-list` เช่นกัน; 390: `document.documentElement.scrollWidth ≤ innerWidth`; e2e เดิมที่อ้าง `discount-input`/`discount-row`/`add-discount-button` ผ่าน (grep — builder ระบุรายชื่อใน PR)
 - ☑ AC-647 (CORE-N32, กฎ 214a) unit: `listPublicPromotionCodes` ใช้ `force-cache` + `revalidate: CATALOG_REVALIDATE_SECONDS` (guard `catalog-revalidate.test.ts` เดิมผ่าน) และ fetch ล้ม → `[]`; render `DiscountCode` ด้วย `publicCodes=[]` → ไม่มี `public-promo-list`
-- ☐ AC-648 (CORE-N33, กฎ 215a) unit `src/core-n33-promo-conflict.test.ts`: `GB-ABC` ใน promotions → `"group_buy"` (แม้มี flash); `flashUnits { l1: 1 }` → `"flash"`; `{ l1: 0 }`/ว่าง → `null`
-- ☐ AC-649 (CORE-N33, กฎ 215c) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` (fixture แฟลชของ spec 03 — สินค้าในแคมเปญแฟลช active + `PUBTEN` มีธง): ตะกร้ามีสินค้าแฟลช → คลิก `public-promo-apply` → `public-promo-confirm` visible;
+- ☑ AC-648 (CORE-N33, กฎ 215a) unit `src/core-n33-promo-conflict.test.ts`: `GB-ABC` ใน promotions → `"group_buy"` (แม้มี flash); `flashUnits { l1: 1 }` → `"flash"`; `{ l1: 0 }`/ว่าง → `null`
+- ☑ AC-649 (CORE-N33, กฎ 215c) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` (fixture แฟลชของ spec 03 — สินค้าในแคมเปญแฟลช active + `PUBTEN` มีธง): ตะกร้ามีสินค้าแฟลช → คลิก `public-promo-apply` → `public-promo-confirm` visible;
   `public-promo-confirm-cancel` → dialog ปิด, ไม่มี request `POST /store/carts/*` (route spy) และราคาแถวยังเป็นราคาแฟลช; คลิกอีกครั้ง → `public-promo-confirm-apply` → `discount-row` มี `PUBTEN` และ `flash-not-combinable` visible;
   ฟอร์ม `discount-input` + `discount-apply-button` ใส่โค้ดโดยไม่มี dialog (กฎ 215d)
-- ☐ AC-650 (CORE-N33, กฎ 215b) unit render `DiscountCode` (component จริง ไม่ mock `AlertDialog`/`Button` — บทเรียน PAY-16) cart promotions มี `GB-X` → ทุก `public-promo-apply` มี `disabled` และ `public-promo-conflict` มีข้อความกฎ 215b
+- ☑ AC-650 (CORE-N33, กฎ 215b) unit render `DiscountCode` (component จริง ไม่ mock `AlertDialog`/`Button` — บทเรียน PAY-16) cart promotions มี `GB-X` → ทุก `public-promo-apply` มี `disabled` และ `public-promo-conflict` มีข้อความกฎ 215b
 - ☐ AC-651 (CORE-N34, กฎ 216a) e2e `e2e/core-n34-promo-link.spec.ts` (request ตรงไม่ตาม redirect — `maxRedirects: 0`; เทียบ `new URL(Location).pathname + search` เท่านั้น เพราะ `Location` เป็น URL เต็มตาม origin):
   `GET /th/promo/PUBTEN?to=/products/<handle>` → 302, pathname = `/th/products/<handle>`, search ว่าง, `Location` ทั้งสายไม่มี `PUBTEN`;
   `Set-Cookie` `_pending_promo=PUBTEN` มี `HttpOnly`, `SameSite=Lax`, `Max-Age=86400`; ไม่มี `to` → pathname `/th`; `to=https://evil.example`, `to=//evil.example`, `to=/\evil` → pathname `/th` และ host = host ของ request;
