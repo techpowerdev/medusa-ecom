@@ -1,0 +1,76 @@
+# GB-N14 — ผล test (spec 04 กฎ 67, AC-598–599) บน develop 025b5d74
+
+## Red: unit ใหม่บนโค้ด develop (ก่อนแก้) — 8/8 ล้มด้วยเหตุที่ถูก (การ์ด G2 แสดง / section เปล่า render)
+$ pnpm --filter storefront exec vitest run src/gb-n14-group-card-flash.test.tsx
+     × (1)(5) มีการ์ดแฟลช: ก่อน ready ไม่มีการ์ดกลุ่ม; complete → G1 และ G3 (สิทธิ์หมด) แสดง G2 (มีราคาแฟลช) ไม่แสดง; action ครั้งเดียว
+     × (2) complete: false → ไม่มีการ์ดกลุ่มเลย (รวม G3)
+     × (2) action reject → ไม่มีการ์ดกลุ่ม และไม่มี unhandled rejection
+     × (3) ไม่มีแฟลช + G2 อย่างเดียว → ไม่มี home-campaigns ทั้งก่อนและหลัง resolve
+     × (3) ไม่มีแฟลช + G1 อย่างเดียว → ก่อน resolve ไม่มี home-campaigns หลัง resolve มีพร้อมการ์ด
+     × (3) ไม่มีแฟลช + G3 อย่างเดียว → ก่อน resolve ไม่มี home-campaigns หลัง resolve มีพร้อมการ์ด
+     × (3) ไม่มีแฟลช + ข้อมูลไม่ ready → ไม่มี home-campaigns
+     × (4) แคมเปญที่ product = null → การ์ด render ทันทีโดยไม่รอแฟลช
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  8 failed (8)
+
+## Green: unit ใหม่ + unit เดิมที่เกี่ยวข้อง (AC-598 ข้อ 6: gb-7c ผ่านโดยไม่แก้)
+$ pnpm --filter storefront exec vitest run src/gb-n14-group-card-flash.test.tsx src/gb-7c-home-campaigns.test.ts src/fs-44-flash-campaign-card.test.ts src/fs-n3-card-flash-ready.test.tsx
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > ราคา flash ของแคมเปญนี้ → คืนราคา
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > แคมเปญอื่น → null (ราคาปกติ)
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > sold out / ไม่มีข้อมูล / ไม่มีราคา flash → null
+ ✓ src/fs-44-flash-campaign-card.test.ts > showFlashViewAll (AC-222 b) > count > 4 เท่านั้นที่มีลิงก์ดูทั้งหมด
+ ✓ src/fs-44-flash-campaign-card.test.ts > orderByIds (AC-222 c) > เรียงตาม ids และตัดสินค้าที่ไม่มีในรายการ
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 52) > 5 ชิ้น → แถวสินค้า 4 ชิ้นตามลำดับ + ลิงก์ดูทั้งหมด + การ์ดเต็มแถว
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 52) > ≤ 4 ชิ้น → ไม่มีลิงก์ดูทั้งหมด
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 52) > 0 ชิ้น → การ์ดเดิม ไม่มีแถวสินค้า/ลิงก์ และไม่กินเต็มแถว
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 52) > sold out → ป้าย flash-campaign-sold-out ข้อความเดียวกับการ์ดสินค้า สี muted (ไม่ใช่ destructive) ไม่มีป้ายต่อชิ้น
+ ✓ src/gb-7c-home-campaigns.test.ts > HomeCampaigns (AC-48) > ไม่มีแคมเปญทั้งสองแบบ → ไม่ render อะไรเลย
+ ✓ src/gb-7c-home-campaigns.test.ts > HomeCampaigns (AC-48) > มีแคมเปญ group buy → มี home-campaigns และการ์ด
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > 30 variant (2 ชุด) สำเร็จทั้งสอง → complete: true และมีทุก variant
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > ชุดที่ 2 reject → complete: false และ data มี variant ของชุดแรก
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > [] → ไม่เรียก fetch, { data: null, complete: true }
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > getActiveFlashSales คืนผลเท่าเดิม: ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → null
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ทุกชุดสำเร็จ → ready: true + ราคาต่อสินค้า
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ล้มบางชุด → ready: false (ราคาของชุดที่สำเร็จยังอยู่)
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > ก่อน resolve → false; resolve complete: true → true
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > resolve complete: false → false (ราคาของชุดที่สำเร็จยังแสดง)
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > reject TypeError("Failed to fetch") → false และไม่มี unhandled rejection
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > variantIdsByProduct = {} → true โดยไม่เรียก action
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > เปลี่ยน key → ไม่คืน ready/prices ของ key ก่อนหน้า
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (4) flashPriceAbsent (กฎ 55b) > ไม่ ready → false; ready + มีราคา → false; ready + sold_out → true; ready + ไม่มี key → true; ไม่ ready + sold_out → false
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (4) flashPriceAbsent (กฎ 55b) > ไม่มี export ชื่อเดิม flashConfirmedAbsent (ไม่คง alias)
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (1)(5) มีการ์ดแฟลช: ก่อน ready ไม่มีการ์ดกลุ่ม; complete → G1 และ G3 (สิทธิ์หมด) แสดง G2 (มีราคาแฟลช) ไม่แสดง; action ครั้งเดียว
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (2) complete: false → ไม่มีการ์ดกลุ่มเลย (รวม G3)
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (2) action reject → ไม่มีการ์ดกลุ่ม และไม่มี unhandled rejection
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (3) ไม่มีแฟลช + G2 อย่างเดียว → ไม่มี home-campaigns ทั้งก่อนและหลัง resolve
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (3) ไม่มีแฟลช + G1 อย่างเดียว → ก่อน resolve ไม่มี home-campaigns หลัง resolve มีพร้อมการ์ด
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (3) ไม่มีแฟลช + G3 อย่างเดียว → ก่อน resolve ไม่มี home-campaigns หลัง resolve มีพร้อมการ์ด
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (3) ไม่มีแฟลช + ข้อมูลไม่ ready → ไม่มี home-campaigns
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (4) แคมเปญที่ product = null → การ์ด render ทันทีโดยไม่รอแฟลช
+ Test Files  4 passed (4)
+      Tests  32 passed (32)
+
+## unit storefront ทั้งชุด
+$ pnpm --filter storefront test:unit
+ Test Files  247 passed (247)
+      Tests  3471 passed (3471)
+
+## e2e (local stack: backend :9105 medusa develop, storefront :8105 next build+start, chromium)
+$ playwright test --project=chromium e2e/gb-n14-group-card-flash.spec.ts
+  ✓ AC-599 (390px): Q มีราคาแฟลช → ไม่มีการ์ด G2; G1 แสดงราคากลุ่ม; R ยังมีสิทธิ์แฟลช → ไม่มีการ์ด G3
+  ✓ AC-599 (1280px): Q มีราคาแฟลช → ไม่มีการ์ด G2; G1 แสดงราคากลุ่ม; R ยังมีสิทธิ์แฟลช → ไม่มีการ์ด G3
+  ✓ AC-599: ลิงก์กลุ่มของ pool G2 ยังเปิดหน้ากลุ่มได้
+  ✓ AC-599: ขาย R ครบ total_cap → การ์ด G3 แสดง; จบแฟลช F → การ์ด G2 กลับมา
+  4 passed (1.1m)
+
+## e2e เดิมที่อ้างหน้าแรก/การ์ดกลุ่ม (grep group-campaign-card, home-campaigns, flash-campaign-card, group-campaign-)
+$ playwright test --project=chromium e2e/group-buy-home-campaigns.spec.ts e2e/core-30-login-return.spec.ts e2e/sfui-21e-action-errors.spec.ts e2e/fs-44-flash-campaign-card.spec.ts e2e/group-buy-not-started.spec.ts
+  20 passed (1.9m)
+
+## Playwright project unit (sfui-21-consistency, sfui-n5-networkidle, evidence rules ฯลฯ)
+$ playwright test --project=unit
+  429 passed (4.1s)
+
+## lint / typecheck
+$ pnpm lint && pnpm typecheck
+  lint: 0 errors (warning เดิมของ repo; ไฟล์ที่ task นี้แตะไม่มี warning) · typecheck: Done (backend + storefront)

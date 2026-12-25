@@ -7,6 +7,12 @@ import { HttpTypes } from "@medusajs/types"
 import { CardFlashPricesProvider } from "@modules/products/components/flash-sale"
 import FlashCampaignCard from "./flash-campaign-card"
 import GroupCampaignCard from "./group-campaign-card"
+import {
+  CampaignsSection,
+  type GroupCardItem,
+  GroupCampaignCards,
+  GroupOnlyCampaigns,
+} from "./group-campaign-gate"
 
 type Props = {
   flashSales: FlashSale[]
@@ -38,43 +44,62 @@ export default function HomeCampaigns({
       orderByIds(products, flashProducts[sale.id]?.product_ids ?? []),
     ])
   )
-  // FS-44 (กฎข้อ 49c): ราคา flash ของทุกชิ้นในทุกการ์ด flash ใน request เดียว (ฝั่ง client, no-store) — ไม่มีชิ้น → ไม่ยิง
+  // GB-N14 (spec 04 กฎข้อ 67b): การ์ดกลุ่ม render ฝั่ง server แล้วให้ client wrapper ตัดสินตามข้อมูลแฟลช
+  const groupItems: GroupCardItem[] = groupCampaigns.map((campaign) => {
+    const product =
+      (campaign.product_id && byId.get(campaign.product_id)) || null
+    return {
+      id: campaign.id,
+      productId: product?.id ?? null,
+      card: (
+        <GroupCampaignCard
+          key={campaign.id}
+          campaign={campaign}
+          product={product}
+          countryCode={countryCode}
+          now={now}
+        />
+      ),
+    }
+  })
+  // FS-44 (กฎข้อ 49c) + GB-N14 (กฎข้อ 67a): ราคา flash ของทุกชิ้นในการ์ด flash และสินค้าของการ์ดกลุ่มใน request เดียว (ฝั่ง client, no-store) — ไม่มีชิ้น → ไม่ยิง
   const variantIdsByProduct = Object.fromEntries(
-    Object.values(flashCards)
-      .flat()
-      .map((p) => [p.id, (p.variants ?? []).map((v) => v.id)])
+    [
+      ...Object.values(flashCards).flat(),
+      ...groupItems.flatMap((item) =>
+        item.productId ? [byId.get(item.productId)!] : []
+      ),
+    ].map((p) => [p.id, (p.variants ?? []).map((v) => v.id)])
   )
 
+  // GB-N14 (กฎข้อ 67e): ไม่มีการ์ดแฟลช → ส่วนนี้ render เมื่อมีการ์ดกลุ่มที่แสดงได้ ≥ 1 ใบเท่านั้น
+  if (!flashSales.length) {
+    return (
+      <GroupOnlyCampaigns
+        regionId={regionId}
+        variantIdsByProduct={variantIdsByProduct}
+        items={groupItems}
+      />
+    )
+  }
+
   return (
-    <section className="content-container py-12" data-testid="home-campaigns">
-      <h2 className="text-lg leading-[1.8rem] mb-6">แคมเปญที่กำลังจัด</h2>
+    <CampaignsSection>
       <CardFlashPricesProvider
         regionId={regionId}
         variantIdsByProduct={variantIdsByProduct}
       >
-        <ul className="grid grid-cols-1 gap-4 small:grid-cols-2 medium:grid-cols-3">
-          {flashSales.map((sale) => (
-            <FlashCampaignCard
-              key={sale.id}
-              sale={sale}
-              now={now}
-              products={flashCards[sale.id]}
-              count={flashProducts[sale.id]?.count ?? 0}
-            />
-          ))}
-          {groupCampaigns.map((campaign) => (
-            <GroupCampaignCard
-              key={campaign.id}
-              campaign={campaign}
-              product={
-                (campaign.product_id && byId.get(campaign.product_id)) || null
-              }
-              countryCode={countryCode}
-              now={now}
-            />
-          ))}
-        </ul>
+        {flashSales.map((sale) => (
+          <FlashCampaignCard
+            key={sale.id}
+            sale={sale}
+            now={now}
+            products={flashCards[sale.id]}
+            count={flashProducts[sale.id]?.count ?? 0}
+          />
+        ))}
+        <GroupCampaignCards items={groupItems} />
       </CardFlashPricesProvider>
-    </section>
+    </CampaignsSection>
   )
 }
