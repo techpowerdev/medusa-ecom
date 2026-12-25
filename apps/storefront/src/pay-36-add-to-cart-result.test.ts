@@ -35,6 +35,9 @@ vi.mock("@lib/config", () => ({
   },
 }))
 vi.mock("@lib/data/cookies", () => ({
+  // CORE-N34: cookie โค้ดที่รอใช้ (`_pending_promo`)
+  getPendingPromoCookie: vi.fn().mockResolvedValue(undefined),
+  removePendingPromoCookie: vi.fn(),
   getAuthHeaders: async () => (jar.jwt ? { authorization: jar.jwt } : {}),
   hasSessionCheckMarker: async () => false,
   getCacheOptions: vi.fn().mockResolvedValue({}),

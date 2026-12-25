@@ -4887,17 +4887,17 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
   `public-promo-confirm-cancel` → dialog ปิด, ไม่มี request `POST /store/carts/*` (route spy) และราคาแถวยังเป็นราคาแฟลช; คลิกอีกครั้ง → `public-promo-confirm-apply` → `discount-row` มี `PUBTEN` และ `flash-not-combinable` visible;
   ฟอร์ม `discount-input` + `discount-apply-button` ใส่โค้ดโดยไม่มี dialog (กฎ 215d)
 - ☑ AC-650 (CORE-N33, กฎ 215b) unit render `DiscountCode` (component จริง ไม่ mock `AlertDialog`/`Button` — บทเรียน PAY-16) cart promotions มี `GB-X` → ทุก `public-promo-apply` มี `disabled` และ `public-promo-conflict` มีข้อความกฎ 215b
-- ☐ AC-651 (CORE-N34, กฎ 216a) e2e `e2e/core-n34-promo-link.spec.ts` (request ตรงไม่ตาม redirect — `maxRedirects: 0`; เทียบ `new URL(Location).pathname + search` เท่านั้น เพราะ `Location` เป็น URL เต็มตาม origin):
+- ☑ AC-651 (CORE-N34, กฎ 216a) e2e `e2e/core-n34-promo-link.spec.ts` (request ตรงไม่ตาม redirect — `maxRedirects: 0`; เทียบ `new URL(Location).pathname + search` เท่านั้น เพราะ `Location` เป็น URL เต็มตาม origin):
   `GET /th/promo/PUBTEN?to=/products/<handle>` → 302, pathname = `/th/products/<handle>`, search ว่าง, `Location` ทั้งสายไม่มี `PUBTEN`;
   `Set-Cookie` `_pending_promo=PUBTEN` มี `HttpOnly`, `SameSite=Lax`, `Max-Age=86400`; ไม่มี `to` → pathname `/th`; `to=https://evil.example`, `to=//evil.example`, `to=/\evil` → pathname `/th` และ host = host ของ request;
   `GET /th/promo/SAVE%2010` → 302 ไม่มี `Set-Cookie` ของ `_pending_promo`; header `Cache-Control` มี `no-store` และ `Referrer-Policy: no-referrer`
-- ☐ AC-652 (**r76b: ตำแหน่ง notice ตาม AC-661 (1)**) (CORE-N34, กฎ 216b–c, e) e2e ไฟล์เดียวกัน: (1) ไม่ login เปิดลิงก์ `PUBTEN` → `/th/cart` มี `pending-promo-notice` ข้อความมี `PUBTEN` และลิงก์เข้าสู่ระบบ; login (helper เดิม) + เพิ่มสินค้าที่ไม่ใช่แฟลช → `/th/cart` →
+- ☑ AC-652 (**r76b: ตำแหน่ง notice ตาม AC-661 (1)**) (CORE-N34, กฎ 216b–c, e) e2e ไฟล์เดียวกัน: (1) ไม่ login เปิดลิงก์ `PUBTEN` → `/th/cart` มี `pending-promo-notice` ข้อความมี `PUBTEN` และลิงก์เข้าสู่ระบบ; login (helper เดิม) + เพิ่มสินค้าที่ไม่ใช่แฟลช → `/th/cart` →
   `pending-promo-result` "ใช้โค้ด PUBTEN แล้ว" และ `discount-row` มี `PUBTEN`; reload → ไม่มี `pending-promo-notice` (cookie ถูกลบ); (2) ลิงก์ `NOSUCHCODE` (ไม่มีใน DB) → หลัง login + มีสินค้า ข้อความ = `PROMOTION_FAILED` แล้ว cookie หาย;
   ลิงก์ `ENDED` (campaign หมดเวลา) → `PROMOTION_NOT_APPLICABLE`; (2b) ตั้ง cookie `_pending_promo=bad%20code` เองผ่าน `context.addCookies` → `/th/cart` ไม่มี `pending-promo-notice` และ cookie หายหลังโหลด
   (ไม่มี request `POST /store/carts/*`); (3) มี cookie แล้วกด `pending-promo-dismiss` → notice หาย, cookie หาย, ไม่มี request ไป `/store/carts`; (4) มี cookie แล้ว logout → cookie หาย
 - ☐ AC-653 (**r76b: แทนด้วย AC-661 — CORE-N34 ทำตาม AC-661 (2) แทนข้อนี้**) (CORE-N34, กฎ 216c) e2e ไฟล์เดียวกัน: ตะกร้ามีสินค้าแฟลช + ลิงก์ `PUBTEN` → เปิด `/th/cart` → **ไม่มี** `PUBTEN` ใน `discount-row` (ไม่ใส่เอง), `pending-promo-apply` visible → คลิก → `public-promo-confirm` → ยืนยัน →
   `discount-row` มี `PUBTEN`
-- ☐ AC-654 (CORE-N34, กฎ 216c) unit `src/core-n34-apply-pending-promotion.test.ts` (mock `applyPromotions`/cookies): ไม่มี cookie → ไม่เรียก `applyPromotions`; unauthorized → cookie คง; ผลไม่มี code → cookie ถูกลบ + state `not_applicable`;
+- ☑ AC-654 (CORE-N34, กฎ 216c) unit `src/core-n34-apply-pending-promotion.test.ts` (mock `applyPromotions`/cookies): ไม่มี cookie → ไม่เรียก `applyPromotions`; unauthorized → cookie คง; ผลไม่มี code → cookie ถูกลบ + state `not_applicable`;
   `failed` → cookie ถูกลบ; ชุดที่ส่ง = โค้ดลูกค้าเดิมใน cart + code (ไม่รวม automatic/`GB-` ตาม `isCustomerCode` เดิม); conflict → ไม่เรียก `applyPromotions`
 
 ### Non-functional (r76)
@@ -5076,7 +5076,7 @@ none (storefront เท่านั้น — `DiscountCode` + test)
 - ☑ AC-660 (CORE-N36, กฎ 218c — แทน AC-649) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` (ปรับไฟล์ของ CORE-N33): ตะกร้ามีสินค้าแฟลช → เปิด dialog → `public-promo-apply` → `public-promo-confirm` visible
   ภายใน `discount-dialog` และ `[role=alertdialog]` = 0; ยกเลิก → ไม่มี request `POST /store/carts/*` (route spy) และราคาแถวยังเป็นราคาแฟลช; คลิกนอกกล่องที่หน้ายืนยัน → ยังเปิด;
   ยืนยัน → dialog ปิด, `discount-row` มี `PUBTEN`, `flash-not-combinable` visible; ฟอร์ม `discount-input` ใส่โค้ดโดยไม่มีหน้ายืนยัน (กฎ 215d)
-- ☐ AC-661 (CORE-N34, กฎ 219 — แทน AC-653 และส่วนตำแหน่งของ AC-652) e2e `e2e/core-n34-promo-link.spec.ts`: (1) ไม่ login เปิดลิงก์ → `pending-promo-notice` อยู่ใน `cart-container` และไม่อยู่ใน `cart-summary-column`;
+- ☑ AC-661 (CORE-N34, กฎ 219 — แทน AC-653 และส่วนตำแหน่งของ AC-652) e2e `e2e/core-n34-promo-link.spec.ts`: (1) ไม่ login เปิดลิงก์ → `pending-promo-notice` อยู่ใน `cart-container` และไม่อยู่ใน `cart-summary-column`;
   login + สินค้าที่ไม่ใช่แฟลช → `/th/cart` มี `pending-promo-notice` 1 element **ภายใน `cart-summary-column`** ก่อน `add-discount-button` ตามลำดับ DOM → `pending-promo-result` + `discount-row` มี `PUBTEN` (ส่วนอื่นของ AC-652 คงเดิม);
   (2) ตะกร้ามีสินค้าแฟลช + ลิงก์ `PUBTEN` → ไม่มี `PUBTEN` ใน `discount-row`; คลิก `pending-promo-apply` → `discount-dialog` เปิดที่ `public-promo-confirm` → ยกเลิก → `discount-dialog` ปิดทั้งกล่อง (ไม่กลับหน้ารายการ), notice ยังอยู่,
   `document.activeElement` = `pending-promo-apply`, ไม่มี request `POST /store/carts/*`; คลิกอีกครั้ง → ESC → ผลเดียวกัน (dialog ปิด, focus `pending-promo-apply`);

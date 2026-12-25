@@ -21,7 +21,9 @@ import { expectThai } from "./support/thai-text"
 // ต้องยืนยันก่อนที่ "หน้ายืนยัน" ในกล่อง `discount-dialog` เดิม (ไม่ซ้อน AlertDialog — ราคาแฟลชหลุดเมื่อมีโค้ด ADR-009 "code ชนะ");
 // ฟอร์มพิมพ์โค้ดเองไม่มีหน้ายืนยัน
 // fixture แฟลชของ spec 03 (`support/flash-sale` — สินค้า/แคมเปญเฉพาะ test, ปิดแคมเปญเมื่อจบ); รายการโค้ด cache ~60 วินาที (ADR-017)
-test.use({ evidenceTarget: { feature: "r76", taskId: "CORE-N33" } })
+// evidence: AC-660 เป็นของ CORE-N36 (ไฟล์ยังชื่อเดิมของ CORE-N33) → ภาพใหม่ลง `docs/evidence/r76/CORE-N36/`; ภาพเดิมของ AlertDialog
+// ใน `CORE-N33/` คงไว้เป็นหลักฐานของ CORE-N33 (review #1120 — ไม่ย้าย)
+test.use({ evidenceTarget: { feature: "r76", taskId: "CORE-N36" } })
 
 // ส่วนสุ่มกันชื่อชนเมื่อหลาย worker เริ่มใน ms เดียวกัน (handle/campaign_identifier/code ต้องไม่ซ้ำ)
 const RUN = `${Date.now()}${Math.floor(Math.random() * 1e4)}`

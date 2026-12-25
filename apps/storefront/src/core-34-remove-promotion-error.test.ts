@@ -8,6 +8,8 @@ import { SIGN_IN_AGAIN_MESSAGE } from "@lib/util/error-message"
 // CORE-34 (spec 01 กฎข้อ 92, AC-128; qa #241 O-3): `removePromotionCode` ล้าง error เดิมก่อนส่ง request
 // แบบเดียวกับ `addPromotionCode` — error ของรอบก่อนไม่ค้างระหว่างลบ
 const applyPromotions = vi.fn()
+// CORE-N34: DiscountCode import server action ของโค้ดที่รอใช้ (ไฟล์ server ใช้ `server-only`) — test นี้ไม่ส่ง `pendingPromo`
+vi.mock("@lib/data/pending-promo", () => ({ applyPendingPromotion: vi.fn(), dismissPendingPromotion: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({
   applyPromotions: (...a: unknown[]) => applyPromotions(...a),
 }))

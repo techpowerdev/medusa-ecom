@@ -22,6 +22,9 @@ vi.mock("@lib/config", () => ({
   },
 }))
 vi.mock("@lib/data/cookies", () => ({
+  // CORE-N34: cookie โค้ดที่รอใช้ (`_pending_promo`)
+  getPendingPromoCookie: vi.fn().mockResolvedValue(undefined),
+  removePendingPromoCookie: vi.fn(),
   getAuthHeaders: vi.fn().mockResolvedValue({ authorization: "Bearer t" }),
   getCacheOptions: vi.fn().mockResolvedValue({}),
   getCacheTag: vi.fn().mockResolvedValue("carts-t"),

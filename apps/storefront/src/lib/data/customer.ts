@@ -20,6 +20,7 @@ import {
   getCacheTag,
   getPendingCustomer,
   removePendingCustomer,
+  removePendingPromoCookie,
   setPendingCustomer,
 } from "./cookies"
 import { addToCart } from "./cart"
@@ -538,6 +539,8 @@ export async function signout(countryCode: string) {
   await sdk.auth.logout()
 
   await clearCustomerSession()
+  // CORE-N34 (spec 01 กฎข้อ 216e): logout ล้างโค้ดที่รอใช้ด้วย (ไม่ใส่ใน clearCustomerSession — ทาง login LINE ใช้ร่วม และต้องคงไว้ตอน login)
+  await removePendingPromoCookie()
 
   redirect(`/${countryCode}/account`)
 }
