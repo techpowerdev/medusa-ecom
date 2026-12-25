@@ -48,6 +48,7 @@ describe("businessErrorHandler", () => {
         "GB_UNITS_LIMIT_EXCEEDED",
         "GB_ITEMS_NOT_ELIGIBLE",
         "GB_CART_ALREADY_JOINED",
+        "GB_GROUP_TARGET_REACHED", // GB-N17 (spec 04 กฎ 70)
         "AFFILIATE_STATUS_CHANGED",
         "AFFILIATE_PROGRAM_CHANGED", // AF-N5 (spec 05 กฎ 57)
         "CART_COMPLETION_IN_PROGRESS",

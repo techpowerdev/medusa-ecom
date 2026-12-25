@@ -8,6 +8,8 @@ import { SIGN_IN_AGAIN_MESSAGE } from "./error-message"
 const CODES = {
   GB_ALREADY_IN_OTHER_GROUP: "คุณอยู่ในกลุ่มอื่นของแคมเปญนี้แล้ว",
   GB_GROUP_FULL: "กลุ่มนี้เต็มแล้ว",
+  // GB-N17 (spec 04 กฎ 70)
+  GB_GROUP_TARGET_REACHED: "กลุ่มนี้ครบเป้าหมายแล้ว",
   GB_MAX_TOTAL_ORDERS_REACHED: "แคมเปญนี้ครบจำนวนออเดอร์แล้ว",
   GB_UNITS_LIMIT_EXCEEDED: "เกินจำนวนชิ้นสูงสุดต่อคน",
   GB_ITEMS_NOT_ELIGIBLE: "สินค้านี้ไม่ร่วมแคมเปญ",

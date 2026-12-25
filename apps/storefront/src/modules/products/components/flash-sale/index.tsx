@@ -9,7 +9,6 @@ import {
   type CardFlashState,
   type FlashOffer,
   type FlashVariantPrice,
-  FLASH_CARD_SOLD_OUT_TEXT,
   campaignCardPrice,
   cardFlashPrices,
   countdownLabel,
@@ -192,7 +191,7 @@ export function CardFlashPrice({
 
 /**
  * FS-44 (spec 03 กฎข้อ 49b): ราคาของสินค้าบนการ์ดแคมเปญหน้าแรก — ราคา flash เฉพาะของแคมเปญนี้ นอกนั้นราคาปกติ (`fallback`)
- * ไม่มีป้าย `flash-card-sold-out` ต่อชิ้น (ป้ายระดับแคมเปญอยู่บนการ์ด — กฎข้อ 52)
+ * ไม่มีป้ายสิทธิ์หมดต่อชิ้น (ป้ายระดับแคมเปญอยู่บนการ์ด — กฎข้อ 52)
  */
 export function CampaignCardFlashPrice({
   productId,
@@ -208,7 +207,8 @@ export function CampaignCardFlashPrice({
 }
 
 /**
- * ราคาบนการ์ด: ราคา flash, หรือป้าย sold out + ราคาปกติ (FS-16 กฎข้อ 21c), หรือราคาปกติ (`fallback`) เมื่อไม่อยู่ในแคมเปญ/ยังไม่ได้ข้อมูล
+ * ราคาบนการ์ด: ราคา flash เมื่อยังซื้อได้ นอกนั้นราคาปกติ (`fallback`) — ไม่อยู่ในแคมเปญ/ยังไม่ได้ข้อมูล/สิทธิ์แฟลชหมด
+ * (FS-N4 กฎข้อ 56a: สิทธิ์หมดแสดงเหมือนสินค้าไม่มีแฟลช ไม่มีป้าย — PDP ยังแจ้งสิทธิ์หมด)
  */
 export function CardFlashView({
   flash,
@@ -217,22 +217,8 @@ export function CardFlashView({
   flash?: CardFlash | null
   fallback: ReactNode
 }) {
-  if (!flash) {
+  if (!flash || "sold_out" in flash) {
     return <>{fallback}</>
-  }
-  if ("sold_out" in flash) {
-    return (
-      <>
-        {/* CORE-109 (กฎข้อ 170): ป้ายไม่หักบรรทัด — กล่องราคาของการ์ด flex-wrap ให้ราคาขึ้นบรรทัดใหม่แทน */}
-        <span
-          className="whitespace-nowrap rounded-rounded bg-muted px-2 py-0.5 text-xs leading-5 font-normal text-muted-foreground"
-          data-testid="flash-card-sold-out"
-        >
-          {FLASH_CARD_SOLD_OUT_TEXT}
-        </span>
-        {fallback}
-      </>
-    )
   }
   return <FlashPrice price={flash} />
 }

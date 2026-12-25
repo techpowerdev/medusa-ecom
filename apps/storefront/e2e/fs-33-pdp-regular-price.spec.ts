@@ -28,7 +28,7 @@ import { THAI } from "./support/thai-text"
 
 // FS-33 (spec 03 กฎข้อ 38, AC-40 e2e): PDP/การ์ดไม่ปิดปุ่มเพราะสิทธิ์/cap flash — ส่วนที่เกินคิดราคาปกติ (backend กฎข้อ 35)
 // (a) ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ (ไม่มีราคา flash/ขีดฆ่า) + ข้อความ; เพิ่มแล้วตะกร้าเป็นราคาเต็ม; ตะกร้ามีครบสิทธิ์ → ข้อความ "อยู่ในตะกร้าแล้ว"
-// (b) cap ครบ + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้ + การ์ด collection flash-card-sold-out
+// (b) cap ครบ + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้ + การ์ด collection ราคาปกติ ไม่มี testid ขึ้นต้น flash- (FS-N4 กฎข้อ 56d)
 // (c) S = 1 เลือก 3 → flash-qty-split (FieldError) ปุ่มกดได้; เลือก 1 → ไม่มี (d) ไม่ login → ราคา flash + flash-customer-limit ตามเดิม
 // สินค้า/แคมเปญเฉพาะของแต่ละ test ปิดแคมเปญ/ลบสินค้าเมื่อจบ; หา element ด้วย data-testid (ADR-014)
 test.use({ evidenceTarget: { feature: "r52", taskId: "FS-33" } })
@@ -171,7 +171,7 @@ for (const viewport of VIEWPORTS) {
     }
   })
 
-  test(`(b) ${viewport.width}px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection มี flash-card-sold-out`, async ({
+  test(`(b) ${viewport.width}px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection ราคาปกติ ไม่มี flash-*`, async ({
     page,
     context,
     request,
@@ -205,8 +205,8 @@ for (const viewport of VIEWPORTS) {
       await page.goto(`/${CC}/collections/${collection.handle}`)
       const card = page.getByTestId("product-wrapper")
       await expect(card).toHaveCount(1)
-      await expect(card.getByTestId("flash-card-sold-out")).toHaveText(THAI)
-      await expect(card.getByTestId("flash-price")).toHaveCount(0)
+      await expect(card.getByTestId("price")).toHaveText(convertToLocale({ amount: PRICE, currency_code: "thb" }))
+      await expect(card.locator('[data-testid^="flash-"]')).toHaveCount(0)
     } finally {
       await endFlashCampaign(request, admin, p.campaignId)
       await deleteAllThenExpectOk(request, admin, [`/admin/collections/${collection.id}`])

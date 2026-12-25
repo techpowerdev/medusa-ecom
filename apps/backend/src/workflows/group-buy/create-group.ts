@@ -8,6 +8,7 @@ import {
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { createPromotionsWorkflow, createRemoteLinkStep } from "@medusajs/medusa/core-flows"
 import { GROUP_BUY_MODULE } from "../../modules/group_buy"
+import { GB_ALREADY_IN_OTHER_GROUP, GB_MAX_TOTAL_ORDERS_REACHED } from "../../modules/group_buy/errors"
 import type GroupBuyModuleService from "../../modules/group_buy/service"
 import type { GroupBuyCampaignStatus } from "../../modules/group_buy/utils/campaign-status"
 import { assertGroupCreatable } from "../../modules/group_buy/utils/group-creation"
@@ -18,6 +19,7 @@ import {
   generateJoinToken,
   type TemplatePromotion,
 } from "../../modules/group_buy/utils/group-promotion"
+import { ACTIVE_MEMBERSHIP_STATUSES } from "./join-group"
 
 export type CreateGroupInput = {
   campaign_id: string
@@ -31,6 +33,7 @@ type CampaignForGroup = {
   status: GroupBuyCampaignStatus
   group_mode: "pool" | "team" | "both"
   team_duration_hours: number | null
+  max_total_orders: number | null
   campaign?: { id: string; starts_at?: string | Date | null; ends_at?: string | Date | null } | null
   promotion?: TemplatePromotion | null
 }
@@ -71,6 +74,7 @@ export const prepareGroupBuyGroupStep = createStep(
         "status",
         "group_mode",
         "team_duration_hours",
+        "max_total_orders",
         "campaign.id",
         "campaign.starts_at",
         "campaign.ends_at",
@@ -114,6 +118,35 @@ export const prepareGroupBuyGroupStep = createStep(
         MedusaError.Types.INVALID_DATA,
         "The template promotion is not in the campaign of this group-buy campaign"
       )
+    }
+
+    // กฎข้อ 69 (GB-N16): อ่านอย่างเดียวไม่ถือ lock — (a) แคมเปญครบ max_total_orders ก่อน (b) ผู้สร้างทีมอยู่กลุ่มอื่นแล้ว
+    const service: GroupBuyModuleService = container.resolve(GROUP_BUY_MODULE)
+    if (campaign.max_total_orders) {
+      const [, count] = await service.listAndCountGroupBuyMemberships(
+        { campaign_id: campaign.id, status: ACTIVE_MEMBERSHIP_STATUSES } as any,
+        { select: ["id"], take: 1 }
+      )
+      if (count >= campaign.max_total_orders) {
+        throw new MedusaError(
+          MedusaError.Types.CONFLICT,
+          "The campaign has reached its order limit",
+          GB_MAX_TOTAL_ORDERS_REACHED
+        )
+      }
+    }
+    if (input.kind === "team") {
+      const [, count] = await service.listAndCountGroupBuyMemberships(
+        { campaign_id: campaign.id, customer_id: input.customer_id, status: ACTIVE_MEMBERSHIP_STATUSES } as any,
+        { select: ["id"], take: 1 }
+      )
+      if (count) {
+        throw new MedusaError(
+          MedusaError.Types.CONFLICT,
+          "You are already in another group of this campaign",
+          GB_ALREADY_IN_OTHER_GROUP
+        )
+      }
     }
 
     const token = generateJoinToken()

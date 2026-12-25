@@ -1,7 +1,6 @@
 import { APIResponse, Page, Route } from "@playwright/test"
 
 import { deleteAllThenExpectOk, expectNoneLeft } from "./support/cleanup"
-import { FLASH_CARD_SOLD_OUT_TEXT } from "../src/lib/util/flash-sale"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { gate, sleep } from "./support/gate"
 import {
@@ -14,14 +13,13 @@ import {
 } from "./support/medusa"
 
 // FS-16 (spec 03 กฎข้อ 21, AC-23): (a) ปุ่มเพิ่มลงตะกร้ารอ (disabled + aria-busy) จนข้อมูล flash ตอบ — error แล้วกลับมากดได้
-// (b) product-price ขีดฆ่าเมื่อ variant มีราคา flash (c) การ์ดบน collection ของสินค้าที่แคมเปญ sold out มีป้าย flash-card-sold-out
+// (b) product-price ขีดฆ่าเมื่อ variant มีราคา flash (c) การ์ดบน collection ของสินค้าที่แคมเปญ sold out แสดงราคาปกติ ไม่มี testid ขึ้นต้น flash- (FS-N4 กฎข้อ 56d)
 // สร้างสินค้า/collection/แคมเปญเฉพาะของ test นี้ (target rule เฉพาะสินค้านี้) — หา element ด้วย data-testid (ADR-014)
 // FS-18 (กฎข้อ 23b, qa #190): afterAll ลบโปรโมชัน แคมเปญ สินค้า collection แล้วยืนยันว่าไม่เหลือ (ชื่อ collection ค้างใน footer ดันหน้า 375px)
 test.use({ evidenceTarget: { feature: "flash-sale", taskId: "FS-16" } })
 test.describe.configure({ mode: "serial" })
 
 const PRICE = 1000
-const THAI = /[฀-๿]/
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- payload ของ admin API ใน e2e
 const ok = async (res: APIResponse, what: string): Promise<any> => {
@@ -215,14 +213,12 @@ test("AC-23 + AC-40 (b): แคมเปญ sold out + route ของ flash ห
     await expect(page.getByTestId("product-price")).not.toHaveCSS("text-decoration-line", "line-through")
   })
 
-  await step("collection: การ์ดของสินค้ามีป้าย flash-card-sold-out (อักษรไทย) และราคาปกติ", async () => {
+  await step("collection: การ์ดของสินค้าแสดงราคาปกติ ไม่มี testid ขึ้นต้น flash- (FS-N4 กฎข้อ 56d)", async () => {
     await page.goto(`/${CC}/collections/${collectionHandle}`)
     const card = page.getByTestId("product-wrapper")
     await expect(card).toHaveCount(1)
-    await expect(card.getByTestId("flash-card-sold-out")).toHaveText(THAI)
-    await expect(card.getByTestId("flash-card-sold-out")).toHaveText(FLASH_CARD_SOLD_OUT_TEXT)
     await expect(card.getByTestId("price")).toHaveText("฿1,000")
-    await expect(card.getByTestId("flash-price")).toHaveCount(0)
+    await expect(card.locator('[data-testid^="flash-"]')).toHaveCount(0)
     await evidence("02-collection-card-sold-out")
   })
 })

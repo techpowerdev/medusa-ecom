@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { GROUP_JOIN_CODES, groupJoinErrorMessage } from "./group-join-error"
+import { GROUP_JOIN_CODES, groupJoinActionMessage, groupJoinErrorMessage } from "./group-join-error"
 import {
   canCreateTeam,
   firstPool,
@@ -127,6 +127,14 @@ describe("teamCreateFailure (กฎข้อ 29e, 29g — error map ของ GB
     for (const r of [closed, mode, failed]) expect("message" in r && r.message).toMatch(THAI)
     expect(closed).toEqual(mode)
     expect(closed).not.toEqual(failed)
+  })
+
+  // GB-N16 (กฎข้อ 69d, AC-607): regression — 409 ของการสร้างทีมใช้ map เดิม ไม่ต้องแก้ storefront
+  it.each(["GB_MAX_TOTAL_ORDERS_REACHED", "GB_ALREADY_IN_OTHER_GROUP"] as const)("409 %s → ข้อความไทยของ code ≠ fallback", (code) => {
+    const result = teamCreateFailure({ status: 409, code, message: "conflict" })
+    expect(result).toEqual({ error: "failed", message: groupJoinActionMessage(code) })
+    expect("message" in result && result.message).toMatch(THAI)
+    expect("message" in result && result.message).not.toEqual(groupJoinActionMessage("failed"))
   })
 })
 

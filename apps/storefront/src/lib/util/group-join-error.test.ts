@@ -27,6 +27,7 @@ describe("groupJoinErrorMessage", () => {
         "GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED",
         "GB_CART_ALREADY_JOINED",
         "GB_GROUP_FULL",
+        "GB_GROUP_TARGET_REACHED",
         "GB_ITEMS_NOT_ELIGIBLE",
         "GB_MAX_TOTAL_ORDERS_REACHED",
         "GB_SHIPPING_PROFILE_NOT_COVERED",
@@ -46,6 +47,8 @@ describe("groupJoinErrorMessage", () => {
 
   it("ข้อความตามกฎข้อ 29f/30a", () => {
     expect(groupJoinErrorMessage(conflict("GB_GROUP_FULL"))).toBe("กลุ่มนี้เต็มแล้ว")
+    // GB-N17 (spec 04 กฎ 70)
+    expect(groupJoinErrorMessage(conflict("GB_GROUP_TARGET_REACHED"))).toBe("กลุ่มนี้ครบเป้าหมายแล้ว")
     expect(groupJoinErrorMessage({ status: 400, code: "GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED" })).toBe(
       "แคมเปญนี้ยังไม่พร้อมเปิดกลุ่ม"
     )

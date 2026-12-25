@@ -141,7 +141,7 @@ medusaIntegrationTestRunner({
         (
           await query().graph({
             entity: "group_buy_group",
-            fields: ["id", "status", "succeeded_at", "pay_deadline_at"],
+            fields: ["id", "status", "succeeded_at", "pay_deadline_at", "failed_at"],
             filters: { id },
           })
         ).data[0],
@@ -376,6 +376,73 @@ medusaIntegrationTestRunner({
           (await settle(api.post(`/admin/group-buy/groups/gbgrp_nope/succeed`, {}, admin))).status
         ).toEqual(404)
         expect((await settle(api.post(`/admin/group-buy/groups/gbgrp_nope/fail`, {}))).status).toEqual(401)
+      })
+    })
+
+    // GB-N21 (spec 04 กฎข้อ 74): failed_at ตั้งพร้อม status=failed; closed_early ในหน้ากลุ่มสาธารณะ
+    describe("closed_early (AC-616)", () => {
+      const publicGroup = async (token: string) => {
+        const res = await settle(api.get(`/store/group-buy/groups/${token}`, storeHeadersFor(pk)))
+        expect(res.status).toEqual(200)
+        return res.data.group
+      }
+
+      it("AC-616: admin fail before ends_at → closed_early true, failed_at set in DB but not in the response", async () => {
+        const campaign = await createCampaign({ target_value: 3 })
+        const group = await poolGroup(campaign.id)
+        await joinAs(group.join_token, (await customer()).id)
+
+        const res = await settle(api.post(`/admin/group-buy/groups/${group.id}/fail`, {}, admin))
+        expect(res.status).toEqual(200)
+
+        const g = await groupOf(group.id)
+        expect(g.status).toEqual("failed")
+        expect(g.failed_at).not.toBeNull()
+        const body = await publicGroup(group.join_token)
+        expect(body.closed_early).toBe(true)
+        expect(body).not.toHaveProperty("failed_at")
+        expect(JSON.stringify(body)).not.toContain(new Date(g.failed_at).toISOString())
+      })
+
+      it("AC-616: job fail after ends_at → closed_early false; succeeded → false", async () => {
+        const campaign = await createCampaign({ target_value: 3 })
+        const [expired, won] = [await poolGroup(campaign.id), await poolGroup(campaign.id)]
+        await joinAs(expired.join_token, (await customer()).id)
+        await joinAs(won.join_token, (await customer()).id)
+        await expireGroup(expired.id)
+
+        await groupBuyDeadlineJob(getContainer())
+        await succeedGroupWorkflow(getContainer()).run({ input: { group_id: won.id } })
+
+        const g = await groupOf(expired.id)
+        expect(g.status).toEqual("failed")
+        expect(g.failed_at).not.toBeNull()
+        expect((await publicGroup(expired.join_token)).closed_early).toBe(false)
+        expect((await groupOf(won.id)).failed_at).toBeNull()
+        expect((await publicGroup(won.join_token)).closed_early).toBe(false)
+      })
+
+      it("AC-616: fail that throws in the next step → compensation restores failed_at to null", async () => {
+        const campaign = await createCampaign({ target_value: 3 })
+        const group = await poolGroup(campaign.id)
+        await joinAs(group.join_token, (await customer()).id)
+        const service = groupBuy()
+        const update = jest
+          .spyOn(service, "updateGroupBuyMemberships")
+          .mockRejectedValueOnce(new Error("boom (GB-N21)"))
+        try {
+          const { errors } = await failGroupWorkflow(getContainer()).run({
+            input: { group_id: group.id },
+            throwOnError: false,
+          })
+          expect(errors).toHaveLength(1)
+        } finally {
+          update.mockRestore()
+        }
+        const g = await groupOf(group.id)
+        expect(g.status).toEqual("open")
+        expect(g.failed_at).toBeNull()
+        expect((await publicGroup(group.join_token)).closed_early).toBe(false)
       })
     })
 

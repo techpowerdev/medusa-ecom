@@ -3,6 +3,7 @@ import {
   GB_ALREADY_IN_OTHER_GROUP,
   GB_CART_ALREADY_JOINED,
   GB_GROUP_FULL,
+  GB_GROUP_TARGET_REACHED,
   GB_ITEMS_NOT_ELIGIBLE,
   GB_MAX_TOTAL_ORDERS_REACHED,
   GB_UNITS_LIMIT_EXCEEDED,
@@ -29,8 +30,17 @@ const check = (data: Partial<JoinCheck> = {}): JoinCheck => ({
     max_total_orders: null,
     max_units_per_person: null,
     max_people_per_group: null,
+    target_type: "people",
+    target_value: 10,
   },
-  group: { id: "gbgrp_1", status: "open", ends_at: new Date(now.getTime() + HOUR), progress_people: 0 },
+  group: {
+    id: "gbgrp_1",
+    status: "open",
+    ends_at: new Date(now.getTime() + HOUR),
+    progress_orders: 0,
+    progress_units: 0,
+    progress_people: 0,
+  },
   cartUnits: 1,
   cartManualCodes: [],
   itemsEligible: true,
@@ -94,6 +104,62 @@ describe("assertJoinAllowed", () => {
         check({ campaign, group: full, customerMemberships: [{ group_id: "gbgrp_1", units: 1 }] })
       )
     ).toEqual({ isNewPerson: false })
+  })
+
+  // GB-N17 (spec 04 กฎ 70, AC-608; ADR-009 ภาคผนวก r75 ทาง ก): ครบเป้าแล้ว → ปิดรับทุกคนรวมสมาชิกเดิม
+  describe("target reached (GB-N17, AC-608)", () => {
+    const member = [{ group_id: "gbgrp_1", units: 1 }]
+    const reached = (
+      target_type: JoinCheck["campaign"]["target_type"],
+      progress: Partial<JoinCheck["group"]>,
+      data: Partial<JoinCheck> = {}
+    ) =>
+      check({
+        campaign: { ...check().campaign, target_type, target_value: 3 },
+        group: { ...check().group, ...progress },
+        ...data,
+      })
+
+    it.each([
+      ["people", { progress_people: 3 }],
+      ["orders", { progress_orders: 3 }],
+      ["units", { progress_units: 3 }],
+    ] as const)("target %s reached → 409 GB_GROUP_TARGET_REACHED for a new person and an existing member", (type, progress) => {
+      expect(() => assertJoinAllowed(reached(type, progress))).toThrow(conflict(GB_GROUP_TARGET_REACHED))
+      expect(() => assertJoinAllowed(reached(type, progress, { customerMemberships: member }))).toThrow(
+        conflict(GB_GROUP_TARGET_REACHED)
+      )
+    })
+
+    it.each([
+      ["people", { progress_people: 2 }],
+      ["orders", { progress_orders: 2 }],
+      ["units", { progress_units: 2 }],
+    ] as const)("target %s one short of the target → allowed", (type, progress) => {
+      expect(() => assertJoinAllowed(reached(type, progress))).not.toThrow()
+      expect(() => assertJoinAllowed(reached(type, progress, { customerMemberships: member }))).not.toThrow()
+    })
+
+    it("only the progress field of the target type counts", () => {
+      expect(() =>
+        assertJoinAllowed(reached("orders", { progress_people: 5, progress_units: 5, progress_orders: 2 }))
+      ).not.toThrow()
+    })
+
+    it("a member of another group gets GB_ALREADY_IN_OTHER_GROUP first (order)", () => {
+      expect(() =>
+        assertJoinAllowed(
+          reached("people", { progress_people: 3 }, { customerMemberships: [{ group_id: "gbgrp_2", units: 1 }] })
+        )
+      ).toThrow(conflict(GB_ALREADY_IN_OTHER_GROUP))
+    })
+
+    it("target reached and max_people_per_group full → GB_GROUP_TARGET_REACHED (before GB_GROUP_FULL)", () => {
+      const c = reached("people", { progress_people: 3 })
+      expect(() =>
+        assertJoinAllowed({ ...c, campaign: { ...c.campaign, max_people_per_group: 3 } })
+      ).toThrow(conflict(GB_GROUP_TARGET_REACHED))
+    })
   })
 
   it("max_total_orders counts all memberships of the campaign (AC-13)", () => {
