@@ -11,6 +11,8 @@ type ThumbnailProps = {
   isFeatured?: boolean
   className?: string
   alt?: string
+  // CORE-N27 (spec 01 กฎข้อ 207d): ไม่ส่ง = ค่าเดิมของ `ImageOrPlaceholder` (ผู้ใช้อื่นไม่เปลี่ยน)
+  sizes?: string
   "data-testid"?: string
 }
 
@@ -21,6 +23,7 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
   isFeatured,
   className,
   alt = "",
+  sizes,
   "data-testid": dataTestid,
 }) => {
   const initialImage = thumbnail || images?.[0]?.url
@@ -43,16 +46,25 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
       )}
       data-testid={dataTestid}
     >
-      <ImageOrPlaceholder image={initialImage} size={size} alt={alt} />
+      <ImageOrPlaceholder
+        image={initialImage}
+        size={size}
+        alt={alt}
+        sizes={sizes}
+      />
     </div>
   )
 }
+
+const DEFAULT_SIZES =
+  "(max-width: 576px) 280px, (max-width: 768px) 360px, (max-width: 992px) 480px, 800px"
 
 const ImageOrPlaceholder = ({
   image,
   size,
   alt,
-}: Pick<ThumbnailProps, "size" | "alt"> & { image?: string }) => {
+  sizes = DEFAULT_SIZES,
+}: Pick<ThumbnailProps, "size" | "alt" | "sizes"> & { image?: string }) => {
   return image ? (
     <Image
       src={image}
@@ -60,7 +72,7 @@ const ImageOrPlaceholder = ({
       className="absolute inset-0 object-cover object-center"
       draggable={false}
       quality={50}
-      sizes="(max-width: 576px) 280px, (max-width: 768px) 360px, (max-width: 992px) 480px, 800px"
+      sizes={sizes}
       fill
     />
   ) : (
