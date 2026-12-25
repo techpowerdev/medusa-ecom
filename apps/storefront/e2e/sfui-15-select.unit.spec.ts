@@ -41,6 +41,8 @@ const KNOWN_COMPONENT_FILES = [
   // SFUI-26a (spec 09 กฎ 104; ADR-043 D2 ก): ป้าย * และช่องรหัสผ่าน (input-group) ที่ shadcn ไม่มี — ไม่ใช่ select; ผู้ใช้คือฟอร์มในตารางกฎ 94
   "src/modules/common/components/required-mark/index.tsx",
   "src/modules/common/components/password-input/index.tsx",
+  // CORE-N27 (spec 01 กฎ 207a): แถวรูปสินค้า 64px ของการ์ด order — ผู้ใช้ 2 ที่ (order-card + แถวซื้อกลุ่ม GB-N11) ไม่ใช่ select
+  "src/modules/common/components/order-items-preview/index.tsx",
 ]
 
 function filesUnder(dir: string): string[] {

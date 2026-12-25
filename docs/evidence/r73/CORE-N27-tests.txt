@@ -1,0 +1,37 @@
+# CORE-N27 — ผล test (spec 01 กฎข้อ 207, AC-584–585) — 2026-12-25 บน origin/develop 535b208e
+
+## วัด computed style บน build ของ develop ฐาน (กฎ 207f — ก่อนแก้โค้ด, backend medusa start :9103, storefront next start :8103)
+390 และ 1280 ได้ค่าเดียวกัน:
+- item-title 12px / 20px / 600 · item-quantity 12px / 20px / 400 · "x" 12px / 20px / 400
+- แถว order-display-id 16px / 24px / 600 · order-created-at 12px / 20px / 400
+- (อ้างอิง) ความสูง order-card แรก (1 line, สินค้า seed มีรูป): 390 = 433.8px, 1280 = 449.8px · ความกว้าง order-item 163px / 172px
+
+## Red (ก่อนเขียนโค้ด)
+- vitest src/core-n27-order-items-preview.test.ts → FAIL: import "@modules/common/components/order-items-preview" ไม่มี
+- playwright e2e/core-n27-order-card-thumbnail.spec.ts (build develop) → FAIL: getByTestId('order-items-preview') element(s) not found
+
+## AC-584 unit (Vitest) — apps/storefront/src/core-n27-order-items-preview.test.ts + AC-79/GB-N10 เดิมไม่แก้
+vitest run src/core-n27-order-items-preview.test.ts src/gb-n10-order-card-group-buy.test.ts src/lib/util/order-preview.test.ts
+ Test Files  3 passed (3)
+      Tests  18 passed (18)
+
+## AC-585 e2e (Playwright chromium, prod build) — apps/storefront/e2e/core-n27-order-card-thumbnail.spec.ts
+Running 1 test using 1 worker
+  ✓  1 [chromium] › e2e/core-n27-order-card-thumbnail.spec.ts › AC-585: การ์ด order แสดง thumbnail 64px (มีรูป = img, ไม่มี = placeholder) คงชื่อ/สถานะ/ตัวอักษร ที่ 390 และ 1280
+  1 passed (7.1s)
+
+## e2e อื่นที่อ้าง order-card / order-item / item-title / item-quantity + หน้า /account/orders (27 ไฟล์, 2 workers)
+core-108-pagination-chip, core-20-return-request, core-20c-return-window, core-20d-return-window, core-55-return-receive, core-68-orders-pagination,
+core-71-return-contact-store, core-78-orders-page-cleanup, core-n20-order-list-status, core-n27-order-card-thumbnail, core-store, gb-n10-paid-group-order-once,
+group-buy-account-orders, group-buy-ui-polish, pay-29-promptpay-session-expired, sfui-12c-feature-forms, sfui-16-select, sfui-19c-search-pagination,
+sfui-24c-line-rows, sfui-25b-manual-findings, sfui-26-feature-field-errors, sfui-9d-font, sfui-9e-font, thai-ui-cart-order, sfui-mobile-390,
+sfui-5d-account-order, thai-ui-account
+  4 skipped
+  65 passed (2.6m)
+- skipped 4 = test ที่ต้องใช้ Stripe UI จริง (group-buy-account-orders :183 — รวม assert :212-217 ของ order-card, pay-29, sfui-24c :270) — ไม่มี key ในเครื่อง รอ CI
+
+## ชุดอื่น
+- pnpm --filter storefront test:unit: Test Files 245 passed · Tests 3444 passed
+- pnpm --filter storefront test:e2e:unit: 428 passed (รวม sfui-baseline AC-5, sfui-7-ui-pristine AC-19 — เพิ่ม hash ของ item.tsx, sfui-15 AC-42 — เพิ่ม order-items-preview ในรายการยกเว้น)
+- pnpm dlx shadcn@4.23.1 add item --dry-run --diff → item.tsx "No changes.", separator.tsx "No changes." (skip)
+- pnpm lint: 0 errors · pnpm typecheck: ผ่าน · pnpm --filter storefront build: ผ่าน
