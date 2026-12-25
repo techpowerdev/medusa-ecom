@@ -1,0 +1,34 @@
+GB-N23 — ผล test (spec 04 กฎ 76–77, AC-618–620) · 2026-12-26 · ฐาน origin/develop 12ca2246
+
+## Red (ก่อนเขียนโค้ด)
+vitest src/gb-n23-group-list.test.ts → failed (ไม่มี module @lib/util/group-list) — no tests
+vitest src/gb-n23-group-list-page.test.tsx → เขียนก่อน page/คอมโพเนนต์ (import route group-buy/[campaignId] ที่ยังไม่มี)
+e2e /th/group-buy/<id> บน develop 12ca2246 → 404 (ไม่มีหน้านี้) → docs/evidence/r75/GB-N23/before-{390,1280}.png
+
+## Green — unit
+vitest src/gb-n23-group-list.test.ts → 19 passed / 19 (AC-618)
+  ✓ poolJoinState ตามลำดับ closed → sold_out → other_group → target_reached → mine → full → joinable (ตาราง 10 แถว + target ตาม target_type)
+  ✓ rankPools ใกล้ครบก่อน → ends_at → join_token, ไม่ joinable ต่อท้าย, ไม่แก้ array เดิม
+  ✓ featuredPool ข้ามเต็ม/ครบเป้า, null เมื่อไม่มี joinable; otherJoinableCount = joinable − 1 (ต่ำสุด 0); sold_out → ไม่มี joinable
+  ✓ GROUP_JOIN_STATE_LABEL (sold_out = FLASH_ITEM_QUOTA_FULL_TEXT)
+vitest src/gb-n23-group-list-page.test.tsx → 7 passed / 7 (AC-619)
+  ✓ countdown ของ 2 pool ตรง ends_at ของตัวเอง, ลำดับ rankPools, ลิงก์ join → /th/g/<token>, แถวเต็มไม่มีลิงก์, "กลุ่มที่ <ลำดับ>"
+  ✓ sold_out → group-list-sold-out ไม่มีลิงก์ join/ปุ่มสร้างทีม แต่เห็นความคืบหน้า
+  ✓ ไม่มี joinable (pool) → group-list-empty; team/both → ปุ่มสร้างทีม
+  ✓ membership ในกลุ่ม X → X mine มีลิงก์, แถวอื่น other_group + group-list-in-other-group; cancelled ไม่นับ; อ่านไม่ได้ → ไม่ซ่อน
+  ✓ ไม่พบแคมเปญ → notFound; สินค้าไม่ขายใน region / โหลดล้ม → ข้อความกฎ 80e ไม่มีลิงก์ join/ปุ่มสร้างทีม
+pnpm --filter storefront test:unit → Test Files 257 passed / 257, Tests 3594 passed / 3594
+playwright --project=unit → 431 passed / 431
+
+## Green — e2e (medusa develop :9223 + next build/start :8223 ในเครื่อง, ไม่ใช้ Stripe)
+e2e/gb-n23-group-list.spec.ts → 3 passed / 3 (AC-620)
+  ✓ 390px: ลำดับ 2/5, 0/5, เต็ม (3/5 2/2 คน); countdown สองแถวแรกต่างกัน; แถวเต็ม data-join-state=full ไม่มีลิงก์; ไม่ล้นแนวนอน; คลิกแถวแรก → /th/g/<token>
+  ✓ 1280px: เหมือนข้างบน
+  ✓ แคมเปญที่ไม่มีอยู่ → 404
+  → docs/evidence/r75/GB-N23/after-{390,1280}.png
+e2e ที่ใช้ helper/หน้ากลุ่มร่วม (next dev :8223): gb-n12-card-group-price, group-buy-group-page, group-buy-home-campaigns,
+  gb-n14-group-card-flash + gb-n23 → 18 passed / 18
+
+## อื่นๆ
+pnpm lint && pnpm typecheck → ผ่าน (0 error)
+pnpm --filter storefront build → ผ่าน (route ƒ /[countryCode]/group-buy/[campaignId])
