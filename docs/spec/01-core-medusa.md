@@ -4526,7 +4526,7 @@ CORE-N28 migration script 1 ตัว (Settings module ของ Medusa — layo
      (a) component ใหม่ `OrderItemsPreview` ที่ `src/modules/common/components/order-items-preview/index.tsx` (ผู้ใช้จริง 2 ที่: `order-card` + แถวซื้อกลุ่มของ GB-N11 กฎ 64 spec 04 — ไม่ใช่ abstraction ล่วงหน้า)
          รับ `items: { id: string; title: string; thumbnail?: string | null; quantity: number }[]` และใช้ `orderPreview` เดิม (`lib/util/order-preview.ts` — สูงสุด 3 line, "+N" นับ line ที่ไม่แสดง; กฎ 43/AC-79 ไม่เปลี่ยน)
      (b) container testid `order-items-preview` = `grid grid-cols-1 small:grid-cols-3 gap-3 my-4` (390 = 1 รายการต่อแถว, ≥1024 = 3 คอลัมน์ — การ์ดที่มี ≤ 3 line สูงแถวเดียวที่ 1280);
-         แต่ละรายการใช้ shadcn `Item` (เพิ่มด้วย `pnpm dlx shadcn@4.23.1 add item` — ไฟล์ `src/components/ui/item.tsx` ตรงตัวจาก CLI ห้ามแก้; ADR-030) testid `order-item` บน `Item` (`size="sm"`, ปรับระยะด้วย className เช่น `p-0 gap-3 min-w-0`):
+         แต่ละรายการใช้ shadcn `Item` (เพิ่มด้วย `pnpm dlx shadcn@4.23.1 add item` — ไฟล์ `src/components/ui/item.tsx` ตรงตัวจาก CLI ห้ามแก้; CLI จะถามเขียนทับ `separator.tsx` ที่มีอยู่ → ตอบไม่เขียนทับ diff มีแค่ `item.tsx`; ADR-030) testid `order-item` บน `Item` (`size="sm"`, ปรับระยะด้วย className เช่น `p-0 gap-3 min-w-0`):
          `ItemMedia variant="image"` testid `order-item-thumbnail` className `size-16 shrink-0` ห่อ `Thumbnail` เดิม `size="square"` (placeholder เดิมเมื่อไม่มีรูป);
          `ItemContent` (`min-w-0 break-words`) มี `item-title` + "x" + `item-quantity` ด้วย element/class ข้อความเดิมของ `order-card/index.tsx:74-82` (ไม่ใช้ `ItemTitle` เพื่อคงตัวอักษร — ค่าที่คาดวัดจาก develop ตามข้อ (f))
      (c) "+N รายการ" (`order-card-more-count` เดิม, ข้อความ "+ N" และ "รายการ" เดิม) เป็นบรรทัดข้อความใต้ grid (ไม่ใช่ cell สูงเท่ารูป)
@@ -4601,7 +4601,7 @@ CORE-N28 migration script 1 ตัว (Settings module ของ Medusa — layo
   (3) `item-title` = ชื่อสินค้า, `order-card-status` และ `order-display-id` ยังแสดง; 390: `document.documentElement.scrollWidth ≤ innerWidth`;
   (4) font ของ `item-title`/`item-quantity` = ค่าที่วัดบน develop (กฎ 207f — เขียนค่าคงที่ในไฟล์ test พร้อม comment ที่มา);
   e2e เดิมที่อ้าง `order-card` ผ่าน (grep — อย่างน้อย `core-store`, `sfui-9d-font`, `core-n20-order-list-status`, `gb-n10-paid-group-order-once`, `core-68-orders-pagination`, `core-78-orders-page-cleanup`,
-  `core-108-pagination-chip`, `sfui-19c-search-pagination`, `thai-ui-cart-order`, `pay-29-promptpay-session-expired`); `sfui-baseline.unit.spec.ts` (AC-5) ผ่าน
+  `core-108-pagination-chip`, `sfui-19c-search-pagination`, `thai-ui-cart-order`, `pay-29-promptpay-session-expired`, `group-buy-account-orders` (`:212-217` อ้าง `order-card`/`order-card-group-buy`)); `sfui-baseline.unit.spec.ts` (AC-5) ผ่าน
 - AC-588 (CORE-N28, กฎ 208 a–c) integration `integration-tests/http/core-n28-promotion-note-layout.spec.ts` (`TEST_TYPE=integration:http`, Settings module จริง):
   (1) ไม่มี default layout → รัน default export ของ script → `getSystemDefaultLayoutConfiguration("promotion.list")` และ `("promotion.details")` มี `widget:<id>` `{ order: -1 }` (ล้มบน develop — ไม่มี script);
   (2) default layout ของ `promotion.details` มี entry อื่น (`core:PromotionGeneralSection` `{ order: 2 }`, `widget:x` `{ hidden: true }`) → entry เดิมคงอยู่ครบ + มี `widget:<id>`;

@@ -56,5 +56,5 @@ route รายการ `GET /store/customers/me/group-buy/memberships` เพ�
 ทางเลือก: (1) **เพิ่ม `order.items` แบบ allow-list (`id`, `title`, `thumbnail`, `quantity`) ใน `query.graph` เดิมของ route รายการ** ·
 (2) storefront เรียก route รายตัวต่อแถว — N+1 (สูงสุด 50 request ต่อหน้า) ·
 (3) storefront อ่านสินค้าของแคมเปญผ่าน `/store/products` — ต้องเพิ่ม product/variant ของแคมเปญใน response อยู่ดี และได้ชื่อ/รูป**ปัจจุบัน**ไม่ใช่ snapshot ของ order (ต่างจากการ์ด order ปกติที่ใช้ line item)
-การตัดสินใจ (เสนอ): (1) — เป็นข้อมูล order ของผู้เรียกเอง ซึ่ง route รายตัวคืนอยู่แล้ว (ข้อ 3 ไม่เปลี่ยน — ไม่คืนราคา/tax/metadata ของ line item ในรายการ); query เดียวต่อ request เท่าเดิม
+การตัดสินใจ (owner อนุมัติ 2026-12-25): (1) — เป็นข้อมูล order ของผู้เรียกเอง ซึ่ง route รายตัวคืนอยู่แล้ว (ข้อ 3 ไม่เปลี่ยน — ไม่คืนราคา/tax/metadata ของ line item ในรายการ); query เดียวต่อ request เท่าเดิม
 ผลที่ตามมา: + ไม่มี request เพิ่ม/N+1, ชื่อและรูปตรงกับ order; − payload ของรายการโตขึ้นเล็กน้อย (≤ 50 แถว) และ test allow-list ของ GB-22 ต้องปรับ

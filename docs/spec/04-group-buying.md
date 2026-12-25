@@ -1385,7 +1385,7 @@ closure `refund_email`: `src/lib/*` → CI รัน pay-19 · × feature: ไ�
   **owner ตอบ 2026-12-25 = (ก)** แสดงตามเดิม
 
 ## Follow-up r73 — แถวคำสั่งซื้อแบบกลุ่มแสดงชื่อและรูปสินค้า (2026-12-25 — owner อนุมัติ)
-Status: draft · ตรวจบน develop `9179c3e4` · ต่อจากกฎข้อ 63 · AC-586–587 (584–585, 588–589 = spec 01 CORE-N27/N28)
+Status: accepted (owner อนุมัติ 2026-12-25 — Q-R73-4 = ก, ADR-016 ภาคผนวก accepted) · ตรวจบน develop `9179c3e4` · ต่อจากกฎข้อ 63 · AC-586–587 (584–585, 588–589 = spec 01 CORE-N27/N28)
 Goal (owner's words — ผ่าน session หลัก): แถวในส่วน "คำสั่งซื้อแบบกลุ่ม" ไม่มีชื่อหรือรูปสินค้า (มีแค่ชื่อแคมเปญ เช่น `GB-7a2 1798157942627`) → แสดงชื่อสินค้าและรูปเล็กของแต่ละแถว ให้สม่ำเสมอกับการ์ดคำสั่งซื้อปกติ
 Out of scope: หน้าชำระเงิน `/account/orders/:id/pay` และ route รายตัว (`group-buy/orders/:order_id` คืน items อยู่แล้ว) · หน้ากลุ่ม `/g/*` · เปลี่ยนชื่อแคมเปญ
 
@@ -1408,7 +1408,7 @@ Out of scope: หน้าชำระเงิน `/account/orders/:id/pay` แ
 none
 
 ### API routes (r73 — GB-N11)
-`GET /store/customers/me/group-buy/memberships` (GB-8, auth customer เดิม): `memberships[].order` เพิ่ม `items: { id, title, thumbnail, quantity }[]` (allow-list — ADR-016 ภาคผนวก 2026-12-25 proposed) ไม่เปลี่ยน key อื่น
+`GET /store/customers/me/group-buy/memberships` (GB-8, auth customer เดิม): `memberships[].order` เพิ่ม `items: { id, title, thumbnail, quantity }[]` (allow-list — ADR-016 ภาคผนวก 2026-12-25 accepted) ไม่เปลี่ยน key อื่น
 
 ### Business rules (r73 — GB-N11)
 64. (GB-N11) แถว `group-order-card` แสดงสินค้าของ draft order:
