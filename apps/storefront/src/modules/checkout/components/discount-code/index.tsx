@@ -3,6 +3,8 @@
 import { Button as LoadingButton } from "@/components/button"
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -90,6 +92,8 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
   const [cardError, setCardError] = React.useState<{ code: string; message: string } | null>(null)
   // CORE-N33 (กฎข้อ 215c): โค้ดของการ์ดที่รอยืนยันใน AlertDialog (null = dialog ปิด)
   const [confirmCode, setConfirmCode] = React.useState<string | null>(null)
+  // ปุ่มการ์ดที่เปิด dialog — dialog เปิดแบบ controlled (ไม่มี AlertDialogTrigger) จึงคืน focus เองตอนปิด (spec 09 กฎ 131a)
+  const confirmReturnRef = React.useRef<HTMLElement | null>(null)
   const busyRef = React.useRef(false)
   // CORE-40 (กฎข้อ 98b): ชุดโค้ดจาก action ที่สำเร็จล่าสุด ผูกกับ prop `cart.promotions` ที่เห็นตอนนั้น —
   // prop เปลี่ยน (cart refresh แล้ว) = ข้อมูลใหม่กว่า → กลับไปใช้ prop
@@ -199,8 +203,9 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
   const cards = publicCodesForCart(publicCodes, cart.currency_code)
   // CORE-N33 (กฎข้อ 215a–c): ซื้อกลุ่ม → ปุ่มทุกใบปิด; แฟลช → ยืนยันก่อน; ฟอร์มพิมพ์เองไม่เปลี่ยน (215d)
   const conflict = promoConflict({ promotions: cart.promotions, flashUnits })
-  const onCardApply = (code: string) => {
+  const onCardApply = (code: string, trigger: HTMLElement) => {
     if (conflict === "flash") {
+      confirmReturnRef.current = trigger
       setConfirmCode(code)
       return
     }
@@ -412,7 +417,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
                         variant="outline"
                         disabled={applied || busy || conflict === "group_buy"}
                         isLoading={applyingCode === card.code}
-                        onClick={() => onCardApply(card.code)}
+                        onClick={(event) => onCardApply(card.code, event.currentTarget)}
                         data-testid="public-promo-apply"
                       >
                         {applied ? "ใช้แล้ว" : "ใช้โค้ด"}
@@ -423,7 +428,15 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
               })}
             </ItemGroup>
             <AlertDialog open={confirmCode !== null} onOpenChange={(open) => !open && setConfirmCode(null)}>
-              <AlertDialogContent data-testid="public-promo-confirm">
+              {/* review #1106: ยกเลิก = AlertDialogCancel → Radix focus ปุ่มนี้ตอนเปิด (cancelRef) และ Esc/ยกเลิกปิดโดยไม่ส่ง request */}
+              <AlertDialogContent
+                data-testid="public-promo-confirm"
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault()
+                  confirmReturnRef.current?.focus()
+                  confirmReturnRef.current = null
+                }}
+              >
                 <AlertDialogHeader>
                   <AlertDialogTitle>ใช้โค้ดแทนราคาแฟลช?</AlertDialogTitle>
                   <AlertDialogDescription>
@@ -431,17 +444,10 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <LoadingButton
-                    variant="outline"
-                    type="button"
-                    onClick={() => setConfirmCode(null)}
-                    data-testid="public-promo-confirm-cancel"
-                  >
-                    ยกเลิก
-                  </LoadingButton>
-                  <LoadingButton type="button" onClick={onConfirmApply} data-testid="public-promo-confirm-apply">
+                  <AlertDialogCancel data-testid="public-promo-confirm-cancel">ยกเลิก</AlertDialogCancel>
+                  <AlertDialogAction onClick={onConfirmApply} data-testid="public-promo-confirm-apply">
                     ใช้โค้ด
-                  </LoadingButton>
+                  </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>

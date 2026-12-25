@@ -140,6 +140,31 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
     expect(applyPromotions).toHaveBeenCalledWith(["PUB10"])
   })
 
+  it("แฟลช: focus — เปิดแล้วอยู่ที่ปุ่มยกเลิกใน dialog; ยกเลิก/ESC ไม่ส่ง request และ focus คืนปุ่มการ์ด (review #1106)", async () => {
+    await render({ cart: cart(), publicCodes: [pub("PUB10")], flashUnits: { l1: 1 } })
+
+    const open = async () => {
+      applyOf("PUB10").focus()
+      await click(applyOf("PUB10"))
+      const dialog = byTestId("public-promo-confirm")!
+      await vi.waitFor(() => expect(document.activeElement).toBe(byTestId("public-promo-confirm-cancel")))
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    }
+
+    await open()
+    await click(byTestId("public-promo-confirm-cancel"))
+    await vi.waitFor(() => expect(byTestId("public-promo-confirm")).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(applyOf("PUB10")))
+
+    await open()
+    await act(async () => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+    })
+    await vi.waitFor(() => expect(byTestId("public-promo-confirm")).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(applyOf("PUB10")))
+    expect(applyPromotions).not.toHaveBeenCalled()
+  })
+
   it("แฟลช: ฟอร์มพิมพ์โค้ดเองไม่มี dialog (กฎข้อ 215d)", async () => {
     applyPromotions.mockResolvedValueOnce({ ok: true, codes: ["TYPED"] })
     await render({ cart: cart(), publicCodes: [pub("PUB10")], flashUnits: { l1: 1 } })

@@ -78,3 +78,19 @@
 ## e2e unit project (pnpm --filter storefront test:e2e:unit) — 430 passed (รวม evidence-budget)
 
 ## pnpm lint && pnpm typecheck — ผ่าน (0 errors; warning เดิมที่ไม่ได้แตะ)
+
+## แก้ตาม review #1106 (ปุ่มยกเลิกเป็น AlertDialogCancel + คืน focus) — ผลรอบนี้
+### unit src/core-n33-promo-conflict.test.ts
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > มีโค้ด GB-* → group_buy แม้มีแฟลช
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > GB- ไม่สนตัวพิมพ์
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > flashUnits { l1: 1 } → flash
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > flashUnits { l1: 0 } / ว่าง / ไม่ส่ง → null
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > code ที่มีคำว่า GB แต่ไม่ขึ้นต้น GB- → ไม่นับ
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > AC-650: cart มี GB-X → ปุ่ม public-promo-apply ทุกใบ disabled + public-promo-conflict
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > ไม่มีความขัดแย้ง → ไม่มี conflict/dialog ใช้โค้ดทันที
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: กดใช้โค้ด → dialog; ยกเลิก → ปิด ไม่มี request; ยืนยัน → ส่งชุดเดิม + code
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: focus — เปิดแล้วอยู่ที่ปุ่มยกเลิกใน dialog; ยกเลิก/ESC ไม่ส่ง request และ focus คืนปุ่มการ์ด (review #1106)
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: ฟอร์มพิมพ์โค้ดเองไม่มี dialog (กฎข้อ 215d)
+### unit storefront ทั้งชุด: Test Files 252 passed (252) · Tests 3520 passed (3520)
+### e2e prod build: core-n33-public-promo-flash-confirm + core-n32-public-promo-list + flash-sale-storefront — 6 passed
+### pnpm lint && pnpm typecheck — ผ่าน (0 errors)
