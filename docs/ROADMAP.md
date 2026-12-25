@@ -542,7 +542,7 @@ Depends ทุกตัว = PR เอกสาร r76 · branch `feat/<TASK>-<s
 | Task | spec | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|---|
 | CORE-N29 | 01 | helper "โค้ดสาธารณะ" + `GET /store/promotion-codes` สาธารณะ ≤ 2 query, กรองใน DB มีเพดานแถว (กฎ 209–210) | AC-640–642 | — | 120+280 | — | ☑ |
-| CORE-N30 | 01 | guard `metadata.storefront_public` บน `POST /admin/promotions(/:id)` (กฎ 211) | AC-643 | CORE-N29 | 90+200 | — | ☐ |
+| CORE-N30 | 01 | guard `metadata.storefront_public` บน `POST /admin/promotions(/:id)` (กฎ 211) | AC-643 | CORE-N29 | 90+200 | — | ☑ |
 | CORE-N31 | 01 | widget admin สวิตช์แสดงโค้ด + ลิงก์แชร์ (base จาก `GET /admin/storefront-url` อ่าน `STOREFRONT_URL` runtime) (กฎ 212) | AC-644 | CORE-N30 | 140+180 | ✓ admin | ☐ |
 | CORE-N32 | 01 | การ์ดโค้ดสาธารณะ `/cart` + checkout + ปุ่ม "ใช้โค้ด" (กฎ 213–214) | AC-645–647 | CORE-N29 | 150+230 | ✓ 390/1280 | ☐ |
 | CORE-N33 | 01 | เตือนก่อนใช้โค้ด: แฟลช = dialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | AC-648–650 | CORE-N32 | 70+200 | ✓ | ☐ |
