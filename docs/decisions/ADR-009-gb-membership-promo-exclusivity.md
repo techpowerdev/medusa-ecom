@@ -143,3 +143,21 @@ CI #688 `group-buy-join.spec.ts` AC-14) และ `computeAdjustmentsForPreviewW
   ไม่รู้จัก (เตือน/เพิ่ม rule `ne` ซ้อน) — runbook `production.md` ระบุวิธีจัดการ; downgrade ข้าม BullMQ ทำตาม runbook เดิม
 − เช็กลิสต์ bump (spec 07) ต้องตรวจพฤติกรรม prefilter ของ Promotion module ทุกครั้ง
 
+## ภาคผนวก r75 (2026-12-25) — กลุ่มครบเป้าแล้วปิดรับ join ใต้ lock
+สถานะ: **accepted** (owner 2026-12-25 เลือกทาง ก) · spec 04 กฎ 70, GB-N17
+
+**บริบท** — กลุ่มเปลี่ยนเป็น `succeeded` ผ่าน subscriber ของ `group_buy.group.succeeded` หลัง `joinGroupWorkflow` ปล่อย lock; `assertJoinAllowed` ไม่ตรวจครบเป้า
+→ ระหว่างนั้น join ผ่านได้และคนเข้าเกินเป้า (เมื่อไม่ตั้ง `max_people_per_group` หรือตั้งเกินเป้า) owner สั่งตรวจครบเป้าใต้ lock และให้ตรวจว่าขัดข้อ 5 เรื่องที่ 1 ไหม
+("สมาชิกเดิมสั่งเพิ่มได้แม้กลุ่มเต็มจำนวนคน") — ข้อ 5 พูดถึง `max_people_per_group` แต่ทับกันเมื่อเป้าเป็น people และ `max_people_per_group = target_value`
+
+**ทางเลือก**
+- ก. ครบเป้า → 409 `GB_GROUP_TARGET_REACHED` **ทุกคน** (รวมสมาชิกเดิม)
+- ข. ครบเป้า → 409 เฉพาะคนใหม่ สมาชิกเดิมสั่งเพิ่มได้จนสถานะเปลี่ยน
+
+**การตัดสินใจ** ก — ข้อ 5 ยังใช้ตามเดิมเมื่อกลุ่ม**ยังไม่ครบเป้า** (เต็มจำนวนคนแต่เป้าเป็น orders/units); ครบเป้า = สำเร็จตามดีไซน์หลัก
+หลัง `succeeded` สมาชิกเดิมสั่งเพิ่มไม่ได้อยู่แล้ว (กฎ 10) ทาง ก ทำให้ผลไม่ขึ้นกับจังหวะของ subscriber · lock ลำดับเดิม ไม่มี lock ใหม่
+
+**ผลที่ตามมา**
++ ความคืบหน้าไม่เกินเป้าจาก race · test พิสูจน์ได้โดยตั้ง progress ถึงเป้าขณะ `open`
+− subscriber ที่ล้ม/ล่าช้าทำให้กลุ่มปิดรับจน job ตัดสินที่ `ends_at` (ผลเดิมคือ succeed — ถูกต้อง)
+
