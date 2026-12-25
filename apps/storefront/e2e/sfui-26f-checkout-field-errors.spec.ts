@@ -3,6 +3,7 @@ import { Page, Request } from "@playwright/test"
 import { fieldErrorMessage } from "../src/lib/util/field-validation"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { openDiscountDialog } from "./support/discount"
 import { createVoucher } from "./support/evoucher"
 import { addAddresses } from "./support/group-buy"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey, signInAs, variantOf } from "./support/medusa"
@@ -395,7 +396,7 @@ const saveFromOtherTab = async (context: Parameters<typeof signInAs>[0], same: b
 
 /** ใส่โค้ดส่วนลด → cart refresh (แบบ core-4j-checkout-discount-address) */
 const applyDiscount = async (page: Page, code: string) => {
-  await page.getByTestId("add-discount-button").click()
+  await openDiscountDialog(page)
   await page.getByTestId("discount-input").fill(code)
   await page.getByTestId("discount-apply-button").click()
   await expect(page.getByTestId("discount-row")).toHaveCount(1)

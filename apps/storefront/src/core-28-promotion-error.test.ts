@@ -43,7 +43,8 @@ const render = async (props: { cart: never } = { cart }) => {
   })
 }
 
-const byTestId = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+// CORE-N35 (spec 01 กฎข้อ 217): ช่องใส่โค้ดอยู่ใน Dialog ที่ render ผ่าน portal (document.body) — หาใน document
+const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 
 const click = async (id: string) => {
   await act(async () => {
@@ -85,7 +86,8 @@ describe("CORE-28: promotion-error เห็นได้แม้ช่องใ
     expect(applyPromotions).toHaveBeenCalledWith(["SAVE10", "EXPIRED"])
     const message = byTestId("promotion-error")!.textContent
 
-    await click("add-discount-button")
+    // CORE-N35 (กฎข้อ 217): ปิด dialog ด้วยปุ่มปิด (เดิมกดปุ่มเปิดซ้ำเพื่อสลับช่อง)
+    await click("discount-dialog-close")
     expect(byTestId("discount-input"), "ช่องใส่โค้ดต้องปิดแล้ว").toBeNull()
     expect(byTestId("promotion-error")?.textContent).toBe(message)
 
@@ -206,7 +208,7 @@ describe("CORE-40: action โค้ดค้างได้ทีละหนึ
   const applyButton = () => byTestId("discount-apply-button") as HTMLButtonElement
   const removeButtons = () =>
     Array.from(
-      container.querySelectorAll<HTMLButtonElement>('[data-testid="remove-discount-button"]')
+      document.querySelectorAll<HTMLButtonElement>('[data-testid="remove-discount-button"]')
     )
 
   // ส่งฟอร์มตรงๆ (ไม่ผ่านปุ่ม) — จำลองกด Enter ในช่องใส่โค้ดแม้ปุ่ม disabled

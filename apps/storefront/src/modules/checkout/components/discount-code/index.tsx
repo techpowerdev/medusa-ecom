@@ -13,6 +13,14 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { Input } from "@/components/ui/input"
@@ -34,6 +42,7 @@ import {
   publicCodeTerms,
 } from "@lib/util/public-promotion"
 import { HttpTypes } from "@medusajs/types"
+import { X } from "lucide-react"
 import Trash from "@modules/common/icons/trash"
 import ErrorMessage from "../error-message"
 import { SubmitButton } from "../submit-button"
@@ -80,7 +89,10 @@ type DiscountCodeProps = {
 }
 
 const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], flashUnits }) => {
+  // CORE-N35 (spec 01 กฎข้อ 217a): isOpen = open ของ discount-dialog (controlled)
   const [isOpen, setIsOpen] = React.useState(false)
+  const countId = React.useId()
+  const headingId = React.useId()
   // SFUI-26g (กฎ 102d; session หลัก 2026-12-02 Q2 = ค): error ของการลบโค้ด = ระดับฟอร์ม (Alert นอก isOpen — กฎ 85)
   // error ของการใส่โค้ด = fieldErrors.code ของ action → FieldError ใต้ discount-input
   const [removeError, setRemoveError] = React.useState("")
@@ -169,6 +181,10 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
 
     // ล้างช่องหลังส่งทุกครั้ง (พฤติกรรมเดิม) — setValue ไม่ตรวจ schema จึงไม่ล้าง error ที่คืนด้านล่าง
     form.setValue("code", "")
+    // CORE-N35 (กฎข้อ 217f): สำเร็จ → ปิด dialog; ล้ม → เปิดค้างพร้อม error (ไม่เปิดเองถ้าลูกค้าปิดไปแล้ว)
+    if (!message) {
+      setIsOpen(false)
+    }
     return message ? { fieldErrors: { code: message } } : null
   }
 
@@ -194,6 +210,9 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
     try {
       const message = await submitPromotionCodes([...knownCodes(), code], code, PROMOTION_FAILED, rememberCodes)
       setCardError(message ? { code, message } : null)
+      if (!message) {
+        setIsOpen(false)
+      }
     } finally {
       busyRef.current = false
       setApplyingCode(null)
@@ -220,79 +239,188 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
   }
   const appliedCodes = new Set((cart.promotions ?? []).flatMap((p) => (p.code ? [p.code.toLowerCase()] : [])))
   const codeError = form.formState.errors.code?.message ?? ""
-  // CORE-28 (กฎข้อ 85): error ของการใส่โค้ดยังเห็นเมื่อปิดช่อง — แสดงที่ระดับฟอร์มแทนจนกว่าจะเปิดช่องอีกครั้ง
-  const formError = removeError || (isOpen ? "" : codeError)
+  // CORE-28 (กฎข้อ 85) + CORE-N35 (กฎข้อ 217g): error ของการใส่โค้ด (ฟอร์ม/การ์ด) ยังเห็นเมื่อ dialog ปิด — แสดงในสรุปแทน
+  // จนกว่าจะเปิด dialog อีกครั้ง (กลับไปเป็น FieldError ของช่อง/ใต้การ์ด); error ของการลบอยู่ในสรุปเสมอ
+  const formError = removeError || (isOpen ? "" : codeError || cardError?.message || "")
 
   return (
     <div className="w-full bg-white flex flex-col">
       <div className="text-sm leading-[1.4rem]">
-        <form {...formProps} className="w-full mb-5">
-          <Label className="flex gap-x-1 my-2 items-center">
-            {/* SFUI-23 (spec 09 กฎ 84): -ml-4 ให้ข้อความชิดซ้าย <form> (padding/พื้นที่กดคงตาม default) */}
-            <Button
-              variant="link"
-              className="-ml-4"
-              onClick={() => setIsOpen(!isOpen)}
-              type="button"
-              data-testid="add-discount-button"
-            >
-              เพิ่มโค้ดส่วนลด
-            </Button>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+          {/* CORE-N35 (กฎข้อ 217a1): ตัวครอบเป็น div (เดิม form) — ห้าม form ครอบ trigger/Dialog เพราะ React ส่ง submit
+              ผ่าน portal ขึ้น ancestor ใน React tree; form ตัวเดียวอยู่ใน DialogContent */}
+          <div className="w-full mb-5" data-testid="discount-code-section">
+            <Label className="flex gap-x-1 my-2 items-center">
+              {/* SFUI-23 (spec 09 กฎ 84) + CORE-N35 (กฎข้อ 217a2): -ml-4 ให้ข้อความชิดซ้าย discount-code-section (padding/พื้นที่กดคงตาม default) */}
+              <DialogTrigger asChild>
+                <Button
+                  variant="link"
+                  className="-ml-4"
+                  type="button"
+                  aria-describedby={cards.length > 0 ? countId : undefined}
+                  data-testid="add-discount-button"
+                >
+                  เพิ่มโค้ดส่วนลด
+                </Button>
+              </DialogTrigger>
+              {/* CORE-N35 (กฎข้อ 217d; Q-R76B-4 = ก) */}
+              {cards.length > 0 && (
+                <span id={countId} className="text-xs text-muted-foreground" data-testid="public-promo-count">
+                  มี {cards.length} โค้ดให้เลือก
+                </span>
+              )}
+            </Label>
 
-            {/* <Tooltip content="You can add multiple promotion codes">
-              <InformationCircleSolid className="text-muted-foreground" />
-            </Tooltip> */}
-          </Label>
+            {/* CORE-28 (กฎข้อ 85): error ของการลบโค้ด (และของการใส่โค้ดขณะ dialog ปิด) ต้องเห็นแม้ dialog ปิด */}
+            <ErrorMessage error={formError} data-testid="promotion-error" />
+          </div>
 
-          {isOpen && (
-            // SFUI-26g (spec 09 กฎ 99, 102d): Controller → Field → FieldLabel → Input → FieldError (promotion-error) ตามคู่มือ RHF ของ shadcn
-            // items-start + ปุ่มเว้นบนเท่าความสูง label + gap ของ Field (leading-snug ของ text-sm + gap-3) — ปุ่มตรงแนวช่องเสมอ
-            // แม้ FieldError ทำให้ Field สูงขึ้น (เดิม items-end ซึ่งพาปุ่มลงไปข้างข้อความ error)
-            <div className="flex w-full items-start gap-4">
-              {/* SFUI-5c: คง div ห่อเดิมของช่อง (ความกว้างช่อง/ปุ่มเท่าเดิม) — qa D1 ของ SFUI-26g: FieldError ไม่นับในความกว้าง
-                  ของคอลัมน์ (contain inline-size) จึงตัดบรรทัดตามความกว้างช่อง แทนการขยายช่องและดันปุ่มไปขวา */}
-              <div className="flex flex-col gap-1 [&_[data-slot=field-error]]:contain-inline-size">
-                <Controller
-                  name="code"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid || undefined}>
-                      <FieldLabel htmlFor={INPUT_ID} data-testid="discount-input-label">
-                        โค้ดส่วนลด
-                      </FieldLabel>
-                      <Input
-                        {...field}
-                        id={INPUT_ID}
-                        type="text"
-                        autoFocus={false}
-                        aria-invalid={fieldState.invalid || undefined}
-                        aria-describedby={fieldState.invalid ? INPUT_ERROR_ID : undefined}
-                        data-testid="discount-input"
-                      />
-                      {fieldState.invalid && (
-                        <FieldError id={INPUT_ERROR_ID} data-testid="promotion-error">
-                          {fieldState.error?.message}
-                        </FieldError>
-                      )}
-                    </Field>
-                  )}
-                />
-              </div>
-              <SubmitButton
-                variant="outline"
-                className="mt-[calc(var(--text-sm)*var(--leading-snug)+var(--spacing)*3)]"
-                disabled={busy}
-                isLoading={isPending}
-                data-testid="discount-apply-button"
-              >
-                ใช้โค้ด
-              </SubmitButton>
+          {/* CORE-N35 (กฎข้อ 217b–c): แบบ add-address.tsx — ปุ่มปิดของเรา (ไทย) แทนปุ่มในตัวที่มี sr-only "Close";
+              ไม่ autofocus ช่องกรอก (focus แรกตาม Radix = ปุ่มปิด) */}
+          <DialogContent
+            showCloseButton={false}
+            className="max-h-[85vh] overflow-y-auto sm:max-w-md"
+            data-testid="discount-dialog"
+          >
+            <div className="flex items-center justify-between">
+              <DialogTitle>โค้ดส่วนลด</DialogTitle>
+              <DialogClose asChild>
+                <Button variant="ghost" size="icon" aria-label="ปิด" data-testid="discount-dialog-close">
+                  <X />
+                </Button>
+              </DialogClose>
             </div>
-          )}
+            <DialogDescription className="sr-only">กรอกโค้ดที่มี หรือเลือกโค้ดของร้านแล้วกดใช้โค้ด</DialogDescription>
 
-          {/* CORE-28 (กฎข้อ 85): error ของการลบโค้ด (และของการใส่โค้ดขณะช่องปิด) ต้องเห็นแม้ช่องใส่โค้ดปิด */}
-          <ErrorMessage error={formError} data-testid="promotion-error" />
-        </form>
+            <form {...formProps} className="w-full text-sm leading-[1.4rem]">
+              <div className="flex w-full items-start gap-4">
+                {/* SFUI-5c: คง div ห่อเดิมของช่อง (ความกว้างช่อง/ปุ่มเท่าเดิม) — qa D1 ของ SFUI-26g: FieldError ไม่นับในความกว้าง
+                    ของคอลัมน์ (contain inline-size) จึงตัดบรรทัดตามความกว้างช่อง แทนการขยายช่องและดันปุ่มไปขวา */}
+                <div className="flex flex-col gap-1 [&_[data-slot=field-error]]:contain-inline-size">
+                  <Controller
+                    name="code"
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid || undefined}>
+                        <FieldLabel htmlFor={INPUT_ID} data-testid="discount-input-label">
+                          โค้ดส่วนลด
+                        </FieldLabel>
+                        <Input
+                          {...field}
+                          id={INPUT_ID}
+                          type="text"
+                          autoFocus={false}
+                          aria-invalid={fieldState.invalid || undefined}
+                          aria-describedby={fieldState.invalid ? INPUT_ERROR_ID : undefined}
+                          data-testid="discount-input"
+                        />
+                        {fieldState.invalid && (
+                          <FieldError id={INPUT_ERROR_ID} data-testid="promotion-error">
+                            {fieldState.error?.message}
+                          </FieldError>
+                        )}
+                      </Field>
+                    )}
+                  />
+                </div>
+                <SubmitButton
+                  variant="outline"
+                  className="mt-[calc(var(--text-sm)*var(--leading-snug)+var(--spacing)*3)]"
+                  disabled={busy}
+                  isLoading={isPending}
+                  data-testid="discount-apply-button"
+                >
+                  ใช้โค้ด
+                </SubmitButton>
+              </div>
+            </form>
+            {cards.length > 0 && (
+              <section className="w-full text-sm leading-[1.4rem]" data-testid="public-promo-list" aria-labelledby={headingId}>
+                {/* CORE-N35 (กฎข้อ 217c): หัวข้อในกล่อง — h3 ใต้ DialogTitle (h2) */}
+                <h3 id={headingId} className="text-sm leading-6 font-semibold mb-2">
+                  เลือกโค้ดของร้าน
+                </h3>
+                {conflict === "group_buy" && (
+                  <p className="text-sm text-muted-foreground mb-2" data-testid="public-promo-conflict">
+                    {PROMO_CONFLICT_GROUP_BUY}
+                  </p>
+                )}
+                <ItemGroup className="gap-2">
+                  {cards.map((card) => {
+                    const terms = publicCodeTerms(card)
+                    const applied = appliedCodes.has(card.code.toLowerCase())
+                    const error = cardError?.code === card.code ? cardError.message : ""
+                    return (
+                      // `Item` ใส่ data-variant/data-size ก่อน `{...props}` — ล้างทั้งคู่ (แบบ order-items-preview): e2e กฎ 79 (sfui-19)
+                      // นับทุก `[data-variant][data-size]` เป็นปุ่ม แต่การ์ดไม่ใช่ปุ่ม (class ของ variant/size ยังมาจาก cva)
+                      <Item
+                        key={card.code}
+                        role="listitem"
+                        variant="outline"
+                        size="sm"
+                        className="flex-nowrap items-start"
+                        data-variant={undefined}
+                        data-size={undefined}
+                        data-testid="public-promo-card"
+                        data-code={card.code}
+                      >
+                        <ItemContent className="min-w-0">
+                          <ItemTitle className="flex-wrap">
+                            <Badge variant="secondary" className="max-w-full truncate" data-testid="public-promo-code">
+                              {card.code}
+                            </Badge>
+                            <span data-testid="public-promo-headline">{terms.headline}</span>
+                          </ItemTitle>
+                          {terms.details.map((detail) => (
+                            <ItemDescription key={detail} data-testid="public-promo-detail">
+                              {detail}
+                            </ItemDescription>
+                          ))}
+                          {error && <FieldError data-testid="public-promo-error">{error}</FieldError>}
+                        </ItemContent>
+                        <ItemActions>
+                          <LoadingButton
+                            variant="outline"
+                            disabled={applied || busy || conflict === "group_buy"}
+                            isLoading={applyingCode === card.code}
+                            onClick={(event) => onCardApply(card.code, event.currentTarget)}
+                            data-testid="public-promo-apply"
+                          >
+                            {applied ? "ใช้แล้ว" : "ใช้โค้ด"}
+                          </LoadingButton>
+                        </ItemActions>
+                      </Item>
+                    )
+                  })}
+                </ItemGroup>
+                <AlertDialog open={confirmCode !== null} onOpenChange={(open) => !open && setConfirmCode(null)}>
+                  {/* review #1106: ยกเลิก = AlertDialogCancel → Radix focus ปุ่มนี้ตอนเปิด (cancelRef) และ Esc/ยกเลิกปิดโดยไม่ส่ง request */}
+                  <AlertDialogContent
+                    data-testid="public-promo-confirm"
+                    onCloseAutoFocus={(event) => {
+                      event.preventDefault()
+                      confirmReturnRef.current?.focus()
+                      confirmReturnRef.current = null
+                    }}
+                  >
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>ใช้โค้ดแทนราคาแฟลช?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        สินค้าราคาแฟลชในตะกร้าจะกลับเป็นราคาปกติ เพราะใช้ร่วมกับโค้ดส่วนลดไม่ได้
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel data-testid="public-promo-confirm-cancel">ยกเลิก</AlertDialogCancel>
+                      <AlertDialogAction onClick={onConfirmApply} data-testid="public-promo-confirm-apply">
+                        ใช้โค้ด
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </section>
+            )}
+          </DialogContent>
+        </Dialog>
 
         {promotions.length > 0 && (
           <div className="w-full flex items-center">
@@ -369,90 +497,6 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
           </div>
         )}
 
-        {cards.length > 0 && (
-          <section className="w-full mt-2" data-testid="public-promo-list" aria-labelledby="public-promo-heading">
-            <h2 id="public-promo-heading" className="text-sm leading-6 font-semibold mb-2">
-              โค้ดส่วนลดที่ใช้ได้
-            </h2>
-            {conflict === "group_buy" && (
-              <p className="text-sm text-muted-foreground mb-2" data-testid="public-promo-conflict">
-                {PROMO_CONFLICT_GROUP_BUY}
-              </p>
-            )}
-            <ItemGroup className="gap-2">
-              {cards.map((card) => {
-                const terms = publicCodeTerms(card)
-                const applied = appliedCodes.has(card.code.toLowerCase())
-                const error = cardError?.code === card.code ? cardError.message : ""
-                return (
-                  // `Item` ใส่ data-variant/data-size ก่อน `{...props}` — ล้างทั้งคู่ (แบบ order-items-preview): e2e กฎ 79 (sfui-19)
-                  // นับทุก `[data-variant][data-size]` เป็นปุ่ม แต่การ์ดไม่ใช่ปุ่ม (class ของ variant/size ยังมาจาก cva)
-                  <Item
-                    key={card.code}
-                    role="listitem"
-                    variant="outline"
-                    size="sm"
-                    className="flex-nowrap items-start"
-                    data-variant={undefined}
-                    data-size={undefined}
-                    data-testid="public-promo-card"
-                    data-code={card.code}
-                  >
-                    <ItemContent className="min-w-0">
-                      <ItemTitle className="flex-wrap">
-                        <Badge variant="secondary" className="max-w-full truncate" data-testid="public-promo-code">
-                          {card.code}
-                        </Badge>
-                        <span data-testid="public-promo-headline">{terms.headline}</span>
-                      </ItemTitle>
-                      {terms.details.map((detail) => (
-                        <ItemDescription key={detail} data-testid="public-promo-detail">
-                          {detail}
-                        </ItemDescription>
-                      ))}
-                      {error && <FieldError data-testid="public-promo-error">{error}</FieldError>}
-                    </ItemContent>
-                    <ItemActions>
-                      <LoadingButton
-                        variant="outline"
-                        disabled={applied || busy || conflict === "group_buy"}
-                        isLoading={applyingCode === card.code}
-                        onClick={(event) => onCardApply(card.code, event.currentTarget)}
-                        data-testid="public-promo-apply"
-                      >
-                        {applied ? "ใช้แล้ว" : "ใช้โค้ด"}
-                      </LoadingButton>
-                    </ItemActions>
-                  </Item>
-                )
-              })}
-            </ItemGroup>
-            <AlertDialog open={confirmCode !== null} onOpenChange={(open) => !open && setConfirmCode(null)}>
-              {/* review #1106: ยกเลิก = AlertDialogCancel → Radix focus ปุ่มนี้ตอนเปิด (cancelRef) และ Esc/ยกเลิกปิดโดยไม่ส่ง request */}
-              <AlertDialogContent
-                data-testid="public-promo-confirm"
-                onCloseAutoFocus={(event) => {
-                  event.preventDefault()
-                  confirmReturnRef.current?.focus()
-                  confirmReturnRef.current = null
-                }}
-              >
-                <AlertDialogHeader>
-                  <AlertDialogTitle>ใช้โค้ดแทนราคาแฟลช?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    สินค้าราคาแฟลชในตะกร้าจะกลับเป็นราคาปกติ เพราะใช้ร่วมกับโค้ดส่วนลดไม่ได้
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel data-testid="public-promo-confirm-cancel">ยกเลิก</AlertDialogCancel>
-                  <AlertDialogAction onClick={onConfirmApply} data-testid="public-promo-confirm-apply">
-                    ใช้โค้ด
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </section>
-        )}
       </div>
     </div>
   )

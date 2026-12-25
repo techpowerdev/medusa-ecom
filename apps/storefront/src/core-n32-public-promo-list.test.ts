@@ -78,18 +78,24 @@ describe("DiscountCode การ์ดโค้ดสาธารณะ (กฎ�
       })),
     }) as never
 
+  // CORE-N35 (spec 01 กฎข้อ 217): การ์ดอยู่ใน Dialog `discount-dialog` (portal ที่ document.body) — render แล้วเปิด dialog ก่อนตรวจ
   const render = async (props: object) => {
     const { default: DiscountCode } = await import("@modules/checkout/components/discount-code")
     await act(async () => {
       root.render(createElement(DiscountCode, props as never))
     })
+    await act(async () => {
+      ;(document.querySelector('[data-testid="add-discount-button"]') as HTMLButtonElement).click()
+    })
+    expect(document.querySelector('[data-testid="discount-dialog"]')).not.toBeNull()
   }
-  const all = (sel: string) => Array.from(container.querySelectorAll<HTMLElement>(sel))
-  const card = (code: string) => container.querySelector<HTMLElement>(`[data-testid="public-promo-card"][data-code="${code}"]`)!
+  const all = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel))
+  const card = (code: string) => document.querySelector<HTMLElement>(`[data-testid="public-promo-card"][data-code="${code}"]`)!
   const applyOf = (code: string) => card(code).querySelector<HTMLButtonElement>('[data-testid="public-promo-apply"]')!
 
   beforeEach(() => {
     vi.clearAllMocks()
+    applyPromotions.mockReset()
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)
@@ -102,12 +108,12 @@ describe("DiscountCode การ์ดโค้ดสาธารณะ (กฎ�
 
   it("publicCodes=[] → ไม่มี public-promo-list (AC-647)", async () => {
     await render({ cart: cart(), publicCodes: [] })
-    expect(container.querySelector('[data-testid="public-promo-list"]')).toBeNull()
+    expect(document.querySelector('[data-testid="public-promo-list"]')).toBeNull()
   })
 
   it("ไม่ส่ง publicCodes → ไม่มี public-promo-list", async () => {
     await render({ cart: cart() })
-    expect(container.querySelector('[data-testid="public-promo-list"]')).toBeNull()
+    expect(document.querySelector('[data-testid="public-promo-list"]')).toBeNull()
   })
 
   it("การ์ดของ fixed สกุลอื่นถูกตัด; หัวข้อ + code/headline/detail ต่อการ์ด", async () => {
@@ -118,8 +124,9 @@ describe("DiscountCode การ์ดโค้ดสาธารณะ (กฎ�
         pub("USD5", { type: "fixed", value: 5, currency_code: "usd", target: "order" }),
       ],
     })
-    const list = container.querySelector('[data-testid="public-promo-list"]')!
-    expect(list.textContent).toContain("โค้ดส่วนลดที่ใช้ได้")
+    const list = document.querySelector('[data-testid="public-promo-list"]')!
+    // CORE-N35 (กฎข้อ 217c): หัวข้อเปลี่ยนจาก "โค้ดส่วนลดที่ใช้ได้" เป็น "เลือกโค้ดของร้าน"
+    expect(list.textContent).toContain("เลือกโค้ดของร้าน")
     expect(all('[data-testid="public-promo-card"]').map((c) => c.dataset.code)).toEqual(["PUB10"])
     expect(card("PUB10").querySelector('[data-testid="public-promo-code"]')!.textContent).toBe("PUB10")
     expect(card("PUB10").querySelector('[data-testid="public-promo-headline"]')!.textContent).toBe("ลด 10%")
@@ -140,9 +147,6 @@ describe("DiscountCode การ์ดโค้ดสาธารณะ (กฎ�
     applyPromotions.mockReturnValueOnce(new Promise((r) => (resolve = r)))
     await render({ cart: cart(["SAVE5"]), publicCodes: [pub("PUB10"), pub("OTHER")] })
     await act(async () => {
-      ;(container.querySelector('[data-testid="add-discount-button"]') as HTMLButtonElement).click()
-    })
-    await act(async () => {
       applyOf("PUB10").click()
     })
     await act(async () => {
@@ -155,11 +159,16 @@ describe("DiscountCode การ์ดโค้ดสาธารณะ (กฎ�
     expect(applyOf("PUB10").getAttribute("aria-busy")).toBe("true")
     expect(applyOf("OTHER").disabled).toBe(true)
     expect(applyOf("OTHER").getAttribute("aria-busy")).toBeNull()
-    expect((container.querySelector('[data-testid="discount-apply-button"]') as HTMLButtonElement).disabled).toBe(true)
-    expect((container.querySelector('[data-testid="remove-discount-button"]') as HTMLButtonElement).disabled).toBe(true)
+    expect((document.querySelector('[data-testid="discount-apply-button"]') as HTMLButtonElement).disabled).toBe(true)
+    expect((document.querySelector('[data-testid="remove-discount-button"]') as HTMLButtonElement).disabled).toBe(true)
     await act(async () => resolve({ ok: true, codes: ["SAVE5", "PUB10"] }))
+    // CORE-N35 (กฎข้อ 217f): สำเร็จ → dialog ปิด; เปิดอีกครั้งแล้วการ์ดอื่นกดได้
+    expect(document.querySelector('[data-testid="discount-dialog"]')).toBeNull()
+    await act(async () => {
+      ;(document.querySelector('[data-testid="add-discount-button"]') as HTMLButtonElement).click()
+    })
     expect(applyOf("OTHER").disabled).toBe(false)
-    expect(container.querySelector('[data-testid="public-promo-error"]')).toBeNull()
+    expect(document.querySelector('[data-testid="public-promo-error"]')).toBeNull()
   })
 
   it("Medusa ไม่ใส่โค้ด → public-promo-error ใต้การ์ดนั้น = PROMOTION_NOT_APPLICABLE", async () => {
@@ -171,7 +180,7 @@ describe("DiscountCode การ์ดโค้ดสาธารณะ (กฎ�
     await vi.waitFor(() => expect(card("OTHER").querySelector('[data-testid="public-promo-error"]')).not.toBeNull())
     expect(card("OTHER").querySelector('[data-testid="public-promo-error"]')!.textContent).toBe(PROMOTION_NOT_APPLICABLE)
     expect(card("PUB10").querySelector('[data-testid="public-promo-error"]')).toBeNull()
-    expect(container.querySelector('[data-testid="promotion-error"]')).toBeNull()
+    expect(document.querySelector('[data-testid="promotion-error"]')).toBeNull()
   })
 
   it("action ล้ม → PROMOTION_FAILED ใต้การ์ด; กดการ์ดอื่น → error เดิมหาย", async () => {
@@ -186,7 +195,7 @@ describe("DiscountCode การ์ดโค้ดสาธารณะ (กฎ�
     await act(async () => {
       applyOf("OTHER").click()
     })
-    expect(container.querySelector('[data-testid="public-promo-error"]')).toBeNull()
+    expect(document.querySelector('[data-testid="public-promo-error"]')).toBeNull()
     await act(async () => resolve({ ok: true, codes: ["OTHER"] }))
   })
 })

@@ -33,7 +33,8 @@ const cart = {
 let container: HTMLDivElement
 let root: Root
 
-const byTestId = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+// CORE-N35 (spec 01 กฎข้อ 217): ช่องใส่โค้ดอยู่ใน Dialog ที่ render ผ่าน portal (document.body) — หาใน document
+const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 const input = () => byTestId("discount-input") as HTMLInputElement
 
 const click = async (id: string) => {
@@ -90,7 +91,7 @@ describe("SFUI-26g: promotion-error ของการใส่โค้ดเ�
     expect(error.closest('[data-slot="field"]')).toBe(input().closest('[data-slot="field"]'))
     expect(input().getAttribute("aria-invalid")).toBe("true")
     expect(input().getAttribute("aria-describedby")?.split(/\s+/)).toContain(error.id)
-    expect(container.querySelector('[data-slot="alert"]')).toBeNull()
+    expect(document.querySelector('[data-slot="alert"]')).toBeNull()
     expect(byTestId("discount-input-error")).toBeNull()
     expect(input().hasAttribute("required")).toBe(false)
   })
@@ -123,14 +124,15 @@ describe("SFUI-26g: promotion-error ของการใส่โค้ดเ�
     await applyBadCode()
     const message = byTestId("promotion-error")!.textContent
 
-    await click("add-discount-button")
+    // CORE-N35 (spec 01 กฎข้อ 217g): ปิด dialog ด้วยปุ่มปิด → error ย้ายไปสรุป; เปิดอีกครั้ง → กลับเป็น FieldError
+    await click("discount-dialog-close")
     expect(byTestId("discount-input")).toBeNull()
     expect(byTestId("promotion-error")?.textContent).toBe(message)
     expect(byTestId("promotion-error")?.getAttribute("data-slot")).toBe("alert")
 
     await click("add-discount-button")
     expect(byTestId("promotion-error")?.getAttribute("data-slot")).toBe("field-error")
-    expect(container.querySelectorAll('[data-testid="promotion-error"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-testid="promotion-error"]')).toHaveLength(1)
   })
 
   it("ใส่โค้ดสำเร็จ → ไม่มี promotion-error และช่องว่าง", async () => {
@@ -140,6 +142,9 @@ describe("SFUI-26g: promotion-error ของการใส่โค้ดเ�
     await type("OK")
     await click("discount-apply-button")
     await vi.waitFor(() => expect(applyPromotions).toHaveBeenCalledWith(["SAVE10", "OK"]))
+    // CORE-N35 (spec 01 กฎข้อ 217f): สำเร็จ → dialog ปิด; เปิดอีกครั้งแล้วช่องว่าง
+    await vi.waitFor(() => expect(byTestId("discount-dialog")).toBeNull())
+    await click("add-discount-button")
     await vi.waitFor(() => expect(input().value).toBe(""))
     expect(byTestId("promotion-error")).toBeNull()
   })
