@@ -369,6 +369,8 @@ export type GroupCampaignOpts = {
   endsInMs?: number
   /** GB-N22 (AC-617): เพดานคำสั่งซื้อทั้งแคมเปญ (กฎ 73) — ไม่ส่ง = ไม่ตั้ง */
   max_total_orders?: number
+  /** GB-N23 (AC-620): เพดานคนต่อกลุ่ม — ไม่ส่ง = ไม่ตั้ง */
+  max_people_per_group?: number
 }
 
 /**
@@ -378,7 +380,7 @@ export type GroupCampaignOpts = {
 export async function groupCampaignFor(
   request: APIRequestContext,
   productId: string,
-  { mode, discount, target_type, target_value, endsInMs = HOUR, max_total_orders }: GroupCampaignOpts
+  { mode, discount, target_type, target_value, endsInMs = HOUR, max_total_orders, max_people_per_group }: GroupCampaignOpts
 ): Promise<string> {
   const admin = await adminHeaders(request)
   const base = `${BACKEND_URL}/admin/group-buy`
@@ -392,6 +394,7 @@ export async function groupCampaignFor(
         group_mode: mode,
         ...(mode === "pool" ? {} : { team_duration_hours: 24 }),
         ...(max_total_orders ? { max_total_orders } : {}),
+        ...(max_people_per_group ? { max_people_per_group } : {}),
         ends_at: new Date(Date.now() + endsInMs).toISOString(),
         application_method: {
           ...discount,

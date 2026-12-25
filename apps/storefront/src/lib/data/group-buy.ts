@@ -95,6 +95,20 @@ export async function listActiveGroupBuyCampaigns(): Promise<ActiveGroupBuyCampa
 }
 
 /**
+ * GB-N23 (spec 04 กฎ 77a): แคมเปญเดียวของหน้ารายการกลุ่ม — อ่าน route สาธารณะเดิมแบบ `no-store` (ความคืบหน้าตรง DB ทุกครั้งที่โหลด)
+ * แล้วเลือกตาม id; ไม่อยู่ในรายการ (จบ/ยังไม่เริ่ม/ไม่มีจริง) → null; ล้ม → throw (error ของ Next)
+ */
+export async function retrieveActiveGroupBuyCampaign(id: string): Promise<ActiveGroupBuyCampaign | null> {
+  return sdk.client
+    .fetch<{ campaigns: ActiveGroupBuyCampaign[] }>(`/store/group-buy/campaigns/active`, {
+      method: "GET",
+      cache: "no-store",
+    })
+    .then(({ campaigns }) => campaigns?.find((c) => c.id === id) ?? null)
+    .catch(medusaError)
+}
+
+/**
  * GB-7c (spec 04 กฎข้อ 29e, 29g): สร้างทีมอย่างเดียว (ไม่ join อัตโนมัติ) — ยังไม่ login → unauthorized โดยไม่ยิง POST;
  * error → ข้อความไทยจาก helper ของ GB-7a2a (route ไม่ idempotent: ผู้เรียกกันกดซ้ำเอง)
  */
