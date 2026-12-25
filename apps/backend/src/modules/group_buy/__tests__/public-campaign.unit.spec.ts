@@ -167,7 +167,35 @@ describe("toPublicCampaign / toPublicGroup", () => {
         "progress_orders",
         "progress_units",
         "progress_people",
+        "closed_early",
       ].sort()
     )
+  })
+})
+
+// spec 04 กฎข้อ 74 (GB-N21): closed_early = failed และ failed_at < ends_at — failed_at ไม่อยู่ใน response
+describe("toPublicGroup closed_early", () => {
+  const endsAt = "2026-11-04T00:00:00Z"
+  const base = {
+    id: "gbgrp_1",
+    name: null,
+    join_token: "tok",
+    starts_at: "2026-11-03T00:00:00Z",
+    ends_at: endsAt,
+    progress_orders: 1,
+    progress_units: 1,
+    progress_people: 1,
+  }
+  it.each([
+    ["failed before ends_at (admin)", "failed", "2026-11-03T12:00:00Z", true],
+    ["failed after ends_at (job)", "failed", "2026-11-04T00:01:00Z", false],
+    ["failed exactly at ends_at", "failed", endsAt, false],
+    ["failed before r75 (failed_at null)", "failed", null, false],
+    ["succeeded", "succeeded", null, false],
+    ["open", "open", null, false],
+  ] as const)("%s (status %s, failed_at %s) → closed_early %s", (_, status, failedAt, expected) => {
+    const group = toPublicGroup({ ...base, status, failed_at: failedAt })
+    expect(group.closed_early).toBe(expected)
+    expect(group).not.toHaveProperty("failed_at")
   })
 })

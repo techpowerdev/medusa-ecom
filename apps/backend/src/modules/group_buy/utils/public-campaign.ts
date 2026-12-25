@@ -104,7 +104,15 @@ export type PublicGroupSource = {
   progress_orders: number
   progress_units: number
   progress_people: number
+  failed_at?: DateLike
 } & Record<string, unknown>
+
+// กฎข้อ 74 (GB-N21): ร้านปิดก่อน = fail ก่อน ends_at (job ตัดสินหลัง ends_at เสมอ); failed_at null (ก่อน r75) → false
+const closedEarly = (g: PublicGroupSource) =>
+  g.status === "failed" &&
+  !!g.failed_at &&
+  !!g.ends_at &&
+  new Date(g.failed_at).getTime() < new Date(g.ends_at).getTime()
 
 export const toPublicGroup = (g: PublicGroupSource) => ({
   id: g.id,
@@ -116,6 +124,7 @@ export const toPublicGroup = (g: PublicGroupSource) => ({
   progress_orders: g.progress_orders,
   progress_units: g.progress_units,
   progress_people: g.progress_people,
+  closed_early: closedEarly(g),
 })
 
 // field ของ application_method ที่ทั้งสอง route อ่าน (prefix = path ของ promotion ใน query.graph)
@@ -155,4 +164,5 @@ export const GROUP_FIELDS = [
   "progress_orders",
   "progress_units",
   "progress_people",
+  "failed_at",
 ]
