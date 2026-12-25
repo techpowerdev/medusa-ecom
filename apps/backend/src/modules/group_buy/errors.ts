@@ -4,6 +4,8 @@ export const GB_GROUP_FULL = "GB_GROUP_FULL"
 export const GB_MAX_TOTAL_ORDERS_REACHED = "GB_MAX_TOTAL_ORDERS_REACHED"
 export const GB_UNITS_LIMIT_EXCEEDED = "GB_UNITS_LIMIT_EXCEEDED"
 export const GB_ITEMS_NOT_ELIGIBLE = "GB_ITEMS_NOT_ELIGIBLE"
+// GB-N17 (กฎ 70, ADR-009 ภาคผนวก r75): กลุ่มครบเป้าแล้ว (ยังไม่เปลี่ยนเป็น succeeded) → ปิดรับทุกคนรวมสมาชิกเดิม
+export const GB_GROUP_TARGET_REACHED = "GB_GROUP_TARGET_REACHED"
 // owner 2026-10-26: cart หนึ่งใบ join ได้ครั้งเดียว และ cart ที่มี GB-* complete ไม่ได้ (ส่วนลดกลุ่มใช้ผ่าน draft order เท่านั้น)
 export const GB_CART_ALREADY_JOINED = "GB_CART_ALREADY_JOINED"
 // 400 INVALID_DATA: join ด้วย cart ว่าง — CORE-84 (spec 01 กฎข้อ 140, ADR-028) ให้ storefront ตัดสินจาก code ไม่ใช่ข้อความ
@@ -30,4 +32,5 @@ export const GB_CONFLICT_CODES = [
   GB_UNITS_LIMIT_EXCEEDED,
   GB_ITEMS_NOT_ELIGIBLE,
   GB_CART_ALREADY_JOINED,
+  GB_GROUP_TARGET_REACHED,
 ] as const
