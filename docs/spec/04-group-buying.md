@@ -1421,10 +1421,10 @@ none
     (d) ชื่อแคมเปญ `group-order-campaign` คงตำแหน่ง/ตัวอักษรเดิม (sfui-9e AC-21 `:55-67` ยังผ่าน — ตาม Q-R73-4 (ก)); สถานะ/ปุ่มชำระ/ออกจากกลุ่ม/ข้อความคืนเงิน ไม่เปลี่ยน; กฎ 63 ไม่เปลี่ยน
 
 ### Acceptance criteria (r73 — GB-N11)
-- AC-586 (GB-N11, กฎ 64 a) integration `integration-tests/http/group-buy-store-memberships.spec.ts` (ต่อ): ทุกแถวมี `order.items` ยาว 1, `Object.keys(item).sort()` = `["id","quantity","thumbnail","title"]`,
+- ☑ AC-586 (GB-N11, กฎ 64 a) integration `integration-tests/http/group-buy-store-memberships.spec.ts` (ต่อ): ทุกแถวมี `order.items` ยาว 1, `Object.keys(item).sort()` = `["id","quantity","thumbnail","title"]`,
   `title` = ชื่อสินค้าของ variant แคมเปญ, `quantity` = `units`; สินค้าที่ตั้ง `thumbnail` ก่อน join → `thumbnail` = URL นั้น (ไม่มี → `null`); test allow-list GB-22 (`:220-229`) เปลี่ยนเป็น
   `[...เดิม, "items"]` (ล้มบน develop — ไม่มี `items`); test อื่นในไฟล์ผ่าน
-- AC-587 (GB-N11, กฎ 64 b–d) unit `lib/util/group-buy-orders.test.ts` (ต่อ): render `AccountGroupOrders` ที่ membership มี `order.items` 1 รายการ → ใน `group-order-card` มี `order-items-preview` + `item-title` = ชื่อ;
+- ☑ AC-587 (GB-N11, กฎ 64 b–d) unit `lib/util/group-buy-orders.test.ts` (ต่อ): render `AccountGroupOrders` ที่ membership มี `order.items` 1 รายการ → ใน `group-order-card` มี `order-items-preview` + `item-title` = ชื่อ;
   `order: null` หรือไม่มี `items` → ไม่มี `order-items-preview` และ `group-order-campaign` ยังอยู่ (ล้มบน develop); e2e `e2e/gb-n11-group-order-product.spec.ts`
   (`evidenceTarget` `{ feature: "r73", taskId: "GB-N11" }`; สินค้าของ test เองที่มี `thumbnail` — ขยาย `stockedProduct` (`e2e/support/group-buy.ts:311`) ด้วย option `thumbnail` แล้ว `groupBuyOrder(request, false, handle)`):
   `/th/account/orders` ที่ **390×844 และ 1280×800** → แถวของ order นั้นมี `item-title` = ชื่อสินค้า, `order-item-thumbnail` กว้าง = สูง = 64 (±0.5) มี `img`, 390 ไม่ล้นจอ (`scrollWidth ≤ innerWidth`);
@@ -1447,7 +1447,7 @@ qa (owner ขอภาพก่อน/หลัง): `docs/evidence/r73/GB-N11/`
 ### Tasks (r73 — GB-N11)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| GB-N11 | ☐ GB-8 คืน `order.items` (id/title/thumbnail/quantity) + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้าด้วย `OrderItemsPreview` (กฎ 64) | `backend/src/api/store/customers/me/group-buy/memberships/route.ts`, `integration-tests/http/group-buy-store-memberships.spec.ts`, `storefront/src/lib/util/group-buy-orders.ts` (+ test), `modules/group-buy/components/account-group-orders/index.tsx`, `e2e/support/group-buy.ts` (`stockedProduct` option), e2e ใหม่ | ~30 + ~170 test | AC-586–587 | PR เอกสาร r73 นี้, **CORE-N27** (`OrderItemsPreview`) | ✓ (390/1280 ก่อน/หลัง) |
+| GB-N11 | ☑ GB-8 คืน `order.items` (id/title/thumbnail/quantity) + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้าด้วย `OrderItemsPreview` (กฎ 64) | `backend/src/api/store/customers/me/group-buy/memberships/route.ts`, `integration-tests/http/group-buy-store-memberships.spec.ts`, `storefront/src/lib/util/group-buy-orders.ts` (+ test), `modules/group-buy/components/account-group-orders/index.tsx`, `e2e/support/group-buy.ts` (`stockedProduct` option), e2e ใหม่ | ~30 + ~170 test | AC-586–587 | PR เอกสาร r73 นี้, **CORE-N27** (`OrderItemsPreview`) | ✓ (390/1280 ก่อน/หลัง) |
 
 closure: แตะ backend + `src/lib/*` storefront → CI รัน `backend-tests` + pay-19 · × feature: ไม่แตะ · evidence `docs/evidence/r73/GB-N11/`
 

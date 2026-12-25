@@ -9,6 +9,7 @@ import {
 import { convertToLocale } from "@lib/util/money"
 import { PROCESSING_MESSAGE, REFUND_NOTICE_MESSAGE } from "@lib/util/order-pay"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import OrderItemsPreview from "@modules/common/components/order-items-preview"
 import LeaveGroupButton from "./leave-button"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -85,6 +86,8 @@ function GroupOrderRow({ membership: m, view }: { membership: GroupBuyMembership
           </span>
         )}
       </div>
+      {/* GB-N11 (spec 04 กฎข้อ 64c): ชื่อ/รูปสินค้าใต้ชื่อแคมเปญ (Q-R73-4 ก) — ไม่มี items/order → ไม่ render */}
+      {!!m.order?.items?.length && <OrderItemsPreview items={m.order.items} />}
       <div className="flex flex-wrap items-center gap-x-4 text-xs leading-5 font-normal text-muted-foreground">
         {m.order && <span data-testid="group-order-display-id">{`คำสั่งซื้อ #${m.order.display_id}`}</span>}
         <span>{`เข้าร่วมเมื่อ ${formatDate(m.joined_at)}`}</span>

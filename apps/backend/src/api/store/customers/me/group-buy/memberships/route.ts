@@ -3,6 +3,8 @@ import type { OrderDetailDTO } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { getLastPaymentStatus } from "@medusajs/medusa/core-flows"
 
+type LineItem = { id: string; title: string; thumbnail: string | null; quantity: unknown }
+
 type Row = {
   campaign_id: string
   order?: Record<string, unknown> | null
@@ -28,6 +30,11 @@ const FIELDS = [
   "order.is_draft_order",
   "order.currency_code",
   "order.total",
+  // GB-N11 (spec 04 กฎข้อ 64a, ADR-016 ภาคผนวก 2026-12-25): ชื่อ/รูปสินค้าของแถว — relation ใน call เดียวกัน (ไม่ query ต่อแถว)
+  "order.items.id",
+  "order.items.title",
+  "order.items.thumbnail",
+  "order.items.quantity",
   // GB-22 (spec 04 กฎข้อ 45b): ใช้คำนวณ payment_status ด้วย helper ของ Medusa แบบ route รายตัว (ไม่คืน collection ใน response)
   "order.payment_collections.amount",
   "order.payment_collections.status",
@@ -71,6 +78,9 @@ export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse) 
           is_draft_order: order.is_draft_order,
           currency_code: order.currency_code,
           total: order.total,
+          // allow-list 4 key — ไม่คืนราคา/tax/adjustment/metadata ของ line item
+          items: ((order.items as (LineItem | null)[] | undefined) ?? []).filter((i): i is LineItem => !!i)
+            .map(({ id, title, thumbnail, quantity }) => ({ id, title, thumbnail, quantity })),
           // ADR-016 ภาคผนวก 2026-11-21: กรอง null ก่อนคำนวณแบบเดียวกับ route รายตัว (กฎข้อ 24b)
           payment_status: getLastPaymentStatus({
             ...order,

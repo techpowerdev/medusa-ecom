@@ -432,7 +432,7 @@ Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<s
 | PAY-N11 | 06 | poll อ่าน PI ทุก tick → "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | AC-577–578 | — | 40+200 | ✓ | ☑ |
 | GB-N10 | 04 | ซ่อน membership ที่จ่าย+แปลงแล้ว + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎ 63) | AC-579–580 | CORE-N20 | 40+150 | ✓ | ☑ |
 | CORE-N27 | 01 | การ์ด order รูปสินค้า thumbnail 64px (`OrderItemsPreview` + shadcn `Item`) (กฎ 207) | AC-584–585 | PR เอกสาร r73 นี้ (#1081) | 70+170 | ✓ ก่อน/หลัง | ☑ |
-| GB-N11 | 04 | GB-8 คืน `order.items` + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้า (กฎ 64, ADR-016 ภาคผนวก accepted) | AC-586–587 | CORE-N27 | 30+170 | ✓ ก่อน/หลัง | ☐ |
+| GB-N11 | 04 | GB-8 คืน `order.items` + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้า (กฎ 64, ADR-016 ภาคผนวก accepted) | AC-586–587 | CORE-N27 | 30+170 | ✓ ก่อน/หลัง | ☑ |
 | CORE-N28 | 01 | migration script default layout ให้ widget VAT ขึ้นบนสุด list/detail ไม่ทับของเดิม (กฎ 208) | AC-588–589 | CORE-N26 (#1080) | 40+140 | ✓ admin | ☑ |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน): PR เอกสาร r73 → CORE-N23 → CORE-N18 → CORE-N25 → CORE-N19 → CORE-N21 → CORE-N20 → GB-N10 → SFUI-N17 → PAY-N11 → CORE-N22 →

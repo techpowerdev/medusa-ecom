@@ -23,6 +23,8 @@ export type GroupBuyMembership = {
     total: number
     /** GB-22 (spec 04 กฎข้อ 45b, ADR-016 ภาคผนวก 2026-11-21) */
     payment_status: string
+    /** GB-N11 (spec 04 กฎข้อ 64b, ADR-016 ภาคผนวก 2026-12-25): line item ของ draft order แบบ allow-list */
+    items?: { id: string; title: string; thumbnail: string | null; quantity: number }[]
   } | null
 }
 
