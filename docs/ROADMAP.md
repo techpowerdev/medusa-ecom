@@ -1,6 +1,7 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-25 (r73 เพิ่ม 3 task: CORE-N27 รูปการ์ด order 64px, GB-N11 ชื่อ/รูปสินค้าในแถวซื้อกลุ่ม, CORE-N28 widget VAT ขึ้นบนสุด — AC-584–589; Q-R73-4 = ก + ADR-016 ภาคผนวก accepted) ·
+อัปเดตล่าสุด: 2026-12-25 (เปิด follow-up r74 "ราคาซื้อแบบกลุ่มบนการ์ดสินค้า": 5 task FS-N3, GB-N12..N15 — AC-590–601; owner ตอบ Q-R74-1 = ค (ซ่อนการ์ดกลุ่มระหว่างแฟลช), Q-R74-2/3 = ก; Q-R74-4 มีเงื่อนไข) ·
+2026-12-25 (r73 เพิ่ม 3 task: CORE-N27 รูปการ์ด order 64px, GB-N11 ชื่อ/รูปสินค้าในแถวซื้อกลุ่ม, CORE-N28 widget VAT ขึ้นบนสุด — AC-584–589; Q-R73-4 = ก + ADR-016 ภาคผนวก accepted) ·
 2026-12-25 (เปิด follow-up r73 บน develop: 12 task จากผลทดสอบของ owner — AC-566–583, ADR-011 ภาคผนวก r73 accepted;
 owner ตอบ Q-R73-1/2/3 = ก — CORE-N18 ปลดพัก, เพิ่ม CORE-N25 (ส่วนลดค่าส่ง fixed) + CORE-N26 (widget VAT); แก้ตาม review #1067 — ไม่มีคำถามค้าง) ·
 2026-12-24 (ปิด follow-up r72 บน develop: PAY-N10 ☑ #1064 + เอกสาร #1063 + PR ปิดรอบ; (i)/(j) รันจริงใน CI shard 5/6 ไม่ skip, flaky 0;
@@ -52,7 +53,7 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
   r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050, r71 4 task #1055–#1058, r72 1 task #1064) เข้า release ถัดไปด้วย ·
   **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
-- **รอบปัจจุบัน**: follow-up r73 (เปิด 2026-12-25 — 12 task, หัวข้อ "follow-up r73") · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+- **รอบปัจจุบัน**: follow-up r74 (เปิด 2026-12-25 — 5 task, หัวข้อ "follow-up r74") · follow-up r73 (เปิด 2026-12-25 — 15 task, หัวข้อ "follow-up r73") · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง + smoke test จ่ายเงิน (หัวข้อ "รอบ 60–62 — งาน owner") แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
@@ -446,6 +447,25 @@ Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<s
 - × feature: ไม่แตะ payout/payee/KYC/WHT, `playwright.config.ts`, `ci.yml` · CORE-N18/N25 × `src/api/middlewares.ts`, CORE-N26 × `src/admin/i18n/json/*` ของ feature ตอน sync (เก็บทั้งสองฝั่ง)
 - **รอบถัดไป / รอ owner ตัดสิน** (ผลทดสอบที่ไม่อยู่ใน r73 — ยังไม่มี task): ข้อ 6–14 และ 17 ของรายการผลทดสอบ (session หลักถือรายการ) · รีเซ็ตรหัสผ่าน ·
   (จาก r73) login แล้วไม่มี cart เปิด `/checkout` ยัง 404 · หน้าชำระเงิน order ซื้อกลุ่มยังไม่ใช้กฎ 50 ของ PAY-N11 · PDP เพดานยังไม่หักจำนวนที่อยู่ในตะกร้า
+
+## follow-up r74 (develop — owner 2026-12-25 "ราคาซื้อแบบกลุ่มบนการ์ดสินค้า" + Q1–Q4; เปิด)
+
+ที่มา: คำขอ owner 2026-12-25 ตรวจบน develop `a594972b` · spec 03 กฎ 55 (FS-N3) + spec 04 กฎ 65–68 · AC-590–601 · ไม่มี ADR ใหม่ · ไม่แก้ backend ·
+Depends ทุกตัว = PR เอกสาร r74 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r74/<TASK>/`
+
+| Task | spec | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|---|
+| FS-N3 | 03 | สัญญาณ `ready` ข้อมูลแฟลชของการ์ด (server + client) + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55) | AC-590–591 | — | 70+230 | ✓ ก่อน/หลัง | ☐ |
+| GB-N12 | 04 | `cardGroupPrice` + ป้าย/ราคา + token สี + หมวดหมู่/คอลเลกชัน/ค้นหา (กฎ 65) | AC-592–595 | FS-N3 | 150+300 | ✓ ก่อน/หลัง | ☐ |
+| GB-N13 | 04 | rail หน้าแรก + สินค้าที่เกี่ยวข้อง ตัดสินฝั่ง client (กฎ 66) | AC-596–597 | GB-N12 | 70+220 | ✓ ก่อน/หลัง | ☐ |
+| GB-N14 | 04 | การ์ดกลุ่มหน้าแรก: ซ่อนทั้งใบเมื่อสินค้าอยู่ในแฟลช/ข้อมูลแฟลชไม่ ready + ไม่มีหัวข้อเปล่า (กฎ 67, Q-R74-1 = ค — แทน FS-45 ✕) | AC-598–599 | FS-N3 | 60+200 | ✓ ก่อน/หลัง | ☐ |
+| GB-N15 | 04 | หน้า `/store` (`StoreHits`) ใช้ตัวคำนวณ/ป้ายเดียวกัน (กฎ 68 + spec 03 กฎ 55f) | AC-600–601 | GB-N12 | 90+250 | ✓ ก่อน/หลัง | ☐ |
+
+- **ลำดับ merge**: PR เอกสาร r74 → FS-N3 → GB-N12 ∥ GB-N14 → (หลัง GB-N12) GB-N13 ∥ GB-N15 (merge ทีละตัว sync develop; รวม train ได้ตามกติกาเดิม)
+- ไฟล์ร่วม: `product-preview/index.tsx` GB-N12 → GB-N13 · `e2e/support/group-buy.ts` GB-N11 (r73) × GB-N12 · `sfui-baseline.json` ตัวหลัง sync เก็บทุกฝั่ง ·
+  e2e เดิมที่อ่าน `price` ของการ์ด seed `t-shirt` ต้องปรับใน GB-N12 (spec 04 กฎ 65j — ไม่นับ flaky)
+- qa: ภาพก่อน (develop)/หลังทุกหน้า 390 + 1280 (+ 320 ป้าย) — commit ≤ 5 รูป/task, ที่เกินส่ง owner ในแชทพร้อมชื่อหน้า (spec 04 "Test plan (r74)")
+- closure: storefront เท่านั้น (ข้าม backend-tests) · × feature: ไม่แตะ · owner ตอบ Q-R74-1 = ค, Q-R74-2/3 = ก (2026-12-25); Q-R74-4 มีเงื่อนไข (default ก)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
@@ -843,6 +863,11 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
+- **r74** (spec 04 "Open questions (r74)") — owner ตอบ 2026-12-25:
+  - ~~Q-R74-1~~ = **ค** (GB-N14): ซ่อนการ์ดกลุ่มทั้งใบเมื่อสินค้าอยู่ในแฟลช (รวมสิทธิ์หมด/ข้อมูลแฟลชไม่ ready) — เข้ากลุ่มแล้วแฟลชหลุด (spec 04 กฎ 7b) → กฎ 67
+  - ~~Q-R74-2~~ = **ก** (GB-N12/N15): คิดราคากลุ่มจากราคา sale + ขีดฆ่าราคา sale
+  - ~~Q-R74-3~~ = **ก** (GB-N15): hit ช่วงราคาใช้ `min_price` แทนช่วง
+  - Q-R74-4 (ยังไม่ถาม — เฉพาะถ้าวัดแล้วป้ายไม่พอดีที่ 320px): ก [default] ซ่อนไอคอนเมื่อจอ < 360px · ข ตัวอักษร 11px เมื่อจอ < 360px
 - **r73 (เพิ่ม)**: Q-R73-4 (GB-N11) = ก (owner 2026-12-25) คงชื่อแคมเปญ · ADR-016 ภาคผนวก 2026-12-25 accepted (owner 2026-12-25) ·
 - **r73**: Q-R73-1..3 ตอบครบ 2026-12-25 — รายละเอียด spec 01/04 "Open questions (r73)":
   - ~~Q-R73-1~~ = **ก** + ข้อความใน UI: backend บังคับ true + migration script + widget (CORE-N18, N26) แทนกฎ 122 (a)(c)/Q-C11 = ก · owner อนุมัติ CORE-N25 (ส่วนลดค่าส่ง fixed)

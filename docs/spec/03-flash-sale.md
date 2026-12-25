@@ -1054,6 +1054,7 @@ none
 
 ## Follow-up รอบ 59 — สินค้าที่อยู่ทั้ง flash และ group buy บนหน้าแรก (FS-45 ✕ — owner ไม่แก้)
 Status: **✕ owner 2026-12-08 Q-R59-2 = ไม่แก้** (ค — ราคาทั้งสองการ์ดถูกตามจริง; ไม่มีกฎ/AC/task — เลขกฎข้อ 53 ยังว่างไว้ใช้รอบถัดไป) · ที่มา: qa #729 (`docs/evidence/r56/FS-44/REPORT.md:27`)
+· **(r74) owner 2026-12-25 เปลี่ยนคำตัดสิน: แก้แล้ว** — การ์ดกลุ่มบนหน้าแรก**ถูกซ่อนทั้งใบ**เมื่อสินค้าอยู่ในแฟลชเซล (Q-R74-1 = ค) → spec 04 กฎ 67 (GB-N14)
 Goal (owner's words): การ์ด group buy หน้าแรกแสดง ฿900 ขณะการ์ด flash แสดง ฿800 ของสินค้าเดียวกัน — ลูกค้าเห็นไม่สอดคล้อง
 
 ### ข้อเท็จจริง (ณ `7a03a758`)
@@ -1197,6 +1198,85 @@ none
 
 ### Open questions (รอบ 62)
 none — กฎข้อ 54b (ราคาปกติเมื่อ action ล้ม) planner ตัดสินพร้อมเหตุผล; owner เปลี่ยนเป็น "คงราคาตามกฎข้อ 53" ได้ก่อน merge (แก้แค่ 54b + AC-371 (1)(2) + AC-372)
+
+## Follow-up r74 — FS-N3 สัญญาณ "ข้อมูลแฟลชพร้อม" ของการ์ด + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (owner 2026-12-25 — ฐานของราคาซื้อแบบกลุ่มบนการ์ด spec 04 r74)
+Status: draft (รอ owner อนุมัติ PR เอกสาร r74) · ตรวจบน develop `a594972b` · กฎข้อ 55 · AC-590–591 · ไม่มี ADR ใหม่
+Goal (owner's words — ผ่าน session หลัก): สินค้าที่อยู่ในแฟลชเซลแสดงแบบแฟลชเซลอย่างเดียว (รวมตอนสิทธิ์หมด) ห้ามมีราคาแฟลชคู่ป้ายซื้อแบบกลุ่ม;
+หน้า static ตัดสินฝั่ง client; สินค้าที่เกี่ยวข้องยังไม่ส่งข้อมูลแฟลชให้การ์ด → ใช้ `CardFlashPricesProvider` + `liveFlash` แบบ `product-rail` ก่อน
+Out of scope: ป้าย/ราคาซื้อแบบกลุ่ม (spec 04 กฎ 65–68) · เปลี่ยนวิธีคิดราคาแฟลช/ยอดเงินจริง · ราคาแฟลชที่อัปเดตเองเมื่อหน้าเปิดค้าง (กฎข้อ 19 เดิม)
+
+### สิ่งที่พบจากโค้ด (`a594972b`, path ใต้ `apps/storefront/src/`)
+- `useCardFlashPrices` (`modules/products/components/flash-sale/index.tsx:111-134`) คืน `{}` ทั้งตอนยังไม่ตอบ, ตอนไม่มีแฟลช และ `getActiveFlashSales` ไม่มี `.catch` (action reject ฝั่ง browser
+  → unhandled rejection แบบที่ FS-N2 แก้ใน `/store`) — **แยก "ยังไม่รู้/ล้ม" กับ "ไม่มีแฟลช" ไม่ได้**
+- `getActiveFlashSales` (`lib/data/flash-sales.ts:31-53`) แบ่งยิงทีละ ≤ 24 variant; ชุดที่ล้ม `.catch(() => null)` แล้ว `mergeActiveFlashSales` (`lib/util/flash-sale.ts:329`) รวมเฉพาะชุดที่สำเร็จ
+  → **ล้มบางชุด = สินค้าในชุดนั้นดูเหมือนไม่มีแฟลช**; ล้มทุกชุด → `null` ซึ่งเท่ากับผลของ `variantIds` ว่าง
+- `getCardFlashPrices` (`lib/data/flash-card-prices.ts:12`) ฝั่ง server ของ PLP/`/search` ส่งต่อ `{}` เมื่อ API ล้ม
+- `listVariantIdsByProduct` (`lib/data/products.ts:106-129`) `.catch(() => ({}))` → ใน `/store` (`store-hits/index.tsx:168`) ล้ม = "ไม่พบสินค้า" = ไม่มีแฟลช
+- `RelatedProducts` (`modules/products/components/related-products/index.tsx:61-65`) render `ProductPreview` โดยไม่ส่ง `flashPrice`/`liveFlash` → **การ์ดสินค้าที่เกี่ยวข้องไม่เคยแสดงราคาแฟลช**; หน้า PDP เป็น static (`force-static`, revalidate 60)
+
+### What Medusa already gives us (r74 — FS-N3)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ราคาแฟลชต่อ variant | ของเรา: FS-4 `/store/flash-sales/active` (Promotion module `computeActions`) | use as-is — ไม่คำนวณใหม่ |
+| ราคาแฟลชฝั่ง client บนหน้า static | ของเรา: `CardFlashPricesProvider` (FS-14) | extend — เพิ่มสถานะ `ready` |
+| สินค้าที่เกี่ยวข้อง | starter `RelatedProducts` (`GET /store/products` ของ Medusa) | extend — ห่อด้วย Provider + `liveFlash` |
+
+### Data model / Workflows / API routes (backend) / Admin UI
+none (storefront เท่านั้น — ไม่แก้ backend ตามกติกา owner ข้อ 1)
+
+### Business rules (r74 — FS-N3)
+55. (FS-N3) การ์ดรู้ว่า "ข้อมูลแฟลชพร้อม" หรือไม่ (ใช้โดย spec 04 กฎ 65–68):
+    (a) server action ใหม่ `getActiveFlashSalesForCards(regionId, variantIds): Promise<{ data: ActiveFlashSales | null; complete: boolean }>` ใน `lib/data/flash-sales.ts` — แบ่งชุดแบบเดียวกับ
+        `getActiveFlashSales` (ใช้ส่วนภายในร่วมกัน); `complete = true` เฉพาะเมื่อ**ทุกชุดสำเร็จ**; `variantIds` ว่าง → `{ data: null, complete: true }` โดยไม่ยิง;
+        `getActiveFlashSales` เดิมคืนผลเท่าเดิมทุกกรณี (ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → `null`) — PDP/cart/`/store` ที่ใช้อยู่ไม่เปลี่ยน
+    (b) type `CardFlashState = { ready: boolean; prices: Record<string, CardFlash> }` + pure helper `flashConfirmedAbsent(state, productId) = state.ready && !(productId in state.prices)`
+        ใน `lib/util/flash-sale.ts` — **"ยืนยันว่าไม่มีแฟลช" ใช้ helper นี้ที่เดียว (ยกเว้น `/store` ตามข้อ f)**; `{ sold_out: true }` นับว่า "มีแฟลช" (กติกา owner ข้อ 2: สิทธิ์หมดก็แสดงแบบแฟลช)
+    (c) ฝั่ง server: `getCardFlashPrices` คืน `CardFlashState` (`ready = complete` ของข้อ a) — PLP (`PaginatedProducts`) และ `/search` ส่ง `prices[p.id]` ให้ `flashPrice` เหมือนเดิม (หน้าตาไม่เปลี่ยน);
+        `ready` ถูกส่งต่อเป็น prop `flashReady` ของ `ProductPreview` ใน GB-N12 (spec 04 กฎ 65e–f — ไม่ส่ง = false) — FS-N3 ยังไม่ต้องส่ง
+    (d) ฝั่ง client: `useCardFlashPrices` คืน `CardFlashState` — `ready = true` เฉพาะเมื่อ response ของ key ปัจจุบันตอบแล้วและ `complete`; ยังไม่ตอบ, `complete = false` หรือ action **reject**
+        (`.catch` — ไม่มี unhandled rejection เหมือนกฎข้อ 54a) → `ready = false` (ราคาที่ได้จากชุดที่สำเร็จยังแสดงได้ตามเดิม); key `{}` (ไม่มีสินค้า) → `{ ready: true, prices: {} }` ไม่ยิง;
+        ไม่คืน `prices` ของ key ก่อนหน้า; `CardFlashPricesContext` เก็บ `CardFlashState`, `useCardFlashPrice(productId)` คืนค่าเดิม และเพิ่ม `useCardFlashReady()`;
+        `CardFlashPrice`/`CampaignCardFlashPrice`/rail หน้าแรก/การ์ดแคมเปญแสดงผลเท่าเดิม
+    (e) `RelatedProducts` ห่อ `<ul>` ด้วย `CardFlashPricesProvider` (variant ของทุกสินค้าในรายการ — request เดียวต่อหน้า) และส่ง `liveFlash` ให้ทุก `ProductPreview` (แบบ `product-rail/index.tsx:41-58`)
+        → การ์ดแสดง `flash-price` + `flash-original-price` หรือ `flash-card-sold-out` + ราคาปกติตาม FS-13/FS-16; `<ul>` เพิ่ม testid `related-products`
+    (f) `/store` (ใช้โดย GB-N15 spec 04 กฎ 68 — FS-N3 ไม่แตะ `store-hits`): สินค้า P ของชุด hit ปัจจุบัน "ยืนยันว่าไม่มีแฟลช" เมื่อ (1) ข้อมูลของชุดนี้มาแล้ว: `listVariantIdsByProduct` **สำเร็จ**
+        (ล้มต้องแยกจาก "ไม่พบสินค้า" — เปลี่ยนเป็นคืน `null` เมื่อล้ม; ผู้ใช้มีที่เดียวคือ `store-hits`), P อยู่ใน key ของผลนั้น, `getActiveFlashSalesForCards` `complete` และ P ไม่อยู่ใน `prices`;
+        หรือ (2) ระหว่างรอชุดใหม่ (กฎข้อ 53) P อยู่ทั้งชุดก่อนและชุดนี้ และชุดก่อน**ยืนยันแล้ว**ว่าไม่มีแฟลช (คงสถานะแบบเดียวกับที่คงราคา — กันป้ายกระพริบ);
+        action reject / `complete = false` / `listVariantIdsByProduct` ล้ม → ไม่มีสินค้าใดยืนยัน (กฎข้อ 54b เดิม: ราคาปกติ) · กฎข้อ 23c, 53, 54 คงเดิม (ยิง 1 ครั้งต่อชุด)
+
+### Acceptance criteria (r74 — FS-N3)
+- AC-590 (FS-N3, กฎ 55 a–d) unit Vitest ใหม่ `apps/storefront/src/fs-n3-card-flash-ready.test.tsx` — **ล้มบน develop** ก่อน:
+  (1) `getActiveFlashSalesForCards` (mock `sdk.client.fetch`): 30 variant (2 ชุด) สำเร็จทั้งสอง → `complete: true`; ชุดที่ 2 reject → `complete: false` และ `data` มี variant ของชุดแรก; `[]` → ไม่เรียก fetch, `complete: true`;
+      `getActiveFlashSales` ด้วย input เดียวกันคืนผลเท่าบน develop (ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → `null`)
+  (2) `getCardFlashPrices`: `ready` = `complete` ทั้งสองกรณี
+  (3) render `CardFlashPricesProvider` ของจริง (mock action เป็น deferred) + consumer ที่อ่าน `useCardFlashReady()`/`useCardFlashPrice()`: ก่อน resolve → `false`; resolve `complete: true` → `true`;
+      `complete: false` → `false`; reject `TypeError("Failed to fetch")` → `false` และไม่มี unhandled rejection; `variantIdsByProduct = {}` → `true` โดยไม่เรียก action
+  (4) `flashConfirmedAbsent`: ไม่ ready → false; ready + มีราคา → false; ready + `{ sold_out: true }` → false; ready + ไม่มี key → true
+- AC-591 (FS-N3, กฎ 55e) e2e ใหม่ `apps/storefront/e2e/fs-n3-related-flash.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "FS-N3" }`; สินค้า A, B ใน collection ใหม่ของ test + แคมเปญแฟลชครอบ B
+  สร้างผ่าน admin API แบบ `flash-sale-fs14.spec.ts`, ลบใน `afterAll`; A และ B มี product tag ใหม่ของ test ตัวเดียวกันด้วย เพราะ `RelatedProducts` กรอง `collection_id` + `tag_id`
+  (`related-products/index.tsx:26-33` — `tags = []` ส่ง `tag_id: []`) และ step แรกยืนยันว่า `related-products` มีการ์ด B ก่อน assert ราคา): เปิด PDP ของ A ที่ 1280 → ใน `related-products` การ์ด B มี `flash-price` ตัวเลข < `flash-original-price` (`expect.poll`);
+  แคมเปญ `total_cap: 1` ขายครบ (helper ของ FS-41) → การ์ด B มี `flash-card-sold-out` และ `price` · e2e เดิมผ่าน: `flash-sale-fs13`, `flash-sale-fs14`, `flash-sale-fs16`, `fs-41-card-sold-out-muted`,
+  `fs-43-flash-campaign-page`, `fs-44-flash-campaign-card`, `fs-n2-store-action-error`, `core-109-flash-label-one-line`; unit เดิมที่ mock `getCardFlashPrices` (`src/sfui-n9-search-page-parallel.test.ts`) ปรับตาม type ใหม่แล้วผ่าน
+
+### Non-functional (r74 — FS-N3)
+- request เท่าเดิมบนทุกหน้า (PLP/search/rail/การ์ดแคมเปญ) + **1 server action ต่อ PDP** (สินค้าที่เกี่ยวข้อง, no-store ตามกฎข้อ 4) — ภาระเท่ากับ rail หน้าแรกหนึ่ง rail
+- ไม่เพิ่ม infra/cache; ไม่ log ฝั่ง browser (กฎข้อ 54d)
+
+### Test plan (r74 — FS-N3)
+| ระดับ | ไฟล์ | AC |
+|---|---|---|
+| unit Vitest | ใหม่ `src/fs-n3-card-flash-ready.test.tsx` (+ ปรับ `src/sfui-n9-search-page-parallel.test.ts`) | AC-590 |
+| e2e | ใหม่ `e2e/fs-n3-related-flash.spec.ts` + e2e เดิมตาม AC-591 | AC-591 |
+
+### Tasks (r74 — FS-N3)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| FS-N3 | ☐ สัญญาณ `ready` ของข้อมูลแฟลชบนการ์ด (server + client) + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55 a–e) | `src/lib/data/flash-sales.ts`, `src/lib/data/flash-card-prices.ts`, `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `src/modules/products/components/related-products/index.tsx`, `src/modules/store/templates/paginated-products.tsx`, `src/app/[countryCode]/(main)/search/page.tsx`, ใหม่ `src/fs-n3-card-flash-ready.test.tsx`, `src/sfui-n9-search-page-parallel.test.ts`, ใหม่ `e2e/fs-n3-related-flash.spec.ts` | ~70 + ~230 test | AC-590–591 | PR เอกสาร r74 | ✓ qa ก่อน/หลัง PDP สินค้าที่เกี่ยวข้อง 390/1280 (`docs/evidence/r74/FS-N3/`) |
+
+ลำดับ: FS-N3 → GB-N12 ∥ GB-N14 (spec 04 r74 — GB-N14 ใช้ `ready`/`flashConfirmedAbsent` ซ่อนการ์ดกลุ่ม) · กฎข้อ 55f ทำใน GB-N15
+
+### Open questions (r74 — FS-N3)
+none
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน
