@@ -1,4 +1,4 @@
-GB-N13 — ผล test (spec 04 กฎข้อ 66 a–c, AC-596; ส่วนที่ 1/2) · 2026-12-26 · ฐาน origin/develop c61b9700 (หลัง GB-N12 #1105)
+GB-N13 — ผล test (spec 04 กฎข้อ 66 a–c, AC-596–597) · 2026-12-26 · ฐาน origin/develop c61b9700 (หลัง GB-N12 #1105)
 stack ในเครื่อง: backend medusa develop :9213 (DB medusa_gbn13, Redis db 2) + storefront next build/start :8213 (Stripe key ปลอม — ไม่มี e2e ที่ใช้ Stripe)
 
 ## Red (ก่อนแก้โค้ด — บน develop c61b9700)
@@ -16,7 +16,21 @@ playwright --project=unit (static ทั้งชุด รวม sfui-baseline,
   430 passed
 pnpm lint (0 errors) && pnpm typecheck (backend + storefront Done)
 
-e2e ใหม่ของ AC-597 (`e2e/gb-n13-static-card-group-price.spec.ts`) อยู่ใน PR ส่วนที่ 2 (แยกเพราะ diff รวมเกิน ~400 บรรทัด)
+## e2e ใหม่ AC-597 (ส่วนที่ 2/2 — branch feat/GB-N13-e2e-static-card-group-price)
+Red — e2e/gb-n13-static-card-group-price.spec.ts บน storefront ที่ build จาก develop c61b9700:
+  ✘  1 [chromium] › e2e/gb-n13-static-card-group-price.spec.ts:249:7 › AC-597 390px: ป้าย/ราคากลุ่มบนการ์ด rail หน้าแรก + สินค้าที่เกี่ยวข้อง; แฟลชที่ยังซื้อได้ชนะ; สิทธิ์แฟลชหมด → ป้ายกลุ่มได้ (2.0m)
+    Error: expect(locator).toBeVisible() failed
+    Error: element(s) not found
+    (ไม่มี group-price-badge ของ P1 ใน rail หน้าแรก — ภายใน toPass ของ openHome)
+  1 failed
+  3 did not run
+
+Green — e2e/gb-n13-static-card-group-price.spec.ts (AC-597, 390×844 + 1280×800 + 320×640 + server action abort)
+  ✓ [chromium] › e2e/gb-n13-static-card-group-price.spec.ts:249:7 › AC-597 390px: ป้าย/ราคากลุ่มบนการ์ด rail หน้าแรก + สินค้าที่เกี่ยวข้อง; แฟลชที่ยังซื้อได้ชนะ; สิทธิ์แฟลชหมด → ป้ายกลุ่มได้
+  ✓ [chromium] › e2e/gb-n13-static-card-group-price.spec.ts:249:7 › AC-597 1280px: ป้าย/ราคากลุ่มบนการ์ด rail หน้าแรก + สินค้าที่เกี่ยวข้อง; แฟลชที่ยังซื้อได้ชนะ; สิทธิ์แฟลชหมด → ป้ายกลุ่มได้
+  ✓ [chromium] › e2e/gb-n13-static-card-group-price.spec.ts:273:5 › AC-597 server action ของแฟลชล้ม (abort) → สินค้าที่เกี่ยวข้องไม่มีป้ายกลุ่ม ไม่มี pageerror
+  ✓ [chromium] › e2e/gb-n13-static-card-group-price.spec.ts:295:5 › AC-597 320px: ป้ายของ P1, P2 บน rail หน้าแรกบรรทัดเดียวและอยู่ในกรอบรูป
+  4 passed (43.2s)
 
 e2e เดิมที่อ้างหน้าแรก/PDP/การ์ด (grep product-rail, related-products, product-wrapper, goto หน้าแรก) — group-buy-home-campaigns รันก่อน
 (ให้ seed t-shirt มีแคมเปญกลุ่มค้างตามกรณีเลวร้ายของ shard) แล้วชุดที่เหลือ --workers=2 --retries=0:
