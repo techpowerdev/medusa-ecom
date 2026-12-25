@@ -1230,7 +1230,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
         `getActiveFlashSales` (ใช้ส่วนภายในร่วมกัน); `complete = true` เฉพาะเมื่อ**ทุกชุดสำเร็จ**; `variantIds` ว่าง → `{ data: null, complete: true }` โดยไม่ยิง;
         `getActiveFlashSales` เดิมคืนผลเท่าเดิมทุกกรณี (ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → `null`) — PDP/cart/`/store` ที่ใช้อยู่ไม่เปลี่ยน
     (b) type `CardFlashState = { ready: boolean; prices: Record<string, CardFlash> }` + pure helper `flashConfirmedAbsent(state, productId) = state.ready && !(productId in state.prices)`
-        ใน `lib/util/flash-sale.ts` — **"ยืนยันว่าไม่มีแฟลช" ใช้ helper นี้ที่เดียว**; `{ sold_out: true }` นับว่า "มีแฟลช" (กติกา owner ข้อ 2: สิทธิ์หมดก็แสดงแบบแฟลช)
+        ใน `lib/util/flash-sale.ts` — **"ยืนยันว่าไม่มีแฟลช" ใช้ helper นี้ที่เดียว (ยกเว้น `/store` ตามข้อ f)**; `{ sold_out: true }` นับว่า "มีแฟลช" (กติกา owner ข้อ 2: สิทธิ์หมดก็แสดงแบบแฟลช)
     (c) ฝั่ง server: `getCardFlashPrices` คืน `CardFlashState` (`ready = complete` ของข้อ a) — PLP (`PaginatedProducts`) และ `/search` ส่ง `prices[p.id]` ให้ `flashPrice` เหมือนเดิม (หน้าตาไม่เปลี่ยน);
         `ready` ถูกส่งต่อเป็น prop `flashReady` ของ `ProductPreview` ใน GB-N12 (spec 04 กฎ 65e–f — ไม่ส่ง = false) — FS-N3 ยังไม่ต้องส่ง
     (d) ฝั่ง client: `useCardFlashPrices` คืน `CardFlashState` — `ready = true` เฉพาะเมื่อ response ของ key ปัจจุบันตอบแล้วและ `complete`; ยังไม่ตอบ, `complete = false` หรือ action **reject**
