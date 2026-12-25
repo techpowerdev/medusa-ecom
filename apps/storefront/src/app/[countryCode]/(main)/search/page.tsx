@@ -2,9 +2,11 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { getCardFlashPrices } from "@lib/data/flash-card-prices"
+import { listActiveGroupBuyCampaigns } from "@lib/data/group-buy"
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { searchProductIds } from "@lib/search-client"
+import { groupCampaignsByProduct } from "@lib/util/card-group-price"
 import ProductPreview from "@modules/products/components/product-preview"
 import SearchForm from "@modules/search/components/search-form"
 
@@ -58,7 +60,12 @@ export default async function SearchPage(props: Props) {
   const response = { products, count }
 
   // FS-14 (spec 03 กฎข้อ 19): หน้านี้ dynamic และผลมาจาก `GET /store/products` (มี variant id อยู่แล้ว) → ราคา flash ฝั่ง server แบบ PLP
-  const flash = await getCardFlashPrices(region.id, response.products)
+  // GB-N12 (spec 04 กฎข้อ 65f): แคมเปญกลุ่มดึงครั้งเดียวต่อ render พร้อมราคา flash (ล้ม → [] → การ์ดเดิม)
+  const [flash, groupCampaigns] = await Promise.all([
+    getCardFlashPrices(region.id, response.products),
+    listActiveGroupBuyCampaigns(),
+  ])
+  const groupsByProduct = groupCampaignsByProduct(groupCampaigns)
 
   return (
     <div className="content-container py-6" data-testid="search-container">
@@ -94,6 +101,8 @@ export default async function SearchPage(props: Props) {
                 product={product}
                 region={region}
                 flashPrice={flash.prices[product.id]}
+                flashReady={flash.ready}
+                groupCampaigns={groupsByProduct.get(product.id)}
               />
             </li>
           ))}

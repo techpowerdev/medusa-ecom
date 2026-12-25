@@ -359,3 +359,49 @@ export async function setStock(request: APIRequestContext, admin: Headers, p: St
     "update level"
   )
 }
+
+export type GroupCampaignOpts = {
+  mode: "pool" | "team" | "both"
+  discount: { type: "percentage"; value: number } | { type: "fixed"; value: number; currency_code: string }
+  target_type: "people" | "orders" | "units"
+  target_value: number
+  /** อายุแคมเปญ (ค่าเริ่มต้น 1 ชม. — อยู่ต้นรายการ 50 แคมเปญของ `/store/group-buy/campaigns/active`, spec 04 กฎข้อ 28f) */
+  endsInMs?: number
+}
+
+/**
+ * GB-N12 (spec 04 AC-594): แคมเปญกลุ่ม active ของสินค้า `productId` (ผ่าน admin API) — คืน campaign id
+ * ผู้เรียกปิดแคมเปญเมื่อจบ (`POST .../status { status: "ended" }` — แคมเปญ active ลบไม่ได้)
+ */
+export async function groupCampaignFor(
+  request: APIRequestContext,
+  productId: string,
+  { mode, discount, target_type, target_value, endsInMs = HOUR }: GroupCampaignOpts
+): Promise<string> {
+  const admin = await adminHeaders(request)
+  const base = `${BACKEND_URL}/admin/group-buy`
+  const { campaign } = await ok(
+    await request.post(`${base}/campaigns`, {
+      headers: admin,
+      data: {
+        name: `GB-N12 ${productId} ${Date.now()}`,
+        target_type,
+        target_value,
+        group_mode: mode,
+        ...(mode === "pool" ? {} : { team_duration_hours: 24 }),
+        ends_at: new Date(Date.now() + endsInMs).toISOString(),
+        application_method: {
+          ...discount,
+          target_type: "items",
+          allocation: "each",
+          max_quantity: 10,
+          target_rules: [{ attribute: "items.product.id", operator: "in", values: [productId] }],
+        },
+        rules: [{ attribute: "currency_code", operator: "in", values: ["thb"] }],
+      },
+    }),
+    "create campaign"
+  )
+  await ok(await request.post(`${base}/campaigns/${campaign.id}/status`, { headers: admin, data: { status: "active" } }), "activate")
+  return campaign.id as string
+}

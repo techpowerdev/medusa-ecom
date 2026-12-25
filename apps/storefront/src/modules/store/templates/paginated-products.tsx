@@ -1,6 +1,8 @@
 import { getCardFlashPrices } from "@lib/data/flash-card-prices"
+import { listActiveGroupBuyCampaigns } from "@lib/data/group-buy"
 import { listProductsWithSort } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
+import { groupCampaignsByProduct } from "@lib/util/card-group-price"
 import { OptionValueIds } from "@lib/util/product-option-filters"
 import ProductPreview from "@modules/products/components/product-preview"
 import { Pagination } from "@modules/store/components/pagination"
@@ -75,7 +77,12 @@ export default async function PaginatedProducts({
   const totalPages = Math.ceil(count / PRODUCT_LIMIT)
 
   // FS-13 (spec 03 กฎข้อ 18): ราคา flash บนการ์ด — ดึงครั้งเดียวต่อหน้า (หน้า PLP เป็น dynamic อยู่แล้ว)
-  const flash = await getCardFlashPrices(region.id, products)
+  // GB-N12 (spec 04 กฎข้อ 65f): แคมเปญกลุ่มดึงครั้งเดียวพร้อมกัน — ยกเว้นหน้า "ดูทั้งหมด" ของแคมเปญแฟลช (ไม่มีป้ายกลุ่มเลย — Q-R74-5)
+  const [flash, groupCampaigns] = await Promise.all([
+    getCardFlashPrices(region.id, products),
+    flashCampaignId ? null : listActiveGroupBuyCampaigns(),
+  ])
+  const groupsByProduct = groupCampaignsByProduct(groupCampaigns ?? [])
 
   return (
     <>
@@ -90,7 +97,9 @@ export default async function PaginatedProducts({
                 product={p}
                 region={region}
                 flashPrice={flash.prices[p.id]}
+                flashReady={flash.ready}
                 flashCampaignId={flashCampaignId}
+                groupCampaigns={groupsByProduct.get(p.id)}
               />
             </li>
           )
