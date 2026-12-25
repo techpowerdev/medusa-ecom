@@ -7,6 +7,7 @@ import { adminGroupBuyMiddlewares } from './admin/group-buy/middlewares'
 import { adminPaymentMiddlewares } from './admin/payments/middlewares'
 import { adminPromotionLockMiddlewares } from './admin/promotions/group-buy-lock'
 import { adminPromotionTaxInclusiveMiddlewares } from './admin/promotions/fixed-tax-inclusive'
+import { adminPromotionStorefrontPublicMiddlewares } from './admin/promotions/storefront-public'
 import { storeEvoucherMiddlewares } from './store/evouchers/middlewares'
 import { storeFlashSaleMiddlewares } from './store/flash-sales/middlewares'
 import { storeCustomerMeMiddlewares } from './store/customers/me/middlewares'
@@ -62,6 +63,8 @@ export default defineMiddlewares({
     ...adminPromotionLockMiddlewares,
     // CORE-N18 (spec 01 กฎข้อ 198, ADR-011 ภาคผนวก r73): fixed ของสกุลรวมภาษีบันทึก is_tax_inclusive: true — หลัง guard ของ GB (198b)
     ...adminPromotionTaxInclusiveMiddlewares,
+    // CORE-N30 (spec 01 กฎข้อ 211, ADR-056): metadata.storefront_public เฉพาะโค้ดที่แสดงต่อสาธารณะได้ — หลัง guard เดิมทั้งหมด
+    ...adminPromotionStorefrontPublicMiddlewares,
     // CORE-6 (spec 01 "ไม่มี guest"): cart + checkout ต้องมี customer ที่ล็อกอิน (AC-6)
     {
       matcher: '/store/carts*',
