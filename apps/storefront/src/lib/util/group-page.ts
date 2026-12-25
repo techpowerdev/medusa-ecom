@@ -1,6 +1,7 @@
 // GB-7a1 (spec 04 กฎข้อ 29b, AC-16a): logic ล้วนของหน้ากลุ่ม `/<cc>/g/<token>` — อ่านจาก response ของ GB-11 เท่านั้น ไม่มี I/O
 import { HttpTypes } from "@medusajs/types"
 
+import type { GroupBuyMembership } from "./group-buy-orders"
 import { convertToLocale } from "./money"
 import { MAX_LINE_ITEM_QUANTITY, PDP_QUANTITY_OPTIONS } from "./pending-add-to-cart"
 
@@ -41,7 +42,14 @@ export type PublicGroupBuyCampaign = {
   sold_out: boolean
 }
 
-export type PublicGroupBuyGroupView = { group: PublicGroupBuyGroup; campaign: PublicGroupBuyCampaign }
+/** GB-N21 กฎ 74: `closed_early` = ร้านปิดกลุ่มก่อน `ends_at` (มีเฉพาะใน view ของ `/g/` ที่หน้าใช้) */
+export type PublicGroupBuyGroupView = {
+  group: PublicGroupBuyGroup & { closed_early: boolean }
+  campaign: PublicGroupBuyCampaign
+}
+
+/** GB-N26 กฎ 80e: ผลของ data function สินค้าของแคมเปญ — สำเร็จ (สินค้าหรือ null = ไม่ขายใน region) แยกจากโหลดล้ม */
+export type GroupProductResult = { product: HttpTypes.StoreProduct | null } | { error: true }
 
 /** หน่วยของเป้าหมายตาม `target_type` — ความคืบหน้าของกลุ่ม และบรรทัด "เมื่อครบ N <หน่วย>" บนการ์ดสินค้า (GB-N12 กฎข้อ 65c) */
 export const GROUP_TARGET_UNIT: Record<TargetType, string> = {
@@ -79,6 +87,25 @@ export const GROUP_STATUS_LABEL: Record<PublicGroupBuyGroup["status"], string> =
   open: "กำลังรวมกลุ่ม",
   succeeded: "กลุ่มครบเป้าหมายแล้ว",
   failed: "กลุ่มไม่ครบเป้าหมาย",
+}
+
+/** GB-N26 กฎ 80a: กลุ่มที่ร้านปิดก่อนกำหนด (`closed_early`) — failed อื่นคง `GROUP_STATUS_LABEL.failed` */
+export const GROUP_CLOSED_EARLY_LABEL = "ร้านปิดกลุ่มนี้ก่อนกำหนด"
+
+/** GB-N26 กฎ 80c: แคมเปญยัง live (เงื่อนไขเดียวกับ `campaigns/active` กฎข้อ 28c) — หน้ารายการไม่ `notFound` */
+export const groupCampaignLive = (campaign: Pick<PublicGroupBuyCampaign, "starts_at" | "ends_at">, now: number) =>
+  !!campaign.ends_at && Date.parse(campaign.ends_at) > now && !groupNotStarted(campaign, now)
+
+/**
+ * GB-N23/GB-N26 (กฎ 77a, 80b): กลุ่มของลูกค้าในแคมเปญนี้จาก membership ของ GB-8 ที่ไม่ใช่ `cancelled`
+ * อ่านไม่ได้/ยังไม่ login (null) หรือไม่มี → null = ไม่รู้ (ไม่ซ่อนอะไรเพิ่ม — backend ตัดสินตอน join)
+ */
+export function campaignGroupOf(
+  memberships: GroupBuyMembership[] | null | undefined,
+  campaignId: string
+): { id: string; token: string } | null {
+  const mine = memberships?.find((m) => m.campaign?.id === campaignId && m.status !== "cancelled" && m.group)
+  return mine?.group ? { id: mine.group.id, token: mine.group.join_token } : null
 }
 
 /** ลิงก์แชร์ `/<cc>/g/<token>` — cc ของหน้าปัจจุบัน (กฎข้อ 29b, 47) */

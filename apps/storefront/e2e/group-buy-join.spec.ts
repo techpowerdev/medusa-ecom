@@ -212,12 +212,16 @@ test.describe("join จากหน้ากลุ่ม (AC-28, AC-47)", () => 
       const ctx = await poolGroup(request, full ? { max_people_per_group: 1 } : { max_units_per_person: 3 })
       const { customer, cartC, zVariant } = await shopper(request, context, baseURL!, ctx)
       // กลุ่มเต็มด้วยคนอื่น / A มี membership 2 ชิ้นอยู่แล้ว (นับรวมทุก membership — กฎข้อ 4)
-      await joinWith(request, ctx, full ? await createCustomer(request, ctx.pk) : customer, [{ variant_id: ctx.variants.S, quantity: 2 }])
+      const prefill = async () =>
+        joinWith(request, ctx, full ? await createCustomer(request, ctx.pk) : customer, [{ variant_id: ctx.variants.S, quantity: 2 }])
+      if (!full) await prefill()
 
       await page.goto(`/${CC}/g/${ctx.token}`)
       await addVariant(page, "M", 2)
       await page.getByTestId("group-shipping-load").click()
       await pickStandard(page)
+      // GB-N26 (spec 04 กฎ 80b): กลุ่มที่เต็มตั้งแต่โหลดหน้าไม่มีฟอร์ม join → ให้เต็มระหว่างอยู่บนหน้า (race) แล้ว backend ตอบ 409
+      if (full) await prefill()
       await page.getByTestId("group-join-button").click()
       const error = page.getByTestId(testId)
       await expect(error).toHaveText(groupJoinActionMessage(scenario, { maxUnitsPerPerson: 3 }))
