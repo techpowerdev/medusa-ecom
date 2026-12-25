@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { INT4_MAX } from "../../lib/int4"
+import { targetReachConflicts } from "../../modules/group_buy/utils/target-reachable"
 import { t } from "../i18n/t"
 import { BAD_NUMBER_INPUT, fieldErrorMap } from "./form-validation"
 
@@ -104,12 +105,50 @@ export const emptyCampaignForm = (): CampaignForm => ({
   is_tax_inclusive: true,
 })
 
-type FormField = "max_quantity" | "product"
+// GB-N19 (spec 04 กฎข้อ 72): ช่องที่ targetReachConflicts อ้างได้ (ชื่อ field ของ body = ชื่อช่องของฟอร์ม)
+const TARGET_REACH_FIELDS = {
+  target_value: "target",
+  max_total_orders: "maxTotalOrders",
+  max_units_per_person: "maxUnitsPerPerson",
+  max_people_per_group: "maxPeoplePerGroup",
+} as const satisfies Record<string, FieldName>
+type TargetReachField = keyof typeof TARGET_REACH_FIELDS
 
+type FormField = "max_quantity" | "product" | TargetReachField
+export type FormFieldErrors = Partial<Record<FormField, string>>
+
+// กฎข้อ 72: error ผูกได้หลายช่อง (ข้อความต่อช่อง)
 class FormError extends Error {
-  constructor(message: string, readonly field?: FormField) {
+  constructor(message: string, readonly fields?: FormFieldErrors) {
     super(message)
   }
+}
+
+// กฎข้อ 72: ใช้ helper ตัวเดียวกับ backend (GB-N18) — ข้อความต่อรายการ "<เป้า> > <ขีดจำกัด> × …" ชื่อช่องผ่าน FIELD_NAMES
+// ช่องที่อยู่หลายรายการได้ข้อความของทุกรายการต่อกันด้วย "; "
+type TargetReachValues = { target_type: string; target_value: number } & Record<
+  Exclude<TargetReachField, "target_value">,
+  number | null
+>
+const assertTargetReachable = (values: TargetReachValues) => {
+  const conflicts = targetReachConflicts(values)
+  if (!conflicts.length) {
+    return
+  }
+  const part = (field: string) =>
+    `${FIELD_NAMES[TARGET_REACH_FIELDS[field as TargetReachField]]()} ${values[field as TargetReachField]}`
+  const fields: FormFieldErrors = {}
+  const messages = conflicts.map(({ fields: [target, ...limits] }) => {
+    const message = t("ecom-group-buy", "form.errors.targetUnreachable", {
+      target: part(target),
+      limits: limits.map(part).join(" × "),
+    })
+    for (const field of [target, ...limits] as TargetReachField[]) {
+      fields[field] = fields[field] ? `${fields[field]}; ${message}` : message
+    }
+    return message
+  })
+  throw new FormError(messages.join("; "), fields)
 }
 
 const intOrNull = (value: string, name: FieldName) => {
@@ -173,24 +212,33 @@ const buildBody = (form: CampaignForm) => {
     throw new FormError(t("ecom-group-buy", "form.errors.percentageMax"))
   }
   if (!form.product_id) {
-    throw new FormError(t("ecom-group-buy", "form.errors.product"), "product")
+    const message = t("ecom-group-buy", "form.errors.product")
+    throw new FormError(message, { product: message })
   }
   const max_units_per_person = intOrNull(form.max_units_per_person, "maxUnitsPerPerson")
   const max_quantity = required(intOrNull(form.max_quantity, "maxQuantity"), "maxQuantity")
   // กฎข้อ 15: ไม่เช่นนั้นสมาชิก join ด้วยจำนวนชิ้นที่ส่วนลดไม่ครอบ (ตรวจในฟอร์มเท่านั้น — Q10)
   if (max_units_per_person !== null && max_quantity < max_units_per_person) {
-    throw new FormError(t("ecom-group-buy", "form.errors.maxQuantityBelowUnits"), "max_quantity")
+    const message = t("ecom-group-buy", "form.errors.maxQuantityBelowUnits")
+    throw new FormError(message, { max_quantity: message })
   }
+  const limits = {
+    target_value: required(intOrNull(form.target_value, "target"), "target"),
+    max_total_orders: intOrNull(form.max_total_orders, "maxTotalOrders"),
+    max_units_per_person,
+    max_people_per_group: intOrNull(form.max_people_per_group, "maxPeoplePerGroup"),
+  }
+  assertTargetReachable({ target_type: form.target_type, ...limits })
 
   return {
     name,
     target_type: form.target_type,
-    target_value: required(intOrNull(form.target_value, "target"), "target"),
+    target_value: limits.target_value,
     group_mode: form.group_mode,
     team_duration_hours,
-    max_total_orders: intOrNull(form.max_total_orders, "maxTotalOrders"),
+    max_total_orders: limits.max_total_orders,
     max_units_per_person,
-    max_people_per_group: intOrNull(form.max_people_per_group, "maxPeoplePerGroup"),
+    max_people_per_group: limits.max_people_per_group,
     pay_within_hours: required(intOrNull(form.pay_within_hours, "payWithin"), "payWithin"),
     starts_at,
     ends_at,
@@ -212,12 +260,12 @@ export type CampaignBody = ReturnType<typeof buildBody> & { idempotency_key?: st
 
 export const toCampaignBody = (
   form: CampaignForm
-): { body: CampaignBody } | { error: string; field?: FormField } => {
+): { body: CampaignBody } | { error: string; fields?: FormFieldErrors } => {
   try {
     return { body: buildBody(form) }
   } catch (e) {
     if (e instanceof FormError) {
-      return e.field ? { error: e.message, field: e.field } : { error: e.message }
+      return e.fields ? { error: e.message, fields: e.fields } : { error: e.message }
     }
     throw e
   }

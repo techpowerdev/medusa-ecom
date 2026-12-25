@@ -75,6 +75,11 @@ describe("AC-4a ตัวแทน group buy: ข้อความ lazy ตา�
     [{ product_id: null }, "Select the product of this campaign"],
     [{ max_quantity: "1", max_units_per_person: "2" }, "Max discounted quantity must be at least max units per person"],
     [{ max_people_per_group: "2.5" }, "Max people per group must be a whole number greater than 0"],
+    // GB-N19 (spec 04 กฎข้อ 72): ชื่อช่องผ่าน FIELD_NAMES
+    [
+      { target_type: "people", target_value: "6", max_people_per_group: "5" },
+      "Target can't be reached: Target 6 > Max people per group 5",
+    ],
   ])("toCampaignBody %p → en %p และ th มีอักษรไทย", async (patch, message) => {
     const error = () => {
       const result = toCampaignBody({ ...validForm(), ...patch })
