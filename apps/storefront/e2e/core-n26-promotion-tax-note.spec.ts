@@ -1,4 +1,4 @@
-import { APIRequestContext } from "@playwright/test"
+import { APIRequestContext, Locator } from "@playwright/test"
 
 import { ADMIN_UI_OPTIONS, adminText, loginAdmin } from "./support/admin"
 import { deleteAllThenExpectOk } from "./support/cleanup"
@@ -8,6 +8,8 @@ import { adminHeaders, Headers } from "./support/medusa"
 // CORE-N26 (spec 01 กฎข้อ 206, AC-583): widget ของ admin หน้า list/detail ของ promotion บอกว่ายอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT
 // ข้อความที่คาดอ่านจาก `src/admin/i18n/json/en` (lng=en — ADR-031); หา element ด้วย data-testid
 // หัวข้อหน้า detail ของ dashboard ไม่มี testid → หาด้วย role + ชื่อ (ข้อยกเว้นข้อ 4 — ADR-018) เพื่อรอให้หน้าโหลดเสร็จก่อนนับ widget
+// CORE-N28 (กฎ 208, AC-589): `db:migrate` รัน migration script ที่ตั้ง default layout ให้ note ขึ้นบนสุด → note อยู่ก่อนตาราง (list)
+// และก่อน heading ของ PromotionGeneralSection (detail) และอยู่ในจอแรกโดยไม่ scroll
 test.use({
   ...ADMIN_UI_OPTIONS,
   viewport: { width: 1280, height: 800 },
@@ -47,7 +49,23 @@ const postPromotion = (
     application_method,
   })
 
-test("AC-583: หน้า list และ detail ของ promotion แสดงข้อความยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT", async ({
+/**
+ * AC-589: ขอบบนของ `upper` อยู่สูงกว่าขอบบนของ `lower` — LayoutComposer วาง widget ตามลำดับเดิมก่อนแล้วจัดใหม่เมื่อ layout configuration
+ * ของ zone โหลดเสร็จ (request แยก) จึง poll จนกว่าจะจัดเสร็จ ไม่อ่านครั้งเดียว
+ */
+async function expectAbove(upper: Locator, lower: Locator) {
+  await expect
+    .poll(
+      async () => {
+        const [a, b] = [await upper.boundingBox(), await lower.boundingBox()]
+        return a && b ? b.y - a.y : null
+      },
+      { message: "note อยู่สูงกว่า element อ้างอิง", timeout: 10_000 }
+    )
+    .toBeGreaterThan(0)
+}
+
+test("AC-583 + AC-589: หน้า list และ detail ของ promotion แสดงข้อความยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT", async ({
   page,
   request,
   step,
@@ -104,18 +122,29 @@ test("AC-583: หน้า list และ detail ของ promotion แสด�
             timeout: 30_000,
           }
         )
+        // AC-589: ตารางของ dashboard ไม่มี testid → role ภายใน main (ข้อยกเว้นข้อ 4 — ADR-018)
+        const table = page.getByRole("main").getByRole("table")
+        await expect(table).toBeVisible()
+        await expectAbove(page.getByTestId(NOTE), table)
+        expect(await page.evaluate(() => window.scrollY)).toBe(0)
+        await expect(page.getByTestId(NOTE)).toBeInViewport({ ratio: 1 })
         await evidence("01-promotion-list-note")
       }
     )
 
     await step("หน้า detail ของ fixed items มีข้อความ VAT", async () => {
       await page.goto(`${BACKEND_URL}/app/promotions/${fixed.id}`)
-      await expect(page.getByRole("heading", { name: fixed.code })).toBeVisible(
-        { timeout: 30_000 }
-      )
+      const heading = page
+        .getByRole("main")
+        .getByRole("heading", { name: fixed.code })
+      await expect(heading).toBeVisible({ timeout: 30_000 })
       await expect(page.getByTestId(NOTE)).toHaveText(
         adminText("en", "ecom-common", "promotionTaxNote.fixed")
       )
+      // AC-589: note อยู่ก่อน heading ของ section แรก (PromotionGeneralSection) และอยู่ในจอแรก
+      await expectAbove(page.getByTestId(NOTE), heading)
+      expect(await page.evaluate(() => window.scrollY)).toBe(0)
+      await expect(page.getByTestId(NOTE)).toBeInViewport({ ratio: 1 })
       await expect(page.getByTestId(SHIPPING_NOTE)).toHaveCount(0)
       await evidence("02-promotion-fixed-detail-note")
     })
