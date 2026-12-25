@@ -1500,6 +1500,103 @@ qa (ก่อน/หลัง — owner ขอ): สินค้าสิทธ�
 none — owner ตัดสินคำ "สิทธิ์หมดแล้ว" และการจางทั้งการ์ดที่ยังคลิกได้แล้ว (2026-12-25); planner ตัดสินวิธีจาง (opacity ที่รูป + สี token ที่ข้อความ
 ไม่ใส่ opacity บนข้อความ) เพื่อให้ contrast ≥ 4.5:1 — owner เปลี่ยนเป็นจางด้วย opacity ทั้งใบได้ แต่ข้อความ muted จะต่ำกว่า 4.5:1 (ต้องยอมรับข้อนี้ก่อน)
 
+## Follow-up r76b — FS-N6 "เหลือ N ชิ้น" บนการ์ดแคมเปญแฟลชหน้าแรก + หน้า "ดูทั้งหมด" ใช้ข้อมูลสดชุดเดียวกับชิ้นสินค้า (owner 2026-12-26)
+Status: approved (owner 2026-12-26 — Q-R76B-6 = ข: แก้หน้า "ดูทั้งหมด" ด้วย) · ตรวจบน develop `2bf9fcd0` · กฎข้อ 58 · AC-662–664 · ไม่มี ADR ใหม่ (ไม่เปลี่ยน ADR-017 — หน้าแรกยัง cache; ข้อมูลสดมาจาก request เดิมของ FS-14)
+Goal (owner's words — ผ่าน session หลัก 2026-12-26): หัวการ์ด "เหลือ N ชิ้น" มาจากข้อมูลหน้าแรกที่ cache ~60–90 วินาที ขณะชิ้นสินค้าอ่านสดฝั่ง client → ขายครบแล้วหัวการ์ดยัง "เหลือ 1 ชิ้น"
+คู่กับ "สิทธิ์หมดแล้ว" (เฉพาะแคมเปญ `show_remaining`) — ให้หัวการ์ดแสดงจำนวนคงเหลือจากข้อมูลสดชุดเดียวกับชิ้นสินค้า ไม่เพิ่ม request ต่อหน้า; ข้อมูลสดยังไม่พร้อม → ใช้ค่าเดิมจาก server;
+owner 2026-12-26 (Q-R76B-6 = ข): แก้หน้า "ดูทั้งหมด" ของแคมเปญด้วย
+Out of scope: backend (route FS-4 ส่งข้อมูลที่ต้องใช้อยู่แล้ว) · PDP (`flash-remaining` อ่าน no-store อยู่แล้ว) · cache ของรายการแคมเปญ (ADR-017 — แคมเปญที่เพิ่งเปิด/ปิดยังค้าง ≤ ~90 วินาที)
+
+### สิ่งที่พบจากโค้ด (`2bf9fcd0`)
+- หัวการ์ด: `home/components/campaigns/flash-campaign-card.tsx:40-42` (server component) แสดง `เหลือ {sale.remaining_units} ชิ้น` เมื่อ `!sold_out && show_remaining && remaining_units != null`
+  — `sale` มาจาก `listActiveFlashCampaigns()` (`lib/data/flash-sales.ts:193-201`, `next.revalidate = CATALOG_REVALIDATE_SECONDS`) + หน้าแรก `revalidate = 60` (`app/[countryCode]/(main)/page.tsx:23`); ไม่มี testid
+- ชิ้นสินค้า: `FlashCampaignItem` (client) อ่าน `useCardFlashPrice` จาก `CardFlashPricesProvider` (`home/components/campaigns/index.tsx:88-102` — ครอบทั้งการ์ดแฟลชรวมหัวการ์ด)
+  ซึ่งยิง `getActiveFlashSalesForCards` (server action, `cache: "no-store"`) **ครั้งเดียวต่อรายการ** (`products/components/flash-sale/index.tsx:114-146`)
+- **response สดนั้นมี `flash_sales` ระดับแคมเปญอยู่แล้ว** (`sold_out`, `remaining_units`, `show_remaining` ของ**ทุก**แคมเปญแฟลชที่ active — backend `listActiveFlashSalesStep` ไม่กรองตาม `variant_ids`:
+  `apps/backend/src/workflows/flash-sale/get-active-flash-sales.ts:86-146`, `:315-318`; รวมชุดด้วย `mergeActiveFlashSales` `lib/util/flash-sale.ts:359-372`)
+  แต่ `useCardFlashPrices` เก็บแค่ `cardFlashPrices(res.data, …)` (ราคาต่อสินค้า) → ข้อมูลแคมเปญถูกทิ้ง; `CardFlashState` = `{ ready, prices }` (`lib/util/flash-sale.ts:83`)
+  → **ทางที่ง่ายสุด**: เก็บ `flash_sales` ของ response เดิมไว้ใน state เดียวกัน — ไม่เพิ่ม request, ไม่แก้ backend, ไม่เพิ่ม infra
+- การ์ดแคมเปญที่ไม่มีชิ้นสินค้า (`products=[]`) และไม่มีการ์ดกลุ่มที่มีสินค้า → `variantIdsByProduct` ว่าง → ไม่มี request (`index.tsx:124-126`) → ใช้ค่าจาก server (ไม่มีชิ้นให้ขัดกัน)
+- หน้า "ดูทั้งหมด" (`store/templates/flash-campaign.tsx:54-56`) มีปัญหาแบบเดียวกัน: หัวหน้ามาจาก `listActiveFlashCampaigns` (cache) ส่วนการ์ดมาจาก `getCardFlashPrices` (server, no-store —
+  `lib/data/flash-card-prices.ts:13-28`, เรียกใน `PaginatedProducts` ใต้ `Suspense`) → owner ให้แก้ด้วย (Q-R76B-6 = ข) — response ของ `getCardFlashPrices` มี `flash_sales` เช่นกัน จึงไม่ต้องเพิ่ม request
+
+### What Medusa already gives us (r76b — FS-N6)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| จำนวนคงเหลือของแคมเปญ | ของเรา: FS-4/FS-7 `GET /store/flash-sales/active` (`FlashSaleConfig.units_sold/total_cap`) | use as-is — ไม่แก้ backend |
+| ข้อมูลสดฝั่ง client | ของเรา: `CardFlashPricesProvider`/`useCardFlashPrices` (FS-14/FS-N3) | extend — เก็บ `flash_sales` ของ response เดิม |
+
+### Data model / Workflows / API routes / Admin UI
+none (storefront เท่านั้น)
+
+### Business rules (r76b — FS-N6)
+58. (FS-N6 — ต่อกฎข้อ 4, 55, 57d; Q-R76B-6 = ข) "เหลือ N ชิ้น" บนหัวการ์ดแคมเปญแฟลชหน้าแรกและหน้า "ดูทั้งหมด":
+    (a) `CardFlashState` เพิ่ม `sales: Record<string, FlashSale>` (key = campaign id) = `res.data?.flash_sales` ของ response ของ key ปัจจุบัน (รวมกรณี `complete: false` ที่บางชุดสำเร็จ —
+        ข้อมูลแคมเปญในชุดที่สำเร็จเป็นของจริง); `NOT_READY`/`NO_PRODUCTS`/reject → `sales: {}`; `getCardFlashPrices` (server) เติม `sales` จาก response เดิมด้วย (type เดียวกัน, ไม่มี request เพิ่ม)
+        — literal `CardFlashState` ใน test เดิมต้องเพิ่ม `sales` (grep `ready:` ใน `src/**/*.test.*`)
+    (b) hook ใหม่ `useCardFlashSale(campaignId): FlashSale | undefined` ใน `products/components/flash-sale/index.tsx` (อ่าน context เดิม)
+    (c) helper pure ใหม่ `flashRemainingText(sale: FlashSale): string | null` ใน `lib/util/flash-sale.ts` = `"เหลือ {remaining_units} ชิ้น"` เมื่อ `!sold_out && show_remaining && remaining_units != null` มิฉะนั้น `null`
+        (เงื่อนไขเดิมของ `flash-campaign-card.tsx:40` ย้ายมาที่เดียว — ผู้ใช้ 2 ที่: การ์ดหน้าแรก + บรรทัดเหนือ grid ของหน้า "ดูทั้งหมด" — ข้อ g)
+    (d) client component ใหม่ `FlashCampaignRemaining({ sale })` (`home/components/campaigns/flash-campaign-remaining.tsx`, `"use client"`) แทนบรรทัดเดิมใน `FlashCampaignCard`:
+        `live = useCardFlashSale(sale.id)` → `text = flashRemainingText(live ?? sale)`; `null` → ไม่ render; render `<p>` class เดิม (`text-xs leading-5 font-normal`) testid ใหม่ `flash-campaign-remaining`
+        — SSR/ก่อนได้ response ใช้ค่าจาก server (context เริ่มเป็น `NOT_READY` → `sales: {}`) จึงไม่มี hydration mismatch; ไม่มีแคมเปญนี้ใน `sales` ของ response (แคมเปญจบ/ถูกปิดระหว่างนั้น)
+        → ใช้ค่าจาก server (การจบแคมเปญเป็นหน้าที่ของ countdown/ADR-017 — ไม่ซ่อนเอง)
+    (e) ผลที่ต้องได้: เมื่อข้อมูลสดบอก `sold_out: true` → ไม่มี `flash-campaign-remaining` และทุกชิ้นของแคมเปญนั้น `data-quota-full="true"` (กฎ 57i) จาก response เดียวกัน —
+        ไม่มีสภาพ "เหลือ N ชิ้น" คู่กับ "สิทธิ์หมดแล้ว" หลังข้อมูลสดมาถึง; ข้อมูลสดบอก `remaining_units = k` → ข้อความ "เหลือ k ชิ้น" แม้ server บอกค่าอื่น
+    (f) ไม่เพิ่ม request: จำนวน server action `getActiveFlashSalesForCards` ต่อการโหลดหน้าแรกเท่าเดิม (1 ครั้งต่อชุด ≤ 24 variant); ไม่แตะ `listActiveFlashCampaigns`/cache ของหน้าแรก
+    (g) หน้า "ดูทั้งหมด" (Q-R76B-6 = ข): ลบบรรทัด "เหลือ N ชิ้น" ออกจากหัวหน้าของ `FlashCampaignTemplate` (`store/templates/flash-campaign.tsx:54-56`); `FlashCampaignTemplate` ส่ง
+        `flashCampaignSale={sale}` (prop ใหม่ คู่กับ `flashCampaignId` เดิม) ให้ `PaginatedProducts` → เมื่อมี `flashCampaignId` render `<p>` testid `flash-campaign-page-remaining`
+        (class เดิม `text-sm leading-6 font-normal`) **เหนือ grid** ด้วย `flashRemainingText(state.sales[flashCampaignId] ?? flashCampaignSale)` จาก `getCardFlashPrices` ตัวเดิมของหน้านั้น
+        (response เดียวกับการ์ด — ไม่เพิ่ม request); `null` → ไม่ render; ระหว่าง `Suspense` skeleton ไม่มีบรรทัดนี้ (ยอมรับ); `PaginatedProducts` ที่ไม่มี `flashCampaignId` → markup เท่าเดิม
+
+### Acceptance criteria (r76b — FS-N6)
+- ☐ AC-662 (FS-N6, กฎ 58a–d) unit Vitest ใหม่ `apps/storefront/src/fs-n6-campaign-remaining-live.test.tsx` — **ล้มบน develop** ก่อน (render `HomeCampaigns`/`FlashCampaignCard` ภายใน
+  `CardFlashPricesProvider` ของจริง, mock `getActiveFlashSalesForCards` แบบ deferred; แคมเปญ F `show_remaining: true` จาก server `remaining_units: 5`):
+  (1) ก่อน resolve → `flash-campaign-remaining` = "เหลือ 5 ชิ้น"; (2) resolve ด้วย F `remaining_units: 2` → "เหลือ 2 ชิ้น"; (3) resolve ด้วย F `sold_out: true, remaining_units: 0` → ไม่มี `flash-campaign-remaining`
+  และทุก `flash-campaign-product` มี `data-quota-full="true"`; (4) reject → "เหลือ 5 ชิ้น" และไม่มี unhandled rejection; (5) `complete: false` (ชุดหนึ่งล้ม อีกชุดมี F `remaining_units: 3`) → "เหลือ 3 ชิ้น";
+  (6) response ไม่มี F ใน `flash_sales` → "เหลือ 5 ชิ้น"; (7) `show_remaining: false` → ไม่มี `flash-campaign-remaining` ทุกกรณี; (8) mock ถูกเรียก 1 ครั้งต่อการ render (ไม่เพิ่ม request);
+  (9) `flashRemainingText` ตารางเคส (sold out / ไม่ show / null / ปกติ) และข้อความมีอักษรไทย; unit เดิมผ่าน: `src/fs-44-flash-campaign-card.test.ts` (render ฝั่ง server — ค่าจาก server),
+  `src/gb-n14-group-card-flash.test.tsx`, `src/lib/util/flash-sale.test.ts` และไฟล์ที่มี literal `CardFlashState` (`ready:`) ซึ่งต้องเพิ่ม `sales` (grep บน develop `85cff42b`):
+  `src/fs-n3-card-flash-ready.test.tsx`, `src/fs-n4-card-sold-out-regular-price.test.tsx`, `src/fs-n5-campaign-quota-full.test.tsx`, `src/gb-n12-card-group-price.test.ts`, `src/sfui-n9-search-page-parallel.test.ts`
+  (`ready:` ใน `pay-25-*`/`pay-31-*` เป็นคนละ type — builder ตรวจก่อนแก้)
+- ☐ AC-663 (FS-N6, กฎ 58e–f) e2e ใหม่ `apps/storefront/e2e/fs-n6-campaign-remaining-live.spec.ts` (`evidenceTarget` `{ feature: "r76", taskId: "FS-N6" }`; สินค้า 2 ชิ้นใน collection ใหม่ +
+  แคมเปญ F `total_cap: 1`, `show_remaining: true` แบบ `fs-n5-campaign-quota-full.spec.ts`; ลบใน `afterAll` ด้วย `deleteAllThenExpectOk`; 390×844 และ 1280×800):
+  (0) **เตรียมก่อนขั้น 1** (นอกช่วงจับเวลา): ลูกค้า login, cart มีสินค้า F 1 ชิ้น, ที่อยู่/วิธีส่ง/payment session พร้อม (helper `cartReadyForPayment` เดิม) — เหลือแค่ complete cart ในขั้น 2
+  เพื่อให้ขั้น 1–3 อยู่ใน ≤ 60 วินาทีบน CI;
+  (1) เปิด `/th` → `flash-campaign-card[data-campaign-id=F]` มี `flash-campaign-remaining` "เหลือ 1 ชิ้น" (positive control); (2) `placeOrder` 1 ชิ้นผ่าน helper เดิมจน sold out;
+  (3) **พิสูจน์ว่า cache ยังค้าง**: `page.request.get("/th")` ทันที → HTML มี "เหลือ 1 ชิ้น" (ถ้าไม่มี = test ไม่ได้พิสูจน์อะไร → ล้มพร้อมข้อความว่า cache หมดก่อน — builder จัดลำดับให้ขั้น 1–3 อยู่ใน ≤ 60 วินาที);
+  (4) reload `/th` → `expect.poll` จนทุก `flash-campaign-product` ของ F มี `data-quota-full="true"` แล้ว `flash-campaign-remaining` ใน F = 0 (ไม่มีจังหวะที่ทั้งสองแสดงพร้อมกันหลัง poll ผ่าน);
+  (5) นับ request `POST` ของ server action บนหน้าแรก (route spy header `next-action`) เท่ากับก่อนแก้ (บันทึกค่าบน develop ใน `docs/evidence/r76/FS-N6-tests.txt`);
+  e2e เดิมผ่าน: `fs-44-flash-campaign-card`, `fs-n5-campaign-quota-full`, `flash-sale-fs14`, `group-buy-home-campaigns`, `gb-n14-group-card-flash`
+- ☐ AC-664 (FS-N6, กฎ 58g) หน้า "ดูทั้งหมด": (1) unit (ไฟล์เดียวกับ AC-662) render `FlashCampaignTemplate` + `PaginatedProducts` ของจริง (mock `getCardFlashPrices`/`listProductsWithSort`):
+  `sale` จาก cache `remaining_units: 5` + `getCardFlashPrices` บอก F `remaining_units: 2` → `flash-campaign-page-remaining` = "เหลือ 2 ชิ้น" อยู่ก่อน grid ตามลำดับ DOM และหัวหน้า (`flash-campaign-page-header`) ไม่มี "เหลือ";
+  บอก F sold out → ไม่มี `flash-campaign-page-remaining` และการ์ด `data-quota-full="true"`; `sales` ไม่มี F → "เหลือ 5 ชิ้น"; `getCardFlashPrices` ถูกเรียก 1 ครั้งต่อ render;
+  `PaginatedProducts` ไม่มี `flashCampaignId` → ไม่มี `flash-campaign-page-remaining`; (2) e2e ไฟล์เดียวกับ AC-663: หลังขั้น (2) เปิด `/th/flash-sales/<F>` → ไม่มี `flash-campaign-page-remaining`
+  และทุก `product-wrapper` `data-quota-full="true"` (หน้า dynamic — ไม่ต้อง poll cache); ก่อนขายครบ (positive control ในขั้น 1) มี "เหลือ 1 ชิ้น"; e2e เดิมผ่าน: `fs-43-flash-campaign-page`
+
+### Non-functional (r76b — FS-N6)
+- request ต่อหน้าแรกเท่าเดิม (กฎ 58f) · ไม่มี dependency/infra ใหม่ · ADR-017 คงเดิม
+
+### Test plan (r76b — FS-N6)
+| ระดับ | ไฟล์ | AC |
+|---|---|---|
+| unit Vitest | ใหม่ `src/fs-n6-campaign-remaining-live.test.tsx` + unit เดิมตาม AC-662 | AC-662, 664 (1) |
+| e2e prod build | ใหม่ `e2e/fs-n6-campaign-remaining-live.spec.ts` + `fs-43-flash-campaign-page` เดิม | AC-663, 664 (2) |
+
+qa: การ์ดแคมเปญหน้าแรกหลังขายครบภายในช่วง cache + หน้า "ดูทั้งหมด" (390/1280) — ภาพก่อนจาก develop ("เหลือ 1 ชิ้น" คู่ "สิทธิ์หมดแล้ว") / หลัง — commit ≤ 5 รูปใน `docs/evidence/r76/FS-N6/`
+
+### Tasks (r76b — FS-N6)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| FS-N6 | "เหลือ N ชิ้น" บนหัวการ์ดแคมเปญแฟลชหน้าแรก + หน้า "ดูทั้งหมด" จากข้อมูลสดชุดเดียวกับชิ้นสินค้า (กฎ 58) | `lib/util/flash-sale.ts` (`CardFlashState.sales`, `flashRemainingText`), `products/components/flash-sale/index.tsx`, `lib/data/flash-card-prices.ts`, `home/components/campaigns/flash-campaign-card.tsx`, ใหม่ `home/components/campaigns/flash-campaign-remaining.tsx`, `store/templates/{flash-campaign,paginated-products}.tsx`, ใหม่ unit + e2e, unit เดิมตาม AC-662 | ~110 + ~340 test | AC-662–664 | PR เอกสาร r76b | ✓ ก่อน/หลัง |
+
+ลำดับ: FS-N6 ขนานกับสาย CORE-N35/N36 ได้ (ไม่มีไฟล์ร่วม) · ไฟล์ร่วมกับ r75: `home/components/campaigns/*` (GB-N24/GB-N25) — ตัวที่ merge หลัง sync เก็บทั้งสองฝั่ง และรัน e2e ของการ์ดหน้าแรกทั้งหมด
+(`fs-44`, `fs-n5`, `group-buy-home-campaigns`, `gb-n14`, `gb-n24`/`gb-n25` ถ้ามีแล้ว) · × feature: ไม่แตะ
+
+### Open questions (r76b — FS-N6)
+- ☑ **Q-R76B-6** (owner 2026-12-26 ตอบ ข) (FS-N6) หน้า "ดูทั้งหมด" แก้ด้วย — ย้ายบรรทัด "เหลือ N ชิ้น" ลงมาเหนือรายการสินค้าแล้วอ่านจาก response เดียวกับการ์ด (ไม่เพิ่ม request) → กฎ 58g, AC-664 ·
+  ทางเลือกที่ไม่เลือก: (ก) แก้เฉพาะหน้าแรก
+
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน
 - ~~Q1~~ ตัดสินแล้ว (owner, 2026-10-25): flash promotion ที่ยังไม่ได้บันทึก flash config (FS-5) ไม่มี exclusivity rule

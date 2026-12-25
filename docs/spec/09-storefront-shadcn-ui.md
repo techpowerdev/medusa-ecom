@@ -1008,7 +1008,7 @@ Data model / Workflows / API routes: none · Admin UI: none · Storefront pages:
     |---|---|---|
     | `logout-button` ใน `mobile-account-nav` | `-ml-4` | ขอบซ้ายของ icon (`svg`) ใน `profile-link` |
     | `logout-button` ใน `account-nav` (desktop) | `-ml-4` | ขอบซ้ายข้อความของ `overview-link` |
-    | `add-discount-button` | `-ml-4` | ขอบซ้ายของ `<form>` ที่ครอบ |
+    | `add-discount-button` | `-ml-4` | ขอบซ้ายของ `<form>` ที่ครอบ (**r76b CORE-N35: ขอบซ้ายของ `discount-code-section` — `div` ที่แทน form เดิม; form ย้ายเข้า dialog — spec 01 กฎ 217a1–a2**) |
     | `register-login-link` (ใน `AlertDescription` ของ `register-email-exists` — grid `justify-items-start` ปุ่มขึ้นบรรทัดของตัวเอง) | `-ml-4` | ขอบซ้ายของข้อความ `<span>` ใน `AlertDescription` เดียวกัน |
     | `edit-address-button`, `edit-delivery-button`, `edit-payment-button` | `-mr-4` | ขอบขวาของแถวหัวข้อ (ancestor ที่ใกล้ที่สุดซึ่ง computed `justify-content` = `space-between`) |
 
