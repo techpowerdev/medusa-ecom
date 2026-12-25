@@ -1914,7 +1914,7 @@ GB-N25 = ส่วนแคมเปญ (390 ก่อน/หลังปัด,
 | ID | Task | ไฟล์หลัก | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | GB-N16 | ☐ สร้างกลุ่ม: แคมเปญเต็ม / อยู่กลุ่มอื่น → 409 (กฎ 69) | `workflows/group-buy/create-group.ts`, test | ~50 + ~180 | AC-606–607 | PR เอกสาร r75 | — |
-| GB-N17 | ☐ join ปิดรับเมื่อครบเป้า ใต้ lock (กฎ 70) | `utils/join.ts`, `join-group.ts` (`validateJoinStep`), `errors.ts`, `error-handler` allow-list, storefront `group-join-error.ts`, test | ~40 + ~180 | AC-608–609 | PR เอกสาร | — |
+| GB-N17 | ☑ join ปิดรับเมื่อครบเป้า ใต้ lock (กฎ 70) | `utils/join.ts`, `join-group.ts` (`validateJoinStep`), `errors.ts`, `error-handler` allow-list, storefront `group-join-error.ts`, test | ~40 + ~180 | AC-608–609 | PR เอกสาร | — |
 | GB-N18 | ☐ ค่าที่ไม่มีทางครบเป้า → 400 (สร้าง/แก้) + migration script log (กฎ 71) | ใหม่ `utils/target-reachable.ts`, `validators.ts`, `campaign.ts`, ใหม่ `migration-scripts/group-buy-unreachable-target.ts`, `docs/ops/production.md`, test | ~110 + ~250 | AC-610–612 | PR เอกสาร | — |
 | GB-N19 | ☐ ฟอร์ม admin แสดง error ใต้ช่องที่ขัดกัน (กฎ 72) | `admin/lib/group-buy-form.ts`, `create-campaign.tsx`, `admin/i18n/json/{en,th}`, test | ~60 + ~150 | AC-613 | GB-N18 | ✓ admin 390+1280 |
 | GB-N20 | ☐ `sold_out` ใน Campaign สาธารณะ (กฎ 73) | `modules/group_buy/service.ts` (`countActiveMembershipsByCampaign`), `campaigns/active/route.ts`, `groups/[token]/route.ts`, `public-campaign.ts`, test | ~70 + ~190 | AC-614–615 | PR เอกสาร | — |

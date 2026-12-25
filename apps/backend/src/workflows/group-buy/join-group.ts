@@ -40,7 +40,7 @@ import {
   type ShippingCart,
   type ShippingOptionProfile,
 } from "../../modules/group_buy/utils/shipping-profile"
-import { isTargetReached } from "../../modules/group_buy/utils/target"
+import { isTargetReached, type GroupBuyTarget } from "../../modules/group_buy/utils/target"
 
 export const GROUP_BUY_GROUP_SUCCEEDED = "group_buy.group.succeeded"
 export const ACTIVE_MEMBERSHIP_STATUSES = ["joined", "awaiting_payment", "paid"]
@@ -85,11 +85,13 @@ type GroupForJoin = {
   campaign_id: string
   status: string
   ends_at: string | Date
+  progress_orders: number
+  progress_units: number
   progress_people: number
   promotion?: { code: string; application_method?: { target_rules?: TargetRule[] | null } | null } | null
 }
 
-type CampaignForJoin = {
+type CampaignForJoin = GroupBuyTarget & {
   status: GroupBuyCampaignStatus
   max_total_orders: number | null
   max_units_per_person: number | null
@@ -117,6 +119,8 @@ export const validateJoinStep = createStep(
         "campaign_id",
         "status",
         "ends_at",
+        "progress_orders",
+        "progress_units",
         "progress_people",
         "promotion.code",
         "promotion.application_method.target_rules.attribute",
@@ -142,6 +146,8 @@ export const validateJoinStep = createStep(
         "max_total_orders",
         "max_units_per_person",
         "max_people_per_group",
+        "target_type",
+        "target_value",
         "campaign.starts_at",
         "campaign.ends_at",
       ],

@@ -6,13 +6,14 @@ import {
   GB_CART_ALREADY_JOINED,
   GB_CART_EMPTY,
   GB_GROUP_FULL,
+  GB_GROUP_TARGET_REACHED,
   GB_ITEMS_NOT_ELIGIBLE,
   GB_MAX_TOTAL_ORDERS_REACHED,
   GB_UNITS_LIMIT_EXCEEDED,
 } from "../errors"
 import type { GroupBuyCampaignStatus } from "./campaign-status"
 import { assertCampaignInWindow } from "./group-creation"
-import type { GroupBuyProgress } from "./target"
+import { isTargetReached, type GroupBuyProgress, type GroupBuyTarget } from "./target"
 
 export type JoinCheck = {
   now: Date
@@ -23,8 +24,8 @@ export type JoinCheck = {
     max_total_orders: number | null
     max_units_per_person: number | null
     max_people_per_group: number | null
-  }
-  group: { id: string; status: string; ends_at: Date; progress_people: number }
+  } & GroupBuyTarget
+  group: { id: string; status: string; ends_at: Date } & GroupBuyProgress
   cartUnits: number
   // code ของ promotion ที่ is_automatic=false บน cart
   cartManualCodes: string[]
@@ -64,6 +65,11 @@ export function assertJoinAllowed(c: JoinCheck): { isNewPerson: boolean } {
   }
   if (c.customerMemberships.some((m) => m.group_id !== c.group.id)) {
     throw conflict(GB_ALREADY_IN_OTHER_GROUP, "You are already in another group of this campaign")
+  }
+
+  // กฎ 70 (GB-N17): ครบเป้าแล้วปิดรับทุกคน — ค่าที่อ่านใต้ lock ของกลุ่ม ก่อน subscriber เปลี่ยนเป็น succeeded
+  if (isTargetReached(c.campaign, c.group)) {
+    throw conflict(GB_GROUP_TARGET_REACHED, "The group has already reached its target")
   }
 
   const isNewPerson = !c.customerMemberships.length
